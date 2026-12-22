@@ -22,14 +22,19 @@ interface ZoneEntry {
   material: RawShaderMaterial | null;
   tier: "none" | "phone" | "full";
   loadingTier: "none" | "phone" | "full";
-  failed: boolean;
+  failures: number;
+  retryAt: number;
 }
+
+// How long after its first and its second failure a picture is asked for again, in milliseconds; after a third, never.
+const RETRY_AFTER = [5_000, 30_000];
 
 export class PhotoFacadeSurfaces {
   private readonly placeholder: DataTexture;
   private readonly zones = new Map<string, ZoneEntry>();
   private untexturedMat: RawShaderMaterial | null = null;
   private spec: PhotoFacadeAtlasSpec | null = null;
+  private ready: Set<string> | null = null;
   private disposed = false;
 
   constructor() {
@@ -37,36 +42,33 @@ export class PhotoFacadeSurfaces {
     this.placeholder.needsUpdate = true;
   }
 
-  /** Registers the active city's photo facade atlas directory; frees the textures and materials of the city before. */
-  configure(spec: PhotoFacadeAtlasSpec | null): void {
-    if (this.spec?.city === spec?.city && this.spec?.baseUrl === spec?.baseUrl) return;
-    this.clearZones();
+  /** Registers the active city's photo facade atlas directory; frees the textures and materials of the city before.
+   *  `ready` holds, from here on, the zones whose picture is on the graphics card. */
+  configure(spec: PhotoFacadeAtlasSpec | null, ready: Set<string> | null = null): void {
+    if (this.spec?.city !== spec?.city || this.spec?.baseUrl !== spec?.baseUrl) this.clearZones();
     this.spec = spec;
+    if (this.ready === ready) return;
+    this.ready = ready;
+    for (const [zone, entry] of this.zones) if (entry.texture) ready?.add(zone);
   }
 
-  /** Returns the shader material for a spatial zone (or "" for side/rear/3D relief) and kicks off distance-appropriate WebP load. */
+  /** The shader material of a zone's photo walls (or of its `plain` ones: sides, backs, caps), or null while its picture is
+   *  not on the graphics card. Asks for the picture that suits the distance. */
   materialFor(
     zone: string,
+    plain: boolean,
     renderer: WebGLRenderer,
     sharedUniforms: Readonly<Record<string, { value: unknown }>>,
     wantFull = true,
-  ): RawShaderMaterial {
-    if (!zone) {
-      return (this.untexturedMat ??= this.makeMaterial(this.placeholder, 0, sharedUniforms));
-    }
+  ): RawShaderMaterial | null {
     const targetTier: "phone" | "full" = !wantFull || qualityProfile().tier === "low" ? "phone" : "full";
     let entry = this.zones.get(zone);
-    if (!entry) {
-      entry = { texture: null, material: null, tier: "none", loadingTier: "none", failed: false };
-      this.zones.set(zone, entry);
-      this.startLoad(zone, entry, targetTier, renderer);
-    } else if (
-      targetTier === "full" && entry.tier !== "full" && entry.loadingTier !== "full" && !entry.failed
-    ) {
-      this.startLoad(zone, entry, "full", renderer);
-    }
-    entry.material ??= this.makeMaterial(entry.texture ?? this.placeholder, entry.texture ? 1 : 0, sharedUniforms);
-    return entry.material;
+    if (!entry) this.zones.set(zone, (entry = { texture: null, material: null, tier: "none", loadingTier: "none", failures: 0, retryAt: 0 }));
+    const wants = entry.loadingTier === "none" && (entry.tier === "none" || (targetTier === "full" && entry.tier === "phone"));
+    if (wants && entry.failures <= RETRY_AFTER.length && performance.now() >= entry.retryAt) this.startLoad(zone, entry, targetTier, renderer);
+    if (!entry.texture) return null;
+    if (plain) return (this.untexturedMat ??= this.makeMaterial(this.placeholder, sharedUniforms));
+    return (entry.material ??= this.makeMaterial(entry.texture, sharedUniforms));
   }
 
   pending(): boolean {
@@ -88,11 +90,11 @@ export class PhotoFacadeSurfaces {
       e.material?.dispose();
     }
     this.zones.clear();
+    this.ready?.clear();
   }
 
   private makeMaterial(
     texture: Texture,
-    ready: number,
     sharedUniforms: Readonly<Record<string, { value: unknown }>>,
   ): RawShaderMaterial {
     return new RawShaderMaterial({
@@ -102,7 +104,6 @@ export class PhotoFacadeSurfaces {
       uniforms: {
         ...sharedUniforms,
         photoAtlas: { value: texture },
-        photoAtlasReady: { value: ready },
         opacity: { value: 1 },
         lodFade: { value: 1 },
         cutHeight: { value: 1e9 },
@@ -122,7 +123,7 @@ export class PhotoFacadeSurfaces {
   private startLoad(zone: string, entry: ZoneEntry, tier: "phone" | "full", renderer: WebGLRenderer): void {
     const info = this.spec?.atlases.get(zone);
     if (!info || !this.spec?.baseUrl || typeof fetch !== "function" || typeof createImageBitmap !== "function") {
-      entry.failed = true;
+      entry.failures = Infinity;
       return;
     }
     const url = this.spec.baseUrl + (tier === "phone" ? info.phoneFile : info.file);
@@ -134,7 +135,7 @@ export class PhotoFacadeSurfaces {
       })
       .then((blob) => createImageBitmap(blob, { imageOrientation: "flipY", premultiplyAlpha: "none" }))
       .then((bitmap) => {
-        if (this.disposed || this.zones.get(zone) !== entry || (entry.tier === "full" && tier === "phone")) {
+        if (this.disposed || this.zones.get(zone) !== entry) {
           bitmap.close();
           return;
         }
@@ -147,19 +148,18 @@ export class PhotoFacadeSurfaces {
         tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
         tex.generateMipmaps = true;
         tex.needsUpdate = true;
+        renderer.initTexture(tex);
         disposeBitmapTexture(entry.texture);
         entry.texture = tex;
         entry.tier = tier;
-        if (entry.material) {
-          entry.material.uniforms["photoAtlas"]!.value = tex;
-          entry.material.uniforms["photoAtlasReady"]!.value = 1;
-        }
+        if (entry.material) entry.material.uniforms["photoAtlas"]!.value = tex;
+        this.ready?.add(zone);
       })
       .catch(() => {
-        if (entry.tier === "none") entry.failed = true;
+        entry.retryAt = performance.now() + (RETRY_AFTER[entry.failures++] ?? 0);
       })
       .finally(() => {
-        if (entry.loadingTier === tier) entry.loadingTier = "none";
+        entry.loadingTier = "none";
       });
   }
 }

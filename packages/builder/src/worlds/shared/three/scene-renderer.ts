@@ -118,7 +118,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       tiles.set(tile, (held = data && [load(data.flats, modelLayout), data.facades && load(data.facades, facadeLayout),
         ground ? load(ground, isTerrain ? terrainGroundLayout : groundLayout) : null,
         data.paintings && load(data.paintings, paintingLayout), data.decals && load(data.decals, paintingLayout),
-        data.photoFacades && data.photoFacades.map((c) => ({ zone: c.zone, count: c.vertices.length / 12, ranges: load(c.vertices, photoFacadeLayout) }))]));
+        data.photoFacades && data.photoFacades.map((c) => load(c.vertices, photoFacadeLayout))]));
       if (held) uploadedTiles = true;
     }
     if (held && !tilesDrawn.has(tile)) {
@@ -177,7 +177,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
           const geometry = walls.range(c, d - c); emit(geometry, material); tileReflect?.(geometry, material);
         }
       }
-      const shadow = !ghost && tile.level < 3 ? casters : null;
+      const shadow = !ghost && (tile.level < 3 || tile.photoFacades.length) ? casters : null;
       paintTile(draw, plain, flats, flat, "flat", visibility, shadow, emit, ghost ? lifted : null, far, undefined, shadow && canal.reflectsBanks ? tileReflect : undefined);
       if (walls) paintTile(draw, walls, facades, wall, "wall", visibility, shadow, emit, ghost ? lifted : null, undefined, order.active ? order : undefined,
         tileReflect && canal.planarActive ? (g) => tileReflect(g, materials.facade(false, false, tile.mergedBlock)) : tileReflect);

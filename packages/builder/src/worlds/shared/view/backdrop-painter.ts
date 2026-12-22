@@ -3,7 +3,8 @@
 // in front come back as ghosts, drawn faint after the scene with their contours. A new backdrop hands every tile of
 // the old one back so the renderer frees it. A backdrop that draws its trees as instances gives the trees in view
 // (tree-field.ts), leaving out those its buildings' spans would hide, on the day of the year the frame shows. They are
-// planted once its tiles in view are built, and count as pending until then.
+// planted once its tiles in view are built, and count as pending until then. A house with a photo front stands in two
+// tiles, as built and as photographed: the built one draws until the picture is on the graphics card.
 import { frameWork, renderLook } from "../../core/index.ts";
 import type { AxisView, Vec3 } from "../layout/index.ts";
 import type { BuildingSection, Backdrop, BackdropFocus, BackdropDraw, Span, TileDraw } from "../three/index.ts";
@@ -37,10 +38,18 @@ function spansIn(tile: MapTile, buildings: ReadonlySet<number>): { flats: Span[]
   return { flats: flats.sort(order), facades: facades.sort(order) };
 }
 
+// The buildings whose photo walls draw this frame, and those in view whose picture is not there (yet).
+function photoHouses(tiles: readonly MapTile[], ready: ReadonlySet<string>): { shown: Set<number>; waiting: Set<number> } {
+  const shown = new Set<number>(), waiting = new Set<number>();
+  for (const tile of tiles) for (const { zone, buildings } of tile.photoFacades)
+    for (const building of buildings) (ready.has(zone) ? shown : waiting).add(building);
+  return { shown, waiting };
+}
+
 export function backdropPainter(): BackdropPainter {
   let source: Backdrop | null = null, tiles: MapTiles | null = null, shown = false;
   // Photo fronts take the place of built walls, so a city that has them builds other tiles for the Detailed look.
-  let photos = false;
+  let photos = false, photoReady = new Set<string>();
   let ghostKey = "", lines: Float32Array | null = null, askedKey = "", asked: readonly number[] = [], left: ReadonlySet<number> = new Set();
   const released: MapTile[] = [];
   let idle: number | undefined;
@@ -51,6 +60,7 @@ export function backdropPainter(): BackdropPainter {
       const withPhotos = !!backdrop?.photoFacades && renderLook() === "detailed";
       if (source !== backdrop || photos !== withPhotos) {
         photos = withPhotos;
+        photoReady = new Set();
         trees = picked = null;
         plant = backdrop?.trees ? backdrop : null;
         if (tiles) released.push(...tiles.clear());
@@ -92,9 +102,13 @@ export function backdropPainter(): BackdropPainter {
           if (height >= part.floor) cuts.set(part.key, height);
         }
       }
+      const { shown: photographed, waiting } = photoHouses(drawn.tiles, photoReady);
+      const withoutBuilt = photographed.size ? new Set([...hidden, ...photographed]) : hidden;
+      const withoutWaiting = waiting.size ? new Set([...hidden, ...waiting]) : hidden;
+      const leftOut = (tile: MapTile): ReadonlySet<number> => tile.photoFacades.length ? withoutWaiting : tile.mergedBlock ? hidden : withoutBuilt;
       for (const tile of drawn.tiles) {
-        const fade = drawn.fades?.get(tile);
-        if (!hidden.size || !tile.spans) {
+        const fade = drawn.fades?.get(tile), out = leftOut(tile);
+        if (!out.size || !tile.spans) {
           draws.push({ tile, flats: [], facades: [], ...(fade !== undefined && { fade }) });
           continue;
         }
@@ -103,7 +117,7 @@ export function backdropPainter(): BackdropPainter {
           const span = tile.spans.get(id);
           if (span) sections.push({ height, span });
         }
-        draws.push({ tile, ...spansIn(tile, hidden), sections, ...(fade !== undefined && { fade }) });
+        draws.push({ tile, ...spansIn(tile, out), sections, ...(fade !== undefined && { fade }) });
         const ghost = spansIn(tile, ghosts);
         if (ghost.flats.length || ghost.facades.length) faint.push({ tile, ...ghost });
       }
@@ -124,7 +138,7 @@ export function backdropPainter(): BackdropPainter {
       }
       const photoFacades = backdrop.photoFacades?.();
       return {
-        ...(drawn.shadowTiles && { shadowTiles: drawn.shadowTiles.map(tile => ({ tile, ...spansIn(tile, hidden) })) }),
+        ...(drawn.shadowTiles && { shadowTiles: drawn.shadowTiles.map(tile => ({ tile, ...spansIn(tile, leftOut(tile)) })) }),
         tiles: draws, released: gone, ghosts: faint.length || lines ? { tiles: faint, lines } : null,
         light: backdrop.light?.(glow > .01 ? view : undefined) ?? null,
         ...(backdrop.hasTerrain && { hasTerrain: true }),
@@ -135,7 +149,7 @@ export function backdropPainter(): BackdropPainter {
         ...(backdrop.horizon && { horizon: backdrop.horizon() }),
         ...(backdrop.paintings && { paintings: backdrop.paintings }),
         ...(backdrop.amsterdamSurface && { amsterdamSurface: true }),
-        ...(photoFacades && { photoFacades }),
+        ...(photoFacades && { photoFacades, photoReady }),
         ...(hidden.size && { hidden }),
         ...(picked && { trees: picked }),
       };

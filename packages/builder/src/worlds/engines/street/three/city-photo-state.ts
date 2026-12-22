@@ -11,7 +11,7 @@ const PHOTO_FACADE_CITIES = new Set(["amsterdam"]);
 const manifests = new Map<string, PhotoFacadesManifest | null>();
 const specs = new Map<PhotoFacadesManifest, PhotoFacadeAtlasSpec>();
 const restoredByManifest = new Map<PhotoFacadesManifest, ReadonlyMap<number, ReadonlySet<number>>>();
-const flatHouses = new WeakMap<ReadonlySet<number>, MapBuilding>();
+const flatHouses = new WeakMap<ReadonlySet<number>, { house: MapBuilding; beside: MapBuilding["rings"] }>();
 const loading = new Map<string, Promise<PhotoFacadesManifest | null>>();
 let manifestGeneration = 0;
 
@@ -85,8 +85,18 @@ const FRONT_STEP = 1.6, CORNER_STEP = 0.4;
  *  is flat, so a step's cheek would stand before its windows. Rings keep their corners, so edge numbers hold; other
  *  houses return as they are. */
 export function photoFrontHouse(city: string, building: MapBuilding): MapBuilding {
+  return flatHouse(city, building)?.house ?? building;
+}
+
+/** The rings a restored house shows its neighbours: as built, or as photographed where that lies further back. A wall
+ *  beside it is whole then, whichever of the two draws. */
+export function photoHouseRings(city: string, building: MapBuilding): MapBuilding["rings"] {
+  return flatHouse(city, building)?.beside ?? building.rings;
+}
+
+function flatHouse(city: string, building: MapBuilding): { house: MapBuilding; beside: MapBuilding["rings"] } | undefined {
   const edges = photoFacadeRestoredEdges(city)?.get(building.index), ring = building.rings[0];
-  if (!edges || !ring) return building;
+  if (!edges || !ring) return undefined;
   const known = flatHouses.get(edges);
   if (known) return known;
   const runs = [...edges].map((i) => {
@@ -114,9 +124,10 @@ export function photoFrontHouse(city: string, building: MapBuilding): MapBuildin
     if (edges.has(i) || !corners.has(a) || !corners.has(b) || Math.hypot(q[0] - p[0], q[1] - p[1]) * CITY_UNIT > CORNER_STEP) return;
     flat[i] = flat[j] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
   });
-  const house = { ...building, rings: [flat, ...building.rings.slice(1)] };
-  flatHouses.set(edges, house);
-  return house;
+  const inner = building.rings.slice(1), back = ring.map((p, i) => off(main, p) * out > 0 ? flat[i]! : p);
+  const pair = { house: { ...building, rings: [flat, ...inner] }, beside: [back, ...inner] };
+  flatHouses.set(edges, pair);
+  return pair;
 }
 
 /** Injects a manifest directly (for unit tests or Node runs). */

@@ -170,6 +170,8 @@ export interface BackdropDraw {
   paintings?: PaintingAtlasSpec;
   amsterdamSurface?: boolean;
   photoFacades?: PhotoFacadeAtlasSpec;
+  // The zones whose picture is on the graphics card: the renderer keeps it, the painter swaps built houses by it.
+  photoReady?: Set<string>;
   // Building indices hidden this frame (opened cutaway and its ghosts), so building-owned instanced props hide too.
   hidden?: ReadonlySet<number>;
 }

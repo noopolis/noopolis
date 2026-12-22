@@ -38,7 +38,7 @@ export class MapTile {
   readonly groundFloats: number;
   readonly paintings: number;
   readonly decals: number;
-  readonly photoFacades: readonly { readonly zone: string; readonly count: number }[];
+  readonly photoFacades: readonly (Omit<PhotoFacadeChunk, "vertices"> & { readonly count: number })[];
   // Where each ground layer starts, in vertices, then where the last ends.
   readonly layers: readonly number[];
   readonly spans: ReadonlyMap<number, TileSpan> | null;
@@ -61,7 +61,7 @@ export class MapTile {
     this.ground = (data.ground?.length ?? 0) / groundFloats;
     this.paintings = (data.paintings?.length ?? 0) / PAINTING_FLOATS;
     this.decals = (data.decals?.length ?? 0) / PAINTING_FLOATS;
-    this.photoFacades = (data.photoFacades ?? []).map((c) => ({ zone: c.zone, count: c.vertices.length / PHOTO_FACADE_FLOATS }));
+    this.photoFacades = (data.photoFacades ?? []).map(({ vertices, ...c }) => ({ ...c, count: vertices.length / PHOTO_FACADE_FLOATS }));
     this.layers = this.ground ? data.layers ?? [0, this.ground] : [];
     this.spans = data.spans?.size ? data.spans : null;
   }

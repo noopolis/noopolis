@@ -46,7 +46,6 @@ import { roofRange, type RoofModel } from "../layout/city-map-roof-model.ts";
 import { piece, plotOf, raisedSide, STOREY, type Face } from "./city-backdrop-wall-pieces.ts";
 import { drawHull } from "./city-houseboat-hull.ts";
 import { plainCovers, roofCovers, type RoofCovers } from "./city-roof-covers.ts";
-import { photoFacadeRestoredEdges } from "./city-photo-state.ts";
 import { FacadeStyle, type FacadeStyleId, type TileSpan } from "../../../shared/three/index.ts";
 
 // A pyramid roof (a spire or a turret): its apex over (x, z), its eave and rise.
@@ -225,6 +224,12 @@ function guessedShell(building: MapBuilding, outline: MapBuilding, city: string,
 export interface BuildingOptions {
   // Draw every wall whole, without cutting party walls (for measuring what the cut saves).
   keepPartyWalls?: boolean;
+  // The outer ring's edges a photo covers, by building: they and the short cheeks beside them stay open.
+  photoEdges?: ReadonlyMap<number, ReadonlySet<number>>;
+  // The rings a building shows its neighbours, when they are not its own.
+  ringsBeside?: (building: MapBuilding) => MapBuilding["rings"];
+  // Drawn after each building, as a part of it.
+  finish?: (sink: BackdropSink, shell: Shell) => void;
 }
 
 // Where the walls go, and the outline edges (by building index) whose ground floor glows red. `spans`, when given,
@@ -252,9 +257,8 @@ export function* drawBuildingsInSteps(sink: BackdropSink, walled: WallSinks, own
     if (classical && map && isClassicalMonument(b)) { recordFlat(b.index, () => drawClassicalMonument(sink, map, b)); if (++special % 2 === 0) yield; continue; }
     plain.push(b);
   }
-  const { drawn, party } = yield* dressedShellsInSteps(plain, around, outlineOf, map, options.keepPartyWalls);
+  const { drawn, party } = yield* dressedShellsInSteps(plain, around, outlineOf, map, options);
   const signatureRed = cityPalette(map?.city).signatureRedWindows, rooms = signatureRed && map ? windowRoomsByBuilding(map) : undefined;
-  const restored = photoFacadeRestoredEdges(city);
   let work = 0;
   for (const s of drawn) {
     if (work >= STEP_BUILDINGS) { work = 0; yield; }
@@ -262,7 +266,7 @@ export function* drawBuildingsInSteps(sink: BackdropSink, walled: WallSinks, own
     const flats = sink.floats / 6, facades = walled.facades.floats / 10;
     const exposed = dressing === "zakkyo" || (porteno && !cityStreetscape(city)?.portenoPavement) || altbau ? [] as ExposedEdge[] : undefined;
     const mine = rooms?.get(s.building.index);
-    const skipEdges = restored?.get(s.building.index);
+    const skipEdges = options.photoEdges?.get(s.building.index);
     const covered = walls(walled, s, party, signatureRed || classical, mine, exposed, screenWalls(sink, walled.screens?.get(s.building.index), s), skipEdges);
     if (mine) layRedRooms(sink, mine);
     if (map?.hasTerrain) drawBuildingPlinth(walled.facades, s.building.rings, s.floor, s.seed, map);
@@ -271,6 +275,7 @@ export function* drawBuildingsInSteps(sink: BackdropSink, walled: WallSinks, own
     if (classical) drawClassicalBuildingDetails(sink, s, city);
     else if (exposed && altbau) drawAltbauFront(sink, city, s, exposed, s.platform?.eave ?? s.gable?.eave ?? s.top);
     else if (exposed) (porteno ? drawPortenoBuildingDetails : drawZakkyoBuildingDetails)(sink, walled.facades, city, s, exposed, walled.red.get(s.building.index));
+    options.finish?.(sink, s);
     walled.spans?.set(s.building.index, [flats, sink.floats / 6, facades, walled.facades.floats / 10]);
   }
 }
@@ -284,7 +289,7 @@ export const dressedShells = (...args: Parameters<typeof dressedShellsInSteps>):
   finishSteps(dressedShellsInSteps(...args));
 
 function* dressedShellsInSteps(plain: readonly MapBuilding[], around: readonly MapBuilding[], outlineOf: OutlineOf, map?: CityMap,
-  keepPartyWalls = false): WorkSteps<{ drawn: Shell[]; party: PartyWalls<Shell> }> {
+  { keepPartyWalls = false, ringsBeside }: BuildingOptions = {}): WorkSteps<{ drawn: Shell[]; party: PartyWalls<Shell> }> {
   const city = map?.city ?? "amsterdam", elev = map ? cityRailElevation(map) : undefined;
   const shell = (b: MapBuilding): Shell => shellOf(b, outlineOf(b), city, elev?.buildingCap(b.index));
   const drawn = plain.filter((b) => (b.rings[0]?.length ?? 0) >= 3).map(shell);
@@ -294,7 +299,7 @@ function* dressedShellsInSteps(plain: readonly MapBuilding[], around: readonly M
   const party = new PartyWalls<Shell>(), mine = new Set(plain);
   let added = 0;
   if (!keepPartyWalls) for (const s of [...drawn, ...around.filter((b) => !mine.has(b) && (b.rings[0]?.length ?? 0) >= 3).map(shell)]) {
-    party.add(s, s.building.rings, s.group);
+    party.add(s, ringsBeside?.(s.building) ?? s.building.rings, s.group);
     if (++added % STEP_BUILDINGS === 0) yield;
   }
   return { drawn, party };

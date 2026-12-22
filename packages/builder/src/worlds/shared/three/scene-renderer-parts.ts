@@ -62,24 +62,25 @@ export class NightLight {
   }
 }
 
-export interface PhotoFacadeRange { readonly zone: string; readonly count: number; readonly ranges: VertexRanges }
 export type TileRanges = [
   VertexRanges, VertexRanges | null, VertexRanges | null, VertexRanges | null, VertexRanges | null,
-  readonly PhotoFacadeRange[] | null,
+  // The photo walls, in the order of the tile's `photoFacades`.
+  readonly VertexRanges[] | null,
 ];
 
 export function beginTileRanges(held: TileRanges): void {
   for (let i = 0; i < 5; i++) (held[i] as VertexRanges | null)?.begin();
-  for (const c of held[5] ?? []) c.ranges.begin();
+  for (const ranges of held[5] ?? []) ranges.begin();
 }
 
 export function releaseTileRanges(held: TileRanges | null | undefined): void {
   if (!held) return;
   for (let i = 0; i < 5; i++) (held[i] as VertexRanges | null)?.release();
-  for (const c of held[5] ?? []) c.ranges.release();
+  for (const ranges of held[5] ?? []) ranges.release();
 }
 
-/** Lazily prepares real-photo facade atlases by camera distance (near: full WebP, mid/overview: phone _sm WebP, far: skipped). */
+/** Draws the photo walls whose picture is there, and asks for pictures by camera distance (near: full WebP, mid/overview: phone _sm WebP,
+ *  far: none). The built houses stand until then (view/backdrop-painter.ts). */
 export function paintTilePhotoFacades(
   renderer: WebGLRenderer,
   view: SceneFrame["view"],
@@ -94,7 +95,7 @@ export function paintTilePhotoFacades(
     materials.configurePhotoFacades(null);
     return;
   }
-  materials.configurePhotoFacades(backdrop.photoFacades);
+  materials.configurePhotoFacades(backdrop.photoFacades, backdrop.photoReady);
   const eye = view.perspective?.eye;
   const nearDist = 20; // ~48 m: sharp full-res desktop WebP for nearest ~12 fronts around camera
   const maxDist = 115; // ~276 m: mid distance uses 4.5x lighter _sm.webp; beyond skips until closer
@@ -116,8 +117,8 @@ export function paintTilePhotoFacades(
   if (hasRef) {
     for (const { tile, fade = 1 } of backdrop.tiles) {
       if (!fade || !tile.photoFacades.length) continue;
-      for (const { zone } of tiles.get(tile)?.[5] ?? []) {
-        if (!zone || zoneDist.has(zone)) continue;
+      for (const { zone } of tile.photoFacades) {
+        if (zoneDist.has(zone)) continue;
         const atlas = backdrop.photoFacades.atlases.get(zone);
         if (!atlas) continue;
         const [l, r, n, f] = atlas.box;
@@ -138,13 +139,11 @@ export function paintTilePhotoFacades(
     if (!fade || !tile.photoFacades.length) continue;
     const chunks = tiles.get(tile)?.[5];
     if (!chunks) continue;
-    for (const { zone, count, ranges } of chunks) {
-      if (!count) continue;
-      if (zone && eye && (zoneDist.get(zone) ?? 0) > maxDist) continue;
-      const wantFull = zone ? allowFull.has(zone) : false;
-      const base = materials.photoFacade(zone, renderer, wantFull);
-      const mat = materials.faded(base, fade);
-      const geo = ranges.range(0, count);
+    for (const [i, { zone, count, plain = false }] of tile.photoFacades.entries()) {
+      if (eye && (zoneDist.get(zone) ?? 0) > maxDist && !backdrop.photoReady?.has(zone)) continue;
+      const base = materials.photoFacade(zone, plain, renderer, allowFull.has(zone));
+      if (!base) continue;
+      const mat = materials.faded(base, fade), geo = chunks[i]!.range(0, count);
       emit(geo, mat);
       reflect?.(geo, mat);
       if (casters && fade >= 1) casters.push({ geometry: geo, instanced: false });

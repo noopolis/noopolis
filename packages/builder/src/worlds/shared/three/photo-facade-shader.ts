@@ -61,7 +61,6 @@ uniform vec2 viewAway;
 uniform float viewTilt;
 uniform vec3 viewFront;
 uniform sampler2D photoAtlas;
-uniform float photoAtlasReady;
 uniform highp sampler2DArray detailAlb;
 uniform highp sampler2DArray detailNrm;
 out vec4 fragColor;
@@ -173,7 +172,6 @@ void main(){
 
   if(mode>3.5){
     // Mode 4: 10 cm recessed front door panel sampled from restored atlas (A>=0.28) with real lintel/jamb self-shadow
-    if(photoAtlasReady<.5) discard;
     vec4 tex=texture(photoAtlas,vUv);
     if(tex.a<0.28) discard;
     vec2 uDoor=vMeta.xy;
@@ -196,7 +194,6 @@ void main(){
   vec3 paneCol=vec3(0.);
   if(mode>2.5){
     // Mode 3: crisp whole-window glass quad seated 10 cm inside each real window frame (with true circular arch clipping!)
-    if(photoAtlasReady<.5) discard;
     vec2 uWin=vMeta.xy;
     float packed=vMeta.z;
     float isRecessed=floor(packed/1000.0);
@@ -315,7 +312,6 @@ void main(){
 
   // Mode 0: Real de-lit photo front wall lit ONCE by real directional sun + cast shadows!
   // A=0 sky cutout, A=128 3D recessed window/door opening cutout, A=255 solid brick/trim.
-  if(photoAtlasReady<.5) discard;
   vec4 tex=texture(photoAtlas,vUv);
   // A strip beside a photo (seed below 0) has no glass of its own: the opening stays closed there.
   if(tex.a<(vMeta.z<0.?0.28:0.72)&&flushPane<.5) discard;

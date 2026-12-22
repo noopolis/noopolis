@@ -55,7 +55,7 @@ import { drawGroundInSteps } from "./city-ground.ts";
 import { AMSTERDAM_CANAL_GROUND, AMSTERDAM_GROUND, groundPalette, Layer } from "./city-ground-layers.ts";
 import { ancientPaintingLevels, ancientPaintingSpec } from "./city-paintings.ts";
 import { hasPhotoFacades, photoFacadeGeneration, photoFacadeLevels, photoFacadeReady, photoFacadeSpec } from "./city-photo-facades.ts";
-import { photoFrontHouse } from "./city-photo-state.ts";
+import { photoHouseRings } from "./city-photo-state.ts";
 import { drawRailViaducts } from "./city-rail-viaduct.ts";
 
 export { shellPaint, skippedBuilding } from "./city-backdrop-buildings.ts";
@@ -276,12 +276,13 @@ function* blockTile(map: CityMap, index: BackdropIndex, key: number): WorkSteps<
 
 function* houseTile(map: CityMap, index: BackdropIndex, key: number, options: BuildingOptions): WorkSteps<TileData> {
   const sink = new BackdropSink(1 << 16, map.city), facades = new FacadeSink(1 << 16), spans = new Map<number, TileSpan>();
-  const owned = (index.houses.get(key) ?? []).map((b) => photoFrontHouse(map.city, b));
+  const owned = index.houses.get(key) ?? [];
   if (owned.length) {
     let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
     for (const { box } of owned) [x0, x1, z0, z1] = [Math.min(x0, box[0]), Math.max(x1, box[1]), Math.min(z0, box[2]), Math.max(z1, box[3])];
     const around = index.housesIn([x0 - 0.1, x1 + 0.1, z0 - 0.1, z1 + 0.1]);
-    yield* drawBuildingsInSteps(sink, { facades, red: index.red, screens: index.screens, spans }, owned, around, index.outlineOf, options, map);
+    yield* drawBuildingsInSteps(sink, { facades, red: index.red, screens: index.screens, spans }, owned, around, index.outlineOf,
+      hasPhotoFacades(map.city) ? { ...options, ringsBeside: (b) => photoHouseRings(map.city, b) } : options, map);
   }
   const sheds = index.yardSheds.get(key);
   if (sheds?.length) {

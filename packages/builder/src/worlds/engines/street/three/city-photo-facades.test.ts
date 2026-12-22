@@ -71,8 +71,8 @@ describe("city-photo-facades", () => {
 
     const tile = level.build(col, row);
     assert.ok(tile.photoFacades && tile.photoFacades.length >= 2, "expected textured front chunk and 3D relief/side chunk");
-    const textured = tile.photoFacades.find((c) => c.zone === "z_m1_m2");
-    const relief = tile.photoFacades.find((c) => c.zone === "");
+    const textured = tile.photoFacades.find((c) => c.zone === "z_m1_m2" && !c.plain);
+    const relief = tile.photoFacades.find((c) => c.plain);
     assert.ok(textured && textured.vertices.length >= 8 * 6 * photoFacadeFloats);
     assert.ok(relief && relief.vertices.length > 0);
     assert.equal(textured.vertices.length % photoFacadeFloats, 0);
@@ -120,7 +120,7 @@ describe("city-photo-facades", () => {
     const col = Math.floor((target.centre[0] - index.left) / level.size);
     const row = Math.floor((target.centre[1] - index.near) / level.size);
     const tile = level.build(col, row);
-    const textured = tile.photoFacades?.find((c) => c.zone === "pilot_cam1");
+    const textured = tile.photoFacades?.find((c) => c.zone === "pilot_cam1" && !c.plain);
     assert.ok(textured, "expected pilot_cam1 textured chunk");
 
     let hasMode3Recessed = false, hasMode4Door = false;
@@ -164,7 +164,7 @@ describe("city-photo-facades", () => {
     const level = photoFacadeLevels(map, index, 1.5)[0]!;
     const col = Math.floor((target.centre[0] - index.left) / level.size);
     const row = Math.floor((target.centre[1] - index.near) / level.size);
-    const textured = level.build(col, row).photoFacades?.find((c) => c.zone === "pilot_cam1");
+    const textured = level.build(col, row).photoFacades?.find((c) => c.zone === "pilot_cam1" && !c.plain);
     assert.ok(textured);
     let hasRecessedGlass = false, hasFlushGlass = false;
     for (let i = 0; i < textured.vertices.length; i += photoFacadeFloats) {
@@ -180,12 +180,13 @@ describe("city-photo-facades", () => {
   it("closes ImageBitmap textures and disposes their materials on city switch", () => {
     const surfaces = new PhotoFacadeSurfaces();
     surfaces.configure({ city: "amsterdam", baseUrl: "/cities/amsterdam/facades/", atlases: new Map() });
-    const mat = surfaces.materialFor("pilot_cam1", {} as never, {}, false);
+    assert.equal(surfaces.materialFor("pilot_cam1", false, {} as never, {}, false), null, "no walls before their picture");
     let closed = 0;
     const fakeTex = new DataTexture(new Uint8Array(4), 1, 1, RGBAFormat, UnsignedByteType);
     (fakeTex as unknown as { image: { close: () => void } }).image = { close: () => { closed++; } };
     const zones = (surfaces as unknown as { zones: Map<string, { texture: unknown }> }).zones;
     zones.get("pilot_cam1")!.texture = fakeTex;
+    const mat = surfaces.materialFor("pilot_cam1", false, {} as never, {}, false)!;
     let disposed = 0;
     mat.addEventListener("dispose", () => { disposed++; });
     surfaces.configure(null);
@@ -194,12 +195,13 @@ describe("city-photo-facades", () => {
     surfaces.dispose();
   });
 
-  it("emits zero built detail vertices within 0.6 m in front of all 89 restored Amsterdam fronts", () => {
+  it("emits zero built detail vertices within 0.6 m in front of all 68 restored Amsterdam fronts", () => {
     const map = cityMap("amsterdam");
     const facadeDir = path.resolve(import.meta.dirname, "../../../../../../registry/cities/amsterdam/facades");
     const manifest = JSON.parse(readFileSync(path.join(facadeDir, "manifest.json"), "utf8")) as PhotoFacadesManifest;
-    assert.equal(manifest.edges.length, 89, "expected 89 restored Amsterdam edges");
-    assert.deepEqual(manifest.edges.filter((e) => e.b === 7969 || e.b === 10635 || e.b === 8446), [], "the city photo of these three houses shows a bridge or half a front: they keep their built front");
+    assert.equal(manifest.edges.length, 68, "expected 68 restored Amsterdam edges");
+    const unproven = [10635, 8446, 7969, 8259, 8084, 10756, 10759, 10765, 8499, 10731, 10735, 15016, 8287, 10174, 10726];
+    assert.deepEqual(manifest.edges.filter((e) => unproven.includes(e.b)), [], "the city photo does not show these houses whole: they keep their built front");
     setPhotoFacadesManifest("amsterdam", manifest);
 
     const bd = cityBackdrop(map, new Set());
@@ -222,12 +224,15 @@ describe("city-photo-facades", () => {
     }
 
     let builtDetailHits = 0;
+    const photographed = new Set(manifest.edges.map((e) => e.b));
     for (const key of tiles) {
       const [col, row] = key.split(":").map(Number) as [number, number];
       if (!detailLevel.box(col, row)) continue;
       const data = detailLevel.build(col, row);
       if (!data.spans || !data.flats.length) continue;
-      for (const [, [s, e]] of data.spans) {
+      // The painter leaves out the built dressing of a house whose photo draws.
+      for (const [building, [s, e]] of data.spans) {
+        if (photographed.has(building)) continue;
         for (let vi = s; vi < e; vi++) {
           const vx = data.flats[vi * 6]!, vy = data.flats[vi * 6 + 1]!, vz = data.flats[vi * 6 + 2]!;
           if (vy < GROUND_Y + 0.12 / CITY_UNIT) continue;
@@ -242,7 +247,7 @@ describe("city-photo-facades", () => {
         }
       }
     }
-    assert.equal(builtDetailHits, 0, "expected 0 built detail vertices within 0.6 m in front of all 89 restored fronts");
+    assert.equal(builtDetailHits, 0, "expected 0 built detail vertices within 0.6 m in front of all 68 restored fronts");
   });
 
   it("lays every stepped front on one plane, so no cheek, box, sill or slab stands before a photo", () => {
@@ -251,7 +256,7 @@ describe("city-photo-facades", () => {
     setPhotoFacadesManifest("amsterdam", manifest);
     const { tiles } = cityBackdrop(map, new Set());
     while (tiles.prepare && !tiles.prepare()) { /* prepare backdrop index */ }
-    const before: string[] = [];
+    const before: string[] = [], photographed = new Set(manifest.edges.map((e) => e.b));
     for (const level of [tiles.levels[2]!, tiles.levels[4]!]) {
       const built = new Map<string, ReturnType<typeof level.build>>();
       for (const e of manifest.edges) {
@@ -263,9 +268,12 @@ describe("city-photo-facades", () => {
           const key = `${col + dc}:${row + dr}`;
           if (!level.box(col + dc, row + dr)) continue;
           if (!built.has(key)) built.set(key, level.build(col + dc, row + dr));
-          const data = built.get(key)!, soups: [Float32Array, number][] = [[data.flats, 6], ...(data.facades ? [[data.facades, 10] as [Float32Array, number]] : []),
-            ...(data.photoFacades ?? []).map((p): [Float32Array, number] => [p.vertices, photoFacadeFloats])];
-          for (const [v, stride] of soups) for (let i = 0; i < v.length; i += stride) {
+          const data = built.get(key)!, soups: [Float32Array, number, 0 | 2 | null][] = [[data.flats, 6, 0], ...(data.facades ? [[data.facades, 10, 2] as [Float32Array, number, 2]] : []),
+            ...(data.photoFacades ?? []).map((p): [Float32Array, number, null] => [p.vertices, photoFacadeFloats, null])];
+          // The painter leaves the built self of a house whose photo draws out of the house tile.
+          const leftOut = level === tiles.levels[2] ? [...data.spans ?? []].filter(([b]) => photographed.has(b)).map(([, span]) => span) : [];
+          for (const [v, stride, at] of soups) for (let i = 0; i < v.length; i += stride) {
+            if (at !== null && leftOut.some((span) => i / stride >= span[at] && i / stride < span[at + 1]!)) continue;
             const y = (v[i + 1]! - GROUND_Y) * CITY_UNIT, rx = v[i]! - left[0], rz = v[i + 2]! - left[1];
             const along = (rx * tx + rz * tz) * CITY_UNIT, out = (rz * tx - rx * tz) * CITY_UNIT;
             if (y > 0.3 && y < e.h - 0.5 && along > 0.2 && along < length * CITY_UNIT - 0.2 && out > 0.16 && out < 1.6) before.push(`${e.b}/${e.e} ${along.toFixed(2)} ${out.toFixed(2)}`);
@@ -279,7 +287,7 @@ describe("city-photo-facades", () => {
   it("keeps every built wall in the other looks, also after the Detailed look loaded the photos", () => {
     const manifest = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../../../../../../registry/cities/amsterdam/facades/manifest.json"), "utf8")) as PhotoFacadesManifest;
     setPhotoFacadesManifest("amsterdam", manifest);
-    const house = cityMap("amsterdam").buildings[10726]!;
+    const house = cityMap("amsterdam").buildings[10727]!;
     assert.notEqual(photoFrontHouse("amsterdam", house), house);
     for (const look of ["current", "pixel"] as const) {
       pinLook(look);
@@ -289,7 +297,7 @@ describe("city-photo-facades", () => {
     }
   });
 
-  it("masks flush window panes strictly to dark glass so day wall, shutter and frame pixels have 0 diff across all 348 windows", () => {
+  it("masks flush window panes strictly to dark glass so day wall, shutter and frame pixels have 0 diff across all 292 windows", () => {
     assert.ok(photoFacadeFragmentShader.includes("if(isRecessed<0.5 && (tex.a>0.84 || tex.a<0.68)) discard;"), "flush Mode 3 must discard non-glass pixels");
     assert.ok(photoFacadeFragmentShader.includes("if(isRecessed<0.5 && nightGlow<=0.) discard;"), "by day the photo's own glass shows");
     const map = cityMap("amsterdam");
@@ -299,9 +307,9 @@ describe("city-photo-facades", () => {
     for (const edge of manifest.edges) {
       for (const w of edge.wins) if ((w[4] & 1) === 0) windowCount++;
     }
-    assert.equal(windowCount, 348, "expected 348 non-door windows across restored fronts");
+    assert.equal(windowCount, 292, "expected 292 non-door windows across restored fronts");
 
-    // When ffmpeg is available, decode every restored desktop WebP atlas and verify 0 non-glass pixels inside all 348 windows carry glass-mask alpha (A in [174..214]).
+    // When ffmpeg is available, decode every restored desktop WebP atlas and verify 0 non-glass pixels inside all 292 windows carry glass-mask alpha (A in [174..214]).
     let hasFfmpeg = true;
     try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); } catch { hasFfmpeg = false; }
     if (!hasFfmpeg) return;
