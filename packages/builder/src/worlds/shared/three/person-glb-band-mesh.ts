@@ -66,6 +66,24 @@ export function copyWeights(src: SkinnedMesh, vi: number, dstBones: readonly { n
   return top4W(map);
 }
 
+/** Mean arm weights of the vertices `near` accepts; hand weights count as forearm, so a cuff does not bend with the hand. */
+export function averageWeights(
+  src: SkinnedMesh, verts: readonly Vector3[], dstBones: readonly { name: string }[], side: "L" | "R", near: (p: Vector3) => boolean,
+): W4 | null {
+  const si = src.geometry.getAttribute("skinIndex") as BufferAttribute, sw = src.geometry.getAttribute("skinWeight") as BufferAttribute;
+  const twist = boneIdxOf(dstBones, ["twist." + side, "lowerarm." + side]), map = new Map<number, number>();
+  for (let i = 0; i < verts.length; i++) {
+    if (!near(verts[i]!)) continue;
+    for (let j = 0; j < 4; j++) {
+      const w = sw.getComponent(i, j), name = src.skeleton.bones[si.getComponent(i, j)]?.name ?? "";
+      if (w <= 1e-4) continue;
+      const to = /^(wrist|finger)/.test(name) ? twist : boneIdxOf(dstBones, [name]);
+      map.set(to, (map.get(to) ?? 0) + w);
+    }
+  }
+  return map.size ? top4W(map) : null;
+}
+
 export function copyTriWeights(
   src: SkinnedMesh, tri: readonly [number, number, number], pt: Vector3, verts: readonly Vector3[], dstBones: readonly { name: string }[],
 ): W4 {

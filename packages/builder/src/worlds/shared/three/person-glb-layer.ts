@@ -7,19 +7,19 @@
 // through the contract's ARKit shapes. Each frame lights the characters by the scene's sun and sky.
 import {
   CircleGeometry, Color, DirectionalLight, GLSL3, Group, HemisphereLight, Mesh, RawShaderMaterial, Scene,
-  type BufferGeometry, type Material, type Object3D, type Texture,
+  type Material, type Object3D, type Texture,
 } from "three";
 import { cinematicLighting } from "../../core/index.ts";
 import { rigTargets, type PersonCharacterDraw } from "../layout/index.ts";
 import { customLookKey } from "@noopolis/model";
 import { applyCustomLook } from "./person-custom.ts";
-import { fitPersonClothing } from "./person-glb-fit.ts";
+import { fitClothes, type FittedClothes } from "./person-glb-fitted.ts";
 import { parsePersonGlb, type PersonCharacter } from "./person-glb.ts";
 import { personRig, poseRig, type PersonRig } from "./person-glb-rig.ts";
 import type { BodyInstance, SceneLighting } from "./scene-frame.ts";
 
-interface Loaded { character: PersonCharacter; clone: (scene: Object3D) => Object3D }
-interface Worn { character: string; key: string; holder: Group; rig: PersonRig; morphs: Morphs; used: number; owned: Material[]; geos: BufferGeometry[] }
+interface Loaded { character: PersonCharacter; clothes: FittedClothes; clone: (scene: Object3D) => Object3D }
+interface Worn { character: string; key: string; holder: Group; rig: PersonRig; morphs: Morphs; used: number; owned: Material[] }
 interface Draw { item: BodyInstance; draw: PersonCharacterDraw }
 type Morphs = { mesh: Mesh; shapes: Partial<Record<Shape, number>> }[];
 const shapes = ["eyeBlinkLeft", "eyeBlinkRight", "jawOpen", "mouthClose", "noseSneerLeft", "noseSneerRight"] as const;
@@ -170,7 +170,7 @@ export class PersonLayer {
   /** Lets go of every character and the GPU resources they hold. */
   dispose(): void {
     this.disposed = true;
-    for (const loaded of this.loaded.values()) if (loaded) release(loaded.character.scene);
+    for (const loaded of this.loaded.values()) if (loaded) { release(loaded.character.scene); loaded.clothes.dispose(); }
     this.loaded.clear();
     for (const [id, worn] of this.worn) this.forget(id, worn);
     this.draws.clear();
@@ -189,10 +189,11 @@ export class PersonLayer {
       const character = await parsePersonGlb(bytes);
       character.scene.traverse((node) => { if (node instanceof Mesh) node.frustumCulled = false; });
       // A character whose joints the rig cannot find keeps its people in their own look.
-      personRig(character.scene, false);
+      personRig(character.scene);
+      const clothes = await fitClothes(character, clone);
       await this.source.prepare(character.scene, new Scene().add(new HemisphereLight(), new DirectionalLight()));
-      if (this.disposed) return release(character.scene);
-      this.loaded.set(id, { character, clone });
+      if (this.disposed) { release(character.scene); clothes.dispose(); return; }
+      this.loaded.set(id, { character, clothes, clone });
     } catch (error) {
       console.error("Character " + id + " did not load; its people keep their own look.", error);
     }
@@ -200,7 +201,6 @@ export class PersonLayer {
 
   private forget(id: string, worn: Worn): void {
     for (const material of worn.owned) material.dispose();
-    for (const geo of worn.geos) geo.dispose();
     this.worn.delete(id);
   }
 
@@ -215,7 +215,7 @@ export class PersonLayer {
     if (had) this.forget(id, had);
     const scene = loaded.clone(loaded.character.scene), holder = new Group();
     const owned = custom && draw.custom ? applyCustomLook(scene, custom, draw.custom) : [];
-    const geos = fitPersonClothing(scene, owned);
+    loaded.clothes.dress(scene);
     holder.add(scene);
     const morphs: Morphs = [];
     scene.traverse((node) => {
@@ -224,7 +224,7 @@ export class PersonLayer {
       for (const shape of shapes) if (node.morphTargetDictionary[shape] !== undefined) found[shape] = node.morphTargetDictionary[shape];
       morphs.push({ mesh: node, shapes: found });
     });
-    const worn = { character, key, holder, rig: personRig(scene), morphs, used: this.frame, owned, geos };
+    const worn = { character, key, holder, rig: personRig(scene), morphs, used: this.frame, owned };
     this.worn.set(id, worn);
     return worn;
   }

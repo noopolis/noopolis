@@ -1,17 +1,18 @@
 // Runtime clothing fit for noopolis.person-glb.v1 characters at rest pose:
-// 1. Cleans sleeve weights, restores X-clamped sleeves with welded seams, and clears collar rims from neck skin.
+// 1. Cleans sleeve weights, adds a collar band and rebuilds torn sleeves.
 // 2. Deletes covered body (Exposed) triangles via bone-radial raycasts plus >2 cm deep interior bounds (sleeves,
 //    collar, trousers, shoes), and tucks rim vertices strictly inside cloth.
 // 3. Gently tucks covered inner shirt (top) vertices inside a visible jacket while keeping the open front chest intact.
-import { BufferAttribute, BufferGeometry, Matrix4, Ray, SkinnedMesh, Triangle, Vector3, type Material, type Object3D } from "three";
+import { BufferAttribute, BufferGeometry, Matrix4, SkinnedMesh, Triangle, Vector3, type Object3D } from "three";
 import { addCollarAndCuffBands } from "./person-glb-bands.ts";
-import { cleanSleeveWeights, cloneGeo, fixSleeveNormals, unclampSleeves } from "./person-glb-sleeve-fit.ts";
+import { rayCaster, type CastRay } from "./person-glb-raycast.ts";
+import { cleanSleeveWeights, cloneGeo, fixSleeveNormals, removeTriangles } from "./person-glb-sleeve-fit.ts";
 
-const garmentRe = /^(top|jacket|trousers|shoes|coat|skirt|dress)$/i;
+export const garmentRe = /^(top|jacket|trousers|shoes|coat|skirt|dress)$/i;
 const keepSkinBoneRe = /^(head|eye|hair|finger)/;
 const wristBoneRe = /^(wrist|finger)/;
 
-interface ClothMeshData { mesh: SkinnedMesh; verts: Vector3[]; tris: [number, number, number][]; regions: Uint8Array; min: Vector3; max: Vector3 }
+interface ClothMeshData { mesh: SkinnedMesh; verts: Vector3[]; cast: CastRay; regions: Uint8Array; min: Vector3; max: Vector3 }
 interface ArmReach { ua: Vector3; lr: Vector3; len0: number; d0: Vector3; d1: Vector3; maxS: number }
 interface InteriorBounds {
   armL?: ArmReach | undefined;
@@ -50,7 +51,7 @@ function buildClothData(mesh: SkinnedMesh): ClothMeshData {
     const a = idx ? idx.getX(t) : t, b = idx ? idx.getX(t + 1) : t + 1, c = idx ? idx.getX(t + 2) : t + 2;
     tris.push([a, b, c]); regions[t / 3] = vMask[a]! | vMask[b]! | vMask[c]!;
   }
-  return { mesh, verts, tris, regions, min, max };
+  return { mesh, verts, cast: rayCaster(verts, tris), regions, min, max };
 }
 
 function boneSegments(mesh: SkinnedMesh): Map<number, [Vector3, Vector3]> {
@@ -76,28 +77,16 @@ function radialOrigin(p: Vector3, bn: string, seg: [Vector3, Vector3] | undefine
 }
 
 function castRadialCloth(origin: Vector3, dir: Vector3, maxR: number, mask: number, outers: readonly ClothMeshData[]): { minT: number; maxT: number } | null {
-  const ray = new Ray(origin, dir), hit = new Vector3();
   let minT = Infinity, maxT = -Infinity;
   for (const c of outers) {
     if (origin.y < c.min.y - .06 || origin.y > c.max.y + .06) continue;
-    for (let ti = 0; ti < c.tris.length; ti++) {
-      if ((c.regions[ti]! & mask) === 0) continue;
-      const [a, b, d] = c.tris[ti]!;
-      if (!ray.intersectTriangle(c.verts[a]!, c.verts[b]!, c.verts[d]!, false, hit)) continue;
-      const t = hit.distanceTo(origin);
-      if (t > .005 && t <= maxR) { if (t < minT) minT = t; if (t > maxT) maxT = t; }
-    }
+    c.cast(origin, dir, maxR, (t, tri) => {
+      if (t <= .005 || (c.regions[tri]! & mask) === 0) return;
+      if (t < minT) minT = t;
+      if (t > maxT) maxT = t;
+    });
   }
   return maxT > 0 ? { minT, maxT } : null;
-}
-
-function degenerateMask(mesh: SkinnedMesh, drop: Uint8Array, cloned: Map<SkinnedMesh, BufferGeometry>): void {
-  const geo = cloneGeo(mesh, cloned), idx0 = geo.index, sp = geo.getAttribute("position") as BufferAttribute;
-  const count = idx0 ? idx0.count : sp.count;
-  const out = idx0 ? (idx0.array.slice() as Uint16Array | Uint32Array) : new Uint32Array(count);
-  if (!idx0) for (let i = 0; i < count; i++) out[i] = i;
-  for (let t = 0; t < count; t += 3) if (drop[t / 3]) { const a = out[t]!; out[t + 1] = a; out[t + 2] = a; }
-  geo.setIndex(new BufferAttribute(out, 1));
 }
 
 function vertexNormals(mesh: SkinnedMesh, verts: readonly Vector3[]): Vector3[] {
@@ -188,6 +177,13 @@ function underCollar(a: Vector3, b: Vector3, c: Vector3, collarIn: readonly Vect
   return collarIn.some((p) => skinTri.closestPointToPoint(p, skinPt).distanceToSquared(p) < .003 ** 2);
 }
 
+// Skin moves in this far at most: cloth found deeper is another fold, and following it would hollow the body out.
+const MAX_TUCK = .025;
+// Bare ankle kept this far into the shoe and up the trouser leg: a step shows it.
+const ANKLE = .04;
+// A triangle goes only where cloth lies outside its middle and beside each of its corners.
+const spots = [[1 / 3, 1 / 3, 1 / 3], [.8, .1, .1], [.1, .8, .1], [.1, .1, .8]] as const;
+
 // Delete covered body triangles (>2 cm inside cloth or radially occluded), and gently tuck inner-layer rim vertices.
 function pruneAndTuckRadial(inner: SkinnedMesh, outers: readonly ClothMeshData[], tuckDepth: number,
   isBody: boolean, cloned: Map<SkinnedMesh, BufferGeometry>, keepArmShell = false, hasBands = false,
@@ -211,13 +207,13 @@ function pruneAndTuckRadial(inner: SkinnedMesh, outers: readonly ClothMeshData[]
   const neckBone = inner.skeleton.bones.find((b) => b.name === "neck01");
   const neckSc = headBone && neckBone ? Math.max(.55, Math.min(1.15, headBone.getWorldPosition(new Vector3()).distanceTo(neckBone.getWorldPosition(new Vector3())) / .105)) : 1;
   const rProt2 = (.017 * neckSc) ** 2, dyProt = .010 * neckSc;
-  const covered = new Uint8Array(sp0.count), upper = new Uint8Array(sp0.count), nearCollar = new Uint8Array(sp0.count);
-  const tuckPos = new Map<number, Vector3>();
+  const covered = new Uint8Array(sp0.count), upper = new Uint8Array(sp0.count), keepSkin = new Uint8Array(sp0.count);
+  const tuckPos = new Map<number, Vector3>(), vMasks = new Uint8Array(sp0.count), vSegs = new Uint16Array(sp0.count);
   const bodyIdx = inner.geometry.index;
   if (isBody && collarIn.length && bodyIdx) {
     for (let t = 0; t < bodyIdx.count; t += 3) {
       const tri = [bodyIdx.getX(t), bodyIdx.getX(t + 1), bodyIdx.getX(t + 2)] as const;
-      if (underCollar(verts[tri[0]]!, verts[tri[1]]!, verts[tri[2]]!, collarIn)) for (const i of tri) nearCollar[i] = 1;
+      if (underCollar(verts[tri[0]]!, verts[tri[1]]!, verts[tri[2]]!, collarIn)) for (const i of tri) keepSkin[i] = 1;
     }
   }
   const orig = new Vector3(), dir = new Vector3(), outN = new Vector3();
@@ -234,24 +230,30 @@ function pruneAndTuckRadial(inner: SkinnedMesh, outers: readonly ClothMeshData[]
     vBestBone.push(bn);
     if (isBody && (keepSkinBoneRe.test(bn) || wristW > .55)) continue;
     v.copy(verts[i]!);
-    if (/^(clavicle|upperarm)/i.test(bn)) nearCollar[i] = 0;
+    vMasks[i] = vMask || boneMask(bn);
+    vSegs[i] = bIdx;
+    // Without a band the garment's own open collar shows the neck behind it: leave that skin as authored.
+    if (bounds && !hasBands && Math.hypot(v.x - bounds.neck.x, v.z - bounds.neck.z) < .15 * neckSc
+      && v.y > bounds.collarBins[collarBin(v.x, v.z, bounds.neck)]! - .06 * neckSc) keepSkin[i] = 1;
+    else if (bounds && /^(shin|foot)/.test(bn) && v.y > Math.min(bounds.shoeTopY, bounds.trouserHemY) - ANKLE && v.y < Math.max(bounds.shoeTopY, bounds.trouserHemY) + ANKLE) keepSkin[i] = 1;
+    else if (/^(clavicle|upperarm)/i.test(bn)) keepSkin[i] = 0;
     else if (isBody && collarIn.length) {
       for (const cp of collarIn) {
-        if (v.y >= cp.y - dyProt && v.distanceToSquared(cp) < rProt2) { nearCollar[i] = 1; break; }
+        if (v.y >= cp.y - dyProt && v.distanceToSquared(cp) < rProt2) { keepSkin[i] = 1; break; }
       }
     }
-    if (nearCollar[i]) continue;
+    if (keepSkin[i]) continue;
     radialOrigin(v, bn, segs.get(bIdx), spine, orig);
     dir.subVectors(v, orig);
     const rSkin = dir.length();
     if (rSkin < 1e-4) continue;
     dir.divideScalar(rSkin);
-    const mask = vMask || boneMask(bn);
+    const mask = vMasks[i]!;
     if ((mask & 7) && !/^twist/i.test(bn)) upper[i] = 1;
     const hit = castRadialCloth(orig, dir, rSkin + .075, mask, outers);
     if (hit && hit.maxT >= rSkin - .055 && hit.minT <= rSkin + .070) {
       covered[i] = 1;
-      const targetR = Math.max(.008, Math.min(rSkin, hit.minT - tuckDepth));
+      const targetR = Math.max(.008, rSkin - MAX_TUCK, Math.min(rSkin, hit.minT - tuckDepth));
       if (targetR < rSkin - 1e-4) tuckPos.set(i, orig.clone().addScaledVector(dir, targetR));
     } else if (normals && normals[i]!.lengthSq() > .5) {
       outN.copy(normals[i]!);
@@ -262,22 +264,6 @@ function pruneAndTuckRadial(inner: SkinnedMesh, outers: readonly ClothMeshData[]
         covered[i] = 1;
         const shift = nHit.minT - .045 - tuckDepth;
         if (shift < -1e-4) tuckPos.set(i, v.clone().addScaledVector(outN, shift));
-      }
-    }
-    // Tuck Exposed neck vertices inside the collar only when no closed collar band sits on the neck skin.
-    if (isBody && bounds && !hasBands && /^(neck01|spine01|clavicle)/i.test(bn)) {
-      const cy = bounds.collarBins[collarBin(v.x, v.z, bounds.neck)]!;
-      if (v.y <= cy + .024 && v.y >= cy - .04) {
-        const dx = v.x - bounds.neck.x, dz = v.z - bounds.neck.z, rN = Math.hypot(dx, dz);
-        if (rN > .025) {
-          const cur = tuckPos.get(i) ?? v;
-          const rCur = Math.hypot(cur.x - bounds.neck.x, cur.z - bounds.neck.z);
-          const want = Math.max(.016, rN - .016);
-          if (want < rCur) {
-            const s = want / rN;
-            tuckPos.set(i, new Vector3(bounds.neck.x + dx * s, v.y, bounds.neck.z + dz * s));
-          }
-        }
       }
     }
   }
@@ -291,19 +277,28 @@ function pruneAndTuckRadial(inner: SkinnedMesh, outers: readonly ClothMeshData[]
       const a = idx0 ? idx0.getX(t) : t, b = idx0 ? idx0.getX(t + 1) : t + 1, c = idx0 ? idx0.getX(t + 2) : t + 2;
       if (a === b || b === c || c === a) continue;
       if (keepArmShell && (upper[a] || upper[b] || upper[c])) continue;
-      if (nearCollar[a] || nearCollar[b] || nearCollar[c]) continue;
-      if (covered[a] && covered[b] && covered[c]) { drop[t / 3] = 1; dropped++; continue; }
-      if (bounds) {
-        const ba = vBestBone[a]!, bb = vBestBone[b]!, bc = vBestBone[c]!;
-        if (keepSkinBoneRe.test(ba) || keepSkinBoneRe.test(bb) || keepSkinBoneRe.test(bc)) continue;
-        mid.copy(verts[a]!).add(verts[b]!).add(verts[c]!).multiplyScalar(1 / 3);
-        if (deepInsideCloth(mid, ba, bounds, hasBands)) { drop[t / 3] = 1; dropped++; }
-      }
+      if (keepSkin[a] || keepSkin[b] || keepSkin[c]) continue;
+      const ba = vBestBone[a]!;
+      if ([ba, vBestBone[b]!, vBestBone[c]!].some((n) => keepSkinBoneRe.test(n))) continue;
+      mid.copy(verts[a]!).add(verts[b]!).add(verts[c]!).multiplyScalar(1 / 3);
+      if (!(covered[a] && covered[b] && covered[c]) && !(bounds && deepInsideCloth(mid, ba, bounds, hasBands))) continue;
+      const mask = vMasks[a]! | vMasks[b]! | vMasks[c]!;
+      const hidden = spots.every(([wa, wb, wc]) => {
+        v.set(0, 0, 0).addScaledVector(verts[a]!, wa).addScaledVector(verts[b]!, wb).addScaledVector(verts[c]!, wc);
+        radialOrigin(v, ba, segs.get(vSegs[a]!), spine, orig);
+        const r = dir.subVectors(v, orig).length();
+        if (r < 1e-4) return true;
+        const hit = castRadialCloth(orig, dir.divideScalar(r), r + .12, mask, outers);
+        return Boolean(hit && hit.maxT >= r - .02);
+      });
+      if (!hidden) continue;
+      outN.subVectors(verts[b]!, verts[a]!).cross(dir.subVectors(verts[c]!, verts[a]!)).normalize();
+      if (castRadialCloth(orig.copy(mid).addScaledVector(outN, -.02), outN, .14, 255, outers)) { drop[t / 3] = 1; dropped++; }
     }
   }
   if (!dropped && !tuckPos.size) return;
 
-  if (dropped) degenerateMask(inner, drop, cloned);
+  if (dropped) removeTriangles(cloneGeo(inner, cloned), (t) => drop[t] === 1);
   if (tuckPos.size) {
     const geo = cloneGeo(inner, cloned), sp = geo.getAttribute("position") as BufferAttribute;
     const bm = inner.skeleton.boneMatrices;
@@ -332,10 +327,9 @@ function pruneAndTuckRadial(inner: SkinnedMesh, outers: readonly ClothMeshData[]
   }
 }
 
-/** Cleans rest-pose sleeve weights, adds closed collar/cuff bands, and hides covered body geometry once. */
-export function fitPersonClothing(scene: Object3D, owned: Material[] = []): BufferGeometry[] {
-  if (scene.userData["__clothFitted"]) return [];
-  scene.userData["__clothFitted"] = true;
+/** Cleans rest-pose sleeve weights, adds the closed collar band, rebuilds torn sleeves and hides covered body geometry.
+ * Returns the new geometry by mesh name; the meshes of `scene` already wear it. */
+export function fitPersonClothing(scene: Object3D): Map<string, BufferGeometry> {
   scene.updateMatrixWorld(true);
   let exposed: SkinnedMesh | null = null, topMesh: SkinnedMesh | null = null, jacketMesh: SkinnedMesh | null = null, trousersMesh: SkinnedMesh | null = null;
   const garments: SkinnedMesh[] = [];
@@ -350,25 +344,24 @@ export function fitPersonClothing(scene: Object3D, owned: Material[] = []): Buff
       if (n.name === "trousers") trousersMesh = n;
     }
   });
-  if (!exposed || !garments.length) return [];
+  if (!exposed || !garments.length) return new Map();
   const exp = exposed as SkinnedMesh;
   const cloned = new Map<SkinnedMesh, BufferGeometry>();
 
-  // 1. Clean stray sleeve weights, restore welded X-clamped sleeves, and fix inverted elbow/forearm faces.
+  // 1. Clean stray sleeve weights and fix inverted elbow/forearm faces.
   for (const g of garments) {
     cleanSleeveWeights(g, cloned);
-    unclampSleeves(g, cloned);
     fixSleeveNormals(g, cloned);
   }
   const keepUpper = Boolean(jacketMesh && (jacketMesh as SkinnedMesh).morphTargetInfluences?.length);
 
-  // 2. Append closed 18 mm collar band and 25 mm cuff bands inside the same garment mesh and material
-  //    on decimated garments whose raw neckline/cuff rims are coarse; high-res sculpted bases keep their own rims.
+  // 2. Append the closed collar band and rebuild torn sleeves inside the same garment mesh and material on decimated
+  //    garments whose raw neckline is coarse; high-res sculpted bases keep their own rims.
   const useBands = Boolean(topMesh && ((topMesh as SkinnedMesh).geometry.index?.count ?? 0) <= 6000);
   let collarIn: Vector3[] = [];
   if (useBands) {
-    if (topMesh) collarIn = addCollarAndCuffBands(topMesh, exp, cloned, owned, { collar: true, cuffs: true });
-    if (jacketMesh) addCollarAndCuffBands(jacketMesh, exp, cloned, owned, { collar: false, cuffs: true, isOuterJacket: true });
+    if (topMesh) collarIn = addCollarAndCuffBands(topMesh, exp, cloned, { collar: true });
+    if (jacketMesh) addCollarAndCuffBands(jacketMesh, exp, cloned, { collar: false });
   }
 
   // 3. Tuck inner shirt vertices strictly inside an outer jacket, and trouser waistband inside an untucked shirt.
@@ -383,5 +376,5 @@ export function fitPersonClothing(scene: Object3D, owned: Material[] = []): Buff
   const clothData = garments.map(buildClothData);
   pruneAndTuckRadial(exp, clothData, keepUpper ? .020 : .014, true, cloned, keepUpper, useBands, collarIn);
   for (const m of cloned.keys()) m.skeleton.update();
-  return [...cloned.values()];
+  return new Map([...cloned].map(([mesh, geometry]) => [mesh.name, geometry]));
 }

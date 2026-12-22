@@ -1,8 +1,9 @@
 // Sloped rounded collar band (18-25 mm, neck skin +2 mm to shirt +1 mm) with weight transfer and interior shirt hiding.
-import { Ray, Triangle, Vector3, type BufferAttribute, type SkinnedMesh } from "three";
+import { Triangle, Vector3, type BufferAttribute, type SkinnedMesh } from "three";
 import {
   BAND_SHADE, blendW4, copyTriWeights, copyWeights, emitWeightedRings, medianUv, nearestIdx, type BandAppend, type W4,
 } from "./person-glb-band-mesh.ts";
+import { rayCaster, type CastRay } from "./person-glb-raycast.ts";
 function smoothHarmonic(vals: readonly number[], harmonics: 1 | 2): Float32Array {
   const n = vals.length, out = new Float32Array(n);
   let a0 = 0, a1 = 0, b1 = 0, a2 = 0, b2 = 0;
@@ -19,14 +20,9 @@ function smoothHarmonic(vals: readonly number[], harmonics: 1 | 2): Float32Array
   return out;
 }
 
-function rayTris(orig: Vector3, dir: Vector3, verts: readonly Vector3[], tris: readonly [number, number, number][], minT: number, maxT: number, pick: "min" | "max" = "min"): number | null {
-  const ray = new Ray(orig, dir), hit = new Vector3();
+function rayTris(orig: Vector3, dir: Vector3, cast: CastRay, minT: number, maxT: number, pick: "min" | "max" = "min"): number | null {
   let best = pick === "min" ? Infinity : -Infinity;
-  for (const [a, b, c] of tris) {
-    if (!ray.intersectTriangle(verts[a]!, verts[b]!, verts[c]!, false, hit)) continue;
-    const t = hit.distanceTo(orig);
-    if (t > minT && t <= maxT) best = pick === "min" ? Math.min(best, t) : Math.max(best, t);
-  }
+  cast(orig, dir, maxT, (t) => { if (t > minT) best = pick === "min" ? Math.min(best, t) : Math.max(best, t); });
   return Number.isFinite(best) && best > 0 ? best : null;
 }
 
@@ -119,6 +115,7 @@ export function buildCollarBand(
   const expTris = collectTris(exposed, expVerts, .16 * sc, neck.y - .15 * sc, neck.y + .06 * sc);
   const topTris = collectTris(garment, gVerts, .20 * sc, neck.y - .18 * sc, neck.y + .06 * sc);
   if (!expTris.length || !topTris.length) return [];
+  const skinRay = rayCaster(expVerts, expTris), shirtRay = rayCaster(gVerts, topTris);
 
   const S = 32;
   const binOf = (x: number, z: number, cx = ncx, cz = ncz): number => {
@@ -155,7 +152,7 @@ export function buildCollarBand(
       if (yTry > neck.y + .042 * sc) break;
       const [ox, oz] = centerAtY(yTry);
       orig.set(ox, yTry, oz); dir.set(cx, 0, cz);
-      const h = rayTris(orig, dir, expVerts, expTris, .022 * sc, .098 * sc, "max");
+      const h = rayTris(orig, dir, skinRay, .022 * sc, .098 * sc, "max");
       if (h !== null) { y = step === 0 ? yTry : yTry + .003 * sc; rHit = h; break; }
     }
     yIn[k] = y;
@@ -167,7 +164,7 @@ export function buildCollarBand(
     const th = ((k + .5) / S) * Math.PI * 2, cx = Math.cos(th), cz = -Math.sin(th);
     const [ox, oz] = centerAtY(yIn[k]!);
     orig.set(ox, yIn[k]!, oz); dir.set(cx, 0, cz);
-    rSkinRaw[k] = rayTris(orig, dir, expVerts, expTris, .022 * sc, .098 * sc, "max") ?? rSkinRaw[k]!;
+    rSkinRaw[k] = rayTris(orig, dir, skinRay, .022 * sc, .098 * sc, "max") ?? rSkinRaw[k]!;
   }
   const goodSkin = [...rSkinRaw].filter((r) => r > .022 * sc);
   const fbSkin = goodSkin.length ? goodSkin.reduce((a, b) => a + b, 0) / goodSkin.length : .055 * sc;
@@ -184,7 +181,7 @@ export function buildCollarBand(
     // Probe solid shirt surface ~20 mm down-and-out along the neck-to-shoulder slope (stays flush on vertical back/chest).
     orig.set(ox + cx * (rI + bandW * .70), yIn[k]! + .020 * sc, oz + cz * (rI + bandW * .70));
     dir.set(-cx * .65, -.76, -cz * .65).normalize();
-    const hitT = rayTris(orig, dir, gVerts, topTris, .004, .085 * sc, "min");
+    const hitT = rayTris(orig, dir, shirtRay, .004, .085 * sc, "min");
     if (hitT !== null) {
       const hx = orig.x + dir.x * hitT, hy = orig.y + dir.y * hitT, hz = orig.z + dir.z * hitT;
       const [bx, bz] = centerAtY(hy);
@@ -194,7 +191,7 @@ export function buildCollarBand(
       const hy = yIn[k]! - bandW * .85;
       const [bx, bz] = centerAtY(hy);
       orig.set(bx, hy, bz); dir.set(cx, 0, cz);
-      const hr = rayTris(orig, dir, gVerts, topTris, .025 * sc, .14 * sc, "max");
+      const hr = rayTris(orig, dir, shirtRay, .025 * sc, .14 * sc, "max");
       rOutArr[k] = hr !== null ? hr + .0012 : rI + .005 * sc;
       yOutArr[k] = hy;
     }
@@ -238,7 +235,7 @@ export function buildCollarBand(
     else if (len > .025 * sc) po = pi.clone().addScaledVector(dv.normalize(), .025 * sc);
     const [px, pz] = centerAtY(po.y);
     orig.set(px, po.y, pz); dir.set(cx, 0, cz);
-    const rShirtHere = rayTris(orig, dir, gVerts, topTris, .025 * sc, .14 * sc, "max");
+    const rShirtHere = rayTris(orig, dir, shirtRay, .025 * sc, .14 * sc, "max");
     if (rShirtHere !== null) {
       const wantR = rShirtHere + .0012;
       po.x = px + cx * wantR; po.z = pz + cz * wantR;
@@ -279,7 +276,7 @@ export function buildCollarBand(
     const curRT = dir.length();
     if (curRT > 1e-4) {
       dir.divideScalar(curRT);
-      const skT = rayTris(orig, dir, expVerts, expTris, .020 * sc, .14 * sc, "max");
+      const skT = rayTris(orig, dir, skinRay, .020 * sc, .14 * sc, "max");
       if (skT !== null && curRT < skT + .0042) { target.x = tx + dir.x * (skT + .0042); target.z = tz + dir.z * (skT + .0042); }
     }
     gVerts[i] = target; tucked.set(i, target); tuckedW.set(i, blendW4(wIn[b]!, wOut[b]!, .77));
@@ -292,7 +289,8 @@ export function buildCollarBand(
   ];
   const rings: Vector3[][] = profile.map(() => []), wRows: W4[][] = profile.map(() => []);
   const probeO = new Vector3();
-  const shirtTris = topTris.filter(([a, b, c]) => !(insideV[a] && insideV[b] && insideV[c]));
+  // The shirt with its rim tucked, whole and without the hidden triangles.
+  const tuckedRay = rayCaster(gVerts, topTris), edgeRay = rayCaster(gVerts, topTris.filter(([a, b, c]) => !(insideV[a] && insideV[b] && insideV[c])));
   for (let k = 0; k < S; k++) {
     const th = ((k + .5) / S) * Math.PI * 2, cx = Math.cos(th), cz = -Math.sin(th);
     const rad = new Vector3(cx, 0, cz), tang = new Vector3(-Math.sin(th), 0, -Math.cos(th));
@@ -301,7 +299,7 @@ export function buildCollarBand(
     if (nOut.dot(rad) + nOut.y < 0) nOut.negate();
     // The tuck lets the coarse shirt sink a little beside the band: lay the outer edge back on it.
     probeO.copy(po).addScaledVector(nOut, .003 * sc); dir.copy(nOut).negate();
-    const sink = rayTris(probeO, dir, gVerts, shirtTris, 1e-4, .022 * sc, "min");
+    const sink = rayTris(probeO, dir, edgeRay, 1e-4, .022 * sc, "min");
     if (sink !== null) po.addScaledVector(nOut, .003 * sc - sink - .0008);
     for (let r = 0; r < profile.length; r++) {
       const [u, h, wa] = profile[r]!;
@@ -310,7 +308,7 @@ export function buildCollarBand(
         const [bx, bz] = centerAtY(pt.y);
         orig.set(bx, pt.y, bz); dir.set(cx, 0, cz);
         const curR = Math.hypot(pt.x - bx, pt.z - bz);
-        const skHere = rayTris(orig, dir, expVerts, expTris, .025 * sc, .095 * sc, "max");
+        const skHere = rayTris(orig, dir, skinRay, .025 * sc, .095 * sc, "max");
         if (skHere !== null && curR < skHere + .0024) {
           pt.x = bx + cx * (skHere + .0024); pt.z = bz + cz * (skHere + .0024);
         }
@@ -318,7 +316,7 @@ export function buildCollarBand(
       if (r >= 1 && r <= 4) {
         const back = .020 * sc;
         probeO.copy(pt).addScaledVector(nOut, -back);
-        const hitT = rayTris(probeO, nOut, gVerts, topTris, .002, back + .012 * sc, "min");
+        const hitT = rayTris(probeO, nOut, tuckedRay, .002, back + .012 * sc, "min");
         if (hitT !== null) {
           const push = hitT - back + .0018;
           if (push > 0) pt.addScaledVector(nOut, Math.min(.006 * sc, push));
