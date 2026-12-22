@@ -19,6 +19,7 @@ interface PackageManifest {
 }
 
 const CODE_FILE_RE = /\.[cm]?[jt]sx?$/;
+const BROWSER_HELPER_RE = /(?:-browser-test-support|-driver)\.ts$/;
 const SKIP_DIR_RE = /(?:^|\/)(?:dist|types|node_modules|\.astro)(?:\/|$)/;
 const DISK_API_RE = /\b(?:readdir(?:Sync)?|readFile(?:Sync)?|glob(?:Sync)?|execFile(?:Sync)?|spawn(?:Sync)?)\b/;
 const TREE_WALK_RE = /\b(?:readdir(?:Sync)?|glob(?:Sync)?)\b/;
@@ -35,7 +36,20 @@ const CITY_DOCS_TESTS = [
   "packages/builder/scripts/shipping-notices.test.ts",
   "packages/builder/scripts/city-map-bake-pompeii-plan.test.ts",
 ] as const;
-const LANDING_MEDIA_TEST = "packages/builder/scripts/landing-media-verify.test.ts";
+const WORKFLOW_TESTS: Readonly<Record<string, readonly string[]>> = {
+  ".github/workflows/pages.yml": ["scripts/workflows.test.ts", "scripts/pages-release-marker.test.ts"],
+  ".github/workflows/full.yml": ["scripts/workflows.test.ts"],
+  ".github/workflows/pr-text.yml": ["scripts/workflows.test.ts", "scripts/commit-policy.test.ts"],
+};
+
+function addToMapSet(map: Map<string, Set<string>>, key: string, value: string): void {
+  let set = map.get(key);
+  if (!set) {
+    set = new Set();
+    map.set(key, set);
+  }
+  set.add(value);
+}
 const PLANNER_FIXTURE_TESTS = new Set([
   "scripts/ci-plan.test.ts",
   "scripts/ci-impact.test.ts",
@@ -169,26 +183,14 @@ export function buildRepoImpactResolver(
   };
 
   const reverseGraph = new Map<string, Set<string>>();
-  const addEdge = (dep: string, importer: string): void => {
-    let set = reverseGraph.get(dep);
-    if (!set) {
-      set = new Set();
-      reverseGraph.set(dep, set);
-    }
-    set.add(importer);
-  };
+  const addEdge = (dep: string, importer: string): void => addToMapSet(reverseGraph, dep, importer);
 
-  // Maps watched directory prefixes (e.g. "packages/builder/src/") to source/test readers.
+  // Maps watched directory prefixes (e.g. "packages/builder/src/") to test readers.
   const dirWatchers = new Map<string, Set<string>>();
   const addDirWatch = (rawDir: string, reader: string): boolean => {
     const prefix = normalizeDirPrefix(rawDir);
     if (!prefix || !isTrackedDir(prefix.slice(0, -1))) return false;
-    let set = dirWatchers.get(prefix);
-    if (!set) {
-      set = new Set();
-      dirWatchers.set(prefix, set);
-    }
-    set.add(reader);
+    addToMapSet(dirWatchers, prefix, reader);
     return true;
   };
 
@@ -292,23 +294,16 @@ export function buildRepoImpactResolver(
       return fullTests.has(file);
     };
 
-    const addDirWatchedFor = (changedPath: string): boolean => {
-      let hit = false;
+    const addDirWatchedFor = (changedPath: string): void => {
       for (const [prefix, readers] of dirWatchers) {
         if (!changedPath.startsWith(prefix)) continue;
-        for (const reader of readers) {
-          for (const reached of reachableFrom(reader)) {
-            if (addCandidate(reached)) hit = true;
-          }
-        }
+        for (const reader of readers) for (const reached of reachableFrom(reader)) addCandidate(reached);
       }
-      return hit;
     };
 
     for (const p of paths) {
       if (isDocsOnlyPath(p)) continue;
-
-      const hitDirWatch = addDirWatchedFor(p);
+      addDirWatchedFor(p);
 
       if (/^docs\/cities\/.+\.md$/.test(p)) {
         for (const testFile of CITY_DOCS_TESTS) addCandidate(testFile);
@@ -316,24 +311,15 @@ export function buildRepoImpactResolver(
         continue;
       }
 
-      if (p === ".github/workflows/pages.yml") {
-        addCandidate("scripts/workflows.test.ts");
-        addCandidate("scripts/pages-release-marker.test.ts");
-        continue;
-      }
-      if (p === ".github/workflows/full.yml") {
-        addCandidate("scripts/workflows.test.ts");
-        continue;
-      }
-      if (p === ".github/workflows/pr-text.yml") {
-        addCandidate("scripts/workflows.test.ts");
-        addCandidate("scripts/commit-policy.test.ts");
+      const workflowTests = WORKFLOW_TESTS[p];
+      if (workflowTests) {
+        for (const testFile of workflowTests) addCandidate(testFile);
         continue;
       }
 
       if (p.startsWith("website/")) {
         for (const testFile of WEBSITE_BASE_TESTS) addCandidate(testFile);
-        if (p.startsWith("website/public/landing/")) addCandidate(LANDING_MEDIA_TEST);
+        if (p.startsWith("website/public/landing/")) addCandidate("packages/builder/scripts/landing-media-verify.test.ts");
         for (const reached of reachableFrom(p)) addCandidate(reached);
         continue;
       }
@@ -344,9 +330,10 @@ export function buildRepoImpactResolver(
           for (const reached of reachableFrom(p)) addCandidate(reached);
           continue;
         }
-        if (p.startsWith("packages/ui/src/")) {
+        if (p.startsWith("packages/ui/")) {
           addCandidate("packages/builder/styles/stylesheets.test.ts");
           addCandidate("packages/ui/src/tokens/colors.test.ts");
+          for (const testFile of fastTests) if (testFile.startsWith("packages/ui/")) addCandidate(testFile);
           for (const reached of reachableFrom(p)) addCandidate(reached);
           continue;
         }
@@ -360,23 +347,34 @@ export function buildRepoImpactResolver(
       }
 
       if (CODE_FILE_RE.test(p)) {
-        let hitAny = hitDirWatch;
+        // Watched directories must never hide an otherwise unknown file from falling back to broad.
+        let hitKnown = false;
+        const allowBrowserOnly = BROWSER_HELPER_RE.test(p);
         for (const guard of fallbackDiskGuards) addCandidate(guard);
+        if (p.startsWith("packages/ui/src/tokens/")) {
+          addCandidate("packages/builder/styles/stylesheets.test.ts");
+          addCandidate("packages/ui/src/tokens/colors.test.ts");
+          hitKnown = true;
+        }
         for (const reached of reachableFrom(p)) {
-          if (addCandidate(reached)) hitAny = true;
+          const isBrowser = isBrowserTestPath(reached) || skippedDefaultTests.get(reached) === "browser";
+          addCandidate(reached);
+          if ((fastTests.has(reached) && !skippedDefaultTests.has(reached)) || (allowBrowserOnly && isBrowser)) {
+            hitKnown = true;
+          }
         }
         for (const [pattern, testFile] of regressions) {
           if (pattern.test(p)) {
             addCandidate(testFile);
-            hitAny = true;
+            hitKnown = true;
           }
         }
-        if (!hitAny) unmapped.push(p);
+        if (!hitKnown) unmapped.push(p);
         continue;
       }
 
       const directRefs = reachableFrom(p).filter((f) => f !== p);
-      if (directRefs.length > 0 || hitDirWatch) {
+      if (directRefs.length > 0) {
         for (const reached of directRefs) addCandidate(reached);
         continue;
       }

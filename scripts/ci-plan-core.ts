@@ -42,10 +42,10 @@ export interface CiPlanResult {
 }
 
 // docs/cities/*.md is excluded because attribution tests assert on city source notices.
+// website/src/content/**/*.md is excluded because Astro builds those pages.
 const DOCS_ONLY_PATTERNS: readonly RegExp[] = [
   /^(?:README|CONTRIBUTING|SECURITY|CHANGELOG|AGENTS)\.md$/,
   /^docs\/(?!cities\/).+\.md$/,
-  /^website\/src\/content\/.+\.md$/,
 ];
 
 const BROAD_CONFIG_PATTERNS: readonly RegExp[] = [
@@ -66,7 +66,7 @@ const MAX_TARGETED_FAST_WITH_EXTENDED = 40;
 const LINTABLE_CODE_RE = /\.[cm]?[jt]sx?$/;
 const LINT_ALL_CONFIG_RE = /^(?:eslint\.config\.[^/]+|package\.json|pnpm-lock\.yaml)$/;
 const DEP_CHECK_EXTRA_RE = /^(?:\.dependency-cruiser\.cjs|package\.json|pnpm-lock\.yaml|tsconfig(?:\.[^/]+)?\.json|packages\/[^/]+\/(?:package\.json|tsconfig(?:\.[^/]+)?\.json)|website\/(?:package\.json|tsconfig(?:\.[^/]+)?\.json|astro\.config\.[^/]+))$/;
-const WEBSITE_BUILD_RE = /^(?:website\/(?!src\/content\/.+\.md$)|packages\/builder\/scripts\/(?:landing-[^/]+|builder-freshness)\.ts$)/;
+const WEBSITE_BUILD_RE = /^(?:website\/|packages\/builder\/scripts\/(?:landing-[^/]+|builder-freshness)\.ts$)/;
 
 const FFMPEG_TEST_FILES = new Set(["packages/builder/scripts/landing-media-verify.test.ts"]);
 const BUILDER_DIST_TEST_FILES = new Set(["packages/noopolis/scripts/folder-package.test.ts"]);
@@ -182,6 +182,12 @@ export function planCi(input: CiPlanInput): CiPlanResult {
   const coverageNote = buildCoverageNote(browserFiles, optInFiles);
   const allChangedPaths = [...new Set(paths)].sort();
   const hasNonAdditive = input.changes.some((c) => c.status !== "A" && c.status !== "M");
+  const hasDeletedOrRenamedSource = input.changes.some(
+    (c) =>
+      c.status !== "A" &&
+      c.status !== "M" &&
+      (LINTABLE_CODE_RE.test(c.path) || (c.oldPath !== undefined && LINTABLE_CODE_RE.test(c.oldPath))),
+  );
   const needsWebsiteBuild = reliablePr
     ? allChangedPaths.some((f) => WEBSITE_BUILD_RE.test(f))
     : false;
@@ -200,7 +206,8 @@ export function planCi(input: CiPlanInput): CiPlanResult {
     config: extraExtendedFiles.length ? "vitest.config.ts" : "",
     files: extraExtendedFiles,
     needsFfmpeg: extraExtendedFiles.some((f) => FFMPEG_TEST_FILES.has(f)),
-    needsBuilderBuild: needsWebsiteBuild || extraExtendedFiles.some((f) => BUILDER_DIST_TEST_FILES.has(f)),
+    needsBuilderBuild:
+      needsWebsiteBuild || hasDeletedOrRenamedSource || extraExtendedFiles.some((f) => BUILDER_DIST_TEST_FILES.has(f)),
     needsCliBuild: extraExtendedFiles.some((f) => CLI_DIST_TEST_FILES.has(f)),
     needsWebsiteBuild,
     needsDepCheck,

@@ -64,7 +64,10 @@ test("website-only edits run targeted website checks and require FFmpeg only for
     "website/src/pages/index.astro",
     "website/src/styles/landing.css",
     "website/src/scripts/landing-dock.ts",
+    "website/src/content/blog/introducing-noopolis.md",
+    "website/src/content/docs/docs/getting-started.md",
   ]) {
+    assert.equal(isDocsOnlyPr("pull_request", true, [{ status: "M", path: file }]), false, file);
     const plan = planFor([file]);
     assert.equal(plan.mode, "targeted-fast", file);
     assert.equal(plan.needsFfmpeg, false, file);
@@ -118,14 +121,51 @@ test("isolated Builder components and stylesheets stay targeted and include disk
   assert.ok(optionsCss.files.includes("packages/builder/src/workbench/home/new-simulation.test.ts"));
   assert.ok(optionsCss.files.includes("packages/builder/styles/stylesheets.test.ts"));
 
-  const uiCss = planFor(["packages/ui/src/tokens/colors.css"]);
-  assert.equal(uiCss.mode, "targeted-fast");
-  assert.ok(uiCss.files.includes("packages/builder/styles/stylesheets.test.ts"));
-  assert.ok(uiCss.files.includes("packages/ui/src/tokens/colors.test.ts"));
+  for (const uiStyle of [
+    "packages/ui/src/tokens/colors.css",
+    "packages/ui/src/tokens/app-colors.css",
+    "packages/ui/src/styles.css",
+  ]) {
+    const uiCss = planFor([uiStyle]);
+    assert.equal(uiCss.mode, "targeted-fast", uiStyle);
+    assert.ok(uiCss.files.includes("packages/builder/styles/stylesheets.test.ts"), uiStyle);
+    assert.ok(uiCss.files.includes("packages/ui/src/tokens/colors.test.ts"), uiStyle);
+  }
 
   const switchCss = planFor(["packages/ui/src/primitives/Switch/Switch.css"]);
   assert.equal(switchCss.mode, "targeted-fast");
   assert.ok(switchCss.files.includes("packages/ui/src/primitives/Switch/Switch.test.ts"));
+});
+
+test("deleted or renamed source files trigger builder build, and unknown code files run broad", () => {
+  const renamedWorker = planCi({
+    eventName: "pull_request",
+    diffReliable: true,
+    changes: [{ status: "R100", oldPath: "packages/builder/scripts/local-models-worker.ts", path: "packages/builder/scripts/local-models-worker-moved.ts" }],
+    fastTests,
+    fullTests,
+    readSource,
+    resolveImpact,
+  });
+  assert.equal(renamedWorker.mode, "broad");
+  assert.equal(renamedWorker.needsBuilderBuild, true);
+
+  const deletedSource = planCi({
+    eventName: "pull_request",
+    diffReliable: true,
+    changes: [{ status: "D", path: "packages/builder/scripts/local-models-worker.ts" }],
+    fastTests,
+    fullTests,
+    readSource,
+    resolveImpact,
+  });
+  assert.equal(deletedSource.mode, "broad");
+  assert.equal(deletedSource.needsBuilderBuild, true);
+
+  // Watched directories must not mask a file with no runnable test caller or rule.
+  const unknown = planFor(["packages/builder/scripts/capture-helpers.ts"]);
+  assert.equal(unknown.mode, "broad");
+  assert.match(unknown.reason, /^unmapped:/);
 });
 
 test("registry society, team and city data inputs trigger every affected long city scenario", () => {

@@ -3,6 +3,7 @@
 // deficiencies and the primary UI accent stays off semaphore hues. The builder's stylesheet test keeps raw
 // colours out of every other stylesheet.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "vitest";
 import { contrast, declarations, distance, hue, over, parseColor, type Deficiency, type Rgba } from "./color-test-support.ts";
 import { tones } from "../foundations/tones.ts";
@@ -113,4 +114,23 @@ test("central design tokens declare spacing, typography, radii and layout scales
   ]) {
     assert.ok(rootTokens.has(required), "Missing central token " + required);
   }
+});
+
+test("feature colour alias sheets (app-colors.css and world-colors.css) only reference declared tokens", () => {
+  const sheets = ["./colors.css", "./tokens.css", "./app-colors.css", "./world-colors.css"] as const;
+  const declared = new Set<string>();
+  for (const sheet of sheets) {
+    const parsed = declarations(new URL(sheet, import.meta.url));
+    assert.ok(parsed.size > 0, `Expected declarations in ${sheet}`);
+    for (const props of parsed.values()) for (const prop of props.keys()) declared.add(prop);
+  }
+  const unresolved: string[] = [];
+  for (const sheet of sheets) {
+    const css = readFileSync(new URL(sheet, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const match of css.matchAll(/var\((--[\w-]+)(?:\s*,[^)]+)?\)/g)) {
+      const ref = match[1];
+      if (ref && !declared.has(ref)) unresolved.push(`${sheet}: ${ref}`);
+    }
+  }
+  assert.deepEqual(unresolved, []);
 });

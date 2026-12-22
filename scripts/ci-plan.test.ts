@@ -124,12 +124,12 @@ test("planCi stays conservative for deletes, renames, mixed, browser, workflow, 
   }
 });
 
-test("docs-only fast path accepts only passive .md prose and rejects executable .mdx", () => {
+test("docs-only fast path accepts only passive .md prose outside Astro site content", () => {
   assert.equal(isDocsOnlyPr("pull_request", true, [
     { status: "M", path: "README.md" },
     { status: "M", path: "CONTRIBUTING.md" },
-    { status: "M", path: "website/src/content/docs/docs/getting-started.md" },
   ]), true);
+  assert.equal(isDocsOnlyPr("pull_request", true, [{ status: "M", path: "website/src/content/docs/docs/getting-started.md" }]), false);
   assert.equal(isDocsOnlyPr("pull_request", true, [{ status: "M", path: "website/src/content/docs/docs/guide.mdx" }]), false);
   assert.equal(isDocsOnlyPr("pull_request", true, [{ status: "D", path: "README.md" }]), false);
   assert.equal(isDocsOnlyPr("pull_request", true, [{ status: "M", path: "website/astro.config.mjs" }]), false);
