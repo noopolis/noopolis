@@ -100,7 +100,7 @@ vec3 planarCanalWater(vec3 water,vec2 p,vec2 waves,float px,float shadowVis){
   vec3 normal=normalize(vec3(-slope.x,1.,-slope.y));
   vec3 reflDir=reflect(-eye,normal);
   vec3 sky=skyAir.z>.5?skyLookup(reflDir):sunSkyTint;
-  sky=mix(sky,sunAmbient,.22)*mix(vec3(.24,.28,.36),vec3(.96,.94,.89),day);
+  sky=mix(sky,sunAmbient,.22)*mix(vec3(.90,.96,1.04),vec3(.96,.94,.89),day);
   vec3 bankFallback=mix(vec3(.18,.16,.13),sky,smoothstep(.04,.36,reflDir.y))*mix(.35,1.,day);
   vec3 reflection=bankFallback;
   float reflAlpha=0.;
@@ -153,6 +153,7 @@ vec3 planarCanalWater(vec3 water,vec2 p,vec2 waves,float px,float shadowVis){
   vec3 deepBody=vec3(.198,.196,.150)*lightMod*(.96+.08*n1.x);
   // Direct sunlight scatters warm olive-amber inside turbid canal water; shaded canals stay deep green-brown.
   deepBody*=mix(vec3(.95),vec3(1.42,1.34,1.14),shadowVis*day);
+  deepBody+=sky*.13*(1.-day); // After dark the turbid water holds the glow of the whole sky, from every angle.
   float ndv=clamp(dot(normal,eye),0.,1.);
   // Bright sky reflects mainly at flat grazing angles; Fresnel mixes mirrored banks into darker water by view angle.
   float skyFresnel=clamp(.03+.88*pow(1.-ndv,4.6),.03,.86);
