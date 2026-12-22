@@ -11,6 +11,7 @@ import { ringCentre } from "../layout/city-map-plane.ts";
 import { birHakeimLocalToWorld, worldToBirHakeimLocal } from "../layout/paris-bir-hakeim-track.ts";
 import { cityTransit } from "../layout/city-transit-data.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
+import { platformBesideLine, platformStopIds } from "../layout/platform-stops.ts";
 import {
   computePlatformDepartures, type PlatformDepartureSpec, type StationDeparture,
 } from "../layout/station-departures.ts";
@@ -70,7 +71,8 @@ function formatSielDigit(entry: StationDeparture | undefined): { readonly text: 
   if (!entry) return { text: "--", col: selfLit("#9c8030") };
   if (entry.status === "cancelled") return { text: "X", col: selfLit(RED_ALERT) };
   if (entry.status === "delayed") return { text: `+${Math.max(1, entry.delayMinutes)}`, col: selfLit("#ff8e28") };
-  if (entry.atPlatform || entry.remainingSeconds < 20) return { text: "0", col: selfLit(AMBER_LED) };
+  // The display counts down to 1 and shows 0 only while the train stands at the platform.
+  if (entry.atPlatform) return { text: "0", col: selfLit(AMBER_LED) };
   return { text: String(Math.min(99, Math.max(1, entry.minutes))), col: selfLit(AMBER_LED) };
 }
 
@@ -267,11 +269,8 @@ function resolveParisLayout(map: CityMap) {
         const midT = (lo[1] + hi[1]) / 2, span = hi[0] - lo[0];
         const along = Math.atan2(u[1], u[0]), across = along + Math.PI / 2;
         const platY = elev.platformYAt(c) ?? (elev.trackYAt(stop.at[0], stop.at[1]) + PLATFORM_OVER_TRACK);
-        const dirIdx = sideIdx % 2;
-        const activeStops = line.stops.filter((s) => !s.edge);
-        const isTerminus = stop === activeStops[0] || stop === activeStops[activeStops.length - 1];
-        const stopId = isTerminus || dirIdx === 0 ? stop.id : `${stop.id}-r`;
-        const dirLabel = meta.termini[dirIdx]!;
+        const { forward } = platformBesideLine(line, ringCentre(ring)), dirLabel = meta.termini[forward ? 0 : 1];
+        const stopIds = platformStopIds(line, stop.id, forward);
         const ptAt = (f: number): readonly [number, number] => [u[0] * (lo[0] + span * f) + v[0] * midT, u[1] * (lo[0] + span * f) + v[1] * midT];
 
         const isBirHakeim = stop.id === "bir-hakeim" ? hall : null;
@@ -287,7 +286,7 @@ function resolveParisLayout(map: CityMap) {
             const hangerLenM = Math.max(0.45, roofH - (centerH + M.heightM / 2) + 0.12);
             siels.push({
               id: `paris-siel-${line.id}-${stop.id}-p${sideIdx}-${k}`, lineId: serviceId, stationId: stop.id, directionLabel: dirLabel,
-              spec: { stationId: `paris-${stop.id}`, platformLabel: dirLabel, stopIds: [stopId], services: [serviceId], formatService: () => ({ line: `M${meta.code}`, destination: dirLabel }) },
+              spec: { stationId: `paris-${stop.id}`, platformLabel: dirLabel, stopIds, services: [serviceId], formatService: () => ({ line: `M${meta.code}`, destination: dirLabel }) },
               at: [pt[0], platY + centerH * unit, pt[1]], heading, postPoints: posts, deckY: platY,
               mount: { mode: "ceiling", hangerLenM, roofH },
             });
@@ -297,7 +296,7 @@ function resolveParisLayout(map: CityMap) {
             const centerH = 2.95;
             siels.push({
               id: `paris-siel-${line.id}-${stop.id}-p${sideIdx}-${k}`, lineId: serviceId, stationId: stop.id, directionLabel: dirLabel,
-              spec: { stationId: `paris-${stop.id}`, platformLabel: dirLabel, stopIds: [stopId], services: [serviceId], formatService: () => ({ line: `M${meta.code}`, destination: dirLabel }) },
+              spec: { stationId: `paris-${stop.id}`, platformLabel: dirLabel, stopIds, services: [serviceId], formatService: () => ({ line: `M${meta.code}`, destination: dirLabel }) },
               at: [pt[0], platY + centerH * unit, pt[1]], heading: across, postPoints: gSpot.posts, deckY: platY,
               mount: { mode: "ground", centerHeightM: centerH, postHalfSpanM: gSpot.halfSpanM },
             });
@@ -343,7 +342,7 @@ export function parisStationPlacements(map: CityMap): ScreenPlacementRecord[] {
   const layout = resolveParisLayout(map), M = sielMetrics();
   return [
     ...layout.siels.map((m): ScreenPlacementRecord => ({
-      id: m.id, cityId: "paris", kind: "screen", at: m.at, heading: m.heading,
+      id: m.id, departures: m.spec, cityId: "paris", kind: "screen", at: m.at, heading: m.heading,
       widthMetres: M.widthM, heightMetres: M.heightM, textHeightMetres: M.digitHeightM,
       surface: "platform", postPoints: m.postPoints, mountMode: m.mount.mode, deckY: m.deckY,
       ...(m.mount.mode === "ceiling" ? { roofHeightAboveDeckM: m.mount.roofH } : {}),

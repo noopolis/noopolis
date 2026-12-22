@@ -1,8 +1,12 @@
 import { afterEach, expect, it } from "vitest";
 import { pinLook } from "../../../core/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
+import { worldToBirHakeimLocal } from "../layout/paris-bir-hakeim-track.ts";
+import type { StationDeparture } from "../layout/station-departures.ts";
 import { cityStationScreenInstances } from "./station-screens-cities.ts";
-import { clearStationScreenCaches } from "./station-screens-kit.ts";
+import { clearStationScreenCaches, type ScreenPlacementRecord } from "./station-screens-kit.ts";
+import { parisBirHakeimFrameForTest } from "./station-place-paris.ts";
+import { buildParisSielMesh, parisStationPlacements } from "./station-screens-paris.ts";
 
 afterEach(() => { pinLook(null); clearStationScreenCaches(); });
 
@@ -29,4 +33,33 @@ it("hangs the smaller, deeper board in the Detailed look only", () => {
   const detailed = boardSizes(), has = (sizes: Set<string>, width: string): boolean => [...sizes].some((size) => size.startsWith(width));
   expect([has(plain, "1.18x"), has(plain, "1.08x")]).toEqual([true, false]);
   expect([has(detailed, "1.18x"), has(detailed, "1.08x")]).toEqual([false, true]);
+});
+
+it("names on each side of the track the trains that run there: Étoile on the right of the line, Nation on the left", () => {
+  const map = cityMap("paris"), hall = parisBirHakeimFrameForTest(map)!;
+  const of = (stop: string): ScreenPlacementRecord[] => parisStationPlacements(map).filter((p) => p.id.includes(`-${stop}-`) && p.departures);
+  const calls = (stop: string): string[] => [...new Set(of(stop).map(({ departures: d }) => `${d!.platformLabel}: ${d!.stopIds.join() || "none"}`))].sort();
+  for (const look of ["current", "detailed"] as const) {
+    pinLook(look);
+    expect(calls("bir-hakeim")).toEqual(["Nation: bir-hakeim-r", "Étoile: bir-hakeim"]);
+    const sides = of("bir-hakeim").map((p) => [p.departures!.platformLabel, Math.sign(worldToBirHakeimLocal(hall, p.at[0], p.at[2])[1])] as const);
+    expect(new Set(sides.map(([label, side]) => `${label} ${side}`)).size, "one name a side").toBe(2);
+    // At either end of a line the trains turn, so nobody calls at the far platform.
+    expect(calls("dupleix")).toEqual(["Nation: none", "Étoile: dupleix"]);
+    expect(calls("gare-d-austerlitz")).toEqual(["Bobigny: gare-d-austerlitz", "Pl. d'Italie: none"]);
+  }
+});
+
+it("shows 0 only while the train stands at the platform", () => {
+  const train = (remainingSeconds: number, atPlatform: boolean): StationDeparture => ({ vehicleId: "line-m6/1", serviceId: "line-m6", stopId: "bir-hakeim",
+    line: "M6", destination: "Étoile", remainingTicks: remainingSeconds / 15, remainingSeconds, minutes: remainingSeconds < 20 ? 0 : Math.ceil(remainingSeconds / 60),
+    atPlatform, status: "on_time", delayMinutes: 0 });
+  const faces = (departure: StationDeparture): string => JSON.stringify(buildParisSielMesh("line-m6", "Étoile", [departure], 43200).faces);
+  clearStationScreenCaches();
+  const soon = faces(train(15, false));
+  clearStationScreenCaches();
+  const minute = faces(train(50, false));
+  clearStationScreenCaches();
+  expect(soon, "the last seconds still read 1").toBe(minute);
+  expect(faces(train(0, true))).not.toBe(minute);
 });

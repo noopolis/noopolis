@@ -13,7 +13,7 @@ import { cityStreetscape } from "../layout/city-streetscape.ts";
 import {
   TOKYO_STATION_NAME, TS_CANOPY_EAVE, TS_VIADUCT_S0, TS_VIADUCT_S1, TS_VIADUCT_T0, TS_VIADUCT_T1, tokyoStationFrame,
 } from "../layout/tokyo-landmark-station-frame.ts";
-import type { LiveTransitVehicle, ServiceCircuit } from "../layout/station-departures.ts";
+import type { LiveTransitVehicle, PlatformDepartureSpec, ServiceCircuit } from "../layout/station-departures.ts";
 import type { SceneryTrain } from "../layout/street-router-types.ts";
 import { insideParisBirHakeimCanopy } from "./station-place-paris.ts";
 
@@ -57,6 +57,8 @@ export interface ScreenPlacementRecord {
   readonly deckY?: number | undefined;
   /** Exact height in metres from `deckY` up to the live overhead roof when `mountMode === "ceiling"`. */
   readonly roofHeightAboveDeckM?: number | undefined;
+  /** Whose departures a live board shows. */
+  readonly departures?: PlatformDepartureSpec | undefined;
   /** All display text labels rendered on this sign/board (for width-fit verification). */
   readonly signTexts?: readonly { readonly text: string; readonly maxWidthM: number; readonly heightM: number }[] | undefined;
 }
