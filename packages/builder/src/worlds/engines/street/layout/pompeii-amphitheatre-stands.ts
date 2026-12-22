@@ -11,7 +11,6 @@ import { sellerAt, sellersOf, type Seller } from "./pompeii-amphitheatre-vendors
 import { openingOf, streetOfSeat, wayToSeat } from "./pompeii-amphitheatre-ways-in.ts";
 import { alongWay, hash01, WALK_PACE_M, wayMinutes, wayOf, type Leg, type MovingPerson, type Way } from "./pompeii-venue-crowd.ts";
 import { AMPHITHEATRE, POMPEII_VENUE_DATA, type VenueData } from "./pompeii-venue-schedule.ts";
-import type { Point3 } from "./street-path-types.ts";
 
 /** Longest walk from a house to a seat, minutes. */
 export const LONGEST_WALK_MIN = 11;
@@ -41,10 +40,11 @@ interface Turns {
   readonly spells: Int32Array;
   readonly rolls: Float32Array;
 }
+type Spot = readonly [number, number, number];
 /** A ball round a part of the crowd: the people in the building, or those on their way between it and one house. */
-export interface StandsPart { readonly at: Point3; readonly radius: number }
+export interface StandsPart { readonly at: Spot; readonly radius: number }
 /** The places of one tier between two aisles, by their index, and two of them: in its lowest row and in its highest. */
-export interface SeatBlock extends StandsPart { readonly places: readonly number[]; readonly corners: readonly Point3[]; readonly offset: number }
+export interface SeatBlock extends StandsPart { readonly places: readonly number[]; readonly corners: readonly Spot[]; readonly offset: number }
 /** Who of a block keeps their place all through one moment of the clock, and who is on the way for some of it. */
 interface Moment { readonly moment: number; readonly steady: readonly number[]; readonly astir: readonly number[] }
 /** Moments in a minute. Nobody's part in a moment is worked out twice; each block's moments change at a time of their own. */
@@ -74,7 +74,7 @@ function momentOf(block: SeatBlock, { come, go, about, street, streets }: Turns,
   moments.set(block, made);
   return made;
 }
-function around(points: readonly Point3[], pad = 1): StandsPart {
+function around(points: readonly Spot[], pad = 1): StandsPart {
   const low = [0, 1, 2].map((k) => points.reduce((n, p) => Math.min(n, p[k]!), Infinity)), high = [0, 1, 2].map((k) => points.reduce((n, p) => Math.max(n, p[k]!), -Infinity));
   return { at: [(low[0]! + high[0]!) / 2, (low[1]! + high[1]!) / 2, (low[2]! + high[2]!) / 2], radius: Math.hypot(high[0]! - low[0]!, high[1]! - low[1]!, high[2]! - low[2]!) / 2 + pad };
 }
