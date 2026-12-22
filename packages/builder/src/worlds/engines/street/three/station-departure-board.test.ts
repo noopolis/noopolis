@@ -165,4 +165,27 @@ describe("Live station departure boards", () => {
       assert.ok(stops.includes("friedrichstrasse-r"), `${id} missing eastbound friedrichstrasse-r stop`);
     }
   });
+
+  it("displays delayed and cancelled train statuses and uses bright daytime self-lit contrast", () => {
+    const delayedAndCancelled: LiveTransitVehicle[] = [
+      { id: "s7/1", service: "line-s7", stop: "hauptbahnhof", waiting: true, dwellSince: 80, dwellUntil: 94 },
+      { id: "s5/1", service: "line-s5", nextStop: "friedrichstrasse-r", progress: 0.5, cancelled: true },
+    ];
+    const rows = computePlatformDepartures(track6Spec, services, delayedAndCancelled, 88, 5, 2);
+    assert.equal(rows.length, 2);
+    const s5 = rows.find((r) => r.vehicleId === "s5/1")!;
+    const s7 = rows.find((r) => r.vehicleId === "s7/1")!;
+    assert.equal(s5.status, "cancelled");
+    assert.equal(formatDepartureMinutes(s5.remainingSeconds, s5.atPlatform, s5.status), "cancelled");
+    assert.equal(s7.status, "delayed");
+    assert.equal(formatDepartureMinutes(s7.remainingSeconds, s7.atPlatform, s7.status), "delayed");
+
+    const mount = berlinFriedrichstrasseBoards()[1]!;
+    const mesh = buildDepartureBoardMesh(mount, rows);
+    let maxWhite = 0;
+    for (let i = 0; i < mesh.vertices.length; i += 6) {
+      maxWhite = Math.max(maxWhite, mesh.vertices[i + 3]!);
+    }
+    assert.ok(maxWhite > 2.0, `expected HDR-boosted bright daytime lettering, got max R=${maxWhite}`);
+  });
 });

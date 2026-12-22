@@ -16,6 +16,8 @@ export interface ServiceCircuit {
   readonly stops: readonly ServiceStopSchedule[];
 }
 
+export type DepartureStatus = "on_time" | "delayed" | "cancelled";
+
 export interface LiveTransitVehicle {
   readonly id: string;
   readonly service: string;
@@ -25,6 +27,11 @@ export interface LiveTransitVehicle {
   readonly waiting?: boolean | undefined;
   readonly dwellSince?: number | undefined;
   readonly dwellUntil?: number | undefined;
+  readonly delayed?: boolean | undefined;
+  readonly cancelled?: boolean | undefined;
+  readonly delayTicks?: number | undefined;
+  readonly delaySeconds?: number | undefined;
+  readonly status?: string | undefined;
 }
 
 export interface PlatformDepartureSpec {
@@ -52,6 +59,8 @@ export interface StationDeparture {
   readonly remainingSeconds: number;
   readonly minutes: number;
   readonly atPlatform: boolean;
+  readonly status: DepartureStatus;
+  readonly delayMinutes: number;
 }
 
 function defaultLineLabel(serviceId: string): string {
@@ -137,10 +146,59 @@ function ticksToStop(
   return { ticks: remaining, atPlatform: false };
 }
 
-/** Formats remaining seconds as a crisp departure-board minute readout. */
-export function formatDepartureMinutes(remainingSeconds: number, atPlatform: boolean): string {
-  if (atPlatform || remainingSeconds < 20) return "0 min";
-  return `${Math.max(1, Math.ceil(remainingSeconds / 60))} min`;
+export interface DepartureReadoutLabels {
+  readonly arriving?: string | undefined;
+  readonly minutesSuffix?: string | undefined;
+  readonly delayed?: string | undefined;
+  readonly cancelled?: string | undefined;
+}
+
+/** Formats remaining seconds and status as a crisp departure-board readout. */
+export function formatDepartureMinutes(
+  remainingSeconds: number,
+  atPlatform: boolean,
+  status: DepartureStatus = "on_time",
+  labels?: DepartureReadoutLabels,
+): string {
+  if (status === "cancelled") return labels?.cancelled ?? "cancelled";
+  if (status === "delayed") return labels?.delayed ?? "delayed";
+  if (atPlatform || remainingSeconds < 20) return labels?.arriving ?? "0 min";
+  const suffix = labels?.minutesSuffix ?? "min";
+  return `${Math.max(1, Math.ceil(remainingSeconds / 60))} ${suffix}`;
+}
+
+function vehicleStatus(
+  vehicle: LiveTransitVehicle,
+  stops: readonly ServiceStopSchedule[],
+  renderTick: number,
+  stepSec: number,
+): { readonly status: DepartureStatus; readonly delayMinutes: number } {
+  const raw = typeof vehicle.status === "string" ? vehicle.status.toLowerCase() : "";
+  if (vehicle.cancelled === true || raw === "cancelled" || raw === "canceled") {
+    return { status: "cancelled", delayMinutes: 0 };
+  }
+  let extraSeconds = 0;
+  if (Number.isFinite(vehicle.delaySeconds) && Number(vehicle.delaySeconds) > 0) {
+    extraSeconds = Math.max(extraSeconds, Number(vehicle.delaySeconds));
+  }
+  if (Number.isFinite(vehicle.delayTicks) && Number(vehicle.delayTicks) > 0) {
+    extraSeconds = Math.max(extraSeconds, Number(vehicle.delayTicks) * stepSec);
+  }
+  if (vehicle.waiting && vehicle.stop !== undefined) {
+    const sched = stops.find((s) => s.id === vehicle.stop);
+    if (sched) {
+      const heldTicks = Number.isFinite(vehicle.dwellUntil) && Number.isFinite(vehicle.dwellSince)
+        ? Number(vehicle.dwellUntil) - Number(vehicle.dwellSince) - sched.dwell_ticks
+        : Number.isFinite(vehicle.dwellSince)
+          ? renderTick - Number(vehicle.dwellSince) - sched.dwell_ticks
+          : 0;
+      if (heldTicks > 2) extraSeconds = Math.max(extraSeconds, heldTicks * stepSec);
+    }
+  }
+  if (vehicle.delayed === true || raw === "delayed" || raw === "late" || extraSeconds >= 30) {
+    return { status: "delayed", delayMinutes: Math.max(1, Math.round(extraSeconds / 60)) };
+  }
+  return { status: "on_time", delayMinutes: 0 };
 }
 
 /**
@@ -170,7 +228,14 @@ export function computePlatformDepartures(
       if (targetIdx < 0) continue;
       const eta = ticksToStop(vehicle, circuit.stops, targetIdx, renderTick);
       if (!eta) continue;
-      const remainingSeconds = Math.max(0, eta.ticks * stepSec);
+      const state = vehicleStatus(vehicle, circuit.stops, renderTick, stepSec);
+      const extraTicks = Number.isFinite(vehicle.delayTicks) && Number(vehicle.delayTicks) > 0
+        ? Number(vehicle.delayTicks)
+        : Number.isFinite(vehicle.delaySeconds) && Number(vehicle.delaySeconds) > 0
+          ? Number(vehicle.delaySeconds) / stepSec
+          : 0;
+      const remainingTicks = eta.ticks + (eta.atPlatform ? 0 : extraTicks);
+      const remainingSeconds = Math.max(0, remainingTicks * stepSec);
       const minutes = eta.atPlatform || remainingSeconds < 20 ? 0 : Math.max(1, Math.ceil(remainingSeconds / 60));
       const labels = (spec.formatService ?? defaultDestination)(vehicle.service, stopId, circuit.stops);
       const entry: StationDeparture = {
@@ -179,10 +244,12 @@ export function computePlatformDepartures(
         stopId,
         line: labels.line,
         destination: labels.destination,
-        remainingTicks: eta.ticks,
+        remainingTicks,
         remainingSeconds,
         minutes,
         atPlatform: eta.atPlatform,
+        status: state.status,
+        delayMinutes: state.delayMinutes,
       };
       if (!best || entry.remainingSeconds < best.remainingSeconds) best = entry;
     }

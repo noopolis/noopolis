@@ -4,7 +4,7 @@
 import type { Society } from "@noopolis/model";
 import {
   cityMesh, drawSignLine, finishTintedMesh, materialRgb, selfLit,
-  type CityMesh, type Material, type TrafficInstance,
+  type CityMesh, type TrafficInstance,
 } from "../../../shared/three/index.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
@@ -16,17 +16,11 @@ import {
 import { columns, isFriedrichstrasse, stationPoint, stationYaw } from "./berlin-friedrichstrasse.ts";
 import { EXIT_SIGN_US, SPINE_V, TWIN_POST_SIGN_US } from "./berlin-platform-furniture.ts";
 import { analyzePlatformHole, localHolePoint } from "./city-platform-openings.ts";
+import {
+  BERLIN_SBAHN_BOARD_THEME, boostSelfLitMesh, type DepartureBoardTheme,
+} from "./station-departure-themes.ts";
 
-export interface DepartureBoardTheme {
-  readonly housing: Material;
-  readonly face: Material;
-  readonly headerBar: Material;
-  readonly primaryText: Material;
-  readonly secondaryText: Material;
-  readonly minuteText: Material;
-  readonly emptyText: Material;
-  readonly sectionBar: Material;
-}
+export { BERLIN_SBAHN_BOARD_THEME, boostSelfLitMesh, type DepartureBoardTheme };
 
 export interface DepartureBoardMount {
   readonly id: string;
@@ -42,18 +36,6 @@ export interface DepartureBoardMount {
   readonly maxEntries?: number | undefined;
   readonly theme: DepartureBoardTheme;
 }
-
-/** Authentic DB Berlin S-Bahn dark-blue suspended Zugzielanzeiger look. */
-export const BERLIN_SBAHN_BOARD_THEME: DepartureBoardTheme = {
-  housing: "#23282c",
-  face: "#0c2246",
-  headerBar: "#143568",
-  primaryText: selfLit("#ffe8a3"),
-  secondaryText: selfLit("#dce9ff"),
-  minuteText: selfLit("#ffe8a3"),
-  emptyText: selfLit("#9cb4d6"),
-  sectionBar: "#d6dde8",
-};
 
 const BERLIN_TERMINI: Readonly<Record<string, readonly [west: string, east: string]>> = {
   "line-s3": ["Spandau", "Erkner"],
@@ -74,7 +56,9 @@ const boardMeshCache = new Map<string, CityMesh>();
 const MAX_BOARD_CACHE = 96;
 
 function readoutKey(mount: DepartureBoardMount, departures: readonly StationDeparture[]): string {
-  const rows = departures.map((d) => `${d.line}|${d.destination}|${formatDepartureMinutes(d.remainingSeconds, d.atPlatform)}`);
+  const rows = departures.map((d) =>
+    `${d.line}|${d.destination}|${d.status}|${formatDepartureMinutes(d.remainingSeconds, d.atPlatform, d.status, mount.theme.labels)}`,
+  );
   return `${mount.id}::${rows.join(";")}`;
 }
 
@@ -144,29 +128,36 @@ export function buildDepartureBoardMesh(
       continue;
     }
 
-    const leftWidth = insetW * 0.60, rightWidth = insetW * 0.25;
+    const leftWidth = insetW * 0.59, rightWidth = insetW * 0.27;
     const leftCenter = -insetW / 2 + 0.045 + leftWidth / 2;
     const rightCenter = insetW / 2 - 0.045 - rightWidth / 2;
 
     rows.slice(0, 2).forEach((entry, rowIdx) => {
       const primary = rowIdx === 0;
-      const rowH = primary ? Math.min(0.115, h * 0.27) : Math.min(0.088, h * 0.21);
-      const rowY = primary ? h * 0.12 : -h * 0.17;
+      const rowH = primary ? Math.min(0.128, h * 0.30) : Math.min(0.096, h * 0.23);
+      const rowY = primary ? h * 0.13 : -h * 0.17;
       const label = `${entry.line} ${entry.destination}`;
-      const minText = formatDepartureMinutes(entry.remainingSeconds, entry.atPlatform);
+      const minText = formatDepartureMinutes(entry.remainingSeconds, entry.atPlatform, entry.status, theme.labels);
+      const rightFace = entry.status === "cancelled"
+        ? theme.cancelledText
+        : entry.status === "delayed"
+          ? theme.delayedText
+          : primary
+            ? theme.minuteText
+            : theme.secondaryText;
       drawSignLine(mesh, label, {
         x: xPos(leftCenter), y: rowY, z: textZ, height: rowH, width: leftWidth,
         depth: 0, face: primary ? theme.primaryText : theme.secondaryText, reverse,
       });
       drawSignLine(mesh, minText, {
         x: xPos(rightCenter), y: rowY, z: textZ, height: rowH * 0.92, width: rightWidth,
-        depth: 0, face: primary ? theme.minuteText : theme.secondaryText, reverse,
+        depth: 0, face: rightFace, reverse,
       });
     });
   }
 
   const radius = Math.hypot(w / 2, h / 2 + 0.3, d / 2) + 0.15;
-  finishTintedMesh(mesh, radius);
+  boostSelfLitMesh(finishTintedMesh(mesh, radius), theme.dayBoost ?? 2.25);
   if (boardMeshCache.size >= MAX_BOARD_CACHE) boardMeshCache.clear();
   boardMeshCache.set(key, mesh);
   return mesh;
@@ -268,20 +259,20 @@ let stationNameSignMesh: CityMesh | undefined;
 function berlinStationNameSignMesh(): CityMesh {
   if (stationNameSignMesh) return stationNameSignMesh;
   const mesh = cityMesh();
-  const face = selfLit("#f7f9ff");
+  const face = selfLit("#ffffff");
   for (const dir of [1, -1] as const) {
     drawSignLine(mesh, "Berlin Friedrichstraße", {
       x: 0, y: -0.04, z: dir * 0.08, height: 0.21, width: 2.24, depth: 0, face, reverse: dir < 0,
     });
   }
-  return (stationNameSignMesh = finishTintedMesh(mesh, 1.35));
+  return (stationNameSignMesh = boostSelfLitMesh(finishTintedMesh(mesh, 1.35), 2.35));
 }
 
 let exitSignTextMesh: CityMesh | undefined;
 function berlinExitSignTextMesh(): CityMesh {
   if (exitSignTextMesh) return exitSignTextMesh;
   const mesh = cityMesh();
-  const face = selfLit("#f7f9ff");
+  const face = selfLit("#ffffff");
   for (const dir of [1, -1] as const) {
     const rev = dir < 0;
     const xPos = (localX: number) => dir * localX;
@@ -292,7 +283,7 @@ function berlinExitSignTextMesh(): CityMesh {
       x: xPos(-0.18), y: -0.095, z: dir * 0.078, height: 0.092, width: 0.90, depth: 0, face, reverse: rev,
     });
   }
-  return (exitSignTextMesh = finishTintedMesh(mesh, 1.15));
+  return (exitSignTextMesh = boostSelfLitMesh(finishTintedMesh(mesh, 1.15), 2.35));
 }
 
 /** Produces ready-to-render TrafficInstance meshes for every live station departure board. */
