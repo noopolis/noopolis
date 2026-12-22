@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { DataTexture } from "three";
+import { BoxGeometry, DataTexture, Group, type Material, Mesh, MeshStandardMaterial } from "three";
 import { describe, it } from "vitest";
 import { hasLandmarkFile, loadLandmarkFile } from "#landmark-models";
-import { createGiUniforms, syncGiUniforms } from "./landmark-gi-lightmap.ts";
+import { createGiUniforms, syncGiUniforms, takeBakedPictures } from "./landmark-gi-lightmap.ts";
 import type { SceneLighting } from "./scene-frame.ts";
 
 describe("Authored landmark GLB catalog", () => {
@@ -32,6 +32,17 @@ describe("Authored landmark GLB catalog", () => {
       assert.ok(hallFloor?.primitives?.[0]?.attributes?.["TEXCOORD_1"] !== undefined, id + " exports TEXCOORD_1 lightmap UVs");
       assert.ok(doc.extensionsUsed?.includes("EXT_meshopt_compression"), id + " is meshopt compressed");
     }
+  });
+
+  it("takes the carriers of the baked pictures out of the scene, so that nothing is compiled that is never released", () => {
+    const scene = new Group(), hall = new Group(), map = new DataTexture(new Uint8Array(4), 1, 1);
+    const wall = new Mesh(new BoxGeometry(), new MeshStandardMaterial({ name: "Hbf_wall", map }));
+    hall.add(wall, new Mesh(new BoxGeometry(), new MeshStandardMaterial({ name: "__HbfLmSky", map })));
+    scene.add(hall);
+    const released = new Set<Material>(), pictures = takeBakedPictures(scene, released);
+    assert.equal(pictures.get("LmSky"), map);
+    assert.deepEqual(hall.children, [wall]);
+    assert.equal(released.size, 1);
   });
 
   it("multiplies dual Cycles GI sky and lamp lightmaps by hour of day and zeroes sky underground", () => {

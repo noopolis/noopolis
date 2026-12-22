@@ -15,33 +15,40 @@ const NEAR_DETAIL_UNITS = 155;
 
 type QualityTier = ReturnType<typeof qualityProfile>["tier"];
 
-const wellCavityCache = new WeakMap<HbfFrame, Float32Array>();
+type Rect = readonly [west: number, east: number, north: number, south: number];
+// Two escalator wells down to the shopping level in local metres, and the open north hall down to the tracks
+const HALL_WELLS: readonly Rect[] = [
+  [-16.5, -3.4, -14.0, 2.30],
+  [3.4, 16.5, -14.0, 2.30],
+  [-15.8, 16.4, -67.4, -14.0],
+];
+// The whole lower hall with its tunnels: its tracks lie below the city's ground
+const LOWER_HALL: readonly Rect[] = [[-44, 45, -118, 118]];
+// The cut stands just over the ground and once more just under it, for an eye close above it.
+const CUT_LEVELS = [0.01, -0.02];
 
-function hbfEscalatorWellCavity(frame: HbfFrame): Float32Array {
-  const cached = wellCavityCache.get(frame);
+const cavities = new WeakMap<HbfFrame, Map<readonly Rect[], Float32Array>>();
+
+function hbfCavity(frame: HbfFrame, rects: readonly Rect[]): Float32Array {
+  const known = cavities.get(frame) ?? new Map<readonly Rect[], Float32Array>(), cached = known.get(rects);
   if (cached) return cached;
-  // Two escalator wells down to the shopping level in local metres, and the open north hall down to the tracks
-  const rects: readonly (readonly [number, number, number, number])[] = [
-    [-16.5, -3.4, -14.0, 2.30],
-    [3.4, 16.5, -14.0, 2.30],
-    [-15.8, 16.4, -67.4, -14.0],
-  ];
-  const out = new Float32Array(rects.length * 6 * 6);
+  const out = new Float32Array(rects.length * CUT_LEVELS.length * 6 * 6);
   const pt = (sM: number, tM: number): readonly [number, number] => [
     frame.centre[0] + frame.ew[0] * (sM / CITY_UNIT) + frame.ns[0] * (tM / CITY_UNIT),
     frame.centre[1] + frame.ew[1] * (sM / CITY_UNIT) + frame.ns[1] * (tM / CITY_UNIT),
   ];
   let i = 0;
-  const push = (x: number, z: number) => {
-    out[i++] = x; out[i++] = GROUND_Y + 0.01; out[i++] = z;
+  const push = (x: number, y: number, z: number) => {
+    out[i++] = x; out[i++] = GROUND_Y + y; out[i++] = z;
     out[i++] = 0; out[i++] = 0; out[i++] = 0;
   };
-  for (const [s0, s1, t0, t1] of rects) {
+  for (const y of CUT_LEVELS) for (const [s0, s1, t0, t1] of rects) {
     const [x0, z0] = pt(s0, t0), [x1, z1] = pt(s1, t0), [x2, z2] = pt(s1, t1), [x3, z3] = pt(s0, t1);
-    push(x0, z0); push(x1, z1); push(x2, z2);
-    push(x0, z0); push(x2, z2); push(x3, z3);
+    push(x0, y, z0); push(x1, y, z1); push(x2, y, z2);
+    push(x0, y, z0); push(x2, y, z2); push(x3, y, z3);
   }
-  wellCavityCache.set(frame, out);
+  known.set(rects, out);
+  cavities.set(frame, known);
   return out;
 }
 
@@ -80,6 +87,6 @@ export function berlinHbfGlbDraws(
     yaw: frame.yaw,
     scale: 1 / CITY_UNIT,
     hideGroups,
-    ...(hallVisible && { groundCavity: hbfEscalatorWellCavity(frame) }),
+    groundCavity: hbfCavity(frame, hallVisible ? HALL_WELLS : LOWER_HALL),
   }];
 }

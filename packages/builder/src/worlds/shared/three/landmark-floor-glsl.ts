@@ -1,0 +1,81 @@
+// Sun patches and floor mirror of the station halls, worked out from their real roofs, decks and glass fronts.
+// Needs hbfSampleEnvRough and uEnvHall in the same shader. Points are in the station's frame: x east, y up, z south.
+export const STATION_FLOOR_GLSL = `
+float hbfSlabJointMask(vec2 p) {
+  vec2 f = abs(fract(p / 1.2) - 0.5) * 2.0;
+  return 1.0 - max(smoothstep(0.96, 0.994, f.x), smoothstep(0.96, 0.994, f.y)) * 0.44;
+}
+// Where the station's own roofs and floors let the sun through, for a point and a sun direction in its frame.
+float hbfOpenToSun(vec3 lp, vec3 d) {
+  float up = max(d.y, 0.22), open = 1.0;
+  if (lp.y < 9.0) {  // Past the curved track deck
+    vec2 p = lp.xz + d.xz * ((9.9 - lp.y) / up);
+    float off = (p.y + 7.15 - 0.225 * p.x - 0.00081 * p.x * p.x) * 0.975;
+    open *= max(smoothstep(-37.6, -38.8, off), smoothstep(35.6, 36.8, off));
+  }
+  if (lp.y < 4.2) {  // Past the southern first floor gallery and its side decks
+    vec2 p = lp.xz + d.xz * ((4.5 - lp.y) / up);
+    float deck = max(smoothstep(40.2, 39.4, p.y), smoothstep(13.6, 14.2, abs(p.x)) * smoothstep(62.4, 61.6, p.y));
+    open *= 1.0 - deck * smoothstep(20.0, 21.0, p.y);
+  }
+  if (lp.y < -1.0) {  // Down the open well
+    vec2 p = lp.xz + d.xz * ((0.2 - lp.y) / up);
+    open *= smoothstep(-16.0, -15.6, p.x) * smoothstep(16.6, 16.2, p.x) * smoothstep(-67.6, -67.2, p.y);
+  }
+  vec2 roof = lp.xz + d.xz * (max(0.0, 21.5 - lp.y) / up);
+  if (lp.y < 9.0) open *= smoothstep(-19.4, -18.4, roof.x) * smoothstep(22.4, 21.4, roof.x);
+  float rib = smoothstep(0.03, 0.05, abs(fract(roof.y / 6.27) - 0.5));
+  float purlin = smoothstep(0.06, 0.10, abs(fract(roof.x / 1.94) - 0.5));
+  float edge = smoothstep(0.06, 0.09, abs(fract(roof.y / 1.57 + 0.25) - 0.5));
+  return open * rib * mix(0.35, 1.0, purlin) * mix(0.55, 1.0, edge);
+}
+vec3 hbfCitySunPatch(vec3 lp, vec3 ln, vec3 sunDir, vec3 sunCol) {
+  float ndl = max(dot(normalize(ln), normalize(sunDir)), 0.0);
+  if (ndl <= 0.02 || (sunCol.r + sunCol.g + sunCol.b) < 0.01) return vec3(0.0);
+  return sunCol * vec3(1.30, 1.12, 0.86) * ndl * hbfOpenToSun(lp, normalize(sunDir)) * 1.15;
+}
+// What a polished floor sees of the skewed glass front ahead, the glass roof and the dark office walls.
+vec3 hbfHallEndView(vec3 lp, vec3 r, float end, float day) {
+  vec3 sky = mix(vec3(0.030, 0.036, 0.050), vec3(0.52, 0.72, 0.84), day);
+  vec3 dark = mix(vec3(0.050, 0.046, 0.038), vec3(0.055, 0.075, 0.085), day);
+  float tz = (end - lp.z + 0.42 * lp.x) / (r.z - 0.42 * r.x);
+  if (tz <= 0.0) tz = 1e4;
+  float tx = (r.x > 0.0 ? 22.6 - lp.x : -19.6 - lp.x) / (abs(r.x) < 1e-4 ? 1e-4 : r.x);
+  float ty = (22.5 - lp.y) / max(r.y, 1e-3);
+  float front = smoothstep(1.0, 1.04, min(tx, ty) / tz);
+  vec3 p = lp + r * tz;
+  float net = smoothstep(0.02, 0.10, abs(fract((p.x + 11.3) / 2.07) - 0.5)) * smoothstep(0.02, 0.09, abs(fract((p.y - 4.78) / 1.52 + 0.5) - 0.5));
+  float leaf = 0.30 + 0.45 * smoothstep(0.18, 0.32, abs(fract(p.x / 4.35) - 0.5));
+  vec3 glass = sky * mix(leaf, 0.72 + 0.28 * net, smoothstep(3.1, 4.0, p.y));
+  vec3 q = lp + r * min(tx, ty);
+  float roof = step(ty, tx) * smoothstep(0.08, 0.2, abs(fract(q.z / 6.27) - 0.5));
+  float pane = smoothstep(0.06, 0.16, abs(fract(q.z / 1.5) - 0.5)) * smoothstep(0.06, 0.16, abs(fract(q.y / 1.5) - 0.5));
+  vec3 rest = mix(dark * (0.4 + 0.9 * pane), sky * 0.62, roof);
+  return mix(rest, glass, front);
+}
+vec3 hbfFloorGloss(vec3 lp, vec3 eyeL, float skyGain, float lampGain) {
+  vec3 vL = normalize(eyeL - lp);
+  vec3 rL = normalize(vec3(-vL.x, abs(vL.y) + 0.001, -vL.z));
+  vec3 invR = 1.0 / (rL + vec3(1e-5));
+  vec3 tmax = max((vec3(-20.0, 0.28, -24.0) - lp) * invR, (vec3(20.0, 14.5, 80.0) - lp) * invR);
+  vec3 hitPt = lp + rL * max(min(min(tmax.x, tmax.y), tmax.z), 0.5);
+  vec3 envHall = hbfSampleEnvRough(uEnvHall, hitPt - vec3(0.0, 2.6, 9.0), 0.011);
+  float day = clamp(skyGain / 0.54, 0.0, 1.0);
+  float reflScale = mix(clamp(lampGain * 0.26, 0.18, 0.55), 1.0, day);
+  // The stone is grey: its mirror keeps only a trace of the hall's colours.
+  float hallLuma = dot(envHall, vec3(0.2126, 0.7152, 0.0722));
+  vec3 tint = mix(vec3(1.04, 0.96, 0.86), vec3(0.97, 1.00, 1.03), day);
+  vec3 envLin = pow(max(mix(vec3(hallLuma), envHall, 0.20) * tint * reflScale, vec3(0.0)), vec3(1.35)) * 1.6;
+  float north = smoothstep(-40.0, -47.0, lp.z), south = smoothstep(38.0, 45.0, lp.z);
+  if (lp.y > -1.0) {
+    float ahead = rL.z < 0.0 ? north : south;
+    if (ahead > 0.0) envLin = mix(envLin, hbfHallEndView(lp, rL, rL.z < 0.0 ? -85.1 : 71.1, day), ahead);
+  } else {
+    envLin *= 0.55;
+  }
+  float c1 = exp(-pow((lp.x + 1.8) / 0.72, 2.0)) * smoothstep(4.8, 5.8, lp.z) * exp(-max(0.0, lp.z - 5.5) * 0.14);
+  float c2 = exp(-pow((lp.x - 7.6) / 0.72, 2.0)) * smoothstep(6.2, 7.2, lp.z) * exp(-max(0.0, lp.z - 6.8) * 0.14);
+  float occ = 1.0 - clamp(c1 + c2, 0.0, 0.80);
+  float fresnel = 0.05 + 0.62 * pow(1.0 - clamp(vL.y, 0.0, 1.0), 3.0);
+  return envLin * fresnel * hbfSlabJointMask(lp.xz) * occ * mix(1.0, 0.62, day);
+}`;
