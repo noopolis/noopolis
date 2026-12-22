@@ -18,8 +18,8 @@ const metres = (m: number): number => m / CITY_UNIT;
 // Steps across the arch, how much light the glass lets through (its opacity), and the steel's and glass's colours
 // as photographed at Centraal: light grey steel, pale blue-grey glass.
 const ARCH_STEPS = 12;
-export const GLASS_ALPHA = .28;
-const STEEL = "#c3cad0", COLUMN = "#6d767d", GLASS = "#d8e0e6", LAMP = "#ffe2a8";
+export const GLASS_ALPHA = .22;
+const STEEL = "#c3cad0", COLUMN = "#6d767d", GLASS = "#cdd8e0", LAMP = "#ffe2a8";
 // Historic Amsterdam Centraal warm dark brown-charcoal steel arches and flanges.
 const AMS_STEEL = "#5a4f46", AMS_FLANGE = "#3f3730", AMS_COLUMN = "#463e38";
 // A rib's width along the shed, how far the steel stands over the glass so the two never fight for a pixel, and the
@@ -70,7 +70,7 @@ export function shedGlass(m: MeshSink, frame: ShedFrame, origin: Corner): void {
 
 // The steel and lamps of one shed.
 function steel(m: MeshSink, map: CityMap, frame: ShedFrame, origin: Corner): void {
-  const ams = map.city === "amsterdam";
+  const ams = map.city === "amsterdam" && renderLook() === "detailed";
   const steelCol = ams ? AMS_STEEL : STEEL, flangeCol = ams ? AMS_FLANGE : STEEL, colColor = ams ? AMS_COLUMN : COLUMN;
   for (const a of ribStations(frame)) rib(m, frame, a, origin, steelCol, flangeCol, ams);
   const purlinSpots = ams ? [-.82, -.64, -.44, -.22, 0, .22, .44, .64, .82] : [-.5, 0, .5];
