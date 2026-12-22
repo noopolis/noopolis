@@ -234,12 +234,14 @@ ${ENV_ROUGH_GLSL}${STATION_FLOOR_GLSL}`,
       .replace(
         "#include <lights_fragment_end>",
         `#include <lights_fragment_end>
+  // Thin sheets and imported trains are seen from both sides
+  vec3 seenNorm = normalize(vHbfLocalNorm) * (dot(vHbfLocalNorm, uHbfEye - vHbfLocalPos) < 0.0 ? -1.0 : 1.0);
   ${isPaint ? `vec3 sunPatch = vec3(0.0);
-  vec3 giIrr = hbfPaintLight(vHbfLocalPos, normalize(vHbfLocalNorm), uSunDir, uSunColor, uSkyGain, uLampGain);`
+  vec3 giIrr = hbfPaintLight(vHbfLocalPos, seenNorm, uSunDir, uSunColor, uSkyGain, uLampGain);`
     : `vec3 skyIrr = texture2D(uLmSky, vLightMapUv).rgb;
   skyIrr = mix(vec3(dot(skyIrr, vec3(0.2126, 0.7152, 0.0722))), skyIrr, 0.55);  // The baked sky is bluer than the one drawn
   vec3 giIrr = (skyIrr * uSkyGain + texture2D(uLmLamp, vLightMapUv).rgb * uLampGain) * ${LM_RANGE.toFixed(1)};
-  vec3 sunPatch = hbfCitySunPatch(vHbfLocalPos, vHbfLocalNorm, uSunDir, uSunColor);`}
+  vec3 sunPatch = hbfCitySunPatch(vHbfLocalPos, seenNorm, uSunDir, uSunColor);`}
   vec3 diffOut = diffuseColor.rgb * (giIrr + sunPatch);
   vec3 specOut = vec3(0.0);
   if (uFloorMirror > 0.5) {
@@ -266,7 +268,7 @@ ${ENV_ROUGH_GLSL}${STATION_FLOOR_GLSL}`,
       )
       .replace("#include <colorspace_fragment>", "gl_FragColor.rgb = hbfFilmicSrgb(gl_FragColor.rgb, 1.0);");
   };
-  mat.customProgramCacheKey = () => `hbf-gi-filmic-${kind}-v14`;
+  mat.customProgramCacheKey = () => `hbf-gi-filmic-${kind}-v15`;
 }
 
 // At night some offices behind the outer glass are lit, storey by storey.

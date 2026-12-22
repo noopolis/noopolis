@@ -65,7 +65,7 @@ vec3 hbfHallEndView(vec3 lp, vec3 r, float end, float day) {
   vec3 q = lp + r * min(tx, ty);
   float roof = smoothstep(0.08, 0.2, abs(fract(q.z / 6.27) - 0.5));
   float pane = smoothstep(0.06, 0.16, abs(fract(q.z / 1.5) - 0.5)) * smoothstep(0.06, 0.16, abs(fract(q.y / 1.5) - 0.5));
-  vec3 rest = mix(dark * (0.4 + 0.9 * pane), mix(min(dark * 0.5, sky), sky * 0.62, roof), step(ty, tx));
+  vec3 rest = mix(dark * (0.75 + 0.55 * pane), mix(min(dark * 0.5, sky), sky * 0.62, roof), step(ty, tx));
   return mix(rest, glass, front);
 }
 vec3 hbfFloorGloss(vec3 lp, vec3 eyeL, float skyGain, float lampGain) {

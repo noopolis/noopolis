@@ -191,8 +191,8 @@ async function parseLandmarkGlb(
           const isOutLetters = low.includes("portalletters") && !low.includes("portallettersin");
           if (isOutLetters) { obj.renderOrder = 20; mat.transparent = true; mat.opacity = 1.0; mat.depthWrite = false; }
           const extExp = isOutLetters ? 6.0 : !isInterior && !isUpper && !isEmissive && !isPortalText ? 1.62 : 1.0;
-          // One paint serves every group of the file, but each group stands in its own light
-          const paintGi = low.startsWith("hbfpaint") ? isTief ? tiefGi : isUpper ? null : hallGi : null;
+          // One paint serves every group of the file, but each group stands in its own light; no sun gets below ground
+          const paintGi = isTief && !isEmissive && !isPortalText ? tiefGi : low.startsWith("hbfpaint") && !isUpper ? hallGi : null;
           if (paintGi) {
             mat = groupCloneCache.get(orig) ?? orig.clone();
             if (!groupCloneCache.has(orig)) applyStationShader(mat, paintGi, "paint");
