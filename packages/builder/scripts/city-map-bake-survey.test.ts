@@ -85,13 +85,14 @@ test("a lane line is painted three metres in nine and an edge line through", () 
   expect(area(edge[0]!)).toBeCloseTo(27 * .12);
 });
 
-test("traced paint loses rails, lone specks and what shines in a tree", () => {
-  const line = (...points: Point2[]) => ({ line: points, width: .12 }), letter = (x: number): Point2[] => box(x, x + .5, 2.6, 3.4);
-  const lane = line([0, 2], [30, 2]), rails = [-.72, .72].map((z) => line([0, z], [30, z])), dashes = [50, 50.7, 51.4].map((x) => line([x, 4], [x + .5, 4]));
-  const { lines, areas } = realPaint({ lines: [lane, ...rails, ...dashes, line([70, 4], [70.4, 4]), line([90, 4], [91, 4])], areas: [letter(10), letter(20), letter(60)] }, {
-    road: () => true, tree: ([x], reach) => Math.abs(x - 90) < reach || Math.abs(x - 20) < reach, track: ([, z], reach) => Math.abs(z) < reach,
+test("traced paint loses rails, kerb stones, lone specks, car parts and what shines in a tree", () => {
+  const line = (...points: Point2[]) => ({ line: points, width: .12 }), letter = (x: number): Point2[] => box(x, x + .5, 2.6, 4.4);
+  const lane = line([0, 2], [30, 2]), side = line([0, -18.4], [30, -18.4]), rails = [-.72, .72, -20.35, -18.89].map((z) => line([0, z], [30, z])), dashes = [50, 50.7, 51.4].map((x) => line([x, 4], [x + .5, 4]));
+  const { lines, areas } = realPaint({ lines: [lane, side, ...rails, ...dashes, line([0, 9.2], [2, 9.2]), line([70, 4], [70.4, 4]), line([90, 4], [91, 4])], areas: [letter(10), letter(20), letter(60), box(12, 13, 2.6, 3.4)] }, {
+    road: () => true, tree: ([x], reach) => Math.abs(x - 90) < reach || Math.abs(x - 20) < reach, track: ([x, z], reach) => [0, -20].map((at): Point2 => [x, at]).find(([, at]) => Math.abs(z - at) < reach),
+    kerb: ([x, z], reach) => Math.abs(z - 9) < reach ? [x, 9] : undefined,
   });
-  expect(lines).toEqual([lane, ...dashes]);
+  expect(lines).toEqual([lane, side, ...dashes]);
   expect(areas).toEqual([letter(10)]);
 });
 

@@ -1,7 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { setRenderLook } from "../../../core/index.ts";
-import { cityMesh } from "../../../shared/three/index.ts";
-import { groundDetailedFragmentShader } from "../../../shared/three/ground-shader.ts";
+import { cityMesh, groundDetailedFragmentShader } from "../../../shared/three/index.ts";
 import { meteredGround, surveyed, surveyGroundPatch, surveyPending, surveyStep, withoutSurveyedStops } from "./city-survey.ts";
 import { paintOf } from "./city-survey-vehicles.ts";
 import { surveyGround, SurveySurface } from "./city-survey-paving.ts";

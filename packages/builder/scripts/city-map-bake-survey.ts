@@ -165,14 +165,14 @@ const linesOf = ({ geometry }: SurveyFeature): Point2[][] => ((geometry.type ===
 const byHand = (TRACED[id] ?? []).map(ringOf), handed = lineIndex(byHand, 4), today = await features("paint_lines");
 for (const line of byHand) for (let i = 0; i + 1 < line.length; i++) paint(paintLine(line.slice(i, i + 2), "2"));
 const streets = lineIndex(map.ways.filter(({ kind, points }) => kind !== "service" && DRIVABLE_WAYS.has(kind) && points.length > 1).map(({ points }) => points.map(metres)), 24);
-const crowns = new Spots();
+const crowns = new Spots(), stones = lineIndex(kerbs, 12);
 for (const at of trees) crowns.add(at, "");
 const traced = realPaint({
   lines: today.flatMap((feature) => linesOf(feature).map((line) => ({ line, width: Number(feature.properties.look) }))),
   areas: (await features("paint_areas")).flatMap((feature) => polygonsOf(feature).map(([ring]) => ring!)),
 }, {
   road: (p) => !handed.near(p, .8) && (covered.at(p) ? !!covered.at(p, (use) => DRIVEN.has(use)) : !!streets.near(p, 9)),
-  tree: (p, reach) => !!crowns.find(p, reach, (gap) => gap < reach), track: (p, reach) => !!trams.near(p, reach),
+  tree: (p, reach) => !!crowns.find(p, reach, (gap) => gap < reach), track: (p, reach) => trams.near(p, reach)?.at, kerb: (p, reach) => stones.near(p, reach)?.at,
 });
 count("traced lines that are no paint", today.length - traced.lines.length);
 paint(traced.lines.map(({ line, width }) => ribbon(line, width / 2)));
@@ -217,7 +217,7 @@ const lanes = links.filter(({ classes }) => classes.some((one) => one !== "b" &&
 const drives = shiftRoads(lanes, covered);
 for (const feature of await features("parked_areas")) for (const rings of polygonsOf(feature)) seen.add(rings, true);
 const parked = parkCars({ kerbs: raised, covered, seen, coats, houses, spots: [...spots, ...stops.placed.flatMap(stopKerb)], lines: [
-  { points: trackLines, room: 1.45 }, { points: moved(drives), room: 1.02 }, { points: byHand, room: .3 }, { points: moved(shifted, ({ kind }) => kind === "crossing"), room: .9 },
+  { points: trackLines, room: 1.45 }, { points: moved(drives), room: 1.02 }, { points: byHand, room: .3 }, { points: moved(shifted, ({ kind }) => kind === "crossing"), room: .9 }, { points: moved(shifted), room: .4 },
 ] });
 count("bicycles", fillRacks(placed, (p, room, rack) => !touchesHouse(houses, p, .22) && !walkers.near(p, room + .25) && !trams.near(p, room + 1.43)
   && !parked.hit(p, room, rack), parked.take));

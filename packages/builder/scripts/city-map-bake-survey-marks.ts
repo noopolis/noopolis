@@ -82,33 +82,52 @@ export interface TracedPaint { lines: { line: Point2[]; width: number }[]; areas
 export interface PaintGround {
   /** Whether a point lies on a road that is painted. */
   road: (p: Point2) => boolean;
-  /** Whether a tree, or the middle of a tram track, lies within a reach. */
+  /** Whether a tree lies within a reach. */
   tree: (p: Point2, reach: number) => boolean;
-  track: (p: Point2, reach: number) => boolean;
+  /** The nearest point on the middle of a tram track, or on a kerb, within a reach. */
+  track: (p: Point2, reach: number) => Point2 | undefined;
+  kerb: (p: Point2, reach: number) => Point2 | undefined;
 }
+const GAUGE = 1.46;
 const lengthOf = (line: readonly Point2[]): number => line.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - line[i]![0], p[1] - line[i]![1]), 0);
 
-/** The orthophoto's paint without what only shines like it: polished rails, sleepers, bare branches and lone specks. */
-export function realPaint({ lines, areas }: TracedPaint, { road, tree, track }: PaintGround): TracedPaint {
+/** The orthophoto's paint without what only shines like it: rails, sleepers, kerb stones, bare branches, bits of cars. */
+export function realPaint({ lines, areas }: TracedPaint, { road, tree, track, kerb }: PaintGround): TracedPaint {
   const middle = (line: readonly Point2[]): Point2 => [(line[0]![0] + line.at(-1)![0]) / 2, (line[0]![1] + line.at(-1)![1]) / 2];
-  const kept = lines.map(({ line, width }) => ({ width, line: line.filter((p, i) => !i || Math.hypot(p[0] - line[i - 1]![0], p[1] - line[i - 1]![1]) > .02) })).filter(({ line }) => {
-    if (line.length < 2 || !road(middle(line))) return false;
-    if ([line[0]!, middle(line), line.at(-1)!].every((p) => track(p, .98) && !track(p, .46))) return false;
-    return lengthOf(line) > 1.5 || !tree(middle(line), 2.2);
-  });
+  const all = lines.map(({ line, width }) => ({ width, line: line.filter((p, i) => !i || Math.hypot(p[0] - line[i - 1]![0], p[1] - line[i - 1]![1]) > .02) })).filter(({ line }) => line.length > 1);
+  const bright = lineIndex(all.flatMap(({ line }) => lengthOf(line) > 1.5 ? [line] : []), 8);
+  // How far a line keeps beside another on one side of it, if it does.
+  const beside = (line: readonly Point2[], to: PaintGround["track"], reach: number): Point2 | undefined => {
+    const ends = [line[0]!, line.at(-1)!].map((p): Point2 | undefined => { const at = to(p, reach); return at && [p[0] - at[0], p[1] - at[1]]; }), [a, b] = ends;
+    if (!a || !b || Math.hypot(a[0] - b[0], a[1] - b[1]) > .12 * lengthOf(line) + .05) return undefined;
+    return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  };
+  const rail = (line: readonly Point2[]): boolean => {
+    if ([line[0]!, middle(line), line.at(-1)!].every((p) => track(p, .98) && !track(p, .46))) return true;
+    const off = beside(line, track, 1.8), gap = off ? Math.hypot(...off) : 9, m = middle(line);
+    // A tram's own width bears no lines along it, and a rail has its other rail beside it.
+    return gap < 1.3 || gap < 1.8 && lengthOf(line) > .7 && !!bright.near([m[0] - off![0] / gap * GAUGE, m[1] - off![1] / gap * GAUGE], .16);
+  };
+  const kept = all.filter(({ line }) => road(middle(line)) && !rail(line) && (lengthOf(line) > 1.5 || !tree(middle(line), 2.2)) && !(lengthOf(line) > .7 && beside(line, kerb, .5)));
   const long = lineIndex(kept.flatMap(({ line }) => lengthOf(line) > 2 ? [line] : []), 8), at = kept.map(({ line }) => middle(line));
-  const cells = new Map<string, number>(), cell = ([x, z]: Point2, i = 0, j = 0): string => (Math.floor(x / 2.5) + i) + "," + (Math.floor(z / 2.5) + j);
-  for (const p of at) cells.set(cell(p), (cells.get(cell(p)) ?? 0) + 1);
-  const company = (p: Point2): boolean => {
-    let others = -1;
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) others += cells.get(cell(p, i, j)) ?? 0;
-    return others > 0;
+  const cells = new Map<string, number[]>(), cell = ([x, z]: Point2, i = 0, j = 0): string => (Math.floor(x / 4) + i) + "," + (Math.floor(z / 4) + j);
+  at.forEach((p, i) => { cells.set(cell(p), [...cells.get(cell(p)) ?? [], i]); });
+  // A short dash is paint where others go on in a row with it, along it or side by side as in a crossing.
+  const inRow = (i: number): boolean => {
+    const p = at[i]!, near: Point2[] = [];
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const k of cells.get(cell(p, a, b)) ?? []) {
+      const r: Point2 = [at[k]![0] - p[0], at[k]![1] - p[1]], far = Math.hypot(...r);
+      if (k !== i && far > .3 && far < 4) near.push([r[0] / far, r[1] / far]);
+    }
+    return near.some((a, k) => near.some((b, m) => m > k && Math.abs(a[0] * b[1] - a[1] * b[0]) < .1));
   };
   return {
-    lines: kept.filter(({ line }, i) => lengthOf(line) > 1 || company(at[i]!)),
+    lines: kept.filter(({ line }, i) => lengthOf(line) > 1 || inRow(i)),
     areas: areas.filter((ring) => {
-      const p = ringCentre(ring);
-      return Math.abs(signedArea(ring)) > .1 && road(p) && !tree(p, 3.5) && !track(p, 1.3) && !!long.near(p, 5);
+      const p = ringCentre(ring), xs = ring.map(([x]) => x), zs = ring.map(([, z]) => z);
+      // Letters and arrows are longer than a lamp's head or the glass of a car.
+      return Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) > 1.7
+        && Math.abs(signedArea(ring)) > .1 && road(p) && !tree(p, 3.5) && !track(p, 1.3) && !!long.near(p, 5);
     }),
   };
 }

@@ -1,8 +1,8 @@
 // Plane geometry the street survey bake needs, in metres from the map's north-west corner (x east, z south): cutting
 // areas and lines at the detail tiles' borders, the way an area's paving runs and finding what covers a point.
-import { ShapeUtils, Vector2 } from "three";
 import { clipConvexPolygon, clipLine, orientRing, signedArea } from "../src/worlds/engines/street/layout/city-map-clip.ts";
 import { pointInRing } from "../src/worlds/engines/street/layout/city-map-plane.ts";
+import { triangulate } from "../src/worlds/engines/street/three/city-backdrop-sink.ts";
 import type { Point2 } from "../src/worlds/shared/layout/index.ts";
 
 export type Rings = Point2[][];
@@ -40,15 +40,8 @@ const closed = (ring: Point2[]): Point2[] => {
 export const ringsArea = (rings: Rings): number => Math.abs(signedArea(rings[0] ?? [])) - rings.slice(1).reduce((sum, hole) => sum + Math.abs(signedArea(hole)), 0);
 
 /** The area the drawing's triangles cover, which shows where a cut outline cannot be drawn as it is. */
-export function drawnArea(rings: Rings): number {
-  const [outer = [], ...holes] = rings.map((ring) => ring.map(([x, z]) => new Vector2(x, z))), all = [outer, ...holes].flat();
-  let area = 0;
-  for (const [i = 0, j = 0, k = 0] of ShapeUtils.triangulateShape(outer, holes)) {
-    const a = all[i]!, b = all[j]!, c = all[k]!;
-    area += Math.abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) / 2;
-  }
-  return area;
-}
+export const drawnArea = (rings: Rings): number =>
+  triangulate(rings).reduce((sum, [a, b, c]) => sum + Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2, 0);
 
 /** An area's pieces in the tiles it crosses, in each tile's own centimetres; slivers under 2 square decimetres go. */
 export function cutArea(rings: Rings, grid: Grid, put: (column: number, row: number, rings: Rings) => void): void {

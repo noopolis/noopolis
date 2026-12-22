@@ -85,7 +85,7 @@ export function parkCars(world: ParkingWorld): { cars: Placed[]; left: Record<st
         if (!clear(at, yaw, half)) { d += STEP * 2; continue; }
         cars.push({ kind: "car", at, yaw, detail: model + 8 * Math.floor(chance(...at, 4) * 64) });
         const c = Math.cos(yaw), s = Math.sin(yaw);
-        for (let u = -half + .5; u <= half; u += .7) take([at[0] + c * u, at[1] + s * u], .85);
+        for (let k = 0, n = Math.ceil((size - 1) / .7), u = .5 - half; k <= n; k++, u += (size - 1) / n) take([at[0] + c * u, at[1] + s * u], .85);
         d += 2 * reach + (across ? .1 : .45 + .8 * chance(...at, 7));
       }
       rest = d - length;
@@ -102,7 +102,7 @@ export function fillRacks(placed: Placed[], clear: (p: Point2, room: number, rac
     const street = .45 + .4 * chance(Math.round(item.at[0] / 40), Math.round(item.at[1] / 40), 8);
     for (const side of [1, 2]) {
       const off = side === 1 ? .24 : -.24, c = Math.cos(item.yaw), s = Math.sin(item.yaw);
-      const bike = [-.8, -.4, 0, .4, .8].map((u): Point2 => [item.at[0] + c * u - s * off, item.at[1] + s * u + c * off]);
+      const bike = [-.95, -.5, 0, .5, .95].map((u): Point2 => [item.at[0] + c * u - s * off, item.at[1] + s * u + c * off]);
       if (chance(...item.at, 8 + side) >= street || !bike.every((p) => clear(p, .27, item))) continue;
       for (const p of bike) take(p, .14);
       item.detail += side;
