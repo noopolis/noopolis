@@ -15,6 +15,7 @@ import { provideStreetIndex, provideStreetTile, resetStreetTiles, streetTile } f
 import { cityBackdrop } from "./city-backdrop.ts";
 import { BackdropSink } from "./city-backdrop-sink.ts";
 import { drawParapets } from "./city-bridge-parapets.ts";
+import { postHitsAmsterdamCar } from "./city-street-props.ts";
 import { groundHeights } from "./street-ground-heights.ts";
 import { BodyGrid, bodiesMeet, boxBody, placedBody, type PlacedBody } from "./street-prop-bodies.ts";
 
@@ -105,6 +106,11 @@ describe("every bicycle and parked car of Amsterdam", () => {
       count.bakedBikes += streetTile("amsterdam", column, row)?.bikes.length ?? 0;
     }
     for (const [x, z] of parked) if (posts.some(([px, pz]) => Math.abs(px - x) < 5 && Math.abs(pz - z) < 5 && postBlocksCar(map, x, z, px, pz))) fault("car behind a post");
+    // The kerb posts of the city ask the same question before they are drawn: try the far end of every way out.
+    for (const [x, z] of parked) {
+      const road = nearestRoad(map, x, z);
+      if (road && road.distance > road.half && !postHitsAmsterdamCar(parapets, map, x + (road.at[0] - x) * 0.95, z + (road.at[1] - z) * 0.95)) fault("car behind a post");
+    }
     for (const [, body] of bikes) {
       if (cars.meets(body)) fault("bike in a car");
       if (others.meets(body)) fault("bike in another body");
