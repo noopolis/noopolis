@@ -1,11 +1,12 @@
 // Planar reflection of the visible city batches. The same facade material gives the
 // reflected windows their real night schedule without rebuilding the city.
 import {
-  Camera, Color, DepthTexture, HalfFloatType, Matrix4, Scene, UnsignedByteType, Vector2, WebGLRenderTarget,
+  Camera, Color, DepthTexture, Matrix4, Scene, UnsignedByteType, Vector2, WebGLRenderTarget,
   type BufferGeometry, type InstancedBufferGeometry, type Object3D, type Texture, type WebGLRenderer,
 } from "three";
 import type { RenderLook } from "../../core/index.ts";
 import type { AxisView } from "./axis-camera.ts";
+import type { Bounds3 } from "./occlusion.ts";
 import { renderList } from "./scene-renderer-parts.ts";
 import type { SceneFrame } from "./scene-frame.ts";
 import { streetTexture } from "./street-texture.ts";
@@ -17,15 +18,33 @@ import { waterNormalMap } from "./water-normal-map.ts";
 const MIRROR_LIMIT = 960;
 const PHONE_MIRROR_LIMIT = 320;
 const REFLECT_RANGE = 62.5; // 150 m in city units (2.4 m / unit)
-const REFLECT_RANGE_SQ = REFLECT_RANGE * REFLECT_RANGE;
-const TREE_REFOCUS_SQ = 36; // 6 units (~14 m) hysteresis before re-filtering tree cards
+const SLOW_FRAME_MS = 25;
 const flip = new Matrix4().makeScale(1, -1, 1);
 
-interface ReflectBounds { readonly x: number; readonly z: number; readonly dx: number; readonly dz: number }
+/** The centre of a tile and half its size. */
+type ReflectBounds = Pick<Bounds3, "x" | "z" | "dx" | "dz">;
+export interface BeginMirrorOptions {
+  /** How much of the mirror the water in view needs, 0 (none) to 1. */
+  readonly waterInView?: () => number;
+  readonly defer?: boolean;
+  readonly nowMs?: number;
+}
 
 /** Invert clip Y too, so screen derivatives still yield the wall's outward normal. */
 export function mirrorProjection(projection: Matrix4, level: number, target: Matrix4): Matrix4 {
   return target.copy(flip).setPosition(0, 2 * level, 0).premultiply(projection).premultiply(flip);
+}
+
+/** True when a perspective view's frustum can still intersect the horizontal water plane. */
+export function waterPlaneInView(view: AxisView, waterY: number): boolean {
+  const { perspective, front, down, h } = view;
+  if (!perspective) return true;
+  const eyeY = perspective.eye[1] ?? 0;
+  if (eyeY < waterY - 0.25) return false;
+  if (eyeY <= waterY) return true;
+  const halfTan = h / (2 * Math.max(1e-3, perspective.focal));
+  const lowestRayY = -(front[1] ?? 0) + halfTan * (down[1] ?? -1);
+  return lowestRayY < -1e-4;
 }
 
 function viewFocusXZ(view: AxisView): readonly [number, number] {
@@ -40,12 +59,10 @@ function viewFocusXZ(view: AxisView): readonly [number, number] {
 export class CanalSurface {
   private readonly trees = new TreeDraws();
   private readonly cards = new WeakMap<TreeFrame, InstanceFrame>();
-  private planarTreeCache: { frame: TreeFrame; fx: number; fz: number; cards: InstanceFrame } | null = null;
   private readonly camera = new Camera();
   private readonly scene = new Scene();
   private readonly savedClear = new Color();
   private target = new WebGLRenderTarget(384, 240);
-  private targetHdr = false;
   readonly uniforms = {
     streetTile: { value: null as Texture | null },
     streetFinish: { value: false },
@@ -55,6 +72,7 @@ export class CanalSurface {
     planarWater: { value: false },
     waterNormal: { value: null as Texture | null },
     mirrorDepth: { value: null as DepthTexture | null },
+    mirrorProject: { value: this.camera.projectionMatrix },
     mirrorInverse: { value: this.camera.projectionMatrixInverse },
     canalMirror: { value: null as Texture | null },
     mirrorSize: { value: new Vector2() },
@@ -64,56 +82,43 @@ export class CanalSurface {
 
   private level = 0;
   private strength = 0;
+  private drawing = false;
   private focusX = 0;
   private focusZ = 0;
+  private lastFx = NaN;
+  private lastFz = NaN;
+  private lastFrontX = 0;
+  private lastFrontY = 0;
+  private lastFrontZ = 0;
+  private renderFx = NaN;
+  private renderFz = NaN;
+  private renderFrontX = 0;
+  private renderFrontY = 0;
+  private renderFrontZ = 0;
+  private lastBeginMs = 0;
+  private emaMs = 16.7;
   private planarTick = 0;
   private planarReady = false;
 
   get reflectsBanks(): boolean {
-    return this.strength > 0 && (this.uniforms.sunkenCanal.value || this.uniforms.planarWater.value);
+    return this.drawing && this.strength > 0 && (this.uniforms.sunkenCanal.value || this.uniforms.planarWater.value);
   }
 
   get planarActive(): boolean { return this.uniforms.planarWater.value; }
 
-  /** True when a tile should be drawn into the planar reflection pass (<= 150 m, middle/far LOD). */
+  /** True when a tile should be drawn into the planar reflection pass (<= 150 m, LOD < 3). */
   withinReflectRange(bounds?: ReflectBounds, tileLevel?: number): boolean {
     if (!this.uniforms.planarWater.value) return true;
     if (tileLevel !== undefined && tileLevel >= 3) return false;
     if (!bounds) return true;
-    const cx = Math.max(bounds.x, Math.min(this.focusX, bounds.x + bounds.dx));
-    const cz = Math.max(bounds.z, Math.min(this.focusZ, bounds.z + bounds.dz));
-    const dx = this.focusX - cx, dz = this.focusZ - cz;
-    return dx * dx + dz * dz <= REFLECT_RANGE_SQ;
+    const dx = Math.max(0, Math.abs(this.focusX - bounds.x) - bounds.dx), dz = Math.max(0, Math.abs(this.focusZ - bounds.z) - bounds.dz);
+    return dx * dx + dz * dz <= REFLECT_RANGE * REFLECT_RANGE;
   }
 
   // The rippled, lower-resolution mirror needs only the baked canopy and trunk.
-  // A tree can belong to both groups during the mesh fade. Reflect it once.
+  // Build the card list once per TreeFrame so moving cameras never rebuild or re-upload tree buffers.
   treeCards(frame?: TreeFrame | null): readonly InstancedBufferGeometry[] {
     if (!frame) return this.trees.draw(null);
-    if (this.uniforms.planarWater.value) {
-      const cached = this.planarTreeCache;
-      if (cached && cached.frame === frame) {
-        const dx = this.focusX - cached.fx, dz = this.focusZ - cached.fz;
-        if (dx * dx + dz * dz <= TREE_REFOCUS_SQ) return this.trees.draw(cached.cards);
-      }
-      const { instances, source } = frame;
-      const stride = source.stride;
-      const ids = new Set<number>();
-      for (const group of frame.groups) {
-        for (const id of group.trees) {
-          const base = id * stride;
-          const dx = instances[base]! - this.focusX;
-          const dz = instances[base + 2]! - this.focusZ;
-          if (dx * dx + dz * dz <= REFLECT_RANGE_SQ) ids.add(id);
-        }
-      }
-      const cards: InstanceFrame = {
-        source, instances,
-        groups: ids.size ? [{ model: TREE_CARD, trees: Int32Array.from(ids) }] : [],
-      };
-      this.planarTreeCache = { frame, fx: this.focusX, fz: this.focusZ, cards };
-      return this.trees.draw(cards);
-    }
     let cards = this.cards.get(frame);
     if (!cards) {
       const ids = new Set<number>();
@@ -131,16 +136,17 @@ export class CanalSurface {
     if (!this.uniforms.planarWater.value) return true;
     const dx = positions.getX(0) - this.focusX;
     const dz = positions.getZ(0) - this.focusZ;
-    return dx * dx + dz * dz <= REFLECT_RANGE_SQ;
+    return dx * dx + dz * dz <= REFLECT_RANGE * REFLECT_RANGE;
   }
 
   // The reflected camera can see walls hidden from the eye. Request their
   // original ranges before the main pass removes occluded geometry.
-  begin(frame: SceneFrame, look: RenderLook): boolean {
+  begin(frame: SceneFrame, look: RenderLook, options?: BeginMirrorOptions): boolean {
     const { streetTile, streetFinish, canalMirror, mirrorStrength, planarWater, waterNormal } = this.uniforms;
     const rawSurface = frame.backdrop?.streetSurface;
     const wantPlanar = look === "detailed" && !!rawSurface?.planarWater;
     planarWater.value = wantPlanar;
+    this.drawing = false;
 
     if (wantPlanar && rawSurface) {
       streetFinish.value = false;
@@ -148,21 +154,37 @@ export class CanalSurface {
       waterNormal.value ??= waterNormalMap();
       const layer = rawSurface.waterLayer;
       const { w, h, perspective, front, scale } = frame.view, { tier } = qualityProfile();
-      const hasWaterTile = !!frame.backdrop?.tiles.some(({ tile: { layers } }) => (layers[layer + 1] ?? 0) > (layers[layer] ?? 0));
-      const canSeeWater = !perspective || ((perspective.eye[1] ?? 0) >= rawSurface.waterY - 0.25 && front[1] > -0.78);
-      const strength = perspective ? 1 : Math.min(1, (scale - 2.5) / 3.5);
-      if (!hasWaterTile || !canSeeWater || strength <= 0) {
+      const canSeePlane = waterPlaneInView(frame.view, rawSurface.waterY);
+      const hasWaterTile = canSeePlane && !!frame.backdrop?.tiles.some(({ tile }) =>
+        (tile.layers[layer + 1] ?? 0) > (tile.layers[layer] ?? 0),
+      );
+      const strength = (perspective ? 1 : Math.min(1, (scale - 2.5) / 3.5)) * (hasWaterTile ? options?.waterInView?.() ?? 1 : 0);
+      if (strength <= 0) {
         this.uniforms.mirrorDepth.value = null;
         this.strength = mirrorStrength.value = 0;
         canalMirror.value = null;
         this.planarReady = false;
-        this.planarTreeCache = null;
         this.trees.draw(null);
         return false;
       }
+      const now = options?.nowMs ?? (typeof performance !== "undefined" ? performance.now() : 0);
+      if (this.lastBeginMs > 0 && now > this.lastBeginMs) {
+        const dt = now - this.lastBeginMs;
+        if (dt < 120) this.emaMs = this.emaMs * 0.8 + dt * 0.2;
+      }
+      this.lastBeginMs = now;
       const [fx, fz] = viewFocusXZ(frame.view);
-      this.focusX = fx;
-      this.focusZ = fz;
+      const frontX = front[0] ?? 0, frontY = front[1] ?? 0, frontZ = front[2] ?? 0;
+      const moving = Number.isFinite(this.lastFx) && (
+        Math.hypot(fx - this.lastFx, fz - this.lastFz) > 0.01
+        || Math.abs(frontX - this.lastFrontX) + Math.abs(frontY - this.lastFrontY) + Math.abs(frontZ - this.lastFrontZ) > 0.002
+      );
+      const jumped = !Number.isFinite(this.renderFx)
+        || Math.hypot(fx - this.renderFx, fz - this.renderFz) > 10
+        || (frontX * this.renderFrontX + frontY * this.renderFrontY + frontZ * this.renderFrontZ) < 0.85;
+      this.lastFx = fx; this.lastFz = fz;
+      this.lastFrontX = frontX; this.lastFrontY = frontY; this.lastFrontZ = frontZ;
+      this.focusX = fx; this.focusZ = fz;
       const isPhone = tier === "low";
       const width = Math.min(isPhone ? PHONE_MIRROR_LIMIT : MIRROR_LIMIT, Math.max(1, Math.round(w * (isPhone ? 0.25 : 0.5))));
       const height = Math.max(1, Math.round(h * (width / Math.max(1, w))));
@@ -170,7 +192,7 @@ export class CanalSurface {
       if (resized) {
         this.target.dispose();
         this.target = new WebGLRenderTarget(width, height, {
-          type: this.targetHdr ? HalfFloatType : UnsignedByteType,
+          type: UnsignedByteType,
           depthTexture: new DepthTexture(width, height),
         });
         this.planarReady = false;
@@ -179,13 +201,19 @@ export class CanalSurface {
       this.level = rawSurface.waterY;
       this.strength = strength;
       this.planarTick++;
-      // Phone/low tier runs the quarter-size mirror every second frame and reuses it on alternate frames.
-      if (isPhone && this.planarReady && (this.planarTick & 1) === 0) {
+      const halfRate = isPhone || moving || this.emaMs > SLOW_FRAME_MS;
+      const reuse = this.planarReady && !jumped && (!!options?.defer || (halfRate && (this.planarTick & 1) === 0));
+      // Reuse the cached mirror cleanly: nothing is cleared or queued, and mirrorProject locks reflections to world space.
+      if (reuse) {
         this.uniforms.mirrorDepth.value = this.target.depthTexture;
         canalMirror.value = this.target.texture;
         mirrorStrength.value = strength;
         return false;
       }
+      this.drawing = true;
+      this.planarReady = false; // Only a finished render may be reused.
+      this.renderFx = fx; this.renderFz = fz;
+      this.renderFrontX = frontX; this.renderFrontY = frontY; this.renderFrontZ = frontZ;
       this.uniforms.mirrorDepth.value = null;
       mirrorStrength.value = 0;
       canalMirror.value = null;
@@ -193,13 +221,10 @@ export class CanalSurface {
     }
 
     this.planarReady = false;
-    this.planarTreeCache = null;
+    this.lastBeginMs = 0;
+    this.emaMs = 16.7;
+    this.lastFx = this.renderFx = NaN;
     this.trees.draw(null);
-    if (this.targetHdr) {
-      this.target.dispose();
-      this.targetHdr = false;
-      this.target = new WebGLRenderTarget(1, 1);
-    }
     const surface = look === "current" && rawSurface;
     streetFinish.value = !!surface;
     const sunken = !!surface && !!frame.backdrop?.sunken;
@@ -225,30 +250,18 @@ export class CanalSurface {
     const factor = Math.min(1, densityCap / Math.max(w, h));
     const width = sunken ? Math.max(1, Math.round(w * factor)) : 384;
     const height = sunken ? Math.max(1, Math.round(h * factor)) : 240;
-    if (width !== this.target.width || height !== this.target.height || !!this.target.depthTexture !== sunken || this.targetHdr) {
+    if (width !== this.target.width || height !== this.target.height || !!this.target.depthTexture !== sunken) {
       this.target.dispose();
-      this.targetHdr = false;
       this.target = new WebGLRenderTarget(width, height, sunken ? { depthTexture: new DepthTexture(width, height) } : {});
     }
     this.level = surface.waterY;
     this.strength = strength;
+    this.drawing = true;
     return true;
   }
 
   render(renderer: WebGLRenderer, camera: Camera, objects: Object3D[]): void {
     if (!objects.length) return;
-    if (this.uniforms.planarWater.value && !this.targetHdr && renderer.extensions) {
-      const hasHalfFloat = renderer.extensions.has("EXT_color_buffer_half_float") || renderer.extensions.has("EXT_color_buffer_float");
-      if (hasHalfFloat) {
-        const { width, height } = this.target;
-        this.target.dispose();
-        this.targetHdr = true;
-        this.target = new WebGLRenderTarget(width, height, {
-          type: HalfFloatType,
-          depthTexture: new DepthTexture(width, height),
-        });
-      }
-    }
     const { canalMirror, mirrorSize, mirrorShift, mirrorStrength } = this.uniforms;
     mirrorProjection(camera.projectionMatrix, this.level, this.camera.projectionMatrix);
     const m = this.camera.projectionMatrix.elements;
@@ -290,8 +303,10 @@ export class CanalSurface {
   }
 
   dispose(): void {
+    this.drawing = false;
     this.planarReady = false;
-    this.planarTreeCache = null;
+    this.lastBeginMs = 0;
+    this.lastFx = this.renderFx = NaN;
     this.trees.dispose();
     this.target.dispose();
     this.uniforms.streetTile.value?.dispose();

@@ -87,7 +87,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const horizonMesh = fresh(new Mesh()), horizonPropsMesh = fresh(new Mesh());
   const programs = new Scene(), prime = prepareObject(renderer, camera), empty = new BufferGeometry();
   const pendingUse: Mesh[] = [];
-  let usedMeshes = 0, usedLines = 0, surfaceCount = 0, castTraffic = false, uploadedTiles = false, shadowPrepared = false, detailedLook = false;
+  let usedMeshes = 0, usedLines = 0, surfaceCount = 0, castTraffic = false, uploadedTiles = false, shadowPrepared = false, detailedLook = false, waterLayer = -1;
   const identity = new Matrix4(), lifted = new Matrix4(), street = new Matrix4();
   function emitTo(target: Object3D[], geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void {
     const object = line ? (lines[usedLines++] ??= fresh(new LineSegments())) : (meshes[usedMeshes++] ??= fresh(new Mesh()));
@@ -111,7 +111,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         ranges.dropAfterUpload();
         return ranges;
       };
-      if (data) visibility.capture(tile, data);
+      if (data) visibility.capture(tile, data, waterLayer);
       const isTerrain = tile.groundFloats === terrainGroundFloats;
       const ground = data?.ground && !groundBatches.store(tile, data.ground) && topFirstGround(data.ground, tile.layers, tile.groundFloats);
       tiles.set(tile, (held = data && [load(data.flats, modelLayout), data.facades && load(data.facades, facadeLayout),
@@ -172,14 +172,13 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       for (const { span: [a, b, c, d], height } of cuts ?? []) {
         if (b > a) for (const material of sections.materials(flat, height)) emit(plain.range(a, b - a), material);
         if (walls && d > c) for (const material of sections.materials(wall, height)) {
-          const geometry = walls.range(c, d - c);
-          emit(geometry, material);
-          tileReflect?.(geometry, material);
+          const geometry = walls.range(c, d - c); emit(geometry, material); tileReflect?.(geometry, material);
         }
       }
       const shadow = !ghost && tile.level < 3 ? casters : null;
       paintTile(draw, plain, flats, flat, "flat", visibility, shadow, emit, ghost ? lifted : null, far, undefined, shadow && canal.reflectsBanks ? tileReflect : undefined);
-      if (walls) paintTile(draw, walls, facades, wall, "wall", visibility, shadow, emit, ghost ? lifted : null, undefined, order.active ? order : undefined, tileReflect);
+      if (walls) paintTile(draw, walls, facades, wall, "wall", visibility, shadow, emit, ghost ? lifted : null, undefined, order.active ? order : undefined,
+        tileReflect && canal.planarActive ? (g) => tileReflect(g, materials.facade(false, false, tile.mergedBlock)) : tileReflect);
     }
   }
   // The hovered district's wash blends over the ground, its line and every title draw solid; each title
@@ -255,6 +254,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       uploadedTiles = false;
       castTraffic = sun.wantsTrafficCasters(frame.view, frame.lighting.sun, isPixel);
       let tileSig = 0;
+      waterLayer = frame.backdrop?.streetSurface?.planarWater ? frame.backdrop.streetSurface.waterLayer : -1;
       light.apply(materials, frame.backdrop?.light);
       if (frame.groundCut?.cavity.length) {
         emit(whole(frame.groundCut.cavity), materials.stencilMask(1));
@@ -268,9 +268,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         tileSig = ((tileSig * 31 + id) + draw.flats.length * 7 + draw.facades.length * 13) | 0;
       };
       for (const draw of frame.backdrop?.tiles ?? []) collect(draw);
-      const reflecting = canal.begin(frame, look);
       visibility.begin(frame, disableOcclusion || isPixel);
       instances.active = visibility.active;
+      const reflecting = canal.begin(frame, look, { defer: uploadedTiles, waterInView: () => visibility.waterInView(frame, camera.projectionMatrix) });
       materials.setAncientMaterial(frame.backdrop?.ancientMaterial ?? 0);
       materials.setAmsterdamSurface(!!frame.backdrop?.amsterdamSurface, frame.lighting.day);
       if (frame.backdrop) {

@@ -44,7 +44,8 @@ export class Occlusion {
 
   // Interval arithmetic projects a superset of the box, even where it crosses
   // the near plane. Most boxes miss the view or hit an empty cell immediately.
-  box(x: number, y: number, z: number, dx: number, dy: number, dz: number): boolean {
+  // With `open`, collect the screen cells where the box may show instead of stopping at the first.
+  box(x: number, y: number, z: number, dx: number, dy: number, dz: number, open?: Set<number>): boolean {
     const { right: r, down: d, front: f, perspective } = this.view;
     x -= this.ex; y -= this.ey; z -= this.ez;
     const depth = -(x * f[0] + y * f[1] + z * f[2]);
@@ -66,8 +67,8 @@ export class Occlusion {
     const first = Math.max(0, Math.floor(left)), last = Math.min(WIDTH - 1, Math.floor(right));
     for (let j = Math.max(0, Math.floor(top)); j <= Math.min(HEIGHT - 1, bottom); j++)
       for (let i = j * WIDTH + first, end = j * WIDTH + last; i <= end; i++)
-        if (this.depths[i]! >= near) return false;
-    return true;
+        if (this.depths[i]! >= near) { if (!open) return false; open.add(i); }
+    return !open?.size;
   }
 
   // Only a wall that improved at least one depth is worth trying again

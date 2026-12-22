@@ -64,6 +64,7 @@ uniform bool sunkenCanal;
 uniform bool planarWater;
 uniform sampler2D waterNormal;
 uniform highp sampler2D mirrorDepth;
+uniform highp mat4 mirrorProject;
 uniform highp mat4 mirrorInverse;
 
 // Detailed-look planar canal water: calm dark brown-green body, two slow wind-stretched mipmapped normal maps
@@ -81,11 +82,11 @@ vec3 planarCanalWater(vec3 water,vec2 p,vec2 waves,float px,float shadowVis){
   vec2 n3=texture(waterNormal,wp*vec2(1.28,3.45)+vec2(waterClock*.021,-waterClock*.015)+vec2(.61,.23)).rg-.5;
   float distFade=1.-smoothstep(.04,.32,px);
   float nearFine=(1.-smoothstep(3.5,8.0,viewDist))*distFade;
-  vec2 uv=gl_FragCoord.xy/mirrorSize;
-  uv.y=1.-uv.y;
-  uv+=mirrorShift;
+  vec4 clip=mirrorProject*vec4(world,1.);
+  vec2 uv=clip.xy/max(clip.w,1e-4)*.5+.5;
+  float activeMirror=mirrorStrength*step(1e-4,clip.w);
   float travel=10.;
-  if(mirrorStrength>0.){
+  if(activeMirror>0.){
     float depth=texture(mirrorDepth,clamp(uv,vec2(.002),vec2(.998))).r;
     if(depth<1.){
       vec4 hit=mirrorInverse*vec4(vec3(uv,depth)*2.-1.,1.);
@@ -104,7 +105,7 @@ vec3 planarCanalWater(vec3 water,vec2 p,vec2 waves,float px,float shadowVis){
   vec3 reflection=bankFallback;
   float reflAlpha=0.;
   vec3 nightStreak=vec3(0.);
-  if(mirrorStrength>0.){
+  if(activeMirror>0.){
     vec2 right=vec2(-viewAway.y,viewAway.x);
     vec2 shift=vec2(-dot(slope,right)*max(.20,eye.y),dot(slope,viewAway));
     vec2 footprint=vec2(length(dFdx(p)),length(dFdy(p))*max(.08,eye.y));
@@ -126,7 +127,7 @@ vec3 planarCanalWater(vec3 water,vec2 p,vec2 waves,float px,float shadowVis){
     reflAlpha=s0.a*.36+(s1.a+s2.a)*.20+(s3.a+s4.a)*.12;
     // Mirrored walls near the bank absorb light in water so the waterline stays distinct (25-35% darker than the wall).
     float nearBankAtten=mix(.74,.96,smoothstep(.15,2.4,travel));
-    reflection=mix(sky,blurred,mirrorStrength)*mix(1.,nearBankAtten,day*reflAlpha);
+    reflection=mix(sky,blurred,activeMirror)*mix(1.,nearBankAtten,day*reflAlpha);
     // At dusk and night, stretch lit windows and lamps vertically into long soft rippled streaks.
     if(nightGlow>.01){
       vec3 acc=vec3(0.);
@@ -143,7 +144,7 @@ vec3 planarCanalWater(vec3 water,vec2 p,vec2 waves,float px,float shadowVis){
         wSum+=wt;
       }
       float ripBand=.72+.28*sin(wp.y*7.5+n1.y*5.-waterClock*.9)*distFade;
-      nightStreak=(acc/max(wSum,.001))*nightGlow*ripBand*1.45*mirrorStrength;
+      nightStreak=(acc/max(wSum,.001))*nightGlow*ripBand*1.45*activeMirror;
     }
   }
   // Deep turbid Amsterdam canal water (~rgb 40-48, 39-46, 29-36 after post-tonemap), dark green-brown.

@@ -9,7 +9,8 @@ import { TREE_CARD, type TreeFrame } from "./tree-field.ts";
 import { trafficInstanceFloats } from "./shader-chunks.ts";
 import { eyeCamera } from "../layout/index.ts";
 import { AxisCamera } from "./axis-camera.ts";
-import { CanalSurface, mirrorProjection } from "./canal-surface.ts";
+import { CanalSurface, mirrorProjection, waterPlaneInView } from "./canal-surface.ts";
+import { TileOcclusion } from "./tile-occlusion.ts";
 
 test("mirrored walls meet the real waterline under perspective and parallel projection", () => {
   const camera = new AxisCamera();
@@ -184,10 +185,10 @@ test("detailed planar water activates only for opted-in cities, caps half-width,
   expect(canal.withinReflectRange({ x: 20, z: 20, dx: 10, dz: 10 }, 3)).toBe(false);
   expect(canal.withinReflectRange({ x: 100, z: 100, dx: 10, dz: 10 }, 2)).toBe(false);
 
-  // Tree cards cull past 150 m (62.5 u).
+  // Tree cards stay cached across frames (no CPU/GPU rebuild while moving).
   const instances = new Float32Array(2 * trafficInstanceFloats);
-  instances[0] = 20; instances[2] = 20; // ~14 u away -> kept
-  instances[trafficInstanceFloats] = 120; instances[trafficInstanceFloats + 2] = 120; // >150 u away -> culled
+  instances[0] = 20; instances[2] = 20;
+  instances[trafficInstanceFloats] = 120; instances[trafficInstanceFloats + 2] = 120;
   const treeFrame: TreeFrame = {
     day: 195, instances, fading: false,
     source: { cells: [], count: 2, stride: trafficInstanceFloats, instances: () => instances, model: () => new Float32Array(18) },
@@ -195,15 +196,107 @@ test("detailed planar water activates only for opted-in cities, caps half-width,
   };
   const cards = canal.treeCards(treeFrame);
   expect(cards).toHaveLength(1);
-  expect(cards[0]!.instanceCount).toBe(1);
+  expect(cards[0]!.instanceCount).toBe(2);
+  expect(canal.treeCards(treeFrame)).toBe(cards);
 
-  // Low/phone tier caps at quarter width (max 320 px) and updates every second frame, reusing the mirror in between.
+  // Low/phone tier caps at quarter width (max 320 px), skips alternate frames without queuing banks/trees,
+  // and keeps the previous render's mirrorProject intact so reflections never flash or swim.
   pinQuality("low");
-  expect(canal.begin(baseFrame(true), "detailed")).toBe(true);
-  canal.render(renderer, camera, [new Mesh()]);
+  const persp = new AxisCamera();
+  persp.set(baseFrame(true).view, 100);
+  expect(canal.begin(baseFrame(true), "detailed", { nowMs: 100 })).toBe(true);
+  expect(canal.reflectsBanks).toBe(true);
+  canal.render(renderer, persp, [new Mesh()]);
+  const renderedProj = canal.uniforms.mirrorProject.value.clone();
   expect(canal.uniforms.mirrorDepth.value?.image).toMatchObject({ width: 320, height: 180 });
-  expect(canal.begin(baseFrame(true), "detailed")).toBe(false);
+  expect(canal.begin(baseFrame(true), "detailed", { nowMs: 116 })).toBe(false);
+  expect(canal.reflectsBanks).toBe(false);
   expect(canal.uniforms.mirrorStrength.value).toBe(1);
   expect(canal.uniforms.canalMirror.value).not.toBeNull();
-  expect(canal.begin(baseFrame(true), "detailed")).toBe(true);
+  expect(canal.uniforms.mirrorProject.value).toEqual(renderedProj);
+  expect(canal.begin(baseFrame(true), "detailed", { nowMs: 133 })).toBe(true);
+  expect(canal.reflectsBanks).toBe(true);
+});
+
+test("planar mirror culls water-free views (looking up, facing away) and keeps its reach while moving", t => {
+  // Single water triangle centered at (10, -0.53, -15) so eye at (10, 1, 10) facing -Z sees it, facing +Z or looking up does not.
+  const waterGround = Float32Array.of(
+    5, -0.53, -20, 0.2, 0.3, 0.4, 0,
+    15, -0.53, -20, 0.2, 0.3, 0.4, 0,
+    10, -0.53, -10, 0.2, 0.3, 0.4, 0,
+  );
+  const waterTile = new MapTile(1, 0, 0, { flats: new Float32Array(), ground: waterGround });
+  const visibility = new TileOcclusion();
+  const taken = waterTile.take()!;
+  visibility.capture(waterTile, taken, 0);
+
+  const canal = new CanalSurface();
+  const camera = new AxisCamera();
+  t.onTestFinished(() => { canal.dispose(); pinQuality(null); });
+  pinQuality("high");
+  const renderer = {
+    getRenderTarget: () => null, setRenderTarget: () => {}, clear: () => {}, render: () => {},
+    getDrawingBufferSize: (out: Vector2) => out.set(1440, 900),
+  } as unknown as WebGLRenderer;
+
+  const makeFrame = (eye: [number, number, number], yaw: number, tilt: number): SceneFrame => ({
+    view: eyeCamera(eye, yaw, tilt, 50, 1440, 900), reach: 200, ratio: 1,
+    lighting: { gain: [1, 1, 1], glow: 0 }, base: null, traffic: [], layers: [], atmosphere: null, districts: null,
+    backdrop: {
+      tiles: [{ tile: waterTile, flats: [], facades: [] }],
+      released: [], ghosts: null, sunken: { layer: 0, lift: .83 },
+      streetSurface: { waterY: -.53, waterLayer: 0, quayGreen: .2, dutchBrick: true, planarWater: true },
+    },
+  });
+
+  // Looking up (+0.65 rad > 25 deg half-FOV): water plane is outside frustum -> 0 draws.
+  const lookUp = makeFrame([10, 1, 10], 0, -0.65);
+  camera.set(lookUp.view, 200);
+  expect(waterPlaneInView(lookUp.view, -0.53)).toBe(false);
+  expect(canal.begin(lookUp, "detailed", { waterInView: () => visibility.waterInView(lookUp, camera.projectionMatrix) })).toBe(false);
+
+  // Facing away from canal (yaw = Math.PI looks toward +Z while water is at z = -15): frustum culls water tile -> 0 draws.
+  const facingAway = makeFrame([10, 1, 10], Math.PI, 0);
+  camera.set(facingAway.view, 200);
+  expect(canal.begin(facingAway, "detailed", { waterInView: () => visibility.waterInView(facingAway, camera.projectionMatrix) })).toBe(false);
+
+  // Facing the canal (yaw = 0 looks toward -Z): water tile is visible -> draws mirror.
+  const facingWater = makeFrame([10, 1, 10], 0, 0);
+  camera.set(facingWater.view, 200);
+  expect(waterPlaneInView(facingWater.view, -0.53)).toBe(true);
+  expect(canal.begin(facingWater, "detailed", { waterInView: () => visibility.waterInView(facingWater, camera.projectionMatrix), nowMs: 1000 })).toBe(true);
+  expect(canal.withinReflectRange({ x: 55, z: 10, dx: 5, dz: 5 }, 2)).toBe(true); // 40 u to its near side
+  canal.render(renderer, camera, [new Mesh()]);
+
+  // Moving along the quay skips alternate frames with reflectsBanks = false and keeps the same tiles.
+  const moved1 = makeFrame([10, 1, 9.5], 0, 0);
+  camera.set(moved1.view, 200);
+  expect(canal.begin(moved1, "detailed", { waterInView: () => visibility.waterInView(moved1, camera.projectionMatrix), nowMs: 1016 })).toBe(false);
+  expect(canal.reflectsBanks).toBe(false);
+  expect(canal.withinReflectRange({ x: 55, z: 10, dx: 5, dz: 5 }, 2)).toBe(true);
+  // Bounds hold the centre and half the size: the viewer stands inside this large tile, so its quay wall must reflect.
+  expect(canal.withinReflectRange({ x: 10, z: 100, dx: 100, dz: 95 }, 2)).toBe(true);
+
+  // Deferring on tile upload reuses the cached mirror without queuing banks.
+  const moved2 = makeFrame([10, 1, 9.0], 0, 0);
+  camera.set(moved2.view, 200);
+  expect(canal.begin(moved2, "detailed", { waterInView: () => visibility.waterInView(moved2, camera.projectionMatrix), defer: true, nowMs: 1033 })).toBe(false);
+  expect(canal.reflectsBanks).toBe(false);
+});
+
+test("a long diagonal canal counts as water only where it really lies", () => {
+  const canal = new MapTile(1, 0, 0, { flats: new Float32Array(), ground: Float32Array.of(
+    -40, -.53, -40, .2, .3, .4, 0,
+    40, -.53, 40, .2, .3, .4, 0,
+    43, -.53, 40, .2, .3, .4, 0,
+  ) });
+  const visibility = new TileOcclusion(), camera = new AxisCamera();
+  visibility.capture(canal, canal.take()!, 0);
+  const sees = (yaw: number): number => {
+    const view = eyeCamera([14, 1, -14], yaw, 0, 50, 1440, 900);
+    camera.set(view, 200);
+    return visibility.waterInView({ view, backdrop: { tiles: [{ tile: canal, flats: [], facades: [] }], released: [], ghosts: null } } as unknown as SceneFrame, camera.projectionMatrix);
+  };
+  expect(sees(-Math.PI / 4)).toBe(0); // Away from the canal, still inside the bounds of its triangle.
+  expect(sees(Math.PI * 3 / 4)).toBe(1); // Toward the canal.
 });
