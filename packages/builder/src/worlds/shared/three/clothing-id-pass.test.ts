@@ -10,7 +10,7 @@ import { lookModel } from "./body-look-models.ts";
 import { preloadBodyModels } from "./body-models.ts";
 import type { BodyPart } from "./body-parts.ts";
 import { cityMesh } from "./city-mesh.ts";
-import { extractGlbIdSources, extractProceduralIdSources, orbitCameras8, renderIdPass } from "./clothing-id-pass.ts";
+import { extractGlbIdSources, extractProceduralIdSources, orbitCameras8, renderIdPass } from "./clothing-id-pass-test-support.ts";
 import { untexturedBytes } from "./custom-layer-fit-test-support.ts";
 import { PersonLayer } from "./person-glb-layer.ts";
 import { robotBodyFrame } from "./robot-body-render.ts";
