@@ -5,6 +5,7 @@ import type { CityMap, MapBuilding, MapCover } from "../layout/city-map-data.ts"
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { landmarkState } from "../../../shared/three/index.ts";
 import { ringCentre } from "../layout/city-map-plane.ts";
+import { BIR_HAKEIM_PLAN } from "../layout/paris-bir-hakeim-plan.ts";
 import type { Point2 } from "../layout/street-path-types.ts";
 import {
   BIR_HAKEIM_JOIN_LEN_M, birHakeimRailPoint, resolveBirHakeimTrackFrame, worldToBirHakeimLocal, type BirHakeimTrackFrame,
@@ -56,7 +57,17 @@ export function isParisBirHakeimViaductBlocker(map: CityMap, b: MapBuilding): bo
   const ctr = ringCentre(ring);
   const s = ((ctr[0] - f.cx) * f.ux + (ctr[1] - f.cz) * f.uz) * CITY_UNIT;
   const t = ((ctr[0] - f.cx) * f.vx + (ctr[1] - f.cz) * f.vz) * CITY_UNIT;
-  return s > f.halfLenM - 2.0 && s < f.halfLenM + 26.0 && Math.abs(t) < 8.5;
+  if (s > f.halfLenM - 2.0 && s < f.halfLenM + 26.0 && Math.abs(t) < 8.5) return true;
+  // The map's thin slabs that hang under the platforms would cut through the flights.
+  return Math.abs(s) < f.halfLenM && Math.abs(t) < BIR_HAKEIM_PLAN.wall && b.base > 0 && b.top < f.platY;
+}
+
+/** True under the hall and its galleries, whose own fence stands for the mapped one (Detailed look only). */
+export function underBirHakeimHall(map: CityMap, x: number, z: number): boolean {
+  const f = birHakeimHall(map);
+  if (!f) return false;
+  const [s, t] = worldToBirHakeimLocal(f, x, z);
+  return Math.abs(s) < f.halfLenM + 12 && Math.abs(t) < 8.9;
 }
 
 function pt(f: BirHakeimFrame, sM: number, tM: number, hM: number): Point3 {
@@ -112,15 +123,15 @@ export function birHakeimRailLine(map: CityMap, line: RailLine, segments: readon
   return { line: { points, at }, segments: outside, inner };
 }
 
-// The soffit stays between the two stairwells, which reach below it.
-const SOFFIT_HALF_M = 5.6;
+// The soffit fills the deck between the two stair wells, above its vaults.
+const SOFFIT_HALF_M = BIR_HAKEIM_PLAN.well.t0 - 0.12, SOFFIT_M = -1.17;
 
 /** Draws only the submerged structural viaduct soffit so the Cycles-baked GLB owns all visible Bir-Hakeim surfaces. */
 export function drawParisBirHakeimStation(sink: BackdropSink, map: CityMap, cover: MapCover): void {
   const f = resolveBirHakeimTrackFrame(map);
   if (!f || f.covers.indexOf(cover) !== 0) return;
   const s0 = -f.halfLenM, s1 = f.halfLenM, tw = SOFFIT_HALF_M;
-  sink.quad(pt(f, s0, -tw, -1.28), pt(f, s1, -tw, -1.28), pt(f, s1, tw, -1.28), pt(f, s0, tw, -1.28), DECK_UNDERSIDE, 0.72);
+  sink.quad(pt(f, s0, -tw, SOFFIT_M), pt(f, s1, -tw, SOFFIT_M), pt(f, s1, tw, SOFFIT_M), pt(f, s0, tw, SOFFIT_M), DECK_UNDERSIDE, 0.72);
 }
 
 /** Exports resolved Bir-Hakeim frame for verification tests, GLB placement and matched-camera proofs. */

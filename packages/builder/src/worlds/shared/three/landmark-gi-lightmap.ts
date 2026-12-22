@@ -189,13 +189,22 @@ float lmSunVis(vec3 wp, float ndl) {
   mat.customProgramCacheKey = () => "landmark-dual-gi-sun-v2";
 }
 
-/** Roof glass glows with the sky for whoever stands under it; from above, its front, only a trace of that shows. */
-export function applySkylightShader(mat: MeshStandardMaterial): void {
+// The lamplight in dusty roof glass after dusk, seen from the street side and from below.
+const NIGHT_ROOF_ABOVE = "vec3(0.150, 0.108, 0.062)", NIGHT_ROOF_BELOW = "vec3(0.034, 0.028, 0.020)";
+
+/**
+ * Roof glass glows with the sky for whoever stands under it, and only a trace of that shows from above, its front.
+ * After dusk (`night`, 0 to 1) it glows softly outwards with the lamps of the hall.
+ */
+export function applySkylightShader(mat: MeshStandardMaterial, night: { value: number }): void {
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms["uNight"] = night;
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uNight;");
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <emissivemap_fragment>",
-      "#include <emissivemap_fragment>\nif (gl_FrontFacing) totalEmissiveRadiance *= 0.3;",
+      "#include <emissivemap_fragment>\nif (gl_FrontFacing) totalEmissiveRadiance *= 0.3;\n" +
+      `totalEmissiveRadiance += uNight * (gl_FrontFacing ? ${NIGHT_ROOF_ABOVE} : ${NIGHT_ROOF_BELOW});`,
     );
   };
-  mat.customProgramCacheKey = () => "landmark-skylight-v1";
+  mat.customProgramCacheKey = () => "landmark-skylight-v2";
 }

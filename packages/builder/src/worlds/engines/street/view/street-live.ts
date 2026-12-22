@@ -11,6 +11,7 @@ import { liveBodyLooks, smooth, createSentimentTracker, deriveFrameSentiments, t
 import { cityById } from "../layout/city-registry.ts";
 import { cityDriveSide } from "../layout/city-traffic-config.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
+import { lightHall } from "./station-hall-light.ts";
 import { prepareTransitCars, stationHallTrains, transitConsists } from "./street-transit-consists.ts";
 import { cityMapLoaded } from "../layout/city-map-data.ts";
 import { groundStreetPoses } from "./street-ground-poses.ts";
@@ -373,7 +374,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         : prepared.vehicles;
       const transit = transitConsists(ancientStreetTraffic(combined, map), city.mapCity, map, renderTick, looks);
       return {
-        items: trafficInstances(transit.rest, architecture, city.vehicleModels, roadVehicles, looks).concat(transit.cars, trains,
+        items: lightHall(trafficInstances(transit.rest, architecture, city.vehicleModels, roadVehicles, looks).concat(transit.cars), map, layer.lighting.glow).concat(trains,
           departureBoards.instances(map, renderTick, tickSec), cityStationScreens.instances(map, city.scenery ?? [], renderTick, layer), boatsAndBirds(map, renderTick * (layer.frame?.tickSeconds ?? 1), camera, prepared.robots),
           applause.instances((props) => trafficInstances(props, architecture, city.vehicleModels, roadVehicles, looks), overlay, camera)),
         dots: prepared.dots,
