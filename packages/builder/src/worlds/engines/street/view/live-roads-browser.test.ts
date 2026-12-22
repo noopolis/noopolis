@@ -189,7 +189,8 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
   assert.equal(Number(await pane.getAttribute("data-live-tick")), 17);
   const restart = await record();
   await button("Play live simulation").click();
-  await page.waitForSelector('.orbit-pane[data-live-tick="1"][data-closed-roads="1"]');
+  // Tick 1 shows for half a second: wait for it in the record, which keeps it, not on the pane, which has moved on.
+  await page.waitForFunction((seen) => seen.includes("1:1"), restart);
   const restarted = await restart.jsonValue();
   assert.ok(restarted.indexOf("0:1") > 0 && restarted.indexOf("0:1") < restarted.indexOf("1:1"), restarted.join(" "));
   assert.doesNotMatch(String(await status.textContent()), /next pass/);
