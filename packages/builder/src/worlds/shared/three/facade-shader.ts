@@ -49,7 +49,7 @@ export function unpackFacade(code: number): FacadeCode {
 }
 const glsl = (n: number): string => n.toFixed(3);
 
-export const facadeVertexShader = `precision highp float;
+const vertexShader = (detailed: boolean): string => `precision highp float;
 in vec3 position;
 in vec3 color;
 in vec4 facade;
@@ -63,12 +63,10 @@ out vec3 face;
 flat out vec4 kind;
 flat out float shade;
 flat out float finishKind;
-flat out float ledge;
 ${skyVertexChunk(true)}
 ${sunVertexChunk()}
 void main(){
-  ledge=step(${LEDGE}.,facade.w);
-  float code=facade.w-ledge*${LEDGE}.;
+  float ledge=step(${LEDGE}.,facade.w),code=facade.w-ledge*${LEDGE}.;
   float bay=${glsl(BAY_MIN)}+${glsl(BAY_STEP)}*mod(code,64.);code=floor(code/64.);
   float red=mod(code,2.);code=floor(code/2.);
   float style=mod(code,8.);code=floor(code/8.);
@@ -82,18 +80,19 @@ void main(){
   albedo=vec3(color.r-2.*tag,color.gb);
   wall=albedo*daylightGain;
   point=position;
-  face=facade.xyz;
+  face=facade.xyz;${detailed ? "face.z+=ledge*.2;" : ""} // Lifts the cornice off a ledge; every window still ends under it.
   skyVertex(position);
   sunVertex(position);
   gl_Position=projectionMatrix*modelMatrix*vec4(position,1.);
 }`;
+export const facadeVertexShader = vertexShader(false), facadeDetailedVertexShader = vertexShader(true);
 
 // Storeys are 1.3 units, the ground floor taller. Each style sets a window's half width and its bottom and top in
 // the storey; a window shows only where it fits under the roof line with room for the cornice.
 function buildFacadeFragmentShader(detailed: boolean): string {
   return `precision highp float;
 precision highp int;
-in vec3 wall;${detailed ? "flat in float ledge;" : ""}
+in vec3 wall;
 in vec3 albedo;
 in vec3 point;
 uniform float cutHeight;
@@ -279,7 +278,7 @@ ${windowFade}
   float window=shows?(arch?outer:span(x,-hw,hw,wx)*span(y,lo,hi,wy)):0.;
   // The street lamps and accent windows below light the wall's foot.
   vec3 spill=(lampLight(lightAt(point))+responseLight(point))*nightGlow;
-  vec3 base=color*facadeContactFactor(up,roof${detailed ? "+ledge*9." : ""},style,seed)+wallAlbedo*spill;
+  vec3 base=color*facadeContactFactor(up,roof,style,seed)+wallAlbedo*spill;
   if(classical&&!pompeii){
     // Subtle masonry course texture + travertine marcapiano stringcourses and rustic domus plinth.
     float brickBand=sin(up*18.+seed*3.1)*.022;
@@ -293,7 +292,7 @@ ${windowFade}
   ${detailed ? `if(obs>.001){
     float contact=1.;
     if(shows&&house&&!door&&y<lo-.07&&y>lo-.22&&abs(x)<hw+.05)contact*=mix(.78,1.,smoothstep(lo-.07,lo-.22,y));
-    if(house&&ledge<.5&&roof-up>.14&&roof-up<.44)contact*=mix(.74,1.,smoothstep(.14,.44,roof-up));
+    if(house&&roof-up>.14&&roof-up<.44)contact*=mix(.74,1.,smoothstep(.14,.44,roof-up));
     base*=mix(1.,contact,obs);
   }` : ""}
   // Near the eye, the room behind the pane (facade-interior-chunks.ts).
@@ -370,7 +369,7 @@ ${windowFade}
     }
   }
 #endif
-  if(house${detailed ? "&&ledge<.5" : ""})detail=mix(detail,pompeii?wood:trim,span(up,roof-(pompeii?.055:.14),roof+1.,wy)*fine);
+  if(house)detail=mix(detail,pompeii?wood:trim,span(up,roof-(pompeii?.055:.14),roof+1.,wy)*fine);
   detail=mix(detail,wood,shutterSide*fine);
   detail=mix(detail,trim,max(sill,outer)*fine);
   detail=mix(detail,glass,mix(window,pane,fine));
