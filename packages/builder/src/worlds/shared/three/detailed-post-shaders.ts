@@ -136,6 +136,8 @@ uniform sampler2D tScene;
 uniform sampler2D tAO;
 uniform sampler2D tBloom;
 uniform sampler2D tAdapt;
+uniform sampler2D tLocal;
+uniform highp sampler2D tDepth;
 uniform vec2 uSrcTx;
 uniform float uAO;
 uniform float uBloom;
@@ -211,14 +213,24 @@ void main() {
   }
   vec3 baseExposed = lin * (uExposure / 0.6);
   float baseLum = dot(baseExposed, vec3(0.2126, 0.7152, 0.0722));
-  float shadeAdapt = clamp(adaptedStops / 1.5, 0.0, 1.0) * uDay;
-  // Gentle daytime shadow-recovery lift only when eye adaptation opens in deep shade (0 on sunlit squares, aerial, night).
-  float shadowLift = 1.0 + 0.90 * shadeAdapt * (1.0 - smoothstep(0.015, 0.30, baseLum));
-  vec3 exposed = baseExposed * (adaptGain * shadowLift) + toLinear(bloom) * (uExposure * bloomGain / 0.6);
+  float isSky = step(0.99998, texture(tDepth, vUv).r);
+  float localStops = adaptedStops;
+  if (uAutoExposure > 0.5 && adaptedStops > 0.0) {
+    // Local exposure from the 16x9 luminance grid: open shaded streets while keeping sunlit ground and white trim <= 235.
+    float localLum = exp2(-10.0 + texture(tLocal, vUv).r * 14.0);
+    float brightCue = max(baseLum, localLum * 0.80);
+    float sunProtect = smoothstep(0.04, 0.52, brightCue);
+    localStops = adaptedStops * mix(1.0 - sunProtect, 0.45, isSky);
+  }
+  float localGain = exp2(localStops);
+  float shadeAdapt = clamp(localStops / 1.4, 0.0, 1.0) * uDay * (1.0 - isSky);
+  // Deep-shade recovery toe restricted strictly to dark walls/interiors (0 on sunlit ground, mid-tones, aerial, night).
+  float shadowLift = 1.0 + 1.25 * shadeAdapt * (1.0 - smoothstep(0.004, 0.048, baseLum));
+  vec3 exposed = baseExposed * (localGain * shadowLift) + toLinear(bloom) * (uExposure * bloomGain / 0.6);
   vec3 aces = clamp(ACES_OUT * acesFit(ACES_IN * exposed), 0.0, 1.0);
   // Soft toe preserve keeps dark brick and timber readable in deep daytime shade (sunlit & night unchanged).
   vec3 softToe = exposed / (exposed + vec3(0.85));
-  float toeEnd = mix(0.065, 0.22, shadeAdapt);
+  float toeEnd = mix(0.065, 0.14, shadeAdapt);
   float acesWeight = mix(0.78, 0.18, uDay * (1.0 - smoothstep(0.008, toeEnd, baseLum)));
   vec3 mapped = mix(softToe, aces, acesWeight);
   vec2 q = vUv - 0.5;

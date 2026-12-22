@@ -11,8 +11,9 @@ import {
 import type { AxisView } from "./axis-camera.ts";
 import { POST_VERTEX_SHADER } from "./detailed-post-shaders.ts";
 import {
-  AUTO_EXPOSURE_BINS, EXPOSURE_ADAPT_FRAGMENT_SHADER, HIST_REDUCE_FRAGMENT_SHADER,
-  HIST_ROW_FRAGMENT_SHADER, LUM_DOWNSAMPLE_FRAGMENT_SHADER,
+  AUTO_EXPOSURE_BINS, AUTO_EXPOSURE_LOCAL_H, AUTO_EXPOSURE_LOCAL_W,
+  EXPOSURE_ADAPT_FRAGMENT_SHADER, HIST_REDUCE_FRAGMENT_SHADER,
+  HIST_ROW_FRAGMENT_SHADER, LOCAL_GRID_FRAGMENT_SHADER, LUM_DOWNSAMPLE_FRAGMENT_SHADER,
 } from "./auto-exposure-shaders.ts";
 
 export const AUTO_EXPOSURE = Object.freeze({
@@ -201,11 +202,13 @@ export class AutoExposurePass {
   private readonly rtType: typeof HalfFloatType | typeof UnsignedByteType;
 
   private readonly lumMat: RawShaderMaterial;
+  private readonly localMat: RawShaderMaterial;
   private readonly histRowMat: RawShaderMaterial;
   private readonly histReduceMat: RawShaderMaterial;
   private readonly adaptMat: RawShaderMaterial;
 
   private lumRT: WebGLRenderTarget | null = null;
+  private localRT: WebGLRenderTarget | null = null;
   private histRowRT: WebGLRenderTarget | null = null;
   private histRT: WebGLRenderTarget | null = null;
   private adaptRT: [WebGLRenderTarget, WebGLRenderTarget] | null = null;
@@ -227,6 +230,10 @@ export class AutoExposurePass {
       tScene: { value: null as Texture | null },
       tDepth: { value: null as Texture | null },
       uSrcTx: { value: [0, 0] },
+    });
+    this.localMat = makeMat(LOCAL_GRID_FRAGMENT_SHADER, {
+      tLum: { value: null as Texture | null },
+      uMeterSize: { value: [AUTO_EXPOSURE.meterWidth, AUTO_EXPOSURE.meterHeight] },
     });
     this.histRowMat = makeMat(HIST_ROW_FRAGMENT_SHADER, {
       tLum: { value: null as Texture | null },
@@ -250,7 +257,7 @@ export class AutoExposurePass {
   }
 
   materials(): readonly RawShaderMaterial[] {
-    return [this.lumMat, this.histRowMat, this.histReduceMat, this.adaptMat];
+    return [this.lumMat, this.localMat, this.histRowMat, this.histReduceMat, this.adaptMat];
   }
 
   /** Runs pure-GPU brightness measurement and adaptation. Returns null texture when aerial view is completely untouched. */
@@ -260,7 +267,7 @@ export class AutoExposurePass {
     srcWidth: number,
     srcHeight: number,
     ctx: ExposureContext,
-  ): { readonly texture: Texture | null; readonly active: boolean } {
+  ): { readonly texture: Texture | null; readonly localTexture: Texture | null; readonly active: boolean } {
     const altitude = cameraAltitudeMetres(ctx.view, ctx.groundY ?? 0);
     const { base, roofBoost } = exposureStrength(altitude, !!ctx.indoor);
     const { dt, snap } = resolveAdaptationStep(this.clockState, ctx);
@@ -268,7 +275,7 @@ export class AutoExposurePass {
     // Pure aerial view (>= 40 m, outdoor): when snapped or never adapted, skip GPU metering entirely (0 changed pixels).
     if (base <= 1e-4 && roofBoost <= 1e-4 && (snap || !this.adaptRT)) {
       this.fromAerial = true;
-      return { texture: null, active: false };
+      return { texture: null, localTexture: null, active: false };
     }
 
     const effectiveSnap = snap || !this.adaptRT;
@@ -276,6 +283,7 @@ export class AutoExposurePass {
     this.fromAerial = false;
     this.ensureTargets();
     const lumRT = this.lumRT!;
+    const localRT = this.localRT!;
     const histRowRT = this.histRowRT!;
     const histRT = this.histRT!;
     const [rt0, rt1] = this.adaptRT!;
@@ -286,6 +294,9 @@ export class AutoExposurePass {
     this.lumMat.uniforms["tDepth"]!.value = depthTex;
     this.lumMat.uniforms["uSrcTx"]!.value = [1 / Math.max(srcWidth, 1), 1 / Math.max(srcHeight, 1)];
     this.drawPass(this.lumMat, lumRT);
+
+    this.localMat.uniforms["tLum"]!.value = lumRT.texture;
+    this.drawPass(this.localMat, localRT);
 
     this.histRowMat.uniforms["tLum"]!.value = lumRT.texture;
     this.drawPass(this.histRowMat, histRowRT);
@@ -302,21 +313,24 @@ export class AutoExposurePass {
     this.drawPass(this.adaptMat, nextRT);
 
     this.adaptIndex = this.adaptIndex === 0 ? 1 : 0;
-    return { texture: nextRT.texture, active: true };
+    return { texture: nextRT.texture, localTexture: localRT.texture, active: true };
   }
 
   dispose(): void {
     this.lumRT?.dispose();
+    this.localRT?.dispose();
     this.histRowRT?.dispose();
     this.histRT?.dispose();
     this.adaptRT?.[0].dispose();
     this.adaptRT?.[1].dispose();
     this.lumRT = null;
+    this.localRT = null;
     this.histRowRT = null;
     this.histRT = null;
     this.adaptRT = null;
     this.fsScene.clear();
     this.lumMat.dispose();
+    this.localMat.dispose();
     this.histRowMat.dispose();
     this.histReduceMat.dispose();
     this.adaptMat.dispose();
@@ -325,6 +339,7 @@ export class AutoExposurePass {
   private ensureTargets(): void {
     if (this.lumRT) return;
     this.lumRT = makeRt(AUTO_EXPOSURE.meterWidth, AUTO_EXPOSURE.meterHeight, this.rtType, false);
+    this.localRT = makeRt(AUTO_EXPOSURE_LOCAL_W, AUTO_EXPOSURE_LOCAL_H, this.rtType, true);
     this.histRowRT = makeRt(AUTO_EXPOSURE.bins, AUTO_EXPOSURE.meterHeight, this.rtType, false);
     this.histRT = makeRt(AUTO_EXPOSURE.bins, 1, this.rtType, false);
     this.adaptRT = [makeRt(1, 1, this.rtType, false), makeRt(1, 1, this.rtType, false)];

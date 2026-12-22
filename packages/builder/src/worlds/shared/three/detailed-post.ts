@@ -100,6 +100,8 @@ export class DetailedPostPass {
       tAO: { value: null as Texture | null },
       tBloom: { value: null as Texture | null },
       tAdapt: { value: null as Texture | null },
+      tLocal: { value: null as Texture | null },
+      tDepth: { value: null as Texture | null },
       uSrcTx: { value: [0, 0] },
       uAO: { value: 0 },
       uBloom: { value: 0.2 },
@@ -177,13 +179,15 @@ export class DetailedPostPass {
 
     const adapted = exposure
       ? this.autoExposure.update(this.sceneRT.texture, this.depthTex, this.width, this.height, exposure)
-      : { texture: null, active: false };
+      : { texture: null, localTexture: null, active: false };
 
     const tu = this.toneMat.uniforms;
     tu["tScene"]!.value = this.sceneRT.texture;
     tu["tAO"]!.value = this.aoRT.texture;
     tu["tBloom"]!.value = this.bloomRT[0]!.texture;
     tu["tAdapt"]!.value = adapted.texture ?? this.bloomRT[0]!.texture;
+    tu["tLocal"]!.value = adapted.localTexture ?? this.bloomRT[0]!.texture;
+    tu["tDepth"]!.value = this.depthTex;
     tu["uSrcTx"]!.value = [1 / this.width, 1 / this.height];
     tu["uAO"]!.value = aoStrength;
     tu["uBloom"]!.value = 0.14 + 0.24 * nightGlow;

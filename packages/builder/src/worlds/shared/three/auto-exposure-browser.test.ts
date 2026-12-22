@@ -40,6 +40,12 @@ test("auto exposure adapts shaded eye-height scenes on the GPU while leaving aer
           ]);
           const darkWall = quad(0.16, 0.14, 0.13);
           const brightWall = quad(0.45, 0.44, 0.41);
+          const splitWall = new Float32Array([
+            -40, -10, -4, 0.14, 0.12, 0.11,   2, -10, -4, 0.14, 0.12, 0.11,   2, 60, -4, 0.14, 0.12, 0.11,
+            -40, -10, -4, 0.14, 0.12, 0.11,   2,  60, -4, 0.14, 0.12, 0.11, -40, 60, -4, 0.14, 0.12, 0.11,
+              2, -10, -4, 0.86, 0.85, 0.83,  40, -10, -4, 0.86, 0.85, 0.83,  40, 60, -4, 0.86, 0.85, 0.83,
+              2, -10, -4, 0.86, 0.85, 0.83,  40,  60, -4, 0.86, 0.85, 0.83,   2, 60, -4, 0.86, 0.85, 0.83,
+          ]);
 
           const eyeLow = eyeCamera([0, 0.65, 2], 0, 0, 52, 320, 180);
           eyeLow.perspective.groundY = 0;
@@ -49,15 +55,15 @@ test("auto exposure adapts shaded eye-height scenes on the GPU while leaving aer
           const makeFrame = (view, verts, glow = 0, clock = undefined) => ({
             view, reach: 64, ratio: 1, lighting: { gain: [1, 1, 1], glow },
             backdrop: null,
-            base: { vertices: verts, spans: [[0, 6]], alpha: 1, bodies: [] },
+            base: { vertices: verts, spans: [[0, verts.length / 6]], alpha: 1, bodies: [] },
             districts: null, traffic: [], layers: [], atmosphere: null,
             ...(clock !== undefined ? { water: { clock, wakes: new Float32Array(0) } } : {}),
           });
 
-          const readLuma = () => {
+          const readLuma = (x = 160, y = 90) => {
             const gl = canvas.getContext("webgl2");
             const px = new Uint8Array(4);
-            gl.readPixels(160, 90, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+            gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
             return { rgb: Array.from(px), luma: 0.2126 * px[0] + 0.7152 * px[1] + 0.0722 * px[2] };
           };
 
@@ -84,7 +90,14 @@ test("auto exposure adapts shaded eye-height scenes on the GPU while leaving aer
           renderer.paint(makeFrame(eyeLow, darkWall, 1));
           const lowNight = readLuma();
 
-          // 5. Smooth adaptation over advancing frames (bright -> dark) has no overshoot/pumping.
+          // 5. Mixed dark-shade + sunlit-patch frame: local exposure opens shade without burning out the sunlit patch above 235.
+          renderer.paint(makeFrame(eyeAerial, splitWall, 0));
+          const aerialSplitShade = readLuma(80, 90);
+          renderer.paint(makeFrame(eyeLow, splitWall, 0));
+          const lowSplitShade = readLuma(80, 90);
+          const lowSplitSun = readLuma(290, 90);
+
+          // 6. Smooth adaptation over advancing frames (bright -> dark) has no overshoot/pumping.
           let now = 1000;
           const origNow = performance.now.bind(performance);
           performance.now = () => now;
@@ -103,7 +116,10 @@ test("auto exposure adapts shaded eye-height scenes on the GPU while leaving aer
           pinLook(null);
           renderer.dispose();
           const afterDispose = renderer.memory();
-          return { aerialDark, lowDark1, lowDark2, aerialBright, lowBright, aerialNight, lowNight, curve, afterDispose };
+          return {
+            aerialDark, lowDark1, lowDark2, aerialBright, lowBright, aerialNight, lowNight,
+            aerialSplitShade, lowSplitShade, lowSplitSun, curve, afterDispose,
+          };
         };
       `,
       resolveDir: new URL(".", import.meta.url).pathname,
@@ -132,6 +148,9 @@ test("auto exposure adapts shaded eye-height scenes on the GPU while leaving aer
         lowBright: { rgb: number[]; luma: number };
         aerialNight: { rgb: number[]; luma: number };
         lowNight: { rgb: number[]; luma: number };
+        aerialSplitShade: { rgb: number[]; luma: number };
+        lowSplitShade: { rgb: number[]; luma: number };
+        lowSplitSun: { rgb: number[]; luma: number };
         curve: number[];
         afterDispose: { geometries: number; textures: number };
       }>;
@@ -144,6 +163,8 @@ test("auto exposure adapts shaded eye-height scenes on the GPU while leaving aer
   assert.ok(Math.abs(r.lowBright.luma - r.aerialBright.luma) <= 8, `bright wall stayed stable (${r.lowBright.luma.toFixed(1)} vs ${r.aerialBright.luma.toFixed(1)})`);
   assert.ok(r.lowNight.luma <= r.aerialNight.luma * 1.25 + 6, `night lift stays bounded (${r.lowNight.luma.toFixed(1)} vs ${r.aerialNight.luma.toFixed(1)})`);
   assert.ok(r.lowNight.luma < r.lowDark1.luma - 10, `night (${r.lowNight.luma.toFixed(1)}) stays clearly darker than daytime shade (${r.lowDark1.luma.toFixed(1)})`);
+  assert.ok(r.lowSplitShade.luma > r.aerialSplitShade.luma + 14, `local exposure opens shade (${r.lowSplitShade.luma.toFixed(1)} vs ${r.aerialSplitShade.luma.toFixed(1)})`);
+  assert.ok(Math.max(...r.lowSplitSun.rgb.slice(0, 3)) <= 235, `sunlit patch next to shade must stay <= 235 (got ${r.lowSplitSun.rgb.slice(0, 3).join(",")})`);
   // Monotonic rise during bright -> dark adaptation (no pumping).
   for (let i = 1; i < r.curve.length; i++) {
     assert.ok(r.curve[i]! >= r.curve[i - 1]! - 1.5, `exposure curve pumped at step ${i}: ${r.curve[i - 1]} -> ${r.curve[i]}`);

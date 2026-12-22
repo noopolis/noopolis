@@ -8,6 +8,8 @@ export const AUTO_EXPOSURE_LOG_RANGE = 14.0;
 export const AUTO_EXPOSURE_BINS = 32;
 export const AUTO_EXPOSURE_STOPS_BIAS = 2.0;
 export const AUTO_EXPOSURE_STOPS_SPAN = 4.0;
+export const AUTO_EXPOSURE_LOCAL_W = 16;
+export const AUTO_EXPOSURE_LOCAL_H = 9;
 
 export const LUM_DOWNSAMPLE_FRAGMENT_SHADER = `precision highp float;
 uniform sampler2D tScene;
@@ -104,13 +106,22 @@ void main() {
   float strength = max(uParams.w, uRoof.x * roofed);
 
   // Exclude the brightest 5 percent (sky leaks, lamps, bright signs, sunlit glints) continuously across bins.
+  // Also track the 90th percentile (brightest 10 percent) so sunlit patches restrain over-bright global lift.
   float cutoffW = totalW * 0.95;
+  float p90W = totalW * 0.90;
+  float p90U = 0.5;
+  bool gotP90 = false;
   float accW = 0.0;
   float accWU = 0.0;
   for (int b = 0; b < ${AUTO_EXPOSURE_BINS}; b++) {
     vec2 h = texelFetch(tHist, ivec2(b, 0), 0).rg;
     if (accW >= cutoffW) break;
     float take = min(h.x, cutoffW - accW);
+    if (!gotP90 && accW + take >= p90W) {
+      float binFrac = h.x > 1e-7 ? clamp((p90W - accW) / h.x, 0.0, 1.0) : 0.5;
+      p90U = (float(b) + binFrac) / ${AUTO_EXPOSURE_BINS.toFixed(1)};
+      gotP90 = true;
+    }
     float frac = h.x > 1e-7 ? (take / h.x) : 0.0;
     accW += take;
     accWU += h.y * frac;
@@ -119,8 +130,13 @@ void main() {
   float uAvg = accW > 1e-6 ? (accWU / accW) : 0.5;
   float avgLogL = ${AUTO_EXPOSURE_MIN_LOG.toFixed(1)} + uAvg * ${AUTO_EXPOSURE_LOG_RANGE.toFixed(1)};
   float avgLum = exp2(avgLogL);
+  float p90Lum = exp2(${AUTO_EXPOSURE_MIN_LOG.toFixed(1)} + p90U * ${AUTO_EXPOSURE_LOG_RANGE.toFixed(1)});
 
   float rawStops = totalW > 1e-5 ? log2(uParams.x / max(avgLum, 1e-4)) : 0.0;
+  float hiSafe = log2(0.72 / max(p90Lum, 1e-4));
+  if (rawStops > 0.0 && hiSafe < rawStops) {
+    rawStops = mix(rawStops, max(0.0, hiSafe), 0.38);
+  }
   float dz = uRoof.y;
   if (abs(rawStops) <= dz) rawStops = 0.0;
   else rawStops -= sign(rawStops) * dz;
@@ -136,4 +152,31 @@ void main() {
   float encAdapt = clamp((adapted + ${AUTO_EXPOSURE_STOPS_BIAS.toFixed(1)}) / ${AUTO_EXPOSURE_STOPS_SPAN.toFixed(1)}, 0.0, 1.0);
   float encTarget = clamp((targetStops + ${AUTO_EXPOSURE_STOPS_BIAS.toFixed(1)}) / ${AUTO_EXPOSURE_STOPS_SPAN.toFixed(1)}, 0.0, 1.0);
   fragColor = vec4(encAdapt, encTarget, uAvg, 1.0);
+}`;
+
+export const LOCAL_GRID_FRAGMENT_SHADER = `precision highp float;
+uniform sampler2D tLum;
+uniform ivec2 uMeterSize;
+in vec2 vUv;
+out vec4 fragColor;
+
+void main() {
+  // Smooth 16x9 local luminance grid averaged over an overlapping 9x9 window in 64x36 tLum (sky excluded).
+  vec2 center = vUv * vec2(uMeterSize) - 0.5;
+  ivec2 base = ivec2(round(center));
+  float sumLog = 0.0;
+  float sumW = 0.0;
+  for (int dy = -4; dy <= 4; dy++) {
+    for (int dx = -4; dx <= 4; dx++) {
+      ivec2 tc = clamp(base + ivec2(dx, dy), ivec2(0), uMeterSize - ivec2(1));
+      vec4 s = texelFetch(tLum, tc, 0);
+      float valid = step(1e-5, s.g);
+      float d2 = float(dx * dx + dy * dy);
+      float gw = exp(-d2 * 0.09) * valid;
+      sumLog += s.r * gw;
+      sumW += gw;
+    }
+  }
+  float normLog = sumW > 1e-5 ? (sumLog / sumW) : 0.72;
+  fragColor = vec4(normLog, sumW > 1e-5 ? 1.0 : 0.0, 0.0, 1.0);
 }`;
