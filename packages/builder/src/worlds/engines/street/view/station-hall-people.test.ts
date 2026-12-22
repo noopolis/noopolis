@@ -17,7 +17,7 @@ import { stationHallTrains } from "./street-transit-consists.ts";
 const map = cityMap("paris"), hall = resolveBirHakeimTrackFrame(map)!, platforms = map.cover.filter((c) => c.kind === "platform");
 const names = (kind: string): string[] => Array.from({ length: 24 }, (_, i) => `${kind}.${i}`);
 
-beforeAll(() => loadVehicleFile("ratp-metro-near"));
+beforeAll(() => loadVehicleFile("ratp-line6-near"));
 beforeEach(() => { pinLook("detailed"); noteLandmark(BIR_HAKEIM_HALL, "ready"); });
 afterEach(() => { pinLook(null); noteLandmark(BIR_HAKEIM_HALL, "loading"); });
 

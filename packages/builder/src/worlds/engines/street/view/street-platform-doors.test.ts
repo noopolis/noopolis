@@ -7,7 +7,7 @@ import { birHakeimLocalToWorld, resolveBirHakeimTrackFrame } from "../layout/par
 import { platformRides } from "./street-platform-flows.ts";
 import { stationHallTrains, transitConsists } from "./street-transit-consists.ts";
 
-beforeAll(async () => { await loadVehicleFile("ratp-metro-near"); await loadVehicleFile("sbahn-br481-near"); });
+beforeAll(async () => { await loadVehicleFile("ratp-line6-near"); await loadVehicleFile("sbahn-br481-near"); });
 afterEach(() => pinLook(null));
 
 // The leaves of each side of a standing train, and how far the two of a door stand apart: about 0.6 m shut, over 1 m open.

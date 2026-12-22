@@ -23,6 +23,8 @@ const coaches = new Set(["bus", "colectivo", "at-bus", "at-minibus", "double-dec
   "ratp-metro", "jr-e235", "jr-e233", "jr-e233-kt", "jr-e231-sobu", "gvb-15g", "bvg-flexity", "ns-sng", "bvg-hk", "bvg-ik"]);
 const small = new Set(["ferry", "sailboat", "sloep", "bicycle", ...Object.keys(personalSaddles)]);
 const SURFACE_TRAINS = new Set(["sbahn-br481", "ns-sng", "ns-icng", "ns-virm", "jr-e235", "jr-e233", "jr-e233-kt", "jr-e231-sobu", "ice-3", "eurostar-e320"]);
+// Trains whose saloon lamps burn after dusk, on whoever rides in them (body-draws.ts itemRoom: 4 is a body indoors).
+const LIT_ROOMS = new Set(["ratp-line6"]), INDOORS = 4;
 const isSurfaceTrain = (part: FleetPart): boolean => SURFACE_TRAINS.has(part.name);
 
 export interface FleetPassengerSeat {
@@ -262,6 +264,7 @@ export function vehicleFrame(traffic: readonly Draw[] | undefined, camera: Scene
     }
     const drawn = replace(item, part, tier !== "low" && pixels >= threshold);
     if (drawn === item) continue;
+    if (lighting && lighting.glow > 0 && LIT_ROOMS.has(part.name)) drawn.riders = drawn.riders?.map((rider) => ({ ...rider, roomLight: INDOORS }));
     changed ??= traffic.slice();
     changed[index] = drawn;
   }

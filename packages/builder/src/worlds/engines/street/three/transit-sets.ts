@@ -50,10 +50,11 @@ export const TRANSIT_SETS: Readonly<Record<TransitModel, TrainSet>> = {
   "subte-200": metro("subte-200", "Subte 200 series", 5, 17.6, 2.6, 3.7, { body: "#eceeea", skirt: UNDERFRAME, roof: "#b6bcc0",
     glass: "#161b20", door: "#d7dbdc", band: "#1b2024", pad: [.06, .1], stripe: { color: "#22a7dd", y: .95, h: .26 }, mask: "#161b20",
     nose: "#eceeea", brow: "#22a7dd" }),
-  // RATP Paris Metro Line 6 (MP 89 / MP 73): 15.1 m cars in fives (75.5 m), real 2.44 m width, white/jade livery.
-  "ratp-metro": { ...metro("ratp-metro", "RATP Metro Line 6", 5, 15.1, 2.44, 3.48, { body: "#dde2e4", skirt: UNDERFRAME, roof: "#b9bec2",
-    glass: "#1b2126", door: "#20a997", band: "#1b2024", pad: [.08, .1], foot: "#15a790", mask: "#1b2024",
-    nose: "#f0f1f0", brow: "#1b2024" }), floor: .82 },
+  // RATP Paris Metro Line 6 (Detailed look only): five 15.1 m cars on rubber tyres, 2.44 m wide, dark with a jade band
+  // over a cream foot and a white roof, three doors a side.
+  "ratp-metro": { ...metro("ratp-line6", "RATP Metro Line 6", 5, 15.1, 2.44, 3.48, { body: "#2a2826", skirt: UNDERFRAME, roof: "#e9e9e4",
+    glass: "#28333c", door: "#2a2826", stripe: { color: "#21a58a", y: 1.36, h: .18 }, foot: "#dedccf", mask: "#161617",
+    nose: "#2a2826", brow: "#21a58a" }), floor: .82, doors: 3, doorInset: 3.15, doorHeight: 2.1 },
 };
 
 // Live line models drawn as a skin's main-line sets.
