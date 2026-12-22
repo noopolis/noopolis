@@ -1,0 +1,149 @@
+// Shared 10-vehicle European street catalog reusable across every city (parked now, driving later).
+// Every model ships 3 LODs (near <= 400 KB & <= 21k tris, mid <= 3.8k, far <= 650) with standardized PBR
+// material names, zero brand signs, blank yellow EU plates, and welded weighted normals.
+
+export const STREET_CAR_IDS = [
+  "hatch-compact-a",
+  "hatch-compact-b",
+  "hatch-city",
+  "estate-mid",
+  "estate-compact",
+  "suv-compact-a",
+  "suv-compact-b",
+  "saloon-ev",
+  "van-delivery-a",
+  "van-compact",
+] as const;
+
+export type StreetCarId = (typeof STREET_CAR_IDS)[number];
+
+export interface StreetCarSpec {
+  readonly id: StreetCarId;
+  readonly category: "hatchback" | "estate" | "suv" | "saloon" | "van";
+  readonly lengthM: number;
+  readonly widthM: number;
+  readonly heightM: number;
+}
+
+export const STREET_CAR_SPECS: Readonly<Record<StreetCarId, StreetCarSpec>> = {
+  "hatch-compact-a": { id: "hatch-compact-a", category: "hatchback", lengthM: 3.86, widthM: 1.73, heightM: 1.41 },
+  "hatch-compact-b": { id: "hatch-compact-b", category: "hatchback", lengthM: 3.88, widthM: 1.66, heightM: 1.44 },
+  "hatch-city": { id: "hatch-city", category: "hatchback", lengthM: 2.70, widthM: 1.56, heightM: 1.54 },
+  "estate-mid": { id: "estate-mid", category: "estate", lengthM: 4.78, widthM: 1.84, heightM: 1.50 },
+  "estate-compact": { id: "estate-compact", category: "estate", lengthM: 4.58, widthM: 1.78, heightM: 1.44 },
+  "suv-compact-a": { id: "suv-compact-a", category: "suv", lengthM: 4.48, widthM: 1.85, heightM: 1.64 },
+  "suv-compact-b": { id: "suv-compact-b", category: "suv", lengthM: 4.62, widthM: 1.88, heightM: 1.64 },
+  "saloon-ev": { id: "saloon-ev", category: "saloon", lengthM: 4.76, widthM: 1.85, heightM: 1.46 },
+  "van-delivery-a": { id: "van-delivery-a", category: "van", lengthM: 5.20, widthM: 1.98, heightM: 2.36 },
+  "van-compact": { id: "van-compact", category: "van", lengthM: 4.96, widthM: 1.98, heightM: 2.25 },
+};
+
+// Realistic canal-street car mix: more hatchbacks, estates and small SUVs, some saloons, few vans.
+const CANAL_CAR_MIX: readonly StreetCarId[] = [
+  "hatch-compact-a", "estate-mid", "suv-compact-a", "hatch-compact-b",
+  "estate-compact", "saloon-ev", "suv-compact-b", "hatch-compact-a",
+  "estate-mid", "hatch-city", "hatch-compact-b", "suv-compact-a",
+  "estate-compact", "saloon-ev", "suv-compact-b", "hatch-compact-a",
+  "estate-mid", "hatch-compact-b", "hatch-city", "van-compact",
+];
+
+// Muted real European street paints: greys, black, white, dark blue, and subtle rare burgundy.
+export const STREET_CAR_PAINTS: readonly number[] = [
+  0x2c3036, // dark charcoal grey
+  0x15171b, // jet black
+  0x545961, // mid metallic grey
+  0xa6abb2, // silver grey
+  0xe2e4e7, // pearl white
+  0x1b2b44, // dark navy blue
+  0x3a3f47, // slate grey
+  0x15171b, // black
+  0x6e737b, // cool steel grey
+  0xe2e4e7, // white
+  0x22324d, // deep steel blue
+  0x6b2024, // muted dark burgundy (~8%)
+];
+
+export const STREET_VAN_PAINTS: readonly number[] = [
+  0xe5e7ea, // white delivery van
+  0xe5e7ea,
+  0x9ba0a7, // silver tradesman van
+  0x2f3339, // dark grey commercial van
+];
+
+export interface StreetCarPlacement {
+  readonly id: StreetCarId;
+  readonly at: readonly [number, number, number];
+  readonly yaw: number;
+  readonly paintHex: number;
+  readonly scale: number;
+  /** True only for actively driving vehicles; parked cars keep headlights and taillights dark at night. */
+  readonly moving?: boolean;
+}
+
+/** Exact horizontal clearance (metres) from point (px, pz) to a car oriented bounding box (rotY = -yaw). */
+export function carBodyClearanceM(
+  cx: number,
+  cz: number,
+  yaw: number,
+  id: StreetCarId,
+  px: number,
+  pz: number,
+  metresPerUnit: number,
+): number {
+  const spec = STREET_CAR_SPECS[id];
+  const rotY = -yaw;
+  const fx = Math.sin(rotY), fz = Math.cos(rotY);
+  const rx = Math.cos(rotY), rz = -Math.sin(rotY);
+  const dx = (px - cx) * metresPerUnit, dz = (pz - cz) * metresPerUnit;
+  const along = Math.abs(dx * fx + dz * fz) - spec.lengthM * 0.5;
+  const across = Math.abs(dx * rx + dz * rz) - spec.widthM * 0.5;
+  return Math.hypot(Math.max(0, along), Math.max(0, across));
+}
+
+const SAME_TYPE_RADIUS_M = 40;
+const SAME_PAINT_RADIUS_M = 16;
+
+/** Deterministic mapping from baked street vehicle kind & position to a shared European car with >=40 m type spread. */
+export function resolveStreetCar(
+  kind: string,
+  x: number,
+  z: number,
+  nearby: readonly StreetCarPlacement[] = [],
+  metresPerUnit = 2.4,
+): { id: StreetCarId; paintHex: number } {
+  const hash = Math.abs(Math.imul(Math.round(x * 37), 2654435761) ^ Math.imul(Math.round(z * 53), 2246822519)) >>> 0;
+  const hash2 = Math.abs(Math.imul(Math.round(x * 97), 1597334677) ^ Math.imul(Math.round(z * 71), 3812015801)) >>> 0;
+  const usedIds = new Set<StreetCarId>();
+  const usedPaints = new Set<number>();
+  const typeLimU = SAME_TYPE_RADIUS_M / metresPerUnit;
+  const paintLimU = SAME_PAINT_RADIUS_M / metresPerUnit;
+  for (const c of nearby) {
+    const d = Math.hypot(c.at[0] - x, c.at[2] - z);
+    if (d < typeLimU) usedIds.add(c.id);
+    if (d < paintLimU) usedPaints.add(c.paintHex);
+  }
+  const pickFrom = (pool: readonly StreetCarId[], start: number): StreetCarId => {
+    for (let i = 0; i < pool.length; i++) {
+      const cand = pool[(start + i) % pool.length]!;
+      if (!usedIds.has(cand)) return cand;
+    }
+    for (let i = 0; i < STREET_CAR_IDS.length; i++) {
+      const cand = STREET_CAR_IDS[(start + i) % STREET_CAR_IDS.length]!;
+      if (!usedIds.has(cand)) return cand;
+    }
+    return pool[start % pool.length]!;
+  };
+  const pickPaint = (palette: readonly number[], start: number): number => {
+    for (let i = 0; i < palette.length; i++) {
+      const p = palette[(start + i) % palette.length]!;
+      if (!usedPaints.has(p)) return p;
+    }
+    return palette[start % palette.length]!;
+  };
+  if (kind.startsWith("van-")) {
+    const id = pickFrom(["van-compact", "van-delivery-a", "estate-mid", "suv-compact-a"], hash);
+    return { id, paintHex: pickPaint(id.startsWith("van-") ? STREET_VAN_PAINTS : STREET_CAR_PAINTS, hash2) };
+  }
+  const id = pickFrom(CANAL_CAR_MIX, hash);
+  return { id, paintHex: pickPaint(id.startsWith("van-") ? STREET_VAN_PAINTS : STREET_CAR_PAINTS, hash2) };
+}
