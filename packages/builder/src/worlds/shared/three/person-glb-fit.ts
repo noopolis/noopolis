@@ -1,5 +1,5 @@
 // Runtime clothing fit for noopolis.person-glb.v1 characters at rest pose:
-// 1. Remaps stray wrist/finger sleeve weights to forearm twist, restores X-clamped sleeves, and drops cross-arm cuff caps.
+// 1. Remaps stray wrist/finger sleeve weights to forearm twist and restores X-clamped forearm sleeves.
 // 2. Deletes covered body (Exposed) triangles via bone-radial raycasts and tucks rim vertices strictly inside cloth.
 // 3. Gently tucks covered inner shirt (top) vertices inside a visible jacket while keeping the open front chest intact.
 import { BufferAttribute, BufferGeometry, Matrix4, Ray, SkinnedMesh, Vector3, type Object3D } from "three";
@@ -142,7 +142,7 @@ function cleanSleeveWeights(garment: SkinnedMesh, cloned: Map<SkinnedMesh, Buffe
 // Restore sleeve vertices hard-clamped to a flat ±X plane well short of the wrist back onto a smooth tapered forearm cylinder.
 function unclampSleeves(garment: SkinnedMesh, cloned: Map<SkinnedMesh, BufferGeometry>): void {
   if (!/^(top|jacket|coat)$/i.test(garment.name)) return;
-  const sp0 = garment.geometry.getAttribute("position") as BufferAttribute;
+  const sp0 = garment.geometry.getAttribute("position") as BufferAttribute, idx = garment.geometry.index;
   const nAttr = garment.geometry.getAttribute("normal") as BufferAttribute | undefined;
   const bones = garment.skeleton.bones, v = new Vector3();
   const byName = new Map(bones.map((b) => [b.name, b.getWorldPosition(new Vector3())]));
@@ -157,74 +157,63 @@ function unclampSleeves(garment: SkinnedMesh, cloned: Map<SkinnedMesh, BufferGeo
     if (Math.abs(v.x) > maxAbsX) maxAbsX = Math.abs(v.x);
   }
   if (Math.max(Math.abs(wrL.x), Math.abs(wrR.x)) <= maxAbsX + .03) return;
-  const clamped: number[] = [];
-  for (let i = 0; i < verts.length; i++) if (Math.abs(Math.abs(verts[i]!.x) - maxAbsX) < .005) clamped.push(i);
-  if (clamped.length < 12) return;
+  const clamped = new Set<number>();
+  for (let i = 0; i < verts.length; i++) if (Math.abs(Math.abs(verts[i]!.x) - maxAbsX) < .005) clamped.add(i);
+  if (clamped.size < 12) return;
 
-  const fallbackN = nAttr ? null : vertexNormals(garment, verts);
-  const geo = cloneGeo(garment, cloned);
-  const sp = geo.getAttribute("position") as BufferAttribute;
-  const inv = garment.matrixWorld.clone().invert();
-  const c = new Vector3(), p = new Vector3(), target = new Vector3(), vn = new Vector3();
+  const cand = new Map<number, { pPos: Vector3; pNeg: Vector3; lr: Vector3; ab: Vector3 }>();
+  const c = new Vector3(), vn = new Vector3();
   for (const i of clamped) {
     const vi = verts[i]!, isL = vi.x >= 0, lr = isL ? lrL : lrR, wr = isL ? wrL : wrR;
     const ab = wr.clone().sub(lr), yz2 = ab.y * ab.y + ab.z * ab.z;
     if (yz2 < 1e-8) continue;
     const u = Math.max(0, Math.min(.94, ((vi.y - lr.y) * ab.y + (vi.z - lr.z) * ab.z) / yz2));
     c.copy(lr).addScaledVector(ab, u);
-    const tDir = ab.clone().normalize();
-    const e1 = new Vector3(0, -tDir.z, tDir.y).normalize();
+    const tDir = ab.clone().normalize(), e1 = new Vector3(0, -tDir.z, tDir.y).normalize();
     const e2 = new Vector3().crossVectors(tDir, e1).normalize();
-    const rTube = .046 * (1 - .14 * u);
+    const rTube = .052 * (1 - .10 * u);
     const c1 = Math.max(-rTube, Math.min(rTube, (vi.y - c.y) * e1.y + (vi.z - c.z) * e1.z));
-    if (nAttr) vn.fromBufferAttribute(nAttr, i).normalize();
-    else vn.copy(fallbackN![i]!);
-    const nDot = vn.dot(e2);
-    const sgn = Math.abs(nDot) > .05 ? Math.sign(nDot) : (vi.z >= c.z ? 1 : -1) * Math.sign(e2.z || 1);
-    target.copy(c).addScaledVector(e1, c1).addScaledVector(e2, sgn * Math.sqrt(Math.max(0, rTube * rTube - c1 * c1)));
-    if (Math.abs(target.x) < maxAbsX - .005) continue;
-    p.copy(target).applyMatrix4(inv);
+    const c2 = Math.sqrt(Math.max(0, rTube * rTube - c1 * c1));
+    const pPos = c.clone().addScaledVector(e1, c1).addScaledVector(e2, c2);
+    const pNeg = c.clone().addScaledVector(e1, c1).addScaledVector(e2, -c2);
+    const nDot = nAttr ? vn.fromBufferAttribute(nAttr, i).normalize().dot(e2) : 0;
+    verts[i] = (nDot >= 0 ? pPos : pNeg).clone();
+    cand.set(i, { pPos, pNeg, lr, ab });
+  }
+  // Pick the outward-facing half of the forearm cylinder for every clamped vertex using incident triangle winding.
+  const inc = new Map<number, [number, number, number][]>(), triCount = idx ? idx.count : sp0.count;
+  for (let t = 0; t < triCount; t += 3) {
+    const a = idx ? idx.getX(t) : t, b = idx ? idx.getX(t + 1) : t + 1, d = idx ? idx.getX(t + 2) : t + 2;
+    for (const k of [a, b, d]) if (cand.has(k)) { const list = inc.get(k); if (list) list.push([a, b, d]); else inc.set(k, [[a, b, d]]); }
+  }
+  const mid = new Vector3(), rad = new Vector3(), eA = new Vector3(), eB = new Vector3(), fn = new Vector3();
+  const score = (i: number, pt: Vector3): number => {
+    const saved = verts[i]!; verts[i] = pt;
+    const { lr, ab } = cand.get(i)!, len2 = ab.lengthSq();
+    let s = 0;
+    for (const [a, b, d] of inc.get(i) ?? []) {
+      const va = verts[a]!, vb = verts[b]!, vc = verts[d]!;
+      mid.copy(va).add(vb).add(vc).multiplyScalar(1 / 3);
+      const u = Math.max(0, Math.min(1, mid.clone().sub(lr).dot(ab) / len2));
+      rad.copy(mid).sub(lr).addScaledVector(ab, -u);
+      fn.crossVectors(eA.subVectors(vb, va), eB.subVectors(vc, va));
+      s += (fn.dot(rad) > 0 ? 1 : -2) - (va.distanceTo(vb) + vb.distanceTo(vc) + vc.distanceTo(va)) * 2;
+    }
+    verts[i] = saved;
+    return s;
+  };
+  for (let pass = 0; pass < 3; pass++) {
+    for (const [i, { pPos, pNeg }] of cand) verts[i] = (score(i, pPos) >= score(i, pNeg) ? pPos : pNeg).clone();
+  }
+  const geo = cloneGeo(garment, cloned), sp = geo.getAttribute("position") as BufferAttribute;
+  const inv = garment.matrixWorld.clone().invert(), p = new Vector3();
+  for (const i of cand.keys()) {
+    if (Math.abs(verts[i]!.x) < maxAbsX - .005) continue;
+    p.copy(verts[i]!).applyMatrix4(inv);
     sp.setXYZ(i, p.x, p.y, p.z);
   }
   sp.needsUpdate = true;
   geo.computeVertexNormals();
-}
-
-// Remove degenerate cross-tube triangles (decimated sleeve cuff caps) that slice straight across a forearm axis.
-function pruneLimbCaps(garment: SkinnedMesh, cloned: Map<SkinnedMesh, BufferGeometry>): void {
-  if (!/^(top|jacket|coat)$/i.test(garment.name)) return;
-  const sp = garment.geometry.getAttribute("position") as BufferAttribute, idx = garment.geometry.index;
-  const si = garment.geometry.getAttribute("skinIndex") as BufferAttribute, sw = garment.geometry.getAttribute("skinWeight") as BufferAttribute;
-  const bones = garment.skeleton.bones.map((b) => b.name), segs = boneSegments(garment);
-  const verts: Vector3[] = [], vBone = new Int32Array(sp.count), tmp = new Vector3();
-  for (let i = 0; i < sp.count; i++) {
-    garment.getVertexPosition(i, tmp).applyMatrix4(garment.matrixWorld);
-    verts.push(tmp.clone());
-    let best = 0;
-    for (let j = 1; j < 4; j++) if (sw.getComponent(i, j) > sw.getComponent(i, best)) best = j;
-    vBone[i] = si.getComponent(i, best);
-  }
-  const count = idx ? idx.count : sp.count, drop = new Uint8Array(count / 3);
-  const mid = new Vector3(), oa = new Vector3(), ob = new Vector3(), oc = new Vector3(), om = new Vector3(), spine = new Vector3();
-  const isForearm = (bIdx: number): boolean => /^(lowerarm|twist)/.test(bones[bIdx] ?? "");
-  let dropped = 0;
-  for (let t = 0; t < count; t += 3) {
-    const a = idx ? idx.getX(t) : t, b = idx ? idx.getX(t + 1) : t + 1, c = idx ? idx.getX(t + 2) : t + 2;
-    if (a === b || b === c || c === a) continue;
-    if (isForearm(vBone[a]!) && isForearm(vBone[b]!) && isForearm(vBone[c]!)) {
-      const seg = segs.get(vBone[a]!);
-      if (seg) {
-        const va = verts[a]!, vb = verts[b]!, vc = verts[c]!, bn = bones[vBone[a]!]!;
-        mid.copy(va).add(vb).add(vc).multiplyScalar(1 / 3);
-        radialOrigin(va, bn, seg, spine, oa); radialOrigin(vb, bn, seg, spine, ob);
-        radialOrigin(vc, bn, seg, spine, oc); radialOrigin(mid, bn, seg, spine, om);
-        const meanR = (va.distanceTo(oa) + vb.distanceTo(ob) + vc.distanceTo(oc)) / 3;
-        const maxEdge = Math.max(va.distanceTo(vb), vb.distanceTo(vc), vc.distanceTo(va));
-        if (meanR > .025 && maxEdge > meanR * 1.45 && mid.distanceTo(om) < meanR * .45) { drop[t / 3] = 1; dropped++; }
-      }
-    }
-  }
-  if (dropped) degenerateMask(garment, drop, cloned);
 }
 
 // Compute smooth outward vertex normals in posed world space for secondary normal-ray occlusion tests.
@@ -369,11 +358,10 @@ export function fitPersonClothing(scene: Object3D): BufferGeometry[] {
   const exp = exposed as SkinnedMesh;
   const cloned = new Map<SkinnedMesh, BufferGeometry>();
 
-  // 1. Remap stray wrist/finger sleeve weights to forearm twist, restore X-clamped sleeves, and drop cuff caps.
+  // 1. Remap stray wrist/finger sleeve weights to forearm twist and restore X-clamped forearm sleeves.
   for (const g of garments) {
     cleanSleeveWeights(g, cloned);
     unclampSleeves(g, cloned);
-    pruneLimbCaps(g, cloned);
   }
 
   // 2. When an outer jacket is visible, gently tuck inner shirt vertices strictly inside the jacket (keeping the shirt

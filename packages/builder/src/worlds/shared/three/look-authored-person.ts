@@ -248,21 +248,23 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
         }
         else if (sitting) {
           let f1 = first, f2 = second, bl = blend;
-          const draped = (name === "coat" || name === "skirt" || name === "dress") && partName === name && raw[1] < .50;
+          const draped = (name === "coat" || name === "skirt" || name === "dress") && partName === name && raw[1] < .525;
           if (draped) {
-            // Bend the skirt/coat smoothly with the hips: front panels drape along the thighs without lifting into a
-            // stiff flap, while side and back panels hug the hips and rest flat on the seat instead of flaring out.
+            // Bend the skirt/coat smoothly from the waist down over the hips and thighs without a waist shelf or stiff
+            // lap flap, while side and back panels hug the hips and rest flat on the seat.
             const { rest: r, measures: ms } = base, hip = r.joints[bone.pelvis]![1], seat = r.seat;
-            const u = Math.min(1, Math.max(0, (.50 - raw[1]) / .20));
+            const u = Math.min(1, Math.max(0, (.519 - raw[1]) / .20));
             const front = Math.min(1, Math.max(0, (raw[0] + .02) / .10));
-            const capZ = (.104 + .010 * u) * width;
-            const z = Math.abs(value[2]) > capZ ? Math.sign(value[2]) * (capZ + (Math.abs(value[2]) - capZ) * .15) : value[2];
-            const backX = Math.max(-.070 * depth, value[0]);
-            const pelvY = Math.max(seat + .004, hip + (raw[1] - .45) * 1.1);
-            const thighX = Math.max(backX, .055 * depth + .185 * u);
+            const capZ = (.086 + .024 * u) * width;
+            const z = Math.abs(value[2]) > capZ ? Math.sign(value[2]) * (capZ + (Math.abs(value[2]) - capZ) * .12) : value[2];
+            const minBackX = -(.054 + .014 * u) * depth;
+            const backX = Math.max(minBackX, value[0] * (1 - .18 * (1 - u)));
+            const waistY = seated([backX, raw[1], z], bone.pelvis, base)[1];
+            const pelvY = Math.max(seat + .004, waistY);
+            const thighX = Math.max(backX, .052 * depth + .185 * u);
             const thighY = Math.max(seat + .005, hip + (.038 * ms.legR / .049) * (1 - .18 * u) + (.48 - raw[1]) * .02);
-            const lapY = pelvY + (thighY - pelvY) * Math.min(1, u * 1.35);
-            value = [backX + (thighX - backX) * front * u, pelvY + (lapY - pelvY) * front, z];
+            const lapY = pelvY + (thighY - pelvY) * Math.min(1, u * 1.45);
+            value = [backX + (thighX - backX) * front * u, pelvY + (lapY - pelvY) * front * Math.min(1, u * 1.8), z];
             f1 = bone.pelvis;
             f2 = raw[2] >= 0 ? bone.thigh[1]! : bone.thigh[0]!;
             bl = front * u * .85;
