@@ -133,6 +133,7 @@ export function createTrafficHeatmapChrome(
   const jbFill = makeEl("div", "traffic-jb-fill");
   jbProg.append(jbFill);
   const jbSub = makeEl("div", "traffic-jb-sub");
+  const jbNow = makeEl("span", "traffic-jb-now");
   const jbStop = makeEl("button", "traffic-jb-stop", "Stop here");
   jbStop.type = "button";
   jbStop.addEventListener("click", () => {
@@ -233,7 +234,8 @@ export function createTrafficHeatmapChrome(
         jbTitleText.textContent = s ? `Skipping ${fmtClock(s.fromMinute)} -> ${fmtClock(s.toMinute)}` : "Coarse time-jump";
         jbProg.hidden = !s;
         if (s) jbFill.style.width = `${Math.round(s.progress * 100)}%`;
-        jbSub.textContent = `Now ${fmtClock(nowMin)} · Coarse link loads`;
+        jbNow.textContent = fmtClock(nowMin);
+        jbSub.replaceChildren("Now ", jbNow, " · Coarse link loads");
         jbStop.hidden = false;
       } else {
         jumpBanner.classList.add("is-handoff");
