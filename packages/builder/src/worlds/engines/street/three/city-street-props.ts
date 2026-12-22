@@ -135,6 +135,17 @@ export function emitAmsterdamStreetProp(
   return true;
 }
 
+// How far the gangway carries a houseboat model's middle off its hull's, in the model's own metres.
+const GANGWAY_M = 0.76;
+
+/** The length and width a houseboat is drawn at on its berth, in metres, and its model's stretch along and across. */
+export function houseboatSize(kind: StreetAssetKind, lengthM: number, widthM: number): [length: number, width: number, along: number, across: number] {
+  const nominal = amsterdamStreetSize(kind) ?? [17.0, 4.3, 2.7];
+  const along = Math.max(0.55, Math.min(1.65, lengthM / Math.max(nominal[0], 1)));
+  const across = Math.max(0.65, Math.min(1.45, widthM / Math.max(nominal[1], 1)));
+  return [nominal[0] * along, nominal[1] * across, along, across];
+}
+
 /** Draws baked real-data Amsterdam street items (BAG houseboats, moored boats, BGT cars/vans, bikes, BGT furniture). */
 export function drawAmsterdamStreetItems(
   sink: BackdropSink,
@@ -150,10 +161,10 @@ export function drawAmsterdamStreetItems(
   const waterY = waterLevel(map.city);
 
   for (const hb of houseboats) {
-    const nominal = amsterdamStreetSize(hb.kind) ?? [17.0, 4.3, 2.7];
-    const lenScale = Math.max(0.55, Math.min(1.65, hb.lengthM / Math.max(nominal[0], 1)));
-    const widScale = Math.max(0.65, Math.min(1.45, hb.widthM / Math.max(nominal[1], 1)));
-    emitAmsterdamStreetProp(sink, hb.kind, hb.at[0], waterY, hb.at[1], hb.yaw, {
+    const [, , lenScale, widScale] = houseboatSize(hb.kind, hb.lengthM, hb.widthM);
+    // The hull and its gangway together fill the berth: the model's middle lies GANGWAY_M off its origin.
+    const off = (GANGWAY_M * widScale) / CITY_UNIT;
+    emitAmsterdamStreetProp(sink, hb.kind, hb.at[0] - Math.sin(hb.yaw) * off, waterY, hb.at[1] + Math.cos(hb.yaw) * off, hb.yaw, {
       scale: UNIT_SCALE,
       lengthScale: lenScale,
       widthScale: widScale,

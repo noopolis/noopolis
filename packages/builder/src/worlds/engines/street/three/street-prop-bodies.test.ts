@@ -5,6 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pinLook } from "../../../core/index.ts";
 import { amsterdamStreetMesh, preloadAmsterdamStreetAssets, preloadStreetKit, STREET_CAR_SPECS, type TileProp } from "../../../shared/three/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
+import { onWater } from "../layout/city-bridge-arches.ts";
+import { canalFleet } from "../layout/city-canal-boats.ts";
+import { poseAt } from "../layout/city-canal-routes.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { projectOnSegment } from "../layout/city-map-plane.ts";
@@ -46,7 +49,7 @@ describe("the bodies of street props", () => {
   });
 });
 
-describe("every bicycle and parked car of Amsterdam", () => {
+describe("every bicycle, parked car and moored boat of Amsterdam", () => {
   beforeAll(async () => {
     pinLook("detailed");
     await Promise.all([preloadStreetKit(), preloadAmsterdamStreetAssets()]);
@@ -58,7 +61,7 @@ describe("every bicycle and parked car of Amsterdam", () => {
   });
   afterAll(() => { resetStreetTiles(); pinLook(null); });
 
-  const { faults, count } = { faults: {} as Record<string, number>, count: { bikes: 0, bakedBikes: 0, cars: 0 } };
+  const { faults, count } = { faults: {} as Record<string, number>, count: { bikes: 0, bakedBikes: 0, cars: 0, houseboats: 0, boats: 0 } };
   const fault = (what: string): void => { faults[what] = (faults[what] ?? 0) + 1; };
 
   // The city is drawn once, as the near level draws it; each test below reads one kind of fault from it.
@@ -73,6 +76,9 @@ describe("every bicycle and parked car of Amsterdam", () => {
     };
     const ground = groundHeights({ ...tiles, levels: [...tiles.levels.slice(0, -1), { ...near, build }] });
     const bikeMeshes = new Set(STREET_ASSET_KINDS.filter((kind) => kind.startsWith("bike-")).map((kind) => amsterdamStreetMesh(kind, "near")));
+    const hullMeshes = new Map(STREET_ASSET_KINDS.filter((kind) => /^(house)?boat-/.test(kind)).flatMap((kind) =>
+      [true, false].map((lit) => [amsterdamStreetMesh(kind, "near", lit), kind.startsWith("house")] as const)));
+    const hulls = new BodyGrid(16), boats: [TileProp, PlacedBody][] = [];
     const cars = new BodyGrid(), others = new BodyGrid(), bikes: [TileProp, PlacedBody][] = [];
     /** How far a wheel `along` and `across` metres from the middle hangs above the drawn ground, in metres. */
     const air = (at: readonly [number, number, number], fx: number, fz: number, along: number, across: number): number =>
@@ -99,7 +105,9 @@ describe("every bicycle and parked car of Amsterdam", () => {
       }
       for (const prop of built.props ?? []) {
         const body = placedBody(prop);
-        if (!prop.bob) others.add(body);
+        (prop.bob ? hulls : others).add(body);
+        const house = hullMeshes.get(prop.near);
+        if (house !== undefined) { boats.push([prop, body]); count[house ? "houseboats" : "boats"]++; }
         if (prop.near === post) posts.push([prop.at[0], prop.at[2]]);
         if (!bikeMeshes.has(prop.near)) continue;
         const reach = [-0.85, 0, 0.85].map((l) => inLane(prop.at[0] + Math.cos(prop.yaw) * l / CITY_UNIT, prop.at[2] + Math.sin(prop.yaw) * l / CITY_UNIT));
@@ -122,6 +130,21 @@ describe("every bicycle and parked car of Amsterdam", () => {
       if (others.meets(body)) fault("bike in another body");
     }
     count.bikes = bikes.length;
+    // The moving boats sweep their whole routes.
+    const passing = new BodyGrid(16);
+    for (const route of canalFleet(map).routes) for (let s = 0; s < route.total; s += 1) {
+      const p = poseAt(route, s);
+      passing.add(boxBody(p.at, p.heading, route.hull.length * CITY_UNIT, route.hull.beam * CITY_UNIT, -9, 20));
+    }
+    for (const [prop, body] of boats) {
+      if (hulls.meets(body)) fault("boat in another hull");
+      if (passing.meets(body)) fault("boat in the way of a moving boat");
+      const c = Math.cos(prop.yaw), s = Math.sin(prop.yaw), dry = ([u, v]: readonly [number, number], b: PlacedBody["boxes"][number]): boolean => {
+        const x = b.x + b.hx * u, z = b.z + b.hz * v;
+        return !onWater(map, prop.at[0] + (x * c - z * s) / CITY_UNIT, prop.at[2] + (x * s + z * c) / CITY_UNIT);
+      };
+      if (body.boxes.some((b) => ([[-1, -1], [-1, 1], [1, -1], [1, 1]] as const).some((corner) => dry(corner, b)))) fault("boat over the quay");
+    }
   }, 240_000);
 
   it("hangs no bicycle over the water beside a bridge", () => { expect(faults["bike over water"] ?? 0).toBe(0); });
@@ -130,6 +153,9 @@ describe("every bicycle and parked car of Amsterdam", () => {
   it("keeps bicycles out of the driving lanes of bridges", () => { expect(faults["bike in the lane of a bridge"] ?? 0).toBe(0); });
   it("leaves every parked car a way out between the posts", () => { expect(faults["car behind a post"] ?? 0).toBe(0); });
   it("leaves two metres free beside a car on a carriageway", () => { expect(faults["car blocks the lane"] ?? 0).toBe(0); });
+  it("moors every boat clear of every other hull", () => { expect(faults["boat in another hull"] ?? 0).toBe(0); });
+  it("moors no boat in the way of a moving one", () => { expect(faults["boat in the way of a moving boat"] ?? 0).toBe(0); });
+  it("keeps every hull off the quay", () => { expect(faults["boat over the quay"] ?? 0).toBe(0); });
   it("stands every bicycle on the ground and clear of every rail, rack, post, tree and other bicycle", () => {
     expect(faults).toEqual({});
   });
@@ -137,5 +163,7 @@ describe("every bicycle and parked car of Amsterdam", () => {
     expect(count.bikes).toBe(count.bakedBikes);
     expect(count.bikes).toBeGreaterThan(12_000);
     expect(count.cars).toBeGreaterThan(2_300);
+    expect(count.boats).toBeGreaterThan(2_000);
+    expect(count.houseboats).toBeGreaterThan(700);
   });
 });

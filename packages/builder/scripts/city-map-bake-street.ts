@@ -24,6 +24,7 @@ import { BodyGrid, boxBody, placedBody } from "../src/worlds/engines/street/thre
 import { groundHeights } from "../src/worlds/engines/street/three/street-ground-heights.ts";
 import { GROUND_Y, WALK_Y } from "../src/worlds/engines/street/layout/city-map-levels.ts";
 import { amsterdamStreetMesh, resolveStreetCar, STREET_CAR_SPECS } from "../src/worlds/shared/three/index.ts";
+import { createBerths } from "./city-map-bake-street-boats.ts";
 import { drawnProp, placeBikes } from "./city-map-bake-street-bikes.ts";
 import { fixedStreetProps, loadStreetModels, streetTiles } from "./city-map-bake-street-fixed.ts";
 import {
@@ -102,9 +103,7 @@ const accAt = (x: number, z: number): { acc: TileAcc; xCm: number; zCm: number }
 // 1. REAL HOUSEBOAT BERTHS FROM BAG LIGPLAATSEN (all 4 corners strictly on water, zero OBB overlap)
 let hbCount = 0;
 const berthGrid = new SpatialGrid(8);
-const berthBoxes = createCarBoxIndex(14);
-const hbOverlaps = (x: number, z: number, yaw: number, l: number, w: number): boolean =>
-  berthBoxes.near(x, z).some(([ox, oz, oy, ol, ow]) => carOverlapsCar(x, z, Math.atan2(-Math.cos(yaw), Math.sin(yaw)), l, w, ox, oz, Math.atan2(-Math.cos(oy), Math.sin(oy)), ol, ow, 0.4, CITY_UNIT));
+const berths = createBerths(map, fleet);
 for (const feat of raw.ligplaatsen) {
   const g = feat.geometry;
   if (!g || g.type !== "Polygon") continue;
@@ -122,14 +121,12 @@ for (const feat of raw.ligplaatsen) {
     }
     if (ok) break;
   }
-  if (!ok || hbOverlaps(hx, hz, rect.yaw, lenM, widM)) continue;
-  const h = hash2d(hx, hz, 101);
-  const kind: StreetAssetKind = widM >= 4.45 ? (h % 3 === 0 ? "houseboat-box" : "houseboat-woonark")
-    : lenM <= 15.5 ? (h % 2 === 0 ? "houseboat-ship" : "houseboat-woonark") : (h % 3 === 0 ? "houseboat-ship" : "houseboat-barge");
+  if (!ok) continue;
+  const h = hash2d(hx, hz, 101), boat = berths.houseboat(hx, hz, rect.yaw, lenM, widM, h);
+  if (!boat) continue;
   const { acc, xCm, zCm } = accAt(hx, hz);
-  acc.h.push([ki(kind), xCm, zCm, qYaw(rect.yaw), Math.round(lenM * 100), Math.round(widM * 100), (h >>> 4) % 100 < 68 ? 1 : 0]);
+  acc.h.push([ki(boat.kind), xCm, zCm, qYaw(boat.yaw), Math.round(lenM * 100), Math.round(widM * 100), (h >>> 4) % 100 < 68 ? 1 : 0]);
   berthGrid.add(hx, hz, Math.max(lenM / CITY_UNIT * 0.50, 2.4));
-  berthBoxes.add(hx, hz, rect.yaw, lenM, widM);
   hbCount++;
 }
 
@@ -231,24 +228,32 @@ for (const feat of raw.parkeervlak) {
   }
 }
 
-// 3. REAL MOORED CANAL BOATS ALONG EXPOSED QUAYS
+// 3. REAL MOORED CANAL BOATS STRICTLY PARALLEL TO STRAIGHT QUAYS (0.35..0.55 m hull gap, bow & stern verified)
 let boatCount = 0;
 const boatGrid = new SpatialGrid(5);
+const moor = (kind: StreetAssetKind, x: number, z: number, yaw: number): void => {
+  const { acc, xCm, zCm } = accAt(x, z);
+  acc.b.push([ki(kind), xCm, zCm, qYaw(yaw)]);
+  berths.take(kind, x, z, yaw); boatCount++;
+};
 for (const [a, b, nx, nz] of quayEdges(map, map.water)) {
   const dx = b[0] - a[0], dz = b[1] - a[1], segM = Math.hypot(dx, dz) * CITY_UNIT;
-  if (segM < 6) continue;
-  const yaw = Math.atan2(dz, dx);
-  for (let cursorM = 3.2 + (hash2d(a[0], a[1], 303) % 7); cursorM < segM - 3.2;) {
-    const t = cursorM / segM, bx = a[0] + dx * t + nx * (1.35 / CITY_UNIT), bz = a[1] + dz * t + nz * (1.35 / CITY_UNIT);
+  if (segM < 8.5) continue;
+  const ux = dx / (segM / CITY_UNIT), uz = dz / (segM / CITY_UNIT), yaw = Math.atan2(dz, dx);
+  for (let cursorM = 3.8 + (hash2d(a[0], a[1], 303) % 6); cursorM < segM - 3.8;) {
+    const t = cursorM / segM, bx = a[0] + dx * t + nx * (1.45 / CITY_UNIT), bz = a[1] + dz * t + nz * (1.45 / CITY_UNIT);
     const seed = hash2d(bx, bz, 309);
     cursorM += 11.5 + (seed % 11);
-    if (!inBounds(bx, bz) || !onWater(map, bx, bz) || !onWater(map, bx + nx * (2.6 / CITY_UNIT), bz + nz * (2.6 / CITY_UNIT))) continue;
-    if (onBridgeDeck(map, bx, bz) || bridgeGrid.near(bx, bz, 6.5 / CITY_UNIT)) continue;
-    if (berthGrid.near(bx, bz, 3.8 / CITY_UNIT) || routeGrid.near(bx, bz, 1.6 / CITY_UNIT) || boatGrid.near(bx, bz, 6.8 / CITY_UNIT)) continue;
+    const bowX = bx + ux * (2.6 / CITY_UNIT), bowZ = bz + uz * (2.6 / CITY_UNIT);
+    const stnX = bx - ux * (2.6 / CITY_UNIT), stnZ = bz - uz * (2.6 / CITY_UNIT);
+    if (!inBounds(bx, bz) || !onWater(map, bx, bz) || !onWater(map, bowX, bowZ) || !onWater(map, stnX, stnZ)) continue;
+    if (!onWater(map, bx + nx * (2.4 / CITY_UNIT), bz + nz * (2.4 / CITY_UNIT))) continue;
+    if (onBridgeDeck(map, bx, bz) || bridgeGrid.near(bx, bz, 7.0 / CITY_UNIT)) continue;
+    if (berthGrid.near(bx, bz, 4.2 / CITY_UNIT) || routeGrid.near(bx, bz, 1.8 / CITY_UNIT) || boatGrid.near(bx, bz, 7.0 / CITY_UNIT)) continue;
     if (rand01(seed ^ 0x4444) > 0.72) continue;
-    const { acc, xCm, zCm } = accAt(bx, bz);
-    acc.b.push([ki(SLOOP_KINDS[(seed >>> 6) % SLOOP_KINDS.length]!), xCm, zCm, qYaw(yaw + (((seed >>> 14) & 1) ? Math.PI : 0) + (rand01(seed ^ 0x5555) - 0.5) * 0.07)]);
-    boatGrid.add(bx, bz, 0.5); boatCount++;
+    const kind = SLOOP_KINDS[(seed >>> 6) % SLOOP_KINDS.length]!, heading = yaw + (((seed >>> 14) & 1) ? Math.PI : 0) + (rand01(seed ^ 0x5555) - 0.5) * 0.03;
+    if (!berths.fits(kind, bx, bz, heading)) continue;
+    moor(kind, bx, bz, heading); boatGrid.add(bx, bz, 0.5);
   }
 }
 for (const [lon = 0, lat = 0] of [[4.8881, 52.3742], [4.8842, 52.3746], [4.8926, 52.3712], [4.8955, 52.3762], [4.8980, 52.3680], [4.8887, 52.3666]]) {
@@ -257,15 +262,14 @@ for (const [lon = 0, lat = 0] of [[4.8881, 52.3742], [4.8842, 52.3746], [4.8926,
   for (const [a, b, nx, nz] of quayEdges(map, map.water)) {
     const mx = (a[0] + b[0]) * 0.5, mz = (a[1] + b[1]) * 0.5, d = Math.hypot(mx - tx, mz - tz);
     if (d < bestD && Math.hypot(b[0] - a[0], b[1] - a[1]) * CITY_UNIT >= 10) {
-      const bx = mx + nx * (2.2 / CITY_UNIT), bz = mz + nz * (2.2 / CITY_UNIT);
-      if (onWater(map, bx, bz) && !bridgeGrid.near(bx, bz, 9 / CITY_UNIT) && !berthGrid.near(bx, bz, 8 / CITY_UNIT) && !routeGrid.near(bx, bz, 1.8 / CITY_UNIT)) {
-        bestD = d; best = [bx, bz, Math.atan2(b[1] - a[1], b[0] - a[0])];
+      const bx = mx + nx * (2.45 / CITY_UNIT), bz = mz + nz * (2.45 / CITY_UNIT), heading = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      if (onWater(map, bx, bz) && !bridgeGrid.near(bx, bz, 9 / CITY_UNIT) && !berthGrid.near(bx, bz, 8 / CITY_UNIT) && !routeGrid.near(bx, bz, 1.8 / CITY_UNIT) && berths.fits("boat-tour", bx, bz, heading)) {
+        bestD = d; best = [bx, bz, heading];
       }
     }
   }
   if (best && !boatGrid.near(best[0], best[1], 8 / CITY_UNIT)) {
-    const { acc, xCm, zCm } = accAt(best[0], best[1]);
-    acc.b.push([ki("boat-tour"), xCm, zCm, qYaw(best[2])]); boatGrid.add(best[0], best[1], 4.5); boatCount++;
+    moor("boat-tour", ...best); boatGrid.add(best[0], best[1], 4.5);
   }
 }
 
