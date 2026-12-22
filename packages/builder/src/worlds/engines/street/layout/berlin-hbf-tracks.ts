@@ -16,8 +16,8 @@ const { west: WEST, east: EAST } = tracks;
 const LINES = Object.entries(tracks.offsets);
 /** The six upper tracks by number. */
 export const HBF_TRACKS: readonly string[] = LINES.map(([name]) => name);
-// Tracks lie at least four metres apart; the mapped rail stays within one of its smooth line.
-const REACH = 1.3;
+// Tracks lie at least four metres apart; the straight pieces of a simulated path stray 1.5 from the smooth line.
+const REACH = 1.9;
 // How far beyond the deck the cars of a train still climb the ramp one by one, in metres.
 const RAMP = 260;
 

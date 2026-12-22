@@ -8,6 +8,7 @@ import { Matrix4, Quaternion, Vector3 } from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { berlinSociety } from "../../../../simulation/cities/index.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
+import { hauptbahnhofRailSettle } from "../layout/berlin-hbf-tracks.ts";
 import { findHauptbahnhof, hauptbahnhofFrame } from "../layout/berlin-landmark-hauptbahnhof-frame.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
@@ -201,20 +202,30 @@ describe("Berlin Hauptbahnhof shipped GLB geometry, track clearance, walk grid a
 
     const files = compileProject(validateSociety(berlinSociety()), liveSessionFiles);
     const world = parseProjectWorld(files, "preview/Simfile").world as { services?: Record<string, { stops: { path: number[][] }[] }> };
+    // Trains run on the model's own tracks: each point of a mapped path is drawn where the model has that track.
+    const settle = hauptbahnhofRailSettle(map)!;
     const trackSegs: { name: string; a: readonly [number, number, number]; b: readonly [number, number, number] }[] = [];
+    const addPath = (name: string, from: readonly number[], to: readonly number[]): void => {
+      const steps = Math.max(1, Math.ceil(Math.hypot(to[0]! - from[0]!, to[2]! - from[2]!) * CITY_UNIT / 1.5));
+      const at = (k: number): readonly [number, number, number] => {
+        const [x, y, z] = settle(from.map((v, i) => v + (to[i]! - v) * k / steps));
+        return toLocal(x!, y!, z!);
+      };
+      for (let k = 0; k < steps; k++) trackSegs.push({ name, a: at(k), b: at(k + 1) });
+    };
     for (const id of ["line-s3", "line-s5", "line-s7", "line-s9"]) {
       const svc = world.services?.[id];
       if (!svc) continue;
       for (const stop of svc.stops) {
         for (let i = 0; i + 1 < stop.path.length; i++) {
           const p0 = stop.path[i]!, p1 = stop.path[i + 1]!;
-          trackSegs.push({ name: id, a: toLocal(p0[1]!, p0[2]!, p0[3]!), b: toLocal(p1[1]!, p1[2]!, p1[3]!) });
+          addPath(id, p0.slice(1, 4), p1.slice(1, 4));
         }
       }
     }
     for (const tr of passingTrains(map)) {
       for (const leg of tr.path.legs) {
-        trackSegs.push({ name: tr.id, a: toLocal(leg.from[0], leg.from[1], leg.from[2]), b: toLocal(leg.to[0], leg.to[1], leg.to[2]) });
+        addPath(tr.id, leg.from, leg.to);
       }
     }
 
@@ -229,7 +240,7 @@ describe("Berlin Hauptbahnhof shipped GLB geometry, track clearance, walk grid a
         );
       }
 
-      // 2. Live track kinematic envelope: 3.2 m wide (+/-1.60 m) x 4.6 m tall ([0.20, 4.60] above rail) -> 0 triangles!
+      // 2. Live track envelope up to 4.6 m above the rail: 3.2 m wide above the platforms, and up to their edges below
       const aboveTris = tris.filter((t) => t.group !== "Hbf_Tiefbahnhof" && t.maxZ > 9.9 && t.minZ < 15.2);
       let hits = 0;
       const samples: string[] = [];
@@ -250,7 +261,7 @@ describe("Berlin Hauptbahnhof shipped GLB geometry, track clearance, walk grid a
           const cx = seg.a[0] + dx * u, cy = seg.a[1] + dy * u, cz = seg.a[2] + (seg.b[2] - seg.a[2]) * u;
           if (Math.abs(cx) > 165 || Math.abs(cy) > 52) continue;
           for (const t of beside) {
-            if (triIntersectsTrackBox(t, cx, cy, cz, ux, uy, 0.9, 1.60, 0.20, 4.60)) {
+            if (triIntersectsTrackBox(t, cx, cy, cz, ux, uy, 0.9, 1.60, 1.00, 4.60) || triIntersectsTrackBox(t, cx, cy, cz, ux, uy, 0.9, 1.40, 0.20, 1.00)) {
               hits++;
               if (samples.length < 8) samples.push(`${glbName} ${seg.name} @(${cx.toFixed(1)},${cy.toFixed(1)},${cz.toFixed(1)}) hit ${t.group}/${t.mat} z=[${t.minZ.toFixed(2)},${t.maxZ.toFixed(2)}]`);
             }
@@ -382,6 +393,7 @@ describe("Berlin Hauptbahnhof shipped GLB geometry, track clearance, walk grid a
     assert.equal(upAGrid.hasFloor(-18.0, -32.0), true, "Upper Platform A floor exists");
     assert.equal(upBCGrid.hasFloor(-10.0, -11.0), true, "Upper Platform B floor exists");
     assert.equal(upBCGrid.hasFloor(-8.0, 10.0), true, "Upper Platform C floor exists");
-    assert.equal(bfsReachable(tiefGrid, [5.0, -6.0], [5.0, 18.0], [3, 11, -24, 24]), true, "Tiefbahnhof platform walkway is continuous");
+    for (const [west, east] of [[-36.0, -23.7], [-15.5, -4.0], [5.0, 16.6], [25.6, 37.3]] as const)
+      assert.equal(bfsReachable(tiefGrid, [west + 1, -40], [west + 2, 40], [west - 0.6, east + 0.6, -45, 45]), true, `Lower platform from ${west} m is walkable end to end`);
   }, 60_000);
 });
