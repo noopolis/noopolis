@@ -93,8 +93,8 @@ jobs:
       - if: ${{ always() && inputs.update_snapshots }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: linux-snapshots-${{ strategy.job-index }}
-          path: packages/builder/scripts/__snapshots__/*-linux.png
+          name: render-snapshots-${{ strategy.job-index }}
+          path: packages/builder/scripts/__snapshots__/*.png
           if-no-files-found: ignore
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

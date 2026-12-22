@@ -9,8 +9,7 @@ const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 describe.skipIf(!driver)("each skin preset renders the same world as its committed snapshot", () => {
   let browser: Browser;
   beforeAll(async () => {
-    // Linux baselines are SwiftShader renders, which match on every machine; a GPU's output varies by driver.
-    browser = await launchChrome({}, process.platform === "linux" ? "software" : "env");
+    browser = await launchChrome();
     return () => browser.close();
   });
   for (const skin of skins)
