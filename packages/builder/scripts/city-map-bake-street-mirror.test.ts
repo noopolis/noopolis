@@ -1,5 +1,4 @@
 // What of the street's boats and cars the canal mirrors, and the true thickness of its posts at every distance.
-import { BoxGeometry, InstancedMesh, type BufferGeometry, type Object3D } from "three";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { pinLook } from "../src/worlds/core/index.ts";
 import { eyeCamera } from "../src/worlds/shared/layout/index.ts";
@@ -37,10 +36,10 @@ test("the canal mirrors a houseboat, a moored boat and a car on its quay, with l
   expect(props.floating(0, 5, 62.5)).toBe(hulls);
 
   expect(sink.cars[0]!.quay).toBe(true);
-  const layer = new StreetCarLayer(), mirror: Object3D[] = [], models = (layer as unknown as { models: Map<string, { body: BufferGeometry; glass: null }> }).models;
-  models.set(`${sink.cars[0]!.id satisfies StreetCarId}:far`, { body: new BoxGeometry(), glass: null });
+  const layer = new StreetCarLayer(), mirror: Parameters<StreetCarLayer["emit"]>[3] = [], models = (layer as unknown as { models: Map<string, unknown> }).models;
+  models.set(`${sink.cars[0]!.id satisfies StreetCarId}:far`, { body: hulls[0], glass: null });
   expect(layer.mirror(tiles, view, lighting, mirror)).toBe(1);
-  expect(mirror.filter((o) => o instanceof InstancedMesh).map((o) => (o as InstancedMesh).count)).toEqual([1]);
+  expect(mirror.flatMap((o) => "isInstancedMesh" in o && "count" in o ? [o.count] : [])).toEqual([1]);
   layer.dispose(); props.dispose();
 });
 
