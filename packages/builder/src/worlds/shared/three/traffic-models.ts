@@ -8,6 +8,8 @@ import { windowRoom } from "./window-room.ts";
 import { windowLeafModels, type WindowLeafModel } from "./window-leaves.ts";
 import { simpleSleepingRobot } from "./robot-body-sleep.ts";
 import { robot, seatedRobotMesh } from "./robot-stand-in.ts";
+import { detailedRobotParts } from "./robot-body.ts";
+import { fitTransitRobotSit, fitTransitStandIn, transitRobotWallShift } from "./cabin-riders.ts";
 import { bodyModels } from "./body-models.ts";
 import { distantMachine } from "./robot-model.ts";
 import { drawTourGuideFlag, finishTintedMesh, instanceEnamel } from "./robot-body-geometry.ts";
@@ -293,42 +295,35 @@ function template(model: DrawnModel, mode: TrafficMode, hardware: RobotHardware,
 export function trafficInstances(poses: readonly TrafficPose[], architecture = "modern", vehicles: VehicleModels = {}, roadVehicles?: RoadVehicleStyle, looks?: LiveLooks): TrafficInstance[] {
   const rides = new Set<string>(), instances: TrafficInstance[] = [];
   for (const given of poses) {
-    const pose = given.sit && !given.dressed && (!looks || looks(given.id ?? "") === "robot" && !looks.character?.(given.id ?? "")) ? robotSitPose(given) : given, mode = names[String(pose.mode || "").toLowerCase()], poseId = pose.id, at = pose.at;
+    const isRobotSit = given.sit && !given.dressed && (!looks || looks(given.id ?? "") === "robot" && !looks.character?.(given.id ?? ""));
+    const hwSit = isRobotSit ? robotHardware(String(given.driver || given.id || "")) : undefined;
+    const pose = hwSit ? robotSitPose(fitTransitRobotSit(given, [seatedRobotMesh(hwSit), ...detailedRobotParts(hwSit, "seated")],
+      [template("robot", "walk", hwSit, false, false, false, Boolean(given.guide)), ...detailedRobotParts(hwSit, "standing")])) : given;
+    const mode = names[String(pose.mode || "").toLowerCase()], poseId = pose.id, at = pose.at;
     if (!mode || !poseId || pose.offstage || at?.length !== 3 || !Number.isFinite(at[0]) || !Number.isFinite(at[1]) || !Number.isFinite(at[2])) continue;
     if (pose.barista && looks?.(poseId) === "counter-bot") { workingBarista(instances, poseId, pose.scale ?? 1, pose.barista); continue; }
-    const ride = mode !== "walk" ? pose.rideId : undefined;
-    const heading = typeof pose.heading === "number" && Number.isFinite(pose.heading) ? pose.heading : 0;
+    const ride = mode !== "walk" ? pose.rideId : undefined, heading = typeof pose.heading === "number" && Number.isFinite(pose.heading) ? pose.heading : 0;
     const turn: readonly [number, number] = [Math.cos(heading), Math.sin(heading)];
     if (ride) {
-      // A route can host several departures. Only passengers riding here, in
-      // this direction, occupy the same visible vehicle.
       const here = [mode, ride, ...at.map(n => Math.round(n * 50)), ...turn.map(n => Math.round(n * 100))].join("/");
       if (rides.has(here)) continue;
       rides.add(here);
     }
     const id = ride || poseId, hardware = robotHardware(String(pose.driver || poseId));
     let scale = (typeof pose.scale === "number" && pose.scale > 0 ? pose.scale : 1) * (pose.child && pose.posture !== "sleeping" && (mode === "walk" || mode === "cycle") ? .77 : 1);
-    const poseArch = pose.architecture || architecture;
-    const road = mode === "drive" || mode === "van" || mode === "taxi", motion = pose.parked ? undefined : pose.motion?.();
-    const motor = road || mode === "bus";
-    const braking = motor && (motion ? motion.braking : isBrakingState(pose)), signal = motor && motion ? motion.signal : 0;
+    const poseArch = pose.architecture || architecture, road = mode === "drive" || mode === "van" || mode === "taxi", motion = pose.parked ? undefined : pose.motion?.();
+    const motor = road || mode === "bus", braking = motor && (motion ? motion.braking : isBrakingState(pose)), signal = motor && motion ? motion.signal : 0;
     const model = isDrawnModel(pose.vehicleModel) ? pose.vehicleModel : drawnModel(mode, poseArch, vehicles);
-    let body: TrafficBody | undefined;
-    let riders: SeatedRider[] | undefined;
-    const saddle = saddles[model];
-    const enclosed = !pose.underground && isEnclosedVehicle(model);
-    const seats = enclosed ? vehicleSeats(model, roadVehicles) : undefined;
-    const occupants = enclosed ? vehicleOccupants(model, pose, seats?.length || 16) : [];
+    let poseAt = at, body: TrafficBody | undefined, riders: SeatedRider[] | undefined;
+    const saddle = saddles[model], enclosed = !pose.underground && isEnclosedVehicle(model);
+    const seats = enclosed ? vehicleSeats(model, roadVehicles) : undefined, occupants = enclosed ? vehicleOccupants(model, pose, seats?.length || 16) : [];
     if (mode === "walk") {
-      const posture: Posture = pose.posture === "sleeping" || pose.posture === "seated" || pose.posture === "working"
-        ? pose.posture : "standing", dressed = pose.dressed;
-      const moment = withPeriodLook(dressed ? { ...wornLook(dressed.clothes, posture, false, 0), ...momentLook(pose.tray, !!pose.inside, posture),
-        ...(dressed.outfit && { outfit: dressed.outfit }) } : momentLook(pose.tray, !!pose.inside, posture), looks?.periodOutfit?.(poseId));
-      const look = pose.companionDog ? lookModel("dog", poseId) : looks && lookModel(dressed ? "person" : looks(poseId), poseId, lookPose(posture), !!pose.child, moment,
-        dressed?.profile ?? looks.profile?.(poseId), pose.task);
+      const posture: Posture = pose.posture === "sleeping" || pose.posture === "seated" || pose.posture === "working" ? pose.posture : "standing", dressed = pose.dressed;
+      const moment = withPeriodLook(dressed ? { ...wornLook(dressed.clothes, posture, false, 0), ...momentLook(pose.tray, !!pose.inside, posture), ...(dressed.outfit && { outfit: dressed.outfit }) }
+        : momentLook(pose.tray, !!pose.inside, posture), looks?.periodOutfit?.(poseId));
+      const look = pose.companionDog ? lookModel("dog", poseId) : looks && lookModel(dressed ? "person" : looks(poseId), poseId, lookPose(posture), !!pose.child, moment, dressed?.profile ?? looks.profile?.(poseId), pose.task);
       const rest = restTagOf(pose.rest), walker: TrafficBody = { id: poseId, hardware, posture,
         idle: posture !== "standing" || (!pose.moving && !pose.stride) || pose.stage === "waiting" || pose.footFlow === "waiting" };
-      // Set field by field: a crowd builds thousands of these a frame, and a literal with spreads takes the slow path.
       if (pose.guide) walker.guide = true;
       if (pose.stage === "waiting") walker.waiting = true;
       if (look) walker.look = look;
@@ -338,7 +333,13 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       if (pose.tray) walker.tray = pose.tray;
       if (posture === "standing" && !pose.moving && isBodyActivity(pose.activity)) walker.activity = pose.activity;
       body = walker;
-      if (look) scale *= look.scale; // a body look draws its own model, size and paint
+      if (look && posture === "seated" && rest?.kind === "transit" && rest.floor && !looks?.character?.(poseId)) {
+        const fitted = fitTransitStandIn([...look.close, ...look.near, lookWhole(look)], scale, rest.floor, rest.back ?? .15 * rest.floor / .46, rest.armrest ?? 1, at, turn, look.scale);
+        poseAt = fitted.at; scale = fitted.scale;
+      } else if (look) scale *= look.scale;
+      else if (posture === "standing" && !pose.sit && rest?.kind === "transit" && rest.floor && rest.armrest) {
+        poseAt = transitRobotWallShift([template(model, mode, hardware, pose.parked, false, false, Boolean(pose.guide)), ...detailedRobotParts(hardware, "standing")], scale, rest.floor, rest.armrest, at, turn);
+      }
     }
     else if (saddle && !pose.parked) {
       const [x, surface] = saddle, [ax = 0, ay = 0, az = 0] = at, riderId = pose.driver || poseId;
@@ -364,7 +365,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       ? animalStep(distance, scale, look.mid.idleFrame?.[3] ?? .3, look.mid.gait?.[1])
       : typeof pose.step === "number" && Number.isFinite(pose.step) ? pose.step
       : typeof stride === "number" && Number.isFinite(stride) ? walkStepFromDistance(stride, scale) : 0;
-    const instance: TrafficInstance = { id, mode, model, at, heading, scale, turn, ...(pose.inside ? { indoors: true } : {}),
+    const instance: TrafficInstance = { id, mode, model, at: poseAt, heading, scale, turn, ...(pose.inside ? { indoors: true } : {}),
       step: mode === "walk" && body?.posture === "standing" && !body.idle ? gaitStep : 0,
       ink: (mode === "walk" ? body?.look?.ink : undefined) ?? materialRgb(mode === "drive" ? cityCarColor(roadVehicles, hardware.finish)
         : model === "bus" && roadVehicles?.bus ? cityBusColor(roadVehicles, hardware.finish) : robotEnamel(hardware)),

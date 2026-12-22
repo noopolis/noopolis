@@ -2,13 +2,14 @@ import { CITY_UNIT } from "@noopolis/model";
 import { MODEL_PER_METRE, robotHardware, robotEnamel, robotSeatHeight, trafficVisible, type SceneCamera } from "../layout/index.ts";
 import { lookModel, lookWhole, restingSize } from "./body-look-models.ts";
 import { materialRgb, type CityMesh } from "./city-mesh.ts";
-import { riderSpan } from "./cabin-riders.ts";
+import { fitTransitStandIn, riderSpan } from "./cabin-riders.ts";
 import { DEFAULT_ROAD_VEHICLE_STYLE } from "./city-road-vehicles.ts";
 import type { SceneLighting } from "./scene-frame.ts";
 import { qualityProfile } from "./quality.ts";
 import type { BodyTraffic, SeatedRider } from "./robot-body-render.ts";
 import type { FleetState, TrafficPose } from "./traffic-models.ts";
 import { seatedRobotMesh } from "./robot-stand-in.ts";
+import { detailedRobotParts } from "./robot-body.ts";
 import { personalSaddles } from "./personal-vehicle-models.ts";
 import { fleetPart, vehicleAsset, type FleetPart, type VehicleAsset } from "./vehicle-assets.ts";
 import { vehicleSeatWorld } from "./vehicle-interiors.ts";
@@ -42,12 +43,13 @@ function orderedSeats(seats: readonly AssetSeat[], surfaceTrain: boolean, asset?
   const clear = doors.length && halfDoor > .1
     ? seats.filter(([along]) => doors.every((door) => along + .56 <= door - halfDoor || along - .15 >= door + halfDoor))
     : seats;
+  const hasLegroom = (s: AssetSeat): boolean => !seats.some((o) => Math.abs(o[2] - s[2]) < .2 && o[0] > s[0] + .05 && o[0] - s[0] < .78);
   const left = clear.filter((s) => s[2] < 0).sort((a, b) => a[0] - b[0]);
   const right = clear.filter((s) => s[2] >= 0).sort((a, b) => a[0] - b[0]);
   const spread = (side: readonly AssetSeat[], reverse: boolean): AssetSeat[] => {
-    const pick: AssetSeat[] = [];
-    for (const parity of [0, 1]) {
-      const bay = side.filter((_, i) => i % 2 === parity);
+    const pick: AssetSeat[] = [], open = side.filter(hasLegroom), tight = side.filter((s) => !hasLegroom(s));
+    const groups = tight.length ? [open, tight] : [side.filter((_, i) => i % 2 === 0), side.filter((_, i) => i % 2 === 1)];
+    for (const bay of groups) {
       for (let lo = 0, hi = bay.length - 1; lo <= hi; lo++, hi--) {
         pick.push(bay[reverse ? hi : lo]!);
         if (hi > lo) pick.push(bay[reverse ? lo : hi]!);
@@ -161,9 +163,21 @@ function passengers(item: BodyTraffic, state: FleetState, part: FleetPart, asset
     const lookName = looks?.(id) ?? "person";
     const look = lookModel(lookName, id, "seated", false, surfaceTrain && lookName === "person" ? { settled: "hook" } : undefined, looks?.profile?.(id));
     const fallbackMesh = look ? lookWhole(look) : seatedRobotMesh(hardware);
-    const size = fitRider(fallbackMesh, look ? restingSize(look, 1) : 1, ceiling - level - .02, level - floor);
+    const meshScale = look ? restingSize(look, 1) : 1;
+    let size = fitRider(fallbackMesh, meshScale, ceiling - level - .02, level - floor);
+    let seatAlong = along, seatLevel = level, seatCross = cross;
+    if (surfaceTrain && !looks?.character?.(id)) {
+      const boundMeshes = look ? [...look.close, ...look.near, fallbackMesh] : [fallbackMesh, ...detailedRobotParts(hardware, "seated")];
+      const baseScale = 1 / MODEL_PER_METRE, wallSign = cross < 0 ? -1 : 1;
+      const fitted = fitTransitStandIn(boundMeshes, baseScale, Math.max(.35, level - floor), .15, wallSign,
+        [along, level - robotSeatHeight * baseScale, cross], [1, 0], look ? meshScale : undefined, undefined, undefined, ceiling - level - .02);
+      size = fitted.scale / meshScale;
+      seatAlong = fitted.at[0];
+      seatLevel = fitted.at[1] + robotSeatHeight * size;
+      seatCross = fitted.at[2];
+    }
     const at = vehicleSeatWorld(item.at, [item.turn[0] ?? 1, item.turn[1] ?? 0], scale,
-      { x: along, y: level, z: cross, scale: size, posture: "seated" });
+      { x: seatAlong, y: seatLevel, z: seatCross, scale: size, posture: "seated" });
     const rest = surfaceTrain && look?.look === "person" && Number.isFinite(floor)
       ? { kind: "transit" as const, floor: Math.max(.35, level - floor) * scale, back: .15 * scale, front: .21 * scale, armrest: (cross < 0 ? -1 : 1) as -1 | 1 }
       : undefined;

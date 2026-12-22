@@ -2,7 +2,7 @@
 // (noopolis.person-custom.v1, person-glb.ts Customization): face controls and GNM identity weights as morph
 // influences, the hair cut and optional layers as visibility, complexion, hair and wardrobe colours as per-clone
 // material tints over the colours baked into the base, and body proportions as bone edits. Lengths move child
-// joints; girth scales the skin binding per bone, so every garment skinned to the 65 joints follows with no data of
+// joints; each leg binding stretches with its joints, so every garment skinned to the 65 joints follows with no data of
 // its own. Run it on a fresh clone at rest, before the rig reads its rest places (person-glb-rig.ts).
 import { Bone, Color, Matrix4, Mesh, PropertyBinding, SkinnedMesh, Vector3, type Material, type Object3D, type Skeleton } from "three";
 import type { CustomLook } from "@noopolis/model";
@@ -74,18 +74,20 @@ export function shapeBody(scene: Object3D, body: CustomLook["body"]): void {
   const bone = (n: string): Bone | undefined => bones.get(name(n));
   const restOf = (n: string): Vector3 | undefined => at.get(name(n));
   // Girth: a scale in the bone's own (unrotated) frame, about its joint, on the skin binding only.
-  const girth = new Map<string, Matrix4>();
+  const fitting = new Map<string, Matrix4>();
   const widen = (n: string, x: number, y: number, z: number): void => {
-    const m = girth.get(name(n)) ?? new Matrix4();
-    girth.set(name(n), new Matrix4().makeScale(x, y, z).multiply(m));
+    const m = fitting.get(name(n)) ?? new Matrix4();
+    fitting.set(name(n), new Matrix4().makeScale(x, y, z).multiply(m));
   };
-  const around = (n: string, child: string, k: number): void => {
+  const around = (n: string, child: string, k: number, along = 1): void => {
     const a = restOf(n), b = restOf(child);
-    if (!a || !b || k === 1) return;
-    const d = b.clone().sub(a).normalize(), e = k - 1;
-    const m = new Matrix4().set(1 + e * (1 - d.x * d.x), -e * d.x * d.y, -e * d.x * d.z, 0, -e * d.y * d.x, 1 + e * (1 - d.y * d.y), -e * d.y * d.z, 0,
-      -e * d.z * d.x, -e * d.z * d.y, 1 + e * (1 - d.z * d.z), 0, 0, 0, 0, 1);
-    girth.set(name(n), m.multiply(girth.get(name(n)) ?? new Matrix4()));
+    if (!a || !b || k === 1 && along === 1) return;
+    // Both bindings must map their common endpoint to the fitted joint. Moving the shin alone would
+    // stretch or pinch all the added length into the narrow strip of cloth shared by the two bones.
+    const d = b.clone().sub(a).normalize(), e = along - k;
+    const m = new Matrix4().set(k + e * d.x * d.x, e * d.x * d.y, e * d.x * d.z, 0,
+      e * d.y * d.x, k + e * d.y * d.y, e * d.y * d.z, 0, e * d.z * d.x, e * d.z * d.y, k + e * d.z * d.z, 0, 0, 0, 0, 1);
+    fitting.set(name(n), m.multiply(fitting.get(name(n)) ?? new Matrix4()));
   };
   const stretch = (n: string, k: number, axis?: "x"): void => {
     const b = bone(n);
@@ -103,18 +105,18 @@ export function shapeBody(scene: Object3D, body: CustomLook["body"]): void {
     stretch("thigh." + s, hips, "x");
     widen("clavicle." + s, shoulders, 1, 1);
     around("upperarm." + s, "lowerarm." + s, build); around("lowerarm." + s, "wrist." + s, build);
-    around("thigh." + s, "shin." + s, build); around("shin." + s, "foot." + s, build);
+    around("thigh." + s, "shin." + s, build, legs); around("shin." + s, "foot." + s, build, legs);
   }
   widen("root", hips * build, 1, build);
   widen("spine04", waist * build, 1, waist * build);
   widen("spine02", waist * build, 1, waist * build);
   widen("spine01", chest * build, 1, chest * build);
-  if (!girth.size) return;
+  if (!fitting.size) return;
   const skeletons = new Set<Skeleton>();
   scene.traverse((node) => { if (node instanceof SkinnedMesh) skeletons.add(node.skeleton); });
   for (const skeleton of skeletons) {
     skeleton.boneInverses = skeleton.boneInverses.map((inverse, i) => {
-      const scale = girth.get(skeleton.bones[i]?.name ?? "");
+      const scale = fitting.get(skeleton.bones[i]?.name ?? "");
       return scale ? scale.clone().multiply(inverse) : inverse.clone();
     });
   }

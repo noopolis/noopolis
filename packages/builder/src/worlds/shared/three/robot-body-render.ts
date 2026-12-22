@@ -9,7 +9,7 @@ import { lookModel, lookPose, restingSize, type LookModel } from "./body-look-mo
 import { buildBudget, withinBuildBudget } from "./look-kit.ts";
 import { momentLook, withPeriodLook, wornKey, wornLook, type WornLook } from "./worn-look.ts";
 import type { FaceExpression, ProfileLook, WornNow } from "../../core/index.ts";
-import { blinking, bodyIdle, bone, idleTickSeconds, packIdle, restLegLength, robotBodyMotion, seatSurfaces } from "../layout/index.ts";
+import { blinking, bodyIdle, bone, idleTickSeconds, MODEL_PER_METRE, packIdle, restLegLength, robotBodyMotion, seatSurfaces } from "../layout/index.ts";
 import type { CityMesh } from "./city-mesh.ts";
 import { isPhoneScreen, type PersonCharacterDraw, type PhoneScreen, type Point, type SceneCamera, type SeatSurfaces, type SitMotion } from "../layout/index.ts";
 import type { BodyPart, BodyTraffic, RobotBody, SeatedRider } from "./body-parts.ts";
@@ -57,15 +57,8 @@ interface Candidate<K> {
   distance: number;
 }
 
-// CSS pixels. The camera already accounts for zoom and keeps device pixel ratio separate. Past `detailHeight` a body
-// draws its near model; past `closeHeight` a look's closest one (a person's rounded body, hands and expressive face),
-// for at most `closeBodies` of them, the largest first. The near and close models share their outline and joints, so
-// the swap at that size changes only what is a few pixels across.
-const detailHeight = 24;
-// A real eye down a long street sees hundreds of people a few pixels tall, each its own model and so its own draw: under
-// `standInHeight` they share one stand-in body of their look in their own colours, drawn together.
-const standInHeight = 16;
-const closeHeight = 64, closeBodies = 24;
+// CSS pixels. Past `detailHeight` a body draws its near model; past `closeHeight` its closest one (at most `closeBodies`).
+const detailHeight = 24, standInHeight = 16, closeHeight = 64, closeBodies = 24;
 // A person's head at 64 px is only seven pixels tall. Reserve sculpted lids, flyaways and fingers
 // for the foreground. The selected person and speakers keep their expressions at conversation distance.
 export const portraitHeight = 144, portraitLimit = 6;
@@ -150,9 +143,9 @@ export function idleTime(motion: unknown, tick: number | undefined): number | un
 }
 
 // Sitting down or standing up in the seated look's frame (+X ahead, +Z its right, its units): settled, stand, facing.
-function sitIn(sit: SitMotion, at: Point, heading: number, size: number): Pick<SeatSurfaces, "settled" | "stand" | "facing"> {
+function sitIn(sit: SitMotion, at: Point, heading: number, size: number): Pick<SeatSurfaces, "settled" | "stand" | "facing" | "roll"> {
   const c = Math.cos(heading), s = Math.sin(heading), dx = sit.stand[0] - at[0]!, dz = sit.stand[2] - at[2]!, turn = sit.facing - heading;
-  return { settled: sit.settled, stand: [(dx * c + dz * s) / size, 0, (dz * c - dx * s) / size], facing: [Math.cos(turn), 0, Math.sin(turn)] };
+  return { settled: sit.settled, stand: [(dx * c + dz * s) / size, 0, (dz * c - dx * s) / size], facing: [Math.cos(turn), 0, Math.sin(turn)], ...(sit.roll !== undefined && { roll: sit.roll }) };
 }
 
 // Which way a body faces, as cos and sin.
@@ -176,9 +169,9 @@ function standingLegs(look: LookModel, id: string, scale: number, size: number, 
 }
 
 // The standing look a seated person sits down from or stands up to, posed as it stands still.
-function standingDraw(look: LookModel, id: string, scale: number, size: number, profile: ProfileLook | undefined, time: number, hasLook: boolean): PersonCharacterDraw["standing"] {
+function standingDraw(look: LookModel, id: string, scale: number, size: number, profile: ProfileLook | undefined, time: number, hasLook: boolean, idle = false): PersonCharacterDraw["standing"] {
   const standing = lookModel("person", id, "standing", look.child, undefined, profile), skin = standing && (standing.close[0]?.skin ?? standing.near[0]?.skin);
-  return standing && skin ? { rest: skin.rest, pose: peopleMotion(skin, 0, 0, [], standing.carry ?? {}, false, time), ratio: standingScale(look, standing, scale, size, hasLook) / size } : undefined;
+  return standing && skin ? { rest: skin.rest, pose: peopleMotion(skin, 0, 0, idle ? bodyIdle("person", id, "standing", time, true) : [], standing.carry ?? {}, false, time), ratio: standingScale(look, standing, scale, size, hasLook) / size } : undefined;
 }
 
 function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt: number | undefined, outfits: CityMesh["outfits"], looks: CityMesh["looks"],
@@ -206,14 +199,15 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt:
     const meshes = crowd ? [look.mid] : face ? (shown ? [...look.close, shown] : look.close) : look.near;
     // A person at rest is posed by its acting, which moves all of it; anyone else lives on the idle signals.
     const place = look.look === "person" ? restPlaceOf(body.posture, body.rest, size) : undefined;
+    const actPlace = body.rest?.kind === "transit" && body.rest.floor && body.posture === "seated" ? restPlaceOf(body.posture, body.rest, body.rest.floor / .365) : place;
     const resting = bed && meshes[0]?.skin ? { pose: sleeperMatrices(meshes[0].skin, bed, size, live ? idleAt : 0, scale), props: [] }
-      : place && restingPose(meshes[0]?.skin, id, place, live ? idleAt : 0, acting.mates.get(id), acting.talking, !face, acting.speech);
+      : actPlace && restingPose(meshes[0]?.skin, id, actPlace, live ? idleAt : 0, acting.mates.get(id), acting.talking, !face, acting.speech);
     const skin = meshes[0]?.skin;
     const carry = !resting && skin?.buffer && skin.rest.kind === "standing" ? look.carry : undefined;
     const talking = live && !!carry && acting.talking(id);
     const stride = carry && skin && !idle && !talking && !face && candidate.pixels < closeHeight
       ? crowdStride(skin, step, body.passing ?? 0, carry) : undefined;
-    const signals = live && !resting && !stride ? bodyIdle(look.look, id, look.pose, idleAt, !idle || body.waiting) : undefined;
+    const signals = live && !resting && !stride ? bodyIdle(look.look, id, look.pose, idleAt, !idle || body.waiting || body.rest?.kind === "transit") : undefined;
     const pose = resting?.pose ?? stride ?? (skin && carry
       ? peopleMotion(skin, step, body.passing ?? 0, signals ?? [], carry, talking, idleAt, speech?.gesture) : undefined);
     if (pose && speech && face && skin?.buffer) {
@@ -227,11 +221,17 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt:
     const worn = look.look === "person" ? looks?.character?.(id) : undefined;
     const custom = worn ? looks?.custom?.(id) : undefined;
     const grip = place?.kind === "stove" ? "cook" as const : place?.act === "freshen" || place?.act === "wash" ? "wash" as const : undefined;
+    const holdL = place?.act !== "call" && !!resting?.props.some((p) => p === "controller" || p === "phone" || p === "book" || p === "dish" || p === "laptop" || p === "mixer" || p === "saucepan" || p === "pot");
+    const holdR = Boolean(body.tray) || holdL || !!resting?.props.some((p) => p === "phone" || p === "meme" || p === "cup" || p === "fork" || p === "spoon");
+    const held: readonly [boolean, boolean] | undefined = holdL || holdR ? [holdL, holdR] : undefined;
+    // A transit rider's fallback is scaled to its baked sitting bounds. An articulated passenger bends
+    // at its own standing size in carriage metres, independent of the fallback mesh and seat height.
+    const fitted = candidate.rider?.rest?.kind === "transit" && candidate.traffic ? candidate.traffic.scale * look.scale / MODEL_PER_METRE : scale;
     const character: PersonCharacterDraw | undefined = worn && skin ? { character: worn, ...(custom && { custom }), id, rest: skin.rest, measures: skin.measures, pose,
       ...(place && resting && skin.rest.kind === "seated" && { surfaces: { ...seatSurfaces(skin.rest, place), ...(body.sit && sitIn(body.sit, at, heading, size)) } }),
-      ...(place && resting && body.sit && body.sit.settled < 1 && { standing: standingDraw(look, id, scale, size, profile, live ? idleAt : 0, !!body.look) }),
-      legs: standingLegs(look, id, scale, size, !!bed, profile, !!body.look) ?? restLegLength(skin.rest),
-      time: live ? idleAt : 0, blink: bed ? bed.exit < .065 : live && blinking(id, idleAt), talk: speech?.jaw ?? 0, ...(grip && { grip }) } : undefined;
+      ...(place && resting && body.sit && body.sit.settled < 1 && { standing: standingDraw(look, id, fitted, size, profile, live ? idleAt : 0, !!body.look, live) }),
+      legs: standingLegs(look, id, fitted, size, !!bed, profile, !!body.look) ?? restLegLength(skin.rest),
+      time: live ? idleAt : 0, blink: bed ? bed.exit < .065 : live && blinking(id, idleAt), talk: speech?.jaw ?? 0, ...(grip && { grip }), ...(held && { held }) } : undefined;
     return [...meshes, ...things].map((mesh, i): BodyPart => ({ mesh, id, at, scale: size, turn, step: pose ? 0 : step, ink, palette: look.palette,
       ...(item.roomLight ? { roomLight: item.roomLight } : {}), ...(deformation && { deformation }), ...(pose && { pose }),
       ...(character && i < meshes.length && { character }) }));

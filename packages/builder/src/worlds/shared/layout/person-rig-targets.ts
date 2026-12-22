@@ -30,20 +30,24 @@ export interface RigTargets {
   legs: [LimbTargets, LimbTargets];
   // Measured sofa cushion geometry in look units when seated on a sofa (from pose[0..2]).
   sofa?: { seat: number; front: number; back: number } | undefined;
-  // Seated: the seat under the thighs, the floor under the feet, the tabletop before the hands, and the cushion front.
+  // Seated: the seat under the thighs, the floor under the feet, the tabletop before the hands, the cushion front and backrest.
   seat?: number;
   floor?: number;
   top?: number;
   front?: number;
+  back?: number;
   // Sitting down or standing up: how far it has settled (0 standing to 1 seated), where it stands beside the seat and
-  // the way it faces there.
+  // the way it faces there; on a rolling chair, how far the chair is rolled out (0 tucked in to 1 turned out).
   settled?: number;
   stand?: Triple;
   facing?: Triple;
+  roll?: number;
   // The standing look it sits down from or stands up to, and its size against this look's.
   from?: { targets: RigTargets; ratio: number };
   // Procedural hand grip when washing, brushing or cooking.
   grip?: HandGrip | undefined;
+  // Hands holding or operating a prop (left, right): keep the prop pose and never force onto the lap.
+  held?: readonly [boolean, boolean] | undefined;
 }
 
 const sub = (a: readonly number[], b: readonly number[]): Vec3 => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
@@ -77,9 +81,9 @@ const turnFrame = (pose: ArrayLike<number> | undefined, b: number, frame: PartFr
   partFrame(turned(pose, b, frame.up), turned(pose, b, frame.right));
 
 /** The surfaces a seated look rests on, in its frame: the seat, the floor, the tabletop and the cushion front, if any. */
-export interface SeatSurfaces { seat: number; floor?: number | undefined; top?: number | undefined; front?: number | undefined;
+export interface SeatSurfaces { seat: number; floor?: number | undefined; top?: number | undefined; front?: number | undefined; back?: number | undefined;
   // Part way between standing beside the seat (`stand`) and seated on it, 0 to 1.
-  settled?: number | undefined; stand?: Triple | undefined; facing?: Triple | undefined }
+  settled?: number | undefined; stand?: Triple | undefined; facing?: Triple | undefined; roll?: number | undefined }
 
 /** The joints and torso frames of a look posed by its bone matrices (`pose`, 18 bones of 12 floats), or at rest, and
  * seated the surfaces it rests on. */
@@ -110,8 +114,9 @@ export function rigTargets(rest: RestSkeleton, pose?: ArrayLike<number>, surface
     ...(sofa && { sofa }),
     ...(rest.kind === "seated" && surfaces && { seat: surfaces.seat, ...(surfaces.floor !== undefined && { floor: surfaces.floor }),
       ...(surfaces.top !== undefined && { top: surfaces.top }), ...(surfaces.front !== undefined && { front: surfaces.front }),
-      ...(surfaces.settled !== undefined && { settled: surfaces.settled }),
-      ...(surfaces.stand && { stand: surfaces.stand }), ...(surfaces.facing && { facing: surfaces.facing }) }),
+      ...(surfaces.back !== undefined && { back: surfaces.back }), ...(surfaces.settled !== undefined && { settled: surfaces.settled }),
+      ...(surfaces.stand && { stand: surfaces.stand }), ...(surfaces.facing && { facing: surfaces.facing }),
+      ...(surfaces.roll !== undefined && { roll: surfaces.roll }) }),
   };
 }
 
@@ -141,4 +146,5 @@ export interface PersonCharacterDraw {
   blink: boolean;
   talk: number;
   grip?: HandGrip | undefined;
+  held?: readonly [boolean, boolean] | undefined;
 }

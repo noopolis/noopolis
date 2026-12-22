@@ -1,18 +1,16 @@
 // Drives a noopolis.person-glb.v1 character's 65-joint MPFB2 skeleton from a person look's rig targets
-// (layout/person-rig-targets.ts): the hips go where the look's pelvis is, the torso turns by the look's pelvis, chest
-// and head frames, and each arm and leg reaches its target by an analytic two-bone solve with the look's elbow or knee
-// as its pole, so a seated character's feet stay on the floor and its hands on the desk. Fingers, eyes and hair keep
-// their rest. The contract's rest skeleton has every joint unrotated, so a joint's rest offset from its parent is the
-// difference of their rest places. Works in the character's own frame: metres, +Y up, facing +Z, its left at +X.
+// (layout/person-rig-targets.ts) in the character's own frame: metres, +Y up, facing +Z, its left at +X.
 import { Matrix4, PropertyBinding, Quaternion, Vector3, type Bone, type Object3D } from "three";
+import { smooth } from "../../core/index.ts";
 import { softReach, twoBone, type LimbTargets, type PartFrame, type RigTargets, type Triple } from "../layout/index.ts";
 import { driveCorrectives, poseCorrectives, type PoseCorrectives } from "./person-glb-correctives.ts";
+import { kneeCorrectives } from "./person-glb-knees.ts";
 import { poseFingers } from "./person-glb-fingers.ts";
 import { poseSitting, type SitRig } from "./person-glb-sit.ts";
-import { personSitDepth, personSoles } from "./person-glb-soles.ts";
+import { clearHandCloth, handAxes, liveCloth, personHands, sampleCloth, type ClothMesh, type LiveCloth } from "./person-glb-cloth.ts";
+import { personSoles, seatedFit, seatSupport, solePitch, type SeatSupport } from "./person-glb-soles.ts";
 
 const sides = ["L", "R"] as const;
-// Parents first, as the contract nests them.
 const torso = ["root", "spine04", "spine02", "spine01", "neck01", "head"] as const;
 const parents: Readonly<Record<string, string>> = {
   spine04: "root", spine02: "spine04", spine01: "spine02", neck01: "spine01", head: "neck01",
@@ -25,23 +23,18 @@ const parents: Readonly<Record<string, string>> = {
 export interface PersonRig {
   bones: ReadonlyMap<string, Bone>;
   rest: ReadonlyMap<string, Vector3>;
-  // Hip to knee to ankle, and shoulder to elbow to wrist, at rest (the left side).
   legLength: number;
   armLength: number;
-  // The way the hand points at rest, from the wrist toward the knuckles, per side.
   handAhead: readonly [Vector3, Vector3];
-  // Morph targets keyed to the joints' turns (person-glb-correctives.ts), set at the end of each pose.
+  handPalm: readonly [Vector3, Vector3];
   correctives: PoseCorrectives;
-  // Each foot's sole at rest, from its ankle, per side (person-glb-soles.ts).
+  bendKnees: () => void;
   soles: readonly [readonly Vector3[], readonly Vector3[]];
-  // Each hand's points at rest, from its wrist, per side: what must stay on a tabletop.
+  soleLevel: readonly [number, number];
   hands: readonly [readonly Vector3[], readonly Vector3[]];
-  // How far under the hip joints its seat lies, seated with level thighs (person-glb-soles.ts).
-  sitDepth: number;
-  // Whether that lowest seat contact rides on the pelvis (root) rather than a thigh.
-  pelvisSeat: boolean;
-  // How far the front part of the seated thighs rises over their joints (personSitDepth).
-  lap: number;
+  fingerHands: readonly [readonly Vector3[], readonly Vector3[]];
+  cloth: readonly ClothMesh[];
+  support: SeatSupport;
 }
 
 /** Finds the contract's joints under a character's scene and their rest places (the scene at its own origin). Joints
@@ -66,25 +59,26 @@ export function personRig(scene: Object3D): PersonRig {
     return found;
   };
   const span = (a: string, b: string): number => at(a).distanceTo(at(b));
-  const handAhead = sides.map((side) => {
-    const wrist = at("wrist." + side), knuckles = new Vector3(), fingers = bones.get("wrist." + side)!.children.filter((child) => /^finger\d+$/.test(child.name));
-    for (const finger of fingers) knuckles.add(at(finger.name));
-    return fingers.length ? knuckles.divideScalar(fingers.length).sub(wrist).normalize() : new Vector3(0, -1, 0);
-  }) as [Vector3, Vector3];
-  const seated = personSitDepth(scene, sides.map((s) => bones.get("thigh." + s)!), sides.map((s) => bones.get("shin." + s)!),
-    sides.map((s) => at("thigh." + s)), sides.map((s) => at("shin." + s)), (i) => seatedTurns(at, sides[i]!));
-  return { bones, rest, legLength: span("thigh.L", "shin.L") + span("shin.L", "foot.L"),
-    armLength: span("upperarm.L", "lowerarm.L") + span("lowerarm.L", "wrist.L"), handAhead, correctives: poseCorrectives(scene, bones),
-    soles: personSoles(scene, sides.map((s) => bones.get("foot." + s)!), sides.map((s) => at("foot." + s))) as [Vector3[], Vector3[]],
-    hands: personSoles(scene, sides.map((s) => bones.get("wrist." + s)!), sides.map((s) => at("wrist." + s)), Infinity) as [Vector3[], Vector3[]],
-    sitDepth: seated.depth, pelvisSeat: seated.pelvisSeat, lap: seated.lap };
+  const { ahead: handAhead, palm: handPalm } = handAxes(bones, at);
+  const bendKnees = kneeCorrectives(scene, bones);
+  const support = seatSupport(scene, sides.map((s) => bones.get("thigh." + s)!), sides.map((s) => bones.get("shin." + s)!),
+    at("thigh.L"), (i, slope) => seatedTurns(at, sides[i]!, slope));
+  const soles = personSoles(scene, sides.map((s) => bones.get("foot." + s)!), sides.map((s) => at("foot." + s))) as [Vector3[], Vector3[]];
+  const soleLevel: [number, number] = [solePitch(soles[0]), solePitch(soles[1])];
+  poseFingers({ bones }, undefined);
+  const wristBones = sides.map((s) => bones.get("wrist." + s)!), wristAt = sides.map((s) => at("wrist." + s));
+  const hands = personSoles(scene, wristBones, wristAt, Infinity) as [Vector3[], Vector3[]];
+  const fingerHands = personHands(scene, wristBones, wristAt);
+  for (const [name, bone] of bones) if (/^finger\d+$/.test(name)) bone.quaternion.identity();
+  return { bones, rest, bendKnees, legLength: span("thigh.L", "shin.L") + span("shin.L", "foot.L"),
+    armLength: span("upperarm.L", "lowerarm.L") + span("lowerarm.L", "wrist.L"), handAhead, handPalm, correctives: poseCorrectives(scene, bones),
+    soles, soleLevel, hands, fingerHands, cloth: sampleCloth(scene), support };
 }
 
-// A seated leg's thigh and shin turns as the solve sets them (poseRig): the thigh ahead and level, bent down at the knee,
-// the shin hanging.
-function seatedTurns(at: (name: string) => Vector3, side: string): [Quaternion, Quaternion] {
+// Calibrate the seat in the same frame the two-bone solve uses, with each shin hanging.
+function seatedTurns(at: (name: string) => Vector3, side: string, slope: number): [Quaternion, Quaternion] {
   const upperRest = at("shin." + side).clone().sub(at("thigh." + side)), lowerRest = at("foot." + side).clone().sub(at("shin." + side));
-  const thigh = aim(upperRest, square(lowerRest, upperRest), new Vector3(0, 0, 1), new Vector3(0, -1, 0));
+  const thigh = aim(upperRest, shinSide(upperRest, lowerRest), new Vector3(0, -slope, Math.sqrt(1 - slope * slope)), new Vector3(0, -1, 0));
   const shin = new Quaternion().setFromUnitVectors(lowerRest.clone().applyQuaternion(thigh).normalize(), new Vector3(0, -1, 0)).multiply(thigh);
   return [thigh, shin];
 }
@@ -96,18 +90,14 @@ function frameTurn(frame: PartFrame): Quaternion {
   const right = toCharacter(frame.right), up = toCharacter(frame.up), forward = toCharacter(frame.forward);
   return new Quaternion().setFromRotationMatrix(basis.makeBasis(right.negate(), up, forward));
 }
-// How straight a standing leg may reach: a slight bend at the knee, as people stand.
-const standingReach = .99;
-// The foot's rest way, toes ahead and a little down, as the look's standing foot.
+const standingReach = .997;
 const footAhead = new Vector3(0, -.38, .925).normalize();
 
-// A frame turned only about the vertical: the way it faces, laid level.
 function upright(frame: PartFrame): PartFrame {
   const [x, , z] = frame.forward, length = Math.hypot(x, z) || 1, forward: Triple = [x / length, 0, z / length];
   return { right: [-forward[2], 0, forward[0]], up: [0, 1, 0], forward };
 }
 
-// The turn taking a bone along `from`, bent toward `fromSide`, to lie along `to`, bent toward `toSide`.
 function aim(from: Vector3, fromSide: Vector3, to: Vector3, toSide: Vector3): Quaternion {
   const frame = (d: Vector3, side: Vector3): Matrix4 => {
     const x = d.clone().normalize(), y = side.clone().addScaledVector(x, -side.dot(x)).normalize(), z = new Vector3().crossVectors(x, y);
@@ -118,34 +108,25 @@ function aim(from: Vector3, fromSide: Vector3, to: Vector3, toSide: Vector3): Qu
 }
 const square = (v: Vector3, along: Vector3): Vector3 => v.clone().addScaledVector(along, -v.dot(along) / Math.max(along.lengthSq(), 1e-12));
 
-// How far a sole faces the floor, from 0 (tipped past 60 degrees) to 1 (within 30): its heel and toe points under the
-// look's foot and the ankle above them, in the character's frame.
+function shinSide(thigh: Vector3, shin: Vector3): Vector3 {
+  const side = square(shin, thigh);
+  return side.z < -.001 ? side : new Vector3(0, 0, -1);
+}
+
 function planted([heel, toes]: readonly Vector3[], ankle: Vector3): number {
   const along = toes!.clone().sub(heel!), up = square(ankle.clone().sub(heel!), along), cos = up.y / Math.max(up.length(), 1e-9);
   const x = Math.min(1, Math.max(0, (cos - .5) / (Math.sqrt(3) / 2 - .5)));
   return x * x * (3 - 2 * x);
 }
 
-// Seated, how far a foot may tip onto its toes to reach the floor from a seat too high for the shin.
-const toesDown = 5 * Math.PI / 12;
-// How far a hand on a tabletop stays over it, in the character's metres, and how near the top a look's wrist lies
-// when its hand is on it (in the look's units): one lower rests in the lap, one higher is raised off the table.
-const handClear = .008, onTop = .07;
-// A table or desk top over a seat, in metres: its thickness with a little room under it, and how far along the thigh
-// from the hip the resting contact (0.25) and the knee under the desk (0.85) stand.
-const topThickness = .048, lapPivot = .25, lapClear = .6;
+const handClear = .003, onTop = .07;
 
-// Seated on its own legs: the thigh along the seat at its own length, level, sloping down by `drop` when a low desk
-// top over it needs room, and the shin at its own length putting the ankle at `ankle` over the floor (angling forward
-// rather than dipping lower when a sloped knee still hangs above the floor).
-function seatedLeg(root: Vector3, ahead: Vector3, ankle: number, l1: number, l2: number, drop = 0, baseY = root.y): [Vector3, Vector3] {
+function seatedLeg(root: Vector3, ahead: Vector3, ankle: number, l1: number, l2: number, drop: number): [Vector3, Vector3] {
   const knee = root.clone().addScaledVector(ahead, Math.sqrt(l1 * l1 - drop * drop)).setY(root.y - drop);
-  const targetY = Math.max(ankle, baseY - l2), down = Math.min(l2, Math.max(0, knee.y - targetY));
+  const down = Math.min(l2, Math.max(0, knee.y - ankle));
   return [knee.clone().addScaledVector(ahead, Math.sqrt(Math.max(l2 * l2 - down * down, 0))).setY(knee.y - down), knee];
 }
 
-// In a room that gives no floor under its seat, a character whose thighs are shorter than the look's would bring its
-// knees back into the seat: its hips slide forward along the seat until its knees are where the look's are.
 function seatShift(rig: PersonRig, targets: RigTargets, scale: number): Vector3 {
   const shift = new Vector3();
   if (targets.kind !== "seated") return shift;
@@ -157,13 +138,11 @@ function seatShift(rig: PersonRig, targets: RigTargets, scale: number): Vector3 
   return shift;
 }
 
-/** How far the joints are from where the solve put them (for tests): each joint's world place in the character frame. */
+/** Each solved joint's world place in the character frame. */
 export type RigPlaces = Map<string, Vector3>;
 
-/** Poses the rig after `targets`. `scale` turns the look's units into the character's metres. Returns each solved
- * joint's place in the character's frame. */
+/** Poses the rig after `targets`, turning look units into character metres by `scale`. */
 export function poseRig(rig: PersonRig, targets: RigTargets, scale: number): RigPlaces {
-  // Sitting down or standing up starts from the body as it stands: posed first after the standing look.
   const from = targets.from && targets.settled !== undefined && targets.settled < 1 ? solve(rig, targets.from.targets, scale * targets.from.ratio) : undefined;
   return solve(rig, targets, scale, from).places;
 }
@@ -185,49 +164,62 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
     bone.quaternion.copy(up.clone().invert().multiply(world));
     places.set(name, places.get(parent)!.clone().add(restOf(name).clone().sub(restOf(parent)).applyQuaternion(up)));
   };
-  // Seated where the room gives the seat and the floor under it, the pelvis sits upright on the seat, turned only about
-  // the vertical; the spine above takes the lean. Elsewhere a seated character follows the look as it always has.
   const seated = targets.kind === "seated" && targets.seat !== undefined && targets.floor !== undefined;
   const pelvis = frameTurn(seated ? upright(targets.pelvisFrame) : targets.pelvisFrame), chest = frameTurn(targets.chestFrame), head = frameTurn(targets.headFrame);
-  // Seated, the hips rest on the seat: the lower hip joint, as the pelvis turns, as far over it as the wearer's thighs
-  // reach under them.
   const seat = seated ? targets.seat : undefined, desk = seated ? targets.top : undefined;
   const hips = toCharacter(targets.pelvis, scale);
-  let lapDrop = 0;
-  const pivot = rig.pelvisSeat ? 0 : lapPivot;
+  let lapDrop = 0, lapTilt = 0;
   if (seat === undefined) hips.add(seatShift(rig, targets, scale));
   else {
     const down = Math.min(...sides.map((s) => restOf("thigh." + s).clone().sub(restOf("root")).applyQuaternion(pelvis).y));
-    hips.y = seat * scale + rig.sitDepth - down;
-    // Under a low desk top, slope the thighs down while pivoting on the resting contact so neither seat nor desk clips.
-    if (desk !== undefined) {
-      const l1 = restOf("thigh.L").distanceTo(restOf("shin.L")), hipY = hips.y + down;
-      const lift = hipY + rig.lap - desk * scale + topThickness;
-      if (lift > 0) {
-        lapDrop = Math.min(l1 * .45, lift / (lapClear + lapPivot - pivot));
-        hips.y += pivot * lapDrop;
-      }
+    const thigh = restOf("thigh.L").distanceTo(restOf("shin.L")), shin = restOf("shin.L").distanceTo(restOf("foot.L"));
+    const levelQ = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -rig.soleLevel[0]!);
+    const sole = rig.soles[0].length ? -Math.min(...rig.soles[0].map((p) => p.clone().applyQuaternion(levelQ).y)) : Infinity;
+    const support = seatedFit(rig.support, thigh, (seat - targets.floor!) * scale, shin + sole, ((desk ?? Infinity) - seat) * scale);
+    hips.y = seat * scale + support.depth - down;
+    lapDrop = support.drop;
+    lapTilt = Math.asin(Math.min(.5, lapDrop / Math.max(thigh, 1e-4)));
+    const span = Math.sqrt(thigh * thigh - lapDrop * lapDrop), unitRig = rig.legLength / .82;
+    const cap = targets.front !== undefined ? targets.front * scale + .18 * unitRig - span : Infinity;
+    if (targets.back !== undefined && desk === undefined) {
+      const leanBack = Math.max(0, new Vector3(0, 0, 1).applyQuaternion(chest).y) * .36 * unitRig;
+      const fromBack = -targets.back * scale + Math.max(.08 * unitRig, rig.support.back + leanBack + .016 * unitRig);
+      hips.z = Math.min(cap, targets.sofa ? Math.max(hips.z, fromBack) : fromBack);
     }
-    // On a deep chair, slide forward enough that hanging shins clear the cushion's front edge without pushing into the desk.
     if (targets.front !== undefined) {
-      const l1 = restOf("thigh.L").distanceTo(restOf("shin.L"));
-      const slide = Math.min(.095, Math.max(0, targets.front * scale + .11 - (hips.z + l1)));
-      if (slide > 0) hips.z += slide;
+      const frontEdge = targets.front * scale;
+      const needCushion = Math.max(0, frontEdge - .58 * span - hips.z);
+      const needKnee = Math.max(0, frontEdge + Math.max(.11 * unitRig, rig.support.depth + .022 * unitRig) - (hips.z + span));
+      const slide = Math.min(.10 * unitRig, Math.max(needCushion, needKnee));
+      if (slide > 0) hips.z = Math.min(cap, hips.z + slide);
     }
   }
-  // How far the hips sink: what a standing leg lacks to put its sole on the look's. Posed once as the look stands, then
-  // again lowered by that, which is nothing wherever the legs reach.
   let sink = 0;
+  let clothCache: LiveCloth | undefined;
   const pose = (drop: number, advance = 0): void => {
     rig.bones.get("root")?.position.set(hips.x, hips.y - drop, hips.z + advance);
     const torsoTurns = [pelvis, pelvis, pelvis.clone().slerp(chest, .5), chest, chest.clone().slerp(head, .5), head];
     torso.forEach((name, i) => set(name, torsoTurns[i]!));
     for (const side of sides) for (const name of ["clavicle." + side, "chest." + side]) set(name, chest);
     sides.forEach((side, i) => {
-      const arm = targets.arms[i]!, leg = targets.legs[i]!;
-      limb(["upperarm", "lowerarm", "wrist"].map((n) => n + "." + side) as [string, string, string], arm, desk === undefined ? "relative" : "absolute",
-        rig.handAhead[i]!, desk === undefined ? undefined : rig.hands[i]);
-      limb(["thigh", "shin", "foot"].map((n) => n + "." + side) as [string, string, string], leg, "absolute", footAhead, rig.soles[i], advance);
+      limb(["thigh", "shin", "foot"].map((n) => n + "." + side) as [string, string, string], targets.legs[i]!, "absolute", footAhead, rig.soles[i], advance);
+    });
+    const seatedPose = targets.kind !== "standing" || seat !== undefined || desk !== undefined || targets.sofa !== undefined
+      || (toCharacter(targets.legs[0]!.middle, scale).z - toCharacter(targets.legs[0]!.root, scale).z) > .18 * rig.legLength;
+    const needCloth = seatedPose && rig.cloth.length > 0;
+    clothCache = undefined;
+    if (needCloth) {
+      sides.forEach((side, i) => {
+        limb(["upperarm", "lowerarm", "wrist"].map((n) => n + "." + side) as [string, string, string], targets.arms[i]!, desk === undefined ? "relative" : "absolute",
+          rig.handAhead[i]!, rig.hands[i]);
+      });
+      rig.bendKnees();
+      driveCorrectives(rig.correctives);
+      clothCache = liveCloth(rig.support.scene, rig.cloth);
+    }
+    sides.forEach((side, i) => {
+      limb(["upperarm", "lowerarm", "wrist"].map((n) => n + "." + side) as [string, string, string], targets.arms[i]!, desk === undefined ? "relative" : "absolute",
+        rig.handAhead[i]!, rig.hands[i]);
     });
   };
   pose(0);
@@ -249,8 +241,11 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
   // Sitting down or standing up: from the seated pose just solved to standing beside the seat (person-glb-sit.ts).
   if (seat !== undefined && targets.settled !== undefined && targets.settled < 1) {
     const at = (name: string): Vector3 => places.get(name)!.clone(), turn = (name: string): Quaternion => turns.get(name)!.clone();
-    const motion: SitRig = { restOf, places, turns, soles: rig.soles, set,
-      chain: (names, goal, pole, end) => chain(names, goal, pole, end, 0, restBend(names, !names[0].startsWith("upperarm") || desk !== undefined)),
+    const motion: SitRig = { restOf, places, turns, soles: rig.soles, set, reach: rig.legLength * standingReach,
+      chain: (names, goal, pole, end) => {
+        const leg = names[0].startsWith("thigh");
+        chain(names, goal, pole, end, leg ? motion.reach : 0, restBend(names, leg || desk !== undefined));
+      },
       root: (place) => { rig.bones.get("root")?.position.copy(place); } };
     poseSitting(motion, { root: at("root"), feet: sides.map((s) => at("foot." + s)), footTurns: sides.map((s) => turn("foot." + s)),
       knees: sides.map((s) => at("shin." + s)), shoulders: sides.map((s) => at("upperarm." + s)), elbows: sides.map((s) => at("lowerarm." + s)),
@@ -259,30 +254,37 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
       ...(targets.facing && { facing: toCharacter(targets.facing) }), ...(standing && { standing }) }, targets.settled);
   }
   function restBend([upper, lower, end]: readonly [string, string, string], absolute: boolean): Vector3 {
-    return (absolute ? square(restOf(lower).clone().sub(restOf(upper)), restOf(end).clone().sub(restOf(upper)))
-      : square(restOf(end).clone().sub(restOf(lower)), restOf(lower).clone().sub(restOf(upper)))).applyQuaternion(turns.get(parents[upper]!)!);
+    const side = absolute ? square(restOf(lower).clone().sub(restOf(upper)), restOf(end).clone().sub(restOf(upper)))
+      : square(restOf(end).clone().sub(restOf(lower)), restOf(lower).clone().sub(restOf(upper)));
+    if (upper.startsWith("thigh") && side.z < .001) side.set(0, 0, 1);
+    return side.applyQuaternion(turns.get(parents[upper]!)!);
   }
   // Upper to lower to end joint reaching `goal` at the limb's own lengths, bent toward `pole` (or, for a limb near
   // straight, its rest bend `fallback`), the end joint turned by `end` from the lower one's turn.
-  function chain([upper, lower, end]: readonly [string, string, string], goal: Vector3, pole: Vector3, endTurn: (lower: Quaternion) => Quaternion,
+  function chain([upper, lower, end]: readonly [string, string, string], goal: Vector3, pole: Vector3, endTurn: (lower: Quaternion, axis: Vector3) => Quaternion,
     ease = 0, fallback?: Vector3): void {
     const parent = turns.get(parents[upper]!)!, arm = upper.startsWith("upperarm");
     const root = places.get(parents[upper]!)!.clone().add(restOf(upper).clone().sub(restOf(parents[upper]!)).applyQuaternion(parent));
     const l1 = restOf(upper).distanceTo(restOf(lower)), l2 = restOf(lower).distanceTo(restOf(end));
     const upperRest = restOf(lower).clone().sub(restOf(upper)), lowerRest = restOf(end).clone().sub(restOf(lower));
     const bendRest = fallback ?? (arm ? square(lowerRest, upperRest) : square(upperRest, restOf(end).clone().sub(restOf(upper)))).applyQuaternion(parent);
+    if (!arm && ease > 0) {
+      // A stride can move the ankle past the knee guide. Keep the forward half of the bend plane
+      // while retaining the lateral step, instead of letting the thigh roll over a straight leg.
+      const forward = square(bendRest, goal.clone().sub(root)).normalize();
+      pole = pole.clone().addScaledVector(forward, -Math.min(0, pole.dot(forward)));
+    }
     const [middle, tip] = twoBone([root.x, root.y, root.z], [goal.x, goal.y, goal.z], l1, l2, [pole.x, pole.y, pole.z], ease, [bendRest.x, bendRest.y, bendRest.z]);
     const knee = new Vector3(...middle), reached = new Vector3(...tip);
     const bend = square(reached.clone().sub(knee), knee.clone().sub(root));
-    const upperTurn = aim(upperRest, square(lowerRest, upperRest), knee.clone().sub(root),
-      bend.lengthSq() > 1e-10 ? bend : square(lowerRest, upperRest).applyQuaternion(parent));
+    const side = arm ? square(lowerRest, upperRest) : shinSide(upperRest, lowerRest);
+    const upperTurn = aim(upperRest, side, knee.clone().sub(root), bend.lengthSq() > 1e-10 ? bend : side.clone().applyQuaternion(parent));
     set(upper, upperTurn);
     const lowerNow = lowerRest.clone().applyQuaternion(upperTurn).normalize(), lowerTo = reached.clone().sub(knee).normalize();
     const lowerTurn = new Quaternion().setFromUnitVectors(lowerNow, lowerTo).multiply(upperTurn);
     set(lower, lowerTurn);
-    // The forearm's twist joint turns with it, so the wrist hangs off the forearm's end.
     if (arm) set("twist." + upper.slice(-1), lowerTurn);
-    set(end, endTurn(lowerTurn));
+    set(end, endTurn(lowerTurn, lowerTo));
   }
   // Shoulder to elbow to wrist (or hip to knee to ankle): the limb's own lengths reaching the look's target. An arm
   // keeps the look's reach relative to its shoulder (the arms differ in length); a leg its absolute place (the floor).
@@ -293,83 +295,101 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
     const lookRoot = toCharacter(target.root, scale), lookEnd = toCharacter(target.end, scale), lookMiddle = toCharacter(target.middle, scale);
     if (advance > 0 && reach === "absolute") lookEnd.z += advance;
     const lookLength = lookMiddle.distanceTo(lookRoot) + lookEnd.distanceTo(lookMiddle);
-    const arm = upper.startsWith("upperarm"), sits = seat !== undefined && !arm;
-    let goal = reach === "absolute" ? lookEnd.clone() : root.clone().add(lookEnd.clone().sub(lookRoot).multiplyScalar((l1 + l2) / Math.max(lookLength, 1e-6)));
+    const arm = upper.startsWith("upperarm"), sits = seat !== undefined && !arm, sideIndex = upper.endsWith("L") ? 0 : 1;
+    const held = arm && !!targets.held?.[sideIndex];
+    let goal = reach === "absolute" || held ? lookEnd.clone() : root.clone().add(lookEnd.clone().sub(lookRoot).multiplyScalar((l1 + l2) / Math.max(lookLength, 1e-6)));
     let pole = lookMiddle.clone().sub(lookRoot), hang = -Infinity;
+    const rollLift = sits && targets.roll !== undefined && (targets.settled === undefined || targets.settled >= 1)
+      ? .038 * smooth(0, .06, targets.roll) * smooth(1, .94, targets.roll) : 0;
     // How high the wearer's ankle stands over its lowest sole point at rest, and the look's floor under its sole.
-    const floor = sits && targets.floor !== undefined ? targets.floor * scale
-      : target.sole ? Math.min(...target.sole.map((p) => toCharacter(p, scale).y)) : lookEnd.y;
+    const floor = (sits && targets.floor !== undefined ? targets.floor * scale
+      : target.sole ? Math.min(...target.sole.map((p) => toCharacter(p, scale).y)) : lookEnd.y) + rollLift;
+    let forward = toCharacter(targets.pelvisFrame.forward).setY(0);
+    forward = forward.lengthSq() > 1e-12 ? forward.normalize() : new Vector3(0, 0, 1);
     if (sits) {
-      const ahead = pole.clone().setY(0), standing = sole?.length ? -sole.reduce((m, p) => Math.min(m, p.y), Infinity) : 0;
-      const baseY = root.y - (rig.pelvisSeat ? 1 : pivot) * lapDrop;
-      const [ankle, knee] = seatedLeg(root, ahead.lengthSq() > 1e-12 ? ahead.normalize() : toCharacter(targets.pelvisFrame.forward), floor + standing, l1, l2, lapDrop, baseY);
-      goal = ankle;
-      hang = Math.max(knee.y - l2, baseY - l2);
+      const ahead = pole.clone().setY(0);
+      if (ahead.lengthSq() > 1e-12) forward = ahead.normalize();
+    }
+    const levelFoot = sits
+      ? new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), forward)
+        .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -rig.soleLevel[sideIndex]!))
+      : undefined;
+    if (sits) {
+      const standing = sole?.length ? -sole.reduce((m, p) => Math.min(m, p.clone().applyQuaternion(levelFoot!).y), Infinity) : 0;
+      const [ankle, knee] = seatedLeg(root, forward, floor - rollLift + standing, l1, l2, lapDrop);
+      goal = rollLift > 0 ? ankle.addScaledVector(forward, -rollLift * 1.4).setY(ankle.y + rollLift) : ankle;
+      hang = knee.y - l2;
       pole = knee.sub(root);
     }
-    // Where the solve bends the limb once the look's pole lines up with it. A leg bends to its knee's own rest side, off
-    // the hip to ankle line: the shin's side is the opposite way, so a nearly straight leg would buckle backward there,
-    // its knee plane spinning as the two cross and its thigh rolling half a turn. Arms keep the side they were fitted to.
+    const top = desk === undefined ? undefined : desk * scale;
+    const onDesk = top !== undefined && Math.abs(lookEnd.y - top) <= onTop * scale;
+    const lap = arm && targets.kind === "seated" && !onDesk && !held && isLapHand(targets, sideIndex, scale, lookEnd);
     const fallback = restBend([upper, lower, end], reach === "absolute");
     const tipWay = toCharacter(target.tip, scale).sub(lookEnd);
-    // How much a standing look's foot stands on its sole: fully while the sole faces the floor within 30 degrees, as a
-    // planted or stepping foot does, nothing once it tips past 60 (asleep, the soles face the foot of the bed). A seated
-    // leg stays as fitted to its seat: its hips cannot sink, and lower feet would press its thighs into the seat's edge.
     const plant = arm ? 0 : sits && sole?.length ? 1
       : sole?.length && target.sole && targets.kind === "standing" ? planted(target.sole.map((p) => toCharacter(p, scale)), lookEnd) : 0;
-    // The hips sink to keep a standing leg within reach (below), so it may straighten to a slight bend without easing.
     const ease = sits ? 0 : (l1 + l2) * standingReach * plant;
-    const solve = (): void => chain([upper, lower, end], goal, pole, (lowerTurn) => {
+    const solve = (): void => chain([upper, lower, end], goal, pole, (lowerTurn, axis) => {
+      if (levelFoot) return levelFoot.clone();
+      const axialRoll = (handTurn: Quaternion): Quaternion => {
+        const d = handTurn.clone().multiply(lowerTurn.clone().invert()), proj = axis.x * d.x + axis.y * d.y + axis.z * d.z;
+        const tw = new Quaternion(axis.x * proj, axis.y * proj, axis.z * proj, d.w);
+        return tw.lengthSq() > 1e-8 ? new Quaternion().slerp(tw.normalize(), .5).multiply(lowerTurn) : lowerTurn;
+      };
+      if (lap) {
+        const tilt = Math.min(.62, lapTilt * 1.15);
+        const handTurn = aim(endAhead, rig.handPalm[sideIndex]!, new Vector3(0, -Math.sin(tilt), Math.cos(tilt)), new Vector3(0, -1, 0));
+        set("twist." + upper.slice(-1), axialRoll(handTurn));
+        return handTurn;
+      }
       const endNow = endAhead.clone().applyQuaternion(lowerTurn).normalize();
-      return tipWay.lengthSq() > 1e-12 ? new Quaternion().setFromUnitVectors(endNow, tipWay.clone().normalize()).multiply(lowerTurn) : lowerTurn;
+      if (tipWay.lengthSq() <= 1e-12) return lowerTurn;
+      let targetWay = tipWay.clone().normalize();
+      if (arm && axis.angleTo(targetWay) > 1.05) {
+        const perp = square(targetWay, axis);
+        if (perp.lengthSq() > 1e-10) targetWay = axis.clone().multiplyScalar(Math.cos(1.05)).addScaledVector(perp.normalize(), Math.sin(1.05));
+      }
+      const handTurn = new Quaternion().setFromUnitVectors(endNow, targetWay).multiply(lowerTurn);
+      if (arm && (targets.kind !== "standing" || onDesk)) set("twist." + upper.slice(-1), axialRoll(handTurn));
+      return handTurn;
     }, ease, fallback);
     solve();
     if (arm) {
-      // A hand the look lays on the tabletop lies on it: its lowest point just over the top, the wrist moved by the
-      // difference (twice, as the hand turns with the arm).
-      const top = desk === undefined ? undefined : desk * scale;
-      if (top === undefined || !sole?.length || Math.abs(lookEnd.y - top) > onTop * scale) return;
-      for (let pass = 0; pass < 4; pass++) {
-        const hand = turns.get(end)!, wrist = places.get(end)!, elbow = places.get(lower)!;
-        const low = wrist.y + sole.reduce((m, p) => Math.min(m, p.clone().applyQuaternion(hand).y), Infinity);
-        const elbowGap = top + .145 - elbow.y, handGap = top + handClear - low;
-        if (Math.abs(handGap) < 1e-5 && elbowGap <= 0) return;
-        if (elbowGap > 0) pole.y += elbowGap * 5;
-        goal.y += handGap + (elbowGap > 0 ? Math.min(.085, elbowGap * .65) : 0);
-        solve();
+      if (top !== undefined && sole?.length && onDesk && !held) {
+        for (let pass = 0; pass < 4; pass++) {
+          const hand = turns.get(end)!, wrist = places.get(end)!, elbow = places.get(lower)!;
+          const low = wrist.y + sole.reduce((m, p) => Math.min(m, p.clone().applyQuaternion(hand).y), Infinity);
+          const elbowGap = top + .145 - elbow.y, handGap = top + handClear - low;
+          if (Math.abs(handGap) < 1e-5 && elbowGap <= 0) break;
+          if (elbowGap > 0) pole.y += elbowGap * 5;
+          goal.y += handGap + (elbowGap > 0 ? Math.min(.085, elbowGap * .65) : 0);
+          solve();
+        }
+      }
+      if (clothCache && !held && rig.fingerHands[sideIndex]?.length) {
+        clearHandCloth(clothCache, rig.fingerHands[sideIndex]!, root, goal, places.get("thigh." + sides[sideIndex]) ?? hips,
+          places.get("shin." + sides[sideIndex]), lap, onDesk, (l1 + l2) * .96, sideIndex ? -1 : 1, rig.legLength / .82,
+          () => places.get(end)!, () => turns.get(end)!, solve);
       }
       return;
     }
     if (!sole?.length || !plant || !sits && !target.sole) return;
-    // The character's shoe is not the look's foot: its sole sits another height under the ankle. Once posed, the
-    // lowest point of the shoe goes as high as the lowest of the look's sole, heel or toes, and the leg solves again
-    // (twice, so the sole lands within a hair as the foot settles), so a planted foot stands on the floor and a
-    // lifted one clears it by as much as the look's does. Height alone: a planted foot never slides.
     const base = goal.y, lowest = (turn: Quaternion): number => sole.reduce((m, p) => Math.min(m, p.clone().applyQuaternion(turn).y), Infinity);
     for (let pass = 0; pass < 2; pass++) {
-      // A seated leg goes no lower than its shin hangs from a level thigh.
       goal.y = Math.max(hang, base + plant * (floor - lowest(turns.get(end)!) - base));
       solve();
     }
-    if (sits) {
-      // A shin too short for the seat leaves its foot over the floor: the foot tips onto its toes until they touch.
-      const foot = turns.get(end)!, ankle = places.get(end)!, ahead = toCharacter(target.tip, scale).sub(lookEnd).setY(0);
-      if (ankle.y + lowest(foot) <= floor + 1e-5 || ahead.lengthSq() < 1e-12) return;
-      const side = new Vector3(0, 1, 0).cross(ahead).normalize(), turn = (angle: number): Quaternion => new Quaternion().setFromAxisAngle(side, angle).multiply(foot);
-      let low = 0, high = toesDown;
-      for (let step = 0; step < 12; step++) {
-        const mid = (low + high) / 2;
-        if (ankle.y + lowest(turn(mid)) > floor) low = mid;
-        else high = mid;
-      }
-      set(end, turn(high));
-      return;
-    }
-    // The drop that brings the hips within the leg's easy reach of its ankle, straight down.
+    if (sits) return;
     const apart = root.clone().sub(goal), level = Math.hypot(apart.x, apart.z), easy = softReach(l1, l2, ease);
     sink = Math.max(sink, plant * (apart.y - Math.sqrt(Math.max(easy * easy - level * level, 0))));
   }
   poseFingers(rig, targets.grip);
+  rig.bendKnees();
   driveCorrectives(rig.correctives);
   return { places, turns };
+}
+
+function isLapHand(targets: RigTargets, i: number, scale: number, lookEnd: Vector3): boolean {
+  const lookThigh = toCharacter(targets.legs[i]!.root, scale);
+  return lookEnd.y < lookThigh.y + .22 * scale && lookEnd.z > lookThigh.z;
 }

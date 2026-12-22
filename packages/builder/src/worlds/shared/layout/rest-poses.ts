@@ -186,8 +186,8 @@ export function sofaPose(key: SofaKey, r: RestSkeleton, place: RestPlace, v: num
       // Head down over a phone held in both hands in the lap.
       settle(.24, .02); feet(.08, .05);
       p.head = [-.4, 0, 0];
-      // The phone in the right hand, the left steadying it, both low over the lap.
-      p.hands = [{ on: "chest", offset: [.2, -.05, -.025], pole: [-.4, -1, -.6], turn: [.2, 0, .3] }, { on: "chest", offset: [.2, -.04, .045], pole: [-.4, -1, .6], turn: [.2, 0, -.3] }];
+      // The phone in the right hand, the left steadying it, clear of bulky coats over the lap.
+      p.hands = [{ on: "chest", offset: [.24, -.01, -.025], pole: [-.4, -1, -.6], turn: [.2, 0, .3] }, { on: "chest", offset: [.24, 0, .045], pole: [-.4, -1, .6], turn: [.2, 0, -.3] }];
       p.props = ["phone"];
       break;
     }
@@ -243,7 +243,7 @@ const tableOver = .26;
 export function seatSurfaces(r: RestSkeleton, place: RestPlace): SeatSurfaces {
   const seat = r.seat, top = place.kind === "table" || place.kind === "desk" ? seat + (place.top ?? tableOver) : undefined;
   return { seat, ...(place.floor !== undefined && { floor: seat - place.floor }), ...(top !== undefined && { top }),
-    ...(place.front !== undefined && { front: place.front }) };
+    ...(place.front !== undefined && { front: place.front }), ...(place.back !== undefined && { back: place.back }) };
 }
 
 /** A held pose on a plain chair (no arms), or at a table: forearms on the tabletop, eating or working. */
@@ -303,7 +303,7 @@ export function counterPose(r: RestSkeleton, v: number, top = .54, front = .26):
 
 /** A held pose in a surface train seat: upright cushioned hips, bent knees, grounded feet and varied relaxed hands. */
 export function transitPose(key: TransitKey, r: RestSkeleton, v: number, windowSide: -1 | 1 = 1): HeldPose {
-  const p = base(r), lead: 0 | 1 = v < .5 ? 0 : 1, s = side(lead), k = (v * 6.7) % 1;
+  const p = base(r), lead: 0 | 1 = v < .5 ? 0 : 1, k = (v * 6.7) % 1;
   p.root = [-.01, 0, 0];
   p.pelvis = [.03, 0, 0];
   p.chest = [.01, 0, 0];
@@ -311,25 +311,23 @@ export function transitPose(key: TransitKey, r: RestSkeleton, v: number, windowS
   p.lean = 1;
   // Tucked cleanly under the knees so feet ground on the carriage floor and clear the seat ahead.
   p.feet = [foot(r, 0, -.09 + .02 * k, 0, -.025, [0, 0, .05]), foot(r, 1, -.08 - .02 * k, 0, .025, [0, 0, -.05])];
-  const lap = (i: 0 | 1, u: number): HandGoal => ({ thigh: i, u, lift: .03, turn: [-.07, -side(i) * 1.32, -side(i) * .36] });
+  const lap = (i: 0 | 1, u: number, across = 0, lift = .008): HandGoal =>
+    ({ thigh: i, u, across, lift, turn: [-.07, -side(i) * 1.32, -side(i) * .36] });
   if (key === "phone") {
     p.head = [-.28, 0, 0];
     p.hands = [
-      { on: "chest", offset: [.18, -.06, -.025], pole: [-.35, -1, -.55], turn: [.18, 0, .28] },
-      { on: "chest", offset: [.18, -.05, .04], pole: [-.35, -1, .55], turn: [.18, 0, -.28] },
+      { on: "chest", offset: [.21, .03, -.025], pole: [-.35, -1, -.55], turn: [.18, 0, .28] },
+      { on: "chest", offset: [.21, .04, .04], pole: [-.35, -1, .55], turn: [.18, 0, -.28] },
     ];
     p.props = ["phone"];
   } else if (key === "window") {
     p.chest = [.01, 0, windowSide * .08];
     p.head = [-.04, 0, windowSide * .26];
-    p.hands = [lap(0, .54 + .05 * k), lap(1, .58 - .05 * k)];
-    p.hands[lead] = { on: "chest", offset: [.11, -.07, s * .01], pole: [-.2, -1, s * .55], turn: [-.25, 0, -s * .55] };
+    p.hands = [lap(0, .52 + .05 * k), lap(1, .56 - .05 * k)];
+    p.hands[lead] = lap(lead, .42, -side(lead) * .025, .006);
   } else if (key === "folded") {
     p.head = [-.05, 0, -windowSide * .18];
-    p.hands = [
-      { on: "chest", offset: [.14, -.07, .03], pole: [-.25, -1, -.55], turn: [-.2, 0, .5] },
-      { on: "chest", offset: [.15, -.05, -.03], pole: [-.25, -1, .55], turn: [-.2, 0, -.5] },
-    ];
+    p.hands = [lap(0, .58, .022, .004), lap(1, .55, -.022, .008)];
   } else {
     p.hands = [lap(0, .56 + .06 * k), lap(1, .60 - .06 * k)];
   }
