@@ -1,7 +1,8 @@
 // People on the screen stay who they are while the viewer walks: a full cache of close-up parts never takes them from
 // those in view, and whoever wears an authored character is drawn as it from the first frame.
-import { bodyLookResolver, CITY_UNIT } from "@noopolis/model";
-import { beforeAll, expect, it } from "vitest";
+import { createHash } from "node:crypto";
+import { CITY_UNIT } from "@noopolis/model";
+import { beforeAll, expect, it, vi } from "vitest";
 import { eyeCamera } from "../layout/index.ts";
 import { preloadBodyModels } from "./body-models.ts";
 import { cityMesh } from "./city-mesh.ts";
@@ -15,7 +16,7 @@ const metre = 1 / CITY_UNIT;
 function crowd(name: string, rows: number, from: number, apart: number, worn?: (id: string) => string | undefined) {
   const people = Array.from({ length: rows * 10 }, (_, i) => ({ id: name + i, mode: "walk", moving: true, stride: .4,
     at: [(i % 10 - 4.5) * .8 * metre, 0, -(from + Math.floor(i / 10) * apart) * metre] as [number, number, number] }));
-  const looks = Object.assign(bodyLookResolver({ id: "w", people: people.map(({ id }) => ({ id, bodyLook: "person" as const })) }), { character: worn });
+  const looks = Object.assign(() => "person" as const, worn && { character: worn });
   const walkers = trafficInstances(people, "modern", {}, undefined, looks), mesh = cityMesh();
   mesh.looks = looks;
   return (walked: number, budget: number) => robotBodyFrame(eyeCamera([0, 1.65 * metre, -walked * metre], 0, .05, 50, 1200, 800), mesh, null, walkers,
@@ -39,6 +40,21 @@ it("keeps the parts of everyone who stays on the screen, however many come into 
   }
   expect(seen).toBe(49 * 100);
   expect(made, "people whose parts were all made again").toBe(0);
+});
+
+it("gives everyone the same body whoever was seen before them", async () => {
+  const seen = async (ids: readonly string[]): Promise<Map<string, string>> => {
+    vi.resetModules();
+    await (await import("./body-models.ts")).preloadBodyModels(["people-near", "people-mid"]);
+    const { lookModel } = await import("./body-look-models.ts");
+    return new Map(ids.map((id) => {
+      const look = lookModel("person", id)!, hash = createHash("md5");
+      for (const mesh of [...look.near, ...look.close]) hash.update(new Uint8Array(new Float32Array(mesh.vertices).buffer));
+      return [id, hash.digest("hex")];
+    }));
+  };
+  const ids = Array.from({ length: 160 }, (_, i) => "order-" + i), first = await seen(ids), last = await seen(ids.toReversed());
+  expect(ids.filter((id) => first.get(id) !== last.get(id))).toEqual([]);
 });
 
 it("draws whoever wears a character as it while the crowd's parts are still being built, there and back", () => {

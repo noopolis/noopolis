@@ -191,8 +191,11 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
     const authored = name.startsWith("figure") || name === "legs-heels";
     const fitted = authored || name === shape || name === "legs" || name === "waist" || name === "untucked" || name === cut || name === "apron";
     const repaint = underwear && !authored && lingeriePaint(name, underwear.stockings);
+    // All a shared part is shaped by is in its name: else it would take the shape of whoever was seen first.
+    const worn = name === "coat" || name === "jacket" ? "/" + person.age + (person.age === "adult" ? "/" + person.presents : "")
+      : onHead && name !== "head" && person.age !== "child" ? "/" + (person.shape === "round" || person.shape === "long" ? person.shape : "even") : "";
     const mesh = weightedPart((onHead && !sitting ? level + "/" + pose + "/" : key)
-      + name + variant + (fittedLeg ? "/woman" : "") + (person.diner ? "/diner" : "") + (repaint ? "/lingerie" + underwear.stockings : "") + (name.startsWith("figure") ? outfitKey : ""), base, (sink, weights) => {
+      + name + variant + worn + (fittedLeg ? "/woman" : "") + (person.diner ? "/diner" : "") + (repaint ? "/lingerie" + underwear.stockings : "") + (name.startsWith("figure") ? outfitKey : ""), base, (sink, weights) => {
       const source = file.meshes.get(name);
       if (!source) throw new Error("Missing person mesh: " + name);
       const { indices, positions, partOf, fields } = source;
@@ -320,7 +323,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   const torso = figure ? (outfit.full ? "figure-full" : "figure") : shape;
   const parts = lying ? [part("quilt")] : [part(torso, top + untucked), figure ? part("arms-bare") : part(close && long ? "arms-long" : "arms", top),
     heels ? part("legs-heels", "/" + outfit.shoes) : part("legs", skirt ? "/bare" + (sitting ? "/" + cut : "") : trousers ? "/trousers" : "/shorts")];
-  parts.push(part("head", "/" + person.age + "/" + person.presents + "/" + person.shape + (close ? "/" + person.nose : ""), true));
+  parts.push(part("head", "/" + person.age + "/" + person.presents + "/" + person.shape + "/" + person.nose, true));
   if (!lying && person.hat !== "none") parts.push(part(person.hat, "/" + person.age, true));
   const carry: Carry = {};
   const result = { parts, carry, skin: base, headMap, portrait };
