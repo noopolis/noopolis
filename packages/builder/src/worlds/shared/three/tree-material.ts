@@ -137,8 +137,9 @@ void main(){
   float light=card ? .56 : leaf ? .39+.49*abs(ndl) : max(0.,ndl);
   sunShadowSoft=leaf ? .38 : .08;
   vec3 c=sunShadeWithN(ink,light,sunShadowAt(light),normal);
-  // By night the leaves shade each other, so little of the sky gets into a crown, and the eye sees no green in it.
-  if(darkCrowns && leaf && nightGlow>0.) c=mix(c,dot(c,vec3(.299,.587,.114))*vec3(.30,.35,.40),nightGlow);
+  // By night the leaves shade each other and their wood, so little of the sky gets into a crown, and the eye sees no
+  // green in it. Lamps still light the leaves next to them.
+  if(darkCrowns && nightGlow>0.) c=mix(c,leaf ? dot(c,vec3(.299,.587,.114))*vec3(.56,.65,.76) : c*.6,nightGlow);
   if(nightGlow>0.) c+=ink*(lampLight(lightAt(world))+responseLight(world))*nightGlow;
   fragColor=vec4(skyTint(c),1.);
 #endif
