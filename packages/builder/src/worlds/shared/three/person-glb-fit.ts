@@ -13,8 +13,8 @@ const wristBoneRe = /^(wrist|finger)/;
 interface ClothMeshData { mesh: SkinnedMesh; verts: Vector3[]; tris: [number, number, number][]; regions: Uint8Array; min: Vector3; max: Vector3 }
 interface ArmReach { ua: Vector3; lr: Vector3; len0: number; d0: Vector3; d1: Vector3; maxS: number }
 interface InteriorBounds {
-  armL?: ArmReach;
-  armR?: ArmReach;
+  armL?: ArmReach | undefined;
+  armR?: ArmReach | undefined;
   neck: Vector3;
   collarBins: Float32Array;
   trouserHemY: number;
