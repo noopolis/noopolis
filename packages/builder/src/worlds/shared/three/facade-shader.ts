@@ -9,6 +9,7 @@ import { facadeInteriorChunk } from "./facade-interior-chunks.ts";
 import { facadeMaterialChunk } from "./material-pass-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { redRoomChunk, redTrimChunk, redTubeChunk } from "./red-door-chunks.ts";
+import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
 import { masonryChunk, streetUniforms } from "./street-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
@@ -51,6 +52,7 @@ in vec3 position;
 in vec3 color;
 in vec4 facade;
 uniform mat4 projectionMatrix;
+${eyeDepthUniform}
 uniform mat4 modelMatrix;
 uniform vec3 daylightGain;
 out vec3 wall;
@@ -81,6 +83,7 @@ void main(){
   skyVertex(position);
   sunVertex(position);
   gl_Position=projectionMatrix*modelMatrix*vec4(position,1.);
+  ${eyeDepth}
 }`;
 
 // Storeys are 1.3 units, the ground floor taller. Each style sets a window's half width and its bottom and top in

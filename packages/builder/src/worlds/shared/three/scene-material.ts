@@ -93,7 +93,7 @@ export class SceneMaterials {
   };
 
   constructor(sky: SkyUniforms = {}) {
-    this.sky = { ...sky, ...this.light };
+    this.sky = { eyeDepth: { value: [1, 0, 0] }, ...sky, ...this.light };
   }
 
   cityUniforms(): SkyUniforms { return { daylightGain: this.gain, nightGlow: this.glow, ...this.sky }; } // For person-glb-light.ts.

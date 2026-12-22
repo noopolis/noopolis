@@ -8,6 +8,7 @@
 import { ancientGroundChunk, ancientUniforms } from "./ancient-ground-chunks.ts";
 import { groundDetailChunk } from "./ground-detail-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
+import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
 import { pavingChunk, streetUniforms } from "./street-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
@@ -41,7 +42,7 @@ const buildGroundVertex = (withNormals: boolean): string => `precision highp flo
 in vec3 position;
 in vec3 color;
 in float surface;${withNormals ? "\nin vec3 normal;" : ""}
-uniform mat4 projectionMatrix;
+uniform mat4 projectionMatrix; ${eyeDepthUniform}
 uniform mat4 modelMatrix;
 out vec3 albedo;
 out vec3 world;${withNormals ? "\nout vec3 vNormal;\nout float waterCoverage;" : ""}
@@ -66,7 +67,7 @@ void main(){
   world=position;${withNormals ? "\n  vNormal=normal;" : ""}
   skyVertex(position);
   sunVertex(position);
-  gl_Position=projectionMatrix*modelMatrix*vec4(position,1.);
+  gl_Position=projectionMatrix*modelMatrix*vec4(position,1.); ${eyeDepth}
 }`;
 
 export const groundVertexShader = buildGroundVertex(false);

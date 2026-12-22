@@ -3,6 +3,7 @@
 import { DoubleSide, GLSL3, NoBlending, RawShaderMaterial, type BufferGeometry, type Material, type Texture, type WebGLRenderer } from "three";
 import { anchorLod } from "./lod-mask.ts";
 import { lightChunk } from "./light-chunks.ts";
+import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk, treePointShader } from "./shader-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
 import { trackTreeLoad } from "./tree-assets.ts";
@@ -22,6 +23,7 @@ in vec4 itemPaletteA;
 in vec4 itemPaletteB;
 in vec4 itemIdle;
 uniform mat4 projectionMatrix;
+${eyeDepthUniform}
 uniform vec2 viewAway;
 uniform float viewTilt;
 uniform vec3 sunDir;
@@ -76,6 +78,7 @@ void main(){
 #else
   skyVertex(world);
   gl_Position=projectionMatrix*vec4(world,1.);
+  ${eyeDepth}
 #endif
 }`;
 

@@ -5,7 +5,8 @@ import {
   InterleavedBufferAttribute, LessEqualDepth, Mesh, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial,
   SrcAlphaFactor, Uint16BufferAttribute, Float32BufferAttribute,
 } from "three";
-import type { AxisView } from "./axis-camera.ts";
+import type { AxisCamera, AxisView } from "./axis-camera.ts";
+import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import type { Occlusion } from "./occlusion.ts";
 import type { DotDraw, SceneLighting } from "./scene-frame.ts";
 import { DOT_INSTANCE_FLOATS, PEDESTRIAN_SHAPE_OFFSET } from "../layout/index.ts";
@@ -15,6 +16,7 @@ attribute vec4 dotPosSize;
 attribute vec4 dotColorAlpha;
 attribute vec2 dotShapeRing;
 uniform mat4 projectionMatrix;
+${eyeDepthUniform}
 uniform vec2 viewportCss;
 uniform vec3 viewFront;
 varying vec2 vLocalPx;
@@ -28,6 +30,7 @@ void main(){
   vec4 clip=projectionMatrix*vec4(dotPosSize.xyz+viewFront*0.04,1.0);
   vec2 ndc=corner*pad*2.0/max(viewportCss,vec2(1.0));
   gl_Position=clip.w>0.0?vec4(clip.xy+ndc*clip.w,clip.z,clip.w):vec4(2.0,2.0,2.0,1.0);
+  ${eyeDepth}
   vLocalPx=corner*pad;
   vRadiusPx=r;
   vColor=dotColorAlpha.rgb;
@@ -108,7 +111,7 @@ export class DotDraws {
   private readonly material: RawShaderMaterial;
   private readonly mesh: Mesh;
 
-  constructor() {
+  constructor(eyeDepth: AxisCamera["eyeDepth"] = { value: [1, 0, 0] }) {
     this.capacity = INITIAL_CAPACITY;
     this.stream = makeStream(this.capacity);
     this.geometry = makeGeometry(this.stream);
@@ -117,6 +120,7 @@ export class DotDraws {
       vertexShader: dotVertexShader,
       fragmentShader: dotFragmentShader,
       uniforms: {
+        eyeDepth,
         viewportCss: { value: [1, 1] },
         viewFront: { value: [0, 0, 1] },
         daylightGain: { value: [1, 1, 1] },
