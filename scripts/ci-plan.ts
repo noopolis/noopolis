@@ -1,6 +1,6 @@
 // CLI entrypoint and targeted Vitest runner for PR CI planning.
 import { execFileSync, spawnSync } from "node:child_process";
-import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,7 +14,16 @@ import {
   type GitChange,
 } from "./ci-plan-core.ts";
 
-export { isDocsOnlyPr, parseNameStatusZ, planCi, type CiPlanMode, type CiPlanResult, type GitChange } from "./ci-plan-core.ts";
+export {
+  isBroadConfigPath,
+  isDocsOnlyPr,
+  parseNameStatusZ,
+  planCi,
+  type CiPlanMode,
+  type CiPlanResult,
+  type GitChange,
+  type ScopedImpact,
+} from "./ci-plan-core.ts";
 
 export interface VitestJsonReport {
   readonly success?: boolean;
@@ -27,6 +36,26 @@ export interface VitestJsonReport {
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const vitestBin = path.join(repoRoot, "node_modules/.bin/vitest");
+const eslintBin = path.join(repoRoot, "node_modules/.bin/eslint");
+
+export function runTargetedEslint(lintAll: boolean, files: readonly string[], cwd = repoRoot): void {
+  const baseArgs = ["--flag", "unstable_native_nodejs_ts_config", "--max-warnings", "0"];
+  if (lintAll) {
+    const run = spawnSync(eslintBin, [...baseArgs, "."], { cwd, stdio: "inherit" });
+    if (run.error) throw run.error;
+    if (run.status !== 0) throw new Error(`ESLint exited with status ${run.status ?? 1}`);
+    return;
+  }
+  const existing: string[] = [];
+  for (const file of files) {
+    if (!isSafeRelativeTestPath(file)) throw new Error(`Unsafe lint path: ${file}`);
+    if (existsSync(path.join(cwd, file))) existing.push(file);
+  }
+  if (existing.length === 0) return;
+  const run = spawnSync(eslintBin, [...baseArgs, "--no-warn-ignored", "--", ...existing], { cwd, stdio: "inherit" });
+  if (run.error) throw run.error;
+  if (run.status !== 0) throw new Error(`ESLint exited with status ${run.status ?? 1}`);
+}
 
 export function verifyVitestJsonReport(
   report: VitestJsonReport,
@@ -155,6 +184,9 @@ function emitStepSummary(result: CiPlanResult, eventName: string, changedCount: 
     `| Needs FFmpeg | \`${result.needsFfmpeg}\` |`,
     `| Needs Builder build | \`${result.needsBuilderBuild}\` |`,
     `| Needs CLI build | \`${result.needsCliBuild}\` |`,
+    `| Needs Website build | \`${result.needsWebsiteBuild}\` |`,
+    `| Needs dependency rules | \`${result.needsDepCheck}\` |`,
+    `| ESLint scope | \`${result.lintAll ? "all" : `${result.lintFiles.length} file(s)`}\` |`,
     ...(result.note ? ["", result.note] : []),
     "",
   ];
@@ -165,12 +197,14 @@ function parseCliFlags(argv: readonly string[]): {
   preplan: boolean;
   githubOutput: boolean;
   runTargeted: boolean;
+  runLint: boolean;
   base: string | undefined;
   head: string | undefined;
 } {
   let preplan = false;
   let githubOutput = false;
   let runTargeted = false;
+  let runLint = false;
   let base: string | undefined;
   let head: string | undefined;
   for (let i = 0; i < argv.length; i += 1) {
@@ -178,15 +212,25 @@ function parseCliFlags(argv: readonly string[]): {
     if (arg === "--preplan") preplan = true;
     else if (arg === "--github-output") githubOutput = true;
     else if (arg === "--run-targeted") runTargeted = true;
+    else if (arg === "--run-lint") runLint = true;
     else if (arg === "--base" && argv[i + 1]) { base = argv[++i]; }
     else if (arg === "--head" && argv[i + 1]) { head = argv[++i]; }
     else throw new Error(`Unknown argument: ${arg ?? ""}`);
   }
-  return { preplan, githubOutput, runTargeted, base, head };
+  return { preplan, githubOutput, runTargeted, runLint, base, head };
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const flags = parseCliFlags(process.argv.slice(2));
+  if (flags.runLint) {
+    const lintAll = process.env.LINT_ALL === "true";
+    const filesPath = process.env.LINT_FILES_PATH;
+    const files = !lintAll && filesPath
+      ? readFileSync(filesPath, "utf8").split("\n").map((s) => s.trim()).filter(Boolean)
+      : [];
+    runTargetedEslint(lintAll, files);
+    return;
+  }
   if (flags.runTargeted) {
     const config = process.env.TARGETED_CONFIG;
     const filesPath = process.env.FILES_PATH;
@@ -212,19 +256,26 @@ function main(): void {
     return;
   }
 
-  const hasDiff = eventName === "pull_request" && diffReliable && changes.length > 0;
+  const fastTests = listVitestFiles("vitest.fast.config.ts");
+  const fullTests = listVitestFiles("vitest.config.ts");
+  // Loaded dynamically after --preplan so preplan still needs only Node and Git.
+  const { buildRepoImpactResolver } = await import("./ci-impact.ts");
   const result = planCi({
     eventName,
     diffReliable,
     changes,
-    fastTests: hasDiff ? listVitestFiles("vitest.fast.config.ts") : new Set<string>(),
-    fullTests: hasDiff ? listVitestFiles("vitest.config.ts") : new Set<string>(),
+    fastTests,
+    fullTests,
     readSource: (rel) => readFileSync(path.join(repoRoot, rel), "utf8"),
+    resolveImpact: buildRepoImpactResolver(repoRoot, fastTests, fullTests),
   });
 
   if (flags.githubOutput) {
-    const filesPath = process.env.CI_TARGETED_FILES_PATH || path.join(process.env.RUNNER_TEMP || "/tmp", "ci-targeted-files.txt");
+    const tempDir = process.env.RUNNER_TEMP || "/tmp";
+    const filesPath = process.env.CI_TARGETED_FILES_PATH || path.join(tempDir, "ci-targeted-files.txt");
+    const lintFilesPath = process.env.CI_LINT_FILES_PATH || path.join(tempDir, "ci-lint-files.txt");
     writeFileSync(filesPath, result.files.length ? `${result.files.join("\n")}\n` : "", "utf8");
+    writeFileSync(lintFilesPath, result.lintFiles.length ? `${result.lintFiles.join("\n")}\n` : "", "utf8");
     emitGithubOutputs({
       mode: result.mode,
       reason: result.reason,
@@ -232,6 +283,11 @@ function main(): void {
       needs_ffmpeg: String(result.needsFfmpeg),
       needs_builder_build: String(result.needsBuilderBuild),
       needs_cli_build: String(result.needsCliBuild),
+      needs_website_build: String(result.needsWebsiteBuild),
+      needs_dep_check: String(result.needsDepCheck),
+      lint_all: String(result.lintAll),
+      lint_files_path: lintFilesPath,
+      lint_file_count: String(result.lintFiles.length),
       files_path: filesPath,
       file_count: String(result.files.length),
     });
@@ -241,5 +297,8 @@ function main(): void {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main();
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
 }

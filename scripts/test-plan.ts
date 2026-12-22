@@ -1,5 +1,6 @@
 import path from "node:path";
 import ts from "typescript";
+import { affectedScenarios } from "./city-scenarios.ts";
 
 const builder = "packages/builder/";
 const src = builder + "src/";
@@ -27,6 +28,10 @@ export const smoke: [RegExp, string][] = [
   [/^packages\/model\//, "packages/model/src/export/project-export.test.ts"],
   [/^packages\/noopolis\//, "packages/noopolis/scripts/cli-graph.test.ts"],
   [/^packages\/builder\/styles\//, builder + "styles/stylesheets.test.ts"],
+  [/\/world-link(?:-seek)?(?:\.test)?\.ts$/, live + "live-seek-rules.test.ts"],
+  [/\/whatif-branch\.test\.ts$/, src + "simulation/scenarios/whatif-plan.test.ts"],
+  [/\/branch-arm-passing\.test\.ts$/, live + "branch-passing.test.ts"],
+  [/\/branch-(?:arm-(?:fork|sales)|live-money)(?:\.test)?\.ts$/, live + "branch-sales.test.ts"],
   [/live-wasm|browser-engine-payload|session-compile/, src + "simulation/scenarios/live-wasm-smoke.test.ts"],
   [/library-reading|workbench\/library\//, src + "workbench/library/library.test.ts"],
   [/city-tour/, worlds + "engines/street/view/city-tour-shots.test.ts"],
@@ -54,8 +59,11 @@ const stem = (file: string) => file.replace(/(?:-browser)?(?:\.test)?\.[jt]sx?$/
 export function testPlan(changes: string[], tests: TestFile[]) {
   const bySource = new Map<string, Set<string>>();
   const fast = new Set<string>(), mixed = new Set<string>();
+  const scenarios = new Set(affectedScenarios(changes));
+  const selected = new Set<string>(), deferred = new Set<string>();
   for (const { file, source, fast: quick } of tests) {
     if (quick) fast.add(file);
+    else if (scenarios.has(file)) deferred.add(file);
     if (quick && (file.startsWith("packages/") || file.startsWith("website/")) && /NOOPOLIS_PLAYWRIGHT|launchChrome/.test(source)) mixed.add(file);
     const add = (key: string) => {
       if (!bySource.has(key)) bySource.set(key, new Set());
@@ -66,7 +74,6 @@ export function testPlan(changes: string[], tests: TestFile[]) {
       if (fileName.startsWith(".")) add(stem(path.join(path.dirname(file), fileName)));
   }
 
-  const selected = new Set<string>(), deferred = new Set<string>();
   const fallback = new Map<string, string>(), uncovered: string[] = [];
   for (const file of changes) {
     const matches = bySource.get(stem(file)) ?? [];

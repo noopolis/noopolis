@@ -1,12 +1,11 @@
 import { configDefaults, defineConfig, type TestProjectInlineConfiguration } from "vitest/config";
+import { cityScenarios } from "./scripts/city-scenarios.ts";
 import { project } from "./vitest.shared.ts";
 
-// The fast tier pull requests and main run: every unit test that starts no browser and boots no whole city, in about
-// a minute. The nightly run (full.yml) runs functional browser tests and golden renders; dedicated performance
-// benchmarks are opt-in only (NOOPOLIS_BENCHMARKS=1) and never run by default.
-// A file that took over 10 s in a fast run, or 5 s in a full run, or that needs a build, is listed here
-// and runs only nightly; so do the builder's serial tests (`serialTests`) and every `-browser` test.
+// Fast shards omit browser, serial and expensive scenario tests. Full verify runs
+// them nightly. CI also targets edited Node suites and affected city scenarios.
 export const nightlyOnly = [
+  ...cityScenarios,
   "packages/builder/src/worlds/engines/street/view/city-moments-session.test.ts",
   "packages/builder/scripts/city-verify.test.ts",
   "packages/builder/src/worlds/engines/street/three/landmark-walls-cities.test.ts",

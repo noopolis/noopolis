@@ -7,7 +7,15 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { test } from "vitest";
 import { LANDING_SHOTS } from "./landing-shots.ts";
-import { analyzeTrafficTrace, needsTrafficTrace } from "./landing-media-verify.ts";
+import {
+  analyzeTrafficTrace,
+  checkPictureSequence,
+  checkPosterMedia,
+  checkVideoEncoding,
+  checkVideoPairParity,
+  decodeGrayFrames,
+  needsTrafficTrace,
+} from "./landing-media-verify.ts";
 import type { TrafficFrame } from "./landing-traffic-capture.ts";
 
 const exec = promisify(execFile);
@@ -24,6 +32,34 @@ async function runChecker(args: readonly string[]): Promise<{ exit: number; stdo
     return { exit: typeof err.code === "number" ? err.code : 1, stdout: err.stdout ?? "", stderr: err.stderr ?? "" };
   }
 }
+
+test("every landing clip used on the website passes encoding, picture, pair parity and poster checks", { timeout: 60000 }, async () => {
+  const failures: string[] = [];
+  const check = (ok: boolean, source: string, reason: string): void => {
+    if (!ok) failures.push(`${source}: ${reason}`);
+  };
+  for (const shot of LANDING_SHOTS) {
+    const file = (ext: string) => path.join(goodMedia, `${shot.id}.${ext}`);
+    const expectedFrames = Math.round(shot.durationSec * shot.fps);
+    await Promise.all([
+      checkVideoEncoding(file("webm"), shot, check),
+      checkVideoEncoding(file("mp4"), shot, check),
+    ]);
+    const [webmFrames, mp4Frames] = await Promise.all([
+      decodeGrayFrames(file("webm"), expectedFrames),
+      decodeGrayFrames(file("mp4"), expectedFrames),
+    ]);
+    checkPictureSequence(webmFrames, shot, check);
+    checkVideoPairParity(webmFrames, mp4Frames, shot.id, check);
+    const frame0 = webmFrames[0];
+    assert.ok(frame0, `${shot.id}: decoded zero frames from webm clip`);
+    await Promise.all([
+      checkPosterMedia(file("avif"), "avif", frame0, check),
+      checkPosterMedia(file("webp"), "webp", frame0, check),
+    ]);
+  }
+  assert.deepEqual(failures, [], `Landing media failures:\n${failures.join("\n")}`);
+});
 
 test("check-landing-media passes good current flyover footage and rejects mismatched clips and corrupt posters", { timeout: 30000 }, async (t) => {
   const scratch = await mkdtemp(path.join(os.tmpdir(), "noopolis-check-media-"));
