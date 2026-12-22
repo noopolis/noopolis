@@ -141,6 +141,12 @@ test("a hall of studios opens over many short slices, and draws the cut built at
   assert.ok(slices > 10, "the NDSM-loods ground floor takes " + slices + " slices");
   const ready = need(sliced(hall, 0, 1, 0), "the sliced cut"), once = need(cutawayBuilder(scene.mesh)(hall, 0, 1, 0), "the cut at once");
   assert.ok(ready.mesh.deriveVertices(0), "its buffers are derived before it is drawn");
+  // Software rendering draws a frame in seconds, so a floor may not need that many frames there.
+  clock = 0;
+  let softwareSlices = 1;
+  const software = cutawayBuilder(scene.mesh, () => (clock += 4), true);
+  while (!software.ready(hall, [0], 0)) softwareSlices++;
+  assert.ok(softwareSlices * 10 < slices, "software rendering takes " + softwareSlices + " slices instead of " + slices);
   const digest = (mesh: CityMesh): string => createHash("sha1").update(new Float64Array(mesh.vertices)).digest("hex");
   assert.equal(digest(ready.mesh), digest(once.mesh));
 });
