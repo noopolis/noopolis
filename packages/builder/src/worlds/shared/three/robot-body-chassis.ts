@@ -85,7 +85,21 @@ function reachingArm(mesh: MeshSink, z: number, riding: boolean): void {
   ], alloy, 8, .79);
 }
 
-export function drawChassis(mesh: MeshSink, kind: Chassis, posture: Posture): void {
+function lapArm(mesh: MeshSink, z: number): void {
+  const gripZ = Math.sign(z) * .175;
+  shell(mesh, "y", [
+    [.018, .515, z * .95, .046, .044], [.010, .615, z * .98, .052, .048], [-.010, .690, z, .056, .052],
+  ], joint, 8, .84);
+  shell(mesh, "x", [
+    [.015, .515, z * .95, .050, .050], [.095, .462, z * .82, .062, .058], [.175, .435, gripZ, .048, .044],
+  ], enamel, 8, .8);
+  shoulder(mesh, z);
+  shell(mesh, "x", [
+    [.165, .435, gripZ, .042, .040], [.215, .426, gripZ, .054, .044], [.248, .422, gripZ, .036, .026],
+  ], alloy, 8, .79);
+}
+
+export function drawChassis(mesh: MeshSink, kind: Chassis, posture: Posture, relaxed = false): void {
   const armoured = kind === "armoured";
   const trim = kind === "scout" ? .84 : armoured ? 1.13 : 1;
   const seated = posture === "seated" || posture === "riding";
@@ -94,6 +108,7 @@ export function drawChassis(mesh: MeshSink, kind: Chassis, posture: Posture): vo
     if (seated) seatedLeg(mesh, legZ);
     else standingLeg(mesh, legZ);
     if (posture === "standing") restingArm(mesh, armZ);
+    else if (posture === "seated" && relaxed) lapArm(mesh, armZ);
     else reachingArm(mesh, armZ, posture === "riding");
     if (armoured) shell(mesh, "y", [
       [-.014, .681, armZ, .098, .090], [-.014, .697, armZ, .103, .094],

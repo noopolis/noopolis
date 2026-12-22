@@ -81,6 +81,27 @@ it("keeps inset window glass, a clear vestibule, seals, step and all eight rail 
   expect(new Set(wheels.map(w => w.mesh)).size).toBe(1);
 });
 
+it("gives the driver's cab translucent glazing, visible interior and smooth reflection roughness", () => {
+  const open = vehicleAsset(part, true)!;
+  const cabWindscreen = points(open.glass!).filter(p => p.x > 8.2 && Math.abs(p.z) < 1.3);
+  expect(cabWindscreen.length).toBeGreaterThan(20);
+  const cabSideGlass = points(open.glass!).filter(p => p.x > 7.4 && p.x < 8.4 && Math.abs(p.z) > 1.44);
+  expect(cabSideGlass.length).toBeGreaterThanOrEqual(8);
+  const cabInterior = points(open.body).filter(p => p.x > 7.45 && p.x < 8.95 && p.y > 1.5 && p.y < 3.4 && Math.abs(p.z) < 1.35);
+  expect(cabInterior.length).toBeGreaterThan(30);
+  const glassSurf = open.glass!.surfaceData!;
+  for (let i = 0; i < glassSurf.length; i += 4) {
+    expect(glassSurf[i + 2]!).toBeGreaterThanOrEqual(0.32);
+  }
+  const bodySurf = open.body.surfaceData!;
+  const bodyPts = points(open.body);
+  for (let i = 0; i < bodyPts.length; i++) {
+    if (bodyPts[i]!.x > 7.4 && bodyPts[i]!.y > 1.4 && bodyPts[i]!.b >= 0) {
+      expect(bodySurf[i * 4 + 2]!).toBeGreaterThanOrEqual(0.30);
+    }
+  }
+});
+
 it("stays within the original eight-car triangle counts including glass, live type and wheels", () => {
   const triangles = (mesh?: CityMesh) => (mesh?.triangleIndices?.length ?? 0)/3;
   for (const near of [true,false]) {

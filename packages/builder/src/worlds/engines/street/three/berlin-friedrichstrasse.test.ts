@@ -8,6 +8,7 @@ import { PLATFORM_OVER_TRACK, VIADUCT_TRACK_Y } from "../layout/city-map-levels.
 import { pointInRing, projectOnSegment } from "../layout/city-map-plane.ts";
 import { BackdropSink, type Point3 } from "./city-backdrop-sink.ts";
 import { columns, stationFrame } from "./berlin-friedrichstrasse.ts";
+import { berlinPlatformPropInstances } from "./berlin-platform-props.ts";
 import { stationHall } from "./berlin-station-hall.ts";
 import { streetDetailCeiling } from "./city-backdrop.ts";
 import { cityDetail } from "./city-detail.ts";
@@ -92,12 +93,12 @@ describe("Friedrichstraße Stadtbahn", () => {
     };
     const { flats, ground } = detail.build(...owner);
     assert.ok(!vertices(flats).some(([x, h, z]) => h >= y && h < y + 0.01 && corridor(x, z)), "flat lid on the lit floor");
-    let lids = 0;
+    let rims = 0;
     for (let i = 0; i < ground!.length; i += 7) {
       const [x, h, z, r] = ground!.subarray(i, i + 4);
-      if (h! >= y && corridor(x!, z!) && Math.abs(r! - 0x59 / 255) < 0.002 && Math.floor(ground![i + 6]!) === Surface.stationSlabs) lids++;
+      if (h! >= y && corridor(x!, z!) && Math.abs(r! - 0x88 / 255) < 0.002 && Math.floor(ground![i + 6]!) === Surface.stationSlabs) rims++;
     }
-    assert.ok(lids >= 6, `expected lit hatch lids, got ${lids}`);
+    assert.ok(rims >= 6, `expected lit flush hatch frames on GroundSink, got ${rims}`);
   });
 
   it("spans both station roofs above the train envelope, with a clear boarding lane", () => {
@@ -121,7 +122,7 @@ describe("Friedrichstraße Stadtbahn", () => {
     for (const [x, h, z] of vertices(sink.result())) {
       const [u, v] = stationFrame([x, z]);
       const aboveCentre = (h - VIADUCT_TRACK_Y) * CITY_UNIT - 5.5;
-      if (Math.abs(u + 12) < 0.082 || Math.abs(u + 12) > 0.095 || Math.abs(v - mid) > 0.25 || aboveCentre < 0.11 || aboveCentre > 0.16) continue;
+      if (Math.abs(u + 12) < 0.082 || Math.abs(u + 12) > 0.095 || Math.abs(v - mid) > 0.25 || aboveCentre < 0.08 || aboveCentre > 0.125) continue;
       const side = Math.sign(u + 12);
       assert.ok(side * (v - mid) > 0, "mirrored platform number");
       sides.add(side);
@@ -236,6 +237,34 @@ describe("Friedrichstraße Stadtbahn", () => {
     assert.ok(litDial >= 36, `expected backlit opal dial vertices, got ${litDial}`);
     assert.ok(redHand >= 6, `expected red second hand vertices, got ${redHand}`);
     assert.ok(board >= 12, `expected suspended departure indicator below clock, got ${board}`);
+  });
+
+  it("furnishes the Friedrichstrasse platform spine with benches, bins, signs, vitrines and evening lamps", () => {
+    const raw = detail.build(...owner).flats;
+    let spineLow = 0, spineSigns = 0, eveningCenterLamps = 0;
+    for (let i = 0; i < raw.length; i += 6) {
+      const [u, v] = stationFrame([raw[i]!, raw[i + 2]!]);
+      const hm = (raw[i + 1]! - VIADUCT_TRACK_Y) * CITY_UNIT;
+      const b = raw[i + 5]!;
+      if (u > -42 && u < 42 && v > 5.5 && v < 8.5) {
+        if (hm > 0.8 && hm < 2.2) spineLow++;
+        if (hm > 2.6 && hm < 4.9 && b < -1) spineSigns++;
+        if (hm > 8.6 && hm < 8.9 && b < -1 && b > -2.5) eveningCenterLamps++;
+      }
+    }
+    assert.ok(spineLow >= 80, `expected platform spine stair guards and glass screens, got ${spineLow}`);
+    assert.ok(spineSigns >= 12, `expected backlit overhead exit signs, got ${spineSigns}`);
+    assert.ok(eveningCenterLamps >= 12, `expected center-spine evening lamps, got ${eveningCenterLamps}`);
+    const props = berlinPlatformPropInstances(platform);
+    assert.ok(props.filter((p) => p.id.includes("bench")).length >= 4, "expected sculpted wire-mesh benches");
+    assert.ok(props.filter((p) => p.id.includes("bin")).length >= 4, "expected sculpted curved-lid bins");
+    assert.ok(props.filter((p) => p.id.includes("vitrine")).length >= 2, "expected sculpted Information cases");
+    assert.ok(props.filter((p) => p.id.includes("berlin-ad-")).length >= 2, "expected perforated-post ad boards");
+    assert.ok(props.filter((p) => p.id.includes("berlin-track")).length >= 4, "expected stair-side track 5/6 signs");
+    for (const p of props) {
+      assert.ok((p.mesh?.radius ?? 0) > 0.5, `missing culling radius on ${p.id}`);
+      assert.ok((p.mesh?.vertices.length ?? 0) > 200, `expected sculpted mesh on ${p.id}`);
+    }
   });
 
   it("provides mooring hardware and a railing on the station's Spree bank", () => {

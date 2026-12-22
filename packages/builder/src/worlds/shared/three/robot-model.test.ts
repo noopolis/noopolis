@@ -72,3 +72,14 @@ test("both machine levels keep the seat, pillow, grips and carrying hand in the 
     assert.ok(carrying[5]?.faces.length);
   }
 });
+
+test("relaxed bench-seated robots rest hands over thighs instead of holding empty arms straight ahead", async () => {
+  await preloadBodyModels(files);
+  const hardware = robotHardware("maya");
+  const desk = detailedRobotParts(hardware, "seated", undefined, false, undefined, true, undefined, false)[0]!;
+  const relaxed = detailedRobotParts(hardware, "seated", undefined, false, undefined, true, undefined, true)[0]!;
+  const deskArmReach = Math.max(...points(desk).filter(([, y]) => y! > 0.55 && y! < 0.85).map(([x]) => x!));
+  const relaxedArmReach = Math.max(...points(relaxed).filter(([, y]) => y! > 0.55 && y! < 0.85).map(([x]) => x!));
+  assert.ok(deskArmReach > 0.40, `expected desk seated arms ahead (${deskArmReach.toFixed(3)})`);
+  assert.ok(relaxedArmReach < 0.28, `expected relaxed seated arms down over thighs, got ${relaxedArmReach.toFixed(3)}`);
+});

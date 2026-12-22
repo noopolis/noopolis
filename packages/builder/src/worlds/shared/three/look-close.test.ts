@@ -126,6 +126,25 @@ test("a crowd coming close builds its new parts a few a frame, drawing the rest 
   assert.equal(faced(frame.traffic ?? []), portraitLimit);
 });
 
+test("never draws a box fallback (mid) body for people near the camera even when the per-frame build budget is 0", () => {
+  const poses = Array.from({ length: 12 }, (_, i) => ({
+    id: "near-no-box-" + i, mode: "walk", at: [i * 0.05, 0, 0] as [number, number, number], moving: false, stride: 0,
+  }));
+  const walkers = trafficInstances(poses, "modern", {}, undefined,
+    bodyLookResolver({ id: "w", people: poses.map((p) => ({ id: p.id, bodyLook: "person" as const })) }));
+  const scale = (portraitHeight * 1.4) / (1.2 * (walkers[0]?.scale ?? 1));
+  const camera: Pick<SceneCamera, "scale" | "project" | "down" | "w" | "h"> = {
+    w: 4000, h: 4000, scale, down: [0, -1, 0],
+    project: ([x = 0, y = 0, z = 0]) => ({ x: 2000 + x * scale, y: 2000 - y * scale, depth: z }),
+  };
+  const midMeshes = new Set(walkers.map((w) => w.mesh));
+  const first = robotBodyFrame(camera, cityMesh(), null, walkers, Infinity, null, undefined, 0);
+  const drawn = first.traffic ?? [];
+  assert.ok(drawn.length >= walkers.length, "expected near-camera people to be drawn");
+  const boxBodies = drawn.filter((part) => midMeshes.has(part.mesh));
+  assert.equal(boxBodies.length, 0, `expected 0 box (mid) bodies near camera, got ${boxBodies.length}`);
+});
+
 test("close-up parts are let go once many people have been seen close, and built again when seen again", () => {
   const close = (id: string) => lookModel("person", id)!.close;
   const first = close("memo-first");

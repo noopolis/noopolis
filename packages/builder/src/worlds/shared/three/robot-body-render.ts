@@ -238,7 +238,8 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt:
   }
   const ink = body.ink ?? item.ink ?? [], motion = idle && tick !== undefined && Number.isFinite(tick) ? robotBodyMotion(id, body.posture, tick, body.activity) : null;
   const gaze = motion?.headYaw ? [Math.cos(heading + motion.headYaw), Math.sin(heading + motion.headYaw)] : turn;
-  return detailedRobotParts(body.hardware, body.posture, outfits?.get(id), Boolean(body.guide), dress, !!face, body.sit?.bend).map((mesh, i): BodyPart =>
+  const relaxed = body.posture === "seated" && (body.rest?.kind === "transit" || body.rest?.kind === "sofa");
+  return detailedRobotParts(body.hardware, body.posture, outfits?.get(id), Boolean(body.guide), dress, !!face, body.sit?.bend, relaxed).map((mesh, i): BodyPart =>
     ({ mesh, id, at, scale, turn: i && i < 5 ? gaze : turn, step, ink, ...(item.roomLight ? { roomLight: item.roomLight } : {}), deformation: motion?.deformation }));
 }
 
@@ -324,14 +325,14 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
   const acts: BodyFrame<L>["acts"] = new Map();
   for (const candidate of candidates) {
     const { item, body, layer, rider } = candidate;
-    const build = (shown: FaceExpression | undefined): BodyPart[] | undefined => readyBodyGeometry(() => withinBuildBudget(frameBudget, () =>
-      bodyParts(candidate, tick, idleAt, mesh.outfits, mesh.looks, dressOf(candidate, worn), shown, acting)));
-    // A close body whose parts are not built yet shows its near model meanwhile, or its plain figure.
+    const raw = (shown?: FaceExpression): BodyPart[] => bodyParts(candidate, tick, idleAt, mesh.outfits, mesh.looks, dressOf(candidate, worn), shown, acting);
+    const build = (shown?: FaceExpression): BodyPart[] | undefined => readyBodyGeometry(() => withinBuildBudget(frameBudget, () => raw(shown)));
+    // A close body whose parts are not built yet shows its near model meanwhile, never its box fallback.
     const shown = close.has(candidate) ? face?.(candidate.id) ?? "neutral" : undefined;
     let parts = build(shown);
     if (!parts) {
       pending = true;
-      if (shown) parts = build(undefined);
+      parts = (shown ? build() : undefined) ?? (candidate.pixels >= closeHeight && body.look?.look === "person" ? raw() : undefined);
       if (!parts) continue;
     }
     idleVisible ||= candidate.idle;
