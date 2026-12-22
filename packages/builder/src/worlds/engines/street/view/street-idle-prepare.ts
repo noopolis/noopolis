@@ -1,5 +1,6 @@
 // Idle-slice scheduler that prepares street building floors and weather surfaces before the first live frame.
 import { frameWork } from "../../../core/index.ts";
+import { isSoftwareWebGl } from "../../../shared/three/index.ts";
 
 export interface IdlePreparer {
   whenPrepared(waitForRealMap: boolean): Promise<void> | null;
@@ -15,8 +16,9 @@ export function createIdlePreparer(steps: Generator<Promise<unknown> | void, voi
     if (hurry) timer = setTimeout(() => { timer = undefined; prepare(); });
     else idle = requestIdleCallback(prepare, waitIdle);
   };
-  const prepare = (deadline?: IdleDeadline): void => frameWork(hurry ? "firstFrame" : "prepare", ms => {
+  const prepare = (deadline?: IdleDeadline): void => frameWork(hurry ? "firstFrame" : "prepare", raw => {
     idle = undefined;
+    const ms = hurry && isSoftwareWebGl() ? Math.max(raw, 250) : raw;
     if (!ms) { schedule(); return; }
     const started = performance.now();
     let last = 0, now = started;

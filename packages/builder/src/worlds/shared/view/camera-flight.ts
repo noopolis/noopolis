@@ -1,6 +1,6 @@
 import { effectiveCameraTransition, prefersReducedMotion } from "../../core/index.ts";
 import {
-  cutVeil, easeInOutCubic, easeSmooth, flyZoom, planCameraTransition, type TransitionPlan,
+  CUT_SWAP_T, cutVeil, easeInOutCubic, easeSmooth, flyZoom, planCameraTransition, type TransitionPlan,
 } from "../layout/index.ts";
 import type { SceneCamera } from "../layout/index.ts";
 
@@ -133,14 +133,16 @@ export function cameraFlight(signal: AbortSignal, host?: HTMLElement): CameraFli
       let swapped = false;
       function tickCut(now: number): void {
         const raw = Math.max(0, (now - began) / plan.durationMs);
-        if (raw >= 1) return finish();
-        const { opacity, swapped: shouldSwap } = cutVeil(raw);
+        if (raw >= 1 && swapped) return finish();
+        // A slow frame still passes through the veil peak so the camera swaps behind the curtain instead of hard-cutting.
+        const progress = raw >= 1 ? CUT_SWAP_T : raw;
+        const { opacity, swapped: shouldSwap } = cutVeil(progress);
         if (curtain) {
           curtain.hidden = false;
           curtain.style.opacity = opacity.toFixed(3);
         }
         if (host) {
-          host.dataset["cameraTransitionProgress"] = raw.toFixed(2);
+          host.dataset["cameraTransitionProgress"] = progress.toFixed(2);
           host.dataset["cameraTransitionFade"] = opacity.toFixed(2);
         }
         if (shouldSwap && !swapped) {

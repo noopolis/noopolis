@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { test } from "vitest";
 import { unzipSync } from "fflate";
 import { parse } from "yaml";
@@ -7,6 +6,7 @@ import { metropolisGrid } from "../cities/index.ts";
 import { emptyWorkspace, type Society } from "@noopolis/model";
 import { launchChrome } from "../../../scripts/chrome-driver.ts";
 import { openWithWorkspace, technicalDetails } from "../../../scripts/workspace-driver.ts";
+import { downloadProjectZip } from "../../../scripts/session-download-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 test("the offline city editor saves daylight and weather independently and downloads the edited world", {
@@ -51,9 +51,7 @@ test("the offline city editor saves daylight and weather independently and downl
   assert.equal(await field("Weather").inputValue(), "weighted");
   assert.equal(await page.getByLabel("Chance of rain per forecast (%)").inputValue(), "88");
   await button("Close session panel").click();
-  const incoming = page.waitForEvent("download");
-  await button("Export").click();
-  const files = unzipSync(await readFile(await (await incoming).path()));
+  const files = unzipSync(await downloadProjectZip(page));
   const text = (name: string) => new TextDecoder().decode(files[name]);
   const settings = JSON.parse(text("live-session.json")), world = parse(text(settings.world));
   assert.equal(settings.ticks, 17280);

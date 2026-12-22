@@ -209,6 +209,7 @@ describe.skipIf(!driver)("city titles highlight their own physical neighborhood 
       await clear();
       assert.ok((await changedEdges(page, baseline, await snapshot(), a)).every(hits => hits === 0));
       if (variant === "town") {
+        await pane.locator(".map-dock").hover();
         const plan = pane.getByRole("button", { name: "Street plan", exact: true });
         await plan.click();
         await clear(); // The plan toggle floats over the render; its hover tint is not a street edge.
@@ -220,6 +221,7 @@ describe.skipIf(!driver)("city titles highlight their own physical neighborhood 
         await saveEvidence(page, "town-plan");
         await clear();
         assert.ok((await changedEdges(page, normalPlan, await snapshot(), planEdges)).every(hits => hits === 0));
+        await pane.locator(".map-dock").hover();
         await plan.click();
         await space.focus();
         for (let i = 0; i < 20 && !await label(first).evaluate(el => el === document.activeElement); i++) await page.keyboard.press("Tab");
@@ -234,6 +236,7 @@ describe.skipIf(!driver)("city titles highlight their own physical neighborhood 
         await page.mouse.move(...absolute(glyph(first)));
         await preview(null);
         assert.equal(await road.getAttribute("aria-pressed"), "true");
+        await pane.locator(".map-dock").hover();
         await pane.getByRole("button", { name: "Street plan", exact: true }).click();
         // Pick a road in the open middle of the render, clear of the floating title card and tools.
         const middle = (item: RoadSection): ScreenPoint => {

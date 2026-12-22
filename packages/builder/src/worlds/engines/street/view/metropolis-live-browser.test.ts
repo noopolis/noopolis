@@ -60,6 +60,7 @@ test("a metropolis resident is visible in the apartment, on the commute and at w
   await choosePlace(pane, workplace);
   await seat(worker).waitFor({ state: "attached" });
   assert.equal(await seat(worker).isVisible(), false, "the worker has not reached their desk");
+  await pane.locator(".map-dock").hover();
   await page.getByRole("button", { name: "Fit view", exact: true }).first().click();
   await page.getByRole("button", { name: "Play live simulation" }).click();
   await page.waitForFunction(() => {
@@ -100,17 +101,20 @@ test("the city preset opens from Welcome, shows walkable paths and sleeps when h
   assert.match(String(await city.locator(".live-world-status").textContent()), /63 agents in place/);
   const screenshot = () => city.locator("#orbit").screenshot();
   const before = await screenshot();
+  await city.locator(".map-dock").hover();
   const layers = city.getByRole("button", { name: "Map layers", exact: true });
   await layers.click();
   const walkways = city.getByRole("button", { name: "Show walkways", exact: true });
   await walkways.click();
   assert.equal(await walkways.getAttribute("aria-pressed"), "true");
   await layers.click();
+  await page.mouse.move(640, 10);
   assert.notDeepEqual(await screenshot(), before);
   const directory = process.env.NOOPOLIS_LIVE_ARTIFACTS;
   if (directory) { await mkdir(directory, { recursive: true }); await page.screenshot({ path: path.join(directory, "amsterdam-walkways.png") }); }
   await choosePlace(city, "karthuizer-hofje");
   await city.getByLabel("Karthuizer Hofje paths and benches").waitFor();
+  await city.locator(".map-dock").hover();
   assert.equal(await city.getByRole("button", { name: "Street plan", exact: true }).count(), 1);
   await page.getByRole("button", { name: "Play live simulation" }).click();
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= 1);

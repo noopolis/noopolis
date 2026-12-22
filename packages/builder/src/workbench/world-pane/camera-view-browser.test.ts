@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { beforeAll, describe, test } from "vitest";
+import { beforeAll, describe, onTestFinished, test } from "vitest";
 import type { Browser, Page } from "playwright-core";
 import { addCamera, installCameraService, validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
@@ -17,6 +17,7 @@ const shots = process.env["NOOPOLIS_SHOT_DIR"];
 /** A phone with a real touchscreen: taps are touch events, as a finger sends them. */
 async function openTouchScene(browser: Browser, origin: string, society: ReturnType<typeof validateSociety>): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, deviceScaleFactor: 1, reducedMotion: "reduce" });
+  onTestFinished(() => page.close().catch(() => undefined));
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push("pageerror: " + err.message));
   page.on("console", (msg) => { if (msg.type() === "error") errors.push("console.error: " + msg.text()); });
@@ -109,17 +110,21 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
     installCameraService(society, "stadhuis");
     addCamera(society, "herengracht-bank", "Bank");
     const { page, errors } = await openScene(browser, site.origin, validateSociety(society));
-    const main = (): Promise<{ cutaway: string; camera: string }> => page.evaluate(() => {
+    const main = (): Promise<{ cutaway: string; camera: string; moving: boolean }> => page.evaluate(() => {
       const pane = [...document.querySelectorAll<HTMLElement>(".orbit-pane")].find((el) => !el.closest(".v33-cam-render"));
-      return { cutaway: pane?.dataset["cutaway"] ?? "", camera: pane?.dataset["camera"] ?? "" };
+      return { cutaway: pane?.dataset["cutaway"] ?? "", camera: pane?.dataset["camera"] ?? "", moving: !!pane?.dataset["cameraTransition"] };
     });
     const settled = async (): Promise<string> => {
+      await page.waitForFunction(() => {
+        const pane = [...document.querySelectorAll<HTMLElement>(".orbit-pane")].find((el) => !el.closest(".v33-cam-render"));
+        return !!pane && !pane.dataset["cameraTransition"];
+      }, undefined, { timeout: 60_000 });
       let last = "";
       for (let i = 0; i < 40; i++) {
         await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
-        const now = (await main()).camera;
-        if (now === last) return now;
-        last = now;
+        const cur = await main();
+        if (!cur.moving && cur.camera === last) return cur.camera;
+        last = cur.moving ? "" : cur.camera;
       }
       return last;
     };
@@ -136,19 +141,22 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
     const home = await settled();
     if (moved) assert.notEqual(home, start, "the view was moved off the city's own framing");
     await page.locator('[data-v33-tool="measure"]').click();
+    await page.locator(".v33-tool-dock-measure").getByRole("button", { name: "Live trends" }).click();
+    await page.locator('[data-v33-tool="measure"]').click();
     await page.locator('[data-measure="systems"]').click();
     await panel(page).locator('[data-sys-card="services"]').click();
     await panel(page).locator('[data-sys-card="feeds"]').click();
     await watch(page, "operator");
     const before = { ...(await main()), camera: await settled() };
     assert.equal(before.cutaway, "", "the world starts on the whole city");
-    await panel(page).getByRole("button", { name: "Open Bank" }).click();
-    await page.waitForFunction(() => [...document.querySelectorAll<HTMLElement>(".orbit-pane")].some((el) => !el.closest(".v33-cam-render") && !!el.dataset["cutaway"]), undefined, { timeout: 60_000 });
-    assert.notEqual((await main()).cutaway, "", "the world shows the camera's place");
     const card = (): Promise<{ focus: string; shown: boolean }> => page.evaluate(() => {
       const hud = [...document.querySelectorAll<HTMLElement>(".orbit-pane > .world-hud")].find((el) => !el.closest(".v33-cam-render"));
       return { focus: document.documentElement.dataset["cameraFocus"] ?? "", shown: !!hud && getComputedStyle(hud).display !== "none" };
     });
+    assert.equal((await card()).shown, true, "the world's own place card is visible before opening a camera");
+    await panel(page).getByRole("button", { name: "Open Bank" }).click();
+    await page.waitForFunction(() => [...document.querySelectorAll<HTMLElement>(".orbit-pane")].some((el) => !el.closest(".v33-cam-render") && !!el.dataset["cutaway"]), undefined, { timeout: 60_000 });
+    assert.notEqual((await main()).cutaway, "", "the world shows the camera's place");
     const during = await card();
     assert.ok(during.focus, "the page marks the camera focus");
     assert.equal(during.shown, false, "the engine's place card is hidden while a camera is open");
@@ -220,7 +228,7 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
         return last;
       };
       await page.mouse.move(width * 0.5, height * 0.5);
-      await page.mouse.wheel(0, -200);
+      for (let i = 0; i < 50; i++) await page.mouse.wheel(0, 200);
       const before = await settled();
       await page.locator('[data-v33-tool="measure"]').click();
       await page.locator('[data-measure="systems"]').click();

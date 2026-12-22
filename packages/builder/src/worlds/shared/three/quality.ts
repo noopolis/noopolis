@@ -10,10 +10,11 @@ import {
 interface DeviceHints { hardwareConcurrency?: number; deviceMemory?: number; webdriver?: boolean; connection?: { saveData?: boolean } }
 
 function probeGl(): { maxTexture: number; software: boolean } | null {
-  const doc = globalThis.document;
-  if (!doc) return null;
-  const canvas = doc.createElement("canvas");
-  const gl = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
+  // Prefer OffscreenCanvas so the one-off capability probe never triggers DOM canvas webglcontextlost listeners.
+  const canvas = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(1, 1)
+    : globalThis.document?.createElement("canvas");
+  if (!canvas) return null;
+  const gl = (canvas.getContext("webgl2") ?? canvas.getContext("webgl")) as WebGLRenderingContext | null;
   if (!gl) return null;
   const info = gl.getExtension("WEBGL_debug_renderer_info");
   const name = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
@@ -32,13 +33,30 @@ export function detectTier(hints: DeviceHints = globalThis.navigator ?? {}, gl =
 }
 
 let detected: QualityTier | null = null;
+let softwareGl: boolean | null = null;
+const softwareWebdriverProfile: QualityProfile = Object.freeze({
+  ...qualityProfiles.low,
+  maxPixelRatio: 2,
+  weather: true,
+});
+
+/** True when WebGL runs on a software rasterizer (SwiftShader, llvmpipe, basic render). */
+export function isSoftwareWebGl(): boolean {
+  softwareGl ??= probeGl()?.software ?? false;
+  return softwareGl;
+}
+
 /** The profile worlds draw with now: a pinned or chosen tier, else the detected one. Automated browsers
- *  (navigator.webdriver) default to the reference tier, high, so tests draw the same on every machine. */
+ *  (navigator.webdriver) default to the reference tier, high, on hardware GPUs; on software WebGL without an
+ *  explicit ?quality= pin they drop MSAA and shadow maps so functional suites stay responsive while weather and
+ *  pinned ?quality=high checks keep full fidelity. */
 export function qualityProfile(): QualityProfile {
   const choice = qualityChoice();
   if (choice !== "auto") return qualityProfiles[choice];
   const hints: DeviceHints = globalThis.navigator ?? {};
-  if (hints.webdriver) return qualityProfiles.high;
+  if (hints.webdriver) {
+    return isSoftwareWebGl() ? softwareWebdriverProfile : qualityProfiles.high;
+  }
   detected ??= detectTier();
   return qualityProfiles[detected];
 }

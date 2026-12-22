@@ -52,23 +52,24 @@ test("Amsterdam shows vitals-backed sentiment bubbles at a known tick, keeps lab
   await painted(page);
 
   // Default ON in the unified Map layers picker, on one row beside Street plan inside the bottom-left map dock.
+  await page.locator(".map-dock").hover();
   const layersTrigger = page.getByRole("button", { name: "Map layers", exact: true });
   await layersTrigger.waitFor({ state: "visible" });
   const rowLayout = await page.evaluate(() => {
-    const dock = document.querySelector<HTMLElement>(".map-dock")?.getBoundingClientRect();
+    const row = document.querySelector<HTMLElement>(".map-dock .view-layers")?.getBoundingClientRect();
     const controls = [...document.querySelectorAll<HTMLElement>(".map-dock .view-layers > button, .map-dock .view-layers > .map-layers-wrap > button")]
       .filter((el) => el.getClientRects().length > 0 && !el.hidden)
       .map((el) => {
         const r = el.getBoundingClientRect();
         return { name: el.getAttribute("aria-label") ?? el.textContent ?? "", top: r.top, right: r.right, height: r.height };
       });
-    return { dockRight: dock?.right ?? 0, controls };
+    return { rowRight: row?.right ?? 0, controls };
   });
   assert.ok(rowLayout.controls.length >= 2, `expected Street plan + Map layers in VIEW row (got ${rowLayout.controls.length})`);
   const firstTop = rowLayout.controls[0]!.top;
   for (const btn of rowLayout.controls) {
     assert.ok(Math.abs(btn.top - firstTop) <= 2, `VIEW button "${btn.name}" must stay on one row without wrapping`);
-    assert.ok(btn.right <= rowLayout.dockRight + 0.5, `VIEW button "${btn.name}" must fit inside .map-dock`);
+    assert.ok(btn.right <= rowLayout.rowRight + 0.5, `VIEW button "${btn.name}" must fit inside .view-layers`);
   }
   await layersTrigger.click();
   const sentimentToggle = page.getByRole("button", { name: "Show agent sentiments", exact: true });
@@ -120,6 +121,7 @@ test("Amsterdam shows vitals-backed sentiment bubbles at a known tick, keeps lab
   }
 
   // Enable Vitals overlay via Map layers picker and verify each bubble matches the agent's live vitals and never covers their vitals badge.
+  await page.locator(".map-dock").hover();
   await layersTrigger.click();
   await page.getByRole("button", { name: "Show agent vitals", exact: true }).click();
   await painted(page);

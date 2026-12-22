@@ -70,6 +70,7 @@ for (const city of CITIES) {
     assert.equal(await page.locator(".tl-track-row").count(), 4);
 
     // Toggle Traffic layer via unified Map Layers picker.
+    await page.locator(".map-dock").hover();
     const layersTrigger = page.getByRole("button", { name: "Map layers", exact: true });
     await layersTrigger.click();
     const trafficToggle = page.getByRole("button", { name: "Show traffic heatmap", exact: true });

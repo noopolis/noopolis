@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { framingPose } from "./camera-flight.ts";
+import { cameraFlight, framingPose } from "./camera-flight.ts";
 import { sceneCamera as cityCamera, moveCamera } from "../layout/index.ts";
 
 const near = (a: number, b: number): void => assert.ok(Math.abs(a - b) < 0.00001, a + " should be near " + b);
@@ -28,5 +28,48 @@ test("the first frame preserves every landmark and the destination tracks straig
       near(office.x, center.x);
       near(office.y, center.y);
     }
+  }
+});
+
+test("a cut still raises the veil and swaps behind it when the first animation frame arrives late", () => {
+  const frames: FrameRequestCallback[] = [];
+  const origRaf = globalThis.requestAnimationFrame, origCancel = globalThis.cancelAnimationFrame;
+  const origDoc = globalThis.document;
+  const dataset: Record<string, string> = {};
+  const fades: number[] = [];
+  const veil = { className: "", hidden: true, style: { opacity: "0" }, isConnected: true, setAttribute: () => {}, remove: () => {} };
+  const host = {
+    dataset: new Proxy(dataset, {
+      set(target, prop, value: string) {
+        target[String(prop)] = value;
+        if (prop === "cameraTransitionFade") fades.push(Number(value));
+        return true;
+      },
+    }),
+    querySelector: () => null,
+    append: () => {},
+  } as unknown as HTMLElement;
+  Object.assign(globalThis, {
+    requestAnimationFrame: (cb: FrameRequestCallback) => frames.push(cb),
+    cancelAnimationFrame: () => {},
+    document: { createElement: () => veil },
+  });
+  try {
+    const ac = new AbortController();
+    const flight = cameraFlight(ac.signal, host);
+    const poses: number[] = [];
+    let finished = 0;
+    const plan = { kind: "cut" as const, durationMs: 280, distance: 100, travelScreens: 2, cruiseScale: 1, arcDepth: 0 };
+    flight.start((t) => poses.push(t), () => { finished++; }, plan);
+    const late = performance.now() + 500;
+    frames.shift()?.(late);
+    assert.ok(Math.max(0, ...fades) > 0.9, "cut veil reaches peak opacity even on a late frame");
+    assert.deepEqual(poses, [1]);
+    assert.equal(finished, 0);
+    frames.shift()?.(late + 16);
+    assert.equal(finished, 1);
+    assert.equal(dataset["cameraTransitionLast"], "cut");
+  } finally {
+    Object.assign(globalThis, { requestAnimationFrame: origRaf, cancelAnimationFrame: origCancel, document: origDoc });
   }
 });

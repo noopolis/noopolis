@@ -300,19 +300,25 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     else openPlace(id, roomKey, inPlace);
   }
   function deselect(): void { ui.selected = null; inspect(project.id, false, false, true); updateSelection(); draw(); }
-  function closeInterior(dropSelection = false): boolean {
+  function closeInterior(dropSelection = false, restore = false): boolean {
     const openId = overlay?.id || (target && target.kind !== "park" ? target.id : null) || ui.cityTarget;
     if (!openId || lock.locked) return false;
     halt(); flight.cancel(); tip.hide();
-    const from = camera;
+    const from = camera, before = space.getBoundingClientRect();
     if (target) {
       const back = district?.id || project.id;
       ui.focus = back; ui.buildingRoom = null; ui.cityAnchor = null;
       reframing = true;
       try { setScope(back); actions.visitScene?.(back === project.id ? null : back, skin); } finally { reframing = false; }
     } else { ui.cityTarget = null; follow.dismissInterior(); }
-    returnView.clear();
-    if (from && !follow.active) rebaseCameraInPlace(from, ui, 0, anchor => makeCamera({ ...ui, zoom: 1, orbitPan: { ...still } }, scopeBounds, scopeHeight, anchor).fit);
+    if (restore) {
+      const kept = returnView.scope(); if (kept) ({ bounds: scopeBounds, height: scopeHeight } = kept);
+      const after = space.getBoundingClientRect();
+      if (from && !follow.active) returnView.flyBack(ui, from, z => makeCamera({ ...ui, zoom: z, orbitPan: { ...still } }, scopeBounds, scopeHeight), flight, draw, { minScale: worldFit, offsetX: before.left - after.left, offsetY: before.top - after.top });
+    } else {
+      returnView.clear();
+      if (from && !follow.active) rebaseCameraInPlace(from, ui, 0, anchor => makeCamera({ ...ui, zoom: 1, orbitPan: { ...still } }, scopeBounds, scopeHeight, anchor).fit);
+    }
     if (dropSelection) { ui.selected = null; inspect(project.id, false, false, true); } follow.sync(); draw(); return true;
   }
   function onManualPan(): void {
@@ -326,7 +332,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   }
   streetAreaFrame({ pane, signal, ui, returnView, flight, camera: () => camera, inside: () => !!target || !!overlay || !!ui.cityTarget, draw,
     boundsOf: (id) => { const building = resolve(id).site?.building; return building && placeBounds(building); },
-    visit: (id) => { go(id, null, null, false); }, leave: () => { if (shots.firstPerson) { shots.unwatch(); draw(); } closeInterior(); },
+    visit: (id) => { go(id, null, null, false); }, leave: () => { if (shots.firstPerson) { shots.unwatch(); draw(); } closeInterior(false, true); },
     frontage: (id) => { const b = resolve(id).site?.building; return b && frontageYaw(b); },
     eye: () => shots.watch(), unwatch: () => { if (shots.firstPerson) { shots.unwatch(); draw(); } }, scope: () => ({ bounds: scopeBounds, height: scopeHeight }), size: () => ({ w: space.clientWidth, h: space.clientHeight }), worldFit: () => worldFit });
   const up = (): boolean => landmark && !lock.locked ? go(project.id)
@@ -336,7 +342,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     if (lock.place && lock.locked) { go(lock.place, null, null, false, lock.floor); return; }
     if (landmark) setScope(project.id);
     if (target || district) go(project.id);
-    else { flight.cancel(); Object.assign(ui, home, { cityAnchor: null, cityTarget: null, zoom: city.mapCity ? openingPortraitZoom(space.clientWidth, space.clientHeight) : 1, orbitPan: { ...still } }); draw(); }
+    else { const z = city.mapCity ? openingPortraitZoom(space.clientWidth, space.clientHeight) : 1; flight.cancel(); Object.assign(ui, home, { cityAnchor: null, cityTarget: null, zoom: z, cityOpeningZoom: z, orbitPan: { ...still } }); draw(); }
   }
   const { zoom, settleZoom, syncTools } = bindStreetWorldInput({
     space, pane, tools, planToggle, signal, project, city, ui, actions, classic, mesh, buildings, places, visits,
@@ -347,19 +353,12 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
 
   const initial = resolve(ui.focus).site || (ui.focus === project.id && project.rootGroupId ? places.get(project.rootGroupId) : undefined);
   const previous = actions.previousOwner ? places.get(actions.previousOwner) : undefined;
-  if (initial && ui.cityFloorPlace !== initial.building.id) {
-    ui.cityFloorPlace = initial.building.id;
-    ui.cityFloor = resolve(ui.focus, ui.buildingRoom ?? undefined).room?.floor ?? metropolisFloor(initial, ui.selected);
-  }
+  if (initial && ui.cityFloorPlace !== initial.building.id) { ui.cityFloorPlace = initial.building.id; ui.cityFloor = resolve(ui.focus, ui.buildingRoom ?? undefined).room?.floor ?? metropolisFloor(initial, ui.selected); }
   setScope(ui.focus === project.id && initial ? initial.id : ui.focus);
-  if (city.mapCity && !target && !district && !landmark && ui.zoom === 1 && !ui.orbitPan.x && !ui.orbitPan.y && !ui.cityAnchor && !ui.cityPlan) ui.zoom = openingPortraitZoom(space.clientWidth, space.clientHeight);
+  if (city.mapCity && !target && !district && !landmark && ui.zoom === 1 && !ui.orbitPan.x && !ui.orbitPan.y && !ui.cityAnchor && !ui.cityPlan) ui.zoom = ui.cityOpeningZoom = openingPortraitZoom(space.clientWidth, space.clientHeight);
   function dispose(): void { abort.abort(); minimap?.dispose(); finder.dispose(); live.dispose(); painter.dispose(); }
   let drawn = false;
-  try {
-    draw();
-    if (settleZoom()) draw();
-    drawn = true;
-  } finally { if (!drawn) dispose(); }
+  try { draw(); if (settleZoom()) draw(); drawn = true; } finally { if (!drawn) dispose(); }
   if (previous && camera && previous !== initial) {
     const from = cityCamera(placeBounds(previous.building), previous.building.shell.height, ui, camera.w, camera.h);
     flight.flyTo(ui, from, camera, camera.fit, draw, { minScale: worldFit });

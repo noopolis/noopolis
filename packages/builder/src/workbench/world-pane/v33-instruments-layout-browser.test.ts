@@ -1,7 +1,7 @@
 // The Measure library and settings on the four V33 layouts: docked to the right of the world on desktop, landscape and
 // portrait, under the tools on the phone, with 44 px targets on touch, a reachable focus order and no accessibility violations.
 import assert from "node:assert/strict";
-import { beforeAll, describe, test } from "vitest";
+import { beforeAll, describe, onTestFinished, test } from "vitest";
 import type { Browser, Page } from "playwright-core";
 import { emptyWorkspace, validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
@@ -22,6 +22,7 @@ const shotDir = process.env["NOOPOLIS_INSTRUMENT_SHOTS"];
 async function openWorld(browser: Browser, origin: string, layout: (typeof LAYOUTS)[number]): Promise<Page> {
   const amsterdam = validateSociety(registryDocument("society/amsterdam"));
   const page = await browser.newPage({ viewport: { width: layout.width, height: layout.height }, deviceScaleFactor: 1, hasTouch: layout.touch, isMobile: layout.touch && layout.width < 600, reducedMotion: "reduce" });
+  onTestFinished(() => page.close().catch(() => undefined));
   await openWithWorkspace(page, `${origin}canvas/?project=${amsterdam.id}#world`, { ...emptyWorkspace(), active: amsterdam.id, societies: [amsterdam] });
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 90_000 });
   await settle(page);

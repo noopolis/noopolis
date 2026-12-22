@@ -204,7 +204,7 @@ describe.skipIf(!driver)("V33 Slice 2 Person, Place, Civic docked sheets and Pho
       await page.locator('#inspector[data-v33-sheet="place"]').waitFor({ state: "visible" });
       assert.equal(await inspector.getAttribute("data-v33-view"), "hub");
       await inspector.locator(".v33-place-photo").waitFor({ state: "visible" });
-      assert.deepEqual(await inspector.locator("[data-v33-place-nav]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-v33-place-nav"))), ["settings", "visits", "what-if"], "any place that is not a home compares staff and rules in its What if");
+      assert.deepEqual(await inspector.locator("[data-v33-place-nav]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-v33-place-nav"))), ["chat", "settings", "visits", "what-if"], "any place that is not a home compares staff and rules in its What if");
       assert.equal(await inspector.locator('[data-v33-place-nav="what-if"] small').innerText(), "Staff, rules: compare one change");
       assert.equal(await inspector.locator('[role="tablist"], .v33-place-hero, .v33-resident-strip').count(), 0, "hub keeps the old tab stack out");
       const placeBox = await inspector.boundingBox();

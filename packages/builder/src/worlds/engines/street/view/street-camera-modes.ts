@@ -207,13 +207,13 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
     return { yaw: ui.yaw - entered.yaw, tilt: ui.tilt - entered.tilt, zoom: ui.zoom / Math.max(1e-6, entered.zoom) };
   }
   let showing = "";
-  function shown(): void {
+  function shown(rendered = false): void {
     const options: ShotMode[] | null = mode === "platform" ? ["sky", "platform"] : d.follow.active ? [...FOLLOW_SHOTS] : null;
-    const key = mode + (glide ? "~" : "") + (options?.join() ?? "");
+    const key = mode + (glide ? "~" : "") + (options?.join() ?? "") + (rendered ? "!" : "");
     if (key === showing) return;
     showing = key;
     switcher.show(options, mode);
-    d.pane.toggleAttribute("data-camera-low", mode !== "sky" || !!glide);
+    if (rendered) d.pane.toggleAttribute("data-camera-low", mode !== "sky" || !!glide);
   }
   function tick(): void {
     cancelAnimationFrame(frame);
@@ -247,7 +247,7 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
   function view(w: number, h: number, makeSky: () => SceneCamera): SceneCamera | undefined {
     const now = performance.now(), dt = Math.min(.1, last ? (now - last) / 1000 : 0);
     last = now;
-    if (mode === "sky" && !glide) { pose = null; subjectId = null; delete d.pane.dataset["cameraEye"]; shown(); return undefined; }
+    if (mode === "sky" && !glide) { pose = null; subjectId = null; delete d.pane.dataset["cameraEye"]; shown(true); return undefined; }
     const target = mode === "sky" ? undefined : subject(dt);
     if (!target && mode !== "sky") { set("sky"); return view(w, h, makeSky); }
     let goal: ShotPose;
@@ -317,11 +317,11 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
       }
     }
     if (!glide) {
-      if (mode === "sky") { pose = null; d.pane.dataset["cameraGlide"] = "done"; delete d.pane.dataset["cameraEye"]; shown(); return undefined; }
+      if (mode === "sky") { pose = null; d.pane.dataset["cameraGlide"] = "done"; delete d.pane.dataset["cameraEye"]; shown(true); return undefined; }
       pose = goal;
     }
     d.pane.dataset["cameraGlide"] = glide ? "gliding" : "done";
-    shown();
+    shown(true);
     // Over the story card the subject rises into what the card leaves in sight, easing there and back.
     const want = now - insetAt < INSET_MS ? inset : 0;
     lift += (want - lift) * (1 - Math.exp(-dt / .35));

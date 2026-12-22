@@ -62,7 +62,7 @@ export function PersonProfileBanner({
         <small className="t-clip" title={subtitle}>{subtitle}</small>
         <span className="v33-profile-live">
           <i className="v33-status-dot" aria-hidden="true" />
-          <span className="t-clip">{liveStatus}</span>
+          <span className="t-clip" title={liveStatus}>{liveStatus}</span>
         </span>
       </div>
     </div>
@@ -223,7 +223,7 @@ export function PersonConfigureDetail({
               onClick={() => onNavigate(tile.view)}
             >
               <span className="v33-spec-key">{tile.title}</span>
-              <strong className="v33-spec-val t-clip">{tile.sub}</strong>
+              <strong className="v33-spec-val t-clip" title={tile.sub}>{tile.sub}</strong>
               <Icon name={tile.icon} />
             </button>
           ))}

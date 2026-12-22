@@ -8,6 +8,8 @@ import { emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
 import type { Page } from "playwright-core";
 import { test } from "vitest";
 import { driver, launchChrome } from "./chrome-driver.ts";
+import { openPlaceFinder } from "./place-finder-driver.ts";
+import { openPersonSection, type PersonSection } from "./sheet-driver.ts";
 import { openWithWorkspace, technicalDetails, testProviders } from "./workspace-driver.ts";
 
 const KEY = "sk-test-secret-do-not-log";
@@ -29,11 +31,10 @@ async function open(page: Page, project: Society): Promise<void> {
   await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
 }
 
-// A tab that does not fit the panel sits under More, out of sight; its button still takes the press.
-const openTab = (page: Page, id: string): Promise<void> => page.locator("#inspector button[data-action='tab'][data-id='" + id + "']").dispatchEvent("click");
+const openTab = (page: Page, id: PersonSection): Promise<void> => openPersonSection(page, id);
 
 async function profile(page: Page, id: string, name: string): Promise<void> {
-  await page.getByRole("button", { name: "Find a place" }).click();
+  await openPlaceFinder(page);
   await page.getByRole("combobox", { name: "Search places, agents and vehicles" }).fill(name);
   await page.locator(".place-finder-result[data-type='agent'][data-place-id='" + id + "']").click();
   await page.locator("#inspector[data-entity='" + id + "']").waitFor();
@@ -103,9 +104,7 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await page.getByRole("button", { name: "Close session panel" }).click();
 
   // The LLM agent's message and the contact it talked to, from the in-browser Moltnet.
-  const talk = page.getByRole("tab", { name: "Talk", exact: true });
-  assert.equal(await talk.evaluate((el) => el.previousElementSibling?.textContent), "Live");
-  await talk.click();
+  await openTab(page, "talk");
   await page.locator("#inspector [data-mind-messages]", { hasText: "meet me at East Market" }).waitFor({ timeout: 60000 });
   await page.locator("#inspector [data-mind-contacts]", { hasText: plain.name }).waitFor();
   const noted = "Asked " + plain.name + " to meet at East Market.";
@@ -119,6 +118,7 @@ test("profiles set each agent's body and voice, and show its messages and memori
 
   // The narrator line shows in the bubble over the agent with the voice.
   await profile(page, narrated.id, narrated.name);
+  await openTab(page, "overview");
   await page.getByRole("complementary", { name: "Inspector" }).getByRole("button", { name: "Follow " + narrated.name }).click();
   const bubble = page.locator(".city-speech-bubble:not(.is-sign)[data-speech-agent='" + narrated.id + "'] .city-speech-text");
   await bubble.first().waitFor({ timeout: 60000 });

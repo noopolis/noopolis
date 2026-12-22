@@ -59,7 +59,7 @@ async function launch(t: TestContext): Promise<Browser> {
 
 test("home and library pass axe", options, async (t) => {
   const page = await open(t, await launch(t), registryDocument("blueprint/city"), "home");
-  await page.getByRole("heading", { name: "Build a world. Watch it unfold." }).waitFor();
+  await page.getByRole("heading", { name: "Welcome to Noopolis" }).waitFor();
   assert.deepEqual(await violations(page), []);
   await page.goto(app.href + "?page=library");
   await page.getByRole("button", { name: /Worlds/ }).waitFor();
@@ -137,7 +137,7 @@ test("light mode applies cleanly and passes axe on world, home and library", opt
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "light");
   assert.deepEqual(await violations(page), [], "light world");
   await page.goto(app.href + "?page=home");
-  await page.getByRole("heading", { name: "Build a world. Watch it unfold." }).waitFor();
+  await page.getByRole("heading", { name: "Welcome to Noopolis" }).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "light");
   assert.deepEqual(await violations(page), [], "light home");
   await page.goto(app.href + "?page=library");

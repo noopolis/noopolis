@@ -11,6 +11,8 @@ import type { Page } from "playwright-core";
 import { test } from "vitest";
 import { designFiles } from "../src/simulation/export/index.ts";
 import { driver, launchChrome } from "./chrome-driver.ts";
+import { openPlaceFinder } from "./place-finder-driver.ts";
+import { openPersonSection } from "./sheet-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
 const KEY = "sk-ant-test-secret-do-not-log";
@@ -63,6 +65,9 @@ async function providersTab(page: Page): Promise<void> {
 async function routeHub(page: Page): Promise<void> {
   await page.route("https://huggingface.co/api/models?**", (route) => route.fulfill({ json: [
     { id: "onnx-community/Qwen2.5-0.5B-Instruct", downloads: 51132, likes: 70 }, { id: "HuggingFaceTB/SmolLM2-135M-Instruct", downloads: 30000, likes: 90 },
+  ] }));
+  await page.route("https://huggingface.co/api/models/onnx-community/Qwen2.5-0.5B-Instruct/tree/main", (route) => route.fulfill({ json: [
+    { type: "directory", path: "onnx" },
   ] }));
   await page.route("https://huggingface.co/api/models/onnx-community/Qwen2.5-0.5B-Instruct/tree/main/onnx", (route) => route.fulfill({ json: [
     { path: "onnx/model_q4f16.onnx", size: 483e6 }, { path: "onnx/model_q4.onnx", size: 786e6 }, { path: "onnx/model_quantized.onnx", size: 512e6 }, { path: "onnx/model.onnx", size: 1994e6 },
@@ -134,10 +139,10 @@ test("providers: endpoints, hosted keys and browser finders feed the agent model
   await page.getByRole("button", { name: "Done" }).click();
 
   // The agent picker lists the chat models only; the agent runs on the endpoint model.
-  await page.getByRole("button", { name: "Find a place" }).click();
+  await openPlaceFinder(page);
   await page.getByRole("combobox", { name: "Search places, agents and vehicles" }).fill(thinker.name);
   await page.locator(".place-finder-result[data-type='agent'][data-place-id='" + thinker.id + "']").click();
-  await page.locator("#inspector button[data-action='tab'][data-id='memory']").dispatchEvent("click");
+  await openPersonSection(page, "memory");
   await page.getByRole("tab", { name: "AI model" }).click();
   const picker = page.getByRole("combobox", { name: "Model", exact: true });
   const options = await picker.locator("option").allInnerTexts();
@@ -146,14 +151,14 @@ test("providers: endpoints, hosted keys and browser finders feed the agent model
   // The world takes a body that steers itself when it starts, as after the user reloads.
   await page.reload();
   await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
-  await page.getByRole("button", { name: "Find a place" }).click();
+  await openPlaceFinder(page);
   await page.getByRole("combobox", { name: "Search places, agents and vehicles" }).fill(thinker.name);
   await page.locator(".place-finder-result[data-type='agent'][data-place-id='" + thinker.id + "']").click();
-  await page.locator("#inspector button[data-action='tab'][data-id='memory']").dispatchEvent("click");
+  await openPersonSection(page, "memory");
   await page.locator(".mind-profile[data-mind-body='llm']").waitFor();
   // The mind wakes on its own while the session plays: there is no run to start.
   const before = Number(await page.locator(".orbit-pane").getAttribute("data-live-tick"));
-  await page.locator("#inspector button[data-action='tab'][data-id='live']").dispatchEvent("click");
+  await openPersonSection(page, "live");
   const now = page.locator("#inspector [data-mind-now]");
   await now.and(page.locator("[data-to='" + MARKET + "']")).waitFor({ timeout: 90000 }).catch(async (error: unknown) => {
     throw Error(String(error) + " " + JSON.stringify(open.chats) + " " + await page.locator(".live-dock").getAttribute("data-mind-note"));

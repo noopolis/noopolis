@@ -9,6 +9,7 @@ import { emptyWorkspace, setAgentMind, setAgentModel, setPlaceNetwork, validateS
 import type { Page } from "playwright-core";
 import { test } from "vitest";
 import { driver, launchChrome } from "./chrome-driver.ts";
+import { openPersonSection, openPlaceTab } from "./sheet-driver.ts";
 import { openWithWorkspace, testProviders } from "./workspace-driver.ts";
 
 const shots = process.env.NOOPOLIS_SHOTS ?? await mkdtemp(path.join(tmpdir(), "noopolis-tools-"));
@@ -120,8 +121,8 @@ async function seen(page: Page, want: string[]): Promise<string[]> {
   return logged();
 }
 
-// A group's tools sit in its "How they work" tab, an agent's in its Tools tab.
-async function select(page: Page, id: string, tab = "Look"): Promise<void> {
+// A group's tools sit under Settings -> "How they work", an agent's under Configure -> Tools.
+async function select(page: Page, id: string, tab?: "How they work"): Promise<void> {
   await page.evaluate((target) => {
     const button = document.createElement("button");
     button.dataset["action"] = "select";
@@ -130,13 +131,8 @@ async function select(page: Page, id: string, tab = "Look"): Promise<void> {
     button.click();
     button.remove();
   }, id);
-  const inspector = page.locator("#inspector");
-  const section = inspector.getByRole("tab", { name: tab, exact: true });
-  if (await section.isVisible()) await section.click();
-  else {
-    await inspector.getByRole("button", { name: "More inspector sections" }).click();
-    await page.getByRole("menuitem", { name: tab, exact: true }).click();
-  }
+  if (tab) await openPlaceTab(page, tab);
+  else await openPersonSection(page, "tools");
 }
 
 test("a housemate reads what another posted on the home network", { skip: !driver, timeout: 240000 }, async (t) => {
@@ -187,7 +183,11 @@ test("the Bundles panel edits a place, previews its wake and saves a template; a
   const { society, cafeId } = await cafe();
   const { page, close } = await open(society, "canvas");
   t.onTestFinished(close);
-  await page.locator(".viewport").waitFor({ timeout: 90000 });
+  const allGroups = page.getByRole("button", { name: "Open all groups", exact: true });
+  const viewport = page.locator(".viewport");
+  await allGroups.or(viewport).first().waitFor({ timeout: 90000 });
+  if (await allGroups.isVisible()) await allGroups.click();
+  await viewport.waitFor({ timeout: 90000 });
   await select(page, cafeId, "How they work");
   const panel = page.locator("section[aria-label='Bundles']");
   await panel.waitFor();

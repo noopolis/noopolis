@@ -60,7 +60,7 @@ async function open(t: TestContext) {
   const bundle = await build({
     stdin: { contents: harness, resolveDir: fileURLToPath(new URL(".", import.meta.url)), sourcefile: "contract-harness.js" },
     bundle: true, write: false, outdir: "out", format: "iife", logLevel: "silent",
-    loader: { ".webp": "dataurl", ".svg": "dataurl", ".woff2": "dataurl", ".woff": "dataurl" },
+    loader: { ".avif": "dataurl", ".webp": "dataurl", ".svg": "dataurl", ".woff2": "dataurl", ".woff": "dataurl" },
   });
   const file = (ext: string) => bundle.outputFiles.find((f) => f.path.endsWith(ext))?.text ?? "";
   const browser = await launchChrome();

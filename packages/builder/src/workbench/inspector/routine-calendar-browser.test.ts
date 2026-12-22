@@ -9,6 +9,7 @@ import type { Page } from "playwright-core";
 import { emptyWorkspace, validateSociety } from "@noopolis/model";
 import { berlinSociety } from "../../simulation/cities/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
+import { openPersonSection } from "../../../scripts/sheet-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 
 const app = new URL("../../../dist/offline.html", import.meta.url);
@@ -60,7 +61,7 @@ test("agent Routine tab shows Day timeline, switches Day/Month, passes axe and n
   await page.locator('#inspector[data-entity="kemal-yilmaz"]').waitFor();
 
   // Open Routine sub-sheet from the V33 Person sheet: Day view is the default.
-  await page.locator('#inspector button[data-action="tab"][data-id="routine"]').first().click();
+  await openPersonSection(page, "routine");
   await page.locator('.routine-panel[data-view="day"]').waitFor();
   await page.locator(".routine-live-card").waitFor();
   await page.locator(".routine-now-line").waitFor();

@@ -11,7 +11,7 @@ import { emptyWorkspace } from "@noopolis/model";
 import { driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
 import { idleFor, painted, playToTick } from "../../../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
-import { sessionDownload } from "../../../../../scripts/session-download-driver.ts";
+import { downloadProjectZip, sessionDownload } from "../../../../../scripts/session-download-driver.ts";
 
 // One row of the recorded session: the bodies and variables of a sample.
 interface Sample { bodies: { id: string; passengers: unknown[]; lap: number }[]; variables: Record<string, number> }
@@ -58,8 +58,10 @@ test("the offline editor keeps an older city's empty bus on the street across du
   // Floating panels sit over the render; mask them so only the paused city is compared. The activity sidebar is
   // glass over the canvas: under load Chrome composites it again a few seconds after the pause, with no new frame
   // or DOM change, and its control edges come out several colour levels apart.
-  const overlays = page.locator(".world-hud, .live-mount, .view-picker, .add-wrap, .map-dock, .gesture-hint");
+  const overlays = page.locator(".world-hud, .live-mount, .live-panel, .v33-tools-host, .ui-tip, .view-picker, .add-wrap, .map-dock, .gesture-hint");
   const picture = () => page.locator("#orbit").screenshot({ mask: [overlays] });
+  // Move the pointer off the play button so its hover tooltip does not fade in during the pause check.
+  await page.mouse.move(0, 0);
   // The view draws the paused frame on its next animation frame; two frames later it is on screen.
   await painted(page);
   const rainy = await picture();
@@ -98,7 +100,7 @@ test("the offline editor keeps an older city's empty bus on the street across du
   };
   await page.getByRole("tab", { name: "Systems", exact: true }).click();
   const expected = sessionDownload(await download("Download session", "browser-run"));
-  const files = unzipSync(await download("Export", "project.zip"));
+  const files = unzipSync(await downloadProjectZip(page, path.join(dir, "project.zip")));
   for (const [name, contents] of Object.entries(files)) {
     const local = path.join(dir, name);
     await mkdir(path.dirname(local), { recursive: true });

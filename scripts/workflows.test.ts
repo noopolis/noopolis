@@ -23,11 +23,12 @@ interface WorkflowJob {
   permissions?: Record<string, unknown>;
   environment?: { name?: string; url?: string };
   env?: Record<string, unknown>;
-  strategy?: { "fail-fast"?: boolean; matrix?: { shard?: string[] } };
+  strategy?: { "fail-fast"?: boolean; "max-parallel"?: number; matrix?: { shard?: string[] } };
   steps?: WorkflowStep[];
 }
 
 interface WorkflowDoc {
+  concurrency?: { group?: string; "cancel-in-progress"?: boolean };
   on?: {
     push?: { branches?: string[] };
     pull_request?: { types?: string[] } | null;
@@ -130,16 +131,48 @@ for (const file of files) {
       }
     }
     if (file === "full.yml") {
-      const job = workflow.jobs.verify;
-      assert.ok(job);
-      const steps = job.steps ?? [];
-      const ffmpegIndex = steps.findIndex(s => s.name === "Ensure FFmpeg is installed");
-      const verifyIndex = steps.findIndex(s => s.run === "pnpm verify --browser");
-      assert.ok(ffmpegIndex >= 0 && ffmpegIndex < verifyIndex, "full.yml must ensure FFmpeg before pnpm verify --browser");
-      const ffmpegRun = steps[ffmpegIndex]?.run ?? "";
+      assert.deepEqual(Object.keys(workflow.jobs).sort(), ["build", "summary", "test"]);
+      const buildJob = workflow.jobs.build;
+      const testJob = workflow.jobs.test;
+      const summaryJob = workflow.jobs.summary;
+      assert.ok(buildJob && testJob && summaryJob);
+
+      const buildSteps = buildJob.steps ?? [];
+      assert.ok(buildSteps.some(s => s.run === "pnpm build"));
+      assert.ok(buildSteps.some(s => s.run === "pnpm lint:deps"));
+      assert.ok(buildSteps.some(s => s.run === "pnpm lint"));
+      assert.ok(buildSteps.some(s => s.run === "pnpm typecheck"));
+
+      assert.equal(workflow.concurrency?.["cancel-in-progress"], true);
+      assert.equal(workflow.concurrency?.group, "verify-${{ github.ref }}");
+      assert.equal(testJob.needs, "build");
+      assert.equal(testJob.strategy?.["fail-fast"], false);
+      assert.equal(testJob.strategy?.["max-parallel"], 8);
+      assert.ok(Array.isArray(testJob.strategy?.matrix?.shard) && testJob.strategy.matrix.shard.length >= 4);
+      const testSteps = testJob.steps ?? [];
+      const ffmpegIndex = testSteps.findIndex(s => s.name === "Ensure FFmpeg is installed");
+      const browserTestIndex = testSteps.findIndex(s => s.run === "node scripts/run-nightly-shard.ts");
+      assert.ok(ffmpegIndex >= 0 && ffmpegIndex < browserTestIndex, "full.yml test job must ensure FFmpeg before running tests");
+      const shardStep = testSteps[browserTestIndex];
+      assert.equal(shardStep?.env?.SHARD, "${{ matrix.shard }}");
+      assert.equal(shardStep?.env?.NIGHTLY_FILES, "${{ inputs.files }}");
+      const ffmpegRun = testSteps[ffmpegIndex]?.run ?? "";
       assert.match(ffmpegRun, /command -v ffmpeg/);
       assert.match(ffmpegRun, /command -v ffprobe/);
       assert.match(ffmpegRun, /apt-get install -y --no-install-recommends ffmpeg/);
+
+      assert.deepEqual(summaryJob.needs, ["build", "test"]);
+      assert.equal(summaryJob.if, "always()");
+      assert.ok((summaryJob.steps ?? []).some(s => s.run === "node scripts/summarize-nightly.ts test-results"));
+
+      for (const job of Object.values(workflow.jobs)) {
+        for (const step of job.steps ?? []) {
+          if (step.uses) assert.match(step.uses, /@[0-9a-f]{40}$/);
+          if (step.run) {
+            assert.doesNotMatch(step.run, /\$\{\{\s*(?:github\.event|steps\.|needs\.|secrets\.)/, "avoid interpolating untrusted or secret expressions in shell");
+          }
+        }
+      }
     }
     if (file === "pages.yml") {
       assert.deepEqual(Object.keys(workflow.jobs).sort(), ["build", "deploy", "verify"]);

@@ -5,7 +5,14 @@ import type { Page } from "playwright-core";
 // Stops the page clock a moment ahead of its current time. Pausing at the time the page reports would land in
 // the past by the time the call arrives on a loaded runner; the moment in between passes as usual.
 async function freeze(page: Page): Promise<void> {
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  for (let lead = 1000; ; lead *= 2) {
+    try {
+      await page.clock.pauseAt(await page.evaluate((ms) => Date.now() + ms, lead));
+      return;
+    } catch (error) {
+      if (lead >= 16000 || !/fast-forward to the past/i.test(String(error))) throw error;
+    }
+  }
 }
 
 // Resolves once the page has rendered two more frames, so a draw it scheduled for the next frame is on screen.

@@ -7,6 +7,7 @@ import type { Page } from "playwright-core";
 import { test } from "vitest";
 import { registryDocument } from "../src/simulation/catalog/index.ts";
 import { driver, launchChrome } from "./chrome-driver.ts";
+import { openPlaceFinder } from "./place-finder-driver.ts";
 import { openWithWorkspace, testProviders } from "./workspace-driver.ts";
 
 const crumbs = (page: Page): Promise<string[]> => page.locator(".inside-crumbs li").allInnerTexts();
@@ -22,12 +23,13 @@ test("one click goes inside a head, a face drills into a part, two heads sit sid
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] }, {}, testProviders());
   await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 120000 });
 
-  // Mara chosen in the world: the world and her panel each offer the way in.
-  await page.getByRole("button", { name: "Find a place" }).click();
+  // Mara chosen in the world: her panel offers the way into her head.
+  await openPlaceFinder(page);
   await page.getByRole("combobox", { name: "Search places, agents and vehicles" }).fill("Mara");
   await page.locator(".place-finder-result[data-type='agent'][data-place-id='mara']").click();
-  await page.locator("#inspector[data-entity='mara']").getByRole("button", { name: "Go inside Mara's head" }).waitFor();
-  await page.locator(".world-hud").getByRole("button", { name: "Go inside Mara's head" }).click();
+  const inside = page.locator("#inspector[data-entity='mara'] [data-action='inside'][data-id='enter:mara']");
+  await inside.waitFor();
+  await inside.click();
 
   // Her five parts sit round her head; each speaks in turn, then she says the line aloud.
   const mara = page.locator("[data-inner-room='mara']");

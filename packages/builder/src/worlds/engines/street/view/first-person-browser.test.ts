@@ -15,7 +15,7 @@ test("Amsterdam: see through a resident, exit, then walk clear of a facade and a
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
   const project = amsterdamSociety();
   const view = { view: "3d", cityVersion: 2, canvasLayout: 2, focus: project.id, selected: "anneke-de-vries",
-    cityAnchor: [0, .33, 0], yaw: 0, tilt: .65, zoom: 1.3, outline: false, inspectorOpen: false, cityTourSeen: true };
+    cityAnchor: [0, .33, 0], yaw: 0, tilt: .65, zoom: 0.3, outline: false, inspectorOpen: false, cityTourSeen: true };
   const url = new URL(`../../../../../dist/offline.html?page=canvas&project=${project.id}&quality=high&capture=landing#world`, import.meta.url);
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] },
     { ["noopolis.view.v2." + project.id]: JSON.stringify(view) });
@@ -31,6 +31,11 @@ test("Amsterdam: see through a resident, exit, then walk clear of a facade and a
     assert.equal(xyz.length, 3);
     return [xyz[0]!, xyz[1]!, xyz[2]!];
   };
+  await page.waitForFunction(() => {
+    const detail: { items: ShotVehicle[] } = { items: [] };
+    window.dispatchEvent(new CustomEvent("noopolis:capture-traffic", { detail }));
+    return detail.items.some(v => v.mode === "bus" && v.at);
+  }, undefined, { timeout: 60_000 });
   const buses = await page.evaluate(() => {
     const detail: { items: ShotVehicle[] } = { items: [] };
     window.dispatchEvent(new CustomEvent("noopolis:capture-traffic", { detail }));
@@ -40,7 +45,11 @@ test("Amsterdam: see through a resident, exit, then walk clear of a facade and a
   assert.ok(bus, "There is a bus in the paused city");
   const zoom = page.locator(".map-dock-camera [data-zoom]");
   const skyScale = await zoom.textContent();
-  await button.click();
+  const clickFirstPerson = async (): Promise<void> => {
+    await page.locator(".map-dock").hover();
+    await button.click();
+  };
+  await clickFirstPerson();
   await done("eyes");
   assert.equal(await zoom.textContent(), skyScale, "The sky zoom stays put while the perspective lens moves");
   assert.equal(await pane.getAttribute("data-following"), view.selected);
@@ -66,7 +75,7 @@ test("Amsterdam: see through a resident, exit, then walk clear of a facade and a
   await page.keyboard.press("Shift+f");
   await done("walk");
   assert.equal(await pane.getAttribute("data-cutaway"), "home-de-vries");
-  await button.click();
+  await clickFirstPerson();
   await done("sky");
 
   await page.keyboard.press("Escape");

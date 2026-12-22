@@ -59,8 +59,8 @@ function PersonWhatIf({ society, person }: { society: Society; person: Person })
 /** One end of the day rail: the home or workplace it names opens that place (the city scopes to it). */
 function PulseEnd({ label, id }: { label: string; id: string | undefined }): React.JSX.Element {
   return id
-    ? <button type="button" className="v33-pulse-link t-clip" data-action="select" data-id={id}>{label}</button>
-    : <span className="t-clip">{label}</span>;
+    ? <button type="button" className="v33-pulse-link t-clip" data-action="select" data-id={id} title={label}>{label}</button>
+    : <span className="t-clip" title={label}>{label}</span>;
 }
 
 function NeedsSubSheet({ society, person, pov, onNavigate }: {
@@ -184,7 +184,7 @@ function MindSubSheet({ society, person, pov, onNavigate }: {
           {recent.map((entry) => (
             <div key={entry.id} className="v33-flow-row">
               <i><Icon name={iconFor(entry.kind)} /></i>
-              <span className="t-clip">{entry.text}</span>
+              <span className="t-clip" title={entry.text}>{entry.text}</span>
               <small>{entry.time}</small>
             </div>
           ))}
@@ -303,7 +303,7 @@ export function PersonSheet({ view, society, person, pov, relations, ui, data, o
     <PanelBody label={person.name}>
       <div className="v33-pulse" data-mind-now data-tick={pov.live ? pov.tick : ""}>
         <strong className="v33-pulse-head t-clip" title={pulse.headline}>{pulse.headline}</strong>
-        <small className="t-clip">{pulse.subline}</small>
+        <small className="t-clip" title={pulse.subline}>{pulse.subline}</small>
         <div className="v33-rail" aria-hidden="true">
           <span className="v33-rail-fill" style={{ width: `${pulse.progressPercent}%` }} />
         </div>

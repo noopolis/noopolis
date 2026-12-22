@@ -24,10 +24,22 @@ test("a crowd fills in after the first frame, as the whole session has it at tha
   const dir = await mkdtemp(join(tmpdir(), "crowd-later-"));
   t.onTestFinished(async () => { await browser.close(); await site.close(); await rm(dir, { recursive: true, force: true }); });
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await page.addInitScript(() => {
+    const win = window as Window & { __firstCrowd?: number };
+    const capture = (): boolean => {
+      const el = document.querySelector<HTMLElement>(".orbit-pane[data-live-tick]");
+      if (!el) return false;
+      win.__firstCrowd = Number(el.dataset["crowdTotal"] ?? 0);
+      return true;
+    };
+    const obs = new MutationObserver(() => { if (capture()) obs.disconnect(); });
+    obs.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-live-tick"] });
+  });
   await openWithWorkspace(page, site.origin + "canvas/?project=" + project.id + "#world", { ...emptyWorkspace(), active: project.id, societies: [project] });
   const pane = page.locator(".orbit-pane[data-live-tick]"), idle = page.locator('.live-dock[aria-busy="false"]');
   await pane.waitFor({ timeout: 30000 });
-  const early = Number(await pane.getAttribute("data-crowd-total") ?? 0);
+  const early = await page.evaluate(() => (window as Window & { __firstCrowd?: number }).__firstCrowd)
+    ?? Number(await pane.getAttribute("data-crowd-total") ?? 0);
 
   await idle.waitFor({ state: "attached", timeout: 90000 });
   await page.getByRole("button", { name: "Pause live simulation" }).click();

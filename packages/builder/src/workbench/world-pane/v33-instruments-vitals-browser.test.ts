@@ -89,6 +89,9 @@ describe.skipIf(!driver)("V33 vitals instruments", () => {
       const from = Number(await page.locator(".live-dock").getAttribute("data-live-tick"));
       await page.waitForFunction((n) => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= n, from + scenario.ticks, { timeout: 560_000, polling: 100 });
       await page.getByRole("button", { name: "Pause live simulation" }).click();
+      await page.getByRole("button", { name: "Play live simulation" }).waitFor();
+      await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
+      await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
       const tally = await raw(page);
       const ms = timer?.();
       assert.ok(tally.tickMinutes && tally.tickMinutes > 0, "the frame note carries the tick length");

@@ -112,7 +112,7 @@ test("Berlin resumes its paid household, profile, Feed and recorded timeline aft
   await page.close();
   page = await context.newPage();
   await page.goto(home);
-  const saved = page.locator('.v33h-card[data-action="open-society"][data-id="berlin-corner"]').first();
+  const saved = page.locator('[data-action="open-society"][data-id="berlin-corner"]').first();
   await saved.evaluate(el => new MutationObserver(() => {
     if (el.textContent?.includes("Opening project")) sessionStorage.setItem("saw-opening", "yes");
   }).observe(el, { subtree: true, childList: true, characterData: true }));

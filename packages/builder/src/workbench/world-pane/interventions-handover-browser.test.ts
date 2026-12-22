@@ -3,7 +3,7 @@
 // the run opens gives the same events after a jump and after ordinary playback, and a reset starts the ledger over.
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
-import { beforeAll, describe, test } from "vitest";
+import { beforeAll, describe, onTestFinished, test } from "vitest";
 import type { Browser, Page } from "playwright-core";
 import { emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
@@ -126,6 +126,7 @@ describe.skipIf(!driver)("Interventions: a schedule edit while the world plays",
     // A jump the moment the clock shows, before the crowd's session is in: the early session without the crowd lands
     // it, and the whole session that catches up takes over close behind instead of waiting days ahead of the clock.
     const early = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    onTestFinished(() => early.close().catch(() => undefined));
     await early.addInitScript(watch);
     const town = newsroom(SAVED);
     await openWithWorkspace(early, `${site.origin}canvas/?project=${town.id}#world`, { ...emptyWorkspace(), active: town.id, societies: [town] });

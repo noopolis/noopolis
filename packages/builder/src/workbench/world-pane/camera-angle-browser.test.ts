@@ -2,7 +2,7 @@
 // reopen, a place without a front desk says so and keeps the overhead picture, residents cannot change it, and a
 // cone points the way its building faces on the map as drawn, stretched or not.
 import assert from "node:assert/strict";
-import { beforeAll, describe, test } from "vitest";
+import { beforeAll, describe, onTestFinished, test } from "vitest";
 import type { Browser, Page } from "playwright-core";
 import { addCamera, emptyWorkspace, installCameraService, setCameraView, setDuty, validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
@@ -56,7 +56,7 @@ describe.skipIf(!driver)("V33 camera angle and phone cones", () => {
     assert.equal(await angle(page, "overhead").getAttribute("aria-checked"), "true", "a saved camera without a view is overhead");
     assert.deepEqual(await tileEye(page), { eye: null, low: false });
     await angle(page, "desk").click();
-    await page.waitForFunction(() => document.querySelector(".v33-cam-render")?.getAttribute("data-eye") === "desk", undefined, { timeout: 90_000 });
+    await page.waitForFunction(() => document.querySelector(".v33-cam-render")?.getAttribute("data-eye") === "desk" && !!document.querySelector(".v33-cam-render .orbit-pane[data-camera-low]"), undefined, { timeout: 90_000 });
     assert.equal(await angle(page, "desk").getAttribute("aria-checked"), "true");
     assert.equal((await tileEye(page)).low, true, "the tile stands at eye level");
     await page.reload();
@@ -116,6 +116,7 @@ describe.skipIf(!driver)("V33 camera angle and phone cones", () => {
     const { page, errors } = await openScene(browser, site.origin, desk);
     await openFeed(page, "Lobby");
     await page.waitForFunction(() => document.querySelector(".v33-cam-render")?.getAttribute("data-eye") === "desk", undefined, { timeout: 90_000 });
+    await page.locator(".v33-cam-render .orbit-pane[data-camera-low]").waitFor({ timeout: 90_000 });
     const seen = await lensOf(page);
     const cone = await coneFor(page, "Lobby");
     assert.ok(apart(seen, cone) < 3, `desk: the cone ${cone} is the rendered lens ${seen}`);
@@ -193,6 +194,7 @@ describe.skipIf(!driver)("V33 camera angle and phone cones", () => {
     test(`on ${name} a touch picks the angle, Access stays reachable, and each cone turns by the map as drawn`, { timeout: 300_000 }, async () => {
       const s = society();
       const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, deviceScaleFactor: 1, reducedMotion: "reduce" });
+      onTestFinished(() => page.close().catch(() => undefined));
       const errors: string[] = [];
       page.on("pageerror", (err) => errors.push("pageerror: " + err.message));
       await openWithWorkspace(page, `${site.origin}canvas/?project=${s.id}#world`, { ...emptyWorkspace(), active: s.id, societies: [s] });

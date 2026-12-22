@@ -7,6 +7,7 @@ import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import { populations } from "../../../core/index.ts";
 import { driver, launchChrome } from "../../../../../scripts/chrome-driver.ts";
 import { painted } from "../../../../../scripts/time-driver.ts";
+import { showWorldHud } from "../../../../../scripts/world-toolbox-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
 test("Amsterdam shows the crowd counter and draws walkers at overview zoom at 08:30", {
@@ -33,6 +34,8 @@ test("Amsterdam shows the crowd counter and draws walkers at overview zoom at 08
   await page.locator('.live-dock[aria-busy="false"]').waitFor();
   await painted(page);
 
+  // V33 hides .world-hud at rest until Measure > Live trends opens it.
+  await showWorldHud(page);
   // Crowd counter is visible in the city panel and exposed on `.orbit-pane` right from tick 0.
   const counter = page.locator("[data-crowd-counter]");
   await counter.waitFor({ state: "visible" });

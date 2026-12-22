@@ -9,6 +9,7 @@ import { test } from "vitest";
 import { amsterdamSociety } from "../src/simulation/cities/index.ts";
 import { registryDocument } from "../src/simulation/catalog/index.ts";
 import { driver, launchChrome } from "./chrome-driver.ts";
+import { openPlaceFinder } from "./place-finder-driver.ts";
 import { serveDist } from "./static-site-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
@@ -32,7 +33,7 @@ async function open(page: Page, url: string, project: Society): Promise<void> {
 }
 
 async function findMara(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Find a place" }).click();
+  await openPlaceFinder(page);
   await page.getByRole("combobox", { name: "Search places, agents and vehicles" }).fill("Mara");
   await page.locator(".place-finder-result[data-type='agent'][data-place-id='mara']").click();
 }

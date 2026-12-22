@@ -191,7 +191,8 @@ describe.skipIf(!driver)("V33 World frame", () => {
           await dock.waitFor({ state: "visible" });
           const dockBox = await boxOf(page, `.v33-tool-dock-${tool}`);
           assert.ok(dockBox && dockBox.r <= device.width + 1, `${at}: ${tool} stays on screen`);
-          if (tool !== "build") assert.ok(tools && Math.abs(dockBox.y - tools.b) <= 2, `${at}: ${tool} docks under the toolbar`);
+          const expectedTop = tools ? Math.max(tools.b, topbar?.b ?? 0) : 0;
+          if (tool !== "build") assert.ok(tools && Math.abs(dockBox.y - expectedTop) <= 2, `${at}: ${tool} docks under the toolbar`);
           if (tool === "find") {
             const search = dock.getByLabel("Search people or places");
             await search.fill("Anneke");

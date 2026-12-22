@@ -26,16 +26,19 @@ test("the offline library and canvas palette install and remove public transport
   assert.match(await details.innerText(), /bus station/);
   await details.getByRole("button", { name: "Close City buses" }).click();
   await details.waitFor({ state: "hidden" });
-  const shelf = page.getByRole("region", { name: "World view" }).getByRole("button", { name: "Add", exact: true });
+  const find = page.locator(".v33-tools-bar").getByRole("button", { name: "Find", exact: true });
   // Adding opens the city in the editor, a new document on file://; read storage once that page is up.
-  const opened = async () => { await page.waitForURL(/[?&]page=canvas/); await shelf.waitFor(); };
+  const opened = async () => { await page.waitForURL(/[?&]page=canvas/); await find.waitFor(); };
   await buses.getByRole("button", { name: "Add to city" }).click();
   await opened();
   const stored = () => page.evaluate((key: string) => JSON.parse(localStorage.getItem(key) ?? "null").societies[0].liveSession.publicTransport, STORAGE);
   assert.deepEqual(await stored(), { buses: {} });
   const palette = page.getByRole("complementary", { name: "Component palette" });
   async function choose(id: string) {
-    await shelf.click();
+    if (!(await palette.isVisible())) {
+      if ((await find.getAttribute("aria-expanded")) !== "true") await find.click();
+      await page.getByRole("button", { name: "Add to world", exact: true }).click();
+    }
     await palette.getByRole("tab", { name: "World systems" }).click();
     await palette.locator('[data-id="' + id + '"]').click();
   }

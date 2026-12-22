@@ -6,12 +6,31 @@ import { fileURLToPath } from "node:url";
 import { defineProject, mergeConfig, type ViteUserConfig } from "vitest/config";
 
 const repo = fileURLToPath(new URL("./", import.meta.url));
+const vitestSoftwareGl = path.join(repo, "scripts/vitest-software-gl.ts");
+
+// Software WebGL (headless SwiftShader without a GPU) renders slower than hardware GPUs.
+// One factor scales both Vitest and Playwright timeouts on software-GL runs only.
+export const SOFTWARE_GL_TIMEOUT_FACTOR = 3;
+export const softwareGlTimeoutFactor = process.env.NOOPOLIS_SWIFTSHADER && !process.env.NOOPOLIS_GPU
+  ? SOFTWARE_GL_TIMEOUT_FACTOR
+  : 1;
+if (softwareGlTimeoutFactor > 1) process.env.NOOPOLIS_TIMEOUT_FACTOR = String(softwareGlTimeoutFactor);
+
+const softwareGlTimeoutPlugin = softwareGlTimeoutFactor > 1 ? [{
+  name: "noopolis-software-gl-timeouts",
+  enforce: "pre" as const,
+  resolveId(id: string, importer?: string) {
+    if (id === "vitest" && importer && path.resolve(importer) !== vitestSoftwareGl) return vitestSoftwareGl;
+    return null;
+  },
+}] : [];
 
 // Defaults every workspace project shares. The suite ran under node:test before, which has no
 // time limit and runs after hooks in the order they were added.
 const model = path.dirname(createRequire(import.meta.url).resolve("@noopolis/model/package.json"));
 
 const shared = defineProject({
+  plugins: softwareGlTimeoutPlugin,
   // Tests run the model's TypeScript source, so they never exercise a stale dist/.
   resolve: {
     alias: [
@@ -25,8 +44,8 @@ const shared = defineProject({
     // Every project, run from the root or its own folder, first brings the generated files up to date.
     globalSetup: [path.join(repo, "scripts/generated-setup.ts")],
     environment: "node",
-    testTimeout: 120_000,
-    hookTimeout: 120_000,
+    testTimeout: 120_000 * softwareGlTimeoutFactor,
+    hookTimeout: 120_000 * softwareGlTimeoutFactor,
     sequence: { hooks: "list" },
   },
 });
