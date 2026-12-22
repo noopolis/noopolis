@@ -8,7 +8,7 @@ import {
   DOT_INSTANCE_FLOATS, projectEye, projectWalkerGroups, visibleGroundBounds, visibleGroundEdges, walkerGroupColor, walkerLod,
   writeDotInstance, writeFigureInstance, type GroupColorKey,
 } from "../../../shared/layout/index.ts";
-import type { DotDraw, TrafficInstance, TrafficPose } from "../../../shared/three/index.ts";
+import type { DotDraw, TrafficInstance, TrafficItem, TrafficPose } from "../../../shared/three/index.ts";
 import {
   nearestWalkCorridor, placeVisibleCrowd,
   type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex,
@@ -43,6 +43,8 @@ export interface PreparedWalkers extends WalkerCounts {
 
 export interface DrawnTraffic extends WalkerCounts {
   readonly items: TrafficInstance[];
+  // People of a great crowd and their wares: drawn, but not picked, followed or counted one by one.
+  readonly crowd: readonly TrafficItem[];
 }
 
 export interface WalkerFrameInput {

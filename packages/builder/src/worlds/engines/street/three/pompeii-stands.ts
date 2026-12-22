@@ -15,8 +15,8 @@ import { AMPHITHEATRE, venueBuilding } from "../layout/pompeii-venue-schedule.ts
 import type { NightPose } from "../layout/red-window-figures.ts";
 
 /** Pixels a metre covers where a person is drawn in full, as a joined model, or at all; and how many of the first two. */
-const FULL_PX = 95, JOINED_PX = 30, SEEN_PX = 2.2, FULL_MAX = 36, JOINED_MAX = 420;
-/** Milliseconds a frame may spend on clothes and models not made yet. */
+const FULL_PX = 95, JOINED_PX = 24, SEEN_PX = 2.2, FULL_MAX = 36, JOINED_MAX = 420;
+/** Milliseconds a frame may spend on clothes and models not made yet; one model is made in any case, so no crowd waits. */
 const MAKE_MS = 6;
 
 export interface DrawnStands { readonly poses: readonly NightPose[]; readonly items: readonly TrafficItem[] }
@@ -29,7 +29,7 @@ export type Hidden = (x: number, y: number, z: number) => boolean;
 export function drawnStands(map: CityMap, minute: number, camera: SceneCamera, hides: (shell: ReturnType<typeof AMPHITHEATRE_CROWD.shell>) => Hidden): DrawnStands {
   const b = map.city === "pompeii" ? venueBuilding(map, AMPHITHEATRE) : undefined;
   if (!b) return none;
-  const eye = camera.perspective, shell = AMPHITHEATRE_CROWD.shell(map, b), hidden = hides(shell), { front, right, down, w, h } = camera, until = performance.now() + MAKE_MS;
+  const eye = camera.perspective, shell = AMPHITHEATRE_CROWD.shell(map, b), hidden = hides(shell), { front, right, down, w, h } = camera;
   if ((eye ? eye.focal / Math.max(eye.near, Math.hypot(eye.eye[0]! - shell[0], eye.eye[2]! - shell[1]) - shell[2]) : camera.scale) < SEEN_PX * M) return none;
   // Straight to the screen, without an object for each of thousands: a parallel view, or a real eye.
   const seen = (x: number, y: number, z: number): number => {
@@ -52,27 +52,29 @@ export function drawnStands(map: CityMap, minute: number, camera: SceneCamera, h
     items.push(item);
     if (person.sells) items.push(basketOf(person, item.scale));
   };
-  // The nearest first: what cannot be made in this frame's time comes in the next.
+  // The nearest first: what cannot be made in this frame's time comes in the next, and a model like it stands in.
+  const until = performance.now() + MAKE_MS;
+  let made = 0;
+  const ready = (): boolean => made++ === 0 || performance.now() < until;
   close.sort((p, q) => q.px - p.px).forEach(({ person, seat, px }, i) => {
-    const look = lookOf(seat, until);
+    const look = lookOf(seat);
     if (i < FULL_MAX && px >= FULL_PX) {
       poses.push({ ...movingPose({ ...person, id: spectatorId(seat) }), venue: AMPHITHEATRE });
-      if (person.sells && look) items.push(basketOf(person, PEOPLE_SCALE * look.scale));
-    } else if (look) show(person, (i < FULL_MAX + JOINED_MAX ? joinedOf(person, seat, look, until) : undefined) ?? figureOf(person, seat, look));
+      if (person.sells) items.push(basketOf(person, PEOPLE_SCALE * look.scale));
+    } else show(person, (i < FULL_MAX + JOINED_MAX ? joinedOf(person, seat, look, ready) : undefined) ?? figureOf(person, seat, look));
   });
   for (const [person, seat] of distant) {
-    const look = lookOf(seat, until);
+    const look = looks.get(seat) ?? (performance.now() < until ? lookOf(seat) : undefined);
     if (look) show(person, figureOf(person, seat, look));
   }
   return { poses, items };
 }
 
-function lookOf(seat: AmphitheatreSeat, until: number): CrowdLook | undefined {
+function lookOf(seat: AmphitheatreSeat): CrowdLook {
   let look = looks.get(seat);
-  if (!look && performance.now() < until) looks.set(seat, (look = lookNow(seat)));
+  if (!look) { const id = spectatorId(seat); looks.set(seat, (look = crowdLook(id, periodCrowdOutfit(id)))); }
   return look;
 }
-const lookNow = (seat: AmphitheatreSeat): CrowdLook => { const id = spectatorId(seat); return crowdLook(id, periodCrowdOutfit(id)); };
 
 const actOf = (person: Spectator): CrowdAct => (person.activity === "cheer" || person.activity === "applaud" ? person.activity : undefined);
 /** Where a model stands: a seated one is held by its hips. */
@@ -100,8 +102,8 @@ function basketOf(person: Spectator, scale: number): TrafficItem {
     ...((person.alpha ?? 1) < 1 && { alpha: person.alpha }) };
 }
 
-function joinedOf(person: Spectator, seat: AmphitheatreSeat, look: CrowdLook, until: number): TrafficItem | undefined {
-  const seated = person.posture === "seated", body = crowdBody(look, seated ? "seated" : "standing", person.index * 7 + seat.bay, seat.step, () => performance.now() < until);
+function joinedOf(person: Spectator, seat: AmphitheatreSeat, look: CrowdLook, ready: () => boolean): TrafficItem | undefined {
+  const seated = person.posture === "seated", body = crowdBody(look, seated ? "seated" : "standing", person.index * 7 + seat.bay, seat.step, ready);
   if (!body) return undefined;
   const scale = PEOPLE_SCALE * body.scale, stride = strideOf(person, scale), pose = body.pose(person.index * 3 + seat.row, { act: actOf(person), stride });
   return { mesh: body.mesh, at: footOf(person), scale, turn: [Math.cos(person.heading), Math.sin(person.heading)], step: pose ? 0 : (stride?.[0] ?? 0), ink: look.ink, palette: look.palette,

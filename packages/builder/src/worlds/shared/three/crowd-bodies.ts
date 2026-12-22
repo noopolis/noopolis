@@ -24,21 +24,23 @@ export function crowdLook(id: string, outfit: OutfitId): CrowdLook {
 
 /** What someone in the crowd does: rests or stands about, cheers, claps, or walks with this step (sine and cosine of the stride). */
 export type CrowdMove = { readonly act?: CrowdAct; readonly stride?: readonly [number, number] | undefined };
-export interface CrowdBody { readonly mesh: CityMesh; readonly scale: number; pose(n: number, move: CrowdMove): Float32Array | undefined }
+export interface CrowdBody { readonly mesh: CityMesh; readonly scale: number; readonly of: readonly [OutfitId, woman: boolean, CrowdPosture, tread: number]; pose(n: number, move: CrowdMove): Float32Array | undefined }
 const bodies = new Map<string, CrowdBody>();
 /** Models of one outfit, and poses of one model: enough that neighbours differ. */
 const VARIANTS = 3, POSES = 5;
 
 /** The joined near parts of a person in `outfit`; `n` picks a variant, and `tread` is how far under the seat the feet
- * rest, in world units. Undefined when it is not built yet and `ready` refuses to build it now. */
+ * rest, in world units. While `ready` refuses to build it, the nearest thing that is built stands in; undefined when
+ * nothing in that posture is. */
 export function crowdBody(look: CrowdLook, posture: CrowdPosture, n: number, tread: number, ready: () => boolean): CrowdBody | undefined {
   const variant = n % VARIANTS, step = Math.round(tread * 100) / 100, key = [look.outfit, look.woman, posture, variant, posture === "seated" ? step : ""].join("/");
   const hit = bodies.get(key);
-  if (hit || !ready()) return hit;
+  if (hit) return hit;
+  if (!ready()) return standIn(look, posture, step);
   let id = "";
   for (let k = 0, left = variant + 1; left; k++) { const person = personOf((id = `crowd.${k}`), false); if ((person.presents === "woman") === look.woman && person.hair !== "bald") left--; }
   const model = personModel(id, false, posture, { period: look.outfit }), mesh = joined(model.near), skeleton = mesh.skin!, { carry } = model, poses = new Map<string, Float32Array | undefined>();
-  const body: CrowdBody = { mesh, scale: model.scale, pose(k, { act, stride }) {
+  const body: CrowdBody = { mesh, scale: model.scale, of: [look.outfit, look.woman, posture, step], pose(k, { act, stride }) {
     if (stride) return carry && crowdStride(skeleton, stride[0], stride[1], carry);
     const one = k % POSES, name = `${act}/${one}`;
     if (!poses.has(name)) poses.set(name, posture === "standing" && !act ? carry && crowdStride(skeleton, 0, 1, carry)
@@ -47,6 +49,15 @@ export function crowdBody(look: CrowdLook, posture: CrowdPosture, n: number, tre
   } };
   bodies.set(key, body);
   return body;
+}
+/** A built model in the same posture: of the same clothes and body if there is one, on a tread as near as can be. */
+function standIn(look: CrowdLook, posture: CrowdPosture, step: number): CrowdBody | undefined {
+  let best: CrowdBody | undefined, least = Infinity;
+  for (const body of bodies.values()) {
+    const [outfit, woman, held, tread] = body.of, off = (outfit === look.outfit ? 0 : 1) + (woman === look.woman ? 0 : 2) + (posture === "seated" ? Math.abs(tread - step) * 20 : 0);
+    if (held === posture && off < least) { best = body; least = off; }
+  }
+  return best;
 }
 /** The size a map of true scale draws people at (city-map-levels.ts PEOPLE_SCALE). */
 const PEOPLE = 0.5875;
