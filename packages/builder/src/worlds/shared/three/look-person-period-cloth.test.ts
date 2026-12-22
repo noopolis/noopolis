@@ -107,3 +107,31 @@ test("a woman's mantle covers her head and falls behind her face, at any distanc
     assert.ok(reach(0) < .07, `${level}, ${id}: cloth ${reach(0).toFixed(3)} forward, over the brow and the eyes`);
   }
 });
+
+test("no belt or tunic shows through the back of a mantle or a toga", () => {
+  for (const level of ["near", "close"] as const) for (const outfit of ["stola-palla", "toga"] as const) for (const id of ["walker.1", "walker.5", "walker.8"]) {
+    const model = dressed(outfit, "standing", id)[level], over = model.at(hasPersonPeriodHead(outfit) ? -2 : -1)!;
+    const all = model.flatMap((mesh) => mesh.faces.flatMap((face) => face.points.slice(2).map((_, i) => ({ mesh, tri: [face.points[0]!, face.points[i + 1]!, face.points[i + 2]!] as V[] }))));
+    const bare: string[] = [];
+    let count = 0;
+    // A tint (no green) is the tunic's own cloth; the drape has a colour of its own.
+    for (const face of over.faces.filter((each) => each.paint.rgb[1] > 0)) for (const corner of face.points) {
+      // Between the middle of the face and each of its corners.
+      const [x, y, z] = [0, 1, 2].map((k) => .4 * corner[k]! + .6 * face.points.reduce((sum, p) => sum + p[k]!, 0) / face.points.length) as [number, number, number];
+      if (x > -.03 || Math.abs(z) > .08 || y < .4 || y > .68) continue;
+      count++;
+      // The hindmost cloth at this place: what an eye behind the wearer sees.
+      let last = 0, seen: (typeof all)[number] | undefined;
+      for (const each of all) {
+        const [a, b, c] = each.tri as [V, V, V], det = (b[1]! - a[1]!) * (c[2]! - a[2]!) - (b[2]! - a[2]!) * (c[1]! - a[1]!);
+        if (Math.abs(det) < 1e-12) continue;
+        const u = ((y - a[1]!) * (c[2]! - a[2]!) - (z - a[2]!) * (c[1]! - a[1]!)) / det, v = ((b[1]! - a[1]!) * (z - a[2]!) - (b[2]! - a[2]!) * (y - a[1]!)) / det;
+        const deep = a[0]! + u * (b[0]! - a[0]!) + v * (c[0]! - a[0]!);
+        if (u >= 0 && v >= 0 && u + v <= 1 && deep < last - 1e-9) { last = deep; seen = each; }
+      }
+      if (seen && seen.mesh !== over) bare.push(`${y.toFixed(2)} ${z.toFixed(2)}`);
+    }
+    assert.ok(count > 20, `${outfit}, ${level}: ${count} faces on the back`);
+    assert.equal(bare.length, 0, `${outfit}, ${level}, ${id}: bare at ${bare.join(", ")}`);
+  }
+});

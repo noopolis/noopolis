@@ -88,7 +88,8 @@ function draw(sink: MeshSink, weights: Weights, art: AuthoredPerson, s: PeriodSt
   };
   const ring = (over: readonly DrawnPart[], low: number, high: number, paint: Material, lift?: number, x = 0, z = 0): void =>
     band(over, n, (t) => round(low, wave(t, 1), x, z), (t) => round(high, wave(t, 1), x, z), paint, lift, over !== cloth);
-  const down = fine ? 18 : 9, hem = s.garment === "skirt" ? .27 : .225;
+  // What is worn over the belt clears it and the blouse, also where the plainer body has long flat faces.
+  const clear = fine ? .021 : .026, down = fine ? 18 : 9, hem = s.garment === "skirt" ? .27 : .225;
 
   // The tunic blouses over where the skirt joins; a belt holds it there.
   if (s.garment === "dress") ring(cloth, .496, .545, tinted, .005);
@@ -103,13 +104,13 @@ function draw(sink: MeshSink, weights: Weights, art: AuthoredPerson, s: PeriodSt
   }
   if (s.toga) {
     // One loop over the left shoulder and under the right arm to the hip, in the plane that leans that way.
-    const lean = 1.02, sin = Math.sin(lean), cos = Math.cos(lean), wide = .075;
+    const lean = 1.02, sin = Math.sin(lean), cos = Math.cos(lean), wide = .09, strips = 5;
     const loop = (off: number) => (t: number): Ray => {
       const turn = wave(t, 1), side = Math.sin(turn);
       return [[0, .625 + cos * off, -.004 + sin * off], [Math.cos(turn), -sin * side, cos * side]];
     };
-    for (let i = 0; i < 3; i++) band(cloth, n, loop(-wide / 2 + (wide * i) / 3), loop(-wide / 2 + (wide * (i + 1)) / 3), s.toga, .012);
-    if (s.border) band(cloth, n, loop(wide / 2 - .014), loop(wide / 2), s.border, .015);
+    for (let i = 0; i < strips; i++) band(cloth, 40, loop(-wide / 2 + (wide * i) / strips), loop(-wide / 2 + (wide * (i + 1)) / strips), s.toga, clear);
+    if (s.border) band(cloth, 40, loop(wide / 2 - .014), loop(wide / 2), s.border, clear + .003);
   }
   if (s.mantle) {
     // A cloak round the neck and over both shoulders, drawn across the breast, hanging behind; seated it ends on the seat.
@@ -118,8 +119,9 @@ function draw(sink: MeshSink, weights: Weights, art: AuthoredPerson, s: PeriodSt
       const turn = wave(t, 1), fore = Math.max(0, Math.cos(turn)), low = -.1 - fore * (.12 - .45 * Math.sin(turn)), up = low + (1.08 - low) * share;
       return [[0, .7, 0], [Math.cos(turn) * Math.cos(up), Math.sin(up), Math.sin(turn) * Math.cos(up)]];
     };
-    for (let i = 0; i < 4; i++) band(cloth, n, over(i / 4), over((i + 1) / 4), s.mantle, .017);
-    for (let i = 0; i < 8; i++) band(cloth, down, (t) => ahead(y(t), -.1 + .025 * i, -1), (t) => ahead(y(t), -.075 + .025 * i, -1), s.mantle, .018);
+    for (let i = 0; i < 4; i++) band(cloth, 32, over(i / 4), over((i + 1) / 4), s.mantle, clear);
+    // A hair off the middle: a ray along the seam of the body's two halves falls between them.
+    for (let i = 0; i < 8; i++) band(cloth, 24, (t) => ahead(y(t), -.099 + .025 * i, -1), (t) => ahead(y(t), -.074 + .025 * i, -1), s.mantle, clear);
   }
   if (s.bulla) band(cloth, 1, (t) => ahead(.655 - .03 * t, -.013), (t) => ahead(.655 - .03 * t, .013), s.bulla, .012);
   if (s.greaves) for (const side of [-1, 1]) for (const [low, high] of [[.08, .14], [.14, .2]] as const) ring(legs, low, high, s.greaves, .008, .006, side * .051);
