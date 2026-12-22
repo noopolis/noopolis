@@ -99,7 +99,7 @@ export function unclampSleeves(garment: SkinnedMesh, cloned: Map<SkinnedMesh, Bu
     const ids = members.get(r)!, vi = verts[r]!, isL = vi.x >= 0, lr = isL ? lrL : lrR, wr = isL ? wrL : wrR;
     const ab = wr.clone().sub(lr), yz2 = ab.y * ab.y + ab.z * ab.z;
     if (yz2 < 1e-8) continue;
-    const u = Math.max(0, Math.min(.94, ((vi.y - lr.y) * ab.y + (vi.z - lr.z) * ab.z) / yz2));
+    const u = Math.max(0, Math.min(.97, ((vi.y - lr.y) * ab.y + (vi.z - lr.z) * ab.z) / yz2));
     c.copy(lr).addScaledVector(ab, u);
     const tDir = ab.clone().normalize(), e1 = new Vector3(0, -tDir.z, tDir.y).normalize();
     const e2 = new Vector3().crossVectors(tDir, e1).normalize();
@@ -158,19 +158,28 @@ export function unclampSleeves(garment: SkinnedMesh, cloned: Map<SkinnedMesh, Bu
   }
   if (geo.index) {
     const out = geo.index.array.slice() as Uint16Array | Uint32Array;
-    let flipped = false;
+    let changed = false;
     for (let t = 0; t < out.length; t += 3) {
       const a = out[t]!, b = out[t + 1]!, d = out[t + 2]!;
-      const k = cand.has(rep[a]!) ? rep[a]! : cand.has(rep[b]!) ? rep[b]! : cand.has(rep[d]!) ? rep[d]! : -1;
-      if (k < 0) continue;
-      const { lr, ab } = cand.get(k)!, va = verts[a]!, vb = verts[b]!, vc = verts[d]!;
+      if (a === b || b === d || d === a) continue;
+      const va = verts[a]!, vb = verts[b]!, vc = verts[d]!;
       mid.copy(va).add(vb).add(vc).multiplyScalar(1 / 3);
-      const u = Math.max(0, Math.min(1, mid.clone().sub(lr).dot(ab) / ab.lengthSq()));
-      rad.copy(mid).sub(lr).addScaledVector(ab, -u);
+      if (Math.abs(mid.x) < maxAbsX - .06) continue;
+      const isL = mid.x >= 0, lr = isL ? lrL : lrR, wr = isL ? wrL : wrR;
+      const ab = wr.clone().sub(lr), len2 = ab.lengthSq();
+      const u = mid.clone().sub(lr).dot(ab) / len2;
+      if (u < .05 || u > 1.05) continue;
+      rad.copy(mid).sub(lr).addScaledVector(ab, -Math.max(0, Math.min(1, u)));
       fn.crossVectors(eA.subVectors(vb, va), eB.subVectors(vc, va));
-      if (fn.dot(rad) < 0) { out[t + 1] = d; out[t + 2] = b; flipped = true; }
+      const fLen = fn.length(), rLen = rad.length();
+      if (fLen < 1e-9 || rLen < 1e-6) continue;
+      const dot = fn.dot(rad) / (fLen * rLen);
+      if (u > .93 && Math.abs(dot) < .15) { out[t + 1] = a; out[t + 2] = a; changed = true; continue; }
+      if (dot < -.4 || (dot < 0 && (cand.has(rep[a]!) || cand.has(rep[b]!) || cand.has(rep[d]!)))) {
+        out[t + 1] = d; out[t + 2] = b; changed = true;
+      }
     }
-    if (flipped) geo.setIndex(new BufferAttribute(out, 1));
+    if (changed) geo.setIndex(new BufferAttribute(out, 1));
   }
   sp.needsUpdate = true;
   geo.computeVertexNormals();
@@ -229,7 +238,7 @@ export function clearCollarRim(garment: SkinnedMesh, exposed: SkinnedMesh, clone
       if (da > Math.PI) da = 2 * Math.PI - da;
       if (da < .45) maxSkinR = Math.max(maxSkinR, Math.hypot(sx, sz));
     }
-    const wantR = maxSkinR + .012;
+    const wantR = maxSkinR + .003;
     if (maxSkinR > 0 && rTop < wantR) {
       const s = wantR / rTop;
       pushes.set(r, new Vector3(neck.x + dx * s, p.y, neck.z + dz * s));
