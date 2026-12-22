@@ -116,8 +116,13 @@ export function openStaffRooms(own: readonly (readonly StreetRoom[])[], renameOf
   }));
 }
 
+/** What a bridge needs of a place's frame. */
+type WorkFrame = Pick<PlaceFrame, "x" | "z" | "yaw" | "levels"> & { readonly layout: { readonly scale: number; readonly body?: number | undefined } };
+/** The frame of the map itself, for drawing the same things out in the open. */
+export const OPEN_GROUND: WorkFrame = { x: 0, z: 0, yaw: 0, levels: [0], layout: { scale: 0 } };
+
 export interface WorkBridge {
-  readonly frame: PlaceFrame;
+  readonly frame: WorkFrame;
   readonly yGround: number;
   readonly toLocal: (worldXZ: readonly [number, number]) => Point2;
   readonly pt: (worldXZ: readonly [number, number], yM?: number) => Point3;
@@ -131,7 +136,7 @@ export interface WorkBridge {
 }
 
 /** Transforms world-coordinate Pompeii monument geometry into PlaceFrame-local coordinates cleanly above floor slabs. */
-export function createWorkBridge(frame: PlaceFrame, map: CityMap, b: MapBuilding, floorIndex = 0): WorkBridge {
+export function createWorkBridge(frame: WorkFrame, map: CityMap, b: MapBuilding, floorIndex = 0): WorkBridge {
   const floorBase = frame.levels[floorIndex] ?? frame.levels[0] ?? (GROUND_Y + (map.hasTerrain ? b.base : 0));
   const k = bodyScale(frame.layout);
   const yGround = floorIndex === 0
@@ -265,7 +270,7 @@ export function drawNatatioPool(
 ): void {
   if (!finished) {
     br.box(m, cx, cz, wM, 0.36, lM, yaw, C.tuffDark, 0.02);
-    br.box(m, cx, cz, Math.max(1, wM - 1.2), 0.12, Math.max(1, lM - 1.2), yaw, C.sandDark, 0.28);
+    br.box(m, cx, cz, Math.max(1, wM - 1.2), 0.12, Math.max(1, lM - 1.2), yaw, C.arenaSand, 0.28);
     return;
   }
   br.box(m, cx, cz, wM, 0.44, lM, yaw, C.marble, 0.02);

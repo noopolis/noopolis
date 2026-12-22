@@ -140,7 +140,8 @@ test("the hours are inferred and say so in the open building", () => {
 test("the yard of the Central Baths is trodden earth: its colour is none the renderer lays roof tiles on", () => {
   const m = citySolids(), b = venueBuilding(map, CENTRAL_BATHS)!, tiled = ([r = 0, g = 0, b = 0]: readonly number[]): boolean => r > g * 1.12 && r > b * 1.25;
   drawCentralBathsUnfinished(m, map, b);
-  const yard = [...m.faces].filter((face) => face.points.every((p) => p[1] === face.points[0]![1] && Math.abs(p[1]! - bathFloor(map, b)) < 0.1));
+  const yard = [...m.faces].filter((face) => face.points.every((p) => p[1] === face.points[0]![1] && Math.abs(p[1]! - bathFloor(map, b)) < 0.1)
+    && Math.hypot(face.points[0]![0]! - face.points[2]![0]!, face.points[0]![2]! - face.points[2]![2]!) * M > 5);
   assert.ok(yard.length > 0);
   for (const face of yard) assert.ok(!tiled(face.paint.rgb), face.paint.css);
 });

@@ -9,8 +9,7 @@
 // Reconstructed: which outline is which Mau room (by position and size), doorways, wall and pit sizes, every item of
 // building-site equipment (scaffolds, brick stacks, mortar troughs, timber, column drums, rubble), roofing state.
 import type { CitySolids, FloorFixtures, PlaceFrame, Point2 } from "../../../shared/layout/index.ts";
-import { ancientColumnRow } from "./ancient-orders.ts";
-import { landmarkBaseY, landmarkFrame, lathe, prism, retainingPlinth } from "./city-landmark-kit.ts";
+import { landmarkBaseY, lathe, prism, retainingPlinth } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import { CENTRAL_SPACES } from "./pompeii-bath-plod-spaces.ts";
@@ -19,7 +18,7 @@ import { bathNotes } from "./pompeii-bath-records.ts";
 import { orientedRect, ringCentroid, ringOf, rectPoint, type OrientedRect } from "./pompeii-bath-hall-kit.ts";
 import { drawScaffold, drawSiteClutter } from "./pompeii-central-baths-site.ts";
 import {
-  createWorkBridge, drawHypocaustPilaeGrid, drawNatatioPool, drawPraefurniumCore, newSolids, type WorkBridge,
+  createWorkBridge, drawHypocaustPilaeGrid, drawNatatioPool, drawPraefurniumCore, newSolids, OPEN_GROUND, type WorkBridge,
 } from "./pompeii-work-leisure-kit.ts";
 import { noteHeightM } from "./pompeii-theatre-notes.ts";
 import { CENTRAL_BATHS } from "./pompeii-venue-schedule.ts";
@@ -73,6 +72,16 @@ export const CENTRAL_SUNDIAL: Point2 = [-48.6, -24.8];
 
 const rect2 = (ring: readonly Point2[]): OrientedRect => orientedRect(ring);
 
+/** The open yard as it stood: the dug tank, the material and scaffolds, and the pillars begun in the garden court. */
+function drawYard(br: WorkBridge, m: CitySolids, labels: FloorFixtures["labels"]): void {
+  const pal = ringOf(CENTRAL_SPACES, "2");
+  // [attested] The excavation for the swimming tank (Mau h), dry, with the water channel cut toward the closet.
+  drawNatatioPool(br, m, CENTRAL_PIT.at[0], CENTRAL_PIT.at[1], CENTRAL_PIT.yaw, CENTRAL_PIT.longM, CENTRAL_PIT.shortM, false);
+  drawSiteClutter(br, m, labels, { pit: CENTRAL_PIT, impluvium: CENTRAL_IMPLUVIUM_WALL, palaestra: pal, sundial: CENTRAL_SUNDIAL, suite: ringCentroid(ringOf(CENTRAL_SPACES, "10")) });
+  for (const id of ["9", "10", "12"]) drawScaffold(br, m, rect2(ringOf(CENTRAL_SPACES, id)), pal);
+  br.colRow(m, CENTRAL_COURT_PILLARS[0], CENTRAL_COURT_PILLARS[1], CENTRAL_COURT_PILLARS[2], 1.3, 0.3, "doric", C.brickDark, C.brickDark, 0.02);
+}
+
 export function centralBathsCutaway(map: CityMap, b: MapBuilding): (frame: PlaceFrame) => FloorFixtures[] {
   const outer = b.rings[0] ?? [];
   return (frame) => {
@@ -82,13 +91,9 @@ export function centralBathsCutaway(map: CityMap, b: MapBuilding): (frame: Place
     const pal = ringOf(CENTRAL_SPACES, "2"), court = ringOf(CENTRAL_SPACES, "20");
     br.pave(m, pal, C.arenaSand, 0.03, 0.9);
     br.pave(m, court, C.sandDark, 0.03, 0.9);
-    // [attested] The excavation for the swimming tank (Mau h), dry, with the water channel cut toward the closet.
-    drawNatatioPool(br, m, CENTRAL_PIT.at[0], CENTRAL_PIT.at[1], CENTRAL_PIT.yaw, CENTRAL_PIT.longM, CENTRAL_PIT.shortM, false);
     labels.push({ name: "Palaestra (Unfinished in AD 79)", at: br.pt([-66.0, -24.0], 1.2) });
     labels.push({ name: "Dry Natatio Pit (Unfinished)", at: br.pt(CENTRAL_PIT.at, 1.1) });
-    drawSiteClutter(br, m, labels, { pit: CENTRAL_PIT, impluvium: CENTRAL_IMPLUVIUM_WALL, palaestra: pal, sundial: CENTRAL_SUNDIAL, suite: ringCentroid(ringOf(CENTRAL_SPACES, "10")) });
-    for (const id of ["9", "10", "12"]) drawScaffold(br, m, rect2(ringOf(CENTRAL_SPACES, id)), pal);
-    br.colRow(m, CENTRAL_COURT_PILLARS[0], CENTRAL_COURT_PILLARS[1], CENTRAL_COURT_PILLARS[2], 1.3, 0.3, "doric", C.brickDark, C.brickDark, 0.02);
+    drawYard(br, m, labels);
     labels.push({ name: "Garden Court (Pillars Begun)", at: br.pt(ringCentroid(court), 1.2) });
     bathNotes(CENTRAL_BATHS).forEach((name, i) => labels.push({ name, at: br.pt([-66.0, -24.0], noteHeightM(i)) }));
     drawHalls(br, m, labels, JOB);
@@ -98,7 +103,7 @@ export function centralBathsCutaway(map: CityMap, b: MapBuilding): (frame: Place
 
 /** Exterior: bare brick shells of the surveyed rooms, no plaster, no roof but a few rafters; the palaestra stays open ground. */
 export function drawCentralBathsUnfinished(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), base = landmarkBaseY(map, b);
+  const outer = b.rings[0] ?? [], base = landmarkBaseY(map, b);
   retainingPlinth(m, map, outer, base, C.tuff);
   prism(m, outer, base, base + 0.12, C.tuff, C.arenaSand);
   const y = base + 0.12;
@@ -118,8 +123,8 @@ export function drawCentralBathsUnfinished(m: CitySolids, map: CityMap, b: MapBu
   // Rotunda of the laconicum with its four niches, unroofed.
   const [lx, lz] = ringCentroid(ringOf(CENTRAL_SPACES, "11"));
   lathe(m, lx, lz, [[1.5, y + 2.5], [1.5, y + 2.62]], 14, C.brickDark);
-  // Column drums and stacked material of the yard, then the short run of pillars in the garden court.
-  ancientColumnRow(m, CENTRAL_COURT_PILLARS[0], CENTRAL_COURT_PILLARS[1], CENTRAL_COURT_PILLARS[2], y, 0.55, 0.12, "doric", C.brickDark, C.brickDark, f.yaw);
+  // The same yard as in the opened building, so the people at work stand by their work.
+  drawYard(createWorkBridge(OPEN_GROUND, map, b), m, []);
   return top + 0.3;
 }
 
