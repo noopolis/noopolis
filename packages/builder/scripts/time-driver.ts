@@ -44,6 +44,15 @@ async function flushEffects(page: Page): Promise<void> {
   }));
 }
 
+// Resolves once the graphics process has drawn every frame the page has sent it. Frames run on Playwright's clock are not
+// held to the pace of the drawing: software graphics falls minutes behind them, and the page's own next frame waits for all.
+export async function drawn(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const gl = document.querySelector<HTMLCanvasElement>("canvas#orbit")?.getContext("webgl2");
+    gl?.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  });
+}
+
 // Plays the live session one step at a time on the page clock until it shows `tick`, then pauses it there.
 // Waiting for a tick and clicking Pause lets a loaded runner miss the tick by a step or more. Each step waits
 // for the dock to show the next tick before the clock moves again, so no step can start in between.
@@ -65,6 +74,7 @@ export async function playToTick(page: Page, tick: number, stepMs = 650): Promis
     do {
       await page.clock.runFor(stepMs);
       await flushEffects(page);
+      await drawn(page);
     } while (await shown() === now && await page.locator('.live-dock[aria-busy="false"]').count());
     await page.evaluate((n) => new Promise<void>((resolve, reject) => {
       const dock = document.querySelector<HTMLElement>(".live-dock");
@@ -88,6 +98,7 @@ export async function playToTick(page: Page, tick: number, stepMs = 650): Promis
 export async function idleFor(page: Page, ms: number): Promise<void> {
   await freeze(page);
   await page.clock.runFor(ms);
+  await drawn(page);
   await page.clock.resume();
 }
 

@@ -232,8 +232,8 @@ describe.skipIf(!driver)("V33 Slice 4 home, gallery, canvas, split and What if",
     try {
       await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 60_000 });
       await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 60_000 });
-      // Twenty minutes of the run at 12 ticks a minute, so a moment behind the clock is recorded, then pause.
-      await playToTick(page, 240, 17);
+      // Sixteen minutes of the run at 12 ticks a minute, so the moment one 15 minute step behind the clock is recorded.
+      await playToTick(page, 192, 17);
       await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
 
       // Hover opens What if for the moment under the pointer, and leaving the bar closes it.
