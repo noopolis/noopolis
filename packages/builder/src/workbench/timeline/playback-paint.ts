@@ -54,6 +54,21 @@ export interface Playback { frame?: Frame; fraction?: number; blend?: Sampler | 
 // How far the paused picture has blended from the tick before, for a debug pointer (workbench/debug).
 const markBlend = (target: HTMLElement, fraction: number | undefined): void => { target.dataset["liveBlend"] = String(Math.round((fraction ?? 1) * 1e4) / 1e4); };
 
+/** Schedules a discrete (non-blended) frame: synchronous when paused, coalesced onto rAF while running so rapid ticks never starve rAF. */
+export function scheduleDiscretePaint(
+  running: boolean,
+  paint: () => void,
+  requestFrame: (cb: FrameRequestCallback) => number = requestAnimationFrame,
+  cancelFrame: (id: number) => void = cancelAnimationFrame,
+): (() => void) | undefined {
+  if (!running) {
+    paint();
+    return undefined;
+  }
+  const raf = requestFrame(() => paint());
+  return () => cancelFrame(raf);
+}
+
 export function usePlaybackPaint(target: HTMLElement | null, shown: FrameReply | null, previous: Frame | null,
   running: boolean, stepMs: number, handle: React.RefObject<LiveView | null>, visible: boolean, composedActive: boolean,
   playback: React.MutableRefObject<Playback>, show: (frame: LiveFrame, animate?: boolean) => void): void {
@@ -82,9 +97,11 @@ export function usePlaybackPaint(target: HTMLElement | null, shown: FrameReply |
     if (!running || !blend || (state.fraction ?? 0) >= 1) {
       state.shown = shown.frame;
       state.fraction = 1;
-      show(settledFrame(shown.frame, blend, !running && captureMode()));
-      if (!running) markBlend(target, 1);
-      return;
+      const frame = settledFrame(shown.frame, blend, !running && captureMode());
+      return scheduleDiscretePaint(running, () => {
+        show(frame);
+        if (!running) markBlend(target, 1);
+      });
     }
     let raf = 0, drawn = -Infinity;
     const start = performance.now() - (state.fraction ?? 0) * stepMs;

@@ -36,7 +36,7 @@ let detected: QualityTier | null = null;
 let softwareGl: boolean | null = null;
 const softwareWebdriverProfile: QualityProfile = Object.freeze({
   ...qualityProfiles.low,
-  maxPixelRatio: 2,
+  maxPixelRatio: 0.5,
   weather: true,
 });
 

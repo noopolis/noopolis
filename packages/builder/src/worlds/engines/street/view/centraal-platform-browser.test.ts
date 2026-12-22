@@ -142,7 +142,8 @@ test("Centraal platform captures of a train setting riders down", { skip: !drive
   const pose = platformPose();
   const view = { view: "3d", cityVersion: 2, canvasLayout: 2, focus: project.id, outline: false, inspectorOpen: false,
     cityTourSeen: true, hideDistrictTitles: true, cityAnchor: pose["cityAnchor"], yaw: pose["yaw"], tilt: 0.3, zoom: 19 };
-  const url = new URL(`../../../../../dist/offline.html?page=canvas&project=${project.id}&quality=high&look=day&capture=landing#world`, import.meta.url);
+  const quality = process.env.NOOPOLIS_SWIFTSHADER ? "" : "&quality=high";
+  const url = new URL(`../../../../../dist/offline.html?page=canvas&project=${project.id}${quality}&look=day&capture=landing#world`, import.meta.url);
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] },
     { ["noopolis.view.v2." + project.id]: JSON.stringify(view) });
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 180_000 });

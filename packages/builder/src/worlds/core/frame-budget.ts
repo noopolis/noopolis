@@ -5,8 +5,8 @@ import { finishSteps, type WorkSteps } from "./steps.ts";
 
 type Work = "tiles" | "bodies" | "labels" | "decode" | "prepare" | "firstFrame";
 const limits = { tiles: 4, bodies: 3, labels: 2, decode: 4, prepare: 4, firstFrame: 8 };
-const softwareLimits = { tiles: 250, bodies: 250, labels: 20, decode: 250, prepare: 250, firstFrame: 250 };
-const SOFTWARE_ROOM = 1000;
+const softwareLimits = { tiles: 250, bodies: 60, labels: 16, decode: 150, prepare: 150, firstFrame: 150 };
+const SOFTWARE_ROOM = 500;
 
 export class FrameBudget {
   private last = -Infinity;

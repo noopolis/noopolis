@@ -112,11 +112,11 @@ it("keeps decode and preparation allowances open alongside tile builds in softwa
   budget.begin(0, "current");
   expect(budget.slice("tiles")).toBe(250);
   budget.charge("tiles", 250);
-  expect(budget.slice("decode")).toBe(250);
+  expect(budget.slice("decode")).toBe(150);
   budget.charge("decode", 120);
-  expect(budget.slice("bodies")).toBe(250);
-  budget.charge("bodies", 100);
-  expect(budget.slice("firstFrame")).toBe(250);
+  expect(budget.slice("bodies")).toBe(60);
+  budget.charge("bodies", 60);
+  expect(budget.slice("firstFrame")).toBe(70);
   budget.begin(500, "detailed");
-  expect(budget.slice("decode")).toBe(250);
+  expect(budget.slice("decode")).toBe(150);
 });
