@@ -5,18 +5,20 @@ import { countryside } from "./city-map-bake-countryside.ts";
 import { readFile, writeFile } from "node:fs/promises";
 import { cityProjection, parseCityAreas, parseCityDefinition } from "@noopolis/model";
 import {
-  BUILDING_STATUSES, BUILDING_USES, CITY_MAP_VERSION, CITY_UNIT, COVER_KINDS, FURNITURE_KINDS, MAP_QUANTUM,
+  BARRIER_KINDS, BUILDING_STATUSES, BUILDING_USES, CITY_MAP_VERSION, CITY_UNIT, COVER_KINDS, FURNITURE_KINDS, MAP_QUANTUM,
   ROOF_SHAPES, WAY_KINDS, encodeRun, type CityMapFile,
 } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { pointInPolygon, signedArea, type P } from "./city-map-geometry.ts";
 import { settle } from "./city-map-settle.ts";
 import { buildFurniture, buildTrees, buildUrbanFabric } from "./city-map-bake-rome-fabric.ts";
 import { clearCrowns, clearGates, clearWays, onStreet, supersedeInStreets } from "./city-map-bake-rome-clearways.ts";
+import { buildInfill } from "./city-map-bake-rome-infill.ts";
+import { INFILL_AREAS, INFILL_LANES, SERVIAN_WALL_OPPIAN_GAP, SERVIAN_WALL_OPPIAN_LINE } from "./city-map-bake-rome-infill-data.ts";
 import { footprintOverlap } from "../src/worlds/shared/layout/footprint-overlap.ts";
 import { buildCampusMartiusMonuments } from "./city-map-bake-rome-campus-monuments.ts";
 import { buildTranstiberimMonuments } from "./city-map-bake-rome-transtiberim-monuments.ts";
 import { buildAventineMonuments } from "./city-map-bake-rome-aventine-monuments.ts";
-import { buildCaelianMonuments, CAELIAN_SUPERSEDED_MONUMENTS } from "./city-map-bake-rome-caelian-monuments.ts";
+import { buildCaelianMonuments, strip, CAELIAN_SUPERSEDED_MONUMENTS } from "./city-map-bake-rome-caelian-monuments.ts";
 import { buildEsquilineMonuments, ESQUILINE_SUPERSEDED_MONUMENTS } from "./city-map-bake-rome-esquiline-monuments.ts";
 import { esquilineBTerraces } from "./city-map-bake-rome-esquiline-b-streets.ts";
 import { buildEsquilineBMonuments } from "./city-map-bake-rome-esquiline-b-monuments.ts";
@@ -24,7 +26,7 @@ import {
   HOUSEHOLD_PARCELS_CAELIAN, HOUSEHOLD_PARCELS_ESQUILINE, ZONES_AVENTINE, ZONES_CAELIAN, ZONES_ESQUILINE, HOUSEHOLD_PARCELS_ESQUILINE_B, ZONES_ESQUILINE_B,
 } from "./city-map-bake-rome-fabric-data.ts";
 import { buildMonuments, type RawBuilding } from "./city-map-bake-rome-monuments.ts";
-import { buildCovers, buildWays } from "./city-map-bake-rome-streets.ts";
+import { buildCovers, buildWays, type RawWay } from "./city-map-bake-rome-streets.ts";
 import { buildTiber } from "./city-map-bake-rome-tiber.ts";
 import { buildRomeTerrain, ROME_BASE_COLS, ROME_CAELIAN_COLS, ROME_GRID_COLS, romeTerrainFar, romeTerrainRight } from "./city-map-bake-rome-terrain.ts";
 
@@ -155,15 +157,21 @@ const laid = [...baseMonuments, ...fabric, ...aventineMonuments, ...caelianMonum
   ...esquilineBMonuments, ...esquilineBFabric];
 // The streets are drawn clear of every wall and pier; the lots above keep the lines the houses were laid along.
 const gated = clearGates(laid);
-const drawnWays = clearWays(allWays, gated);
+const lanes: RawWay[] = hideEsquilineB ? [] : INFILL_LANES.map((l) => ({ ...l, points: [...l.points], esquilineB: true }));
+const drawnWays = clearWays([...allWays, ...lanes], gated);
 const laidSet = new Set(laid);
-const buildings = supersedeInStreets(gated, drawnWays, new Set(gated.filter((b) => !laidSet.has(b))), footprintOverlap).map((raw) => {
+const cleared = supersedeInStreets(gated, drawnWays, new Set(gated.filter((b) => !laidSet.has(b))), footprintOverlap);
+// The ground the Esquiline leaves open is parcelled out last, after the last reach of the Republican wall.
+const servian = hideEsquilineB ? [] : strip(SERVIAN_WALL_OPPIAN_LINE, 3.6, 7, "Servian Wall Esquiline", "reconstructed", { pieceM: 90, trimM: 1.2, gaps: [[SERVIAN_WALL_OPPIAN_GAP, 4]] });
+const infill = buildInfill(hideEsquilineB ? [] : INFILL_AREAS, [...cleared.filter((b) => !b.superseded), ...servian], allCovers, drawnWays, water);
+const groundCovers = [...allCovers, ...infill.covers];
+const buildings = [...cleared, ...servian, ...infill.buildings].map((raw) => {
   const b = hollow(raw);
   const baseM = terrain.buildingBaseM(b.rings[0] ?? []);
   return { ...b, baseM, heightM: Math.round((baseM + b.heightM) * 10) / 10 };
 });
 const standingNow = buildings.filter((b) => !b.superseded);
-const trees = clearCrowns(buildTrees(earlierOutline, standingNow, allCovers, drawnWays, water, outline), standingNow, allCovers, drawnWays, water);
+const trees = clearCrowns(buildTrees(earlierOutline, standingNow, groundCovers, drawnWays, water, outline), standingNow, groundCovers, drawnWays, water);
 // No torch stands in a wall, an aqueduct pier or a carriageway: its foot (0.3 m) stays clear of every building, also after
 // the map rounds both to its grid (0.24 m).
 const TORCH_FOOT: readonly P[] = [[0, 0], ...Array.from({ length: 8 }, (_, i): P => [Math.cos((i * Math.PI) / 4) * 0.54 / CITY_UNIT, Math.sin((i * Math.PI) / 4) * 0.54 / CITY_UNIT])];
@@ -216,7 +224,7 @@ for (const rings of water) {
   file.water.rings.push(rings.length);
   for (const ring of rings) encodeRun(ring, file.water.rings);
 }
-for (const c of allCovers) {
+for (const c of groundCovers) {
   // A ghost keeps its cover slot as a one-point ring, so every later cover keeps its index (seeds, tints, tiles).
   const rings = c.ghost ? [[c.rings[0]![0]!]] : c.rings;
   file.cover.kind.push(COVER_KINDS.indexOf(c.kind));
@@ -237,6 +245,10 @@ for (const w of drawnWays) {
   file.ways.lanes.push(0);
   encodeRun(w.points, file.ways.points);
 }
+for (const b of infill.barriers) {
+  file.barriers.kind.push(BARRIER_KINDS.indexOf(b.kind));
+  encodeRun(b.points, file.barriers.points);
+}
 encodeRun(trees, file.trees);
 for (const item of furniture) file.furniture.kind.push(FURNITURE_KINDS.indexOf(item.kind));
 encodeRun(furniture.map((item) => item.at), file.furniture.points);
@@ -248,5 +260,5 @@ const mapPath = new URL("map.json", folder);
 const json = JSON.stringify(file);
 await writeFile(mapPath, json + "\n");
 console.log(`baked rome: ${buildings.length} buildings (${monuments.length + aventineMonuments.length + caelianMonuments.length + esquilineMonuments.length + esquilineBMonuments.length} monuments, ${fabric.length} urban blocks), ` +
-  `${drawnWays.length} ways, ${allCovers.length} covers, ${trees.length} trees, ${furniture.length} furniture (${(json.length / 1024).toFixed(1)} KB)`);
+  `${drawnWays.length} ways, ${groundCovers.length} covers, ${trees.length} trees, ${furniture.length} furniture (${(json.length / 1024).toFixed(1)} KB)`);
 await settle("rome");
