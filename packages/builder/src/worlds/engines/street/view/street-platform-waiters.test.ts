@@ -4,7 +4,10 @@ import { cityMap } from "../layout/city-map-data.ts";
 import { pointInRing } from "../layout/city-map-plane.ts";
 import type { LiveTransitVehicle, ServiceCircuit } from "../layout/station-departures.ts";
 import { isFriedrichstrasse, stationFrame } from "../three/berlin-friedrichstrasse.ts";
-import { berlinPlatformObstacles, PLATFORM_BENCH_SPOTS } from "../three/berlin-platform-furniture.ts";
+import {
+  berlinPlatformObstacles, PLATFORM_BENCH_SPOTS, PLATFORM_NOTICE_US, TWIN_POST_SIGN_US,
+} from "../three/berlin-platform-furniture.ts";
+import { berlinPlatformPropInstances } from "../three/berlin-platform-props.ts";
 import { stationPlatformWaiters } from "./street-platform-waiters.ts";
 
 const services: Readonly<Record<string, ServiceCircuit>> = {
@@ -31,7 +34,7 @@ describe("Living station platform waiting crowd", () => {
     );
     assert.ok(waiters.length >= 20 && waiters.length <= 60, `expected 20..60 waiters, got ${waiters.length}`);
     const activities = new Set(waiters.map((w) => w.activity));
-    assert.ok(waiters.some((w) => w.posture === "seated" && w.activity === "checking"), "expected seated bench sitters checking phones");
+    assert.ok(waiters.some((w) => w.posture === "seated" && (w.rest as { kind?: string } | undefined)?.kind === "transit"), "expected seated bench sitters in relaxed transit rest pose");
     assert.ok(activities.has("talking") && activities.has("listening"), "expected small conversation groups");
     assert.ok(activities.has("checking"), "expected phone/timetable checkers");
     assert.ok(activities.has("browsing"), "expected board watchers");
@@ -106,6 +109,26 @@ describe("Living station platform waiting crowd", () => {
           assert.ok(!inside, `${label}: ${w.id} at (${u.toFixed(2)}, ${v.toFixed(2)}) collides with ${o.kind}`);
         }
       }
+    }
+    // Station name signs (3.40 m wide) and notice boards (1.80 m wide) must never overlap each other.
+    for (const nu of PLATFORM_NOTICE_US) {
+      for (const su of TWIN_POST_SIGN_US) {
+        assert.ok(Math.abs(nu - su) >= 2.8, `notice sign at u=${nu} overlaps name sign at u=${su}`);
+      }
+    }
+    // Notice board "i" (white self-lit) stays strictly on the blue panel (x < 0) and dark notice text on ochre (x > 0) on both sides.
+    const notice = berlinPlatformPropInstances(cover).find((inst) => inst.id.includes("berlin-notice"));
+    assert.ok(notice, "expected berlin-notice prop");
+    for (const dir of [1, -1] as const) {
+      const avgZ = (pts: readonly (readonly number[])[]) => pts.reduce((s, p) => s + p[2]!, 0) / pts.length;
+      const whiteXs = notice.mesh.faces
+        .filter((f) => f.paint.emissive && Math.abs(avgZ(f.points) - dir * 0.038) < 0.002)
+        .map((f) => f.points[0]![0]!);
+      const darkXs = notice.mesh.faces
+        .filter((f) => !f.paint.emissive && f.paint.rgb[0] < 0.25 && Math.abs(avgZ(f.points) - dir * 0.028) < 0.001)
+        .map((f) => f.points[0]![0]!);
+      assert.ok(whiteXs.length > 0 && whiteXs.every((x) => x < -0.02), `dir=${dir}: white "i" must sit on blue left panel`);
+      assert.ok(darkXs.length > 0 && darkXs.every((x) => x > 0.01), `dir=${dir}: dark text must sit on ochre right panel`);
     }
   });
 });

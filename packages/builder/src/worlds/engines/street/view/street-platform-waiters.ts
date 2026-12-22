@@ -195,7 +195,7 @@ export function stationPlatformWaiters(
     const seed = liveNoise(spot.id, "waiter");
     if (spot.kind === "bench") {
       posture = "seated";
-      activity = "checking";
+      activity = "browsing";
     } else if (spot.kind === "group") {
       const turnPhase = Math.floor(clockSec / 10 + (spot.groupIndex ?? 0));
       const speaker = turnPhase % 3 === (spot.memberIndex ?? 0) % 3;
@@ -257,7 +257,7 @@ export function stationPlatformWaiters(
       stride,
       stage: moving ? "walking" : "waiting",
       activity,
-      ...(posture ? { posture } : {}),
+      ...(posture ? { posture, rest: { kind: "transit" } } : {}),
       ...(moving ? { step: Math.sin(phase), passing: Math.cos(phase) } : {}),
     });
   }

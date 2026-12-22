@@ -238,7 +238,8 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt:
   }
   const ink = body.ink ?? item.ink ?? [], motion = idle && tick !== undefined && Number.isFinite(tick) ? robotBodyMotion(id, body.posture, tick, body.activity) : null;
   const gaze = motion?.headYaw ? [Math.cos(heading + motion.headYaw), Math.sin(heading + motion.headYaw)] : turn;
-  return detailedRobotParts(body.hardware, body.posture, outfits?.get(id), Boolean(body.guide), dress, !!face, body.sit?.bend).map((mesh, i): BodyPart =>
+  const relaxed = body.posture === "seated" && (body.rest?.kind === "transit" || body.rest?.kind === "sofa");
+  return detailedRobotParts(body.hardware, body.posture, outfits?.get(id), Boolean(body.guide), dress, !!face, body.sit?.bend, relaxed).map((mesh, i): BodyPart =>
     ({ mesh, id, at, scale, turn: i && i < 5 ? gaze : turn, step, ink, ...(item.roomLight ? { roomLight: item.roomLight } : {}), deformation: motion?.deformation }));
 }
 

@@ -107,28 +107,28 @@ function buildDbBenchMesh(): CityMesh {
   tube(mesh, [-len / 2, 0.435, -0.23], [len / 2, 0.435, -0.23], 0.018, 6, frameSteel);
   tube(mesh, [-len / 2, 0.875, 0.28], [len / 2, 0.875, 0.28], 0.018, 6, frameSteel);
 
-  // Steel wire-mesh seat pan: recessed perforated shadow backing + crisp crossed steel mesh ribs.
-  bevelBox(mesh, 0, 0.435, -0.02, len - 0.04, 0.014, 0.40, 0.005, meshShadow);
+  // Steel wire-mesh seat pan: recessed perforated shadow backing + staggered crossed steel mesh ribs (>= 6 mm clear).
+  bevelBox(mesh, 0, 0.435, -0.02, len - 0.04, 0.012, 0.40, 0.004, meshShadow);
   for (let zi = 0; zi < 5; zi++) {
     const z = -0.19 + zi * 0.09;
-    mesh.box(0, 0.448, z, len - 0.03, 0.010, 0.014, meshWire);
+    mesh.box(0, 0.453, z, len - 0.11, 0.008, 0.014, meshWire);
   }
   for (let xi = 0; xi <= 14; xi++) {
     const x = -len / 2 + 0.06 + (xi / 14) * (len - 0.12);
-    mesh.box(x, 0.448, -0.02, 0.014, 0.010, 0.39, meshWire);
+    mesh.box(x, 0.467, -0.02, 0.014, 0.008, 0.36, meshWire);
   }
-  // Steel wire-mesh reclined backrest: dark perforated backing + crossed steel mesh bars.
+  // Steel wire-mesh reclined backrest: dark perforated backing + crossed steel mesh bars (>= 6 mm clear).
   for (let ri = 0; ri < 4; ri++) {
     const y = 0.54 + ri * 0.095, z = 0.205 + ri * 0.022;
     mesh.box(0, y, z, len - 0.04, 0.068, 0.012, meshShadow);
-    mesh.box(0, y + 0.024, z - 0.008, len - 0.03, 0.012, 0.012, meshWire);
+    mesh.box(0, y + 0.024, z - 0.018, len - 0.03, 0.012, 0.012, meshWire);
   }
   for (let xi = 0; xi <= 14; xi++) {
     const x = -len / 2 + 0.06 + (xi / 14) * (len - 0.12);
-    tube(mesh, [x, 0.52, 0.195], [x, 0.87, 0.27], 0.007, 4, meshWire);
+    tube(mesh, [x, 0.52, 0.184], [x, 0.87, 0.258], 0.007, 4, meshWire);
   }
   // Three arched tubular armrests (ends + center divider).
-  for (const x of [-1.04, 0, 1.04]) {
+  for (const x of [-1.06, 0, 1.06]) {
     tubeChain(
       mesh,
       [[x, 0.44, -0.19], [x, 0.62, -0.17], [x, 0.66, -0.02], [x, 0.65, 0.16], [x, 0.62, 0.23]],
@@ -147,10 +147,10 @@ function buildDbBinMesh(): CityMesh {
   const chuteHole = "#171b1f", redStripe = "#9e2d28", whiteBadge = "#e2dfd7";
 
   // Recessed scuffed plinth + brushed stainless steel rounded rectangular bin body.
-  bevelBox(mesh, 0, 0, 0, w - 0.08, 0.08, d - 0.08, 0.018, plinth);
-  bevelBox(mesh, 0, 0.075, 0, w, 0.24, d, 0.035, steelWear);
+  bevelBox(mesh, 0, 0, 0, w - 0.08, 0.072, d - 0.08, 0.018, plinth);
+  bevelBox(mesh, 0, 0.078, 0, w, 0.23, d, 0.035, steelWear);
   bevelBox(mesh, 0, 0.305, 0, w, 0.56, d, 0.035, steelMain);
-  // Curved arched stainless-steel lid hood over the throw-in mouth (matches owner photo foreground bin).
+  // Curved arched stainless-steel lid hood over the throw-in mouth.
   const archPts: readonly (readonly [z: number, y: number])[] = [
     [-0.24, 0.90], [-0.16, 1.02], [0, 1.07], [0.16, 1.02], [0.24, 0.90],
   ];
@@ -160,12 +160,11 @@ function buildDbBinMesh(): CityMesh {
     mesh.face([[-w / 2, y0, z0], [w / 2, y0, z0], [w / 2, y1, z1], [-w / 2, y1, z1]], lidSteel, shade);
     mesh.face([[w / 2, y0 - 0.025, z0], [-w / 2, y0 - 0.025, z0], [-w / 2, y1 - 0.025, z1], [w / 2, y1 - 0.025, z1]], "#565d64", 0.72);
   }
-  // Curved lid side cheeks + dark recessed waste chute openings + DB red notice label on lower front.
+  // Curved lid side cheeks + dark recessed waste chute openings + DB red notice label on lower front (>= 6 mm clear).
   for (const side of [-1, 1] as const) {
-    const fz = side * (d / 2 + 0.004);
-    bevelBox(mesh, 0, 0.72, fz, w - 0.14, 0.14, 0.016, 0.018, chuteHole);
-    bevelBox(mesh, -0.06, 0.46, fz + side * 0.004, 0.32, 0.15, 0.008, 0.006, redStripe);
-    bevelBox(mesh, 0.22, 0.46, fz + side * 0.004, 0.14, 0.15, 0.008, 0.006, whiteBadge);
+    bevelBox(mesh, 0, 0.72, side * (d / 2 + 0.014), w - 0.14, 0.14, 0.016, 0.004, chuteHole);
+    bevelBox(mesh, -0.06, 0.46, side * (d / 2 + 0.012), 0.32, 0.15, 0.012, 0.003, redStripe);
+    bevelBox(mesh, 0.22, 0.46, side * (d / 2 + 0.012), 0.14, 0.15, 0.012, 0.003, whiteBadge);
   }
   return (binCache = finishTintedMesh(mesh, 0.90));
 }
@@ -202,14 +201,14 @@ function buildDbVitrineMesh(): CityMesh {
       x: 0, y: base + h - 0.11, z: z + dir * 0.014, height: 0.088, width: 0.95,
       depth: 0, face: selfLit("#ffffff"), reverse: rev,
     });
-    // Left and right paper poster & transit-map sheets inside grey steel glazing frame.
+    // Left and right paper poster & transit-map sheets inside grey steel glazing frame (>= 7 mm clear).
     q(-0.77, -0.04, base + 0.08, base + h - 0.22, paper);
     q(0.04, 0.77, base + 0.08, base + h - 0.22, posterWarm);
-    q(-0.70, -0.10, base + 0.75, base + h - 0.30, mapTint, 0.003);
+    q(-0.70, -0.10, base + 0.75, base + h - 0.30, mapTint, 0.007);
     for (let r = 0; r < 5; r++) {
       const ry = base + 0.18 + r * 0.11;
-      q(-0.70, -0.12, ry, ry + 0.022, ruleDark, 0.003);
-      q(0.11, 0.70, ry + 0.35, ry + 0.375, ruleDark, 0.003);
+      q(-0.70, -0.12, ry, ry + 0.022, ruleDark, 0.007);
+      q(0.11, 0.70, ry + 0.35, ry + 0.375, ruleDark, 0.007);
     }
   }
   return (vitrineCache = boostSelfLitMesh(finishTintedMesh(mesh, 1.55), 1.8));
@@ -223,20 +222,26 @@ function buildDbAdBoardMesh(): CityMesh {
   const postSteel = "#8d949a", holeDark = "#262b30", frameWhite = "#dde0dc";
   const posterSlate = "#4a5661", posterCream = "#e0ddd2", posterOchre = "#c48d3a", posterNavy = "#273b4f";
 
-  // Two vertical steel posts with visible punched mounting holes along both posts (matches owner photo).
-  for (const x of [-w / 2 - 0.03, w / 2 + 0.03]) {
+  // Two vertical steel posts with visible punched mounting holes along both posts (>= 6 mm clear).
+  for (const x of [-w / 2 - 0.042, w / 2 + 0.042]) {
     mesh.box(x, 0, 0, 0.068, base + h + 0.04, 0.068, postSteel);
     for (let k = 0; k < 5; k++) {
       const hy = 0.22 + k * 0.16;
       for (const side of [-1, 1] as const) {
-        mesh.box(x, hy, side * 0.036, 0.022, 0.022, 0.006, holeDark);
+        const hz = side * 0.041;
+        mesh.face(
+          side > 0
+            ? [[x - 0.011, hy, hz], [x + 0.011, hy, hz], [x + 0.011, hy + 0.022, hz], [x - 0.011, hy + 0.022, hz]]
+            : [[x + 0.011, hy, hz], [x - 0.011, hy, hz], [x - 0.011, hy + 0.022, hz], [x + 0.011, hy + 0.022, hz]],
+          holeDark,
+        );
       }
     }
   }
   // Horizontal brushed-white framed poster board mounted between the two perforated posts.
   bevelBox(mesh, 0, base, 0, w, h, d, 0.018, frameWhite);
   for (const dir of [-1, 1] as const) {
-    const z = dir * (d / 2 + 0.006);
+    const z = dir * (d / 2 + 0.007);
     const rev = dir < 0;
     const q = (x0: number, x1: number, y0: number, y1: number, col: Material, zOff = 0) => {
       const zz = z + dir * zOff;
@@ -245,9 +250,9 @@ function buildDbAdBoardMesh(): CityMesh {
         : [[x0, y0, zz], [x1, y0, zz], [x1, y1, zz], [x0, y1, zz]], col, 0.95);
     };
     q(-0.84, 0.84, base + 0.06, base + h - 0.06, posterCream);
-    q(-0.80, -0.14, base + 0.10, base + h - 0.10, posterSlate, 0.002);
-    q(0.28, 0.80, base + 0.10, base + h - 0.10, posterNavy, 0.002);
-    q(-0.08, 0.22, base + 0.20, base + 0.72, posterOchre, 0.002);
+    q(-0.80, -0.14, base + 0.10, base + h - 0.10, posterSlate, 0.007);
+    q(0.28, 0.80, base + 0.10, base + h - 0.10, posterNavy, 0.007);
+    q(-0.08, 0.22, base + 0.20, base + 0.72, posterOchre, 0.007);
   }
   return (adBoardCache = finishTintedMesh(mesh, 1.5));
 }
@@ -260,7 +265,7 @@ function buildTrackSignMesh(trackNum: "5" | "6"): CityMesh {
   const w = 1.02, h = 0.44, d = 0.11;
   const face = selfLit("#ffffff");
   mesh.box(0, -h / 2, 0, w, h, d, "#17325c");
-  for (const hx of [-0.34, 0.34]) tube(mesh, [hx, h / 2, 0], [hx, h / 2 + 1.8, 0], 0.022, 6, "#55606a");
+  for (const hx of [-0.34, 0.34]) tube(mesh, [hx, h / 2 + 0.006, 0], [hx, h / 2 + 1.8, 0], 0.022, 6, "#55606a");
   const lines = trackNum === "6"
     ? ["S3 Erkner", "S5 Strausberg", "S7 Ahrensfelde"]
     : ["S3 Spandau", "S5 Westkreuz", "S7 Potsdam Hbf"];
@@ -292,15 +297,15 @@ function buildNoticeSignMesh(): CityMesh {
   mesh.box(0.42, 2.38, 0, 0.82, 0.54, 0.04, "#cc8636");
   for (const dir of [1, -1] as const) {
     const rev = dir < 0;
-    const xPos = (lx: number) => dir * lx;
+    // Keep "i" strictly on the blue panel (x = -0.46) and dark text strictly on the ochre panel (x = +0.42) on both sides.
     drawSignLine(mesh, "i", {
-      x: xPos(-0.46), y: 2.54, z: dir * 0.036, height: 0.24, width: 0.22, depth: 0, face: selfLit("#ffffff"), reverse: rev,
+      x: -0.46, y: 2.54, z: dir * 0.038, height: 0.24, width: 0.22, depth: 0, face: selfLit("#ffffff"), reverse: rev,
     });
     drawSignLine(mesh, "Rauchfreier Bahnhof", {
-      x: xPos(0.42), y: 2.74, z: dir * 0.028, height: 0.068, width: 0.72, depth: 0, face: "#1f2428", reverse: rev,
+      x: 0.42, y: 2.74, z: dir * 0.028, height: 0.068, width: 0.72, depth: 0, face: "#1f2428", reverse: rev,
     });
     drawSignLine(mesh, "Non-Smoking Station", {
-      x: xPos(0.42), y: 2.62, z: dir * 0.028, height: 0.056, width: 0.72, depth: 0, face: "#2f3438", reverse: rev,
+      x: 0.42, y: 2.62, z: dir * 0.028, height: 0.056, width: 0.72, depth: 0, face: "#2f3438", reverse: rev,
     });
   }
   return (noticeSignCache = boostSelfLitMesh(finishTintedMesh(mesh, 3.25), 2.0));

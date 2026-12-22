@@ -66,12 +66,12 @@ def windscreen(body, end):
     for hand in (-1,1):
         # Dark recessed oval lamp housing pod + bright halogen lens + inner red tail lens.
         body.face(GASKET,[screen(1.872+.152*cos(a*tau/10),hand*1.025+.215*sin(a*tau/10),.012) for a in range(10)])
-        body.face(CAST,[screen(1.872+.128*cos(a*tau/10),hand*1.025+.185*sin(a*tau/10),.018) for a in range(10)])
-        for paint,r,offset in [(steel,.102,.025),("railhead",.080,.034)]:
+        body.face(CAST,[screen(1.872+.128*cos(a*tau/10),hand*1.025+.185*sin(a*tau/10),.020) for a in range(10)])
+        for paint,r,offset in [(steel,.102,.028),("railhead",.080,.036)]:
             body.face(paint,[screen(1.872+r*cos(a*tau/10),hand*1.072+r*sin(a*tau/10),offset) for a in range(10)])
-        body.face(RUBY,[screen(1.868+.046*cos(a*tau/8),hand*.912+.046*sin(a*tau/8),.026) for a in range(8)])
+        body.face(RUBY,[screen(1.868+.046*cos(a*tau/8),hand*.912+.046*sin(a*tau/8),.028) for a in range(8)])
     # Small white cab number plate behind the lower-right glass (no logos).
-    body.face(NUMBER_CARD,[screen(y,z,.006) for y,z in [(1.74,-.82),(1.74,-.66),(1.95,-.66),(1.95,-.82)]])
+    body.face(NUMBER_CARD,[screen(y,z,.010) for y,z in [(1.74,-.82),(1.74,-.66),(1.95,-.66),(1.95,-.82)]])
     # Upper third marker lamp (Dreilicht-Spitzensignal) with dark metallic bezel.
     body.tube(GASKET,screen(3.488,0,.024),screen(3.488,0,.056),.064,8)
     body.tube("railhead",screen(3.488,0,.058),screen(3.488,0,.062),.044,8)
@@ -101,7 +101,7 @@ def cab_interior(body, spec, start, end):
     sx = start + .54
     body.box(SEAT_FABRIC, (sx, floor+.56, 0), (.46, .12, .50))
     body.box(SEAT_FABRIC, (sx-.21, floor+.98, 0), (.10, .76, .48))
-    body.box(DESK, (sx-.21, floor+1.44, 0), (.09, .22, .26))
+    body.box(DESK, (sx-.21, floor+1.44, 0), (.076, .22, .26))
     body.end(DESK, end-.62, 3.13, 0, 2.32, .38)
 
 
@@ -123,7 +123,7 @@ def cab(body,spec,start,end):
                 (reach,y,w-.164),(reach-.128,y,w),(start,y,width)]
     bottom = nose(base,end-.37,1.442)
     grime_top = nose(base+.24,end-.358,1.45)
-    top = nose(1.515,end-.32,1.47)
+    top = nose(1.505,end-.32,1.46)
     if body.near:
         body.skin(DIRT_RED,[bottom,grime_top],False)
         body.skin(body.red,[grime_top,top],False)
@@ -148,20 +148,20 @@ def cab(body,spec,start,end):
             for low,high,paint in [(3.043,3.071,GASKET),(3.071,3.257,body.red),
                                    (3.257,3.285,GASKET),(3.285,3.468,body.yellow)]:
                 body.face(paint,[(start,low,z),corner(low),corner(high),(start,high,z)])
-            # Door seams, front mask join seam, recessed grab handles and latch.
+            # Door seams, front mask join seam, recessed grab handles and latch (>= 7 mm clear of tapered cab shell).
             for x in (start+.03,start+.706):
-                body.side(GASKET,x,1.928,z+side*.006,.017,2.218)
-            body.side(SEAM,start+.85,2.28,z+side*.005,.014,1.50)
+                body.side(GASKET,x,1.98,z+side*.016,.017,2.08)
+            body.side(SEAM,start+.85,2.28,z+side*.016,.014,1.50)
             for wx,wy,ww,wh in [((w0+w1)/2,wy0,w1-w0+.06,.04),((w0+w1)/2,wy1,w1-w0+.06,.04),
-                                (w0,(wy0+wy1)/2,.04,wy1-wy0),(w1,(wy0+wy1)/2,.04,wy1-wy0)]:
-                body.side(GASKET,wx,wy,z+side*.005,ww,wh)
-            body.side(rubber,(w0+w1)/2,2.413,z+side*.012,w1-w0,.038)
-            body.side(GASKET,start+.703,1.419,z+side*.01,.092,.936)
+                                (w0,(wy0+wy1)/2,.04,wy1-wy0-.04),(w1,(wy0+wy1)/2,.04,wy1-wy0-.04)]:
+                body.side(GASKET,wx,wy,z+side*.010,ww,wh)
+            body.side(rubber,(w0+w1)/2,2.413,z+side*.018,w1-w0-.05,.038)
+            body.side(GASKET,start+.703,1.419,z+side*.023,.092,.936)
             body.tube("#d1a342",(start+.703,.988,z+side*.045),(start+.703,1.833,z+side*.045),.018,4)
             body.tube(steel,(start+.07,1.02,z+side*.035),(start+.07,1.65,z+side*.035),.015,4)
-            body.side(black,start+.354,.87,z+side*.012,.57,.046)
-            body.side("#7c2d2b",start+.117,1.199,z+side*.015,.154,.055)
-            body.side(steel,start+.117,1.209,z+side*.02,.117,.023)
+            body.side(black,start+.354,.87,z+side*.018,.57,.046)
+            body.side("#7c2d2b",start+.16,1.199,z+side*.018,.14,.055)
+            body.side(steel,start+.16,1.209,z+side*.026,.11,.023)
         else:
             for low,high,paint in [(1.505,3.043,body.yellow),(3.043,3.071,GASKET),
                                    (3.071,3.257,body.red),(3.257,3.285,GASKET),(3.285,3.468,body.yellow)]:

@@ -13,29 +13,29 @@ const SIGN_GLOW: Rgb = [0.92, 0.94, -1.96];
 const GLASS_TINT = rgb("#687c8a");
 const U_TEAL = rgb("#1c8d7a"), BUS_PURPLE = rgb("#9b2d86"), TRAM_ORANGE = rgb("#d45324");
 
-/** Station-axis u positions of the large round-pole dark-blue Berlin Friedrichstraße name signs (clear of stair holes and sightlines). */
-export const TWIN_POST_SIGN_US = [-35.2, 34.2] as const;
+/** Station-axis u positions of the large round-pole dark-blue Berlin Friedrichstraße name signs (clear of stair holes and other signs). */
+export const TWIN_POST_SIGN_US = [-35.4, 35.4] as const;
 /** Station-axis u positions of the overhead Ausgang directional signs right outside stairwell lips. */
 export const EXIT_SIGN_US = [-43.8, -15.8, 24.4] as const;
 export const SPINE_V = 6.75;
 /** Platform (u, v) positions of the steel wire-mesh DB benches (all on solid spine deck clear of stair rails). */
 export const PLATFORM_BENCH_SPOTS: readonly (readonly [number, number])[] = [
-  [-40.5, SPINE_V], [-30.0, SPINE_V], [27.8, SPINE_V], [36.8, SPINE_V],
+  [-40.8, SPINE_V], [-29.8, SPINE_V], [27.8, SPINE_V], [38.6, SPINE_V],
 ];
 /** Platform (u, v) positions of the curved-lid stainless DB bins. */
 export const PLATFORM_BIN_SPOTS: readonly (readonly [number, number])[] = [
-  [-37.8, SPINE_V], [-28.0, SPINE_V], [25.6, SPINE_V], [39.6, SPINE_V],
+  [-38.4, SPINE_V], [-27.8, SPINE_V], [25.6, SPINE_V], [41.2, SPINE_V],
 ];
 /** Platform (u, v) positions of the grey-steel Information cases. */
 export const PLATFORM_VITRINE_SPOTS: readonly (readonly [number, number])[] = [
-  [-33.5, SPINE_V], [32.2, SPINE_V],
+  [-32.2, SPINE_V], [32.5, SPINE_V],
 ];
 /** Platform (u, v) positions of the perforated-post ad boards behind the benches. */
 export const PLATFORM_AD_SPOTS: readonly (readonly [number, number])[] = [
-  [-30.0, SPINE_V + 0.62], [27.8, SPINE_V + 0.62], [36.8, SPINE_V + 0.62],
+  [-29.8, SPINE_V + 0.62], [27.8, SPINE_V + 0.62], [38.6, SPINE_V + 0.62],
 ];
-/** Station-axis u positions of the pole-mounted "i" and non-smoking notice signs. */
-export const PLATFORM_NOTICE_US = [-36.4, 30.4] as const;
+/** Station-axis u positions of the pole-mounted "i" and non-smoking notice signs (strictly clear of name boards). */
+export const PLATFORM_NOTICE_US = [30.2, 43.2] as const;
 
 export interface PlatformObstacle {
   readonly kind: "bench" | "bin" | "vitrine" | "ad" | "notice" | "sign" | "stair";
@@ -90,27 +90,27 @@ function exitSign(sink: BackdropSink, u: number, v: number, platY: number): void
     );
   }
   for (const side of [-1, 1] as const) {
-    const du = side * (bd / 2 + 0.006), s = -side;
-    const q = (v0: number, v1: number, y0: number, y1: number, col: Rgb) => {
+    const duStrip = side * (bd / 2 + 0.008), duIcon = side * (bd / 2 + 0.015), s = -side;
+    const q = (du: number, v0: number, v1: number, y0: number, y1: number, col: Rgb) => {
       sink.quad(
         platPoint(u + du, v + v0, platY, h + y0), platPoint(u + du, v + v1, platY, h + y0),
         platPoint(u + du, v + v1, platY, h + y1), platPoint(u + du, v + v0, platY, h + y1), col,
       );
     };
-    // Right-hand white badge strip carrying U-Bahn, Bus and Tram icons.
-    q(s * 0.24, s * 0.94, 0.22, 0.38, SIGN_GLOW);
-    q(s * 0.30, s * 0.47, 0.24, 0.36, U_TEAL);
-    q(s * 0.51, s * 0.68, 0.24, 0.36, BUS_PURPLE);
-    q(s * 0.72, s * 0.89, 0.24, 0.36, TRAM_ORANGE);
-    // Clean white upward chevron arrow glyph on the left side.
-    q(s * -0.82, s * -0.77, 0.09, 0.30, SIGN_GLOW);
+    // Right-hand white badge strip (8 mm off board) carrying U-Bahn, Bus and Tram icons (7 mm in front of white strip).
+    q(duStrip, s * 0.24, s * 0.94, 0.22, 0.38, SIGN_GLOW);
+    q(duIcon, s * 0.30, s * 0.47, 0.24, 0.36, U_TEAL);
+    q(duIcon, s * 0.51, s * 0.68, 0.24, 0.36, BUS_PURPLE);
+    q(duIcon, s * 0.72, s * 0.89, 0.24, 0.36, TRAM_ORANGE);
+    // Clean white upward chevron arrow glyph on the left side (8 mm off board, non-overlapping pieces).
+    q(duStrip, s * -0.82, s * -0.77, 0.09, 0.27, SIGN_GLOW);
     sink.quad(
-      platPoint(u + du, v + s * -0.89, platY, h + 0.23), platPoint(u + du, v + s * -0.795, platY, h + 0.34),
-      platPoint(u + du, v + s * -0.795, platY, h + 0.28), platPoint(u + du, v + s * -0.85, platY, h + 0.20), SIGN_GLOW,
+      platPoint(u + duStrip, v + s * -0.89, platY, h + 0.23), platPoint(u + duStrip, v + s * -0.795, platY, h + 0.34),
+      platPoint(u + duStrip, v + s * -0.795, platY, h + 0.28), platPoint(u + duStrip, v + s * -0.85, platY, h + 0.20), SIGN_GLOW,
     );
     sink.quad(
-      platPoint(u + du, v + s * -0.70, platY, h + 0.23), platPoint(u + du, v + s * -0.74, platY, h + 0.20),
-      platPoint(u + du, v + s * -0.795, platY, h + 0.28), platPoint(u + du, v + s * -0.795, platY, h + 0.34), SIGN_GLOW,
+      platPoint(u + duStrip, v + s * -0.70, platY, h + 0.23), platPoint(u + duStrip, v + s * -0.74, platY, h + 0.20),
+      platPoint(u + duStrip, v + s * -0.795, platY, h + 0.28), platPoint(u + duStrip, v + s * -0.795, platY, h + 0.34), SIGN_GLOW,
     );
   }
 }

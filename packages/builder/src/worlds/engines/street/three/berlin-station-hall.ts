@@ -99,14 +99,14 @@ function roof(sink: BackdropSink, u: number, v: number, centre: number, next: nu
     sink.quad(point(3, 0.16, -0.92), point(3, 0.84, -0.92), point(3, 0.84, -0.97), point(3, 0.16, -0.97), STEEL);
     sink.quad(atFrac(0.312, 0.17, -0.985), atFrac(0.312, 0.83, -0.985),
       atFrac(0.328, 0.83, -0.985), atFrac(0.328, 0.17, -0.985), LAMP);
-    // Yellow high-voltage warning triangle hanging at the roof eave edge.
+    // Yellow high-voltage warning triangle hanging at the roof eave edge (>= 7 mm per layer).
     const wu = u + BAY * 0.5, wv = v + (centre - v) * 0.06, wh = 6.92;
     for (const side of [-1, 1] as const) {
-      const du = side * 0.006;
-      sink.triangle(at(wu + du, wv - 0.18, wh - 0.24), at(wu + du, wv + 0.18, wh - 0.24), at(wu + du, wv, wh + 0.08), WARN_BLACK);
-      sink.triangle(at(wu + du * 1.4, wv - 0.145, wh - 0.215), at(wu + du * 1.4, wv + 0.145, wh - 0.215), at(wu + du * 1.4, wv, wh + 0.035), WARN_YELLOW);
-      sink.quad(at(wu + du * 1.8, wv - 0.025, wh - 0.16), at(wu + du * 1.8, wv + 0.025, wh - 0.16),
-        at(wu + du * 1.8, wv + 0.015, wh - 0.05), at(wu + du * 1.8, wv - 0.015, wh - 0.05), WARN_BLACK);
+      const d0 = side * 0.006, d1 = side * 0.013, d2 = side * 0.020;
+      sink.triangle(at(wu + d0, wv - 0.18, wh - 0.24), at(wu + d0, wv + 0.18, wh - 0.24), at(wu + d0, wv, wh + 0.08), WARN_BLACK);
+      sink.triangle(at(wu + d1, wv - 0.145, wh - 0.215), at(wu + d1, wv + 0.145, wh - 0.215), at(wu + d1, wv, wh + 0.035), WARN_YELLOW);
+      sink.quad(at(wu + d2, wv - 0.025, wh - 0.16), at(wu + d2, wv + 0.025, wh - 0.16),
+        at(wu + d2, wv + 0.015, wh - 0.05), at(wu + d2, wv - 0.015, wh - 0.05), WARN_BLACK);
     }
   }
 }
@@ -114,9 +114,9 @@ function roof(sink: BackdropSink, u: number, v: number, centre: number, next: nu
 function windowBay(sink: BackdropSink, u: number, v: number, next: number, regional: boolean): void {
   const out = regional ? 0.03 : -0.03;
   const pt = (t: number, h: number, dv = 0) => at(u + BAY * t, v + (next - v) * t + dv, h);
-  // Darker weathered lower spandrel apron with rust drip along ledge, plus eaves fascia girder.
+  // Darker weathered lower spandrel apron with rust drip along ledge (10 mm inside), plus eaves fascia girder.
   sink.quad(pt(0, 0.4), pt(1, 0.4), pt(1, 1.42), pt(0, 1.42), STEEL_BASE);
-  sink.quad(pt(0, 1.32), pt(1, 1.32), pt(1, 1.38), pt(0, 1.38), RUST_DARK);
+  sink.quad(pt(0, 1.32, -out * 0.35), pt(1, 1.32, -out * 0.35), pt(1, 1.38, -out * 0.35), pt(0, 1.38, -out * 0.35), RUST_DARK);
   sink.quad(pt(0, 1.38), pt(1, 1.38), pt(1, 1.46), pt(0, 1.46), IRON);
   sink.quad(pt(0, 7.36), pt(1, 7.36), pt(1, 7.65), pt(0, 7.65), STEEL);
   sink.quad(pt(0, 7.32), pt(1, 7.32), pt(1, 7.40), pt(0, 7.40), IRON);
@@ -195,10 +195,10 @@ function pier(sink: BackdropSink, u: number, v: number, divider: boolean): void 
       at(u + 0.26, v + side * 0.22, 3.2), at(u - 0.26, v + side * 0.22, 3.2), STEEL_BASE);
     sink.quad(at(u - 0.26, v + side * 0.22, 3.2), at(u + 0.26, v + side * 0.22, 3.2),
       at(u + 0.26, v + side * 0.22, 7.62), at(u - 0.26, v + side * 0.22, 7.62), IRON);
-    sink.quad(at(u - 0.27, v + side * 0.225, 0.82), at(u + 0.27, v + side * 0.225, 0.82),
-      at(u + 0.27, v + side * 0.225, 1.18), at(u - 0.27, v + side * 0.225, 1.18), RUST);
-    sink.quad(at(u - 0.27, v + side * 0.225, 7.22), at(u + 0.27, v + side * 0.225, 7.22),
-      at(u + 0.27, v + side * 0.225, 7.58), at(u - 0.27, v + side * 0.225, 7.58), RUST_DARK);
+    sink.quad(at(u - 0.27, v + side * 0.228, 0.82), at(u + 0.27, v + side * 0.228, 0.82),
+      at(u + 0.27, v + side * 0.228, 1.18), at(u - 0.27, v + side * 0.228, 1.18), RUST);
+    sink.quad(at(u - 0.27, v + side * 0.228, 7.22), at(u + 0.27, v + side * 0.228, 7.22),
+      at(u + 0.27, v + side * 0.228, 7.58), at(u - 0.27, v + side * 0.228, 7.58), RUST_DARK);
   }
   if (!divider) return;
   // Rainwater leaders along the valley of the two barrels.
@@ -282,30 +282,30 @@ function clock(sink: BackdropSink, u: number, v: number): void {
         dialBar(sink, p, face, side, i, 0.332, 0.362, 0.0045, TICK_BLACK);
       }
     }
-    // Dark navy-blue hour & minute hands + slender orange-red second hand with open ring at tip.
-    dialBar(sink, p, face + side * 0.004, side, 28.75, -0.06, 0.23, 0.023, INK);
-    dialBar(sink, p, face + side * 0.008, side, 45, -0.07, 0.34, 0.016, INK);
-    dialBar(sink, p, face + side * 0.012, side, 10, -0.08, 0.235, 0.006, RED);
+    // Dark navy-blue hour & minute hands + slender orange-red second hand with open ring at tip (>= 6 mm per layer).
+    dialBar(sink, p, face + side * 0.006, side, 28.75, -0.06, 0.23, 0.023, INK);
+    dialBar(sink, p, face + side * 0.012, side, 45, -0.07, 0.34, 0.016, INK);
+    dialBar(sink, p, face + side * 0.018, side, 10, -0.08, 0.235, 0.006, RED);
     const sAng = 10 * Math.PI / 30, sv = -0.5 - side * 0.27 * Math.sin(sAng), sh = 0.27 * Math.cos(sAng);
     // Open orange-red ring (hollow circle) at the tip of the second hand + small hub.
     for (let k = 0; k < 8; k++) {
       const a0 = k * Math.PI / 4, a1 = (k + 1) * Math.PI / 4, rOut = 0.042, rIn = 0.024, hub = 0.018;
       sink.quad(
-        p(sv + rIn * Math.cos(a0), sh + rIn * Math.sin(a0), face + side * 0.014),
-        p(sv + rOut * Math.cos(a0), sh + rOut * Math.sin(a0), face + side * 0.014),
-        p(sv + rOut * Math.cos(a1), sh + rOut * Math.sin(a1), face + side * 0.014),
-        p(sv + rIn * Math.cos(a1), sh + rIn * Math.sin(a1), face + side * 0.014),
+        p(sv + rIn * Math.cos(a0), sh + rIn * Math.sin(a0), face + side * 0.024),
+        p(sv + rOut * Math.cos(a0), sh + rOut * Math.sin(a0), face + side * 0.024),
+        p(sv + rOut * Math.cos(a1), sh + rOut * Math.sin(a1), face + side * 0.024),
+        p(sv + rIn * Math.cos(a1), sh + rIn * Math.sin(a1), face + side * 0.024),
         RED,
       );
       sink.triangle(
-        p(-0.5, 0, face + side * 0.014),
-        p(-0.5 + hub * Math.cos(a0), hub * Math.sin(a0), face + side * 0.014),
-        p(-0.5 + hub * Math.cos(a1), hub * Math.sin(a1), face + side * 0.014),
+        p(-0.5, 0, face + side * 0.024),
+        p(-0.5 + hub * Math.cos(a0), hub * Math.sin(a0), face + side * 0.024),
+        p(-0.5 + hub * Math.cos(a1), hub * Math.sin(a1), face + side * 0.024),
         RED,
       );
     }
     // Clean curved 6 oriented for both station approaches.
-    const numDepth = side * 0.086;
+    const numDepth = side * 0.088;
     drawNumeralSix(sink, (a, b) => p(0.48 - side * a, b, numDepth));
   }
 }

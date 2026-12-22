@@ -42,10 +42,10 @@ class Enamel(Model):
         sz = z + aisle * hw
         self.face("#2a3036", [(x+.185,y-.008,sz),(x+.21,y-.068,sz),(x-.228,y-.068,sz),(x-.15,y-.005,sz)])
         self.face("#325d6e", [(x-.162,y+.065,sz),(x-.228,y-.068,sz),(x-.235,y+.445,sz),(x-.176,y+.425,sz)])
-        # Arched headrest crown and aisle-side brushed stainless grab handle loop.
-        self.face("#2f5869",[(x-.174,y+.425,z-.18),(x-.174,y+.425,z+.18),(x-.202,y+.488,z+.12),(x-.202,y+.488,z-.12)])
+        # Arched headrest crown and aisle-side brushed stainless grab handle loop (>= 7 mm clear of backrest).
+        self.face("#2f5869",[(x-.182,y+.462,z-.18),(x-.182,y+.462,z+.18),(x-.214,y+.512,z+.12),(x-.214,y+.512,z-.12)])
         hz0, hz1 = z + aisle * .07, z + aisle * .18
-        self.face(steel, [(x-.195,y+.47,hz0),(x-.195,y+.47,hz1),(x-.215,y+.518,hz1),(x-.215,y+.518,hz0)])
+        self.face(steel, [(x-.204,y+.498,hz0),(x-.204,y+.498,hz1),(x-.224,y+.542,hz1),(x-.224,y+.542,hz0)])
         self.side(steel,x,y-.245,z+.038,.065,.31)
 
     def export(self, name):
@@ -114,21 +114,21 @@ def door(spec, near):
         leaf.side("#263746",0,1.16,.024,w-.18,1.07)
         return leaf
     # The leaf's origin follows the moving foot. The fixed sill stays on the car.
-    leaf.box(leaf.red,(0,joint/2,0),(w-.028,joint,.034))
-    window(leaf,0,.017,1,(joint,h,w-.028),(.575,h-.083),w-.119,.098)
-    leaf.side(SEAL,0,joint,.024,w-.023,.033)
+    leaf.box(leaf.red,(0,joint/2,0),(w-.038,joint,.034))
+    window(leaf,0,.017,1,(joint,h-.046,w-.038),(.575,h-.086),w-.119,.098)
+    leaf.side(SEAL,0,joint,.026,w-.036,.033)
     for sign in (-1,1):
         leaf.box(rubber,(sign*(w/2-.009),h/2,0),(.018,h,.05))
-        leaf.side("#efc56f",sign*(w/2-.023),1.145,.023,.009,1.215)
-    leaf.side(black,0,.032,.024,w-.024,.064)
-    leaf.side(steel,0,.082,.022,w-.04,.027)
-    leaf.side(BAND,0,.116,.021,w-.04,.032)
-    leaf.side(rubber,0,h-.021,.022,w-.018,.042)
-    # Recessed illuminated request button, stainless bezel and two arrow heads.
-    for paint, r, z in [(SEAL,.077,.025),(steel,.063,.029),("#94d349",.049,.033),(black,.034,.036)]:
+        leaf.side("#efc56f",sign*(w/2-.024),1.145,.026,.009,1.215)
+    leaf.side(black,0,.032,.026,w-.038,.064)
+    leaf.side(steel,0,.082,.026,w-.044,.027)
+    leaf.side(BAND,0,.116,.026,w-.044,.032)
+    leaf.side(rubber,0,h-.021,.026,w-.036,.042)
+    # Recessed illuminated request button, stainless bezel and two arrow heads (>= 6 mm per layer).
+    for paint, r, z in [(SEAL,.077,.026),(steel,.063,.032),("#94d349",.049,.038),(black,.034,.044)]:
         disc(leaf,paint,0,.368,z,r)
     for sign in (-1,1):
-        leaf.face(rim,[(sign*x,y,.039) for x,y in ((.024,.368),(.005,.384),(.005,.352))])
+        leaf.face(rim,[(sign*x,y,.050) for x,y in ((.024,.368),(.005,.384),(.005,.352))])
     return leaf
 
 
@@ -142,22 +142,14 @@ def lower(body, x, length, z, base, access):
     if not body.near:
         return
     panel(rubber,base,base+.045,.009)
-    panel(DRIP,base+.085,base+.156,.006)
-    panel("#9b2932",1.45,1.47,.007)
-    # Water runs from the bottom corners of each reveal and tapers on the sill.
-    for side in (-1,1):
-        stream = x+side*(length/2-.182)
-        for i in range(2):
-            u = stream+.031*i
-            depth = z+hand*.005
-            end = 1.325-.27*(.5+.5*sin(u*13+i*5))
-            body.face("#af2931",[(u,1.446,depth),(u+.022+.012*i,1.446,depth),(u+.027,end,depth)])
+    panel(DRIP,base+.085,base+.156,.008)
+    panel("#52151b",1.45,1.47,.008)
     if access and length>1.3:
         # Inspection cover with recessed lower edge and quarter-turn latch.
         mid = x-length*.24
-        body.side(BAND,mid,1.253,z+hand*.006,.395,.32)
-        body.side(body.red,mid,1.258,z+hand*.011,.372,.295)
-        body.side(steel,mid+.138,1.259,z+hand*.016,.024,.027)
+        body.side(BAND,mid,1.253,z+hand*.008,.395,.32)
+        body.side(body.red,mid,1.258,z+hand*.015,.372,.295)
+        body.side(steel,mid+.138,1.259,z+hand*.022,.024,.027)
 
 
 def side_bays(body, spec, start, end, hand):
@@ -177,11 +169,11 @@ def side_bays(body, spec, start, end, hand):
         width = step-spec["pillar"]
         window(body,x,z,hand,(1.505,2.95,step),(1.547,2.77),width)
         # Top ventilator rail, with a bright lip only on its upper edge.
-        body.side(black,x,2.49,z+hand*.006,width-.09,.048)
-        body.side(steel,x,2.516,z+hand*.009,width-.1,.01)
+        body.side(black,x,2.49,z+hand*.008,width-.09,.048)
+        body.side(steel,x,2.516,z+hand*.015,width-.1,.01)
         if bay:
-            body.side("#86602d",x-step/2,2.227,z+hand*.005,.014,1.437)
-            body.side(BAND,x-step/2,1.04,z+hand*.005,.014,.85)
+            body.side("#86602d",x-step/2,2.227,z+hand*.015,.014,1.42)
+            body.side(BAND,x-step/2,1.02,z+hand*.014,.014,.80)
         # Seat positions and order match the fleet's reservation sheet.
         floor, seat, cross = spec["floor"],spec["floor"]+.46, hand*(spec["width"]/2-.431)
         for dx in ([0,.61] if step>1.64 else [0]):
@@ -196,9 +188,9 @@ def threshold(body,spec,x,hand):
     body.side(body.red,x,(y+spec["underside"])/2,z,w,y-spec["underside"])
     if not body.near:
         return
-    body.box(rubber,(x,y-.068,z-hand*.045),(w,.132,.188))
-    body.box(steel,(x,y-.019,z-hand*.019),(w,.035,.16))
-    body.side("#ebaf43",x,y-.059,z+hand*.052,w-.028,.027)
+    body.box(rubber,(x,y-.086,z-hand*.045),(w,.096,.188))
+    body.box(steel,(x,y-.018,z-hand*.019),(w-.016,.026,.152))
+    body.side("#ebaf43",x,y-.059,z+hand*.056,w-.028,.027)
     body.side(BAND,x,y-.176,z+hand*.009,w,.078)
     for dx in (-1,1):
         body.box(rubber,(x+dx*(w/2+.021),y+.975,z-hand*.026),(.042,1.95,.084))
@@ -221,14 +213,14 @@ def coach(spec, driving, near):
         if near:
             for i in (-2,-1,0,1,2):
                 for hand in (-1,1):
-                    body.side(black if i % 2 else "#292e33",x+.028*i,1.93,hand*(width/2+.014),.018,2.88)
+                    body.side(black if i % 2 else "#292e33",x+.028*i,1.93,hand*(width/2+.016),.018,2.88)
             # Small crisp white car number & technical bogie marking on the lower wine-red sill near car end.
-            nx = x + (.42 if x < 0 else -.42)
+            nx = x + (.56 if x < 0 else -.56)
             for hand in (-1,1):
-                zside = hand * (width/2 + .007)
+                zside = hand * (width/2 + .008)
                 body.side("#dcd8ce", nx, 1.04, zside, .24, .036)
                 body.side("#dcd8ce", nx + (.34 if x < 0 else -.34), .96, zside, .09, .028)
-    body.box("#66625e",(middle,floor-.052,0),(length,.104,width-.056))
+    body.box("#66625e",(middle,floor-.052,0),(length,.104,width-.36))
     body.box("#676969",(middle,height-.087,0),(length,.174,width-.364))
     for hand in (-1,1):
         z = hand*width/2
@@ -248,8 +240,8 @@ def coach(spec, driving, near):
         for (low,a),(high,b),paint in zip(bands,bands[1:],paints):
             body.face(paint,[(x,y,z-hand*d) for x,y,d in ((start,low,a),(end,low,a),(end,high,b),(start,high,b))])
         if near:
-            body.box(rubber,(middle,3.351,z+hand*.013),(length,.035,.028))
-            body.side(steel,middle,3.367,z+hand*.03,length,.009)
+            body.box(rubber,(middle,3.351,z+hand*.022),(length,.035,.028))
+            body.side(steel,middle,3.367,z+hand*.042,length,.009)
             if driving:
                 body.box(rubber,(inset,3.153,z+hand*.018),(2.106,.371,.065),.016)
                 body.side("#080e12",inset,3.153,z+hand*.055,2.056,.322)
@@ -261,7 +253,7 @@ def coach(spec, driving, near):
             x = middle+index*length*.27
             body.box("#646a6d",(x,height+.062,0),(2.38,.134,width*.56))
             for hand in (-1,1):
-                body.side(black,x,height+.064,hand*(width*.28+.005),1.98,.082,3)
+                body.side(black,x,height+.064,hand*(width*.28+.008),1.98,.082,3)
             for dx in (-.68,0,.68):
                 body.face(steel,[(x+dx+u,height+.138,z)
                                  for u,z in ((-.28,-.68),(.28,-.68),(.28,.68),(-.28,.68))])

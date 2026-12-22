@@ -51,9 +51,9 @@ function part<K, A extends unknown[]>(cache: PartCache<K>, key: K, draw: (mesh: 
 // The chassis and its era clothes are one part, so a garment moves exactly as the body under it. A worn top or legs
 // garment takes the place of the era's own (worn: "top", "legs" or both).
 function dressedChassis(mesh: MeshSink, kind: Chassis, posture: Posture, outfit: OutfitId | undefined, worn: string, file?: GlbModels,
-  bend?: number): void {
-  if (file) machineBody(mesh, file, kind, posture, 0, 0, bend);
-  else drawChassis(mesh, kind, posture);
+  bend?: number, relaxed = false): void {
+  if (file) machineBody(mesh, file, kind, posture, 0, 0, bend, relaxed);
+  else drawChassis(mesh, kind, posture, relaxed);
   if (outfit) drawCut(mesh, eraCut(outfit, worn.includes("top"), worn.includes("legs")), posture, chassisTrim[kind]);
 }
 
@@ -75,7 +75,7 @@ const drawWorn = (mesh: MeshSink, name: string, posture: Posture, kind: Chassis)
 // Sitting down or standing up, `bend` (0 standing to 1 seated) moves a bare authored robot's legs and arms between the
 // two in 40 steps; one in posed clothes or its stand-in takes the nearer posture.
 export function detailedRobotParts(hardware: RobotHardware, posture: Posture = "standing", outfit?: OutfitId, guide = false,
-  worn?: WornLook, close = true, bend?: number): readonly CityMesh[] {
+  worn?: WornLook, close = true, bend?: number, relaxed = false): readonly CityMesh[] {
   if (posture === "sleeping") return sleepingRobotParts(detailedRobotParts(hardware, "standing", outfit, false, undefined, close));
   if (!postures.has(posture)) posture = "standing";
   const { head, display, eye, aerial } = hardware;
@@ -85,8 +85,9 @@ export function detailedRobotParts(hardware: RobotHardware, posture: Posture = "
   const file = creatureFile("robot", close), near = !!file?.meshes.has("optics/0");
   const blend = bend !== undefined && bend < 1 && file && !dress && !garments.length ? Math.round(Math.max(0, bend) * 40) / 40 : undefined;
   if (bend !== undefined && bend < 1 && blend === undefined) posture = bend < .5 ? "standing" : "seated";
+  const lap = relaxed && posture === "seated" && blend === undefined;
   const level = near ? "near/" : file ? "far/" : "";
-  const body = level + posture + "/" + hardware.chassis + "/" + (dress ?? "") + "/" + replaced + (blend === undefined ? "" : "/bend" + blend);
+  const body = level + posture + (lap ? "/lap/" : "/") + hardware.chassis + "/" + (dress ?? "") + "/" + replaced + (blend === undefined ? "" : "/bend" + blend);
   const helmet = level + head + "/" + (worn?.head ?? outfitHeadwear(dress) ?? "");
   const face = level + [head, display, eye].join("/");
   const ear = level + "ears/" + head + "/" + (file && !near ? 0 : hardware.ears);
@@ -94,7 +95,7 @@ export function detailedRobotParts(hardware: RobotHardware, posture: Posture = "
   let parts = assemblies.get(key);
   if (!parts) {
     parts = Object.freeze([
-      part(chassis, body, dressedChassis, hardware.chassis, posture, dress, replaced, file, blend),
+      part(chassis, body, dressedChassis, hardware.chassis, posture, dress, replaced, file, blend, lap),
       part(helmets, helmet, dressedHelmet, head, dress, worn?.head, file),
       part(faces, face, (mesh) => file ? machineFace(mesh, file, hardware, near) : drawFace(mesh, hardware)),
       part(ears, ear, (mesh) => file ? drawCreaturePart(mesh, file, ear.slice(level.length)) : drawEars(mesh, hardware)),

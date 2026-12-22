@@ -5,7 +5,8 @@ import { drawCreaturePart } from "./creature-parts.ts";
 import { drawFace } from "./robot-body-head.ts";
 
 // With `bend` (0 standing to 1 seated), the legs and arms partway between standing and seated, for sitting down.
-export function machineBody(mesh: MeshSink, file: GlbModels, kind: Chassis, pose: Posture, dx = 0, dy = 0, bend?: number): void {
+// When `relaxed` is true on a seated robot (bench or transit seat), arms drop softly so hands rest over the thighs.
+export function machineBody(mesh: MeshSink, file: GlbModels, kind: Chassis, pose: Posture, dx = 0, dy = 0, bend?: number, relaxed = false): void {
   const seated = pose === "seated" || pose === "riding";
   drawCreaturePart(mesh, file, "body/" + kind, dx, dy);
   if (bend !== undefined) {
@@ -14,6 +15,10 @@ export function machineBody(mesh: MeshSink, file: GlbModels, kind: Chassis, pose
     return;
   }
   drawCreaturePart(mesh, file, seated ? "legs/seat" : "legs/walk", dx, dy);
+  if (pose === "seated" && relaxed) {
+    drawCreaturePart(mesh, file, "arms/standing", dx, dy, 1, "arms/riding", .35);
+    return;
+  }
   drawCreaturePart(mesh, file, "arms/" + (pose === "seated" ? "working" : pose), dx, dy);
 }
 

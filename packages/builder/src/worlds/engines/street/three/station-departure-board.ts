@@ -80,21 +80,20 @@ function drawDbLcdFace(
   const xPos = (lx: number) => dir * lx;
   const border = 0.066;
   const insetW = w - border * 2, insetH = h - border * 2;
-  // Inner core stops short of +/-d/2 so the LCD glass sits deeply recessed behind the thick dark frame
-  // with generous z-separation (>= 4 mm) between glass layers to prevent depth z-fighting at 25+ m.
-  const recessZ = dir * (d / 2 - 0.042);
-  const lcdZ = dir * (d / 2 - 0.034);
-  const sillZ = dir * (d / 2 - 0.030);
-  const mullionZ = dir * (d / 2 - 0.026);
-  const textZ = dir * (d / 2 - 0.018);
-  const frameDepth = 0.048;
+  // Inner core stops well behind recessZ (>= 7 mm) so glass and housing never z-fight.
+  const frameDepth = 0.040;
+  const recessZ = dir * (d / 2 - 0.038);
+  const lcdZ = dir * (d / 2 - 0.031);
+  const sillZ = dir * (d / 2 - 0.024);
+  const mullionZ = dir * (d / 2 - 0.017);
+  const textZ = dir * (d / 2 - 0.009);
   const bezelZ = dir * (d / 2 - frameDepth / 2);
 
-  // Thick dark charcoal-blue perimeter frame setting the LCD glass visibly back.
+  // Thick dark charcoal-blue perimeter frame setting the LCD glass visibly back (non-overlapping corners).
   mesh.box(0, h / 2 - border, bezelZ, w, border, frameDepth, theme.housing);
   mesh.box(0, -h / 2, bezelZ, w, border, frameDepth, theme.housing);
-  mesh.box(-w / 2 + border / 2, -h / 2, bezelZ, border, h, frameDepth, theme.housing);
-  mesh.box(w / 2 - border / 2, -h / 2, bezelZ, border, h, frameDepth, theme.housing);
+  mesh.box(-w / 2 + border / 2, -h / 2 + border, bezelZ, border, h - border * 2, frameDepth, theme.housing);
+  mesh.box(w / 2 - border / 2, -h / 2 + border, bezelZ, border, h - border * 2, frameDepth, theme.housing);
 
   // Continuous backlit teal-blue LCD (readable from 25 m by day, darker slate edges, brighter teal middle).
   const lcdBands = ["#163a5c", "#1c4f75", "#22628a", "#1e567d", "#184266"] as const;
@@ -108,14 +107,16 @@ function drawDbLcdFace(
   lcdBands.forEach((hex, i) => rect(-innerW / 2 + i * innerBandW, -innerW / 2 + (i + 1) * innerBandW, -insetH / 2 + padY, insetH / 2 - padY, lcdZ, selfLit(hex)));
   // Subtle mirrored hall-window sill and thin vertical mullions reflected across the recessed cover glass.
   const mullion = selfLit("#133654");
-  rect(-insetW / 2, insetW / 2, -insetH / 2, -insetH / 2 + padY + 0.025, sillZ, selfLit("#286a90"));
-  rect(-insetW / 2, insetW / 2, -insetH / 2 + padY + 0.025, -insetH / 2 + padY + 0.038, mullionZ, mullion);
+  const sillTop = -insetH / 2 + padY + 0.025;
+  const hBarTop = sillTop + 0.013;
+  rect(-insetW / 2, insetW / 2, -insetH / 2, sillTop, sillZ, selfLit("#286a90"));
+  rect(-insetW / 2, insetW / 2, sillTop, hBarTop, mullionZ, mullion);
   for (let p = 0; p < 6; p++) {
     const mx = -insetW * 0.42 + p * (insetW * 0.165);
-    rect(mx, mx + 0.011, -insetH / 2, insetH / 2, mullionZ, mullion);
+    rect(mx, mx + 0.011, hBarTop, insetH / 2, mullionZ, mullion);
   }
   const splitX = -insetW / 2 + insetW * 0.22;
-  rect(splitX - 0.002, splitX + 0.002, -insetH / 2 + padY, insetH / 2 - padY, mullionZ, mullion);
+  rect(splitX - 0.002, splitX + 0.002, hBarTop, insetH / 2 - padY, mullionZ, mullion);
 
   if (!entry) {
     drawSignLine(mesh, `${mount.spec.platformLabel}  S-Bahn`, {
@@ -191,19 +192,19 @@ export function buildDepartureBoardMesh(
 
   const { widthMetres: w, heightMetres: h, depthMetres: d, theme } = mount;
   const mesh = cityMesh();
-  // Recessed db-lcd core sits inside the outer bezel walls so the glass and text sit visibly inset.
-  const coreDepth = mount.layout === "db-lcd" ? Math.max(0.06, d - 0.072) : d;
+  // Recessed db-lcd core sits well behind recessZ (>= 8 mm) so glass and housing never z-fight.
+  const coreDepth = mount.layout === "db-lcd" ? Math.max(0.056, d - 0.094) : d;
   mesh.box(0, -h / 2, 0, w, h, coreDepth, theme.housing);
   if (mount.mountStyle === "totem") {
     for (const hx of [-w * 0.36, w * 0.36]) {
-      verticalPole(mesh, hx, -2.48, -h / 2, 0.032, "#4c545c");
+      verticalPole(mesh, hx, -2.48, -h / 2 - 0.006, 0.032, "#4c545c");
       mesh.box(hx, -2.48, 0, 0.14, 0.04, 0.14, "#24282d");
     }
   } else if (mount.mountStyle === "poles") {
     // Two round brushed steel ceiling suspension poles (matching real Berlin S-Bahn screens).
-    for (const hx of [-w * 0.30, w * 0.30]) verticalPole(mesh, hx, h / 2, h / 2 + 1.65, 0.032, "#59646d");
+    for (const hx of [-w * 0.30, w * 0.30]) verticalPole(mesh, hx, h / 2 + 0.006, h / 2 + 1.65, 0.032, "#59646d");
   } else {
-    for (const hx of [-w * 0.34, w * 0.34]) mesh.box(hx, h / 2, 0, 0.028, 0.28, 0.028, theme.housing);
+    for (const hx of [-w * 0.34, w * 0.34]) mesh.box(hx, h / 2 + 0.006, 0, 0.028, 0.28, 0.028, theme.housing);
   }
   if (mount.hasCamera) addTopCamera(mesh, -w * 0.39, h / 2);
 
@@ -213,7 +214,7 @@ export function buildDepartureBoardMesh(
   } else {
     const insetW = w - 0.06, insetH = h - 0.06;
     for (const dir of sides) {
-      const faceZ = dir * (d / 2 + 0.003), textZ = dir * (d / 2 + 0.009), reverse = dir < 0;
+      const faceZ = dir * (d / 2 + 0.007), barZ = dir * (d / 2 + 0.014), textZ = dir * (d / 2 + 0.021), reverse = dir < 0;
       const xPos = (lx: number) => dir * lx;
       mesh.face(
         [[xPos(-insetW / 2), -insetH / 2, faceZ], [xPos(insetW / 2), -insetH / 2, faceZ],
@@ -221,16 +222,16 @@ export function buildDepartureBoardMesh(
         theme.face,
       );
       mesh.face(
-        [[xPos(-insetW / 2), insetH / 2 - 0.04, faceZ + dir * 0.001], [xPos(insetW / 2), insetH / 2 - 0.04, faceZ + dir * 0.001],
-          [xPos(insetW / 2), insetH / 2, faceZ + dir * 0.001], [xPos(-insetW / 2), insetH / 2, faceZ + dir * 0.001]],
+        [[xPos(-insetW / 2), insetH / 2 - 0.04, barZ], [xPos(insetW / 2), insetH / 2 - 0.04, barZ],
+          [xPos(insetW / 2), insetH / 2, barZ], [xPos(-insetW / 2), insetH / 2, barZ]],
         theme.headerBar,
       );
       const barY = -insetH / 2 + 0.025;
       for (let s = 0; s < 4; s++) {
         const bx0 = -insetW / 2 + 0.06 + s * (insetW - 0.12) * 0.25, bx1 = bx0 + (insetW - 0.12) * 0.21;
         mesh.face(
-          [[xPos(bx0), barY, faceZ + dir * 0.001], [xPos(bx1), barY, faceZ + dir * 0.001],
-            [xPos(bx1), barY + 0.022, faceZ + dir * 0.001], [xPos(bx0), barY + 0.022, faceZ + dir * 0.001]],
+          [[xPos(bx0), barY, barZ], [xPos(bx1), barY, barZ],
+            [xPos(bx1), barY + 0.022, barZ], [xPos(bx0), barY + 0.022, barZ]],
           theme.sectionBar,
         );
       }
@@ -303,10 +304,10 @@ function berlinExitSignTextMesh(): CityMesh {
     const rev = dir < 0;
     const xPos = (lx: number) => dir * lx;
     drawSignLine(mesh, "Ausgang", {
-      x: xPos(-0.18), y: 0.055, z: dir * 0.078, height: 0.125, width: 0.88, depth: 0, face, reverse: rev,
+      x: xPos(-0.18), y: 0.055, z: dir * 0.080, height: 0.125, width: 0.88, depth: 0, face, reverse: rev,
     });
     drawSignLine(mesh, "Friedrichstraße", {
-      x: xPos(-0.18), y: -0.095, z: dir * 0.078, height: 0.092, width: 0.90, depth: 0, face, reverse: rev,
+      x: xPos(-0.18), y: -0.095, z: dir * 0.080, height: 0.092, width: 0.90, depth: 0, face, reverse: rev,
     });
   }
   return (exitSignTextMesh = boostSelfLitMesh(finishTintedMesh(mesh, 1.15), 2.35));
