@@ -28,6 +28,19 @@ interface Sheet { readonly items: { readonly p: Placed; readonly x: number; read
 
 const blocks = (b: MapBuilding, self: number): boolean => b.index !== self && !b.hidden && !b.outline && b.use !== "houseboat";
 
+/** The new fronts are drawn as in even daylight, white paint near 240. In the city the sun comes on top, so they go down to the light level of the photo fronts there. */
+export function dayTone(rgba: Uint8Array | Uint8ClampedArray): [number, number, number] {
+  const seen: number[] = [], light = (o: number): number => 0.299 * rgba[o]! + 0.587 * rgba[o + 1]! + 0.114 * rgba[o + 2]!;
+  for (let o = 0; o < rgba.length; o += 4) {
+    const l = light(o), k = l > 0 ? 205 * Math.pow(l / 242, 1.33) / l : 0;
+    for (let c = 0; c < 3; c++) rgba[o + c] = Math.min(255, Math.round(rgba[o + c]! * k));
+    if (o % 52 === 0 && rgba[o + 3] === 255) seen.push(o);
+  }
+  seen.sort((a, b) => light(a) - light(b));
+  const wall = seen.slice(Math.floor(seen.length * 0.25), Math.ceil(seen.length * 0.6)), mean = (c: number): number => Math.round(wall.reduce((sum, o) => sum + rgba[o + c]!, 0) / Math.max(1, wall.length));
+  return [mean(0), mean(1), mean(2)];
+}
+
 /** The wall edges of each house that a street or canal can see, one flat front per house. */
 function frontTargets(map: CityMap, wanted: ReadonlySet<number>, sight: readonly PanoSightPoint[]): (meta: PilotMetaEntry) => Omit<Placed, "fac"> | null {
   const none = new Set<number>(), outlineOf = (part: MapBuilding): MapBuilding | undefined => (part.partOf === undefined ? undefined : map.buildings[part.partOf]);
@@ -199,10 +212,10 @@ function main(): void {
     execFileSync("dwebp", ["-quiet", path.join(fronts, `${m.id}.webp`), "-o", path.join(tmp, `${m.id}.png`)]);
     const mask = path.join(fronts, `${m.id}.glass.webp`), { lights } = JSON.parse(readFileSync(path.join(fronts, `${m.id}.json`), "utf8")) as Pick<PilotMetaEntry, "lights">;
     if (existsSync(mask)) execFileSync("dwebp", ["-quiet", mask, "-o", path.join(tmp, `${m.id}.glass.png`)]);
-    const loaded = loadRestoredPilotFacade(target.target, tmp, new Map([[m.b, { ...m, lights }]]));
+    const loaded = loadRestoredPilotFacade(target.target, tmp, new Map([[m.b, { ...m, ...(lights && { lights }) }]]));
     for (const f of [`${m.id}.png`, `${m.id}.glass.png`]) rmSync(path.join(tmp, f), { force: true });
     if (!loaded) { left.push(`${m.id}: refused by the picture check`); continue; }
-    placed.push({ ...target, fac: loaded.fac });
+    placed.push({ ...target, fac: { ...loaded.fac, wallRgb: dayTone(loaded.fac.rgba), trimRgb: loaded.fac.trimRgb.map((v) => Math.round(v * 0.85)) as [number, number, number] } });
   }
   rmSync(tmp, { recursive: true });
 
