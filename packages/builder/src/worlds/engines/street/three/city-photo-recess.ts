@@ -119,9 +119,10 @@ export function emitRecessedOpenings(
     const bx0 = left[0] + dx * t0 + nx * glassPush, bz0 = left[1] + dz * t0 + nz * glassPush;
     const bx1 = left[0] + dx * t1 + nx * glassPush, bz1 = left[1] + dz * t1 + nz * glassPush;
 
-    // 1. Real 10 cm 3D left jamb, right jamb, and top lintel soffit + 3 cm overlapping front casing collar
-    // Overlapping collar (+3 mm proud of wallPush) seals the WebP A=255->128 edge watertight (ZERO dotted 1px lines!)
-    const collarPush = wallPush + 0.0014;
+    // 1. Real 10 cm 3D left jamb, right jamb, and top lintel soffit + 3 cm overlapping front casing collar on upper windows.
+    // Doors and ground-floor openings under 1.10 m keep jambs strictly behind wallPush (no proud 1 px white hairlines!).
+    const skipCollar = isDoor || y0M < 1.10;
+    const collarPush = skipCollar ? wallPush - 0.0004 : wallPush + 0.0014;
     const collarW = 0.032 / CITY_UNIT;
     const cfx0 = left[0] + dx * t0 + nx * collarPush, cfz0 = left[1] + dz * t0 + nz * collarPush;
     const cfx1 = left[0] + dx * t1 + nx * collarPush, cfz1 = left[1] + dz * t1 + nz * collarPush;
@@ -133,10 +134,7 @@ export function emitRecessedOpenings(
       [bx1, wy0, bz1], [cfx1, wy0, cfz1], [cfx1, wy1, cfz1], [bx1, wy1, bz1],
       [-tx, 0, -tz], jUv, jUv, jUv, jUv, jMeta, jMeta, jMeta, jMeta,
     );
-    // Front casing collar ONLY on upper windows (skip all doors and ground-floor openings under 1.10 m,
-    // including wide double warehouse doors, which already carry painted frames at 64 px/m -> no double white lines!)
     const collarIn = 0.012 / CITY_UNIT;
-    const skipCollar = isDoor || y0M < 1.10;
     if (!skipCollar) {
       relief.quad(
         [cfx0 - tx * collarW, wy0, cfz0 - tz * collarW], [cfx0 + tx * collarIn, wy0, cfz0 + tz * collarIn],
