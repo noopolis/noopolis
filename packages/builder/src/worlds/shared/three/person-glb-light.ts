@@ -59,9 +59,16 @@ vec3 cityLight(vec3 ink,vec3 N,vec3 gloss){
 }
 void main(){`;
 
-const fragmentColour = `if(cityPass>.5) gl_FragColor.rgb=receiveShadow
-  ? cityLight(screenColour(diffuseColor.rgb),normal,reflectedLight.directSpecular) : screenColour(gl_FragColor.rgb);
-else {
+// Hair edges soften by coverage (person-custom.ts), which an offscreen target may lack: there their alpha would stay as
+// holes in the picture, so they are cut instead.
+const fragmentColour = `if(cityPass>.5){
+  gl_FragColor.rgb=receiveShadow
+    ? cityLight(screenColour(diffuseColor.rgb),normal,reflectedLight.directSpecular) : screenColour(gl_FragColor.rgb);
+#ifdef ALPHA_TO_COVERAGE
+  if(gl_FragColor.a<.5) discard;
+  gl_FragColor.a=1.;
+#endif
+} else {
   #include <colorspace_fragment>
 }`;
 
