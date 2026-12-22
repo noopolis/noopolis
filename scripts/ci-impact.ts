@@ -1,6 +1,6 @@
 // Static impact resolver for PR CI test scoping (used post-install by scripts/ci-plan.ts).
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import {
@@ -19,11 +19,11 @@ interface PackageManifest {
 }
 
 const CODE_FILE_RE = /\.[cm]?[jt]sx?$/;
-const SKIP_DIR_RE = /(?:^|\/)(?:dist|types|node_modules|\.astro)\//;
+const SKIP_DIR_RE = /(?:^|\/)(?:dist|types|node_modules|\.astro)(?:\/|$)/;
 const DISK_API_RE = /\b(?:readdir(?:Sync)?|readFile(?:Sync)?|glob(?:Sync)?|execFile(?:Sync)?|spawn(?:Sync)?)\b/;
 const TREE_WALK_RE = /\b(?:readdir(?:Sync)?|glob(?:Sync)?)\b/;
-const REL_PATH_RE = /["'`](\.\.?\/[A-Za-z0-9._/-]*)(?:\$\{|["'`])/g;
-const REPO_PATH_RE = /["'`]((?:docs|website|packages|scripts|schemas|skills|\.github)\/[A-Za-z0-9._/-]+)(?:\$\{|["'`])/g;
+const REL_PATH_RE = /["'`](\.\.?\/[A-Za-z0-9._/-]*)(\$\{|["'`])/g;
+const REPO_PATH_RE = /["'`]((?:docs|website|packages|scripts|schemas|skills|\.github)\/[A-Za-z0-9._/-]+)(\$\{|["'`])/g;
 
 const WORKSPACE_DIRS = ["packages/model", "packages/ui", "packages/builder", "packages/noopolis"] as const;
 const WEBSITE_BASE_TESTS = [
@@ -78,7 +78,7 @@ function isAllSkippedInDefaultCi(source: string): boolean {
 }
 
 function listTrackedFiles(repoRoot: string): string[] {
-  const raw = execFileSync("git", ["ls-files", "packages", "scripts", "website", "docs"], {
+  const raw = execFileSync("git", ["ls-files", "packages", "scripts", "website", "docs", ".github", "schemas", "skills"], {
     cwd: repoRoot,
     encoding: "utf8",
     maxBuffer: 16 * 1024 * 1024,
@@ -126,15 +126,16 @@ export function buildRepoImpactResolver(
   const codeSet = new Set(codeFiles);
   const { exportsByName, importsByDir } = loadWorkspaceMaps(repoRoot);
 
-  const dirCache = new Map<string, boolean>();
-  const isExistingDir = (rel: string): boolean => {
-    const cached = dirCache.get(rel);
-    if (cached !== undefined) return cached;
-    const full = path.join(repoRoot, rel);
-    const ok = existsSync(full) && statSync(full).isDirectory();
-    dirCache.set(rel, ok);
-    return ok;
-  };
+  // Derive directories strictly from git-tracked files so untracked build outputs (e.g. website/dist) never change plans.
+  const trackedDirs = new Set<string>();
+  for (const tracked of allTracked) {
+    let dir = path.posix.dirname(tracked);
+    while (dir && dir !== "." && !trackedDirs.has(dir)) {
+      trackedDirs.add(dir);
+      dir = path.posix.dirname(dir);
+    }
+  }
+  const isTrackedDir = (rel: string): boolean => trackedDirs.has(rel);
 
   const resolveFile = (base: string): string | null => {
     if (allSet.has(base)) return base;
@@ -181,7 +182,7 @@ export function buildRepoImpactResolver(
   const dirWatchers = new Map<string, Set<string>>();
   const addDirWatch = (rawDir: string, reader: string): boolean => {
     const prefix = normalizeDirPrefix(rawDir);
-    if (!prefix || !isExistingDir(prefix.slice(0, -1))) return false;
+    if (!prefix || !isTrackedDir(prefix.slice(0, -1))) return false;
     let set = dirWatchers.get(prefix);
     if (!set) {
       set = new Set();
@@ -210,9 +211,9 @@ export function buildRepoImpactResolver(
     // Strip comments so doc comments never register false watches.
     const stripped = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
     let boundRepoDir = false;
-    const recordDiskTarget = (candidate: string): void => {
+    const recordDiskTarget = (candidate: string, isTemplatePrefix: boolean): void => {
       const clean = path.posix.normalize(candidate).replace(/\/+$/, "");
-      if (!clean || clean === "." || clean.startsWith("..")) return;
+      if (!clean || clean === "." || clean.startsWith("..") || SKIP_DIR_RE.test(clean)) return;
       if (allSet.has(clean)) {
         addEdge(clean, file);
         return;
@@ -221,21 +222,23 @@ export function buildRepoImpactResolver(
         boundRepoDir = true;
         return;
       }
-      // For template prefixes like "./pompeii-sources/street-furniture-", watch parent dir.
-      const parent = path.posix.dirname(clean);
-      if (parent && parent !== "." && addDirWatch(parent, file)) boundRepoDir = true;
+      // Only fall back to parent dir for genuine template prefixes like `./pompeii-sources/street-furniture-${id}`.
+      if (isTemplatePrefix) {
+        const parent = path.posix.dirname(clean);
+        if (parent && parent !== "." && addDirWatch(parent, file)) boundRepoDir = true;
+      }
     };
 
     const dirOfFile = path.posix.dirname(file);
     if (/import\.meta\.(?:url|dirname)/.test(stripped)) {
       for (const match of stripped.matchAll(REL_PATH_RE)) {
         const rel = match[1];
-        if (rel) recordDiskTarget(path.posix.join(dirOfFile, rel));
+        if (rel) recordDiskTarget(path.posix.join(dirOfFile, rel), match[2] === "${");
       }
     }
     for (const match of stripped.matchAll(REPO_PATH_RE)) {
       const rel = match[1];
-      if (rel) recordDiskTarget(rel);
+      if (rel) recordDiskTarget(rel, match[2] === "${");
     }
 
     // Safety net: any fast test walking directories outside mkdtemp without a resolved repo dir runs on code edits.
