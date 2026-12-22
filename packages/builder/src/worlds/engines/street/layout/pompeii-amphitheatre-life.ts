@@ -1,50 +1,19 @@
-// The Amphitheatre's people by the clock: spectators walking in, seated and walking out, the gladiators' procession, and
-// pairs fighting while the games run. Attested (Mau 1899 ch. XXX pp. 212 to 226): the procession across the sand from
-// one entrance to the other, then fights in pairs; an umpire with a staff and hornblowers, from a painting of a fight;
-// the two armatures drawn here. Inferred: hours, how many pairs at once, how long a fight takes and every place on the sand.
+// The people of the Amphitheatre's sand by the clock: the gladiators' procession and pairs fighting while the games run.
+// The spectators, thousands of them, are in pompeii-amphitheatre-stands.ts. Attested (Mau 1899 ch. XXX pp. 212 to 226):
+// the procession across the sand from one entrance to the other, then fights in pairs; an umpire with a staff and
+// hornblowers, from a painting of a fight; the two armatures drawn here. Inferred: hours, how many pairs at once, how
+// long a fight takes and every place on the sand.
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { AMPHITHEATRE_PLAN as P, amphitheatreFrame, mToU, type AmphitheatreFrame } from "./pompeii-amphitheatre-plan.ts";
-import { amphitheatreSeats, type AmphitheatreSeat } from "./pompeii-amphitheatre-seats.ts";
-import { onGround, wayToSeat } from "./pompeii-amphitheatre-ways-in.ts";
-import { alongWay, dressedId, hash01, leg, wayMinutes, wayOf, WALK_PACE_M, type MovingPerson, type VenueCrowd, type VenueShellOf, type Way } from "./pompeii-venue-crowd.ts";
+import { LONGEST_WALK_MIN } from "./pompeii-amphitheatre-stands.ts";
+import { outsidePeople } from "./pompeii-amphitheatre-outside.ts";
+import { onGround } from "./pompeii-amphitheatre-ways-in.ts";
+import { alongWay, dressedId, hash01, leg, wayOf, WALK_PACE_M, type MovingPerson, type VenueCrowd, type VenueShellOf, type Way } from "./pompeii-venue-crowd.ts";
 import type { VenueState } from "./pompeii-venue-schedule.ts";
 import type { Point3 } from "./street-path-types.ts";
 
 type Emit = (person: MovingPerson) => void;
 type UV = readonly [number, number];
-
-/** Longest walk from the street to a seat, minutes: only people this near their hour are looked up. */
-export const LONGEST_WALK_MIN = 8;
-const MAX_WAYS = 600;
-const ways = new WeakMap<MapBuilding, Map<string, Way>>();
-function wayFor(map: CityMap, b: MapBuilding, s: AmphitheatreSeat): Way {
-  let kept = ways.get(b);
-  if (!kept) ways.set(b, (kept = new Map()));
-  let way = kept.get(s.id);
-  if (!way) {
-    if (kept.size >= MAX_WAYS) kept.clear();
-    kept.set(s.id, (way = wayToSeat(map, b, s)));
-  }
-  return way;
-}
-
-/** When a spectator sits down, and when they get up: the minute the seat's rank and the entry's filling cross. */
-export const sitsAt = (rank: number, startMin: number, endMin: number): number => startMin + ((rank - 0.1) / 0.85) * (endMin - startMin);
-export const risesAt = (rank: number, startMin: number, endMin: number): number => startMin + (1 - rank) * (endMin - startMin);
-
-function spectatorsOnTheWay(map: CityMap, b: MapBuilding, minute: number, state: VenueState, rule: string | undefined, emit: Emit): void {
-  const e = state.entry;
-  if (!e || (rule !== "ramp-up" && rule !== "ramp-down")) return;
-  const arriving = rule === "ramp-up";
-  for (const s of amphitheatreSeats(map, b)) {
-    const hour = arriving ? sitsAt(s.rank, e.startMin, e.endMin) : risesAt(s.rank, e.startMin, e.endMin), since = arriving ? hour - minute : minute - hour;
-    if (since < 0 || since > LONGEST_WALK_MIN) continue;
-    const way = wayFor(map, b, s), walked = mToU(since * WALK_PACE_M);
-    if (since > wayMinutes(way)) continue;
-    const spot = alongWay(way, arriving ? way.length - walked : walked, !arriving);
-    if (spot) emit({ id: s.id, ...spot });
-  }
-}
 
 const THRAEX = ["gladiator-thraex"] as const, NET = ["gladiator-retiarius"] as const, STAFF = ["tunica-citizen"] as const, HORNS = ["tunica-poor"] as const;
 /** Pairs in the procession, and pairs on the sand at once. */
@@ -138,9 +107,9 @@ function shell(map: CityMap, b: MapBuilding): VenueShellOf {
 }
 
 export const AMPHITHEATRE_CROWD: VenueCrowd = {
-  figures: amphitheatreSeats, shell, density: { ima: 1, media: 1, summa: 1, women: 1 }, actorZone: "arena", closedOnly: true,
+  figures: () => [], shell, density: {}, actorZone: "arena", closedOnly: true,
   moving(map, b, minute, state, data, emit) {
-    spectatorsOnTheWay(map, b, minute, state, data.venues[state.venue]?.fills[state.phase], emit);
+    if (state.phase !== "closed") outsidePeople(map, b, minute, emit);
     const hour = (type: string) => data.schedule.find((e) => e.venue === state.venue && e.type === type);
     const enter = hour("procession"), games = hour("games");
     if (enter && games) performers(amphitheatreFrame(map, b), b, minute, state, { start: enter.startMin, games: games.startMin, end: games.endMin }, emit);

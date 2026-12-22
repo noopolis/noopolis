@@ -73,7 +73,7 @@ export const VENUES: Readonly<Record<VenueId, VenueInfo>> = {
     fills: { "doors-open": "ramp-up", performance: "full", dispersal: "ramp-down" }, actorsIn: ["performance"],
   },
   [AMPHITHEATRE]: {
-    id: AMPHITHEATRE, name: "Amphitheatre (spectacula)", plod: "r2-i6-p1", area: "Amphitheatre of Pompeii", roofed: false, velarium: false,
+    id: AMPHITHEATRE, name: "Amphitheatre (spectacula)", plod: "r2-i6-p1", area: "Amphitheatre of Pompeii", roofed: false, velarium: true,
     fills: { "gates-open": "ramp-up", procession: "full", games: "full", dispersal: "ramp-down" }, actorsIn: ["procession", "games"],
   },
   [STABIAN_BATHS]: {

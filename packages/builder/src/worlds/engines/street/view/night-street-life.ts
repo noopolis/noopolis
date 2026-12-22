@@ -1,12 +1,16 @@
 // Ambient figures are scenery only. They never enter a resident's history or police reports.
-import { inFootprint, pointInRing } from "../../../shared/layout/index.ts";
+import { inFootprint, pointInRing, type SceneCamera } from "../../../shared/layout/index.ts";
 import type { TrafficPose } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { WALK_Y } from "../layout/city-map-levels.ts";
 import { mapBuildingId } from "../layout/city-map-visit.ts";
 import { windowRooms } from "../layout/city-map-window-rooms.ts";
 import { venueLifePoses } from "../layout/pompeii-theatre-life.ts";
+import { AMPHITHEATRE, venueBuilding } from "../layout/pompeii-venue-schedule.ts";
 import type { NightPose } from "../layout/red-window-figures.ts";
+import { marketItems } from "../three/pompeii-amphitheatre-market.ts";
+import { drawnStands, type DrawnStands } from "../three/pompeii-stands.ts";
+import { shellHides } from "./venue-shell-cull.ts";
 
 interface Spot { x: number; z: number; heading: number }
 const cache = new WeakMap<CityMap, { stops: Spot[]; club: boolean }>();
@@ -42,6 +46,16 @@ function opensAs(map: CityMap, index: number, places: OpenedAs): string {
     ids.set(index, id);
   }
   return id;
+}
+
+const noStands: DrawnStands = { poses: [], items: [] };
+/** The thousands of spectators of a Pompeian show, drawn for this camera; none while their building stands open. */
+export function venueStands(map: CityMap | undefined, minute: number | undefined, camera: SceneCamera, open: { id?: string | null | undefined; amount?: number | undefined } | undefined, places: OpenedAs): DrawnStands {
+  if (map?.city !== "pompeii" || minute === undefined || minute < 0) return noStands;
+  const b = (open?.amount ?? 0) > 0.5 ? venueBuilding(map, AMPHITHEATRE) : undefined, eye = camera.perspective?.eye;
+  if (b && opensAs(map, b.index, places) === open?.id) return noStands;
+  const { poses, items } = drawnStands(map, minute % 1440, camera, (shell) => (x, y, z) => !!eye && shellHides(shell, eye, x, y, z)), market = marketItems(map, minute % 1440, camera);
+  return { poses, items: market.length ? [...items, ...market] : items };
 }
 
 export function nightStreetLife(map: CityMap | undefined, minute: number, emit: (pose: NightPose) => void, props: TrafficPose[], places: OpenedAs = []) {

@@ -92,6 +92,7 @@ export const movingPose = (p: MovingPerson): NightPose => (p.posture === "seated
   : {
     id: p.id, at: [...p.at], heading: p.heading, mode: "walk", posture: "standing", moving: p.stride !== undefined, offstage: false,
     activity: p.activity ?? (p.stride === undefined ? "listening" : "walking"), stride: p.stride ?? 0, scale: PEOPLE_SCALE, placed: true,
+    ...((p.activity === "cheer" || p.activity === "applaud") && { rest: { kind: "stand", act: p.activity } }),
     ...(p.alpha !== undefined && p.alpha < 1 && { alpha: Math.max(0, p.alpha) }),
   });
 
@@ -106,7 +107,11 @@ export interface Leg {
   readonly hidden?: boolean | undefined;
   readonly walled?: boolean | undefined;
 }
-export interface Way { readonly legs: readonly Leg[]; readonly length: number; readonly fade: number }
+export interface Way {
+  readonly legs: readonly Leg[]; readonly length: number; readonly fade: number;
+  /** How far along the ways that lead to one opening from several sides come together, world units; 0 when they start as one. */
+  readonly joins?: number | undefined;
+}
 
 export function leg(points: readonly Point3[], seen: { hidden?: boolean; walled?: boolean } = {}): Leg {
   const far = [0];

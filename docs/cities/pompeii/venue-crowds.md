@@ -28,9 +28,25 @@ source or `inferred` with its reasoning, in the data and in the notes printed ov
 
 The simulation has no calendar, so the day is shown as a festival day, as for the theatre.
 
+## The crowd of a day of games
+
+- About 8,900 of some 12,000 drawn places are taken (`pompeii-amphitheatre-seats.ts`), by rank: the first range for the
+  town's first men, the middle for citizens, the highest for the poor and, in the boxes, women.
+- Everyone has a turn of their own at one of the openings, so nobody walks through anybody
+  (`pompeii-amphitheatre-stands.ts`). About half the places are taken half an hour before the show, and some 300 to 400
+  people walk in the first minutes after it.
+- 36 sellers with baskets walk the aisles. Some spectators stand, and many stand up when a fight ends.
+- The awning hangs over the sunny south side during the show (`pompeii-amphitheatre-velarium.ts`). That there was one is
+  attested by painted notices and by the painting of the riot of AD 59. Its form is inferred.
+- Outside there are 13 stands, four carts with mules and five soldiers in the hours of the show
+  (`pompeii-amphitheatre-outside.ts`). Stands are in the same painting. Their number and places are inferred.
+- Near the camera people are full bodies, further off one joined model each, and in the far ranges instanced figures of a
+  few faces (`three/pompeii-stands.ts`). People off the canvas are not drawn.
+
 ## Viewer notes and gaps
 
-- The crowd is a sample: places hold fewer people than they could, and the notes say so.
+- The crowd of the baths, the temples and the theatre is a sample: they hold fewer people than they could, and the
+  notes say so.
 - Bathers wear a tunic or a cloth. That is a choice of this model, not a finding.
 - The Capitolium and the Temple of Venus are drawn whole. Mau has the first in ruins and the second being rebuilt in
   AD 79, so their offerings are marked as a hypothesis.

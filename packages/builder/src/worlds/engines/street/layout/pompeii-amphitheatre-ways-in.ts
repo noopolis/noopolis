@@ -69,16 +69,32 @@ const streetOf = (map: CityMap) => (x: number, z: number): number => streetLevel
 const paved = (u: number, v: number): boolean => (u > -73.2 && u < 56 && Math.abs(v) < 20) || (u > 44 && u < 56 && v >= 20 && v < 37.84);
 /** Points along a street or tunnel line, on what is drawn there, `side` metres off its middle. `street` is the ground outside. */
 export function onGround(f: AmphitheatreFrame, line: readonly UV[], side: number, street?: (x: number, z: number) => number): Point3[] {
-  const out: Point3[] = [];
-  for (let i = 0; i + 1 < line.length; i++) {
-    const [u0, v0] = line[i]!, [u1, v1] = line[i + 1]!, len = Math.hypot(u1 - u0, v1 - v0), n = Math.max(1, Math.ceil(len / 0.9));
-    for (let k = i ? 1 : 0; k <= n; k++) {
-      const u = u0 + ((u1 - u0) * k) / n - ((v1 - v0) / len) * side, v = v0 + ((v1 - v0) * k) / n + ((u1 - u0) / len) * side;
-      const [x, z] = f.at(u, v);
-      out.push([x, (!street || paved(u, v) ? f.tunnelFloorY(u, v) : street(x, z)) + 0.004, z]);
+  const out: Point3[] = [], ways = line.slice(1).map(([u, v], i) => { const du = u - line[i]![0], dv = v - line[i]![1], len = Math.hypot(du, dv); return { du: du / len, dv: dv / len, len }; });
+  const put = (u: number, v: number, du: number, dv: number): void => {
+    const pu = u - dv * side, pv = v + du * side, [x, z] = f.at(pu, pv);
+    out.push([x, (!street || paved(pu, pv) ? f.tunnelFloorY(pu, pv) : street(x, z)) + 0.004, z]);
+  };
+  ways.forEach(({ du, dv, len }, i) => {
+    const [u0, v0] = line[i]!, before = ways[i - 1], n = Math.max(1, Math.ceil(len / 0.9)), clear = Math.abs(side);
+    // A corner is one point between its two sides, with room around it, so the inner file does not fold over itself.
+    const mu = before ? before.du + du : du, mv = before ? before.dv + dv : dv, m = Math.hypot(mu, mv);
+    put(u0, v0, mu / m, mv / m);
+    for (let k = 1; k <= n; k++) {
+      const d = (len * k) / n;
+      if (k === n ? i + 1 === ways.length : (i === 0 || d > clear) && (i + 1 === ways.length || len - d > clear)) put(u0 + du * d, v0 + dv * d, du, dv);
     }
-  }
+  });
   return out;
+}
+
+const streets = new WeakMap<CityMap, Map<string, readonly Point3[]>>();
+/** A line over the ground outside, laid once: everyone who uses the same opening walks it. */
+function outside(map: CityMap, f: AmphitheatreFrame, line: readonly UV[], side: number): Point3[] {
+  let kept = streets.get(map);
+  if (!kept) streets.set(map, (kept = new Map()));
+  const key = `${side}/${line.join("/")}`, hit = kept.get(key) ?? onGround(f, line, side, streetOf(map));
+  kept.set(key, hit);
+  return [...hit];
 }
 
 export const NORTH_LINE: readonly UV[] = [[-89.41, 2.45], [-74, 0], [-67.5, 0], [CRYPTA_DOOR.north, 0]];
@@ -92,11 +108,14 @@ function mouthFor(bay: number): number {
 /** The southern half of the corridor is cut off from the northern one, so it fills from the south entrance (Mau p.216). */
 export const entranceOf = (mouth: number): "north" | "south" => (mouth > 15 && mouth < 45 ? "north" : "south");
 
+/** Metres off the middle of an entrance: whoever uses the western door keeps to its side, so the two files never cross. */
+const FILE_OFF = 1.05;
+
 function lowerWay(map: CityMap, f: AmphitheatreFrame, s: AmphitheatreSeat): Way {
-  const side = (hash01(s.id + ".side") - 0.5) * 1.6, mouth = mouthFor(s.from), entrance = entranceOf(mouth), doorU = CRYPTA_DOOR[entrance];
-  const west = mouth < 30 ? 1 : -1, outside = onGround(f, entrance === "north" ? NORTH_LINE : SOUTH_LINE, side, streetOf(map)), last = outside.pop()!;
+  const mouth = mouthFor(s.from), entrance = entranceOf(mouth), doorU = CRYPTA_DOOR[entrance], side = (mouth < 30 ? 1 : -1) * (entrance === "north" ? 1 : -1) * FILE_OFF;
+  const west = mouth < 30 ? 1 : -1, street = outside(map, f, entrance === "north" ? NORTH_LINE : SOUTH_LINE, side), last = street.pop()!;
   const [dx, dz] = f.at(doorU, west * (CRYPTA_DOOR.wallV - 0.1));
-  const legs: Leg[] = [leg([...outside, last, [dx, last[1], dz]])];
+  const legs: Leg[] = [leg([...street, last, [dx, last[1], dz]])];
   const media = tierOf("media"), ima = tierOf("ima"), mouthA = midOf(mouth), walkY = f.arenaY + mToU(3.88);
   const inner = at(f, 10, mouthA, 3.88);
   legs.push(leg([[dx, last[1], dz], ...arc(f, 11.5, west > 0 ? (entrance === "north" ? Math.PI - 0.1 : 0.1) : (entrance === "north" ? Math.PI + 0.1 : -0.1), mouthA, walkY), inner], { hidden: true }));
@@ -124,10 +143,10 @@ function lowerWay(map: CityMap, f: AmphitheatreFrame, s: AmphitheatreSeat): Way 
 
 /** Street approaches to each outside stair, ending a step before its foot. */
 export const STAIR_STREETS: Readonly<Record<string, readonly UV[]>> = {
-  "stair-sse-single": [[50.19, 49.08], [57.5, 41.5]],
+  "stair-sse-single": [[53.4, 50.4], [58.2, 42]],
   "stair-wnw-south": [[-36.5, 58.69], [-42.6, 50.4]],
   "stair-wnw-north": [[-80.45, 20.08], [-71, 23.2]],
-  "stair-nne-single": [[-80.48, 2.33], [-75, -21], [-65.6, -31]],
+  "stair-nne-single": [[-82, -3.6], [-75.5, -21], [-65.6, -31]],
   "stair-wsw-south": [[33.11, 56.13], [25, 53.2]],
   "stair-wsw-north": [[-20, 57.5], [-9.5, 53.4]],
 };
@@ -139,29 +158,42 @@ const landingAngle = (l: (typeof AMPHITHEATRE_LANDINGS)[number]): number => {
   return Math.atan2(v / (P.arenaMinorM / 2 + 34), u / (P.arenaMajorM / 2 + 34));
 };
 
-function upperWay(map: CityMap, f: AmphitheatreFrame, s: AmphitheatreSeat): Way {
-  const door = midOf(s.from), side = (hash01(s.id + ".side") - 0.5) * 0.5, terraceY = f.extY + mToU(P.lowerWallHeightM);
-  const landing = AMPHITHEATRE_LANDINGS.reduce((best, l) => (Math.abs(wrapAngle(landingAngle(l) - door)) < Math.abs(wrapAngle(landingAngle(best) - door)) ? l : best));
+/** The landing nearest an outer door, and which of its flights a place climbs by. */
+function climbTo(s: AmphitheatreSeat): { landing: (typeof AMPHITHEATRE_LANDINGS)[number]; flight: (typeof AMPHITHEATRE_STAIRS)[number] } {
+  const door = midOf(s.from), off = (l: (typeof AMPHITHEATRE_LANDINGS)[number]): number => Math.abs(wrapAngle(landingAngle(l) - door));
+  const landing = AMPHITHEATRE_LANDINGS.reduce((best, l) => (off(l) < off(best) ? l : best));
   const joins = (t: UV): boolean => [landing.aUV, landing.bUV].some((e) => Math.hypot(e[0] - t[0], e[1] - t[1]) < 0.1);
-  const flights = AMPHITHEATRE_STAIRS.filter((st) => joins(st.topUV)), flight = flights[Math.floor(hash01(s.id + ".stair") * flights.length)]!;
+  const flights = AMPHITHEATRE_STAIRS.filter((st) => joins(st.topUV));
+  return { landing, flight: flights[Math.floor(hash01(s.base + ".stair") * flights.length)]! };
+}
+/** The opening a place is reached by: a door of an entrance, or a landing of the outside stairs. */
+export function openingOf(s: AmphitheatreSeat): string {
+  if (s.tier === "summa") return climbTo(s).landing.id;
+  const mouth = mouthFor(s.from);
+  return `${entranceOf(mouth)}.${mouth < 30 ? "west" : "east"}`;
+}
+
+function upperWay(map: CityMap, f: AmphitheatreFrame, s: AmphitheatreSeat): Way {
+  const door = midOf(s.from), terraceY = f.extY + mToU(P.lowerWallHeightM), { landing, flight } = climbTo(s);
   const { len, tu, tv, nu, nv } = stairAxes(flight.footUV, flight.topUV);
   const onStair = (d: number, off: number, y: number): Point3 => { const [x, z] = f.at(flight.footUV[0] + tu * d + nu * off, flight.footUV[1] + tv * d + nv * off); return [x, y, z]; };
   const street = STAIR_STREETS[flight.id]!, foot: UV = [flight.footUV[0] - tu * 0.3 + nu * STAIR_LINE, flight.footUV[1] - tv * 0.3 + nv * STAIR_LINE];
-  const pts = onGround(f, [...street, foot], 0, streetOf(map)), y0 = f.groundY(flight.footUV[0], flight.footUV[1]) + mToU(0.06);
+  const pts = outside(map, f, [...street, foot], 0), y0 = f.groundY(flight.footUV[0], flight.footUV[1]) + mToU(0.06);
   for (let k = 0; k < STAIR_TREADS; k++) {
     const y = y0 + ((terraceY - y0) * (k + 1)) / STAIR_TREADS;
-    pts.push(onStair((k / STAIR_TREADS) * len + 0.03, STAIR_LINE + side, y), onStair(((k + 1) / STAIR_TREADS) * len - 0.03, STAIR_LINE + side, y));
+    pts.push(onStair((k / STAIR_TREADS) * len + 0.03, STAIR_LINE, y), onStair(((k + 1) / STAIR_TREADS) * len - 0.03, STAIR_LINE, y));
   }
   const ax = stairAxes(landing.aUV, landing.bUV), mid: UV = [(landing.aUV[0] + landing.bUV[0]) / 2, (landing.aUV[1] + landing.bUV[1]) / 2];
   const [lx, lz] = f.at(mid[0] + ax.nu * STAIR_LINE, mid[1] + ax.nv * STAIR_LINE);
-  const a0 = landingAngle(landing), turn = wrapAngle(door - a0), a1 = a0 + Math.sign(turn) * Math.min(Math.abs(turn), BRIDGE_HALF);
+  const a0 = landingAngle(landing), round = wrapAngle(door - a0), a1 = a0 + Math.sign(round) * Math.min(Math.abs(round), BRIDGE_HALF);
+  const joins = leg([...pts, [lx, terraceY, lz]]).far.at(-1)!;
   pts.push([lx, terraceY, lz], ...arc(f, BRIDGE_R, a0, a1, terraceY));
-  if (Math.abs(turn) > BRIDGE_HALF) pts.push(...arc(f, TERRACE_R + side * 0.7, a1 + Math.sign(turn) * 0.01, door, terraceY));
+  if (Math.abs(round) > BRIDGE_HALF) pts.push(...arc(f, TERRACE_R, a1 + Math.sign(round) * 0.01, door, terraceY));
   const floorM = BOX_FLOOR_M, terraceM = floorM - ((f.arenaY + mToU(floorM) - terraceY) / mToU(1));
   for (const [r0, r1, share] of DOOR_STEPS) { const h = terraceM + (floorM - terraceM) * share; pts.push(at(f, r1 - 0.04, door, h), at(f, r0 + 0.04, door, h)); }
   const summa = tierOf("summa"), inside: Point3[] = [at(f, 31.98, door, floorM), at(f, 29.9, door, floorM)];
   inside.push(...aisle(f, summa, door, summa.rows - 1, s.row), ...alongRow(f, summa, s.row, door, s));
-  return wayOf([leg([...pts, inside[0]!]), leg(inside, { walled: true })]);
+  return { ...wayOf([leg([...pts, inside[0]!]), leg(inside, { walled: true })]), joins };
 }
 
 /** The whole way from the street to a seat. */

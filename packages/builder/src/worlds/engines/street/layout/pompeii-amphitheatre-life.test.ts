@@ -10,15 +10,16 @@ import { GROUND_Y, PEOPLE_SCALE } from "./city-map-levels.ts";
 import { projectOnSegment } from "./city-map-plane.ts";
 import { wayHalfWidth } from "./city-map-way-width.ts";
 import { AMPHITHEATRE_STAIRS, bayAngles } from "./pompeii-amphitheatre-plan.ts";
-import { amphitheatreSeats } from "./pompeii-amphitheatre-seats.ts";
-import { wayToSeat } from "./pompeii-amphitheatre-ways-in.ts";
-import { LONGEST_WALK_MIN } from "./pompeii-amphitheatre-life.ts";
+import { amphitheatreSeats, PLACE_M, spectatorId, type AmphitheatreSeat } from "./pompeii-amphitheatre-seats.ts";
+import { LONGEST_WALK_MIN, spectatorsAt, type Spectator } from "./pompeii-amphitheatre-stands.ts";
+import { MAST, drawAmphitheatreVelarium } from "./pompeii-amphitheatre-velarium.ts";
+import { openingOf, wayToSeat } from "./pompeii-amphitheatre-ways-in.ts";
 import { AMPHITHEATRE_PLAN as P, amphitheatreFrame, drawAmphitheatre } from "./pompeii-landmark-amphitheatre.ts";
 import { AMPHITHEATRE_RECORDS } from "./pompeii-amphitheatre-records.ts";
 import { theatreNotes } from "./pompeii-theatre-notes.ts";
 import { venueLifePoses } from "./pompeii-theatre-life.ts";
-import { alongWay, bodyOf, wayMinutes } from "./pompeii-venue-crowd.ts";
-import { AMPHITHEATRE, VENUE_SCHEDULE, entryLine, venueBuilding } from "./pompeii-venue-schedule.ts";
+import { alongWay, bodyOf, movingPose, wayMinutes } from "./pompeii-venue-crowd.ts";
+import { AMPHITHEATRE, VENUE_SCHEDULE, entryLine, venueBuilding, venueState } from "./pompeii-venue-schedule.ts";
 import { stoneOf } from "./pompeii-venue-solids-test-support.ts";
 import type { NightPose } from "./red-window-figures.ts";
 import { robotSeatHeight } from "../../../shared/layout/index.ts";
@@ -33,18 +34,42 @@ const people = (minute: number): NightPose[] => {
   venueLifePoses(map, minute, (p) => { if (p["venue"] === AMPHITHEATRE) out.push(p); });
   return out;
 };
-const seated = (minute: number): number => people(minute).filter((p) => p.posture === "seated").length;
+const crowd = (minute: number): (Spectator & { seat: AmphitheatreSeat })[] => {
+  const out: (Spectator & { seat: AmphitheatreSeat })[] = [];
+  spectatorsAt(map, b, minute, (p, seat) => out.push({ ...p, seat }));
+  return out;
+};
+const walks = (p: Spectator): boolean => p.stride !== undefined;
+/** In their place, sitting or on their feet. */
+const inPlace = (minute: number): number => crowd(minute).filter((p) => !walks(p) && !p.sells).length;
 const uv = ([x = 0, , z = 0]: readonly number[]): readonly [number, number] => [((x - f.cx) * f.ux + (z - f.cz) * f.uz) * M, ((x - f.cx) * f.vx + (z - f.cz) * f.vz) * M];
 
 test("the number of people follows the clock: empty, filling, full, emptying, empty", () => {
-  for (const minute of [hh(3), hh(10), hh(13), hh(18, 10), hh(22)]) assert.equal(people(minute).length, 0, `nobody at ${minute}`);
-  const counts = [hh(13, 25), hh(13, 45), hh(14, 5), hh(14, 24), hh(15)].map(seated);
+  for (const minute of [hh(3), hh(10), hh(13), hh(18, 10), hh(22)]) assert.equal(people(minute).length + crowd(minute).length, 0, `nobody at ${minute}`);
+  const counts = [hh(13, 25), hh(13, 45), hh(14, 5), hh(14, 24), hh(15)].map(inPlace);
   for (let i = 1; i < counts.length; i++) assert.ok(counts[i]! > counts[i - 1]!, `fills up: ${counts.join(", ")}`);
   assert.equal(counts.at(-1), seats.length);
-  assert.ok(seats.length > 1200 && seats.length < 2600, `a sample of the crowd, ${seats.length} people`);
-  const leaving = [hh(16, 59), hh(17, 10), hh(17, 30), hh(17, 50)].map(seated);
+  assert.ok(counts[1]! > seats.length * 0.2 && counts[1]! < seats.length * 0.7, `about half empty half an hour before: ${counts[1]}`);
+  const leaving = [hh(16, 59), hh(17, 10), hh(17, 30), hh(17, 50), hh(17, 57)].map(inPlace);
   for (let i = 1; i < leaving.length; i++) assert.ok(leaving[i]! < leaving[i - 1]!, `empties: ${leaving.join(", ")}`);
   assert.equal(leaving.at(-1), 0);
+});
+
+test("on a day of games seven to nine places in ten are taken, some of them by people on their feet", () => {
+  // Every place there is: the length of each row of the bowl, at one place to PLACE_M, aisles and gates and all.
+  let places = 0;
+  for (const tier of P.tiers) for (let row = 0; row < tier.rows; row++) {
+    const r = tier.rStartM + row * tier.rowDepthM, a = P.arenaMajorM / 2 + r, c = P.arenaMinorM / 2 + r;
+    places += (Math.PI * (3 * (a + c) - Math.sqrt((3 * a + c) * (a + 3 * c)))) / PLACE_M;
+  }
+  const share = seats.length / places;
+  assert.ok(share > 0.7 && share < 0.9, `${seats.length} of ${places.toFixed(0)} places, ${share.toFixed(2)}`);
+  const during = crowd(hh(15)), up = during.filter((p) => p.activity === "cheer" || p.activity === "applaud");
+  assert.ok(up.length > 80 && up.length < seats.length / 10, `${up.length} on their feet`);
+  const end = crowd(hh(14, 30) + 13).filter((p) => p.activity === "cheer" || p.activity === "applaud");
+  assert.ok(end.length > up.length * 4, `${end.length} stand up as a fight ends`);
+  const sellers = during.filter((p) => p.sells);
+  assert.ok(sellers.length > 25, `${sellers.length} sellers on the aisles`);
 });
 
 test("gladiators are on the sand only in the procession and the games, two and two, and never inside each other", () => {
@@ -74,34 +99,36 @@ test("every spectator sits on stone with feet on the tread below: none floats, n
     if (!tread.some((h) => Math.abs(h - (y - s.step!)) < 0.006)) feet++;
   }
   assert.deepEqual({ floating, buried, feet }, { floating: 0, buried: 0, feet: 0 });
-  const pose = people(hh(15)).find((p) => p.posture === "seated")!, seat = seats.find((s) => s.id === pose.id)!;
+  const { seat, ...person } = crowd(hh(15)).find((p) => p.posture === "seated")!, pose = movingPose({ ...person, id: spectatorId(seat) });
   assert.ok(Math.abs(pose.at[1]! + robotSeatHeight * PEOPLE_SCALE - seat.at[1]) < 1e-9, "the hips rest on the seat");
   const spots = new Set(seats.map((s) => s.at.map((n) => n.toFixed(2)).join()));
   assert.equal(spots.size, seats.length, "one person to a place");
 });
 
 test("officials sit lowest and women highest", () => {
-  const wears = (zone: string): Set<string> => new Set(seats.filter((s) => s.zone === zone).map((s) => periodCrowdOutfit(s.id)));
-  assert.deepEqual([...wears("ima")].sort(), ["toga", "tunica-citizen"]);
+  const some = seats.filter((_, i) => i % 5 === 0), wears = (...roles: string[]): Set<string> => new Set(some.filter((s) => roles.includes(s.role)).map((s) => periodCrowdOutfit(spectatorId(s))));
+  assert.deepEqual([...wears("rank", "freeborn")].sort(), ["toga", "tunica-citizen"]);
+  assert.ok(seats.every((s) => (s.tier === "ima") === ["rank", "freeborn"].includes(s.role)));
   assert.ok([...wears("women")].every((o) => ["tunica-femina", "stola-palla"].includes(o)));
-  for (const s of seats) assert.equal(bodyOf(s.id), s.zone === "women" ? "woman" : "man", s.id);
+  for (const s of some) assert.equal(bodyOf(spectatorId(s)), s.role === "women" ? "woman" : "man", s.base);
   for (const p of [...people(hh(14, 28)), ...people(hh(15))]) if (/gladiator|umpire|horn/.test(p.id)) assert.equal(bodyOf(p.id), "man", p.id);
-  assert.ok(Math.min(...seats.filter((s) => s.zone === "women").map((s) => s.at[1])) > Math.max(...seats.filter((s) => s.zone === "media").map((s) => s.at[1])));
+  const heights = (role: string): number[] => seats.filter((s) => s.role === role).map((s) => s.at[1]);
+  assert.ok(Math.min(...heights("women")) > Math.max(...heights("media")));
 });
 
 test("nobody sits with their knees in a fire basket on the arena wall", () => {
   const baskets = Array.from({ length: P.bays }, (_, i) => i).filter((i) => i % 6 === 3).map((i) => f.ringAt(0.43, bayAngles(i)[1]));
   for (const s of seats) for (const reach of [0, 0.3, 0.6]) {
     const x = s.at[0] + Math.cos(s.heading) * reach / M, z = s.at[2] + Math.sin(s.heading) * reach / M;
-    for (const [bx, bz] of baskets) assert.ok(Math.hypot(x - bx, z - bz) * M > 0.5, `${s.id} in a basket`);
+    for (const [bx, bz] of baskets) assert.ok(Math.hypot(x - bx, z - bz) * M > 0.5, `${s.base} in a basket`);
   }
 });
 
 test("everybody walks in on drawn floor, through drawn openings, with room for the head", () => {
   const faults: string[] = [], tall = 1.7 / M;
-  for (const s of seats.filter((_, i) => i % 4 === 0)) {
+  for (const s of seats.filter((_, i) => i % 16 === 0)) {
     const way = wayToSeat(map, b, s);
-    assert.ok(wayMinutes(way) < LONGEST_WALK_MIN, `${s.id} walks ${wayMinutes(way).toFixed(1)} minutes`);
+    assert.ok(wayMinutes(way) < LONGEST_WALK_MIN, `${s.base} walks ${wayMinutes(way).toFixed(1)} minutes`);
     let before: readonly number[] | undefined;
     for (let d = 0; d <= way.length; d += 0.12) {
       const p = alongWay(way, d);
@@ -123,7 +150,7 @@ test("everybody walks in on drawn floor, through drawn openings, with room for t
 
 test("people outside walk on the ground that is drawn, not a hand over it", () => {
   let earth = 0, paths = 0;
-  for (const s of seats.filter((_, i) => i % 9 === 0)) for (const [x, y, z] of wayToSeat(map, b, s).legs[0]!.points) {
+  for (const s of seats.filter((_, i) => i % 40 === 0)) for (const [x, y, z] of wayToSeat(map, b, s).legs[0]!.points) {
     const [u, v] = uv([x, y, z]);
     if (AMPHITHEATRE_STAIRS.some((st) => Math.hypot(u - st.footUV[0], v - st.footUV[1]) < 1.5)) break;
     if ((u / 74) ** 2 + (v / 53) ** 2 < 1 || (u > 40 && v < 46)) continue;
@@ -133,14 +160,48 @@ test("people outside walk on the ground that is drawn, not a hand over it", () =
   assert.ok(earth > 200 && paths > 100, `${earth} on earth, ${paths} on paths`);
 });
 
-test("arrivals reach their seat as it fills, and come by every entrance", () => {
-  const walkers = [hh(13, 40), hh(13, 50), hh(14), hh(14, 10)].flatMap((m) => people(m).filter((p) => p.moving)).map((p) => uv(p.at));
-  assert.ok(walkers.length > 60, `${walkers.length} on their way`);
-  assert.ok(walkers.some(([u, v]) => u < -50 && Math.abs(v) < 3), "through the north entrance");
-  assert.ok(walkers.some(([u, v]) => u > 45 && v > 5 && v < 36), "through the south entrance");
-  assert.ok(walkers.filter(([, v]) => v > 51).length > 0, "up the outside stairs");
-  const seatIds = new Set(people(hh(14)).filter((p) => p.posture === "seated").map((p) => p.id));
-  assert.equal(people(hh(14)).filter((p) => p.moving && seatIds.has(p.id)).length, 0, "nobody walks and sits at once");
+test("some hundred people stream out in the first minutes, by every entrance and flight of stairs, none inside another", () => {
+  const openings = new Set(seats.map(openingOf));
+  assert.ok(openings.size >= 8, [...openings].join(", "));
+  for (const minute of [hh(17, 1), hh(17, 2), hh(17, 4)]) {
+    const walkers = crowd(minute).filter(walks);
+    assert.ok(walkers.length > 200, `${walkers.length} on their way out at ${minute}`);
+    assert.deepEqual(new Set(walkers.map((p) => openingOf(p.seat))), openings);
+  }
+  const out = [hh(17, 3), hh(17, 6)].flatMap((m) => crowd(m).filter(walks)).map((p) => uv(p.at));
+  assert.ok(out.some(([u, v]) => u < -50 && Math.abs(v) < 3), "through the north entrance");
+  assert.ok(out.some(([u, v]) => u > 45 && v > 5 && v < 36), "through the south entrance");
+  assert.ok(out.filter(([, v]) => v > 51).length > 5, "down the outside stairs");
+  let near: string[] = [];
+  for (let minute = hh(13, 16); minute < hh(18); minute += minute < hh(14, 40) || minute > hh(16, 55) ? 2.63 : 13.7) near = near.concat(collisions(minute));
+  assert.deepEqual(near.slice(0, 8), [], `${near.length} pairs`);
+});
+
+/** Pairs closer than two bodies need: a walker to a walker, or to someone in their place. */
+function collisions(minute: number): string[] {
+  const all = crowd(minute), cells = new Map<string, typeof all>(), out: string[] = [], cell = (x: number, z: number): string => `${Math.floor(x * M)},${Math.floor(z * M)}`;
+  for (const p of all) { const key = cell(p.at[0], p.at[2]), list = cells.get(key); if (list) list.push(p); else cells.set(key, [p]); }
+  for (const p of all) if (walks(p) || p.sells) for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) for (const q of cells.get(cell(p.at[0] + i / M, p.at[2] + j / M)) ?? []) {
+    const d = Math.hypot(q.at[0] - p.at[0], q.at[2] - p.at[2]) * M;
+    if (q.index !== p.index && Math.abs(q.at[1] - p.at[1]) * M < 1 && d < (walks(q) || q.sells ? 0.4 : 0.28)) out.push(`${p.seat.base} and ${q.seat.base} ${d.toFixed(2)} m apart at ${minute.toFixed(1)}`);
+  }
+  return out;
+}
+
+test("in the games sails hang from the masts over the sunny side, over every head", () => {
+  const awning = citySolids(), furled = citySolids();
+  drawAmphitheatreVelarium(awning, f, "deployed");
+  drawAmphitheatreVelarium(furled, f, "furled");
+  const points = awning.faces.flatMap((face) => face.points).map(([x = 0, y = 0, z = 0]) => [x * M, y * M, z * M] as const);
+  const cloth = awning.faces.filter((face) => face.paint.rgb.every((v) => v > 0.6)).flatMap((face) => face.points);
+  assert.ok(cloth.length > 500 && cloth.reduce((n, p) => n + p[2]!, 0) / cloth.length > 10 / M, "over the south");
+  const top = Math.max(...seats.map((s) => s.at[1])), low = Math.min(...points.map((p) => p[1]));
+  assert.ok(low > (top - f.arenaY) * M + 1.9, `the lowest rope hangs ${(low - (top - f.arenaY) * M).toFixed(1)} m over the highest seat`);
+  const masts = drawn.faces.flatMap((face) => face.points).map((p) => p[1]!), mast = (Math.max(...masts) - f.arenaY) * M;
+  assert.ok(Math.abs(MAST.topM - mast) < 0.4, `hung at ${MAST.topM} m, masts end at ${mast.toFixed(2)} m`);
+  assert.equal(venueState(AMPHITHEATRE, { minute: hh(15), warm: true }).velarium, "deployed");
+  assert.equal(venueState(AMPHITHEATRE, { minute: hh(11), warm: true }).velarium, "furled");
+  assert.ok(furled.faces.length < awning.faces.length / 4);
 });
 
 test("the hours are inferred and say so", () => {
@@ -149,5 +210,5 @@ test("the hours are inferred and say so", () => {
   for (const e of entries) { assert.equal(e.basis, "inferred"); assert.match(e.source, /^inferred: /); assert.match(entryLine(e), /inferred/); }
   const notes = theatreNotes(AMPHITHEATRE, undefined, AMPHITHEATRE_RECORDS);
   assert.equal(notes.filter((n) => n.startsWith("Venue hours: ") && n.endsWith("(inferred)")).length, 4);
-  assert.ok(notes.some((n) => /Spectators \(inferred\)/.test(n)) && notes.some((n) => /not modelled/.test(n)));
+  assert.ok(notes.some((n) => /Spectators \(inferred\)/.test(n)) && notes.some((n) => /Awning \(inferred form\)/.test(n)));
 });
