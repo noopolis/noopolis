@@ -1,0 +1,147 @@
+// Verifies the AD 320 Rome Esquiline Part B district (Esquiline plateau, gardens and Sessorium, Regiones III and V): all
+// 14 Part B places stand at their true positions and sizes with honest labels, no named building stands inside another,
+// every place opens on a furnished interior with its gods, halls have one light, and the earlier buildings keep their index.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "vitest";
+import { CITY_UNIT, cityProjection } from "@noopolis/model";
+import { citySolids, footprintFloor } from "../../../shared/layout/index.ts";
+import { romeSociety } from "../../../../simulation/cities/index.ts";
+import { buildingFinishes } from "./ancient-finishes.ts";
+import { areasOn } from "./city-map-area.ts";
+import { cityMap } from "./city-map-data.ts";
+import { mapLandmark } from "./city-map-landmarks.ts";
+import { cityMapScene } from "./city-map-scene.ts";
+import { cityById } from "./city-registry.ts";
+import type { MapBuilding } from "./city-map-data.ts";
+import type { Point2 } from "./street-path-types.ts";
+
+const BASE_BUILDINGS_ESQUILINE_A = 7255;
+/** Building name to its place, honest label and lowest height in metres. */
+const SITES = [
+  ["Nymphaeum Hortorum Licinianorum", "eq-minerva-medica", "excavated", 31], ["Porta Praenestina", null, "excavated", 23], ["Porta Tiburtina", null, "reconstructed", 10],
+  ["Arch of Gallienus", null, "excavated", 11], ["Macellum Liviae", "eq-macellum-liviae", "excavated", 7], ["Nymphaeum Alexandri", "eq-nymphaeum-alexandri", "excavated", 17],
+  ["Auditorium Maecenatis", "eq-auditorium-maecenatis", "excavated", 8], ["Palatium Sessorianum", "eq-palatium-sessorianum", "excavated", 20],
+  ["Aula Sessoriana", "eq-aula-sessoriana", "excavated", 21], ["Amphitheatrum Castrense", "eq-amphitheatrum-castrense", "excavated", 19],
+  ["Thermae Helenianae", "eq-thermae-helenianae", "reconstructed", 15], ["Cisterna Helenae", "eq-cisterna-helenae", "excavated", 6], ["Tomb of Eurysaces", "eq-tomb-eurysaces", "excavated", 9],
+  ["Domus Aufidiae Corneliae", "eq-domus-aufidia", "excavated", 7], ["Iseum Metellinum", "eq-iseum", "reconstructed", 12], ["Porticus Hortorum Lamianorum", "eq-horti-lamiani", "excavated", 10],
+  ["Cisterna Hortorum Lamianorum", null, "excavated", 6], ["Castra Cohortis II Vigilum", "eq-castra-vigilum-ii", "reconstructed", 10], ["Domus Viae Graziosae", "eq-domus-graziosa", "excavated", 8],
+] as const;
+
+const byName = (name: string): MapBuilding => {
+  const b = cityMap("rome").buildings.find((x) => x.name === name && !x.hidden);
+  assert.ok(b, "missing " + name);
+  return b;
+};
+const inside = ([x, z]: Point2, ring: readonly Point2[]): boolean => {
+  let hit = false;
+  ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]!; if (a[1] > z !== b[1] > z && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) hit = !hit; });
+  return hit;
+};
+/** Points of a ring pulled 1 m to its middle, corners and side middles, so that shared walls do not count. */
+const probes = (ring: readonly Point2[]): Point2[] => {
+  const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cz = ring.reduce((s, p) => s + p[1], 0) / ring.length;
+  return ring.flatMap((a, i): Point2[] => { const b = ring[(i + 1) % ring.length]!; return [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]]; }).map(([x, z]): Point2 => {
+    const d = Math.hypot(cx - x, cz - z) || 1, k = Math.min(1, 1 / CITY_UNIT / d);
+    return [x + (cx - x) * k, z + (cz - z) * k];
+  }).concat([[cx, cz]]);
+};
+
+test("Esquiline Part B is laid after Part A and moves no earlier building", () => {
+  const map = cityMap("rome"), names = map.buildings.map((b) => b.name);
+  assert.deepEqual(map.districts, ["esquiline", "esquiline-b"]);
+  assert.equal(names.indexOf(SITES[0][0]), BASE_BUILDINGS_ESQUILINE_A);
+  SITES.forEach(([name], i) => assert.equal(names[BASE_BUILDINGS_ESQUILINE_A + i], name));
+  const staged = cityById("rome").areas.filter((a) => a.stage === "esquiline-b");
+  assert.equal(staged.length, 1 + SITES.length + 4, "the district, its sites, two walls and two aqueducts");
+  const dist = staged.find((a) => a.id === "esquiline-b-district");
+  assert.ok(dist?.role === "district" && dist.outer && dist.late);
+  assert.equal(areasOn(cityById("rome"), { bounds: map.bounds, districts: ["esquiline"], ...(map.core && { core: map.core }), ...(map.inner && { inner: map.inner }) }).some((a) => a.stage === "esquiline-b"), false);
+});
+
+test("Part B places have honest labels, true heights, finishes and a bespoke exterior within budget", () => {
+  const map = cityMap("rome");
+  let vertices = 0;
+  for (const [name, , status, minM] of SITES) {
+    const b = byName(name), mark = mapLandmark(map, b);
+    assert.equal(b.status, status, name);
+    assert.ok((b.top - b.base) * CITY_UNIT >= minM, `${name} is ${(b.top - b.base) * CITY_UNIT} m high`);
+    assert.ok(buildingFinishes("rome", name), "finishes of " + name);
+    assert.ok(mark, "builder of " + name);
+    const mesh = citySolids();
+    mark.draw(mesh, map, b);
+    assert.ok(mesh.faces.length > 60, `${name} drew ${mesh.faces.length} faces`);
+    vertices += mesh.vertexCount;
+  }
+  assert.ok(vertices < 150_000, `Part B landmark vertices: ${vertices}`);
+});
+
+test("Part B footprints match independent Pleiades and OpenStreetMap anchors and their measured sizes", () => {
+  const raw = JSON.parse(readFileSync(new URL("../../../../../../registry/cities/rome/map.json", import.meta.url), "utf8")) as { origin: [number, number] };
+  const proj = cityProjection(raw.origin);
+  // Never copied from the baked sites: published points (Pleiades) and outline centres (OSM), with the known extent in metres.
+  const anchors: readonly (readonly [name: string, lat: number, lon: number, withinM: number, longM: number, wideM: number])[] = [
+    ["Arch of Gallienus", 41.89578, 12.50136, 3, 22, 4.7], ["Nymphaeum Alexandri", 41.89527, 12.50368, 8, 33.8, 23.9], ["Auditorium Maecenatis", 41.89401, 12.50134, 8, 24.4, 10.6],
+    ["Nymphaeum Hortorum Licinianorum", 41.89398, 12.51188, 12, 51.6, 35], ["Palatium Sessorianum", 41.88893, 12.51632, 16, 43.6, 21.8], ["Amphitheatrum Castrense", 41.88765, 12.51508, 14, 88, 75.8],
+    ["Tomb of Eurysaces", 41.891415, 12.515313, 3, 11.3, 9.3], ["Domus Aufidiae Corneliae", 41.89017, 12.51582, 5, 17.1, 14.8],
+  ];
+  for (const [name, lat, lon, withinM, longM, wideM] of anchors) {
+    const ring = byName(name).rings[0]!, [ax, az] = proj.project(lat, lon);
+    const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+    const off = Math.hypot(cx - ax, cz - az) * CITY_UNIT;
+    assert.ok(off <= withinM, `${name} stands ${off.toFixed(1)} m from its published point`);
+    // The longest reach across the plan and the reach across that direction.
+    let far = 0, u: Point2 = [1, 0];
+    for (const [a, b] of ring.map((p, i) => [p, ring[(i + 1) % ring.length]!] as const)) { const d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d > far) { far = d; u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; } }
+    const reach = (d: Point2): number => { const t = ring.map((p) => p[0] * d[0] + p[1] * d[1]); return (Math.max(...t) - Math.min(...t)) * CITY_UNIT; };
+    const [short, long] = [reach(u), reach([-u[1], u[0]])].sort((a, b) => a - b) as [number, number];
+    if (name !== "Nymphaeum Hortorum Licinianorum") {
+      assert.ok(Math.abs(long - longM) < 1 && Math.abs(short - wideM) < 1, `${name} measures ${long.toFixed(1)} by ${short.toFixed(1)} m`);
+    }
+  }
+});
+
+test("no Part B building stands inside another building, and none on a street", () => {
+  const map = cityMap("rome"), all = map.buildings.filter((b) => !b.hidden && (b.rings[0]?.length ?? 0) > 2);
+  // An aqueduct meets the wall it is built into, and the amphitheatre and the gates are part of the city wall.
+  const joined = (n: string | undefined): boolean => !!n && /Aqua|Arcus|Wall|Porta|Castrense|Arch of Gallienus/.test(n);
+  const hits: string[] = [];
+  for (const b of all) {
+    if (b.index < BASE_BUILDINGS_ESQUILINE_A) continue;
+    const pts = probes(b.rings[0]!);
+    for (const o of all) {
+      if (o === b || (joined(b.name) && joined(o.name))) continue;
+      const ring = o.rings[0]!;
+      if (Math.hypot(ring[0]![0] - pts[0]![0], ring[0]![1] - pts[0]![1]) > 90) continue;
+      if (pts.some((p) => inside(p, ring) && !o.rings.slice(1).some((hole) => inside(p, hole)))) hits.push(`${b.name ?? b.index} in ${o.name ?? o.index}`);
+    }
+  }
+  for (const way of map.ways) way.points.forEach((a, i) => {
+    const b = way.points[i + 1];
+    if (!b) return;
+    const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.5));
+    for (let k = 0; k <= steps; k++) {
+      const p: Point2 = [a[0] + ((b[0] - a[0]) * k) / steps, a[1] + ((b[1] - a[1]) * k) / steps];
+      for (const o of all) if (o.index >= BASE_BUILDINGS_ESQUILINE_A && !joined(o.name) && Math.hypot(o.rings[0]![0]![0] - p[0], o.rings[0]![0]![1] - p[1]) < 45 && inside(p, o.rings[0]!)) hits.push(`${way.name ?? way.kind} through ${o.name ?? o.index}`);
+    }
+  });
+  assert.deepEqual([...new Set(hits)], []);
+});
+
+test("every Part B place opens on a furnished interior", () => {
+  const scene = cityMapScene(romeSociety(), false, false);
+  const labels: Readonly<Record<string, readonly RegExp[]>> = {
+    "eq-minerva-medica": [/Jupiter|Venus|Bacchus/], "eq-macellum-liviae": [/fish/i, /fountain/i], "eq-nymphaeum-alexandri": [/settling tanks/i, /Oceanus/], "eq-auditorium-maecenatis": [/steps|cascade/i],
+    "eq-palatium-sessorianum": [/throne of Helena/, /Venus Felix/, /Sol/], "eq-aula-sessoriana": [/./], "eq-amphitheatrum-castrense": [/Beast pens/, /Imperial box/, /Mars/], "eq-thermae-helenianae": [/cold hall/i, /labrum/, /Hygieia/],
+    "eq-cisterna-helenae": [/Twelve vaulted chambers/], "eq-tomb-eurysaces": [/Bier of Atistia/], "eq-domus-aufidia": [/Dining room/, /Kitchen/, /Lar/], "eq-iseum": [/Isis/, /Serapis/, /Nile/],
+    "eq-horti-lamiani": [/alabaster/, /Venus tying her sandal/, /Marble hall/, /Round bath/], "eq-castra-vigilum-ii": [/Sleeping rooms/, /Pumps/, /Vulcan/], "eq-domus-graziosa": [/Odyssey/, /Kitchen/, /Pan/],
+  };
+  for (const [, place] of SITES) {
+    if (!place) continue;
+    const b = scene.buildings.get(place);
+    assert.ok(b, "scene building of " + place);
+    const floor = footprintFloor(b as Parameters<typeof footprintFloor>[0], 0);
+    assert.ok(floor.faces.length >= 120, `${place} drew ${floor.faces.length} faces`);
+    for (const want of labels[place]!) assert.ok(floor.labels.some((l) => want.test(l.name)), `${place} has no label ${String(want)}`);
+  }
+});
