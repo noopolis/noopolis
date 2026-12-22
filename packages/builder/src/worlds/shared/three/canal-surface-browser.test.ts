@@ -79,3 +79,76 @@ test("quay reflections start below the actual panels in both the supersampled sc
     expect(result.steep, scenario).toBeLessThan(result.reflection * .5);
   }
 });
+
+// Pan an orthographic view across narrow waterline stripes when the reflection target
+// is smaller than the viewport (e.g. 960px mirror for a 1440px canvas). Whole-pixel
+// CSS pans must keep the reflected stripes and contact depth steady.
+function panStability(make: typeof sceneRenderer, Tile: typeof MapTile, cinematic: typeof pinCinematicLighting, quality: typeof pinQuality) {
+  quality("high");
+  cinematic(false);
+  const canvas = document.createElement("canvas"), renderer = make(canvas)!;
+  const gl = canvas.getContext("webgl2")!;
+  const w = 1440, h = 360, scale = 12, level = -.53;
+  const quad = [0, 1, 2, 0, 2, 3];
+  const stripes: number[] = [];
+  for (let s = -16; s < 16; s++) {
+    const red = (s & 1) ? .92 : .08;
+    const x0 = s * .5, x1 = x0 + .5;
+    stripes.push(...quad.flatMap(i => [
+      i === 1 || i === 2 ? x1 : x0, level + (i < 2 ? 0 : 4), 0, red, .12, 1 - red,
+    ]));
+  }
+  const ground = new Float32Array(quad.flatMap(i => [i === 1 || i === 2 ? 40 : -40, level, i < 2 ? -40 : 40, .16, .30, .29, 1]));
+  const tile = new Tile(0, 0, 0, { ground, flats: new Float32Array(stripes) });
+  const baseView = { w, h, scale, ox: w / 2, oy: h / 2 + level * scale * .96, right: [1, 0, 0] as const, down: [0, -.96, .28] as const, front: [0, .28, .96] as const };
+  const frame: SceneFrame = {
+    view: baseView, reach: 100, ratio: 1, lighting: { gain: [1, 1, 1], glow: 0, sun: {
+      direction: [0, 1, 0], shadowDirection: [0, 1, 0], elevation: 90, azimuth: 0, color: [0, 0, 0], ambient: [1, 1, 1],
+      shadowStrength: 0, golden: 0, blueHour: 0, exposure: 1, skyTint: [.4, .55, .7],
+    } },
+    base: null, traffic: [], layers: [], atmosphere: null, districts: null,
+    backdrop: { tiles: [{ tile, flats: [], facades: [] }], released: [], ghosts: null, sunken: { layer: 0, lift: .83 },
+      streetSurface: { waterY: level, waterLayer: 0, quayGreen: .2, dutchBrick: true } },
+  };
+  const capture = (dx: number) => {
+    frame.view = { ...baseView, ox: baseView.ox + dx };
+    renderer.paint(frame);
+    const out = new Uint8Array(w * h * 4);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, out);
+    return out;
+  };
+  const a = capture(0), b = capture(7);
+  let tail = 0, peak = 0;
+  for (let row = Math.floor(h / 2) - 48; row < Math.floor(h / 2) - 4; row++) {
+    for (let x = w / 2 - 90; x < w / 2 + 90; x++) {
+      const i = (row * w + x) * 4, j = (row * w + x + 7) * 4;
+      const d = Math.max(Math.abs(a[i]! - b[j]!), Math.abs(a[i + 1]! - b[j + 1]!), Math.abs(a[i + 2]! - b[j + 2]!));
+      if (d >= 8) tail++;
+      if (d > peak) peak = d;
+    }
+  }
+  const error = gl.getError();
+  renderer.dispose();
+  return { error, tail, peak };
+}
+
+test("orthographic pans keep reduced-resolution canal reflections steady", {
+  skip: !process.env.NOOPOLIS_PLAYWRIGHT,
+}, async t => {
+  const { build } = await import("esbuild");
+  const bundle = await build({ stdin: { contents: `
+    import {sceneRenderer} from "./scene-renderer.ts";
+    import {MapTile} from "./map-tile.ts";
+    import {pinCinematicLighting,pinQuality} from "../../core/index.ts";
+    window.panSample = () => (${panStability.toString()})(sceneRenderer, MapTile, pinCinematicLighting, pinQuality);
+  `, resolveDir: fileURLToPath(new URL(".", import.meta.url)) }, bundle: true, write: false, logLevel: "silent" });
+  const browser = await launchChrome();
+  t.onTestFinished(() => browser.close());
+  const page = await browser.newPage();
+  await page.addScriptTag({ content: bundle.outputFiles[0]!.text });
+  const result = await page.evaluate<ReturnType<typeof panStability>>("window.panSample()");
+  const context = JSON.stringify(result);
+  expect(result.error, context).toBe(0);
+  expect(result.tail, context).toBeLessThanOrEqual(4);
+  expect(result.peak, context).toBeLessThan(12);
+});

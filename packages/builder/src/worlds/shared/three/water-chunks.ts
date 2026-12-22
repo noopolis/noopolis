@@ -57,6 +57,7 @@ vec3 waterMirror(vec3 lit,vec3 world,vec2 slope,vec2 away,float tilt,vec3 facade
 export const canalChunk = `
 uniform sampler2D canalMirror;
 uniform vec2 mirrorSize;
+uniform vec2 mirrorShift;
 uniform float mirrorStrength;
 uniform bool sunkenCanal;
 uniform highp sampler2D mirrorDepth;
@@ -84,6 +85,7 @@ vec3 quayWater(vec3 water,vec2 p,vec2 waves,float px,float shadowVis){
   if(mirrorStrength>0.){
     vec2 uv=gl_FragCoord.xy/mirrorSize;
     uv.y=1.-uv.y;
+    uv+=mirrorShift;
     float depth=texture(mirrorDepth,uv).r;
     vec4 hit=mirrorInverse*vec4(vec3(uv,depth)*2.-1.,1.);
     float travel=depth>=1.?12.:clamp((hit.y/hit.w-world.y)/max(.08,eye.y),0.,12.);
@@ -137,6 +139,7 @@ vec3 canalWater(vec3 water,vec2 p,vec2 waves,float px,float shade,float bank){
     if(mirrorStrength>0.){
       vec2 uv=gl_FragCoord.xy/mirrorSize;
       uv.y=1.-uv.y;
+      uv+=mirrorShift;
       vec2 ripple=vec2(chop*.016*fineScale+macroB*.006+waves.x*.0015,tilt*.062+waves.y*.004);
       vec2 spread=vec2(.001,.003+.014*abs(tilt));
       vec4 facade=texture(canalMirror,uv+ripple)*.48+
@@ -159,6 +162,7 @@ vec3 canalWater(vec3 water,vec2 p,vec2 waves,float px,float shade,float bank){
   vec3 eye=viewEye.w>.5?normalize(viewEye.xyz-world):vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt));
   vec2 uv=gl_FragCoord.xy/mirrorSize;
   uv.y=1.-uv.y;
+  uv+=mirrorShift;
   // Cross two moving wave trains. Use the filtered noise channel so small crests
   // converge to their mean under foreshortening. Spread the reflection along the waves.
   vec2 flow=p+waterDrift()*.48;

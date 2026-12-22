@@ -13,27 +13,35 @@ import type { AxisView } from "./axis-camera.ts";
 const CONTACT_AO_FRAGMENT = `precision highp float;
 uniform highp sampler2D tDepth;
 uniform highp mat4 uProjInv;
-uniform vec2 uRes;
-uniform vec2 uStepUv;
+uniform float uStep;
 uniform float uRadWorld;
 uniform float uBias;
-in vec2 vUv;
 out vec4 fragColor;
 
-vec3 worldPos(vec2 uv, float d) {
+vec3 worldPos(ivec2 pixel, float d, vec2 tx) {
+  vec2 uv = (vec2(pixel) + 0.5) * tx;
   vec4 p = uProjInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
   return p.xyz / max(abs(p.w), 1e-6) * sign(p.w);
 }
 
+vec3 pointAt(ivec2 pixel, vec2 tx) {
+  return worldPos(pixel, texelFetch(tDepth, pixel, 0).r, tx);
+}
+
 void main() {
-  float d = texture(tDepth, vUv).r;
+  // Half-size AO pixels straddle four depth texels. Sampling at their boundary
+  // can repeat a neighbour or skip one, turning a flat slope into stripes.
+  ivec2 size = textureSize(tDepth, 0);
+  ivec2 pixel = ivec2(gl_FragCoord.xy) * 2 + 1;
+  if (any(greaterThanEqual(pixel, size - 1))) { fragColor = vec4(1.0); return; }
+  float d = texelFetch(tDepth, pixel, 0).r;
   if (d >= 0.99998) { fragColor = vec4(1.0, 1.0, 0.0, 1.0); return; }
-  vec3 P = worldPos(vUv, d);
-  vec2 tx = 1.0 / vec2(textureSize(tDepth, 0));
-  vec3 px1 = worldPos(vUv + vec2(tx.x, 0.0), texture(tDepth, vUv + vec2(tx.x, 0.0)).r) - P;
-  vec3 px0 = P - worldPos(vUv - vec2(tx.x, 0.0), texture(tDepth, vUv - vec2(tx.x, 0.0)).r);
-  vec3 py1 = worldPos(vUv + vec2(0.0, tx.y), texture(tDepth, vUv + vec2(0.0, tx.y)).r) - P;
-  vec3 py0 = P - worldPos(vUv - vec2(0.0, tx.y), texture(tDepth, vUv - vec2(0.0, tx.y)).r);
+  vec2 tx = 1.0 / vec2(size);
+  vec3 P = worldPos(pixel, d, tx);
+  vec3 px1 = pointAt(pixel + ivec2(1, 0), tx) - P;
+  vec3 px0 = P - pointAt(pixel - ivec2(1, 0), tx);
+  vec3 py1 = pointAt(pixel + ivec2(0, 1), tx) - P;
+  vec3 py0 = P - pointAt(pixel - ivec2(0, 1), tx);
   vec3 dx = dot(px1, px1) < dot(px0, px0) ? px1 : px0;
   vec3 dy = dot(py1, py1) < dot(py0, py0) ? py1 : py0;
   vec3 N = cross(dx, dy);
@@ -48,10 +56,11 @@ void main() {
   for (int i = 0; i < 8; i++) {
     float a = float(i) * 0.78539816 + 0.39269908;
     float ring = (i & 1) == 0 ? 0.55 : 1.0;
-    vec2 q = clamp(vUv + vec2(cos(a), sin(a)) * uStepUv * ring, vec2(0.001), vec2(0.999));
-    float dq = texture(tDepth, q).r;
+    ivec2 offset = ivec2(round(vec2(cos(a), sin(a)) * uStep * ring));
+    ivec2 q = clamp(pixel + offset, ivec2(0), size - 1);
+    float dq = texelFetch(tDepth, q, 0).r;
     if (dq >= 0.99998) continue;
-    vec3 v = worldPos(q, dq) - P;
+    vec3 v = worldPos(q, dq, tx) - P;
     float vv = dot(v, v);
     if (vv <= 1e-5 || vv >= R2 * 1.9) continue;
     float invLen = inversesqrt(vv);
@@ -153,8 +162,7 @@ export class CinematicPostPass {
     this.aoMat = passMat(CONTACT_AO_FRAGMENT, {
       tDepth: { value: null as Texture | null },
       uProjInv: { value: new Matrix4() },
-      uRes: { value: [1, 1] },
-      uStepUv: { value: [0.005, 0.005] },
+      uStep: { value: 1 },
       uRadWorld: { value: 1.1 },
       uBias: { value: 0.14 },
     });
@@ -205,8 +213,7 @@ export class CinematicPostPass {
       const au = this.aoMat.uniforms;
       au["tDepth"]!.value = this.depthTex;
       (au["uProjInv"]!.value as Matrix4).copy(projInv);
-      au["uRes"]!.value = [hw, hh];
-      au["uStepUv"]!.value = [rpx / hw, rpx / hh];
+      au["uStep"]!.value = 2 * rpx;
       au["uRadWorld"]!.value = radWorld;
       au["uBias"]!.value = isPersp ? 0.16 : 0.13;
       this.drawPass(this.aoMat, this.aoRT);

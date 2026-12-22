@@ -113,3 +113,30 @@ test("the mirror draws each tree once as two triangles, even midway through the 
   expect(canal.treeCards(null)).toHaveLength(0);
   canal.dispose();
 });
+
+test("orthographic mirror passes snap clip translation to whole mirror texels and record the UV shift", () => {
+  const canal = new CanalSurface();
+  let renderedProjection: Matrix4 | null = null;
+  const renderer = {
+    getRenderTarget: () => null,
+    setRenderTarget: () => {},
+    getDrawingBufferSize: (out: Vector2) => out.set(1440, 844),
+    render: (_scene: unknown, cam: Camera) => { renderedProjection = cam.projectionMatrix.clone(); },
+    clear: () => {},
+  } as unknown as WebGLRenderer;
+  const camera = new Camera();
+  camera.projectionMatrix.makeOrthographic(-20, 20, 15, -15, .1, 100);
+  camera.projectionMatrix.elements[12] = 0.0042;
+  camera.projectionMatrix.elements[13] = -0.0073;
+  canal.render(renderer, camera, [new Mesh()]);
+  const shift = canal.uniforms.mirrorShift.value;
+  expect(Math.abs(shift.x)).toBeLessThanOrEqual(0.5 / 384 + 1e-9);
+  expect(Math.abs(shift.y)).toBeLessThanOrEqual(0.5 / 240 + 1e-9);
+  expect(renderedProjection!.elements[12]! * 192).toBeCloseTo(Math.round(renderedProjection!.elements[12]! * 192), 6);
+  expect(renderedProjection!.elements[13]! * 120).toBeCloseTo(Math.round(renderedProjection!.elements[13]! * 120), 6);
+  const persp = new AxisCamera();
+  persp.set(eyeCamera([12, 1, 14], .31, .12, 60, 1280, 800), 1000);
+  canal.render(renderer, persp, [new Mesh()]);
+  expect(canal.uniforms.mirrorShift.value.toArray()).toEqual([0, 0]);
+  canal.dispose();
+});

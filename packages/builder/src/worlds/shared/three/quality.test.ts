@@ -101,10 +101,20 @@ test("street paints stay legible through slow frames, then repaint once at nativ
     slow();
     assert.equal(renderRatio(), 1);
     assert.equal(resolutionScale(), 1);
+    vi.advanceTimersByTime(500);
+    assert.equal(repaint.mock.calls.length, 0, "no idle repaint when 1x never scaled down");
     vi.stubGlobal("devicePixelRatio", 2);
-    slow();
-    assert.equal(ratio(), 1.5);
-    assert.equal(resolutionScale(), 0.75);
+    const seen = new Set<number>();
+    for (let frame = 0; frame < 450; frame++) {
+      stamp += 33;
+      noteFrame(stamp);
+      next?.(stamp + 33);
+      seen.add(ratio());
+      vi.advanceTimersByTime(33);
+    }
+    for (const r of seen) assert.equal(r, Math.round(r), "no fractional pixel ratio during 2x slow frames: " + r);
+    assert.equal(ratio(), 1);
+    assert.equal(resolutionScale(), 0.5);
     pinQuality("high");
     assert.equal(renderRatio(), 2);
     pinQuality("medium");

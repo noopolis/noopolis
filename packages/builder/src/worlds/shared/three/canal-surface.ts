@@ -36,6 +36,7 @@ export class CanalSurface {
     mirrorInverse: { value: this.camera.projectionMatrixInverse },
     canalMirror: { value: null as Texture | null },
     mirrorSize: { value: new Vector2() },
+    mirrorShift: { value: new Vector2() },
     mirrorStrength: { value: 0 },
   };
 
@@ -104,8 +105,21 @@ export class CanalSurface {
 
   render(renderer: WebGLRenderer, camera: Camera, objects: Object3D[]): void {
     if (!objects.length) return;
-    const { canalMirror, mirrorSize, mirrorStrength } = this.uniforms;
+    const { canalMirror, mirrorSize, mirrorShift, mirrorStrength } = this.uniforms;
     mirrorProjection(camera.projectionMatrix, this.level, this.camera.projectionMatrix);
+    const m = this.camera.projectionMatrix.elements;
+    if (m[15] === 1) {
+      // Lock orthographic reflection texels to the world grid across whole-pixel CSS pans
+      // so reduced-size mirror colour and nearest-filtered depth do not shimmer.
+      const halfW = this.target.width * 0.5, halfH = this.target.height * 0.5;
+      const tx = Math.round(m[12]! * halfW) / halfW;
+      const ty = Math.round(m[13]! * halfH) / halfH;
+      mirrorShift.value.set((tx - m[12]!) * 0.5, (ty - m[13]!) * 0.5);
+      m[12] = tx;
+      m[13] = ty;
+    } else {
+      mirrorShift.value.set(0, 0);
+    }
     if (this.target.depthTexture) this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
     const previous = renderer.getRenderTarget();
     try {

@@ -86,10 +86,18 @@ function nativeRatio(profile: QualityProfile): number {
   return Math.min(globalThis.devicePixelRatio || 1, profile.maxPixelRatio);
 }
 
-// Downsampling an already 1x canvas makes thin windows shimmer on every CSS-pixel pan.
-// Keep a full sample per CSS pixel unless the machine needs the low tier's escape hatch.
+// Downsampling an already 1x canvas or using a fractional ratio (like 1.7x or 1.5x on 2x)
+// makes thin windows beat and shimmer on every CSS-pixel pan. Keep a full sample per CSS
+// pixel and step reduced ratios cleanly to whole CSS-pixel densities, leaving low tier its escape hatch.
 function minimumScale(profile: QualityProfile): number {
-  return profile.tier === "low" ? profile.minScale : Math.max(profile.minScale, Math.min(1, 1 / nativeRatio(profile)));
+  return profile.tier === "low" ? profile.minScale : Math.min(1, 1 / nativeRatio(profile));
+}
+
+function scaledRatio(profile: QualityProfile, scale: number): number {
+  const native = nativeRatio(profile);
+  if (profile.tier === "low") return Math.max(0.5, native * Math.max(profile.minScale, scale));
+  if (scale >= 1) return native;
+  return Math.max(1, Math.floor(native * scale));
 }
 
 const governor = resolutionGovernor(() => minimumScale(qualityProfile()), 2000);
@@ -106,12 +114,13 @@ export function noteFrame(stamp = globalThis.document?.timeline?.currentTime): v
 /** The pixel ratio to draw at: the device's, capped by the tier, times the dynamic resolution scale. */
 export function renderRatio(): number {
   const profile = qualityProfile();
-  return Math.max(0.5, nativeRatio(profile) * resolutionScale(profile));
+  return scaledRatio(profile, qualityChoice() === "auto" ? governor.scale : 1);
 }
 
 /** The effective scale includes the floor in case the window just changed screens. */
 export function resolutionScale(profile = qualityProfile()): number {
-  return qualityChoice() === "auto" ? Math.max(minimumScale(profile), governor.scale) : 1;
+  if (qualityChoice() !== "auto") return 1;
+  return scaledRatio(profile, governor.scale) / nativeRatio(profile);
 }
 
 // A paused map has no future animation frames to drive recovery. Repaint it once at
@@ -122,7 +131,7 @@ export function streetPixelRatio(repaint: () => void, signal: AbortSignal): () =
   return () => {
     const ratio = renderRatio();
     if (idle !== undefined) clearTimeout(idle);
-    if (governor.scale < 1 && qualityChoice() === "auto" && !signal.aborted) {
+    if (resolutionScale() < 1 && !signal.aborted) {
       idle = setTimeout(() => {
         idle = undefined;
         governor.reset();
