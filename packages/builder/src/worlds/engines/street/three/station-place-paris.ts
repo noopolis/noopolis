@@ -1,110 +1,54 @@
 // Station frame, viaduct clearance and structural soffit for Paris Metro Line 6 Bir-Hakeim.
 // Detailed-look surfaces render via the Cycles dual-GI baked GLB landmark.
 import { renderLook } from "../../../core/index.ts";
-import { orientedBox } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding, MapCover } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { ringCentre } from "../layout/city-map-plane.ts";
-import { cityTransit } from "../layout/city-transit-data.ts";
-import { cityRailElevation } from "../layout/city-transit-elevation.ts";
+import type { Point2 } from "../layout/street-path-types.ts";
+import {
+  BIR_HAKEIM_JOIN_LEN_M, birHakeimRailPoint, resolveBirHakeimTrackFrame, worldToBirHakeimLocal, type BirHakeimTrackFrame,
+} from "../layout/paris-bir-hakeim-track.ts";
 import { rgb, type BackdropSink, type Point3 } from "./city-backdrop-sink.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 const DECK_UNDERSIDE = rgb("#4e4a44");
 
-export interface BirHakeimFrame {
-  readonly cx: number;
-  readonly cz: number;
-  readonly ux: number;
-  readonly uz: number;
-  readonly vx: number;
-  readonly vz: number;
-  readonly yaw: number;
-  readonly platY: number;
-  readonly trackY: number;
-  readonly halfLenM: number;
-  readonly trackHalfM: number;
-  readonly outerHalfM: number;
-  readonly covers: readonly MapCover[];
-}
-
-const bhCache = new WeakMap<CityMap, BirHakeimFrame | null>();
-
-function resolveBirHakeim(map: CityMap): BirHakeimFrame | null {
-  const cached = bhCache.get(map);
-  if (cached !== undefined) return cached;
-  if (map.city !== "paris") { bhCache.set(map, null); return null; }
-  const m6 = cityTransit("paris")?.lines.find((l) => l.id === "m6");
-  const bh = m6?.stops.find((s) => s.id === "bir-hakeim");
-  if (!bh) { bhCache.set(map, null); return null; }
-
-  const elev = cityRailElevation(map);
-  const plats = map.cover.filter((c) => {
-    const ring = c.rings[0];
-    if (c.kind !== "platform" || !ring || ring.length < 3) return false;
-    const ctr = ringCentre(ring);
-    return Math.hypot(ctr[0] - bh.at[0], ctr[1] - bh.at[1]) < 45 && elev.platformYAt(c) !== undefined;
-  });
-  if (plats.length < 2) { bhCache.set(map, null); return null; }
-
-  const p0 = plats[0]!, p1 = plats[1]!;
-  const b0 = orientedBox(p0.rings[0]!), b1 = orientedBox(p1.rings[0]!);
-  const c0 = ringCentre(p0.rings[0]!), c1 = ringCentre(p1.rings[0]!);
-  const cx = (c0[0] + c1[0]) / 2, cz = (c0[1] + c1[1]) / 2;
-  let ux = b0.u[0] + (b0.u[0] * b1.u[0] + b0.u[1] * b1.u[1] >= 0 ? b1.u[0] : -b1.u[0]);
-  let uz = b0.u[1] + (b0.u[0] * b1.u[0] + b0.u[1] * b1.u[1] >= 0 ? b1.u[1] : -b1.u[1]);
-  const ul = Math.hypot(ux, uz) || 1;
-  ux /= ul; uz /= ul;
-  const vx = -uz, vz = ux;
-
-  let minS = Infinity, maxS = -Infinity, maxT = 0;
-  for (const p of [p0, p1]) {
-    for (const [x, z] of p.rings[0]!) {
-      const s = ((x - cx) * ux + (z - cz) * uz) * CITY_UNIT;
-      const t = Math.abs(((x - cx) * vx + (z - cz) * vz) * CITY_UNIT);
-      if (s < minS) minS = s;
-      if (s > maxS) maxS = s;
-      if (t > maxT) maxT = t;
-    }
-  }
-  const midS = (minS + maxS) / 2;
-  const cxMid = cx + ux * metres(midS), czMid = cz + uz * metres(midS);
-  const platY = elev.platformYAt(p0) ?? 3.02;
-  const trackY = elev.trackYAt(cxMid, czMid);
-  const frame: BirHakeimFrame = {
-    cx: cxMid, cz: czMid, ux, uz, vx, vz,
-    yaw: Math.atan2(uz, ux),
-    platY, trackY,
-    halfLenM: Math.min(41.5, (maxS - minS) / 2),
-    trackHalfM: 3.05,
-    outerHalfM: Math.max(7.6, Math.min(8.3, maxT)),
-    covers: [p0, p1],
-  };
-  bhCache.set(map, frame);
-  return frame;
-}
+export type BirHakeimFrame = BirHakeimTrackFrame;
 
 /** True when a Paris platform cover belongs to Bir-Hakeim elevated station (Detailed look only). */
 export function isParisBirHakeimPlatform(map: CityMap, cover: MapCover): boolean {
   if (renderLook() !== "detailed") return false;
-  const frame = resolveBirHakeim(map);
+  const frame = resolveBirHakeimTrackFrame(map);
   return Boolean(frame && frame.covers.includes(cover));
 }
 
 /** True when a map point falls inside Bir-Hakeim's elevated canopy footprint (Detailed look only). */
 export function insideParisBirHakeimCanopy(map: CityMap, x: number, z: number): boolean {
   if (map.city !== "paris" || renderLook() !== "detailed") return false;
-  const f = resolveBirHakeim(map);
+  const f = resolveBirHakeimTrackFrame(map);
   if (!f) return false;
   const s = ((x - f.cx) * f.ux + (z - f.cz) * f.uz) * CITY_UNIT;
   const t = ((x - f.cx) * f.vx + (z - f.cz) * f.vz) * CITY_UNIT;
   return Math.abs(s) <= f.halfLenM + 5.0 && Math.abs(t) <= f.outerHalfM + 4.5;
 }
 
+// The widest a crown may reach towards the middle of the tracks: clear of the trains, which end 2.82 m out.
+const TREE_CLEAR_M = 3.4;
+
+/** The crown width of a street tree beside Line 6, kept off the trains as the real ones are cut (Detailed look only). */
+export function birHakeimCrownWidth(map: CityMap, tree: { x: number; z: number; height: number; width: number }): number {
+  if (map.city !== "paris" || renderLook() !== "detailed") return tree.width;
+  const f = resolveBirHakeimTrackFrame(map);
+  if (!f) return tree.width;
+  const [s, t] = worldToBirHakeimLocal(f, tree.x, tree.z);
+  if (Math.abs(s) > f.halfLenM + 80 || Math.abs(t) > 20 || Math.abs(t) <= TREE_CLEAR_M) return tree.width;
+  return Math.min(tree.width, 2 * (Math.abs(t) - TREE_CLEAR_M) / (tree.height * CITY_UNIT));
+}
+
 /** True when a mapped Paris building sits directly on the elevated Line 6 viaduct corridor past Bir-Hakeim's gable (Detailed look only). */
 export function isParisBirHakeimViaductBlocker(map: CityMap, b: MapBuilding): boolean {
   if (map.city !== "paris" || renderLook() !== "detailed") return false;
-  const f = resolveBirHakeim(map);
+  const f = resolveBirHakeimTrackFrame(map);
   if (!f) return false;
   const ring = b.rings[0];
   if (!ring || ring.length < 3) return false;
@@ -119,15 +63,59 @@ function pt(f: BirHakeimFrame, sM: number, tM: number, hM: number): Point3 {
   return [f.cx + f.ux * su + f.vx * tu, f.platY + metres(hM), f.cz + f.uz * su + f.vz * tu];
 }
 
+interface RailLine { readonly points: readonly Point2[]; readonly at: readonly number[] }
+
+/**
+ * A mapped Line 6 rail bent to meet the rails of the hall at both gables (Detailed look only), with the segments of
+ * `segments` that lie outside the hall. Undefined for every other rail, which draws as mapped.
+ */
+export function birHakeimRailLine(map: CityMap, line: RailLine, segments: readonly number[]): { line: { points: Point2[]; at: number[] }; segments: number[] } | undefined {
+  if (map.city !== "paris" || renderLook() !== "detailed") return undefined;
+  const f = resolveBirHakeimTrackFrame(map);
+  if (!f) return undefined;
+  const local = line.points.map((p) => worldToBirHakeimLocal(f, p[0], p[1]));
+  let axis: 1 | -1 | undefined;
+  for (let i = 0; i + 1 < local.length && !axis; i++) {
+    const [sa, ta] = local[i]!, [sb, tb] = local[i + 1]!;
+    if (sa === sb || sa * sb > 0) continue;
+    const t = ta + (tb - ta) * (sa / (sa - sb));
+    if (Math.abs(t) < f.outerHalfM) axis = t > 0 ? 1 : -1;
+  }
+  if (!axis) return undefined;
+  const reach = f.halfLenM + BIR_HAKEIM_JOIN_LEN_M, kept = new Set(segments);
+  const points: Point2[] = [birHakeimRailPoint(f, line.points[0]!, axis)], at = [line.at[0]!], outside: number[] = [];
+  for (let i = 0; i + 1 < local.length; i++) {
+    const a = line.points[i]!, b = line.points[i + 1]!, sa = local[i]![0], sb = local[i + 1]![0];
+    // Cut at both gables, and every 10 m along the joins so the bend is smooth.
+    const cuts = [1];
+    for (let s = f.halfLenM; s <= reach; s += 10) for (const cut of [s, -s]) {
+      const u = (cut - sa) / (sb - sa);
+      if (u > 1e-6 && u < 1 - 1e-6) cuts.push(u);
+    }
+    let from = 0;
+    for (const u of cuts.sort((p, q) => p - q)) {
+      const middle = sa + (sb - sa) * (from + u) / 2;
+      if (kept.has(i) && Math.abs(middle) > f.halfLenM) outside.push(points.length - 1);
+      points.push(birHakeimRailPoint(f, [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], axis));
+      at.push(line.at[i]! + (line.at[i + 1]! - line.at[i]!) * u);
+      from = u;
+    }
+  }
+  return { line: { points, at }, segments: outside };
+}
+
+// The soffit stays between the two stairwells, which reach below it.
+const SOFFIT_HALF_M = 5.6;
+
 /** Draws only the submerged structural viaduct soffit so the Cycles-baked GLB owns all visible Bir-Hakeim surfaces. */
 export function drawParisBirHakeimStation(sink: BackdropSink, map: CityMap, cover: MapCover): void {
-  const f = resolveBirHakeim(map);
+  const f = resolveBirHakeimTrackFrame(map);
   if (!f || f.covers.indexOf(cover) !== 0) return;
-  const s0 = -f.halfLenM, s1 = f.halfLenM, tw = f.outerHalfM;
+  const s0 = -f.halfLenM, s1 = f.halfLenM, tw = SOFFIT_HALF_M;
   sink.quad(pt(f, s0, -tw, -1.28), pt(f, s1, -tw, -1.28), pt(f, s1, tw, -1.28), pt(f, s0, tw, -1.28), DECK_UNDERSIDE, 0.72);
 }
 
 /** Exports resolved Bir-Hakeim frame for verification tests, GLB placement and matched-camera proofs. */
 export function parisBirHakeimFrameForTest(map: CityMap): BirHakeimFrame | null {
-  return resolveBirHakeim(map);
+  return resolveBirHakeimTrackFrame(map);
 }

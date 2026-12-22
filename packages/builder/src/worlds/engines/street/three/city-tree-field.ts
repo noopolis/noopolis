@@ -7,7 +7,7 @@ import { leafState, plantTrees, treeColor, TREE_VARIANTS, type LeafStage, type P
 import { TREE_FORMS, TREE_KINDS } from "../layout/city-tree-species.ts";
 import { TREE_FAR, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
 import { treeModel } from "./city-tree-models.ts";
-import { insideParisBirHakeimCanopy } from "./station-place-paris.ts";
+import { birHakeimCrownWidth, insideParisBirHakeimCanopy } from "./station-place-paris.ts";
 
 export const TREE_CELL = 32;
 // The tree flag of an instance (shader-chunks.ts treePointShader).
@@ -38,7 +38,10 @@ export function treeInstance(tree: PlantedTree, day: number, out: Float32Array, 
 /** The map's trees as a field, or null for an empty page. */
 export function cityTreeField(map: CityMap, skip?: ReadonlySet<number>): TreeSource | null {
   if (!map.trees.length) return null;
-  const planted = plantTrees(map), count = planted.length;
+  const planted = plantTrees(map).map(tree => {
+    const width = birHakeimCrownWidth(map, tree);
+    return width === tree.width ? tree : { ...tree, width };
+  }), count = planted.length;
   const cells: TreeCell[] = [], byCell = new Map<string, number[]>();
   planted.forEach((tree, i) => {
     if (skip?.has(i) || insideParisBirHakeimCanopy(map, tree.x, tree.z)) return;

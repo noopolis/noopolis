@@ -2,10 +2,12 @@
 // the drawn rails from its pose, so a 30 m tram bends through a curve on its bogies instead of cutting across it. At a
 // stop its door leaves slide open, timed from the tick it stopped on, so the same moment always looks the same.
 import type { Point } from "../../../shared/layout/index.ts";
-import type { LiveLooks } from "../../../core/index.ts";
+import { renderLook, type LiveLooks } from "../../../core/index.ts";
 import { materialRgb, type TrafficInstance, type TrafficPose } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
-import { railFollower } from "../layout/city-rail-follow.ts";
+import { railFollower, type RailFollower } from "../layout/city-rail-follow.ts";
+import { cityRailElevation } from "../layout/city-transit-elevation.ts";
+import { birHakeimRails, birHakeimTrainAt, resolveBirHakeimTrackFrame } from "../layout/paris-bir-hakeim-track.ts";
 import { placeOnRails, type PlacedCar } from "../three/train-consist.ts";
 import { carKind, setCarMesh, doorLeafMesh, doorPositions } from "../three/train-car-mesh.ts";
 import { carCount, carLength, setLength, type TrainSet } from "../three/train-sets.ts";
@@ -84,12 +86,30 @@ export function* prepareTransitCars(cityId: string | undefined, lines: Iterable<
   }
 }
 
+function fleetRails(map: CityMap, kind: "tram" | "rail" | "metro", pose: TrafficPose): RailFollower {
+  const rails = railFollower(map, kind), hall = pose.service === "line-m6" ? resolveBirHakeimTrackFrame(map) : null;
+  return hall ? birHakeimRails(hall, rails) : rails;
+}
+
+/** Live vehicles with the trains of a Detailed-look station hall moved onto its rails; every other pose as it is. */
+export function stationHallTrains<T extends TrafficPose>(poses: readonly T[], map: CityMap | undefined): readonly T[] {
+  const hall = map && renderLook() === "detailed" ? resolveBirHakeimTrackFrame(map) : null;
+  if (!map || !hall) return poses;
+  const elevation = cityRailElevation(map);
+  return poses.map((pose) => {
+    if (pose.service !== "line-m6" || !pose.at) return pose;
+    const [x = 0, y = 0, z = 0] = pose.at, p = birHakeimTrainAt(hall, fleetRails(map, "metro", pose), x, z, pose.heading ?? 0);
+    if (!p) return pose;
+    return { ...pose, at: [p.x, y + elevation.trackYAt(p.x, p.z) - elevation.trackYAt(x, z), p.z], heading: Math.atan2(p.dz, p.dx) };
+  });
+}
+
 /** The same car transforms drive the sliding leaves, passenger footpaths and seats. */
 export function placedFleet(pose: TrafficPose, cityId: string | undefined, map: CityMap, shut = false) {
   const kind = pose.mode && RAIL_MODES[pose.mode], at = pose.at;
   const draw = kind && !pose.underground && at && transitSetOf(cityId, pose.vehicleModel, pose.mode, pose.scale ?? 1);
   if (!draw || !kind || !at || !pose.id) return;
-  return { ...draw, kind, cars: placeOnRails(draw.set, railFollower(map, kind), at, pose.heading ?? 0, draw.unit,
+  return { ...draw, kind, cars: placeOnRails(draw.set, fleetRails(map, kind, pose), at, pose.heading ?? 0, draw.unit,
     String(pose.vehicleId ?? pose.id), shut) };
 }
 

@@ -66,14 +66,14 @@ function drawSielFace(
   const M = PARIS_SIEL_METRICS, hw = M.widthM / 2, hh = M.heightM / 2;
   const lineMeta = LINE_COLORS[lineId] ?? LINE_COLORS["line-m6"]!;
   const reverse = dir < 0, xPos = (lx: number) => dir * lx;
-  const faceZ = dir * (M.depthM / 2 + 0.002), textZ = dir * (M.depthM / 2 + 0.007);
+  const faceZ = dir * (M.depthM / 2 + 0.002), badgeZ = faceZ + dir * 0.006, textZ = faceZ + dir * 0.012;
   const headerH = 0.120, screenTop = hh - headerH, screenBot = -hh + 0.038;
 
   // Pearl-white enamel top header: (M) ring + solid line-color circle + dark-navy terminus.
   drawFaceRect(mesh, -hw, hw, screenTop, hh, faceZ, selfLit(HEADER_PEARL), dir);
-  drawFaceRing(mesh, -hw + 0.115, screenTop + headerH * 0.50, faceZ + dir * 0.002, 0.039, 0.047, 18, NAVY_INK, dir);
+  drawFaceRing(mesh, -hw + 0.115, screenTop + headerH * 0.50, badgeZ, 0.039, 0.047, 18, NAVY_INK, dir);
   drawSignLine(mesh, "M", { x: xPos(-hw + 0.115), y: screenTop + headerH * 0.28, z: textZ, height: 0.056, width: 0.056, depth: 0, face: NAVY_INK, reverse });
-  drawFaceDisc(mesh, -hw + 0.235, screenTop + headerH * 0.50, faceZ + dir * 0.002, 0.047, 18, selfLit(lineMeta.bg), dir);
+  drawFaceDisc(mesh, -hw + 0.235, screenTop + headerH * 0.50, badgeZ, 0.047, 18, selfLit(lineMeta.bg), dir);
   drawSignLine(mesh, lineMeta.code, { x: xPos(-hw + 0.235), y: screenTop + headerH * 0.25, z: textZ, height: 0.062, width: 0.052, depth: 0, face: lineMeta.ink, reverse });
   drawSignLine(mesh, directionLabel, { x: xPos(0.11), y: screenTop + headerH * 0.20, z: textZ, height: 0.072, width: M.widthM - 0.36, depth: 0, face: NAVY_INK, reverse });
   drawFaceRect(mesh, -hw, hw, -hh, screenBot, faceZ, selfLit(lineMeta.bg), dir);
@@ -82,12 +82,12 @@ function drawSielFace(
   const splitX = -0.02;
   drawFaceRect(mesh, -hw + 0.014, splitX, screenBot + 0.008, screenTop - 0.006, faceZ, selfLit(SCREEN_BLACK), dir);
   drawFaceRect(mesh, splitX, hw - 0.014, screenBot + 0.008, screenTop - 0.006, faceZ, selfLit(CARD_WHITE), dir);
-  addGlassReflection(mesh, -hw + 0.014, splitX, screenBot + 0.008, screenTop - 0.006, faceZ + dir * 0.002, dir, "#1c222a");
+  addGlassReflection(mesh, -hw + 0.014, splitX, screenBot + 0.008, screenTop - 0.006, faceZ + dir * 0.004, dir, "#1c222a");
 
   const leftMid = (-hw + 0.014 + splitX) / 2, col1X = -hw + 0.165, col2X = splitX - 0.145;
   drawSignLine(mesh, "1er métro", { x: xPos(col1X), y: screenTop - 0.052, z: textZ, height: 0.030, width: 0.22, depth: 0, face: selfLit("#f4f8fc"), reverse });
   drawSignLine(mesh, "2e métro", { x: xPos(col2X), y: screenTop - 0.052, z: textZ, height: 0.030, width: 0.22, depth: 0, face: selfLit("#f4f8fc"), reverse });
-  drawFaceRect(mesh, leftMid - 0.005, leftMid + 0.005, screenBot + 0.060, screenTop - 0.088, textZ, selfLit("#f4f8fc"), dir);
+  drawFaceRect(mesh, leftMid - 0.005, leftMid + 0.005, screenBot + 0.060, screenTop - 0.088, badgeZ, selfLit("#f4f8fc"), dir);
 
   const d1 = formatSielDigit(departures[0]), d2 = formatSielDigit(departures[1]);
   drawSignLine(mesh, d1.text, { x: xPos(col1X), y: screenBot + 0.068, z: textZ, height: M.digitHeightM, width: 0.22, depth: 0, face: d1.col, reverse });
@@ -96,12 +96,12 @@ function drawSielFace(
   // Top-right black digital clock box tracking simulation time to the second + [i] status card.
   const clock = simClockParts(simSecondsOfDay);
   const clkX0 = hw - 0.255, clkX1 = hw - 0.024, clkY0 = screenTop - 0.066, clkY1 = screenTop - 0.012;
-  drawFaceRect(mesh, clkX0, clkX1, clkY0, clkY1, faceZ + dir * 0.002, selfLit("#101318"), dir);
-  drawSignLine(mesh, clock.hhmmss, { x: xPos((clkX0 + clkX1) / 2), y: clkY0 + 0.011, z: textZ, height: 0.032, width: clkX1 - clkX0 - 0.02, depth: 0, face: selfLit(AMBER_LED), reverse });
+  drawFaceRect(mesh, clkX0, clkX1, clkY0, clkY1, badgeZ, selfLit("#101318"), dir);
+  drawSignLine(mesh, clock.hhmmss, { x: xPos((clkX0 + clkX1) / 2), y: clkY0 + 0.011, z: textZ + dir * 0.002, height: 0.032, width: clkX1 - clkX0 - 0.02, depth: 0, face: selfLit(AMBER_LED), reverse });
   const ix0 = splitX + 0.030, iy0 = screenTop - 0.066;
-  drawFaceRect(mesh, ix0, ix0 + 0.048, iy0, iy0 + 0.048, faceZ + dir * 0.002, RATP_BLUE, dir);
-  drawFaceRect(mesh, ix0 + 0.005, ix0 + 0.043, iy0 + 0.005, iy0 + 0.043, faceZ + dir * 0.003, selfLit(CARD_WHITE), dir);
-  drawSignLine(mesh, "i", { x: xPos(ix0 + 0.024), y: iy0 + 0.010, z: textZ, height: 0.030, width: 0.024, depth: 0, face: RATP_BLUE, reverse });
+  drawFaceRect(mesh, ix0, ix0 + 0.048, iy0, iy0 + 0.048, badgeZ, RATP_BLUE, dir);
+  drawFaceRect(mesh, ix0 + 0.005, ix0 + 0.043, iy0 + 0.005, iy0 + 0.043, badgeZ + dir * 0.003, selfLit(CARD_WHITE), dir);
+  drawSignLine(mesh, "i", { x: xPos(ix0 + 0.024), y: iy0 + 0.010, z: textZ + dir * 0.002, height: 0.030, width: 0.024, depth: 0, face: RATP_BLUE, reverse });
 
   const primary = departures[0];
   const lines = primary?.status === "cancelled" ? ["Train supprimé", "Prochain départ", "sur ce quai"]
@@ -122,7 +122,8 @@ export function buildParisSielMesh(
   const depKey = departures.map((d) => `${d.status}:${d.delayMinutes}:${d.atPlatform ? 0 : d.minutes}`).join(";");
   return sielCache.getOrBuild(`paris-siel::${lineId}::${directionLabel}::${mKey}::${sec}::${depKey}`, () => {
     const M = PARIS_SIEL_METRICS, mesh = cityMesh();
-    bevelBox(mesh, 0, -M.heightM / 2, 0, M.widthM, M.heightM, M.depthM, 0.012, "#1c2026");
+    // Recessed casing stays 18 mm behind face planes so stacked header/card/clock quads never z-fight.
+    bevelBox(mesh, 0, -M.heightM / 2, 0, M.widthM, M.heightM, M.depthM - 0.024, 0.012, "#1c2026");
     for (const dir of [1, -1] as const) drawSielFace(mesh, lineId, directionLabel, departures, simSecondsOfDay, dir);
     if (mount.mode === "ceiling") {
       addTwinHangers(mesh, 0.34, M.heightM / 2, mount.hangerLenM, 0.018, GALV_PIPE, true);
