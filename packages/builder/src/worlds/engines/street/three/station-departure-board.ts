@@ -89,9 +89,9 @@ export function buildDepartureBoardMesh(
 
   const { widthMetres: w, heightMetres: h, depthMetres: d, theme } = mount;
   const mesh = cityMesh();
-  // Outer metal housing box centered on (0, 0, 0) plus twin slender ceiling hanger rods.
-  mesh.box(0, 0, 0, w, h, d, theme.housing);
-  for (const hx of [-w * 0.34, w * 0.34]) mesh.box(hx, h / 2 + 0.14, 0, 0.028, 0.28, 0.028, theme.housing);
+  // Outer metal housing box centered vertically around y = 0 plus twin slender ceiling hanger rods.
+  mesh.box(0, -h / 2, 0, w, h, d, theme.housing);
+  for (const hx of [-w * 0.34, w * 0.34]) mesh.box(hx, h / 2, 0, 0.028, 0.28, 0.028, theme.housing);
   const sides = mount.doubleSided !== false ? ([1, -1] as const) : ([1] as const);
   const insetW = w - 0.06, insetH = h - 0.06;
 
@@ -144,9 +144,9 @@ export function buildDepartureBoardMesh(
       continue;
     }
 
-    const leftWidth = insetW * 0.68, rightWidth = insetW * 0.24;
-    const leftCenter = -insetW / 2 + 0.05 + leftWidth / 2;
-    const rightCenter = insetW / 2 - 0.05 - rightWidth / 2;
+    const leftWidth = insetW * 0.60, rightWidth = insetW * 0.25;
+    const leftCenter = -insetW / 2 + 0.045 + leftWidth / 2;
+    const rightCenter = insetW / 2 - 0.045 - rightWidth / 2;
 
     rows.slice(0, 2).forEach((entry, rowIdx) => {
       const primary = rowIdx === 0;
