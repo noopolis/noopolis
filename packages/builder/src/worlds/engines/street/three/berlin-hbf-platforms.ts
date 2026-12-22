@@ -1,7 +1,7 @@
 // The city map's long island platforms and outer tracks reach past the deck Berlin Hauptbahnhof draws for itself, so
 // the ground tiles draw them. They keep spans of their own in each tile, and the view leaves these spans out while the
 // station model, which has its own platforms and tracks, stands there.
-import type { TileSpan } from "../../../shared/three/index.ts";
+import type { TileSpan, TrafficInstance } from "../../../shared/three/index.ts";
 import { renderLook, type RenderLook } from "../../../core/index.ts";
 import { hauptbahnhofRailSettle, hbfPlatformCovers, type RailSettle } from "../layout/berlin-hbf-tracks.ts";
 import { findHauptbahnhof, hauptbahnhofFrame, hauptbahnhofInTrackDeck, type HbfFrame } from "../layout/berlin-landmark-hauptbahnhof-frame.ts";
@@ -18,6 +18,9 @@ const KEYS = Array.from({ length: 16 }, (_, i) => 2 ** 30 + i);
 export const HBF_MODEL_DECK = { west: -231, east: 200, half: 37.5 } as const;
 /** The model's hall in station metres: half its width, and its north and south glass fronts with the doors before them. */
 const HBF_MODEL_HALL = { half: 27, north: -93, south: 70 } as const;
+
+/** The glass roof over the model's tracks, in metres. */
+const HBF_TRAIN_ROOF = { length: 321, half: 37 } as const;
 
 const frames = new WeakMap<CityMap, HbfFrame | null>();
 
@@ -40,6 +43,19 @@ export function stationPlatforms(map: CityMap): readonly MapCover[] {
   const mapped = map.cover.filter((c) => c.kind === "platform");
   return stationRails(map) ? [...mapped.filter((c) => !hbfReplacesPlatform(map, c)), ...hbfPlatformCovers(map)] : mapped;
 }
+
+/** After dark the lamps under the station model's train roof light the cars that stand or run there; `glow` is how far the night has come. */
+export function hbfLampLit(map: CityMap | undefined, cars: readonly TrafficInstance[], glow: number): readonly TrafficInstance[] {
+  const frame = glow > 0.5 && map && stationRails(map) ? stationFrame(map) : null;
+  return frame ? cars.map((car) => {
+    const [s, t] = frame.fromWorld(car.at[0]!, car.at[2]!);
+    return Math.abs(s * CITY_UNIT) < HBF_TRAIN_ROOF.length / 2 && Math.abs(t * CITY_UNIT - hbfCurvePoint(s * CITY_UNIT, 0)[1]) < HBF_TRAIN_ROOF.half ? { ...car, roomLight: 4 } : car;
+  }) : cars;
+}
+
+/** The map whose birds and boats show: none while the station model's lower platforms are open, which lie below the street. */
+export const hbfOpenAir = (map: CityMap | undefined, openId: string | undefined, floor: number | null | undefined): CityMap | undefined =>
+  map && openId === "hauptbahnhof" && floor === 0 && stationRails(map) ? undefined : map;
 
 /** The tile span keys of the platforms and tracks the station model replaces. */
 export const hbfReplacedKeys = (map: CityMap): readonly number[] => (stationFrame(map) ? KEYS : []);

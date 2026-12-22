@@ -28,6 +28,7 @@ import { waitingRiders } from "../layout/street-platform-crowd.ts";
 import { createPlatformFlows } from "./street-platform-flows.ts";
 import { stationPlatformWaiters } from "./street-platform-waiters.ts";
 import { hauptbahnhofCrowdPoses } from "./berlin-hbf-crowd.ts";
+import { hbfLampLit, hbfOpenAir } from "../three/berlin-hbf-platforms.ts";
 import { trafficInstances, type TrafficInstance, type TrafficPose, streetWeatherSurface, streetWeatherSurfaceInSteps, type CityMesh } from "../../../shared/three/index.ts";
 import { publicMode } from "../layout/street-transit-world.ts";
 import { drawScale, type StreetScene } from "../layout/street-scene.ts";
@@ -376,8 +377,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const transit = transitConsists(ancientStreetTraffic(combined, map), city.mapCity, map, renderTick, looks);
       const extraCount = interior.length + stationRiders.length;
       return {
-        items: trafficInstances(transit.rest, architecture, city.vehicleModels, roadVehicles, looks).concat(transit.cars, trains,
-          departureBoards.instances(map, renderTick, tickSec), cityStationScreens.instances(map, city.scenery ?? [], renderTick, layer, overlay?.id === "hauptbahnhof" ? floor : undefined), boatsAndBirds(map, renderTick * (layer.frame?.tickSeconds ?? 1), camera, prepared.robots),
+        items: trafficInstances(transit.rest, architecture, city.vehicleModels, roadVehicles, looks).concat(hbfLampLit(map, [...transit.cars, ...trains], layer.lighting.glow),
+          departureBoards.instances(map, renderTick, tickSec), cityStationScreens.instances(map, city.scenery ?? [], renderTick, layer, overlay?.id === "hauptbahnhof" ? floor : undefined), boatsAndBirds(hbfOpenAir(map, overlay?.id, floor), renderTick * (layer.frame?.tickSeconds ?? 1), camera, prepared.robots),
           applause.instances((props) => trafficInstances(props, architecture, city.vehicleModels, roadVehicles, looks), overlay, camera)),
         dots: prepared.dots, drawnWalkers: prepared.drawnWalkers + extraCount, drawnDots: prepared.drawnDots, drawnRobots: prepared.drawnRobots + extraCount,
       };

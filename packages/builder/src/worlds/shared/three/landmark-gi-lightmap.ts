@@ -244,11 +244,11 @@ ${ENV_ROUGH_GLSL}${STATION_FLOOR_GLSL}`,
   vec3 sunPatch = hbfCitySunPatch(vHbfLocalPos, seenNorm, uSunDir, uSunColor);`}
   vec3 diffOut = diffuseColor.rgb * (giIrr + sunPatch);
   vec3 specOut = vec3(0.0);
-  if (uFloorMirror > 0.5) {
+  if (uFloorMirror > 0.5 && vHbfLocalNorm.y > 0.5) {
     float joint = hbfSlabJointMask(vHbfLocalPos.xz);
     diffOut = diffuseColor.rgb * (giIrr * mix(vec3(0.85), vec3(0.25, 0.27, 0.30), clamp(uSkyGain / 0.54, 0.0, 1.0)) + sunPatch * 0.80) * joint;
-    specOut = hbfFloorGloss(vHbfLocalPos, uHbfEye, uSkyGain, uLampGain);
-  } else {
+    specOut = hbfFloorGloss(vHbfLocalPos, uHbfEye, uSkyGain);
+  } else if (uFloorMirror < 0.5) {  // The underside of a floor slab is a plain ceiling
     float ndv = clamp(abs(dot(normalize(vHbfLocalNorm), normalize(uHbfEye - vHbfLocalPos))), 0.0, 1.0);
     float specAmt = (1.0 - roughnessFactor) * (1.0 - roughnessFactor) * (0.04 + 0.34 * pow(1.0 - ndv, 4.0));
     specOut = hbfSampleEnvRough(uEnvHall, reflect(-normalize(uHbfEye - vHbfLocalPos), normalize(vHbfLocalNorm)), 0.032) * specAmt * mix(0.3, 1.0, uSkyGain);
@@ -268,7 +268,7 @@ ${ENV_ROUGH_GLSL}${STATION_FLOOR_GLSL}`,
       )
       .replace("#include <colorspace_fragment>", "gl_FragColor.rgb = hbfFilmicSrgb(gl_FragColor.rgb, 1.0);");
   };
-  mat.customProgramCacheKey = () => `hbf-gi-filmic-${kind}-v16`;
+  mat.customProgramCacheKey = () => `hbf-gi-filmic-${kind}-v17`;
 }
 
 // At night some offices behind the outer glass are lit, storey by storey.

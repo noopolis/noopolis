@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
-import type { TileSpan } from "../../../shared/three/index.ts";
+import { pinLook } from "../../../core/index.ts";
+import { cityMesh, type TileSpan, type TrafficInstance } from "../../../shared/three/index.ts";
 import { findHauptbahnhof, hauptbahnhofFrame } from "../layout/berlin-landmark-hauptbahnhof-frame.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { hbfCurvePoint } from "./berlin-hbf-boards.ts";
-import { HBF_MODEL_DECK, hbfReplacedKeys } from "./berlin-hbf-platforms.ts";
+import { HBF_MODEL_DECK, hbfLampLit, hbfOpenAir, hbfReplacedKeys } from "./berlin-hbf-platforms.ts";
 import { BackdropSink, GroundSink } from "./city-backdrop-sink.ts";
 import { DetailIndex } from "./city-detail-index.ts";
 import { drawDetailFurniture } from "./city-detail-furniture.ts";
@@ -84,5 +85,31 @@ describe("Berlin Hauptbahnhof mapped tracks and platforms under the station mode
       else if (left) kept++;
     }
     assert.ok(kept > 20, "the streets around keep theirs");
+  });
+
+  it("lights trains by the station's lamps after dark, under its roof and in the detailed look only", () => {
+    const car = (s: number): TrafficInstance => {
+      const [x, z] = frame.toWorld(s / CITY_UNIT, hbfCurvePoint(s, 0)[1] / CITY_UNIT);
+      return { id: "car " + s, mode: "train", model: "train", at: [x, GROUND_Y + 4, z], heading: 0, turn: [1, 0], scale: 1, step: 0, ink: [1, 1, 1], mesh: cityMesh() };
+    };
+    const cars = [car(0), car(140), car(190)], lit = (glow: number) => hbfLampLit(map, cars, glow).map((c) => c.roomLight ?? 0);
+    try {
+      pinLook("detailed");
+      assert.deepEqual(lit(1), [4, 4, 0]);
+      assert.deepEqual(lit(0), [0, 0, 0]);
+      pinLook("current");
+      assert.deepEqual(lit(1), [0, 0, 0]);
+    } finally { pinLook(null); }
+  });
+
+  it("keeps the street's birds out of the open lower platforms in the detailed look only", () => {
+    try {
+      pinLook("detailed");
+      assert.equal(hbfOpenAir(map, "hauptbahnhof", 0), undefined);
+      assert.equal(hbfOpenAir(map, "hauptbahnhof", 1), map);
+      assert.equal(hbfOpenAir(map, undefined, undefined), map);
+      pinLook("current");
+      assert.equal(hbfOpenAir(map, "hauptbahnhof", 0), map);
+    } finally { pinLook(null); }
   });
 });
