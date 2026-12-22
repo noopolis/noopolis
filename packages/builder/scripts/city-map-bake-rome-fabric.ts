@@ -57,6 +57,16 @@ function nearWays(ring: readonly P[], ways: readonly RawWay[], padUnits: number)
   return false;
 }
 
+/** Whether a way runs through a lot, sampled along the way every half unit. */
+function crossesPath(ring: readonly P[], ways: readonly RawWay[]): boolean {
+  return ways.some((w) => w.points.some((a, i) => {
+    const b = w.points[i + 1];
+    if (!b) return false;
+    const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2));
+    return Array.from({ length: steps + 1 }, (_, k): P => [a[0] + ((b[0] - a[0]) * k) / steps, a[1] + ((b[1] - a[1]) * k) / steps]).some((q) => pointInPolygon(q, ring));
+  }));
+}
+
 function inWater(ring: readonly P[], water: readonly P[][][]): boolean {
   const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length;
   const cz = ring.reduce((s, p) => s + p[1], 0) / ring.length;
@@ -82,6 +92,8 @@ export interface DistrictObstacles {
   households?: readonly HouseholdParcel[];
   /** Base monuments (by mapped name) the district replaces: they leave the obstacle lists. */
   replaces?: ReadonlySet<string>;
+  /** Also keeps lots off narrow paths that would pass between a lot's corners. */
+  narrowPaths?: boolean;
   /** The city outline this district may build in when it reaches past the earlier one. */
   outline?: readonly P[];
 }
@@ -112,6 +124,7 @@ export function buildUrbanFabric(
   let plazas = plazasOf(covers);
   let wayList: readonly RawWay[] = ways;
   let within = outline;
+  let paths: readonly RawWay[] = [];
   const out: RawBuilding[] = [];
   let stage = -1;
 
@@ -138,7 +151,7 @@ export function buildUrbanFabric(
     const outer = rings[0]!;
     if (!outer.every((pt) => pointInPolygon(pt, within))) return false;
     if (inWater(outer, water)) return false;
-    if (nearWays(outer, wayList, metres(wayPadM))) return false;
+    if (nearWays(outer, wayList, metres(wayPadM)) || crossesPath(outer, paths)) return false;
     if (hitsAny(rings, plazas, 0)) return false;
     if (hitsAny(rings, placed, metres(0.12))) return false;
     if (monumentPadM > 0) {
@@ -297,6 +310,7 @@ export function buildUrbanFabric(
     monumentBoxes.push(...districtMonuments);
     plazas = [...plazas, ...districtPlazas];
     wayList = [...wayList, ...district.ways];
+    paths = district.narrowPaths ? district.ways : [];
     placeHouseholds(district.households ?? []);
     placeWayRibbons(district.ways);
     placeZoneBlocks(district.zones);

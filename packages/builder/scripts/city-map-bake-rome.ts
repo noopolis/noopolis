@@ -128,7 +128,7 @@ const esquiline = {
   replaces: ESQUILINE_SUPERSEDED_MONUMENTS,
 };
 const esquilineB = {
-  monuments: esquilineBMonuments, covers: allCovers.filter((c) => c.esquilineB), ways: allWays.filter((w) => w.esquilineB), zones: ZONES_ESQUILINE_B, households: HOUSEHOLD_PARCELS_ESQUILINE_B, outline,
+  monuments: esquilineBMonuments, covers: allCovers.filter((c) => c.esquilineB), ways: allWays.filter((w) => w.esquilineB), zones: ZONES_ESQUILINE_B, households: HOUSEHOLD_PARCELS_ESQUILINE_B, outline, narrowPaths: true,
 };
 const fabricAll = buildUrbanFabric(proj, earlierOutline, monuments, covers, ways, water, [
   ...(hideAventine ? [] : [aventine]), ...(hideCaelian ? [] : [caelian]), ...(hideEsquiline ? [] : [esquiline]), ...(hideEsquilineB ? [] : [esquilineB]),
