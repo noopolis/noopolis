@@ -256,13 +256,17 @@ function resolveFlorenceLayout(map: CityMap) {
   return result;
 }
 
-/** Returns inspectable placement metadata for Firenze SMN Solari boards and Tramvia T1/T2 stops. */
+/** Returns inspectable placement metadata for Firenze SMN Solari boards, signs and Tramvia T1/T2 stops. */
 export function florenceStationPlacements(map: CityMap): ScreenPlacementRecord[] {
   const layout = resolveFlorenceLayout(map), M = FLORENCE_SOLARI_METRICS;
   return [
     ...layout.smnBoards.map((m): ScreenPlacementRecord => ({
       id: m.id, cityId: "florence", kind: "screen", at: m.at, heading: m.heading,
       widthMetres: M.widthM, heightMetres: M.heightM, textHeightMetres: M.rowTextHeightM, surface: "platform", postPoints: m.postPoints,
+    })),
+    ...layout.trackBoxes.map((tb): ScreenPlacementRecord => ({
+      id: tb.id, cityId: "florence", kind: "sign", at: tb.at, heading: tb.heading,
+      widthMetres: tb.kind === "exit" ? 1.24 : 0.54, heightMetres: tb.kind === "exit" ? 0.38 : 0.54, surface: "platform", postPoints: tb.postPoints,
     })),
     ...layout.tramBoards.map((t): ScreenPlacementRecord => ({
       id: t.id, cityId: "florence", kind: "screen", at: t.at, heading: t.heading,
