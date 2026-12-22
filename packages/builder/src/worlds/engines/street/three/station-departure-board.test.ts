@@ -1,14 +1,19 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
-import { berlinSociety } from "../../../../simulation/cities/index.ts";
+import {
+  amsterdamSociety, berlinSociety, buenosAiresAlmagroSociety,
+  newYorkSociety, parisSociety, tokyoSociety,
+} from "../../../../simulation/cities/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import {
   computePlatformDepartures, formatDepartureMinutes, resolveTransitCircuits,
   type LiveTransitVehicle, type PlatformDepartureSpec, type ServiceCircuit,
 } from "../layout/station-departures.ts";
 import {
-  BERLIN_SBAHN_BOARD_THEME, berlinFriedrichstrasseBoards,
-  buildDepartureBoardMesh, stationDepartureBoardInstances,
+  AMSTERDAM_NS_BOARD_THEME, BERLIN_SBAHN_BOARD_THEME, BUENOS_AIRES_SUBTE_BOARD_THEME,
+  NEW_YORK_MTA_BOARD_THEME, PARIS_RATP_BOARD_THEME, ROME_RFI_BOARD_THEME, TOKYO_JR_BOARD_THEME,
+  berlinFriedrichstrasseBoards, buildDepartureBoardMesh, cityDepartureBoards,
+  cityDepartureTheme, stationDepartureBoardInstances,
   type DepartureBoardMount,
 } from "./station-departure-board.ts";
 
@@ -187,5 +192,41 @@ describe("Live station departure boards", () => {
       maxWhite = Math.max(maxWhite, mesh.vertices[i + 3]!);
     }
     assert.ok(maxWhite > 2.0, `expected HDR-boosted bright daytime lettering, got max R=${maxWhite}`);
+  });
+
+  it("mounts city-styled live departure screens across Amsterdam, Tokyo, Paris, New York, Buenos Aires and defines Rome", () => {
+    const railCities = [
+      ["amsterdam", amsterdamSociety(), AMSTERDAM_NS_BOARD_THEME],
+      ["tokyo", tokyoSociety(), TOKYO_JR_BOARD_THEME],
+      ["paris", parisSociety(), PARIS_RATP_BOARD_THEME],
+      ["new-york", newYorkSociety(), NEW_YORK_MTA_BOARD_THEME],
+      ["buenos-aires-almagro", buenosAiresAlmagroSociety(), BUENOS_AIRES_SUBTE_BOARD_THEME],
+    ] as const;
+
+    for (const [cityId, society, expectedTheme] of railCities) {
+      assert.equal(cityDepartureTheme(cityId), expectedTheme);
+      const map = cityMap(cityId);
+      const mounts = cityDepartureBoards(cityId, map);
+      assert.ok(mounts.length >= 2, `${cityId} expected >= 2 live departure boards, got ${mounts.length}`);
+      const circuits = resolveTransitCircuits(society, 15);
+      assert.ok(circuits, `${cityId} missing resolved transit circuits`);
+      const firstMount = mounts[0]!;
+      const serviceId = firstMount.spec.services?.[0];
+      assert.ok(serviceId, `${cityId} mount missing service`);
+      const stopId = firstMount.spec.stopIds[0]!;
+      assert.ok(circuits[serviceId], `${cityId} circuit missing ${serviceId}`);
+      const live: LiveTransitVehicle[] = [
+        { id: `${serviceId}/1`, service: serviceId, nextStop: stopId, progress: 0.5, waiting: false },
+      ];
+      const instances = stationDepartureBoardInstances([firstMount], circuits, live, 120, 15);
+      assert.equal(instances.length, 1);
+      assert.ok((instances[0]!.mesh?.vertices.length ?? 0) > 120, `${cityId} board mesh missing lettering`);
+      assert.ok((instances[0]!.mesh?.radius ?? 0) > 0.7, `${cityId} board missing culling radius`);
+    }
+
+    // Rome in Builder is ancient Rome (no rail lines); verify its modern Trenitalia/RFI theme is ready and localized.
+    assert.equal(cityDepartureTheme("rome"), ROME_RFI_BOARD_THEME);
+    assert.equal(formatDepartureMinutes(120, false, "delayed", ROME_RFI_BOARD_THEME.labels), "ritardo");
+    assert.equal(formatDepartureMinutes(120, false, "cancelled", ROME_RFI_BOARD_THEME.labels), "cancellato");
   });
 });

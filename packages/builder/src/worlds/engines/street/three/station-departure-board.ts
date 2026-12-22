@@ -11,56 +11,38 @@ import type { CityMap } from "../layout/city-map-data.ts";
 import { VIADUCT_TRACK_Y, PLATFORM_OVER_TRACK } from "../layout/city-map-levels.ts";
 import {
   computePlatformDepartures, formatDepartureMinutes, resolveTransitCircuits,
-  type LiveTransitVehicle, type PlatformDepartureSpec, type ServiceCircuit, type StationDeparture,
+  type LiveTransitVehicle, type ServiceCircuit, type StationDeparture,
 } from "../layout/station-departures.ts";
-import { columns, isFriedrichstrasse, stationPoint, stationYaw } from "./berlin-friedrichstrasse.ts";
+import { isFriedrichstrasse, stationPoint, stationYaw } from "./berlin-friedrichstrasse.ts";
 import { EXIT_SIGN_US, SPINE_V, TWIN_POST_SIGN_US } from "./berlin-platform-furniture.ts";
 import { berlinPlatformPropInstances } from "./berlin-platform-props.ts";
-import { analyzePlatformHole, localHolePoint } from "./city-platform-openings.ts";
 import {
-  BERLIN_SBAHN_BOARD_THEME, boostSelfLitMesh, type DepartureBoardTheme,
+  berlinFriedrichstrasseBoards, cityDepartureBoards, type DepartureBoardMount,
+} from "./city-departure-boards.ts";
+import {
+  AMSTERDAM_NS_BOARD_THEME, BERLIN_SBAHN_BOARD_THEME, BUENOS_AIRES_SUBTE_BOARD_THEME,
+  CITY_DEPARTURE_THEMES, NEW_YORK_MTA_BOARD_THEME, PARIS_RATP_BOARD_THEME,
+  ROME_RFI_BOARD_THEME, TOKYO_JR_BOARD_THEME,
+  boostSelfLitMesh, cityDepartureTheme, type DepartureBoardTheme,
 } from "./station-departure-themes.ts";
 
-export { BERLIN_SBAHN_BOARD_THEME, boostSelfLitMesh, type DepartureBoardTheme };
-
-export interface DepartureBoardMount {
-  readonly id: string;
-  readonly spec: PlatformDepartureSpec;
-  /** World-space center of the board housing. */
-  readonly at: readonly [number, number, number];
-  /** Heading in radians: local +X runs along board width, local +Z faces the primary viewer. */
-  readonly heading: number;
-  readonly widthMetres: number;
-  readonly heightMetres: number;
-  readonly depthMetres: number;
-  readonly doubleSided?: boolean | undefined;
-  readonly maxEntries?: number | undefined;
-  readonly theme: DepartureBoardTheme;
-}
-
-const BERLIN_TERMINI: Readonly<Record<string, readonly [west: string, east: string]>> = {
-  "line-s3": ["Spandau", "Erkner"],
-  "line-s5": ["Westkreuz", "Strausberg Nord"],
-  "line-s7": ["Potsdam Hbf", "Ahrensfelde"],
-  "line-s9": ["Spandau", "Flughafen BER"],
+export {
+  AMSTERDAM_NS_BOARD_THEME, BERLIN_SBAHN_BOARD_THEME, BUENOS_AIRES_SUBTE_BOARD_THEME,
+  CITY_DEPARTURE_THEMES, NEW_YORK_MTA_BOARD_THEME, PARIS_RATP_BOARD_THEME,
+  ROME_RFI_BOARD_THEME, TOKYO_JR_BOARD_THEME,
+  berlinFriedrichstrasseBoards, boostSelfLitMesh, cityDepartureBoards, cityDepartureTheme,
+  type DepartureBoardMount, type DepartureBoardTheme,
 };
-
-function formatBerlinSbahn(serviceId: string, stopId: string): { readonly line: string; readonly destination: string } {
-  const line = serviceId.replace(/^line-/, "").toUpperCase();
-  const pair = BERLIN_TERMINI[serviceId];
-  const eastbound = stopId.endsWith("-r");
-  return { line, destination: pair ? pair[eastbound ? 1 : 0] : (eastbound ? "Ostbahnhof" : "Westkreuz") };
-}
 
 const INK = materialRgb("#808080");
 const boardMeshCache = new Map<string, CityMesh>();
-const MAX_BOARD_CACHE = 96;
+const MAX_BOARD_CACHE = 160;
 
 function readoutKey(mount: DepartureBoardMount, departures: readonly StationDeparture[]): string {
   const rows = departures.map((d) =>
     `${d.line}|${d.destination}|${d.status}|${formatDepartureMinutes(d.remainingSeconds, d.atPlatform, d.status, mount.theme.labels)}`,
   );
-  return `${mount.id}::${rows.join(";")}`;
+  return `${mount.id}::${mount.mountStyle ?? "suspended"}::${rows.join(";")}`;
 }
 
 /** Builds a cached 3D departure board CityMesh in local metres for one mount and live readout. */
@@ -74,9 +56,18 @@ export function buildDepartureBoardMesh(
 
   const { widthMetres: w, heightMetres: h, depthMetres: d, theme } = mount;
   const mesh = cityMesh();
-  // Outer metal housing box centered vertically around y = 0 plus twin slender ceiling hanger rods.
+  // Outer metal housing box centered vertically around y = 0.
   mesh.box(0, -h / 2, 0, w, h, d, theme.housing);
-  for (const hx of [-w * 0.34, w * 0.34]) mesh.box(hx, h / 2, 0, 0.028, 0.28, 0.028, theme.housing);
+  if (mount.mountStyle === "totem") {
+    // Twin anodized street-entrance totem legs anchored down to sidewalk level (-2.85 m).
+    for (const hx of [-w * 0.36, w * 0.36]) {
+      mesh.box(hx, -2.85, 0, 0.055, 2.85 - h / 2, 0.055, theme.housing);
+      mesh.box(hx, -2.85, 0, 0.14, 0.04, 0.14, "#24282d");
+    }
+  } else {
+    // Twin slender ceiling hanger rods for overhead platform screens.
+    for (const hx of [-w * 0.34, w * 0.34]) mesh.box(hx, h / 2, 0, 0.028, 0.28, 0.028, theme.housing);
+  }
   const sides = mount.doubleSided !== false ? ([1, -1] as const) : ([1] as const);
   const insetW = w - 0.06, insetH = h - 0.06;
 
@@ -85,7 +76,7 @@ export function buildDepartureBoardMesh(
     const textZ = dir * (d / 2 + 0.009);
     const reverse = dir < 0;
     const xPos = (localX: number) => dir * localX;
-    // Recessed DB-blue LED screen face.
+    // Recessed backlit LED/LCD screen face.
     mesh.face(
       [
         [xPos(-insetW / 2), -insetH / 2, faceZ],
@@ -95,7 +86,7 @@ export function buildDepartureBoardMesh(
       ],
       theme.face,
     );
-    // Subtle header rule and bottom platform section bar (A B C D).
+    // City-styled top accent bar and bottom section indicator bars.
     mesh.face(
       [
         [xPos(-insetW / 2), insetH / 2 - 0.04, faceZ + dir * 0.001],
@@ -122,7 +113,7 @@ export function buildDepartureBoardMesh(
 
     const rows = departures.length ? departures : [];
     if (!rows.length) {
-      drawSignLine(mesh, `${mount.spec.platformLabel}  S-Bahn`, {
+      drawSignLine(mesh, mount.spec.platformLabel, {
         x: 0, y: 0.01, z: textZ, height: Math.min(0.11, h * 0.24), width: insetW * 0.88,
         depth: 0, face: theme.emptyText, reverse,
       });
@@ -157,103 +148,12 @@ export function buildDepartureBoardMesh(
     });
   }
 
-  const radius = Math.hypot(w / 2, h / 2 + 0.3, d / 2) + 0.15;
+  const reachY = mount.mountStyle === "totem" ? 2.95 : h / 2 + 0.3;
+  const radius = Math.hypot(w / 2, reachY, d / 2) + 0.15;
   boostSelfLitMesh(finishTintedMesh(mesh, radius), theme.dayBoost ?? 2.25);
   if (boardMeshCache.size >= MAX_BOARD_CACHE) boardMeshCache.clear();
   boardMeshCache.set(key, mesh);
   return mesh;
-}
-
-/** Berlin Friedrichstraße live platform (Track 5 & Track 6) and stair-head departure board mounts. */
-export function berlinFriedrichstrasseBoards(map?: CityMap): DepartureBoardMount[] {
-  const heading = stationYaw + Math.PI / 2;
-  const sBahnServices = ["line-s3", "line-s5", "line-s7", "line-s9"] as const;
-  const mounts: DepartureBoardMount[] = [];
-
-  // Suspended Track 5 (westbound) and Track 6 (eastbound) boards directly beneath both clocks.
-  for (const u of [-12, 37] as const) {
-    const [north, divider] = columns(u);
-    const centre = (north + divider) / 2;
-    mounts.push(
-      {
-        id: `berlin-friedrichstrasse-gl5-${u}`,
-        spec: {
-          stationId: "berlin-friedrichstrasse",
-          platformLabel: "Gl. 5",
-          stopIds: ["friedrichstrasse"],
-          services: sBahnServices,
-          formatService: formatBerlinSbahn,
-        },
-        at: stationPoint(u, centre + 0.62, 4.46),
-        heading,
-        widthMetres: 1.18,
-        heightMetres: 0.46,
-        depthMetres: 0.18,
-        doubleSided: true,
-        maxEntries: 2,
-        theme: BERLIN_SBAHN_BOARD_THEME,
-      },
-      {
-        id: `berlin-friedrichstrasse-gl6-${u}`,
-        spec: {
-          stationId: "berlin-friedrichstrasse",
-          platformLabel: "Gl. 6",
-          stopIds: ["friedrichstrasse-r"],
-          services: sBahnServices,
-          formatService: formatBerlinSbahn,
-        },
-        at: stationPoint(u, centre - 0.62, 4.46),
-        heading,
-        widthMetres: 1.18,
-        heightMetres: 0.46,
-        depthMetres: 0.18,
-        doubleSided: true,
-        maxEntries: 2,
-        theme: BERLIN_SBAHN_BOARD_THEME,
-      },
-    );
-  }
-
-  // Stair-head live departure screens facing commuters ascending from the concourse.
-  if (map) {
-    const cover = map.cover.find((c) => isFriedrichstrasse(map.city, c));
-    const platY = VIADUCT_TRACK_Y + PLATFORM_OVER_TRACK;
-    if (cover) {
-      let stairIdx = 0;
-      for (const ring of cover.rings.slice(1)) {
-        const frame = analyzePlatformHole(ring);
-        if (!frame || frame.kind !== "stair" || frame.length < 3) continue;
-        // Mount high above the closed end of the stairwell, clear of headroom (2.78 m above deck) and sightlines.
-        const uPos = -frame.entrySign * (frame.length / 2 + 0.02);
-        const [x, y, z] = localHolePoint(frame, uPos, 0, platY + 2.86 / CITY_UNIT);
-        mounts.push({
-          id: `berlin-friedrichstrasse-stair-${stairIdx++}`,
-          spec: {
-            stationId: "berlin-friedrichstrasse",
-            platformLabel: "Gl. 5/6",
-            stopIds: ["friedrichstrasse-r", "friedrichstrasse"],
-            services: sBahnServices,
-            formatService: formatBerlinSbahn,
-          },
-          at: [x, y, z],
-          heading: Math.atan2(frame.n[1], frame.n[0]),
-          widthMetres: 1.48,
-          heightMetres: 0.40,
-          depthMetres: 0.16,
-          doubleSided: true,
-          maxEntries: 2,
-          theme: BERLIN_SBAHN_BOARD_THEME,
-        });
-      }
-    }
-  }
-  return mounts;
-}
-
-/** Returns the city's configured live departure board mounts (Berlin first, extensible to every city). */
-export function cityDepartureBoards(cityId: string | undefined, map?: CityMap): DepartureBoardMount[] {
-  if (cityId === "berlin") return berlinFriedrichstrasseBoards(map);
-  return [];
 }
 
 let stationNameSignMesh: CityMesh | undefined;
