@@ -194,12 +194,12 @@ describe("city-photo-facades", () => {
     surfaces.dispose();
   });
 
-  it("emits zero built detail vertices within 0.6 m in front of all 90 restored Amsterdam fronts", () => {
+  it("emits zero built detail vertices within 0.6 m in front of all 89 restored Amsterdam fronts", () => {
     const map = cityMap("amsterdam");
     const facadeDir = path.resolve(import.meta.dirname, "../../../../../../registry/cities/amsterdam/facades");
     const manifest = JSON.parse(readFileSync(path.join(facadeDir, "manifest.json"), "utf8")) as PhotoFacadesManifest;
-    assert.equal(manifest.edges.length, 90, "expected 90 restored Amsterdam edges");
-    assert.deepEqual(manifest.edges.filter((e) => e.b === 10635 || e.b === 8446), [], "the city photo of these two houses shows a bridge: they keep their built front");
+    assert.equal(manifest.edges.length, 89, "expected 89 restored Amsterdam edges");
+    assert.deepEqual(manifest.edges.filter((e) => e.b === 7969 || e.b === 10635 || e.b === 8446), [], "the city photo of these three houses shows a bridge or half a front: they keep their built front");
     setPhotoFacadesManifest("amsterdam", manifest);
 
     const bd = cityBackdrop(map, new Set());
@@ -242,7 +242,7 @@ describe("city-photo-facades", () => {
         }
       }
     }
-    assert.equal(builtDetailHits, 0, "expected 0 built detail vertices within 0.6 m in front of all 90 restored fronts");
+    assert.equal(builtDetailHits, 0, "expected 0 built detail vertices within 0.6 m in front of all 89 restored fronts");
   });
 
   it("lays every stepped front on one plane, so no cheek, box, sill or slab stands before a photo", () => {
@@ -289,7 +289,7 @@ describe("city-photo-facades", () => {
     }
   });
 
-  it("masks flush window panes strictly to dark glass so day wall, shutter and frame pixels have 0 diff across all 349 windows", () => {
+  it("masks flush window panes strictly to dark glass so day wall, shutter and frame pixels have 0 diff across all 348 windows", () => {
     assert.ok(photoFacadeFragmentShader.includes("if(isRecessed<0.5 && (tex.a>0.84 || tex.a<0.68)) discard;"), "flush Mode 3 must discard non-glass pixels");
     assert.ok(photoFacadeFragmentShader.includes("if(isRecessed<0.5 && nightGlow<=0.) discard;"), "by day the photo's own glass shows");
     const map = cityMap("amsterdam");
@@ -299,9 +299,9 @@ describe("city-photo-facades", () => {
     for (const edge of manifest.edges) {
       for (const w of edge.wins) if ((w[4] & 1) === 0) windowCount++;
     }
-    assert.equal(windowCount, 349, "expected 349 non-door windows across restored fronts");
+    assert.equal(windowCount, 348, "expected 348 non-door windows across restored fronts");
 
-    // When ffmpeg is available, decode every restored desktop WebP atlas and verify 0 non-glass pixels inside all 349 windows carry glass-mask alpha (A in [174..214]).
+    // When ffmpeg is available, decode every restored desktop WebP atlas and verify 0 non-glass pixels inside all 348 windows carry glass-mask alpha (A in [174..214]).
     let hasFfmpeg = true;
     try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); } catch { hasFfmpeg = false; }
     if (!hasFfmpeg) return;
