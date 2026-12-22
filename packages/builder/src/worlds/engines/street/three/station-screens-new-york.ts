@@ -118,16 +118,18 @@ export function buildNewYorkEntranceLintelMesh(stationName: string, routeCodes: 
     bevelBox(mesh, px, -2.55, 0, 0.14, 0.10, 0.14, 0.015, "#142e22");
     bevelBox(mesh, px, 0.34, 0, 0.24, 0.24, 0.24, 0.085, selfLit(MTA_GLOBE_GREEN));
   }
+  // Matte black porcelain enamel overhead lintel box with crisp white top rule and red Exit badge.
   bevelBox(mesh, 0, -h / 2, 0, w, h, d, 0.010, "#111316");
   addBirdSpikes(mesh, -w / 2 + 0.06, w / 2 - 0.06, h / 2, 14);
   for (const dir of [1, -1] as const) {
     const fz = dir * (d / 2 + 0.002), tz = dir * (d / 2 + 0.007), rev = dir < 0, xPos = (lx: number) => dir * lx;
     drawFaceRect(mesh, -w / 2 + 0.02, w / 2 - 0.02, h / 2 - 0.045, h / 2 - 0.032, fz, selfLit("#eef2f6"), dir);
-    drawSignLine(mesh, stationName, { x: xPos(-0.18), y: -0.045, z: tz, height: 0.118, width: 1.18, depth: 0, face: selfLit("#f5f7fa"), reverse: rev });
+    drawSignLine(mesh, "Exit", { x: xPos(-w / 2 + 0.16), y: -0.045, z: tz, height: 0.095, width: 0.24, depth: 0, face: selfLit("#e84638"), reverse: rev });
+    drawSignLine(mesh, stationName, { x: xPos(-0.08), y: -0.045, z: tz, height: 0.112, width: 1.02, depth: 0, face: selfLit("#f5f7fa"), reverse: rev });
     routeCodes.slice(0, 4).forEach((code, idx) => {
-      const style = routeStyleForLine(code), bx = 0.48 + idx * 0.135;
-      drawFaceDisc(mesh, bx, -0.015, fz + dir * 0.002, 0.056, 16, selfLit(style.bg), dir);
-      drawSignLine(mesh, style.code, { x: xPos(bx), y: -0.048, z: tz, height: 0.068, width: 0.064, depth: 0, face: style.ink === "#ffffff" ? selfLit("#ffffff") : style.ink, reverse: rev });
+      const style = routeStyleForLine(code), bx = 0.50 + idx * 0.130;
+      drawFaceDisc(mesh, bx, -0.015, fz + dir * 0.002, 0.054, 16, selfLit(style.bg), dir);
+      drawSignLine(mesh, style.code, { x: xPos(bx), y: -0.048, z: tz, height: 0.064, width: 0.060, depth: 0, face: style.ink === "#ffffff" ? selfLit("#ffffff") : style.ink, reverse: rev });
     });
   }
   const built = calibrateBoardMesh(mesh, 2.95, 1.42, 1.04);

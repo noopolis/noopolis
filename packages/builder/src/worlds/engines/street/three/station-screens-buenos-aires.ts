@@ -166,11 +166,17 @@ export function buildBuenosAiresBocaTotemMesh(stationName: string): CityMesh {
       depth: 0, face: selfLit("#ffffff"), reverse: rev,
     });
     drawSignLine(mesh, "Subte", {
-      x: xPos(0.14), y: 0.015, z: tz, height: 0.075, width: 0.85,
+      x: xPos(-0.02), y: 0.015, z: tz, height: 0.072, width: 0.65,
       depth: 0, face: selfLit("#b6e6f5"), reverse: rev,
     });
     drawSignLine(mesh, stationName, {
-      x: xPos(0.14), y: -0.135, z: tz, height: 0.125, width: 0.96,
+      x: xPos(-0.02), y: -0.135, z: tz, height: 0.118, width: 0.78,
+      depth: 0, face: selfLit("#ffffff"), reverse: rev,
+    });
+    // Authentic green Subte "Salida" exit badge on right side of boca lintel.
+    drawFaceRect(mesh, w / 2 - 0.30, w / 2 - 0.02, -h / 2 + 0.03, h / 2 - 0.085, fz + dir * 0.002, selfLit(SUBTE_SALIDA_GREEN), dir);
+    drawSignLine(mesh, "Salida", {
+      x: xPos(w / 2 - 0.16), y: -0.070, z: tz, height: 0.072, width: 0.24,
       depth: 0, face: selfLit("#ffffff"), reverse: rev,
     });
   }

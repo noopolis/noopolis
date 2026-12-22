@@ -6,6 +6,7 @@ import {
   newYorkSociety, parisSociety, tokyoSociety,
 } from "../../../../simulation/cities/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
+import { passingTrains } from "../layout/city-map-trains.ts";
 import {
   computePlatformDepartures, resolveTransitCircuits, type LiveTransitVehicle, type StationDeparture,
 } from "../layout/station-departures.ts";
@@ -13,7 +14,7 @@ import {
   AMSTERDAM_CTA_METRICS, amsterdamScreenCacheStats, buildAmsterdamNsCtaMesh,
 } from "./station-screens-amsterdam.ts";
 import {
-  BUENOS_AIRES_SUBTE_METRICS, buildBuenosAiresSubteLedMesh,
+  BUENOS_AIRES_SUBTE_METRICS, buildBuenosAiresBocaTotemMesh, buildBuenosAiresSubteLedMesh,
 } from "./station-screens-buenos-aires.ts";
 import {
   cityStationScreenInstances, cityStationScreenPlacements, simulationSecondsOfDay,
@@ -23,10 +24,10 @@ import {
 } from "./station-screens-florence.ts";
 import { nearestRailGapMetres, simClockParts } from "./station-screens-kit.ts";
 import {
-  NEW_YORK_PACIS_METRICS, buildNewYorkPacisMesh,
+  NEW_YORK_PACIS_METRICS, buildNewYorkEntranceLintelMesh, buildNewYorkPacisMesh,
 } from "./station-screens-new-york.ts";
 import {
-  PARIS_SIEL_METRICS, buildParisSielMesh,
+  PARIS_SIEL_METRICS, buildParisSielMesh, parisPlatformMountsForTest,
 } from "./station-screens-paris.ts";
 import {
   TOKYO_ATOS_METRICS, buildTokyoAtosMesh, buildTokyoClockMesh,
@@ -219,9 +220,69 @@ describe("City-authentic station screens, clocks and signs", () => {
       destFwd: "Shinagawa", destRev: "Ueno", leftStation: "Yurakucho", rightStation: "Kanda",
     }, [dep], sec1).vertices.length > 200);
     const smnDep = computeSmnSceneryDeparture([], 0, 120, 5);
+    assert.equal(smnDep, undefined, "SMN screens must never invent synthetic times when no scenery train runs");
     assert.notEqual(
       buildFlorenceSolariMesh("11", smnDep, sec1),
       buildFlorenceSolariMesh("11", smnDep, sec3),
     );
+    assert.ok(buildNewYorkEntranceLintelMesh("Times Sq - 42 St", ["1", "N", "Q", "7"]).vertices.length > 200);
+    assert.ok(buildBuenosAiresBocaTotemMesh("Castro Barros").vertices.length > 200);
+  });
+
+  it("reaches 0 min at arrival on every city terminus and Firenze SMN scenery track with zero synthetic fallback", () => {
+    const parisCircuits = resolveTransitCircuits(parisSociety(), 15);
+    const parisMounts = parisPlatformMountsForTest(cityMap("paris"));
+    assert.ok(parisMounts.length >= 8, "Paris should mount SIEL boards on viaduct platforms");
+    for (const mount of parisMounts) {
+      const svc = mount.spec.services?.[0] ?? "";
+      const circuit = parisCircuits?.[svc];
+      assert.ok(circuit, `Paris mount ${mount.id} missing circuit ${svc}`);
+      const stopId = mount.spec.stopIds[0]!;
+      assert.ok(
+        circuit.stops.some((s) => s.id === stopId),
+        `Paris mount ${mount.id} stopId ${stopId} must exist in ${svc} circuit (no phantom -r at terminus)`,
+      );
+      const arrived = computePlatformDepartures(
+        mount.spec, parisCircuits, [{ id: `${svc}/1`, service: svc, stop: stopId, progress: 0 }], 100, 15, 2,
+      );
+      assert.equal(arrived[0]?.minutes, 0, `Paris mount ${mount.id} must reach 0 min at arrival/layover`);
+      assert.equal(arrived[0]?.atPlatform, true);
+    }
+
+    const terminusChecks = [
+      { id: "amsterdam", soc: amsterdamSociety(), svc: "line-ic-direct", stop: "centraal-station" },
+      { id: "paris-m5", soc: parisSociety(), svc: "line-m5", stop: "gare-d-austerlitz" },
+      { id: "paris-m6", soc: parisSociety(), svc: "line-m6", stop: "dupleix" },
+      { id: "tokyo-jc", soc: tokyoSociety(), svc: "line-jr-jc", stop: "tokyo" },
+      { id: "nyc-7", soc: newYorkSociety(), svc: "line-mta-7", stop: "times-square-42nd-street" },
+      { id: "ba-loria", soc: buenosAiresAlmagroSociety(), svc: "line-subte-a", stop: "loria" },
+      { id: "ba-rio", soc: buenosAiresAlmagroSociety(), svc: "line-subte-a", stop: "rio-de-janeiro" },
+      { id: "florence-t1", soc: florenceSociety(), svc: "line-t1", stop: "alamanni-stazione-santa-maria-novella" },
+    ] as const;
+
+    for (const t of terminusChecks) {
+      const circuits = resolveTransitCircuits(t.soc, 15);
+      const spec = { stationId: t.id, platformLabel: t.id, stopIds: [t.stop, `${t.stop}-r`], services: [t.svc] };
+      const approach = computePlatformDepartures(
+        spec, circuits, [{ id: `${t.svc}/1`, service: t.svc, nextStop: t.stop, progress: 0.4 }], 100, 15, 2,
+      );
+      assert.ok((approach[0]?.minutes ?? 0) >= 1, `${t.id} terminus must count down while approaching`);
+      const layover = computePlatformDepartures(
+        spec, circuits, [{ id: `${t.svc}/1`, service: t.svc, stop: t.stop, progress: 0 }], 120, 15, 2,
+      );
+      assert.equal(layover[0]?.minutes, 0, `${t.id} terminus must reach 0 min during terminus layover`);
+      assert.equal(layover[0]?.atPlatform, true);
+    }
+
+    const scenery = passingTrains(cityMap("florence"));
+    assert.ok(scenery.length >= 1, "Firenze SMN must have live passing scenery trains");
+    let sawPos = false, sawZero = false;
+    for (let tick = 0; tick < 400; tick++) {
+      const dep = computeSmnSceneryDeparture(scenery, 0, tick, 5);
+      if (!dep) continue;
+      if (dep.minutes > 0) sawPos = true;
+      if (dep.minutes === 0 && dep.atPlatform) sawZero = true;
+    }
+    assert.ok(sawPos && sawZero, "Firenze SMN Solari board must count down and reach 0 min when train arrives");
   });
 });

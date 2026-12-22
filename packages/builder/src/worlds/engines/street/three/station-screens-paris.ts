@@ -219,7 +219,11 @@ function resolveParisLayout(map: CityMap) {
         const midT = (lo[1] + hi[1]) / 2, span = hi[0] - lo[0];
         const along = Math.atan2(u[1], u[0]), across = along + Math.PI / 2;
         const platY = elev.platformYAt(c) ?? (elev.trackYAt(stop.at[0], stop.at[1]) + PLATFORM_OVER_TRACK);
-        const dirIdx = sideIdx % 2, stopId = dirIdx === 0 ? stop.id : `${stop.id}-r`, dirLabel = meta.termini[dirIdx]!;
+        const dirIdx = sideIdx % 2;
+        const activeStops = line.stops.filter((s) => !s.edge);
+        const isTerminus = stop === activeStops[0] || stop === activeStops[activeStops.length - 1];
+        const stopId = isTerminus || dirIdx === 0 ? stop.id : `${stop.id}-r`;
+        const dirLabel = meta.termini[dirIdx]!;
         const ptAt = (f: number): readonly [number, number] => [u[0] * (lo[0] + span * f) + v[0] * midT, u[1] * (lo[0] + span * f) + v[1] * midT];
 
         for (const [k, f] of [0.30, 0.70].entries()) {
@@ -264,6 +268,11 @@ export function parisStationPlacements(map: CityMap): ScreenPlacementRecord[] {
       surface: "platform", postPoints: s.postPoints,
     })),
   ];
+}
+
+/** Exposes resolved Paris platform mounts for live terminus countdown verification. */
+export function parisPlatformMountsForTest(map: CityMap) {
+  return resolveParisLayout(map).siels.map((m) => ({ id: m.id, spec: m.spec }));
 }
 
 /** Builds all live TrafficInstance meshes for Paris Metro elevated viaduct stations. */
