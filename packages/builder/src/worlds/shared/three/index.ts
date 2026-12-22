@@ -14,6 +14,8 @@ export { flockModel } from "./flock-model.ts";
 export { bodyModels, preloadBodyModels } from "./body-models.ts";
 export { readGlb } from "./body-glb.ts";
 export { crowdBody, crowdFigure, crowdLook, headBasket, type CrowdAct, type CrowdLook } from "./crowd-bodies.ts";
+export { lookModel, type LookModel } from "./body-look-models.ts";
+export { paletteOf } from "./look-kit.ts";
 export { personOf } from "./look-person-traits.ts";
 export { dogBreeds, dogCoat, dogLegs } from "./look-pets.ts";
 export * from "./interior-kit-files.ts";

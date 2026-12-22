@@ -5,6 +5,8 @@
 import type { CitySolids } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { AMPHITHEATRE_STAIRS, amphitheatreFrame, isCityWallBay, mToU, type AmphitheatreFrame } from "./pompeii-amphitheatre-plan.ts";
+import { amphora, basket, cushion, heap, jug, loaf } from "./pompeii-amphitheatre-goods.ts";
+import { CITY_UNIT as M } from "./city-map-format.ts";
 import { NORTH_LINE, SOUTH_LINE, STAIR_STREETS } from "./pompeii-amphitheatre-ways-in.ts";
 import { streetLevel } from "./pompeii-street-level.ts";
 import { dressedId, hash01, type MovingPerson } from "./pompeii-venue-crowd.ts";
@@ -21,14 +23,14 @@ export const STANDS: readonly Stand[] = [
 ];
 /** Carts at rest with their animal, and which way it looks. */
 export const CARTS: readonly { readonly uv: UV; readonly faces: number }[] = [
-  { uv: [-69, 38], faces: 1.3 }, { uv: [-65.5, 43.6], faces: 1.45 }, { uv: [54, 67.4], faces: Math.PI }, { uv: [-62, 58], faces: 1.57 },
+  { uv: [-69, 38], faces: 1.3 }, { uv: [-65.5, 43.6], faces: 1.45 }, { uv: [54, 67.4], faces: Math.PI }, { uv: [-67, 55.8], faces: 1.57 },
 ];
 /** Soldiers by the ways in, looking outward. */
 export const GUARDS: readonly { readonly uv: UV; readonly faces: number }[] = [
   { uv: [-75.6, 4.8], faces: Math.PI }, { uv: [-75.6, -4], faces: Math.PI }, { uv: [47.2, 46.6], faces: 1.6 }, { uv: [-40.8, 56.2], faces: 1.6 }, { uv: [21, 58], faces: 1.6 },
 ];
-/** Minutes of the day the stands are up, and how long they and their people take to come into view. */
-export const OUTSIDE_HOURS = { from: 785, to: 1085, fade: 2 } as const;
+/** Minutes of the day the stands are up, and how long they and their people take to come into view: a blink. */
+export const OUTSIDE_HOURS = { from: 785, to: 1085, fade: 0.005 } as const;
 export const outsideShown = (minute: number): number => Math.max(0, Math.min(1, (minute - OUTSIDE_HOURS.from) / OUTSIDE_HOURS.fade, (OUTSIDE_HOURS.to - minute) / OUTSIDE_HOURS.fade));
 
 /** A place outside on what is drawn there, and the world heading of a direction in the building's frame. */
@@ -50,7 +52,7 @@ export function outsidePeople(map: CityMap, b: MapBuilding, minute: number, emit
     put(cast(`amphitheatre.stand.${i}`, "seller"), from(-0.85, 0.2), faces, "talking");
     for (const k of [0, 1, 2]) {
       const time = minute / SPELL_MIN + hash01(`${i}.${k}`), spell = Math.floor(time), into = (time - spell) * SPELL_MIN;
-      if (hash01(`stand.${i}.${k}.${spell}`) < 0.55) put(cast(`amphitheatre.buyer.${i}.${k}.${spell % 3}`, "buyer"), from(1.05 + 0.2 * hash01(`${k}.${spell}`), (k - 1) * 0.8), faces + Math.PI + (k - 1) * 0.35, k === 1 ? "talking" : "browsing", Math.min(into, SPELL_MIN - into) * 2.5);
+      if (hash01(`stand.${i}.${k}.${spell}`) < 0.55) put(cast(`amphitheatre.buyer.${i}.${k}.${spell % 3}`, "buyer"), from(1.05 + 0.2 * hash01(`${k}.${spell}`), (k - 1) * 0.8), faces + Math.PI + (k - 1) * 0.35, k === 1 ? "talking" : "browsing", Math.min(into, SPELL_MIN - into) / OUTSIDE_HOURS.fade);
     }
   });
   GUARDS.forEach(({ uv, faces }, i) => { put(cast(`amphitheatre.guard.${i}`, "guard"), uv, faces + 0.3 * Math.sin(minute * 0.4 + i), "scanning"); });
@@ -66,11 +68,6 @@ function cast(base: string, role: keyof typeof DRESS): string {
 /** One stand round its own middle, facing +x: a board on trestles under a cloth on four poles, with its goods. */
 export function drawStand(m: CitySolids, goods: Stand["goods"], cloth: string): void {
   const box = (x: number, y: number, z: number, w: number, h: number, d: number, paint: string): void => { m.box(mToU(x), mToU(y), mToU(z), mToU(w), mToU(h), mToU(d), paint); };
-  const drum = (x: number, y: number, z: number, r: number, h: number, paint: string): void => {
-    const rim = (up: number, k: number): Point3 => [mToU(x + r * Math.cos((k * Math.PI) / 3)), mToU(y + up), mToU(z + r * Math.sin((k * Math.PI) / 3))];
-    for (let k = 0; k < 6; k++) m.face([rim(0, k), rim(0, k + 1), rim(h, k + 1), rim(h, k)], paint, 0.8 + 0.04 * k);
-    m.face([0, 1, 2, 3, 4, 5].map((k) => rim(h, k)), paint);
-  };
   for (const x of [-0.32, 0.32]) for (const z of [-0.95, 0, 0.95]) box(x, -0.1, z, 0.07, 0.9, 0.07, "#5b412b");
   box(0, 0.78, 0, 0.86, 0.06, 2.2, "#8a6a47");
   for (const [x, top] of [[-0.95, 2.35], [0.95, 2.05]] as const) for (const z of [-1.2, 1.2]) box(x, -0.1, z, 0.06, top + 0.1, 0.06, "#6d4d32");
@@ -78,18 +75,22 @@ export function drawStand(m: CitySolids, goods: Stand["goods"], cloth: string): 
   const at = (x: number, z: number): Point3 => [mToU(x), mToU(2.2 - x * 0.158 - 0.16 * Math.cos((z / 1.25) * Math.PI / 2) * Math.cos((x / 1.05) * Math.PI / 2)), mToU(z)], xs = [-1.05, -0.35, 0.35, 1.05], zs = [-1.25, -0.42, 0.42, 1.25];
   for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) m.face([at(xs[i]!, zs[k]!), at(xs[i + 1]!, zs[k]!), at(xs[i + 1]!, zs[k + 1]!), at(xs[i]!, zs[k + 1]!)], cloth, 0.95 + 0.05 * (k % 2));
   for (let k = 0; k < 3; k++) { const [p, q] = [at(1.05, zs[k]!), at(1.05, zs[k + 1]!)], drop = mToU(0.2 + 0.05 * (k % 2)); m.face([p, q, [q[0], q[1] - drop, q[2]], [p[0], p[1] - drop, p[2]]], cloth, 0.86); }
-  const y = 0.84;
-  if (goods === "bread") for (let i = 0; i < 9; i++) drum(-0.24 + (i % 3) * 0.24, y, -0.8 + Math.floor(i / 3) * 0.8 + (i % 3) * 0.06, 0.11, 0.07, i % 2 ? "#b07c42" : "#9c6a36");
-  else if (goods === "wine") for (let i = 0; i < 5; i++) {
-    const z = -0.85 + i * 0.42;
-    drum(0.1, y, z, 0.09, 0.24, "#b56b45");
-    drum(0.1, y + 0.24, z, 0.04, 0.1, "#a55f3c");
-    if (i % 2 === 0) drum(-0.62, 0, z + 0.1, 0.15, 0.72, "#a8683f");
+  const y = 0.84, shelf = { m, unit: 1 / M };
+  if (goods === "bread") {
+    for (let i = 0; i < 12; i++) loaf(shelf, -0.27 + (i % 3) * 0.26, y, -0.86 + Math.floor(i / 3) * 0.26 + (i % 3) * 0.03, i);
+    basket(shelf, 0.02, y, 0.62, 0.27, 0.2);
+    for (let i = 0; i < 6; i++) loaf(shelf, 0.02 + (i < 5 ? 0.13 * Math.cos(i * 1.26) : 0), y + (i < 5 ? 0.17 : 0.24), 0.62 + (i < 5 ? 0.13 * Math.sin(i * 1.26) : 0), i);
+  } else if (goods === "wine") {
+    for (let i = 0; i < 7; i++) jug(shelf, i % 2 ? 0.16 : -0.14, y, -0.9 + i * 0.29, i);
+    // The amphorae stand on their spikes in a rail beside the board, for they do not stand alone.
+    for (let i = 0; i < 3; i++) amphora(shelf, 0.72, 0, -0.62 + i * 0.42, i);
+    for (const h of [0.34, 0.6]) box(0.72, h, -0.2, 0.05, 0.05, 1.5, "#6d4d32");
+    for (const z of [-0.95, 0.55]) box(0.72, -0.1, z, 0.06, 0.76, 0.06, "#6d4d32");
   } else if (goods === "fruit") for (let i = 0; i < 6; i++) {
-    const x = i % 2 ? 0.2 : -0.2, z = -0.75 + Math.floor(i / 2) * 0.72;
-    drum(x, y, z, 0.17, 0.1, "#8d6b3f");
-    drum(x, y + 0.1, z, 0.13, 0.05, ["#8c2f3c", "#7d8f3a", "#c98a3a"][i % 3]!);
-  } else for (let i = 0; i < 8; i++) box(-0.2 + (i % 2) * 0.4, y + (i >> 2) * 0.1, -0.6 + ((i >> 1) % 2) * 1.0, 0.36, 0.1, 0.42, ["#8e3b32", "#c7b48d", "#5f6f4c", "#b88a45"][i % 4]!);
+    const x = i % 2 ? 0.2 : -0.21, z = -0.78 + Math.floor(i / 2) * 0.72 + (i % 2) * 0.1;
+    basket(shelf, x, y, z, 0.19, 0.14);
+    heap(shelf, x, y + 0.13, z, 0.19, i + (i >> 1));
+  } else for (let i = 0; i < 9; i++) cushion(shelf, -0.2 + (i % 2) * 0.42, y + Math.floor(i / 6) * 0.12, -0.72 + (Math.floor(i / 2) % 3) * 0.66, 0.4, 0.13, ["#8e3b32", "#c7b48d", "#5f6f4c", "#b88a45"][i % 4]!);
 }
 
 /** Everything that keeps people outside to their way: nothing is put within this of a line they walk, metres. */
