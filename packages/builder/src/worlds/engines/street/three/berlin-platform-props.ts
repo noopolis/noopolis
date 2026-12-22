@@ -2,6 +2,7 @@
 // TrafficInstance meshes (zero tile flat vertices): curved slatted DB benches,
 // hooded 4-compartment recycling bins, and beveled brushed-aluminum timetable vitrines.
 import type { Point } from "../../../shared/layout/index.ts";
+type Vec3 = readonly [number, number, number];
 import {
   cityMesh, finishTintedMesh, materialRgb, selfLit,
   type CityMesh, type Material, type TrafficInstance,
@@ -55,7 +56,7 @@ function bevelBox(
 // Cylindrical tube segment between two 3D points with smooth radial facet shading.
 function tube(
   mesh: CityMesh,
-  a: Point, b: Point,
+  a: Vec3, b: Vec3,
   radius: number,
   sides: number,
   color: Material,
@@ -65,7 +66,7 @@ function tube(
   if (len < 1e-4) return;
   const ux = dx / len, uy = dy / len, uz = dz / len;
   // Build an orthonormal basis (e1, e2) perpendicular to axis u.
-  const ref: Point = Math.abs(uy) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  const ref: Vec3 = Math.abs(uy) < 0.9 ? [0, 1, 0] : [1, 0, 0];
   let e1x = uy * ref[2] - uz * ref[1];
   let e1y = uz * ref[0] - ux * ref[2];
   let e1z = ux * ref[1] - uy * ref[0];
@@ -92,7 +93,7 @@ function tube(
   mesh.face(r1, color, 0.96);
 }
 
-function tubeChain(mesh: CityMesh, pts: readonly Point[], radius: number, sides: number, color: Material): void {
+function tubeChain(mesh: CityMesh, pts: readonly Vec3[], radius: number, sides: number, color: Material): void {
   for (let i = 0; i + 1 < pts.length; i++) tube(mesh, pts[i]!, pts[i + 1]!, radius, sides, color);
 }
 

@@ -227,7 +227,7 @@ function surfaceRailBoards(
         for (const sid of [stop.id, `${stop.id}-r`]) if (!stopIds.includes(sid)) stopIds.push(sid);
         continue;
       }
-      const trackY = elev.trackYAt(stop.at);
+      const trackY = elev.trackYAt(stop.at[0], stop.at[1]);
       const platY = trackY + PLATFORM_OVER_TRACK;
       const tangent = railTangentAt(map, stop.at);
       // Offset 1.8 m laterally off track centerline onto the adjacent platform deck.
