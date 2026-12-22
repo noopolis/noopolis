@@ -1,5 +1,5 @@
 import { CITY_UNIT, customLook, type Person } from "@noopolis/model";
-import { Quaternion, SkinnedMesh, Vector3 } from "three";
+import { Quaternion, SkinnedMesh, Vector3, type Object3D } from "three";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { pinQuality } from "../../core/index.ts";
 import { carried, chairAt, chairSitPose, eyeCamera, FLOOR, interiorMesh, MODEL_PER_METRE, robotSeatHeight, rollingChair, trafficPoint } from "../layout/index.ts";
@@ -47,7 +47,9 @@ for (const [character, legs] of [["custom/man", 1], ["custom/woman", -1], ["alma
       if (!part || !("character" in part)) throw Error("missing passenger");
       layer.begin();
       expect(layer.take({ ...part, shape: new Float32Array(0), deformation: null })).toBe(true);
-      const [holder] = layer.prepare();
+      const drawn: Object3D[] = [];
+      layer.emit(drawn, { gain: [1, 1, 1], glow: 0 });
+      const holder = drawn.find((o) => o.type === "Group")!;
       const joint = (name: string) => holder!.getObjectByName(name)!;
       const at = (name: string) => joint(name).getWorldPosition(new Vector3()).divideScalar(unit);
       const p = new Vector3();
@@ -139,7 +141,9 @@ it("lifts seated shoes clear during a rolling office chair swivel so planted sol
       if (!part || !("character" in part)) throw Error("missing office worker");
       layer.begin();
       expect(layer.take({ ...part, shape: new Float32Array(0), deformation: null })).toBe(true);
-      const [holder] = layer.prepare();
+      const drawn: Object3D[] = [];
+      layer.emit(drawn, { gain: [1, 1, 1], glow: 0 });
+      const holder = drawn.find((o) => o.type === "Group")!;
       const shoes = holder!.getObjectByName("shoes") as SkinnedMesh;
       const pos = shoes.geometry.getAttribute("position"), idx = shoes.geometry.getAttribute("skinIndex"), wt = shoes.geometry.getAttribute("skinWeight");
       const feet: [number, number, number][][] = [[], []], v = new Vector3();
