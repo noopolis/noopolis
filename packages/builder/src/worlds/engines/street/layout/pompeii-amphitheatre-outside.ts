@@ -39,13 +39,23 @@ export function outsideSpot(map: CityMap, f: AmphitheatreFrame, [u, v]: UV, face
   return { at: [x, streetLevel(map, x, z) + 0.004, z], heading: Math.atan2(az - z, ax - x) };
 }
 
+const spots = new WeakMap<CityMap, Map<string, { readonly uv: UV; readonly at: Point3 }>>();
+/** Where someone outside stands, looked up on the ground once for as long as they stay there. */
+function standing(map: CityMap, f: AmphitheatreFrame, id: string, uv: UV): Point3 {
+  let kept = spots.get(map);
+  if (!kept) spots.set(map, (kept = new Map()));
+  let spot = kept.get(id);
+  if (!spot || spot.uv[0] !== uv[0] || spot.uv[1] !== uv[1]) kept.set(id, (spot = { uv, at: outsideSpot(map, f, uv, 0).at }));
+  return spot.at;
+}
 const SPELL_MIN = 7;
 /** Sellers behind their counters, people who stop there for a while, and the guards. */
 export function outsidePeople(map: CityMap, b: MapBuilding, minute: number, emit: (person: MovingPerson) => void): void {
   const shown = outsideShown(minute);
   if (!shown) return;
   const f = amphitheatreFrame(map, b), put = (id: string, uv: UV, faces: number, activity: string, alpha = 1): void => {
-    emit({ id, ...outsideSpot(map, f, uv, faces), activity, alpha: Math.min(shown, alpha) });
+    const du = Math.cos(faces), dv = Math.sin(faces);
+    emit({ id, at: standing(map, f, id, uv), heading: Math.atan2(f.uz * du + f.vz * dv, f.ux * du + f.vx * dv), activity, alpha: Math.min(shown, alpha) });
   };
   STANDS.forEach(({ uv: [u, v], faces }, i) => {
     const c = Math.cos(faces), s = Math.sin(faces), from = (ahead: number, aside: number): UV => [u + c * ahead - s * aside, v + s * ahead + c * aside];
@@ -105,14 +115,14 @@ function clearOfWays(u: number, v: number): boolean {
 }
 
 const STRAW = ["#b3a26a", "#9c9560", "#c4b27a", "#8c8a57"] as const;
-/** Dry grass in tufts along the foot of the wall, where no one treads and rain runs off. */
+/** Dry grass in tufts along the foot of the wall, where no one treads and rain runs off; round the middle of the arena. */
 export function drawWallFoot(m: CitySolids, map: CityMap, f: AmphitheatreFrame): void {
   for (let i = 0; i < 900; i++) {
     const r = hash01(`tuft.${i}`), q = hash01(`tuft.${i}`, 3), bay = i * (60 / 900), theta = (bay / 60) * Math.PI * 2, clump = hash01(`clump.${i >> 3}`);
     if (isCityWallBay(Math.round(bay) % 60) || clump < 0.35) continue;
     const radial = 34.75 + r * r * 1.5, u = (66.8 / 2 + radial) * Math.cos(theta), v = (35.1 / 2 + radial) * Math.sin(theta);
     if (!clearOfWays(u, v)) continue;
-    const [x, z] = f.at(u, v), y = streetLevel(map, x, z) - 0.01, tall = 0.14 + 0.34 * q * clump, paint = STRAW[i % STRAW.length]!;
+    const [wx, wz] = f.at(u, v), x = wx - f.cx, z = wz - f.cz, y = streetLevel(map, wx, wz) - f.arenaY - 0.01, tall = 0.14 + 0.34 * q * clump, paint = STRAW[i % STRAW.length]!;
     // A tuft is a dozen narrow blades that lean out from its middle.
     for (let k = 0; k < 11; k++) {
       const a = r * 6 + k * 2.4, c = Math.cos(a), s = Math.sin(a), at = mToU(0.02 + 0.012 * k), lean = mToU(tall * (0.25 + 0.05 * (k % 5))), w = mToU(0.014), top = y + mToU(tall * (0.65 + 0.12 * (k % 4)));

@@ -43,8 +43,11 @@ The simulation has no calendar, so the day is shown as a festival day, as for th
 - The stands sell from amphorae, jugs, loaves and baskets (`pompeii-amphitheatre-goods.ts`), forms found in the town. The
   mule is the horse model in a mule's coat, with collar, girth, bridle and reins between the shafts of a two-wheeled cart
   (`three/pompeii-mule-cart.ts`). The form of the harness is inferred.
-- The crowd comes from the streets and goes back into them: the ways run on 90 to 100 m from the openings
-  (`pompeii-amphitheatre-ways-in.ts`). Nobody is seen through for longer than a third of a second where a way ends.
+- The crowd comes from the houses round the building and goes home to them (`pompeii-amphitheatre-homes.ts`): each way
+  runs along the real streets, 190 to 440 m, and through one of 91 street doors. Each file has a lane of its own, so
+  none crosses another, and no way touches a wall. That they lived in these houses, and who in which, is inferred.
+- Thousands of places are worked out once a moment, block by block, and not at all where the eye cannot see them
+  (`SeatBlock` in `pompeii-amphitheatre-stands.ts`).
 - Skin is weathered olive to brown and hair black to brown or grey, for everyone in period dress
   (`look-person-period.ts`). That is a choice of this model for a southern port town.
 - Near the camera people are full bodies, further off one joined model each, and in the far ranges instanced figures of a
@@ -68,3 +71,6 @@ The simulation has no calendar, so the day is shown as a festival day, as for th
   AD 79, so their offerings are marked as a hypothesis.
 - The drawn wall round the court of Venus has no door. Visitors come out from under the roof of its north colonnade.
 - People inside a bath are drawn only while the building is open to view. People out of sight are not drawn.
+- Every look shows the same people, stalls and fights. The brown tuff of the arcade, the field soil and pebbles, the
+  vines on their stakes and the dry grass at the wall belong to the detailed look only (`pompeiiDetailed` in
+  `three/ancient-ground-chunks.ts`).

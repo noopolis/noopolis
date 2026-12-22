@@ -7,6 +7,8 @@ import { crowdFigure, preloadBodyModels, type CityMesh } from "../../../shared/t
 import { cityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT as M } from "../layout/city-map-format.ts";
 import { spectatorsAt } from "../layout/pompeii-amphitheatre-stands.ts";
+import { amphitheatreFrame } from "../layout/pompeii-amphitheatre-plan.ts";
+import { streetLevel } from "../layout/pompeii-street-level.ts";
 import { AMPHITHEATRE, venueBuilding } from "../layout/pompeii-venue-schedule.ts";
 import { muleCart, mule } from "./pompeii-mule-cart.ts";
 import { drawnStands } from "./pompeii-stands.ts";
@@ -48,4 +50,32 @@ test("a mule near the eye is the full model in a plain coat, in harness between 
     const ys = muleCart(i).faces.flatMap((face) => face.points.filter((p) => p[0]! > 0.5).map((p) => p[1]!));
     assert.ok(ys.length > 40 && Math.max(...ys) > 0.6, "straps and reins on the animal");
   }
+});
+
+/** An eye at a point of the building's own frame, 1.7 m over the ground there, that looks at another. */
+function eyeAt(from: readonly [number, number], to: readonly [number, number], over = 1.7): SceneCamera {
+  const f = amphitheatreFrame(map, b), [x, z] = f.at(...from), [tx, tz] = f.at(...to);
+  return eyeCamera([x, streetLevel(map, x, z) + over / M, z], Math.atan2(-(tx - x), -(tz - z)), 0.02, 62, 1600, 1000);
+}
+
+test("people on their way home are drawn far from the building too, and nothing is worked out where nobody can be seen", () => {
+  const street = drawnStands(map, 17 * 60 + 8, eyeAt([-179.5, 230], [-180, 120]), () => () => false);
+  assert.ok(street.items.length + street.poses.length > 20, `${street.items.length + street.poses.length} people in the street`);
+  for (const minute of [900, AFTER_SHOW]) {
+    let asked = 0;
+    const { poses, items } = drawnStands(map, minute, eyeAt([-480, 760], [-600, 900]), () => () => { asked++; return false; });
+    assert.equal(poses.length + items.length + asked, 0, "nobody is looked at from across the town");
+  }
+  spectatorsAt(map, b, 900, () => assert.fail("handed out unseen"), undefined, { sees: () => false });
+});
+
+test("a full house is worked out once a moment, not in every frame", () => {
+  const camera = eyeAt([-20, 0], [40, 0]), draw = (minute: number) => drawnStands(map, minute, camera, () => () => false).items;
+  const clock = vi.spyOn(performance, "now").mockReturnValue(0), first = new Set(draw(905.01)), again = draw(905.012), handed = vi.fn();
+  clock.mockRestore();
+  assert.ok(again.length > 1500, `${again.length} drawn`);
+  assert.ok(again.filter((item) => first.has(item)).length > again.length * 0.8, "the same figures as in the frame before");
+  const ask = (minute: number): number => { let blocks = 0; spectatorsAt(map, b, minute, handed, undefined, { sees: () => true, whole: (_block, moment, people) => { blocks++; if (moment < 0) people(handed); return true; } }); return blocks; };
+  assert.ok(ask(905) > 100);
+  assert.ok(handed.mock.calls.length < 100, `${handed.mock.calls.length} handed one by one: the sellers`);
 });

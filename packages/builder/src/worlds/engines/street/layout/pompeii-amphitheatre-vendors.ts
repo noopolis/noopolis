@@ -17,7 +17,7 @@ export interface Seller {
   readonly way: Way;
   /** Where along the way the aisle begins, world units: it ends where the way does. */
   readonly from: number;
-  /** How far along the way they step into view. */
+  /** How far along the way the mark is where turns are counted. */
   readonly lead: number;
   readonly come: number;
   /** The minute they reach the end of the aisle, and the minute they turn for home from there. */
@@ -48,7 +48,7 @@ export function sellersOf(map: CityMap, b: MapBuilding, free: (opening: string) 
 export function sellerAt(s: Seller, minute: number): Omit<MovingPerson, "id"> | undefined {
   const { way, there, leave } = s;
   if (minute <= there) return alongWay(way, s.lead + ((minute - s.come) * WALK_PACE_M) / M);
-  if (minute >= leave) { const d = ((minute - leave) * WALK_PACE_M) / M; return d > way.length - s.lead ? undefined : alongWay(way, d, true); }
+  if (minute >= leave) { const d = ((minute - leave) * WALK_PACE_M) / M; return d > way.length ? undefined : alongWay(way, d, true); }
   const span = way.length - s.from, walk = (span * M) / SELL_PACE_M, t = (minute - there) % (2 * (walk + STOP_MIN));
   const away = t < STOP_MIN + walk, into = (away ? t : t - STOP_MIN - walk) - STOP_MIN;
   const spot = away ? alongWay(way, Math.max(0, into / walk) * span, true) : alongWay(way, s.from + Math.max(0, into / walk) * span);

@@ -24,8 +24,8 @@ export interface CrowdFigure {
   readonly step?: number | undefined;
 }
 
-/** The wall as a cylinder: centre x, z, radius, top; an oval one adds its long axis and how much longer it is. */
-export type VenueShellOf = readonly [x: number, z: number, radius: number, top: number, ux?: number, uz?: number, stretch?: number];
+/** The wall as a cylinder: centre x, z, radius, top; an oval one adds its long axis and how much longer it is, a box a 1 after them. */
+export type VenueShellOf = readonly [x: number, z: number, radius: number, top: number, ux?: number, uz?: number, stretch?: number, box?: number];
 
 /** A new venue registers one of these next to its row in the venue table; the loop reads nothing else. */
 export interface VenueCrowd {
@@ -114,8 +114,8 @@ export interface Leg {
 }
 export interface Way {
   readonly legs: readonly Leg[]; readonly length: number; readonly fade: number;
-  /** How far along the ways that lead to one opening from several sides come together, world units; 0 when they start as one. */
-  readonly joins?: number | undefined;
+  /** How far along the ways that lead to one opening from several sides come together, world units. */
+  readonly joins: number;
 }
 
 export function leg(points: readonly Point3[], seen: { hidden?: boolean; walled?: boolean } = {}): Leg {
@@ -128,7 +128,7 @@ export function leg(points: readonly Point3[], seen: { hidden?: boolean; walled?
 }
 /** Metres over which someone steps into view at the outer end of a way: under a third of a second, so nobody is seen through. */
 export const FADE_M = 0.3;
-export const wayOf = (legs: readonly Leg[]): Way => ({ legs, length: legs.reduce((n, l) => n + (l.far.at(-1) ?? 0), 0), fade: FADE_M / M });
+export const wayOf = (legs: readonly Leg[], joins = 0): Way => ({ legs, length: legs.reduce((n, l) => n + (l.far.at(-1) ?? 0), 0), fade: FADE_M / M, joins });
 export const wayMinutes = (way: Way, paceM = WALK_PACE_M): number => (way.length * M) / paceM;
 
 /** Where someone is `d` world units along a way, or undefined where nobody sees them. `back` walks it the other way. */
@@ -141,21 +141,25 @@ export function alongWay(way: Way, d: number, back = false): Omit<MovingPerson, 
     if (target > start + len) { start += len; continue; }
     if (l.hidden) return undefined;
     const local = target - start;
-    let i = 1;
-    while (i < l.far.length - 1 && l.far[i]! < local) i++;
-    const a = l.points[i - 1]!, b = l.points[i]!, span = l.far[i]! - l.far[i - 1]!, t = span > 0 ? (local - l.far[i - 1]!) / span : 0;
+    const i = pieceAt(l, local), a = l.points[i - 1]!, b = l.points[i]!, span = l.far[i]! - l.far[i - 1]!, t = span > 0 ? (local - l.far[i - 1]!) / span : 0;
     // Face where the way goes over the next half metre, so a stair's upright does not turn the body.
-    const ahead = pointAt(l, Math.min(len, local + 0.25)), behind = pointAt(l, Math.max(0, local - 0.05));
-    const turn = Math.atan2(ahead[2] - behind[2], ahead[0] - behind[0]) + (back ? Math.PI : 0);
+    const to = Math.min(len, local + 0.25), from = Math.max(0, local - 0.05), p = pieceAt(l, to), q = pieceAt(l, from);
+    const turn = Math.atan2(coordAt(l, p, to, 2) - coordAt(l, q, from, 2), coordAt(l, p, to, 0) - coordAt(l, q, from, 0)) + (back ? Math.PI : 0);
     return { at: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], heading: turn, stride: d,
       alpha: Math.min(1, target / way.fade), walled: l.walled };
   }
   return undefined;
 }
 
-function pointAt(l: Leg, d: number): Point3 {
-  let i = 1;
-  while (i < l.far.length - 1 && l.far[i]! < d) i++;
-  const a = l.points[i - 1]!, b = l.points[i]!, span = l.far[i]! - l.far[i - 1]!, t = span > 0 ? (d - l.far[i - 1]!) / span : 0;
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+/** The piece of a leg that holds a distance: the index of its far end. */
+function pieceAt(l: Leg, d: number): number {
+  let low = 1, high = l.far.length - 1;
+  while (low < high) { const mid = (low + high) >> 1; if (l.far[mid]! < d) low = mid + 1; else high = mid; }
+  return low;
+}
+
+/** One coordinate of a point of a leg, on the piece that holds it. */
+function coordAt(l: Leg, i: number, d: number, k: 0 | 2): number {
+  const a = l.points[i - 1]![k], start = l.far[i - 1]!, span = l.far[i]! - start;
+  return span > 0 ? a + ((l.points[i]![k] - a) * (d - start)) / span : a;
 }
