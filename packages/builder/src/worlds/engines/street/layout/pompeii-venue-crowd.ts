@@ -69,11 +69,16 @@ type Outfit = ReturnType<typeof periodCrowdOutfit>;
 export type Body = "man" | "woman";
 /** Whether the drawn body of a crowd id is a woman's or a man's: the same draw the figures make from the id. */
 export const bodyOf = (id: string): Body => (hash01(id, 51) < 0.5 ? "woman" : "man");
+/** What only women wore; children's tunics fit anyone, and everything else is a man's unless the role asks for a woman. */
+const WOMENS: readonly Outfit[] = ["tunica-femina", "stola-palla"];
+const fits = (outfit: Outfit, id: string, body: Body | undefined): boolean =>
+  (WOMENS.includes(outfit) ? body !== "man" && bodyOf(id) === "woman" : outfit === "tunica-puer" && !body ? true : bodyOf(id) === (body ?? "man"));
 /** An id that wears one of these outfits: the crowd is dressed and given its body by its id, so the role picks the id. */
 export function dressedId(base: string, wears: readonly Outfit[], body?: Body): string {
   for (let k = 0; k < 4000; k++) {
     const id = `${base}~${k}`;
-    if (wears.includes(periodCrowdOutfit(id)) && (!body || bodyOf(id) === body)) return id;
+    const outfit = periodCrowdOutfit(id);
+    if (wears.includes(outfit) && fits(outfit, id, body)) return id;
   }
   return base;
 }

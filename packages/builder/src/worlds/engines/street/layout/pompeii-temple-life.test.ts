@@ -112,3 +112,11 @@ test("each entry says attested with its source or inferred, and the opened templ
   }
   assert.ok(VENUE_SCHEDULE.some((e) => e.venue === ISIS_TEMPLE && e.type === "afternoon-service" && e.basis === "attested"));
 });
+
+test("a priest wears the toga, a priestess the stola, and no man in the court wears a woman's dress", () => {
+  for (const venue of TEMPLES) for (const f of templeFigures(TEMPLE_SITES.find((site) => site.venue === venue)!, map, buildingOf(venue))) {
+    const outfit = periodCrowdOutfit(f.id), womans = outfit === "stola-palla" || outfit === "tunica-femina";
+    if (f.zone === "priest") assert.equal(outfit, venue === ISIS_TEMPLE ? "sacerdos-linen" : bodyOf(f.id) === "man" ? "toga" : "stola-palla", f.id);
+    if (womans) assert.equal(bodyOf(f.id), "woman", `${f.id} in ${outfit}`);
+  }
+});
