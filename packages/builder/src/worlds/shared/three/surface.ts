@@ -19,10 +19,48 @@ export interface Surface {
 // Null when the browser gives no WebGL context; the engine then draws only its DOM layer.
 export function createSurface(canvas: HTMLCanvasElement): Surface | null {
   let renderer: WebGLRenderer;
+  const internalTextures: WebGLTexture[] = [];
+  const internalFramebuffers: WebGLFramebuffer[] = [];
+  const hasOwnGetContext = Object.prototype.hasOwnProperty.call(canvas, "getContext");
+  const origGetContext = canvas.getContext;
+  let hooked = false;
+  let restoreGl = (): void => {};
+  canvas.getContext = function (this: HTMLCanvasElement, type: string, ...args: unknown[]) {
+    const ctx = (origGetContext as (...a: unknown[]) => RenderingContext | null).call(this, type, ...args);
+    if (!hooked && ctx && (type === "webgl2" || type === "webgl")) {
+      const gl = ctx as WebGLRenderingContext | WebGL2RenderingContext;
+      hooked = true;
+      const hasOwnTex = Object.prototype.hasOwnProperty.call(gl, "createTexture");
+      const hasOwnFb = Object.prototype.hasOwnProperty.call(gl, "createFramebuffer");
+      const origCreateTexture = gl.createTexture;
+      const origCreateFramebuffer = gl.createFramebuffer;
+      gl.createTexture = () => {
+        const tex = origCreateTexture.call(gl);
+        if (tex) internalTextures.push(tex);
+        return tex;
+      };
+      gl.createFramebuffer = () => {
+        const fb = origCreateFramebuffer.call(gl);
+        if (fb) internalFramebuffers.push(fb);
+        return fb;
+      };
+      restoreGl = () => {
+        if (hasOwnTex) gl.createTexture = origCreateTexture;
+        else Reflect.deleteProperty(gl, "createTexture");
+        if (hasOwnFb) gl.createFramebuffer = origCreateFramebuffer;
+        else Reflect.deleteProperty(gl, "createFramebuffer");
+      };
+    }
+    return ctx;
+  } as typeof canvas.getContext;
   try {
     renderer = new WebGLRenderer({ canvas, antialias: qualityProfile().antialias, alpha: true, stencil: true });
   } catch {
     return null;
+  } finally {
+    if (hasOwnGetContext) canvas.getContext = origGetContext;
+    else Reflect.deleteProperty(canvas, "getContext");
+    restoreGl();
   }
   // KTX2 checks these capabilities after its module loads. Discover them before shaders enter the GPU queue.
   if (qualityProfile().tier !== "low") {
@@ -51,6 +89,12 @@ export function createSurface(canvas: HTMLCanvasElement): Surface | null {
       // Counted before the renderer goes, since tearing it down forgets what was never released.
       released = held();
       renderer.dispose();
+      // Three.js WebGLRenderer.dispose() leaves its 4 internal dummy textures and 3 blit framebuffers allocated.
+      const gl = renderer.getContext();
+      for (const fb of internalFramebuffers) gl.deleteFramebuffer(fb);
+      for (const tex of internalTextures) gl.deleteTexture(tex);
+      internalFramebuffers.length = 0;
+      internalTextures.length = 0;
       renderer.forceContextLoss();
     },
   };

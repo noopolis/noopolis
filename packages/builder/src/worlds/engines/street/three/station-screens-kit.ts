@@ -215,23 +215,40 @@ export function calibrateBoardMesh(mesh: CityMesh, radius: number, midBoost = 1.
   return mesh;
 }
 
-/** Readout-keyed mesh cache: rebuilds a board only when its text or displayed clock time changes. */
-export function createScreenCache(maxEntries = 180) {
+const screenCacheClearers = new Set<() => void>();
+
+/** Clears all dynamic station screen mesh caches when leaving or switching cities. */
+export function clearStationScreenCaches(): void {
+  for (const clear of screenCacheClearers) clear();
+}
+
+/** Readout-keyed bounded LRU mesh cache that clears on city switch so stale ticks never accumulate across cities. */
+export function createScreenCache(maxEntries = 32) {
+  const cap = Math.max(8, Math.min(maxEntries, 32));
   const map = new Map<string, CityMesh>();
   let builds = 0;
+  const clear = (): void => { map.clear(); builds = 0; };
+  screenCacheClearers.add(clear);
   return {
     getOrBuild(key: string, build: () => CityMesh): CityMesh {
       const hit = map.get(key);
-      if (hit) return hit;
+      if (hit) {
+        map.delete(key);
+        map.set(key, hit);
+        return hit;
+      }
       const mesh = build();
-      if (map.size >= maxEntries) map.clear();
+      if (map.size >= cap) {
+        const oldest = map.keys().next().value;
+        if (oldest !== undefined) map.delete(oldest);
+      }
       map.set(key, mesh);
       builds++;
       return mesh;
     },
     size: () => map.size,
     builds: () => builds,
-    clear: () => { map.clear(); builds = 0; },
+    clear,
   };
 }
 

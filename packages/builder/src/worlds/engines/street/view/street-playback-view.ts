@@ -15,6 +15,7 @@ import { streetActorAt, streetVehicleAt } from "../three/street-vehicle-picking.
 import { activeLandmarkNightEffects } from "../three/city-landmark-effects.ts";
 import { stationPlaceGlbDraws } from "../three/station-place-glb.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
+import { clearStationScreenCaches } from "../three/station-screens-kit.ts";
 import { activeVenueItems } from "../three/pompeii-venue-meshes.ts";
 import { streetRoadControls } from "./street-road-controls.ts";
 import { streetDistrictControls } from "./street-district-controls.ts";
@@ -364,6 +365,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       activity.dispose();
       delete fleet.inspect;
       fleet.clear();
+      clearStationScreenCaches();
       live.dispose();
     },
   };
