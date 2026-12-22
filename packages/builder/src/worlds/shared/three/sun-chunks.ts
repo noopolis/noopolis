@@ -91,8 +91,7 @@ vec3 sunToneGrade(vec3 c){
   vec3 cool=vec3(0.93,0.97,1.07);
   c*=mix(vec3(1.0),warm,sunGrade.y*smoothstep(0.18,0.85,lum));
   c*=mix(vec3(1.0),cool,sunGrade.z*(1.0-smoothstep(0.15,0.75,lum)));
-  if(sunCinematic.y>0.){
-    vec3 inputColor=c;
+  if(sunCinematic.x>0.5){
     // Hue-preserving luminance shoulder: keeps bright sunlit roofs and towers detailed without clipping flat.
     float l=max(dot(c,vec3(0.2126,0.7152,0.0722)),1e-4);
     float knee=sunCinematic.z;
@@ -110,8 +109,7 @@ vec3 sunToneGrade(vec3 c){
       mx=max(c.r,max(c.g,c.b));
       if(mx>0.988)c*=0.988/mx;
     }
-    if(sunCinematic.y>=1.)return c;
-    return mix(softHighlights(inputColor),c,sunCinematic.y);
+    return c;
   }
   return softHighlights(c);
 }
@@ -128,10 +126,13 @@ vec3 sunShadeWithN(vec3 base,float ndl,float shadowVis,vec3 N){
     float dayMix=sunCinematic.y*sunGrade.x;
     float hemi=clamp(N.y*0.5+0.5,0.0,1.0);
     vec3 skyFill=mix(vec3(0.83,0.78,0.73),vec3(0.96,1.03,1.14),hemi);
+    // Live daylight keeps the palette's own sky on level surfaces and only the hue of the bounce on walls, so grey stays grey.
+    vec3 liveFill=skyFill/vec3(0.96,1.03,1.14);
+    skyFill=mix(liveFill/dot(liveFill,vec3(0.2126,0.7152,0.0722)),skyFill,sunCinematic.x);
     // Perpendicular walls in shadow get gentle sky-wrap separation from the anti-sun sky dome.
     float antiSun=clamp(0.5-0.5*dot(N,sunDir),0.0,1.0);
     float wallMask=1.0-abs(N.y);
-    float sideSculpt=mix(1.0,0.88+0.18*antiSun,wallMask);
+    float sideSculpt=mix(1.0,mix(0.95,0.88,sunCinematic.x)+0.18*antiSun,wallMask);
     // Subtle warm ground bounce on sun-facing shadowed walls keeps deep shadows luminous, not muddy.
     vec3 bounce=mix(vec3(1.0),vec3(1.05,1.01,0.95),wallMask*(1.0-antiSun)*(1.0-litMask)*0.45);
     amb*=mix(vec3(1.0),skyFill*sideSculpt*bounce,dayMix);

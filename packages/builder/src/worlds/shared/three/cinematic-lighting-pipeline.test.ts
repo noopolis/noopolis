@@ -113,7 +113,7 @@ test("live daylight improves wall and roof contrast within the high tier's exist
   const lighting = cityLighting(sky, CLEAR, AMSTERDAM_AUG, "interactive");
   const ordinary = cityLighting(sky, CLEAR, AMSTERDAM_AUG, false).sun!;
   const sun = lighting.sun!;
-  assert.ok(luma(sun.color) / luma(sun.ambient) > 1.3 * luma(ordinary.color) / luma(ordinary.ambient));
+  assert.ok(luma(sun.color) / luma(sun.ambient) > 1.1 * luma(ordinary.color) / luma(ordinary.ambient));
   const stub = makeStubRenderer(), pass = new SunShadowPass(stub.renderer);
   pass.render(sun, makeView(), 240, [{ geometry: new BufferGeometry(), instanced: false }], "house");
   assert.equal(stub.getLastTarget()?.width, 2048);

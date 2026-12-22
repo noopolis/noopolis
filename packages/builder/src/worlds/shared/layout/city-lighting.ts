@@ -76,6 +76,22 @@ const MIN_SHADOW_ELEVATION = 6.5;
 // day at the real sun, or at least this high when the real sun is lower than the simulation's day.
 const NIGHT_ELEVATION = -8.5, DAY_ELEVATION = 12;
 
+// The most of the sky's fill that live daylight gives to the sun: firmer shade under the same total light.
+const SKY_TO_SUN = 0.07;
+const luma = (c: Vec3): number => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+const scaled = (c: Vec3, k: number): Vec3 => [c[0] * k, c[1] * k, c[2] * k];
+
+// Moves a share of the sky's light into the sun, each keeping its colour. Level ground in the open receives as much
+// light as before, so a city of pale stone or grey roofs is as bright and as neutral as in the standard light.
+function skyToSun(sun: Vec3, sky: Vec3, height: number, share: number): { sun: Vec3; sky: Vec3 } {
+  const direct = luma(sun);
+  if (share <= 0 || direct <= 1e-6) return { sun, sky };
+  // How much of the sun level surfaces take: between a roof's cosine and the ground's softer response. The sky gives
+  // that much less under a low sun, when most of a city lies in shade.
+  const level = clamp(height * 1.4 + 0.2);
+  return { sun: scaled(sun, 1 + share * luma(sky) / direct), sky: scaled(sky, 1 - share * level) };
+}
+
 // Legacy ambient-only lighting when no minute/location solar context is supplied (keeps unit and lamp tests stable).
 function legacyLighting(daylight: DaylightLevel | null | undefined, weather?: CloudCover | null): CityLight {
   const light = Math.round((daylight?.light ?? 1) * 128);
@@ -136,9 +152,9 @@ export function cityLighting(
   const golden = goldenArc * (0.2 + 0.8 * clearness);
   const blueHour = smoothstep(-8.5, -3.0, el) * (1 - smoothstep(-0.6, 4.0, el));
   const glow = smoothstep(4.0, -6.0, el);
-  // Both palettes meet below -1 degree. Fade in the extra daytime terms as the lamps go out.
+  // Fade in the extra daytime terms as the lamps go out.
   const buildingLight = mode === "interactive" ? smoothstep(-1, 4, el) : 0;
-  const cinematic = mode === true || buildingLight > 0;
+  const cinematic = mode === true;
 
   // Direct sun hue shifts from deep golden-amber near the horizon to crisp warm white at high elevation.
   const lowSunHue: Vec3 = cinematic ? [1.26, 0.58, 0.22] : [1.22, 0.54, 0.19];
@@ -150,7 +166,7 @@ export function cityLighting(
   const directPower = (cinematic
     ? mix(1.24, 1.08, smoothstep(5.0, 40.0, el))
     : mix(1.06, 0.72, smoothstep(5.0, 35.0, el))) * sunAbove * clearness;
-  const sunColor: Vec3 = [sunHue[0] * directPower, sunHue[1] * directPower, sunHue[2] * directPower];
+  const directSun: Vec3 = [sunHue[0] * directPower, sunHue[1] * directPower, sunHue[2] * directPower];
 
   // Ambient / shadow fill: deep night matches legacy [0.36, 0.45, 0.66]; blue hour lifts cool cobalt;
   // clear golden hour casts cool slate-blue shadows; clear midday casts soft sky-blue shadows;
@@ -164,20 +180,25 @@ export function cityLighting(
   let clearAmbient = mix3(nightAmbient, blueAmbient, blueHour);
   clearAmbient = mix3(clearAmbient, goldenShadow, smoothstep(-1.0, 4.0, el) * (1 - smoothstep(10.0, 24.0, el)));
   clearAmbient = mix3(clearAmbient, dayShadow, smoothstep(10.0, 26.0, el));
-  const ambient = mix3(clearAmbient, overcastFill, overcast * dayAmount);
+  const skyFill = mix3(clearAmbient, overcastFill, overcast * dayAmount);
 
   // Shadow strength ramps smoothly above horizon and softens/vanishes in overcast or rain.
   const shadowStrength = smoothstep(0.0, 4.0, el) * clearness;
 
   // Elevation-based exposure: mild lift during golden hour, neutral at noon and night.
-  const exposure = mix(1.0 + 0.14 * golden - 0.03 * smoothstep(25.0, 65.0, el),
-    1.04 + 0.10 * golden - 0.02 * smoothstep(30.0, 65.0, el), mode === true ? 1 : buildingLight);
+  const exposure = cinematic
+    ? 1.04 + 0.10 * golden - 0.02 * smoothstep(30.0, 65.0, el)
+    : 1.0 + 0.14 * golden - 0.03 * smoothstep(25.0, 65.0, el);
 
   // Shadow projection direction shares azimuth but clamps minimum elevation to 6.5 deg for crisp long shadows.
   const shadowEl = Math.max(real, MIN_SHADOW_ELEVATION) * DEG;
   const azRad = pos.azimuth * DEG;
   const cosSh = Math.cos(shadowEl);
   const shadowDirection: Vec3 = [cosSh * Math.sin(azRad), Math.sin(shadowEl), -cosSh * Math.cos(azRad)];
+
+  // A real sun under that floor would light the city from below the horizon while the simulation's day is up.
+  const direction = real >= MIN_SHADOW_ELEVATION ? pos.direction : shadowDirection;
+  const { sun: sunColor, sky: ambient } = skyToSun(directSun, skyFill, direction[1], SKY_TO_SUN * buildingLight * clearness);
 
   // The sky the city sees: its colour, its haze and its mirror on water (sky-radiance.ts); set once the moon is known.
   const skyTint: Vec3 = [0, 0, 0];
@@ -186,8 +207,7 @@ export function cityLighting(
   const avgSun = 0.55 * smoothstep(0.0, 35.0, el) + 0.35 * sunAbove;
 
   const sun: SunLight = {
-    // A real sun under that floor would light the city from below the horizon while the simulation's day is up.
-    direction: real >= MIN_SHADOW_ELEVATION ? pos.direction : shadowDirection,
+    direction,
     shadowDirection,
     ...(buildingLight > 0 && { buildingLight }),
     elevation: el,

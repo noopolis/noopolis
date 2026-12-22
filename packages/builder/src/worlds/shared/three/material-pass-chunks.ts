@@ -1,5 +1,6 @@
 // GLSL3 chunks for the opt-in cinematic material pass: scale-correct filtered roof
 // roughness/Fresnel separation, architectural glazing reflection, and facade edge contact occlusion.
+// Live daylight (sunCinematic.x = 0) shares the texture and gloss but not the film's cool tints, so a grey roof stays grey.
 // Plain strings: no three.js import. Every detail band is fwidth-filtered to prevent motion shimmer.
 
 export const roofMaterialChunk = `
@@ -81,10 +82,10 @@ vec3 roofMaterialResponse(vec3 shaded, vec3 base, vec3 p, vec3 N, float cover, f
         sheenWeight = coolMetal ? (sloped ? 0.58 : 0.40) : 0.18;
         sheenTint = coolMetal ? vec3(0.86, 0.94, 1.06) : vec3(0.98, 0.98, 0.99);
         // Subtle cool-mineral separation so Paris zinc roofs read distinctly from warm limestone walls.
-        if (coolMetal) shaded *= mix(vec3(1.0), vec3(0.88, 0.94, 1.05), day * 0.85);
+        if (coolMetal) shaded *= mix(vec3(1.0), vec3(0.88, 0.94, 1.05), day * 0.85 * sunCinematic.x);
         float panelCoord = (p.x * 0.72 + p.z * 0.69) * 1.1;
         float panelVis = 1.0 - smoothstep(0.18, 0.52, fwidth(panelCoord));
-        float panel = 0.94 + 0.11 * smoothstep(0.0, 0.15, fract(panelCoord)) * (1.0 - smoothstep(0.88, 1.0, fract(panelCoord)));
+        float panel = mix(0.90, 0.94, sunCinematic.x) + 0.11 * smoothstep(0.0, 0.15, fract(panelCoord)) * (1.0 - smoothstep(0.88, 1.0, fract(panelCoord)));
         toneMod *= mix(1.0, panel, panelVis * (coolMetal ? 0.90 : 0.45));
       } else {
         // Dark slate (Paris slate, Westerkerk slate, Tokyo Station slate).
@@ -99,11 +100,13 @@ vec3 roofMaterialResponse(vec3 shaded, vec3 base, vec3 p, vec3 N, float cover, f
     }
   }
 
+  sheenTint = mix(vec3(1.0), sheenTint, sunCinematic.x);
   vec3 outCol = shaded * toneMod;
 
   // Schlick Fresnel sky reflection on roof planes, strongest on glazed tile, slate, and zinc.
   float fresnel = f0 + (1.0 - f0) * pow(1.0 - ndv, 4.0);
   vec3 skyRefl = mix(sunSkyTint, sunAmbient, 0.36) * (0.85 + 0.25 * sunGrade.w) * sheenTint;
+  skyRefl = mix(vec3(dot(skyRefl, vec3(0.2126, 0.7152, 0.0722))), skyRefl, sunCinematic.x);
   float reflAmt = clamp(fresnel * sheenWeight * (0.45 + 0.55 * shadowVis), 0.0, 0.42) * mix(0.14, 1.0, day);
   outCol = mix(outCol, max(outCol, skyRefl), reflAmt);
 
@@ -113,7 +116,7 @@ vec3 roofMaterialResponse(vec3 shaded, vec3 base, vec3 p, vec3 N, float cover, f
     float ndh = max(dot(N, H), 0.0);
     float shininess = mix(42.0, 6.0, rough);
     float specNorm = mix(0.36, 0.03, rough);
-    float spec = pow(ndh, shininess) * specNorm * smoothstep(0.0, 0.18, ndl) * shadowVis * day;
+    float spec = pow(ndh, shininess) * specNorm * smoothstep(0.0, 0.18, ndl) * shadowVis * day * mix(0.5, 1.0, sunCinematic.x);
     outCol += sunColor * sheenTint * spec * (0.55 + 0.45 * fresnel);
   }
   return mix(original, outCol, materialPass);
@@ -165,7 +168,7 @@ vec3 facadeGlassResponse(
     float broad = pow(ndh, curtain ? 10.0 : 8.0) * (curtain ? 0.18 : 0.08);
     outCol += sunColor * (tight + broad) * smoothstep(0.0, 0.16, ndl) * shadowVis * day * (0.45 + 0.55 * fresnel);
   }
-  return mix(dayGlass, outCol, materialPass);
+  return mix(dayGlass, outCol, materialPass * mix(0.3, 1.0, sunCinematic.x));
 }
 
 // Architectural edge contact (street plinth grounding, eave/cornice shadow) and subtle macro wall variation.
@@ -189,9 +192,10 @@ vec3 blockRoofMaterialResponse(vec3 shaded, vec3 base, vec3 p, vec3 N, float sha
   float lum = dot(base, vec3(0.299, 0.587, 0.114));
   float sat = max(base.r, max(base.g, base.b)) - min(base.r, min(base.g, base.b));
   bool coolSlateOrZinc = sat < 0.10 && (base.b >= base.r - 0.015 || lum <= 0.36);
-  vec3 outCol = coolSlateOrZinc ? shaded * mix(vec3(1.0), vec3(0.88, 0.94, 1.05), day * 0.8) : shaded;
+  vec3 outCol = coolSlateOrZinc ? shaded * mix(vec3(1.0), vec3(0.88, 0.94, 1.05), day * 0.8 * sunCinematic.x) : shaded;
   float fresnel = (coolSlateOrZinc ? 0.09 : 0.03) + 0.91 * pow(1.0 - ndv, 4.0);
   vec3 skyRefl = mix(sunSkyTint, sunAmbient, 0.38) * (0.85 + 0.25 * sunGrade.w);
+  skyRefl = mix(vec3(dot(skyRefl, vec3(0.2126, 0.7152, 0.0722))), skyRefl, sunCinematic.x);
   float reflAmt = clamp(fresnel * (coolSlateOrZinc ? 0.42 : 0.16) * (0.45 + 0.55 * shadowVis), 0.0, 0.35) * mix(0.14, 1.0, day);
   return mix(shaded, mix(outCol, max(outCol, skyRefl), reflAmt), materialPass);
 }
