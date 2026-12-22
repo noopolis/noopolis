@@ -19,7 +19,7 @@ export const photoFacadeLayout = [
 ] as const;
 
 const glsl = (n: number): string => n.toFixed(3);
-// Lowered after PR 104 neutral daylight-shade ground bounce landed so shade is not lifted twice.
+// Balanced against neutral daylight-shade ground bounce so shaded brick is not lifted twice.
 export const PHOTO_FACADE_SHADE_LIFT = 0.15;
 
 export const photoFacadeVertexShader = `precision highp float;

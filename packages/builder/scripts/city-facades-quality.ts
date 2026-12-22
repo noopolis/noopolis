@@ -137,7 +137,7 @@ export function neutralizePaleTrim(rgba: Uint8Array): TrimMetrics {
   return measureTrimNeutrality(rgba);
 }
 
-/** Validates a restored facade texture against hard Lead guards (zero sky-key pixels, neutral white trim). */
+/** Validates a restored facade texture against hard quality guards (zero sky-key pixels, neutral white trim). */
 export function validateRestoredTexture(rgba: Uint8Array): { ok: boolean; skyKeyPixels: number; trim: TrimMetrics; errors: string[] } {
   const skyKeyPixels = countSkyKeyPixels(rgba);
   const trim = measureTrimNeutrality(rgba);

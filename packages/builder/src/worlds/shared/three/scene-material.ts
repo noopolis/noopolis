@@ -343,23 +343,12 @@ export class SceneMaterials {
     });
   }
 
-  ensurePaintings(renderer: WebGLRenderer, spec: PaintingAtlasSpec, needsArt = true): void {
-    this.paintingSurfaces.ensure(renderer, spec, needsArt);
-  }
+  ensurePaintings(renderer: WebGLRenderer, spec: PaintingAtlasSpec, needsArt = true): void { this.paintingSurfaces.ensure(renderer, spec, needsArt); }
   paintingsPending(): boolean { return this.paintingSurfaces.pending(); }
-  painting(decal: boolean): RawShaderMaterial {
-    return this.cached("painting/" + decal, () => paintingMaterial(decal, { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.paintingSurfaces.uniforms }));
-  }
-
-  configurePhotoFacades(spec: PhotoFacadeAtlasSpec | null): void {
-    this.photoFacadeSurfaces.configure(spec);
-  }
+  painting(decal: boolean): RawShaderMaterial { return this.cached("painting/" + decal, () => paintingMaterial(decal, { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.paintingSurfaces.uniforms })); }
+  configurePhotoFacades(spec: PhotoFacadeAtlasSpec | null): void { this.photoFacadeSurfaces.configure(spec); }
   photoFacadesPending(): boolean { return this.photoFacadeSurfaces.pending(); }
-  photoFacade(zone: string, renderer: WebGLRenderer, wantFull = true): RawShaderMaterial {
-    return this.photoFacadeSurfaces.materialFor(zone, renderer, {
-      daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.detail,
-    }, wantFull);
-  }
+  photoFacade(zone: string, renderer: WebGLRenderer, wantFull = true): RawShaderMaterial { return this.photoFacadeSurfaces.materialFor(zone, renderer, { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.detail }, wantFull); }
 
   dispose(): void {
     for (const material of [...this.fixed.values(), ...this.blends, ...this.surfaceBlends]) material.dispose();
@@ -380,9 +369,7 @@ export class SceneMaterials {
   }
 
   private cached(key: string, make: () => RawShaderMaterial): RawShaderMaterial {
-    let material = this.fixed.get(key);
-    if (!material) this.fixed.set(key, (material = make()));
-    return material;
+    let m = this.fixed.get(key); if (!m) this.fixed.set(key, (m = make())); return m;
   }
 
   private set(material: RawShaderMaterial, values: Readonly<Record<string, number | boolean>>): void {

@@ -1,6 +1,6 @@
 // Bakes real photo-rectified + restored house facades into per-zone WebP atlases + manifest.json.
 // Usage:
-//   node --conditions=noopolis-source scripts/city-facades-bake.ts amsterdam --area belt --pilot ../../.local/pilot-r3/model-a
+//   node --conditions=noopolis-source scripts/city-facades-bake.ts amsterdam --area belt --pilot <restored-dir>
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";

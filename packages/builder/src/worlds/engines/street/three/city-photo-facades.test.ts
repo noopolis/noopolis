@@ -124,6 +124,35 @@ describe("city-photo-facades", () => {
     assert.equal(hasMode4Door, true, "expected Mode 4 recessed door panel");
   });
 
+  it("skips outer white collar strips on wide ground-floor doors under 1.10 m", () => {
+    const map = cityMap("amsterdam");
+    const target = map.buildings[9686]!;
+    const runWithWin = (win: readonly [number, number, number, number, number]) => {
+      setPhotoFacadesManifest("amsterdam", {
+        version: 1,
+        city: "amsterdam",
+        attribution: "Facades: Panorama, Gemeente Amsterdam (open data)",
+        atlases: [{ id: "pilot_cam3", box: [-200, -100, -250, -150], file: "pilot_cam3.webp", phoneFile: "pilot_cam3_sm.webp", width: 2048, height: 2048 }],
+        edges: [{
+          b: 9686, e: 1, z: "pilot_cam3", uv: [0.01, 0.2, 0.35, 0.95], h: 18, flip: true,
+          rgb: [60, 52, 50], trim: [232, 228, 214], gable: [11, 13, 14, 15, 16, 15, 13, 12, 11],
+          wins: [win],
+        }],
+        colors: { "9686": [60, 52, 50] },
+      });
+      const index = new BackdropIndex(map, new Set());
+      while (!index.prepare()) { /* finish index */ }
+      const level = photoFacadeLevels(map, index, 1.5)[0]!;
+      const col = Math.floor((target.centre[0] - index.left) / level.size);
+      const row = Math.floor((target.centre[1] - index.near) / level.size);
+      const relief = level.build(col, row).photoFacades?.find((c) => c.zone === "");
+      return relief ? relief.vertices.length / photoFacadeFloats : 0;
+    };
+    const wideGroundDoorVerts = runWithWin([2.0, 4.1, 0.25, 2.75, RECESS_FLAG]);
+    const upperWindowVerts = runWithWin([2.0, 3.4, 3.2, 5.2, RECESS_FLAG]);
+    assert.ok(wideGroundDoorVerts < upperWindowVerts, "wide ground-floor door under 1.10 m must skip outer collar and sill");
+  });
+
   it("compiles clean GLSL3 photo facade vertex and fragment shaders with glass, recess, and micro-relief chunks", () => {
     assert.ok(photoFacadeVertexShader.includes("in vec4 facadeMeta;"));
     assert.ok(photoFacadeFragmentShader.includes("realWindowGlass("));

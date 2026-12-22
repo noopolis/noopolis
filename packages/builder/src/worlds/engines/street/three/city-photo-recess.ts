@@ -133,9 +133,11 @@ export function emitRecessedOpenings(
       [bx1, wy0, bz1], [cfx1, wy0, cfz1], [cfx1, wy1, cfz1], [bx1, wy1, bz1],
       [-tx, 0, -tz], jUv, jUv, jUv, jUv, jMeta, jMeta, jMeta, jMeta,
     );
-    // Front casing collar ONLY on windows (never on doors, which already have their painted frame on the 64 px/m texture -> no double white lines!)
+    // Front casing collar ONLY on upper windows (skip all doors and ground-floor openings under 1.10 m,
+    // including wide double warehouse doors, which already carry painted frames at 64 px/m -> no double white lines!)
     const collarIn = 0.012 / CITY_UNIT;
-    if (!isDoor) {
+    const skipCollar = isDoor || y0M < 1.10;
+    if (!skipCollar) {
       relief.quad(
         [cfx0 - tx * collarW, wy0, cfz0 - tz * collarW], [cfx0 + tx * collarIn, wy0, cfz0 + tz * collarIn],
         [cfx0 + tx * collarIn, wy1 + collarW, cfz0 + tz * collarIn], [cfx0 - tx * collarW, wy1 + collarW, cfz0 - tz * collarW],
@@ -152,7 +154,7 @@ export function emitRecessedOpenings(
         [cfx0, wy1, cfz0], [bx0, wy1, bz0], [bx1, wy1, bz1], [cfx1, wy1, cfz1],
         [0, -1, 0], jUv, jUv, jUv, jUv, jMeta, jMeta, jMeta, jMeta,
       );
-      if (!isDoor) {
+      if (!skipCollar) {
         relief.quad(
           [cfx0 - tx * collarW, wy1 - collarIn, cfz0 - tz * collarW], [cfx1 + tx * collarW, wy1 - collarIn, cfz1 + tz * collarW],
           [cfx1 + tx * collarW, wy1 + collarW, cfz1 + tz * collarW], [cfx0 - tx * collarW, wy1 + collarW, cfz0 - tz * collarW],
