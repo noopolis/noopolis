@@ -1,6 +1,5 @@
 // GLSL3 chunks and constants of the scene shader, shared with the software painter's lamps and weather so robots
 // move, lamps glow, sun lights and shadows fall, and weather blends consistently. Plain strings: no three.js import.
-
 import { bodyGaitShader, bodyIdleShader, bodySkinShader, lamplight, SKY_COLS, SKY_ROWS, solidAlpha, vehicleRigShader, ancientFinishId } from "../layout/index.ts";
 import { FINISH_OFFSET } from "./ancient-ink.ts";
 import { ancientFinishChunk } from "./ancient-finish-chunks.ts";
