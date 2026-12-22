@@ -2,14 +2,15 @@
 // lightmaps (sky bounce + lamp bounce multiplied by hour of day), live shadowed sun patches from SunShadowPass,
 // and soft architectural PMREM floor reflections.
 import {
-  Color, DirectionalLight, DoubleSide, FrontSide, Group, HemisphereLight, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Scene,
+  Color, DirectionalLight, DoubleSide, FrontSide, Group, HemisphereLight, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Scene, Vector3,
   type Material, type Object3D, type Texture, type WebGLRenderer, type WebGLRenderTarget,
 } from "three";
 import {
-  applyAgxExposureShader, applyDualLightmapShader, applyGlassMirrorShader, createGiUniforms,
+  applyAgxExposureShader, applyStationShader, applyGlassMirrorShader, createGiUniforms,
   makeInteriorEnv, makeSkyEnv, pmremFromEquirect, readHbfPassMode, syncGiUniforms, takeBakedPictures,
   type GiUniforms, type SunShadowUniforms,
 } from "./landmark-gi-lightmap.ts";
+import { eyeInFrame } from "./landmark-eye.ts";
 import type { LandmarkGlbDraw, SceneLighting } from "./scene-frame.ts";
 
 export interface LandmarkSource {
@@ -107,9 +108,10 @@ async function parseLandmarkGlb(
     localEnvRts.push(rt);
     interiorEnv = rt.texture;
   }
-  const hallGi = lmSkyTex && lmLampTex ? createGiUniforms(lmSkyTex, lmLampTex, sunUniforms, envHallTex, envSiteTex) : null;
-  const upperGi = lmUpperSkyTex && lmUpperLampTex ? createGiUniforms(lmUpperSkyTex, lmUpperLampTex, sunUniforms, envHallTex, envSiteTex) : null;
-  const tiefGi = lmTiefTex ? createGiUniforms(lmTiefTex, lmTiefTex, undefined, envHallTex, envSiteTex) : null;
+  const eye = { value: new Vector3() };
+  const hallGi = lmSkyTex && lmLampTex ? createGiUniforms(lmSkyTex, lmLampTex, sunUniforms, envHallTex, envSiteTex, eye) : null;
+  const upperGi = lmUpperSkyTex && lmUpperLampTex ? createGiUniforms(lmUpperSkyTex, lmUpperLampTex, sunUniforms, envHallTex, envSiteTex, eye) : null;
+  const tiefGi = lmTiefTex ? createGiUniforms(lmTiefTex, lmTiefTex, undefined, envHallTex, envSiteTex, eye) : null;
   const passModeUniform = hallGi?.uPassMode ?? { value: readHbfPassMode() };
   const skyGainUniform = hallGi?.uSkyGain ?? { value: 1.0 };
 
@@ -128,6 +130,7 @@ async function parseLandmarkGlb(
     group.traverse((obj) => {
       if (!(obj instanceof Mesh) || !obj.visible) return;
       obj.frustumCulled = false;
+      obj.onBeforeRender = (_renderer, _scene, camera) => { eyeInFrame(camera, group, eye.value); };
       const hasColor = Boolean(obj.geometry.getAttribute("color"));
       const hasUv1 = Boolean(obj.geometry.getAttribute("uv1"));
       const rawList = Array.isArray(obj.material) ? obj.material : [obj.material];
@@ -153,22 +156,20 @@ async function parseLandmarkGlb(
             const isVault = low.includes("glassvault");
             const p = new MeshPhysicalMaterial({
               name: orig.name,
-              color: isPortalIn ? new Color(0.56, 0.78, 0.98) : isPortalOut ? new Color(0.055, 0.21, 0.26) : isCurtain ? new Color(0.075, 0.26, 0.32) : isVault ? new Color(0.68, 0.82, 0.88) : orig.color.clone(),
+              color: isPortalIn ? new Color(0.30, 0.74, 0.92) : isPortalOut ? new Color(0.055, 0.21, 0.26) : isCurtain ? new Color(0.075, 0.26, 0.32) : isVault ? new Color(0.44, 0.68, 0.73) : orig.color.clone(),
               roughness: isPortalIn ? 0.04 : Math.min(0.04, orig.roughness),
               metalness: 0.0,
               ior: 1.54,
               reflectivity: 1.0,
-              clearcoat: isPortalIn ? 0.2 : 1.0,
-              clearcoatRoughness: 0.03,
               transparent: true,
-              opacity: isPortalIn ? 0.20 : isPortalOut ? 0.52 : isCurtain ? 0.68 : isVault ? 0.28 : orig.opacity,
+              opacity: isPortalIn ? 0.26 : isPortalOut ? 0.52 : isCurtain ? 0.68 : isVault ? 0.36 : orig.opacity,
               depthWrite: false,
               side: isPortalOut || isPortalIn ? FrontSide : DoubleSide,
-              ...(isPortalIn ? { emissive: new Color(0.34, 0.62, 0.92), emissiveIntensity: 0.48 } : {}),
-              ...(isVault ? { emissive: new Color(0.42, 0.58, 0.68), emissiveIntensity: 0.45 } : {}),
+              ...(isPortalIn ? { emissive: new Color(0.14, 0.60, 0.86), emissiveIntensity: 0.48 } : {}),
+              ...(isVault ? { emissive: new Color(0.28, 0.48, 0.54), emissiveIntensity: 0.45 } : {}),
             });
             if ((isPortalOut || isCurtain) && envSiteTex) {
-              applyGlassMirrorShader(p, envSiteTex, isPortalOut, passModeUniform, skyGainUniform);
+              applyGlassMirrorShader(p, envSiteTex, isPortalOut, passModeUniform, skyGainUniform, eye);
             } else {
               applyAgxExposureShader(p, passModeUniform, isPortalIn || isVault, isVault ? 1.35 : 1.0);
             }
@@ -181,7 +182,7 @@ async function parseLandmarkGlb(
           if (!cloned) {
             cloned = orig.clone();
             if (hasColor) cloned.vertexColors = true;
-            applyDualLightmapShader(cloned, groupGi, isHall && isHallFloor);
+            applyStationShader(cloned, groupGi, isHall && isHallFloor ? "floor" : "baked");
             groupCloneCache.set(orig, cloned);
           }
           mat = cloned;
@@ -190,7 +191,14 @@ async function parseLandmarkGlb(
           const isOutLetters = low.includes("portalletters") && !low.includes("portallettersin");
           if (isOutLetters) { obj.renderOrder = 20; mat.transparent = true; mat.opacity = 1.0; mat.depthWrite = false; }
           const extExp = isOutLetters ? 6.0 : !isInterior && !isUpper && !isEmissive && !isPortalText ? 1.62 : 1.0;
-          applyAgxExposureShader(mat, passModeUniform, isEmissive || isPortalText, extExp);
+          // One paint serves every group of the file, but each group stands in its own light
+          const paintGi = low.startsWith("hbfpaint") ? isTief ? tiefGi : isUpper ? null : hallGi : null;
+          if (paintGi) {
+            mat = groupCloneCache.get(orig) ?? orig.clone();
+            if (!groupCloneCache.has(orig)) applyStationShader(mat, paintGi, "paint");
+            groupCloneCache.set(orig, mat);
+          }
+          else applyAgxExposureShader(mat, passModeUniform, isEmissive || isPortalText, extExp);
         }
         materials.add(mat);
         if (!seenTarget.has(mat)) {
@@ -207,7 +215,8 @@ async function parseLandmarkGlb(
           else if (low.includes("warmshelf")) mat.emissiveIntensity = 0.92;
           else if (low.includes("shop_")) mat.emissiveIntensity = 0.48;
           else if (low.includes("info")) mat.emissiveIntensity = 0.76;
-          else if ((low.includes("sign") && !low.includes("taxi")) || low.includes("dbblue")) { mat.color.setRGB(0.62, 0.90, 1.06); mat.emissive.setRGB(0.62, 0.90, 1.06); mat.emissiveIntensity = Math.min(mat.emissiveIntensity, 0.95); }
+          else if (low.includes("dbblue")) { mat.emissive.copy(mat.color); mat.emissiveIntensity = 0.5; }
+          else if (low.includes("sign") && !low.includes("taxi")) { mat.color.setRGB(0.62, 0.90, 1.06); mat.emissive.setRGB(0.62, 0.90, 1.06); mat.emissiveIntensity = Math.min(mat.emissiveIntensity, 0.95); }
           else if ((low.includes("trainpart") || (isUpper && !isGlass && !wantsGi && !isEmissive)) && !low.includes("glass")) {
             const lum = mat.color.r + mat.color.g + mat.color.b;
             const isRed = mat.color.r > 0.16 && mat.color.g < 0.08;
@@ -224,7 +233,7 @@ async function parseLandmarkGlb(
           mat.envMap = isInterior && !isGlass ? interiorEnv : skyEnv;
           const isPortalIn = low.includes("glassportalin");
           const isTrainGlass = low.includes("trainpart") && low.includes("glass");
-          const baseIntensity = isPortalIn ? 0.45 : isGlass ? 1.45 : isTrainGlass ? 0.10 : isHallFloor ? 0.25 : isInterior ? 0.35 : 0.85;
+          const baseIntensity = isPortalIn ? 0.45 : low.includes("glassclear") ? 0.5 : isGlass ? 1.45 : isTrainGlass ? 0.10 : isHallFloor ? 0.25 : isInterior ? 0.35 : 0.85;
           mat.envMapIntensity = baseIntensity;
           envTargets.push({ mat, baseIntensity, isInterior, dayGlow });
         }

@@ -3,7 +3,7 @@
 export const STATION_FLOOR_GLSL = `
 float hbfSlabJointMask(vec2 p) {
   vec2 f = abs(fract(p / 1.2) - 0.5) * 2.0;
-  return 1.0 - max(smoothstep(0.96, 0.994, f.x), smoothstep(0.96, 0.994, f.y)) * 0.44;
+  return 1.0 - max(smoothstep(0.96, 0.994, f.x), smoothstep(0.96, 0.994, f.y)) * 0.20;
 }
 // Where the station's own roofs and floors let the sun through, for a point and a sun direction in its frame.
 float hbfOpenToSun(vec3 lp, vec3 d) {
@@ -29,10 +29,25 @@ float hbfOpenToSun(vec3 lp, vec3 d) {
   float edge = smoothstep(0.06, 0.09, abs(fract(roof.y / 1.57 + 0.25) - 0.5));
   return open * rib * mix(0.35, 1.0, purlin) * mix(0.55, 1.0, edge);
 }
+// 1 between the two glass fronts and the office walls, 0 outside.
+float hbfInHall(vec3 p) {
+  float z = p.z - 0.42 * p.x;
+  return step(-19.9, p.x) * step(p.x, 22.9) * smoothstep(-87.0, -84.5, z) * smoothstep(73.0, 70.5, z);
+}
+// Light on painted parts that carry no baked picture: the hall's soft light, the open sky, the lamps and the sun.
+vec3 hbfPaintLight(vec3 lp, vec3 ln, vec3 sunDir, vec3 sunCol, float skyGain, float lampGain) {
+  float up = 0.5 + 0.5 * ln.y, inside = hbfInHall(lp);
+  vec3 soft = mix(mix(vec3(0.36, 0.41, 0.47), vec3(0.98, 1.10, 1.28), up), mix(vec3(0.16, 0.18, 0.21), vec3(0.50, 0.56, 0.63), up), inside);
+  vec3 lamps = mix(vec3(0.09, 0.082, 0.070), vec3(0.24, 0.215, 0.180), up);
+  float ndl = max(dot(ln, normalize(sunDir)), 0.0);
+  // The lower platforms see no sky and stand under close lamps
+  lamps *= skyGain > 0.0 ? 1.0 : 3.0;
+  return soft * skyGain + lamps * lampGain + sunCol * vec3(1.45, 1.70, 2.20) * ndl * mix(0.85, hbfOpenToSun(lp, normalize(sunDir)), inside);
+}
 vec3 hbfCitySunPatch(vec3 lp, vec3 ln, vec3 sunDir, vec3 sunCol) {
   float ndl = max(dot(normalize(ln), normalize(sunDir)), 0.0);
   if (ndl <= 0.02 || (sunCol.r + sunCol.g + sunCol.b) < 0.01) return vec3(0.0);
-  return sunCol * vec3(1.30, 1.12, 0.86) * ndl * hbfOpenToSun(lp, normalize(sunDir)) * 1.15;
+  return sunCol * vec3(1.40, 1.55, 1.95) * ndl * hbfOpenToSun(lp, normalize(sunDir));
 }
 // What a polished floor sees of the skewed glass front ahead, the glass roof and the dark office walls.
 vec3 hbfHallEndView(vec3 lp, vec3 r, float end, float day) {
@@ -48,9 +63,9 @@ vec3 hbfHallEndView(vec3 lp, vec3 r, float end, float day) {
   float leaf = 0.30 + 0.45 * smoothstep(0.18, 0.32, abs(fract(p.x / 4.35) - 0.5));
   vec3 glass = sky * mix(leaf, 0.72 + 0.28 * net, smoothstep(3.1, 4.0, p.y));
   vec3 q = lp + r * min(tx, ty);
-  float roof = step(ty, tx) * smoothstep(0.08, 0.2, abs(fract(q.z / 6.27) - 0.5));
+  float roof = smoothstep(0.08, 0.2, abs(fract(q.z / 6.27) - 0.5));
   float pane = smoothstep(0.06, 0.16, abs(fract(q.z / 1.5) - 0.5)) * smoothstep(0.06, 0.16, abs(fract(q.y / 1.5) - 0.5));
-  vec3 rest = mix(dark * (0.4 + 0.9 * pane), sky * 0.62, roof);
+  vec3 rest = mix(dark * (0.4 + 0.9 * pane), mix(min(dark * 0.5, sky), sky * 0.62, roof), step(ty, tx));
   return mix(rest, glass, front);
 }
 vec3 hbfFloorGloss(vec3 lp, vec3 eyeL, float skyGain, float lampGain) {
@@ -79,3 +94,15 @@ vec3 hbfFloorGloss(vec3 lp, vec3 eyeL, float skyGain, float lampGain) {
   float fresnel = 0.05 + 0.62 * pow(1.0 - clamp(vL.y, 0.0, 1.0), 3.0);
   return envLin * fresnel * hbfSlabJointMask(lp.xz) * occ * mix(1.0, 0.62, day);
 }`;
+
+/** What the south front mirrors: the lattice of its own canopy over the sky and the houses across the square. */
+export const CANOPY_MIRROR_GLSL = `
+vec3 hbfUnderCanopy(vec3 seen, vec3 lp, vec3 r) {
+  if (r.z <= 0.0) return seen;
+  float rise = (25.5 - 0.02 * (lp.x - 1.0) * (lp.x - 1.0) - lp.y) / max(r.y, 0.02);
+  vec3 q = lp + r * rise;
+  float across = abs(fract((q.x + 0.4 * q.z) / 1.75) - 0.5), along = abs(fract(q.z / 2.6) - 0.5);
+  float open = smoothstep(0.04, 0.12, across) * smoothstep(0.03, 0.09, along);
+  return mix(seen, seen * mix(0.14, 0.62, open), smoothstep(23.0, 21.0, rise * r.z));
+}
+`;

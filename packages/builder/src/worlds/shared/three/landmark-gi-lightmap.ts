@@ -4,7 +4,7 @@ import {
   DataTexture, EquirectangularReflectionMapping, LinearFilter, Matrix4, Mesh, MeshStandardMaterial, PMREMGenerator,
   UnsignedByteType, Vector3, type Material, type Object3D, type Texture, type WebGLRenderer, type WebGLRenderTarget,
 } from "three";
-import { STATION_FLOOR_GLSL } from "./landmark-floor-glsl.ts";
+import { CANOPY_MIRROR_GLSL, STATION_FLOOR_GLSL } from "./landmark-floor-glsl.ts";
 import type { SceneLighting } from "./scene-frame.ts";
 import type { SunShadowPass } from "./sun-shadow-pass.ts";
 
@@ -32,6 +32,8 @@ export interface GiUniforms {
   readonly uSunLightMatrix: { value: Matrix4 };
   readonly uSunShadowMap: { value: Texture };
   readonly uSunShadowParams: { value: readonly number[] };
+  /** Where the camera stands in the frame of the station (`eyeInFrame`). */
+  readonly uHbfEye: { value: Vector3 };
 }
 
 const FILMIC_GLSL = `
@@ -55,6 +57,23 @@ vec2 hbfDirToEquirectUv(vec3 dir) {
   float u = fract(atan(d.x, -d.z) / 6.2831853 + 0.5);
   float v = clamp(0.5 - asin(clamp(d.y, -1.0, 1.0)) / 3.14159265, 0.004, 0.996);
   return vec2(u, v);
+}
+`;
+
+const ENV_ROUGH_GLSL = `
+vec3 hbfSampleEnvRough(sampler2D envTex, vec3 dir, float spread) {
+  vec2 uv = hbfDirToEquirectUv(dir);
+  float du = spread, dv = spread * 1.4;
+  vec3 c = texture2D(envTex, uv).rgb * 0.26;
+  c += texture2D(envTex, vec2(fract(uv.x + du), uv.y)).rgb * 0.11;
+  c += texture2D(envTex, vec2(fract(uv.x - du), uv.y)).rgb * 0.11;
+  c += texture2D(envTex, vec2(uv.x, clamp(uv.y + dv, 0.004, 0.996))).rgb * 0.11;
+  c += texture2D(envTex, vec2(uv.x, clamp(uv.y - dv, 0.004, 0.996))).rgb * 0.11;
+  c += texture2D(envTex, vec2(fract(uv.x + du * 0.7), clamp(uv.y + dv * 0.7, 0.004, 0.996))).rgb * 0.075;
+  c += texture2D(envTex, vec2(fract(uv.x - du * 0.7), clamp(uv.y + dv * 0.7, 0.004, 0.996))).rgb * 0.075;
+  c += texture2D(envTex, vec2(fract(uv.x + du * 0.7), clamp(uv.y - dv * 0.7, 0.004, 0.996))).rgb * 0.075;
+  c += texture2D(envTex, vec2(fract(uv.x - du * 0.7), clamp(uv.y - dv * 0.7, 0.004, 0.996))).rgb * 0.075;
+  return c * ${LM_RANGE.toFixed(1)};
 }
 `;
 
@@ -135,6 +154,7 @@ export function createGiUniforms(
   sunUniforms?: SunShadowUniforms,
   envHallTex?: Texture | null,
   envSiteTex?: Texture | null,
+  uHbfEye = { value: new Vector3() },
 ): GiUniforms {
   lmSkyTex.channel = 1;
   lmLampTex.channel = 1;
@@ -148,12 +168,13 @@ export function createGiUniforms(
     uSunLightMatrix: sunUniforms ? sunUniforms.sunLightMatrix : { value: new Matrix4() },
     uSunShadowMap: sunUniforms ? sunUniforms.sunShadowMap : { value: fallbackTex },
     uSunShadowParams: sunUniforms ? sunUniforms.sunShadowParams : { value: [0, 0, 0, 0] },
+    uHbfEye,
   };
 }
 
 export function syncGiUniforms(gi: GiUniforms, lighting: SceneLighting, mode: "hall" | "upper" | "tief" = "hall", yaw = 0): void {
   if (mode === "tief") {
-    gi.uSkyGain.value = 0.0; gi.uLampGain.value = 0.46; gi.uSunColor.value.set(0, 0, 0);
+    gi.uSkyGain.value = 0.0; gi.uLampGain.value = 0.60; gi.uSunColor.value.set(0, 0, 0);
     return;
   }
   const night = lighting.glow;
@@ -178,21 +199,22 @@ export function syncGiUniforms(gi: GiUniforms, lighting: SceneLighting, mode: "h
   }
 }
 
-export function applyDualLightmapShader(mat: MeshStandardMaterial, gi: GiUniforms, isFloor = false): void {
-  mat.lightMap = gi.uLmSky.value;
-  mat.lightMapIntensity = 1.0;
+/** Lights a station part: from its baked pictures (`baked`, `floor` with a mirror) or, where it has none, by the hall's own light (`paint`). */
+export function applyStationShader(mat: MeshStandardMaterial, gi: GiUniforms, kind: "baked" | "floor" | "paint" = "baked"): void {
+  const isFloor = kind === "floor", isPaint = kind === "paint";
+  if (!isPaint) { mat.lightMap = gi.uLmSky.value; mat.lightMapIntensity = 1.0; }
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       uLmSky: gi.uLmSky, uLmLamp: gi.uLmLamp, uEnvHall: gi.uEnvHall, uEnvSite: gi.uEnvSite,
       uSkyGain: gi.uSkyGain, uLampGain: gi.uLampGain, uPassMode: gi.uPassMode,
-      uSunDir: gi.uSunDir, uSunColor: gi.uSunColor, uFloorMirror: { value: isFloor ? 1.0 : 0.0 },
+      uSunDir: gi.uSunDir, uSunColor: gi.uSunColor, uHbfEye: gi.uHbfEye, uFloorMirror: { value: isFloor ? 1.0 : 0.0 },
     });
 
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vHbfLocalPos;\nvarying vec3 vHbfEyeLocal;\nvarying vec3 vHbfLocalNorm;")
+      .replace("#include <common>", "#include <common>\nvarying vec3 vHbfLocalPos;\nvarying vec3 vHbfLocalNorm;")
       .replace(
         "#include <worldpos_vertex>",
-        "#include <worldpos_vertex>\nvHbfLocalPos = position;\nvHbfLocalNorm = normalize(objectNormal);\nvHbfEyeLocal = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;",
+        "#include <worldpos_vertex>\nvHbfLocalPos = position;\nvHbfLocalNorm = normalize(objectNormal);",
       );
 
     shader.fragmentShader = shader.fragmentShader
@@ -204,41 +226,30 @@ uniform sampler2D uLmLamp;
 uniform sampler2D uEnvHall;
 uniform sampler2D uEnvSite;
 uniform float uSkyGain, uLampGain, uPassMode, uFloorMirror;
-uniform vec3 uSunDir, uSunColor;
-varying vec3 vHbfLocalPos, vHbfEyeLocal, vHbfLocalNorm;
+uniform vec3 uSunDir, uSunColor, uHbfEye;
+varying vec3 vHbfLocalPos, vHbfLocalNorm;
 ${FILMIC_GLSL}
-vec3 hbfSampleEnvRough(sampler2D envTex, vec3 dir, float spread) {
-  vec2 uv = hbfDirToEquirectUv(dir);
-  float du = spread, dv = spread * 1.4;
-  vec3 c = texture2D(envTex, uv).rgb * 0.26;
-  c += texture2D(envTex, vec2(fract(uv.x + du), uv.y)).rgb * 0.11;
-  c += texture2D(envTex, vec2(fract(uv.x - du), uv.y)).rgb * 0.11;
-  c += texture2D(envTex, vec2(uv.x, clamp(uv.y + dv, 0.004, 0.996))).rgb * 0.11;
-  c += texture2D(envTex, vec2(uv.x, clamp(uv.y - dv, 0.004, 0.996))).rgb * 0.11;
-  c += texture2D(envTex, vec2(fract(uv.x + du * 0.7), clamp(uv.y + dv * 0.7, 0.004, 0.996))).rgb * 0.075;
-  c += texture2D(envTex, vec2(fract(uv.x - du * 0.7), clamp(uv.y + dv * 0.7, 0.004, 0.996))).rgb * 0.075;
-  c += texture2D(envTex, vec2(fract(uv.x + du * 0.7), clamp(uv.y - dv * 0.7, 0.004, 0.996))).rgb * 0.075;
-  c += texture2D(envTex, vec2(fract(uv.x - du * 0.7), clamp(uv.y - dv * 0.7, 0.004, 0.996))).rgb * 0.075;
-  return c * ${LM_RANGE.toFixed(1)};
-}
-${STATION_FLOOR_GLSL}`,
+${ENV_ROUGH_GLSL}${STATION_FLOOR_GLSL}`,
       )
       .replace(
         "#include <lights_fragment_end>",
         `#include <lights_fragment_end>
-#ifdef USE_LIGHTMAP
-  vec3 giIrr = (texture2D(uLmSky, vLightMapUv).rgb * uSkyGain + texture2D(uLmLamp, vLightMapUv).rgb * uLampGain) * ${LM_RANGE.toFixed(1)};
-  vec3 sunPatch = hbfCitySunPatch(vHbfLocalPos, vHbfLocalNorm, uSunDir, uSunColor);
+  ${isPaint ? `vec3 sunPatch = vec3(0.0);
+  vec3 giIrr = hbfPaintLight(vHbfLocalPos, normalize(vHbfLocalNorm), uSunDir, uSunColor, uSkyGain, uLampGain);`
+    : `vec3 skyIrr = texture2D(uLmSky, vLightMapUv).rgb;
+  skyIrr = mix(vec3(dot(skyIrr, vec3(0.2126, 0.7152, 0.0722))), skyIrr, 0.55);  // The baked sky is bluer than the one drawn
+  vec3 giIrr = (skyIrr * uSkyGain + texture2D(uLmLamp, vLightMapUv).rgb * uLampGain) * ${LM_RANGE.toFixed(1)};
+  vec3 sunPatch = hbfCitySunPatch(vHbfLocalPos, vHbfLocalNorm, uSunDir, uSunColor);`}
   vec3 diffOut = diffuseColor.rgb * (giIrr + sunPatch);
   vec3 specOut = vec3(0.0);
   if (uFloorMirror > 0.5) {
     float joint = hbfSlabJointMask(vHbfLocalPos.xz);
-    diffOut = diffuseColor.rgb * (giIrr * vec3(0.42, 0.44, 0.48) + sunPatch * 0.90) * joint;
-    specOut = hbfFloorGloss(vHbfLocalPos, vHbfEyeLocal, uSkyGain, uLampGain);
+    diffOut = diffuseColor.rgb * (giIrr * mix(vec3(0.52), vec3(0.25, 0.27, 0.30), clamp(uSkyGain / 0.54, 0.0, 1.0)) + sunPatch * 0.80) * joint;
+    specOut = hbfFloorGloss(vHbfLocalPos, uHbfEye, uSkyGain, uLampGain);
   } else {
-    float ndv = clamp(abs(dot(normalize(vHbfLocalNorm), normalize(vHbfEyeLocal - vHbfLocalPos))), 0.0, 1.0);
+    float ndv = clamp(abs(dot(normalize(vHbfLocalNorm), normalize(uHbfEye - vHbfLocalPos))), 0.0, 1.0);
     float specAmt = (1.0 - roughnessFactor) * (1.0 - roughnessFactor) * (0.04 + 0.34 * pow(1.0 - ndv, 4.0));
-    specOut = hbfSampleEnvRough(uEnvHall, reflect(-normalize(vHbfEyeLocal - vHbfLocalPos), normalize(vHbfLocalNorm)), 0.032) * specAmt * mix(0.3, 1.0, uSkyGain);
+    specOut = hbfSampleEnvRough(uEnvHall, reflect(-normalize(uHbfEye - vHbfLocalPos), normalize(vHbfLocalNorm)), 0.032) * specAmt * mix(0.3, 1.0, uSkyGain);
   }
   reflectedLight.directDiffuse = vec3(0.0);
   reflectedLight.directSpecular = vec3(0.0);
@@ -251,12 +262,11 @@ ${STATION_FLOOR_GLSL}`,
   } else {
     reflectedLight.indirectDiffuse = diffOut;
     reflectedLight.indirectSpecular = specOut;
-  }
-#endif`,
+  }`,
       )
       .replace("#include <colorspace_fragment>", "gl_FragColor.rgb = hbfFilmicSrgb(gl_FragColor.rgb, 1.0);");
   };
-  mat.customProgramCacheKey = () => (isFloor ? "hbf-gi-filmic-floor-v11" : "hbf-gi-filmic-v11");
+  mat.customProgramCacheKey = () => `hbf-gi-filmic-${kind}-v14`;
 }
 
 // At night some offices behind the outer glass are lit, storey by storey.
@@ -271,16 +281,18 @@ export function applyGlassMirrorShader(
   isPortalOut: boolean,
   uPassMode: { value: number },
   uSkyGain: { value: number },
+  uHbfEye: { value: Vector3 },
 ): void {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms["uEnvSite"] = { value: envSiteTex };
     shader.uniforms["uPassMode"] = uPassMode;
     shader.uniforms["uSkyGain"] = uSkyGain;
+    shader.uniforms["uHbfEye"] = uHbfEye;
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vHbfLocalPos;\nvarying vec3 vHbfEyeLocal;\nvarying vec3 vHbfLocalNorm;")
+      .replace("#include <common>", "#include <common>\nvarying vec3 vHbfLocalPos;\nvarying vec3 vHbfLocalNorm;")
       .replace(
         "#include <worldpos_vertex>",
-        "#include <worldpos_vertex>\nvHbfLocalPos = position;\nvHbfLocalNorm = normalize(objectNormal);\nvHbfEyeLocal = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;",
+        "#include <worldpos_vertex>\nvHbfLocalPos = position;\nvHbfLocalNorm = normalize(objectNormal);",
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -288,13 +300,14 @@ export function applyGlassMirrorShader(
         `#include <common>
 uniform sampler2D uEnvSite;
 uniform float uPassMode, uSkyGain;
-varying vec3 vHbfLocalPos, vHbfEyeLocal, vHbfLocalNorm;
-${FILMIC_GLSL}`,
+uniform vec3 uHbfEye;
+varying vec3 vHbfLocalPos, vHbfLocalNorm;
+${FILMIC_GLSL}${CANOPY_MIRROR_GLSL}`,
       )
       .replace(
         "#include <lights_fragment_end>",
         `#include <lights_fragment_end>
-  vec3 vL = normalize(vHbfEyeLocal - vHbfLocalPos);
+  vec3 vL = normalize(uHbfEye - vHbfLocalPos);
   vec3 nL = normalize(vHbfLocalNorm);
   if (!gl_FrontFacing) nL = -nL;
   vec2 paneCell = floor(vec2(vHbfLocalPos.x * 0.5, vHbfLocalPos.y / 2.2));
@@ -305,11 +318,13 @@ ${FILMIC_GLSL}`,
   float day = clamp(uSkyGain / 0.54, 0.0, 1.0);
   vec3 envRaw = texture2D(uEnvSite, hbfDirToEquirectUv(sampleDir)).rgb * ${LM_RANGE.toFixed(1)} * mix(0.02, 1.0, day);
   float mullion = 1.0 - max(smoothstep(0.92, 0.985, abs(fract(vHbfLocalPos.x * 0.5) - 0.5) * 2.0), smoothstep(0.92, 0.985, abs(fract(vHbfLocalPos.y / 2.2) - 0.5) * 2.0)) * 0.78;
-  vec3 envLin = envRaw * mullion * 0.34;
+  ${isPortalOut ? "envRaw = hbfUnderCanopy(envRaw, vHbfLocalPos, rL);" : ""}
+  // The sky near the sun must not burn the pane white
+  vec3 envLin = envRaw * mullion * 0.62 / (1.0 + 0.9 * dot(envRaw, vec3(0.2126, 0.7152, 0.0722)));
   float ndv = clamp(abs(dot(nL, vL)), 0.0, 1.0);
   float fresnel = ${isPortalOut ? "0.42 + 0.56 * pow(1.0 - ndv, 2.2)" : "0.50 + 0.48 * pow(1.0 - ndv, 2.2)"};
   vec3 glassDiff = ${isPortalOut ? "vec3(0.004, 0.020, 0.024)" : "vec3(0.008, 0.038, 0.050)"} * mix(0.1, 1.0, day);${isPortalOut ? "" : LIT_OFFICES}
-  vec3 glassRefl = envLin * vec3(0.72, 1.12, 0.98) * fresnel;
+  vec3 glassRefl = envLin * vec3(0.52, 1.02, 1.12) * fresnel;
   reflectedLight.directDiffuse = vec3(0.0);
   reflectedLight.directSpecular = vec3(0.0);
   if (uPassMode > 1.5) {
@@ -325,14 +340,14 @@ ${FILMIC_GLSL}`,
       )
       .replace(
         "#include <colorspace_fragment>",
-        `float gNdv = clamp(abs(dot(normalize(vHbfLocalNorm), normalize(vHbfEyeLocal - vHbfLocalPos))), 0.0, 1.0);
+        `float gNdv = clamp(abs(dot(normalize(vHbfLocalNorm), normalize(uHbfEye - vHbfLocalPos))), 0.0, 1.0);
   float gF = ${isPortalOut ? "0.42 + 0.56 * pow(1.0 - gNdv, 2.2)" : "0.50 + 0.48 * pow(1.0 - gNdv, 2.2)"};
   float reflBright = clamp(dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
-  gl_FragColor.a = uPassMode > 1.5 ? clamp(gF + 0.25, 0.45, 0.96) : ${isPortalOut ? "mix(0.42 + 0.3 * gF, 0.94, smoothstep(0.0, 0.35, uSkyGain))" : "clamp(0.58 + gF * 0.34, 0.56, 0.94)"};
+  gl_FragColor.a = uPassMode > 1.5 ? clamp(gF + 0.25, 0.45, 0.96) : ${isPortalOut ? "mix(0.42 + 0.3 * gF, 0.86, smoothstep(0.0, 0.35, uSkyGain))" : "clamp(0.58 + gF * 0.34, 0.56, 0.94)"};
   gl_FragColor.rgb = hbfFilmicSrgb(gl_FragColor.rgb, 1.08);`,
       );
   };
-  mat.customProgramCacheKey = () => (isPortalOut ? "hbf-glass-portal-filmic-v9" : "hbf-glass-curtain-filmic-v8");
+  mat.customProgramCacheKey = () => (isPortalOut ? "hbf-glass-portal-filmic-v11" : "hbf-glass-curtain-filmic-v10");
 }
 
 export function applyAgxExposureShader(
