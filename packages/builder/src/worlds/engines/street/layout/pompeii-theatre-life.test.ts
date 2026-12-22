@@ -168,10 +168,11 @@ test("poses come out only for Pompeii and only at the scheduled hours", () => {
   assert.ok(poses.length > 400 && poses.every((p) => p.mode === "walk" && !p.offstage));
   assert.ok(poses.some((p) => p.posture === "seated") && poses.some((p) => p.posture === "standing"));
   const none: NightPose[] = [];
-  venueLifePoses(map, hh(7), (p) => none.push(p));
+  venueLifePoses(map, hh(7), (p) => { if (p["venue"] === "large-theatre") none.push(p); });
+  venueLifePoses(map, hh(3), (p) => none.push(p));
   venueLifePoses(map, -1, (p) => none.push(p));
   for (const city of ["rome", "athens"] as const) venueLifePoses(cityMap(city), hh(11), (p) => none.push(p));
-  assert.equal(none.length, 0, "empty off hours, and nothing in Rome or Athens");
+  assert.equal(none.length, 0, "the theatre is empty off hours, everything at night, and nothing in Rome or Athens");
 });
 
 test("the Odeon stays roofed at every hour", () => {

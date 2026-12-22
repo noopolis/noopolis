@@ -1,8 +1,9 @@
 // Ambient figures are scenery only. They never enter a resident's history or police reports.
-import { pointInRing } from "../../../shared/layout/index.ts";
+import { inFootprint, pointInRing } from "../../../shared/layout/index.ts";
 import type { TrafficPose } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { WALK_Y } from "../layout/city-map-levels.ts";
+import { mapBuildingId } from "../layout/city-map-visit.ts";
 import { windowRooms } from "../layout/city-map-window-rooms.ts";
 import { venueLifePoses } from "../layout/pompeii-theatre-life.ts";
 import type { NightPose } from "../layout/red-window-figures.ts";
@@ -28,8 +29,26 @@ function sites(map: CityMap) {
   return result;
 }
 
-export function nightStreetLife(map: CityMap | undefined, minute: number, emit: (pose: NightPose) => void, props: TrafficPose[]) {
-  if (map?.city === "pompeii") venueLifePoses(map, minute, emit);
+type OpenedAs = Iterable<{ readonly id: string; readonly x: number; readonly z: number }>;
+const opened = new WeakMap<CityMap, Map<number, string>>();
+/** The id a map building opens by: the place a society put in it, else the building itself. */
+function opensAs(map: CityMap, index: number, places: OpenedAs): string {
+  let ids = opened.get(map);
+  if (!ids) opened.set(map, (ids = new Map()));
+  let id = ids.get(index);
+  if (!id) {
+    const rings = map.buildings[index]?.rings ?? [];
+    id = [...places].find((p) => inFootprint([p.x, p.z], rings))?.id ?? mapBuildingId(index);
+    ids.set(index, id);
+  }
+  return id;
+}
+
+export function nightStreetLife(map: CityMap | undefined, minute: number, emit: (pose: NightPose) => void, props: TrafficPose[], places: OpenedAs = []) {
+  if (map?.city === "pompeii") venueLifePoses(map, minute, (pose) => {
+    const roof = pose["indoors"];
+    emit(typeof roof === "number" ? { ...pose, inside: { id: opensAs(map, roof, places), floor: 0 } } : pose);
+  });
   if (!map || map.city !== "amsterdam" || minute < 0 || (minute >= 420 && minute < 1200)) return;
   const { stops, club } = sites(map);
   const time = minute < 420 ? minute + 1440 : minute;

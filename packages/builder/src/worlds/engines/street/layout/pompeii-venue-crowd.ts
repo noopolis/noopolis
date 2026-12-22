@@ -48,6 +48,11 @@ export interface MovingPerson {
   readonly alpha?: number | undefined;
   /** Behind the venue's outer wall, so an eye outside does not see them. */
   readonly walled?: boolean | undefined;
+  /** Under the building's roof: drawn only while the building is cut open. */
+  readonly indoors?: boolean | undefined;
+  /** Seated, as `CrowdFigure` says it: `at` is the seat. */
+  readonly posture?: "seated" | "standing" | undefined;
+  readonly step?: number | undefined;
 }
 
 /** A stable draw from 0 to 1 for a text; another salt draws again. */
@@ -80,11 +85,13 @@ export function figurePose(f: CrowdFigure): NightPose {
   };
 }
 
-export const movingPose = (p: MovingPerson): NightPose => ({
-  id: p.id, at: [...p.at], heading: p.heading, mode: "walk", posture: "standing", moving: p.stride !== undefined, offstage: false,
-  activity: p.activity ?? (p.stride === undefined ? "listening" : "walking"), stride: p.stride ?? 0, scale: PEOPLE_SCALE, placed: true,
-  ...(p.alpha !== undefined && p.alpha < 1 && { alpha: Math.max(0, p.alpha) }),
-});
+export const movingPose = (p: MovingPerson): NightPose => (p.posture === "seated"
+  ? figurePose({ id: p.id, zone: "", at: p.at, heading: p.heading, posture: "seated", activity: p.activity ?? "listening", rank: 0, step: p.step })
+  : {
+    id: p.id, at: [...p.at], heading: p.heading, mode: "walk", posture: "standing", moving: p.stride !== undefined, offstage: false,
+    activity: p.activity ?? (p.stride === undefined ? "listening" : "walking"), stride: p.stride ?? 0, scale: PEOPLE_SCALE, placed: true,
+    ...(p.alpha !== undefined && p.alpha < 1 && { alpha: Math.max(0, p.alpha) }),
+  });
 
 /** Metres walked in a minute: an easy walk in a crowd. */
 export const WALK_PACE_M = 66;

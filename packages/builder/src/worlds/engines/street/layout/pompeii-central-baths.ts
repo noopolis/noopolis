@@ -15,11 +15,14 @@ import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import { CENTRAL_SPACES } from "./pompeii-bath-plod-spaces.ts";
 import { drawHalls, type HallJob, type HallSpec } from "./pompeii-bath-halls.ts";
+import { bathNotes } from "./pompeii-bath-records.ts";
 import { orientedRect, ringCentroid, ringOf, rectPoint, type OrientedRect } from "./pompeii-bath-hall-kit.ts";
 import { drawScaffold, drawSiteClutter } from "./pompeii-central-baths-site.ts";
 import {
   createWorkBridge, drawHypocaustPilaeGrid, drawNatatioPool, drawPraefurniumCore, newSolids, type WorkBridge,
 } from "./pompeii-work-leisure-kit.ts";
+import { noteHeightM } from "./pompeii-theatre-notes.ts";
+import { CENTRAL_BATHS } from "./pompeii-venue-schedule.ts";
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 
 const bare = (id: string, label: string | undefined, heightM: number, fit?: HallSpec["fit"], floor: string = C.tuffDark): HallSpec => ({
@@ -87,6 +90,7 @@ export function centralBathsCutaway(map: CityMap, b: MapBuilding): (frame: Place
     for (const id of ["9", "10", "12"]) drawScaffold(br, m, rect2(ringOf(CENTRAL_SPACES, id)), pal);
     br.colRow(m, CENTRAL_COURT_PILLARS[0], CENTRAL_COURT_PILLARS[1], CENTRAL_COURT_PILLARS[2], 1.3, 0.3, "doric", C.brickDark, C.brickDark, 0.02);
     labels.push({ name: "Garden Court (Pillars Begun)", at: br.pt(ringCentroid(court), 1.2) });
+    bathNotes(CENTRAL_BATHS).forEach((name, i) => labels.push({ name, at: br.pt([-66.0, -24.0], noteHeightM(i)) }));
     drawHalls(br, m, labels, JOB);
     return [{ faces: m.faces, labels }];
   };

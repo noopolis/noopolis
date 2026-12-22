@@ -239,16 +239,20 @@ export function drawHypocaustPilaeGrid(
 /** [excavated] Recessed wall clothes niches (loculi) above apodyterium benches (Mau 1899 ch. XXVII-XXVIII). */
 export function drawApodyteriumNiches(
   br: WorkBridge, m: CitySolids, cx: number, cz: number, yaw: number, widthM: number, lengthM: number,
+  runs: (side: -1 | 1, half: number) => readonly (readonly [number, number])[] = (_, half) => [[-half, half]],
 ): void {
   const hw = widthM * 0.5, count = Math.max(3, Math.min(8, Math.floor((lengthM - 2.2) / 1.2)));
   const span = Math.max(1.4, lengthM - 2.6);
   for (const side of [-1, 1] as const) {
-    const u = side * (hw - 0.24);
-    const [sx, sz] = localAt(cx, cz, yaw, u, 0);
-    br.box(m, sx, sz, 0.36, 0.14, span + 0.4, yaw, C.marbleShade, 1.38);
-    br.box(m, sx, sz, 0.36, 0.14, span + 0.4, yaw, C.marbleShade, 2.02);
+    const u = side * (hw - 0.24), parts = runs(side, (span + 0.4) / 2);
+    for (const [from, to] of parts) {
+      const [sx, sz] = localAt(cx, cz, yaw, u, (from + to) / 2);
+      br.box(m, sx, sz, 0.36, 0.14, to - from, yaw, C.marbleShade, 1.38);
+      br.box(m, sx, sz, 0.36, 0.14, to - from, yaw, C.marbleShade, 2.02);
+    }
     for (let i = 0; i <= count; i++) {
       const v = -span * 0.5 + (span * i) / count;
+      if (!parts.some(([from, to]) => v >= from && v <= to)) continue;
       const [dx, dz] = localAt(cx, cz, yaw, u, v);
       br.box(m, dx, dz, 0.34, 0.52, 0.14, yaw, C.plaster, 1.50);
     }

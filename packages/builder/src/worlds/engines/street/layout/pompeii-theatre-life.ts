@@ -11,8 +11,10 @@ import {
 } from "./pompeii-theatre-frame.ts";
 import { tribunalSpots } from "./pompeii-theatre-passages.ts";
 import { STAGE_TOP, THEATRE_PLINTH } from "./pompeii-theatre-ad79.ts";
-import { ASSUMED_DAY, LARGE_THEATRE, POMPEII_VENUE_DATA, AMPHITHEATRE, venueBuilding, venueState, type VenueData, type VenueId, type VenueState } from "./pompeii-venue-schedule.ts";
+import { ASSUMED_DAY, LARGE_THEATRE, POMPEII_VENUE_DATA, AMPHITHEATRE, CENTRAL_BATHS, FORUM_BATHS, STABIAN_BATHS, venueBuilding, venueState, type VenueData, type VenueId, type VenueState } from "./pompeii-venue-schedule.ts";
 import { AMPHITHEATRE_CROWD } from "./pompeii-amphitheatre-life.ts";
+import { CENTRAL_CROWD, FORUM_CROWD, STABIAN_CROWD } from "./pompeii-bath-life.ts";
+import { TEMPLE_CROWDS } from "./pompeii-temple-life.ts";
 import { figurePose, hash01, movingPose, type CrowdFigure, type VenueCrowd } from "./pompeii-venue-crowd.ts";
 import type { NightPose } from "./red-window-figures.ts";
 
@@ -118,6 +120,8 @@ function theatreShell(map: CityMap, b: MapBuilding): Shell {
 export const VENUE_CROWDS: Readonly<Record<VenueId, VenueCrowd>> = {
   [LARGE_THEATRE]: { figures: theatreFigures, shell: theatreShell, density: ZONE_DENSITY, actorZone: "stage" },
   [AMPHITHEATRE]: AMPHITHEATRE_CROWD,
+  [STABIAN_BATHS]: STABIAN_CROWD, [FORUM_BATHS]: FORUM_CROWD, [CENTRAL_BATHS]: CENTRAL_CROWD,
+  ...TEMPLE_CROWDS,
 };
 
 /** Pushes every venue's people for the clock minute as scenery poses. Pompeii only; other cities draw nothing here. */
@@ -132,6 +136,6 @@ export function venueLifePoses(
     for (const f of theatreCast(crowd.figures(map, b), state, crowd.density, crowd.actorZone)) {
       emit({ ...figurePose(f), venue, ...(f.zone === crowd.actorZone ? {} : { shell }) });
     }
-    crowd.moving?.(map, b, minute, state, data, (person) => emit({ ...movingPose(person), venue, ...(person.walled && { shell }) }));
+    crowd.moving?.(map, b, minute, state, data, (person) => emit({ ...movingPose(person), venue, ...(person.walled && { shell }), ...(person.indoors && { indoors: b.index }) }));
   }
 }
