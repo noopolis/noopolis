@@ -11,8 +11,9 @@ export interface MapBuilding {
   rings: MapRings;
   use: BuildingUse;
   roof: RoofShape;
-  // Roof top and underside, in units above the ground.
+  // Roof top, optional measured roof eave (<= top), and underside, in units above the ground.
   top: number;
+  eave?: number;
   base: number;
   year: number;
   name?: string;

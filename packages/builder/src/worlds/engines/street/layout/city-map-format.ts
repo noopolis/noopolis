@@ -70,8 +70,9 @@ export interface CityMapFile {
     rings: number[];
     use: number[];
     roof: number[];
-    // Decimetres above the ground: roof top and the underside (a building over a passage starts above it).
+    // Decimetres above the ground: roof top, optional roof eave (0 when unknown or equal to height), and underside.
     height: number[];
+    eave?: number[];
     base: number[];
     year: number[];
     // [building, name] pairs for the named ones (churches, the station, the palace).

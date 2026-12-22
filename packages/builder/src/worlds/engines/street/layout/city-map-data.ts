@@ -213,16 +213,15 @@ function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, ke
   const buildings = yield* paced(eachRingGroup(file.buildings.rings), (rings, index): MapBuilding => {
     const outer = rings[0] ?? [], box = boxOf(outer);
     let x = 0, z = 0;
-    for (const p of outer) {
-      x += p[0];
-      z += p[1];
-    }
-    const label = named.get(index);
-    const statusIdx = file.buildings.status?.[index] ?? -1;
+    for (const p of outer) { x += p[0]; z += p[1]; }
+    const label = named.get(index), statusIdx = file.buildings.status?.[index] ?? -1;
     const status = statusIdx >= 0 ? BUILDING_STATUSES[statusIdx] : undefined;
+    const top = metres(file.buildings.height[index] ?? 0), base = metres(file.buildings.base[index] ?? 0);
+    const rawEave = file.buildings.eave?.[index] ?? 0;
+    const eave = rawEave > 0 ? Math.min(top, Math.max(base + 0.4, metres(rawEave))) : undefined;
     return {
       index, rings, use: BUILDING_USES[file.buildings.use[index] ?? 0] ?? "house", roof: ROOF_SHAPES[file.buildings.roof[index] ?? 0] ?? "unknown",
-      top: metres(file.buildings.height[index] ?? 0), base: metres(file.buildings.base[index] ?? 0), year: file.buildings.year[index] ?? 0,
+      top, ...(eave !== undefined && { eave }), base, year: file.buildings.year[index] ?? 0,
       ...(label && { name: label }), ...(status && { status }), centre: [x / Math.max(1, outer.length), z / Math.max(1, outer.length)], box,
     };
   });
@@ -312,8 +311,8 @@ function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, ke
       const seat = seatOffsetForFootprint(b.rings, terrain.offsetAt);
       if (b.base < seat) {
         const delta = seat - b.base;
-        b.base = seat;
-        b.top += delta;
+        b.base = seat; b.top += delta;
+        if (b.eave !== undefined) b.eave += delta;
         lifts.set(b.index, delta);
       }
     });
@@ -322,10 +321,7 @@ function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, ke
       const parentLift = lifts.get(b.partOf) ?? 0;
       const seat = seatOffsetForFootprint(b.rings, terrain.offsetAt);
       const delta = Math.max(parentLift, Math.max(0, seat - b.base));
-      if (delta > 0) {
-        b.base += delta;
-        b.top += delta;
-      }
+      if (delta > 0) { b.base += delta; b.top += delta; if (b.eave !== undefined) b.eave += delta; }
     });
     // A thin pad is the plateau surface. Anything standing on it rises to that top, or the pad cuts through it.
     // Lifting moves a building's base and top together, so which buildings are pads never changes.
@@ -342,7 +338,9 @@ function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, ke
         if (pointInRing(upper.centre, ring)) floor = pad.top;
       }
       if (floor > upper.base) {
-        upper.top += floor - upper.base;
+        const liftDelta = floor - upper.base;
+        upper.top += liftDelta;
+        if (upper.eave !== undefined) upper.eave += liftDelta;
         upper.base = floor;
       }
     });
