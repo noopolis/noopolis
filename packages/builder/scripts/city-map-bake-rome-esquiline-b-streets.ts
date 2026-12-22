@@ -22,16 +22,20 @@ export function buildEsquilineBCovers(proj: CityProjection): EsquilineBCover[] {
     sq(41.89549, 12.50285, 62, 34, 14, "square", "Forum Esquilinum"),
     sq(41.89143, 12.51472, 36, 42, 21, "square", "Ad Spem Veterem"),
     // The horti fill the ground the plates give them, up to the streets, the scarps and the city wall.
-    park([[41.89464, 12.50326], [41.89448, 12.5043], [41.89402, 12.50573], [41.89378, 12.50638], [41.89312, 12.50733], [41.8931, 12.50747], [41.89284, 12.50789], [41.89205, 12.50742], [41.89182, 12.50753], [41.89174, 12.50576], [41.89171, 12.50358], [41.89178, 12.50317], [41.89333, 12.5031]], "garden", "Horti Lamiani"),
-    park([[41.89161, 12.50307], [41.89165, 12.50576], [41.89174, 12.50753], [41.89106, 12.50715], [41.89078, 12.50539], [41.89078, 12.50344], [41.89089, 12.503]], "garden", "Horti Maiani"),
-    park([[41.89519, 12.50895], [41.89588, 12.50909], [41.89657, 12.50974], [41.89684, 12.51052], [41.89647, 12.51112], [41.89553, 12.51205], [41.89457, 12.51306], [41.89378, 12.51385], [41.89333, 12.51371], [41.89312, 12.51297], [41.89305, 12.51221], [41.8935, 12.5114], [41.8945, 12.51052], [41.89474, 12.50937]], "garden", "Horti Liciniani"),
-    park([[41.88942, 12.51606], [41.88984, 12.51717], [41.88912, 12.51878], [41.88836, 12.5178], [41.88785, 12.5171], [41.88767, 12.51636], [41.88771, 12.51576], [41.88801, 12.51565], [41.88843, 12.51552], [41.889, 12.51568]], "garden", "Horti Variani"),
+    park([[41.89464, 12.50326], [41.89448, 12.5043], [41.89402, 12.50573], [41.89378, 12.50638], [41.89312, 12.50733], [41.8931, 12.50747], [41.89284, 12.50789], [41.89263, 12.50807], [41.89228, 12.50822], [41.89185, 12.50816], [41.89183, 12.50753], [41.89174, 12.50576], [41.89171, 12.50358], [41.89178, 12.50317], [41.89333, 12.5031]], "garden", "Horti Lamiani"),
+    park([[41.89161, 12.50307], [41.89165, 12.50576], [41.89177, 12.50813], [41.89107, 12.50729], [41.89106, 12.50715], [41.89078, 12.50539], [41.89078, 12.50344], [41.89089, 12.503]], "garden", "Horti Maiani"),
+    park([[41.89519, 12.50894], [41.89591, 12.50857], [41.89622, 12.50868], [41.89676, 12.51042], [41.89684, 12.51052], [41.89647, 12.51112], [41.89553, 12.51205], [41.89457, 12.51306], [41.89378, 12.51385], [41.89333, 12.51371], [41.89312, 12.51297], [41.89305, 12.51221], [41.8935, 12.5114], [41.8945, 12.51052], [41.89474, 12.50937]], "garden", "Horti Liciniani"),
+    park([[41.88942, 12.51606], [41.89006, 12.51563], [41.89049, 12.51493], [41.89073, 12.51514], [41.88986, 12.51716], [41.88912, 12.51878], [41.88836, 12.5178], [41.88785, 12.5171], [41.88767, 12.51636], [41.88771, 12.51576], [41.88801, 12.51565], [41.88843, 12.51552], [41.889, 12.51568]], "garden", "Horti Variani"),
     park([[41.89519, 12.50152], [41.8951, 12.50282], [41.89453, 12.5028], [41.89367, 12.50268], [41.89284, 12.5026], [41.89284, 12.50176], [41.8936, 12.5014], [41.89365, 12.50112], [41.89425, 12.50112], [41.89436, 12.5015]], "garden", "Horti Maecenatis"),
     park([[41.8921, 12.51417], [41.89238, 12.51422], [41.89258, 12.5149], [41.89218, 12.51517], [41.89173, 12.51506], [41.89167, 12.5146]], "garden", "Horti Epaphroditiani"),
     park([[41.89698, 12.50448], [41.89716, 12.50545], [41.89657, 12.50601], [41.89626, 12.5049]], "garden", "Horti Tauriani"),
     park([[41.8951, 12.50411], [41.89498, 12.50453], [41.89488, 12.50509], [41.89538, 12.50661], [41.8954, 12.50678], [41.89593, 12.50749], [41.89609, 12.50789], [41.89529, 12.5086], [41.89471, 12.50835], [41.89405, 12.50803], [41.8946, 12.50601], [41.89502, 12.50435]], "garden", "Campus Esquilinus"),
     // The paved floor of the sanctuary of Isis runs on round its walls (Tav. 30).
     sq(41.891188, 12.50025, 92, 68, -74.6, "square"),
+    // The paved precinct of the Baths of Helena and their cistern (its line is reconstructed), and the basalt paving round
+    // the tomb of Eurysaces outside the gate (Tav. 32).
+    { kind: "square", rings: [([[41.88967, 12.51354], [41.89032, 12.51378], [41.89047, 12.51421], [41.89014, 12.51453], [41.89008, 12.51447], [41.88954, 12.5143]] as const).map(([lat, lon]) => proj.project(lat, lon))], esquilineB: true },
+    sq(41.89142, 12.51549, 30, 40, 21, "square"),
     // Outside Porta Praenestina, in the fork of the two roads.
     park([[41.89143, 12.51573], [41.89144, 12.51876], [41.89024, 12.51876], [41.89125, 12.51584]], "garden", "Horti Torquatiani"),
     // Planted beds on both sides of the pillared walk of the Horti Lamiani.
@@ -39,9 +43,9 @@ export function buildEsquilineBCovers(proj: CityProjection): EsquilineBCover[] {
   ];
 }
 
-/** The gardens and lawns whose ground lies in one graded terrace each. */
+/** The gardens, lawns and squares whose ground lies in one graded terrace each. */
 export const esquilineBTerraces = (proj: CityProjection): P[][] =>
-  buildEsquilineBCovers(proj).filter((c) => c.kind === "garden" || c.kind === "grass").map((c) => c.rings[0]!);
+  buildEsquilineBCovers(proj).filter((c) => c.kind !== "flowerbed").map((c) => c.rings[0]!);
 
 /** Regio V street graph, joined to the Clivus Suburanus and to Part A's Via Labicana at the foot of the Oppian. */
 export function buildEsquilineBWays(proj: CityProjection, a: { esquilineE: P; labicanaE: P }): EsquilineBWay[] {
