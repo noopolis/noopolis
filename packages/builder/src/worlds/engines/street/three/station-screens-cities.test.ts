@@ -268,10 +268,19 @@ describe("City-authentic station screens, clocks and signs", () => {
       );
       assert.ok((approach[0]?.minutes ?? 0) >= 1, `${t.id} terminus must count down while approaching`);
       const layover = computePlatformDepartures(
-        spec, circuits, [{ id: `${t.svc}/1`, service: t.svc, stop: t.stop, progress: 0 }], 120, 15, 2,
+        spec, circuits, [{ id: `${t.svc}/1`, service: t.svc, stop: t.stop, waiting: true, layoverUntil: 180 }], 120, 15, 2,
       );
       assert.equal(layover[0]?.minutes, 0, `${t.id} terminus must reach 0 min during terminus layover`);
       assert.equal(layover[0]?.atPlatform, true);
+      // Downstream stop must count down smoothly while the train waits at the terminus (never stuck).
+      const stops = circuits?.[t.svc]?.stops ?? [];
+      const nextAfter = stops[(stops.findIndex((s) => s.id === t.stop) + 1) % stops.length];
+      if (nextAfter && nextAfter.id !== t.stop) {
+        const downSpec = { stationId: `${t.id}-next`, platformLabel: nextAfter.id, stopIds: [nextAfter.id], services: [t.svc] };
+        const early = computePlatformDepartures(downSpec, circuits, [{ id: `${t.svc}/1`, service: t.svc, stop: t.stop, waiting: true, layoverUntil: 180 }], 120, 15, 1)[0];
+        const late = computePlatformDepartures(downSpec, circuits, [{ id: `${t.svc}/1`, service: t.svc, stop: t.stop, waiting: true, layoverUntil: 180 }], 168, 15, 1)[0];
+        assert.ok((early?.minutes ?? 0) > (late?.minutes ?? 0), `${t.id} downstream countdown must decrease during layoverUntil`);
+      }
     }
 
     const scenery = passingTrains(cityMap("florence"));
