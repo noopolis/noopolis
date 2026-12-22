@@ -92,7 +92,8 @@ function draw(sink: MeshSink, weights: Weights, art: AuthoredPerson, s: PeriodSt
 
   // The tunic blouses over where the skirt joins; a belt holds it there.
   if (s.garment === "dress") ring(cloth, .496, .545, tinted, .005);
-  if (s.belt) ring(cloth, .484, .512, s.belt, .009);
+  // Someone who sits folds at the hips, so it shows at the waist above.
+  if (s.belt) { const low = sitting ? .55 : .484; ring(cloth, low, low + .028, s.belt, .009); }
   if (s.loinBelt) ring(cloth, .47, .515, s.loinBelt, .009);
   if (s.clavus) for (const side of [-1, 1]) band(cloth, down, (t) => ahead(.755 - (.755 - hem) * t, side * .038 - .009), (t) => ahead(.755 - (.755 - hem) * t, side * .038 + .009), s.clavus, .004);
   if (s.apron) {

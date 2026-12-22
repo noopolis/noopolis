@@ -6,6 +6,7 @@ import { romanPeriodOutfits, type OutfitId } from "@noopolis/model";
 import { bone, robotSeatHeight } from "../layout/index.ts";
 import { preloadBodyModels } from "./body-models.ts";
 import type { CityMesh } from "./city-mesh.ts";
+import { restingPose, restPlaceOf } from "./body-rest-acting.ts";
 import { hasPersonPeriodHead } from "./look-person-period.ts";
 import { personModel } from "./look-people.ts";
 
@@ -65,5 +66,24 @@ test("someone who sits rests on the seat: at most a centimetre over it (two for 
     const under = model[level].flatMap(corners).filter((p) => p[0]! < .16 && p[0]! > -.1 && p[1]! > .2).map((p) => p[1]!);
     const over = (Math.min(...under) * model.scale - robotSeatHeight) * METRES * 100;
     assert.ok(over > -.05 && over < (level === "mid" ? 2 : 1), `${outfit}, ${level}, walker ${i}: ${over.toFixed(2)} cm over the seat`);
+  }
+});
+
+test("on a stone step the soles stand on the tread below, not in it, and the tunic covers the raised thighs", () => {
+  for (const treadM of [.26, .34, .42]) for (let i = 0; i < 8; i++) for (const t of [0, 90, 200]) {
+    const model = dressed("tunica-opifex", "seated", `walker.${i}`), legs = model.close[2]!;
+    const place = restPlaceOf("seated", { kind: "chair", step: treadM / METRES }, model.scale)!, { pose } = restingPose(legs.skin, `walker.${i}`, place, t, undefined, () => false, false)!;
+    const posed = (mesh: CityMesh): V[] => corners(mesh).map((p, v) => {
+      const buffer = mesh.skin!.buffer!, second = Math.floor(buffer[v * 2 + 1]!), share = buffer[v * 2 + 1]! - second, bones = [[buffer[v * 2]!, 1 - share], [second, share]] as const;
+      return [0, 1, 2].map((axis) => bones.reduce((sum, [b, w]) => sum + w * [...p, 1].reduce((n, c, k) => n + c * pose[b * 12 + axis * 4 + k]!, 0), 0));
+    });
+    const leg = posed(legs), over = (Math.min(...leg.map((p) => p[1]!)) * model.scale - robotSeatHeight) * METRES * 100 + treadM * 100;
+    const toe = Math.max(...leg.map((p) => p[0]!)) * model.scale * METRES;
+    assert.ok(Math.abs(over) < 1, `walker ${i} on a step of ${treadM} m: the soles ${over.toFixed(1)} cm over the tread`);
+    assert.ok(toe < .72, `walker ${i}: the toes reach ${toe.toFixed(2)} m, into the row below`);
+    // All along the thigh the highest thing on either side is cloth.
+    const between = (all: V[]): V[] => all.flatMap((a, k) => (k % 3 ? [] : [[.5, .5], [.5, 0], [0, .5], [.34, .33], [.75, .2], [.2, .75], [.05, .2], [.2, .05]].map(([q = 0, r = 0]) => a.map((n, axis) => n + q * (all[k + 1]![axis]! - n) + r * (all[k + 2]![axis]! - n)))));
+    const cloth = model.close.filter((mesh) => mesh !== legs && mesh.skin?.buffer).flatMap(posed).concat(between(model.close.filter((mesh) => mesh !== legs && mesh.skin?.buffer).flatMap(posed))), lap = (list: V[], side: number, from: number): number => Math.max(...list.filter((p) => p[0]! > from && p[0]! < from + .03 && p[2]! * side > .02 && p[2]! * side < .07).map((p) => p[1]!));
+    for (const side of [-1, 1]) for (const from of [.04, .06, .08, .1, .12]) assert.ok(lap(leg, side, from) < lap(cloth, side, from), `walker ${i} on a step of ${treadM} m: a bare thigh over the tunic at ${from}: ${lap(leg, side, from).toFixed(3)} over ${lap(cloth, side, from).toFixed(3)}`);
   }
 });

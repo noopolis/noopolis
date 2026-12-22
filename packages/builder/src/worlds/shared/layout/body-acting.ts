@@ -70,7 +70,7 @@ function keyAt(input: ActInput, t: number): Key {
   }
   if (place.kind === "chair") {
     const s = segment(t, 40, 100, seed), name = pick(chairWeights, slotUnit(seed + .4, s.n));
-    const held = place.step !== undefined && name === "cross" ? "settled" : name;
+    const held = place.step !== undefined && (name === "cross" || name === "back") ? "settled" : name;
     return { name: held, start: s.start, build: () => chairPose(held, rest, v, undefined, place.step) };
   }
   if (place.kind === "transit") {

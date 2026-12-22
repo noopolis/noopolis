@@ -246,6 +246,11 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
           raw[2] += (.051 * sign - raw[2]) * taper + sign * .002 * thigh;
           raw[0] *= 1 - .42 * taper;
         }
+        if (lap && name === "legs" && raw[1] > .25) {
+          const under = Math.min(1, (raw[1] - .25) / .04) * .36;
+          raw[0] *= 1 - under; raw[2] += (Math.sign(raw[2]) * .051 - raw[2]) * under;
+        }
+        if (lap && name === torso && raw[1] < .5) for (const axis of [0, 2] as const) raw[axis] *= .84;
         if (fitted && person.physique !== "average") fitBuild(raw, build);
         let value: Triple = [raw[0] * depth, raw[1], raw[2] * width];
         if (name === "head") value = headMap(skull(person, raw));
@@ -318,8 +323,8 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   };
   const shape = person.age === "adult" ? person.presents : person.age;
   const torso = figure ? (outfit.full ? "figure-full" : "figure") : shape;
-  const parts = lying ? [part("quilt")] : [part(torso, top + untucked), figure ? part("arms-bare") : part(close && long ? "arms-long" : "arms", top),
-    heels ? part("legs-heels", "/" + outfit.shoes) : part("legs", skirt ? "/bare" + (sitting && !lap ? "/" + cut : "") : trousers ? "/trousers" : "/shorts")];
+  const parts = lying ? [part("quilt")] : [part(torso, top + untucked + (lap ? "/lap" : "")), figure ? part("arms-bare") : part(close && long ? "arms-long" : "arms", top),
+    heels ? part("legs-heels", "/" + outfit.shoes) : part("legs", lap ? "/lap" : skirt ? "/bare" + (sitting ? "/" + cut : "") : trousers ? "/trousers" : "/shorts")];
   parts.push(part("head", "/" + person.age + "/" + person.presents + "/" + person.shape + (close ? "/" + person.nose : ""), true));
   if (!lying && person.hat !== "none") parts.push(part(person.hat, "/" + person.age, true));
   const carry: Carry = {};
