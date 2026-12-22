@@ -66,7 +66,8 @@ uniform vec4 uPartTint[${COUNT}]; uniform vec4 uPartSurface[${COUNT}]; uniform v
   diffuseColor.rgb = mix(carTint.rgb, vCarPaint.rgb + .011, carTint.a);
   float carDark = 1. - smoothstep(.0, .2, dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)));
   // A dark colour stays that colour under the mirrored street: a wine red car is no grey one.
-  carHue = mix(vec3(1.), min(diffuseColor.rgb / max(dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)), .001), vec3(2.6)), .16 * carDark * carTint.a);
+  carHue = mix(vec3(1.), min(diffuseColor.rgb / max(dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)), .001), vec3(2.6)), .22 * carDark * carTint.a)
+    * (1. - .12 * carDark * carTint.a * smoothstep(.5, .9, 1. - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)) / max(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), .001)));
   carGround = carSurface.w * uCarLight.x; carStreet = carGround * (1. + uCarLight.y * carDark * step(.5, carSurface.z));`)
         .replace("#include <roughnessmap_fragment>", "float roughnessFactor = carSurface.x;")
         .replace("#include <metalnessmap_fragment>", "float metalnessFactor = carSurface.y;")
