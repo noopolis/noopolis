@@ -74,6 +74,7 @@ export function drawMinervaMedica(s: CitySolids, map: CityMap, b: MapBuilding): 
   band(s, front, y0 + m(7.4), m(0.7), 0.3, p.marble);
   // Two gods of the garden on pedestals beside the porch.
   for (const side of [-1, 1] as const) {
+    blocksOn(s, f, y0)(side * 6.3, 16, -1.6, 1.9, 1.9, 1.6, p.trav);
     standingStatue(s, {
       at: f.at(m(side * 6.3), m(16)), y: y0, yaw: f.yaw + Math.PI / 2, heightM: 2.3, pose: side < 0 ? "draped" : "athlete", attribute: side < 0 ? "patera" : "none",
       body: p.marble, pedestalH: 1.4, pedestalStone: p.trav,
