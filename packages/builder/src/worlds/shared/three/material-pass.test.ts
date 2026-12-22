@@ -39,3 +39,11 @@ test("material pass shader chunks are gated by materialPass and use filtered der
   assert.match(groundFragmentShader, /uniform float materialPass;/);
   assert.match(groundFragmentShader, /if\(materialPass>\.5\)/);
 });
+
+test("the first bay keeps the same width and gable slope when a drag swaps pixel pairs", () => {
+  // A helper pixel outside the wall can have negative coordinates. Clamping before taking
+  // a derivative halves the first bay's measured width on alternating pixel columns.
+  assert.ok(facadeFragmentShader.includes("fwidth(face.x)*bay"));
+  assert.ok(facadeFragmentShader.includes("vec2(dFdx(face.x),dFdy(face.x))"));
+  assert.ok(facadeFragmentShader.includes("wallFrame(N,point,face.x)"));
+});
