@@ -7,6 +7,7 @@ import { LETTER_ROWS, letteringWidth } from "../layout/landmark-lettering.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { rgb, type BackdropSink, type Point3 } from "./city-backdrop-sink.ts";
 import { isFriedrichstrasse } from "./berlin-friedrichstrasse.ts";
+import { drawFriedrichstrasseFurniture } from "./berlin-platform-furniture.ts";
 import { stationHall } from "./berlin-station-hall.ts";
 import { islandDrains } from "./berlin-platform-paving.ts";
 import { beam, block } from "./city-detail-parts.ts";
@@ -214,6 +215,7 @@ export function drawBerlinPlatformDetail(sink: BackdropSink, map: CityMap, cover
   if (isFriedrichstrasse(map.city, cover)) {
     islandDrains(sink, cover, platY);
     stationHall(sink, false);
+    drawFriedrichstrasseFurniture(sink, cover, platY);
   } else {
     if (cover.name === "Berlin Friedrichstraße" && cover.box[1] < -280) stationHall(sink, true);
     drawPlatformPavingRelief(sink, cover, platY);

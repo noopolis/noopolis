@@ -13,6 +13,7 @@ import {
   type LiveTransitVehicle, type PlatformDepartureSpec, type ServiceCircuit, type StationDeparture,
 } from "../layout/station-departures.ts";
 import { columns, isFriedrichstrasse, stationPoint, stationYaw } from "./berlin-friedrichstrasse.ts";
+import { SPINE_V, TWIN_POST_SIGN_US } from "./berlin-platform-furniture.ts";
 import { analyzePlatformHole, localHolePoint } from "./city-platform-openings.ts";
 
 export interface DepartureBoardTheme {
@@ -259,6 +260,19 @@ export function cityDepartureBoards(cityId: string | undefined, map?: CityMap): 
   return [];
 }
 
+let stationNameSignMesh: CityMesh | undefined;
+function berlinStationNameSignMesh(): CityMesh {
+  if (stationNameSignMesh) return stationNameSignMesh;
+  const mesh = cityMesh();
+  const face = selfLit("#f7f9ff");
+  for (const dir of [1, -1] as const) {
+    drawSignLine(mesh, "Berlin Friedrichstraße", {
+      x: 0, y: -0.05, z: dir * 0.078, height: 0.20, width: 2.24, depth: 0, face, reverse: dir < 0,
+    });
+  }
+  return (stationNameSignMesh = mesh);
+}
+
 /** Produces ready-to-render TrafficInstance meshes for every live station departure board. */
 export function stationDepartureBoardInstances(
   mounts: readonly DepartureBoardMount[],
@@ -286,6 +300,25 @@ export function stationDepartureBoardInstances(
       ink: INK,
       mesh,
     });
+  }
+  if (mounts[0]?.spec.stationId === "berlin-friedrichstrasse") {
+    const nameMesh = berlinStationNameSignMesh();
+    const platY = VIADUCT_TRACK_Y + PLATFORM_OVER_TRACK;
+    for (const u of TWIN_POST_SIGN_US) {
+      const [x, , z] = stationPoint(u, SPINE_V, 0);
+      out.push({
+        id: `station-name-sign/friedrichstrasse-${u}`,
+        mode: "train",
+        model: "train",
+        at: [x, platY + 2.47 * unit, z],
+        heading: stationYaw,
+        turn: [Math.cos(stationYaw), Math.sin(stationYaw)],
+        scale: unit,
+        step: 0,
+        ink: INK,
+        mesh: nameMesh,
+      });
+    }
   }
   return out;
 }

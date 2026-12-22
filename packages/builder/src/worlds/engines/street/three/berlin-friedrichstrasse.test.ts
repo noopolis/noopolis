@@ -238,6 +238,24 @@ describe("Friedrichstraße Stadtbahn", () => {
     assert.ok(board >= 12, `expected suspended departure indicator below clock, got ${board}`);
   });
 
+  it("furnishes the Friedrichstrasse platform spine with benches, bins, signs, vitrines and evening lamps", () => {
+    const raw = detail.build(...owner).flats;
+    let spineLow = 0, spineSigns = 0, eveningCenterLamps = 0;
+    for (let i = 0; i < raw.length; i += 6) {
+      const [u, v] = stationFrame([raw[i]!, raw[i + 2]!]);
+      const hm = (raw[i + 1]! - VIADUCT_TRACK_Y) * CITY_UNIT;
+      const b = raw[i + 5]!;
+      if (u > -42 && u < 42 && v > 5.5 && v < 8.5) {
+        if (hm > 0.8 && hm < 2.2) spineLow++;
+        if (hm > 2.6 && hm < 4.2 && b < -1) spineSigns++;
+        if (hm > 8.6 && hm < 8.9 && b < -1 && b > -2.5) eveningCenterLamps++;
+      }
+    }
+    assert.ok(spineLow >= 200, `expected platform benches, bins and vitrines, got ${spineLow}`);
+    assert.ok(spineSigns >= 30, `expected backlit platform and exit signs, got ${spineSigns}`);
+    assert.ok(eveningCenterLamps >= 12, `expected center-spine evening lamps, got ${eveningCenterLamps}`);
+  });
+
   it("provides mooring hardware and a railing on the station's Spree bank", () => {
     const near = vertices(detail.build(...tile(-333, -108)).flats).filter(([x, , z]) =>
       x > -338 && x < -330 && Math.abs(z + 115.5 + (x + 325) * 32.1 / 32.6) < 0.4);

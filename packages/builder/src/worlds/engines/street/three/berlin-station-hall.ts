@@ -254,6 +254,21 @@ export function stationHall(sink: BackdropSink, regional: boolean): void {
     }
     const centre = (row[n] + row[n + 1]!) / 2, mid = (next[n] + next[n + 1]!) / 2;
     if (!regional && (i === 8 || i === 15)) clock(sink, u, centre);
+    if (!regional && i > 0 && i < BAYS) {
+      // Center-spine suspended evening platform lamp (switches on at dusk via LAMP emissive channel).
+      const [lx, ly, lz] = at(u, centre, 8.75);
+      sink.quad(at(u - 0.02, centre, 12.2), at(u + 0.02, centre, 12.2), at(u + 0.02, centre, 8.85), at(u - 0.02, centre, 8.85), IRON);
+      block(sink, lx, ly, lz, metres(0.46), metres(0.11), metres(0.46), IRON, stationYaw);
+      sink.quad(at(u - 0.2, centre - 0.2, 8.74), at(u + 0.2, centre - 0.2, 8.74),
+        at(u + 0.2, centre + 0.2, 8.74), at(u - 0.2, centre + 0.2, 8.74), LAMP);
+      // Overhead PA loudspeaker and white CCTV camera every two bays along the S-Bahn hall.
+      if (i % 2 === 0) {
+        const [sx, sy, sz] = at(u + 0.16, centre - 2.4, 7.65);
+        block(sink, sx, sy, sz, metres(0.24), metres(0.22), metres(0.32), STEEL, stationYaw);
+        const [cx, cy, cz] = at(u - 0.18, centre + 2.3, 7.75);
+        block(sink, cx, cy, cz, metres(0.34), metres(0.14), metres(0.15), WHITE, stationYaw);
+      }
+    }
     if (i === 0 || i === BAYS) gable(sink, u, row[n]!, row[n + 1]!, regional);
     for (const k of [n, n + 1]) {
       rib(sink, u, row[k]!, centre, regional);
