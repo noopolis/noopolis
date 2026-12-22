@@ -12,6 +12,7 @@ export interface SitRig {
   restOf(name: string): Vector3;
   places: ReadonlyMap<string, Vector3>;
   turns: ReadonlyMap<string, Quaternion>;
+  reach: number;
   soles: readonly [readonly Vector3[], readonly Vector3[]];
   // The root joint's place, then each joint's turn in the character's frame, parents first.
   root(place: Vector3): void;
@@ -37,14 +38,14 @@ const up = new Vector3(0, 1, 0);
 // In the character's metres: how far the body leans forward over its feet as its weight passes to the seat (an angle),
 // how high a stepping foot lifts, how far over the tabletop a wrist passes, how much the standing knees bend, and how
 // far out from the seat's middle the hips first land.
-const lean = 25 * Math.PI / 180, lift = .05, over = .07, ease = .02, edge = .25, perch = .04, swing = .07;
+const lean = 25 * Math.PI / 180, lift = .05, over = .085, ease = .01, edge = .25, perch = .04, swing = .07;
 // When each part runs, as shares of the motion: turning out with the feet stepping round, lowering onto the seat's edge
 // with the lean, the hands onto the lap and up over the tabletop's height, swivelling in with the feet stepping under
 // the desk, the hands out onto it, the torso's own seated lean, the arms' last settling, and the first leaving of the
 // standing pose.
-const phase = { out: [0, .34], inner: [0, .24], outer: [.1, .34], back: [.22, .5], lower: [.28, .6], lean: [.22, .68], lap: [.3, .55],
-  raise: [.42, .7], swivel: [.6, .92], innerIn: [.56, .82], outerIn: [.6, .9], reach: [.84, 1], settle: [.85, 1], land: [.9, 1],
-  start: [0, .12], perch: [.3, .55], unperch: [.72, .88] } as const;
+const phase = { out: [0, .39], inner: [0, .195], outer: [.195, .39], back: [.22, .5], lower: [.28, .6], lean: [.22, .68], lap: [.3, .55],
+  raise: [.42, .7], swivel: [.6, .92], innerIn: [.57, .87], outerIn: [.6, .9], reach: [.84, 1], settle: [.85, 1], land: [.9, 1],
+  start: [0, .12], perch: [.3, .55], unperch: [.74, .91] } as const;
 const share = (u: number, [a, b]: readonly [number, number]): number => smooth(a, b, u);
 const flat = (v: Vector3): Vector3 => v.clone().setY(0);
 
@@ -77,29 +78,47 @@ export function poseSitting(rig: SitRig, ends: SitEnds, settled: number): void {
   const hips = standing.clone().lerp(sideHip, back).setY(standing.y + (sideHip.y - standing.y) * lower).lerp(ends.root, swivel);
   // Perched on the seat's edge while turning on it, the hips ride a little high, so the thighs pass over the cushion.
   hips.y += perch * (share(u, phase.perch) - share(u, phase.unperch));
-  rig.root(hips);
   const bow = lean * Math.sin(Math.PI * share(u, phase.lean)), tip = (angle: number): Quaternion => new Quaternion().setFromAxisAngle(left, angle);
   const settle = share(u, phase.settle);
   // The pelvis takes its seated tilt as it comes down onto the seat, whichever way the body faces, so the seat of the
   // trousers rests on the cushion rather than folding into it.
   const pelvis = tip(bow * .6).multiply(yaw.clone().slerp(yaw.clone().multiply(seatYaw.clone().invert().multiply(ends.pelvis)), lower));
   const chest = tip(bow).multiply(yaw.clone().slerp(ends.chest, settle)), head = tip(bow * .3).multiply(yaw.clone().slerp(ends.head, settle));
-  const turns = [pelvis, pelvis, pelvis.clone().slerp(chest, .5), chest, chest.clone().slerp(head, .5), head];
-  torso.forEach((name, i) => rig.set(name, turns[i]!));
-  for (const side of sides) for (const name of ["clavicle." + side, "chest." + side]) rig.set(name, chest);
   // Seated facing out on the edge: the feet ahead of the knees, hip width apart.
   const thigh = rig.restOf("thigh.L").distanceTo(rig.restOf("shin.L")), half = Math.abs(rig.restOf("thigh.L").x - rig.restOf("thigh.R").x) / 2;
   const outLeft = new Vector3(1, 0, 0).applyQuaternion(outYaw), outTurn = outYaw.clone().multiply(stood.clone().invert());
-  // Each foot steps twice, the one nearer where it goes first: round to face out, then in under the desk.
+  // Each foot steps twice. The nearer foot leads the turn out from standing.
   const firstNear = sides.map((s, i) => placed("foot." + s).distanceTo(ends.feet[i]!)), first = firstNear[0]! <= firstNear[1]! ? 0 : 1;
-  sides.forEach((side, i) => {
+  // Lead the swivel with the foot on its inside. Reusing the first step on the return crosses
+  // the legs. Follow the corner of the seat during the swivel instead of cutting through it.
+  const inside = outLeft.dot(seatAhead);
+  const arc = way.clone().add(seatAhead).multiplyScalar(thigh * .25 * (1 - along));
+  const start = share(u, phase.start);
+  let ceiling = hips.y;
+  const steps = sides.map((side, i) => {
     const from = placed("foot." + side), fromTurn = given ? turnOf("foot." + side) : stood.clone();
     const edgeFoot = sideHip.clone().addScaledVector(way, thigh + .04).addScaledVector(outLeft, i ? -half : half).setY(from.y);
-    const one = share(u, i === first ? phase.inner : phase.outer), two = share(u, i === first ? phase.innerIn : phase.outerIn);
-    const ankle = from.clone().lerp(edgeFoot, smooth(.15, .75, one)).lerp(ends.feet[i]!, smooth(0, 1, two))
+    const one = share(u, i === first ? phase.inner : phase.outer), lead = .5 + (i ? -.5 : .5) * inside;
+    const two = lead * share(u, phase.innerIn) + (1 - lead) * share(u, phase.outerIn);
+    const across = smooth(0, 1, two);
+    const ankle = from.clone().lerp(edgeFoot, smooth(.15, .75, one)).lerp(ends.feet[i]!, across)
+      .addScaledVector(arc, 4 * across * (1 - across))
       .addScaledVector(up, lift * Math.sin(Math.PI * one) + swing * Math.sin(Math.PI * two));
     const turn = fromTurn.clone().premultiply(outTurn).slerp(fromTurn, 1 - smooth(.15, .9, one)).slerp(ends.footTurns[i]!, smooth(.1, 1, two));
-    const hip = rig.places.get("root")!.clone().add(rig.restOf("thigh." + side).clone().sub(restRoot).applyQuaternion(pelvis));
+    const offset = rig.restOf("thigh." + side).clone().sub(restRoot).applyQuaternion(pelvis);
+    // Keep the ankle within reach as the pelvis travels back. Otherwise the solver shortens the
+    // requested step and lifts both planted feet just before the hips start to descend.
+    const level = flat(hips.clone().add(offset).sub(ankle)).lengthSq();
+    ceiling = Math.min(ceiling, ankle.y - offset.y + Math.sqrt(Math.max(0, rig.reach * rig.reach - level)));
+    return { side, ankle, turn, offset };
+  });
+  hips.y += (ceiling - hips.y) * (given ? start : 1);
+  rig.root(hips);
+  const turns = [pelvis, pelvis, pelvis.clone().slerp(chest, .5), chest, chest.clone().slerp(head, .5), head];
+  torso.forEach((name, i) => rig.set(name, turns[i]!));
+  for (const side of sides) for (const name of ["clavicle." + side, "chest." + side]) rig.set(name, chest);
+  steps.forEach(({ side, ankle, turn, offset }, i) => {
+    const hip = hips.clone().add(offset);
     const knee = ahead.clone().add(up.clone().multiplyScalar(.3)).lerp(ends.knees[i]!.clone().sub(hip).normalize(), share(u, phase.land));
     rig.chain(["thigh." + side, "shin." + side, "foot." + side], ankle, knee, () => turn);
     // The hands: from hanging, onto the lap as the body sits, up over the tabletop's height, carried round with the
@@ -132,7 +151,6 @@ export function poseSitting(rig: SitRig, ends: SitEnds, settled: number): void {
     if (last > 0) arm.forEach((name, k) => rig.set(name, rig.turns.get(name)!.clone().slerp(ends.armTurns[i]![k]!, last)));
   });
   // At the start every joint leaves the standing pose by degrees, so the motion begins exactly where standing ends.
-  const start = share(u, phase.start);
   if (given && start < 1) for (const name of order) if (given.turns.has(name)) rig.set(name, turnOf(name).slerp(rig.turns.get(name)!, start));
 }
 

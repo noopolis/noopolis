@@ -60,23 +60,30 @@ export function personSoles(scene: Object3D, feet: readonly Bone[], ankles: read
   });
 }
 
-// How much of the thigh, from the hip, a seated wearer rests on: the back of the upper thigh.
-const resting = .6;
+// Calibrate with level thighs and with the knees up to about 14 degrees below level. Measure only
+// the back 60% of the thigh that can rest on the cushion, leaving upper garment hems out.
+const resting = .6, maxSlope = .235;
 
-/** How far under its hip joints (`hips`, scene frame) this wearer's thighs and what covers them reach seated (`depth`),
- * how far over them their front part rises (`lap`, what must pass under a table), and whether the lowest resting
- * contact rides on the pelvis rather than a thigh (`pelvisSeat`, e.g. a trouser seam): each thigh and shin turned as
- * `seated` gives them (thigh then shin, in the scene's frame), the thighs ahead and level. What the hips alone carry on
- * upper garments (a jacket's hem) is left out. Skinned once so turned (then put back). */
-export function personSitDepth(scene: Object3D, thighs: readonly Bone[], shins: readonly Bone[], hips: readonly Vector3[], knees: readonly Vector3[],
-  seated: (side: number) => readonly [Quaternion, Quaternion]): { depth: number; lap: number; pelvisSeat: boolean } {
+interface Support { depth: number; lap: number; pelvisSeat: boolean }
+export interface SeatSupport extends Support { middle: number; sloped: number }
+
+/** Where this wearer's seat and lap lie under load. A trouser seam can ride the pelvis while the
+ * thighs rotate. Measure at three angles once per fit, including that change of contact. */
+export function seatSupport(scene: Object3D, thighs: readonly Bone[], shins: readonly Bone[], hip: Vector3,
+  seated: (side: number, slope: number) => readonly [Quaternion, Quaternion]): SeatSupport {
+  const sample = (slope: number) => personSitDepth(scene, thighs, shins, hip, i => seated(i, slope));
+  return { ...sample(0), middle: sample(maxSlope / 2).depth, sloped: sample(maxSlope).depth };
+}
+
+function personSitDepth(scene: Object3D, thighs: readonly Bone[], shins: readonly Bone[], hip: Vector3,
+  seated: (side: number) => readonly [Quaternion, Quaternion]): Support {
   const saved = [...thighs, ...shins].map((b) => b.quaternion.clone());
   thighs.forEach((b, i) => {
     const [thigh, shin] = seated(i);
     b.quaternion.copy(thigh);
     shins[i]!.quaternion.copy(thigh).invert().multiply(shin);
   });
-  const hip = hips[0]!, thigh = hip.distanceTo(knees[0]!);
+  const thigh = shins[0]!.position.clone().applyQuaternion(thighs[0]!.quaternion).z;
   scene.updateMatrixWorld(true);
   const inverse = new Matrix4().copy(scene.matrixWorld).invert(), p = new Vector3();
   let low = Infinity, high = -Infinity, pelvisSeat = false;
@@ -98,4 +105,22 @@ export function personSitDepth(scene: Object3D, thighs: readonly Bone[], shins: 
   [...thighs, ...shins].forEach((b, i) => b.quaternion.copy(saved[i]!));
   scene.updateMatrixWorld(true);
   return { pelvisSeat, depth: Number.isFinite(low) ? hip.y - low : 0, lap: Number.isFinite(high) ? high - hip.y : 0 };
+}
+
+// Allow 48 mm for the desk top. A low desk pivots a thigh-supported wearer a quarter of the way
+// along the lap and a pelvis-supported one at the hips. The knees pass under the desk near 85%.
+const topThickness = .048, lapPivot = .25, deskEdge = .85;
+
+/** Seat height and desk clearance are measured from the floor and seat respectively, in rig metres.
+ * A short shin uses a sloping thigh before the foot needs to tip. Keep a little reach for the toes. */
+export function seatedFit(support: SeatSupport, thigh: number, height: number, lowerLeg: number, top: number): { depth: number; drop: number } {
+  const { depth, lap, middle, sloped } = support;
+  const pivot = support.pelvisSeat ? 0 : lapPivot;
+  const clearance = Math.max(0, (depth + lap + topThickness - top) / (deskEdge - pivot));
+  const limit = maxSlope * thigh, slope = Math.min(limit, (height + depth - lowerLeg) * .88);
+  const drop = Math.min(thigh * .45, Math.max(slope, clearance));
+  if (!limit) return { depth, drop };
+  if (drop > limit) return { depth: sloped + pivot * (drop - limit), drop };
+  const t = drop / limit;
+  return { drop, depth: t < .5 ? depth + (middle - depth) * t * 2 : middle + (sloped - middle) * (2 * t - 1) };
 }
