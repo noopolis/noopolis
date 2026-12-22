@@ -11,6 +11,8 @@ import {
 import { pointInPolygon, signedArea, type P } from "./city-map-geometry.ts";
 import { settle } from "./city-map-settle.ts";
 import { buildFurniture, buildTrees, buildUrbanFabric } from "./city-map-bake-rome-fabric.ts";
+import { clearCrowns, clearGates, clearWays, onStreet, supersedeInStreets } from "./city-map-bake-rome-clearways.ts";
+import { footprintOverlap } from "../src/worlds/shared/layout/footprint-overlap.ts";
 import { buildCampusMartiusMonuments } from "./city-map-bake-rome-campus-monuments.ts";
 import { buildTranstiberimMonuments } from "./city-map-bake-rome-transtiberim-monuments.ts";
 import { buildAventineMonuments } from "./city-map-bake-rome-aventine-monuments.ts";
@@ -106,8 +108,8 @@ const monuments = [...buildMonuments(proj), ...buildCampusMartiusMonuments(proj)
 // ROME_HIDE_CAELIAN=1 leaves out its buildings, covers, streets, trees and lamps and cuts the bounds, outline and
 // terrain back to the Aventine-era box (=geometry keeps the grown bounds and terrain), so every earlier district draws
 // exactly as at 63c27ebcd. See rome/caelian/README.md for the control.
-// ROME_HIDE_ESQUILINE_B=1 does the same for the plateau and the Sessorium, laid last: map and settled file are then
-// byte for byte the ones that shipped with Part A.
+// ROME_HIDE_ESQUILINE_B=1 does the same for the plateau and the Sessorium, laid last. Houses, covers and terrain are then the
+// ones that shipped with Part A; streets, torches and trees also carry the repairs of city-map-bake-rome-clearways.ts.
 const aventineMonuments = hideAventine ? [] : buildAventineMonuments(proj);
 const caelianMonuments = hideCaelian ? [] : buildCaelianMonuments(proj);
 const esquilineMonuments = hideEsquiline ? [] : buildEsquilineMonuments(proj);
@@ -149,22 +151,26 @@ const isSupersededBase = (name: string | undefined): boolean =>
   !!name && ((!hideCaelian && CAELIAN_SUPERSEDED_MONUMENTS.has(name)) || (!hideEsquiline && ESQUILINE_SUPERSEDED_MONUMENTS.has(name)));
 const baseMonuments = monuments.map((m): RawBuilding => isSupersededBase(m.name) ? { ...m, superseded: true } : m);
 if (hideMode === "1") bounds[3] = CORE_FAR;
-const buildings = [...baseMonuments, ...fabric, ...aventineMonuments, ...caelianMonuments, ...caelianFabric, ...esquilineMonuments, ...esquilineFabric,
-  ...esquilineBMonuments, ...esquilineBFabric].map((raw) => {
+const laid = [...baseMonuments, ...fabric, ...aventineMonuments, ...caelianMonuments, ...caelianFabric, ...esquilineMonuments, ...esquilineFabric,
+  ...esquilineBMonuments, ...esquilineBFabric];
+// The streets are drawn clear of every wall and pier; the lots above keep the lines the houses were laid along.
+const gated = clearGates(laid);
+const drawnWays = clearWays(allWays, gated);
+const laidSet = new Set(laid);
+const buildings = supersedeInStreets(gated, drawnWays, new Set(gated.filter((b) => !laidSet.has(b))), footprintOverlap).map((raw) => {
   const b = hollow(raw);
   const baseM = terrain.buildingBaseM(b.rings[0] ?? []);
   return { ...b, baseM, heightM: Math.round((baseM + b.heightM) * 10) / 10 };
 });
-const trees = buildTrees(earlierOutline, buildings.filter((b) => !b.superseded), allCovers, allWays, water, outline);
-// No torch of the Esquiline plateau stands in a wall or an aqueduct pier: its foot (0.3 m) stays clear of every building,
-// also after the map rounds both to its grid (0.24 m).
+const standingNow = buildings.filter((b) => !b.superseded);
+const trees = clearCrowns(buildTrees(earlierOutline, standingNow, allCovers, drawnWays, water, outline), standingNow, allCovers, drawnWays, water);
+// No torch stands in a wall, an aqueduct pier or a carriageway: its foot (0.3 m) stays clear of every building, also after
+// the map rounds both to its grid (0.24 m).
 const TORCH_FOOT: readonly P[] = [[0, 0], ...Array.from({ length: 8 }, (_, i): P => [Math.cos((i * Math.PI) / 4) * 0.54 / CITY_UNIT, Math.sin((i * Math.PI) / 4) * 0.54 / CITY_UNIT])];
-const standing = buildings.filter((b) => !b.superseded).map((b) => b.rings[0]!);
-const free = ([x, z]: P): boolean => TORCH_FOOT.every(([dx, dz]) => !standing.some((ring) => pointInPolygon([x + dx, z + dz], ring)));
-const furniture = [
-  ...buildFurniture(allWays.filter((w) => !w.esquilineB)),
-  ...buildFurniture(allWays.filter((w) => w.esquilineB), 0.7).filter((item) => item.kind !== "lamp" || free(item.at)),
-];
+const standing = standingNow.map((b) => b.rings[0]!);
+const roadway = drawnWays.filter((w) => w.kind !== "footway");
+const free = (at: P): boolean => !onStreet(at, roadway) && TORCH_FOOT.every(([dx, dz]) => !standing.some((ring) => pointInPolygon([at[0] + dx, at[1] + dz], ring)));
+const furniture = [...buildFurniture(drawnWays.filter((w) => !w.esquilineB), 1.2, free), ...buildFurniture(drawnWays.filter((w) => w.esquilineB), 0.7, free)];
 
 const file: CityMapFile = {
   version: CITY_MAP_VERSION,
@@ -222,7 +228,7 @@ for (const canal of canals) {
   file.canals.name.push(nameOf(canal.name));
   encodeRun(canal.points, file.canals.points);
 }
-for (const w of allWays) {
+for (const w of drawnWays) {
   file.ways.kind.push(WAY_KINDS.indexOf(w.kind));
   file.ways.flags.push(w.flags ?? 0);
   file.ways.layer.push(0);
@@ -242,5 +248,5 @@ const mapPath = new URL("map.json", folder);
 const json = JSON.stringify(file);
 await writeFile(mapPath, json + "\n");
 console.log(`baked rome: ${buildings.length} buildings (${monuments.length + aventineMonuments.length + caelianMonuments.length + esquilineMonuments.length + esquilineBMonuments.length} monuments, ${fabric.length} urban blocks), ` +
-  `${allWays.length} ways, ${allCovers.length} covers, ${trees.length} trees, ${furniture.length} furniture (${(json.length / 1024).toFixed(1)} KB)`);
+  `${drawnWays.length} ways, ${allCovers.length} covers, ${trees.length} trees, ${furniture.length} furniture (${(json.length / 1024).toFixed(1)} KB)`);
 await settle("rome");
