@@ -1,178 +1,178 @@
-"""Lower Platform Hall (Tiefbahnhof, Gleise 1-8): enclosed underground hall, slatted ceiling with escalator openings, LEDs and ICE 3neo."""
+"""Lower platform hall (Gleise 1 to 8) on the mapped tracks: four platforms, columns on the walls between the tracks, and the open well."""
 import math
 import bpy
 from mathutils import Vector
+from hbf_hall_fixtures import escalator_run, gallery_balustrade
 from hbf_mesh import MeshBucket, add_citylight_vitrine, to_blender
-from hbf_hall_fixtures import escalator_run as _escalator_run
+from hbf_stairs import fixed_stair
+from hbf_tief_upper import FLIGHTS, FLOOR_Z, build_upper_floor
+from hbf_tracks import LOW_PLATFORMS, LOW_TRACKS, low_ring, low_s
 from hbf_trains import import_train_consist
 
+HALF, WEST, EAST = 72.0, -41.0, 42.4
+RAIL_Z, PLAT_Z, CEIL_Z = 0.04, 0.80, 6.45
+BED_Z = RAIL_Z - 0.24
+# Walls between the paired tracks; the round columns stand on them, 13.8 m apart.
+WALLS = tuple(0.5 * (LOW_TRACKS[i] + LOW_TRACKS[i + 1]) for i in (1, 3, 5))
+COLUMN_T = tuple(-27.4 + 13.8 * k for k in range(-3, 8))
+WALL_TOP = RAIL_Z + 1.05
 
-def _build_slatted_ceiling_with_openings(b: MeshBucket, half_len: float, ceil_z: float, plat_centres: list[float]) -> None:
-    """Slatted metal ceiling split cleanly around recessed stairwell openings above every ascending escalator run."""
-    open_t_spans = [(-17.0, -5.0), (1.0, 13.0), (25.0, 37.0)]
-    s_cuts = sorted([-30.0] + [ps + d for ps in plat_centres for d in (-1.2, 1.2)] + [30.0])
-    t_cuts = sorted([-half_len] + [v for pair in open_t_spans for v in pair] + [half_len])
 
-    for i in range(len(s_cuts) - 1):
-        sa, sb = s_cuts[i], s_cuts[i + 1]
-        sm = 0.5 * (sa + sb)
-        is_esc_band = any(abs(sm - ps) < 1.15 for ps in plat_centres)
-        for j in range(len(t_cuts) - 1):
-            ta, tb = t_cuts[j], t_cuts[j + 1]
-            tm = 0.5 * (ta + tb)
-            is_open_t = any(ta >= oa - 0.05 and tb <= ob + 0.05 for oa, ob in open_t_spans)
-            if is_esc_band and is_open_t:
-                # Recessed illuminated ceiling stairwell opening rising +2.4 m above the escalator landing!
-                well_top = ceil_z + 2.4
-                b.quad("warm_well_wall", [to_blender(sa, ta, ceil_z), to_blender(sb, ta, ceil_z),
-                                          to_blender(sb, ta, well_top), to_blender(sa, ta, well_top)])
-                b.quad("warm_well_wall", [to_blender(sb, tb, ceil_z), to_blender(sa, tb, ceil_z),
-                                          to_blender(sa, tb, well_top), to_blender(sb, tb, well_top)])
-                b.quad("warm_well_wall", [to_blender(sa, tb, ceil_z), to_blender(sa, ta, ceil_z),
-                                          to_blender(sa, ta, well_top), to_blender(sa, tb, well_top)])
-                b.quad("warm_well_wall", [to_blender(sb, ta, ceil_z), to_blender(sb, tb, ceil_z),
-                                          to_blender(sb, tb, well_top), to_blender(sb, ta, well_top)])
-                b.quad("warm_shop", [to_blender(sa, ta, well_top), to_blender(sb, ta, well_top),
-                                     to_blender(sb, tb, well_top), to_blender(sa, tb, well_top)])
-                continue
-            b.quad("ceiling_slat", [to_blender(sa, ta, ceil_z), to_blender(sb, ta, ceil_z),
-                                    to_blender(sb, tb, ceil_z), to_blender(sa, tb, ceil_z)])
-            b.box("ceiling_dark", to_blender(sm, tm, ceil_z + 0.40), (sb - sa, tb - ta, 0.68))
+def _strip(b: MeshBucket, mat: str, s0: float, s1: float, z: float) -> None:
+    b.quad(mat, [to_blender(low_s(s0, HALF), HALF, z), to_blender(low_s(s1, HALF), HALF, z),
+                 to_blender(low_s(s1, -HALF), -HALF, z), to_blender(low_s(s0, -HALF), -HALF, z)])
+
+
+def _tracks(b: MeshBucket, phone: bool) -> None:
+    b.prism("slab_track", [(WEST, -HALF), (EAST, -HALF), (EAST, HALF), (WEST, HALF)], BED_Z - 0.1, BED_Z)
+    for s in LOW_TRACKS:
+        b.prism("concrete_smooth", low_ring(s - 1.12, s + 1.12, -HALF, HALF), BED_Z, BED_Z + 0.06)
+        for dr in (-0.7175, 0.7175):
+            b.prism("steel_rail", low_ring(s + dr - 0.036, s + dr + 0.036, -HALF, HALF), BED_Z + 0.08, RAIL_Z)
+        b.prism("steel_dark", low_ring(s - 0.05, s + 0.05, -HALF, HALF), RAIL_Z + 4.95, RAIL_Z + 5.08)  # Contact rail
+        t = -40.0
+        while t <= 44.0:
+            if abs(s + 14.0) < 15.0 or not phone:
+                b.box("granite_cream", to_blender(low_s(s, t), t, BED_Z + 0.09), (2.08, 0.24, 0.07))
+            t += 1.4 if phone else 0.72
+
+
+def _walls(b: MeshBucket, phone: bool) -> None:
+    for k, s in enumerate(WALLS):
+        b.prism("concrete_smooth", low_ring(s - 0.34, s + 0.34, -HALF, HALF), BED_Z, WALL_TOP - 0.07)
+        b.prism("granite_cream", low_ring(s - 0.4, s + 0.4, -HALF, HALF), WALL_TOP - 0.07, WALL_TOP)
+        for side in (-1.0, 1.0):  # Low cable trough beside the wall
+            a, c = sorted((s + side * 0.34, s + side * 0.95))
+            b.prism("concrete_smooth", low_ring(a, c, -HALF, HALF), BED_Z, RAIL_Z + 0.14)
+        for t in COLUMN_T:
+            _column(b, low_s(s, t), t, phone)
+        for t in (-14.5, 14.0) if phone else (-28.2, -14.5, -0.8, 14.0, 27.5):
+            _marker(b, low_s(s, t), t)
+        for t in (-16.0, 25.0):
+            c = to_blender(low_s(s, t), t, 0.0)
+            b.box("steel_dark", c + Vector((0, 0, WALL_TOP + 1.2)), (0.14, 0.14, 2.4))
+            b.box("steel_dark", c + Vector((0, 0, WALL_TOP + 2.5)), (1.1, 0.4, 0.62), bevel=0.02)
+            b.box("signal_red", c + Vector((0.3, 0.22 if k % 2 else -0.22, WALL_TOP + 2.55)), (0.16, 0.05, 0.16))
+
+
+def _column(b: MeshBucket, s: float, t: float, phone: bool) -> None:
+    segs = 10 if phone else 20
+    in_well = FLOOR_Z if not -7.8 < t < 25.0 else 12.0
+    top = CEIL_Z if in_well == FLOOR_Z else in_well
+    b.cylinder("concrete_column", to_blender(s, t, 0.5 * (WALL_TOP - 0.5 + top)), 0.48, 0.48, top - WALL_TOP + 0.5, segs)
+    b.cylinder("steel_dark", to_blender(s, t, 5.0), 0.5, 0.5, 0.05, segs)
+    if top == CEIL_Z:
+        b.cylinder("concrete_column", to_blender(s, t, CEIL_Z - 0.62), 0.5, 1.3, 1.25, 8)
+        b.cylinder("steel_dark", to_blender(s, t, CEIL_Z - 0.015), 2.2, 2.2, 0.03, 8)
+
+
+def _marker(b: MeshBucket, s: float, t: float) -> None:
+    """Stop board for a 210 m train on both sides of the wall."""
+    b.box("steel_dark", to_blender(s, t, 0.72), (0.98, 0.36, 0.68), bevel=0.01)
+    for side in (-1.0, 1.0):
+        x, h = s + side * 0.5, 0.17 * side
+        b.quad("h_marker", [to_blender(x, t + h, 0.39), to_blender(x, t - h, 0.39), to_blender(x, t - h, 1.05), to_blender(x, t + h, 1.05)], (0.0, 0.0, 1.0, 1.0))
+
+
+# From each edge inward: how far a strip reaches and what it is made of.
+_STRIPS = ((0.0, 0.62, "granite_cream"), (0.62, 0.92, "safety_dark"), (0.92, 1.3, "tactile_white"), (1.3, 1.6, "safety_dark"))
+
+
+def _platform(b: MeshBucket, index: int, phone: bool) -> None:
+    west, east = LOW_PLATFORMS[index]
+    mid = 0.5 * (west + east)
+    for v0, v1, mat in _STRIPS:
+        _strip(b, mat, west + v0, west + v1, PLAT_Z)
+        _strip(b, mat, east - v1, east - v0, PLAT_Z)
+    _strip(b, "granite_cream", west + 1.6, west + 3.2, PLAT_Z)
+    _strip(b, "granite_light", west + 3.2, east - 3.2, PLAT_Z)
+    _strip(b, "granite_cream", east - 3.2, east - 1.6, PLAT_Z)
+    # Edge slab over a dark recess
+    b.prism("concrete_smooth", low_ring(west, east, -HALF, HALF), PLAT_Z - 0.28, PLAT_Z - 0.002)
+    b.prism("steel_dark", low_ring(west + 0.5, east - 0.5, -HALF, HALF), BED_Z, PLAT_Z - 0.28)
+
+    posters = ("poster_1", "poster_2", "poster_3")
+    for k, t in enumerate((-34.0, -20.0, 13.0, 36.0)):  # The A, C, E cubes hang over both edges
+        for side in (west + 1.9, east - 1.9):
+            c = to_blender(low_s(side, t), t, PLAT_Z + 2.75)
+            b.tube("steel_dark", c + Vector((0, 0, 0.25)), Vector((c.x, c.y, CEIL_Z if not -7.8 < t < 25.0 else 12.0)), 0.03, 5)
+            _cube(b, c, ("sector_a", "sector_e", "sector_c")[k % 3])
+    for k, t in enumerate((-22.8, 30.0, 46.0)):
+        _sign(b, low_s(mid, t), t)
+        if phone:
+            continue
+        for ds in (-1.3, 1.3):
+            s = low_s(mid + ds, t + 3.0)
+            b.box("wood_bench", to_blender(s, t + 3.0, PLAT_Z + 0.45), (0.58, 3.4, 0.06), bevel=0.02)
+            b.box("steel_dark", to_blender(s, t + 3.0, PLAT_Z + 0.22), (0.52, 3.2, 0.08))
+            b.box("steel_dark", to_blender(s - math.copysign(0.27, ds), t + 3.0, PLAT_Z + 0.75), (0.06, 3.4, 0.4))
+        b.cylinder("stainless", to_blender(low_s(mid, t + 5.8), t + 5.8, PLAT_Z + 0.52), 0.3, 0.3, 1.04, 12)
+        add_citylight_vitrine(b, to_blender(low_s(mid - 1.0, t + 7.4), t + 7.4, PLAT_Z), math.pi * 0.5, posters[(index + k) % 3])
+        b.box("luggage_dark", to_blender(low_s(mid + 1.9, t + 4.4), t + 4.4, PLAT_Z + 0.34), (0.28, 0.46, 0.64), bevel=0.03)
+    for side in (west + 0.6, east - 0.6) if index in (0, 3) else (west + 0.6, east - 0.6):
+        t = -HALF + 2.0
+        while t < HALF - 2.0:  # Broken line of lamps along the edge
+            if not -8.6 < t < 24.6:
+                b.box("led_white", to_blender(low_s(side, t), t, CEIL_Z - 0.03), (0.3, 2.0, 0.06))
+            t += 2.9 if not phone else 5.8
+    for t_foot, t_top in FLIGHTS[index]:
+        esc, stair = mid + 0.95, mid - 0.85
+        fixed_stair(b, to_blender(low_s(stair, t_foot), t_foot, PLAT_Z), to_blender(low_s(stair, t_top), t_top, FLOOR_Z), 1.9, 19 if phone else 38)
+        escalator_run(b, to_blender(low_s(esc, t_foot), t_foot, PLAT_Z), to_blender(low_s(esc, t_top), t_top, FLOOR_Z), 1.55, phone)
+        out = math.copysign(1.0, t_foot - t_top)
+        # Closed stone pier under the first steps, with a red hose cabinet
+        b.box("concrete_column", to_blender(low_s(stair, t_foot - out * 3.4), t_foot - out * 3.4, PLAT_Z + 0.72), (1.9, 1.9, 1.44))
+        b.box("signal_red", to_blender(low_s(stair - 1.0, t_foot - out * 3.4), t_foot - out * 3.4, PLAT_Z + 0.95), (0.12, 0.42, 0.62))
+        for s in (stair - 1.0, esc + 0.85):
+            p = [to_blender(low_s(s, t), t, PLAT_Z) for t in (t_foot - out * 3.0, t_foot - out * 1.4)]
+            gallery_balustrade(b, p[0], p[1])
+
+
+def _cube(b: MeshBucket, c: Vector, mat: str) -> None:
+    b.box("db_blue", c, (0.5, 0.5, 0.5), bevel=0.02)
+    for sgn in (-1.0, 1.0):
+        x, y = Vector((0.23 * sgn, 0, 0)), Vector((0, -0.26 * sgn, 0))
+        up = Vector((0, 0, 0.23))
+        b.quad(mat, [c + y - x - up, c + y + x - up, c + y + x + up, c + y - x + up], (0.0, 0.0, 1.0, 1.0))
+
+
+def _sign(b: MeshBucket, s: float, t: float) -> None:
+    c, up = to_blender(s, t, PLAT_Z + 3.35), Vector((0, 0, 0.37))
+    b.box("db_blue", c, (3.1, 0.24, 0.78), bevel=0.02)
+    for ds in (-1.2, 1.2):
+        b.tube("steel_dark", c + Vector((ds, 0, 0.35)), Vector((c.x + ds, c.y, CEIL_Z)), 0.03, 4)
+    for sgn in (-1.0, 1.0):
+        x, y = Vector((1.5 * sgn, 0, 0)), Vector((0, -0.13 * sgn, 0))
+        b.quad("sign_tief", [c + y - x - up, c + y + x - up, c + y + x + up, c + y - x + up], (0.0, 0.0, 1.0, 1.0))
+
+
+def _ends(b: MeshBucket) -> None:
+    for s in (WEST, EAST):
+        b.box("concrete_column", to_blender(s, 0.0, 0.5 * CEIL_Z), (0.6, HALF * 2.0, CEIL_Z + 0.6))
+    for end in (-1.0, 1.0):
+        t = end * HALF
+        b.box("concrete_column", to_blender(0.5 * (WEST + EAST), t, 0.5 * CEIL_Z), (EAST - WEST, 1.0, CEIL_Z + 0.4))
+        for s in LOW_TRACKS:
+            x = low_s(s, t)
+            b.box("steel_dark", to_blender(x, t - end * 0.7, 2.4), (3.6, 0.4, 4.6))
+            b.box("signal_red", to_blender(x + 1.4, t - end * 1.4, 3.6), (0.18, 0.18, 0.36))
+            b.box("led_white", to_blender(x - 1.1, t - end * 4.0, 4.7), (0.24, 0.8, 0.12))
 
 
 def build_tiefbahnhof(col: bpy.types.Collection, mats: dict[str, bpy.types.Material], phone: bool = False) -> list[bpy.types.Object]:
-    """Subterranean N-S hall with slatted ceiling, escalator wells, LED bands, concrete tunnel portals and ICE 3neo."""
     b = MeshBucket(col, mats)
-    track_z, plat_z, ceil_z = 0.04, 0.80, 6.2
-    half_len = 72.0
-
-    plat_centres = [-21.0, -7.0, 7.0, 21.0]
-    track_centres = [-26.8, -15.2, -12.8, -1.2, 1.2, 12.8, 15.2, 26.8]
-    divider_s = [-14.0, 0.0, 14.0]
-
-    # 1. Ballastless slab track bed + slatted metal ceiling with real escalator stairwell openings
-    b.quad("slab_track", [
-        to_blender(-30.0, half_len, track_z), to_blender(30.0, half_len, track_z),
-        to_blender(30.0, -half_len, track_z), to_blender(-30.0, -half_len, track_z),
-    ])
-    _build_slatted_ceiling_with_openings(b, half_len, ceil_z, plat_centres)
-    for ct in (-52.0, -34.0, -18.0, 18.0, 38.0, 56.0):
-        b.box("ceiling_dark", to_blender(0.0, ct, ceil_z - 0.18), (60.0, 0.85, 0.40))
-
-    # Concrete side walls and architectural ribbed concrete tunnel end portals (never pitch-black walls!)
-    for side_s in (-30.0, 30.0):
-        b.box("concrete_column", to_blender(side_s, 0.0, ceil_z * 0.5), (0.6, half_len * 2.0, ceil_z))
-    for end_t in (-half_len, half_len):
-        b.box("concrete_column", to_blender(0.0, end_t, ceil_z * 0.5), (60.8, 1.0, ceil_z + 0.4))
-        in_dir = -1.0 if end_t > 0 else 1.0
-        for ts in track_centres:
-            # Architectural dark-concrete tunnel portal frame & signal lights at each bore
-            b.box("steel_dark", to_blender(ts, end_t + in_dir * 0.7, 2.4), (3.8, 0.4, 4.4))
-            b.box("signal_red", to_blender(ts + 1.4, end_t + in_dir * 1.4, 3.6), (0.18, 0.18, 0.36))
-            b.box("led_white", to_blender(ts - 1.1, end_t + in_dir * 4.0, 4.6), (0.24, 0.8, 0.12))
-
-    # Concrete track-pair separation walls with "H 210 m" stop marker plaques
-    for ds in divider_s:
-        b.box("concrete_smooth", to_blender(ds, 0.0, track_z + 0.55), (0.36, half_len * 1.95, 1.10), bevel=0.02)
-        b.box("granite_cream", to_blender(ds, 0.0, track_z + 1.12), (0.44, half_len * 1.95, 0.08), bevel=0.015)
-        for ht in (-14.5, 14.0):
-            b.box("steel_dark", to_blender(ds, ht, track_z + 0.72), (0.46, 0.36, 0.68), bevel=0.01)
-            q_e = [to_blender(ds + 0.24, ht + 0.17, track_z + 0.39), to_blender(ds + 0.24, ht - 0.17, track_z + 0.39),
-                   to_blender(ds + 0.24, ht - 0.17, track_z + 1.05), to_blender(ds + 0.24, ht + 0.17, track_z + 1.05)]
-            q_w = [to_blender(ds - 0.24, ht - 0.17, track_z + 0.39), to_blender(ds - 0.24, ht + 0.17, track_z + 0.39),
-                   to_blender(ds - 0.24, ht + 0.17, track_z + 1.05), to_blender(ds - 0.24, ht - 0.17, track_z + 1.05)]
-            b.quad("h_marker", q_e, (0.0, 0.0, 1.0, 1.0))
-            b.quad("h_marker", q_w, (0.0, 0.0, 1.0, 1.0))
-
-    for ts in track_centres:
-        b.box("concrete_smooth", to_blender(ts, 0.0, track_z + 0.04), (2.25, half_len * 1.94, 0.08))
-        b.box("granite_dark", to_blender(ts, 0.0, track_z + 0.085), (0.52, half_len * 1.94, 0.02))
-        sl_step = 1.4 if phone else 0.72
-        t_sl = -34.0
-        while t_sl <= 40.0:
-            if abs(ts) <= 3.0 or not phone:
-                b.box("granite_cream", to_blender(ts, t_sl, track_z + 0.12), (2.08, 0.24, 0.09))
-                for r_off in (-0.7175, 0.7175):
-                    b.box("steel_dark", to_blender(ts + r_off, t_sl, track_z + 0.175), (0.24, 0.16, 0.03))
-            t_sl += sl_step
-        for r_off in (-0.7175, 0.7175):
-            b.box("steel_rail", to_blender(ts + r_off, 0.0, track_z + 0.24), (0.075, half_len * 1.96, 0.13))
-        b.box("steel_dark", to_blender(ts, 0.0, ceil_z - 0.55), (0.12, half_len * 1.92, 0.14))
-
-    # 2. Four island platforms with plain warm beige stone and tactile white safety strips
-    plat_half = 4.4
-    posters = ["poster_1", "poster_2", "poster_3"]
-    for p_idx, ps in enumerate(plat_centres):
-        strips = [
-            (-plat_half, -plat_half + 0.28, "safety_dark"),
-            (-plat_half + 0.28, -plat_half + 0.85, "granite_cream"),
-            (-plat_half + 0.85, -plat_half + 1.24, "tactile_white"),
-            (-plat_half + 1.24, plat_half - 1.24, "granite_cream"),
-            (plat_half - 1.24, plat_half - 0.85, "tactile_white"),
-            (plat_half - 0.85, plat_half - 0.28, "granite_cream"),
-            (plat_half - 0.28, plat_half, "safety_dark"),
-        ]
-        for sa, sb, mk in strips:
-            b.quad(mk, [
-                to_blender(ps + sa, half_len, plat_z), to_blender(ps + sb, half_len, plat_z),
-                to_blender(ps + sb, -half_len, plat_z), to_blender(ps + sa, -half_len, plat_z),
-            ])
-        for edge_s, flip in [(ps - plat_half, False), (ps + plat_half, True)]:
-            q = [to_blender(edge_s, -half_len, track_z), to_blender(edge_s, half_len, track_z),
-                 to_blender(edge_s, half_len, plat_z), to_blender(edge_s, -half_len, plat_z)]
-            b.quad("concrete_smooth", q[::-1] if flip else q)
-
-        # 3. Cylindrical columns with flared capitals + blue A/C/E sector cubes (live clocks mount in Three.js!)
-        col_ts = [-52.0, -34.0, -16.0, 2.0, 20.0, 38.0, 56.0] if not phone else [-48.0, -16.0, 16.0, 48.0]
-        c_segs = 10 if phone else 20
-        for idx, ct in enumerate(col_ts):
-            b.cylinder("concrete_column", to_blender(ps, ct, plat_z + 2.35), 0.54, 0.54, 4.70, c_segs)
-            b.cylinder("steel_dark", to_blender(ps, ct, ceil_z - 0.35), 0.56, 1.44, 0.74, c_segs)
-            b.tube("steel_dark", to_blender(ps - 2.6, ct, plat_z + 3.25), to_blender(ps + 2.6, ct, plat_z + 3.25), 0.055, 6)
-            sec_mat = "sector_a" if idx % 3 == 0 else ("sector_e" if idx % 3 == 1 else "sector_c")
-            for ds in (-2.5, 2.5):
-                b.box("db_blue", to_blender(ps + ds, ct, plat_z + 3.05), (0.50, 0.50, 0.50), bevel=0.02)
-                for sgn in (-1.0, 1.0):
-                    ty = ct + sgn * 0.26
-                    q = ([to_blender(ps + ds - 0.23, ty, plat_z + 2.82), to_blender(ps + ds + 0.23, ty, plat_z + 2.82),
-                          to_blender(ps + ds + 0.23, ty, plat_z + 3.28), to_blender(ps + ds - 0.23, ty, plat_z + 3.28)] if sgn > 0 else
-                         [to_blender(ps + ds + 0.23, ty, plat_z + 2.82), to_blender(ps + ds - 0.23, ty, plat_z + 2.82),
-                          to_blender(ps + ds - 0.23, ty, plat_z + 3.28), to_blender(ps + ds + 0.23, ty, plat_z + 3.28)])
-                    b.quad(sec_mat, q, (0.0, 0.0, 1.0, 1.0))
-
-        # Overhead 3/4 ICE RE signs, benches, hooded stainless bins, luggage & Citylight vitrines
-        for k_s, st in enumerate((-22.0, 10.0, 42.0)):
-            b.box("db_blue", to_blender(ps, st, plat_z + 3.35), (3.1, 0.24, 0.78), bevel=0.02)
-            for sgn in (-1.0, 1.0):
-                ty = st + sgn * 0.13
-                q = ([to_blender(ps - 1.5, ty, plat_z + 2.98), to_blender(ps + 1.5, ty, plat_z + 2.98),
-                      to_blender(ps + 1.5, ty, plat_z + 3.72), to_blender(ps - 1.5, ty, plat_z + 3.72)] if sgn > 0 else
-                     [to_blender(ps + 1.5, ty, plat_z + 2.98), to_blender(ps - 1.5, ty, plat_z + 2.98),
-                      to_blender(ps - 1.5, ty, plat_z + 3.72), to_blender(ps + 1.5, ty, plat_z + 3.72)])
-                b.quad("sign_tief", q, (0.0, 0.0, 1.0, 1.0))
-            if not phone:
-                b.box("wood_bench", to_blender(ps, st + 4.5, plat_z + 0.45), (0.58, 2.6, 0.06), bevel=0.02)
-                b.box("steel_dark", to_blender(ps, st + 4.5, plat_z + 0.22), (0.52, 2.4, 0.08))
-                b.cylinder("stainless", to_blender(ps, st + 6.4, plat_z + 0.52), 0.23, 0.23, 1.04, 10)
-                add_citylight_vitrine(b, to_blender(ps, st - 4.2, plat_z), math.pi * 0.5, posters[(p_idx + k_s) % 3])
-                b.box("luggage_dark", to_blender(ps + 0.65, st + 5.2, plat_z + 0.34), (0.28, 0.46, 0.64), bevel=0.03)
-
-        # Slanted escalators ascending directly into the open illuminated ceiling stairwell openings
-        _escalator_run(b, to_blender(ps, -6.0, plat_z), to_blender(ps, -16.0, ceil_z + 0.15), 1.65, phone)
-        _escalator_run(b, to_blender(ps, 12.0, plat_z), to_blender(ps, 2.0, ceil_z + 0.15), 1.65, phone)
-        _escalator_run(b, to_blender(ps, 26.0, plat_z), to_blender(ps, 36.0, ceil_z + 0.15), 1.65, phone)
-
-        # Continuous parallel white LED strip bands recessed into the slatted ceiling
-        for edge_off in (-plat_half + 0.85, plat_half - 0.85):
-            b.box("led_white", to_blender(ps + edge_off, 0.0, ceil_z - 0.05), (0.36, half_len * 1.92, 0.08))
-
+    _tracks(b, phone)
+    _walls(b, phone)
+    for index in range(len(LOW_PLATFORMS)):
+        _platform(b, index, phone)
+    _ends(b)
+    build_upper_floor(b, phone, (WEST, EAST, HALF, CEIL_Z))
     objs = b.finalize("Tief", uv_tile_m=2.4)
 
-    # 4. 3-car ICE 3neo consist on track beside platform
+    # Three cars of an ICE 3neo stand at Gleis 3
     ice_glb = "db-ice-3neo-far.glb" if phone else "db-ice-3neo-near.glb"
+    s, yaw = LOW_TRACKS[2], math.pi * 0.5
     objs.extend(import_train_consist(ice_glb, col, [
-        ("cab", to_blender(1.55, 14.0, track_z + 0.28), math.pi * 0.5),
-        ("middle", to_blender(1.55, 39.6, track_z + 0.28), math.pi * 0.5),
-        ("cab", to_blender(1.55, 65.2, track_z + 0.28), -math.pi * 0.5),
+        (kind, to_blender(low_s(s, t), t, RAIL_Z), yaw * turn) for kind, t, turn in (("cab", 9.2, 1.0), ("middle", 34.6, 1.0), ("cab", 60.0, -1.0))
     ]))
     return objs

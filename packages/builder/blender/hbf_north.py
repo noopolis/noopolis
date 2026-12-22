@@ -6,6 +6,7 @@ from hbf_hall_fixtures import (
 from hbf_mesh import HALL_EAST, TOWER_FACE, MeshBucket, curve_dt, curve_t, portal_t, to_blender
 from hbf_north_props import build_north_props, gallery_underside
 from hbf_shops import build_tower_shops
+from hbf_tracks import LOW_PLATFORMS, LOW_TRACKS, low_ring, low_s
 
 EG_Z, OG_Z, UG_Z, PLAT_LOW_Z, TRACK_LOW_Z = 0.28, 4.65, -7.45, -13.9, -14.7
 WELL_W, WELL_E, WELL_N, WELL_S = -15.8, 16.4, -67.4, -14.0
@@ -115,21 +116,19 @@ def _train_level(b: MeshBucket, phone: bool) -> None:
     """Tracks and platforms at their mapped places, seen through the open well."""
     north, south, west, east = -112.0, WELL_S - 0.2, -27.0, 29.5
     _floor(b, [(west, north), (east, north), (east, south), (west, south)], TRACK_LOW_Z, "slab_track")
-    for s in (-23.0, -17.5, -2.9, 2.9, 17.5, 23.0):
+    for s in LOW_TRACKS[1:-1]:
         for dr in (-0.7175, 0.7175):
-            b.tube("steel_rail", to_blender(s + dr, north, TRACK_LOW_Z + 0.09), to_blender(s + dr, south, TRACK_LOW_Z + 0.09), 0.05, 4)
-    for sc in (-10.2, 10.2):
-        half = 5.6
-        b.prism("granite_cream", [(sc - half, north), (sc + half, north), (sc + half, south), (sc - half, south)], TRACK_LOW_Z, PLAT_LOW_Z)
-        for side in (-1.0, 1.0):
-            _floor(b, [(sc + side * 4.4 - 0.2, north), (sc + side * 4.4 + 0.2, north), (sc + side * 4.4 + 0.2, south), (sc + side * 4.4 - 0.2, south)],
-                   PLAT_LOW_Z + 0.01, "tactile_white")
+            b.tube("steel_rail", to_blender(low_s(s + dr, north), north, TRACK_LOW_Z + 0.09), to_blender(low_s(s + dr, south), south, TRACK_LOW_Z + 0.09), 0.05, 4)
+    for lo, hi in LOW_PLATFORMS[1:3]:
+        b.prism("granite_cream", low_ring(lo, hi, north, south), TRACK_LOW_Z, PLAT_LOW_Z)
+        for s in (lo + 1.0, hi - 1.0):
+            _floor(b, low_ring(s - 0.2, s + 0.2, north, south), PLAT_LOW_Z + 0.01, "tactile_white")
         for t, top in ((-104.0, -4.3), (-88.0, -4.3), (-72.0, -4.3), (-44.0, UG_Z - 1.0)):
-            b.cylinder("concrete_column", to_blender(sc, t, 0.5 * (PLAT_LOW_Z + top)), 0.6, 0.6, top - PLAT_LOW_Z, 10 if phone else 18)
+            b.cylinder("concrete_column", to_blender(low_s(0.5 * (lo + hi), t), t, 0.5 * (PLAT_LOW_Z + top)), 0.6, 0.6, top - PLAT_LOW_Z, 10 if phone else 18)
     b.prism("ceiling_dark", [(west, north), (east, north), (east, WELL_N - 0.9), (west, WELL_N - 0.9)], -4.5, -4.3)
     mid, z_mid, h = 0.5 * (west + east), 0.5 * (TRACK_LOW_Z - 2.9), -2.9 - TRACK_LOW_Z
-    for t in (north, south):
-        b.box("concrete_smooth", to_blender(mid, t, z_mid), (east - west, 0.3, h))
+    for t, top in ((north, -2.9), (south, UG_Z - 0.4)):  # Above the south wall the shopping level runs on
+        b.box("concrete_smooth", to_blender(mid, t, 0.5 * (TRACK_LOW_Z + top)), (east - west, 0.3, top - TRACK_LOW_Z))
     for s in (west, east):
         b.box("concrete_smooth", to_blender(s, 0.5 * (north + south), z_mid), (0.3, south - north, h))
 
