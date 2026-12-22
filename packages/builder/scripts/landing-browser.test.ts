@@ -11,7 +11,6 @@ import { assertCompactCovers, waitForNewSimulation } from "./new-simulation-driv
 
 const defaultDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../website/dist");
 const websiteDist = path.resolve(process.env["NOOPOLIS_WEBSITE_DIST"] ?? defaultDist);
-const LANDING_TEST_PORT = 55962;
 
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -32,7 +31,7 @@ interface StaticServer {
   close(): Promise<void>;
 }
 
-function serveWebsite(port = LANDING_TEST_PORT): Promise<StaticServer> {
+function serveWebsite(port = 0): Promise<StaticServer> {
   if (!existsSync(path.join(websiteDist, "index.html"))) {
     throw Error("Build the website first: pnpm build");
   }
@@ -81,7 +80,7 @@ test(
   { skip: !driver, timeout: 90000 },
   async (t) => {
     const browser = await launchChrome();
-    const site = await serveWebsite(LANDING_TEST_PORT);
+    const site = await serveWebsite();
     t.onTestFinished(async () => {
       await browser.close();
       await site.close();
@@ -92,18 +91,20 @@ test(
     const errors: string[] = [];
     page.on("pageerror", (err) => errors.push(err.message));
     let sawVideo = false;
+    const responses: Promise<void>[] = [];
     let preVideoBytes = 0;
     const preVideoResources: { url: string; bytes: number }[] = [];
-    page.on("response", async (res) => {
+    page.on("response", (res) => {
       const url = res.url();
       if (/\.(webm|mp4)(\?|$)/.test(url)) {
         sawVideo = true;
         return;
       }
       if (sawVideo) return;
-      const body = await res.body().catch(() => Buffer.alloc(0));
-      preVideoBytes += body.byteLength;
-      preVideoResources.push({ url: new URL(url).pathname, bytes: body.byteLength });
+      responses.push(res.body().then((body) => {
+        preVideoBytes += body.byteLength;
+        preVideoResources.push({ url: new URL(url).pathname, bytes: body.byteLength });
+      }));
     });
 
     await page.goto(site.origin, { waitUntil: "domcontentloaded" });
@@ -111,29 +112,42 @@ test(
       const img = document.querySelector<HTMLImageElement>(".slide.is-active img");
       return Boolean(img && img.complete && img.naturalWidth > 0);
     });
+    if (!sawVideo) await page.waitForResponse(/\.(webm|mp4)$/);
+    await Promise.all(responses);
     assert.ok(
       preVideoBytes < 300 * 1024,
       `Landing transfer before first clip was ${preVideoBytes} bytes (limit 307200): ${JSON.stringify(preVideoResources)}`,
     );
 
-    // Verify dominant hero wordmark and OSM credit moved off the hero video into the page footer.
+    // The title, brand and links sit directly over the film. Only the dock has a panel.
+    assert.equal((await page.locator("h1").textContent())?.trim(), "Simulate the systems around you.");
+    assert.equal((await page.locator(".hero-sub").textContent())?.trim(),
+      "From transit to banking, change the rules and see how agents make decisions.");
+    assert.deepEqual(await page.locator("header a, footer a").evaluateAll((links) => links.map((a) => a.getAttribute("href"))),
+      ["/builder/", "/builder/", "/docs/", "/blog/", "https://github.com/noopolis/noopolis",
+        "https://www.openstreetmap.org/copyright", "/notices/"]);
     const layoutCheck = await page.evaluate(() => {
-      const wordmark = document.querySelector<HTMLElement>(".hero-wordmark");
-      const stage = document.querySelector<HTMLElement>(".stage");
-      const footer = document.querySelector<HTMLElement>(".page-footer");
-      const osmInHero = document.querySelector(".landing .osm-credit");
-      const wordmarkStyle = wordmark ? getComputedStyle(wordmark) : null;
+      const layers = Array.from(document.querySelectorAll("header, header nav, header > a, .hero-copy"), (el) => getComputedStyle(el));
+      const footer = document.querySelector<HTMLElement>(".page-footer")!;
       return {
-        wordmarkText: wordmark?.textContent?.trim() ?? "",
-        wordmarkFontPx: wordmarkStyle ? parseFloat(wordmarkStyle.fontSize) : 0,
-        footerText: footer?.textContent?.trim() ?? "",
-        osmInHero: Boolean(osmInHero),
-        stageBottom: stage ? stage.getBoundingClientRect().bottom : 0,
-        footerTop: footer ? footer.getBoundingClientRect().top : 0,
+        dockFilter: getComputedStyle(document.querySelector(".scene-dock")!).backdropFilter,
+        open: layers.length === 4 && layers.every((s) => s.backgroundColor === "rgba(0, 0, 0, 0)"
+          && s.boxShadow === "none" && s.backdropFilter === "none" && s.borderTopWidth === "0px"),
+        fades: ["header", ".hero-copy"].map((selector) => getComputedStyle(document.querySelector(selector)!, "::before").backgroundImage),
+        fontSizes: ["h1", ".hero-sub", "nav a", ".cta", "[data-scene-city]"].map((selector) =>
+          parseFloat(getComputedStyle(document.querySelector(selector)!).fontSize)),
+        footerText: footer.textContent?.trim() ?? "",
+        osmInHero: Boolean(document.querySelector(".landing .osm-credit")),
+        stageBottom: document.querySelector(".stage")!.getBoundingClientRect().bottom,
+        footerTop: footer.getBoundingClientRect().top,
       };
     });
-    assert.equal(layoutCheck.wordmarkText, "NOOPOLIS");
-    assert.ok(layoutCheck.wordmarkFontPx >= 72, `Expected dominant hero wordmark >= 72px, got ${layoutCheck.wordmarkFontPx}px`);
+    assert.ok(layoutCheck.open);
+    assert.equal(layoutCheck.dockFilter, "blur(8px)");
+    for (const fade of layoutCheck.fades) assert.match(fade, /linear-gradient/);
+    assert.deepEqual(layoutCheck.fontSizes, [44.64, 19.008, 16, 16, 16]);
+    assert.equal(layoutCheck.stageBottom, 900);
+    assert.equal(await page.locator("#scene-tray img[src]").count(), 0, "Closed tray must defer thumbnail requests");
     assert.equal(layoutCheck.osmInHero, false, "OSM attribution must not sit over the hero video");
     assert.match(layoutCheck.footerText, /Map data .* OpenStreetMap contributors/);
     assert.ok(
@@ -191,12 +205,16 @@ test(
     // 4. prefers-reduced-motion shows stills only and requests zero video files.
     const reducedPage = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
     const videoRequests: string[] = [];
+    const posters = new Set<string>();
     reducedPage.on("request", (req) => {
       if (/\.(webm|mp4)(\?|$)/.test(req.url())) videoRequests.push(req.url());
+      if (/\.(webp|avif)$/.test(req.url())) posters.add(new URL(req.url()).pathname);
     });
     await reducedPage.goto(site.origin, { waitUntil: "load" });
+    assert.deepEqual([...posters], ["/landing/amsterdam-canals.avif"]);
     await reducedPage.locator('[data-slide-select="1"]').click();
-    await reducedPage.waitForFunction(() => document.querySelector('[data-scene-city]')?.textContent === "Paris");
+    await reducedPage.locator('.slide.is-active[data-city="Paris"]').waitFor();
+    assert.equal(await reducedPage.locator("[data-scene-city]").textContent(), "Paris");
     assert.equal(await reducedPage.locator("video").count(), 0);
     assert.deepEqual(videoRequests, []);
     await reducedPage.close();
@@ -204,3 +222,87 @@ test(
     assert.deepEqual(errors, [], `Page errors: ${errors.join("; ")}`);
   },
 );
+
+test("scene dock previews without switching and supports keyboard, drag, touch and focus return", { skip: !driver }, async (t) => {
+  const browser = await launchChrome();
+  const site = await serveWebsite();
+  t.onTestFinished(async () => {
+    await browser.close();
+    await site.close();
+  });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+  await page.goto(site.origin);
+  const tabs = page.getByRole("tab");
+  const trigger = page.getByRole("button", { name: /Amsterdam/ });
+  const selected = page.getByRole("tab", { selected: true });
+  assert.equal(await tabs.count(), 12);
+  assert.equal(await trigger.count(), 1);
+  assert.equal(await page.getByRole("option").count(), 0);
+  await tabs.nth(1).hover();
+  assert.equal(await page.locator("[data-scene-city]").textContent(), "Paris");
+  assert.equal(await selected.getAttribute("data-slide-select"), "0");
+  assert.equal(await page.locator(".slide.is-active").getAttribute("data-city"), "Amsterdam");
+  await page.mouse.move(10, 200);
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const options = page.getByRole("option");
+  assert.equal(await options.count(), 12);
+  assert.equal(await page.locator('#scene-tray img[loading="lazy"][src]').count(), 12);
+  await page.waitForFunction(() => document.querySelector<HTMLImageElement>("#scene-tray img")!.naturalWidth > 0);
+  assert.equal(await page.locator("[role=option]:focus").count(), 1);
+  await page.keyboard.press("End");
+  await page.locator('.slide.is-active[data-city="Florence"]').waitFor();
+  assert.equal(await page.locator('[role=option]:focus[aria-selected="true"]').count(), 1);
+  await page.keyboard.press("ArrowRight");
+  await page.locator('.slide.is-active[data-city="Amsterdam"]').waitFor();
+  await page.keyboard.press("ArrowDown");
+  await page.locator('.slide.is-active[data-city="Paris"]').waitFor();
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator('[aria-controls="scene-tray"]:focus[aria-expanded="false"]').count(), 1);
+  await page.keyboard.press("Tab");
+  assert.equal(await page.locator('[role=tab]:focus[aria-selected="true"]').count(), 1);
+  await page.keyboard.press("Home");
+  await page.locator('.slide.is-active[data-city="Amsterdam"]').waitFor();
+  await page.keyboard.press("ArrowLeft");
+  await page.locator('.slide.is-active[data-city="Florence"]').waitFor();
+  await page.keyboard.press("c");
+  await page.getByRole("button", { name: "Close scene picker" }).click();
+  assert.equal(await options.count(), 0);
+  await tabs.first().hover();
+  await page.mouse.down();
+  await tabs.nth(3).hover({ force: true });
+  await page.mouse.up();
+  await page.locator('.slide.is-active[data-city="Tokyo"]').waitFor();
+  assert.equal(await selected.getAttribute("data-slide-select"), "3");
+  assert.equal(await page.locator("video").count(), 0);
+  await page.close();
+
+  const phone = await browser.newPage({ viewport: { width: 320, height: 568 }, hasTouch: true });
+  await phone.goto(site.origin);
+  await phone.getByRole("button", { name: "Pause film" }).tap();
+  const picker = phone.locator('[aria-controls="scene-tray"]');
+  await picker.tap();
+  await phone.getByRole("option", { name: /Friedrichstraße/ }).tap();
+  await phone.locator('.slide.is-active[data-slide-id="berlin-friedrichstrasse-platform"]').waitFor();
+  assert.equal(await picker.getAttribute("aria-expanded"), "true");
+  assert.match(await picker.innerText(), /03\/12/);
+  await phone.locator("h1").tap();
+  assert.equal(await picker.getAttribute("aria-expanded"), "false");
+  await phone.getByRole("tab").last().tap();
+  await phone.locator('.slide.is-active[data-city="Florence"]').waitFor();
+  assert.equal(await phone.getByRole("button", { name: "Play film" }).count(), 1);
+  const touch = await phone.context().newCDPSession(phone);
+  const cues = await phone.getByRole("tab").evaluateAll((buttons) => buttons.map((el) => {
+    const rect = el.getBoundingClientRect();
+    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+  }));
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [cues[0]!] });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [cues[5]!] });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await phone.locator('.slide.is-active[data-slide-id="berlin-alexanderplatz"]').waitFor();
+  assert.equal(await phone.locator(".is-scrubbing").count(), 0);
+  assert.ok(await phone.evaluate(() => Array.from(document.querySelectorAll("video")).every((video) => video.paused)));
+  await phone.emulateMedia({ reducedMotion: "reduce" });
+  await phone.waitForFunction(() => !document.querySelector("video"));
+  assert.equal(await phone.locator("[data-slide-toggle]").isDisabled(), true);
+});

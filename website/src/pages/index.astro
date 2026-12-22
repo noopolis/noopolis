@@ -5,17 +5,15 @@ import { createRequire } from 'node:module';
 import { builderFontHref } from '../../scripts/builder-assets.ts';
 import { LANDING_SLIDES } from '../data/landing-slides.ts';
 import '../styles/landing.css';
-import '../styles/landing-city-card.css';
+import '../styles/landing-dock.css';
+import '../styles/landing-layout.css';
 
 const fontHref = await builderFontHref();
 const builderRoot = path.dirname(createRequire(import.meta.url).resolve('@noopolis/builder/package.json'));
 const rawLogo = await readFile(path.join(builderRoot, 'src/assets/noopolis-mark.svg'), 'utf8');
-const logoSvg = rawLogo
-  .replace('<svg ', '<svg class="brand-mark" aria-hidden="true" focusable="false" ')
-  .replace(/<title>[\s\S]*?<\/title>/, '')
-  .replace(/<desc>[\s\S]*?<\/desc>/, '');
 const faviconHref = 'data:image/svg+xml,' + encodeURIComponent(rawLogo.replace(/\s+/g, ' ').trim());
 const first = LANDING_SLIDES[0]!;
+const total = String(LANDING_SLIDES.length).padStart(2, '0');
 ---
 <!doctype html>
 <html lang="en">
@@ -23,10 +21,10 @@ const first = LANDING_SLIDES[0]!;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#121318" />
-    <title>Noopolis | Living cities for agent societies</title>
+    <title>Noopolis | Simulate the systems around you.</title>
     <meta
       name="description"
-      content="Design, simulate and observe societies of AI agents running in real cities. Export portable Spawnfile and Simfile projects right from your browser."
+      content="From transit to banking, change the rules and see how agents make decisions."
     />
     <link rel="icon" type="image/svg+xml" href={faviconHref} />
     <script is:inline>
@@ -64,6 +62,10 @@ const first = LANDING_SLIDES[0]!;
         {LANDING_SLIDES.map((slide, index) => (
           <div
             class={`slide${index === 0 ? ' is-active' : ''}`}
+            id={`scene-${index}`}
+            role="tabpanel"
+            aria-labelledby={`cue-${index}`}
+            aria-hidden={String(index !== 0)}
             data-slide-id={slide.id}
             data-kind={slide.kind}
             data-city={slide.city}
@@ -92,17 +94,9 @@ const first = LANDING_SLIDES[0]!;
         ))}
       </div>
 
-      <div class="scrim" aria-hidden="true"></div>
-
-      <div class="city-card is-showing" data-city-card aria-hidden="true">
-        <span class="city-card-kicker" data-card-kicker>{first.shotLabel}</span>
-        <span class="city-card-name" data-card-name>{first.city}</span>
-        <span class="city-card-place" data-card-place>{first.location}</span>
-      </div>
-
       <header class="topnav">
-        <a class="brand" href="/" aria-label="Noopolis">
-          <Fragment set:html={logoSvg} />
+        <a class="brand" href="/builder/" aria-label="Noopolis">
+          <img class="brand-mark" src={faviconHref} alt="" width="24" height="22" />
           <span>NOOPOLIS</span>
         </a>
         <nav class="nav-links" aria-label="Primary">
@@ -115,11 +109,8 @@ const first = LANDING_SLIDES[0]!;
 
       <section class="hero-footer" aria-labelledby="hero-heading">
         <div class="hero-copy">
-          <h1 id="hero-heading" class="hero-wordmark">NOOPOLIS</h1>
-          <p class="hero-title">Simulate living agent societies.</p>
-          <p class="hero-sub">
-            Real city maps, transit, traffic and daily routines running in your browser, with open Spawnfile and Simfile exports.
-          </p>
+          <h1 id="hero-heading" class="hero-title">Simulate the systems around you.</h1>
+          <p class="hero-sub">From transit to banking, change the rules and see how agents make decisions.</p>
           <div class="hero-actions" role="group" aria-label="Start in the builder">
             <a class="cta cta-primary" href="/builder/?start=society" data-cta="create">Create a sim</a>
             <a class="cta cta-secondary" href="/builder/?start=presets" data-cta="preset">Use a preset</a>
@@ -127,43 +118,80 @@ const first = LANDING_SLIDES[0]!;
           </div>
         </div>
 
-        <aside class="scene-rail" aria-label="Slideshow controls">
-          <div class="scene-meta" aria-live="polite">
-            <div class="scene-city">
-              <span data-scene-city>{first.city}</span>
-              <span class="scene-tag" data-scene-tag>{first.shotLabel}</span>
+        <aside class="scene-dock" aria-label="Film controls">
+          <div id="scene-tray" class="tray-wrap" aria-hidden="true" inert>
+            <div class="tray-inner">
+              <div class="tray-head">
+                <span class="tray-title">City scenes</span>
+                <div class="tray-head-right">
+                  <span class="tray-count"><span data-scene-number>01</span> / <span>{total}</span></span>
+                  <button type="button" class="tray-close" aria-label="Close scene picker">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
+                      <path d="M18 6L6 18M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <div class="shot-list" role="listbox" aria-label="Choose a city scene">
+                {LANDING_SLIDES.map((slide, index) => (
+                  <button type="button" role="option" aria-selected={String(index === 0)}
+                    tabindex={index === 0 ? 0 : -1} class="shot-item">
+                    <span class="shot-thumb-wrap">
+                      <template>
+                        <img class="shot-thumb" src={`/landing/${slide.id}.webp`} alt=""
+                          width="64" height="36" loading="lazy" decoding="async" />
+                      </template>
+                    </span>
+                    <span class="shot-copy">
+                      <span class="shot-city">{slide.city}</span>
+                      <span class="shot-loc">{slide.location}</span>
+                    </span>
+                    <span class="shot-meta">
+                      <span class="shot-label">{slide.shotLabel}</span>
+                      <span class="shot-dur">{slide.durationSec}s</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
-            <span class="scene-location" data-scene-location>{first.location}</span>
           </div>
-          <div class="rail-controls">
-            <div class="rail-dots" role="tablist" aria-label="Select city scene">
-              {LANDING_SLIDES.map((slide, index) => (
-                <button
-                  type="button"
-                  class="rail-dot"
-                  role="tab"
-                  aria-selected={index === 0 ? 'true' : 'false'}
-                  aria-label={`${slide.city}: ${slide.location}`}
-                  data-slide-select={String(index)}
-                />
-              ))}
-            </div>
-            <button
-              type="button"
-              class="rail-toggle"
-              data-slide-toggle
-              aria-pressed="false"
-              aria-label="Pause slideshow"
-              title="Pause slideshow"
-            >
-              <svg data-icon-pause viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
-                <rect x="2" y="1.5" width="3" height="9" rx="0.8" />
-                <rect x="7" y="1.5" width="3" height="9" rx="0.8" />
+
+          <div class="dock-bar">
+            <button type="button" class="rail-toggle" data-slide-toggle aria-label="Pause film" title="Pause film">
+              <svg data-icon-pause width="13" height="13" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+                <rect x="2.2" y="1.6" width="2.8" height="8.8" rx="0.8" />
+                <rect x="7" y="1.6" width="2.8" height="8.8" rx="0.8" />
               </svg>
-              <svg data-icon-play viewBox="0 0 12 12" fill="currentColor" aria-hidden="true" style="display:none">
-                <path d="M3 1.5L10.5 6L3 10.5Z" />
+              <svg data-icon-play width="13" height="13" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true" style="display:none">
+                <path d="M3 1.7L10.3 6L3 10.3Z" />
               </svg>
             </button>
+            <button type="button" class="scene-trigger" aria-expanded="false" aria-controls="scene-tray" aria-haspopup="listbox">
+              <span class="scene-text" aria-live="polite" aria-atomic="true">
+                <span class="scene-top">
+                  <span class="scene-city" data-scene-city>{first.city}</span>
+                  <span class="scene-tag" data-scene-tag>{first.shotLabel}</span>
+                </span>
+                <span class="scene-location" data-scene-location>{first.location}</span>
+              </span>
+              <span class="scene-right">
+                <span class="scene-index"><span data-scene-index>01</span>/<span>{total}</span></span>
+                <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M6 15l6-6 6 6" />
+                </svg>
+              </span>
+            </button>
+          </div>
+          <div class="rail-dots" role="tablist" aria-label="Scrub or select city scene">
+            {LANDING_SLIDES.map((slide, index) => (
+              <button type="button" class="rail-dot" role="tab" id={`cue-${index}`} aria-controls={`scene-${index}`}
+                tabindex={index === 0 ? 0 : -1} aria-selected={String(index === 0)}
+                aria-label={`${slide.city}: ${slide.location}`} data-slide-select={String(index)}>
+                <span class="rail-bar"></span>
+              </button>
+            ))}
           </div>
         </aside>
       </section>
