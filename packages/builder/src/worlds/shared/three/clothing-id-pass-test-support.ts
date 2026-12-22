@@ -44,7 +44,7 @@ const garmentPartId = (name: string): number => {
 };
 
 /** Extract posed world-space triangles from a GLB character scene for flat-colour ID-pass rasterization. */
-export function extractGlbIdSources(scene: Object3D): IdTriSource[] {
+export function extractGlbIdSources(scene: Object3D, bare?: ReadonlySet<string>): IdTriSource[] {
   scene.updateMatrixWorld(true);
   const out: IdTriSource[] = [], v = new Vector3();
   // Measure each sleeve's furthest posed reach along shoulder->elbow and elbow->wrist so bare wrists / short-sleeve
@@ -63,6 +63,8 @@ export function extractGlbIdSources(scene: Object3D): IdTriSource[] {
   const collarBins = new Float32Array(16).fill(-Infinity);
   const cBin = (x: number, z: number): number => Math.floor(((Math.atan2(z - neckPos.z, x - neckPos.x) + Math.PI) / (2 * Math.PI)) * 16) & 15;
   let mScale = 1;
+  const ankles: Vector3[] = [];
+  scene.traverse((node) => { if ("isBone" in node && /^foot/.test(node.name)) ankles.push(node.getWorldPosition(new Vector3())); });
   if (expNode && sleeveGarments.length) {
     const bones = (expNode as SkinnedMesh).skeleton.bones;
     const byName = new Map(bones.map((b) => [b.name, b.getWorldPosition(new Vector3())]));
@@ -148,6 +150,8 @@ export function extractGlbIdSources(scene: Object3D): IdTriSource[] {
           const cy = collarBins[cBin(vx, vz)]!;
           if (vy > cy - .038 * mScale) { vKeep[i] = 1; continue; }
         }
+        // The ankle between the shoe and the trouser hem is bare.
+        if (/^(foot|shin)/i.test(bn) && ankles.some((a) => Math.hypot(vx - a.x, vy - a.y, vz - a.z) < .1 * mScale)) { vKeep[i] = 1; continue; }
         const m = /^(upperarm|lowerarm|twist|wrist).*(L|R)$/i.exec(bn);
         if (m) {
           const reach = cuffReach.get(m[2]!.toUpperCase() as "L" | "R");
@@ -158,7 +162,7 @@ export function extractGlbIdSources(scene: Object3D): IdTriSource[] {
             if (!reach.hasForearm && /^(lowerarm|twist|wrist)/i.test(bn)) { vKeep[i] = 1; continue; }
             const p1 = p.clone().sub(lr).dot(d1);
             const s = p1 > 0 ? len0 + p1 : Math.max(0, p.clone().sub(ua).dot(d0));
-            const cuffPad = !reach.hasForearm ? .075 : .038;
+            const cuffPad = !reach.hasForearm ? .075 : .045; // how far a view into the opening of a cuff reaches
             if (s > reach.maxS - cuffPad * mScale) vKeep[i] = 1;
           }
         }
@@ -166,7 +170,7 @@ export function extractGlbIdSources(scene: Object3D): IdTriSource[] {
       triPartId = new Uint8Array(indices.length / 3);
       for (let t = 0; t < triPartId.length; t++) {
         const a = indices[t * 3]!, b = indices[t * 3 + 1]!, c = indices[t * 3 + 2]!;
-        triPartId[t] = (vKeep[a] || vKeep[b] || vKeep[c]) ? 6 : 1;
+        triPartId[t] = (vKeep[a] || vKeep[b] || vKeep[c] || bare?.has(`${a},${b},${c}`)) ? 6 : 1;
       }
     }
     const mat = Array.isArray(node.material) ? node.material[0] : node.material;
