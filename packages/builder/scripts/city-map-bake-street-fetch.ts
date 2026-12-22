@@ -335,6 +335,7 @@ export function createObstacleIndex(points: readonly [number, number, number][],
 export function createCarBoxIndex(cell = 6) {
   const buckets = new Map<string, [number, number, number, number, number][]>();
   return {
+    all: () => [...buckets.values()].flat(),
     add(x: number, z: number, yaw: number, l: number, w: number): void {
       const k = `${Math.floor(x / cell)}_${Math.floor(z / cell)}`;
       let list = buckets.get(k);

@@ -12,14 +12,20 @@ import { CITY_UNIT, type CityMapFile } from "../src/worlds/engines/street/layout
 import { onWater } from "../src/worlds/engines/street/layout/city-bridge-arches.ts";
 import { onBridgeDeck } from "../src/worlds/engines/street/layout/city-bridge-decks.ts";
 import {
-  encodeWaySurfaces, STREET_ASSET_KINDS, type CityStreetIndexFile, type CityStreetTileFile, type StreetAssetKind,
+  decodeStreetTile, encodeWaySurfaces, STREET_ASSET_KINDS, type CityStreetIndexFile, type CityStreetTileFile, type StreetAssetKind,
 } from "../src/worlds/engines/street/layout/city-map-street.ts";
 import {
-  BUILDING_CLEAR_M, carHitsBridge, carHitsBuilding, carHitsWater, carOnUniformSurface, carOverlapsCar,
-  carPointClearanceM, createWaySurfaceQuery, houseboatFullyOnWater, OBSTACLE_CLEAR_M, WATER_EDGE_MARGIN_M,
+  BUILDING_CLEAR_M, carAxes, carHitsBridge, carHitsBuilding, carHitsWater, carOnUniformSurface, carOverlapsCar,
+  carPointClearanceM, createWaySurfaceQuery, freeLaneM, houseboatFullyOnWater, OBSTACLE_CLEAR_M, WATER_EDGE_MARGIN_M,
 } from "../src/worlds/engines/street/layout/street-car-geometry.ts";
 import { TILE as DETAIL_TILE } from "../src/worlds/engines/street/three/city-detail-index.ts";
 import { quayEdges } from "../src/worlds/engines/street/three/city-quay-walls.ts";
+import { BodyGrid, boxBody, placedBody } from "../src/worlds/engines/street/three/street-prop-bodies.ts";
+import { groundHeights } from "../src/worlds/engines/street/three/street-ground-heights.ts";
+import { GROUND_Y, WALK_Y } from "../src/worlds/engines/street/layout/city-map-levels.ts";
+import { amsterdamStreetMesh, resolveStreetCar, STREET_CAR_SPECS } from "../src/worlds/shared/three/index.ts";
+import { drawnProp, placeBikes } from "./city-map-bake-street-bikes.ts";
+import { fixedStreetProps, loadStreetModels, streetTiles } from "./city-map-bake-street-fixed.ts";
 import {
   createBuildingIndex, createCarBoxIndex, createObstacleIndex, extractRings, fetchAmsterdamStreetRaw, hash2d, orientedRect, projectRing, rand01, samplePolyline, SpatialGrid, type GeoFeature,
 } from "./city-map-bake-street-fetch.ts";
@@ -32,10 +38,9 @@ const CAR_KINDS: readonly StreetAssetKind[] = [
   "car-saloon-d", "car-city-a", "van-delivery-a",
 ];
 const PASSENGER_KINDS = CAR_KINDS.slice(0, 7), VAN_KINDS: readonly StreetAssetKind[] = ["van-delivery-a"];
-const BIKE_KINDS: readonly StreetAssetKind[] = ["bike-omafiets", "bike-omafiets-green", "bike-omafiets-red", "bike-vintage", "bike-vintage-blue", "bike-road", "bike-road-cream"];
 const SLOOP_KINDS: readonly StreetAssetKind[] = ["boat-sloop-classic", "boat-sloop-open", "boat-open-wood"];
 const PASSENGER_ENV: readonly [number, number] = [4.95, 1.92], VAN_ENV: readonly [number, number] = [5.95, 2.08];
-const QUANT_PAD_M = 0.03, SAME_TYPE_MIN_M = 40.2;
+const QUANT_PAD_M = 0.03, FREE_LANE_M = 2.2, SAME_TYPE_MIN_M = 40.2;
 
 const repoRoot = resolve(process.argv[3] || "."), cityId = process.argv[2] || "amsterdam";
 if (cityId !== "amsterdam") throw new Error("Only amsterdam is configured right now");
@@ -45,7 +50,8 @@ const cityDef = parseCityDefinition(JSON.parse(await readFile(join(cityDir, "cit
 const mapFile = JSON.parse(await readFile(join(cityDir, "map.json"), "utf8")) as CityMapFile;
 const map = decodeCityMap(cityId, { map: mapFile, settled: JSON.parse(await readFile(join(cityDir, "settled.json"), "utf8")) }, "kept");
 const { project } = cityProjection(cityDef.map.origin);
-const raw = await fetchAmsterdamStreetRaw(repoRoot);
+await loadStreetModels();
+const raw = await fetchAmsterdamStreetRaw(repoRoot), tiles = streetTiles(map), heightAt = groundHeights(tiles);
 
 const [xMin = 0, xMax = 0, zMin = 0, zMax = 0] = map.bounds;
 const inBounds = (x: number, z: number): boolean => x >= xMin && x <= xMax && z >= zMin && z <= zMax;
@@ -56,7 +62,7 @@ const tileOf = (x: number, z: number): [number, number] => [
   Math.min(rows - 1, Math.max(0, Math.floor((z - zMin) / DETAIL_TILE))),
 ];
 const toLocalCm = (v: number, base: number): number => Math.round((v - base) * CITY_UNIT * 100);
-const qYaw = (y: number): number => Math.round(y * 1000);
+const qYaw = (y: number): number => Math.round(y * 1000), groundMm = (y: number): number => Math.round((y - GROUND_Y) * CITY_UNIT * 1000);
 
 const fleet = canalFleet(map), routeGrid = new SpatialGrid(5), treeGrid = new SpatialGrid(4), railGrid = new SpatialGrid(4), furnGrid = new SpatialGrid(3), bridgeGrid = new SpatialGrid(6), stopGrid = new SpatialGrid(6);
 for (const route of fleet.routes) {
@@ -157,11 +163,25 @@ function carFits(px: number, pz: number, yaw: number, env: readonly [number, num
     && !railGrid.near(px, pz, 2.75 / CITY_UNIT)
     && !stopGrid.near(px, pz, 4.0 / CITY_UNIT)
     && carOnUniformSurface(wayQuery, px, pz, yaw, env[0], env[1])
+    && (!wayQuery.onDrivableRoad(px, pz) || freeLaneM(map, px, pz, yaw, env[0], env[1]) >= FREE_LANE_M)
     && !hitsPlacedCar(px, pz, yaw, env[0], env[1])
     && !carHitsWater(map, px, pz, yaw, env[0], env[1], WATER_EDGE_MARGIN_M + QUANT_PAD_M)
     && !carHitsBridge(map, px, pz, yaw, env[0], env[1], 0.25 + QUANT_PAD_M)
     && !carHitsBuilding(nearbyBuildings(px, pz), px, pz, yaw, env[0], env[1], BUILDING_CLEAR_M + QUANT_PAD_M)
     && !hitsObstacle(px, pz, yaw, env[0] + QUANT_PAD_M * 2, env[1] + QUANT_PAD_M * 2);
+}
+
+/** The height all four wheels of the drawn car stand at, or null where the ground under them is not level. */
+function wheelLevel(px: number, pz: number, yaw: number, kind: StreetAssetKind): number | null {
+  const { lengthM, widthM } = STREET_CAR_SPECS[resolveStreetCar(kind, px, pz).id], { fx, fz, rx, rz } = carAxes(yaw);
+  const under: number[] = [];
+  for (const l of [0.29, 0.35]) for (const [a, b] of [[l, 0.44], [l, -0.44], [-l, 0.44], [-l, -0.44], [l, 0.36], [l, -0.36], [-l, 0.36], [-l, -0.36]] as const) {
+    const y = heightAt(px + (fx * lengthM * a + rx * widthM * b) / CITY_UNIT, pz + (fz * lengthM * a + rz * widthM * b) / CITY_UNIT);
+    if (y === undefined) return null;
+    under.push(y);
+  }
+  const low = Math.min(...under), high = Math.max(...under);
+  return high - low <= 0.01 / CITY_UNIT ? high : null;
 }
 
 for (const feat of raw.parkeervlak) {
@@ -194,14 +214,15 @@ for (const feat of raw.parkeervlak) {
       let placed: [number, number, number] | null = null;
       for (const [sa, sv] of SHIFTS_PRIMARY) {
         const cx = px0 + (ux * sa + vx * sv) / CITY_UNIT, cz = pz0 + (uz * sa + vz * sv) / CITY_UNIT;
-        if (carFits(cx, cz, primaryYaw, env)) { placed = [cx, cz, primaryYaw]; if (sa || sv) carMoved++; break; }
+        if (carFits(cx, cz, primaryYaw, env) && wheelLevel(cx, cz, primaryYaw, kind) !== null) { placed = [cx, cz, primaryYaw]; if (sa || sv) carMoved++; break; }
       }
       if (!placed) { carDropped++; continue; }
       const finalKind = !kindGrids.get(kind)!.near(placed[0], placed[1], SAME_TYPE_MIN_M / CITY_UNIT)
         ? kind : pickSpreadKind(placed[0], placed[1], seed ^ 0x55aa, false);
-      if (!finalKind) { carDropped++; continue; }
+      const level = finalKind && wheelLevel(placed[0], placed[1], placed[2], finalKind);
+      if (!finalKind || level === null) { carDropped++; continue; }
       const { acc, xCm, zCm } = accAt(placed[0], placed[1]);
-      acc.c.push([ki(finalKind), xCm, zCm, qYaw(placed[2])]);
+      acc.c.push([ki(finalKind), xCm, zCm, qYaw(placed[2]), groundMm(level as number)]);
       carGrid.add(placed[0], placed[1], 0.4);
       placedCars.add(placed[0], placed[1], placed[2], env[0], env[1]);
       kindGrids.get(finalKind)!.add(placed[0], placed[1], 0);
@@ -248,85 +269,14 @@ for (const [lon = 0, lat = 0] of [[4.8881, 52.3742], [4.8842, 52.3746], [4.8926,
   }
 }
 
-// 4. REAL BIKES ON CANAL BRIDGE RAILINGS, RACKS & QUAYS (0 on roads, tram tracks/platforms/doors, buildings or cars)
-let bikeCount = 0;
-const bikeGrid = new SpatialGrid(2);
-const bikeSpotClear = (bx: number, bz: number, onBridge: boolean): boolean => {
-  if (!inBounds(bx, bz) || treeGrid.near(bx, bz, 0.78 / CITY_UNIT) || pointHitsPlacedCar(bx, bz, 0.45)) return false;
-  if (railGrid.near(bx, bz, 2.55 / CITY_UNIT) || stopGrid.near(bx, bz, 5.0 / CITY_UNIT) || wayQuery.onPlatform(bx, bz)) return false;
-  if (wayQuery.onDrivableRoad(bx, bz, onBridge ? 0.15 : 0.30) || wayQuery.onCycleway(bx, bz, 0.25)) return false;
-  if (!onBridge) {
-    if (onWater(map, bx, bz)) return false;
-    if (carHitsBuilding(nearbyBuildings(bx, bz), bx, bz, 0, 0.7, 0.7, 0.35)) return false;
-  }
-  return true;
-};
-for (const w of map.ways) {
-  if (!w.bridge) continue;
-  const halfW = (w.width ? w.width * 0.5 : 3.2 / CITY_UNIT) - 0.32 / CITY_UNIT;
-  for (let i = 0; i + 1 < w.points.length; i++) {
-    const a = w.points[i]!, b = w.points[i + 1]!, dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz), lenM = len * CITY_UNIT;
-    if (lenM < 2.2) continue;
-    const ux = dx / len, uz = dz / len, nx = -uz, nz = ux, wayYaw = Math.atan2(dz, dx);
-    for (const side of [-1, 1] as const) {
-      let posM = 0.45 + (hash2d(a[0], a[1], side > 0 ? 401 : 402) % 60) * 0.01, runCount = 0;
-      while (posM < lenM - 0.45) {
-        const s = hash2d(a[0] + ux * (posM / CITY_UNIT), a[1] + uz * (posM / CITY_UNIT), 410 + side);
-        if (runCount >= 11 && (s % 6) === 0) { posM += 1.0 + (s % 10) * 0.08; runCount = 0; continue; }
-        const bx = a[0] + ux * (posM / CITY_UNIT) + nx * side * halfW, bz = a[1] + uz * (posM / CITY_UNIT) + nz * side * halfW;
-        if (bikeSpotClear(bx, bz, true) && !bikeGrid.near(bx, bz, 0.36 / CITY_UNIT)) {
-          const isCargo = posM < 2.2 && (s >>> 8) % 16 === 0;
-          const kind = isCargo ? "bike-cargo" : BIKE_KINDS[(s >>> 5) % BIKE_KINDS.length]!;
-          const { acc, xCm, zCm } = accAt(bx, bz);
-          acc.k.push([ki(kind), xCm, zCm, qYaw(wayYaw + (((s >>> 12) & 1) ? 0 : Math.PI) + (isCargo ? 0.10 : (rand01(s ^ 0x7777) - 0.5) * 0.92))]);
-          bikeGrid.add(bx, bz, 0.08); runCount++; bikeCount++;
-        }
-        posM += 0.36 + rand01(s ^ 0x8888) * 0.28;
-      }
-    }
-  }
-}
-
-for (const f of map.furniture) {
-  if (f.kind !== "bike-rack") continue;
-  const seed = hash2d(f.at[0], f.at[1], 501), count = 2 + (seed % 4), baseYaw = (seed % 628) / 100;
-  for (let k = 0; k < count; k++) {
-    const sk = hash2d(f.at[0] + k * 0.19, f.at[1] - k * 0.13, 509 + k);
-    const off = ((k - (count - 1) * 0.5) * 0.72 + (rand01(sk) - 0.5) * 0.18) / CITY_UNIT;
-    const bx = f.at[0] + Math.cos(baseYaw) * off, bz = f.at[1] + Math.sin(baseYaw) * off;
-    if (!bikeSpotClear(bx, bz, false) || bikeGrid.near(bx, bz, 0.48 / CITY_UNIT)) continue;
-    const kind = (sk >>> 10) % 12 === 0 ? "bike-cargo" : BIKE_KINDS[(sk >>> 4) % BIKE_KINDS.length]!;
-    const { acc, xCm, zCm } = accAt(bx, bz);
-    acc.k.push([ki(kind), xCm, zCm, qYaw(baseYaw + Math.PI * 0.5 + (((sk >>> 7) & 1) ? Math.PI : 0) + (rand01(sk ^ 0x3333) - 0.5) * 0.28)]);
-    bikeGrid.add(bx, bz, 0.12); bikeCount++;
-  }
-}
-
-for (const [tx, tz] of map.trees) {
-  const s = hash2d(tx, tz, 601), nearBridge = bridgeGrid.near(tx, tz, 22 / CITY_UNIT);
-  if (!nearBridge && (s % 4) !== 0) continue;
-  const cluster = nearBridge ? 3 + (s % 4) : 1, baseAng = rand01(s ^ 0x1111) * Math.PI * 2;
-  for (let c = 0; c < cluster; c++) {
-    const sc = hash2d(tx + c * 0.23, tz - c * 0.17, 610 + c);
-    const ang = baseAng + (c - (cluster - 1) * 0.5) * 0.52 + (rand01(sc ^ 0x1234) - 0.5) * 0.25;
-    const rad = (1.08 + rand01(sc ^ 0x4321) * 0.62) / CITY_UNIT;
-    const bx = tx + Math.cos(ang) * rad, bz = tz + Math.sin(ang) * rad;
-    if (!bikeSpotClear(bx, bz, false) || bikeGrid.near(bx, bz, 0.48 / CITY_UNIT)) continue;
-    const kind = (sc >>> 9) % 12 === 0 ? "bike-cargo" : BIKE_KINDS[(sc >>> 4) % BIKE_KINDS.length]!;
-    const { acc, xCm, zCm } = accAt(bx, bz);
-    acc.k.push([ki(kind), xCm, zCm, qYaw(ang + Math.PI * 0.5 + (rand01(sc ^ 0x2222) - 0.5) * 0.45)]);
-    bikeGrid.add(bx, bz, 0.12); bikeCount++;
-  }
-}
-
-// 5. ADDITIONAL REAL BGT LAMPS, BOLLARDS, BENCHES, BINS, BIKE RACKS
+// 4. ADDITIONAL REAL BGT LAMPS, BOLLARDS, BENCHES, BINS, BIKE RACKS
 let furnCount = 0;
 function addBgtPoint(feat: GeoFeature, kind: StreetAssetKind, minSepM: number): void {
   if (feat.geometry?.type !== "Point") return;
   const [lon, lat] = feat.geometry.coordinates as [number, number], [x, z] = project(lat, lon);
   if (!inBounds(x, z) || onWater(map, x, z) || furnGrid.near(x, z, minSepM / CITY_UNIT) || pointHitsPlacedCar(x, z, 0.55)) return;
   const { acc, xCm, zCm } = accAt(x, z);
-  acc.f.push([ki(kind), xCm, zCm, qYaw((hash2d(x, z, 701) % 628) / 100)]);
+  acc.f.push([ki(kind), xCm, zCm, qYaw((hash2d(x, z, 701) % 628) / 100), groundMm(heightAt(x, z) ?? WALK_Y)]);
   furnGrid.add(x, z, 0.2); furnCount++;
 }
 for (const f of raw.palen) {
@@ -340,6 +290,38 @@ for (const f of raw.meubilair) {
   else if (t.includes("afval") || t.includes("bak")) addBgtPoint(f, "street-bin", 2.5);
   else if (t.includes("fiets")) addBgtPoint(f, "street-bike-rack", 2.5);
 }
+
+// 5. REAL BIKES ON CANAL BRIDGE RAILINGS, RACKS & QUAYS (0 on roads, tram tracks/platforms/doors, buildings or cars)
+// Everything the street already draws at the near level (lamps, bollards, benches, racks, railings), the cars, the tree
+// trunks and the furniture above, each with its real body: every bicycle stands clear of all of them.
+const { props: fixedProps, railings } = fixedStreetProps(map, tiles), bodies = new BodyGrid(), hoopMesh = amsterdamStreetMesh("street-bike-rack", "near");
+for (const prop of [...fixedProps, ...railings]) bodies.add(placedBody(prop));
+for (const [x, z] of map.trees) bodies.add(boxBody([x, z], 0, 0.7, 0.7, 0, 3));
+for (const [x, z, yaw, l, w] of placedCars.all()) bodies.add(boxBody([x, z], Math.atan2(Math.cos(yaw), -Math.sin(yaw)), l, w, 0.6, 1.8));
+const hoops = fixedProps.filter((p) => p.near === hoopMesh);
+for (const [key, { f }] of tileMap) {
+  const [col = 0, row = 0] = key.split("_").map(Number);
+  for (const item of decodeStreetTile({ f }, [xMin, zMin], DETAIL_TILE, col, row, CITY_UNIT).furniture) {
+    const prop = drawnProp(map, item, "furniture");
+    bodies.add(placedBody(prop));
+    if (item.kind === "street-bike-rack") hoops.push(prop);
+  }
+}
+const bikeCount = placeBikes({
+  map, ways: wayQuery, bodies, railings, hoops, height: heightAt,
+  nearBridge: (x, z) => bridgeGrid.near(x, z, 22 / CITY_UNIT),
+  spotClear(bx, bz, onBridge) {
+    if (!inBounds(bx, bz) || treeGrid.near(bx, bz, 0.78 / CITY_UNIT) || pointHitsPlacedCar(bx, bz, 0.45)) return false;
+    if (railGrid.near(bx, bz, 2.9 / CITY_UNIT) || stopGrid.near(bx, bz, 5.0 / CITY_UNIT) || wayQuery.onPlatform(bx, bz)) return false;
+    if (wayQuery.onDrivableRoad(bx, bz, onBridge ? 0.15 : 0.30) || wayQuery.onCycleway(bx, bz, 0.25)) return false;
+    return onBridge || (!onWater(map, bx, bz) && !carHitsBuilding(nearbyBuildings(bx, bz), bx, bz, 0, 1.3, 1.3, 0.35));
+  },
+  kept(kind, x, z, yaw, y) {
+    const [col, row] = tileOf(x, z), { xCm, zCm } = accAt(x, z);
+    return decodeStreetTile({ k: [[ki(kind), xCm, zCm, qYaw(yaw), groundMm(y)]] }, [xMin, zMin], DETAIL_TILE, col, row, CITY_UNIT).bikes[0]!;
+  },
+  put(kind, x, z, yaw, y) { const { acc, xCm, zCm } = accAt(x, z); acc.k.push([ki(kind), xCm, zCm, qYaw(yaw), groundMm(y)]); },
+});
 
 // 6. REAL BGT ROAD SURFACE CLASSIFICATION PER WAY (RLE compressed)
 const indexRoadSet = (feats: readonly GeoFeature[] | undefined): SpatialGrid => {
@@ -393,4 +375,4 @@ const indexBody = JSON.stringify({
   waySurfaces: encodeWaySurfaces(rawWaySurfaces),
 } satisfies CityStreetIndexFile);
 await writeFile(join(cityDir, "street.json"), indexBody);
-console.log(`Wrote street.json (${(indexBody.length / 1024).toFixed(1)} KB) + ${tileKeys.length} tiles (${(tilesBytes / 1024).toFixed(1)} KB): hb=${hbCount} boats=${boatCount} cars=${carCount} (moved=${carMoved} dropped=${carDropped}) bikes=${bikeCount} furn=${furnCount}`);
+console.log(`Wrote street.json (${(indexBody.length / 1024).toFixed(1)} KB) + ${tileKeys.length} tiles (${(tilesBytes / 1024).toFixed(1)} KB): hb=${hbCount} boats=${boatCount} cars=${carCount} (moved=${carMoved} dropped=${carDropped}) bikes=${bikeCount.rails + bikeCount.racks + bikeCount.trees} (rails=${bikeCount.rails} racks=${bikeCount.racks} trees=${bikeCount.trees}) furn=${furnCount}`);

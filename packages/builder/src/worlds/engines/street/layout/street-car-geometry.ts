@@ -153,6 +153,56 @@ export function createWaySurfaceQuery(map: CityMap, cell = 12): WaySurfaceQuery 
   };
 }
 
+interface RoadPiece { readonly a: Point2; readonly b: Point2; readonly half: number }
+const ROAD_CELL = 12, ROAD_REACH = 5 / CITY_UNIT, roadGrids = new WeakMap<CityMap, Map<string, RoadPiece[]>>();
+
+function roadGrid(map: CityMap): Map<string, RoadPiece[]> {
+  let grid = roadGrids.get(map);
+  if (grid) return grid;
+  roadGrids.set(map, (grid = new Map()));
+  for (const w of map.ways) {
+    if (!DRIVABLE_WAY_KINDS.has(w.kind) || w.flags & WAY_BRIDGE) continue;
+    const half = wayHalfWidth(w), r = half + ROAD_REACH, cell = (v: number): number => Math.floor(v / ROAD_CELL);
+    for (let i = 0; i + 1 < w.points.length; i++) {
+      const a = w.points[i]!, b = w.points[i + 1]!, piece = { a, b, half };
+      for (let ix = cell(Math.min(a[0], b[0]) - r); ix <= cell(Math.max(a[0], b[0]) + r); ix++) for (let iz = cell(Math.min(a[1], b[1]) - r); iz <= cell(Math.max(a[1], b[1]) + r); iz++) {
+        const key = `${ix}_${iz}`, list = grid.get(key);
+        if (list) list.push(piece); else grid.set(key, [piece]);
+      }
+    }
+  }
+  return grid;
+}
+
+/** The carriageway segment whose edge is nearest a point (bridges aside), if one lies within five metres. */
+export function nearestRoad(map: CityMap, x: number, z: number): (RoadPiece & { readonly at: Point2; readonly distance: number }) | undefined {
+  let best: (RoadPiece & { at: Point2; distance: number }) | undefined, edge = ROAD_REACH;
+  for (const piece of roadGrid(map).get(`${Math.floor(x / ROAD_CELL)}_${Math.floor(z / ROAD_CELL)}`) ?? []) {
+    const { at, distance } = projectOnSegment([x, z], piece.a, piece.b);
+    if (distance - piece.half < edge) { edge = distance - piece.half; best = { ...piece, at, distance }; }
+  }
+  return best;
+}
+
+/** The metres a car standing on a carriageway leaves free beside it, on its wider side. */
+export function freeLaneM(map: CityMap, cx: number, cz: number, yaw: number, lengthM: number, widthM: number): number {
+  const road = nearestRoad(map, cx, cz);
+  if (!road) return Infinity;
+  const dx = road.b[0] - road.a[0], dz = road.b[1] - road.a[1], long = Math.hypot(dx, dz);
+  const beside = carFootprintPoints(cx, cz, yaw, lengthM, widthM).map(([x, z]) => ((z - road.a[1]) * dx - (x - road.a[0]) * dz) / long);
+  const low = Math.min(...beside), high = Math.max(...beside);
+  return (low > road.half || high < -road.half ? 2 * road.half : Math.max(low, -high) + road.half) * CITY_UNIT;
+}
+
+/** Whether a post at (x, z) stands in the straight way from a parked car's middle out to its road. */
+export function postBlocksCar(map: CityMap, cx: number, cz: number, x: number, z: number): boolean {
+  const road = nearestRoad(map, cx, cz);
+  if (!road || road.distance <= road.half) return false;
+  const ux = (road.at[0] - cx) / road.distance, uz = (road.at[1] - cz) / road.distance;
+  const out = (x - cx) * ux + (z - cz) * uz, aside = Math.abs((z - cz) * ux - (x - cx) * uz);
+  return out > 0 && out < road.distance && aside * CITY_UNIT < 1.1;
+}
+
 /** True only when all 4 wheels and corners lie on ONE uniform level surface (no kerb straddling, no cycleway/platform)
  *  and the bay is directly reachable from a drivable road. */
 export function carOnUniformSurface(

@@ -14,7 +14,7 @@ import { wayHalfWidth } from "../layout/city-map-way-width.ts";
 import { projectOnSegment } from "../layout/city-map-plane.ts";
 import type { StreetAssetKind, StreetHouseboat, StreetPlacement } from "../layout/city-map-street.ts";
 import { onBridgeDeck } from "../layout/city-bridge-decks.ts";
-import { carHitsBridge, carHitsBuilding, carHitsWater, carOverlapsCar } from "../layout/street-car-geometry.ts";
+import { carHitsBridge, carHitsBuilding, carHitsWater, carOverlapsCar, postBlocksCar } from "../layout/street-car-geometry.ts";
 import { rgb, type BackdropSink } from "./city-backdrop-sink.ts";
 import { block } from "./city-detail-parts.ts";
 
@@ -50,7 +50,7 @@ export function nearAnyStreetCar(cars: readonly StreetCarPlacement[], px: number
   return false;
 }
 
-/** True when a street post or bollard at (x, z) stands too close (< 2.10 m) to a Detailed Amsterdam parked car,
+/** True when a street post or bollard at (x, z) stands too close (< 2.10 m) to a Detailed Amsterdam parked car or in its way out,
  *  so kerb bollard rows stop cleanly wherever a parking bay opens to the road. */
 export function postHitsAmsterdamCar(sink: BackdropSink, map: CityMap, x: number, z: number): boolean {
   if (!streetDataEnabled(map.city)) return false;
@@ -63,7 +63,7 @@ export function postHitsAmsterdamCar(sink: BackdropSink, map: CityMap, x: number
     for (const c of rawCars) {
       if (Math.abs(c.at[0] - x) > 4.2 || Math.abs(c.at[1] - z) > 4.2) continue;
       const { id } = resolveStreetCar(c.kind, c.at[0], c.at[1]);
-      if (carBodyClearanceM(c.at[0], c.at[1], c.yaw, id, x, z, CITY_UNIT) < 2.10) return true;
+      if (carBodyClearanceM(c.at[0], c.at[1], c.yaw, id, x, z, CITY_UNIT) < 2.10 || postBlocksCar(map, c.at[0], c.at[1], x, z)) return true;
     }
   }
   return false;
@@ -176,7 +176,7 @@ export function drawAmsterdamStreetItems(
     for (const shift of [0, 0.35, -0.35, 0.72, -0.72, 1.08, -1.08] as const) {
       const cx = car.at[0] + fx * shift, cz = car.at[1] + fz * shift;
       if (!carSpotClear(cx, cz, car.yaw, id, map, sink.cars)) continue;
-      const groundY = streetCarGroundY(map, cx, cz);
+      const groundY = car.y ?? streetCarGroundY(map, cx, cz);
       sink.cars.push({ id, at: [cx, groundY, cz], yaw: car.yaw, paintHex, scale: UNIT_SCALE, moving: false });
       break;
     }
@@ -185,7 +185,7 @@ export function drawAmsterdamStreetItems(
   for (const bike of bikes) {
     const onBridge = onBridgeDeck(map, bike.at[0], bike.at[1]);
     const dy = map.hasTerrain ? map.groundOffset(bike.at[0], bike.at[1]) : 0;
-    const baseY = (onBridge ? BRIDGE_Y : WALK_Y) + dy;
+    const baseY = bike.y ?? (onBridge ? BRIDGE_Y : WALK_Y) + dy;
     // Organic lean roll for parked Dutch bicycles leaning against bridge railings and each other.
     const seed = Math.abs(Math.round(bike.at[0] * 73 + bike.at[1] * 131)) % 17;
     const roll = bike.kind === "bike-cargo" ? 0 : ((seed - 8) / 8) * (onBridge ? 0.20 : 0.12);
@@ -193,9 +193,9 @@ export function drawAmsterdamStreetItems(
   }
 
   for (const item of furniture) {
-    if (nearAnyStreetCar(sink.cars, item.at[0], item.at[1], POST_CLEAR_M)) continue;
+    if (item.kind === "street-bollard" ? postHitsAmsterdamCar(sink, map, item.at[0], item.at[1]) : nearAnyStreetCar(sink.cars, item.at[0], item.at[1], POST_CLEAR_M)) continue;
     const dy = map.hasTerrain ? map.groundOffset(item.at[0], item.at[1]) : 0;
-    emitAmsterdamStreetProp(sink, item.kind, item.at[0], WALK_Y + dy, item.at[1], item.yaw);
+    emitAmsterdamStreetProp(sink, item.kind, item.at[0], item.y ?? WALK_Y + dy, item.at[1], item.yaw);
   }
 
   // Belgian bluestone tree pits around Amsterdam street trees along canal quays & pavements.

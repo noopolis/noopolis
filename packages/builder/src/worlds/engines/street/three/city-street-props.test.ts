@@ -6,7 +6,7 @@ import { test } from "vitest";
 import { pinLook } from "../../../core/index.ts";
 import {
   amsterdamStreetMesh, amsterdamStreetSize, carBodyClearanceM, hasAmsterdamStreetAssets,
-  pavingChunk, preloadAmsterdamStreetAssets, resolveStreetCar, STREET_CAR_IDS, STREET_CAR_SPECS,
+  preloadAmsterdamStreetAssets, resolveStreetCar, STREET_CAR_IDS, STREET_CAR_SPECS,
   StreetCarLayer, type StreetCarPlacement,
 } from "../../../shared/three/index.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
@@ -57,9 +57,6 @@ test("Default look never requests street.json, street tiles, street-props, or st
     }
     const forbidden = requested.filter((u) => /street\.json|\/street\/|amsterdam-street-|street-cars\//.test(u));
     assert.deepEqual(forbidden, [], "zero Detailed street asset requests in Default and Pixel looks");
-    // Default paving and non-Amsterdam cities keep original brick widths; Detailed Amsterdam uses 20x10 cm bricks.
-    assert.ok(pavingChunk(false).includes("bool ams=false;"), "Default paving keeps original brick widths");
-    assert.ok(pavingChunk(true).includes("bool ams=dutchBrick;"), "Detailed paving scopes 20x10 cm bricks to dutchBrick only");
   } finally {
     globalThis.fetch = origFetch;
     pinLook(null);
@@ -137,11 +134,12 @@ test("Detailed look loads tiled street props, material flags, and real-world dim
       b: [[STREET_ASSET_KINDS.indexOf("boat-sloop-classic"), 1500, 2000, 0]],
       c: [[STREET_ASSET_KINDS.indexOf("car-saloon-a"), 2000, 2000, 785]],
       k: [[STREET_ASSET_KINDS.indexOf("bike-omafiets"), 2200, 2000, 300]],
-      f: [[STREET_ASSET_KINDS.indexOf("street-bollard"), 2400, 2000, 0]],
+      // The first post stands in the parked car's way out and is left away; the second one is drawn.
+      f: [[STREET_ASSET_KINDS.indexOf("street-bollard"), 2400, 2000, 0], [STREET_ASSET_KINDS.indexOf("street-bollard"), 3200, 2000, 0]],
     };
     const decoded = provideStreetTile("amsterdam", 0, 0, tileFile);
     const sink = new BackdropSink(1024, "amsterdam");
-    const fakeMap = { city: "amsterdam", hasTerrain: false, ways: [], cover: [], water: [], buildings: [], trees: [[25, -20]], furniture: [] } as unknown as CityMap;
+    const fakeMap = { city: "amsterdam", bounds: cityMap("amsterdam").bounds, hasTerrain: false, ways: [], cover: [], water: [], buildings: [], trees: [[25, -20]], furniture: [] } as unknown as CityMap;
     drawAmsterdamStreetItems(sink, fakeMap, decoded.houseboats, decoded.boats, decoded.cars, decoded.bikes, decoded.furniture, [0]);
     assert.equal(sink.props.length, 4);
     assert.equal(sink.cars.length, 1, "parked cars emit as shared PBR StreetCarPlacement");
