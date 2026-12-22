@@ -19,8 +19,9 @@ import { WaterSeen } from "./water-seen.ts";
 const MIRROR_LIMIT = 960;
 const PHONE_MIRROR_LIMIT = 320;
 const REFLECT_RANGE = 62.5; // 150 m in city units (2.4 m / unit)
-const REFLECT_FAR = 110; // 264 m, for a skyline the eye sees over wide water
+const REFLECT_FAR = 190; // 456 m, for a skyline the eye sees over wide water
 const EYE_REST = .001; // An eye that moved further than 2.4 mm needs a new mirror: an old one follows turns, not steps.
+const EYE_TURN = Math.cos(Math.PI / 180); // A turn of more than 1 degree shows a strip the old mirror never drew.
 const REVEAL_MS = 50;
 const SLOW_FRAME_MS = 25;
 const flip = new Matrix4().makeScale(1, -1, 1);
@@ -198,7 +199,7 @@ export class CanalSurface {
       // An old mirror stays right while the eye turns (mirrorProject), but not once it changed its place. Parallel
       // rays reflect alike from everywhere, so a flat view keeps its mirror while it pans.
       const stale = !(Math.hypot(fx - this.renderFx, fy - this.renderFy, fz - this.renderFz) <= (perspective ? EYE_REST : 10))
-        || frontX * this.renderFrontX + frontY * this.renderFrontY + frontZ * this.renderFrontZ < 0.85;
+        || frontX * this.renderFrontX + frontY * this.renderFrontY + frontZ * this.renderFrontZ < (perspective ? EYE_TURN : 0.85);
       const isPhone = tier === "low";
       const width = Math.min(isPhone ? PHONE_MIRROR_LIMIT : MIRROR_LIMIT, Math.max(1, Math.round(w * (isPhone ? 0.25 : 0.5))));
       const height = Math.max(1, Math.round(h * (width / Math.max(1, w))));
