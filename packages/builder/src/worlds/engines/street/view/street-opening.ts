@@ -30,7 +30,7 @@ export const openingPortraitZoom = (w: number, h: number): number =>
 // Prepare the crowd, camera obstacles and authored opening floor before touching the pane.
 // The first draw uses these same cutaway and body models, including its camera's choice of detail.
 function* openingFloor(city: DrawnStreetScene, project: Society, ui: StreetUi, space: HTMLElement) {
-  const framePeople = followFraming(city.buildings, city.mesh.backdrop, space);
+  const framePeople = followFraming(city.buildings, city.mesh, space);
   const visits = streetMapVisits(city, id => cut.forget(id)), cut = cutawayBuilder(visits.owners(city.mesh));
   const { opens, building, floor } = streetFocus(project, ui, city.buildings);
   let openingMesh;
