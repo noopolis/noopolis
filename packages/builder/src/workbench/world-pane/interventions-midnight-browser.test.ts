@@ -4,7 +4,7 @@
 // the whole city takes over.
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
-import { beforeAll, describe, test } from "vitest";
+import { beforeAll, describe, onTestFinished, test } from "vitest";
 import type { Browser, Page } from "playwright-core";
 import { emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
@@ -99,6 +99,7 @@ describe.skipIf(!driver)("Interventions across midnight", () => {
 
   test("an early jump's ledger is provisional until the whole city takes over", { timeout: 600_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    onTestFinished(() => page.close().catch(() => undefined));
     await page.addInitScript(watch);
     const town = newsroom(DAY);
     await openWithWorkspace(page, `${site.origin}canvas/?project=${town.id}#world`, { ...emptyWorkspace(), active: town.id, societies: [town] });

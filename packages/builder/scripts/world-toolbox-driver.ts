@@ -2,10 +2,21 @@ import type { Locator, Page } from "playwright-core";
 
 // Opens or closes the street edit tools in the world dock, leaving it as it is when it already matches.
 export async function openIntervene(scope: Page | Locator, open = true): Promise<void> {
+  const page = "page" in scope ? scope.page() : scope;
   const editMode = scope.getByRole("button", { name: "Edit world", exact: true });
-  if (await editMode.count()) {
+  if (await editMode.isVisible()) {
     const target = open ? editMode : scope.getByRole("button", { name: "Live", exact: true });
     if (await target.getAttribute("aria-pressed") !== "true") await target.click();
+    return;
+  }
+  const measure = page.locator('[data-v33-tool="measure"]');
+  if (await measure.isVisible()) {
+    if (!open) return;
+    if (await measure.getAttribute("aria-expanded") !== "true") await measure.click();
+    await page.locator('[data-measure="systems"]').click();
+    await page.locator('.v33-systems-panel [data-sys-card="interventions"]').click();
+    await page.locator('.v33-systems-panel [data-sys-field="edit-world"]').click();
+    await scope.locator('.world-hud[data-world-mode="edit"]').waitFor();
     return;
   }
   const toggle = scope.getByRole("button", { name: "Intervene", exact: true });

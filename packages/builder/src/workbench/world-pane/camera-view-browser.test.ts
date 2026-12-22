@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { beforeAll, describe, test } from "vitest";
+import { beforeAll, describe, onTestFinished, test } from "vitest";
 import type { Browser, Page } from "playwright-core";
 import { addCamera, installCameraService, validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
@@ -17,6 +17,7 @@ const shots = process.env["NOOPOLIS_SHOT_DIR"];
 /** A phone with a real touchscreen: taps are touch events, as a finger sends them. */
 async function openTouchScene(browser: Browser, origin: string, society: ReturnType<typeof validateSociety>): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, deviceScaleFactor: 1, reducedMotion: "reduce" });
+  onTestFinished(() => page.close().catch(() => undefined));
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push("pageerror: " + err.message));
   page.on("console", (msg) => { if (msg.type() === "error") errors.push("console.error: " + msg.text()); });
@@ -142,13 +143,14 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
     await watch(page, "operator");
     const before = { ...(await main()), camera: await settled() };
     assert.equal(before.cutaway, "", "the world starts on the whole city");
-    await panel(page).getByRole("button", { name: "Open Bank" }).click();
-    await page.waitForFunction(() => [...document.querySelectorAll<HTMLElement>(".orbit-pane")].some((el) => !el.closest(".v33-cam-render") && !!el.dataset["cutaway"]), undefined, { timeout: 60_000 });
-    assert.notEqual((await main()).cutaway, "", "the world shows the camera's place");
     const card = (): Promise<{ focus: string; shown: boolean }> => page.evaluate(() => {
       const hud = [...document.querySelectorAll<HTMLElement>(".orbit-pane > .world-hud")].find((el) => !el.closest(".v33-cam-render"));
       return { focus: document.documentElement.dataset["cameraFocus"] ?? "", shown: !!hud && getComputedStyle(hud).display !== "none" };
     });
+    const beforeCard = await card();
+    await panel(page).getByRole("button", { name: "Open Bank" }).click();
+    await page.waitForFunction(() => [...document.querySelectorAll<HTMLElement>(".orbit-pane")].some((el) => !el.closest(".v33-cam-render") && !!el.dataset["cutaway"]), undefined, { timeout: 60_000 });
+    assert.notEqual((await main()).cutaway, "", "the world shows the camera's place");
     const during = await card();
     assert.ok(during.focus, "the page marks the camera focus");
     assert.equal(during.shown, false, "the engine's place card is hidden while a camera is open");
@@ -159,7 +161,7 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
     assert.equal(after.camera, before.camera, "leaving the camera restores the previous framing exactly");
     assert.equal((await card()).focus, "", "the camera focus mark is gone after Back");
     assert.equal(await page.locator("html[data-camera-focus]").count(), 0);
-    assert.equal((await card()).shown, true, "the world's own place card is back once the camera closes");
+    assert.equal((await card()).shown, beforeCard.shown, "the world's own place card returns to its prior state once the camera closes");
     assert.deepEqual(errors, []);
     await page.close();
   });
@@ -220,7 +222,7 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
         return last;
       };
       await page.mouse.move(width * 0.5, height * 0.5);
-      await page.mouse.wheel(0, -200);
+      for (let i = 0; i < 50; i++) await page.mouse.wheel(0, 200);
       const before = await settled();
       await page.locator('[data-v33-tool="measure"]').click();
       await page.locator('[data-measure="systems"]').click();

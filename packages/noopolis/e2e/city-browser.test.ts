@@ -62,9 +62,11 @@ test(
     await choosePlace(page, "north");
     await page.locator('[data-city-scope="north"] .city-building:visible').first().waitFor();
     assert.equal(await text(), expectedSummary);
-    await page.locator(".orbit-path button").first().click();
-    const space = page.locator(".orbit-space"),
-      rect = await space.boundingBox();
+    const space = page.locator(".orbit-space");
+    await space.focus();
+    await page.keyboard.press("Backspace");
+    await page.locator('[data-city-scope="' + s.id + '"]').waitFor();
+    const rect = await space.boundingBox();
     assert.ok(rect);
     const city = layout(s),
       mesh = streetMesh(city);
@@ -158,7 +160,8 @@ test(
     await page.locator('[data-cutaway="home-1"] .city-resident.chosen').waitFor({ state: "attached" });
     assert.equal(await page.locator(".city-resident.chosen").getAttribute("data-orbit-id"), child.id);
     assert.equal(await space.getAttribute("data-mode"), "orbit");
-    await page.locator(".orbit-path button").first().click();
+    await page.locator(".v33-interior-exit").click();
+    await page.getByRole("button", { name: "Fit view", exact: true }).first().click();
     // V33 adds to the world from Find's Add to world.
     await page.locator(".v33-tools-bar").getByRole("button", { name: "Find", exact: true }).click();
     await page.getByRole("button", { name: "Add to world", exact: true }).click();
@@ -243,7 +246,7 @@ test(
     await offline.locator('.city-resident[data-orbit-id="' + worker.id + '"]').click();
     await offline.locator('#inspector [data-action="select"][data-id="north-school"]').click();
     await offline.locator('[data-cutaway="north-school"] .city-resident.chosen').waitFor({ state: "attached" });
-    assert.equal(await offline.getByLabel("Building floor").inputValue(), "1");
+    assert.equal(await offline.locator(".floor-landing").getByLabel("Building floor").inputValue(), "1");
     assert.equal(await offline.locator(".city-resident.chosen").getAttribute("data-orbit-id"), worker.id);
     assert.equal(await offline.locator(".city-resident").count(), work.plan.floors[1]!.flatMap((r) => r.people).length);
     const occupancy = await offline.locator("#orbit").evaluate((c: HTMLCanvasElement) => {
@@ -274,7 +277,7 @@ test(
     );
     await offline.reload();
     assert.equal(await offline.locator(".city-pane").getAttribute("data-city-scope"), work.id);
-    assert.equal(await offline.getByLabel("Building floor").inputValue(), "1");
+    assert.equal(await offline.locator(".floor-landing").getByLabel("Building floor").inputValue(), "1");
     assert.ok(Number(await offline.locator("[data-zoom]").getAttribute("data-zoom-level")) > 100);
     // A V33 phone shows no camera row; the map itself fits the view on Home, as on every screen.
     await offline.locator(".orbit-space").first().focus();

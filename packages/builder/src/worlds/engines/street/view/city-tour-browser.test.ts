@@ -1,6 +1,7 @@
 import { openIntervene } from "../../../../../scripts/world-toolbox-driver.ts";
 import { choosePlace } from "../../../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
+import type { Locator, Page } from "playwright-core";
 import { test, type TestContext } from "vitest";
 import { summitNeighborhood } from "../../../../simulation/catalog/summit-neighborhood-test-support.ts";
 import { emptyWorkspace, type Society } from "@noopolis/model";
@@ -10,6 +11,21 @@ import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 import { idleFor, painted } from "../../../../../scripts/time-driver.ts";
 
 const options = { skip: !driver, timeout: 60000 };
+
+// V33 hides .world-hud at rest; expanding Live trends (and the phone HUD drawer when narrow) exposes its tour and room controls.
+async function showWorldHud(scope: Page | Locator): Promise<void> {
+  const page: Page = "goto" in scope ? scope : scope.page();
+  const hud = scope.locator(".orbit-pane > .world-hud");
+  if (!(await hud.isVisible())) {
+    const measure = page.locator('[data-v33-tool="measure"]');
+    if ((await measure.getAttribute("aria-expanded")) !== "true") await measure.click();
+    await page.getByRole("button", { name: /^Live trends/ }).click();
+    await hud.waitFor({ state: "visible" });
+    if ((await measure.getAttribute("aria-expanded")) === "true") await measure.click();
+  }
+  const expand = hud.locator(".v33-hud-expand");
+  if (await expand.isVisible() && (await expand.getAttribute("aria-expanded")) !== "true") await expand.click();
+}
 
 // One recorded change of the tour's phase, read back from the page.
 interface TourPhase { phase: string | undefined; time: number; zoom: number; sameCanvas: boolean; url: string }
@@ -132,6 +148,7 @@ test(
       assert.notEqual(dashes, "none");
       assert.equal(events, "none");
     }
+    await showWorldHud(page);
     await page.getByRole("button", { name: "Replay tour" }).click();
     await page.locator('[data-tour="pause"]').waitFor();
     const rect = await space.boundingBox();
@@ -162,6 +179,7 @@ test(
     const { page } = await openTown(t, { phone: true });
     await page.locator('[data-tour="idle"]').waitFor();
     assert.equal(await page.locator("[data-zoom]").getAttribute("data-zoom-level"), "100");
+    await showWorldHud(page);
     await page.getByRole("button", { name: "Show interior" }).click();
     const home = page.locator('[data-tour="complete"][data-cutaway="moss-household"][data-cut-depth="1"]');
     await home.waitFor();
@@ -176,14 +194,16 @@ test(
       return n / (pixels.length / 4);
     });
     assert.ok(solidPixels > 0.1);
-    const resident = home.locator('.city-resident[data-place-kind=person][data-orbit-id="moss-4"]');
+    const resident = home.locator('.city-resident[data-place-kind=person][data-orbit-id="pip-8"]');
     await resident.click();
-    assert.equal(await page.locator("#inspector").getAttribute("data-entity"), "moss-4");
+    assert.equal(await page.locator("#inspector").getAttribute("data-entity"), "pip-8");
     await page.getByRole("button", { name: "Close inspector" }).click();
-    await page.getByRole("button", { name: "Fit view", exact: true }).first().click();
+    await page.locator(".orbit-space").first().focus();
+    await page.keyboard.press("Home");
     assert.equal(await page.locator(".city-pane").getAttribute("data-cut-depth"), "0");
     assert.equal(await page.locator(".city-wall-contours").isVisible(), false);
     await page.setViewportSize({ width: 720, height: 380 });
+    await showWorldHud(page);
     await page.getByRole("button", { name: "Show interior" }).click();
     await home.waitFor();
     assert.ok((await home.locator(".city-room:visible").count()) >= 2);
@@ -197,8 +217,9 @@ test(
     const { page } = await openTown(t, { place: "quill-household" });
     await page.locator('[data-city-scope="quill-household"] .city-resident[data-place-kind=person]:visible').first().waitFor();
     assert.equal(await page.locator("[data-city-tour-button]").count(), 0);
-    await page.locator(".orbit-path button").first().click();
+    await page.locator(".v33-interior-exit").click();
     await page.locator('[data-tour="idle"]').waitFor();
+    await showWorldHud(page);
     await page.getByRole("button", { name: "Play tour" }).click();
     await page.getByRole("button", { name: "Stop tour" }).click();
     assert.equal(await page.locator(".city-pane").getAttribute("data-tour"), "stopped");
@@ -223,14 +244,15 @@ test("every street tool remains tappable beside Add in a phone, landscape and sp
     await checkVisible(width, height);
     // The live tools (interior, room finder) belong to Live mode since Edit world replaced Intervene.
     await openIntervene(world, false);
+    await showWorldHud(world);
     await world.getByLabel(extra, { exact: true }).or(world.getByRole("button", { name: extra, exact: true })).first().waitFor();
     await checkVisible(width, height);
   }
   async function checkVisible(width: number, height: number): Promise<void> {
-    const result = await world.evaluate(root => {
+    const check = (selector: string): Promise<(string | null)[]> => world.evaluate((root, sel) => {
       const pane = (root.querySelector(".street-pane") ?? root).getBoundingClientRect();
-      const controls = [...root.querySelectorAll(".city-intervene-toggle, .view-layers > button, :is(.city-toolbar-panel, .building-toolbar) > :not(.street-tool-palette), .street-tool-palette button, .add-wrap > button, .map-dock-camera button")]
-        .filter(el => el.getClientRects().length && !el.closest("[hidden]"));
+      const controls = [...root.querySelectorAll(sel)]
+        .filter(el => el.getClientRects().length && !el.closest("[hidden]") && getComputedStyle(el).visibility !== "hidden");
       return controls.flatMap(el => {
         const rect = el.getBoundingClientRect(), name = el.getAttribute("aria-label") ||
           el.querySelector("select")?.getAttribute("aria-label") || el.textContent;
@@ -239,7 +261,18 @@ test("every street tool remains tappable beside Add in a phone, landscape and sp
         if (el.closest(".city-toolbar") && pane.width <= 850 && rect.height < 36) return [name + " is too short"];
         return [];
       });
-    });
+    }, selector);
+    const baseSel = ".city-intervene-toggle, :is(.city-toolbar-panel, .building-toolbar) > :not(.street-tool-palette), .street-tool-palette button, .add-wrap > button";
+    const dockSel = ".view-layers > button, .map-dock-camera button";
+    const result = await check(baseSel);
+    if (await world.locator(".map-dock .city-minimap:visible").count()) {
+      await world.locator(".map-dock").hover();
+      await world.locator(".map-dock .map-dock-camera").waitFor({ state: "visible" });
+      result.push(...await check(dockSel));
+      await page.mouse.move(0, 0);
+    } else {
+      result.push(...await check(dockSel));
+    }
     assert.deepEqual(result, [], width + "×" + height);
     await page.waitForFunction(() => {
       const canvas = document.querySelector<HTMLCanvasElement>(".street-pane #orbit");

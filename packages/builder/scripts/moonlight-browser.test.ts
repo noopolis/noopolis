@@ -85,7 +85,8 @@ async function openNight(
     window.dispatchEvent(new Event("resize"));
     window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail }));
   }, camera);
-  await waitFrames(page, look === "detailed" ? 72 : 48);
+  await page.locator('.orbit-pane[data-map-tiles-pending="0"]').waitFor({ timeout: READY_TIMEOUT_MS }).catch(() => undefined);
+  await waitFrames(page, look === "detailed" ? 12 : 6);
 }
 
 async function rafPanBench(page: Page): Promise<RafBench> {

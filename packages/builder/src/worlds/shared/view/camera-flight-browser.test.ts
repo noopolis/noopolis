@@ -30,6 +30,8 @@ test("district and house clicks ease on the same split-view canvas and hand back
     await page.clock.pauseAt(new Date(clock.getTime() + 1000));
     const city = world.locator("#orbit");
     await city.evaluate(c => { window.originalCityCanvas = c; });
+    await world.locator(".orbit-space").press("Home");
+    await page.clock.runFor(1000);
     const clickNode = (id: string) => world.locator('[data-orbit-id="' + id + '"]').evaluate(button => { if (button instanceof HTMLElement) button.click(); });
     const overview = await zoom();
     await clickNode("north");

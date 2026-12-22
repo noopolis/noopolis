@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import { unzipSync } from "fflate";
 import { launchChrome } from "../../../scripts/chrome-driver.ts";
 import { idleFor, playToTick } from "../../../scripts/time-driver.ts";
-import { sessionDownload } from "../../../scripts/session-download-driver.ts";
+import { downloadProjectZip, sessionDownload } from "../../../scripts/session-download-driver.ts";
 import { openWithWorkspace, technicalDetails } from "../../../scripts/workspace-driver.ts";
 import { emptyWorkspace } from "@noopolis/model";
 import { pressShiftProject } from "../catalog/press-shift-test-support.ts";
@@ -63,7 +63,7 @@ test("offline World plays, records, edits and ends the same project that it down
   }
   await page.getByRole("tab", { name: "Systems", exact: true }).click();
   const browserRows = sessionDownload(await download("Download session", "press-shift-run.zip"));
-  const bytes = await download("Export", "press-shift.zip");
+  const bytes = await downloadProjectZip(page, path.join(dir, "press-shift.zip"));
   const files = unzipSync(bytes), project = path.join(dir, "project");
   for (const [filename, body] of Object.entries(files)) {
     const to = path.join(project, filename);

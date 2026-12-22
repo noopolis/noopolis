@@ -49,11 +49,26 @@ export async function createGroup(page: Page, choice: GroupChoice = {}): Promise
 /** Fills the new agent step and keeps the agent; returns its name. */
 export async function createAgent(page: Page, fields: { name?: string; role?: string } = {}): Promise<string> {
   const panel = draftPanel(page);
+  if ((await panel.getAttribute("data-v33-flow")) === "resident") {
+    const chooseKind = panel.getByRole("button", { name: "Choose kind", exact: true });
+    if (await chooseKind.isVisible()) await chooseKind.click();
+    const configure = panel.getByRole("button", { name: /^Configure / });
+    if (await configure.isVisible()) await configure.click();
+  }
   const name = panel.getByRole("textbox", { name: "Name", exact: true });
   await name.waitFor();
   if (fields.name) await name.fill(fields.name);
-  if (fields.role !== undefined) await panel.getByRole("textbox", { name: "Role", exact: true }).fill(fields.role);
+  if (fields.role !== undefined) {
+    const roleLabel = (await panel.getAttribute("data-v33-flow")) === "resident" ? "Job" : "Role";
+    await panel.getByRole("textbox", { name: roleLabel, exact: true }).fill(fields.role);
+  }
   const created = await name.inputValue();
-  await keep(page);
+  const addResident = panel.getByRole("button", { name: "Add resident", exact: true });
+  if (await addResident.isVisible()) {
+    await addResident.click();
+    await addResident.waitFor({ state: "detached" });
+  } else {
+    await keep(page);
+  }
   return created;
 }

@@ -49,7 +49,7 @@ test("focusing an indoor upper-floor agent in Tokyo opens their floor, reveals t
 
     // Akira Tanaka is on floor index 1 (Floor 2 of a 9-storey Tokyo building): upper floors 3-9 are hidden.
     assert.equal(await pane.getAttribute("data-floor-position"), "1");
-    const floorSelect = pane.locator(".floor-stepper select");
+    const floorSelect = pane.locator(".floor-landing select");
     await floorSelect.waitFor({ state: "visible" });
     assert.equal(await floorSelect.inputValue(), "1");
     assert.equal(await floorSelect.locator("option").count(), 9);
@@ -99,7 +99,7 @@ test("focusing an indoor upper-floor agent in Paris opens their floor, reveals t
 
     // Minh Nguyen is on floor index 3 (Floor 4 of a 5-storey Parisian block): floor 5 is hidden.
     assert.equal(await pane.getAttribute("data-floor-position"), "3");
-    const floorSelect = pane.locator(".floor-stepper select");
+    const floorSelect = pane.locator(".floor-landing select");
     await floorSelect.waitFor({ state: "visible" });
     assert.equal(await floorSelect.inputValue(), "3");
     assert.equal(await floorSelect.locator("option").count(), 5);

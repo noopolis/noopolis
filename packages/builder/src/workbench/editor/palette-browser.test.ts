@@ -49,10 +49,10 @@ test("the Add dock and world HUD fit long names at laptop sizes and show rendere
     url.hash = "world";
     await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: society.id, societies: [society] });
     await page.locator('.orbit-pane[data-live-tick="0"]').waitFor();
-    // The sky dial draws the observed hour beside the clock.
-    await page.locator(".live-strip .sky-dial").waitFor();
+    await page.locator(".live-strip .live-time").waitFor();
     assert.deepEqual(await crowding(page), [], viewport.width + " world");
-    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await page.locator(".v33-tools-bar").getByRole("button", { name: "Find", exact: true }).click();
+    await page.getByRole("button", { name: "Add to world", exact: true }).click();
     const agent = page.locator('.palette-entry[data-action="new-person"] .model-portrait img');
     await agent.waitFor();
     assert.match(await agent.getAttribute("src") ?? "", /^data:image\/png/);

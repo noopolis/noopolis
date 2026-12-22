@@ -133,7 +133,7 @@ window.placeTransit=(project,software) => {
 async function transitBrowser(t: TestContext) {
   const { build } = await import("esbuild");
   const bundle=await build({stdin:{contents:harness,resolveDir:fileURLToPath(new URL(".",import.meta.url))},bundle:true,
-    write:false,outdir:"out",format:"iife",logLevel:"silent",loader:{".webp":"dataurl",".svg":"dataurl",".woff2":"dataurl"}});
+    write:false,outdir:"out",format:"iife",logLevel:"silent",loader:{".avif":"dataurl",".webp":"dataurl",".svg":"dataurl",".woff2":"dataurl",".woff":"dataurl"}});
   const file=(ext: string)=>need(bundle.outputFiles.find(f=>f.path.endsWith(ext))).text;
   const browser=await launchChrome();t.onTestFinished(()=>browser.close());
   return async (mobile: boolean): Promise<Page> => {

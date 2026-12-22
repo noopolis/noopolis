@@ -2,6 +2,7 @@
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import type { Browser, Page } from "playwright-core";
+import { onTestFinished } from "vitest";
 import { emptyWorkspace, type Society } from "@noopolis/model";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 
@@ -29,6 +30,7 @@ export async function axeViolations(page: Page, include: string): Promise<string
 
 export async function openScene(browser: Browser, origin: string, society: Society, width = 1440, height = 900, before?: (page: Page) => Promise<unknown>, motion: "reduce" | "no-preference" = "reduce"): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: motion });
+  try { onTestFinished(() => page.close().catch(() => undefined)); } catch { /* outside test context */ }
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push("pageerror: " + err.message));
   page.on("console", (msg) => { if (msg.type() === "error") errors.push("console.error: " + msg.text()); });
@@ -37,7 +39,9 @@ export async function openScene(browser: Browser, origin: string, society: Socie
   try {
     await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: Number(process.env["NOOPOLIS_SCENE_WAIT"] ?? 90_000) });
   } catch (error) {
-    throw new Error(`the world did not mount: ${errors.join(" | ") || "no page errors"}; ${await page.locator(".orbit-pane").first().evaluate((n) => JSON.stringify({ layer: n.getAttribute("data-world-layer"), tick: n.getAttribute("data-live-tick") })).catch(() => "no world pane")}`, { cause: error });
+    const state = await page.locator(".orbit-pane").first().evaluate((n) => JSON.stringify({ layer: n.getAttribute("data-world-layer"), tick: n.getAttribute("data-live-tick") })).catch(() => "no world pane");
+    await page.close().catch(() => undefined);
+    throw new Error(`the world did not mount: ${errors.join(" | ") || "no page errors"}; ${state}`, { cause: error });
   }
   await settle(page);
   return { page, errors };

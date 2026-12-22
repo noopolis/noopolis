@@ -31,7 +31,7 @@ test("grocer draws its real queue, sells out and seals the run in the sidebar", 
     await play.waitFor();
     await painted(page);
     await play.click();
-    await page.locator('.live-dock[data-live-tick="3"]').waitFor();
+    await page.locator('[data-scene-tick="3"]').waitFor();
     await page.getByRole("button", { name: "Pause live simulation" }).click();
     await painted(page);
     const count = (id: string) => pane.locator('[data-counter="' + id + '"]').innerText();

@@ -24,7 +24,12 @@ test("an empty society gets its first household and people from the add steps", 
   url.hash = "world";
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: society.id, societies: [society] });
 
-  await page.getByRole("button", { name: "Add", exact: true }).first().click();
+  const openAdd = async () => {
+    const find = page.locator(".v33-tools-bar").getByRole("button", { name: "Find", exact: true });
+    if ((await find.getAttribute("aria-expanded")) !== "true") await find.click();
+    await page.getByRole("button", { name: "Add to world", exact: true }).click();
+  };
+  await openAdd();
   await page.locator('.component-palette .palette-entry[data-action="new-team"]').first().click();
   const form = draftPanel(page);
   // Nothing covers the world while the group is set up.
@@ -54,9 +59,11 @@ test("an empty society gets its first household and people from the add steps", 
   const family = household.replace(/ family$/, "");
   assert.deepEqual(afterGroup?.people.map((p) => [p.teamIds, p.name.endsWith(family)]), [[[home?.id], true], [[home?.id], true]]);
 
-  // A new agent opens its short step first, prefilled for the household it joins.
-  await page.getByRole("button", { name: "Add", exact: true }).first().click();
+  // A new agent opens its V33 resident flow first, prefilled for the household it joins.
+  await openAdd();
   await page.locator('.component-palette .palette-entry[data-action="new-person"]').click();
+  await form.getByRole("button", { name: "Choose kind", exact: true }).click();
+  await form.getByRole("button", { name: /^Configure / }).click();
   assert.ok(await form.getByRole("textbox", { name: "Name", exact: true }).inputValue());
   const agent = await createAgent(page, { role: "Student" });
   const afterAgent = await saved(page, society.id);

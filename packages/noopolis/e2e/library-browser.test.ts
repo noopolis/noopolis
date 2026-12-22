@@ -84,10 +84,10 @@ test("an author-hosted index opens in Library, supplies the canvas and exports t
   const visibleHeaders = () => page.locator("header:visible").evaluateAll((els) => els.map((el) => el.className));
 
   await page.goto(url);
-  // V33 Home has no sidebar; its Library link opens the Library, which brings the workspace sidebar back.
+  // Landing keeps the workspace sidebar visible with Projects, Library, and About links.
   const sidebar = page.getByRole("complementary", { name: "Workspace sidebar" });
   await page.getByRole("link", { name: "Library", exact: true }).waitFor();
-  assert.equal(await page.locator("aside:visible").count(), 0);
+  assert.equal(await page.locator("aside:visible").count(), 1);
   await library();
   await sidebar.getByRole("navigation", { name: "Library categories" }).waitFor();
   assert.equal(await page.locator("aside:visible").count(), 1);

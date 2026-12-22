@@ -124,9 +124,14 @@ window.pilot = {
       ui.zoom = 10;
       const dock = panel.querySelector(".map-dock").getBoundingClientRect();
       const plan = panel.querySelector("[data-city-plan]").getBoundingClientRect();
-      const at = canvasPoint(within(sections.find(s => s.id === section)));
-      ui.orbitPan.x += dock.right + 45 - at.x;
-      ui.orbitPan.y += plan.top + plan.height / 2 - at.y;
+      const targetX = Math.max(dock.right, ...covered.map(r => r.right)) + 45;
+      const targetY = Math.max(plan.top + plan.height / 2, ...covered.map(r => r.bottom)) + 36;
+      for (let pass = 0; pass < 2; pass++) {
+        const at = canvasPoint(within(sections.find(s => s.id === section)));
+        ui.orbitPan.x += targetX - at.x;
+        ui.orbitPan.y += targetY - at.y;
+        graph.draw();
+      }
     }
     graph.draw();
   },
@@ -161,7 +166,7 @@ describe.skipIf(!driver)("direct street tools preview and toggle the physical ro
   const script = await build({
     stdin: { contents: harness, resolveDir: fileURLToPath(new URL(".", import.meta.url)) },
     bundle: true, write: false, outdir: "out", format: "iife", logLevel: "silent",
-    loader: { ".webp": "dataurl", ".svg": "dataurl", ".woff2": "dataurl", ".woff": "dataurl" },
+    loader: { ".avif": "dataurl", ".webp": "dataurl", ".svg": "dataurl", ".woff2": "dataurl", ".woff": "dataurl" },
   });
   file = (ext: string) => must(script.outputFiles.find(f => f.path.endsWith(ext))).text;
   browser = await launchChrome();

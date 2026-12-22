@@ -26,7 +26,7 @@ describe.skipIf(!driver)("Opening close-up", () => {
       try {
         // Started from Home, as a new visitor does: the session plays and the dock shows its rules note.
         await page.goto(site.origin);
-        await page.getByRole("button", { name: "Start Covid 2020 couple, Almagro" }).click();
+        await page.locator('[data-action="start-template"][data-id="society-scene-covid-couple"]').click();
         const pane = page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]');
         await pane.waitFor({ timeout: 90_000 });
         const tag = page.getByRole("button", { name: "Inspect Mara", exact: true });

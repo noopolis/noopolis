@@ -40,7 +40,7 @@ function watchWorlds(): void {
 }
 
 const schedule: Transmission[] = [
-  { id: "evening-news", channel: "tv", at: "18:40", minutes: 5, text: "At 20:00, clap for the medics from your balcony.", sender: "City newsroom", issued: 555 },
+  { id: "evening-news", channel: "tv", at: "18:10", minutes: 5, text: "At 20:00, clap for the medics from your balcony.", sender: "City newsroom", issued: 555 },
   { id: "stairwell-note", channel: "chat", at: "17:36", building: "home-foreman", text: "Balcony applause at 20:00 tonight.", sender: "Residents' association", issued: 555 },
 ];
 function newsroom(transmissions?: Transmission[]): Society {
@@ -93,8 +93,8 @@ test("Berlin delivers a scheduled TV bulletin and chat message inside the run, a
   assert.deepEqual([chat?.issued, chat?.minute, chat?.sent, chat?.delivered], [555, due, due, [{ person: "foreman", minute: due, place: "phone" }]]);
   assert.equal(chat?.received.length, 1);
   assert.deepEqual(chat?.received, [{ person: "foreman", minute: due, place: "cs-reporters" }]);
-  // The viewers were at home while it aired, never before; Brass, at work and outside the building, gets neither.
-  assert.ok(tv!.received.length > 0 && tv!.received.every((r) => r.place.startsWith("home-") && r.minute >= 18 * 60 + 40 && r.minute < 18 * 60 + 45));
+  // The viewers were at home while it aired, never before; Brass, at work until 18:20 and outside the building, gets neither.
+  assert.ok(tv!.received.length > 0 && tv!.received.every((r) => r.place.startsWith("home-") && r.minute >= 18 * 60 + 10 && r.minute < 18 * 60 + 15));
   assert.ok(![...tv!.received, ...chat!.received, ...chat!.delivered].some((r) => r.person === "brass"));
   assert.deepEqual(new Set(scheduled.ledger.map((e) => e.event_id)).size, scheduled.ledger.length, "each event once");
   assert.deepEqual(scheduled.places, control.places, "a schedule moves no one");

@@ -5,7 +5,7 @@
 // captures each step at four sizes.
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
-import { beforeAll, describe, test } from "vitest";
+import { beforeAll, describe, onTestFinished, test } from "vitest";
 import type { Browser, Page } from "playwright-core";
 import { emptyWorkspace, validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
@@ -108,16 +108,15 @@ describe.skipIf(!driver)("V33 place What if setup", () => {
     const cafe = validateSociety(registryDocument("society/scene-brewed-awakening"));
     const other = validateSociety({ ...cafe, id: cafe.id + "-copy", name: "Second café" });
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    onTestFinished(() => page.close().catch(() => undefined));
     const errors: string[] = [];
     page.on("pageerror", (err) => errors.push("pageerror: " + err.message));
     const seeded = Object.fromEntries([cafe.id, other.id].flatMap((id) => [
       ["noopolis.whatif.moments.v1." + id, "[]"], ["noopolis.whatif.draft.v1." + id + "/brewed-awakening", "{}"]]));
     try {
       await openWithWorkspace(page, site.origin, { ...emptyWorkspace(), active: other.id, societies: [other, cafe] }, {}, seeded);
-      await page.getByRole("button", { name: "View all ›" }).click();
-      const library = page.getByRole("region", { name: "All simulations" });
       const remove = async (choice: "cancel" | "delete"): Promise<void> => {
-        await library.getByRole("button", { name: "Delete " + cafe.name, exact: true }).click();
+        await page.getByRole("button", { name: "Delete " + cafe.name, exact: true }).click();
         const dialog = page.getByRole("dialog", { name: "Delete “" + cafe.name + "”?" });
         await dialog.getByRole("button", choice === "cancel" ? { name: "Cancel", exact: true } : { name: /^Delete \w+$/ }).click();
         await dialog.waitFor({ state: "hidden" });
@@ -125,7 +124,7 @@ describe.skipIf(!driver)("V33 place What if setup", () => {
       await remove("cancel");
       assert.deepEqual(await whatIfKeys(page), seeded, "a cancelled delete keeps every key");
       await remove("delete");
-      await library.getByRole("button", { name: "Delete " + cafe.name, exact: true }).waitFor({ state: "detached" });
+      await page.getByRole("button", { name: "Delete " + cafe.name, exact: true }).waitFor({ state: "detached" });
       const kept = Object.fromEntries(Object.entries(seeded).filter(([key]) => key.includes(other.id)));
       assert.deepEqual(await whatIfKeys(page), kept, "only the deleted project's What if storage goes");
       assert.deepEqual(errors, []);

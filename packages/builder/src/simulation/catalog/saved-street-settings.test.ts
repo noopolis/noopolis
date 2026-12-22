@@ -83,7 +83,7 @@ test("the Session independently switches legacy rail animation on a saved city",
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   const session = page.getByRole("button", { name: "Edit live session" });
   const apply = page.getByRole("button", { name: "Apply and restart" });
-  const trigger = page.getByRole("button", { name: "Find a place", exact: true });
+  const trigger = page.locator(".orbit-pane");
   const traffic = page.getByRole("combobox", { name: "Automated rail service" });
   const saved = (): Promise<Society> =>
     page.evaluate((key: string) => JSON.parse(localStorage.getItem(key) ?? "null").societies[0], STORAGE);

@@ -36,8 +36,8 @@ describe.skipIf(!driver)("V33 shop Visitor history and What if", () => {
       assert.equal((await sheet.locator("h2").innerText()).trim(), "Canal Hardware");
       assert.equal((await sheet.locator(".v33-place-photo b").innerText()).trim(), "Open · 09:00 to 18:00");
       assert.deepEqual(await sheet.locator("[data-v33-place-nav]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-v33-place-nav"))),
-        ["settings", "visits", "what-if"]);
-      assert.deepEqual(await sheet.locator("[data-v33-place-nav] b").allInnerTexts(), ["Shop settings", "Visitor history", "What if"]);
+        ["chat", "settings", "visits", "what-if"]);
+      assert.deepEqual(await sheet.locator("[data-v33-place-nav] b").allInnerTexts(), ["Place chat", "Shop settings", "Visitor history", "What if"]);
 
       // Before the clock runs nothing is recorded, and the sheet says so instead of showing a count.
       await sheet.locator('[data-v33-place-nav="visits"]').click();
@@ -105,9 +105,11 @@ describe.skipIf(!driver)("V33 shop Visitor history and What if", () => {
       await sheet.locator('[data-v33-place-nav="what-if"]').click();
       await page.locator('#inspector[data-v33-view="whatif"]').waitFor();
       assert.equal(await page.getByRole("region", { name: "Expanded timeline" }).count(), 0, "What if is no timeline detour");
-      assert.deepEqual(await sheet.locator("[data-v33-branch-kind] b").allInnerTexts(), ["Extra worker", "Closes early", "Everyone home"]);
       assert.match(await sheet.locator('[data-v33-branch="moment"]').innerText(), /Your run and its clock stay as they are\./);
       assert.equal(await sheet.locator('[data-v33-branch="headline"]').count(), 0, "no result before a run");
+      await sheet.locator('[data-v33-branch-step="arms"]').click();
+      assert.deepEqual(await sheet.locator("[data-v33-branch-kind] b").allInnerTexts(),
+        ["Extra worker", "Closes early", "Everyone home", "Credit limit", "Message", "Rain", "Withhold a message"]);
       assert.deepEqual(await axeViolations(page, "#inspector"), [], "What if AA");
       await sheet.getByRole("button", { name: "Back to Canal Hardware" }).click();
       await page.locator('#inspector[data-v33-view="hub"]').waitFor();
