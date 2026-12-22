@@ -20,6 +20,7 @@ import {
   sampleNdsm, sampleNdvi, sampleRgb, simplifyLine, smoothSurfaceGrid, traceGridComponents, type TileRaster,
 } from "./city-map-bake-yards-raster.ts";
 import { classifyDivider, detectYardVegetation, fitShedBox, mergeSharedEdges } from "./city-map-bake-yards-veg.ts";
+import { sanitizeYardsFile } from "./city-map-bake-yards-filter.ts";
 import {
   boxOfRing, buildPointGrid, buildWaterTester, decodeJpegRgb, extractBgtSheds, extractLines, extractPolygons,
   featureKey, inAnyBoxRing, median, pointInMapBuilding, ringCentroid, type BgtBundle, type BoxRing, type GeoFeature,
@@ -384,10 +385,10 @@ export async function bakeCityYards(id: string): Promise<void> {
     }
   }
 
-  const encoded = encodeYards({
+  const encoded = sanitizeYardsFile(encodeYards({
     attribution: "Yards: BGT, AHN, Beeldmateriaal Nederland (PDOK)",
     patches: outPatches, dividers: outDividers, sheds: outSheds, trees: outTrees, shrubs: outShrubs, props: outProps,
-  });
+  }), map);
   const json = JSON.stringify(encoded) + "\n";
   const target = new URL("yards.json", folder);
   await writeFile(target, json);
