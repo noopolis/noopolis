@@ -5,7 +5,7 @@ import bpy
 from mathutils import Vector
 
 _SKIP_LM_TOKENS = (
-    "glass", "led", "bulb", "lamp_glow", "tube_glow", "poster", "sign",
+    "glass", "led", "bulb", "lamp_glow", "tube_glow", "signwhite",
     "__lm", "daylightglass", "yellowgable", "headlight",
 )
 

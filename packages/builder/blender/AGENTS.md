@@ -185,3 +185,24 @@ selects one permitted colour per service.
 | Japan, Tokyo | Red | Red | [MLIT art. 153(1)](https://www.mlit.go.jp/jidosha/content/S153.pdf#page=1) |
 | US, New York City | Red | Red | [NY VTL §375(41)](https://www.nysenate.gov/legislation/laws/VAT/375) |
 | US, Doral | Red | Blue | [Florida §316.2397](https://www.leg.state.fl.us/Statutes./index.cfm?App_mode=Display_Statute&URL=0300-0399%2F0316%2FSections%2F0316.2397.html) |
+
+## Station halls
+
+Run from `packages/builder`, then pack. The bake needs a GPU and takes about a minute.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python blender/build_paris_bir_hakeim.py
+node --conditions=noopolis-source scripts/pack-landmark-glb.ts /tmp/paris_bh_bake_tex/paris-bir-hakeim-raw.glb \
+  src/worlds/shared/three/landmarks/paris-bir-hakeim-near.glb
+```
+
+Commit the GLB with the scripts. Metres: `s` along the hall, `t` across it, height from the platform. The rails,
+platform edges and train width must match `paris-bir-hakeim-track.ts`; `station-place-paris.test.ts` checks them. Live
+trains run through the hall, so the model holds no train.
+
+| File | Holds |
+|---|---|
+| `build_paris_bir_hakeim.py` | The entry: materials, the order of the parts, the bake and the export. |
+| `paris_bir_hakeim_geo.py` | Platforms, stairs, tracks, roof and steel. |
+| `paris_bir_hakeim_ext.py` | Columns under the hall, outer and inner walls, posters, benches and name signs. |
+| `station_pbr_maps.py`, `station_bake_utils.py` | Surface maps, and the two light maps (sky and lamps). |
