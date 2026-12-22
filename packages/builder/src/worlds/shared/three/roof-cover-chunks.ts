@@ -6,7 +6,7 @@
 // courses fade to the plain colour where they would shrink under a few pixels. Plain strings and numbers: no three.js
 // import.
 
-export const RoofCover = { none: 0, pantile: 1, glazed: 2, slate: 3, zinc: 4, bitumen: 5 } as const;
+export const RoofCover = { none: 0, pantile: 1, glazed: 2, slate: 3, zinc: 4, bitumen: 5, quay: 6 } as const;
 export type RoofCoverId = (typeof RoofCover)[keyof typeof RoofCover];
 /** A cover laid on a plane rising `gx` and `gz` a unit along x and z. */
 export interface RoofLay { cover: RoofCoverId; gx: number; gz: number }
@@ -24,7 +24,7 @@ export function roofInk([r, g, b]: readonly [number, number, number], { cover, g
 export function readRoofInk([r, g, b]: readonly [number, number, number]): [[number, number, number], RoofLay | undefined] {
   if (r < 1.5) return [[r, g, b], undefined];
   const cover = Math.floor(r / 2) as RoofCoverId, way = Math.floor(g / 2), steep = Math.floor(b / 2), angle = way / TURN * 2 * Math.PI;
-  if (cover > RoofCover.bitumen) return [[r - 2 * cover, g, b], undefined];
+  if (cover > RoofCover.quay) return [[r - 2 * cover, g, b], undefined];
   return [[r - 2 * cover, g - 2 * way, b - 2 * steep], { cover, gx: Math.cos(angle) * steep / SLOPE, gz: Math.sin(angle) * steep / SLOPE }];
 }
 
@@ -87,6 +87,36 @@ vec3 roofSurface(vec3 base,vec3 p,float cover){
     float seam=1.+.28*(1.-smoothstep(0.,.05,u))-.16*smoothstep(.93,1.,u);
     float vary=.95+.1*roofHash(vec2(floor(panes),3.));
     return base*mix(1.,seam*vary,near);
+  }
+  if(cover>5.5){
+    // Weathered Dutch brick quay wall with lime mortar courses, vertical damp streaks, patchy green moss near
+    // the waterline and dark wet algae right at the water edge (roofLay holds the outward normal).
+    float nLen=length(roofLay);
+    vec2 tang=nLen>.01?vec2(-roofLay.y,roofLay.x)/nLen:vec2(1.,0.);
+    float along=dot(p.xz,tang), up=p.y;
+    float bw=.095, bh=.032;
+    float row=floor(up/bh), col=floor(along/bw+.5*mod(row,2.));
+    float fu=fract(along/bw+.5*mod(row,2.)), fv=fract(up/bh);
+    float fw=max(fwidth(along)/bw,fwidth(up)/bh)+1e-4;
+    float nearBrick=1.-smoothstep(.22,.65,fw);
+    float joint=min(smoothstep(0.,.07,fu)*(1.-smoothstep(.93,1.,fu)),smoothstep(0.,.14,fv)*(1.-smoothstep(.86,1.,fv)));
+    float bVar=roofHash(vec2(col,row));
+    vec3 fired=base*mix(vec3(.78,.72,.68),vec3(1.14,1.02,.92),bVar);
+    vec3 mortar=mix(base*.65,vec3(.44,.42,.38),.55);
+    vec3 brickCol=mix(base,mix(mortar,fired,joint),nearBrick);
+    float macro=roofNoise(p.xz*.55);
+    float patchN=roofNoise(p.xz*2.1+vec2(4.7,9.2));
+    float streak=roofNoise(vec2(along*2.8,up*.55));
+    float dampPatch=roofNoise(vec2(along*1.15+3.7,up*1.9));
+    brickCol*=.84+.24*streak;
+    // Organic patchy moss concentrated in the damp lower half above the canal waterline (-0.533), never a flat stripe.
+    float waterBand=1.-smoothstep(-.54,-.10,up);
+    float mossMask=smoothstep(.42,.74,dampPatch*.65+macro*.35)*waterBand;
+    vec3 mossCol=mix(vec3(.20,.27,.13),vec3(.30,.38,.18),patchN);
+    brickCol=mix(brickCol,mossCol,mossMask*.78);
+    // Dark wet algae / water lap stain right at the waterline.
+    float wetEdge=1.-smoothstep(-.62,-.42,up+(dampPatch-.5)*.06);
+    return brickCol*mix(1.,.44,wetEdge);
   }
   float strips=p.x/${g(STRIP)}, v=fract(strips);
   float near=1.-smoothstep(.2,.55,fwidth(strips));

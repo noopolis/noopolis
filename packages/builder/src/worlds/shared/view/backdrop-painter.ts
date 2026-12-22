@@ -129,6 +129,7 @@ export function backdropPainter(): BackdropPainter {
         ...(backdrop.ancientMaterial && { ancientMaterial: backdrop.ancientMaterial }),
         ...(backdrop.horizon && { horizon: backdrop.horizon() }),
         ...(backdrop.paintings && { paintings: backdrop.paintings }),
+        ...(backdrop.amsterdamSurface && { amsterdamSurface: true }),
         ...(hidden.size && { hidden }),
         ...(picked && { trees: picked }),
       };

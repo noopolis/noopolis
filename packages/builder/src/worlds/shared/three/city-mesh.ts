@@ -93,6 +93,8 @@ export interface Backdrop {
   trees?(): TreeSource | null;
   // Optional ancient wall/floor paintings & inscription atlas spec (streamed via tile paintings/decals buffers).
   readonly paintings?: PaintingAtlasSpec;
+  // True for Amsterdam canal-ring backdrops that use seasonal yard ground and aerial canal reflections.
+  readonly amsterdamSurface?: boolean;
 }
 // The open floor of a building in the cutaway: its footprint (x, z), the floor's height, optional sub-regions for
 // multi-hall underground cutaways, and optionally a focused agent point.

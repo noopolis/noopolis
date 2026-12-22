@@ -28,7 +28,13 @@ export function walkSpace(city: StreetScene, map: CityMap | undefined, room: Wal
     if (!world.open(x, base + .3 * metre, z) || !world.open(x, base + 1.65 * metre, z)) return false;
     if (room) return true;
     if (x < l || x > r || z < n || z > f) return false;
-    if (map) return (!map.outline.length || pointInRing([x, z], map.outline)) && (!onWater(map, x, z) || onBridgeDeck(map, x, z));
+    if (map) {
+      if (map.outline.length && !pointInRing([x, z], map.outline)) return false;
+      if (onWater(map, x, z) && !onBridgeDeck(map, x, z)) return false;
+      // Private backyards are closed to public walking.
+      if (map.yards?.inPrivateYard(x, z)) return false;
+      return true;
+    }
     if (channel != null && width && Math.abs(x - channel) <= width / 2) return false;
     if (city.waterPolygons?.some(ring => pointInRing([x, z], ring))) return false;
     for (const b of city.buildings.values()) {
@@ -50,7 +56,13 @@ export function walkSpace(city: StreetScene, map: CityMap | undefined, room: Wal
 const walls = new WeakMap<CityMap, ReturnType<typeof lineIndex>>();
 function barriers(map: CityMap): ReturnType<typeof lineIndex> {
   let index = walls.get(map);
-  if (!index) walls.set(map, index = lineIndex(map.barriers.filter(b => b.kind !== "kerb").map(b => b.points)));
+  if (!index) {
+    const lines = [
+      ...map.barriers.filter(b => b.kind !== "kerb").map(b => b.points),
+      ...(map.yards?.dividers.map(d => d.points) ?? []),
+    ];
+    walls.set(map, index = lineIndex(lines));
+  }
   return index;
 }
 

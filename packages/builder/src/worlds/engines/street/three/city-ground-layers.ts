@@ -81,6 +81,14 @@ export const AMSTERDAM_GROUND: GroundPalette = {
   tramBed: TRAM_BED, ballast: BALLAST, pit: PIT, paint: PAINT, steel: STEEL, groove: GROOVE,
 };
 
+// Amsterdam canal-ring override: dark olive canal water, dark shadow edge and weathered courtyard stone under yards.
+export const AMSTERDAM_CANAL_GROUND: GroundPalette = {
+  ...AMSTERDAM_GROUND,
+  land: look("#66625c", Surface.tiles),
+  water: look("#343426", Surface.water),
+  quayShadow: look("#1c1d15", Surface.water),
+};
+
 // Florence ground palette measured from references/colours.md: lastrico stone streets, olive-green Arno,
 // warm pietra forte bridges and coping, Tuscan cypress/garden greens, high-contrast travertine SMN platforms.
 export const FLORENCE_GROUND: GroundPalette = {
@@ -246,7 +254,7 @@ export const TOKYO_GROUND: GroundPalette = {
 };
 
 const PALETTES: Readonly<Record<string, GroundPalette>> = {
-  amsterdam: AMSTERDAM_GROUND,
+  amsterdam: AMSTERDAM_CANAL_GROUND,
   florence: FLORENCE_GROUND,
   paris: PARIS_GROUND,
   berlin: BERLIN_GROUND,

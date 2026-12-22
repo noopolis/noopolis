@@ -12,7 +12,9 @@ import { goldenCheck, hash, tileDigest, type Golden } from "./city-golden-test-s
 const GOLDEN: Golden = {
   // Movable spans and piers use the measured deck outlines.
   // Updated for the tree register's trees (drawn as instances, out of the tiles) and the Nieuwe Kerk and Zuiderkerk.
-  tiles: 922,
+  // Real Amsterdam backyards, gardens, sheds, walls, fences, hedges, evergreen shrubs and yard props baked from
+  // open city data (BGT, AHN, Beeldmateriaal Nederland) in yards.json, with weathered dark courtyard stone under LAND.
+  tiles: 923,
   // The Stopera and the NRC-gebouw drawn as themselves in the backdrop tiles. Junctions met at their mouths: an upright
   // kerb face round each kerb return, paint and crossings ending at the mouth, kerbs on the ground's tapered widths.
   // Streets bend in curves, tapers ease in enough pieces with kerbs on them and sidewalks keeping to the building line,
@@ -29,8 +31,9 @@ const GOLDEN: Golden = {
   // Party walls stop at roof crossings. Seams retain exposed faces and use the same roof outline as the walls.
   // The tiles include the Koepelkerk dome, refitted roof slopes, steps and exposed walls, and courtyard triangulation.
   // Collinear roof corners no longer emit a triangle that can flip in the vertex buffer.
-  tileVertices: 11523381,
-  tileHash: "5a3f79e836424ccd",
+  // Includes real Amsterdam backyards (yards.json) and weathered brick quay walls with mooring rings and fenders.
+  tileVertices: 13010172,
+  tileHash: "896bc5cab505fa31",
   sheds: "3171a402ab0ce3e9",
 };
 

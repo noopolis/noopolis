@@ -8,12 +8,14 @@ import { archLift, bridgeArches, onWater, type BridgeArch } from "../layout/city
 import { waterLevel } from "../layout/city-canal-level.ts";
 import type { CityMap, MapRings } from "../layout/city-map-data.ts";
 import { BRIDGE_Y, GROUND_Y, WATER_Y } from "../layout/city-map-levels.ts";
+import { RoofCover, type RoofLay } from "../../../shared/three/index.ts";
 import { rgb, wallLight, type BackdropSink, type Rgb } from "./city-backdrop-sink.ts";
 import { onBridgeDeck } from "../layout/city-bridge-decks.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 
 const STEEL = rgb("#475753");
 const BRICK = rgb("#7a4334"), STAIN = rgb("#3a3a2e"), STONE = rgb("#a19c93"), ARCH = rgb("#6f3c2e"), SOFFIT = rgb("#4a2a22");
+const AMS_BRICK = rgb("#694635"), AMS_STONE = rgb("#9a958b"), IRON_RING = rgb("#202325"), FENDER = rgb("#46392c");
 // The wall's top, at the coping (city-ground.ts), the stone band under it, how far under the water the wall reaches and
 // the wall darkens from the stone down to the water's weathering.
 const TOP = GROUND_Y + 0.006, STONE_BAND = 0.08, FOOT = 0.03;
@@ -26,14 +28,14 @@ const signedArea = (ring: readonly Point2[]): number => {
   return area / 2;
 };
 
-// A vertical face from a to b, its colour from `low` at the bottom to `high` at the top.
-function face(sink: BackdropSink, a: Point2, b: Point2, bottom: number, top: number, low: Rgb, high: Rgb, light: number): void {
-  sink.vertex(a[0], bottom, a[1], low, light);
-  sink.vertex(b[0], bottom, b[1], low, light);
-  sink.vertex(b[0], top, b[1], high, light);
-  sink.vertex(a[0], bottom, a[1], low, light);
-  sink.vertex(b[0], top, b[1], high, light);
-  sink.vertex(a[0], top, a[1], high, light);
+// A vertical face from a to b, its colour from `low` at the bottom to `high` at the top, optionally tagged with a shader finish.
+function face(sink: BackdropSink, a: Point2, b: Point2, bottom: number, top: number, low: Rgb, high: Rgb, light: number, lay?: RoofLay): void {
+  sink.vertex(a[0], bottom, a[1], low, light, lay);
+  sink.vertex(b[0], bottom, b[1], low, light, lay);
+  sink.vertex(b[0], top, b[1], high, light, lay);
+  sink.vertex(a[0], bottom, a[1], low, light, lay);
+  sink.vertex(b[0], top, b[1], high, light, lay);
+  sink.vertex(a[0], top, a[1], high, light, lay);
 }
 
 /** The coping stops at a crossing. Water polygons also meet mid-channel and trace the piers. */
@@ -64,10 +66,37 @@ export function* quayEdges(map: CityMap, water: readonly MapRings[]): Generator<
 /** The quay walls round the given water areas, for a city whose water lies below its streets. */
 export function drawQuayWalls(sink: BackdropSink, map: CityMap, water: readonly MapRings[]): void {
   const bottom = waterLevel(map.city) - FOOT, band = TOP - STONE_BAND;
+  const amsterdam = map.city === "amsterdam";
   for (const [a, b, nx, nz] of quayEdges(map, water)) {
     const light = wallLight(nx, nz);
-    face(sink, a, b, bottom, band, STAIN, BRICK, light);
-    face(sink, a, b, band, TOP, STONE, STONE, light);
+    if (!amsterdam) {
+      face(sink, a, b, bottom, band, STAIN, BRICK, light);
+      face(sink, a, b, band, TOP, STONE, STONE, light);
+      continue;
+    }
+    // Weathered Dutch quay brickwork with shader mortar courses, organic waterline moss and wet algae, capped by bluestone.
+    face(sink, a, b, bottom, band, AMS_BRICK, AMS_BRICK, light, { cover: RoofCover.quay, gx: nx, gz: nz });
+    face(sink, a, b, band, TOP, AMS_STONE, AMS_STONE, light);
+    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+    if (len >= 2.2) {
+      const count = Math.floor(len / 3.0);
+      const ringY = bottom + (band - bottom) * 0.68;
+      for (let k = 0; k < count; k++) {
+        const t = (k + 0.5) / count;
+        const rx = a[0] + dx * t + nx * 0.015, rz = a[1] + dz * t + nz * 0.015;
+        const ux = (dx / len) * 0.045, uz = (dz / len) * 0.045;
+        face(sink, [rx - ux, rz - uz], [rx + ux, rz + uz], ringY - 0.045, ringY + 0.045, IRON_RING, IRON_RING, light);
+      }
+    }
+    // Occasional low weathered timber mooring rub-rails along exposed canal walls.
+    if (len >= 5.0 && exposedBank(map, a, b, 1)) {
+      const railY = bottom + 0.14;
+      const ox = nx * 0.045, oz = nz * 0.045;
+      const a0: Point2 = [a[0] + dx * 0.15 + ox, a[1] + dz * 0.15 + oz];
+      const b0: Point2 = [a[0] + dx * 0.85 + ox, a[1] + dz * 0.85 + oz];
+      face(sink, a0, b0, railY - 0.045, railY + 0.045, FENDER, FENDER, light);
+      sink.quad([a0[0], railY + 0.045, a0[1]], [b0[0], railY + 0.045, b0[1]], [b0[0] - ox, railY + 0.045, b0[1] - oz], [a0[0] - ox, railY + 0.045, a0[1] - oz], FENDER, 0.92);
+    }
   }
 }
 
