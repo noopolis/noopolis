@@ -3,7 +3,7 @@ import type { GlbModels } from "./body-glb.ts";
 import { bodyModels } from "./body-models.ts";
 import type { CityMesh } from "./city-mesh.ts";
 import { accent, hair, lookPart, lower, shin, shoes, skin, sleeve, tinted, trim, type Material, type MeshSink } from "./look-kit.ts";
-import { hemOf, lapSkirt, type DrawnPart, type Weights } from "./look-person-lap.ts";
+import { hemOf, lapSkirt, underLap, type DrawnPart, type Weights } from "./look-person-lap.ts";
 import { headOf, skullRing } from "./look-person-head.ts";
 import { drawPutBy, drawTrayOnly } from "./look-person-tray.ts";
 import { drawCane, drawScarf, drawSeatedBag, drawUmbrella } from "./look-person-gear.ts";
@@ -245,11 +245,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
           raw[2] += (.051 * sign - raw[2]) * taper + sign * .002 * thigh;
           raw[0] *= 1 - .42 * taper;
         }
-        if (lap && name === "legs" && raw[1] > .25) {
-          const under = Math.min(1, (raw[1] - .25) / .04) * .36;
-          raw[0] *= 1 - under; raw[2] += (Math.sign(raw[2]) * .051 - raw[2]) * under;
-        }
-        if (lap && name === torso && raw[1] < .5) for (const axis of [0, 2] as const) raw[axis] *= .84;
+        if (lap && (name === "legs" || name === torso)) underLap(raw, name === "legs");
         if (fitted && person.physique !== "average") fitBuild(raw, build);
         let value: Triple = [raw[0] * depth, raw[1], raw[2] * width];
         if (name === "head") value = headMap(skull(person, raw));

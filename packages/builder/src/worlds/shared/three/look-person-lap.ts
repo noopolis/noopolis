@@ -26,6 +26,16 @@ export interface LapSkirt {
   draw(sink: MeshSink, weights: Weights): void;
 }
 
+/** Draws a point of the legs or of the trunk in, so the body stays under the cloth on the lap. */
+export function underLap(raw: Triple, legs: boolean): void {
+  if (!legs) {
+    if (raw[1] < .5) for (const axis of [0, 2] as const) raw[axis] *= .84;
+  } else if (raw[1] > .25) {
+    const under = Math.min(1, (raw[1] - .25) / .04) * .36;
+    raw[0] *= 1 - under; raw[2] += (Math.sign(raw[2]) * .051 - raw[2]) * under;
+  }
+}
+
 const ease = (t: number): number => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c); };
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 const WAIST = .535, HEM = .2;
