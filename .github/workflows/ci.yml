@@ -21,6 +21,10 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version-file: .nvmrc
+      - name: Check commits and PR metadata
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/commit-policy.ts --pr-gate
       - name: Check docs-only fast path
         id: preplan
         run: node scripts/ci-plan.ts --preplan

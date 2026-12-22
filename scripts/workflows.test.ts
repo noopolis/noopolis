@@ -56,13 +56,15 @@ for (const file of files) {
 
       const gateSteps = gate.steps ?? [];
       assert.ok(typeof gate["timeout-minutes"] === "number" && gate["timeout-minutes"] >= 30, "gate needs >= 30m for slow extended tests");
+      const policyIndex = gateSteps.findIndex(s => s.run === "node scripts/commit-policy.ts --pr-gate");
       const preplanIndex = gateSteps.findIndex(s => s.run === "node scripts/ci-plan.ts --preplan");
       const typecheckIndex = gateSteps.findIndex(s => s.run === "pnpm typecheck");
       const planIndex = gateSteps.findIndex(s => s.run === "node scripts/ci-plan.ts --github-output");
       const builderBuildIndex = gateSteps.findIndex(s => s.run === "pnpm --filter @noopolis/builder build");
       const cliBuildIndex = gateSteps.findIndex(s => s.run === "pnpm --filter noopolis build");
       const targetedIndex = gateSteps.findIndex(s => s.run === "node scripts/ci-plan.ts --run-targeted");
-      assert.ok(preplanIndex >= 0 && typecheckIndex > preplanIndex && planIndex > typecheckIndex);
+      assert.ok(policyIndex >= 0 && preplanIndex > policyIndex && typecheckIndex > preplanIndex && planIndex > typecheckIndex);
+      assert.equal(gateSteps[policyIndex]?.if, undefined, "commit/PR policy step must run on every PR including docs-only");
       assert.ok(builderBuildIndex > planIndex && cliBuildIndex > planIndex && targetedIndex > cliBuildIndex);
       assert.ok(gate.outputs?.mode, "gate job must expose mode output");
 
@@ -105,8 +107,8 @@ for (const file of files) {
       assert.match(ffmpegRun, /apt-get install -y --no-install-recommends ffmpeg/);
     }
     if (file === "pages.yml") {
-      assert.deepEqual(Object.keys(workflow.jobs).sort(), ["build", "deploy"]);
-      assert.deepEqual(workflow.on?.push?.branches, ["gh-pages"]);
+      assert.deepEqual(Object.keys(workflow.jobs).sort(), ["build", "deploy", "verify"]);
+      assert.deepEqual(workflow.on?.push?.branches, ["main"]);
       assert.equal("workflow_dispatch" in (workflow.on ?? {}), true);
       assert.equal(workflow.on?.pull_request, undefined);
       assert.equal(workflow.on?.pull_request_target, undefined);
@@ -119,10 +121,21 @@ for (const file of files) {
       assert.equal(verifyIndex, buildSteps.length - 2);
       assert.equal(buildSteps[writeIndex]?.env?.RELEASE_COMMIT, "${{ github.sha }}");
       assert.equal(buildSteps[verifyIndex]?.env?.RELEASE_COMMIT, "${{ github.sha }}");
+      assert.equal(workflow.jobs.deploy?.outputs?.page_url, "${{ steps.publish.outputs.page_url }}");
+      const verifyJob = workflow.jobs.verify;
+      assert.ok(verifyJob);
+      assert.equal(verifyJob.needs, "deploy");
+      const verifyLiveStep = (verifyJob.steps ?? []).find(s => s.run === "node scripts/pages-release-marker.ts --verify-live");
+      assert.ok(verifyLiveStep, "pages.yml verify job must check live release.json");
+      assert.equal(verifyLiveStep.env?.RELEASE_COMMIT, "${{ github.sha }}");
+      assert.equal(verifyLiveStep.env?.PAGES_URL, "${{ needs.deploy.outputs.page_url }}");
       for (const job of Object.values(workflow.jobs)) {
         for (const step of job.steps ?? []) {
           if (step.uses) {
             assert.match(step.uses, /@[0-9a-f]{40}$/);
+          }
+          if (step.run) {
+            assert.doesNotMatch(step.run, /\$\{\{\s*(?:github\.event|steps\.|needs\.|secrets\.)/);
           }
         }
       }
