@@ -85,6 +85,21 @@ describe("Friedrichstraße Stadtbahn", () => {
     assert.ok(!materials.has(Surface.ashlar) && !materials.has(Surface.slabs), "avoid oversized ashlar or wide-joint slabs on platform");
   });
 
+  it("lights the service hatches with the platform floor instead of leaving unlit lids on it", () => {
+    const corridor = (x: number, z: number): boolean => {
+      const [u, v] = stationFrame([x, z]);
+      return u > -12 && u < 16 && Math.abs(v - 5.2) < 0.4;
+    };
+    const { flats, ground } = detail.build(...owner);
+    assert.ok(!vertices(flats).some(([x, h, z]) => h >= y && h < y + 0.01 && corridor(x, z)), "flat lid on the lit floor");
+    let lids = 0;
+    for (let i = 0; i < ground!.length; i += 7) {
+      const [x, h, z, r] = ground!.subarray(i, i + 4);
+      if (h! >= y && corridor(x!, z!) && Math.abs(r! - 0x59 / 255) < 0.002 && Math.floor(ground![i + 6]!) === Surface.stationSlabs) lids++;
+    }
+    assert.ok(lids >= 6, `expected lit hatch lids, got ${lids}`);
+  });
+
   it("spans both station roofs above the train envelope, with a clear boarding lane", () => {
     const sink = new BackdropSink(4096, map.city);
     for (const id of [3848, 3849]) {

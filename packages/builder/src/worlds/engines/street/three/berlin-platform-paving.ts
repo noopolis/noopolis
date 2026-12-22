@@ -84,9 +84,25 @@ export function islandPaving(ground: GroundSink, cover: MapCover): void {
   // Ribbed tactile guidance strip for blind passengers, grooves parallel to tracks.
   band(0.83, 1.19, GUIDE, Surface.vereda);
   band(1.19, 1.22, BORDER, Surface.stationSlabs);
+  // Flush metal inspection hatches along the service corridor. As floor they take the platform light.
+  const [outer, ...wells] = cover.rings;
+  for (const u of [-42, -26, -8, 12, 28, 44]) {
+    const [cx, , cz] = stationPoint(u, 5.2, 0);
+    if (!pointInRing([cx, cz], outer!) || wells.some(well => pointInRing([cx, cz], well))) continue;
+    const lid = (along: number, across: number, color: Rgb): void => {
+      const corner = (du: number, dv: number) => {
+        const [x, , z] = stationPoint(u + du, 5.2 + dv, 0);
+        return [x, y, z] as const;
+      };
+      ground.quad(Layer.paint, corner(-along, -across), corner(along, -across), corner(along, across), corner(-along, across),
+        color, surfaceOf(Surface.stationSlabs, stationYaw));
+    };
+    lid(0.46, 0.34, SLOT);
+    lid(0.42, 0.30, HATCH);
+  }
 }
 
-// Flush deck inspection hatches and subtle coping joints matching Friedrichstraße platform 5/6.
+// Subtle coping joints matching Friedrichstraße platform 5/6.
 export function islandDrains(sink: BackdropSink, cover: MapCover, y: number): void {
   const ring = cover.rings[0]!, inward = Math.sign(signedArea(ring));
   const [left, right] = ribbonEdges(ring, metres(0.012), inward * metres(0.67), true);
@@ -95,18 +111,5 @@ export function islandDrains(sink: BackdropSink, cover: MapCover, y: number): vo
     if (Math.abs(Math.cos(Math.atan2(b[1] - a[1], b[0] - a[0]) - stationYaw)) < 0.8) continue;
     const l = left[i]!, r = right[i]!, m = left[i + 1]!, n = right[i + 1]!;
     sink.quad([l[0], y + 0.0016, l[1]], [m[0], y + 0.0016, m[1]], [n[0], y + 0.0016, n[1]], [r[0], y + 0.0016, r[1]], FRAME);
-  }
-  // Flush metal inspection hatches along the service corridor (visible in platform photos).
-  const [outer, ...wells] = cover.rings;
-  const inside = (p: Point2) => pointInRing(p, outer!) && !wells.some(r => pointInRing(p, r));
-  for (const u of [-42, -26, -8, 12, 28, 44]) {
-    const pt = (du: number, dv: number, dy: number) => {
-      const [x, , z] = stationPoint(u + du, 5.2 + dv, 0);
-      return [x, y + dy, z] as const;
-    };
-    const [cx, , cz] = stationPoint(u, 5.2, 0);
-    if (!inside([cx, cz])) continue;
-    sink.quad(pt(-0.46, -0.34, 0.0018), pt(0.46, -0.34, 0.0018), pt(0.46, 0.34, 0.0018), pt(-0.46, 0.34, 0.0018), SLOT);
-    sink.quad(pt(-0.42, -0.30, 0.0023), pt(0.42, -0.30, 0.0023), pt(0.42, 0.30, 0.0023), pt(-0.42, 0.30, 0.0023), HATCH);
   }
 }
