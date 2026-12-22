@@ -63,8 +63,15 @@ describe("every bicycle and parked car of Amsterdam", () => {
 
   // The city is drawn once, as the near level draws it; each test below reads one kind of fault from it.
   beforeAll(() => {
-    const map = cityMap("amsterdam"), { tiles } = cityBackdrop(map, new Set()), ground = groundHeights(tiles);
-    const { size, box, build } = tiles.levels.at(-1)!;
+    const map = cityMap("amsterdam"), { tiles } = cityBackdrop(map, new Set()), near = tiles.levels.at(-1)!;
+    // Reading the ground builds every near tile, so what stands on each is kept from that one pass.
+    const stood = new Map<string, Pick<ReturnType<typeof near.build>, "cars" | "props">>();
+    const build: typeof near.build = (column, row) => {
+      const built = near.build(column, row);
+      stood.set(`${column}_${row}`, { cars: built.cars ?? [], props: built.props ?? [] });
+      return built;
+    };
+    const ground = groundHeights({ ...tiles, levels: [...tiles.levels.slice(0, -1), { ...near, build }] });
     const bikeMeshes = new Set(STREET_ASSET_KINDS.filter((kind) => kind.startsWith("bike-")).map((kind) => amsterdamStreetMesh(kind, "near")));
     const cars = new BodyGrid(), others = new BodyGrid(), bikes: [TileProp, PlacedBody][] = [];
     /** How far a wheel `along` and `across` metres from the middle hangs above the drawn ground, in metres. */
@@ -78,9 +85,8 @@ describe("every bicycle and parked car of Amsterdam", () => {
     drawParapets(parapets, map.ways, map.city, map, map.cover);
     for (const prop of parapets.props) others.add(placedBody(prop));
     for (const [x, z] of map.trees) others.add(boxBody([x, z], 0, 0.68, 0.68, 0, 3));
-    for (let column = 0; column < Math.ceil(tiles.width / size); column++) for (let row = 0; row < Math.ceil(tiles.depth / size); row++) {
-      if (!box(column, row)) continue;
-      const built = build(column, row);
+    for (const [tile, built] of stood) {
+      const [column = 0, row = 0] = tile.split("_").map(Number);
       for (const car of built.cars ?? []) {
         const { lengthM, widthM } = STREET_CAR_SPECS[car.id], fx = -Math.sin(car.yaw), fz = Math.cos(car.yaw);
         cars.add(boxBody([car.at[0], car.at[2]], Math.atan2(fz, fx), lengthM, widthM, 0.6, 1.8));
