@@ -1,6 +1,7 @@
-// Pressing Pause right after the clock asked for a step: the dock stays busy until that step is in, so the tick it
-// shows once it is at rest is the tick the run stands on. A slow page meets this by chance; here the page holds the
-// moment after a step is sent until the press is waiting, which makes the order the same on every machine.
+// Pressing Pause while a step is under way: the dock stays busy until that step is in and shown, so the tick it shows
+// once it is at rest is the tick the run stands on. A slow page meets the two dangerous moments by chance: right after
+// the step was sent, and right after its answer came, before its tick is on the screen. Here the page holds the moment
+// until the press is waiting, which makes the order the same on every machine.
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { emptyWorkspace, validateSociety } from "@noopolis/model";
@@ -13,25 +14,44 @@ declare global {
   interface Window { holdSteps: boolean; heldAt: number | null; atRest: string[] }
 }
 
-test("Pause pressed while a step is under way keeps the dock busy until the step is in", { skip: !driver, timeout: 120_000 }, async (t) => {
+for (const moment of ["sent", "answered"] as const) test(`Pause pressed when a step was just ${moment} keeps the dock busy until its tick is shown`, { skip: !driver, timeout: 120_000 }, async (t) => {
   const browser = await launchChrome(), site = await serveDist();
   t.onTestFinished(async () => { await browser.close(); await site.close(); });
   const town = validateSociety(registryDocument("society/scene-covid-couple"));
   town.liveSession = { ...town.liveSession, speed: 60 };
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
-  await page.addInitScript(() => {
+  await page.addInitScript((when) => {
     window.holdSteps = false;
     window.heldAt = null;
-    const send = Reflect.get(Worker.prototype, "postMessage") as (this: Worker, message: unknown, options?: StructuredSerializeOptions | Transferable[]) => void;
-    Worker.prototype.postMessage = function (this: Worker, message: unknown, options?: StructuredSerializeOptions | Transferable[]) {
-      send.call(this, message, options);
-      if (!window.holdSteps || (message as { type?: unknown } | null)?.type !== "step") return;
+    const typeOf = (message: unknown): unknown => (message as { type?: unknown } | null)?.type;
+    const hold = (): void => {
+      if (!window.holdSteps) return;
       console.log("step held");
       const input = (navigator as Navigator & { scheduling: { isInputPending(): boolean } }).scheduling, end = performance.now() + 5_000;
       while (!input.isInputPending() && performance.now() < end);
       if (input.isInputPending()) { window.heldAt = Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]); window.holdSteps = false; }
     };
-  });
+    if (when === "sent") {
+      const send = Reflect.get(Worker.prototype, "postMessage") as (this: Worker, message: unknown, options?: StructuredSerializeOptions | Transferable[]) => void;
+      Worker.prototype.postMessage = function (this: Worker, message: unknown, options?: StructuredSerializeOptions | Transferable[]) {
+        send.call(this, message, options);
+        if (typeOf(message) === "step") hold();
+      };
+      return;
+    }
+    type Listener = ((this: Worker, event: MessageEvent) => void) | null;
+    const slot = Object.getOwnPropertyDescriptor(Worker.prototype, "onmessage");
+    Object.defineProperty(Worker.prototype, "onmessage", {
+      configurable: true,
+      get(this: Worker): unknown { return slot?.get?.call(this); },
+      set(this: Worker, listener: Listener) {
+        slot?.set?.call(this, listener && function (this: Worker, event: MessageEvent): void {
+          listener.call(this, event);
+          if (typeOf(event.data) === "frame") hold();
+        });
+      },
+    });
+  }, moment);
   await openWithWorkspace(page, `${site.origin}canvas/?project=${town.id}#world`, { ...emptyWorkspace(), active: town.id, societies: [town] });
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 90_000 });
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
