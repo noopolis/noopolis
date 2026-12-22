@@ -4,8 +4,10 @@
 import { ringsHold, type Point2 } from "../../../shared/layout/index.ts";
 import { onWater } from "./city-bridge-arches.ts";
 import { onBridgeDeck } from "./city-bridge-decks.ts";
-import type { CityMap, MapBuilding } from "./city-map-data.ts";
-import { CITY_UNIT } from "./city-map-format.ts";
+import type { CityMap, MapBuilding, MapWay } from "./city-map-data.ts";
+import { CITY_UNIT, WAY_BRIDGE } from "./city-map-format.ts";
+import { projectOnSegment } from "./city-map-plane.ts";
+import { wayHalfWidth } from "./city-map-way-width.ts";
 
 export const WATER_EDGE_MARGIN_M = 0.25;
 export const BUILDING_CLEAR_M = 0.30;
@@ -60,13 +62,27 @@ export function carWheelPoints(
   ];
 }
 
-/** True if the car body or any wheel lies within `marginM` metres of canal water. */
+/** True if the car body perimeter or any wheel lies within `marginM` metres of canal water. */
 export function carHitsWater(
   map: CityMap, cx: number, cz: number, yaw: number, lengthM: number, widthM: number, marginM = WATER_EDGE_MARGIN_M,
 ): boolean {
-  const pts = carFootprintPoints(cx, cz, yaw, lengthM, widthM, marginM, CITY_UNIT);
-  for (const [x, z] of pts) if (onWater(map, x, z)) return true;
-  // Also ring-sample each wheel at marginM in 4 cardinal directions to guard narrow quay indentations.
+  if (onWater(map, cx, cz)) return true;
+  const { fx, fz, rx, rz } = carAxes(yaw);
+  const hl = (lengthM * 0.5 + marginM) / CITY_UNIT;
+  const hw = (widthM * 0.5 + marginM) / CITY_UNIT;
+  const stepsL = Math.max(4, Math.ceil((lengthM + marginM * 2) / 0.35));
+  const stepsW = Math.max(3, Math.ceil((widthM + marginM * 2) / 0.35));
+  // Dense perimeter sampling every <= 0.35 m catches narrow quay water inlets that sparse corner checks miss.
+  for (let i = 0; i <= stepsL; i++) {
+    const a = -hl + (2 * hl * i) / stepsL;
+    if (onWater(map, cx + fx * a + rx * hw, cz + fz * a + rz * hw)) return true;
+    if (onWater(map, cx + fx * a - rx * hw, cz + fz * a - rz * hw)) return true;
+  }
+  for (let i = 1; i < stepsW; i++) {
+    const b = -hw + (2 * hw * i) / stepsW;
+    if (onWater(map, cx + fx * hl + rx * b, cz + fz * hl + rz * b)) return true;
+    if (onWater(map, cx - fx * hl + rx * b, cz - fz * hl + rz * b)) return true;
+  }
   const r = marginM / CITY_UNIT;
   for (const [wx, wz] of carWheelPoints(cx, cz, yaw, lengthM, widthM, CITY_UNIT)) {
     if (onWater(map, wx, wz) || onWater(map, wx + r, wz) || onWater(map, wx - r, wz) || onWater(map, wx, wz + r) || onWater(map, wx, wz - r)) {
@@ -74,6 +90,93 @@ export function carHitsWater(
     }
   }
   return false;
+}
+
+/** True when a houseboat's center, all 4 corners, and all 4 edge midpoints lie strictly inside `map.water`. */
+export function houseboatFullyOnWater(
+  map: CityMap, cx: number, cz: number, yaw: number, lengthM: number, widthM: number, unit = CITY_UNIT,
+): boolean {
+  const ux = Math.cos(yaw), uz = Math.sin(yaw), vx = -uz, vz = ux;
+  const hl = (lengthM * 0.5) / unit, hw = (widthM * 0.5) / unit;
+  for (const [a, b] of [[0, 0], [hl, hw], [hl, -hw], [-hl, hw], [-hl, -hw], [hl, 0], [-hl, 0], [0, hw], [0, -hw]] as const) {
+    if (!onWater(map, cx + ux * a + vx * b, cz + uz * a + vz * b)) return false;
+  }
+  return true;
+}
+
+const DRIVABLE_WAY_KINDS = new Set(["main", "busway", "street", "service"]);
+
+export interface WaySurfaceQuery {
+  onDrivableRoad(x: number, z: number, padM?: number): boolean;
+  onCycleway(x: number, z: number, padM?: number): boolean;
+  nearDrivableRoad(x: number, z: number, maxEdgeDistM: number): boolean;
+  onPlatform(x: number, z: number): boolean;
+}
+
+/** Fast spatial-indexed surface classifier for roads, cycleways, and transit platforms. */
+export function createWaySurfaceQuery(map: CityMap, cell = 12): WaySurfaceQuery {
+  type Seg = readonly [Point2, Point2, number];
+  const roadBuckets = new Map<string, Seg[]>();
+  const cycleBuckets = new Map<string, Seg[]>();
+  const addSeg = (buckets: Map<string, Seg[]>, a: Point2, b: Point2, half: number, extraU: number): void => {
+    const r = half + extraU;
+    const x0 = Math.floor((Math.min(a[0], b[0]) - r) / cell), x1 = Math.floor((Math.max(a[0], b[0]) + r) / cell);
+    const z0 = Math.floor((Math.min(a[1], b[1]) - r) / cell), z1 = Math.floor((Math.max(a[1], b[1]) + r) / cell);
+    for (let ix = x0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) {
+      const k = `${ix}_${iz}`; let l = buckets.get(k);
+      if (!l) buckets.set(k, (l = []));
+      l.push([a, b, half]);
+    }
+  };
+  for (const w of map.ways as readonly MapWay[]) {
+    if (w.flags & WAY_BRIDGE) continue;
+    const isRoad = DRIVABLE_WAY_KINDS.has(w.kind), isCycle = w.kind === "cycleway";
+    if (!isRoad && !isCycle) continue;
+    const half = wayHalfWidth(w);
+    for (let i = 0; i + 1 < w.points.length; i++) {
+      if (isRoad) addSeg(roadBuckets, w.points[i]!, w.points[i + 1]!, half, 5 / CITY_UNIT);
+      else addSeg(cycleBuckets, w.points[i]!, w.points[i + 1]!, half, 1 / CITY_UNIT);
+    }
+  }
+  const platforms = map.cover.filter((c) => c.kind === "platform");
+  const hitBucket = (buckets: Map<string, Seg[]>, x: number, z: number, padU: number): boolean => {
+    const list = buckets.get(`${Math.floor(x / cell)}_${Math.floor(z / cell)}`);
+    if (!list) return false;
+    for (const [a, b, half] of list) if (projectOnSegment([x, z], a, b).distance < half + padU) return true;
+    return false;
+  };
+  return {
+    onDrivableRoad: (x, z, padM = 0) => hitBucket(roadBuckets, x, z, padM / CITY_UNIT),
+    onCycleway: (x, z, padM = 0) => hitBucket(cycleBuckets, x, z, padM / CITY_UNIT),
+    nearDrivableRoad: (x, z, maxEdgeDistM) => hitBucket(roadBuckets, x, z, maxEdgeDistM / CITY_UNIT),
+    onPlatform: (x, z) => platforms.some((c) => ringsHold(c.rings, x, z)),
+  };
+}
+
+/** True only when all 4 wheels and corners lie on ONE uniform level surface (no kerb straddling, no cycleway/platform)
+ *  and the bay is directly reachable from a drivable road. */
+export function carOnUniformSurface(
+  query: WaySurfaceQuery, cx: number, cz: number, yaw: number, lengthM: number, widthM: number,
+): boolean {
+  if (!query.nearDrivableRoad(cx, cz, 4.5)) return false;
+  const checkPts = [
+    ...carWheelPoints(cx, cz, yaw, lengthM, widthM, CITY_UNIT),
+    ...carFootprintPoints(cx, cz, yaw, lengthM, widthM, 0.12, CITY_UNIT),
+  ];
+  let onRoadCount = 0;
+  for (const [x, z] of checkPts) {
+    if (query.onCycleway(x, z, 0.15) || query.onPlatform(x, z)) return false;
+    if (query.onDrivableRoad(x, z, 0)) onRoadCount++;
+  }
+  // Every wheel and body corner must stay on the exact same elevation (either all on road or all on bay paving).
+  if (onRoadCount !== 0 && onRoadCount !== checkPts.length) return false;
+  // Also reject wheels within 0.15 m of the kerb step so no tyre hangs over or sinks into the kerb drop.
+  if (onRoadCount === 0) {
+    for (const [wx, wz] of carWheelPoints(cx, cz, yaw, lengthM, widthM, CITY_UNIT)) {
+      if (query.onDrivableRoad(wx, wz, 0.16)) return false;
+    }
+  }
+  return true;
 }
 
 /** True if any part of the car body (expanded by `marginM`) sits on a bridge deck. */

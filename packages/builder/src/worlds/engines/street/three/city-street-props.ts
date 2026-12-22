@@ -50,19 +50,20 @@ export function nearAnyStreetCar(cars: readonly StreetCarPlacement[], px: number
   return false;
 }
 
-/** True when a street post or bollard at (x, z) stands too close (< 0.85 m) to a Detailed Amsterdam parked car. */
+/** True when a street post or bollard at (x, z) stands too close (< 2.10 m) to a Detailed Amsterdam parked car,
+ *  so kerb bollard rows stop cleanly wherever a parking bay opens to the road. */
 export function postHitsAmsterdamCar(sink: BackdropSink, map: CityMap, x: number, z: number): boolean {
   if (!streetDataEnabled(map.city)) return false;
-  if (nearAnyStreetCar(sink.cars, x, z, 0.85)) return true;
+  if (nearAnyStreetCar(sink.cars, x, z, 2.10)) return true;
   const [l, , n] = map.bounds;
   const col = Math.floor((x - l) / DETAIL_TILE), row = Math.floor((z - n) / DETAIL_TILE);
   for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
     const rawCars = streetTile(map.city, col + dc, row + dr)?.cars;
     if (!rawCars) continue;
     for (const c of rawCars) {
-      if (Math.abs(c.at[0] - x) > 3.2 || Math.abs(c.at[1] - z) > 3.2) continue;
+      if (Math.abs(c.at[0] - x) > 4.2 || Math.abs(c.at[1] - z) > 4.2) continue;
       const { id } = resolveStreetCar(c.kind, c.at[0], c.at[1]);
-      if (carBodyClearanceM(c.at[0], c.at[1], c.yaw, id, x, z, CITY_UNIT) < 0.85) return true;
+      if (carBodyClearanceM(c.at[0], c.at[1], c.yaw, id, x, z, CITY_UNIT) < 2.10) return true;
     }
   }
   return false;
@@ -164,7 +165,7 @@ export function drawAmsterdamStreetItems(
   for (const boat of boats) {
     emitAmsterdamStreetProp(sink, boat.kind, boat.at[0], waterY, boat.at[1], boat.yaw, {
       bob: true,
-      lit: true,
+      lit: false,
     });
   }
 

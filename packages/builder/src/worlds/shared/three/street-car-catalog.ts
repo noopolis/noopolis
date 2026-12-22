@@ -1,6 +1,6 @@
-// Shared 10-vehicle European street catalog reusable across every city (parked now, driving later).
-// Every model ships 3 LODs (near <= 400 KB & <= 21k tris, mid <= 3.8k, far <= 650) with standardized PBR
-// material names, zero brand signs, blank yellow EU plates, and welded weighted normals.
+// Shared 8-vehicle European street catalog reusable across every city (parked now, driving later).
+// Every model ships 3 LODs (near <= 400 KB & <= 21k tris, mid <= 3.8k, far <= 650) with named PBR
+// material slots, zero brand signs, blank yellow EU plates, and welded weighted normals.
 
 export const STREET_CAR_IDS = [
   "hatch-compact-a",
@@ -10,9 +10,7 @@ export const STREET_CAR_IDS = [
   "estate-compact",
   "suv-compact-a",
   "suv-compact-b",
-  "saloon-ev",
   "van-delivery-a",
-  "van-compact",
 ] as const;
 
 export type StreetCarId = (typeof STREET_CAR_IDS)[number];
@@ -33,18 +31,16 @@ export const STREET_CAR_SPECS: Readonly<Record<StreetCarId, StreetCarSpec>> = {
   "estate-compact": { id: "estate-compact", category: "estate", lengthM: 4.58, widthM: 1.78, heightM: 1.44 },
   "suv-compact-a": { id: "suv-compact-a", category: "suv", lengthM: 4.48, widthM: 1.85, heightM: 1.64 },
   "suv-compact-b": { id: "suv-compact-b", category: "suv", lengthM: 4.62, widthM: 1.88, heightM: 1.64 },
-  "saloon-ev": { id: "saloon-ev", category: "saloon", lengthM: 4.76, widthM: 1.85, heightM: 1.46 },
   "van-delivery-a": { id: "van-delivery-a", category: "van", lengthM: 5.20, widthM: 1.98, heightM: 2.36 },
-  "van-compact": { id: "van-compact", category: "van", lengthM: 4.96, widthM: 1.98, heightM: 2.25 },
 };
 
-// Realistic canal-street car mix: more hatchbacks, estates and small SUVs, some saloons, few vans.
+// Realistic canal-street car mix: more hatchbacks, estates and small SUVs, few vans.
 const CANAL_CAR_MIX: readonly StreetCarId[] = [
   "hatch-compact-a", "estate-mid", "suv-compact-a", "hatch-compact-b",
-  "estate-compact", "saloon-ev", "suv-compact-b", "hatch-compact-a",
-  "estate-mid", "hatch-city", "hatch-compact-b", "suv-compact-a",
-  "estate-compact", "saloon-ev", "suv-compact-b", "hatch-compact-a",
-  "estate-mid", "hatch-compact-b", "hatch-city", "van-compact",
+  "estate-compact", "suv-compact-b", "hatch-compact-a", "estate-mid",
+  "hatch-city", "hatch-compact-b", "suv-compact-a", "estate-compact",
+  "suv-compact-b", "hatch-compact-a", "estate-mid", "hatch-compact-b",
+  "hatch-city", "estate-compact", "suv-compact-a", "van-delivery-a",
 ];
 
 // Muted real European street paints: greys, black, white, dark blue, and subtle rare burgundy.
@@ -103,7 +99,7 @@ export function carBodyClearanceM(
 const SAME_TYPE_RADIUS_M = 40;
 const SAME_PAINT_RADIUS_M = 16;
 
-// Direct 1-to-1 mapping from baked StreetAssetKind vehicle slots to shared 10-car fleet IDs.
+// Direct mapping from baked StreetAssetKind vehicle slots to the shared 8-car fleet IDs.
 // Preserves global cross-tile >= 40 m type spacing computed during city baking.
 export const KIND_TO_CAR_ID: Readonly<Record<string, StreetCarId>> = {
   "car-hatch-a": "hatch-compact-a",
@@ -113,9 +109,7 @@ export const KIND_TO_CAR_ID: Readonly<Record<string, StreetCarId>> = {
   "car-saloon-b": "estate-compact",
   "car-suv-a": "suv-compact-a",
   "car-saloon-d": "suv-compact-b",
-  "car-saloon-c": "saloon-ev",
   "van-delivery-a": "van-delivery-a",
-  "van-compact-a": "van-compact",
 };
 
 /** Deterministic mapping from baked street vehicle kind & position to a shared European car with >=40 m type spread. */
@@ -160,7 +154,7 @@ export function resolveStreetCar(
     return pool[start % pool.length]!;
   };
   const id = kind.startsWith("van-")
-    ? pickFrom(["van-compact", "van-delivery-a", "estate-mid", "suv-compact-a"], hash)
+    ? pickFrom(["van-delivery-a", "estate-mid", "suv-compact-a"], hash)
     : pickFrom(CANAL_CAR_MIX, hash);
   return { id, paintHex: pickPaint(id.startsWith("van-") ? STREET_VAN_PAINTS : STREET_CAR_PAINTS, hash2) };
 }

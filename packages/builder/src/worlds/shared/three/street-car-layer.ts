@@ -189,7 +189,7 @@ export class StreetCarLayer {
     if (name.includes("car_tyre")) return this.cachedStatic("tyre", () =>
       this.patchAxisEye(new MeshStandardMaterial({ color: 0x151618, roughness: 0.90, metalness: 0.02 })));
     if (name.includes("car_rim")) return this.cachedStatic("rim", () => {
-      const m = this.patchAxisEye(new MeshStandardMaterial({ color: 0xc8cdd4, roughness: 0.28, metalness: 0.80, envMap: env, envMapIntensity: 0.85 }));
+      const m = this.patchAxisEye(new MeshStandardMaterial({ color: 0x9ea5ae, roughness: 0.30, metalness: 0.82, envMap: env, envMapIntensity: 0.88 }));
       this.envMats.push(m);
       return m;
     });
@@ -199,12 +199,17 @@ export class StreetCarLayer {
       return m;
     });
     if (name.includes("car_headlight")) {
-      const key = `head:${lampsOn ? 1 : 0}`;
+      const key = `head:${lampsOn ? 1 : 0}:${tierTag}`;
       return this.cachedStatic(key, () => {
-        const m = this.patchAxisEye(new MeshStandardMaterial({
-          color: 0xeff3f8, roughness: 0.12, metalness: 0.18,
-          emissive: new Color(0xfff4d6), emissiveIntensity: 0, envMap: env, envMapIntensity: 0.95,
-        }));
+        const m = lowTier
+          ? this.patchAxisEye(new MeshStandardMaterial({
+            color: 0x7c8692, roughness: 0.12, metalness: 0.56,
+            emissive: new Color(0xfff4d6), emissiveIntensity: 0, envMap: env, envMapIntensity: 1.05,
+          }))
+          : this.patchAxisEye(new MeshPhysicalMaterial({
+            color: 0x7c8692, roughness: 0.10, metalness: 0.58, clearcoat: 1.0, clearcoatRoughness: 0.04,
+            emissive: new Color(0xfff4d6), emissiveIntensity: 0, envMap: env, envMapIntensity: 1.15,
+          }));
         if (lampsOn) this.headlightMats.push(m);
         return m;
       });
