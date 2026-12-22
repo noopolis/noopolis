@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { describe, it } from "vitest";
-import { hasLandmarkFile } from "../../../shared/three/landmark-files-node.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { BackdropSink } from "./city-backdrop-sink.ts";
 import {
@@ -38,7 +38,7 @@ describe("Paris Bir-Hakeim station architecture", () => {
     const nearDraws = stationPlaceGlbDraws(map, { center: [frame.cx, frame.platY, frame.cz], w: 1280 });
     assert.equal(nearDraws.length, 1);
     assert.equal(nearDraws[0]!.id, "paris-bir-hakeim-near");
-    assert.equal(hasLandmarkFile("paris-bir-hakeim-near"), true);
+    assert.equal(existsSync(new URL("../../../shared/three/landmarks/paris-bir-hakeim-near.glb", import.meta.url)), true);
     const farDraws = stationPlaceGlbDraws(map, { center: [frame.cx + 500, frame.platY, frame.cz + 500], w: 1280 });
     assert.equal(farDraws.length, 0);
 
