@@ -4,7 +4,8 @@
 // (person-rig-targets.ts, person-glb-rig.ts), so it stands, walks, sits, sleeps and applauds where the look would.
 // Until a character has loaded and its programs have linked, and wherever it never loads (no WebGL, the offline
 // file), the look draws as before. The face blinks with the look's blink clock, breathes and opens its jaw to speak
-// through the contract's ARKit shapes. Each frame lights the characters by the scene's sun and sky.
+// through the contract's ARKit shapes. Each frame lights the characters by a sky and a sun set from the scene's, or, in
+// the looks drawn offscreen first, outdoors by the city's own light (person-glb-light.ts).
 import {
   CircleGeometry, Color, DirectionalLight, GLSL3, Group, HemisphereLight, Mesh, RawShaderMaterial, Scene,
   type Material, type Object3D, type Texture,
@@ -13,12 +14,14 @@ import { cinematicLighting } from "../../core/index.ts";
 import { rigTargets, type PersonCharacterDraw } from "../layout/index.ts";
 import { customLookKey } from "@noopolis/model";
 import { applyCustomLook } from "./person-custom.ts";
+import { fitClothes, type FittedClothes } from "./person-glb-fitted.ts";
 import { parsePersonGlb, type PersonCharacter } from "./person-glb.ts";
+import { cityLit, lightCharacter, type CityUniforms } from "./person-glb-light.ts";
 import { personRig, poseRig, type PersonRig } from "./person-glb-rig.ts";
 import type { BodyInstance, SceneLighting } from "./scene-frame.ts";
 
-interface Loaded { character: PersonCharacter; clone: (scene: Object3D) => Object3D }
-interface Worn { character: string; key: string; holder: Group; rig: PersonRig; morphs: Morphs; used: number; owned: Material[] }
+interface Loaded { character: PersonCharacter; clothes: FittedClothes; clone: (scene: Object3D) => Object3D }
+interface Worn { character: string; key: string; holder: Group; rig: PersonRig; morphs: Morphs; outdoors: boolean; used: number; owned: Material[] }
 interface Draw { item: BodyInstance; draw: PersonCharacterDraw }
 type Morphs = { mesh: Mesh; shapes: Partial<Record<Shape, number>> }[];
 const shapes = ["eyeBlinkLeft", "eyeBlinkRight", "jawOpen", "mouthClose", "noseSneerLeft", "noseSneerRight"] as const;
@@ -71,13 +74,25 @@ export class PersonLayer {
   private disposed = false;
 
   private readonly source: CharacterSource;
+  // What the materials compile with in the look drawn now: the city's light, or three.js's own when unset.
+  private lit: Material["onBeforeCompile"] | undefined;
+  private readonly cityLit: Material["onBeforeCompile"] | undefined;
 
-  constructor(source: CharacterSource) {
+  /** `city`: the uniforms the scene's surfaces are lit by; without them the layer's own lights do everywhere. */
+  constructor(source: CharacterSource, city?: CityUniforms) {
     this.source = source;
+    this.cityLit = city && cityLit(city);
     this.contactGeo.rotateX(-Math.PI / 2);
   }
 
-  begin(): void {
+  /** Starts a frame. `offscreen`: its look lays the scene on the canvas from a target of its own. */
+  begin(offscreen = false): void {
+    const lit = offscreen ? this.cityLit : undefined;
+    if (lit !== this.lit) {
+      this.lit = lit;
+      for (const loaded of this.loaded.values()) if (loaded) lightCharacter(loaded.character.scene, lit);
+      for (const worn of this.worn.values()) lightCharacter(worn.holder, lit);
+    }
     this.frame++;
     this.draws.clear();
     this.posed.length = 0;
@@ -120,6 +135,12 @@ export class PersonLayer {
       const worn = this.wear(id, draw);
       if (!worn) continue;
       worn.used = this.frame;
+      // As the look's own light decides (scene-vertex.ts): 1 a window's lamp, 4 a room.
+      const outdoors = !((item.roomLight ?? 0) & 5);
+      if (worn.outdoors !== outdoors) {
+        worn.outdoors = outdoors;
+        worn.holder.traverse((node) => { node.receiveShadow = outdoors; });
+      }
       const size = item.scale, scale = size * draw.legs / worn.rig.legLength;
       worn.holder.position.set(item.at[0] ?? 0, item.at[1] ?? 0, item.at[2] ?? 0);
       worn.holder.rotation.set(0, Math.atan2(item.turn[0] ?? 1, item.turn[1] ?? 0), 0);
@@ -169,7 +190,7 @@ export class PersonLayer {
   /** Lets go of every character and the GPU resources they hold. */
   dispose(): void {
     this.disposed = true;
-    for (const loaded of this.loaded.values()) if (loaded) release(loaded.character.scene);
+    for (const loaded of this.loaded.values()) if (loaded) { release(loaded.character.scene); loaded.clothes.dispose(); }
     this.loaded.clear();
     for (const [id, worn] of this.worn) this.forget(id, worn);
     this.draws.clear();
@@ -189,9 +210,11 @@ export class PersonLayer {
       character.scene.traverse((node) => { if (node instanceof Mesh) node.frustumCulled = false; });
       // A character whose joints the rig cannot find keeps its people in their own look.
       personRig(character.scene);
+      const clothes = await fitClothes(character, clone);
+      lightCharacter(character.scene, this.lit);
       await this.source.prepare(character.scene, new Scene().add(new HemisphereLight(), new DirectionalLight()));
-      if (this.disposed) return release(character.scene);
-      this.loaded.set(id, { character, clone });
+      if (this.disposed) { release(character.scene); clothes.dispose(); return; }
+      this.loaded.set(id, { character, clothes, clone });
     } catch (error) {
       console.error("Character " + id + " did not load; its people keep their own look.", error);
     }
@@ -213,6 +236,8 @@ export class PersonLayer {
     if (had) this.forget(id, had);
     const scene = loaded.clone(loaded.character.scene), holder = new Group();
     const owned = custom && draw.custom ? applyCustomLook(scene, custom, draw.custom) : [];
+    loaded.clothes.dress(scene);
+    lightCharacter(scene, this.lit);
     holder.add(scene);
     const morphs: Morphs = [];
     scene.traverse((node) => {
@@ -221,7 +246,7 @@ export class PersonLayer {
       for (const shape of shapes) if (node.morphTargetDictionary[shape] !== undefined) found[shape] = node.morphTargetDictionary[shape];
       morphs.push({ mesh: node, shapes: found });
     });
-    const worn = { character, key, holder, rig: personRig(scene), morphs, used: this.frame, owned };
+    const worn = { character, key, holder, rig: personRig(scene), morphs, outdoors: false, used: this.frame, owned };
     this.worn.set(id, worn);
     return worn;
   }
