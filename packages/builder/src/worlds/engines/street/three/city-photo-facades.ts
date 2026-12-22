@@ -141,6 +141,8 @@ function emitPhotoFront(sink: PhotoSink, relief: PhotoSink, building: MapBuildin
 // The outermost brick of a photo that fills a strip beside it, how far the strip goes on behind what stands beside it,
 // and how far it lies behind the photo, so no crack opens between them. In metres.
 const STRIP_PIECE = 0.3, STRIP_LAP = 0.04, STRIP_BACK = 0.004;
+// The last of a photo is left out of the mirrored brick: a light rim there would come back as a line in every piece.
+const STRIP_RIM = 0.05;
 
 /** The ring edges that go on in the plane of a photo edge without a photo of their own (at most 1.6 m), from its `end`, and
  *  whether the front ends there rather than at its next photo. */
@@ -165,7 +167,7 @@ function stripsBeside(ring: readonly Point2[], edge: PhotoFacadeEdge, end: "left
 function photoColumns(edge: PhotoFacadeEdge, end: "left" | "right", photoM: number, photo: readonly [number, number]): { beyondM: number; column: (m: number) => number } {
   const perM = (edge.uv[2] - edge.uv[0]) / photoM, beyondM = Math.max(0, end === "left" ? edge.uv[0] - photo[0] : photo[1] - edge.uv[2]) / perM;
   return { beyondM, column: (m) => {
-    const back = Math.max(0, m - beyondM) % (2 * STRIP_PIECE), d = m <= beyondM ? m : beyondM - Math.min(back, 2 * STRIP_PIECE - back);
+    const back = Math.max(0, m - beyondM) % (2 * STRIP_PIECE), d = m <= beyondM ? m : beyondM - STRIP_RIM - Math.min(back, 2 * STRIP_PIECE - back);
     return end === "left" ? edge.uv[0] - perM * d : edge.uv[2] + perM * d;
   } };
 }
