@@ -102,9 +102,11 @@ vec3 quayWater(vec3 water,vec2 p,vec2 waves,float px,float shadowVis){
   }
   // Diffuse skylight penetrates turbid water even behind the trees. Only
   // the direct contribution follows the cast shadow, never the reflection.
+  float dutchAir=dutchBrick?smoothstep(.35,.75,eye.y):0.;
   vec3 scatter=mix(sunShadeWith(albedo,0.,1.),water,.38);
-  vec3 body=scatter*vec3(.93,.68,.59)*(1.+.14*crossWave);
-  vec3 result=mix(body,reflection,clamp(fresnel,0.,.86));
+  vec3 body=scatter*mix(vec3(.93,.68,.59),vec3(.86,.76,.90),dutchAir)*(1.+.14*crossWave);
+  float reflMix=clamp(mix(fresnel,max(fresnel,.24),dutchAir),0.,.86);
+  vec3 result=mix(body,reflection,reflMix);
   if(sunDir.y>.005&&sunGrade.x>.005){
     float gloss=max(dot(normal,normalize(eye+sunDir)),0.);
     result+=sunColor*shadowVis*sunGrade.x*(.12*pow(gloss,38.)+.8*pow(gloss,280.));
