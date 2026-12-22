@@ -1,7 +1,7 @@
 // Where the spectators of the Amphitheatre sit and which way each comes in. The places come from the same rows the bowl
 // is drawn with (pompeii-amphitheatre-plan.ts), so a seated body has stone under it and a tread under its feet, and no
 // one sits in an aisle, a gate or the mouth of a passage.
-// Attested (Mau 1899 ch. XXIX pp. 212 to 218): 35 rows in three ranges, the lowest set apart for officials; the lower two
+// Attested (Mau 1899 ch. XXX pp. 212 to 218): 35 rows in three ranges, the lowest set apart for officials; the lower two
 // ranges are reached through the vaulted corridor (crypta) from the north and south entrances, the highest from the
 // outside stairs, the terrace and the doors under the boxes. Inferred: how many came, who sat where above the first
 // range, women in the topmost rows (the rule of Augustus for Rome). One drawn figure stands for about ten people.
@@ -35,7 +35,7 @@ const FILLED: Readonly<Record<TierId, number>> = { ima: 0.36, media: 0.22, summa
 /** Dress and body by rank: officials and citizens below, working men above them, the women in the topmost rows. */
 const WEARS: Readonly<Record<string, readonly [Outfits, Body]>> = {
   rank: [["toga"], "man"], freeborn: [["tunica-citizen"], "man"],
-  media: [["tunica-citizen", "toga", "tunica-opifex", "worker-cloak", "tunica-puer"], "man"],
+  media: [["tunica-citizen", "toga", "tunica-opifex", "worker-cloak"], "man"],
   summa: [["tunica-poor", "tunica-opifex", "tunica-servus", "worker-cloak", "tunica-citizen", "miles-sagum"], "man"],
   women: [["tunica-femina", "stola-palla"], "woman"],
 };

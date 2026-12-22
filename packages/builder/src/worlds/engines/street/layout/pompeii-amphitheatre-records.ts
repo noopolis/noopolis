@@ -1,8 +1,8 @@
 // One record per thing the Amphitheatre's crowd rests on that the viewer must not take for certain, in the same form as
-// the theatre's (pompeii-theatre-records.ts). MAU = August Mau, Pompeii: Its Life and Art (1899 text), ch. XXIX, public domain.
+// the theatre's (pompeii-theatre-records.ts). MAU = August Mau, Pompeii: Its Life and Art (1899 text), ch. XXX, public domain.
 import type { TheatreRecord } from "./pompeii-theatre-records.ts";
 
-const MAU = "Mau 1899 ch. XXIX";
+const MAU = "Mau 1899 ch. XXX";
 
 export const AMPHITHEATRE_RECORDS: readonly TheatreRecord[] = [
   {

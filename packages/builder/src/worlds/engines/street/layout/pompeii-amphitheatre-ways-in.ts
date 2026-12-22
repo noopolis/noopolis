@@ -9,6 +9,7 @@ import {
 } from "./pompeii-amphitheatre-plan.ts";
 import { MOUTH_ROWS, wrapAngle, type AmphitheatreSeat } from "./pompeii-amphitheatre-seats.ts";
 import { hash01, leg, wayOf, type Leg, type Way } from "./pompeii-venue-crowd.ts";
+import { streetLevel } from "./pompeii-street-level.ts";
 import type { Point3 } from "./street-path-types.ts";
 
 type UV = readonly [number, number];
@@ -63,15 +64,18 @@ function alongRow(f: AmphitheatreFrame, tier: CaveaTierSpec, row: number, a0: nu
   return [...arc(f, back, a0, a0 + clear, y), ...arc(f, s.radialM, a0 + clear, s.theta, y)];
 }
 
-/** Points along a street or tunnel line every two metres, on the ground there, `side` metres off its middle. */
-export function onGround(f: AmphitheatreFrame, line: readonly UV[], side: number): Point3[] {
+const streetOf = (map: CityMap) => (x: number, z: number): number => streetLevel(map, x, z);
+/** The pavement of the two entrances and of the sand between them, which is drawn with the building. */
+const paved = (u: number, v: number): boolean => (u > -73.2 && u < 56 && Math.abs(v) < 20) || (u > 44 && u < 56 && v >= 20 && v < 37.84);
+/** Points along a street or tunnel line, on what is drawn there, `side` metres off its middle. `street` is the ground outside. */
+export function onGround(f: AmphitheatreFrame, line: readonly UV[], side: number, street?: (x: number, z: number) => number): Point3[] {
   const out: Point3[] = [];
   for (let i = 0; i + 1 < line.length; i++) {
-    const [u0, v0] = line[i]!, [u1, v1] = line[i + 1]!, len = Math.hypot(u1 - u0, v1 - v0), n = Math.max(1, Math.ceil(len / 2));
+    const [u0, v0] = line[i]!, [u1, v1] = line[i + 1]!, len = Math.hypot(u1 - u0, v1 - v0), n = Math.max(1, Math.ceil(len / 0.9));
     for (let k = i ? 1 : 0; k <= n; k++) {
       const u = u0 + ((u1 - u0) * k) / n - ((v1 - v0) / len) * side, v = v0 + ((v1 - v0) * k) / n + ((u1 - u0) / len) * side;
       const [x, z] = f.at(u, v);
-      out.push([x, f.tunnelFloorY(u, v) + 0.004, z]);
+      out.push([x, (!street || paved(u, v) ? f.tunnelFloorY(u, v) : street(x, z)) + 0.004, z]);
     }
   }
   return out;
@@ -88,9 +92,9 @@ function mouthFor(bay: number): number {
 /** The southern half of the corridor is cut off from the northern one, so it fills from the south entrance (Mau p.216). */
 export const entranceOf = (mouth: number): "north" | "south" => (mouth > 15 && mouth < 45 ? "north" : "south");
 
-function lowerWay(f: AmphitheatreFrame, s: AmphitheatreSeat): Way {
+function lowerWay(map: CityMap, f: AmphitheatreFrame, s: AmphitheatreSeat): Way {
   const side = (hash01(s.id + ".side") - 0.5) * 1.6, mouth = mouthFor(s.from), entrance = entranceOf(mouth), doorU = CRYPTA_DOOR[entrance];
-  const west = mouth < 30 ? 1 : -1, outside = onGround(f, entrance === "north" ? NORTH_LINE : SOUTH_LINE, side), last = outside.pop()!;
+  const west = mouth < 30 ? 1 : -1, outside = onGround(f, entrance === "north" ? NORTH_LINE : SOUTH_LINE, side, streetOf(map)), last = outside.pop()!;
   const [dx, dz] = f.at(doorU, west * (CRYPTA_DOOR.wallV - 0.1));
   const legs: Leg[] = [leg([...outside, last, [dx, last[1], dz]])];
   const media = tierOf("media"), ima = tierOf("ima"), mouthA = midOf(mouth), walkY = f.arenaY + mToU(3.88);
@@ -135,7 +139,7 @@ const landingAngle = (l: (typeof AMPHITHEATRE_LANDINGS)[number]): number => {
   return Math.atan2(v / (P.arenaMinorM / 2 + 34), u / (P.arenaMajorM / 2 + 34));
 };
 
-function upperWay(f: AmphitheatreFrame, s: AmphitheatreSeat): Way {
+function upperWay(map: CityMap, f: AmphitheatreFrame, s: AmphitheatreSeat): Way {
   const door = midOf(s.from), side = (hash01(s.id + ".side") - 0.5) * 0.5, terraceY = f.extY + mToU(P.lowerWallHeightM);
   const landing = AMPHITHEATRE_LANDINGS.reduce((best, l) => (Math.abs(wrapAngle(landingAngle(l) - door)) < Math.abs(wrapAngle(landingAngle(best) - door)) ? l : best));
   const joins = (t: UV): boolean => [landing.aUV, landing.bUV].some((e) => Math.hypot(e[0] - t[0], e[1] - t[1]) < 0.1);
@@ -143,7 +147,7 @@ function upperWay(f: AmphitheatreFrame, s: AmphitheatreSeat): Way {
   const { len, tu, tv, nu, nv } = stairAxes(flight.footUV, flight.topUV);
   const onStair = (d: number, off: number, y: number): Point3 => { const [x, z] = f.at(flight.footUV[0] + tu * d + nu * off, flight.footUV[1] + tv * d + nv * off); return [x, y, z]; };
   const street = STAIR_STREETS[flight.id]!, foot: UV = [flight.footUV[0] - tu * 0.3 + nu * STAIR_LINE, flight.footUV[1] - tv * 0.3 + nv * STAIR_LINE];
-  const pts = onGround(f, [...street, foot], 0), y0 = f.groundY(flight.footUV[0], flight.footUV[1]) + mToU(0.06);
+  const pts = onGround(f, [...street, foot], 0, streetOf(map)), y0 = f.groundY(flight.footUV[0], flight.footUV[1]) + mToU(0.06);
   for (let k = 0; k < STAIR_TREADS; k++) {
     const y = y0 + ((terraceY - y0) * (k + 1)) / STAIR_TREADS;
     pts.push(onStair((k / STAIR_TREADS) * len + 0.03, STAIR_LINE + side, y), onStair(((k + 1) / STAIR_TREADS) * len - 0.03, STAIR_LINE + side, y));
@@ -163,5 +167,5 @@ function upperWay(f: AmphitheatreFrame, s: AmphitheatreSeat): Way {
 /** The whole way from the street to a seat. */
 export function wayToSeat(map: CityMap, b: MapBuilding, s: AmphitheatreSeat): Way {
   const f = amphitheatreFrame(map, b);
-  return s.tier === "summa" ? upperWay(f, s) : lowerWay(f, s);
+  return s.tier === "summa" ? upperWay(map, f, s) : lowerWay(map, f, s);
 }

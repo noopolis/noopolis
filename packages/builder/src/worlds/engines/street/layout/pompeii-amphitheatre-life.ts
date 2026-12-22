@@ -1,5 +1,5 @@
 // The Amphitheatre's people by the clock: spectators walking in, seated and walking out, the gladiators' procession, and
-// pairs fighting while the games run. Attested (Mau 1899 ch. XXIX pp. 212 to 226): the procession across the sand from
+// pairs fighting while the games run. Attested (Mau 1899 ch. XXX pp. 212 to 226): the procession across the sand from
 // one entrance to the other, then fights in pairs; an umpire with a staff and hornblowers, from a painting of a fight;
 // the two armatures drawn here. Inferred: hours, how many pairs at once, how long a fight takes and every place on the sand.
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
