@@ -33,7 +33,6 @@ export interface PhotoFacadesManifest {
   readonly atlases: readonly PhotoFacadeAtlasEntry[];
   readonly edges: readonly PhotoFacadeEdge[];
   readonly colors: Readonly<Record<string, readonly [number, number, number]>>;
-  readonly fallbacks?: Readonly<Record<string, readonly [number, number, number, number, number, number]>>;
 }
 
 export interface PhotoFacadeChunk {

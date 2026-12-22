@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { PNG } from "pngjs";
 import { RECESS_FLAG } from "../src/worlds/engines/street/three/city-photo-recess.ts";
-import { medianOf } from "./city-facades-analyze.ts";
+import { analyzePlotSlice, medianOf } from "./city-facades-analyze.ts";
 import { neutralizePaleTrim, scrubSkyKeyPixels, validateRestoredTexture } from "./city-facades-quality.ts";
 import type { RectifiedFacade } from "./city-facades-rectify.ts";
 import type { UnifiedFrontTarget } from "./city-facades-unify.ts";
@@ -97,8 +97,9 @@ function detectCleanOpenings(
     if (wM < 0.45 || wM > Math.min(3.4, widthM * 0.55) || hM < 0.55 || hM > 4.2 || fill < 0.46) continue;
 
     const x0M = bx0 / pxPerM, x1M = (bx1 + 1) / pxPerM;
-    const y0M = maxHM * (1 - (by1 + 1) / h), y1M = maxHM * (1 - by0 / h);
-    if (y0M < 0.15) continue;
+    let y0M = maxHM * (1 - (by1 + 1) / h);
+    const y1M = maxHM * (1 - by0 / h);
+    if (y0M < 0.05) continue;
 
     // Detect true arched top: both upper corners non-dark while upper middle is dark!
     const cw = Math.max(1, Math.floor((x1 - x0 + 1) * 0.20)), ch = Math.max(1, Math.floor((y1 - y0 + 1) * 0.18));
@@ -110,8 +111,12 @@ function detectCleanOpenings(
     }
     const isArched = cTot > 0 && mTot > 0 && (cDark / cTot) < 0.25 && (mDark / mTot) > 0.65;
     const isDoor = y0M < 1.10 && hM > 1.65 && (wM < 1.65 || isArched);
+    // Ground-level doors sit directly on quay height (WALK_Y - GROUND_Y = 0.072 m); raised doors (>= 0.35 m) get a stoop.
+    if (isDoor && y0M < 0.35) y0M = 0.072;
     // Keep ground-floor basement/railing clutter below y=1.35m flush unless it is a clear full-height doorway.
     // Also keep arched openings flush (Mode 3 arch glass handles them cleanly without rectangular alpha seams!)
+    // Cap glowing window spans to <= 2.2 m so no single lit window crosses several bays at night.
+    if (!isDoor && wM > 2.2) continue;
     const recessThis = allowRecess && !isArched && (isDoor || y0M >= 1.35);
     const barsX = wM > 1.35 ? 3 : 2;
     const barsY = hM > 2.2 ? 3 : hM > 1.25 ? 2 : 1;
@@ -144,9 +149,27 @@ export function loadRestoredPilotFacade(
   if (!existsSync(pngPath)) return null;
 
   const png = PNG.sync.read(readFileSync(pngPath));
-  const w = png.width, h = png.height;
+  const h = png.height;
   const maxHM = meta.maxHM;
-  const rgba = new Uint8Array(png.data);
+  const targetW = Math.max(32, Math.round(target.widthM * (h / maxHM)));
+  let w = png.width;
+  let rgba = new Uint8Array(png.data);
+  // Resample horizontally to exact cadastre aspect ratio whenever width differs by > 1.5% (guarantees <= 3% width error).
+  if (Math.abs(w - targetW) / Math.max(1, targetW) > 0.015) {
+    const resampled = new Uint8Array(targetW * h * 4);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < targetW; x++) {
+        const fx = ((x + 0.5) * w) / targetW - 0.5;
+        const x0 = Math.max(0, Math.min(w - 1, Math.floor(fx)));
+        const x1 = Math.max(0, Math.min(w - 1, x0 + 1));
+        const t = Math.max(0, Math.min(1, fx - x0));
+        const o0 = (y * w + x0) * 4, o1 = (y * w + x1) * 4, d = (y * targetW + x) * 4;
+        for (let c = 0; c < 4; c++) resampled[d + c] = Math.round(rgba[o0 + c]! * (1 - t) + rgba[o1 + c]! * t);
+      }
+    }
+    w = targetW;
+    rgba = resampled;
+  }
 
   // Clean sky-key bleed & neutralize green/yellow cast on pale trim/stone before hard validation!
   scrubSkyKeyPixels(rgba, w, h);
@@ -181,12 +204,33 @@ export function loadRestoredPilotFacade(
     }
   }
   const wallRgb: readonly [number, number, number] = [Math.round(medianOf(rV, 108)), Math.round(medianOf(gV, 88)), Math.round(medianOf(bV, 70))];
-  const trimRgb: readonly [number, number, number] = [Math.round(medianOf(tR, 230)), Math.round(medianOf(tG, 224)), Math.round(medianOf(tB, 208))];
+  const trRaw = Math.round(medianOf(tR, 226)), tgRaw = Math.round(medianOf(tG, 224));
+  const tbRaw = Math.max(trRaw - 12, Math.min(trRaw + 4, Math.round(medianOf(tB, 218))));
+  const trimRgb: readonly [number, number, number] = [trRaw, tgRaw, tbRaw];
 
   // Stepped bay-window buildings already have true 3D bay-window polygons in BAG; apply 10 cm wall recesses cleanly on flat fronts!
   const frontMembers = target.members.filter((m) => !m.isJog);
   const allowRecess = frontMembers.length === 1;
   const wins = detectCleanOpenings(rgba, gableCol, w, h, maxHM, target.widthM, wallRgb, allowRecess);
+  // Merge any bright/curtained windows missed by the dark-glass recess detector as flush Mode 3 windows for night glow.
+  const rgbF = new Float32Array(w * h * 3);
+  const skyMask = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    const o = i * 4, m = i * 3;
+    rgbF[m] = rgba[o]!; rgbF[m + 1] = rgba[o + 1]!; rgbF[m + 2] = rgba[o + 2]!;
+    if (rgba[o + 3]! < 128) skyMask[i] = 1;
+  }
+  const extra = analyzePlotSlice(rgbF, gableCol, skyMask, w, h, maxHM, h / maxHM, 0, w).windows;
+  for (const [ex0, ex1, ey0, ey1, ef] of extra) {
+    if ((ef & 1) !== 0 || ey1 < 1.45 || ex1 - ex0 > 2.2) continue;
+    const overlap = wins.some(([wx0, wx1, wy0, wy1]) => {
+      const ix = Math.max(0, Math.min(ex1, wx1) - Math.max(ex0, wx0));
+      const iy = Math.max(0, Math.min(ey1, wy1) - Math.max(ey0, wy0));
+      const minA = Math.min((ex1 - ex0) * (ey1 - ey0), (wx1 - wx0) * (wy1 - wy0));
+      return minA > 0 && (ix * iy) / minA > 0.25;
+    });
+    if (!overlap) wins.push([ex0, ex1, ey0, ey1, ef & ~RECESS_FLAG]);
+  }
 
   const gableTopM: number[] = [];
   for (let i = 0; i < 9; i++) {

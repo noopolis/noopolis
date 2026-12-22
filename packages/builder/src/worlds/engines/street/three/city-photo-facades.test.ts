@@ -5,9 +5,10 @@ import { BackdropIndex } from "./city-backdrop-index.ts";
 import { photoFacadeLevels, photoFacadeSpec, setPhotoFacadesManifest } from "./city-photo-facades.ts";
 import { hasRecessedOpenings, RECESS_FLAG } from "./city-photo-recess.ts";
 import {
-  photoFacadeFloats, photoFacadeFragmentShader, photoFacadeVertexShader,
+  photoFacadeFloats, photoFacadeFragmentShader, PhotoFacadeSurfaces, photoFacadeVertexShader,
   type PhotoFacadesManifest,
 } from "../../../shared/three/index.ts";
+import { DataTexture, RGBAFormat, UnsignedByteType } from "three";
 
 describe("city-photo-facades", () => {
   afterEach(() => {
@@ -161,5 +162,53 @@ describe("city-photo-facades", () => {
     assert.ok(photoFacadeFragmentShader.includes("sunShade("));
     assert.ok(photoFacadeFragmentShader.includes("lampLight("));
     assert.ok(photoFacadeFragmentShader.includes("detailAlb"));
+  });
+
+  it("emits flush Mode 3 glass for non-recessed windows alongside recessed openings on the same front", () => {
+    const map = cityMap("amsterdam");
+    const target = map.buildings[9686]!;
+    setPhotoFacadesManifest("amsterdam", {
+      version: 1,
+      city: "amsterdam",
+      attribution: "Facades: Panorama, Gemeente Amsterdam (open data)",
+      atlases: [{ id: "pilot_cam1", box: [-200, -100, -250, -150], file: "pilot_cam1.webp", phoneFile: "pilot_cam1_sm.webp", width: 2048, height: 2048 }],
+      edges: [{
+        b: 9686, e: 1, z: "pilot_cam1", uv: [0.01, 0.2, 0.35, 0.95], h: 18, flip: true,
+        rgb: [110, 90, 72], trim: [226, 224, 218], gable: [11, 13, 14, 15, 16, 15, 13, 12, 11],
+        wins: [[1.0, 2.2, 3.2, 5.2, RECESS_FLAG], [3.0, 4.2, 3.2, 5.2, 2]],
+      }],
+      colors: { "9686": [110, 90, 72] },
+    });
+    const index = new BackdropIndex(map, new Set());
+    while (!index.prepare()) { /* finish index */ }
+    const level = photoFacadeLevels(map, index, 1.5)[0]!;
+    const col = Math.floor((target.centre[0] - index.left) / level.size);
+    const row = Math.floor((target.centre[1] - index.near) / level.size);
+    const textured = level.build(col, row).photoFacades?.find((c) => c.zone === "pilot_cam1");
+    assert.ok(textured);
+    let hasRecessedGlass = false, hasFlushGlass = false;
+    for (let i = 0; i < textured.vertices.length; i += photoFacadeFloats) {
+      if (textured.vertices[i + 11] === 3) {
+        if (textured.vertices[i + 10]! >= 1000) hasRecessedGlass = true;
+        else hasFlushGlass = true;
+      }
+    }
+    assert.equal(hasRecessedGlass, true, "recessed window must emit recessed Mode 3 glass");
+    assert.equal(hasFlushGlass, true, "non-recessed arched/curtained window must emit flush Mode 3 glass");
+  });
+
+  it("closes ImageBitmap textures and reports disposed material UUIDs on city switch", () => {
+    const surfaces = new PhotoFacadeSurfaces();
+    surfaces.configure({ city: "amsterdam", baseUrl: "/cities/amsterdam/facades/", atlases: new Map() });
+    const mat = surfaces.materialFor("pilot_cam1", {} as never, {}, false);
+    let closed = 0;
+    const fakeTex = new DataTexture(new Uint8Array(4), 1, 1, RGBAFormat, UnsignedByteType);
+    (fakeTex as unknown as { image: { close: () => void } }).image = { close: () => { closed++; } };
+    const zones = (surfaces as unknown as { zones: Map<string, { texture: unknown }> }).zones;
+    zones.get("pilot_cam1")!.texture = fakeTex;
+    const removed = surfaces.configure(null);
+    assert.equal(closed, 1, "ImageBitmap.close() must run on city switch");
+    assert.deepEqual(removed, [mat.uuid], "disposed zone material UUID must be reported for faded-clone eviction");
+    surfaces.dispose();
   });
 });

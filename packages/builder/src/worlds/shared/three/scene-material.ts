@@ -346,7 +346,9 @@ export class SceneMaterials {
   ensurePaintings(renderer: WebGLRenderer, spec: PaintingAtlasSpec, needsArt = true): void { this.paintingSurfaces.ensure(renderer, spec, needsArt); }
   paintingsPending(): boolean { return this.paintingSurfaces.pending(); }
   painting(decal: boolean): RawShaderMaterial { return this.cached("painting/" + decal, () => paintingMaterial(decal, { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.paintingSurfaces.uniforms })); }
-  configurePhotoFacades(spec: PhotoFacadeAtlasSpec | null): void { this.photoFacadeSurfaces.configure(spec); }
+  configurePhotoFacades(spec: PhotoFacadeAtlasSpec | null): void {
+    for (const id of this.photoFacadeSurfaces.configure(spec)) for (const [k, m] of this.fixed) if (k.startsWith(id + "/")) { m.dispose(); this.fixed.delete(k); }
+  }
   photoFacadesPending(): boolean { return this.photoFacadeSurfaces.pending(); }
   photoFacade(zone: string, renderer: WebGLRenderer, wantFull = true): RawShaderMaterial { return this.photoFacadeSurfaces.materialFor(zone, renderer, { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.detail }, wantFull); }
 

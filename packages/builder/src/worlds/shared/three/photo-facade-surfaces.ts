@@ -10,6 +10,13 @@ import { photoFacadeFragmentShader, photoFacadeVertexShader } from "./photo-faca
 import type { PhotoFacadeAtlasSpec } from "./photo-facade-types.ts";
 import { qualityProfile } from "./quality.ts";
 
+function disposeBitmapTexture(texture: Texture | null): void {
+  if (!texture) return;
+  const img = texture.image as { close?: () => void } | undefined;
+  img?.close?.();
+  texture.dispose();
+}
+
 interface ZoneEntry {
   texture: Texture | null;
   material: RawShaderMaterial | null;
@@ -30,11 +37,12 @@ export class PhotoFacadeSurfaces {
     this.placeholder.needsUpdate = true;
   }
 
-  /** Registers the active city's photo facade atlas directory; clears prior city textures if city changed. */
-  configure(spec: PhotoFacadeAtlasSpec | null): void {
-    if (this.spec?.city === spec?.city && this.spec?.baseUrl === spec?.baseUrl) return;
-    this.clearZones();
+  /** Registers the active city's photo facade atlas directory; clears prior city textures and returns disposed material UUIDs. */
+  configure(spec: PhotoFacadeAtlasSpec | null): readonly string[] {
+    if (this.spec?.city === spec?.city && this.spec?.baseUrl === spec?.baseUrl) return [];
+    const removed = this.clearZones();
     this.spec = spec;
+    return removed;
   }
 
   /** Returns the shader material for a spatial zone (or "" for side/rear/3D relief) and kicks off distance-appropriate WebP load. */
@@ -75,12 +83,14 @@ export class PhotoFacadeSurfaces {
     this.placeholder.dispose();
   }
 
-  private clearZones(): void {
+  private clearZones(): string[] {
+    const removed: string[] = [];
     for (const e of this.zones.values()) {
-      e.texture?.dispose();
-      e.material?.dispose();
+      disposeBitmapTexture(e.texture);
+      if (e.material) { removed.push(e.material.uuid); e.material.dispose(); }
     }
     this.zones.clear();
+    return removed;
   }
 
   private makeMaterial(
@@ -139,7 +149,7 @@ export class PhotoFacadeSurfaces {
         tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
         tex.generateMipmaps = true;
         tex.needsUpdate = true;
-        entry.texture?.dispose();
+        disposeBitmapTexture(entry.texture);
         entry.texture = tex;
         entry.tier = tier;
         if (entry.material) {

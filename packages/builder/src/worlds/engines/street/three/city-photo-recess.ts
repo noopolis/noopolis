@@ -106,6 +106,7 @@ export function emitRecessedOpenings(
 
   for (let wi = 0; wi < edge.wins.length; wi++) {
     const [x0M, x1M, y0M, y1M, flags] = edge.wins[wi]!;
+    if ((flags & RECESS_FLAG) === 0) continue;
     if (x1M <= x0M + 0.28 || y1M <= y0M + 0.35) continue;
     const isDoor = (flags & 1) !== 0;
     const isArched = (flags & 2) !== 0;
@@ -224,7 +225,7 @@ export function emitFlushWindows(
   const winPush = wallPush + 0.004;
   for (let wi = 0; wi < edge.wins.length; wi++) {
     const [x0M, x1M, y0M, y1M, flags] = edge.wins[wi]!;
-    if ((flags & 1) !== 0 || y1M < 1.45 || x1M <= x0M + 0.3 || y1M <= y0M + 0.4) continue;
+    if ((flags & (1 | RECESS_FLAG)) !== 0 || y1M < 1.45 || x1M <= x0M + 0.3 || y1M <= y0M + 0.4) continue;
     const t0 = Math.max(0, Math.min(1, x0M / widthM)), t1 = Math.max(0, Math.min(1, x1M / widthM));
     const wx0 = left[0] + dx * t0 + nx * winPush, wz0 = left[1] + dz * t0 + nz * winPush;
     const wx1 = left[0] + dx * t1 + nx * winPush, wz1 = left[1] + dz * t1 + nz * winPush;
@@ -290,11 +291,12 @@ export function emitSideRearWalls(
           [nx, 0, nz], uv, uv, uv, uv, mMeta, mMeta, mMeta, mMeta,
         );
       } else {
+        const fitW = Math.max(1, Math.round(wM / 2.05)) * 2.05;
         sink.quad(
           [p[0] + ox, shell.floor, p[1] + oz], [r[0] + ox, shell.floor, r[1] + oz],
           [r[0] + ox, hR, r[1] + oz], [p[0] + ox, hP, p[1] + oz],
           [nx, 0, nz], uv, uv, uv, uv,
-          [0, 0, bPacked, 1], [wM, 0, bPacked, 1], [wM, hmR, bPacked, 1], [0, hmP, bPacked, 1],
+          [0, 0, bPacked, 1], [fitW, 0, bPacked, 1], [fitW, hmR, bPacked, 1], [0, hmP, bPacked, 1],
         );
       }
     }

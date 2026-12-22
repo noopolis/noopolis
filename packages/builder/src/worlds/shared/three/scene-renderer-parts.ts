@@ -90,7 +90,10 @@ export function paintTilePhotoFacades(
   reflect?: (geometry: BufferGeometry, material: Material) => void,
   casters?: ShadowCaster[],
 ): void {
-  if (!backdrop.photoFacades) return;
+  if (!backdrop.photoFacades) {
+    materials.configurePhotoFacades(null);
+    return;
+  }
   materials.configurePhotoFacades(backdrop.photoFacades);
   const eye = view.perspective?.eye;
   const nearDist = 20; // ~48 m: sharp full-res desktop WebP for nearest ~12 fronts around camera

@@ -23,6 +23,7 @@ const CAP_THICK = 0.10; // ~24 cm parapet thickness for real 3D gable silhouette
 
 // Lazy manifest cache per city (loaded once in browser from /cities/<id>/facades/manifest.json).
 const manifests = new Map<string, PhotoFacadesManifest | null>();
+const specs = new Map<PhotoFacadesManifest, PhotoFacadeAtlasSpec>();
 const loading = new Map<string, Promise<PhotoFacadesManifest | null>>();
 let manifestGeneration = 0;
 
@@ -216,22 +217,20 @@ function emitPhotoFront(sink: PhotoSink, relief: PhotoSink, building: MapBuildin
 
   if (recessed) {
     emitRecessedOpenings(sink, relief, building.index, edge, left, dx, dz, widthM, tx, tz, nx, nz, wallPush);
-  } else {
-    emitFlushWindows(sink, building.index, edge, left, dx, dz, widthM, nx, nz, wallPush);
   }
+  emitFlushWindows(sink, building.index, edge, left, dx, dz, widthM, nx, nz, wallPush);
 
-  // 3D front stoops only on raised-stoop narrow canal houses (never flush church/shop arches like De Rode Hoed)
-  if (widthM < 8.5) {
-    const stoopCol: readonly [number, number, number] = [202, 198, 188];
-    for (const [x0M, x1M, y0M, , flags] of edge.wins) {
-      const isDoor = (flags & 1) !== 0;
-      if (!isDoor || y0M < 0.45) continue;
-      const midT = ((x0M + x1M) * 0.5) / widthM;
-      const wU = (x1M - x0M) / CITY_UNIT;
-      const stX = left[0] + dx * midT + nx * (wallPush + 0.26 / CITY_UNIT);
-      const stZ = left[1] + dz * midT + nz * (wallPush + 0.26 / CITY_UNIT);
-      relief.box(stX, GROUND_Y + 0.16 / CITY_UNIT, stZ, tx, tz, nx, nz, wU + 0.14 / CITY_UNIT, 0.32 / CITY_UNIT, 0.52 / CITY_UNIT, stoopCol);
-    }
+  // 3D front stoops reaching any raised doorway (y0M >= 0.35 m) cleanly from GROUND_Y up to door threshold
+  const stoopCol: readonly [number, number, number] = [202, 198, 188];
+  for (const [x0M, x1M, y0M, , flags] of edge.wins) {
+    const isDoor = (flags & 1) !== 0;
+    if (!isDoor || y0M < 0.35) continue;
+    const midT = ((x0M + x1M) * 0.5) / widthM;
+    const wU = (x1M - x0M) / CITY_UNIT;
+    const stX = left[0] + dx * midT + nx * (wallPush + 0.26 / CITY_UNIT);
+    const stZ = left[1] + dz * midT + nz * (wallPush + 0.26 / CITY_UNIT);
+    const stepH = Math.max(0.24, y0M);
+    relief.box(stX, GROUND_Y + (stepH * 0.5) / CITY_UNIT, stZ, tx, tz, nx, nz, wU + 0.14 / CITY_UNIT, stepH / CITY_UNIT, 0.52 / CITY_UNIT, stoopCol);
   }
 }
 
@@ -240,10 +239,13 @@ export function photoFacadeSpec(city: string): PhotoFacadeAtlasSpec | undefined 
   if (!hasPhotoFacades(city)) return undefined;
   const manifest = ensureManifest(city);
   if (!manifest) return undefined;
+  const cached = specs.get(manifest);
+  if (cached) return cached;
   const baseUrl = cityAssetUrl(`cities/${city}/facades/`);
   if (!baseUrl) return undefined;
-  const atlases = new Map(manifest.atlases.map((a) => [a.id, a]));
-  return { city, baseUrl, atlases };
+  const spec: PhotoFacadeAtlasSpec = { city, baseUrl, atlases: new Map(manifest.atlases.map((a) => [a.id, a])) };
+  specs.set(manifest, spec);
+  return spec;
 }
 
 /** Returns streamed 96-unit photo facade TileLevels for cities with baked real facades. */
@@ -285,7 +287,6 @@ export function photoFacadeLevels(map: CityMap, index: BackdropIndex, fromScale:
       edgesByBuilding.set(edge.b, list);
       addBuildingToTile(edge.b);
     }
-    for (const idStr of Object.keys(manifest.fallbacks ?? {})) addBuildingToTile(Number(idStr));
     return manifest;
   };
 
@@ -331,10 +332,8 @@ export function photoFacadeLevels(map: CityMap, index: BackdropIndex, fromScale:
           emitPhotoFront(sink, relief, b, edge);
         }
         const shell = shellsByIdx.get(b.index);
-        const fb = m.fallbacks?.[String(b.index)];
-        const rgb = m.colors[String(b.index)] ?? (fb ? [fb[0], fb[1], fb[2]] as const : undefined);
-        const trimLum = fb ? (0.3 * fb[3] + 0.6 * fb[4] + 0.1 * fb[5]) / 255 : 0.80;
-        if (shell && rgb) emitSideRearWalls(relief, shell, covered, rgb, party, WALL_PUSH, trimLum);
+        const rgb = m.colors[String(b.index)];
+        if (shell && rgb) emitSideRearWalls(relief, shell, covered, rgb, party, WALL_PUSH, 0.80);
       }
 
       const chunks: PhotoFacadeChunk[] = [];

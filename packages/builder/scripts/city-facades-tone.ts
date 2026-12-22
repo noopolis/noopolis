@@ -1,6 +1,4 @@
-// Tone calibration, foliage occlusion filtering, and row-neighbour fallback styling for city facade baking.
-import type { MapBuilding } from "../src/worlds/engines/street/layout/city-map-data.ts";
-import type { PhotoFacadeEdge } from "../src/worlds/shared/three/photo-facade-types.ts";
+// Tone calibration and foliage occlusion filtering for city facade preparation.
 
 /** Returns true if a calibrated facade is occluded by green/olive tree canopies (street or spring/summer panos). */
 export function isTreeOccluded(rgb: Float32Array, skyMask: Uint8Array, totalPx: number): boolean {
@@ -98,38 +96,4 @@ export function calibrateDiffuse(rgb: Float32Array, w: number, h: number, skyMas
       }
     }
   }
-}
-
-/** Derives row-matched brick & trim colours for buildings without a good photo from their real neighbours in the same row. */
-export function buildFallbackStyles(
-  candidates: readonly MapBuilding[],
-  allEdges: readonly PhotoFacadeEdge[],
-  allBuildings: readonly MapBuilding[],
-): Record<string, readonly [number, number, number, number, number, number]> {
-  const doneSet = new Set(allEdges.map((e) => e.b));
-  const realNodes = [...doneSet].map((id) => {
-    const e = allEdges.find((x) => x.b === id)!;
-    const b = allBuildings[id]!;
-    return { x: b.centre[0], z: b.centre[1], rgb: e.rgb, trim: e.trim };
-  });
-  const fallbacks: Record<string, readonly [number, number, number, number, number, number]> = {};
-  for (const b of candidates) {
-    if (doneSet.has(b.index)) continue;
-    const nbs = realNodes
-      .map((n) => ({ n, d: Math.hypot(n.x - b.centre[0], n.z - b.centre[1]) }))
-      .filter((x) => x.d < 20)
-      .sort((a, c) => a.d - c.d)
-      .slice(0, 3);
-    if (!nbs.length) continue;
-    const wSum = nbs.reduce((s, x) => s + 1 / (1 + x.d), 0);
-    const mixCh = (pick: (n: typeof realNodes[number]) => number) =>
-      nbs.reduce((s, x) => s + pick(x.n) / (1 + x.d), 0) / wSum;
-    const jitter = 0.93 + (((b.index * 2654435761) >>> 0) % 15) * 0.01;
-    const cl = (v: number, hi = 216) => Math.max(24, Math.min(hi, Math.round(v)));
-    fallbacks[String(b.index)] = [
-      cl(mixCh((n) => n.rgb[0]) * jitter, 185), cl(mixCh((n) => n.rgb[1]) * jitter, 175), cl(mixCh((n) => n.rgb[2]) * jitter, 165),
-      cl(mixCh((n) => n.trim[0]), 218), cl(mixCh((n) => n.trim[1]), 216), cl(mixCh((n) => n.trim[2]), 210),
-    ];
-  }
-  return fallbacks;
 }

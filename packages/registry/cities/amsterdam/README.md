@@ -10,7 +10,7 @@ fetch and bake it, are in [docs/cities.md](../../../../docs/cities.md). Never ed
 | `map.json` | Buildings, water, land cover, ways, rails, stops, furniture and trees | `city-map-bake.ts` |
 | `settled.json` | What settling the overlapping buildings changes | `city-map-settle.ts` |
 | `roofs.json` | Each building's real roof | `city-map-bake-roofs.ts` |
-| `facades/` | Real-photo canal and street facade atlases and manifest (Detailed look) | `city-facades-bake.ts` |
+| `facades/` | Restored real-photo canal house facade atlases and manifest (Detailed look) | `city-facades-pilot.ts` |
 | `transit.json` | The real public transport lines and stops | `city-transit-bake.ts` |
 | `traffic.json` | The road traffic plan | The traffic bake |
 

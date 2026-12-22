@@ -109,42 +109,42 @@ vec3 realWindowGlass(vec3 photoRgb, vec3 N, vec3 T, vec3 B, vec3 V, vec2 uWin, f
     dayPane+=sunColor*pow(max(dot(Nw,H),0.),32.)*shadowVis*(1.-nightGlow)*(1.-isPhotoBar)*0.22;
   }
 
-  // Night: fewer lit windows (~22%), 3D interior parallax depth, curtains/blinds, varied warm tungsten/amber tones (never flat yellow!)
-  float lit=step(0.78,winSeed);
+  // Night: ~34% lit windows matching neighbouring Amsterdam houses, 3D interior parallax depth, curtains/blinds, varied warm tones
+  float lit=step(0.66,winSeed);
   float roomHue=fract(winSeed*7.31);
-  vec3 warmAmber=vec3(0.86,0.48,0.19);
-  vec3 warmTungsten=vec3(0.94,0.68,0.38);
-  vec3 warmIvory=vec3(0.90,0.78,0.58);
+  vec3 warmAmber=vec3(0.95,0.56,0.22);
+  vec3 warmTungsten=vec3(1.00,0.75,0.42);
+  vec3 warmIvory=vec3(0.96,0.84,0.62);
   vec3 warmBase=roomHue<0.5?mix(warmAmber,warmTungsten,roomHue*2.):mix(warmTungsten,warmIvory,(roomHue-0.5)*2.);
-  float roomBri=0.52+0.28*fract(winSeed*13.73);
+  float roomBri=0.72+0.32*fract(winSeed*13.73);
   // 3D parallax interior room box behind the glass (recessed back wall, ceiling, side walls, warm pendant/table lamp pool)
   vec2 pShift=vec2(dot(V,T),dot(V,B))/max(ndv,0.28)*0.22;
   vec2 rUv=clamp(uWin-pShift,0.0,1.0);
   float ceilBand=smoothstep(0.76,0.98,rUv.y);
-  float wallSide=1.0-0.38*(1.0-smoothstep(0.0,0.16,min(rUv.x,1.-rUv.x)));
+  float wallSide=1.0-0.30*(1.0-smoothstep(0.0,0.16,min(rUv.x,1.-rUv.x)));
   vec2 lampPos=vec2(0.32+0.36*fract(winSeed*19.1),0.56+0.26*fract(winSeed*29.7));
-  float lampPool=0.52+0.62*exp(-dot((rUv-lampPos)*vec2(1.4,1.7), (rUv-lampPos)*vec2(1.4,1.7))*2.6);
+  float lampPool=0.62+0.62*exp(-dot((rUv-lampPos)*vec2(1.4,1.7), (rUv-lampPos)*vec2(1.4,1.7))*2.6);
   // Subtle interior furniture/bookshelf silhouette near the sill
   float furnH=0.14+0.14*fract(winSeed*53.1)*step(0.35,fract(rUv.x*3.0+winSeed*11.0));
-  float furn=mix(0.42,1.0,smoothstep(furnH-0.02,furnH+0.02,rUv.y));
-  vec3 roomCol=warmBase*roomBri*lampPool*wallSide*furn*mix(1.0,0.78,ceilBand);
-  // Curtains & blinds on ~75% of lit rooms (translucent pleated warm drapes or half-drawn linen roller blind)
+  float furn=mix(0.48,1.0,smoothstep(furnH-0.02,furnH+0.02,rUv.y));
+  vec3 roomCol=warmBase*roomBri*lampPool*wallSide*furn*mix(1.0,0.82,ceilBand);
+  // Curtains & blinds on ~70% of lit rooms (translucent pleated warm drapes or half-drawn linen roller blind)
   float cType=fract(winSeed*23.17);
   float drape=1.0;
   vec3 drapeTint=vec3(1.0);
-  if(cType<0.42){
+  if(cType<0.40){
     float dSide=min(uWin.x,1.-uWin.x);
     float cW=0.16+0.13*smoothstep(0.12,0.92,uWin.y)+0.05*fract(winSeed*41.3);
-    float fold=0.74+0.26*sin(dSide*72.0+winSeed*12.0);
+    float fold=0.78+0.22*sin(dSide*72.0+winSeed*12.0);
     float inCurtain=1.0-smoothstep(cW-0.025,cW+0.025,dSide);
-    drape=mix(1.0,0.34*fold,inCurtain);
-    drapeTint=mix(vec3(1.0),vec3(0.92,0.76,0.60),inCurtain);
-  }else if(cType<0.75){
+    drape=mix(1.0,0.48*fold,inCurtain);
+    drapeTint=mix(vec3(1.0),vec3(0.95,0.80,0.64),inCurtain);
+  }else if(cType<0.70){
     float drop=0.38+0.30*fract(winSeed*37.9);
     float inBlind=smoothstep(drop-0.02,drop+0.02,uWin.y);
     float slat=0.90+0.10*sin(uWin.y*85.0);
-    drape=mix(1.0,0.44*slat,inBlind);
-    drapeTint=mix(vec3(1.0),vec3(0.95,0.86,0.72),inBlind);
+    drape=mix(1.0,0.56*slat,inBlind);
+    drapeTint=mix(vec3(1.0),vec3(0.96,0.88,0.74),inBlind);
   }
   // Crisp thin silhouetted glazing bars across the lit glass
   float bx=barsX>1.5?step(abs(fract(uWin.x*barsX+0.5)-0.5),0.020)*step(0.06,uWin.x)*step(uWin.x,0.94):0.0;
