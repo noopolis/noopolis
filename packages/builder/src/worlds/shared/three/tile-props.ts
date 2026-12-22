@@ -1,6 +1,7 @@
 import type { AxisView } from "../layout/index.ts";
 import type { TileDraw, Vertices } from "./scene-frame.ts";
 import { trafficInstanceFloats } from "./shader-chunks.ts";
+import { qualityChoice } from "../../core/index.ts";
 import { TreeDraws, type InstanceFrame } from "./tree-draws.ts";
 
 const NEAR_SCALE = 28;
@@ -8,6 +9,11 @@ const MID_SCALE = 11;
 // When a metre spans less than four pixels, paving and the existing sidewalk
 // already convey the full street. Drop even the cheap masonry silhouettes.
 const MASONRY_SCALE = 9.6;
+// Street furniture, bicycles (rigid) and boats (bob) are small and many: pixels a unit must span for their near and middle
+// models and to be drawn at all. A low-tier phone keeps the light ones up to a nearer point.
+const RIGID_SCALES = [210, 62, 9.6] as const, BOB_SCALES = [85, 27, 0] as const, LOW_TIER = 2;
+// They leave the picture by steps of a sixteenth turn, with room for a step and for shadows that fall into view.
+const TURN_STEP = Math.PI / 8, BESIDE = 6;
 const source = { stride: trafficInstanceFloats };
 
 // Each tile's props as instance floats, worked out once: the set of tiles in view changes as the camera moves, the
@@ -64,7 +70,9 @@ export class TileProps extends TreeDraws {
   visible(tiles: readonly TileDraw[], view: AxisView, hidden?: ReadonlySet<number>) {
     const perspective = view.perspective, near = view.scale >= NEAR_SCALE, mid = view.scale >= MID_SCALE;
     const hideKey = hidden?.size ? "|" + [...hidden].join(",") : "";
-    const eye = (perspective ? [...perspective.eye, perspective.focal].join(",") : String(near) + "/" + String(mid) + "/" + String(view.scale >= MASONRY_SCALE)) + hideKey;
+    const [fx, fy, fz] = view.front, turn = perspective && Math.abs(fy) < 0.7 ? Math.round(Math.atan2(-fz, -fx) / TURN_STEP) : null;
+    const low = qualityChoice() === "low" ? LOW_TIER : 1;
+    const eye = (perspective ? [...perspective.eye, perspective.focal, turn, low].join(",") : String(near) + "/" + String(mid) + "/" + String(view.scale >= MASONRY_SCALE) + "/" + [...RIGID_SCALES, ...BOB_SCALES].filter((s) => view.scale >= s * low).length) + hideKey;
     const same = tiles.length === this.prior.length && tiles.every(({ tile }, i) => tile === this.prior[i]!.tile);
     if (same && eye === this.eye) return this.draw(this.batch);
     this.eye = eye;
@@ -78,11 +86,26 @@ export class TileProps extends TreeDraws {
     const nearDist = perspective ? (perspective.focal / NEAR_SCALE) ** 2 : 0;
     const midDist = perspective ? (perspective.focal / MID_SCALE) ** 2 : 0;
     const limit = perspective ? (perspective.focal / MASONRY_SCALE) ** 2 : 0;
+    const wide = perspective ? Math.cos(Math.min(Math.PI, Math.atan(Math.hypot(view.w, view.h) / 2 / perspective.focal) + TURN_STEP / 2 + 0.1)) : -1;
+    const ax = Math.cos((turn ?? 0) * TURN_STEP), az = Math.sin((turn ?? 0) * TURN_STEP);
     let changed = !same, index = 0;
     for (const { tile } of tiles) for (const prop of tile.props) {
       if (prop.building !== undefined && hidden?.has(prop.building)) {
         if (this.selected[index] !== null) changed = true;
         this.selected[index++] = null;
+        continue;
+      }
+      if (prop.rigid || prop.bob) {
+        const [nearAt, midAt, last] = prop.bob ? BOB_SCALES : RIGID_SCALES;
+        let scale = view.scale, beside = false;
+        if (perspective) {
+          const [ex = 0, ey = 0, ez = 0] = perspective.eye, x = prop.at[0] - ex, z = prop.at[2] - ez, flat = Math.hypot(x, z);
+          scale = perspective.focal / Math.hypot(flat, prop.at[1] - ey);
+          beside = turn !== null && flat > BESIDE && x * ax + z * az < flat * wide;
+        }
+        const model = beside || scale < last ? null : scale >= nearAt * low ? prop.near : scale >= midAt * low && prop.mid ? prop.mid : prop.far;
+        if (model !== this.selected[index]) changed = true;
+        this.selected[index++] = model;
         continue;
       }
       let close = near, middle = mid, distant = view.scale < MASONRY_SCALE;
