@@ -37,6 +37,15 @@ jobs:
         id: plan
         if: steps.preplan.outputs.docs_only != 'true'
         run: node scripts/ci-plan.ts --github-output
+      - name: Lint changed files
+        if: steps.preplan.outputs.docs_only != 'true' && (steps.plan.outputs.lint_all == 'true' || steps.plan.outputs.lint_file_count != '0')
+        env:
+          LINT_ALL: ${{ steps.plan.outputs.lint_all }}
+          LINT_FILES_PATH: ${{ steps.plan.outputs.lint_files_path }}
+        run: node scripts/ci-plan.ts --run-lint
+      - name: Check dependency rules
+        if: steps.preplan.outputs.docs_only != 'true' && steps.plan.outputs.needs_dep_check == 'true'
+        run: pnpm lint:deps
       - name: Ensure FFmpeg is installed
         if: steps.preplan.outputs.docs_only != 'true' && steps.plan.outputs.needs_ffmpeg == 'true' && steps.plan.outputs.file_count != '0'
         run: |
@@ -49,6 +58,9 @@ jobs:
       - name: Build builder for targeted tests
         if: steps.preplan.outputs.docs_only != 'true' && steps.plan.outputs.needs_builder_build == 'true'
         run: pnpm --filter @noopolis/builder build
+      - name: Build website for website changes
+        if: steps.preplan.outputs.docs_only != 'true' && steps.plan.outputs.needs_website_build == 'true'
+        run: pnpm --filter @noopolis/website build
       - name: Build CLI for targeted tests
         if: steps.preplan.outputs.docs_only != 'true' && steps.plan.outputs.needs_cli_build == 'true'
         run: pnpm --filter noopolis build

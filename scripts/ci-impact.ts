@@ -1,6 +1,6 @@
 // Static impact resolver for PR CI test scoping (used post-install by scripts/ci-plan.ts).
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import {
@@ -20,8 +20,10 @@ interface PackageManifest {
 
 const CODE_FILE_RE = /\.[cm]?[jt]sx?$/;
 const SKIP_DIR_RE = /(?:^|\/)(?:dist|types|node_modules|\.astro)\//;
-const NEW_URL_RE = /new URL\(\s*["']([^"']+)["']\s*,\s*import\.meta\.url\s*\)/g;
-const REPO_PATH_RE = /["']((?:docs|website|packages|scripts)\/[A-Za-z0-9._/-]+\.(?:md|css|astro|ts|tsx|js|mjs|json|svg))["']/g;
+const DISK_API_RE = /\b(?:readdir(?:Sync)?|readFile(?:Sync)?|glob(?:Sync)?|execFile(?:Sync)?|spawn(?:Sync)?)\b/;
+const TREE_WALK_RE = /\b(?:readdir(?:Sync)?|glob(?:Sync)?)\b/;
+const REL_PATH_RE = /["'`](\.\.?\/[A-Za-z0-9._/-]*)(?:\$\{|["'`])/g;
+const REPO_PATH_RE = /["'`]((?:docs|website|packages|scripts|schemas|skills|\.github)\/[A-Za-z0-9._/-]+)(?:\$\{|["'`])/g;
 
 const WORKSPACE_DIRS = ["packages/model", "packages/ui", "packages/builder", "packages/noopolis"] as const;
 const WEBSITE_BASE_TESTS = [
@@ -42,7 +44,6 @@ const PLANNER_FIXTURE_TESTS = new Set([
 
 function isAllSkippedInDefaultCi(source: string): boolean {
   if (!BROWSER_SOURCE_RE.test(source) && !OPT_IN_SOURCE_RE.test(source)) return false;
-  // Parse with TypeScript AST to distinguish unconditional test()/it() calls from skipIf/skip-only files.
   const sf = ts.createSourceFile("test.ts", source, ts.ScriptTarget.Latest, false);
   let hasRunnable = false;
   const visit = (node: ts.Node, inSkippedDescribe: boolean): void => {
@@ -108,6 +109,12 @@ function resolveExportTarget(entry: string | Record<string, string> | undefined)
   return typeof candidate === "string" ? candidate : null;
 }
 
+function normalizeDirPrefix(rel: string): string | null {
+  const clean = path.posix.normalize(rel).replace(/\/+$/, "");
+  if (!clean || clean === "." || clean.startsWith("..")) return null;
+  return clean + "/";
+}
+
 export function buildRepoImpactResolver(
   repoRoot: string,
   fastTests: ReadonlySet<string>,
@@ -118,6 +125,16 @@ export function buildRepoImpactResolver(
   const codeFiles = allTracked.filter((f) => CODE_FILE_RE.test(f));
   const codeSet = new Set(codeFiles);
   const { exportsByName, importsByDir } = loadWorkspaceMaps(repoRoot);
+
+  const dirCache = new Map<string, boolean>();
+  const isExistingDir = (rel: string): boolean => {
+    const cached = dirCache.get(rel);
+    if (cached !== undefined) return cached;
+    const full = path.join(repoRoot, rel);
+    const ok = existsSync(full) && statSync(full).isDirectory();
+    dirCache.set(rel, ok);
+    return ok;
+  };
 
   const resolveFile = (base: string): string | null => {
     if (allSet.has(base)) return base;
@@ -160,7 +177,23 @@ export function buildRepoImpactResolver(
     set.add(importer);
   };
 
+  // Maps watched directory prefixes (e.g. "packages/builder/src/") to source/test readers.
+  const dirWatchers = new Map<string, Set<string>>();
+  const addDirWatch = (rawDir: string, reader: string): boolean => {
+    const prefix = normalizeDirPrefix(rawDir);
+    if (!prefix || !isExistingDir(prefix.slice(0, -1))) return false;
+    let set = dirWatchers.get(prefix);
+    if (!set) {
+      set = new Set();
+      dirWatchers.set(prefix, set);
+    }
+    set.add(reader);
+    return true;
+  };
+
   const skippedDefaultTests = new Map<string, "browser" | "opt-in">();
+  const fallbackDiskGuards = new Set<string>();
+
   for (const file of codeFiles) {
     const src = readFileSync(path.join(repoRoot, file), "utf8");
     const isProductTest = (file.startsWith("packages/") || file.startsWith("website/")) && fastTests.has(file);
@@ -172,17 +205,44 @@ export function buildRepoImpactResolver(
       const resolved = resolveImport(file, fileName);
       if (resolved) addEdge(resolved, file);
     }
-    for (const match of src.matchAll(NEW_URL_RE)) {
-      const rel = match[1];
-      if (!rel || !rel.startsWith(".")) continue;
-      const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), rel));
-      if (allSet.has(target)) addEdge(target, file);
-    }
-    if (fullTests.has(file) && !PLANNER_FIXTURE_TESTS.has(file)) {
-      for (const match of src.matchAll(REPO_PATH_RE)) {
-        const target = match[1];
-        if (target && allSet.has(target)) addEdge(target, file);
+    if (!fastTests.has(file) || PLANNER_FIXTURE_TESTS.has(file) || !DISK_API_RE.test(src)) continue;
+
+    // Strip comments so doc comments never register false watches.
+    const stripped = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    let boundRepoDir = false;
+    const recordDiskTarget = (candidate: string): void => {
+      const clean = path.posix.normalize(candidate).replace(/\/+$/, "");
+      if (!clean || clean === "." || clean.startsWith("..")) return;
+      if (allSet.has(clean)) {
+        addEdge(clean, file);
+        return;
       }
+      if (addDirWatch(clean, file)) {
+        boundRepoDir = true;
+        return;
+      }
+      // For template prefixes like "./pompeii-sources/street-furniture-", watch parent dir.
+      const parent = path.posix.dirname(clean);
+      if (parent && parent !== "." && addDirWatch(parent, file)) boundRepoDir = true;
+    };
+
+    const dirOfFile = path.posix.dirname(file);
+    if (/import\.meta\.(?:url|dirname)/.test(stripped)) {
+      for (const match of stripped.matchAll(REL_PATH_RE)) {
+        const rel = match[1];
+        if (rel) recordDiskTarget(path.posix.join(dirOfFile, rel));
+      }
+    }
+    for (const match of stripped.matchAll(REPO_PATH_RE)) {
+      const rel = match[1];
+      if (rel) recordDiskTarget(rel);
+    }
+
+    // Safety net: any fast test walking directories outside mkdtemp without a resolved repo dir runs on code edits.
+    const usesRepoAnchor = /import\.meta\.(?:url|dirname)|repoRoot|\broot\b/.test(stripped);
+    const tempOnly = /\bmkdtemp(?:Sync)?\b/.test(stripped) && !usesRepoAnchor;
+    if (fastTests.has(file) && !skippedDefaultTests.has(file) && TREE_WALK_RE.test(stripped) && !boundRepoDir && !tempOnly) {
+      fallbackDiskGuards.add(file);
     }
   }
 
@@ -208,25 +268,44 @@ export function buildRepoImpactResolver(
     const optInFiles = new Set<string>();
     const unmapped: string[] = [];
 
-    const addCandidate = (file: string): void => {
+    const addCandidate = (file: string): boolean => {
       if (isBrowserTestPath(file)) {
         if (fullTests.has(file)) browserFiles.add(file);
-        return;
+        return true;
       }
       const skipKind = skippedDefaultTests.get(file);
       if (skipKind === "browser") {
         browserFiles.add(file);
-        return;
+        return true;
       }
       if (skipKind === "opt-in") {
         optInFiles.add(file);
-        return;
+        return true;
       }
-      if (fastTests.has(file)) fastFiles.add(file);
+      if (fastTests.has(file)) {
+        fastFiles.add(file);
+        return true;
+      }
+      return fullTests.has(file);
+    };
+
+    const addDirWatchedFor = (changedPath: string): boolean => {
+      let hit = false;
+      for (const [prefix, readers] of dirWatchers) {
+        if (!changedPath.startsWith(prefix)) continue;
+        for (const reader of readers) {
+          for (const reached of reachableFrom(reader)) {
+            if (addCandidate(reached)) hit = true;
+          }
+        }
+      }
+      return hit;
     };
 
     for (const p of paths) {
       if (isDocsOnlyPath(p)) continue;
+
+      const hitDirWatch = addDirWatchedFor(p);
 
       if (/^docs\/cities\/.+\.md$/.test(p)) {
         for (const testFile of CITY_DOCS_TESTS) addCandidate(testFile);
@@ -273,30 +352,10 @@ export function buildRepoImpactResolver(
       }
 
       if (CODE_FILE_RE.test(p)) {
-        let hitAny = false;
+        let hitAny = hitDirWatch;
+        for (const guard of fallbackDiskGuards) addCandidate(guard);
         for (const reached of reachableFrom(p)) {
-          if (isBrowserTestPath(reached)) {
-            if (fullTests.has(reached)) browserFiles.add(reached);
-            hitAny = true;
-            continue;
-          }
-          const skipKind = skippedDefaultTests.get(reached);
-          if (skipKind === "browser") {
-            browserFiles.add(reached);
-            hitAny = true;
-            continue;
-          }
-          if (skipKind === "opt-in") {
-            optInFiles.add(reached);
-            hitAny = true;
-            continue;
-          }
-          if (fastTests.has(reached)) {
-            fastFiles.add(reached);
-            hitAny = true;
-          } else if (fullTests.has(reached)) {
-            hitAny = true;
-          }
+          if (addCandidate(reached)) hitAny = true;
         }
         for (const [pattern, testFile] of regressions) {
           if (pattern.test(p)) {
@@ -309,7 +368,7 @@ export function buildRepoImpactResolver(
       }
 
       const directRefs = reachableFrom(p).filter((f) => f !== p);
-      if (directRefs.length > 0) {
+      if (directRefs.length > 0 || hitDirWatch) {
         for (const reached of directRefs) addCandidate(reached);
         continue;
       }

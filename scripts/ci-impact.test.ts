@@ -68,6 +68,8 @@ test("website-only edits run targeted website checks and require FFmpeg only for
     const plan = planFor([file]);
     assert.equal(plan.mode, "targeted-fast", file);
     assert.equal(plan.needsFfmpeg, false, file);
+    assert.equal(plan.needsWebsiteBuild, true, file);
+    assert.equal(plan.needsBuilderBuild, true, file);
     assert.deepEqual(plan.files, [
       "packages/builder/scripts/landing-shots.test.ts",
       "scripts/website-builder-assets.test.ts",
@@ -78,14 +80,25 @@ test("website-only edits run targeted website checks and require FFmpeg only for
   const media = planFor(["website/public/landing/berlin-friedrichstrasse-platform.mp4"]);
   assert.equal(media.mode, "targeted-fast");
   assert.equal(media.needsFfmpeg, true);
+  assert.equal(media.needsWebsiteBuild, true);
+  assert.equal(media.needsBuilderBuild, true);
   assert.ok(media.files.includes("packages/builder/scripts/landing-media-verify.test.ts"));
 });
 
-test("isolated Builder components and stylesheets stay targeted instead of starting all four shards", () => {
+test("isolated Builder components and stylesheets stay targeted and include disk-reading guards", () => {
+  const appBarrel = planFor(["packages/builder/src/app/index.ts"]);
+  assert.equal(appBarrel.mode, "targeted-fast");
+  assert.equal(appBarrel.needsWebsiteBuild, false);
+  assert.ok(appBarrel.files.includes("packages/builder/src/app/load-effects.test.ts"));
+  assert.ok(appBarrel.files.includes("packages/builder/src/app/shell-skeleton.test.ts"));
+
   const dock = planFor(["packages/builder/src/workbench/world-pane/WorldToolsDock.tsx"]);
   assert.equal(dock.mode, "targeted-fast");
-  assert.ok(dock.files.length > 0 && dock.files.length <= 10);
+  assert.equal(dock.needsWebsiteBuild, false);
+  assert.ok(dock.files.length > 0 && dock.files.length <= 20);
   assert.ok(dock.files.includes("packages/builder/src/app/live-run-sync.test.ts"));
+  assert.ok(dock.files.includes("packages/builder/src/app/shell-skeleton.test.ts"));
+  assert.ok(dock.files.includes("packages/builder/src/app/load-effects.test.ts"));
 
   const playback = planFor([
     "packages/builder/src/workbench/timeline/LivePlayback.tsx",
@@ -93,29 +106,74 @@ test("isolated Builder components and stylesheets stay targeted instead of start
   ]);
   assert.equal(playback.mode, "targeted-fast");
   assert.ok(playback.files.includes("packages/builder/scripts/session-key-heights.test.ts"));
+  assert.ok(playback.files.includes("packages/builder/src/app/shell-skeleton.test.ts"));
   assert.match(playback.note, /cold-launch-browser\.test\.ts/);
 
   const worldCss = planFor(["packages/builder/styles/v33-world.css"]);
   assert.equal(worldCss.mode, "targeted-fast");
-  assert.deepEqual(worldCss.files, ["packages/builder/styles/stylesheets.test.ts"]);
+  assert.ok(worldCss.files.includes("packages/builder/styles/stylesheets.test.ts"));
 
   const optionsCss = planFor(["packages/builder/styles/new-simulation-options.css"]);
   assert.equal(optionsCss.mode, "targeted-fast");
-  assert.deepEqual(optionsCss.files, [
-    "packages/builder/src/workbench/home/new-simulation.test.ts",
-    "packages/builder/styles/stylesheets.test.ts",
-  ]);
+  assert.ok(optionsCss.files.includes("packages/builder/src/workbench/home/new-simulation.test.ts"));
+  assert.ok(optionsCss.files.includes("packages/builder/styles/stylesheets.test.ts"));
 
   const uiCss = planFor(["packages/ui/src/tokens/colors.css"]);
   assert.equal(uiCss.mode, "targeted-fast");
-  assert.deepEqual(uiCss.files, [
-    "packages/builder/styles/stylesheets.test.ts",
-    "packages/ui/src/tokens/colors.test.ts",
-  ]);
+  assert.ok(uiCss.files.includes("packages/builder/styles/stylesheets.test.ts"));
+  assert.ok(uiCss.files.includes("packages/ui/src/tokens/colors.test.ts"));
 
   const switchCss = planFor(["packages/ui/src/primitives/Switch/Switch.css"]);
   assert.equal(switchCss.mode, "targeted-fast");
   assert.ok(switchCss.files.includes("packages/ui/src/primitives/Switch/Switch.test.ts"));
+});
+
+test("registry society, team and city data inputs trigger every affected long city scenario", () => {
+  const whatIf = "packages/builder/src/simulation/scenarios/whatif-branch.test.ts";
+  const seek = "packages/builder/src/simulation/scenarios/world-link-seek.test.ts";
+  const passing = "packages/builder/scripts/branch-arm-passing.test.ts";
+  const fork = "packages/builder/scripts/branch-arm-fork.test.ts";
+  const sales = "packages/builder/scripts/branch-arm-sales.test.ts";
+
+  const almagroEntry = planFor(["packages/registry/societies/buenos-aires-almagro/entry.json"]);
+  assert.equal(almagroEntry.mode, "broad");
+  assert.deepEqual(almagroEntry.files, [whatIf]);
+
+  const almagroMap = planFor(["packages/registry/cities/buenos-aires-almagro/map.json"]);
+  assert.deepEqual(almagroMap.files, [whatIf]);
+
+  const brewedTeam = planFor(["packages/registry/teams/brewed-awakening/entry.json"]);
+  assert.deepEqual(brewedTeam.files, [fork, passing, sales, whatIf]);
+
+  const berlinMap = planFor(["packages/registry/cities/berlin/map.json"]);
+  assert.deepEqual(berlinMap.files, [fork, passing, sales, whatIf, seek]);
+
+  const amsterdamMap = planFor(["packages/registry/cities/amsterdam/map.json"]);
+  assert.deepEqual(amsterdamMap.files, [whatIf, seek]);
+
+  const parisMap = planFor(["packages/registry/cities/paris/map.json"]);
+  assert.deepEqual(parisMap.files, []);
+});
+
+test("PR plans request changed-file ESLint and dependency rules on code edits", () => {
+  const codeEdit = planFor(["packages/builder/src/workbench/world-pane/WorldToolsDock.tsx"]);
+  assert.equal(codeEdit.lintAll, false);
+  assert.deepEqual(codeEdit.lintFiles, ["packages/builder/src/workbench/world-pane/WorldToolsDock.tsx"]);
+  assert.equal(codeEdit.needsDepCheck, true);
+
+  const docsEdit = planFor(["README.md"]);
+  assert.equal(docsEdit.mode, "docs-only");
+  assert.equal(docsEdit.lintAll, false);
+  assert.deepEqual(docsEdit.lintFiles, []);
+  assert.equal(docsEdit.needsDepCheck, false);
+
+  const pkgEdit = planFor(["package.json"]);
+  assert.equal(pkgEdit.lintAll, true);
+  assert.deepEqual(pkgEdit.lintFiles, []);
+  assert.equal(pkgEdit.needsDepCheck, true);
+
+  const depEdit = planFor([".dependency-cruiser.cjs"]);
+  assert.equal(depEdit.needsDepCheck, true);
 });
 
 test("city movement edits scope by real impact: street view stays targeted while shared simulation stays broad", () => {
@@ -163,6 +221,6 @@ test("all-skipped fast tests are never selected into targeted runs", () => {
     "packages/builder/src/workbench/inspector/city-jump.test.ts",
   ]) {
     const impact = resolveImpact([skipped]);
-    assert.deepEqual(impact.fastFiles, [], skipped);
+    assert.equal(impact.fastFiles.includes(skipped), false, skipped);
   }
 });

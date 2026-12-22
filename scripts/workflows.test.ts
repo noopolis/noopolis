@@ -65,11 +65,15 @@ for (const file of files) {
       const preplanIndex = gateSteps.findIndex(s => s.run === "node scripts/ci-plan.ts --preplan");
       const typecheckIndex = gateSteps.findIndex(s => s.run === "pnpm typecheck");
       const planIndex = gateSteps.findIndex(s => s.run === "node scripts/ci-plan.ts --github-output");
+      const lintIndex = gateSteps.findIndex(s => s.run === "node scripts/ci-plan.ts --run-lint");
+      const depCheckIndex = gateSteps.findIndex(s => s.run === "pnpm lint:deps");
       const builderBuildIndex = gateSteps.findIndex(s => s.run === "pnpm --filter @noopolis/builder build");
+      const websiteBuildIndex = gateSteps.findIndex(s => s.run === "pnpm --filter @noopolis/website build");
       const cliBuildIndex = gateSteps.findIndex(s => s.run === "pnpm --filter noopolis build");
       const targetedIndex = gateSteps.findIndex(s => s.run === "node scripts/ci-plan.ts --run-targeted");
       assert.ok(preplanIndex >= 0 && typecheckIndex > preplanIndex && planIndex > typecheckIndex);
-      assert.ok(builderBuildIndex > planIndex && cliBuildIndex > planIndex && targetedIndex > cliBuildIndex);
+      assert.ok(lintIndex > planIndex && depCheckIndex > planIndex);
+      assert.ok(builderBuildIndex > planIndex && websiteBuildIndex > builderBuildIndex && cliBuildIndex > planIndex && targetedIndex > cliBuildIndex);
       assert.ok(gate.outputs?.mode, "gate job must expose mode output");
 
       assert.equal(testJob.needs, "gate");

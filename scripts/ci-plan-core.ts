@@ -34,6 +34,10 @@ export interface CiPlanResult {
   readonly needsFfmpeg: boolean;
   readonly needsBuilderBuild: boolean;
   readonly needsCliBuild: boolean;
+  readonly needsWebsiteBuild: boolean;
+  readonly needsDepCheck: boolean;
+  readonly lintAll: boolean;
+  readonly lintFiles: readonly string[];
   readonly note: string;
 }
 
@@ -58,6 +62,11 @@ const BROAD_CONFIG_PATTERNS: readonly RegExp[] = [
 
 const MAX_TARGETED_FAST_FILES = 150;
 const MAX_TARGETED_FAST_WITH_EXTENDED = 40;
+
+const LINTABLE_CODE_RE = /\.[cm]?[jt]sx?$/;
+const LINT_ALL_CONFIG_RE = /^(?:eslint\.config\.[^/]+|package\.json|pnpm-lock\.yaml)$/;
+const DEP_CHECK_EXTRA_RE = /^(?:\.dependency-cruiser\.cjs|package\.json|pnpm-lock\.yaml|tsconfig(?:\.[^/]+)?\.json|packages\/[^/]+\/(?:package\.json|tsconfig(?:\.[^/]+)?\.json)|website\/(?:package\.json|tsconfig(?:\.[^/]+)?\.json|astro\.config\.[^/]+))$/;
+const WEBSITE_BUILD_RE = /^(?:website\/(?!src\/content\/.+\.md$)|packages\/builder\/scripts\/(?:landing-[^/]+|builder-freshness)\.ts$)/;
 
 const FFMPEG_TEST_FILES = new Set(["packages/builder/scripts/landing-media-verify.test.ts"]);
 const BUILDER_DIST_TEST_FILES = new Set(["packages/noopolis/scripts/folder-package.test.ts"]);
@@ -114,6 +123,10 @@ export function docsOnlyPlan(): CiPlanResult {
     needsFfmpeg: false,
     needsBuilderBuild: false,
     needsCliBuild: false,
+    needsWebsiteBuild: false,
+    needsDepCheck: false,
+    lintAll: false,
+    lintFiles: [],
     note: "",
   };
 }
@@ -167,6 +180,19 @@ export function planCi(input: CiPlanInput): CiPlanResult {
   }
 
   const coverageNote = buildCoverageNote(browserFiles, optInFiles);
+  const allChangedPaths = [...new Set(paths)].sort();
+  const hasNonAdditive = input.changes.some((c) => c.status !== "A" && c.status !== "M");
+  const needsWebsiteBuild = reliablePr
+    ? allChangedPaths.some((f) => WEBSITE_BUILD_RE.test(f))
+    : false;
+  const lintFiles = reliablePr
+    ? additivePaths.filter((f) => isSafeRelativeTestPath(f) && LINTABLE_CODE_RE.test(f))
+    : [];
+  const lintAll = !reliablePr || allChangedPaths.some((f) => LINT_ALL_CONFIG_RE.test(f));
+  const needsDepCheck =
+    !reliablePr ||
+    hasNonAdditive ||
+    allChangedPaths.some((f) => LINTABLE_CODE_RE.test(f) || DEP_CHECK_EXTRA_RE.test(f));
 
   const broad = (reason: string): CiPlanResult => ({
     mode: "broad",
@@ -174,8 +200,12 @@ export function planCi(input: CiPlanInput): CiPlanResult {
     config: extraExtendedFiles.length ? "vitest.config.ts" : "",
     files: extraExtendedFiles,
     needsFfmpeg: extraExtendedFiles.some((f) => FFMPEG_TEST_FILES.has(f)),
-    needsBuilderBuild: extraExtendedFiles.some((f) => BUILDER_DIST_TEST_FILES.has(f)),
+    needsBuilderBuild: needsWebsiteBuild || extraExtendedFiles.some((f) => BUILDER_DIST_TEST_FILES.has(f)),
     needsCliBuild: extraExtendedFiles.some((f) => CLI_DIST_TEST_FILES.has(f)),
+    needsWebsiteBuild,
+    needsDepCheck,
+    lintAll,
+    lintFiles: lintAll ? [] : lintFiles,
     note: coverageNote,
   });
 
@@ -209,8 +239,12 @@ export function planCi(input: CiPlanInput): CiPlanResult {
       config: hasExtended ? "vitest.config.ts" : "vitest.fast.config.ts",
       files: additivePaths,
       needsFfmpeg: additivePaths.some((f) => FFMPEG_TEST_FILES.has(f)),
-      needsBuilderBuild: additivePaths.some((f) => BUILDER_DIST_TEST_FILES.has(f)),
+      needsBuilderBuild: needsWebsiteBuild || additivePaths.some((f) => BUILDER_DIST_TEST_FILES.has(f)),
       needsCliBuild: additivePaths.some((f) => CLI_DIST_TEST_FILES.has(f)),
+      needsWebsiteBuild,
+      needsDepCheck,
+      lintAll,
+      lintFiles: lintAll ? [] : lintFiles,
       note: "",
     };
   }
@@ -244,8 +278,12 @@ export function planCi(input: CiPlanInput): CiPlanResult {
     config: hasExtended ? "vitest.config.ts" : "vitest.fast.config.ts",
     files: targetFiles,
     needsFfmpeg: targetFiles.some((f) => FFMPEG_TEST_FILES.has(f)),
-    needsBuilderBuild: targetFiles.some((f) => BUILDER_DIST_TEST_FILES.has(f)),
+    needsBuilderBuild: needsWebsiteBuild || targetFiles.some((f) => BUILDER_DIST_TEST_FILES.has(f)),
     needsCliBuild: targetFiles.some((f) => CLI_DIST_TEST_FILES.has(f)),
+    needsWebsiteBuild,
+    needsDepCheck,
+    lintAll,
+    lintFiles: lintAll ? [] : lintFiles,
     note: scopedNote,
   };
 }
