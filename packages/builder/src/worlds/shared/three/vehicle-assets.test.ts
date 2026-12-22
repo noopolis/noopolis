@@ -47,6 +47,8 @@ it("takes the face slope of a train in a hall from its own origin, where float s
   pinQuality("high");
   const scene = new SceneMaterials(), { vertexShader, fragmentShader } = scene.surface("solid");
   expect(vertexShader).toContain("rigid?world-itemAtScale.xyz");
+  // Only authored models take it: a live station board is lit as indoors too and must not change.
+  expect(vertexShader).toMatch(/#ifdef AUTHORED_SURFACE\n {2}bool rigid=[^\n]+\n#else\n {2}const bool rigid=false;/);
   expect(fragmentShader).toContain("facePoint=smoothLit<-.5 ? smoothNormal : lightPoint");
   expect(fragmentShader).toContain("cross(dFdx(facePoint)*512.,dFdy(facePoint)*512.)");
   scene.dispose();
