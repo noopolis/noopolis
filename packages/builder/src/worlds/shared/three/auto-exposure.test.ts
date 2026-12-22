@@ -59,10 +59,10 @@ describe("auto-exposure stop limits and night guard", () => {
 
     const [nightMin, nightMax] = exposureStopLimits(1);
     assert.equal(nightMin, -0.7);
-    assert.equal(nightMax, 0.4);
+    assert.ok(nightMax > 0 && nightMax <= 0.4, `night max stops ${nightMax} must stay <= 0.4`);
 
     const [, duskMax] = exposureStopLimits(0.5);
-    assert.ok(duskMax > 0.4 && duskMax < 1.6);
+    assert.ok(duskMax > nightMax && duskMax < 1.6);
   });
 });
 

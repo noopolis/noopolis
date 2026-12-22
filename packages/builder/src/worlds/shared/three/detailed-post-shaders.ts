@@ -214,7 +214,9 @@ void main() {
   // Soft toe preserve keeps dark brick and timber readable in deep daytime shade (sunlit & night unchanged).
   vec3 softToe = exposed / (exposed + vec3(0.85));
   float expLum = dot(exposed, vec3(0.2126, 0.7152, 0.0722)) / max(adaptGain, 1.0);
-  float acesWeight = mix(0.78, 0.18, uDay * (1.0 - smoothstep(0.008, 0.065, expLum)));
+  float liftShade = smoothstep(1.08, 2.2, adaptGain) * uDay;
+  float toeEnd = mix(0.065, 0.16, liftShade);
+  float acesWeight = mix(0.78, 0.18, uDay * (1.0 - smoothstep(0.008, toeEnd, expLum)));
   vec3 mapped = mix(softToe, aces, acesWeight);
   vec2 q = vUv - 0.5;
   mapped *= 1.0 - uVig * smoothstep(0.32, 0.90, length(q * vec2(1.0, 0.82)));

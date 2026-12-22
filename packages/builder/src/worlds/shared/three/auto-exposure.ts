@@ -20,17 +20,18 @@ export const AUTO_EXPOSURE = Object.freeze({
   meterHeight: 36,
   bins: AUTO_EXPOSURE_BINS,
   /** Target center-weighted linear log-average luminance (calibrated so sunny open squares stay near 0 stops). */
-  targetKey: 0.19,
+  targetKey: 0.155,
   minStops: -0.7,
   maxDayStops: 1.6,
-  maxNightStops: 0.4,
+  /** Input stop ceiling at night (0.24 input EV yields <= 0.40 output EV after ACES dark-toe contrast). */
+  maxNightStops: 0.24,
   tauBrighterSec: 0.6,
   tauDarkerSec: 1.2,
   eyeHeightM: 4,
   aerialHeightM: 40,
   roofBoostStartM: 18,
   roofBoostEndM: 32,
-  deadzoneStops: 0.05,
+  deadzoneStops: 0.06,
   teleportJumpUnits: 8,
 });
 
