@@ -80,9 +80,13 @@ function drawDbLcdFace(
   const xPos = (lx: number) => dir * lx;
   const border = 0.066;
   const insetW = w - border * 2, insetH = h - border * 2;
-  // Inner core stops short of +/-d/2 so the LCD glass sits deeply recessed behind the thick dark frame.
-  const recessZ = dir * (d / 2 - 0.036);
-  const textZ = dir * (d / 2 - 0.024);
+  // Inner core stops short of +/-d/2 so the LCD glass sits deeply recessed behind the thick dark frame
+  // with generous z-separation (>= 4 mm) between glass layers to prevent depth z-fighting at 25+ m.
+  const recessZ = dir * (d / 2 - 0.042);
+  const lcdZ = dir * (d / 2 - 0.034);
+  const sillZ = dir * (d / 2 - 0.030);
+  const mullionZ = dir * (d / 2 - 0.026);
+  const textZ = dir * (d / 2 - 0.018);
   const frameDepth = 0.048;
   const bezelZ = dir * (d / 2 - frameDepth / 2);
 
@@ -101,17 +105,17 @@ function drawDbLcdFace(
   const padX = 0.045, padY = 0.036;
   const innerW = insetW - padX * 2;
   const innerBandW = innerW / lcdBands.length;
-  lcdBands.forEach((hex, i) => rect(-innerW / 2 + i * innerBandW, -innerW / 2 + (i + 1) * innerBandW, -insetH / 2 + padY, insetH / 2 - padY, recessZ + dir * 0.001, selfLit(hex)));
+  lcdBands.forEach((hex, i) => rect(-innerW / 2 + i * innerBandW, -innerW / 2 + (i + 1) * innerBandW, -insetH / 2 + padY, insetH / 2 - padY, lcdZ, selfLit(hex)));
   // Subtle mirrored hall-window sill and thin vertical mullions reflected across the recessed cover glass.
   const mullion = selfLit("#133654");
-  rect(-insetW / 2, insetW / 2, -insetH / 2, -insetH / 2 + padY + 0.025, recessZ + dir * 0.002, selfLit("#286a90"));
-  rect(-insetW / 2, insetW / 2, -insetH / 2 + padY + 0.025, -insetH / 2 + padY + 0.038, recessZ + dir * 0.003, mullion);
+  rect(-insetW / 2, insetW / 2, -insetH / 2, -insetH / 2 + padY + 0.025, sillZ, selfLit("#286a90"));
+  rect(-insetW / 2, insetW / 2, -insetH / 2 + padY + 0.025, -insetH / 2 + padY + 0.038, mullionZ, mullion);
   for (let p = 0; p < 6; p++) {
     const mx = -insetW * 0.42 + p * (insetW * 0.165);
-    rect(mx, mx + 0.011, -insetH / 2, insetH / 2, recessZ + dir * 0.003, mullion);
+    rect(mx, mx + 0.011, -insetH / 2, insetH / 2, mullionZ, mullion);
   }
   const splitX = -insetW / 2 + insetW * 0.22;
-  rect(splitX - 0.002, splitX + 0.002, -insetH / 2 + padY, insetH / 2 - padY, recessZ + dir * 0.003, mullion);
+  rect(splitX - 0.002, splitX + 0.002, -insetH / 2 + padY, insetH / 2 - padY, mullionZ, mullion);
 
   if (!entry) {
     drawSignLine(mesh, `${mount.spec.platformLabel}  S-Bahn`, {

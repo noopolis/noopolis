@@ -8,7 +8,7 @@ import { BAY, BAYS, WEST, columns, metres, stationPoint as at, stationYaw } from
 const glaze = (hex: string): Rgb => { const [r, g, b] = rgb(hex); return [r, -1 - g, b]; };
 const IRON = rgb("#24292e"), STEEL = rgb("#3b4147"), STEEL_DUST = rgb("#4c5258");
 const STEEL_BASE = rgb("#1d2125"), EDGE = rgb("#555b60");
-const RUST = rgb("#5c402e"), RUST_DARK = rgb("#453023");
+const RUST = rgb("#4a3629"), RUST_DARK = rgb("#3a2b21");
 const ROOF_GLASS = glaze("#ebeae2"), ROOF_GLASS_SUN = glaze("#f3eedd"), ROOF_DIRT = glaze("#a8aaa3");
 const SIDE_GLASS = glaze("#dfe3e4"), SIDE_DIRT = glaze("#b2b7b8");
 const LINING = rgb("#cfc7b0"), SOFFIT = rgb("#b8b09b"), BOARD_SEAM = rgb("#938b78"), STONE = rgb("#7c7870");

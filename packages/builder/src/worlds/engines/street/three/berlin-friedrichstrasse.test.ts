@@ -93,12 +93,12 @@ describe("Friedrichstraße Stadtbahn", () => {
     };
     const { flats, ground } = detail.build(...owner);
     assert.ok(!vertices(flats).some(([x, h, z]) => h >= y && h < y + 0.01 && corridor(x, z)), "flat lid on the lit floor");
-    let lids = 0;
+    let rims = 0;
     for (let i = 0; i < ground!.length; i += 7) {
       const [x, h, z, r] = ground!.subarray(i, i + 4);
-      if (h! >= y && corridor(x!, z!) && Math.abs(r! - 0x59 / 255) < 0.002 && Math.floor(ground![i + 6]!) === Surface.stationSlabs) lids++;
+      if (h! >= y && corridor(x!, z!) && Math.abs(r! - 0x88 / 255) < 0.002 && Math.floor(ground![i + 6]!) === Surface.stationSlabs) rims++;
     }
-    assert.ok(lids >= 6, `expected lit hatch lids, got ${lids}`);
+    assert.ok(rims >= 6, `expected lit flush hatch frames on GroundSink, got ${rims}`);
   });
 
   it("spans both station roofs above the train envelope, with a clear boarding lane", () => {
