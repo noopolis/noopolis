@@ -200,6 +200,10 @@ test("workflows, shared config, lockfile and registry data route safely", () => 
   assert.equal(full.mode, "targeted-fast");
   assert.deepEqual(full.files, ["scripts/workflows.test.ts"]);
 
+  const prText = planFor([".github/workflows/pr-text.yml"]);
+  assert.equal(prText.mode, "targeted-fast");
+  assert.deepEqual(prText.files, ["scripts/commit-policy.test.ts", "scripts/workflows.test.ts"]);
+
   for (const risky of [
     ".github/workflows/ci.yml",
     "package.json",

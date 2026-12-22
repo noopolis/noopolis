@@ -226,14 +226,20 @@ test("ci-status fails on any failed, cancelled, or wrongly skipped upstream job"
   }
 
   const failingCases = [
+    { GATE_RESULT: "", GATE_MODE: "broad", TEST_RESULT: "success" },
+    { GATE_RESULT: "", GATE_MODE: "targeted-fast", TEST_RESULT: "skipped" },
     { GATE_RESULT: "failure", GATE_MODE: "broad", TEST_RESULT: "skipped" },
     { GATE_RESULT: "cancelled", GATE_MODE: "broad", TEST_RESULT: "skipped" },
     { GATE_RESULT: "skipped", GATE_MODE: "docs-only", TEST_RESULT: "skipped" },
+    { GATE_RESULT: "success", GATE_MODE: "broad", TEST_RESULT: "" },
     { GATE_RESULT: "success", GATE_MODE: "broad", TEST_RESULT: "failure" },
     { GATE_RESULT: "success", GATE_MODE: "broad", TEST_RESULT: "cancelled" },
     { GATE_RESULT: "success", GATE_MODE: "broad", TEST_RESULT: "skipped" },
+    { GATE_RESULT: "success", GATE_MODE: "docs-only", TEST_RESULT: "" },
     { GATE_RESULT: "success", GATE_MODE: "docs-only", TEST_RESULT: "failure" },
+    { GATE_RESULT: "success", GATE_MODE: "targeted-fast", TEST_RESULT: "" },
     { GATE_RESULT: "success", GATE_MODE: "targeted-fast", TEST_RESULT: "cancelled" },
+    { GATE_RESULT: "success", GATE_MODE: "targeted-extended", TEST_RESULT: "" },
     { GATE_RESULT: "success", GATE_MODE: "targeted-extended", TEST_RESULT: "failure" },
     { GATE_RESULT: "success", GATE_MODE: "", TEST_RESULT: "skipped" },
     { GATE_RESULT: "success", GATE_MODE: "unknown", TEST_RESULT: "skipped" },

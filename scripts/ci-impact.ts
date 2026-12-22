@@ -325,6 +325,11 @@ export function buildRepoImpactResolver(
         addCandidate("scripts/workflows.test.ts");
         continue;
       }
+      if (p === ".github/workflows/pr-text.yml") {
+        addCandidate("scripts/workflows.test.ts");
+        addCandidate("scripts/commit-policy.test.ts");
+        continue;
+      }
 
       if (p.startsWith("website/")) {
         for (const testFile of WEBSITE_BASE_TESTS) addCandidate(testFile);
