@@ -5,6 +5,7 @@ import { pinQuality } from "../../core/index.ts";
 import { eyeCamera, FLOOR, interiorMesh, MODEL_PER_METRE, robotSeatHeight, sofaMeasures, trafficPoint, type RestTag } from "../layout/index.ts";
 import { preloadBodyModels } from "./body-models.ts";
 import type { BodyTraffic } from "./body-parts.ts";
+import { fitTransitStandIn } from "./cabin-riders.ts";
 import { cityMesh } from "./city-mesh.ts";
 import { untexturedBytes } from "./custom-layer-fit-test-support.ts";
 import { preloadInteriorKit } from "./interior-kit-files.ts";
@@ -205,7 +206,7 @@ it("seats every body and coat cleanly across train, office chair, sofa, bench, c
         traffic = vehicleFrame(drive, wideCam);
         floorY = 0; metre = unit; checkShoes = false;
       }
-      const frame = robotBodyFrame(simpleCam, mesh, null, traffic, 64, id, { tick: 2, idle: 50 });
+      const frame = robotBodyFrame(simpleCam, mesh, null, traffic, 64, id, { tick: 2, idle: 10 });
       const part = frame.traffic?.find((p) => "character" in p && p.character);
       if (!part || !("character" in part)) throw Error(`missing part for ${spec.label} on ${kind}`);
       layer.begin();
@@ -216,7 +217,9 @@ it("seats every body and coat cleanly across train, office chair, sofa, bench, c
       holder.updateMatrixWorld(true);
 
       const shoes = checkShoes ? measureShoes(holder, floorY, metre) : null;
-      const hands = measureHands(holder, metre, checkLap, kind === "train");
+      const held = part.character?.held;
+      const checkUnheldLap = checkLap && !held?.[0] && !held?.[1];
+      const hands = measureHands(holder, metre, checkUnheldLap, kind === "train");
       const worstShoe = shoes ? (shoes[0].heelMm >= shoes[1].heelMm ? shoes[0] : shoes[1]) : null;
       if (worstShoe) {
         const grounded = Math.abs(worstShoe.heelMm) <= 5 && Math.abs(worstShoe.toeMm) <= 5;
@@ -224,7 +227,7 @@ it("seats every body and coat cleanly across train, office chair, sofa, bench, c
         if (!grounded && !levelHang) faults.push(`${spec.label} @ ${kind}: shoe heel=${worstShoe.heelMm}mm toe=${worstShoe.toeMm}mm pitch=${worstShoe.pitchDeg}deg`);
       }
       if (hands.maxCutMm > 0) faults.push(`${spec.label} @ ${kind}: hand cuts ${hands.cutPart} by ${hands.maxCutMm}mm`);
-      if (checkLap && hands.lapGapMm !== null && hands.lapGapMm > 5) faults.push(`${spec.label} @ ${kind}: lap hand floats ${hands.lapGapMm}mm above cloth`);
+      if (checkUnheldLap && hands.lapGapMm !== null && hands.lapGapMm > 5) faults.push(`${spec.label} @ ${kind}: lap hand floats ${hands.lapGapMm}mm above cloth`);
       rows.push(`${spec.label.padEnd(18)} ${kind.padEnd(10)} heel=${worstShoe ? worstShoe.heelMm.toFixed(1) : "n/a"}mm toe=${worstShoe ? worstShoe.toeMm.toFixed(1) : "n/a"}mm pitch=${worstShoe ? worstShoe.pitchDeg.toFixed(1) : "n/a"}deg cut=${hands.maxCutMm}mm(${hands.cutPart}) lap=${hands.lapGapMm ?? "n/a"}mm`);
 
       if (kind === "train") {
@@ -269,13 +272,13 @@ it("seats every body and coat cleanly across train, office chair, sofa, bench, c
     layer.dispose();
   }
 
-  // Fallback robot and procedural coated person on BR 481 S7 (boarding, seated, alighting).
+  // Fallback robot (armoured) and procedural coated person (ingrid-braun) on BR 481 S7/S3.
   const asset = vehicleAsset({ name: "sbahn-br481", section: "cab", unit: 1 }, true)!;
   expect(asset.seats.length).toBeGreaterThan(2);
-  for (const kind of ["robot", "person"] as const) {
+  for (const [kind, riderId] of [["robot", "bot-0"], ["person", "ingrid-braun"]] as const) {
     const looks = () => kind;
     const mesh = cityMesh(); mesh.looks = looks;
-    const pose = { id: "s7", mode: "rail" as const, vehicleModel: "sbahn-br481", railSeats: [null, id] };
+    const pose = { id: "s7", mode: "rail" as const, vehicleModel: "sbahn-br481", railSeats: [null, riderId] };
     const [seat] = fleetPassengerSeats(pose, 0, 1, cab);
     const car: TrafficInstance = { id: "car", mode: "train", model: "train", at: [0, 0, 0], heading: 0, turn: [1, 0], scale: unit, step: 0, ink: [1, 1, 1], mesh: cab,
       fleet: { index: 0, count: 1, looks, pose } };
@@ -284,45 +287,86 @@ it("seats every body and coat cleanly across train, office chair, sofa, bench, c
     const stand: [number, number, number] = [(sx + .34) * unit, 1 * unit, sz * unit];
     const seatAt: [number, number, number] = [sx * unit, seat!.level * unit - robotSeatHeight * walking, sz * unit];
     const rest: RestTag = { kind: "transit", floor: (seat!.level - 1) * unit, back: .15 * unit, front: .21 * unit, armrest: sz < 0 ? -1 : 1 };
-    let minBack = Infinity, minCush = Infinity, minBulk = Infinity, minWall = Infinity, minY = Infinity, seen = 0;
+    let minBack = Infinity, minCush = Infinity, minBulk = Infinity, minWall = Infinity, minY = Infinity, seatedMinY = Infinity, pts = 0;
+    let seatedMinX = Infinity, seatedMaxX = -Infinity, firstSitHipMinX = Infinity, firstSitHipMaxX = -Infinity;
     const why = { back: "", cush: "", bulk: "", wall: "", floor: "" };
     const samples: Array<{ tag: string; traffic: readonly BodyTraffic[] }> = [{ tag: "seated", traffic: [v!] }];
     for (const rising of [false, true]) {
       for (let k = 0; k <= 20; k++) {
         const u = k / 20;
         const poseSit = u > 0
-          ? { id, mode: "walk" as const, at: seatAt, heading: 0, scale: walking, posture: "seated" as const, moving: false, rest, sit: { settled: u, stand, facing: 0, rising } }
-          : { id, mode: "walk" as const, at: stand, heading: 0, scale: walking, moving: false, rest };
+          ? { id: riderId, mode: "walk" as const, at: seatAt, heading: 0, scale: walking, posture: "seated" as const, moving: false, rest, sit: { settled: u, stand, facing: 0, rising } }
+          : { id: riderId, mode: "walk" as const, at: stand, heading: 0, scale: walking, moving: false, rest };
         samples.push({ tag: `${rising ? "rise" : "sit"}=${u.toFixed(2)}`, traffic: trafficInstances([poseSit], "modern", {}, undefined, looks) });
       }
     }
+    // Ingrid's first sitting frame (settled=0.95) must share the settled seat X (no 11 cm forward jump off cushion).
+    if (kind === "person") {
+      const firstSit = samples.find((s) => s.tag === "sit=0.95")!.traffic[0]!;
+      expect(Math.abs(firstSit.at[0]! / unit - sx)).toBeLessThan(.005);
+    }
     for (const { tag, traffic } of samples) {
-      const frame = robotBodyFrame(simpleCam, mesh, null, traffic, 64, id, { tick: 2, idle: 50 });
-      for (const p of frame.traffic!.filter((q) => q.id === id)) {
-        seen++;
-        for (const face of p.mesh.faces) for (const pt of face.points) {
+      const frame = robotBodyFrame(simpleCam, mesh, null, traffic, 64, riderId, { tick: 2, idle: 50 });
+      for (const p of frame.traffic!.filter((q) => q.id === riderId)) {
+        const checkPt = (pt: readonly number[]): void => {
+          pts++;
           const w = trafficPoint(pt, p);
           const x = w[0]! / unit - sx, y = w[1]! / unit - 1, z = w[2]! / unit - sz;
           const box = (cx: number, cy: number, cz: number, dx: number, dy: number, dz: number) =>
             Math.max(Math.abs(x - cx) - dx, Math.abs(y - cy) - dy, Math.abs(z - cz) - dz);
-          const db = box(-.198, .705, 0, .045, .26, .215), dc = box(0, .405, 0, .21, .055, .215);
+          const db = box(-.198, kind === "robot" ? .98 : .705, 0, .045, kind === "robot" ? .54 : .26, .215), dc = box(0, .405, 0, .21, .055, .215);
           const dk = y < .515 ? 7.8 - sx - x : Infinity, dw = 1.486 - Math.abs(z + sz);
           if (db < minBack) { minBack = db; why.back = tag; }
           if (dc < minCush) { minCush = dc; why.cush = tag; }
           if (dk < minBulk) { minBulk = dk; why.bulk = tag; }
           if (dw < minWall) { minWall = dw; why.wall = tag; }
           if (tag !== "sit=0.00" && tag !== "rise=0.00" && y < minY) { minY = y; why.floor = tag; }
+          if (tag === "seated") {
+            if (y < seatedMinY) seatedMinY = y;
+            if (x < seatedMinX) seatedMinX = x;
+            if (x > seatedMaxX) seatedMaxX = x;
+          }
+          if (tag === "sit=0.95" && y >= .44 && y <= .66 && x > -.22) {
+            if (x < firstSitHipMinX) firstSitHipMinX = x;
+            if (x > firstSitHipMaxX) firstSitHipMaxX = x;
+          }
+        };
+        if (p.mesh.vertices.length) {
+          for (let i = 0; i < p.mesh.vertices.length; i += 6) checkPt([p.mesh.vertices[i]!, p.mesh.vertices[i + 1]!, p.mesh.vertices[i + 2]!]);
+        } else {
+          for (const face of p.mesh.faces) for (const pt of face.points) checkPt(pt);
         }
       }
     }
-    expect(seen).toBeGreaterThan(20);
+    expect(pts).toBeGreaterThan(10000);
     const backLimit = kind === "robot" ? -.002 : -.015;
     if (minBack < backLimit) faults.push(`fallback-${kind} @ s7: back cut ${(minBack * 1000).toFixed(1)}mm [${why.back}]`);
     if (minCush < -.002) faults.push(`fallback-${kind} @ s7: cushion cut ${(minCush * 1000).toFixed(1)}mm [${why.cush}]`);
     if (minBulk < -.002) faults.push(`fallback-${kind} @ s7: bulkhead cut ${(minBulk * 1000).toFixed(1)}mm [${why.bulk}]`);
     if (minWall < -.002) faults.push(`fallback-${kind} @ s7: wall cut ${(minWall * 1000).toFixed(1)}mm [${why.wall}]`);
     if (minY < -.003) faults.push(`fallback-${kind} @ s7: floor cut ${(minY * 1000).toFixed(1)}mm [${why.floor}]`);
+    // Catch floating or sinking over cushion/floor (+10 cm seat height mutation fails both robot and person).
+    if (kind === "robot" && (seatedMinY < .455 || seatedMinY > .495)) {
+      faults.push(`fallback-robot @ s7: seated base y=${(seatedMinY * 1000).toFixed(1)}mm (expect 455..495mm on 460mm cushion)`);
+    }
+    if (kind === "person" && (seatedMinY < -.003 || seatedMinY > .06)) {
+      faults.push(`fallback-person @ s7: seated sole y=${(seatedMinY * 1000).toFixed(1)}mm (expect -3..60mm on floor)`);
+    }
+    if (kind === "robot" && (seatedMinX > .05 || seatedMaxX < .10)) {
+      faults.push(`fallback-robot @ s7: slid off cushion x=[${(seatedMinX * 1000).toFixed(1)}, ${(seatedMaxX * 1000).toFixed(1)}]mm`);
+    }
+    if (kind === "person") {
+      const onCush = Math.max(0, Math.min(firstSitHipMaxX, .21) - Math.max(firstSitHipMinX, -.21)) / Math.max(.01, firstSitHipMaxX - firstSitHipMinX);
+      if (onCush < .6) faults.push(`fallback-person @ s3 first sit: only ${(onCush * 100).toFixed(1)}% of thigh/seat on cushion`);
+    }
   }
+  // Wide fallback robot near the side wall: catches wallRoom regressions (+13 cm mutation pushes 115 mm into the wall).
+  const wideBot = cityMesh();
+  wideBot.box(0, .35, 0, .24, .7, 1.04, "#888");
+  const wallSeatZ = 1.069 * unit;
+  const wideFit = fitTransitStandIn([wideBot], unit, .46 * unit, .15 * unit, 1, [0, .46 * unit - robotSeatHeight * unit, wallSeatZ], [1, 0]);
+  const wideMaxZ = wideFit.at[2] / unit + .52 * wideFit.scale / unit;
+  if (wideMaxZ > 1.486) faults.push(`fallback-robot wide wall cut: maxZ=${(wideMaxZ * 1000).toFixed(1)}mm > 1486mm`);
 
   if (process.env.MATRIX_REPORT) console.log(rows.join("\n"));
   expect(rows.length).toBe(bodies.length * 6);
