@@ -20,6 +20,7 @@ import { cityPalette } from "./city-palettes.ts";
 import { drawBerlinPlatformDetail } from "./city-platform-detail.ts";
 import { clearPlatformHoleFoot } from "./city-platform-openings.ts";
 import { drawParisBirHakeimStation, isParisBirHakeimPlatform } from "./station-place-paris.ts";
+import { drawAmsterdamCentraalPlatform, isAmsterdamCentraalPlatform } from "./station-place-amsterdam.ts";
 
 // Half the standard gauge (1.435 m) between rail centres, in units.
 export const HALF_GAUGE = 1.435 / 2 / CITY_UNIT;
@@ -321,6 +322,7 @@ function platform(sink: BackdropSink, index: DetailIndex, cover: MapCover): void
   const y = elevPlatY !== undefined ? elevPlatY + 0.001 : railway ? RAILWAY_PLATFORM_Y : SIDEWALK_Y + 0.0015;
   if (elevPlatY !== undefined && isFriedrichstrasse(index.map.city, cover)) return drawBerlinPlatformDetail(sink, index.map, cover, y);
   if (elevPlatY !== undefined && isParisBirHakeimPlatform(index.map, cover)) return drawParisBirHakeimStation(sink, index.map, cover);
+  if (elevPlatY === undefined && isAmsterdamCentraalPlatform(index.map, cover)) return drawAmsterdamCentraalPlatform(sink, index.map, cover, y);
   if (elevPlatY === undefined) {
     for (const [a, b, c] of triangulate(cover.rings)) sink.triangle([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], d.platform);
     const closed = [...ring, ring[0]!];
