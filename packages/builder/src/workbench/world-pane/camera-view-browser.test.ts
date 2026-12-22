@@ -141,6 +141,8 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
     const home = await settled();
     if (moved) assert.notEqual(home, start, "the view was moved off the city's own framing");
     await page.locator('[data-v33-tool="measure"]').click();
+    await page.locator(".v33-tool-dock-measure").getByRole("button", { name: "Live trends" }).click();
+    await page.locator('[data-v33-tool="measure"]').click();
     await page.locator('[data-measure="systems"]').click();
     await panel(page).locator('[data-sys-card="services"]').click();
     await panel(page).locator('[data-sys-card="feeds"]').click();
@@ -151,7 +153,7 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
       const hud = [...document.querySelectorAll<HTMLElement>(".orbit-pane > .world-hud")].find((el) => !el.closest(".v33-cam-render"));
       return { focus: document.documentElement.dataset["cameraFocus"] ?? "", shown: !!hud && getComputedStyle(hud).display !== "none" };
     });
-    const beforeCard = await card();
+    assert.equal((await card()).shown, true, "the world's own place card is visible before opening a camera");
     await panel(page).getByRole("button", { name: "Open Bank" }).click();
     await page.waitForFunction(() => [...document.querySelectorAll<HTMLElement>(".orbit-pane")].some((el) => !el.closest(".v33-cam-render") && !!el.dataset["cutaway"]), undefined, { timeout: 60_000 });
     assert.notEqual((await main()).cutaway, "", "the world shows the camera's place");
@@ -165,7 +167,7 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
     assert.equal(after.camera, before.camera, "leaving the camera restores the previous framing exactly");
     assert.equal((await card()).focus, "", "the camera focus mark is gone after Back");
     assert.equal(await page.locator("html[data-camera-focus]").count(), 0);
-    assert.equal((await card()).shown, beforeCard.shown, "the world's own place card returns to its prior state once the camera closes");
+    assert.equal((await card()).shown, true, "the world's own place card is back once the camera closes");
     assert.deepEqual(errors, []);
     await page.close();
   });

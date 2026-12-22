@@ -85,7 +85,7 @@ async function openNight(
     window.dispatchEvent(new Event("resize"));
     window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail }));
   }, camera);
-  await page.locator('.orbit-pane[data-map-tiles-pending="0"]').waitFor({ timeout: READY_TIMEOUT_MS }).catch(() => undefined);
+  await page.locator('.orbit-pane[data-map-tiles-pending="0"]').waitFor({ timeout: READY_TIMEOUT_MS });
   await waitFrames(page, look === "detailed" ? 12 : 6);
 }
 
