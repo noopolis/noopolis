@@ -184,6 +184,7 @@ export class SunShadowPass {
     u.sunCinematic.value[0] = cinematic ? 1 : 0;
     u.sunCinematic.value[1] = cinematic ? 1 : (sun?.buildingLight ?? 0);
     u.sunCinematic.value[2] = 0.74;
+    u.sunCinematic.value[3] = sun?.detailedShade ?? 0;
     this.deferred = false;
     this.applyMoon(moon);
     if (!sun) {

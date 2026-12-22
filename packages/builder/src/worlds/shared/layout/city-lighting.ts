@@ -1,4 +1,4 @@
-import { cinematicLighting } from "../../core/index.ts";
+import { cinematicLighting, renderLook } from "../../core/index.ts";
 import { lamplight } from "./scene-light.ts";
 import type { Vec3 } from "./scene-camera.ts";
 import { lunarPosition } from "./moon-position.ts";
@@ -12,6 +12,8 @@ export type { SunContext };
 export interface SunLight {
   /** Daytime strength of live building materials, sky bounce and highlight compression. */
   buildingLight?: number;
+  /** Photo-calibrated daylight shade factor (0..1) active only in the Detailed look during daylight. */
+  detailedShade?: number;
   /** Unit vector toward the sun (+X east, +Y up, +Z south). */
   direction: Vec3;
   /** Unit vector used for shadow projection (elevation clamped to avoid infinite grazing shadows). */
@@ -78,6 +80,27 @@ const NIGHT_ELEVATION = -8.5, DAY_ELEVATION = 12;
 
 // The most of the sky's fill that live daylight gives to the sun: firmer shade under the same total light.
 const SKY_TO_SUN = 0.07;
+
+/** Named photo-calibrated daylight shade constants for the Detailed look (shared for material calibration). */
+export const DAYLIGHT_SHADE = {
+  dayShadowInteractive: [0.655, 0.660, 0.672] as Vec3,
+  dayShadowCinematic: [0.640, 0.648, 0.665] as Vec3,
+  highSunHueInteractive: [0.99, 0.97, 0.94] as Vec3,
+  highSunHueCinematic: [0.99, 0.97, 0.94] as Vec3,
+  midSunHueInteractive: [1.08, 0.84, 0.56] as Vec3,
+  midSunHueCinematic: [1.11, 0.86, 0.58] as Vec3,
+  directPowerInteractive: [0.87, 0.525] as readonly [number, number],
+  directPowerCinematic: [1.05, 0.855] as readonly [number, number],
+  goldenShadowInteractive: [0.44, 0.48, 0.57] as Vec3,
+  goldenShadowCinematic: [0.42, 0.46, 0.56] as Vec3,
+  overcastBase: [0.81, 0.81, 0.82] as Vec3,
+  overcastRainDrop: [0.12, 0.12, 0.11] as Vec3,
+  skyZenithTint: [1.02, 1.02, 1.05] as Vec3,
+  groundBounceTint: [0.96, 0.93, 0.89] as Vec3,
+  wallBounceTint: [1.02, 1.00, 0.97] as Vec3,
+  dayAoStrength: 0.40,
+  dayShadowToeBlend: 0.18,
+} as const;
 const luma = (c: Vec3): number => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 const scaled = (c: Vec3, k: number): Vec3 => [c[0] * k, c[1] * k, c[2] * k];
 
@@ -122,6 +145,7 @@ export function cityLighting(
   weather?: CloudCover | null,
   sunContext?: SunContext | null,
   mode: boolean | "interactive" = cinematicLighting(),
+  detailed = renderLook() === "detailed",
 ): CityLight {
   if (!daylight && !weather) return neutralLight;
   if (!sunContext || daylight?.minute === undefined || !Number.isFinite(daylight.minute)) {
@@ -158,24 +182,39 @@ export function cityLighting(
 
   // Direct sun hue shifts from deep golden-amber near the horizon to crisp warm white at high elevation.
   const lowSunHue: Vec3 = cinematic ? [1.26, 0.58, 0.22] : [1.22, 0.54, 0.19];
-  const midSunHue: Vec3 = cinematic ? [1.14, 0.85, 0.52] : [1.08, 0.78, 0.46];
-  const highSunHue: Vec3 = cinematic ? [1.05, 0.98, 0.88] : [1.0, 0.95, 0.87];
+  const midSunHue: Vec3 = detailed
+    ? (cinematic ? DAYLIGHT_SHADE.midSunHueCinematic : DAYLIGHT_SHADE.midSunHueInteractive)
+    : (cinematic ? [1.14, 0.85, 0.52] : [1.08, 0.78, 0.46]);
+  const highSunHue: Vec3 = detailed
+    ? (cinematic ? DAYLIGHT_SHADE.highSunHueCinematic : DAYLIGHT_SHADE.highSunHueInteractive)
+    : (cinematic ? [1.05, 0.98, 0.88] : [1.0, 0.95, 0.87]);
   const sunHue = real < 10
     ? mix3(lowSunHue, midSunHue, smoothstep(1.0, 10.0, real))
     : mix3(midSunHue, highSunHue, smoothstep(10.0, 28.0, real));
-  const directPower = (cinematic
-    ? mix(1.24, 1.08, smoothstep(5.0, 40.0, el))
-    : mix(1.06, 0.72, smoothstep(5.0, 35.0, el))) * sunAbove * clearness;
+  const [pLo, pHi] = detailed
+    ? (cinematic ? DAYLIGHT_SHADE.directPowerCinematic : DAYLIGHT_SHADE.directPowerInteractive)
+    : (cinematic ? [1.24, 1.08] : [1.06, 0.72]);
+  const directPower = mix(pLo, pHi, smoothstep(5.0, cinematic ? 40.0 : 35.0, el)) * sunAbove * clearness;
   const directSun: Vec3 = [sunHue[0] * directPower, sunHue[1] * directPower, sunHue[2] * directPower];
 
-  // Ambient / shadow fill: deep night matches legacy [0.36, 0.45, 0.66]; blue hour lifts cool cobalt;
-  // clear golden hour casts cool slate-blue shadows; clear midday casts soft sky-blue shadows;
-  // overcast/rain replaces direct sunlight with cool diffuse daytime sky fill.
+  // Ambient / shadow fill: deep night and blue hour stay untouched; in Detailed daylight, camera white balance
+  // keeps clear shade and overcast light neutral grey instead of deep blue.
   const nightAmbient: Vec3 = [0.36, 0.45, 0.66];
   const blueAmbient: Vec3 = [0.35, 0.48, 0.79];
-  const goldenShadow: Vec3 = cinematic ? [0.31, 0.39, 0.57] : [0.37, 0.43, 0.60];
-  const dayShadow: Vec3 = cinematic ? [0.40, 0.49, 0.64] : [0.49, 0.55, 0.65];
-  const overcastFill: Vec3 = [0.76 - 0.14 * rain, 0.80 - 0.13 * rain, 0.85 - 0.10 * rain];
+  const goldenShadow: Vec3 = detailed
+    ? (cinematic ? DAYLIGHT_SHADE.goldenShadowCinematic : DAYLIGHT_SHADE.goldenShadowInteractive)
+    : (cinematic ? [0.31, 0.39, 0.57] : [0.37, 0.43, 0.60]);
+  const dayShadow: Vec3 = detailed
+    ? (cinematic ? DAYLIGHT_SHADE.dayShadowCinematic : DAYLIGHT_SHADE.dayShadowInteractive)
+    : (cinematic ? [0.40, 0.49, 0.64] : [0.49, 0.55, 0.65]);
+  const overcastFill: Vec3 = detailed
+    ? [
+      DAYLIGHT_SHADE.overcastBase[0] - DAYLIGHT_SHADE.overcastRainDrop[0] * rain,
+      DAYLIGHT_SHADE.overcastBase[1] - DAYLIGHT_SHADE.overcastRainDrop[1] * rain,
+      DAYLIGHT_SHADE.overcastBase[2] - DAYLIGHT_SHADE.overcastRainDrop[2] * rain,
+    ]
+    : [0.76 - 0.14 * rain, 0.80 - 0.13 * rain, 0.85 - 0.10 * rain];
+  const detailedShade = detailed ? smoothstep(0.0, 10.0, el) : 0;
 
   let clearAmbient = mix3(nightAmbient, blueAmbient, blueHour);
   clearAmbient = mix3(clearAmbient, goldenShadow, smoothstep(-1.0, 4.0, el) * (1 - smoothstep(10.0, 24.0, el)));
@@ -198,7 +237,9 @@ export function cityLighting(
 
   // A real sun under that floor would light the city from below the horizon while the simulation's day is up.
   const direction = real >= MIN_SHADOW_ELEVATION ? pos.direction : shadowDirection;
-  const { sun: sunColor, sky: ambient } = skyToSun(directSun, skyFill, direction[1], SKY_TO_SUN * buildingLight * clearness);
+  const { sun: sunColor, sky: ambient } = detailed
+    ? { sun: directSun, sky: skyFill }
+    : skyToSun(directSun, skyFill, direction[1], SKY_TO_SUN * buildingLight * clearness);
 
   // The sky the city sees: its colour, its haze and its mirror on water (sky-radiance.ts); set once the moon is known.
   const skyTint: Vec3 = [0, 0, 0];
@@ -210,6 +251,7 @@ export function cityLighting(
     direction,
     shadowDirection,
     ...(buildingLight > 0 && { buildingLight }),
+    ...(detailedShade > 0 && { detailedShade }),
     elevation: el,
     azimuth: pos.azimuth,
     color: sunColor,

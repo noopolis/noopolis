@@ -1,5 +1,5 @@
 import { openingDaylight, type Society } from "@noopolis/model";
-import { liveCityLighting, crowdCounts, faceNow, liveSummary, liveWorn, normalizeLiveFrame, speechAt, type SpeechPose } from "../../core/index.ts";
+import { liveCityLighting, crowdCounts, faceNow, liveSummary, liveWorn, normalizeLiveFrame, renderLook, speechAt, type SpeechPose } from "../../core/index.ts";
 import {
   agentPose, robotEnamel, robotHardware, cityLighting, neutralLight, type CityLight, type SunContext, walkStepFromDistance,
 } from "../layout/index.ts";
@@ -118,10 +118,11 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: Sun
   const opening = openingDaylight(project);
   // The display quality can change while the world is open, so each look at the light asks for its mode again.
   const lightingMode = (): ReturnType<typeof liveCityLighting> | undefined => mapped ? liveCityLighting(qualityProfile().tier) : undefined;
-  let lit: { daylight: LiveDaylight | null | undefined; weather: LiveWeather | null | undefined; mode: ReturnType<typeof lightingMode> };
+  let lit: { daylight: LiveDaylight | null | undefined; weather: LiveWeather | null | undefined; mode: ReturnType<typeof lightingMode>; detailed: boolean };
   function updateLighting(daylight: LiveDaylight | null | undefined, weather?: LiveWeather | null): void {
-    lit = { daylight, weather, mode: lightingMode() };
-    const next = cityLighting(daylight, weather, sun, lit.mode);
+    const detailed = renderLook() === "detailed";
+    lit = { daylight, weather, mode: lightingMode(), detailed };
+    const next = cityLighting(daylight, weather, sun, lit.mode, detailed);
     if (lighting !== next && stage) {
       for (const tone of ["center", "edge"] as const) {
         const key = "--world-sky-" + tone;
@@ -261,7 +262,7 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: Sun
     set, poses, paint,
     get frame() { return frame; },
     get lighting() {
-      if (lit.mode !== lightingMode()) updateLighting(lit.daylight, lit.weather);
+      if (lit.mode !== lightingMode() || lit.detailed !== (renderLook() === "detailed")) updateLighting(lit.daylight, lit.weather);
       return lighting;
     },
     opening,
