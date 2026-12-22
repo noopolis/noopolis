@@ -105,3 +105,18 @@ it("uses healthy frames to finish resident preparation while tiles keep streamin
   budget.begin(183.7, "current");
   expect(budget.slice("tiles")).toBe(4);
 });
+
+it("keeps decode and preparation allowances open alongside tile builds in software WebGL mode", () => {
+  const budget = new FrameBudget();
+  budget.setSoftware(true);
+  budget.begin(0, "current");
+  expect(budget.slice("tiles")).toBe(250);
+  budget.charge("tiles", 250);
+  expect(budget.slice("decode")).toBe(250);
+  budget.charge("decode", 120);
+  expect(budget.slice("bodies")).toBe(250);
+  budget.charge("bodies", 100);
+  expect(budget.slice("firstFrame")).toBe(250);
+  budget.begin(500, "detailed");
+  expect(budget.slice("decode")).toBe(250);
+});

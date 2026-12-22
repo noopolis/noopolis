@@ -57,7 +57,7 @@ export function backdropPainter(): BackdropPainter {
       }
       shown = show;
       const stream = tiles, drawn = stream && show
-        ? frameWork("tiles", ms => stream.frame(view, isSoftwareWebGl() ? 250 : ms, sun))
+        ? frameWork("tiles", ms => stream.frame(view, ms, sun))
         : null, gone = [...released, ...drawn?.released ?? []];
       if (idle !== undefined) { cancelIdleCallback(idle); idle = undefined; }
       if (show && stream?.pending && typeof requestIdleCallback === "function") {
