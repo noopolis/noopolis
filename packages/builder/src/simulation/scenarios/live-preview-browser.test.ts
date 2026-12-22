@@ -7,7 +7,7 @@ import { test } from "vitest";
 import { promisify } from "node:util";
 import { unzipSync } from "fflate";
 import { cityLimit, launchChrome } from "../../../scripts/chrome-driver.ts";
-import { idleFor, playToTick } from "../../../scripts/time-driver.ts";
+import { idleFor, installPacedClock, playToTick } from "../../../scripts/time-driver.ts";
 import { downloadProjectZip, sessionDownload } from "../../../scripts/session-download-driver.ts";
 import { openWithWorkspace, technicalDetails } from "../../../scripts/workspace-driver.ts";
 import { emptyWorkspace } from "@noopolis/model";
@@ -33,7 +33,7 @@ test("offline World plays, records, edits and ends the same project that it down
   const page = await context.newPage(), errors: string[] = [], remote: string[] = [];
   page.on("pageerror", err => errors.push(err.message));
   page.on("request", req => { if (/^https?:/.test(req.url())) remote.push(req.url()); });
-  await page.clock.install();
+  await installPacedClock(page);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   // Press shift, the two-agent Amsterdam newsroom, as the Library made it, saved and opened in the World. The tick fields
   // show with technical details on (Settings > General).
