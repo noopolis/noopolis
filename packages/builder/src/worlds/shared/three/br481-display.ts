@@ -12,9 +12,20 @@ const termini = new Map([
   ["line-s9", ["S9 Flughafen BER", "S9 Spandau"]],
 ]);
 
+const amsterdamTermini = new Map([
+  ["line-sprinter-zaandam", ["Amsterdam Centraal", "Zaandam"]],
+  ["line-ic-direct", ["Amsterdam Centraal", "Rotterdam Centraal"]],
+  ["line-ic-schiphol", ["Amsterdam Centraal", "Schiphol Airport"]],
+]);
+
 export function br481Destination(pose: TrafficPose): string | undefined {
   if (typeof pose.service !== "string" || pose.heading === undefined || !Number.isFinite(pose.heading)) return;
   return termini.get(pose.service)?.[Math.cos(pose.heading) > 0 ? 0 : 1];
+}
+
+export function nsSngDestination(pose: TrafficPose): string | undefined {
+  if (typeof pose.service !== "string" || pose.heading === undefined || !Number.isFinite(pose.heading)) return;
+  return amsterdamTermini.get(pose.service)?.[Math.cos(pose.heading) > 0 ? 0 : 1];
 }
 
 // The car supplies the board centres, reading directions and windscreen rake.
