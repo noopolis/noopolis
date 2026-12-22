@@ -1,134 +1,116 @@
-"""Viaduct supports, exterior stone/iron walls, interior tiled walls, posters, benches and enamel signs for Paris Bir-Hakeim."""
+"""The walls of Bir-Hakeim: white tiles, posters and name signs inside, brick between iron posts outside, and the riveted
+lattice girder with its five arches that carries them."""
 import math
 import bpy
 import bmesh
-from paris_bir_hakeim_geo import (
-    BAY_COUNT, BAY_STEP, EAVE_OUT_Z, GROUND_DROP_Z, HALF_LEN, OUTER_HALF, STAIR_WELLS,
-    add_box, add_strut, new_bm_obj, to_b,
+from paris_bir_hakeim_plan import (
+    HALF_LEN, PIERS, TRUSSES, WALL_IN, WALL_OUT, Bars, add_box, add_lathe, new_obj, to_b,
 )
 
+Mats = dict[str, bpy.types.Material]
+SIGN_BAYS = {1: (1, 6, 12), -1: (3, 7, 12)}
+POSTER = (4.30, 0.25, 3.00)
+POSTERS = 4
 
-def build_viaduct_supports(col: bpy.types.Collection, mats: dict[str, bpy.types.Material], lamp_specs: list[dict]) -> None:
-    """Paris Metro Line 6 steel under-deck girders, riveted cast-iron viaduct columns and limestone plinths down to street level."""
-    bm_girder, bm_plinth = bmesh.new(), bmesh.new()
-    add_box(bm_girder, -HALF_LEN, HALF_LEN, -5.72, 5.72, -1.68, -1.12)
+
+def _text(col: bpy.types.Collection, name: str, body: str, size: float, s: float, t: float, h: float, side: int, mat: bpy.types.Material) -> None:
+    line = bpy.data.curves.new(name=name, type="FONT")
+    line.body, line.size, line.align_x, line.extrude, line.resolution_u = body, size, "CENTER", 0.003, 2
+    obj = bpy.data.objects.new(name, line)
+    col.objects.link(obj)
+    obj.location = to_b(s, t, h)
+    # The wall at +t faces back along +Y in Blender's frame, the other one along -Y.
+    obj.rotation_euler = (math.pi / 2.0, 0.0, math.pi if side > 0 else 0.0)
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.convert(target="MESH")
+    obj.data.materials.append(mat)
+
+
+def _picture(bm: bmesh.types.BMesh, s0: float, s1: float, t: float, h0: float, h1: float, side: int) -> None:
+    """A picture facing the tracks that reads from left to right."""
+    layer = bm.loops.layers.uv.verify()
+    corners = [(s0, h0), (s1, h0), (s1, h1), (s0, h1)]
+    verts = [bm.verts.new(to_b(s, t, h)) for s, h in corners]
+    uvs = [(1, 0), (0, 0), (0, 1), (1, 1)] if side > 0 else [(0, 0), (1, 0), (1, 1), (0, 1)]
+    order = (1, 0, 3, 2) if side > 0 else (0, 1, 2, 3)
+    face = bm.faces.new([verts[k] for k in order])
+    for loop, k in zip(face.loops, order):
+        loop[layer].uv = uvs[k]
+
+
+def build_inside(col: bpy.types.Collection, mats: Mats) -> None:
+    tile, skirt, frame, navy, brown, white = (bmesh.new() for _ in range(6))
+    pictures = [bmesh.new() for _ in range(POSTERS + 1)]
     for side in (1, -1):
-        ws0, ws1, wt0, wt1 = STAIR_WELLS[side]
-        for sa, sb in ((-HALF_LEN, ws0), (ws1, HALF_LEN)):
-            add_box(bm_girder, sa, sb, min(side * 5.72, side * OUTER_HALF), max(side * 5.72, side * OUTER_HALF), -1.68, -1.12)
-        add_box(bm_girder, ws0 - 0.14, ws1 + 0.14, wt0 - 0.12, wt1 + 0.12, -2.62, -2.54)
-        # Steel sides around the stairwell where it hangs below the deck, so no wall tile shows to the street.
-        for t_side in (wt0 - 0.13, wt1 + 0.13):
-            add_box(bm_girder, ws0 - 0.14, ws1 + 0.14, t_side - 0.03, t_side + 0.03, -2.62, -1.12)
-        for s_side in (ws0 - 0.14, ws1 + 0.14):
-            add_box(bm_girder, s_side - 0.03, s_side + 0.03, wt0 - 0.13, wt1 + 0.13, -2.62, -1.12)
-        add_box(bm_girder, -HALF_LEN, HALF_LEN, side * (OUTER_HALF - 0.24), side * (OUTER_HALF + 0.08), -1.78, -0.18)
-    for i in range(0, BAY_COUNT + 1, 2):
-        s = -HALF_LEN + i * BAY_STEP
-        t_lo = -5.65 if (-11.8 <= s <= -3.2) else -OUTER_HALF
-        t_hi = 5.65 if (3.2 <= s <= 11.8) else OUTER_HALF
-        add_box(bm_girder, s - 0.24, s + 0.24, t_lo, t_hi, -2.05, -1.55)
-        for col_t in (-5.35, 0.0, 5.35):
-            add_box(bm_plinth, s - 0.50, s + 0.50, col_t - 0.50, col_t + 0.50, GROUND_DROP_Z, GROUND_DROP_Z + 1.25)
-            add_box(bm_plinth, s - 0.56, s + 0.56, col_t - 0.56, col_t + 0.56, GROUND_DROP_Z + 1.20, GROUND_DROP_Z + 1.38)
-            add_box(bm_girder, s - 0.30, s + 0.30, col_t - 0.30, col_t + 0.30, GROUND_DROP_Z + 1.38, -1.95)
-            add_box(bm_girder, s - 0.44, s + 0.44, col_t - 0.44, col_t + 0.44, -2.25, -1.85)
-            for ds in (-1, 1):
-                add_strut(bm_girder, to_b(s, col_t, -2.95), to_b(s + ds * 1.15, col_t, -1.90), 0.14, 0.18)
-        if i < BAY_COUNT:
-            for t_lamp in (-2.7, 2.7):
-                lamp_specs.append({"type": "POINT", "pos": tuple(to_b(s + BAY_STEP, t_lamp, -3.2)), "energy": 90.0, "color": (1.0, 0.92, 0.80), "radius": 0.6})
-    new_bm_obj(col, "BH_ViaductSteel", bm_girder, mats["exterior_steel"], uv_scale=0.45)
-    new_bm_obj(col, "BH_ViaductPlinths", bm_plinth, mats["exterior_stone"], uv_scale=0.45)
-
-
-def _add_wall_enamel_sign(col: bpy.types.Collection, mats: dict[str, bpy.types.Material], s_pos: float, side: int, idx: int) -> None:
-    wall_t, face_t = side * (OUTER_HALF - 0.14), side * (OUTER_HALF - 0.185)
-    bm_navy, bm_brown, bm_w = bmesh.new(), bmesh.new(), bmesh.new()
-    w = 1.56
-    add_box(bm_navy, s_pos - w / 2, s_pos + w / 2, min(wall_t, face_t), max(wall_t, face_t), 2.38, 2.86)
-    add_box(bm_brown, s_pos - w / 2 + 0.02, s_pos + w / 2 - 0.02, min(face_t, face_t - side * 0.008), max(face_t, face_t - side * 0.008), 2.18, 2.38)
-    add_box(bm_w, s_pos - w / 2 + 0.02, s_pos + w / 2 - 0.02, min(face_t, face_t - side * 0.010), max(face_t, face_t - side * 0.010), 2.37, 2.39)
-    new_bm_obj(col, f"BH_SignNavy_{idx}", bm_navy, mats["sign_navy"], uv_scale=1.0)
-    new_bm_obj(col, f"BH_SignBrown_{idx}", bm_brown, mats["sign_brown"], uv_scale=1.0)
-    new_bm_obj(col, f"BH_SignLine_{idx}", bm_w, mats["sign_white"], uv_scale=1.0)
-    for text, size, z_c, tag in (("Bir-Hakeim", 0.24, 2.54, "Main"), ("Tour Eiffel", 0.115, 2.24, "Sub")):
-        curve = bpy.data.curves.new(name=f"SignTxt_{tag}_{idx}", type="FONT")
-        curve.body, curve.size, curve.align_x, curve.extrude = text, size, "CENTER", 0.004
-        tobj = bpy.data.objects.new(f"BH_SignTxt_{tag}_{idx}", curve)
-        col.objects.link(tobj)
-        tobj.location = to_b(s_pos, face_t - side * 0.014, z_c)
-        # side > 0 wall is at Blender -Y facing +Y (rot Z = pi); side < 0 wall is at +Y facing -Y (rot Z = 0).
-        tobj.rotation_euler = (math.pi / 2.0, 0.0, math.pi if side > 0 else 0.0)
-        bpy.ops.object.select_all(action="DESELECT")
-        tobj.select_set(True)
-        bpy.context.view_layer.objects.active = tobj
-        bpy.ops.object.convert(target="MESH")
-        tobj.data.materials.append(mats["sign_white"])
-
-
-def build_walls_posters_and_furniture(col: bpy.types.Collection, mats: dict[str, bpy.types.Material], lamp_specs: list[dict]) -> None:
-    bm_tile, bm_ext, bm_ext_frame, bm_skirt, bm_frame, bm_tube, bm_seat = (bmesh.new() for _ in range(7))
-    poster_bms = [bmesh.new() for _ in range(4)]
-
-    for side in (1, -1):
-        in_t, mid_t, out_t = side * (OUTER_HALF - 0.16), side * (OUTER_HALF - 0.06), side * (OUTER_HALF + 0.08)
-        for i in range(BAY_COUNT):
-            sa, sb = -HALF_LEN + i * BAY_STEP, -HALF_LEN + (i + 1) * BAY_STEP
-            add_box(bm_skirt, sa, sb, min(in_t, mid_t), max(in_t, mid_t), -0.35, 0.24)
-            add_box(bm_tile, sa, sb, min(in_t, mid_t), max(in_t, mid_t), 0.24, EAVE_OUT_Z + 0.04)
-            add_box(bm_frame, sa + 0.35, sb - 0.35, min(in_t, in_t - side * 0.09), max(in_t, in_t - side * 0.09), 3.04, 3.52)
-            # Outside: buff brick between riveted iron posts, under an iron eave band.
-            add_box(bm_ext, sa, sb, min(mid_t, out_t), max(mid_t, out_t), -0.22, EAVE_OUT_Z + 0.12)
-            add_box(bm_ext_frame, sa - 0.12, sa + 0.12, min(out_t, out_t + side * 0.08), max(out_t, out_t + side * 0.08), -0.22, EAVE_OUT_Z + 0.14)
-            add_box(bm_ext_frame, sa, sb, min(out_t, out_t + side * 0.10), max(out_t, out_t + side * 0.10), EAVE_OUT_Z - 0.08, EAVE_OUT_Z + 0.16)
-
-        for b in range(1, BAY_COUNT - 1, 2):
-            sc = -HALF_LEN + (b + 0.5) * BAY_STEP
-            if (side < 0 and b == 5) or (side > 0 and b == 7):
+        for i, (sa, sb) in enumerate(zip(TRUSSES, TRUSSES[1:])):
+            sc = (sa + sb) / 2.0
+            add_box(tile, sa, sb, side * WALL_IN, side * (WALL_IN + 0.05), -0.10, 4.62)
+            add_box(skirt, sa, sb, side * (WALL_IN - 0.02), side * WALL_IN, 0.0, 0.10)
+            face = side * (WALL_IN - 0.035)
+            if i in SIGN_BAYS[side]:
+                add_box(navy, sc - 1.05, sc + 1.05, side * WALL_IN, face, 2.34, 2.86)
+                add_box(white, sc - 1.09, sc + 1.09, side * WALL_IN, side * (WALL_IN - 0.028), 2.13, 2.90)
+                add_box(brown, sc - 1.05, sc + 1.05, side * WALL_IN, face, 2.17, 2.32)
+                _text(col, f"BH_SignTxt_Main_{side}_{i}", "Bir-Hakeim", 0.40, sc, face - side * 0.006, 2.47, side, mats["sign_white"])
+                _text(col, f"BH_SignTxt_Sub_{side}_{i}", "Tour Eiffel", 0.135, sc, face - side * 0.006, 2.20, side, mats["sign_white"])
+                add_box(frame, sc - 1.72, sc + 1.72, side * WALL_IN, face, 0.62, 1.98)
+                _picture(pictures[POSTERS], sc - 1.66, sc + 1.66, face - side * 0.004, 0.68, 1.92, side)
                 continue
-            pw, ph, py0, ft = 3.70, 2.02, 0.66, in_t - side * 0.03
-            add_box(bm_frame, sc - pw / 2 - 0.07, sc + pw / 2 + 0.07, min(in_t, ft), max(in_t, ft), py0 - 0.07, py0 + ph + 0.07)
-            p_bm = poster_bms[(b // 2 + (0 if side > 0 else 2)) % 4]
-            uv_l = p_bm.loops.layers.uv.verify()
-            pf = ft - side * 0.012
-            v0, v1 = p_bm.verts.new(to_b(sc - pw / 2, pf, py0)), p_bm.verts.new(to_b(sc + pw / 2, pf, py0))
-            v2, v3 = p_bm.verts.new(to_b(sc + pw / 2, pf, py0 + ph)), p_bm.verts.new(to_b(sc - pw / 2, pf, py0 + ph))
-            face = p_bm.faces.new((v1, v0, v3, v2) if side > 0 else (v0, v1, v2, v3))
-            for lp, uv in zip(face.loops, ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))):
-                lp[uv_l].uv = uv
-            lt = in_t - side * 0.24
-            for ds_t in (-0.95, 0.95):
-                add_box(bm_frame, sc + ds_t - 0.68, sc + ds_t + 0.68, lt - 0.06, lt + 0.06, py0 + ph + 0.24, py0 + ph + 0.30)
-                add_box(bm_tube, sc + ds_t - 0.62, sc + ds_t + 0.62, lt - 0.035, lt + 0.035, py0 + ph + 0.20, py0 + ph + 0.24)
-            lamp_specs.append({"type": "AREA", "pos": tuple(to_b(sc, in_t - side * 0.32, py0 + ph + 0.16)), "sx": 3.0, "sy": 0.25, "energy": 28.0, "color": (1.0, 0.97, 0.92), "rot": (0.35 * side, 0.0, 0.0)})
+            half, low, high = POSTER[0] / 2, POSTER[1], POSTER[2]
+            add_box(frame, sc - half - 0.05, sc + half + 0.05, side * WALL_IN, face, low - 0.05, high + 0.05)
+            _picture(pictures[(i * 3 + (0 if side > 0 else 1) + i // 5) % POSTERS], sc - half, sc + half, face - side * 0.004, low, high, side)
+    new_obj(col, "BH_MetroTileWalls", tile, mats["metro_tile"], uv_scale=0.80)
+    new_obj(col, "BH_WallSkirt", skirt, mats["wall_skirt"])
+    new_obj(col, "BH_WallFrames", frame, mats["wall_skirt"])
+    new_obj(col, "BH_SignNavy", navy, mats["sign_navy"])
+    new_obj(col, "BH_SignBrown", brown, mats["sign_brown"])
+    new_obj(col, "BH_SignLine", white, mats["enamel_white"])
+    for k, bm in enumerate(pictures):
+        new_obj(col, f"BH_Poster_{k}", bm, mats[f"poster_{k}"], keep_uv=True, panels=0)
 
-        for s_b in (-14.7, -1.75, 16.0):
-            bt0 = in_t - side * 0.48
-            add_box(bm_tile, s_b - 1.45, s_b + 1.45, min(in_t, bt0), max(in_t, bt0), 0.0, 0.40)
-            for dx in (-0.92, 0.0, 0.92):
-                st = in_t - side * 0.25
-                add_box(bm_seat, s_b + dx - 0.22, s_b + dx + 0.22, st - 0.18, st + 0.18, 0.40, 0.45)
-                add_box(bm_seat, s_b + dx - 0.22, s_b + dx + 0.22, min(in_t - side * 0.06, in_t - side * 0.11), max(in_t - side * 0.06, in_t - side * 0.11), 0.44, 0.80)
 
-    new_bm_obj(col, "BH_MetroTileWalls", bm_tile, mats["metro_tile"], uv_scale=0.80)
-    new_bm_obj(col, "BH_ExteriorWalls", bm_ext, mats["exterior_brick"], uv_scale=0.5)
-    new_bm_obj(col, "BH_ExteriorFrames", bm_ext_frame, mats["exterior_steel"], uv_scale=0.6)
-    new_bm_obj(col, "BH_WallSkirt", bm_skirt, mats["wall_skirt"], uv_scale=0.5)
-    new_bm_obj(col, "BH_WallFrames", bm_frame, mats["steel_dark"], uv_scale=0.6)
-    new_bm_obj(col, "BH_PosterTubes", bm_tube, mats["tube_glow"], uv_scale=1.0)
-    new_bm_obj(col, "BH_ShellSeats", bm_seat, mats["shell_seat"], uv_scale=1.0)
+def girder_foot(s: float) -> float:
+    """Underside of the lattice girder: arched between the pillars."""
+    span = PIERS[1] - PIERS[0]
+    u = ((s - PIERS[0]) % span) / span * 2.0 - 1.0
+    return -1.02 - 0.86 * abs(u) ** 2.4
 
-    for i, p_bm in enumerate(poster_bms):
-        if len(p_bm.faces):
-            mesh = bpy.data.meshes.new(f"BH_Poster_{i}")
-            p_bm.to_mesh(mesh)
-            p_bm.free()
-            mesh.materials.append(mats[f"poster_{i}"])
-            col.objects.link(bpy.data.objects.new(f"BH_Poster_{i}", mesh))
-        else:
-            p_bm.free()
-    # Each name stands in a bay without a poster.
-    _add_wall_enamel_sign(col, mats, -14.7, -1, 0)
-    _add_wall_enamel_sign(col, mats, 20.6, -1, 1)
-    _add_wall_enamel_sign(col, mats, 20.6, 1, 2)
+
+def build_outside(col: bpy.types.Collection, mats: Mats) -> None:
+    brick, plate, posts, cornice = (bmesh.new() for _ in range(4))
+    heavy = Bars()
+    top = 1.12
+    for side in (1, -1):
+        add_box(brick, -HALF_LEN, HALF_LEN, side * (WALL_IN + 0.06), side * WALL_OUT, top, 4.90)
+        add_box(plate, -HALF_LEN, HALF_LEN, side * (WALL_IN + 0.06), side * (WALL_IN + 0.12), -0.30, top)
+        add_box(plate, -HALF_LEN, HALF_LEN, side * (WALL_IN - 0.02), side * (WALL_IN + 0.40), -0.30, -0.18)
+        add_box(posts, -HALF_LEN, HALF_LEN, side * (WALL_IN + 0.10), side * (WALL_OUT + 0.10), top - 0.10, top + 0.05)
+        add_box(cornice, -HALF_LEN, HALF_LEN, side * (WALL_IN + 0.04), side * (WALL_OUT + 0.26), 4.88, 5.00)
+        add_box(cornice, -HALF_LEN, HALF_LEN, side * (WALL_OUT + 0.02), side * (WALL_OUT + 0.12), 4.76, 4.88)
+        for a, b in zip(PIERS, PIERS[1:]):
+            for k in range(1, 7):
+                s = a + (b - a) * k / 7.0
+                add_box(posts, s - 0.030, s + 0.030, side * WALL_OUT, side * (WALL_OUT + 0.035), top, 4.80)
+            panels = 16
+            line = [a + (b - a) * k / panels for k in range(panels + 1)]
+            for t in (WALL_OUT + 0.02, WALL_OUT + 0.14):
+                heavy.path([to_b(s, side * t, girder_foot(s)) for s in line], 0.05, 0.16)
+                heavy.add(to_b(a, side * t, top - 0.10), to_b(b, side * t, top - 0.10), 0.05, 0.16)
+            for k, (p, q) in enumerate(zip(line, line[1:])):
+                t = side * (WALL_OUT + 0.08)
+                heavy.add(to_b(p, t, girder_foot(p)), to_b(p, t, top - 0.12), 0.16, 0.07)
+                ends = (p, q) if k < panels / 2 else (q, p)
+                heavy.add(to_b(ends[0], t, top - 0.14), to_b(ends[1], t, girder_foot(ends[1])), 0.12, 0.05)
+        for s in PIERS[1:-1]:
+            add_box(posts, s - 0.17, s + 0.17, side * WALL_OUT, side * (WALL_OUT + 0.20), -1.95, 5.06)
+            add_box(posts, s - 0.24, s + 0.24, side * WALL_OUT, side * (WALL_OUT + 0.27), 5.06, 5.16)
+            add_lathe(posts, s, side * (WALL_OUT + 0.10), [(0.10, 5.16), (0.15, 5.30), (0.06, 5.46), (0.09, 5.56), (0.01, 5.74)], sides=8)
+    new_obj(col, "BH_ExteriorWalls", brick, mats["exterior_brick"], uv_scale=0.2124)
+    new_obj(col, "BH_ExteriorPlates", plate, mats["exterior_cream"], uv_scale=0.4)
+    new_obj(col, "BH_ExteriorFrames", posts, mats["exterior_steel"], uv_scale=0.6)
+    new_obj(col, "BH_ExteriorCornice", cornice, mats["exterior_dark"], uv_scale=0.6)
+    heavy.link(col, "BH_ExteriorGirder", mats["exterior_riveted"])
+
+

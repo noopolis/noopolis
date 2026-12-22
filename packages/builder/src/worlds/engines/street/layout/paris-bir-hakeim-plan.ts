@@ -9,9 +9,9 @@ export const BIR_HAKEIM_PLAN = {
   /** The inner face of the walls, and the feet of the roof ribs on them. */
   wall: 7.3, rib: 6.95,
   /** The opening in each platform over its flights, open at `s0`. */
-  well: { s0: 17.6, s1: 25.2, t0: 4.62, t1: 7.02 },
+  well: { s0: 17.6, s1: 25.2, t0: 4.62, t1: 6.9 },
   /** Both flights run from the platform at `top` down to the street at `foot`: the escalator goes up, the stair down. */
-  flight: { top: 18.5, foot: 30.14, street: -6.72, up: 5.4, down: 6.52 },
+  flight: { top: 18.5, foot: 30.14, street: -6.72, up: 5.4, down: 6.43 },
   /** The middles of the seat rows against each wall, `row` either way, their fronts at `front`, sitters at `seat`. */
   benches: { at: [-27.47, -10.99, 5.49, 32.96], row: 2.1, front: 6.1, seat: 6.42, height: 0.5 },
   /** The strip riders walk along behind the platform edge: people who wait stand further back. */

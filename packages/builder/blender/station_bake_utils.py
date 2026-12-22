@@ -4,6 +4,8 @@ import os
 import bpy
 from mathutils import Vector
 
+from station_bar_light import pack_bars
+
 _SKIP_LM_TOKENS = (
     "glass", "led", "bulb", "lamp_glow", "tube_glow", "signwhite",
     "__lm", "daylightglass", "yellowgable", "headlight",
@@ -235,13 +237,15 @@ def bake_station_dual_lightmaps(
             mesh.uv_layers.new(name="UVMap")
         lm_uv = mesh.uv_layers.get("UVMap_Light") or mesh.uv_layers.new(name="UVMap_Light")
         mesh.uv_layers.active = lm_uv
-        mesh.uv_layers.active_index = 1
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = targets[0]
+        o.select_set("bars" not in o)
+    bars = [o for o in targets if "bars" in o]
+    others = [o for o in targets if "bars" not in o]
+    bpy.context.view_layer.objects.active = others[0]
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.smart_project(angle_limit=math.radians(66.0), island_margin=0.003, area_weight=1.0, correct_aspect=True)
     bpy.ops.object.mode_set(mode="OBJECT")
+    pack_bars(bars, others, res)
 
     scene = bpy.context.scene
     _configure_cycles_gpu(scene)

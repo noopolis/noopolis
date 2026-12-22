@@ -99,7 +99,7 @@ def make_pbr_material(
     return mat
 
 
-def make_asphalt_maps(out_dir: str, name: str = "Asphalt", size: int = 512):
+def make_asphalt_maps(out_dir: str, name: str = "Asphalt", size: int = 512, tone: float = 1.0):
     """Worn dark station asphalt with crisp fine aggregate grit, smooth foot-traffic sheen and thin joints (no blotches)."""
     yy, xx = np.mgrid[0:size, 0:size]
     fine = _fbm(size, 11, ((16, 0.40), (32, 0.35), (64, 0.25)))
@@ -116,6 +116,7 @@ def make_asphalt_maps(out_dir: str, name: str = "Asphalt", size: int = 512):
     diff[:, :, 1] = base * 0.995
     diff[:, :, 2] = base * 0.98
     diff[joint, :3] *= 0.62
+    diff[:, :, :3] *= tone
 
     r_val = np.clip(0.56 - wear_lane * 1.4 + fine * 0.08 + grit * 0.45, 0.28, 0.84)
     r_val[joint] = 0.86
@@ -131,7 +132,7 @@ def make_asphalt_maps(out_dir: str, name: str = "Asphalt", size: int = 512):
     )
 
 
-def make_ballast_maps(out_dir: str, name: str = "Ballast", size: int = 1024):
+def make_ballast_maps(out_dir: str, name: str = "Ballast", size: int = 1024, tone: tuple[float, float, float] = (1.0, 1.0, 1.0)):
     """High-resolution neutral cool-grey crushed granite ballast stones with crisp sharp facets and deep crevices."""
     rng = np.random.default_rng(71)
     yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
@@ -174,6 +175,7 @@ def make_ballast_maps(out_dir: str, name: str = "Ballast", size: int = 1024):
     diff[:, :, 0] = np.clip(val * 0.99 + best_tint, 0.04, 0.90)
     diff[:, :, 1] = np.clip(val * 1.00, 0.04, 0.90)
     diff[:, :, 2] = np.clip(val * 1.01 - best_tint, 0.04, 0.91)
+    diff[:, :, :3] *= np.asarray(tone, dtype=np.float32)
 
     rough = np.ones((size, size, 4), dtype=np.float32)
     r_val = np.clip(0.88 - val * 0.28, 0.54, 0.96)

@@ -146,6 +146,8 @@ or waterline. The renderer converts to model units once. A train's car origin is
   normalized COLOR_0 fields carry local UV, roughness and metalness. Paint comes from the part or live palette.
 - `fleet_street.py` builds cars, bikes and boats. `fleet_transit.py` builds cabs, intermediate cars, sliding leaves
   and pantographs. The near files carry seat contacts and wheel axes in extras. Distant wheels stay in the model.
+- `fleet_line6.py` builds the Paris line 6 train of the Detailed look. A paint that starts with `!` keeps its own colour
+  as a lamp after dusk; one that starts with `*` turns to lamplight.
 - `fleet_heritage.py` builds carts, wagons and the hull kit. The kit is small JSON because a map tile bakes its
   triangles along the exact houseboat perimeter before the tile uploads. The map still owns the cabin and cutaway.
 - `vehicle-assets.test.ts` reads the generated files. `street-transit-consists.test.ts` checks the real door,
@@ -203,6 +205,10 @@ trains run through the hall, so the model holds no train.
 | File | Holds |
 |---|---|
 | `build_paris_bir_hakeim.py` | The entry: materials, the order of the parts, the bake and the export. |
-| `paris_bir_hakeim_geo.py` | Platforms, stairs, tracks, roof and steel. |
-| `paris_bir_hakeim_ext.py` | Columns under the hall, outer and inner walls, posters, benches and name signs. |
-| `station_pbr_maps.py`, `station_bake_utils.py` | Surface maps, and the two light maps (sky and lamps). |
+| `paris_bir_hakeim_plan.py` | Every size of the hall and the mesh helpers. People walk by the same sizes in `paris-bir-hakeim-plan.ts`. |
+| `paris_bir_hakeim_geo.py` | Platforms, stair wells, flights, tracks and benches. |
+| `paris_bir_hakeim_roof.py` | Ribs, trusses, girders, glass, boards, lamps and the coloured ends. |
+| `paris_bir_hakeim_ext.py`, `paris_bir_hakeim_posters.py` | Inner walls, name signs and our own posters; outer brick walls and the street girders. |
+| `paris_bir_hakeim_under.py` | Vaulted deck, columns, stone pillars, corner towers, street fence and the galleries to the street. |
+| `station_pbr_maps.py`, `station_iron_maps.py` | Surface maps. |
+| `station_bake_utils.py`, `station_bar_light.py` | The two light maps (sky and lamps). Every thin bar gets its own strip of the map. |

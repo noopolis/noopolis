@@ -13,7 +13,7 @@ const bytes = readFileSync(input);
 if (bytes.readUInt32LE(0) !== 0x46546c67) throw new Error("Not a GLB: " + input);
 const jsonEnd = 20 + bytes.readUInt32LE(12);
 
-interface Accessor { bufferView?: number; componentType: number; type: string; count: number }
+interface Accessor { bufferView?: number; componentType: number; type: string; count: number; normalized?: boolean; min?: number[]; max?: number[] }
 interface BufferView { buffer: number; byteOffset?: number; byteLength: number; byteStride?: number; target?: number; extensions?: Record<string, unknown> }
 interface ImageDef { bufferView?: number; mimeType?: string; name?: string }
 interface TextureDef { source?: number; sampler?: number; extensions?: Record<string, unknown> }
@@ -63,7 +63,47 @@ if (doc.images?.length && doc.textures?.length) {
   doc.images = uniqueImages;
 }
 
-// 2. Classify buffer views: geometry attributes, triangle indices, or raw (images).
+// 2. Store vertices at the precision a building needs: positions to half a millimetre and surface UVs to 1/4096 as floats
+// that compress well, normals in bytes and light map UVs in 16 bits (KHR_mesh_quantization).
+const smaller = new Map<number, Buffer>();
+const shrink = (index: number, name: string): void => {
+  const acc = doc.accessors[index]!, view = acc.bufferView === undefined ? undefined : doc.bufferViews[acc.bufferView];
+  if (!view || acc.componentType !== 5126 || smaller.has(acc.bufferView!)) return;
+  const width = acc.type === "VEC3" ? 3 : 2;
+  if (view.byteLength !== acc.count * width * 4) return;
+  const at = view.byteOffset ?? 0, value = (i: number): number => bin.readFloatLE(at + i * 4);
+  if (name === "NORMAL") {
+    const out = Buffer.alloc(acc.count * 4);
+    for (let i = 0; i < acc.count * 3; i++) out.writeInt8(Math.round(value(i) * 127), Math.floor(i / 3) * 4 + i % 3);
+    Object.assign(acc, { componentType: 5120, normalized: true });
+    view.byteStride = 4;
+    smaller.set(acc.bufferView!, out);
+  } else if (name === "TEXCOORD_1") {
+    const out = Buffer.alloc(acc.count * 4);
+    for (let i = 0; i < acc.count * 2; i++) {
+      if (value(i) < 0 || value(i) > 1) throw new Error("A light map UV lies outside the map");
+      out.writeUInt16LE(Math.round(value(i) * 65535), i * 2);
+    }
+    Object.assign(acc, { componentType: 5123, normalized: true });
+    view.byteStride = 4;
+    smaller.set(acc.bufferView!, out);
+  } else if (name === "POSITION" || name === "TEXCOORD_0") {
+    const steps = name === "POSITION" ? 2048 : 4096, out = Buffer.alloc(view.byteLength);
+    for (let i = 0; i < acc.count * width; i++) out.writeFloatLE(Math.round(value(i) * steps) / steps, i * 4);
+    if (acc.min && acc.max) {
+      acc.min = acc.min.map((v) => Math.round(v * steps) / steps);
+      acc.max = acc.max.map((v) => Math.round(v * steps) / steps);
+    }
+    smaller.set(acc.bufferView!, out);
+  }
+};
+for (const mesh of doc.meshes) for (const prim of mesh.primitives) for (const [name, index] of Object.entries(prim.attributes)) shrink(index, name);
+if (smaller.size) {
+  doc.extensionsUsed = [...new Set([...doc.extensionsUsed ?? [], "KHR_mesh_quantization"])];
+  doc.extensionsRequired = [...new Set([...doc.extensionsRequired ?? [], "KHR_mesh_quantization"])];
+}
+
+// 3. Classify buffer views: geometry attributes, triangle indices, or raw (images).
 type Mode = "ATTRIBUTES" | "TRIANGLES" | "INDICES";
 const compBytes: Readonly<Record<number, number>> = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };
 const typeWidths: Readonly<Record<string, number>> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
@@ -90,7 +130,7 @@ doc.accessors.forEach((acc, idx) => {
 
 await MeshoptEncoder.ready;
 
-// 3. Rebuild compact buffer + bufferViews (dropping deduplicated image buffer views, meshopt-encoding geometry).
+// 4. Rebuild compact buffer + bufferViews (dropping deduplicated image buffer views, meshopt-encoding geometry).
 const chunks: Uint8Array[] = [];
 let offset = 0;
 const pushChunk = (data: Uint8Array): number => {
@@ -109,7 +149,7 @@ let fallbackOffset = 0;
 for (let i = 0; i < doc.bufferViews.length; i++) {
   if (!usedViews.has(i)) continue;
   const orig = doc.bufferViews[i]!;
-  const raw = bin.subarray(orig.byteOffset ?? 0, (orig.byteOffset ?? 0) + orig.byteLength);
+  const raw = smaller.get(i) ?? bin.subarray(orig.byteOffset ?? 0, (orig.byteOffset ?? 0) + orig.byteLength);
   const role = roles.get(i);
   const nextIndex = newViews.length;
   viewRemap.set(i, nextIndex);

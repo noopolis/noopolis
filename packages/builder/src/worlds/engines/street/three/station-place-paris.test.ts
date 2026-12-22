@@ -14,11 +14,13 @@ import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import {
   BIR_HAKEIM_PLATFORM_LIP_M, BIR_HAKEIM_TRACK_OFFSET_M, birHakeimLocalToWorld, PARIS_LINE6_WIDTH_M, worldToBirHakeimLocal,
 } from "../layout/paris-bir-hakeim-track.ts";
+import { BIR_HAKEIM_PLAN, onBirHakeimPlatform } from "../layout/paris-bir-hakeim-plan.ts";
+import { noteLandmark } from "../../../shared/three/index.ts";
 import { BackdropSink } from "./city-backdrop-sink.ts";
 import { DetailIndex } from "./city-detail-index.ts";
 import { drawRailViaducts } from "./city-rail-viaduct.ts";
 import {
-  birHakeimCrownWidth, birHakeimRailLine, drawParisBirHakeimStation, isParisBirHakeimPlatform, isParisBirHakeimViaductBlocker,
+  BIR_HAKEIM_HALL, birHakeimCrownWidth, birHakeimRailLine, drawParisBirHakeimStation, isParisBirHakeimPlatform, isParisBirHakeimViaductBlocker,
   parisBirHakeimFrameForTest,
 } from "./station-place-paris.ts";
 import { stationPlaceGlbDraws } from "./station-place-glb.ts";
@@ -95,7 +97,7 @@ describe("Paris Bir-Hakeim station architecture", () => {
       pinLook(nonDetailed);
       assert.equal(stationPlaceGlbDraws(map, { center: [frame.cx, frame.platY, frame.cz], w: 1280 }).length, 0, `${nonDetailed} look must load 0 station GLBs`);
       assert.equal(isParisBirHakeimPlatform(map, frame.covers[0]!), false);
-      assert.equal(stationPlaceCrowdPoses("paris", map, 10, 5, 1).length, 0);
+      assert.equal(stationPlaceCrowdPoses(map, 10, 5, 1).length, 0);
       assert.equal(transitSetOf("paris", "ratp-metro", "subway", 1), undefined);
     }
 
@@ -212,7 +214,7 @@ describe("Paris Bir-Hakeim station architecture", () => {
     assert.ok([...names].every((n) => !n.startsWith("BH_Train")), "no static baked train allowed in Bir-Hakeim GLB");
     assert.equal(names.has("BH_LiftGreen"), false, "hollow lift box must not exist");
     assert.ok(names.has("BH_ViaductSteel") && names.has("BH_ViaductPlinths"), "viaduct columns and plinths required under hall");
-    assert.ok(names.has("BH_StairSteps") && names.has("BH_StairDoor"), "real cut-in stairs and closed landing door required");
+    assert.ok(names.has("BH_StairSteps") && names.has("BH_GallerySteps"), "stairs lead from the platforms down to the street");
     assert.ok(names.has("BH_ExteriorWalls") && names.has("BH_RoofZinc"), "authentic exterior walls and grey zinc roof required");
 
     // Verify 0 GLB vertices inside the moving 2.44 m train body on BOTH tracks over the entire hall length.
@@ -246,29 +248,38 @@ describe("Paris Bir-Hakeim station architecture", () => {
       assert.ok(Math.abs(innerEdge - BIR_HAKEIM_PLATFORM_LIP_M) < 0.01);
     }
 
-    // Verify viaduct plinths reach street ground and cut-in stairs descend below platform deck.
-    const plinthMinH = Math.min(...meshes.find((m) => m.name === "BH_ViaductPlinths")!.verts.map(([, h]) => h));
-    assert.ok(plinthMinH <= -6.4, `viaduct plinths must reach street ground (got ${plinthMinH.toFixed(2)} m)`);
-    const stairMinH = Math.min(...meshes.find((m) => m.name === "BH_StairSteps")!.verts.map(([, h]) => h));
-    assert.ok(stairMinH <= -2.3, `cut-in stairs must descend to lower landing (got ${stairMinH.toFixed(2)} m)`);
-    const floor = meshes.find((m) => m.name === "BH_Asphalt")!;
-    const covers = (s: number, t: number): boolean => {
-      for (let i = 0; i + 2 < floor.index.length; i += 3) {
-        const [a, b, c] = [0, 1, 2].map((k) => floor.verts[floor.index[i + k]!]!) as [number, number, number][];
+    // Pillars stand on the street, and so do the flights inside the hall and the last stair of the galleries.
+    const { street, up, down, top, foot } = BIR_HAKEIM_PLAN.flight, mesh = (name: string) => meshes.find((m) => m.name === name)!;
+    for (const name of ["BH_ViaductPlinths", "BH_StairSteps", "BH_GallerySteps"]) {
+      const low = Math.min(...mesh(name).verts.map(([, h]) => h));
+      assert.ok(Math.abs(low - street) < 0.3, `${name} ends ${(low - street).toFixed(2)} m from the street`);
+    }
+    const covers = ({ verts, index }: (typeof meshes)[number], s: number, t: number): boolean => {
+      for (let i = 0; i + 2 < index.length; i += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => verts[index[i + k]!]!) as [number, number, number][];
         const side = (p: number[], q: number[]) => (q[0]! - p[0]!) * (t - p[2]!) - (q[2]! - p[2]!) * (s - p[0]!);
         const d = [side(a!, b!), side(b!, c!), side(c!, a!)];
         if (d.every((v) => v > 1e-6) || d.every((v) => v < -1e-6)) return true;
       }
       return false;
     };
+    // The model keeps the plan people walk by: open wells with both flights in them, and floor under everyone else.
+    const floor = mesh("BH_Asphalt"), { well, benches } = BIR_HAKEIM_PLAN;
     for (const side of [1, -1]) {
-      assert.equal(covers(side * 1.03, side * 6.83), true, "platform floor is solid beside the stairs");
-      for (const s of [4.1, 7.2, 10.9]) assert.equal(covers(side * s, side * 6.83), false, `floor covers the stairs at s=${side * s}`);
+      for (const s of [well.s0 + 0.2, 21.03, well.s1 - 0.2]) for (const t of [well.t0 + 0.2, 5.73, well.t1 - 0.2])
+        assert.equal(covers(floor, s, side * t), false, `floor covers the stairs at s=${s}, t=${side * t}`);
+      for (const s of [top + 1.03, 24.03, foot - 1.03]) {
+        assert.ok(covers(mesh("BH_StairSteps"), s, side * down), `no stair under a rider at s=${s}`);
+        assert.ok(covers(mesh("BH_EscalatorSteps"), s, side * up), `no escalator under a rider at s=${s}`);
+      }
+      for (const at of benches.at) assert.ok(covers(mesh("BH_ShellSeats"), at - 0.475, side * benches.seat), `no seat at s=${at}`);
     }
+    for (let s = -40.93; s < 41; s += 1.37) for (let t = -6.71; t < 6.8; t += 0.31)
+      if (onBirHakeimPlatform(s, t, 0.02) && Math.abs(t) > 4.2) assert.ok(covers(floor, s, t), `no floor at s=${s.toFixed(1)}, t=${t.toFixed(1)}`);
 
     // Every poster faces the tracks and reads from left to right (u grows to the reader's right).
     const posters = meshes.filter((m) => m.name.startsWith("BH_Poster_"));
-    assert.equal(posters.length, 4, "four different posters hang in the hall");
+    assert.equal(posters.length, 5, "four different posters and the picture under the name signs hang in the hall");
     for (const { name, verts, index, uv } of posters) for (let i = 0; i < index.length; i += 3) {
       const [a, b, c] = [0, 1, 2].map((k) => index[i + k]!) as [number, number, number], side = Math.sign(verts[a]![2]);
       const [ax, ay] = verts[a]!, facing = (verts[b]![0] - ax) * (verts[c]![1] - ay) - (verts[b]![1] - ay) * (verts[c]![0] - ax);
@@ -310,16 +321,14 @@ describe("Paris Bir-Hakeim station architecture", () => {
     const f = parisBirHakeimFrameForTest(map)!;
     pinLook("detailed");
     try {
+      noteLandmark(BIR_HAKEIM_HALL, "ready");
       for (const tSec of [0, 30, 90, 210, 480, 900]) {
-        const crowd = stationPlaceCrowdPoses("paris", map, tSec, 1, 1);
-        assert.ok(crowd.length >= 12);
+        const crowd = stationPlaceCrowdPoses(map, tSec, 1, 1);
+        assert.ok(crowd.length >= 40, `only ${crowd.length} people wait in the hall`);
         for (let i = 0; i < crowd.length; i++) {
           const [s, t] = worldToBirHakeimLocal(f, crowd[i]!.at?.[0] ?? 0, crowd[i]!.at?.[2] ?? 0);
-          assert.ok(Math.abs(t) >= 3.8 && Math.abs(t) <= 7.4, `${crowd[i]!.id} unsafe lateral t=${t.toFixed(2)}`);
-          assert.ok(Math.abs(s) <= 38.0, `${crowd[i]!.id} near platform end s=${s.toFixed(2)}`);
-          const inPlusWell = s >= 3.2 && s <= 11.8 && t >= 5.45;
-          const inMinusWell = s >= -11.8 && s <= -3.2 && t <= -5.45;
-          assert.equal(inPlusWell || inMinusWell, false, `${crowd[i]!.id} inside stair cutout at (${s.toFixed(2)}, ${t.toFixed(2)})`);
+          if (crowd[i]!.posture === "seated") assert.ok(Math.abs(Math.abs(t) - BIR_HAKEIM_PLAN.benches.seat) < 0.01);
+          else assert.ok(onBirHakeimPlatform(s, t), `${crowd[i]!.id} stands off the free floor at (${s.toFixed(2)}, ${t.toFixed(2)})`);
           for (let j = i + 1; j < crowd.length; j++) {
             const [s2, t2] = worldToBirHakeimLocal(f, crowd[j]!.at?.[0] ?? 0, crowd[j]!.at?.[2] ?? 0);
             assert.ok(Math.hypot(s - s2, t - t2) >= 0.70, `commuters overlap at t=${tSec}`);
@@ -327,6 +336,7 @@ describe("Paris Bir-Hakeim station architecture", () => {
         }
       }
     } finally {
+      noteLandmark(BIR_HAKEIM_HALL, "loading");
       pinLook(null);
     }
   });
