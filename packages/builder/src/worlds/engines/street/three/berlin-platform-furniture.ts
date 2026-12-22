@@ -12,11 +12,6 @@ import { analyzePlatformHole, localHolePoint } from "./city-platform-openings.ts
 const STEEL = rgb("#9ea5a8"), STEEL_DARK = rgb("#3f464a"), IRON = rgb("#282e31");
 const DB_BLUE = rgb("#0d2856");
 const SIGN_GLOW: Rgb = [0.92, 0.94, -1.96];
-const TIMETABLE_BG: Rgb = [0.95, 0.90, -1.62];
-const PAPER_WHITE: Rgb = [0.94, 0.94, -1.90];
-const BENCH_SLAT = rgb("#b7bcc0"), BENCH_BACK = rgb("#a6acb0");
-const BIN_YELLOW = rgb("#d8b030"), BIN_BLUE = rgb("#225ea8"), BIN_GREEN = rgb("#2e7d47"), BIN_GREY = rgb("#64696c");
-const POSTER_TEAL = rgb("#246874"), POSTER_CORAL = rgb("#c45842"), POSTER_SAND = rgb("#dfd2b8");
 const GLASS_TINT = rgb("#687c8a");
 const U_TEAL = rgb("#1c8d7a"), BUS_PURPLE = rgb("#9b2d86"), TRAM_ORANGE = rgb("#d45324");
 
@@ -24,11 +19,19 @@ const U_TEAL = rgb("#1c8d7a"), BUS_PURPLE = rgb("#9b2d86"), TRAM_ORANGE = rgb("#
 export const TWIN_POST_SIGN_US = [-34.5, 28.5, 47.5] as const;
 /** Station-axis u positions of the overhead Ausgang directional signs right outside stairwell lips. */
 export const EXIT_SIGN_US = [-43.8, -15.8, 24.4] as const;
-/** Platform (u, v) positions of the curved slatted DB benches (shared with waiting bench sitters). */
+export const SPINE_V = 6.75;
+/** Platform (u, v) positions of the curved slatted DB benches (shared with waiting bench sitters and sculpted props). */
 export const PLATFORM_BENCH_SPOTS: readonly (readonly [number, number])[] = [
   [-40.5, 6.75], [-29.8, 6.75], [-21.5, 9.15], [26.8, 6.75], [36.5, 6.75],
 ];
-export const SPINE_V = 6.75;
+/** Platform (u, v) positions of the hooded 4-compartment DB recycling bins. */
+export const PLATFORM_BIN_SPOTS: readonly (readonly [number, number])[] = [
+  [-37.0, SPINE_V], [-28.0, SPINE_V], [-18.2, 9.15], [25.2, SPINE_V], [39.5, SPINE_V],
+];
+/** Platform (u, v) positions of the backlit Fahrplan timetable and poster vitrines. */
+export const PLATFORM_VITRINE_SPOTS: readonly (readonly [number, number])[] = [
+  [-32.0, SPINE_V], [-15.8, 9.15], [33.0, SPINE_V],
+];
 
 function platPoint(u: number, v: number, platY: number, hMetres = 0): Point3 {
   const [x, , z] = stationPoint(u, v, 0);
@@ -64,71 +67,6 @@ function twinPostSign(sink: BackdropSink, u: number, v: number, platY: number): 
       platPoint(u + boardW * 0.46, v + dv, platY, postH + 0.39), platPoint(u - boardW * 0.46, v + dv, platY, postH + 0.39), SIGN_GLOW,
     );
   }
-}
-
-// Curved silver-grey slatted DB platform bench with dark divider armrests.
-function platformBench(sink: BackdropSink, u: number, v: number, platY: number): void {
-  const len = 2.15, depth = 0.52;
-  const [cx, cy, cz] = platPoint(u, v, platY, 0);
-  for (const du of [-0.74, 0.74]) {
-    const [lx, , lz] = platPoint(u + du, v, platY, 0);
-    block(sink, lx, cy, lz, metres(0.075), metres(0.44), metres(depth * 0.8), STEEL_DARK, stationYaw);
-  }
-  block(sink, cx, cy + metres(0.44), cz, metres(len), metres(0.045), metres(depth), BENCH_SLAT, stationYaw);
-  const [bx, , bz] = platPoint(u, v + 0.22, platY, 0);
-  block(sink, bx, cy + metres(0.48), bz, metres(len), metres(0.40), metres(0.045), BENCH_BACK, stationYaw);
-  for (const du of [-1.02, 0, 1.02]) {
-    sink.quad(
-      platPoint(u + du, v - 0.22, platY, 0.48), platPoint(u + du, v + 0.22, platY, 0.48),
-      platPoint(u + du, v + 0.22, platY, 0.66), platPoint(u + du, v - 0.22, platY, 0.66), IRON,
-    );
-  }
-}
-
-// DB 4-compartment stainless-steel recycling bin with color-coded chute headers.
-function recyclingBin(sink: BackdropSink, u: number, v: number, platY: number): void {
-  const w = 1.04, h = 1.04, d = 0.44;
-  const [cx, cy, cz] = platPoint(u, v, platY, 0);
-  block(sink, cx, cy, cz, metres(w), metres(h), metres(d), STEEL, stationYaw);
-  const colors: readonly Rgb[] = [BIN_YELLOW, BIN_BLUE, BIN_GREY, BIN_GREEN];
-  for (const side of [-1, 1] as const) {
-    const dv = side * (d / 2 + 0.008);
-    for (let i = 0; i < 4; i++) {
-      const u0 = -w * 0.48 + i * (w * 0.24), u1 = u0 + w * 0.21;
-      sink.quad(platPoint(u + u0, v + dv, platY, 0.84), platPoint(u + u1, v + dv, platY, 0.84),
-        platPoint(u + u1, v + dv, platY, 0.96), platPoint(u + u0, v + dv, platY, 0.96), colors[i]!);
-      sink.quad(platPoint(u + u0 + 0.02, v + dv, platY, 0.66), platPoint(u + u1 - 0.02, v + dv, platY, 0.66),
-        platPoint(u + u1 - 0.02, v + dv, platY, 0.80), platPoint(u + u0 + 0.02, v + dv, platY, 0.80), IRON);
-    }
-  }
-}
-
-// Backlit freestanding stainless timetable vitrine (Fahrplan) and poster display case.
-function infoVitrine(sink: BackdropSink, u: number, v: number, platY: number): void {
-  const w = 1.62, h = 1.82, base = 0.36, d = 0.16;
-  for (const du of [-0.68, 0.68]) {
-    const [px, py, pz] = platPoint(u + du, v, platY, 0);
-    block(sink, px, py, pz, metres(0.065), metres(base), metres(0.065), STEEL_DARK, stationYaw);
-  }
-  const [cx, cy, cz] = platPoint(u, v, platY, base);
-  block(sink, cx, cy, cz, metres(w), metres(h), metres(d), STEEL_DARK, stationYaw);
-  const q = (u0: number, u1: number, h0: number, h1: number, dv: number, col: Rgb) => {
-    sink.quad(
-      platPoint(u + u0, v + dv, platY, base + h0), platPoint(u + u1, v + dv, platY, base + h0),
-      platPoint(u + u1, v + dv, platY, base + h1), platPoint(u + u0, v + dv, platY, base + h1), col,
-    );
-  };
-  const fn = -(d / 2 + 0.008), fs = d / 2 + 0.008;
-  // North face (-v): backlit yellow/white DB Fahrplan timetable columns.
-  q(-0.74, 0.74, 0.08, 1.74, fn, PAPER_WHITE);
-  q(-0.68, -0.04, 0.16, 1.56, fn - 0.003, TIMETABLE_BG);
-  q(0.04, 0.68, 0.16, 1.56, fn - 0.003, TIMETABLE_BG);
-  q(-0.72, 0.72, 1.60, 1.72, fn - 0.003, DB_BLUE);
-  // South face (+v): geometric color-block poster panel (no commercial logos).
-  q(-0.74, 0.74, 0.08, 1.74, fs, POSTER_SAND);
-  q(-0.66, 0.66, 0.92, 1.64, fs + 0.003, POSTER_TEAL);
-  q(-0.66, 0.18, 0.20, 0.86, fs + 0.003, POSTER_CORAL);
-  q(0.24, 0.66, 0.20, 0.86, fs + 0.003, DB_BLUE);
 }
 
 // Overhead blue "Ausgang" stair/exit directional sign frame with transit mode badges (vector lettering added in station-departure-board.ts).
@@ -168,20 +106,11 @@ function exitSign(sink: BackdropSink, u: number, v: number, platY: number): void
   }
 }
 
-/** Draws authentic Berlin Friedrichstraße center-spine furniture, signs, vitrines and stair wind-screens. */
+/** Draws authentic Berlin Friedrichstraße center-spine signs and stair wind-screens (sculpted benches, bins and vitrines are instanced props). */
 export function drawFriedrichstrasseFurniture(sink: BackdropSink, cover: MapCover, platY: number): void {
   // Keep the main foreground boarding corridor (x in -315..-307) completely clear.
   for (const u of TWIN_POST_SIGN_US) {
     if (isClearDeck(cover, u, SPINE_V)) twinPostSign(sink, u, SPINE_V, platY);
-  }
-  for (const [u, v] of PLATFORM_BENCH_SPOTS) {
-    if (isClearDeck(cover, u, v, 0.85)) platformBench(sink, u, v, platY);
-  }
-  for (const [u, v] of [[-37.0, SPINE_V], [-28.0, SPINE_V], [-18.2, 9.15], [25.2, SPINE_V], [39.5, SPINE_V]] as const) {
-    if (isClearDeck(cover, u, v, 0.55)) recyclingBin(sink, u, v, platY);
-  }
-  for (const [u, v] of [[-32.0, SPINE_V], [-15.8, 9.15], [33.0, SPINE_V]] as const) {
-    if (isClearDeck(cover, u, v, 0.75)) infoVitrine(sink, u, v, platY);
   }
   // Overhead Ausgang directional signs mounted directly over stairwell entrances (h = 3.60 m).
   for (const u of EXIT_SIGN_US) {

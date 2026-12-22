@@ -15,6 +15,7 @@ import {
 } from "../layout/station-departures.ts";
 import { columns, isFriedrichstrasse, stationPoint, stationYaw } from "./berlin-friedrichstrasse.ts";
 import { EXIT_SIGN_US, SPINE_V, TWIN_POST_SIGN_US } from "./berlin-platform-furniture.ts";
+import { berlinPlatformPropInstances } from "./berlin-platform-props.ts";
 import { analyzePlatformHole, localHolePoint } from "./city-platform-openings.ts";
 import {
   BERLIN_SBAHN_BOARD_THEME, boostSelfLitMesh, type DepartureBoardTheme,
@@ -379,7 +380,12 @@ export function createStationDepartureBoards(cityId: string | undefined, project
       if (!map) return [];
       const step = Math.max(1, tickSeconds);
       mounts ??= cityDepartureBoards(cityId, map);
-      return stationDepartureBoardInstances(mounts, circuits(step), vehicles, renderTick, step);
+      const out = stationDepartureBoardInstances(mounts, circuits(step), vehicles, renderTick, step);
+      if (cityId === "berlin") {
+        const cover = map.cover.find((c) => isFriedrichstrasse(map.city, c));
+        out.push(...berlinPlatformPropInstances(cover));
+      }
+      return out;
     },
   };
 }

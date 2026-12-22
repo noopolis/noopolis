@@ -8,6 +8,7 @@ import { PLATFORM_OVER_TRACK, VIADUCT_TRACK_Y } from "../layout/city-map-levels.
 import { pointInRing, projectOnSegment } from "../layout/city-map-plane.ts";
 import { BackdropSink, type Point3 } from "./city-backdrop-sink.ts";
 import { columns, stationFrame } from "./berlin-friedrichstrasse.ts";
+import { berlinPlatformPropInstances } from "./berlin-platform-props.ts";
 import { stationHall } from "./berlin-station-hall.ts";
 import { streetDetailCeiling } from "./city-backdrop.ts";
 import { cityDetail } from "./city-detail.ts";
@@ -251,9 +252,17 @@ describe("Friedrichstraße Stadtbahn", () => {
         if (hm > 8.6 && hm < 8.9 && b < -1 && b > -2.5) eveningCenterLamps++;
       }
     }
-    assert.ok(spineLow >= 200, `expected platform benches, bins and vitrines, got ${spineLow}`);
-    assert.ok(spineSigns >= 30, `expected backlit platform and exit signs, got ${spineSigns}`);
+    assert.ok(spineLow >= 200, `expected platform spine signs and stair guards, got ${spineLow}`);
+    assert.ok(spineSigns >= 24, `expected backlit platform and exit signs, got ${spineSigns}`);
     assert.ok(eveningCenterLamps >= 12, `expected center-spine evening lamps, got ${eveningCenterLamps}`);
+    const props = berlinPlatformPropInstances(platform);
+    assert.ok(props.filter((p) => p.id.includes("bench")).length >= 4, "expected sculpted platform benches");
+    assert.ok(props.filter((p) => p.id.includes("bin")).length >= 4, "expected sculpted recycling bins");
+    assert.ok(props.filter((p) => p.id.includes("vitrine")).length >= 2, "expected sculpted timetable vitrines");
+    for (const p of props) {
+      assert.ok((p.mesh?.radius ?? 0) > 0.5, `missing culling radius on ${p.id}`);
+      assert.ok((p.mesh?.vertices.length ?? 0) > 300, `expected sculpted beveled mesh on ${p.id}`);
+    }
   });
 
   it("provides mooring hardware and a railing on the station's Spree bank", () => {

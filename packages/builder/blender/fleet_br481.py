@@ -19,12 +19,32 @@ class Enamel(Model):
         self.displays = []
 
     def cushion(self, x, y, z, ceiling, floor):
-        # Preserve exact seat reservation coordinates while sculpting real BR 481 contoured seats.
+        # Preserve exact seat reservation coordinates while sculpting contoured BR 481 seats inside the 58704 tri budget.
         self.seats.append([round(v,4) for v in (x,y,z,ceiling,floor)])
-        # Contoured teal-blue moquette cushion + reclined backrest with arched headrest crown.
-        self.box("#3f7284",(x,y-.048,z),(.42,.085,.43))
-        self.box("#497d90",(x-.20,y+.225,z),(.075,.47,.43))
-        self.face("#2f5869",[(x-.162,y+.46,z-.18),(x-.162,y+.46,z+.18),(x-.18,y+.525,z+.13),(x-.18,y+.525,z-.13)])
+        w, hw = .43, .215
+        # Continuous ergonomic curved L-profile (waterfall front lip -> worn seat pan -> lumbar -> reclined backrest -> rounded top).
+        profile = [
+            (x+.21, y-.068), (x+.185, y-.008), (x-.12, y-.005),
+            (x-.162, y+.065), (x-.176, y+.425), (x-.205, y+.468),
+            (x-.235, y+.445), (x-.228, y-.068),
+        ]
+        # Extrude the rounded seat profile cleanly across z (16 tris shell + contoured side cheeks).
+        left = [(px, py, z-hw) for px, py in profile]
+        right = [(px, py, z+hw) for px, py in profile]
+        for i in range(len(profile)):
+            ni = (i + 1) % len(profile)
+            # Molded dark anthracite rear/bottom shell on back segments, teal-blue moquette on seat & backrest.
+            paint = "#2a3036" if i >= 5 else ("#356577" if i == 1 else "#427688")
+            self.face(paint, [left[i], left[ni], right[ni], right[i]])
+        # Chamfered dark-anthracite outer side shell + blue cheek on the visible aisle side.
+        aisle = -1 if z > 0 else 1
+        sz = z + aisle * hw
+        self.face("#2a3036", [(x+.185,y-.008,sz),(x+.21,y-.068,sz),(x-.228,y-.068,sz),(x-.15,y-.005,sz)])
+        self.face("#325d6e", [(x-.162,y+.065,sz),(x-.228,y-.068,sz),(x-.235,y+.445,sz),(x-.176,y+.425,sz)])
+        # Arched headrest crown and aisle-side brushed stainless grab handle loop.
+        self.face("#2f5869",[(x-.174,y+.425,z-.18),(x-.174,y+.425,z+.18),(x-.202,y+.488,z+.12),(x-.202,y+.488,z-.12)])
+        hz0, hz1 = z + aisle * .07, z + aisle * .18
+        self.face(steel, [(x-.195,y+.47,hz0),(x-.195,y+.47,hz1),(x-.215,y+.518,hz1),(x-.215,y+.518,hz0)])
         self.side(steel,x,y-.245,z+.038,.065,.31)
 
     def export(self, name):
@@ -47,9 +67,9 @@ class Enamel(Model):
                 elif label in ("#11191e|0", "#15191b|0"):
                     # Matte window gaskets avoid sharp specular flicker on rolled cab bevels.
                     parts[i] = (label, points, [(.25, .5, .82, .03) for _ in points], triangles)
-                elif label in ("#4d5357|0", "#686f73|0", "#24292e|0", "#3a4249|0", "#546b75|0", "#273b4c|0", "#34302d|0", "#6c5222|0"):
-                    # Matte cab interior and lower grime surfaces keep brightness even across angles.
-                    parts[i] = (label, points, [(.25, .5, .78, .03) for _ in points], triangles)
+                elif label in ("#4d5357|0", "#686f73|0", "#24292e|0", "#3a4249|0", "#546b75|0", "#273b4c|0", "#34302d|0", "#6c5222|0", "#2a3036|0", "#356577|0", "#427688|0", "#325d6e|0", "#2f5869|0"):
+                    # Matte cab interior, seat shells, moquette fabric and lower grime avoid plastic glare.
+                    parts[i] = (label, points, [(.25, .5, .84, .02) for _ in points], triangles)
         return name, parts
 
 
