@@ -137,8 +137,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   let trains: TrafficInstance[] = [];
   let poses: StreetPose[] = [], outside: StreetPose[] = [], visibleWalkers: StreetPose[] = [], vehicleTraffic: TrafficPose[] = [];
   let drawnVehicles: readonly TrafficPose[] = [];
-  const departureBoards = createStationDepartureBoards(city.mapCity, project);
-  const cityStationScreens = createCityStationScreens(city.mapCity, project);
+  const departureBoards = createStationDepartureBoards(city.mapCity, project), cityStationScreens = createCityStationScreens(city.mapCity, project);
   let terraceTables: TrafficPose[] = [], cafeProps: StreetPose[] = [];
   const cafes = createCafeServices(project), applause = streetApplause(city, project, scale);
   let recordedCohortMoving = 0, missing = "", paths: CityMesh | null = null, bedtime = false, currentPhase: HousePhase = "day";
@@ -178,8 +177,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         if (!publicMode(body.mode) || (city.transit?.explicit && !city.transit.modes.has(body.mode))) continue;
         vehicles.set(body.id, { ...body, service, at });
       }
-      departureBoards.update(vehicles.values());
-      cityStationScreens.update(vehicles.values());
+      departureBoards.update(vehicles.values()); cityStationScreens.update(vehicles.values());
       const agents = layer.frame?.agents || [], queue = waitingRiders(agents.map(waitingAgent), city.transit);
       if (queue.size) recordedPlaces ??= crowdPlaces(project, router);
       const minute = layer.motion?.minute, tick = layer.motion?.tick;
@@ -374,12 +372,9 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         ? [...prepared.robots, ...prepared.vehicles, ...interior, ...props, ...stationRiders]
         : prepared.vehicles;
       const transit = transitConsists(ancientStreetTraffic(combined, map), city.mapCity, map, renderTick, looks);
-      const baseMinute = layer.frame?.daylight?.minute ?? layer.frame?.localMinute ?? layer.motion?.minute ?? project.liveSession?.startMinute;
       return {
         items: trafficInstances(transit.rest, architecture, city.vehicleModels, roadVehicles, looks).concat(transit.cars, trains,
-          departureBoards.instances(map, renderTick, tickSec),
-          cityStationScreens.instances(map, city.scenery ?? [], renderTick, layer.frame?.tick ?? renderTick, tickSec, baseMinute),
-          boatsAndBirds(map, renderTick * (layer.frame?.tickSeconds ?? 1), camera, prepared.robots),
+          departureBoards.instances(map, renderTick, tickSec), cityStationScreens.instances(map, city.scenery ?? [], renderTick, layer), boatsAndBirds(map, renderTick * (layer.frame?.tickSeconds ?? 1), camera, prepared.robots),
           applause.instances((props) => trafficInstances(props, architecture, city.vehicleModels, roadVehicles, looks), overlay, camera)),
         dots: prepared.dots,
         drawnWalkers: prepared.drawnWalkers + interior.length + stationRiders.length,

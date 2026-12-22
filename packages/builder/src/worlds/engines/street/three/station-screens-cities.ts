@@ -67,6 +67,16 @@ export function simulationSecondsOfDay(
   return ((total % 86400) + 86400) % 86400;
 }
 
+export interface StationScreenLayerClock {
+  readonly frame?: {
+    readonly tick?: number | undefined;
+    readonly tickSeconds?: number | undefined;
+    readonly daylight?: { readonly minute?: number | undefined } | undefined;
+    readonly localMinute?: number | undefined;
+  } | null | undefined;
+  readonly motion?: { readonly minute?: number | undefined } | null | undefined;
+}
+
 /** Stateful live-view holder for non-Berlin city station screens, clocks and platform signs. */
 export function createCityStationScreens(cityId: string | undefined, project: Society) {
   let vehicles: LiveTransitVehicle[] = [];
@@ -88,12 +98,12 @@ export function createCityStationScreens(cityId: string | undefined, project: So
       map: CityMap | undefined,
       scenery: readonly SceneryTrain[],
       renderTick: number,
-      frameTick: number,
-      tickSeconds: number,
-      baseMinute: number | undefined,
+      layer?: StationScreenLayerClock,
     ): TrafficInstance[] {
       if (!cityId || !map) return [];
-      const step = Math.max(1, tickSeconds);
+      const frame = layer?.frame;
+      const step = Math.max(1, frame?.tickSeconds ?? 5);
+      const baseMinute = frame?.daylight?.minute ?? frame?.localMinute ?? layer?.motion?.minute ?? project.liveSession?.startMinute;
       return cityStationScreenInstances({
         cityId,
         map,
@@ -102,7 +112,7 @@ export function createCityStationScreens(cityId: string | undefined, project: So
         scenery,
         renderTick,
         tickSeconds: step,
-        simSecondsOfDay: simulationSecondsOfDay(baseMinute, renderTick, frameTick, step),
+        simSecondsOfDay: simulationSecondsOfDay(baseMinute, renderTick, frame?.tick ?? renderTick, step),
       });
     },
   };
