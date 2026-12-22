@@ -20,6 +20,7 @@ const MIRROR_LIMIT = 960;
 const PHONE_MIRROR_LIMIT = 320;
 const REFLECT_RANGE = 62.5; // 150 m in city units (2.4 m / unit)
 const REFLECT_FAR = 110; // 264 m, for a skyline the eye sees over wide water
+const FLOATING = 32; // The itemRoom of a floating prop (tile-props.ts).
 const EYE_REST = .001; // An eye that moved further than 2.4 mm needs a new mirror: an old one follows turns, not steps.
 const REVEAL_MS = 50;
 const SLOW_FRAME_MS = 25;
@@ -149,6 +150,14 @@ export class CanalSurface {
     if (!positions || Math.abs(positions.getY(0) - this.level) >= .001) return false;
     if (!this.uniforms.planarWater.value) return true;
     return this.distance({ x: positions.getX(0), z: positions.getZ(0), dx: 0, dz: 0 }) <= REFLECT_RANGE;
+  }
+
+  // Moored boats and houseboats share one stream for each model: it goes in when any of its hulls lies near enough.
+  reflectsMoored(batch: InstancedBufferGeometry): boolean {
+    const room = batch.getAttribute("itemRoom"), positions = batch.getAttribute("itemAtScale");
+    if (!this.reflectsBanks || !room || room.getX(0) !== FLOATING) return false;
+    for (let i = 0; i < batch.instanceCount; i++) if (this.distance({ x: positions.getX(i), z: positions.getZ(i), dx: 0, dz: 0 }) <= REFLECT_RANGE) return true;
+    return false;
   }
 
   // The reflected camera can see walls hidden from the eye. Request their
