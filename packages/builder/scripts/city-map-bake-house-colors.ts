@@ -18,7 +18,8 @@ const DEFAULT_TRIM: Rgb = [214, 209, 196];
 // entry that brings the colour of the photo to the picture. The hue does not change.
 const LIT_SCALE = 7.57, LIT_POWER = 0.625;
 const MAX_WALL_SAT = 0.38; // 95 percent of the measured walls stay below it.
-const WALL_LUM: readonly [number, number] = [40, 226];
+// Below 76 a wall in the shade of a clear sky falls into the black end of the tone curve and turns into a black slab.
+const WALL_LUM: readonly [number, number] = [76, 226];
 const MAX_TRIM_SAT = 0.14;
 const MIN_STREET_SAMPLES = 6;
 const NEIGHBOR_RADIUS = 92; // ~220 m in city units (2.4 m / unit)
