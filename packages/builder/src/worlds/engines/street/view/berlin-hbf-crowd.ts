@@ -86,11 +86,16 @@ function buildHbfSpots(): readonly HbfSpot[] {
   ];
   for (const [s, t, ds, dt, activity] of egGroups) add("hall", s, t, 0.28, ds, dt, { activity });
 
-  // Escalator riders on central EG -> 1. OG escalators & deep lower-well escalators!
+  // Escalator riders & stair walkers clearly visible inside BOTH lit open lower wells + central escalators!
   const escalators: readonly (readonly [number, number, number, number, number])[] = [
     [-0.8, -0.2, 0.95, 0, -1], [-0.8, -3.0, 2.05, 0, -1], [-0.8, -6.2, 3.30, 0, -1],
     [1.0, -1.4, 1.40, 0, 1], [1.0, -4.4, 2.60, 0, 1], [1.0, -7.4, 3.75, 0, 1],
-    [-6.2, -1.5, -0.9, 0, 1], [-6.2, -5.0, -2.7, 0, 1], [6.2, -1.5, -0.9, 0, 1], [9.4, -4.2, -2.3, 0, -1],
+    // Left open well: riders on escalators & walkers on wide lit stairs!
+    [-12.4, -0.5, -0.4, 0, 1], [-12.4, -3.8, -1.8, 0, 1], [-10.5, -2.0, -1.0, 0, -1], [-8.0, -5.2, -2.4, 0, 1],
+    [-6.0, -1.2, -0.7, 0, 1], [-6.0, -4.6, -2.1, 0, -1], [-11.0, -8.5, -4.3, 0.8, 0.6],
+    // Right open well: riders on escalators & walkers on wide lit stairs!
+    [7.5, -0.8, -0.5, 0, 1], [7.5, -4.2, -1.9, 0, 1], [9.4, -2.2, -1.1, 0, -1], [11.9, -1.4, -0.8, 0, 1],
+    [11.9, -5.0, -2.3, 0, -1], [6.0, -3.2, -1.5, 0, 1], [11.5, -8.2, -4.3, -0.7, 0.7],
   ];
   for (const [s, t, z, ds, dt] of escalators) add("hall", s, t, z, ds, dt, { activity: "checking" });
 

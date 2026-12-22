@@ -73,11 +73,16 @@ def _build_ns_vault_and_portals(b: MeshBucket, phone: bool) -> None:
                 b.tube("steel_dark", to_blender(s_door + 1.31 * math.cos(ang), t_wall + 1.31 * math.sin(ang), 0.05),
                        to_blender(s_door + 1.31 * math.cos(ang), t_wall + 1.31 * math.sin(ang), 2.94), 0.032, 4)
 
-        ty = t_wall + end_sgn * 0.22
-        sa, sb, za, zb = -10.5, 10.5, 8.2, 12.4
-        q = ([to_blender(sa, ty, za), to_blender(sb, ty, za), to_blender(sb, ty, zb), to_blender(sa, ty, zb)] if end_sgn > 0 else
-             [to_blender(sb, ty, za), to_blender(sa, ty, za), to_blender(sa, ty, zb), to_blender(sb, ty, zb)])
-        b.quad("portal_header", q, (0.0, 0.0, 1.0, 1.0))
+        # Portal glass clock mounted centered below the 3D white letters + freestanding plaza clock
+        cy_wall = t_wall + end_sgn * 0.48
+        b.box("steel_dark", to_blender(0.0, cy_wall, 5.45), (1.36, 0.26, 1.36), bevel=0.08)
+        for sgn in (-1.0, 1.0):
+            cy, r = cy_wall + sgn * 0.14, 0.62
+            cq = ([to_blender(-r, cy, 5.45 - r), to_blender(r, cy, 5.45 - r),
+                   to_blender(r, cy, 5.45 + r), to_blender(-r, cy, 5.45 + r)] if sgn > 0 else
+                  [to_blender(r, cy, 5.45 - r), to_blender(-r, cy, 5.45 - r),
+                   to_blender(-r, cy, 5.45 + r), to_blender(r, cy, 5.45 + r)])
+            b.quad("clock_face", cq, (0.0, 0.0, 1.0, 1.0))
 
         # Freestanding round white station clock on dark steel post in front of each entrance
         t_clk = t_wall + end_sgn * 9.5
@@ -169,8 +174,54 @@ def _build_buegelbauten_and_tower(b: MeshBucket, phone: bool) -> None:
     b.box("steel_dark", to_blender(tu, tv, 45.8), (8.6, 8.6, 0.45), bevel=0.04)
 
 
+def _build_3d_portal_letters(col: bpy.types.Collection, mats: dict[str, bpy.types.Material], phone: bool) -> list[bpy.types.Object]:
+    """Real 3D white extruded 'Berlin Hauptbahnhof' letters standing 0.55 m IN FRONT OF the glass portal (visible both outside & mirrored inside!)."""
+    font_candidates = [
+        "/System/Library/Fonts/Supplemental/DIN Alternate Bold.ttf",
+        "/System/Library/Fonts/Helvetica.ttc",
+    ]
+    font_data = None
+    for fp in font_candidates:
+        try:
+            font_data = bpy.data.fonts.load(fp, check_existing=True)
+            break
+        except Exception:
+            continue
+
+    created: list[bpy.types.Object] = []
+    for end_sgn, tag in ((1.0, "South"), (-1.0, "North")):
+        curve = bpy.data.curves.new(f"PortalText_{tag}", type="FONT")
+        curve.body = "Berlin  Hauptbahnhof"
+        curve.size = 2.05
+        curve.space_character = 1.04
+        curve.align_x = "CENTER"
+        curve.align_y = "CENTER"
+        curve.extrude = 0.14
+        curve.bevel_depth = 0.015 if not phone else 0.0
+        curve.resolution_u = 3 if phone else 6
+        if font_data is not None:
+            curve.font = font_data
+        obj = bpy.data.objects.new(f"Exterior_portal_letters_{tag}", curve)
+        col.objects.link(obj)
+        t_pos = end_sgn * (NS_LEN * 0.5 + 0.56)
+        obj.location = to_blender(0.0, t_pos, 9.2)
+        # Rotate upright: South portal faces -Y in Blender (rot_x=+90 deg); North faces +Y (rot_x=+90, rot_z=180)
+        obj.rotation_euler = (math.pi * 0.5, 0.0, 0.0 if end_sgn > 0 else math.pi)
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.convert(target="MESH")
+        obj = bpy.context.view_layer.objects.active
+        obj.data.materials.clear()
+        obj.data.materials.append(mats["portal_letters"])
+        created.append(obj)
+    return created
+
+
 def build_exterior(col: bpy.types.Collection, mats: dict[str, bpy.types.Material], phone: bool = False) -> list[bpy.types.Object]:
     b = MeshBucket(col, mats)
     _build_ns_vault_and_portals(b, phone)
     _build_buegelbauten_and_tower(b, phone)
-    return b.finalize("Exterior", uv_tile_m=2.4)
+    objs = b.finalize("Exterior", uv_tile_m=2.4)
+    objs.extend(_build_3d_portal_letters(col, mats, phone))
+    return objs

@@ -148,13 +148,13 @@ func renderDepartureBoard() {
   savePNG(rep, "HbfDepartureBoard")
 }
 
-// 3. Sharp DB-navy platform & overhead directional signs (NO pixel font!)
+// 3. Luminous backlit cobalt-blue DB platform & overhead directional signs (matches video RGB ~39,28,150!)
 func renderSign(_ name: String, _ left: String, _ mid: String, _ right: String, sbahn: Bool = false, ubahn: Bool = false) {
   let w = 512, h = 128
   let (cg, rep) = makeCtx(w, h)
-  fill(cg, 0, 0, 512, 128, color(0.04, 0.095, 0.28))
-  fill(cg, 0, 120, 512, 8, color(0.84, 0.87, 0.92))
-  fill(cg, 0, 0, 512, 6, color(0.76, 0.80, 0.86))
+  fill(cg, 0, 0, 512, 128, color(0.15, 0.11, 0.62))
+  fill(cg, 0, 120, 512, 8, color(0.88, 0.90, 0.96))
+  fill(cg, 0, 0, 512, 6, color(0.80, 0.84, 0.92))
   drawStr(left, x: 18, y: 24, size: 58, col: color(0.98, 0.99, 1.0))
   drawStr(right, x: 374, y: 24, size: 58, col: color(0.98, 0.99, 1.0), align: .right, width: 120)
   var xMid: CGFloat = left.count > 3 ? 168 : 134
@@ -173,12 +173,12 @@ func renderSign(_ name: String, _ left: String, _ mid: String, _ right: String, 
   savePNG(rep, name)
 }
 
-// 4. Crisp sector cube (A, C, E) and dark "H" marker
+// 4. Crisp backlit cobalt sector cube (A, C, E) and dark "H" marker
 func renderSector(_ letter: String) {
   let s = 128
   let (cg, rep) = makeCtx(s, s)
-  fill(cg, 0, 0, 128, 128, color(0.045, 0.11, 0.31))
-  fill(cg, 0, 118, 128, 10, color(0.84, 0.88, 0.93))
+  fill(cg, 0, 0, 128, 128, color(0.15, 0.12, 0.64))
+  fill(cg, 0, 118, 128, 10, color(0.88, 0.90, 0.96))
   drawStr(letter, x: 0, y: 18, size: 84, col: color(0.98, 0.99, 1.0), align: .center, width: 128)
   savePNG(rep, "HbfSector_" + letter)
 }
@@ -205,53 +205,65 @@ func renderPortalHeader() {
   savePNG(rep, "HbfPortalHeader")
 }
 
-// 6. Clean invented shopfront fascias (plain German words, ZERO real brands/logos!)
-func renderShopFascia(_ name: String, _ label: String, _ bg: NSColor, _ fg: NSColor, _ accent: NSColor, cross: Bool = false) {
-  let w = 512, h = 128
+// 6. Bright light-grey curved gallery lightbox shopfront panels with LARGE glowing invented letters (ZERO real brands!)
+func renderShopFascia(_ name: String, _ label: String, _ bg: NSColor, _ fg: NSColor, _ accent: NSColor, cross: Bool = false, sub: String = "") {
+  let w = 512, h = 256
   let (cg, rep) = makeCtx(w, h)
-  fill(cg, 0, 0, 512, 128, bg)
-  fill(cg, 0, 114, 512, 14, accent)
-  fill(cg, 0, 0, 512, 10, accent)
+  fill(cg, 0, 0, 512, 256, bg)
+  // Soft top/bottom silver-white architectural bevel framing the curved lightbox panel
+  fill(cg, 0, 240, 512, 16, color(0.82, 0.84, 0.87))
+  fill(cg, 0, 0, 512, 18, accent)
+  fill(cg, 24, 34, 464, 58, color(0.96, 0.97, 0.98))
   if cross {
-    // Generic pharmacy green cross (not any commercial brand)
-    fill(cg, 38, 46, 56, 20, color(0.06, 0.64, 0.24))
-    fill(cg, 56, 28, 20, 56, color(0.06, 0.64, 0.24))
-    drawStr(label, x: 112, y: 26, size: 62, col: fg, kern: 2.0)
+    // Large bold red A badge + big invented "APOTHEKE" + large green cross (matches light curved shop panel scale!)
+    drawStr("A", x: 24, y: 112, size: 108, col: color(0.84, 0.10, 0.14))
+    drawStr(label, x: 106, y: 126, size: 78, col: fg, kern: 2.0)
+    fill(cg, 408, 152, 76, 26, color(0.08, 0.72, 0.26))
+    fill(cg, 433, 127, 26, 76, color(0.08, 0.72, 0.26))
   } else {
-    drawStr(label, x: 0, y: 26, size: 62, col: fg, align: .center, width: 512, kern: 2.5)
+    drawStr(label, x: 16, y: 118, size: 96, col: fg, align: .center, width: 480, kern: 3.0)
+  }
+  if !sub.isEmpty {
+    drawStr(sub, x: 24, y: 44, size: 32, col: color(0.28, 0.34, 0.42), bold: false, align: .center, width: 464)
   }
   savePNG(rep, "Img_" + name)
 }
 
-// 7. Long vertical hanging atrium banners (our own bold graphic compositions, zero brand logos)
-func renderBanner(_ name: String, _ topBg: NSColor, _ botBg: NSColor, _ shape1: NSColor, _ shape2: NSColor, _ line1: String, _ line2: String, _ foot: String) {
+// 7. Bright airy vertical hanging atrium banners (light sky-blue & bright orange matching video brightness, invented text!)
+func renderBanner(_ name: String, _ topBg: NSColor, _ midBg: NSColor, _ botBg: NSColor, _ shape1: NSColor, _ shape2: NSColor, _ line1: String, _ line2: String, _ foot: String) {
   let w = hiRes ? 384 : 192, h = hiRes ? 768 : 384
   let sc: CGFloat = hiRes ? 1.0 : 0.5
   let (cg, rep) = makeCtx(w, h)
-  fill(cg, 0, 0, CGFloat(w), CGFloat(h), topBg)
-  fill(cg, 0, 0, CGFloat(w), 260 * sc, botBg)
-  // Bold geometric architectural poster art
-  cg.setFillColor(shape1.cgColor)
-  cg.fillEllipse(in: CGRect(x: 52 * sc, y: 150 * sc, width: 280 * sc, height: 280 * sc))
-  fill(cg, 86 * sc, 210 * sc, 212 * sc, 150 * sc, shape2)
-  fill(cg, 122 * sc, 240 * sc, 140 * sc, 90 * sc, topBg)
-  drawStr(line1, x: 24 * sc, y: 620 * sc, size: 54 * sc, col: color(0.98, 0.99, 1.0), align: .center, width: CGFloat(w) - 48 * sc)
-  drawStr(line2, x: 24 * sc, y: 552 * sc, size: 46 * sc, col: color(0.99, 0.88, 0.42), align: .center, width: CGFloat(w) - 48 * sc)
-  drawStr(foot, x: 24 * sc, y: 44 * sc, size: 32 * sc, col: color(0.96, 0.97, 0.98), align: .center, width: CGFloat(w) - 48 * sc)
+  // Smooth bright vertical gradient bands (light sky-blue / warm sunny orange)
+  for band in 0..<24 {
+    let t = CGFloat(band) / 23.0
+    var r1: CGFloat = 0, g1: CGFloat = 0, b1: CGFloat = 0, a1: CGFloat = 0
+    var r2: CGFloat = 0, g2: CGFloat = 0, b2: CGFloat = 0, a2: CGFloat = 0
+    topBg.getRed(&r1, green: &g1, blue: &b1, alpha: &a1)
+    midBg.getRed(&r2, green: &g2, blue: &b2, alpha: &a2)
+    let c = color(r2 + (r1 - r2) * t, g2 + (g1 - g2) * t, b2 + (b1 - b2) * t)
+    fill(cg, 0, CGFloat(band) * (CGFloat(h) / 24.0), CGFloat(w), (CGFloat(h) / 24.0) + 2, c)
+  }
+  fill(cg, 0, 0, CGFloat(w), 310 * sc, botBg)
+  // Bright geometric poster artwork on the lower half
+  fill(cg, 38 * sc, 64 * sc, 308 * sc, 210 * sc, shape1)
+  cg.setFillColor(shape2.cgColor)
+  cg.fillEllipse(in: CGRect(x: 96 * sc, y: 100 * sc, width: 192 * sc, height: 140 * sc))
+  drawStr(line1, x: 20 * sc, y: 610 * sc, size: 54 * sc, col: color(0.99, 0.99, 1.0), align: .center, width: CGFloat(w) - 40 * sc)
+  drawStr(line2, x: 20 * sc, y: 538 * sc, size: 48 * sc, col: color(0.99, 0.99, 1.0), align: .center, width: CGFloat(w) - 40 * sc)
+  drawStr(foot, x: 20 * sc, y: 18 * sc, size: 30 * sc, col: color(0.98, 0.98, 0.99), align: .center, width: CGFloat(w) - 40 * sc)
   savePNG(rep, name)
 }
 
-// 8. Orange-and-blue station Information pillar (matching screens-and-clocks-01_01m07s5.jpg!)
+// 8. Orange-and-blue station Information pillar (luminous cobalt top + bright golden-orange panel!)
 func renderInfoPillar(_ name: String, _ tracks: String) {
   let w = 256, h = 512
   let (cg, rep) = makeCtx(w, h)
-  // Top navy track header + bright golden-orange illuminated timetable/info panel below
-  fill(cg, 0, 0, 256, 512, color(0.14, 0.16, 0.19))
-  fill(cg, 10, 344, 236, 158, color(0.045, 0.10, 0.30))
+  fill(cg, 0, 0, 256, 512, color(0.16, 0.18, 0.22))
+  fill(cg, 10, 344, 236, 158, color(0.15, 0.11, 0.62))
   drawStr(tracks, x: 10, y: 404, size: 74, col: color(0.98, 0.99, 1.0), align: .center, width: 236)
-  drawStr("→  Gleise", x: 10, y: 356, size: 28, col: color(0.84, 0.90, 1.0), align: .center, width: 236)
-  // Bright amber-orange illuminated timetable panel
-  fill(cg, 14, 62, 228, 272, color(0.95, 0.66, 0.14))
+  drawStr("→  Gleise", x: 10, y: 356, size: 28, col: color(0.88, 0.92, 1.0), align: .center, width: 236)
+  fill(cg, 14, 62, 228, 272, color(0.96, 0.68, 0.14))
   fill(cg, 24, 294, 208, 28, color(0.12, 0.15, 0.20))
   drawStr("ABFAHRT  INFO", x: 24, y: 296, size: 20, col: color(0.99, 0.96, 0.86), align: .center, width: 208)
   for r in 0..<8 {
@@ -287,16 +299,16 @@ renderSector("E")
 renderHMarker()
 renderPortalHeader()
 
-renderShopFascia("shop_apotheke", "Apotheke", color(0.95, 0.96, 0.94), color(0.76, 0.10, 0.14), color(0.08, 0.62, 0.26), cross: true)
-renderShopFascia("shop_bakery", "Bäckerei", color(0.14, 0.12, 0.11), color(0.99, 0.95, 0.86), color(0.88, 0.54, 0.14))
-renderShopFascia("shop_flowers", "Blumen", color(0.11, 0.15, 0.13), color(0.98, 0.26, 0.24), color(0.18, 0.62, 0.28))
-renderShopFascia("shop_presse", "Presse", color(0.10, 0.16, 0.28), color(0.98, 0.98, 1.0), color(0.20, 0.56, 0.86))
-renderShopFascia("shop_drogerie", "Drogerie", color(0.94, 0.94, 0.95), color(0.76, 0.10, 0.22), color(0.76, 0.10, 0.22))
-renderShopFascia("shop_cafe", "Café", color(0.16, 0.11, 0.09), color(0.99, 0.92, 0.72), color(0.86, 0.66, 0.18))
+renderShopFascia("shop_apotheke", "APOTHEKE", color(0.92, 0.93, 0.95), color(0.84, 0.10, 0.14), color(0.08, 0.68, 0.26), cross: true, sub: "Gesundheit & Service")
+renderShopFascia("shop_bakery", "BÄCKEREI", color(0.90, 0.89, 0.88), color(0.20, 0.15, 0.12), color(0.88, 0.56, 0.14), sub: "Frisch gebacken")
+renderShopFascia("shop_flowers", "BLUMEN", color(0.91, 0.92, 0.91), color(0.86, 0.14, 0.18), color(0.14, 0.64, 0.28), sub: "Schnittblumen")
+renderShopFascia("shop_presse", "PRESSE", color(0.90, 0.92, 0.95), color(0.12, 0.20, 0.62), color(0.18, 0.44, 0.84), sub: "Bücher & Reisen")
+renderShopFascia("shop_drogerie", "DROGERIE", color(0.92, 0.92, 0.94), color(0.84, 0.08, 0.20), color(0.84, 0.08, 0.20), sub: "Pflege & Markt")
+renderShopFascia("shop_cafe", "CAFÉ & BISTRO", color(0.91, 0.91, 0.92), color(0.24, 0.20, 0.16), color(0.92, 0.74, 0.14), sub: "Kaffee & Snacks")
 
-renderBanner("ImgBanner1", color(0.08, 0.24, 0.52), color(0.05, 0.16, 0.36), color(0.92, 0.52, 0.14), color(0.96, 0.84, 0.32), "BERLIN", "KONZERT", "MITTE  SAISON")
-renderBanner("ImgBanner2", color(0.10, 0.34, 0.28), color(0.06, 0.22, 0.18), color(0.88, 0.74, 0.22), color(0.86, 0.32, 0.18), "MUSEUM", "INSEL", "TÄGLICH  10-18")
-renderBanner("ImgBanner3", color(0.46, 0.10, 0.16), color(0.28, 0.06, 0.10), color(0.18, 0.48, 0.72), color(0.95, 0.93, 0.86), "SPREE", "KULTUR", "STADTRUNDFAHRT")
+renderBanner("ImgBanner1", color(0.22, 0.56, 0.88), color(0.68, 0.86, 0.98), color(0.46, 0.76, 0.96), color(0.42, 0.20, 0.36), color(0.88, 0.48, 0.62), "BERLIN", "KONZERT", "MITTE  SAISON")
+renderBanner("ImgBanner2", color(0.26, 0.48, 0.76), color(0.56, 0.74, 0.90), color(0.94, 0.58, 0.18), color(0.96, 0.64, 0.20), color(0.98, 0.84, 0.44), "MUSEUM", "INSEL", "TÄGLICH  10-18")
+renderBanner("ImgBanner3", color(0.86, 0.82, 0.84), color(0.92, 0.86, 0.82), color(0.90, 0.46, 0.22), color(0.82, 0.34, 0.18), color(0.96, 0.76, 0.42), "SPREE", "KULTUR", "STADTRUNDFAHRT")
 
 renderInfoPillar("ImgInfo14", "1-4")
 renderInfoPillar("ImgInfo78", "7-8")

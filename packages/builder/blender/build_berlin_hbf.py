@@ -17,7 +17,7 @@ from hbf_exterior import build_exterior
 from hbf_tief import build_tiefbahnhof
 from hbf_trains import import_train_consist
 from hbf_bake import bake_group_lighting
-from hbf_lightmap import bake_main_hall_lightmaps
+from hbf_lightmap import bake_all_hall_lightmaps
 
 
 def _reset_scene() -> None:
@@ -197,8 +197,8 @@ def build_variant(phone: bool, tex_dir: str, out_glb: str, render_dir: str | Non
 
     # Bake real roof shadows, skylight pools, warm shop bounce and underground LED pools into COLOR_0
     bake_group_lighting(cols)
-    # Bake real Cycles 4-bounce Global Illumination lightmaps (Sky bounce + Lamp bounce) onto UVMap_Light for Hbf_MainHall!
-    bake_main_hall_lightmaps(cols, mats, os.path.join(tex_dir, "lightmaps"), res=512 if phone else 1024)
+    # Bake real Cycles 6-bounce Global Illumination lightmaps onto UVMap_Light for ALL THREE halls!
+    bake_all_hall_lightmaps(cols, mats, os.path.join(tex_dir, "lightmaps"), phone=phone)
 
     if render_dir and not phone:
         _render_cycles_proofs(render_dir, cols, mats)

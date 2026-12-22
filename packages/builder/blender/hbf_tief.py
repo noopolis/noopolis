@@ -39,11 +39,11 @@ def build_tiefbahnhof(col: bpy.types.Collection, mats: dict[str, bpy.types.Mater
             # Distant receding pairs of white tunnel lights (matching right side of lower-tracks-06!)
             b.box("led_white", to_blender(ts - 1.1, end_t + (-4.0 if end_t > 0 else 4.0), 4.6), (0.24, 0.8, 0.12))
 
-    # Concrete track-pair separation walls with crisp "H 210 m" stop marker plaques!
+    # Concrete track-pair separation walls with crisp "H 210 m" stop marker plaques facing the right platform!
     for ds in divider_s:
         b.box("concrete_smooth", to_blender(ds, 0.0, track_z + 0.55), (0.36, half_len * 1.95, 1.10), bevel=0.02)
         b.box("granite_cream", to_blender(ds, 0.0, track_z + 1.12), (0.44, half_len * 1.95, 0.08), bevel=0.015)
-        for ht in (-18.0, 14.0):
+        for ht in (-14.5, 14.0):
             b.box("steel_dark", to_blender(ds, ht, track_z + 0.72), (0.46, 0.36, 0.68), bevel=0.01)
             q = [to_blender(ds + 0.24, ht + 0.17, track_z + 0.39), to_blender(ds + 0.24, ht - 0.17, track_z + 0.39),
                  to_blender(ds + 0.24, ht - 0.17, track_z + 1.05), to_blender(ds + 0.24, ht + 0.17, track_z + 1.05)]
@@ -125,8 +125,9 @@ def build_tiefbahnhof(col: bpy.types.Collection, mats: dict[str, bpy.types.Mater
                 # Rolling travel luggage beside waiting bench
                 b.box("luggage_dark", to_blender(ps + 0.65, st + 5.2, plat_z + 0.34), (0.28, 0.46, 0.64), bevel=0.03)
 
-        # Slanted brushed-steel & concrete escalators climbing up into the dark ceiling (hero silhouette in lower-tracks-06!)
+        # Slanted brushed-steel & concrete escalators climbing up into the bright slatted ceiling (hero silhouette in View 4!)
         _escalator_run(b, to_blender(ps, -6.0, plat_z), to_blender(ps, -16.0, ceil_z - 0.1), 1.65, phone)
+        _escalator_run(b, to_blender(ps, 12.0, plat_z), to_blender(ps, 2.0, ceil_z - 0.1), 1.65, phone)
         _escalator_run(b, to_blender(ps, 26.0, plat_z), to_blender(ps, 36.0, ceil_z - 0.1), 1.65, phone)
 
         # Continuous parallel white LED strip bands recessed into the dark slatted ceiling

@@ -67,8 +67,8 @@ def bake_group_lighting(cols: dict[str, bpy.types.Collection]) -> None:
             v_cols: list[tuple[float, float, float, float]] = []
 
             for v in mesh.vertices:
-                if is_hall:
-                    # Hbf_MainHall uses real Cycles 4-bounce GI lightmaps (UVMap_Light) + live shadowed sun!
+                if is_hall or is_tief or cname == "Hbf_UpperStadtbahn":
+                    # All three halls use real Cycles 6-bounce GI lightmaps (UVMap_Light) instead of corner blackening!
                     v_cols.append((1.0, 1.0, 1.0, 1.0))
                     continue
                 p = mw @ v.co

@@ -3,6 +3,7 @@ import math
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+from hbf_trains import import_train_consist
 
 EW_LEN = 321.0
 STADTBAHN_Z = 10.0
@@ -391,4 +392,47 @@ def build_upper_stadtbahn(col: bpy.types.Collection, mats: dict[str, bpy.types.M
     bucket = MeshBucket(col, mats)
     _build_curved_barrel_vault(bucket, phone)
     _build_curved_platforms_and_tracks(bucket, phone)
-    return bucket.finalize("Upper", uv_tile_m=2.4)
+
+    # View 1 hero framing beneath the north S-Bahn viaduct (t ~ -42..-52, z = 4.65..9.5):
+    # bright concrete viaduct soffit, hanging 11-16 [S] Ausgang sign, clear glass gallery balustrade & Bäckerei/Blumen!
+    b = bucket
+    b.box("concrete_smooth", to_blender(10.0, -39.5, 8.95), (42.0, 2.6, 1.75))
+    b.box("steel_structural", to_blender(20.5, -38.5, 11.2), (1.2, 1.2, 6.2))
+    # Hanging dark-blue 11-16 [S] Ausgang -> sign directly below viaduct (matches upper-tracks-03_01m35s5.jpg!)
+    sx, sy, sz = 11.2, -43.5, 7.15
+    b.box("db_blue", to_blender(sx, sy, sz), (3.8, 0.22, 0.88), bevel=0.02)
+    for dr in (-1.3, 1.3):
+        b.tube("steel_dark", to_blender(sx + dr, sy, sz + 0.44), to_blender(sx + dr, sy, 8.8), 0.03, 4)
+    for sgn in (-1.0, 1.0):
+        ty = sy + sgn * 0.12
+        q = ([to_blender(sx + 1.85, ty, sz - 0.41), to_blender(sx - 1.85, ty, sz - 0.41),
+              to_blender(sx - 1.85, ty, sz + 0.41), to_blender(sx + 1.85, ty, sz + 0.41)] if sgn < 0 else
+             [to_blender(sx - 1.85, ty, sz - 0.41), to_blender(sx + 1.85, ty, sz - 0.41),
+              to_blender(sx + 1.85, ty, sz + 0.41), to_blender(sx - 1.85, ty, sz + 0.41)])
+        b.quad("sign_upper_dir", q, (0.0, 0.0, 1.0, 1.0))
+    # Foreground 1. OG north gallery walkway, clear glass balustrade & warm Bäckerei / Blumen shops beneath the Buegelbau!
+    b.box("granite_light", to_blender(10.0, -49.5, 4.50), (36.0, 12.0, 0.30))
+    b.box("aluminum_fascia", to_blender(10.0, -43.5, 4.30), (36.0, 0.32, 0.72))
+    b.quad("glass_clear", [to_blender(-6.0, -46.2, 4.70), to_blender(24.0, -46.2, 4.70),
+                           to_blender(24.0, -46.2, 5.78), to_blender(-6.0, -46.2, 5.78)])
+    b.tube("stainless", to_blender(-6.0, -46.2, 5.80), to_blender(24.0, -46.2, 5.80), 0.032, 6)
+    # Warm bakery & flower shop fascia visible right below the viaduct on the right of View 1
+    b.box("warm_shop", to_blender(15.5, -40.5, 6.2), (10.5, 0.24, 3.0))
+    b.quad("shop_bakery", [to_blender(15.5, -42.2, 6.1), to_blender(10.5, -42.2, 6.1),
+                           to_blender(10.5, -42.2, 7.0), to_blender(15.5, -42.2, 7.0)], (0.0, 0.0, 1.0, 1.0))
+    b.quad("shop_flowers", [to_blender(24.5, -42.2, 6.4), to_blender(19.0, -42.2, 6.4),
+                            to_blender(19.0, -42.2, 7.3), to_blender(24.5, -42.2, 7.3)], (0.0, 0.0, 1.0, 1.0))
+    b.box("plant_green", to_blender(21.5, -43.2, 5.35), (3.4, 1.1, 1.2), bevel=0.14)
+
+    objs = bucket.finalize("Upper", uv_tile_m=2.4)
+
+    # Import our REAL finished 4-car S-Bahn BR 481 onto elevated north Gleis 16 (hero train in View 1!)
+    sbahn_glb = "sbahn-br481-far.glb" if phone else "sbahn-br481-near.glb"
+    placements = []
+    for idx, kind in enumerate(["cab", "middle", "middle", "cab"]):
+        s_car = -16.0 + idx * 18.6
+        tc, _, across, yaw_b = curve_frame(s_car)
+        pos = to_blender(s_car + across[0] * (-32.15), tc + across[1] * (-32.15), STADTBAHN_Z)
+        placements.append((kind, pos, yaw_b + (math.pi if idx == 0 else 0.0)))
+    objs.extend(import_train_consist(sbahn_glb, col, placements))
+    return objs

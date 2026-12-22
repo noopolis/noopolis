@@ -34,7 +34,9 @@ interface LoadedLandmark {
   readonly root: Group;
   readonly materials: readonly Material[];
   readonly envTargets: readonly EnvTarget[];
-  readonly giUniforms: GiUniforms | null;
+  readonly hallGi: GiUniforms | null;
+  readonly upperGi: GiUniforms | null;
+  readonly tiefGi: GiUniforms | null;
   readonly shadowPairs: readonly ShadowProxyPair[];
 }
 
@@ -86,62 +88,86 @@ async function parseLandmarkGlb(
 
   let lmSkyTex: Texture | null = null;
   let lmLampTex: Texture | null = null;
+  let lmUpperSkyTex: Texture | null = null;
+  let lmUpperLampTex: Texture | null = null;
+  let lmTiefTex: Texture | null = null;
   gltf.scene.traverse((obj) => {
     if (!(obj instanceof Mesh)) return;
     const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
     if (!(mat instanceof MeshStandardMaterial) || !mat.map) return;
     if (mat.name.includes("__HbfLmSky")) { lmSkyTex = mat.map; obj.visible = false; }
     else if (mat.name.includes("__HbfLmLamp")) { lmLampTex = mat.map; obj.visible = false; }
+    else if (mat.name.includes("__HbfUpperLmSky")) { lmUpperSkyTex = mat.map; obj.visible = false; }
+    else if (mat.name.includes("__HbfUpperLmLamp")) { lmUpperLampTex = mat.map; obj.visible = false; }
+    else if (mat.name.includes("__HbfTiefLm")) { lmTiefTex = mat.map; obj.visible = false; }
   });
-  const giUniforms = lmSkyTex && lmLampTex ? createGiUniforms(lmSkyTex, lmLampTex, sunUniforms) : null;
+  const hallGi = lmSkyTex && lmLampTex ? createGiUniforms(lmSkyTex, lmLampTex, sunUniforms) : null;
+  const upperGi = lmUpperSkyTex && lmUpperLampTex ? createGiUniforms(lmUpperSkyTex, lmUpperLampTex, sunUniforms) : null;
+  const tiefGi = lmTiefTex ? createGiUniforms(lmTiefTex, lmTiefTex, sunUniforms) : null;
 
   const materials = new Set<Material>();
   const envTargets: EnvTarget[] = [];
   const seenTarget = new Set<MeshStandardMaterial>();
   const shadowPairs: ShadowProxyPair[] = [];
-  const giApplied = new Set<MeshStandardMaterial>();
 
   for (const group of gltf.scene.children) {
     const isHall = group.name === "Hbf_MainHall";
-    const isInterior = isHall || group.name === "Hbf_Tiefbahnhof";
+    const isUpper = group.name === "Hbf_UpperStadtbahn";
+    const isTief = group.name === "Hbf_Tiefbahnhof";
+    const isInterior = isHall || isTief;
+    const groupGi = isHall ? hallGi : isUpper ? upperGi : isTief ? tiefGi : null;
+    const groupCloneCache = new Map<MeshStandardMaterial, MeshStandardMaterial>();
+
     group.traverse((obj) => {
       if (!(obj instanceof Mesh) || !obj.visible) return;
       obj.frustumCulled = false;
       const hasColor = Boolean(obj.geometry.getAttribute("color"));
       const hasUv1 = Boolean(obj.geometry.getAttribute("uv1"));
-      const list = Array.isArray(obj.material) ? obj.material : [obj.material];
+      const rawList = Array.isArray(obj.material) ? obj.material : [obj.material];
       let castsShadow = false;
-      for (const mat of list) {
-        if (!mat) continue;
-        materials.add(mat);
-        if (mat instanceof MeshStandardMaterial) {
-          const low = mat.name.toLowerCase();
-          const isGlass = mat.transparent && low.includes("glass");
-          const isHallFloor = low.includes("granitehall");
-          const isPortalText = low.includes("portalheader");
-          const isEmissive = mat.emissiveIntensity > 0.05 && (mat.emissive.r + mat.emissive.g + mat.emissive.b > 0.05);
-          if (!isGlass && !isPortalText && group.name !== "Hbf_Tiefbahnhof") castsShadow = true;
-          if (isHall && hasUv1 && giUniforms && !isGlass && !isEmissive && !giApplied.has(mat)) {
-            giApplied.add(mat);
-            applyDualLightmapShader(mat, giUniforms);
-          } else if (hasColor && !isGlass && !isPortalText && !isHall) {
-            mat.vertexColors = true;
+      const nextList = rawList.map((orig) => {
+        if (!orig) return orig;
+        if (!(orig instanceof MeshStandardMaterial)) { materials.add(orig); return orig; }
+        const low = orig.name.toLowerCase();
+        const isGlass = orig.transparent && low.includes("glass");
+        const isHallFloor = low.includes("granitehall");
+        const isPortalText = low.includes("portalheader") || low.includes("portalletters");
+        const isEmissive = orig.emissiveIntensity > 0.05 && (orig.emissive.r + orig.emissive.g + orig.emissive.b > 0.05);
+        if (!isGlass && !isPortalText && !isTief) castsShadow = true;
+
+        const wantsGi = Boolean(groupGi && hasUv1 && !isGlass && !isEmissive && !isPortalText);
+        let mat = orig;
+        if (wantsGi && groupGi) {
+          let cloned = groupCloneCache.get(orig);
+          if (!cloned) {
+            cloned = orig.clone();
+            applyDualLightmapShader(cloned, groupGi);
+            groupCloneCache.set(orig, cloned);
           }
-          if (!seenTarget.has(mat)) {
-            seenTarget.add(mat);
-            const isDaylightGlass = low.includes("daylightglass");
-            mat.envMap = isInterior && !isGlass ? interiorEnv : skyEnv;
-            const baseIntensity = isGlass ? 2.45 : isHallFloor ? 1.34 : isInterior ? 0.26 : 0.72;
-            mat.envMapIntensity = baseIntensity;
-            envTargets.push({ mat, baseIntensity, isInterior, isDaylightGlass });
-          }
-          if (mat.transparent) {
-            mat.depthWrite = false;
-            mat.side = DoubleSide;
-          }
-          mat.needsUpdate = true;
+          mat = cloned;
+        } else if (hasColor && !isGlass && !isPortalText && !groupGi) {
+          mat.vertexColors = true;
         }
-      }
+        materials.add(mat);
+        if (!seenTarget.has(mat)) {
+          seenTarget.add(mat);
+          const isDaylightGlass = low.includes("daylightglass");
+          if (isHallFloor) { mat.color.setRGB(8.2, 8.8, 9.6); mat.roughness = 0.085; }
+          if (low.includes("banner")) mat.emissiveIntensity = 0.30;
+          else if (low.includes("sign") || low.includes("dbblue")) mat.emissiveIntensity = Math.min(mat.emissiveIntensity, 1.25);
+          mat.envMap = isInterior && !isGlass ? interiorEnv : skyEnv;
+          const baseIntensity = isGlass ? 2.45 : isHallFloor ? 3.5 : isTief && low.includes("ceilingslat") ? 0.85 : isInterior ? 0.26 : 0.72;
+          mat.envMapIntensity = baseIntensity;
+          envTargets.push({ mat, baseIntensity, isInterior, isDaylightGlass });
+        }
+        if (mat.transparent) {
+          mat.depthWrite = false;
+          mat.side = DoubleSide;
+        }
+        mat.needsUpdate = true;
+        return mat;
+      });
+      obj.material = Array.isArray(obj.material) ? nextList : nextList[0]!;
       if (castsShadow) {
         const proxy = new Mesh(obj.geometry);
         proxy.frustumCulled = false;
@@ -150,7 +176,7 @@ async function parseLandmarkGlb(
       }
     });
   }
-  return { root, materials: [...materials], envTargets, giUniforms, shadowPairs };
+  return { root, materials: [...materials], envTargets, hallGi, upperGi, tiefGi, shadowPairs };
 }
 
 function disposeLandmark(entry: LoadedLandmark): void {
@@ -235,7 +261,9 @@ export class LandmarkGlbLayer {
       for (const child of entry.root.children[0]?.children ?? []) {
         child.visible = !hide || !hide.has(child.name);
       }
-      if (entry.giUniforms) syncGiUniforms(entry.giUniforms, lighting);
+      if (entry.hallGi) syncGiUniforms(entry.hallGi, lighting, "hall");
+      if (entry.upperGi) syncGiUniforms(entry.upperGi, lighting, "upper");
+      if (entry.tiefGi) syncGiUniforms(entry.tiefGi, lighting, "tief");
       const envScale = 1.0 - night * 0.62;
       for (const item of entry.envTargets) {
         item.mat.envMapIntensity = item.baseIntensity * (item.isInterior ? 0.85 + 0.15 * (1 - night) : envScale);

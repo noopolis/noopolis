@@ -67,17 +67,20 @@ export function makeSkyEnv(renderer: WebGLRenderer): WebGLRenderTarget {
 
 export function makeInteriorEnv(renderer: WebGLRenderer): WebGLRenderTarget {
   return buildPmrem(renderer, (lat, lon) => {
-    // Realistic Berlin Hbf mirror reflection map: bright skylight vault stripes, warm-lit shop fronts, dark coffer beams
-    if (lat > 0.24) {
-      const vault = Math.sin(lon * 2.0 + 0.4) > -0.15;
-      const glare = vault ? (0.86 + 0.14 * Math.pow(Math.sin(lat), 0.5)) : 0.16;
-      return [glare * 0.96, glare * 0.98, glare * 1.0];
+    // Cool-neutral Berlin Hbf mirror map for polished granite: bright skylight + gallery reflections at grazing angles
+    // (lat 0.08..0.38 = exact reflection angle from 1. OG gallery!) broken by soft dark vertical column/crowd silhouettes!
+    const colSil = Math.abs(Math.sin(lon * 3.0 + 0.6)) > 0.84;
+    if (lat > 0.26) {
+      const vault = Math.sin(lon * 2.0 + 0.4) > -0.25;
+      const glare = colSil ? 0.14 : vault ? (0.76 + 0.18 * Math.pow(Math.sin(lat), 0.5)) : 0.24;
+      return [glare * 0.86, glare * 0.93, glare * 1.0];
     }
-    if (lat > -0.18) {
-      const shop = 0.5 + 0.5 * Math.cos(lon * 2.0);
-      return [0.44 + 0.44 * shop, 0.42 + 0.38 * shop, 0.44 + 0.32 * shop];
+    if (lat > 0.03) {
+      if (colSil) return [0.09, 0.10, 0.13];
+      const shop = 0.5 + 0.5 * Math.cos(lon * 2.0 + 0.2);
+      return [0.46 + 0.34 * shop, 0.52 + 0.34 * shop, 0.62 + 0.34 * shop];
     }
-    return [0.16, 0.16, 0.18];
+    return [0.10, 0.11, 0.14];
   });
 }
 
@@ -99,16 +102,26 @@ export function createGiUniforms(lmSkyTex: Texture, lmLampTex: Texture, sunUnifo
   };
 }
 
-export function syncGiUniforms(gi: GiUniforms, lighting: SceneLighting): void {
+export function syncGiUniforms(gi: GiUniforms, lighting: SceneLighting, mode: "hall" | "upper" | "tief" = "hall"): void {
+  if (mode === "tief") {
+    // Deep subterranean Tiefbahnhof: ZERO sky light, steady bright overhead LED bounce!
+    gi.uSkyGain.value = 0.0;
+    gi.uLampGain.value = 1.38;
+    gi.uSunColor.value.set(0, 0, 0);
+    return;
+  }
   const night = lighting.glow;
   const [gr, gg, gb] = lighting.gain;
   const dayLevel = Math.max(0.08, (gr + gg + gb) / 3);
-  gi.uSkyGain.value = Math.max(0.04, (1 - night) * dayLevel * 1.24);
-  gi.uLampGain.value = 1.04 + night * 0.52;
+  const skyScale = mode === "upper" ? 1.42 : 0.94;
+  const lampBase = mode === "upper" ? 0.85 : 0.82;
+  gi.uSkyGain.value = Math.max(0.04, (1 - night) * dayLevel * skyScale);
+  gi.uLampGain.value = lampBase + night * 0.52;
   const s = lighting.sun;
   if (s && s.elevation > 0.5) {
     gi.uSunDir.value.set(s.direction[0], s.direction[1], s.direction[2]).normalize();
-    gi.uSunColor.value.set(s.color[0] * s.exposure, s.color[1] * s.exposure, s.color[2] * s.exposure);
+    const sunMult = mode === "hall" ? 0.55 : 1.0;
+    gi.uSunColor.value.set(s.color[0] * s.exposure * sunMult, s.color[1] * s.exposure * sunMult, s.color[2] * s.exposure * sunMult);
   } else {
     gi.uSunColor.value.set(0, 0, 0);
   }

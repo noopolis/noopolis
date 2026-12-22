@@ -3,7 +3,7 @@
 // and emits stencil ground cavities for the two deep interior escalator wells down to the tracks.
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import { qualityProfile, type LandmarkGlbDraw } from "../../../shared/three/index.ts";
-import { findHauptbahnhof, hauptbahnhofFrame, type HauptbahnhofFrame } from "../layout/berlin-landmark-hauptbahnhof-frame.ts";
+import { findHauptbahnhof, hauptbahnhofFrame, type HbfFrame } from "../layout/berlin-landmark-hauptbahnhof-frame.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
@@ -14,9 +14,9 @@ const NEAR_DETAIL_UNITS = 155;
 
 type QualityTier = ReturnType<typeof qualityProfile>["tier"];
 
-const wellCavityCache = new WeakMap<HauptbahnhofFrame, Float32Array>();
+const wellCavityCache = new WeakMap<HbfFrame, Float32Array>();
 
-function hbfEscalatorWellCavity(frame: HauptbahnhofFrame): Float32Array {
+function hbfEscalatorWellCavity(frame: HbfFrame): Float32Array {
   const cached = wellCavityCache.get(frame);
   if (cached) return cached;
   // Two wide escalator well openings in local metres: left [-16.5..-3.4] & right [3.4..16.5], t in [-14.0..2.2]

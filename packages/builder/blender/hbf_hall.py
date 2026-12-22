@@ -75,19 +75,29 @@ def _gallery_balustrade(b: MeshBucket, p0: Vector, p1: Vector, blue_panel: bool 
 
 
 def _shopfront_bay(b: MeshBucket, s: float, t: float, z0: float, face_sign: float, width: float, fascia_mat: str, phone: bool, along_s: bool = False) -> None:
-    """Bright warm-lit invented station shopfront with crisp DIN fascia, white recessed bay, counter & shelves."""
+    """Tall light curved architectural shopfront lightbox panel with large glowing invented letters."""
     depth = 4.4
     if along_s:
-        # Back-wall gallery shop facing South (+t, face_sign = +1)
-        b.box("ceiling_dark", to_blender(s, t - face_sign * depth * 0.5, z0 + 3.24), (width, depth, 0.14))
+        # Tall gently curved white-grey gallery panel (2.5 m tall, 3-segment smooth outward bow!) facing South (+t)
+        b.box("ceiling_dark", to_blender(s, t - face_sign * depth * 0.5, z0 + 3.85), (width, depth, 0.14))
         b.box("warm_shop", to_blender(s, t - face_sign * (depth - 0.18), z0 + 1.66), (width - 0.45, 0.18, 2.98))
-        b.box("wood_bench", to_blender(s, t - face_sign * 1.45, z0 + 0.50), (width * 0.72, 0.88, 0.98), bevel=0.02)
-        b.box("led_white", to_blender(s, t - face_sign * 1.1, z0 + 3.14), (width - 0.8, 0.95, 0.07))
-        b.box("aluminum_fascia", to_blender(s, t, z0 + 3.55), (width, 0.34, 0.92), bevel=0.02)
-        ty = t + face_sign * 0.20
-        s0, s1, za, zb = s - width * 0.45, s + width * 0.45, z0 + 3.14, z0 + 3.96
-        q = [to_blender(s0, ty, za), to_blender(s1, ty, za), to_blender(s1, ty, zb), to_blender(s0, ty, zb)]
-        b.quad(fascia_mat, q, (0.0, 0.0, 1.0, 1.0))
+        b.box("led_white", to_blender(s, t - face_sign * 1.1, z0 + 3.65), (width - 0.8, 0.95, 0.07))
+        za, zb = z0 + 1.28, z0 + 3.88
+        s0, s1 = s - width * 0.48, s + width * 0.48
+        segs = 3
+        for k in range(segs):
+            u0, u1 = k / segs, (k + 1) / segs
+            sa_k = s0 + (s1 - s0) * u0
+            sb_k = s0 + (s1 - s0) * u1
+            bow0 = 0.42 * math.sin(math.pi * u0)
+            bow1 = 0.42 * math.sin(math.pi * u1)
+            q = [
+                to_blender(sa_k, t + face_sign * (0.20 + bow0), za),
+                to_blender(sb_k, t + face_sign * (0.20 + bow1), za),
+                to_blender(sb_k, t + face_sign * (0.20 + bow1), zb),
+                to_blender(sa_k, t + face_sign * (0.20 + bow0), zb),
+            ]
+            b.quad(fascia_mat, q, (u0, 0.0, u1, 1.0))
         return
 
     b.box("ceiling_dark", to_blender(s - face_sign * depth * 0.5, t, z0 + 3.24), (depth, width, 0.14))
@@ -203,12 +213,12 @@ def build_main_hall(col: bpy.types.Collection, mats: dict[str, bpy.types.Materia
     floor_slab(-3.4, 3.4, -14.0, 2.2)            # Central bridge between the two wells
     floor_slab(16.5, hall_s, -14.0, 2.2)         # Far-east side strip
 
-    # TWO WIDE DEEP ESCALATOR WELLS plunging 5.5 m down to the warm-brown lower train level (-1 / Tiefbahnhof)!
+    # TWO WIDE OPEN LIT STAIR & ESCALATOR WELLS plunging 5.5 m down between clear glass sides (NO brown/black boxes!)
     low_z = -5.35
     for w_idx, (s0, s1) in enumerate(((-16.5, -3.4), (3.4, 16.5))):
         t0, t1 = -14.0, 2.2
         sm = 0.5 * (s0 + s1)
-        # Deep warm-brown recessed perimeter walls & dark warm under-gallery soffit (matches wellL & wellR!)
+        # Light warm architectural stone lower walls + bright continuous recessed soffit LED strips!
         b.quad("warm_well_wall", [to_blender(s0, t0, low_z), to_blender(s1, t0, low_z),
                                   to_blender(s1, t0, og_z - 0.9), to_blender(s0, t0, og_z - 0.9)])
         b.quad("warm_well_wall", [to_blender(s1, t1, low_z), to_blender(s0, t1, low_z),
@@ -217,21 +227,22 @@ def build_main_hall(col: bpy.types.Collection, mats: dict[str, bpy.types.Materia
                                   to_blender(s0, t0, og_z - 0.9), to_blender(s0, t1, og_z - 0.9)])
         b.quad("warm_well_wall", [to_blender(s1, t0, low_z), to_blender(s1, t1, low_z),
                                   to_blender(s1, t1, og_z - 0.9), to_blender(s1, t0, og_z - 0.9)])
-        # Lower track level floor + warm-lit lower platform deck + twin steel rails + ICE roof peeking below!
+        # Lower track level floor + bright cream lower platform + bright warm overhead strip lights + ICE coach visible below!
         b.quad("slab_track", [to_blender(s0, t0, low_z), to_blender(s1, t0, low_z),
                               to_blender(s1, t1, low_z), to_blender(s0, t1, low_z)])
-        plat_s0, plat_s1 = (s0, sm - 0.6) if w_idx == 0 else (sm + 0.6, s1)
-        trk_s = sm + 2.2 if w_idx == 0 else sm - 2.2
-        b.box("warm_well_wall", to_blender(0.5 * (plat_s0 + plat_s1), -5.9, low_z + 0.42), (plat_s1 - plat_s0, t1 - t0, 0.84))
-        b.box("warm_amber_led", to_blender(sm, -5.9, low_z + 2.8), (0.32, t1 - t0 - 1.6, 0.08))
+        plat_s0, plat_s1 = (s0, sm - 0.4) if w_idx == 0 else (sm + 0.4, s1)
+        trk_s = sm + 2.4 if w_idx == 0 else sm - 2.4
+        b.box("granite_cream", to_blender(0.5 * (plat_s0 + plat_s1), -5.9, low_z + 0.42), (plat_s1 - plat_s0, t1 - t0, 0.84))
+        for dl in (-3.2, 0.0, 3.2):
+            b.box("warm_amber_led", to_blender(sm + dl, -5.9, og_z - 1.05), (0.36, t1 - t0 - 1.2, 0.08))
+            b.box("warm_amber_led", to_blender(sm + dl, -5.9, low_z + 3.2), (0.32, t1 - t0 - 1.6, 0.08))
         for dr in (-0.72, 0.72):
             b.tube("steel_rail", to_blender(trk_s + dr, t0, low_z + 0.06), to_blender(trk_s + dr, t1, low_z + 0.06), 0.045, 4)
-        # Subtle lower-level ICE coach roof & red stripe visible down in the left/right escalator well (matches Pair 2 & 6!)
         b.box("ice_white", to_blender(trk_s, -6.4, low_z + 1.95), (2.85, 11.2, 2.7), bevel=0.14)
         b.box("red_accent", to_blender(trk_s, -6.4, low_z + 1.55), (2.90, 11.22, 0.24))
         b.box("steel_dark", to_blender(trk_s, -6.4, low_z + 2.35), (2.88, 10.6, 0.68))
 
-        # Glass balustrades around the open wells (plus short low navy divider ONLY near central info pillars!)
+        # Clear glass balustrades around the open wells (plus short bright cobalt divider ONLY near central info pillars!)
         _gallery_balustrade(b, to_blender(s0, t0, eg_z), to_blender(s1, t0, eg_z), blue_panel=False)
         _gallery_balustrade(b, to_blender(s0, t0, eg_z), to_blender(s0, t1, eg_z), blue_panel=False)
         _gallery_balustrade(b, to_blender(s1, t0, eg_z), to_blender(s1, t1, eg_z), blue_panel=False)
@@ -242,9 +253,21 @@ def build_main_hall(col: bpy.types.Collection, mats: dict[str, bpy.types.Materia
             _gallery_balustrade(b, to_blender(s0, t1, eg_z), to_blender(s1 - 3.4, t1, eg_z), blue_panel=False)
             _gallery_balustrade(b, to_blender(s1 - 3.4, t1, eg_z), to_blender(s1, t1, eg_z), blue_panel=True)
 
-        # Long brushed-steel & glass escalators descending into the warm lower level!
-        for ds_e in (-1.65, 1.65):
-            _escalator_run(b, to_blender(sm + ds_e, t0 + 1.4, low_z + 0.85), to_blender(sm + ds_e, t1 - 0.5, eg_z + 0.05), 1.42, phone)
+        # Wide lit escalators + stepped concrete/steel stairs descending between clear glass balustrades!
+        for ds_e in (-2.4, -0.5, 2.0):
+            _escalator_run(b, to_blender(sm + ds_e, t0 + 1.4, low_z + 0.85), to_blender(sm + ds_e, t1 - 0.5, eg_z + 0.05), 1.45, phone)
+        # Stepped lit wide stairs beside escalators inside each open well
+        st_s = sm + (3.9 if w_idx == 0 else -3.9)
+        steps_n = 12 if not phone else 6
+        for k_st in range(steps_n):
+            frac = (k_st + 0.5) / steps_n
+            tz = eg_z - frac * (eg_z - (low_z + 0.85))
+            tt = (t1 - 0.8) - frac * ((t1 - 0.8) - (t0 + 1.4))
+            b.box("granite_light", to_blender(st_s, tt, tz), (2.2, 1.15, 0.36))
+    # View 6 (stairs-and-lifts-03) hero bulkhead: crisp Apotheke + sign mounted facing the upper right escalator landing!
+    b.box("aluminum_fascia", to_blender(8.4, 2.35, eg_z - 0.85), (7.6, 0.32, 1.65), bevel=0.02)
+    b.quad("shop_apotheke", [to_blender(5.0, 2.15, eg_z - 1.42), to_blender(11.8, 2.15, eg_z - 1.42),
+                             to_blender(11.8, 2.15, eg_z - 0.18), to_blender(5.0, 2.15, eg_z - 0.18)], (0.0, 0.0, 1.0, 1.0))
 
     # Central ascending escalator bank between EG (t=0.5) and 1. OG (t=-9.5) visible right between banners in Pair 2!
     for s_e in (-0.8, 1.0):
