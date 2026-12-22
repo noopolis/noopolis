@@ -66,12 +66,12 @@ function gitIdent(which: "GIT_AUTHOR_IDENT" | "GIT_COMMITTER_IDENT"): CommitIden
   return { name: "", email: "" };
 }
 
-export function readGitCommits(range: string, cwd?: string): Array<{
+export function readGitCommits(range: string, cwd?: string, extraArgs: readonly string[] = []): Array<{
   sha: string; message: string; author: CommitIdentity; committer: CommitIdentity;
 }> {
   const raw = execFileSync(
     "git",
-    ["log", "--format=%H%x1f%an%x1f%ae%x1f%cn%x1f%ce%x1f%B%x1e", range],
+    ["log", ...extraArgs, "--format=%H%x1f%an%x1f%ae%x1f%cn%x1f%ce%x1f%B%x1e", range],
     { cwd, encoding: "utf8", maxBuffer: 50 * 1024 * 1024 },
   );
   const commits = [];
@@ -85,17 +85,28 @@ export function readGitCommits(range: string, cwd?: string): Array<{
 }
 
 export function runPrGate(env: NodeJS.ProcessEnv = process.env, cwd?: string): void {
-  if (env.GITHUB_EVENT_NAME !== "pull_request") return;
+  const event = env.GITHUB_EVENT_NAME;
+  if (event !== "pull_request" && event !== "merge_group") return;
   const eventPath = env.GITHUB_EVENT_PATH;
   if (!eventPath) throw new Error("GITHUB_EVENT_PATH is required.");
   const payload = JSON.parse(readFileSync(eventPath, "utf8")) as {
     pull_request?: { title?: string; body?: string | null; base?: { sha?: string }; head?: { sha?: string } };
+    merge_group?: { base_sha?: string; head_sha?: string };
   };
-  const pr = payload.pull_request;
-  if (!pr?.base?.sha || !pr.head?.sha) throw new Error("Missing pull_request base/head SHA.");
-  const commits = readGitCommits(`${pr.base.sha}..${pr.head.sha}`, cwd);
-  const errors = [...checkText(pr.title ?? "", "title"), ...checkText(pr.body ?? "", "body")];
-  if (commits.length === 0) errors.push("PR has no commits in range.");
+  let commits: ReturnType<typeof readGitCommits>;
+  const errors: string[] = [];
+  if (event === "merge_group") {
+    const mg = payload.merge_group;
+    if (!mg?.base_sha || !mg.head_sha) throw new Error("Missing merge_group base_sha/head_sha.");
+    commits = readGitCommits(`${mg.base_sha}..${mg.head_sha}`, cwd, ["--no-merges"]);
+    if (commits.length === 0) errors.push("Merge group has no commits in range.");
+  } else {
+    const pr = payload.pull_request;
+    if (!pr?.base?.sha || !pr.head?.sha) throw new Error("Missing pull_request base/head SHA.");
+    commits = readGitCommits(`${pr.base.sha}..${pr.head.sha}`, cwd);
+    errors.push(...checkText(pr.title ?? "", "title"), ...checkText(pr.body ?? "", "body"));
+    if (commits.length === 0) errors.push("PR has no commits in range.");
+  }
   for (const c of commits) {
     for (const e of [
       ...checkText(c.message, "commit"),
@@ -104,7 +115,9 @@ export function runPrGate(env: NodeJS.ProcessEnv = process.env, cwd?: string): v
     ]) errors.push(`${c.sha.slice(0, 9)}: ${e}`);
   }
   if (errors.length > 0) throw new Error(`PR policy failed:\n${errors.map(e => `  - ${e}`).join("\n")}`);
-  console.log(`PR policy passed (${commits.length} commit(s), title, body).`);
+  console.log(event === "merge_group"
+    ? `Merge group commit policy passed (${commits.length} commit(s)).`
+    : `PR policy passed (${commits.length} commit(s), title, body).`);
 }
 
 function runCommitMsg(file: string, env: NodeJS.ProcessEnv = process.env): void {

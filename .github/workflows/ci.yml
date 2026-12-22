@@ -1,6 +1,7 @@
 name: CI
 on:
   pull_request:
+  merge_group:
   workflow_dispatch:
 permissions:
   contents: read
@@ -46,15 +47,15 @@ jobs:
       - name: Check dependency rules
         if: steps.preplan.outputs.docs_only != 'true' && steps.plan.outputs.needs_dep_check == 'true'
         run: pnpm lint:deps
+      - name: Restore FFmpeg cache
+        if: steps.preplan.outputs.docs_only != 'true' && steps.plan.outputs.needs_ffmpeg == 'true' && steps.plan.outputs.file_count != '0'
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.cache/noopolis-ffmpeg/b6.1.1-v1
+          key: ffmpeg-static-linux-x64-b6.1.1-v1
       - name: Ensure FFmpeg is installed
         if: steps.preplan.outputs.docs_only != 'true' && steps.plan.outputs.needs_ffmpeg == 'true' && steps.plan.outputs.file_count != '0'
-        run: |
-          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends ffmpeg
-          fi
-          ffmpeg -version
-          ffprobe -version
+        run: node scripts/ci-ffmpeg.ts
       - name: Build builder for targeted tests
         if: steps.preplan.outputs.docs_only != 'true' && steps.plan.outputs.needs_builder_build == 'true'
         run: pnpm --filter @noopolis/builder build
@@ -90,14 +91,13 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @noopolis/model build
+      - name: Restore FFmpeg cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.cache/noopolis-ffmpeg/b6.1.1-v1
+          key: ffmpeg-static-linux-x64-b6.1.1-v1
       - name: Ensure FFmpeg is installed
-        run: |
-          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends ffmpeg
-          fi
-          ffmpeg -version
-          ffprobe -version
+        run: node scripts/ci-ffmpeg.ts
       - run: pnpm test:fast --shard=${{ matrix.shard }}
   ci-status:
     needs: [gate, test]
