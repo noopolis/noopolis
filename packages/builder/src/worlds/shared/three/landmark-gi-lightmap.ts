@@ -250,7 +250,9 @@ vec3 hbfParallaxFloorGloss(vec3 lp, vec3 eyeL, float skyGain, float lampGain) {
   float c2 = exp(-pow((lp.x - 7.6) / 0.72, 2.0)) * smoothstep(6.2, 7.2, lp.z) * exp(-max(0.0, lp.z - 6.8) * 0.14);
   float occ = 1.0 - clamp(c1 + c2, 0.0, 0.80);
   float fresnel = 0.08 + 0.72 * pow(1.0 - clamp(vL.y, 0.0, 1.0), 2.2);
-  return envLin * fresnel * hbfSlabJointMask(lp.xz) * occ;
+  // By day the dark stone mirrors a third of the bright hall; at night the lamps' reflections carry its light.
+  float dayGloss = mix(1.0, 0.33, smoothstep(0.0, 0.5, skyGain));
+  return envLin * fresnel * hbfSlabJointMask(lp.xz) * occ * dayGloss;
 }`,
       )
       .replace(
@@ -286,7 +288,7 @@ vec3 hbfParallaxFloorGloss(vec3 lp, vec3 eyeL, float skyGain, float lampGain) {
       )
       .replace("#include <colorspace_fragment>", "gl_FragColor.rgb = hbfFilmicSrgb(gl_FragColor.rgb, 1.0);");
   };
-  mat.customProgramCacheKey = () => (isFloor ? "hbf-gi-filmic-floor-v8" : "hbf-gi-filmic-v8");
+  mat.customProgramCacheKey = () => (isFloor ? "hbf-gi-filmic-floor-v9" : "hbf-gi-filmic-v8");
 }
 
 export function applyGlassMirrorShader(
