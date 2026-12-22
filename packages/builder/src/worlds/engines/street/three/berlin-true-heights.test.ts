@@ -111,6 +111,8 @@ describe("berlin true LoD2 heights and roofs", () => {
         if (footprintOverlap(was.rings, tip.rings) < 0.5 * ringArea(tip.rings[0] ?? [])) continue;
         spires++;
         assert.ok(map.buildings[index]!.top > map.buildings[was.index]!.top, `b=${was.index} swallowed ${index}`);
+        // A dome or a spire needs its whole height, so the drum below it stays where it was mapped.
+        if (ownShape(tip)) assert.equal(map.buildings[was.index]!.top, was.top, `b=${was.index} grew into ${index}`);
       }
     }
     assert.ok(spires > 0);
