@@ -53,6 +53,27 @@ vec4 ancientBasoli(vec2 p, float s) {
 
 export const ancientGroundChunk = `
 ${ancientStoneChunk}
+// Loose stones on beaten earth, one to some of the cells 'size' units wide: colour, and how much of the earth it hides.
+vec4 looseStones(vec2 p, float size, float few, vec3 c) {
+  vec2 g = p / size, cell = floor(g);
+  float h = hash(cell + 3.7), here = step(few, h), r = .07 + .15 * hash(cell + 47.);
+  vec2 d = (fract(g) - .3 - .4 * vec2(hash(cell + 11.), hash(cell + 29.))) * mat2(.8, .6, -.6, .8) * vec2(1., 1.2 + .7 * hash(cell + 5.));
+  float stone = here * (1. - smoothstep(r * .82, r, length(d)));
+  vec2 sun = sunDir.xz * mat2(.8, .6, -.6, .8);
+  float shade = here * (1. - smoothstep(r * .7, r * 1.5, length(d + sun * r * .8)));
+  vec3 tone = mix(vec3(.45,.42,.38), vec3(.73,.69,.61), hash(cell + 61.)) * (.92 + .5 * dot(d, sun) / r * .5);
+  return vec4(mix(c * (1. - .34 * shade), tone, stone), max(stone, shade));
+}
+// The two ruts of carts, 1.4 m apart, that wander along the open ground and fade out where the earth is hard: how deep
+// (0 to 1) and, below 0, the crumbled rim beside them.
+float cartRuts(vec2 p, float px) {
+  vec2 q = vec2(dot(p, vec2(.499,.867)), dot(p, vec2(-.867,.499)));
+  float lane = q.y + 1.9 * (texture(ancientTile, vec2(q.x * .011, .37)).g - .5) + .5 * (texture(ancientTile, vec2(q.x * .037, .71)).g - .5);
+  float row = floor(lane / 3.1), at = abs(fract(lane / 3.1) - .5) * 3.1;
+  float worn = smoothstep(.44, .60, texture(ancientTile, vec2(q.x * .021 + hash(vec2(row, 3.)), row * .31)).g);
+  float off = abs(at - .29), wide = .034 + .5 * px;
+  return worn * (1. - smoothstep(wide * .55, wide, off) - .55 * smoothstep(wide * .8, wide * 1.2, off) * (1. - smoothstep(wide * 1.2, wide * 2.2, off))) * min(1., .034 / wide + .25);
+}
 // Modern cities bypass this path.
 vec3 ancientGround(vec3 c, float code, vec2 u, vec2 p, float px, float n, vec3 groundN) {
   bool pompeii = ancientMaterial > 2.5;
@@ -79,12 +100,23 @@ vec3 ancientGround(vec3 c, float code, vec2 u, vec2 p, float px, float n, vec3 g
     if (pompeii) {
       // Dry, beaten volcanic earth between the paving and the buildings. Leave the far slopes green.
       float dust = smoothstep(.05, .95, n * .30 + tMid.g * .70);
-      vec3 soil = mix(vec3(.52,.43,.33), vec3(.70,.61,.49), dust);
-      float verge = (1.0 - smoothstep(0.04, 0.28, slope)) * sharp(.21, px);
+      vec3 soil = mix(vec3(.42,.37,.30), vec3(.59,.53,.44), dust);
+      float verge = (1.0 - smoothstep(0.04, 0.28, slope)) * sharp(.42, px);
       c = mix(c, soil, verge * .90);
       float flatMottle = (1. - close) * (.14 * mottle - .04 * smoothstep(.42, .72, tBroad.g));
       float gritShadow = .05 * grit + .014 * (tMid.r - .5) + .80 * lowSun * aggregate;
       vec3 plainCol = c * (1. + flatMottle + (.07 * mottle + gritShadow) * close);
+      plainCol *= 1. - .30 * verge * cartRuts(p, px) * sharp(.30, px);
+      if (px < .05) {
+        // Dust and grit, down to single grains underfoot.
+        plainCol *= 1. + verge * (.26 * (texture(ancientTile, p * 3.3).r - .5) * sharp(.05, px) + .22 * (texture(ancientTile, p * 11.7).g - .5) * sharp(.016, px));
+        // Small stones, thicker in some places, and gravel that shows from a few steps away.
+        float lie = .62 + .3 * smoothstep(.40, .62, tMid.g);
+        vec4 small = looseStones(p + 7.3, .052, lie, plainCol);
+        plainCol = mix(plainCol, small.rgb, verge * sharp(.012, px));
+        vec4 big = looseStones(p, .19, lie + .1, plainCol);
+        plainCol = mix(plainCol, big.rgb, verge * sharp(.045, px));
+      }
       if (slope < .06) return plainCol;
       float strata = sin(world.y * 6.4 + tMid.g * 4.2) * 0.5 + 0.5;
       vec3 rockCol = c * vec3(0.96, 0.97, 0.99) * (0.86 + 0.22 * strata + 0.18 * grit * close) * (0.92 + 0.16 * mottle);

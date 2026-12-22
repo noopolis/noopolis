@@ -18,6 +18,7 @@ import {
   collectBoundaryExits, drawItem, drawRoad, pitchedRoof, rotBox, type RoadJoinContext,
 } from "./city-backdrop-horizon-features.ts";
 import { BackdropSink, rgb, type Rgb } from "./city-backdrop-sink.ts";
+import { drawVines, hash01 } from "./pompeii-vines.ts";
 
 type HeightFn = (x: number, z: number) => number;
 
@@ -37,18 +38,11 @@ const SAIL_LINEN: Rgb = rgb("#e2d8c3");
 const AMPHORA_CLAY: Rgb = rgb("#b56b45");
 const SACK_LINEN: Rgb = rgb("#d4c6a8");
 const CRATE_WOOD: Rgb = rgb("#94714c");
-const VINE_DARK: Rgb = rgb("#456630");
-const VINE_LIGHT: Rgb = rgb("#5a7c3d");
 const OLIVE_FAR: Rgb = rgb("#667c49");
 const CYPRESS_FAR: Rgb = rgb("#2b452f");
 
 const TOMB_STYLES: readonly HinterlandTombStyle[] = ["altar", "aedicula", "schola", "tholos", "cippus"];
 const ITEMS_PER_STEP = 140;
-
-function hash01(seed: number): number {
-  const s = Math.sin(seed * 91.37 + 17.13) * 43758.5453;
-  return s - Math.floor(s);
-}
 
 function drawRomanTomb(
   sink: BackdropSink, x: number, z: number, w: number, d: number, h: number, yaw: number, style: HinterlandTombStyle, sampleH: HeightFn,
@@ -87,18 +81,6 @@ function drawRomanTomb(
   rotBox(sink, x, z, y + h * 0.3, w * 0.82, d * 0.82, h * 0.48, yaw, STUCCO, TRAVERTINE);
   rotBox(sink, x, z, y + h * 0.78, w * 0.92, d * 0.92, h * 0.1, yaw, TRAVERTINE, TRAVERTINE);
   rotBox(sink, x, z, y + h * 0.88, w * 0.52, d * 0.46, h * 0.18, yaw, MARBLE, MARBLE);
-}
-
-function drawVineRow(sink: BackdropSink, x: number, z: number, w: number, d: number, h: number, yaw: number, sampleH: HeightFn): void {
-  const y = GROUND_Y + sampleH(x, z);
-  const c = Math.cos(yaw), s = Math.sin(yaw);
-  const shade = ((Math.round(x * 0.2 + z * 0.2) & 1) === 0) ? VINE_DARK : VINE_LIGHT;
-  // Lower vine trellis hedge + slightly narrower sunlit upper canopy crest + timber end stakes.
-  rotBox(sink, x, z, y - 0.25, w, d, h * 0.72 + 0.25, yaw, shade, VINE_LIGHT);
-  rotBox(sink, x, z, y + h * 0.7, w * 0.96, d * 0.62, h * 0.34, yaw, VINE_LIGHT, VINE_LIGHT);
-  for (const end of [-0.48, 0.48] as const) {
-    rotBox(sink, x + c * w * end, z + s * w * end, y - 0.25, 0.28, 0.28, h * 1.08 + 0.25, yaw, TIMBER_DARK, TIMBER);
-  }
 }
 
 function drawRomanShip(
@@ -304,7 +286,7 @@ function drawNearHinterlandVineyards(sink: BackdropSink, map: CityMap, sampleH: 
       const off = (k - (blk.rows - 1) * 0.5) * spacingU;
       const rx = blk.at[0] - sa * off, rz = blk.at[1] + ca * off;
       if (!isPompeiiHinterlandLand(map, rx, rz, 10)) continue;
-      drawVineRow(sink, rx, rz, blk.lenM / CITY_UNIT, 3.0 / CITY_UNIT, 2.2 / CITY_UNIT, blk.yaw, sampleH);
+      drawVines(sink, map, rx, rz, blk.lenM / CITY_UNIT, 3.0 / CITY_UNIT, 2.2 / CITY_UNIT, blk.yaw, sampleH);
     }
   }
 }
@@ -342,7 +324,7 @@ export function* buildPompeiiHorizonStructuresInSteps(
     if (kind === 2 || kind === 3 || kind === 4) continue;
     if ((kind === 6 || kind === 7) && Math.hypot(x, z) <= POMPEII_INSTANCED_TREE_RADIUS) continue;
     if (kind === 5) {
-      drawVineRow(sink, x, z, w, d, h, yaw, sampleH);
+      drawVines(sink, map, x, z, w, d, h, yaw, sampleH);
     } else if (kind === 6) {
       // Distant Vesuvian foothill olive tree with multi-tiered crown silhouette.
       const y = GROUND_Y + sampleH(x, z);
