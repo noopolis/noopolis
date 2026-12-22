@@ -5,7 +5,7 @@ import { illuminated, type CitySolids, type Material } from "../../../shared/lay
 import { ancientColumn, ancientColumnRow } from "./ancient-orders.ts";
 import { standingStatue } from "./ancient-statue-kit.ts";
 import {
-  band, cap, edgesOf, landmarkBaseY, lathe, opening, pilaster, polygon, prism, pyramid, retainingPlinth, ridgeRoof, type LandmarkFrame,
+  band, cap, edgesOf, landmarkBaseY, lathe, opening, pilaster, polygon, prism, pyramid, retainingPlinth, ridgeRoof, type Edge, type LandmarkFrame,
 } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
@@ -217,6 +217,7 @@ export function drawDomusAufidia(s: CitySolids, map: CityMap, b: MapBuilding): n
   const U = f.halfU * CITY_UNIT, V = f.halfV * CITY_UNIT, cu = 2.6, cv = 2.4;
   retainingPlinth(s, map, outer, y0, p.brick);
   cap(s, rectAt(f, -cu, cu, -cv, cv), y0 + m(0.15), p.floor, 1);
+  const isFront = (e: Edge): boolean => e.n[0] * f.v[0] + e.n[1] * f.v[1] > 0.9;
   for (const [u0, u1, v0, v1, h] of [[-U, U, -V, -cv, 7.6], [-U, U, cv, V, 4.8], [-U, -cu, -cv, cv, 4.8], [cu, U, -cv, cv, 7.2]] as const) {
     const ring = rectAt(f, u0, u1, v0, v1);
     prism(s, ring, y0, y0 + m(h), h > 7 ? p.stucco : p.brick, p.roof);
@@ -225,13 +226,14 @@ export function drawDomusAufidia(s: CitySolids, map: CityMap, b: MapBuilding): n
       band(s, e, y0 + m(h - 0.35), m(0.35), 0.1, p.trav);
       const n = Math.floor(e.length / m(3.4));
       for (let i = 0; i < n; i++) {
-        opening(s, e, { at: ((i + 0.5) * e.length) / n, y: y0 + m(1.7), width: m(1), height: m(1.4), head: "square", glass: illuminated(p.dark, i % 3 === 0), frame: p.trav });
+        const door = v1 === V && isFront(e) && Math.abs((i + 0.5) / n - 0.5) * e.length < m(2.2);
+        if (!door) opening(s, e, { at: ((i + 0.5) * e.length) / n, y: y0 + m(1.7), width: m(1), height: m(1.4), head: "square", glass: illuminated(p.dark, i % 3 === 0), frame: p.trav });
         if (h > 7) opening(s, e, { at: ((i + 0.5) * e.length) / n, y: y0 + m(4.9), width: m(1.2), height: m(1.6), head: "round", glass: illuminated(p.dark, i % 3 === 1), frame: p.trav, arcSteps: 4 });
       }
     }
   }
   // The street door between two pilasters under a small pediment, and the court's fountain.
-  const [front] = edgesOf(outer).filter((e) => e.n[0] * f.v[0] + e.n[1] * f.v[1] > 0.9);
+  const front = edgesOf(rectAt(f, -U, U, -V, V)).find(isFront);
   if (front) {
     opening(s, front, { at: front.length / 2, y: y0, width: m(1.7), height: m(2.9), head: "square", glass: p.wood, frame: p.marble });
     for (const at of [-1.3, 1.3]) pilaster(s, front, front.length / 2 + m(at), y0, m(3.2), m(0.4), 0.14, p.marble);

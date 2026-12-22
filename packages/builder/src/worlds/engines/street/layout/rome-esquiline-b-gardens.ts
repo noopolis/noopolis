@@ -22,7 +22,7 @@ const CASTRA_PORCH_V = -18.3;
 
 type Box = readonly [u0: number, u1: number, v0: number, v1: number];
 /** A tiled range with rows of openings on every outer wall. */
-function range(s: CitySolids, f: LandmarkFrame, y0: number, box: Box, eaveM: number, p: RomePaints, o: { wall?: RomePaints["brick"]; rows?: readonly (readonly [sill: number, wide: number, high: number])[]; pitchM?: number; rise?: number } = {}): void {
+function range(s: CitySolids, f: LandmarkFrame, y0: number, box: Box, eaveM: number, p: RomePaints, o: { wall?: RomePaints["brick"]; rows?: readonly (readonly [sill: number, wide: number, high: number])[]; pitchM?: number; rise?: number; doorM?: number } = {}): void {
   const ring = rectAt(f, ...box), wall = o.wall ?? p.brick;
   prism(s, ring, y0, y0 + m(eaveM), wall, p.roof);
   if (o.rise) ridgeRoof(s, ring, y0 + m(eaveM), m(o.rise), p.roof, wall);
@@ -30,7 +30,9 @@ function range(s: CitySolids, f: LandmarkFrame, y0: number, box: Box, eaveM: num
     band(s, e, y0 + m(eaveM - 0.4), m(0.4), 0.12, p.trav);
     const n = Math.floor(e.length / m(o.pitchM ?? 4.4));
     for (const [k, [sill, wide, high]] of (o.rows ?? [[1.6, 1.2, 2]] as const).entries()) for (let i = 0; i < n; i++) {
-      opening(s, e, { at: ((i + 0.5) * e.length) / n, y: y0 + m(sill), width: m(wide), height: m(high), head: "round", glass: illuminated(p.dark, (i + k) % 4 === 1), frame: p.trav, arcSteps: 4 });
+      const at = ((i + 0.5) * e.length) / n;
+      if (k === 0 && o.doorM && Math.abs(at - e.length / 2) < m(o.doorM)) continue;
+      opening(s, e, { at, y: y0 + m(sill), width: m(wide), height: m(high), head: "round", glass: illuminated(p.dark, (i + k) % 4 === 1), frame: p.trav, arcSteps: 4 });
     }
   }
 }
@@ -164,7 +166,7 @@ export function drawDomusGraziosa(s: CitySolids, map: CityMap, b: MapBuilding): 
   const U = f.halfU * CITY_UNIT, V = f.halfV * CITY_UNIT;
   retainingPlinth(s, map, outer, y0, p.tufa);
   cap(s, outer, y0 + m(0.12), p.hedge, 0.95);
-  range(s, f, y0, [-U, -U + 9, -V, V], 8.6, p, { wall: p.tufa, rows: [[1.6, 1.1, 1.8], [5.6, 1.1, 1.6]], pitchM: 3.4, rise: 2 });
+  range(s, f, y0, [-U, -U + 9, -V, V], 8.6, p, { wall: p.tufa, rows: [[1.6, 1.1, 1.8], [5.6, 1.1, 1.6]], pitchM: 3.4, rise: 2, doorM: 2.4 });
   range(s, f, y0, [-U + 9, U, -V, -V + 4.4], 5.4, p, { wall: p.tufa, rows: [[2.8, 0.9, 1.2]], pitchM: 3.6, rise: 1.2 });
   range(s, f, y0, [U - 4, U, -V + 4.4, V], 5.4, p, { wall: p.stucco, rows: [[2.8, 0.9, 1.2]], pitchM: 3.6, rise: 1.1 });
   // The garden wall to the south and the portico with the painted frieze above its red pilasters.
@@ -176,7 +178,7 @@ export function drawDomusGraziosa(s: CitySolids, map: CityMap, b: MapBuilding): 
   for (let i = 0; i < 6; i++) block(u0 + 0.4 + (i * (u1 - u0 - 0.8)) / 5, -V + 4.44, 0.12, 0.3, 0.12, 3.6, p.red);
   block((u0 + u1) / 2, -V + 4.44, 2.5, u1 - u0 - 0.6, 0.06, 1.1, "#7fa3ad");
   block((u0 + u1) / 2, 2.6, 0.12, 5, 2, 0.5, p.marble); block((u0 + u1) / 2, 2.6, 0.58, 4.4, 1.4, 0.08, p.water);
-  const [front] = edgesOf(outer).filter((e) => e.n[0] * f.u[0] + e.n[1] * f.u[1] < -0.9);
+  const [front] = edgesOf(rectAt(f, -U, U, -V, V)).filter((e) => e.n[0] * f.u[0] + e.n[1] * f.u[1] < -0.9);
   if (front) { opening(s, front, { at: front.length / 2, y: y0, width: m(1.8), height: m(3), head: "square", glass: p.wood, frame: p.marble }); for (const at of [-1.4, 1.4]) pilaster(s, front, front.length / 2 + m(at), y0, m(3.3), m(0.4), 0.16, p.trav); band(s, front, y0 + m(3.3), m(0.4), 0.24, p.trav, front.length / 2 - m(1.8), front.length / 2 + m(1.8)); }
   stepsDown(s, map, f, y0, -U, 0, "u-", 2.4, p.trav);
   return y0 + DOMUS_GRAZIOSA_TOP;
