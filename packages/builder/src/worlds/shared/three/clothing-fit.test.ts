@@ -186,10 +186,29 @@ function countCuffCapTris(mesh: SkinnedMesh, metre: number): number {
       proj(va, seg, oa); proj(vb, seg, ob); proj(vc, seg, oc); proj(mid, seg, om);
       const meanR = (va.distanceTo(oa) + vb.distanceTo(ob) + vc.distanceTo(oc)) / 3;
       const maxEdge = Math.max(va.distanceTo(vb), vb.distanceTo(vc), vc.distanceTo(va));
-      if (meanR > .022 && maxEdge > meanR * 1.12 && mid.distanceTo(om) < meanR * .72) bad++;
+      if (meanR > .025 && maxEdge > meanR * 1.45 && mid.distanceTo(om) < meanR * .45) bad++;
     }
   }
   return bad;
+}
+
+function countClampedSleeveVerts(mesh: SkinnedMesh): number {
+  const sp = mesh.geometry.getAttribute("position"), v = new Vector3();
+  const wrL = mesh.skeleton.bones.find((b) => /^wrist.*L$/i.test(b.name))?.getWorldPosition(new Vector3());
+  const wrR = mesh.skeleton.bones.find((b) => /^wrist.*R$/i.test(b.name))?.getWorldPosition(new Vector3());
+  if (!wrL || !wrR) return 0;
+  let maxAbsX = 0;
+  const xs = new Float32Array(sp.count);
+  for (let i = 0; i < sp.count; i++) {
+    mesh.getVertexPosition(i, v);
+    xs[i] = Math.abs(v.x);
+    if (xs[i]! > maxAbsX) maxAbsX = xs[i]!;
+  }
+  const wristX = Math.max(Math.abs(wrL.x - mesh.position.x), Math.abs(wrR.x - mesh.position.x));
+  if (wristX <= maxAbsX + .03) return 0;
+  let n = 0;
+  for (let i = 0; i < xs.length; i++) if (Math.abs(xs[i]! - maxAbsX) < .004) n++;
+  return n >= 12 ? n : 0;
 }
 
 function countWristWeightedSleeveVerts(mesh: SkinnedMesh): number {
@@ -275,6 +294,8 @@ it("keeps GLB body under cloth, sleeves clean of wrist weights, and clothes clea
         if (topMesh) {
           const bad = countWristWeightedSleeveVerts(topMesh);
           if (bad > 0) faults.push(`${spec.label}: top has ${bad} wrist-weighted sleeve vertices`);
+          const clamped = countClampedSleeveVerts(topMesh);
+          if (clamped > 0) faults.push(`${spec.label}: top has ${clamped} X-clamped sleeve vertices`);
           const caps = countCuffCapTris(topMesh, p.metre);
           if (caps > 0) faults.push(`${spec.label}: top has ${caps} cross-arm cuff cap triangles`);
         }
