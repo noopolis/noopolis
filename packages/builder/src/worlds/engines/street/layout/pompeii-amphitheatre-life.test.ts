@@ -8,11 +8,12 @@ import { cityMap } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import { GROUND_Y, PEOPLE_SCALE } from "./city-map-levels.ts";
 import { projectOnSegment } from "./city-map-plane.ts";
-import { wayHalfWidth } from "./city-map-way-width.ts";
+import { DRIVABLE_WAYS, SIDEWALK_WIDTH, wayHalfWidth } from "./city-map-way-width.ts";
 import { AMPHITHEATRE_STAIRS, bayAngles } from "./pompeii-amphitheatre-plan.ts";
 import { amphitheatreSeats, PLACE_M, spectatorId, type AmphitheatreSeat } from "./pompeii-amphitheatre-seats.ts";
 import { LONGEST_WALK_MIN, spectatorsAt, type Spectator } from "./pompeii-amphitheatre-stands.ts";
 import { MAST, drawAmphitheatreVelarium } from "./pompeii-amphitheatre-velarium.ts";
+import { OUTSIDE_HOURS } from "./pompeii-amphitheatre-outside.ts";
 import { openingOf, wayToSeat } from "./pompeii-amphitheatre-ways-in.ts";
 import { AMPHITHEATRE_PLAN as P, amphitheatreFrame, drawAmphitheatre } from "./pompeii-landmark-amphitheatre.ts";
 import { AMPHITHEATRE_RECORDS } from "./pompeii-amphitheatre-records.ts";
@@ -149,15 +150,25 @@ test("everybody walks in on drawn floor, through drawn openings, with room for t
 });
 
 test("people outside walk on the ground that is drawn, not a hand over it", () => {
-  let earth = 0, paths = 0;
+  let earth = 0, paths = 0, pavements = 0;
   for (const s of seats.filter((_, i) => i % 40 === 0)) for (const [x, y, z] of wayToSeat(map, b, s).legs[0]!.points) {
     const [u, v] = uv([x, y, z]);
     if (AMPHITHEATRE_STAIRS.some((st) => Math.hypot(u - st.footUV[0], v - st.footUV[1]) < 1.5)) break;
     if ((u / 74) ** 2 + (v / 53) ** 2 < 1 || (u > 40 && v < 46)) continue;
-    const over = (y - GROUND_Y - map.groundOffset(x, z)) * M, onPath = map.ways.some((w) => w.points.some((p, i) => i > 0 && projectOnSegment([x, z], w.points[i - 1]!, p).distance <= wayHalfWidth(w)));
-    if (onPath) { paths++; assert.ok(over > 0.05 && over < 0.32, `on a path ${over.toFixed(2)}`); } else { earth++; assert.ok(over >= 0 && over < 0.11, `on the earth ${over.toFixed(2)} m up at ${u.toFixed(0)}, ${v.toFixed(0)}`); }
+    const over = (y - GROUND_Y - map.groundOffset(x, z)) * M, within = (more: number, drivable = false): boolean => map.ways.some((w) => (!drivable || DRIVABLE_WAYS.has(w.kind)) && w.points.some((p, i) => i > 0 && projectOnSegment([x, z], w.points[i - 1]!, p).distance <= wayHalfWidth(w) + more));
+    const onPath = within(0), beside = over > 0.32 && within(SIDEWALK_WIDTH, true);
+    if (beside) { pavements++; assert.ok(over > 0.35 && over < 0.5, `on a street's raised pavement ${over.toFixed(2)}`); } else if (onPath) { paths++; assert.ok(over > 0.05 && over < 0.32, `on a path ${over.toFixed(2)}`); } else { earth++; assert.ok(over >= 0 && over < 0.11, `on the earth ${over.toFixed(2)} m up at ${u.toFixed(0)}, ${v.toFixed(0)}`); }
   }
-  assert.ok(earth > 200 && paths > 100, `${earth} on earth, ${paths} on paths`);
+  assert.ok(earth > 200 && paths > 100 && pavements > 20, `${earth} on earth, ${paths} on paths, ${pavements} on pavements`);
+});
+
+test("nobody is seen through for longer than a third of a second", () => {
+  const faint = (minute: number): Set<string> => new Set(people(minute).filter((p) => Number(p.alpha ?? 1) < 1).map((p) => p.id)
+    .concat(crowd(minute).filter((p) => (p.alpha ?? 1) < 1).map((p) => p.seat.base)));
+  for (const minute of [OUTSIDE_HOURS.from + 0.001, hh(13, 40), hh(14, 24), hh(15), hh(17, 3), hh(17, 9)]) {
+    const before = faint(minute), after = faint(minute + 0.3 / 60);
+    assert.deepEqual([...before].filter((id) => after.has(id)), [], `at ${minute}`);
+  }
 });
 
 test("some hundred people stream out in the first minutes, by every entrance and flight of stairs, none inside another", () => {

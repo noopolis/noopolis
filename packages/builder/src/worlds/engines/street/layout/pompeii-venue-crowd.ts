@@ -121,8 +121,9 @@ export function leg(points: readonly Point3[], seen: { hidden?: boolean; walled?
   }
   return { points, far, ...seen };
 }
-/** `fadeM`: metres over which someone steps into view at the outer end of the way. */
-export const wayOf = (legs: readonly Leg[], fadeM = 4): Way => ({ legs, length: legs.reduce((n, l) => n + (l.far.at(-1) ?? 0), 0), fade: fadeM / M });
+/** Metres over which someone steps into view at the outer end of a way: under a third of a second, so nobody is seen through. */
+export const FADE_M = 0.3;
+export const wayOf = (legs: readonly Leg[]): Way => ({ legs, length: legs.reduce((n, l) => n + (l.far.at(-1) ?? 0), 0), fade: FADE_M / M });
 export const wayMinutes = (way: Way, paceM = WALK_PACE_M): number => (way.length * M) / paceM;
 
 /** Where someone is `d` world units along a way, or undefined where nobody sees them. `back` walks it the other way. */

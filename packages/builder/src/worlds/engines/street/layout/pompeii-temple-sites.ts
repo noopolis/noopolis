@@ -29,8 +29,6 @@ export interface TempleSite {
   point(b: MapBuilding, at: UV): Point2;
   /** Height of the floor over a point, world units. */
   floor(map: CityMap, b: MapBuilding, at: UV): number;
-  /** Metres walked in the open before someone is fully in view: short where they come out from under a roof. */
-  readonly fadeM: number;
 }
 
 const place = (role: TempleRole, at: UV, to: UV, activity: string, by: readonly UV[], body?: Body): TemplePlace => ({ role, at, to, activity, by, ...(body && { body }) });
@@ -97,14 +95,14 @@ const forumRows: TemplePlace[] = [20.2, 21.3, 22.4].flatMap((u, row) => [0, 1, 2
 
 export const TEMPLE_SITES: readonly TempleSite[] = [
   {
-    venue: APOLLO, point: facingSouth, floor: courtFloor, fadeM: 1.6,
+    venue: APOLLO, point: facingSouth, floor: courtFloor,
     places: [
       ...party(APOLLO_ALTAR, APOLLO_GATE, "man"), ...round(APOLLO_ALTAR, [3.8, 4.7, 5.5], 1.6, 0.85, APOLLO_GATE.slice(0, 1), 0),
       ...visitors(APOLLO_GATE, [[[18.6, 7.4], [18, 11], [[21, 5]]], [[19.4, 7.9], [18.6, 7.4], [[21, 6]]], [[5, -9.2], [5, -7], [[20.5, -7], [13.6, -8.6]]], [[-4, 9.3], [-4, 7], [[20.5, 8], [13, 9]]], [[12.6, 6.8], [9, 2], [[20.5, 6.5]]]]),
     ],
   },
   {
-    venue: VENUS, point: facingSouth, floor: courtFloor, fadeM: 1.6,
+    venue: VENUS, point: facingSouth, floor: courtFloor,
     places: [
       ...party(VENUS_ALTAR, VENUS_GATE, "woman"), ...round(VENUS_ALTAR, [4.4, 5.5, 6.6], 1.6, 0.95, VENUS_GATE, -Math.PI / 2 + 0.2),
       ...visitors(VENUS_GATE, [[[33.5, -14], [40, -14], [[28, -12]]], [[33.5, -13.2], [40, -12], [[28, -11]]], [[33.5, 15], [40, 15], [[31, -6]]], [[12.6, -9.5], [8, 0]], [[33.4, 3], [40, 3], [[31, -6]]]]),
@@ -112,14 +110,14 @@ export const TEMPLE_SITES: readonly TempleSite[] = [
   },
   {
     // The altar stands on a landing between two flights; priest and servers go up to it, the others stand in the Forum.
-    venue: CAPITOLIUM, point: facingSouth, floor: capitoliumFloor, fadeM: 4,
+    venue: CAPITOLIUM, point: facingSouth, floor: capitoliumFloor,
     places: [
       place("priest", [15.75, 0.2], JUPITER_ALTAR, "checking", [...upFlight(1), [15.7, 2.4]], "man"), place("server", [14.3, 2.2], JUPITER_ALTAR, "listening", upFlight(1), "man"),
       place("server", [14.3, -1.8], JUPITER_ALTAR, "listening", upFlight(-1), "man"), place("server", [15.5, 2.8], JUPITER_ALTAR, "talking", upFlight(1), "man"), ...forumRows,
     ],
   },
   {
-    venue: ISIS_TEMPLE, point: (_b, at) => isisPoint(...at), fadeM: 3,
+    venue: ISIS_TEMPLE, point: (_b, at) => isisPoint(...at),
     floor: (map, b, [u, v]) => (v < -10.7 ? streetLevel(map, ...isisPoint(u, v)) : landmarkBaseY(map, b) + 0.08 + (u < 1.3 && u > -5.2 && Math.abs(v) < 4 ? 2.15 : 0.02) / M),
     places: [
       // The priest at the altar has the temple at his right, as Mau describes the block he stood on (p. 174).

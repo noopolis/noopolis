@@ -97,8 +97,8 @@ function outside(map: CityMap, f: AmphitheatreFrame, line: readonly UV[], side: 
   return [...hit];
 }
 
-export const NORTH_LINE: readonly UV[] = [[-89.41, 2.45], [-74, 0], [-67.5, 0], [CRYPTA_DOOR.north, 0]];
-export const SOUTH_LINE: readonly UV[] = [[50.19, 49.08], [54.5, 39.5], [50.2, 34.6], [47.3, 31.4], [50.2, 18], [48.9, 1.2], [CRYPTA_DOOR.south, 0]];
+export const NORTH_LINE: readonly UV[] = [[-150, 43], [-97, 41.6], [-92.6, 38], [-90.6, 29], [-90.4, 14], [-89.41, 2.45], [-74, 0], [-67.5, 0], [CRYPTA_DOOR.north, 0]];
+export const SOUTH_LINE: readonly UV[] = [[86, 118], [80.5, 90], [75.5, 72], [70, 62.6], [57, 57], [50.19, 49.08], [54.5, 39.5], [50.2, 34.6], [47.3, 31.4], [50.2, 18], [48.9, 1.2], [CRYPTA_DOOR.south, 0]];
 
 /** The passage mouth nearest a bay, on the same stretch of the walk (the gates and the west passage cut it in three). */
 function mouthFor(bay: number): number {
@@ -143,15 +143,15 @@ function lowerWay(map: CityMap, f: AmphitheatreFrame, s: AmphitheatreSeat): Way 
 
 /** Street approaches to each outside stair, ending a step before its foot. */
 export const STAIR_STREETS: Readonly<Record<string, readonly UV[]>> = {
-  "stair-sse-single": [[53.4, 50.4], [58.2, 42]],
-  "stair-wnw-south": [[-36.5, 58.69], [-42.6, 50.4]],
-  "stair-wnw-north": [[-80.45, 20.08], [-71, 23.2]],
-  "stair-nne-single": [[-82, -3.6], [-75.5, -21], [-65.6, -31]],
-  "stair-wsw-south": [[33.11, 56.13], [25, 53.2]],
-  "stair-wsw-north": [[-20, 57.5], [-9.5, 53.4]],
+  "stair-sse-single": [[90, 118], [84.5, 90], [79.5, 71], [72, 58.8], [60, 54.4], [55.8, 50.6], [58.2, 42]],
+  "stair-wnw-south": [[-82.2, 117], [-81.6, 68], [-74, 59.2], [-44, 58.9], [-36.5, 58.69], [-42.6, 50.4]],
+  "stair-wnw-north": [[-85.6, 117], [-85.2, 40], [-80.45, 20.08], [-71, 23.2]],
+  "stair-nne-single": [[-150, -59], [-100, -58], [-93, -55], [-89.5, -44], [-87.5, -25], [-75.5, -24], [-65.6, -31]],
+  "stair-wsw-south": [[82, 118], [76.5, 90], [71.5, 73], [66, 66], [56, 62.6], [41, 60.6], [33.11, 56.13], [25, 53.2]],
+  "stair-wsw-north": [[-78.9, 117], [-78.6, 68], [-72, 61.4], [-26, 61.2], [-20, 57.5], [-9.5, 53.4]],
 };
 /** Metres from a flight's inner edge that people climb at: the middle between the wall and the parapet. */
-const STAIR_LINE = 0.82, STAIR_TREADS = 20;
+const STAIR_LINE = 0.82, STAIR_TREADS = 20, CORNER_M = 0.5;
 
 const landingAngle = (l: (typeof AMPHITHEATRE_LANDINGS)[number]): number => {
   const u = (l.aUV[0] + l.bUV[0]) / 2, v = (l.aUV[1] + l.bUV[1]) / 2;
@@ -185,10 +185,13 @@ function upperWay(map: CityMap, f: AmphitheatreFrame, s: AmphitheatreSeat): Way 
   }
   const ax = stairAxes(landing.aUV, landing.bUV), mid: UV = [(landing.aUV[0] + landing.bUV[0]) / 2, (landing.aUV[1] + landing.bUV[1]) / 2];
   const [lx, lz] = f.at(mid[0] + ax.nu * STAIR_LINE, mid[1] + ax.nv * STAIR_LINE);
-  const a0 = landingAngle(landing), round = wrapAngle(door - a0), a1 = a0 + Math.sign(round) * Math.min(Math.abs(round), BRIDGE_HALF);
-  const joins = leg([...pts, [lx, terraceY, lz]]).far.at(-1)!;
-  pts.push([lx, terraceY, lz], ...arc(f, BRIDGE_R, a0, a1, terraceY));
-  if (Math.abs(round) > BRIDGE_HALF) pts.push(...arc(f, TERRACE_R, a1 + Math.sign(round) * 0.01, door, terraceY));
+  const a0 = landingAngle(landing), round = wrapAngle(door - a0), along = Math.abs(round) > BRIDGE_HALF + 0.06, a1 = along ? a0 + Math.sign(round) * BRIDGE_HALF : door;
+  // Round the corner on the landing, so two people who follow each other do not meet in it.
+  const bridge = arc(f, BRIDGE_R, a0, a1, terraceY), short = ([x, , z]: Point3): Point3 => { const t = Math.min(0.5, mToU(CORNER_M) / Math.hypot(x - lx, z - lz)); return [lx + (x - lx) * t, terraceY, lz + (z - lz) * t]; };
+  pts.push(short(pts.at(-1)!), short(bridge[0]!));
+  const joins = leg(pts).far.at(-1)!;
+  pts.push(...bridge);
+  if (along) pts.push(...arc(f, TERRACE_R, a1 + Math.sign(round) * 0.01, door, terraceY));
   const floorM = BOX_FLOOR_M, terraceM = floorM - ((f.arenaY + mToU(floorM) - terraceY) / mToU(1));
   for (const [r0, r1, share] of DOOR_STEPS) { const h = terraceM + (floorM - terraceM) * share; pts.push(at(f, r1 - 0.04, door, h), at(f, r0 + 0.04, door, h)); }
   const summa = tierOf("summa"), inside: Point3[] = [at(f, 31.98, door, floorM), at(f, 29.9, door, floorM)];

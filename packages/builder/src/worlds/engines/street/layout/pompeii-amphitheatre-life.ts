@@ -40,7 +40,7 @@ function line(f: AmphitheatreFrame, b: MapBuilding, key: string, points: readonl
   if (!kept) lines.set(b, (kept = new Map()));
   const hit = kept.get(key);
   if (hit) return hit;
-  const way = wayOf([leg(onGround(f, points, side))], 2);
+  const way = wayOf([leg(onGround(f, points, side))]);
   kept.set(key, way);
   return way;
 }

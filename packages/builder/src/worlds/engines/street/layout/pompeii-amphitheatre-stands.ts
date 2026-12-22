@@ -40,7 +40,7 @@ export function showHours(data: VenueData = POMPEII_VENUE_DATA): Hours | undefin
 
 const tables = new WeakMap<MapBuilding, Turns>();
 /** Turns are counted where the two flights to a landing meet; this far before it, more than either is long, people step into view. */
-const BEFORE = 52 / M;
+const BEFORE = 170 / M;
 const lead = (way: Way): number => (way.joins === undefined ? 0 : way.joins - BEFORE);
 
 /** Minutes a seat's way takes, from the way to the first and to the last place of its aisle. */

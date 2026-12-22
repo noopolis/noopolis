@@ -6,7 +6,7 @@ import type { Point2 } from "../../../shared/layout/index.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import { orientedRect, rectPoint, ringOf, type OrientedRect } from "./pompeii-bath-hall-kit.ts";
 import { hallDoors, type HallJob } from "./pompeii-bath-halls.ts";
-import { alongWay, leg, wayMinutes, wayOf, type MovingPerson, type Way } from "./pompeii-venue-crowd.ts";
+import { alongWay, FADE_M, leg, wayMinutes, wayOf, type MovingPerson, type Way } from "./pompeii-venue-crowd.ts";
 
 /** Somewhere in a room: metres from its middle along (u) and across (v), and metres over the floor. */
 export interface BathPlace {
@@ -126,7 +126,7 @@ function wayBetween(tour: BathTour, i: number, bather: number, floorY: number): 
     const goal = k === steps.length - 1 ? (pb ? placeAt(tour, room, pb) : undefined) : nextRoom ? doorway(tour.job, room, nextRoom) : typeof next === "object" && "by" in next ? next.by[0] : undefined;
     if (goal) { if (at) { const walk = across(tour, room, at, goal); out.push(...walk); if (tour.rooms[room]?.ringM !== undefined) for (const p of walk) tight.add(p); } out.push(goal); at = goal; }
   });
-  const way = wayOf([leg(keepRight(out, tight).map(([x, z]) => [x, floorY, z] as const))], 1.6);
+  const way = wayOf([leg(keepRight(out, tight).map(([x, z]) => [x, floorY, z] as const))]);
   kept.set(key, way);
   return way;
 }
@@ -153,8 +153,8 @@ export function bathersAt(tour: BathTour, minutes: number, count: number, floorY
     const i = stops.findIndex((s) => t < s.until), left = i === 0 ? 0 : (stops.at(i < 0 ? -1 : i - 1)!).until;
     const n = i < 0 ? stops.length : i, way = wayBetween(tour, n, k, floorY), walked = ((t - left) * PACE_M) / M;
     if (walked < way.length) {
-      const spot = alongWay(way, walked), rest = ((way.length - walked) * M) / 1.6;
-      if (spot) emit({ index: k, ...spot, posture: "standing", alpha: Math.min(1, n === 0 ? walked * M / 1.6 : 1, n === stops.length ? rest : 1) });
+      const spot = alongWay(way, walked), rest = ((way.length - walked) * M) / FADE_M;
+      if (spot) emit({ index: k, ...spot, posture: "standing", alpha: Math.min(1, n === 0 ? walked * M / FADE_M : 1, n === stops.length ? rest : 1) });
       continue;
     }
     if (i < 0) continue;

@@ -5,7 +5,7 @@ import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { landmarkBaseY, landmarkFrame } from "./city-landmark-kit.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import { TEMPLE_SITES, type TemplePlace, type TempleRole, type TempleSite } from "./pompeii-temple-sites.ts";
-import { alongWay, dressedId, hash01, leg, wayMinutes, wayOf, WALK_PACE_M, type CrowdFigure, type MovingPerson, type VenueCrowd, type Way } from "./pompeii-venue-crowd.ts";
+import { alongWay, dressedId, leg, wayMinutes, wayOf, WALK_PACE_M, type CrowdFigure, type MovingPerson, type VenueCrowd, type Way } from "./pompeii-venue-crowd.ts";
 import { ISIS_TEMPLE, type VenueId, type VenueState } from "./pompeii-venue-schedule.ts";
 import type { Point3 } from "./street-path-types.ts";
 
@@ -37,7 +37,7 @@ export function templeFigures(site: TempleSite, map: CityMap, b: MapBuilding): r
     });
     return {
       id, zone: p.role, at, heading: Math.atan2(tz - at[2], tx - at[0]), posture: "standing", activity: p.activity,
-      rank: p.role === "visitor" ? 1 : 0.11 + (0.83 * order++) / crowd, way: p.by.length ? wayOf([leg(line, { walled: true })], site.fadeM) : undefined,
+      rank: p.role === "visitor" ? 1 : 0.11 + (0.83 * order++) / crowd, way: p.by.length ? wayOf([leg(line, { walled: true })]) : undefined,
     };
   });
   tables.set(b, list);

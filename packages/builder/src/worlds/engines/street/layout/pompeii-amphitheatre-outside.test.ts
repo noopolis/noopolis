@@ -41,7 +41,7 @@ test("sellers, buyers and soldiers are outside in the hours of the show and at n
   const during = outside(900);
   assert.ok(during.length > STANDS.length + GUARDS.length + 10, `${during.length} people outside`);
   assert.equal(during.filter((p) => p.id.includes(".guard.")).length, GUARDS.length);
-  assert.ok(outside(OUTSIDE_HOURS.from + 1).every((p) => (p.alpha ?? 1) < 1), "they come into view, they do not pop up");
+  assert.ok(outside(OUTSIDE_HOURS.from + 0.002).every((p) => (p.alpha ?? 1) < 1) && outside(OUTSIDE_HOURS.from + 0.006).some((p) => (p.alpha ?? 1) === 1), "they come into view in a blink");
 });
 
 test("stands and carts stand level on free ground, clear of walls, trees, stairs and each other", () => {

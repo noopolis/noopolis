@@ -100,7 +100,7 @@ const courtShell = (x: number, z: number, radius: number, topM: number) => (map:
 const strolls = new WeakMap<MapBuilding, Way>();
 function stroll(map: CityMap, b: MapBuilding, minute: number, line: readonly Point2[], people: readonly string[], paceM: number, emit: Emit): void {
   let way = strolls.get(b);
-  if (!way) { const y = landmarkBaseY(map, b) + 0.12 + 0.03 / M; strolls.set(b, (way = wayOf([leg(line.map(([x, z]): Point3 => [x, y, z]), { walled: true })], 0.01))); }
+  if (!way) { const y = landmarkBaseY(map, b) + 0.12 + 0.03 / M; strolls.set(b, (way = wayOf([leg(line.map(([x, z]): Point3 => [x, y, z]), { walled: true })]))); }
   const { length } = way;
   people.forEach((id, i) => {
     const gone = ((minute * paceM) / M + i * length * 0.61) % (length * 2), back = gone > length, spot = alongWay(way, back ? gone - length : gone, back);
