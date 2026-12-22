@@ -22,13 +22,13 @@ export function robotSitting(sit: SitMotion, seat: Point3, seatHeading: number, 
   if (size < 1e-6) [wx, wz, size] = [vx, vz, Math.hypot(vx, vz)];
   if (size < 1e-6) [wx, wz, size] = [-ax, -az, 1];
   wx /= size; wz /= size;
-  const turn = smooth(0, .3, u), bend = smooth(.3, .6, u), swivel = smooth(.6, .95, u), back = ROBOT_SEATED_FEET * scale * bend;
+  const reach = Math.hypot(vx, vz), frontal = reach > 1e-6 ? smooth(.5, .9, along / reach) : 0;
+  const turn = smooth(0, .3, u), bend = smooth(.3, .6, u), swivel = smooth(.6 - .3 * frontal, .95, u), back = ROBOT_SEATED_FEET * scale * bend;
   const hx = sx - wx * back, hz = sz - wz * back;
   // Swivelling in, it rides high on the seat, its feet off the floor, so its seated thighs (lower than a metre-true
   // seat's top) pass over the cushion, and settles once they are where they rest.
   // Backing straight onto a seat turned to face it, it slides back between the armrests, so it rides only clear of
   // the cushion, below them.
-  const reach = Math.hypot(vx, vz), frontal = reach > 1e-6 ? smooth(.5, .9, along / reach) : 0;
   const perch = ROBOT_PERCH * scale * (1 - .75 * frontal) * (smooth(.5, .62, u) - smooth(.93, 1, u));
   return { at: [hx + (cx - hx) * swivel, sy + (cy - sy) * bend + perch, hz + (cz - hz) * swivel],
     heading: toward(toward(sit.facing, Math.atan2(wz, wx), turn), seatHeading, swivel), bend };

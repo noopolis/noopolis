@@ -64,7 +64,7 @@ export function personSoles(scene: Object3D, feet: readonly Bone[], ankles: read
 // the back 60% of the thigh that can rest on the cushion, leaving upper garment hems out.
 const resting = .6, maxSlope = .235;
 
-interface Support { depth: number; lap: number; pelvisSeat: boolean }
+interface Support { depth: number; lap: number; back: number; pelvisSeat: boolean }
 export interface SeatSupport extends Support { middle: number; sloped: number }
 
 /** Where this wearer's seat and lap lie under load. A trouser seam can ride the pelvis while the
@@ -86,10 +86,18 @@ function personSitDepth(scene: Object3D, thighs: readonly Bone[], shins: readonl
   const thigh = shins[0]!.position.clone().applyQuaternion(thighs[0]!.quaternion).z;
   scene.updateMatrixWorld(true);
   const inverse = new Matrix4().copy(scene.matrixWorld).invert(), p = new Vector3();
-  let low = Infinity, high = -Infinity, pelvisSeat = false;
+  let low = Infinity, high = -Infinity, back = 0, pelvisSeat = false;
   scene.traverse((node) => {
     if (!(node instanceof SkinnedMesh) || !shown(node, scene)) return;
     const world = new Matrix4().multiplyMatrices(inverse, node.matrixWorld);
+    const torso = !/^(Hair|Eyes|Teeth|Tongue|Cornea|Lid|Brows|shoes)$/.test(node.name);
+    if (torso) {
+      const count = node.geometry.getAttribute("position").count;
+      for (let i = 0; i < count; i++) {
+        node.getVertexPosition(i, p).applyMatrix4(world);
+        if (p.y > hip.y - .04 && p.y < hip.y + .42 && Math.abs(p.x) < .21) back = Math.max(back, hip.z - p.z);
+      }
+    }
     for (const [slot, vertices] of ridersOf(node.geometry)) {
       const attached = node.skeleton.bones[slot]!;
       const leg = thighs.includes(attached);
@@ -104,7 +112,7 @@ function personSitDepth(scene: Object3D, thighs: readonly Bone[], shins: readonl
   });
   [...thighs, ...shins].forEach((b, i) => b.quaternion.copy(saved[i]!));
   scene.updateMatrixWorld(true);
-  return { pelvisSeat, depth: Number.isFinite(low) ? hip.y - low : 0, lap: Number.isFinite(high) ? high - hip.y : 0 };
+  return { pelvisSeat, depth: Number.isFinite(low) ? hip.y - low : 0, lap: Number.isFinite(high) ? high - hip.y : 0, back };
 }
 
 // Allow 48 mm for the desk top. A low desk pivots a thigh-supported wearer a quarter of the way

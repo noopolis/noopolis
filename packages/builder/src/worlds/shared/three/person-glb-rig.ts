@@ -1,10 +1,7 @@
 // Drives a noopolis.person-glb.v1 character's 65-joint MPFB2 skeleton from a person look's rig targets
-// (layout/person-rig-targets.ts): the hips go where the look's pelvis is, the torso turns by the look's pelvis, chest
-// and head frames, and each arm and leg reaches its target by an analytic two-bone solve with the look's elbow or knee
-// as its pole, so a seated character's feet stay on the floor and its hands on the desk. Fingers, eyes and hair keep
-// their rest. The contract's rest skeleton has every joint unrotated, so a joint's rest offset from its parent is the
-// difference of their rest places. Works in the character's own frame: metres, +Y up, facing +Z, its left at +X.
+// (layout/person-rig-targets.ts) in the character's own frame: metres, +Y up, facing +Z, its left at +X.
 import { Matrix4, PropertyBinding, Quaternion, Vector3, type Bone, type Object3D } from "three";
+import { smooth } from "../../core/index.ts";
 import { softReach, twoBone, type LimbTargets, type PartFrame, type RigTargets, type Triple } from "../layout/index.ts";
 import { driveCorrectives, poseCorrectives, type PoseCorrectives } from "./person-glb-correctives.ts";
 import { kneeCorrectives } from "./person-glb-knees.ts";
@@ -13,7 +10,6 @@ import { poseSitting, type SitRig } from "./person-glb-sit.ts";
 import { personSoles, seatedFit, seatSupport, type SeatSupport } from "./person-glb-soles.ts";
 
 const sides = ["L", "R"] as const;
-// Parents first, as the contract nests them.
 const torso = ["root", "spine04", "spine02", "spine01", "neck01", "head"] as const;
 const parents: Readonly<Record<string, string>> = {
   spine04: "root", spine02: "spine04", spine01: "spine02", neck01: "spine01", head: "neck01",
@@ -26,19 +22,13 @@ const parents: Readonly<Record<string, string>> = {
 export interface PersonRig {
   bones: ReadonlyMap<string, Bone>;
   rest: ReadonlyMap<string, Vector3>;
-  // Hip to knee to ankle, and shoulder to elbow to wrist, at rest (the left side).
   legLength: number;
   armLength: number;
-  // The way the hand points at rest, from the wrist toward the knuckles, per side.
   handAhead: readonly [Vector3, Vector3];
-  // Morph targets keyed to the joints' turns (person-glb-correctives.ts), set at the end of each pose.
   correctives: PoseCorrectives;
   bendKnees: () => void;
-  // Each foot's sole at rest, from its ankle, per side (person-glb-soles.ts).
   soles: readonly [readonly Vector3[], readonly Vector3[]];
-  // Each hand's points at rest, from its wrist, per side: what must stay on a tabletop.
   hands: readonly [readonly Vector3[], readonly Vector3[]];
-  // The wearer's support under the pelvis and thighs as the knees slope down to the floor.
   support: SeatSupport;
 }
 
@@ -72,11 +62,13 @@ export function personRig(scene: Object3D): PersonRig {
   const bendKnees = kneeCorrectives(scene, bones);
   const support = seatSupport(scene, sides.map((s) => bones.get("thigh." + s)!), sides.map((s) => bones.get("shin." + s)!),
     at("thigh.L"), (i, slope) => seatedTurns(at, sides[i]!, slope));
+  const soles = personSoles(scene, sides.map((s) => bones.get("foot." + s)!), sides.map((s) => at("foot." + s))) as [Vector3[], Vector3[]];
+  poseFingers({ bones }, undefined);
+  const hands = personSoles(scene, sides.map((s) => bones.get("wrist." + s)!), sides.map((s) => at("wrist." + s)), Infinity) as [Vector3[], Vector3[]];
+  for (const [name, bone] of bones) if (/^finger\d+$/.test(name)) bone.quaternion.identity();
   return { bones, rest, bendKnees, legLength: span("thigh.L", "shin.L") + span("shin.L", "foot.L"),
     armLength: span("upperarm.L", "lowerarm.L") + span("lowerarm.L", "wrist.L"), handAhead, correctives: poseCorrectives(scene, bones),
-    soles: personSoles(scene, sides.map((s) => bones.get("foot." + s)!), sides.map((s) => at("foot." + s))) as [Vector3[], Vector3[]],
-    hands: personSoles(scene, sides.map((s) => bones.get("wrist." + s)!), sides.map((s) => at("wrist." + s)), Infinity) as [Vector3[], Vector3[]],
-    support };
+    soles, hands, support };
 }
 
 // Calibrate the seat in the same frame the two-bone solve uses, with each shin hanging.
@@ -202,6 +194,8 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
     const support = seatedFit(rig.support, thigh, (seat - targets.floor!) * scale, shin + sole, ((desk ?? Infinity) - seat) * scale);
     hips.y = seat * scale + support.depth - down;
     lapDrop = support.drop;
+    // Place seated hips relative to the measured backrest in character metres so fallback look scale cannot shift them.
+    if (targets.back !== undefined && desk === undefined) hips.z = -targets.back * scale + Math.max(.133, rig.support.back + .012);
     // On a deep chair, slide forward enough that hanging shins clear the cushion's front edge without pushing into the desk.
     if (targets.front !== undefined) {
       const span = Math.sqrt(thigh * thigh - lapDrop * lapDrop);
@@ -219,9 +213,9 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
     for (const side of sides) for (const name of ["clavicle." + side, "chest." + side]) set(name, chest);
     sides.forEach((side, i) => {
       const arm = targets.arms[i]!, leg = targets.legs[i]!;
-      limb(["upperarm", "lowerarm", "wrist"].map((n) => n + "." + side) as [string, string, string], arm, desk === undefined ? "relative" : "absolute",
-        rig.handAhead[i]!, desk === undefined ? undefined : rig.hands[i]);
       limb(["thigh", "shin", "foot"].map((n) => n + "." + side) as [string, string, string], leg, "absolute", footAhead, rig.soles[i], advance);
+      limb(["upperarm", "lowerarm", "wrist"].map((n) => n + "." + side) as [string, string, string], arm, desk === undefined ? "relative" : "absolute",
+        rig.handAhead[i]!, rig.hands[i]);
     });
   };
   pose(0);
@@ -298,19 +292,24 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
     const lookRoot = toCharacter(target.root, scale), lookEnd = toCharacter(target.end, scale), lookMiddle = toCharacter(target.middle, scale);
     if (advance > 0 && reach === "absolute") lookEnd.z += advance;
     const lookLength = lookMiddle.distanceTo(lookRoot) + lookEnd.distanceTo(lookMiddle);
-    const arm = upper.startsWith("upperarm"), sits = seat !== undefined && !arm;
+    const arm = upper.startsWith("upperarm"), sits = seat !== undefined && !arm, sideIndex = upper.endsWith("L") ? 0 : 1;
     let goal = reach === "absolute" ? lookEnd.clone() : root.clone().add(lookEnd.clone().sub(lookRoot).multiplyScalar((l1 + l2) / Math.max(lookLength, 1e-6)));
     let pole = lookMiddle.clone().sub(lookRoot), hang = -Infinity;
+    const rollLift = sits && targets.roll !== undefined && (targets.settled === undefined || targets.settled >= 1)
+      ? .038 * smooth(0, .06, targets.roll) * smooth(1, .94, targets.roll) : 0;
     // How high the wearer's ankle stands over its lowest sole point at rest, and the look's floor under its sole.
-    const floor = sits && targets.floor !== undefined ? targets.floor * scale
-      : target.sole ? Math.min(...target.sole.map((p) => toCharacter(p, scale).y)) : lookEnd.y;
+    const floor = (sits && targets.floor !== undefined ? targets.floor * scale
+      : target.sole ? Math.min(...target.sole.map((p) => toCharacter(p, scale).y)) : lookEnd.y) + rollLift;
     if (sits) {
       const ahead = pole.clone().setY(0), standing = sole?.length ? -sole.reduce((m, p) => Math.min(m, p.y), Infinity) : 0;
-      const [ankle, knee] = seatedLeg(root, ahead.lengthSq() > 1e-12 ? ahead.normalize() : toCharacter(targets.pelvisFrame.forward), floor + standing, l1, l2, lapDrop);
-      goal = ankle;
+      const forward = ahead.lengthSq() > 1e-12 ? ahead.normalize() : toCharacter(targets.pelvisFrame.forward);
+      const [ankle, knee] = seatedLeg(root, forward, floor - rollLift + standing, l1, l2, lapDrop);
+      goal = rollLift > 0 ? ankle.addScaledVector(forward, -rollLift * 1.4).setY(ankle.y + rollLift) : ankle;
       hang = knee.y - l2;
       pole = knee.sub(root);
     }
+    const lapSupport = arm && seat !== undefined && desk === undefined ? lapHeight(targets, sideIndex, scale, lookEnd, places, rig.support.lap) : undefined;
+    if (lapSupport !== undefined && goal.y > lapSupport + .035) goal.y = lapSupport + .028;
     // Where the solve bends the limb once the look's pole lines up with it. A leg bends to its knee's own rest side, off
     // the hip to ankle line: the shin's side is the opposite way, so a nearly straight leg would buckle backward there,
     // its knee plane spinning as the two cross and its thigh rolling half a turn. Arms keep the side they were fitted to.
@@ -329,6 +328,15 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
     }, ease, fallback);
     solve();
     if (arm) {
+      if (lapSupport !== undefined && sole?.length) {
+        for (let pass = 0; pass < 2; pass++) {
+          const low = places.get(end)!.y + sole.reduce((m, p) => Math.min(m, p.clone().applyQuaternion(turns.get(end)!).y), Infinity);
+          if (Math.abs(lapSupport + .004 - low) < .002) break;
+          goal.y += lapSupport + .004 - low;
+          solve();
+        }
+        return;
+      }
       // A hand the look lays on the tabletop lies on it: its lowest point just over the top, the wrist moved by the
       // difference (twice, as the hand turns with the arm).
       const top = desk === undefined ? undefined : desk * scale;
@@ -377,4 +385,12 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
   rig.bendKnees();
   driveCorrectives(rig.correctives);
   return { places, turns };
+}
+
+function lapHeight(targets: RigTargets, i: number, scale: number, lookEnd: Vector3, places: RigPlaces, lap: number): number | undefined {
+  const lookThigh = toCharacter(targets.legs[i]!.root, scale), lookKnee = toCharacter(targets.legs[i]!.middle, scale);
+  if (lookEnd.y >= lookThigh.y + .18 * scale || lookEnd.z <= lookThigh.z) return undefined;
+  const thigh = places.get("thigh." + sides[i])!, knee = places.get("shin." + sides[i])!;
+  const t = Math.max(0, Math.min(1, (lookEnd.z - lookThigh.z) / Math.max(lookKnee.z - lookThigh.z, 1e-4)));
+  return thigh.y + (knee.y - thigh.y) * t + lap;
 }

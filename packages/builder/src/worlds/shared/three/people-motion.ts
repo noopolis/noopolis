@@ -28,7 +28,7 @@ export function peopleMotion(skin: MeshSkin, step: number, passing: number, sign
     const roll = heel - toe - lift * .21 * (1 - stride);
     const sole = ankle[1] * Math.cos(roll) + (roll > 0 ? .037 : -.103) * Math.sin(roll);
     pose.feet[index] = {
-      at: [.185 * stride - .026 * lift + .022 * still * side, sole + .033 * lift * lift, ankle[2] * (.82 + .31 * still)],
+      at: [.185 * stride - .026 * lift + .012 * still * side, sole + .033 * lift * lift, ankle[2] * (.82 + .31 * still)],
       pole: [1, 0, .045 * side], turn: [roll, 0, -.104 * side],
     };
     const held = index ? carry.tray || carry.cane || carry.umbrella : carry.left;

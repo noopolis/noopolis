@@ -313,8 +313,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     const motor = road || mode === "bus";
     const braking = motor && (motion ? motion.braking : isBrakingState(pose)), signal = motor && motion ? motion.signal : 0;
     const model = isDrawnModel(pose.vehicleModel) ? pose.vehicleModel : drawnModel(mode, poseArch, vehicles);
-    let body: TrafficBody | undefined;
-    let riders: SeatedRider[] | undefined;
+    let poseAt = at, body: TrafficBody | undefined, riders: SeatedRider[] | undefined;
     const saddle = saddles[model];
     const enclosed = !pose.underground && isEnclosedVehicle(model);
     const seats = enclosed ? vehicleSeats(model, roadVehicles) : undefined;
@@ -338,7 +337,11 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       if (pose.tray) walker.tray = pose.tray;
       if (posture === "standing" && !pose.moving && isBodyActivity(pose.activity)) walker.activity = pose.activity;
       body = walker;
-      if (look) scale *= look.scale; // a body look draws its own model, size and paint
+      if (look && posture === "seated" && rest?.kind === "transit" && rest.floor && !looks?.character?.(poseId)) {
+        const fit = Math.min(scale, rest.floor / .365 / look.scale);
+        poseAt = [at[0]!, at[1]! + robotSeatHeight * (scale - fit), at[2]!];
+        scale = fit * look.scale;
+      } else if (look) scale *= look.scale;
     }
     else if (saddle && !pose.parked) {
       const [x, surface] = saddle, [ax = 0, ay = 0, az = 0] = at, riderId = pose.driver || poseId;
@@ -364,7 +367,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       ? animalStep(distance, scale, look.mid.idleFrame?.[3] ?? .3, look.mid.gait?.[1])
       : typeof pose.step === "number" && Number.isFinite(pose.step) ? pose.step
       : typeof stride === "number" && Number.isFinite(stride) ? walkStepFromDistance(stride, scale) : 0;
-    const instance: TrafficInstance = { id, mode, model, at, heading, scale, turn, ...(pose.inside ? { indoors: true } : {}),
+    const instance: TrafficInstance = { id, mode, model, at: poseAt, heading, scale, turn, ...(pose.inside ? { indoors: true } : {}),
       step: mode === "walk" && body?.posture === "standing" && !body.idle ? gaitStep : 0,
       ink: (mode === "walk" ? body?.look?.ink : undefined) ?? materialRgb(mode === "drive" ? cityCarColor(roadVehicles, hardware.finish)
         : model === "bus" && roadVehicles?.bus ? cityBusColor(roadVehicles, hardware.finish) : robotEnamel(hardware)),
