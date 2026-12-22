@@ -3,6 +3,7 @@
 import { CITY_UNIT } from "@noopolis/model";
 import type { MapBuilding } from "../layout/city-map-data.ts";
 import { cityAssetUrl } from "../layout/city-page-files-browser.ts";
+import { renderLook } from "../../../core/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import type { PhotoFacadeAtlasSpec, PhotoFacadesManifest } from "../../../shared/three/index.ts";
 
@@ -26,18 +27,12 @@ export function isPhotoFacadeLoading(city: string): boolean {
   return loading.has(city);
 }
 
-function isDetailedLookActive(): boolean {
-  try {
-    return typeof localStorage !== "undefined" && localStorage.getItem("noopolis.look") === "detailed";
-  } catch {
-    return false;
-  }
-}
+const isDetailedLookActive = (): boolean => renderLook() === "detailed";
 
 /** Triggers lazy fetch of a city's photo facade manifest (Detailed look only); returns null while still in flight. */
 export function ensurePhotoFacadesManifest(city: string): PhotoFacadesManifest | null {
-  if (manifests.has(city)) return manifests.get(city) ?? null;
   if (!isDetailedLookActive()) return null;
+  if (manifests.has(city)) return manifests.get(city) ?? null;
   if (loading.has(city)) return null;
   const url = cityAssetUrl(`cities/${city}/facades/manifest.json`);
   if (!url || typeof fetch !== "function") {
@@ -65,9 +60,9 @@ export function photoFacadeReady(city: string): boolean {
   return manifests.has(city);
 }
 
-/** Returns the set of covered front edge indices per restored building when photo facades are active, else null. */
+/** Returns the set of covered front edge indices per restored building in the Detailed look, else null. */
 export function photoFacadeRestoredEdges(city: string): ReadonlyMap<number, ReadonlySet<number>> | null {
-  if (!hasPhotoFacades(city)) return null;
+  if (!hasPhotoFacades(city) || !isDetailedLookActive()) return null;
   const manifest = manifests.get(city);
   if (!manifest) return null;
   let byB = restoredByManifest.get(manifest);

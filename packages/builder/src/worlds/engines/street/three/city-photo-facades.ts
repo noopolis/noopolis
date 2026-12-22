@@ -1,6 +1,6 @@
 // Streamed tile level for real-photo house facades (Detailed look only):
 // - Real photo-mapped front walls following each house's extracted 9-point gable parapet silhouette (+ 3D parapet cap)
-// - 3D architectural relief: protruding white cornices, stone window sills, hoist beams & recessed doors (steps stay in the photo)
+// - Windows and doors cut 10 cm into the wall; cornices, sills, beams and steps stay in the photo, nothing of ours stands before it
 // - Exposed side & rear walls tinted with the house's real measured brick/plaster RGB and plainer smaller rear windows.
 import { CITY_UNIT } from "@noopolis/model";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
@@ -48,26 +48,6 @@ class PhotoSink {
     this.vertex(p0[0], p0[1], p0[2], n[0], n[1], n[2], uv0[0], uv0[1], m0[0], m0[1], m0[2], m0[3]);
     this.vertex(p2[0], p2[1], p2[2], n[0], n[1], n[2], uv2[0], uv2[1], m2[0], m2[1], m2[2], m2[3]);
     this.vertex(p3[0], p3[1], p3[2], n[0], n[1], n[2], uv3[0], uv3[1], m3[0], m3[1], m3[2], m3[3]);
-  }
-  box(
-    cx: number, cy: number, cz: number,
-    tx: number, tz: number, nx: number, nz: number,
-    wU: number, hU: number, dU: number,
-    rgb: readonly [number, number, number],
-  ): void {
-    const hw = wU / 2, hh = hU / 2, hd = dU / 2;
-    const [r, g, b] = [rgb[0] / 255, rgb[1] / 255, rgb[2] / 255];
-    const uv: readonly [number, number] = [r, g];
-    const meta: readonly [number, number, number, number] = [0, 0, b, 2];
-    const pt = (s: number, u: number, f: number): readonly [number, number, number] => [
-      cx + tx * s + nx * f, cy + u, cz + tz * s + nz * f,
-    ];
-    // Front, top, bottom, left, right faces
-    this.quad(pt(-hw, -hh, hd), pt(hw, -hh, hd), pt(hw, hh, hd), pt(-hw, hh, hd), [nx, 0, nz], uv, uv, uv, uv, meta, meta, meta, meta);
-    this.quad(pt(-hw, hh, hd), pt(hw, hh, hd), pt(hw, hh, -hd), pt(-hw, hh, -hd), [0, 1, 0], uv, uv, uv, uv, meta, meta, meta, meta);
-    this.quad(pt(-hw, -hh, -hd), pt(hw, -hh, -hd), pt(hw, -hh, hd), pt(-hw, -hh, hd), [0, -1, 0], uv, uv, uv, uv, meta, meta, meta, meta);
-    this.quad(pt(-hw, -hh, -hd), pt(-hw, -hh, hd), pt(-hw, hh, hd), pt(-hw, hh, -hd), [-tx, 0, -tz], uv, uv, uv, uv, meta, meta, meta, meta);
-    this.quad(pt(hw, -hh, hd), pt(hw, -hh, -hd), pt(hw, hh, -hd), pt(hw, hh, hd), [tx, 0, tz], uv, uv, uv, uv, meta, meta, meta, meta);
   }
   result(): Float32Array {
     return new Float32Array(this.out);
@@ -152,32 +132,15 @@ function emitPhotoFront(sink: PhotoSink, relief: PhotoSink, building: MapBuildin
     }
   }
 
-  // 3D white wooden cornice along flat-topped cornice fronts (lijstgevel), seated cleanly inside wall corners
-  const gMin = Math.min(...gable), gMax = Math.max(...gable);
-  if (gMax - gMin < 0.75 && gMax > 6.5 && lenU > 0.4) {
-    const cx = (left[0] + right[0]) / 2 + nx * (wallPush + 0.04);
-    const cz = (left[1] + right[1]) / 2 + nz * (wallPush + 0.04);
-    relief.box(cx, GROUND_Y + (gMax - 0.16) / CITY_UNIT, cz, tx, tz, nx, nz, lenU - 0.06, 0.22 / CITY_UNIT, 0.18 / CITY_UNIT, edge.trim);
-  }
-
-  // 3D hoist beams (hijsbalk) under gable peaks
-  for (const hxM of edge.hoists ?? []) {
-    const t = Math.max(0.1, Math.min(0.9, hxM / widthM));
-    const gi = Math.min(gable.length - 1, Math.round(t * (gable.length - 1)));
-    const hyM = Math.max(4.5, gable[gi]! - 0.85);
-    const bx = left[0] + dx * t + nx * (wallPush + 0.34 / CITY_UNIT);
-    const bz = left[1] + dz * t + nz * (wallPush + 0.34 / CITY_UNIT);
-    relief.box(bx, GROUND_Y + hyM / CITY_UNIT, bz, tx, tz, nx, nz, 0.16 / CITY_UNIT, 0.16 / CITY_UNIT, 0.80 / CITY_UNIT, edge.trim);
-  }
-
   if (recessed) {
     emitRecessedOpenings(sink, relief, building.index, edge, left, dx, dz, widthM, tx, tz, nx, nz, wallPush);
   }
   emitFlushWindows(sink, building.index, edge, left, dx, dz, widthM, nx, nz, wallPush);
 }
 
-// The outermost brick of a photo that fills a strip beside it, in metres.
-const STRIP_PIECE = 0.3;
+// The outermost brick of a photo that fills a strip beside it, how far the strip goes on behind what stands beside it,
+// and how far it lies behind the photo, so no crack opens between them. In metres.
+const STRIP_PIECE = 0.3, STRIP_LAP = 0.04, STRIP_BACK = 0.004;
 
 /** The ring edges that go on in the plane of a photo edge without a photo of their own (at most 1.6 m), from its `end`. */
 function stripsBeside(ring: readonly Point2[], edge: PhotoFacadeEdge, end: "left" | "right", taken: ReadonlySet<number>): number[] {
@@ -195,34 +158,43 @@ function stripsBeside(ring: readonly Point2[], edge: PhotoFacadeEdge, end: "left
   return out;
 }
 
-/** Fills a strip of wall beside a photo with the photo's own outermost brick, mirrored back and forth. */
-function emitPhotoStrip(sink: PhotoSink, ring: readonly Point2[], edge: PhotoFacadeEdge, end: "left" | "right", index: number, seed: number): void {
+/** Fills a strip of wall beside a photo edge, `offM` metres from it, with the photo: what it shows there, or past its end
+ *  (`photo`: its first and last column) its own outermost brick, mirrored back and forth. */
+function emitPhotoStrip(
+  sink: PhotoSink, ring: readonly Point2[], edge: PhotoFacadeEdge, end: "left" | "right", index: number, offM: number, photo: readonly [number, number],
+): number {
   const span = (i: number): [Point2, Point2] => { const a = ring[i]!, b = ring[(i + 1) % ring.length]!; return edge.flip ? [b, a] : [a, b]; };
   const [l, r] = span(index), [pl, pr] = span(edge.e);
   const widthM = Math.hypot(r[0] - l[0], r[1] - l[1]) * CITY_UNIT, photoM = Math.hypot(pr[0] - pl[0], pr[1] - pl[1]) * CITY_UNIT;
   const tx = (r[0] - l[0]) * CITY_UNIT / widthM, tz = (r[1] - l[1]) * CITY_UNIT / widthM, nx = -tz, nz = tx;
-  const push = hasRecessedOpenings(edge) ? WALL_PUSH_RECESSED : WALL_PUSH, [u0, , u1] = edge.uv;
+  const push = (hasRecessedOpenings(edge) ? WALL_PUSH_RECESSED : WALL_PUSH) - STRIP_BACK / CITY_UNIT, perM = (edge.uv[2] - edge.uv[0]) / photoM;
   const heightM = Math.min(edge.h, edge.gable[end === "left" ? 0 : edge.gable.length - 1] ?? edge.h);
-  // `m` metres from the photo's end: where that lies on the wall, and which column of the photo it shows.
+  // `m` metres from the near end of the strip: where that lies on the wall, and which column of the photo it shows.
   const at = (m: number): [number, number] => {
     const s = (end === "left" ? widthM - m : m) / CITY_UNIT;
     return [l[0] + tx * s + nx * push, l[1] + tz * s + nz * push];
   };
+  const beyondM = Math.max(0, end === "left" ? edge.uv[0] - photo[0] : photo[1] - edge.uv[2]) / perM;
   const column = (m: number): number => {
-    const back = m % (2 * STRIP_PIECE), d = Math.min(back, 2 * STRIP_PIECE - back) / photoM;
-    return end === "left" ? u0 + (u1 - u0) * d : u1 - (u1 - u0) * d;
+    const back = Math.max(0, m - beyondM) % (2 * STRIP_PIECE), d = m <= beyondM ? m : beyondM - Math.min(back, 2 * STRIP_PIECE - back);
+    return end === "left" ? edge.uv[0] - perM * d : edge.uv[2] + perM * d;
   };
+  const stops = [-STRIP_LAP, widthM + STRIP_LAP];
+  for (let m = beyondM - offM; m < widthM; m += STRIP_PIECE) if (m > 0) stops.push(m);
+  stops.sort((a, b) => a - b);
   const levels = [0, ...(edge.splitH && edge.splitH[0] < heightM - 0.1 ? [edge.splitH[0]] : []), heightM];
-  for (let m = 0; m < widthM - 1e-3; m += STRIP_PIECE) {
-    const far = Math.min(widthM, m + STRIP_PIECE), [from, to] = end === "left" ? [far, m] : [m, far], a = at(from), b = at(to);
-    const [ua, ub] = [column(from), column(to)];
+  for (let i = 0; i + 1 < stops.length; i++) {
+    const [from, to] = end === "left" ? [stops[i + 1]!, stops[i]!] : [stops[i]!, stops[i + 1]!], a = at(from), b = at(to);
+    const [ua, ub] = [column(offM + from), column(offM + to)];
     for (let k = 0; k + 1 < levels.length; k++) {
       const [low, high] = [levels[k]!, levels[k + 1]!], [y0, y1] = [GROUND_Y + low / CITY_UNIT, GROUND_Y + high / CITY_UNIT];
       const v0 = vAtHeight(edge, low), v1 = vAtHeight(edge, high);
+      // The seed below zero: a strip has no glass of its own, so an opening the photo has there stays closed.
       sink.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], [nx, 0, nz],
-        [ua, v0], [ub, v0], [ub, v1], [ua, v1], [from, low, seed, 0], [to, low, seed, 0], [to, high, seed, 0], [from, high, seed, 0]);
+        [ua, v0], [ub, v0], [ub, v1], [ua, v1], [from, low, -1, 0], [to, low, -1, 0], [to, high, -1, 0], [from, high, -1, 0]);
     }
   }
+  return offM + widthM;
 }
 
 /** Returns streamed 96-unit photo facade TileLevels for cities with baked real facades. */
@@ -302,13 +274,17 @@ export function photoFacadeLevels(map: CityMap, index: BackdropIndex, fromScale:
       for (const b of owned) {
         const edges = edgesByBuilding.get(b.index) ?? [];
         const ring = b.rings[0] ?? [], covered = new Set(edges.map((edge) => edge.e));
+        const photo: [number, number] = [Math.min(...edges.map((edge) => edge.uv[0])), Math.max(...edges.map((edge) => edge.uv[2]))];
         for (const edge of edges) {
           let sink = byZone.get(edge.z);
           if (!sink) byZone.set(edge.z, (sink = new PhotoSink()));
           emitPhotoFront(sink, relief, b, edge);
-          for (const end of ["left", "right"] as const) for (const strip of stripsBeside(ring, edge, end, covered)) {
-            covered.add(strip);
-            emitPhotoStrip(sink, ring, edge, end, strip, hashOf(b.index + 17) & 511);
+          for (const end of ["left", "right"] as const) {
+            let offM = 0;
+            for (const strip of stripsBeside(ring, edge, end, covered)) {
+              covered.add(strip);
+              offM = emitPhotoStrip(sink, ring, edge, end, strip, offM, photo);
+            }
           }
         }
         const shell = shellsByIdx.get(b.index);

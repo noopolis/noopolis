@@ -33,4 +33,18 @@ describe("city-facades-glass", () => {
     assert.equal(alphaAt(rgba, 90, 130), OPENING_PAINT_ALPHA);
     assert.equal(alphaAt(rgba, 200, 170), 128);
   });
+
+  it("closes an opening that was cut beside its window, so no reveal frames plain wall", () => {
+    const rgba = front([60, 160, 60, 160, WALL, 128], [80, 160, 60, 160, FRAME, 128], [86, 154, 66, 154, GLASS, 128]);
+    assert.equal(stampGlass({ rgba, w: W, h: H, pxPerM: PX }, [[60 / PX, 160 / PX, 96 / PX, 196 / PX, RECESS_FLAG]]).some((win) => win[4] & RECESS_FLAG), false);
+    assert.equal(alphaAt(rgba, 65, 100), 255);
+    assert.equal(alphaAt(rgba, 100, 100), GLASS_MASK_ALPHA);
+  });
+
+  it("keeps an open shutter on the wall and a pane behind ironwork dark", () => {
+    const LEAF: Rgb = [96, 94, 90], bars = [80, 95, 110].flatMap((x) => [80, 100, 120].map((y): [number, number, number, number, Rgb] => [x, x + 5, y, y + 5, NAVY]));
+    const rgba = front([64, 130, 60, 160, FRAME], [70, 124, 66, 154, GLASS], ...bars, [134, 170, 60, 160, LEAF]);
+    stampGlass({ rgba, w: W, h: H, pxPerM: PX }, []);
+    for (const [x, y] of [[74, 74], [150, 100]] as const) assert.equal(alphaAt(rgba, x, y), 255);
+  });
 });

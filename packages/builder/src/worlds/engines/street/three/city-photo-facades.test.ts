@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { afterEach, describe, it } from "vitest";
+import { afterEach, beforeEach, describe, it } from "vitest";
 import { CITY_UNIT } from "@noopolis/model";
+import { pinLook } from "../../../core/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { cityBackdrop } from "./city-backdrop.ts";
 import { BackdropIndex } from "./city-backdrop-index.ts";
-import { photoFacadeLevels, photoFacadeSpec, setPhotoFacadesManifest } from "./city-photo-facades.ts";
+import { photoFacadeLevels, photoFacadeRestoredEdges, photoFacadeSpec, setPhotoFacadesManifest } from "./city-photo-facades.ts";
 import { photoFrontHouse } from "./city-photo-state.ts";
 import { hasRecessedOpenings, RECESS_FLAG, vAtHeight } from "./city-photo-recess.ts";
 import {
@@ -18,7 +19,9 @@ import {
 import { DataTexture, RGBAFormat, UnsignedByteType } from "three";
 
 describe("city-photo-facades", () => {
+  beforeEach(() => pinLook("detailed"));
   afterEach(() => {
+    pinLook(null);
     setPhotoFacadesManifest("amsterdam", null);
   });
 
@@ -50,7 +53,6 @@ describe("city-photo-facades", () => {
         trim: [232, 228, 214],
         gable: [11, 13, 14, 15, 16, 15, 13, 12, 11],
         wins: [[1.0, 2.4, 3.2, 5.8, 0], [4.0, 5.2, 0.4, 2.6, 1]],
-        hoists: [9.0],
       }],
       colors: { "9686": [128, 114, 94] },
     };
@@ -130,35 +132,6 @@ describe("city-photo-facades", () => {
     }
     assert.equal(hasMode3Recessed, true, "expected Mode 3 recessed glass with +1000 recess marker");
     assert.equal(hasMode4Door, true, "expected Mode 4 recessed door panel");
-  });
-
-  it("skips outer white collar strips on wide ground-floor doors under 1.10 m", () => {
-    const map = cityMap("amsterdam");
-    const target = map.buildings[9686]!;
-    const runWithWin = (win: readonly [number, number, number, number, number]) => {
-      setPhotoFacadesManifest("amsterdam", {
-        version: 1,
-        city: "amsterdam",
-        attribution: "Facades: Panorama, Gemeente Amsterdam (open data)",
-        atlases: [{ id: "pilot_cam3", box: [-200, -100, -250, -150], file: "pilot_cam3.webp", phoneFile: "pilot_cam3_sm.webp", width: 2048, height: 2048 }],
-        edges: [{
-          b: 9686, e: 1, z: "pilot_cam3", uv: [0.01, 0.2, 0.35, 0.95], h: 18, flip: true,
-          rgb: [60, 52, 50], trim: [232, 228, 214], gable: [11, 13, 14, 15, 16, 15, 13, 12, 11],
-          wins: [win],
-        }],
-        colors: { "9686": [60, 52, 50] },
-      });
-      const index = new BackdropIndex(map, new Set());
-      while (!index.prepare()) { /* finish index */ }
-      const level = photoFacadeLevels(map, index, 1.5)[0]!;
-      const col = Math.floor((target.centre[0] - index.left) / level.size);
-      const row = Math.floor((target.centre[1] - index.near) / level.size);
-      const relief = level.build(col, row).photoFacades?.find((c) => c.zone === "");
-      return relief ? relief.vertices.length / photoFacadeFloats : 0;
-    };
-    const wideGroundDoorVerts = runWithWin([2.0, 4.1, 0.25, 2.75, RECESS_FLAG]);
-    const upperWindowVerts = runWithWin([2.0, 3.4, 3.2, 5.2, RECESS_FLAG]);
-    assert.ok(wideGroundDoorVerts < upperWindowVerts, "wide ground-floor door under 1.10 m must skip outer collar and sill");
   });
 
   it("compiles clean GLSL3 photo facade vertex and fragment shaders with glass, recess, and micro-relief chunks", () => {
@@ -269,7 +242,7 @@ describe("city-photo-facades", () => {
     assert.equal(builtDetailHits, 0, "expected 0 built detail vertices within 0.6 m in front of all 92 restored fronts");
   });
 
-  it("lays every stepped front on one plane, so no cheek, box or slab stands before a photo", () => {
+  it("lays every stepped front on one plane, so no cheek, box, sill or slab stands before a photo", () => {
     const map = cityMap("amsterdam");
     const manifest = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../../../../../../registry/cities/amsterdam/facades/manifest.json"), "utf8")) as PhotoFacadesManifest;
     setPhotoFacadesManifest("amsterdam", manifest);
@@ -292,7 +265,7 @@ describe("city-photo-facades", () => {
           for (const [v, stride] of soups) for (let i = 0; i < v.length; i += stride) {
             const y = (v[i + 1]! - GROUND_Y) * CITY_UNIT, rx = v[i]! - left[0], rz = v[i + 2]! - left[1];
             const along = (rx * tx + rz * tz) * CITY_UNIT, out = (rz * tx - rx * tz) * CITY_UNIT;
-            if (y > 0.3 && y < e.h - 0.5 && along > 0.2 && along < length * CITY_UNIT - 0.2 && out > 0.36 && out < 1.6) before.push(`${e.b}/${e.e} ${along.toFixed(2)} ${out.toFixed(2)}`);
+            if (y > 0.3 && y < e.h - 0.5 && along > 0.2 && along < length * CITY_UNIT - 0.2 && out > 0.16 && out < 1.6) before.push(`${e.b}/${e.e} ${along.toFixed(2)} ${out.toFixed(2)}`);
           }
         }
       }
@@ -300,7 +273,20 @@ describe("city-photo-facades", () => {
     assert.deepEqual([...new Set(before)], []);
   });
 
-  it("masks flush window panes strictly to dark glass so day wall, shutter and frame pixels have 0 diff across all 592 windows", () => {
+  it("keeps every built wall in the other looks, also after the Detailed look loaded the photos", () => {
+    const manifest = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../../../../../../registry/cities/amsterdam/facades/manifest.json"), "utf8")) as PhotoFacadesManifest;
+    setPhotoFacadesManifest("amsterdam", manifest);
+    const house = cityMap("amsterdam").buildings[10726]!;
+    assert.notEqual(photoFrontHouse("amsterdam", house), house);
+    for (const look of ["current", "pixel"] as const) {
+      pinLook(look);
+      assert.equal(photoFacadeRestoredEdges("amsterdam"), null);
+      assert.equal(photoFacadeSpec("amsterdam"), undefined);
+      assert.equal(photoFrontHouse("amsterdam", house), house);
+    }
+  });
+
+  it("masks flush window panes strictly to dark glass so day wall, shutter and frame pixels have 0 diff across all 384 windows", () => {
     assert.ok(photoFacadeFragmentShader.includes("if(isRecessed<0.5 && (tex.a>0.84 || tex.a<0.68)) discard;"), "flush Mode 3 must discard non-glass pixels");
     assert.ok(photoFacadeFragmentShader.includes("if(isRecessed<0.5 && nightGlow<=0.) discard;"), "by day the photo's own glass shows");
     const map = cityMap("amsterdam");
@@ -310,9 +296,9 @@ describe("city-photo-facades", () => {
     for (const edge of manifest.edges) {
       for (const w of edge.wins) if ((w[4] & 1) === 0) windowCount++;
     }
-    assert.equal(windowCount, 592, "expected 592 non-door windows across restored fronts");
+    assert.equal(windowCount, 384, "expected 384 non-door windows across restored fronts");
 
-    // When ffmpeg is available, decode every restored desktop WebP atlas and verify 0 non-glass pixels inside all 592 windows carry glass-mask alpha (A in [174..214]).
+    // When ffmpeg is available, decode every restored desktop WebP atlas and verify 0 non-glass pixels inside all 384 windows carry glass-mask alpha (A in [174..214]).
     let hasFfmpeg = true;
     try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); } catch { hasFfmpeg = false; }
     if (!hasFfmpeg) return;

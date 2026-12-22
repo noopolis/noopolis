@@ -21,7 +21,6 @@ export interface PhotoFacadeEdge {
   readonly trim: readonly [number, number, number];
   readonly gable: readonly number[];
   readonly wins: readonly (readonly [number, number, number, number, number])[];
-  readonly hoists?: readonly number[];
   /** Optional hybrid vertical resolution split [heightM, vFrac] (e.g. 64 px/m below 8 m, 34 px/m above 8 m). */
   readonly splitH?: readonly [number, number];
 }

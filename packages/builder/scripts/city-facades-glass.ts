@@ -20,6 +20,8 @@ const lumOf = (r: number, g: number, b: number): number => 0.299 * r + 0.587 * g
 const SMOOTH = 7;
 // Panes this near each other belong to one window, and its frame lies this far outside them, in metres.
 const BAR = 0.14, FRAME_REACH = 0.07;
+// Sashes above each other belong to one window over a rail this thick, whatever shows behind them.
+const RAIL = 0.24, SASH_EDGE = 0.07;
 
 /** The colour of the wall: the middle one of the two rims of the front, where a house has no windows. */
 export function rimWallColor({ rgba, w, h, pxPerM }: GlassInput): [number, number, number] {
@@ -42,10 +44,14 @@ export function glassWindows(input: GlassInput): GlassWindows {
   const could = (i: number): boolean => {
     const o = i * 4, r = rgba[o]!, g = rgba[o + 1]!, b = rgba[o + 2]!, l = lumOf(r, g, b);
     // Neutral and dark: no red paint or brick, no blue or green paint.
-    return rgba[o + 3]! >= 100 && l > 14 && l < 118 && r - b < 26 && r - g < 13 && b - r < Math.max(5, l * 0.1) && g - r < Math.max(5, l * 0.12);
+    return rgba[o + 3]! >= 100 && l > 14 && l < 114 && r - b < 20 && r - g < 11 && b - r < Math.max(5, l * 0.1) && g - r < Math.max(5, l * 0.12);
   };
   const apart = (o: number, to: readonly number[]): number => Math.max(...to.map((v, c) => Math.abs(rgba[o + c]! - v)));
   interface Pane { box: Box; size: number; sum: number[]; ids: number[] }
+  // Black or black-green paint low on the front is a door or a hatch, where glass is warm grey.
+  const doorPaint = ({ box, size, sum }: Pane): boolean => (h - 1 - box[3]) / pxPerM < 4.5 && lumOf(sum[0]! / size, sum[1]! / size, sum[2]! / size) < 46 && sum[2]! / size > sum[0]! / size - 1.5;
+  const stacked = (p: Pane, q: Pane): boolean => Math.abs(p.box[0] - q.box[0]) <= SASH_EDGE * pxPerM && Math.abs(p.box[1] - q.box[1]) <= SASH_EDGE * pxPerM
+    && Math.max(p.box[2] - q.box[3], q.box[2] - p.box[3]) <= RAIL * pxPerM && !doorPaint(p) && !doorPaint(q);
   const panes: Pane[] = [];
   let id = 0;
   for (let start = 0; start < w * h; start++) {
@@ -76,8 +82,8 @@ export function glassWindows(input: GlassInput): GlassWindows {
     for (let i = 0; i < panes.length; i++) for (let j = panes.length - 1; j > i; j--) {
       const p = panes[i]!, q = panes[j]!;
       // A shutter beside a window has its own paint.
-      if (Math.max(...p.sum.map((v, c) => Math.abs(v / p.size - q.sum[c]! / q.size))) > 14) continue;
-      if (q.box[0] - p.box[1] > near || p.box[0] - q.box[1] > near || q.box[2] - p.box[3] > near || p.box[2] - q.box[3] > near) continue;
+      if (!stacked(p, q) && Math.max(...p.sum.map((v, c) => Math.abs(v / p.size - q.sum[c]! / q.size))) > 14) continue;
+      if (!stacked(p, q) && (q.box[0] - p.box[1] > near || p.box[0] - q.box[1] > near || q.box[2] - p.box[3] > near || p.box[2] - q.box[3] > near)) continue;
       p.box = [Math.min(p.box[0], q.box[0]), Math.max(p.box[1], q.box[1]), Math.min(p.box[2], q.box[2]), Math.max(p.box[3], q.box[3])];
       p.size += q.size; p.sum = p.sum.map((v, c) => v + q.sum[c]!); p.ids.push(...q.ids);
       panes.splice(j, 1);
@@ -87,7 +93,8 @@ export function glassWindows(input: GlassInput): GlassWindows {
   const reach = Math.max(2, Math.round(FRAME_REACH * pxPerM)), boxes: Box[] = [];
   for (const { box, size, sum, ids } of panes) {
     const [x0, x1, y0, y1] = box, wM = (x1 - x0 + 1) / pxPerM, hM = (y1 - y0 + 1) / pxPerM, sillM = (h - 1 - y1) / pxPerM;
-    if (wM < 0.35 || hM < 0.4 || wM > 2.2 || hM > wM * 3.3 || hM > 3.4 || size < (x1 - x0 + 1) * (y1 - y0 + 1) * 0.5) continue;
+    // Wide and low is a frieze or a sign board.
+    if (wM < 0.35 || hM < 0.4 || (hM < 0.7 && wM > hM * 1.8) || wM > 2.2 || hM > wM * 3.3 || hM > 3.4 || size < (x1 - x0 + 1) * (y1 - y0 + 1) * 0.5) continue;
     const mean = sum.map((v) => v / size), light = lumOf(mean[0]!, mean[1]!, mean[2]!);
     // A door, a cellar hatch, or a door over a high stoop: black or black-green paint, where glass is warm grey.
     if ((sillM < 1.25 && (wM < 1.5 || hM < 1)) || (sillM < 4.5 && light < 46 && mean[2]! > mean[0]! - 1.5)) continue;
@@ -105,6 +112,8 @@ export function glassWindows(input: GlassInput): GlassWindows {
     for (let d = 0.2; d <= 0.61; d += 0.1) for (const x of [Math.round(x0 - d * pxPerM), Math.round(x1 + d * pxPerM)]) if (x >= 0 && x < w)
       nearest = Math.min(nearest, Math.max(...wallRgb.map((v, c) => Math.abs(middle(column(x), c) - v))));
     if (nearest >= offWall) continue;
+    // A window has a frame on both sides; where the wall itself begins there, it is an open shutter.
+    if ([x0 - reach, x1 + reach].some((x) => Math.max(...wallRgb.map((v, c) => Math.abs(middle(column(x), c) - v))) < 14)) continue;
     boxes.push(box);
     // Its panes, and what else in it has their colour rather than the wall's.
     const own = new Set(ids);
@@ -123,7 +132,35 @@ export function glassWindows(input: GlassInput): GlassWindows {
       if (beside >= 5) out[i] = 1;
     }
   }
-  return { glass: out, boxes };
+  return { glass: out, boxes: boxes.filter((box) => !ornate(out, w, pxPerM, box)) };
+}
+
+/** Whether something stands before the glass of a window: ironwork, leading, plants. Its pane would show as a stencil, so
+ *  it is taken off the glass. */
+function ornate(glass: Uint8Array, w: number, pxPerM: number, [x0, x1, y0, y1]: Box): boolean {
+  const seen = new Set<number>();
+  let specks = 0;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if (glass[y * w + x] || seen.has(y * w + x)) continue;
+    const stack = [[x, y]], b = [x, x, y, y];
+    let size = 0;
+    seen.add(y * w + x);
+    while (stack.length) {
+      const [px, py] = stack.pop()! as [number, number];
+      size++;
+      b[0] = Math.min(b[0]!, px); b[1] = Math.max(b[1]!, px); b[2] = Math.min(b[2]!, py); b[3] = Math.max(b[3]!, py);
+      for (const [qx, qy] of [[px - 1, py], [px + 1, py], [px, py - 1], [px, py + 1]] as const) {
+        const q = qy * w + qx;
+        if (qx >= x0 && qx <= x1 && qy >= y0 && qy <= y1 && !glass[q] && !seen.has(q)) { seen.add(q); stack.push([qx, qy]); }
+      }
+    }
+    const bw = b[1]! - b[0]! + 1, bh = b[3]! - b[2]! + 1, atEdge = b[0] === x0 || b[1] === x1 || b[2] === y0 || b[3] === y1;
+    // Pieces of a bar are long and thin.
+    if (!atEdge && size > (0.03 * pxPerM) ** 2 && Math.max(bw, bh) < 4 * Math.min(bw, bh)) specks++;
+  }
+  if (specks <= 3) return false;
+  for (let y = y0; y <= y1; y++) glass.fill(0, y * w + x0, y * w + x1 + 1);
+  return true;
 }
 
 type Win = [x0: number, x1: number, y0: number, y1: number, flags: number];
@@ -131,16 +168,25 @@ type Win = [x0: number, x1: number, y0: number, y1: number, flags: number];
 /** Writes the glass into the alpha of a front, and gives its openings: the ones cut into the wall, as found before, and
  *  a flush pane for every other window. */
 export function stampGlass(input: GlassInput, openings: readonly Win[]): Win[] {
-  const { rgba, w, h, pxPerM } = input, { glass, boxes } = glassWindows(input), around = [-1, 1, -w, w, -w - 1, -w + 1, w - 1, w + 1];
+  const { rgba, w, h, pxPerM } = input, { glass, boxes } = glassWindows(input), around = [-1, 1, -w, w, -w - 1, -w + 1, w - 1, w + 1, -2 * w, 2 * w, -3 * w, 3 * w];
+  // The soft outline of the roof is wall, whatever its alpha says.
+  for (let o = 3; o < rgba.length; o += 4) if (rgba[o]! > 128) rgba[o] = 255;
   const wallRgb = rimWallColor(input);
-  // An opening whose surface has the colour of the wall is wall: it closes again.
+  const near = (i: number, limit: number): boolean => wallRgb.every((v, c) => Math.abs(rgba[i * 4 + c]! - v) < limit);
+  // An opening whose surface has the colour of the wall is wall. One with wall just inside an edge was cut beside its
+  // window, and its reveal would frame plain brick. Both close again: the photo stays whole there.
   const cut = openings.filter(([x0M, x1M, y0M, y1M, flags]) => {
     if (!(flags & RECESS_FLAG) || flags & 1) return flags & 1;
-    const pixels: number[] = [];
-    for (let y = Math.max(0, Math.floor(h - y1M * pxPerM)); y <= Math.min(h - 1, h - y0M * pxPerM); y++)
-      for (let x = Math.max(0, Math.floor(x0M * pxPerM)); x <= Math.min(w - 1, x1M * pxPerM); x++) if (rgba[(y * w + x) * 4 + 3] === 128) pixels.push(y * w + x);
-    const wall = pixels.filter((i) => wallRgb.every((v, c) => Math.abs(rgba[i * 4 + c]! - v) < 14)).length;
-    if (wall < pixels.length * 0.6 || pixels.some((i) => glass[i])) return true;
+    const x0 = Math.max(0, Math.floor(x0M * pxPerM)), x1 = Math.min(w - 1, Math.ceil(x1M * pxPerM)), y0 = Math.max(0, Math.floor(h - y1M * pxPerM)), y1 = Math.min(h - 1, Math.ceil(h - y0M * pxPerM));
+    const deep = Math.max(2, Math.round(0.06 * pxPerM)), pixels: number[] = [], rims: number[][] = [[], [], [], []];
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const i = y * w + x;
+      if (rgba[i * 4 + 3] !== 128) continue;
+      pixels.push(i);
+      [x - x0, x1 - x, y - y0, y1 - y].forEach((d, side) => { if (d <= deep) rims[side]!.push(i); });
+    }
+    const share = (list: readonly number[], limit: number): number => list.filter((i) => near(i, limit) && !glass[i]).length / Math.max(1, list.length);
+    if (rims.every((rim) => share(rim, 14) < 0.25) && (share(pixels, 14) < 0.6 || pixels.some((i) => glass[i]))) return true;
     for (const i of pixels) rgba[i * 4 + 3] = 255;
     return false;
   });
@@ -148,7 +194,7 @@ export function stampGlass(input: GlassInput, openings: readonly Win[]): Win[] {
     if (rgba[i * 4 + 3] === 128 && !glass[i]) {
       const x = (i % w) / pxPerM, y = (h - Math.floor(i / w)) / pxPerM;
       if (!cut.some(([x0, x1, y0, y1, flags]) => flags & 1 && x >= x0 - 0.05 && x <= x1 + 0.05 && y >= y0 - 0.3 && y <= y1 + 0.05)) rgba[i * 4 + 3] = OPENING_PAINT_ALPHA;
-      // One pixel in from the frame, so that no filtering lights the frame itself.
+      // In from the frame (more so up and down, where the upper floors are packed closer), so that no filtering lights it.
     } else if (rgba[i * 4 + 3] === 255 && glass[i] && around.every((d) => glass[i + d])) rgba[i * 4 + 3] = GLASS_MASK_ALPHA;
   }
   const flush = boxes.map(([x0, x1, y0, y1]): Win => [x0 / pxPerM, (x1 + 1) / pxPerM, (h - y1 - 1) / pxPerM, (h - y0) / pxPerM, 0])

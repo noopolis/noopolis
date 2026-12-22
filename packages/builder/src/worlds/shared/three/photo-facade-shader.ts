@@ -2,7 +2,7 @@
 // - mode 0: de-lit single-shot photo atlas (RGBA: true diffuse albedo, A=0 sky cutout, A=255 solid photo)
 //           lit once by real directional sun + real cast shadows (sunShadowAt) + close-up brick micro-normal.
 // - mode 1: row-matched fallback fronts & side/rear walls tinted from real row neighbours with Dutch sash windows.
-// - mode 2: 3D architectural relief (cornices, hoist beams, parapet caps, raised stoops).
+// - mode 2: 3D architectural relief (reveals, parapet caps).
 // - mode 3: crisp whole-window glass quads seated exact inside each real window frame (including true circular arches):
 //           real photo curtains/bars + antique Fresnel sky reflection by day; ~22% lit 3D-depth curtained warm rooms at night.
 import { lamplight } from "../layout/index.ts";
@@ -246,7 +246,7 @@ void main(){
   }
 
   if(mode>1.5&&mode<2.5){
-    // Mode 2: 3D architectural relief (reveals, jambs, sills, cornices, parapet caps, stoops)
+    // Mode 2: 3D architectural relief (reveals, parapet caps)
     // Apply the same warm-neutral SHADE_LIFT as Mode 0 so shaded reveals keep their frame/wall colour (never sky blue!)
     vec3 colRgb=vec3(vUv.x,vUv.y,vMeta.z);
     float rShade=1.0-clamp(ndl*shadowVis,0.0,1.0);
@@ -309,7 +309,8 @@ void main(){
   // A=0 sky cutout, A=128 3D recessed window/door opening cutout, A=255 solid brick/trim.
   if(photoAtlasReady<.5) discard;
   vec4 tex=texture(photoAtlas,vUv);
-  if(tex.a<0.72&&flushPane<.5) discard;
+  // A strip beside a photo (seed below 0) has no glass of its own: the opening stays closed there.
+  if(tex.a<(vMeta.z<0.?0.28:0.72)&&flushPane<.5) discard;
 
   vec3 photoRgb=tex.rgb;
   // Keep clean neutral-warm white trim and true brick chroma (no artificial blue tint!)

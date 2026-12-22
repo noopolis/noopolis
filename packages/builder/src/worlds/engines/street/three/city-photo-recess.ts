@@ -1,5 +1,5 @@
 // Real 3D recessed window & door openings (10 cm behind the front wall plane) with physical jambs,
-// lintel soffit, protruding stone sill, and recessed Mode 3 glass / recessed doors.
+// lintel soffit, and recessed Mode 3 glass / recessed doors.
 import { CITY_UNIT } from "@noopolis/model";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { ringArea, type Point2 } from "../../../shared/layout/index.ts";
@@ -21,12 +21,6 @@ export interface RecessSink {
     m0: readonly [number, number, number, number], m1: readonly [number, number, number, number],
     m2: readonly [number, number, number, number], m3: readonly [number, number, number, number],
   ): void;
-  box(
-    cx: number, cy: number, cz: number,
-    tx: number, tz: number, nx: number, nz: number,
-    wU: number, hU: number, dU: number,
-    rgb: readonly [number, number, number],
-  ): void;
 }
 
 /** Returns true if this edge carries restored 3D-recessed windows/doors (flag bit 64). */
@@ -45,7 +39,7 @@ export function vAtHeight(edge: PhotoFacadeEdge, yM: number): number {
   return vSplit + (vTop - vSplit) * ((clamped - shM) / Math.max(0.1, edge.h - shM));
 }
 
-/** Emits real 3D 10 cm window/door reveals (jambs, lintel soffit, protruding stone sill, recessed glass/doors) + edge returns. */
+/** Emits real 3D 10 cm window/door reveals (jambs, lintel soffit, recessed glass/doors) + edge returns. */
 export function emitRecessedOpenings(
   sink: RecessSink,
   relief: RecessSink,
@@ -99,10 +93,8 @@ export function emitRecessedOpenings(
   ];
   const jUv: readonly [number, number] = [jambRgb[0] / 255, jambRgb[1] / 255];
   const jMeta: readonly [number, number, number, number] = [0, 0, jambRgb[2] / 255, 2];
-  const sillRgb: readonly [number, number, number] = [nTrimR, nTrimG, nTrimB];
-  const collarRgb: readonly [number, number, number] = [nTrimR, nTrimG, nTrimB];
-  const cUv: readonly [number, number] = [collarRgb[0] / 255, collarRgb[1] / 255];
-  const cMeta: readonly [number, number, number, number] = [0, 0, collarRgb[2] / 255, 2];
+  const sUv: readonly [number, number] = [nTrimR / 255, nTrimG / 255];
+  const sMeta: readonly [number, number, number, number] = [0, 0, nTrimB / 255, 2];
 
   for (let wi = 0; wi < edge.wins.length; wi++) {
     const [x0M, x1M, y0M, y1M, flags] = edge.wins[wi]!;
@@ -115,72 +107,32 @@ export function emitRecessedOpenings(
     const wy0 = GROUND_Y + y0M / CITY_UNIT;
     const wy1 = GROUND_Y + Math.min(edge.h, y1M) / CITY_UNIT;
 
-    const fx0 = left[0] + dx * t0 + nx * wallPush, fz0 = left[1] + dz * t0 + nz * wallPush;
-    const fx1 = left[0] + dx * t1 + nx * wallPush, fz1 = left[1] + dz * t1 + nz * wallPush;
-    const bx0 = left[0] + dx * t0 + nx * glassPush, bz0 = left[1] + dz * t0 + nz * glassPush;
-    const bx1 = left[0] + dx * t1 + nx * glassPush, bz1 = left[1] + dz * t1 + nz * glassPush;
-
-    // 1. Real 10 cm 3D left jamb, right jamb, and top lintel soffit + 3 cm overlapping front casing collar on upper windows.
-    // Doors and ground-floor openings under 1.10 m keep jambs strictly behind wallPush (no proud 1 px white hairlines!).
-    const skipCollar = isDoor || y0M < 1.10;
-    const collarPush = skipCollar ? wallPush - 0.0004 : wallPush + 0.0014;
-    const collarW = 0.032 / CITY_UNIT;
-    const cfx0 = left[0] + dx * t0 + nx * collarPush, cfz0 = left[1] + dz * t0 + nz * collarPush;
-    const cfx1 = left[0] + dx * t1 + nx * collarPush, cfz1 = left[1] + dz * t1 + nz * collarPush;
+    // 1. Jambs, soffit and the floor of the opening, 2 cm in under the wall so no crack shows beside its cut edge. They end
+    // at the wall: frames and sills are in the photo, nothing of ours stands before it.
+    const under = 0.02 / CITY_UNIT, front = wallPush - 0.0004;
+    const ly = Math.max(GROUND_Y, wy0 - under), hy = wy1 + under;
+    const at = (t: number, side: number, push: number): Point2 => [left[0] + dx * t + tx * side + nx * push, left[1] + dz * t + tz * side + nz * push];
+    const [f0, f1, b0, b1] = [at(t0, -under, front), at(t1, under, front), at(t0, -under, glassPush), at(t1, under, glassPush)];
     relief.quad(
-      [cfx0, wy0, cfz0], [bx0, wy0, bz0], [bx0, wy1, bz0], [cfx0, wy1, cfz0],
+      [f0[0], ly, f0[1]], [b0[0], ly, b0[1]], [b0[0], hy, b0[1]], [f0[0], hy, f0[1]],
       [tx, 0, tz], jUv, jUv, jUv, jUv, jMeta, jMeta, jMeta, jMeta,
     );
     relief.quad(
-      [bx1, wy0, bz1], [cfx1, wy0, cfz1], [cfx1, wy1, cfz1], [bx1, wy1, bz1],
+      [b1[0], ly, b1[1]], [f1[0], ly, f1[1]], [f1[0], hy, f1[1]], [b1[0], hy, b1[1]],
       [-tx, 0, -tz], jUv, jUv, jUv, jUv, jMeta, jMeta, jMeta, jMeta,
     );
-    const collarIn = 0.012 / CITY_UNIT;
-    if (!skipCollar) {
-      relief.quad(
-        [cfx0 - tx * collarW, wy0, cfz0 - tz * collarW], [cfx0 + tx * collarIn, wy0, cfz0 + tz * collarIn],
-        [cfx0 + tx * collarIn, wy1 + collarW, cfz0 + tz * collarIn], [cfx0 - tx * collarW, wy1 + collarW, cfz0 - tz * collarW],
-        [nx, 0, nz], cUv, cUv, cUv, cUv, cMeta, cMeta, cMeta, cMeta,
-      );
-      relief.quad(
-        [cfx1 - tx * collarIn, wy0, cfz1 - tz * collarIn], [cfx1 + tx * collarW, wy0, cfz1 + tz * collarW],
-        [cfx1 + tx * collarW, wy1 + collarW, cfz1 + tz * collarW], [cfx1 - tx * collarIn, wy1 + collarW, cfz1 - tz * collarIn],
-        [nx, 0, nz], cUv, cUv, cUv, cUv, cMeta, cMeta, cMeta, cMeta,
-      );
-    }
     if (!isArched) {
       relief.quad(
-        [cfx0, wy1, cfz0], [bx0, wy1, bz0], [bx1, wy1, bz1], [cfx1, wy1, cfz1],
+        [f0[0], hy, f0[1]], [b0[0], hy, b0[1]], [b1[0], hy, b1[1]], [f1[0], hy, f1[1]],
         [0, -1, 0], jUv, jUv, jUv, jUv, jMeta, jMeta, jMeta, jMeta,
       );
-      if (!skipCollar) {
-        relief.quad(
-          [cfx0 - tx * collarW, wy1 - collarIn, cfz0 - tz * collarW], [cfx1 + tx * collarW, wy1 - collarIn, cfz1 + tz * collarW],
-          [cfx1 + tx * collarW, wy1 + collarW, cfz1 + tz * collarW], [cfx0 - tx * collarW, wy1 + collarW, cfz0 - tz * collarW],
-          [nx, 0, nz], cUv, cUv, cUv, cUv, cMeta, cMeta, cMeta, cMeta,
-        );
-      }
     }
+    relief.quad(
+      [b0[0], ly, b0[1]], [b1[0], ly, b1[1]], [f1[0], ly, f1[1]], [f0[0], ly, f0[1]],
+      [0, 1, 0], sUv, sUv, sUv, sUv, sMeta, sMeta, sMeta, sMeta,
+    );
 
-    // 2. Real protruding 3D stone sill beneath upper-floor windows (never slices across ground-floor doors or stoops!)
-    if (!isDoor && y0M >= 1.55) {
-      const midT = (t0 + t1) * 0.5;
-      const sillW = ((x1M - x0M) + 0.14) / CITY_UNIT;
-      const sillH = 0.075 / CITY_UNIT;
-      const sillD = (RECESS_DEPTH_M + 0.05) / CITY_UNIT;
-      const sx = left[0] + dx * midT + nx * (glassPush + sillD * 0.5);
-      const sz = left[1] + dz * midT + nz * (glassPush + sillD * 0.5);
-      relief.box(sx, wy0 - sillH * 0.45, sz, tx, tz, nx, nz, sillW, sillH, sillD, sillRgb);
-    } else {
-      const thUv: readonly [number, number] = [sillRgb[0] / 255, sillRgb[1] / 255];
-      const thMeta: readonly [number, number, number, number] = [0, 0, sillRgb[2] / 255, 2];
-      relief.quad(
-        [bx0, wy0, bz0], [bx1, wy0, bz1], [fx1, wy0, fz1], [fx0, wy0, fz0],
-        [0, 1, 0], thUv, thUv, thUv, thUv, thMeta, thMeta, thMeta, thMeta,
-      );
-    }
-
-    // 3. Recessed glass (windows) or recessed panelled door sitting 10 cm behind the front wall!
+    // 2. Recessed glass (windows) or recessed panelled door sitting 10 cm behind the front wall!
     // Overlap glass/door +3 cm behind the solid wall perimeter so bilinear alpha edge NEVER shows a 1px crack!
     const padT = Math.min(0.03 / Math.max(0.5, widthM), 0.02);
     const padY = 0.03 / CITY_UNIT;

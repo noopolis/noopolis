@@ -4,7 +4,7 @@
 // the old one back so the renderer frees it. A backdrop that draws its trees as instances gives the trees in view
 // (tree-field.ts), leaving out those its buildings' spans would hide, on the day of the year the frame shows. They are
 // planted once its tiles in view are built, and count as pending until then.
-import { frameWork } from "../../core/index.ts";
+import { frameWork, renderLook } from "../../core/index.ts";
 import type { AxisView, Vec3 } from "../layout/index.ts";
 import type { BuildingSection, Backdrop, BackdropFocus, BackdropDraw, Span, TileDraw } from "../three/index.ts";
 import { isSoftwareWebGl, MapTiles, pickTrees, treeAssetsPending, type MapTile, type TileStats, type TreeFrame, type TreeSource } from "../three/index.ts";
@@ -39,6 +39,8 @@ function spansIn(tile: MapTile, buildings: ReadonlySet<number>): { flats: Span[]
 
 export function backdropPainter(): BackdropPainter {
   let source: Backdrop | null = null, tiles: MapTiles | null = null, shown = false;
+  // Photo fronts take the place of built walls, so a city that has them builds other tiles for the Detailed look.
+  let photos = false;
   let ghostKey = "", lines: Float32Array | null = null, askedKey = "", asked: readonly number[] = [], left: ReadonlySet<number> = new Set();
   const released: MapTile[] = [];
   let idle: number | undefined;
@@ -46,7 +48,9 @@ export function backdropPainter(): BackdropPainter {
   let trees: TreeSource | null = null, picked: TreeFrame | null = null, plant: Backdrop | null = null;
   return {
     frame(backdrop, view, show, opened, focus, sections, day = DEFAULT_DAY, glow = 0, sun) {
-      if (source !== backdrop) {
+      const withPhotos = !!backdrop?.photoFacades && renderLook() === "detailed";
+      if (source !== backdrop || photos !== withPhotos) {
+        photos = withPhotos;
         trees = picked = null;
         plant = backdrop?.trees ? backdrop : null;
         if (tiles) released.push(...tiles.clear());
