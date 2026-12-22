@@ -5,11 +5,11 @@ import { test, type TestContext } from "vitest";
 import { summitNeighborhood } from "../../../../simulation/catalog/summit-neighborhood-test-support.ts";
 import { emptyWorkspace, type Society } from "@noopolis/model";
 import { blankProject, organizationStart } from "../../../../simulation/catalog/index.ts";
-import { driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
+import { cityLimit, driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 import { idleFor, painted } from "../../../../../scripts/time-driver.ts";
 
-const options = { skip: !driver, timeout: 60000 };
+const options = { skip: !driver, timeout: cityLimit(60_000) };
 
 // One recorded change of the tour's phase, read back from the page.
 interface TourPhase { phase: string | undefined; time: number; zoom: number; sameCanvas: boolean; url: string }
@@ -74,6 +74,8 @@ async function openTown(t: TestContext, { phone = false, place, rotation, clock 
   const url = new URL("../../../../../dist/offline.html", import.meta.url);
   url.searchParams.set("page", "canvas");
   url.searchParams.set("project", s.id);
+  // The phone's checks read the canvas's own size, which follows the tier: one tier on every machine.
+  if (phone) url.searchParams.set("quality", "high");
   if (place) url.searchParams.set("place", place);
   url.hash = "city";
   await page.context().setOffline(true);
