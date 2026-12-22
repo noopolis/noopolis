@@ -165,7 +165,7 @@ describe("City-authentic station screens, clocks and signs", () => {
       assert.equal(depsDisrupt.find((d) => d.vehicleId.endsWith("/1"))?.status, "delayed");
       assert.equal(depsDisrupt.find((d) => d.vehicleId.endsWith("/2"))?.status, "cancelled");
 
-      // Full scene instance generation succeeds cleanly for every city.
+      // Full scene instance generation succeeds cleanly for every city, and lit screens emit daytime light.
       const instances = cityStationScreenInstances({
         cityId: c.id,
         map: cityMap(c.id),
@@ -177,6 +177,8 @@ describe("City-authentic station screens, clocks and signs", () => {
         simSecondsOfDay: 10 * 3600 + 35 * 60 + 27,
       });
       assert.ok(instances.length >= 2, `${c.id} should render live station instances`);
+      const litScreens = instances.filter((inst) => inst.id.startsWith("station-screen/"));
+      assert.ok(litScreens.length >= 1 && litScreens.every((inst) => inst.roomLight === 4), `${c.id} lit screens must carry roomLight=4 for daytime brightness`);
     }
   });
 

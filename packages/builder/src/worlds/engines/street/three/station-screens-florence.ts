@@ -24,8 +24,8 @@ export const FLORENCE_SOLARI_METRICS = {
   widthM: 1.75, heightM: 0.72, depthM: 0.22, ledFaceHeightM: 0.52, rowTextHeightM: 0.105,
 } as const;
 
-const SOLARI_CASE = "#1f2328", SOLARI_LED_BG = "#0b0d10", SOLARI_AMBER = "#ffaa18";
-const SOLARI_AMBER_DIM = "#d98c14", SOLARI_RED = "#d92b2b";
+const SOLARI_CASE = "#1f2328", SOLARI_LED_BG = "#0b0d10", SOLARI_AMBER = "#ffb820";
+const SOLARI_AMBER_DIM = "#e89c1c", SOLARI_RED = "#d92b2b";
 const TRAM_T1_TEAL = "#008a78", TRAM_T2_CRIMSON = "#c82358";
 
 const SMN_DESTINATIONS: readonly { readonly cat: string; readonly dest: string }[] = [
@@ -116,7 +116,7 @@ export function buildFlorenceSolariMesh(trackNum: string, entry: StationDepartur
     }
     addTwinHangers(mesh, 0.52, hh + stripH, 2.35, 0.024, "#4b5158", true);
     addBirdSpikes(mesh, -stripW / 2 + 0.04, stripW / 2 - 0.04, hh + stripH + 0.01, 14);
-    return calibrateBoardMesh(mesh, 3.05, 1.92, 1.02);
+    return calibrateBoardMesh(mesh, 3.05, 1.20, 1.26);
   });
 }
 
@@ -146,7 +146,7 @@ export function buildFlorenceTramBoardMesh(stopLabel: string, departures: readon
         drawSignLine(mesh, minTxt, { x: xPos(hw - 0.15), y: ry + 0.006, z: tz, height: 0.050, width: 0.22, depth: 0, face: selfLit("#ffd242"), reverse: rev });
       });
     }
-    return calibrateBoardMesh(mesh, 2.75, 1.65, 1.06);
+    return calibrateBoardMesh(mesh, 2.75, 1.20, 1.24);
   });
 }
 
@@ -285,7 +285,7 @@ export function florenceStationScreenInstances(ctx: StationScreenContext): Traff
   const exitMesh = buildFlorenceExitSignMesh();
   for (const tb of layout.trackBoxes) out.push(toBoardInstance(`station-sign/${tb.id}`, tb.at, tb.heading, tb.kind === "exit" ? exitMesh : buildFlorenceTrackBoxMesh(tb.trackNum)));
   const binMesh = buildSmnGreenBinMesh();
-  for (const b of layout.bins) out.push(toBoardInstance(`station-prop/${b.id}`, b.at, b.heading, binMesh));
+  for (const b of layout.bins) out.push(toBoardInstance(`station-prop/${b.id}`, b.at, b.heading, binMesh, false));
   for (const t of layout.tramBoards) {
     const deps = computePlatformDepartures(t.spec, ctx.services, ctx.vehicles, ctx.renderTick, ctx.tickSeconds, 2);
     out.push(toBoardInstance(`station-screen/${t.id}`, t.at, t.heading, buildFlorenceTramBoardMesh(t.stopLabel, deps, ctx.simSecondsOfDay)));

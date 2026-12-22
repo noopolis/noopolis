@@ -23,21 +23,21 @@ export const PARIS_SIEL_METRICS = {
   widthM: 1.18, heightM: 0.48, depthM: 0.14, screenFaceHeightM: 0.322, digitHeightM: 0.142,
 } as const;
 
-const HEADER_PEARL = "#d8d4ca", NAVY_INK = "#192642", SCREEN_BLACK = "#0b0d10";
-const CARD_WHITE = "#c0cad6", AMBER_LED = "#ffc838", RED_ALERT = "#e04838";
+const HEADER_PEARL = "#e0dcd2", NAVY_INK = "#192642", SCREEN_BLACK = "#0b0d10";
+const CARD_WHITE = "#d0d8e2", AMBER_LED = "#ffc824", RED_ALERT = "#e04838";
 const RATP_BLUE = "#1c3568", TOURIST_BROWN = "#7d522c", GALV_PIPE = "#6f777f";
 
 const LINE_COLORS: Readonly<Record<string, { readonly bg: string; readonly ink: string; readonly code: string; readonly termini: readonly [string, string] }>> = {
-  "line-m6": { bg: "#77c695", ink: "#12161c", code: "6", termini: ["Etoile", "Nation"] },
+  "line-m6": { bg: "#7ad892", ink: "#12161c", code: "6", termini: ["Étoile", "Nation"] },
   "line-m5": { bg: "#ff7e2e", ink: "#12161c", code: "5", termini: ["Pl. d'Italie", "Bobigny"] },
-  "line-m1": { bg: "#ffcd00", ink: "#12161c", code: "1", termini: ["La Defense", "Vincennes"] },
+  "line-m1": { bg: "#ffcd00", ink: "#12161c", code: "1", termini: ["La Défense", "Vincennes"] },
 };
 
 const STATION_SUBTITLES: Readonly<Record<string, readonly [string, string]>> = {
   "bir-hakeim": ["Bir-Hakeim", "Tour Eiffel"],
   dupleix: ["Dupleix", ""],
   passy: ["Passy", ""],
-  "quai-de-la-rapee": ["Quai de la Rapee", ""],
+  "quai-de-la-rapee": ["Quai de la Rapée", ""],
   "gare-d-austerlitz": ["Gare d'Austerlitz", ""],
 };
 
@@ -68,10 +68,10 @@ function drawSielFace(
   drawFaceRect(mesh, -hw, hw, screenTop, hh, faceZ, selfLit(HEADER_PEARL), dir);
   drawFaceRing(mesh, -hw + 0.115, screenTop + headerH * 0.50, faceZ + dir * 0.002, 0.039, 0.047, 18, NAVY_INK, dir);
   drawSignLine(mesh, "M", { x: xPos(-hw + 0.115), y: screenTop + headerH * 0.28, z: textZ, height: 0.056, width: 0.056, depth: 0, face: NAVY_INK, reverse });
-  drawFaceDisc(mesh, -hw + 0.235, screenTop + headerH * 0.50, faceZ + dir * 0.002, 0.047, 18, lineMeta.bg, dir);
+  drawFaceDisc(mesh, -hw + 0.235, screenTop + headerH * 0.50, faceZ + dir * 0.002, 0.047, 18, selfLit(lineMeta.bg), dir);
   drawSignLine(mesh, lineMeta.code, { x: xPos(-hw + 0.235), y: screenTop + headerH * 0.25, z: textZ, height: 0.062, width: 0.052, depth: 0, face: lineMeta.ink, reverse });
   drawSignLine(mesh, directionLabel, { x: xPos(0.11), y: screenTop + headerH * 0.20, z: textZ, height: 0.072, width: M.widthM - 0.36, depth: 0, face: NAVY_INK, reverse });
-  drawFaceRect(mesh, -hw, hw, -hh, screenBot, faceZ, lineMeta.bg, dir);
+  drawFaceRect(mesh, -hw, hw, -hh, screenBot, faceZ, selfLit(lineMeta.bg), dir);
 
   // Split 50/50 TFT display: jet-black countdown left + crisp white info card right.
   const splitX = -0.02;
@@ -80,9 +80,9 @@ function drawSielFace(
   addGlassReflection(mesh, -hw + 0.014, splitX, screenBot + 0.008, screenTop - 0.006, faceZ + dir * 0.002, dir, "#1c222a");
 
   const leftMid = (-hw + 0.014 + splitX) / 2, col1X = -hw + 0.165, col2X = splitX - 0.145;
-  drawSignLine(mesh, "1er metro", { x: xPos(col1X), y: screenTop - 0.052, z: textZ, height: 0.030, width: 0.22, depth: 0, face: selfLit("#f0f4f8"), reverse });
-  drawSignLine(mesh, "2e metro", { x: xPos(col2X), y: screenTop - 0.052, z: textZ, height: 0.030, width: 0.22, depth: 0, face: selfLit("#f0f4f8"), reverse });
-  drawFaceRect(mesh, leftMid - 0.005, leftMid + 0.005, screenBot + 0.060, screenTop - 0.088, textZ, selfLit("#f0f4f8"), dir);
+  drawSignLine(mesh, "1er métro", { x: xPos(col1X), y: screenTop - 0.052, z: textZ, height: 0.030, width: 0.22, depth: 0, face: selfLit("#f4f8fc"), reverse });
+  drawSignLine(mesh, "2e métro", { x: xPos(col2X), y: screenTop - 0.052, z: textZ, height: 0.030, width: 0.22, depth: 0, face: selfLit("#f4f8fc"), reverse });
+  drawFaceRect(mesh, leftMid - 0.005, leftMid + 0.005, screenBot + 0.060, screenTop - 0.088, textZ, selfLit("#f4f8fc"), dir);
 
   const d1 = formatSielDigit(departures[0]), d2 = formatSielDigit(departures[1]);
   drawSignLine(mesh, d1.text, { x: xPos(col1X), y: screenBot + 0.068, z: textZ, height: M.digitHeightM, width: 0.22, depth: 0, face: d1.col, reverse });
@@ -99,12 +99,12 @@ function drawSielFace(
   drawSignLine(mesh, "i", { x: xPos(ix0 + 0.024), y: iy0 + 0.010, z: textZ, height: 0.030, width: 0.024, depth: 0, face: RATP_BLUE, reverse });
 
   const primary = departures[0];
-  const lines = primary?.status === "cancelled" ? ["Train supprime", "Prochain depart", "sur ce quai"]
-    : primary?.status === "delayed" ? ["Trafic perturbe", `Retard +${Math.max(1, primary.delayMinutes)} min`, "Merci de patienter"]
-      : primary?.atPlatform ? ["Train a quai", "Attention a la", "fermeture portes"]
-        : ["Trafic normal", "Attentifs, ensemble", "sur la ligne"];
+  const lines = primary?.status === "cancelled" ? ["Train supprimé", "Prochain départ", "sur ce quai"]
+    : primary?.status === "delayed" ? ["Trafic perturbé", `Retard +${Math.max(1, primary.delayMinutes)} min`, "Merci de patienter"]
+      : primary?.atPlatform ? ["Train à quai", "Attention à la", "fermeture portes"]
+        : ["Trafic normal", "sur la ligne"];
   const infoX = (splitX + hw - 0.014) / 2, infoW = hw - 0.014 - splitX - 0.05;
-  lines.forEach((txt, idx) => drawSignLine(mesh, txt, { x: xPos(infoX), y: screenTop - 0.125 - idx * 0.056, z: textZ, height: 0.032, width: infoW, depth: 0, face: NAVY_INK, reverse }));
+  lines.forEach((txt, idx) => drawSignLine(mesh, txt, { x: xPos(infoX), y: screenTop - 0.130 - idx * 0.062, z: textZ, height: 0.036, width: infoW, depth: 0, face: NAVY_INK, reverse }));
 }
 
 /** Builds a cached 2026 Paris RATP SIEL CityMesh tracking live train minutes and simulation clock. */
@@ -120,7 +120,7 @@ export function buildParisSielMesh(
     addTwinHangers(mesh, 0.34, M.heightM / 2, 0.92, 0.018, GALV_PIPE, true);
     mesh.box(0, M.heightM / 2 + 0.90, 0, 0.92, 0.05, 0.06, "#4c545c");
     addBirdSpikes(mesh, -M.widthM / 2 + 0.04, M.widthM / 2 - 0.04, M.heightM / 2, 12);
-    return calibrateBoardMesh(mesh, 1.85, 1.88, 0.96);
+    return calibrateBoardMesh(mesh, 1.85, 1.18, 1.24);
   });
 }
 
@@ -285,6 +285,6 @@ export function parisStationScreenInstances(ctx: StationScreenContext): TrafficI
   const sortieMesh = buildParisSortieMesh();
   for (const s of layout.signs) out.push(toBoardInstance(`station-sign/${s.id}`, s.at, s.heading, s.kind === "name" ? buildParisNameSignMesh(s.stationId) : sortieMesh));
   const lampMesh = buildParisBluePendantLampMesh(), seatMesh = buildParisShellSeatMesh();
-  for (const p of layout.props) out.push(toBoardInstance(`station-prop/${p.id}`, p.at, p.heading, p.kind === "lamp" ? lampMesh : seatMesh));
+  for (const p of layout.props) out.push(toBoardInstance(`station-prop/${p.id}`, p.at, p.heading, p.kind === "lamp" ? lampMesh : seatMesh, false));
   return out;
 }

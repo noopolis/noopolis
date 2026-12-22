@@ -29,7 +29,7 @@ const SUBTE_CASE = "#1a1e24";
 const SUBTE_LED_BG = "#090b0d";
 const SUBTE_CELESTE = "#00add8";
 const SUBTE_NAVY = "#1e2740";
-const SUBTE_AMBER = "#ff9c14";
+const SUBTE_AMBER = "#ffaa18";
 const SUBTE_RED = "#ff5242";
 const SUBTE_SALIDA_GREEN = "#1d8a3a";
 
@@ -77,7 +77,7 @@ function drawSubteLedFace(
       : first.status === "delayed"
         ? `DEM +${Math.max(1, first.delayMinutes)}M`
         : first.atPlatform || first.remainingSeconds < 20
-          ? "EN ANDEN"
+          ? "EN ANDÉN"
           : `${Math.max(1, first.minutes)} MIN`;
     const minCol: Material = first.status === "cancelled"
       ? selfLit(SUBTE_RED)
@@ -93,7 +93,7 @@ function drawSubteLedFace(
       depth: 0, face: minCol, reverse,
     });
   } else {
-    drawSignLine(mesh, "LINEA A  SERVICIO NORMAL", {
+    drawSignLine(mesh, "LÍNEA A  SERVICIO NORMAL", {
       x: xPos(ledX0 + ledW * 0.50), y: 0.020, z: textZ, height: M.rowTextHeightM * 0.90, width: ledW,
       depth: 0, face: selfLit(SUBTE_AMBER), reverse,
     });
@@ -101,7 +101,7 @@ function drawSubteLedFace(
 
   // Bottom LED line: exact simulation digital clock (HH:MM:SS) + following train countdown.
   const nextTxt = second
-    ? `SIG. ${second.atPlatform ? "EN ANDEN" : `${Math.max(1, second.minutes)} MIN`}`
+    ? `SIG. ${second.atPlatform ? "EN ANDÉN" : `${Math.max(1, second.minutes)} MIN`}`
     : "SERVICIO NORMAL";
   drawSignLine(mesh, clock.hhmmss, {
     x: xPos(ledX0 + 0.13), y: -0.088, z: textZ, height: 0.048, width: 0.24,
@@ -243,9 +243,10 @@ function resolveBuenosAiresPortals(map: CityMap): readonly SubtePortalMount[] {
       [ent.at[0] - ax * halfSpan, ent.at[1] - az * halfSpan],
     ];
     if (posts.some((pt) => insideSolidBuilding(map, pt) || nearestRailGapMetres(map, pt) < 2.2)) continue;
+    const displayName = ent.name === "Rio de Janeiro" ? "Río de Janeiro" : ent.name;
     out.push({
       id: `ba-${ent.id}`,
-      stationName: ent.name,
+      stationName: displayName,
       spec: {
         stationId: `buenos-aires-${stopId}`,
         platformLabel: ent.name,

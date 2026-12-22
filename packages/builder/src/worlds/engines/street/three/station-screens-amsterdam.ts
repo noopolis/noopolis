@@ -138,7 +138,7 @@ export function buildAmsterdamNsCtaMesh(
     for (const dir of [1, -1] as const) buildNsCtaFace(mesh, spoorLabel, departures, simSecondsOfDay, dir);
     addTwinHangers(mesh, 0.56, hh, 2.35, 0.030, NS_STEEL, true);
     addBirdSpikes(mesh, -hw + 0.05, hw - 0.05, hh, 16);
-    return calibrateBoardMesh(mesh, 2.95, 1.72, 1.10);
+    return calibrateBoardMesh(mesh, 2.95, 1.20, 1.22);
   });
 }
 
@@ -284,7 +284,7 @@ export function amsterdamStationScreenInstances(ctx: StationScreenContext): Traf
   const nameMesh = buildAmsterdamNameSignMesh(), exitMesh = buildAmsterdamExitSignMesh();
   for (const s of layout.signs) out.push(toBoardInstance(`station-sign/${s.id}`, s.at, s.heading, s.kind === "name" ? nameMesh : exitMesh));
   const benchMesh = buildNsBenchMesh(), binMesh = buildNsBinMesh();
-  for (const p of layout.props) out.push(toBoardInstance(`station-prop/${p.id}`, p.at, p.heading, p.kind === "bench" ? benchMesh : binMesh));
+  for (const p of layout.props) out.push(toBoardInstance(`station-prop/${p.id}`, p.at, p.heading, p.kind === "bench" ? benchMesh : binMesh, false));
   return out;
 }
 

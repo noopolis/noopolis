@@ -97,10 +97,10 @@ export function safePlatformSpot(
 }
 
 /**
- * Calibrates self-lit vertices so shaded screens stay bright and readable by day
- * while light panels and clock dials never clip into glowing white blocks at night.
+ * Calibrates self-lit vertices (paired with roomLight: 4 on lit boards) so screens
+ * emit consistent, photo-matched brightness day and night while dark LED faces stay black.
  */
-export function calibrateBoardMesh(mesh: CityMesh, radius: number, darkBoost = 1.68, brightCap = 1.12): CityMesh {
+export function calibrateBoardMesh(mesh: CityMesh, radius: number, midBoost = 1.18, brightCap = 1.24): CityMesh {
   finishTintedMesh(mesh, radius);
   const v = mesh.vertices;
   for (let i = 0; i < v.length; i += 6) {
@@ -108,11 +108,11 @@ export function calibrateBoardMesh(mesh: CityMesh, radius: number, darkBoost = 1
     if (bEnc >= -2.5) continue;
     const r = v[i + 3]!, g = v[i + 4]!, b = -3 - bEnc;
     const peak = Math.max(r, g, b);
-    const scale = peak > 0.72
-      ? Math.min(brightCap / Math.max(peak, 1e-4), 1.08)
-      : peak > 0.45
-        ? Math.min(1.28, brightCap / Math.max(peak, 1e-4))
-        : darkBoost;
+    const scale = peak <= 0.22
+      ? 1.0
+      : peak > 0.72
+        ? Math.min(brightCap / Math.max(peak, 1e-4), 1.26)
+        : Math.min(midBoost, brightCap / Math.max(peak, 1e-4));
     v[i + 3] = r * scale;
     v[i + 4] = g * scale;
     v[i + 5] = -3 - b * scale;
@@ -140,12 +140,13 @@ export function createScreenCache(maxEntries = 180) {
   };
 }
 
-/** Wraps a local-metres CityMesh into a world-space TrafficInstance. */
-export function toBoardInstance(id: string, at: Vec3, heading: number, mesh: CityMesh): TrafficInstance {
+/** Wraps a local-metres CityMesh into a world-space TrafficInstance (roomLight: 4 keeps lit screens bright by day). */
+export function toBoardInstance(id: string, at: Vec3, heading: number, mesh: CityMesh, lit = true): TrafficInstance {
   return {
     id, mode: "boat", model: "boat", at: [...at],
     heading, turn: [Math.cos(heading), Math.sin(heading)],
     scale: 1 / CITY_UNIT, step: 0, ink: BOARD_INK, mesh,
+    ...(lit ? { roomLight: 4 } : {}),
   };
 }
 

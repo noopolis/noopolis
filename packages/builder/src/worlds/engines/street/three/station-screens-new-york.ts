@@ -20,7 +20,7 @@ export const NEW_YORK_PACIS_METRICS = {
   widthM: 1.22, heightM: 0.36, depthM: 0.16, lcdFaceHeightM: 0.28, minuteDigitHeightM: 0.068,
 } as const;
 
-const MTA_CASE = "#171a1e", MTA_BLUE = "#2456b8", MTA_INVERT_BG = "#e2eaf4", MTA_INVERT_INK = "#102654";
+const MTA_CASE = "#171a1e", MTA_BLUE = "#2668cc", MTA_INVERT_BG = "#e6eef8", MTA_INVERT_INK = "#102654";
 const MTA_DELAY_BG = "#c97e12", MTA_CANCEL_BG = "#b52828", MTA_WHITE = "#f5f8fc";
 const MTA_IRON_GREEN = "#1c4230", MTA_GLOBE_GREEN = "#2eb85c";
 
@@ -104,7 +104,7 @@ export function buildNewYorkPacisMesh(
     for (const dir of [1, -1] as const) drawPacisFace(mesh, departures, simSecondsOfDay, dir);
     addTwinHangers(mesh, 0.36, hh, hangerMode === "portal" ? 0.34 : 1.15, 0.018, "#25292e", true);
     if (hangerMode === "portal") addBirdSpikes(mesh, -hw + 0.04, hw - 0.04, hh, 10);
-    return calibrateBoardMesh(mesh, 1.85, 1.92, 1.06);
+    return calibrateBoardMesh(mesh, 1.85, 1.20, 1.26);
   });
 }
 
@@ -124,8 +124,8 @@ export function buildNewYorkEntranceLintelMesh(stationName: string, routeCodes: 
   for (const dir of [1, -1] as const) {
     const fz = dir * (d / 2 + 0.002), tz = dir * (d / 2 + 0.007), rev = dir < 0, xPos = (lx: number) => dir * lx;
     drawFaceRect(mesh, -w / 2 + 0.02, w / 2 - 0.02, h / 2 - 0.045, h / 2 - 0.032, fz, selfLit("#eef2f6"), dir);
-    drawSignLine(mesh, "Exit", { x: xPos(-w / 2 + 0.16), y: -0.045, z: tz, height: 0.095, width: 0.24, depth: 0, face: selfLit("#e84638"), reverse: rev });
-    drawSignLine(mesh, stationName, { x: xPos(-0.08), y: -0.045, z: tz, height: 0.112, width: 1.02, depth: 0, face: selfLit("#f5f7fa"), reverse: rev });
+    drawSignLine(mesh, "Exit", { x: xPos(-w / 2 + 0.16), y: -0.045, z: tz, height: 0.095, width: 0.24, depth: 0, face: selfLit("#f04c3e"), reverse: rev });
+    drawSignLine(mesh, stationName, { x: xPos(-0.11), y: -0.045, z: tz, height: 0.106, width: 0.94, depth: 0, face: selfLit("#f5f7fa"), reverse: rev });
     routeCodes.slice(0, 4).forEach((code, idx) => {
       const style = routeStyleForLine(code), bx = 0.50 + idx * 0.130;
       drawFaceDisc(mesh, bx, -0.015, fz + dir * 0.002, 0.054, 16, selfLit(style.bg), dir);

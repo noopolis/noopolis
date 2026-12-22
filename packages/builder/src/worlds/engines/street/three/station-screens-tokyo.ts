@@ -26,7 +26,7 @@ export const TOKYO_ATOS_METRICS = {
 } as const;
 
 const ATOS_CASE = "#1d2024", ATOS_HEADER = "#252a30", ATOS_LED_BG = "#080a0c";
-const LED_GREEN = "#4ef068", LED_AMBER = "#ff9c1a", LED_RED = "#ff3828";
+const LED_GREEN = "#54f574", LED_AMBER = "#ffba22", LED_RED = "#ff4434";
 const JR_LABELS = { arriving: "Approaching", minutesSuffix: "min", delayed: "Delayed", cancelled: "Cancelled" } as const;
 
 interface JrTrackConfig {
@@ -98,7 +98,7 @@ export function buildTokyoAtosMesh(
     for (const dir of [1, -1] as const) drawAtosFace(mesh, cfg, departures, simSecondsOfDay, dir);
     addTwinHangers(mesh, 0.48, hh, 1.55, 0.020, "#687078", true);
     addBirdSpikes(mesh, -hw + 0.05, hw - 0.05, hh, 12);
-    return calibrateBoardMesh(mesh, 2.35, 1.98, 1.08);
+    return calibrateBoardMesh(mesh, 2.35, 1.22, 1.26);
   });
 }
 
@@ -291,6 +291,6 @@ export function tokyoStationScreenInstances(ctx: StationScreenContext): TrafficI
     out.push(toBoardInstance(`station-sign/${s.id}`, s.at, s.heading, mesh));
   }
   const benchMesh = buildTokyoBenchMesh();
-  for (const b of layout.benches) out.push(toBoardInstance(`station-prop/${b.id}`, b.at, b.heading, benchMesh));
+  for (const b of layout.benches) out.push(toBoardInstance(`station-prop/${b.id}`, b.at, b.heading, benchMesh, false));
   return out;
 }
