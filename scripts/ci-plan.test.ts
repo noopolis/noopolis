@@ -178,6 +178,43 @@ test("broad PRs that also touch nightly/extended tests preserve explicit coverag
   assert.match(mixedProdAndSpecial.note, /Opt-in tests \(.*city-jump\.test\.ts\)/);
 });
 
+test("city scenarios run once for affected code, including deletions and both sides of renames", () => {
+  const live = "packages/builder/src/simulation/live/";
+  const arm = "packages/builder/scripts/branch-arm-";
+  const whatIf = "packages/builder/src/simulation/scenarios/whatif-branch.test.ts";
+  const seek = "packages/builder/src/simulation/scenarios/world-link-seek.test.ts";
+  const sales = arm + "sales.test.ts", fork = arm + "fork.test.ts", passing = arm + "passing.test.ts";
+  const branches = [fork, passing, sales, whatIf], all = [...branches, seek];
+  const fastTests = new Set([live + "branch-arms.test.ts", arm + "weather.test.ts"]);
+  const fullTests = new Set([...fastTests, ...all]);
+  const plan = (changes: Parameters<typeof planCi>[0]["changes"], diffReliable = true) =>
+    planCi({ eventName: "pull_request", diffReliable, changes, fastTests, fullTests });
+  const edit = (path: string) => ({ status: "M", path });
+  for (const [path, expected] of [
+    ["website/src/pages/index.astro", []],
+    ["packages/builder/src/worlds/engines/street/view/street-world-view.ts", []],
+    [live + "world-link.ts", [seek]],
+    [live + "branch-passing.ts", [passing]],
+    [live + "branch-plan.ts", branches],
+    [arm + "test-support.ts", [fork, passing, sales]],
+    ["packages/model/src/bundles/payments.ts", [fork, sales]],
+    [live + "browser-engine-payload.json", all],
+  ] as const) {
+    const result = plan([edit(path)]);
+    assert.equal(result.mode, "broad", path);
+    assert.deepEqual(result.files, expected, path);
+    assert.equal(result.config, expected.length ? "vitest.config.ts" : "", path);
+  }
+  assert.deepEqual(plan([edit(sales), edit(arm + "sales.ts")]).files, [fork, sales]);
+  assert.deepEqual(plan([{ status: "D", path: live + "world-link.ts" }]).files, [seek]);
+  assert.deepEqual(plan([{ status: "R100", oldPath: live + "branch-passing.ts", path: live + "world-link.ts" }]).files, [passing, seek]);
+  assert.deepEqual(plan([{ status: "R090", oldPath: "old.test.ts", path: fork }]).files, [fork]);
+  assert.deepEqual(plan([], false).files, all);
+  assert.deepEqual(planCi({ eventName: "workflow_dispatch", diffReliable: false, changes: [], fastTests, fullTests }).files, all);
+  assert.deepEqual(plan([...fastTests].map(edit)).files, [...fastTests].sort());
+  assert.equal(plan([...fastTests].map(edit)).mode, "targeted-fast");
+});
+
 test("planner fixtures mentioning browser and opt-in flags are ordinary Node tests", () => {
   const files = ["scripts/ci-plan.test.ts", "scripts/test-plan.test.ts", "scripts/workflows.test.ts"];
   const tests = new Set(files);
@@ -200,7 +237,7 @@ test("preplan needs only Node and Git, with no dependency install or checkout hi
   const env = { PATH: process.env.PATH, GITHUB_EVENT_NAME: "pull_request" };
   const git = (...args: string[]) => execFileSync("git", args, { cwd, env, encoding: "utf8" }).trim();
   mkdirSync(path.join(cwd, "scripts"));
-  for (const file of ["ci-plan.ts", "ci-plan-core.ts"]) {
+  for (const file of ["ci-plan.ts", "ci-plan-core.ts", "city-scenarios.ts"]) {
     copyFileSync(path.join(repoRoot, "scripts", file), path.join(cwd, "scripts", file));
   }
   git("init", "--quiet");
@@ -222,7 +259,7 @@ test("preplan needs only Node and Git, with no dependency install or checkout hi
   assert.equal(mixed.changedCount, 2);
 });
 
-test("real repo pilot: PR #90 Amsterdam golden files classify as targeted-extended against actual Vitest configs", () => {
+test("changed Amsterdam goldens and city scenarios run explicitly against the full config", () => {
   const fastTests = listVitestFiles("vitest.fast.config.ts");
   const fullTests = listVitestFiles("vitest.config.ts");
   const goldenFiles = [
@@ -245,6 +282,21 @@ test("real repo pilot: PR #90 Amsterdam golden files classify as targeted-extend
   assert.deepEqual(plan.files, goldenFiles);
   assert.equal(plan.needsBuilderBuild, false);
   assert.equal(plan.needsCliBuild, false);
+
+  for (const file of [
+    "packages/builder/scripts/branch-arm-fork.test.ts",
+    "packages/builder/scripts/branch-arm-passing.test.ts",
+    "packages/builder/scripts/branch-arm-sales.test.ts",
+    "packages/builder/src/simulation/scenarios/whatif-branch.test.ts",
+    "packages/builder/src/simulation/scenarios/world-link-seek.test.ts",
+  ]) {
+    const result = planCi({
+      eventName: "pull_request", diffReliable: true, changes: [{ status: "M", path: file }],
+      fastTests, fullTests, readSource: rel => readFileSync(path.join(repoRoot, rel), "utf8"),
+    });
+    assert.equal(result.mode, "targeted-extended", file);
+    assert.deepEqual(result.files, [file]);
+  }
 });
 
 test("real repo blockers: opt-in tests route safely to broad and folder-package requests builder and CLI builds", () => {

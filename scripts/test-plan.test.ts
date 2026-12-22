@@ -113,6 +113,19 @@ test("every smoke check is in the fast tier, functional browser tests stay inclu
 
   // Routine focus selection never selects or defers dedicated performance benchmarks.
   const tests = full.map(file => ({ file, fast: quick.has(file), source: "" }));
+  const live = "packages/builder/src/simulation/live/";
+  for (const file of [
+    live + "branch-arms.test.ts", live + "branch-plan.test.ts", live + "branch-compare.test.ts",
+    "packages/builder/scripts/branch-arm-a-only.test.ts", "packages/builder/scripts/branch-arm-weather.test.ts",
+    "packages/builder/scripts/branch-arm-bulletin.test.ts", "packages/builder/scripts/branch-arm-withhold.test.ts",
+  ]) assert.ok(quick.has(file), file);
+  const link = testPlan([live + "world-link.ts"], tests);
+  assert.deepEqual(link.selected, [live + "live-seek-rules.test.ts"]);
+  assert.deepEqual(link.deferred, ["packages/builder/src/simulation/scenarios/world-link-seek.test.ts"]);
+  const money = testPlan(["packages/builder/scripts/branch-live-money.ts"], tests);
+  assert.deepEqual(money.selected, [live + "branch-sales.test.ts"]);
+  assert.deepEqual(money.deferred, ["packages/builder/scripts/branch-arm-fork.test.ts", "packages/builder/scripts/branch-arm-sales.test.ts"]);
+
   const slow = "packages/builder/src/simulation/scenarios/live-wasm.test.ts";
   const plan = testPlan([slow, "packages/builder/styles/agent-editor.css", "packages/builder/scripts/workload-driver.ts"], tests);
   assert.deepEqual(plan.selected, [

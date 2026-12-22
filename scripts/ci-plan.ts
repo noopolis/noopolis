@@ -212,13 +212,12 @@ function main(): void {
     return;
   }
 
-  const hasDiff = eventName === "pull_request" && diffReliable && changes.length > 0;
   const result = planCi({
     eventName,
     diffReliable,
     changes,
-    fastTests: hasDiff ? listVitestFiles("vitest.fast.config.ts") : new Set<string>(),
-    fullTests: hasDiff ? listVitestFiles("vitest.config.ts") : new Set<string>(),
+    fastTests: listVitestFiles("vitest.fast.config.ts"),
+    fullTests: listVitestFiles("vitest.config.ts"),
     readSource: (rel) => readFileSync(path.join(repoRoot, rel), "utf8"),
   });
 

@@ -1,4 +1,6 @@
 // Pure CI plan classifier (Node-only, zero external dependencies).
+import { affectedScenarios, cityScenarios } from "./city-scenarios.ts";
+
 export type CiPlanMode = "docs-only" | "targeted-fast" | "targeted-extended" | "broad";
 
 export interface GitChange {
@@ -104,7 +106,8 @@ function buildCoverageNote(browserFiles: readonly string[], optInFiles: readonly
 }
 
 export function planCi(input: CiPlanInput): CiPlanResult {
-  const additivePaths = input.eventName === "pull_request" && input.diffReliable
+  const reliablePr = input.eventName === "pull_request" && input.diffReliable;
+  const additivePaths = reliablePr
     ? [...new Set(input.changes.filter((c) => c.status === "A" || c.status === "M").map((c) => c.path))].sort()
     : [];
 
@@ -112,7 +115,10 @@ export function planCi(input: CiPlanInput): CiPlanResult {
   const optInFiles: string[] = [];
   const extraExtendedFiles: string[] = [];
 
-  for (const file of additivePaths) {
+  // Only a reliable diff can rule out a replay. Check removed inputs too.
+  const paths = input.changes.flatMap(c => c.oldPath ? [c.oldPath, c.path] : [c.path]);
+  const scenarios = reliablePr && paths.length ? affectedScenarios(paths) : cityScenarios;
+  for (const file of [...new Set([...additivePaths, ...scenarios])].sort()) {
     if (!isSafeRelativeTestPath(file)) continue;
     const isBrowserPath = isBrowserTestPath(file);
     const inFull = input.fullTests.has(file);
