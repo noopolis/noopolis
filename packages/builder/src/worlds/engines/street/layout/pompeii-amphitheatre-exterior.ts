@@ -201,9 +201,10 @@ function drawStairBridgeLanding(m: CitySolids, f: AmphitheatreFrame, spec: Stair
     flatBand(m, pAt(0, bridgeIn), pAt(len, bridgeIn), pAt(0, 0), pAt(len, 0), ySoffit, MAT.incertumDark!, 0.65);
     // Low side parapets guiding walkers across the bridge into the open terrace bay.
     const paraH = mToU(1.0);
+    const inner = bridgeIn + (bridgeIn > -3 ? 1.2 : 0.4); // a short bridge leaves the terrace free to walk past
     for (const edgeS of [0.04, len - 0.36]) {
-      const a0 = pAt(edgeS, bridgeIn + 0.4), a1 = pAt(edgeS, 0);
-      const b0 = pAt(edgeS + 0.32, bridgeIn + 0.4), b1 = pAt(edgeS + 0.32, 0);
+      const a0 = pAt(edgeS, inner), a1 = pAt(edgeS, 0);
+      const b0 = pAt(edgeS + 0.32, inner), b1 = pAt(edgeS + 0.32, 0);
       quad(m, a0, a1, yTop, yTop + paraH, MAT.incertum!, outLight * 0.9);
       quad(m, b1, b0, yTop, yTop + paraH, MAT.greyTuff!, outLight * 0.84);
       flatBand(m, a0, a1, b0, b1, yTop + paraH, MAT.sarno!, 0.96);

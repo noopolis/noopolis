@@ -1,0 +1,167 @@
+// The ways from the street to every seat of the Amphitheatre, through openings that are drawn: the north and south
+// entrances, a door into the vaulted corridor (crypta), a passage mouth, the walk and an aisle for the two lower ranges;
+// an outside stair, its landing, the terrace, a door under the boxes and an aisle for the highest (Mau 1899 pp. 216 to
+// 218). Nobody is drawn inside the closed corridor. Metres in the building's own frame, points in the world.
+import type { CityMap, MapBuilding } from "./city-map-data.ts";
+import {
+  AMPHITHEATRE_LANDINGS, AMPHITHEATRE_PLAN as P, AMPHITHEATRE_STAIRS, VOMITORIUM_BAYS, amphitheatreFrame, bayAngles, mToU, stairAxes,
+  type AmphitheatreFrame, type CaveaTierSpec,
+} from "./pompeii-amphitheatre-plan.ts";
+import { MOUTH_ROWS, wrapAngle, type AmphitheatreSeat } from "./pompeii-amphitheatre-seats.ts";
+import { hash01, leg, wayOf, type Leg, type Way } from "./pompeii-venue-crowd.ts";
+import type { Point3 } from "./street-path-types.ts";
+
+type UV = readonly [number, number];
+/** Where along the straight entrances the crypta doors stand (metres from the centre), and how wide and high they are. */
+export const CRYPTA_DOOR = { north: -45.2, south: 45.2, halfW: 0.7, crownM: 2.1, wallV: 2.15 } as const;
+/** The steps from the walk up the dividing wall at each aisle of the middle range: outer radius and height, metres. */
+export const WALL_STEPS: readonly (readonly [rIn: number, rOut: number, topM: number])[] = [[5.9, 6.15, 4.135], [6.15, 6.4, 4.39], [6.4, 6.65, 4.645]];
+/** The steps in a door under the boxes, from the terrace up to the box floor: radii, and height over the terrace as a share. */
+export const DOOR_STEPS: readonly (readonly [rIn: number, rOut: number, share: number])[] = [[32.35, 32.65, 1 / 3], [32.03, 32.35, 2 / 3]];
+export const BOX_FLOOR_M = 14.38;
+/** The middle of the walk between the first range and the passage mouths, clear of the steps. */
+const WALK_R = 5.66, TERRACE_R = 33.15;
+/** Beside a landing its parapets reach over the terrace, so people keep to the wall for this far to either side (radians). */
+const BRIDGE_R = 32.74, BRIDGE_HALF = 0.1;
+
+const tierOf = (id: CaveaTierSpec["id"]): CaveaTierSpec => P.tiers.find((t) => t.id === id)!;
+const midOf = (bay: number): number => bayAngles(bay)[1];
+
+/** The points of a row of the bowl's own kind: a ring arc at a height. */
+function arc(f: AmphitheatreFrame, r: number, a0: number, a1: number, y: number): Point3[] {
+  const turn = wrapAngle(a1 - a0), n = Math.max(1, Math.ceil(Math.abs(turn) / 0.03));
+  return Array.from({ length: n + 1 }, (_, i) => { const [x, z] = f.ringAt(r, a0 + (turn * i) / n); return [x, y, z]; });
+}
+const at = (f: AmphitheatreFrame, r: number, theta: number, hM: number): Point3 => { const [x, z] = f.ringAt(r, theta); return [x, f.arenaY + mToU(hM), z]; };
+
+/** Up (or down) an aisle between two rows, foot by foot on its half steps. `from` -1 starts below the first row. */
+function aisle(f: AmphitheatreFrame, tier: CaveaTierSpec, theta: number, from: number, to: number): Point3[] {
+  const up = to >= from, out: Point3[] = [];
+  const rows = up ? Array.from({ length: to - from }, (_, i) => from + 1 + i) : Array.from({ length: from - to + 1 }, (_, i) => from - i);
+  for (const k of rows) {
+    const r0 = tier.rStartM + k * tier.rowDepthM, mid = r0 + tier.rowDepthM / 2, r1 = r0 + tier.rowDepthM, y = tier.yStartM + k * tier.rowRiseM;
+    const half: Point3[] = [at(f, r0 + 0.04, theta, y + tier.rowRiseM / 2), at(f, mid - 0.04, theta, y + tier.rowRiseM / 2)];
+    const whole: Point3[] = [at(f, mid + 0.04, theta, y + tier.rowRiseM), at(f, r1 - 0.04, theta, y + tier.rowRiseM)];
+    if (up) out.push(...half, ...(k === to ? [whole[0]!] : whole));
+    else out.push(...whole.reverse(), ...(k === to ? [] : half.reverse()));
+  }
+  return out;
+}
+/** Down a column of plain rows, each one full step high, from the row above the target to the target. */
+function column(f: AmphitheatreFrame, tier: CaveaTierSpec, theta: number, from: number, to: number): Point3[] {
+  const out: Point3[] = [];
+  for (let k = from; k >= to; k--) {
+    const r0 = tier.rStartM + k * tier.rowDepthM, y = tier.yStartM + (k + 1) * tier.rowRiseM;
+    out.push(at(f, r0 + tier.rowDepthM - 0.06, theta, y), ...(k === to ? [] : [at(f, r0 + 0.06, theta, y)]));
+  }
+  return out;
+}
+/** Along the row from the aisle to the seat. */
+function alongRow(f: AmphitheatreFrame, tier: CaveaTierSpec, row: number, a0: number, s: AmphitheatreSeat): Point3[] {
+  const y = f.arenaY + mToU(tier.yStartM + (row + 1) * tier.rowRiseM), r0 = tier.rStartM + row * tier.rowDepthM, back = r0 + tier.rowDepthM / 2 + 0.06;
+  const [a, , b] = bayAngles(0), clear = Math.sign(wrapAngle(s.theta - a0)) * Math.min(Math.abs(wrapAngle(s.theta - a0)), (b - a) * 0.24);
+  return [...arc(f, back, a0, a0 + clear, y), ...arc(f, s.radialM, a0 + clear, s.theta, y)];
+}
+
+/** Points along a street or tunnel line every two metres, on the ground there, `side` metres off its middle. */
+export function onGround(f: AmphitheatreFrame, line: readonly UV[], side: number): Point3[] {
+  const out: Point3[] = [];
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [u0, v0] = line[i]!, [u1, v1] = line[i + 1]!, len = Math.hypot(u1 - u0, v1 - v0), n = Math.max(1, Math.ceil(len / 2));
+    for (let k = i ? 1 : 0; k <= n; k++) {
+      const u = u0 + ((u1 - u0) * k) / n - ((v1 - v0) / len) * side, v = v0 + ((v1 - v0) * k) / n + ((u1 - u0) / len) * side;
+      const [x, z] = f.at(u, v);
+      out.push([x, f.tunnelFloorY(u, v) + 0.004, z]);
+    }
+  }
+  return out;
+}
+
+export const NORTH_LINE: readonly UV[] = [[-89.41, 2.45], [-74, 0], [-67.5, 0], [CRYPTA_DOOR.north, 0]];
+export const SOUTH_LINE: readonly UV[] = [[50.19, 49.08], [54.5, 39.5], [50.2, 34.6], [47.3, 31.4], [50.2, 18], [48.9, 1.2], [CRYPTA_DOOR.south, 0]];
+
+/** The passage mouth nearest a bay, on the same stretch of the walk (the gates and the west passage cut it in three). */
+function mouthFor(bay: number): number {
+  const [lo, hi] = bay < 15 ? [1, 14] : bay < 30 ? [16, 29] : [31, 59];
+  return [...VOMITORIUM_BAYS].filter((m) => m >= lo && m <= hi).reduce((best, m) => (Math.abs(m - bay) < Math.abs(best - bay) ? m : best));
+}
+/** The southern half of the corridor is cut off from the northern one, so it fills from the south entrance (Mau p.216). */
+export const entranceOf = (mouth: number): "north" | "south" => (mouth > 15 && mouth < 45 ? "north" : "south");
+
+function lowerWay(f: AmphitheatreFrame, s: AmphitheatreSeat): Way {
+  const side = (hash01(s.id + ".side") - 0.5) * 1.6, mouth = mouthFor(s.from), entrance = entranceOf(mouth), doorU = CRYPTA_DOOR[entrance];
+  const west = mouth < 30 ? 1 : -1, outside = onGround(f, entrance === "north" ? NORTH_LINE : SOUTH_LINE, side), last = outside.pop()!;
+  const [dx, dz] = f.at(doorU, west * (CRYPTA_DOOR.wallV - 0.1));
+  const legs: Leg[] = [leg([...outside, last, [dx, last[1], dz]])];
+  const media = tierOf("media"), ima = tierOf("ima"), mouthA = midOf(mouth), walkY = f.arenaY + mToU(3.88);
+  const inner = at(f, 10, mouthA, 3.88);
+  legs.push(leg([[dx, last[1], dz], ...arc(f, 11.5, west > 0 ? (entrance === "north" ? Math.PI - 0.1 : 0.1) : (entrance === "north" ? Math.PI + 0.1 : -0.1), mouthA, walkY), inner], { hidden: true }));
+  const target = s.aisle ?? s.from, pts: Point3[] = [inner, at(f, WALK_R + 0.6, mouthA, 3.88)];
+  if (s.tier === "ima") {
+    const theta = s.aisle === undefined ? s.theta : midOf(target);
+    pts.push(...arc(f, WALK_R, mouthA, theta, walkY));
+    if (s.aisle === undefined) pts.push(...column(f, ima, theta, ima.rows - 1, s.row), at(f, s.radialM, s.theta, ima.yStartM + (s.row + 1) * ima.rowRiseM));
+    else pts.push(...aisle(f, ima, theta, ima.rows - 1, s.row), ...alongRow(f, ima, s.row, theta, s));
+  } else {
+    const theta = midOf(target), via = s.aisle === undefined ? MOUTH_ROWS : s.row;
+    pts.push(...arc(f, WALK_R, mouthA, theta, walkY));
+    pts.push(at(f, WALL_STEPS[0]![0] - 0.03, theta, 3.88));
+    for (const [r0, r1, top] of WALL_STEPS) pts.push(at(f, r0 + 0.03, theta, top), at(f, r1 - 0.03, theta, top));
+    pts.push(at(f, 6.7, theta, 4.9), at(f, 6.96, theta, 4.9), ...aisle(f, media, theta, -1, via));
+    if (s.aisle !== undefined) pts.push(...alongRow(f, media, s.row, theta, s));
+    else {
+      const y = f.arenaY + mToU(media.yStartM + (via + 1) * media.rowRiseM);
+      pts.push(...arc(f, media.rStartM + via * media.rowDepthM + 0.56, theta, s.theta, y), at(f, media.rStartM + via * media.rowDepthM + 0.05, s.theta, media.yStartM + (via + 1) * media.rowRiseM), ...column(f, media, s.theta, via - 1, s.row), at(f, s.radialM, s.theta, media.yStartM + (s.row + 1) * media.rowRiseM));
+    }
+  }
+  legs.push(leg(pts, { walled: true }));
+  return wayOf(legs);
+}
+
+/** Street approaches to each outside stair, ending a step before its foot. */
+export const STAIR_STREETS: Readonly<Record<string, readonly UV[]>> = {
+  "stair-sse-single": [[50.19, 49.08], [57.5, 41.5]],
+  "stair-wnw-south": [[-36.5, 58.69], [-42.6, 50.4]],
+  "stair-wnw-north": [[-80.45, 20.08], [-71, 23.2]],
+  "stair-nne-single": [[-80.48, 2.33], [-75, -21], [-65.6, -31]],
+  "stair-wsw-south": [[33.11, 56.13], [25, 53.2]],
+  "stair-wsw-north": [[-20, 57.5], [-9.5, 53.4]],
+};
+/** Metres from a flight's inner edge that people climb at: the middle between the wall and the parapet. */
+const STAIR_LINE = 0.82, STAIR_TREADS = 20;
+
+const landingAngle = (l: (typeof AMPHITHEATRE_LANDINGS)[number]): number => {
+  const u = (l.aUV[0] + l.bUV[0]) / 2, v = (l.aUV[1] + l.bUV[1]) / 2;
+  return Math.atan2(v / (P.arenaMinorM / 2 + 34), u / (P.arenaMajorM / 2 + 34));
+};
+
+function upperWay(f: AmphitheatreFrame, s: AmphitheatreSeat): Way {
+  const door = midOf(s.from), side = (hash01(s.id + ".side") - 0.5) * 0.5, terraceY = f.extY + mToU(P.lowerWallHeightM);
+  const landing = AMPHITHEATRE_LANDINGS.reduce((best, l) => (Math.abs(wrapAngle(landingAngle(l) - door)) < Math.abs(wrapAngle(landingAngle(best) - door)) ? l : best));
+  const joins = (t: UV): boolean => [landing.aUV, landing.bUV].some((e) => Math.hypot(e[0] - t[0], e[1] - t[1]) < 0.1);
+  const flights = AMPHITHEATRE_STAIRS.filter((st) => joins(st.topUV)), flight = flights[Math.floor(hash01(s.id + ".stair") * flights.length)]!;
+  const { len, tu, tv, nu, nv } = stairAxes(flight.footUV, flight.topUV);
+  const onStair = (d: number, off: number, y: number): Point3 => { const [x, z] = f.at(flight.footUV[0] + tu * d + nu * off, flight.footUV[1] + tv * d + nv * off); return [x, y, z]; };
+  const street = STAIR_STREETS[flight.id]!, foot: UV = [flight.footUV[0] - tu * 0.3 + nu * STAIR_LINE, flight.footUV[1] - tv * 0.3 + nv * STAIR_LINE];
+  const pts = onGround(f, [...street, foot], 0), y0 = f.groundY(flight.footUV[0], flight.footUV[1]) + mToU(0.06);
+  for (let k = 0; k < STAIR_TREADS; k++) {
+    const y = y0 + ((terraceY - y0) * (k + 1)) / STAIR_TREADS;
+    pts.push(onStair((k / STAIR_TREADS) * len + 0.03, STAIR_LINE + side, y), onStair(((k + 1) / STAIR_TREADS) * len - 0.03, STAIR_LINE + side, y));
+  }
+  const ax = stairAxes(landing.aUV, landing.bUV), mid: UV = [(landing.aUV[0] + landing.bUV[0]) / 2, (landing.aUV[1] + landing.bUV[1]) / 2];
+  const [lx, lz] = f.at(mid[0] + ax.nu * STAIR_LINE, mid[1] + ax.nv * STAIR_LINE);
+  const a0 = landingAngle(landing), turn = wrapAngle(door - a0), a1 = a0 + Math.sign(turn) * Math.min(Math.abs(turn), BRIDGE_HALF);
+  pts.push([lx, terraceY, lz], ...arc(f, BRIDGE_R, a0, a1, terraceY));
+  if (Math.abs(turn) > BRIDGE_HALF) pts.push(...arc(f, TERRACE_R + side * 0.7, a1 + Math.sign(turn) * 0.01, door, terraceY));
+  const floorM = BOX_FLOOR_M, terraceM = floorM - ((f.arenaY + mToU(floorM) - terraceY) / mToU(1));
+  for (const [r0, r1, share] of DOOR_STEPS) { const h = terraceM + (floorM - terraceM) * share; pts.push(at(f, r1 - 0.04, door, h), at(f, r0 + 0.04, door, h)); }
+  const summa = tierOf("summa"), inside: Point3[] = [at(f, 31.98, door, floorM), at(f, 29.9, door, floorM)];
+  inside.push(...aisle(f, summa, door, summa.rows - 1, s.row), ...alongRow(f, summa, s.row, door, s));
+  return wayOf([leg([...pts, inside[0]!]), leg(inside, { walled: true })]);
+}
+
+/** The whole way from the street to a seat. */
+export function wayToSeat(map: CityMap, b: MapBuilding, s: AmphitheatreSeat): Way {
+  const f = amphitheatreFrame(map, b);
+  return s.tier === "summa" ? upperWay(f, s) : lowerWay(f, s);
+}

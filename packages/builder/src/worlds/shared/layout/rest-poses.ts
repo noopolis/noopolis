@@ -28,6 +28,8 @@ export interface RestPlace {
   top?: number | undefined;
   // Seated: how far under the seat the floor lies.
   floor?: number | undefined;
+  // Seated on a stone step: how far under the seat the tread for the feet lies.
+  step?: number | undefined;
   mate?: { side: -1 | 1; gap: number } | undefined;
   // How far ahead an open window's sill is, for someone standing at it to lean out over it.
   sill?: number | undefined;
@@ -247,13 +249,15 @@ export function seatSurfaces(r: RestSkeleton, place: RestPlace): SeatSurfaces {
 }
 
 /** A held pose on a plain chair (no arms), or at a table: forearms on the tabletop, eating or working. */
-export function chairPose(key: ChairKey | "eat" | "type", r: RestSkeleton, v: number, over = tableOver): HeldPose {
+export function chairPose(key: ChairKey | "eat" | "type", r: RestSkeleton, v: number, over = tableOver, step?: number): HeldPose {
   const p = base(r), lead: 0 | 1 = v < .5 ? 0 : 1, s = side(lead), k = (v * 5.1) % 1;
   p.root = [-.04, 0, 0];
   p.pelvis = [.06, 0, 0];
   p.chest = [.02, 0, 0];
   p.head = [-.08, 0, 0];
-  p.feet = [foot(r, 0, .02 + .05 * k, 0, -.02), foot(r, 1, .07 - .05 * k, 0, .02)];
+  // On a stone step the feet stand on the tread in front, higher than a floor would be.
+  const lift = step === undefined ? 0 : Math.max(0, r.seat - step);
+  p.feet = [foot(r, 0, .02 + .05 * k, lift, -.02), foot(r, 1, .07 - .05 * k, lift, .02)];
   // The tabletop in the rest frame, `over` the seat.
   const top = seatTop(r) + over;
   if (key === "cross") {
@@ -262,7 +266,7 @@ export function chairPose(key: ChairKey | "eat" | "type", r: RestSkeleton, v: nu
     p.hands = [{ thigh: lead as 0 | 1, u: .85, across: -.03, lift: .02 }, { thigh: lead as 0 | 1, u: .8, across: .03, lift: .03 }];
   } else if (key === "back") {
     p.pelvis = [.22, 0, 0]; p.chest = [.12, 0, 0]; p.head = [-.3, 0, 0]; p.root = [-.06, .014, 0];
-    p.feet = [foot(r, 0, .15, 0, -.03), foot(r, 1, .12, 0, .04)];
+    p.feet = [foot(r, 0, .15, lift, -.03), foot(r, 1, .12, lift, .04)];
   } else if (key === "elbows" || key === "eat" || key === "type") {
     p.pelvis = [-.08, 0, 0]; p.chest = [-.14, 0, 0]; p.head = [-.12, 0, 0]; p.root = [.02, 0, 0];
     const reach = key === "type" ? .34 : .3, tall = over > tableOver;

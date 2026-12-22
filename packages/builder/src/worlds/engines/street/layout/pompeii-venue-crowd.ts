@@ -1,0 +1,138 @@
+// What any Pompeii venue brings to the schedule loop (pompeii-theatre-life.ts): its places, how full each zone gets, the
+// wall that hides them from outside, and the people on their way in, out or performing. Also the small tools the venues
+// share: a stable draw, period dress by role, and a walk along a line of points.
+import { periodCrowdOutfit } from "@noopolis/model";
+import { robotSeatHeight } from "../../../shared/layout/index.ts";
+import type { CityMap, MapBuilding } from "./city-map-data.ts";
+import { CITY_UNIT as M } from "./city-map-format.ts";
+import { PEOPLE_SCALE } from "./city-map-levels.ts";
+import type { VenueData, VenueState } from "./pompeii-venue-schedule.ts";
+import type { NightPose } from "./red-window-figures.ts";
+import type { Point3 } from "./street-path-types.ts";
+
+/** One place a person can stand in any venue: the theatre's rows, an arena's tiers, a bath's benches. */
+export interface CrowdFigure {
+  readonly id: string;
+  readonly zone: string;
+  readonly at: readonly [number, number, number];
+  readonly heading: number;
+  readonly posture: "seated" | "standing";
+  readonly activity: string;
+  /** The figure is present while this is below the zone's filling (0 to 1). */
+  readonly rank: number;
+  /** Seated on stone: how far the tread for the feet lies under the seat, world units. `at` is then the seat itself. */
+  readonly step?: number | undefined;
+}
+
+/** The wall as a cylinder: centre x, z, radius, top; an oval one adds its long axis and how much longer it is. */
+export type VenueShellOf = readonly [x: number, z: number, radius: number, top: number, ux?: number, uz?: number, stretch?: number];
+
+/** A new venue registers one of these next to its row in the venue table; the loop reads nothing else. */
+export interface VenueCrowd {
+  figures(map: CityMap, b: MapBuilding): readonly CrowdFigure[];
+  shell(map: CityMap, b: MapBuilding): VenueShellOf;
+  readonly density: Readonly<Record<string, number>>;
+  /** The zone of performers, present only while the venue's actors are; it is never hidden by the shell. */
+  readonly actorZone: string;
+  /** People on the move at this minute: arriving, leaving, performing. */
+  moving?(map: CityMap, b: MapBuilding, minute: number, state: VenueState, data: VenueData, emit: (person: MovingPerson) => void): void;
+}
+
+export interface MovingPerson {
+  readonly id: string;
+  readonly at: Point3;
+  readonly heading: number;
+  /** Distance walked so far, world units; undefined for someone standing. */
+  readonly stride?: number | undefined;
+  readonly activity?: string | undefined;
+  readonly alpha?: number | undefined;
+  /** Behind the venue's outer wall, so an eye outside does not see them. */
+  readonly walled?: boolean | undefined;
+}
+
+/** A stable draw from 0 to 1 for a text. */
+export function hash01(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  return ((h ^ (h >>> 12)) >>> 0) / 4294967296;
+}
+
+type Outfit = ReturnType<typeof periodCrowdOutfit>;
+/** An id that wears one of these outfits: the crowd is dressed by its id, so the role picks the id. */
+export function dressedId(base: string, wears: readonly Outfit[]): string {
+  for (let k = 0; k < 4000; k++) {
+    const id = `${base}~${k}`;
+    if (wears.includes(periodCrowdOutfit(id))) return id;
+  }
+  return base;
+}
+
+/** The scenery pose of a seated or standing figure at the people's true size. A stone seat holds the body by its hips. */
+export function figurePose(f: CrowdFigure): NightPose {
+  const [x, y, z] = f.at, seated = f.step !== undefined;
+  return {
+    id: f.id, at: [x, seated ? y - robotSeatHeight * PEOPLE_SCALE : y, z], heading: f.heading, mode: "walk", posture: f.posture, moving: false,
+    offstage: false, activity: f.activity, stride: 0, scale: PEOPLE_SCALE, ...(seated && { rest: { kind: "chair", step: f.step }, placed: true }),
+  };
+}
+
+export const movingPose = (p: MovingPerson): NightPose => ({
+  id: p.id, at: [...p.at], heading: p.heading, mode: "walk", posture: "standing", moving: p.stride !== undefined, offstage: false,
+  activity: p.activity ?? (p.stride === undefined ? "listening" : "walking"), stride: p.stride ?? 0, scale: PEOPLE_SCALE, placed: true,
+  ...(p.alpha !== undefined && p.alpha < 1 && { alpha: Math.max(0, p.alpha) }),
+});
+
+/** Metres walked in a minute: an easy walk in a crowd. */
+export const WALK_PACE_M = 66;
+
+/** A stretch of a way: its points with the distance to each (world units), and how it is seen. */
+export interface Leg {
+  readonly points: readonly Point3[];
+  readonly far: readonly number[];
+  /** Out of sight in a closed corridor: nobody is drawn. */
+  readonly hidden?: boolean | undefined;
+  readonly walled?: boolean | undefined;
+}
+export interface Way { readonly legs: readonly Leg[]; readonly length: number; readonly fade: number }
+
+export function leg(points: readonly Point3[], seen: { hidden?: boolean; walled?: boolean } = {}): Leg {
+  const far = [0];
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]!, b = points[i]!;
+    far.push(far[i - 1]! + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]));
+  }
+  return { points, far, ...seen };
+}
+/** `fadeM`: metres over which someone steps into view at the outer end of the way. */
+export const wayOf = (legs: readonly Leg[], fadeM = 4): Way => ({ legs, length: legs.reduce((n, l) => n + (l.far.at(-1) ?? 0), 0), fade: fadeM / M });
+export const wayMinutes = (way: Way, paceM = WALK_PACE_M): number => (way.length * M) / paceM;
+
+/** Where someone is `d` world units along a way, or undefined where nobody sees them. `back` walks it the other way. */
+export function alongWay(way: Way, d: number, back = false): Omit<MovingPerson, "id"> | undefined {
+  if (d < 0 || d > way.length) return undefined;
+  const target = back ? way.length - d : d;
+  let start = 0;
+  for (const l of way.legs) {
+    const len = l.far.at(-1) ?? 0;
+    if (target > start + len) { start += len; continue; }
+    if (l.hidden) return undefined;
+    const local = target - start;
+    let i = 1;
+    while (i < l.far.length - 1 && l.far[i]! < local) i++;
+    const a = l.points[i - 1]!, b = l.points[i]!, span = l.far[i]! - l.far[i - 1]!, t = span > 0 ? (local - l.far[i - 1]!) / span : 0;
+    // Face where the way goes over the next half metre, so a stair's upright does not turn the body.
+    const ahead = pointAt(l, Math.min(len, local + 0.25)), behind = pointAt(l, Math.max(0, local - 0.05));
+    const turn = Math.atan2(ahead[2] - behind[2], ahead[0] - behind[0]) + (back ? Math.PI : 0);
+    return { at: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], heading: turn, stride: d,
+      alpha: Math.min(1, target / way.fade), walled: l.walled };
+  }
+  return undefined;
+}
+
+function pointAt(l: Leg, d: number): Point3 {
+  let i = 1;
+  while (i < l.far.length - 1 && l.far[i]! < d) i++;
+  const a = l.points[i - 1]!, b = l.points[i]!, span = l.far[i]! - l.far[i - 1]!, t = span > 0 ? (d - l.far[i - 1]!) / span : 0;
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
