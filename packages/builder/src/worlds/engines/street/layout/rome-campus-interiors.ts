@@ -228,7 +228,7 @@ export function pantheonFixtures(frame: PlaceFrame): FloorFixtures[] {
     const bx = rotX + Math.cos(ang) * (outerR - m2u(0.7)), bz = rotZ + Math.sin(ang) * (outerR - m2u(0.7));
     m.box(bx, FLOOR, bz, m2u(1.4), backH, m2u(8.2), stucco, ang);
     const fx = rotX + Math.cos(ang) * (innerR + m2u(2.0)), fz = rotZ + Math.sin(ang) * (innerR + m2u(2.0));
-    m.box(fx, FLOOR, fz, m2u(4.4), m2u(0.18), m2u(7.6), g.k === 4 ? porphyry : giallo, ang);
+    m.box(fx, FLOOR, fz, m2u(4.4), m2u(0.08), m2u(7.6), g.k === 4 ? porphyry : giallo, ang);
     // Pair of tall Corinthian screen columns in antis at the mouth of each niche!
     for (const side of [-1, 1] as const) {
       const cx = rotX + Math.cos(ang) * (innerR + m2u(0.25)) - Math.sin(ang) * side * m2u(2.35);
@@ -240,12 +240,12 @@ export function pantheonFixtures(frame: PlaceFrame): FloorFixtures[] {
     const sx = rotX + Math.cos(ang) * (innerR + m2u(2.4)), sz = rotZ + Math.sin(ang) * (innerR + m2u(2.4));
     if (g.pose === "enthroned") {
       enthronedStatue(m, {
-        at: [sx, sz], y: FLOOR + m2u(0.18), yaw: faceIn, heightM: 4.6,
+        at: [sx, sz], y: FLOOR + m2u(0.08), yaw: faceIn, heightM: 4.6,
         body: marble, drapery: gilt, throne: porphyry, accent: gilt, pedestalH: 1.2, pedestalStone: marble,
       });
     } else {
       standingStatue(m, {
-        at: [sx, sz], y: FLOOR + m2u(0.18), yaw: faceIn, heightM: 3.4,
+        at: [sx, sz], y: FLOOR + m2u(0.08), yaw: faceIn, heightM: 3.4,
         pose: g.pose, attribute: g.attr, headgear: g.head, body: marble, accent: gilt, pedestalH: 1.0, pedestalStone: giallo,
       });
     }
