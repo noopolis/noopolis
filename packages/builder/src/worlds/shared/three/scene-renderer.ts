@@ -272,6 +272,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       visibility.begin(frame, disableOcclusion || isPixel);
       instances.active = visibility.active;
       materials.setAncientMaterial(frame.backdrop?.ancientMaterial ?? 0);
+      materials.groundPatch = frame.backdrop?.groundPatch;
       materials.setAmsterdamSurface(!!frame.backdrop?.amsterdamSurface, frame.lighting.day);
       if (frame.backdrop) {
         for (const draw of frame.backdrop.shadowTiles ?? []) collect(draw, true);

@@ -77,6 +77,7 @@ export class SceneMaterials {
   private readonly surfaceBlends: RawShaderMaterial[] = [];
   private usedSurfaces = 0;
   private cityDefine: "ANCIENT_ONLY" | "MODERN_ONLY" | null = null;
+  groundPatch: ((source: string) => string) | undefined;
   private readonly rooms = new WeakMap<Float32Array, RoomLight | null>();
   private readonly sky: SkyUniforms;
   private readonly light = {
@@ -159,8 +160,9 @@ export class SceneMaterials {
   // A map's ground: drawn first, the top layer first, each pixel taken by the first surface that reaches it
   // (stencil bit 1), whatever its depth, and writing the depth everything after tests against.
   ground(detailed = false): RawShaderMaterial {
-    return this.cached(detailed ? "ground/detailed" : "ground", () => this.flatGround(detailed, {
+    return this.cached(detailed ? this.groundPatch ? "ground/patched" : "ground/detailed" : "ground", () => this.flatGround(detailed, {
       depthFunc: AlwaysDepth, stencilFunc: NotEqualStencilFunc, stencilRef: 1, stencilFuncMask: 1, stencilZPass: ReplaceStencilOp,
+      ...(detailed && this.groundPatch && { fragmentShader: this.groundPatch(groundDetailedFragmentShader) }),
     }));
   }
 

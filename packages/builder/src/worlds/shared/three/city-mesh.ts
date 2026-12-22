@@ -95,6 +95,8 @@ export interface Backdrop {
   readonly paintings?: PaintingAtlasSpec;
   // True for Amsterdam canal-ring backdrops that use seasonal yard ground and aerial canal reflections.
   readonly amsterdamSurface?: boolean;
+  /** What the detailed ground shader gains for this city, once its code is in. */
+  readonly groundPatch?: () => ((source: string) => string) | undefined;
 }
 // The open floor of a building in the cutaway: its footprint (x, z), the floor's height, optional sub-regions for
 // multi-hall underground cutaways, and optionally a focused agent point.

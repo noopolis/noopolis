@@ -168,6 +168,8 @@ export interface BackdropDraw {
   trees?: TreeFrame | null;
   paintings?: PaintingAtlasSpec;
   amsterdamSurface?: boolean;
+  // Adds a city's own paving to the detailed ground shader.
+  groundPatch?: ((source: string) => string) | undefined;
   // Building indices hidden this frame (opened cutaway and its ghosts), so building-owned instanced props hide too.
   hidden?: ReadonlySet<number>;
 }
