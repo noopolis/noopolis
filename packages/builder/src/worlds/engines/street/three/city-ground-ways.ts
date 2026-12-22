@@ -23,6 +23,7 @@ import { AMSTERDAM_GROUND, CONCRETE_PAVERS, Layer, type GroundPalette, type Look
 import { drawSmoothJunctions, type JunctionArm } from "./city-ground-junctions.ts";
 import { insideRing, type JunctionCores } from "./city-junction-cores.ts";
 import { drawnPoints, isCarriageway } from "../layout/city-way-drawn.ts";
+import { streetIndex } from "../layout/city-street-tiles.ts";
 import { taperedLine, variableRibbonEdges, wayAdjustmentsInSteps, wayAdjustmentsOf, type WayAdjustment } from "./city-ground-tapers.ts";
 
 const carriageLook = (palette: GroundPalette): Partial<Record<MapWay["kind"], Look>> => ({
@@ -236,7 +237,7 @@ const cleaned = (points: readonly Point2[]): Point2[] =>
 function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt: CoverAt, palette: GroundPalette,
   map?: CityMap, adj?: WayAdjustment): void {
   const wayIndex = detail.map.ways.indexOf(way);
-  const profile = wayProfile(way, detail.map.city), look = resolvedWayLook(wayIndex, way.kind, palette, detail.map.street?.waySurfaces), { half, y } = profile;
+  const profile = wayProfile(way, detail.map.city), look = resolvedWayLook(wayIndex, way.kind, palette, streetIndex(detail.map.city)?.waySurfaces), { half, y } = profile;
   const drawn = drawnPoints(detail.map.ways, way), line = way.kind === "pedestrian" ? lineOf(drawn).points : [...drawn];
   if (line.length < 2) return;
   const bridge = !!(way.flags & WAY_BRIDGE);

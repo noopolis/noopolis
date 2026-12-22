@@ -13,5 +13,7 @@ export function isCityFile(name: string): boolean {
   const match = /^cities\/[a-z0-9-]+\/(.+)$/.exec(name);
   if (!match) return false;
   const file = match[1]!;
-  return cityFiles.some((item) => item === file) || /^pages\/[0-9]+-[0-9]+\.json$/.test(file);
+  return cityFiles.some((item) => item === file)
+    || /^pages\/[0-9]+-[0-9]+\.json$/.test(file)
+    || /^street\/[0-9]+_[0-9]+\.json$/.test(file);
 }

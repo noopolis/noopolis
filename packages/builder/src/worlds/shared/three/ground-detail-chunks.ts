@@ -28,11 +28,11 @@ vec3 sampleGroundSurface(
   } else if (code > 17.5 && code < 18.5) {
     layer = 0.0; tile = 1.35; bump = 0.48; albWeight = 0.28;
   } else if (code > 5.5 && code < 6.5) {
-    layer = 0.0; tile = 0.65; bump = 0.56; albWeight = 0.46;
+    layer = 0.0; tile = dutchBrick ? 0.65 : 1.25; bump = dutchBrick ? 0.56 : 0.62; albWeight = dutchBrick ? 0.46 : 0.52;
   } else if ((code > 6.5 && code < 7.5) || (code > 9.5 && code < 10.5) || (code > 13.5 && code < 14.5)) {
-    layer = 4.0; tile = 0.68; bump = 0.44; albWeight = 0.38;
+    layer = 4.0; tile = dutchBrick ? 0.68 : 1.35; bump = dutchBrick ? 0.44 : 0.48; albWeight = dutchBrick ? 0.38 : 0.44;
   } else if (code > 10.5 && code < 12.5) {
-    layer = 1.0; tile = 1.15; bump = 0.40; albWeight = 0.34;
+    layer = 1.0; tile = dutchBrick ? 1.15 : 1.65; bump = dutchBrick ? 0.40 : 0.44; albWeight = dutchBrick ? 0.34 : 0.40;
   } else if (code > 7.5 && code < 9.5) {
     layer = 3.0; tile = 2.40; bump = 0.24; albWeight = 0.26;
   } else if (code > 1.5 && code < 4.5) {

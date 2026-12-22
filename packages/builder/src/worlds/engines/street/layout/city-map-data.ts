@@ -20,7 +20,6 @@ import { TREE_KINDS, type TreeKind } from "./city-tree-species.ts";
 import { fittedRoof } from "./city-map-fitted-roof.ts";
 import { readRoofModel, type CityRoofsFile } from "./city-map-roof-model.ts";
 import { decodeYardsInSteps, type CityYards, type CityYardsFile } from "./city-map-yards.ts";
-import { decodeStreet, type CityStreet, type CityStreetFile } from "./city-map-street.ts";
 import { patchPompeiiAmphitheatreMap } from "./pompeii-amphitheatre-ways.ts";
 import { patchPompeiiHinterlandTrees } from "./pompeii-hinterland.ts";
 
@@ -79,7 +78,6 @@ export interface CityMap {
   terrainPlateaus: readonly TerrainPlateauSpec[];
   horizon?: MapHorizon;
   yards?: CityYards;
-  street?: CityStreet;
 }
 
 // Loads a city's map, then decodes it a few milliseconds a task, so none is a long task and laying out finds it
@@ -107,7 +105,7 @@ async function decodeSliced(id: string): Promise<void> {
 /** Some baked files of a city decoded a few milliseconds a task on a browser's main thread (at once in a worker or Node),
  *  or undefined when `done` says another decoding got there first. */
 export async function decodeCityMapSliced(id: string, files: CityMapFiles, done: () => boolean = () => false): Promise<CityMap | undefined> {
-  return decodeSteps(decodeInSteps(id, files.map, "kept", files.settled, files.roofs, files.yards, undefined, files.street), done);
+  return decodeSteps(decodeInSteps(id, files.map, "kept", files.settled, files.roofs, files.yards), done);
 }
 export const cityMapLoaded = (id: string): boolean => {
   const files = cityMapFiles(id);
@@ -198,7 +196,7 @@ function* readRoofs(roofs: CityRoofsFile, buildings: readonly MapBuilding[]): Ge
 
 /** A city's map decoded at once, settled as `settling` says (scripts/city-map-settle.ts). */
 export function decodeCityMap(id: string, files: CityMapFiles, settling: Settling, onBeforeSettle?: (buildings: readonly MapBuilding[]) => void): CityMap {
-  const steps = decodeInSteps(id, files.map, settling, files.settled, files.roofs, files.yards, onBeforeSettle, files.street);
+  const steps = decodeInSteps(id, files.map, settling, files.settled, files.roofs, files.yards, onBeforeSettle);
   for (;;) {
     const next = steps.next();
     if (next.done) return next.value;
@@ -206,7 +204,7 @@ export function decodeCityMap(id: string, files: CityMapFiles, settling: Settlin
 }
 
 // The map decoded in steps a few hundred shapes long.
-function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, kept: SettledMap, roofs?: CityRoofsFile, yards?: CityYardsFile, onBeforeSettle?: (buildings: readonly MapBuilding[]) => void, streetFile?: CityStreetFile): Generator<void, CityMap, void> {
+function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, kept: SettledMap, roofs?: CityRoofsFile, yards?: CityYardsFile, onBeforeSettle?: (buildings: readonly MapBuilding[]) => void): Generator<void, CityMap, void> {
   const file = id === "pompeii" ? patchPompeiiAmphitheatreMap(rawFile) : rawFile;
   const name = (index: number | undefined): string | undefined => index === undefined || index < 0 ? undefined : file.names[index];
   const metres = (decimetres: number): number => decimetres / 10 / CITY_UNIT;
@@ -384,7 +382,6 @@ function* decodeInSteps(id: string, rawFile: CityMapFile, settling: Settling, ke
     terrainPlateaus: { value: terrain.plateaus, enumerable: false },
     ...(horizon && { horizon: { value: horizon, enumerable: false } }),
     ...(decodedYards && { yards: { value: decodedYards, enumerable: false } }),
-    ...(streetFile && { street: { value: decodeStreet(streetFile), enumerable: false } }),
     ...(file.districts?.length && { districts: { value: file.districts, enumerable: false } }),
     ...(file.treeSpecies && treeColumns(file.treeSpecies)),
   });

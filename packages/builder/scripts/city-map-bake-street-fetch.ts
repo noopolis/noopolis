@@ -271,3 +271,84 @@ export class SpatialGrid {
     return false;
   }
 }
+
+export function extractRings(feat: GeoFeature): number[][][] {
+  const g = feat.geometry;
+  if (!g) return [];
+  if (g.type === "Polygon") return [(g.coordinates as number[][][])[0] ?? []];
+  if (g.type === "MultiPolygon") return (g.coordinates as number[][][][]).map((p) => p[0] ?? []);
+  return [];
+}
+
+export function samplePolyline(points: readonly (readonly [number, number])[], step: number, grid: SpatialGrid): void {
+  for (let i = 0; i + 1 < points.length; i++) {
+    const a = points[i]!, b = points[i + 1]!;
+    const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+    for (let s = 0; s <= steps; s++) { const t = s / steps; grid.add(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 0); }
+  }
+}
+
+export function createBuildingIndex<T extends { index: number; hidden?: boolean; use?: string; box: readonly [number, number, number, number] }>(
+  buildings: readonly T[],
+  cell = 16,
+): (x: number, z: number) => T[] {
+  const buckets = new Map<string, T[]>();
+  for (const b of buildings) {
+    if (b.hidden || b.use === "houseboat") continue;
+    const [l, r, n, f] = b.box;
+    for (let ix = Math.floor(l / cell); ix <= Math.floor(r / cell); ix++)
+      for (let iz = Math.floor(n / cell); iz <= Math.floor(f / cell); iz++) {
+        const k = `${ix}_${iz}`; let list = buckets.get(k);
+        if (!list) buckets.set(k, (list = []));
+        list.push(b);
+      }
+  }
+  return (x: number, z: number): T[] => {
+    const seen = new Set<number>(), out: T[] = [];
+    const ix = Math.floor(x / cell), iz = Math.floor(z / cell);
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+      for (const b of buckets.get(`${ix + dx}_${iz + dz}`) ?? []) if (!seen.has(b.index)) { seen.add(b.index); out.push(b); }
+    }
+    return out;
+  };
+}
+
+export function createObstacleIndex(points: readonly [number, number, number][], cell = 8): (x: number, z: number) => [number, number, number][] {
+  const buckets = new Map<string, [number, number, number][]>();
+  for (const pt of points) {
+    const k = `${Math.floor(pt[0] / cell)}_${Math.floor(pt[1] / cell)}`;
+    let list = buckets.get(k);
+    if (!list) buckets.set(k, (list = []));
+    list.push(pt);
+  }
+  return (x: number, z: number): [number, number, number][] => {
+    const out: [number, number, number][] = [];
+    const ix = Math.floor(x / cell), iz = Math.floor(z / cell);
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+      const list = buckets.get(`${ix + dx}_${iz + dz}`);
+      if (list) for (const pt of list) out.push(pt);
+    }
+    return out;
+  };
+}
+
+export function createCarBoxIndex(cell = 6) {
+  const buckets = new Map<string, [number, number, number, number, number][]>();
+  return {
+    add(x: number, z: number, yaw: number, l: number, w: number): void {
+      const k = `${Math.floor(x / cell)}_${Math.floor(z / cell)}`;
+      let list = buckets.get(k);
+      if (!list) buckets.set(k, (list = []));
+      list.push([x, z, yaw, l, w]);
+    },
+    near(x: number, z: number): [number, number, number, number, number][] {
+      const out: [number, number, number, number, number][] = [];
+      const ix = Math.floor(x / cell), iz = Math.floor(z / cell);
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+        const list = buckets.get(`${ix + dx}_${iz + dz}`);
+        if (list) for (const c of list) out.push(c);
+      }
+      return out;
+    },
+  };
+}

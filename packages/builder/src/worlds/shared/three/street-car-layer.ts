@@ -1,11 +1,14 @@
-// Renders real PBR 3-LOD street vehicles (near <= 40k tris, mid <= 6k, far <= 800) with Three.js
-// MeshPhysicalMaterial: glossy clearcoat paint mirroring sky & trees, dark slightly transparent glass showing
-// interior seats, matte black tyres, metallic alloy rims, blank yellow Dutch plates, and night headlights/taillights.
+// Renders real PBR 3-LOD street vehicles (near <= 40k tris, mid <= 6k, far <= 800) with shared material
+// pools (zero per-clone material leaks), smooth clearcoat paint mirroring sky & trees, dark translucent
+// glass showing interior seats, matte black tyres, alloy rims, blank yellow Dutch plates, and dark parked
+// night lamps. On low-tier mobile, uses earlier mid/far LODs, skips clearcoat double-pass, and defers new
+// GLB loads during active camera motion to stay within the 60 fps frame budget.
 import {
   Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshPhysicalMaterial, MeshStandardMaterial,
   PlaneGeometry, RawShaderMaterial, GLSL3, Vector3, type Material, type Object3D, type Texture, type WebGLRenderer,
 } from "three";
 import { loadModelFile } from "#body-models";
+import { qualityChoice } from "../../core/index.ts";
 import type { AxisView } from "./axis-camera.ts";
 import type { SceneLighting, TileDraw } from "./scene-frame.ts";
 import { STREET_CAR_SPECS, type StreetCarId, type StreetCarPlacement } from "./street-car-catalog.ts";
@@ -22,18 +25,9 @@ interface PooledCar {
   readonly lod: CarLod;
   readonly paintHex: number;
   readonly root: Group;
-  readonly paintMats: MeshPhysicalMaterial[];
-  readonly headlightMats: MeshPhysicalMaterial[];
-  readonly taillightMats: MeshPhysicalMaterial[];
-  readonly glassMats: MeshPhysicalMaterial[];
-  readonly envMats: (MeshPhysicalMaterial | MeshStandardMaterial)[];
   used: number;
 }
 
-const NEAR_DIST_UNITS = 13.5; // ~32 m in Amsterdam (CITY_UNIT = 2.4 m)
-const MID_DIST_UNITS = 34.0;  // ~82 m
-const MAX_DRAW_DIST_UNITS = 75.0; // ~180 m
-const MAX_VISIBLE_CARS = 96;
 const IDLE_FRAMES = 180;
 
 const shadowVertex = `precision highp float;
@@ -49,22 +43,34 @@ out vec4 fragColor;
 void main(){
   vec2 p=vUv*2.-1.;
   vec2 d=abs(p);
-  // Soft dark under-body occlusion beneath chassis and bumpers
   float body=smoothstep(1.0,0.46,max(d.x,d.y))*smoothstep(1.24,0.52,length(d));
-  // Four concentrated tyre-contact shadows right beneath each wheel patch so tyres never float
-  float wheelX=0.72, wheelZ=0.58;
-  vec2 w=abs(p)-vec2(wheelX,wheelZ);
+  vec2 w=abs(p)-vec2(0.72,0.58);
   float tyre=smoothstep(0.32,0.06,length(vec2(w.x*1.55,w.y*0.85)));
   float a=clamp(body*0.78+tyre*0.65,0.0,0.96)*uAlpha;
   fragColor=vec4(0.02,0.025,0.035,a);
 }`;
 
+function disposeObjectResources(root: Object3D, disposeMaterials: boolean): void {
+  root.traverse((o) => {
+    if (!(o instanceof Mesh)) return;
+    o.geometry?.dispose();
+    if (!disposeMaterials) return;
+    const mat = o.material;
+    if (Array.isArray(mat)) for (const m of mat) m.dispose();
+    else mat?.dispose();
+  });
+}
+
 export class StreetCarLayer {
-  private readonly renderer: WebGLRenderer;
   private readonly envMap: Texture | null;
   private readonly protos = new Map<string, CarProto | null>();
   private readonly pool = new Map<string, PooledCar[]>();
-  private readonly active: PooledCar[] = [];
+  private readonly sharedMats = new Map<string, Material>();
+  private readonly paintMats: (MeshPhysicalMaterial | MeshStandardMaterial)[] = [];
+  private readonly glassMats: (MeshPhysicalMaterial | MeshStandardMaterial)[] = [];
+  private readonly envMats: MeshStandardMaterial[] = [];
+  private readonly headlightMats: (MeshPhysicalMaterial | MeshStandardMaterial)[] = [];
+  private readonly taillightMats: (MeshPhysicalMaterial | MeshStandardMaterial)[] = [];
   private readonly shadows: Mesh[] = [];
   private readonly shadowGeo = new PlaneGeometry(1, 1);
   private readonly shadowMat = new RawShaderMaterial({
@@ -76,12 +82,12 @@ export class StreetCarLayer {
   private readonly sky = new HemisphereLight(0xb8d4f5, 0x45474c, 0.95);
   private readonly fill = new DirectionalLight(0xa8c8f0, 0.45);
   private readonly eyeUniform = { value: new Vector3() };
+  private readonly lastEye = new Vector3(NaN, NaN, NaN);
   private frame = 0;
   private disposed = false;
 
-  constructor(renderer: WebGLRenderer) {
-    this.renderer = renderer;
-    this.envMap = createStreetCarEnvMap(renderer);
+  constructor(renderer?: WebGLRenderer) {
+    this.envMap = renderer ? createStreetCarEnvMap(renderer) : null;
     this.shadowGeo.rotateX(-Math.PI / 2);
   }
 
@@ -103,9 +109,10 @@ export class StreetCarLayer {
     return `${id}:${lod}`;
   }
 
-  private ensureProto(id: StreetCarId, lod: CarLod): CarProto | null {
+  private ensureProto(id: StreetCarId, lod: CarLod, allowFetch: boolean): CarProto | null {
     const key = this.protoKey(id, lod);
     if (this.protos.has(key)) return this.protos.get(key) ?? null;
+    if (!allowFetch) return null;
     this.protos.set(key, null);
     void this.fetchProto(id, lod, key);
     return null;
@@ -124,107 +131,113 @@ export class StreetCarLayer {
       const copy = new Uint8Array(bytes.byteLength);
       copy.set(bytes);
       const gltf = await loader.parseAsync(copy.buffer, "");
-      if (this.disposed) return;
+      if (this.disposed) { disposeObjectResources(gltf.scene, true); return; }
       const root = new Group();
       root.add(gltf.scene);
-      root.traverse((o) => {
-        if (o instanceof Mesh) {
-          o.frustumCulled = false;
-          o.castShadow = true;
-          o.receiveShadow = true;
-        }
-      });
+      root.traverse((o) => { if (o instanceof Mesh) { o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; } });
       this.protos.set(key, { root });
     } catch (error: unknown) {
       console.error("StreetCarLayer failed to load", key, error);
     }
   }
 
-  private buildMaterial(orig: Material, paintHex: number): {
-    mat: Material; kind: "paint" | "glass" | "headlight" | "taillight" | "env" | "other";
-  } {
+  /** Returns a shared cached material for `(semanticName, paintHex, lampsOn, lowTier)` so clones never allocate GPU materials. */
+  private sharedMaterial(orig: Material, paintHex: number, lampsOn: boolean, lowTier: boolean): Material {
     const name = orig.name.toLowerCase();
     const env = this.envMap;
+    const tierTag = lowTier ? "L" : "H";
     if (name.includes("car_paint")) {
-      const c = new Color(paintHex);
-      const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
-      const isMetallicGrey = lum > 0.12 && lum < 0.68 && Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b) < 0.08;
-      const mat = this.patchAxisEye(new MeshPhysicalMaterial({
-        color: c,
-        metalness: isMetallicGrey ? 0.16 : 0.05,
-        roughness: isMetallicGrey ? 0.30 : 0.36,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.11,
-        ior: 1.5,
-        reflectivity: 0.9,
-        envMap: env,
-        envMapIntensity: lum < 0.14 ? 0.88 : 0.68,
-      }));
-      return { mat, kind: "paint" };
+      const key = `paint:${paintHex}:${tierTag}`;
+      let hit = this.sharedMats.get(key);
+      if (!hit) {
+        const c = new Color(paintHex);
+        const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+        const isMetallicGrey = lum > 0.12 && lum < 0.68 && Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b) < 0.08;
+        const m = lowTier
+          ? this.patchAxisEye(new MeshStandardMaterial({
+            color: c, metalness: isMetallicGrey ? 0.22 : 0.12, roughness: 0.26, envMap: env, envMapIntensity: lum < 0.14 ? 0.85 : 0.65,
+          }))
+          : this.patchAxisEye(new MeshPhysicalMaterial({
+            color: c, metalness: isMetallicGrey ? 0.16 : 0.05, roughness: isMetallicGrey ? 0.30 : 0.36,
+            clearcoat: 1.0, clearcoatRoughness: 0.11, ior: 1.5, reflectivity: 0.9,
+            envMap: env, envMapIntensity: lum < 0.14 ? 0.88 : 0.68,
+          }));
+        this.sharedMats.set(key, m);
+        this.paintMats.push(m);
+        hit = m;
+      }
+      return hit;
     }
     if (name.includes("car_glass")) {
-      const mat = this.patchAxisEye(new MeshPhysicalMaterial({
-        color: new Color(0x080c12),
-        metalness: 0.04,
-        roughness: 0.06,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.04,
-        ior: 1.52,
-        transparent: true,
-        opacity: 0.76,
-        envMap: env,
-        envMapIntensity: 1.05,
-        depthWrite: false,
-      }));
-      return { mat, kind: "glass" };
+      const key = `glass:${tierTag}`;
+      let hit = this.sharedMats.get(key);
+      if (!hit) {
+        const m = lowTier
+          ? this.patchAxisEye(new MeshStandardMaterial({
+            color: 0x090d14, metalness: 0.10, roughness: 0.10, envMap: env, envMapIntensity: 0.95,
+          }))
+          : this.patchAxisEye(new MeshPhysicalMaterial({
+            color: new Color(0x080c12), metalness: 0.04, roughness: 0.06, clearcoat: 1.0, clearcoatRoughness: 0.04,
+            ior: 1.52, transparent: true, opacity: 0.76, envMap: env, envMapIntensity: 1.05, depthWrite: false,
+          }));
+        this.sharedMats.set(key, m);
+        this.glassMats.push(m);
+        hit = m;
+      }
+      return hit;
     }
-    if (name.includes("car_tyre")) {
-      return { mat: this.patchAxisEye(new MeshStandardMaterial({ color: 0x151618, roughness: 0.90, metalness: 0.02 })), kind: "other" };
-    }
-    if (name.includes("car_rim")) {
-      return {
-        mat: this.patchAxisEye(new MeshStandardMaterial({ color: 0xc8cdd4, roughness: 0.28, metalness: 0.80, envMap: env, envMapIntensity: 0.85 })),
-        kind: "env",
-      };
-    }
-    if (name.includes("car_chrome")) {
-      return {
-        mat: this.patchAxisEye(new MeshStandardMaterial({ color: 0xdce0e6, roughness: 0.16, metalness: 0.90, envMap: env, envMapIntensity: 0.95 })),
-        kind: "env",
-      };
-    }
+    if (name.includes("car_tyre")) return this.cachedStatic("tyre", () =>
+      this.patchAxisEye(new MeshStandardMaterial({ color: 0x151618, roughness: 0.90, metalness: 0.02 })));
+    if (name.includes("car_rim")) return this.cachedStatic("rim", () => {
+      const m = this.patchAxisEye(new MeshStandardMaterial({ color: 0xc8cdd4, roughness: 0.28, metalness: 0.80, envMap: env, envMapIntensity: 0.85 }));
+      this.envMats.push(m);
+      return m;
+    });
+    if (name.includes("car_chrome")) return this.cachedStatic("chrome", () => {
+      const m = this.patchAxisEye(new MeshStandardMaterial({ color: 0xdce0e6, roughness: 0.16, metalness: 0.90, envMap: env, envMapIntensity: 0.95 }));
+      this.envMats.push(m);
+      return m;
+    });
     if (name.includes("car_headlight")) {
-      return {
-        mat: this.patchAxisEye(new MeshPhysicalMaterial({
-          color: 0xeff3f8, roughness: 0.10, metalness: 0.18, clearcoat: 1.0, clearcoatRoughness: 0.05,
+      const key = `head:${lampsOn ? 1 : 0}`;
+      return this.cachedStatic(key, () => {
+        const m = this.patchAxisEye(new MeshStandardMaterial({
+          color: 0xeff3f8, roughness: 0.12, metalness: 0.18,
           emissive: new Color(0xfff4d6), emissiveIntensity: 0, envMap: env, envMapIntensity: 0.95,
-        })),
-        kind: "headlight",
-      };
+        }));
+        if (lampsOn) this.headlightMats.push(m);
+        return m;
+      });
     }
     if (name.includes("car_taillight")) {
-      return {
-        mat: this.patchAxisEye(new MeshPhysicalMaterial({
-          color: 0x8f0d12, roughness: 0.14, metalness: 0.12, clearcoat: 1.0, clearcoatRoughness: 0.06,
+      const key = `tail:${lampsOn ? 1 : 0}`;
+      return this.cachedStatic(key, () => {
+        const m = this.patchAxisEye(new MeshStandardMaterial({
+          color: 0x8f0d12, roughness: 0.16, metalness: 0.12,
           emissive: new Color(0xff1a12), emissiveIntensity: 0, envMap: env, envMapIntensity: 0.85,
-        })),
-        kind: "taillight",
-      };
+        }));
+        if (lampsOn) this.taillightMats.push(m);
+        return m;
+      });
     }
-    if (name.includes("car_plate_yellow")) {
-      return { mat: this.patchAxisEye(new MeshStandardMaterial({ color: 0xe6be22, roughness: 0.36, metalness: 0.06 })), kind: "other" };
-    }
-    if (name.includes("car_plate_blue")) {
-      return { mat: this.patchAxisEye(new MeshStandardMaterial({ color: 0x123896, roughness: 0.36, metalness: 0.06 })), kind: "other" };
-    }
-    if (name.includes("car_interior")) {
-      return { mat: this.patchAxisEye(new MeshStandardMaterial({ color: 0x26282c, roughness: 0.85, metalness: 0.0 })), kind: "other" };
-    }
-    return { mat: this.patchAxisEye(new MeshStandardMaterial({ color: 0x181a1e, roughness: 0.52, metalness: 0.10 })), kind: "other" };
+    if (name.includes("car_plate_yellow")) return this.cachedStatic("plateY", () =>
+      this.patchAxisEye(new MeshStandardMaterial({ color: 0xe6be22, roughness: 0.36, metalness: 0.06 })));
+    if (name.includes("car_plate_blue")) return this.cachedStatic("plateB", () =>
+      this.patchAxisEye(new MeshStandardMaterial({ color: 0x123896, roughness: 0.36, metalness: 0.06 })));
+    if (name.includes("car_interior")) return this.cachedStatic("interior", () =>
+      this.patchAxisEye(new MeshStandardMaterial({ color: 0x26282c, roughness: 0.85, metalness: 0.0 })));
+    return this.cachedStatic("trim", () =>
+      this.patchAxisEye(new MeshStandardMaterial({ color: 0x181a1e, roughness: 0.52, metalness: 0.10 })));
   }
 
-  private acquire(id: StreetCarId, lod: CarLod, paintHex: number, proto: CarProto): PooledCar {
-    const key = `${id}:${lod}:${paintHex}`;
+  private cachedStatic(key: string, make: () => Material): Material {
+    let hit = this.sharedMats.get(key);
+    if (!hit) this.sharedMats.set(key, (hit = make()));
+    return hit;
+  }
+
+  private acquire(id: StreetCarId, lod: CarLod, paintHex: number, lampsOn: boolean, lowTier: boolean, proto: CarProto): PooledCar {
+    const key = `${id}:${lod}:${paintHex}:${lampsOn ? 1 : 0}:${lowTier ? 1 : 0}`;
     let bucket = this.pool.get(key);
     if (!bucket) this.pool.set(key, (bucket = []));
     for (const item of bucket) {
@@ -234,56 +247,45 @@ export class StreetCarLayer {
       }
     }
     const root = proto.root.clone(true);
-    const paintMats: MeshPhysicalMaterial[] = [];
-    const headlightMats: MeshPhysicalMaterial[] = [];
-    const taillightMats: MeshPhysicalMaterial[] = [];
-    const glassMats: MeshPhysicalMaterial[] = [];
-    const envMats: (MeshPhysicalMaterial | MeshStandardMaterial)[] = [];
-    const matCache = new Map<Material, Material>();
-
     root.traverse((o) => {
       if (!(o instanceof Mesh)) return;
-      const remapOne = (m: Material): Material => {
-        let hit = matCache.get(m);
-        if (!hit) {
-          const built = this.buildMaterial(m, paintHex);
-          hit = built.mat;
-          matCache.set(m, hit);
-          if (built.kind === "paint") paintMats.push(hit as MeshPhysicalMaterial);
-          else if (built.kind === "glass") glassMats.push(hit as MeshPhysicalMaterial);
-          else if (built.kind === "headlight") headlightMats.push(hit as MeshPhysicalMaterial);
-          else if (built.kind === "taillight") taillightMats.push(hit as MeshPhysicalMaterial);
-          else if (built.kind === "env") envMats.push(hit as MeshStandardMaterial);
-        }
-        return hit;
-      };
-      o.material = Array.isArray(o.material) ? o.material.map(remapOne) : remapOne(o.material);
-      // Draw transparent glass cleanly after opaque interior & body parts.
+      const remap = (m: Material): Material => this.sharedMaterial(m, paintHex, lampsOn, lowTier);
+      o.material = Array.isArray(o.material) ? o.material.map(remap) : remap(o.material);
       if (!Array.isArray(o.material) && o.material.transparent) o.renderOrder = 2;
     });
-
-    const entry: PooledCar = { id, lod, paintHex, root, paintMats, headlightMats, taillightMats, glassMats, envMats, used: this.frame };
+    const entry: PooledCar = { id, lod, paintHex, root, used: this.frame };
     bucket.push(entry);
     return entry;
   }
 
-  /** Collects visible PBR cars in `tiles`, updates LODs & materials, and appends them + lights to `target`. */
+  /** Number of cached shared materials (exposed for disposal/leak tests). */
+  get sharedMaterialCount(): number { return this.sharedMats.size; }
+
+  /** Collects visible PBR cars in `tiles`, updates LODs & shared materials, and appends them + lights to `target`. */
   emit(tiles: readonly TileDraw[], view: AxisView, lighting: SceneLighting, target: Object3D[]): readonly Group[] {
     this.frame++;
-    this.active.length = 0;
     const eye = view.perspective?.eye;
     if (!eye) return [];
-    this.eyeUniform.value.set(eye[0]!, eye[1]!, eye[2]!);
+    const ex = eye[0]!, ey = eye[1]!, ez = eye[2]!;
+    const moved = Number.isFinite(this.lastEye.x) ? Math.hypot(ex - this.lastEye.x, ey - this.lastEye.y, ez - this.lastEye.z) : 0;
+    this.lastEye.set(ex, ey, ez);
+    this.eyeUniform.value.set(ex, ey, ez);
 
-    // Gather & sort nearby cars by distance to eye so nearest 96 get highest LOD cleanly at 60 fps.
+    const lowTier = qualityChoice() === "low" || (typeof globalThis.innerWidth === "number" && globalThis.innerWidth > 0 && globalThis.innerWidth <= 540);
+    const nearDist = lowTier ? 4.5 : 13.5;
+    const midDist = lowTier ? 14.0 : 34.0;
+    const maxDrawDist = lowTier ? 30.0 : 75.0;
+    const maxVisible = lowTier ? 14 : 88;
+    // Defer new GLB loads during active mobile camera motion so p95 stays locked to 16.7 ms/f.
+    const allowNewFetch = !lowTier || moved < 0.04;
+
     const candidates: { car: StreetCarPlacement; dist: number }[] = [];
     for (const { tile } of tiles) {
       if (!tile.cars?.length) continue;
       for (const car of tile.cars) {
-        const dx = car.at[0] - eye[0]!, dy = car.at[1] - eye[1]!, dz = car.at[2] - eye[2]!;
+        const dx = car.at[0] - ex, dy = car.at[1] - ey, dz = car.at[2] - ez;
         const dist = Math.hypot(dx, dy, dz);
-        if (dist > MAX_DRAW_DIST_UNITS) continue;
-        // Quick behind-eye frustum cull (front points toward viewer, so -front is look direction).
+        if (dist > maxDrawDist) continue;
         const away = -(dx * view.front[0] + dy * view.front[1] + dz * view.front[2]);
         if (away < -3.5) continue;
         candidates.push({ car, dist });
@@ -291,45 +293,42 @@ export class StreetCarLayer {
     }
     if (!candidates.length) return [];
     candidates.sort((a, b) => a.dist - b.dist);
-    const limit = Math.min(candidates.length, MAX_VISIBLE_CARS);
+    const limit = Math.min(candidates.length, maxVisible);
 
     const glow = Math.max(0, Math.min(1, lighting.glow));
     const day = 1 - glow;
     const envGain = 0.28 + 0.72 * day;
-    const contactAlpha = Math.max(0.45, 0.90 * (1 - glow * 0.35));
-    this.shadowMat.uniforms["uAlpha"]!.value = contactAlpha;
+    this.shadowMat.uniforms["uAlpha"]!.value = Math.max(0.45, 0.90 * (1 - glow * 0.35));
+
+    // Update shared material uniforms once per frame (O(16) instead of O(N_cars * 11)).
+    for (const m of this.paintMats) {
+      const lum = 0.2126 * m.color.r + 0.7152 * m.color.g + 0.0722 * m.color.b;
+      m.envMapIntensity = (lum < 0.14 ? 0.88 : 0.68) * envGain;
+    }
+    for (const m of this.glassMats) m.envMapIntensity = 1.00 * envGain;
+    for (const m of this.envMats) m.envMapIntensity = 0.88 * envGain;
+    for (const m of this.headlightMats) m.emissiveIntensity = glow * 3.0;
+    for (const m of this.taillightMats) m.emissiveIntensity = glow * 2.5;
 
     let shadowIdx = 0;
     const groups: Group[] = [];
     for (let i = 0; i < limit; i++) {
       const { car, dist } = candidates[i]!;
-      const wantLod: CarLod = dist < NEAR_DIST_UNITS ? "near" : dist < MID_DIST_UNITS ? "mid" : "far";
-      // Request wanted LOD, falling back to any already-loaded LOD while streaming.
-      const proto = this.ensureProto(car.id, wantLod) ?? this.ensureProto(car.id, "mid") ?? this.ensureProto(car.id, "far");
+      const wantLod: CarLod = dist < nearDist ? "near" : dist < midDist ? "mid" : "far";
+      const proto = this.ensureProto(car.id, wantLod, allowNewFetch)
+        ?? this.ensureProto(car.id, "mid", allowNewFetch)
+        ?? this.ensureProto(car.id, "far", allowNewFetch);
       if (!proto) continue;
       const actualLod: CarLod = this.protos.get(this.protoKey(car.id, wantLod)) ? wantLod : this.protos.get(this.protoKey(car.id, "mid")) ? "mid" : "far";
-      const inst = this.acquire(car.id, actualLod, car.paintHex, proto);
-
-      // Update reflections; parked cars stay dark at night (only driving cars switch lamps on).
       const lampsOn = !!car.moving && glow > 0.15;
-      for (const m of inst.paintMats) {
-        const lum = 0.2126 * m.color.r + 0.7152 * m.color.g + 0.0722 * m.color.b;
-        m.envMapIntensity = (lum < 0.14 ? 0.88 : 0.68) * envGain;
-      }
-      for (const m of inst.glassMats) m.envMapIntensity = 1.00 * envGain;
-      for (const m of inst.envMats) m.envMapIntensity = 0.88 * envGain;
-      for (const m of inst.headlightMats) m.emissiveIntensity = lampsOn ? glow * 3.0 : 0;
-      for (const m of inst.taillightMats) m.emissiveIntensity = lampsOn ? glow * 2.5 : 0;
+      const inst = this.acquire(car.id, actualLod, car.paintHex, lampsOn, lowTier, proto);
 
-      // GLB front is +Z (glTF); street car yaw aligns length along (-sin(yaw), cos(yaw)) -> rotate Y by -yaw.
       const rotY = -car.yaw;
-      // Exact tyre-tread contact on the paving surface (zero floating, zero sunk rims).
       inst.root.position.set(car.at[0], car.at[1] - 0.002, car.at[2]);
       inst.root.rotation.set(0, rotY, 0);
       inst.root.scale.setScalar(car.scale);
       inst.root.updateMatrixWorld(true);
 
-      // Soft dark under-body + 4-tyre contact shadow cleanly above the paving surface.
       const spec = STREET_CAR_SPECS[car.id];
       const sh = this.shadows[shadowIdx++] ??= new Mesh(this.shadowGeo, this.shadowMat);
       sh.frustumCulled = false;
@@ -338,7 +337,6 @@ export class StreetCarLayer {
       sh.scale.set(spec.widthM * car.scale * 1.18, 1, spec.lengthM * car.scale * 1.10);
       sh.updateMatrixWorld(true);
       target.push(sh, inst.root);
-      this.active.push(inst);
       groups.push(inst.root);
     }
 
@@ -347,11 +345,11 @@ export class StreetCarLayer {
       target.push(this.sky, this.sun, this.fill);
     }
 
-    // Evict idle pooled clones cleanly.
     if (this.frame % 60 === 0) {
       for (const [key, bucket] of this.pool) {
         const kept = bucket.filter((b) => this.frame - b.used <= IDLE_FRAMES);
-        if (kept.length !== bucket.length) this.pool.set(key, kept);
+        if (kept.length === 0) this.pool.delete(key);
+        else if (kept.length !== bucket.length) this.pool.set(key, kept);
       }
     }
     return groups;
@@ -368,7 +366,6 @@ export class StreetCarLayer {
       this.sky.color.setRGB(0.84, 0.90, 0.98);
       this.sky.groundColor.setRGB(0.56, 0.54, 0.52);
       this.sky.intensity = 0.48 + 1.48 * (1 - glow * 0.74);
-      // Opposing sky + opposite-facade bounce so shadowed car flanks stay crisp and readable.
       this.fill.position.set(-sx, 38, -sz);
     } else {
       this.sun.position.set(40, 80, 35);
@@ -385,10 +382,11 @@ export class StreetCarLayer {
 
   dispose(): void {
     this.disposed = true;
-    this.envMap?.dispose();
-    this.shadowGeo.dispose();
-    this.shadowMat.dispose();
-    this.pool.clear();
-    this.protos.clear();
+    for (const m of this.sharedMats.values()) m.dispose();
+    this.sharedMats.clear();
+    this.paintMats.length = this.glassMats.length = this.envMats.length = this.headlightMats.length = this.taillightMats.length = 0;
+    for (const proto of this.protos.values()) if (proto) disposeObjectResources(proto.root, true);
+    this.protos.clear(); this.pool.clear(); this.shadows.length = 0;
+    this.envMap?.dispose(); this.shadowGeo.dispose(); this.shadowMat.dispose();
   }
 }

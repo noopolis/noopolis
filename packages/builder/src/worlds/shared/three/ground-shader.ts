@@ -79,6 +79,7 @@ out vec4 fragColor;
 ${skyFragmentChunk(true)}
 ${lightChunk(true)}
 ${sunFragmentChunk()}
+${streetUniforms}
 ${detailed ? groundDetailChunk : ""}
 float hash(vec2 p){
   uvec2 q=uvec2(ivec2(floor(p))+ivec2(1<<20));
@@ -127,13 +128,12 @@ vec3 basoli(vec2 p,float s){
 }
 // How a pattern of cells this big fades into its average as the pixel grows.
 float sharp(float cell,float pixel){return 1.-smoothstep(.25*cell,.9*cell,pixel);}
-${streetUniforms}
 ${ancientUniforms}
 #ifndef MODERN_ONLY
 ${ancientGroundChunk}
 #endif
 #ifndef ANCIENT_ONLY
-${pavingChunk}
+${pavingChunk(detailed)}
 #endif
 ${waterChunk}
 ${canalChunk}
@@ -232,28 +232,28 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
   }else if(streetFinish&&(code<12.5||abs(code-14.)<.5||abs(code-17.)<.5)){
     c=paving(c,u,p,px,n);
   }else if(code<6.5){
-    float ss=${detailed ? ".055" : ".11"};
+    float ss=${detailed ? "(dutchBrick?.055:.11)" : ".11"};
     vec3 b=bond(u,ss,1.2);
     float tone=hash(b.xy+7.);
     c*=.84+.26*tone*sharp(ss,px)+.06*n;
-    c*=1.-.45*joint(b.z,${detailed ? ".0038" : ".008"},px)*sharp(ss*.82,px);
+    c*=1.-.45*joint(b.z,${detailed ? "(dutchBrick?.0038:.008)" : ".008"},px)*sharp(ss*.82,px);
   }else if(code<7.5){
-    float bw=${detailed ? ".0417" : ".085"};
+    float bw=${detailed ? "(dutchBrick?.0417:.085)" : ".085"};
     vec3 b=herring(vec2(u.x+u.y,u.y-u.x)*.7071,bw);
     float tone=hash(b.xy*1.7+3.);
     c*=.86+.24*tone*sharp(bw,px)+.05*n;
-    c*=1.-.5*joint(b.z,${detailed ? ".0028" : ".007"},px)*sharp(bw*.82,px);
+    c*=1.-.5*joint(b.z,${detailed ? "(dutchBrick?.0028:.007)" : ".007"},px)*sharp(bw*.82,px);
   }else if(code<9.5){
     float repair=smoothstep(.55,.75,noise(p*.6));
     c*=.95+.05*n+.07*(fine-.5)-.05*repair;
     c*=1.+(.12*hash(p*60.)-.06)*sharp(.02,px);
   }else if(code<10.5){
-    float ts=${detailed ? ".125" : ".18"};
+    float ts=${detailed ? "(dutchBrick?.125:.18)" : ".18"};
     vec2 q=u/ts,f=fract(q);
     float tone=hash(floor(q)+19.);
     c*=.91+.12*tone*sharp(ts,px)+.04*n;
     vec2 e=min(f,1.-f)*ts;
-    c*=1.-.4*joint(min(e.x,e.y),${detailed ? ".0032" : ".006"},px)*sharp(ts*.78,px);
+    c*=1.-.4*joint(min(e.x,e.y),${detailed ? "(dutchBrick?.0032:.006)" : ".006"},px)*sharp(ts*.78,px);
   }else if(code<11.5){
     float q=u.x/.42,e=min(fract(q),1.-fract(q))*.42;
     c*=.95+.08*hash(vec2(floor(q),3.))+.04*fine;

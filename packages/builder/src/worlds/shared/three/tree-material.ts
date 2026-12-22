@@ -82,6 +82,7 @@ void main(){
 const fragment = `precision highp float;
 uniform highp sampler2DArray crowns;
 uniform bool baked;
+uniform float detailedBark;
 in vec3 world;
 in vec3 paint;
 in vec2 uv;
@@ -130,7 +131,7 @@ void main(){
 #else
   vec3 raw=cross(dFdx(world)*512.,dFdy(world)*512.);
   vec3 normal=raw/max(length(raw),1.e-9);
-  if(!card && !leaf){
+  if(!card && !leaf && detailedBark>.5){
     // Grey-brown ridged elm bark on 3D street tree trunks (vertical furrows + flaky grain + ridge normal relief).
     float ang=atan(normal.z,normal.x);
     float seed=fract(sin(dot(floor(world.xz*.5),vec2(12.9898,78.233)))*43758.5453)*6.283;
@@ -157,6 +158,7 @@ void main(){
 export class TreeLayer extends TreeDraws {
   private readonly atlas = { value: null as Texture | null };
   private readonly baked = { value: false };
+  private readonly detailedBark = { value: 0 };
   private started = false;
   private disposed = false;
   readonly colour: RawShaderMaterial;
@@ -166,13 +168,17 @@ export class TreeLayer extends TreeDraws {
     super();
     const common = {
       vertexShader: vertex, fragmentShader: fragment, glslVersion: GLSL3, side: DoubleSide, blending: NoBlending,
-      uniforms: { ...scene.uniforms, crowns: this.atlas, baked: this.baked },
+      uniforms: { ...scene.uniforms, crowns: this.atlas, baked: this.baked, detailedBark: this.detailedBark },
     };
     this.colour = new RawShaderMaterial(common);
     this.depth = new RawShaderMaterial({ ...common, uniforms: { ...common.uniforms }, defines: { TREE_DEPTH: 1 }, colorWrite: false,
       polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 });
     anchorLod(this.colour);
     anchorLod(this.depth, scene.uniforms["sunLightMatrix"]?.value);
+  }
+
+  setDetailed(on: boolean): void {
+    this.detailedBark.value = on ? 1 : 0;
   }
 
   emit(renderer: WebGLRenderer, frame: TreeFrame | null | undefined, emit: (g: BufferGeometry, m: Material) => void, casters: ShadowCaster[]): void {

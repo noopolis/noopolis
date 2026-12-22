@@ -2,6 +2,7 @@
 // (street-props/amsterdam-street-{far,mid,near}.glb). Each mesh stores real-world metres (+X forward, +Y up)
 // with baked vertex colours and a night-glow alpha flag (encoded as negative blue for the city shader).
 import { loadModelFile } from "#body-models";
+import { renderLook } from "../../core/index.ts";
 import { readGlbSliced, type GlbMesh, type GlbModels } from "./body-glb.ts";
 
 export type StreetLod = "far" | "mid" | "near";
@@ -29,12 +30,14 @@ function loadPack(lod: StreetLod): Promise<void> {
   return job;
 }
 
-/** Loads far, mid, and near street prop packs in order of distance weight (71 KB -> 142 KB -> 420 KB). */
+/** Loads far, mid, and near street prop packs strictly in Detailed look (0 bytes in Default look). */
 export function preloadAmsterdamStreetAssets(): Promise<void> {
+  if (renderLook() !== "detailed") return Promise.resolve();
   return loadPack("far").then(() => Promise.all([loadPack("mid"), loadPack("near")])).then(() => {});
 }
 
-export const hasAmsterdamStreetAssets = (): boolean => packs.has("far") || packs.has("near");
+export const hasAmsterdamStreetAssets = (): boolean =>
+  renderLook() === "detailed" && (packs.has("far") || packs.has("near"));
 
 /** Unpacks a GlbMesh with baked RGB + material flag (a=0 matte, 0.35 clearcoat, 0.65 glass, 1.0 night glow). */
 function unpackMesh(mesh: GlbMesh, lit: boolean, isLamp: boolean, tint?: readonly [number, number, number]): Float32Array {

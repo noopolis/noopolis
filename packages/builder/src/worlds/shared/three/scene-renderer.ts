@@ -73,7 +73,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const looks = new LookPipeline(renderer), canal = new CanalSurface();
   // People who wear authored characters draw as them once each is in (person-glb-layer.ts).
   const people = new PersonLayer({ load: loadCharacterFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights) });
-  const streetCars = new StreetCarLayer(renderer);
+  let streetCars: StreetCarLayer | null = null, lastCarSurface = false;
   const materials = new SceneMaterials({ ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   const far = new FarField(renderer, materials);
   const dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeLayer(materials.model(true, "solid"));
@@ -240,6 +240,10 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       noteFrame();
       const look = renderLook(), isPixel = look === "pixel", cel = celShadingFor(look), overlay = isPixel || cel ? sharp : list;
       detailedLook = look === "detailed";
+      const isAmsDetail = detailedLook && Boolean(frame.backdrop?.amsterdamSurface);
+      trees.setDetailed(isAmsDetail);
+      if (lastCarSurface && !isAmsDetail && streetCars) { streetCars.dispose(); streetCars = null; }
+      lastCarSurface = isAmsDetail;
       materials.detailWith(looks.texturesFor(look));
       camera.set(frame.view, frame.reach);
       const [fx, fy, fz] = frame.view.front, flat = Math.hypot(fx, fz) || 1;
@@ -312,7 +316,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         if (ghosts.lines?.length && lineAlpha > 0.01) emit(whole(ghosts.lines), materials.ghost(true, lineAlpha), true, lifted);
       }
       surfaceCount = list.length; // Pick through weather and sky.
-      if (detailedLook && frame.backdrop) streetCars.emit(frame.backdrop.tiles, frame.view, frame.lighting, list);
+      if (isAmsDetail && frame.backdrop) { (streetCars ??= new StreetCarLayer(renderer)).emit(frame.backdrop.tiles, frame.view, frame.lighting, list); }
       people.emit(list, frame.lighting);
       if (frame.atmosphere) weather.emit(frame.atmosphere, materials, emit);
       sky.emit(emit);
@@ -329,17 +333,14 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         scene.clear(); scene.add(horizonMesh);
         if (horizon.structures && horizon.structures.length >= 18) {
           horizonPropsMesh.geometry = models.get(horizon.structures).range(0, horizon.structures.length / 6);
-          horizonPropsMesh.material = materials.model(false, "solid");
-          scene.add(horizonPropsMesh);
+          horizonPropsMesh.material = materials.model(false, "solid"); scene.add(horizonPropsMesh);
         }
-        renderer.render(scene, camera); renderer.clearDepth();
-        camera.set(activeView, frame.reach);
+        renderer.render(scene, camera); renderer.clearDepth(); camera.set(activeView, frame.reach);
       } else if (state.snapped) camera.set(state.snapped.view, frame.reach);
       renderList(renderer, camera, scene, list);
       looks.finishScene(state, frame.view, frame.reach, frame.lighting.glow, camera.projectionMatrixInverse, { groundY: frame.backdrop ? 0.30 : 0, indoor: frame.layers.some(l => l.indoor) || (!frame.base && frame.layers.length > 0), clock: frame.water?.clock, sunElevation: frame.lighting.sun?.elevation, captureMode: isCapture });
       if (sharp.length) { camera.set(frame.view, frame.reach); renderList(renderer, camera, scene, sharp); }
-      models.end();
-      bodies.end();
+      models.end(); bodies.end();
     },
     surfaceAt: (view, x, y) => sceneSurfacePoint(renderer, camera, list.slice(0, surfaceCount), view, x, y),
     prepare(width, height, ratio) { surface.resize(width, height, ratio); },
@@ -391,9 +392,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       scene.clear(); models.dispose();
       for (const tile of [...tiles.keys()]) dropTile(tile);
       light.dispose();
-      for (const part of [far, bodies, people, streetCars, dots, weather, sky, sun, moon, looks, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();
-      programs.clear(); pendingUse.length = 0;
-      surface.dispose(scene);
+      for (const part of [far, bodies, people, dots, weather, sky, sun, moon, looks, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();
+      streetCars?.dispose(); streetCars = null;
+      programs.clear(); pendingUse.length = 0; surface.dispose(scene);
     },
   };
 }

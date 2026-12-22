@@ -1,6 +1,6 @@
-// Compact baked street, parked vehicle, bicycle, moored boat and houseboat placements for a city
-// (packages/registry/cities/<city>/street.json). Positions come from open city registers: BAG ligplaatsen
-// (houseboat berths), PDOK BGT parkeervlak/paal/straatmeubilair, canal quay geometry and bridge railings.
+// Compact tiled street, parked vehicle, bicycle, moored boat and houseboat placements for a city
+// (packages/registry/cities/<city>/street.json index + street/<col>_<row>.json per-tile files).
+// Tile coordinates are stored as tile-local integer centimetres (0..11520 cm inside each 48-unit tile).
 import type { Point2 } from "./street-path-types.ts";
 
 export const STREET_ASSET_KINDS = [
@@ -39,24 +39,31 @@ export const STREET_ASSET_KINDS = [
 
 export type StreetAssetKind = (typeof STREET_ASSET_KINDS)[number];
 
-/** Quantised JSON file format written by scripts/city-map-bake-street.ts. */
-export interface CityStreetFile {
-  readonly version: number;
+/** Compact index file written to packages/registry/cities/<city>/street.json (version 2). */
+export interface CityStreetIndexFile {
+  readonly version: 2;
   readonly unit: number;
-  readonly quant: number;
+  readonly tileSize: number;
+  readonly origin: readonly [left: number, near: number];
+  /** Non-empty detail tile keys "<col>_<row>" present under street/<col>_<row>.json. */
+  readonly tiles: readonly string[];
   readonly sources: readonly string[];
-  /** [kindIdx, xQ, zQ, yawMrad, lenCm, widCm, litFlag] */
-  readonly houseboats: readonly (readonly number[])[];
-  /** [kindIdx, xQ, zQ, yawMrad] */
-  readonly boats: readonly (readonly number[])[];
-  /** [kindIdx, xQ, zQ, yawMrad] */
-  readonly cars: readonly (readonly number[])[];
-  /** [kindIdx, xQ, zQ, yawMrad] */
-  readonly bikes: readonly (readonly number[])[];
-  /** [kindIdx, xQ, zQ, yawMrad] */
-  readonly furniture: readonly (readonly number[])[];
-  /** Optional BGT road surface code per map.ways index: a=asphalt, b=fired brick, t=tiles, c=concrete pavers, .=default. */
+  /** Run-length encoded BGT road surface code per map.ways index (a=asphalt, b=brick, t=tiles, c=concrete, .=default). */
   readonly waySurfaces?: string;
+}
+
+/** Per-tile centimetre-quantized file written to packages/registry/cities/<city>/street/<col>_<row>.json. */
+export interface CityStreetTileFile {
+  /** Houseboats: [kindIdx, xCm, zCm, yawMrad, lenCm, widCm, litFlag] */
+  readonly h?: readonly (readonly number[])[];
+  /** Moored boats: [kindIdx, xCm, zCm, yawMrad] */
+  readonly b?: readonly (readonly number[])[];
+  /** Parked cars/vans: [kindIdx, xCm, zCm, yawMrad] */
+  readonly c?: readonly (readonly number[])[];
+  /** Bicycles: [kindIdx, xCm, zCm, yawMrad] */
+  readonly k?: readonly (readonly number[])[];
+  /** Street furniture: [kindIdx, xCm, zCm, yawMrad] */
+  readonly f?: readonly (readonly number[])[];
 }
 
 export interface StreetHouseboat {
@@ -74,12 +81,19 @@ export interface StreetPlacement {
   readonly yaw: number;
 }
 
-export interface CityStreet {
+export interface CityStreetTile {
   readonly houseboats: readonly StreetHouseboat[];
   readonly boats: readonly StreetPlacement[];
   readonly cars: readonly StreetPlacement[];
   readonly bikes: readonly StreetPlacement[];
   readonly furniture: readonly StreetPlacement[];
+}
+
+export interface CityStreetIndex {
+  readonly unit: number;
+  readonly tileSize: number;
+  readonly origin: readonly [number, number];
+  readonly tiles: ReadonlySet<string>;
   readonly waySurfaces?: string;
 }
 
@@ -87,24 +101,81 @@ function kindOf(idx: number): StreetAssetKind {
   return STREET_ASSET_KINDS[idx] ?? "car-saloon-a";
 }
 
-/** Decodes a city's baked street.json into scene-unit placements. */
-export function decodeStreet(file: CityStreetFile): CityStreet {
-  const q = file.quant || 100;
-  const decodeList = (rows: readonly (readonly number[])[]): StreetPlacement[] =>
-    rows.map(([k = 0, x = 0, z = 0, yaw = 0]) => ({ kind: kindOf(k), at: [x / q, z / q], yaw: yaw / 1000 }));
+/** Run-length encodes waySurfaces (e.g. "....aab" -> "4.2ab"). */
+export function encodeWaySurfaces(raw: string): string {
+  let out = "", i = 0;
+  while (i < raw.length) {
+    const ch = raw[i]!;
+    let j = i + 1;
+    while (j < raw.length && raw[j] === ch) j++;
+    const n = j - i;
+    out += n > 2 ? `${n}${ch}` : raw.slice(i, j);
+    i = j;
+  }
+  return out;
+}
+
+/** Decodes run-length encoded waySurfaces back to one character per way. */
+export function decodeWaySurfaces(rle: string): string {
+  let out = "", count = 0;
+  for (let i = 0; i < rle.length; i++) {
+    const code = rle.charCodeAt(i);
+    if (code >= 48 && code <= 57) {
+      count = count * 10 + (code - 48);
+    } else {
+      out += rle[i]!.repeat(count || 1);
+      count = 0;
+    }
+  }
+  return out;
+}
+
+/** Decodes a city's street.json index. */
+export function decodeStreetIndex(file: CityStreetIndexFile): CityStreetIndex {
+  const waySurfaces = file.waySurfaces ? decodeWaySurfaces(file.waySurfaces) : undefined;
   return {
-    houseboats: file.houseboats.map(([k = 0, x = 0, z = 0, yaw = 0, lenCm = 1600, widCm = 420, lit = 0]) => ({
+    unit: file.unit,
+    tileSize: file.tileSize,
+    origin: file.origin,
+    tiles: new Set(file.tiles),
+    ...(waySurfaces && { waySurfaces }),
+  };
+}
+
+/** Decodes a single centimetre-quantized street tile into world scene-unit placements. */
+export function decodeStreetTile(
+  file: CityStreetTileFile,
+  origin: readonly [number, number],
+  tileSize: number,
+  col: number,
+  row: number,
+  unit: number,
+): CityStreetTile {
+  const cmToUnit = 1 / (unit * 100);
+  const x0 = origin[0] + col * tileSize;
+  const z0 = origin[1] + row * tileSize;
+  const decodeList = (rows?: readonly (readonly number[])[]): StreetPlacement[] =>
+    (rows ?? []).map(([k = 0, xCm = 0, zCm = 0, yaw = 0]) => ({
       kind: kindOf(k),
-      at: [x / q, z / q],
+      at: [x0 + xCm * cmToUnit, z0 + zCm * cmToUnit],
+      yaw: yaw / 1000,
+    }));
+  return {
+    houseboats: (file.h ?? []).map(([k = 0, xCm = 0, zCm = 0, yaw = 0, lenCm = 1600, widCm = 420, lit = 0]) => ({
+      kind: kindOf(k),
+      at: [x0 + xCm * cmToUnit, z0 + zCm * cmToUnit],
       yaw: yaw / 1000,
       lengthM: lenCm / 100,
       widthM: widCm / 100,
       lit: lit > 0,
     })),
-    boats: decodeList(file.boats),
-    cars: decodeList(file.cars),
-    bikes: decodeList(file.bikes),
-    furniture: decodeList(file.furniture),
-    ...(file.waySurfaces && { waySurfaces: file.waySurfaces }),
+    boats: decodeList(file.b),
+    cars: decodeList(file.c),
+    bikes: decodeList(file.k),
+    furniture: decodeList(file.f),
   };
 }
+
+export const EMPTY_STREET_TILE: CityStreetTile = {
+  houseboats: [], boats: [], cars: [], bikes: [], furniture: [],
+};

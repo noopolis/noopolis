@@ -28,9 +28,8 @@ import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { boulevardLamp } from "./city-porteno-pavement.ts";
 import { classicalStreetProp } from "./ancient-props.ts";
 import { railSpan, streetProp } from "./street-kit.ts";
-import { emitAmsterdamStreetProp, nearAnyStreetCar } from "./city-street-props.ts";
-import { carBodyClearanceM, resolveStreetCar } from "../../../shared/three/index.ts";
-import { CITY_UNIT } from "../layout/city-map-format.ts";
+import { emitAmsterdamStreetProp, postHitsAmsterdamCar } from "./city-street-props.ts";
+import { streetDataEnabled } from "../layout/city-street-tiles.ts";
 import { caminitoLamp } from "./city-caminito.ts";
 import type { DetailIndex, Line, NearestSegment, TileItems } from "./city-detail-index.ts";
 
@@ -132,30 +131,17 @@ function bikeRack(sink: BackdropSink, [x, z]: Point2, yaw: number, seed: number,
   appendFaces(sink, solids.faces);
 }
 
-function postHitsAmsterdamCar(sink: BackdropSink, index: DetailIndex, x: number, z: number): boolean {
-  if (index.map.city !== "amsterdam") return false;
-  if (nearAnyStreetCar(sink.cars, x, z, 0.85)) return true;
-  const rawCars = index.map.street?.cars;
-  if (!rawCars) return false;
-  for (const c of rawCars) {
-    if (Math.abs(c.at[0] - x) > 3.2 || Math.abs(c.at[1] - z) > 3.2) continue;
-    const { id } = resolveStreetCar(c.kind, c.at[0], c.at[1]);
-    if (carBodyClearanceM(c.at[0], c.at[1], c.yaw, id, x, z, CITY_UNIT) < 0.85) return true;
-  }
-  return false;
-}
-
 function furniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, item: MapFurniture, d: DetailPalette): void {
   const seed = seedAt(item.at[0], item.at[1], 17), city = index.map.city;
   const dy = index.map.hasTerrain ? index.map.groundOffset(item.at[0], item.at[1]) + terrainLayerLift(Layer.sidewalk) : 0;
   switch (item.kind) {
     case "lamp":
       if (cityStreetscape(city)?.paintedStreet && caminitoLamp(sink, index, item.at)) return;
-      if (postHitsAmsterdamCar(sink, index, item.at[0], item.at[1])) return;
+      if (postHitsAmsterdamCar(sink, index.map, item.at[0], item.at[1])) return;
       lantern(sink, item.at, city, d, WALK_Y + dy);
       return;
     case "bollard":
-      if (postHitsAmsterdamCar(sink, index, item.at[0], item.at[1])) return;
+      if (postHitsAmsterdamCar(sink, index.map, item.at[0], item.at[1])) return;
       bollard(sink, item.at[0], item.at[1], city, d, WALK_Y + dy);
       return;
     case "crossing":
@@ -180,7 +166,7 @@ function furniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, i
         }
         bench(sink, at, yaw, city, d, WALK_Y + dy);
       } else if (item.kind === "bin") bin(sink, item.at, yaw, city, d, seed, WALK_Y + dy);
-      else bikeRack(sink, item.at, yaw, seed, d, WALK_Y + dy, city, (index.map.street?.bikes.length ?? 0) > 0);
+      else bikeRack(sink, item.at, yaw, seed, d, WALK_Y + dy, city, streetDataEnabled(city));
     }
   }
 }
@@ -244,12 +230,11 @@ function quay(sink: BackdropSink, index: DetailIndex, n: number, segments: reado
     edgeFace(sink, edge, i, sunken ? GROUND_Y + 0.006 : WATER_Y, topY, quayWall);
     if (berlin && stationQuay(sink, line, i, topY)) continue;
     if (!d.quayBollards) continue;
-    const cars = city === "amsterdam" ? index.map.street?.cars : undefined;
-    const inset = cars ? 0.24 : 0.4;
+    const inset = streetDataEnabled(city) ? 0.24 : 0.4;
     for (const [t] of spots(line.at, i, 1.7)) {
       const [at, along] = wayFrame(line, i, t), x = at[0] + along[1] * water * inset, z = at[1] - along[0] * water * inset;
       if (!nearestWay(index, [x, z], 2.6, true)) continue;
-      if (postHitsAmsterdamCar(sink, index, x, z)) continue;
+      if (postHitsAmsterdamCar(sink, index.map, x, z)) continue;
       bollard(sink, x, z, city, d, topY - 0.004);
     }
   }

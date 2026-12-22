@@ -103,6 +103,21 @@ export function carBodyClearanceM(
 const SAME_TYPE_RADIUS_M = 40;
 const SAME_PAINT_RADIUS_M = 16;
 
+// Direct 1-to-1 mapping from baked StreetAssetKind vehicle slots to shared 10-car fleet IDs.
+// Preserves global cross-tile >= 40 m type spacing computed during city baking.
+export const KIND_TO_CAR_ID: Readonly<Record<string, StreetCarId>> = {
+  "car-hatch-a": "hatch-compact-a",
+  "car-hatch-b": "hatch-compact-b",
+  "car-city-a": "hatch-city",
+  "car-saloon-a": "estate-mid",
+  "car-saloon-b": "estate-compact",
+  "car-suv-a": "suv-compact-a",
+  "car-saloon-d": "suv-compact-b",
+  "car-saloon-c": "saloon-ev",
+  "van-delivery-a": "van-delivery-a",
+  "van-compact-a": "van-compact",
+};
+
 /** Deterministic mapping from baked street vehicle kind & position to a shared European car with >=40 m type spread. */
 export function resolveStreetCar(
   kind: string,
@@ -122,6 +137,17 @@ export function resolveStreetCar(
     if (d < typeLimU) usedIds.add(c.id);
     if (d < paintLimU) usedPaints.add(c.paintHex);
   }
+  const pickPaint = (palette: readonly number[], start: number): number => {
+    for (let i = 0; i < palette.length; i++) {
+      const p = palette[(start + i) % palette.length]!;
+      if (!usedPaints.has(p)) return p;
+    }
+    return palette[start % palette.length]!;
+  };
+  const direct = KIND_TO_CAR_ID[kind];
+  if (direct && !usedIds.has(direct)) {
+    return { id: direct, paintHex: pickPaint(direct.startsWith("van-") ? STREET_VAN_PAINTS : STREET_CAR_PAINTS, hash2) };
+  }
   const pickFrom = (pool: readonly StreetCarId[], start: number): StreetCarId => {
     for (let i = 0; i < pool.length; i++) {
       const cand = pool[(start + i) % pool.length]!;
@@ -133,17 +159,8 @@ export function resolveStreetCar(
     }
     return pool[start % pool.length]!;
   };
-  const pickPaint = (palette: readonly number[], start: number): number => {
-    for (let i = 0; i < palette.length; i++) {
-      const p = palette[(start + i) % palette.length]!;
-      if (!usedPaints.has(p)) return p;
-    }
-    return palette[start % palette.length]!;
-  };
-  if (kind.startsWith("van-")) {
-    const id = pickFrom(["van-compact", "van-delivery-a", "estate-mid", "suv-compact-a"], hash);
-    return { id, paintHex: pickPaint(id.startsWith("van-") ? STREET_VAN_PAINTS : STREET_CAR_PAINTS, hash2) };
-  }
-  const id = pickFrom(CANAL_CAR_MIX, hash);
+  const id = kind.startsWith("van-")
+    ? pickFrom(["van-compact", "van-delivery-a", "estate-mid", "suv-compact-a"], hash)
+    : pickFrom(CANAL_CAR_MIX, hash);
   return { id, paintHex: pickPaint(id.startsWith("van-") ? STREET_VAN_PAINTS : STREET_CAR_PAINTS, hash2) };
 }

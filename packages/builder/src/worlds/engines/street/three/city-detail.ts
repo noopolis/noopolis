@@ -5,7 +5,8 @@
 import { drawAncientSites } from "./ancient-street-detail.ts";
 import { GROUND_Y, WATER_Y } from "../layout/city-map-levels.ts";
 import { hasStreetscapeDetail } from "../layout/city-streetscape.ts";
-import type { TileBox, TileData, TileLevel, TileSpan } from "../../../shared/three/index.ts";
+import { hasAmsterdamStreetAssets, preloadAmsterdamStreetAssets, type TileBox, type TileData, type TileLevel, type TileSpan } from "../../../shared/three/index.ts";
+import { requestStreetTile, streetDataEnabled } from "../layout/city-street-tiles.ts";
 import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { BackdropSink, FacadeSink, GroundSink } from "./city-backdrop-sink.ts";
 import { LAYERS } from "./city-ground-layers.ts";
@@ -39,12 +40,6 @@ function* buildDetailTile(index: () => DetailIndex, extra: DetailExtra | undefin
   const detail = index(), items = detail.items(column, row), sink = new BackdropSink(1 << 16, detail.map.city);
   // The paint joins the ground's layers, so on a hilly map it carries the ground's normals too (10 floats).
   const ground = new GroundSink(LAYERS, 1 << 14, detail.map.hasTerrain ? detail.map.groundNormal : undefined);
-  const spans = extra ? new Map<number, TileSpan>() : undefined;
-  if (extra && spans) {
-    if (extra.drawInSteps) yield* extra.drawInSteps(sink, column, row, spans);
-    else extra.draw(sink, column, row, spans);
-  }
-  yield;
   drawDetailRails(sink, detail, items);
   yield;
   drawDetailWays(sink, ground, detail, items);
@@ -59,6 +54,11 @@ function* buildDetailTile(index: () => DetailIndex, extra: DetailExtra | undefin
   drawAncientSites(sink, detail, items);
   if (mapsWindowRooms(detail.map)) drawRedRoomFurniture(sink, detail.map, items.square);
   yield;
+  const spans = extra ? new Map<number, TileSpan>() : undefined;
+  if (extra && spans) {
+    if (extra.drawInSteps) yield* extra.drawInSteps(sink, column, row, spans);
+    else extra.draw(sink, column, row, spans);
+  }
   const props = sink.props.length ? { props: sink.props } : {};
   const cars = sink.cars.length ? { cars: sink.cars } : {};
   if (hasStreetscapeDetail(detail.map.city)) {
@@ -85,5 +85,11 @@ export function cityDetail(index: () => DetailIndex, ceiling = CEILING, extra?: 
     },
     build: (column, row) => finishSteps(buildDetailTile(index, extra, column, row)),
     buildInSteps: (column, row) => buildDetailTile(index, extra, column, row),
+    pending(column, row) {
+      const city = index().map.city;
+      if (!streetDataEnabled(city)) return false;
+      if (!hasAmsterdamStreetAssets()) { void preloadAmsterdamStreetAssets(); return true; }
+      return requestStreetTile(city, column, row);
+    },
   };
 }

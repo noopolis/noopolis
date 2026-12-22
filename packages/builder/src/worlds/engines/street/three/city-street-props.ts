@@ -4,12 +4,17 @@ import {
   amsterdamStreetMesh, amsterdamStreetSize, carBodyClearanceM, hasAmsterdamStreetAssets,
   resolveStreetCar, STREET_CAR_SPECS, type StreetCarId, type StreetCarPlacement,
 } from "../../../shared/three/index.ts";
+import { streetDataEnabled, streetTile } from "../layout/city-street-tiles.ts";
+import { TILE as DETAIL_TILE } from "./city-detail-index.ts";
 import { waterLevel } from "../layout/city-canal-level.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
-import { CITY_UNIT } from "../layout/city-map-format.ts";
-import { BRIDGE_Y, WALK_Y } from "../layout/city-map-levels.ts";
+import { CITY_UNIT, WAY_BRIDGE } from "../layout/city-map-format.ts";
+import { BRIDGE_Y, WALK_Y, WAY_Y } from "../layout/city-map-levels.ts";
+import { wayHalfWidth } from "../layout/city-map-way-width.ts";
+import { projectOnSegment } from "../layout/city-map-plane.ts";
 import type { StreetAssetKind, StreetHouseboat, StreetPlacement } from "../layout/city-map-street.ts";
 import { onBridgeDeck } from "../layout/city-bridge-decks.ts";
+import { carHitsBridge, carHitsBuilding, carHitsWater, carOverlapsCar } from "../layout/street-car-geometry.ts";
 import { rgb, type BackdropSink } from "./city-backdrop-sink.ts";
 import { block } from "./city-detail-parts.ts";
 
@@ -18,13 +23,47 @@ const PIT_CURB = rgb("#8f8b83");
 const PIT_SOIL = rgb("#4c433a");
 const TREE_TRUNK_CLEAR_M = 0.78; // 0.34 m trunk radius + >= 0.44 m air gap to car body
 const POST_CLEAR_M = 0.48; // >= 0.40 m required clearance from any bollard, lamp, or post
-const CAR_NUDGES_UNITS = [0, 0.35, -0.35, 0.72, -0.72, 1.08, -1.08] as const;
+const DRIVABLE_KINDS = new Set(["main", "busway", "street", "service"]);
+
+/** Exact ground elevation at (x, z): lower carriageway surface when on a road, else WALK_Y stone quay/sidewalk. */
+export function streetCarGroundY(map: CityMap, x: number, z: number): number {
+  const dy = map.hasTerrain ? map.groundOffset(x, z) : 0;
+  for (const w of map.ways) {
+    if (!DRIVABLE_KINDS.has(w.kind) || (w.flags & WAY_BRIDGE)) continue;
+    const half = wayHalfWidth(w);
+    for (let i = 0; i + 1 < w.points.length; i++) {
+      const a = w.points[i]!, b = w.points[i + 1]!;
+      if (Math.min(a[0], b[0]) - half > x || Math.max(a[0], b[0]) + half < x) continue;
+      if (Math.min(a[1], b[1]) - half > z || Math.max(a[1], b[1]) + half < z) continue;
+      if (projectOnSegment([x, z], a, b).distance < half) return WAY_Y + 0.007 + dy;
+    }
+  }
+  return WALK_Y + dy;
+}
 
 /** True if point (px, pz) lies within `minClearM` metres of any car body in `cars`. */
 export function nearAnyStreetCar(cars: readonly StreetCarPlacement[], px: number, pz: number, minClearM = POST_CLEAR_M): boolean {
   for (const c of cars) {
     if (Math.abs(c.at[0] - px) > 3.2 || Math.abs(c.at[2] - pz) > 3.2) continue;
     if (carBodyClearanceM(c.at[0], c.at[2], c.yaw, c.id, px, pz, CITY_UNIT) < minClearM) return true;
+  }
+  return false;
+}
+
+/** True when a street post or bollard at (x, z) stands too close (< 0.85 m) to a Detailed Amsterdam parked car. */
+export function postHitsAmsterdamCar(sink: BackdropSink, map: CityMap, x: number, z: number): boolean {
+  if (!streetDataEnabled(map.city)) return false;
+  if (nearAnyStreetCar(sink.cars, x, z, 0.85)) return true;
+  const [l, , n] = map.bounds;
+  const col = Math.floor((x - l) / DETAIL_TILE), row = Math.floor((z - n) / DETAIL_TILE);
+  for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
+    const rawCars = streetTile(map.city, col + dc, row + dr)?.cars;
+    if (!rawCars) continue;
+    for (const c of rawCars) {
+      if (Math.abs(c.at[0] - x) > 3.2 || Math.abs(c.at[1] - z) > 3.2) continue;
+      const { id } = resolveStreetCar(c.kind, c.at[0], c.at[1]);
+      if (carBodyClearanceM(c.at[0], c.at[1], c.yaw, id, x, z, CITY_UNIT) < 0.85) return true;
+    }
   }
   return false;
 }
@@ -37,22 +76,28 @@ function carSpotClear(
   map: CityMap,
   placed: readonly StreetCarPlacement[],
 ): boolean {
+  const spec = STREET_CAR_SPECS[id];
+  // Never overhang canal water (all 4 wheels & body >= 0.25 m from quay edge), bridge decks, or buildings (>= 0.30 m).
+  if (map.water?.length && carHitsWater(map, cx, cz, yaw, spec.lengthM, spec.widthM)) return false;
+  if (map.ways?.length && carHitsBridge(map, cx, cz, yaw, spec.lengthM, spec.widthM)) return false;
+  if (map.buildings?.length && carHitsBuilding(map.buildings, cx, cz, yaw, spec.lengthM, spec.widthM)) return false;
   // Keep every car body >= 0.44 m clear of every street tree trunk surface.
   for (const [tx, tz] of map.trees) {
     if (Math.abs(tx - cx) > 3.0 || Math.abs(tz - cz) > 3.0) continue;
     if (carBodyClearanceM(cx, cz, yaw, id, tx, tz, CITY_UNIT) < TREE_TRUNK_CLEAR_M) return false;
   }
-  // Keep every car body >= 0.45 m clear of fixed street lamps and traffic signals.
+  // Keep every car body >= 0.45 m clear of fixed street lamps, bollards, and traffic signals.
   for (const f of map.furniture) {
-    if (f.kind !== "lamp" && f.kind !== "signals") continue;
+    if (f.kind !== "lamp" && f.kind !== "signals" && f.kind !== "bollard") continue;
     if (Math.abs(f.at[0] - cx) > 3.0 || Math.abs(f.at[1] - cz) > 3.0) continue;
     if (carBodyClearanceM(cx, cz, yaw, id, f.at[0], f.at[1], CITY_UNIT) < POST_CLEAR_M) return false;
   }
-  // Keep nudged cars separated from neighbouring parked cars along the row.
-  const myLen = STREET_CAR_SPECS[id].lengthM;
+  // Keep every car strictly clear of neighbouring parked cars (exact OBB separation).
   for (const other of placed) {
-    const minSepU = (myLen + STREET_CAR_SPECS[other.id].lengthM) * 0.5 / CITY_UNIT + 0.14;
-    if (Math.hypot(other.at[0] - cx, other.at[2] - cz) < minSepU * 0.85) return false;
+    const oSpec = STREET_CAR_SPECS[other.id];
+    if (carOverlapsCar(cx, cz, yaw, spec.lengthM, spec.widthM, other.at[0], other.at[2], other.yaw, oSpec.lengthM, oSpec.widthM, 0.30)) {
+      return false;
+    }
   }
   return true;
 }
@@ -127,12 +172,11 @@ export function drawAmsterdamStreetItems(
     const { id, paintHex } = resolveStreetCar(car.kind, car.at[0], car.at[1], sink.cars, CITY_UNIT);
     const rotY = -car.yaw;
     const fx = Math.sin(rotY), fz = Math.cos(rotY);
-    for (const shift of CAR_NUDGES_UNITS) {
+    for (const shift of [0, 0.35, -0.35, 0.72, -0.72, 1.08, -1.08] as const) {
       const cx = car.at[0] + fx * shift, cz = car.at[1] + fz * shift;
       if (!carSpotClear(cx, cz, car.yaw, id, map, sink.cars)) continue;
-      const dy = map.hasTerrain ? map.groundOffset(cx, cz) : 0;
-      // Amsterdam quay parking bays sit at WALK_Y (0.33), matching the stone quay & pavement surface.
-      sink.cars.push({ id, at: [cx, WALK_Y + dy, cz], yaw: car.yaw, paintHex, scale: UNIT_SCALE, moving: false });
+      const groundY = streetCarGroundY(map, cx, cz);
+      sink.cars.push({ id, at: [cx, groundY, cz], yaw: car.yaw, paintHex, scale: UNIT_SCALE, moving: false });
       break;
     }
   }

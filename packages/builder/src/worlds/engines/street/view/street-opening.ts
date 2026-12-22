@@ -1,7 +1,8 @@
 import { openingDaylight, sceneLayout, type Society } from "@noopolis/model";
 import { placeBounds, streetNavigation } from "../../../shared/layout/index.ts";
 import { bodyCrowns, cutawayBuilder, preloadAmsterdamStreetAssets, preloadStreetKit, qualityProfile, renderRatio, robotBodyFrame, type WarmHints } from "../../../shared/three/index.ts";
-import { liveBodyLooks, type WorkSteps } from "../../../core/index.ts";
+import { liveBodyLooks, renderLook, type WorkSteps } from "../../../core/index.ts";
+import { loadStreetIndex } from "../layout/city-street-tiles.ts";
 import { ancientFinishes } from "../layout/ancient-finishes.ts";
 import { waterLevel } from "../layout/city-canal-level.ts";
 import { WATER_Y } from "../layout/city-map-levels.ts";
@@ -19,11 +20,12 @@ import { floorCamera } from "./street-view-adapters.ts";
 import type { StreetUi } from "./street-view-types.ts";
 
 // Only layouts and art sets that furnish their streets use these models.
+// Amsterdam's Detailed street props and tiled index load strictly in Detailed look (0 bytes in Default look).
 export const streetFurniture = (layout: string, artSet?: string): Promise<void> | undefined => {
   const family = streetFamily(layout) || streetFamily(artSet);
   if (!family) return undefined;
-  return family === "amsterdam"
-    ? Promise.all([preloadStreetKit(), preloadAmsterdamStreetAssets()]).then(() => {})
+  return family === "amsterdam" && renderLook() === "detailed"
+    ? Promise.all([preloadStreetKit(), preloadAmsterdamStreetAssets(), loadStreetIndex("amsterdam")]).then(() => {})
     : preloadStreetKit();
 };
 
