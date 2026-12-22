@@ -21,7 +21,8 @@ test("the couple settles with open palms on separate thighs", () => {
     const side: -1 | 1 = id === "mara" ? 1 : -1;
     const mate = { id: id === "mara" ? "julian" : "mara", gap: .85, side } as const;
     const rest = scaleRest(seats.find((s) => s.rest?.armrest === -side)!.rest!, 1 / model.scale);
-    const [body, arms, legs] = model.close, skin = body!.skin!;
+    // A skirt hides the thighs it covers: measure the same person's in trousers.
+    const [body, arms] = model.close, skin = body!.skin!, legs = lookModel("person", id, "seated", false, { top: "shirt", legs: "trousers" })!.close[2];
     const { pose } = restingPose(skin, id, rest, 6, mate, () => false, false)!;
     for (const sign of [-1, 1]) {
       const wrist = bone.hand[sign < 0 ? 0 : 1]!;
