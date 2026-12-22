@@ -69,7 +69,7 @@ function source(name: string, near: boolean): GlbModels | undefined {
 const inks: Record<string, Vec3> = {
   port: [6,-1,-3], starboard: [7,-1,-3],
   ink: [-1,0,0], brake: [1,-1,-3], left: [2,-1,-3], right: [3,-1,-3], stripe: [4,-1,0], sign: [5,-1,0],
-  glass: [.17,.31,.41], head: [1,.934,-1.72], railhead: [2.4,2.17,-3.71],
+  glass: [.17,.31,.41], cabglass: [.38,.50,.58], head: [1,.934,-1.72], railhead: [2.4,2.17,-3.71],
 };
 
 class Shell {
@@ -85,7 +85,7 @@ class Shell {
       const [paint = "", tile = "0"] = label.split("|");
       const lamp = paint === "head" || paint === "railhead";
       const tint = tail === "coupled" && lamp ? [.24,.27,.25] : tail && lamp ? [1,.13,-3.04] : inks[paint] ?? materialRgb(paint);
-      return { glass: paint === "glass", tint, column: Number(tile) % 4, row: Math.floor(Number(tile) / 4) };
+      return { glass: paint === "glass" || paint === "cabglass", tint, column: Number(tile) % 4, row: Math.floor(Number(tile) / 4) };
     });
     // Keep the GLB's vertex sharing, including the splits at paint and UV seams.
     // Each mounted part has its own offset and therefore its own remap.

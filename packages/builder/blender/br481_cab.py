@@ -1,4 +1,4 @@
-"""Formed cab surround, windscreen, coupling and running gear of the Berlin class 481."""
+"""Formed cab surround, windscreen, interior, coupling and running gear of the Berlin class 481."""
 from math import cos, sin, tau
 
 from fleet_mesh import Model, black, rubber, steel
@@ -6,6 +6,13 @@ from fleet_mesh import Model, black, rubber, steel
 GASKET = "#11191e"
 CAST = "#4b4a47"
 EDGE = "#77746b"
+CAB_GLASS = "cabglass"
+CAB_WALL = "#d4d8d2"
+CAB_CEIL = "#eceee6"
+DESK = "#4b545b"
+FASCIA = "#727e86"
+CONSOLE_SCREEN = "#96b2be"
+SEAT_FABRIC = "#426480"
 
 
 def windscreen(body, end):
@@ -34,7 +41,7 @@ def windscreen(body, end):
     body.skin(rubber,[loop(bead),loop(gasket)],False)
     body.skin(GASKET,[loop(gasket),loop(pane)],False)
     for left,right in zip(pane,pane[1:]):
-        body.face("#99b6c4",[left[0],right[0],right[1],left[1]])
+        body.face(CAB_GLASS,[left[0],right[0],right[1],left[1]])
     for lower,higher in zip(outer,outer[1:]):
         a,b = lower[1],higher[1]
         body.face(body.yellow,[a,b,(end-.83,3.575,b[2]*.91),(end-.83,3.575,a[2]*.91)])
@@ -56,15 +63,47 @@ def windscreen(body, end):
     body.tube("railhead",screen(3.488,0,.055),screen(3.488,0,.058),.044,10)
 
 
+def cab_interior(body, spec, start, end):
+    """Light-lined driver's cabin behind translucent windscreen and side windows."""
+    floor = spec["floor"]
+    front = end - .44
+    # Pale ceiling, floor and bulkhead with a glazed window into the passenger saloon.
+    body.face(CAB_CEIL, [(start,3.34,-1.28),(end-.84,3.34,-1.22),(end-.84,3.34,1.22),(start,3.34,1.28)])
+    body.face("#6f7372", [(start,floor,-1.35),(front,floor,-1.3),(front,floor,1.3),(start,floor,1.35)])
+    # Rear bulkhead framing a central window (y=1.68..2.72, z=-0.52..0.52) so saloon light passes through.
+    bx = start + .03
+    body.end(CAB_WALL, bx, (floor+1.68)/2, 0, 2.74, 1.68-floor)
+    body.end(CAB_WALL, bx, (2.72+3.36)/2, 0, 2.66, 3.36-2.72)
+    for side in (-1, 1):
+        body.end(CAB_WALL, bx, 2.2, side*.94, .84, 1.04)
+        body.side(CAB_WALL, (start+front)/2, (floor+1.52)/2, side*1.37, front-start, 1.52-floor)
+    # Sloped driver's control desk (Fahrpult), instrument fascia, monitors and traction lever.
+    body.box(DESK, (end-.66, 1.52, 0), (.56, .42, 2.38))
+    body.face(FASCIA, [(end-.92,1.74,-1.14),(end-.42,1.86,-1.14),(end-.42,1.86,1.14),(end-.92,1.74,1.14)])
+    for z in (-.32, .22):
+        body.face(CONSOLE_SCREEN, [(end-.78,1.80,z-.18),(end-.54,1.87,z-.18),
+                                   (end-.54,1.87,z+.18),(end-.78,1.80,z+.18)])
+    body.tube(black, (end-.82,1.76,-.58), (end-.88,1.98,-.58), .018, 4)
+    # Driver's seat centred behind the desk.
+    sx = start + .54
+    body.box(SEAT_FABRIC, (sx, floor+.56, 0), (.48, .12, .52))
+    body.box(SEAT_FABRIC, (sx-.22, floor+.98, 0), (.11, .78, .50))
+    body.box(DESK, (sx-.22, floor+1.45, 0), (.09, .22, .28))
+    body.box(steel, (sx, floor+.26, 0), (.16, .52, .16))
+    # Rear backing behind the upper destination box so light does not bleed through its back.
+    body.end(DESK, end-.62, 3.13, 0, 2.32, .38)
+
+
 def cab(body,spec,start,end):
     width, h = spec["width"]/2, spec["height"]
     base = spec["underside"]
     if body.near:
         windscreen(body,end)
+        cab_interior(body,spec,start,end)
     else:
         # Distant cab meets the same two shoulders as the close screen.
         edge = end-.325-.042*1.46**2
-        body.face("#26384b",[(edge-.16*(y-1.62),y,z) for y,z in
+        body.face("#476278",[(edge-.16*(y-1.62),y,z) for y,z in
                              [(1.505,-1.46),(1.505,1.46),(3.468,1.46),(3.468,-1.46)]])
         body.face(body.yellow,[(edge-.16*(3.468-1.62),3.468,side*1.46) for side in (-1,1)]
                   + [(end-.83,3.575,side*1.46*.91) for side in (1,-1)])
@@ -83,28 +122,35 @@ def cab(body,spec,start,end):
         z = side*width
         def corner(y):
             return (end-.325-.16*(y-1.62)-.042*1.46**2,y,side*1.46)
-        for low,high,paint in [(1.505,3.043,body.yellow),(3.043,3.071,GASKET),
-                               (3.071,3.257,body.red),(3.257,3.285,GASKET),(3.285,3.468,body.yellow)]:
-            body.face(paint,[(start,low,z),corner(low),corner(high),(start,high,z)])
-        shoulder = (end-.83,3.575,side*1.46*.91)
-        shoulders.append(shoulder)
-        body.face(body.yellow,[(start,3.468,z),corner(3.468),shoulder,(start,h,z-side*.182)])
         if body.near:
-            # Driving door, drop light, quarter glass, service hatch and recessed grab.
+            # Cut a real glazed opening for the driver's door drop-light window.
+            w0, w1, wy0, wy1 = start+.11, start+.59, 1.56, 2.83
+            body.face(body.yellow,[(start,1.505,z),corner(1.505),corner(wy0),(start,wy0,z)])
+            body.face(body.yellow,[(start,wy1,z),corner(wy1),corner(3.043),(start,3.043,z)])
+            body.face(body.yellow,[(start,wy0,z),(w0,wy0,z),(w0,wy1,z),(start,wy1,z)])
+            body.face(body.yellow,[(w1,wy0,z),corner(wy0),corner(wy1),(w1,wy1,z)])
+            body.side(CAB_GLASS,(w0+w1)/2,(wy0+wy1)/2,z-side*.012,w1-w0,wy1-wy0)
+            for low,high,paint in [(3.043,3.071,GASKET),(3.071,3.257,body.red),
+                                   (3.257,3.285,GASKET),(3.285,3.468,body.yellow)]:
+                body.face(paint,[(start,low,z),corner(low),corner(high),(start,high,z)])
             for x in (start+.03,start+.706):
                 body.side(GASKET,x,1.928,z+side*.006,.017,2.218)
-            def port(paint,x,y,w,height,depth,r=.061):
-                body.face(paint,[(x+dx,y+dy,z+side*depth) for dx,dy in
-                    [(-w/2,-height/2+r),(-w/2+r,-height/2),(w/2-r,-height/2),(w/2,-height/2+r),
-                     (w/2,height/2-r),(w/2-r,height/2),(-w/2+r,height/2),(-w/2,height/2-r)]])
-            port(GASKET,start+.354,2.177,.524,1.413,.003)
-            port("#405968",start+.354,2.179,.431,1.314,.011)
-            body.side(rubber,start+.354,2.413,z+side*.019,.461,.043)
+            for wx,wy,ww,wh in [((w0+w1)/2,wy0,w1-w0+.06,.04),((w0+w1)/2,wy1,w1-w0+.06,.04),
+                                (w0,(wy0+wy1)/2,.04,wy1-wy0),(w1,(wy0+wy1)/2,.04,wy1-wy0)]:
+                body.side(GASKET,wx,wy,z+side*.005,ww,wh)
+            body.side(rubber,(w0+w1)/2,2.413,z+side*.012,w1-w0,.038)
             body.side(GASKET,start+.703,1.419,z+side*.01,.092,.936)
             body.tube("#d1a342",(start+.703,.988,z+side*.045),(start+.703,1.833,z+side*.045),.018)
             body.side(black,start+.354,.87,z+side*.012,.57,.046)
             body.side("#7c2d2b",start+.117,1.199,z+side*.015,.154,.055)
             body.side(steel,start+.117,1.209,z+side*.02,.117,.023)
+        else:
+            for low,high,paint in [(1.505,3.043,body.yellow),(3.043,3.071,GASKET),
+                                   (3.071,3.257,body.red),(3.257,3.285,GASKET),(3.285,3.468,body.yellow)]:
+                body.face(paint,[(start,low,z),corner(low),corner(high),(start,high,z)])
+        shoulder = (end-.83,3.575,side*1.46*.91)
+        shoulders.append(shoulder)
+        body.face(body.yellow,[(start,3.468,z),corner(3.468),shoulder,(start,h,z-side*.182)])
     body.face("#797b7c",[(start,h,width-.182),(start,h,.182-width),*shoulders])
     if not body.near:
         return

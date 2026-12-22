@@ -31,18 +31,23 @@ class Enamel(Model):
         if self.near:
             for i, (label, points, fields, triangles) in enumerate(parts):
                 if label in (self.yellow+"|0", self.red+"|0", DRIP+"|0", BAND+"|0"):
-                    # Baked, car-local gradients: dustier and less glossy below the sill.
+                    # Baked, car-local gradients: satin enamel above the sill, dustier below.
                     def finish(x, y, z):
                         level = y+self.offset
                         clean = min(1, max(0, (level-.5)/1.28))
-                        return (.095+.038*sin(1.7*x), .13+.72*clean, .52-.24*clean, .16)
+                        return (.095+.038*sin(1.7*x), .13+.72*clean, .60-.16*clean, .08)
                     parts[i] = (label[:-1]+"1", points, [finish(*p) for p in points], triangles)
-                elif label in ("#99b6c4|0", "glass|0"):
-                    # Height-based UVs also work around the curved corners.
-                    scale, rough, metal = (.78,.115,.12) if label=="glass|0" else (.6,.083,.09)
-                    uv = [(.5, max(.05, min(.94, (y+self.offset-1.6)*scale)), rough, metal)
-                          for _, y, _ in points]
-                    parts[i] = (label[:-1]+"2", points, uv, triangles)
+                elif label in ("glass|0", "cabglass|0"):
+                    # Uniform atlas region (no horizontal step bands) and smooth sky reflection.
+                    rough, metal = (.48, .04) if label == "cabglass|0" else (.40, .06)
+                    uv = [(.25, .5, rough, metal) for _ in points]
+                    parts[i] = (label, points, uv, triangles)
+                elif label in ("#11191e|0", "#15191b|0"):
+                    # Matte window gaskets avoid sharp specular flicker on rolled cab bevels.
+                    parts[i] = (label, points, [(.25, .5, .82, .03) for _ in points], triangles)
+                elif label in ("#d4d8d2|0", "#eceee6|0", "#4b545b|0", "#727e86|0", "#96b2be|0", "#426480|0"):
+                    # Matte cabin interior surfaces keep cab brightness even across viewing angles.
+                    parts[i] = (label, points, [(.25, .5, .78, .03) for _ in points], triangles)
         return name, parts
 
 
