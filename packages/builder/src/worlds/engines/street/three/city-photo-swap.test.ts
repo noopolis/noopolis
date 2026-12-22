@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, it } from "vitest";
 import { pinLook } from "../../../core/index.ts";
 import type { BackdropDraw, PhotoFacadesManifest, TileDraw } from "../../../shared/three/index.ts";
-import { backdropPainter } from "../../../shared/view/backdrop-painter.ts";
+import { backdropPainter } from "../../../shared/view/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { cityBackdrop } from "./city-backdrop.ts";
 import { setPhotoFacadesManifest } from "./city-photo-state.ts";

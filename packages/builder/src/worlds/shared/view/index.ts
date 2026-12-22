@@ -1,5 +1,6 @@
 // shared/view/'s public surface for the other worlds folders.
 export * from "./avatar.ts";
+export { backdropPainter } from "./backdrop-painter.ts";
 export * from "./camera-flight.ts";
 export * from "./city-labels.ts";
 export { namesShown, onNamesChange } from "./names-shown.ts";
