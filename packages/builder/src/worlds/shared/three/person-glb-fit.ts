@@ -13,7 +13,8 @@ const keepSkinBoneRe = /^(head|eye|hair|finger)/;
 const wristBoneRe = /^(wrist|finger)/;
 
 interface ClothMeshData { mesh: SkinnedMesh; verts: Vector3[]; cast: CastRay; regions: Uint8Array; min: Vector3; max: Vector3 }
-interface ArmReach { ua: Vector3; lr: Vector3; len0: number; d0: Vector3; d1: Vector3; maxS: number }
+// `cuff`: how far the cloth reaches along the arm, by direction around the forearm.
+interface ArmReach { ua: Vector3; lr: Vector3; len0: number; d0: Vector3; d1: Vector3; maxS: number; cuff: Float32Array }
 interface InteriorBounds {
   armL?: ArmReach | undefined;
   armR?: ArmReach | undefined;
@@ -111,6 +112,19 @@ const armArc = (pt: Vector3, a: ArmReach): number => {
   return p1 > 0 ? a.len0 + p1 : Math.max(0, pt.clone().sub(a.ua).dot(a.d0));
 };
 
+const armBin = (p: Vector3, a: ArmReach): number => {
+  const out = p.clone().sub(a.lr), side = new Vector3(0, 0, 1).cross(a.d1).normalize();
+  return Math.floor(((Math.atan2(out.dot(a.d1.clone().cross(side)), out.dot(side)) + Math.PI) / (2 * Math.PI)) * 8) & 7;
+};
+
+// Whether skin at `p` lies so near the end of the sleeve that a bent wrist or a look into the cuff shows it.
+function nearCuff(p: Vector3, bn: string, bounds: InteriorBounds): boolean {
+  const arm = !/^(lowerarm|twist|wrist)/i.test(bn) ? undefined : /L$/i.test(bn) ? bounds.armL : bounds.armR;
+  if (!arm) return false;
+  const b = armBin(p, arm), ends = [arm.cuff[(b + 7) & 7]!, arm.cuff[b]!, arm.cuff[(b + 1) & 7]!].filter((s) => s > arm.maxS - .06);
+  return armArc(p, arm) > Math.min(arm.maxS, ...ends) - CUFF;
+}
+
 // Compute garment cuff, per-azimuth collar, trouser-hem, and shoe-top bounds so body triangles inside them are never drawn.
 function computeInteriorBounds(exp: SkinnedMesh, outers: readonly ClothMeshData[]): InteriorBounds {
   const byName = new Map(exp.skeleton.bones.map((b) => [b.name, b.getWorldPosition(new Vector3())]));
@@ -119,7 +133,7 @@ function computeInteriorBounds(exp: SkinnedMesh, outers: readonly ClothMeshData[
   const makeArm = (side: "L" | "R"): ArmReach | undefined => {
     const ua = get("upperarm." + side), lr = get("lowerarm." + side), wr = get("wrist." + side);
     if (!ua || !lr || !wr) return undefined;
-    return { ua, lr, len0: ua.distanceTo(lr), d0: lr.clone().sub(ua).normalize(), d1: wr.clone().sub(lr).normalize(), maxS: -Infinity };
+    return { ua, lr, len0: ua.distanceTo(lr), d0: lr.clone().sub(ua).normalize(), d1: wr.clone().sub(lr).normalize(), maxS: -Infinity, cuff: new Float32Array(8).fill(-Infinity) };
   };
   const armL = makeArm("L"), armR = makeArm("R");
   let trouserHemY = Infinity, shoeTopY = -Infinity;
@@ -128,8 +142,11 @@ function computeInteriorBounds(exp: SkinnedMesh, outers: readonly ClothMeshData[
     const nm = c.mesh.name.toLowerCase();
     if (nm === "top" || nm === "jacket" || nm === "coat") {
       for (const p of c.verts) {
-        if (armL && p.x > armL.ua.x) armL.maxS = Math.max(armL.maxS, armArc(p, armL));
-        if (armR && p.x < armR.ua.x) armR.maxS = Math.max(armR.maxS, armArc(p, armR));
+        for (const arm of [p.x > (armL?.ua.x ?? Infinity) && armL, p.x < (armR?.ua.x ?? -Infinity) && armR]) if (arm) {
+          const s = armArc(p, arm), b = armBin(p, arm);
+          arm.maxS = Math.max(arm.maxS, s);
+          arm.cuff[b] = Math.max(arm.cuff[b]!, s);
+        }
         if (Math.hypot(p.x - neck.x, p.z - neck.z) < .14 && p.y > neck.y - .18 && p.y < neck.y + .06) {
           const b = collarBin(p.x, p.z, neck);
           if (p.y > collarBins[b]!) collarBins[b] = p.y;
@@ -181,6 +198,8 @@ function underCollar(a: Vector3, b: Vector3, c: Vector3, collarIn: readonly Vect
 const MAX_TUCK = .025;
 // Bare ankle kept this far into the shoe and up the trouser leg: a step shows it.
 const ANKLE = .04;
+// Bare wrist kept this far up the sleeve: further, it comes through a tight cuff.
+const CUFF = .0075;
 // A triangle goes only where cloth lies outside its middle and beside each of its corners.
 const spots = [[1 / 3, 1 / 3, 1 / 3], [.8, .1, .1], [.1, .8, .1], [.1, .1, .8]] as const;
 
@@ -291,7 +310,7 @@ function pruneAndTuckRadial(inner: SkinnedMesh, outers: readonly ClothMeshData[]
         const hit = castRadialCloth(orig, dir.divideScalar(r), r + .12, mask, outers);
         return Boolean(hit && hit.maxT >= r - .02);
       });
-      if (!hidden) continue;
+      if (!hidden || bounds && [a, b, c].some((i) => nearCuff(verts[i]!, vBestBone[i]!, bounds))) continue;
       outN.subVectors(verts[b]!, verts[a]!).cross(dir.subVectors(verts[c]!, verts[a]!)).normalize();
       if (castRadialCloth(orig.copy(mid).addScaledVector(outN, -.02), outN, .14, 255, outers)) { drop[t / 3] = 1; dropped++; }
     }

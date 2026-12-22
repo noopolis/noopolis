@@ -80,6 +80,60 @@ it("leaves sleeves that cover the arm as authored and joins rebuilt ones close t
   expect(torn).toBe(8);
 });
 
+it("lets the skin of the wrist run on inside the cuff, all round", async () => {
+  const gaps: string[] = [];
+  let cuffs = 0;
+  for (const body of bodies) {
+    const [before, after] = await beforeAndAfter(body), at = joints(after.get("Exposed")!);
+    const rays = (worn: typeof after, name: RegExp) => [...worn.values()].filter((m) => name.test(m.name)).map((m) => rayCaster(cornersOf(m), facesOf(m)));
+    const cloth = rays(after, /^(top|jacket)$/), authored = rays(before, /^Exposed$/), skin = rays(after, /^Exposed$/);
+    for (const side of ["L", "R"]) {
+      const elbow = at.get("lowerarm" + side)!, axis = at.get("wrist" + side)!.clone().sub(elbow), length = axis.length();
+      const e1 = new Vector3(0, 0, 1).cross(axis.normalize()).normalize(), e2 = axis.clone().cross(e1);
+      let bare = 0, sleeve = 0;
+      for (let k = 0; k < 48; k++) {
+        const th = (k / 48) * Math.PI * 2, out = e1.clone().multiplyScalar(Math.cos(th)).addScaledVector(e2, Math.sin(th));
+        const meets = (casts: typeof cloth, along: number): boolean => {
+          let hit = false;
+          for (const cast of casts) cast(elbow.clone().addScaledVector(axis, along), out, .1, () => { hit = true; });
+          return hit;
+        };
+        let end = length + .06;
+        while (end > length / 2 && !meets(cloth, end)) end -= .001;
+        if (end <= length / 2) continue;
+        sleeve = 1;
+        if ([0, .002, .004].some((inside) => meets(authored, end - inside) && !meets(skin, end - inside))) bare++;
+      }
+      cuffs += sleeve;
+      if (bare) gaps.push(`${body.label} ${side}: ${bare} of 48`);
+    }
+  }
+  expect(gaps).toEqual([]);
+  expect(cuffs).toBe(28);
+});
+
+it("never shows the back of the cloth that the collar pulls under its band", async () => {
+  const turned: string[] = [];
+  let pulled = 0;
+  for (const body of bodies) {
+    const [before, after] = await beforeAndAfter(body);
+    // Under a jacket the shirt is pressed flat as well, out of sight.
+    if (after.has("jacket")) continue;
+    const old = before.get("top")!, now = after.get("top")!;
+    const from = cornersOf(old), to = cornersOf(now), facing = (at: Vector3[], [a, b, c]: Tri): Vector3 => at[b]!.clone().sub(at[a]!).cross(at[c]!.clone().sub(at[a]!));
+    const authored = new Map(facesOf(old).map((face) => [face.toSorted((a, b) => a - b).join(), face]));
+    const wrong = facesOf(now).filter((face) => {
+      const was = authored.get(face.toSorted((a, b) => a - b).join());
+      if (!was || !face.some((i) => from[i]!.distanceTo(to[i]!) > 1e-4)) return false;
+      pulled++;
+      return facing(from, was).dot(facing(to, face)) < 0;
+    });
+    if (wrong.length) turned.push(`${body.label}: ${wrong.length}`);
+  }
+  expect(turned).toEqual([]);
+  expect(pulled).toBeGreaterThan(100);
+});
+
 it("shares one fitted geometry between everyone who wears a body, and lets go of it with the layer", async () => {
   for (const body of bodies) {
     const { layer, pose } = await wearerOf(body), geometry = (holder: Object3D): Map<string, unknown> => {
