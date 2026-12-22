@@ -382,7 +382,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     autoPausedByEdit.current = false;
     if (!running && output?.done && !replayed) command("restart");
     // The press renders ahead of a step sent just before it: say so in the same render, or the dock looks at rest early.
-    setStepping(busy.current);
+    // Never say "at rest" here: a step's answer may be in without its tick on the screen yet, and that render says it.
+    if (busy.current) setStepping(true);
     setRunning(!running);
   };
   return <>

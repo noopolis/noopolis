@@ -149,6 +149,14 @@ test("a hall of studios opens over many short slices, and draws the cut built at
   assert.ok(softwareSlices * 10 < slices, "software rendering takes " + softwareSlices + " slices instead of " + slices);
   const digest = (mesh: CityMesh): string => createHash("sha1").update(new Float64Array(mesh.vertices)).digest("hex");
   assert.equal(digest(ready.mesh), digest(once.mesh));
+  // The built floor then goes to the graphics card in steps: one a frame, but as many as fit the slice on software.
+  const framesFor = (builder: typeof sliced, steps: number): number => {
+    let left = steps, frames = 1;
+    while (!builder.ready(hall, [0], 0, false, Infinity, () => --left <= 0)) frames++;
+    return frames;
+  };
+  for (const builder of [sliced, software]) framesFor(builder, 1);
+  assert.deepEqual([framesFor(sliced, 20), framesFor(software, 20)], [20, 1], "frames that 20 upload steps take");
 });
 
 test("a civic building set back in its lot opens its front facade down to the sill", () => {
