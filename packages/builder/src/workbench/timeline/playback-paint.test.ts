@@ -65,7 +65,7 @@ test("a tick waits for its painted frame no longer than the limit, then the cloc
     const f1 = { tick: 1 } as LiveFrame, f2 = { tick: 2 } as LiveFrame, f3 = { tick: 3 } as LiveFrame;
     gate.whenPainted(f1, () => steps.push("after-f1"));
     vi.advanceTimersByTime(PAINT_WAIT_MS - 1);
-    assert.deepEqual(steps, []);
+    assert.equal(steps.length, 0);
     vi.advanceTimersByTime(1);
     assert.deepEqual(steps, ["after-f1"]);
     gate.markPainted(f1);
