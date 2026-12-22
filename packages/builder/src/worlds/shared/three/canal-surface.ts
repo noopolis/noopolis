@@ -21,15 +21,15 @@ const PHONE_MIRROR_LIMIT = 320;
 const REFLECT_RANGE = 62.5; // 150 m in city units (2.4 m / unit)
 const REFLECT_FAR = 250; // 600 m, for a skyline the eye sees over wide water
 const EYE_REST = .001; // An eye that moved further than 2.4 mm needs a new mirror: an old one follows turns, not steps.
-const REVEAL_MS = 150;
+const REVEAL_MS = 50;
 const SLOW_FRAME_MS = 25;
 const flip = new Matrix4().makeScale(1, -1, 1);
 
 /** The centre of a tile and half its size. */
 type ReflectBounds = Pick<Bounds3, "x" | "z" | "dx" | "dz">;
 export interface BeginMirrorOptions {
-  /** How much water may be in view: 0 for none, 1 for open water, and a sliver under a third. */
-  readonly waterInView?: () => number;
+  /** False when large walls hide all water. */
+  readonly waterInView?: () => boolean;
   readonly defer?: boolean;
   readonly nowMs?: number;
 }
@@ -171,7 +171,7 @@ export class CanalSurface {
         (tile.layers[layer + 1] ?? 0) > (tile.layers[layer] ?? 0),
       );
       const near = perspective ? 1 : Math.max(0, Math.min(1, (scale - 2.5) / 3.5));
-      const open = hasWaterTile && near > 0 ? options?.waterInView?.() ?? 1 : 0;
+      const open = hasWaterTile && near > 0 && (options?.waterInView?.() ?? true);
       const now = options?.nowMs ?? (typeof performance !== "undefined" ? performance.now() : 0);
       const dt = this.lastBeginMs > 0 ? Math.max(0, now - this.lastBeginMs) : 0;
       if (dt > 0 && dt < 120) this.emaMs = this.emaMs * 0.8 + dt * 0.2;
@@ -183,10 +183,10 @@ export class CanalSurface {
         || frontX * this.lastFrontX + frontY * this.lastFrontY + frontZ * this.lastFrontZ < 0.85;
       this.lastFx = this.focusX = fx; this.lastFy = this.focusY = fy; this.lastFz = this.focusZ = fz;
       this.lastFrontX = frontX; this.lastFrontY = frontY; this.lastFrontZ = frontZ;
-      // Water that comes out from behind a tree or a shed gets its reflection over a few frames, not at once.
-      const seen = this.water.begin(open > 0, cut), step = Math.max(1, dt) / REVEAL_MS;
+      // The first pixel of water starts the mirror, so its strip is still narrow. It fades in over three frames.
+      const seen = this.water.begin(open, cut), step = Math.max(1, dt) / REVEAL_MS;
       this.reveal = cut ? 1 : Math.max(0, Math.min(1, this.reveal + (seen ? step : -step)));
-      const strength = seen ? near * this.reveal * Math.max(0, Math.min(1, open * 1.5 - .5)) : 0;
+      const strength = seen ? near * this.reveal : 0;
       if (strength <= 0) {
         this.uniforms.mirrorDepth.value = null;
         this.strength = mirrorStrength.value = 0;

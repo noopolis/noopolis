@@ -332,7 +332,7 @@ test("water that no pixel shows costs no mirror, and its reflection fades in whe
   } as unknown as WebGLRenderer;
   let now = 1000;
   function paint(): { mirror: boolean; early: boolean; strength: number } {
-    const mirror = canal.begin(frame, "detailed", { waterInView: () => 1, nowMs: now += 16 }), list: Object3D[] = [house];
+    const mirror = canal.begin(frame, "detailed", { waterInView: () => true, nowMs: now += 16 }), list: Object3D[] = [house];
     drawn.length = 0;
     canal.water.hold(list, () => list.push(water));
     canal.render(renderer, camera, mirror ? [house] : []);
@@ -353,7 +353,7 @@ test("water that no pixel shows costs no mirror, and its reflection fades in whe
   paint();
   const strengths = Array.from({ length: 12 }, () => paint().strength);
   expect(strengths[0]).toBeGreaterThan(0);
-  strengths.reduce((a, b) => { expect(b - a).toBeGreaterThanOrEqual(0); expect(b - a).toBeLessThan(.12); return b; }, 0);
+  strengths.reduce((a, b) => { expect(b - a).toBeGreaterThanOrEqual(0); expect(b - a).toBeLessThan(.34); return b; }, 0);
   expect(strengths.at(-1)).toBe(1);
 });
 
@@ -381,11 +381,11 @@ test("a long diagonal canal counts as water only where it really lies", () => {
   ) });
   const visibility = new TileOcclusion(), camera = new AxisCamera();
   visibility.capture(canal, canal.take()!, 0);
-  const sees = (yaw: number): number => {
+  const sees = (yaw: number): boolean => {
     const view = eyeCamera([14, 1, -14], yaw, 0, 50, 1440, 900);
     camera.set(view, 200);
     return visibility.waterInView({ view, backdrop: { tiles: [{ tile: canal, flats: [], facades: [] }], released: [], ghosts: null } } as unknown as SceneFrame, camera.projectionMatrix);
   };
-  expect(sees(-Math.PI / 4)).toBe(0); // Away from the canal, still inside the bounds of its triangle.
-  expect(sees(Math.PI * 3 / 4)).toBe(1); // Toward the canal.
+  expect(sees(-Math.PI / 4)).toBe(false); // Away from the canal, still inside the bounds of its triangle.
+  expect(sees(Math.PI * 3 / 4)).toBe(true); // Toward the canal.
 });

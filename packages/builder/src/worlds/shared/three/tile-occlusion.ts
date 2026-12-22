@@ -19,7 +19,6 @@ interface TileBounds {
 }
 
 const waterBox = new Box3(), frustum = new Frustum();
-const WATER_FULL = 144; // Of the 9,216 screen cells: 1.6 percent of the picture.
 const WATER_CELL = 2; // About 5 m, so a long canal triangle does not count as water inland.
 
 // The water as small boxes: the grid cells its triangles touch, cut to the triangles' own bounds.
@@ -159,21 +158,18 @@ export class TileOcclusion {
     return !!b && this.buffer.box(b.x,b.y,b.z,b.dx,b.dy + Math.abs(lift),b.dz);
   }
 
-  /** 1 with open water in view, 0 when large walls hide all of it, and the share of open water between. */
-  waterInView({ backdrop }: SceneFrame, projection: Matrix4): number {
+  /** False when large walls or the edge of the picture hide all water. Trees and sheds are left to the graphics card. */
+  waterInView({ backdrop }: SceneFrame, projection: Matrix4): boolean {
     // The canal shows through an opening at street height.
-    const open = new Set<number>(), { active } = this, lift = backdrop?.sunken?.lift ?? 0;
+    const { active } = this, lift = backdrop?.sunken?.lift ?? 0;
     frustum.setFromProjectionMatrix(projection);
-    for (const { tile } of backdrop?.tiles ?? []) for (const b of this.held.get(tile)?.water ?? []) {
-      if (active) active.box(b.x, b.y + lift, b.z, b.dx, b.dy, b.dz, open);
-      else {
-        waterBox.min.set(b.x - b.dx, b.y - b.dy, b.z - b.dz);
-        waterBox.max.set(b.x + b.dx, b.y + b.dy, b.z + b.dz);
-        if (frustum.intersectsBox(waterBox)) return 1;
-      }
-      if (open.size >= WATER_FULL) return 1;
-    }
-    return open.size / WATER_FULL;
+    const shows = (b: Bounds3): boolean => {
+      if (active) return !active.box(b.x, b.y + lift, b.z, b.dx, b.dy, b.dz);
+      waterBox.min.set(b.x - b.dx, b.y - b.dy, b.z - b.dz);
+      waterBox.max.set(b.x + b.dx, b.y + b.dy, b.z + b.dz);
+      return frustum.intersectsBox(waterBox);
+    };
+    return !!backdrop?.tiles.some(({ tile }) => this.held.get(tile)?.water?.some(shows));
   }
 
   // Additional holes for the colour pass only. Trim ends freely, but keep
