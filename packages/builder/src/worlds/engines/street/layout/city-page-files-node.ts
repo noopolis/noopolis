@@ -3,7 +3,7 @@
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import type { CityOverviewFile } from "./city-overview-format.ts";
-import type { RealRoofsFile } from "./city-map-real-roofs.ts";
+import type { RealRoofsFile } from "./city-map-roof-parts.ts";
 import type { CityMapFiles } from "./city-map-settled.ts";
 
 const require = createRequire(import.meta.url);

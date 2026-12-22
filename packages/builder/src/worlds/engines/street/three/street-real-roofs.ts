@@ -3,7 +3,7 @@
 // again with the look. A city without surveyed roof faces, and every other look, loads and changes nothing.
 import { renderLook } from "../../../core/index.ts";
 import type { Backdrop, CityMesh } from "../../../shared/three/index.ts";
-import type { RealRoofsFile } from "../layout/city-map-real-roofs.ts";
+import type { RealRoofsFile } from "../layout/city-map-roof-parts.ts";
 import { loadCityRoofFaces } from "#city-maps";
 import { findCityById } from "../layout/city-registry.ts";
 

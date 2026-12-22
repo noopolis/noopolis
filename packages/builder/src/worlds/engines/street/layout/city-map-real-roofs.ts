@@ -9,29 +9,8 @@ import { croppedMapInfo } from "./city-map-crop.ts";
 import type { CityMap } from "./city-map-data.ts";
 import { fittedRoof } from "./city-map-fitted-roof.ts";
 import { boxOf, pointInRing } from "./city-map-plane.ts";
-import { readRoofModel, REGION_STEP, roofRange, shoelace, type CityRoofsFile, type RoofModel, type RoofPaint } from "./city-map-roof-model.ts";
+import { readRoofModel, REGION_STEP, roofRange, shoelace, type RealRoofsFile, type RoofModel, type RoofPaint } from "./city-map-roof-model.ts";
 import type { Point2 } from "./street-path-types.ts";
-
-export interface RealRoofsFile extends CityRoofsFile {
-  /** The step the planes' slopes are written in. */
-  slope: number;
-  /** Each piece's cover and colour, in the order of the pieces (`roofPaint` reads one; 0: none known). */
-  paint: number[];
-  /** Buildings and parts without surveyed faces that stay as mapped (a spire, a dome, a house the survey lacks), the
-   *  cover of each, and those of them that end in a point. */
-  kept: number[];
-  keptPaint: number[];
-  pointed: number[];
-  /** Courtyards of the map the survey shows built over: building and ring, pair by pair. */
-  filled: number[];
-  /** Mapped roofs and upper storeys with nothing under them: the height each now starts at (building and height, pair by
-   *  pair, in REGION_STEPs), the posts it stands on (x, z and height, in REGION_STEPs), and those the survey shows nothing of. */
-  floors?: number[];
-  posts?: number[];
-  gone?: number[];
-  /** The buildings the map lacks: each one's rings, delta-coded in REGION_STEPs. Their roofs follow the others'. */
-  extra: number[][][];
-}
 
 /** A cover and colour packed as cover, red, green and blue: 3, 6, 6 and 6 bits, the light of each colour as its root
  *  so dark roofs keep their steps. */
@@ -103,7 +82,9 @@ export function withRealRoofs(map: CityMap, file: RealRoofsFile): CityMap {
   }
   for (const known of (file.gone ?? []).map((index) => buildings[local(index)])) if (known) buildings[known.index] = { ...known, hidden: true };
   const lacked: MapBuilding[] = [];
-  for (const lattice of file.extra) {
+  const gates = new Map<number, [number, number]>();
+  for (let i = 0; i + 2 < (file.gates?.length ?? 0); i += 3) gates.set(file.gates![i]!, [local(file.gates![i + 1]!), file.gates![i + 2]! * REGION_STEP]);
+  for (const [i, lattice] of file.extra.entries()) {
     const rings = ringsOf(lattice), outer = rings[0]!, box = boxOf(outer), { model, cover } = read(box);
     const { u, v, lo, hi } = orientedBox(outer), a = (lo[0] + hi[0]) / 2, b = (lo[1] + hi[1]) / 2, centre: Point2 = [a * u[0] + b * v[0], a * u[1] + b * v[1]];
     if (!pointInRing(centre, map.outline)) continue;
@@ -111,6 +92,13 @@ export function withRealRoofs(map: CityMap, file: RealRoofsFile): CityMap {
       centre, box, ...(cover && { cover }) };
     building.roofModel = fittedRoof(model, building);
     building.top = roofRange(building.roofModel, rings)[1];
+    const gate = gates.get(i), house = gate && buildings[gate[0]];
+    if (gate && !house) continue;
+    if (house) {
+      // Part of its house: its walls are the house's, and it goes away with it.
+      Object.assign(building, { use: house.use, year: house.year, base: gate![1], partOf: house.index });
+      buildings[house.index] = { ...house, parts: [...house.parts ?? [], building.index] };
+    }
     buildings.push(building);
     lacked.push(building);
   }

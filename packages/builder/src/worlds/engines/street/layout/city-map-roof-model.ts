@@ -4,43 +4,16 @@
 // region of it (a dormer, a raised wing, a penthouse set back). The roof over a point is the highest piece there, or
 // the flat `base` where the pieces leave the footprint uncovered. Heights are in units above the building's ground.
 import { CITY_UNIT } from "./city-map-format.ts";
+import { lowest, planeAt, type RoofModel, type RoofPiece, type RoofPlane } from "./city-map-roof-parts.ts";
 import { farPatchwork } from "./city-map-roof-patchwork.ts";
 import type { Point2 } from "./street-path-types.ts";
-
-/** A city's baked roofs, packages/registry/cities/<id>/roofs.json beside its map (scripts/city-map-bake-roofs.ts): the
- *  credit the model's licence asks for, the buildings with a real roof (delta-coded indices into the map's buildings)
- *  and each one's roof in their order, as `readRoofModel` reads it. */
-export interface CityRoofsFile { attribution: string; buildings: number[]; data: number[] }
-
-/** A roof plane: its height `h` over (x, z), rising `gx` and `gz` a unit along x and z. */
-export interface RoofPlane { h: number; x: number; z: number; gx: number; gz: number }
-/** Planes whose lowest is the roof, over the whole footprint or within a convex region (counter-clockwise). */
-export interface RoofPiece { planes: RoofPlane[]; region?: Point2[]; paint?: RoofPaint }
-/** What a piece is laid with where the roof was surveyed: a cover (shared/three/roof-cover-chunks.ts) and its colour. */
-export interface RoofPaint { cover: number; color: readonly [number, number, number] }
-export interface RoofModel {
-  pieces: RoofPiece[];
-  // A raw fit tolerates small sample offsets. After closing rounding seams, the
-  // wall must change height at the same edge that clips the rendered roof.
-  edgeSlack?: number;
-  // A flat roof under the pieces where they leave the footprint uncovered, or 0 when they cover it all.
-  base: number;
-}
+export { lowest, planeAt, type CityRoofsFile, type RealRoofsFile, type RoofModel, type RoofPaint, type RoofPiece, type RoofPlane } from "./city-map-roof-parts.ts";
 
 // The file's heights are in decimetres.
 const DM = 10 * CITY_UNIT;
 // A point this near a region's edge (units) counts as inside it.
 const EDGE = 1e-3;
 export const FITTED_EDGE = 1e-6;
-
-export const planeAt = (p: RoofPlane, x: number, z: number): number => p.h + p.gx * (x - p.x) + p.gz * (z - p.z);
-
-/** The lowest of some planes over (x, z): a piece's roof there, whether or not its region holds the point. */
-export const lowest = (planes: readonly RoofPlane[], x: number, z: number): number => {
-  let h = Infinity;
-  for (const p of planes) h = Math.min(h, planeAt(p, x, z));
-  return h;
-};
 
 // Each region's edges as start point and unit direction, worked out once.
 const edgesOf = new WeakMap<readonly Point2[], Float64Array>();

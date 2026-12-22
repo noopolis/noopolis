@@ -3,7 +3,7 @@
 // `<id>.page.<column>-<row>`), and parsed a slice at a time on the page's main thread.
 import type { CityOverviewFile } from "./city-overview-format.ts";
 import { parseJsonSliced } from "./city-map-json.ts";
-import type { RealRoofsFile } from "./city-map-real-roofs.ts";
+import type { RealRoofsFile } from "./city-map-roof-parts.ts";
 import type { CityMapFiles } from "./city-map-settled.ts";
 
 interface OfflineCityHost { __noopolisCityMap?: (id: string) => string | null }

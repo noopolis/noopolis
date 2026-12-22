@@ -8,8 +8,8 @@ import { cropCityMap } from "../layout/city-map-crop.ts";
 import { cityMap, type CityMap, type MapBuilding } from "../layout/city-map-data.ts";
 import { mapLandmark } from "../layout/city-map-landmarks.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
-import { packRoofPaint, roofPaint, withRealRoofs, type RealRoofsFile } from "../layout/city-map-real-roofs.ts";
-import { roofHeight, simplerRoof } from "../layout/city-map-roof-model.ts";
+import { packRoofPaint, roofPaint, withRealRoofs } from "../layout/city-map-real-roofs.ts";
+import { roofHeight, simplerRoof, type RealRoofsFile } from "../layout/city-map-roof-model.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { heightAt } from "./city-backdrop-roof-line.ts";
 import { shellOf, skippedBuilding } from "./city-backdrop-buildings.ts";
@@ -28,9 +28,9 @@ beforeAll(async () => {
 });
 const named = (name: string): MapBuilding => map.buildings.find((b) => b.name === name)!;
 
-/** How high the drawn houses stand over a point, in metres. */
-function built(on: CityMap, [x, z]: Point2): number {
-  const over = on.buildingsNear(x, z).filter((b) => !skippedBuilding(b, NONE) && inFootprint([x, z], b.rings));
+/** How high the drawn houses stand over a point, in metres; `below` leaves out what starts higher than that (a gate). */
+function built(on: CityMap, [x, z]: Point2, below = Infinity): number {
+  const over = on.buildingsNear(x, z).filter((b) => !skippedBuilding(b, NONE) && b.base * CITY_UNIT < below && inFootprint([x, z], b.rings));
   return Math.max(0, ...over.map((b) => (heightAt(shellOf(b, b.partOf === undefined ? b : on.buildings[b.partOf]!, "berlin"), x, z) - GROUND_Y) * CITY_UNIT));
 }
 /** Points along a line of corners, at most `step` apart. */
@@ -81,9 +81,19 @@ describe("Berlin's surveyed roofs", () => {
     const ways = map.ways.filter((w) => w.layer >= 0 && !(w.flags & 18)).flatMap((w) => w.points.slice(1).map((q, i): Point2 =>
       [(q[0] + w.points[i]![0]) / 2, (q[1] + w.points[i]![1]) / 2]));
     const spots: Point2[] = [...map.trees.map((t): Point2 => [t[0], t[1]]), ...map.furniture.map((f) => f.at), ...ways];
-    const grown = spots.filter((at) => built(map, at) < 1 && built(roofed, at) >= 1);
+    const grown = spots.filter((at) => built(map, at) < 1 && built(roofed, at, 3) >= 1);
     // A path may end at a door, half a step inside the wall's line.
     expect(grown.length / spots.length).toBeLessThan(0.0005);
+  });
+
+  it("stands over a path through a house as a gate that belongs to the house", () => {
+    const gates = roofed.buildings.slice(map.buildings.length).filter((b) => b.partOf !== undefined);
+    expect(gates.length).toBeGreaterThan(20);
+    for (const gate of gates) {
+      expect(gate.base * CITY_UNIT).toBeGreaterThan(3);
+      expect(gate.top).toBeGreaterThan(gate.base);
+      expect(roofed.buildings[gate.partOf!]!.parts).toContain(gate.index);
+    }
   });
 
   it("lets no building part hang in the air", () => {

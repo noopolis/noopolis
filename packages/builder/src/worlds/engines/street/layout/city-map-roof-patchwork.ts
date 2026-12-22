@@ -1,5 +1,5 @@
 // A surveyed roof is a patchwork of single faces, so none of them stands for the whole roof from afar.
-import { lowest, type RoofModel, type RoofPiece } from "./city-map-roof-model.ts";
+import { lowest, type RoofModel, type RoofPiece } from "./city-map-roof-parts.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 // A face over less of the footprint than this drops out from afar.
