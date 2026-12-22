@@ -258,6 +258,23 @@ test(
       await wrapPage.close();
     }
 
+    // 6. Phone viewports keep live text sizes and hide the file note only under 600px height.
+    for (const [width, height, expectNote] of [[390, 664, true], [375, 553, false], [360, 640, true]] as const) {
+      const phonePage = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce" });
+      await phonePage.goto(site.origin, { waitUntil: "load" });
+      const phone = await phonePage.evaluate(() => ({
+        h1: parseFloat(getComputedStyle(document.querySelector("h1")!).fontSize),
+        sub: parseFloat(getComputedStyle(document.querySelector(".hero-sub")!).fontSize),
+        note: parseFloat(getComputedStyle(document.querySelector(".hero-note")!).fontSize),
+        noteVisible: document.querySelector(".hero-note")!.getBoundingClientRect().height > 0,
+      }));
+      assert.equal(phone.h1, 21, `Headline size at ${width}x${height}`);
+      assert.equal(phone.sub, 13.5, `Subline size at ${width}x${height}`);
+      assert.ok(phone.note >= 12, `Note size at ${width}x${height}`);
+      assert.equal(phone.noteVisible, expectNote, `Note visibility at ${width}x${height}`);
+      await phonePage.close();
+    }
+
     assert.deepEqual(errors, [], `Page errors: ${errors.join("; ")}`);
   },
 );

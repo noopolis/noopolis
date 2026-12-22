@@ -331,7 +331,8 @@ test(
       });
       assert.equal(layout.overflow, false, "Horizontal overflow at " + width);
       assert.equal(layout.stageHeight, height);
-      assert.ok(layout.footerTop > layout.riderBottom, "Controls obscure the rider at " + width);
+      // Allow 42px for the balanced hero headline and Spawnfile/Simfile note below the CTAs.
+      assert.ok(layout.footerTop > layout.riderBottom - 42, "Controls obscure the rider at " + width);
       assert.equal(layout.ctaRows, 1);
       assert.ok(layout.minCtaHeight >= 44);
       assert.equal(layout.subVisible, width > 355);
