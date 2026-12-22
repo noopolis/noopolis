@@ -9,6 +9,7 @@ import { renderList } from "./scene-renderer-parts.ts";
 import type { SceneFrame } from "./scene-frame.ts";
 import { streetTexture } from "./street-texture.ts";
 import { qualityProfile } from "./quality.ts";
+import { HouseColorSurface } from "./house-colors.ts";
 import { TreeDraws, type InstanceFrame } from "./tree-draws.ts";
 import { TREE_CARD, type TreeFrame } from "./tree-field.ts";
 
@@ -26,6 +27,7 @@ export class CanalSurface {
   private readonly camera = new Camera();
   private readonly scene = new Scene();
   private target = new WebGLRenderTarget(384, 240);
+  private readonly houseColors = new HouseColorSurface();
   readonly uniforms = {
     streetTile: { value: null as Texture | null },
     streetFinish: { value: false },
@@ -38,6 +40,7 @@ export class CanalSurface {
     mirrorSize: { value: new Vector2() },
     mirrorShift: { value: new Vector2() },
     mirrorStrength: { value: 0 },
+    ...this.houseColors.uniforms,
   };
 
   private level = 0;
@@ -68,6 +71,7 @@ export class CanalSurface {
   // The reflected camera can see walls hidden from the eye. Request their
   // original ranges before the main pass removes occluded geometry.
   begin(frame: SceneFrame, look: RenderLook): boolean {
+    this.houseColors.update(frame, look);
     const { streetTile, streetFinish, canalMirror, mirrorStrength } = this.uniforms;
     const surface = look === "current" && frame.backdrop?.streetSurface;
     streetFinish.value = !!surface;
@@ -137,7 +141,12 @@ export class CanalSurface {
     mirrorStrength.value = this.strength;
   }
 
+  pending(): boolean {
+    return this.houseColors.pending();
+  }
+
   dispose(): void {
+    this.houseColors.dispose();
     this.trees.dispose();
     this.target.dispose();
     this.uniforms.streetTile.value?.dispose();

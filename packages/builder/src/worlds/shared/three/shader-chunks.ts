@@ -10,6 +10,7 @@ import { lightChunk } from "./light-chunks.ts";
 import { sunFragmentChunk } from "./sun-chunks.ts";
 import { roomLightChunk } from "./room-light-chunks.ts";
 import { roofCoverChunk, roofCoverInk } from "./roof-cover-chunks.ts";
+import { houseColorGableChunk } from "./house-color-chunks.ts";
 import { roofMaterialChunk } from "./material-pass-chunks.ts";
 // Model-space breathing, wrist and sleep motion of a robot body (robotMotionPoint in canvas2d, on the GPU).
 export const robotMotionShader = `
@@ -206,7 +207,7 @@ ${indoorChunk}
 ${roomLightChunk}
 ${lodFadeChunk}
 #ifndef AUTHORED_SURFACE
-${roofCoverChunk}${roofMaterialChunk}
+${roofCoverChunk}${roofMaterialChunk}${houseColorGableChunk}
 #ifndef MODERN_ONLY
 ${ancientUniforms}
 ${ancientSurfaceChunk}
@@ -239,7 +240,7 @@ void main(){
   if(smoothLit>0.5){ sunBiasScale=4.; sunShadowSoft=.6; }
 #ifndef AUTHORED_SURFACE
   float finish=roofCover-${FINISH_OFFSET}.;
-  vec3 ink=roofCover>.5 && finish<.5 ? roofSurface(inkBase,lightPoint,roofCover) : inkBase;
+  vec3 ink=roofCover>.5 && finish<.5 ? roofSurface(inkBase,lightPoint,roofCover) : applyHouseGableWall(inkBase,N,lightPoint,roofCover,isTraffic,lampFlag,indoorLit);
 #ifndef MODERN_ONLY
   if(ancientMaterial>.5 && finish>.5) {
     vec3 n=abs(N);
