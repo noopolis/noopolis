@@ -92,11 +92,11 @@ vec3 planarCanalWater(vec3 water,vec2 p,vec2 waves,float px,float shadowVis){
   }
   // Ripples weaken right next to the brick quay wall and moored boat hulls.
   float quayCalm=smoothstep(.05,1.45,travel);
-  vec2 rawSlope=(n1*.095+n2*.055*distFade)*mix(.24,1.,quayCalm)+waves*.014;
+  vec2 rawSlope=(n1*.085+n2*.048*distFade)*mix(.22,1.,quayCalm)+waves*.014;
   vec2 slope=wDir*rawSlope.x+wSide*rawSlope.y;
   vec3 normal=normalize(vec3(-slope.x,1.,-slope.y));
   vec3 sky=skyAir.z>.5?skyLookup(reflect(-eye,normal)):sunSkyTint;
-  sky=mix(sky,sunAmbient,.20)*mix(vec3(.32,.36,.44),vec3(.95,.93,.89),day);
+  sky=mix(sky,sunAmbient,.22)*mix(vec3(.24,.28,.36),vec3(.96,.94,.89),day);
   vec3 reflection=sky;
   float reflAlpha=0.;
   vec3 nightStreak=vec3(0.);
@@ -104,8 +104,8 @@ vec3 planarCanalWater(vec3 water,vec2 p,vec2 waves,float px,float shadowVis){
     vec2 right=vec2(-viewAway.y,viewAway.x);
     vec2 shift=vec2(-dot(slope,right)*max(.20,eye.y),dot(slope,viewAway));
     vec2 footprint=vec2(length(dFdx(p)),length(dFdy(p))*max(.08,eye.y));
-    vec2 ripple=shift*(.36*travel/(1.+travel*.18))/(mirrorSize*max(footprint,vec2(.0001)));
-    ripple=clamp(ripple,vec2(-.024,-.036),vec2(.024,.036))*mix(.22,1.,quayCalm);
+    vec2 ripple=shift*(.32*travel/(1.+travel*.18))/(mirrorSize*max(footprint,vec2(.0001)));
+    ripple=clamp(ripple,vec2(-.020,-.032),vec2(.020,.032))*mix(.20,1.,quayCalm);
     vec2 baseUv=clamp(uv+ripple,vec2(.002),vec2(.998));
     // Blur grows smoothly with reflection travel height and camera distance.
     float distBlur=clamp(.0010+.00105*travel+.00014*viewDist,.0010,.015);
@@ -120,39 +120,41 @@ vec3 planarCanalWater(vec3 water,vec2 p,vec2 waves,float px,float shadowVis){
     vec3 c3=s3.rgb+sky*(1.-s3.a),c4=s4.rgb+sky*(1.-s4.a);
     vec3 blurred=c0*.36+(c1+c2)*.20+(c3+c4)*.12;
     reflAlpha=s0.a*.36+(s1.a+s2.a)*.20+(s3.a+s4.a)*.12;
-    reflection=mix(sky,blurred,mirrorStrength);
+    reflection=mix(sky,blurred,mirrorStrength)*mix(1.,1.12,day*reflAlpha);
     // At dusk and night, stretch lit windows and lamps vertically into long soft rippled streaks.
     if(nightGlow>.01){
       vec3 acc=vec3(0.);
       float wSum=0.;
-      for(int i=-3;i<=3;i++){
+      for(int i=-4;i<=4;i++){
         float fi=float(i);
-        float dy=fi*(.011+.0022*abs(fi));
-        float dx=sin(fi*2.1+wp.y*4.5-waterClock*.8)*(.002+.006*abs(rawSlope.x));
+        float dy=fi*(.012+.0028*abs(fi));
+        float dx=sin(fi*1.9+wp.y*3.6-waterClock*.65)*(.0018+.0055*abs(rawSlope.x));
         vec4 ns=texture(canalMirror,clamp(baseUv+vec2(dx,dy),vec2(.002),vec2(.998)));
         float lum=max(ns.r,max(ns.g,ns.b));
-        float glow=smoothstep(.28,.85,lum)*ns.a;
-        float wt=exp(-fi*fi*.14);
+        float glow=smoothstep(.22,.78,lum)*ns.a;
+        float wt=exp(-fi*fi*.11);
         acc+=ns.rgb*glow*wt;
         wSum+=wt;
       }
-      float ripBand=.68+.32*sin(wp.y*10.+n1.y*6.-waterClock*1.2)*distFade;
-      nightStreak=(acc/max(wSum,.001))*nightGlow*ripBand*.95*mirrorStrength;
+      float ripBand=.72+.28*sin(wp.y*7.5+n1.y*5.-waterClock*.9)*distFade;
+      nightStreak=(acc/max(wSum,.001))*nightGlow*ripBand*1.45*mirrorStrength;
     }
   }
-  // Deep turbid Amsterdam canal water (~rgb 45, 42, 32 after post-tonemap), warm brown-green.
-  vec3 lightMod=mix(vec3(.24,.26,.30),clamp((sunAmbient+sunColor*.45)*sunGrade.w,vec3(.38),vec3(1.12)),day);
-  vec3 deepBody=vec3(.174,.164,.128)*lightMod*(.95+.09*n1.x);
-  // Subtle shade variation from direct sun without pale stripes.
-  deepBody*=mix(.88,1.06,shadowVis*day);
+  // Deep turbid Amsterdam canal water (~rgb 45-52, 42-49, 32-39 after post-tonemap), warm olive-brown.
+  // Skylight scatters evenly into turbid water even in street shade; direct sun warms open sunlit water.
+  vec3 dayScatter=mix(vec3(.88,.90,.85),clamp(sunAmbient*1.12+sunColor*.42,vec3(.86),vec3(1.18)),.55);
+  vec3 lightMod=mix(vec3(.24,.28,.33),dayScatter,day);
+  vec3 deepBody=vec3(.232,.226,.178)*lightMod*(.96+.08*n1.x);
+  // Direct sunlight scatters warm olive-amber inside turbid canal water; shaded canals stay deep olive-brown.
+  deepBody*=mix(vec3(.96),vec3(1.38,1.30,1.12),shadowVis*day);
   float ndv=clamp(dot(normal,eye),0.,1.);
-  // Bright sky reflects mainly at flat grazing angles; mirrored houses/trees show clearly over dark water.
+  // Bright sky reflects mainly at flat grazing angles; mirrored houses/trees show clearly over dark olive water.
   float skyFresnel=clamp(.03+.88*pow(1.-ndv,4.6),.03,.86);
-  float objFresnel=clamp(.22+.68*pow(1.-ndv,2.6),.22,.84);
+  float objFresnel=clamp(.34+.56*pow(1.-ndv,2.2),.34,.88);
   float reflMix=mix(skyFresnel,objFresnel,reflAlpha);
   vec3 result=mix(deepBody,reflection,reflMix)+nightStreak;
   // Soft contact darkening right at the brick quay waterline.
-  float contactAO=mix(.78,1.,smoothstep(0.,.55,travel));
+  float contactAO=mix(.88,1.,smoothstep(0.,.45,travel));
   return result*contactAO;
 }
 

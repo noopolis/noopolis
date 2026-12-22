@@ -356,7 +356,7 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     if(!sunkenCanal&&!planarWater)lit=waterSunReflection(lit,waveDx,waveDz,viewAway,viewTilt,shadowVis);
     if(lightOn>0.){
       // Water takes none of the light the lamps throw on the ground: it stays dark and mirrors the lights themselves.
-      lit+=lampLight(mirrored(p,px,world.y))*nightGlow;
+      lit+=lampLight(mirrored(p,px,world.y))*nightGlow*(planarWater?.32:1.);
       lamp=vec2(0.);
     }${withNormals ? `
     if(code!=1.) lit=mix(dry,lit,waterCoverage);` : ""}
