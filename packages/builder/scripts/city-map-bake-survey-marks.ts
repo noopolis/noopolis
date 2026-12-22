@@ -1,6 +1,8 @@
 // Road paint of a surveyed city as the rings its tiles draw. The orthophoto's paint comes ready measured
 // (city-map-trace-photo.py). Without it the survey's marking lines (each kind at its width and dash of the German road
 // marking rules) and barred areas stand in. Metres from the map's north-west corner.
+import { signedArea } from "../src/worlds/engines/street/layout/city-map-clip.ts";
+import { lineIndex, ringCentre } from "../src/worlds/engines/street/layout/city-map-plane.ts";
 import type { Point2 } from "../src/worlds/shared/layout/index.ts";
 
 interface Look { width: number; dash?: number; gap?: number }
@@ -74,4 +76,39 @@ export function paintBarred(ring: readonly Point2[]): Point2[][] {
     for (let k = 0; k + 1 < cuts.length; k += 2) rings.push(ribbon([cuts[k]!, cuts[k + 1]!].map((r): Point2 => [(s + r) * c, (r - s) * c]), .25));
   }
   return rings;
+}
+
+export interface TracedPaint { lines: { line: Point2[]; width: number }[]; areas: Point2[][] }
+export interface PaintGround {
+  /** Whether a point lies on a road that is painted. */
+  road: (p: Point2) => boolean;
+  /** Whether a tree, or the middle of a tram track, lies within a reach. */
+  tree: (p: Point2, reach: number) => boolean;
+  track: (p: Point2, reach: number) => boolean;
+}
+const lengthOf = (line: readonly Point2[]): number => line.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - line[i]![0], p[1] - line[i]![1]), 0);
+
+/** The orthophoto's paint without what only shines like it: polished rails, sleepers, bare branches and lone specks. */
+export function realPaint({ lines, areas }: TracedPaint, { road, tree, track }: PaintGround): TracedPaint {
+  const middle = (line: readonly Point2[]): Point2 => [(line[0]![0] + line.at(-1)![0]) / 2, (line[0]![1] + line.at(-1)![1]) / 2];
+  const kept = lines.map(({ line, width }) => ({ width, line: line.filter((p, i) => !i || Math.hypot(p[0] - line[i - 1]![0], p[1] - line[i - 1]![1]) > .02) })).filter(({ line }) => {
+    if (line.length < 2 || !road(middle(line))) return false;
+    if ([line[0]!, middle(line), line.at(-1)!].every((p) => track(p, .98) && !track(p, .46))) return false;
+    return lengthOf(line) > 1.5 || !tree(middle(line), 2.2);
+  });
+  const long = lineIndex(kept.flatMap(({ line }) => lengthOf(line) > 2 ? [line] : []), 8), at = kept.map(({ line }) => middle(line));
+  const cells = new Map<string, number>(), cell = ([x, z]: Point2, i = 0, j = 0): string => (Math.floor(x / 2.5) + i) + "," + (Math.floor(z / 2.5) + j);
+  for (const p of at) cells.set(cell(p), (cells.get(cell(p)) ?? 0) + 1);
+  const company = (p: Point2): boolean => {
+    let others = -1;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) others += cells.get(cell(p, i, j)) ?? 0;
+    return others > 0;
+  };
+  return {
+    lines: kept.filter(({ line }, i) => lengthOf(line) > 1 || company(at[i]!)),
+    areas: areas.filter((ring) => {
+      const p = ringCentre(ring);
+      return Math.abs(signedArea(ring)) > .1 && road(p) && !tree(p, 3.5) && !track(p, 1.3) && !!long.near(p, 5);
+    }),
+  };
 }

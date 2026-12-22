@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { SurveyUse } from "../src/worlds/engines/street/layout/city-map-survey.ts";
 import type { Point2 } from "../src/worlds/shared/layout/index.ts";
 import { AreaIndex, cutArea, cutLine } from "./city-map-bake-survey-geometry.ts";
-import { paintLine } from "./city-map-bake-survey-marks.ts";
+import { paintLine, realPaint } from "./city-map-bake-survey-marks.ts";
 import { placeObjects, type Placed } from "./city-map-bake-survey-objects.ts";
 import { fillRacks, parkCars } from "./city-map-bake-survey-parking.ts";
 import { standStops, stopKerb } from "./city-map-bake-survey-stops.ts";
@@ -83,6 +83,16 @@ test("a lane line is painted three metres in nine and an edge line through", () 
   const edge = paintLine(line, "2");
   expect(edge).toHaveLength(1);
   expect(area(edge[0]!)).toBeCloseTo(27 * .12);
+});
+
+test("traced paint loses rails, lone specks and what shines in a tree", () => {
+  const line = (...points: Point2[]) => ({ line: points, width: .12 }), letter = (x: number): Point2[] => box(x, x + .5, 2.6, 3.4);
+  const lane = line([0, 2], [30, 2]), rails = [-.72, .72].map((z) => line([0, z], [30, z])), dashes = [50, 50.7, 51.4].map((x) => line([x, 4], [x + .5, 4]));
+  const { lines, areas } = realPaint({ lines: [lane, ...rails, ...dashes, line([70, 4], [70.4, 4]), line([90, 4], [91, 4])], areas: [letter(10), letter(20), letter(60)] }, {
+    road: () => true, tree: ([x], reach) => Math.abs(x - 90) < reach || Math.abs(x - 20) < reach, track: ([, z], reach) => Math.abs(z) < reach,
+  });
+  expect(lines).toEqual([lane, ...dashes]);
+  expect(areas).toEqual([letter(10)]);
 });
 
 test("a sidewalk mapped on the road draws on the pavement on its own side", () => {

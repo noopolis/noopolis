@@ -18,10 +18,11 @@ import type { Point2 } from "../src/worlds/shared/layout/index.ts";
 import { SURVEY_LAYERS } from "./city-map-bake-survey-fetch.ts";
 import { AreaIndex, cutArea, cutLine, drawnArea, joinLines, ringsArea, runOf, type Grid, type Rings } from "./city-map-bake-survey-geometry.ts";
 import { cityMapFiles } from "#city-maps";
-import { paintBarred, paintLine, ribbon, TRACED } from "./city-map-bake-survey-marks.ts";
+import { paintBarred, paintLine, realPaint, ribbon, TRACED } from "./city-map-bake-survey-marks.ts";
 import { fillRacks, parkCars } from "./city-map-bake-survey-parking.ts";
 import { shiftGrids, shiftRoads, shiftTracks, shiftWalks, type Sample } from "./city-map-bake-survey-shift.ts";
 import { standStops, stopKerb } from "./city-map-bake-survey-stops.ts";
+import { DRIVABLE_WAYS } from "../src/worlds/engines/street/layout/city-map-way-width.ts";
 import { RESIDENT_SCALE } from "../src/worlds/engines/street/layout/city-map-levels.ts";
 import { resolveRealTransitStops } from "../src/worlds/engines/street/layout/city-stop-real.ts";
 import { resolveCityTransit } from "../src/worlds/engines/street/layout/city-transit-hubs.ts";
@@ -163,13 +164,19 @@ const paint = (rings: readonly Point2[][]): void => {
 const linesOf = ({ geometry }: SurveyFeature): Point2[][] => ((geometry.type === "LineString" ? [geometry.coordinates] : geometry.coordinates) as number[][][]).map(ringOf);
 const byHand = (TRACED[id] ?? []).map(ringOf), handed = lineIndex(byHand, 4), today = await features("paint_lines");
 for (const line of byHand) for (let i = 0; i + 1 < line.length; i++) paint(paintLine(line.slice(i, i + 2), "2"));
-for (const feature of today) for (const line of linesOf(feature)) {
-  const [a, b] = [line[0]!, line.at(-1)!], marks: Point2[] = [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], b];
-  // Polished rails shine as white as paint.
-  if (marks.every((p) => trams.near(p, .98) && !trams.near(p, .46))) count("traced lines that are rails");
-  else if (!handed.near(marks[1]!, .8)) paint([ribbon(line, Number(feature.properties.look) / 2)]);
-}
-for (const feature of await features("paint_areas")) for (const [ring] of polygonsOf(feature)) if (!handed.near(ringCentre(ring!), .8)) paint([ring!]);
+const streets = lineIndex(map.ways.filter(({ kind, points }) => kind !== "service" && DRIVABLE_WAYS.has(kind) && points.length > 1).map(({ points }) => points.map(metres)), 24);
+const crowns = new Spots();
+for (const at of trees) crowns.add(at, "");
+const traced = realPaint({
+  lines: today.flatMap((feature) => linesOf(feature).map((line) => ({ line, width: Number(feature.properties.look) }))),
+  areas: (await features("paint_areas")).flatMap((feature) => polygonsOf(feature).map(([ring]) => ring!)),
+}, {
+  road: (p) => !handed.near(p, .8) && (covered.at(p) ? !!covered.at(p, (use) => DRIVEN.has(use)) : !!streets.near(p, 9)),
+  tree: (p, reach) => !!crowns.find(p, reach, (gap) => gap < reach), track: (p, reach) => !!trams.near(p, reach),
+});
+count("traced lines that are no paint", today.length - traced.lines.length);
+paint(traced.lines.map(({ line, width }) => ribbon(line, width / 2)));
+paint(traced.areas);
 const coats = new AreaIndex<true>(), seen = new AreaIndex<true>();
 for (const feature of await features("coloured_areas")) for (const [ring] of polygonsOf(feature)) {
   coats.add([ring!], true);

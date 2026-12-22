@@ -71,8 +71,7 @@ export class SceneMaterials {
   private readonly facadeModeUniform: Uniform<number> = { value: 0 };
   private readonly open = new OpenWindowTexture();
   private readonly fixed = new Map<string, RawShaderMaterial>();
-  private readonly blends: RawShaderMaterial[] = [];
-  private usedBlends = 0;
+  private readonly blends: RawShaderMaterial[] = []; private usedBlends = 0;
   private readonly surfaces = new ModelSurfaces();
   private readonly paintingSurfaces = new PaintingSurfaces();
   private readonly surfaceBlends: RawShaderMaterial[] = [];
@@ -165,8 +164,7 @@ export class SceneMaterials {
   ground(detailed = false): RawShaderMaterial {
     return this.cached(detailed ? this.groundPatch ? "ground/patched" : "ground/detailed" : "ground", () => this.flatGround(detailed, {
       depthFunc: AlwaysDepth, stencilFunc: NotEqualStencilFunc, stencilRef: 1, stencilFuncMask: 1, stencilZPass: ReplaceStencilOp,
-      ...(detailed && this.groundPatch && { fragmentShader: this.groundPatch(groundDetailedFragmentShader) }),
-    }));
+    }, detailed ? this.groundPatch : undefined));
   }
 
   // Water sunk below its quays (city.json canals) takes its pixels at street level as the ground does but draws nothing
@@ -186,9 +184,9 @@ export class SceneMaterials {
     }));
   }
 
-  private flatGround(detailed: boolean, state: ShaderMaterialParameters): RawShaderMaterial {
+  private flatGround(detailed: boolean, state: ShaderMaterialParameters, patch = (source: string): string => source): RawShaderMaterial {
     return new RawShaderMaterial({
-      vertexShader: groundVertexShader, fragmentShader: detailed ? groundDetailedFragmentShader : groundFragmentShader, glslVersion: GLSL3,
+      vertexShader: groundVertexShader, fragmentShader: patch(detailed ? groundDetailedFragmentShader : groundFragmentShader), glslVersion: GLSL3,
       ...(this.cityDefine ? { defines: { [this.cityDefine]: 1 } } : {}),
       uniforms: { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...(detailed ? this.detail : {}) },
       side: DoubleSide, transparent: false, blending: NoBlending, stencilWrite: true, ...state,
