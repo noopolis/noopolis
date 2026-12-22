@@ -123,16 +123,7 @@ vec3 roofSurface(vec3 base,vec3 p,float cover){
     // Dark wet algae / water lap stain right at the waterline.
     float wetEdge=1.-smoothstep(-.62,-.42,up+(dampPatch-.5)*.06);
     brickCol*=mix(1.,.44,wetEdge);
-    if(planarWater){
-      // Light stone coping lip with weathered block joints and a subtle shadow line under the overhang.
-      float capMask=smoothstep(.178,.190,up);
-      float underLip=1.-smoothstep(.135,.178,up)*(.16*(1.-capMask));
-      float stoneIdx=floor(along/.45);
-      float stoneEdge=min(fract(along/.45),1.-fract(along/.45))*.45;
-      float stoneSeam=1.-smoothstep(.003,.010,stoneEdge);
-      vec3 capCol=vec3(.66,.64,.59)*(.93+.12*roofHash(vec2(stoneIdx,7.)))*(1.-.28*stoneSeam);
-      brickCol=mix(brickCol*underLip,capCol,capMask);
-    }
+    if(planarWater) brickCol*=1.-.16*smoothstep(.17,.22,up); // The shadow of the coping stone.
     return brickCol;
   }
   float strips=p.x/${g(STRIP)}, v=fract(strips);
