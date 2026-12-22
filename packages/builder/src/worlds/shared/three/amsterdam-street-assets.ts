@@ -53,14 +53,12 @@ function unpackMesh(mesh: GlbMesh, lit: boolean, isLamp: boolean, tint?: readonl
     let g = fields[vi * 4 + 1]!;
     let b = fields[vi * 4 + 2]!;
     const flag = fields[vi * 4 + 3]!;
-    if (tint && flag < 0.2 && r + g + b > 0.35 && Math.max(r, g, b) - Math.min(r, g, b) < 0.25) {
-      // Recolour neutral bike frame tubes into varied Dutch bicycle colours while preserving tyres & bright chrome.
-      const lum = (r + g + b) / 3;
-      if (lum > 0.14 && lum < 0.72) {
-        r = Math.min(1, tint[0] * (0.65 + lum * 0.7));
-        g = Math.min(1, tint[1] * (0.65 + lum * 0.7));
-        b = Math.min(1, tint[2] * (0.65 + lum * 0.7));
-      }
+    if (tint && flag > 0.22 && flag < 0.52) {
+      // Only the glossy enamel of a bicycle's frame and fenders takes the colour; tyres, saddle, basket and rims keep theirs.
+      const shade = 0.72 + Math.min(0.45, (r + g + b) / 3 * 1.4);
+      r = Math.min(1, tint[0] * shade);
+      g = Math.min(1, tint[1] * shade);
+      b = Math.min(1, tint[2] * shade);
     }
     if (flag > 0.82 && lit) {
       // Street lamp globe emits bright LAMP_EMIT (lampFlag=1); houseboat windows preserve warm room gradient (lampFlag=2).
@@ -92,10 +90,10 @@ function unpackMesh(mesh: GlbMesh, lit: boolean, isLamp: boolean, tint?: readonl
 }
 
 const BIKE_TINTS: Readonly<Record<string, readonly [number, number, number]>> = {
-  "bike-omafiets-green": [0.16, 0.30, 0.20],
-  "bike-omafiets-red": [0.46, 0.14, 0.14],
-  "bike-vintage-blue": [0.16, 0.24, 0.38],
-  "bike-road-cream": [0.70, 0.64, 0.50],
+  "bike-omafiets-green": [0.09, 0.16, 0.11],
+  "bike-omafiets-red": [0.25, 0.09, 0.09],
+  "bike-vintage-blue": [0.10, 0.14, 0.22],
+  "bike-road-cream": [0.38, 0.36, 0.31],
 };
 
 function baseSlugOf(slug: string): string {
