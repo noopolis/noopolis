@@ -125,9 +125,7 @@ test("amsterdam: Transit and Activity heatmaps toggle on/off, paint pixels, and 
   assert.ok(jumpStats.coveragePct >= 4, `expected Activity density field during jump >= 4%, got ${jumpStats.coveragePct.toFixed(2)}%`);
 
   // Stop jump and verify Activity remains on until switched off.
-  // The progress text beside the button moves it a few pixels each frame, so on a slow renderer the jump ends before
-  // the button holds still. `force` keeps the real mouse click and only drops that wait.
-  await page.locator(".traffic-jb-stop").click({ force: true });
+  await page.locator(".traffic-jb-stop").click();
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 30_000 });
   await page.waitForFunction(() => !document.querySelector<HTMLElement>(".orbit-pane")?.dataset["trafficJump"], undefined, { timeout: 10_000 });
   await painted(page);

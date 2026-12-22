@@ -118,6 +118,8 @@
 .traffic-jb-sub {
   color: var(--ink-soft);
   font-size: var(--text-sm);
+  /* Digits of one width: the running clock must not push the button beside it to and fro. */
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .traffic-jb-stop {
