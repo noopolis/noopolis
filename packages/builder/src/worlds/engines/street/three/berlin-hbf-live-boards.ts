@@ -107,8 +107,8 @@ function buildMasterBoardMesh(board: MasterBoard, departures: readonly HbfDepart
 }
 
 // The shared clock face stacks its dial, marks and hands 2.5 mm apart: too thin for these clocks, which are read from
-// across a hall. Its layers stand this many times further out.
-const CLOCK_LAYER_STRETCH = 6;
+// across a hall. Its layers stand this many times further out, and the rim this many times further back.
+const CLOCK_LAYER_STRETCH = 8, CLOCK_RIM_STRETCH = 20;
 
 function buildLiveClockMesh(radius: number, simSecondsOfDay: number): CityMesh {
   const sec = Math.floor(((simSecondsOfDay % 86400) + 86400) % 86400);
@@ -120,7 +120,10 @@ function buildLiveClockMesh(radius: number, simSecondsOfDay: number): CityMesh {
     for (const dir of [1, -1] as const) {
       const first = mesh.vertices.length, face = dir * (d / 2);
       drawAnalogClockFace(mesh, 0, 0, face, radius, simSecondsOfDay, "ns", dir);
-      for (let i = first + 2; i < mesh.vertices.length; i += 6) mesh.vertices[i] = face + (mesh.vertices[i]! - face) * CLOCK_LAYER_STRETCH;
+      for (let i = first + 2; i < mesh.vertices.length; i += 6) {
+        const out = mesh.vertices[i]! - face;
+        mesh.vertices[i] = face + out * (out * dir < 0 ? CLOCK_RIM_STRETCH : CLOCK_LAYER_STRETCH);
+      }
     }
     return calibrateBoardMesh(mesh, radius * 1.4, 1.15, 1.32);
   });
