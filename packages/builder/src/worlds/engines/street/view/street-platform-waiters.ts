@@ -62,7 +62,7 @@ function buildFriedrichstrasseSpots(): WaitSpot[] {
 
   // 2. Small conversation groups (2-3 commuters facing one another across the platform).
   const groups: readonly (readonly [number, number, number])[] = [
-    [-35.5, 4.1, 3], [-12.8, 4.4, 2], [-7.2, 8.9, 3], [4.4, 4.3, 2], [29.8, 4.2, 3], [41.5, 8.8, 2],
+    [-35.5, 4.1, 3], [-12.8, 4.4, 2], [-7.2, 8.9, 3], [-4.8, 4.6, 2], [29.8, 4.2, 3], [41.5, 8.8, 2],
   ];
   groups.forEach(([cu, cv, count], gi) => {
     const r = count === 2 ? 0.58 : 0.72;
