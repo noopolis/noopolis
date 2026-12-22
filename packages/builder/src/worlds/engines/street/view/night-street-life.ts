@@ -8,7 +8,7 @@ import { windowRooms } from "../layout/city-map-window-rooms.ts";
 import { venueLifePoses } from "../layout/pompeii-theatre-life.ts";
 import { AMPHITHEATRE, venueBuilding } from "../layout/pompeii-venue-schedule.ts";
 import type { NightPose } from "../layout/red-window-figures.ts";
-import { marketItems } from "../three/pompeii-amphitheatre-market.ts";
+import { marketItems, wallFootItems } from "../three/pompeii-amphitheatre-market.ts";
 import { offeringItems } from "../three/pompeii-temple-offerings.ts";
 import { drawnStands, type DrawnStands } from "../three/pompeii-stands.ts";
 import { shellHides } from "./venue-shell-cull.ts";
@@ -55,7 +55,7 @@ export function venueStands(map: CityMap | undefined, minute: number | undefined
   if (map?.city !== "pompeii" || minute === undefined || minute < 0) return noStands;
   const b = (open?.amount ?? 0) > 0.5 ? venueBuilding(map, AMPHITHEATRE) : undefined, eye = camera.perspective?.eye;
   if (b && opensAs(map, b.index, places) === open?.id) return noStands;
-  const { poses, items } = drawnStands(map, minute % 1440, camera, (shell) => (x, y, z) => !!eye && shellHides(shell, eye, x, y, z)), things = [...marketItems(map, minute % 1440, camera), ...offeringItems(map, minute % 1440, camera)];
+  const { poses, items } = drawnStands(map, minute % 1440, camera, (shell) => (x, y, z) => !!eye && shellHides(shell, eye, x, y, z)), things = [...marketItems(map, minute % 1440, camera), ...offeringItems(map, minute % 1440, camera), ...wallFootItems(map, camera)];
   return { poses, items: things.length ? [...items, ...things] : items };
 }
 

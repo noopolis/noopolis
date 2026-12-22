@@ -1,5 +1,5 @@
-// The vineyards round Pompeii: rows of vines on stakes near the town, low strips of leaves far off, where a plant is
-// less than a pixel. Attested: vines on stakes, from the root and stake holes of the vineyards dug inside the walls.
+// The vineyards round Pompeii. In the detailed look: rows of vines on stakes near the town, low strips of leaves far off, where a plant is
+// less than a pixel. In the other looks: hedges. Attested: vines on stakes, from the root and stake holes of the vineyards dug inside the walls.
 import type { CityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
@@ -12,6 +12,20 @@ const VINE_DARK: Rgb = rgb("#4a6330"), VINE_LIGHT: Rgb = rgb("#66803f"), TIMBER:
 export function hash01(seed: number): number {
   const s = Math.sin(seed * 91.37 + 17.13) * 43758.5453;
   return s - Math.floor(s);
+}
+
+const HEDGE_DARK: Rgb = rgb("#456630"), HEDGE_LIGHT: Rgb = rgb("#5a7c3d");
+/** A planting of vines as one clipped hedge with a stake at each end. */
+export function drawVineRow(sink: BackdropSink, _map: CityMap, x: number, z: number, w: number, d: number, h: number, yaw: number, sampleH: HeightFn): void {
+  const y = GROUND_Y + sampleH(x, z);
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const shade = ((Math.round(x * 0.2 + z * 0.2) & 1) === 0) ? HEDGE_DARK : HEDGE_LIGHT;
+  // Lower vine trellis hedge + slightly narrower sunlit upper canopy crest + timber end stakes.
+  rotBox(sink, x, z, y - 0.25, w, d, h * 0.72 + 0.25, yaw, shade, HEDGE_LIGHT);
+  rotBox(sink, x, z, y + h * 0.7, w * 0.96, d * 0.62, h * 0.34, yaw, HEDGE_LIGHT, HEDGE_LIGHT);
+  for (const end of [-0.48, 0.48] as const) {
+    rotBox(sink, x + c * w * end, z + s * w * end, y - 0.25, 0.28, 0.28, h * 1.08 + 0.25, yaw, TIMBER_DARK, TIMBER);
+  }
 }
 
 /** Vines within this of the town are drawn plant by plant, further off as low strips: world units. */

@@ -47,7 +47,7 @@ import { drawBridgeArches, drawQuayWalls } from "./city-quay-walls.ts";
 import { BackdropSink, FacadeSink } from "./city-backdrop-sink.ts";
 import { drawTerrainFallbackLand } from "./city-backdrop-terrain.ts";
 import { cityRange, plainHorizon } from "./city-range.ts";
-import { buildHorizonDrawInSteps } from "./city-backdrop-horizon.ts";
+import { buildHorizonDrawInSteps, horizonInLook } from "./city-backdrop-horizon.ts";
 import { cityDetail } from "./city-detail.ts";
 import { detailDressing } from "./city-detail-dressing.ts";
 import { TILE as DETAIL_TILE } from "./city-detail-index.ts";
@@ -205,7 +205,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     ...(ancientMaterial && { ancientMaterial }),
     ...(paintings && { paintings }),
     ...(extent && { extent }),
-    ...(horizonSource && { horizon: () => horizon }),
+    ...(horizonSource && { horizon: () => (horizon = horizonInLook(horizon)) }),
     ...((map.trees.length || map.yards?.trees.length || map.city === "pompeii") && { trees: buildTrees }),
     nearbyBuildings: box => index.housesIn(box).map(b => {
       const known = prisms.get(b);

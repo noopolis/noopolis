@@ -18,7 +18,7 @@ import {
   collectBoundaryExits, drawItem, drawRoad, pitchedRoof, rotBox, type RoadJoinContext,
 } from "./city-backdrop-horizon-features.ts";
 import { BackdropSink, rgb, type Rgb } from "./city-backdrop-sink.ts";
-import { drawVines, hash01 } from "./pompeii-vines.ts";
+import { drawVineRow, drawVines, hash01 } from "./pompeii-vines.ts";
 
 type HeightFn = (x: number, z: number) => number;
 
@@ -258,7 +258,7 @@ function drawConjecturalSarnoPort(sink: BackdropSink, sampleH: HeightFn): void {
 }
 
 /** Adds near-hinterland vineyard trellis blocks in the agricultural apron around Pompeii's walls. */
-function drawNearHinterlandVineyards(sink: BackdropSink, map: CityMap, sampleH: HeightFn): void {
+function drawNearHinterlandVineyards(sink: BackdropSink, map: CityMap, sampleH: HeightFn, lifelike: boolean): void {
   const blocks: readonly { readonly at: readonly [number, number]; readonly rows: number; readonly lenM: number; readonly yaw: number }[] = [
     // South plain between Porta di Stabia / Porta Nocera and the Sarno River.
     { at: [-38, 225], rows: 5, lenM: 78, yaw: 0.20 },
@@ -286,7 +286,7 @@ function drawNearHinterlandVineyards(sink: BackdropSink, map: CityMap, sampleH: 
       const off = (k - (blk.rows - 1) * 0.5) * spacingU;
       const rx = blk.at[0] - sa * off, rz = blk.at[1] + ca * off;
       if (!isPompeiiHinterlandLand(map, rx, rz, 10)) continue;
-      drawVines(sink, map, rx, rz, blk.lenM / CITY_UNIT, 3.0 / CITY_UNIT, 2.2 / CITY_UNIT, blk.yaw, sampleH);
+      (lifelike ? drawVines : drawVineRow)(sink, map, rx, rz, blk.lenM / CITY_UNIT, 3.0 / CITY_UNIT, 2.2 / CITY_UNIT, blk.yaw, sampleH);
     }
   }
 }
@@ -297,6 +297,7 @@ export function* buildPompeiiHorizonStructuresInSteps(
   features: CityHorizonFeaturesFile,
   sampleH: HeightFn,
   join?: RoadJoinContext,
+  lifelike = false,
 ): WorkSteps<Float32Array> {
   const sink = new BackdropSink(1 << 17);
   const exits = join ? collectBoundaryExits(join) : [];
@@ -324,7 +325,7 @@ export function* buildPompeiiHorizonStructuresInSteps(
     if (kind === 2 || kind === 3 || kind === 4) continue;
     if ((kind === 6 || kind === 7) && Math.hypot(x, z) <= POMPEII_INSTANCED_TREE_RADIUS) continue;
     if (kind === 5) {
-      drawVines(sink, map, x, z, w, d, h, yaw, sampleH);
+      (lifelike ? drawVines : drawVineRow)(sink, map, x, z, w, d, h, yaw, sampleH);
     } else if (kind === 6) {
       // Distant Vesuvian foothill olive tree with multi-tiered crown silhouette.
       const y = GROUND_Y + sampleH(x, z);
@@ -364,7 +365,7 @@ export function* buildPompeiiHorizonStructuresInSteps(
   yield;
 
   // 4. Near-hinterland vineyard trellis blocks filling empty land outside all sides of Pompeii.
-  drawNearHinterlandVineyards(sink, map, sampleH);
+  drawNearHinterlandVineyards(sink, map, sampleH, lifelike);
   yield;
 
   // 5. Conjectural AD 79 Sarno River Port (Bottaro candidate) + Via Marina coastal shore landing.

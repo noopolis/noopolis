@@ -149,8 +149,8 @@ export const AMPH_MAT: Readonly<Record<string, Material>> = {
   greyTuff: ancientPaint("greyTuff", "#9a8e7a"),
   greyTuffDark: ancientPaint("greyTuff", "#7e7361"),
   yellowTuff: ancientPaint("yellowTuff", "#baa073"),
-  // The squared blocks of its arches and piers are a brownish tuff, close to the grey one, not the golden stone.
-  brownTuff: ancientPaint("greyTuff", "#9f9684"),
+  // The squared blocks of its arches and piers: a brownish tuff in the detailed look, the golden stone in the others.
+  brownTuff: ancientPaint("brownTuff", "#baa073"),
   brick: ancientPaint("latericium", "#b46d50"),
   brickDark: ancientPaint("latericium", "#94553c"),
   sarno: ancientPaint("sarno", "#d2c7b1"),

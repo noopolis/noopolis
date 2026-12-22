@@ -7,7 +7,6 @@ import { citySolids, inFootprint, type CitySolids, type FloorFixtures, type Plac
 import { boxOf, type CityMap, type MapBuilding } from "./city-map-data.ts";
 import { drawAmphitheatreCavea } from "./pompeii-amphitheatre-cavea.ts";
 import { drawAmphitheatreDoors } from "./pompeii-amphitheatre-doors.ts";
-import { drawWallFoot } from "./pompeii-amphitheatre-outside.ts";
 import { drawAmphitheatreExterior } from "./pompeii-amphitheatre-exterior.ts";
 import {
   AMPHITHEATRE_PLAN as P, AMPH_MAT as MAT, TAU, amphitheatreFrame, mToU,
@@ -31,7 +30,6 @@ export function drawAmphitheatre(m: CitySolids, map: CityMap, b: MapBuilding): n
   drawAmphitheatreCavea(m, f);
   drawAmphitheatreExterior(m, f);
   drawAmphitheatreDoors(m, f);
-  drawWallFoot(m, map, f);
   return f.extY + mToU(P.summaParapetTopAboveExtM + 3.0);
 }
 

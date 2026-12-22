@@ -78,8 +78,7 @@ function drawOuterFacadeAndAgger(m: CitySolids, f: AmphitheatreFrame): void {
     // Low outer stone parapet along upper ambulatory terrace (open at all 4 stair landing bays: 4, 14, 23, 24, 38).
     if (!OPEN_LANDING_BAYS.has(i)) {
       const cIn0 = f.ringAt(rPier - 0.45, a0), cIn1 = f.ringAt(rPier - 0.45, a1);
-      quad(m, pOut0, pOut1, yWalk, yCurbTop - mToU(0.14), MAT.incertum!, outLight);
-      quad(m, pOut0, pOut1, yCurbTop - mToU(0.14), yCurbTop, MAT.sarno!, outLight);
+      quad(m, pOut0, pOut1, yWalk, yCurbTop, MAT.incertum!, outLight);
       quad(m, cIn1, cIn0, yWalk, yCurbTop, MAT.incertumDark!, outLight * 0.85);
       flatBand(m, cIn0, cIn1, pOut0, pOut1, yCurbTop, MAT.sarno!, 0.96);
     }
