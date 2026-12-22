@@ -13,7 +13,7 @@ import { CameraFeed } from "./CameraFeed.tsx";
 import { CameraMap } from "./CameraMap.tsx";
 import { leaveDesk, lookAtDesk } from "./camera-desk-look.ts";
 import { SystemsArt } from "./SystemsArt.tsx";
-import { mayEditStation, watchRole, type CameraPage, type Watching } from "./camera-model.ts";
+import { freeStill, mayEditStation, watchRole, type CameraPage, type FreeStill, type Watching } from "./camera-model.ts";
 
 export interface CameraPagesProps {
   project: Society;
@@ -311,13 +311,13 @@ function CameraArea({ ids, on, page }: { ids: readonly string[]; on: boolean; pa
   }, [on]);
   React.useEffect(() => {
     if (!on) return;
-    let last = "", still = 0;
+    // The engine marks the pane once it has framed an area; this page's own framing is still to come.
+    delete mainPane()?.dataset["areaFramed"];
+    let still: FreeStill = { camera: "", frames: 0 };
     const settle = (): void => {
-      const pane = mainPane(), now = pane?.dataset["camera"] ?? "";
-      const free = !!pane && !pane.dataset["cutaway"] && !pane.hasAttribute("data-camera-low") && !pane.dataset["cameraTransition"];
-      still = free && now && now === last ? still + 1 : 0;
-      last = free ? now : "";
-      if (!pane || still < 4) { frame.current = requestAnimationFrame(settle); return; }
+      const pane = mainPane();
+      still = freeStill(still, pane?.dataset);
+      if (!pane || still.frames < 4) { frame.current = requestAnimationFrame(settle); return; }
       pane.dispatchEvent(new CustomEvent<FrameAreaDetail>("noopolis-frame-area", { detail: { ids: key.split(","), inset: coveredBy(pane) } }));
     };
     frame.current = requestAnimationFrame(settle);
