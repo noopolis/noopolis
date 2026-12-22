@@ -3,6 +3,7 @@ import { afterEach, describe, it } from "vitest";
 import { cityMap } from "../layout/city-map-data.ts";
 import { BackdropIndex } from "./city-backdrop-index.ts";
 import { photoFacadeLevels, photoFacadeSpec, setPhotoFacadesManifest } from "./city-photo-facades.ts";
+import { hasRecessedOpenings, RECESS_FLAG } from "./city-photo-recess.ts";
 import {
   photoFacadeFloats, photoFacadeFragmentShader, photoFacadeVertexShader,
   type PhotoFacadesManifest,
@@ -71,9 +72,63 @@ describe("city-photo-facades", () => {
     assert.ok(spec && spec.atlases.get("z_m1_m2")?.phoneFile === "z_m1_m2_sm.webp");
   });
 
-  it("compiles clean GLSL3 photo facade vertex and fragment shaders with glass and micro-relief chunks", () => {
+  it("emits real 10 cm 3D recessed window/door reveals and Mode 3/4 recessed geometry when RECESS_FLAG is set", () => {
+    const map = cityMap("amsterdam");
+    const target = map.buildings[9686]!;
+    const recessedEdge = {
+      b: 9686,
+      e: 1,
+      z: "pilot_cam1",
+      uv: [0.01, 0.2, 0.35, 0.95] as const,
+      h: 18,
+      flip: true,
+      rgb: [110, 90, 72] as const,
+      trim: [232, 228, 214] as const,
+      gable: [11, 13, 14, 15, 16, 15, 13, 12, 11],
+      wins: [[1.0, 2.4, 3.2, 5.8, RECESS_FLAG] as const, [4.0, 5.2, 0.3, 2.6, 1 | RECESS_FLAG] as const],
+    };
+    assert.equal(hasRecessedOpenings(recessedEdge), true);
+    setPhotoFacadesManifest("amsterdam", {
+      version: 1,
+      city: "amsterdam",
+      attribution: "Facades: Panorama, Gemeente Amsterdam (open data)",
+      atlases: [{
+        id: "pilot_cam1",
+        box: [-200, -100, -250, -150],
+        file: "pilot_cam1.webp",
+        phoneFile: "pilot_cam1_sm.webp",
+        width: 2048,
+        height: 2048,
+      }],
+      edges: [recessedEdge],
+      colors: { "9686": [110, 90, 72] },
+    });
+
+    const index = new BackdropIndex(map, new Set());
+    while (!index.prepare()) { /* finish index */ }
+    const level = photoFacadeLevels(map, index, 1.5)[0]!;
+    const col = Math.floor((target.centre[0] - index.left) / level.size);
+    const row = Math.floor((target.centre[1] - index.near) / level.size);
+    const tile = level.build(col, row);
+    const textured = tile.photoFacades?.find((c) => c.zone === "pilot_cam1");
+    assert.ok(textured, "expected pilot_cam1 textured chunk");
+
+    let hasMode3Recessed = false, hasMode4Door = false;
+    for (let i = 0; i < textured.vertices.length; i += photoFacadeFloats) {
+      const mode = textured.vertices[i + 11]!;
+      const packed = textured.vertices[i + 10]!;
+      if (mode === 3 && packed >= 1000) hasMode3Recessed = true;
+      if (mode === 4) hasMode4Door = true;
+    }
+    assert.equal(hasMode3Recessed, true, "expected Mode 3 recessed glass with +1000 recess marker");
+    assert.equal(hasMode4Door, true, "expected Mode 4 recessed door panel");
+  });
+
+  it("compiles clean GLSL3 photo facade vertex and fragment shaders with glass, recess, and micro-relief chunks", () => {
     assert.ok(photoFacadeVertexShader.includes("in vec4 facadeMeta;"));
     assert.ok(photoFacadeFragmentShader.includes("realWindowGlass("));
+    assert.ok(photoFacadeFragmentShader.includes("isRecessed"));
+    assert.ok(photoFacadeFragmentShader.includes("mode>3.5"));
     assert.ok(photoFacadeFragmentShader.includes("sunShade("));
     assert.ok(photoFacadeFragmentShader.includes("lampLight("));
     assert.ok(photoFacadeFragmentShader.includes("detailAlb"));

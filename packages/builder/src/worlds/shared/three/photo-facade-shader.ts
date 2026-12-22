@@ -169,13 +169,36 @@ void main(){
   float shadowVis=sunShadowAt(ndl);
   vec3 spill=(lampLight(lightAt(vPoint))+responseLight(vPoint))*nightGlow;
 
+  if(mode>3.5){
+    // Mode 4: 10 cm recessed front door panel sampled from restored atlas (A>=0.28) with real lintel/jamb self-shadow
+    if(photoAtlasReady<.5) discard;
+    vec4 tex=texture(photoAtlas,vUv);
+    if(tex.a<0.28) discard;
+    vec2 uDoor=vMeta.xy;
+    float sunX=dot(sunDir,T)/max(dot(sunDir,N),0.18);
+    float sunY=dot(sunDir,B)/max(dot(sunDir,N),0.18);
+    float shTop=smoothstep(1.0-clamp(sunY*0.08,0.02,0.22),1.0-clamp(sunY*0.08,0.02,0.22)-0.03,uDoor.y);
+    float edgeX=sunX>0.0?uDoor.x:1.0-uDoor.x;
+    float shSide=smoothstep(clamp(abs(sunX)*0.09,0.01,0.24),clamp(abs(sunX)*0.09,0.01,0.24)+0.03,edgeX);
+    float recVis=shadowVis*min(shTop,shSide);
+    float dShade=1.0-clamp(ndl*recVis,0.0,1.0);
+    vec3 doorAlb=tex.rgb;
+    vec3 sunLit=sunShade(doorAlb,N,false,recVis)*1.20;
+    vec3 skyBounce=doorAlb*daylightGain*1.12+vec3(0.036,0.038,0.038);
+    vec3 litDoor=mix(sunLit,skyBounce,SHADE_LIFT*dShade*(1.-nightGlow))*mix(1.0,0.48,nightGlow)+doorAlb*spill;
+    fragColor=vec4(skyTint(litDoor),opacity);
+    return;
+  }
+
   if(mode>2.5){
-    // Mode 3: crisp whole-window glass quad seated exact inside each real window frame (with true circular arch clipping!)
+    // Mode 3: crisp whole-window glass quad seated 10 cm inside each real window frame (with true circular arch clipping!)
     if(photoAtlasReady<.5) discard;
     vec2 uWin=vMeta.xy;
     float packed=vMeta.z;
-    float barsY=floor(packed/100.0);
-    float rem1=packed-barsY*100.0;
+    float isRecessed=floor(packed/1000.0);
+    float rem0=packed-isRecessed*1000.0;
+    float barsY=floor(rem0/100.0);
+    float rem1=rem0-barsY*100.0;
     float barsX=floor(rem1/10.0);
     float rem2=rem1-barsX*10.0;
     float archCode=floor(rem2);
@@ -189,7 +212,22 @@ void main(){
     }
     vec4 tex=texture(photoAtlas,vUv);
     if(tex.a<0.28) discard;
-    vec3 winCol=realWindowGlass(tex.rgb,N,T,B,V,uWin,winSeed,barsX,barsY,shadowVis);
+    float recShadow=shadowVis;
+    if(isRecessed>0.5){
+      float sunX=dot(sunDir,T)/max(dot(sunDir,N),0.20);
+      float sunY=dot(sunDir,B)/max(dot(sunDir,N),0.20);
+      float topBand=clamp(sunY*0.09,0.03,0.26);
+      float sideBand=clamp(abs(sunX)*0.11,0.02,0.28);
+      float shTop=smoothstep(1.0-topBand+0.02,1.0-topBand-0.03,uWin.y);
+      float edgeX=sunX>0.0?uWin.x:1.0-uWin.x;
+      float shSide=smoothstep(sideBand-0.02,sideBand+0.03,edgeX);
+      recShadow*=mix(0.35,1.0,min(shTop,shSide));
+    }
+    vec3 winCol=realWindowGlass(tex.rgb,N,T,B,V,uWin,winSeed,barsX,barsY,recShadow);
+    if(isRecessed>0.5){
+      float aoEdge=smoothstep(0.0,0.12,min(min(uWin.x,1.-uWin.x),min(uWin.y,1.-uWin.y)));
+      winCol*=mix(mix(0.74,1.0,aoEdge),1.0,nightGlow);
+    }
     fragColor=vec4(skyTint(winCol),opacity);
     return;
   }
@@ -244,10 +282,11 @@ void main(){
     return;
   }
 
-  // Mode 0: Real de-lit single-shot photo front wall lit ONCE by real directional sun + cast shadows!
+  // Mode 0: Real de-lit photo front wall lit ONCE by real directional sun + cast shadows!
+  // A=0 sky cutout, A=128 3D recessed window/door opening cutout, A=255 solid brick/trim.
   if(photoAtlasReady<.5) discard;
   vec4 tex=texture(photoAtlas,vUv);
-  if(tex.a<0.28) discard;
+  if(tex.a<0.72) discard;
 
   vec3 photoRgb=tex.rgb;
   // Pull stacked warm camera+sun chroma back to true photo brick saturation and neutral-cool sky balance
@@ -263,9 +302,9 @@ void main(){
     vec2 mUv=wallM/2.6;
     vec3 modAlb=texture(detailAlb,vec3(mUv,2.0)).rgb*2.0;
     vec4 nrm=texture(detailNrm,vec3(mUv,2.0));
-    vec2 nxy=(nrm.xy*2.-1.)*0.38*obs*isMasonry;
+    vec2 nxy=(nrm.xy*2.-1.)*0.14*obs*isMasonry;
     surfN=normalize(mat3(T,B,N)*vec3(nxy,sqrt(max(1.-dot(nxy,nxy),.12))));
-    alb*=mix(vec3(1.),modAlb,0.14*obs*isMasonry)*mix(1.,nrm.w,0.14*obs*isMasonry);
+    alb*=mix(vec3(1.),modAlb,0.06*obs*isMasonry)*mix(1.,nrm.w,0.06*obs*isMasonry);
   }
 
   // Calibrated to photo-patches.md (sun with sun, shade with shade): crisp sunlit brick + readable sky-bounce shade!

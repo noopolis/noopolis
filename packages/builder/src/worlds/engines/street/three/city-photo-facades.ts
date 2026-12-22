@@ -16,6 +16,7 @@ import { dressedShells, type Shell } from "./city-backdrop-buildings.ts";
 import { HOUSE_TILE, type BackdropIndex } from "./city-backdrop-index.ts";
 import { heightAt } from "./city-backdrop-roof-line.ts";
 import { hashOf } from "./city-backdrop-sink.ts";
+import { emitFlushWindows, emitRecessedOpenings, hasRecessedOpenings, WALL_PUSH_RECESSED } from "./city-photo-recess.ts";
 
 const EMPTY_FLATS = new Float32Array(0);
 const WALL_PUSH = 0.018; // ~4.3 cm proud of the procedural wall so photo front wins depth cleanly
@@ -137,14 +138,16 @@ function emitPhotoFront(sink: PhotoSink, relief: PhotoSink, building: MapBuildin
   const gable = edge.gable.length >= 2 ? edge.gable : [edge.h, edge.h];
   const segs = gable.length - 1;
   const seed = hashOf(building.index + 17) & 511;
+  const recessed = hasRecessedOpenings(edge);
+  const wallPush = recessed ? WALL_PUSH_RECESSED : WALL_PUSH;
 
   // Front photo wall split into `segs` vertical strips following the exact real gable silhouette
   for (let i = 0; i < segs; i++) {
     const t0 = i / segs, t1 = (i + 1) / segs;
     const h0M = Math.min(edge.h, gable[i]!), h1M = Math.min(edge.h, gable[i + 1]!);
     const y0 = GROUND_Y, yTop0 = GROUND_Y + h0M / CITY_UNIT, yTop1 = GROUND_Y + h1M / CITY_UNIT;
-    const x0 = left[0] + dx * t0 + nx * WALL_PUSH, z0 = left[1] + dz * t0 + nz * WALL_PUSH;
-    const x1 = left[0] + dx * t1 + nx * WALL_PUSH, z1 = left[1] + dz * t1 + nz * WALL_PUSH;
+    const x0 = left[0] + dx * t0 + nx * wallPush, z0 = left[1] + dz * t0 + nz * wallPush;
+    const x1 = left[0] + dx * t1 + nx * wallPush, z1 = left[1] + dz * t1 + nz * wallPush;
     const su0 = u0 + (u1 - u0) * t0, su1 = u0 + (u1 - u0) * t1;
     const svTop0 = vBot + (vTop - vBot) * (h0M / edge.h);
     const svTop1 = vBot + (vTop - vBot) * (h1M / edge.h);
@@ -184,8 +187,8 @@ function emitPhotoFront(sink: PhotoSink, relief: PhotoSink, building: MapBuildin
   // 3D white wooden cornice along flat-topped cornice fronts (lijstgevel), seated cleanly inside wall corners
   const gMin = Math.min(...gable), gMax = Math.max(...gable);
   if (gMax - gMin < 0.75 && gMax > 6.5 && lenU > 0.4) {
-    const cx = (left[0] + right[0]) / 2 + nx * (WALL_PUSH + 0.04);
-    const cz = (left[1] + right[1]) / 2 + nz * (WALL_PUSH + 0.04);
+    const cx = (left[0] + right[0]) / 2 + nx * (wallPush + 0.04);
+    const cz = (left[1] + right[1]) / 2 + nz * (wallPush + 0.04);
     relief.box(cx, GROUND_Y + (gMax - 0.16) / CITY_UNIT, cz, tx, tz, nx, nz, lenU - 0.06, 0.22 / CITY_UNIT, 0.18 / CITY_UNIT, edge.trim);
   }
 
@@ -194,36 +197,15 @@ function emitPhotoFront(sink: PhotoSink, relief: PhotoSink, building: MapBuildin
     const t = Math.max(0.1, Math.min(0.9, hxM / widthM));
     const gi = Math.min(gable.length - 1, Math.round(t * (gable.length - 1)));
     const hyM = Math.max(4.5, gable[gi]! - 0.85);
-    const bx = left[0] + dx * t + nx * (WALL_PUSH + 0.34 / CITY_UNIT);
-    const bz = left[1] + dz * t + nz * (WALL_PUSH + 0.34 / CITY_UNIT);
+    const bx = left[0] + dx * t + nx * (wallPush + 0.34 / CITY_UNIT);
+    const bz = left[1] + dz * t + nz * (wallPush + 0.34 / CITY_UNIT);
     relief.box(bx, GROUND_Y + hyM / CITY_UNIT, bz, tx, tz, nx, nz, 0.16 / CITY_UNIT, 0.16 / CITY_UNIT, 0.80 / CITY_UNIT, edge.trim);
   }
 
-  // Mode 3: crisp whole-window glass quads seated exact inside each real window's inner frame
-  // (preserves real photo curtains & thin bars by day; glows whole edge-to-edge on ~1/3 of windows at night!).
-  const winPush = WALL_PUSH + 0.004;
-  for (let wi = 0; wi < edge.wins.length; wi++) {
-    const [x0M, x1M, y0M, y1M, flags] = edge.wins[wi]!;
-    if ((flags & 1) !== 0 || y1M < 1.45 || x1M <= x0M + 0.3 || y1M <= y0M + 0.4) continue;
-    const t0 = Math.max(0, Math.min(1, x0M / widthM)), t1 = Math.max(0, Math.min(1, x1M / widthM));
-    const wx0 = left[0] + dx * t0 + nx * winPush, wz0 = left[1] + dz * t0 + nz * winPush;
-    const wx1 = left[0] + dx * t1 + nx * winPush, wz1 = left[1] + dz * t1 + nz * winPush;
-    const wy0 = GROUND_Y + y0M / CITY_UNIT, wy1 = GROUND_Y + Math.min(edge.h, y1M) / CITY_UNIT;
-    const wu0 = u0 + (u1 - u0) * t0, wu1 = u0 + (u1 - u0) * t1;
-    const wv0 = vBot + (vTop - vBot) * (y0M / edge.h), wv1 = vBot + (vTop - vBot) * (Math.min(edge.h, y1M) / edge.h);
-    const winSeed = ((hashOf(building.index * 97 + wi * 31 + 13) % 997) + 0.5) / 997;
-    const isArched = (flags & 2) !== 0;
-    const archStart = isArched ? Math.max(0.45, Math.min(0.82, 1 - (x1M - x0M) * 0.5 / Math.max(0.5, y1M - y0M))) : 0;
-    const archCode = isArched ? Math.round((archStart - 0.40) * 18) + 1 : 0; // 1..8 -> true semicircular arch start!
-    const barsX = ((flags >> 2) & 3) + 1;
-    const barsY = ((flags >> 4) & 3) + 1;
-    const packed = winSeed + archCode + barsX * 10 + barsY * 100;
-    sink.quad(
-      [wx0, wy0, wz0], [wx1, wy0, wz1], [wx1, wy1, wz1], [wx0, wy1, wz0],
-      [nx, 0, nz],
-      [wu0, wv0], [wu1, wv0], [wu1, wv1], [wu0, wv1],
-      [0, 0, packed, 3], [1, 0, packed, 3], [1, 1, packed, 3], [0, 1, packed, 3],
-    );
+  if (recessed) {
+    emitRecessedOpenings(sink, relief, building.index, edge, left, dx, dz, widthM, tx, tz, nx, nz, wallPush);
+  } else {
+    emitFlushWindows(sink, building.index, edge, left, dx, dz, widthM, nx, nz, wallPush);
   }
 
   // 3D front stoops only on raised-stoop narrow canal houses (never flush church/shop arches like De Rode Hoed)
@@ -234,8 +216,8 @@ function emitPhotoFront(sink: PhotoSink, relief: PhotoSink, building: MapBuildin
       if (!isDoor || y0M < 0.45) continue;
       const midT = ((x0M + x1M) * 0.5) / widthM;
       const wU = (x1M - x0M) / CITY_UNIT;
-      const stX = left[0] + dx * midT + nx * (WALL_PUSH + 0.26 / CITY_UNIT);
-      const stZ = left[1] + dz * midT + nz * (WALL_PUSH + 0.26 / CITY_UNIT);
+      const stX = left[0] + dx * midT + nx * (wallPush + 0.26 / CITY_UNIT);
+      const stZ = left[1] + dz * midT + nz * (wallPush + 0.26 / CITY_UNIT);
       relief.box(stX, GROUND_Y + 0.16 / CITY_UNIT, stZ, tx, tz, nx, nz, wU + 0.14 / CITY_UNIT, 0.32 / CITY_UNIT, 0.52 / CITY_UNIT, stoopCol);
     }
   }
@@ -255,7 +237,7 @@ function emitSideRearWalls(
     if (coveredEdges.has(i)) continue;
     const a = ring[i]!, c = ring[(i + 1) % ring.length]!;
     const dx = c[0] - a[0], dz = c[1] - a[1], lenU = Math.hypot(dx, dz);
-    if (lenU * CITY_UNIT < 1.8) continue;
+    if (lenU * CITY_UNIT < 0.35) continue;
     const nx = (ccw ? dz : -dz) / lenU, nz = (ccw ? -dx : dx) / lenU;
     for (const st of party.stretches(shell, a, c, (nb, at) => heightAt(nb, at[0], at[1]), shell.group)) {
       if (st.neighbour || st.twin) continue;
@@ -266,12 +248,23 @@ function emitSideRearWalls(
       const wM = Math.hypot(r[0] - p[0], r[1] - p[1]) * CITY_UNIT;
       const hmP = (hP - shell.floor) * CITY_UNIT, hmR = (hR - shell.floor) * CITY_UNIT;
       const ox = nx * WALL_PUSH, oz = nz * WALL_PUSH;
-      sink.quad(
-        [p[0] + ox, shell.floor, p[1] + oz], [r[0] + ox, shell.floor, r[1] + oz],
-        [r[0] + ox, hR, r[1] + oz], [p[0] + ox, hP, p[1] + oz],
-        [nx, 0, nz], uv, uv, uv, uv,
-        [0, 0, bPacked, 1], [wM, 0, bPacked, 1], [wM, hmR, bPacked, 1], [0, hmP, bPacked, 1],
-      );
+      // Short step-return walls (< 1.8 m) render as clean row-matched masonry (Mode 2) so they never show dark slabs or clipped half-windows
+      if (wM < 1.8) {
+        const mUv: readonly [number, number] = [rgb[0] / 255, rgb[1] / 255];
+        const mMeta: readonly [number, number, number, number] = [0, 0, rgb[2] / 255, 2];
+        sink.quad(
+          [p[0] + ox, shell.floor, p[1] + oz], [r[0] + ox, shell.floor, r[1] + oz],
+          [r[0] + ox, hR, r[1] + oz], [p[0] + ox, hP, p[1] + oz],
+          [nx, 0, nz], mUv, mUv, mUv, mUv, mMeta, mMeta, mMeta, mMeta,
+        );
+      } else {
+        sink.quad(
+          [p[0] + ox, shell.floor, p[1] + oz], [r[0] + ox, shell.floor, r[1] + oz],
+          [r[0] + ox, hR, r[1] + oz], [p[0] + ox, hP, p[1] + oz],
+          [nx, 0, nz], uv, uv, uv, uv,
+          [0, 0, bPacked, 1], [wM, 0, bPacked, 1], [wM, hmR, bPacked, 1], [0, hmP, bPacked, 1],
+        );
+      }
     }
   }
 }

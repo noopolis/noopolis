@@ -1,0 +1,193 @@
+// Loads restored 64 px/m pilot facades, extracts clean connected-component window/door openings,
+// stamps exact alpha=128 recessed opening cutouts for 10 cm 3D window/door reveals on flat fronts,
+// and prepares RectifiedFacade objects ready for 2048x2048 pilot atlas packing.
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { PNG } from "pngjs";
+import { RECESS_FLAG } from "../src/worlds/engines/street/three/city-photo-recess.ts";
+import { medianOf } from "./city-facades-analyze.ts";
+import type { RectifiedFacade } from "./city-facades-rectify.ts";
+import type { UnifiedFrontTarget } from "./city-facades-unify.ts";
+
+export interface PilotMetaEntry {
+  readonly id: string;
+  readonly cam: string;
+  readonly b: number;
+  readonly widthM: number;
+  readonly maxHM: number;
+  readonly pxW: number;
+  readonly pxH: number;
+}
+
+export interface LoadedPilotFacade {
+  readonly cam: string;
+  readonly fac: RectifiedFacade;
+}
+
+/** Detects clean window & door openings directly on an occluder-free 64 px/m restored elevation via connected components. */
+function detectCleanOpenings(
+  rgba: Uint8Array, gableCol: Float32Array, w: number, h: number, maxHM: number, widthM: number,
+  wallRgb: readonly [number, number, number], allowRecess: boolean,
+): [number, number, number, number, number][] {
+  const pxPerM = h / maxHM;
+  const wallL = 0.299 * wallRgb[0] + 0.587 * wallRgb[1] + 0.114 * wallRgb[2];
+  const step = Math.max(3, Math.round(pxPerM * 0.06));
+  const gw = Math.ceil(w / step), gh = Math.ceil(h / step);
+  const darkGrid = new Uint8Array(gw * gh);
+
+  for (let gy = 0; gy < gh; gy++) {
+    for (let gx = 0; gx < gw; gx++) {
+      let dark = 0, tot = 0;
+      for (let dy = 0; dy < step && gy * step + dy < h; dy++) {
+        const y = gy * step + dy;
+        const yM = maxHM * (1 - (y + 0.5) / h);
+        for (let dx = 0; dx < step && gx * step + dx < w; dx++) {
+          const x = gx * step + dx;
+          const o = (y * w + x) * 4;
+          if (rgba[o + 3]! < 128 || yM > gableCol[x]! - 0.65 || yM < 0.20) continue;
+          const r = rgba[o]!, g = rgba[o + 1]!, b = rgba[o + 2]!;
+          const l = 0.299 * r + 0.587 * g + 0.114 * b;
+          const sat = Math.max(r, g, b) - Math.min(r, g, b);
+          // Clean dark glass / dark panelled door (excludes warm red shutters & light masonry)
+          const isOpening = (l < Math.min(84, Math.max(54, wallL - 12)) && sat < 26) || (l < 58 && sat < 34);
+          if (isOpening) dark++;
+          tot++;
+        }
+      }
+      if (tot > 0 && dark / tot >= 0.42) darkGrid[gy * gw + gx] = 1;
+    }
+  }
+
+  // 1-cell morphological closing bridges thin cream glazing bars inside ONE window without merging neighbour windows!
+  const closed = new Uint8Array(darkGrid);
+  for (let gy = 1; gy < gh - 1; gy++) {
+    for (let gx = 1; gx < gw - 1; gx++) {
+      const i = gy * gw + gx;
+      if (!darkGrid[i] && ((darkGrid[i - 1] && darkGrid[i + 1]) || (darkGrid[i - gw] && darkGrid[i + gw]))) closed[i] = 1;
+    }
+  }
+
+  const vis = new Uint8Array(gw * gh);
+  const q = new Int32Array(gw * gh);
+  const wins: [number, number, number, number, number][] = [];
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+
+  for (let i = 0; i < gw * gh; i++) {
+    if (!closed[i] || vis[i]) continue;
+    let head = 0, tail = 0;
+    vis[i] = 1; q[tail++] = i;
+    let x0 = gw, x1 = 0, y0 = gh, y1 = 0, area = 0;
+    while (head < tail) {
+      const cur = q[head++]!;
+      const cx = cur % gw, cy = (cur - cx) / gw;
+      if (cx < x0) x0 = cx; if (cx > x1) x1 = cx;
+      if (cy < y0) y0 = cy; if (cy > y1) y1 = cy;
+      area++;
+      for (const nb of [cx > 0 ? cur - 1 : -1, cx + 1 < gw ? cur + 1 : -1, cy > 0 ? cur - gw : -1, cy + 1 < gh ? cur + gw : -1]) {
+        if (nb >= 0 && closed[nb] && !vis[nb]) { vis[nb] = 1; q[tail++] = nb; }
+      }
+    }
+    const bx0 = x0 * step, bx1 = Math.min(w - 1, (x1 + 1) * step - 1);
+    const by0 = y0 * step, by1 = Math.min(h - 1, (y1 + 1) * step - 1);
+    const wM = (bx1 - bx0 + 1) / pxPerM, hM = (by1 - by0 + 1) / pxPerM;
+    const fill = area / Math.max(1, (x1 - x0 + 1) * (y1 - y0 + 1));
+    if (wM < 0.45 || wM > Math.min(3.4, widthM * 0.55) || hM < 0.55 || hM > 4.2 || fill < 0.46) continue;
+
+    const x0M = bx0 / pxPerM, x1M = (bx1 + 1) / pxPerM;
+    const y0M = maxHM * (1 - (by1 + 1) / h), y1M = maxHM * (1 - by0 / h);
+    if (y0M < 0.15) continue;
+
+    // Detect true arched top: both upper corners non-dark while upper middle is dark!
+    const cw = Math.max(1, Math.floor((x1 - x0 + 1) * 0.20)), ch = Math.max(1, Math.floor((y1 - y0 + 1) * 0.18));
+    let cDark = 0, cTot = 0, mDark = 0, mTot = 0;
+    for (let gy = y0; gy < y0 + ch && gy <= y1; gy++) {
+      for (let gx = x0; gx < x0 + cw && gx <= x1; gx++) { cDark += closed[gy * gw + gx]!; cTot++; }
+      for (let gx = Math.max(x0, x1 - cw + 1); gx <= x1; gx++) { cDark += closed[gy * gw + gx]!; cTot++; }
+      for (let gx = x0 + cw; gx <= x1 - cw; gx++) { mDark += closed[gy * gw + gx]!; mTot++; }
+    }
+    const isArched = cTot > 0 && mTot > 0 && (cDark / cTot) < 0.25 && (mDark / mTot) > 0.65;
+    const isDoor = y0M < 1.10 && hM > 1.65 && (wM < 1.65 || isArched);
+    // Keep ground-floor basement/railing clutter below y=1.35m flush unless it is a clear full-height doorway
+    const recessThis = allowRecess && (isDoor || y0M >= 1.35);
+    const barsX = wM > 1.35 ? 3 : 2;
+    const barsY = hM > 2.2 ? 3 : hM > 1.25 ? 2 : 1;
+    const flags = (isDoor ? 1 : 0) | (isArched ? 2 : 0) | ((barsX - 1) << 2) | ((barsY - 1) << 4) | (recessThis ? RECESS_FLAG : 0);
+
+    // Stamp alpha=128 STRICTLY inside the exact reported opening box [bx0..bx1, by0..by1] so 3D jambs seal watertight!
+    if (recessThis) {
+      const archStart = isArched ? Math.max(0.45, Math.min(0.82, 1 - wM * 0.5 / Math.max(0.5, hM))) : 1.0;
+      for (let y = by0; y <= by1; y++) {
+        const uy = 1 - (y - by0) / Math.max(1, by1 - by0);
+        for (let x = bx0; x <= bx1; x++) {
+          if (rgba[(y * w + x) * 4 + 3]! < 128) continue;
+          if (isArched && uy > archStart) {
+            const ux = (x - bx0) / Math.max(1, bx1 - bx0);
+            const ax = ux * 2 - 1, ay = (uy - archStart) / Math.max(0.08, 1 - archStart);
+            if (ax * ax + ay * ay > 1.0) continue;
+          }
+          rgba[(y * w + x) * 4 + 3] = 128;
+        }
+      }
+    }
+    wins.push([r2(x0M), r2(x1M), r2(y0M), r2(y1M), flags]);
+  }
+  return wins;
+}
+
+/** Loads a restored 64 px/m pilot PNG for a unified front if present in pilotDir, cutting watertight alpha=128 recessed openings. */
+export function loadRestoredPilotFacade(
+  target: UnifiedFrontTarget,
+  pilotDir: string,
+  metaByBuilding: ReadonlyMap<number, PilotMetaEntry>,
+): LoadedPilotFacade | null {
+  const meta = metaByBuilding.get(target.buildingIndex);
+  if (!meta) return null;
+  const pngPath = path.join(pilotDir, `${meta.id}.png`);
+  if (!existsSync(pngPath)) return null;
+
+  const png = PNG.sync.read(readFileSync(pngPath));
+  const w = png.width, h = png.height;
+  const maxHM = meta.maxHM;
+  const rgba = new Uint8Array(png.data);
+
+  const gableCol = new Float32Array(w);
+  const rV: number[] = [], gV: number[] = [], bV: number[] = [];
+  const tR: number[] = [], tG: number[] = [], tB: number[] = [];
+  for (let x = 0; x < w; x++) {
+    let firstSolid = h - 1;
+    for (let y = 0; y < h; y++) {
+      const o = (y * w + x) * 4;
+      if (rgba[o + 3]! >= 128 && firstSolid === h - 1) firstSolid = y;
+    }
+    const bagTop = Math.min(maxHM - 0.1, target.roofM((x + 0.5) / w));
+    gableCol[x] = Math.max(bagTop + 0.04, maxHM * (1 - firstSolid / h));
+  }
+  for (let y = Math.floor(h * 0.18); y < Math.floor(h * 0.84); y += 2) {
+    for (let x = Math.floor(w * 0.05); x < Math.floor(w * 0.95); x += 2) {
+      const o = (y * w + x) * 4;
+      if (rgba[o + 3]! < 128) continue;
+      const r = rgba[o]!, g = rgba[o + 1]!, b = rgba[o + 2]!;
+      const l = 0.299 * r + 0.587 * g + 0.114 * b;
+      const sat = (Math.max(r, g, b) - Math.min(r, g, b)) / Math.max(1, Math.max(r, g, b));
+      if (l > 184 && sat < 0.22) { tR.push(r); tG.push(g); tB.push(b); }
+      else if (l > 38 && l < 178) { rV.push(r); gV.push(g); bV.push(b); }
+    }
+  }
+  const wallRgb: readonly [number, number, number] = [Math.round(medianOf(rV, 108)), Math.round(medianOf(gV, 88)), Math.round(medianOf(bV, 70))];
+  const trimRgb: readonly [number, number, number] = [Math.round(medianOf(tR, 230)), Math.round(medianOf(tG, 224)), Math.round(medianOf(tB, 208))];
+
+  // Stepped bay-window buildings already have true 3D bay-window polygons in BAG; apply 10 cm wall recesses cleanly on flat fronts!
+  const frontMembers = target.members.filter((m) => !m.isJog);
+  const allowRecess = frontMembers.length === 1;
+  const wins = detectCleanOpenings(rgba, gableCol, w, h, maxHM, target.widthM, wallRgb, allowRecess);
+
+  const gableTopM: number[] = [];
+  for (let i = 0; i < 9; i++) {
+    const gx = Math.min(w - 1, Math.round((0.03 + (i / 8) * 0.94) * (w - 1)));
+    gableTopM.push(Math.round(gableCol[gx]! * 10) / 10);
+  }
+  return {
+    cam: meta.cam,
+    fac: { width: w, height: h, maxHM, rgba, wallRgb, trimRgb, gableTopM, windows: wins, hoists: [] },
+  };
+}
