@@ -92,22 +92,26 @@ function drawDbLcdFace(
   mesh.box(-w / 2 + border / 2, -h / 2, bezelZ, border, h, frameDepth, theme.housing);
   mesh.box(w / 2 - border / 2, -h / 2, bezelZ, border, h, frameDepth, theme.housing);
 
-  // Dark deep-blue-to-teal uneven LCD backlight (darker navy edges, muted teal middle, matching crop-screen.jpg).
-  const lcdBands = ["#07101f", "#0a1a2c", "#0e283b", "#0b2033", "#071222"] as const;
-  const bandW = insetW / lcdBands.length;
+  // Continuous dark deep-blue-to-teal uneven LCD backlight (darker slate-blue edges, brighter teal middle, matching crop-screen.jpg).
+  const lcdBands = ["#0e1f33", "#112b40", "#14374e", "#123247", "#0f2438"] as const;
   const rect = (x0: number, x1: number, y0: number, y1: number, z: number, col: Material) =>
     mesh.face([[xPos(x0), y0, z], [xPos(x1), y0, z], [xPos(x1), y1, z], [xPos(x0), y1, z]], col);
-  lcdBands.forEach((hex, i) => rect(-insetW / 2 + i * bandW, -insetW / 2 + (i + 1) * bandW, -insetH / 2, insetH / 2, recessZ, selfLit(hex)));
-  // Subtle mirrored hall-window panes and dark mullions reflected in the recessed cover glass.
-  const paneRefl = selfLit("#122e42"), mullion = selfLit("#06111e");
-  for (let p = 0; p < 5; p++) {
-    const px0 = -insetW * 0.44 + p * (insetW * 0.185);
-    rect(px0, px0 + insetW * 0.125, -insetH * 0.34, insetH * 0.44, recessZ + dir * 0.002, paneRefl);
-    rect(px0 + insetW * 0.125, px0 + insetW * 0.145, -insetH / 2, insetH / 2, recessZ + dir * 0.003, mullion);
+  // Thin inner dark LCD perimeter mask inside the recessed cover glass (matches crop-screen.jpg).
+  rect(-insetW / 2, insetW / 2, -insetH / 2, insetH / 2, recessZ, selfLit("#0b1829"));
+  const padX = 0.045, padY = 0.036;
+  const innerW = insetW - padX * 2;
+  const innerBandW = innerW / lcdBands.length;
+  lcdBands.forEach((hex, i) => rect(-innerW / 2 + i * innerBandW, -innerW / 2 + (i + 1) * innerBandW, -insetH / 2 + padY, insetH / 2 - padY, recessZ + dir * 0.001, selfLit(hex)));
+  // Subtle mirrored hall-window sill and thin vertical mullions reflected across the recessed cover glass.
+  const mullion = selfLit("#0c2033");
+  rect(-insetW / 2, insetW / 2, -insetH / 2, -insetH / 2 + padY + 0.025, recessZ + dir * 0.002, selfLit("#18334a"));
+  rect(-insetW / 2, insetW / 2, -insetH / 2 + padY + 0.025, -insetH / 2 + padY + 0.038, recessZ + dir * 0.003, mullion);
+  for (let p = 0; p < 6; p++) {
+    const mx = -insetW * 0.42 + p * (insetW * 0.165);
+    rect(mx, mx + 0.011, -insetH / 2, insetH / 2, recessZ + dir * 0.003, mullion);
   }
-  rect(-insetW / 2, insetW / 2, -insetH * 0.34, -insetH * 0.28, recessZ + dir * 0.003, selfLit("#050d18"));
   const splitX = -insetW / 2 + insetW * 0.22;
-  rect(splitX - 0.003, splitX + 0.003, -insetH / 2 + 0.015, insetH / 2 - 0.015, recessZ + dir * 0.003, mullion);
+  rect(splitX - 0.002, splitX + 0.002, -insetH / 2 + padY, insetH / 2 - padY, recessZ + dir * 0.003, mullion);
 
   if (!entry) {
     drawSignLine(mesh, `${mount.spec.platformLabel}  S-Bahn`, {
