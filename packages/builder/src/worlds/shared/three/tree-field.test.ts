@@ -46,18 +46,19 @@ test("a frame that picks what the last did is the last frame, so nothing is uplo
   assert.equal(later.instances[6], 101);
 });
 
-test("only the nearest 128 visible trees get meshes even when a dense cell is in view", () => {
-  const source = field(256), hidden = new Set([255]);
+test("only the nearest TREE_LIMIT visible trees get meshes even when a dense cell is in view", () => {
+  const total = TREE_LIMIT * 2, lastId = total - 1;
+  const source = field(total), hidden = new Set([lastId]);
   const first = pickTrees(source, view(15), hidden, 200, null, 0);
   const ready = pickTrees(source, view(15), hidden, 200, first, 300);
   const mesh = ready.groups.find(g => g.model !== TREE_CARD)!, cards = ready.groups.find(g => g.model === TREE_CARD)!;
-  assert.equal(TREE_LIMIT, 128);
-  assert.ok(mesh.trees.length > 100 && mesh.trees.length <= TREE_LIMIT);
-  assert.ok(mesh.trees.every(id => id >= 127 && id < 255));
-  assert.equal(new Set([...mesh.trees, ...cards.trees]).size, 255);
-  assert.ok(!cards.trees.includes(255));
+  assert.equal(TREE_LIMIT, 256);
+  assert.ok(mesh.trees.length > TREE_LIMIT * .75 && mesh.trees.length <= TREE_LIMIT);
+  assert.ok(mesh.trees.every(id => id >= TREE_LIMIT - 1 && id < lastId));
+  assert.equal(new Set([...mesh.trees, ...cards.trees]).size, lastId);
+  assert.ok(!cards.trees.includes(lastId));
   assert.ok(cards.trees.includes(mesh.trees[0]!), "the outer ring has already begun to fade");
-  assert.ok(!cards.trees.includes(254), "the nearest tree draws only once");
+  assert.ok(!cards.trees.includes(lastId - 1), "the nearest tree draws only once");
   assert.equal(pickTrees(source, view(15), hidden, 200, ready, 320), ready);
 });
 
@@ -86,12 +87,12 @@ test("a loaded species fades in even with a stationary camera, and both instance
 });
 
 test("crossing the mesh limit by one tree leaves the rest of the outer ring in transition", () => {
-  const source = field(129);
+  const source = field(TREE_LIMIT + 1);
   const pick = (hidden: number[], now: number) => pickTrees(source, view(16), new Set(hidden), 200, null, now);
   pick([], 0);
   const ring = (hidden: number[]) => {
     const mesh = pick(hidden, 300).groups.find(g => g.model !== TREE_CARD)!;
-    return mesh.coverage![mesh.trees.indexOf(16)]!;
+    return mesh.coverage![mesh.trees.indexOf(32)]!;
   };
   assert.ok(Math.abs(ring([]) - ring([0])) <= 1);
 });

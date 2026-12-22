@@ -13,7 +13,7 @@ import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { nightWindowFrontsInSteps } from "../layout/city-map-night-windows.ts";
 import { screenFrontsInSteps, type ScreenFront } from "../layout/city-map-screens.ts";
-import { DetailIndex } from "./city-detail-index.ts";
+import { DetailIndex, TILE as DETAIL_TILE } from "./city-detail-index.ts";
 import { skippedBuilding } from "./city-backdrop-buildings.ts";
 import { blockRings } from "./city-backdrop-blocks.ts";
 import { drawsLandmark, landmarkOwner } from "./city-backdrop-landmarks.ts";
@@ -33,7 +33,7 @@ export const GROUND_TILE = 192, HOUSE_TILE = 96;
 const CHUNK = 100;
 
 export interface GroundItems extends GroundParts {
-  water: number[]; cover: number[]; ways: number[]; rails: number[]; junctions: GroundParts["junctions"][number][]; trees: number[];
+  water: number[]; cover: number[]; yardPatches: number[]; ways: number[]; rails: number[]; junctions: GroundParts["junctions"][number][]; trees: number[];
 }
 // Edge of the cells covers are found by.
 const COVER_CELL = 24;
@@ -65,6 +65,11 @@ export class BackdropIndex {
   readonly ground = new Map<number, GroundItems>();
   readonly blocks = new Map<number, MapBuilding[]>();
   readonly houses = new Map<number, MapBuilding[]>();
+  readonly yardSheds = new Map<number, number[]>();
+  readonly yardDividers = new Map<number, number[]>();
+  readonly yardShrubs = new Map<number, number[]>();
+  readonly yardProps = new Map<number, number[]>();
+  readonly yardDetailBoxes = new Map<number, Box>();
   readonly trees = new Map<number, number[]>();
   readonly groundBoxes = new Map<number, Box>();
   readonly blockBoxes = new Map<number, Box>();
@@ -196,7 +201,7 @@ export class BackdropIndex {
       const key = this.key(GROUND_TILE, [(box[0] + box[1]) / 2, (box[2] + box[3]) / 2]);
       grow(this.groundBoxes, key, box);
       let items = this.ground.get(key);
-      if (!items) this.ground.set(key, (items = { outline: false, water: [], cover: [], ways: [], rails: [], junctions: [], trees: [] }));
+      if (!items) this.ground.set(key, (items = { outline: false, water: [], cover: [], yardPatches: [], ways: [], rails: [], junctions: [], trees: [] }));
       return items;
     };
     if (map.hasTerrain) {
@@ -216,7 +221,7 @@ export class BackdropIndex {
           const key = this.keyAt(GROUND_TILE, col, row);
           grow(this.groundBoxes, key, tileBox);
           let items = this.ground.get(key);
-          if (!items) this.ground.set(key, (items = { outline: false, water: [], cover: [], ways: [], rails: [], junctions: [], trees: [] }));
+          if (!items) this.ground.set(key, (items = { outline: false, water: [], cover: [], yardPatches: [], ways: [], rails: [], junctions: [], trees: [] }));
           items.terrainBox = tileBox;
         }
       }
@@ -256,6 +261,42 @@ export class BackdropIndex {
       grow(this.houseBoxes, key, boxOf([tree], 2));
       ground(boxOf([tree], 0.5)).trees.push(i);
       if (i % 2000 === 1999) yield;
+    }
+    if (map.yards) {
+      for (let i = 0; i < map.yards.patches.length; i++) {
+        ground([...map.yards.patches[i]!.box] as Box).yardPatches.push(i);
+        if (i % 1500 === 1499) yield;
+      }
+      for (let i = 0; i < map.yards.sheds.length; i++) {
+        const s = map.yards.sheds[i]!;
+        const key = this.key(HOUSE_TILE, s.centre);
+        push(this.yardSheds, key, i);
+        grow(this.houseBoxes, key, [s.box[0] - 0.15, s.box[1] + 0.15, s.box[2] - 0.15, s.box[3] + 0.15]);
+        this.houseTops.set(key, Math.max(this.houseTops.get(key) ?? 0, GROUND_Y + s.height));
+        if (i % 1000 === 999) yield;
+      }
+      for (let i = 0; i < map.yards.dividers.length; i++) {
+        const d = map.yards.dividers[i]!;
+        const mid: Point2 = [(d.box[0] + d.box[1]) * 0.5, (d.box[2] + d.box[3]) * 0.5];
+        const key = this.key(DETAIL_TILE, mid);
+        push(this.yardDividers, key, i);
+        grow(this.yardDetailBoxes, key, [d.box[0] - 0.25, d.box[1] + 0.25, d.box[2] - 0.25, d.box[3] + 0.25]);
+        if (i % 1500 === 1499) yield;
+      }
+      for (let i = 0; i < map.yards.shrubs.length; i++) {
+        const sh = map.yards.shrubs[i]!;
+        const key = this.key(DETAIL_TILE, sh.at);
+        push(this.yardShrubs, key, i);
+        grow(this.yardDetailBoxes, key, boxOf([sh.at], sh.radius * 1.4));
+        if (i % 1500 === 1499) yield;
+      }
+      for (let i = 0; i < map.yards.props.length; i++) {
+        const pr = map.yards.props[i]!;
+        const key = this.key(DETAIL_TILE, pr.at);
+        push(this.yardProps, key, i);
+        grow(this.yardDetailBoxes, key, boxOf([pr.at], 1.2));
+        if (i % 1500 === 1499) yield;
+      }
     }
     yield;
     this.red = yield* nightWindowFrontsInSteps(map);

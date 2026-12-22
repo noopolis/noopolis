@@ -37,7 +37,9 @@ import { backdropGhosts, ghostLines } from "./city-backdrop-ghosts.ts";
 import { BackdropIndex, GROUND_TILE, HOUSE_TILE } from "./city-backdrop-index.ts";
 import { bakeLight } from "./city-backdrop-light.ts";
 import { cityTreeField } from "./city-tree-field.ts";
+import { cityYardTreeField } from "./city-yard-trees.ts";
 import { joinedTrees } from "./city-paged-trees.ts";
+import { drawYardStructures } from "./city-yards-draw.ts";
 import { pompeiiGardenSkipMapTrees, pompeiiGardenTreeField } from "./pompeii-garden-trees.ts";
 import { drawBridgeStructures } from "./city-bridge-structures.ts";
 import { drawParapets } from "./city-bridge-parapets.ts";
@@ -176,11 +178,16 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   let trees: ReturnType<typeof cityTreeField> | undefined;
   const buildTrees = (): ReturnType<typeof cityTreeField> => {
     if (trees !== undefined) return trees;
-    if (map.city !== "pompeii") return (trees = cityTreeField(map));
-    const street = cityTreeField(map, pompeiiGardenSkipMapTrees(map));
-    const garden = pompeiiGardenTreeField(map);
-    const sources = [street, garden].filter((s): s is NonNullable<typeof s> => s !== null);
-    return (trees = joinedTrees(sources));
+    if (map.city === "pompeii") {
+      const street = cityTreeField(map, pompeiiGardenSkipMapTrees(map));
+      const garden = pompeiiGardenTreeField(map);
+      const sources = [street, garden].filter((s): s is NonNullable<typeof s> => s !== null);
+      return (trees = joinedTrees(sources));
+    }
+    const street = cityTreeField(map);
+    const yard = cityYardTreeField(map);
+    const sources = [street, yard].filter((s): s is NonNullable<typeof s> => s !== null);
+    return (trees = sources.length > 1 ? joinedTrees(sources) : sources[0] ?? null);
   };
   return {
     tiles,
@@ -197,7 +204,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     ...(paintings && { paintings }),
     ...(extent && { extent }),
     ...(horizonSource && { horizon: () => horizon }),
-    ...((map.trees.length || map.city === "pompeii") && { trees: buildTrees }),
+    ...((map.trees.length || map.yards?.trees.length || map.city === "pompeii") && { trees: buildTrees }),
     nearbyBuildings: box => index.housesIn(box).map(b => {
       const known = prisms.get(b);
       if (known) return known;
@@ -267,5 +274,6 @@ function* houseTile(map: CityMap, index: BackdropIndex, key: number, options: Bu
     const around = index.housesIn([x0 - 0.1, x1 + 0.1, z0 - 0.1, z1 + 0.1]);
     yield* drawBuildingsInSteps(sink, { facades, red: index.red, screens: index.screens, spans }, owned, around, index.outlineOf, options, map);
   }
+  drawYardStructures(sink, map, index.yardSheds.get(key) ?? [], [], []);
   return { flats: sink.result(), ...(sink.props.length && { props: sink.props }), facades: facades.result(), spans, landmarks: sink.landmarks };
 }

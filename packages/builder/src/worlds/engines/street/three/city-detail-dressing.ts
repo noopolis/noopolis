@@ -17,6 +17,8 @@ import type { DetailExtra } from "./city-detail.ts";
 import { TILE } from "./city-detail-index.ts";
 import { drawHullDetail, HULL_REACH } from "./city-houseboat-hull.ts";
 import { roofTrimmer } from "./city-roof-trim.ts";
+import { drawYardStructures } from "./city-yards-draw.ts";
+import { drawYardProps } from "./city-yards-props.ts";
 
 type Draw = (sink: BackdropSink, column: number, row: number, spans: Map<number, TileSpan>) => void;
 
@@ -54,11 +56,18 @@ export function detailDressing(map: CityMap, index: BackdropIndex, floor: number
     ...(Number.isFinite(high) && { ceiling: GROUND_Y + high + GABLE_RISE }),
     box(column, row) {
       const list = buildingsAt(column, row);
-      return list.length ? [Math.min(...list.map((b) => b.box[0])) - reach, Math.max(...list.map((b) => b.box[1])) + reach,
-        Math.min(...list.map((b) => b.box[2])) - reach, Math.max(...list.map((b) => b.box[3])) + reach] : null;
+      const bBox = list.length ? [Math.min(...list.map((b) => b.box[0])) - reach, Math.max(...list.map((b) => b.box[1])) + reach,
+        Math.min(...list.map((b) => b.box[2])) - reach, Math.max(...list.map((b) => b.box[3])) + reach] as const : null;
+      const yBox = index.yardDetailBoxes.get(index.keyAt(TILE, column, row)) ?? null;
+      if (!bBox) return yBox;
+      if (!yBox) return bBox;
+      return [Math.min(bBox[0], yBox[0]), Math.max(bBox[1], yBox[1]), Math.min(bBox[2], yBox[2]), Math.max(bBox[3], yBox[3])];
     },
     draw(sink, column, row, spans) {
       first?.(sink, column, row, spans);
+      const yardKey = index.keyAt(TILE, column, row);
+      drawYardStructures(sink, map, [], index.yardDividers.get(yardKey) ?? [], index.yardShrubs.get(yardKey) ?? []);
+      drawYardProps(sink, map, index.yardProps.get(yardKey) ?? []);
       const detail = index.detail, list = buildingsAt(column, row), shell = (b: MapBuilding): Shell => shellOf(b, index.outlineOf(b), map.city);
       // The neighbours each real roof's walls are judged against.
       const near = list.some((b) => b.roofModel) ? index.housesIn([Math.min(...list.map((b) => b.box[0])) - 1, Math.max(...list.map((b) => b.box[1])) + 1,

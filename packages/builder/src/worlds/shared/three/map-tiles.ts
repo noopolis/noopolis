@@ -132,7 +132,7 @@ export class MapTiles {
   // The longest and the typical (running average) tile build, in milliseconds.
   private worst = 0; private typical = 0;
 
-  constructor(source: TileSource, { budget = 3_500_000, slice = 4, idle = 300, fade = 0, now = () => globalThis.performance.now() }: TileOptions = {}) {
+  constructor(source: TileSource, { budget = 5_500_000, slice = 4, idle = 300, fade = 0, now = () => globalThis.performance.now() }: TileOptions = {}) {
     this.source = source;
     this.budget = budget;
     this.slice = slice;
