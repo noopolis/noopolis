@@ -7,6 +7,7 @@ import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { PLATFORM_OVER_TRACK, VIADUCT_TRACK_Y } from "../layout/city-map-levels.ts";
 import { pointInRing, projectOnSegment } from "../layout/city-map-plane.ts";
 import { BackdropSink, type Point3 } from "./city-backdrop-sink.ts";
+import { columns, stationFrame } from "./berlin-friedrichstrasse.ts";
 import { stationHall } from "./berlin-station-hall.ts";
 import { streetDetailCeiling } from "./city-backdrop.ts";
 import { cityDetail } from "./city-detail.ts";
@@ -87,6 +88,23 @@ describe("Friedrichstraße Stadtbahn", () => {
     for (const z of [-83, -71]) assert.ok(ridge.some(([x, , p]) => Math.abs(x + 309) < 4 && Math.abs(z - p) < 4));
     assert.ok(!all.some(([x, h, z]) => h > y + 0.02 && h < y + 2.8 / CITY_UNIT &&
       x > -315 && x < -307 && pointInRing([x, z], platform.rings[0]!)));
+  });
+
+  it("reads 6 from both ends of the island, with the upper stroke on the viewer's left", () => {
+    const sink = new BackdropSink(4096, map.city);
+    stationHall(sink, false);
+    const [north, divider] = columns(-12);
+    const mid = (north + divider) / 2 + 0.48;
+    const sides = new Set<number>();
+    for (const [x, h, z] of vertices(sink.result())) {
+      const [u, v] = stationFrame([x, z]);
+      const aboveCentre = (h - VIADUCT_TRACK_Y) * CITY_UNIT - 5.5;
+      if (Math.abs(u + 12) > 0.04 || Math.abs(v - mid) > 0.12 || Math.abs(aboveCentre - 0.22) > 0.001) continue;
+      const side = Math.sign(u + 12);
+      assert.ok(side * (v - mid) > 0, "mirrored platform number");
+      sides.add(side);
+    }
+    assert.equal(sides.size, 2);
   });
 
   it("keeps the shed piers outside the conductor supports along both curving tracks", () => {

@@ -100,7 +100,8 @@ function clock(sink: BackdropSink, u: number, v: number): void {
     }
     beam(sink, p(-0.5, 0, depth), polar(side * 28, 0.21, depth), metres(0.04), IRON);
     beam(sink, p(-0.5, 0, depth), polar(side * 45, 0.32, depth), metres(0.03), IRON);
-    const number = (a: number, b: number) => p(0.48 + side * a, b, depth);
+    // From the east, increasing transverse coordinates go to screen left.
+    const number = (a: number, b: number) => p(0.48 - side * a, b, depth);
     for (const [a, b, d, e] of [[-0.18, 0.22, 0.18, 0.29], [-0.18, -0.29, -0.11, 0.22],
       [-0.11, -0.29, 0.18, -0.22], [0.11, -0.22, 0.18, 0.035], [-0.11, -0.035, 0.11, 0.035]] as const) {
       sink.quad(number(a, b), number(d, b), number(d, e), number(a, e), WHITE);
