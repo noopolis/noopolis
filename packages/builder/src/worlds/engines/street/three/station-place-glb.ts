@@ -1,5 +1,5 @@
 // Resolves lazily loaded Cycles-baked PBR station place GLBs when the camera approaches a Part 4 station.
-import { qualityProfile, type LandmarkGlbDraw, type QualityTier } from "../../../shared/three/index.ts";
+import type { LandmarkGlbDraw } from "../../../shared/three/index.ts";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
@@ -11,7 +11,6 @@ const MAX_LOAD_UNITS = 260;
 export function stationPlaceGlbDraws(
   map: CityMap | null | undefined,
   camera: Pick<SceneCamera, "center" | "w" | "perspective">,
-  tier: QualityTier = qualityProfile().tier,
 ): readonly LandmarkGlbDraw[] {
   if (!map) return [];
   const eye = camera.perspective?.eye ?? camera.center;
@@ -20,7 +19,6 @@ export function stationPlaceGlbDraws(
     if (!f) return [];
     const dist = Math.hypot((eye[0] ?? 0) - f.cx, (eye[2] ?? 0) - f.cz);
     if (dist > MAX_LOAD_UNITS) return [];
-    void tier;
     return [{
       id: "paris-bir-hakeim-near",
       owner: "paris-bir-hakeim",

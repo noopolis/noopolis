@@ -155,7 +155,7 @@ def _make_materials(tex_dir: str) -> dict[str, bpy.types.Material]:
     steel_d, steel_r, steel_n = make_steel_maps(tex_dir, "ParisSteel", (0.50, 0.49, 0.48), size=256, rough_base=0.48)
     steel_dk_d, steel_dk_r, steel_dk_n = make_steel_maps(tex_dir, "ParisSteelDark", (0.36, 0.36, 0.35), size=256, rough_base=0.52)
     slp_d, slp_n = make_timber_sleeper_maps(tex_dir, "ParisSleeper", size=256)
-    apron_d, apron_r, apron_n = make_steel_maps(tex_dir, "ParisApron", (0.28, 0.27, 0.26), size=256, rough_base=0.80)
+    apron_d, apron_r, apron_n = make_steel_maps(tex_dir, "ParisApron", (0.48, 0.47, 0.45), size=256, rough_base=0.78)
 
     mats = {
         "asphalt": make_pbr_material("ParisAsphalt", asph_d, asph_r, asph_n, metallic=0.0, normal_strength=1.15),
@@ -164,9 +164,9 @@ def _make_materials(tex_dir: str) -> dict[str, bpy.types.Material]:
         "apron": make_pbr_material("ParisApron", apron_d, apron_r, apron_n, roughness=0.82, normal_strength=0.9),
         "ballast": make_pbr_material("ParisBallast", bal_d, bal_r, bal_n, roughness=0.88, normal_strength=1.6),
         "sleeper": make_pbr_material("ParisSleeper", slp_d, None, slp_n, roughness=0.78, normal_strength=1.1),
-        "rail_top": make_pbr_material("ParisRailTop", base_color=(0.56, 0.55, 0.53), metallic=0.82, roughness=0.28),
-        "rail_side": make_pbr_material("ParisRailSide", base_color=(0.24, 0.16, 0.12), metallic=0.35, roughness=0.74),
-        "tire_track": make_pbr_material("ParisTireTrack", base_color=(0.40, 0.39, 0.38), metallic=0.66, roughness=0.36),
+        "rail_top": make_pbr_material("ParisRailTop", base_color=(0.46, 0.45, 0.44), metallic=0.78, roughness=0.30),
+        "rail_side": make_pbr_material("ParisRailSide", base_color=(0.18, 0.12, 0.09), metallic=0.30, roughness=0.78),
+        "tire_track": make_pbr_material("ParisTireTrack", base_color=(0.28, 0.27, 0.26), metallic=0.55, roughness=0.42),
         "metro_tile": make_pbr_material("ParisMetroTile", tile_d, tile_r, tile_n, roughness=0.22, normal_strength=1.15),
         "wall_skirt": make_pbr_material("ParisWallSkirt", base_color=(0.14, 0.14, 0.14), roughness=0.58),
         "wood_eaves": make_pbr_material("ParisWoodEaves", wood_d, wood_r, wood_n, roughness=0.74, normal_strength=1.05),
@@ -178,14 +178,19 @@ def _make_materials(tex_dir: str) -> dict[str, bpy.types.Material]:
         "lamp_bulb": make_pbr_material("ParisLampBulb_Glow", base_color=(1.0, 0.97, 0.90), emission_color=(1.0, 0.96, 0.88), emission_strength=3.0),
         "tube_glow": make_pbr_material("ParisTube_Glow", base_color=(1.0, 0.97, 0.92), emission_color=(1.0, 0.96, 0.90), emission_strength=2.4),
         "skylight_glass": make_pbr_material(
-            "DaylightGlass_Skylight", base_color=(0.82, 0.83, 0.84), roughness=0.22, alpha=0.52,
-            emission_color=(0.86, 0.87, 0.88), emission_strength=0.72,
+            "DaylightGlass_Skylight", base_color=(0.70, 0.71, 0.71), roughness=0.26, alpha=0.82,
+            emission_color=(0.72, 0.73, 0.73), emission_strength=0.52,
         ),
         "yellow_gable": make_pbr_material(
-            "YellowGable_Glass", base_color=(0.88, 0.76, 0.24), roughness=0.24, alpha=0.76,
-            emission_color=(0.88, 0.78, 0.30), emission_strength=0.72,
+            "YellowGable_Glass", base_color=(0.90, 0.78, 0.24), roughness=0.24, alpha=0.82,
+            emission_color=(0.90, 0.80, 0.30), emission_strength=0.76,
         ),
         "lift_green": make_pbr_material("ParisLiftGreen_Glass", base_color=(0.24, 0.50, 0.34), roughness=0.24, alpha=0.55),
+        "train_body": make_pbr_material("ParisTrainBody", base_color=(0.11, 0.12, 0.12), metallic=0.25, roughness=0.26),
+        "train_roof": make_pbr_material("ParisTrainRoof", base_color=(0.76, 0.77, 0.75), roughness=0.45),
+        "train_mint": make_pbr_material("ParisTrainMint", base_color=(0.24, 0.66, 0.54), roughness=0.30),
+        "train_glass": make_pbr_material("ParisTrainGlass", base_color=(0.08, 0.11, 0.13), metallic=0.35, roughness=0.08),
+        "train_headlight": make_pbr_material("ParisTrainHeadlight_Glow", base_color=(1.0, 0.96, 0.84), emission_color=(1.0, 0.96, 0.84), emission_strength=4.0),
         "sign_navy": make_pbr_material("ParisSignNavy", base_color=(0.08, 0.14, 0.28), roughness=0.26),
         "sign_brown": make_pbr_material("ParisSignBrown", base_color=(0.34, 0.20, 0.10), roughness=0.30),
         "sign_white": make_pbr_material("ParisSignWhite", base_color=(0.94, 0.94, 0.92), emission_color=(0.95, 0.95, 0.93), emission_strength=0.45),
@@ -256,7 +261,7 @@ def _build_tracks(col: bpy.types.Collection, mats: dict[str, bpy.types.Material]
     for ix in range(nx):
         for iy in range(ny):
             bm_bal.faces.new((grid[ix][iy], grid[ix + 1][iy], grid[ix + 1][iy + 1], grid[ix][iy + 1]))
-    _new_bm_obj(col, "BH_Ballast", bm_bal, mats["ballast"], uv_scale=0.85)
+    _new_bm_obj(col, "BH_Ballast", bm_bal, mats["ballast"], uv_scale=0.52)
 
     bm_slp = bmesh.new()
     bm_rtop = bmesh.new()
@@ -277,14 +282,14 @@ def _build_tracks(col: bpy.types.Collection, mats: dict[str, bpy.types.Material]
             _add_box(bm_rtop, -HALF_LEN, HALF_LEN, rt - 0.042, rt + 0.042, TRACK_BED_Z + 0.25, TRACK_BED_Z + 0.29)
 
         # Paris Line 6 steel rubber-tire running plates (pistes de roulement) + outer lateral guide bars
-        for off in (-1.01, 1.01):
+        for off in (-0.98, 0.98):
             pt = track_t + off
-            _add_box(bm_rside, -HALF_LEN, HALF_LEN, pt - 0.11, pt + 0.11, TRACK_BED_Z + 0.14, TRACK_BED_Z + 0.21)
-            _add_box(bm_tire, -HALF_LEN, HALF_LEN, pt - 0.125, pt + 0.125, TRACK_BED_Z + 0.21, TRACK_BED_Z + 0.24)
-        for off in (-1.27, 1.27):
+            _add_box(bm_rside, -HALF_LEN, HALF_LEN, pt - 0.08, pt + 0.08, TRACK_BED_Z + 0.14, TRACK_BED_Z + 0.20)
+            _add_box(bm_tire, -HALF_LEN, HALF_LEN, pt - 0.085, pt + 0.085, TRACK_BED_Z + 0.20, TRACK_BED_Z + 0.23)
+        for off in (-1.22, 1.22):
             gt = track_t + off
-            _add_box(bm_rside, -HALF_LEN, HALF_LEN, gt - 0.025, gt + 0.025, TRACK_BED_Z + 0.22, TRACK_BED_Z + 0.38)
-            _add_box(bm_tire, -HALF_LEN, HALF_LEN, gt - 0.032, gt + 0.032, TRACK_BED_Z + 0.38, TRACK_BED_Z + 0.41)
+            _add_box(bm_rside, -HALF_LEN, HALF_LEN, gt - 0.022, gt + 0.022, TRACK_BED_Z + 0.20, TRACK_BED_Z + 0.36)
+            _add_box(bm_tire, -HALF_LEN, HALF_LEN, gt - 0.028, gt + 0.028, TRACK_BED_Z + 0.36, TRACK_BED_Z + 0.39)
 
     _new_bm_obj(col, "BH_Sleepers", bm_slp, mats["sleeper"], uv_scale=0.8)
     _new_bm_obj(col, "BH_RailWebs", bm_rside, mats["rail_side"], uv_scale=0.5)
@@ -541,7 +546,7 @@ def _build_walls_posters_and_furniture(col: bpy.types.Collection, mats: dict[str
                 "type": "AREA",
                 "pos": tuple(to_b(sc, in_t - side * 0.32, py0 + ph + 0.16)),
                 "sx": 3.0, "sy": 0.25,
-                "energy": 95.0,
+                "energy": 165.0,
                 "color": (1.0, 0.98, 0.94),
                 "rot": (0.35 * side, 0.0, 0.0),
             })
@@ -597,6 +602,43 @@ def _build_walls_posters_and_furniture(col: bpy.types.Collection, mats: dict[str
     _add_wall_enamel_sign(col, mats, 16.0, 1, 2)
 
 
+def _build_distant_metro_train(col: bpy.types.Collection, mats: dict[str, bpy.types.Material]) -> None:
+    """Adds an authentic RATP Line 6 MP89 metro train far down the track under the yellow glass gable."""
+    bm_body, bm_roof, bm_mint, bm_glass, bm_hl = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    s0, s1 = 23.0, 41.0
+    tc = 1.55  # Right/inbound track under the yellow glass gable (matches photo _4.jpg!)
+    hw = 1.18
+    z_floor = TRACK_BED_Z + 0.42
+    z_top = z_floor + 2.86
+    # Main dark charcoal car body & bogie skirt
+    _add_box(bm_body, s0 + 0.45, s1, tc - hw, tc + hw, z_floor + 0.22, z_top - 0.18)
+    _add_box(bm_body, s0 + 0.05, s0 + 0.50, tc - hw + 0.04, tc + hw - 0.04, z_floor + 0.24, z_floor + 1.38)
+    _add_box(bm_body, s0 + 0.45, s1, tc - hw + 0.18, tc + hw - 0.18, z_floor - 0.16, z_floor + 0.24)
+    # Pale cream-grey roof cap
+    _add_box(bm_roof, s0 + 0.30, s1, tc - hw + 0.06, tc + hw - 0.06, z_top - 0.18, z_top + 0.08)
+    # RATP turquoise-mint waist stripe wrapping front & sides
+    _add_box(bm_mint, s0 + 0.02, s0 + 0.52, tc - hw - 0.01, tc + hw + 0.01, z_floor + 0.88, z_floor + 1.16)
+    _add_box(bm_mint, s0 + 0.45, s1, tc - hw - 0.015, tc + hw + 0.015, z_floor + 0.88, z_floor + 1.16)
+    # Angled dark glossy cab windshield & side windows
+    _add_quad(
+        bm_glass,
+        to_b(s0 + 0.04, tc - hw + 0.10, z_floor + 1.36),
+        to_b(s0 + 0.04, tc + hw - 0.10, z_floor + 1.36),
+        to_b(s0 + 0.38, tc + hw - 0.10, z_top - 0.20),
+        to_b(s0 + 0.38, tc - hw + 0.10, z_top - 0.20),
+    )
+    _add_box(bm_glass, s0 + 0.55, s1 - 0.4, tc - hw - 0.012, tc + hw + 0.012, z_floor + 1.36, z_top - 0.44)
+    # Twin warm-white front headlights
+    for dt in (-0.72, 0.72):
+        _add_box(bm_hl, s0 - 0.01, s0 + 0.06, tc + dt - 0.11, tc + dt + 0.11, z_floor + 0.62, z_floor + 0.76)
+
+    _new_bm_obj(col, "BH_TrainBody", bm_body, mats["train_body"], uv_scale=0.5)
+    _new_bm_obj(col, "BH_TrainRoof", bm_roof, mats["train_roof"], uv_scale=0.5)
+    _new_bm_obj(col, "BH_TrainMint", bm_mint, mats["train_mint"], uv_scale=0.5)
+    _new_bm_obj(col, "BH_TrainGlass", bm_glass, mats["train_glass"], uv_scale=0.5)
+    _new_bm_obj(col, "BH_TrainHeadlights", bm_hl, mats["train_headlight"], uv_scale=1.0)
+
+
 def main() -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../src/worlds/shared/three/landmarks")
@@ -612,6 +654,7 @@ def main() -> None:
     _build_tracks(col, mats)
     lamp_specs = _build_roof_and_structure(col, mats)
     _build_walls_posters_and_furniture(col, mats, lamp_specs)
+    _build_distant_metro_train(col, mats)
 
     # Bake neutral-warm Cycles Metal GPU dual GI lightmaps (Sky bounce + Lamp bounce, zero blue tint!)
     bake_station_dual_lightmaps(
@@ -621,8 +664,8 @@ def main() -> None:
         out_dir=os.path.join(tex_dir, "lm"),
         prefix="ParisBH",
         res=1024,
-        sky_strength=1.55,
-        sky_tint=(1.00, 0.985, 0.965),
+        sky_strength=1.50,
+        sky_tint=(1.00, 0.99, 0.975),
         samples=40,
     )
 

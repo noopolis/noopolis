@@ -25,9 +25,9 @@ interface PlatformSpot {
 // commuters walking along the right platform and waiting clusters along the left platform railing.
 const PARIS_BIR_HAKEIM_SPOTS: readonly PlatformSpot[] = [
   // Right platform (+t, camera side): walkers strolling along the platform
-  { s: -15.4, t: 5.55, ds: -0.96, dt: 0.25, moving: true, span: 4.0, activity: "browsing" },
-  { s: -6.8, t: 4.45, ds: -0.98, dt: -0.15, moving: true, span: 5.0, activity: "browsing" },
-  { s: -3.5, t: 5.15, ds: -0.95, dt: 0.20, moving: true, span: 4.5, activity: "browsing" },
+  { s: -15.6, t: 5.85, ds: -0.99, dt: -0.08, moving: true, span: 3.5, activity: "browsing" },
+  { s: -6.5, t: 4.55, ds: -0.98, dt: -0.15, moving: true, span: 4.5, activity: "browsing" },
+  { s: -3.2, t: 5.30, ds: -0.95, dt: 0.20, moving: true, span: 4.5, activity: "browsing" },
   { s: 4.5, t: 4.80, ds: -0.92, dt: -0.35, moving: true, span: 4.5, activity: "checking" },
   { s: 12.2, t: 5.45, ds: -0.40, dt: -0.92, activity: "checking" },
   { s: 18.5, t: 4.75, ds: -0.88, dt: 0.45, moving: true, span: 4.5, activity: "browsing" },
