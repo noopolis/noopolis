@@ -35,7 +35,6 @@ const SUBTE_SALIDA_GREEN = "#1d8a3a";
 
 const subteLedCache = createScreenCache(160);
 const totemCache = new Map<string, CityMesh>();
-const signCache = new Map<string, CityMesh>();
 
 function drawSubteLedFace(
   mesh: CityMesh,
@@ -183,30 +182,6 @@ export function buildBuenosAiresBocaTotemMesh(stationName: string): CityMesh {
   }
   const built = calibrateBoardMesh(mesh, 2.85, 1.48, 1.06);
   totemCache.set(stationName, built);
-  return built;
-}
-
-/** Builds a dark-navy Subte Linea A overhead directional lightbox ("a San Pedrito" + green Salida). */
-export function buildBuenosAiresDirectionSignMesh(stationName: string): CityMesh {
-  const cached = signCache.get(stationName);
-  if (cached) return cached;
-  const mesh = cityMesh();
-  const w = 1.60, h = 0.36, d = 0.12;
-  bevelBox(mesh, 0, -h / 2, 0, w, h, d, 0.010, SUBTE_NAVY);
-  for (const hx of [-0.52, 0.52]) roundPole(mesh, hx, h / 2, h / 2 + 0.95, 0.016, "#464d54");
-  for (const dir of [1, -1] as const) {
-    const fz = dir * (d / 2 + 0.002), tz = dir * (d / 2 + 0.007), rev = dir < 0;
-    const xPos = (lx: number) => dir * lx;
-    drawFaceDisc(mesh, -w / 2 + 0.17, 0, fz + dir * 0.002, 0.10, 18, selfLit(SUBTE_CELESTE), dir);
-    drawSignLine(mesh, "A", { x: xPos(-w / 2 + 0.17), y: -0.062, z: tz, height: 0.125, width: 0.11, depth: 0, face: selfLit("#ffffff"), reverse: rev });
-    drawSignLine(mesh, stationName, { x: xPos(-0.08), y: 0.02, z: tz, height: 0.095, width: 0.78, depth: 0, face: selfLit("#ffffff"), reverse: rev });
-    drawSignLine(mesh, "a San Pedrito", { x: xPos(-0.08), y: -0.10, z: tz, height: 0.072, width: 0.78, depth: 0, face: selfLit("#cfe6f5"), reverse: rev });
-    // Green Salida badge on right edge.
-    drawFaceRect(mesh, w / 2 - 0.34, w / 2 - 0.02, -h / 2 + 0.03, h / 2 - 0.03, fz + dir * 0.002, selfLit(SUBTE_SALIDA_GREEN), dir);
-    drawSignLine(mesh, "Salida", { x: xPos(w / 2 - 0.18), y: -0.045, z: tz, height: 0.078, width: 0.28, depth: 0, face: selfLit("#ffffff"), reverse: rev });
-  }
-  const built = calibrateBoardMesh(mesh, 1.75, 1.45, 1.06);
-  signCache.set(stationName, built);
   return built;
 }
 

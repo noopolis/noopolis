@@ -6,7 +6,7 @@ import {
   amsterdamSociety, buenosAiresAlmagroSociety, florenceSociety,
   newYorkSociety, parisSociety, tokyoSociety,
 } from "../../../../simulation/cities/index.ts";
-import { furnishTransit } from "../layout/street-transit-world.ts";
+import { furnishTransit, type TransitCity } from "../layout/street-transit-world.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { passingTrains } from "../layout/city-map-trains.ts";
@@ -95,6 +95,11 @@ describe("City-authentic station screens, clocks and signs", () => {
     for (const cityId of surfaceCities) {
       const map = cityMap(cityId);
       const placements = cityStationScreenPlacements(cityId, map);
+      const ids = new Set(placements.map((p) => p.id));
+      assert.equal(ids.size, placements.length, `${cityId} placement IDs must be unique`);
+      if (cityId === "florence") {
+        assert.ok(placements.filter((p) => p.surface === "tram-stop").length >= 2, "Florence must mount >= 2 Tramvia boards");
+      }
       const screens = placements.filter((p) => p.kind === "screen");
       assert.ok(screens.length >= 2, `${cityId} must mount at least 2 live screens, got ${screens.length}`);
       for (const p of placements) {
@@ -113,6 +118,8 @@ describe("City-authentic station screens, clocks and signs", () => {
     for (const cityId of ["new-york", "buenos-aires-almagro"] as const) {
       const map = cityMap(cityId);
       const placements = cityStationScreenPlacements(cityId, map);
+      const ids = new Set(placements.map((p) => p.id));
+      assert.equal(ids.size, placements.length, `${cityId} placement IDs must be unique`);
       const screens = placements.filter((p) => p.kind === "screen");
       assert.ok(screens.length >= 2, `${cityId} must mount at least 2 portal screens, got ${screens.length}`);
       for (const p of placements) {
@@ -334,6 +341,11 @@ describe("City-authentic station screens, clocks and signs", () => {
     for (const cityId of ["amsterdam", "paris", "tokyo", "new-york", "buenos-aires-almagro", "florence"] as const) {
       const map = cityMap(cityId);
       const placements = cityStationScreenPlacements(cityId, map);
+      const ids = new Set(placements.map((p) => p.id));
+      assert.equal(ids.size, placements.length, `${cityId} placement IDs must be unique`);
+      if (cityId === "florence") {
+        assert.ok(placements.filter((p) => p.surface === "tram-stop").length >= 2, "Florence must mount >= 2 Tramvia boards");
+      }
       const instances = cityStationScreenInstances({
         cityId, map, services: undefined, vehicles: [], scenery: [],
         renderTick: 100, tickSeconds: 15, simSecondsOfDay: 12 * 3600,
@@ -348,7 +360,7 @@ describe("City-authentic station screens, clocks and signs", () => {
         assert.ok(inst, `${cityId} ${p.id} missing rendered instance`);
         let minY = Infinity, maxY = -Infinity;
         for (let i = 1; i < inst.mesh.vertices.length; i += 3) {
-          const wy = inst.at[1] + inst.mesh.vertices[i]! / CITY_UNIT;
+          const wy = (inst.at[1] ?? 0) + inst.mesh.vertices[i]! / CITY_UNIT;
           if (wy < minY) minY = wy;
           if (wy > maxY) maxY = wy;
         }
@@ -358,6 +370,9 @@ describe("City-authentic station screens, clocks and signs", () => {
           assert.ok(maxY >= (p.deckY ?? 0) + roofH / CITY_UNIT - 0.05, `${cityId} ${p.id} hanger ends short of roof`);
         } else if (p.mountMode === "ground" || p.mountMode === "pole") {
           assert.ok(Math.abs(minY - (p.deckY ?? 0)) <= 0.15, `${cityId} ${p.id} ground post must touch deck`);
+          if (cityId === "amsterdam") {
+            assert.ok(!insideAnySolidBuilding(cityId, [p.at[0], p.at[2]]), `${cityId} ${p.id} ground board must not clip a brick station wall`);
+          }
           if (p.mountMode === "ground" && p.surface === "platform") {
             const plat = map.cover.find((c) => c.kind === "platform" && c.rings[0] && pointInRing([p.at[0], p.at[2]], c.rings[0]));
             assert.ok(plat?.rings[0], `${cityId} ${p.id} missing platform ring`);
@@ -371,7 +386,7 @@ describe("City-authentic station screens, clocks and signs", () => {
             assert.ok(Math.abs(minY - (p.deckY ?? 0)) <= 0.15, `${cityId} ${p.id} portal posts must touch ground`);
           } else {
             const lintel = byId.get(p.id.replace(/-(pacis|led)$/, (m) => (m === "-pacis" ? "-lintel" : "-totem")));
-            assert.ok(lintel && maxY >= lintel.at[1] - 0.35 / CITY_UNIT, `${cityId} ${p.id} portal hanger must reach lintel`);
+            assert.ok(lintel && maxY >= (lintel.at[1] ?? 0) - 0.35 / CITY_UNIT, `${cityId} ${p.id} portal hanger must reach lintel`);
           }
         }
       }
@@ -393,8 +408,9 @@ describe("City-authentic station screens, clocks and signs", () => {
           let minX = Infinity, maxX = -Infinity;
           for (const face of probe.faces) {
             for (const pt of face.points) {
-              if (pt[0] < minX) minX = pt[0];
-              if (pt[0] > maxX) maxX = pt[0];
+              const px = pt[0] ?? 0;
+              if (px < minX) minX = px;
+              if (px > maxX) maxX = px;
             }
           }
           const renderedWidth = maxX - minX;
@@ -411,7 +427,10 @@ describe("City-authentic station screens, clocks and signs", () => {
     for (const [cityId, soc] of [["new-york", newYorkSociety()], ["buenos-aires-almagro", buenosAiresAlmagroSociety()]] as const) {
       const map = cityMap(cityId);
       const stub = furnishTransit(
-        { bounds: map.bounds, mesh: citySolids(), mapCity: cityId, residentScale: 1, buildings: [], streets: [] },
+        {
+          bounds: map.bounds, mesh: citySolids(), mapCity: cityId, residentScale: 1,
+          buildings: new Map(), streetPaths: undefined as unknown as TransitCity["streetPaths"],
+        },
         soc,
       );
       const portals = cityStationScreenPlacements(cityId, map).filter((p) => p.kind === "sign");

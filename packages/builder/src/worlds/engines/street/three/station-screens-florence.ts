@@ -15,7 +15,7 @@ import type { SceneryTrain } from "../layout/street-router-types.ts";
 import {
   addBirdSpikes, addGlassReflection, addPlatformPosts, addRecessedBezel, addTwinHangers, bevelBox,
   calibrateBoardMesh, cityMesh, createScreenCache, drawAnalogClockFace, drawFaceRect,
-  drawFaceRing, formatDepartureClockTime, liveRoofHeightAbove, nearestRailGapMetres,
+  drawFaceRing, formatDepartureClockTime, insideSolidBuilding, liveRoofHeightAbove, nearestRailGapMetres,
   resolveGroundPostSpot, roundPole, safePlatformSpot, selfLit, simClockParts, toBoardInstance,
   type ScreenPlacementRecord, type StationScreenContext,
 } from "./station-screens-kit.ts";
@@ -268,7 +268,7 @@ function resolveFlorenceLayout(map: CityMap) {
     const along = Math.atan2(u[1], u[0]), across = along + Math.PI / 2, trackNum = String(7 + idx);
     const ptAt = (f: number): readonly [number, number] => [u[0] * (lo[0] + span * f) + v[0] * midT, u[1] * (lo[0] + span * f) + v[1] * midT];
 
-    for (const [k, f] of [0.18, 0.50].entries()) {
+    for (const [k, f] of [0.22, 0.52].entries()) {
       const pt = ptAt(f), roofH = liveRoofHeightAbove(map, pt, RAILWAY_PLATFORM_Y);
       if (roofH !== undefined) {
         const posts = safePlatformSpot(map, ring, pt, across, 0.52);
@@ -305,13 +305,21 @@ function resolveFlorenceLayout(map: CityMap) {
 
   const transit = cityTransit("florence");
   const tramBoards: { readonly id: string; readonly stopLabel: string; readonly spec: PlatformDepartureSpec; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[] }[] = [];
-  for (const st of [{ id: "valfonda-stazione-santa-maria-novella", label: "Valfonda SMN" }, { id: "alamanni-stazione-santa-maria-novella", label: "Alamanni SMN" }] as const) {
+  for (const st of [{ id: "valfonda-stazione-santa-maria-novella", label: "Valfonda SMN", avoid: [-217.2, -320.6] as const }, { id: "alamanni-stazione-santa-maria-novella", label: "Alamanni SMN", avoid: [-293.9, -300.9] as const }] as const) {
     const stopObj = transit?.lines.find((l) => l.id === "t1")?.stops.find((s) => s.id === st.id);
     if (!stopObj) continue;
     let bestPt: readonly [number, number] | undefined;
-    for (const ang of [0, Math.PI / 2, Math.PI, -Math.PI / 2, 0.78, -0.78, 2.35, -2.35]) {
-      const cx = stopObj.at[0] + Math.cos(ang) * 3.4 * unit, cz = stopObj.at[1] + Math.sin(ang) * 3.4 * unit;
-      if (nearestRailGapMetres(map, [cx, cz], true) >= 2.2) { bestPt = [cx, cz]; break; }
+    outer: for (const radiusM of [5.0, 5.8, 6.6, 4.2]) {
+      for (let k = 0; k < 16; k++) {
+        const ang = (k / 16) * Math.PI * 2;
+        const pt: readonly [number, number] = [stopObj.at[0] + Math.cos(ang) * radiusM * unit, stopObj.at[1] + Math.sin(ang) * radiusM * unit];
+        if (nearestRailGapMetres(map, pt, true) < 2.4 || insideSolidBuilding(map, pt)) continue;
+        if (Math.hypot(pt[0] - st.avoid[0], pt[1] - st.avoid[1]) < 2.6) continue;
+        if (map.stops.some((s) => s.kind === "tram" && Math.hypot(s.at[0] - pt[0], s.at[1] - pt[1]) * CITY_UNIT < 4.5)) continue;
+        if (map.furniture.some((f) => Math.hypot(f.at[0] - pt[0], f.at[1] - pt[1]) * CITY_UNIT < 2.4)) continue;
+        bestPt = pt;
+        break outer;
+      }
     }
     if (!bestPt) continue;
     tramBoards.push({

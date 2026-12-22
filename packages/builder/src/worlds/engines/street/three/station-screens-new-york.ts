@@ -41,7 +41,6 @@ const MTA_ROUTES: Readonly<Record<string, MtaRouteStyle>> = {
 
 const pacisCache = createScreenCache(160);
 const lintelCache = new Map<string, CityMesh>();
-let columnPlateCache: CityMesh | undefined;
 
 function routeStyleForLine(lineCode: string): MtaRouteStyle {
   for (const style of Object.values(MTA_ROUTES)) if (style.code === lineCode) return style;
@@ -149,20 +148,6 @@ export function buildNewYorkEntranceLintelMesh(stationName: string, routeCodes: 
   return built;
 }
 
-/** Builds a matte black Vignelli/Helvetica station name plate ("Times Square / 42 Street"). */
-export function buildNewYorkColumnSignMesh(): CityMesh {
-  if (columnPlateCache) return columnPlateCache;
-  const mesh = cityMesh(), w = 0.88, h = 0.36, d = 0.05;
-  bevelBox(mesh, 0, -h / 2, 0, w, h, d, 0.008, "#111316");
-  for (const dir of [1, -1] as const) {
-    const fz = dir * (d / 2 + 0.002), tz = dir * (d / 2 + 0.006), rev = dir < 0;
-    drawFaceRect(mesh, -w / 2 + 0.02, w / 2 - 0.02, h / 2 - 0.042, h / 2 - 0.030, fz, selfLit("#eef2f6"), dir);
-    drawSignLine(mesh, "Times Sq", { x: 0, y: 0.015, z: tz, height: 0.092, width: 0.72, depth: 0, face: selfLit("#f5f7fa"), reverse: rev });
-    drawSignLine(mesh, "42 Street", { x: 0, y: -0.105, z: tz, height: 0.088, width: 0.72, depth: 0, face: selfLit("#f5f7fa"), reverse: rev });
-  }
-  return (columnPlateCache = calibrateBoardMesh(mesh, 0.65, 1.35, 1.04));
-}
-
 interface NewYorkPortalCluster {
   readonly id: string; readonly stationName: string; readonly routeCodes: readonly string[];
   readonly spec: PlatformDepartureSpec; readonly at: readonly [number, number, number]; readonly heading: number;
@@ -205,6 +190,7 @@ function resolveNewYorkPortals(map: CityMap): readonly NewYorkPortalCluster[] {
 
   clusters.sort((a, b) => b.services.length - a.services.length);
   const out: NewYorkPortalCluster[] = [];
+  const usedIds = new Map<string, number>();
   for (const c of clusters) {
     if (insideSolidBuilding(map, c.at) || nearestRailGapMetres(map, c.at) < 2.2) continue;
     const halfSpan = 1.05 * unit;
@@ -220,10 +206,13 @@ function resolveNewYorkPortals(map: CityMap): readonly NewYorkPortalCluster[] {
       }
     }
     if (!posts) continue;
+    const seen = (usedIds.get(c.id) ?? 0) + 1;
+    usedIds.set(c.id, seen);
+    const id = seen === 1 ? c.id : `${c.id}-${seen}`;
     out.push({
-      id: c.id, stationName: c.name, routeCodes: c.codes,
+      id, stationName: c.name, routeCodes: c.codes,
       spec: {
-        stationId: c.id, platformLabel: c.name, stopIds: c.stopIds, services: c.services,
+        stationId: id, platformLabel: c.name, stopIds: c.stopIds, services: c.services,
         formatService: (svc, sid) => {
           const st = MTA_ROUTES[svc] ?? MTA_ROUTES["line-mta-1"]!;
           const [dirTxt, term] = sid.endsWith("-r") ? st.rev : st.fwd;

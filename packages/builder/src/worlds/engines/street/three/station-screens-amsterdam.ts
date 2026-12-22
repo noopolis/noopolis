@@ -14,7 +14,7 @@ import {
 import {
   addBirdSpikes, addGlassReflection, addPlatformPosts, addRecessedBezel, addTwinHangers, bevelBox,
   calibrateBoardMesh, cityMesh, createScreenCache, drawAnalogClockFace, drawFaceRect,
-  formatDepartureClockTime, liveRoofHeightAbove, resolveGroundPostSpot, roundPole,
+  formatDepartureClockTime, insideSolidBuilding, liveRoofHeightAbove, resolveGroundPostSpot, roundPole,
   safePlatformSpot, selfLit, toBoardInstance,
   type ScreenPlacementRecord, type StationScreenContext,
 } from "./station-screens-kit.ts";
@@ -268,9 +268,16 @@ function resolveAmsterdamLayout(map: CityMap) {
     const along = Math.atan2(u[1], u[0]), across = along + Math.PI / 2;
     const assign = SPOORS[pIdx % SPOORS.length]!;
     const ptAt = (f: number): readonly [number, number] => [u[0] * (lo[0] + span * f) + v[0] * midT, u[1] * (lo[0] + span * f) + v[1] * midT];
+    const clearOfWall = (pt: readonly [number, number], hdg: number, halfW: number): boolean => {
+      const ax = Math.cos(hdg), az = Math.sin(hdg), off = (halfW + 0.35) * unit;
+      return !insideSolidBuilding(map, pt)
+        && !insideSolidBuilding(map, [pt[0] + ax * off, pt[1] + az * off])
+        && !insideSolidBuilding(map, [pt[0] - ax * off, pt[1] - az * off]);
+    };
 
     for (const [k, f] of [0.22, 0.50, 0.78].entries()) {
       const pt = ptAt(f), roofH = liveRoofHeightAbove(map, pt, platY);
+      if (!clearOfWall(pt, across, AMSTERDAM_CTA_METRICS.totalWidthM / 2)) continue;
       if (roofH !== undefined && roofH <= 14.5) {
         const posts = safePlatformSpot(map, ring, pt, across, 0.56);
         if (!posts) continue;
@@ -296,6 +303,7 @@ function resolveAmsterdamLayout(map: CityMap) {
     for (const [k, f, kind] of [[0, 0.36, "name"], [1, 0.64, "exit"]] as const) {
       const pt = ptAt(f), hdg = kind === "name" ? along : across, roofH = liveRoofHeightAbove(map, pt, platY);
       const hh = kind === "name" ? 0.22 : 0.21;
+      if (!clearOfWall(pt, hdg, kind === "name" ? 1.20 : 0.46)) continue;
       if (roofH !== undefined && roofH <= 14.5) {
         const posts = safePlatformSpot(map, ring, pt, hdg, kind === "name" ? 0.82 : 0.28);
         if (posts) {
@@ -312,7 +320,7 @@ function resolveAmsterdamLayout(map: CityMap) {
     }
     for (const [k, f, kind] of [[0, 0.30, "bench"], [1, 0.44, "bin"], [2, 0.58, "bench"], [3, 0.72, "bin"]] as const) {
       const pt = ptAt(f);
-      if (safePlatformSpot(map, ring, pt, along, 0)) props.push({ id: `ams-${kind}-p${pIdx}-${k}`, kind, at: [pt[0], platY, pt[1]], heading: along });
+      if (clearOfWall(pt, along, 0.6) && safePlatformSpot(map, ring, pt, along, 0)) props.push({ id: `ams-${kind}-p${pIdx}-${k}`, kind, at: [pt[0], platY, pt[1]], heading: along });
     }
   });
 
