@@ -11,8 +11,9 @@ import { PITCHED } from "./city-roof-covers.ts";
 const BRICK: readonly Rgb[] = ["#6d4537", "#7b5344", "#8a7a6c", "#5f4238"].map(rgb), CAP = rgb("#8d8a84");
 // Half a stack's width and depth, how far it stands over the roof and how thick its cap is (units).
 const HALF: Point2 = [0.13, 0.24], RISE = 0.45, CAP_HIGH = 0.05;
-// A slope smaller than this (square units) carries none; two stacks stand at least APART; a house has at most MOST.
-const LEAST = 5, APART = 3, MOST = 5;
+// A slope smaller than this (square units) carries none; two stacks stand at least APART; a house has at
+// most MOST, and one lower than LOWEST is a shed.
+const LEAST = 5, APART = 3, MOST = 5, LOWEST = 2;
 
 /** Where a building's chimneys stand: just under the ridge of its large pitched slopes, along the ridge's run. */
 export function chimneysOf(building: MapBuilding, model: RoofModel): { at: Point2; along: Point2 }[] {
@@ -26,7 +27,7 @@ export function chimneysOf(building: MapBuilding, model: RoofModel): { at: Point
     const runs = top.map((p) => p[0] * along[0] + p[1] * along[1]), share = 0.25 + hashOf(building.index * 31 + out.length) % 50 / 100;
     const run = Math.min(...runs) + (Math.max(...runs) - Math.min(...runs)) * share, crest = Math.max(...top.map((p) => p[0] * up[0] + p[1] * up[1])) - 0.3;
     const at: Point2 = [along[0] * run + up[0] * crest, along[1] * run + up[1] * crest];
-    const free = cornersOf(at, along, 1.4).every((p) => inFootprint(p, building.rings) && Math.abs(roofHeight(model, p[0], p[1]) - planeAt(plane, at[0], at[1])) < 0.8);
+    const free = planeAt(plane, ...at) > LOWEST && [at, ...cornersOf(at, along, 1.4)].every((p) => inFootprint(p, building.rings) && Math.abs(roofHeight(model, p[0], p[1]) - planeAt(plane, at[0], at[1])) < 0.8);
     if (free && out.every((o) => Math.hypot(o.at[0] - at[0], o.at[1] - at[1]) > APART)) out.push({ at, along });
     if (out.length === MOST) break;
   }

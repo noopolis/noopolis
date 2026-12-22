@@ -148,6 +148,7 @@ function shellFor(building: MapBuilding, outline: MapBuilding, city: string, max
   const shell = guessedShell(building, outline, city, maxTop), model = building.roofModel, laid = building.cover && laidAs(building.cover);
   if (shell.capped || building.use === "houseboat") return shell;
   if (laid) shell.roof = laid.color;
+  if (laid && shell.platform) shell.platform = { ...shell.platform, deck: laid.color };
   if (!model) return laid && building.roof === "dome"
     ? { ...shell, dome: domeOf(building.rings[0] ?? [], shell.top, shell.floor), covers: plainCovers(laid.color, laid.color, laid.cover) } : shell;
   const real: Shell = { ...shell }, plain = city === "amsterdam";

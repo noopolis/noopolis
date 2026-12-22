@@ -18,6 +18,9 @@ export interface RoofFaces {
 const flat = (h: number): RoofPlane => ({ h, x: 0, z: 0, gx: 0, gz: 0 });
 // Under this (units) one piece is not hidden by another.
 const HIDDEN = 0.02;
+// Surveyed faces meet a few centimetres apart: within this (units) their corners take the higher one's height, so the
+// roof is one skin without a sliver of wall along every ridge.
+const WELD = 0.06;
 // Only suppress coincident walls. The bake snaps regions to 0.1 units, so a real step often
 // falls less than one grid cell inside the footprint. Its cheek must still close the roof.
 export const ROOF_WALL_BAND = 0.001;
@@ -146,10 +149,11 @@ export function* drawRoofModelInSteps(model: RoofModel, rings: readonly (readonl
     // A single higher convex piece must cover every vertex to hide the whole face.
     // Different pieces can hide all corners while leaving the middle exposed.
     const lift = polygon.map((p) => planeAt(plane, p[0], p[1]));
-    let parts = [polygon];
+    let parts = [polygon], beside: RoofPiece[] = [];
     if (!alone) {
       const xs = polygon.map((p) => p[0]), zs = polygon.map((p) => p[1]);
       const near = piecesIn(model, Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs));
+      if (piece?.paint) beside = near.filter((other) => other !== piece);
       if (near.some((other) => other !== piece && polygon.every(([x, z], i) =>
         (!other.region || inRegion(other.region, x, z, 0)) && lift[i]! < lowest(other.planes, x, z) - HIDDEN))) return;
       // Where an earlier piece (or the base) lies in the same plane, it has drawn the roof already: two pieces a seam's
@@ -164,7 +168,7 @@ export function* drawRoofModelInSteps(model: RoofModel, rings: readonly (readonl
       }
     }
     for (const part of parts) {
-      const at = (i: number): Point3 => [part[i]![0], y + planeAt(plane, part[i]![0], part[i]![1]), part[i]![1]];
+      const at = (i: number): Point3 => [part[i]![0], y + welded(beside, part[i]!, planeAt(plane, ...part[i]!)), part[i]![1]];
       // Clipping and merging can leave three collinear corners in the fan. A zero-area
       // triangle can flip when its coordinates round to Float32 in the backdrop.
       const a = at(0);
@@ -213,9 +217,15 @@ export function* drawRoofModelInSteps(model: RoofModel, rings: readonly (readonl
 // About a third of a millisecond of a large roof's work: pieces cut to the footprint's parts, or region edges stood up.
 const STEP_WORK = 64;
 
+const welded = (beside: readonly RoofPiece[], [x, z]: Point2, own: number): number => beside.reduce((high, { region, planes }) => {
+  const h = lowest(planes, x, z);
+  return h > high && h - own < WELD && (!region || inRegion(region, x, z)) ? h : high;
+}, own);
+
 // The upright sides along a piece's region edges inside the footprint, where it stands above the roof beside it.
 function sides(model: RoofModel, piece: RoofPiece, region: readonly Point2[], rings: readonly (readonly Point2[])[], y: number,
   faces: RoofFaces): void {
+  const least = piece.paint ? WELD : HIDDEN;
   region.forEach((a, i) => {
     const b = region[(i + 1) % region.length]!, ex = b[0] - a[0], ez = b[1] - a[1], length = Math.hypot(ex, ez);
     if (length < 1e-3) return;
@@ -241,7 +251,7 @@ function sides(model: RoofModel, piece: RoofPiece, region: readonly Point2[], ri
         // A side stands on the roof beside it, never below the base or the ground, and shows only where it rises.
         const floor = (h: number, top: number): number => Math.min(Math.max(Number.isFinite(h) ? h : top, model.base, 0), top);
         const foot: [number, number] = [y + floor(lowS, hi[0]), y + floor(lowT, hi[1])], top: [number, number] = [y + hi[0], y + hi[1]];
-        if (!(top[0] > foot[0] + HIDDEN || top[1] > foot[1] + HIDDEN)) { flush(); continue; }
+        if (!(top[0] > foot[0] + least || top[1] > foot[1] + least)) { flush(); continue; }
         if (run && straightOn(run.s, s, t, run.lo, foot) && straightOn(run.s, s, t, run.hi, top)) [run.t, run.lo[1], run.hi[1]] = [t, foot[1], top[1]];
         else { flush(); run = { s, t, lo: foot, hi: top }; }
       }
