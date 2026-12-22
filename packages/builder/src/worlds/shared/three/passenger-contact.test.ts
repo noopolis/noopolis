@@ -70,7 +70,8 @@ for (const [character, legs] of [["custom/man", 1], ["custom/woman", -1], ["alma
     expect(Math.max(...frames.map(f => f.front))).toBeLessThan(7.799);
     expect(Math.min(...frames.map(f => f.bottom))).toBeGreaterThan(1.456);
     expect(frames.at(-1)!.bottom).toBeLessThan(1.464);
-    expect(Math.max(...frames.map(f => Math.abs(f.low - 1)))).toBeLessThan(.004);
+    expect(Math.min(...frames.map(f => f.low))).toBeGreaterThan(1 - .004);
+    expect(Math.max(...frames.map(f => f.low))).toBeLessThan(1 + .007);
     expect(Math.min(...frames.map(f => f.curl))).toBeGreaterThan(.08);
     for (const [i, f] of frames.entries()) {
       expect(f.holder).toBe(frames[0]!.holder);

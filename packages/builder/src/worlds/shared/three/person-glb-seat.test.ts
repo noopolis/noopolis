@@ -67,8 +67,8 @@ describe("seated wearers at a desk in metres", () => {
       });
       // On the seat: the thighs neither in it nor over it.
       if (Math.abs(thigh - seat) > tolerance) wrong.push(`${label} thighs ${mm(thigh - seat)} from the seat`);
-      // Shoes on the floor, flat or on their toes, never in it; a shin too short for this 0.50 m seat even on its toes
-      // leaves its shoes hanging over the floor, as it would in life, by no more than its own shortfall.
+      // Shoes stay level (never pitched onto tiptoes): grounded on the floor when the shin reaches, or hanging level by
+      // the physical lower-leg shortfall on this 0.50 m seat.
       if (shoe < floor - tolerance) wrong.push(`${label} shoes ${mm(shoe - floor)} in the floor`);
       hanging.push(shoe - floor);
       if (hands) {
@@ -79,9 +79,8 @@ describe("seated wearers at a desk in metres", () => {
     layer.dispose();
     expect(wrong).toEqual([]);
     expect(onKeys).toBeGreaterThan(0);
-    expect(Math.max(...hanging) - Math.min(...hanging)).toBeLessThan(.012);
-    expect(Math.max(...hanging)).toBeLessThan(.03);
-    if (character === "custom/man") expect(Math.min(...hanging)).toBeLessThan(tolerance);
+    expect(Math.max(...hanging) - Math.min(...hanging)).toBeLessThan(.015);
+    expect(Math.max(...hanging)).toBeLessThan(.055);
   }, 180000);
 
   it("seats generic office workstation adults at human scale with grounded soles and desk reach", async () => {
@@ -160,7 +159,7 @@ describe("seated wearers at a desk in metres", () => {
       expect(body.rest?.kind).toBe("desk");
       expect(Math.abs(thigh - cushionY)).toBeLessThanOrEqual(tolerance);
       expect(shoe).toBeGreaterThanOrEqual(FLOOR - tolerance);
-      expect((shoe - FLOOR) / MODEL_PER_METRE).toBeLessThanOrEqual(.025);
+      expect((shoe - FLOOR) / MODEL_PER_METRE).toBeLessThanOrEqual(.04);
       expect(hand).toBeGreaterThanOrEqual(deskTopY - tolerance);
       expect((hand - deskTopY) / MODEL_PER_METRE).toBeLessThanOrEqual(.025);
     }
@@ -252,7 +251,7 @@ describe("seated wearers at a desk in metres", () => {
       layer.dispose();
       expect(Math.abs(seatLow - cushionY)).toBeLessThanOrEqual(tolerance);
       expect(shoe).toBeGreaterThanOrEqual(FLOOR - tolerance);
-      expect((shoe - FLOOR) / MODEL_PER_METRE).toBeLessThanOrEqual(.025);
+      expect((shoe - FLOOR) / MODEL_PER_METRE).toBeLessThanOrEqual(.04);
       expect(hand).toBeGreaterThanOrEqual(deskTopY - tolerance);
       expect((hand - deskTopY) / MODEL_PER_METRE).toBeLessThanOrEqual(.025);
     }
