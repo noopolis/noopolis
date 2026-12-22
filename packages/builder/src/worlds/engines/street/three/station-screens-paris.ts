@@ -8,6 +8,7 @@ import type { CityMap, MapCover } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { PLATFORM_OVER_TRACK } from "../layout/city-map-levels.ts";
 import { ringCentre } from "../layout/city-map-plane.ts";
+import { birHakeimLocalToWorld, worldToBirHakeimLocal } from "../layout/paris-bir-hakeim-track.ts";
 import { cityTransit } from "../layout/city-transit-data.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import {
@@ -33,6 +34,9 @@ const DETAILED_SIEL_METRICS: typeof PARIS_SIEL_METRICS = {
   badge: 0.006, glass: 0.004, text: 0.014, over: 0.002, card: 0.003, divider: 0.006, recess: 0.024,
 };
 const sielMetrics = () => renderLook() === "detailed" ? DETAILED_SIEL_METRICS : PARIS_SIEL_METRICS;
+
+// The boards of the hall hang from its rafters, between the lamps and clear of the ribs and the stair wells (metres in the hall's frame).
+const HALL_BOARDS = { s: [-6.87, 15.11], t: 4.9, roof: 4.76 };
 
 const HEADER_PEARL = "#e0dcd2", NAVY_INK = "#192642", SCREEN_BLACK = "#0b0d10";
 const CARD_WHITE = "#d0d8e2", AMBER_LED = "#ffc824", RED_ALERT = "#e04838";
@@ -270,10 +274,12 @@ function resolveParisLayout(map: CityMap) {
         const dirLabel = meta.termini[dirIdx]!;
         const ptAt = (f: number): readonly [number, number] => [u[0] * (lo[0] + span * f) + v[0] * midT, u[1] * (lo[0] + span * f) + v[1] * midT];
 
-        const isBirHakeim = hall && stop.id === "bir-hakeim";
-        const sielFracs = isBirHakeim ? [0.40, 0.72] : [0.30, 0.70];
-        for (const [k, f] of sielFracs.entries()) {
-          const pt = ptAt(f), roofH = isBirHakeim ? 4.65 : liveRoofHeightAbove(map, pt, platY);
+        const isBirHakeim = stop.id === "bir-hakeim" ? hall : null;
+        const heading = isBirHakeim ? Math.atan2(isBirHakeim.uz, isBirHakeim.ux) + Math.PI / 2 : across;
+        const spots = isBirHakeim ? HALL_BOARDS.s.map((s) => birHakeimLocalToWorld(isBirHakeim, s,
+          Math.sign(worldToBirHakeimLocal(isBirHakeim, ...ringCentre(ring))[1]) * HALL_BOARDS.t)) : [0.30, 0.70].map(ptAt);
+        for (const [k, pt] of spots.entries()) {
+          const roofH = isBirHakeim ? HALL_BOARDS.roof : liveRoofHeightAbove(map, pt, platY);
           if (roofH !== undefined) {
             const posts = safePlatformSpot(map, ring, pt, across, 0.34);
             if (!posts) continue;
@@ -282,7 +288,7 @@ function resolveParisLayout(map: CityMap) {
             siels.push({
               id: `paris-siel-${line.id}-${stop.id}-p${sideIdx}-${k}`, lineId: serviceId, stationId: stop.id, directionLabel: dirLabel,
               spec: { stationId: `paris-${stop.id}`, platformLabel: dirLabel, stopIds: [stopId], services: [serviceId], formatService: () => ({ line: `M${meta.code}`, destination: dirLabel }) },
-              at: [pt[0], platY + centerH * unit, pt[1]], heading: across, postPoints: posts, deckY: platY,
+              at: [pt[0], platY + centerH * unit, pt[1]], heading, postPoints: posts, deckY: platY,
               mount: { mode: "ceiling", hangerLenM, roofH },
             });
           } else {
