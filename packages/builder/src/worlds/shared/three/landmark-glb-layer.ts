@@ -145,7 +145,7 @@ async function parseLandmarkGlb(
             envTargets.push({ mat, baseIntensity, isInterior, isGlass, night });
           }
           if (mat.transparent) {
-            mat.depthWrite = false;
+            mat.depthWrite = mat.opacity > 0.8; // Dense glass is a surface to the exposure pass, not a piece of sky.
             mat.side = DoubleSide;
           }
           mat.needsUpdate = true;

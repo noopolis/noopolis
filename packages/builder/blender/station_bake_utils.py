@@ -2,6 +2,7 @@
 import math
 import os
 import bpy
+import numpy as np
 from mathutils import Vector
 
 from station_bar_light import pack_bars
@@ -223,8 +224,12 @@ def bake_station_dual_lightmaps(
     samples: int = 1024,
     night_sky_strength: float = 0.16,
     night_sky_tint: tuple[float, float, float] = (0.76, 0.82, 0.96),
+    lift: tuple[float, float] = (0.0, 0.0),
 ) -> tuple[bpy.types.Image, bpy.types.Image]:
-    """Bakes 1024+ sample Cycles Metal GPU dual GI lightmaps onto UVMap_Light and denoises via OIDN (Albedo+Normal)."""
+    """Bakes 1024+ sample Cycles Metal GPU dual GI lightmaps onto UVMap_Light and denoises via OIDN (Albedo+Normal).
+
+    `lift` (sky, lamps) brings shadows up the way a camera does: light x is stored as 1 - exp(-lift * x). 0 keeps it.
+    """
     os.makedirs(out_dir, exist_ok=True)
     targets = [o for o in col.objects if _is_lm_target(o)]
     if not targets:
@@ -345,6 +350,13 @@ def bake_station_dual_lightmaps(
     normal_img = _bake_raw(f"{prefix}_LmNormal", "NORMAL", set(), 4, 0.0, False)
     sky_raw = _bake_raw(f"{prefix}_LmSkyRaw", "DIFFUSE", {"DIRECT", "INDIRECT"}, samples, sky_strength, False, sky_tint)
     lamp_raw = _bake_raw(f"{prefix}_LmLampRaw", "DIFFUSE", {"DIRECT", "INDIRECT"}, samples, night_sky_strength, True, night_sky_tint)
+
+    for raw, k in zip((sky_raw, lamp_raw), lift):
+        if k > 0.0:
+            light = np.empty(len(raw.pixels), dtype=np.float32)
+            raw.pixels.foreach_get(light)
+            raw.pixels.foreach_set(1.0 - np.exp(-k * np.maximum(light, 0.0)))
+            raw.update()
 
     bake_mesh = bake_obj.data
     bpy.data.objects.remove(bake_obj, do_unlink=True)

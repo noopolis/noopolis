@@ -10,10 +10,13 @@ from paris_bir_hakeim_plan import (
 )
 
 Mats = dict[str, bpy.types.Material]
-# The galleries at the +s end: level past the towers, down to a landing under the viaduct, then one stair to the street.
+# The galleries at the +s end, floor heights along them: a flight past the tower, a short landing, a longer flight down
+# to a landing under the viaduct, then one stair to the street.
 # The last stair ends short of the footway that crosses under the galleries at 45.5 m.
 GALLERY = (5.30, 7.20)
-RAMP_S, LANDING_S, LANDING_END, LANDING_H = 43.6, 51.2, 53.6, -4.05
+LANDING_S, LANDING_END, LANDING_H = 51.2, 53.6, -4.05
+GALLERY_FLOOR = ((HALF_LEN, 0.0), (43.15, -1.15), (44.0, -1.15), (48.6, LANDING_H), (LANDING_S, LANDING_H), (LANDING_END, LANDING_H))
+SILL, EAVES = 0.55, 2.62
 LAST_STAIR = (1.45, 46.5)
 
 
@@ -175,43 +178,80 @@ def _fence(col: bpy.types.Collection, mats: Mats) -> None:
     bars.link(col, "BH_StreetFence", mats["exterior_dark"])
 
 
+def _slab(bm: bmesh.types.BMesh, a: float, b: float, sides: tuple[tuple[float, float, float], tuple[float, float, float]]) -> None:
+    """A closed plate from s = a to b; each side is (t, height at a, height at b) of its upper edge, 4 cm thick."""
+    (t0, a0, b0), (t1, a1, b1) = sides
+    low, top = ([bm.verts.new(to_b(s, t, h - drop)) for s, t, h in ((a, t0, a0), (b, t0, b0), (b, t1, b1), (a, t1, a1))] for drop in (0.04, 0.0))
+    bm.faces.new(low)
+    bm.faces.new(top)
+    for i in range(4):
+        j = (i + 1) % 4
+        bm.faces.new((low[i], low[j], top[j], top[i]))
+
+
+def _gallery_wall(panel: bmesh.types.BMesh, glass: bmesh.types.BMesh, bars: Bars, plates: Bars, t: float, a: float, b: float, fa: float, fb: float) -> None:
+    """One bay of a gallery wall: a riveted string, a framed panel, and glass in three lights under the eaves."""
+    side = math.copysign(1.0, t)
+    faces = [[panel.verts.new(to_b(s, t + e, f + h)) for s, f, h in ((a, fa, -0.62), (b, fb, -0.62), (b, fb, SILL), (a, fa, SILL))] for e in (-0.03, 0.03)]
+    for ring in faces:
+        panel.faces.new(ring)
+    for i in range(4):
+        j = (i + 1) % 4
+        panel.faces.new((faces[0][i], faces[0][j], faces[1][j], faces[1][i]))
+    add_poly(glass, [to_b(a, t, fa + SILL), to_b(b, t, fb + SILL), to_b(b, t, fb + EAVES), to_b(a, t, fa + EAVES)])
+    plates.add(to_b(a, t, fa - 0.46), to_b(b, t, fb - 0.46), 0.12, 0.30)
+    for h, wide, deep in ((-0.62, 0.22, 0.04), (SILL, 0.14, 0.09), (0.98, 0.06, 0.035), (2.10, 0.06, 0.035), (EAVES - 0.05, 0.14, 0.14)):
+        bars.add(to_b(a, t, fa + h), to_b(b, t, fb + h), wide, deep)
+    for k in range(3):
+        s, f = a + (b - a) * k / 3, fa + (fb - fa) * k / 3
+        bars.add(to_b(s, t, f + (SILL if k else -0.62)), to_b(s, t, f + EAVES), 0.035 if k else 0.09, 0.06 if k else 0.14)
+    # The raised moulding round the panel's field.
+    c, d = a + 0.13, b - 0.13
+    fc, fd = (fa + (fb - fa) * (s - a) / (b - a) for s in (c, d))
+    for e in (-side * 0.035, side * 0.035):
+        for h in (-0.20, 0.40):
+            bars.add(to_b(c, t + e, fc + h), to_b(d, t + e, fd + h), 0.025, 0.03)
+        for s, f in ((c, fc), (d, fd)):
+            bars.add(to_b(s, t + e, f - 0.20), to_b(s, t + e, f + 0.40), 0.025, 0.03)
+
+
 def _galleries(col: bpy.types.Collection, mats: Mats, lamps: list[dict]) -> None:
     panel, glass, stone, roof, brick = (bmesh.new() for _ in range(5))
-    bars = Bars()
+    bars, plates = Bars(), Bars()
     g0, g1 = GALLERY
-    steps = 24
-    run = LANDING_S - RAMP_S
+    middle = (g0 + g1) / 2.0
     def floor(s: float) -> float:
-        return LANDING_H * min(1.0, max(0.0, (s - RAMP_S) / run))
+        return float(np.interp(s, *zip(*GALLERY_FLOOR)))
     for side in (1, -1):
-        add_box(stone, HALF_LEN, RAMP_S, side * g0, side * g1, -0.16, 0.0)
-        for k in range(steps):
-            sa, h = RAMP_S + run * k / steps, LANDING_H * (k + 1) / steps
-            add_box(stone, sa, sa + run / steps + 0.02, side * g0, side * g1, h - 0.16, h)
-            add_box(stone, sa - 0.012, sa + 0.012, side * g0, side * g1, h, h - LANDING_H / steps)
-        line = [HALF_LEN, *(RAMP_S + run * k / 4 for k in range(5)), LANDING_END]
-        for t in (side * (g0 - 0.06), side * (g1 + 0.06)):
-            for a, b in zip(line, line[1:]):
-                if abs(t) < g0 and a >= LANDING_S - 0.01:
+        for (a, fa), (b, fb) in zip(GALLERY_FLOOR, GALLERY_FLOOR[1:]):
+            if fa == fb:
+                add_box(stone, a, b, side * g0, side * g1, fa - 0.16, fa)
+            else:
+                steps = round((fa - fb) / 0.165)
+                rise, tread = (fa - fb) / steps, (b - a) / steps
+                for k in range(steps):
+                    h = fa - rise * (k + 1)
+                    add_box(stone, a + tread * k, a + tread * (k + 1) + 0.02, side * g0, side * g1, h - 0.10, h)
+                    add_box(stone, a + tread * k - 0.012, a + tread * k + 0.012, side * g0, side * g1, h, h + rise)
+            # Steel plate under the floor, on joists.
+            _slab(panel, a, b, ((side * g0, fa - 0.40, fb - 0.40), (side * g1, fa - 0.40, fb - 0.40)))
+            for s in np.arange(a + 0.3, b, 0.9):
+                bars.add(to_b(s, side * g0, floor(s) - 0.52), to_b(s, side * g1, floor(s) - 0.52), 0.10, 0.20)
+            bays = max(1, round((b - a) / 0.92))
+            line = [a + (b - a) * k / bays for k in range(bays + 1)]
+            for t in (g0 - 0.06, g1 + 0.06):
+                if t < g0 and a >= LANDING_S - 0.01:
                     continue  # Open to the landing between the galleries.
-                fa, fb = floor(a), floor(b)
-                for e in (-0.02, 0.02):
-                    add_poly(panel, [to_b(a, t + e, fa - 0.45), to_b(b, t + e, fb - 0.45), to_b(b, t + e, fb + 1.0), to_b(a, t + e, fa + 1.0)])
-                add_poly(glass, [to_b(a, t, fa + 1.0), to_b(b, t, fb + 1.0), to_b(b, t, fb + 2.55), to_b(a, t, fa + 2.55)])
-                for h, size in ((-0.42, 0.14), (0.08, 0.06), (1.0, 0.10), (1.95, 0.05), (2.55, 0.14)):
-                    bars.add(to_b(a, t, fa + h), to_b(b, t, fb + h), 0.10, size)
-                for k in range(5):
-                    s = a + (b - a) * k / 5
-                    bars.add(to_b(s, t, floor(s) + (1.0 if k else -0.45)), to_b(s, t, floor(s) + 2.55), 0.05 if k else 0.12, 0.05 if k else 0.10)
-        for a, b in ((HALF_LEN, RAMP_S), (RAMP_S, LANDING_S), (LANDING_S, LANDING_END)):
-            fa, fb = floor(a) + 2.62, floor(b) + 2.62
-            for lift, bm in ((0.0, panel), (0.10, roof)):
-                add_poly(bm, [to_b(a, side * (g0 - 0.25), fa + lift), to_b(b, side * (g0 - 0.25), fb + lift), to_b(b, side * (g0 + g1) / 2, fb + 0.42 + lift), to_b(a, side * (g0 + g1) / 2, fa + 0.42 + lift)])
-                add_poly(bm, [to_b(a, side * (g1 + 0.25), fa + lift), to_b(b, side * (g1 + 0.25), fb + lift), to_b(b, side * (g0 + g1) / 2, fb + 0.42 + lift), to_b(a, side * (g0 + g1) / 2, fa + 0.42 + lift)])
+                for p, q in zip(line, line[1:]):
+                    _gallery_wall(panel, glass, bars, plates, side * t, p, q, floor(p), floor(q))
+            ra, rb = fa + EAVES + 0.10, fb + EAVES + 0.10
+            for eave in (g0 - 0.25, g1 + 0.25):
+                _slab(roof, a, b, ((side * eave, ra, rb), (side * middle, ra + 0.42, rb + 0.42)))
         for s in (43.7, 48.0, LANDING_END - 0.1):
             for t in (g0 - 0.02, g1 + 0.02):
-                add_lathe(panel, s, side * t, [(0.16, STREET), (0.16, STREET + 0.12), (0.075, STREET + 0.2), (0.07, floor(s) - 0.75), (0.15, floor(s) - 0.52)], sides=10)
-        lamps.append({"type": "POINT", "pos": tuple(to_b(46.0, side * 6.25, floor(46.0) + 2.3)), "energy": 40.0, "color": (1.0, 0.92, 0.78), "radius": 0.3})
+                add_lathe(panel, s, side * t, [(0.16, STREET), (0.16, STREET + 0.12), (0.075, STREET + 0.2), (0.07, floor(s) - 0.95), (0.15, floor(s) - 0.64)], sides=10)
+        for s in (42.6, 47.0):
+            lamps.append({"type": "POINT", "pos": tuple(to_b(s, side * middle, floor(s) + 2.3)), "energy": 40.0, "color": (1.0, 0.92, 0.78), "radius": 0.3})
     # The landing on its brick base, and the last stair back under the hall.
     half, foot = LAST_STAIR
     add_box(stone, LANDING_S, LANDING_END, -g1, g1, LANDING_H - 0.16, LANDING_H)
@@ -222,8 +262,12 @@ def _galleries(col: bpy.types.Collection, mats: Mats, lamps: list[dict]) -> None
         add_box(stone, sa - run / steps - 0.02, sa, -half, half, h - 0.16, h)
         add_box(stone, sa - 0.012, sa + 0.012, -half, half, h, h + (LANDING_H - STREET) / steps)
     for t in (-half, half):
-        for e in (-0.05, 0.05):
-            add_poly(brick, [to_b(LANDING_S, t + e, STREET), to_b(LANDING_S, t + e, LANDING_H), to_b(foot, t + e, STREET)])
+        cheek = [[brick.verts.new(to_b(s, t + e, h)) for s, h in ((LANDING_S, STREET), (LANDING_S, LANDING_H), (foot, STREET))] for e in (-0.05, 0.05)]
+        for ring in cheek:
+            brick.faces.new(ring)
+        for i in range(3):
+            j = (i + 1) % 3
+            brick.faces.new((cheek[0][i], cheek[0][j], cheek[1][j], cheek[1][i]))
         bars.add(to_b(LANDING_S, t, LANDING_H + 0.95), to_b(foot, t, STREET + 0.95), 0.05, 0.05)
         for k in range(12):
             s = foot + run * (k + 0.5) / 12
@@ -241,8 +285,9 @@ def _galleries(col: bpy.types.Collection, mats: Mats, lamps: list[dict]) -> None
     new_obj(col, "BH_GalleryPanels", panel, mats["exterior_steel"], uv_scale=0.6)
     new_obj(col, "BH_GalleryGlass", glass, mats["gallery_glass"])
     new_obj(col, "BH_GallerySteps", stone, mats["exterior_step"], uv_scale=0.5)
-    new_obj(col, "BH_GalleryRoof", roof, mats["roof_zinc"], uv_scale=0.35, panels=1)
+    new_obj(col, "BH_GalleryRoof", roof, mats["roof_zinc"], uv_scale=0.35)
     new_obj(col, "BH_GalleryBase", brick, mats["exterior_brick"], uv_scale=0.2124)
     bars.link(col, "BH_GalleryBars", mats["exterior_bars"])
+    plates.link(col, "BH_GalleryStrings", mats["exterior_riveted"])
 
 

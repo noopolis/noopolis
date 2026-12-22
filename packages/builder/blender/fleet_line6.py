@@ -1,17 +1,17 @@
 """Paris Line 6 rolling stock on rubber tyres, dark bodied with a jade band. Rail metres, levels read from photographs."""
 from fleet_mesh import Model, black, rim, rubber, steel
 
-DARK = "#2a2826"
+DARK = "#4a4541"
 PIT = "#161617"
 JADE = "#21a58a"
-CREAM = "#dedccf"
+CREAM = "#dcdcd8"
 WHITE = "#e9e9e4"
 # `!` parts keep their own colour lit after dusk, `*` parts turn to lamplight.
 WALL = "!d3cfbf"
 CEILING = "!f3efe2"
 FLOOR = "!6a6c70"
 TUBE = "!fff7e4"
-SEAT = "!3f7f8c"
+SEAT = "!41606a"
 FAR_GLASS = "*28333c"
 
 SILL, CREST, BAND, SHOULDER = 0.72, 1.36, 1.54, 3.08

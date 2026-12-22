@@ -99,7 +99,7 @@ def make_pbr_material(
     return mat
 
 
-def make_asphalt_maps(out_dir: str, name: str = "Asphalt", size: int = 512, tone: float = 1.0):
+def make_asphalt_maps(out_dir: str, name: str = "Asphalt", size: int = 512, tone: tuple[float, float, float] = (1.0, 1.0, 1.0)):
     """Worn dark station asphalt with crisp fine aggregate grit, smooth foot-traffic sheen and thin joints (no blotches)."""
     yy, xx = np.mgrid[0:size, 0:size]
     fine = _fbm(size, 11, ((16, 0.40), (32, 0.35), (64, 0.25)))
@@ -116,7 +116,7 @@ def make_asphalt_maps(out_dir: str, name: str = "Asphalt", size: int = 512, tone
     diff[:, :, 1] = base * 0.995
     diff[:, :, 2] = base * 0.98
     diff[joint, :3] *= 0.62
-    diff[:, :, :3] *= tone
+    diff[:, :, :3] *= np.asarray(tone, dtype=np.float32)
 
     r_val = np.clip(0.56 - wear_lane * 1.4 + fine * 0.08 + grit * 0.45, 0.28, 0.84)
     r_val[joint] = 0.86
@@ -308,10 +308,10 @@ def make_tactile_stud_maps(out_dir: str, name: str = "TactileStuds", size: int =
     )
 
 
-def make_limestone_maps(out_dir: str, name: str = "Limestone", size: int = 256):
+def make_limestone_maps(out_dir: str, name: str = "Limestone", size: int = 256, grain: float = 0.04):
     """Pale warm platform edge limestone coping with thin joints and fine mineral grain."""
     yy, xx = np.mgrid[0:size, 0:size]
-    noise = _fbm(size, 97, ((16, 0.5), (48, 0.5))) * 0.04
+    noise = _fbm(size, 97, ((16, 0.5), (48, 0.5))) * grain
     joint = (yy % (size // 2)) < 2
     val = np.clip(0.82 + noise, 0.68, 0.90)
     diff = np.ones((size, size, 4), dtype=np.float32)
@@ -328,26 +328,26 @@ def make_limestone_maps(out_dir: str, name: str = "Limestone", size: int = 256):
     )
 
 
-def make_steel_maps(out_dir: str, name: str, base_rgb: tuple[float, float, float], size: int = 256, rough_base: float = 0.45):
-    """Clean weathered painted iron/steel with rivet heads and panel seams."""
+def make_steel_maps(out_dir: str, name: str, base_rgb: tuple[float, float, float], size: int = 256, rough_base: float = 0.45, wear: float = 0.045, seams: bool = True):
+    """Clean weathered painted iron/steel, with rivet heads and panel seams unless `seams` is off."""
     yy, xx = np.mgrid[0:size, 0:size]
-    wear = _fbm(size, 107, ((16, 0.55), (32, 0.45))) * 0.045
-    seam = ((yy % (size // 2)) < 2) | ((xx % (size // 2)) < 2)
+    tone = _fbm(size, 107, ((16, 0.55), (32, 0.45))) * wear
+    seam = (((yy % (size // 2)) < 2) | ((xx % (size // 2)) < 2)) & seams
     diff = np.ones((size, size, 4), dtype=np.float32)
     for c in range(3):
-        diff[:, :, c] = np.clip(base_rgb[c] * (1.0 + wear), 0.08, 0.88)
+        diff[:, :, c] = np.clip(base_rgb[c] * (1.0 + tone), 0.08, 0.88)
     diff[seam, :3] *= 0.72
 
-    h_field = np.clip(0.72 + wear * 0.7, 0.2, 0.95)
+    h_field = np.clip(0.72 + tone * 0.7, 0.2, 0.95)
     h_field[seam] = 0.26
-    for bx in range(16, size, 32):
+    for bx in range(16, size, 32) if seams else ():
         for by in (10, size // 2 + 10):
             m = np.hypot(xx - bx, yy - by) <= 2.6
             diff[m, :3] *= 0.84
             h_field[m] = 0.98
 
     rough = np.ones((size, size, 4), dtype=np.float32)
-    rough[:, :, 0] = rough[:, :, 1] = rough[:, :, 2] = np.clip(rough_base + wear * 0.5, 0.28, 0.78)
+    rough[:, :, 0] = rough[:, :, 1] = rough[:, :, 2] = np.clip(rough_base + tone * 0.5, 0.28, 0.78)
     return (
         save_image(name + "_D", diff, out_dir, "sRGB"),
         save_image(name + "_R", rough, out_dir, "Non-Color"),
