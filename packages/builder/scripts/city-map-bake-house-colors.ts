@@ -1,5 +1,6 @@
 // Bakes per-building median wall and trim colours for Amsterdam from city facade measurements,
 // filling unmeasured houses from their own street's measured colour distribution (capped to photo saturation).
+// The manifests hold the colours of the photo with the white frames balanced to white.
 // Run: npx tsx packages/builder/scripts/city-map-bake-house-colors.ts --sources <manifest1.json> [manifest2.json ...]
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -12,9 +13,12 @@ interface MeasuredColor { readonly wall: Rgb; readonly trim: Rgb }
 
 const SKIP_USES = new Set(["houseboat", "church", "station", "ruin", "civic"]);
 const DEFAULT_TRIM: Rgb = [214, 209, 196];
-const WALL_CHROMA_SCALE = 0.76;
-const MAX_WALL_SAT = 0.34;
-const MAX_RED_SAT = 0.28;
+// The Detailed look adapts its exposure like an eye, so a wall in the picture is brighter than its table entry, and a
+// dark wall gains most: seen = LIT_SCALE * entry ^ LIT_POWER, fitted on walls under an even sky. The table holds the
+// entry that brings the colour of the photo to the picture. The hue does not change.
+const LIT_SCALE = 7.57, LIT_POWER = 0.625;
+const MAX_WALL_SAT = 0.38; // 95 percent of the measured walls stay below it.
+const WALL_LUM: readonly [number, number] = [40, 226];
 const MAX_TRIM_SAT = 0.14;
 const MIN_STREET_SAMPLES = 6;
 const NEIGHBOR_RADIUS = 92; // ~220 m in city units (2.4 m / unit)
@@ -39,27 +43,21 @@ function capSaturation([r, g, b]: Rgb, maxSat: number): Rgb {
 }
 
 function cleanWall(rgb: Rgb): Rgb {
-  const lum0 = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
-  // Gently dial back photo chroma because the city's sun lighting and tone curve add chroma on top.
-  const softened: Rgb = [
-    clampByte(lum0 + (rgb[0] - lum0) * WALL_CHROMA_SCALE),
-    clampByte(lum0 + (rgb[1] - lum0) * WALL_CHROMA_SCALE),
-    clampByte(lum0 + (rgb[2] - lum0) * WALL_CHROMA_SCALE),
-  ];
-  const isReddish = softened[0] > softened[1] + 14 && softened[0] > softened[2] + 20;
-  // Cap reddish bricks tighter so strong wine-red never appears; keep natural brown, ochre, grey-brown, cream, dark green-black.
-  const capped = capSaturation(softened, isReddish ? MAX_RED_SAT : MAX_WALL_SAT);
-  // Keep luminance within natural photo range [48..204] (avoid pitch-black walls or blown white).
-  const l = 0.299 * capped[0] + 0.587 * capped[1] + 0.114 * capped[2];
-  if (l < 48) {
-    const scale = 48 / Math.max(l, 1);
-    return [clampByte(capped[0] * scale), clampByte(capped[1] * scale), clampByte(capped[2] * scale)];
-  }
-  if (l > 204) {
-    const scale = 204 / l;
-    return [clampByte(capped[0] * scale), clampByte(capped[1] * scale), clampByte(capped[2] * scale)];
-  }
-  return capped;
+  // A pale wall that measures blue is a white wall under a blue sky. Dark blue-black paint is real and stays.
+  const pale = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2] > 130 && rgb[2] > rgb[0];
+  const wall = capSaturation(pale ? [rgb[1], rgb[1], Math.round(rgb[1] * 0.96)] : rgb, MAX_WALL_SAT);
+  const l = 0.299 * wall[0] + 0.587 * wall[1] + 0.114 * wall[2];
+  const scale = Math.min(Math.max(l, WALL_LUM[0]), WALL_LUM[1]) / Math.max(l, 1);
+  return [clampByte(wall[0] * scale), clampByte(wall[1] * scale), clampByte(wall[2] * scale)];
+}
+
+/** The table entry that shows this wall colour in the picture. */
+function tableEntry(seen: Rgb): Rgb {
+  const l = 0.299 * seen[0] + 0.587 * seen[1] + 0.114 * seen[2];
+  const scale = Math.pow(l / LIT_SCALE, 1 / LIT_POWER) / l;
+  const entry = seen.map((v) => clampByte(v * scale));
+  const low = Math.ceil(Math.max(...entry) * (1 - MAX_WALL_SAT - 0.02)); // Rounding must not colour a dark wall.
+  return entry.map((v) => Math.max(v, low)) as unknown as Rgb;
 }
 
 function cleanTrim(rgb: Rgb): Rgb {
@@ -227,7 +225,7 @@ async function main(): Promise<void> {
       }
     }
     const o = b.index * 3;
-    wallBuf[o] = chosen.wall[0]; wallBuf[o + 1] = chosen.wall[1]; wallBuf[o + 2] = chosen.wall[2];
+    wallBuf.set(tableEntry(chosen.wall), o);
     trimBuf[o] = chosen.trim[0]; trimBuf[o + 1] = chosen.trim[1]; trimBuf[o + 2] = chosen.trim[2];
     painted++;
   }
