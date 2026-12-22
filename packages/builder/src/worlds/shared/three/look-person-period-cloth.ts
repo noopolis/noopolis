@@ -3,8 +3,8 @@
 // and bones there. So it lies on every build, and bends with the tunic when its wearer sits, walks or stretches.
 import type { OutfitId } from "@noopolis/model";
 import { bone, type Triple } from "../layout/index.ts";
-import { weightedPart, type AuthoredPerson, type Weights } from "./look-authored-person.ts";
-import type { DrawnPart } from "./look-person-lap.ts";
+import { weightedPart, type AuthoredPerson } from "./look-authored-person.ts";
+import type { DrawnPart, Weights } from "./look-person-lap.ts";
 import type { CityMesh } from "./city-mesh.ts";
 import { shell, tinted, type Material, type MeshSink } from "./look-kit.ts";
 import { periodStyle, type PeriodStyle } from "./look-person-period.ts";

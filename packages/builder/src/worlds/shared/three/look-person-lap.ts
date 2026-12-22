@@ -2,7 +2,6 @@
 // board. This one is laid round the seat and both thighs, falls over the knees and ends behind them. Every point also
 // keeps its place on the hanging skirt, so what is worn over the tunic is laid on it the same way standing and seated.
 import { bone, type Triple } from "../layout/index.ts";
-import type { Weights } from "./look-authored-person.ts";
 import type { GlbMesh } from "./body-glb.ts";
 import type { CityMesh } from "./city-mesh.ts";
 import type { Material, MeshSink } from "./look-kit.ts";
@@ -17,6 +16,9 @@ export function hemOf(positions: ArrayLike<number>): number {
   for (let i = 1; i < positions.length; i += 3) low = Math.min(low, positions[i]!);
   return low;
 }
+
+/** The two bones that carry each point that does not go with its limb. */
+export type Weights = Map<readonly number[], readonly [number, number]>;
 
 export interface LapSkirt {
   /** The skirt as it hangs, in the kit's frame: the same triangles the drawing makes, in the same order. */

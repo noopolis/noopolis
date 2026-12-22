@@ -3,7 +3,7 @@ import type { GlbModels } from "./body-glb.ts";
 import { bodyModels } from "./body-models.ts";
 import type { CityMesh } from "./city-mesh.ts";
 import { accent, hair, lookPart, lower, shin, shoes, skin, sleeve, tinted, trim, type Material, type MeshSink } from "./look-kit.ts";
-import { hemOf, lapSkirt, type DrawnPart } from "./look-person-lap.ts";
+import { hemOf, lapSkirt, type DrawnPart, type Weights } from "./look-person-lap.ts";
 import { headOf, skullRing } from "./look-person-head.ts";
 import { drawPutBy, drawTrayOnly } from "./look-person-tray.ts";
 import { drawCane, drawScarf, drawSeatedBag, drawUmbrella } from "./look-person-gear.ts";
@@ -20,7 +20,6 @@ import type { FaceExpression } from "../../core/index.ts";
 export const peopleFile = (close: boolean): string => close ? "people-near" : "people-mid";
 const still = [gaitKinds.person, 1] as const;
 type Joint = readonly [string, Triple, number];
-export type Weights = Map<readonly number[], readonly [number, number]>;
 
 // Morph the same rings on the torso, its clothes and the thigh openings. The
 // width also sets the stance and identifies the cached build. Heads, bags and
