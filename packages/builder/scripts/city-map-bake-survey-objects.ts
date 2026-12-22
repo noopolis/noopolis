@@ -69,6 +69,8 @@ export interface ObjectWorld {
   kerbs: readonly (readonly Point2[])[];
   houses: AreaIndex<true>;
   trees: readonly Point2[];
+  /** Whether a point lies on a carriageway. */
+  driven: (at: Point2) => boolean;
   // The map's own furniture, for what the survey does not hold (parks and newer pieces).
   furniture: readonly { kind: string; at: Point2 }[];
 }
@@ -110,6 +112,15 @@ export function placeObjects(sources: readonly ObjectSource[], world: ObjectWorl
         if (kind) put(kind, kind === "lamp-double" ? turn : turn - Math.PI / 2, name.startsWith("Gas") ? 1 : 0);
       }
     }
+  }
+  // A post measured on the carriageway belongs behind the kerb beside it.
+  for (const item of wanted) {
+    const [room] = ROOM[item.kind], hit = room && world.driven(item.at) ? along.near(item.at, 4.5) : undefined, line = hit && world.kerbs[hit.line]!;
+    if (!room || !world.driven(item.at)) continue;
+    const a = line?.[hit!.segment], b = line?.[hit!.segment + 1], length = a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0;
+    const back: Point2 | undefined = length ? [hit!.at[0] - (b![1] - a![1]) / length * .55, hit!.at[1] + (b![0] - a![0]) / length * .55] : undefined;
+    if (back && !world.driven(back)) item.at = back;
+    miss(item.kind, back && !world.driven(back) ? "moved off the road" : "stands on the road");
   }
   const own: Partial<Record<string, SurveyObjectKind>> = { bench: "bench", bin: "bin", "bike-rack": "rack", bollard: "bollard", lamp: "lamp-top" };
   const near = new Spots();

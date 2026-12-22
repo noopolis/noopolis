@@ -47,6 +47,8 @@ export interface CitySurveyTileFile {
   readonly e?: readonly (readonly number[])[];
   /** Tree pits' outlines. */
   readonly p?: readonly (readonly number[])[];
+  /** Coloured coats of cycle lanes: [0 red or 1 green, x, z, dx, dz, ...]. */
+  readonly c?: readonly (readonly number[])[];
   /** Outlines of white paint. */
   readonly m?: readonly (readonly number[])[];
   /** How far walkers, tram tracks and cars draw beside their simulated lines (city-survey-shift.ts). */
@@ -67,6 +69,7 @@ export interface CitySurveyTile {
   readonly areas: readonly SurveyArea[];
   readonly kerbs: readonly SurveyKerb[];
   readonly pits: readonly (readonly Point2[])[];
+  readonly coats: readonly { readonly green: boolean; readonly ring: readonly Point2[] }[];
   readonly marks: readonly (readonly Point2[])[];
   readonly objects: readonly SurveyObject[];
   readonly walkShift?: ShiftGrid;
@@ -116,6 +119,7 @@ export function decodeSurveyTile(file: CitySurveyTileFile, index: CitySurveyInde
     })),
     kerbs: (file.e ?? []).map((packed) => ({ rise: packed[0] === 1 ? 1 : packed[0] === 2 ? 2 : 3, line: line(packed, 1) })),
     pits: (file.p ?? []).map((ring) => line(ring)),
+    coats: (file.c ?? []).map((packed) => ({ green: packed[0] === 1, ring: line(packed, 1) })),
     marks: (file.m ?? []).map((ring) => line(ring)),
     objects: (file.o ?? []).map(([kind = 0, x = 0, z = 0, yaw = 0, detail = 0]) => ({
       kind: SURVEY_OBJECTS[kind] ?? "mast", at: [left + x * scale, near + z * scale], yaw: yaw / 1000, detail,
@@ -124,4 +128,4 @@ export function decodeSurveyTile(file: CitySurveyTileFile, index: CitySurveyInde
   };
 }
 
-export const EMPTY_SURVEY_TILE: CitySurveyTile = { corner: [0, 0], size: 1, areas: [], kerbs: [], pits: [], marks: [], objects: [] };
+export const EMPTY_SURVEY_TILE: CitySurveyTile = { corner: [0, 0], size: 1, areas: [], kerbs: [], pits: [], coats: [], marks: [], objects: [] };

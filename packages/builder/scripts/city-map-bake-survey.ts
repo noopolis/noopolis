@@ -16,9 +16,9 @@ import {
 } from "../src/worlds/engines/street/layout/city-map-survey.ts";
 import type { Point2 } from "../src/worlds/shared/layout/index.ts";
 import { SURVEY_LAYERS } from "./city-map-bake-survey-fetch.ts";
-import { AreaIndex, cutArea, cutLine, drawnArea, joinLines, ringsArea, runOf, type Rings } from "./city-map-bake-survey-geometry.ts";
+import { AreaIndex, cutArea, cutLine, drawnArea, joinLines, ringsArea, runOf, type Grid, type Rings } from "./city-map-bake-survey-geometry.ts";
 import { cityMapFiles } from "#city-maps";
-import { paintBarred, paintLine, TRACED } from "./city-map-bake-survey-marks.ts";
+import { paintBarred, paintLine, ribbon, TRACED } from "./city-map-bake-survey-marks.ts";
 import { fillRacks, parkCars } from "./city-map-bake-survey-parking.ts";
 import { shiftGrids, shiftRoads, shiftTracks, shiftWalks, type Sample } from "./city-map-bake-survey-shift.ts";
 import { standStops, stopKerb } from "./city-map-bake-survey-stops.ts";
@@ -45,13 +45,14 @@ const DRIVEN: ReadonlySet<SurveyUse> = new Set(["road", "parking", "tram"]);
 const SOURCES = [
   "Straßenbefahrung 2014, Senatsverwaltung für Mobilität, Verkehr, Klimaschutz und Umwelt Berlin (dl-de/zero-2.0)",
   "Öffentliche Beleuchtung, Senatsverwaltung für Mobilität, Verkehr, Klimaschutz und Umwelt Berlin (dl-de/zero-2.0)",
+  "TrueOrthophoto 2024, Senatsverwaltung für Stadtentwicklung, Bauen und Wohnen Berlin (dl-de/zero-2.0)",
 ];
 
 const [id = "berlin", from] = process.argv.slice(2), home = join("packages/registry/cities", id), folder = resolve(from ?? join(".local/survey", id));
 const json = async (file: string): Promise<unknown> => JSON.parse(await readFile(file, "utf8"));
 const city = parseCityDefinition(await json(join(home, "city.json")), id), plane = cityProjection(city.map.origin);
 const map = decodeCityMap(id, { map: await json(join(home, "map.json")) as CityMapFile, settled: await json(join(home, "settled.json")) as SettledMap }, "kept");
-const [left, right, near, far] = map.bounds, columns = Math.ceil((right - left) / TILE_UNITS), rows = Math.ceil((far - near) / TILE_UNITS);
+const [left, right, near, far] = map.bounds, grid: Grid = { size: TILE, width: (right - left) * CITY_UNIT, depth: (far - near) * CITY_UNIT };
 const metres = ([x, z]: Point2): Point2 => [(x - left) * CITY_UNIT, (z - near) * CITY_UNIT];
 const ringOf = (points: readonly (readonly number[])[]): Point2[] => points.map(([lon = 0, lat = 0]) => metres(plane.project(lat, lon)));
 const features = async (layer: string): Promise<SurveyFeature[]> => {
@@ -63,14 +64,13 @@ const polygonsOf = ({ geometry }: SurveyFeature): Rings[] => {
   return all.map((polygon) => polygon.map((ring) => ringOf(ring).slice(0, -1))).filter((rings) => (rings[0]?.length ?? 0) > 2);
 };
 
-type Tile = { a: number[][][]; e: number[][]; p: number[][]; m: number[][]; o: number[][]; w: number[][]; t: number[][]; r: number[][] };
+type Tile = { a: number[][][]; c: number[][]; e: number[][]; p: number[][]; m: number[][]; o: number[][]; w: number[][]; t: number[][]; r: number[][] };
 const tiles = new Map<string, Tile>(), report: Record<string, number> = {};
 const count = (what: string, n = 1): void => { report[what] = (report[what] ?? 0) + n; };
-const tileAt = (column: number, row: number): Tile | undefined => {
-  if (column < 0 || row < 0 || column >= columns || row >= rows) return undefined;
+const tileAt = (column: number, row: number): Tile => {
   const key = column + "_" + row;
   let tile = tiles.get(key);
-  if (!tile) tiles.set(key, tile = { a: [], e: [], p: [], m: [], o: [], w: [], t: [], r: [] });
+  if (!tile) tiles.set(key, tile = { a: [], c: [], e: [], p: [], m: [], o: [], w: [], t: [], r: [] });
   return tile;
 };
 
@@ -81,10 +81,10 @@ for (const [layer, use] of Object.entries(AREAS)) for (const feature of await fe
   covered.add(rings, use);
   count(use + " areas");
   const head = [SURVEY_MATERIALS.indexOf(material), SURVEY_USES.indexOf(use), Math.min(3141, Math.round(runOf(rings[0]!) * 1000))];
-  cutArea(rings, TILE, (column, row, cut) => {
+  cutArea(rings, grid, (column, row, cut) => {
     const off = Math.abs(drawnArea(cut) - ringsArea(cut)) / 1e4;
     if (off > .05) count("square metres drawn wrong", off);
-    tileAt(column, row)?.a.push([head, ...cut.map(packLine)]);
+    tileAt(column, row).a.push([head, ...cut.map(packLine)]);
   });
 }
 
@@ -112,17 +112,8 @@ for (const feature of await features("bd_bordstein")) {
 for (const [rise, lines] of byRise) for (const line of joinLines(lines)) {
   kerbs.push(line);
   raised.push({ rise, line });
-  cutLine(line, TILE, (column, row, cut) => tileAt(column, row)?.e.push([rise, ...packLine(cut)]));
+  cutLine(line, grid, (column, row, cut) => tileAt(column, row).e.push([rise, ...packLine(cut)]));
 }
-
-const paint = (rings: readonly Point2[][]): void => {
-  for (const ring of rings) cutArea([ring], TILE, (column, row, [cut]) => tileAt(column, row)?.m.push(packLine(cut!)));
-  count("road paint", rings.length);
-};
-for (const { geometry, properties } of await features("be_fahrbahnmarkierunglinie"))
-  for (const line of (geometry.type === "LineString" ? [geometry.coordinates] : geometry.coordinates) as number[][][]) paint(paintLine(ringOf(line), String(properties.fbl)));
-for (const feature of await features("bp_fahrbahnmarkierung_flaeche")) for (const [ring] of polygonsOf(feature)) paint(paintBarred(ring!));
-for (const line of TRACED[id] ?? []) for (let i = 0; i + 1 < line.length; i++) paint(paintLine(ringOf(line.slice(i, i + 2)), "2"));
 
 // Tree pits stand round the tree the map draws there; a street tree the survey does not know yet gets a round one.
 const trees = map.trees.map(metres), rooted = new Set<number>();
@@ -137,7 +128,7 @@ for (const feature of await features("bn_baumscheibe")) for (const [ring] of pol
   if (tree) rooted.add(best);
   const moved = tree && small ? ring!.map(([x, z]): Point2 => [x + tree[0] - middle[0], z + tree[1] - middle[1]]) : ring!;
   count(tree ? "tree pits with their tree" : "tree pits without a tree");
-  cutArea([moved], TILE, (column, row, [cut]) => tileAt(column, row)?.p.push(packLine(cut!)));
+  cutArea([moved], grid, (column, row, [cut]) => tileAt(column, row).p.push(packLine(cut!)));
 }
 trees.forEach((tree, i) => {
   const use = rooted.has(i) ? undefined : covered.at(tree);
@@ -145,7 +136,7 @@ trees.forEach((tree, i) => {
   if (!use || use === "green") return;
   count("tree pits added under a newer tree");
   const ring = Array.from({ length: 8 }, (_, k): Point2 => [tree[0] + .55 * Math.cos(k * Math.PI / 4), tree[1] + .55 * Math.sin(k * Math.PI / 4)]);
-  cutArea([ring], TILE, (column, row, [cut]) => tileAt(column, row)?.p.push(packLine(cut!)));
+  cutArea([ring], grid, (column, row, [cut]) => tileAt(column, row).p.push(packLine(cut!)));
 });
 
 const houses = new AreaIndex<true>();
@@ -159,11 +150,36 @@ for (const layer of pointed) for (const { geometry, properties } of await featur
   const at = ring.length > 2 ? ringCentre(ring) : ring.length === 2 ? [(ring[0]![0] + ring[1]![0]) / 2, (ring[0]![1] + ring[1]![1]) / 2] as Point2 : ring[0]!;
   sources.push({ layer, at, ring, properties });
 }
-const { placed: standing, left: dropped } = placeObjects(sources, { kerbs, houses, trees, furniture: map.furniture.map(({ kind, at }) => ({ kind, at: metres(at) })) });
+const { placed: standing, left: dropped } = placeObjects(sources, { kerbs, houses, trees, driven: (at) => !!covered.at(at, (use) => use === "road" || use === "tram") && !covered.at(at, (use) => !DRIVEN.has(use)), furniture: map.furniture.map(({ kind, at }) => ({ kind, at: metres(at) })) });
 // The simulated walk and tram lines beside the real pavement and rails: how far the detailed look moves what it draws.
 const moved = (samples: readonly Sample[], drawn: (sample: Sample) => boolean = () => true): Point2[][] => samples.flatMap((s, i) => s.near.filter((k) => k > i && drawn(s) && drawn(samples[k]!))
   .map((k): Point2[] => [s, samples[k]!].map(({ at, shift }): Point2 => [at[0] + shift[0], at[1] + shift[1]])));
 const tracks = shiftTracks(map.rails.filter(isTramTrack).map(({ points }) => points.map(metres)), covered), trackLines = moved(tracks), trams = lineIndex(trackLines, 12);
+// Paint: what the city's orthophoto shows today (city-map-trace-photo.py), else the older survey's own lines.
+const paint = (rings: readonly Point2[][]): void => {
+  for (const ring of rings) cutArea([ring], grid, (column, row, [cut]) => tileAt(column, row).m.push(packLine(cut!)));
+  count("road paint", rings.length);
+};
+const linesOf = ({ geometry }: SurveyFeature): Point2[][] => ((geometry.type === "LineString" ? [geometry.coordinates] : geometry.coordinates) as number[][][]).map(ringOf);
+const byHand = (TRACED[id] ?? []).map(ringOf), handed = lineIndex(byHand, 4), today = await features("paint_lines");
+for (const line of byHand) for (let i = 0; i + 1 < line.length; i++) paint(paintLine(line.slice(i, i + 2), "2"));
+for (const feature of today) for (const line of linesOf(feature)) {
+  const [a, b] = [line[0]!, line.at(-1)!], marks: Point2[] = [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], b];
+  // Polished rails shine as white as paint.
+  if (marks.every((p) => trams.near(p, .98) && !trams.near(p, .46))) count("traced lines that are rails");
+  else if (!handed.near(marks[1]!, .8)) paint([ribbon(line, Number(feature.properties.look) / 2)]);
+}
+for (const feature of await features("paint_areas")) for (const [ring] of polygonsOf(feature)) if (!handed.near(ringCentre(ring!), .8)) paint([ring!]);
+const coats = new AreaIndex<true>(), seen = new AreaIndex<true>();
+for (const feature of await features("coloured_areas")) for (const [ring] of polygonsOf(feature)) {
+  coats.add([ring!], true);
+  cutArea([ring!], grid, (column, row, [cut]) => tileAt(column, row).c.push([+(feature.properties.look === "green"), ...packLine(cut!)]));
+  count("coloured cycle lanes");
+}
+if (!today.length) {
+  for (const feature of await features("be_fahrbahnmarkierunglinie")) for (const line of linesOf(feature)) paint(paintLine(line, String(feature.properties.fbl)));
+  for (const feature of await features("bp_fahrbahnmarkierung_flaeche")) for (const [ring] of polygonsOf(feature)) paint(paintBarred(ring!));
+}
 // Nothing stands within a tram's width and 10 cm of its track.
 const offTrack = standing.filter((item) => !footprintSpots(item).some(({ at, room }) => trams.near(at, 1.43 + room)));
 const spots = [...offTrack.filter(({ kind }) => kind !== "manhole" && kind !== "gully" && kind !== "lamp-wall").flatMap(footprintSpots), ...trees.map((at) => ({ at, room: .22 }))];
@@ -192,15 +208,17 @@ const lanes = links.filter(({ classes }) => classes.some((one) => one !== "b" &&
   return [[a[0] + off[0], a[1] + off[1]], [b[0] + off[0], b[1] + off[1]]];
 });
 const drives = shiftRoads(lanes, covered);
-const parked = parkCars({ kerbs: raised, covered, houses, spots: [...spots, ...stops.placed.flatMap(stopKerb)], lines: [
-  { points: trackLines, room: 1.45 }, { points: moved(drives), room: 1.02 }, { points: (TRACED[id] ?? []).map(ringOf), room: .3 }, { points: moved(shifted, ({ kind }) => kind === "crossing"), room: .9 },
+for (const feature of await features("parked_areas")) for (const rings of polygonsOf(feature)) seen.add(rings, true);
+const parked = parkCars({ kerbs: raised, covered, seen, coats, houses, spots: [...spots, ...stops.placed.flatMap(stopKerb)], lines: [
+  { points: trackLines, room: 1.45 }, { points: moved(drives), room: 1.02 }, { points: byHand, room: .3 }, { points: moved(shifted, ({ kind }) => kind === "crossing"), room: .9 },
 ] });
 count("bicycles", fillRacks(placed, (p, room, rack) => !touchesHouse(houses, p, .22) && !walkers.near(p, room + .25) && !trams.near(p, room + 1.43)
   && !parked.hit(p, room, rack), parked.take));
 for (const object of [...placed, ...parked.cars]) {
+  if (!(object.at[0] >= 0 && object.at[1] >= 0 && object.at[0] < grid.width && object.at[1] < grid.depth)) continue;
   const column = Math.floor(object.at[0] / TILE), row = Math.floor(object.at[1] / TILE), [kind, yaw, detail] = objectRow(object);
   const line = [kind, Math.round((object.at[0] - column * TILE) * 100), Math.round((object.at[1] - row * TILE) * 100), yaw];
-  tileAt(column, row)?.o.push(detail ? [...line, detail] : line);
+  tileAt(column, row).o.push(detail ? [...line, detail] : line);
   count("object " + object.kind);
 }
 

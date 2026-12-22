@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 import type { SurveyUse } from "../src/worlds/engines/street/layout/city-map-survey.ts";
 import type { Point2 } from "../src/worlds/shared/layout/index.ts";
-import { AreaIndex } from "./city-map-bake-survey-geometry.ts";
+import { AreaIndex, cutArea, cutLine } from "./city-map-bake-survey-geometry.ts";
 import { paintLine } from "./city-map-bake-survey-marks.ts";
-import type { Placed } from "./city-map-bake-survey-objects.ts";
+import { placeObjects, type Placed } from "./city-map-bake-survey-objects.ts";
 import { fillRacks, parkCars } from "./city-map-bake-survey-parking.ts";
 import { standStops, stopKerb } from "./city-map-bake-survey-stops.ts";
 import { shiftWalks } from "./city-map-bake-survey-shift.ts";
@@ -37,6 +37,33 @@ test("cars stand along the parking strip, clear of a driveway, a post and one an
 
 test("no car stands within a tram's way", () => {
   expect(parked([{ points: [[[0, 3], [100, 3]]], room: 1.45 }]).cars).toHaveLength(0);
+});
+
+test("cars also stand where the photo shows them along a kerb without a parking area", () => {
+  const covered = new AreaIndex<SurveyUse>(), seen = new AreaIndex<true>();
+  covered.add([box(0, 100, -4, 0)], "walk");
+  covered.add([box(0, 100, 0, 9)], "road");
+  seen.add([box(30, 50, .1, 2.1)], true);
+  const world = { kerbs: [kerb], covered, houses: new AreaIndex<true>(), spots: [], lines: [] };
+  expect(parkCars(world).cars).toHaveLength(0);
+  const { cars } = parkCars({ ...world, seen });
+  expect(cars.length).toBeGreaterThan(2);
+  for (const { at: [x] } of cars) expect(x > 30 && x < 50).toBe(true);
+});
+
+test("nothing is cut past the map's edge", () => {
+  const grid = { size: 100, width: 150, depth: 100 }, seen: number[] = [];
+  cutArea([box(90, 400, 10, 20)], grid, (column, row, [ring]) => ring!.forEach(([x, z]) => seen.push(column * 100 + x / 100, row * 100 + z / 100)));
+  cutLine([[-50, 5], [400, 5]], grid, (column, _, line) => line.forEach(([x]) => seen.push(column * 100 + x / 100)));
+  expect(Math.max(...seen)).toBe(150);
+  expect(Math.min(...seen)).toBe(0);
+});
+
+test("a post measured on the carriageway stands behind the kerb", () => {
+  const post = (z: number) => ({ layer: "as_mast", at: [50, z] as Point2, ring: [[50, z]] as Point2[], properties: {} });
+  const { placed, left } = placeObjects([post(1.2), post(-2)], { kerbs: [kerb.line], houses: new AreaIndex<true>(), trees: [], furniture: [], driven: ([, z]) => z > 0 });
+  expect(placed.map(({ at }) => at[1])).toEqual([expect.closeTo(-.55), -2]);
+  expect(left).toEqual({ "mast moved off the road": 1 });
 });
 
 test("a rack holds a bicycle only on a side that is free", () => {

@@ -44,6 +44,8 @@ const WALK_ASPHALT = finish("#504e4b", SurveySurface.asphalt), TRACK_ASPHALT = f
 const KERB_STONE = finish("#6f6c67", SurveySurface.kerb), KERB_FACE = rgb("#5e5b57"), PIT = finish("#5b4c3b", 15), PIT_EDGE = finish("#6f6c65", SurveySurface.kerb);
 const KERB_WORN = finish("#7c7974", SurveySurface.kerb);
 const WHITE = finish("#c9c7c0", SurveySurface.paint);
+// The coats of cycle lanes, as worn as the lines on them.
+const COATS = { red: finish("#6b3433", SurveySurface.paint), green: finish("#385c4e", SurveySurface.paint) };
 // A grooved rail from its outer edge in, as metres past half the gauge and width: a bright edge, the dull flank of the
 // head, its polished crown, the groove and the lip.
 const steel = (hex: string): Finish => finish(hex, SurveySurface.rail);
@@ -71,14 +73,12 @@ export function coverOf(tile: CitySurveyTile): (x: number, z: number) => SurveyA
 
 /** The map's parts of a tile the survey does not draw itself. */
 export function restOf(index: DetailIndex, items: TileItems, tile: CitySurveyTile): TileItems {
-  const cover = coverOf(tile), clear = ({ line, segments }: Owned): Owned => {
-    const { points } = index.wayLines[line]!;
-    return { line, segments: segments.filter((i) => {
-      const [x, z] = lerp2(points[i]!, points[i + 1]!, .5);
+  const cover = coverOf(tile), clear = (owned: readonly Owned[], lines: readonly { points: readonly Point2[] }[], drawn: (line: number) => boolean): Owned[] =>
+    owned.map(({ line, segments }) => ({ line, segments: drawn(line) ? segments.filter((i) => {
+      const { points } = lines[line]!, [x, z] = lerp2(points[i]!, points[i + 1]!, .5);
       return !cover(x, z);
-    }) };
-  };
-  return { ...items, ways: items.ways.map(clear).filter(({ segments }) => segments.length), furniture: [],
+    }) : segments })).filter(({ segments }) => segments.length);
+  return { ...items, ways: clear(items.ways, index.wayLines, () => true), barriers: clear(items.barriers, index.barrierLines, (n) => index.barriers[n]!.kind === "kerb"), furniture: [],
     rails: items.rails.filter(({ line }) => !isTramTrack(index.rails[line]!)) };
 }
 
@@ -105,9 +105,9 @@ function kerbs(sink: BackdropSink, ground: GroundSink, tile: CitySurveyTile): vo
   const cover = coverOf(tile);
   for (const { rise, line } of tile.kerbs) {
     const [back, front] = ribbonEdges(line, KERB_WIDTH / 2, KERB_WIDTH / 2), [, far] = ribbonEdges(line, GUTTER / 2, -GUTTER / 2);
-    // Of two pieces on one layer the first one drawn shows.
-    strip(ground, KERB, ribbonEdges(line, metres(.018), metres(.018))[0], front, SIDEWALK_Y, KERB_WORN);
-    strip(ground, KERB, back, front, SIDEWALK_Y, KERB_STONE);
+    const [edge] = ribbonEdges(line, metres(.015), metres(.015));
+    strip(ground, KERB, edge, front, SIDEWALK_Y, KERB_WORN);
+    strip(ground, KERB, back, edge, SIDEWALK_Y, KERB_STONE);
     if (rise === 3) continue;
     gutter(ground, cover, front, far);
     const top = rise === 1 ? SIDEWALK_Y : ROAD_LEVEL + (SIDEWALK_Y - ROAD_LEVEL) * .4;
@@ -147,6 +147,8 @@ export function* drawSurvey(sink: BackdropSink, ground: GroundSink, index: Detai
   yield;
   kerbs(sink, ground, tile);
   pits(ground, tile);
+  // Lines come after the coats they lie on: of one layer's pieces the later wins.
+  for (const { green, ring } of tile.coats) ground.polygon(PAINT, [ring], ROAD_LEVEL + .001, COATS[green ? "green" : "red"].color, paved(SurveySurface.paint, 0));
   for (const ring of tile.marks) ground.polygon(PAINT, [ring], ROAD_LEVEL + .001, WHITE.color, paved(WHITE.surface, 0));
   rails(ground, index, items, tile);
   yield;

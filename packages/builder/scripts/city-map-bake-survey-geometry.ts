@@ -13,10 +13,17 @@ export const boxOf = (points: readonly Point2[]): Box => {
   for (const [x, z] of points) [l, r, n, f] = [Math.min(l, x), Math.max(r, x), Math.min(n, z), Math.max(f, z)];
   return [l, r, n, f];
 };
-const squareOf = (column: number, row: number, size: number): Point2[] => {
-  const x = column * size, z = row * size;
-  return [[x, z], [x + size, z], [x + size, z + size], [x, z + size]];
+/** A map cut into square tiles, the last ones only as far as the map goes. */
+export interface Grid { readonly size: number; readonly width: number; readonly depth: number }
+const squareOf = (column: number, row: number, { size, width, depth }: Grid): Point2[] => {
+  const x = column * size, z = row * size, right = Math.min(x + size, width), far = Math.min(z + size, depth);
+  return [[x, z], [right, z], [right, far], [x, far]];
 };
+// The tiles a box touches.
+function* touched([l, r, n, f]: Box, { size, width, depth }: Grid): Generator<readonly [column: number, row: number]> {
+  for (let row = Math.max(0, Math.floor(n / size)); row * size <= f && row * size < depth; row++)
+    for (let column = Math.max(0, Math.floor(l / size)); column * size <= r && column * size < width; column++) yield [column, row];
+}
 const centimetres = (points: readonly Point2[], column: number, row: number, size: number): Point2[] => {
   const out: Point2[] = [];
   for (const [x, z] of points) {
@@ -44,29 +51,24 @@ export function drawnArea(rings: Rings): number {
 }
 
 /** An area's pieces in the tiles it crosses, in each tile's own centimetres; slivers under 2 square decimetres go. */
-export function cutArea(rings: Rings, size: number, put: (column: number, row: number, rings: Rings) => void): void {
+export function cutArea(rings: Rings, grid: Grid, put: (column: number, row: number, rings: Rings) => void): void {
   const [outer, ...holes] = rings;
   if (!outer) return;
-  const [l, r, n, f] = boxOf(outer);
-  for (let row = Math.floor(n / size); row <= Math.floor(f / size); row++)
-    for (let column = Math.floor(l / size); column <= Math.floor(r / size); column++) {
-      const square = squareOf(column, row, size);
-      const cut = (ring: Point2[], out: boolean): Point2[] => closed(centimetres(clipConvexPolygon(orientRing(ring, out), square), column, row, size));
-      const edge = cut(outer, true);
-      if (edge.length < 3 || Math.abs(signedArea(edge)) < 200) continue;
-      put(column, row, [edge, ...holes.map((hole) => cut(hole, true)).filter((hole) => hole.length > 2 && Math.abs(signedArea(hole)) > 100)]);
-    }
+  for (const [column, row] of touched(boxOf(outer), grid)) {
+    const square = squareOf(column, row, grid);
+    const cut = (ring: Point2[]): Point2[] => closed(centimetres(clipConvexPolygon(orientRing(ring, true), square), column, row, grid.size));
+    const edge = cut(outer);
+    if (edge.length < 3 || Math.abs(signedArea(edge)) < 200) continue;
+    put(column, row, [edge, ...holes.map(cut).filter((hole) => hole.length > 2 && Math.abs(signedArea(hole)) > 100)]);
+  }
 }
 
 /** A line's pieces in the tiles it crosses, in each tile's own centimetres. */
-export function cutLine(line: readonly Point2[], size: number, put: (column: number, row: number, line: Point2[]) => void): void {
-  const [l, r, n, f] = boxOf(line);
-  for (let row = Math.floor(n / size); row <= Math.floor(f / size); row++)
-    for (let column = Math.floor(l / size); column <= Math.floor(r / size); column++)
-      for (const piece of clipLine(line, squareOf(column, row, size), true)) {
-        const points = centimetres(piece, column, row, size);
-        if (points.length > 1) put(column, row, points);
-      }
+export function cutLine(line: readonly Point2[], grid: Grid, put: (column: number, row: number, line: Point2[]) => void): void {
+  for (const [column, row] of touched(boxOf(line), grid)) for (const piece of clipLine(line, squareOf(column, row, grid), true)) {
+    const points = centimetres(piece, column, row, grid.size);
+    if (points.length > 1) put(column, row, points);
+  }
 }
 
 /** The way most of an outline runs, 0 to pi, weighed by the length of its edges. */

@@ -1,6 +1,6 @@
-// Road paint of a surveyed city as the rings its tiles draw: the survey's marking lines (each kind at its width and
-// dash of the German road marking rules) and its barred areas. The survey left the Mitte district's paint out, so what
-// its orthophoto shows there is traced by hand. Metres from the map's north-west corner.
+// Road paint of a surveyed city as the rings its tiles draw. The orthophoto's paint comes ready measured
+// (city-map-trace-photo.py). Without it the survey's marking lines (each kind at its width and dash of the German road
+// marking rules) and barred areas stand in. Metres from the map's north-west corner.
 import type { Point2 } from "../src/worlds/shared/layout/index.ts";
 
 interface Look { width: number; dash?: number; gap?: number }
@@ -10,7 +10,7 @@ const LINES: Record<string, Look> = {
   1: { width: .12, dash: 3, gap: 6 }, 2: SOLID, 3: { width: .5 }, 4: { width: .5, dash: .5, gap: .25 }, 5: { width: .12, dash: .5, gap: .2 },
   6: { width: .12, dash: 1, gap: 1 }, 7: { width: .12, dash: 1, gap: 1 }, 8: { width: .12, dash: 1, gap: .5 }, 9: { width: .25 }, 10: { width: .25 }, 11: SOLID,
 };
-// Longitude and latitude of the zigzag lines that keep the tram stops' approaches free, from the 2024 orthophoto.
+// Longitude and latitude of the zigzag lines that keep the tram stops' approaches free, read by hand from the 2024 orthophoto.
 export const TRACED: Record<string, readonly (readonly (readonly [number, number])[])[]> = {
   berlin: [
     [[13.397691, 52.523802], [13.397727, 52.523811], [13.397735, 52.523795], [13.397758, 52.523807], [13.397763, 52.523790], [13.397787, 52.523801], [13.397793, 52.523786], [13.397814, 52.523795], [13.397823, 52.523783], [13.397842, 52.523791], [13.397852, 52.523780], [13.397871, 52.523787], [13.397878, 52.523775], [13.397883, 52.523785]],
@@ -44,7 +44,8 @@ export function paintLine(line: readonly Point2[], code: string): Point2[][] {
   return rings;
 }
 
-function ribbon(line: readonly Point2[], half: number): Point2[] {
+/** A line this wide to each side, as a ring. */
+export function ribbon(line: readonly Point2[], half: number): Point2[] {
   const sides: [Point2[], Point2[]] = [[], []];
   line.forEach((p, i) => {
     const a = line[Math.max(0, i - 1)]!, b = line[Math.min(line.length - 1, i + 1)]!, before = unit(a, p) ?? unit(p, b)!, after = unit(p, b) ?? before;

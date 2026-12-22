@@ -6,7 +6,11 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { parseCityDefinition } from "@noopolis/model";
+import { cityProjection, parseCityDefinition } from "@noopolis/model";
+import { decodeCityMap } from "../src/worlds/engines/street/layout/city-map-data.ts";
+import { CITY_UNIT, type CityMapFile } from "../src/worlds/engines/street/layout/city-map-format.ts";
+import type { SettledMap } from "../src/worlds/engines/street/layout/city-map-settled.ts";
+import { DRIVABLE_WAYS, wayHalfWidth } from "../src/worlds/engines/street/layout/city-map-way-width.ts";
 
 const SERVICE = "https://gdi.berlin.de/services/wfs/";
 const PAGE = 2000, PAUSE_MS = 600;
@@ -64,4 +68,12 @@ if (process.argv[1]?.endsWith("city-map-bake-survey-fetch.ts")) {
     await writeFile(file, JSON.stringify({ type: "FeatureCollection", features }));
     console.log(layer, features.length);
   }
+  // The map's own roads as a layer of the same folder: city-map-trace-photo.py looks at them where the survey has none.
+  const plane = cityProjection(city.map.origin), read = async (name: string): Promise<unknown> => JSON.parse(await readFile(join("packages/registry/cities", id, name), "utf8"));
+  const map = decodeCityMap(id, { map: await read("map.json") as CityMapFile, settled: await read("settled.json") as SettledMap }, "kept");
+  const roads = map.ways.filter(({ kind, points }) => DRIVABLE_WAYS.has(kind) && points.length > 1).map((way) => ({
+    type: "Feature", properties: { half: +(wayHalfWidth(way) * CITY_UNIT).toFixed(2) },
+    geometry: { type: "LineString", coordinates: way.points.map(([x, z]) => plane.unproject(x, z).reverse()) },
+  }));
+  await writeFile(join(folder, "map_roads.json"), JSON.stringify({ type: "FeatureCollection", features: roads }));
 }

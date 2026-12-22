@@ -169,7 +169,16 @@ vec3 surveyPaving(vec3 c,vec2 u,vec2 p,float px,vec2 along,out vec3 N,out float 
 }
 `;
 
+// What the survey leaves out keeps the map's shapes: bare ground becomes mosaic, and pale paving takes the measured
+// tone of the stones beside it.
+const unsurveyed = `
+  code=given();
+  if(code<.5&&distance(albedo,vec3(.553,.549,.533))<.03){code=26.;c=vec3(.427,.416,.396);}
+  else if((code>=6.&&code<7.)||(code>=10.&&code<12.)||(code>=14.&&code<15.))c*=mix(1.,.62,smoothstep(.5,.7,dot(c,vec3(.3,.6,.1))));`;
+
 const PATCHES: readonly (readonly [find: string, put: string])[] = [
+  ["flat in float code;", "flat in float code;\nfloat given(){return code;}\nfloat laid;\n#define code laid"],
+  ["  vec3 c=albedo;", "  vec3 c=albedo;" + unsurveyed],
   // The paving's own function, before the shader's body.
   ["void main(){\n  vec2 p=world.xz,", chunk + "void main(){\n  vec2 p=world.xz,"],
   // Surveyed codes skip the older patterns and their normal maps.
