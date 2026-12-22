@@ -26,15 +26,17 @@ export interface FacadeCode {
   red: boolean; // Ground-floor red-light window door (layout/red-door.ts).
   bay: number; // Window column width in units.
   shade: number; // Wall and frame light factor, about 0.6 to 1.05.
+  ledge?: boolean; // The wall goes on just behind this one's top (a ledge of the roof model): no cornice belongs there.
 }
 
-// Bit layout, lowest first: bay width (6), red (1), style (3), shade (4), seed (9): 23 bits, exact in a float.
+// Bit layout, lowest first: bay width (6), red (1), style (3), shade (4), seed (9), ledge (1): 24 bits, exact in a float.
 const BAY_MIN = 0.4, BAY_STEP = 0.04, SHADE_MIN = 0.6, SHADE_STEP = 0.03;
+export const LEDGE = 2 ** 23;
 const clampInt = (n: number, high: number): number => Math.max(0, Math.min(high, Math.round(n)));
 
-export function packFacade({ seed, style, red, bay, shade }: FacadeCode): number {
+export function packFacade({ seed, style, red, bay, shade, ledge }: FacadeCode): number {
   const b = clampInt((bay - BAY_MIN) / BAY_STEP, 63), s = clampInt((shade - SHADE_MIN) / SHADE_STEP, 15);
-  return b + 64 * ((red ? 1 : 0) + 2 * (style + 8 * (s + 16 * (seed & 511))));
+  return b + 64 * ((red ? 1 : 0) + 2 * (style + 8 * (s + 16 * (seed & 511)))) + (ledge ? LEDGE : 0);
 }
 
 export function unpackFacade(code: number): FacadeCode {
@@ -42,7 +44,7 @@ export function unpackFacade(code: number): FacadeCode {
   let rest = Math.floor(code / 64);
   const red = rest % 2 === 1; rest = Math.floor(rest / 2);
   const style = (rest % 8) as FacadeStyleId; rest = Math.floor(rest / 8);
-  return { seed: Math.floor(rest / 16), style, red, bay, shade: SHADE_MIN + SHADE_STEP * (rest % 16) };
+  return { seed: Math.floor(rest / 16) & 511, style, red, bay, shade: SHADE_MIN + SHADE_STEP * (rest % 16), ...(code >= LEDGE && { ledge: true }) };
 }
 const glsl = (n: number): string => n.toFixed(3);
 
@@ -60,10 +62,12 @@ out vec3 face;
 flat out vec4 kind;
 flat out float shade;
 flat out float finishKind;
+flat out float ledge;
 ${skyVertexChunk(true)}
 ${sunVertexChunk()}
 void main(){
-  float code=facade.w;
+  ledge=step(${LEDGE}.,facade.w);
+  float code=facade.w-ledge*${LEDGE}.;
   float bay=${glsl(BAY_MIN)}+${glsl(BAY_STEP)}*mod(code,64.);code=floor(code/64.);
   float red=mod(code,2.);code=floor(code/2.);
   float style=mod(code,8.);code=floor(code/8.);
@@ -88,7 +92,7 @@ void main(){
 function buildFacadeFragmentShader(detailed: boolean): string {
   return `precision highp float;
 precision highp int;
-in vec3 wall;
+in vec3 wall;${detailed ? "flat in float ledge;" : ""}
 in vec3 albedo;
 in vec3 point;
 uniform float cutHeight;
@@ -273,7 +277,7 @@ ${windowFade}
   float window=shows?(arch?outer:span(x,-hw,hw,wx)*span(y,lo,hi,wy)):0.;
   // The street lamps and accent windows below light the wall's foot.
   vec3 spill=(lampLight(lightAt(point))+responseLight(point))*nightGlow;
-  vec3 base=color*facadeContactFactor(up,roof,style,seed)+wallAlbedo*spill;
+  vec3 base=color*facadeContactFactor(up,roof${detailed ? "+ledge*9." : ""},style,seed)+wallAlbedo*spill;
   if(classical&&!pompeii){
     // Subtle masonry course texture + travertine marcapiano stringcourses and rustic domus plinth.
     float brickBand=sin(up*18.+seed*3.1)*.022;
@@ -287,7 +291,7 @@ ${windowFade}
   ${detailed ? `if(obs>.001){
     float contact=1.;
     if(shows&&house&&!door&&y<lo-.07&&y>lo-.22&&abs(x)<hw+.05)contact*=mix(.78,1.,smoothstep(lo-.07,lo-.22,y));
-    if(house&&roof-up>.14&&roof-up<.44)contact*=mix(.74,1.,smoothstep(.14,.44,roof-up));
+    if(house&&ledge<.5&&roof-up>.14&&roof-up<.44)contact*=mix(.74,1.,smoothstep(.14,.44,roof-up));
     base*=mix(1.,contact,obs);
   }` : ""}
   // Near the eye, the room behind the pane (facade-interior-chunks.ts).
@@ -364,7 +368,7 @@ ${windowFade}
     }
   }
 #endif
-  if(house)detail=mix(detail,pompeii?wood:trim,span(up,roof-(pompeii?.055:.14),roof+1.,wy)*fine);
+  if(house${detailed ? "&&ledge<.5" : ""})detail=mix(detail,pompeii?wood:trim,span(up,roof-(pompeii?.055:.14),roof+1.,wy)*fine);
   detail=mix(detail,wood,shutterSide*fine);
   detail=mix(detail,trim,max(sill,outer)*fine);
   detail=mix(detail,glass,mix(window,pane,fine));
