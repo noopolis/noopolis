@@ -47,7 +47,7 @@ export const berlinHouseholds: readonly Household[] = [
     ["Anton", "S", "Art student", "akademie-der-kuenste", "Walk", "Inventive", undefined, "Bike lover"],
   ] },
   // Friedrichstadt & Gendarmenmarkt: Charlottenstraße, Markgrafenstraße and Französische Straße
-  { id: "home-wagner", surname: "Wagner", district: "friedrichstadt", address: "Charlottenstraße 23", members: [
+  { id: "home-wagner", surname: "Wagner", district: "friedrichstadt", address: "Charlottenstraße 21", members: [
     ["Philipp", "A", "Stage technician", "konzerthaus", "Walk", "Inventive", ["13:00", "22:00"], "Never drives"],
     ["Laura", "A", "Bank clerk", "charlottenstrasse-bank", "Walk", "Methodical", undefined, "Transit commuter"],
     pupil("Lena", "torstrasse-schule", "Tram", "Observant", "Transit commuter"),
@@ -93,7 +93,7 @@ export const berlinHouseholds: readonly Household[] = [
     ["Helmut", "E", "Church volunteer", "marienkirche", "Walk", "Patient", undefined, "Never drives"],
     ["Ursula", "E", "Choir volunteer", "nikolaikirche", "Walk", "Sociable", undefined, "Never drives"],
   ] },
-  { id: "home-schaefer", surname: "Schäfer", district: "alt-berlin", address: "Karl-Liebknecht-Straße 7", members: [
+  { id: "home-schaefer", surname: "Schäfer", district: "alt-berlin", address: "Karl-Liebknecht-Straße 9", members: [
     ["Markus", "A", "Tram driver", "hauptbahnhof", "Tram", "Practical", ["06:30", "15:00"], "Transit commuter"],
     ["Anja", "A", "Teacher", "torstrasse-schule", "Tram", "Patient", ["07:45", "16:30"], "Transit commuter"],
     pupil("Lea", "torstrasse-schule", "Tram", "Observant", "Never drives"),
@@ -106,7 +106,7 @@ export const berlinHouseholds: readonly Household[] = [
     pupil("Moritz", "torstrasse-schule", "Walk", "Playful"),
     ["Sophie", "E", "Bakery regular", "linienstrasse-baeckerei", "Walk", "Observant"],
   ] },
-  { id: "home-schmidt", surname: "Schmidt", district: "spandauer-vorstadt", address: "Auguststraße 7", members: [
+  { id: "home-schmidt", surname: "Schmidt", district: "spandauer-vorstadt", address: "Auguststraße 1", members: [
     ["Florian", "A", "Curator", "auguststrasse-galerie", "Walk", "Curious", undefined, "Bike lover"],
     ["Franziska", "A", "Teacher", "torstrasse-schule", "Walk", "Patient", ["07:45", "16:30"]],
     pupil("Elias", "torstrasse-schule", "Walk", "Inventive"),

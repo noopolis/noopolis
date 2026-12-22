@@ -26,6 +26,7 @@ export interface DataDrivenRoof {
   roof: Rgb;
   platform?: PlatformRoof;
   steep?: boolean;
+  rise?: number;
 }
 
 interface CompiledRoofSkin {
@@ -119,22 +120,28 @@ export function resolveDataDrivenRoof(
   if (building.use === "houseboat") return { kind: "flat", roof: pick(skin.flat, seed >>> 5) };
   const height = top - floor;
   const style = cityRoofStyle(city, building, outline);
+  const exactEave = building.eave !== undefined && building.eave > building.base + 0.3 && building.eave < building.top - 0.12
+    ? top - (building.top - building.eave)
+    : undefined;
+  const exactRise = exactEave !== undefined ? top - exactEave : undefined;
   const pitchedBlock = style === "berliner-dach" || style === "mansard" || style === "hipped";
-  if (style === "flat" || ((height < 1.8 || size < 3.5) && !pitchedBlock)) {
+  if (style === "flat" || height < 0.8 || ((height < 1.8 || size < 3.5) && !pitchedBlock)) {
     return { kind: "flat", roof: pick(skin.flat, seed >>> 5) };
   }
   const pitchedColor = pick(slopePalette(skin, building.use), seed >>> 5);
   if (style === "spire") {
-    return { kind: "spire", roof: pitchedColor };
+    return { kind: "spire", roof: pitchedColor, ...(exactRise !== undefined && { rise: Math.min(height - 0.2, exactRise) }) };
   }
   if (style === "gabled") {
     if (building.rings.length === 1 && size < 420) {
-      return { kind: "gable", roof: pitchedColor, steep: building.use === "church" || outline !== building };
+      return { kind: "gable", roof: pitchedColor, steep: building.use === "church" || outline !== building, ...(exactRise !== undefined && { rise: Math.min(height - 0.2, exactRise) }) };
     }
     // Wide or courtyard-ring buildings with gabled style fall through to hipped platform.
   }
   if (style === "berliner-dach" || style === "mansard") {
-    const { rise, inset } = mansardProfile(height);
+    const profile = mansardProfile(height);
+    const rise = Math.min(height - 0.15, exactRise ?? profile.rise);
+    const inset = exactRise !== undefined ? Math.min(1.15, Math.max(0.45, rise * 0.65)) : profile.inset;
     const deck = pick(skin.berlinerDeck, seed >>> 7);
     return {
       kind: "platform",
@@ -152,8 +159,8 @@ export function resolveDataDrivenRoof(
     };
   }
   // Hipped roof on arbitrary footprints (including courtyard blocks and civic halls).
-  const rise = Math.min(1.6, Math.max(0.7, height * 0.22));
-  const inset = Math.min(1.6, Math.max(0.85, rise * 1.1));
+  const rise = Math.min(height - 0.15, exactRise ?? Math.min(1.6, Math.max(0.7, height * 0.22)));
+  const inset = exactRise !== undefined ? Math.min(1.8, Math.max(0.7, rise * 0.95)) : Math.min(1.6, Math.max(0.85, rise * 1.1));
   return {
     kind: "platform",
     roof: pitchedColor,
