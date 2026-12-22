@@ -22,6 +22,8 @@ const SMOOTH = 7;
 const BAR = 0.14, FRAME_REACH = 0.07;
 // Sashes above each other belong to one window over a rail this thick, whatever shows behind them.
 const RAIL = 0.24, SASH_EDGE = 0.07;
+// A row or column of a window with less glass than this is a bar, and the most of the rest that may not be glass.
+const BAR_LIGHT = 0.45, SPOTS = 0.05;
 
 /** The colour of the wall: the middle one of the two rims of the front, where a house has no windows. */
 export function rimWallColor({ rgba, w, h, pxPerM }: GlassInput): [number, number, number] {
@@ -132,35 +134,44 @@ export function glassWindows(input: GlassInput): GlassWindows {
       if (beside >= 5) out[i] = 1;
     }
   }
-  return { glass: out, boxes: boxes.filter((box) => !ornate(out, w, pxPerM, box)) };
+  return { glass: out, boxes: boxes.filter((box) => !ornate(out, input, box)) };
 }
 
-/** Whether something stands before the glass of a window: ironwork, leading, plants. Its pane would show as a stencil, so
- *  it is taken off the glass. */
-function ornate(glass: Uint8Array, w: number, pxPerM: number, [x0, x1, y0, y1]: Box): boolean {
-  const seen = new Set<number>();
+/** Whether something stands before the glass of a window: ironwork, leading, plants, or what the glass mirrors. Its pane
+ *  would show as a stencil, so it is taken off the glass. Else small dark breaks in it close, so that it shines evenly. */
+function ornate(glass: Uint8Array, { rgba, w, pxPerM }: GlassInput, [x0, x1, y0, y1]: Box): boolean {
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1, across = new Float64Array(bh), down = new Float64Array(bw);
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) if (glass[(y0 + y) * w + x0 + x]) { across[y]! += 1 / bw; down[x]! += 1 / bh; }
+  // Bars run straight across a window: more than a few dark spots between them are something else.
+  let clear = 0, spots = 0;
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) if (across[y]! > BAR_LIGHT && down[x]! > BAR_LIGHT) {
+    clear++;
+    if (!glass[(y0 + y) * w + x0 + x]) spots++;
+  }
+  const seen = new Set<number>(), small: number[][] = [];
   let specks = 0;
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     if (glass[y * w + x] || seen.has(y * w + x)) continue;
-    const stack = [[x, y]], b = [x, x, y, y];
-    let size = 0;
-    seen.add(y * w + x);
-    while (stack.length) {
-      const [px, py] = stack.pop()! as [number, number];
-      size++;
+    const part = [y * w + x], b = [x, x, y, y];
+    seen.add(part[0]!);
+    for (let k = 0; k < part.length; k++) {
+      const px = part[k]! % w, py = (part[k]! - px) / w;
       b[0] = Math.min(b[0]!, px); b[1] = Math.max(b[1]!, px); b[2] = Math.min(b[2]!, py); b[3] = Math.max(b[3]!, py);
       for (const [qx, qy] of [[px - 1, py], [px + 1, py], [px, py - 1], [px, py + 1]] as const) {
         const q = qy * w + qx;
-        if (qx >= x0 && qx <= x1 && qy >= y0 && qy <= y1 && !glass[q] && !seen.has(q)) { seen.add(q); stack.push([qx, qy]); }
+        if (qx >= x0 && qx <= x1 && qy >= y0 && qy <= y1 && !glass[q] && !seen.has(q)) { seen.add(q); part.push(q); }
       }
     }
-    const bw = b[1]! - b[0]! + 1, bh = b[3]! - b[2]! + 1, atEdge = b[0] === x0 || b[1] === x1 || b[2] === y0 || b[3] === y1;
+    const pw = b[1]! - b[0]! + 1, ph = b[3]! - b[2]! + 1;
+    if (b[0] === x0 || b[1] === x1 || b[2] === y0 || b[3] === y1) continue;
     // Pieces of a bar are long and thin.
-    if (!atEdge && size > (0.03 * pxPerM) ** 2 && Math.max(bw, bh) < 4 * Math.min(bw, bh)) specks++;
+    if (part.length > (0.03 * pxPerM) ** 2 && Math.max(pw, ph) < 4 * Math.min(pw, ph)) specks++;
+    if (Math.max(pw, ph) <= 0.16 * pxPerM && part.every((i) => lumOf(rgba[i * 4]!, rgba[i * 4 + 1]!, rgba[i * 4 + 2]!) < 114)) small.push(part);
   }
-  if (specks <= 3) return false;
-  for (let y = y0; y <= y1; y++) glass.fill(0, y * w + x0, y * w + x1 + 1);
-  return true;
+  const bad = specks > 3 || !clear || spots >= clear * SPOTS;
+  if (bad) for (let y = y0; y <= y1; y++) glass.fill(0, y * w + x0, y * w + x1 + 1);
+  else for (const part of small) for (const i of part) glass[i] = 1;
+  return bad;
 }
 
 type Win = [x0: number, x1: number, y0: number, y1: number, flags: number];
@@ -186,7 +197,12 @@ export function stampGlass(input: GlassInput, openings: readonly Win[]): Win[] {
       [x - x0, x1 - x, y - y0, y1 - y].forEach((d, side) => { if (d <= deep) rims[side]!.push(i); });
     }
     const share = (list: readonly number[], limit: number): number => list.filter((i) => near(i, limit) && !glass[i]).length / Math.max(1, list.length);
-    if (rims.every((rim) => share(rim, 14) < 0.25) && (share(pixels, 14) < 0.6 || pixels.some((i) => glass[i]))) return true;
+    const lit = pixels.filter((i) => glass[i]).length;
+    if (rims.every((rim) => share(rim, 14) < 0.25) && (share(pixels, 14) < 0.6 || lit)) {
+      // Light over a part of a window only would be a loose bright patch: all of it stays dark.
+      if (lit < pixels.length * 0.4) for (const i of pixels) glass[i] = 0;
+      return true;
+    }
     for (const i of pixels) rgba[i * 4 + 3] = 255;
     return false;
   });

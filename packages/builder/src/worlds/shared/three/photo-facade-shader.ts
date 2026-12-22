@@ -232,7 +232,15 @@ void main(){
       float shSide=smoothstep(sideBand-0.02,sideBand+0.03,edgeX);
       recShadow*=mix(0.35,1.0,min(shTop,shSide));
     }
-    vec3 winCol=realWindowGlass(tex.rgb,N,T,B,V,uWin,winSeed,barsX,barsY,recShadow,isRecessed*step(tex.a,0.44)); // 0.38: bars and painted panels in an opening
+    // 0.38: bars and painted panels in an opening. Beside them, between their code and the wall's, no light either: filtering
+    // passes the code of glass there and would draw a bright line round a dark window.
+    float paint=isRecessed*step(tex.a,0.44);
+    if(isRecessed>0.5&&nightGlow>0.){
+      vec2 px=1.5/vec2(textureSize(photoAtlas,0));
+      float low=min(min(texture(photoAtlas,vUv+vec2(px.x,0.)).a,texture(photoAtlas,vUv-vec2(px.x,0.)).a),min(texture(photoAtlas,vUv+vec2(0.,px.y)).a,texture(photoAtlas,vUv-vec2(0.,px.y)).a));
+      paint=max(paint,max(step(low,0.44),step(0.60,tex.a)));
+    }
+    vec3 winCol=realWindowGlass(tex.rgb,N,T,B,V,uWin,winSeed,barsX,barsY,recShadow,paint);
     if(isRecessed>0.5){
       float aoEdge=smoothstep(0.0,0.12,min(min(uWin.x,1.-uWin.x),min(uWin.y,1.-uWin.y)));
       winCol*=mix(mix(0.74,1.0,aoEdge),1.0,nightGlow);
