@@ -246,7 +246,7 @@ void main(){
   if(materialPass>0.&&indoorLit<.5&&isTraffic<.5&&lampFlag<.5&&sunReceive>.5) shaded=roofMaterialResponse(shaded,ink,lightPoint,N,roofCover,shadowVis);
 #endif
   vec3 emit=lampFlag>1.5 ? min(vec3(1.),inkBase*1.15) : LAMP_EMIT;
-  if(lampFlag>1.5 && lampFlag<2.5 && isTraffic>.5){
+  if(lampFlag>1.5 && lampFlag<2.5 && isTraffic>1.5){
     // Houseboat recessed window: dark sky-reflecting interior by day, full warm recessed room gradient at night.
     vec3 Vw=skyEye.w>.5 ? normalize(skyEye.xyz-lightPoint) : normalize(-skyFront);
     vec3 Rw=reflect(-Vw,N);

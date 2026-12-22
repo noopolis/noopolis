@@ -1,8 +1,11 @@
-// Ground shader for real maps: flat vertices carry position, colour, and surface code + laying angle fraction.
-// Plain strings and numbers: no three.js import.
+// The ground of a real map drawn by the shader: each flat ground vertex carries its surface (clinker, asphalt, tiles,
+// grass, water...) and the direction it is laid in, and the fragment shader draws the bricks, joints, grain and
+// ripples from the world position, so the pattern runs on across tiles and pieces. Ground
+// draws first, layer by layer (scene-renderer.ts), so surfaces meet without fighting for depth. A ground vertex: position,
+// colour, and surface (its code plus the laying angle over pi as the fraction). Plain strings: no three.js import.
 
 import { ancientGroundChunk, ancientUniforms } from "./ancient-ground-chunks.ts";
-import { groundDetailChunk } from "./ground-detail-chunks.ts";
+import { brickSize, groundDetailChunk } from "./ground-detail-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
 import { pavingChunk, streetUniforms } from "./street-chunks.ts";
@@ -34,10 +37,16 @@ export function surfaceOf(surface: SurfaceId, angle = 0): number {
 export const ruttedBasalt = (across: number): number => Surface.ruttedBasalt + .5 + Math.max(-.499, Math.min(.499, across / 16));
 
 const buildGroundVertex = (withNormals: boolean): string => `precision highp float;
-in vec3 position; in vec3 color; in float surface;${withNormals ? " in vec3 normal;" : ""}
-uniform mat4 projectionMatrix; uniform mat4 modelMatrix;
-out vec3 albedo; out vec3 world;${withNormals ? " out vec3 vNormal; out float waterCoverage;" : ""}
-out float wheelOffset; flat out float code; flat out vec2 grain;
+in vec3 position;
+in vec3 color;
+in float surface;${withNormals ? "\nin vec3 normal;" : ""}
+uniform mat4 projectionMatrix;
+uniform mat4 modelMatrix;
+out vec3 albedo;
+out vec3 world;${withNormals ? "\nout vec3 vNormal;\nout float waterCoverage;" : ""}
+out float wheelOffset;
+flat out float code;
+flat out vec2 grain;
 ${skyVertexChunk(true)}
 ${sunVertexChunk()}
 void main(){
@@ -65,6 +74,7 @@ export const groundTerrainVertexShader = buildGroundVertex(true);
 // Sizes in units (2.4 m), drawn somewhat over life size so they read from the street view: clinker 40 x 20 cm,
 // sidewalk tiles 43 cm, setts 26 cm, kerb stones a metre.
 function buildGroundFragmentShader(withNormals: boolean, detailed: boolean): string {
+  const brick = brickSize(detailed);
   return `precision highp float;
 in vec3 albedo;
 in vec3 world;${withNormals ? "\nin vec3 vNormal;\nin float waterCoverage;" : ""}
@@ -79,7 +89,6 @@ out vec4 fragColor;
 ${skyFragmentChunk(true)}
 ${lightChunk(true)}
 ${sunFragmentChunk()}
-${streetUniforms}
 ${detailed ? groundDetailChunk : ""}
 float hash(vec2 p){
   uvec2 q=uvec2(ivec2(floor(p))+ivec2(1<<20));
@@ -128,12 +137,13 @@ vec3 basoli(vec2 p,float s){
 }
 // How a pattern of cells this big fades into its average as the pixel grows.
 float sharp(float cell,float pixel){return 1.-smoothstep(.25*cell,.9*cell,pixel);}
+${streetUniforms}
 ${ancientUniforms}
 #ifndef MODERN_ONLY
 ${ancientGroundChunk}
 #endif
 #ifndef ANCIENT_ONLY
-${pavingChunk(detailed)}
+${pavingChunk}
 #endif
 ${waterChunk}
 ${canalChunk}
@@ -232,28 +242,25 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
   }else if(streetFinish&&(code<12.5||abs(code-14.)<.5||abs(code-17.)<.5)){
     c=paving(c,u,p,px,n);
   }else if(code<6.5){
-    float ss=${detailed ? "(dutchBrick?.055:.11)" : ".11"};
-    vec3 b=bond(u,ss,1.2);
+    vec3 b=bond(u,${brick(".055", ".11")},1.2);
     float tone=hash(b.xy+7.);
-    c*=.84+.26*tone*sharp(ss,px)+.06*n;
-    c*=1.-.45*joint(b.z,${detailed ? "(dutchBrick?.0038:.008)" : ".008"},px)*sharp(ss*.82,px);
+    c*=.84+.26*tone*sharp(${brick(".055", ".11")},px)+.06*n;
+    c*=1.-.45*joint(b.z,${brick(".0038", ".008")},px)*sharp(${brick(".045", ".09")},px);
   }else if(code<7.5){
-    float bw=${detailed ? "(dutchBrick?.0417:.085)" : ".085"};
-    vec3 b=herring(vec2(u.x+u.y,u.y-u.x)*.7071,bw);
+    vec3 b=herring(vec2(u.x+u.y,u.y-u.x)*.7071,${brick(".0417", ".085")});
     float tone=hash(b.xy*1.7+3.);
-    c*=.86+.24*tone*sharp(bw,px)+.05*n;
-    c*=1.-.5*joint(b.z,${detailed ? "(dutchBrick?.0028:.007)" : ".007"},px)*sharp(bw*.82,px);
+    c*=.86+.24*tone*sharp(${brick(".0417", ".085")},px)+.05*n;
+    c*=1.-.5*joint(b.z,${brick(".0028", ".007")},px)*sharp(${brick(".034", ".07")},px);
   }else if(code<9.5){
     float repair=smoothstep(.55,.75,noise(p*.6));
     c*=.95+.05*n+.07*(fine-.5)-.05*repair;
     c*=1.+(.12*hash(p*60.)-.06)*sharp(.02,px);
   }else if(code<10.5){
-    float ts=${detailed ? "(dutchBrick?.125:.18)" : ".18"};
-    vec2 q=u/ts,f=fract(q);
+    vec2 q=u/${brick(".125", ".18")},f=fract(q);
     float tone=hash(floor(q)+19.);
-    c*=.91+.12*tone*sharp(ts,px)+.04*n;
-    vec2 e=min(f,1.-f)*ts;
-    c*=1.-.4*joint(min(e.x,e.y),${detailed ? "(dutchBrick?.0032:.006)" : ".006"},px)*sharp(ts*.78,px);
+    c*=.91+.12*tone*sharp(${brick(".125", ".18")},px)+.04*n;
+    vec2 e=min(f,1.-f)*${brick(".125", ".18")};
+    c*=1.-.4*joint(min(e.x,e.y),${brick(".0032", ".006")},px)*sharp(${brick(".0975", ".14")},px);
   }else if(code<11.5){
     float q=u.x/.42,e=min(fract(q),1.-fract(q))*.42;
     c*=.95+.08*hash(vec2(floor(q),3.))+.04*fine;

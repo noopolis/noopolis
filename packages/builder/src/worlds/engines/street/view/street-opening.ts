@@ -71,7 +71,7 @@ function warmHintsFor(project: Society): WarmHints | undefined {
   const ancientProfile = ancientFinishes(skin)?.profile ?? 0;
   const classical = cityStreetscape(skin)?.buildingDressing === "classical-masonry";
   const ancient = ancientProfile > 0 && classical ? true : ancientProfile === 0 && !classical ? false : undefined;
-  return { terrain, sunken, ...(ancient !== undefined ? { ancient } : {}), portrait: liveBodyLooks(project).hasPerson ?? false };
+  return { terrain, sunken, ...(ancient !== undefined ? { ancient } : {}), portrait: liveBodyLooks(project).hasPerson ?? false, amsterdam: city.id === "amsterdam" };
 }
 
 // Link the graphics programs while building the city. Plan the residents' floors as soon as its buildings exist.

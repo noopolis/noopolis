@@ -35,7 +35,7 @@ import { LookPipeline } from "./look-pipeline.ts";
 import { MoonDisc } from "./moon-disc.ts";
 import { noteFrame } from "./quality.ts";
 
-export interface WarmHints { readonly terrain?: boolean; readonly sunken?: boolean; readonly ancient?: boolean; readonly portrait?: boolean }
+export interface WarmHints { readonly terrain?: boolean; readonly sunken?: boolean; readonly ancient?: boolean; readonly portrait?: boolean; readonly amsterdam?: boolean }
 export interface SceneRenderer {
   paint(frame: SceneFrame, disableOcclusion?: boolean): void;
   surfaceAt(view: AxisView, x: number, y: number): Vec3 | null;
@@ -348,6 +348,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       programs.clear(); pendingUse.length = 0;
       shadowPrepared = false;
       if (hints?.ancient !== undefined) materials.setSceneMode(hints.ancient);
+      materials.setAmsterdamSurface(!!hints?.amsterdam, undefined);
       const terrain = hints?.terrain, sunken = hints?.sunken ?? true, portrait = hints?.portrait ?? true;
       const warmed: Material[] = [
         materials.model(false, "solid"), materials.model(true, "solid"), materials.model(false, "solid", 1, true), materials.surface("solid"),

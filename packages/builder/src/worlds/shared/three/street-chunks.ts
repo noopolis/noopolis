@@ -26,7 +26,7 @@ vec3 masonry(vec3 paint,vec2 p,vec2 footprint,float seed,bool stucco){
   return mix(paint,worn,nearWall);
 }`;
 
-export const pavingChunk = (detailed = false): string => `
+export const pavingChunk = `
 vec3 paving(vec3 paint,vec2 u,vec2 p,float px,float n){
   vec4 grit=texture(streetTile,p*.56);
   float aggregate=grit.r-.5;
@@ -43,22 +43,21 @@ vec3 paving(vec3 paint,vec2 u,vec2 p,float px,float n){
     return paint*mix(1.,.72+.43*polish+.08*mottling,close);
   }
   bool cycle=code>8.5&&code<9.5,clinker=code>6.5&&code<7.5;
-  bool ams=${detailed ? "dutchBrick" : "false"};
-  float width=cycle?(ams?.0417:.058):clinker?(ams?.0417:.075):(ams?.055:.11);
+  float width=cycle?.058:clinker?.075:.11;
   vec3 block=cycle?bond(u,width,2.):clinker?herring(vec2(u.x+u.y,u.y-u.x)*.7071,width):bond(u,width,1.25);
   if(code>9.5){
-    width=code<10.5?(ams?.125:.15):code<12.5?.40:.25;
+    width=code<10.5?.15:code<12.5?.40:.25;
     vec2 grid=u/width,edge=abs(fract(grid)-.5);
     bool kerb=code>10.5&&code<12.5;
     block=vec3(floor(grid.x),kerb?0.:floor(grid.y),(.5-(kerb?edge.x:max(edge.x,edge.y)))*width);
   }
   float visible=sharp(width*.81,px);
   float firing=textureLod(streetTile,(floor(block.xy*2.)+.5)/256.,0.).r-.5;
-  float d=block.z+(ams?.0012:.002)*(grit.g-.5)+(ams?.001:.0015)*aggregate;
+  float d=block.z+.002*(grit.g-.5)+.0015*aggregate;
   // Preserve the joint at a shallow viewing angle, before the whole pattern fades.
-  float gap=ams?clamp(.055*width,.0016,.0045):clamp(.068*width,.004,.007);
-  float seam=joint(d,gap,px),lip=joint(d,gap+(ams?.002:.003),px)-seam;
-  vec3 variation=(clinker||cycle)?(ams?vec3(.24,.30,.34):vec3(.34,.44,.49)):(ams?vec3(.14):vec3(.16));
-  vec3 stone=paint*((ams?.92:.9)+visible*variation*firing+(ams?.36:.44)*close*mottling);
-  return stone*(1.-visible*((ams?.34:.56)*seam-(ams?.07:.09)*lip));
+  float gap=clamp(.068*width,.004,.007);
+  float seam=joint(d,gap,px),lip=joint(d,gap+.003,px)-seam;
+  vec3 variation=(clinker||cycle)?vec3(.34,.44,.49):vec3(.16);
+  vec3 stone=paint*(.9+visible*variation*firing+.44*close*mottling);
+  return stone*(1.-visible*(.56*seam-.09*lip));
 }`;
