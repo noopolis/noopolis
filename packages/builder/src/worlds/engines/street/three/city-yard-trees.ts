@@ -10,8 +10,48 @@ import { TREE_CELL, treeInstance } from "./city-tree-field.ts";
 import { treeModel } from "./city-tree-models.ts";
 
 const STAGES: readonly LeafStage[] = ["bare", "sparse", "full"];
-const BROADLEAF_FALLBACK = ["linden", "maple", "elm", "oak"] as const;
+const BROADLEAF_FALLBACK = ["elm", "maple", "linden", "plane"] as const;
+const YARD_TREE_REPLACE_RADIUS = 2.2;
+const YARD_GRID_CELL = 4;
 const between = (r: () => number, lo: number, hi: number): number => lo + (hi - lo) * r();
+
+/** Map tree indices replaced by baked yard trees (inside a private yard or directly under a new yard crown). */
+export function yardSkipMapTrees(map: CityMap): ReadonlySet<number> | undefined {
+  const yards = map.yards;
+  if (!yards || !yards.trees.length || !map.trees.length) return undefined;
+  const grid = new Map<string, number[]>();
+  for (let i = 0; i < yards.trees.length; i++) {
+    const [x, z] = yards.trees[i]!.at;
+    const key = Math.floor(x / YARD_GRID_CELL) + "," + Math.floor(z / YARD_GRID_CELL);
+    const list = grid.get(key);
+    if (list) list.push(i);
+    else grid.set(key, [i]);
+  }
+  const r2 = YARD_TREE_REPLACE_RADIUS * YARD_TREE_REPLACE_RADIUS;
+  const skip = new Set<number>();
+  for (let i = 0; i < map.trees.length; i++) {
+    const [x, z] = map.trees[i]!;
+    if (yards.inPrivateYard(x, z)) {
+      skip.add(i);
+      continue;
+    }
+    const gx = Math.floor(x / YARD_GRID_CELL), gz = Math.floor(z / YARD_GRID_CELL);
+    let hit = false;
+    for (let dx = -1; dx <= 1 && !hit; dx++) {
+      for (let dz = -1; dz <= 1 && !hit; dz++) {
+        const list = grid.get((gx + dx) + "," + (gz + dz));
+        if (!list) continue;
+        for (const yi of list) {
+          const [yx, yz] = yards.trees[yi]!.at;
+          const ox = x - yx, oz = z - yz;
+          if (ox * ox + oz * oz <= r2) { hit = true; break; }
+        }
+      }
+    }
+    if (hit) skip.add(i);
+  }
+  return skip.size ? skip : undefined;
+}
 
 function plantYardTrees(map: CityMap): PlantedTree[] {
   const yards = map.yards;
@@ -44,11 +84,11 @@ function plantYardTrees(map: CityMap): PlantedTree[] {
       trunk: form.trunk * between(r, 0.8, 1.12),
       turn: [Math.cos(turn), Math.sin(turn)],
       lean: [Math.cos(towards) * tilt, Math.sin(towards) * tilt],
-      // Natural muted leaf-green tones matched to Amsterdam 2025 summer aerial crowns (no neon lumps).
-      tint: [between(r, 1, 1.14), between(r, 0.94, 1.06), between(r, 1.08, 1.22)],
+      // Match Amsterdam street trees' natural leaf colour (sunlit ~rgb(95,135,55), shade ~rgb(45,70,30)) with small per-tree variation.
+      tint: [between(r, 0.8, 0.96), between(r, 0.78, 0.92), between(r, 0.76, 0.9)],
       phase: Math.round(between(r, -8, 8)),
       tone: Math.floor(r() * form.leaves.summer.length),
-      density: between(r, 0.94, 1.18),
+      density: between(r, 0.84, 1.12),
       south,
     };
   });

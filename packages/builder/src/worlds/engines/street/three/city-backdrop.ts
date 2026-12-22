@@ -37,7 +37,7 @@ import { backdropGhosts, ghostLines } from "./city-backdrop-ghosts.ts";
 import { BackdropIndex, GROUND_TILE, HOUSE_TILE } from "./city-backdrop-index.ts";
 import { bakeLight } from "./city-backdrop-light.ts";
 import { cityTreeField } from "./city-tree-field.ts";
-import { cityYardTreeField } from "./city-yard-trees.ts";
+import { cityYardTreeField, yardSkipMapTrees } from "./city-yard-trees.ts";
 import { joinedTrees } from "./city-paged-trees.ts";
 import { drawYardStructuresInSteps } from "./city-yards-draw.ts";
 import { pompeiiGardenSkipMapTrees, pompeiiGardenTreeField } from "./pompeii-garden-trees.ts";
@@ -184,7 +184,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       const sources = [street, garden].filter((s): s is NonNullable<typeof s> => s !== null);
       return (trees = joinedTrees(sources));
     }
-    const street = cityTreeField(map);
+    const street = cityTreeField(map, yardSkipMapTrees(map));
     const yard = cityYardTreeField(map);
     const sources = [street, yard].filter((s): s is NonNullable<typeof s> => s !== null);
     return (trees = sources.length > 1 ? joinedTrees(sources) : sources[0] ?? null);
