@@ -60,6 +60,16 @@ _HALL_ROOMS = (
 )
 
 
+# Light that the pale upper gallery floors throw back at the ceiling, as (west, east, north, south).
+_GALLERY_BOUNCE = ((-20.0, -13.5, -38.0, 62.0), (13.5, 20.0, -38.0, 62.0))
+
+
+def _gallery_bounce(col: bpy.types.Collection, density: float, scale: float) -> None:
+    for west, east, north, south in _GALLERY_BOUNCE:
+        area_light(col, f"LmBounce_{west}", (0.5 * (west + east), -0.5 * (north + south), 4.8), east - west, south - north,
+                   density * (east - west) * (south - north) * scale, (1.0, 0.96, 0.90), rot_x=math.pi)
+
+
 def _hall_room_lamps(col: bpy.types.Collection, scale: float, night: bool) -> None:
     for name, west, east, north, south, z, day, late, warm in _HALL_ROOMS:
         density = late if night else day
@@ -72,12 +82,14 @@ def _hall_room_lamps(col: bpy.types.Collection, scale: float, night: bool) -> No
 def _add_hall_sky_portals(col: bpy.types.Collection, scale: float) -> None:
     """Fill light by day: the sky itself lights the two glass roofed halls, lamps light the rooms below them."""
     _hall_room_lamps(col, scale, night=False)
+    _gallery_bounce(col, 1.4, scale)
     area_light(col, "SkyUp_Main", (0.0, -14.0, 1.40), 24.0, 76.0, 2200.0 * scale, (0.94, 0.96, 0.99), rot_x=math.pi)
 
 
 def _add_hall_bake_lamps(col: bpy.types.Collection, scale: float = 1.0) -> None:
     """The warm hall, gallery and basement lamps at 22:00."""
     _hall_room_lamps(col, scale, night=True)
+    _gallery_bounce(col, 1.6, scale)
     area_light(col, "LmUp_Main", (0.0, -14.0, 1.40), 24.0, 76.0, 3000.0 * scale, (1.0, 0.93, 0.84), rot_x=math.pi)
     area_light(col, "LmUp_North", (0.0, 64.0, 5.2), 30.0, 32.0, 2600.0 * scale, (1.0, 0.93, 0.84), rot_x=math.pi)
 

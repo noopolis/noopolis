@@ -149,9 +149,17 @@ def _sign(b: MeshBucket, s: float, t: float, clock: bool) -> None:
         b.quad("sign_tief", [c + y - x - up, c + y + x - up, c + y + x + up, c + y - x + up], (0.0, 0.0, 1.0, 1.0))
 
 
-def _ends(b: MeshBucket) -> None:
+def _ends(b: MeshBucket, phone: bool) -> None:
     for s in (WEST, EAST):
-        b.box("concrete_column", to_blender(s, 0.0, 0.5 * CEIL_Z), (0.6, HALF * 2.0, CEIL_Z + 0.6))
+        b.box("concrete_smooth", to_blender(s, 0.0, 0.5 * CEIL_Z), (0.6, HALF * 2.0, CEIL_Z + 0.6))
+        b.box("steel_dark", to_blender(s, 0.0, 0.62), (0.68, HALF * 2.0, 0.12))  # Cable duct along the wall
+        face, turn = s + math.copysign(0.33, -s), math.copysign(1.0, s)
+        for k in range(0, 15, 2 if phone else 1):  # Station name and advertising beside the outer tracks
+            t, name = -63.0 + 9.0 * k, k % 2 == 0
+            wide, high, z = (1.5, 0.37, 2.95) if name else (0.9, 1.35, 2.75)
+            b.box("db_blue" if name else "steel_dark", to_blender(s + math.copysign(0.31, -s), t, z), (0.02, 2.0 * wide + 0.12, 2.0 * high + 0.12))
+            ends = [(t - turn * wide, z - high), (t + turn * wide, z - high), (t + turn * wide, z + high), (t - turn * wide, z + high)]
+            b.quad("sign_tief" if name else f"poster_{k % 3 + 1}", [to_blender(face, *p) for p in ends], (0.0, 0.0, 1.0, 1.0))
     # Four tunnel mouths: single tracks at the sides, a pair of tracks on either side of each wall
     gaps = ((LOW_TRACKS[0], LOW_TRACKS[0]), (LOW_TRACKS[1], LOW_TRACKS[2]), (LOW_TRACKS[3], LOW_TRACKS[4]), (LOW_TRACKS[5], LOW_TRACKS[6]), (LOW_TRACKS[7], LOW_TRACKS[7]))
     for end in (-1.0, 1.0):
@@ -184,7 +192,7 @@ def build_tiefbahnhof(col: bpy.types.Collection, mats: dict[str, bpy.types.Mater
     _walls(b, phone)
     for index in range(len(LOW_PLATFORMS)):
         _platform(b, index, phone)
-    _ends(b)
+    _ends(b, phone)
     build_upper_floor(b, phone, (WEST, EAST, HALF, CEIL_Z))
     objs = b.finalize("Tief", uv_tile_m=2.4)
 

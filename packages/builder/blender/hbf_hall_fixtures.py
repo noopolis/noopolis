@@ -46,7 +46,7 @@ def escalator_run(b: MeshBucket, p_bot: Vector, p_top: Vector, width: float = 1.
     nx, ny = -d.y / horiz, d.x / horiz
 
     # Solid sloped stainless-clad structural truss body under steps
-    b.box("concrete_column", mid - Vector((0, 0, 0.52)), (length + 0.4, width + 0.06, 0.72), yaw=yaw, pitch=pitch, bevel=0.03)
+    b.box("escalator_panel", mid - Vector((0, 0, 0.52)), (length + 0.4, width + 0.06, 0.72), yaw=yaw, pitch=pitch, bevel=0.03)
     # Continuous solid overlapping metallic step risers (zero gaps, never a striped ladder!)
     n_steps = max(10, min(28, int(round(horiz / (0.68 if phone else 0.40)))))
     step_run = horiz / n_steps
@@ -71,9 +71,9 @@ def escalator_run(b: MeshBucket, p_bot: Vector, p_top: Vector, width: float = 1.
     # Solid brushed-stainless inner/outer side skirts, clear glass balustrades, and continuous black rubber handrails
     for side in (-1.0, 1.0):
         off_s = Vector((nx * side * (width * 0.46), ny * side * (width * 0.46), 0.0))
-        b.box("concrete_column", mid + off_s + Vector((0, 0, 0.14)), (length + 0.24, 0.12, 0.36), yaw=yaw, pitch=pitch)
-        b.box("concrete_column", p_bot - u_dir * 0.22 + off_s + Vector((0, 0, 0.18)), (0.52, 0.12, 0.36), yaw=yaw)
-        b.box("concrete_column", p_top + u_dir * 0.18 + off_s + Vector((0, 0, 0.18)), (0.44, 0.12, 0.36), yaw=yaw)
+        b.box("escalator_panel", mid + off_s + Vector((0, 0, 0.14)), (length + 0.24, 0.12, 0.36), yaw=yaw, pitch=pitch)
+        b.box("escalator_panel", p_bot - u_dir * 0.22 + off_s + Vector((0, 0, 0.18)), (0.52, 0.12, 0.36), yaw=yaw)
+        b.box("escalator_panel", p_top + u_dir * 0.18 + off_s + Vector((0, 0, 0.18)), (0.44, 0.12, 0.36), yaw=yaw)
         b.quad("glass_clear", [
             p_bot + off_s + Vector((0, 0, 0.32)), p_top + off_s + Vector((0, 0, 0.32)),
             p_top + off_s + Vector((0, 0, 0.94)), p_bot + off_s + Vector((0, 0, 0.94)),

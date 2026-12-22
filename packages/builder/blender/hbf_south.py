@@ -93,7 +93,7 @@ def _leg(b: MeshBucket, side: float, phone: bool) -> None:
     b.prism("granite_hall", ring, 0.0, 0.28)
     b.prism("glass_curtain", inset, 0.28, TOP_Z)
     for z in FLOORS:
-        b.prism("concrete_smooth", inset, z - 0.2, z + 0.2)
+        b.prism("concrete_smooth", [(s + (0.08 * side if s == inset[0][0] else -0.08 * side), t - 0.08 if t > LEG_NORTH else t + 0.08) for s, t in inset], z - 0.2, z + 0.2)
         if not phone:
             b.prism("warm_shelf", [(s + (0.6 * side if s == inset[0][0] else -0.6 * side), t - 0.6 if t > LEG_NORTH else t) for s, t in inset], z - 0.36, z - 0.26)
 

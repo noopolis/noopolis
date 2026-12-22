@@ -74,6 +74,8 @@ def _blue_signs(b: MeshBucket) -> None:
     b.tube("hall_steel", to_blender(-10.06, -52.8, -4.2), to_blender(-10.06, -52.8, -3.3), 0.04, 6)
     for k in range(3):
         b.box("db_blue", to_blender(9.4 + 1.8 * k, -46.9, UG_Z + 0.62), (1.72, 0.06, 1.0))
+        for t, west, east in ((-46.86, 8.6, 10.2), (-46.94, 10.2, 8.6)):  # The way out, printed on both faces
+            panel(b, "sign_dir", (west + 1.8 * k, t), (east + 1.8 * k, t), UG_Z + 0.66, UG_Z + 0.9, (0.0, 0.05, 1.0, 0.95))
 
 
 def _well_signs(b: MeshBucket) -> None:

@@ -15,7 +15,7 @@ GLASS_W, GLASS_E = TOWER_FACE[-1.0], TOWER_FACE[1.0]
 # Canopy rim, measured in two views: from the far west horn to the east horn, t = base + slope * s
 RIM_LINE = (-102.43, 0.303)
 RIM = ((-14.1, 19.85), (-10.0, 22.1), (-4.9, 23.65), (0.5, 24.1), (5.5, 24.5), (13.5, 23.75), (19.4, 22.1))
-BRIDGE_T, BRIDGE_Z = -82.6, 19.6
+BRIDGE_T, BRIDGE_Z = -74.0, 16.87
 HALL_MID = 0.5 * (HALL_WEST + HALL_EAST)
 
 # Office legs: inner and outer face, mapped north end (t at the inner face, slope), south end, column rows

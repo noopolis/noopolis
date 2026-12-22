@@ -288,6 +288,7 @@ def create_material_library(tex_dir: str = DEFAULT_TEX_DIR, max_tex: int = 512) 
     # 3. Smooth architectural concrete, painted light-grey columns, and light-grey concrete slab-track bed
     m["concrete_smooth"] = build_pbr_from_maps("HbfConcreteSmooth", *make_concrete_maps(gen_dir, "ConcS", (0.58, 0.58, 0.57), 256), 0.0, 0.54, 0.14)
     m["concrete_column"] = make_flat_material("HbfConcreteColumn", (0.060, 0.067, 0.073), 0.36, 0.08)
+    m["escalator_panel"] = make_flat_material("HbfEscalatorPanel", (0.30, 0.31, 0.32), 0.40, 0.10)
     m["well_concrete"] = make_flat_material("HbfWellConcrete", (0.105, 0.100, 0.094), 0.70, 0.0)
     m["slab_track"] = build_pbr_from_maps("HbfSlabTrack", *make_concrete_maps(gen_dir, "SlabT", (0.48, 0.48, 0.47), 256), 0.0, 0.72, 0.16)
     m["slab_track_low"] = make_flat_material("HbfSlabTrackLow", (0.050, 0.047, 0.044), 0.80, 0.0)
