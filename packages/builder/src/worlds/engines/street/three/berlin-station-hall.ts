@@ -2,12 +2,14 @@ import { rgb, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-s
 import { beam, block } from "./city-detail-parts.ts";
 import { BAY, BAYS, WEST, columns, metres, stationPoint as at, stationYaw } from "./berlin-friedrichstrasse.ts";
 
-const IRON = rgb("#2c3234"), STEEL = rgb("#4c5456"), EDGE = rgb("#707775");
-const LINING = rgb("#beb7a4"), SOFFIT = rgb("#959082"), STONE = rgb("#807c73");
-const COPPER = rgb("#787364"), WHITE = rgb("#f4f2ea"), BLUE = rgb("#0f2b54");
-const INK = rgb("#14181c"), RED = rgb("#c92a2a");
-const DIAL: Rgb = [0.98, 0.97, -3.93]; // Bright opal-white DB Bahnhofsuhr dial.
-const LAMP: Rgb = [1, 0.94, -1.79];
+// Blue-grey Stadtbahn steel arches, cream-painted wood roof boarding, warm cream clock dial.
+const IRON = rgb("#283745"), STEEL = rgb("#44586a"), EDGE = rgb("#647686");
+const LINING = rgb("#cfc7b0"), SOFFIT = rgb("#b8b09b"), BOARD_SEAM = rgb("#938b78"), STONE = rgb("#807c73");
+const COPPER = rgb("#6e767b"), WHITE = rgb("#f4f2ea"), BLUE = rgb("#17325c");
+const INK = rgb("#162c52"), TICK_BLACK = rgb("#181c20"), RED = rgb("#de3c1a");
+const WARN_YELLOW = rgb("#d8b22c"), WARN_BLACK = rgb("#1a1d20"), SPIKE = rgb("#969ea4");
+const DIAL: Rgb = [0.97, 0.94, -3.82]; // Cream-white DB Bahnhofsuhr dial.
+const LAMP: Rgb = [0.96, 0.97, -1.85];
 
 // Fractions of the half-span from the eaves to the ridge. A steep curved
 // haunch carries the shallower, straight roof lights above the island.
@@ -48,8 +50,15 @@ function roof(sink: BackdropSink, u: number, v: number, centre: number, next: nu
   const point = (i: number, t: number, dy = 0): Point3 => atFrac(profile[i]![0], t, dy);
   const bars = regional ? 5 : 9;
   for (let i = 1; i < profile.length; i++) {
-    if (i <= 4) sink.quad(point(i - 1, 0), point(i, 0), point(i, 1), point(i - 1, 1), i === 1 ? SOFFIT : LINING);
-    else for (let j = 1; j < bars; j++) {
+    if (i <= 4) {
+      sink.quad(point(i - 1, 0), point(i, 0), point(i, 1), point(i - 1, 1), i === 1 ? SOFFIT : LINING);
+      // Cream-painted wooden roof plank seam lines running lengthwise between blue-grey arches.
+      if (!regional && i >= 2) {
+        const fMid = (profile[i - 1]![0] + profile[i]![0]) / 2;
+        sink.quad(atFrac(fMid, 0, -0.015), atFrac(fMid + 0.012, 0, -0.015),
+          atFrac(fMid + 0.012, 1, -0.015), atFrac(fMid, 1, -0.015), BOARD_SEAM);
+      }
+    } else for (let j = 1; j < bars; j++) {
       const t = j / bars;
       sink.quad(point(i - 1, t), point(i, t), point(i, t + 0.01), point(i - 1, t + 0.01), STEEL);
     }
@@ -59,17 +68,27 @@ function roof(sink: BackdropSink, u: number, v: number, centre: number, next: nu
   for (const f of regional ? [0.6] : [0.53, 0.66, 0.89]) {
     sink.quad(atFrac(f, 0), atFrac(f, 1), atFrac(f, 1, -0.09), atFrac(f, 0, -0.09), IRON);
   }
-  // Lightweight longitudinal purlin and strip luminaire below the haunch.
+  // Longitudinal purlin, long slender twin tube lamps, and high-voltage yellow warning triangles at roof edge.
   sink.quad(point(3, 0, -0.46), point(3, 1, -0.46), point(3, 1, -0.58), point(3, 0, -0.58), STEEL);
   if (!regional) {
     sink.quad(point(3, 0, -0.68), point(3, 1, -0.68), point(3, 1, -0.74), point(3, 0, -0.74), COPPER);
-    for (const t of [0.34, 0.66]) {
-      sink.quad(point(3, t - 0.004, -0.55), point(3, t + 0.004, -0.55),
-        point(3, t + 0.004, -0.94), point(3, t - 0.004, -0.94), STEEL);
+    for (const t of [0.22, 0.78]) {
+      sink.quad(point(3, t - 0.003, -0.55), point(3, t + 0.003, -0.55),
+        point(3, t + 0.003, -0.96), point(3, t - 0.003, -0.96), STEEL);
     }
-    sink.quad(point(3, 0.3, -0.9), point(3, 0.7, -0.9), point(3, 0.7, -1.0), point(3, 0.3, -1.0), STEEL);
-    sink.quad(atFrac(0.305, 0.31, -1.02), atFrac(0.305, 0.69, -1.02),
-      atFrac(0.335, 0.69, -1.02), atFrac(0.335, 0.31, -1.02), LAMP);
+    // Long thin fluorescent tube lamp fixture hanging horizontally along the haunch.
+    sink.quad(point(3, 0.16, -0.92), point(3, 0.84, -0.92), point(3, 0.84, -0.97), point(3, 0.16, -0.97), STEEL);
+    sink.quad(atFrac(0.312, 0.17, -0.985), atFrac(0.312, 0.83, -0.985),
+      atFrac(0.328, 0.83, -0.985), atFrac(0.328, 0.17, -0.985), LAMP);
+    // Yellow high-voltage warning triangle hanging at the roof eave edge.
+    const wu = u + BAY * 0.5, wv = v + (centre - v) * 0.06, wh = 6.92;
+    for (const side of [-1, 1] as const) {
+      const du = side * 0.006;
+      sink.triangle(at(wu + du, wv - 0.18, wh - 0.24), at(wu + du, wv + 0.18, wh - 0.24), at(wu + du, wv, wh + 0.08), WARN_BLACK);
+      sink.triangle(at(wu + du * 1.4, wv - 0.145, wh - 0.215), at(wu + du * 1.4, wv + 0.145, wh - 0.215), at(wu + du * 1.4, wv, wh + 0.035), WARN_YELLOW);
+      sink.quad(at(wu + du * 1.8, wv - 0.025, wh - 0.16), at(wu + du * 1.8, wv + 0.025, wh - 0.16),
+        at(wu + du * 1.8, wv + 0.015, wh - 0.05), at(wu + du * 1.8, wv - 0.015, wh - 0.05), WARN_BLACK);
+    }
   }
 }
 
@@ -183,49 +202,64 @@ function drawNumeralSix(sink: BackdropSink, atFace: (a: number, b: number) => Po
   }
 }
 
-// Suspended double-sided 3D DB Bahnhofsuhr (17:45), platform 6 and departure board.
+// Suspended double-sided 3D DB Bahnhofsuhr (cream dial, black bar ticks, dark blue hands,
+// orange-red second hand with open ring, thin dark case and bird spikes above), plus platform 6 sign.
 function clock(sink: BackdropSink, u: number, v: number): void {
   const p = (a: number, b: number, depth = 0) => at(u + depth, v + a, 5.5 + b);
-  const halfDepth = 0.11;
-  // Twin vertical hanger rods meet the tops of the clock and sign, never crossing their faces.
-  beam(sink, p(-0.5, 0.41), p(-0.5, 6.72), metres(0.042), IRON);
-  beam(sink, p(0.48, 0.41), p(0.48, 6.72), metres(0.042), IRON);
-  beam(sink, p(-0.5, -0.49), p(-0.5, -0.41), metres(0.048), IRON);
-  beam(sink, p(0.48, -0.49), p(0.48, -0.41), metres(0.048), IRON);
-  beam(sink, p(-1.02, -0.45), p(1.02, -0.45), metres(0.06), IRON);
-  // 3D cylindrical clock drum housing (0.22 m deep) with backlit opal faces on both sides.
+  const halfDepth = 0.085;
+  // Twin round-profile vertical hanger poles meet the tops of the clock and sign, never crossing their faces.
+  beam(sink, p(-0.5, 0.41), p(-0.5, 6.72), metres(0.044), STEEL);
+  beam(sink, p(0.48, 0.41), p(0.48, 6.72), metres(0.044), STEEL);
+  beam(sink, p(-0.5, -0.49), p(-0.5, -0.41), metres(0.046), IRON);
+  beam(sink, p(0.48, -0.49), p(0.48, -0.41), metres(0.046), IRON);
+  beam(sink, p(-1.02, -0.45), p(1.02, -0.45), metres(0.056), IRON);
+  // Thin 3D cylindrical clock drum housing (0.17 m deep) with cream-white backlit faces on both sides.
   const rim = (i: number, r: number, depth: number) =>
     p(-0.5 - r * Math.sin(i * Math.PI / 30), r * Math.cos(i * Math.PI / 30), depth);
   for (let i = 0; i < 60; i += 2.5) {
-    sink.quad(rim(i, 0.42, -halfDepth), rim(i, 0.42, halfDepth),
-      rim(i + 2.5, 0.42, halfDepth), rim(i + 2.5, 0.42, -halfDepth), IRON);
+    sink.quad(rim(i, 0.415, -halfDepth), rim(i, 0.415, halfDepth),
+      rim(i + 2.5, 0.415, halfDepth), rim(i + 2.5, 0.415, -halfDepth), IRON);
     for (const side of [-1, 1] as const) {
       const d = side * halfDepth;
-      sink.triangle(p(-0.5, 0, d), rim(i, 0.375, d), rim(i + 2.5, 0.375, d), DIAL);
-      sink.quad(rim(i, 0.375, d), rim(i, 0.42, d), rim(i + 2.5, 0.42, d), rim(i + 2.5, 0.375, d), IRON);
+      sink.triangle(p(-0.5, 0, d), rim(i, 0.382, d), rim(i + 2.5, 0.382, d), DIAL);
+      sink.quad(rim(i, 0.382, d), rim(i, 0.415, d), rim(i + 2.5, 0.415, d), rim(i + 2.5, 0.382, d), IRON);
     }
+  }
+  // Fine stainless bird spikes bristling along the top arc of the clock case.
+  for (const deg of [-34, -22, -10, 0, 10, 22, 34]) {
+    const a = (deg * Math.PI) / 180;
+    const sv = -0.5 + Math.sin(a) * 0.41, sh = Math.cos(a) * 0.41;
+    sink.quad(p(sv - 0.004, sh, -0.005), p(sv + 0.004, sh, -0.005),
+      p(sv + Math.sin(a) * 0.11 + 0.002, sh + Math.cos(a) * 0.11, 0.005),
+      p(sv + Math.sin(a) * 0.11 - 0.002, sh + Math.cos(a) * 0.11, 0.005), SPIKE);
   }
   // 3D DB-blue platform 6 box; live departure boards hang directly below the crossbeam.
   const [sx, sy, sz] = p(0.48, -0.42, 0);
   block(sink, sx, sy, sz, metres(0.16), metres(0.84), metres(0.84), BLUE, stationYaw);
   for (const side of [-1, 1] as const) {
     const face = side * (halfDepth + 0.008);
-    // DIN 41091 hour bars: bolder at 12, 3, 6 and 9.
-    for (let i = 0; i < 60; i += 5) {
-      const major = i % 15 === 0;
-      dialBar(sink, p, face, side, i, major ? 0.255 : 0.28, 0.355, major ? 0.022 : 0.013, INK);
+    // DIN 41091 black bar marks without numbers: fine minute ticks + bold hour bars.
+    for (let i = 0; i < 60; i++) {
+      const hour = i % 5 === 0, major = i % 15 === 0;
+      if (hour) {
+        dialBar(sink, p, face, side, i, major ? 0.255 : 0.285, 0.362, major ? 0.019 : 0.012, TICK_BLACK);
+      } else if (i % 2 === 0) {
+        dialBar(sink, p, face, side, i, 0.332, 0.362, 0.0045, TICK_BLACK);
+      }
     }
-    // 17:45 hands (hour at 28.75, minute at 45) with counterweights + red second hand & disc.
-    dialBar(sink, p, face + side * 0.004, side, 28.75, -0.08, 0.225, 0.025, INK);
-    dialBar(sink, p, face + side * 0.008, side, 45, -0.09, 0.335, 0.018, INK);
-    dialBar(sink, p, face + side * 0.012, side, 10, -0.095, 0.255, 0.008, RED);
-    const sAng = 10 * Math.PI / 30, sv = -0.5 - side * 0.255 * Math.sin(sAng), sh = 0.255 * Math.cos(sAng);
+    // Dark navy-blue hour & minute hands + slender orange-red second hand with open ring at tip.
+    dialBar(sink, p, face + side * 0.004, side, 28.75, -0.06, 0.23, 0.023, INK);
+    dialBar(sink, p, face + side * 0.008, side, 45, -0.07, 0.34, 0.016, INK);
+    dialBar(sink, p, face + side * 0.012, side, 10, -0.08, 0.235, 0.006, RED);
+    const sAng = 10 * Math.PI / 30, sv = -0.5 - side * 0.27 * Math.sin(sAng), sh = 0.27 * Math.cos(sAng);
+    // Open orange-red ring (hollow circle) at the tip of the second hand + small hub.
     for (let k = 0; k < 8; k++) {
-      const a0 = k * Math.PI / 4, a1 = (k + 1) * Math.PI / 4, r = 0.038, hub = 0.022;
-      sink.triangle(
-        p(sv, sh, face + side * 0.014),
-        p(sv + r * Math.cos(a0), sh + r * Math.sin(a0), face + side * 0.014),
-        p(sv + r * Math.cos(a1), sh + r * Math.sin(a1), face + side * 0.014),
+      const a0 = k * Math.PI / 4, a1 = (k + 1) * Math.PI / 4, rOut = 0.042, rIn = 0.024, hub = 0.018;
+      sink.quad(
+        p(sv + rIn * Math.cos(a0), sh + rIn * Math.sin(a0), face + side * 0.014),
+        p(sv + rOut * Math.cos(a0), sh + rOut * Math.sin(a0), face + side * 0.014),
+        p(sv + rOut * Math.cos(a1), sh + rOut * Math.sin(a1), face + side * 0.014),
+        p(sv + rIn * Math.cos(a1), sh + rIn * Math.sin(a1), face + side * 0.014),
         RED,
       );
       sink.triangle(

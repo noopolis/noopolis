@@ -41,12 +41,12 @@ export interface PlatformDepartureSpec {
   readonly stopIds: readonly string[];
   /** Optional service id filter; omit to include every service calling at stopIds. */
   readonly services?: readonly string[] | undefined;
-  /** Optional custom line and destination formatter for a city's transit naming. */
+  /** Optional custom line, destination and intermediate-stops formatter for a city's transit naming. */
   readonly formatService?: (
     serviceId: string,
     targetStopId: string,
     stops: readonly ServiceStopSchedule[],
-  ) => { readonly line: string; readonly destination: string };
+  ) => { readonly line: string; readonly destination: string; readonly viaLines?: readonly [string, string] | undefined };
 }
 
 export interface StationDeparture {
@@ -55,6 +55,7 @@ export interface StationDeparture {
   readonly stopId: string;
   readonly line: string;
   readonly destination: string;
+  readonly viaLines?: readonly [string, string] | undefined;
   readonly remainingTicks: number;
   readonly remainingSeconds: number;
   readonly minutes: number;
@@ -72,7 +73,7 @@ function defaultDestination(
   serviceId: string,
   targetStopId: string,
   stops: readonly ServiceStopSchedule[],
-): { readonly line: string; readonly destination: string } {
+): { readonly line: string; readonly destination: string; readonly viaLines?: readonly [string, string] | undefined } {
   const idx = stops.findIndex((s) => s.id === targetStopId);
   const reverse = targetStopId.endsWith("-r");
   let terminus = stops[stops.length - 1]?.id ?? "";
@@ -244,6 +245,7 @@ export function computePlatformDepartures(
         stopId,
         line: labels.line,
         destination: labels.destination,
+        ...(labels.viaLines ? { viaLines: labels.viaLines } : {}),
         remainingTicks,
         remainingSeconds,
         minutes,

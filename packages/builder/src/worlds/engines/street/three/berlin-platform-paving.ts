@@ -9,27 +9,27 @@ import { rgb, type BackdropSink, type GroundSink, type Rgb } from "./city-backdr
 import { Layer } from "./city-ground-layers.ts";
 import { EAST, metres, stationPoint, stationYaw, WEST } from "./berlin-friedrichstrasse.ts";
 
-// Real Friedrichstraße platform paving: uneven grey/beige 50 cm concrete slabs
-// with thin joints, stains, worn commuter paths, white edge line and ribbed guide.
-const STONE = rgb("#62666b"), LIP = rgb("#7f8285"), NOSING = rgb("#939698");
-const SAFETY_LINE = rgb("#e6e8e5"), GUIDE = rgb("#787c80"), BORDER = rgb("#484c50");
+// Real Friedrichstraße platform paving: warm beige-grey concrete slabs
+// with thin joints, dark grey worn commuter stripes, stains, white edge line and ribbed guide.
+const STONE = rgb("#706c64"), LIP = rgb("#88847b"), NOSING = rgb("#9c988f");
+const SAFETY_LINE = rgb("#e6e8e3"), GUIDE = rgb("#7c7a74"), BORDER = rgb("#46494d");
 const FRAME = rgb("#707376"), HATCH_RIM = rgb("#888c90"), HATCH_SEAM = rgb("#4b4f54");
 
 function stoneTone(u: number, v: number): Rgb {
-  // Multi-scale organic grime and weathered warm/cool stains plus worn commuter paths.
-  const wave = 0.036 * Math.sin(u * 0.17 + v * 0.29)
+  // Multi-scale organic grime and weathered warm beige / dark-grey commuter stripes.
+  const wave = 0.038 * Math.sin(u * 0.17 + v * 0.29)
     + 0.028 * Math.cos(u * 0.41 - v * 0.53)
     + 0.020 * Math.sin(u * 0.83 + v * 0.91);
-  const dA = (v - 2.9) / 1.65, dB = (v - 8.9) / 1.65;
+  const dA = (v - 2.9) / 1.55, dB = (v - 8.9) / 1.55;
   const laneA = Math.exp(-(dA * dA));
   const laneB = Math.exp(-(dB * dB));
-  const wear = -0.105 * Math.max(laneA, laneB);
-  const warm = 0.012 * Math.cos(u * 0.14 + v * 0.27) + 0.008 * Math.sin(u * 0.37 - v * 0.19);
+  const wear = -0.145 * Math.max(laneA, laneB);
+  const warm = 0.018 * Math.cos(u * 0.14 + v * 0.27) + 0.010 * Math.sin(u * 0.37 - v * 0.19);
   const shade = 1 + wave + wear;
   return [
     Math.min(1, Math.max(0, STONE[0] * (shade + warm))),
-    Math.min(1, Math.max(0, STONE[1] * (shade + warm * 0.35))),
-    Math.min(1, Math.max(0, STONE[2] * (shade - warm * 0.7))),
+    Math.min(1, Math.max(0, STONE[1] * (shade + warm * 0.45))),
+    Math.min(1, Math.max(0, STONE[2] * (shade - warm * 0.6))),
   ];
 }
 

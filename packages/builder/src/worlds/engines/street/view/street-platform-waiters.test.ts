@@ -30,7 +30,7 @@ describe("Living station platform waiting crowd", () => {
     );
     assert.ok(waiters.length >= 20 && waiters.length <= 60, `expected 20..60 waiters, got ${waiters.length}`);
     const activities = new Set(waiters.map((w) => w.activity));
-    assert.ok(activities.has("sitting"), "expected bench sitters");
+    assert.ok(waiters.some((w) => w.posture === "seated" && w.activity === "checking"), "expected seated bench sitters checking phones");
     assert.ok(activities.has("talking") && activities.has("listening"), "expected small conversation groups");
     assert.ok(activities.has("checking"), "expected phone/timetable checkers");
     assert.ok(activities.has("browsing"), "expected board watchers");

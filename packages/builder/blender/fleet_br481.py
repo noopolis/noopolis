@@ -5,16 +5,17 @@ from fleet_mesh import Model, black, glass, rim, rubber, steel
 from br481_cab import bogies, cab
 
 SEAL = "#15191b"
-DRIP = "#913135"
-BAND = "#781d28"
+DRIP = "#732026"
+BAND = "#4a1217"
 
 
 class Enamel(Model):
     """Use only the brushed strip in atlas cell 1. Keep the speckled area out of the paint."""
     def __init__(self, spec, near, leaf=False):
         super().__init__(near)
-        self.yellow = spec["livery"]["body"]
-        self.red = spec["livery"]["foot"]
+        # Authentic aged Berlin S-Bahn ochre yellow and dark wine red (dull satin finish, never bright toy paint).
+        self.yellow = "#b59145"
+        self.red = "#62181f"
         self.offset = spec["floor"] if leaf else 0
         self.displays = []
 
@@ -52,12 +53,12 @@ class Enamel(Model):
         if self.near:
             for i, (label, points, fields, triangles) in enumerate(parts):
                 if label in (self.yellow+"|0", self.red+"|0", DRIP+"|0", BAND+"|0", "#5f181f|0"):
-                    # Baked, car-local wear and grime: dustier and rougher below the sill with soft along-car variation.
+                    # Baked, car-local wear and grime: dustier and duller satin sheen below the sill with along-car variation.
                     def finish(x, y, z):
                         level = y+self.offset
                         clean = min(1, max(0, (level-.55)/1.35))
                         drift = .055*sin(1.15*x) + .028*sin(2.9*x + 1.1)
-                        return (max(.02, min(.22, .11+drift)), .10+.76*clean, .64-.20*clean, .09)
+                        return (max(.02, min(.22, .11+drift)), .10+.74*clean, .80-.14*clean, .04)
                     parts[i] = (label[:-1]+"1", points, [finish(*p) for p in points], triangles)
                 elif label in ("glass|0", "cabglass|0"):
                     # Uniform atlas region (no horizontal step bands) and smooth sky reflection.
@@ -114,7 +115,7 @@ def door(spec, near):
         return leaf
     # The leaf's origin follows the moving foot. The fixed sill stays on the car.
     leaf.box(leaf.red,(0,joint/2,0),(w-.028,joint,.034))
-    window(leaf,0,.017,1,(joint,h,w-.028),(.575,h-.083),w-.119,.087)
+    window(leaf,0,.017,1,(joint,h,w-.028),(.575,h-.083),w-.119,.098)
     leaf.side(SEAL,0,joint,.024,w-.023,.033)
     for sign in (-1,1):
         leaf.box(rubber,(sign*(w/2-.009),h/2,0),(.018,h,.05))
@@ -215,11 +216,18 @@ def coach(spec, driving, near):
     if driving:
         cab(body,spec,end,half)
     for x in ([start] if driving else [start,end]):
-        body.box(rubber,(x,1.954,0),(.1,2.97,width-.035))
+        # Deep black ribbed rubber gangway bellows between coupled cars.
+        body.box("#191d20",(x,1.954,0),(.145,2.97,width-.012))
         if near:
-            for i in (-1,0,1):
+            for i in (-2,-1,0,1,2):
                 for hand in (-1,1):
-                    body.side(black,x+.045*i,1.93,hand*(width/2+.009),.024,2.86)
+                    body.side(black if i % 2 else "#292e33",x+.028*i,1.93,hand*(width/2+.014),.018,2.88)
+            # Small crisp white car number & technical bogie marking on the lower wine-red sill near car end.
+            nx = x + (.42 if x < 0 else -.42)
+            for hand in (-1,1):
+                zside = hand * (width/2 + .007)
+                body.side("#dcd8ce", nx, 1.04, zside, .24, .036)
+                body.side("#dcd8ce", nx + (.34 if x < 0 else -.34), .96, zside, .09, .028)
     body.box("#66625e",(middle,floor-.052,0),(length,.104,width-.056))
     body.box("#676969",(middle,height-.087,0),(length,.174,width-.364))
     for hand in (-1,1):

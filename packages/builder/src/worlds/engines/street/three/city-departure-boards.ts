@@ -27,8 +27,12 @@ export interface DepartureBoardMount {
   readonly depthMetres: number;
   readonly doubleSided?: boolean | undefined;
   readonly maxEntries?: number | undefined;
-  /** Suspended from overhead rods (platforms) or twin ground posts (street subway entrances). */
-  readonly mountStyle?: "suspended" | "totem" | undefined;
+  /** Suspended from overhead rods/poles (platforms) or twin ground posts (street subway entrances). */
+  readonly mountStyle?: "suspended" | "totem" | "poles" | undefined;
+  /** Berlin DB single-train 3.6:1 LCD layout vs standard two-row list layout. */
+  readonly layout?: "list" | "db-lcd" | undefined;
+  /** Mounts a compact platform CCTV camera on top of the screen case. */
+  readonly hasCamera?: boolean | undefined;
   readonly theme: DepartureBoardTheme;
 }
 
@@ -90,13 +94,36 @@ const LINE_SHORT_CODE: Readonly<Record<string, string>> = {
   "line-subte-a": "A",
 };
 
-function formatCityService(serviceId: string, stopId: string): { readonly line: string; readonly destination: string } {
+const BERLIN_VIA_STOPS: Readonly<Record<string, readonly [west: readonly [string, string], east: readonly [string, string]]>> = {
+  "line-s3": [
+    ["Berlin Hbf - Tiergarten - Zoologischer Garten -", "Charlottenburg - Westkreuz - Messe Sud"],
+    ["Hackescher Markt - Alexanderplatz - Jannowitzbrucke -", "Ostbahnhof - Ostkreuz - Karlshorst - Kopenick"],
+  ],
+  "line-s5": [
+    ["Berlin Hbf - Bellevue - Tiergarten -", "Zoologischer Garten - Savignyplatz - Charlottenburg"],
+    ["Hackescher Markt - Alexanderplatz - Jannowitzbrucke -", "Ostbahnhof - Lichtenberg - Mahlsdorf - Hoppegarten"],
+  ],
+  "line-s7": [
+    ["Berlin Hbf - Zoologischer Garten - Charlottenburg -", "Westkreuz - Grunewald - Wannsee - Babelsberg"],
+    ["Hackescher Markt - Alexanderplatz - Jannowitzbrucke -", "Ostbahnhof - Lichtenberg - Springpfuhl - Marzahn"],
+  ],
+  "line-s9": [
+    ["Berlin Hbf - Bellevue - Tiergarten -", "Zoologischer Garten - Charlottenburg - Olympiastadion"],
+    ["Hackescher Markt - Alexanderplatz - Jannowitzbrucke -", "Ostbahnhof - Treptower Park - Schoneweide - Adlershof"],
+  ],
+};
+
+function formatCityService(
+  serviceId: string,
+  stopId: string,
+): { readonly line: string; readonly destination: string; readonly viaLines?: readonly [string, string] | undefined } {
   const reverse = stopId.endsWith("-r");
   const line = LINE_SHORT_CODE[serviceId]
     ?? serviceId.replace(/^line-/, "").replace(/^rer-/, "RER ").replace(/^metro-/, "M").toUpperCase();
   const termini = CITY_TERMINI[serviceId];
   const destination = termini ? termini[reverse ? 1 : 0] : (reverse ? "Outbound" : "Central");
-  return { line, destination };
+  const via = BERLIN_VIA_STOPS[serviceId]?.[reverse ? 1 : 0];
+  return via ? { line, destination, viaLines: via } : { line, destination };
 }
 
 function railTangentAt(map: CityMap, at: Point2): number {
@@ -137,14 +164,16 @@ export function berlinFriedrichstrasseBoards(map?: CityMap): DepartureBoardMount
           services: sBahnServices,
           formatService: formatCityService,
         },
-        at: stationPoint(u, centre + 0.62, 4.46),
+        at: stationPoint(u, centre + 1.12, 4.46),
         heading,
-        widthMetres: 1.18,
-        heightMetres: 0.46,
-        depthMetres: 0.18,
+        widthMetres: 1.98,
+        heightMetres: 0.55,
+        depthMetres: 0.19,
         doubleSided: true,
-        maxEntries: 2,
-        mountStyle: "suspended",
+        maxEntries: 1,
+        mountStyle: "poles",
+        layout: "db-lcd",
+        hasCamera: true,
         theme: BERLIN_SBAHN_BOARD_THEME,
       },
       {
@@ -156,14 +185,16 @@ export function berlinFriedrichstrasseBoards(map?: CityMap): DepartureBoardMount
           services: sBahnServices,
           formatService: formatCityService,
         },
-        at: stationPoint(u, centre - 0.62, 4.46),
+        at: stationPoint(u, centre - 1.12, 4.46),
         heading,
-        widthMetres: 1.18,
-        heightMetres: 0.46,
-        depthMetres: 0.18,
+        widthMetres: 1.98,
+        heightMetres: 0.55,
+        depthMetres: 0.19,
         doubleSided: true,
-        maxEntries: 2,
-        mountStyle: "suspended",
+        maxEntries: 1,
+        mountStyle: "poles",
+        layout: "db-lcd",
+        hasCamera: true,
         theme: BERLIN_SBAHN_BOARD_THEME,
       },
     );
@@ -252,7 +283,7 @@ function surfaceRailBoards(
         depthMetres: 0.18,
         doubleSided: true,
         maxEntries: 2,
-        mountStyle: "suspended",
+        mountStyle: cityId === "paris" ? "totem" : "suspended",
         theme,
       });
     }
@@ -298,7 +329,10 @@ function undergroundEntranceBoards(
   const unit = 1 / CITY_UNIT;
   return clusters.slice(0, maxTotems).map((c) => {
     const heading = railTangentAt(map, c.at);
-    return {
+      const offsetM = 2.4;
+      const sx = c.at[0] + Math.cos(heading) * offsetM * unit;
+      const sz = c.at[1] + Math.sin(heading) * offsetM * unit;
+      return {
       id: c.id,
       spec: {
         stationId: `${cityId}-${c.id}`,
@@ -307,7 +341,7 @@ function undergroundEntranceBoards(
         services: c.services,
         formatService: formatCityService,
       },
-      at: [c.at[0], GROUND_Y + 2.24 * unit, c.at[1]],
+      at: [sx, GROUND_Y + 2.48 * unit, sz],
       heading,
       widthMetres: 1.32,
       heightMetres: 0.44,

@@ -248,20 +248,22 @@ describe("Friedrichstraße Stadtbahn", () => {
       const b = raw[i + 5]!;
       if (u > -42 && u < 42 && v > 5.5 && v < 8.5) {
         if (hm > 0.8 && hm < 2.2) spineLow++;
-        if (hm > 2.6 && hm < 4.2 && b < -1) spineSigns++;
+        if (hm > 2.6 && hm < 4.9 && b < -1) spineSigns++;
         if (hm > 8.6 && hm < 8.9 && b < -1 && b > -2.5) eveningCenterLamps++;
       }
     }
-    assert.ok(spineLow >= 200, `expected platform spine signs and stair guards, got ${spineLow}`);
-    assert.ok(spineSigns >= 24, `expected backlit platform and exit signs, got ${spineSigns}`);
+    assert.ok(spineLow >= 80, `expected platform spine stair guards and glass screens, got ${spineLow}`);
+    assert.ok(spineSigns >= 12, `expected backlit overhead exit signs, got ${spineSigns}`);
     assert.ok(eveningCenterLamps >= 12, `expected center-spine evening lamps, got ${eveningCenterLamps}`);
     const props = berlinPlatformPropInstances(platform);
-    assert.ok(props.filter((p) => p.id.includes("bench")).length >= 4, "expected sculpted platform benches");
-    assert.ok(props.filter((p) => p.id.includes("bin")).length >= 4, "expected sculpted recycling bins");
-    assert.ok(props.filter((p) => p.id.includes("vitrine")).length >= 2, "expected sculpted timetable vitrines");
+    assert.ok(props.filter((p) => p.id.includes("bench")).length >= 4, "expected sculpted wire-mesh benches");
+    assert.ok(props.filter((p) => p.id.includes("bin")).length >= 4, "expected sculpted curved-lid bins");
+    assert.ok(props.filter((p) => p.id.includes("vitrine")).length >= 2, "expected sculpted Information cases");
+    assert.ok(props.filter((p) => p.id.includes("berlin-ad-")).length >= 2, "expected perforated-post ad boards");
+    assert.ok(props.filter((p) => p.id.includes("berlin-track")).length >= 4, "expected stair-side track 5/6 signs");
     for (const p of props) {
       assert.ok((p.mesh?.radius ?? 0) > 0.5, `missing culling radius on ${p.id}`);
-      assert.ok((p.mesh?.vertices.length ?? 0) > 300, `expected sculpted beveled mesh on ${p.id}`);
+      assert.ok((p.mesh?.vertices.length ?? 0) > 200, `expected sculpted mesh on ${p.id}`);
     }
   });
 

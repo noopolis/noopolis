@@ -47,12 +47,24 @@ function stationHeading(du: number, dv: number): number {
   return Math.atan2(s * du + c * dv, c * du - s * dv);
 }
 
+// Deterministic adult Berlin commuter IDs whose look traits give muted real-world
+// clothing (charcoal, navy, olive, warm beige, off-white, denim) with no caps.
+const MUTED_COMMUTER_SEEDS = [
+  1, 4, 19, 22, 24, 25, 29, 33, 35, 41, 42, 49, 58, 59, 60, 61, 62, 69, 71, 75,
+  76, 90, 95, 96, 100, 103, 104, 115, 120, 127, 134, 135, 138, 146, 147, 149, 155, 158, 159, 160,
+  163, 167, 169, 170, 173, 175, 176, 177, 186, 189, 190, 197, 198, 202, 206, 208, 213, 216, 218, 221,
+] as const;
+
 function buildFriedrichstrasseSpots(): WaitSpot[] {
   const spots: WaitSpot[] = [];
   let idx = 0;
-  const push = (s: Omit<WaitSpot, "id">) => spots.push({ ...s, id: `hub-friedrichstrasse.waiter.${idx++}` });
+  const push = (s: Omit<WaitSpot, "id">) => {
+    const seed = MUTED_COMMUTER_SEEDS[idx % MUTED_COMMUTER_SEEDS.length] ?? idx;
+    spots.push({ ...s, id: `hub-friedrichstrasse.commuter.${seed}` });
+    idx++;
+  };
 
-  // 1. Bench sitters seated cleanly on the real slatted platform benches facing Track 6 (-v).
+  // 1. Bench sitters seated cleanly on the steel wire-mesh platform benches facing Track 6 (-v) with phones.
   const northHeading = stationHeading(0, -1);
   for (const [bu, bv] of PLATFORM_BENCH_SPOTS) {
     for (const du of [-0.55, 0.55]) {
@@ -62,7 +74,7 @@ function buildFriedrichstrasseSpots(): WaitSpot[] {
 
   // 2. Small conversation groups (2-3 commuters facing one another across the platform).
   const groups: readonly (readonly [number, number, number])[] = [
-    [-35.5, 4.1, 3], [-12.8, 4.4, 2], [-7.2, 8.9, 3], [-4.8, 4.6, 2], [29.8, 4.2, 3], [41.5, 8.8, 2],
+    [-35.5, 4.1, 3], [-12.8, 4.4, 2], [-7.2, 8.9, 3], [-4.8, 4.6, 2], [22.2, 4.2, 3], [41.5, 8.8, 2],
   ];
   groups.forEach(([cu, cv, count], gi) => {
     const r = count === 2 ? 0.58 : 0.72;
@@ -174,7 +186,7 @@ export function stationPlatformWaiters(
     const seed = liveNoise(spot.id, "waiter");
     if (spot.kind === "bench") {
       posture = "seated";
-      activity = "sitting";
+      activity = "checking";
     } else if (spot.kind === "group") {
       const turnPhase = Math.floor(clockSec / 10 + (spot.groupIndex ?? 0));
       const speaker = turnPhase % 3 === (spot.memberIndex ?? 0) % 3;
