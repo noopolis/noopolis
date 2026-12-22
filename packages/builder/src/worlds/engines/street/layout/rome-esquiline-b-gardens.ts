@@ -21,8 +21,8 @@ export const DOMUS_GRAZIOSA_TOP = m(11.5);
 const CASTRA_PORCH_V = -18.3;
 
 type Box = readonly [u0: number, u1: number, v0: number, v1: number];
-/** A tiled range with rows of openings on every outer wall. */
-function range(s: CitySolids, f: LandmarkFrame, y0: number, box: Box, eaveM: number, p: RomePaints, o: { wall?: RomePaints["brick"]; rows?: readonly (readonly [sill: number, wide: number, high: number])[]; pitchM?: number; rise?: number; doorM?: number } = {}): void {
+/** A tiled range with rows of openings on every outer wall: `lit` when it is one hall with one light. */
+function range(s: CitySolids, f: LandmarkFrame, y0: number, box: Box, eaveM: number, p: RomePaints, o: { wall?: RomePaints["brick"]; rows?: readonly (readonly [sill: number, wide: number, high: number])[]; pitchM?: number; rise?: number; doorM?: number; lit?: boolean } = {}): void {
   const ring = rectAt(f, ...box), wall = o.wall ?? p.brick;
   prism(s, ring, y0, y0 + m(eaveM), wall, p.roof);
   if (o.rise) ridgeRoof(s, ring, y0 + m(eaveM), m(o.rise), p.roof, wall);
@@ -32,7 +32,7 @@ function range(s: CitySolids, f: LandmarkFrame, y0: number, box: Box, eaveM: num
     for (const [k, [sill, wide, high]] of (o.rows ?? [[1.6, 1.2, 2]] as const).entries()) for (let i = 0; i < n; i++) {
       const at = ((i + 0.5) * e.length) / n;
       if (k === 0 && o.doorM && Math.abs(at - e.length / 2) < m(o.doorM)) continue;
-      opening(s, e, { at, y: y0 + m(sill), width: m(wide), height: m(high), head: "round", glass: illuminated(p.dark, (i + k) % 4 === 1), frame: p.trav, arcSteps: 4 });
+      opening(s, e, { at, y: y0 + m(sill), width: m(wide), height: m(high), head: "round", glass: illuminated(p.dark, o.lit ?? (i + k) % 4 === 1), frame: p.trav, arcSteps: 4 });
     }
   }
 }
@@ -109,17 +109,17 @@ export function drawHortiLamiani(s: CitySolids, map: CityMap, b: MapBuilding): n
   for (const u of [-24, -17, -10, -3, 4, 11, 18]) { block(u, bv, 0.7, 0.2, 0.2, 0.5, p.gilt); block(u, bv, 1.2, 0.08, 0.08, 0.8, p.water); }
   for (const e of [-1, 1]) standingStatue(s, { at: f.at(m(e > 0 ? 21.4 : -28.4), m(bv)), y: y0 + m(0.12), yaw: f.yaw + (e > 0 ? Math.PI : 0), heightM: 2.2, pose: "athlete", attribute: "trident", body: p.marble, pedestalH: 1, pedestalStone: p.trav });
   // The marble hall: a gabled front of four columns, and beside it the lower heated rooms.
-  range(s, f, y0, [23, 41, -V + 3.3, -V + 16.3], 8.6, p, { wall: p.stucco, rows: [[4.6, 1.8, 2.8]], pitchM: 5.6, rise: 2.8 });
+  range(s, f, y0, [23, 41, -V + 3.3, -V + 16.3], 8.6, p, { wall: p.stucco, lit: true, rows: [[4.6, 1.8, 2.8]], pitchM: 5.6, rise: 2.8 });
   ancientColumnRow(s, f.at(m(24), m(-V + 17.7)), f.at(m(40), m(-V + 17.7)), 6, y0 + m(0.12), m(6), m(0.36), "corinthian", p.pink, p.gilt, f.yaw);
   block(32, -V + 17.4, 6.12, 18.4, 2.2, 0.8, p.marble);
   block(32, -V + 16.35, 0.12, 3, 0.2, 5, p.gilt);
-  range(s, f, y0, [6, 23, -V, -V + 9], 5.4, p, { rows: [[1.8, 1.3, 2.2]] });
+  range(s, f, y0, [6, 23, -V, -V + 9], 5.4, p, { lit: true, rows: [[1.8, 1.3, 2.2]] });
   // The round room and the rooms round it at the south end.
   const [cx, cz] = f.at(m(-36), m(-V + 9));
   lathe(s, cx, cz, [[m(7), y0], [m(7), y0 + m(7.4)], [m(7.4), y0 + m(7.4)], [m(7.4), y0 + m(8)], [m(6.4), y0 + m(8)], [m(5.4), y0 + m(10)], [m(3), y0 + m(11.5)], [0, y0 + m(12)]], 24, p.stucco, f.yaw);
   for (let i = 0; i < 8; i++) { const a = f.yaw + ((i + 0.5) * Math.PI) / 4; s.box(cx + Math.cos(a) * m(7), y0 + m(4), cz + Math.sin(a) * m(7), m(0.24), m(2.4), m(1.4), illuminated(p.dark, true), a); }
-  range(s, f, y0, [-U + 0.4, -43.4, -V, -V + 16], 5.2, p, { rows: [[1.8, 1.3, 2.2]] });
-  range(s, f, y0, [-28.6, -16, -V, -V + 8], 5.2, p, { rows: [[1.8, 1.3, 2.2]] });
+  range(s, f, y0, [-U + 0.4, -43.4, -V, -V + 16], 5.2, p, { lit: true, rows: [[1.8, 1.3, 2.2]] });
+  range(s, f, y0, [-28.6, -16, -V, -V + 8], 5.2, p, { lit: true, rows: [[1.8, 1.3, 2.2]] });
   // Flower beds with box hedges and statues of the Muses between the buildings and the water.
   for (const u of [-22, -10, 2, 14]) {
     block(u, -V + 12.2, 0.12, 9.4, 4.4, 0.5, p.hedge); block(u, -V + 12.2, 0.3, 8.4, 3.4, 0.5, u % 4 ? "#a8483a" : "#c9a13c");

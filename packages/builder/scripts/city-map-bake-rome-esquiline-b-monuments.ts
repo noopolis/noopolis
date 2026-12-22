@@ -39,7 +39,7 @@ export function buildEsquilineBMonuments(proj: CityProjection): RawBuilding[] {
     ...sites,
     ...AURELIAN_WALL_EAST_LINES.flatMap((line) => strip(pts(line), 3.5, 7.5, "Aurelian Wall Esquiline", "reconstructed", { pieceM: 400, trimM: 2.2, gaps })),
     ...SERVIAN_WALL_ESQUILINE_LINES.flatMap((line) => strip(pts(line), 3.6, 7, "Servian Wall Esquiline", "reconstructed", { pieceM: 90, trimM: 1.2 })),
-    ...strip(pts(AQUA_IULIA_LINE), 3.2, 12, "Aqua Iulia", "excavated", { pieceM: 90, trimM: 2 }),
-    ...strip(pts(ARCUS_CAELEMONTANI_LINE), 6, 15, "Arcus Caelemontani", "excavated", { pieceM: 90, trimM: 2 }),
+    ...strip(pts(AQUA_IULIA_LINE), 3.2, 12, "Aqua Iulia", "excavated", { pieceM: 105, trimM: 2 }),
+    ...strip(pts(ARCUS_CAELEMONTANI_LINE), 6, 15, "Arcus Caelemontani", "excavated", { pieceM: 105, trimM: 2 }),
   ];
 }

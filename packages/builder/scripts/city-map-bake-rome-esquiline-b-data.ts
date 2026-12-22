@@ -88,7 +88,7 @@ export const SERVIAN_WALL_ESQUILINE_LINES: readonly (readonly LatLon[])[] = [
 ];
 
 /** Arcus Caelemontani: the last reach of the Neronian branch, from the Caelian's arcade to the Aqua Claudia (Tav. 31, 32). */
-export const ARCUS_CAELEMONTANI_LINE: readonly LatLon[] = [[41.88978, 12.51255], [41.89027, 12.51335], [41.89091, 12.5143], [41.890925, 12.51478]];
+export const ARCUS_CAELEMONTANI_LINE: readonly LatLon[] = [[41.88971, 12.51242], [41.89027, 12.51335], [41.89091, 12.5143], [41.890925, 12.51478]];
 
 /** The arches of the Aqua Iulia from the wall by Porta Tiburtina to the Nymphaeum of Alexander (Tav. 24; OSM way 97834048). */
 export const AQUA_IULIA_LINE: readonly LatLon[] = [

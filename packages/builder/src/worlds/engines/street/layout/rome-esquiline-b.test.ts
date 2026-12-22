@@ -13,6 +13,7 @@ import { cityMap } from "./city-map-data.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { cityMapScene } from "./city-map-scene.ts";
 import { cityById } from "./city-registry.ts";
+import { wayHalfWidth } from "./city-map-way-width.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import { romePaints } from "./rome-esquiline-b-kit.ts";
 import type { Point2 } from "./street-path-types.ts";
@@ -129,6 +130,25 @@ test("no Part B building stands inside another building, and none on a street", 
   assert.deepEqual([...new Set(hits)], []);
 });
 
+test("no aqueduct pier of Part B stands in a street", () => {
+  const map = cityMap("rome"), hits: string[] = [];
+  for (const b of map.buildings) {
+    if (b.index < BASE_BUILDINGS_ESQUILINE_A || !/^(Aqua Iulia|Arcus Caelemontani)$/.test(b.name ?? "")) continue;
+    const mesh = citySolids();
+    mapLandmark(map, b)!.draw(mesh, map, b);
+    for (const { points } of mesh.faces) for (const [x = 0, y = 0, z = 0] of points) {
+      if (y > map.groundOffset(x, z) + 1.2) continue;
+      for (const way of map.ways) way.points.forEach((p, i) => {
+        const q = way.points[i + 1];
+        if (!q) return;
+        const dx = q[0] - p[0], dz = q[1] - p[1], t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz || 1)));
+        if (Math.hypot(p[0] + t * dx - x, p[1] + t * dz - z) < wayHalfWidth(way)) hits.push(`${b.name} ${x.toFixed(1)}, ${z.toFixed(1)} on ${way.name ?? way.kind}`);
+      });
+    }
+  }
+  assert.deepEqual([...new Set(hits)], []);
+});
+
 test("every Part B place opens on a furnished interior", () => {
   const scene = cityMapScene(romeSociety(), false, false);
   const labels: Readonly<Record<string, readonly RegExp[]>> = {
@@ -151,7 +171,7 @@ test("a hall has one light: after dusk no window or door of it stays dark beside
   const map = cityMap("rome"), dark = romePaints().dark, [r, g, b0] = [1, 3, 5].map((i) => parseInt(dark.slice(i, i + 2), 16) / 255) as [number, number, number];
   // A face's light only scales its colour, so glass is told by its hue.
   const isGlass = ([x, y, z]: readonly [number, number, number]): boolean => Math.abs(y - (x * g) / r) < 0.01 && Math.abs(z - (x * b0) / r) < 0.01 && x <= r * 1.3;
-  for (const name of ["Nymphaeum Hortorum Licinianorum", "Palatium Sessorianum", "Aula Sessoriana"]) {
+  for (const name of ["Nymphaeum Hortorum Licinianorum", "Palatium Sessorianum", "Aula Sessoriana", "Porticus Hortorum Lamianorum"]) {
     const b = byName(name), mesh = citySolids();
     mapLandmark(map, b)!.draw(mesh, map, b);
     const glass = mesh.faces.filter((face) => isGlass(face.paint.rgb));

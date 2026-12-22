@@ -58,6 +58,7 @@ export function buildEsquilineBWays(proj: CityProjection, a: { esquilineE: P; la
   const walkS = p(41.88976, 12.505096), marketS = p(41.8962, 12.50218), marketN = p(41.89784, 12.50347), walkN = p(41.894602, 12.505165), walkM = p(41.89267, 12.50439), merulanaM = p(41.89284, 12.50277);
   const auditoriumW = p(41.893935, 12.50044), saleW = p(41.8923, 12.500049), aufidiaW = p(41.889814, 12.515194);
   const praeW = p(41.891506, 12.515223), labW = p(41.891374, 12.515157), sessorium = p(41.88915, 12.51553);
+  // A street that passes under an aqueduct does so square to it, through the middle of one arch.
   return [
     // Clivus Suburanus from the Subura through Porta Esquilina (the Arch of Gallienus) to the Forum Esquilinum (Tav. 23).
     way("main", "Clivus Suburanus", 6.5, [a.esquilineE, clivusN, p(41.895778, 12.501358), forumW, fork], "insula"),
@@ -80,11 +81,11 @@ export function buildEsquilineBWays(proj: CityProjection, a: { esquilineE: P; la
     // The valley road under the gardens from the Colosseum valley to Spes Vetus (Tav. 31 "strada spaziosa").
     way("main", undefined, 8, [a.labicanaE, p(41.88948, 12.49925), valleyM, walkS, p(41.890134, 12.50646), valleyE, p(41.890909, 12.512704), spes], "domus"),
     // Lanes of the Horti Liciniani: past the Vicus Licinianus to the domed hall and back to the Via Labicana (Tav. 24).
-    way("street", undefined, 5.5, [bufaloS, bufaloN, p(41.8953, 12.5088), tiburN]),
+    way("street", undefined, 5.5, [bufaloS, bufaloN, p(41.8953, 12.5088), p(41.896157, 12.508058), p(41.89631, 12.50795), tiburN]),
     way("street", undefined, 5.5, [bufaloN, p(41.894387, 12.510074), p(41.894002, 12.510728), p(41.89345, 12.51122), p(41.89269, 12.510377)], "domus"),
     way("street", undefined, 5, [laneS, p(41.8923, 12.51299), p(41.89305, 12.51245), p(41.8937, 12.51215), p(41.8938, 12.51202)], "domus"),
     // The paved road inside the city wall through the Horti Liciniani, past the castellum of the aqueducts (Tav. 24).
-    way("street", undefined, 5, [p(41.89746, 12.51031), p(41.89671, 12.51057), p(41.89616, 12.51112), p(41.89503, 12.512), p(41.8946, 12.51265), p(41.89367, 12.51297), p(41.89305, 12.51245)]),
+    way("street", undefined, 5, [p(41.89746, 12.51031), p(41.897083, 12.510468), p(41.896922, 12.510553), p(41.89671, 12.51057), p(41.89616, 12.51112), p(41.89503, 12.512), p(41.8946, 12.51265), p(41.89367, 12.51297), p(41.89305, 12.51245)]),
     // The pillared walk through the Horti Lamiani (Tav. 24, 31) and a reconstructed way in from the Via Merulana.
     way("footway", undefined, 3.5, [walkN, p(41.8934, 12.50462), walkM, p(41.892128, 12.504616), p(41.89177, 12.50489), p(41.8908, 12.50489), walkS]),
     way("footway", undefined, 3, [p(41.892228, 12.502712), p(41.892128, 12.504616)]),
@@ -93,7 +94,7 @@ export function buildEsquilineBWays(proj: CityProjection, a: { esquilineE: P; la
     way("footway", undefined, 2.5, [saleW, p(41.892359, 12.499822)]),
     way("footway", undefined, 2.5, [aufidiaW, p(41.889961, 12.515488)]),
     // The paved road beside the cistern to the Sessorium and the Castrense (Tav. 32), and the lane south of the baths.
-    way("street", undefined, 6.5, [spes, p(41.890742, 12.514288), p(41.890387, 12.514677), aufidiaW, p(41.88963, 12.51536), sessorium, p(41.888608, 12.51543), p(41.88826, 12.5153)], "domus"),
-    way("street", undefined, 6, [valleyE, p(41.8894, 12.5127), p(41.88895, 12.5143), sessorium], "domus"),
+    way("street", undefined, 6.5, [spes, p(41.890947, 12.514139), p(41.890787, 12.514333), p(41.890387, 12.514677), aufidiaW, p(41.88963, 12.51536), sessorium, p(41.888608, 12.51543), p(41.88826, 12.5153)], "domus"),
+    way("street", undefined, 6, [valleyE, p(41.88958, 12.511936), p(41.889405, 12.512107), p(41.88937, 12.5127), p(41.88895, 12.5143), sessorium], "domus"),
   ];
 }
