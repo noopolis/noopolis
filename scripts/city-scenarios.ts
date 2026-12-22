@@ -67,8 +67,9 @@ const inputs: [directory: string, files: string[], tests: string[]][] = [
 export function affectedScenarios(paths: readonly string[]): string[] {
   const changed = new Set(paths);
   const selected = new Set(cityScenarios.filter(file => changed.has(file)));
+  const nonTests = paths.filter(file => !/\.test\.[jt]s$/.test(file));
   for (const [prefix, tests] of prefixes) {
-    if (paths.some(file => file.startsWith(prefix))) for (const test of tests) selected.add(test);
+    if (nonTests.some(file => file.startsWith(prefix))) for (const test of tests) selected.add(test);
   }
   for (const [dir, files, tests] of inputs) {
     if (files.some(file => changed.has(dir + file))) for (const test of tests) selected.add(test);
