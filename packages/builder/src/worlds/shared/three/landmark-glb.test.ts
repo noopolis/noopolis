@@ -49,6 +49,6 @@ describe("Authored landmark GLB catalog", () => {
     assert.equal(gi.uSunColor.value.length(), 0, "live sun patch disables below horizon");
     syncGiUniforms(gi, day, "tief");
     assert.equal(gi.uSkyGain.value, 0, "subterranean Tiefbahnhof takes zero sky light");
-    assert.ok(gi.uLampGain.value >= 1.0, "subterranean Tiefbahnhof runs overhead LED GI bounce");
+    assert.ok(gi.uLampGain.value > 0.4, "subterranean Tiefbahnhof runs overhead LED GI bounce");
   });
 });

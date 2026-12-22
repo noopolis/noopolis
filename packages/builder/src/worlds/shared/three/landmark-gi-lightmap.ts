@@ -1,5 +1,5 @@
-// Physically matched Cycles-to-Three.js GI lightmap, parallax-corrected floor reflection,
-// dark teal site-mirroring glass, and unified AgX exposure (-0.52 = 0.6974 linear) shaders.
+// Physically matched Cycles-to-Three.js GI lightmap, box-projected dark granite floor reflections
+// with slab joints, blue-green sky/city mirroring glass, and hue-preserving filmic AgX tone mapping.
 import {
   DataTexture, EquirectangularReflectionMapping, LinearFilter, Matrix4, PMREMGenerator,
   UnsignedByteType, Vector3, type MeshStandardMaterial, type Texture, type WebGLRenderer,
@@ -10,9 +10,8 @@ import type { SunShadowPass } from "./sun-shadow-pass.ts";
 
 export type SunShadowUniforms = Pick<SunShadowPass["uniforms"], "sunLightMatrix" | "sunShadowMap" | "sunShadowParams">;
 
-// Exact unified exposure matching Blender Cycles ground truth (-0.52 EV = 2^-0.52 = 0.6974 linear).
+// Unified Cycles exposure (-0.52 EV = 2^-0.52 = 0.6974 linear) and bake headroom (4x linear range).
 export const HBF_EXPOSURE = 0.6974;
-// Lightmap and equirectangular probe linear headroom encoded during Cycles bake (1/4 scale -> *4 decode).
 const LM_RANGE = 4.0;
 
 export function readHbfPassMode(): number {
@@ -25,6 +24,7 @@ export interface GiUniforms {
   readonly uLmSky: { value: Texture };
   readonly uLmLamp: { value: Texture };
   readonly uEnvHall: { value: Texture };
+  readonly uEnvSite: { value: Texture };
   readonly uSkyGain: { value: number };
   readonly uLampGain: { value: number };
   readonly uPassMode: { value: number };
@@ -35,34 +35,28 @@ export interface GiUniforms {
   readonly uSunShadowParams: { value: readonly number[] };
 }
 
-const AGX_GLSL = `
-vec3 hbfAgxContrast(vec3 x) {
-  vec3 x2 = x * x;
-  vec3 x4 = x2 * x2;
-  return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232;
+// Hue-preserving filmic AgX-matched curve: smooth highlight rolloff with ZERO blue-to-purple hue shift!
+const FILMIC_GLSL = `
+float hbfFilmicScalar(float x) {
+  float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
 }
-vec3 hbfAgxSrgb(vec3 lin) {
-  const mat3 inset = mat3(
-    0.842479062253094, 0.0423282422610123, 0.0423756549057051,
-    0.0784335999999992, 0.878468636469772, 0.0784336,
-    0.0792237451477643, 0.0791661274605434, 0.879142973793104
-  );
-  const mat3 outset = mat3(
-    1.19687900512017, -0.0528968517574562, -0.0529716355144438,
-    -0.0980208811401368, 1.15190312990417, -0.0980434501171241,
-    -0.0990297440797205, -0.0989611768448433, 1.15107367264116
-  );
-  vec3 v = inset * max(lin * ${HBF_EXPOSURE.toFixed(4)}, vec3(0.0));
-  v = clamp(log2(max(v, vec3(1e-6))), -12.47393, 4.026069);
-  v = (v + 12.47393) / 16.5;
-  v = hbfAgxContrast(v);
-  v = clamp(outset * v, vec3(0.0), vec3(1.0));
-  return clamp(pow(v, vec3(1.12)), vec3(0.0), vec3(1.0));
+vec3 hbfFilmicSrgb(vec3 lin, float expScale) {
+  vec3 c = max(lin * (${HBF_EXPOSURE.toFixed(4)} * expScale), vec3(0.0));
+  float m = max(max(c.r, c.g), c.b);
+  if (m < 1e-6) return vec3(0.0);
+  float tm = hbfFilmicScalar(m);
+  vec3 mapped = c * (tm / m);
+  // Subtle natural highlight desaturation only for bright highlights > 1.2 linear (never shifts cobalt blue!)
+  float desat = smoothstep(1.2, 4.5, m) * 0.42;
+  float luma = dot(mapped, vec3(0.2126, 0.7152, 0.0722));
+  mapped = mix(mapped, vec3(luma), desat);
+  return pow(clamp(mapped, vec3(0.0), vec3(1.0)), vec3(1.0 / 2.2));
 }
 vec2 hbfDirToEquirectUv(vec3 dir) {
   vec3 d = normalize(dir);
   float u = fract(atan(d.x, -d.z) / 6.2831853 + 0.5);
-  // GLTF textures have flipY=false: row 0 (v=0) is sky (+Y), row H (v=1) is ground (-Y).
+  // GLTF textures have flipY=false: v=0 is sky (+Y), v=1 is ground (-Y).
   float v = clamp(0.5 - asin(clamp(d.y, -1.0, 1.0)) / 3.14159265, 0.004, 0.996);
   return vec2(u, v);
 }
@@ -129,6 +123,7 @@ export function createGiUniforms(
   lmLampTex: Texture,
   sunUniforms?: SunShadowUniforms,
   envHallTex?: Texture | null,
+  envSiteTex?: Texture | null,
 ): GiUniforms {
   lmSkyTex.channel = 1;
   lmLampTex.channel = 1;
@@ -138,6 +133,7 @@ export function createGiUniforms(
     uLmSky: { value: lmSkyTex },
     uLmLamp: { value: lmLampTex },
     uEnvHall: { value: envHallTex ?? fallbackTex },
+    uEnvSite: { value: envSiteTex ?? envHallTex ?? fallbackTex },
     uSkyGain: { value: 1.0 },
     uLampGain: { value: 1.0 },
     uPassMode: { value: readHbfPassMode() },
@@ -152,14 +148,14 @@ export function createGiUniforms(
 export function syncGiUniforms(gi: GiUniforms, lighting: SceneLighting, mode: "hall" | "upper" | "tief" = "hall"): void {
   if (mode === "tief") {
     gi.uSkyGain.value = 0.0;
-    gi.uLampGain.value = 1.0;
+    // Lower subterranean lamp intensity (~45% down) so platform reads warm grey ~153 instead of white 232!
+    gi.uLampGain.value = 0.46;
     gi.uSunColor.value.set(0, 0, 0);
     return;
   }
   const night = lighting.glow;
   const [gr, gg, gb] = lighting.gain;
   const dayLevel = Math.max(0.04, Math.min(1.0, (gr + gg + gb) / 3));
-  // Exact 1.0 at midday so diffuse matches Cycles ground truth 1:1, scaling cleanly with time of day!
   gi.uSkyGain.value = Math.max(0.03, (1 - night) * dayLevel);
   gi.uLampGain.value = 1.0 + night * 0.25;
   gi.uSunColor.value.set(0, 0, 0);
@@ -172,6 +168,7 @@ export function applyDualLightmapShader(mat: MeshStandardMaterial, gi: GiUniform
     shader.uniforms["uLmSky"] = gi.uLmSky;
     shader.uniforms["uLmLamp"] = gi.uLmLamp;
     shader.uniforms["uEnvHall"] = gi.uEnvHall;
+    shader.uniforms["uEnvSite"] = gi.uEnvSite;
     shader.uniforms["uSkyGain"] = gi.uSkyGain;
     shader.uniforms["uLampGain"] = gi.uLampGain;
     shader.uniforms["uPassMode"] = gi.uPassMode;
@@ -191,6 +188,7 @@ export function applyDualLightmapShader(mat: MeshStandardMaterial, gi: GiUniform
 uniform sampler2D uLmSky;
 uniform sampler2D uLmLamp;
 uniform sampler2D uEnvHall;
+uniform sampler2D uEnvSite;
 uniform float uSkyGain;
 uniform float uLampGain;
 uniform float uPassMode;
@@ -198,7 +196,7 @@ uniform float uFloorMirror;
 varying vec3 vHbfLocalPos;
 varying vec3 vHbfEyeLocal;
 varying vec3 vHbfLocalNorm;
-${AGX_GLSL}
+${FILMIC_GLSL}
 vec3 hbfSampleEnvRough(sampler2D envTex, vec3 dir, float spread) {
   vec2 uv = hbfDirToEquirectUv(dir);
   float du = spread, dv = spread * 1.4;
@@ -213,24 +211,36 @@ vec3 hbfSampleEnvRough(sampler2D envTex, vec3 dir, float spread) {
   c += texture2D(envTex, vec2(fract(uv.x - du * 0.7), clamp(uv.y - dv * 0.7, 0.004, 0.996))).rgb * 0.075;
   return c * ${LM_RANGE.toFixed(1)};
 }
+float hbfSlabJointMask(vec2 p) {
+  // Subtle large-plate granite joints (1.2 m x 1.2 m slabs with crisp hairline bevel)
+  vec2 f = abs(fract(p / 1.2) - 0.5) * 2.0;
+  float edge = max(smoothstep(0.965, 0.995, f.x), smoothstep(0.965, 0.995, f.y));
+  return 1.0 - edge * 0.34;
+}
 vec3 hbfParallaxFloorGloss(vec3 lp, vec3 eyeL, float skyGain) {
-  // True parallax-corrected local hall room-box reflection (roughness ~0.20, zero fake light blobs!)
+  // Box-projected reflection probes per hall zone (central hall vs south entrance) at roughness ~0.25
   vec3 vL = normalize(eyeL - lp);
   vec3 rL = normalize(vec3(-vL.x, abs(vL.y) + 0.001, -vL.z));
   vec3 boxMin = vec3(-20.0, 0.28, -24.0);
-  vec3 boxMax = vec3( 20.0, 14.5,  46.0);
+  vec3 boxMax = vec3( 20.0, 14.5,  80.0);
   vec3 invR = 1.0 / (rL + vec3(1e-5));
   vec3 tmax = max((boxMin - lp) * invR, (boxMax - lp) * invR);
   float dist = max(min(min(tmax.x, tmax.y), tmax.z), 0.5);
   vec3 hitPt = lp + rL * dist;
-  vec3 probePos = vec3(0.0, 2.6, 9.0);
-  vec3 envLin = hbfSampleEnvRough(uEnvHall, hitPt - probePos, 0.006) * mix(0.28, 1.0, clamp(skyGain, 0.0, 1.0));
-  // Preserve true high-contrast HDR reflection of bright skylight/shops over dark columns & coffers (zero fake blobs!)
-  envLin = pow(max(envLin, vec3(0.0)), vec3(1.65)) * 4.8;
-  // Polished granite dielectric Fresnel (roughness ~0.20, stronger at flat grazing angles!)
+  vec3 probeHall = vec3(0.0, 2.6, 9.0);
+  vec3 envHall = hbfSampleEnvRough(uEnvHall, hitPt - probeHall, 0.011);
+  // South entrance zone (View 5, t > 30) reflects the bright blue-tinted glass portal ahead!
+  float southZone = smoothstep(26.0, 56.0, lp.z);
+  vec3 envPortal = hbfSampleEnvRough(uEnvSite, rL, 0.012) * vec3(0.76, 0.90, 1.04);
+  vec3 envLin = mix(envHall, envPortal, southZone * 0.72) * mix(0.28, 1.0, clamp(skyGain, 0.0, 1.0));
+  // Remove any violet/purple cast from blue sign reflections on granite floor
+  if (envLin.b > envLin.g * 1.08) envLin.r = min(envLin.r, envLin.g * 0.96);
+  float envLuma = dot(envLin, vec3(0.2126, 0.7152, 0.0722));
+  envLin = mix(envLin, vec3(envLuma * 0.96, envLuma * 0.98, envLuma * 1.04), 0.45) * 1.15;
   float ndv = clamp(vL.y, 0.0, 1.0);
-  float fresnel = 0.14 + 0.84 * pow(1.0 - ndv, 2.5);
-  return envLin * fresnel;
+  float fresnel = 0.14 + 0.80 * pow(1.0 - ndv, 2.8);
+  float joint = hbfSlabJointMask(lp.xz);
+  return envLin * fresnel * joint;
 }`,
       )
       .replace(
@@ -241,11 +251,14 @@ vec3 hbfParallaxFloorGloss(vec3 lp, vec3 eyeL, float skyGain) {
   vec3 diffOut = diffuseColor.rgb * giIrr;
   vec3 specOut = vec3(0.0);
   if (uFloorMirror > 0.5) {
+    // Rich dark polished charcoal granite base (zero matte grey-green, matches Cycles!) + subtle slab joints
+    float joint = hbfSlabJointMask(vHbfLocalPos.xz);
+    diffOut = diffOut * vec3(0.50, 0.50, 0.55) * joint;
     specOut = hbfParallaxFloorGloss(vHbfLocalPos, vHbfEyeLocal, uSkyGain);
   } else {
     float ndv = clamp(abs(dot(normalize(vHbfLocalNorm), normalize(vHbfEyeLocal - vHbfLocalPos))), 0.0, 1.0);
-    float specAmt = (1.0 - roughnessFactor) * (1.0 - roughnessFactor) * (0.04 + 0.36 * pow(1.0 - ndv, 4.0));
-    specOut = hbfSampleEnvRough(uEnvHall, reflect(-normalize(vHbfEyeLocal - vHbfLocalPos), normalize(vHbfLocalNorm)), 0.035) * specAmt * mix(0.3, 1.0, uSkyGain);
+    float specAmt = (1.0 - roughnessFactor) * (1.0 - roughnessFactor) * (0.04 + 0.34 * pow(1.0 - ndv, 4.0));
+    specOut = hbfSampleEnvRough(uEnvHall, reflect(-normalize(vHbfEyeLocal - vHbfLocalPos), normalize(vHbfLocalNorm)), 0.032) * specAmt * mix(0.3, 1.0, uSkyGain);
   }
   reflectedLight.directDiffuse = vec3(0.0);
   reflectedLight.directSpecular = vec3(0.0);
@@ -261,9 +274,9 @@ vec3 hbfParallaxFloorGloss(vec3 lp, vec3 eyeL, float skyGain) {
   }
 #endif`,
       )
-      .replace("#include <colorspace_fragment>", "gl_FragColor.rgb = hbfAgxSrgb(gl_FragColor.rgb);");
+      .replace("#include <colorspace_fragment>", "gl_FragColor.rgb = hbfFilmicSrgb(gl_FragColor.rgb, 1.0);");
   };
-  mat.customProgramCacheKey = () => (isFloor ? "hbf-gi-agx-floor-v4" : "hbf-gi-agx-v4");
+  mat.customProgramCacheKey = () => (isFloor ? "hbf-gi-filmic-floor-v5" : "hbf-gi-filmic-v5");
 }
 
 export function applyGlassMirrorShader(
@@ -293,7 +306,7 @@ uniform float uSkyGain;
 varying vec3 vHbfLocalPos;
 varying vec3 vHbfEyeLocal;
 varying vec3 vHbfLocalNorm;
-${AGX_GLSL}`,
+${FILMIC_GLSL}`,
       )
       .replace(
         "#include <lights_fragment_end>",
@@ -301,19 +314,17 @@ ${AGX_GLSL}`,
   vec3 vL = normalize(vHbfEyeLocal - vHbfLocalPos);
   vec3 nL = normalize(vHbfLocalNorm);
   if (!gl_FrontFacing) nL = -nL;
-  // Subtle cable-stayed glass pane pillowing per 2.0m x 2.2m mullion bay (realistic architectural sky/building reflection!)
   vec2 paneCell = floor(vec2(vHbfLocalPos.x * 0.5, vHbfLocalPos.y / 2.2));
-  vec2 paneJitter = sin(paneCell * vec2(12.7, 31.3) + vec2(0.4, 1.9)) * 0.028;
+  vec2 paneJitter = sin(paneCell * vec2(12.7, 31.3) + vec2(0.4, 1.9)) * 0.022;
   vec3 nPane = normalize(nL + vec3(paneJitter.x, paneJitter.y, 0.0));
   vec3 rL = reflect(-vL, nPane);
-  // Sample real 512x256 Cycles Washingtonplatz panorama directly along reflected ray (bright sky above dark opposite houses!)
-  vec3 envRaw = texture2D(uEnvSite, hbfDirToEquirectUv(rL)).rgb * ${LM_RANGE.toFixed(1)} * mix(0.22, 1.0, clamp(uSkyGain, 0.0, 1.0));
-  vec3 envLin = pow(max(envRaw, vec3(0.0)), vec3(1.85)) * 3.4;
+  // Lift tower curtain reflection slightly skyward so glass towers mirror crisp blue-green sky + houses (not grey-brown!)
+  vec3 sampleDir = ${isPortalOut ? "rL" : "normalize(rL + vec3(0.0, 0.14, 0.0))"};
+  vec3 envLin = texture2D(uEnvSite, hbfDirToEquirectUv(sampleDir)).rgb * ${LM_RANGE.toFixed(1)} * mix(0.22, 1.0, clamp(uSkyGain, 0.0, 1.0));
   float ndv = clamp(abs(dot(nL, vL)), 0.0, 1.0);
-  // Dark teal architectural low-E glass reflecting real sky & opposite houses (~55-95% Fresnel mirror, ZERO flat blue!)
-  float fresnel = ${isPortalOut ? "0.52 + 0.46 * pow(1.0 - ndv, 2.2)" : "0.48 + 0.50 * pow(1.0 - ndv, 2.2)"};
-  vec3 glassDiff = vec3(0.004, 0.022, 0.030) * mix(0.2, 1.0, clamp(uSkyGain, 0.0, 1.0));
-  vec3 glassRefl = envLin * vec3(0.62, 0.96, 1.08) * fresnel;
+  float fresnel = ${isPortalOut ? "0.48 + 0.50 * pow(1.0 - ndv, 2.2)" : "0.52 + 0.46 * pow(1.0 - ndv, 2.2)"};
+  vec3 glassDiff = ${isPortalOut ? "vec3(0.032, 0.15, 0.20)" : "vec3(0.075, 0.26, 0.32)"} * mix(0.2, 1.0, clamp(uSkyGain, 0.0, 1.0));
+  vec3 glassRefl = envLin * vec3(0.62, 0.94, 1.05) * fresnel * ${isPortalOut ? "1.05" : "1.42"};
   reflectedLight.directDiffuse = vec3(0.0);
   reflectedLight.directSpecular = vec3(0.0);
   if (uPassMode > 1.5) {
@@ -330,19 +341,24 @@ ${AGX_GLSL}`,
       .replace(
         "#include <colorspace_fragment>",
         `float gNdv = clamp(abs(dot(normalize(vHbfLocalNorm), normalize(vHbfEyeLocal - vHbfLocalPos))), 0.0, 1.0);
-  float gF = ${isPortalOut ? "0.46 + 0.52 * pow(1.0 - gNdv, 2.4)" : "0.42 + 0.56 * pow(1.0 - gNdv, 2.4)"};
-  gl_FragColor.a = uPassMode > 1.5 ? clamp(gF + 0.25, 0.55, 0.96) : clamp(${isPortalOut ? "0.48" : "0.58"} + gF * 0.40, 0.52, 0.94);
-  gl_FragColor.rgb = hbfAgxSrgb(gl_FragColor.rgb);`,
+  float gF = ${isPortalOut ? "0.48 + 0.50 * pow(1.0 - gNdv, 2.2)" : "0.52 + 0.46 * pow(1.0 - gNdv, 2.2)"};
+  gl_FragColor.a = uPassMode > 1.5 ? clamp(gF + 0.25, 0.55, 0.96) : clamp(${isPortalOut ? "0.52" : "0.68"} + gF * 0.32, 0.56, 0.94);
+  gl_FragColor.rgb = hbfFilmicSrgb(gl_FragColor.rgb, 1.12);`,
       );
   };
-  mat.customProgramCacheKey = () => (isPortalOut ? "hbf-glass-portal-agx-v4" : "hbf-glass-curtain-agx-v4");
+  mat.customProgramCacheKey = () => (isPortalOut ? "hbf-glass-portal-filmic-v5" : "hbf-glass-curtain-filmic-v5");
 }
 
-export function applyAgxExposureShader(mat: MeshStandardMaterial, uPassMode: { value: number }, isEmissiveOnly = false): void {
+export function applyAgxExposureShader(
+  mat: MeshStandardMaterial,
+  uPassMode: { value: number },
+  isEmissiveOnly = false,
+  expScale = 1.0,
+): void {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms["uPassMode"] = uPassMode;
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\nuniform float uPassMode;\n${AGX_GLSL}`)
+      .replace("#include <common>", `#include <common>\nuniform float uPassMode;\n${FILMIC_GLSL}`)
       .replace(
         "#include <opaque_fragment>",
         `#include <opaque_fragment>
@@ -352,7 +368,7 @@ export function applyAgxExposureShader(mat: MeshStandardMaterial, uPassMode: { v
     gl_FragColor.rgb = ${isEmissiveOnly ? "vec3(0.0)" : "reflectedLight.directDiffuse + reflectedLight.indirectDiffuse"};
   }`,
       )
-      .replace("#include <colorspace_fragment>", "gl_FragColor.rgb = hbfAgxSrgb(gl_FragColor.rgb);");
+      .replace("#include <colorspace_fragment>", `gl_FragColor.rgb = hbfFilmicSrgb(gl_FragColor.rgb, ${expScale.toFixed(2)});`);
   };
-  mat.customProgramCacheKey = () => (isEmissiveOnly ? "hbf-agx-emissive-v4" : "hbf-agx-std-v4");
+  mat.customProgramCacheKey = () => `hbf-filmic-${isEmissiveOnly ? "em" : "std"}-${Math.round(expScale * 100)}-v5`;
 }

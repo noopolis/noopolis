@@ -121,9 +121,9 @@ async function parseLandmarkGlb(
     localEnvRts.push(rt);
     interiorEnv = rt.texture;
   }
-  const hallGi = lmSkyTex && lmLampTex ? createGiUniforms(lmSkyTex, lmLampTex, sunUniforms, envHallTex) : null;
-  const upperGi = lmUpperSkyTex && lmUpperLampTex ? createGiUniforms(lmUpperSkyTex, lmUpperLampTex, sunUniforms, envHallTex) : null;
-  const tiefGi = lmTiefTex ? createGiUniforms(lmTiefTex, lmTiefTex, sunUniforms, envHallTex) : null;
+  const hallGi = lmSkyTex && lmLampTex ? createGiUniforms(lmSkyTex, lmLampTex, sunUniforms, envHallTex, envSiteTex) : null;
+  const upperGi = lmUpperSkyTex && lmUpperLampTex ? createGiUniforms(lmUpperSkyTex, lmUpperLampTex, sunUniforms, envHallTex, envSiteTex) : null;
+  const tiefGi = lmTiefTex ? createGiUniforms(lmTiefTex, lmTiefTex, undefined, envHallTex, envSiteTex) : null;
   const passModeUniform = hallGi?.uPassMode ?? { value: readHbfPassMode() };
   const skyGainUniform = hallGi?.uSkyGain ?? { value: 1.0 };
 
@@ -165,9 +165,10 @@ async function parseLandmarkGlb(
             const isPortalIn = low.includes("glassportalin");
             const isPortalOut = low.includes("glassportal") && !isPortalIn;
             const isCurtain = low.includes("glasscurtain");
+            const isVault = low.includes("glassvault");
             const p = new MeshPhysicalMaterial({
               name: orig.name,
-              color: isPortalIn ? new Color(0.24, 0.88, 0.98) : isPortalOut ? new Color(0.03, 0.13, 0.16) : isCurtain ? new Color(0.03, 0.12, 0.15) : orig.color.clone(),
+              color: isPortalIn ? new Color(0.56, 0.78, 0.98) : isPortalOut ? new Color(0.055, 0.21, 0.26) : isCurtain ? new Color(0.075, 0.26, 0.32) : isVault ? new Color(0.68, 0.82, 0.88) : orig.color.clone(),
               roughness: isPortalIn ? 0.04 : Math.min(0.04, orig.roughness),
               metalness: 0.0,
               ior: 1.54,
@@ -175,15 +176,16 @@ async function parseLandmarkGlb(
               clearcoat: isPortalIn ? 0.2 : 1.0,
               clearcoatRoughness: 0.03,
               transparent: true,
-              opacity: isPortalIn ? 0.34 : isPortalOut ? 0.46 : isCurtain ? 0.58 : orig.opacity,
+              opacity: isPortalIn ? 0.20 : isPortalOut ? 0.52 : isCurtain ? 0.68 : isVault ? 0.28 : orig.opacity,
               depthWrite: false,
               side: isPortalOut || isPortalIn ? FrontSide : DoubleSide,
-              ...(isPortalIn ? { emissive: new Color(0.12, 0.84, 0.96), emissiveIntensity: 0.86 } : {}),
+              ...(isPortalIn ? { emissive: new Color(0.34, 0.62, 0.92), emissiveIntensity: 0.48 } : {}),
+              ...(isVault ? { emissive: new Color(0.42, 0.58, 0.68), emissiveIntensity: 0.45 } : {}),
             });
             if ((isPortalOut || isCurtain) && envSiteTex) {
               applyGlassMirrorShader(p, envSiteTex, isPortalOut, passModeUniform, skyGainUniform);
             } else {
-              applyAgxExposureShader(p, passModeUniform, isPortalIn);
+              applyAgxExposureShader(p, passModeUniform, isPortalIn || isVault, isVault ? 1.35 : 1.0);
             }
             groupCloneCache.set(orig, p);
             phys = p;
@@ -200,21 +202,25 @@ async function parseLandmarkGlb(
           mat = cloned;
         } else {
           if (hasColor && !isGlass && !isPortalText && !groupGi) mat.vertexColors = true;
-          applyAgxExposureShader(mat, passModeUniform, isEmissive || isPortalText);
+          const isOutLetters = low.includes("portalletters") && !low.includes("portallettersin");
+          if (isOutLetters) { obj.renderOrder = 20; mat.transparent = true; mat.opacity = 1.0; mat.depthWrite = false; }
+          const extExp = isOutLetters ? 6.0 : !isInterior && !isUpper && !isEmissive && !isPortalText ? 1.62 : 1.0;
+          applyAgxExposureShader(mat, passModeUniform, isEmissive || isPortalText, extExp);
         }
         materials.add(mat);
         if (!seenTarget.has(mat)) {
           seenTarget.add(mat);
           const isDaylightGlass = low.includes("daylightglass");
-          // Keep exact Cycles PBR albedo (ZERO artificial multipliers!) so diffuse matches Cycles 1:1.
+          // Keep exact Cycles PBR albedo so diffuse matches Cycles; warm lower platform stone slightly.
           if (isHallFloor) { mat.roughness = 0.20; mat.metalness = 0.0; }
+          if (isTief && low.includes("granitecream")) { mat.color.setRGB(0.50, 0.47, 0.43); }
           if (obj.name.includes("plaza_car") && (mat.color.r + mat.color.g + mat.color.b) > 0.9) {
             mat.color.setRGB(0.84, 0.76, 0.54);
           }
           if (low.includes("banner")) mat.emissiveIntensity = 0.28;
           else if (low.includes("shop_")) mat.emissiveIntensity = 0.48;
           else if (low.includes("info")) mat.emissiveIntensity = 0.76;
-          else if (low.includes("sign") || low.includes("dbblue")) mat.emissiveIntensity = Math.min(mat.emissiveIntensity, 0.95);
+          else if (low.includes("sign") || low.includes("dbblue")) { mat.color.setRGB(0.62, 0.90, 1.06); mat.emissive.setRGB(0.62, 0.90, 1.06); mat.emissiveIntensity = Math.min(mat.emissiveIntensity, 0.95); }
           else if ((low.includes("trainpart") || (isUpper && !isGlass && !wantsGi && !isEmissive)) && !low.includes("glass")) {
             const lum = mat.color.r + mat.color.g + mat.color.b;
             const isRed = mat.color.r > 0.16 && mat.color.g < 0.08;
@@ -227,11 +233,8 @@ async function parseLandmarkGlb(
             mat.emissiveIntensity = 0.0;
             mat.side = FrontSide;
           } else if (low.includes("portalletters")) {
-            mat.color.setRGB(0.99, 0.99, 1.0);
-            mat.emissive.setRGB(0.95, 0.97, 1.0);
-            mat.emissiveIntensity = 1.15;
-            mat.roughness = 0.20;
-            mat.side = FrontSide;
+            mat.color.setRGB(1.0, 1.0, 1.0); mat.emissive.setRGB(1.0, 1.0, 1.0);
+            mat.emissiveIntensity = 5.0; mat.roughness = 0.1; mat.side = FrontSide;
           }
           mat.envMap = isInterior && !isGlass ? interiorEnv : skyEnv;
           const isPortalIn = low.includes("glassportalin");
