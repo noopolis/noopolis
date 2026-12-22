@@ -34,11 +34,9 @@ export function detectTier(hints: DeviceHints = globalThis.navigator ?? {}, gl =
 let detected: QualityTier | null = null;
 let softwareGl: boolean | null = null;
 const softwareWebdriverProfile: QualityProfile = Object.freeze({
-  ...qualityProfiles.high,
-  maxPixelRatio: 1,
-  antialias: false,
-  shadows: "none",
-  detailedRobots: 16,
+  ...qualityProfiles.low,
+  maxPixelRatio: 0.5,
+  weather: true,
 });
 /** The profile worlds draw with now: a pinned or chosen tier, else the detected one. Automated browsers
  *  (navigator.webdriver) default to the reference tier, high, on hardware GPUs; on software WebGL without an

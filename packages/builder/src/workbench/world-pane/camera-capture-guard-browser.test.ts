@@ -120,10 +120,10 @@ describe.skipIf(!driver)("V33 camera capture guard", () => {
       const el = [...document.querySelectorAll<HTMLElement>(".orbit-pane")].find((x) => !!x.closest(".v33-cam-render"));
       const good = el?.dataset["lens"] ?? "";
       let frames = 0;
-      const tick = (): void => {
+      const tick = (now: number): void => {
         frames++;
         if (frames === 3 && el) el.dataset["lens"] = "NaN NaN";
-        if (frames === 4 && el) { el.dataset["lens"] = good; done({ restoredAt: performance.now() }); return; }
+        if (frames === 4 && el) { el.dataset["lens"] = good; done({ restoredAt: now }); return; }
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
