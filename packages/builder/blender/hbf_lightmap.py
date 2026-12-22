@@ -41,7 +41,11 @@ def _add_carrier_quad(col: bpy.types.Collection, name: str, img: bpy.types.Image
     return obj
 
 
-def _set_world_sky(strength: float) -> None:
+LM_RANGE = 4.0
+ENV_RANGE = 4.0
+
+
+def _set_world_sky(strength: float, sun_disc: bool = True) -> None:
     scene = bpy.context.scene
     world = scene.world or bpy.data.worlds.new("BakeWorld")
     scene.world = world
@@ -57,16 +61,11 @@ def _set_world_sky(strength: float) -> None:
     else:
         sky = nt.nodes.new("ShaderNodeTexSky")
         sky.sky_type = "MULTIPLE_SCATTERING"
-        sky.sun_disc = False
-        sky.sun_elevation = math.radians(42.0)
-        sky.sun_rotation = math.radians(-35.0)
-        sky.air_density = 1.1
-        mix = nt.nodes.new("ShaderNodeMix")
-        mix.data_type = "RGBA"
-        mix.inputs["Factor"].default_value = 0.72
-        mix.inputs["B"].default_value = (0.88, 0.93, 1.0, 1.0)
-        nt.links.new(sky.outputs["Color"], mix.inputs["A"])
-        nt.links.new(mix.outputs["Result"], bg.inputs["Color"])
+        sky.sun_disc = sun_disc
+        sky.sun_elevation = math.radians(40.0)
+        sky.sun_rotation = math.radians(-38.0)
+        sky.air_density = 1.15
+        nt.links.new(sky.outputs["Color"], bg.inputs["Color"])
         bg.inputs["Strength"].default_value = strength
 
 
@@ -97,35 +96,23 @@ def _area_light(col: bpy.types.Collection, name: str, pos: tuple[float, float, f
     col.objects.link(lo)
 
 
-def _add_hall_bake_lamps(col: bpy.types.Collection) -> None:
-    # Controlled cool-neutral Berlin hall overhead lamps (dark atmospheric hall; only sky behind is white!)
+def _add_hall_bake_lamps(col: bpy.types.Collection, scale: float = 1.0) -> None:
+    # Exact match to Cycles ground-truth HallFill area lights (zero extra lamps!)
     for t_l in (-22.0, -8.0, 6.0, 20.0, 34.0):
-        _area_light(col, f"LmCeil_{t_l}", (0.0, -t_l, 8.35), 22.0, 10.0, 1450.0, (0.94, 0.96, 1.0))
-    for t_up in (9.0, 17.0):
-        _area_light(col, f"LmCeilBounce_{t_up}", (0.0, -t_up, 4.2), 20.0, 8.0, 820.0, (0.94, 0.95, 1.0), math.pi)
-    for s_side, rot in ((-12.8, -math.pi * 0.42), (12.8, math.pi * 0.42)):
-        for t_l in (-16.0, -2.0, 12.0):
-            _area_light(col, f"LmShopEG_{s_side}_{t_l}", (s_side, -t_l, 2.6), 12.0, 3.0, 1200.0, (0.98, 0.96, 0.93), rot)
-            _area_light(col, f"LmShopOG_{s_side}_{t_l}", (s_side, -t_l, 6.6), 12.0, 3.0, 1700.0, (0.98, 0.96, 0.93), rot)
-    # Controlled light on upper escalators while keeping deep lower track pits dark (matching video View 6!)
-    for s_well in (-9.8, 9.8):
-        for t_w in (-10.5, -4.5, 0.2):
-            _area_light(col, f"LmWellTop_{s_well}_{t_w}", (s_well, -t_w, 3.2), 11.0, 4.8, 2200.0, (0.97, 0.96, 0.94))
+        _area_light(col, f"LmCeil_{t_l}", (0.0, -t_l, 8.35), 22.0, 10.0, 1450.0 * scale, (0.94, 0.96, 1.0))
 
 
-def _add_upper_bake_lamps(col: bpy.types.Collection) -> None:
-    for s_u in (-60.0, -20.0, 20.0, 60.0):
-        _area_light(col, f"LmUpperVault_{s_u}", (s_u, 12.0, 21.0), 34.0, 38.0, 6500.0, (0.98, 0.99, 1.0))
-    _area_light(col, "LmUpperSoffit", (0.0, 46.0, 7.2), 42.0, 12.0, 7500.0, (0.97, 0.98, 0.99), math.pi * 0.65)
-    _area_light(col, "LmUpperFascia", (0.0, 48.0, 10.5), 44.0, 6.0, 7200.0, (0.97, 0.98, 0.99), math.pi * 0.45)
+def _add_upper_bake_lamps(col: bpy.types.Collection, scale: float = 1.0) -> None:
+    # Exact match to Cycles ground-truth HallFill area lights (no artificial 6500 W upper lamps!)
+    for t_l in (-22.0, -8.0, 6.0, 20.0, 34.0):
+        _area_light(col, f"LmUpperCeil_{t_l}", (0.0, -t_l, 8.35), 22.0, 10.0, 1450.0 * scale, (0.94, 0.96, 1.0))
 
 
-def _add_tief_bake_lamps(col: bpy.types.Collection) -> None:
-    """Continuous slightly warm-neutral overhead LED strips + upward bounce for deep Tiefbahnhof (ZERO sky!)."""
+def _add_tief_bake_lamps(col: bpy.types.Collection, scale: float = 1.0) -> None:
+    """Exact match to Cycles ground-truth TiefLED area lights (ZERO sky!)."""
     for ps in (-21.0, -7.0, 7.0, 21.0):
-        for tl in (-46.0, -24.0, -4.0, 16.0, 36.0):
-            _area_light(col, f"LmTiefDown_{ps}_{tl}", (ps, -tl, 5.85), 8.5, 19.0, 5600.0, (1.0, 0.96, 0.91))
-            _area_light(col, f"LmTiefUp_{ps}_{tl}", (ps, -tl, 2.2), 7.0, 16.0, 3100.0, (0.99, 0.96, 0.92), math.pi)
+        for tl in (-44.0, -20.0, 4.0, 28.0, 52.0):
+            _area_light(col, f"LmTiefDown_{ps}_{tl}", (ps, -tl, 5.85), 8.0, 20.0, 4900.0 * scale, (1.0, 0.96, 0.91))
 
 
 def _setup_cycles_gpu(samples: int) -> None:
@@ -186,9 +173,9 @@ def _bake_pass(
         img.colorspace_settings.name = "sRGB"
     except Exception:
         pass
-    _set_world_sky(sky_strength)
+    _set_world_sky(sky_strength, sun_disc=True)
     lamp_col.hide_render = not lamp_on
-    _set_emissive_scale(mats, 1.0 if lamp_on else 0.0, saved_emissive)
+    _set_emissive_scale(mats, (1.0 / LM_RANGE) if lamp_on else 0.0, saved_emissive)
 
     temp_nodes: list[tuple[bpy.types.NodeTree, bpy.types.Node]] = []
     seen_mats: set[bpy.types.Material] = set()
@@ -230,26 +217,19 @@ def bake_all_hall_lightmaps(
     out_dir: str,
     phone: bool = False,
 ) -> None:
-    """Bakes real Cycles 6-bounce GI lightmaps for Main Hall (sky+lamp), Upper Stadtbahn (sky+lamp), and Tiefbahnhof (lamp only)."""
+    """Bakes real Cycles 6-bounce GI lightmaps matching Cycles ground truth 1:1 (scaled by 1/LM_RANGE so irradiance <= 4.0 never clips)."""
     os.makedirs(out_dir, exist_ok=True)
     scene = bpy.context.scene
-    saved_alpha: dict[str, float] = {}
-    for gk in ("glass_portal", "glass_vault", "glass_clear", "daylight_glass"):
-        gm = mats.get(gk)
-        if gm and gm.use_nodes:
-            bsdf = next((n for n in gm.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
-            if bsdf:
-                saved_alpha[gk] = float(bsdf.inputs["Alpha"].default_value)
-                bsdf.inputs["Alpha"].default_value = 0.08
-
     saved_emissive: dict[str, float] = {}
+    inv_range = 1.0 / LM_RANGE
+    sky_baked = 0.52 * inv_range
 
     def _clear_col(c: bpy.types.Collection) -> None:
         for lo in list(c.objects):
             bpy.data.objects.remove(lo, do_unlink=True)
         bpy.data.collections.remove(c)
 
-    # 1. Hbf_MainHall (1024 desktop / 512 phone: Sky bounce + Lamp/Shop bounce)
+    # 1. Hbf_MainHall (1024 desktop / 512 phone: Sky+Sun bounce + Lamp/Shop bounce, exact Cycles GT match!)
     hall_targets = [o for o in cols["Hbf_MainHall"].objects if _is_lightmap_target(o)]
     if hall_targets:
         _unwrap_lightmap_uv1(hall_targets)
@@ -258,8 +238,8 @@ def bake_all_hall_lightmaps(
         cols["Hbf_Tiefbahnhof"].hide_render = True
         lc = bpy.data.collections.new("BakeLampsHall")
         scene.collection.children.link(lc)
-        _add_hall_bake_lamps(lc)
-        img_sky = _bake_pass(hall_targets, mats, out_dir, "HbfHallLmSky", res_h, 0.88, lc, False, saved_emissive)
+        _add_hall_bake_lamps(lc, inv_range)
+        img_sky = _bake_pass(hall_targets, mats, out_dir, "HbfHallLmSky", res_h, sky_baked, lc, False, saved_emissive)
         img_lamp = _bake_pass(hall_targets, mats, out_dir, "HbfHallLmLamp", res_h, 0.0, lc, True, saved_emissive)
         _clear_col(lc)
         for o in hall_targets:
@@ -267,7 +247,7 @@ def bake_all_hall_lightmaps(
         _add_carrier_quad(cols["Hbf_MainHall"], "__HbfLmSky", img_sky)
         _add_carrier_quad(cols["Hbf_MainHall"], "__HbfLmLamp", img_lamp)
 
-    # 2. Hbf_UpperStadtbahn (512 desktop / 256 phone: Sky bounce + Vault Lamp bounce)
+    # 2. Hbf_UpperStadtbahn (512 desktop / 256 phone: Sky+Sun bounce + HallFill bounce, exact Cycles GT match!)
     upper_targets = [o for o in cols["Hbf_UpperStadtbahn"].objects if _is_lightmap_target(o)]
     if upper_targets:
         _unwrap_lightmap_uv1(upper_targets)
@@ -276,8 +256,8 @@ def bake_all_hall_lightmaps(
         cols["Hbf_Tiefbahnhof"].hide_render = True
         lc = bpy.data.collections.new("BakeLampsUpper")
         scene.collection.children.link(lc)
-        _add_upper_bake_lamps(lc)
-        img_usky = _bake_pass(upper_targets, mats, out_dir, "HbfUpperLmSky", res_u, 1.30, lc, False, saved_emissive)
+        _add_upper_bake_lamps(lc, inv_range)
+        img_usky = _bake_pass(upper_targets, mats, out_dir, "HbfUpperLmSky", res_u, sky_baked, lc, False, saved_emissive)
         img_ulamp = _bake_pass(upper_targets, mats, out_dir, "HbfUpperLmLamp", res_u, 0.0, lc, True, saved_emissive)
         _clear_col(lc)
         for o in upper_targets:
@@ -285,7 +265,7 @@ def bake_all_hall_lightmaps(
         _add_carrier_quad(cols["Hbf_UpperStadtbahn"], "__HbfUpperLmSky", img_usky)
         _add_carrier_quad(cols["Hbf_UpperStadtbahn"], "__HbfUpperLmLamp", img_ulamp)
 
-    # 3. Hbf_Tiefbahnhof (1024 desktop / 512 phone: ZERO sky, pure underground LED bands + warm platform bounce!)
+    # 3. Hbf_Tiefbahnhof (1024 desktop / 512 phone: ZERO sky, exact Cycles GT TiefLED bounce!)
     tief_targets = [o for o in cols["Hbf_Tiefbahnhof"].objects if _is_lightmap_target(o)]
     if tief_targets:
         _unwrap_lightmap_uv1(tief_targets)
@@ -297,18 +277,13 @@ def bake_all_hall_lightmaps(
         cols["Hbf_Tiefbahnhof"].hide_render = False
         lc = bpy.data.collections.new("BakeLampsTief")
         scene.collection.children.link(lc)
-        _add_tief_bake_lamps(lc)
+        _add_tief_bake_lamps(lc, inv_range)
         img_tief = _bake_pass(tief_targets, mats, out_dir, "HbfTiefLm", res_t, 0.0, lc, True, saved_emissive)
         _clear_col(lc)
         for o in tief_targets:
             o.data.uv_layers.active_index = 0
         _add_carrier_quad(cols["Hbf_Tiefbahnhof"], "__HbfTiefLm", img_tief)
 
-    # Restore everything cleanly
-    for gk, a in saved_alpha.items():
-        bsdf = next((n for n in mats[gk].node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
-        if bsdf:
-            bsdf.inputs["Alpha"].default_value = a
     _set_emissive_scale(mats, 1.0, saved_emissive)
     for c in cols.values():
         c.hide_render = False
@@ -320,16 +295,20 @@ def bake_site_envmaps(
     out_dir: str,
     phone: bool = False,
 ) -> None:
-    """Renders real 360-deg equirectangular Cycles reflection probes AT Berlin Hauptbahnhof (site exterior + main hall)."""
+    """Renders 512x256 linear-encoded (exposure -2.0 = 4x headroom) Cycles reflection probes AT Berlin Hbf."""
     os.makedirs(out_dir, exist_ok=True)
     scene = bpy.context.scene
-    _setup_cycles_gpu(16 if phone else 24)
-    scene.render.resolution_x = 128 if phone else 256
-    scene.render.resolution_y = 64 if phone else 128
+    _setup_cycles_gpu(16 if phone else 28)
+    scene.render.resolution_x = 256 if phone else 512
+    scene.render.resolution_y = 128 if phone else 256
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "PNG"
-    scene.view_settings.view_transform = "AgX"
-    scene.view_settings.exposure = -0.25
+    scene.view_settings.view_transform = "Standard"
+    try:
+        scene.view_settings.look = "None"
+    except Exception:
+        pass
+    scene.view_settings.exposure = -2.0  # Exact 1/ENV_RANGE (1/4) so linear radiance up to 4.0 never clips!
 
     cam_d = bpy.data.cameras.new("EnvCam")
     cam_d.type = "PANO"
@@ -340,26 +319,29 @@ def bake_site_envmaps(
     scene.collection.objects.link(cam_o)
     scene.camera = cam_o
 
-    # Add temporary surrounding Berlin Mitte office/Altbau blocks + trees so exterior glass mirrors the real city!
+    # Surrounding Berlin Mitte opposite facades (dark window bands + warm masonry) & Washingtonplatz trees!
     ctx_col = bpy.data.collections.new("EnvCityCtx")
     scene.collection.children.link(ctx_col)
     from hbf_upper import MeshBucket
     cb = MeshBucket(ctx_col, mats)
     cb.box("plaza_granite", Vector((0.0, 0.0, -0.2)), (800.0, 800.0, 0.3))
-    for bx, by, bh, bw, bd in [
-        (-85, -185, 32, 48, 34), (-15, -190, 36, 46, 32), (55, -180, 30, 44, 34), (120, -170, 28, 42, 34),
-        (-155, -80, 26, 44, 34), (160, -70, 28, 48, 34), (-90, 175, 34, 48, 32), (80, 175, 32, 46, 32),
-    ]:
+    city_blocks = [
+        (-78, -148, 34, 48, 30), (-18, -155, 38, 44, 30), (42, -150, 32, 46, 30), (104, -142, 30, 44, 30),
+        (-135, -95, 28, 44, 32), (138, -88, 30, 46, 32), (-85, 175, 34, 48, 32), (80, 175, 32, 46, 32),
+    ]
+    for bx, by, bh, bw, bd in city_blocks:
         cb.box("concrete_smooth", Vector((bx, by, bh * 0.5)), (bw, bd, bh))
-    for tx, ty in [(-32, -125), (-14, -128), (12, -130), (30, -124), (-48, -140), (46, -138)]:
+        for wz in range(4, int(bh) - 1, 4):
+            cb.box("steel_dark", Vector((bx, by, float(wz))), (bw + 0.4, bd + 0.4, 2.2))
+    for tx, ty in [(-32, -120), (-14, -124), (12, -126), (30, -120), (-48, -132), (46, -130)]:
         cb.cylinder("wood_bench", Vector((tx, ty, 2.2)), 0.22, 0.16, 4.4, 6)
         cb.cylinder("plant_green", Vector((tx, ty, 6.2)), 3.2, 1.4, 5.2, 8)
     cb.finalize("EnvCtx", uv_tile_m=4.0)
 
     cols["Hbf_Tiefbahnhof"].hide_render = True
-    _set_world_sky(0.95)
-    # 1. Site exterior panorama standing at Washingtonplatz (bright Berlin sky + sunlit opposite buildings for teal glass reflections!)
-    cam_o.location = Vector((0.0, -104.0, 11.0))
+    _set_world_sky(0.52, sun_disc=True)
+    # 1. Site exterior panorama directly outside South portal (real sunlit sky + dark opposite Berlin Mitte houses!)
+    cam_o.location = Vector((0.0, -86.0, 11.5))
     cam_o.rotation_euler = (math.pi * 0.5, 0.0, 0.0)
     site_path = os.path.join(out_dir, f"HbfEnvSite_{scene.render.resolution_x}.png")
     scene.render.filepath = site_path
@@ -369,11 +351,10 @@ def bake_site_envmaps(
     site_img.pack()
     _add_carrier_quad(cols["Hbf_Exterior"], "__HbfEnvSite", site_img)
 
-    # 2. Main Hall interior panorama for parallax-corrected polished floor reflection (bright skylight + glowing shops + dark coffers/columns!)
-    scene.view_settings.exposure = 0.05
+    # 2. Main Hall interior panorama with exact Cycles GT sky + HallFill lamps (columns, shops, bright skylights!)
     lc = bpy.data.collections.new("EnvHallLamps")
     scene.collection.children.link(lc)
-    _add_hall_bake_lamps(lc)
+    _add_hall_bake_lamps(lc, 1.0)
     cam_o.location = Vector((0.0, -9.0, 2.6))
     cam_o.rotation_euler = (math.pi * 0.5, 0.0, 0.0)
     hall_path = os.path.join(out_dir, f"HbfEnvHall_{scene.render.resolution_x}.png")

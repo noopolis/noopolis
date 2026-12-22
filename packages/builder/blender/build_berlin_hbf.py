@@ -97,9 +97,8 @@ def _setup_cycles(zone: str = "ext") -> None:
         scene.view_settings.look = "AgX - Medium High Contrast"
     except Exception:
         pass
-    # Exposure zones: one clean exposure per hall (never burnt out white; only sky white!)
-    exp_map = {"hall": -0.58, "tief": -0.52, "upper": -0.45, "ext": -0.55}
-    scene.view_settings.exposure = exp_map.get(zone, -0.50)
+    # ONE unified exposure across all halls (-0.52 = 0.6974 linear) matching Live Builder!
+    scene.view_settings.exposure = -0.52
 
     world = scene.world or bpy.data.worlds.new("BerlinDay")
     scene.world = world
@@ -135,7 +134,58 @@ def _add_area_light(col: bpy.types.Collection, name: str, pos: Vector, sx: float
     col.objects.link(lo)
 
 
-def _render_solved_view(cam_obj: bpy.types.Object, eye_stz: list[float], yaw_deg: float, pitch_deg: float, fov_y_deg: float, out_path: str) -> None:
+def _setup_render_pass_compositor(render_dir: str, stem: str) -> None:
+    """Outputs Cycles Diffuse ((Diffuse Direct+Indirect)*Diffuse Color) and Glossy ((Glossy Direct+Indirect)*Glossy Color) passes."""
+    scene = bpy.context.scene
+    vl = bpy.context.view_layer
+    vl.use_pass_diffuse_direct = True
+    vl.use_pass_diffuse_indirect = True
+    vl.use_pass_diffuse_color = True
+    vl.use_pass_glossy_direct = True
+    vl.use_pass_glossy_indirect = True
+    vl.use_pass_glossy_color = True
+
+    nt = getattr(scene, "compositing_node_group", None)
+    if nt is None:
+        nt = bpy.data.node_groups.new("PassComp", "CompositorNodeTree")
+        scene.compositing_node_group = nt
+    nt.nodes.clear()
+    nt.interface.clear()
+
+    rl = nt.nodes.new("CompositorNodeRLayers")
+
+    def _mix_op(blend: str, a_sock, b_sock):
+        m = nt.nodes.new("ShaderNodeMix")
+        m.data_type = "RGBA"
+        m.blend_type = blend
+        m.inputs["Factor"].default_value = 1.0
+        nt.links.new(a_sock, m.inputs["A"])
+        nt.links.new(b_sock, m.inputs["B"])
+        return m.outputs["Result"]
+
+    diff_light = _mix_op("ADD", rl.outputs["Diffuse Direct"], rl.outputs["Diffuse Indirect"])
+    diff_out = _mix_op("MULTIPLY", diff_light, rl.outputs["Diffuse Color"])
+    gloss_light = _mix_op("ADD", rl.outputs["Glossy Direct"], rl.outputs["Glossy Indirect"])
+    gloss_out = _mix_op("MULTIPLY", gloss_light, rl.outputs["Glossy Color"])
+
+    fo = nt.nodes.new("CompositorNodeOutputFile")
+    fo.directory = render_dir
+    fo.file_name = ""
+    fo.format.media_type = "IMAGE"
+    fo.format.file_format = "PNG"
+    fo.format.color_mode = "RGB"
+    fo.file_output_items.clear()
+    fo.file_output_items.new("RGBA", f"{stem}-diffuse")
+    fo.file_output_items.new("RGBA", f"{stem}-glossy")
+    nt.links.new(diff_out, fo.inputs[f"{stem}-diffuse"])
+    nt.links.new(gloss_out, fo.inputs[f"{stem}-glossy"])
+
+    out_node = nt.nodes.new("NodeGroupOutput")
+    nt.interface.new_socket(name="Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+    nt.links.new(rl.outputs["Image"], out_node.inputs[0])
+
+
+def _render_solved_view(cam_obj: bpy.types.Object, eye_stz: list[float], yaw_deg: float, pitch_deg: float, fov_y_deg: float, out_path: str, emit_passes: bool = False) -> None:
     yr, pr = math.radians(yaw_deg), math.radians(pitch_deg)
     fwd_s = math.sin(yr) * math.cos(pr)
     fwd_t = -math.cos(yr) * math.cos(pr)
@@ -147,8 +197,24 @@ def _render_solved_view(cam_obj: bpy.types.Object, eye_stz: list[float], yaw_deg
     cam_obj.data.sensor_fit = "VERTICAL"
     cam_obj.data.sensor_height = 24.0
     cam_obj.data.lens = 12.0 / math.tan(math.radians(fov_y_deg) * 0.5)
-    bpy.context.scene.render.filepath = out_path
+    scene = bpy.context.scene
+    if emit_passes:
+        stem = os.path.splitext(os.path.basename(out_path))[0]
+        _setup_render_pass_compositor(os.path.dirname(out_path), stem)
+    else:
+        scene.use_nodes = False
+    scene.render.filepath = out_path
     bpy.ops.render.render(write_still=True)
+    if emit_passes:
+        scene.use_nodes = False
+        # Rename Blender's frame-suffixed pass outputs (e.g. stem-diffuse0001.png -> stem-diffuse.png)
+        rdir = os.path.dirname(out_path)
+        stem = os.path.splitext(os.path.basename(out_path))[0]
+        for suffix in ("diffuse", "glossy"):
+            src = os.path.join(rdir, f"{stem}-{suffix}0001.png")
+            dst = os.path.join(rdir, f"{stem}-{suffix}.png")
+            if os.path.isfile(src):
+                os.replace(src, dst)
     print("Rendered Cycles ground-truth:", out_path)
 
 
@@ -203,7 +269,7 @@ def _render_cycles_proofs(
         ref_col.hide_render = is_tief
         cols["Hbf_Tiefbahnhof"].hide_render = not is_tief
         tief_lights_col.hide_render = not is_tief
-        _render_solved_view(cam_obj, eye_stz, yaw_d, pitch_d, fov_d, os.path.join(render_dir, f"cycles-{key}.png"))
+        _render_solved_view(cam_obj, eye_stz, yaw_d, pitch_d, fov_d, os.path.join(render_dir, f"cycles-{key}.png"), emit_passes=True)
 
     for tmp_col in (ref_col, tief_lights_col):
         for obj in list(tmp_col.objects):
@@ -213,7 +279,7 @@ def _render_cycles_proofs(
         c.hide_render = False
 
 
-def build_variant(phone: bool, tex_dir: str, out_glb: str, render_dir: str | None = None, only_views: set[str] | None = None, cams_path: str | None = None, cars_dir: str | None = None) -> None:
+def build_variant(phone: bool, tex_dir: str, out_glb: str, render_dir: str | None = None, only_views: set[str] | None = None, cams_path: str | None = None, cars_dir: str | None = None, skip_bake: bool = False) -> None:
     _reset_scene()
     max_tex = 256 if phone else 512
     mats = create_material_library(tex_dir, max_tex=max_tex)
@@ -229,11 +295,14 @@ def build_variant(phone: bool, tex_dir: str, out_glb: str, render_dir: str | Non
     build_tiefbahnhof(cols["Hbf_Tiefbahnhof"], mats, phone=phone)
 
     bake_group_lighting(cols)
-    bake_all_hall_lightmaps(cols, mats, os.path.join(tex_dir, "lightmaps"), phone=phone)
-    bake_site_envmaps(cols, mats, os.path.join(tex_dir, "lightmaps"), phone=phone)
+    if not skip_bake:
+        bake_all_hall_lightmaps(cols, mats, os.path.join(tex_dir, "lightmaps"), phone=phone)
+        bake_site_envmaps(cols, mats, os.path.join(tex_dir, "lightmaps"), phone=phone)
 
     if render_dir and not phone:
         _render_cycles_proofs(render_dir, cols, mats, only_views=only_views, cams_path=cams_path)
+    if skip_bake:
+        return
 
     for cname, col in cols.items():
         root = bpy.data.objects.new(cname, None)
@@ -268,6 +337,7 @@ def main() -> None:
     out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../src/worlds/shared/three/landmarks")
     render_dir = None
     only_near = False
+    skip_bake = False
     only_views = None
     cams_path = None
     cars_dir = None
@@ -286,9 +356,11 @@ def main() -> None:
             cars_dir = a.split("=", 1)[1]
         elif a == "--only-near":
             only_near = True
+        elif a == "--skip-bake":
+            skip_bake = True
 
-    build_variant(False, tex_dir, os.path.join(out_dir, "berlin-hbf-near.glb"), render_dir=render_dir, only_views=only_views, cams_path=cams_path, cars_dir=cars_dir)
-    if not only_near:
+    build_variant(False, tex_dir, os.path.join(out_dir, "berlin-hbf-near.glb"), render_dir=render_dir, only_views=only_views, cams_path=cams_path, cars_dir=cars_dir, skip_bake=skip_bake)
+    if not only_near and not skip_bake:
         build_variant(True, tex_dir, os.path.join(out_dir, "berlin-hbf-phone.glb"), render_dir=None, cars_dir=None)
 
 

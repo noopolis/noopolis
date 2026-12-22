@@ -1,159 +1,19 @@
 """Upper Stadtbahn hall (+10 m, Gleise 11-16): curved 321 m steel-and-glass barrel vault, platforms, tracks and fittings."""
 import math
-import bmesh
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Vector
+from hbf_mesh import (
+    EW_LEN, PLAT_SBAHN_Z, PLAT_Z, STADTBAHN_Z, VAULT_CROWN_Z, VAULT_EAVE_Z,
+    MeshBucket, add_citylight_vitrine, add_ticket_machine, curve_dt, curve_frame, curve_t,
+    to_blender, vault_half_w, vault_pt,
+)
 from hbf_trains import import_train_consist
 
-EW_LEN = 321.0
-STADTBAHN_Z = 10.0
-PLAT_Z = 10.76
-PLAT_SBAHN_Z = 10.96
-VAULT_EAVE_Z = 12.6
-VAULT_CROWN_Z = 26.8
-
-
-def curve_t(s: float) -> float: return -7.15 + 0.225 * s + 0.00081 * s * s
-def curve_dt(s: float) -> float: return 0.225 + 0.00162 * s
-def vault_half_w(s: float) -> float: return 35.0 - 5.2 * (s / (EW_LEN * 0.5)) ** 2
-def to_blender(s: float, t: float, z: float) -> Vector: return Vector((s, -t, z))
-
-
-def curve_frame(s: float):
-    tc = curve_t(s)
-    dt = curve_dt(s)
-    inv = 1.0 / math.hypot(1.0, dt)
-    along = (inv, dt * inv)
-    across = (-along[1], along[0])
-    yaw_b = math.atan2(-along[1], along[0])
-    return tc, along, across, yaw_b
-
-
-def vault_pt(s: float, q: float, z_off: float = 0.0) -> Vector:
-    tc, _, across, _ = curve_frame(s)
-    hw = vault_half_w(s)
-    ps = s + across[0] * (q * hw)
-    pt = tc + across[1] * (q * hw)
-    z = VAULT_EAVE_Z + (VAULT_CROWN_Z - VAULT_EAVE_Z) * math.sqrt(max(0.0, 1.0 - q * q)) + z_off
-    return to_blender(ps, pt, z)
-
-
-class MeshBucket:
-    """Accumulates beveled/real-profile geometry per material with world-scale UVs and smooth cylinders."""
-
-    def __init__(self, col: bpy.types.Collection, mats: dict[str, bpy.types.Material]):
-        self.col = col
-        self.mats = mats
-        self.bms: dict[str, bmesh.types.BMesh] = {}
-
-    def bm(self, mat_key: str) -> bmesh.types.BMesh:
-        bm = self.bms.get(mat_key)
-        if bm is None:
-            bm = bmesh.new()
-            self.bms[mat_key] = bm
-        return bm
-
-    def box(self, mat_key: str, center: Vector, size: tuple[float, float, float], yaw: float = 0.0, pitch: float = 0.0, bevel: float = 0.0) -> None:
-        bm = self.bm(mat_key)
-        rot = Matrix.Rotation(yaw, 4, "Z") @ Matrix.Rotation(pitch, 4, "Y")
-        mat = Matrix.Translation(center) @ rot @ Matrix.Diagonal((size[0], size[1], size[2], 1.0))
-        res = bmesh.ops.create_cube(bm, size=1.0, matrix=mat)
-        if bevel > 0.0:
-            edges = list({e for v in res["verts"] for e in v.link_edges})
-            bmesh.ops.bevel(bm, geom=edges, offset=bevel, segments=1, affect="EDGES", clamp_overlap=True)
-
-    def quad(self, mat_key: str, pts: list[Vector], uv_rect: tuple[float, float, float, float] | None = None) -> None:
-        bm = self.bm(mat_key)
-        vs = [bm.verts.new(p) for p in pts]
-        try:
-            f = bm.faces.new(vs)
-            if uv_rect is not None:
-                uv_layer = bm.loops.layers.uv.verify()
-                u0, v0, u1, v1 = uv_rect
-                for loop, uv in zip(f.loops, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]):
-                    loop[uv_layer].uv = uv
-        except ValueError:
-            pass
-
-    def tube(self, mat_key: str, p0: Vector, p1: Vector, radius: float, segs: int = 6) -> None:
-        d = p1 - p0
-        length = d.length
-        if length < 1e-4:
-            return
-        bm = self.bm(mat_key)
-        quat = Vector((0, 0, 1)).rotation_difference(d.normalized())
-        mat = Matrix.Translation((p0 + p1) * 0.5) @ quat.to_matrix().to_4x4()
-        res = bmesh.ops.create_cone(
-            bm, cap_ends=True, cap_tris=False, segments=segs,
-            radius1=radius, radius2=radius, depth=length, matrix=mat,
-        )
-        for v in res["verts"]:
-            for f in v.link_faces:
-                if len(f.verts) == 4:
-                    f.smooth = True
-
-    def cylinder(self, mat_key: str, center: Vector, radius1: float, radius2: float, height: float, segs: int = 16) -> None:
-        bm = self.bm(mat_key)
-        res = bmesh.ops.create_cone(
-            bm, cap_ends=True, cap_tris=False, segments=segs,
-            radius1=radius1, radius2=radius2, depth=height, matrix=Matrix.Translation(center),
-        )
-        for v in res["verts"]:
-            for f in v.link_faces:
-                if len(f.verts) == 4:
-                    f.smooth = True
-
-    def finalize(self, prefix: str, uv_tile_m: float = 2.4) -> list[bpy.types.Object]:
-        objs = []
-        for key, bm in self.bms.items():
-            if not bm.faces:
-                bm.free()
-                continue
-            uv_layer = bm.loops.layers.uv.verify()
-            for f in bm.faces:
-                if any(l[uv_layer].uv.length_squared > 1e-8 for l in f.loops):
-                    continue
-                n = f.normal
-                ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
-                for l in f.loops:
-                    co = l.vert.co
-                    if az >= ax and az >= ay:
-                        l[uv_layer].uv = (co.x / uv_tile_m, co.y / uv_tile_m)
-                    elif ax >= ay:
-                        l[uv_layer].uv = (co.y / uv_tile_m, co.z / uv_tile_m)
-                    else:
-                        l[uv_layer].uv = (co.x / uv_tile_m, co.z / uv_tile_m)
-            mesh = bpy.data.meshes.new(f"{prefix}_{key}")
-            bm.to_mesh(mesh)
-            bm.free()
-            mesh.materials.append(self.mats[key])
-            obj = bpy.data.objects.new(f"{prefix}_{key}", mesh)
-            self.col.objects.link(obj)
-            objs.append(obj)
-        return objs
-
-
-def add_citylight_vitrine(b: MeshBucket, center: Vector, yaw: float, poster_mat: str) -> None:
-    """Backlit Berlin Citylight advertising vitrine (1.35 m x 2.25 m, dark anodized steel frame + glass + poster)."""
-    b.box("steel_dark", center + Vector((0, 0, 1.18)), (0.20, 1.38, 2.22), yaw=yaw, bevel=0.025)
-    b.box("steel_dark", center + Vector((0, 0, 0.06)), (0.28, 1.10, 0.12), yaw=yaw)
-    c_y, s_y = math.cos(yaw), math.sin(yaw)
-    n_dir, t_dir = Vector((c_y, s_y, 0.0)), Vector((-s_y, c_y, 0.0))
-    hw, z0, z1 = 0.60, 0.32, 2.12
-    for sgn in (-1.0, 1.0):
-        fc = center + n_dir * (sgn * 0.106)
-        q = ([fc - t_dir * hw + Vector((0, 0, z0)), fc + t_dir * hw + Vector((0, 0, z0)),
-              fc + t_dir * hw + Vector((0, 0, z1)), fc - t_dir * hw + Vector((0, 0, z1))] if sgn > 0 else
-             [fc + t_dir * hw + Vector((0, 0, z0)), fc - t_dir * hw + Vector((0, 0, z0)),
-              fc - t_dir * hw + Vector((0, 0, z1)), fc + t_dir * hw + Vector((0, 0, z1))])
-        b.quad(poster_mat, q, (0.0, 0.0, 1.0, 1.0))
-
-
-def add_ticket_machine(b: MeshBucket, center: Vector, yaw: float) -> None:
-    """Red-and-silver Berlin station ticket kiosk with recessed glowing screen."""
-    b.box("steel_dark", center + Vector((0, 0, 0.96)), (0.58, 0.92, 1.92), yaw=yaw, bevel=0.03)
-    b.box("red_accent", center + Vector((0, 0, 1.66)), (0.61, 0.94, 0.44), yaw=yaw, bevel=0.02)
-    b.box("led_white", center + Vector((0, 0, 1.18)), (0.60, 0.46, 0.34), yaw=yaw)
+__all__ = [
+    "EW_LEN", "PLAT_SBAHN_Z", "PLAT_Z", "STADTBAHN_Z", "VAULT_CROWN_Z", "VAULT_EAVE_Z",
+    "MeshBucket", "add_citylight_vitrine", "add_ticket_machine", "curve_dt", "curve_frame",
+    "curve_t", "to_blender", "vault_half_w", "vault_pt", "build_upper_stadtbahn",
+]
 
 
 def _build_curved_barrel_vault(b: MeshBucket, phone: bool) -> None:

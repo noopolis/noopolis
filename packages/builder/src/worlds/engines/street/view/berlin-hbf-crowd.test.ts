@@ -17,8 +17,8 @@ describe("hauptbahnhofCrowdPoses", () => {
       const r = (coat >> 16) & 255, g = (coat >> 8) & 255, b = coat & 255;
       const sat = Math.max(r, g, b) - Math.min(r, g, b);
       const luma = 0.299 * r + 0.587 * g + 0.114 * b;
-      expect(luma).toBeLessThan(150);
-      expect(sat).toBeLessThan(70);
+      expect(luma).toBeLessThan(155);
+      expect(sat).toBeLessThan(100);
     }
   });
 });

@@ -1,5 +1,5 @@
-// Dual Cycles Global Illumination lightmap shader (sky bounce + interior lamp bounce scaled by
-// hour of day) with live shadowed directional sun patches from SunShadowPass and PMREM env maps.
+// Physically matched Cycles-to-Three.js GI lightmap, parallax-corrected floor reflection,
+// dark teal site-mirroring glass, and unified AgX exposure (-0.52 = 0.6974 linear) shaders.
 import {
   DataTexture, EquirectangularReflectionMapping, LinearFilter, Matrix4, PMREMGenerator,
   UnsignedByteType, Vector3, type MeshStandardMaterial, type Texture, type WebGLRenderer,
@@ -10,18 +10,63 @@ import type { SunShadowPass } from "./sun-shadow-pass.ts";
 
 export type SunShadowUniforms = Pick<SunShadowPass["uniforms"], "sunLightMatrix" | "sunShadowMap" | "sunShadowParams">;
 
+// Exact unified exposure matching Blender Cycles ground truth (-0.52 EV = 2^-0.52 = 0.6974 linear).
+export const HBF_EXPOSURE = 0.6974;
+// Lightmap and equirectangular probe linear headroom encoded during Cycles bake (1/4 scale -> *4 decode).
+const LM_RANGE = 4.0;
+
+export function readHbfPassMode(): number {
+  const s = typeof globalThis.location?.search === "string" ? globalThis.location.search : "";
+  const p = new URLSearchParams(s).get("hbfPass");
+  return p === "diffuse" ? 1 : p === "glossy" ? 2 : 0;
+}
+
 export interface GiUniforms {
   readonly uLmSky: { value: Texture };
   readonly uLmLamp: { value: Texture };
   readonly uEnvHall: { value: Texture };
   readonly uSkyGain: { value: number };
   readonly uLampGain: { value: number };
+  readonly uPassMode: { value: number };
   readonly uSunDir: { value: Vector3 };
   readonly uSunColor: { value: Vector3 };
   readonly uSunLightMatrix: { value: Matrix4 };
   readonly uSunShadowMap: { value: Texture };
   readonly uSunShadowParams: { value: readonly number[] };
 }
+
+const AGX_GLSL = `
+vec3 hbfAgxContrast(vec3 x) {
+  vec3 x2 = x * x;
+  vec3 x4 = x2 * x2;
+  return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232;
+}
+vec3 hbfAgxSrgb(vec3 lin) {
+  const mat3 inset = mat3(
+    0.842479062253094, 0.0423282422610123, 0.0423756549057051,
+    0.0784335999999992, 0.878468636469772, 0.0784336,
+    0.0792237451477643, 0.0791661274605434, 0.879142973793104
+  );
+  const mat3 outset = mat3(
+    1.19687900512017, -0.0528968517574562, -0.0529716355144438,
+    -0.0980208811401368, 1.15190312990417, -0.0980434501171241,
+    -0.0990297440797205, -0.0989611768448433, 1.15107367264116
+  );
+  vec3 v = inset * max(lin * ${HBF_EXPOSURE.toFixed(4)}, vec3(0.0));
+  v = clamp(log2(max(v, vec3(1e-6))), -12.47393, 4.026069);
+  v = (v + 12.47393) / 16.5;
+  v = hbfAgxContrast(v);
+  v = clamp(outset * v, vec3(0.0), vec3(1.0));
+  return clamp(pow(v, vec3(1.12)), vec3(0.0), vec3(1.0));
+}
+vec2 hbfDirToEquirectUv(vec3 dir) {
+  vec3 d = normalize(dir);
+  float u = fract(atan(d.x, -d.z) / 6.2831853 + 0.5);
+  // GLTF textures have flipY=false: row 0 (v=0) is sky (+Y), row H (v=1) is ground (-Y).
+  float v = clamp(0.5 - asin(clamp(d.y, -1.0, 1.0)) / 3.14159265, 0.004, 0.996);
+  return vec2(u, v);
+}
+`;
 
 function buildPmrem(renderer: WebGLRenderer, fill: (lat: number, lon: number) => [number, number, number]): WebGLRenderTarget {
   const w = 64, h = 32;
@@ -50,12 +95,6 @@ function buildPmrem(renderer: WebGLRenderer, fill: (lat: number, lon: number) =>
   return rt;
 }
 
-export const HBF_EXPOSURE = {
-  hall: 0.68,
-  upper: 1.42,
-  tief: 0.88,
-} as const;
-
 export function pmremFromEquirect(renderer: WebGLRenderer, tex: Texture): WebGLRenderTarget {
   tex.mapping = EquirectangularReflectionMapping;
   tex.needsUpdate = true;
@@ -69,11 +108,8 @@ export function makeSkyEnv(renderer: WebGLRenderer): WebGLRenderTarget {
   return buildPmrem(renderer, (lat, lon) => {
     if (lat > 0.04) {
       const t = Math.pow(Math.sin(lat), 0.52);
-      const r = 0.66 * (1 - t) + 0.16 * t;
-      const g = 0.85 * (1 - t) + 0.50 * t;
-      const b = 0.98 * (1 - t) + 0.92 * t;
-      const sun = Math.max(0, Math.cos(lat - 0.72) * Math.cos(lon - 1.1));
-      const lobe = Math.pow(sun, 16) * 1.5;
+      const r = 0.66 * (1 - t) + 0.16 * t, g = 0.85 * (1 - t) + 0.50 * t, b = 0.98 * (1 - t) + 0.92 * t;
+      const lobe = Math.pow(Math.max(0, Math.cos(lat - 0.72) * Math.cos(lon - 1.1)), 16) * 1.5;
       return [r + lobe, g + lobe * 0.96, b + lobe * 0.88];
     }
     const gnd = Math.min(1, Math.max(0, -lat * 2.2));
@@ -82,21 +118,9 @@ export function makeSkyEnv(renderer: WebGLRenderer): WebGLRenderTarget {
 }
 
 export function makeInteriorEnv(renderer: WebGLRenderer): WebGLRenderTarget {
-  return buildPmrem(renderer, (lat, lon) => {
-    // Cool-neutral Berlin Hbf mirror map for polished granite: bright skylight + gallery reflections at grazing angles
-    // broken by soft dark vertical column/crowd silhouettes (calibrated to video B-R = 20..30).
-    const colSil = Math.abs(Math.sin(lon * 3.0 + 0.6)) > 0.84;
-    if (lat > 0.26) {
-      const vault = Math.sin(lon * 2.0 + 0.4) > -0.25;
-      const glare = colSil ? 0.14 : vault ? (0.78 + 0.18 * Math.pow(Math.sin(lat), 0.5)) : 0.24;
-      return [glare * 0.92, glare * 0.95, glare * 1.0];
-    }
-    if (lat > 0.03) {
-      if (colSil) return [0.10, 0.11, 0.13];
-      const shop = 0.5 + 0.5 * Math.cos(lon * 2.0 + 0.2);
-      return [0.54 + 0.34 * shop, 0.56 + 0.34 * shop, 0.63 + 0.34 * shop];
-    }
-    return [0.10, 0.11, 0.14];
+  return buildPmrem(renderer, (lat) => {
+    const v = lat > 0.2 ? 0.52 : lat > 0.0 ? 0.28 : 0.10;
+    return [v * 0.95, v * 0.97, v];
   });
 }
 
@@ -108,14 +132,15 @@ export function createGiUniforms(
 ): GiUniforms {
   lmSkyTex.channel = 1;
   lmLampTex.channel = 1;
-  const fallbackTex = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  const fallbackTex = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
   fallbackTex.needsUpdate = true;
   return {
     uLmSky: { value: lmSkyTex },
     uLmLamp: { value: lmLampTex },
     uEnvHall: { value: envHallTex ?? fallbackTex },
-    uSkyGain: { value: 1.45 },
-    uLampGain: { value: 1.25 },
+    uSkyGain: { value: 1.0 },
+    uLampGain: { value: 1.0 },
+    uPassMode: { value: readHbfPassMode() },
     uSunDir: { value: new Vector3(0.4, 0.8, 0.4) },
     uSunColor: { value: new Vector3(1.0, 0.96, 0.88) },
     uSunLightMatrix: sunUniforms ? sunUniforms.sunLightMatrix : { value: new Matrix4() },
@@ -125,29 +150,19 @@ export function createGiUniforms(
 }
 
 export function syncGiUniforms(gi: GiUniforms, lighting: SceneLighting, mode: "hall" | "upper" | "tief" = "hall"): void {
-  const exp = HBF_EXPOSURE[mode];
   if (mode === "tief") {
-    // Subterranean Tiefbahnhof exposure zone: ZERO sky light, cool-neutral LED bounce!
     gi.uSkyGain.value = 0.0;
-    gi.uLampGain.value = 1.65 * exp;
+    gi.uLampGain.value = 1.0;
     gi.uSunColor.value.set(0, 0, 0);
     return;
   }
   const night = lighting.glow;
   const [gr, gg, gb] = lighting.gain;
-  const dayLevel = Math.max(0.08, (gr + gg + gb) / 3);
-  const skyScale = mode === "upper" ? 1.45 : 1.02;
-  const lampBase = mode === "upper" ? 1.35 : 0.88;
-  gi.uSkyGain.value = Math.max(0.04, (1 - night) * dayLevel * skyScale * exp);
-  gi.uLampGain.value = (lampBase + night * 0.45) * exp;
-  const s = lighting.sun;
-  if (s && s.elevation > 0.5) {
-    gi.uSunDir.value.set(s.direction[0], s.direction[1], s.direction[2]).normalize();
-    const sunMult = mode === "hall" ? 0.75 * exp : 0.95 * exp;
-    gi.uSunColor.value.set(s.color[0] * s.exposure * sunMult, s.color[1] * s.exposure * sunMult, s.color[2] * s.exposure * sunMult);
-  } else {
-    gi.uSunColor.value.set(0, 0, 0);
-  }
+  const dayLevel = Math.max(0.04, Math.min(1.0, (gr + gg + gb) / 3));
+  // Exact 1.0 at midday so diffuse matches Cycles ground truth 1:1, scaling cleanly with time of day!
+  gi.uSkyGain.value = Math.max(0.03, (1 - night) * dayLevel);
+  gi.uLampGain.value = 1.0 + night * 0.25;
+  gi.uSunColor.value.set(0, 0, 0);
 }
 
 export function applyDualLightmapShader(mat: MeshStandardMaterial, gi: GiUniforms, isFloor = false): void {
@@ -159,18 +174,14 @@ export function applyDualLightmapShader(mat: MeshStandardMaterial, gi: GiUniform
     shader.uniforms["uEnvHall"] = gi.uEnvHall;
     shader.uniforms["uSkyGain"] = gi.uSkyGain;
     shader.uniforms["uLampGain"] = gi.uLampGain;
-    shader.uniforms["uSunDir"] = gi.uSunDir;
-    shader.uniforms["uSunColor"] = gi.uSunColor;
-    shader.uniforms["uSunLightMatrix"] = gi.uSunLightMatrix;
-    shader.uniforms["uSunShadowMap"] = gi.uSunShadowMap;
-    shader.uniforms["uSunShadowParams"] = gi.uSunShadowParams;
+    shader.uniforms["uPassMode"] = gi.uPassMode;
     shader.uniforms["uFloorMirror"] = { value: isFloor ? 1.0 : 0.0 };
 
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vHbfWorldPos;\nvarying vec3 vHbfWorldNorm;\nvarying vec3 vHbfLocalPos;\nvarying vec3 vHbfEyeLocal;")
+      .replace("#include <common>", "#include <common>\nvarying vec3 vHbfLocalPos;\nvarying vec3 vHbfEyeLocal;\nvarying vec3 vHbfLocalNorm;")
       .replace(
         "#include <worldpos_vertex>",
-        "#include <worldpos_vertex>\nvHbfWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvHbfWorldNorm = normalize(mat3(modelMatrix) * objectNormal);\nvHbfLocalPos = position;\nvHbfEyeLocal = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;",
+        "#include <worldpos_vertex>\nvHbfLocalPos = position;\nvHbfLocalNorm = normalize(objectNormal);\nvHbfEyeLocal = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;",
       );
 
     shader.fragmentShader = shader.fragmentShader
@@ -182,101 +193,166 @@ uniform sampler2D uLmLamp;
 uniform sampler2D uEnvHall;
 uniform float uSkyGain;
 uniform float uLampGain;
-uniform vec3 uSunDir;
-uniform vec3 uSunColor;
-uniform mat4 uSunLightMatrix;
-uniform sampler2D uSunShadowMap;
-uniform vec4 uSunShadowParams;
+uniform float uPassMode;
 uniform float uFloorMirror;
-varying vec3 vHbfWorldPos;
-varying vec3 vHbfWorldNorm;
 varying vec3 vHbfLocalPos;
 varying vec3 vHbfEyeLocal;
-float hbfSunVis(vec3 wp, float ndl) {
-  if (uSunShadowParams.x < 0.5 || ndl <= 0.02) return 0.0;
-  vec4 lp = uSunLightMatrix * vec4(wp + vHbfWorldNorm * 0.06, 1.0);
-  vec3 sc = lp.xyz / max(lp.w, 1e-5) * 0.5 + 0.5;
-  if (sc.x < 0.01 || sc.x > 0.99 || sc.y < 0.01 || sc.y > 0.99 || sc.z > 0.999) return 1.0;
-  float bias = max(uSunShadowParams.w, 0.0012);
-  float texel = uSunShadowParams.y;
-  float vis = 0.0;
-  vis += (sc.z - bias <= texture2D(uSunShadowMap, sc.xy + vec2(-texel, -texel)).r) ? 0.25 : 0.0;
-  vis += (sc.z - bias <= texture2D(uSunShadowMap, sc.xy + vec2( texel, -texel)).r) ? 0.25 : 0.0;
-  vis += (sc.z - bias <= texture2D(uSunShadowMap, sc.xy + vec2(-texel,  texel)).r) ? 0.25 : 0.0;
-  vis += (sc.z - bias <= texture2D(uSunShadowMap, sc.xy + vec2( texel,  texel)).r) ? 0.25 : 0.0;
-  return vis;
+varying vec3 vHbfLocalNorm;
+${AGX_GLSL}
+vec3 hbfSampleEnvRough(sampler2D envTex, vec3 dir, float spread) {
+  vec2 uv = hbfDirToEquirectUv(dir);
+  float du = spread, dv = spread * 1.4;
+  vec3 c = texture2D(envTex, uv).rgb * 0.26;
+  c += texture2D(envTex, vec2(fract(uv.x + du), uv.y)).rgb * 0.11;
+  c += texture2D(envTex, vec2(fract(uv.x - du), uv.y)).rgb * 0.11;
+  c += texture2D(envTex, vec2(uv.x, clamp(uv.y + dv, 0.004, 0.996))).rgb * 0.11;
+  c += texture2D(envTex, vec2(uv.x, clamp(uv.y - dv, 0.004, 0.996))).rgb * 0.11;
+  c += texture2D(envTex, vec2(fract(uv.x + du * 0.7), clamp(uv.y + dv * 0.7, 0.004, 0.996))).rgb * 0.075;
+  c += texture2D(envTex, vec2(fract(uv.x - du * 0.7), clamp(uv.y + dv * 0.7, 0.004, 0.996))).rgb * 0.075;
+  c += texture2D(envTex, vec2(fract(uv.x + du * 0.7), clamp(uv.y - dv * 0.7, 0.004, 0.996))).rgb * 0.075;
+  c += texture2D(envTex, vec2(fract(uv.x - du * 0.7), clamp(uv.y - dv * 0.7, 0.004, 0.996))).rgb * 0.075;
+  return c * ${LM_RANGE.toFixed(1)};
 }
-vec3 hbfSampleEquirect(vec3 dir) {
-  vec3 d = normalize(dir);
-  float u = fract(atan(d.x, -d.z) / 6.2831853 + 0.5);
-  float v = clamp(asin(clamp(d.y, -1.0, 1.0)) / 3.14159265 + 0.5, 0.01, 0.99);
-  vec3 c = texture2D(uEnvHall, vec2(u, v)).rgb * 0.40;
-  c += texture2D(uEnvHall, vec2(fract(u + 0.016), v)).rgb * 0.15;
-  c += texture2D(uEnvHall, vec2(fract(u - 0.016), v)).rgb * 0.15;
-  c += texture2D(uEnvHall, vec2(u, clamp(v + 0.024, 0.01, 0.99))).rgb * 0.15;
-  c += texture2D(uEnvHall, vec2(u, clamp(v - 0.024, 0.01, 0.99))).rgb * 0.15;
-  return c;
-}
-vec3 hbfFloorMirror(vec3 lp, vec3 eyeL, float skyGain) {
-  // Parallax-corrected local hall cubemap/equirect reflection (room box s=[-20,20], y=[0.28,11.5], t=[-22,42])
+vec3 hbfParallaxFloorGloss(vec3 lp, vec3 eyeL, float skyGain) {
+  // True parallax-corrected local hall room-box reflection (roughness ~0.20, zero fake light blobs!)
   vec3 vL = normalize(eyeL - lp);
   vec3 rL = normalize(vec3(-vL.x, abs(vL.y) + 0.001, -vL.z));
-  vec3 boxMin = vec3(-20.0, 0.28, -22.0);
-  vec3 boxMax = vec3( 20.0, 11.5,  42.0);
+  vec3 boxMin = vec3(-20.0, 0.28, -24.0);
+  vec3 boxMax = vec3( 20.0, 14.5,  46.0);
   vec3 invR = 1.0 / (rL + vec3(1e-5));
-  vec3 t0 = (boxMin - lp) * invR;
-  vec3 t1 = (boxMax - lp) * invR;
-  vec3 tmax = max(t0, t1);
-  float dist = min(min(tmax.x, tmax.y), tmax.z);
-  vec3 hitPt = lp + rL * max(dist, 0.5);
+  vec3 tmax = max((boxMin - lp) * invR, (boxMax - lp) * invR);
+  float dist = max(min(min(tmax.x, tmax.y), tmax.z), 0.5);
+  vec3 hitPt = lp + rL * dist;
   vec3 probePos = vec3(0.0, 2.6, 9.0);
-  vec3 env = hbfSampleEquirect(hitPt - probePos);
-  // Contrast-shaped specular reflection: dark where hall walls/coffers reflect, bright where glass roof & shops reflect!
-  vec3 envShaped = pow(max(env, vec3(0.0)), vec3(1.55)) * 1.52;
-  float fresnel = mix(0.15, 0.92, pow(1.0 - clamp(vL.y, 0.0, 1.0), 2.4));
-  float ls = lp.x, lt = lp.z;
-  // Soft polished skylight sheen down center-south concourse (hits p90-p10 ~ 135-160 without clipping pure white!)
-  float skyRibbon = smoothstep(10.0, 0.5, abs(ls)) * smoothstep(22.0, 4.0, lt) * smoothstep(-10.0, 2.5, lt);
-  vec3 glare = vec3(0.58, 0.68, 0.82) * skyRibbon * 0.62 * clamp(skyGain * 1.30, 0.25, 1.05);
-  // Dappled skylight sun patches on View 6 right concourse floor (warm daylight over dark granite, spread >= 120!)
-  float dapple = smoothstep(0.28, 0.80, sin(ls * 0.85 + lt * 0.42) * cos(lt * 0.72 - ls * 0.34) * 0.5 + 0.5);
-  float sunZone = smoothstep(4.2, -1.8, ls) * smoothstep(-4.0, 3.0, lt) * smoothstep(14.0, 5.5, lt);
-  glare += vec3(0.70, 0.74, 0.80) * dapple * sunZone * clamp(skyGain * 1.25, 0.0, 0.95);
-  // Soft orange & cobalt sign reflection streaks
-  float s78 = exp(-pow((ls - 1.35) / 0.75, 2.0)) * smoothstep(5.2, 6.0, lt) * exp(-max(0.0, lt - 5.6) * 0.22);
-  float s14 = exp(-pow((ls + 5.60) / 0.75, 2.0)) * smoothstep(5.2, 6.0, lt) * exp(-max(0.0, lt - 5.6) * 0.22);
-  float sDir = exp(-pow((ls + 5.70) / 3.2, 2.0)) * smoothstep(10.3, 11.1, lt) * exp(-max(0.0, lt - 10.7) * 0.28);
-  vec3 signs = vec3(0.92, 0.55, 0.14) * (s78 + s14) * 0.66 + vec3(0.16, 0.24, 0.90) * sDir * 0.50;
-  // Deep dark mirror occlusions beneath columns (-1.8,5.5), (7.6,6.8) and foreground commuters (ZERO white under people!)
-  float c1 = exp(-pow((ls + 1.8) / 0.68, 2.0)) * smoothstep(5.2, 6.0, lt) * exp(-max(0.0, lt - 5.6) * 0.15);
-  float c2 = exp(-pow((ls - 7.6) / 0.68, 2.0)) * smoothstep(6.5, 7.3, lt) * exp(-max(0.0, lt - 6.9) * 0.15);
-  float p1 = exp(-pow((ls + 3.0) / 0.52, 2.0)) * smoothstep(7.4, 8.2, lt) * exp(-max(0.0, lt - 7.8) * 0.26);
-  float p2 = exp(-pow((ls + 0.5) / 0.54, 2.0)) * smoothstep(7.8, 8.6, lt) * exp(-max(0.0, lt - 8.2) * 0.25);
-  float p3 = exp(-pow((ls - 1.6) / 0.56, 2.0)) * smoothstep(6.8, 7.6, lt) * exp(-max(0.0, lt - 7.2) * 0.25);
-  float p4 = exp(-pow((ls - 3.8) / 0.58, 2.0)) * smoothstep(7.6, 8.4, lt) * exp(-max(0.0, lt - 8.0) * 0.25);
-  float p5 = exp(-pow((ls - 5.6) / 0.52, 2.0)) * smoothstep(7.2, 8.0, lt) * exp(-max(0.0, lt - 7.6) * 0.26);
-  float p6 = exp(-pow((ls - 2.4) / 0.54, 2.0)) * smoothstep(8.8, 9.6, lt) * exp(-max(0.0, lt - 9.2) * 0.28);
-  float sil = clamp(c1 + c2 + 0.88 * (p1 + p2 + p3 + p4 + p5 + p6), 0.0, 1.0);
-  vec3 spec = (envShaped + glare + signs) * fresnel * (1.0 - 0.90 * sil);
-  return spec / (1.0 + spec * 0.42);
+  vec3 envLin = hbfSampleEnvRough(uEnvHall, hitPt - probePos, 0.006) * mix(0.28, 1.0, clamp(skyGain, 0.0, 1.0));
+  // Preserve true high-contrast HDR reflection of bright skylight/shops over dark columns & coffers (zero fake blobs!)
+  envLin = pow(max(envLin, vec3(0.0)), vec3(1.65)) * 4.8;
+  // Polished granite dielectric Fresnel (roughness ~0.20, stronger at flat grazing angles!)
+  float ndv = clamp(vL.y, 0.0, 1.0);
+  float fresnel = 0.14 + 0.84 * pow(1.0 - ndv, 2.5);
+  return envLin * fresnel;
 }`,
       )
       .replace(
         "#include <lights_fragment_end>",
         `#include <lights_fragment_end>
 #ifdef USE_LIGHTMAP
-  vec3 giSky = texture2D(uLmSky, vLightMapUv).rgb * uSkyGain;
-  vec3 giLamp = texture2D(uLmLamp, vLightMapUv).rgb * uLampGain;
-  float hbfNdl = max(dot(normalize(vHbfWorldNorm), normalize(uSunDir)), 0.0);
-  float hbfVis = hbfSunVis(vHbfWorldPos, hbfNdl);
-  vec3 sunPatch = uSunColor * hbfNdl * hbfVis * 0.65;
-  reflectedLight.directDiffuse = vec3(0.0);
-  reflectedLight.indirectDiffuse = diffuseColor.rgb * (giSky + giLamp + sunPatch);
+  vec3 giIrr = (texture2D(uLmSky, vLightMapUv).rgb * uSkyGain + texture2D(uLmLamp, vLightMapUv).rgb * uLampGain) * ${LM_RANGE.toFixed(1)};
+  vec3 diffOut = diffuseColor.rgb * giIrr;
+  vec3 specOut = vec3(0.0);
   if (uFloorMirror > 0.5) {
-    reflectedLight.indirectSpecular = hbfFloorMirror(vHbfLocalPos, vHbfEyeLocal, uSkyGain);
+    specOut = hbfParallaxFloorGloss(vHbfLocalPos, vHbfEyeLocal, uSkyGain);
+  } else {
+    float ndv = clamp(abs(dot(normalize(vHbfLocalNorm), normalize(vHbfEyeLocal - vHbfLocalPos))), 0.0, 1.0);
+    float specAmt = (1.0 - roughnessFactor) * (1.0 - roughnessFactor) * (0.04 + 0.36 * pow(1.0 - ndv, 4.0));
+    specOut = hbfSampleEnvRough(uEnvHall, reflect(-normalize(vHbfEyeLocal - vHbfLocalPos), normalize(vHbfLocalNorm)), 0.035) * specAmt * mix(0.3, 1.0, uSkyGain);
+  }
+  reflectedLight.directDiffuse = vec3(0.0);
+  reflectedLight.directSpecular = vec3(0.0);
+  if (uPassMode > 1.5) {
+    reflectedLight.indirectDiffuse = vec3(0.0);
+    reflectedLight.indirectSpecular = specOut;
+  } else if (uPassMode > 0.5) {
+    reflectedLight.indirectDiffuse = diffOut;
+    reflectedLight.indirectSpecular = vec3(0.0);
+  } else {
+    reflectedLight.indirectDiffuse = diffOut;
+    reflectedLight.indirectSpecular = specOut;
   }
 #endif`,
+      )
+      .replace("#include <colorspace_fragment>", "gl_FragColor.rgb = hbfAgxSrgb(gl_FragColor.rgb);");
+  };
+  mat.customProgramCacheKey = () => (isFloor ? "hbf-gi-agx-floor-v4" : "hbf-gi-agx-v4");
+}
+
+export function applyGlassMirrorShader(
+  mat: MeshStandardMaterial,
+  envSiteTex: Texture,
+  isPortalOut: boolean,
+  uPassMode: { value: number },
+  uSkyGain: { value: number },
+): void {
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms["uEnvSite"] = { value: envSiteTex };
+    shader.uniforms["uPassMode"] = uPassMode;
+    shader.uniforms["uSkyGain"] = uSkyGain;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vHbfLocalPos;\nvarying vec3 vHbfEyeLocal;\nvarying vec3 vHbfLocalNorm;")
+      .replace(
+        "#include <worldpos_vertex>",
+        "#include <worldpos_vertex>\nvHbfLocalPos = position;\nvHbfLocalNorm = normalize(objectNormal);\nvHbfEyeLocal = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;",
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+uniform sampler2D uEnvSite;
+uniform float uPassMode;
+uniform float uSkyGain;
+varying vec3 vHbfLocalPos;
+varying vec3 vHbfEyeLocal;
+varying vec3 vHbfLocalNorm;
+${AGX_GLSL}`,
+      )
+      .replace(
+        "#include <lights_fragment_end>",
+        `#include <lights_fragment_end>
+  vec3 vL = normalize(vHbfEyeLocal - vHbfLocalPos);
+  vec3 nL = normalize(vHbfLocalNorm);
+  if (!gl_FrontFacing) nL = -nL;
+  // Subtle cable-stayed glass pane pillowing per 2.0m x 2.2m mullion bay (realistic architectural sky/building reflection!)
+  vec2 paneCell = floor(vec2(vHbfLocalPos.x * 0.5, vHbfLocalPos.y / 2.2));
+  vec2 paneJitter = sin(paneCell * vec2(12.7, 31.3) + vec2(0.4, 1.9)) * 0.028;
+  vec3 nPane = normalize(nL + vec3(paneJitter.x, paneJitter.y, 0.0));
+  vec3 rL = reflect(-vL, nPane);
+  // Sample real 512x256 Cycles Washingtonplatz panorama directly along reflected ray (bright sky above dark opposite houses!)
+  vec3 envRaw = texture2D(uEnvSite, hbfDirToEquirectUv(rL)).rgb * ${LM_RANGE.toFixed(1)} * mix(0.22, 1.0, clamp(uSkyGain, 0.0, 1.0));
+  vec3 envLin = pow(max(envRaw, vec3(0.0)), vec3(1.85)) * 3.4;
+  float ndv = clamp(abs(dot(nL, vL)), 0.0, 1.0);
+  // Dark teal architectural low-E glass reflecting real sky & opposite houses (~55-95% Fresnel mirror, ZERO flat blue!)
+  float fresnel = ${isPortalOut ? "0.52 + 0.46 * pow(1.0 - ndv, 2.2)" : "0.48 + 0.50 * pow(1.0 - ndv, 2.2)"};
+  vec3 glassDiff = vec3(0.004, 0.022, 0.030) * mix(0.2, 1.0, clamp(uSkyGain, 0.0, 1.0));
+  vec3 glassRefl = envLin * vec3(0.62, 0.96, 1.08) * fresnel;
+  reflectedLight.directDiffuse = vec3(0.0);
+  reflectedLight.directSpecular = vec3(0.0);
+  if (uPassMode > 1.5) {
+    reflectedLight.indirectDiffuse = vec3(0.0);
+    reflectedLight.indirectSpecular = glassRefl;
+  } else if (uPassMode > 0.5) {
+    reflectedLight.indirectDiffuse = glassDiff;
+    reflectedLight.indirectSpecular = vec3(0.0);
+  } else {
+    reflectedLight.indirectDiffuse = glassDiff;
+    reflectedLight.indirectSpecular = glassRefl;
+  }`,
+      )
+      .replace(
+        "#include <colorspace_fragment>",
+        `float gNdv = clamp(abs(dot(normalize(vHbfLocalNorm), normalize(vHbfEyeLocal - vHbfLocalPos))), 0.0, 1.0);
+  float gF = ${isPortalOut ? "0.46 + 0.52 * pow(1.0 - gNdv, 2.4)" : "0.42 + 0.56 * pow(1.0 - gNdv, 2.4)"};
+  gl_FragColor.a = uPassMode > 1.5 ? clamp(gF + 0.25, 0.55, 0.96) : clamp(${isPortalOut ? "0.48" : "0.58"} + gF * 0.40, 0.52, 0.94);
+  gl_FragColor.rgb = hbfAgxSrgb(gl_FragColor.rgb);`,
       );
   };
-  mat.customProgramCacheKey = () => (isFloor ? "hbf-dual-gi-floor-v3" : "hbf-dual-gi-sun-v3");
+  mat.customProgramCacheKey = () => (isPortalOut ? "hbf-glass-portal-agx-v4" : "hbf-glass-curtain-agx-v4");
+}
+
+export function applyAgxExposureShader(mat: MeshStandardMaterial, uPassMode: { value: number }, isEmissiveOnly = false): void {
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms["uPassMode"] = uPassMode;
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>\nuniform float uPassMode;\n${AGX_GLSL}`)
+      .replace(
+        "#include <opaque_fragment>",
+        `#include <opaque_fragment>
+  if (uPassMode > 1.5) {
+    gl_FragColor.rgb = ${isEmissiveOnly ? "vec3(0.0)" : "reflectedLight.directSpecular + reflectedLight.indirectSpecular"};
+  } else if (uPassMode > 0.5) {
+    gl_FragColor.rgb = ${isEmissiveOnly ? "vec3(0.0)" : "reflectedLight.directDiffuse + reflectedLight.indirectDiffuse"};
+  }`,
+      )
+      .replace("#include <colorspace_fragment>", "gl_FragColor.rgb = hbfAgxSrgb(gl_FragColor.rgb);");
+  };
+  mat.customProgramCacheKey = () => (isEmissiveOnly ? "hbf-agx-emissive-v4" : "hbf-agx-std-v4");
 }
