@@ -184,6 +184,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   }
   function paintScene(changedCamera: boolean): void {
     if (!camera) return;
+    city.refresh?.();
     const viewer = camera.perspective?.viewer;
     live.prepare(cut, viewer);
     const drawn = live.traffic(cut, camera, ui.selected);

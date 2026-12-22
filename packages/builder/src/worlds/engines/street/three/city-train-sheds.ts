@@ -2,7 +2,7 @@
 // Centraal's are: one opaque mesh of light steel ribs, eave beams, columns and the warm lamps hung under the roof, and
 // one mesh of glass drawn translucent over them. Both are built once for every shed of the map and drawn as two
 // bodies in the traffic pass, whose translucent batch lays the glass over the trains, platforms and people under it.
-import { finishSteps, renderLook, type WorkSteps } from "../../../core/index.ts";
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { cityMesh, illuminated, type CityMesh, type MeshSink } from "../../../shared/three/index.ts";
 import type { TrafficItem } from "../../../shared/three/index.ts";
 import type { Point } from "../../../shared/layout/index.ts";
@@ -13,6 +13,7 @@ import { landmarkSheds } from "../layout/city-map-landmarks.ts";
 import { ribStations, shedColumns, shedFrames, shedLamps, vaultPoint, type ShedFrame } from "../layout/city-map-sheds.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
+import { birHakeimHall } from "./station-place-paris.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 // Steps across the arch, how much light the glass lets through (its opacity), and the steel's and glass's colours
@@ -126,7 +127,7 @@ export function* trainShedBodiesInSteps(map: CityMap): WorkSteps<TrafficItem[]> 
   }
   const origin: Corner = [x, 0, z], frame = cityMesh(), pane = cityMesh();
   const butterfly = cityStreetscape(map.city)?.shedStyle === "butterfly";
-  const baked = map.city === "paris" && renderLook() === "detailed" ? "Bir-Hakeim" : undefined; // drawn by station-place-glb.ts
+  const baked = birHakeimHall(map) ? "Bir-Hakeim" : undefined; // drawn by station-place-glb.ts
   for (const shed of frames) {
     if (baked && shed.building.name === baked) continue;
     if (butterfly) {

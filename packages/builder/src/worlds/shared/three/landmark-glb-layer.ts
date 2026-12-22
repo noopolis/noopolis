@@ -9,10 +9,11 @@ import {
   applyDualLightmapShader, applySkylightShader, createGiUniforms, makeInteriorEnv, makeSkyEnv, syncGiUniforms,
   type GiUniforms, type SunShadowUniforms,
 } from "./landmark-gi-lightmap.ts";
+import { loadLandmarkFile } from "#landmark-models";
 import type { LandmarkGlbDraw, SceneLighting } from "./scene-frame.ts";
 
 export interface LandmarkSource {
-  load(id: string): Promise<Uint8Array | undefined>;
+  load?(id: string): Promise<Uint8Array | undefined>;
   prepare(scene: Object3D, lights: Scene): Promise<unknown>;
   renderer: WebGLRenderer;
   sunUniforms?: SunShadowUniforms | undefined;
@@ -39,18 +40,22 @@ interface LoadedLandmark {
   readonly shadowPairs: readonly ShadowProxyPair[];
 }
 
-function syncLights(sky: HemisphereLight, sun: DirectionalLight, lighting: SceneLighting, underground: boolean): void {
+export type LandmarkState = "loading" | "ready" | "failed";
+// What became of each file asked for, for the layout that stands in for a model that never comes.
+const states = new Map<string, LandmarkState>();
+
+/** Whether a landmark's file is on its way, drawn, or given up on after a second try. */
+export const landmarkState = (id: string): LandmarkState => states.get(id) ?? "loading";
+
+/** Records what became of a landmark's file. */
+export const noteLandmark = (id: string, state: LandmarkState): void => { states.set(id, state); };
+
+// A file that fails to load is asked for once more.
+const TRIES = 2;
+
+function syncLights(sky: HemisphereLight, sun: DirectionalLight, lighting: SceneLighting): void {
   const [gr, gg, gb] = lighting.gain;
   const night = lighting.glow;
-  if (underground) {
-    sky.color.setRGB(0.68, 0.70, 0.74);
-    sky.groundColor.setRGB(0.32, 0.31, 0.30);
-    sky.intensity = 0.65;
-    sun.position.set(12, 65, -18);
-    sun.color.setRGB(0.96, 0.97, 1.0);
-    sun.intensity = 0.75;
-    return;
-  }
   sky.color.setRGB(0.64 * gr + 0.12 * (1 - night), 0.74 * gg + 0.14 * (1 - night), 0.88 * gb + 0.16 * (1 - night));
   sky.groundColor.setRGB(0.34 * gr, 0.33 * gg, 0.32 * gb);
   sky.intensity = 0.85 * (1 - night * 0.60) + 0.22;
@@ -193,13 +198,6 @@ export class LandmarkGlbLayer {
     return false;
   }
 
-  /** True while at least one requested landmark GLB is still fetching/compiling. */
-  pending(draws: readonly LandmarkGlbDraw[] | undefined): boolean {
-    if (!draws?.length) return false;
-    for (const draw of draws) if (!this.ready(draw.id)) return true;
-    return false;
-  }
-
   /** Returns detached shadow proxies positioned in world space so SunShadowPass never reparents scene meshes. */
   shadowObjects(draws: readonly LandmarkGlbDraw[] | undefined): readonly Object3D[] {
     if (!draws?.length) return [];
@@ -207,8 +205,6 @@ export class LandmarkGlbLayer {
     for (const draw of draws) {
       const entry = this.loaded.get(draw.id);
       if (!entry) continue;
-      const hide = draw.hideGroups?.length ? new Set(draw.hideGroups) : null;
-      if (hide?.has("Station_Exterior")) continue;
       entry.root.position.set(draw.at[0], draw.at[1], draw.at[2]);
       entry.root.rotation.set(0, -draw.yaw, 0);
       entry.root.scale.setScalar(draw.scale);
@@ -227,17 +223,11 @@ export class LandmarkGlbLayer {
   emit(target: Object3D[], draws: readonly LandmarkGlbDraw[] | undefined, lighting: SceneLighting): void {
     if (!draws?.length) return;
     let drewAny = false;
-    let underground = false;
     const night = lighting.glow;
     for (const draw of draws) {
       if (!this.ready(draw.id)) continue;
       const entry = this.loaded.get(draw.id);
       if (!entry) continue;
-      const hide = draw.hideGroups?.length ? new Set(draw.hideGroups) : null;
-      if (hide && hide.has("Station_Exterior")) underground = true;
-      for (const child of entry.root.children[0]?.children ?? []) {
-        child.visible = !hide || !hide.has(child.name);
-      }
       if (entry.giUniforms) syncGiUniforms(entry.giUniforms, lighting);
       const envScale = 1.0 - night * 0.62;
       for (const item of entry.envTargets) {
@@ -252,7 +242,7 @@ export class LandmarkGlbLayer {
       drewAny = true;
     }
     if (drewAny) {
-      syncLights(this.sky, this.sun, lighting, underground);
+      syncLights(this.sky, this.sun, lighting);
       this.sky.updateMatrixWorld(true);
       this.sun.updateMatrixWorld(true);
       target.push(this.sky, this.sun);
@@ -261,7 +251,7 @@ export class LandmarkGlbLayer {
 
   dispose(): void {
     this.disposed = true;
-    for (const entry of this.loaded.values()) if (entry) disposeLandmark(entry);
+    for (const [id, entry] of this.loaded) if (entry) { disposeLandmark(entry); noteLandmark(id, "loading"); }
     this.loaded.clear();
     this.skyEnvRt?.dispose();
     this.skyEnvRt = null;
@@ -272,15 +262,22 @@ export class LandmarkGlbLayer {
   }
 
   private async fetch(id: string): Promise<void> {
+    for (let left = TRIES; left > 0 && !this.disposed; left--) if (await this.load(id)) return;
+    if (!this.disposed) noteLandmark(id, "failed");
+  }
+
+  // Whether nothing more is to be done for the file: it is in, it does not exist, or the view closed.
+  private async load(id: string): Promise<boolean> {
     try {
-      const bytes = await this.source.load(id);
-      if (!bytes || this.disposed) return;
+      const bytes = await (this.source.load ?? loadLandmarkFile)(id);
+      if (this.disposed) return true;
+      if (!bytes) { noteLandmark(id, "failed"); return true; }
       this.skyEnvRt ??= makeSkyEnv(this.source.renderer);
       this.interiorEnvRt ??= makeInteriorEnv(this.source.renderer);
       const parsed = await parseLandmarkGlb(bytes, this.skyEnvRt.texture, this.interiorEnvRt.texture, this.source.sunUniforms);
       if (this.disposed) {
         disposeLandmark(parsed);
-        return;
+        return true;
       }
       const probe = new Scene();
       probe.add(parsed.root, this.sky, this.sun);
@@ -288,11 +285,13 @@ export class LandmarkGlbLayer {
       probe.clear();
       if (this.disposed) {
         disposeLandmark(parsed);
-        return;
+        return true;
       }
       this.loaded.set(id, parsed);
+      noteLandmark(id, "ready");
+      return true;
     } catch {
-      // Offline file or missing asset keeps CitySolids fallback cleanly.
+      return false;
     }
   }
 }

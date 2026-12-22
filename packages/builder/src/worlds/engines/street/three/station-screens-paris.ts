@@ -13,6 +13,7 @@ import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import {
   computePlatformDepartures, type PlatformDepartureSpec, type StationDeparture,
 } from "../layout/station-departures.ts";
+import { birHakeimHall } from "./station-place-paris.ts";
 import {
   addBirdSpikes, addGlassReflection, addPlatformPosts, addTwinHangers, bevelBox, calibrateBoardMesh,
   cityMesh, createScreenCache, drawFaceDisc, drawFaceRect, drawFaceRing, liveRoofHeightAbove,
@@ -20,9 +21,18 @@ import {
   type ScreenPlacementRecord, type StationScreenContext,
 } from "./station-screens-kit.ts";
 
+// Depths in metres: `badge` and `glass` in front of the face, `text` in front of the board's middle plane at half its
+// depth, `over` for text on a badge, `card` in front of a badge, and how far the casing stays behind (`recess`).
 export const PARIS_SIEL_METRICS = {
+  widthM: 1.18, heightM: 0.48, depthM: 0.14, screenFaceHeightM: 0.322, digitHeightM: 0.142,
+  badge: 0.002, glass: 0.002, text: 0.007, over: 0, card: 0.001, divider: 0.005, recess: 0,
+};
+// The Detailed look draws the board at its photographed size, its layers far enough apart to stay steady up close.
+const DETAILED_SIEL_METRICS: typeof PARIS_SIEL_METRICS = {
   widthM: 1.08, heightM: 0.44, depthM: 0.13, screenFaceHeightM: 0.295, digitHeightM: 0.132,
-} as const;
+  badge: 0.006, glass: 0.004, text: 0.014, over: 0.002, card: 0.003, divider: 0.006, recess: 0.024,
+};
+const sielMetrics = () => renderLook() === "detailed" ? DETAILED_SIEL_METRICS : PARIS_SIEL_METRICS;
 
 const HEADER_PEARL = "#e0dcd2", NAVY_INK = "#192642", SCREEN_BLACK = "#0b0d10";
 const CARD_WHITE = "#d0d8e2", AMBER_LED = "#ffc824", RED_ALERT = "#e04838";
@@ -63,10 +73,10 @@ function formatSielDigit(entry: StationDeparture | undefined): { readonly text: 
 function drawSielFace(
   mesh: CityMesh, lineId: string, directionLabel: string, departures: readonly StationDeparture[], simSecondsOfDay: number, dir: 1 | -1,
 ): void {
-  const M = PARIS_SIEL_METRICS, hw = M.widthM / 2, hh = M.heightM / 2;
+  const M = sielMetrics(), hw = M.widthM / 2, hh = M.heightM / 2;
   const lineMeta = LINE_COLORS[lineId] ?? LINE_COLORS["line-m6"]!;
   const reverse = dir < 0, xPos = (lx: number) => dir * lx;
-  const faceZ = dir * (M.depthM / 2 + 0.002), badgeZ = faceZ + dir * 0.006, textZ = faceZ + dir * 0.012;
+  const faceZ = dir * (M.depthM / 2 + 0.002), badgeZ = faceZ + dir * M.badge, textZ = dir * (M.depthM / 2 + M.text);
   const headerH = 0.120, screenTop = hh - headerH, screenBot = -hh + 0.038;
 
   // Pearl-white enamel top header: (M) ring + solid line-color circle + dark-navy terminus.
@@ -82,12 +92,12 @@ function drawSielFace(
   const splitX = -0.02;
   drawFaceRect(mesh, -hw + 0.014, splitX, screenBot + 0.008, screenTop - 0.006, faceZ, selfLit(SCREEN_BLACK), dir);
   drawFaceRect(mesh, splitX, hw - 0.014, screenBot + 0.008, screenTop - 0.006, faceZ, selfLit(CARD_WHITE), dir);
-  addGlassReflection(mesh, -hw + 0.014, splitX, screenBot + 0.008, screenTop - 0.006, faceZ + dir * 0.004, dir, "#1c222a");
+  addGlassReflection(mesh, -hw + 0.014, splitX, screenBot + 0.008, screenTop - 0.006, faceZ + dir * M.glass, dir, "#1c222a");
 
   const leftMid = (-hw + 0.014 + splitX) / 2, col1X = -hw + 0.165, col2X = splitX - 0.145;
   drawSignLine(mesh, "1er métro", { x: xPos(col1X), y: screenTop - 0.052, z: textZ, height: 0.030, width: 0.22, depth: 0, face: selfLit("#f4f8fc"), reverse });
   drawSignLine(mesh, "2e métro", { x: xPos(col2X), y: screenTop - 0.052, z: textZ, height: 0.030, width: 0.22, depth: 0, face: selfLit("#f4f8fc"), reverse });
-  drawFaceRect(mesh, leftMid - 0.005, leftMid + 0.005, screenBot + 0.060, screenTop - 0.088, badgeZ, selfLit("#f4f8fc"), dir);
+  drawFaceRect(mesh, leftMid - 0.005, leftMid + 0.005, screenBot + 0.060, screenTop - 0.088, faceZ + dir * M.divider, selfLit("#f4f8fc"), dir);
 
   const d1 = formatSielDigit(departures[0]), d2 = formatSielDigit(departures[1]);
   drawSignLine(mesh, d1.text, { x: xPos(col1X), y: screenBot + 0.068, z: textZ, height: M.digitHeightM, width: 0.22, depth: 0, face: d1.col, reverse });
@@ -97,11 +107,11 @@ function drawSielFace(
   const clock = simClockParts(simSecondsOfDay);
   const clkX0 = hw - 0.255, clkX1 = hw - 0.024, clkY0 = screenTop - 0.066, clkY1 = screenTop - 0.012;
   drawFaceRect(mesh, clkX0, clkX1, clkY0, clkY1, badgeZ, selfLit("#101318"), dir);
-  drawSignLine(mesh, clock.hhmmss, { x: xPos((clkX0 + clkX1) / 2), y: clkY0 + 0.011, z: textZ + dir * 0.002, height: 0.032, width: clkX1 - clkX0 - 0.02, depth: 0, face: selfLit(AMBER_LED), reverse });
+  drawSignLine(mesh, clock.hhmmss, { x: xPos((clkX0 + clkX1) / 2), y: clkY0 + 0.011, z: textZ + dir * M.over, height: 0.032, width: clkX1 - clkX0 - 0.02, depth: 0, face: selfLit(AMBER_LED), reverse });
   const ix0 = splitX + 0.030, iy0 = screenTop - 0.066;
   drawFaceRect(mesh, ix0, ix0 + 0.048, iy0, iy0 + 0.048, badgeZ, RATP_BLUE, dir);
-  drawFaceRect(mesh, ix0 + 0.005, ix0 + 0.043, iy0 + 0.005, iy0 + 0.043, badgeZ + dir * 0.003, selfLit(CARD_WHITE), dir);
-  drawSignLine(mesh, "i", { x: xPos(ix0 + 0.024), y: iy0 + 0.010, z: textZ + dir * 0.002, height: 0.030, width: 0.024, depth: 0, face: RATP_BLUE, reverse });
+  drawFaceRect(mesh, ix0 + 0.005, ix0 + 0.043, iy0 + 0.005, iy0 + 0.043, badgeZ + dir * M.card, selfLit(CARD_WHITE), dir);
+  drawSignLine(mesh, "i", { x: xPos(ix0 + 0.024), y: iy0 + 0.010, z: textZ + dir * M.over, height: 0.030, width: 0.024, depth: 0, face: RATP_BLUE, reverse });
 
   const primary = departures[0];
   const lines = primary?.status === "cancelled" ? ["Train supprimé", "Prochain départ", "sur ce quai"]
@@ -119,11 +129,11 @@ export function buildParisSielMesh(
 ): CityMesh {
   const sec = Math.floor(((simSecondsOfDay % 86400) + 86400) % 86400);
   const mKey = mount.mode === "ceiling" ? `c:${mount.hangerLenM.toFixed(2)}` : `g:${mount.centerHeightM.toFixed(2)}:${mount.postHalfSpanM.toFixed(2)}`;
+  const M = sielMetrics();
   const depKey = departures.map((d) => `${d.status}:${d.delayMinutes}:${d.atPlatform ? 0 : d.minutes}`).join(";");
-  return sielCache.getOrBuild(`paris-siel::${lineId}::${directionLabel}::${mKey}::${sec}::${depKey}`, () => {
-    const M = PARIS_SIEL_METRICS, mesh = cityMesh();
-    // Recessed casing stays 18 mm behind face planes so stacked header/card/clock quads never z-fight.
-    bevelBox(mesh, 0, -M.heightM / 2, 0, M.widthM, M.heightM, M.depthM - 0.024, 0.012, "#1c2026");
+  return sielCache.getOrBuild(`paris-siel::${M.widthM}::${lineId}::${directionLabel}::${mKey}::${sec}::${depKey}`, () => {
+    const mesh = cityMesh();
+    bevelBox(mesh, 0, -M.heightM / 2, 0, M.widthM, M.heightM, M.depthM - M.recess, 0.012, "#1c2026");
     for (const dir of [1, -1] as const) drawSielFace(mesh, lineId, directionLabel, departures, simSecondsOfDay, dir);
     if (mount.mode === "ceiling") {
       addTwinHangers(mesh, 0.34, M.heightM / 2, mount.hangerLenM, 0.018, GALV_PIPE, true);
@@ -219,16 +229,16 @@ interface ParisPlatformMount {
   readonly deckY: number; readonly mount: ParisMountSpec;
 }
 
-const parisLayoutCache = new WeakMap<CityMap, Map<boolean, {
+const parisLayoutCache = new WeakMap<CityMap, Map<string, {
   readonly siels: readonly ParisPlatformMount[];
   readonly signs: readonly { readonly id: string; readonly kind: "name" | "sortie"; readonly stationId: string; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[]; readonly deckY: number; readonly mount: ParisMountSpec }[];
   readonly props: readonly { readonly id: string; readonly kind: "lamp" | "seat"; readonly at: readonly [number, number, number]; readonly heading: number }[];
 }>>();
 
 function resolveParisLayout(map: CityMap) {
-  const detailed = renderLook() === "detailed";
+  const hall = birHakeimHall(map), M = sielMetrics(), mode = `${M.widthM}:${hall ? "hall" : "map"}`;
   let byMode = parisLayoutCache.get(map);
-  const cached = byMode?.get(detailed);
+  const cached = byMode?.get(mode);
   if (cached) return cached;
   const transit = cityTransit("paris"), elev = cityRailElevation(map), unit = 1 / CITY_UNIT;
   const siels: ParisPlatformMount[] = [];
@@ -260,7 +270,7 @@ function resolveParisLayout(map: CityMap) {
         const dirLabel = meta.termini[dirIdx]!;
         const ptAt = (f: number): readonly [number, number] => [u[0] * (lo[0] + span * f) + v[0] * midT, u[1] * (lo[0] + span * f) + v[1] * midT];
 
-        const isBirHakeim = detailed && stop.id === "bir-hakeim";
+        const isBirHakeim = hall && stop.id === "bir-hakeim";
         const sielFracs = isBirHakeim ? [0.40, 0.72] : [0.30, 0.70];
         for (const [k, f] of sielFracs.entries()) {
           const pt = ptAt(f), roofH = isBirHakeim ? 4.65 : liveRoofHeightAbove(map, pt, platY);
@@ -268,7 +278,7 @@ function resolveParisLayout(map: CityMap) {
             const posts = safePlatformSpot(map, ring, pt, across, 0.34);
             if (!posts) continue;
             const centerH = isBirHakeim ? 3.04 : 3.22;
-            const hangerLenM = Math.max(0.45, roofH - (centerH + PARIS_SIEL_METRICS.heightM / 2) + 0.12);
+            const hangerLenM = Math.max(0.45, roofH - (centerH + M.heightM / 2) + 0.12);
             siels.push({
               id: `paris-siel-${line.id}-${stop.id}-p${sideIdx}-${k}`, lineId: serviceId, stationId: stop.id, directionLabel: dirLabel,
               spec: { stationId: `paris-${stop.id}`, platformLabel: dirLabel, stopIds: [stopId], services: [serviceId], formatService: () => ({ line: `M${meta.code}`, destination: dirLabel }) },
@@ -318,13 +328,13 @@ function resolveParisLayout(map: CityMap) {
   }
   const result = { siels, signs, props };
   if (!byMode) { byMode = new Map(); parisLayoutCache.set(map, byMode); }
-  byMode.set(detailed, result);
+  byMode.set(mode, result);
   return result;
 }
 
 /** Returns inspectable placement metadata for Paris elevated Metro SIEL screens and signs. */
 export function parisStationPlacements(map: CityMap): ScreenPlacementRecord[] {
-  const layout = resolveParisLayout(map), M = PARIS_SIEL_METRICS;
+  const layout = resolveParisLayout(map), M = sielMetrics();
   return [
     ...layout.siels.map((m): ScreenPlacementRecord => ({
       id: m.id, cityId: "paris", kind: "screen", at: m.at, heading: m.heading,

@@ -211,8 +211,6 @@ export interface LandmarkGlbDraw {
   readonly at: readonly [number, number, number];
   readonly yaw: number;
   readonly scale: number;
-  readonly hideGroups?: readonly string[];
-  readonly groundCavity?: Vertices;
 }
 
 export interface SceneFrame {

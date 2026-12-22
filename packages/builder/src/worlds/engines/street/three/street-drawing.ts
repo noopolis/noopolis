@@ -1,13 +1,14 @@
 // The street scenes the view draws: the layout's scenes lettered with their names, with vertex buffers.
 import { asMesh, drawSignLine, floatParkName, mountRoofName } from "../../../shared/three/index.ts";
-import type { CityMesh, TrafficItem } from "../../../shared/three/index.ts";
+import type { Backdrop, CityMesh, TrafficItem } from "../../../shared/three/index.ts";
 import { societyOutfits, transportKindIds, transportKindOf } from "@noopolis/model";
 import type { CharacterDressing, FurnitureDressing, HouseType, NetworkDressing, PlaceDressings, Society, TransportDressing, TransportKindId, TransportNetwork, VehicleModel } from "@noopolis/model";
 import { liveBodyLooks, skins, finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { cityBackdrop, shellPaint } from "./city-backdrop.ts";
 import { collectLandmarkNightEffectsInSteps, type DrawnLandmarkEffect } from "./city-landmark-effects.ts";
 import { collectVenueMeshes, type DrawnVenueMeshes } from "./pompeii-venue-meshes.ts";
-import { trainShedBodiesInSteps } from "./city-train-sheds.ts";
+import { trainShedBodies, trainShedBodiesInSteps } from "./city-train-sheds.ts";
+import { birHakeimHall } from "./station-place-paris.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { cityOverview, loadCityPage, workingPageKeys } from "../layout/city-paged.ts";
 import { pagedBackdrop } from "./city-paged-backdrop.ts";
@@ -29,6 +30,8 @@ export type DrawnStreetScene = StreetScene<CityMesh> & {
   landmarkEffects?: DrawnLandmarkEffect[];
   // Scheduled venue meshes (Pompeii's theatre awning), drawn by the clock.
   venueMeshes?: DrawnVenueMeshes;
+  // Draws the map around the scene anew when an authored station hall comes or goes (a look change, a file that fails).
+  refresh?: () => void;
 };
 export type DrawnSceneBuilder = (project: Society, furniture?: boolean, includeDistricts?: boolean) => DrawnStreetScene;
 // A builder that also builds in steps pausing between parts of the scene.
@@ -50,16 +53,26 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
     yield;
     const map = cityMapFor(drawn.mapCity, drawn.mapArea);
     const city = drawn.mapCity, overview = cityOverview(city);
-    const backdrop = cityBackdrop(map, drawn.mapSkip, {
-      framed: !!(overview || drawn.mapArea), interiors: drawn.mapInteriors,
-    });
+    const skip = drawn.mapSkip, options = { framed: !!(overview || drawn.mapArea), interiors: drawn.mapInteriors };
+    // A paged city's world sits on its working map, the rest of the city streamed in around it (city-paged-backdrop.ts).
+    const around = (base: Backdrop): Backdrop => overview
+      ? pagedBackdrop(base, map, { city, overview, working: workingPageKeys(city), loadPage: (key) => loadCityPage(city, key) })
+      : base;
+    const backdrop = cityBackdrop(map, skip, options);
     if (backdrop.extent) drawn.panBounds = [...backdrop.extent];
     // A close opening frame sets the initial zoom. Dragging can still reach the mapped streets.
     else if (drawn.frame && !drawn.mapArea) drawn.panBounds = [...map.bounds];
-    // A paged city's world sits on its working map, the rest of the city streamed in around it (city-paged-backdrop.ts).
-    drawn.mesh.backdrop = overview
-      ? pagedBackdrop(backdrop, map, { city, overview, working: workingPageKeys(city), loadPage: (key) => loadCityPage(city, key) })
-      : backdrop;
+    drawn.mesh.backdrop = around(backdrop);
+    if (city === "paris") {
+      let hall = !!birHakeimHall(map);
+      drawn.refresh = () => {
+        const stands = !!birHakeimHall(map);
+        if (stands === hall) return;
+        hall = stands;
+        drawn.mesh.backdrop = around(cityBackdrop(map, skip, options));
+        drawn.sheds = trainShedBodies(map);
+      };
+    }
     drawn.visits = withPompeiiDomusVisits(map, mapVisits(map, drawn.mapSkip, (b) => shellPaint(b, map.city)), (b) => !!mapLandmark(map, b));
     yield;
     drawn.sheds = yield* trainShedBodiesInSteps(map);

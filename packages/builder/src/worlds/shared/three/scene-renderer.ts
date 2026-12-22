@@ -16,7 +16,6 @@ import { BodyDraws } from "./body-draws.ts";
 import { PersonLayer } from "./person-glb-layer.ts";
 import { loadCharacterFile } from "#person-characters";
 import { LandmarkGlbLayer } from "./landmark-glb-layer.ts";
-import { loadLandmarkFile } from "#landmark-models";
 import { DotDraws } from "./dot-draws.ts";
 import { TreeLayer } from "./tree-material.ts";
 import { TileProps } from "./tile-props.ts";
@@ -77,7 +76,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const looks = new LookPipeline(renderer), canal = new CanalSurface();
   // People who wear authored characters draw as them once each is in (person-glb-layer.ts).
   const people = new PersonLayer({ load: loadCharacterFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights) });
-  const landmarks = new LandmarkGlbLayer({ load: loadLandmarkFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights), renderer, sunUniforms: sun.uniforms });
+  const landmarks = new LandmarkGlbLayer({ prepare: (object, lights) => renderer.compileAsync(object, camera, lights), renderer, sunUniforms: sun.uniforms });
   const materials = new SceneMaterials({ ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   const far = new FarField(renderer, materials);
   const dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeLayer(materials.model(true, "solid"));
@@ -260,8 +259,10 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       castTraffic = sun.wantsTrafficCasters(frame.view, frame.lighting.sun, isPixel);
       let tileSig = 0;
       light.apply(materials, frame.backdrop?.light);
-      if (frame.groundCut?.cavity.length) { emit(whole(frame.groundCut.cavity), materials.stencilMask(1)); if (frame.groundCut.cap?.length) emit(whole(frame.groundCut.cap), materials.stencilMask(0)); }
-      for (const lm of frame.landmarkModels ?? []) if (lm.groundCavity?.length && landmarks.ready(lm.id)) emit(whole(lm.groundCavity), materials.stencilMask(1));
+      if (frame.groundCut?.cavity.length) {
+        emit(whole(frame.groundCut.cavity), materials.stencilMask(1));
+        if (frame.groundCut.cap?.length) emit(whole(frame.groundCut.cap), materials.stencilMask(0));
+      }
       const collect = (draw: TileDraw, shadowOnly = false): void => {
         const held = tileRanges(draw.tile);
         if (shadowOnly && held) castTile(draw, held, visibility, casters);

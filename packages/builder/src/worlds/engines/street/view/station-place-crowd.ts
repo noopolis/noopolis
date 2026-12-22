@@ -1,120 +1,92 @@
-// Living platform commuters for Detailed-look station halls driven by the simulation clock so
-// platforms show realistic passengers waiting and walking without overlapping tracks, stairs or railings.
-import { renderLook } from "../../../core/index.ts";
-import { walkPhaseFromDistance } from "../../../shared/layout/index.ts";
+// The commuters on the platforms of an authored station hall (Detailed look only): people who wait, talk, sit and stroll,
+// placed clear of the riders' strip, the stairs and the walls. The clock drives them, so a replay shows the same crowd.
+import { MODEL_PER_METRE, robotSeatHeight, walkPhaseFromDistance } from "../../../shared/layout/index.ts";
+import { landmarkState } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
-import { parisBirHakeimFrameForTest } from "../three/station-place-paris.ts";
+import { BIR_HAKEIM_PLAN } from "../layout/paris-bir-hakeim-plan.ts";
+import { birHakeimLocalToWorld, type BirHakeimTrackFrame } from "../layout/paris-bir-hakeim-track.ts";
+import { BIR_HAKEIM_HALL, birHakeimHall } from "../three/station-place-paris.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 
-// Verified deterministic adult commuter IDs wearing dark/muted everyday clothes.
-const PARIS_COMMUTER_SEEDS = [
-  172, 18, 40, 144, 199, 353, 387, 404, 408, 492, 507, 522, 574, 586,
+// Adults in plain, dark or pale everyday clothes, women and men in turn.
+const COMMUTERS = [
+  126, 18, 131, 39, 185, 65, 188, 115, 215, 144, 264, 145, 387, 172, 505, 199, 507, 232, 542, 243, 549, 245,
+  578, 359, 740, 373, 820, 393, 1009, 404, 1012, 406, 1026, 408, 1028, 416, 1049, 449, 1100, 463, 1240, 496, 1283, 501,
+  1303, 522, 1344, 574,
 ] as const;
 
-interface PlatformSpot {
-  readonly s: number;
-  readonly t: number;
-  readonly ds: number;
-  readonly dt: number;
-  readonly moving?: boolean;
-  readonly span?: number;
+const WALK_MPS = 1.05, TURN_S = 3.5;
+
+// Someone on a platform `t` metres from the middle of the hall, looking along (ds, dt): dt < 0 looks at the tracks.
+interface Spot {
+  readonly s: number; readonly t: number; readonly ds: number; readonly dt: number;
   readonly activity: string;
+  readonly seated?: boolean;
+  /** Metres walked along the platform and back, from `s` on. */
+  readonly stroll?: number;
 }
 
-// Paris Bir-Hakeim platform commuters positioned strictly clear of tracks (|t| >= 4.25),
-// cut-in stairwells (side +1: s in [3.5, 11.5], t >= 5.55; side -1: s in [-11.5, -3.5], t <= -5.55),
-// benches, and platform end railings.
-const PARIS_BIR_HAKEIM_SPOTS: readonly PlatformSpot[] = [
-  // Right platform (+t): walkers and waiting commuters strictly clear of stair well [3.5..11.5, t>=5.55]
-  { s: -15.6, t: 5.55, ds: -0.99, dt: -0.08, moving: true, span: 3.5, activity: "browsing" },
-  { s: -6.5, t: 4.55, ds: -0.98, dt: -0.15, moving: true, span: 4.5, activity: "browsing" },
-  { s: -2.2, t: 4.85, ds: -0.95, dt: 0.20, moving: true, span: 3.6, activity: "browsing" },
-  { s: 7.5, t: 4.45, ds: -0.92, dt: -0.15, moving: true, span: 4.2, activity: "checking" },
-  { s: 14.5, t: 5.20, ds: -0.40, dt: -0.92, activity: "checking" },
-  { s: 21.5, t: 4.75, ds: -0.88, dt: 0.35, moving: true, span: 4.2, activity: "browsing" },
-  // Left platform (-t): commuters standing and strolling strictly clear of stair well [-11.5..-3.5, t<=-5.55]
-  { s: -15.2, t: -5.15, ds: 0.32, dt: 0.94, activity: "checking" },
-  { s: -13.6, t: -4.85, ds: -0.55, dt: 0.84, activity: "talking" },
-  { s: -7.5, t: -4.45, ds: 0.25, dt: 0.97, activity: "checking" },
-  { s: -2.0, t: -4.90, ds: -0.45, dt: 0.89, activity: "listening" },
-  { s: 2.2, t: -5.30, ds: 0.65, dt: 0.76, activity: "talking" },
-  { s: 9.2, t: -4.75, ds: 0.15, dt: 0.98, activity: "checking" },
-  { s: 14.5, t: -5.20, ds: 0.85, dt: 0.42, moving: true, span: 4.2, activity: "browsing" },
-  { s: 21.0, t: -5.00, ds: -0.20, dt: 0.98, activity: "checking" },
+const { benches } = BIR_HAKEIM_PLAN;
+const seat = (row: number, place: number, activity: string): Spot =>
+  ({ s: benches.at[row]! + (place - 1.5) * 0.95, t: benches.seat, ds: 0, dt: -1, activity, seated: true });
+const stand = (s: number, t: number, ds: number, dt: number, activity: string): Spot => ({ s, t, ds, dt, activity });
+const stroll = (s: number, length: number): Spot => ({ s, t: 5.4, ds: 1, dt: 0, activity: "browsing", stroll: length });
+const pair = (s: number, t: number): Spot[] => [stand(s - 0.42, t, 1, -0.25, "talking"), stand(s + 0.42, t - 0.12, -1, 0.1, "listening")];
+
+const PLATFORMS: readonly { readonly side: 1 | -1; readonly spots: readonly Spot[] }[] = [
+  { side: 1, spots: [
+    seat(0, 0, "checking"), seat(0, 1, "browsing"), seat(1, 1, "checking"), seat(1, 3, "browsing"), seat(2, 0, "talking"), seat(2, 1, "listening"), seat(3, 2, "checking"),
+    ...pair(-34.5, 6.4), ...pair(-18.8, 6.45), ...pair(10.4, 6.35),
+    stand(-37.6, 6.3, -0.3, -1, "checking"), stand(-22.6, 6.4, 0.2, -1, "checking"), stand(-15.2, 6.5, 0.8, -0.6, "browsing"),
+    stand(-5.6, 6.35, -0.4, -1, "checking"), stand(-2.1, 6.5, 0.1, -1, "browsing"), stand(13.4, 6.4, 1, -0.3, "checking"),
+    stand(27.6, 6.3, -0.5, -1, "checking"), stand(37.2, 6.35, -0.9, -0.5, "browsing"),
+    stroll(-31, 11), stroll(-8, 14), stroll(28, 9),
+  ] },
+  { side: -1, spots: [
+    seat(0, 1, "checking"), seat(0, 2, "browsing"), seat(1, 0, "talking"), seat(1, 1, "listening"), seat(2, 2, "checking"), seat(2, 3, "browsing"), seat(3, 0, "browsing"), seat(3, 2, "checking"),
+    ...pair(-31.8, 6.4), ...pair(-4.6, 6.4), ...pair(28.6, 6.35),
+    stand(-36.4, 6.4, 0.4, -1, "checking"), stand(-21.4, 6.3, -0.1, -1, "browsing"), stand(-17.2, 6.45, 0.5, -1, "checking"),
+    stand(0.6, 6.4, 0.3, -1, "checking"), stand(9.6, 6.5, -0.6, -0.8, "browsing"), stand(14.2, 6.35, 0.2, -1, "checking"),
+    stand(38.4, 6.4, -1, -0.4, "checking"),
+    stroll(-26, 12), stroll(2, 12),
+  ] },
 ];
 
-interface PlaceCrowdFrame {
-  readonly cx: number; readonly cz: number;
-  readonly ux: number; readonly uz: number;
-  readonly vx: number; readonly vz: number;
-  readonly platY: number;
+// Where a stroller is `time` seconds in: along, a pause to turn round, back, and another. `turn` runs 0 (ahead) to 1 (back).
+function strollAt(length: number, time: number): { along: number; walked: number; turn: number; moving: boolean } {
+  const leg = length / WALK_MPS, cycle = 2 * (leg + TURN_S), laps = Math.floor(time / cycle), at = time - laps * cycle;
+  const done = laps * 2 * length;
+  if (at < leg) return { along: at * WALK_MPS, walked: done + at * WALK_MPS, turn: 0, moving: true };
+  if (at < leg + TURN_S) return { along: length, walked: done + length, turn: (at - leg) / TURN_S, moving: false };
+  const back = at - leg - TURN_S;
+  if (back < leg) return { along: length - back * WALK_MPS, walked: done + length + back * WALK_MPS, turn: 1, moving: true };
+  return { along: 0, walked: done + 2 * length, turn: 1 + (back - leg) / TURN_S, moving: false };
 }
 
-function buildPlatformCrowd(
-  f: PlaceCrowdFrame,
-  prefix: string,
-  seeds: readonly number[],
-  spots: readonly PlatformSpot[],
-  timeSec: number,
-  scale: number,
-): StreetPose[] {
+function hallCrowd(f: BirHakeimTrackFrame, timeSec: number, scale: number): StreetPose[] {
   const out: StreetPose[] = [];
-  for (let i = 0; i < spots.length; i++) {
-    const spot = spots[i]!;
-    const seed = seeds[i % seeds.length] ?? 22;
-    let s = spot.s;
-    let ds = spot.ds, dt = spot.dt;
-    let stride = 0;
-    const moving = Boolean(spot.moving);
-    if (moving) {
-      const span = spot.span ?? 4.2;
-      const cycle = Math.max(4, (span * 2) / 1.05);
-      const raw = ((timeSec + i * 2.7) % cycle) / cycle;
-      const forward = raw < 0.5;
-      const frac = forward ? raw * 2 : (1 - raw) * 2;
-      const offset = (frac - 0.5) * span;
-      s = spot.s + offset * (spot.ds >= 0 ? 1 : -1);
-      if (!forward) { ds = -ds; dt = -dt; }
-      stride = (timeSec * 1.05 + i * 1.3) / CITY_UNIT;
-    }
-    const su = s / CITY_UNIT, tu = spot.t / CITY_UNIT;
-    const x = f.cx + f.ux * su + f.vx * tu;
-    const z = f.cz + f.uz * su + f.vz * tu;
-    const dx = f.ux * ds + f.vx * dt;
-    const dz = f.uz * ds + f.vz * dt;
-    const heading = Math.atan2(dz, dx);
-    const phase = moving ? walkPhaseFromDistance(stride, scale) : 0;
+  for (const { side, spots } of PLATFORMS) for (const spot of spots) {
+    const seed = COMMUTERS[out.length % COMMUTERS.length]!, walk = spot.stroll ? strollAt(spot.stroll, timeSec + seed % 40) : undefined;
+    const [x, z] = birHakeimLocalToWorld(f, spot.s + (walk?.along ?? 0), side * spot.t);
+    const facing = Math.atan2(f.uz * spot.ds + f.vz * side * spot.dt, f.ux * spot.ds + f.vx * side * spot.dt);
+    const moving = walk?.moving ?? false, stride = moving ? walk!.walked / CITY_UNIT : 0, phase = moving ? walkPhaseFromDistance(stride, scale) : 0;
+    // A sitter's hips rest on the bench: the pose is placed by the feet of a chair of the body's own height.
+    const lift = spot.seated ? benches.height - robotSeatHeight / MODEL_PER_METRE : 0;
     out.push({
-      id: `${prefix}.commuter.${seed}`,
-      mode: "walk",
-      surface: "platform",
-      at: [x, f.platY, z],
-      heading,
-      scale,
-      moving,
-      stride,
-      stage: moving ? "walking" : "waiting",
-      activity: spot.activity,
-      ...(moving ? { step: Math.sin(phase), passing: Math.cos(phase) } : {}),
+      id: `hub-bir-hakeim.commuter.${seed}`, mode: "walk", surface: "platform",
+      at: [x, f.platY + lift / CITY_UNIT, z],
+      heading: facing + Math.PI * (walk?.turn ?? 0),
+      scale, moving, stride, stage: moving ? "walking" : "waiting", activity: spot.activity,
+      ...(spot.seated && { posture: "seated", rest: { kind: "transit", floor: benches.height / CITY_UNIT } }),
+      ...(moving && { step: Math.sin(phase), passing: Math.cos(phase) }),
     });
   }
   return out;
 }
 
-/** Returns live commuter poses on Detailed-look station hall platforms for the active city. */
-export function stationPlaceCrowdPoses(
-  city: string | undefined,
-  map: CityMap | undefined,
-  renderTick: number,
-  tickSeconds: number,
-  scale: number,
-): StreetPose[] {
-  if (!map || renderLook() !== "detailed") return [];
-  const timeSec = renderTick * Math.max(0.1, tickSeconds);
-  if (city === "paris") {
-    const f = parisBirHakeimFrameForTest(map);
-    return f ? buildPlatformCrowd(f, "hub-bir-hakeim", PARIS_COMMUTER_SEEDS, PARIS_BIR_HAKEIM_SPOTS, timeSec, scale) : [];
-  }
-  return [];
+/** The commuters on the platforms of the city's authored hall, once the hall itself is drawn. */
+export function stationPlaceCrowdPoses(map: CityMap | undefined, renderTick: number, tickSeconds: number, scale: number): StreetPose[] {
+  const hall = birHakeimHall(map);
+  return hall && landmarkState(BIR_HAKEIM_HALL) === "ready" ? hallCrowd(hall, renderTick * Math.max(0.1, tickSeconds), scale) : [];
 }

@@ -3,6 +3,7 @@
 import { renderLook } from "../../../core/index.ts";
 import type { CityMap, MapBuilding, MapCover } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
+import { landmarkState } from "../../../shared/three/index.ts";
 import { ringCentre } from "../layout/city-map-plane.ts";
 import type { Point2 } from "../layout/street-path-types.ts";
 import {
@@ -15,20 +16,22 @@ const DECK_UNDERSIDE = rgb("#4e4a44");
 
 export type BirHakeimFrame = BirHakeimTrackFrame;
 
-/** True when a Paris platform cover belongs to Bir-Hakeim elevated station (Detailed look only). */
-export function isParisBirHakeimPlatform(map: CityMap, cover: MapCover): boolean {
-  if (renderLook() !== "detailed") return false;
-  const frame = resolveBirHakeimTrackFrame(map);
-  return Boolean(frame && frame.covers.includes(cover));
+/** The authored hall of Bir-Hakeim. */
+export const BIR_HAKEIM_HALL = "paris-bir-hakeim-near";
+
+/** Where the authored hall stands: the Detailed look only, and nowhere when its file does not load (the map's own platforms draw then). */
+export function birHakeimHall(map: CityMap | undefined): BirHakeimFrame | null {
+  return map?.city === "paris" && renderLook() === "detailed" && landmarkState(BIR_HAKEIM_HALL) !== "failed" ? resolveBirHakeimTrackFrame(map) : null;
 }
 
-/** True when a map point falls inside Bir-Hakeim's elevated canopy footprint (Detailed look only). */
+/** True when a Paris platform cover belongs to the hall of Bir-Hakeim. */
+export const isParisBirHakeimPlatform = (map: CityMap, cover: MapCover): boolean => !!birHakeimHall(map)?.covers.includes(cover);
+
+/** True when a map point falls inside Bir-Hakeim's elevated canopy footprint . */
 export function insideParisBirHakeimCanopy(map: CityMap, x: number, z: number): boolean {
-  if (map.city !== "paris" || renderLook() !== "detailed") return false;
-  const f = resolveBirHakeimTrackFrame(map);
+  const f = birHakeimHall(map);
   if (!f) return false;
-  const s = ((x - f.cx) * f.ux + (z - f.cz) * f.uz) * CITY_UNIT;
-  const t = ((x - f.cx) * f.vx + (z - f.cz) * f.vz) * CITY_UNIT;
+  const [s, t] = worldToBirHakeimLocal(f, x, z);
   return Math.abs(s) <= f.halfLenM + 5.0 && Math.abs(t) <= f.outerHalfM + 4.5;
 }
 
@@ -37,8 +40,7 @@ const TREE_CLEAR_M = 3.4;
 
 /** The crown width of a street tree beside Line 6, kept off the trains as the real ones are cut (Detailed look only). */
 export function birHakeimCrownWidth(map: CityMap, tree: { x: number; z: number; height: number; width: number }): number {
-  if (map.city !== "paris" || renderLook() !== "detailed") return tree.width;
-  const f = resolveBirHakeimTrackFrame(map);
+  const f = birHakeimHall(map);
   if (!f) return tree.width;
   const [s, t] = worldToBirHakeimLocal(f, tree.x, tree.z);
   if (Math.abs(s) > f.halfLenM + 80 || Math.abs(t) > 20 || Math.abs(t) <= TREE_CLEAR_M) return tree.width;
@@ -47,8 +49,7 @@ export function birHakeimCrownWidth(map: CityMap, tree: { x: number; z: number; 
 
 /** True when a mapped Paris building sits directly on the elevated Line 6 viaduct corridor past Bir-Hakeim's gable (Detailed look only). */
 export function isParisBirHakeimViaductBlocker(map: CityMap, b: MapBuilding): boolean {
-  if (map.city !== "paris" || renderLook() !== "detailed") return false;
-  const f = resolveBirHakeimTrackFrame(map);
+  const f = birHakeimHall(map);
   if (!f) return false;
   const ring = b.rings[0];
   if (!ring || ring.length < 3) return false;
@@ -75,8 +76,7 @@ interface RailLine { readonly points: readonly Point2[]; readonly at: readonly n
  * `segments` that lie outside the hall and the side the other rail runs on (`inner`, across a segment). Undefined for every other rail, which draws as mapped.
  */
 export function birHakeimRailLine(map: CityMap, line: RailLine, segments: readonly number[]): BentRail | undefined {
-  if (map.city !== "paris" || renderLook() !== "detailed") return undefined;
-  const f = resolveBirHakeimTrackFrame(map);
+  const f = birHakeimHall(map);
   if (!f) return undefined;
   const local = line.points.map((p) => worldToBirHakeimLocal(f, p[0], p[1]));
   let axis: 1 | -1 | undefined;

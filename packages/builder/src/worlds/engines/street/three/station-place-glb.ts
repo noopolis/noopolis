@@ -1,28 +1,21 @@
 // Resolves lazily loaded Cycles-baked PBR station hall GLBs and platform dispatch (Detailed look only).
-import { renderLook, type RenderLook } from "../../../core/index.ts";
 import type { LandmarkGlbDraw } from "../../../shared/three/index.ts";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import type { CityMap, MapCover } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import type { BackdropSink } from "./city-backdrop-sink.ts";
 import {
-  birHakeimRailLine, drawParisBirHakeimStation, insideParisBirHakeimCanopy, isParisBirHakeimPlatform, parisBirHakeimFrameForTest,
+  BIR_HAKEIM_HALL, birHakeimHall, birHakeimRailLine, drawParisBirHakeimStation, isParisBirHakeimPlatform,
 } from "./station-place-paris.ts";
 
 export { birHakeimRailLine };
 
 const MAX_LOAD_UNITS = 260;
 
-/** True when a map point falls inside a Cycles-baked station hall in Detailed look (suppresses flat rail geometry). */
-export function insideStationPlaceCanopy(map: CityMap, x: number, z: number): boolean {
-  return insideParisBirHakeimCanopy(map, x, z);
-}
-
 /** Draws a custom Detailed-look station platform when matched; returns true if handled. */
 export function drawStationPlacePlatform(
   sink: BackdropSink, map: CityMap, cover: MapCover, elevPlatY: number | undefined,
 ): boolean {
-  if (renderLook() !== "detailed") return false;
   if (elevPlatY !== undefined && isParisBirHakeimPlatform(map, cover)) { drawParisBirHakeimStation(sink, map, cover); return true; }
   return false;
 }
@@ -31,22 +24,8 @@ export function drawStationPlacePlatform(
 export function stationPlaceGlbDraws(
   map: CityMap | null | undefined,
   camera: Pick<SceneCamera, "center" | "w" | "perspective">,
-  look: RenderLook = renderLook(),
 ): readonly LandmarkGlbDraw[] {
-  if (!map || look !== "detailed") return [];
-  const eye = camera.perspective?.eye ?? camera.center;
-  if (map.city === "paris") {
-    const f = parisBirHakeimFrameForTest(map);
-    if (!f) return [];
-    const dist = Math.hypot((eye[0] ?? 0) - f.cx, (eye[2] ?? 0) - f.cz);
-    if (dist > MAX_LOAD_UNITS) return [];
-    return [{
-      id: "paris-bir-hakeim-near",
-      owner: "paris-bir-hakeim",
-      at: [f.cx, f.platY, f.cz],
-      yaw: f.yaw,
-      scale: 1 / CITY_UNIT,
-    }];
-  }
-  return [];
+  const f = birHakeimHall(map ?? undefined), eye = camera.perspective?.eye ?? camera.center;
+  if (!f || Math.hypot((eye[0] ?? 0) - f.cx, (eye[2] ?? 0) - f.cz) > MAX_LOAD_UNITS) return [];
+  return [{ id: BIR_HAKEIM_HALL, owner: "paris-bir-hakeim", at: [f.cx, f.platY, f.cz], yaw: f.yaw, scale: 1 / CITY_UNIT }];
 }

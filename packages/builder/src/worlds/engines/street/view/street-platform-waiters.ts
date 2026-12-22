@@ -8,6 +8,8 @@ import type { CityMap, MapCover } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { PLATFORM_OVER_TRACK, VIADUCT_TRACK_Y } from "../layout/city-map-levels.ts";
 import { pointInRing } from "../layout/city-map-plane.ts";
+import { BIR_HAKEIM_PLAN } from "../layout/paris-bir-hakeim-plan.ts";
+import { worldToBirHakeimLocal } from "../layout/paris-bir-hakeim-track.ts";
 import {
   computePlatformDepartures,
   type LiveTransitVehicle, type PlatformDepartureSpec, type ServiceCircuit,
@@ -15,7 +17,7 @@ import {
 import { isFriedrichstrasse, stationPoint, stationYaw } from "../three/berlin-friedrichstrasse.ts";
 import { berlinPlatformObstacles, PLATFORM_BENCH_SPOTS, type PlatformObstacle } from "../three/berlin-platform-furniture.ts";
 import type { StreetPose } from "../three/street-movement.ts";
-import { insideStationPlaceCanopy } from "../three/station-place-glb.ts";
+import { birHakeimHall, type BirHakeimFrame } from "../three/station-place-paris.ts";
 import { stationPlaceCrowdPoses } from "./station-place-crowd.ts";
 
 const SBAHN_SERVICES = ["line-s3", "line-s5", "line-s7", "line-s9"] as const;
@@ -147,7 +149,20 @@ function onSolidDeck(cover: MapCover, x: number, z: number): boolean {
   return !holes.some((hole) => pointInRing([x, z], hole));
 }
 
-/** Merges existing walkers with station platform waiters, clearing generic walkers from Cycles-baked halls so none clip walls or trains. */
+// Metres above or below a platform within which someone stands on it: the street under the hall lies 6.7 m down.
+const PLATFORM_LEVEL_M = 1;
+
+// Whether a walker stands on a platform inside an authored hall, where its own commuters stand instead. Riders who step
+// through a carriage door keep their way, and so does everyone in the street under and beside the hall.
+function standsInHall(hall: BirHakeimFrame, walker: StreetPose): boolean {
+  if (!walker.at || walker["platformFlow"]) return false;
+  const [x = 0, y = 0, z = 0] = walker.at;
+  if (Math.abs(y - hall.platY) * CITY_UNIT > PLATFORM_LEVEL_M) return false;
+  const [s, t] = worldToBirHakeimLocal(hall, x, z);
+  return Math.abs(s) <= hall.halfLenM && Math.abs(t) <= BIR_HAKEIM_PLAN.wall;
+}
+
+/** Merges the walkers with those waiting at a station, whose own commuters take the place of walkers on the platforms of an authored hall. */
 export function mergeStationPlatformWalkers(
   cityId: string | undefined,
   map: CityMap | undefined,
@@ -159,9 +174,8 @@ export function mergeStationPlatformWalkers(
   tickSeconds: number,
   scale: number,
 ): StreetPose[] {
-  const clean = map
-    ? existingWalkers.filter((w) => !w.at || !insideStationPlaceCanopy(map, w.at[0] ?? 0, w.at[2] ?? 0))
-    : existingWalkers;
+  const hall = birHakeimHall(map);
+  const clean = hall ? existingWalkers.filter((w) => !standsInHall(hall, w)) : existingWalkers;
   const waiters = stationPlatformWaiters(cityId, map, crowdAt, services, vehicles, clean, renderTick, tickSeconds, scale);
   return waiters.length ? [...clean, ...waiters] : [...clean];
 }
@@ -182,7 +196,7 @@ export function stationPlatformWaiters(
   scale: number,
 ): StreetPose[] {
   if (!map) return [];
-  if (cityId !== "berlin") return stationPlaceCrowdPoses(cityId, map, renderTick, tickSeconds, scale);
+  if (cityId !== "berlin") return stationPlaceCrowdPoses(map, renderTick, tickSeconds, scale);
   if (!crowdAt) return [];
   const hubCount = crowdAt["hub-friedrichstrasse"] ?? 0;
   if (hubCount <= 0) return [];
