@@ -212,6 +212,22 @@ function unclampSleeves(garment: SkinnedMesh, cloned: Map<SkinnedMesh, BufferGeo
     p.copy(verts[i]!).applyMatrix4(inv);
     sp.setXYZ(i, p.x, p.y, p.z);
   }
+  if (geo.index) {
+    const out = geo.index.array.slice() as Uint16Array | Uint32Array;
+    let flipped = false;
+    for (let t = 0; t < out.length; t += 3) {
+      const a = out[t]!, b = out[t + 1]!, d = out[t + 2]!;
+      const k = cand.has(a) ? a : cand.has(b) ? b : cand.has(d) ? d : -1;
+      if (k < 0) continue;
+      const { lr, ab } = cand.get(k)!, va = verts[a]!, vb = verts[b]!, vc = verts[d]!;
+      mid.copy(va).add(vb).add(vc).multiplyScalar(1 / 3);
+      const u = Math.max(0, Math.min(1, mid.clone().sub(lr).dot(ab) / ab.lengthSq()));
+      rad.copy(mid).sub(lr).addScaledVector(ab, -u);
+      fn.crossVectors(eA.subVectors(vb, va), eB.subVectors(vc, va));
+      if (fn.dot(rad) < 0) { out[t + 1] = d; out[t + 2] = b; flipped = true; }
+    }
+    if (flipped) geo.setIndex(new BufferAttribute(out, 1));
+  }
   sp.needsUpdate = true;
   geo.computeVertexNormals();
 }
