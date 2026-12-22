@@ -240,6 +240,7 @@ button:focus-visible {
   font-weight: 660;
   line-height: 1.06;
   letter-spacing: -0.028em;
+  text-wrap: balance;
   color: var(--ink);
 }
 
@@ -247,16 +248,41 @@ button:focus-visible {
   margin: 0;
   font-size: clamp(18px, 1.32cqi, 20px);
   line-height: 1.38;
+  text-wrap: balance;
   color: var(--ink-soft);
   max-width: 48ch;
 }
 
 .hero-actions {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   margin-top: 4px;
+}
+
+.hero-note {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+  text-wrap: balance;
+  color: var(--ink-muted);
+}
+
+.hero-note a {
+  position: relative;
+  display: inline-block;
+  padding: 13px 2px;
+  margin: -13px -2px;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.45);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  touch-action: manipulation;
+  transition: color 150ms var(--ease-out), text-decoration-color 150ms var(--ease-out);
 }
 
 .cta {

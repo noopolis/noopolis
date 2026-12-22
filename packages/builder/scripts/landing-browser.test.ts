@@ -120,9 +120,24 @@ test(
     );
 
     // The title, brand and links sit directly over the film. Only the dock has a panel.
-    assert.equal((await page.locator("h1").textContent())?.trim(), "Simulate the systems around you.");
+    assert.equal(await page.title(), "Noopolis | Simulate agentic societies and organizations.");
+    assert.equal(
+      await page.locator('meta[name="description"]').getAttribute("content"),
+      "Build a city, a bank or a company of AI agents. Change a rule, run it again and compare.",
+    );
+    assert.equal((await page.locator("h1").textContent())?.trim(), "Simulate agentic societies and organizations.");
     assert.equal((await page.locator(".hero-sub").textContent())?.trim(),
-      "From transit to banking, change the rules and see how agents make decisions.");
+      "Build a city, a bank or a company of AI agents. Change a rule, run it again and compare.");
+    assert.equal((await page.locator(".hero-note").textContent())?.trim(),
+      "Your sim is plain files: Spawnfile for the agents, Simfile for the world.");
+    assert.deepEqual(
+      await page.locator(".hero-note a").evaluateAll((links) =>
+        links.map((a) => ({ text: a.textContent?.trim(), href: a.getAttribute("href") }))),
+      [
+        { text: "Spawnfile", href: "https://spawnfile.com" },
+        { text: "Simfile", href: "https://simfile.org" },
+      ],
+    );
     assert.deepEqual(await page.locator("header a, footer a").evaluateAll((links) => links.map((a) => a.getAttribute("href"))),
       ["/builder/", "/builder/", "/docs/", "/blog/", "https://github.com/noopolis/noopolis",
         "https://www.openstreetmap.org/copyright", "/notices/"]);
@@ -218,6 +233,47 @@ test(
     assert.equal(await reducedPage.locator("video").count(), 0);
     assert.deepEqual(videoRequests, []);
     await reducedPage.close();
+
+    // 5. No orphan word on the last line of the headline across desktop, tablet and phone widths.
+    for (const [width, height] of [[1440, 900], [1920, 1080], [820, 1180], [390, 844]] as const) {
+      const wrapPage = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce" });
+      await wrapPage.goto(site.origin, { waitUntil: "load" });
+      const lines = await wrapPage.evaluate(async () => {
+        await document.fonts.ready;
+        const node = document.querySelector("h1")?.firstChild;
+        if (!node || !node.textContent) return [];
+        const byTop = new Map<number, string[]>();
+        for (const match of node.textContent.matchAll(/\S+/g)) {
+          const range = document.createRange();
+          range.setStart(node, match.index);
+          range.setEnd(node, match.index + match[0].length);
+          const top = Math.round(range.getBoundingClientRect().top);
+          const key = [...byTop.keys()].find((k) => Math.abs(k - top) < 5) ?? top;
+          byTop.set(key, [...(byTop.get(key) ?? []), match[0]]);
+        }
+        return [...byTop.values()];
+      });
+      const lastLine = lines.at(-1) ?? [];
+      assert.ok(lastLine.length >= 2, `Orphan word on headline last line at ${width}px: ${JSON.stringify(lines)}`);
+      await wrapPage.close();
+    }
+
+    // 6. Phone viewports keep live text sizes and hide the file note only under 600px height.
+    for (const [width, height, expectNote] of [[390, 664, true], [375, 553, false], [360, 640, true]] as const) {
+      const phonePage = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce" });
+      await phonePage.goto(site.origin, { waitUntil: "load" });
+      const phone = await phonePage.evaluate(() => ({
+        h1: parseFloat(getComputedStyle(document.querySelector("h1")!).fontSize),
+        sub: parseFloat(getComputedStyle(document.querySelector(".hero-sub")!).fontSize),
+        note: parseFloat(getComputedStyle(document.querySelector(".hero-note")!).fontSize),
+        noteVisible: document.querySelector(".hero-note")!.getBoundingClientRect().height > 0,
+      }));
+      assert.equal(phone.h1, 21, `Headline size at ${width}x${height}`);
+      assert.equal(phone.sub, 13.5, `Subline size at ${width}x${height}`);
+      assert.ok(phone.note >= 12, `Note size at ${width}x${height}`);
+      assert.equal(phone.noteVisible, expectNote, `Note visibility at ${width}x${height}`);
+      await phonePage.close();
+    }
 
     assert.deepEqual(errors, [], `Page errors: ${errors.join("; ")}`);
   },

@@ -1,5 +1,6 @@
 @media (hover: hover) and (pointer: fine) {
   .nav-links a:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+  .hero-note a:hover { color: var(--ink); text-decoration-color: var(--ink); }
   .cta-primary:hover { background: var(--accent-hover); }
   .cta-secondary:hover { background: var(--btn-hover); border-color: var(--dock-line-strong); }
   .rail-toggle:hover { background: rgba(255, 255, 255, 0.18); border-color: var(--dock-line-strong); }
@@ -52,8 +53,10 @@
   .hero-title { font-size: 21px; line-height: 1.12; }
   .hero-sub { font-size: 13.5px; line-height: 1.32; }
   .hero-actions { flex-wrap: nowrap; gap: 6px; margin-top: 2px; }
+  .hero-note { font-size: 12px; line-height: 1.35; }
+  .hero-note a { padding: 14px 2px; margin: -14px -2px; }
   .cta { min-height: 44px; padding: 0 11px; font-size: 13px; }
-  .scene-dock { border-radius: 12px; background: rgba(20, 24, 34, 0.86); box-shadow: none; }
+  .scene-dock { position: relative; z-index: 1; border-radius: 12px; background: rgba(20, 24, 34, 0.86); box-shadow: none; }
   .dock-bar { padding: 4px 6px 0; gap: 6px; }
   .scene-city { font-size: 14.5px; }
   .scene-location { font-size: 12.5px; }
@@ -79,6 +82,12 @@
   .scene-city { font-size: 13.5px; }
   .scene-location { font-size: 12px; }
   .scene-index { font-size: 12px; }
+}
+
+@media (max-height: 599px) {
+  @container (max-width: 520px) {
+    .hero-note { display: none; }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
