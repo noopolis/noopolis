@@ -7,11 +7,15 @@ import type { Browser, BrowserContext, LaunchOptions, Page } from "playwright-co
 
 export const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const throttle = Number(process.env.NOOPOLIS_CPU_THROTTLE) || 1;
-const softwareGl = !!process.env.NOOPOLIS_SWIFTSHADER;
+/** Whether the pages draw in software, as on GitHub's machines. */
+export const softwareGl = !!process.env.NOOPOLIS_SWIFTSHADER;
 // Only WebGL moves to Vulkan. The Vulkan feature would also move Chrome's own compositor there, which finds no
 // surface to present to in headless mode and loses every page's WebGL context before its first draw.
 export const gpuGl = !!process.env.NOOPOLIS_GPU && !softwareGl;
 const timeoutFactor = Math.max(1, Number(process.env.NOOPOLIS_TIMEOUT_FACTOR) || 1);
+/** The whole-test limit of a real-city test: `ms` with a graphics card. Software graphics draws one Amsterdam frame in 5
+ *  to 30 s, so there it is the 300 s the other Amsterdam tests have, times the software factor like every limit. */
+export const cityLimit = (ms: number): number => softwareGl ? 300_000 : ms;
 const patchedProtos = new WeakSet<object>();
 const PAGE_TIMEOUT_METHODS = ["waitForFunction", "waitForSelector", "goto", "reload", "screenshot"] as const;
 const LOCATOR_TIMEOUT_METHODS = [

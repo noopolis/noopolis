@@ -3,12 +3,13 @@ import { test } from "vitest";
 import { emptyWorkspace } from "@noopolis/model";
 import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import { summitNeighborhood } from "../../../../simulation/catalog/summit-neighborhood-test-support.ts";
-import { driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
+import { cityLimit, driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
 import { choosePlace, openPlaceFinder } from "../../../../../scripts/place-finder-driver.ts";
 import { painted, wheelUntil } from "../../../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
 const options = { skip: !driver, timeout: 60000 };
+const CLOSED = '.orbit-pane[data-cutaway=""]';
 
 test("zooming to the closest level on a place keeps data-cutaway empty; click, Enter and panel open it; Escape, button and outside click close it",
   options, async (t) => {
@@ -54,8 +55,7 @@ test("zooming to the closest level on a place keeps data-cutaway empty; click, E
 
     // Escape closes the interior and leaves the exterior view in place.
     await page.keyboard.press("Escape");
-    await painted(page);
-    assert.equal(await pane.getAttribute("data-cutaway"), "");
+    await page.locator(CLOSED).waitFor();
     assert.equal(await pane.getAttribute("data-cut-depth"), "0");
     assert.equal(await closeControl.isVisible(), false);
 
@@ -95,9 +95,8 @@ test("zooming to the closest level on a place keeps data-cutaway empty; click, E
     assert.deepEqual(errors, []);
   });
 
-// Software graphics draws one Amsterdam frame in 5 to 30 s, so the whole test gets the time other Amsterdam tests have.
 test("Amsterdam Oude Kerk stays outside at closest zoom, opens on click and closes on Escape",
-  { ...options, timeout: 300_000 }, async (t) => {
+  { ...options, timeout: cityLimit(options.timeout) }, async (t) => {
     const browser = await launch();
     t.onTestFinished(() => browser.close());
     const project = amsterdamSociety();
@@ -135,8 +134,7 @@ test("Amsterdam Oude Kerk stays outside at closest zoom, opens on click and clos
     assert.equal(await pane.getAttribute("data-cut-depth"), "1");
 
     await page.keyboard.press("Escape");
-    await painted(page);
-    assert.equal(await pane.getAttribute("data-cutaway"), "");
+    await page.locator(CLOSED).waitFor();
     assert.equal(await pane.getAttribute("data-cut-depth"), "0");
     assert.deepEqual(errors, []);
   });
@@ -167,8 +165,7 @@ test("following an agent indoors opens their building cutaway automatically and 
 
     // First Escape closes the interior while keeping follow active and showing the reopen hint.
     await page.keyboard.press("Escape");
-    await painted(page);
-    assert.equal(await pane.getAttribute("data-cutaway"), "");
+    await page.locator(CLOSED).waitFor();
     assert.equal(await pane.getAttribute("data-following"), "pip-8");
     await hint.waitFor({ state: "visible" });
 

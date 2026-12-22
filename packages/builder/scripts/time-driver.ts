@@ -54,15 +54,18 @@ export async function playToTick(page: Page, tick: number, stepMs = 650): Promis
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
   await freeze(page);
   const play = page.getByRole("button", { name: "Play live simulation" });
-  await play.waitFor({ state: "visible" });
-  await play.dispatchEvent("click");
+  await play.click();
   const pause = page.getByRole("button", { name: "Pause live simulation" });
   await pause.waitFor({ state: "visible" });
   await flushEffects(page);
   // While Playwright's fake clock is paused, window.setTimeout and requestAnimationFrame do not advance on their own,
-  // so observe the dock's data-live-tick attribute directly via MutationObserver and dispatch Pause before resuming.
+  // so observe the dock's data-live-tick attribute directly via MutationObserver and click Pause before resuming.
   for (let now = await shown(); now < tick; now = await shown()) {
-    await page.clock.runFor(stepMs);
+    // The clock runs on until the page has asked its worker for the next tick; the answer comes in real time.
+    do {
+      await page.clock.runFor(stepMs);
+      await flushEffects(page);
+    } while (await shown() === now && await page.locator('.live-dock[aria-busy="false"]').count());
     await page.evaluate((n) => new Promise<void>((resolve, reject) => {
       const dock = document.querySelector<HTMLElement>(".live-dock");
       if (!dock) { reject(new Error("Missing .live-dock")); return; }
@@ -74,8 +77,8 @@ export async function playToTick(page: Page, tick: number, stepMs = 650): Promis
     }), now);
     await flushEffects(page);
   }
-  await pause.waitFor({ state: "visible" });
-  await pause.dispatchEvent("click");
+  await pause.click();
+  await play.waitFor({ state: "visible" });
   await page.clock.resume();
 }
 

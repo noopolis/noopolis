@@ -6,7 +6,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { promisify } from "node:util";
 import { unzipSync } from "fflate";
-import { launchChrome } from "../../../scripts/chrome-driver.ts";
+import { cityLimit, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { idleFor, playToTick } from "../../../scripts/time-driver.ts";
 import { downloadProjectZip, sessionDownload } from "../../../scripts/session-download-driver.ts";
 import { openWithWorkspace, technicalDetails } from "../../../scripts/workspace-driver.ts";
@@ -22,7 +22,7 @@ interface SessionRow {
   events: unknown[];
 }
 
-test("offline World plays, records, edits and ends the same project that it downloads", { skip: !driver, timeout: 120_000 }, async t => {
+test("offline World plays, records, edits and ends the same project that it downloads", { skip: !driver, timeout: cityLimit(120_000) }, async t => {
   const userDir = process.env.NOOPOLIS_LIVE_PROOF;
   const dir = userDir || await mkdtemp(path.join(tmpdir(), "noopolis-browser-session-"));
   await mkdir(dir, { recursive: true });
