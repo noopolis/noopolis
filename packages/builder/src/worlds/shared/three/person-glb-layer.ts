@@ -215,7 +215,7 @@ export class PersonLayer {
     if (had) this.forget(id, had);
     const scene = loaded.clone(loaded.character.scene), holder = new Group();
     const owned = custom && draw.custom ? applyCustomLook(scene, custom, draw.custom) : [];
-    const geos = fitPersonClothing(scene);
+    const geos = fitPersonClothing(scene, owned);
     holder.add(scene);
     const morphs: Morphs = [];
     scene.traverse((node) => {

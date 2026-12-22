@@ -3,8 +3,9 @@
 // 2. Deletes covered body (Exposed) triangles via bone-radial raycasts plus >2 cm deep interior bounds (sleeves,
 //    collar, trousers, shoes), and tucks rim vertices strictly inside cloth.
 // 3. Gently tucks covered inner shirt (top) vertices inside a visible jacket while keeping the open front chest intact.
-import { BufferAttribute, BufferGeometry, Matrix4, Ray, SkinnedMesh, Vector3, type Object3D } from "three";
-import { cleanSleeveWeights, clearCollarRim, cloneGeo, unclampSleeves } from "./person-glb-sleeve-fit.ts";
+import { BufferAttribute, BufferGeometry, Matrix4, Ray, SkinnedMesh, Vector3, type Material, type Object3D } from "three";
+import { addCollarAndCuffBands } from "./person-glb-bands.ts";
+import { cleanSleeveWeights, cloneGeo, fixSleeveNormals, unclampSleeves } from "./person-glb-sleeve-fit.ts";
 
 const garmentRe = /^(top|jacket|trousers|shoes|coat|skirt|dress)$/i;
 const keepSkinBoneRe = /^(head|eye|hair|finger)/;
@@ -181,7 +182,7 @@ function deepInsideCloth(mid: Vector3, bn: string, b: InteriorBounds): boolean {
 
 // Delete covered body triangles (>2 cm inside cloth or radially occluded), and gently tuck inner-layer rim vertices.
 function pruneAndTuckRadial(inner: SkinnedMesh, outers: readonly ClothMeshData[], tuckDepth: number,
-  isBody: boolean, cloned: Map<SkinnedMesh, BufferGeometry>, keepArmShell = false): void {
+  isBody: boolean, cloned: Map<SkinnedMesh, BufferGeometry>, keepArmShell = false, hasBands = false): void {
   if (!outers.length) return;
   const sp0 = inner.geometry.getAttribute("position") as BufferAttribute;
   const si = inner.geometry.getAttribute("skinIndex") as BufferAttribute, sw = inner.geometry.getAttribute("skinWeight") as BufferAttribute;
@@ -236,15 +237,17 @@ function pruneAndTuckRadial(inner: SkinnedMesh, outers: readonly ClothMeshData[]
         if (shift < -1e-4) tuckPos.set(i, v.clone().addScaledVector(outN, shift));
       }
     }
-    // Always tuck Exposed neck/collar-rim vertices strictly inside the collar opening (runs after radial hit).
+    // Tuck Exposed neck vertices inside the collar (gently when a closed collar band covers the neckline).
     if (isBody && bounds && /^(neck01|spine01|clavicle)/i.test(bn)) {
       const cy = bounds.collarBins[collarBin(v.x, v.z, bounds.neck)]!;
-      if (v.y <= cy + .024 && v.y >= cy - .04) {
+      const yCap = hasBands ? cy + .004 : cy + .024;
+      const inset = hasBands ? .010 : .016;
+      if (v.y <= yCap && v.y >= cy - .04) {
         const dx = v.x - bounds.neck.x, dz = v.z - bounds.neck.z, rN = Math.hypot(dx, dz);
         if (rN > .025) {
           const cur = tuckPos.get(i) ?? v;
           const rCur = Math.hypot(cur.x - bounds.neck.x, cur.z - bounds.neck.z);
-          const want = Math.max(.016, rN - .016);
+          const want = Math.max(.016, rN - inset);
           if (want < rCur) {
             const s = want / rN;
             tuckPos.set(i, new Vector3(bounds.neck.x + dx * s, v.y, bounds.neck.z + dz * s));
@@ -303,8 +306,8 @@ function pruneAndTuckRadial(inner: SkinnedMesh, outers: readonly ClothMeshData[]
   }
 }
 
-/** Cleans rest-pose sleeve weights and hides covered body/undershirt geometry on a character scene once. */
-export function fitPersonClothing(scene: Object3D): BufferGeometry[] {
+/** Cleans rest-pose sleeve weights, adds closed collar/cuff bands, and hides covered body geometry once. */
+export function fitPersonClothing(scene: Object3D, owned: Material[] = []): BufferGeometry[] {
   if (scene.userData["__clothFitted"]) return [];
   scene.userData["__clothFitted"] = true;
   scene.updateMatrixWorld(true);
@@ -325,25 +328,33 @@ export function fitPersonClothing(scene: Object3D): BufferGeometry[] {
   const exp = exposed as SkinnedMesh;
   const cloned = new Map<SkinnedMesh, BufferGeometry>();
 
-  // 1. Clean stray sleeve weights, restore welded X-clamped sleeves, and clear collar rims from neck skin.
+  // 1. Clean stray sleeve weights, restore welded X-clamped sleeves, and fix inverted elbow/forearm faces.
   for (const g of garments) {
     cleanSleeveWeights(g, cloned);
     unclampSleeves(g, cloned);
+    fixSleeveNormals(g, cloned);
   }
   const keepUpper = Boolean(jacketMesh && (jacketMesh as SkinnedMesh).morphTargetInfluences?.length);
-  if (topMesh && !keepUpper) clearCollarRim(topMesh, exp, cloned);
 
-  // 2. Tuck inner shirt vertices strictly inside an outer jacket, and trouser waistband inside an untucked shirt.
+  // 2. Append closed 18 mm collar band and 25 mm cuff bands inside the same garment mesh and material
+  //    on decimated garments whose raw neckline/cuff rims are coarse; high-res sculpted bases keep their own rims.
+  const useBands = Boolean(topMesh && ((topMesh as SkinnedMesh).geometry.index?.count ?? 0) <= 6000);
+  if (useBands) {
+    if (topMesh) addCollarAndCuffBands(topMesh, exp, cloned, owned, { collar: true, cuffs: true });
+    if (jacketMesh) addCollarAndCuffBands(jacketMesh, exp, cloned, owned, { collar: false, cuffs: true, isOuterJacket: true });
+  }
+
+  // 3. Tuck inner shirt vertices strictly inside an outer jacket, and trouser waistband inside an untucked shirt.
   if (topMesh && jacketMesh) {
-    pruneAndTuckRadial(topMesh, [buildClothData(jacketMesh)], .010, false, cloned, false);
+    pruneAndTuckRadial(topMesh, [buildClothData(jacketMesh)], .010, false, cloned, false, useBands);
   }
   if (trousersMesh && topMesh) {
-    pruneAndTuckRadial(trousersMesh, [buildClothData(topMesh)], .008, false, cloned, false);
+    pruneAndTuckRadial(trousersMesh, [buildClothData(topMesh)], .008, false, cloned, false, useBands);
   }
 
-  // 3. Delete covered Exposed body triangles inside sleeves, collar, trousers, and shoes, and tuck rim vertices.
+  // 4. Delete covered Exposed body triangles inside sleeves, collar, trousers, and shoes, and tuck rim vertices.
   const clothData = garments.map(buildClothData);
-  pruneAndTuckRadial(exp, clothData, keepUpper ? .020 : .014, true, cloned, keepUpper);
+  pruneAndTuckRadial(exp, clothData, keepUpper ? .020 : .014, true, cloned, keepUpper, useBands);
   for (const m of cloned.keys()) m.skeleton.update();
   return [...cloned.values()];
 }
