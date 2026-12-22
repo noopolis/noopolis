@@ -3,7 +3,6 @@
 // the domus with the Odyssey landscapes.
 import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { egyptianSphinx } from "./ancient-statue-kit.ts";
-import { CITY_UNIT } from "./city-map-format.ts";
 import { PLAN_FLOOR } from "./rome-aventine-plan-frame.ts";
 import { openScene, type Scene } from "./rome-caelian-plan-scene.ts";
 import { curvedWall, stibadium } from "./rome-esquiline-b-interiors.ts";

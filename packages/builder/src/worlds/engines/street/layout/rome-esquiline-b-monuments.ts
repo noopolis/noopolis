@@ -41,7 +41,7 @@ export function drawMinervaMedica(s: CitySolids, map: CityMap, b: MapBuilding): 
   }
   const drum = Array.from({ length: 10 }, (_, i): Point2 => f.at(m(13.9 * Math.cos(rad(36 * i))), m(13.9 * Math.sin(rad(36 * i)))));
   prism(s, drum, y0 + m(8.6), y0 + m(22), p.brick, p.coccio);
-  edgesOf(drum).forEach((e, i) => {
+  edgesOf(drum).forEach((e) => {
     opening(s, e, { at: e.length / 2, y: y0 + m(12.6), width: m(4.4), height: m(7.4), head: "round", glass: illuminated(dark, true), frame: p.trav, arcSteps: 6 });
     // The mullions of the glazed window, and the angle buttress beside it.
     for (const at of [-0.75, 0.75]) pilaster(s, e, e.length / 2 + m(at), y0 + m(12.6), m(5.6), m(0.18), 0.05, p.trav);
