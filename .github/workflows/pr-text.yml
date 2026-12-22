@@ -2,6 +2,7 @@ name: PR text
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
+  merge_group:
 permissions:
   contents: read
 concurrency:

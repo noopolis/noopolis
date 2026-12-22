@@ -75,14 +75,13 @@ jobs:
           echo "$RUNNER_TEMP/spawnfile/node_modules/.bin" >> "$GITHUB_PATH"
       # Software WebGL checks functional rendering. Dedicated performance benchmarks stay off by default.
       - run: google-chrome --version
+      - name: Restore FFmpeg cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.cache/noopolis-ffmpeg/b6.1.1-v1
+          key: ffmpeg-static-linux-x64-b6.1.1-v1
       - name: Ensure FFmpeg is installed
-        run: |
-          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends ffmpeg
-          fi
-          ffmpeg -version
-          ffprobe -version
+        run: node scripts/ci-ffmpeg.ts
       - run: node scripts/run-nightly-shard.ts
         env:
           SHARD: ${{ matrix.shard }}
