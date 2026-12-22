@@ -15,10 +15,11 @@ import {
   type PlatformDepartureSpec, type StationDeparture,
 } from "../layout/station-departures.ts";
 import {
-  addBirdSpikes, addGlassReflection, addPowerCable, addRecessedBezel, addTwinHangers,
+  addBirdSpikes, addGlassReflection, addPlatformPosts, addPowerCable, addRecessedBezel, addTwinHangers,
   bevelBox, calibrateBoardMesh, cityMesh, createScreenCache, drawAnalogClockFace,
-  drawFaceRect, formatDepartureClockTime, roundPole, safePlatformSpot, selfLit,
-  toBoardInstance, type ScreenPlacementRecord, type StationScreenContext,
+  drawFaceRect, formatDepartureClockTime, liveRoofHeightAbove, resolveGroundPostSpot,
+  roundPole, safePlatformSpot, selfLit, toBoardInstance,
+  type ScreenPlacementRecord, type StationScreenContext,
 } from "./station-screens-kit.ts";
 
 export const TOKYO_ATOS_METRICS = {
@@ -46,8 +47,12 @@ const atosCache = createScreenCache(160);
 const clockCache = createScreenCache(120);
 const nameSignCache = new Map<string, CityMesh>();
 const trackBoxCache = new Map<string, CityMesh>();
-let exitSignCache: CityMesh | undefined;
+const exitSignCache = new Map<string, CityMesh>();
 let benchCache: CityMesh | undefined;
+
+type TokyoMountSpec =
+  | { readonly mode: "ceiling"; readonly hangerLenM: number; readonly roofH: number }
+  | { readonly mode: "ground"; readonly centerHeightM: number; readonly postHalfSpanM: number };
 
 function drawAtosFace(
   mesh: CityMesh, cfg: JrTrackConfig, departures: readonly StationDeparture[], simSecondsOfDay: number, dir: 1 | -1,
@@ -88,40 +93,62 @@ function drawAtosFace(
 /** Builds a cached Tokyo JR East ATOS 3-color LED departure board CityMesh. */
 export function buildTokyoAtosMesh(
   cfg: JrTrackConfig, departures: readonly StationDeparture[], simSecondsOfDay: number,
+  mount: TokyoMountSpec = { mode: "ceiling", hangerLenM: 1.55, roofH: 4.5 },
 ): CityMesh {
   const minBucket = Math.floor(simSecondsOfDay / 60);
+  const mKey = mount.mode === "ceiling" ? `c:${mount.hangerLenM.toFixed(2)}` : `g:${mount.centerHeightM.toFixed(2)}:${mount.postHalfSpanM.toFixed(2)}`;
   const depKey = departures.map((d) => `${d.line}|${d.destination}|${d.status}|${formatDepartureMinutes(d.remainingSeconds, d.atPlatform, d.status, JR_LABELS)}`).join(";");
-  return atosCache.getOrBuild(`tokyo-atos::${cfg.trackNum}::${cfg.code}::${minBucket}::${depKey}`, () => {
+  return atosCache.getOrBuild(`tokyo-atos::${cfg.trackNum}::${cfg.code}::${mKey}::${minBucket}::${depKey}`, () => {
     const M = TOKYO_ATOS_METRICS, hw = M.widthM / 2, hh = M.heightM / 2, mesh = cityMesh();
     mesh.box(0, -hh, 0, M.widthM, M.heightM, M.depthM - 0.032, ATOS_CASE);
     addRecessedBezel(mesh, 0, M.widthM, M.heightM, M.depthM, 0.016, 0.020, 0.024, 0.024, ATOS_CASE);
     for (const dir of [1, -1] as const) drawAtosFace(mesh, cfg, departures, simSecondsOfDay, dir);
-    addTwinHangers(mesh, 0.48, hh, 1.55, 0.020, "#687078", true);
+    if (mount.mode === "ceiling") {
+      addTwinHangers(mesh, 0.48, hh, mount.hangerLenM, 0.020, "#687078", true);
+    } else {
+      addPlatformPosts(mesh, mount.postHalfSpanM, -mount.centerHeightM, -hh, hh, hw, 0.036, "#687078");
+    }
     addBirdSpikes(mesh, -hw + 0.05, hw - 0.05, hh, 12);
-    return calibrateBoardMesh(mesh, 2.35, 1.22, 1.26);
+    const rad = mount.mode === "ceiling" ? Math.max(2.35, hh + mount.hangerLenM + 0.3) : Math.max(3.35, mount.centerHeightM + 0.4);
+    return calibrateBoardMesh(mesh, rad, 1.22, 1.26);
   });
 }
 
 /** Builds a live double-sided JR East Seiko/Citizen station clock tracking simulation time to the second. */
-export function buildTokyoClockMesh(simSecondsOfDay: number): CityMesh {
+export function buildTokyoClockMesh(
+  simSecondsOfDay: number,
+  mount: TokyoMountSpec = { mode: "ceiling", hangerLenM: 1.55, roofH: 4.5 },
+): CityMesh {
   const sec = Math.floor(((simSecondsOfDay % 86400) + 86400) % 86400);
-  return clockCache.getOrBuild(`tokyo-clock::${sec}`, () => {
+  const mKey = mount.mode === "ceiling" ? `c:${mount.hangerLenM.toFixed(2)}` : `g:${mount.centerHeightM.toFixed(2)}`;
+  return clockCache.getOrBuild(`tokyo-clock::${mKey}::${sec}`, () => {
     const mesh = cityMesh();
     bevelBox(mesh, 0, -0.23, 0, 0.46, 0.46, 0.14, 0.045, "#2d3238");
-    roundPole(mesh, 0, 0.23, 1.65, 0.022, "#6a727a");
-    addPowerCable(mesh, 0, 0.25, 1.60, -0.028);
+    if (mount.mode === "ceiling") {
+      roundPole(mesh, 0, 0.23, 0.23 + mount.hangerLenM, 0.022, "#6a727a");
+      addPowerCable(mesh, 0, 0.25, 0.23 + mount.hangerLenM - 0.05, -0.028);
+    } else {
+      roundPole(mesh, 0, -mount.centerHeightM, -0.23, 0.036, "#6a727a");
+      mesh.box(0, -mount.centerHeightM, 0, 0.14, 0.04, 0.14, "#24282e");
+    }
     for (const dir of [1, -1] as const) drawAnalogClockFace(mesh, 0, 0, dir * 0.073, 0.20, simSecondsOfDay, "jr", dir);
-    return calibrateBoardMesh(mesh, 1.95, 1.35, 1.05);
+    const rad = mount.mode === "ceiling" ? Math.max(1.95, 0.23 + mount.hangerLenM + 0.3) : Math.max(3.25, mount.centerHeightM + 0.3);
+    return calibrateBoardMesh(mesh, rad, 1.35, 1.05);
   });
 }
 
 /** Builds an authentic backlit opal-white Tokyo [JY 01] station name sign with green directional arrow band. */
-export function buildTokyoStationNameSignMesh(cfg: JrTrackConfig): CityMesh {
-  const key = `${cfg.code}-${cfg.trackNum}`, cached = nameSignCache.get(key);
+export function buildTokyoStationNameSignMesh(cfg: JrTrackConfig, mount: TokyoMountSpec = { mode: "ceiling", hangerLenM: 1.55, roofH: 4.5 }): CityMesh {
+  const mKey = mount.mode === "ceiling" ? `c:${mount.hangerLenM.toFixed(2)}` : `g:${mount.centerHeightM.toFixed(2)}:${mount.postHalfSpanM.toFixed(2)}`;
+  const key = `${cfg.code}-${cfg.trackNum}::${mKey}`, cached = nameSignCache.get(key);
   if (cached) return cached;
   const mesh = cityMesh(), w = 1.72, h = 0.52, d = 0.14;
   bevelBox(mesh, 0, -h / 2, 0, w, h, d, 0.012, "#24282e");
-  addTwinHangers(mesh, 0.58, h / 2, 1.55, 0.020, "#687078", false);
+  if (mount.mode === "ceiling") {
+    addTwinHangers(mesh, 0.58, h / 2, mount.hangerLenM, 0.020, "#687078", false);
+  } else {
+    addPlatformPosts(mesh, mount.postHalfSpanM, -mount.centerHeightM, -h / 2, h / 2, w / 2, 0.036, "#687078");
+  }
   for (const dir of [1, -1] as const) {
     const fz = dir * (d / 2 + 0.002), tz = dir * (d / 2 + 0.007), rev = dir < 0, xPos = (lx: number) => dir * lx;
     drawFaceRect(mesh, -w / 2 + 0.025, w / 2 - 0.025, -h / 2 + 0.025, h / 2 - 0.025, fz, selfLit("#e4e8e2"), dir);
@@ -139,17 +166,23 @@ export function buildTokyoStationNameSignMesh(cfg: JrTrackConfig): CityMesh {
     drawSignLine(mesh, "Tokyo", { x: 0, y: -0.215, z: tz, height: 0.085, width: 0.36, depth: 0, face: "#14181c", reverse: rev });
     drawSignLine(mesh, cfg.rightStation, { x: xPos(0.56), y: -0.205, z: tz, height: 0.068, width: 0.40, depth: 0, face: "#1c2026", reverse: rev });
   }
-  const built = calibrateBoardMesh(mesh, 2.35, 1.35, 1.04);
+  const rad = mount.mode === "ceiling" ? Math.max(2.35, h / 2 + mount.hangerLenM + 0.3) : Math.max(3.35, mount.centerHeightM + 0.4);
+  const built = calibrateBoardMesh(mesh, rad, 1.35, 1.04);
   nameSignCache.set(key, built);
   return built;
 }
 
-function buildTokyoTrackBoxMesh(cfg: JrTrackConfig): CityMesh {
-  const key = `${cfg.code}-${cfg.trackNum}`, cached = trackBoxCache.get(key);
+function buildTokyoTrackBoxMesh(cfg: JrTrackConfig, mount: TokyoMountSpec): CityMesh {
+  const mKey = mount.mode === "ceiling" ? `c:${mount.hangerLenM.toFixed(2)}` : `g:${mount.centerHeightM.toFixed(2)}:${mount.postHalfSpanM.toFixed(2)}`;
+  const key = `${cfg.code}-${cfg.trackNum}::${mKey}`, cached = trackBoxCache.get(key);
   if (cached) return cached;
   const mesh = cityMesh(), w = 1.42, h = 0.42, d = 0.14;
   bevelBox(mesh, 0, -h / 2, 0, w, h, d, 0.012, "#24282e");
-  addTwinHangers(mesh, 0.46, h / 2, 1.55, 0.018, "#687078", false);
+  if (mount.mode === "ceiling") {
+    addTwinHangers(mesh, 0.46, h / 2, mount.hangerLenM, 0.018, "#687078", false);
+  } else {
+    addPlatformPosts(mesh, mount.postHalfSpanM, -mount.centerHeightM, -h / 2, h / 2, w / 2, 0.034, "#687078");
+  }
   for (const dir of [1, -1] as const) {
     const fz = dir * (d / 2 + 0.002), tz = dir * (d / 2 + 0.007), rev = dir < 0, xPos = (lx: number) => dir * lx;
     drawFaceRect(mesh, -w / 2 + 0.02, w / 2 - 0.02, -h / 2 + 0.02, h / 2 - 0.02, fz, selfLit(cfg.color), dir);
@@ -159,23 +192,33 @@ function buildTokyoTrackBoxMesh(cfg: JrTrackConfig): CityMesh {
     drawSignLine(mesh, cfg.lineName, { x: xPos(-0.28), y: 0.02, z: tz, height: 0.092, width: 0.72, depth: 0, face: selfLit("#ffffff"), reverse: rev });
     drawSignLine(mesh, cfg.dirLabel, { x: xPos(-0.28), y: -0.11, z: tz, height: 0.072, width: 0.72, depth: 0, face: selfLit("#f2f6ee"), reverse: rev });
   }
-  const built = calibrateBoardMesh(mesh, 2.25, 1.45, 1.06);
+  const rad = mount.mode === "ceiling" ? Math.max(2.25, h / 2 + mount.hangerLenM + 0.3) : Math.max(3.25, mount.centerHeightM + 0.4);
+  const built = calibrateBoardMesh(mesh, rad, 1.45, 1.06);
   trackBoxCache.set(key, built);
   return built;
 }
 
-function buildTokyoExitSignMesh(): CityMesh {
-  if (exitSignCache) return exitSignCache;
+function buildTokyoExitSignMesh(mount: TokyoMountSpec): CityMesh {
+  const mKey = mount.mode === "ceiling" ? `c:${mount.hangerLenM.toFixed(2)}` : `g:${mount.centerHeightM.toFixed(2)}:${mount.postHalfSpanM.toFixed(2)}`;
+  const cached = exitSignCache.get(mKey);
+  if (cached) return cached;
   const mesh = cityMesh(), w = 1.45, h = 0.42, d = 0.12;
   bevelBox(mesh, 0, -h / 2, 0, w, h, d, 0.010, "#24282e");
-  addTwinHangers(mesh, 0.46, h / 2, 1.55, 0.018, "#687078", false);
+  if (mount.mode === "ceiling") {
+    addTwinHangers(mesh, 0.46, h / 2, mount.hangerLenM, 0.018, "#687078", false);
+  } else {
+    addPlatformPosts(mesh, mount.postHalfSpanM, -mount.centerHeightM, -h / 2, h / 2, w / 2, 0.034, "#687078");
+  }
   for (const dir of [1, -1] as const) {
     const fz = dir * (d / 2 + 0.002), tz = dir * (d / 2 + 0.007), rev = dir < 0;
     drawFaceRect(mesh, -w / 2 + 0.02, w / 2 - 0.02, -h / 2 + 0.02, h / 2 - 0.02, fz, selfLit("#e8c200"), dir);
     drawSignLine(mesh, "Marunouchi Exit", { x: 0, y: 0.02, z: tz, height: 0.105, width: 1.24, depth: 0, face: "#161a1e", reverse: rev });
     drawSignLine(mesh, "Yaesu Central", { x: 0, y: -0.11, z: tz, height: 0.082, width: 1.10, depth: 0, face: "#161a1e", reverse: rev });
   }
-  return (exitSignCache = calibrateBoardMesh(mesh, 2.20, 1.35, 1.04));
+  const rad = mount.mode === "ceiling" ? Math.max(2.20, h / 2 + mount.hangerLenM + 0.3) : Math.max(3.25, mount.centerHeightM + 0.4);
+  const built = calibrateBoardMesh(mesh, rad, 1.35, 1.04);
+  exitSignCache.set(mKey, built);
+  return built;
 }
 
 function buildTokyoBenchMesh(): CityMesh {
@@ -190,12 +233,13 @@ function buildTokyoBenchMesh(): CityMesh {
 interface TokyoAtosMount {
   readonly id: string; readonly cfg: JrTrackConfig; readonly spec: PlatformDepartureSpec;
   readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[];
+  readonly deckY: number; readonly mount: TokyoMountSpec;
 }
 
 const tokyoLayoutCache = new WeakMap<CityMap, {
   readonly boards: readonly TokyoAtosMount[];
-  readonly clocks: readonly { readonly id: string; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[] }[];
-  readonly signs: readonly { readonly id: string; readonly kind: "name" | "track" | "exit"; readonly cfg: JrTrackConfig; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[] }[];
+  readonly clocks: readonly { readonly id: string; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[]; readonly deckY: number; readonly mount: TokyoMountSpec }[];
+  readonly signs: readonly { readonly id: string; readonly kind: "name" | "track" | "exit"; readonly cfg: JrTrackConfig; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[]; readonly deckY: number; readonly mount: TokyoMountSpec }[];
   readonly benches: readonly { readonly id: string; readonly at: readonly [number, number, number]; readonly heading: number }[];
 }>();
 
@@ -203,7 +247,7 @@ function resolveTokyoLayout(map: CityMap) {
   const cached = tokyoLayoutCache.get(map);
   if (cached) return cached;
   const unit = 1 / CITY_UNIT, platY = GROUND_Y + TS_PLAT_TOP_Y;
-  const boardY = platY + 3.05 * unit, signY = platY + 3.12 * unit;
+  const boardH = 3.05, signH = 3.12;
   const stationBuilding = map.buildings.find((b) => b.name === TOKYO_STATION_NAME);
   const f = stationBuilding ? tokyoStationFrame(stationBuilding) : undefined;
 
@@ -221,8 +265,8 @@ function resolveTokyoLayout(map: CityMap) {
     : [];
 
   const boards: TokyoAtosMount[] = [];
-  const clocks: { readonly id: string; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[] }[] = [];
-  const signs: { readonly id: string; readonly kind: "name" | "track" | "exit"; readonly cfg: JrTrackConfig; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[] }[] = [];
+  const clocks: { readonly id: string; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[]; readonly deckY: number; readonly mount: TokyoMountSpec }[] = [];
+  const signs: { readonly id: string; readonly kind: "name" | "track" | "exit"; readonly cfg: JrTrackConfig; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[]; readonly deckY: number; readonly mount: TokyoMountSpec }[] = [];
   const benches: { readonly id: string; readonly at: readonly [number, number, number]; readonly heading: number }[] = [];
 
   platforms.slice(0, 6).forEach((cover, pIdx) => {
@@ -230,25 +274,51 @@ function resolveTokyoLayout(map: CityMap) {
     const midT = (lo[1] + hi[1]) / 2, span = hi[0] - lo[0];
     const along = Math.atan2(u[1], u[0]), across = along + Math.PI / 2;
     const cfg = JR_TRACKS[pIdx % JR_TRACKS.length]!;
-    const ptAt = (f: number): readonly [number, number] => [u[0] * (lo[0] + span * f) + v[0] * midT, u[1] * (lo[0] + span * f) + v[1] * midT];
+    const ptAt = (frac: number): readonly [number, number] => [u[0] * (lo[0] + span * frac) + v[0] * midT, u[1] * (lo[0] + span * frac) + v[1] * midT];
 
-    for (const [k, f] of [0.28, 0.54, 0.78].entries()) {
-      const pt = ptAt(f), posts = safePlatformSpot(map, ring, pt, across, 0.48);
-      if (!posts) continue;
-      boards.push({
-        id: `tokyo-atos-p${pIdx}-${k}`, cfg,
-        spec: { stationId: "tokyo-station", platformLabel: `Track ${cfg.trackNum}`, stopIds: cfg.stopIds, services: [cfg.serviceId], formatService: (_s, sid) => ({ line: cfg.code, destination: sid.endsWith("-r") ? cfg.destRev : cfg.destFwd }) },
-        at: [pt[0], boardY, pt[1]], heading: across, postPoints: posts,
-      });
+    for (const [k, frac] of [0.28, 0.54, 0.78].entries()) {
+      const pt = ptAt(frac), roofH = liveRoofHeightAbove(map, pt, platY);
+      if (roofH !== undefined) {
+        const posts = safePlatformSpot(map, ring, pt, across, 0.48);
+        if (!posts) continue;
+        boards.push({
+          id: `tokyo-atos-p${pIdx}-${k}`, cfg,
+          spec: { stationId: "tokyo-station", platformLabel: `Track ${cfg.trackNum}`, stopIds: cfg.stopIds, services: [cfg.serviceId], formatService: (_s, sid) => ({ line: cfg.code, destination: sid.endsWith("-r") ? cfg.destRev : cfg.destFwd }) },
+          at: [pt[0], platY + boardH * unit, pt[1]], heading: across, postPoints: posts, deckY: platY,
+          mount: { mode: "ceiling", hangerLenM: Math.max(0.5, roofH - (boardH + TOKYO_ATOS_METRICS.heightM / 2) + 0.15), roofH },
+        });
+      } else {
+        const gSpot = resolveGroundPostSpot(map, ring, pt, across, 0.82);
+        if (!gSpot) continue;
+        boards.push({
+          id: `tokyo-atos-p${pIdx}-${k}`, cfg,
+          spec: { stationId: "tokyo-station", platformLabel: `Track ${cfg.trackNum}`, stopIds: cfg.stopIds, services: [cfg.serviceId], formatService: (_s, sid) => ({ line: cfg.code, destination: sid.endsWith("-r") ? cfg.destRev : cfg.destFwd }) },
+          at: [pt[0], platY + 2.95 * unit, pt[1]], heading: across, postPoints: gSpot.posts, deckY: platY,
+          mount: { mode: "ground", centerHeightM: 2.95, postHalfSpanM: gSpot.halfSpanM },
+        });
+      }
     }
-    const nPt = ptAt(0.42), nPosts = safePlatformSpot(map, ring, nPt, along, 0.58);
-    if (nPosts) signs.push({ id: `tokyo-name-p${pIdx}`, kind: "name", cfg, at: [nPt[0], signY, nPt[1]], heading: along, postPoints: nPosts });
-    const tPt = ptAt(0.36), tPosts = safePlatformSpot(map, ring, tPt, across, 0.46);
-    if (tPosts) signs.push({ id: `tokyo-track-p${pIdx}`, kind: "track", cfg, at: [tPt[0], signY, tPt[1]], heading: across, postPoints: tPosts });
-    const ePt = ptAt(0.66), ePosts = safePlatformSpot(map, ring, ePt, across, 0.46);
-    if (ePosts) signs.push({ id: `tokyo-exit-p${pIdx}`, kind: "exit", cfg, at: [ePt[0], signY, ePt[1]], heading: across, postPoints: ePosts });
+    const addSign = (id: string, kind: "name" | "track" | "exit", frac: number, hdg: number, ceilSpan: number, gSpan: number, hh: number) => {
+      const pt = ptAt(frac), roofH = liveRoofHeightAbove(map, pt, platY);
+      if (roofH !== undefined) {
+        const posts = safePlatformSpot(map, ring, pt, hdg, ceilSpan);
+        if (posts) signs.push({ id, kind, cfg, at: [pt[0], platY + signH * unit, pt[1]], heading: hdg, postPoints: posts, deckY: platY, mount: { mode: "ceiling", hangerLenM: Math.max(0.5, roofH - (signH + hh) + 0.15), roofH } });
+      } else {
+        const gSpot = resolveGroundPostSpot(map, ring, pt, hdg, gSpan);
+        if (gSpot) signs.push({ id, kind, cfg, at: [pt[0], platY + 2.95 * unit, pt[1]], heading: hdg, postPoints: gSpot.posts, deckY: platY, mount: { mode: "ground", centerHeightM: 2.95, postHalfSpanM: gSpot.halfSpanM } });
+      }
+    };
+    addSign(`tokyo-name-p${pIdx}`, "name", 0.42, along, 0.58, 0.92, 0.26);
+    addSign(`tokyo-track-p${pIdx}`, "track", 0.36, across, 0.46, 0.78, 0.21);
+    addSign(`tokyo-exit-p${pIdx}`, "exit", 0.66, across, 0.46, 0.78, 0.21);
     const cPt = ptAt(0.48), cPosts = safePlatformSpot(map, ring, cPt, across, 0);
-    if (cPosts) clocks.push({ id: `tokyo-clock-p${pIdx}`, at: [cPt[0], signY, cPt[1]], heading: across, postPoints: cPosts });
+    if (cPosts) {
+      const cRoof = liveRoofHeightAbove(map, cPt, platY);
+      const cMount: TokyoMountSpec = cRoof !== undefined
+        ? { mode: "ceiling", hangerLenM: Math.max(0.5, cRoof - (signH + 0.23) + 0.15), roofH: cRoof }
+        : { mode: "ground", centerHeightM: 2.95, postHalfSpanM: 0 };
+      clocks.push({ id: `tokyo-clock-p${pIdx}`, at: [cPt[0], platY + (cMount.mode === "ceiling" ? signH : 2.95) * unit, cPt[1]], heading: across, postPoints: cPosts, deckY: platY, mount: cMount });
+    }
     const bPt = ptAt(0.60);
     if (safePlatformSpot(map, ring, bPt, along, 0)) benches.push({ id: `tokyo-bench-p${pIdx}`, at: [bPt[0], platY, bPt[1]], heading: along });
   });
@@ -264,14 +334,25 @@ export function tokyoStationPlacements(map: CityMap): ScreenPlacementRecord[] {
   return [
     ...layout.boards.map((m): ScreenPlacementRecord => ({
       id: m.id, cityId: "tokyo", kind: "screen", at: m.at, heading: m.heading,
-      widthMetres: M.widthM, heightMetres: M.heightM, textHeightMetres: M.rowTextHeightM, surface: "platform", postPoints: m.postPoints,
+      widthMetres: M.widthM, heightMetres: M.heightM, textHeightMetres: M.rowTextHeightM,
+      surface: "platform", postPoints: m.postPoints, mountMode: m.mount.mode, deckY: m.deckY,
+      ...(m.mount.mode === "ceiling" ? { roofHeightAboveDeckM: m.mount.roofH } : {}),
     })),
     ...layout.clocks.map((c): ScreenPlacementRecord => ({
-      id: c.id, cityId: "tokyo", kind: "clock", at: c.at, heading: c.heading, widthMetres: 0.46, heightMetres: 0.46, surface: "platform", postPoints: c.postPoints,
+      id: c.id, cityId: "tokyo", kind: "clock", at: c.at, heading: c.heading, widthMetres: 0.46, heightMetres: 0.46,
+      surface: "platform", postPoints: c.postPoints, mountMode: c.mount.mode, deckY: c.deckY,
+      ...(c.mount.mode === "ceiling" ? { roofHeightAboveDeckM: c.mount.roofH } : {}),
     })),
     ...layout.signs.map((s): ScreenPlacementRecord => ({
       id: s.id, cityId: "tokyo", kind: "sign", at: s.at, heading: s.heading,
-      widthMetres: s.kind === "name" ? 1.72 : 1.42, heightMetres: s.kind === "name" ? 0.52 : 0.42, surface: "platform", postPoints: s.postPoints,
+      widthMetres: s.kind === "name" ? 1.72 : 1.42, heightMetres: s.kind === "name" ? 0.52 : 0.42,
+      surface: "platform", postPoints: s.postPoints, mountMode: s.mount.mode, deckY: s.deckY,
+      ...(s.mount.mode === "ceiling" ? { roofHeightAboveDeckM: s.mount.roofH } : {}),
+      signTexts: s.kind === "name"
+        ? [{ text: "TOKYO", maxWidthM: 0.66, heightM: 0.125 }, { text: s.cfg.leftStation, maxWidthM: 0.44, heightM: 0.068 }, { text: s.cfg.rightStation, maxWidthM: 0.40, heightM: 0.068 }]
+        : s.kind === "exit"
+          ? [{ text: "Marunouchi Exit", maxWidthM: 1.24, heightM: 0.105 }, { text: "Yaesu Central", maxWidthM: 1.10, heightM: 0.082 }]
+          : [{ text: s.cfg.lineName, maxWidthM: 0.72, heightM: 0.092 }, { text: s.cfg.dirLabel, maxWidthM: 0.72, heightM: 0.072 }],
     })),
   ];
 }
@@ -281,13 +362,11 @@ export function tokyoStationScreenInstances(ctx: StationScreenContext): TrafficI
   const layout = resolveTokyoLayout(ctx.map), out: TrafficInstance[] = [];
   for (const m of layout.boards) {
     const deps = computePlatformDepartures(m.spec, ctx.services, ctx.vehicles, ctx.renderTick, ctx.tickSeconds, 2);
-    out.push(toBoardInstance(`station-screen/${m.id}`, m.at, m.heading, buildTokyoAtosMesh(m.cfg, deps, ctx.simSecondsOfDay)));
+    out.push(toBoardInstance(`station-screen/${m.id}`, m.at, m.heading, buildTokyoAtosMesh(m.cfg, deps, ctx.simSecondsOfDay, m.mount)));
   }
-  const clockMesh = buildTokyoClockMesh(ctx.simSecondsOfDay);
-  for (const c of layout.clocks) out.push(toBoardInstance(`station-clock/${c.id}`, c.at, c.heading, clockMesh));
-  const exitMesh = buildTokyoExitSignMesh();
+  for (const c of layout.clocks) out.push(toBoardInstance(`station-clock/${c.id}`, c.at, c.heading, buildTokyoClockMesh(ctx.simSecondsOfDay, c.mount)));
   for (const s of layout.signs) {
-    const mesh = s.kind === "name" ? buildTokyoStationNameSignMesh(s.cfg) : s.kind === "track" ? buildTokyoTrackBoxMesh(s.cfg) : exitMesh;
+    const mesh = s.kind === "name" ? buildTokyoStationNameSignMesh(s.cfg, s.mount) : s.kind === "track" ? buildTokyoTrackBoxMesh(s.cfg, s.mount) : buildTokyoExitSignMesh(s.mount);
     out.push(toBoardInstance(`station-sign/${s.id}`, s.at, s.heading, mesh));
   }
   const benchMesh = buildTokyoBenchMesh();

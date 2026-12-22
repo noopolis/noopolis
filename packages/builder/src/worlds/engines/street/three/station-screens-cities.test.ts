@@ -6,6 +6,7 @@ import {
   newYorkSociety, parisSociety, tokyoSociety,
 } from "../../../../simulation/cities/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
+import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { passingTrains } from "../layout/city-map-trains.ts";
 import {
   computePlatformDepartures, resolveTransitCircuits, type LiveTransitVehicle, type StationDeparture,
@@ -22,7 +23,9 @@ import {
 import {
   FLORENCE_SOLARI_METRICS, buildFlorenceSolariMesh, computeSmnSceneryDeparture,
 } from "./station-screens-florence.ts";
-import { nearestRailGapMetres, simClockParts } from "./station-screens-kit.ts";
+import {
+  liveRoofHeightAbove, nearestRailGapMetres, platformEdgeGapMetres, simClockParts,
+} from "./station-screens-kit.ts";
 import {
   NEW_YORK_PACIS_METRICS, buildNewYorkEntranceLintelMesh, buildNewYorkPacisMesh,
 } from "./station-screens-new-york.ts";
@@ -295,5 +298,53 @@ describe("City-authentic station screens, clocks and signs", () => {
       if (dep.minutes === 0 && dep.atPlatform) sawZero = true;
     }
     assert.ok(sawPos && sawZero, "Firenze SMN Solari board must count down and reach 0 min when train arrives");
+  });
+
+  it("anchors every hanger in a live overhead roof or stands every open-platform board on ground posts >= 1 m from edge", () => {
+    for (const cityId of ["amsterdam", "paris", "tokyo", "new-york", "buenos-aires-almagro", "florence"] as const) {
+      const map = cityMap(cityId);
+      const placements = cityStationScreenPlacements(cityId, map);
+      const instances = cityStationScreenInstances({
+        cityId, map, services: undefined, vehicles: [], scenery: [],
+        renderTick: 100, tickSeconds: 15, simSecondsOfDay: 12 * 3600,
+      });
+      const byId = new Map(instances.map((inst) => [inst.id.replace(/^[^/]+\//, ""), inst]));
+      assert.equal(
+        instances.filter((inst) => inst.id.includes("paris-lamp-")).length, 0,
+        "open Paris viaduct platforms must not emit floating pendant lamps",
+      );
+      for (const p of placements) {
+        const inst = byId.get(p.id);
+        assert.ok(inst, `${cityId} ${p.id} missing rendered instance`);
+        let minY = Infinity, maxY = -Infinity;
+        for (let i = 1; i < inst.mesh.vertices.length; i += 3) {
+          const wy = inst.at[1] + inst.mesh.vertices[i]! / CITY_UNIT;
+          if (wy < minY) minY = wy;
+          if (wy > maxY) maxY = wy;
+        }
+        if (p.mountMode === "ceiling") {
+          const roofH = liveRoofHeightAbove(map, [p.at[0], p.at[2]], p.deckY ?? 0);
+          assert.ok(roofH !== undefined, `${cityId} ${p.id} hangs from ceiling without a live overhead roof`);
+          assert.ok(maxY >= (p.deckY ?? 0) + roofH / CITY_UNIT - 0.05, `${cityId} ${p.id} hanger ends short of roof`);
+        } else if (p.mountMode === "ground" || p.mountMode === "pole") {
+          assert.ok(Math.abs(minY - (p.deckY ?? 0)) <= 0.15, `${cityId} ${p.id} ground post must touch deck`);
+          if (p.mountMode === "ground" && p.surface === "platform") {
+            const plat = map.cover.find((c) => c.kind === "platform" && c.rings[0] && pointInRing([p.at[0], p.at[2]], c.rings[0]));
+            assert.ok(plat?.rings[0], `${cityId} ${p.id} missing platform ring`);
+            for (const post of p.postPoints) {
+              assert.ok(platformEdgeGapMetres(plat.rings[0], post) >= 0.99, `${cityId} ${p.id} post < 1.0 m from platform edge`);
+            }
+          }
+        } else {
+          assert.equal(p.mountMode, "portal", `${cityId} ${p.id} must declare mountMode`);
+          if (p.kind === "sign") {
+            assert.ok(Math.abs(minY - (p.deckY ?? 0)) <= 0.15, `${cityId} ${p.id} portal posts must touch ground`);
+          } else {
+            const lintel = byId.get(p.id.replace(/-(pacis|led)$/, (m) => (m === "-pacis" ? "-lintel" : "-totem")));
+            assert.ok(lintel && maxY >= lintel.at[1] - 0.35 / CITY_UNIT, `${cityId} ${p.id} portal hanger must reach lintel`);
+          }
+        }
+      }
+    }
   });
 });

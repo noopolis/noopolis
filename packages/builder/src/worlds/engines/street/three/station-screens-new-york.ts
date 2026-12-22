@@ -230,8 +230,8 @@ function resolveNewYorkPortals(map: CityMap): readonly NewYorkPortalCluster[] {
 export function newYorkStationPlacements(map: CityMap): ScreenPlacementRecord[] {
   const M = NEW_YORK_PACIS_METRICS;
   return resolveNewYorkPortals(map).flatMap((p): ScreenPlacementRecord[] => [
-    { id: `${p.id}-pacis`, cityId: "new-york", kind: "screen", at: [p.at[0], p.at[1] - 0.42 / CITY_UNIT, p.at[2]], heading: p.heading, widthMetres: M.widthM, heightMetres: M.heightM, textHeightMetres: M.minuteDigitHeightM, surface: "portal", postPoints: p.postPoints },
-    { id: `${p.id}-lintel`, cityId: "new-york", kind: "sign", at: p.at, heading: p.heading, widthMetres: 1.98, heightMetres: 0.36, surface: "portal", postPoints: p.postPoints },
+    { id: `${p.id}-pacis`, cityId: "new-york", kind: "screen", at: [p.at[0], p.at[1] - 0.42 / CITY_UNIT, p.at[2]], heading: p.heading, widthMetres: M.widthM, heightMetres: M.heightM, textHeightMetres: M.minuteDigitHeightM, surface: "portal", postPoints: p.postPoints, mountMode: "portal", deckY: GROUND_Y },
+    { id: `${p.id}-lintel`, cityId: "new-york", kind: "sign", at: p.at, heading: p.heading, widthMetres: 1.98, heightMetres: 0.36, surface: "portal", postPoints: p.postPoints, mountMode: "portal", deckY: GROUND_Y },
   ]);
 }
 

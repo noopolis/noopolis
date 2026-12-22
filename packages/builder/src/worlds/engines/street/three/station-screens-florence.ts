@@ -13,10 +13,10 @@ import {
 } from "../layout/station-departures.ts";
 import type { SceneryTrain } from "../layout/street-router-types.ts";
 import {
-  addBirdSpikes, addGlassReflection, addRecessedBezel, addTwinHangers, bevelBox,
+  addBirdSpikes, addGlassReflection, addPlatformPosts, addRecessedBezel, addTwinHangers, bevelBox,
   calibrateBoardMesh, cityMesh, createScreenCache, drawAnalogClockFace, drawFaceRect,
-  drawFaceRing, formatDepartureClockTime, nearestRailGapMetres, roundPole,
-  safePlatformSpot, selfLit, simClockParts, toBoardInstance,
+  drawFaceRing, formatDepartureClockTime, liveRoofHeightAbove, nearestRailGapMetres,
+  resolveGroundPostSpot, roundPole, safePlatformSpot, selfLit, simClockParts, toBoardInstance,
   type ScreenPlacementRecord, type StationScreenContext,
 } from "./station-screens-kit.ts";
 
@@ -37,8 +37,12 @@ const SMN_DESTINATIONS: readonly { readonly cat: string; readonly dest: string }
 const solariCache = createScreenCache(160);
 const tramCache = createScreenCache(120);
 const trackSignCache = new Map<string, CityMesh>();
-let exitSignCache: CityMesh | undefined;
+const exitSignCache = new Map<string, CityMesh>();
 let smnBinCache: CityMesh | undefined;
+
+type FlorenceMountSpec =
+  | { readonly mode: "ceiling"; readonly hangerLenM: number; readonly roofH: number }
+  | { readonly mode: "ground"; readonly centerHeightM: number; readonly postHalfSpanM: number };
 
 /** Computes the real next arrival/departure on one Firenze SMN terminus track from city.scenery. */
 export function computeSmnSceneryDeparture(
@@ -95,10 +99,14 @@ function drawSolariFace(mesh: CityMesh, trackNum: string, entry: StationDepartur
 }
 
 /** Builds a cached Firenze SMN RFI Solari platform board with built-in live clock and Vietato Fumare strip. */
-export function buildFlorenceSolariMesh(trackNum: string, entry: StationDeparture | undefined, simSecondsOfDay: number): CityMesh {
+export function buildFlorenceSolariMesh(
+  trackNum: string, entry: StationDeparture | undefined, simSecondsOfDay: number,
+  mount: FlorenceMountSpec = { mode: "ground", centerHeightM: 3.15, postHalfSpanM: 0.94 },
+): CityMesh {
   const sec = Math.floor(((simSecondsOfDay % 86400) + 86400) % 86400);
+  const mKey = mount.mode === "ceiling" ? `c:${mount.hangerLenM.toFixed(2)}` : `g:${mount.centerHeightM.toFixed(2)}:${mount.postHalfSpanM.toFixed(2)}`;
   const depTag = entry ? `${entry.line}|${entry.destination}|${entry.status}|${entry.atPlatform ? 0 : entry.minutes}|${entry.delayMinutes}` : "standby";
-  const key = `fl-solari::${trackNum}::${sec}::${depTag}`;
+  const key = `fl-solari::${trackNum}::${mKey}::${sec}::${depTag}`;
   return solariCache.getOrBuild(key, () => {
     const M = FLORENCE_SOLARI_METRICS, hh = M.heightM / 2, mesh = cityMesh();
     mesh.box(0, -hh, 0, M.widthM, M.heightM, M.depthM - 0.032, SOLARI_CASE);
@@ -114,9 +122,14 @@ export function buildFlorenceSolariMesh(trackNum: string, entry: StationDepartur
       drawSignLine(mesh, "Vietato Fumare", { x: xPos(-0.40), y: hh + 0.045, z: tz, height: 0.058, width: 0.62, depth: 0, face: "#1a1e24", reverse: rev });
       drawSignLine(mesh, "No Smoking", { x: xPos(0.38), y: hh + 0.045, z: tz, height: 0.058, width: 0.56, depth: 0, face: "#1a1e24", reverse: rev });
     }
-    addTwinHangers(mesh, 0.52, hh + stripH, 2.35, 0.024, "#4b5158", true);
+    if (mount.mode === "ceiling") {
+      addTwinHangers(mesh, 0.52, hh + stripH, mount.hangerLenM, 0.024, "#4b5158", true);
+    } else {
+      addPlatformPosts(mesh, mount.postHalfSpanM, -mount.centerHeightM, -hh, hh + stripH, M.widthM / 2, 0.040, "#4b5158");
+    }
     addBirdSpikes(mesh, -stripW / 2 + 0.04, stripW / 2 - 0.04, hh + stripH + 0.01, 14);
-    return calibrateBoardMesh(mesh, 3.05, 1.20, 1.26);
+    const rad = mount.mode === "ceiling" ? Math.max(3.05, hh + stripH + mount.hangerLenM + 0.4) : Math.max(3.55, mount.centerHeightM + 0.5);
+    return calibrateBoardMesh(mesh, rad, 1.20, 1.26);
   });
 }
 
@@ -151,32 +164,48 @@ export function buildFlorenceTramBoardMesh(stopLabel: string, departures: readon
 }
 
 /** Builds a crisp white backlit Firenze SMN platform track number sign ("11"). */
-export function buildFlorenceTrackBoxMesh(trackNum: string): CityMesh {
-  const cached = trackSignCache.get(trackNum);
+export function buildFlorenceTrackBoxMesh(trackNum: string, mount: FlorenceMountSpec = { mode: "ground", centerHeightM: 3.10, postHalfSpanM: 0 }): CityMesh {
+  const mKey = mount.mode === "ceiling" ? `c:${mount.hangerLenM.toFixed(2)}` : `g:${mount.centerHeightM.toFixed(2)}`;
+  const key = `${trackNum}::${mKey}`, cached = trackSignCache.get(key);
   if (cached) return cached;
   const mesh = cityMesh(), s = 0.54, d = 0.12;
   bevelBox(mesh, 0, -s / 2, 0, s, s, d, 0.012, "#24282e");
-  roundPole(mesh, 0, s / 2, s / 2 + 2.2, 0.022, "#4b5158");
+  if (mount.mode === "ceiling") {
+    roundPole(mesh, 0, s / 2, s / 2 + mount.hangerLenM, 0.022, "#4b5158");
+  } else {
+    roundPole(mesh, 0, -mount.centerHeightM, -s / 2, 0.036, "#4b5158");
+    mesh.box(0, -mount.centerHeightM, 0, 0.14, 0.04, 0.14, "#24282e");
+  }
   for (const dir of [1, -1] as const) {
     drawFaceRect(mesh, -s / 2 + 0.025, s / 2 - 0.025, -s / 2 + 0.025, s / 2 - 0.025, dir * (d / 2 + 0.002), selfLit("#e4e6e2"), dir);
     drawSignLine(mesh, trackNum, { x: 0, y: -0.145, z: dir * (d / 2 + 0.007), height: 0.29, width: 0.42, depth: 0, face: "#181c22", reverse: dir < 0 });
   }
-  const built = calibrateBoardMesh(mesh, 2.65, 1.35, 1.04);
-  trackSignCache.set(trackNum, built);
+  const rad = mount.mode === "ceiling" ? Math.max(2.65, s / 2 + mount.hangerLenM + 0.3) : Math.max(3.35, mount.centerHeightM + 0.3);
+  const built = calibrateBoardMesh(mesh, rad, 1.35, 1.04);
+  trackSignCache.set(key, built);
   return built;
 }
 
-function buildFlorenceExitSignMesh(): CityMesh {
-  if (exitSignCache) return exitSignCache;
+function buildFlorenceExitSignMesh(mount: FlorenceMountSpec): CityMesh {
+  const mKey = mount.mode === "ceiling" ? `c:${mount.hangerLenM.toFixed(2)}` : `g:${mount.centerHeightM.toFixed(2)}:${mount.postHalfSpanM.toFixed(2)}`;
+  const cached = exitSignCache.get(mKey);
+  if (cached) return cached;
   const mesh = cityMesh(), w = 1.24, h = 0.38, d = 0.10;
   bevelBox(mesh, 0, -h / 2, 0, w, h, d, 0.010, "#24282e");
-  addTwinHangers(mesh, 0.38, h / 2, 2.20, 0.020, "#4b5158", false);
+  if (mount.mode === "ceiling") {
+    addTwinHangers(mesh, 0.38, h / 2, mount.hangerLenM, 0.020, "#4b5158", false);
+  } else {
+    addPlatformPosts(mesh, mount.postHalfSpanM, -mount.centerHeightM, -h / 2, h / 2, w / 2, 0.036, "#4b5158");
+  }
   for (const dir of [1, -1] as const) {
     const fz = dir * (d / 2 + 0.002), tz = dir * (d / 2 + 0.007), rev = dir < 0;
     drawFaceRect(mesh, -w / 2 + 0.02, w / 2 - 0.02, -h / 2 + 0.02, h / 2 - 0.02, fz, selfLit("#e8c200"), dir);
     drawSignLine(mesh, "Uscita / Exit", { x: 0, y: -0.065, z: tz, height: 0.135, width: 1.04, depth: 0, face: "#161a1e", reverse: rev });
   }
-  return (exitSignCache = calibrateBoardMesh(mesh, 2.55, 1.35, 1.04));
+  const rad = mount.mode === "ceiling" ? Math.max(2.55, h / 2 + mount.hangerLenM + 0.3) : Math.max(3.35, mount.centerHeightM + 0.4);
+  const built = calibrateBoardMesh(mesh, rad, 1.35, 1.04);
+  exitSignCache.set(mKey, built);
+  return built;
 }
 
 function buildSmnGreenBinMesh(): CityMesh {
@@ -189,8 +218,8 @@ function buildSmnGreenBinMesh(): CityMesh {
 }
 
 const florenceLayoutCache = new WeakMap<CityMap, {
-  readonly smnBoards: readonly { readonly id: string; readonly trackNum: string; readonly trackIdx: number; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[] }[];
-  readonly trackBoxes: readonly { readonly id: string; readonly kind: "track" | "exit"; readonly trackNum: string; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[] }[];
+  readonly smnBoards: readonly { readonly id: string; readonly trackNum: string; readonly trackIdx: number; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[]; readonly mount: FlorenceMountSpec }[];
+  readonly trackBoxes: readonly { readonly id: string; readonly kind: "track" | "exit"; readonly trackNum: string; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[]; readonly mount: FlorenceMountSpec }[];
   readonly bins: readonly { readonly id: string; readonly at: readonly [number, number, number]; readonly heading: number }[];
   readonly tramBoards: readonly { readonly id: string; readonly stopLabel: string; readonly spec: PlatformDepartureSpec; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[] }[];
 }>();
@@ -199,8 +228,8 @@ function resolveFlorenceLayout(map: CityMap) {
   const cached = florenceLayoutCache.get(map);
   if (cached) return cached;
   const unit = 1 / CITY_UNIT;
-  const smnBoards: { readonly id: string; readonly trackNum: string; readonly trackIdx: number; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[] }[] = [];
-  const trackBoxes: { readonly id: string; readonly kind: "track" | "exit"; readonly trackNum: string; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[] }[] = [];
+  const smnBoards: { readonly id: string; readonly trackNum: string; readonly trackIdx: number; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[]; readonly mount: FlorenceMountSpec }[] = [];
+  const trackBoxes: { readonly id: string; readonly kind: "track" | "exit"; readonly trackNum: string; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[]; readonly mount: FlorenceMountSpec }[] = [];
   const bins: { readonly id: string; readonly at: readonly [number, number, number]; readonly heading: number }[] = [];
 
   const platforms: MapCover[] = map.cover.filter((c) => {
@@ -217,17 +246,37 @@ function resolveFlorenceLayout(map: CityMap) {
     const ptAt = (f: number): readonly [number, number] => [u[0] * (lo[0] + span * f) + v[0] * midT, u[1] * (lo[0] + span * f) + v[1] * midT];
 
     for (const [k, f] of [0.18, 0.50].entries()) {
-      const pt = ptAt(f), posts = safePlatformSpot(map, ring, pt, across, 0.52);
-      if (posts) smnBoards.push({ id: `fl-smn-bin${trackNum}-${k}`, trackNum, trackIdx: idx, at: [pt[0], RAILWAY_PLATFORM_Y + 3.65 * unit, pt[1]], heading: across, postPoints: posts });
+      const pt = ptAt(f), roofH = liveRoofHeightAbove(map, pt, RAILWAY_PLATFORM_Y);
+      if (roofH !== undefined) {
+        const posts = safePlatformSpot(map, ring, pt, across, 0.52);
+        if (posts) {
+          const centerH = 3.65, hangerLenM = Math.max(0.5, roofH - (centerH + FLORENCE_SOLARI_METRICS.heightM / 2 + 0.135) + 0.15);
+          smnBoards.push({ id: `fl-smn-bin${trackNum}-${k}`, trackNum, trackIdx: idx, at: [pt[0], RAILWAY_PLATFORM_Y + centerH * unit, pt[1]], heading: across, postPoints: posts, mount: { mode: "ceiling", hangerLenM, roofH } });
+        }
+      } else {
+        const gSpot = resolveGroundPostSpot(map, ring, pt, across, 0.94);
+        if (gSpot) {
+          const centerH = 3.15;
+          smnBoards.push({ id: `fl-smn-bin${trackNum}-${k}`, trackNum, trackIdx: idx, at: [pt[0], RAILWAY_PLATFORM_Y + centerH * unit, pt[1]], heading: across, postPoints: gSpot.posts, mount: { mode: "ground", centerHeightM: centerH, postHalfSpanM: gSpot.halfSpanM } });
+        }
+      }
     }
     const tbPt = ptAt(0.34), tbPosts = safePlatformSpot(map, ring, tbPt, across, 0);
     if (tbPosts) {
-      trackBoxes.push({ id: `fl-smn-box-${trackNum}`, kind: "track", trackNum, at: [tbPt[0], RAILWAY_PLATFORM_Y + 3.85 * unit, tbPt[1]], heading: across, postPoints: tbPosts });
+      const tbRoof = liveRoofHeightAbove(map, tbPt, RAILWAY_PLATFORM_Y);
+      const tbMount: FlorenceMountSpec = tbRoof !== undefined
+        ? { mode: "ceiling", hangerLenM: Math.max(0.5, tbRoof - (3.85 + 0.27) + 0.15), roofH: tbRoof }
+        : { mode: "ground", centerHeightM: 3.10, postHalfSpanM: 0 };
+      trackBoxes.push({ id: `fl-smn-box-${trackNum}`, kind: "track", trackNum, at: [tbPt[0], RAILWAY_PLATFORM_Y + (tbMount.mode === "ceiling" ? 3.85 : 3.10) * unit, tbPt[1]], heading: across, postPoints: tbPosts, mount: tbMount });
       bins.push({ id: `fl-smn-bin-${trackNum}`, at: [tbPt[0], RAILWAY_PLATFORM_Y, tbPt[1]], heading: along });
     }
-    const exPt = ptAt(0.66), exPosts = safePlatformSpot(map, ring, exPt, across, 0.38);
-    if (exPosts) {
-      trackBoxes.push({ id: `fl-smn-exit-${trackNum}`, kind: "exit", trackNum, at: [exPt[0], RAILWAY_PLATFORM_Y + 3.78 * unit, exPt[1]], heading: across, postPoints: exPosts });
+    const exPt = ptAt(0.66), exRoof = liveRoofHeightAbove(map, exPt, RAILWAY_PLATFORM_Y);
+    if (exRoof !== undefined) {
+      const exPosts = safePlatformSpot(map, ring, exPt, across, 0.38);
+      if (exPosts) trackBoxes.push({ id: `fl-smn-exit-${trackNum}`, kind: "exit", trackNum, at: [exPt[0], RAILWAY_PLATFORM_Y + 3.78 * unit, exPt[1]], heading: across, postPoints: exPosts, mount: { mode: "ceiling", hangerLenM: Math.max(0.5, exRoof - 3.97 + 0.15), roofH: exRoof } });
+    } else {
+      const gEx = resolveGroundPostSpot(map, ring, exPt, across, 0.68);
+      if (gEx) trackBoxes.push({ id: `fl-smn-exit-${trackNum}`, kind: "exit", trackNum, at: [exPt[0], RAILWAY_PLATFORM_Y + 3.10 * unit, exPt[1]], heading: across, postPoints: gEx.posts, mount: { mode: "ground", centerHeightM: 3.10, postHalfSpanM: gEx.halfSpanM } });
     }
   });
 
@@ -262,15 +311,24 @@ export function florenceStationPlacements(map: CityMap): ScreenPlacementRecord[]
   return [
     ...layout.smnBoards.map((m): ScreenPlacementRecord => ({
       id: m.id, cityId: "florence", kind: "screen", at: m.at, heading: m.heading,
-      widthMetres: M.widthM, heightMetres: M.heightM, textHeightMetres: M.rowTextHeightM, surface: "platform", postPoints: m.postPoints,
+      widthMetres: M.widthM, heightMetres: M.heightM, textHeightMetres: M.rowTextHeightM,
+      surface: "platform", postPoints: m.postPoints, mountMode: m.mount.mode, deckY: RAILWAY_PLATFORM_Y,
+      ...(m.mount.mode === "ceiling" ? { roofHeightAboveDeckM: m.mount.roofH } : {}),
     })),
     ...layout.trackBoxes.map((tb): ScreenPlacementRecord => ({
       id: tb.id, cityId: "florence", kind: "sign", at: tb.at, heading: tb.heading,
-      widthMetres: tb.kind === "exit" ? 1.24 : 0.54, heightMetres: tb.kind === "exit" ? 0.38 : 0.54, surface: "platform", postPoints: tb.postPoints,
+      widthMetres: tb.kind === "exit" ? 1.24 : 0.54, heightMetres: tb.kind === "exit" ? 0.38 : 0.54,
+      surface: "platform", postPoints: tb.postPoints, mountMode: tb.mount.mode, deckY: RAILWAY_PLATFORM_Y,
+      ...(tb.mount.mode === "ceiling" ? { roofHeightAboveDeckM: tb.mount.roofH } : {}),
+      signTexts: tb.kind === "exit"
+        ? [{ text: "Uscita / Exit", maxWidthM: 1.04, heightM: 0.135 }]
+        : [{ text: tb.trackNum, maxWidthM: 0.42, heightM: 0.29 }],
     })),
     ...layout.tramBoards.map((t): ScreenPlacementRecord => ({
       id: t.id, cityId: "florence", kind: "screen", at: t.at, heading: t.heading,
-      widthMetres: 1.04, heightMetres: 0.34, textHeightMetres: 0.052, surface: "tram-stop", postPoints: t.postPoints,
+      widthMetres: 1.04, heightMetres: 0.34, textHeightMetres: 0.052,
+      surface: "tram-stop", postPoints: t.postPoints, mountMode: "pole", deckY: GROUND_Y,
+      signTexts: [{ text: t.stopLabel, maxWidthM: 0.62, heightM: 0.040 }],
     })),
   ];
 }
@@ -280,10 +338,12 @@ export function florenceStationScreenInstances(ctx: StationScreenContext): Traff
   const layout = resolveFlorenceLayout(ctx.map), out: TrafficInstance[] = [];
   for (const m of layout.smnBoards) {
     const entry = computeSmnSceneryDeparture(ctx.scenery, m.trackIdx, ctx.renderTick, ctx.tickSeconds);
-    out.push(toBoardInstance(`station-screen/${m.id}`, m.at, m.heading, buildFlorenceSolariMesh(m.trackNum, entry, ctx.simSecondsOfDay)));
+    out.push(toBoardInstance(`station-screen/${m.id}`, m.at, m.heading, buildFlorenceSolariMesh(m.trackNum, entry, ctx.simSecondsOfDay, m.mount)));
   }
-  const exitMesh = buildFlorenceExitSignMesh();
-  for (const tb of layout.trackBoxes) out.push(toBoardInstance(`station-sign/${tb.id}`, tb.at, tb.heading, tb.kind === "exit" ? exitMesh : buildFlorenceTrackBoxMesh(tb.trackNum)));
+  for (const tb of layout.trackBoxes) {
+    const mesh = tb.kind === "exit" ? buildFlorenceExitSignMesh(tb.mount) : buildFlorenceTrackBoxMesh(tb.trackNum, tb.mount);
+    out.push(toBoardInstance(`station-sign/${tb.id}`, tb.at, tb.heading, mesh));
+  }
   const binMesh = buildSmnGreenBinMesh();
   for (const b of layout.bins) out.push(toBoardInstance(`station-prop/${b.id}`, b.at, b.heading, binMesh, false));
   for (const t of layout.tramBoards) {

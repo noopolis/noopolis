@@ -238,4 +238,35 @@ export function drawAnalogClockFace(
   }
 }
 
+/**
+ * Adds a ground-standing twin-post platform gantry (two round posts anchored at `bottomY` plus a crossbeam)
+ * for open-air platforms without a live overhead roof. Frames the cabinet on both sides when `postHalfSpan`
+ * clears the board width, or supports cleanly under `boardBottomY` when platform width requires narrower spacing.
+ */
+export function addPlatformPosts(
+  mesh: CityMesh,
+  postHalfSpan: number,
+  bottomY: number,
+  boardBottomY: number,
+  boardTopY: number,
+  boardHalfW: number,
+  radius: number,
+  color: Material,
+): void {
+  const frameSides = postHalfSpan >= boardHalfW + radius + 0.02;
+  const topY = frameSides ? boardTopY + 0.08 : boardBottomY;
+  const beamY = frameSides ? boardTopY + 0.04 : boardBottomY - 0.045;
+  for (const px of [-postHalfSpan, postHalfSpan]) {
+    roundPole(mesh, px, bottomY, topY, radius, color);
+    mesh.box(px, bottomY, 0, radius * 3.4, 0.04, radius * 3.4, "#24282e");
+  }
+  mesh.box(0, beamY, 0, postHalfSpan * 2 + radius * 2.4, 0.055, radius * 2.2, color);
+  if (frameSides) {
+    const braceX = Math.min(boardHalfW * 0.65, postHalfSpan - 0.12);
+    for (const bx of [-braceX, braceX]) {
+      roundPole(mesh, bx, boardTopY, beamY + 0.02, Math.max(0.016, radius * 0.55), color);
+    }
+  }
+}
+
 export { cityMesh, selfLit };

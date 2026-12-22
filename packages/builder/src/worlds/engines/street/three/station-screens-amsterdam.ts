@@ -12,9 +12,10 @@ import {
   type PlatformDepartureSpec, type StationDeparture,
 } from "../layout/station-departures.ts";
 import {
-  addBirdSpikes, addGlassReflection, addRecessedBezel, addTwinHangers, bevelBox,
+  addBirdSpikes, addGlassReflection, addPlatformPosts, addRecessedBezel, addTwinHangers, bevelBox,
   calibrateBoardMesh, cityMesh, createScreenCache, drawAnalogClockFace, drawFaceRect,
-  formatDepartureClockTime, roundPole, safePlatformSpot, selfLit, toBoardInstance,
+  formatDepartureClockTime, liveRoofHeightAbove, resolveGroundPostSpot, roundPole,
+  safePlatformSpot, selfLit, toBoardInstance,
   type ScreenPlacementRecord, type StationScreenContext,
 } from "./station-screens-kit.ts";
 
@@ -49,8 +50,8 @@ function formatNsService(serviceId: string, stopId: string) {
 }
 
 const ctaCache = createScreenCache(160);
-let nameSignCache: CityMesh | undefined;
-let exitSignCache: CityMesh | undefined;
+const nameSignCache = new Map<string, CityMesh>();
+const exitSignCache = new Map<string, CityMesh>();
 let benchCache: CityMesh | undefined;
 let binCache: CityMesh | undefined;
 
@@ -118,13 +119,17 @@ function buildNsCtaFace(
   drawSignLine(mesh, spoorLabel, { x: xSpoorMid, y: by0 + 0.032, z: badgeZ + dir * 0.004, height: 0.145, width: 0.22, depth: 0, face: NS_BLUE, reverse });
 }
 
-/** Builds the 3-part Amsterdam Centraal NS CTA + live clock CityMesh (cached per readout + second). */
+/** Builds the 3-part Amsterdam Centraal NS CTA + live clock CityMesh (ceiling-hung under a live roof or ground-mounted). */
 export function buildAmsterdamNsCtaMesh(
-  spoorLabel: string, departures: readonly StationDeparture[], simSecondsOfDay: number,
+  spoorLabel: string,
+  departures: readonly StationDeparture[],
+  simSecondsOfDay: number,
+  mount: { readonly mode: "ceiling"; readonly hangerLenM: number } | { readonly mode: "ground"; readonly centerHeightM: number; readonly postHalfSpanM: number } = { mode: "ground", centerHeightM: 3.15, postHalfSpanM: 1.14 },
 ): CityMesh {
   const sec = Math.floor(((simSecondsOfDay % 86400) + 86400) % 86400);
+  const mountKey = mount.mode === "ceiling" ? `c:${mount.hangerLenM.toFixed(2)}` : `g:${mount.centerHeightM.toFixed(2)}:${mount.postHalfSpanM.toFixed(2)}`;
   const depKey = departures.map((d) => `${d.line}|${d.destination}|${d.status}|${d.delayMinutes}|${formatDepartureMinutes(d.remainingSeconds, d.atPlatform, d.status, NS_LABELS)}`).join(";");
-  return ctaCache.getOrBuild(`ams-cta::${spoorLabel}::${sec}::${depKey}`, () => {
+  return ctaCache.getOrBuild(`ams-cta::${spoorLabel}::${mountKey}::${sec}::${depKey}`, () => {
     const M = AMSTERDAM_CTA_METRICS;
     const hw = M.totalWidthM / 2, hh = M.totalHeightM / 2;
     const xClockEnd = -hw + M.clockWingWidthM, xSpoorStart = hw - M.spoorWingWidthM;
@@ -136,35 +141,62 @@ export function buildAmsterdamNsCtaMesh(
     addRecessedBezel(mesh, xClockMid, M.clockWingWidthM, M.totalHeightM, M.depthM, 0.045, 0.045, 0.045, 0.028, NS_CLOCK_GREY);
     addRecessedBezel(mesh, xScreenMid, M.screenWingWidthM, M.totalHeightM, M.depthM, 0.060, 0.060, 0.060, 0.028, NS_BLUE);
     for (const dir of [1, -1] as const) buildNsCtaFace(mesh, spoorLabel, departures, simSecondsOfDay, dir);
-    addTwinHangers(mesh, 0.56, hh, 2.35, 0.030, NS_STEEL, true);
+    if (mount.mode === "ceiling") {
+      addTwinHangers(mesh, 0.56, hh, mount.hangerLenM, 0.030, NS_STEEL, true);
+    } else {
+      addPlatformPosts(mesh, mount.postHalfSpanM, -mount.centerHeightM, -hh, hh, hw, 0.042, NS_STEEL);
+    }
     addBirdSpikes(mesh, -hw + 0.05, hw - 0.05, hh, 16);
-    return calibrateBoardMesh(mesh, 2.95, 1.20, 1.22);
+    const rad = mount.mode === "ceiling" ? Math.max(2.95, hh + mount.hangerLenM + 0.4) : Math.max(3.55, mount.centerHeightM + 0.5);
+    return calibrateBoardMesh(mesh, rad, 1.20, 1.22);
   });
 }
 
-/** Builds an authentic deep NS Royal Blue "Amsterdam Centraal" overhead station name sign. */
-export function buildAmsterdamNameSignMesh(): CityMesh {
-  if (nameSignCache) return nameSignCache;
+/** Builds an authentic deep NS Royal Blue "Amsterdam Centraal" station name sign. */
+export function buildAmsterdamNameSignMesh(
+  mount: { readonly mode: "ceiling"; readonly hangerLenM: number } | { readonly mode: "ground"; readonly centerHeightM: number; readonly postHalfSpanM: number } = { mode: "ground", centerHeightM: 3.15, postHalfSpanM: 1.26 },
+): CityMesh {
+  const key = mount.mode === "ceiling" ? `c:${mount.hangerLenM.toFixed(2)}` : `g:${mount.centerHeightM.toFixed(2)}:${mount.postHalfSpanM.toFixed(2)}`;
+  const cached = nameSignCache.get(key);
+  if (cached) return cached;
   const mesh = cityMesh(), w = 2.40, h = 0.44, d = 0.12;
   bevelBox(mesh, 0, -h / 2, 0, w, h, d, 0.014, NS_SIGN_BLUE);
-  addTwinHangers(mesh, 0.82, h / 2, 2.25, 0.026, NS_STEEL, false);
+  if (mount.mode === "ceiling") {
+    addTwinHangers(mesh, 0.82, h / 2, mount.hangerLenM, 0.026, NS_STEEL, false);
+  } else {
+    addPlatformPosts(mesh, mount.postHalfSpanM, -mount.centerHeightM, -h / 2, h / 2, w / 2, 0.040, NS_STEEL);
+  }
   addBirdSpikes(mesh, -w / 2 + 0.06, w / 2 - 0.06, h / 2, 14);
   for (const dir of [1, -1] as const) {
     drawSignLine(mesh, "Amsterdam Centraal", { x: 0, y: -0.088, z: dir * (d / 2 + 0.006), height: 0.175, width: w - 0.22, depth: 0, face: selfLit(NS_WHITE), reverse: dir < 0 });
   }
-  return (nameSignCache = calibrateBoardMesh(mesh, 2.85, 1.45, 1.08));
+  const rad = mount.mode === "ceiling" ? Math.max(2.85, h / 2 + mount.hangerLenM + 0.4) : Math.max(3.55, mount.centerHeightM + 0.5);
+  const built = calibrateBoardMesh(mesh, rad, 1.45, 1.08);
+  nameSignCache.set(key, built);
+  return built;
 }
 
-function buildAmsterdamExitSignMesh(): CityMesh {
-  if (exitSignCache) return exitSignCache;
+function buildAmsterdamExitSignMesh(
+  mount: { readonly mode: "ceiling"; readonly hangerLenM: number } | { readonly mode: "ground"; readonly centerHeightM: number; readonly postHalfSpanM: number },
+): CityMesh {
+  const key = mount.mode === "ceiling" ? `c:${mount.hangerLenM.toFixed(2)}` : `g:${mount.centerHeightM.toFixed(2)}:${mount.postHalfSpanM.toFixed(2)}`;
+  const cached = exitSignCache.get(key);
+  if (cached) return cached;
   const mesh = cityMesh(), w = 0.92, h = 0.42, d = 0.10;
   bevelBox(mesh, 0, -h / 2, 0, w, h, d, 0.012, "#e8bd18");
-  addTwinHangers(mesh, 0.28, h / 2, 2.25, 0.022, NS_STEEL, false);
+  if (mount.mode === "ceiling") {
+    addTwinHangers(mesh, 0.28, h / 2, mount.hangerLenM, 0.022, NS_STEEL, false);
+  } else {
+    addPlatformPosts(mesh, mount.postHalfSpanM, -mount.centerHeightM, -h / 2, h / 2, w / 2, 0.036, NS_STEEL);
+  }
   for (const dir of [1, -1] as const) {
     drawSignLine(mesh, "Uitgang", { x: 0, y: 0.02, z: dir * (d / 2 + 0.006), height: 0.115, width: 0.72, depth: 0, face: "#142654", reverse: dir < 0 });
     drawSignLine(mesh, "Centrum", { x: 0, y: -0.125, z: dir * (d / 2 + 0.006), height: 0.082, width: 0.68, depth: 0, face: "#142654", reverse: dir < 0 });
   }
-  return (exitSignCache = calibrateBoardMesh(mesh, 2.70, 1.35, 1.05));
+  const rad = mount.mode === "ceiling" ? Math.max(2.70, h / 2 + mount.hangerLenM + 0.4) : Math.max(3.45, mount.centerHeightM + 0.5);
+  const built = calibrateBoardMesh(mesh, rad, 1.35, 1.05);
+  exitSignCache.set(key, built);
+  return built;
 }
 
 function buildNsBenchMesh(): CityMesh {
@@ -198,14 +230,19 @@ const SPOORS = [
   { spoor: "15b", services: ["line-ic-direct", "line-sprinter-zaandam"], stopIds: ["centraal-station", "centraal-station-r"] },
 ] as const;
 
+type AmsMountSpec =
+  | { readonly mode: "ceiling"; readonly hangerLenM: number; readonly roofH: number }
+  | { readonly mode: "ground"; readonly centerHeightM: number; readonly postHalfSpanM: number };
+
 interface AmsterdamCtaMount {
   readonly id: string; readonly spoorLabel: string; readonly spec: PlatformDepartureSpec;
   readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[];
+  readonly mount: AmsMountSpec;
 }
 
 const layoutCache = new WeakMap<CityMap, {
   readonly ctas: readonly AmsterdamCtaMount[];
-  readonly signs: readonly { readonly id: string; readonly kind: "name" | "exit"; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[] }[];
+  readonly signs: readonly { readonly id: string; readonly kind: "name" | "exit"; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[]; readonly mount: AmsMountSpec }[];
   readonly props: readonly { readonly id: string; readonly kind: "bench" | "bin"; readonly at: readonly [number, number, number]; readonly heading: number }[];
 }>();
 
@@ -222,7 +259,7 @@ function resolveAmsterdamLayout(map: CityMap) {
   });
 
   const ctas: AmsterdamCtaMount[] = [];
-  const signs: { readonly id: string; readonly kind: "name" | "exit"; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[] }[] = [];
+  const signs: { readonly id: string; readonly kind: "name" | "exit"; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[]; readonly mount: AmsMountSpec }[] = [];
   const props: { readonly id: string; readonly kind: "bench" | "bin"; readonly at: readonly [number, number, number]; readonly heading: number }[] = [];
 
   islandCovers.forEach((cover, pIdx) => {
@@ -233,18 +270,45 @@ function resolveAmsterdamLayout(map: CityMap) {
     const ptAt = (f: number): readonly [number, number] => [u[0] * (lo[0] + span * f) + v[0] * midT, u[1] * (lo[0] + span * f) + v[1] * midT];
 
     for (const [k, f] of [0.22, 0.50, 0.78].entries()) {
-      const pt = ptAt(f), posts = safePlatformSpot(map, ring, pt, across, 0.56);
-      if (!posts) continue;
-      ctas.push({
-        id: `ams-cta-p${pIdx}-${k}`, spoorLabel: assign.spoor,
-        spec: { stationId: "amsterdam-centraal", platformLabel: `Spoor ${assign.spoor}`, stopIds: assign.stopIds, services: assign.services, formatService: formatNsService },
-        at: [pt[0], platY + 3.85 * unit, pt[1]], heading: across, postPoints: posts,
-      });
+      const pt = ptAt(f), roofH = liveRoofHeightAbove(map, pt, platY);
+      if (roofH !== undefined && roofH <= 14.5) {
+        const posts = safePlatformSpot(map, ring, pt, across, 0.56);
+        if (!posts) continue;
+        const centerH = 3.85, hangerLenM = Math.max(0.5, roofH - (centerH + AMSTERDAM_CTA_METRICS.totalHeightM / 2) + 0.15);
+        ctas.push({
+          id: `ams-cta-p${pIdx}-${k}`, spoorLabel: assign.spoor,
+          spec: { stationId: "amsterdam-centraal", platformLabel: `Spoor ${assign.spoor}`, stopIds: assign.stopIds, services: assign.services, formatService: formatNsService },
+          at: [pt[0], platY + centerH * unit, pt[1]], heading: across, postPoints: posts,
+          mount: { mode: "ceiling", hangerLenM, roofH },
+        });
+      } else {
+        const gSpot = resolveGroundPostSpot(map, ring, pt, across, 1.14);
+        if (!gSpot) continue;
+        const centerH = 3.15;
+        ctas.push({
+          id: `ams-cta-p${pIdx}-${k}`, spoorLabel: assign.spoor,
+          spec: { stationId: "amsterdam-centraal", platformLabel: `Spoor ${assign.spoor}`, stopIds: assign.stopIds, services: assign.services, formatService: formatNsService },
+          at: [pt[0], platY + centerH * unit, pt[1]], heading: across, postPoints: gSpot.posts,
+          mount: { mode: "ground", centerHeightM: centerH, postHalfSpanM: gSpot.halfSpanM },
+        });
+      }
     }
     for (const [k, f, kind] of [[0, 0.36, "name"], [1, 0.64, "exit"]] as const) {
-      const pt = ptAt(f), hdg = kind === "name" ? along : across;
-      const posts = safePlatformSpot(map, ring, pt, hdg, kind === "name" ? 0.82 : 0.28);
-      if (posts) signs.push({ id: `ams-${kind}-p${pIdx}-${k}`, kind, at: [pt[0], platY + 3.95 * unit, pt[1]], heading: hdg, postPoints: posts });
+      const pt = ptAt(f), hdg = kind === "name" ? along : across, roofH = liveRoofHeightAbove(map, pt, platY);
+      const hh = kind === "name" ? 0.22 : 0.21;
+      if (roofH !== undefined && roofH <= 14.5) {
+        const posts = safePlatformSpot(map, ring, pt, hdg, kind === "name" ? 0.82 : 0.28);
+        if (posts) {
+          const centerH = 3.95, hangerLenM = Math.max(0.5, roofH - (centerH + hh) + 0.15);
+          signs.push({ id: `ams-${kind}-p${pIdx}-${k}`, kind, at: [pt[0], platY + centerH * unit, pt[1]], heading: hdg, postPoints: posts, mount: { mode: "ceiling", hangerLenM, roofH } });
+        }
+      } else {
+        const gSpot = resolveGroundPostSpot(map, ring, pt, hdg, kind === "name" ? 1.26 : 0.54);
+        if (gSpot) {
+          const centerH = 3.15;
+          signs.push({ id: `ams-${kind}-p${pIdx}-${k}`, kind, at: [pt[0], platY + centerH * unit, pt[1]], heading: hdg, postPoints: gSpot.posts, mount: { mode: "ground", centerHeightM: centerH, postHalfSpanM: gSpot.halfSpanM } });
+        }
+      }
     }
     for (const [k, f, kind] of [[0, 0.30, "bench"], [1, 0.44, "bin"], [2, 0.58, "bench"], [3, 0.72, "bin"]] as const) {
       const pt = ptAt(f);
@@ -264,12 +328,17 @@ export function amsterdamStationPlacements(map: CityMap): ScreenPlacementRecord[
     ...layout.ctas.map((m): ScreenPlacementRecord => ({
       id: m.id, cityId: "amsterdam", kind: "screen", at: m.at, heading: m.heading,
       widthMetres: M.totalWidthM, heightMetres: M.totalHeightM, textHeightMetres: M.destinationTextHeightM,
-      surface: "platform", postPoints: m.postPoints,
+      surface: "platform", postPoints: m.postPoints, mountMode: m.mount.mode, deckY: RAILWAY_PLATFORM_Y,
+      ...(m.mount.mode === "ceiling" ? { roofHeightAboveDeckM: m.mount.roofH } : {}),
     })),
     ...layout.signs.map((s): ScreenPlacementRecord => ({
       id: s.id, cityId: "amsterdam", kind: "sign", at: s.at, heading: s.heading,
       widthMetres: s.kind === "name" ? 2.40 : 0.92, heightMetres: s.kind === "name" ? 0.44 : 0.42,
-      surface: "platform", postPoints: s.postPoints,
+      surface: "platform", postPoints: s.postPoints, mountMode: s.mount.mode, deckY: RAILWAY_PLATFORM_Y,
+      ...(s.mount.mode === "ceiling" ? { roofHeightAboveDeckM: s.mount.roofH } : {}),
+      signTexts: s.kind === "name"
+        ? [{ text: "Amsterdam Centraal", maxWidthM: 2.18, heightM: 0.175 }]
+        : [{ text: "Uitgang", maxWidthM: 0.72, heightM: 0.115 }, { text: "Centrum", maxWidthM: 0.68, heightM: 0.082 }],
     })),
   ];
 }
@@ -279,10 +348,12 @@ export function amsterdamStationScreenInstances(ctx: StationScreenContext): Traf
   const layout = resolveAmsterdamLayout(ctx.map), out: TrafficInstance[] = [];
   for (const m of layout.ctas) {
     const deps = computePlatformDepartures(m.spec, ctx.services, ctx.vehicles, ctx.renderTick, ctx.tickSeconds, 2);
-    out.push(toBoardInstance(`station-screen/${m.id}`, m.at, m.heading, buildAmsterdamNsCtaMesh(m.spoorLabel, deps, ctx.simSecondsOfDay)));
+    out.push(toBoardInstance(`station-screen/${m.id}`, m.at, m.heading, buildAmsterdamNsCtaMesh(m.spoorLabel, deps, ctx.simSecondsOfDay, m.mount)));
   }
-  const nameMesh = buildAmsterdamNameSignMesh(), exitMesh = buildAmsterdamExitSignMesh();
-  for (const s of layout.signs) out.push(toBoardInstance(`station-sign/${s.id}`, s.at, s.heading, s.kind === "name" ? nameMesh : exitMesh));
+  for (const s of layout.signs) {
+    const mesh = s.kind === "name" ? buildAmsterdamNameSignMesh(s.mount) : buildAmsterdamExitSignMesh(s.mount);
+    out.push(toBoardInstance(`station-sign/${s.id}`, s.at, s.heading, mesh));
+  }
   const benchMesh = buildNsBenchMesh(), binMesh = buildNsBinMesh();
   for (const p of layout.props) out.push(toBoardInstance(`station-prop/${p.id}`, p.at, p.heading, p.kind === "bench" ? benchMesh : binMesh, false));
   return out;

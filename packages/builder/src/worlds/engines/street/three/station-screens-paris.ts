@@ -13,9 +13,9 @@ import {
   computePlatformDepartures, type PlatformDepartureSpec, type StationDeparture,
 } from "../layout/station-departures.ts";
 import {
-  addBirdSpikes, addGlassReflection, addTwinHangers, bevelBox, calibrateBoardMesh,
-  cityMesh, createScreenCache, drawFaceDisc, drawFaceRect, drawFaceRing,
-  roundPole, safePlatformSpot, selfLit, simClockParts, toBoardInstance,
+  addBirdSpikes, addGlassReflection, addPlatformPosts, addTwinHangers, bevelBox, calibrateBoardMesh,
+  cityMesh, createScreenCache, drawFaceDisc, drawFaceRect, drawFaceRing, liveRoofHeightAbove,
+  resolveGroundPostSpot, roundPole, safePlatformSpot, selfLit, simClockParts, toBoardInstance,
   type ScreenPlacementRecord, type StationScreenContext,
 } from "./station-screens-kit.ts";
 
@@ -43,9 +43,13 @@ const STATION_SUBTITLES: Readonly<Record<string, readonly [string, string]>> = {
 
 const sielCache = createScreenCache(160);
 const nameSignCache = new Map<string, CityMesh>();
-let sortieSignCache: CityMesh | undefined;
+const sortieSignCache = new Map<string, CityMesh>();
 let lampCache: CityMesh | undefined;
 let seatCache: CityMesh | undefined;
+
+type ParisMountSpec =
+  | { readonly mode: "ceiling"; readonly hangerLenM: number; readonly roofH: number }
+  | { readonly mode: "ground"; readonly centerHeightM: number; readonly postHalfSpanM: number };
 
 function formatSielDigit(entry: StationDeparture | undefined): { readonly text: string; readonly col: Material } {
   if (!entry) return { text: "--", col: selfLit("#9c8030") };
@@ -110,28 +114,43 @@ function drawSielFace(
 /** Builds a cached 2026 Paris RATP SIEL CityMesh tracking live train minutes and simulation clock. */
 export function buildParisSielMesh(
   lineId: string, directionLabel: string, departures: readonly StationDeparture[], simSecondsOfDay: number,
+  mount: ParisMountSpec = { mode: "ground", centerHeightM: 2.95, postHalfSpanM: 0.65 },
 ): CityMesh {
   const sec = Math.floor(((simSecondsOfDay % 86400) + 86400) % 86400);
+  const mKey = mount.mode === "ceiling" ? `c:${mount.hangerLenM.toFixed(2)}` : `g:${mount.centerHeightM.toFixed(2)}:${mount.postHalfSpanM.toFixed(2)}`;
   const depKey = departures.map((d) => `${d.status}:${d.delayMinutes}:${d.atPlatform ? 0 : d.minutes}`).join(";");
-  return sielCache.getOrBuild(`paris-siel::${lineId}::${directionLabel}::${sec}::${depKey}`, () => {
+  return sielCache.getOrBuild(`paris-siel::${lineId}::${directionLabel}::${mKey}::${sec}::${depKey}`, () => {
     const M = PARIS_SIEL_METRICS, mesh = cityMesh();
     bevelBox(mesh, 0, -M.heightM / 2, 0, M.widthM, M.heightM, M.depthM, 0.012, "#1c2026");
     for (const dir of [1, -1] as const) drawSielFace(mesh, lineId, directionLabel, departures, simSecondsOfDay, dir);
-    addTwinHangers(mesh, 0.34, M.heightM / 2, 0.92, 0.018, GALV_PIPE, true);
-    mesh.box(0, M.heightM / 2 + 0.90, 0, 0.92, 0.05, 0.06, "#4c545c");
+    if (mount.mode === "ceiling") {
+      addTwinHangers(mesh, 0.34, M.heightM / 2, mount.hangerLenM, 0.018, GALV_PIPE, true);
+      mesh.box(0, M.heightM / 2 + mount.hangerLenM - 0.02, 0, 0.92, 0.05, 0.06, "#4c545c");
+    } else {
+      addPlatformPosts(mesh, mount.postHalfSpanM, -mount.centerHeightM, -M.heightM / 2, M.heightM / 2, M.widthM / 2, 0.036, GALV_PIPE);
+    }
     addBirdSpikes(mesh, -M.widthM / 2 + 0.04, M.widthM / 2 - 0.04, M.heightM / 2, 12);
-    return calibrateBoardMesh(mesh, 1.85, 1.18, 1.24);
+    const rad = mount.mode === "ceiling" ? Math.max(1.85, M.heightM / 2 + mount.hangerLenM + 0.3) : Math.max(3.35, mount.centerHeightM + 0.4);
+    return calibrateBoardMesh(mesh, rad, 1.18, 1.24);
   });
 }
 
 /** Builds an authentic RATP dark-navy (with brown tourist sub-band for Bir-Hakeim) enamel station sign. */
-export function buildParisNameSignMesh(stationKey: string): CityMesh {
-  const cached = nameSignCache.get(stationKey);
+export function buildParisNameSignMesh(
+  stationKey: string,
+  mount: ParisMountSpec = { mode: "ground", centerHeightM: 2.95, postHalfSpanM: 0.84 },
+): CityMesh {
+  const mKey = mount.mode === "ceiling" ? `c:${mount.hangerLenM.toFixed(2)}` : `g:${mount.centerHeightM.toFixed(2)}:${mount.postHalfSpanM.toFixed(2)}`;
+  const key = `${stationKey}::${mKey}`, cached = nameSignCache.get(key);
   if (cached) return cached;
   const [title, subtitle] = STATION_SUBTITLES[stationKey] ?? [stationKey, ""];
   const mesh = cityMesh(), w = 1.56, h = 0.54, d = 0.08;
   bevelBox(mesh, 0, -h / 2, 0, w, h, d, 0.010, RATP_BLUE);
-  addTwinHangers(mesh, 0.54, h / 2, 1.35, 0.016, GALV_PIPE, false);
+  if (mount.mode === "ceiling") {
+    addTwinHangers(mesh, 0.54, h / 2, mount.hangerLenM, 0.016, GALV_PIPE, false);
+  } else {
+    addPlatformPosts(mesh, mount.postHalfSpanM, -mount.centerHeightM, -h / 2, h / 2, w / 2, 0.034, GALV_PIPE);
+  }
   for (const dir of [1, -1] as const) {
     const fz = dir * (d / 2 + 0.003), tz = dir * (d / 2 + 0.007), rev = dir < 0;
     if (subtitle) {
@@ -145,20 +164,30 @@ export function buildParisNameSignMesh(stationKey: string): CityMesh {
       drawSignLine(mesh, title, { x: 0, y: -0.095, z: tz, height: 0.185, width: w - 0.18, depth: 0, face: selfLit("#f5f7fa"), reverse: rev });
     }
   }
-  const built = calibrateBoardMesh(mesh, 2.05, 1.40, 1.05);
-  nameSignCache.set(stationKey, built);
+  const rad = mount.mode === "ceiling" ? Math.max(2.05, h / 2 + mount.hangerLenM + 0.3) : Math.max(3.35, mount.centerHeightM + 0.4);
+  const built = calibrateBoardMesh(mesh, rad, 1.40, 1.05);
+  nameSignCache.set(key, built);
   return built;
 }
 
-function buildParisSortieMesh(): CityMesh {
-  if (sortieSignCache) return sortieSignCache;
+function buildParisSortieMesh(mount: ParisMountSpec): CityMesh {
+  const mKey = mount.mode === "ceiling" ? `c:${mount.hangerLenM.toFixed(2)}` : `g:${mount.centerHeightM.toFixed(2)}:${mount.postHalfSpanM.toFixed(2)}`;
+  const cached = sortieSignCache.get(mKey);
+  if (cached) return cached;
   const mesh = cityMesh(), w = 0.96, h = 0.34, d = 0.09;
   bevelBox(mesh, 0, -h / 2, 0, w, h, d, 0.010, RATP_BLUE);
-  addTwinHangers(mesh, 0.30, h / 2, 1.35, 0.016, GALV_PIPE, false);
+  if (mount.mode === "ceiling") {
+    addTwinHangers(mesh, 0.30, h / 2, mount.hangerLenM, 0.016, GALV_PIPE, false);
+  } else {
+    addPlatformPosts(mesh, mount.postHalfSpanM, -mount.centerHeightM, -h / 2, h / 2, w / 2, 0.032, GALV_PIPE);
+  }
   for (const dir of [1, -1] as const) {
     drawSignLine(mesh, "Sortie", { x: 0, y: -0.065, z: dir * (d / 2 + 0.007), height: 0.135, width: 0.72, depth: 0, face: selfLit("#f5f7fa"), reverse: dir < 0 });
   }
-  return (sortieSignCache = calibrateBoardMesh(mesh, 1.90, 1.40, 1.05));
+  const rad = mount.mode === "ceiling" ? Math.max(1.90, h / 2 + mount.hangerLenM + 0.3) : Math.max(3.25, mount.centerHeightM + 0.4);
+  const built = calibrateBoardMesh(mesh, rad, 1.40, 1.05);
+  sortieSignCache.set(mKey, built);
+  return built;
 }
 
 function buildParisBluePendantLampMesh(): CityMesh {
@@ -185,11 +214,12 @@ interface ParisPlatformMount {
   readonly id: string; readonly lineId: string; readonly stationId: string; readonly directionLabel: string;
   readonly spec: PlatformDepartureSpec; readonly at: readonly [number, number, number]; readonly heading: number;
   readonly postPoints: readonly (readonly [number, number])[];
+  readonly deckY: number; readonly mount: ParisMountSpec;
 }
 
 const parisLayoutCache = new WeakMap<CityMap, {
   readonly siels: readonly ParisPlatformMount[];
-  readonly signs: readonly { readonly id: string; readonly kind: "name" | "sortie"; readonly stationId: string; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[] }[];
+  readonly signs: readonly { readonly id: string; readonly kind: "name" | "sortie"; readonly stationId: string; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[]; readonly deckY: number; readonly mount: ParisMountSpec }[];
   readonly props: readonly { readonly id: string; readonly kind: "lamp" | "seat"; readonly at: readonly [number, number, number]; readonly heading: number }[];
 }>();
 
@@ -198,7 +228,7 @@ function resolveParisLayout(map: CityMap) {
   if (cached) return cached;
   const transit = cityTransit("paris"), elev = cityRailElevation(map), unit = 1 / CITY_UNIT;
   const siels: ParisPlatformMount[] = [];
-  const signs: { readonly id: string; readonly kind: "name" | "sortie"; readonly stationId: string; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[] }[] = [];
+  const signs: { readonly id: string; readonly kind: "name" | "sortie"; readonly stationId: string; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[]; readonly deckY: number; readonly mount: ParisMountSpec }[] = [];
   const props: { readonly id: string; readonly kind: "lamp" | "seat"; readonly at: readonly [number, number, number]; readonly heading: number }[] = [];
   const used = new Set<MapCover>();
 
@@ -227,22 +257,51 @@ function resolveParisLayout(map: CityMap) {
         const ptAt = (f: number): readonly [number, number] => [u[0] * (lo[0] + span * f) + v[0] * midT, u[1] * (lo[0] + span * f) + v[1] * midT];
 
         for (const [k, f] of [0.30, 0.70].entries()) {
-          const pt = ptAt(f), posts = safePlatformSpot(map, ring, pt, across, 0.34);
-          if (!posts) continue;
-          siels.push({
-            id: `paris-siel-${line.id}-${stop.id}-p${sideIdx}-${k}`, lineId: serviceId, stationId: stop.id, directionLabel: dirLabel,
-            spec: { stationId: `paris-${stop.id}`, platformLabel: dirLabel, stopIds: [stopId], services: [serviceId], formatService: () => ({ line: `M${meta.code}`, destination: dirLabel }) },
-            at: [pt[0], platY + 3.22 * unit, pt[1]], heading: across, postPoints: posts,
-          });
+          const pt = ptAt(f), roofH = liveRoofHeightAbove(map, pt, platY);
+          if (roofH !== undefined) {
+            const posts = safePlatformSpot(map, ring, pt, across, 0.34);
+            if (!posts) continue;
+            const centerH = 3.22, hangerLenM = Math.max(0.45, roofH - (centerH + PARIS_SIEL_METRICS.heightM / 2) + 0.12);
+            siels.push({
+              id: `paris-siel-${line.id}-${stop.id}-p${sideIdx}-${k}`, lineId: serviceId, stationId: stop.id, directionLabel: dirLabel,
+              spec: { stationId: `paris-${stop.id}`, platformLabel: dirLabel, stopIds: [stopId], services: [serviceId], formatService: () => ({ line: `M${meta.code}`, destination: dirLabel }) },
+              at: [pt[0], platY + centerH * unit, pt[1]], heading: across, postPoints: posts, deckY: platY,
+              mount: { mode: "ceiling", hangerLenM, roofH },
+            });
+          } else {
+            const gSpot = resolveGroundPostSpot(map, ring, pt, across, 0.65);
+            if (!gSpot) continue;
+            const centerH = 2.95;
+            siels.push({
+              id: `paris-siel-${line.id}-${stop.id}-p${sideIdx}-${k}`, lineId: serviceId, stationId: stop.id, directionLabel: dirLabel,
+              spec: { stationId: `paris-${stop.id}`, platformLabel: dirLabel, stopIds: [stopId], services: [serviceId], formatService: () => ({ line: `M${meta.code}`, destination: dirLabel }) },
+              at: [pt[0], platY + centerH * unit, pt[1]], heading: across, postPoints: gSpot.posts, deckY: platY,
+              mount: { mode: "ground", centerHeightM: centerH, postHalfSpanM: gSpot.halfSpanM },
+            });
+          }
         }
-        const namePt = ptAt(0.50), namePosts = safePlatformSpot(map, ring, namePt, along, 0.54);
-        if (namePosts) signs.push({ id: `paris-name-${stop.id}-p${sideIdx}`, kind: "name", stationId: stop.id, at: [namePt[0], platY + 3.30 * unit, namePt[1]], heading: along, postPoints: namePosts });
-        const sortPt = ptAt(0.16), sortPosts = safePlatformSpot(map, ring, sortPt, across, 0.30);
-        if (sortPosts) signs.push({ id: `paris-sortie-${stop.id}-p${sideIdx}`, kind: "sortie", stationId: stop.id, at: [sortPt[0], platY + 3.26 * unit, sortPt[1]], heading: across, postPoints: sortPosts });
+        const namePt = ptAt(0.50), nameRoof = liveRoofHeightAbove(map, namePt, platY);
+        if (nameRoof !== undefined) {
+          const namePosts = safePlatformSpot(map, ring, namePt, along, 0.54);
+          if (namePosts) signs.push({ id: `paris-name-${stop.id}-p${sideIdx}`, kind: "name", stationId: stop.id, at: [namePt[0], platY + 3.30 * unit, namePt[1]], heading: along, postPoints: namePosts, deckY: platY, mount: { mode: "ceiling", hangerLenM: Math.max(0.45, nameRoof - 3.57 + 0.12), roofH: nameRoof } });
+        } else {
+          const gName = resolveGroundPostSpot(map, ring, namePt, along, 0.84);
+          if (gName) signs.push({ id: `paris-name-${stop.id}-p${sideIdx}`, kind: "name", stationId: stop.id, at: [namePt[0], platY + 2.95 * unit, namePt[1]], heading: along, postPoints: gName.posts, deckY: platY, mount: { mode: "ground", centerHeightM: 2.95, postHalfSpanM: gName.halfSpanM } });
+        }
+        const sortPt = ptAt(0.16), sortRoof = liveRoofHeightAbove(map, sortPt, platY);
+        if (sortRoof !== undefined) {
+          const sortPosts = safePlatformSpot(map, ring, sortPt, across, 0.30);
+          if (sortPosts) signs.push({ id: `paris-sortie-${stop.id}-p${sideIdx}`, kind: "sortie", stationId: stop.id, at: [sortPt[0], platY + 3.26 * unit, sortPt[1]], heading: across, postPoints: sortPosts, deckY: platY, mount: { mode: "ceiling", hangerLenM: Math.max(0.45, sortRoof - 3.43 + 0.12), roofH: sortRoof } });
+        } else {
+          const gSort = resolveGroundPostSpot(map, ring, sortPt, across, 0.54);
+          if (gSort) signs.push({ id: `paris-sortie-${stop.id}-p${sideIdx}`, kind: "sortie", stationId: stop.id, at: [sortPt[0], platY + 2.95 * unit, sortPt[1]], heading: across, postPoints: gSort.posts, deckY: platY, mount: { mode: "ground", centerHeightM: 2.95, postHalfSpanM: gSort.halfSpanM } });
+        }
         for (const [k, f] of [0.22, 0.42, 0.60, 0.80].entries()) {
           const pt = ptAt(f);
           if (!safePlatformSpot(map, ring, pt, along, 0)) continue;
-          props.push({ id: `paris-lamp-${stop.id}-p${sideIdx}-${k}`, kind: "lamp", at: [pt[0], platY + 3.55 * unit, pt[1]], heading: along });
+          if (liveRoofHeightAbove(map, pt, platY) !== undefined) {
+            props.push({ id: `paris-lamp-${stop.id}-p${sideIdx}-${k}`, kind: "lamp", at: [pt[0], platY + 3.55 * unit, pt[1]], heading: along });
+          }
           if (k % 2 === 0) props.push({ id: `paris-seat-${stop.id}-p${sideIdx}-${k}`, kind: "seat", at: [pt[0], platY, pt[1]], heading: along });
         }
       });
@@ -260,13 +319,21 @@ export function parisStationPlacements(map: CityMap): ScreenPlacementRecord[] {
     ...layout.siels.map((m): ScreenPlacementRecord => ({
       id: m.id, cityId: "paris", kind: "screen", at: m.at, heading: m.heading,
       widthMetres: M.widthM, heightMetres: M.heightM, textHeightMetres: M.digitHeightM,
-      surface: "platform", postPoints: m.postPoints,
+      surface: "platform", postPoints: m.postPoints, mountMode: m.mount.mode, deckY: m.deckY,
+      ...(m.mount.mode === "ceiling" ? { roofHeightAboveDeckM: m.mount.roofH } : {}),
     })),
-    ...layout.signs.map((s): ScreenPlacementRecord => ({
-      id: s.id, cityId: "paris", kind: "sign", at: s.at, heading: s.heading,
-      widthMetres: s.kind === "name" ? 1.56 : 0.96, heightMetres: s.kind === "name" ? 0.54 : 0.34,
-      surface: "platform", postPoints: s.postPoints,
-    })),
+    ...layout.signs.map((s): ScreenPlacementRecord => {
+      const [title, sub] = STATION_SUBTITLES[s.stationId] ?? [s.stationId, ""];
+      return {
+        id: s.id, cityId: "paris", kind: "sign", at: s.at, heading: s.heading,
+        widthMetres: s.kind === "name" ? 1.56 : 0.96, heightMetres: s.kind === "name" ? 0.54 : 0.34,
+        surface: "platform", postPoints: s.postPoints, mountMode: s.mount.mode, deckY: s.deckY,
+        ...(s.mount.mode === "ceiling" ? { roofHeightAboveDeckM: s.mount.roofH } : {}),
+        signTexts: s.kind === "name"
+          ? [{ text: title, maxWidthM: 1.40, heightM: sub ? 0.195 : 0.185 }, ...(sub ? [{ text: sub, maxWidthM: 1.26, heightM: 0.095 }] : [])]
+          : [{ text: "Sortie", maxWidthM: 0.72, heightM: 0.135 }],
+      };
+    }),
   ];
 }
 
@@ -280,10 +347,12 @@ export function parisStationScreenInstances(ctx: StationScreenContext): TrafficI
   const layout = resolveParisLayout(ctx.map), out: TrafficInstance[] = [];
   for (const m of layout.siels) {
     const deps = computePlatformDepartures(m.spec, ctx.services, ctx.vehicles, ctx.renderTick, ctx.tickSeconds, 2);
-    out.push(toBoardInstance(`station-screen/${m.id}`, m.at, m.heading, buildParisSielMesh(m.lineId, m.directionLabel, deps, ctx.simSecondsOfDay)));
+    out.push(toBoardInstance(`station-screen/${m.id}`, m.at, m.heading, buildParisSielMesh(m.lineId, m.directionLabel, deps, ctx.simSecondsOfDay, m.mount)));
   }
-  const sortieMesh = buildParisSortieMesh();
-  for (const s of layout.signs) out.push(toBoardInstance(`station-sign/${s.id}`, s.at, s.heading, s.kind === "name" ? buildParisNameSignMesh(s.stationId) : sortieMesh));
+  for (const s of layout.signs) {
+    const mesh = s.kind === "name" ? buildParisNameSignMesh(s.stationId, s.mount) : buildParisSortieMesh(s.mount);
+    out.push(toBoardInstance(`station-sign/${s.id}`, s.at, s.heading, mesh));
+  }
   const lampMesh = buildParisBluePendantLampMesh(), seatMesh = buildParisShellSeatMesh();
   for (const p of layout.props) out.push(toBoardInstance(`station-prop/${p.id}`, p.at, p.heading, p.kind === "lamp" ? lampMesh : seatMesh, false));
   return out;

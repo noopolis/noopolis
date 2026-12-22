@@ -7,11 +7,17 @@ import {
 import { inFootprint, pointInRing } from "../../../shared/layout/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
+import { GROUND_Y } from "../layout/city-map-levels.ts";
+import { shedFrames } from "../layout/city-map-sheds.ts";
+import { cityStreetscape } from "../layout/city-streetscape.ts";
+import {
+  TOKYO_STATION_NAME, TS_CANOPY_EAVE, TS_VIADUCT_S0, TS_VIADUCT_S1, TS_VIADUCT_T0, TS_VIADUCT_T1, tokyoStationFrame,
+} from "../layout/tokyo-landmark-station-frame.ts";
 import type { LiveTransitVehicle, ServiceCircuit } from "../layout/station-departures.ts";
 import type { SceneryTrain } from "../layout/street-router-types.ts";
 
 export {
-  addBirdSpikes, addGlassReflection, addPowerCable, addRecessedBezel, addTwinHangers,
+  addBirdSpikes, addGlassReflection, addPlatformPosts, addPowerCable, addRecessedBezel, addTwinHangers,
   bevelBox, drawAnalogClockFace, drawFaceDisc, drawFaceRect, drawFaceRing,
   formatDepartureClockTime, roundPole, simClockParts,
   type AnalogClockStyle, type SimClockParts,
@@ -44,6 +50,14 @@ export interface ScreenPlacementRecord {
   readonly surface: "platform" | "portal" | "underground" | "tram-stop";
   /** World-space [x, z] positions of poles or hangers checked against tracks. */
   readonly postPoints: readonly (readonly [number, number])[];
+  /** How this board is supported: hanging into a live overhead roof, or anchored on ground/platform posts. */
+  readonly mountMode?: "ceiling" | "ground" | "portal" | "pole" | undefined;
+  /** Platform or ground deck Y in world units where ground posts anchor. */
+  readonly deckY?: number | undefined;
+  /** Exact height in metres from `deckY` up to the live overhead roof when `mountMode === "ceiling"`. */
+  readonly roofHeightAboveDeckM?: number | undefined;
+  /** All display text labels rendered on this sign/board (for width-fit verification). */
+  readonly signTexts?: readonly { readonly text: string; readonly maxWidthM: number; readonly heightM: number }[] | undefined;
 }
 
 /** Nearest horizontal distance in metres from a map [x, z] point to any rail segment. */
@@ -78,7 +92,61 @@ export function insideSolidBuilding(map: CityMap, pt: readonly [number, number])
   return false;
 }
 
-/** Computes twin post points along a heading axis and checks ring membership + track clearance. */
+/** Minimum horizontal distance in metres from a point inside `ring` to any polygon edge of `ring`. */
+export function platformEdgeGapMetres(
+  ring: readonly [number, number][],
+  pt: readonly [number, number],
+): number {
+  let best = Infinity;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
+    const dx = b[0] - a[0], dz = b[1] - a[1];
+    const lenSq = dx * dx + dz * dz;
+    const t = lenSq > 1e-8 ? Math.max(0, Math.min(1, ((pt[0] - a[0]) * dx + (pt[1] - a[1]) * dz) / lenSq)) : 0;
+    const d = Math.hypot(pt[0] - (a[0] + t * dx), pt[1] - (a[1] + t * dz));
+    if (d < best) best = d;
+  }
+  return best * CITY_UNIT;
+}
+
+/**
+ * Returns the exact vertical clearance in metres from `platY` up to a live overhead station roof
+ * directly above `pt` (train shed vault or Tokyo butterfly canopy), or `undefined` under open sky.
+ */
+export function liveRoofHeightAbove(
+  map: CityMap,
+  pt: readonly [number, number],
+  platY: number,
+): number | undefined {
+  const butterfly = cityStreetscape(map.city)?.shedStyle === "butterfly";
+  let bestH: number | undefined;
+  for (const shed of shedFrames(map)) {
+    if (!inFootprint([pt[0], pt[1]], shed.building.rings)) continue;
+    let roofY = shed.eave;
+    if (!butterfly) {
+      const s = ((pt[0] * shed.v[0] + pt[1] * shed.v[1]) - shed.mid) / Math.max(1e-4, shed.half);
+      if (Math.abs(s) > 1.02) continue;
+      const clamped = Math.min(1, Math.abs(s));
+      roofY = shed.eave + (shed.crown - shed.eave) * Math.sqrt(Math.max(0, 1 - clamped * clamped));
+    }
+    const hM = (roofY - platY) * CITY_UNIT;
+    if (hM >= 4.2 && hM <= 24.0 && (bestH === undefined || hM < bestH)) bestH = hM;
+  }
+  if (bestH === undefined && map.city === "tokyo") {
+    const bldg = map.buildings.find((b) => b.name === TOKYO_STATION_NAME);
+    if (bldg) {
+      const f = tokyoStationFrame(bldg);
+      const [ps, ptCoord] = f.fromWorld(pt[0], pt[1]);
+      if (ps >= TS_VIADUCT_S0 + 1 && ps <= TS_VIADUCT_S1 - 1 && ptCoord >= TS_VIADUCT_T0 && ptCoord <= TS_VIADUCT_T1) {
+        const hM = (GROUND_Y + TS_CANOPY_EAVE - platY) * CITY_UNIT;
+        if (hM >= 4.0) bestH = hM;
+      }
+    }
+  }
+  return bestH;
+}
+
+/** Computes twin post points along a heading axis and checks ring membership, track clearance and edge setback. */
 export function safePlatformSpot(
   map: CityMap,
   ring: readonly [number, number][],
@@ -86,6 +154,7 @@ export function safePlatformSpot(
   heading: number,
   halfSpanM: number,
   minTrackGapM = 2.2,
+  minEdgeGapM = 0,
 ): readonly (readonly [number, number])[] | undefined {
   if (!pointInRing([center[0], center[1]], ring)) return undefined;
   const off = halfSpanM / CITY_UNIT;
@@ -93,7 +162,29 @@ export function safePlatformSpot(
   const posts: readonly (readonly [number, number])[] = halfSpanM > 0
     ? [[center[0] + ax * off, center[1] + az * off], [center[0] - ax * off, center[1] - az * off]]
     : [center];
-  return posts.every((pt) => pointInRing([pt[0], pt[1]], ring) && nearestRailGapMetres(map, pt) >= minTrackGapM) ? posts : undefined;
+  return posts.every((pt) =>
+    pointInRing([pt[0], pt[1]], ring)
+    && nearestRailGapMetres(map, pt) >= minTrackGapM
+    && platformEdgeGapMetres(ring, pt) >= minEdgeGapM,
+  ) ? posts : undefined;
+}
+
+/** Resolves a safe ground-post half-span >= 0.34 m that stays >= 1.0 m from the platform edge and >= 2.2 m from rails. */
+export function resolveGroundPostSpot(
+  map: CityMap,
+  ring: readonly [number, number][],
+  center: readonly [number, number],
+  heading: number,
+  preferredHalfSpanM: number,
+  minTrackGapM = 2.2,
+  minEdgeGapM = 1.0,
+): { readonly halfSpanM: number; readonly posts: readonly (readonly [number, number])[] } | undefined {
+  for (const span of [preferredHalfSpanM, Math.min(preferredHalfSpanM, 0.72), 0.48, 0.34]) {
+    if (span <= 0) continue;
+    const posts = safePlatformSpot(map, ring, center, heading, span, minTrackGapM, minEdgeGapM);
+    if (posts) return { halfSpanM: span, posts };
+  }
+  return undefined;
 }
 
 /**

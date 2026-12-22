@@ -283,6 +283,8 @@ export function buenosAiresStationPlacements(map: CityMap): ScreenPlacementRecor
       textHeightMetres: M.rowTextHeightM,
       surface: "portal",
       postPoints: p.postPoints,
+      mountMode: "portal",
+      deckY: GROUND_Y,
     },
     {
       id: `${p.id}-totem`,
@@ -294,6 +296,8 @@ export function buenosAiresStationPlacements(map: CityMap): ScreenPlacementRecor
       heightMetres: 0.42,
       surface: "portal",
       postPoints: p.postPoints,
+      mountMode: "portal",
+      deckY: GROUND_Y,
     },
   ]);
 }
