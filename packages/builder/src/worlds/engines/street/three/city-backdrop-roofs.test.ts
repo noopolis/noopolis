@@ -64,11 +64,12 @@ describe("data-driven city roofs", () => {
     const map = cityMap("berlin");
     const berlin = cityById("berlin");
     const altbauBlocks = map.buildings.filter(
-      (b) => !b.outline && !b.hidden && b.use === "house" && b.roof === "unknown"
+      (b) => !b.outline && !b.hidden && b.use === "house"
         && typologyOf(berlin, b)?.id === "gruenderzeit-altbau" && b.top > 2,
     );
     expect(altbauBlocks.length).toBeGreaterThan(1000);
-    const sample = altbauBlocks.slice(0, 60);
+    // The survey knows most roofs; the Berliner Dach stands on the ones it calls mansard and on those it has not seen.
+    const sample = altbauBlocks.filter((b) => b.roof === "mansard" || b.roof === "unknown").slice(0, 60);
     const platforms = sample.filter((b) => !!shellOf(b, b, "berlin").platform);
     expect(platforms.length).toBe(sample.length);
 

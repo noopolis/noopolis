@@ -15,7 +15,7 @@ import type { Point2 } from "./street-path-types.ts";
 export interface MapSite { place: CityPlace; building?: MapBuilding; cover?: MapCover; ring: Point2[] }
 
 const civic = (b: MapBuilding): boolean => b.use !== "houseboat" && b.use !== "ruin" && b.use !== "works" && !b.outline && !b.hidden &&
-  b.partOf === undefined && b.top > 3 && ringArea(b.rings[0] ?? []) > 12;
+  b.partOf === undefined && (b.mapped ?? b.top) > 3 && ringArea(b.rings[0] ?? []) > 12;
 
 // A building raised off the ground (a tower's setback section, a room over a passage) has no street door of its own.
 const grounded = (map: CityMap, b: MapBuilding): boolean =>

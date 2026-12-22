@@ -7,7 +7,7 @@ import type { Point2 } from "./street-path-types.ts";
 
 // A building a household or a shop can take: drawn, whole and tall enough to live in.
 export const homely = (b: MapBuilding): boolean => (b.use === "house" || b.use === "shop") && !b.outline && !b.hidden
-  && b.partOf === undefined && (b.rings[0]?.length ?? 0) >= 3 && ringArea(b.rings[0] ?? []) > 0 && b.top > 3;
+  && b.partOf === undefined && (b.rings[0]?.length ?? 0) >= 3 && ringArea(b.rings[0] ?? []) > 0 && (b.mapped ?? b.top) > 3;
 
 export interface Address { street: string; number: number }
 
