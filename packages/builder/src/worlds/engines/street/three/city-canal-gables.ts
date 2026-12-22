@@ -20,7 +20,8 @@ const COPING = rgb("#d8cdb6"), BEAM = rgb("#3b3229"), CHIMNEY = rgb("#5d3429");
 const PROUD = 0.02, CAP = 0.07, BEAM_OUT = 0.42;
 export const GABLE_REACH = BEAM_OUT + 0.05;
 // Only houses built in these years carry beams and chimneys.
-const OLD = 1550, BEAMS_UNTIL = 1900, CHIMNEYS_UNTIL = 1940;
+const OLD = 1550, BEAMS_UNTIL = 1900;
+export const CHIMNEYS_UNTIL = 1940;
 
 /** Whether a building may be dressed: a dated house, shop or warehouse of the canal-house years with a real roof. */
 export const dressable = (b: MapBuilding): boolean =>
@@ -56,7 +57,7 @@ export function frontGable(index: DetailIndex, building: MapBuilding, model: Roo
 
 // A box from `foot` (scene points of its floor's four corners, counter-clockwise from above) up `height`: its top and
 // sides, the floor left out.
-function box(sink: BackdropSink, foot: readonly Point3[], height: number, color: Rgb): void {
+export function box(sink: BackdropSink, foot: readonly Point3[], height: number, color: Rgb): void {
   const up = foot.map(([x, y, z]): Point3 => [x, y + height, z]);
   sink.quad(up[0]!, up[3]!, up[2]!, up[1]!, color, 1);
   for (let i = 0; i < 4; i++) {

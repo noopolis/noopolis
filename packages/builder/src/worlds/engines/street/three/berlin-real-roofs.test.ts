@@ -14,6 +14,7 @@ import { heightAt } from "./city-backdrop-roof-line.ts";
 import { shellOf, skippedBuilding } from "./city-backdrop-buildings.ts";
 import { domeOf, drawDome } from "./city-backdrop-domes.ts";
 import { BackdropSink } from "./city-backdrop-sink.ts";
+import { chimneysOf } from "./city-roof-chimneys.ts";
 import { cityBackdrop } from "./city-backdrop.ts";
 import { realRoofs, type RoofedScene } from "./street-real-roofs.ts";
 
@@ -54,6 +55,30 @@ describe("Berlin's surveyed roofs", () => {
     for (const name of ["Berliner Schloss", "Zionskirche", "Sophienkirche", "Nikolaikirche"]) {
       const parts = named(name).parts!.map((i) => roofed.buildings[i]!).filter((p) => !p.hidden);
       expect(Math.max(...parts.map((p) => p.top)), name).toBeCloseTo(Math.max(...named(name).parts!.map((i) => map.buildings[i]!.top)), 5);
+    }
+  });
+
+  it("rounds the domes the city model gives as a few flat sides", () => {
+    // St. Hedwig, 19 m to either side: level along its rim, and higher towards the middle.
+    const [x, z] = [-94.9, 130.9], at = (r: number): number[] => Array.from({ length: 12 }, (_, i) =>
+      built(roofed, [x + r * Math.cos(i * Math.PI / 6), z + r * Math.sin(i * Math.PI / 6)]));
+    const rim = at(7), high = at(3);
+    expect(Math.max(...rim) - Math.min(...rim)).toBeLessThan(1);
+    expect(Math.min(...high)).toBeGreaterThan(Math.max(...rim) + 4);
+  });
+
+  it("builds nothing where the city model has only an outline without a height", () => {
+    for (const at of [[61, -345], [80, -300]] as Point2[]) expect(built(roofed, at)).toBe(built(map, at));
+  });
+
+  it("stands chimneys on the pitched roofs of older houses, inside their walls and apart", () => {
+    const houses = roofed.buildings.filter((b) => b.cover && b.roofModel && !b.hidden).slice(0, 1500);
+    const stacks = houses.map((b) => ({ b, at: chimneysOf(b, b.roofModel!) })).filter(({ at }) => at.length);
+    expect(stacks.length).toBeGreaterThan(150);
+    for (const { b, at } of stacks) for (const [i, one] of at.entries()) {
+      expect(inFootprint(one.at, b.rings)).toBe(true);
+      expect(roofHeight(b.roofModel!, ...one.at)).toBeGreaterThan(1);
+      for (const other of at.slice(i + 1)) expect(Math.hypot(one.at[0] - other.at[0], one.at[1] - other.at[1])).toBeGreaterThan(3);
     }
   });
 

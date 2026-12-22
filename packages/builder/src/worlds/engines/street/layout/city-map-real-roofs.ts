@@ -77,8 +77,10 @@ export function withRealRoofs(map: CityMap, file: RealRoofsFile): CityMap {
     // Its numbers are read whether or not a crop keeps it: the next building's start where they end.
     const known = map.buildings[local(from)], { model, cover } = read(known?.box ?? [0, 0, 0, 0]);
     if (!known) continue;
-    const whole = { ...known, outline: undefined }, closed = filled.get(known.index), building: MapBuilding = { ...whole, ...(cover && { cover }),
+    const closed = filled.get(known.index), building: MapBuilding = { ...known, ...(cover && { cover }),
       ...(closed && { rings: known.rings.filter((_ring, i) => !closed.has(i)) }) };
+    // Drawn whole, not by its parts.
+    delete building.outline;
     building.roofModel = fittedRoof(model, building);
     buildings[building.index] = building;
     for (const index of building.parts ?? []) {
