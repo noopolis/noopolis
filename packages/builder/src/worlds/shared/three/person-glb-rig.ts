@@ -4,6 +4,7 @@ import { Matrix4, PropertyBinding, Quaternion, Vector3, type Bone, type Object3D
 import { smooth } from "../../core/index.ts";
 import { softReach, twoBone, type LimbTargets, type PartFrame, type RigTargets, type Triple } from "../layout/index.ts";
 import { driveCorrectives, poseCorrectives, type PoseCorrectives } from "./person-glb-correctives.ts";
+import { fitPersonClothing } from "./person-glb-fit.ts";
 import { kneeCorrectives } from "./person-glb-knees.ts";
 import { poseFingers } from "./person-glb-fingers.ts";
 import { poseSitting, type SitRig } from "./person-glb-sit.ts";
@@ -39,7 +40,8 @@ export interface PersonRig {
 
 /** Finds the contract's joints under a character's scene and their rest places (the scene at its own origin). Joints
  * go by their contract names ("wrist.L"), whatever the loader made of them (GLTFLoader drops the dot). */
-export function personRig(scene: Object3D): PersonRig {
+export function personRig(scene: Object3D, fitClothing = true): PersonRig {
+  if (fitClothing) fitPersonClothing(scene);
   scene.updateMatrixWorld(true);
   const inverse = new Matrix4().copy(scene.matrixWorld).invert(), found = new Map<string, Bone>();
   scene.traverse((node) => {
@@ -356,7 +358,7 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
     solve();
     if (arm) {
       if (top !== undefined && sole?.length && onDesk && !held) {
-        for (let pass = 0; pass < 4; pass++) {
+        for (let pass = 0; pass < 8; pass++) {
           const hand = turns.get(end)!, wrist = places.get(end)!, elbow = places.get(lower)!;
           const low = wrist.y + sole.reduce((m, p) => Math.min(m, p.clone().applyQuaternion(hand).y), Infinity);
           const elbowGap = top + .145 - elbow.y, handGap = top + handClear - low;
