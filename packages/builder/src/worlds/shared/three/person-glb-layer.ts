@@ -4,7 +4,8 @@
 // (person-rig-targets.ts, person-glb-rig.ts), so it stands, walks, sits, sleeps and applauds where the look would.
 // Until a character has loaded and its programs have linked, and wherever it never loads (no WebGL, the offline
 // file), the look draws as before. The face blinks with the look's blink clock, breathes and opens its jaw to speak
-// through the contract's ARKit shapes. Each frame lights the characters by the scene's sun and sky.
+// through the contract's ARKit shapes. Each frame lights the characters by a sky and a sun set from the scene's, or, in
+// the looks drawn offscreen first, outdoors by the city's own light (person-glb-light.ts).
 import {
   CircleGeometry, Color, DirectionalLight, GLSL3, Group, HemisphereLight, Mesh, RawShaderMaterial, Scene,
   type Material, type Object3D, type Texture,
@@ -14,11 +15,12 @@ import { rigTargets, type PersonCharacterDraw } from "../layout/index.ts";
 import { customLookKey } from "@noopolis/model";
 import { applyCustomLook } from "./person-custom.ts";
 import { parsePersonGlb, type PersonCharacter } from "./person-glb.ts";
+import { cityLit, type CityUniforms } from "./person-glb-light.ts";
 import { personRig, poseRig, type PersonRig } from "./person-glb-rig.ts";
 import type { BodyInstance, SceneLighting } from "./scene-frame.ts";
 
 interface Loaded { character: PersonCharacter; clone: (scene: Object3D) => Object3D }
-interface Worn { character: string; key: string; holder: Group; rig: PersonRig; morphs: Morphs; used: number; owned: Material[] }
+interface Worn { character: string; key: string; holder: Group; rig: PersonRig; morphs: Morphs; outdoors: boolean; used: number; owned: Material[] }
 interface Draw { item: BodyInstance; draw: PersonCharacterDraw }
 type Morphs = { mesh: Mesh; shapes: Partial<Record<Shape, number>> }[];
 const shapes = ["eyeBlinkLeft", "eyeBlinkRight", "jawOpen", "mouthClose", "noseSneerLeft", "noseSneerRight"] as const;
@@ -71,9 +73,13 @@ export class PersonLayer {
   private disposed = false;
 
   private readonly source: CharacterSource;
+  private readonly cityPass = { value: 0 };
+  private readonly lit: Material["onBeforeCompile"] | undefined;
 
-  constructor(source: CharacterSource) {
+  /** `city`: the uniforms the scene's surfaces are lit by; without them the layer's own lights do everywhere. */
+  constructor(source: CharacterSource, city?: CityUniforms) {
     this.source = source;
+    this.lit = city && cityLit({ ...city, cityPass: this.cityPass });
     this.contactGeo.rotateX(-Math.PI / 2);
   }
 
@@ -120,6 +126,12 @@ export class PersonLayer {
       const worn = this.wear(id, draw);
       if (!worn) continue;
       worn.used = this.frame;
+      // As the look's own light decides (scene-vertex.ts): 1 a window's lamp, 4 a room.
+      const outdoors = !((item.roomLight ?? 0) & 5);
+      if (worn.outdoors !== outdoors) {
+        worn.outdoors = outdoors;
+        worn.holder.traverse((node) => { node.receiveShadow = outdoors; });
+      }
       const size = item.scale, scale = size * draw.legs / worn.rig.legLength;
       worn.holder.position.set(item.at[0] ?? 0, item.at[1] ?? 0, item.at[2] ?? 0);
       worn.holder.rotation.set(0, Math.atan2(item.turn[0] ?? 1, item.turn[1] ?? 0), 0);
@@ -136,9 +148,11 @@ export class PersonLayer {
     return this.posed;
   }
 
-  /** Poses this frame's characters and puts them, and the lights they need, among the frame's objects. */
-  emit(target: Object3D[], lighting: SceneLighting): void {
+  /** Poses this frame's characters and puts them, and the lights they need, among the frame's objects. `offscreen`:
+   * the look lays the scene on the canvas from a target of its own. */
+  emit(target: Object3D[], lighting: SceneLighting, offscreen = false): void {
     this.prepare();
+    this.cityPass.value = offscreen ? 1 : 0;
     this.shown = this.posed.length;
     const cinematic = cinematicLighting();
     const contactAlpha = cinematic ? Math.max(0, 0.36 * (1 - lighting.glow * 0.9)) : 0;
@@ -189,12 +203,21 @@ export class PersonLayer {
       character.scene.traverse((node) => { if (node instanceof Mesh) node.frustumCulled = false; });
       // A character whose joints the rig cannot find keeps its people in their own look.
       personRig(character.scene);
+      this.light(character.scene);
       await this.source.prepare(character.scene, new Scene().add(new HemisphereLight(), new DirectionalLight()));
       if (this.disposed) return release(character.scene);
       this.loaded.set(id, { character, clone });
     } catch (error) {
       console.error("Character " + id + " did not load; its people keep their own look.", error);
     }
+  }
+
+  // A cloned material does not bring its onBeforeCompile along, so a custom look's take it again.
+  private light(scene: Object3D): void {
+    const { lit } = this;
+    if (lit) scene.traverse((node) => {
+      if (node instanceof Mesh) for (const material of [node.material].flat()) material.onBeforeCompile = lit;
+    });
   }
 
   private forget(id: string, worn: Worn): void {
@@ -213,6 +236,7 @@ export class PersonLayer {
     if (had) this.forget(id, had);
     const scene = loaded.clone(loaded.character.scene), holder = new Group();
     const owned = custom && draw.custom ? applyCustomLook(scene, custom, draw.custom) : [];
+    this.light(scene);
     holder.add(scene);
     const morphs: Morphs = [];
     scene.traverse((node) => {
@@ -221,7 +245,7 @@ export class PersonLayer {
       for (const shape of shapes) if (node.morphTargetDictionary[shape] !== undefined) found[shape] = node.morphTargetDictionary[shape];
       morphs.push({ mesh: node, shapes: found });
     });
-    const worn = { character, key, holder, rig: personRig(scene), morphs, used: this.frame, owned };
+    const worn = { character, key, holder, rig: personRig(scene), morphs, outdoors: false, used: this.frame, owned };
     this.worn.set(id, worn);
     return worn;
   }
