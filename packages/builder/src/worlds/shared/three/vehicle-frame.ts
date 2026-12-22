@@ -238,7 +238,9 @@ export function vehicleFrame(traffic: readonly Draw[] | undefined, camera: Scene
     const part = fleetPart(item.mesh) ?? (item.fleet && item.model ? roadPart(item.model, item.fleet) : undefined);
     if (!part || item.alpha === 0 || !trafficVisible(item, camera)) continue;
     const eye = camera.perspective;
-    const depth = eye ? Math.max(eye.near, -camera.project(item.at).depth) : 0;
+    // Beside a long lit car its middle can lie behind the eye, where no depth is given: the plain distance counts.
+    const ahead = eye ? -camera.project(item.at).depth : 0, beside = eye && ahead === Infinity && LIT_ROOMS.has(part.name);
+    const depth = eye ? Math.max(eye.near, beside ? Math.hypot(...eye.eye.map((c, i) => c - item.at[i]!)) : ahead) : 0;
     const pixels = (eye ? eye.focal / depth : camera.scale) * part.unit * item.scale;
     // Reuse visibility and projection. Normally a single unit responds, but in
     // lockdown two may be on calls at once. No extra pass over the street.

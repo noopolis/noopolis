@@ -54,3 +54,15 @@ it("lights its riders by the saloon lamps after dusk only", () => {
   expect(ride(0).every((rider) => !rider.roomLight)).toBe(true);
   expect(ride(0.5).every((rider) => rider.roomLight === 4)).toBe(true);
 });
+
+it("keeps the close model on a car the eye stands beside, also with its middle behind the eye", () => {
+  pinQuality("high");
+  const raw = cityMesh(), unit = 1 / CITY_UNIT, near = vehicleAsset(car("middle", false), true)!, far = vehicleAsset(car("middle", false), false)!;
+  raw.radius = 10;
+  const item = { mesh: bindFleetPart(raw, { name: "ratp-line6", section: "middle", unit: 1 }), model: "train", at: [0, 0, 0], heading: 0, turn: [0, 1],
+    scale: unit, step: 0, ink: [1, 1, 1] };
+  const seen = (metres: number) => vehicleFrame([item], eyeCamera([2 * unit, 2 * unit, metres * unit], 0, .05, 50, 1280, 720))![0]!.mesh;
+  expect(near.body).not.toBe(far.body);
+  expect(seen(6)).toBe(near.body);
+  expect(seen(-3)).toBe(near.body);
+});
