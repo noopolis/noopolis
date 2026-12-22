@@ -125,7 +125,8 @@ export function emitAmsterdamStreetProp(
   const lit = options?.lit ?? true;
   const near = amsterdamStreetMesh(kind, "near", lit);
   const mid = amsterdamStreetMesh(kind, "mid", lit);
-  const far = amsterdamStreetMesh(kind, "far", lit);
+  // The coarsest lantern has no post under its lamp: it stays with the middle one.
+  const far = amsterdamStreetMesh(kind, kind === "street-lamp" ? "mid" : "far", lit);
   if (!near || !far) return false;
   sink.props.push({
     near,

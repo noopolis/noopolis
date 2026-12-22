@@ -18,7 +18,7 @@ import { provideStreetIndex, provideStreetTile, resetStreetTiles, streetTile } f
 import { cityBackdrop } from "./city-backdrop.ts";
 import { BackdropSink } from "./city-backdrop-sink.ts";
 import { drawParapets } from "./city-bridge-parapets.ts";
-import { postHitsAmsterdamCar } from "./city-street-props.ts";
+import { emitAmsterdamStreetProp, postHitsAmsterdamCar } from "./city-street-props.ts";
 import { groundHeights } from "./street-ground-heights.ts";
 import { BodyGrid, bodiesMeet, boxBody, placedBody, type PlacedBody } from "./street-prop-bodies.ts";
 
@@ -158,6 +158,15 @@ describe("every bicycle, parked car and moored boat of Amsterdam", () => {
   it("keeps every hull off the quay", () => { expect(faults["boat over the quay"] ?? 0).toBe(0); });
   it("stands every bicycle on the ground and clear of every rail, rack, post, tree and other bicycle", () => {
     expect(faults).toEqual({});
+  });
+  it("keeps the post under a street lamp at every distance", () => {
+    const sink = new BackdropSink(1, "amsterdam");
+    expect(emitAmsterdamStreetProp(sink, "street-lamp", 0, 0, 0, 0)).toBe(true);
+    const { near, mid = near, far } = sink.props[0]!;
+    for (const mesh of [near, mid, far]) {
+      const ys = Array.from({ length: mesh.length / 6 }, (_, i) => mesh[i * 6 + 1]!), middle = Math.max(...ys) * 0.5;
+      expect(ys.some((_, i) => i % 3 === 0 && Math.min(...ys.slice(i, i + 3)) < middle && Math.max(...ys.slice(i, i + 3)) > middle)).toBe(true);
+    }
   });
   it("draws every baked bicycle and keeps the streets full", () => {
     expect(count.bikes).toBe(count.bakedBikes);

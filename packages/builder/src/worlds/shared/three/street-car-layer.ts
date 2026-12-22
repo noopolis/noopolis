@@ -5,7 +5,7 @@ import {
   BufferGeometry, Color, DirectionalLight, HemisphereLight, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry,
   Vector3, Vector4, type Material, type Object3D, type Texture, type WebGLRenderer,
 } from "three";
-import { qualityChoice } from "../../core/index.ts";
+import { phoneTier } from "./quality.ts";
 import type { AxisView } from "./axis-camera.ts";
 import type { SceneLighting, TileDraw } from "./scene-frame.ts";
 import { STREET_CAR_SPECS, type StreetCarPlacement } from "./street-car-catalog.ts";
@@ -96,7 +96,7 @@ export class StreetCarLayer {
     this.lastEye.set(ex, ey, ez);
     this.uniforms.eye.value.set(ex, ey, ez);
 
-    const lowTier = qualityChoice() === "low" || (typeof globalThis.innerWidth === "number" && globalThis.innerWidth > 0 && globalThis.innerWidth <= 540);
+    const lowTier = phoneTier();
     const nearDist = lowTier ? 3.5 : 9, midDist = lowTier ? 12 : 26, maxDrawDist = lowTier ? 30 : 75;
     // Defer new models during active mobile camera motion so p95 stays locked to 16.7 ms/f.
     const allowFetch = !lowTier || moved < 0.04;
