@@ -291,8 +291,7 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     float edgeShade=joint(b.z,.052,px)*s2;
     c*=1.-.22*edgeShade;
     c=mix(c,vec3(.56,.52,.45),groove*.68);
-  }else if(code>22.5){
-    vec2 q=u/.2083,id=floor(q),edge=abs(fract(q)-.5);
+  }else if(code>22.5){ vec2 q=u/.2083,id=floor(q),edge=abs(fract(q)-.5);
     float s1=sharp(.22,px),s2=sharp(.15,px),stain=smoothstep(.48,.82,noise(p*.42)*.62+noise(p*1.9)*.38);
     c*=mix(vec3(.96,.97,1.00),vec3(1.02,1.00,.96),mix(.5,hash(id*1.7+31.),s1));
     c*=(.93+.10*mix(.5,hash(id+13.),s1)+.07*(n-.5)+.05*(fine-.5))*(1.-.15*stain);
@@ -326,8 +325,7 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
   vec3 surfN=vec3(0.,1.,0.);float surfRough=.85;
   // Generic sett and brick normal maps would emboss a second, rectangular grid across the lava.
   if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough);` : ""}
-  sunSmoothGround=ancientMaterial>2.5&&px<.08;
-  if(sunkenCanal&&code==1.)sunSmoothGround=true;
+  sunSmoothGround=ancientMaterial>2.5&&px<.08; if(sunkenCanal&&code==1.)sunSmoothGround=true;
   float shadowVis=1.;
   vec3 lit=sunShade(c,code>.5&&code<1.5?vec3(0.,1.,0.):groundN,true,shadowVis);
   ${detailed ? `if(obs>.001&&!(code>.5&&code<1.5)&&sunShadowParams.x>=-0.5){
@@ -341,9 +339,8 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     vec3 dry=lit;
     if(code!=1.) lit=sunShade(albedo*.98,vec3(0.,1.,0.),true,shadowVis);` : ""}
     if(sunShadowParams.x>=-0.5){
-      if(sunkenCanal){
-        lit=quayWater(lit,p,vec2(waveDx,waveDz),px,shadowVis);
-      }else if(streetFinish){
+      if(sunkenCanal)lit=quayWater(lit,p,vec2(waveDx,waveDz),px,shadowVis);
+      else if(streetFinish){
         float bank=1.-step(.5/255.,abs(albedo.g-quayGreen));
         lit=canalWater(lit,p,vec2(waveDx,waveDz),px,shade,bank);
       }else{
