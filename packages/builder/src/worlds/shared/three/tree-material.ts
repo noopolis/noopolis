@@ -160,9 +160,11 @@ export class TreeLayer extends TreeDraws {
       polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 });
   }
 
-  emit(renderer: WebGLRenderer, frame: TreeFrame | null | undefined, emit: (g: BufferGeometry, m: Material) => void, casters: ShadowCaster[]): void {
+  emit(renderer: WebGLRenderer, frame: TreeFrame | null | undefined, emit: (g: BufferGeometry, m: Material) => void,
+    casters: ShadowCaster[], reflect?: (g: BufferGeometry, m: Material) => void): void {
     if (frame) this.prepare(renderer);
     for (const geometry of this.draw(frame ?? null)) {
+      reflect?.(geometry, this.colour);
       if (!this.visibility || this.visibility.visible(geometry)) emit(geometry, this.colour);
       casters.push({ geometry, instanced: true, still: true, material: this.depth });
     }

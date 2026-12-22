@@ -58,6 +58,58 @@ export const canalChunk = `
 uniform sampler2D canalMirror;
 uniform vec2 mirrorSize;
 uniform float mirrorStrength;
+uniform bool sunkenCanal;
+uniform highp sampler2D mirrorDepth;
+uniform highp mat4 mirrorInverse;
+
+// The water below a quay sees the underside of bridges and the trees above
+// them. A ripple cannot move the point where a wall meets the water.
+vec3 quayWater(vec3 water,vec2 p,vec2 waves,float px,float shadowVis){
+  vec3 eye=viewEye.w>.5?normalize(viewEye.xyz-world):vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt));
+  vec2 drift=waterDrift();
+  // Filter in world units. The long waves survive the aerial view. Small
+  // cross ripples and boat wakes tilt the same normal as the sun glint.
+  float crossWave=texture(streetTile,(p+drift*.31)*vec2(.09,.27)).g-.5;
+  float alongWave=texture(streetTile,(p.yx-drift*.22)*vec2(.16,.39)).g-.5;
+  vec2 chop=vec2(texture(streetTile,(p-drift*.53)*vec2(.24,.91)).g-.5,
+                 texture(streetTile,(p.yx+drift)*vec2(.35,.76)).g-.5);
+  vec2 slope=.12*vec2(alongWave,crossWave)+.16*chop*sharp(.26,px)+.032*waves;
+  vec3 normal=normalize(vec3(-slope.x,1.,-slope.y));
+  float grazing=1.-clamp(dot(normal,eye),0.,1.);
+  float fresnel=.055+.86*pow(grazing,4.2);
+  vec3 sky=skyAir.z>.5?skyLookup(reflect(-eye,normal)):sunSkyTint;
+  sky=mix(sky,sunAmbient,.24)*vec3(.97,.94,.89);
+  vec3 reflection=sky;
+  float contact=0.;
+  if(mirrorStrength>0.){
+    vec2 uv=gl_FragCoord.xy/mirrorSize;
+    uv.y=1.-uv.y;
+    float depth=texture(mirrorDepth,uv).r;
+    vec4 hit=mirrorInverse*vec4(vec3(uv,depth)*2.-1.,1.);
+    float travel=depth>=1.?12.:clamp((hit.y/hit.w-world.y)/max(.08,eye.y),0.,12.);
+    contact=(1.-smoothstep(.0,.85,travel))*mirrorStrength;
+    // Project the wave tilt onto the horizontal and vertical screen axes.
+    // The pixel footprint converts travel in scene units to a UV offset.
+    vec2 right=vec2(-viewAway.y,viewAway.x);
+    vec2 shift=vec2(-dot(slope,right)*max(.18,eye.y),dot(slope,viewAway));
+    vec2 footprint=vec2(length(dFdx(p)),length(dFdy(p))*max(.08,eye.y));
+    // Limit the angular spread of distant silhouettes, even in a boat's wake.
+    vec2 ripple=shift*(.6*travel/(1.+travel*.1))/(mirrorSize*max(footprint,vec2(.0001)));
+    vec4 reflected=texture(canalMirror,uv+ripple);
+    reflection=mix(sky,reflected.rgb+sky*(1.-reflected.a),mirrorStrength);
+  }
+  // Diffuse skylight penetrates turbid water even behind the trees. Only
+  // the direct contribution follows the cast shadow, never the reflection.
+  vec3 scatter=mix(sunShadeWith(albedo,0.,1.),water,.38);
+  vec3 body=scatter*vec3(.93,.68,.59)*(1.+.14*crossWave);
+  vec3 result=mix(body,reflection,clamp(fresnel,0.,.86));
+  if(sunDir.y>.005&&sunGrade.x>.005){
+    float gloss=max(dot(normal,normalize(eye+sunDir)),0.);
+    result+=sunColor*shadowVis*sunGrade.x*(.12*pow(gloss,38.)+.8*pow(gloss,280.));
+  }
+  return result*(1.-.24*contact);
+}
+
 vec3 canalWater(vec3 water,vec2 p,vec2 waves,float px,float shade,float bank){
   vec3 deep=water*vec3(.62,.86,.89);
   float swell=texture(streetTile,p*.083).g;

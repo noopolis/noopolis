@@ -1,0 +1,81 @@
+import { fileURLToPath } from "node:url";
+import { expect, test } from "vitest";
+import { launchChrome } from "../../../../scripts/chrome-driver.ts";
+import type { pinCinematicLighting, pinQuality } from "../../core/index.ts";
+import type { MapTile } from "./map-tile.ts";
+import type { SceneFrame } from "./scene-frame.ts";
+import type { sceneRenderer } from "./scene-renderer.ts";
+
+// Two masonry panels at the waterline, with a gap between them. Compare the
+// red and blue channels below the join, where only the water can show them.
+function sample(make: typeof sceneRenderer, Tile: typeof MapTile, cinematic: typeof pinCinematicLighting, quality: typeof pinQuality) {
+  quality("high");
+  const canvas = document.createElement("canvas"), renderer = make(canvas)!;
+  const gl = canvas.getContext("webgl2")!;
+  const w = 321, h = 181, scale = 24, level = -.53;
+  const quad = [0, 1, 2, 0, 2, 3];
+  const panel = (x: number, red: number) => quad.flatMap(i => [
+    x + (i === 1 || i === 2 ? 1 : -1), level + (i < 2 ? 0 : 2), 0, red, .06, 1 - red,
+  ]);
+  const ground = new Float32Array(quad.flatMap(i => [i === 1 || i === 2 ? 20 : -20, level, i < 2 ? -20 : 20, .16, .30, .29, 1]));
+  const tile = new Tile(0, 0, 0, { ground, flats: new Float32Array([...panel(-2, .95), ...panel(2, .05)]) });
+  const scene: SceneFrame = {
+    view: { w, h, scale, ox: w / 2, oy: h / 2 + level * scale * .96, right: [1, 0, 0], down: [0, -.96, .28], front: [0, .28, .96] },
+    reach: 100, ratio: 1, lighting: { gain: [1, 1, 1], glow: 0, sun: {
+      direction: [0, 1, 0], shadowDirection: [0, 1, 0], elevation: 90, azimuth: 0, color: [0, 0, 0], ambient: [1, 1, 1],
+      shadowStrength: 0, golden: 0, blueHour: 0, exposure: 1, skyTint: [.4, .55, .7],
+    } },
+    base: null, traffic: [], layers: [], atmosphere: null, districts: null,
+    backdrop: { tiles: [{ tile, flats: [], facades: [] }], released: [], ghosts: null, sunken: { layer: 0, lift: .83 },
+      streetSurface: { waterY: level, waterLayer: 0, quayGreen: .2, dutchBrick: true } },
+  };
+  const results = [];
+  const levelView = scene.view;
+  for (const film of [true, false]) for (const ratio of [1, 1.25, 1.5]) {
+    scene.view = levelView;
+    cinematic(film);
+    scene.ratio = ratio;
+    renderer.paint(scene);
+    const { width, height } = canvas, pixels = new Uint8Array(width * height * 4);
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    const tint = (x: number, y: number) => {
+      const col = Math.floor(width * (.5 + x / w)), row = Math.floor(height * (.5 - y / h));
+      const i = (row * width + col) * 4;
+      return pixels[i]! - pixels[i + 2]!;
+    };
+    const contrast = (y: number) => tint(-48, y) - tint(48, y);
+    const shallow = { real: contrast(-12), join: contrast(3), reflection: contrast(22), beyond: contrast(65) };
+    scene.view = { ...levelView, oy: h / 2 + level * scale * .6, down: [0, -.6, .8], front: [0, .8, .6] };
+    renderer.paint(scene);
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    results.push({ film, ratio, error: gl.getError(), ...shallow, steep: contrast(12) });
+  }
+  renderer.dispose();
+  return results;
+}
+
+test("quay reflections start below the actual panels in both the supersampled scene and native Builder", {
+  skip: !process.env.NOOPOLIS_PLAYWRIGHT,
+}, async t => {
+  const { build } = await import("esbuild");
+  const bundle = await build({ stdin: { contents: `
+    import {sceneRenderer} from "./scene-renderer.ts";
+    import {MapTile} from "./map-tile.ts";
+    import {pinCinematicLighting,pinQuality} from "../../core/index.ts";
+    window.sample = () => (${sample.toString()})(sceneRenderer, MapTile, pinCinematicLighting, pinQuality);
+  `, resolveDir: fileURLToPath(new URL(".", import.meta.url)) }, bundle: true, write: false, logLevel: "silent" });
+  const browser = await launchChrome();
+  t.onTestFinished(() => browser.close());
+  const page = await browser.newPage();
+  await page.addScriptTag({ content: bundle.outputFiles[0]!.text });
+  const results = await page.evaluate<ReturnType<typeof sample>>("window.sample()");
+  for (const result of results) {
+    const scenario = JSON.stringify(result);
+    expect(result.error, scenario).toBe(0);
+    expect(result.real, scenario).toBeGreaterThan(200);
+    expect(result.join, scenario).toBeGreaterThan(40);
+    expect(result.reflection, scenario).toBeGreaterThan(40);
+    expect(Math.abs(result.beyond), scenario).toBeLessThan(25);
+    expect(result.steep, scenario).toBeLessThan(result.reflection * .5);
+  }
+});

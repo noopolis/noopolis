@@ -1,8 +1,11 @@
-import { Matrix4, Vector3 } from "three";
+import { Camera, Matrix4, Mesh, Vector3, WebGLRenderTarget, type Vector2, type WebGLRenderer } from "three";
 import { expect, test } from "vitest";
+import { pinQuality } from "../../core/index.ts";
+import { MapTile } from "./map-tile.ts";
+import type { SceneFrame } from "./scene-frame.ts";
 import { eyeCamera } from "../layout/index.ts";
 import { AxisCamera } from "./axis-camera.ts";
-import { mirrorProjection } from "./canal-surface.ts";
+import { CanalSurface, mirrorProjection } from "./canal-surface.ts";
 
 test("mirrored walls meet the real waterline under perspective and parallel projection", () => {
   const camera = new AxisCamera();
@@ -19,4 +22,66 @@ test("mirrored walls meet the real waterline under perspective and parallel proj
     }
     expect(projection).toEqual(original);
   }
+});
+
+test("mirror coordinates span the active scene target, including supersampling and the native canvas", () => {
+  const canal = new CanalSurface();
+  for (const scene of [new WebGLRenderTarget(3840, 2160), new WebGLRenderTarget(960, 540), null]) {
+    let current = scene;
+    const renderer = {
+      getRenderTarget: () => current,
+      setRenderTarget: (target: WebGLRenderTarget | null) => { current = target; },
+      getDrawingBufferSize: (out: Vector2) => out.set(1920, 1080),
+      render: () => {},
+      clear: () => {},
+    } as unknown as WebGLRenderer;
+    canal.render(renderer, new Camera(), [new Mesh()]);
+    expect(current).toBe(scene);
+    expect(canal.uniforms.mirrorSize.value.toArray()).toEqual([scene?.width ?? 1920, scene?.height ?? 1080]);
+    scene?.dispose();
+  }
+  canal.dispose();
+});
+
+test("only dropped canals allocate depth, with a fixed budget across render ratios and a clean low-tier fallback", t => {
+  const tile = new MapTile(0, 0, 0, { flats: new Float32Array(), ground: new Float32Array(21) });
+  const canal = new CanalSurface(), camera = new Camera();
+  t.onTestFinished(() => { canal.dispose(); pinQuality(null); });
+  const frame: SceneFrame = {
+    view: eyeCamera([12, 1, 14], .31, .12, 60, 1920, 1080), reach: 100, ratio: 1,
+    lighting: { gain: [1, 1, 1], glow: 0 }, base: null, traffic: [], layers: [], atmosphere: null, districts: null,
+    backdrop: { tiles: [{ tile, flats: [], facades: [] }], released: [], ghosts: null, sunken: { layer: 0, lift: .83 },
+      streetSurface: { waterY: -.53, waterLayer: 0, quayGreen: .2, dutchBrick: true } },
+  };
+  const renderer = {
+    getRenderTarget: () => null, setRenderTarget: () => {}, clear: () => {}, render: () => {},
+    getDrawingBufferSize: (out: Vector2) => out.set(1920 * frame.ratio, 1080 * frame.ratio),
+  } as unknown as WebGLRenderer;
+  const { mirrorDepth, mirrorStrength, canalMirror } = canal.uniforms;
+  function paint() {
+    if (canal.begin(frame, "current")) canal.render(renderer, camera, [new Mesh()]);
+  }
+  pinQuality("high");
+  paint();
+  const depth = mirrorDepth.value;
+  expect(depth?.image).toMatchObject({ width: 960, height: 540 });
+  frame.ratio = .6;
+  paint();
+  expect(mirrorDepth.value).toBe(depth);
+  expect(mirrorStrength.value).toBe(1);
+  pinQuality("medium");
+  paint();
+  expect(mirrorDepth.value?.image).toMatchObject({ width: 384, height: 216 });
+  pinQuality("low");
+  paint();
+  expect(canal.reflectsBanks).toBe(false);
+  expect(mirrorStrength.value).toBe(0);
+  expect(canalMirror.value).toBeNull();
+  expect(mirrorDepth.value).toBeNull();
+  pinQuality("high");
+  delete frame.backdrop!.sunken;
+  paint();
+  expect(canal.reflectsBanks).toBe(false);
+  expect(mirrorDepth.value).toBeNull();
+  expect(canalMirror.value?.image).toMatchObject({ width: 384, height: 240 });
 });
