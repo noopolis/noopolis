@@ -12,12 +12,13 @@ from paris_bir_hakeim_plan import (
 Mats = dict[str, bpy.types.Material]
 # The galleries at the +s end, floor heights along them: a flight past the tower, a short landing, a longer flight down
 # to a landing under the viaduct, then one stair to the street.
-# The last stair ends short of the footway that crosses under the galleries at 45.5 m.
+# The last stair ends short of the footway that crosses under the galleries at 45.5 m, and passes between the viaduct's
+# pier (t < -3.1) and the mapped entrance of the next station (t > 0.64).
 GALLERY = (5.30, 7.20)
-LANDING_S, LANDING_END, LANDING_H = 51.2, 53.6, -4.05
+LANDING_S, LANDING_END, LANDING_H = 51.7, 54.1, -4.05
 GALLERY_FLOOR = ((HALF_LEN, 0.0), (43.15, -1.15), (44.0, -1.15), (48.6, LANDING_H), (LANDING_S, LANDING_H), (LANDING_END, LANDING_H))
 SILL, EAVES = 0.55, 2.62
-LAST_STAIR = (1.45, 46.5)
+LAST_STAIR = (-2.45, 0.40, 47.0)
 
 
 def build_under(col: bpy.types.Collection, mats: Mats, lamps: list[dict]) -> None:
@@ -216,7 +217,7 @@ def _gallery_wall(panel: bmesh.types.BMesh, glass: bmesh.types.BMesh, bars: Bars
 
 
 def _galleries(col: bpy.types.Collection, mats: Mats, lamps: list[dict]) -> None:
-    panel, glass, stone, roof, brick = (bmesh.new() for _ in range(5))
+    panel, glass, stone, roof, base = (bmesh.new() for _ in range(5))
     bars, plates = Bars(), Bars()
     g0, g1 = GALLERY
     middle = (g0 + g1) / 2.0
@@ -252,28 +253,28 @@ def _galleries(col: bpy.types.Collection, mats: Mats, lamps: list[dict]) -> None
                 add_lathe(panel, s, side * t, [(0.16, STREET), (0.16, STREET + 0.12), (0.075, STREET + 0.2), (0.07, floor(s) - 0.95), (0.15, floor(s) - 0.64)], sides=10)
         for s in (42.6, 47.0):
             lamps.append({"type": "POINT", "pos": tuple(to_b(s, side * middle, floor(s) + 2.3)), "energy": 40.0, "color": (1.0, 0.92, 0.78), "radius": 0.3})
-    # The landing on its brick base, and the last stair back under the hall.
-    half, foot = LAST_STAIR
+    # The landing on its stone base, and the last stair back under the hall.
+    left, right, foot = LAST_STAIR
     add_box(stone, LANDING_S, LANDING_END, -g1, g1, LANDING_H - 0.16, LANDING_H)
-    add_box(brick, LANDING_S + 0.10, LANDING_END - 0.10, -g0 + 0.2, g0 - 0.2, STREET, LANDING_H - 0.16)
+    add_box(base, LANDING_S + 0.10, LANDING_END - 0.10, -g0 + 0.2, g0 - 0.2, STREET, LANDING_H - 0.16)
     steps, run = 16, LANDING_S - foot
     for k in range(steps):
         sa, h = LANDING_S - run * k / steps, LANDING_H + (STREET - LANDING_H) * (k + 1) / steps
-        add_box(stone, sa - run / steps - 0.02, sa, -half, half, h - 0.16, h)
-        add_box(stone, sa - 0.012, sa + 0.012, -half, half, h, h + (LANDING_H - STREET) / steps)
-    for t in (-half, half):
-        cheek = [[brick.verts.new(to_b(s, t + e, h)) for s, h in ((LANDING_S, STREET), (LANDING_S, LANDING_H), (foot, STREET))] for e in (-0.05, 0.05)]
+        add_box(stone, sa - run / steps - 0.02, sa, left, right, h - 0.16, h)
+        add_box(stone, sa - 0.012, sa + 0.012, left, right, h, h + (LANDING_H - STREET) / steps)
+    for t in (left, right):
+        cheek = [[base.verts.new(to_b(s, t + e, h)) for s, h in ((LANDING_S, STREET), (LANDING_S, LANDING_H), (foot, STREET))] for e in (-0.05, 0.05)]
         for ring in cheek:
-            brick.faces.new(ring)
+            base.faces.new(ring)
         for i in range(3):
             j = (i + 1) % 3
-            brick.faces.new((cheek[0][i], cheek[0][j], cheek[1][j], cheek[1][i]))
+            base.faces.new((cheek[0][i], cheek[0][j], cheek[1][j], cheek[1][i]))
         bars.add(to_b(LANDING_S, t, LANDING_H + 0.95), to_b(foot, t, STREET + 0.95), 0.05, 0.05)
         for k in range(12):
             s = foot + run * (k + 0.5) / 12
             h = STREET + (LANDING_H - STREET) * (k + 0.5) / 12
             bars.add(to_b(s, t, h), to_b(s, t, h + 0.95), 0.025, 0.025)
-    for s, sides in ((LANDING_S, ((-g0 + 0.06, -half), (half, g0 - 0.06))), (LANDING_END, ((-g1, g1),))):
+    for s, sides in ((LANDING_S, ((-g0 + 0.06, left), (right, g0 - 0.06))), (LANDING_END, ((-g1, g1),))):
         for a, b in sides:
             for h in (0.10, 0.95):
                 bars.add(to_b(s, a, LANDING_H + h), to_b(s, b, LANDING_H + h), 0.05, 0.05)
@@ -281,12 +282,12 @@ def _galleries(col: bpy.types.Collection, mats: Mats, lamps: list[dict]) -> None
             for k in range(n + 1):
                 t = a + (b - a) * k / n
                 bars.add(to_b(s, t, LANDING_H), to_b(s, t, LANDING_H + 0.95), 0.022, 0.022)
-    lamps.append({"type": "POINT", "pos": tuple(to_b(51.6, 0.0, -2.35)), "energy": 60.0, "color": (1.0, 0.90, 0.74), "radius": 0.3})
+    lamps.append({"type": "POINT", "pos": tuple(to_b(LANDING_S + 0.4, 0.0, -2.35)), "energy": 60.0, "color": (1.0, 0.90, 0.74), "radius": 0.3})
     new_obj(col, "BH_GalleryPanels", panel, mats["exterior_steel"], uv_scale=0.6)
     new_obj(col, "BH_GalleryGlass", glass, mats["gallery_glass"])
     new_obj(col, "BH_GallerySteps", stone, mats["exterior_step"], uv_scale=0.5)
     new_obj(col, "BH_GalleryRoof", roof, mats["roof_zinc"], uv_scale=0.35)
-    new_obj(col, "BH_GalleryBase", brick, mats["exterior_brick"], uv_scale=0.2124)
+    new_obj(col, "BH_GalleryBase", base, mats["exterior_stone"], uv_scale=0.30)
     bars.link(col, "BH_GalleryBars", mats["exterior_bars"])
     plates.link(col, "BH_GalleryStrings", mats["exterior_riveted"])
 

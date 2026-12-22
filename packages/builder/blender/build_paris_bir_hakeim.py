@@ -49,7 +49,7 @@ def _make_brick_maps(out_dir: str, size: int = 1024):
     grain = rng.normal(0.0, 0.018, size=(size, size)).astype(np.float32)
     diff = np.ones((size, size, 4), dtype=np.float32)
     rough = np.ones((size, size, 4), dtype=np.float32)
-    for c, (buff, brick, mortar) in enumerate(((0.700, 0.655, 0.610), (0.610, 0.510, 0.565), (0.520, 0.425, 0.530))):
+    for c, (buff, brick, mortar) in enumerate(((0.640, 0.590, 0.590), (0.585, 0.475, 0.560), (0.535, 0.420, 0.535))):
         diff[:, :, c] = np.where(joint, mortar, np.where(red, brick, buff) * tone) + grain
     rough[:, :, :3] = np.where(joint, 0.92, 0.80)[:, :, None]
     return (
@@ -89,25 +89,25 @@ def _make_materials(tex_dir: str) -> dict[str, bpy.types.Material]:
     plain("wall_skirt", "ParisWallSkirt", (0.020, 0.021, 0.024), 0.50)
     plain("railing", "ParisRailing", (0.205, 0.215, 0.215), 0.42, 0.35)
     plain("escalator", "ParisEscalator", (0.20, 0.20, 0.21), 0.38, 0.7)
-    plain("enamel_blue", "ParisEnamelBlue", (0.030, 0.090, 0.240), 0.22, 0.1)
+    plain("enamel_blue", "ParisEnamelBlue", (0.022, 0.062, 0.130), 0.22, 0.1)
     plain("enamel_white", "ParisEnamelWhite", (0.84, 0.83, 0.79), 0.24)
     plain("shell_seat", "ParisShellSeat", (0.82, 0.82, 0.80), 0.24)
     plain("warn_yellow", "ParisWarnYellow", (0.72, 0.50, 0.07), 0.45)
-    plain("sign_navy", "ParisSignNavy", (0.025, 0.045, 0.150), 0.24)
+    plain("sign_navy", "ParisSignNavy", (0.020, 0.034, 0.105), 0.24)
     plain("sign_brown", "ParisSignBrown", (0.105, 0.046, 0.022), 0.30)
     plain("sign_white", "ParisSignWhite", (0.90, 0.90, 0.88), 0.4, emission_color=(0.95, 0.95, 0.93), emission_strength=0.40)
     plain("lamp_bulb", "ParisLampBulb_Glow", (1.0, 0.94, 0.80), 0.4, emission_color=(1.0, 0.88, 0.66), emission_strength=3.2)
     plain("tube_glow", "ParisTube_Glow", (1.0, 0.98, 0.94), 0.4, emission_color=(1.0, 0.95, 0.87), emission_strength=2.6)
-    plain("balustrade_glass", "ParisBalustrade_Glass", (0.60, 0.68, 0.68), 0.08, 0.0, alpha=0.24)
-    plain("gallery_glass", "ParisGallery_Glass", (0.012, 0.013, 0.014), 0.12, 0.0, alpha=0.86)
+    plain("balustrade_glass", "ParisBalustrade_Glass", (0.26, 0.32, 0.30), 0.08, 0.0, alpha=0.34)
+    plain("gallery_glass", "ParisGallery_Glass", (0.012, 0.013, 0.014), 0.12, 0.0, alpha=0.96)
     # The roof: ribbed milky glass, and the coloured panes of both ends.
     mats["skylight_glass"] = make_pbr_material(
         "DaylightGlass_Skylight", make_dusty_skylight_maps(tex_dir, "ParisDustyGlass", size=512), roughness=0.32, metallic=0.0, alpha=0.96,
         emission_color=(1.0, 1.0, 0.98), emission_strength=0.8)
     plain("yellow_gable", "YellowGable_Glass", (0.80, 0.66, 0.10), 0.26, alpha=0.90, emission_color=(0.86, 0.72, 0.16), emission_strength=0.55)
-    plain("blue_gable", "BlueGable_Glass", (0.014, 0.042, 0.125), 0.24, alpha=0.92, emission_color=(0.04, 0.11, 0.30), emission_strength=0.25)
+    plain("blue_gable", "BlueGable_Glass", (0.014, 0.042, 0.125), 0.24, alpha=0.97, emission_color=(0.04, 0.11, 0.30), emission_strength=0.25)
     # Outside: these names hold "Exterior", which lights them by the open sky.
-    mapped("exterior_stone", "ParisExteriorStone", make_steel_maps(tex_dir, "ParisExteriorStone", (0.665, 0.650, 0.620), size=256, rough_base=0.80, wear=0.022, seams=False), bump=0.5)
+    mapped("exterior_stone", "ParisExteriorStone", make_steel_maps(tex_dir, "ParisExteriorStone", (0.600, 0.590, 0.570), size=256, rough_base=0.80, wear=0.022, seams=False), bump=0.5)
     mapped("exterior_brick", "ParisExteriorBrick", _make_brick_maps(tex_dir))
     mapped("exterior_steel", "ParisExteriorSteel", make_steel_maps(tex_dir, "ParisExteriorSteel", (0.56, 0.575, 0.59), size=256, rough_base=0.56, wear=0.012, seams=False), metal=0.1)
     mapped("exterior_riveted", "ParisExteriorRiveted", make_riveted_maps(tex_dir, "ParisExteriorRiveted", (0.60, 0.61, 0.62), 0.55), metal=0.1)

@@ -5,10 +5,13 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { describe, it } from "vitest";
 import { pinLook } from "../../../core/index.ts";
+import { parisSociety } from "../../../../simulation/cities/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { projectOnSegment } from "../layout/city-map-plane.ts";
 import { railFollower } from "../layout/city-rail-follow.ts";
+import { resolveRealTransitStops } from "../layout/city-stop-real.ts";
+import { resolveCityTransit } from "../layout/city-transit-hubs.ts";
 import { plantTrees } from "../layout/city-tree-plan.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import {
@@ -263,6 +266,22 @@ describe("Paris Bir-Hakeim station architecture", () => {
       }
       return false;
     };
+    // The galleries and their last stair leave the mapped entrance of the next station free.
+    const map = cityMap("paris"), stop = resolveRealTransitStops(map, resolveCityTransit(parisSociety())!, 1).stops
+      .find(({ key }) => key === "@station/train/entrance-champ-de-mars-tour-eiffel")!;
+    const [inS, inT] = worldToBirHakeimLocal(frame, stop.placement.center[0], stop.placement.center[1]);
+    const [wide, deep] = [stop.placement.box.halfU * CITY_UNIT, stop.placement.box.frontV * CITY_UNIT];
+    for (const m of meshes.filter(({ name }) => /^BH_Gallery(Steps|Base|Bars)/.test(name))) {
+      const hits = m.verts.filter(([s, h, t]) => h < street + 2.4 && Math.abs(s - inS) < wide && Math.abs(t - inT) < deep);
+      assert.equal(hits.length, 0, `${m.name} stands in the entrance of the next station`);
+    }
+    // Every sheet of the zinc roof faces the sky: one that faces down stays black from above.
+    const { verts: sheet, index: tri } = mesh("BH_RoofZinc");
+    for (let i = 0; i < tri.length; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => sheet[tri[i + k]!]!) as [number, number, number][];
+      const up = (b![2] - a![2]) * (c![0] - a![0]) - (b![0] - a![0]) * (c![2] - a![2]);
+      assert.ok(up > -0.5, `a roof sheet at s=${a![0].toFixed(1)} faces down`);
+    }
     // The model keeps the plan people walk by: open wells with both flights in them, and floor under everyone else.
     const floor = mesh("BH_Asphalt"), { well, benches } = BIR_HAKEIM_PLAN;
     for (const side of [1, -1]) {

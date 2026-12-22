@@ -100,7 +100,7 @@ def build_roof(col: bpy.types.Collection, mats: Mats, lamps: list[dict]) -> None
             _wall_beam(heavy, light, mesh, tubes, sa, sb, side, lamps)
     new_obj(col, "BH_Gussets", plates, mats["steel"], uv_scale=1.0)
     new_obj(col, "BH_WoodEaves", wood, mats["roof_boards"], uv_scale=0.5, panels=-1)
-    new_obj(col, "BH_RoofZinc", zinc, mats["roof_zinc"], uv_scale=0.35)
+    new_obj(col, "BH_RoofZinc", zinc, mats["roof_zinc"], uv_scale=0.35, panels=1)
     sky = new_obj(col, "BH_SkylightGlass", glass, mats["skylight_glass"], uv_scale=0.28, panels=1)
     if sky:
         sky.visible_shadow = False
