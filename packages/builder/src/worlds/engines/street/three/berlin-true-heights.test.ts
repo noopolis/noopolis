@@ -9,12 +9,13 @@ import { cityMapFiles } from "#city-maps";
 import { cityMap, decodeCityMap, type MapBuilding } from "../layout/city-map-data.ts";
 import { cropCityMap } from "../layout/city-map-crop.ts";
 import { homely } from "../layout/city-map-addresses.ts";
+import { measureBuildings, ownShape } from "../layout/city-map-measured.ts";
 import { areaRing } from "../layout/city-map-area.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { WAY_BRIDGE } from "../layout/city-map-format.ts";
-import { inFootprint } from "../../../shared/layout/index.ts";
+import { footprintOverlap, inFootprint, ringArea } from "../../../shared/layout/index.ts";
 import { drawBuildings, dressedShells, heightAt, shellOf, skippedBuilding } from "./city-backdrop-buildings.ts";
 import { landmarkOwner } from "./city-backdrop-landmarks.ts";
 import { ridgeHeight } from "./city-backdrop-ridges.ts";
@@ -59,10 +60,11 @@ describe("berlin true LoD2 heights and roofs", () => {
     }
   });
 
+  const files = cityMapFiles("berlin")!, { measured, ...asMapped } = files.map.buildings;
+  const mapped = decodeCityMap("berlin", { ...files, map: { ...files.map, buildings: asMapped } }, "kept");
+
   it("keeps every building standing, numbered and shaped as without the survey, so a saved home keeps its house", () => {
-    const files = cityMapFiles("berlin")!, { measured, ...buildings } = files.map.buildings;
     assert.ok(measured, "Berlin has a survey");
-    const mapped = decodeCityMap("berlin", { ...files, map: { ...files.map, buildings } }, "kept");
     const ground = (all: readonly MapBuilding[]) => all.map(({ index, rings, base, hidden, outline, parts, partOf }) => ({ index, rings, base, hidden, outline, parts, partOf }));
     assert.deepEqual(ground(map.buildings), ground(mapped.buildings));
     const homes = (all: readonly MapBuilding[]) => all.filter(homely).map((b) => b.index);
@@ -77,6 +79,55 @@ describe("berlin true LoD2 heights and roofs", () => {
       if (!levels || !b || landmarkOwner(map, b, outlineOf(b))) continue;
       assert.ok(Math.max(...levels) <= GROUND_Y + b.top + 0.05, `${site.place.id}: a floor above the roof of ${b.index}`);
     }
+  });
+
+  it("lets a church, tower, dome or station keep its own shape and only grow", () => {
+    let own = 0;
+    for (const was of mapped.buildings) {
+      if (!ownShape(was)) continue;
+      const b = map.buildings[was.index]!;
+      own++;
+      assert.equal(b.roof, was.roof, `b=${b.index} ${b.name ?? b.use} lost its ${was.roof} roof`);
+      assert.equal(b.eave, undefined, `b=${b.index} ${b.name ?? b.use} got a surveyed eave`);
+      assert.ok(b.top >= was.top, `b=${b.index} ${b.name ?? b.use} sank from ${was.top * CITY_UNIT} to ${b.top * CITY_UNIT} m`);
+    }
+    assert.ok(own > 100, `only ${own} buildings with a shape of their own`);
+    // The rule holds for any survey: a box lower than the tower, or higher than the dome.
+    for (const [metres, top] of [[13.4, 69], [80, 80]] as const) {
+      const church = { ...mapped.buildings[8644]!, index: 0, roof: "dome" as const, top: 69 / CITY_UNIT };
+      measureBuildings([church], { height: [metres * 10], eave: [120], roof: [1] });
+      assert.equal(church.roof, "dome");
+      assert.ok(Math.abs(church.top * CITY_UNIT - top) < 0.01 && church.eave === undefined);
+    }
+  });
+
+  it("lets every spire and lantern that stood out of its building still stand out of it", () => {
+    let spires = 0;
+    for (const was of mapped.buildings) {
+      if (was.partOf === undefined || was.hidden) continue;
+      for (const index of mapped.buildings[was.partOf]!.parts ?? []) {
+        const tip = mapped.buildings[index]!;
+        if (tip === was || tip.hidden || tip.top <= was.top + 0.1 || map.buildings[was.index]!.mapped === undefined) continue;
+        if (footprintOverlap(was.rings, tip.rings) < 0.5 * ringArea(tip.rings[0] ?? [])) continue;
+        spires++;
+        assert.ok(map.buildings[index]!.top > map.buildings[was.index]!.top, `b=${was.index} swallowed ${index}`);
+      }
+    }
+    assert.ok(spires > 0);
+  });
+
+  it("raises no building around the raised tracks inside it", () => {
+    const elev = cityRailElevation(map);
+    let inside = 0;
+    map.rails.forEach((rail, r) => {
+      if (!elev.isElevatedRail(r)) return;
+      for (const [x, z] of rail.points) for (const b of map.buildingsNear(x, z, 3)) {
+        if (!inFootprint([x, z], b.rings)) continue;
+        inside++;
+        assert.equal(b.top, mapped.buildings[b.index]!.top, `b=${b.index} ${b.name ?? b.use} closed over its tracks`);
+      }
+    });
+    assert.ok(inside > 0, "tracks run through a hall");
   });
 
   // The yard, the podium or the survey's 3 m filler is not the height of the house: [building, LoD2 height of its main roof].
@@ -122,7 +173,7 @@ describe("berlin true LoD2 heights and roofs", () => {
     assert.ok(checked > 6000, `expected >6000 checked Berlin shells, got ${checked}`);
   });
 
-  it("keeps roofs clear of railway viaducts, station halls, bridges, and tree crowns", () => {
+  it("keeps roofs clear of railway viaducts, bridges, and tree crowns", () => {
     const elev = cityRailElevation(map);
     const empty = new Set<number>();
     const drawn = map.buildings.filter((b) => !skippedBuilding(b, empty) && !landmarkOwner(map, b, outlineOf(b)));
@@ -137,13 +188,7 @@ describe("berlin true LoD2 heights and roofs", () => {
       assert.equal(s.gable, undefined, `b=${s.building.index} capped viaduct building must stay flat`);
     }
 
-    // 2. Station sheds remain untouched glass vaults (never given LoD2 eaves).
-    const sheds = map.buildings.filter((b) => b.shed);
-    for (const b of sheds) {
-      assert.equal(b.eave, undefined, `station shed ${b.index} must not receive LoD2 eave`);
-    }
-
-    // 3. Bridge decks: no LoD2-updated building sits directly across a mapped bridge span vertex.
+    // 2. Bridge decks: no LoD2-updated building sits directly across a mapped bridge span vertex.
     const bridgePts = map.ways.filter((w) => (w.flags & WAY_BRIDGE) !== 0).flatMap((w) => w.points);
     for (const b of drawn) {
       if (b.eave === undefined) continue;
@@ -154,7 +199,7 @@ describe("berlin true LoD2 heights and roofs", () => {
       }
     }
 
-    // 4. Tree crowns: pitched roofs stay strictly inside building footprints (inset > 0, no outward overhang).
+    // 3. Tree crowns: pitched roofs stay strictly inside building footprints (inset > 0, no outward overhang).
     for (const s of shells) {
       if (s.platform) assert.ok(s.platform.inset > 0, `b=${s.building.index} roof expands outward`);
     }
