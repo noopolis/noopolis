@@ -78,6 +78,8 @@ export interface MapLandmark {
   rings?(map: CityMap, b: MapBuilding): readonly (readonly Point2[])[] | undefined;
   // Optional preferred street-side entrance seed (for open-base monuments crossed by public footpaths).
   entry?(map: CityMap, b: MapBuilding): Point2 | undefined;
+  // True when its door opens at the height of its floor, up drawn steps, and not at the ground before it.
+  raisedDoor?: boolean;
   // Extra translucent glass train-shed vaults drawn by city-train-sheds.ts alongside mapped station sheds.
   sheds?(map: CityMap, b: MapBuilding): ShedFrame[];
   // Optional rail-head elevation override near an elevated station; `baseY` is the surrounding rail level (default TRACK_Y).
