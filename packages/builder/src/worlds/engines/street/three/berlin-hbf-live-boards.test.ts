@@ -6,6 +6,7 @@ import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { resolveTransitCircuits, type LiveTransitVehicle } from "../layout/station-departures.ts";
 import { berlinHauptbahnhofBoards } from "./berlin-hbf-boards.ts";
 import { berlinHbfLiveScreenInstances } from "./berlin-hbf-live-boards.ts";
+import { cityDepartureBoards, stationDepartureBoardInstances } from "./station-departure-board.ts";
 
 const map = cityMap("berlin");
 const project = berlinSociety();
@@ -72,5 +73,21 @@ describe("Berlin Hauptbahnhof live boards and analog clocks", () => {
     for (let i = 2; i < v.length; i += 6) if (v[i]! > 0) front.add(Math.round(v[i]! * CITY_UNIT * 1000));
     const layers = [...front].sort((a, b) => a - b).slice(-6);
     assert.ok(layers.at(-1)! - layers[0]! >= 45, `hands stand clear of the dial (mm): ${layers.join(" ")}`);
+  });
+
+  it("draws a frame's boards and clocks again without building one of them anew", () => {
+    const vehicles = mockVehicles("friedrichstrasse", "hauptbahnhof", 0.5);
+    const ctx = {
+      cityId: "berlin", map, services, vehicles, scenery: [], renderTick: 7, tickSeconds: 5, simSecondsOfDay: 12 * 3600 + 35,
+    };
+    // Both Berlin stations share one cache for their departure boards.
+    const frame = () => [
+      ...stationDepartureBoardInstances(cityDepartureBoards("berlin", map), services, vehicles, 7, 5),
+      ...berlinHbfLiveScreenInstances(ctx, null, "detailed"),
+      ...berlinHbfLiveScreenInstances(ctx, 0, "detailed"),
+    ];
+    const first = frame(), second = frame();
+    assert.ok(first.filter((item) => item.id.startsWith("departure-board/")).length >= 8, "both stations have boards");
+    assert.deepEqual(second.filter((item, i) => item.mesh !== first[i]!.mesh).map((item) => item.id), []);
   });
 });
