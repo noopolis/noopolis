@@ -361,19 +361,25 @@ export function createStationDepartureBoards(cityId: string | undefined, project
   let vehicles: LiveTransitVehicle[] = [];
   let cachedStep = -1;
   let cachedServices: Readonly<Record<string, ServiceCircuit>> | undefined;
+  const circuits = (tickSeconds: number): Readonly<Record<string, ServiceCircuit>> | undefined => {
+    const step = Math.max(1, tickSeconds);
+    if (step !== cachedStep) {
+      cachedStep = step;
+      cachedServices = resolveTransitCircuits(project, step);
+    }
+    return cachedServices;
+  };
   return {
     update(live: Iterable<LiveTransitVehicle>): void {
       vehicles = Array.from(live);
     },
+    circuits,
+    vehicles: (): readonly LiveTransitVehicle[] => vehicles,
     instances(map: CityMap | undefined, renderTick: number, tickSeconds: number): TrafficInstance[] {
       if (!map) return [];
       const step = Math.max(1, tickSeconds);
-      if (step !== cachedStep) {
-        cachedStep = step;
-        cachedServices = resolveTransitCircuits(project, step);
-      }
       mounts ??= cityDepartureBoards(cityId, map);
-      return stationDepartureBoardInstances(mounts, cachedServices, vehicles, renderTick, step);
+      return stationDepartureBoardInstances(mounts, circuits(step), vehicles, renderTick, step);
     },
   };
 }

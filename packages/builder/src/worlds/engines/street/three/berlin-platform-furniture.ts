@@ -24,6 +24,10 @@ const U_TEAL = rgb("#1c8d7a"), BUS_PURPLE = rgb("#9b2d86"), TRAM_ORANGE = rgb("#
 export const TWIN_POST_SIGN_US = [-34.5, 28.5, 47.5] as const;
 /** Station-axis u positions of the overhead Ausgang directional signs right outside stairwell lips. */
 export const EXIT_SIGN_US = [-43.8, -15.8, 24.4] as const;
+/** Platform (u, v) positions of the curved slatted DB benches (shared with waiting bench sitters). */
+export const PLATFORM_BENCH_SPOTS: readonly (readonly [number, number])[] = [
+  [-40.5, 6.75], [-29.8, 6.75], [-21.5, 9.15], [26.8, 6.75], [36.5, 6.75],
+];
 export const SPINE_V = 6.75;
 
 function platPoint(u: number, v: number, platY: number, hMetres = 0): Point3 {
@@ -170,7 +174,7 @@ export function drawFriedrichstrasseFurniture(sink: BackdropSink, cover: MapCove
   for (const u of TWIN_POST_SIGN_US) {
     if (isClearDeck(cover, u, SPINE_V)) twinPostSign(sink, u, SPINE_V, platY);
   }
-  for (const [u, v] of [[-40.5, SPINE_V], [-29.8, SPINE_V], [-21.5, 9.15], [26.8, SPINE_V], [36.5, SPINE_V]] as const) {
+  for (const [u, v] of PLATFORM_BENCH_SPOTS) {
     if (isClearDeck(cover, u, v, 0.85)) platformBench(sink, u, v, platY);
   }
   for (const [u, v] of [[-37.0, SPINE_V], [-28.0, SPINE_V], [-18.2, 9.15], [25.2, SPINE_V], [39.5, SPINE_V]] as const) {
