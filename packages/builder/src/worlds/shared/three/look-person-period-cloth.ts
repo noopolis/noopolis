@@ -100,7 +100,7 @@ function draw(sink: MeshSink, weights: Weights, art: AuthoredPerson, s: PeriodSt
   // Someone who sits folds at the hips, so it shows at the waist above.
   if (s.belt) { const low = sitting ? .55 : .484; ring(cloth, low, low + .028, s.belt, .009); }
   if (s.loinBelt) ring(cloth, .47, .515, s.loinBelt, .009);
-  if (s.clavus) for (const side of [-1, 1]) band(cloth, down, (t) => ahead(.755 - (.755 - hem) * t, side * .038 - .009), (t) => ahead(.755 - (.755 - hem) * t, side * .038 + .009), s.clavus, .007);
+  if (s.clavus) for (const side of [-1, 1]) band(cloth, down, (t) => ahead(.755 - (.755 - hem) * t, side * .038 - .009), (t) => ahead(.755 - (.755 - hem) * t, side * .038 + .009), s.clavus, .0105);
   if (s.apron) {
     const y = (t: number): number => .66 - .4 * t, half = .066;
     // Across the front in strips, so it lies round the body.

@@ -131,8 +131,9 @@ export const FADE_M = 0.3;
 export const wayOf = (legs: readonly Leg[], joins = 0): Way => ({ legs, length: legs.reduce((n, l) => n + (l.far.at(-1) ?? 0), 0), fade: FADE_M / M, joins });
 export const wayMinutes = (way: Way, paceM = WALK_PACE_M): number => (way.length * M) / paceM;
 
-/** Where someone is `d` world units along a way, or undefined where nobody sees them. `back` walks it the other way. */
-export function alongWay(way: Way, d: number, back = false): Omit<MovingPerson, "id"> | undefined {
+/** Where someone is `d` world units along a way, or undefined where nobody sees them. `back` walks it the other way.
+ * Nothing more is worked out for a point that `sees` turns down. */
+export function alongWay(way: Way, d: number, back = false, sees?: (x: number, y: number, z: number) => boolean): Omit<MovingPerson, "id"> | undefined {
   if (d < 0 || d > way.length) return undefined;
   const target = back ? way.length - d : d;
   let start = 0;
@@ -142,10 +143,12 @@ export function alongWay(way: Way, d: number, back = false): Omit<MovingPerson, 
     if (l.hidden) return undefined;
     const local = target - start;
     const i = pieceAt(l, local), a = l.points[i - 1]!, b = l.points[i]!, span = l.far[i]! - l.far[i - 1]!, t = span > 0 ? (local - l.far[i - 1]!) / span : 0;
+    const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, z = a[2] + (b[2] - a[2]) * t;
+    if (sees && !sees(x, y, z)) return undefined;
     // Face where the way goes over the next half metre, so a stair's upright does not turn the body.
     const to = Math.min(len, local + 0.25), from = Math.max(0, local - 0.05), p = pieceAt(l, to), q = pieceAt(l, from);
     const turn = Math.atan2(coordAt(l, p, to, 2) - coordAt(l, q, from, 2), coordAt(l, p, to, 0) - coordAt(l, q, from, 0)) + (back ? Math.PI : 0);
-    return { at: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], heading: turn, stride: d,
+    return { at: [x, y, z], heading: turn, stride: d,
       alpha: Math.min(1, target / way.fade), walled: l.walled };
   }
   return undefined;

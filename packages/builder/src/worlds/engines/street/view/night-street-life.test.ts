@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { cityMap } from "../layout/city-map-data.ts";
 import { inFootprint } from "../../../shared/layout/index.ts";
-import { nightStreetLife } from "./night-street-life.ts";
+import { loadVenuePeople, nightStreetLife } from "./night-street-life.ts";
 import type { NightPose } from "../layout/red-window-figures.ts";
 import type { TrafficPose } from "../../../shared/three/index.ts";
 
@@ -31,7 +31,7 @@ test("late visitors and bottles thin out by morning", () => {
   expect(sample(720)).toEqual({ people: [], props: [] });
 });
 
-test("the people of every Pompeian bath stand in the building the society opens it as, and the arena crowd leaves with its seats", () => {
+test("the people of every Pompeian bath stand in the building the society opens it as, and the arena crowd leaves with its seats", async () => {
   const map = cityMap("pompeii"), at = (name: string): { id: string; x: number; z: number } => {
     const b = map.buildings.find((q) => q.name === name && !q.hidden && q.partOf === undefined)!, [x0, x1, z0, z1] = b.box;
     // A spot inside the walls: the building's own middle may lie in a court or outside it.
@@ -42,6 +42,9 @@ test("the people of every Pompeian bath stand in the building the society opens 
     throw new Error("no floor in " + name);
   };
   const places = new Map(["Stabian Baths", "Forum Baths", "Amphitheatre of Pompeii"].map((name) => [name, at(name)]));
+  // Their code comes with the city: the first call asks for it, and nobody is there before it is in.
+  nightStreetLife(map, 930, () => { throw new Error("the people came with the page"); }, [], places);
+  await loadVenuePeople();
   const inside = new Set<unknown>(), gone = new Set<unknown>();
   nightStreetLife(map, 930, (p) => { if (p["indoors"] !== undefined) inside.add((p["inside"] as { id: string }).id); if (p["venue"] === "pompeii-amphitheatre") gone.add(p["goneWhenOpen"]); }, [], places);
   expect([...inside].sort()).toEqual(["Forum Baths", "Stabian Baths"]);

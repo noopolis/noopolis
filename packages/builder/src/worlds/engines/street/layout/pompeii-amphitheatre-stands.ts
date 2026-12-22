@@ -50,7 +50,7 @@ interface Moment { readonly moment: number; readonly steady: readonly number[]; 
 /** Moments in a minute. Nobody's part in a moment is worked out twice; each block's moments change at a time of their own. */
 const MOMENTS = 8;
 /** What an eye asks for: the parts it sees, and the blocks it takes whole: those who keep their place, once a moment. */
-export interface StandsView { sees(part: StandsPart): boolean; whole?(block: SeatBlock, moment: number, people: (emit: EmitSpectator) => void): boolean }
+export interface StandsView { sees(part: StandsPart): boolean; seesPoint?(x: number, y: number, z: number): boolean; whole?(block: SeatBlock, moment: number, people: (emit: EmitSpectator) => void): boolean }
 type EmitSpectator = (person: Spectator, seat: AmphitheatreSeat) => void;
 function blocksOf(seats: readonly AmphitheatreSeat[]): SeatBlock[] {
   const groups = new Map<string, number[]>();
@@ -215,14 +215,14 @@ export function spectatorsAt(map: CityMap, b: MapBuilding, minute: number, emit:
       const at = table.street[i]!, { way: street, lead } = streets[at]!, going = left < since, d = (going ? left : since) * toUnits + lead;
       if (d < 0) return;
       if (d <= street.length) {
-        const spot = seen[at] ? alongWay(street, d) : undefined;
+        const spot = seen[at] ? alongWay(street, d, false, view.seesPoint) : undefined;
         if (spot) emit({ index: i, ...spot, ...(going && { heading: spot.heading + Math.PI, stride: -d }) }, seat);
         return;
       }
       if (!bowl) return;
       const way = wayFor(map, b, seat);
       if (d < way.length) {
-        const spot = alongWay(way, going ? way.length - d : d, going);
+        const spot = alongWay(way, going ? way.length - d : d, going, view.seesPoint);
         if (spot) emit({ index: i, ...spot, ...(going && { stride: -d }) }, seat);
         return;
       }

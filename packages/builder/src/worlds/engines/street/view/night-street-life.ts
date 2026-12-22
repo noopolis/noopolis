@@ -5,12 +5,9 @@ import type { CityMap } from "../layout/city-map-data.ts";
 import { WALK_Y } from "../layout/city-map-levels.ts";
 import { mapBuildingId } from "../layout/city-map-visit.ts";
 import { windowRooms } from "../layout/city-map-window-rooms.ts";
-import { venueLifePoses } from "../layout/pompeii-theatre-life.ts";
 import { AMPHITHEATRE, venueBuilding } from "../layout/pompeii-venue-schedule.ts";
 import type { NightPose } from "../layout/red-window-figures.ts";
-import { marketItems, wallFootItems } from "../three/pompeii-amphitheatre-market.ts";
-import { offeringItems } from "../three/pompeii-temple-offerings.ts";
-import { drawnStands, type DrawnStands } from "../three/pompeii-stands.ts";
+import type { DrawnStands } from "../three/pompeii-stands.ts";
 import { shellHides } from "./venue-shell-cull.ts";
 
 interface Spot { x: number; z: number; heading: number }
@@ -49,18 +46,26 @@ function opensAs(map: CityMap, index: number, places: OpenedAs): string {
   return id;
 }
 
+let loading: Promise<void> | undefined, venues: typeof import("./pompeii-venue-people.ts") | undefined;
+/** Fetches the code of Pompeii's people, once. */
+export const loadVenuePeople = (): Promise<void> => (loading ??= import("./pompeii-venue-people.ts").then((code) => { venues = code; }));
+/** That code once it is in; the first call starts fetching it. */
+const venuePeople = (): typeof venues => { if (!venues) void loadVenuePeople(); return venues; };
+
 const noStands: DrawnStands = { poses: [], items: [] };
 /** The thousands of spectators of a Pompeian show, drawn for this camera; none while their building stands open. */
 export function venueStands(map: CityMap | undefined, minute: number | undefined, camera: SceneCamera, open: { id?: string | null | undefined; amount?: number | undefined } | undefined, places: OpenedAs): DrawnStands {
   if (map?.city !== "pompeii" || minute === undefined || minute < 0) return noStands;
+  const people = venuePeople();
+  if (!people) return noStands;
   const b = (open?.amount ?? 0) > 0.5 ? venueBuilding(map, AMPHITHEATRE) : undefined, eye = camera.perspective?.eye;
   if (b && opensAs(map, b.index, places) === open?.id) return noStands;
-  const { poses, items } = drawnStands(map, minute % 1440, camera, (shell) => (x, y, z) => !!eye && shellHides(shell, eye, x, y, z)), things = [...marketItems(map, minute % 1440, camera), ...offeringItems(map, minute % 1440, camera), ...wallFootItems(map, camera)];
+  const { poses, items } = people.drawnStands(map, minute % 1440, camera, (shell) => (x, y, z) => !!eye && shellHides(shell, eye, x, y, z)), things = [...people.marketItems(map, minute % 1440, camera), ...people.offeringItems(map, minute % 1440, camera), ...people.wallFootItems(map, camera)];
   return { poses, items: things.length ? [...items, ...things] : items };
 }
 
 export function nightStreetLife(map: CityMap | undefined, minute: number, emit: (pose: NightPose) => void, props: TrafficPose[], places: OpenedAs = []) {
-  if (map?.city === "pompeii") venueLifePoses(map, minute, (pose) => {
+  if (map?.city === "pompeii") venuePeople()?.venueLifePoses(map, minute, (pose) => {
     const roof = pose["indoors"], shut = pose["closedOnly"];
     emit(typeof roof === "number" ? { ...pose, inside: { id: opensAs(map, roof, places), floor: 0 } }
       : typeof shut === "number" ? { ...pose, goneWhenOpen: opensAs(map, shut, places) } : pose);

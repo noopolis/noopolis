@@ -86,7 +86,7 @@ export function drawnStands(map: CityMap, minute: number, camera: SceneCamera, h
     if (px >= JOINED_PX) { close.push({ person, seat, px }); return; }
     const look = looks.get(seat);
     if (look) show(person, figureOf(person, seat, look)); else distant.push([person, seat]);
-  }, undefined, { sees, whole });
+  }, undefined, { sees, seesPoint: (x, y, z) => seen(x, y, z) >= SEEN_PX, whole });
   let made = 0;
   const ready = (): boolean => made++ === 0 || performance.now() < until;
   close.sort((p, q) => q.px - p.px).forEach(({ person, seat, px }, i) => {
