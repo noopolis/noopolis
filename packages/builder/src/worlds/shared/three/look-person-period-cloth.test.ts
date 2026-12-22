@@ -39,12 +39,14 @@ function gap(p: V, a: V, b: V, c: V): number {
 test("stripes, belts, togas, cloaks and aprons lie on the cloth, seated and standing, near and far", () => {
   for (const outfit of romanPeriodOutfits) for (const pose of poses) for (const level of levels) {
     const under = dressed(outfit, pose)[level], OFF = off(level), worn = [under.at(hasPersonPeriodHead(outfit) ? -2 : -1)!];
-    const body = under.filter((mesh) => !worn.includes(mesh)).flatMap((mesh) => mesh.faces.map((face) => face.points as V[]));
+    const body = under.filter((mesh) => !worn.includes(mesh)).flatMap((mesh) => mesh.faces.map(({ points }) => ({
+      points: points as V[], low: [0, 1, 2].map((k) => Math.min(...points.map((q) => q[k]!)) - OFF), high: [0, 1, 2].map((k) => Math.max(...points.map((q) => q[k]!)) + OFF),
+    })));
     for (const mesh of worn) {
       const points = corners(mesh).filter((p) => p[1]! < .77 && p[1]! > .1), step = Math.max(1, Math.floor(points.length / 60));
       for (let i = 0; i < points.length; i += step) {
         const p = points[i]!;
-        const near = body.some(([a, b, c, d]) => p.every((n, k) => Math.min(a![k]!, b![k]!, c![k]!, d?.[k] ?? n) < n + OFF && Math.max(a![k]!, b![k]!, c![k]!, d?.[k] ?? n) > n - OFF)
+        const near = body.some(({ points: [a, b, c, d], low, high }) => p.every((n, k) => n > low[k]! && n < high[k]!)
           && (gap(p, a!, b!, c!) < OFF || (d && gap(p, a!, c!, d) < OFF)));
         assert.ok(near, `${outfit}, ${pose}, ${level}: a piece hangs over ${(OFF * METRES * 100).toFixed(1)} cm off the cloth at ${p.map((n) => n.toFixed(2)).join(" ")}`);
       }
@@ -119,6 +121,24 @@ test("the light falls on the outside of the lap and of what is worn over the tun
       if (Math.abs(across) > 1e-9) { all++; inward += +(across < 0); }
     }
     assert.ok(all > 20 && inward / all > .7, `${inward} of ${all} faces are wound as the body's`);
+  }
+});
+
+test("a tunic is closed between the knees of someone who sits", () => {
+  for (const level of ["near", "close"] as const) for (const id of ["walker.1", "walker.5"]) {
+    const lap = dressed("tunica-servus", "seated", id)[level].at(-3)!, front = Math.max(...corners(lap).map((p) => p[0]!));
+    // Straight in from the front, between the knees: the cloth stops the eye within a hand of the hem.
+    const seat = Math.min(...corners(lap).map((p) => p[1]!));
+    for (const y of [seat + .06, seat + .1]) {
+      let first = -Infinity;
+      for (const { points: [a, b, c] } of lap.faces as { points: V[] }[]) {
+        const det = (b![1]! - a![1]!) * (c![2]! - a![2]!) - (b![2]! - a![2]!) * (c![1]! - a![1]!);
+        if (Math.abs(det) < 1e-12) continue;
+        const u = ((y - a![1]!) * (c![2]! - a![2]!) - (.001 - a![2]!) * (c![1]! - a![1]!)) / det, v = ((b![1]! - a![1]!) * (.001 - a![2]!) - (b![2]! - a![2]!) * (y - a![1]!)) / det;
+        if (u >= 0 && v >= 0 && u + v <= 1) first = Math.max(first, a![0]! + u * (b![0]! - a![0]!) + v * (c![0]! - a![0]!));
+      }
+      assert.ok(front - first < .08, `${level}, ${id}: at ${y.toFixed(2)} the eye goes ${(front - first).toFixed(2)} under the tunic`);
+    }
   }
 });
 

@@ -70,6 +70,13 @@ export function lapSkirt(fine: boolean, paint: Material, hip: number, seat: numb
     const a = row * around + i, b = row * around + (i + 1) % around;
     indices.push(a, b, a + around, b, b + around, a + around);
   }
+  // Cloth gathers between the knees behind the hem, so nobody looks up a tunic from the row below.
+  const ends = rows.length * around, deep = 3 * around, middle = at.length;
+  const mean = (of: (i: number) => number): number => Array.from({ length: around }, (_, i) => of(i)).reduce((sum, v) => sum + v, 0) / around;
+  positions.push(0, HEM + .02, 0);
+  at.push([0, 1, 2].map((k) => mean((i) => mix(at[ends + i]![k]!, at[ends - deep + i]![k]!, .5))) as Triple);
+  bones.push([left, right + .5]);
+  for (let i = 0; i < around; i++) indices.push(ends + i, ends + (i + 1) % around, middle);
   return {
     source: { positions: new Float32Array(positions), indices: new Float32Array(indices) },
     draw(sink, weights) {
