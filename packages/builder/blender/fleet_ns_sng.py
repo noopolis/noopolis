@@ -2,7 +2,7 @@
 from math import cos, sin, tau
 
 from fleet_mesh import Model, black, glass, rim, rubber, steel
-from ns_sng_cab import BLUE, BROW, CAB_GLASS, GASKET, ROOF, SKIRT, WHITE, YELLOW, bogies, cab
+from ns_sng_cab import BLUE, BROW, CAB_GLASS, GASKET, LED, ROOF, SKIRT, WHITE, YELLOW, bogies, cab
 
 SEAL = "#14181c"
 WINDOW_BAND = "#1c222a"
@@ -173,7 +173,7 @@ def coach(spec, driving, near):
             dx = doorways[-1]
             body.box(SEAL, (dx, 3.04, z + hand * 0.014), (1.42, 0.26, 0.045), 0.012)
             body.side("#0a0e12", dx, 3.04, z + hand * 0.040, 1.36, 0.21)
-            body.displays.append(dict(at=[dx, 3.04, z + hand * 0.048], right=[hand, 0, 0], width=1.28))
+            body.displays.append(dict(at=[dx, 3.04, z + hand * 0.048], right=[hand, 0, 0], width=1.28, ink=LED))
 
     if near:
         # Rooftop streamlined HVAC pods & equipment fairings inside 4.00..4.20 m envelope (well under 4.6 m clearance).

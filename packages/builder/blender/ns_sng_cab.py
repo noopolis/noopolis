@@ -4,7 +4,8 @@ from math import cos, pi, sin, tau
 from br481_cab import rail_wheel
 from fleet_mesh import Model, black, rubber, steel
 
-YELLOW = "#e29808"
+YELLOW = "#d07a00"
+LED = [1.9, 0.78, -3.02]  # Self-lit orange letters
 BLUE = "#153a8a"
 WHITE = "#e6e9ec"
 BROW = "#1c2127"
@@ -62,11 +63,12 @@ def windscreen(body, start, nose_end, half_w, h):
                 for b, a in [outline(t, low, top, r)]]
 
     # Outer edge matches r_yel_top seamlessly at y ~ 1.84 m (z = +/-1.41 m) and tapers cleanly up into roof cantrail.
-    outer = profile(1.41, 1.80, 3.48, 0.10, -0.01, taper=0.09)
-    lip = profile(1.32, 1.85, 3.44, 0.11, 0.032, taper=0.10)
-    bead = profile(1.06, 1.95, 3.36, 0.09, 0.042, taper=0.12)
-    gasket = profile(1.01, 1.99, 3.32, 0.08, 0.050, taper=0.12)
-    pane = profile(0.97, 2.03, 3.28, 0.07, 0.022, taper=0.12)
+    # Each ring starts flush with the nose below it, so no edge hangs over the apron.
+    outer = profile(1.41, 1.80, 3.48, 0.10, -0.034, taper=0.09)
+    lip = profile(1.32, 1.85, 3.44, 0.11, -0.030, taper=0.10)
+    bead = profile(1.06, 1.95, 3.36, 0.09, 0.0, taper=0.12)
+    gasket = profile(1.01, 1.99, 3.32, 0.08, 0.008, taper=0.12)
+    pane = profile(0.97, 2.03, 3.28, 0.07, -0.020, taper=0.12)
 
     def loop(rows):
         return [v[0] for v in rows] + [v[1] for v in reversed(rows)]
@@ -88,11 +90,15 @@ def windscreen(body, start, nose_end, half_w, h):
         body.face(CAB_GLASS, [left[0], right[0], right[1], left[1]])
 
     # Seamless curved dark forehead brow wrapping from upper windscreen bezel directly into roof shoulders (zero corner ears).
-    brow_mid = [wpt(t, 3.68, half_w - 0.10, -0.02, taper=0.0) for t in BOW_TS]
+    brow_mid = [wpt(t, 3.68, half_w - 0.16, -0.05, taper=0.0) for t in BOW_TS]
     brow_top = [wpt(t, h - 0.04, half_w - 0.24, -0.14, taper=0.0) for t in BOW_TS]
     brow_back = [(start, h, t * (half_w - 0.24)) for t in BOW_TS]
     top_outer = [v[1] for v in outer]
-    body.skin(BROW, [top_outer, brow_mid, brow_top], False)
+    # The yellow A-pillars run up past the dark brow into the roof.
+    for low, high in ((top_outer, brow_mid), (brow_mid, brow_top)):
+        for i in range(1, n):
+            paint = YELLOW if max(abs(BOW_TS[i - 1]), abs(BOW_TS[i])) > 0.9 else BROW
+            body.face(paint, [low[i - 1], low[i], high[i], high[i - 1]])
     body.skin(ROOF, [brow_top, brow_back], False)
 
     # Watertight side shoulder bridge from brow/windscreen outer edge back to cab wall `start` (eliminates cheek gaps & roof ears).
@@ -109,15 +115,17 @@ def windscreen(body, start, nose_end, half_w, h):
         p_w1 = (p_top[0] - 0.16, p_top[1], side * (half_w - 0.06))
         if side > 0:
             body.face(WHITE, [p_w0, p_bot, p_top, p_w1])
-            body.face(BROW, [(start, 3.44, side * (half_w - 0.02)), p_w1, p_top, p_mid, (start, 3.68, side * (half_w - 0.10))])
+            body.face(BROW, [(start, 3.44, side * (half_w - 0.02)), p_w1, (start, 3.68, side * (half_w - 0.10))])
+            body.face(YELLOW, [p_w1, p_top, p_mid, (start, 3.68, side * (half_w - 0.10))])
             body.face(ROOF, [(start, 3.68, side * (half_w - 0.10)), p_mid, p_rtop, p_rback])
         else:
             body.face(WHITE, [p_bot, p_w0, p_w1, p_top])
-            body.face(BROW, [p_w1, (start, 3.44, side * (half_w - 0.02)), (start, 3.68, side * (half_w - 0.10)), p_mid, p_top])
+            body.face(BROW, [p_w1, (start, 3.44, side * (half_w - 0.02)), (start, 3.68, side * (half_w - 0.10))])
+            body.face(YELLOW, [p_top, p_w1, (start, 3.68, side * (half_w - 0.10)), p_mid])
             body.face(ROOF, [p_mid, (start, 3.68, side * (half_w - 0.10)), p_rback, p_rtop])
 
     # Central upper LED third marker lamp recessed in the dark forehead brow.
-    top_lamp = wpt(0.0, 3.62, 1.0, 0.015, taper=0.0)
+    top_lamp = wpt(0.0, 3.62, 1.0, -0.026, taper=0.0)
     body.tube(GASKET, (top_lamp[0] - 0.02, top_lamp[1], 0.0), (top_lamp[0] + 0.018, top_lamp[1], 0.0), 0.056, 10)
     body.tube("railhead", (top_lamp[0] + 0.018, top_lamp[1], 0.0), (top_lamp[0] + 0.028, top_lamp[1], 0.0), 0.038, 10)
 
@@ -126,10 +134,10 @@ def windscreen(body, start, nose_end, half_w, h):
         w_eff = 0.97 * (1.0 - 0.12 * max(0.0, (y - 1.88) / 1.80))
         t = min(1.0, abs(z) / max(0.1, w_eff))
         bow = (0.34 - 0.08 * max(0.0, (y - 1.88) / 1.80)) * (1.0 - cos(t * pi * 0.5))
-        return (nose_tip - rake * (y - 1.88) - bow + off, y, z)
+        return (nose_tip - rake * (y - 1.88) - bow + off - 0.042, y, z)
 
     body.face(GASKET, [scr(y, z, 0.038) for y, z in [(3.00, -0.78), (3.00, 0.78), (3.25, 0.78), (3.25, -0.78)]])
-    body.displays.append(dict(at=scr(3.12, 0.0, 0.052), right=[0, 0, -1], width=1.40, rake=rake))
+    body.displays.append(dict(at=scr(3.12, 0.0, 0.052), right=[0, 0, -1], width=1.0, rake=rake, ink=LED))
 
     # Single-arm windscreen wiper & pivot boss parked neatly on the right side of the windscreen.
     body.tube(black, scr(2.02, 0.02, 0.015), scr(2.02, 0.02, 0.082), 0.042, 8)
