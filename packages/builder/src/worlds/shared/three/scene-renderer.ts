@@ -345,8 +345,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     surfaceAt: (view, x, y) => sceneSurfacePoint(renderer, camera, list.slice(0, surfaceCount), view, x, y),
     prepare(width, height, ratio) { surface.resize(width, height, ratio); },
     warm(hints) {
-      programs.clear(); pendingUse.length = 0;
-      shadowPrepared = false;
+      programs.clear(); pendingUse.length = 0; shadowPrepared = false;
       if (hints?.ancient !== undefined) materials.setSceneMode(hints.ancient);
       const terrain = hints?.terrain, sunken = hints?.sunken ?? true, portrait = hints?.portrait ?? true;
       const warmed: Material[] = [
