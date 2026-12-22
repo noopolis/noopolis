@@ -15,6 +15,7 @@ import { projectOnSegment } from "../layout/city-map-plane.ts";
 import type { StreetAssetKind, StreetHouseboat, StreetPlacement } from "../layout/city-map-street.ts";
 import { onBridgeDeck } from "../layout/city-bridge-decks.ts";
 import { carHitsBridge, carHitsBuilding, carHitsWater, carOverlapsCar, postBlocksCar } from "../layout/street-car-geometry.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import { rgb, type BackdropSink } from "./city-backdrop-sink.ts";
 import { block } from "./city-detail-parts.ts";
 
@@ -67,6 +68,13 @@ export function postHitsAmsterdamCar(sink: BackdropSink, map: CityMap, x: number
     }
   }
   return false;
+}
+
+/** True where the street data leaves out a rack, bench or bin of the map, because a moving vehicle drives through it. */
+export function streetItemCleared(map: CityMap, [x, z]: Point2): boolean {
+  const [l, , n] = map.bounds;
+  const tile = streetTile(map.city, Math.floor((x - l) / DETAIL_TILE), Math.floor((z - n) / DETAIL_TILE));
+  return !!tile?.cleared.some((at) => Math.abs(at[0] - x) < 0.01 && Math.abs(at[1] - z) < 0.01);
 }
 
 function carSpotClear(

@@ -111,7 +111,7 @@ describe("every bicycle, parked car and moored boat of Amsterdam", () => {
         if (prop.near === post) posts.push([prop.at[0], prop.at[2]]);
         if (!bikeMeshes.has(prop.near)) continue;
         const reach = [-0.85, 0, 0.85].map((l) => inLane(prop.at[0] + Math.cos(prop.yaw) * l / CITY_UNIT, prop.at[2] + Math.sin(prop.yaw) * l / CITY_UNIT));
-        if (Math.max(...reach) > 1.2) fault("bike in the lane of a bridge");
+        if (Math.max(...reach) > 0.3) fault("bike in the lane of a bridge");
         bikes.push([prop, body]);
         const wheels = (prop.near === cargo ? [-0.8, 0.89] : [-0.56, 0.56]).map((l) => air(prop.at, Math.cos(prop.yaw), Math.sin(prop.yaw), l, 0));
         if (wheels.some((gap) => gap > 0.5)) fault("bike over water");

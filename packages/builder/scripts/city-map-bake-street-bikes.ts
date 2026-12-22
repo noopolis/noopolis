@@ -18,7 +18,7 @@ import { hash2d, rand01 } from "./city-map-bake-street-fetch.ts";
 
 const BIKE_KINDS: readonly StreetAssetKind[] = ["bike-omafiets", "bike-omafiets-green", "bike-omafiets-red", "bike-vintage", "bike-vintage-blue", "bike-road", "bike-road-cream"];
 // How far from a railing a bicycle may reach into the deck, and the air between two bodies, in metres.
-const RAIL_REACH_M = 1.8, LANE_REACH_M = 1.1, AIR_M = 0.02;
+const RAIL_REACH_M = 1.8, LANE_REACH_M = 0.25, AIR_M = 0.02;
 // Where the two wheels stand, with the room rounding to a centimetre takes.
 const wheelsAt = (...along: number[]) => along.flatMap((l) => [[l, -0.02], [l, 0.02]] as const);
 const WHEELS_M = wheelsAt(-0.59, -0.53, 0.53, 0.59), CARGO_WHEELS_M = wheelsAt(-0.83, -0.77, 0.86, 0.92), LEVEL = 0.01 / CITY_UNIT;
@@ -30,6 +30,8 @@ export interface BikeStreet {
   readonly ways: WaySurfaceQuery;
   /** Everything already standing: cars, posts, benches, hoops, railings and tree trunks. Bicycles join it. */
   readonly bodies: BodyGrid;
+  /** The ground the bodies of moving vehicles sweep. */
+  readonly moving: BodyGrid;
   readonly railings: readonly TileProp[];
   readonly hoops: readonly TileProp[];
   /** Whether a bicycle's middle may stand here (trees, cars, tracks, stops, roads, walls). */
@@ -81,7 +83,7 @@ export function placeBikes(street: BikeStreet): { rails: number; racks: number; 
     const y = street.height(x, z), wheels = (kind === "bike-cargo" ? CARGO_WHEELS_M : WHEELS_M).map(([l, w]) => street.height(x + at(c * l - s * w), z + at(s * l + c * w)));
     if (y === undefined || wheels.some((h) => h === undefined || Math.abs(h - y) > LEVEL)) return false;
     const body = placedBody(drawnProp(map, street.kept(kind, x, z, yaw, y), "bikes"));
-    if (bodies.meets(body, AIR_M)) return false;
+    if (bodies.meets(body, AIR_M) || street.moving.meets(body, AIR_M)) return false;
     bodies.add(body);
     street.put(kind, x, z, yaw, y);
     return true;

@@ -65,6 +65,8 @@ export interface CityStreetTileFile {
   readonly k?: readonly (readonly number[])[];
   /** Street furniture: [kindIdx, xCm, zCm, yawMrad, groundMm] */
   readonly f?: readonly (readonly number[])[];
+  /** Racks, benches and bins of the map that stand in the way of a moving vehicle, so they are not drawn: [xCm, zCm] */
+  readonly x?: readonly (readonly number[])[];
 }
 
 export interface StreetHouseboat {
@@ -90,6 +92,8 @@ export interface CityStreetTile {
   readonly cars: readonly StreetPlacement[];
   readonly bikes: readonly StreetPlacement[];
   readonly furniture: readonly StreetPlacement[];
+  /** Where the map's own racks, benches and bins are left out. */
+  readonly cleared: readonly Point2[];
 }
 
 export interface CityStreetIndex {
@@ -177,9 +181,10 @@ export function decodeStreetTile(
     cars: decodeList(file.c),
     bikes: decodeList(file.k),
     furniture: decodeList(file.f),
+    cleared: (file.x ?? []).map(([xCm = 0, zCm = 0]) => [x0 + xCm * cmToUnit, z0 + zCm * cmToUnit]),
   };
 }
 
 export const EMPTY_STREET_TILE: CityStreetTile = {
-  houseboats: [], boats: [], cars: [], bikes: [], furniture: [],
+  houseboats: [], boats: [], cars: [], bikes: [], furniture: [], cleared: [],
 };

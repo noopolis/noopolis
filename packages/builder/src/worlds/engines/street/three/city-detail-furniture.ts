@@ -28,7 +28,7 @@ import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { boulevardLamp } from "./city-porteno-pavement.ts";
 import { classicalStreetProp } from "./ancient-props.ts";
 import { railSpan, streetProp } from "./street-kit.ts";
-import { emitAmsterdamStreetProp, postHitsAmsterdamCar } from "./city-street-props.ts";
+import { emitAmsterdamStreetProp, postHitsAmsterdamCar, streetItemCleared } from "./city-street-props.ts";
 import { streetDataEnabled } from "../layout/city-street-tiles.ts";
 import { caminitoLamp } from "./city-caminito.ts";
 import type { DetailIndex, Line, NearestSegment, TileItems } from "./city-detail-index.ts";
@@ -151,6 +151,7 @@ function furniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, i
       drawSignals(sink, ground, index, item.at, seed, d);
       return;
     default: {
+      if (streetItemCleared(index.map, item.at)) return;
       const road = nearestWay(index, item.at, 6, false), yaw = road?.yaw ?? (seed % 628) / 100;
       if (item.kind === "bench") {
         let at: Point2 = item.at;

@@ -24,9 +24,11 @@ import { BodyGrid, boxBody, placedBody } from "../src/worlds/engines/street/thre
 import { groundHeights } from "../src/worlds/engines/street/three/street-ground-heights.ts";
 import { GROUND_Y, WALK_Y } from "../src/worlds/engines/street/layout/city-map-levels.ts";
 import { amsterdamStreetMesh, resolveStreetCar, STREET_CAR_SPECS } from "../src/worlds/shared/three/index.ts";
+import { amsterdamSociety } from "../src/simulation/cities/index.ts";
+import { sweptByVehicles } from "./city-map-vehicle-paths.ts";
 import { createBerths } from "./city-map-bake-street-boats.ts";
 import { drawnProp, placeBikes } from "./city-map-bake-street-bikes.ts";
-import { fixedStreetProps, loadStreetModels, streetTiles } from "./city-map-bake-street-fixed.ts";
+import { fixedStreetProps, loadStreetModels, standingSeats, streetTiles } from "./city-map-bake-street-fixed.ts";
 import {
   createBuildingIndex, createCarBoxIndex, createObstacleIndex, extractRings, fetchAmsterdamStreetRaw, hash2d, orientedRect, projectRing, rand01, samplePolyline, SpatialGrid, type GeoFeature,
 } from "./city-map-bake-street-fetch.ts";
@@ -53,6 +55,7 @@ const map = decodeCityMap(cityId, { map: mapFile, settled: JSON.parse(await read
 const { project } = cityProjection(cityDef.map.origin);
 await loadStreetModels();
 const raw = await fetchAmsterdamStreetRaw(repoRoot), tiles = streetTiles(map), heightAt = groundHeights(tiles);
+const { all: moving } = sweptByVehicles(amsterdamSociety(), 0.02), { props: fixedProps, railings } = fixedStreetProps(map, tiles);
 
 const [xMin = 0, xMax = 0, zMin = 0, zMax = 0] = map.bounds;
 const inBounds = (x: number, z: number): boolean => x >= xMin && x <= xMax && z >= zMin && z <= zMax;
@@ -90,13 +93,13 @@ function hitsObstacle(cx: number, cz: number, yaw: number, lenM: number, widM: n
 }
 
 // Per-tile output buckets keyed by "<col>_<row>".
-interface TileAcc { h: number[][]; b: number[][]; c: number[][]; k: number[][]; f: number[][] }
+interface TileAcc { h: number[][]; b: number[][]; c: number[][]; k: number[][]; f: number[][]; x: number[][] }
 const tileMap = new Map<string, TileAcc>();
 const accAt = (x: number, z: number): { acc: TileAcc; xCm: number; zCm: number } => {
   const [col, row] = tileOf(x, z);
   const key = `${col}_${row}`;
   let acc = tileMap.get(key);
-  if (!acc) tileMap.set(key, (acc = { h: [], b: [], c: [], k: [], f: [] }));
+  if (!acc) tileMap.set(key, (acc = { h: [], b: [], c: [], k: [], f: [], x: [] }));
   return { acc, xCm: toLocalCm(x, xMin + col * DETAIL_TILE), zCm: toLocalCm(z, zMin + row * DETAIL_TILE) };
 };
 
@@ -155,8 +158,17 @@ const SHIFTS_PRIMARY: readonly [number, number][] = [
   [0.45, 0], [-0.45, 0], [0.9, 0], [-0.9, 0],
 ];
 
+// The racks, benches and bins the map already draws: a car stands clear of them and of every moving vehicle, and one
+// that itself stands in the way of a vehicle is left out of the street.
+const { seats, inWay } = standingSeats(map, fixedProps, moving);
+for (const { at: [x, z] } of inWay) { const { acc, xCm, zCm } = accAt(x, z); acc.x.push([xCm, zCm]); }
+function carClear(px: number, pz: number, yaw: number, [l, w]: readonly [number, number]): boolean {
+  const body = boxBody([px, pz], Math.atan2(Math.cos(yaw), -Math.sin(yaw)), l, w, 0.5, 1.9);
+  return !seats.meets(body, 0.05) && !moving.meets(body);
+}
+
 function carFits(px: number, pz: number, yaw: number, env: readonly [number, number]): boolean {
-  return inBounds(px, pz)
+  return inBounds(px, pz) && carClear(px, pz, yaw, env)
     && !railGrid.near(px, pz, 2.75 / CITY_UNIT)
     && !stopGrid.near(px, pz, 4.0 / CITY_UNIT)
     && carOnUniformSurface(wayQuery, px, pz, yaw, env[0], env[1])
@@ -279,8 +291,9 @@ function addBgtPoint(feat: GeoFeature, kind: StreetAssetKind, minSepM: number): 
   if (feat.geometry?.type !== "Point") return;
   const [lon, lat] = feat.geometry.coordinates as [number, number], [x, z] = project(lat, lon);
   if (!inBounds(x, z) || onWater(map, x, z) || furnGrid.near(x, z, minSepM / CITY_UNIT) || pointHitsPlacedCar(x, z, 0.55)) return;
-  const { acc, xCm, zCm } = accAt(x, z);
-  acc.f.push([ki(kind), xCm, zCm, qYaw((hash2d(x, z, 701) % 628) / 100), groundMm(heightAt(x, z) ?? WALK_Y)]);
+  const { acc, xCm, zCm } = accAt(x, z), yaw = (hash2d(x, z, 701) % 628) / 100;
+  if (moving.meets(placedBody(drawnProp(map, { kind, at: [x, z], yaw }, "furniture")))) return;
+  acc.f.push([ki(kind), xCm, zCm, qYaw(yaw), groundMm(heightAt(x, z) ?? WALK_Y)]);
   furnGrid.add(x, z, 0.2); furnCount++;
 }
 for (const f of raw.palen) {
@@ -298,11 +311,11 @@ for (const f of raw.meubilair) {
 // 5. REAL BIKES ON CANAL BRIDGE RAILINGS, RACKS & QUAYS (0 on roads, tram tracks/platforms/doors, buildings or cars)
 // Everything the street already draws at the near level (lamps, bollards, benches, racks, railings), the cars, the tree
 // trunks and the furniture above, each with its real body: every bicycle stands clear of all of them.
-const { props: fixedProps, railings } = fixedStreetProps(map, tiles), bodies = new BodyGrid(), hoopMesh = amsterdamStreetMesh("street-bike-rack", "near");
+const bodies = new BodyGrid(), hoopMesh = amsterdamStreetMesh("street-bike-rack", "near");
 for (const prop of [...fixedProps, ...railings]) bodies.add(placedBody(prop));
 for (const [x, z] of map.trees) bodies.add(boxBody([x, z], 0, 0.7, 0.7, 0, 3));
 for (const [x, z, yaw, l, w] of placedCars.all()) bodies.add(boxBody([x, z], Math.atan2(Math.cos(yaw), -Math.sin(yaw)), l, w, 0.6, 1.8));
-const hoops = fixedProps.filter((p) => p.near === hoopMesh);
+const hoops = fixedProps.filter((p) => p.near === hoopMesh && !inWay.some(({ at }) => Math.hypot(at[0] - p.at[0], at[1] - p.at[2]) < 0.75));
 for (const [key, { f }] of tileMap) {
   const [col = 0, row = 0] = key.split("_").map(Number);
   for (const item of decodeStreetTile({ f }, [xMin, zMin], DETAIL_TILE, col, row, CITY_UNIT).furniture) {
@@ -312,7 +325,7 @@ for (const [key, { f }] of tileMap) {
   }
 }
 const bikeCount = placeBikes({
-  map, ways: wayQuery, bodies, railings, hoops, height: heightAt,
+  map, ways: wayQuery, bodies, moving, railings, hoops, height: heightAt,
   nearBridge: (x, z) => bridgeGrid.near(x, z, 22 / CITY_UNIT),
   spotClear(bx, bz, onBridge) {
     if (!inBounds(bx, bz) || treeGrid.near(bx, bz, 0.78 / CITY_UNIT) || pointHitsPlacedCar(bx, bz, 0.45)) return false;
@@ -361,7 +374,7 @@ for (const key of tileKeys) {
   const a = tileMap.get(key)!;
   const payload: CityStreetTileFile = {
     ...(a.h.length && { h: a.h }), ...(a.b.length && { b: a.b }), ...(a.c.length && { c: a.c }),
-    ...(a.k.length && { k: a.k }), ...(a.f.length && { f: a.f }),
+    ...(a.k.length && { k: a.k }), ...(a.f.length && { f: a.f }), ...(a.x.length && { x: a.x }),
   };
   const body = JSON.stringify(payload);
   tilesBytes += body.length;
@@ -379,4 +392,4 @@ const indexBody = JSON.stringify({
   waySurfaces: encodeWaySurfaces(rawWaySurfaces),
 } satisfies CityStreetIndexFile);
 await writeFile(join(cityDir, "street.json"), indexBody);
-console.log(`Wrote street.json (${(indexBody.length / 1024).toFixed(1)} KB) + ${tileKeys.length} tiles (${(tilesBytes / 1024).toFixed(1)} KB): hb=${hbCount} boats=${boatCount} cars=${carCount} (moved=${carMoved} dropped=${carDropped}) bikes=${bikeCount.rails + bikeCount.racks + bikeCount.trees} (rails=${bikeCount.rails} racks=${bikeCount.racks} trees=${bikeCount.trees}) furn=${furnCount}`);
+console.log(`Wrote street.json (${(indexBody.length / 1024).toFixed(1)} KB) + ${tileKeys.length} tiles (${(tilesBytes / 1024).toFixed(1)} KB): hb=${hbCount} boats=${boatCount} cars=${carCount} (moved=${carMoved} dropped=${carDropped}) bikes=${bikeCount.rails + bikeCount.racks + bikeCount.trees} (rails=${bikeCount.rails} racks=${bikeCount.racks} trees=${bikeCount.trees}) furn=${furnCount} left out=${inWay.length}`);
