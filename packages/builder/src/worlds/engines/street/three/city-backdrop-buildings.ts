@@ -172,7 +172,15 @@ function guessedShell(building: MapBuilding, outline: MapBuilding, city: string,
     const metal = type === "conventillo", ornate = type === "petit-hotel" || type === "renta-francesa";
     const frontSeed = streetscape?.balconies ? (seed & 127) + (metal ? 256 : ornate ? 128 : 0) : seed;
     const spire = driven.kind === "spire" ? spireOf(outer, top, floor, size) : undefined;
+    if (spire && driven.rise !== undefined && driven.rise > 0.2 && driven.rise < top - floor - 0.3) {
+      spire.rise = driven.rise;
+      spire.eave = top - driven.rise;
+    }
     const gable = driven.kind === "gable" && building.rings.length === 1 ? gableOf(outer, top, floor, !!driven.steep) : undefined;
+    if (gable && driven.rise !== undefined && driven.rise > 0.2 && driven.rise < top - floor - 0.3) {
+      gable.rise = driven.rise;
+      gable.eave = top - driven.rise;
+    }
     if (metal && gable) {
       gable.rise = zincRise(top - floor);
       gable.eave = top - gable.rise;
@@ -257,7 +265,7 @@ export function* drawBuildingsInSteps(sink: BackdropSink, walled: WallSinks, own
     else if (s.building.use === "houseboat") drawHull(sink, s.building.rings[0]!, s.seed, city);
     yield* roof(sink, walled.facades, s, covered);
     if (classical) drawClassicalBuildingDetails(sink, s, city);
-    else if (exposed && altbau) drawAltbauFront(sink, city, s, exposed, s.platform?.eave ?? s.top);
+    else if (exposed && altbau) drawAltbauFront(sink, city, s, exposed, s.platform?.eave ?? s.gable?.eave ?? s.top);
     else if (exposed) (porteno ? drawPortenoBuildingDetails : drawZakkyoBuildingDetails)(sink, walled.facades, city, s, exposed, walled.red.get(s.building.index));
     walled.spans?.set(s.building.index, [flats, sink.floats / 6, facades, walled.facades.floats / 10]);
   }

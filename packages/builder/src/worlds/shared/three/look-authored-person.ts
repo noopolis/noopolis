@@ -5,7 +5,7 @@ import type { CityMesh } from "./city-mesh.ts";
 import { accent, hair, lookPart, lower, shin, shoes, skin, sleeve, tinted, trim, type Material, type MeshSink } from "./look-kit.ts";
 import { headOf, skullRing } from "./look-person-head.ts";
 import { drawPutBy, drawTrayOnly } from "./look-person-tray.ts";
-import { drawCane, drawScarf, drawUmbrella } from "./look-person-gear.ts";
+import { drawCane, drawScarf, drawSeatedBag, drawUmbrella } from "./look-person-gear.ts";
 import { seatContact, type Frame, type Person, type PersonPose, type Physique } from "./look-person-traits.ts";
 import { remapped } from "./look-rest.ts";
 import { surfaceLight } from "./robot-body-geometry.ts";
@@ -129,6 +129,12 @@ function pointWeights(faces: CityMesh["faces"], buffer: Float32Array): Weights {
   return weights;
 }
 
+function hemOf(positions: ArrayLike<number>): number {
+  let low = Infinity;
+  for (let i = 1; i < positions.length; i += 3) low = Math.min(low, positions[i]!);
+  return low;
+}
+
 export interface AuthoredPerson {
   parts: CityMesh[];
   carry: Carry;
@@ -191,10 +197,12 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
       if (!source) throw new Error("Missing person mesh: " + name);
       const { indices, positions, partOf, fields } = source;
       if (close && name === "head") coordinates = new WeakMap();
+      // On a seat the thighs would come through the cloth on the lap: they end just inside its hem.
+      const lap = sitting && skirt && name === "legs" ? hemOf(file.meshes.get(cut)!.positions) + .012 : Infinity;
       const points = Array.from(partOf, (_, index): Triple => {
         const first = Math.round(fields[index * 4 + 1]! * 255), second = Math.round(fields[index * 4 + 2]! * 255);
         const blend = fields[index * 4 + 3]!;
-        const raw: Triple = [positions[index * 3]!, positions[index * 3 + 1]!, positions[index * 3 + 2]!];
+        const raw: Triple = [positions[index * 3]!, Math.min(positions[index * 3 + 1]!, lap), positions[index * 3 + 2]!];
         const partName = source.parts[partOf[index]!]!;
         if (person.diner && name === "apron") {
           raw[1] = .47 + (raw[1] - .47) * .79;
@@ -284,6 +292,8 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
       });
       for (let index = 0; index < indices.length; index += 3) {
         const vertex = indices[index]!, own = source.parts[partOf[vertex]!]!;
+        if (sitting && name === "coat" && own === "coat") continue;
+        if (own === "lower" && [0, 1, 2].every((k) => positions[indices[index + k]! * 3 + 1]! > lap)) continue;
         const height = (positions[vertex * 3 + 1]! + positions[indices[index + 1]! * 3 + 1]! + positions[indices[index + 2]! * 3 + 1]!) / 3;
         const paint = repaint ? repaint(own, height) : own;
         if (lying && paint === "eye") continue;
@@ -309,7 +319,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   const shape = person.age === "adult" ? person.presents : person.age;
   const torso = figure ? (outfit.full ? "figure-full" : "figure") : shape;
   const parts = lying ? [part("quilt")] : [part(torso, top + untucked), figure ? part("arms-bare") : part(close && long ? "arms-long" : "arms", top),
-    heels ? part("legs-heels", "/" + outfit.shoes) : part("legs", skirt ? "/bare" : trousers ? "/trousers" : "/shorts")];
+    heels ? part("legs-heels", "/" + outfit.shoes) : part("legs", skirt ? "/bare" + (sitting ? "/" + cut : "") : trousers ? "/trousers" : "/shorts")];
   parts.push(part("head", "/" + person.age + "/" + person.presents + "/" + person.shape + (close ? "/" + person.nose : ""), true));
   if (!lying && person.hat !== "none") parts.push(part(person.hat, "/" + person.age, true));
   const carry: Carry = {};
@@ -353,10 +363,14 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
     carry.shoulder = bag === "shoulder";
     carry.left = bag === "tote" || bag === "briefcase";
   }
-  if (sitting && (putBy || bag !== "none")) {
-    const stored = putBy ?? { coat: false, bag };
-    parts.push(fixed("stored/" + stored.coat + stored.bag + ("hat" in stored ? stored.hat ?? "" : ""), 0, remapped((sink) => drawPutBy(sink, frame, stored, true),
+  if (sitting && putBy) {
+    parts.push(fixed("stored/" + putBy.coat + putBy.bag + (putBy.hat ?? ""), 0, remapped((sink) => drawPutBy(sink, frame, putBy, true),
       ([ahead = 0, height = 0, across = 0]) => [ahead, height + rest.seat - seatContact(frame), across])));
+  } else if (sitting && bag !== "none") {
+    // Seated with a bag kept on hand (e.g. on a train or bench): stand it flat on the floor beside the feet.
+    const floorY = rest.joints[bone.foot[0]!]![1] - .052;
+    parts.push(fixed("floor-bag/" + bag, 0, remapped((sink) => drawSeatedBag(sink, frame, bag, true),
+      ([ahead = 0, height = 0, across = 0]) => [ahead, height + floorY, across])));
   }
   if (sitting) return result;
   const wrist = rest.joints[bone.hand[1]!]!;

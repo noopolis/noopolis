@@ -7,6 +7,7 @@
 import { Vector2, type Material, type Matrix4, type WebGLRenderer } from "three";
 import { celShadingFor, cinematicLighting, type RenderLook } from "../../core/index.ts";
 import type { AxisView } from "./axis-camera.ts";
+import type { ExposureContext } from "./auto-exposure.ts";
 import { CelPostPass } from "./cel-post.ts";
 import { CinematicPostPass } from "./cinematic-post.ts";
 import { DetailedPostPass } from "./detailed-post.ts";
@@ -110,9 +111,9 @@ export class LookPipeline {
   }
 
   /** Resolves post-processing onto the canvas after the main 3D scene has rendered. */
-  finishScene(state: LookFrameState, view: AxisView, reach: number, nightGlow: number, projInv?: Matrix4): void {
+  finishScene(state: LookFrameState, view: AxisView, reach: number, nightGlow: number, projInv?: Matrix4, exposure?: Omit<ExposureContext, "view" | "nightGlow">): void {
     if (state.look === "detailed") {
-      this.detailed?.finish(view.w, view.h, view.scale, reach, nightGlow);
+      this.detailed?.finish(view.w, view.h, view.scale, reach, nightGlow, { view, nightGlow, ...exposure });
     } else if (state.look === "pixel" && state.snapped) {
       this.pixel?.finish(view, state.snapped, reach, nightGlow, state.cel);
     } else if (state.look === "current") {

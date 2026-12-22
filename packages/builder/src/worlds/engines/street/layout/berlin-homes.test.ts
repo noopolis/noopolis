@@ -4,8 +4,12 @@ import { homeFinish } from "./city-home-finishes.ts";
 import { homePlan, typologyOf } from "./city-map-homes.ts";
 import { cityById } from "./city-registry.ts";
 import { cityMap } from "./city-map-data.ts";
-import { RESIDENT_SCALE } from "./city-map-levels.ts";
-import { footprintGrid } from "../../../shared/layout/index.ts";
+import { PEOPLE_SCALE, RESIDENT_SCALE } from "./city-map-levels.ts";
+import { bodyScale, footprintGrid } from "../../../shared/layout/index.ts";
+import { validateSociety } from "@noopolis/model";
+import { berlinSociety } from "../../../../simulation/cities/index.ts";
+import { registryDocument } from "../../../../simulation/catalog/index.ts";
+import { cityMapLayout } from "./city-map-layout.ts";
 import { mapBuildingId, mapVisits } from "./city-map-visit.ts";
 
 const map = cityMap("berlin"), berlin = cityById("berlin"), visits = mapVisits(map, new Set());
@@ -40,4 +44,16 @@ test("Berlin housing typologies cover Altbau, Plattenbau and postwar infill with
   assert.ok(altbau);
   const opened = visits.open(mapBuildingId(altbau.index));
   assert.ok(opened && opened.building.finish, "opened Altbau carries its Berlin finish");
+});
+
+// Rooms that do not fit under their house's roof shrink, and the people and furniture inside with them.
+test("every Berlin household lives in a house that holds its rooms, at 80 percent of life size or more", () => {
+  for (const society of [berlinSociety(), ...["berlin-alexanderplatz", "scene-brewed-awakening"].map((id) => registryDocument("society/" + id))]) {
+    const homes = cityMapLayout(validateSociety(society)).placed.filter(({ site, footprint }) => site.place.kind === "house" && footprint);
+    assert.ok(homes.length >= 3);
+    for (const { site, footprint } of homes) {
+      const size = bodyScale(footprint!.frame.layout) / PEOPLE_SCALE;
+      assert.ok(size >= .8, `${site.place.id} in house ${site.building?.index} is drawn at ${Math.round(size * 100)} percent of life size`);
+    }
+  }
 });

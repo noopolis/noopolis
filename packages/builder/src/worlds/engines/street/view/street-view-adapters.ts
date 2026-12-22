@@ -85,14 +85,17 @@ export function captureEyeCamera(
   const [ax = 0, ay = 0, az = 0] = anchor;
   const [l, r, n, f] = bounds;
   const outside = ax < l || ax > r || az < n || az > f;
-  const altitude = ay - (terrainHeight ? terrainHeight(ax, az) : 0);
-  if (!outside && altitude <= 8) return eyeCamera(anchor, yaw, tilt, fov, w, h);
-  const dx = Math.max(Math.abs(ax - l), Math.abs(ax - r));
-  const dz = Math.max(Math.abs(az - n), Math.abs(az - f));
-  const dy = Math.max(Math.abs(ay), height);
-  const far = Math.max(240, Math.hypot(dx, dy, dz) + 40);
-  const near = altitude > 12 ? Math.min(2, Math.max(0.08, (altitude - 12) * 0.05)) : 0.08;
-  return eyeCamera(anchor, yaw, tilt, fov, w, h, far, near);
+  const groundY = terrainHeight ? terrainHeight(ax, az) : 0.30;
+  const altitude = ay - (terrainHeight ? groundY : 0);
+  const cam = !outside && altitude <= 8
+    ? eyeCamera(anchor, yaw, tilt, fov, w, h)
+    : eyeCamera(
+      anchor, yaw, tilt, fov, w, h,
+      Math.max(240, Math.hypot(Math.max(Math.abs(ax - l), Math.abs(ax - r)), Math.max(Math.abs(ay), height), Math.max(Math.abs(az - n), Math.abs(az - f))) + 40),
+      altitude > 12 ? Math.min(2, Math.max(0.08, (altitude - 12) * 0.05)) : 0.08,
+    );
+  if (cam.perspective) cam.perspective.groundY = groundY;
+  return cam;
 }
 
 // A camera framing the floor of an open building: its box above and below the floor's height.
