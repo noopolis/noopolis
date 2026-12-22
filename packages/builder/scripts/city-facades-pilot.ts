@@ -5,7 +5,8 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { PNG } from "pngjs";
 import { RECESS_FLAG } from "../src/worlds/engines/street/three/city-photo-recess.ts";
-import { analyzePlotSlice, medianOf } from "./city-facades-analyze.ts";
+import { medianOf } from "./city-facades-analyze.ts";
+import { stampGlass } from "./city-facades-glass.ts";
 import { neutralizePaleTrim, scrubSkyKeyPixels, validateRestoredTexture } from "./city-facades-quality.ts";
 import type { RectifiedFacade } from "./city-facades-rectify.ts";
 import type { UnifiedFrontTarget } from "./city-facades-unify.ts";
@@ -111,7 +112,7 @@ function detectCleanOpenings(
     }
     const isArched = cTot > 0 && mTot > 0 && (cDark / cTot) < 0.25 && (mDark / mTot) > 0.65;
     const isDoor = y0M < 1.10 && hM > 1.65 && (wM < 1.65 || isArched);
-    // Ground-level doors sit directly on quay height (WALK_Y - GROUND_Y = 0.072 m); raised doors (>= 0.35 m) get a stoop.
+    // Ground-level doors sit directly on quay height (WALK_Y - GROUND_Y = 0.072 m); raised doors (>= 0.35 m) stand over the steps in the photo.
     if (isDoor && y0M < 0.35) y0M = 0.072;
     // Keep ground-floor basement/railing clutter below y=1.35m flush unless it is a clear full-height doorway.
     // Also keep arched openings flush (Mode 3 arch glass handles them cleanly without rectangular alpha seams!)
@@ -174,6 +175,11 @@ export function loadRestoredPilotFacade(
   // Clean sky-key bleed & neutralize green/yellow cast on pale trim/stone before hard validation!
   scrubSkyKeyPixels(rgba, w, h);
   neutralizePaleTrim(rgba);
+  // The picture's own rim mixes in the sky key: the brick a few pixels in runs to the edge, so no blue line parts two houses.
+  for (let y = 0; y < h; y++) for (let x = 0; x < 4; x++) for (let c = 0; c < 3; c++) {
+    rgba[(y * w + x) * 4 + c] = rgba[(y * w + 4) * 4 + c]!;
+    rgba[(y * w + w - 1 - x) * 4 + c] = rgba[(y * w + w - 5) * 4 + c]!;
+  }
   const check = validateRestoredTexture(rgba);
   if (!check.ok) {
     console.warn(`  [REJECT] ${meta.id} failed texture guard: ${check.errors.join("; ")}`);
@@ -212,25 +218,8 @@ export function loadRestoredPilotFacade(
   const frontMembers = target.members.filter((m) => !m.isJog);
   const allowRecess = frontMembers.length === 1;
   const wins = detectCleanOpenings(rgba, gableCol, w, h, maxHM, target.widthM, wallRgb, allowRecess);
-  // Merge any bright/curtained windows missed by the dark-glass recess detector as flush Mode 3 windows for night glow.
-  const rgbF = new Float32Array(w * h * 3);
-  const skyMask = new Uint8Array(w * h);
-  for (let i = 0; i < w * h; i++) {
-    const o = i * 4, m = i * 3;
-    rgbF[m] = rgba[o]!; rgbF[m + 1] = rgba[o + 1]!; rgbF[m + 2] = rgba[o + 2]!;
-    if (rgba[o + 3]! < 128) skyMask[i] = 1;
-  }
-  const extra = analyzePlotSlice(rgbF, gableCol, skyMask, w, h, maxHM, h / maxHM, 0, w).windows;
-  for (const [ex0, ex1, ey0, ey1, ef] of extra) {
-    if ((ef & 1) !== 0 || ey1 < 1.45 || ex1 - ex0 > 2.2) continue;
-    const overlap = wins.some(([wx0, wx1, wy0, wy1]) => {
-      const ix = Math.max(0, Math.min(ex1, wx1) - Math.max(ex0, wx0));
-      const iy = Math.max(0, Math.min(ey1, wy1) - Math.max(ey0, wy0));
-      const minA = Math.min((ex1 - ex0) * (ey1 - ey0), (wx1 - wx0) * (wy1 - wy0));
-      return minA > 0 && (ix * iy) / minA > 0.25;
-    });
-    if (!overlap) wins.push([ex0, ex1, ey0, ey1, ef & ~RECESS_FLAG]);
-  }
+  // Only the glass itself lights up in the evening: never a wall, a frame, a shutter or a painted panel.
+  const lights = stampGlass({ rgba, w, h, pxPerM: h / maxHM }, wins);
 
   const gableTopM: number[] = [];
   for (let i = 0; i < 9; i++) {
@@ -277,6 +266,6 @@ export function loadRestoredPilotFacade(
   }
   return {
     cam: meta.cam,
-    fac: { width: outW, height: outH, maxHM, rgba: outRgba, wallRgb, trimRgb, gableTopM, windows: wins, hoists: [], ...(splitH ? { splitH } : {}) },
+    fac: { width: outW, height: outH, maxHM, rgba: outRgba, wallRgb, trimRgb, gableTopM, windows: lights, hoists: [], ...(splitH ? { splitH } : {}) },
   };
 }

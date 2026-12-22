@@ -54,7 +54,8 @@ import { TILE as DETAIL_TILE } from "./city-detail-index.ts";
 import { drawGroundInSteps } from "./city-ground.ts";
 import { AMSTERDAM_CANAL_GROUND, AMSTERDAM_GROUND, groundPalette, Layer } from "./city-ground-layers.ts";
 import { ancientPaintingLevels, ancientPaintingSpec } from "./city-paintings.ts";
-import { hasPhotoFacades, photoFacadeGeneration, photoFacadeLevels, photoFacadeSpec } from "./city-photo-facades.ts";
+import { hasPhotoFacades, photoFacadeGeneration, photoFacadeLevels, photoFacadeReady, photoFacadeSpec } from "./city-photo-facades.ts";
+import { photoFrontHouse } from "./city-photo-state.ts";
 import { drawRailViaducts } from "./city-rail-viaduct.ts";
 
 export { shellPaint, skippedBuilding } from "./city-backdrop-buildings.ts";
@@ -135,6 +136,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     ...(map.hasTerrain && { groundFloats: terrainGroundFloats }),
     ...(usesPhotoFacades && { generation: photoFacadeGeneration }),
     prepare() {
+      if (usesPhotoFacades && !photoFacadeReady(map.city)) return false;
       if (horizonWork) {
         const next = horizonWork.next();
         if (!next.done) return false;
@@ -273,7 +275,7 @@ function* blockTile(map: CityMap, index: BackdropIndex, key: number): WorkSteps<
 
 function* houseTile(map: CityMap, index: BackdropIndex, key: number, options: BuildingOptions): WorkSteps<TileData> {
   const sink = new BackdropSink(1 << 16, map.city), facades = new FacadeSink(1 << 16), spans = new Map<number, TileSpan>();
-  const owned = index.houses.get(key) ?? [];
+  const owned = (index.houses.get(key) ?? []).map((b) => photoFrontHouse(map.city, b));
   if (owned.length) {
     let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
     for (const { box } of owned) [x0, x1, z0, z1] = [Math.min(x0, box[0]), Math.max(x1, box[1]), Math.min(z0, box[2]), Math.max(z1, box[3])];

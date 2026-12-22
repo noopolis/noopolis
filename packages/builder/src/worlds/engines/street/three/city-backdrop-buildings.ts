@@ -1,3 +1,4 @@
+import { CITY_UNIT } from "@noopolis/model";
 import { hasHousePlot } from "../layout/pompeii-house-plan.ts";
 // Backdrop buildings: walls extruded from footprint edges, party walls cut down to what shows above neighbours,
 // flat roofs and gables. Walls use the facade shader; landmarks draw as their own models.
@@ -45,6 +46,7 @@ import { roofRange, type RoofModel } from "../layout/city-map-roof-model.ts";
 import { piece, plotOf, raisedSide, STOREY, type Face } from "./city-backdrop-wall-pieces.ts";
 import { drawHull } from "./city-houseboat-hull.ts";
 import { plainCovers, roofCovers, type RoofCovers } from "./city-roof-covers.ts";
+import { photoFacadeRestoredEdges } from "./city-photo-state.ts";
 import { FacadeStyle, type FacadeStyleId, type TileSpan } from "../../../shared/three/index.ts";
 
 // A pyramid roof (a spire or a turret): its apex over (x, z), its eave and rise.
@@ -244,6 +246,7 @@ export function* drawBuildingsInSteps(sink: BackdropSink, walled: WallSinks, own
   }
   const { drawn, party } = yield* dressedShellsInSteps(plain, around, outlineOf, map, options.keepPartyWalls);
   const signatureRed = cityPalette(map?.city).signatureRedWindows, rooms = signatureRed && map ? windowRoomsByBuilding(map) : undefined;
+  const restored = photoFacadeRestoredEdges(city);
   let work = 0;
   for (const s of drawn) {
     if (work >= STEP_BUILDINGS) { work = 0; yield; }
@@ -251,7 +254,8 @@ export function* drawBuildingsInSteps(sink: BackdropSink, walled: WallSinks, own
     const flats = sink.floats / 6, facades = walled.facades.floats / 10;
     const exposed = dressing === "zakkyo" || (porteno && !cityStreetscape(city)?.portenoPavement) || altbau ? [] as ExposedEdge[] : undefined;
     const mine = rooms?.get(s.building.index);
-    const covered = walls(walled, s, party, signatureRed || classical, mine, exposed, screenWalls(sink, walled.screens?.get(s.building.index), s));
+    const skipEdges = restored?.get(s.building.index);
+    const covered = walls(walled, s, party, signatureRed || classical, mine, exposed, screenWalls(sink, walled.screens?.get(s.building.index), s), skipEdges);
     if (mine) layRedRooms(sink, mine);
     if (map?.hasTerrain) drawBuildingPlinth(walled.facades, s.building.rings, s.floor, s.seed, map);
     else if (s.building.use === "houseboat") drawHull(sink, s.building.rings[0]!, s.seed, city);
@@ -297,7 +301,8 @@ export function shellPaint(building: MapBuilding, city = "amsterdam"): [wall: st
 }
 
 function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWalls<Shell>, omitNeon: boolean,
-  rooms: readonly WindowRoom[] | undefined, exposedEdges?: ExposedEdge[], screen?: (a: Point2, b: Point2, edge: number) => void): Uint8Array | undefined {
+  rooms: readonly WindowRoom[] | undefined, exposedEdges?: ExposedEdge[], screen?: (a: Point2, b: Point2, edge: number) => void,
+  skipEdges?: ReadonlySet<number>): Uint8Array | undefined {
   const light = 0.96 + (hashOf(shell.building.index + 1) % 9) / 100;
   const fronts = red.get(shell.building.index), reds = roomColumns(rooms);
   const tallest = (neighbour: Shell, at: Point2): number => heightAt(neighbour, at[0], at[1]);
@@ -308,6 +313,9 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
       const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
       const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
       if (length < 1e-6) continue;
+      // Restored photo fronts own the front wall and any short adjacent front-jog cheek (< 1.6 m).
+      if (ri === 0 && skipEdges && (skipEdges.has(i) || (length * CITY_UNIT < 1.6 &&
+        (skipEdges.has((i + ring.length - 1) % ring.length) || skipEdges.has((i + 1) % ring.length))))) continue;
       const shade = light * wallLight(dz / length, -dx / length);
       const style = fronts?.has(i) && shell.style <= 3 && shell.style > 0 && shell.porteno ? 2 : shell.style;
       const open = facadeWall(style, shell.seed, length, shell.area, shade, false), columns = ri === 0 ? reds?.get(i) : undefined;

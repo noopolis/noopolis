@@ -1,78 +1,33 @@
 // Streamed tile level for real-photo house facades (Detailed look only):
 // - Real photo-mapped front walls following each house's extracted 9-point gable parapet silhouette (+ 3D parapet cap)
-// - 3D architectural relief: protruding white cornices, stone window sills, hoist beams, stoops & dark-green doors
+// - 3D architectural relief: protruding white cornices, stone window sills, hoist beams & recessed doors (steps stay in the photo)
 // - Exposed side & rear walls tinted with the house's real measured brick/plaster RGB and plainer smaller rear windows.
 import { CITY_UNIT } from "@noopolis/model";
-import { cityAssetUrl } from "../layout/city-page-files-browser.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import {
   photoFacadeFloats,
-  type PhotoFacadeAtlasSpec, type PhotoFacadeChunk, type PhotoFacadeEdge, type PhotoFacadesManifest,
+  type PhotoFacadeChunk, type PhotoFacadeEdge, type PhotoFacadesManifest,
   type TileBox, type TileData, type TileLevel,
 } from "../../../shared/three/index.ts";
 import { dressedShells } from "./city-backdrop-buildings.ts";
 import { HOUSE_TILE, type BackdropIndex } from "./city-backdrop-index.ts";
 import { hashOf } from "./city-backdrop-sink.ts";
 import { emitFlushWindows, emitRecessedOpenings, emitSideRearWalls, hasRecessedOpenings, vAtHeight, WALL_PUSH_RECESSED } from "./city-photo-recess.ts";
+import {
+  ensurePhotoFacadesManifest, hasPhotoFacades, isPhotoFacadeLoading,
+  photoFacadeGeneration, photoFacadeReady, photoFacadeRestoredEdges, photoFacadeSpec, photoFrontHouse, setPhotoFacadesManifest,
+} from "./city-photo-state.ts";
+
+export {
+  hasPhotoFacades, photoFacadeGeneration, photoFacadeReady,
+  photoFacadeRestoredEdges, photoFacadeSpec, setPhotoFacadesManifest,
+};
 
 const EMPTY_FLATS = new Float32Array(0);
 const WALL_PUSH = 0.018; // ~4.3 cm proud of the procedural wall so photo front wins depth cleanly
 const CAP_THICK = 0.10; // ~24 cm parapet thickness for real 3D gable silhouettes from above
-
-// Lazy manifest cache per city (loaded once in browser from /cities/<id>/facades/manifest.json).
-const manifests = new Map<string, PhotoFacadesManifest | null>();
-const specs = new Map<PhotoFacadesManifest, PhotoFacadeAtlasSpec>();
-const loading = new Map<string, Promise<PhotoFacadesManifest | null>>();
-let manifestGeneration = 0;
-
-const PHOTO_FACADE_CITIES = new Set(["amsterdam"]);
-
-export function hasPhotoFacades(city: string): boolean {
-  return PHOTO_FACADE_CITIES.has(city);
-}
-
-export function photoFacadeGeneration(): number {
-  return manifestGeneration;
-}
-
-function isDetailedLookActive(): boolean {
-  try {
-    return typeof localStorage !== "undefined" && localStorage.getItem("noopolis.look") === "detailed";
-  } catch {
-    return false;
-  }
-}
-
-/** Triggers lazy fetch of a city's photo facade manifest (Detailed look only); returns null while still in flight. */
-function ensureManifest(city: string): PhotoFacadesManifest | null {
-  if (manifests.has(city)) return manifests.get(city) ?? null;
-  if (!isDetailedLookActive()) return null;
-  if (loading.has(city)) return null;
-  const url = cityAssetUrl(`cities/${city}/facades/manifest.json`);
-  if (!url || typeof fetch !== "function") {
-    manifests.set(city, null);
-    return null;
-  }
-  const p = fetch(url)
-    .then((r) => (r.ok ? (r.json() as Promise<PhotoFacadesManifest>) : null))
-    .catch(() => null)
-    .then((data) => {
-      manifests.set(city, data);
-      loading.delete(city);
-      manifestGeneration++;
-      return data;
-    });
-  loading.set(city, p);
-  return null;
-}
-
-/** Injects a manifest directly (for unit tests or Node runs). */
-export function setPhotoFacadesManifest(city: string, manifest: PhotoFacadesManifest | null): void {
-  manifests.set(city, manifest);
-  manifestGeneration++;
-}
 
 class PhotoSink {
   private readonly out: number[] = [];
@@ -219,33 +174,55 @@ function emitPhotoFront(sink: PhotoSink, relief: PhotoSink, building: MapBuildin
     emitRecessedOpenings(sink, relief, building.index, edge, left, dx, dz, widthM, tx, tz, nx, nz, wallPush);
   }
   emitFlushWindows(sink, building.index, edge, left, dx, dz, widthM, nx, nz, wallPush);
-
-  // 3D front stoops reaching any raised doorway (y0M >= 0.35 m) cleanly from GROUND_Y up to door threshold
-  const stoopCol: readonly [number, number, number] = [202, 198, 188];
-  for (const [x0M, x1M, y0M, , flags] of edge.wins) {
-    const isDoor = (flags & 1) !== 0;
-    if (!isDoor || y0M < 0.35) continue;
-    const midT = ((x0M + x1M) * 0.5) / widthM;
-    const wU = (x1M - x0M) / CITY_UNIT;
-    const stX = left[0] + dx * midT + nx * (wallPush + 0.26 / CITY_UNIT);
-    const stZ = left[1] + dz * midT + nz * (wallPush + 0.26 / CITY_UNIT);
-    const stepH = Math.max(0.24, y0M);
-    relief.box(stX, GROUND_Y + (stepH * 0.5) / CITY_UNIT, stZ, tx, tz, nx, nz, wU + 0.14 / CITY_UNIT, stepH / CITY_UNIT, 0.52 / CITY_UNIT, stoopCol);
-  }
 }
 
-/** Builds the atlas URL specification for a city once its manifest is loaded. */
-export function photoFacadeSpec(city: string): PhotoFacadeAtlasSpec | undefined {
-  if (!hasPhotoFacades(city)) return undefined;
-  const manifest = ensureManifest(city);
-  if (!manifest) return undefined;
-  const cached = specs.get(manifest);
-  if (cached) return cached;
-  const baseUrl = cityAssetUrl(`cities/${city}/facades/`);
-  if (!baseUrl) return undefined;
-  const spec: PhotoFacadeAtlasSpec = { city, baseUrl, atlases: new Map(manifest.atlases.map((a) => [a.id, a])) };
-  specs.set(manifest, spec);
-  return spec;
+// The outermost brick of a photo that fills a strip beside it, in metres.
+const STRIP_PIECE = 0.3;
+
+/** The ring edges that go on in the plane of a photo edge without a photo of their own (at most 1.6 m), from its `end`. */
+function stripsBeside(ring: readonly Point2[], edge: PhotoFacadeEdge, end: "left" | "right", taken: ReadonlySet<number>): number[] {
+  const n = ring.length, step = (end === "left") === edge.flip ? 1 : -1, out: number[] = [];
+  const run = (i: number): [number, number, number] => {
+    const a = ring[i]!, b = ring[(i + 1) % n]!, length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return [(b[0] - a[0]) / (length || 1), (b[1] - a[1]) / (length || 1), length * CITY_UNIT];
+  };
+  const [x, z] = run(edge.e);
+  for (let k = 1, sum = 0; k < n; k++) {
+    const i = (edge.e + step * k + n * k) % n, [ex, ez, length] = run(i);
+    if (taken.has(i) || (length > 0.02 && ex * x + ez * z < 0.95) || (sum += length) > 1.6) break;
+    if (length > 0.02) out.push(i);
+  }
+  return out;
+}
+
+/** Fills a strip of wall beside a photo with the photo's own outermost brick, mirrored back and forth. */
+function emitPhotoStrip(sink: PhotoSink, ring: readonly Point2[], edge: PhotoFacadeEdge, end: "left" | "right", index: number, seed: number): void {
+  const span = (i: number): [Point2, Point2] => { const a = ring[i]!, b = ring[(i + 1) % ring.length]!; return edge.flip ? [b, a] : [a, b]; };
+  const [l, r] = span(index), [pl, pr] = span(edge.e);
+  const widthM = Math.hypot(r[0] - l[0], r[1] - l[1]) * CITY_UNIT, photoM = Math.hypot(pr[0] - pl[0], pr[1] - pl[1]) * CITY_UNIT;
+  const tx = (r[0] - l[0]) * CITY_UNIT / widthM, tz = (r[1] - l[1]) * CITY_UNIT / widthM, nx = -tz, nz = tx;
+  const push = hasRecessedOpenings(edge) ? WALL_PUSH_RECESSED : WALL_PUSH, [u0, , u1] = edge.uv;
+  const heightM = Math.min(edge.h, edge.gable[end === "left" ? 0 : edge.gable.length - 1] ?? edge.h);
+  // `m` metres from the photo's end: where that lies on the wall, and which column of the photo it shows.
+  const at = (m: number): [number, number] => {
+    const s = (end === "left" ? widthM - m : m) / CITY_UNIT;
+    return [l[0] + tx * s + nx * push, l[1] + tz * s + nz * push];
+  };
+  const column = (m: number): number => {
+    const back = m % (2 * STRIP_PIECE), d = Math.min(back, 2 * STRIP_PIECE - back) / photoM;
+    return end === "left" ? u0 + (u1 - u0) * d : u1 - (u1 - u0) * d;
+  };
+  const levels = [0, ...(edge.splitH && edge.splitH[0] < heightM - 0.1 ? [edge.splitH[0]] : []), heightM];
+  for (let m = 0; m < widthM - 1e-3; m += STRIP_PIECE) {
+    const far = Math.min(widthM, m + STRIP_PIECE), [from, to] = end === "left" ? [far, m] : [m, far], a = at(from), b = at(to);
+    const [ua, ub] = [column(from), column(to)];
+    for (let k = 0; k + 1 < levels.length; k++) {
+      const [low, high] = [levels[k]!, levels[k + 1]!], [y0, y1] = [GROUND_Y + low / CITY_UNIT, GROUND_Y + high / CITY_UNIT];
+      const v0 = vAtHeight(edge, low), v1 = vAtHeight(edge, high);
+      sink.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], [nx, 0, nz],
+        [ua, v0], [ub, v0], [ub, v1], [ua, v1], [from, low, seed, 0], [to, low, seed, 0], [to, high, seed, 0], [from, high, seed, 0]);
+    }
+  }
 }
 
 /** Returns streamed 96-unit photo facade TileLevels for cities with baked real facades. */
@@ -257,7 +234,7 @@ export function photoFacadeLevels(map: CityMap, index: BackdropIndex, fromScale:
   let edgesByBuilding = new Map<number, PhotoFacadeEdge[]>();
 
   const syncIndex = (): PhotoFacadesManifest | null => {
-    const manifest = ensureManifest(map.city);
+    const manifest = ensurePhotoFacadesManifest(map.city);
     if (!manifest) return null;
     if (builtFor === manifest) return manifest;
     builtFor = manifest;
@@ -296,7 +273,7 @@ export function photoFacadeLevels(map: CityMap, index: BackdropIndex, fromScale:
     floor: GROUND_Y,
     ceiling: GROUND_Y + index.top + 3.5 / CITY_UNIT,
     pending(): boolean {
-      return loading.has(map.city);
+      return isPhotoFacadeLoading(map.city);
     },
     box(column: number, row: number): TileBox | null {
       const m = syncIndex();
@@ -312,7 +289,7 @@ export function photoFacadeLevels(map: CityMap, index: BackdropIndex, fromScale:
       const owned: MapBuilding[] = [];
       for (const id of bucket.buildings) {
         const b = index.building(id);
-        if (b && index.drawsHouse(b)) owned.push(b);
+        if (b && index.drawsHouse(b)) owned.push(photoFrontHouse(map.city, b));
       }
       if (!owned.length) return { flats: EMPTY_FLATS };
 
@@ -324,12 +301,15 @@ export function photoFacadeLevels(map: CityMap, index: BackdropIndex, fromScale:
       const relief = new PhotoSink();
       for (const b of owned) {
         const edges = edgesByBuilding.get(b.index) ?? [];
-        const covered = new Set<number>();
+        const ring = b.rings[0] ?? [], covered = new Set(edges.map((edge) => edge.e));
         for (const edge of edges) {
-          covered.add(edge.e);
           let sink = byZone.get(edge.z);
           if (!sink) byZone.set(edge.z, (sink = new PhotoSink()));
           emitPhotoFront(sink, relief, b, edge);
+          for (const end of ["left", "right"] as const) for (const strip of stripsBeside(ring, edge, end, covered)) {
+            covered.add(strip);
+            emitPhotoStrip(sink, ring, edge, end, strip, hashOf(b.index + 17) & 511);
+          }
         }
         const shell = shellsByIdx.get(b.index);
         const rgb = m.colors[String(b.index)];

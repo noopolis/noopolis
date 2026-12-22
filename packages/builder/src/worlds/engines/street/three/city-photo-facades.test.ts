@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { afterEach, describe, it } from "vitest";
+import { CITY_UNIT } from "@noopolis/model";
 import { cityMap } from "../layout/city-map-data.ts";
+import { GROUND_Y } from "../layout/city-map-levels.ts";
+import { cityBackdrop } from "./city-backdrop.ts";
 import { BackdropIndex } from "./city-backdrop-index.ts";
 import { photoFacadeLevels, photoFacadeSpec, setPhotoFacadesManifest } from "./city-photo-facades.ts";
-import { hasRecessedOpenings, RECESS_FLAG } from "./city-photo-recess.ts";
+import { photoFrontHouse } from "./city-photo-state.ts";
+import { hasRecessedOpenings, RECESS_FLAG, vAtHeight } from "./city-photo-recess.ts";
 import {
   photoFacadeFloats, photoFacadeFragmentShader, PhotoFacadeSurfaces, photoFacadeVertexShader,
   type PhotoFacadesManifest,
@@ -210,5 +217,137 @@ describe("city-photo-facades", () => {
     assert.equal(closed, 1, "ImageBitmap.close() must run on city switch");
     assert.deepEqual(removed, [mat.uuid], "disposed zone material UUID must be reported for faded-clone eviction");
     surfaces.dispose();
+  });
+
+  it("emits zero built detail vertices within 0.6 m in front of all 92 restored Amsterdam fronts", () => {
+    const map = cityMap("amsterdam");
+    const facadeDir = path.resolve(import.meta.dirname, "../../../../../../registry/cities/amsterdam/facades");
+    const manifest = JSON.parse(readFileSync(path.join(facadeDir, "manifest.json"), "utf8")) as PhotoFacadesManifest;
+    assert.equal(manifest.edges.length, 92, "expected 92 restored Amsterdam edges");
+    setPhotoFacadesManifest("amsterdam", manifest);
+
+    const bd = cityBackdrop(map, new Set());
+    const ts = bd.tiles;
+    while (ts.prepare && !ts.prepare()) { /* prepare backdrop index */ }
+    const detailLevel = ts.levels[3]!;
+    const edges = manifest.edges.map((e) => {
+      const ring = photoFrontHouse("amsterdam", map.buildings[e.b]!).rings[0]!;
+      const a = ring[e.e]!, c = ring[(e.e + 1) % ring.length]!;
+      const left = e.flip ? c : a, right = e.flip ? a : c;
+      const dx = right[0] - left[0], dz = right[1] - left[1], lenU = Math.hypot(dx, dz);
+      return { b: e.b, left, dx, dz, lenU, tx: dx / lenU, tz: dz / lenU, nx: -dz / lenU, nz: dx / lenU, hU: e.h / CITY_UNIT };
+    });
+
+    const tiles = new Set<string>();
+    for (const ed of edges) {
+      const col = Math.floor((ed.left[0] + ed.dx * 0.5 - ts.left) / detailLevel.size);
+      const row = Math.floor((ed.left[1] + ed.dz * 0.5 - ts.near) / detailLevel.size);
+      for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) tiles.add(`${col + dc}:${row + dr}`);
+    }
+
+    let builtDetailHits = 0;
+    for (const key of tiles) {
+      const [col, row] = key.split(":").map(Number) as [number, number];
+      if (!detailLevel.box(col, row)) continue;
+      const data = detailLevel.build(col, row);
+      if (!data.spans || !data.flats.length) continue;
+      for (const [, [s, e]] of data.spans) {
+        for (let vi = s; vi < e; vi++) {
+          const vx = data.flats[vi * 6]!, vy = data.flats[vi * 6 + 1]!, vz = data.flats[vi * 6 + 2]!;
+          if (vy < GROUND_Y + 0.12 / CITY_UNIT) continue;
+          for (const ed of edges) {
+            if (vy > GROUND_Y + ed.hU + 0.5 / CITY_UNIT) continue;
+            const rx = vx - ed.left[0], rz = vz - ed.left[1];
+            const along = rx * ed.tx + rz * ed.tz;
+            if (along < 0.04 / CITY_UNIT || along > ed.lenU - 0.04 / CITY_UNIT) continue;
+            const distM = (rx * ed.nx + rz * ed.nz) * CITY_UNIT;
+            if (distM > 0.02 && distM < 0.60) builtDetailHits++;
+          }
+        }
+      }
+    }
+    assert.equal(builtDetailHits, 0, "expected 0 built detail vertices within 0.6 m in front of all 92 restored fronts");
+  });
+
+  it("lays every stepped front on one plane, so no cheek, box or slab stands before a photo", () => {
+    const map = cityMap("amsterdam");
+    const manifest = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../../../../../../registry/cities/amsterdam/facades/manifest.json"), "utf8")) as PhotoFacadesManifest;
+    setPhotoFacadesManifest("amsterdam", manifest);
+    const { tiles } = cityBackdrop(map, new Set());
+    while (tiles.prepare && !tiles.prepare()) { /* prepare backdrop index */ }
+    const before: string[] = [];
+    for (const level of [tiles.levels[2]!, tiles.levels[4]!]) {
+      const built = new Map<string, ReturnType<typeof level.build>>();
+      for (const e of manifest.edges) {
+        const ring = photoFrontHouse("amsterdam", map.buildings[e.b]!).rings[0]!, a = ring[e.e]!, c = ring[(e.e + 1) % ring.length]!;
+        const [left, right] = e.flip ? [c, a] : [a, c], length = Math.hypot(right[0] - left[0], right[1] - left[1]);
+        const tx = (right[0] - left[0]) / length, tz = (right[1] - left[1]) / length;
+        const col = Math.floor((left[0] - tiles.left) / level.size), row = Math.floor((left[1] - tiles.near) / level.size);
+        for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
+          const key = `${col + dc}:${row + dr}`;
+          if (!level.box(col + dc, row + dr)) continue;
+          if (!built.has(key)) built.set(key, level.build(col + dc, row + dr));
+          const data = built.get(key)!, soups: [Float32Array, number][] = [[data.flats, 6], ...(data.facades ? [[data.facades, 10] as [Float32Array, number]] : []),
+            ...(data.photoFacades ?? []).map((p): [Float32Array, number] => [p.vertices, photoFacadeFloats])];
+          for (const [v, stride] of soups) for (let i = 0; i < v.length; i += stride) {
+            const y = (v[i + 1]! - GROUND_Y) * CITY_UNIT, rx = v[i]! - left[0], rz = v[i + 2]! - left[1];
+            const along = (rx * tx + rz * tz) * CITY_UNIT, out = (rz * tx - rx * tz) * CITY_UNIT;
+            if (y > 0.3 && y < e.h - 0.5 && along > 0.2 && along < length * CITY_UNIT - 0.2 && out > 0.36 && out < 1.6) before.push(`${e.b}/${e.e} ${along.toFixed(2)} ${out.toFixed(2)}`);
+          }
+        }
+      }
+    }
+    assert.deepEqual([...new Set(before)], []);
+  });
+
+  it("masks flush window panes strictly to dark glass so day wall, shutter and frame pixels have 0 diff across all 592 windows", () => {
+    assert.ok(photoFacadeFragmentShader.includes("if(isRecessed<0.5 && (tex.a>0.84 || tex.a<0.68)) discard;"), "flush Mode 3 must discard non-glass pixels");
+    assert.ok(photoFacadeFragmentShader.includes("if(isRecessed<0.5 && nightGlow<=0.) discard;"), "by day the photo's own glass shows");
+    const map = cityMap("amsterdam");
+    const facadeDir = path.resolve(import.meta.dirname, "../../../../../../registry/cities/amsterdam/facades");
+    const manifest = JSON.parse(readFileSync(path.join(facadeDir, "manifest.json"), "utf8")) as PhotoFacadesManifest;
+    let windowCount = 0;
+    for (const edge of manifest.edges) {
+      for (const w of edge.wins) if ((w[4] & 1) === 0) windowCount++;
+    }
+    assert.equal(windowCount, 592, "expected 592 non-door windows across restored fronts");
+
+    // When ffmpeg is available, decode every restored desktop WebP atlas and verify 0 non-glass pixels inside all 592 windows carry glass-mask alpha (A in [174..214]).
+    let hasFfmpeg = true;
+    try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); } catch { hasFfmpeg = false; }
+    if (!hasFfmpeg) return;
+    let glassMaskPx = 0, nonGlassLeakPx = 0;
+    for (const atlas of manifest.atlases) {
+      const raw = execFileSync("ffmpeg", ["-v", "error", "-i", path.join(facadeDir, atlas.file), "-f", "rawvideo", "-pix_fmt", "rgba", "-"], { maxBuffer: 64 * 1024 * 1024 });
+      const W = atlas.width, H = atlas.height;
+      for (const edge of manifest.edges) {
+        if (edge.z !== atlas.id) continue;
+        const ring = map.buildings[edge.b]!.rings[0]!;
+        const a = ring[edge.e]!, c = ring[(edge.e + 1) % ring.length]!;
+        const widthM = Math.hypot(c[0] - a[0], c[1] - a[1]) * CITY_UNIT;
+        const [u0, , u1] = edge.uv;
+        for (const [x0M, x1M, y0M, y1M, fl] of edge.wins) {
+          if ((fl & (1 | RECESS_FLAG)) !== 0) continue;
+          const px0 = Math.max(0, Math.floor((u0 + (u1 - u0) * (x0M / widthM)) * W));
+          const px1 = Math.min(W - 1, Math.ceil((u0 + (u1 - u0) * (x1M / widthM)) * W));
+          const py0 = Math.max(0, Math.floor((1 - vAtHeight(edge, y1M)) * H));
+          const py1 = Math.min(H - 1, Math.ceil((1 - vAtHeight(edge, y0M)) * H));
+          for (let y = py0; y <= py1; y++) {
+            for (let x = px0; x <= px1; x++) {
+              const o = (y * W + x) * 4;
+              const alpha = raw[o + 3]!;
+              if (alpha > 214 || alpha < 174) continue;
+              glassMaskPx++;
+              const r = raw[o]!, g = raw[o + 1]!, b = raw[o + 2]!;
+              const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+              const isRedShutter = (r >= 95 && r - b >= 24 && r - g >= 16) || (r > 110 && r > g * 1.35);
+              if (isRedShutter || lum > 145) nonGlassLeakPx++;
+            }
+          }
+        }
+      }
+    }
+    assert.ok(glassMaskPx > 200_000, "expected flush dark-glass mask pixels across restored atlases");
+    assert.equal(nonGlassLeakPx, 0, "wall, red shutter, and bright frame pixels must never carry flush glass-mask alpha (day diff = 0)");
   });
 });

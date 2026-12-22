@@ -262,7 +262,7 @@ export function emitSideRearWalls(
     if (coveredEdges.has(i)) continue;
     const a = ring[i]!, c = ring[(i + 1) % ring.length]!;
     const dx = c[0] - a[0], dz = c[1] - a[1], lenU = Math.hypot(dx, dz);
-    if (lenU * CITY_UNIT < 0.35) continue;
+    if (lenU * CITY_UNIT < 0.05) continue;
     const nx = (ccw ? dz : -dz) / lenU, nz = (ccw ? -dx : dx) / lenU;
     for (const st of party.stretches(shell, a, c, (nb, at) => heightAt(nb, at[0], at[1]), shell.group)) {
       const p: Point2 = [a[0] + dx * st.from, a[1] + dz * st.from];

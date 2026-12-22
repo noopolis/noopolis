@@ -83,7 +83,7 @@ vec3 viewDirAt(vec3 p){
 }
 
 // Whole-window antique glass: crisp real photo bars/curtains + Fresnel by day; ~22% lit 3D-depth curtained warm rooms at night.
-vec3 realWindowGlass(vec3 photoRgb, vec3 N, vec3 T, vec3 B, vec3 V, vec2 uWin, float winSeed, float barsX, float barsY, float shadowVis){
+vec3 realWindowGlass(vec3 photoRgb, vec3 N, vec3 T, vec3 B, vec3 V, vec2 uWin, float winSeed, float barsX, float barsY, float shadowVis, float paint){
   float wx=sin(uWin.x*11.5+winSeed*6.2)*cos(uWin.y*9.0+winSeed*3.1)*0.015;
   float wy=cos(uWin.x*8.5-winSeed*4.7)*sin(uWin.y*10.5+winSeed*2.5)*0.013;
   vec3 Nw=normalize(N+T*wx+B*wy);
@@ -95,18 +95,20 @@ vec3 realWindowGlass(vec3 photoRgb, vec3 N, vec3 T, vec3 B, vec3 V, vec2 uWin, f
   vec3 mirror=mix(oppHouse,skyCol,smoothstep(-0.08,0.28,R.y));
   mirror*=mix(1.,0.06,nightGlow);
 
-  // Preserve real crisp white/cream photo glazing bars by day; match natural daylight glass luminance & sky reflection
+  // Preserve real crisp white/cream photo glazing bars and warm/red shutters: never tint or light non-glass pixels!
   vec3 cleanPhoto=mix(vec3(dot(photoRgb,vec3(.299,.587,.114))),photoRgb,0.88);
   float pLum=dot(cleanPhoto,vec3(.299,.587,.114));
   float pSat=(max(max(cleanPhoto.r,cleanPhoto.g),cleanPhoto.b)-min(min(cleanPhoto.r,cleanPhoto.g),cleanPhoto.b))/max(pLum,0.01);
   float isPhotoBar=smoothstep(0.54,0.66,pLum)*(1.-smoothstep(0.14,0.26,pSat));
+  float isShutter=smoothstep(0.06,0.12,photoRgb.r-photoRgb.b)*smoothstep(0.18,0.28,pSat);
+  float isNonGlass=clamp(max(max(isPhotoBar,isShutter),paint),0.,1.);
   float gShade=1.0-clamp(max(dot(N,sunDir),0.0)*shadowVis,0.0,1.0);
   vec3 dayWallLit=mix(sunShade(cleanPhoto,N,false,shadowVis)*1.20,cleanPhoto*daylightGain*1.16+vec3(.045,.046,.042),SHADE_LIFT*gShade);
   vec3 dayGlass=mix(cleanPhoto*mix(0.98,1.18,shadowVis)+vec3(.048,.050,.052),mirror*1.08,fresnel*0.42);
-  vec3 dayPane=mix(dayGlass,dayWallLit,isPhotoBar);
+  vec3 dayPane=mix(dayGlass,dayWallLit,isNonGlass);
   if(sunShadowParams.x>=-0.5&&shadowVis>.05){
     vec3 H=normalize(V+sunDir);
-    dayPane+=sunColor*pow(max(dot(Nw,H),0.),32.)*shadowVis*(1.-nightGlow)*(1.-isPhotoBar)*0.22;
+    dayPane+=sunColor*pow(max(dot(Nw,H),0.),32.)*shadowVis*(1.-nightGlow)*(1.-isNonGlass)*0.22;
   }
 
   // Night: ~34% lit windows matching neighbouring Amsterdam houses, 3D interior parallax depth, curtains/blinds, varied warm tones
@@ -149,10 +151,10 @@ vec3 realWindowGlass(vec3 photoRgb, vec3 N, vec3 T, vec3 B, vec3 V, vec2 uWin, f
   // Crisp thin silhouetted glazing bars across the lit glass
   float bx=barsX>1.5?step(abs(fract(uWin.x*barsX+0.5)-0.5),0.020)*step(0.06,uWin.x)*step(uWin.x,0.94):0.0;
   float by=barsY>1.5?step(abs(fract(uWin.y*barsY+0.5)-0.5),0.018)*step(0.06,uWin.y)*step(uWin.y,0.94):0.0;
-  float barMask=clamp(max(max(bx,by),isPhotoBar*0.85),0.,1.);
+  float barMask=clamp(max(max(bx,by),isNonGlass),0.,1.);
   vec3 litRoom=roomCol*drape*drapeTint*mix(1.0,0.16,barMask);
   vec3 darkRoom=photoRgb*0.10+vec3(.010,.014,.022);
-  vec3 nightPane=lit>.5?mix(litRoom,mirror,fresnel*0.14):mix(darkRoom,mirror,fresnel*0.24);
+  vec3 nightPane=lit>.5?mix(mix(litRoom,mirror,fresnel*0.14),darkRoom,isNonGlass):mix(darkRoom,mirror,fresnel*0.24*(1.-isNonGlass));
   return mix(dayPane,nightPane,nightGlow);
 }
 
@@ -190,6 +192,8 @@ void main(){
     return;
   }
 
+  float flushPane=0.;
+  vec3 paneCol=vec3(0.);
   if(mode>2.5){
     // Mode 3: crisp whole-window glass quad seated 10 cm inside each real window frame (with true circular arch clipping!)
     if(photoAtlasReady<.5) discard;
@@ -212,6 +216,11 @@ void main(){
     }
     vec4 tex=texture(photoAtlas,vUv);
     if(tex.a<0.28) discard;
+    // Flush night-glow panes use a per-pixel glass mask (A=196 in atlas): discard all wall, shutter, frame (A=255)
+    // and recessed cutout (A=128) pixels so non-glass pixels have exact 0 difference by day and 0 glow at night!
+    if(isRecessed<0.5 && (tex.a>0.84 || tex.a<0.68)) discard;
+    // By day the photo's own glass shows; the pane only fades in with the evening.
+    if(isRecessed<0.5 && nightGlow<=0.) discard;
     float recShadow=shadowVis;
     if(isRecessed>0.5){
       float sunX=dot(sunDir,T)/max(dot(sunDir,N),0.20);
@@ -223,16 +232,20 @@ void main(){
       float shSide=smoothstep(sideBand-0.02,sideBand+0.03,edgeX);
       recShadow*=mix(0.35,1.0,min(shTop,shSide));
     }
-    vec3 winCol=realWindowGlass(tex.rgb,N,T,B,V,uWin,winSeed,barsX,barsY,recShadow);
+    vec3 winCol=realWindowGlass(tex.rgb,N,T,B,V,uWin,winSeed,barsX,barsY,recShadow,isRecessed*step(tex.a,0.44)); // 0.38: bars and painted panels in an opening
     if(isRecessed>0.5){
       float aoEdge=smoothstep(0.0,0.12,min(min(uWin.x,1.-uWin.x),min(uWin.y,1.-uWin.y)));
       winCol*=mix(mix(0.74,1.0,aoEdge),1.0,nightGlow);
     }
-    fragColor=vec4(skyTint(winCol),opacity);
-    return;
+    if(isRecessed>0.5){
+      fragColor=vec4(skyTint(winCol),opacity);
+      return;
+    }
+    flushPane=1.;
+    paneCol=winCol;
   }
 
-  if(mode>1.5){
+  if(mode>1.5&&mode<2.5){
     // Mode 2: 3D architectural relief (reveals, jambs, sills, cornices, parapet caps, stoops)
     // Apply the same warm-neutral SHADE_LIFT as Mode 0 so shaded reveals keep their frame/wall colour (never sky blue!)
     vec3 colRgb=vec3(vUv.x,vUv.y,vMeta.z);
@@ -248,7 +261,7 @@ void main(){
   float wx=fwidth(wallM.x)+1e-4, wy=fwidth(wallM.y)+1e-4;
   float obs=1.-smoothstep(.045,.18,max(wx,wy));
 
-  if(mode>0.5){
+  if(mode>0.5&&mode<1.5){
     // Mode 1: row-matched fallback fronts & side/rear walls tinted from real row neighbours + Dutch sash windows
     float bInt=floor(vMeta.z);
     float trimLum=fract(vMeta.z);
@@ -280,7 +293,7 @@ void main(){
     if(hasWin>.5){
       if(innerPane>.5 && thinBar<.5){
         vec2 uWin=vec2((loc.x-0.28)/0.44,(loc.y-0.24)/0.54);
-        wallCol=realWindowGlass(vec3(.13,.15,.17),N,T,B,V,uWin,h21(cell+bInt*0.37),2.0,2.0,shadowVis);
+        wallCol=realWindowGlass(vec3(.13,.15,.17),N,T,B,V,uWin,h21(cell+bInt*0.37),2.0,2.0,shadowVis,0.);
       }else{
         vec3 trim=vec3(trimLum,trimLum*0.98,trimLum*0.95);
         vec3 sunT=sunShade(trim,N,false,shadowVis)*1.16;
@@ -296,7 +309,7 @@ void main(){
   // A=0 sky cutout, A=128 3D recessed window/door opening cutout, A=255 solid brick/trim.
   if(photoAtlasReady<.5) discard;
   vec4 tex=texture(photoAtlas,vUv);
-  if(tex.a<0.72) discard;
+  if(tex.a<0.72&&flushPane<.5) discard;
 
   vec3 photoRgb=tex.rgb;
   // Keep clean neutral-warm white trim and true brick chroma (no artificial blue tint!)
@@ -336,5 +349,5 @@ void main(){
     litWall+=sunColor*spec*0.025*shadowVis*(1.-nightGlow)*obs*isMasonry;
   }
   litWall+=alb*spill;
-  fragColor=vec4(skyTint(litWall),opacity);
+  fragColor=vec4(skyTint(mix(litWall,paneCol,flushPane*nightGlow)),opacity);
 }`;
