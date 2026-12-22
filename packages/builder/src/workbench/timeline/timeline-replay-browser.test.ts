@@ -10,7 +10,7 @@ import { test } from "vitest";
 import { emptyWorkspace } from "@noopolis/model";
 import { amsterdamSociety } from "../../simulation/cities/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
-import { painted } from "../../../scripts/time-driver.ts";
+import { painted, playToTick } from "../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 
 const SHOT_DIR = process.env["NOOPOLIS_SHOT_DIR"];
@@ -126,10 +126,7 @@ test("dropping the timeline in the past replays the recorded city, and Back to l
   }, undefined, { timeout: 120_000 });
   await page.getByRole("button", { name: "Close session panel" }).click();
   const start = await dockTick(page);
-  const play = page.getByRole("button", { name: "Play live simulation" });
-  if (await play.count()) await play.click();
-  await page.waitForFunction((n) => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= n, start + 60, { timeout: 120_000 });
-  await page.getByRole("button", { name: "Pause live simulation" }).first().click();
+  await playToTick(page, start + 60, 250, { passing: "undrawn" });
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
   await painted(page);
   const live = await dockTick(page);
@@ -230,10 +227,7 @@ test("after a reload a time the run jumped past has no recording, and a recorded
   }, undefined, { timeout: 120_000 });
   await page.getByRole("button", { name: "Close session panel" }).click();
   const start = await dockTick(page);
-  const play = page.getByRole("button", { name: "Play live simulation" });
-  if (await play.count()) await play.click();
-  await page.waitForFunction((n) => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= n, start + 60, { timeout: 120_000 });
-  await page.getByRole("button", { name: "Pause live simulation" }).first().click();
+  await playToTick(page, start + 60, 250, { passing: "undrawn" });
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
   const frames = await page.evaluate(() => window.__live);
   const ticks = Object.keys(frames).map(Number).sort((a, b) => a - b), landed = ticks.find((tick) => tick > start)!;
