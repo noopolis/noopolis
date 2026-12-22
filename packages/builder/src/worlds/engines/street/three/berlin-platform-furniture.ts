@@ -10,7 +10,7 @@ import { metres, stationPoint, stationYaw } from "./berlin-friedrichstrasse.ts";
 import { analyzePlatformHole, localHolePoint } from "./city-platform-openings.ts";
 
 const STEEL = rgb("#9ea5a8"), STEEL_DARK = rgb("#3f464a"), IRON = rgb("#282e31");
-const DB_BLUE = rgb("#0d2856"), WHITE = rgb("#f2f3f0");
+const DB_BLUE = rgb("#0d2856");
 const SIGN_GLOW: Rgb = [0.92, 0.94, -1.96];
 const TIMETABLE_BG: Rgb = [0.95, 0.90, -1.62];
 const PAPER_WHITE: Rgb = [0.94, 0.94, -1.90];
@@ -151,9 +151,16 @@ function exitSign(sink: BackdropSink, u: number, v: number, platY: number): void
     q(s * 0.30, s * 0.47, 0.24, 0.36, U_TEAL);
     q(s * 0.51, s * 0.68, 0.24, 0.36, BUS_PURPLE);
     q(s * 0.72, s * 0.89, 0.24, 0.36, TRAM_ORANGE);
-    // Clean white upward arrow glyph on the left side.
-    q(s * -0.84, s * -0.78, 0.09, 0.32, SIGN_GLOW);
-    q(s * -0.90, s * -0.72, 0.26, 0.33, WHITE);
+    // Clean white upward chevron arrow glyph on the left side.
+    q(s * -0.82, s * -0.77, 0.09, 0.30, SIGN_GLOW);
+    sink.quad(
+      platPoint(u + du, v + s * -0.89, platY, h + 0.23), platPoint(u + du, v + s * -0.795, platY, h + 0.34),
+      platPoint(u + du, v + s * -0.795, platY, h + 0.28), platPoint(u + du, v + s * -0.85, platY, h + 0.20), SIGN_GLOW,
+    );
+    sink.quad(
+      platPoint(u + du, v + s * -0.70, platY, h + 0.23), platPoint(u + du, v + s * -0.74, platY, h + 0.20),
+      platPoint(u + du, v + s * -0.795, platY, h + 0.28), platPoint(u + du, v + s * -0.795, platY, h + 0.34), SIGN_GLOW,
+    );
   }
 }
 

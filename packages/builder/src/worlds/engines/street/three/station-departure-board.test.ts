@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
-import { berlinSociety } from "../../../../simulation/cities/berlin-society.ts";
+import { berlinSociety } from "../../../../simulation/cities/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import {
   computePlatformDepartures, formatDepartureMinutes, resolveTransitCircuits,
@@ -145,6 +145,7 @@ describe("Live station departure boards", () => {
     assert.equal(deps[0]!.minutes, 1);
     const mesh = buildDepartureBoardMesh(amsterdamMount, deps);
     assert.ok(mesh.vertices.length > 100, "renders self-lit lettering onto the custom board");
+    assert.ok((mesh.radius ?? 0) > 0.7, "sets culling radius so TrafficInstance occlusion never drops the board");
   });
 
   it("mounts live boards both on the Friedrichstrasse platform and over its stairs", () => {

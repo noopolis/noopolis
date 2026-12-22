@@ -3,7 +3,7 @@
 // reuse one live board component driven by actual simulation train arrivals.
 import type { Society } from "@noopolis/model";
 import {
-  cityMesh, drawSignLine, materialRgb, selfLit,
+  cityMesh, drawSignLine, finishTintedMesh, materialRgb, selfLit,
   type CityMesh, type Material, type TrafficInstance,
 } from "../../../shared/three/index.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
@@ -165,6 +165,8 @@ export function buildDepartureBoardMesh(
     });
   }
 
+  const radius = Math.hypot(w / 2, h / 2 + 0.3, d / 2) + 0.15;
+  finishTintedMesh(mesh, radius);
   if (boardMeshCache.size >= MAX_BOARD_CACHE) boardMeshCache.clear();
   boardMeshCache.set(key, mesh);
   return mesh;
@@ -272,7 +274,7 @@ function berlinStationNameSignMesh(): CityMesh {
       x: 0, y: -0.04, z: dir * 0.08, height: 0.21, width: 2.24, depth: 0, face, reverse: dir < 0,
     });
   }
-  return (stationNameSignMesh = mesh);
+  return (stationNameSignMesh = finishTintedMesh(mesh, 1.35));
 }
 
 let exitSignTextMesh: CityMesh | undefined;
@@ -284,13 +286,13 @@ function berlinExitSignTextMesh(): CityMesh {
     const rev = dir < 0;
     const xPos = (localX: number) => dir * localX;
     drawSignLine(mesh, "Ausgang", {
-      x: xPos(-0.22), y: 0.05, z: dir * 0.075, height: 0.125, width: 0.88, depth: 0, face, reverse: rev,
+      x: xPos(-0.18), y: 0.055, z: dir * 0.078, height: 0.125, width: 0.88, depth: 0, face, reverse: rev,
     });
     drawSignLine(mesh, "Friedrichstraße", {
-      x: xPos(-0.22), y: -0.095, z: dir * 0.075, height: 0.095, width: 0.90, depth: 0, face, reverse: rev,
+      x: xPos(-0.18), y: -0.095, z: dir * 0.078, height: 0.092, width: 0.90, depth: 0, face, reverse: rev,
     });
   }
-  return (exitSignTextMesh = mesh);
+  return (exitSignTextMesh = finishTintedMesh(mesh, 1.15));
 }
 
 /** Produces ready-to-render TrafficInstance meshes for every live station departure board. */
