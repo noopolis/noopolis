@@ -157,6 +157,18 @@ test("runPrGate validates git log range, PR title, and PR body from event payloa
 
     writeEvent("fix: valid title", "Summary written by gpt-4");
     assert.throws(() => runPrGate({ GITHUB_EVENT_NAME: "pull_request", GITHUB_EVENT_PATH: eventPath }, dir), /PR policy failed/);
+
+    // merge_group has no PR title/body: checks non-merge commits in base_sha..head_sha only.
+    const mgEventPath = path.join(dir, "mg-event.json");
+    writeFileSync(mgEventPath, JSON.stringify({ merge_group: { base_sha: baseSha, head_sha: headSha } }));
+    runPrGate({ GITHUB_EVENT_NAME: "merge_group", GITHUB_EVENT_PATH: mgEventPath }, dir);
+
+    writeFileSync(path.join(dir, "b.txt"), "bad\n");
+    git(["add", "b.txt"]);
+    git(["commit", "-q", "-m", "Bad non-conventional subject"]);
+    const badHeadSha = git(["rev-parse", "HEAD"]);
+    writeFileSync(mgEventPath, JSON.stringify({ merge_group: { base_sha: baseSha, head_sha: badHeadSha } }));
+    assert.throws(() => runPrGate({ GITHUB_EVENT_NAME: "merge_group", GITHUB_EVENT_PATH: mgEventPath }, dir), /PR policy failed/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

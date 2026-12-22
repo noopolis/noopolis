@@ -333,6 +333,7 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
     if (d.pane.dataset["cameraEye"] !== eye) d.pane.dataset["cameraEye"] = eye;
     const angles = poseAngles(drawn), reach = Math.hypot(...minus(drawn.eye, drawn.look));
     const camera = eyeCamera(drawn.eye, angles.yaw, angles.tilt, drawn.fov, w, h, walking ? Math.max(240, reach * 1.6) : reach + FAR);
+    if (camera.perspective) camera.perspective.groundY = city.terrainHeight ? city.terrainHeight(drawn.eye[0], drawn.eye[2]) : 0.30;
     if (camera.perspective && walking) {
       // Keep depth precision around the buildings even with the lens far back.
       if (drawn !== lifted) {

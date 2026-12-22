@@ -33,6 +33,7 @@ interface WorkflowDoc {
     push?: { branches?: string[] };
     pull_request?: { types?: string[] } | null;
     pull_request_target?: unknown;
+    merge_group?: unknown;
     workflow_dispatch?: unknown;
   };
   permissions?: Record<string, unknown>;
@@ -52,6 +53,7 @@ for (const file of files) {
     assert.deepEqual(workflow.permissions, { contents: "read" });
     if (file === "ci.yml") {
       assert.deepEqual(Object.keys(workflow.jobs).sort(), ["ci-status", "gate", "test"]);
+      assert.equal("merge_group" in (workflow.on ?? {}), true, "ci.yml must run on merge_group");
       const prTypes = workflow.on?.pull_request && typeof workflow.on.pull_request === "object"
         ? workflow.on.pull_request.types ?? []
         : [];
@@ -86,13 +88,13 @@ for (const file of files) {
       assert.deepEqual(testSteps.filter(s => s.run?.startsWith("pnpm test:fast")), [
         { run: "pnpm test:fast --shard=${{ matrix.shard }}" },
       ]);
+      const ffmpegCacheIndex = testSteps.findIndex(s => s.uses?.startsWith("actions/cache@"));
       const ffmpegIndex = testSteps.findIndex(s => s.name === "Ensure FFmpeg is installed");
       const fastTestIndex = testSteps.findIndex(s => s.run?.startsWith("pnpm test:fast"));
-      assert.ok(ffmpegIndex >= 0 && ffmpegIndex < fastTestIndex, "ci.yml test job must ensure FFmpeg before pnpm test:fast");
+      assert.ok(ffmpegCacheIndex >= 0 && ffmpegIndex > ffmpegCacheIndex && ffmpegIndex < fastTestIndex, "ci.yml test job must restore cache and install pinned FFmpeg before pnpm test:fast");
       const ffmpegRun = testSteps[ffmpegIndex]?.run ?? "";
-      assert.match(ffmpegRun, /command -v ffmpeg/);
-      assert.match(ffmpegRun, /command -v ffprobe/);
-      assert.match(ffmpegRun, /apt-get install -y --no-install-recommends ffmpeg/);
+      assert.equal(ffmpegRun, "node scripts/ci-ffmpeg.ts");
+      assert.doesNotMatch(ffmpegRun, /apt-get/);
 
       const otherJobs = Object.keys(workflow.jobs).filter(name => name !== "ci-status").sort();
       const statusNeeds = Array.isArray(ciStatus.needs) ? [...ciStatus.needs].sort() : [ciStatus.needs];
@@ -119,6 +121,7 @@ for (const file of files) {
         ? [...(workflow.on.pull_request.types ?? [])].sort()
         : [];
       assert.deepEqual(prTypes, ["edited", "opened", "reopened", "synchronize"]);
+      assert.equal("merge_group" in (workflow.on ?? {}), true, "pr-text.yml must run on merge_group");
       assert.equal(workflow.on?.pull_request_target, undefined);
       const prTextJob = workflow.jobs["pr-text"];
       assert.ok(prTextJob);
@@ -132,6 +135,7 @@ for (const file of files) {
     }
     if (file === "full.yml") {
       assert.deepEqual(Object.keys(workflow.jobs).sort(), ["build", "summary", "test"]);
+      assert.equal("merge_group" in (workflow.on ?? {}), false, "full.yml must not run on merge_group");
       const buildJob = workflow.jobs.build;
       const testJob = workflow.jobs.test;
       const summaryJob = workflow.jobs.summary;
@@ -150,16 +154,16 @@ for (const file of files) {
       assert.equal(testJob.strategy?.["max-parallel"], 8);
       assert.ok(Array.isArray(testJob.strategy?.matrix?.shard) && testJob.strategy.matrix.shard.length >= 4);
       const testSteps = testJob.steps ?? [];
+      const ffmpegCacheIndex = testSteps.findIndex(s => s.uses?.startsWith("actions/cache@"));
       const ffmpegIndex = testSteps.findIndex(s => s.name === "Ensure FFmpeg is installed");
       const browserTestIndex = testSteps.findIndex(s => s.run === "node scripts/run-nightly-shard.ts");
-      assert.ok(ffmpegIndex >= 0 && ffmpegIndex < browserTestIndex, "full.yml test job must ensure FFmpeg before running tests");
+      assert.ok(ffmpegCacheIndex >= 0 && ffmpegIndex > ffmpegCacheIndex && ffmpegIndex < browserTestIndex, "full.yml test job must restore cache and install pinned FFmpeg before running tests");
       const shardStep = testSteps[browserTestIndex];
       assert.equal(shardStep?.env?.SHARD, "${{ matrix.shard }}");
       assert.equal(shardStep?.env?.NIGHTLY_FILES, "${{ inputs.files }}");
       const ffmpegRun = testSteps[ffmpegIndex]?.run ?? "";
-      assert.match(ffmpegRun, /command -v ffmpeg/);
-      assert.match(ffmpegRun, /command -v ffprobe/);
-      assert.match(ffmpegRun, /apt-get install -y --no-install-recommends ffmpeg/);
+      assert.equal(ffmpegRun, "node scripts/ci-ffmpeg.ts");
+      assert.doesNotMatch(ffmpegRun, /apt-get/);
 
       assert.deepEqual(summaryJob.needs, ["build", "test"]);
       assert.equal(summaryJob.if, "always()");
@@ -178,6 +182,7 @@ for (const file of files) {
       assert.deepEqual(Object.keys(workflow.jobs).sort(), ["build", "deploy", "verify"]);
       assert.deepEqual(workflow.on?.push?.branches, ["main"]);
       assert.equal("workflow_dispatch" in (workflow.on ?? {}), true);
+      assert.equal("merge_group" in (workflow.on ?? {}), false, "pages.yml must not run on merge_group");
       assert.equal(workflow.on?.pull_request, undefined);
       assert.equal(workflow.on?.pull_request_target, undefined);
       const buildSteps = workflow.jobs.build?.steps ?? [];

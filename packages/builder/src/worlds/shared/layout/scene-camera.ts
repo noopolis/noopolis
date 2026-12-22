@@ -19,6 +19,8 @@ export interface EyeProjection {
   walkingTo?: Vec3;
   /** Physical viewpoint for haze while the lens moves back to match the parallel map. */
   airEye?: Vec3;
+  /** Terrain/street ground Y under the eye (world units) for altitude-gated post-processing. */
+  groundY?: number;
   /** The person looking through this eye, omitted from the drawing. */
   viewer?: string;
 }
