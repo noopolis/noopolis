@@ -168,6 +168,7 @@ function packZoneSheets(
         gable: sampleGableSub(fac.gableTopM, m.uFrac0, m.uFrac1),
         wins: subWins,
         ...(subHoists.length ? { hoists: subHoists } : {}),
+        ...(fac.splitH ? { splitH: fac.splitH } : {}),
       });
     }
     cx += w + PAD;

@@ -6,17 +6,16 @@ import { CITY_UNIT } from "@noopolis/model";
 import { cityAssetUrl } from "../layout/city-page-files-browser.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
-import { ringArea, type Point2 } from "../../../shared/layout/index.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import {
   photoFacadeFloats,
   type PhotoFacadeAtlasSpec, type PhotoFacadeChunk, type PhotoFacadeEdge, type PhotoFacadesManifest,
   type TileBox, type TileData, type TileLevel,
 } from "../../../shared/three/index.ts";
-import { dressedShells, type Shell } from "./city-backdrop-buildings.ts";
+import { dressedShells } from "./city-backdrop-buildings.ts";
 import { HOUSE_TILE, type BackdropIndex } from "./city-backdrop-index.ts";
-import { heightAt } from "./city-backdrop-roof-line.ts";
 import { hashOf } from "./city-backdrop-sink.ts";
-import { emitFlushWindows, emitRecessedOpenings, hasRecessedOpenings, WALL_PUSH_RECESSED } from "./city-photo-recess.ts";
+import { emitFlushWindows, emitRecessedOpenings, emitSideRearWalls, hasRecessedOpenings, vAtHeight, WALL_PUSH_RECESSED } from "./city-photo-recess.ts";
 
 const EMPTY_FLATS = new Float32Array(0);
 const WALL_PUSH = 0.018; // ~4.3 cm proud of the procedural wall so photo front wins depth cleanly
@@ -134,7 +133,7 @@ function emitPhotoFront(sink: PhotoSink, relief: PhotoSink, building: MapBuildin
   const tx = dx / lenU, tz = dz / lenU;
   // Outward normal: viewer right is (tx, tz) = (outZ, -outX) -> outX = -tz, outZ = tx
   const nx = -tz, nz = tx;
-  const [u0, vBot, u1, vTop] = edge.uv;
+  const [u0, vBot, u1] = edge.uv;
   const gable = edge.gable.length >= 2 ? edge.gable : [edge.h, edge.h];
   const segs = gable.length - 1;
   const seed = hashOf(building.index + 17) & 511;
@@ -142,6 +141,8 @@ function emitPhotoFront(sink: PhotoSink, relief: PhotoSink, building: MapBuildin
   const wallPush = recessed ? WALL_PUSH_RECESSED : WALL_PUSH;
 
   // Front photo wall split into `segs` vertical strips following the exact real gable silhouette
+  // (split horizontally at edge.splitH when hybrid 64 px/m below 8 m + 34 px/m above 8 m is active)
+  const splitM = edge.splitH ? edge.splitH[0] : Infinity;
   for (let i = 0; i < segs; i++) {
     const t0 = i / segs, t1 = (i + 1) / segs;
     const h0M = Math.min(edge.h, gable[i]!), h1M = Math.min(edge.h, gable[i + 1]!);
@@ -149,15 +150,26 @@ function emitPhotoFront(sink: PhotoSink, relief: PhotoSink, building: MapBuildin
     const x0 = left[0] + dx * t0 + nx * wallPush, z0 = left[1] + dz * t0 + nz * wallPush;
     const x1 = left[0] + dx * t1 + nx * wallPush, z1 = left[1] + dz * t1 + nz * wallPush;
     const su0 = u0 + (u1 - u0) * t0, su1 = u0 + (u1 - u0) * t1;
-    const svTop0 = vBot + (vTop - vBot) * (h0M / edge.h);
-    const svTop1 = vBot + (vTop - vBot) * (h1M / edge.h);
     const xm0 = widthM * t0, xm1 = widthM * t1;
-    sink.quad(
-      [x0, y0, z0], [x1, y0, z1], [x1, yTop1, z1], [x0, yTop0, z0],
-      [nx, 0, nz],
-      [su0, vBot], [su1, vBot], [su1, svTop1], [su0, svTop0],
-      [xm0, 0, seed, 0], [xm1, 0, seed, 0], [xm1, h1M, seed, 0], [xm0, h0M, seed, 0],
-    );
+    if (splitM < Math.min(h0M, h1M) - 0.1) {
+      const yMid = GROUND_Y + splitM / CITY_UNIT, vMid = vAtHeight(edge, splitM);
+      sink.quad(
+        [x0, y0, z0], [x1, y0, z1], [x1, yMid, z1], [x0, yMid, z0], [nx, 0, nz],
+        [su0, vBot], [su1, vBot], [su1, vMid], [su0, vMid],
+        [xm0, 0, seed, 0], [xm1, 0, seed, 0], [xm1, splitM, seed, 0], [xm0, splitM, seed, 0],
+      );
+      sink.quad(
+        [x0, yMid, z0], [x1, yMid, z1], [x1, yTop1, z1], [x0, yTop0, z0], [nx, 0, nz],
+        [su0, vMid], [su1, vMid], [su1, vAtHeight(edge, h1M)], [su0, vAtHeight(edge, h0M)],
+        [xm0, splitM, seed, 0], [xm1, splitM, seed, 0], [xm1, h1M, seed, 0], [xm0, h0M, seed, 0],
+      );
+    } else {
+      sink.quad(
+        [x0, y0, z0], [x1, y0, z1], [x1, yTop1, z1], [x0, yTop0, z0], [nx, 0, nz],
+        [su0, vBot], [su1, vBot], [su1, vAtHeight(edge, h1M)], [su0, vAtHeight(edge, h0M)],
+        [xm0, 0, seed, 0], [xm1, 0, seed, 0], [xm1, h1M, seed, 0], [xm0, h0M, seed, 0],
+      );
+    }
     // Solid gable parapet top cap + rear lip (skip steep drops so caps never hang as black vertical strips!)
     if (Math.abs(h1M - h0M) <= 2.4) {
       const bx0 = x0 - nx * CAP_THICK, bz0 = z0 - nz * CAP_THICK;
@@ -219,52 +231,6 @@ function emitPhotoFront(sink: PhotoSink, relief: PhotoSink, building: MapBuildin
       const stX = left[0] + dx * midT + nx * (wallPush + 0.26 / CITY_UNIT);
       const stZ = left[1] + dz * midT + nz * (wallPush + 0.26 / CITY_UNIT);
       relief.box(stX, GROUND_Y + 0.16 / CITY_UNIT, stZ, tx, tz, nx, nz, wU + 0.14 / CITY_UNIT, 0.32 / CITY_UNIT, 0.52 / CITY_UNIT, stoopCol);
-    }
-  }
-}
-
-function emitSideRearWalls(
-  sink: PhotoSink, shell: Shell, coveredEdges: ReadonlySet<number>, rgb: readonly [number, number, number],
-  party: ReturnType<typeof dressedShells>["party"], trimLum = 0.84,
-): void {
-  const ring = shell.building.rings[0] ?? [];
-  if (ring.length < 3) return;
-  const ccw = ringArea(ring) > 0;
-  const uv: readonly [number, number] = [rgb[0] / 255, rgb[1] / 255];
-  // Pack wall blue (0..1) + row-matched trim luminance (0..0.95) cleanly in facadeMeta.z for Mode 1!
-  const bPacked = Math.floor(Math.max(0, Math.min(255, rgb[2]))) + Math.max(0.35, Math.min(0.95, trimLum));
-  for (let i = 0; i < ring.length; i++) {
-    if (coveredEdges.has(i)) continue;
-    const a = ring[i]!, c = ring[(i + 1) % ring.length]!;
-    const dx = c[0] - a[0], dz = c[1] - a[1], lenU = Math.hypot(dx, dz);
-    if (lenU * CITY_UNIT < 0.35) continue;
-    const nx = (ccw ? dz : -dz) / lenU, nz = (ccw ? -dx : dx) / lenU;
-    for (const st of party.stretches(shell, a, c, (nb, at) => heightAt(nb, at[0], at[1]), shell.group)) {
-      if (st.neighbour || st.twin) continue;
-      const p: Point2 = [a[0] + dx * st.from, a[1] + dz * st.from];
-      const r: Point2 = [a[0] + dx * st.to, a[1] + dz * st.to];
-      const hP = heightAt(shell, p[0], p[1]), hR = heightAt(shell, r[0], r[1]);
-      if (Math.max(hP, hR) - shell.floor < 0.6) continue;
-      const wM = Math.hypot(r[0] - p[0], r[1] - p[1]) * CITY_UNIT;
-      const hmP = (hP - shell.floor) * CITY_UNIT, hmR = (hR - shell.floor) * CITY_UNIT;
-      const ox = nx * WALL_PUSH, oz = nz * WALL_PUSH;
-      // Short step-return walls (< 1.8 m) render as clean row-matched masonry (Mode 2) so they never show dark slabs or clipped half-windows
-      if (wM < 1.8) {
-        const mUv: readonly [number, number] = [rgb[0] / 255, rgb[1] / 255];
-        const mMeta: readonly [number, number, number, number] = [0, 0, rgb[2] / 255, 2];
-        sink.quad(
-          [p[0] + ox, shell.floor, p[1] + oz], [r[0] + ox, shell.floor, r[1] + oz],
-          [r[0] + ox, hR, r[1] + oz], [p[0] + ox, hP, p[1] + oz],
-          [nx, 0, nz], mUv, mUv, mUv, mUv, mMeta, mMeta, mMeta, mMeta,
-        );
-      } else {
-        sink.quad(
-          [p[0] + ox, shell.floor, p[1] + oz], [r[0] + ox, shell.floor, r[1] + oz],
-          [r[0] + ox, hR, r[1] + oz], [p[0] + ox, hP, p[1] + oz],
-          [nx, 0, nz], uv, uv, uv, uv,
-          [0, 0, bPacked, 1], [wM, 0, bPacked, 1], [wM, hmR, bPacked, 1], [0, hmP, bPacked, 1],
-        );
-      }
     }
   }
 }
@@ -368,7 +334,7 @@ export function photoFacadeLevels(map: CityMap, index: BackdropIndex, fromScale:
         const fb = m.fallbacks?.[String(b.index)];
         const rgb = m.colors[String(b.index)] ?? (fb ? [fb[0], fb[1], fb[2]] as const : undefined);
         const trimLum = fb ? (0.3 * fb[3] + 0.6 * fb[4] + 0.1 * fb[5]) / 255 : 0.80;
-        if (shell && rgb) emitSideRearWalls(relief, shell, covered, rgb, party, trimLum);
+        if (shell && rgb) emitSideRearWalls(relief, shell, covered, rgb, party, WALL_PUSH, trimLum);
       }
 
       const chunks: PhotoFacadeChunk[] = [];

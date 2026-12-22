@@ -6,6 +6,7 @@ import path from "node:path";
 import { PNG } from "pngjs";
 import { RECESS_FLAG } from "../src/worlds/engines/street/three/city-photo-recess.ts";
 import { medianOf } from "./city-facades-analyze.ts";
+import { neutralizePaleTrim, scrubSkyKeyPixels, validateRestoredTexture } from "./city-facades-quality.ts";
 import type { RectifiedFacade } from "./city-facades-rectify.ts";
 import type { UnifiedFrontTarget } from "./city-facades-unify.ts";
 
@@ -107,24 +108,19 @@ function detectCleanOpenings(
     }
     const isArched = cTot > 0 && mTot > 0 && (cDark / cTot) < 0.25 && (mDark / mTot) > 0.65;
     const isDoor = y0M < 1.10 && hM > 1.65 && (wM < 1.65 || isArched);
-    // Keep ground-floor basement/railing clutter below y=1.35m flush unless it is a clear full-height doorway
-    const recessThis = allowRecess && (isDoor || y0M >= 1.35);
+    // Keep ground-floor basement/railing clutter below y=1.35m flush unless it is a clear full-height doorway.
+    // Also keep arched openings flush (Mode 3 arch glass handles them cleanly without rectangular alpha seams!)
+    const recessThis = allowRecess && !isArched && (isDoor || y0M >= 1.35);
     const barsX = wM > 1.35 ? 3 : 2;
     const barsY = hM > 2.2 ? 3 : hM > 1.25 ? 2 : 1;
     const flags = (isDoor ? 1 : 0) | (isArched ? 2 : 0) | ((barsX - 1) << 2) | ((barsY - 1) << 4) | (recessThis ? RECESS_FLAG : 0);
 
-    // Stamp alpha=128 STRICTLY inside the exact reported opening box [bx0..bx1, by0..by1] so 3D jambs seal watertight!
+    // Stamp alpha=128 strictly inside [bx0..bx1, by0..by1], padding 2 px of outer wall/frame colour
+    // on the rim so bilinear WebP filtering never produces dotted 1px seams!
     if (recessThis) {
-      const archStart = isArched ? Math.max(0.45, Math.min(0.82, 1 - wM * 0.5 / Math.max(0.5, hM))) : 1.0;
       for (let y = by0; y <= by1; y++) {
-        const uy = 1 - (y - by0) / Math.max(1, by1 - by0);
         for (let x = bx0; x <= bx1; x++) {
           if (rgba[(y * w + x) * 4 + 3]! < 128) continue;
-          if (isArched && uy > archStart) {
-            const ux = (x - bx0) / Math.max(1, bx1 - bx0);
-            const ax = ux * 2 - 1, ay = (uy - archStart) / Math.max(0.08, 1 - archStart);
-            if (ax * ax + ay * ay > 1.0) continue;
-          }
           rgba[(y * w + x) * 4 + 3] = 128;
         }
       }
@@ -149,6 +145,15 @@ export function loadRestoredPilotFacade(
   const w = png.width, h = png.height;
   const maxHM = meta.maxHM;
   const rgba = new Uint8Array(png.data);
+
+  // Clean sky-key bleed & neutralize green/yellow cast on pale trim/stone before hard validation!
+  scrubSkyKeyPixels(rgba, w, h);
+  neutralizePaleTrim(rgba);
+  const check = validateRestoredTexture(rgba);
+  if (!check.ok) {
+    console.warn(`  [REJECT] ${meta.id} failed texture guard: ${check.errors.join("; ")}`);
+    return null;
+  }
 
   const gableCol = new Float32Array(w);
   const rV: number[] = [], gV: number[] = [], bV: number[] = [];
@@ -186,8 +191,28 @@ export function loadRestoredPilotFacade(
     const gx = Math.min(w - 1, Math.round((0.03 + (i / 8) * 0.94) * (w - 1)));
     gableTopM.push(Math.round(gableCol[gx]! * 10) / 10);
   }
+  // Pack hybrid vertical resolution (64 px/m below 8 m, 34 px/m above 8 m) so all 1,775 canal fronts fit under 50 MB on disk!
+  const splitM = 8.0;
+  const outW = w;
+  let outH = h, outRgba = rgba;
+  let splitH: readonly [number, number] | undefined;
+  if (maxHM > splitM + 1.5 && h / maxHM > 46) {
+    const botSrcPx = Math.round(h * (splitM / maxHM));
+    const topSrcPx = h - botSrcPx;
+    const topDstPx = Math.max(32, Math.round((maxHM - splitM) * 34));
+    outH = botSrcPx + topDstPx;
+    outRgba = new Uint8Array(outW * outH * 4);
+    // Upper band [0 .. topDstPx-1] sampled at 34 px/m
+    for (let dy = 0; dy < topDstPx; dy++) {
+      const sy = Math.min(topSrcPx - 1, Math.floor((dy + 0.5) * topSrcPx / topDstPx));
+      outRgba.set(rgba.subarray(sy * w * 4, (sy + 1) * w * 4), dy * outW * 4);
+    }
+    // Lower band [topDstPx .. outH-1] copied 1:1 at full 64 px/m!
+    outRgba.set(rgba.subarray(topSrcPx * w * 4), topDstPx * outW * 4);
+    splitH = [splitM, Number((botSrcPx / outH).toFixed(4))];
+  }
   return {
     cam: meta.cam,
-    fac: { width: w, height: h, maxHM, rgba, wallRgb, trimRgb, gableTopM, windows: wins, hoists: [] },
+    fac: { width: outW, height: outH, maxHM, rgba: outRgba, wallRgb, trimRgb, gableTopM, windows: wins, hoists: [], ...(splitH ? { splitH } : {}) },
   };
 }

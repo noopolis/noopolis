@@ -96,13 +96,13 @@ vec3 realWindowGlass(vec3 photoRgb, vec3 N, vec3 T, vec3 B, vec3 V, vec2 uWin, f
   mirror*=mix(1.,0.06,nightGlow);
 
   // Preserve real crisp white/cream photo glazing bars by day; match natural daylight glass luminance & sky reflection
-  vec3 cleanPhoto=mix(vec3(dot(photoRgb,vec3(.299,.587,.114))),photoRgb,0.74)*vec3(0.98,1.00,1.08);
+  vec3 cleanPhoto=mix(vec3(dot(photoRgb,vec3(.299,.587,.114))),photoRgb,0.88);
   float pLum=dot(cleanPhoto,vec3(.299,.587,.114));
   float pSat=(max(max(cleanPhoto.r,cleanPhoto.g),cleanPhoto.b)-min(min(cleanPhoto.r,cleanPhoto.g),cleanPhoto.b))/max(pLum,0.01);
   float isPhotoBar=smoothstep(0.54,0.66,pLum)*(1.-smoothstep(0.14,0.26,pSat));
   float gShade=1.0-clamp(max(dot(N,sunDir),0.0)*shadowVis,0.0,1.0);
-  vec3 dayWallLit=mix(sunShade(cleanPhoto,N,false,shadowVis)*1.20,cleanPhoto*daylightGain*1.16+vec3(.045,.048,.046),SHADE_LIFT*gShade);
-  vec3 dayGlass=mix(cleanPhoto*mix(0.98,1.18,shadowVis)+vec3(.05,.055,.058),mirror*1.12,fresnel*0.46);
+  vec3 dayWallLit=mix(sunShade(cleanPhoto,N,false,shadowVis)*1.20,cleanPhoto*daylightGain*1.16+vec3(.045,.046,.042),SHADE_LIFT*gShade);
+  vec3 dayGlass=mix(cleanPhoto*mix(0.98,1.18,shadowVis)+vec3(.048,.050,.052),mirror*1.08,fresnel*0.42);
   vec3 dayPane=mix(dayGlass,dayWallLit,isPhotoBar);
   if(sunShadowParams.x>=-0.5&&shadowVis>.05){
     vec3 H=normalize(V+sunDir);
@@ -233,9 +233,13 @@ void main(){
   }
 
   if(mode>1.5){
-    // Mode 2: 3D architectural relief (cornices, hoist beams, parapet caps, stoops)
+    // Mode 2: 3D architectural relief (reveals, jambs, sills, cornices, parapet caps, stoops)
+    // Apply the same warm-neutral SHADE_LIFT as Mode 0 so shaded reveals keep their frame/wall colour (never sky blue!)
     vec3 colRgb=vec3(vUv.x,vUv.y,vMeta.z);
-    vec3 lit=sunShade(colRgb,N,false,shadowVis)+colRgb*spill;
+    float rShade=1.0-clamp(ndl*shadowVis,0.0,1.0);
+    vec3 sunLit=sunShade(colRgb,N,false,shadowVis)*1.18;
+    vec3 skyBounce=colRgb*daylightGain*1.14+vec3(0.044,0.043,0.039);
+    vec3 lit=mix(sunLit,skyBounce,SHADE_LIFT*rShade*(1.-nightGlow))*mix(1.0,0.52,nightGlow)+colRgb*spill;
     fragColor=vec4(skyTint(lit),opacity);
     return;
   }
@@ -256,9 +260,9 @@ void main(){
       vec2 mUv=wallM/2.8;
       vec3 modAlb=texture(detailAlb,vec3(mUv,2.0)).rgb*2.0;
       vec4 nrm=texture(detailNrm,vec3(mUv,2.0));
-      vec2 nxy=(nrm.xy*2.-1.)*0.44*obs;
+      vec2 nxy=(nrm.xy*2.-1.)*0.36*obs;
       surfN=normalize(mat3(T,B,N)*vec3(nxy,sqrt(max(1.-dot(nxy,nxy),.12))));
-      alb*=mix(vec3(1.),modAlb,0.44*obs)*mix(1.,nrm.w,0.38*obs);
+      alb*=mix(vec3(1.),modAlb,0.34*obs)*mix(1.,nrm.w,0.28*obs);
     }
     // Tall Dutch canal-house windows matching real row proportions & row trim tone (never stark white!)
     float bay=2.05, storey=3.15;
@@ -268,14 +272,20 @@ void main(){
     float innerPane=step(0.28,loc.x)*step(loc.x,0.72)*step(0.24,loc.y)*step(loc.y,0.78);
     float thinBar=step(abs(loc.x-0.5),0.013)+step(abs(loc.y-0.52),0.011);
     float hasWin=showWin*step(0.18,h21(cell+bInt*0.13));
-    vec3 wallCol=sunShade(alb,surfN,false,shadowVis)+alb*spill;
+    // Warm-neutral shade bounce keeps north-facing exposed side walls brick-coloured (never a black vertical slab!)
+    float sShade=1.0-clamp(max(dot(surfN,sunDir),0.0)*shadowVis,0.0,1.0);
+    vec3 sunSide=sunShade(alb,surfN,false,shadowVis)*1.20;
+    vec3 bounceSide=alb*daylightGain*1.16+vec3(0.048,0.047,0.043);
+    vec3 wallCol=mix(sunSide,bounceSide,SHADE_LIFT*sShade*(1.-nightGlow))*mix(1.0,0.52,nightGlow)+alb*spill;
     if(hasWin>.5){
       if(innerPane>.5 && thinBar<.5){
         vec2 uWin=vec2((loc.x-0.28)/0.44,(loc.y-0.24)/0.54);
         wallCol=realWindowGlass(vec3(.13,.15,.17),N,T,B,V,uWin,h21(cell+bInt*0.37),2.0,2.0,shadowVis);
       }else{
-        vec3 trim=vec3(trimLum,trimLum*0.98,trimLum*0.93);
-        wallCol=sunShade(trim,N,false,shadowVis)+trim*spill;
+        vec3 trim=vec3(trimLum,trimLum*0.98,trimLum*0.95);
+        vec3 sunT=sunShade(trim,N,false,shadowVis)*1.16;
+        vec3 bounceT=trim*daylightGain*1.14+vec3(0.044,0.043,0.040);
+        wallCol=mix(sunT,bounceT,SHADE_LIFT*sShade*(1.-nightGlow))*mix(1.0,0.52,nightGlow)+trim*spill;
       }
     }
     fragColor=vec4(skyTint(wallCol),opacity);
@@ -289,28 +299,32 @@ void main(){
   if(tex.a<0.72) discard;
 
   vec3 photoRgb=tex.rgb;
-  // Pull stacked warm camera+sun chroma back to true photo brick saturation and neutral-cool sky balance
+  // Keep clean neutral-warm white trim and true brick chroma (no artificial blue tint!)
   float rawL=dot(photoRgb,vec3(.299,.587,.114));
-  photoRgb=mix(vec3(rawL),photoRgb,0.72)*vec3(0.98,1.00,1.08);
+  photoRgb=mix(vec3(rawL),photoRgb,0.88);
   float lum=dot(photoRgb,vec3(.299,.587,.114));
-  float sat=(max(max(photoRgb.r,photoRgb.g),photoRgb.b)-min(min(photoRgb.r,photoRgb.g),photoRgb.b))/max(lum,0.01);
-  float isMasonry=1.-smoothstep(.60,.74,lum)*(1.-smoothstep(.12,.24,sat));
+  float maxC=max(max(photoRgb.r,photoRgb.g),photoRgb.b);
+  float minC=min(min(photoRgb.r,photoRgb.g),photoRgb.b);
+  float sat=(maxC-minC)/max(maxC,0.01);
+  // Brick relief ONLY on true midtone warm/brown brick: zero on dark wood/doors/glass, bright white trim, or saturated red shutters!
+  float inBrickLum=smoothstep(0.24,0.32,lum)*(1.-smoothstep(0.50,0.58,lum));
+  float inBrickSat=smoothstep(0.06,0.12,sat)*(1.-smoothstep(0.32,0.40,sat));
+  float notRedPaint=1.-smoothstep(0.11,0.17,photoRgb.r-photoRgb.g);
+  float isMasonry=inBrickLum*inBrickSat*notRedPaint*step(photoRgb.b,photoRgb.r+0.02);
 
   vec3 surfN=N;
   vec3 alb=photoRgb;
   if(obs>.01 && isMasonry>.05){
     vec2 mUv=wallM/2.6;
-    vec3 modAlb=texture(detailAlb,vec3(mUv,2.0)).rgb*2.0;
     vec4 nrm=texture(detailNrm,vec3(mUv,2.0));
-    vec2 nxy=(nrm.xy*2.-1.)*0.14*obs*isMasonry;
+    vec2 nxy=(nrm.xy*2.-1.)*0.09*obs*isMasonry;
     surfN=normalize(mat3(T,B,N)*vec3(nxy,sqrt(max(1.-dot(nxy,nxy),.12))));
-    alb*=mix(vec3(1.),modAlb,0.06*obs*isMasonry)*mix(1.,nrm.w,0.06*obs*isMasonry);
   }
 
-  // Calibrated to photo-patches.md (sun with sun, shade with shade): crisp sunlit brick + readable sky-bounce shade!
-  vec3 sunLit=sunShade(alb,surfN,false,shadowVis)*1.24;
+  // Calibrated to photo-patches.md (sun with sun, shade with shade): crisp sunlit brick + warm-neutral sky-bounce shade!
+  vec3 sunLit=sunShade(alb,surfN,false,shadowVis)*1.22;
   float shadeAmt=1.0-clamp(ndl*shadowVis,0.0,1.0);
-  vec3 skyBounce=alb*daylightGain*1.18+vec3(0.052,0.055,0.052);
+  vec3 skyBounce=alb*daylightGain*1.16+vec3(0.048,0.047,0.043);
   vec3 litWall=mix(sunLit,skyBounce,SHADE_LIFT*shadeAmt*(1.-nightGlow));
   // Gentle highlight shoulder above 0.85 keeps cream signs & red "Rode Hoed" lettering crisp without clipping
   vec3 overHi=max(litWall-vec3(0.85),vec3(0.0));

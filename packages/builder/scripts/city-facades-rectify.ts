@@ -37,6 +37,7 @@ export interface RectifiedFacade {
   readonly gableTopM: readonly number[];
   readonly windows: readonly (readonly [number, number, number, number, number])[];
   readonly hoists: readonly number[];
+  readonly splitH?: readonly [number, number];
 }
 
 export const AMSTERDAM_STREET_ELLIP_Z = 44.40;
