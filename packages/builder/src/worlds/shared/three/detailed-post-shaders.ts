@@ -209,14 +209,17 @@ void main() {
     float shadowGuard = 0.35 + 0.65 * smoothstep(0.06, 0.26, lum);
     lin *= mix(1.0, ao, uAO * shadowGuard * (1.0 - smoothstep(0.85, 1.8, lum) * 0.85));
   }
-  vec3 exposed = lin * (uExposure * adaptGain / 0.6) + toLinear(bloom) * (uExposure * bloomGain / 0.6);
+  vec3 baseExposed = lin * (uExposure / 0.6);
+  float baseLum = dot(baseExposed, vec3(0.2126, 0.7152, 0.0722));
+  float shadeAdapt = clamp(adaptedStops / 1.5, 0.0, 1.0) * uDay;
+  // Gentle daytime shadow-recovery lift only when eye adaptation opens in deep shade (0 on sunlit squares, aerial, night).
+  float shadowLift = 1.0 + 0.90 * shadeAdapt * (1.0 - smoothstep(0.015, 0.30, baseLum));
+  vec3 exposed = baseExposed * (adaptGain * shadowLift) + toLinear(bloom) * (uExposure * bloomGain / 0.6);
   vec3 aces = clamp(ACES_OUT * acesFit(ACES_IN * exposed), 0.0, 1.0);
   // Soft toe preserve keeps dark brick and timber readable in deep daytime shade (sunlit & night unchanged).
   vec3 softToe = exposed / (exposed + vec3(0.85));
-  float expLum = dot(exposed, vec3(0.2126, 0.7152, 0.0722)) / max(adaptGain, 1.0);
-  float liftShade = smoothstep(1.08, 2.2, adaptGain) * uDay;
-  float toeEnd = mix(0.065, 0.16, liftShade);
-  float acesWeight = mix(0.78, 0.18, uDay * (1.0 - smoothstep(0.008, toeEnd, expLum)));
+  float toeEnd = mix(0.065, 0.22, shadeAdapt);
+  float acesWeight = mix(0.78, 0.18, uDay * (1.0 - smoothstep(0.008, toeEnd, baseLum)));
   vec3 mapped = mix(softToe, aces, acesWeight);
   vec2 q = vUv - 0.5;
   mapped *= 1.0 - uVig * smoothstep(0.32, 0.90, length(q * vec2(1.0, 0.82)));

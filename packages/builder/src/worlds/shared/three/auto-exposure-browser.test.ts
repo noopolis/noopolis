@@ -39,7 +39,7 @@ test("auto exposure adapts shaded eye-height scenes on the GPU while leaving aer
             -40,  60, -4, r, g, b,
           ]);
           const darkWall = quad(0.16, 0.14, 0.13);
-          const brightWall = quad(0.50, 0.48, 0.45);
+          const brightWall = quad(0.45, 0.44, 0.41);
 
           const eyeLow = eyeCamera([0, 0.65, 2], 0, 0, 52, 320, 180);
           eyeLow.perspective.groundY = 0;
