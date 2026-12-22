@@ -16,7 +16,7 @@ import { customLookKey } from "@noopolis/model";
 import { applyCustomLook } from "./person-custom.ts";
 import { fitClothes, type FittedClothes } from "./person-glb-fitted.ts";
 import { parsePersonGlb, type PersonCharacter } from "./person-glb.ts";
-import { cityLit, type CityUniforms } from "./person-glb-light.ts";
+import { cityLit, lightCharacter, type CityUniforms } from "./person-glb-light.ts";
 import { personRig, poseRig, type PersonRig } from "./person-glb-rig.ts";
 import type { BodyInstance, SceneLighting } from "./scene-frame.ts";
 
@@ -74,17 +74,25 @@ export class PersonLayer {
   private disposed = false;
 
   private readonly source: CharacterSource;
-  private readonly cityPass = { value: 0 };
-  private readonly lit: Material["onBeforeCompile"] | undefined;
+  // What the materials compile with in the look drawn now: the city's light, or three.js's own when unset.
+  private lit: Material["onBeforeCompile"] | undefined;
+  private readonly cityLit: Material["onBeforeCompile"] | undefined;
 
   /** `city`: the uniforms the scene's surfaces are lit by; without them the layer's own lights do everywhere. */
   constructor(source: CharacterSource, city?: CityUniforms) {
     this.source = source;
-    this.lit = city && cityLit({ ...city, cityPass: this.cityPass });
+    this.cityLit = city && cityLit(city);
     this.contactGeo.rotateX(-Math.PI / 2);
   }
 
-  begin(): void {
+  /** Starts a frame. `offscreen`: its look lays the scene on the canvas from a target of its own. */
+  begin(offscreen = false): void {
+    const lit = offscreen ? this.cityLit : undefined;
+    if (lit !== this.lit) {
+      this.lit = lit;
+      for (const loaded of this.loaded.values()) if (loaded) lightCharacter(loaded.character.scene, lit);
+      for (const worn of this.worn.values()) lightCharacter(worn.holder, lit);
+    }
     this.frame++;
     this.draws.clear();
     this.posed.length = 0;
@@ -149,11 +157,9 @@ export class PersonLayer {
     return this.posed;
   }
 
-  /** Poses this frame's characters and puts them, and the lights they need, among the frame's objects. `offscreen`:
-   * the look lays the scene on the canvas from a target of its own. */
-  emit(target: Object3D[], lighting: SceneLighting, offscreen = false): void {
+  /** Poses this frame's characters and puts them, and the lights they need, among the frame's objects. */
+  emit(target: Object3D[], lighting: SceneLighting): void {
     this.prepare();
-    this.cityPass.value = offscreen ? 1 : 0;
     this.shown = this.posed.length;
     const cinematic = cinematicLighting();
     const contactAlpha = cinematic ? Math.max(0, 0.36 * (1 - lighting.glow * 0.9)) : 0;
@@ -205,21 +211,13 @@ export class PersonLayer {
       // A character whose joints the rig cannot find keeps its people in their own look.
       personRig(character.scene);
       const clothes = await fitClothes(character, clone);
-      this.light(character.scene);
+      lightCharacter(character.scene, this.lit);
       await this.source.prepare(character.scene, new Scene().add(new HemisphereLight(), new DirectionalLight()));
       if (this.disposed) { release(character.scene); clothes.dispose(); return; }
       this.loaded.set(id, { character, clothes, clone });
     } catch (error) {
       console.error("Character " + id + " did not load; its people keep their own look.", error);
     }
-  }
-
-  // A cloned material does not bring its onBeforeCompile along, so a custom look's take it again.
-  private light(scene: Object3D): void {
-    const { lit } = this;
-    if (lit) scene.traverse((node) => {
-      if (node instanceof Mesh) for (const material of [node.material].flat()) material.onBeforeCompile = lit;
-    });
   }
 
   private forget(id: string, worn: Worn): void {
@@ -239,7 +237,7 @@ export class PersonLayer {
     const scene = loaded.clone(loaded.character.scene), holder = new Group();
     const owned = custom && draw.custom ? applyCustomLook(scene, custom, draw.custom) : [];
     loaded.clothes.dress(scene);
-    this.light(scene);
+    lightCharacter(scene, this.lit);
     holder.add(scene);
     const morphs: Morphs = [];
     scene.traverse((node) => {

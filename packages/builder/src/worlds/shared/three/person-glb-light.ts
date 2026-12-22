@@ -4,9 +4,9 @@
 // A mesh asks for it with receiveShadow; without it (indoors) the layer's own lights stay.
 //
 // The scene's shaders write screen colours whatever they draw into, while three.js encodes its own only on the canvas.
-// So this serves the looks that draw the scene offscreen first (cityPass; detailed-post.ts, cinematic-post.ts,
-// cel-post.ts); where cityPass is off a character draws just as three.js has it.
-import type { IUniform, Material } from "three";
+// So this serves the looks that draw the scene offscreen first (detailed-post.ts, cinematic-post.ts, cel-post.ts); in
+// the others a character keeps three.js's own shaders.
+import { Material, Mesh, type IUniform, type Object3D } from "three";
 import { lightChunk } from "./light-chunks.ts";
 import { personLightChunk } from "./person-light-chunks.ts";
 import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
@@ -16,8 +16,7 @@ export type CityUniforms = Readonly<Record<string, IUniform>>;
 
 // The camera keeps its whole transform in the projection (axis-camera.ts), so view space is the world, and the way to
 // the eye comes from the scene.
-const viewChunk = `uniform highp float cityPass;
-uniform highp vec4 viewEye;
+const viewChunk = `uniform highp vec4 viewEye;
 uniform vec2 viewAway;
 uniform float viewTilt;
 vec3 towardEye(vec3 p){
@@ -33,7 +32,7 @@ void main(){`;
 const vertexPlace = `vec3 cityPoint=(modelMatrix*vec4(transformed,1.)).xyz;
 skyVertex(cityPoint);
 sunVertex(cityPoint);
-vViewPosition=cityPass>.5 && receiveShadow ? towardEye(cityPoint) : -mvPosition.xyz;`;
+vViewPosition=receiveShadow ? towardEye(cityPoint) : -mvPosition.xyz;`;
 
 const fragmentHead = `uniform vec3 daylightGain;
 uniform float nightGlow;
@@ -61,16 +60,12 @@ void main(){`;
 
 // Hair edges soften by coverage (person-custom.ts), which an offscreen target may lack: there their alpha would stay as
 // holes in the picture, so they are cut instead.
-const fragmentColour = `if(cityPass>.5){
-  gl_FragColor.rgb=receiveShadow
-    ? cityLight(screenColour(diffuseColor.rgb),normal,reflectedLight.directSpecular) : screenColour(gl_FragColor.rgb);
+const fragmentColour = `gl_FragColor.rgb=receiveShadow
+  ? cityLight(screenColour(diffuseColor.rgb),normal,reflectedLight.directSpecular) : screenColour(gl_FragColor.rgb);
 #ifdef ALPHA_TO_COVERAGE
   if(gl_FragColor.a<.5) discard;
   gl_FragColor.a=1.;
-#endif
-} else {
-  #include <colorspace_fragment>
-}`;
+#endif`;
 
 const parts = {
   vertexShader: [["void main() {", vertexHead], ["vViewPosition = - mvPosition.xyz;", vertexPlace]],
@@ -86,4 +81,16 @@ export function cityLit(uniforms: CityUniforms): Material["onBeforeCompile"] {
       shader[stage] = shader[stage].replace(from, () => to);
     }
   };
+}
+
+/** Has a character's materials compile with the city's light, or with three.js's own shaders again when unset. */
+export function lightCharacter(scene: Object3D, lit: Material["onBeforeCompile"] = Material.prototype.onBeforeCompile): void {
+  scene.traverse((node) => {
+    if (!(node instanceof Mesh)) return;
+    for (const material of [node.material].flat() as Material[]) {
+      if (material.onBeforeCompile === lit) continue;
+      material.onBeforeCompile = lit;
+      material.needsUpdate = true;
+    }
+  });
 }

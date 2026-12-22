@@ -25,23 +25,26 @@ async function sample({ make, quality, look, cinematic, light, mode, part, round
   const measures = { armZ: .118, legZ: .051, legR: .049, tune: .095 }, one = [1, 1, 1] as const;
   const roof = new Float32Array([[-4, -4], [4, -4], [4, 4], [-4, -4], [4, 4], [-4, 4]].flatMap(([x, z]) => [x!, 3, z!, .5, .5, .5]));
   quality("high");
+  const canvas = document.createElement("canvas"), renderer = make(canvas)!, gl = canvas.getContext("webgl2")!;
+  const frameOf = (minute: number, side: number, roofed: boolean): SceneFrame => ({
+    view: { w, h, scale, ox: w / 2, oy: h / 2 + 75, right: [side, 0, 0], down: [0, -.98, .2 * side], front: [0, .2, .98 * side] },
+    reach: 60, ratio: 1, lighting: light({ minute, light: minute === 780 ? 1 : 0 }, { cloud: 0, sun: 1, rain: 0 }, city, mode("high")),
+    base: { vertices: roof, spans: roofed ? [[0, 6]] : [], alpha: 1, bodies: [] }, layers: [], atmosphere: null, districts: null, backdrop: null,
+    traffic: [{ alpha: 1, bodies: [
+      { shape: new Float32Array(0), at: [-.5 * side, 0, 0], scale: 1, turn: [0, side], step: 0, ink: one, deformation: null,
+        character: { character: "test", id: "a", rest: rest("standing", measures), measures, legs: .385, time: 0, blink: false, talk: 0 } },
+      { shape, normals: ballPart.normals, gait: ballPart.gait, at: [.5 * side, .15, 0], scale: 1, turn: [1, 0], step: 0, ink: one, deformation: null },
+    ] }],
+  });
+  const draw = async (on: typeof renderer, frame: SceneFrame): Promise<void> => {
+    on.paint(frame);
+    for (let i = 0; i < 200 && !on.characters(); i++) { await new Promise((done) => setTimeout(done, 25)); on.paint(frame); }
+    on.paint(frame);
+  };
   for (const [name, wanted, filmed] of [["cinematic", "current", true], ["detailed", "detailed", null]] as const) {
     look(wanted); cinematic(filmed);
-    const canvas = document.createElement("canvas"), renderer = make(canvas)!, gl = canvas.getContext("webgl2")!;
     for (const minute of [780, 1330]) for (const side of [1, -1]) for (const roofed of [false, true]) {
-      const frame: SceneFrame = {
-        view: { w, h, scale, ox: w / 2, oy: h / 2 + 75, right: [side, 0, 0], down: [0, -.98, .2 * side], front: [0, .2, .98 * side] },
-        reach: 60, ratio: 1, lighting: light({ minute, light: minute === 780 ? 1 : 0 }, { cloud: 0, sun: 1, rain: 0 }, city, mode("high")),
-        base: { vertices: roof, spans: roofed ? [[0, 6]] : [], alpha: 1, bodies: [] }, layers: [], atmosphere: null, districts: null, backdrop: null,
-        traffic: [{ alpha: 1, bodies: [
-          { shape: new Float32Array(0), at: [-.5 * side, 0, 0], scale: 1, turn: [0, side], step: 0, ink: one, deformation: null,
-            character: { character: "test", id: "a", rest: rest("standing", measures), measures, legs: .385, time: 0, blink: false, talk: 0 } },
-          { shape, normals: ballPart.normals, gait: ballPart.gait, at: [.5 * side, .15, 0], scale: 1, turn: [1, 0], step: 0, ink: one, deformation: null },
-        ] }],
-      };
-      renderer.paint(frame);
-      for (let i = 0; i < 200 && !renderer.characters(); i++) { await new Promise((done) => setTimeout(done, 25)); renderer.paint(frame); }
-      renderer.paint(frame);
+      await draw(renderer, frameOf(minute, side, roofed));
       const read = (x: number, up: number): Colour => {
         const size = 20, pixels = new Uint8Array(size * size * 4), y = h / 2 - 75 + up * .98 * scale;
         gl.readPixels(Math.round(w / 2 + x * scale - size / 2), Math.round(y - size / 2), size, size, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
@@ -51,9 +54,16 @@ async function sample({ make, quality, look, cinematic, light, mode, part, round
       results.push({ name: [name, minute, side > 0 ? "south" : "north", roofed ? "roof" : "open"].join(" "), error: gl.getError(), drawn: renderer.characters(),
         detailed: read(-.5, .56), simple: read(.5, .65) });
     }
-    renderer.dispose();
   }
-  return results;
+  // Back in the default look, the renderer that has drawn the others draws what a fresh one does.
+  look("current"); cinematic(null);
+  const plain = document.createElement("canvas"), fresh = make(plain)!, frame = frameOf(780, 1, false);
+  await draw(fresh, frame);
+  const wanted = plain.toDataURL();
+  await draw(renderer, frame);
+  const same = canvas.toDataURL() === wanted, drawn = [fresh.characters(), renderer.characters()];
+  fresh.dispose(); renderer.dispose();
+  return { results, same, drawn };
 }
 
 // The character's bytes with a plain shirt of `tone` over plain dark clothes, so only the light differs from the ball's.
@@ -92,8 +102,9 @@ test("a detailed person outdoors is lit as a simple one beside it: noon, night, 
   const page = await browser.newPage(), errors: string[] = [];
   page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
   await page.addScriptTag({ content: bundle.outputFiles[0]!.text });
-  const results = await page.evaluate<Awaited<ReturnType<typeof sample>>>("window.sample()");
+  const { results, same, drawn: people } = await page.evaluate<Awaited<ReturnType<typeof sample>>>("window.sample()");
   expect(errors).toEqual([]);
+  expect([same, people]).toEqual([true, [1, 1]]);
   const level = ([r, g, b]: Colour): number => .3 * r + .59 * g + .11 * b, wrong: string[] = [];
   for (const { name, error, drawn, detailed, simple } of results) {
     expect([error, drawn], name).toEqual([0, 1]);
