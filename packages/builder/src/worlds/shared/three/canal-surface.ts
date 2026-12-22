@@ -6,7 +6,7 @@ import {
 } from "three";
 import type { RenderLook } from "../../core/index.ts";
 import type { AxisView } from "./axis-camera.ts";
-import type { Bounds3 } from "./occlusion.ts";
+import type { Bounds3, Occlusion } from "./occlusion.ts";
 import { renderList } from "./scene-renderer-parts.ts";
 import type { SceneFrame } from "./scene-frame.ts";
 import { streetTexture } from "./street-texture.ts";
@@ -14,17 +14,21 @@ import { qualityProfile } from "./quality.ts";
 import { TreeDraws, type InstanceFrame } from "./tree-draws.ts";
 import { TREE_CARD, type TreeFrame } from "./tree-field.ts";
 import { waterNormalMap } from "./water-normal-map.ts";
+import { WaterSeen } from "./water-seen.ts";
 
 const MIRROR_LIMIT = 960;
 const PHONE_MIRROR_LIMIT = 320;
 const REFLECT_RANGE = 62.5; // 150 m in city units (2.4 m / unit)
+const REFLECT_FAR = 250; // 600 m, for a skyline the eye sees over wide water
+const EYE_REST = .001; // An eye that moved further than 2.4 mm needs a new mirror: an old one follows turns, not steps.
+const REVEAL_MS = 150;
 const SLOW_FRAME_MS = 25;
 const flip = new Matrix4().makeScale(1, -1, 1);
 
 /** The centre of a tile and half its size. */
 type ReflectBounds = Pick<Bounds3, "x" | "z" | "dx" | "dz">;
 export interface BeginMirrorOptions {
-  /** How much of the mirror the water in view needs, 0 (none) to 1. */
+  /** How much water may be in view: 0 for none, 1 for open water, and a sliver under a third. */
   readonly waterInView?: () => number;
   readonly defer?: boolean;
   readonly nowMs?: number;
@@ -58,6 +62,7 @@ function viewFocusXZ(view: AxisView): readonly [number, number] {
 
 export class CanalSurface {
   private readonly trees = new TreeDraws();
+  readonly water = new WaterSeen();
   private readonly cards = new WeakMap<TreeFrame, InstanceFrame>();
   private readonly camera = new Camera();
   private readonly scene = new Scene();
@@ -83,14 +88,18 @@ export class CanalSurface {
   private level = 0;
   private strength = 0;
   private drawing = false;
+  private reveal = 0;
   private focusX = 0;
+  private focusY = 0;
   private focusZ = 0;
   private lastFx = NaN;
+  private lastFy = NaN;
   private lastFz = NaN;
   private lastFrontX = 0;
   private lastFrontY = 0;
   private lastFrontZ = 0;
   private renderFx = NaN;
+  private renderFy = NaN;
   private renderFz = NaN;
   private renderFrontX = 0;
   private renderFrontY = 0;
@@ -106,13 +115,18 @@ export class CanalSurface {
 
   get planarActive(): boolean { return this.uniforms.planarWater.value; }
 
-  /** True when a tile should be drawn into the planar reflection pass (<= 150 m, LOD < 3). */
-  withinReflectRange(bounds?: ReflectBounds, tileLevel?: number): boolean {
+  /** True when a tile should be drawn into the planar reflection pass: within 150 m (LOD < 3), and further out only
+   *  what a low eye sees itself. Narrow canals hide their far tiles, so only wide water pays for a skyline. */
+  withinReflectRange(bounds?: Bounds3, tileLevel?: number, eye?: Occlusion | null): boolean {
     if (!this.uniforms.planarWater.value) return true;
-    if (tileLevel !== undefined && tileLevel >= 3) return false;
-    if (!bounds) return true;
-    const dx = Math.max(0, Math.abs(this.focusX - bounds.x) - bounds.dx), dz = Math.max(0, Math.abs(this.focusZ - bounds.z) - bounds.dz);
-    return dx * dx + dz * dz <= REFLECT_RANGE * REFLECT_RANGE;
+    if (!bounds) return tileLevel === undefined || tileLevel < 3;
+    const away = this.distance(bounds);
+    if (away <= REFLECT_RANGE && (tileLevel === undefined || tileLevel < 3)) return true;
+    return !!eye && away <= REFLECT_FAR - 12 * Math.max(0, this.focusY - 2) && !eye.hidden(bounds);
+  }
+
+  private distance({ x, z, dx, dz }: ReflectBounds): number {
+    return Math.hypot(Math.max(0, Math.abs(this.focusX - x) - dx), Math.max(0, Math.abs(this.focusZ - z) - dz));
   }
 
   // The rippled, lower-resolution mirror needs only the baked canopy and trunk.
@@ -134,9 +148,7 @@ export class CanalSurface {
     const positions = batch.getAttribute("itemAtScale");
     if (!positions || Math.abs(positions.getY(0) - this.level) >= .001) return false;
     if (!this.uniforms.planarWater.value) return true;
-    const dx = positions.getX(0) - this.focusX;
-    const dz = positions.getZ(0) - this.focusZ;
-    return dx * dx + dz * dz <= REFLECT_RANGE * REFLECT_RANGE;
+    return this.distance({ x: positions.getX(0), z: positions.getZ(0), dx: 0, dz: 0 }) <= REFLECT_RANGE;
   }
 
   // The reflected camera can see walls hidden from the eye. Request their
@@ -158,7 +170,23 @@ export class CanalSurface {
       const hasWaterTile = canSeePlane && !!frame.backdrop?.tiles.some(({ tile }) =>
         (tile.layers[layer + 1] ?? 0) > (tile.layers[layer] ?? 0),
       );
-      const strength = (perspective ? 1 : Math.min(1, (scale - 2.5) / 3.5)) * (hasWaterTile ? options?.waterInView?.() ?? 1 : 0);
+      const near = perspective ? 1 : Math.max(0, Math.min(1, (scale - 2.5) / 3.5));
+      const open = hasWaterTile && near > 0 ? options?.waterInView?.() ?? 1 : 0;
+      const now = options?.nowMs ?? (typeof performance !== "undefined" ? performance.now() : 0);
+      const dt = this.lastBeginMs > 0 ? Math.max(0, now - this.lastBeginMs) : 0;
+      if (dt > 0 && dt < 120) this.emaMs = this.emaMs * 0.8 + dt * 0.2;
+      this.lastBeginMs = now;
+      const [fx, fz] = viewFocusXZ(frame.view), fy = perspective?.eye[1] ?? 0;
+      const frontX = front[0] ?? 0, frontY = front[1] ?? 0, frontZ = front[2] ?? 0;
+      const turning = Math.abs(frontX - this.lastFrontX) + Math.abs(frontY - this.lastFrontY) + Math.abs(frontZ - this.lastFrontZ) > 0.002;
+      const cut = !(Math.hypot(fx - this.lastFx, fy - this.lastFy, fz - this.lastFz) <= 10)
+        || frontX * this.lastFrontX + frontY * this.lastFrontY + frontZ * this.lastFrontZ < 0.85;
+      this.lastFx = this.focusX = fx; this.lastFy = this.focusY = fy; this.lastFz = this.focusZ = fz;
+      this.lastFrontX = frontX; this.lastFrontY = frontY; this.lastFrontZ = frontZ;
+      // Water that comes out from behind a tree or a shed gets its reflection over a few frames, not at once.
+      const seen = this.water.begin(open > 0, cut), step = Math.max(1, dt) / REVEAL_MS;
+      this.reveal = cut ? 1 : Math.max(0, Math.min(1, this.reveal + (seen ? step : -step)));
+      const strength = seen ? near * this.reveal * Math.max(0, Math.min(1, open * 1.5 - .5)) : 0;
       if (strength <= 0) {
         this.uniforms.mirrorDepth.value = null;
         this.strength = mirrorStrength.value = 0;
@@ -167,24 +195,10 @@ export class CanalSurface {
         this.trees.draw(null);
         return false;
       }
-      const now = options?.nowMs ?? (typeof performance !== "undefined" ? performance.now() : 0);
-      if (this.lastBeginMs > 0 && now > this.lastBeginMs) {
-        const dt = now - this.lastBeginMs;
-        if (dt < 120) this.emaMs = this.emaMs * 0.8 + dt * 0.2;
-      }
-      this.lastBeginMs = now;
-      const [fx, fz] = viewFocusXZ(frame.view);
-      const frontX = front[0] ?? 0, frontY = front[1] ?? 0, frontZ = front[2] ?? 0;
-      const moving = Number.isFinite(this.lastFx) && (
-        Math.hypot(fx - this.lastFx, fz - this.lastFz) > 0.01
-        || Math.abs(frontX - this.lastFrontX) + Math.abs(frontY - this.lastFrontY) + Math.abs(frontZ - this.lastFrontZ) > 0.002
-      );
-      const jumped = !Number.isFinite(this.renderFx)
-        || Math.hypot(fx - this.renderFx, fz - this.renderFz) > 10
-        || (frontX * this.renderFrontX + frontY * this.renderFrontY + frontZ * this.renderFrontZ) < 0.85;
-      this.lastFx = fx; this.lastFz = fz;
-      this.lastFrontX = frontX; this.lastFrontY = frontY; this.lastFrontZ = frontZ;
-      this.focusX = fx; this.focusZ = fz;
+      // An old mirror stays right while the eye turns (mirrorProject), but not once it changed its place. Parallel
+      // rays reflect alike from everywhere, so a flat view keeps its mirror while it pans.
+      const stale = !(Math.hypot(fx - this.renderFx, fy - this.renderFy, fz - this.renderFz) <= (perspective ? EYE_REST : 10))
+        || frontX * this.renderFrontX + frontY * this.renderFrontY + frontZ * this.renderFrontZ < 0.85;
       const isPhone = tier === "low";
       const width = Math.min(isPhone ? PHONE_MIRROR_LIMIT : MIRROR_LIMIT, Math.max(1, Math.round(w * (isPhone ? 0.25 : 0.5))));
       const height = Math.max(1, Math.round(h * (width / Math.max(1, w))));
@@ -201,8 +215,8 @@ export class CanalSurface {
       this.level = rawSurface.waterY;
       this.strength = strength;
       this.planarTick++;
-      const halfRate = isPhone || moving || this.emaMs > SLOW_FRAME_MS;
-      const reuse = this.planarReady && !jumped && (!!options?.defer || (halfRate && (this.planarTick & 1) === 0));
+      const halfRate = isPhone || turning || this.emaMs > SLOW_FRAME_MS;
+      const reuse = this.planarReady && !stale && (!!options?.defer || (halfRate && (this.planarTick & 1) === 0));
       // Reuse the cached mirror cleanly: nothing is cleared or queued, and mirrorProject locks reflections to world space.
       if (reuse) {
         this.uniforms.mirrorDepth.value = this.target.depthTexture;
@@ -212,7 +226,7 @@ export class CanalSurface {
       }
       this.drawing = true;
       this.planarReady = false; // Only a finished render may be reused.
-      this.renderFx = fx; this.renderFz = fz;
+      this.renderFx = fx; this.renderFy = fy; this.renderFz = fz;
       this.renderFrontX = frontX; this.renderFrontY = frontY; this.renderFrontZ = frontZ;
       this.uniforms.mirrorDepth.value = null;
       mirrorStrength.value = 0;
@@ -220,6 +234,7 @@ export class CanalSurface {
       return true;
     }
 
+    this.water.begin(false, true);
     this.planarReady = false;
     this.lastBeginMs = 0;
     this.emaMs = 16.7;
@@ -309,6 +324,7 @@ export class CanalSurface {
     this.lastBeginMs = 0;
     this.lastFx = this.renderFx = NaN;
     this.trees.dispose();
+    this.water.dispose();
     this.target.depthTexture?.dispose();
     this.target.dispose();
     this.uniforms.streetTile.value?.dispose();

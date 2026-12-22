@@ -154,7 +154,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     for (let layer = layers - 1; layer >= 0; layer--)
       if (layer === sink?.layer) layerDraw(layer, materials.groundHole(), sink.lift);
       else layerDraw(layer, material);
-    if (sink) layerDraw(sink.layer, materials.groundSunken(detailedLook));
+    if (sink) canal.water.hold(list, () => layerDraw(sink.layer, materials.groundSunken(detailedLook)));
   }
   // Backdrop tiles around their holes, solid, or (`ghost`) only the spans given, faint.
   function backdropTiles(draws: readonly TileDraw[], ghost = false, reflect?: typeof mirror): void {
@@ -168,7 +168,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const base = tile.mergedBlock ? block ??= materials.facade(ghost, detailedLook, true) : solidWall;
       const flat = materials.faded(tile.indoor ? enclosedFlat : solidFlat, fade), wall = materials.faded(base, fade);
       const [plain, walls] = held;
-      const tileReflect = reflect && (!canal.planarActive || canal.withinReflectRange(visibility.casterBounds(tile, "flat") ?? visibility.casterBounds(tile, "wall"), tile.level)) ? reflect : undefined;
+      const tileReflect = reflect && (!canal.planarActive || canal.withinReflectRange(visibility.casterBounds(tile, "flat") ?? visibility.casterBounds(tile, "wall"), tile.level, visibility.active)) ? reflect : undefined;
       if (!ghost && order.active) order.before(visibility.casterBounds(tile, "flat"), !!cuts?.length || fade < 1);
       for (const { span: [a, b, c, d], height } of cuts ?? []) {
         if (b > a) for (const material of sections.materials(flat, height)) emit(plain.range(a, b - a), material);
@@ -335,7 +335,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         renderer.render(scene, camera); renderer.clearDepth();
         camera.set(activeView, frame.reach);
       } else if (state.snapped) camera.set(state.snapped.view, frame.reach);
-      renderList(renderer, camera, scene, list);
+      renderList(renderer, camera, scene, list); canal.water.count(renderer, camera);
       looks.finishScene(state, frame.view, frame.reach, frame.lighting.glow, camera.projectionMatrixInverse, { groundY: frame.backdrop ? 0.30 : 0, indoor: frame.layers.some(l => l.indoor) || (!frame.base && frame.layers.length > 0), clock: frame.water?.clock, sunElevation: frame.lighting.sun?.elevation, captureMode: isCapture });
       if (sharp.length) { camera.set(frame.view, frame.reach); renderList(renderer, camera, scene, sharp); }
       models.end();

@@ -19,7 +19,7 @@ interface TileBounds {
 }
 
 const waterBox = new Box3(), frustum = new Frustum();
-const WATER_SLIVER = 48, WATER_FULL = 144; // Of the 9,216 screen cells: 0.5 and 1.6 percent of the picture.
+const WATER_FULL = 144; // Of the 9,216 screen cells: 1.6 percent of the picture.
 const WATER_CELL = 2; // About 5 m, so a long canal triangle does not count as water inland.
 
 // The water as small boxes: the grid cells its triangles touch, cut to the triangles' own bounds.
@@ -159,7 +159,7 @@ export class TileOcclusion {
     return !!b && this.buffer.box(b.x,b.y,b.z,b.dx,b.dy + Math.abs(lift),b.dz);
   }
 
-  /** 1 with open water in view, 0 when none shows or only a sliver between houses, and a fade between. */
+  /** 1 with open water in view, 0 when large walls hide all of it, and the share of open water between. */
   waterInView({ backdrop }: SceneFrame, projection: Matrix4): number {
     // The canal shows through an opening at street height.
     const open = new Set<number>(), { active } = this, lift = backdrop?.sunken?.lift ?? 0;
@@ -173,7 +173,7 @@ export class TileOcclusion {
       }
       if (open.size >= WATER_FULL) return 1;
     }
-    return Math.max(0, (open.size - WATER_SLIVER) / (WATER_FULL - WATER_SLIVER));
+    return open.size / WATER_FULL;
   }
 
   // Additional holes for the colour pass only. Trim ends freely, but keep
