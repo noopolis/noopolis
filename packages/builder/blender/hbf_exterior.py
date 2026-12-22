@@ -192,12 +192,12 @@ def _build_3d_portal_letters(col: bpy.types.Collection, mats: dict[str, bpy.type
     for end_sgn, tag in ((1.0, "South"), (-1.0, "North")):
         curve = bpy.data.curves.new(f"PortalText_{tag}", type="FONT")
         curve.body = "Berlin  Hauptbahnhof"
-        curve.size = 2.05
+        curve.size = 2.25
         curve.space_character = 1.04
         curve.align_x = "CENTER"
         curve.align_y = "CENTER"
-        curve.extrude = 0.14
-        curve.bevel_depth = 0.015 if not phone else 0.0
+        curve.extrude = 0.24
+        curve.bevel_depth = 0.02 if not phone else 0.0
         curve.resolution_u = 3 if phone else 6
         if font_data is not None:
             curve.font = font_data

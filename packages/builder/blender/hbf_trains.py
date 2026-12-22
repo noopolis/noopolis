@@ -43,8 +43,12 @@ def _material_for_part(part_tag: str, cache: dict[str, bpy.types.Material]) -> b
             bsdf.inputs["Roughness"].default_value = 0.2
         else:
             is_dark = sum(rgb) < 0.12
-            bsdf.inputs["Roughness"].default_value = 0.26 if not is_dark else 0.35
-            bsdf.inputs["Metallic"].default_value = 0.18 if not is_dark else 0.10
+            bsdf.inputs["Roughness"].default_value = 0.24 if not is_dark else 0.35
+            bsdf.inputs["Metallic"].default_value = 0.16 if not is_dark else 0.10
+            if not is_dark:
+                # Subtle sky/station ambient bounce so S-Bahn yellow/red & ICE white/red liveries stay vivid in shade!
+                bsdf.inputs["Emission Color"].default_value = (*rgb, 1.0)
+                bsdf.inputs["Emission Strength"].default_value = 0.42
     else:
         bsdf.inputs["Base Color"].default_value = (0.18, 0.20, 0.22, 1.0)
         bsdf.inputs["Roughness"].default_value = 0.45

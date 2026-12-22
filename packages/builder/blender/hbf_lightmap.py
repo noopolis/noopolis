@@ -118,8 +118,9 @@ def _add_hall_bake_lamps(col: bpy.types.Collection) -> None:
 def _add_upper_bake_lamps(col: bpy.types.Collection) -> None:
     for s_u in (-60.0, -20.0, 20.0, 60.0):
         _area_light(col, f"LmUpperVault_{s_u}", (s_u, 12.0, 21.0), 34.0, 38.0, 9000.0, (1.0, 0.98, 0.96))
-    # Bright warm daylight bounce under the north viaduct soffit (View 1!)
-    _area_light(col, "LmUpperSoffit", (10.0, 44.0, 5.8), 28.0, 12.0, 5200.0, (0.98, 0.97, 0.96), math.pi)
+    # Bright warm daylight bounce onto north viaduct concrete fascia & underside (matches View 1 upper-tracks-03!)
+    _area_light(col, "LmUpperSoffit", (0.0, 46.0, 7.2), 42.0, 12.0, 9500.0, (0.98, 0.97, 0.95), math.pi * 0.65)
+    _area_light(col, "LmUpperFascia", (0.0, 48.0, 10.5), 44.0, 6.0, 8500.0, (0.98, 0.97, 0.96), math.pi * 0.45)
 
 
 def _add_tief_bake_lamps(col: bpy.types.Collection) -> None:

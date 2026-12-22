@@ -141,7 +141,7 @@ async function parseLandmarkGlb(
           let cloned = groupCloneCache.get(orig);
           if (!cloned) {
             cloned = orig.clone();
-            applyDualLightmapShader(cloned, groupGi);
+            applyDualLightmapShader(cloned, groupGi, isHall && isHallFloor);
             groupCloneCache.set(orig, cloned);
           }
           mat = cloned;
@@ -152,11 +152,29 @@ async function parseLandmarkGlb(
         if (!seenTarget.has(mat)) {
           seenTarget.add(mat);
           const isDaylightGlass = low.includes("daylightglass");
-          if (isHallFloor) { mat.color.setRGB(8.2, 8.8, 9.6); mat.roughness = 0.085; }
+          // Calibrated cool-neutral granite floor (target shade 115,120,136 / sun 161,172,191, B-R = 20..28!)
+          if (isHallFloor) { mat.color.setRGB(21.5, 18.2, 13.8); mat.roughness = 0.085; }
+          if (isUpper && low.includes("concretesmooth")) { mat.color.setRGB(3.6, 3.55, 3.45); }
+          if (low.includes("plazagranite")) { mat.color.setRGB(1.42, 1.38, 1.34); }
           if (low.includes("banner")) mat.emissiveIntensity = 0.30;
           else if (low.includes("sign") || low.includes("dbblue")) mat.emissiveIntensity = Math.min(mat.emissiveIntensity, 1.25);
+          else if (low.includes("trainpart") && !low.includes("glass")) {
+            const lum = mat.color.r + mat.color.g + mat.color.b;
+            if (lum > 0.14) {
+              mat.emissive.copy(mat.color);
+              mat.emissiveIntensity = isTief ? 1.18 : 1.08;
+            }
+          } else if (low.includes("portalletters")) {
+            // Crisp white from sunlit south exterior; shaded silhouette from north interior against bright sky!
+            mat.color.setRGB(0.98, 0.99, 1.0);
+            mat.emissive.setRGB(0.0, 0.0, 0.0);
+            mat.emissiveIntensity = 0.0;
+            mat.roughness = 0.35;
+          }
           mat.envMap = isInterior && !isGlass ? interiorEnv : skyEnv;
-          const baseIntensity = isGlass ? 2.45 : isHallFloor ? 3.5 : isTief && low.includes("ceilingslat") ? 0.85 : isInterior ? 0.26 : 0.72;
+          const baseIntensity = low.includes("glasscurtain")
+            ? 3.8
+            : isGlass ? 2.55 : isHallFloor ? 1.45 : isTief && low.includes("ceilingslat") ? 1.05 : isInterior ? 0.28 : 0.78;
           mat.envMapIntensity = baseIntensity;
           envTargets.push({ mat, baseIntensity, isInterior, isDaylightGlass });
         }

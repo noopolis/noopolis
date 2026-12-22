@@ -269,7 +269,7 @@ def create_material_library(tex_dir: str = DEFAULT_TEX_DIR, max_tex: int = 512) 
     m["granite_light"] = build_pbr_from_maps("HbfGraniteLight", *make_granite_maps(gen_dir, "GranL", (0.66, 0.64, 0.61), sz, 4, 0.26, 11), 0.0, 0.26, 0.34)
     m["granite_dark"] = build_pbr_from_maps("HbfGraniteDark", *make_granite_maps(gen_dir, "GranD", (0.44, 0.44, 0.46), sz, 4, 0.22, 17), 0.04, 0.22, 0.34)
     m["granite_cream"] = build_pbr_from_maps("HbfGraniteCream", *make_granite_maps(gen_dir, "GranC", (0.72, 0.69, 0.62), sz, 4, 0.26, 23), 0.0, 0.26, 0.34)
-    m["plaza_granite"] = build_pbr_from_maps("HbfPlazaGranite", *make_granite_maps(gen_dir, "PlazaG", (0.62, 0.60, 0.57), sz, 4, 0.42, 31), 0.0, 0.42, 0.40)
+    m["plaza_granite"] = build_pbr_from_maps("HbfPlazaGranite", *make_granite_maps(gen_dir, "PlazaG", (0.76, 0.74, 0.70), sz, 4, 0.42, 31), 0.0, 0.42, 0.36)
 
     # 2. Ribbed tactile platform guide strip & platform coping edge
     td, tn = make_tactile_maps(gen_dir, 256 if hi else 128)
@@ -300,12 +300,12 @@ def create_material_library(tex_dir: str = DEFAULT_TEX_DIR, max_tex: int = 512) 
     m["stainless"] = make_flat_material("HbfStainless", (0.56, 0.57, 0.59), 0.38, 0.65)
 
     # 5. TINTED, MIRRORING DARK-TEAL ARCHITECTURAL GLASS + crystal-clear neutral balustrade glass (NO hard blue stripe!)
-    m["glass_portal"] = make_flat_material("HbfGlassPortal", (0.05, 0.24, 0.30), 0.03, 0.38, alpha=0.56)
-    m["glass_curtain"] = make_flat_material("HbfGlassCurtain", (0.04, 0.21, 0.28), 0.035, 0.42, alpha=0.78)
+    m["glass_portal"] = make_flat_material("HbfGlassPortal", (0.04, 0.22, 0.28), 0.025, 0.42, alpha=0.62)
+    m["glass_curtain"] = make_flat_material("HbfGlassCurtain", (0.04, 0.21, 0.28), 0.03, 0.44, alpha=0.80)
     m["glass_vault"] = make_flat_material("HbfGlassVault", (0.14, 0.30, 0.35), 0.04, 0.28, alpha=0.34)
     m["glass_clear"] = make_flat_material("HbfGlassClear", (0.82, 0.86, 0.90), 0.04, 0.10, alpha=0.13)
-    # Real 3D extruded white architectural letters standing cleanly IN FRONT OF the glass portal (never hidden behind grid!)
-    m["portal_letters"] = make_flat_material("HbfPortalLetters", (0.97, 0.98, 1.0), 0.20, 0.04, emission=0.45)
+    # Real 3D extruded white architectural letters standing cleanly IN FRONT OF the glass portal (crisp both outside & mirrored inside!)
+    m["portal_letters"] = make_flat_material("HbfPortalLetters", (0.98, 0.99, 1.0), 0.18, 0.04, emission=1.15)
 
     # 6. Luminous cobalt DB blue (matches video RGB ~39,28,150!), lighting, warm shop glow, ticket machines & wood benches
     m["db_blue"] = make_flat_material("HbfDbBlue", (0.045, 0.032, 0.44), 0.24, 0.10, emission=0.45)

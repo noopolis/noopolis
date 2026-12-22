@@ -218,15 +218,15 @@ def build_main_hall(col: bpy.types.Collection, mats: dict[str, bpy.types.Materia
     for w_idx, (s0, s1) in enumerate(((-16.5, -3.4), (3.4, 16.5))):
         t0, t1 = -14.0, 2.2
         sm = 0.5 * (s0 + s1)
-        # Light warm architectural stone lower walls + bright continuous recessed soffit LED strips!
+        # Light warm architectural stone lower walls lining ONLY the below-floor pit (low_z..eg_z, flush with concourse floor!)
         b.quad("warm_well_wall", [to_blender(s0, t0, low_z), to_blender(s1, t0, low_z),
-                                  to_blender(s1, t0, og_z - 0.9), to_blender(s0, t0, og_z - 0.9)])
+                                  to_blender(s1, t0, eg_z), to_blender(s0, t0, eg_z)])
         b.quad("warm_well_wall", [to_blender(s1, t1, low_z), to_blender(s0, t1, low_z),
                                   to_blender(s0, t1, eg_z), to_blender(s1, t1, eg_z)])
         b.quad("warm_well_wall", [to_blender(s0, t1, low_z), to_blender(s0, t0, low_z),
-                                  to_blender(s0, t0, og_z - 0.9), to_blender(s0, t1, og_z - 0.9)])
+                                  to_blender(s0, t0, eg_z), to_blender(s0, t1, eg_z)])
         b.quad("warm_well_wall", [to_blender(s1, t0, low_z), to_blender(s1, t1, low_z),
-                                  to_blender(s1, t1, og_z - 0.9), to_blender(s1, t0, og_z - 0.9)])
+                                  to_blender(s1, t1, eg_z), to_blender(s1, t0, eg_z)])
         # Lower track level floor + bright cream lower platform + bright warm overhead strip lights + ICE coach visible below!
         b.quad("slab_track", [to_blender(s0, t0, low_z), to_blender(s1, t0, low_z),
                               to_blender(s1, t1, low_z), to_blender(s0, t1, low_z)])

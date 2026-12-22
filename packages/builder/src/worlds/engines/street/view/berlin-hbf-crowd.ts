@@ -107,10 +107,12 @@ function buildHbfSpots(): readonly HbfSpot[] {
   ];
   for (const [s, t, ds, dt, moving] of ogPeople) add("hall", s, t, 4.65, ds, dt, { moving, span: 10 });
 
-  // Washingtonplatz south entrance plaza pedestrians
+  // Washingtonplatz south entrance plaza pedestrians (clearly visible in View 3 outside & View 5 inside!)
   const plazaPeople: readonly (readonly [number, number, number, number, boolean])[] = [
     [-9.5, 92, 0.8, -0.6, true], [-5.5, 96, 0.3, -0.9, true], [-2.0, 88, 0, -1, true], [1.8, 92, -0.2, 1, true],
     [5.2, 95, -0.4, -0.9, true], [8.8, 90, -0.6, -0.8, true], [-4.0, 84, 0.1, -1, false], [3.5, 84, -0.1, -1, false],
+    [-6.5, 118, 0.85, -0.5, true], [-3.2, 122, -0.2, -0.98, false], [2.4, 124, -0.3, -0.95, true], [5.8, 120, -0.7, -0.7, true],
+    [-8.0, 74, 0.6, 0.8, true], [-2.5, 72, 0.1, 0.98, true], [3.0, 74, -0.4, 0.9, true], [7.5, 71, -0.8, 0.6, false],
   ];
   for (const [s, t, ds, dt, moving] of plazaPeople) add("hall", s, t, 0.12, ds, dt, { moving, span: 12 });
 

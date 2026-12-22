@@ -17,15 +17,15 @@ def build_tiefbahnhof(col: bpy.types.Collection, mats: dict[str, bpy.types.Mater
     track_centres = [-26.8, -15.2, -12.8, -1.2, 1.2, 12.8, 15.2, 26.8]
     divider_s = [-14.0, 0.0, 14.0]
 
-    # 1. Dark ballastless slab track bed + COMPLETELY CLOSED dark slatted ceiling & concrete cross-girders (ZERO sky!)
+    # 1. Dark ballastless slab track bed (normal +Z UP!) + CLOSED bright metallic slatted ceiling (normal -Z DOWN!)
     b.quad("slab_track", [
-        to_blender(-30.0, -half_len, track_z), to_blender(30.0, -half_len, track_z),
-        to_blender(30.0, half_len, track_z), to_blender(-30.0, half_len, track_z),
+        to_blender(-30.0, half_len, track_z), to_blender(30.0, half_len, track_z),
+        to_blender(30.0, -half_len, track_z), to_blender(-30.0, -half_len, track_z),
     ])
     b.box("ceiling_dark", to_blender(0.0, 0.0, ceil_z + 0.45), (61.2, half_len * 2.04, 0.72))
     b.quad("ceiling_slat", [
-        to_blender(-30.0, half_len, ceil_z), to_blender(30.0, half_len, ceil_z),
-        to_blender(30.0, -half_len, ceil_z), to_blender(-30.0, -half_len, ceil_z),
+        to_blender(-30.0, -half_len, ceil_z), to_blender(30.0, -half_len, ceil_z),
+        to_blender(30.0, half_len, ceil_z), to_blender(-30.0, half_len, ceil_z),
     ])
     for ct in (-52.0, -34.0, -16.0, 2.0, 20.0, 38.0, 56.0):
         b.box("ceiling_dark", to_blender(0.0, ct, ceil_z - 0.18), (60.0, 0.90, 0.44))
@@ -39,15 +39,18 @@ def build_tiefbahnhof(col: bpy.types.Collection, mats: dict[str, bpy.types.Mater
             # Distant receding pairs of white tunnel lights (matching right side of lower-tracks-06!)
             b.box("led_white", to_blender(ts - 1.1, end_t + (-4.0 if end_t > 0 else 4.0), 4.6), (0.24, 0.8, 0.12))
 
-    # Concrete track-pair separation walls with crisp "H 210 m" stop marker plaques facing the right platform!
+    # Concrete track-pair separation walls with crisp double-sided "H 210 m" stop marker plaques!
     for ds in divider_s:
         b.box("concrete_smooth", to_blender(ds, 0.0, track_z + 0.55), (0.36, half_len * 1.95, 1.10), bevel=0.02)
         b.box("granite_cream", to_blender(ds, 0.0, track_z + 1.12), (0.44, half_len * 1.95, 0.08), bevel=0.015)
         for ht in (-14.5, 14.0):
             b.box("steel_dark", to_blender(ds, ht, track_z + 0.72), (0.46, 0.36, 0.68), bevel=0.01)
-            q = [to_blender(ds + 0.24, ht + 0.17, track_z + 0.39), to_blender(ds + 0.24, ht - 0.17, track_z + 0.39),
-                 to_blender(ds + 0.24, ht - 0.17, track_z + 1.05), to_blender(ds + 0.24, ht + 0.17, track_z + 1.05)]
-            b.quad("h_marker", q, (0.0, 0.0, 1.0, 1.0))
+            q_e = [to_blender(ds + 0.24, ht + 0.17, track_z + 0.39), to_blender(ds + 0.24, ht - 0.17, track_z + 0.39),
+                   to_blender(ds + 0.24, ht - 0.17, track_z + 1.05), to_blender(ds + 0.24, ht + 0.17, track_z + 1.05)]
+            q_w = [to_blender(ds - 0.24, ht - 0.17, track_z + 0.39), to_blender(ds - 0.24, ht + 0.17, track_z + 0.39),
+                   to_blender(ds - 0.24, ht + 0.17, track_z + 1.05), to_blender(ds - 0.24, ht - 0.17, track_z + 1.05)]
+            b.quad("h_marker", q_e, (0.0, 0.0, 1.0, 1.0))
+            b.quad("h_marker", q_w, (0.0, 0.0, 1.0, 1.0))
 
     for ts in track_centres:
         for r_off in (-0.7175, 0.7175):
@@ -72,9 +75,10 @@ def build_tiefbahnhof(col: bpy.types.Collection, mats: dict[str, bpy.types.Mater
             (plat_half - 0.32, plat_half, "safety_dark"),
         ]
         for sa, sb, mk in strips:
+            # CCW winding in to_blender(s, -t) so platform floor normal points UP (+Z) for Cycles GI baking!
             b.quad(mk, [
-                to_blender(ps + sa, -half_len, plat_z), to_blender(ps + sb, -half_len, plat_z),
-                to_blender(ps + sb, half_len, plat_z), to_blender(ps + sa, half_len, plat_z),
+                to_blender(ps + sa, half_len, plat_z), to_blender(ps + sb, half_len, plat_z),
+                to_blender(ps + sb, -half_len, plat_z), to_blender(ps + sa, -half_len, plat_z),
             ])
         for edge_s, flip in [(ps - plat_half, False), (ps + plat_half, True)]:
             q = [to_blender(edge_s, -half_len, track_z), to_blender(edge_s, half_len, track_z),
