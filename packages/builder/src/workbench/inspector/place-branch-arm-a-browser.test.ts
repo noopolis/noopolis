@@ -65,9 +65,21 @@ describe.skipIf(!driver)("V33 What if in arm A", () => {
       await step(page, "measure");
 
       const kept = await savedState(page), now = await liveTick(page);
+      const cancelled = page.evaluate(() => new Promise<void>((resolve, reject) => {
+        const root = document.querySelector("#inspector");
+        if (!root) { reject(new Error("Missing #inspector")); return; }
+        const tryCancel = (): boolean => {
+          const progress = root.querySelector<HTMLProgressElement>('[data-v33-branch="running"] progress');
+          const button = root.querySelector<HTMLButtonElement>('[data-v33-branch="cancel"]');
+          if (!progress || !button || progress.value <= 0) return false;
+          button.click();
+          return true;
+        };
+        const observer = new MutationObserver(() => { if (tryCancel()) { observer.disconnect(); resolve(); } });
+        observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["value"] });
+      }));
       await sheet.locator('[data-v33-branch="start"]').click();
-      await page.waitForFunction(() => Number(document.querySelector<HTMLProgressElement>('#inspector [data-v33-branch="running"] progress')?.value) > 0, null, { polling: 50 });
-      await sheet.locator('[data-v33-branch="cancel"]').click();
+      await cancelled;
       await sheet.locator('[data-v33-branch="refused"]').waitFor();
       assert.equal(await sheet.locator('[data-v33-branch="refused"]').innerText(), "Cancelled");
       assert.equal(await sheet.locator('[data-v33-branch="headline"]').count(), 0, "a cancelled run shows nothing");

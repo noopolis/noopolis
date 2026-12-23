@@ -1,6 +1,6 @@
 // A bulletin scheduled while the Berlin newsroom plays reaches the world playing at once: no other worker takes the
 // run over, with default and with reduced motion, so a jump right after delivers it. The same schedule saved before
-// the run opens gives the same events after a jump and after ordinary playback, and a reset starts the ledger over.
+// the run opens gives the same events after a jump and when ordinary playback delivers them, and a reset starts the ledger over.
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { beforeAll, describe, onTestFinished, test } from "vitest";
@@ -10,7 +10,7 @@ import { registryDocument } from "../../simulation/catalog/index.ts";
 import type { SimEvent, Transmission } from "../../simulation/live/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
-import { idleFor } from "../../../scripts/time-driver.ts";
+import { idleFor, playToTick } from "../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 import { openScene } from "./v33-browser-test-support.ts";
 import { interventions, jumpTo, panel, schedule } from "./intervention-browser-test-support.ts";
@@ -18,14 +18,23 @@ import { interventions, jumpTo, panel, schedule } from "./intervention-browser-t
 interface Seen { workers: number; events: SimEvent[] }
 declare global { interface Window { __bulletins: Seen } }
 
-// The page's published ledger (what every panel reads) and how many world workers the page has started.
+// The page's published ledger (what every panel reads) and how many world sessions the page has opened.
 function watch(): void {
   const seen: Seen = { workers: 0, events: [] };
   window.__bulletins = seen;
   window.addEventListener("noopolis-live-transmissions", (event) => { seen.events = (event as CustomEvent<{ events: SimEvent[] }>).detail.events; });
   const Native = window.Worker;
   window.Worker = class extends Native {
-    constructor(url: string | URL, options?: WorkerOptions) { super(url, options); seen.workers++; }
+    constructor(url: string | URL, options?: WorkerOptions) {
+      super(url, options);
+      if (options?.name === "Noopolis world") {
+        const post = this.postMessage.bind(this);
+        this.postMessage = ((message: unknown, ...rest: unknown[]) => {
+          if (typeof message === "object" && message !== null && (message as { type?: unknown }).type === "open") seen.workers++;
+          return (post as (...args: unknown[]) => void)(message, ...rest);
+        }) as Worker["postMessage"];
+      }
+    }
   };
 }
 
@@ -77,6 +86,7 @@ describe.skipIf(!driver)("Interventions: a schedule edit while the world plays",
       const from = await tick(page);
       await page.waitForFunction((t) => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"]) > t, from, { timeout: 30_000 });
     }
+    await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 60_000 });
     const workers = (await seen(page)).workers;
     await interventions(page);
     await schedule(page, "x", "broadcast", TV, "18:40");
@@ -114,8 +124,16 @@ describe.skipIf(!driver)("Interventions: a schedule edit while the world plays",
       await p.addInitScript((id) => localStorage.setItem("noopolis.playback.speed." + id, "300"), newsroom().id);
       await p.addInitScript(watch);
     });
-    await played.page.waitForFunction(() => (document.querySelector(".live-dock .live-time")?.textContent?.match(/\d\d:\d\d/)?.[0] ?? "") >= "19:30",
-      undefined, { timeout: 480_000, polling: 500 });
+    // Ordinary playback, tick by tick at 12 a minute, through both deliveries and the bulletin's five minutes on air;
+    // the quiet hours between are jumped, so the test takes as many ticks on every machine.
+    await played.page.getByRole("button", { name: "Pause live simulation" }).click();
+    await played.page.getByRole("button", { name: "Play live simulation" }).waitFor();
+    for (const [from, minutes] of [["17:34", 5], ["18:38", 10]] as const) {
+      await jumpTo(played.page, from);
+      await playToTick(played.page, await tick(played.page) + minutes * 12, 17);
+    }
+    await jumpTo(played.page, "19:30");
+    await delivered(played.page);
     const playback = (await seen(played.page)).events;
     checkRun(playback);
     const directLine = timeline(direct.filter((e) => e.kind !== "transmission.origin"));

@@ -32,7 +32,7 @@ import { groundLayout, terrainGroundFloats, terrainGroundLayout, topFirstGround 
 import { celShadingFor, cinematicLighting, renderLook } from "../../core/index.ts";
 import { LookPipeline } from "./look-pipeline.ts";
 import { MoonDisc } from "./moon-disc.ts";
-import { noteFrame } from "./quality.ts";
+import { isSoftwareWebGl, noteFrame } from "./quality.ts";
 
 export interface WarmHints { readonly terrain?: boolean; readonly sunken?: boolean; readonly ancient?: boolean; readonly portrait?: boolean }
 
@@ -347,6 +347,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       programs.clear(); pendingUse.length = 0;
       shadowPrepared = false;
       if (hints?.ancient !== undefined) materials.setSceneMode(hints.ancient);
+      const textures = materials.warmSurfaces(renderer).then(() => looks.warmTextures(renderLook()));
+      if (isSoftwareWebGl()) return textures;
       const terrain = hints?.terrain, sunken = hints?.sunken ?? true, portrait = hints?.portrait ?? true;
       const warmed: Material[] = [
         materials.model(false, "solid"), materials.model(true, "solid"), materials.model(false, "solid", 1, true), materials.surface("solid"),
@@ -362,7 +364,6 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       }
       const dotProbe = dots.warmMesh();
       programs.add(dotProbe); pendingUse.push(dotProbe);
-      const textures = materials.warmSurfaces(renderer).then(() => looks.warmTextures(renderLook()));
       return Promise.all([renderer.compileAsync(programs, camera), textures]).then(() => { programs.clear(); });
     },
     use() {
@@ -384,7 +385,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     },
     warmAncient() { materials.warmAncient(renderer); },
     // A band the last frame did not take up or a deferred shadow pass waits for the next frame.
-    uploading: () => light.pending() || sun.pending() || materials.paintingsPending(),
+    uploading: () => light.pending() || sun.pending() || materials.paintingsPending() || canal.pending(),
     memory: () => surface.memory(),
     characters: () => people.drawn(),
     dispose() {

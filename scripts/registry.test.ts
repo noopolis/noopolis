@@ -86,7 +86,7 @@ test("each city folder holds its configuration, areas and baked map, naming regi
     // A paged city (docs/cities.md) is baked as pages and an overview instead of one map. Its transit, traffic and
     // real roofs (`roofs.json`, only with a `map.roofModel`), house plots (`house-plots.json`) and backyards (`yards.json`) are baked beside, and a README may credit its sources.
     assert.equal(files.includes("roofs.json"), !!city.map.roofModel, id + " has roofs.json exactly when it names a roof model");
-    assert.deepEqual(files.filter((file) => !["traffic.json", "transit.json", "roofs.json", "house-plots.json", "yards.json", "README.md"].includes(file)),
+    assert.deepEqual(files.filter((file) => !["traffic.json", "transit.json", "roofs.json", "house-plots.json", "yards.json", "house-colors.json", "README.md"].includes(file)),
       city.map.pages ? ["areas.geo.json", "city.json", "overview.json", "pages"] : ["areas.geo.json", "city.json", "map.json", "settled.json"], id);
     const credits = await readFile(path.join(root, id, "README.md"), "utf8");
     const source = city.map.treeRegister ?? city.map.imports?.find(item => item.kind === "trees");

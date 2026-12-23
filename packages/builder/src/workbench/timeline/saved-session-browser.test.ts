@@ -7,6 +7,7 @@ import type { Page } from "playwright-core";
 import { emptyWorkspace, setPayroll, STORAGE, validateSociety } from "@noopolis/model";
 import { berlinSociety } from "../../simulation/cities/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
+import { playToTick } from "../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 
 function berlinCorner() {
@@ -93,7 +94,8 @@ test("Berlin resumes its paid household, profile, Feed and recorded timeline aft
   assert.equal(await clock.getAttribute("data-live-tick"), editTick, "adding a café keeps the clock");
   assert.ok(await controls!.evaluate(el => el.isConnected), "editing keeps the same playback controls");
   await page.getByRole("button", { name: "Live", exact: true }).click();
-  const cadence = page.evaluate(() => new Promise<number>(resolve => {
+  // The frame rate goes with the pictures only.
+  const cadence = !shots ? 0 : page.evaluate(() => new Promise<number>(resolve => {
     let count = 0;
     requestAnimationFrame(start => {
       const sample = (now: number) => {
@@ -103,8 +105,9 @@ test("Berlin resumes its paid household, profile, Feed and recorded timeline aft
       requestAnimationFrame(sample);
     });
   }));
-  await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= 144, undefined, { timeout: 120_000 });
-  await page.locator(".live-play").click();
+  // Payday is tick 144. Stepping stops the run on the same tick on every machine.
+  await page.getByRole("button", { name: "Pause live simulation" }).click();
+  await playToTick(page, 146, 84);
   const settled = '.live-dock[aria-busy="false"][data-live-tick]';
   await page.locator(settled).waitFor();
   const before = await inspect(page, "before");
@@ -134,9 +137,11 @@ test("Berlin resumes its paid household, profile, Feed and recorded timeline aft
   const handle = (await page.locator(".tl-playhead").boundingBox())!;
   const rail = (await page.locator(".tl-hero-rail-wrap").boundingBox())!;
   const x = handle.x + 1, y = handle.y + handle.height / 2;
+  const hours = Math.max(1, Math.ceil((Number(before.tick) - 132) / 12));
   await page.mouse.move(x, y); await page.mouse.down();
-  await page.mouse.move(x - rail.width / 24, y, { steps: 8 }); await page.mouse.up();
-  const tick = Number(before.tick) - 12;
+  await page.mouse.move(x - (rail.width * hours) / 24, y, { steps: 8 }); await page.mouse.up();
+  const tick = Number(before.tick) - hours * 12;
+  assert.ok(tick < 144, `replay tick ${tick} must precede payday (144)`);
   await page.locator('.live-replay-banner[data-replay-tick="' + tick + '"]').waitFor();
   await page.locator('.pov-now[data-tick="' + tick + '"]').waitFor();
   await page.getByLabel("Holding now", { exact: true }).getByText("100", { exact: true }).waitFor();

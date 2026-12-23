@@ -9,13 +9,13 @@ import {
   WAY_BRIDGE, WAY_CYCLE_LANE, WAY_ONEWAY, WAY_SIDEWALK_LEFT, WAY_SIDEWALK_RIGHT, type WayKind,
 } from "../layout/city-map-format.ts";
 import type { MapWay } from "../layout/city-map-data.ts";
-import { subdivideLine } from "../layout/city-map-terrain.ts";
 import { CYCLE_LANE_WIDTH, SIDEWALK_WIDTH, wayHalfWidth, waySidewalkKerbs } from "../layout/city-map-way-width.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { type BackdropSink, type GroundSink, type Rgb } from "./city-backdrop-sink.ts";
 import { terrainLayerLift } from "./city-backdrop-terrain.ts";
+import { drapedLine } from "./city-terrain-streets.ts";
 import { block, edgeFace, lerp2, pieces } from "./city-detail-parts.ts";
 import { DRIVABLE, type DetailIndex, type Line, type TileItems } from "./city-detail-index.ts";
 import { FILLET_STEPS, filletArc, insideRing, type CoreArm, type CornerFillet } from "./city-junction-cores.ts";
@@ -181,8 +181,8 @@ function kerbFaces(sink: BackdropSink, index: DetailIndex, n: number, profile: W
       edgeFace(sink, [p0, p1], 0, y, topY, kerbFace);
       return;
     }
-    // Follow sloping terrain per endpoint (matching subdivideLine(..., 6) in city-ground-ways.ts) so kerbs never float.
-    const pts = subdivideLine([p0, p1], 6);
+    // Follow sloping terrain per endpoint (the line city-ground-ways.ts draws) so kerbs never float.
+    const pts = drapedLine(index.map, [p0, p1]);
     for (let k = 0; k + 1 < pts.length; k++) {
       const q0 = pts[k]!, q1 = pts[k + 1]!;
       const dh0 = index.map.groundOffset(q0[0], q0[1]) + lift;

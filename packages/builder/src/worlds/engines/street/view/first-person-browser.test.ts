@@ -16,15 +16,21 @@ test("Amsterdam: see through a resident, exit, then walk clear of a facade and a
   const project = amsterdamSociety();
   const view = { view: "3d", cityVersion: 2, canvasLayout: 2, focus: project.id, selected: "anneke-de-vries",
     cityAnchor: [0, .33, 0], yaw: 0, tilt: .65, zoom: 0.3, outline: false, inspectorOpen: false, cityTourSeen: true };
-  const url = new URL(`../../../../../dist/offline.html?page=canvas&project=${project.id}&quality=high&capture=landing#world`, import.meta.url);
+  const quality = process.env.NOOPOLIS_SWIFTSHADER ? "" : "&quality=high";
+  const url = new URL(`../../../../../dist/offline.html?page=canvas&project=${project.id}${quality}&capture=landing#world`, import.meta.url);
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] },
     { ["noopolis.view.v2." + project.id]: JSON.stringify(view) });
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 120_000 });
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
   const pane = page.locator(".orbit-pane"), button = page.locator(".map-dock-camera .first-person");
+  const tiles = async (): Promise<string> => `${await pane.getAttribute("data-map-tiles")}/${await pane.getAttribute("data-map-tiles-pending")}`;
   const done = async (mode: string): Promise<void> => {
     await page.locator(`.orbit-pane[data-camera-shot="${mode}"][data-camera-glide="done"]`).waitFor();
-    await page.locator('.orbit-pane[data-map-tiles-pending="0"]').waitFor();
+    const seen = [await tiles()];
+    const watch = setInterval(() => { void tiles().then(now => seen.push(now), () => {}); }, 5_000);
+    try { await page.locator('.orbit-pane[data-map-tiles-pending="0"]').waitFor(); }
+    catch (error) { throw new Error(`${mode}: tiles held/pending every 5 s: ${seen.join(" ")}`, { cause: error }); }
+    finally { clearInterval(watch); }
   };
   const eye = async (): Promise<Vec3> => {
     const xyz = (await pane.getAttribute("data-camera"))!.split(" ").slice(11, 14).map(Number);

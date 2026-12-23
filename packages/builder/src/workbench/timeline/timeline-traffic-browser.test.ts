@@ -6,7 +6,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { emptyWorkspace } from "@noopolis/model";
 import { amsterdamSociety, berlinSociety } from "../../simulation/cities/index.ts";
-import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
+import { cityLimit, driver, launchChrome, softwareGl } from "../../../scripts/chrome-driver.ts";
 import { painted } from "../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 
@@ -21,7 +21,7 @@ const CITIES = [
 for (const city of CITIES) {
   test(`${city.slug}: Timeline 1C, Map Layers picker, Traffic heatmap at 08:00 and coarse jump, and 60x frame budget`, {
     skip: !driver,
-    timeout: 180_000,
+    timeout: cityLimit(180_000),
   }, async (t) => {
     const browser = await launchChrome();
     t.onTestFinished(() => browser.close());
@@ -31,7 +31,7 @@ for (const city of CITIES) {
     const errors: string[] = [];
     page.on("pageerror", (err) => errors.push(err.message));
 
-    const url = new URL("../../../dist/offline.html?page=canvas&project=" + project.id + "&quality=high#world", import.meta.url);
+    const url = new URL("../../../dist/offline.html?page=canvas&project=" + project.id + (softwareGl ? "" : "&quality=high") + "#world", import.meta.url);
     await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
 
     const pane = page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]');

@@ -23,6 +23,7 @@ import { bakeLightInSteps } from "./city-backdrop-light.ts";
 import type { GroundParts } from "./city-ground.ts";
 import { groundPalette } from "./city-ground-layers.ts";
 import { coverLookup, junctionsInSteps, type CoverAt } from "./city-ground-ways.ts";
+import { roadCoverInSteps } from "./city-ground-walk-cut.ts";
 import { GroundWidths } from "./city-ground-widths.ts";
 import { junctionCores } from "./city-junction-cores.ts";
 import { HULL_REACH } from "./city-houseboat-hull.ts";
@@ -313,6 +314,13 @@ export class BackdropIndex {
     yield;
     yield* detail.quaySteps();
     yield;
+    // Streets with cart ruts end their own raised walks (raisedSidewalkRuns).
+    const palette = groundPalette(map.city);
+    if (palette.raisedSidewalks && !palette.clinker.cartGauge) {
+      const roads = yield* roadCoverInSteps(map, detail, junctions, palette, this.coverAt);
+      for (const items of this.ground.values()) items.roads = roads;
+      yield;
+    }
     if (!streamed) this.light = yield* bakeLightInSteps(map, this.red);
   }
 }

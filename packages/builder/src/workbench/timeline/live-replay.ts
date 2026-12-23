@@ -7,6 +7,7 @@ import * as React from "react";
 import { savedRunValue, putRunValue, openSessionRecorder, type ScannedTick, type SessionRecorder } from "../../simulation/live/index.ts";
 import { onMindEvent, publishSessionRecords, setReplayTick, showProfileReplay } from "../shared/index.ts";
 import { keepFeed, timeText, type FrameReply, type LogLine } from "./live-log.ts";
+import type { PaintGate } from "./playback-paint.ts";
 import { wallTicks } from "./events/index.ts";
 
 const LOG_KEPT = 4000, VOICES_KEPT = 2000, LOG_SHOWN = 80, VOICE_SHOWN_MS = 12000;
@@ -89,7 +90,7 @@ export const replayDelay = (stepped: boolean, stepMs: number): number => stepped
 /** `prepare` readies a recorded frame for the world the way the dock readies a live one; `playing` is the dock's play
  * state, and `onCaughtUp` runs when a playing replay reaches the live tick and hands over to the live run. */
 export function useLiveReplay(projectId: string, stepMs: number, playing: boolean, prepare: (reply: FrameReply) => FrameReply,
-  onCaughtUp: () => void): LiveReplay {
+  onCaughtUp: () => void, paintGate?: PaintGate): LiveReplay {
   const recorder = React.useRef<SessionRecorder<RecordedTick> | null>(null), log = React.useRef<LogLine[]>([]), voices = React.useRef<Voice[]>([]);
   const liveTick = React.useRef(0), token = React.useRef(0), stepped = React.useRef(false);
   // Settles once a reloaded run knows which spans its recording kept; a past moment picked before then waits for it.
@@ -98,6 +99,8 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
   project.current = projectId;
   const viewRef = React.useRef(view);
   viewRef.current = view;
+  const playingRef = React.useRef(playing);
+  playingRef.current = playing;
   const store = (): SessionRecorder<RecordedTick> => (recorder.current ??= openSessionRecorder<RecordedTick>(projectId));
   React.useEffect(() => () => { recorder.current?.dispose(); recorder.current = null; }, []);
   // Other sheets read the same recording (a place's visitor history).
@@ -147,8 +150,10 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
   };
   React.useEffect(() => {
     if (!view || !playing) { stepped.current = false; return; }
-    const timer = setTimeout(() => {
-      if (viewRef.current !== view) return;
+    let cancelWait: (() => void) | undefined;
+    const advance = (): void => {
+      // Pausing paints the frame at once, which must not count as the paint this step waited for.
+      if (viewRef.current !== view || !playingRef.current) return;
       const mine = ++token.current, from = view.output.frame;
       void store().read(view.tick, true).then((next) => {
         if (mine !== token.current) return;
@@ -156,8 +161,11 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
         backToLive();
         onCaughtUp();
       });
+    };
+    const timer = setTimeout(() => {
+      cancelWait = paintGate ? paintGate.whenPainted(view.output.frame, advance) : (advance(), undefined);
     }, replayDelay(stepped.current, stepMs));
-    return () => clearTimeout(timer);
+    return () => { clearTimeout(timer); cancelWait?.(); };
   }, [view, playing, stepMs]);
   return {
     view,

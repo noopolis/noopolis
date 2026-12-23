@@ -20,6 +20,7 @@ import { terrainLayerLift } from "./city-backdrop-terrain.ts";
 import { inside, lineOf, type DetailIndex } from "./city-detail-index.ts";
 import { KERB_WIDTH, SIDEWALK_WIDTH, SIDEWALK_Y, wayProfile } from "./city-detail-streets.ts";
 import { AMSTERDAM_GROUND, Layer, type GroundPalette, type Look } from "./city-ground-layers.ts";
+import { deckOffset } from "./city-terrain-streets.ts";
 import { drawSmoothJunctions, type JunctionArm } from "./city-ground-junctions.ts";
 import { insideRing, type JunctionCores } from "./city-junction-cores.ts";
 import { drawnPoints, isCarriageway } from "../layout/city-way-drawn.ts";
@@ -37,6 +38,10 @@ const OPEN = new Set<CoverKind>(["square"]);
 
 /** Land cover under a point, for a footpath to know what it crosses. */
 export type CoverAt = (x: number, z: number) => MapCover | undefined;
+
+/** Whether a way paves its own ground between two points: a pedestrian street leaves the squares it crosses as they are. */
+export const pavesAt = (way: MapWay, coverAt: CoverAt) => (a: Point2, b: Point2): boolean =>
+  way.kind !== "pedestrian" || !OPEN.has(coverAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)?.kind ?? "parking");
 
 /** A way meeting a junction: its heading away from the junction, how wide it is, and its sidewalks on the side
  *  turning counter-clockwise (by increasing angle) and clockwise. */
@@ -90,7 +95,7 @@ function emitRibbon(sink: GroundSink, layer: number, pts: readonly Point2[], lef
   const start = pts[0]!, end = pts.at(-1)!, nSeg = Math.max(1, pts.length - 1);
   const yAt = (p: Point2, i: number): number => {
     if (!terrain || !map) return y;
-    const h = isBridge ? bridgeOffset(start, end, i / nSeg, map.groundOffset, 0.55) : map.groundOffset(p[0], p[1]);
+    const h = isBridge ? deckOffset(map, p, bridgeOffset(start, end, i / nSeg, map.groundOffset, 0.55)) : map.groundOffset(p[0], p[1]);
     return y + lift + h;
   };
   for (let i = 0; i + 1 < left.length; i++) {
@@ -235,7 +240,7 @@ function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt
     ribbon(sink, carriageLayer(way), line, Math.max(half, 1.94), 0, y, look, undefined, map, bridge);
     return;
   }
-  const open = (a: Point2, b: Point2): boolean => way.kind !== "pedestrian" || !OPEN.has(coverAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)?.kind ?? "parking");
+  const open = pavesAt(way, coverAt);
   const baseLine = map?.hasTerrain ? subdivideLine(line, 6) : line;
   const tapered = taperedLine(baseLine, half, adj);
   if (bridge) {

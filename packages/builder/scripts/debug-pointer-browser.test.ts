@@ -8,11 +8,11 @@ import { painted } from "./time-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
 type Point = [number, number, number];
-// Two footprint edges and the sloped roof plane of Amsterdam's map/11352, in world units.
+// Two footprint edges and the pitched roof plane of Amsterdam's map/11352, in world units.
 const picks = [
-  { x: 787, y: 510, error: ([x, , z]: Point) => x - 146.1 + (z - 31.9) * 1.5 / 2.3 },
-  { x: 915, y: 610, error: ([x, , z]: Point) => x - 144.8 + (z - 33.7) * .9 / 1.3 },
-  { x: 1001, y: 290, error: ([x, y, z]: Point) => y - 8.341667 - .024906 * (x - 147.288234) + .043355 * (z - 34.186703) },
+  { x: 600, y: 500, error: ([x, , z]: Point) => x - 146.1 + (z - 31.9) * 1.5 / 2.3 },
+  { x: 900, y: 500, error: ([x, , z]: Point) => x - 144.8 + (z - 33.7) * .9 / 1.3 },
+  { x: 1050, y: 250, error: ([x, y, z]: Point) => y - 7.934649 - 1.332205 * (x - 145.305647) + 2.118428 * (z - 33.457381) },
 ];
 
 // Two city loads and a live tick restore took 37 s together under load on a Mac.

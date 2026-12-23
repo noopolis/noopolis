@@ -63,11 +63,18 @@ describe.skipIf(!driver)("V33 camera eye, cones and wall", () => {
     const { page, errors } = await openScene(browser, site.origin, society());
     await openWall(page);
     await panel(page).locator('[data-camera="bank"] [data-feed-state="live"]').waitFor({ timeout: 90_000 });
+    // The wall frames its cameras' area some drawn frames after it opens; the pane says so while it stands framed.
+    const framed = page.locator('.orbit-pane[data-area-framed]');
+    await framed.waitFor({ state: "attached", timeout: 90_000 });
     const main = () => page.locator(".orbit-pane").evaluateAll((panes) => {
       const world = panes.find((el) => !el.closest(".v33-cam-render")) as HTMLElement | undefined;
       return { key: world?.dataset["camera"] ?? null, cutaway: world?.dataset["cutaway"] ?? "", low: world?.hasAttribute("data-camera-low") ?? false };
     });
     const steady = async (): Promise<Awaited<ReturnType<typeof main>>> => {
+      await page.waitForFunction(() => {
+        const world = [...document.querySelectorAll<HTMLElement>(".orbit-pane")].find((el) => !el.closest(".v33-cam-render"));
+        return !!world && !world.dataset["cameraTransition"];
+      }, undefined, { timeout: 60_000 });
       let last = JSON.stringify(await main()), same = 0;
       while (same < 6) { await idleFor(page, 250); const now = JSON.stringify(await main()); same = now === last ? same + 1 : 0; last = now; }
       return JSON.parse(last) as Awaited<ReturnType<typeof main>>;
@@ -80,8 +87,10 @@ describe.skipIf(!driver)("V33 camera eye, cones and wall", () => {
       return world?.dataset["cutaway"] === "gvb-dispatch" && world.hasAttribute("data-camera-low");
     }, undefined, { timeout: 90_000 });
     assert.equal((await steady()).low, true, "the world's eye stands in the dispatch room");
+    assert.equal(await framed.count(), 0, "an open camera gives the wall's framing up");
     await panel(page).getByRole("button", { name: "Back" }).click();
     await panel(page).locator('[data-camera="bank"] [data-feed-state="live"]').waitFor({ timeout: 60_000 });
+    await framed.waitFor({ state: "attached", timeout: 90_000 });
     const after = await steady();
     assert.deepEqual(after, before, "the world is exactly where it was, in the sky");
     assert.deepEqual(errors, []);
