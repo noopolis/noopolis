@@ -86,7 +86,7 @@ export class SceneMaterials {
     lightSources: { value: [0, 0] }, lightAccent: { value: [1, 0.07, 0.16] }, viewAway: { value: [0, -1] }, viewTilt: { value: Math.PI / 4 },
     roomLights: { value: new Float32Array(ROOM_LIGHTS * 4) }, roomCount: { value: 0 },
     viewEye: { value: [0, 0, 0, 0] }, waterClock: { value: 0 }, waterWakes: { value: new Float32Array(WAKES * 4) },
-    ancientMaterial: { value: 0 }, ancientTile: { value: null as Texture | null }, materialPass: { value: 0 }, seasonGreen: { value: 1 }, amsterdamWater: { value: 0 },
+    ancientMaterial: { value: 0 }, ancientTile: { value: null as Texture | null }, materialPass: { value: 0 }, seasonGreen: { value: 1 }, closeLook: { value: 0 }, amsterdamWater: { value: 0 },
   };
   private readonly detail = {
     detailAlb: { value: null as Texture | null }, detailNrm: { value: null as Texture | null }, viewFront: { value: [0, 0.707, 0.707] },
@@ -120,7 +120,7 @@ export class SceneMaterials {
 
   // Binds procedural texture arrays for the detailed look, or clears them when unused.
   detailWith(textures: DetailedTextures | null): void {
-    this.detail.detailAlb.value = textures?.albedo ?? null;
+    this.detail.detailAlb.value = textures?.albedo ?? null; this.light.closeLook.value = textures ? 1 : 0;
     this.detail.detailNrm.value = textures?.normal ?? null;
   }
 

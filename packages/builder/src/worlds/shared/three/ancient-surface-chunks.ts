@@ -7,6 +7,7 @@
 //   Pentelic marble Tile Standard (ASCSA Agora XIV; Winter, Greek Architectural Terracottas).
 // - Monumental stone: Tiburtine travertine (porous sedimentary bedding) in Rome; Pentelic marble (warm honey
 //   iron-oxide patina) and stuccoed poros limestone in Classical Athens.
+export { GARDEN_TAG, romeModelChunk } from "./rome-wall-chunks.ts";
 
 export const ancientSurfaceChunk = `
 // Roman tegulae & imbrices (or Classical Greek Laconian/Corinthian tile courses) on pitched roofs and tagged

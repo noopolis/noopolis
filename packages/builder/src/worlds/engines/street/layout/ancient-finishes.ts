@@ -16,10 +16,12 @@ export interface AncientFinishes {
   sites?: readonly (readonly [string, number, number])[];
   defaults?: BuildingFinishes;
   foundation?: AncientFinish;
+  /** What the walls round gardens and yards are made of, one of these each. */
+  gardenWalls?: readonly AncientFinish[];
 }
 
 const finishes: Readonly<Record<string, AncientFinishes>> = {
-  rome: { profile: 1, buildings: romeBuildings },
+  rome: { profile: 1, buildings: romeBuildings, gardenWalls: ["gardenPlaster", "gardenTufa", "gardenPlaster", "gardenBrick"] },
   athens: { profile: 2 },
   pompeii: {
     // Via del Foro has its own surveyed pedestrian kerb. Do not mirror it or add a second row.
