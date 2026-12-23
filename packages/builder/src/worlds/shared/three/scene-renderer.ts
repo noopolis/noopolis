@@ -258,7 +258,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       castTraffic = sun.wantsTrafficCasters(frame.view, frame.lighting.sun, isPixel);
       let tileSig = 0;
       waterLayer = frame.backdrop?.streetSurface?.planarWater ? frame.backdrop.streetSurface.waterLayer : -1;
-      light.apply(materials, frame.backdrop?.light, detailedLook && frame.lighting.glow > 0);
+      light.apply(materials, frame.backdrop?.light, detailedLook, frame.lighting.glow > 0);
       if (frame.groundCut?.cavity.length) {
         emit(whole(frame.groundCut.cavity), materials.stencilMask(1));
         if (frame.groundCut.cap?.length) emit(whole(frame.groundCut.cap), materials.stencilMask(0));
@@ -315,7 +315,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         if (ghosts.lines?.length && lineAlpha > 0.01) emit(whole(ghosts.lines), materials.ghost(true, lineAlpha), true, lifted);
       }
       surfaceCount = list.length; // Pick through weather and sky.
-      if (isAmsDetail && frame.backdrop) { (streetCars ??= new StreetCarLayer(renderer, camera.eyeDepth)).emit(frame.backdrop.tiles, frame.view, frame.lighting, list); if (canal.reflectsBanks) streetCars.mirror(frame.backdrop.tiles, frame.view, frame.lighting, reflections); } else if (streetCars) { streetCars.dispose(); streetCars = null; }
+      if (isAmsDetail && frame.backdrop) { (streetCars ??= new StreetCarLayer(renderer, camera.eyeDepth, materials.cityUniforms())).emit(frame.backdrop.tiles, frame.view, frame.lighting, list); if (canal.reflectsBanks) streetCars.mirror(frame.backdrop.tiles, frame.view, frame.lighting, reflections); } else if (streetCars) { streetCars.dispose(); streetCars = null; }
       people.emit(list, frame.lighting);
       if (frame.atmosphere) weather.emit(frame.atmosphere, materials, emit);
       sky.emit(emit);

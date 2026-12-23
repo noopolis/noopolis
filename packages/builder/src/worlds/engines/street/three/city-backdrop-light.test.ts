@@ -4,7 +4,7 @@ import { cityMap, type CityMap, type MapBuilding } from "../layout/city-map-data
 import { provideStreetIndex, provideStreetTile, resetStreetTiles } from "../layout/city-street-tiles.ts";
 import { STREET_ASSET_KINDS } from "../layout/city-map-street.ts";
 import type { LampField, LightMap } from "../../../shared/three/index.ts";
-import { LAMP_HEAD, RED_WINDOW, bakeLight, lampSource } from "./city-backdrop-light.ts";
+import { LAMP_HEAD, RED_WINDOW, bakeLight } from "./city-backdrop-light.ts";
 
 const real = cityMap("amsterdam");
 // A house whose outline runs counter-clockwise, its front edge (0) facing -z.
@@ -115,7 +115,7 @@ describe("the lamps of the street tiles", () => {
 
   it("shine out of a gate on its own side only", () => {
     const deep: CityMap = { ...map, buildings: [{ ...house, rings: [[[0, 0], [3, 0], [3, 3], [0, 3]]], centre: [1.5, 1.5], box: [0, 3, 0, 3] }], furniture: [{ kind: "lamp", at: [1.5, 0.3] }] };
-    const field = run(lampSource(deep).all());
+    const field = run(bakeLight(deep, new Map()).lamps!.all());
     expect(lightAt(field, 1.5, -1.5)).toBeGreaterThan(60);
     expect(lightAt(field, 1.5, 5.6)).toBe(0);
   });
@@ -128,11 +128,17 @@ describe("the lamps of the street tiles", () => {
       provideStreetTile("amsterdam", 1, 1, { f: [[lamp, 2400, 2400, 0]] });
     };
     pinLook("detailed");
-    const lamps = lampSource(map);
+    const { lamps: source, data } = bakeLight(map, new Map()), lamps = source!;
     expect(lightAt(run(lamps.all()), 10, 10)).toBe(0);
     expect(lamps.more()).toBeUndefined();
     load();
     expect(lightAt(run(lamps.more()!), 10, 10)).toBeGreaterThan(90);
+    // The baked light every model in the street reads takes the same lamp, in a copy: the other looks keep their own.
+    const copy = data.slice(), rows = lamps.lay(copy, lamps.later());
+    expect(lamps.later()).toEqual([[10, 10]]);
+    const changed = [...copy.keys()].filter((at) => copy[at] !== data[at]);
+    expect(changed.length).toBeGreaterThan(50);
+    expect(changed.every((at) => rows.some(([start, count]) => at >= start && at < start + count))).toBe(true);
     expect(lamps.more()).toBeUndefined();
     // Laid out anew, for another view or after the graphics card lost it, the field asks for them again.
     lamps.all();

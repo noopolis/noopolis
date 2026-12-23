@@ -34,6 +34,10 @@ export interface LampSource {
   all(): Generator<void, LampField>;
   /** The field round the next lamps that came in later, on the grid of the whole, or undefined when there are none. */
   more(): Generator<void, LampField> | undefined;
+  /** The lamps that have come in later so far. */
+  later(): readonly Point2[];
+  /** Lays the pools and heads of such lamps into a copy of the baked night light. Gives the rows of bytes it changed. */
+  lay(light: Uint8Array, lamps: readonly Point2[]): (readonly [start: number, count: number])[];
 }
 
 // A map's baked night light: the texture and the ground it spans (left, near, width, depth), the ground's height and
@@ -163,6 +167,8 @@ vec3 nightWall(vec3 c,vec3 paint){
 }
 // Pale plaster shows far less over dark brick at night than by day: the eye, like a camera, has set itself to the lamps.
 vec3 nightKnee(vec3 c){return c/(1.+nightLuma(c)*4.2*nightGlow);}
+// The glow of the city sky and of all the lamps together on the paving between them: one can still walk there.
+const vec3 NIGHT_GROUND=vec3(.05,.048,.046);
 const vec3 DOOR_PAINT=vec3(.16,.2,.15);
 // Even the darkest brick has pale joints and a worn face that answer a lamp close by.
 const float NIGHT_SHEEN=.1;
@@ -197,8 +203,9 @@ export const groundLampChunk = `
   lamp.x=groundLamp(world.xz)*.62;
 #endif`;
 
-/** The part of a lamp's pool the ground shader's cool night tint leaves out, so the pool stays warm. */
+/** The part of a lamp's pool the ground shader's cool night tint leaves out, so the pool stays warm, and the glow
+ * between the pools. */
 export const groundWarmChunk = `
 #ifdef NIGHT_LAMPS
-    if(code!=1.)lit+=c*NIGHT_LAMP*lamp.x*.9*nightGlow;
+    if(code!=1.)lit+=(c*NIGHT_LAMP*lamp.x*.9+mix(vec3(nightLuma(c)),c,.5)*NIGHT_GROUND)*nightGlow;
 #endif`;

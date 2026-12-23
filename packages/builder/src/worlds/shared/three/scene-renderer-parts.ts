@@ -11,6 +11,8 @@ import { ClampToEdgeWrapping, DataTexture, LinearFilter, RGBAFormat, UnsignedByt
 import type { LightMap } from "./map-tiles.ts";
 import { LampFieldTexture } from "./lamp-field-texture.ts";
 
+// Lamps that came in later laid into the night light a frame.
+const LATE_LAMPS = 12;
 // Texels of the night light uploaded a frame (about 1 MB).
 export const LIGHT_BAND = 1 << 18;
 
@@ -30,11 +32,12 @@ export function fresh<T extends Object3D>(object: T): T {
 
 export class NightLight {
   private readonly lamps = new LampFieldTexture();
-  private light: { map: LightMap; texture: DataTexture; rows: number } | null = null;
+  private light: { map: LightMap; texture: DataTexture; rows: number; laid: number; late: boolean } | null = null;
 
   pending(): boolean {
     const { light } = this;
-    return this.lamps.pending() || !!light && light.rows < light.map.height && !light.texture.updateRanges.length;
+    return this.lamps.pending() || !!light && !light.texture.updateRanges.length
+      && (light.rows < light.map.height || light.late && light.laid < (light.map.lamps?.later().length ?? 0));
   }
 
   dispose(): void {
@@ -45,12 +48,12 @@ export class NightLight {
 
   // The baked night light, uploaded once per map, a band of rows a frame: the whole map (some 16 MB) in one upload is
   // a long task. A band goes up once the one before it has (the texture is only uploaded in frames that sample it).
-  // `lamps` asks for the field of single lamps too, which the Detailed look lights its walls by.
-  apply(materials: SceneMaterials, map: LightMap | null | undefined, lamps = false): void {
+  // The Detailed look lights its walls by the field of single lamps too, and by lamps that only it has.
+  apply(materials: SceneMaterials, map: LightMap | null | undefined, detailed = false, night = false): void {
     let light = this.light;
     if (light?.map !== map) {
       light?.texture.dispose();
-      light = map ? { map, texture: lightTexture(map), rows: 0 } : null;
+      light = map ? { map, texture: lightTexture(map), rows: 0, laid: 0, late: false } : null;
     }
     if (light && light.rows < light.map.height && !light.texture.updateRanges.length) {
       const { width, height } = light.map, end = Math.min(height, light.rows + Math.max(1, Math.floor(LIGHT_BAND / width)));
@@ -60,8 +63,28 @@ export class NightLight {
       light.texture.needsUpdate = true;
     }
     this.light = light;
-    materials.lightWith(light && { texture: light.texture, frame: light.map.frame, floor: light.map.floor, sources: light.map.sources, lamps: lamps ? this.lamps.of(light.map) : undefined,
+    const lamps = detailed && night && light ? this.lamps.of(light.map) : undefined;
+    if (light) this.layLate(light, detailed, night);
+    materials.lightWith(light && { texture: light.texture, frame: light.map.frame, floor: light.map.floor, sources: light.map.sources, lamps,
       ...(light.map.accent && { accent: light.map.accent }) });
+  }
+
+  // The pools of the lamps that came in later go into a copy of the baked light, which the other looks never see.
+  private layLate(light: NonNullable<NightLight["light"]>, detailed: boolean, night: boolean): void {
+    const { map, texture } = light;
+    if (light.laid && !detailed) {
+      texture.image.data = map.data;
+      texture.clearUpdateRanges();
+      texture.needsUpdate = true;
+      light.laid = 0;
+    }
+    light.late = detailed && night;
+    const lamps = light.late ? map.lamps?.later().slice(light.laid, light.laid + LATE_LAMPS) : undefined;
+    if (!lamps?.length || light.rows < map.height || texture.updateRanges.length) return;
+    if (!light.laid) texture.image.data = map.data.slice();
+    for (const [start, count] of map.lamps!.lay(texture.image.data as Uint8Array, lamps)) texture.addUpdateRange(start, count);
+    texture.needsUpdate = true;
+    light.laid += lamps.length;
   }
 }
 
