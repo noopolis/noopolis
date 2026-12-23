@@ -36,6 +36,24 @@ it("keeps other meshes on the existing shader and releases both texture represen
   }
 });
 
+it("takes the face slope of a train in a hall from its own origin, where float steps stay fine", () => {
+  // The slope a flat face shows between two pixels half a millimetre apart, `far` units from the origin its place counts from.
+  const worst = (far: number) => Math.max(...Array.from({ length: 200 }, (_, i) => {
+    const from = far + i * .0137, step = .0005 * MODEL_PER_METRE;
+    return Math.abs((Math.fround(from + step) - Math.fround(from)) / step - 1);
+  }));
+  expect(worst(1200)).toBeGreaterThan(.1);
+  expect(worst(4)).toBeLessThan(.002);
+  pinQuality("high");
+  const scene = new SceneMaterials(), { vertexShader, fragmentShader } = scene.surface("solid");
+  expect(vertexShader).toContain("rigid?world-itemAtScale.xyz");
+  // Only authored models take it: a live station board is lit as indoors too and must not change.
+  expect(vertexShader).toMatch(/#ifdef AUTHORED_SURFACE\n {2}bool rigid=[^\n]+\n#else\n {2}const bool rigid=false;/);
+  expect(fragmentShader).toContain("nearN=cross(dFdx(smoothNormal)*512.,dFdy(smoothNormal)*512.)");
+  expect(fragmentShader).toContain("rawN=smoothLit<-.5 ? nearN : rawN");
+  scene.dispose();
+});
+
 it("exports matched close and distant variants with seats inside the body", async () => {
   const keys = await readdir(new URL("./vehicles/", import.meta.url));
   const names = keys.filter(key => key.endsWith("-near.glb")).map(key => key.slice(0,-9));

@@ -58,10 +58,7 @@ uniform mat4 projectionMatrix;
 ${eyeDepthUniform}
 uniform mat4 modelMatrix;
 uniform vec3 daylightGain;
-out vec3 wall;
-out vec3 albedo;
-out vec3 point;
-out vec3 face;
+out vec3 wall, albedo, point, face;
 flat out vec4 kind;
 flat out float shade;
 flat out float finishKind;

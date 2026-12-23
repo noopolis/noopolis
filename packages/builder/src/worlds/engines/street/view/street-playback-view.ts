@@ -13,6 +13,9 @@ import type { DistrictUi } from "./street-district-controls.ts";
 import { vehicleDisplay } from "../layout/vehicle-inspection.ts";
 import { streetActorAt, streetVehicleAt } from "../three/street-vehicle-picking.ts";
 import { activeLandmarkNightEffects } from "../three/city-landmark-effects.ts";
+import { hallOpen, stationPlaceGlbDraws } from "../three/station-place-glb.ts";
+import { hallFarBody } from "../three/station-hall-far.ts";
+import { cityMapFor } from "../layout/city-map-crop.ts";
 import { clearStationScreenCaches } from "../three/station-screens-kit.ts";
 import { activeVenueItems } from "../three/pompeii-venue-meshes.ts";
 import { streetRoadControls } from "./street-road-controls.ts";
@@ -183,6 +186,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   }
   function paintScene(changedCamera: boolean): void {
     if (!camera) return;
+    city.refresh?.();
     const viewer = camera.perspective?.viewer;
     live.prepare(cut, viewer);
     const drawn = live.traffic(cut, camera, ui.selected);
@@ -240,6 +244,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const view = camera, names = frameWork("labels", () => districts.prepare(view, cut, !!detail || (cut?.amount ?? 0) > .72, roads.editing));
     const visible = hiddenCaptureActors ? surfaceTraffic.filter(item => !hiddenCaptureActors?.has(item.consist?.id ?? item.id)) : surfaceTraffic;
     const figures = ui.showWalkways ? pedestrianFlow(visible) : visible;
+    const cityMap = city.mapCity ? cityMapFor(city.mapCity, city.mapArea) : undefined;
+    const landmarkModels = stationPlaceGlbDraws(cityMap, camera), farHall = hallOpen(cityMap, camera) ? [] : hallFarBody(cityMap);
     // The train sheds' glass goes over the trains and platforms under it: drawn with the traffic, after the solid bodies.
     // While a building stands open its floors draw after the traffic, so the glass, which keeps its depth, steps aside.
     const sheds = city.sheds && !(cut?.amount ?? 0) ? city.sheds : undefined;
@@ -247,13 +253,13 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       ? activeLandmarkNightEffects(city.landmarkEffects, live.lighting.glow, live.motion?.minute ?? 0, live.motion?.tick ?? 0)
       : [];
     const venueFx = !(cut?.amount ?? 0) ? activeVenueItems(city.venueMeshes, live.motion?.minute ?? 0, live.frame?.weather ?? undefined, camera) : [];
-    const extras = sheds || nightFx.length || venueFx.length || drawn.crowd.length ? [...figures, ...(sheds ?? []), ...nightFx, ...venueFx, ...drawn.crowd] : figures;
+    const extras = sheds || nightFx.length || venueFx.length || farHall.length || drawn.crowd.length ? [...figures, ...farHall, ...(sheds ?? []), ...nightFx, ...venueFx, ...drawn.crowd] : figures;
     const ratio = pixelRatio();
     const idle = painter.paint({ camera, ratio, mesh: city.mesh, ...(overlay && { overlay }),
       ...(activeFocus !== undefined && { focus: activeFocus }), ...(activeGhostSpans?.length ? { ghostSpans: activeGhostSpans } : {}),
       sections, traffic: extras, ...(drawn.dots && { dots: drawn.dots }), lighting: live.lighting,
       atmosphere: live.atmosphere(camera, !!ui.cityTourPlaying), districts: names, selected: ui.selected, motion: live.motion,
-      openWindows: live.applause?.open, shut: live.shut });
+      openWindows: live.applause?.open, shut: live.shut, ...(landmarkModels.length && { landmarkModels }) });
     pane.toggleAttribute("data-idle-actors", idle);
     activity.update(painter.posed());
     const characters = String(painter.characters());
