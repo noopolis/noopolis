@@ -3,7 +3,7 @@ import { nativeWorld } from "@noopolis/model";
 import { finishSteps, type WorkSteps } from "../../core/index.ts";
 import { citySurfaceIndexInSteps } from "./city-surfaces.ts";
 import type { SurfaceFace, SurfaceIndex } from "./city-surfaces.ts";
-import { seatExitLanes } from "./indoor-walk.ts";
+import { pedestrianDiameter, seatExitLanes } from "./indoor-walk.ts";
 import type { GuestPlace, SeatedFloor, WalkPassage } from "./indoor-walk.ts";
 import { CHAIR_OUT, TABLE_RADIUS } from "./plan-furnish-cafe.ts";
 import type { StreetEdge } from "./street-paths-graph.ts";
@@ -24,6 +24,8 @@ export interface VisitorArea<S extends object> {
   // Whether ready() has run, so points() is cheap.
   isReady?(): boolean;
   outside?(id: string): S | undefined;
+  // Whether two people on these spots would touch: the second one stays free.
+  touch?(a: S, b: S): boolean;
 }
 // A standing place in a furnished room and the walk from the door to it; at a venue's guest place, the way the guest
 // faces and whether they sit there, and at a table the walk to where one who serves it stands.
@@ -64,8 +66,8 @@ function plannedVisits(project: Society, visit: (place: string, person: string) 
   }
 }
 
-function firstFree<S>(spots: Iterable<S>, claimed: ReadonlySet<S>): S | undefined {
-  for (const spot of spots) if (!claimed.has(spot)) return spot;
+function firstFree<S>(spots: Iterable<S>, free: (spot: S) => boolean): S | undefined {
+  for (const spot of spots) if (free(spot)) return spot;
   return undefined;
 }
 
@@ -85,10 +87,10 @@ export function visitorReservations<S extends object>(project: Society,
     if (!people) booked.set(area, people = new Map());
     let taken = occupied.get(area.scope || area);
     if (!taken) occupied.set(area.scope || area, taken = new Set());
-    const claimed = taken;
+    const claimed = taken, free = (spot: S): boolean => !claimed.has(spot) && !(area.touch && [...claimed].some((other) => area.touch!(spot, other)));
     if (!people.has(id)) {
-      const point = area.points().find(p => !claimed.has(p)) ||
-        (overflow ? firstFree(area.extra?.() ?? [], claimed) || area.outside?.(id) : undefined);
+      const point = area.points().find(free) ||
+        (overflow ? firstFree(area.extra?.() ?? [], free) || area.outside?.(id) : undefined);
       if (point) { people.set(id, point); taken.add(point); }
     }
     return people.get(id);
@@ -381,6 +383,7 @@ export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => WorkSteps
       area = { scope: floor, points: () => points ??= seatsFirst(passage),
         // A full room offers the floor's other rooms, never a back room only staff use.
         *extra() { for (const other of passages) if (other !== passage && !other.staffOnly) yield* spotsOf(other); },
+        touch: ({ at: a }, { at: b }) => Math.hypot(a[0] - b[0], a[2] - b[2]) < pedestrianDiameter * sy,
         *ready() { yield* surfaceSteps(); }, isReady: () => prepared !== undefined };
       rooms.set(passage, area);
     }

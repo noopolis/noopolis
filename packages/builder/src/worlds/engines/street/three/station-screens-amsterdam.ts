@@ -6,6 +6,9 @@ import type { CityMap, MapCover } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { RAILWAY_PLATFORM_Y } from "../layout/city-map-levels.ts";
 import { ringCentre } from "../layout/city-map-plane.ts";
+import { cityTransit } from "../layout/city-transit-data.ts";
+import { platformBesideLine, platformStopIds } from "../layout/platform-stops.ts";
+import type { Point2 } from "../layout/street-path-types.ts";
 import { shedFrames } from "../layout/city-map-sheds.ts";
 import {
   computePlatformDepartures, formatDepartureMinutes,
@@ -36,17 +39,18 @@ const NS_YELLOW = "#f5b800", NS_RED = "#ff6868", NS_WHITE = "#ffffff", NS_MUTED 
 const NS_LABELS = { arriving: "0 min", minutesSuffix: "min", delayed: "vertraagd", cancelled: "vervallen" } as const;
 
 const NS_SERVICE_INFO: Readonly<Record<string, {
-  readonly category: string; readonly destFwd: string; readonly destRev: string; readonly via: string;
+  readonly category: string; readonly west: string; readonly via: string;
 }>> = {
-  "line-ic-direct": { category: "IC direct", destFwd: "Rotterdam Centraal", destRev: "Amsterdam Centraal", via: "via Schiphol Airport" },
-  "line-sprinter-zaandam": { category: "Sprinter", destFwd: "Zaandam", destRev: "Amsterdam Centraal", via: "via Amsterdam Sloterdijk" },
-  "line-ic-schiphol": { category: "Intercity", destFwd: "Schiphol Airport", destRev: "Amsterdam Centraal", via: "via Sloterdijk, Lelylaan" },
+  "line-ic-direct": { category: "IC direct", west: "Rotterdam Centraal", via: "via Schiphol Airport" },
+  "line-sprinter-zaandam": { category: "Sprinter", west: "Zaandam", via: "via Amsterdam Sloterdijk" },
+  "line-ic-schiphol": { category: "Intercity", west: "Schiphol Airport", via: "via Sloterdijk, Lelylaan" },
 };
 
 function formatNsService(serviceId: string, stopId: string) {
-  const rev = stopId.endsWith("-r"), info = NS_SERVICE_INFO[serviceId];
-  if (!info) return { line: "Intercity", destination: rev ? "Amsterdam C" : "Utrecht C" };
-  return { line: info.category, destination: rev ? info.destRev : info.destFwd, viaLines: [info.via, ""] as readonly [string, string] };
+  // The lines of the map run from west to east: only a train back leaves for its western terminus, the others end here.
+  const west = stopId.endsWith("-r"), info = NS_SERVICE_INFO[serviceId];
+  if (!info) return { line: "Intercity", destination: west ? "Utrecht C" : "Amsterdam C" };
+  return { line: info.category, destination: west ? info.west : "Amsterdam Centraal", viaLines: [west ? info.via : "Eindpunt", ""] as readonly [string, string] };
 }
 
 const ctaCache = createScreenCache(160);
@@ -223,16 +227,30 @@ function buildNsBinMesh(): CityMesh {
   return (binCache = calibrateBoardMesh(mesh, 0.85, 1.2, 1.0));
 }
 
+// How far the middle of a line may lie from the edge of the platform its trains call at, in metres.
+const TRACK_REACH_M = 3;
+
+// The platforms no line of the map runs along keep this timetable.
 const SPOORS = [
   { spoor: "4b", services: ["line-ic-direct", "line-ic-schiphol"], stopIds: ["centraal-station", "centraal-station-r"] },
   { spoor: "7a", services: ["line-sprinter-zaandam"], stopIds: ["centraal-station", "centraal-station-r"] },
   { spoor: "10b", services: ["line-ic-schiphol", "line-ic-direct"], stopIds: ["centraal-station-r", "centraal-station"] },
-  { spoor: "15b", services: ["line-ic-direct", "line-sprinter-zaandam"], stopIds: ["centraal-station", "centraal-station-r"] },
+  { spoor: "15b", services: ["line-sprinter-zaandam"], stopIds: ["centraal-station", "centraal-station-r"] },
 ] as const;
 
 type AmsMountSpec =
   | { readonly mode: "ceiling"; readonly hangerLenM: number; readonly roofH: number }
   | { readonly mode: "ground"; readonly centerHeightM: number; readonly postHalfSpanM: number };
+
+/** The one line and direction whose track runs along the platform's edge, when a line of the map does. */
+function trainsBeside(middle: Point2, halfWidth: number): { readonly services: readonly string[]; readonly stopIds: readonly string[] } | undefined {
+  for (const line of cityTransit("amsterdam")?.lines ?? []) {
+    if (line.mode !== "train" || line.underground || !line.stops.some((stop) => stop.id === "centraal-station")) continue;
+    const { distance, forward } = platformBesideLine(line, middle);
+    if ((distance - halfWidth) * CITY_UNIT < TRACK_REACH_M) return { services: [`line-${line.id}`], stopIds: platformStopIds(line, "centraal-station", forward) };
+  }
+  return undefined;
+}
 
 interface AmsterdamCtaMount {
   readonly id: string; readonly spoorLabel: string; readonly spec: PlatformDepartureSpec;
@@ -266,7 +284,7 @@ function resolveAmsterdamLayout(map: CityMap) {
     const ring = cover.rings[0]!, { u, v, lo, hi } = orientedBox(ring);
     const midT = (lo[1] + hi[1]) / 2, span = hi[0] - lo[0];
     const along = Math.atan2(u[1], u[0]), across = along + Math.PI / 2;
-    const assign = SPOORS[pIdx % SPOORS.length]!;
+    const assign = SPOORS[pIdx % SPOORS.length]!, calls = trainsBeside(ringCentre(ring), (hi[1] - lo[1]) / 2) ?? assign;
     const ptAt = (f: number): readonly [number, number] => [u[0] * (lo[0] + span * f) + v[0] * midT, u[1] * (lo[0] + span * f) + v[1] * midT];
     const clearOfWall = (pt: readonly [number, number], hdg: number, halfW: number): boolean => {
       const ax = Math.cos(hdg), az = Math.sin(hdg), off = (halfW + 0.35) * unit;
@@ -284,7 +302,7 @@ function resolveAmsterdamLayout(map: CityMap) {
         const centerH = 3.85, hangerLenM = Math.max(0.5, roofH - (centerH + AMSTERDAM_CTA_METRICS.totalHeightM / 2) + 0.15);
         ctas.push({
           id: `ams-cta-p${pIdx}-${k}`, spoorLabel: assign.spoor,
-          spec: { stationId: "amsterdam-centraal", platformLabel: `Spoor ${assign.spoor}`, stopIds: assign.stopIds, services: assign.services, formatService: formatNsService },
+          spec: { stationId: "amsterdam-centraal", platformLabel: `Spoor ${assign.spoor}`, ...calls, formatService: formatNsService },
           at: [pt[0], platY + centerH * unit, pt[1]], heading: across, postPoints: posts,
           mount: { mode: "ceiling", hangerLenM, roofH },
         });
@@ -294,7 +312,7 @@ function resolveAmsterdamLayout(map: CityMap) {
         const centerH = 3.15;
         ctas.push({
           id: `ams-cta-p${pIdx}-${k}`, spoorLabel: assign.spoor,
-          spec: { stationId: "amsterdam-centraal", platformLabel: `Spoor ${assign.spoor}`, stopIds: assign.stopIds, services: assign.services, formatService: formatNsService },
+          spec: { stationId: "amsterdam-centraal", platformLabel: `Spoor ${assign.spoor}`, ...calls, formatService: formatNsService },
           at: [pt[0], platY + centerH * unit, pt[1]], heading: across, postPoints: gSpot.posts,
           mount: { mode: "ground", centerHeightM: centerH, postHalfSpanM: gSpot.halfSpanM },
         });
@@ -334,7 +352,7 @@ export function amsterdamStationPlacements(map: CityMap): ScreenPlacementRecord[
   const layout = resolveAmsterdamLayout(map), M = AMSTERDAM_CTA_METRICS;
   return [
     ...layout.ctas.map((m): ScreenPlacementRecord => ({
-      id: m.id, cityId: "amsterdam", kind: "screen", at: m.at, heading: m.heading,
+      id: m.id, departures: m.spec, cityId: "amsterdam", kind: "screen", at: m.at, heading: m.heading,
       widthMetres: M.totalWidthM, heightMetres: M.totalHeightM, textHeightMetres: M.destinationTextHeightM,
       surface: "platform", postPoints: m.postPoints, mountMode: m.mount.mode, deckY: RAILWAY_PLATFORM_Y,
       ...(m.mount.mode === "ceiling" ? { roofHeightAboveDeckM: m.mount.roofH } : {}),

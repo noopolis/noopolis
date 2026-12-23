@@ -46,7 +46,11 @@ export interface RealRoofsFile extends CityRoofsFile {
   gates?: number[];
   /** What street photos show of the fronts (surveyed-fronts.ts): building and front, pair by pair. */
   fronts?: number[];
+  /** How low and how high each roof reaches over its walls, in RANGE_STEPs, pair by pair in the order of the roofs: it
+   *  takes seconds to work out for a whole city. */
+  ranges?: number[];
 }
+export const RANGE_STEP = 0.001;
 
 export const planeAt = (p: RoofPlane, x: number, z: number): number => p.h + p.gx * (x - p.x) + p.gz * (z - p.z);
 

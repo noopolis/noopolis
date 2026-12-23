@@ -8,7 +8,7 @@ import { cropCityMap } from "../layout/city-map-crop.ts";
 import { cityMap, type CityMap, type MapBuilding } from "../layout/city-map-data.ts";
 import { mapLandmark } from "../layout/city-map-landmarks.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
-import { packRoofPaint, roofPaint, withRealRoofs } from "../layout/city-map-real-roofs.ts";
+import { packRoofPaint, roofPaint, withRealRoofs, withRealRoofsInSteps } from "../layout/city-map-real-roofs.ts";
 import { roofHeight, simplerRoof, type RealRoofsFile } from "../layout/city-map-roof-model.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { heightAt } from "./city-backdrop-roof-line.ts";
@@ -71,6 +71,11 @@ describe("Berlin's surveyed roofs", () => {
     const rim = at(7), high = at(2);
     expect(Math.max(...rim) - Math.min(...rim)).toBeLessThan(1);
     expect(Math.min(...high)).toBeGreaterThan(Math.max(...rim) + 4);
+    // The round glass light, 7 m wide, sits on its crown without a gap.
+    const light = roofed.buildingsNear(x, z).find((b) => b.base > 0 && !skippedBuilding(b, NONE))!, crown = at(1.8)[0]!;
+    expect((light.box[1] - light.box[0]) * CITY_UNIT).toBeCloseTo(7, 0);
+    expect(light.base * CITY_UNIT).toBeLessThan(crown);
+    expect(light.top * CITY_UNIT).toBeGreaterThan(crown + 1);
   });
 
   it("builds nothing where the city model has only an outline without a height", () => {
@@ -87,7 +92,7 @@ describe("Berlin's surveyed roofs", () => {
   });
 
   it("stands over a path through a house as a gate that belongs to the house", () => {
-    const gates = roofed.buildings.slice(map.buildings.length).filter((b) => b.partOf !== undefined);
+    const gates = roofed.buildings.slice(map.buildings.length).filter((b) => b.partOf !== undefined && b.base > 0);
     expect(gates.length).toBeGreaterThan(20);
     for (const gate of gates) {
       expect(gate.base * CITY_UNIT).toBeGreaterThan(3);
@@ -199,7 +204,7 @@ describe("the looks", () => {
   const scene = (): RoofedScene => {
     const mesh = asMesh(citySolids());
     mesh.backdrop = cityBackdrop(map, NONE);
-    return { mesh, roofed: (faces) => cityBackdrop(withRealRoofs(map, faces), NONE) };
+    return { mesh, *roofed(faces) { return cityBackdrop(yield* withRealRoofsInSteps(map, faces), NONE); } };
   };
 
   it("loads and draws the surveyed roofs in the Detailed look only, and lets them go with it", async () => {

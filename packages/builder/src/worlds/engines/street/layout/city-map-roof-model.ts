@@ -149,6 +149,12 @@ export function roofRange(model: RoofModel, rings: readonly (readonly Point2[])[
   return range;
 }
 const rangeOf = new WeakMap<RoofModel, { rings: readonly (readonly Point2[])[]; range: [number, number] }>();
+/** Keeps a range worked out before (a baked one), so nobody has to walk the roof for it. */
+export const keepRoofRange = (model: RoofModel, rings: readonly (readonly Point2[])[], range: [low: number, high: number]): void => {
+  rangeOf.set(model, { rings, range });
+};
+/** Whether a roof's range is worked out already. */
+export const roofRangeKept = (model: RoofModel): boolean => rangeOf.has(model);
 
 function rangeOver(model: RoofModel, rings: readonly (readonly Point2[])[]): [low: number, high: number] {
   let low = Infinity, high = -Infinity;

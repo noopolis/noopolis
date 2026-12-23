@@ -168,6 +168,8 @@ export interface BackdropDraw {
   trees?: TreeFrame | null;
   paintings?: PaintingAtlasSpec;
   amsterdamSurface?: boolean;
+  // Adds a city's own paving to the detailed ground shader.
+  groundPatch?: ((source: string) => string) | undefined;
   houseColors?: HouseColorSpec;
   // Building indices hidden this frame (opened cutaway and its ghosts), so building-owned instanced props hide too.
   hidden?: ReadonlySet<number>;
@@ -216,6 +218,14 @@ export interface WaterFrame {
   readonly wakes: Float32Array;
 }
 
+export interface LandmarkGlbDraw {
+  readonly id: string;
+  readonly owner: string;
+  readonly at: readonly [number, number, number];
+  readonly yaw: number;
+  readonly scale: number;
+}
+
 export interface SceneFrame {
   view: AxisView;
   // The L1 radius around the origin that holds everything drawn; it sets the depth range.
@@ -233,4 +243,5 @@ export interface SceneFrame {
   layers: readonly LayerDraw[];
   atmosphere: Atmosphere | null;
   water?: WaterFrame | null | undefined;
+  landmarkModels?: readonly LandmarkGlbDraw[] | undefined;
 }

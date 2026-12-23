@@ -61,12 +61,15 @@ export function* drawRealRoofInSteps(sink: BackdropSink, model: RoofModel, rings
   }, triangulate);
 }
 
-/** Caps along the roof's pitched ridges and hips, each ending where its sides would pass the footprint's walls. */
-export function drawRidgeCaps(sink: BackdropSink, model: RoofModel, rings: readonly (readonly Point2[])[], covers: RoofCovers): void {
-  for (const ridge of roofRidges(model, rings)) {
-    const [p, q] = ridge.planes;
-    if (slopeOf(p) < PITCHED && slopeOf(q) < PITCHED) continue;
-    drawCap(sink, ...trimmed(ridge.a, ridge.b, rings), p, q, covers.ridge);
+/** Caps along the roof's pitched ridges and hips, each ending where its sides would pass the footprint's walls: a step
+ *  a piece of the roof. */
+export function* drawRidgeCapsInSteps(sink: BackdropSink, model: RoofModel, rings: readonly (readonly Point2[])[], covers: RoofCovers): WorkSteps<void> {
+  for (const ridges of roofRidges(model, rings)) {
+    for (const { a, b, planes: [p, q] } of ridges) {
+      if (slopeOf(p) < PITCHED && slopeOf(q) < PITCHED) continue;
+      drawCap(sink, ...trimmed(a, b, rings), p, q, covers.ridge);
+    }
+    yield;
   }
 }
 

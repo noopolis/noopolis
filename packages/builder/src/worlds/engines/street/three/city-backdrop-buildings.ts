@@ -266,7 +266,7 @@ export function* drawBuildingsInSteps(sink: BackdropSink, walled: WallSinks, own
     const flats = sink.floats / 6, facades = walled.facades.floats / 10;
     const exposed = dressing === "zakkyo" || (porteno && !cityStreetscape(city)?.portenoPavement) || altbau ? [] as ExposedEdge[] : undefined;
     const mine = rooms?.get(s.building.index);
-    const covered = walls(walled, s, party, signatureRed || classical, mine, exposed, screenWalls(sink, walled.screens?.get(s.building.index), s));
+    const covered = yield* walls(walled, s, party, signatureRed || classical, mine, exposed, screenWalls(sink, walled.screens?.get(s.building.index), s));
     if (mine) layRedRooms(sink, mine);
     if (map?.hasTerrain) drawBuildingPlinth(walled.facades, s.building.rings, s.floor, s.seed, map);
     else if (s.building.use === "houseboat") drawHull(sink, s.building.rings[0]!, s.seed, city);
@@ -284,7 +284,7 @@ const eaveOver = (s: Shell, { a, b }: ExposedEdge): number => s.model
 
 // A step draws about STEP_BUILDINGS houses' worth: a real roof of many pieces (a hotel's) counts as one house more for
 // every PIECES_A_HOUSE of them.
-const STEP_BUILDINGS = 24, PIECES_A_HOUSE = 4;
+const STEP_BUILDINGS = 24, PIECES_A_HOUSE = 4, STEP_RUNS = 32;
 
 /** The shells of `plain` as the backdrop dresses them, and the party walls they share with each other and `around`. */
 export const dressedShells = (...args: Parameters<typeof dressedShellsInSteps>): { drawn: Shell[]; party: PartyWalls<Shell> } =>
@@ -315,14 +315,16 @@ export function shellPaint(building: MapBuilding, city = "amsterdam"): [wall: st
   return [hex(wall), hex(roof)];
 }
 
-function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWalls<Shell>, omitNeon: boolean,
-  rooms: readonly WindowRoom[] | undefined, exposedEdges?: ExposedEdge[], screen?: (a: Point2, b: Point2, edge: number) => void): Uint8Array | undefined {
+// Under a real roof a step reads about STEP_RUNS runs of wall against it.
+function* walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWalls<Shell>, omitNeon: boolean,
+  rooms: readonly WindowRoom[] | undefined, exposedEdges?: ExposedEdge[], screen?: (a: Point2, b: Point2, edge: number) => void): WorkSteps<Uint8Array | undefined> {
   const light = 0.96 + (hashOf(shell.building.index + 1) % 9) / 100;
   const fronts = red.get(shell.building.index), reds = roomColumns(rooms);
   const tallest = (neighbour: Shell, at: Point2): number => heightAt(neighbour, at[0], at[1]);
   const platformEave = shell.platform ? shell.platform.eave - 0.15 : undefined;
   const coveredOuter = platformEave !== undefined ? new Uint8Array(shell.building.rings[0]?.length ?? 0) : undefined;
-  shell.building.rings.forEach((ring, ri) => {
+  let runs = 0;
+  for (const [ri, ring] of shell.building.rings.entries()) {
     for (let i = 0; i < ring.length; i++) {
       const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
       const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
@@ -338,6 +340,7 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
         const peer = coveredOuter && ri === 0 ? twin ?? neighbour : undefined;
         if (peer && tallest(peer, [a[0] + dx * (from + to) / 2, a[1] + dz * (from + to) / 2]) >= platformEave!) covered += to - from;
         const points = cutAtColumns(splitAtBoth(shell, twin ?? neighbour, [a[0] + dx * from, a[1] + dz * from], [a[0] + dx * to, a[1] + dz * to]), a, open.bay, columns);
+        runs += points.length - 1;
         for (let j = 0; j + 1 < points.length; j++) {
           const p = points[j]!, r = points[j + 1]!;
           const [hp, hr] = runOf(shell, p, r, true), run = shell.model ? [hp, hr] as const : undefined;
@@ -365,6 +368,7 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
           if (hp > np + 1e-3 || hr > nr + 1e-3) piece(sink, shell, at(blank, run, color), p, r, np, nr, hp, hr);
         }
       }
+      if (shell.model && ++runs >= STEP_RUNS) { runs = 0; yield; }
       if (coveredOuter && ri === 0 && covered >= 0.5) coveredOuter[i] = 1;
       if (exposed && ri === 0) {
         screen?.(a, b, i);
@@ -372,7 +376,7 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
         else if (!omitNeon && !shell.porteno && fronts?.has(i)) drawNeonSigns(sink, a, b, shell.floor, shell.top, shell.building.index * 31 + i);
       }
     }
-  });
+  }
   return coveredOuter;
 }
 
