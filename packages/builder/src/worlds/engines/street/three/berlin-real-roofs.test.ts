@@ -71,6 +71,11 @@ describe("Berlin's surveyed roofs", () => {
     const rim = at(7), high = at(2);
     expect(Math.max(...rim) - Math.min(...rim)).toBeLessThan(1);
     expect(Math.min(...high)).toBeGreaterThan(Math.max(...rim) + 4);
+    // The round glass light, 7 m wide, sits on its crown without a gap.
+    const light = roofed.buildingsNear(x, z).find((b) => b.base > 0 && !skippedBuilding(b, NONE))!, crown = at(1.8)[0]!;
+    expect((light.box[1] - light.box[0]) * CITY_UNIT).toBeCloseTo(7, 0);
+    expect(light.base * CITY_UNIT).toBeLessThan(crown);
+    expect(light.top * CITY_UNIT).toBeGreaterThan(crown + 1);
   });
 
   it("builds nothing where the city model has only an outline without a height", () => {
