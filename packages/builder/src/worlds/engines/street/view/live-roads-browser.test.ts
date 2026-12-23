@@ -15,6 +15,7 @@ import type { RoadSection } from "../layout/street-path-types.ts";
 import { must } from "../../../shared/layout/layout-test-support.ts";
 import { streetContext } from "../layout/street-paths-context.ts";
 import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
+import { playToTick } from "../../../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 import { downloadProjectZip, sessionDownload } from "../../../../../scripts/session-download-driver.ts";
 
@@ -179,6 +180,8 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
   });
   await page.waitForSelector('.orbit-pane[data-live-tick="0"]');
   const replay = await record();
+  // Tick by tick, so the pane shows each one however slowly it draws; the last tick ends the session by itself.
+  await playToTick(page, 16, 500);
   await button("Play live simulation").click();
   await page.waitForSelector('.orbit-pane[data-live-tick="17"]');
   assert.deepEqual(await replay.jsonValue(), rows.map((_, tick) => tick + ":" + (tick >= 1 && tick <= held ? 1 : 0)));
@@ -188,8 +191,7 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
   await status.filter({ hasText: "next pass" }).waitFor();
   assert.equal(Number(await pane.getAttribute("data-live-tick")), 17);
   const restart = await record();
-  await button("Play live simulation").click();
-  await page.waitForSelector('.orbit-pane[data-live-tick="1"][data-closed-roads="1"]');
+  await playToTick(page, 1, 500);
   const restarted = await restart.jsonValue();
   assert.ok(restarted.indexOf("0:1") > 0 && restarted.indexOf("0:1") < restarted.indexOf("1:1"), restarted.join(" "));
   assert.doesNotMatch(String(await status.textContent()), /next pass/);

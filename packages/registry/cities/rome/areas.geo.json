@@ -22,11 +22,19 @@
             ],
             [
               12.5135,
-              41.8898
+              41.8862
+            ],
+            [
+              12.5193,
+              41.8862
+            ],
+            [
+              12.5193,
+              41.8985
             ],
             [
               12.4988,
-              41.8898
+              41.8985
             ],
             [
               12.4988,
@@ -3779,6 +3787,903 @@
             [
               12.488627,
               41.893572
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "esquiline-b-district",
+      "properties": {
+        "role": "district",
+        "name": "Regio V Esquiline Plateau, Horti & Sessorium",
+        "late": true,
+        "outer": true,
+        "stage": "esquiline-b"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.4992,
+              41.8898
+            ],
+            [
+              12.5135,
+              41.8898
+            ],
+            [
+              12.5135,
+              41.8862
+            ],
+            [
+              12.5193,
+              41.8862
+            ],
+            [
+              12.5193,
+              41.8985
+            ],
+            [
+              12.4992,
+              41.8985
+            ],
+            [
+              12.4992,
+              41.8898
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "minerva-medica",
+      "properties": {
+        "role": "landmark",
+        "name": "Nymphaeum Hortorum Licinianorum",
+        "late": true,
+        "stage": "esquiline-b"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.511503,
+              41.893634
+            ],
+            [
+              12.512223,
+              41.893634
+            ],
+            [
+              12.512223,
+              41.894182
+            ],
+            [
+              12.511503,
+              41.894182
+            ],
+            [
+              12.511503,
+              41.893634
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "porta-praenestina",
+      "properties": {
+        "role": "landmark",
+        "name": "Porta Praenestina",
+        "late": true,
+        "stage": "esquiline-b"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.515081,
+              41.891294
+            ],
+            [
+              12.515299,
+              41.891294
+            ],
+            [
+              12.515299,
+              41.891586
+            ],
+            [
+              12.515081,
+              41.891586
+            ],
+            [
+              12.515081,
+              41.891294
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "porta-tiburtina",
+      "properties": {
+        "role": "landmark",
+        "name": "Porta Tiburtina",
+        "late": true,
+        "stage": "esquiline-b"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.510198,
+              41.897372
+            ],
+            [
+              12.510422,
+              41.897372
+            ],
+            [
+              12.510422,
+              41.897548
+            ],
+            [
+              12.510198,
+              41.897548
+            ],
+            [
+              12.510198,
+              41.897372
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "arch-gallienus",
+      "properties": {
+        "role": "landmark",
+        "name": "Arch of Gallienus",
+        "late": true,
+        "stage": "esquiline-b"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.501325,
+              41.895678
+            ],
+            [
+              12.501391,
+              41.895678
+            ],
+            [
+              12.501391,
+              41.895878
+            ],
+            [
+              12.501325,
+              41.895878
+            ],
+            [
+              12.501325,
+              41.895678
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "macellum-liviae",
+      "properties": {
+        "role": "landmark",
+        "name": "Macellum Liviae",
+        "late": true,
+        "stage": "esquiline-b"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.501747,
+              41.896652
+            ],
+            [
+              12.502499,
+              41.896652
+            ],
+            [
+              12.502499,
+              41.897418
+            ],
+            [
+              12.501747,
+              41.897418
+            ],
+            [
+              12.501747,
+              41.896652
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "nymphaeum-alexandri",
+      "properties": {
+        "role": "landmark",
+        "name": "Nymphaeum Alexandri",
+        "late": true,
+        "stage": "esquiline-b"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.503504,
+              41.895079
+            ],
+            [
+              12.503814,
+              41.895079
+            ],
+            [
+              12.503814,
+              41.895395
+            ],
+            [
+              12.503504,
+              41.895395
+            ],
+            [
+              12.503504,
+              41.895079
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "auditorium-maecenatis",
+      "properties": {
+        "role": "landmark",
+        "name": "Auditorium Maecenatis",
+        "late": true,
+        "stage": "esquiline-b"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.501151,
+              41.893874
+            ],
+            [
+              12.501469,
+              41.893874
+            ],
+            [
+              12.501469,
+              41.894066
+            ],
+            [
+              12.501151,
+              41.894066
+            ],
+            [
+              12.501151,
+              41.893874
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "palatium-sessorianum",
+      "properties": {
+        "role": "landmark",
+        "name": "Palatium Sessorianum",
+        "late": true,
+        "stage": "esquiline-b"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.515904,
+              41.888841
+            ],
+            [
+              12.516492,
+              41.888841
+            ],
+            [
+              12.516492,
+              41.889181
+            ],
+            [
+              12.515904,
+              41.889181
+            ],
+            [
+              12.515904,
+              41.888841
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "aula-sessoriana",
+      "properties": {
+        "role": "landmark",
+        "name": "Aula Sessoriana",
+        "late": true,
+        "stage": "esquiline-b"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.515439,
+              41.887978
+            ],
+            [
+              12.516323,
+              41.887978
+            ],
+            [
+              12.516323,
+              41.888446
+            ],
+            [
+              12.515439,
+              41.888446
+            ],
+            [
+              12.515439,
+              41.887978
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "amphitheatrum-castrense",
+      "properties": {
+        "role": "landmark",
+        "name": "Amphitheatrum Castrense",
+        "late": true,
+        "stage": "esquiline-b"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.514663,
+              41.887334
+            ],
+            [
+              12.515597,
+              41.887334
+            ],
+            [
+              12.515597,
+              41.888138
+            ],
+            [
+              12.514663,
+              41.888138
+            ],
+            [
+              12.514663,
+              41.887334
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "thermae-helenianae",
+      "properties": {
+        "role": "landmark",
+        "name": "Thermae Helenianae",
+        "late": true,
+        "stage": "esquiline-b"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.513696,
+              41.889635
+            ],
+            [
+              12.514378,
+              41.889635
+            ],
+            [
+              12.514378,
+              41.890239
+            ],
+            [
+              12.513696,
+              41.890239
+            ],
+            [
+              12.513696,
+              41.889635
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "cisterna-helenae",
+      "properties": {
+        "role": "landmark",
+        "name": "Cisterna Helenae",
+        "late": true,
+        "stage": "esquiline-b"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.514256,
+              41.890213
+            ],
+            [
+              12.514662,
+              41.890213
+            ],
+            [
+              12.514662,
+              41.890527
+            ],
+            [
+              12.514256,
+              41.890527
+            ],
+            [
+              12.514256,
+              41.890213
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "tomb-eurysaces",
+      "properties": {
+        "role": "landmark",
+        "name": "Tomb of Eurysaces",
+        "late": true,
+        "stage": "esquiline-b"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.51523,
+              41.891367
+            ],
+            [
+              12.515398,
+              41.891367
+            ],
+            [
+              12.515398,
+              41.891483
+            ],
+            [
+              12.51523,
+              41.891483
+            ],
+            [
+              12.51523,
+              41.891367
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "domus-aufidiae",
+      "properties": {
+        "role": "landmark",
+        "name": "Domus Aufidiae Corneliae",
+        "late": true,
+        "stage": "esquiline-b"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.515709,
+              41.890099
+            ],
+            [
+              12.515933,
+              41.890099
+            ],
+            [
+              12.515933,
+              41.890281
+            ],
+            [
+              12.515709,
+              41.890281
+            ],
+            [
+              12.515709,
+              41.890099
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "iseum-metellinum",
+      "properties": {
+        "role": "landmark",
+        "name": "Iseum Metellinum",
+        "late": true,
+        "stage": "esquiline-b"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.499817,
+              41.890791
+            ],
+            [
+              12.500683,
+              41.890791
+            ],
+            [
+              12.500683,
+              41.891585
+            ],
+            [
+              12.499817,
+              41.891585
+            ],
+            [
+              12.499817,
+              41.890791
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "horti-lamiani",
+      "properties": {
+        "role": "landmark",
+        "name": "Porticus Hortorum Lamianorum",
+        "late": true,
+        "stage": "esquiline-b"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.504937,
+              41.892261
+            ],
+            [
+              12.505357,
+              41.892261
+            ],
+            [
+              12.505357,
+              41.893164
+            ],
+            [
+              12.504937,
+              41.893164
+            ],
+            [
+              12.504937,
+              41.892261
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "cisterna-lamiana",
+      "properties": {
+        "role": "landmark",
+        "name": "Cisterna Hortorum Lamianorum",
+        "late": true,
+        "stage": "esquiline-b"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.505143,
+              41.89145
+            ],
+            [
+              12.505291,
+              41.89145
+            ],
+            [
+              12.505291,
+              41.891686
+            ],
+            [
+              12.505143,
+              41.891686
+            ],
+            [
+              12.505143,
+              41.89145
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "castra-vigilum-ii",
+      "properties": {
+        "role": "landmark",
+        "name": "Castra Cohortis II Vigilum",
+        "late": true,
+        "stage": "esquiline-b"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.507454,
+              41.892935
+            ],
+            [
+              12.508342,
+              41.892935
+            ],
+            [
+              12.508342,
+              41.893581
+            ],
+            [
+              12.507454,
+              41.893581
+            ],
+            [
+              12.507454,
+              41.892935
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "domus-graziosa",
+      "properties": {
+        "role": "landmark",
+        "name": "Domus Viae Graziosae",
+        "late": true,
+        "stage": "esquiline-b"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.49474,
+              41.895976
+            ],
+            [
+              12.495062,
+              41.895976
+            ],
+            [
+              12.495062,
+              41.896228
+            ],
+            [
+              12.49474,
+              41.896228
+            ],
+            [
+              12.49474,
+              41.895976
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "aurelian-wall-esquiline",
+      "properties": {
+        "role": "landmark",
+        "name": "Aurelian Wall Esquiline",
+        "late": true,
+        "stage": "esquiline-b"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.514829,
+              41.892464
+            ],
+            [
+              12.515071,
+              41.892464
+            ],
+            [
+              12.515071,
+              41.892536
+            ],
+            [
+              12.514829,
+              41.892536
+            ],
+            [
+              12.514829,
+              41.892464
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "servian-wall-esquiline",
+      "properties": {
+        "role": "landmark",
+        "name": "Servian Wall Esquiline",
+        "late": true,
+        "stage": "esquiline-b"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.501289,
+              41.895224
+            ],
+            [
+              12.501531,
+              41.895224
+            ],
+            [
+              12.501531,
+              41.895296
+            ],
+            [
+              12.501289,
+              41.895296
+            ],
+            [
+              12.501289,
+              41.895224
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "aqua-iulia",
+      "properties": {
+        "role": "landmark",
+        "name": "Aqua Iulia",
+        "late": true,
+        "stage": "esquiline-b"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.505479,
+              41.895044
+            ],
+            [
+              12.505721,
+              41.895044
+            ],
+            [
+              12.505721,
+              41.895116
+            ],
+            [
+              12.505479,
+              41.895116
+            ],
+            [
+              12.505479,
+              41.895044
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "arcus-caelemontani",
+      "properties": {
+        "role": "landmark",
+        "name": "Arcus Caelemontani",
+        "late": true,
+        "stage": "esquiline-b"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.513709,
+              41.890554
+            ],
+            [
+              12.513951,
+              41.890554
+            ],
+            [
+              12.513951,
+              41.890626
+            ],
+            [
+              12.513709,
+              41.890626
+            ],
+            [
+              12.513709,
+              41.890554
             ]
           ]
         ]

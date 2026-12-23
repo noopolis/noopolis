@@ -11,6 +11,7 @@ import { buildTranstiberimCovers, buildTranstiberimWays } from "./city-map-bake-
 import { buildAventineCovers, buildAventineWays } from "./city-map-bake-rome-aventine-streets.ts";
 import { buildCaelianCovers, buildCaelianWays } from "./city-map-bake-rome-caelian-streets.ts";
 import { buildEsquilineCovers, buildEsquilineWays } from "./city-map-bake-rome-esquiline-streets.ts";
+import { buildEsquilineBCovers, buildEsquilineBWays } from "./city-map-bake-rome-esquiline-b-streets.ts";
 
 export interface RawCover {
   kind: CoverKind;
@@ -22,6 +23,8 @@ export interface RawCover {
   caelian?: true;
   /** A cover of the Esquiline Part A district, laid after the Caelian. */
   esquiline?: true;
+  /** A cover of the Esquiline Part B district, laid after Part A. */
+  esquilineB?: true;
   /** Drawn nowhere: it keeps its slot in the tree stream so the trees of every later cover stay where they were. */
   ghost?: boolean;
 }
@@ -39,6 +42,10 @@ export interface RawWay {
   caelian?: true;
   /** A street of the Esquiline Part A district, laid after the Caelian. */
   esquiline?: true;
+  /** A street of the Esquiline Part B district, laid after Part A. */
+  esquilineB?: true;
+  /** A lane laid between standing houses: it asks them for a hand's breadth beside it, not for a street's clearance. */
+  alley?: true;
   points: P[];
 }
 
@@ -74,6 +81,7 @@ export function buildCovers(proj: CityProjection): RawCover[] {
     ...buildAventineCovers(proj),
     ...buildCaelianCovers(proj),
     ...buildEsquilineCovers(proj),
+    ...buildEsquilineBCovers(proj),
   ];
 }
 
@@ -186,5 +194,7 @@ export function buildWays(proj: CityProjection, tiber: RomeTiber): RawWay[] {
       colSouth: n.colSouth, colEast: n.colEast, colSE: n.colSE, suburaHub: n.suburaHub,
       suburaE: n.suburaE, oppianW: n.oppianW, labicanaE: n.labicanaE, metaSudans: n.metaSudans,
     }),
+    // Esquiline Part B (Esquiline plateau and Sessorium) street network (Lanciani Tavole 23, 24, 30, 31, 32).
+    ...buildEsquilineBWays(proj, { esquilineE: n.esquilineE, labicanaE: n.labicanaE, patricius: n.patricius }),
   ];
 }

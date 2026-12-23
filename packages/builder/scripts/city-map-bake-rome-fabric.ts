@@ -38,7 +38,7 @@ function distToSeg(p: P, a: P, b: P): number {
   return Math.hypot(p[0] - (a[0] + dx * t), p[1] - (a[1] + dz * t));
 }
 
-function nearWays(ring: readonly P[], ways: readonly RawWay[], padUnits: number): boolean {
+export function nearWays(ring: readonly P[], ways: readonly RawWay[], padUnits: number): boolean {
   const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length;
   const cz = ring.reduce((s, p) => s + p[1], 0) / ring.length;
   // Also test edge midpoints so long lots never intrude across narrow streets.
@@ -48,7 +48,7 @@ function nearWays(ring: readonly P[], ways: readonly RawWay[], padUnits: number)
     samples.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
   }
   for (const w of ways) {
-    const clear = metres((w.widthM ?? 7) * 0.5) + padUnits;
+    const clear = metres((w.widthM ?? 7) * 0.5) + (w.alley ? Math.min(padUnits, metres(0.3)) : padUnits);
     for (let i = 0; i + 1 < w.points.length; i++) {
       const a = w.points[i]!, b = w.points[i + 1]!;
       for (const s of samples) if (distToSeg(s, a, b) < clear) return true;
@@ -57,7 +57,17 @@ function nearWays(ring: readonly P[], ways: readonly RawWay[], padUnits: number)
   return false;
 }
 
-function inWater(ring: readonly P[], water: readonly P[][][]): boolean {
+/** Whether a way runs through a lot, sampled along the way every half unit. */
+function crossesPath(ring: readonly P[], ways: readonly RawWay[]): boolean {
+  return ways.some((w) => w.points.some((a, i) => {
+    const b = w.points[i + 1];
+    if (!b) return false;
+    const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2));
+    return Array.from({ length: steps + 1 }, (_, k): P => [a[0] + ((b[0] - a[0]) * k) / steps, a[1] + ((b[1] - a[1]) * k) / steps]).some((q) => pointInPolygon(q, ring));
+  }));
+}
+
+export function inWater(ring: readonly P[], water: readonly P[][][]): boolean {
   const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length;
   const cz = ring.reduce((s, p) => s + p[1], 0) / ring.length;
   for (const s of [[cx, cz] as P, ...ring]) {
@@ -82,6 +92,10 @@ export interface DistrictObstacles {
   households?: readonly HouseholdParcel[];
   /** Base monuments (by mapped name) the district replaces: they leave the obstacle lists. */
   replaces?: ReadonlySet<string>;
+  /** Also keeps lots off narrow paths that would pass between a lot's corners. */
+  narrowPaths?: boolean;
+  /** The city outline this district may build in when it reaches past the earlier one. */
+  outline?: readonly P[];
 }
 
 type Placed = { rings: P[][]; box: [number, number, number, number] };
@@ -109,6 +123,8 @@ export function buildUrbanFabric(
   const monumentBoxes: Placed[] = [...placed];
   let plazas = plazasOf(covers);
   let wayList: readonly RawWay[] = ways;
+  let within = outline;
+  let paths: readonly RawWay[] = [];
   const out: RawBuilding[] = [];
   let stage = -1;
 
@@ -133,9 +149,9 @@ export function buildUrbanFabric(
     name?: string,
   ): boolean => {
     const outer = rings[0]!;
-    if (!outer.every((pt) => pointInPolygon(pt, outline))) return false;
+    if (!outer.every((pt) => pointInPolygon(pt, within))) return false;
     if (inWater(outer, water)) return false;
-    if (nearWays(outer, wayList, metres(wayPadM))) return false;
+    if (nearWays(outer, wayList, metres(wayPadM)) || crossesPath(outer, paths)) return false;
     if (hitsAny(rings, plazas, 0)) return false;
     if (hitsAny(rings, placed, metres(0.12))) return false;
     if (monumentPadM > 0) {
@@ -278,6 +294,7 @@ export function buildUrbanFabric(
   // Each district in turn: its obstacles join, buildings across them are superseded in place, then its own fabric.
   for (const [index, district] of districts.entries()) {
     stage = index;
+    within = district.outline ?? within;
     const districtMonuments = district.monuments.map((m) => ({ rings: m.rings, box: boxOf(m.rings[0]!) }));
     const districtPlazas = plazasOf(district.covers);
     out.forEach((b, i) => {
@@ -293,6 +310,7 @@ export function buildUrbanFabric(
     monumentBoxes.push(...districtMonuments);
     plazas = [...plazas, ...districtPlazas];
     wayList = [...wayList, ...district.ways];
+    paths = district.narrowPaths ? district.ways : [];
     placeHouseholds(district.households ?? []);
     placeWayRibbons(district.ways);
     placeZoneBlocks(district.zones);
@@ -307,6 +325,8 @@ export function buildTrees(
   covers: readonly RawCover[],
   ways: readonly RawWay[],
   water: readonly P[][][],
+  /** The outline the Esquiline Part B gardens grow in. */
+  eastOutline: readonly P[] = outline,
 ): P[] {
   const rand = rng(320_1337);
   const green = covers.filter((c) => c.kind === "garden" || c.kind === "trees");
@@ -320,7 +340,7 @@ export function buildTrees(
     for (let x = l + 2; x < r - 2; x += step) {
       for (let z = n + 2; z < f - 2; z += step) {
         const pt: P = [x + (rand() - 0.5) * 3.2, z + (rand() - 0.5) * 3.2];
-        if (!pointInPolygon(pt, area.rings[0]!) || !pointInPolygon(pt, outline)) continue;
+        if (!pointInPolygon(pt, area.rings[0]!) || !pointInPolygon(pt, area.esquilineB ? eastOutline : outline)) continue;
         if (area.ghost || inBuilding(pt) || inWater([pt], water) || nearWays([pt], ways, 1.4)) continue;
         trees.push(pt);
       }
@@ -329,12 +349,12 @@ export function buildTrees(
   return trees;
 }
 
-/** Places torches (street lamps), stone bollards and stepping-stone crossings along the major Roman roads. */
-export function buildFurniture(ways: readonly RawWay[]): { kind: FurnitureKind; at: P }[] {
+/** Places torches (street lamps), stone bollards and stepping-stone crossings along the major Roman roads, the torches `kerbM` from the roadway. */
+export function buildFurniture(ways: readonly RawWay[], kerbM = 1.2): { kind: FurnitureKind; at: P }[] {
   const out: { kind: FurnitureKind; at: P }[] = [];
   for (const way of ways) {
     if ((way.kind !== "main" && way.kind !== "street") || (way.flags ?? 0) & WAY_BRIDGE) continue;
-    const offset = metres((way.widthM ?? 8) * 0.5 + 1.2);
+    const offset = metres((way.widthM ?? 8) * 0.5 + kerbM);
     for (let i = 0; i + 1 < way.points.length; i++) {
       const a = way.points[i]!, b = way.points[i + 1]!, dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
       if (len < 6) continue;

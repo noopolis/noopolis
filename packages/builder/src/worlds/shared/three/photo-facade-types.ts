@@ -36,6 +36,10 @@ export interface PhotoFacadesManifest {
 
 export interface PhotoFacadeChunk {
   readonly zone: string;
+  /** The houses these walls belong to: they take the place of the built ones once the zone's picture is there. */
+  readonly buildings: readonly number[];
+  /** Walls without a picture of their own: gable caps, sides and backs. */
+  readonly plain?: boolean;
   readonly vertices: Float32Array;
 }
 

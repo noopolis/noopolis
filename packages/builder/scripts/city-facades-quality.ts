@@ -92,6 +92,13 @@ export function scrubSkyKeyPixels(rgba: Uint8Array, w: number, h: number): numbe
   return fixed;
 }
 
+/** Moves a picture down so the foot of the house stands on the ground: the street under it goes, its scale stays, clear sky fills the top. */
+export function moveToFoot(rgba: Uint8Array, w: number, h: number, footPx: number): void {
+  const rows = Math.max(0, Math.min(h - 1, Math.round(footPx)));
+  rgba.copyWithin(rows * w * 4, 0, (h - rows) * w * 4);
+  for (let i = 0; i < rows * w; i++) rgba[i * 4 + 3] = 0;
+}
+
 /** Measures white/cream trim RGB neutrality (B - R and green cast) on solid pale trim pixels. */
 export function measureTrimNeutrality(rgba: Uint8Array): TrimMetrics {
   const rs: number[] = [], gs: number[] = [], bs: number[] = [];

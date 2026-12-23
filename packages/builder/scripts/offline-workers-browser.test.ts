@@ -7,7 +7,7 @@ import { test } from "vitest";
 import type { Browser, Page } from "playwright-core";
 import { emptyWorkspace, validateSociety, type Workspace } from "@noopolis/model";
 import { registryDocument } from "../src/simulation/catalog/index.ts";
-import { driver } from "./chrome-driver.ts";
+import { driver, launchChrome } from "./chrome-driver.ts";
 import { painted } from "./time-driver.ts";
 import { MODELS_UNAVAILABLE } from "../src/workbench/shared/index.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
@@ -34,9 +34,8 @@ const step = async (page: Page, id: string): Promise<void> => {
   await page.locator(`#inspector [data-v33-branch-step="${id}"][aria-current="step"]`).waitFor();
 };
 
-async function plainChrome(): Promise<Browser> {
-  const { chromium } = (await import(driver ?? "playwright-core")) as typeof import("playwright-core");
-  return chromium.launch({ channel: "chrome", headless: true });
+function plainChrome(): Promise<Browser> {
+  return launchChrome({}, "env", false);
 }
 
 /** A page of the offline file in plain Chrome with no network, its errors and every web request it tried. */

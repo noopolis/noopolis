@@ -58,6 +58,8 @@ describe.skipIf(!driver)("Session activity's time picker beside an open Systems 
         if (await play.count()) await press(play.first(), touch);
         await page.waitForFunction((n) => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= n, start + 40, { timeout: 120_000 });
         await press(page.getByRole("button", { name: "Pause live simulation" }).first(), touch);
+        // A tap returns before the page has handled it: the run stands still only once the dock offers Play again.
+        await play.first().waitFor();
         await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
         const live = await dockTick(page);
         await press(page.getByRole("button", { name: "Close session panel" }), touch);

@@ -12,7 +12,6 @@ import { houseboatPrism } from "../layout/city-canal-level.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { nightWindowFrontsInSteps } from "../layout/city-map-night-windows.ts";
-import { photoFrontHouse } from "./city-photo-state.ts";
 import { screenFrontsInSteps, type ScreenFront } from "../layout/city-map-screens.ts";
 import { DetailIndex, TILE as DETAIL_TILE } from "./city-detail-index.ts";
 import { skippedBuilding } from "./city-backdrop-buildings.ts";
@@ -140,7 +139,7 @@ export class BackdropIndex {
   housesIn([l, r, n, f]: TileBox): MapBuilding[] {
     const reach = Math.max(r - l, f - n) / 2;
     return this.map.buildingsNear((l + r) / 2, (n + f) / 2, reach).filter((b) => this.drawsHouse(b) &&
-      b.box[0] <= r && b.box[1] >= l && b.box[2] <= f && b.box[3] >= n).map((b) => photoFrontHouse(this.map.city, b));
+      b.box[0] <= r && b.box[1] >= l && b.box[2] <= f && b.box[3] >= n);
   }
 
   // The trees standing in `box`, by their index in the map's list (a ghosted tree is `-(index + 1)` in a tile's spans).

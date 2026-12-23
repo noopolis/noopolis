@@ -218,6 +218,41 @@ export const romeHouseholds: readonly RomanHousehold[] = [
     { name: "Clodia Piperaria", stratum: "M", role: "Horrea Piperataria Spice Factor", place: "eq-horrea-piperataria", mode: "Walk", trait: "Observant", civicRole: "civis", fountain: "subura-lacus" },
     { name: "Gaius Titius Aquarius", stratum: "M", role: "Sette Sale Cistern Inspector", place: "eq-sette-sale", mode: "Walk", trait: "Practical", civicRole: "civis", shift: ["06:00", "16:30"] },
   ] },
+
+  // --- Regio V Esquiline Part B (plateau, gardens & Sessorium) ---
+  { id: "domus-spei-veteris", name: "Domus Spei Veteris", district: "esquiline", address: "Ad Spem Veterem 3", kind: "domus", members: [
+    { name: "Flavia Maxima Sessoriana", stratum: "S", role: "Chamberlain of the Empress Helena", place: "eq-palatium-sessorianum", mode: "Walk", trait: "Observant", civicRole: "civis", baths: true },
+    { name: "Aufidius Cornelius Valens", stratum: "C", role: "Secretary of Aufidia Cornelia", place: "eq-domus-aufidia", mode: "Walk", trait: "Methodical", civicRole: "civis", shift: ["07:00", "15:00"] },
+    { name: "Titus Flavius Sessorius", stratum: "S", role: "Judge of the Sessorian Aula", place: "eq-aula-sessoriana", mode: "Horse", trait: "Patient", civicRole: "praetor", baths: true },
+    { name: "Vergilia Pistrix", stratum: "P", role: "Keeper of the Tomb of Eurysaces", place: "eq-tomb-eurysaces", mode: "Walk", trait: "Patient", civicRole: "civis" },
+    { name: "Cornelius Notarius", stratum: "C", role: "Petition Clerk of the Sessorian Palace", place: "eq-palatium-sessorianum", mode: "Walk", trait: "Methodical", civicRole: "civis", baths: true },
+    { name: "Helena Vestiplica", stratum: "F", role: "Keeper of the Palace Wardrobe", place: "eq-aula-sessoriana", mode: "Walk", trait: "Observant", civicRole: "civis" },
+  ] },
+  { id: "domus-cispia", name: "Domus Cispia", district: "esquiline", address: "Cispius 5", kind: "domus", members: [
+    { name: "Aulus Licinius Hortensis", stratum: "S", role: "Master of the Horti Liciniani", place: "eq-minerva-medica", mode: "Horse", trait: "Sociable", civicRole: "senator", baths: true },
+    { name: "Licinia Recitata", stratum: "C", role: "Reader at the Auditorium of Maecenas", place: "eq-auditorium-maecenatis", mode: "Walk", trait: "Curious", civicRole: "civis", shift: ["09:30", "20:00"] },
+    { name: "Demetrius Pictor", stratum: "M", role: "Painter and Teacher at the Odyssey House", place: "eq-domus-graziosa", mode: "Walk", trait: "Inventive", civicRole: "civis", baths: true },
+    { name: "Petronia Isiaca", stratum: "P", role: "Priestess of Isis", place: "eq-iseum", mode: "Walk", trait: "Observant", civicRole: "civis", baths: true },
+    { name: "Eutychus Structor", stratum: "F", role: "Table Steward of the Horti Liciniani", place: "eq-minerva-medica", mode: "Walk", trait: "Sociable", civicRole: "civis" },
+    { name: "Isidorus Cantor", stratum: "P", role: "Hymn Singer of Serapis", place: "eq-iseum", mode: "Walk", trait: "Curious", civicRole: "civis", baths: true },
+  ] },
+  { id: "insula-fori-esquilini", name: "Insula Fori Esquilini", district: "esquiline", address: "Forum Esquilinum 11", kind: "insula", members: [
+    { name: "Gaius Livius Macellarius", stratum: "M", role: "Fishmonger at the Macellum Liviae", place: "eq-macellum-liviae", mode: "Walk", trait: "Sociable", civicRole: "civis", patronHome: "domus-cispia" },
+    { name: "Marcus Iulius Aquarius", stratum: "M", role: "Water Man of the Nymphaeum of Alexander", place: "eq-nymphaeum-alexandri", mode: "Walk", trait: "Practical", civicRole: "civis", shift: ["06:00", "17:00"] },
+    { name: "Lucius Aelius Hortulanus", stratum: "M", role: "Gardener of the Horti Lamiani", place: "eq-horti-lamiani", mode: "Walk", trait: "Patient", civicRole: "civis", fountain: "eq-forum-esquilinum" },
+    { name: "Geta (Esquiline Carter)", stratum: "N", role: "Night Provision Carter", place: "eq-macellum-liviae", mode: "Cart", trait: "Practical", civicRole: "civis" },
+    { name: "Rufus Lanius", stratum: "M", role: "Butcher at the Macellum Liviae", place: "eq-macellum-liviae", mode: "Walk", trait: "Practical", civicRole: "civis" },
+    { name: "Livia Pomaria", stratum: "M", role: "Fruit Seller at the Macellum Liviae", place: "eq-macellum-liviae", mode: "Walk", trait: "Sociable", civicRole: "civis", fountain: "eq-forum-esquilinum" },
+  ] },
+  { id: "insula-tiburtina", name: "Insula Viae Tiburtinae", district: "esquiline", address: "Via Tiburtina 27", kind: "insula", members: [
+    { name: "Publius Sextilius Sipho", stratum: "V", role: "Cohort II Pump Man", place: "eq-castra-vigilum-ii", mode: "Walk", trait: "Observant", civicRole: "vigil" },
+    { name: "Nonius Antliarius", stratum: "M", role: "Pump Wright of Cohort II", place: "eq-castra-vigilum-ii", mode: "Walk", trait: "Practical", civicRole: "civis", shift: ["07:00", "17:00"] },
+    { name: "Helvia Balneatrix", stratum: "M", role: "Attendant of the Baths of Helena", place: "eq-thermae-helenianae", mode: "Walk", trait: "Sociable", civicRole: "civis", shift: ["09:30", "19:30"] },
+    { name: "Hermes Venator", stratum: "M", role: "Beast Handler of the Castrense", place: "eq-amphitheatrum-castrense", mode: "Walk", trait: "Playful", civicRole: "civis", shift: ["07:00", "16:30"] },
+    { name: "Quintus Marcius Castellarius", stratum: "M", role: "Keeper of the Cistern of Helena", place: "eq-cisterna-helenae", mode: "Walk", trait: "Practical", civicRole: "civis", shift: ["06:30", "16:00"] },
+    { name: "Helvius Unctor", stratum: "M", role: "Masseur of the Baths of Helena", place: "eq-thermae-helenianae", mode: "Walk", trait: "Patient", civicRole: "civis", shift: ["10:00", "19:00"] },
+    { name: "Felix Topiarius", stratum: "M", role: "Hedge Cutter of the Horti Lamiani", place: "eq-horti-lamiani", mode: "Walk", trait: "Inventive", civicRole: "civis" },
+  ] },
 ];
 
 export const romeExtendedFamilies: readonly [string, string, string][] = [
@@ -235,6 +270,8 @@ export const romeExtendedFamilies: readonly [string, string, string][] = [
   ["domus-laterani", "insula-scauri", "Flavius Valerius Lateranus orders limestone, lime and column drums for the Lateran basilica from Gaius Pomponius Pistor's neighbours the stonecutters."],
   ["domus-claudiana", "insula-peregrinorum", "Titus Claudius Flaminalis and Marcus Aurelius Frumentarius agree the escort of the Claudian procession down the Clivus Scauri."],
   ["domus-carinarum", "insula-vici-cyprii", "Quintus Fabius Monetarius and Publius Clodius Sandaliarius share Subura news along the Vicus Cyprius."],
+  ["domus-spei-veteris", "domus-cispia", "Flavia Maxima Sessoriana and Aulus Licinius Hortensis plan the garden dinners of the Sessorium and the Horti Liciniani."],
+  ["insula-fori-esquilini", "insula-tiburtina", "Gaius Livius Macellarius sells fish to Publius Sextilius Sipho and the mess of the second cohort."],
 ];
 
 export const romeInterests: Readonly<Record<string, [hobby: string, goal: string]>> = {

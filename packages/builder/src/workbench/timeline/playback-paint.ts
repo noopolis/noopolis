@@ -54,9 +54,63 @@ export interface Playback { frame?: Frame; fraction?: number; blend?: Sampler | 
 // How far the paused picture has blended from the tick before, for a debug pointer (workbench/debug).
 const markBlend = (target: HTMLElement, fraction: number | undefined): void => { target.dataset["liveBlend"] = String(Math.round((fraction ?? 1) * 1e4) / 1e4); };
 
+/** The longest a tick waits for its frame to be painted; after that the clock goes on without the picture. */
+export const PAINT_WAIT_MS = 250;
+
+/** Holds the next tick until this one is painted, so a slow renderer keeps up with the clock, for PAINT_WAIT_MS at most. */
+export interface PaintGate {
+  markPainted(frame: Frame): void;
+  whenPainted(frame: Frame, step: () => void): () => void;
+  clear(): void;
+}
+
+export function createPaintGate(): PaintGate {
+  let painted: Frame | null = null;
+  let waiting: { frame: Frame; step: () => void; limit: ReturnType<typeof setTimeout> } | null = null;
+  const clear = (): void => {
+    if (waiting) clearTimeout(waiting.limit);
+    waiting = null;
+  };
+  const go = (): void => {
+    const step = waiting?.step;
+    clear();
+    step?.();
+  };
+  return {
+    markPainted(frame) {
+      painted = frame;
+      if (waiting?.frame === frame) go();
+    },
+    whenPainted(frame, step) {
+      if (painted === frame) { step(); return () => {}; }
+      clear();
+      const entry = { frame, step, limit: setTimeout(go, PAINT_WAIT_MS) };
+      waiting = entry;
+      return () => { if (waiting === entry) clear(); };
+    },
+    clear,
+  };
+}
+
+/** Schedules a discrete (non-blended) frame: synchronous when paused, coalesced onto rAF while running so rapid ticks never starve rAF. */
+export function scheduleDiscretePaint(
+  running: boolean,
+  paint: () => void,
+  requestFrame: (cb: FrameRequestCallback) => number = requestAnimationFrame,
+  cancelFrame: (id: number) => void = cancelAnimationFrame,
+): (() => void) | undefined {
+  if (!running) {
+    paint();
+    return undefined;
+  }
+  const raf = requestFrame(() => paint());
+  return () => cancelFrame(raf);
+}
+
 export function usePlaybackPaint(target: HTMLElement | null, shown: FrameReply | null, previous: Frame | null,
   running: boolean, stepMs: number, handle: React.RefObject<LiveView | null>, visible: boolean, composedActive: boolean,
-  playback: React.MutableRefObject<Playback>, show: (frame: LiveFrame, animate?: boolean) => void): void {
+  playback: React.MutableRefObject<Playback>, show: (frame: LiveFrame, animate?: boolean) => void,
+  paintGate?: PaintGate): void {
   React.useLayoutEffect(() => {
     if (!target || !shown || !visible || composedActive) return;
     const state = playback.current;
@@ -68,6 +122,7 @@ export function usePlaybackPaint(target: HTMLElement | null, shown: FrameReply |
     } else if (!running && state.shown && !(shown.done && shown.frame.scene)) {
       show(state.shown);
       markBlend(target, state.fraction);
+      paintGate?.markPainted(shown.frame);
       return;
     }
     const blend = state.blend;
@@ -77,14 +132,18 @@ export function usePlaybackPaint(target: HTMLElement | null, shown: FrameReply |
       delete state.hold;
       show(state.shown);
       markBlend(target, state.fraction);
+      paintGate?.markPainted(shown.frame);
       return;
     }
     if (!running || !blend || (state.fraction ?? 0) >= 1) {
       state.shown = shown.frame;
       state.fraction = 1;
-      show(settledFrame(shown.frame, blend, !running && captureMode()));
-      if (!running) markBlend(target, 1);
-      return;
+      const frame = settledFrame(shown.frame, blend, !running && captureMode());
+      return scheduleDiscretePaint(running, () => {
+        show(frame);
+        if (!running) markBlend(target, 1);
+        paintGate?.markPainted(shown.frame);
+      });
     }
     let raf = 0, drawn = -Infinity;
     const start = performance.now() - (state.fraction ?? 0) * stepMs;
@@ -94,6 +153,7 @@ export function usePlaybackPaint(target: HTMLElement | null, shown: FrameReply |
         state.fraction = part;
         state.shown = blend(part);
         show(state.shown, true);
+        paintGate?.markPainted(shown.frame);
         drawn = now;
       }
       if (part < 1) raf = requestAnimationFrame(paint);

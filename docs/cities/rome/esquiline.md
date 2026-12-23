@@ -1,6 +1,6 @@
 # Imperial Rome (AD 320): Esquiline Part A (Colosseum Valley, Velia, Oppian and Subura)
 
-Part A of the Esquiline district covers Regiones III (Isis et Serapis) and IV (Templum Pacis) across the Colosseum valley, Velia, Oppian Hill, and Subura. Part B (the Esquiline plateau, Cispius, Horti Lamiani/Liciniani, and Palatium Sessorianum) is deferred to a later lane and left unbuilt.
+Part A of the Esquiline district covers Regiones III (Isis et Serapis) and IV (Templum Pacis) across the Colosseum valley, Velia, Oppian Hill, and Subura. Part B (the Esquiline plateau, the gardens and the Sessorium) is described below.
 
 ## AD 320 State
 
@@ -23,3 +23,34 @@ Part A of the Esquiline district covers Regiones III (Isis et Serapis) and IV (T
 
 - Coordinates from Pleiades (CC BY 3.0) and OpenStreetMap (ODbL 1.0, coordinates only), registered against Public Domain Lanciani *Forma Urbis Romae* Tavole 23, 29, and 30.
 - All Esquiline Part A map rows, covers, ways, and `areas.geo.json` entries carry the `"esquiline"` stage tag so `ROME_HIDE_ESQUILINE=1` reproduces the pre-Esquiline base map (`3cde772c0`) byte for byte. `esquiline-district` is declared an `outer` district for independent crowd paths, seeds, and budget.
+
+# Part B: Esquiline plateau, gardens and Sessorium (Regiones III and V)
+
+Part B completes the 32 Esquiline places. It grows the map east to Porta Praenestina and the Sessorium.
+
+## AD 320 State
+
+- **Nymphaeum of the Horti Liciniani** (the so-called Temple of Minerva Medica): decagonal banquet hall 25 m wide under a ribbed dome 32 m high, in its garden.
+- **Arch of Gallienus and Forum Esquilinum**: the Augustan Porta Esquilina in the standing reach of the Republican wall, middle bay 7.3 m wide and 8.8 m high. The side passages follow old drawings.
+- **Macellum Liviae**: excavated porticoed court 84.6 x 23.3 m with shops on both sides.
+- **Nymphaeum of Severus Alexander**: the end of the Aqua Iulia, 18 m high, with the two marble trophies still in its side arches.
+- **Auditorium of Maecenas**: half-sunk apsed hall 24.4 x 10.6 m with seven curved steps.
+- **Horti Lamiani**: the excavated portico 100 m long with rounded ends, the marble hall, a long basin, a round bath and the cistern. Its middle court is reconstructed.
+- **Castra of the Second Cohort of the Vigiles**: the fountain and the four-column porch are excavated; the barracks round them follow the Ostia type.
+- **Iseum of Regio III**: excavated porticoed court with a long basin; the twin temples and the statues are reconstructed.
+- **Domus with the Odyssey landscapes**: 24.4 x 14.5 m on the Cispian slope. It is shown as an old house still in use; its late state is not known.
+- **Sessorium**: audience hall (36.5 x 21.8 m) and great aula (68.3 x 26.6 m) before the aula became the palace church, the Amphitheatrum Castrense (88 x 75.8 m) in the city wall, the Baths of Helena with their twelve-chamber cistern, the tomb of Eurysaces and the domus of Aufidia Cornelia Valentinilla. The baths follow the plate and Renaissance drawings, so they are labelled reconstructed.
+- **Aurelian Wall**: Porta Praenestina, Porta Tiburtina and the curtain round the Sessorium stand at their height before Honorius (7.5 m).
+
+## Ground, Streets and Gardens
+
+- Streets come from Lanciani Tavole 23, 24, 30, 31 and 32: Clivus Suburanus, Via Labicana, Via Tiburtina, Via Praenestina, Via Merulana, Vicus Fori Esquilini and the paved road inside the wall. The cross path into the Horti Lamiani is reconstructed.
+- The horti named on the plates (Maecenatis, Lamiani, Maiani, Liciniani, Tauriani, Epaphroditiani, Variani) and the Campus Esquilinus fill the ground they had. Their planting is reconstructed.
+- Each garden is graded to one sloping terrace, so its lawn lies on the ground mesh.
+- Houses and insulae between the named places are typical fabric, not surveyed buildings.
+
+## Sources and District Tagging
+
+- Positions come from OpenStreetMap outlines (ODbL 1.0, coordinates only) and similarity fits of the Lanciani plates, checked against Pleiades points (CC BY 3.0). Tavola 31 fits within 15 m; the others within 5 m.
+- Every Part B row carries the `"esquiline-b"` stage tag. `ROME_HIDE_ESQUILINE_B=1` bakes the Part A map and settled file byte for byte.
+- Plans, materials and statues are in `plans-esquiline-b.json`, `materials-esquiline-b.json` and `statues-esquiline-b.json`.

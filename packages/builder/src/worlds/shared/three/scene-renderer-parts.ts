@@ -62,24 +62,25 @@ export class NightLight {
   }
 }
 
-export interface PhotoFacadeRange { readonly zone: string; readonly count: number; readonly ranges: VertexRanges }
 export type TileRanges = [
   VertexRanges, VertexRanges | null, VertexRanges | null, VertexRanges | null, VertexRanges | null,
-  readonly PhotoFacadeRange[] | null,
+  // The photo walls, in the order of the tile's `photoFacades`.
+  readonly VertexRanges[] | null,
 ];
 
 export function beginTileRanges(held: TileRanges): void {
   for (let i = 0; i < 5; i++) (held[i] as VertexRanges | null)?.begin();
-  for (const c of held[5] ?? []) c.ranges.begin();
+  for (const ranges of held[5] ?? []) ranges.begin();
 }
 
 export function releaseTileRanges(held: TileRanges | null | undefined): void {
   if (!held) return;
   for (let i = 0; i < 5; i++) (held[i] as VertexRanges | null)?.release();
-  for (const c of held[5] ?? []) c.ranges.release();
+  for (const ranges of held[5] ?? []) ranges.release();
 }
 
-/** Lazily prepares real-photo facade atlases by camera distance (near: full size, mid/overview: half size, far: freed). */
+/** Draws the photo walls whose picture is there, and asks for pictures by camera distance (near: full size, mid/overview: half size,
+ *  far: freed). The built houses stand until then (view/backdrop-painter.ts). */
 export function paintTilePhotoFacades(
   renderer: WebGLRenderer,
   view: SceneFrame["view"],
@@ -94,7 +95,7 @@ export function paintTilePhotoFacades(
     materials.configurePhotoFacades(null);
     return;
   }
-  materials.configurePhotoFacades(backdrop.photoFacades);
+  materials.configurePhotoFacades(backdrop.photoFacades, backdrop.photoReady);
   const eye = view.perspective?.eye;
   let refX = eye?.[0] ?? 0, refZ = eye?.[2] ?? 0, hasRef = !!eye;
   const eyeY = eye?.[1] ?? 0;
@@ -116,13 +117,12 @@ export function paintTilePhotoFacades(
     if (!fade || !tile.photoFacades.length) continue;
     const chunks = tiles.get(tile)?.[5];
     if (!chunks) continue;
-    for (const { zone, count, ranges } of chunks) {
-      if (!count) continue;
-      const tier = zone ? plan?.get(zone) ?? "phone" : "phone";
+    for (const [i, { zone, count, plain = false }] of tile.photoFacades.entries()) {
+      const tier = plan?.get(zone) ?? "phone";
       if (tier === "none") continue;
-      const base = materials.photoFacade(zone, renderer, tier === "full");
-      const mat = materials.faded(base, fade);
-      const geo = ranges.range(0, count);
+      const base = materials.photoFacade(zone, plain, renderer, tier === "full");
+      if (!base) continue;
+      const mat = materials.faded(base, fade), geo = chunks[i]!.range(0, count);
       emit(geo, mat);
       reflect?.(geo, mat);
       if (casters && fade >= 1) casters.push({ geometry: geo, instanced: false });

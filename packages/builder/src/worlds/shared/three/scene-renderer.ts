@@ -32,7 +32,7 @@ import { groundLayout, terrainGroundFloats, terrainGroundLayout, topFirstGround 
 import { celShadingFor, cinematicLighting, renderLook } from "../../core/index.ts";
 import { LookPipeline } from "./look-pipeline.ts";
 import { MoonDisc } from "./moon-disc.ts";
-import { noteFrame } from "./quality.ts";
+import { isSoftwareWebGl, noteFrame } from "./quality.ts";
 
 export interface WarmHints { readonly terrain?: boolean; readonly sunken?: boolean; readonly ancient?: boolean; readonly portrait?: boolean }
 
@@ -72,9 +72,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const isCapture = typeof location !== "undefined" && new URLSearchParams(location.search).get("capture") === "landing";
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer, bodies.uniforms);
   const looks = new LookPipeline(renderer), canal = new CanalSurface();
-  // People who wear authored characters draw as them once each is in (person-glb-layer.ts).
-  const people = new PersonLayer({ load: loadCharacterFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights) });
   const materials = new SceneMaterials({ ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
+  // People who wear authored characters draw as them once each is in (person-glb-layer.ts).
+  const people = new PersonLayer({ load: loadCharacterFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights) }, materials.cityUniforms());
   const far = new FarField(renderer, materials);
   const dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeLayer(materials.model(true, "solid"));
   const floors = new FloorBuffers(), models = new ModelRanges(modelLayout), groundBatches = new GroundBatches(renderer.getContext());
@@ -118,7 +118,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       tiles.set(tile, (held = data && [load(data.flats, modelLayout), data.facades && load(data.facades, facadeLayout),
         ground ? load(ground, isTerrain ? terrainGroundLayout : groundLayout) : null,
         data.paintings && load(data.paintings, paintingLayout), data.decals && load(data.decals, paintingLayout),
-        data.photoFacades && data.photoFacades.map((c) => ({ zone: c.zone, count: c.vertices.length / 12, ranges: load(c.vertices, photoFacadeLayout) }))]));
+        data.photoFacades && data.photoFacades.map((c) => load(c.vertices, photoFacadeLayout))]));
       if (held) uploadedTiles = true;
     }
     if (held && !tilesDrawn.has(tile)) {
@@ -177,7 +177,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
           const geometry = walls.range(c, d - c); emit(geometry, material); tileReflect?.(geometry, material);
         }
       }
-      const shadow = !ghost && tile.level < 3 ? casters : null;
+      const shadow = !ghost && (tile.level < 3 || tile.photoFacades.length) ? casters : null;
       paintTile(draw, plain, flats, flat, "flat", visibility, shadow, emit, ghost ? lifted : null, far, undefined, shadow && canal.reflectsBanks ? tileReflect : undefined);
       if (walls) paintTile(draw, walls, facades, wall, "wall", visibility, shadow, emit, ghost ? lifted : null, undefined, order.active ? order : undefined,
         tileReflect && canal.planarActive ? (g) => tileReflect(g, materials.facade(false, false, tile.mergedBlock)) : tileReflect);
@@ -245,7 +245,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       materials.waterWith(frame.water);
       sun.uniforms.treeClock.value = frame.water?.clock ?? 0;
       sky.prepare(frame.atmosphere?.sky, frame.view, frame.lighting.sky);
-      far.begin(frame); bodies.begin(); people.begin(); sections.begin();
+      far.begin(frame); bodies.begin(); people.begin(detailedLook || (!isPixel && (cel || cinematicLighting()))); sections.begin();
       models.begin(); tilesDrawn.clear();
       list.length = sharp.length = reflections.length = usedMeshes = usedLines = 0;
       casters.length = 0;
@@ -346,6 +346,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       programs.clear(); pendingUse.length = 0;
       shadowPrepared = false;
       if (hints?.ancient !== undefined) materials.setSceneMode(hints.ancient);
+      const textures = materials.warmSurfaces(renderer).then(() => looks.warmTextures(renderLook()));
+      if (isSoftwareWebGl()) return textures;
       const terrain = hints?.terrain, sunken = hints?.sunken ?? true, portrait = hints?.portrait ?? true;
       const warmed: Material[] = [
         materials.model(false, "solid"), materials.model(true, "solid"), materials.model(false, "solid", 1, true), materials.surface("solid"),
@@ -361,7 +363,6 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       }
       const dotProbe = dots.warmMesh();
       programs.add(dotProbe); pendingUse.push(dotProbe);
-      const textures = materials.warmSurfaces(renderer).then(() => looks.warmTextures(renderLook()));
       return Promise.all([renderer.compileAsync(programs, camera), textures]).then(() => { programs.clear(); });
     },
     use() {
@@ -383,7 +384,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     },
     warmAncient() { materials.warmAncient(renderer); },
     // A band the last frame did not take up or a deferred shadow pass waits for the next frame.
-    uploading: () => light.pending() || sun.pending() || materials.paintingsPending() || (detailedLook && materials.photoFacadesPending()),
+    uploading: () => light.pending() || sun.pending() || materials.paintingsPending() || canal.pending() || (detailedLook && materials.photoFacadesPending()),
     memory: () => surface.memory(),
     characters: () => people.drawn(),
     dispose() {

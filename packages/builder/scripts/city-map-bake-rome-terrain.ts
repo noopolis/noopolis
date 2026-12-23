@@ -20,14 +20,15 @@ export interface BakedTerrain {
   buildingBaseM(ring: readonly P[]): number;
 }
 
-/** Columns of the base grid and of the grid grown east for the Caelian. */
+/** Columns of the base grid, of the grid grown east for the Caelian and of the grid grown on to the Sessorium. */
 export const ROME_BASE_COLS = 136;
-const GRID_COLS = 188;
+export const ROME_CAELIAN_COLS = 188;
+export const ROME_GRID_COLS = 209;
 /** Column pitch of the base 136-column grid (1,324 units over 135 intervals), kept when the grid grew east for the
  *  Caelian so every earlier vertex sits where it did before. */
 const GRID_PITCH_X = 1324 / 135;
-/** The right (east) bound of the full Rome terrain grid for a given left bound. */
-export const romeTerrainRight = (left: number): number => left + (GRID_COLS - 1) * GRID_PITCH_X;
+/** The right (east) bound of a Rome terrain grid of `cols` columns for a given left bound. */
+export const romeTerrainRight = (left: number, cols = ROME_GRID_COLS): number => left + (cols - 1) * GRID_PITCH_X;
 const GRID_ROWS = 178;
 /** Row pitch of the original 148-row Rome grid (1,560 units over 147 intervals), kept when the grid grew south for the
  *  Aventine so every Campus Martius and Transtiberim vertex sits where it did before. */
@@ -49,6 +50,38 @@ function distToPolygon(pt: P, ring: readonly P[]): number {
   return best;
 }
 
+/** Full terrace strength reaches this far past a garden's edge, then eases out (metres). */
+const TERRACE_MARGIN_M = 24, TERRACE_FEATHER_M = 45;
+
+/** Replaces the ground under each terrace by its least-squares plane, eased into the ground round it. */
+function gradeTerraces(metres: Float64Array, cols: number, at: (c: number, r: number) => P, terraces: readonly (readonly P[])[]): void {
+  const reach = terraces.map((ring) => {
+    const near: { i: number; x: number; z: number; w: number }[] = [];
+    for (let i = 0; i < metres.length; i++) {
+      const [x, z] = at(i % cols, Math.floor(i / cols));
+      const out = pointInPolygon([x, z], ring) ? 0 : distToPolygon([x, z], ring) * CITY_UNIT;
+      if (out >= TERRACE_MARGIN_M + TERRACE_FEATHER_M) continue;
+      const t = 1 - Math.max(0, out - TERRACE_MARGIN_M) / TERRACE_FEATHER_M;
+      near.push({ i, x, z, w: t * t * (3 - 2 * t) });
+    }
+    const flat = near.filter((n) => n.w === 1), count = flat.length;
+    const mx = flat.reduce((s, n) => s + n.x, 0) / count, mz = flat.reduce((s, n) => s + n.z, 0) / count, mh = flat.reduce((s, n) => s + metres[n.i]!, 0) / count;
+    let xx = 0, zz = 0, xz = 0, xh = 0, zh = 0;
+    for (const n of flat) {
+      const dx = n.x - mx, dz = n.z - mz, dh = metres[n.i]! - mh;
+      xx += dx * dx; zz += dz * dz; xz += dx * dz; xh += dx * dh; zh += dz * dh;
+    }
+    const det = xx * zz - xz * xz, a = det ? (xh * zz - zh * xz) / det : 0, b = det ? (zh * xx - xh * xz) / det : 0;
+    return near.map((n) => ({ i: n.i, w: n.w, h: mh + a * (n.x - mx) + b * (n.z - mz) }));
+  });
+  const pull = new Map<number, { w: number; h: number }>();
+  for (const { i, w, h } of reach.flat()) {
+    const p = pull.get(i) ?? { w: 0, h: 0 };
+    pull.set(i, { w: p.w + w, h: p.h + w * h });
+  }
+  for (const [i, { w, h }] of pull) metres[i] = metres[i]! + Math.min(1, w) * (h / w - metres[i]!);
+}
+
 /** Bakes Rome's AD 320 terrain grid over `bounds` from the Lazio DTM and the AD 320 level table. */
 export async function buildRomeTerrain(
   proj: CityProjection,
@@ -57,8 +90,10 @@ export async function buildRomeTerrain(
   island: readonly P[],
   /** Leaves out the Aventine ground levels (the control build with the Aventine hidden). */
   withoutAventine = false,
-  /** The grid's columns: the full grid, or the base 136 for the control build with the Caelian hidden. */
-  gridCols = GRID_COLS,
+  /** The grid's columns: the full grid, or an earlier grid for the control build with a later district hidden. */
+  gridCols = ROME_GRID_COLS,
+  /** Gardens laid out as one sloping terrace each: the ground under them is graded to its best-fitting plane. */
+  terraces: readonly (readonly P[])[] = [],
 ): Promise<BakedTerrain> {
   const dtm = await loadRomeDtm();
   const [left, right, near, far] = bounds;
@@ -101,9 +136,10 @@ export async function buildRomeTerrain(
       }
       const idx = r * gridCols + c;
       metresGrid[idx] = elevM;
-      rawDm[idx] = Math.round(elevM * 10);
     }
   }
+  if (terraces.length) gradeTerraces(metresGrid, gridCols, (c, r) => [left + ((right - left) * c) / (gridCols - 1), near + ((far - near) * r) / (GRID_ROWS - 1)], terraces);
+  metresGrid.forEach((elevM, idx) => { rawDm[idx] = Math.round(elevM * 10); });
   if (gaps) console.log(`rome terrain: ${gaps} cells filled from a wider DTM window`);
 
   const encoded = encodeTerrain(gridCols, GRID_ROWS, rawDm);

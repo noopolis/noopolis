@@ -25,14 +25,19 @@ interface ZoneEntry {
   loadingTier: PhotoFacadeTier;
   /** The size asked for last; a picture of another size that arrives late is thrown away. */
   want: PhotoFacadeTier;
-  failed: boolean;
+  failures: number;
+  retryAt: number;
 }
+
+// How long after its first and its second failure a picture is asked for again, in milliseconds; after a third, never.
+const RETRY_AFTER = [5_000, 30_000];
 
 export class PhotoFacadeSurfaces {
   private readonly placeholder: DataTexture;
   private readonly zones = new Map<string, ZoneEntry>();
   private untexturedMat: RawShaderMaterial | null = null;
   private spec: PhotoFacadeAtlasSpec | null = null;
+  private ready: Set<string> | null = null;
   private disposed = false;
 
   constructor() {
@@ -40,30 +45,33 @@ export class PhotoFacadeSurfaces {
     this.placeholder.needsUpdate = true;
   }
 
-  /** Registers the active city's photo facade atlas directory; frees the textures and materials of the city before. */
-  configure(spec: PhotoFacadeAtlasSpec | null): void {
-    if (this.spec?.city === spec?.city && this.spec?.baseUrl === spec?.baseUrl) return;
-    this.clearZones();
+  /** Registers the active city's photo facade atlas directory; frees the textures and materials of the city before.
+   *  `ready` holds, from here on, the zones whose picture is on the graphics card. */
+  configure(spec: PhotoFacadeAtlasSpec | null, ready: Set<string> | null = null): void {
+    if (this.spec?.city !== spec?.city || this.spec?.baseUrl !== spec?.baseUrl) this.clearZones();
     this.spec = spec;
+    if (this.ready === ready) return;
+    this.ready = ready;
+    for (const [zone, entry] of this.zones) if (entry.texture) ready?.add(zone);
   }
 
-  /** Returns the shader material for a spatial zone (or "" for side/rear/3D relief) and kicks off distance-appropriate WebP load. */
+  /** The shader material of a zone's photo walls (or of its `plain` ones: sides, backs, caps), or null while its picture is
+   *  not on the graphics card. Asks for the picture that suits the distance. */
   materialFor(
     zone: string,
+    plain: boolean,
     renderer: WebGLRenderer,
     sharedUniforms: Readonly<Record<string, { value: unknown }>>,
     wantFull = true,
-  ): RawShaderMaterial {
-    if (!zone) {
-      return (this.untexturedMat ??= this.makeMaterial(this.placeholder, 0, sharedUniforms));
-    }
+  ): RawShaderMaterial | null {
     const want = !wantFull || qualityProfile().tier === "low" ? "phone" : "full";
     let entry = this.zones.get(zone);
-    if (!entry) this.zones.set(zone, (entry = { texture: null, material: null, tier: "none", loadingTier: "none", want, failed: false }));
+    if (!entry) this.zones.set(zone, (entry = { texture: null, material: null, tier: "none", loadingTier: "none", want, failures: 0, retryAt: 0 }));
     entry.want = want;
-    if (entry.tier !== want && entry.loadingTier !== want && !entry.failed) this.startLoad(zone, entry, want, renderer);
-    entry.material ??= this.makeMaterial(entry.texture ?? this.placeholder, entry.texture ? 1 : 0, sharedUniforms);
-    return entry.material;
+    if (entry.tier !== want && entry.loadingTier === "none" && entry.failures <= RETRY_AFTER.length && performance.now() >= entry.retryAt) this.startLoad(zone, entry, want, renderer);
+    if (!entry.texture) return null;
+    if (plain) return (this.untexturedMat ??= this.makeMaterial(this.placeholder, sharedUniforms));
+    return (entry.material ??= this.makeMaterial(entry.texture, sharedUniforms));
   }
 
   /** Plans the sheets around a place on the map and frees those that are too far away now. */
@@ -73,6 +81,7 @@ export class PhotoFacadeSurfaces {
     for (const [zone, entry] of this.zones) if (plan.get(zone) === "none") {
       this.free(entry);
       this.zones.delete(zone);
+      this.ready?.delete(zone);
     }
     return plan;
   }
@@ -93,6 +102,7 @@ export class PhotoFacadeSurfaces {
   private clearZones(): void {
     for (const e of this.zones.values()) this.free(e);
     this.zones.clear();
+    this.ready?.clear();
   }
 
   private free(entry: ZoneEntry): void {
@@ -102,7 +112,6 @@ export class PhotoFacadeSurfaces {
 
   private makeMaterial(
     texture: Texture,
-    ready: number,
     sharedUniforms: Readonly<Record<string, { value: unknown }>>,
   ): RawShaderMaterial {
     return new RawShaderMaterial({
@@ -112,7 +121,6 @@ export class PhotoFacadeSurfaces {
       uniforms: {
         ...sharedUniforms,
         photoAtlas: { value: texture },
-        photoAtlasReady: { value: ready },
         opacity: { value: 1 },
         lodFade: { value: 1 },
         cutHeight: { value: 1e9 },
@@ -132,7 +140,7 @@ export class PhotoFacadeSurfaces {
   private startLoad(zone: string, entry: ZoneEntry, tier: Exclude<PhotoFacadeTier, "none">, renderer: WebGLRenderer): void {
     const info = this.spec?.atlases.get(zone);
     if (!info || !this.spec?.baseUrl || typeof fetch !== "function" || typeof createImageBitmap !== "function") {
-      entry.failed = true;
+      entry.failures = Infinity;
       return;
     }
     const url = this.spec.baseUrl + (tier === "phone" ? info.phoneFile : info.file);
@@ -157,19 +165,18 @@ export class PhotoFacadeSurfaces {
         tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
         tex.generateMipmaps = true;
         tex.needsUpdate = true;
+        renderer.initTexture(tex);
         disposeBitmapTexture(entry.texture);
         entry.texture = tex;
         entry.tier = tier;
-        if (entry.material) {
-          entry.material.uniforms["photoAtlas"]!.value = tex;
-          entry.material.uniforms["photoAtlasReady"]!.value = 1;
-        }
+        if (entry.material) entry.material.uniforms["photoAtlas"]!.value = tex;
+        this.ready?.add(zone);
       })
       .catch(() => {
-        if (entry.tier === "none") entry.failed = true;
+        entry.retryAt = performance.now() + (RETRY_AFTER[entry.failures++] ?? 0);
       })
       .finally(() => {
-        if (entry.loadingTier === tier) entry.loadingTier = "none";
+        entry.loadingTier = "none";
       });
   }
 }

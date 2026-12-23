@@ -47,7 +47,7 @@ function frontTargets(map: CityMap, wanted: ReadonlySet<number>, sight: readonly
   const houses = [...wanted].map((id) => map.buildings[id]!).filter((b) => b && !skippedBuilding(b, none) && !landmarkOwner(map, b, outlineOf(b)));
   const around = new Set(houses);
   for (const b of houses) for (const n of map.buildingsNear(b.centre[0], b.centre[1], 18)) if (!skippedBuilding(n, none) && n.use !== "houseboat") around.add(n);
-  const { drawn, party } = dressedShells(houses, [...around], outlineOf, map, false), shells = new Map(drawn.map((s) => [s.building.index, s]));
+  const { drawn, party } = dressedShells(houses, [...around], outlineOf, map), shells = new Map(drawn.map((s) => [s.building.index, s]));
   const yards = map.yards?.patches ?? [];
   const inYard = (x: number, z: number): boolean => yards.some((p) => x >= p.box[0] && x <= p.box[1] && z >= p.box[2] && z <= p.box[3] && inFootprint([x, z], p.rings));
 

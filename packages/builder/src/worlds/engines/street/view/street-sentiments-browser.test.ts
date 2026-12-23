@@ -87,7 +87,10 @@ test("Amsterdam shows vitals-backed sentiment bubbles at a known tick, keeps lab
   await page.getByRole("tab", { name: /People/ }).click();
   await page.getByRole("button", { name: "Inspect Pieter de Vries", exact: true }).click();
   await page.locator('.orbit-pane[data-following="pieter-de-vries"]').waitFor();
-  await page.waitForFunction(() => !document.querySelector<HTMLElement>(".orbit-pane")?.dataset["cameraTransition"], undefined, { timeout: 15_000 });
+  await page.waitForFunction(() => {
+    const el = document.querySelector<HTMLElement>(".orbit-pane");
+    return !!el && !el.dataset["cameraTransition"] && Number(el.dataset["visibleSentiments"] ?? 0) >= 1;
+  }, undefined, { timeout: 30_000 });
   await painted(page);
 
   const visibleBubbles = page.locator(".city-sentiment-bubble:visible");

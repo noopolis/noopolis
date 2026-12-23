@@ -7,7 +7,7 @@ import { PNG } from "pngjs";
 import { RECESS_FLAG } from "../src/worlds/engines/street/three/city-photo-recess.ts";
 import { medianOf } from "./city-facades-analyze.ts";
 import { fillEnds, type GlassWindows, stampGlass } from "./city-facades-glass.ts";
-import { neutralizePaleTrim, scrubSkyKeyPixels, validateRestoredTexture } from "./city-facades-quality.ts";
+import { moveToFoot, neutralizePaleTrim, scrubSkyKeyPixels, validateRestoredTexture } from "./city-facades-quality.ts";
 import type { RectifiedFacade } from "./city-facades-rectify.ts";
 import type { UnifiedFrontTarget } from "./city-facades-unify.ts";
 
@@ -21,6 +21,8 @@ export interface PilotMetaEntry {
   readonly pxH: number;
   /** The windows the restoration found, as shares of the picture: x0, y0, x1, y1. Their panes are white in `<id>.glass.png`. */
   readonly lights?: readonly (readonly [number, number, number, number])[];
+  /** Metres of street the picture holds below the foot of the house. */
+  readonly footM?: number;
 }
 
 export interface LoadedPilotFacade {
@@ -168,6 +170,7 @@ export function loadRestoredPilotFacade(
   const targetW = Math.max(32, Math.round(target.widthM * (h / maxHM)));
   let w = png.width;
   let rgba = new Uint8Array(png.data);
+  if (meta.footM) moveToFoot(rgba, w, h, meta.footM * h / maxHM);
   // Resample horizontally to exact cadastre aspect ratio whenever width differs by > 1.5% (guarantees <= 3% width error).
   if (Math.abs(w - targetW) / Math.max(1, targetW) > 0.015) {
     const resampled = new Uint8Array(targetW * h * 4);

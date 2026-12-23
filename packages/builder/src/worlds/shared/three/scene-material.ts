@@ -31,8 +31,7 @@ import { FadedMaterialPool } from "./faded-material-pool.ts";
 import { qualityProfile } from "./quality.ts";
 import { cinematicLighting } from "../../core/index.ts";
 
-
-// How strongly a ghost's faces and its contour show, and how they blend: over what is drawn, writing no depth.
+// How strongly a ghost's faces and contour show and blend: over what is drawn, writing no depth.
 const GHOST_FILL = 0.09, GHOST_LINES = 0.22;
 const GHOST_BLEND = {
   blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor,
@@ -101,6 +100,7 @@ export class SceneMaterials {
     this.sky = { ...sky, ...this.light };
   }
 
+  cityUniforms(): SkyUniforms { return { daylightGain: this.gain, nightGlow: this.glow, ...this.sky }; } // For person-glb-light.ts.
   // Starts a frame: pooled blend materials are handed out again from the first. `away` is the way the view looks,
   // flat on the ground, `tilt` how far it looks down (radians over the horizon) and `eye` where a perspective eye stands.
   begin(lighting: SceneLighting, away: readonly [number, number] = [0, -1], tilt = Math.PI / 4, front?: readonly [number, number, number],
@@ -349,10 +349,10 @@ export class SceneMaterials {
   ensurePaintings(renderer: WebGLRenderer, spec: PaintingAtlasSpec, needsArt = true): void { this.paintingSurfaces.ensure(renderer, spec, needsArt); }
   paintingsPending(): boolean { return this.paintingSurfaces.pending(); }
   painting(decal: boolean): RawShaderMaterial { return this.cached("painting/" + decal, () => paintingMaterial(decal, { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.paintingSurfaces.uniforms })); }
-  configurePhotoFacades(spec: PhotoFacadeAtlasSpec | null): void { this.photoFacadeSurfaces.configure(spec); }
+  configurePhotoFacades(spec: PhotoFacadeAtlasSpec | null, ready?: Set<string>): void { this.photoFacadeSurfaces.configure(spec, ready); }
   keepPhotoFacades(at: readonly [number, number], sharp: boolean): ReadonlyMap<string, PhotoFacadeTier> { return this.photoFacadeSurfaces.keep(at, sharp); }
   photoFacadesPending(): boolean { return this.photoFacadeSurfaces.pending(); }
-  photoFacade(zone: string, renderer: WebGLRenderer, wantFull = true): RawShaderMaterial { return this.photoFacadeSurfaces.materialFor(zone, renderer, { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.detail }, wantFull); }
+  photoFacade(zone: string, plain: boolean, renderer: WebGLRenderer, wantFull: boolean): RawShaderMaterial | null { return this.photoFacadeSurfaces.materialFor(zone, plain, renderer, { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.detail }, wantFull); }
 
   dispose(): void {
     for (const material of [...this.fixed.values(), ...this.blends, ...this.surfaceBlends]) material.dispose();

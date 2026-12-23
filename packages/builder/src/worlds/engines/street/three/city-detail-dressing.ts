@@ -16,7 +16,6 @@ import { dressable, drawCanalHouse, GABLE_REACH, GABLE_RISE } from "./city-canal
 import type { DetailExtra } from "./city-detail.ts";
 import { TILE } from "./city-detail-index.ts";
 import { drawHullDetail, HULL_REACH } from "./city-houseboat-hull.ts";
-import { photoFacadeRestoredEdges } from "./city-photo-state.ts";
 import { roofTrimmer } from "./city-roof-trim.ts";
 import { drawYardStructuresInSteps } from "./city-yards-draw.ts";
 import { drawYardProps } from "./city-yards-props.ts";
@@ -82,15 +81,13 @@ export function detailDressing(map: CityMap, index: BackdropIndex, floor: number
       const near = list.some((b) => b.roofModel) ? index.housesIn([Math.min(...list.map((b) => b.box[0])) - 1, Math.max(...list.map((b) => b.box[1])) + 1,
         Math.min(...list.map((b) => b.box[2])) - 1, Math.max(...list.map((b) => b.box[3])) + 1]) : [];
       const trim = roofTrimmer(near.filter((b) => (b.rings[0]?.length ?? 0) >= 3).map(shell));
-      const restored = photoFacadeRestoredEdges(map.city);
       let built = 0;
       for (const building of list) {
         const start = sink.floats / 6, own = shell(building);
-        const skipEdges = restored?.get(building.index);
         if (building.use === "houseboat") drawHullDetail(sink, building.rings[0]!, own.seed, map.city);
         else if (own.model) {
-          if (detail && dressable(building) && !skipEdges) drawCanalHouse(sink, detail, building, own.model, own.wall, own.seed);
-          trim(sink, own, skipEdges);
+          if (detail && dressable(building)) drawCanalHouse(sink, detail, building, own.model, own.wall, own.seed);
+          trim(sink, own);
         }
         if (start < sink.floats / 6) spans.set(building.index, [start, sink.floats / 6, 0, 0]);
         if (++built % 16 === 0) yield;

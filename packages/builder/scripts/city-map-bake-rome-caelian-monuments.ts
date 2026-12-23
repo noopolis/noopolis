@@ -21,7 +21,7 @@ function siteBuilding(proj: CityProjection, s: CaelianSite): RawBuilding {
 }
 
 /** Cuts a polyline into rectangles: `pieceM` long at most, leaving a gap `gaps` (scene points, half width m) clear. */
-function strip(
+export function strip(
   line: readonly P[], thicknessM: number, heightM: number, name: string, status: RawBuilding["status"],
   opts: { pieceM: number; trimM: number; gaps?: readonly (readonly [P, number])[] },
 ): RawBuilding[] {
