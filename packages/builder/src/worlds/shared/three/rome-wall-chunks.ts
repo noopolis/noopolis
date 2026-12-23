@@ -9,6 +9,12 @@ export const GARDEN_TAG = FINISH_OFFSET + id.gardenPlaster;
 
 export const romeMasonryChunk = `
 vec2 romeSlope=vec2(0.);
+// How far along an upright face a point lies. The slope comes from derivatives and shivers from pixel to pixel, which
+// far from the middle of the map would shake the masonry apart: it is measured along the nearer axis, in even steps.
+float romeAcross(vec3 p, vec3 N) {
+  bool x = abs(N.z) > abs(N.x);
+  return (x ? p.x : p.z) * (floor(8. * length(N.xz) / max(max(abs(N.x), abs(N.z)), .1) + .5) / 8.);
+}
 // Rain runs under the eaves and damp that rises from the ground, over any kind of wall.
 vec3 romeWeather(vec3 c, vec2 p, float seed, float top, float fp) {
   float run = texture(ancientTile, vec2(p.x * .71 + seed * .37, p.y * .031)).g * .65 + texture(ancientTile, vec2(p.x * 2.6, p.y * .07 + seed * .11)).g * .35;
@@ -22,6 +28,8 @@ vec3 romeWeather(vec3 c, vec2 p, float seed, float top, float fp) {
 }
 // Kiln red is quieter on a weathered wall than in the palette.
 vec3 romeClay(vec3 paint) { return mix(paint, dot(paint, vec3(.299, .587, .114)) * vec3(1.17, .98, .82), .42); }
+// Old tufa in the open air turns from yellow to a greyish brown.
+vec3 romeDry(vec3 c) { return mix(c, dot(c, vec3(.299, .587, .114)) * vec3(1.10, 1., .84), .6); }
 vec3 romeBrick(vec3 paint, vec2 p, float seed, float fp) {
   vec3 clay = romeClay(paint);
   float band = mod(p.y, .42);
@@ -63,7 +71,7 @@ vec3 romeWall(vec3 paint, vec2 p, vec2 foot, float seed, float style, float top,
   float fp = max(foot.x, foot.y);
   // The substructure under a house on a slope comes without a place on its wall: big tufa blocks, brick or net work.
   bool under = style < .5 && dot(abs(p), vec2(1.)) < 1e-5;
-  if (under) { p = vec2(dot(point, frame[0]), point.y); fp = length(fwidth(p)); }
+  if (under) { p = vec2(romeAcross(point, frame[2]), point.y); fp = length(fwidth(p)); }
   float near = 1. - smoothstep(.10, .34, fp);
   if (near <= .001) return paint;
   if (finishKind > .5) return mix(paint, faceFinish(paint, finishKind, p, fp), near);
@@ -72,7 +80,7 @@ vec3 romeWall(vec3 paint, vec2 p, vec2 foot, float seed, float style, float top,
   vec3 red = vec3(.52, .23, .16) * (.7 + .5 * luma), wall;
   if (under) {
     float light = .55 + .5 * luma, stain = texture(ancientTile, vec2(p.x * .5, p.y * .06)).g, patchy = texture(ancientTile, p * .1).g;
-    wall = pick < .5 ? faceFinish(vec3(.56, .49, .38), ${id.yellowTuff}., p * .55, fp * .55) * .80 : pick < .8 ? romeBrick(vec3(.72, .47, .35), p, seed, fp) : ancientRubble(p, texture(ancientTile, p).rg - .5, seed, true, fp) * .9;
+    wall = pick < .5 ? romeDry(faceFinish(vec3(.56, .49, .38), ${id.yellowTuff}., p * .55, fp * .55)) * .86 : pick < .8 ? romeBrick(vec3(.72, .47, .35), p, seed, fp) : ancientRubble(p, texture(ancientTile, p).rg - .5, seed, true, fp) * .9;
     N = normalize(frame * vec3(romeSlope * near, 1.));
     return mix(paint, wall * light * (.80 + .36 * patchy) * (1. - .34 * smoothstep(.48, .66, stain)), near);
   }
@@ -101,7 +109,7 @@ export const romeModelChunk = `uniform float closeLook;${romeMasonryChunk}
 vec3 romeModel(vec3 c, vec3 p, vec3 N) {
   float fp = length(fwidth(p)), luma = dot(c, vec3(.299, .587, .114));
   if (abs(N.y) > .3 || fp > .34 || luma < .30 || c.r < c.g * 1.24 || c.r < c.b * 1.5) return ancientModelSurface(c, p, N);
-  vec2 uv = vec2(dot(p.xz, normalize(vec2(-N.z, N.x))), p.y);
+  vec2 uv = vec2(romeAcross(p, N), p.y);
   return mix(c, romeBrick(c, uv, floor(dot(abs(N.xz), vec2(9., 5.))), fp), 1. - smoothstep(.12, .34, fp));
 }
 vec3 romeGarden(vec3 c, vec3 p, vec3 N, float kind) {
@@ -110,7 +118,7 @@ vec3 romeGarden(vec3 c, vec3 p, vec3 N, float kind) {
     vec4 t = texture(ancientTile, p.xz * .8);
     return c * vec3(.80, .75, .66) * (.78 + .34 * t.g + .22 * t.r) * (1. - .30 * smoothstep(.52, .70, texture(ancientTile, p.xz * .31).g));
   }
-  vec2 uv = vec2(dot(p.xz, normalize(vec2(-N.z, N.x))), p.y);
+  vec2 uv = vec2(romeAcross(p, N), p.y);
   float light = dot(c, vec3(.299, .587, .114)) * 1.92, broad = texture(ancientTile, uv * .11).g - .5;
   vec3 wall = kind < .5 ? romePlaster(vec3(.80, .69, .52), uv, 3., .92, false, 0., c, fp)
     : kind < 1.5 ? ancientRubble(uv, texture(ancientTile, uv).rg - .5, 5., false, fp) * .92

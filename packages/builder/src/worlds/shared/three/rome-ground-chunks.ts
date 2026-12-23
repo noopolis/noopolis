@@ -1,7 +1,7 @@
 // The streets and open ground of Rome in the Detailed look: basalt paving, travertine kerbs and walks, trodden earth.
 // Sizes and tones are measured on photographs of the Via Appia, the Via Sacra and the streets of Ostia (docs/cities/
 // ancient-materials.md): blocks of 45 to 65 cm, slightly domed and worn smooth, joints of 2 to 3 cm filled with dust,
-// neutral to warm grey in the sun. Every other city and look draws as before.
+// dark grey in the sun, almost black in the shade, joints darker than the stone. Every other city and look draws as before.
 export const romeGroundState = `
 // Whether this pixel was drawn here, the slope of its surface and how rough it is.
 bool romePaved=false;vec3 romeN=vec3(0.,1.,0.);float romeRough=.9;`;
@@ -45,7 +45,7 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
     vec2 way=romeBlocks(p,.225,id,edge);
     float seen=sharp(.24,px),lines=sharp(.12,px),tone=hash(id+13.),warm=hash(id*1.9+31.);
     // Leucitite: grey, some blocks paler from wear, a few dark ones.
-    vec3 block=grey*mix(vec3(1.),mix(vec3(.97,.99,1.),vec3(1.05,1.,.92),warm),.8*seen)*vec3(1.035,1.,.945);
+    vec3 block=.60*grey*mix(vec3(1.),mix(vec3(.97,.99,1.),vec3(1.05,1.,.92),warm),.8*seen)*vec3(1.035,1.,.945);
     block*=mix(.93,.74+.38*tone,seen)+.20*mottle+.20*grit;
     float dome=smoothstep(0.,.07,edge),worn=1.-smoothstep(.004,.06,edge);
     block*=mix(1.,.86+.17*dome,seen);
@@ -54,12 +54,12 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
     // Two bands polished by wheels, a cart's gauge apart, run with the street.
     float track=abs(fract(u.y/1.45+.06*broad.r)-.5)*1.45,rut=exp(-pow((track-.3)/.07,2.))*sharp(.3,px);
     block*=1.-.11*rut;
-    float seam=joint(edge,.0015+.005*noise(p*7.),px)*lines,shoulder=joint(edge,.016,px)*lines;
-    vec3 fill=vec3(.44,.395,.32)*(.80+.36*near.g);
+    float seam=joint(edge,.0012+.0036*noise(p*7.),px)*lines,shoulder=joint(edge,.011,px)*lines;
+    vec3 fill=vec3(.185,.165,.135)*(.80+.36*near.g),sand=vec3(.44,.395,.32)*(.80+.36*near.g);
     c=mix(block*(1.-.20*(shoulder-seam)),fill,seam*.9);
     // Seen from afar the joints and their dust only warm the grey.
-    c=mix(c,mix(c,fill,.13),1.-lines);
-    c=mix(c,fill*1.06,dust*(.13+.16*worn*lines)*(1.-.5*rut));
+    c=mix(c,mix(c,sand,.05),1.-lines);
+    c=mix(c,sand*.9,dust*(.08+.22*worn*lines)*(1.-.5*rut));
     romeN=normalize(vec3(way.x*worn*.34*lines+(tone-.5)*.09*seen,1.,way.y*worn*.34*lines+(warm-.5)*.09*seen));
     romeRough=mix(.66,.88,dust)-.10*rut;
     return c;

@@ -3,7 +3,7 @@
 // layers. Colours are 0 to 1, multiplied by a light factor the way city solids shade their faces.
 import { ShapeUtils, Vector2 } from "three";
 import { finishInk, roofInk, type RoofLay, type TileProp } from "../../../shared/three/index.ts";
-import type { AncientFinish, Point2 } from "../../../shared/layout/index.ts";
+import type { AncientFinish, GardenFinish, Point2 } from "../../../shared/layout/index.ts";
 
 export type Rgb = readonly [number, number, number];
 export type Point3 = readonly [number, number, number];
@@ -63,7 +63,7 @@ class Floats {
 
 // Ten-float facade vertices (facade-shader.ts): position, shaded colour, then along (bays), up, roof line and code.
 export class FacadeSink extends Floats {
-  vertex(x: number, y: number, z: number, [r, g, b]: Rgb, light: number, along: number, up: number, roof: number, code: number, finish?: AncientFinish): void {
+  vertex(x: number, y: number, z: number, [r, g, b]: Rgb, light: number, along: number, up: number, roof: number, code: number, finish?: AncientFinish | GardenFinish): void {
     const i = this.reserve(10), d = this.data;
     d[i] = x;
     d[i + 1] = y;
@@ -176,7 +176,7 @@ export class GroundSink {
 }
 
 /** What a face is made of: a roof's cover, or the finish of a wall. */
-export type FaceLay = RoofLay | AncientFinish;
+export type FaceLay = RoofLay | AncientFinish | GardenFinish;
 
 export class BackdropSink extends Floats {
   readonly landmarks: { start: number; model: Float32Array }[] = [];

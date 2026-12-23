@@ -2,7 +2,7 @@ import { cityProjection } from "@noopolis/model";
 import type { AncientLook } from "./ancient-orders.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import { cityById } from "./city-registry.ts";
-import { ancientPaint, inFootprint, type CitySolids, type Point2, type AncientFinish, type AncientPaint, type AncientPalette, type AncientPart, type BuildingFinishes } from "../../../shared/layout/index.ts";
+import { ancientPaint, inFootprint, type CitySolids, type Point2, type AncientFinish, type AncientPaint, type GardenFinish, type AncientPalette, type AncientPart, type BuildingFinishes } from "../../../shared/layout/index.ts";
 import { pompeiiBuildings, pompeiiFinishSites, pompeiiPalette } from "./skin-pompeii-materials.ts";
 import { romeBuildings } from "./skin-rome-materials.ts";
 
@@ -19,7 +19,7 @@ export interface AncientFinishes {
   defaults?: BuildingFinishes;
   foundation?: AncientFinish;
   /** What the walls round gardens and yards are made of, one of these each. */
-  gardenWalls?: readonly AncientFinish[];
+  gardenWalls?: readonly GardenFinish[];
 }
 
 const finishes: Readonly<Record<string, AncientFinishes>> = {

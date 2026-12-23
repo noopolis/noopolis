@@ -73,7 +73,9 @@ vec3 pompeianInterior(vec3 ro, vec3 rd, float hx, float h, bool shop, bool lit, 
   rc *= (.83+.34*grain) * (.52+.48*smoothstep(0.,.26,hx-abs(p.x)));
   float lamp = 1./(1.+dot(p-vec3(0.,.72,-.65),p-vec3(0.,.72,-.65)));
   vec3 night = lit ? rc * warm * (.36+lamp) : rc*.10+vec3(.025,.025,.04);
-  return mix(rc * (.18+.34/(1.-2.*p.z)), night, nightGlow);
+  // Rome's shops stand open to the street: more of the day reaches their back wall.
+  float day = ancientMaterial < 1.5 ? .34+.44/(1.-1.2*p.z) : .18+.34/(1.-2.*p.z);
+  return mix(rc * day, night, nightGlow);
 }
 
 vec3 interiorWindow(
