@@ -12,6 +12,8 @@ export interface AncientFinishes {
   profile: 1 | 2 | 3;
   cartGaugeM?: number;
   lavaFootStreets?: readonly string[];
+  // The lanes through the city gates carry the paving of the roads they join, with a kerb along the piers.
+  pavedGateLanes?: boolean;
   buildings?: ReadonlyMap<string, BuildingFinishes>;
   sites?: readonly (readonly [string, number, number])[];
   defaults?: BuildingFinishes;
@@ -21,7 +23,7 @@ export interface AncientFinishes {
 }
 
 const finishes: Readonly<Record<string, AncientFinishes>> = {
-  rome: { profile: 1, buildings: romeBuildings, gardenWalls: ["gardenPlaster", "gardenTufa", "gardenPlaster", "gardenBrick"] },
+  rome: { profile: 1, buildings: romeBuildings, pavedGateLanes: true, gardenWalls: ["gardenPlaster", "gardenTufa", "gardenPlaster", "gardenBrick"] },
   athens: { profile: 2 },
   pompeii: {
     // Via del Foro has its own surveyed pedestrian kerb. Do not mirror it or add a second row.

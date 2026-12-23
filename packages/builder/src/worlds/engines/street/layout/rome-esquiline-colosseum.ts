@@ -39,8 +39,9 @@ export function colosseumEsquilineFixtures(frame: PlaceFrame): FloorFixtures[] {
   for (let i = 0; i < COLOSSEUM_ENTRANCE_BAYS; i++) {
     const a = (i * Math.PI * 2) / COLOSSEUM_ENTRANCE_BAYS;
     const c = Math.cos(a), sn = Math.sin(a);
-    // 80 ground-floor entrance piers matching the 80 outer arches.
-    s0.box(c * rx * 0.94, sn * rz * 0.94, 0.04, 1.5, 2.2, 3.8, i % 20 === 0 ? p.marble : p.trav, a);
+    // 80 ground-floor entrance piers between the 80 outer arches, so the four axial entrances stand open.
+    const b = a + Math.PI / COLOSSEUM_ENTRANCE_BAYS;
+    s0.box(Math.cos(b) * rx * 0.94, Math.sin(b) * rz * 0.94, 0.04, 1.5, 2.2, 3.8, i % 20 === 0 || i % 20 === 19 ? p.marble : p.trav, b);
     // 40 radial vaulted substructure walls carrying the cavea from the arena podium to the annular corridors.
     if (i % 2 === 0) {
       s0.wall(c * arx * 1.05, sn * arz * 1.05, c * rx * 0.87, sn * rz * 0.87, 1.0, 3.5, p.trav, 0.04);
@@ -131,10 +132,10 @@ export function colosseumEsquilineFixtures(frame: PlaceFrame): FloorFixtures[] {
   s1.box(0, -rz * 0.52, 1.3, 13, 6.0, 1.5, p.porphyry);
   for (const u of [-5.2, -1.8, 1.8, 5.2]) s1.column(u, -rz * 0.52 + 2.4, 2.8, 0.36, 3.6, "corinthian", p.marble, p.gilt);
   s1.throne(0, -rz * 0.52, 2.4, 90, { body: p.gilt, headgear: "diadem", pedestalH: 0.4, baseM: 2.8 });
-  s1.brazier(-6.2, -rz * 0.52, 1.2); s1.brazier(6.2, -rz * 0.52, 1.2);
+  s1.brazier(-6.2, -rz * 0.52, 1.2, 2.8); s1.brazier(6.2, -rz * 0.52, 1.2, 2.8);
   s1.box(0, rz * 0.52, 1.3, 11, 5.4, 1.2, p.marble);
   for (const u of [-4.2, 0, 4.2]) s1.column(u, rz * 0.52 - 2.2, 2.5, 0.34, 3.2, "corinthian", p.marble, p.marble);
-  s1.bench(0, rz * 0.52, 7.2, 0.9, 0.5);
+  s1.bench(0, rz * 0.52, 7.2, 0.9, 0.5, 0, 2.5);
 
   s1.label("Imperial Pulvinar and Senatorial Podium", 0, -rz * 0.54, 7.2);
   s1.label("Maenianum Primum, Praecinctio and Vomitoria", rx * 0.66, 0, 5.2);

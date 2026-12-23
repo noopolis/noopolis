@@ -5,25 +5,29 @@ import { countryside } from "./city-map-bake-countryside.ts";
 import { readFile, writeFile } from "node:fs/promises";
 import { cityProjection, parseCityAreas, parseCityDefinition } from "@noopolis/model";
 import {
-  BUILDING_STATUSES, BUILDING_USES, CITY_MAP_VERSION, CITY_UNIT, COVER_KINDS, FURNITURE_KINDS, MAP_QUANTUM,
+  BARRIER_KINDS, BUILDING_STATUSES, BUILDING_USES, CITY_MAP_VERSION, CITY_UNIT, COVER_KINDS, FURNITURE_KINDS, MAP_QUANTUM,
   ROOF_SHAPES, WAY_KINDS, encodeRun, type CityMapFile,
 } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { pointInPolygon, signedArea, type P } from "./city-map-geometry.ts";
 import { settle } from "./city-map-settle.ts";
 import { buildFurniture, buildTrees, buildUrbanFabric } from "./city-map-bake-rome-fabric.ts";
+import { clearCrowns, clearGates, clearWays, joinLanes, onStreet, supersedeInStreets } from "./city-map-bake-rome-clearways.ts";
+import { doorAlleys } from "./city-map-bake-rome-alleys.ts";
+import { buildInfill } from "./city-map-bake-rome-infill.ts";
+import { INFILL_AREAS, INFILL_LANES, SERVIAN_WALL_OPPIAN_GAP, SERVIAN_WALL_OPPIAN_LINE } from "./city-map-bake-rome-infill-data.ts";
+import { footprintOverlap } from "../src/worlds/shared/layout/footprint-overlap.ts";
 import { buildCampusMartiusMonuments } from "./city-map-bake-rome-campus-monuments.ts";
 import { buildTranstiberimMonuments } from "./city-map-bake-rome-transtiberim-monuments.ts";
 import { buildAventineMonuments } from "./city-map-bake-rome-aventine-monuments.ts";
-import { buildCaelianMonuments, CAELIAN_SUPERSEDED_MONUMENTS } from "./city-map-bake-rome-caelian-monuments.ts";
+import { buildCaelianMonuments, strip, CAELIAN_SUPERSEDED_MONUMENTS } from "./city-map-bake-rome-caelian-monuments.ts";
 import { buildEsquilineMonuments, ESQUILINE_SUPERSEDED_MONUMENTS } from "./city-map-bake-rome-esquiline-monuments.ts";
-import { clearCrowns } from "./city-map-bake-rome-clearways.ts";
 import { esquilineBTerraces } from "./city-map-bake-rome-esquiline-b-streets.ts";
 import { buildEsquilineBMonuments } from "./city-map-bake-rome-esquiline-b-monuments.ts";
 import {
   HOUSEHOLD_PARCELS_CAELIAN, HOUSEHOLD_PARCELS_ESQUILINE, ZONES_AVENTINE, ZONES_CAELIAN, ZONES_ESQUILINE, HOUSEHOLD_PARCELS_ESQUILINE_B, ZONES_ESQUILINE_B,
 } from "./city-map-bake-rome-fabric-data.ts";
 import { buildMonuments, type RawBuilding } from "./city-map-bake-rome-monuments.ts";
-import { buildCovers, buildWays } from "./city-map-bake-rome-streets.ts";
+import { buildCovers, buildWays, type RawWay } from "./city-map-bake-rome-streets.ts";
 import { buildTiber } from "./city-map-bake-rome-tiber.ts";
 import { buildRomeTerrain, ROME_BASE_COLS, ROME_CAELIAN_COLS, ROME_GRID_COLS, romeTerrainFar, romeTerrainRight } from "./city-map-bake-rome-terrain.ts";
 
@@ -107,8 +111,8 @@ const monuments = [...buildMonuments(proj), ...buildCampusMartiusMonuments(proj)
 // ROME_HIDE_CAELIAN=1 leaves out its buildings, covers, streets, trees and lamps and cuts the bounds, outline and
 // terrain back to the Aventine-era box (=geometry keeps the grown bounds and terrain), so every earlier district draws
 // exactly as at 63c27ebcd. See rome/caelian/README.md for the control.
-// ROME_HIDE_ESQUILINE_B=1 does the same for the plateau and the Sessorium, laid last: map and settled file are then
-// byte for byte the ones that shipped with Part A.
+// ROME_HIDE_ESQUILINE_B=1 does the same for the plateau and the Sessorium, laid last. Houses, covers and terrain are then the
+// ones that shipped with Part A; streets, torches and trees also carry the repairs of city-map-bake-rome-clearways.ts.
 const aventineMonuments = hideAventine ? [] : buildAventineMonuments(proj);
 const caelianMonuments = hideCaelian ? [] : buildCaelianMonuments(proj);
 const esquilineMonuments = hideEsquiline ? [] : buildEsquilineMonuments(proj);
@@ -150,25 +154,33 @@ const isSupersededBase = (name: string | undefined): boolean =>
   !!name && ((!hideCaelian && CAELIAN_SUPERSEDED_MONUMENTS.has(name)) || (!hideEsquiline && ESQUILINE_SUPERSEDED_MONUMENTS.has(name)));
 const baseMonuments = monuments.map((m): RawBuilding => isSupersededBase(m.name) ? { ...m, superseded: true } : m);
 if (hideMode === "1") bounds[3] = CORE_FAR;
-const buildings = [...baseMonuments, ...fabric, ...aventineMonuments, ...caelianMonuments, ...caelianFabric, ...esquilineMonuments, ...esquilineFabric,
-  ...esquilineBMonuments, ...esquilineBFabric].map((raw) => {
+const laid = [...baseMonuments, ...fabric, ...aventineMonuments, ...caelianMonuments, ...caelianFabric, ...esquilineMonuments, ...esquilineFabric,
+  ...esquilineBMonuments, ...esquilineBFabric];
+// The streets are drawn clear of every wall and pier; the lots above keep the lines the houses were laid along.
+const gated = clearGates(laid);
+const lanes: RawWay[] = hideEsquilineB ? [] : INFILL_LANES.map((l) => ({ ...l, points: [...l.points], esquilineB: true }));
+const streets = clearWays(joinLanes(allWays, lanes), gated);
+const laidSet = new Set(laid), changed = new Set(gated.filter((b) => !laidSet.has(b)));
+const drawnWays = joinLanes(streets, doorAlleys(supersedeInStreets(gated, streets, changed, footprintOverlap), allCovers, streets, water), "far");
+const cleared = supersedeInStreets(gated, drawnWays, changed, footprintOverlap);
+// The ground the Esquiline leaves open is parcelled out last, after the last reach of the Republican wall.
+const servian = hideEsquilineB ? [] : strip(SERVIAN_WALL_OPPIAN_LINE, 3.6, 7, "Servian Wall Esquiline", "reconstructed", { pieceM: 90, trimM: 1.2, gaps: [[SERVIAN_WALL_OPPIAN_GAP, 4]] });
+const infill = buildInfill(hideEsquilineB ? [] : INFILL_AREAS, [...cleared.filter((b) => !b.superseded), ...servian], allCovers, drawnWays, water);
+const groundCovers = [...allCovers, ...infill.covers];
+const buildings = [...cleared, ...servian, ...infill.buildings].map((raw) => {
   const b = hollow(raw);
   const baseM = terrain.buildingBaseM(b.rings[0] ?? []);
   return { ...b, baseM, heightM: Math.round((baseM + b.heightM) * 10) / 10 };
 });
-const plant = (gardens: typeof allCovers): P[] => buildTrees(earlierOutline, buildings.filter((b) => !b.superseded), gardens, allWays, water, outline);
-// The trees of the Esquiline plateau come last: none of their crowns passes through a wall or a roof.
-const planted = plant(allCovers), earlierTrees = hideEsquilineB ? planted.length : plant(allCovers.filter((c) => !c.esquilineB)).length;
-const trees = [...planted.slice(0, earlierTrees), ...clearCrowns(planted.slice(earlierTrees), buildings, allCovers, allWays, water)];
-// No torch of the Esquiline plateau stands in a wall or an aqueduct pier: its foot (0.3 m) stays clear of every building,
-// also after the map rounds both to its grid (0.24 m).
+const standingNow = buildings.filter((b) => !b.superseded);
+const trees = clearCrowns(buildTrees(earlierOutline, standingNow, groundCovers, drawnWays, water, outline), standingNow, groundCovers, drawnWays, water, infill.barriers);
+// No torch stands in a wall, an aqueduct pier or a carriageway: its foot (0.3 m) stays clear of every building, also after
+// the map rounds both to its grid (0.24 m).
 const TORCH_FOOT: readonly P[] = [[0, 0], ...Array.from({ length: 8 }, (_, i): P => [Math.cos((i * Math.PI) / 4) * 0.54 / CITY_UNIT, Math.sin((i * Math.PI) / 4) * 0.54 / CITY_UNIT])];
-const standing = buildings.filter((b) => !b.superseded).map((b) => b.rings[0]!);
-const free = ([x, z]: P): boolean => TORCH_FOOT.every(([dx, dz]) => !standing.some((ring) => pointInPolygon([x + dx, z + dz], ring)));
-const furniture = [
-  ...buildFurniture(allWays.filter((w) => !w.esquilineB)),
-  ...buildFurniture(allWays.filter((w) => w.esquilineB), 0.7).filter((item) => item.kind !== "lamp" || free(item.at)),
-];
+const standing = standingNow.map((b) => b.rings[0]!);
+const roadway = drawnWays.filter((w) => w.kind !== "footway");
+const free = (at: P): boolean => !onStreet(at, roadway) && TORCH_FOOT.every(([dx, dz]) => !standing.some((ring) => pointInPolygon([at[0] + dx, at[1] + dz], ring)));
+const furniture = [...buildFurniture(drawnWays.filter((w) => !w.esquilineB), 1.2, free), ...buildFurniture(drawnWays.filter((w) => w.esquilineB), 0.7, free)];
 
 const file: CityMapFile = {
   version: CITY_MAP_VERSION,
@@ -214,7 +226,7 @@ for (const rings of water) {
   file.water.rings.push(rings.length);
   for (const ring of rings) encodeRun(ring, file.water.rings);
 }
-for (const c of allCovers) {
+for (const c of groundCovers) {
   // A ghost keeps its cover slot as a one-point ring, so every later cover keeps its index (seeds, tints, tiles).
   const rings = c.ghost ? [[c.rings[0]![0]!]] : c.rings;
   file.cover.kind.push(COVER_KINDS.indexOf(c.kind));
@@ -226,7 +238,7 @@ for (const canal of canals) {
   file.canals.name.push(nameOf(canal.name));
   encodeRun(canal.points, file.canals.points);
 }
-for (const w of allWays) {
+for (const w of drawnWays) {
   file.ways.kind.push(WAY_KINDS.indexOf(w.kind));
   file.ways.flags.push(w.flags ?? 0);
   file.ways.layer.push(0);
@@ -234,6 +246,10 @@ for (const w of allWays) {
   file.ways.width.push(Math.round((w.widthM ?? 0) * 10));
   file.ways.lanes.push(0);
   encodeRun(w.points, file.ways.points);
+}
+for (const b of infill.barriers) {
+  file.barriers.kind.push(BARRIER_KINDS.indexOf(b.kind));
+  encodeRun(b.points, file.barriers.points);
 }
 encodeRun(trees, file.trees);
 for (const item of furniture) file.furniture.kind.push(FURNITURE_KINDS.indexOf(item.kind));
@@ -246,5 +262,5 @@ const mapPath = new URL("map.json", folder);
 const json = JSON.stringify(file);
 await writeFile(mapPath, json + "\n");
 console.log(`baked rome: ${buildings.length} buildings (${monuments.length + aventineMonuments.length + caelianMonuments.length + esquilineMonuments.length + esquilineBMonuments.length} monuments, ${fabric.length} urban blocks), ` +
-  `${allWays.length} ways, ${allCovers.length} covers, ${trees.length} trees, ${furniture.length} furniture (${(json.length / 1024).toFixed(1)} KB)`);
+  `${drawnWays.length} ways, ${groundCovers.length} covers, ${trees.length} trees, ${furniture.length} furniture (${(json.length / 1024).toFixed(1)} KB)`);
 await settle("rome");

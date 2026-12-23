@@ -162,15 +162,20 @@ export function drawArcusNeroniani(m: CitySolids, map: CityMap, b: MapBuilding):
   const springH = y0 + metres(10.5), archTop = y0 + metres(14.2), atticTop = y0 + metres(17.2);
   const totalU = f.halfU * 2, count = Math.max(8, Math.floor(totalU / bayStep));
   const step = totalU / count;
+  // Two pieces of the aqueduct meet in one pier: the later piece stands its own inside the pier of the earlier, so no two faces share a plane.
+  const laid = map.buildings.filter((o) => o.name === b.name && o.index < b.index && !o.hidden).map((o) => landmarkFrame(o.rings[0] ?? []));
+  const ends = laid.flatMap((g) => [-g.halfU, g.halfU].map((u) => ({ at: g.at(u, 0), yaw: g.yaw })));
   for (let i = 0; i <= count; i++) {
-    const su = -f.halfU + i * step, [px, pz] = f.at(su, 0);
+    const su = -f.halfU + i * step, own = f.at(su, 0);
+    const met = ends.find(({ at: [x, z] }) => Math.hypot(x - own[0], z - own[1]) < pierW / 2), [px, pz] = met?.at ?? own;
+    const yaw = met?.yaw ?? f.yaw, less = met ? metres(0.12) : 0;
     // Each brick pier extends solidly down into the Caelian slope while the water specus stays level aloft.
     // In a map with the Caelian (it records `inner`) the foot reaches the lowest ground under the pier, so a pier
     // standing across a slope is not left hanging; a map without it keeps the foot the base arcade always had.
     const lowest = (v: number): number => { const [gx, gz] = f.at(su, v); return GROUND_Y + map.groundOffset(gx, gz) - 0.3; };
     const footY = map.hasTerrain ? Math.min(y0, GROUND_Y + map.groundOffset(px, pz) - 0.3, ...(map.inner ? [lowest(-pierD / 2), lowest(pierD / 2)] : [])) : 0;
-    m.box(px, footY, pz, pierW, springH - footY, pierD, L.brick, f.yaw);
-    m.box(px, springH, pz, pierW + metres(0.5), metres(0.65), pierD + metres(0.5), M.stone, f.yaw);
+    m.box(px, footY, pz, pierW - less, springH - footY, pierD - less, L.brick, yaw);
+    m.box(px, springH, pz, pierW + metres(0.5) - less, metres(0.65), pierD + metres(0.5) - less, M.stone, yaw);
     if (i < count) {
       const [mx, mz] = f.at(su + step * 0.5, 0);
       m.box(mx, springH + metres(2.1), mz, step - pierW * 0.6, archTop - (springH + metres(2.1)), pierD * 0.88, L.brick, f.yaw);
