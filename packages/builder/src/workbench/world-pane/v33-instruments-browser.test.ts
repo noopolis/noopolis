@@ -7,6 +7,7 @@ import { validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
+import { playToTick } from "../../../scripts/time-driver.ts";
 import { scopesOf } from "../shared/index.ts";
 import { axeViolations, openScene } from "./v33-browser-test-support.ts";
 
@@ -134,12 +135,11 @@ describe.skipIf(!driver)("V33 Measure instruments", () => {
       }, amsterdam.teams.filter((team) => team.id !== amsterdam.rootGroupId).map((team) => team.id));
       await page.getByRole("button", { name: "Show session activity" }).click();
       assert.match(await page.locator(".live-dock .live-time").innerText(), /11:10/);
-      await page.getByRole("region", { name: "Session activity" }).getByRole("radiogroup", { name: "Playback speed" }).getByRole("radio", { name: /^60×/ }).click();
+      await page.getByRole("region", { name: "Session activity" }).getByRole("radiogroup", { name: "Playback speed" }).getByRole("radio", { name: /^300×/ }).click();
       await page.getByRole("button", { name: "Close session panel" }).click();
-      await page.getByRole("button", { name: "Play live simulation" }).click();
+      // Two hours of ticks, each stepped and shown, so both tallies count the same ones on every machine.
       const from = Number(await page.locator(".live-dock").getAttribute("data-live-tick"));
-      await page.waitForFunction((n) => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= n, from + Number(process.env["NOOPOLIS_BUSY_TICKS"] ?? 480), { timeout: 280_000, polling: 100 });
-      await page.getByRole("button", { name: "Pause live simulation" }).click();
+      await playToTick(page, from + Number(process.env["NOOPOLIS_BUSY_TICKS"] ?? 480), 50);
       const busiest = await page.evaluate(() => {
         const t = (window as Window & { __tally?: { byPlace: Map<string, { visits: number; maxWait: number }> } }).__tally!;
         return [...t.byPlace.entries()].sort((a, b) => b[1].visits - a[1].visits).slice(0, 2).map(([id, v]) => ({ id, ...v }));

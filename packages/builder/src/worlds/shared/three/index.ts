@@ -11,8 +11,12 @@ export * from "./facade-shader.ts";
 export { finishInk } from "./ancient-ink.ts";
 export { readRoofInk, RoofCover, roofInk, type RoofCoverId, type RoofLay } from "./roof-cover-chunks.ts";
 export { flockModel } from "./flock-model.ts";
-export { preloadBodyModels } from "./body-models.ts";
+export { bodyModels, preloadBodyModels } from "./body-models.ts";
 export { readGlb } from "./body-glb.ts";
+export { crowdBody, crowdFigure, crowdLook, headBasket, type CrowdAct, type CrowdLook } from "./crowd-bodies.ts";
+export { lookModel, type LookModel } from "./body-look-models.ts";
+export { paletteOf } from "./look-kit.ts";
+export { personOf } from "./look-person-traits.ts";
 export { dogBreeds, dogCoat, dogLegs } from "./look-pets.ts";
 export * from "./interior-kit-files.ts";
 export * from "./ground-shader.ts";
@@ -54,4 +58,3 @@ export { paintingFloats, paintingLayout, packPaintingMode } from "./painting-sha
 export type { InscriptionAtlasEntry, PaintingAtlasSpec, PaintingCreditEntry } from "./ancient-inscriptions-atlas.ts";
 export { drawCharacterPortrait, type PortraitFrame } from "./character-portrait.ts";
 export { LandmarkGlbLayer } from "./landmark-glb-layer.ts";
-export { personOf } from "./look-person-traits.ts";

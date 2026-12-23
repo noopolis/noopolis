@@ -39,6 +39,10 @@ import { gridSociety } from "../../../../simulation/cities/index.ts";
 import {drawnMetropolisScene as metropolisScene} from "./street-drawing.ts";
 import { sceneCamera as cityCamera } from "../../../shared/layout/scene-camera.ts";
 import {streetFaceDepth} from "./street-vehicle-picking.ts";
+import {pinQuality} from "../../../core/index.ts";
+
+// The checks below count and compare single pixels, so every machine draws at the same tier.
+pinQuality("high");
 
 const p = gridSociety(2, { layout: "metropolis" }), city = metropolisScene(p), ui = initialView(p);
 // The roads on the framed map; the bus station driveways run outside it.

@@ -1,4 +1,4 @@
-import { nightStreetLife } from "./night-street-life.ts";
+import { nightStreetLife, venueStands } from "./night-street-life.ts";
 import { emergencyTraffic, type SirenMix } from "./emergency-traffic.ts";
 import { createSceneQueues } from "./street-scene-queues.ts";
 import { HomeWalks, homeRequest, officeSeatSpot, officeTripRequest } from "./street-home-walk.ts";
@@ -228,7 +228,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const terrace = terraceCrowd(city.places, clock, layer.frame?.weather, false);
       if (!layer.frame?.crowd?.detail) for (const person of terrace.people) poses.push({ id: person.id, at: [...person.at], heading: person.heading, mode: "walk", posture: person.posture ?? "standing", moving: false, offstage: false });
       terraceTables = terrace.tables.map((table) => ({ id: table.id, mode: "cart", vehicleModel: "table", parked: true, at: [...table.at], heading: table.heading, scale: 1 }));
-      nightStreetLife(terrainMap, now, p => poses.push(p), terraceTables);
+      nightStreetLife(terrainMap, now, p => poses.push(p), terraceTables, city.buildings);
       cafeProps = cafes.frame(agents, poses, (layer.frame?.renderTick ?? tick ?? 0) * (layer.frame?.tickSeconds ?? 1), locate);
       byId.clear(); residents.clear();
       for (const pose of poses) {
@@ -363,9 +363,9 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       drawnVehicles = exchange.vehicles;
       const platformWaiters = stationPlatformWaiters(city.mapCity, map, layer.frame?.crowd?.at, departureBoards.circuits(tickSec), departureBoards.vehicles(), exchange.walkers, renderTick, tickSec, scale)
         .concat(hauptbahnhofCrowdPoses(city.mapCity, map, overlay?.id, floor, renderTick, tickSec, scale, undefined, stationStands));
-      const hidden = stationStands ? hbfUnderStreet(map, overlay?.id, floor) : undefined;
+      const hidden = stationStands ? hbfUnderStreet(map, overlay?.id, floor) : undefined, stands = venueStands(map, layer.motion?.minute ?? layer.frame?.daylight?.minute, camera, overlay, city.buildings);
       const prepared = walkers.prepare({
-        camera, hidden, walkers: platformWaiters.length ? [...exchange.walkers, ...platformWaiters] : exchange.walkers,
+        camera, hidden, walkers: platformWaiters.length || stands.poses.length ? [...exchange.walkers, ...platformWaiters, ...stands.poses] : exchange.walkers,
         vehicles: terraceTables.length ? [...exchange.vehicles, ...terraceTables] : exchange.vehicles,
         crowd: layer.frame?.crowd, walkLinks: layer.frame?.walkLinks, cycleLinks: layer.frame?.cycleLinks,
         recordedCohortMoving, progress: 1 + renderTick - (layer.frame?.tick ?? renderTick), tickSeconds: layer.frame?.tickSeconds,
@@ -380,7 +380,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         items: trafficInstances(transit.rest, architecture, city.vehicleModels, roadVehicles, looks).concat(hbfLampLit(map, clearOfOpenHall([...transit.cars, ...trains], hidden), layer.lighting.glow),
           departureBoards.instances(map, renderTick, tickSec), cityStationScreens.instances(map, city.scenery ?? [], renderTick, layer, overlay?.id === "hauptbahnhof" ? floor : undefined), boatsAndBirds(hbfOpenAir(map, overlay?.id, floor), renderTick * (layer.frame?.tickSeconds ?? 1), camera, prepared.robots),
           applause.instances((props) => trafficInstances(props, architecture, city.vehicleModels, roadVehicles, looks), overlay, camera)),
-        dots: prepared.dots, drawnWalkers: prepared.drawnWalkers + extraCount, drawnDots: prepared.drawnDots, drawnRobots: prepared.drawnRobots + extraCount,
+        crowd: stands.items, dots: prepared.dots, drawnWalkers: prepared.drawnWalkers + extraCount, drawnDots: prepared.drawnDots, drawnRobots: prepared.drawnRobots + extraCount,
       };
     },
     // An agent who left this floor must also disappear from its furnished seats.

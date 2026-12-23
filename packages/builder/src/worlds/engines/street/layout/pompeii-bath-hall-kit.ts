@@ -157,3 +157,20 @@ export function rectPoint(r: OrientedRect, uM: number, vM: number): Point2 {
   const c = Math.cos(r.yaw), s = Math.sin(r.yaw);
   return [r.cx + (uM * c - vM * s) / M, r.cz + (uM * s + vM * c) / M];
 }
+
+/** The parts of a long wall (metres along u, `half` each way) that fittings may stand against: not before a doorway in it,
+ *  nor beside `keep`, a stretch of the room that something else takes up. */
+export function wallRuns(
+  r: OrientedRect, side: number, half: number, doors: readonly Door[] = [], keep?: readonly [number, number],
+): readonly (readonly [number, number])[] {
+  const c = Math.cos(r.yaw), s = Math.sin(r.yaw), gaps: (readonly [number, number])[] = keep ? [keep] : [];
+  for (const door of doors) {
+    const dx = (door.at[0] - r.cx) * M, dz = (door.at[1] - r.cz) * M, u = dx * c + dz * s, v = -dx * s + dz * c;
+    if (Math.abs(v - (side * r.shortM) / 2) < 1.35 && Math.abs(u) < r.longM / 2) gaps.push([u - door.widthM / 2 - 0.15, u + door.widthM / 2 + 0.15]);
+  }
+  const out: [number, number][] = [];
+  let from = -half;
+  for (const [a, b] of gaps.sort((p, q) => p[0] - q[0])) { if (a - from > 0.5) out.push([from, Math.min(a, half)]); from = Math.max(from, b); }
+  if (half - from > 0.5) out.push([from, half]);
+  return out;
+}

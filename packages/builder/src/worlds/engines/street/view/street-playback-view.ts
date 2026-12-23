@@ -169,6 +169,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
         const { x, y, depth } = view.project(item.at);
         if (x < 0 || y < 0 || x >= view.w || y >= view.h) return [];
         return [{ id: item.id, mode: item.mode, x, y, depth, at: item.at, heading: item.heading, stopped: typeof item.stop === "string",
+          ...(typeof item.surface === "string" && { surface: item.surface }),
           ...(typeof item.service === "string" && { service: item.service }) }];
       });
       (event.detail as { items: typeof items }).items = items;
@@ -255,7 +256,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       ? activeLandmarkNightEffects(city.landmarkEffects, live.lighting.glow, live.motion?.minute ?? 0, live.motion?.tick ?? 0)
       : [];
     const venueFx = !(cut?.amount ?? 0) ? activeVenueItems(city.venueMeshes, live.motion?.minute ?? 0, live.frame?.weather ?? undefined, camera) : [];
-    const extras = sheds || nightFx.length || venueFx.length ? [...figures, ...(sheds ?? []), ...nightFx, ...venueFx] : figures;
+    const extras = sheds || nightFx.length || venueFx.length || drawn.crowd.length ? [...figures, ...(sheds ?? []), ...nightFx, ...venueFx, ...drawn.crowd] : figures;
     const ratio = pixelRatio();
     // When the authored underground Tiefbahnhof GLB is active on Floor 0, suppress the coarse cutaway boxes/block train.
     const paintOverlay = overlay && hbfGlbReady && cut?.id === "hauptbahnhof" && cut?.inside?.index === 0
