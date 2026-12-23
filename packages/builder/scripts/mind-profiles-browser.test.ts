@@ -101,6 +101,8 @@ test("profiles set each agent's body and voice, and show its messages and memori
   // The minds' lines show in the session activity.
   await page.getByRole("button", { name: "Show session activity" }).click();
   await page.locator("[data-mind-lines]", { hasText: "“" }).waitFor({ timeout: 60000 });
+  // The narrator speaks when its agent does something new, which can be hours off in the city's day: play the day fast.
+  await page.getByRole("region", { name: "Session activity" }).getByRole("radiogroup", { name: "Playback speed" }).getByRole("radio").last().click();
   await page.getByRole("button", { name: "Close session panel" }).click();
 
   // The LLM agent's message and the contact it talked to, from the in-browser Moltnet.
