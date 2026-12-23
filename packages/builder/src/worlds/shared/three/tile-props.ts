@@ -14,6 +14,8 @@ const MASONRY_SCALE = 9.6;
 // middle models and to be drawn at all. A houseboat is a house and keeps its shape much farther. A phone keeps the
 // light ones up to a nearer point and leaves out boats of a few pixels.
 const RIGID_SCALES = [210, 62, 9.6] as const, BOB_SCALES = [85, 27, 0] as const, PHONE_BOAT_SCALE = 10, HOUSEBOAT_SCALES = [34, 14, 0] as const, LOW_TIER = 2;
+// Pixels a unit spans where a slim post takes its `distant` shape: about 80 m away.
+const SLIM_SCALE = 24;
 // They leave the picture by steps of a sixteenth turn, with room for a step and for shadows that fall into view.
 const TURN_STEP = Math.PI / 8, BESIDE = 6;
 // In the canal's mirror, in units from the eye: where a hull takes its far model, and where a small boat is left out.
@@ -111,7 +113,7 @@ export class TileProps extends TreeDraws {
           scale = perspective.focal / Math.hypot(flat, prop.at[1] - ey);
           beside = turn !== null && flat > BESIDE && x * ax + z * az < flat * wide;
         }
-        const model = beside || scale < (low > 1 && prop.bob && prop.lengthScale === undefined ? PHONE_BOAT_SCALE : last * low) ? null : scale >= nearAt * low ? prop.near : scale >= midAt * low && prop.mid ? prop.mid : prop.far;
+        const model = beside || scale < (low > 1 && prop.bob && prop.lengthScale === undefined ? PHONE_BOAT_SCALE : last * low) ? null : scale >= nearAt * low ? prop.near : scale >= midAt * low && prop.mid ? prop.mid : scale < SLIM_SCALE * low && prop.distant ? prop.distant : prop.far;
         if (model !== this.selected[index]) changed = true;
         this.selected[index++] = model;
         continue;

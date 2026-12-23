@@ -186,9 +186,9 @@ function bollard(s: Shape, lod: Lod): void {
 
 // The old canal lantern: a cast-iron post on a wide foot, four brackets, four panes that lean out and a roof with a crown.
 const PANE_FOOT = 3.66, PANE_TOP = 4.24, PANE_IN = 0.125, PANE_OUT = 0.21;
-function lantern(s: Shape, lod: Lod): void {
-  const sides = lod === "near" ? 12 : lod === "mid" ? 8 : 5, wide = lod === "far" ? 1.25 : 1;
-  for (const [y0, r0, y1, r1] of [[0, 0.17, 0.22, 0.13], [0.22, 0.115, 0.95, 0.085], [0.95, 0.11, 1.02, 0.11], [1.02, 0.07 * wide, 3.2, 0.045 * wide], [3.2, 0.07, 3.27, 0.07], [3.27, 0.04, 3.45, 0.03]] as const) s.post(y0, r0, y1, r1, sides, MAROON);
+function lantern(s: Shape, lod: Lod, wide = lod === "far" ? 1.25 : 1): void {
+  const sides = lod === "near" ? 12 : lod === "mid" ? 8 : 5;
+  for (const [y0, r0, y1, r1] of [[0, 0.17, 0.22, 0.13], [0.22, 0.115, 0.95, 0.085], [0.95, 0.11, 1.02, 0.11], [1.02, 0.07 * wide, 3.2, 0.045 * wide], [3.2, 0.07, 3.27, 0.07], [3.27, 0.04 * wide, 3.45, 0.03 * wide]] as const) s.post(y0, r0, y1, r1, sides, MAROON);
   const corner = (i: number, r: number, y: number): Point => [i === 0 || i === 3 ? -r : r, y, i < 2 ? -r : r];
   for (let i = 0; i < 4; i++) {
     const a = corner(i, PANE_IN, PANE_FOOT), b = corner((i + 1) % 4, PANE_IN, PANE_FOOT), c = corner((i + 1) % 4, PANE_OUT, PANE_TOP), d = corner(i, PANE_OUT, PANE_TOP);
@@ -221,7 +221,8 @@ const MODELS: Readonly<Record<string, (shape: Shape, lod: Lod) => void>> = {
   "quay-tubs": (s, lod) => planted(s, lod, [[-0.3, 0.32, 0.25, 0.46, [0.34, 0.5, 0.3], GLAZE], [0.34, 0.28, 0.2, 0.34, [0.24, 0.26, 0.22], CLAY, ROSE]]),
   "quay-shrub": shrub,
   "quay-bollard": bollard,
-  "quay-lantern": lantern,
+  "quay-lantern": (s, lod) => lantern(s, lod),
+  "quay-lantern-distant": (s, lod) => lantern(s, lod, 1.7),
   "quay-charger": charger,
   "quay-parking-machine": parkingMachine,
 };

@@ -1,7 +1,7 @@
 // Instanced real-shape Amsterdam street props, parked European vehicles, irregular Dutch bicycles,
 // moored canal boats and real BAG-berth houseboats rendered through the shared TileProps pipeline.
 import {
-  amsterdamStreetMesh, amsterdamStreetSize, carBodyClearanceM, hasAmsterdamStreetAssets,
+  amsterdamDistantMesh, amsterdamStreetMesh, amsterdamStreetSize, carBodyClearanceM, hasAmsterdamStreetAssets,
   resolveStreetCar, STREET_CAR_SPECS, type StreetCarId, type StreetCarPlacement,
 } from "../../../shared/three/index.ts";
 import { streetDataEnabled, streetTile } from "../layout/city-street-tiles.ts";
@@ -130,10 +130,12 @@ export function emitAmsterdamStreetProp(
   const mid = amsterdamStreetMesh(kind, "mid", lit);
   const far = amsterdamStreetMesh(kind, "far", lit);
   if (!near || !far) return false;
+  const distant = amsterdamDistantMesh(kind);
   sink.props.push({
     near,
     ...(mid && { mid }),
     far,
+    ...(distant && { distant }),
     at: [x, y, z],
     scale: options?.scale ?? UNIT_SCALE,
     yaw,

@@ -10,6 +10,8 @@ export interface TileProp {
   near: Float32Array;
   mid?: Float32Array;
   far: Float32Array;
+  /** A slim rigid prop in the distance: a wider shape that never falls between two pixels. */
+  distant?: Float32Array;
   at: readonly [number, number, number];
   scale: number;
   yaw: number;
