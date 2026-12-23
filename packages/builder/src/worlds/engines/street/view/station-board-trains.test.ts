@@ -41,8 +41,7 @@ const CITIES: Readonly<Record<string, City>> = {
       "line-m6/dupleix Étoile": "bir-hakeim", "line-m6/bir-hakeim Étoile": "passy", "line-m6/bir-hakeim-r Nation": "dupleix",
       "line-m6/passy-r Nation": "bir-hakeim-r", "line-m5/gare-d-austerlitz Bobigny": "quai-de-la-rapee-r",
     },
-    unserved: ["m5-gare-d-austerlitz-p0-0", "m5-gare-d-austerlitz-p0-1", "m5-gare-d-austerlitz-p1-0", "m5-gare-d-austerlitz-p1-1",
-      "m6-dupleix-p0-0", "m6-passy-p1-0", "m6-passy-p1-1"].map((id) => `paris-siel-${id}`),
+    unserved: ["m5-gare-d-austerlitz-p1-0", "m5-gare-d-austerlitz-p1-1", "m6-passy-p1-0", "m6-passy-p1-1"].map((id) => `paris-siel-${id}`),
   },
   amsterdam: {
     project: amsterdamSociety,
@@ -112,6 +111,7 @@ it.each(Object.entries(CITIES))("announces the trains of %s at the platform, for
       promises.push({ board: id, cover, call: `${d.serviceId}/${d.stopId}`, train: `${d.vehicleId}/${d.stopId}`, destination: d.destination, tick: frame.tick, minutes: d.minutes });
     }
   }
+  expect(boards.filter(({ id }) => promises.filter(({ board }) => board === id).length < TICKS).map(({ id }) => id), "boards without a train at some time").toEqual([]);
   const opensAt = (cover: MapCover | undefined): string[] => [...served].filter(([, covers]) => cover && covers.has(cover)).map(([call]) => call);
   expect(boards.filter((board) => !opensAt(board.cover).length).map((board) => board.id)).toEqual(city.unserved);
 

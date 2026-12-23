@@ -44,9 +44,9 @@ it("names on each side of the track the trains that run there: Étoile on the ri
     expect(calls("bir-hakeim")).toEqual(["Nation: bir-hakeim-r", "Étoile: bir-hakeim"]);
     const sides = of("bir-hakeim").map((p) => [p.departures!.platformLabel, Math.sign(worldToBirHakeimLocal(hall, p.at[0], p.at[2])[1])] as const);
     expect(new Set(sides.map(([label, side]) => `${label} ${side}`)).size, "one name a side").toBe(2);
-    // At either end of a line the trains turn, so nobody calls at the far platform.
-    expect(calls("dupleix")).toEqual(["Nation: none", "Étoile: dupleix"]);
-    expect(calls("gare-d-austerlitz")).toEqual(["Bobigny: gare-d-austerlitz", "Pl. d'Italie: none"]);
+    // At either end of a line the trains turn: nobody calls at the far platform, and no empty board hangs there.
+    expect(calls("dupleix")).toEqual(["Étoile: dupleix"]);
+    expect(calls("gare-d-austerlitz")).toEqual(["Bobigny: gare-d-austerlitz"]);
   }
 });
 

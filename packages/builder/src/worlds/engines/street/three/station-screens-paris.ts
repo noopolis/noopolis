@@ -275,7 +275,8 @@ function resolveParisLayout(map: CityMap) {
 
         const isBirHakeim = stop.id === "bir-hakeim" ? hall : null;
         const heading = isBirHakeim ? Math.atan2(isBirHakeim.uz, isBirHakeim.ux) + Math.PI / 2 : across;
-        const spots = isBirHakeim ? HALL_BOARDS.s.map((s) => birHakeimLocalToWorld(isBirHakeim, s,
+        // Where the line ends, no train ever leaves from the far side, so no board hangs there.
+        const spots = !stopIds.length ? [] : isBirHakeim ? HALL_BOARDS.s.map((s) => birHakeimLocalToWorld(isBirHakeim, s,
           Math.sign(worldToBirHakeimLocal(isBirHakeim, ...ringCentre(ring))[1]) * HALL_BOARDS.t)) : [0.30, 0.70].map(ptAt);
         for (const [k, pt] of spots.entries()) {
           const roofH = isBirHakeim ? HALL_BOARDS.roof : liveRoofHeightAbove(map, pt, platY);
