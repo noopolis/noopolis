@@ -2,14 +2,12 @@
 // departure boards, live JR analog clocks, backlit Tokyo [JY 01] station signs,
 // solid line-color track number boxes and Marunouchi/Yaesu yellow exit signs.
 import { drawSignLine, type CityMesh, type Material, type TrafficInstance } from "../../../shared/three/index.ts";
-import { orientedBox } from "../../../shared/layout/index.ts";
-import type { CityMap, MapCover } from "../layout/city-map-data.ts";
+import { orientedBox, pointInRing } from "../../../shared/layout/index.ts";
+import type { CityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
-import { ringArea, ringCentre } from "../layout/city-map-plane.ts";
-import {
-  TOKYO_STATION_NAME, TS_PLAT_TOP_Y, TS_VIADUCT_S0, TS_VIADUCT_S1, TS_VIADUCT_T0, TS_VIADUCT_T1, tokyoStationFrame,
-} from "../layout/tokyo-landmark-station-frame.ts";
+import type { Point2 } from "../layout/street-path-types.ts";
+import { TS_PLAT_TOP_Y } from "../layout/tokyo-landmark-station-frame.ts";
 import {
   computePlatformDepartures, formatDepartureMinutes,
   type PlatformDepartureSpec, type StationDeparture,
@@ -36,12 +34,18 @@ interface JrTrackConfig {
   readonly destFwd: string; readonly destRev: string; readonly leftStation: string; readonly rightStation: string;
 }
 
-const JR_TRACKS: readonly JrTrackConfig[] = [
-  { trackNum: "5", code: "JY", lineName: "Yamanote Line", color: "#6cb82e", serviceId: "line-jr-jy", stopIds: ["tokyo"], dirLabel: "for Shinagawa", destFwd: "Shinagawa", destRev: "Ueno", leftStation: "Yurakucho", rightStation: "Kanda" },
-  { trackNum: "4", code: "JY", lineName: "Yamanote Line", color: "#6cb82e", serviceId: "line-jr-jy", stopIds: ["tokyo-r"], dirLabel: "for Ueno", destFwd: "Shinagawa", destRev: "Ueno", leftStation: "Yurakucho", rightStation: "Kanda" },
-  { trackNum: "6", code: "JK", lineName: "Keihin-Tohoku", color: "#00a7e3", serviceId: "line-jr-jk", stopIds: ["tokyo", "tokyo-r"], dirLabel: "for Ofuna", destFwd: "Ofuna", destRev: "Omiya", leftStation: "Yurakucho", rightStation: "Kanda" },
-  { trackNum: "2", code: "JC", lineName: "Chuo Line Rapid", color: "#f15a22", serviceId: "line-jr-jc", stopIds: ["tokyo", "tokyo-r"], dirLabel: "for Takao", destFwd: "Takao", destRev: "Shinjuku", leftStation: "Tokyo", rightStation: "Kanda" },
+const YAMANOTE = { code: "JY", lineName: "Yamanote Line", color: "#6cb82e", serviceId: "line-jr-jy", destFwd: "Shinagawa", destRev: "Ueno", leftStation: "Yurakucho", rightStation: "Kanda" } as const;
+const KEIHIN_TOHOKU = { code: "JK", lineName: "Keihin-Tohoku", color: "#00a7e3", serviceId: "line-jr-jk", destFwd: "Ofuna", destRev: "Omiya", leftStation: "Yurakucho", rightStation: "Kanda" } as const;
+const CHUO = { code: "JC", lineName: "Chuo Line Rapid", color: "#f15a22", serviceId: "line-jr-jc", dirLabel: "for Takao", destFwd: "Takao", destRev: "Shinjuku", leftStation: "Tokyo", rightStation: "Kanda" } as const;
+
+/** The island platforms of tracks 1 to 6: a point on each and the tracks at its west and its east edge. */
+const JR_ISLANDS: readonly { readonly on: Point2; readonly tracks: readonly [JrTrackConfig, JrTrackConfig] }[] = [
+  { on: [-30.5, -3], tracks: [{ ...CHUO, trackNum: "1", stopIds: ["tokyo"] }, { ...CHUO, trackNum: "2", stopIds: [] }] },
+  { on: [-23.7, -1.6], tracks: [{ ...KEIHIN_TOHOKU, trackNum: "3", stopIds: ["tokyo-r"], dirLabel: "for Omiya" }, { ...YAMANOTE, trackNum: "4", stopIds: ["tokyo-r"], dirLabel: "for Ueno" }] },
+  { on: [-16.2, 0.7], tracks: [{ ...YAMANOTE, trackNum: "5", stopIds: ["tokyo"], dirLabel: "for Shinagawa" }, { ...KEIHIN_TOHOKU, trackNum: "6", stopIds: ["tokyo"], dirLabel: "for Ofuna" }] },
 ];
+// Each track has its own board, this far from the middle of the platform.
+const TRACK_SIDE_M = 1.35;
 
 const atosCache = createScreenCache(160);
 const clockCache = createScreenCache(120);
@@ -243,63 +247,56 @@ const tokyoLayoutCache = new WeakMap<CityMap, {
   readonly benches: readonly { readonly id: string; readonly at: readonly [number, number, number]; readonly heading: number }[];
 }>();
 
+/** Where a line across a platform at `s` along its axis enters and leaves the ring. */
+function widthAt(ring: readonly Point2[], u: Point2, v: Point2, s: number): readonly [number, number] {
+  let from = Infinity, to = -Infinity;
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length]!, sa = a[0] * u[0] + a[1] * u[1] - s, sb = b[0] * u[0] + b[1] * u[1] - s;
+    if (sa <= 0 === sb <= 0) return;
+    const f = sa / (sa - sb), t = (a[0] + (b[0] - a[0]) * f) * v[0] + (a[1] + (b[1] - a[1]) * f) * v[1];
+    from = Math.min(from, t); to = Math.max(to, t);
+  });
+  return [from, to];
+}
+
 function resolveTokyoLayout(map: CityMap) {
   const cached = tokyoLayoutCache.get(map);
   if (cached) return cached;
   const unit = 1 / CITY_UNIT, platY = GROUND_Y + TS_PLAT_TOP_Y;
   const boardH = 3.05, signH = 3.12;
-  const stationBuilding = map.buildings.find((b) => b.name === TOKYO_STATION_NAME);
-  const f = stationBuilding ? tokyoStationFrame(stationBuilding) : undefined;
-
-  // Match Tokyo Station's exact elevated +7.2 m JR East viaduct platforms (never underground street polygons!).
-  const platforms: MapCover[] = f
-    ? map.cover.filter((c) => {
-      const ring = c.rings[0];
-      if (c.kind !== "platform" || !ring || ring.length < 3 || ringArea(ring) < 120) return false;
-      const [pcx, pcz] = ringCentre(ring);
-      const [ps, pt] = f.fromWorld(pcx, pcz);
-      if (ps < TS_VIADUCT_S0 - 6 || ps > TS_VIADUCT_S1 + 6 || pt < TS_VIADUCT_T0 - 2 || pt > TS_VIADUCT_T1 + 2) return false;
-      const b = orientedBox(ring);
-      return Math.abs(b.u[0] * f.u[0] + b.u[1] * f.u[1]) >= 0.92;
-    })
-    : [];
 
   const boards: TokyoAtosMount[] = [];
   const clocks: { readonly id: string; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[]; readonly deckY: number; readonly mount: TokyoMountSpec }[] = [];
   const signs: { readonly id: string; readonly kind: "name" | "track" | "exit"; readonly cfg: JrTrackConfig; readonly at: readonly [number, number, number]; readonly heading: number; readonly postPoints: readonly (readonly [number, number])[]; readonly deckY: number; readonly mount: TokyoMountSpec }[] = [];
   const benches: { readonly id: string; readonly at: readonly [number, number, number]; readonly heading: number }[] = [];
 
-  platforms.slice(0, 6).forEach((cover, pIdx) => {
-    const ring = cover.rings[0]!, { u, v, lo, hi } = orientedBox(ring);
-    const midT = (lo[1] + hi[1]) / 2, span = hi[0] - lo[0];
+  JR_ISLANDS.forEach(({ on, tracks }, pIdx) => {
+    const ring = map.cover.find((c) => c.kind === "platform" && pointInRing(on, c.rings[0]!))?.rings[0];
+    if (!ring) return;
+    const { u, v, lo, hi } = orientedBox(ring), span = hi[0] - lo[0], east = v[0] > 0 ? 1 : -1;
     const along = Math.atan2(u[1], u[0]), across = along + Math.PI / 2;
-    const cfg = JR_TRACKS[pIdx % JR_TRACKS.length]!;
-    const ptAt = (frac: number): readonly [number, number] => [u[0] * (lo[0] + span * frac) + v[0] * midT, u[1] * (lo[0] + span * frac) + v[1] * midT];
+    // The platforms bend and narrow with their tracks, so the middle is taken where the thing hangs.
+    const ptAt = (frac: number, side = 0): readonly [number, number] => {
+      const s = lo[0] + span * frac, [from, to] = widthAt(ring, u, v, s), t = (from + to) / 2 + side * east * TRACK_SIDE_M * unit;
+      return [u[0] * s + v[0] * t, u[1] * s + v[1] * t];
+    };
 
-    for (const [k, frac] of [0.28, 0.54, 0.78].entries()) {
-      const pt = ptAt(frac), roofH = liveRoofHeightAbove(map, pt, platY);
+    for (const [k, frac] of [0.28, 0.54, 0.78].entries()) for (const [t, cfg] of tracks.entries()) {
+      const pt = ptAt(frac, t ? 1 : -1), roofH = liveRoofHeightAbove(map, pt, platY);
+      const board = {
+        id: `tokyo-atos-${cfg.trackNum}-${k}`, cfg, heading: across, deckY: platY,
+        spec: { stationId: "tokyo-station", platformLabel: `Track ${cfg.trackNum}`, stopIds: cfg.stopIds, services: [cfg.serviceId], formatService: (_s: string, sid: string) => ({ line: cfg.code, destination: sid.endsWith("-r") ? cfg.destRev : cfg.destFwd }) },
+      };
       if (roofH !== undefined) {
         const posts = safePlatformSpot(map, ring, pt, across, 0.48);
-        if (!posts) continue;
-        boards.push({
-          id: `tokyo-atos-p${pIdx}-${k}`, cfg,
-          spec: { stationId: "tokyo-station", platformLabel: `Track ${cfg.trackNum}`, stopIds: cfg.stopIds, services: [cfg.serviceId], formatService: (_s, sid) => ({ line: cfg.code, destination: sid.endsWith("-r") ? cfg.destRev : cfg.destFwd }) },
-          at: [pt[0], platY + boardH * unit, pt[1]], heading: across, postPoints: posts, deckY: platY,
-          mount: { mode: "ceiling", hangerLenM: Math.max(0.5, roofH - (boardH + TOKYO_ATOS_METRICS.heightM / 2) + 0.15), roofH },
-        });
+        if (posts) boards.push({ ...board, at: [pt[0], platY + boardH * unit, pt[1]], postPoints: posts, mount: { mode: "ceiling", hangerLenM: Math.max(0.5, roofH - (boardH + TOKYO_ATOS_METRICS.heightM / 2) + 0.15), roofH } });
       } else {
         const gSpot = resolveGroundPostSpot(map, ring, pt, across, 0.82);
-        if (!gSpot) continue;
-        boards.push({
-          id: `tokyo-atos-p${pIdx}-${k}`, cfg,
-          spec: { stationId: "tokyo-station", platformLabel: `Track ${cfg.trackNum}`, stopIds: cfg.stopIds, services: [cfg.serviceId], formatService: (_s, sid) => ({ line: cfg.code, destination: sid.endsWith("-r") ? cfg.destRev : cfg.destFwd }) },
-          at: [pt[0], platY + 2.95 * unit, pt[1]], heading: across, postPoints: gSpot.posts, deckY: platY,
-          mount: { mode: "ground", centerHeightM: 2.95, postHalfSpanM: gSpot.halfSpanM },
-        });
+        if (gSpot) boards.push({ ...board, at: [pt[0], platY + 2.95 * unit, pt[1]], postPoints: gSpot.posts, mount: { mode: "ground", centerHeightM: 2.95, postHalfSpanM: gSpot.halfSpanM } });
       }
     }
-    const addSign = (id: string, kind: "name" | "track" | "exit", frac: number, hdg: number, ceilSpan: number, gSpan: number, hh: number) => {
-      const pt = ptAt(frac), roofH = liveRoofHeightAbove(map, pt, platY);
+    const addSign = (id: string, kind: "name" | "track" | "exit", cfg: JrTrackConfig, frac: number, side: number, hdg: number, ceilSpan: number, gSpan: number, hh: number) => {
+      const pt = ptAt(frac, side), roofH = liveRoofHeightAbove(map, pt, platY);
       if (roofH !== undefined) {
         const posts = safePlatformSpot(map, ring, pt, hdg, ceilSpan);
         if (posts) signs.push({ id, kind, cfg, at: [pt[0], platY + signH * unit, pt[1]], heading: hdg, postPoints: posts, deckY: platY, mount: { mode: "ceiling", hangerLenM: Math.max(0.5, roofH - (signH + hh) + 0.15), roofH } });
@@ -308,9 +305,9 @@ function resolveTokyoLayout(map: CityMap) {
         if (gSpot) signs.push({ id, kind, cfg, at: [pt[0], platY + 2.95 * unit, pt[1]], heading: hdg, postPoints: gSpot.posts, deckY: platY, mount: { mode: "ground", centerHeightM: 2.95, postHalfSpanM: gSpot.halfSpanM } });
       }
     };
-    addSign(`tokyo-name-p${pIdx}`, "name", 0.42, along, 0.58, 0.92, 0.26);
-    addSign(`tokyo-track-p${pIdx}`, "track", 0.36, across, 0.46, 0.78, 0.21);
-    addSign(`tokyo-exit-p${pIdx}`, "exit", 0.66, across, 0.46, 0.78, 0.21);
+    addSign(`tokyo-name-p${pIdx}`, "name", tracks[0], 0.42, 0, along, 0.58, 0.92, 0.26);
+    for (const [t, cfg] of tracks.entries()) addSign(`tokyo-track-${cfg.trackNum}`, "track", cfg, 0.36, t ? 1 : -1, across, 0.46, 0.78, 0.21);
+    addSign(`tokyo-exit-p${pIdx}`, "exit", tracks[0], 0.66, 0, across, 0.46, 0.78, 0.21);
     const cPt = ptAt(0.48), cPosts = safePlatformSpot(map, ring, cPt, across, 0);
     if (cPosts) {
       const cRoof = liveRoofHeightAbove(map, cPt, platY);
