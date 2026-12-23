@@ -2,12 +2,36 @@
 // page gives, or, to show that nothing happens for a while, runs the page's timers on Playwright's clock.
 import type { Page } from "playwright-core";
 
+// Runs in the page: each animation frame waits until the graphics process has drawn it, as on a real screen.
+function pacedFrames(): void {
+  const own = window as Window & { framesPaced?: boolean };
+  if (own.framesPaced) return;
+  own.framesPaced = true;
+  const request = window.requestAnimationFrame.bind(window), pixel = new Uint8Array(4);
+  window.requestAnimationFrame = (callback) => request((time) => {
+    callback(time);
+    const gl = document.querySelector<HTMLCanvasElement>('.orbit-pane[data-world-layer="meshes"] canvas#orbit')?.getContext("webgl2");
+    gl?.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+  });
+}
+
+// Playwright's clock stays in the page once a test has used it, and its frames come every 16 ms however long the drawing
+// takes: on software graphics they pile up for minutes. This holds them to the drawing, also after a reload.
+const paced = new WeakSet<Page>();
+async function paceNextLoads(page: Page): Promise<void> {
+  if (paced.has(page)) return;
+  paced.add(page);
+  await page.addInitScript(pacedFrames);
+}
+
 // Stops the page clock a moment ahead of its current time. Pausing at the time the page reports would land in
 // the past by the time the call arrives on a loaded runner; the moment in between passes as usual.
 async function freeze(page: Page): Promise<void> {
   for (let lead = 1000; ; lead *= 2) {
     try {
       await page.clock.pauseAt(await page.evaluate((ms) => Date.now() + ms, lead));
+      await paceNextLoads(page);
+      await page.evaluate(pacedFrames);
       return;
     } catch (error) {
       if (lead >= 16000 || !/fast-forward to the past/i.test(String(error))) throw error;
@@ -53,18 +77,10 @@ export async function drawn(page: Page): Promise<void> {
   });
 }
 
-// Installs Playwright's clock before the page loads and keeps its animation frames at the pace of the drawing, as a real
-// screen does: each waits until the graphics process has drawn it, so frames never pile up on software graphics.
+// Installs Playwright's clock before the page loads, its frames at the pace of the drawing from the first one on.
 export async function installPacedClock(page: Page): Promise<void> {
   await page.clock.install();
-  await page.addInitScript(() => {
-    const request = window.requestAnimationFrame.bind(window), pixel = new Uint8Array(4);
-    window.requestAnimationFrame = (callback) => request((time) => {
-      callback(time);
-      const gl = document.querySelector<HTMLCanvasElement>('.orbit-pane[data-world-layer="meshes"] canvas#orbit')?.getContext("webgl2");
-      gl?.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    });
-  });
+  await paceNextLoads(page);
 }
 
 // Lets the world's canvas take every state change but draw nothing, or draw again. Everything beside the pixels goes on:
