@@ -134,23 +134,25 @@ vec3 nightWall(vec3 c,vec3 paint){
   return mix(c,mix(vec3(nightLuma(c)),c,.35)+mix(vec3(tone),paint,.6)*vec3(1.,.9,.82)*.075+vec3(.004),nightGlow);
 }
 // Pale plaster shows far less over dark brick at night than by day: the eye, like a camera, has set itself to the lamps.
-vec3 nightKnee(vec3 c){return c/(1.+nightLuma(c)*1.6*nightGlow);}
+vec3 nightKnee(vec3 c){return c/(1.+nightLuma(c)*3.0*nightGlow);}
 const vec3 DOOR_PAINT=vec3(.16,.2,.15);
+// Even the darkest brick has pale joints and a worn face that answer a lamp close by.
+const float NIGHT_SHEEN=.03;
 // White frames take the light their wall takes, at most this much brighter than it.
 vec3 nightTrim(vec3 trim,vec3 wall,vec3 spill){
   float tone=nightLuma(trim),lamps=nightLuma(spill);
   vec3 lit=mix(vec3(tone),trim,.35)+vec3(.8,.78,.72)*spill;
-  float most=1.8*nightLuma(wall)+.004;
+  float most=1.5*nightLuma(wall)+.004;
   return mix(trim,lit*min(1.,most/max(nightLuma(lit),1e-4)),nightGlow);
 }
-vec3 nightSpill(highp vec3 p,vec3 N){return (NIGHT_LAMP*wallLamp(p,N)*2.2+accentLight(lightAt(p))+responseLight(p))*nightGlow;}
+vec3 nightSpill(highp vec3 p,vec3 N){return (NIGHT_LAMP*wallLamp(p,N)*3.0+accentLight(lightAt(p))+responseLight(p))*nightGlow;}
 #endif`;
 
 /** What the lamps change in the facade shader once its wall colour is known. */
 export const nightFacadeChunk = `
 #ifdef NIGHT_LAMPS
   spill=nightSpill(point,N);
-  base=nightKnee(nightWall(color,wallAlbedo)*facadeContactFactor(up,roof,style,seed)+wallAlbedo*spill);
+  base=nightKnee(nightWall(color,wallAlbedo)*facadeContactFactor(up,roof,style,seed)+(wallAlbedo+NIGHT_SHEEN)*spill);
   trim=nightTrim(trim,base,spill);
   if(door)glass=nightKnee(nightWall(glass,DOOR_PAINT)+DOOR_PAINT*spill);
 #endif`;
@@ -170,5 +172,5 @@ export const groundLampChunk = `
 /** The part of a lamp's pool the ground shader's cool night tint leaves out, so the pool stays warm. */
 export const groundWarmChunk = `
 #ifdef NIGHT_LAMPS
-    if(code!=1.)lit+=c*NIGHT_LAMP*lamp.x*.5*nightGlow;
+    if(code!=1.)lit+=c*NIGHT_LAMP*lamp.x*.9*nightGlow;
 #endif`;
