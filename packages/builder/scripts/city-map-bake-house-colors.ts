@@ -205,7 +205,8 @@ async function main(): Promise<void> {
   let painted = 0, directMeasured = 0, fromStreet = 0, fromNearby = 0, fromGlobal = 0;
 
   for (const b of map.buildings) {
-    if (!shouldPaint(b)) continue;
+    // A house whose own colour is known wears it also where the surveyed roofs draw it whole, or as a public building.
+    if (!shouldPaint(b) && !(measuredOnly && measured.has(b.index))) continue;
     let chosen = measured.get(b.index);
     if (chosen) {
       directMeasured++;
