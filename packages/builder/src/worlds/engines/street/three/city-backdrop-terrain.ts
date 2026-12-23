@@ -5,6 +5,7 @@ import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { CITY_UNIT, WAY_BRIDGE } from "../layout/city-map-format.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { CityMap, MapWay } from "../layout/city-map-data.ts";
+import type { MapBox } from "../layout/city-map-buildings.ts";
 import { areasOn } from "../layout/city-map-area.ts";
 import { findCityById } from "../layout/city-registry.ts";
 import { bridgeOffset, signedDistanceToRing, subdivideLine, subdivideTriangle } from "../layout/city-map-terrain.ts";
@@ -12,6 +13,7 @@ import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
 import { surfaceOf, FacadeStyle, packFacade } from "../../../shared/three/index.ts";
 import { rgb, triangulate, wallLight, type BackdropSink, type FacadeSink, type GroundSink, type Rgb } from "./city-backdrop-sink.ts";
 import type { Look } from "./city-ground-layers.ts";
+import { streetCells } from "./city-terrain-streets.ts";
 
 const PLINTH_STONE: Rgb = rgb("#9d917e");
 const BASE_STEP = 6;
@@ -103,7 +105,8 @@ export function drawTerrainLand(sink: GroundSink, layer: number, map: CityMap, b
 }
 
 /** Adaptive smooth-shaded terrain land mesh built across yielded row bands so ground tiles respect frame slices. */
-export function* drawTerrainLandInSteps(sink: GroundSink, layer: number, map: CityMap, box: readonly [number, number, number, number], look: Look, step = BASE_STEP): WorkSteps<void> {
+export function* drawTerrainLandInSteps(sink: GroundSink, layer: number, map: CityMap, box: readonly [number, number, number, number], look: Look, step = BASE_STEP,
+  streets?: (box: MapBox) => boolean): WorkSteps<void> {
   const [bl, br, bn, bf] = map.bounds;
   const l = Math.max(bl, box[0]), r = Math.min(br, box[1]);
   const n = Math.max(bn, box[2]), f = Math.min(bf, box[3]);
@@ -117,7 +120,8 @@ export function* drawTerrainLandInSteps(sink: GroundSink, layer: number, map: Ci
   const landmarks = (city ? areasOn(city, map) : []).filter((a) => a.role === "landmark").map((a) => a.at);
   const plateaus = map.terrainPlateaus;
   const hasWater = map.water.length > 0;
-  const wantFine = (city?.definition.terrain?.landmarkStep ?? BASE_STEP) < step || plateaus.length > 0 || hasWater;
+  const byStreets = streets && streetCells(map, streets, l, n, dx, dz, cols, rows);
+  const wantFine = !!byStreets || (city?.definition.terrain?.landmarkStep ?? BASE_STEP) < step || plateaus.length > 0 || hasWater;
 
   // Choose refinement level per base cell: 0 = 1x1, 1 = 2x2 (near landmarks/plateaus), 2 = 4x4 (across cliff rims & riverbanks).
   const levels = new Uint8Array(cols * rows);
@@ -154,6 +158,7 @@ export function* drawTerrainLandInSteps(sink: GroundSink, layer: number, map: Ci
             }
           }
         }
+        if (byStreets) lvl = Math.max(lvl, byStreets(col, row));
         levels[row * cols + col] = lvl;
       }
     }
@@ -214,13 +219,14 @@ export function* drawTerrainLandInSteps(sink: GroundSink, layer: number, map: Ci
         continue;
       }
       const sub = 1 << lvl; // 2 or 4
-      const snapN = row === 0 ? false : levels[idx - cols]! < lvl;
-      const snapS = row + 1 === rows ? false : levels[idx + cols]! < lvl;
-      const snapW = col === 0 ? false : levels[idx - 1]! < lvl;
-      const snapE = col + 1 === cols ? false : levels[idx + 1]! < lvl;
+      // Past the tile's edge only the cells cut for their streets are known: the next tile finds the same ones.
+      const beyond = (c: number, r: number): number => byStreets ? Math.min(byStreets(col, row), byStreets(c, r)) : 0;
+      const levelN = row === 0 ? beyond(col, -1) : levels[idx - cols]!, levelS = row + 1 === rows ? beyond(col, rows) : levels[idx + cols]!;
+      const levelW = col === 0 ? beyond(-1, row) : levels[idx - 1]!, levelE = col + 1 === cols ? beyond(cols, row) : levels[idx + 1]!;
+      const snapN = levelN < lvl, snapS = levelS < lvl, snapW = levelW < lvl, snapE = levelE < lvl;
       // Also snap to tile edges when adjacent tile may be at level 0 so no seam opens between tiles.
-      const edgeN = row === 0 && lvl > 0, edgeS = row + 1 === rows && lvl > 0;
-      const edgeW = col === 0 && lvl > 0, edgeE = col + 1 === cols && lvl > 0;
+      const edgeN = row === 0 && !levelN, edgeS = row + 1 === rows && !levelS;
+      const edgeW = col === 0 && !levelW, edgeE = col + 1 === cols && !levelE;
       const gridW = sub + 1;
       const subV: SampledVertex[] = new Array(gridW * gridW);
       const x0 = l + col * dx, z0 = n + row * dz;

@@ -26,7 +26,7 @@ export function castraPeregrinaFixtures(frame: PlaceFrame): FloorFixtures[] {
   // Shrine of Jupiter Redux on the yard axis (Domitian's soldiers' vow), the standards and the altar.
   s.box(0, -hv * 0.28, 0, 8.4, 5.4, 0.5, p.marble);
   s.statue(0, -hv * 0.28 - 1.4, { heightM: 2.7, pose: "armed", attribute: "spear", headgear: "none", body: p.bronze, accent: p.gilt, pedestalH: 0.9, pedestalStone: p.marble, baseM: 0.5, yawDeg: 90 });
-  s.altar(0, -hv * 0.28 + 1.9, 1.3, 1.0, 1.1); s.brazier(-2.6, -hv * 0.28 + 1.9, 1.3); s.brazier(2.6, -hv * 0.28 + 1.9, 1.3);
+  s.altar(0, -hv * 0.28 + 1.9, 1.3, 1.0, 1.1, 0.5); s.brazier(-2.6, -hv * 0.28 + 1.9, 1.3, 0.5); s.brazier(2.6, -hv * 0.28 + 1.9, 1.3, 0.5);
   for (const v of [-3.4, 3.4]) s.statue(v, -hv * 0.28 + 0.8, { heightM: 1.9, pose: "standing", attribute: "shield", body: p.gilt, accent: p.gilt, pedestalH: 0.7, pedestalStone: p.trav, baseM: 0.5 });
   s.label("Shrine of Jupiter Redux with the unit standards (reconstructed)", 0, -hv * 0.28 - 1.4, 3.8);
   s.label("Contubernia: eight bunks, a table and a hearth each (typological)", 0, hv - wV + 2, 2.2);
@@ -70,7 +70,7 @@ export function lateranWorksFixtures(frame: PlaceFrame): FloorFixtures[] {
   s.slab(-hu * 0.98, hu * 0.98, -hv * 0.98, hv * 0.98, 0, p.coccio, 0.04);
   for (const v of ROW(3, -hv * 0.2, hv * 0.4)) { s.box(-hu * 0.7, v, 0, 3.2, 1.2, 0.8, p.wood); s.box(-hu * 0.7, v, 0.8, 1.8, 0.8, 0.5, p.marble); s.box(-hu * 0.7 + 1.2, v + 0.5, 0.8, 0.5, 0.06, 0.06, p.iron); }
   s.label("Stonecutters: chisels, mallets and half-dressed capitals", -hu * 0.7, 0, 1.8);
-  for (const u of ROW(3, -hu * 0.1, hu * 0.25)) { s.bench(u, 0.3, 3.8, 0.6, 0.8); for (let c = 0; c < 4; c++) s.box(u + c * 0.3 - 0.5, -1.4, 0, 0.2, 3.4, 0.3 + c * 0.05, p.wood); }
+  for (const u of ROW(3, -hu * 0.1, hu * 0.25)) { s.bench(u, 0.3, 3.8, 0.6, 0.8); for (let c = 0; c < 4; c++) s.box(u + c * 0.3 - 0.5, -1.8, 0, 0.2, 3.4, 0.3 + c * 0.05, p.wood); }
   s.label("Carpenters: trestles, tie beams and rafters for the east roof", hu * 0.05, 0, 1.6);
   for (const [ku, kv] of [[-hu * 0.55, -hv * 0.55], [-hu * 0.3, -hv * 0.6]] as const) { s.disc(ku, kv, 3.0, 0, p.brick, 14); s.box(ku, kv + 2.7, 0, 1.0, 0.5, 1.4, p.iron); }
   s.label("Lime kilns: limestone burned for the basilica mortar", -hu * 0.42, -hv * 0.57, 2.0);
