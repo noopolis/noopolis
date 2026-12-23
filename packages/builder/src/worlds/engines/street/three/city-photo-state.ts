@@ -14,6 +14,8 @@ const restoredByManifest = new Map<PhotoFacadesManifest, ReadonlyMap<number, Rea
 const flatHouses = new WeakMap<ReadonlySet<number>, { house: MapBuilding; beside: MapBuilding["rings"] }>();
 const loading = new Map<string, Promise<PhotoFacadesManifest | null>>();
 let manifestGeneration = 0;
+// How long the list of the fronts may take, in milliseconds: the city stands as built meanwhile, and after.
+const LIST_WAIT = 60_000;
 
 export function hasPhotoFacades(city: string): boolean {
   return PHOTO_FACADE_CITIES.has(city);
@@ -39,7 +41,7 @@ export function ensurePhotoFacadesManifest(city: string): PhotoFacadesManifest |
     manifests.set(city, null);
     return null;
   }
-  const p = fetch(url)
+  const p = fetch(url, { signal: AbortSignal.timeout(LIST_WAIT) })
     .then((r) => (r.ok ? (r.json() as Promise<PhotoFacadesManifest>) : null))
     .catch(() => null)
     .then((data) => {
@@ -50,14 +52,6 @@ export function ensurePhotoFacadesManifest(city: string): PhotoFacadesManifest |
     });
   loading.set(city, p);
   return null;
-}
-
-/** Returns true once a city's photo facade manifest is ready (or not needed in Default look / Node). */
-export function photoFacadeReady(city: string): boolean {
-  if (!hasPhotoFacades(city) || !isDetailedLookActive()) return true;
-  if (manifests.has(city)) return true;
-  ensurePhotoFacadesManifest(city);
-  return manifests.has(city);
 }
 
 /** Returns the set of covered front edge indices per restored building in the Detailed look, else null. */

@@ -79,7 +79,7 @@ export function releaseTileRanges(held: TileRanges | null | undefined): void {
   for (const ranges of held[5] ?? []) ranges.release();
 }
 
-/** Draws the photo walls whose picture is there, and asks for pictures by camera distance (near: full WebP, mid/overview: phone _sm WebP,
+/** Draws the photo walls whose picture is there, without those of hidden houses (opened, or before an open floor), and asks for pictures by camera distance (near: full WebP, mid/overview: phone _sm WebP,
  *  far: none). The built houses stand until then (view/backdrop-painter.ts). */
 export function paintTilePhotoFacades(
   renderer: WebGLRenderer,
@@ -139,14 +139,16 @@ export function paintTilePhotoFacades(
     if (!fade || !tile.photoFacades.length) continue;
     const chunks = tiles.get(tile)?.[5];
     if (!chunks) continue;
-    for (const [i, { zone, count, plain = false }] of tile.photoFacades.entries()) {
+    for (const [i, { zone, count, spans, plain = false }] of tile.photoFacades.entries()) {
       if (eye && (zoneDist.get(zone) ?? 0) > maxDist && !backdrop.photoReady?.has(zone)) continue;
       const base = materials.photoFacade(zone, plain, renderer, allowFull.has(zone));
       if (!base) continue;
-      const mat = materials.faded(base, fade), geo = chunks[i]!.range(0, count);
-      emit(geo, mat);
-      reflect?.(geo, mat);
-      if (casters && fade >= 1) casters.push({ geometry: geo, instanced: false });
+      const mat = materials.faded(base, fade), out = [...spans].flatMap(([building, span]) => backdrop.hidden?.has(building) ? [span] : []);
+      for (const geo of around(chunks[i]!, count, out)) {
+        emit(geo, mat);
+        reflect?.(geo, mat);
+        if (casters && fade >= 1) casters.push({ geometry: geo, instanced: false });
+      }
     }
   }
 }

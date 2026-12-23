@@ -42,8 +42,8 @@ function spansIn(tile: MapTile, buildings: ReadonlySet<number>): { flats: Span[]
 // The buildings whose photo walls draw this frame, and those in view whose picture is not there (yet).
 function photoHouses(tiles: readonly MapTile[], ready: ReadonlySet<string>): { shown: Set<number>; waiting: Set<number> } {
   const shown = new Set<number>(), waiting = new Set<number>();
-  for (const tile of tiles) for (const { zone, buildings } of tile.photoFacades)
-    for (const building of buildings) (ready.has(zone) ? shown : waiting).add(building);
+  for (const tile of tiles) for (const { zone, spans } of tile.photoFacades)
+    for (const building of spans.keys()) (ready.has(zone) ? shown : waiting).add(building);
   return { shown, waiting };
 }
 
@@ -111,6 +111,11 @@ export function backdropPainter(): BackdropPainter {
         const fade = drawn.fades?.get(tile), out = leftOut(tile);
         if (!out.size || !tile.spans) {
           draws.push({ tile, flats: [], facades: [], ...(fade !== undefined && { fade }) });
+          continue;
+        }
+        // Cut open or before an open floor, a photographed house shows as built: its built self stands in the house tile.
+        if (tile.photoFacades.length) {
+          draws.push({ tile, ...spansIn(tile, out), ...(fade !== undefined && { fade }) });
           continue;
         }
         const sections: NonNullable<TileDraw["sections"]> = [];

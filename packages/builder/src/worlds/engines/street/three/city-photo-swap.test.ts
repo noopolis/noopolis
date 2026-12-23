@@ -7,6 +7,7 @@ import { pinLook } from "../../../core/index.ts";
 import type { BackdropDraw, PhotoFacadesManifest, TileDraw } from "../../../shared/three/index.ts";
 import { backdropPainter } from "../../../shared/view/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
+import { mapBuildingId } from "../layout/city-map-visit.ts";
 import { cityBackdrop } from "./city-backdrop.ts";
 import { setPhotoFacadesManifest } from "./city-photo-state.ts";
 
@@ -40,7 +41,7 @@ it("never leaves a house open or draws it twice while its picture is late, fails
     const count = { built: 0, photographed: 0 };
     for (const building of zoneOf.keys()) {
       const homes = drawn.tiles.filter(({ tile }) => tile.level === HOUSE_LEVEL && tile.spans?.has(building));
-      const photos = drawn.tiles.filter(({ tile }) => tile.photoFacades.some((c) => c.buildings.includes(building)));
+      const photos = drawn.tiles.filter(({ tile }) => tile.photoFacades.some((c) => c.spans.has(building)));
       if (!homes.length) continue;
       const built = homes.some((d) => draws(d, building)), rest = photos.some((d) => draws(d, building));
       const walls = photos.length > 0 && drawn.photoReady!.has(zoneOf.get(building)!);
@@ -63,6 +64,11 @@ it("never leaves a house open or draws it twice while its picture is late, fails
     assert.ok(now.photographed > shown, `${zone} swaps in the next frame`);
     shown = now.photographed;
   }
+  // Opened, a photographed house goes whole: its built self, the rest of its photographed self and its photo walls.
+  const open = [...zoneOf.keys()].find((b) => drawn.photoReady!.has(zoneOf.get(b)!) && drawn.tiles.some(({ tile }) => tile.photoFacades.some((c) => c.spans.has(b))))!;
+  const opened = painter.frame(backdrop, view, true, mapBuildingId(open))!;
+  assert.ok(!opened.tiles.some((d) => draws(d, open)), `${open}: open, and a part of it still draws`);
+  assert.ok(opened.hidden!.has(open), "the renderer leaves its photo walls out too");
   drawn.photoReady!.clear();
   assert.deepEqual(check(frame()), before, "a picture that is gone brings the built houses back");
   painter.clear();

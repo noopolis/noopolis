@@ -54,8 +54,8 @@ import { TILE as DETAIL_TILE } from "./city-detail-index.ts";
 import { drawGroundInSteps } from "./city-ground.ts";
 import { AMSTERDAM_CANAL_GROUND, AMSTERDAM_GROUND, groundPalette, Layer } from "./city-ground-layers.ts";
 import { ancientPaintingLevels, ancientPaintingSpec } from "./city-paintings.ts";
-import { hasPhotoFacades, photoFacadeGeneration, photoFacadeLevels, photoFacadeReady, photoFacadeSpec } from "./city-photo-facades.ts";
-import { photoHouseRings } from "./city-photo-state.ts";
+import { hasPhotoFacades, isPhotoFacadeLoading, photoFacadeGeneration, photoFacadeLevels, photoFacadeSpec } from "./city-photo-facades.ts";
+import { photoFacadeRestoredEdges, photoHouseRings } from "./city-photo-state.ts";
 import { drawRailViaducts } from "./city-rail-viaduct.ts";
 
 export { shellPaint, skippedBuilding } from "./city-backdrop-buildings.ts";
@@ -134,9 +134,8 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   const tiles: TileSource = {
     left: index.left, near: index.near, width: index.width, depth: index.depth,
     ...(map.hasTerrain && { groundFloats: terrainGroundFloats }),
-    ...(usesPhotoFacades && { generation: photoFacadeGeneration }),
+    ...(usesPhotoFacades && { generation: photoFacadeGeneration, arriving: () => isPhotoFacadeLoading(map.city) }),
     prepare() {
-      if (usesPhotoFacades && !photoFacadeReady(map.city)) return false;
       if (horizonWork) {
         const next = horizonWork.next();
         if (!next.done) return false;
@@ -166,6 +165,14 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
         box: (column, row) => index.houseBoxes.get(index.keyAt(HOUSE_TILE, column, row)) ?? null,
         build: (column, row) => finishSteps(houseTile(map, index, index.keyAt(HOUSE_TILE, column, row), options)),
         buildInSteps: (column, row) => houseTile(map, index, index.keyAt(HOUSE_TILE, column, row), options),
+        // A house beside a photographed one leaves its wall whole where the photo stands further back.
+        drawnFrom: (column, row) => {
+          const photos = photoFacadeRestoredEdges(map.city), box = photos && index.houseBoxes.get(index.keyAt(HOUSE_TILE, column, row));
+          return box && [...photos.keys()].some((b) => {
+            const [l, r, n, f] = map.buildings[b]!.box;
+            return l < box[1] + 0.1 && r > box[0] - 0.1 && n < box[3] + 0.1 && f > box[2] - 0.1;
+          }) ? photos : undefined;
+        },
       },
       cityDetail(() => {
         if (!index.detail) throw new Error("The backdrop's index is still being built");
