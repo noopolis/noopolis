@@ -22,8 +22,10 @@ export const Layer = {
   minor: 8, main: 9,
   // Cycle lanes on the carriageway, tram track, then paint and rails.
   lane: 10, track: 11, paint: 12,
+  // A raised station's track bed and platform floor, over whatever street runs beneath them.
+  raisedTrack: 13, raisedFloor: 14,
 } as const;
-export const LAYERS = 13;
+export const LAYERS = 15;
 
 export interface Look { color: Rgb; surface: SurfaceId; cartGauge?: number }
 const look = (hex: string, surface: SurfaceId): Look => ({ color: rgb(hex), surface });
