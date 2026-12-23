@@ -66,6 +66,7 @@ export interface FrameVehicle extends Journey {
   waiting?: boolean | undefined;
   passengers?: string[] | undefined;
   stop?: string | undefined;
+  nextStop?: string;
   lap?: number | undefined;
   /** Riders who stepped off and on at `stop`, and the tick the vehicle reached it. */
   alighting?: number | undefined;
@@ -78,4 +79,15 @@ export interface FrameVehicle extends Journey {
   recentExchanges?: FrameVehicle[] | undefined;
   upcomingExchange?: FrameVehicle | undefined;
   dwellSince?: number | undefined;
+}
+
+interface OpeningStop { id: string; travel_ticks: number; dwell_ticks: number }
+interface OpeningLine { stops: OpeningStop[]; capacity?: number }
+/** What a session file holds of its opening. `walks`: by the place they reach, the people under way and the ticks from
+ *  which and until which they are. `rides`: the people sitting in the vehicles of a line, or at the stop from tick `at`. */
+export interface UnderWay {
+  walks: Record<string, [from: number, until: number, people: number][]>;
+  rides: { cohort: string; line: string; board: string; alight: string; people: number; at?: number }[];
+  lines: Record<string, OpeningLine>;
+  counts: Record<string, number>;
 }

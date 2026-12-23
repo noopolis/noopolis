@@ -8,6 +8,7 @@ import { populationAddresses, bakedPopulationPlaces, ferryPiers, populations, re
 import { installRailOriginRoutes, mergedPopulationSettings } from "./rail-origin-routes.ts";
 import { walkingDemand } from "./walking-demand.ts";
 import { railBoardPlaces } from "./rail-board-places.ts";
+import { DAY_START } from "./opening-trips.ts";
 import type { LiveWorld } from "./live-routines.ts";
 import type { LiveStreets, LiveStreetsReader } from "./live-streets.ts";
 import type { SessionSettings } from "./live-types.ts";
@@ -301,7 +302,7 @@ export function installPopulationCohorts(
     railBoardPlaces: boards, assignedPlaces,
     seed: settings.seed ?? world.clock.seed ?? project.id,
     availableModes: availableWorldModes(world),
-    startMinute: session.startMinute,
+    startMinute: DAY_START, // openCrowdDay moves the day to the session's opening
     walkSpeedScale: speedScale,
     staggerWakeMinutes: 20,
   });
