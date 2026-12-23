@@ -80,7 +80,7 @@ export function buildQuirinalWays(proj: CityProjection): QuirinalWay[] {
   const patriciusA = p(41.8978, 12.4948), patriciusB = p(41.89871, 12.49637), patriciusC = p(41.8994, 12.4971), patriciusD = p(41.9001, 12.49773), patriciusE = p(41.90116, 12.49898), patriciusF = p(41.8989, 12.49647), pictorum = p(41.90016, 12.49686);
   const fortunasN = p(41.90683, 12.49818), fortunasA = p(41.9059, 12.49855), fortunasB = p(41.90491, 12.49898), fortunasC = p(41.90395, 12.49925), fortunasS = p(41.90315, 12.50017);
   const veterisN = p(41.90826, 12.48725), pincianaIn = p(41.9091, 12.48828), veterisB = p(41.90687, 12.48608), veterisC = p(41.90628, 12.48588), veterisD = p(41.90483, 12.48589), veterisE = p(41.90378, 12.48577), veterisS = p(41.90308, 12.4855);
-  const virgoN = p(41.90262, 12.48395), caprariusA = p(41.90051, 12.48366), caprariusB = p(41.89981, 12.48394), caprariusC = p(41.89922, 12.48425), caprariusD = p(41.89858, 12.48444), caprariusS = p(41.8978, 12.48477);
+  const virgoN = p(41.90262, 12.48395), caprariusB = p(41.89981, 12.48394), caprariusC = p(41.89922, 12.48425), caprariusD = p(41.89858, 12.48444), caprariusS = p(41.8978, 12.48477);
   const cavoN = p(41.9035, 12.4887), cavoW = p(41.9029, 12.4868), suariumE = p(41.90221, 12.48352), latinE = p(41.9012, 12.4846);
   const subagerM = p(41.90075, 12.50364), pomeriumN = p(41.90272, 12.50695);
   return [

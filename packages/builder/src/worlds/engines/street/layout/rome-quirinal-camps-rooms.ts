@@ -90,7 +90,7 @@ export function castraUrbanaFixtures(frame: PlaceFrame): FloorFixtures[] {
 
 /** Statio of the first cohort: pumps, hooks, buckets, vinegar mats, sleeping rooms, stables and the tribune's office. */
 export function castraVigilumIFixtures(frame: PlaceFrame, west = true): FloorFixtures[] {
-  const s = openScene(frame, "east"), { p } = s, U = s.halfU, { cu, cv } = barracksPlan(s, 10, west ? "v+" : "v-", true), sign = west ? 1 : -1;
+  const s = openScene(frame, "east"), { p } = s, U = s.halfU, { cv } = barracksPlan(s, 10, west ? "v+" : "v-", true), sign = west ? 1 : -1;
   for (const v of middles(cv).map((mid) => mid - 0.9)) {
     s.box(-U + 3.6, v, 0.4, 2.4, 1.1, 0.8, p.wood); for (const k of [-0.4, 0.4]) s.box(-U + 3.6 + k, v, 1.2, 0.4, 0.4, 0.8, p.bronze); s.box(-U + 3.6, v, 2, 2.6, 0.1, 0.1, p.wood); s.rack(-U + 1.4, v + 2, 2.8, Math.PI / 2); s.jar(-U + 7, v + 1.6, 0.24, 0.5); s.jar(-U + 7.6, v + 1.6, 0.24, 0.5);
     s.box(U - 4, v, 0, 0.14, 3, 1.4, p.wood); s.box(U - 2, v + 1.6, 0, 1, 2, 0.7, p.straw); s.box(U - 6.6, v + 1.4, 0, 0.8, 1.6, 0.6, p.trav);
