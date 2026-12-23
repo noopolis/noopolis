@@ -76,8 +76,7 @@ describe("the surveyed houses", () => {
       }
       if ([...same.values()].some((count) => count > all / 2)) twice.push(b.index);
     }
-    // These two overlap a neighbour on the city's own map already.
-    expect(twice).toEqual([4429, 7394]);
+    expect(twice).toEqual([]);
   }, 60_000);
 });
 
