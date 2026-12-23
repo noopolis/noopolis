@@ -87,7 +87,7 @@ vec3 hbfCeilingLight(vec3 lp, vec3 eyeL, vec3 paint) {
 // What it sees between them: lit shops along both sides, dark ceilings with rows of lamps, the glass fronts far ahead.
 vec3 hbfRoomView(vec3 lp, vec3 r, float day) {
   bool below = lp.y < -1.0, upper = lp.y > 4.0;
-  float side = below ? 21.0 : 16.8, high = below ? 3.4 : upper ? 4.6 : abs(lp.x) > 13.8 ? 3.9 : 9.0;
+  float side = below ? 21.0 : 16.8, high = below ? 3.4 : upper ? 4.6 : mix(9.0, 3.9, smoothstep(12.3, 15.3, abs(lp.x)));
   float tx = (r.x > 0.0 ? side - lp.x : side + lp.x) / max(abs(r.x), 1e-3), ty = high / max(r.y, 1e-3), t = min(tx, ty);
   vec3 q = lp + r * t;
   float soft = 0.16 + t * 0.045, y = q.y - lp.y;
