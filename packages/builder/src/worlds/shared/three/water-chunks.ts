@@ -138,7 +138,8 @@ vec3 planarCanalWater(vec3 water,vec2 p,vec2 waves,float px,float shadowVis){
         float dx=sin(fi*1.9+wp.y*3.6-waterClock*.65)*(.0018+.0055*abs(rawSlope.x));
         vec4 ns=texture(canalMirror,clamp(baseUv+vec2(dx,dy),vec2(.002),vec2(.998)));
         float lum=max(ns.r,max(ns.g,ns.b));
-        float glow=smoothstep(.22,.78,lum)*ns.a;
+        // Lamps and lit rooms are warm. A pale wall in cool moonlight is as bright, but it is no light.
+        float glow=smoothstep(.22,.78,lum)*smoothstep(.1,.35,(ns.r-ns.b)/max(lum,.001))*ns.a;
         float wt=exp(-fi*fi*.11);
         acc+=ns.rgb*glow*wt;
         wSum+=wt;
