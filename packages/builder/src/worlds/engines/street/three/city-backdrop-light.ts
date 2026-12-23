@@ -6,6 +6,7 @@
 // canals lie below its streets among the lamp heads.
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
+import { projectOnSegment } from "../layout/city-map-plane.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { shedFrames, shedLamps } from "../layout/city-map-sheds.ts";
 import { boundsRound, lampFieldInSteps, LAMP_SPAN, type LampField, type LampSource, type LightMap } from "../../../shared/three/index.ts";
@@ -195,11 +196,13 @@ export function lampSource(map: CityMap): LampSource {
 /** The field of some street lamps, no light passing through the map's houses. */
 function lampField(map: CityMap, bounds: CityMap["bounds"], lamps: readonly Point2[]): Generator<void, LampField> {
   return lampFieldInSteps(bounds, lamps, ([x, z], reach) => map.buildingsNear(x, z, reach).flatMap((house) => {
-    // A lamp under a roof (an arcade, a gate) shines out of it.
-    if (house.hidden || !house.rings[0] || inFootprint([x, z], house.rings)) return [];
-    return house.rings.flatMap((ring) => ring.map((a, i): readonly [Point2, Point2] => [a, ring[(i + 1) % ring.length]!]))
-      .filter(([a, b]) => Math.max(a[0], b[0]) > x - reach && Math.min(a[0], b[0]) < x + reach
-        && Math.max(a[1], b[1]) > z - reach && Math.min(a[1], b[1]) < z + reach);
+    if (house.hidden || !house.rings[0]) return [];
+    const walls = house.rings.flatMap((ring) => ring.map((a, i): readonly [Point2, Point2] => [a, ring[(i + 1) % ring.length]!]));
+    // A lamp under a roof (an arcade, a gate) shines out of the side it stands at, not through the rooms behind it.
+    const away = ([a, b]: readonly [Point2, Point2]): number => projectOnSegment([x, z], a, b).distance;
+    const open = inFootprint([x, z], house.rings) ? walls.reduce((near, wall) => away(wall) < away(near) ? wall : near) : undefined;
+    return walls.filter((wall) => wall !== open).filter(([a, b]) => Math.max(a[0], b[0]) > x - reach && Math.min(a[0], b[0]) < x + reach
+      && Math.max(a[1], b[1]) > z - reach && Math.min(a[1], b[1]) < z + reach);
   }));
 }
 

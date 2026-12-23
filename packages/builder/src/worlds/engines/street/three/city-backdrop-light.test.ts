@@ -113,6 +113,13 @@ describe("the lamps of the street tiles", () => {
   const lightAt = ({ frame: [l, n, w, d], data, width, height }: LampField, x: number, z: number): number =>
     data[(Math.floor((z - n) / d * height) * width + Math.floor((x - l) / w * width)) * 4 + 2]!;
 
+  it("shine out of a gate on its own side only", () => {
+    const deep: CityMap = { ...map, buildings: [{ ...house, rings: [[[0, 0], [3, 0], [3, 3], [0, 3]]], centre: [1.5, 1.5], box: [0, 3, 0, 3] }], furniture: [{ kind: "lamp", at: [1.5, 0.3] }] };
+    const field = run(lampSource(deep).all());
+    expect(lightAt(field, 1.5, -1.5)).toBeGreaterThan(60);
+    expect(lightAt(field, 1.5, 5.6)).toBe(0);
+  });
+
   it("get a pool each once their tile has loaded, and only in the Detailed look", () => {
     const load = (): void => {
       provideStreetIndex("amsterdam", { version: 2, unit: 2.4, tileSize: 20, origin: [-20, -20], tiles: ["0_0", "1_1"], sources: [] });
