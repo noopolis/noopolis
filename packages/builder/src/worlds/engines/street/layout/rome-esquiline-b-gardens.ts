@@ -22,7 +22,7 @@ const CASTRA_PORCH_V = -18.3;
 
 type Box = readonly [u0: number, u1: number, v0: number, v1: number];
 /** A tiled range with rows of openings on every outer wall: `lit` when it is one hall with one light. */
-function range(s: CitySolids, f: LandmarkFrame, y0: number, box: Box, eaveM: number, p: RomePaints, o: { wall?: RomePaints["brick"]; rows?: readonly (readonly [sill: number, wide: number, high: number])[]; pitchM?: number; rise?: number; doorM?: number; lit?: boolean } = {}): void {
+export function range(s: CitySolids, f: LandmarkFrame, y0: number, box: Box, eaveM: number, p: RomePaints, o: { wall?: RomePaints["brick"]; rows?: readonly (readonly [sill: number, wide: number, high: number])[]; pitchM?: number; rise?: number; doorM?: number; lit?: boolean } = {}): void {
   const ring = rectAt(f, ...box), wall = o.wall ?? p.brick;
   prism(s, ring, y0, y0 + m(eaveM), wall, p.roof);
   if (o.rise) ridgeRoof(s, ring, y0 + m(eaveM), m(o.rise), p.roof, wall);

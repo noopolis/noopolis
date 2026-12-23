@@ -1,4 +1,4 @@
-// Every place of the Rome Esquiline Part B district can be entered on foot: its door meets the ground or drawn steps lead
+// Every place of the Rome Esquiline Part B and Quirinal districts can be entered on foot: its door meets the ground or drawn steps lead
 // up to it, a way of the map ends before it and no house stands between, and no crown of a garden tree fills a wall or a roof.
 import assert from "node:assert/strict";
 import { test } from "vitest";
@@ -14,12 +14,14 @@ import { wayHalfWidth } from "./city-map-way-width.ts";
 import { plantTrees } from "./city-tree-plan.ts";
 import type { Point2 } from "./street-path-types.ts";
 
-const FIRST = 7255, TREES_ESQUILINE_A = 846, STEP_M = 0.25, WAY_M = 10;
+/** First building and number of sites of each district. */
+const LAID = { eq: [7255, 19], qu: [8207, 51] } as const, TREES_ESQUILINE_A = 846, STEP_M = 0.25, WAY_M = 10;
 const map = cityMap("rome");
 const standing = map.buildings.filter((b) => !b.hidden && (b.rings[0]?.length ?? 0) > 2);
 /** Places whose name holds a door or a stair in the drawing, with the building they stand in. */
-const places = [...cityMapScene(romeSociety(), false, false).buildings.values()].filter((p) => p.id.startsWith("eq-")).flatMap((place) => {
-  const b = standing.find((x) => x.index >= FIRST && x.index < FIRST + 19 && inside([place.x, place.z], x.rings[0]!));
+const places = [...cityMapScene(romeSociety(), false, false).buildings.values()].filter((p) => /^(eq|qu)-/.test(p.id)).flatMap((place) => {
+  const [first, count] = place.id.startsWith("eq-") ? LAID.eq : LAID.qu;
+  const b = standing.find((x) => x.index >= first && x.index < first + count && inside([place.x, place.z], x.rings[0]!));
   return b ? [{ id: place.id, door: [place.entrance[0]!, place.entrance[2]!] as Point2, b }] : [];
 });
 
@@ -36,8 +38,8 @@ const apart = (a: Point2, b: Point2): number => Math.hypot(a[0] - b[0], a[1] - b
 /** The stretch of a building's outline a door stands in. */
 const wallAt = (b: MapBuilding, door: Point2): Edge => edgesOf(b.rings[0]!).reduce((best, e) => (apart(nearest(door, e.a, e.b), door) < apart(nearest(door, best.a, best.b), door) ? e : best));
 
-test("every door of Part B meets the ground or stands at the head of steps", () => {
-  assert.equal(places.length, 15);
+test("every door of Part B and the Quirinal meets the ground or stands at the head of steps", () => {
+  assert.equal(places.length, 15 + 31);
   const faults: string[] = [];
   for (const { id, door, b } of places) {
     const mesh = citySolids(), e = wallAt(b, door);
@@ -61,20 +63,23 @@ test("every door of Part B meets the ground or stands at the head of steps", () 
   assert.deepEqual(faults, []);
 });
 
-test("a way leads to every door of Part B and no house stands in it", () => {
+test("a way leads to every door of Part B and the Quirinal and no house stands in it", () => {
   const faults: string[] = [];
   for (const { id, door, b } of places) {
-    let best = Infinity, at: Point2 = door;
-    for (const way of map.ways) way.points.forEach((p, i) => {
-      const q = way.points[i + 1], hit = q && nearest(door, p, q), d = hit ? apart(hit, door) - wayHalfWidth(way) : Infinity;
-      if (hit && d < best) { best = d; at = hit; }
+    // A temple in a court is reached through a gate of the court, over its paved floor.
+    const court = standing.find((o) => o !== b && o.rings.length > 1 && inside(door, o.rings[0]!));
+    const gates = court ? edgesOf(court.rings[0]!).map((e): Point2 => [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2]) : [door];
+    let best = Infinity, at: Point2 = door, gate: Point2 = door;
+    for (const from of gates) for (const way of map.ways) way.points.forEach((p, i) => {
+      const q = way.points[i + 1], hit = q && nearest(from, p, q), d = hit ? apart(hit, from) - wayHalfWidth(way) : Infinity;
+      if (hit && d < best) { best = d; at = hit; gate = from; }
     });
     // The Odyssey house stands at the head of a long stair: its way ends at the foot of it.
     const reach = WAY_M + (id === "eq-domus-graziosa" ? 1 : 0);
     if (best * CITY_UNIT > reach) faults.push(`${id} stands ${(best * CITY_UNIT).toFixed(1)} m from a way`);
     for (let k = 1; k <= 20; k++) {
-      const p: Point2 = [door[0] + ((at[0] - door[0]) * k) / 20, door[1] + ((at[1] - door[1]) * k) / 20];
-      for (const o of standing) if (o !== b && inside(p, o.rings[0]!)) faults.push(`${o.name ?? o.index} stands before ${id}`);
+      const p: Point2 = [gate[0] + ((at[0] - gate[0]) * k) / 20, gate[1] + ((at[1] - gate[1]) * k) / 20];
+      for (const o of standing) if (o !== b && o !== court && inside(p, o.rings[0]!)) faults.push(`${o.name ?? o.index} stands before ${id}`);
     }
   }
   assert.deepEqual([...new Set(faults)], []);

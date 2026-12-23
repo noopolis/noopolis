@@ -96,7 +96,7 @@ export function hortiLamianiFixtures(frame: PlaceFrame): FloorFixtures[] {
   return s.faces();
 }
 
-function squad(s: Scene, u: number, v: number, turn: number): void {
+export function squad(s: Scene, u: number, v: number, turn: number): void {
   const c = Math.cos(turn), n = Math.sin(turn);
   for (const d of [-1.4, 1.4]) s.bunk(u + c * d, v + n * d, turn + Math.PI / 2);
   s.box(u, v, 0, 0.7, 0.5, 0.5, s.p.wood, turn);
