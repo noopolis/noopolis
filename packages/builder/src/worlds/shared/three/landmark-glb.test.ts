@@ -93,6 +93,12 @@ describe("Authored landmark GLB catalog", () => {
     assert.match(gloss, /return mix\(seen \* .*, dull, smoothstep\(0\.1, 0\.5, day\)\)/, "the mirror belongs to the night");
   });
 
+  it("draws the night mirror without a hard edge where the view turns from one end of the hall to the other", () => {
+    assert.match(STATION_FLOOR_GLSL, /float ahead = mix\(.*, smoothstep\(-0\.45, 0\.45, rL\.z\)\);/, "the ends of the hall blend");
+    const end = /vec3 hbfHallEndView\([\s\S]*?\n}/.exec(STATION_FLOOR_GLSL)![0];
+    assert.doesNotMatch(end, /[^h]step\(/, "walls, roof and glass front meet in soft corners");
+  });
+
   it("lets signs, pictures and lamps share one material whose corners tell how strongly each glows", () => {
     const mat = new MeshStandardMaterial();
     applyGlowShader(mat, { value: 0 });

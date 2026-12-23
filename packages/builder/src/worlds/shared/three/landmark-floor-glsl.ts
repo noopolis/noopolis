@@ -50,14 +50,15 @@ vec3 hbfCitySunPatch(vec3 lp, vec3 ln, vec3 sunDir, vec3 sunCol) {
   return sunCol * vec3(1.40, 1.55, 1.95) * ndl * hbfOpenToSun(lp, normalize(sunDir));
 }
 // What a polished floor sees of the skewed glass front ahead, the glass roof and the dark office walls.
-vec3 hbfHallEndView(vec3 lp, vec3 r, float end, float day) {
+// Its corners are soft, as in dull stone.
+vec3 hbfHallEndView(vec3 lp, vec3 r, float day) {
   vec3 sky = mix(vec3(0.030, 0.036, 0.050), vec3(0.52, 0.72, 0.84), day);
   vec3 dark = mix(vec3(0.050, 0.046, 0.038), vec3(0.055, 0.075, 0.085), day);
-  float tz = (end - lp.z + 0.42 * lp.x) / (r.z - 0.42 * r.x);
-  if (tz <= 0.0) tz = 1e4;
+  float along = r.z - 0.42 * r.x;
+  float tz = clamp(((along < 0.0 ? -85.1 : 71.1) - lp.z + 0.42 * lp.x) / (abs(along) < 1e-4 ? 1e-4 : along), 0.01, 1e4);
   float tx = (r.x > 0.0 ? 22.6 - lp.x : -19.6 - lp.x) / (abs(r.x) < 1e-4 ? 1e-4 : r.x);
   float ty = (22.5 - lp.y) / max(r.y, 1e-3);
-  float front = smoothstep(1.0, 1.04, min(tx, ty) / tz);
+  float front = smoothstep(0.8, 1.5, min(tx, ty) / tz);
   vec3 p = lp + r * tz;
   float net = smoothstep(0.02, 0.10, abs(fract((p.x + 11.3) / 2.07) - 0.5)) * smoothstep(0.02, 0.09, abs(fract((p.y - 4.78) / 1.52 + 0.5) - 0.5));
   float leaf = 0.30 + 0.45 * smoothstep(0.18, 0.32, abs(fract(p.x / 4.35) - 0.5));
@@ -65,7 +66,7 @@ vec3 hbfHallEndView(vec3 lp, vec3 r, float end, float day) {
   vec3 q = lp + r * min(tx, ty);
   float roof = smoothstep(0.08, 0.2, abs(fract(q.z / 6.27) - 0.5));
   float pane = smoothstep(0.06, 0.16, abs(fract(q.z / 1.5) - 0.5)) * smoothstep(0.06, 0.16, abs(fract(q.y / 1.5) - 0.5));
-  vec3 rest = mix(dark * (0.75 + 0.55 * pane), mix(min(dark * 0.5, sky), sky * 0.62, roof), step(ty, tx));
+  vec3 rest = mix(dark * (0.75 + 0.55 * pane), mix(min(dark * 0.5, sky), sky * 0.62, roof), smoothstep(0.75, 1.35, tx / ty));
   return mix(rest, glass, front);
 }
 // 1 in the rooms under the track deck and below the ground floor, where lamps give most of the light.
@@ -99,15 +100,15 @@ vec3 hbfRoomView(vec3 lp, vec3 r, float day) {
   vec3 room = mix(wall, ceiling, smoothstep(0.75, 1.3, tx / ty)) * mix(1.0, 1.25, day);
   float tz = (r.z < 0.0 ? 42.0 + lp.z : 40.0 - lp.z) / max(abs(r.z), 1e-3);
   if (below || tz <= 0.0) return room;
-  return mix(room, hbfHallEndView(lp, r, r.z < 0.0 ? -85.1 : 71.1, day), smoothstep(1.0, 1.3, t / tz));
+  return mix(room, hbfHallEndView(lp, r, day), smoothstep(1.0, 1.3, t / tz));
 }
 vec3 hbfFloorGloss(vec3 lp, vec3 eyeL, float skyGain) {
   vec3 vL = normalize(eyeL - lp);
   vec3 rL = normalize(vec3(-vL.x, abs(vL.y) + 0.001, -vL.z));
   float day = clamp(skyGain / 0.54, 0.0, 1.0);
   vec3 seen = hbfRoomView(lp, rL, day);
-  float ahead = rL.z < 0.0 ? smoothstep(-40.0, -47.0, lp.z) : smoothstep(38.0, 45.0, lp.z);
-  if (lp.y > -1.0 && ahead > 0.0) seen = mix(seen, hbfHallEndView(lp, rL, rL.z < 0.0 ? -85.1 : 71.1, day), ahead);
+  float ahead = mix(smoothstep(-40.0, -47.0, lp.z), smoothstep(38.0, 45.0, lp.z), smoothstep(-0.45, 0.45, rL.z));
+  if (lp.y > -1.0 && ahead > 0.0) seen = mix(seen, hbfHallEndView(lp, rL, day), ahead);
   float low = 1.0 - clamp(vL.y, 0.0, 1.0);
   // By day the stone is dull: an even shine far ahead, a little stronger near the glass fronts, with no picture in it
   float front = max(smoothstep(-10.0, -80.0, lp.z), smoothstep(20.0, 75.0, lp.z));
