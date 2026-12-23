@@ -233,9 +233,10 @@ export class SceneMaterials {
   model(traffic: boolean, pass: ModelPass, alpha = 1, indoor: IndoorMode = false, skin = false): RawShaderMaterial {
     if (pass === "blend") return this.blend(EqualDepth, traffic, alpha, indoor);
     const mode = indoor === "enclosed" ? "/enclosed" : indoor ? "/indoor" : "";
-    return this.cached(traffic + "/" + pass + mode + (skin ? "/skin" : ""), () => {
+    const still = !traffic && pass === "solid" && !indoor;
+    return this.cached(traffic + "/" + pass + mode + (skin ? "/skin" : "") + this.night(still), () => {
       const material = this.create(pass === "depth" ? { colorWrite: false } : {});
-      if (!traffic && pass === "solid" && !indoor) material.defines = { ...material.defines, STATIC_EXTERIOR: 1 };
+      if (still) material.defines = { ...material.defines, ...this.defines(true), STATIC_EXTERIOR: 1 };
       if (traffic && pass === "solid" && !skin) material.defines = { ...material.defines, UNSKINNED: 1 };
       this.set(material, { trafficPass: traffic, indoorPass: indoor === "enclosed" ? -1 : indoor ? 1 : 0 });
       return material;

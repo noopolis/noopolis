@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { facadeDetailedFragmentShader, facadeFragmentShader } from "./facade-shader.ts";
 import { groundDetailedFragmentShader, groundFragmentShader } from "./ground-shader.ts";
 import { boundsRound, FIELD_REACH, FIELD_TEXEL, lampFall, lampFieldInSteps, lampShare, layPart, type LampField } from "./lamp-field.ts";
+import { sceneFragmentShader } from "./shader-chunks.ts";
 import type { Point2 } from "../layout/index.ts";
 
 const run = (steps: Generator<void, LampField>): LampField => {
@@ -55,9 +56,9 @@ describe("lamp field", () => {
 
   it("reaches only the Detailed look's night programs", () => {
     // The define is set by night alone (scene-material.ts). Without it no program holds any of this.
-    const without = (shader: string): string => shader.replace(/#ifdef NIGHT_LAMPS[\s\S]*?#(else|endif)/g, "");
-    for (const shader of [facadeFragmentShader, groundFragmentShader, facadeDetailedFragmentShader, groundDetailedFragmentShader])
-      expect(/lampField|lampsNear|nightWall|groundLamp/.test(without(shader))).toBe(false);
+    const without = (shader: string): string => shader.replace(/#if(def NIGHT_LAMPS| defined\(NIGHT_LAMPS\))[\s\S]*?#(else|endif)/g, "");
+    for (const shader of [facadeFragmentShader, groundFragmentShader, sceneFragmentShader, facadeDetailedFragmentShader, groundDetailedFragmentShader])
+      expect(/lampField|lampsNear|night(Wall|Knee|Model)|NIGHT_GROUND|groundLamp/.test(without(shader))).toBe(false);
     for (const shader of [facadeDetailedFragmentShader, groundDetailedFragmentShader]) expect(shader.includes("uniform sampler2D lampField")).toBe(true);
   });
 });

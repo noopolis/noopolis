@@ -1,3 +1,4 @@
+import { Texture } from "three";
 import assert from "node:assert/strict";
 import { AlwaysStencilFunc, EqualStencilFunc, NotEqualStencilFunc, ReplaceStencilOp, type RawShaderMaterial } from "three";
 import { test } from "vitest";
@@ -88,5 +89,19 @@ test("storey cutaways reuse the base model and facade shader programs without ST
   assert.deepEqual(cutFacade!.defines, facade.defines);
   assert.equal(cutFacade!.uniforms["cutHeight"]?.value, 3.1);
   sections.dispose();
+  scene.dispose();
+});
+
+test("only the Detailed look's night, once its lamps are laid out, gives outdoor models the night tone", () => {
+  const scene = new SceneMaterials(), lamps = { texture: new Texture(), frame: [0, 0, 1, 1] as const };
+  const light = { texture: new Texture(), frame: [0, 0, 1, 1] as const, floor: 0, sources: [1, 1] as const };
+  const day = scene.model(false, "solid");
+  scene.lightWith({ ...light, lamps });
+  assert.equal(scene.model(false, "solid").defines["NIGHT_LAMPS"], 1);
+  assert.equal(scene.model(false, "solid", 1, "enclosed").defines["NIGHT_LAMPS"], undefined);
+  assert.equal(scene.model(true, "solid").defines["NIGHT_LAMPS"], undefined);
+  scene.lightWith(light);
+  assert.equal(scene.model(false, "solid"), day);
+  assert.equal(day.defines["NIGHT_LAMPS"], undefined);
   scene.dispose();
 });

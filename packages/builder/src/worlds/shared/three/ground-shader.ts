@@ -6,7 +6,7 @@
 
 import { ancientGroundChunk, ancientUniforms } from "./ancient-ground-chunks.ts";
 import { brickSize, groundDetailChunk } from "./ground-detail-chunks.ts";
-import { groundLampChunk, groundWarmChunk, lampFieldChunk } from "./lamp-field.ts";
+import { groundGlowChunk, groundLampChunk, groundWarmChunk, lampFieldChunk } from "./lamp-field.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
@@ -362,7 +362,7 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     }${withNormals ? `
     if(code!=1.) lit=mix(dry,lit,waterCoverage);` : ""}
   }
-  lit+=c*(lampLight(lamp)+responseLight(world))*nightGlow;
+  lit+=c*(lampLight(lamp)+responseLight(world))*nightGlow;${detailed ? groundGlowChunk : ""}
   if((code>22.5||(code>19.5&&code<20.5&&world.y>2.5))&&nightGlow>0.)lit+=c*vec3(.84,.68,.36)*(.80+.20*cos(u.x*2.154)*(.65+.35*cos(u.y*1.45)))*nightGlow;
   // Roll off strong glints and lamplight after lighting, retaining the colour of the stone.
   if(streetFinish&&(code==1.||(code>=6.&&code<=12.)||code==14.||code==17.)){

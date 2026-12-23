@@ -163,7 +163,7 @@ float nightLuma(vec3 c){return dot(c,vec3(.299,.587,.114));}
 // keeps the tone of its own paint in the city's dim glow.
 vec3 nightWall(vec3 c,vec3 paint){
   float tone=nightLuma(paint);
-  return mix(c,mix(vec3(nightLuma(c)),c,.35)+mix(vec3(tone),paint,.6)*vec3(1.,.9,.82)*.18+vec3(.008),nightGlow);
+  return mix(c,mix(vec3(nightLuma(c)),c,.35)+mix(vec3(tone),paint,.6)*vec3(1.,.9,.82)*.18+vec3(.015),nightGlow);
 }
 // Pale plaster shows far less over dark brick at night than by day: the eye, like a camera, has set itself to the lamps.
 vec3 nightKnee(vec3 c){return c/(1.+nightLuma(c)*4.2*nightGlow);}
@@ -171,7 +171,7 @@ vec3 nightKnee(vec3 c){return c/(1.+nightLuma(c)*4.2*nightGlow);}
 const vec3 NIGHT_GROUND=vec3(.05,.048,.046);
 const vec3 DOOR_PAINT=vec3(.16,.2,.15);
 // Even the darkest brick has pale joints and a worn face that answer a lamp close by.
-const float NIGHT_SHEEN=.1;
+const float NIGHT_SHEEN=.15;
 // White frames take the light their wall takes, at most this much brighter than it.
 vec3 nightTrim(vec3 trim,vec3 wall,vec3 spill){
   float tone=nightLuma(trim),lamps=nightLuma(spill);
@@ -203,9 +203,26 @@ export const groundLampChunk = `
   lamp.x=groundLamp(world.xz)*.62;
 #endif`;
 
-/** The part of a lamp's pool the ground shader's cool night tint leaves out, so the pool stays warm, and the glow
- * between the pools. */
+/** The part of a lamp's pool the ground shader's cool night tint leaves out, so the pool stays warm. */
 export const groundWarmChunk = `
 #ifdef NIGHT_LAMPS
-    if(code!=1.)lit+=(c*NIGHT_LAMP*lamp.x*.9+mix(vec3(nightLuma(c)),c,.5)*NIGHT_GROUND)*nightGlow;
+    if(code!=1.)lit+=c*NIGHT_LAMP*lamp.x*.9*nightGlow;
+#endif`;
+
+/** The glow on the paving between the pools. */
+export const groundGlowChunk = `
+#ifdef NIGHT_LAMPS
+  if(code!=1.)lit+=mix(vec3(nightLuma(c)),c,.5)*NIGHT_GROUND*nightGlow;
+#endif`;
+
+/** What is built as a model on a house or in the street (a bay, a balcony, a bollard) keeps the night tone of the walls
+ * round it: before the lamps' light, and after. */
+export const nightModelChunk = `
+#if defined(NIGHT_LAMPS)&&defined(STATIC_EXTERIOR)
+  bool nightModel=abs(lampFlag)<.5&&abs(indoorLit)<.5;
+  if(nightModel)c=nightWall(c,ink);
+#endif`;
+export const nightModelLitChunk = `
+#if defined(NIGHT_LAMPS)&&defined(STATIC_EXTERIOR)
+  if(nightModel)c=nightKnee(c);
 #endif`;
