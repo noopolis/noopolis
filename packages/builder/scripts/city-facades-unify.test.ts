@@ -15,7 +15,7 @@ describe("city-facades-unify", () => {
     }
     const outlineOf = (part: typeof targets[number]) =>
       part.partOf === undefined ? undefined : map.buildings[part.partOf];
-    const { drawn, party } = dressedShells(targets, [...around], outlineOf, map, false);
+    const { drawn, party } = dressedShells(targets, [...around], outlineOf, map);
 
     // Place synthetic canal panoramas straight in front of both houses (east of Prinsengracht, west of Herengracht)
     const panos = [
