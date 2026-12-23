@@ -1,8 +1,10 @@
 // One city material for the baked trees and their cards. The depth pass uses the same moving
 // branches, leaf cutouts and complementary coverage, with the cards turned toward the sun.
 import { DoubleSide, GLSL3, NoBlending, RawShaderMaterial, type BufferGeometry, type Material, type Texture, type WebGLRenderer } from "three";
+import type { RenderLook } from "../../core/index.ts";
 import { anchorLod } from "./lod-mask.ts";
 import { lightChunk } from "./light-chunks.ts";
+import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk, treePointShader } from "./shader-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
 import { trackTreeLoad } from "./tree-assets.ts";
@@ -22,6 +24,7 @@ in vec4 itemPaletteA;
 in vec4 itemPaletteB;
 in vec4 itemIdle;
 uniform mat4 projectionMatrix;
+${eyeDepthUniform}
 uniform vec2 viewAway;
 uniform float viewTilt;
 uniform vec3 sunDir;
@@ -76,12 +79,15 @@ void main(){
 #else
   skyVertex(world);
   gl_Position=projectionMatrix*vec4(world,1.);
+  ${eyeDepth}
 #endif
 }`;
 
 const fragment = `precision highp float;
 uniform highp sampler2DArray crowns;
 uniform bool baked;
+uniform float detailedBark;
+uniform bool darkCrowns;
 in vec3 world;
 in vec3 paint;
 in vec2 uv;
@@ -130,11 +136,28 @@ void main(){
 #else
   vec3 raw=cross(dFdx(world)*512.,dFdy(world)*512.);
   vec3 normal=raw/max(length(raw),1.e-9);
+  if(!card && !leaf && detailedBark>.5){
+    // Grey-brown ridged elm bark on 3D street tree trunks (vertical furrows + flaky grain + ridge normal relief).
+    float ang=atan(normal.z,normal.x);
+    float seed=fract(sin(dot(floor(world.xz*.5),vec2(12.9898,78.233)))*43758.5453)*6.283;
+    float y=world.y*2.4;
+    float furrow=sin(ang*15.+sin(y*2.1+seed)*1.1+seed)*.5+.5;
+    float micro=sin(ang*34.+y*5.5+sin(ang*11.-y*3.2))*.5+.5;
+    float ridge=mix(furrow,micro,.38);
+    vec3 elmBase=mix(ink,vec3(.36,.33,.29),.48);
+    ink=elmBase*(.72+.48*ridge)+vec3(.04,.04,.03)*smoothstep(.65,.95,micro);
+    vec3 tang=normalize(cross(vec3(0.,1.,0.),normal)+vec3(1.e-4));
+    float dRidge=cos(ang*15.+sin(y*2.1+seed)*1.1+seed);
+    normal=normalize(normal+tang*dRidge*.26);
+  }
   float ndl=dot(normal,sunDir);
   // Translucent sprays catch light on both sides. A card carries baked canopy shading.
   float light=card ? .56 : leaf ? .39+.49*abs(ndl) : max(0.,ndl);
   sunShadowSoft=leaf ? .38 : .08;
   vec3 c=sunShadeWithN(ink,light,sunShadowAt(light),normal);
+  // By night the leaves shade each other and their wood, so little of the sky gets into a crown, and the eye sees no
+  // green in it. Lamps still light the leaves next to them.
+  if(darkCrowns && nightGlow>0.) c=mix(c,leaf ? dot(c,vec3(.299,.587,.114))*vec3(.56,.65,.76) : c*.6,nightGlow);
   if(nightGlow>0.) c+=ink*(lampLight(lightAt(world))+responseLight(world))*nightGlow;
   fragColor=vec4(skyTint(c),1.);
 #endif
@@ -143,6 +166,8 @@ void main(){
 export class TreeLayer extends TreeDraws {
   private readonly atlas = { value: null as Texture | null };
   private readonly baked = { value: false };
+  private readonly detailedBark = { value: 0 };
+  private readonly darkCrowns = { value: false };
   private started = false;
   private disposed = false;
   readonly colour: RawShaderMaterial;
@@ -152,7 +177,7 @@ export class TreeLayer extends TreeDraws {
     super();
     const common = {
       vertexShader: vertex, fragmentShader: fragment, glslVersion: GLSL3, side: DoubleSide, blending: NoBlending,
-      uniforms: { ...scene.uniforms, crowns: this.atlas, baked: this.baked },
+      uniforms: { ...scene.uniforms, crowns: this.atlas, baked: this.baked, detailedBark: this.detailedBark, darkCrowns: this.darkCrowns },
     };
     this.colour = new RawShaderMaterial(common);
     this.depth = new RawShaderMaterial({ ...common, uniforms: { ...common.uniforms }, defines: { TREE_DEPTH: 1 }, colorWrite: false,
@@ -161,7 +186,12 @@ export class TreeLayer extends TreeDraws {
     anchorLod(this.depth, scene.uniforms["sunLightMatrix"]?.value);
   }
 
-  emit(renderer: WebGLRenderer, frame: TreeFrame | null | undefined, emit: (g: BufferGeometry, m: Material) => void, casters: ShadowCaster[]): void {
+  setDetailed(on: boolean): void {
+    this.detailedBark.value = on ? 1 : 0;
+  }
+
+  emit(renderer: WebGLRenderer, frame: TreeFrame | null | undefined, emit: (g: BufferGeometry, m: Material) => void, casters: ShadowCaster[], look: RenderLook = "current"): void {
+    this.darkCrowns.value = look === "detailed";
     if (frame) this.prepare(renderer);
     for (const geometry of this.draw(frame ?? null)) {
       if (!this.visibility || this.visibility.visible(geometry)) emit(geometry, this.colour);

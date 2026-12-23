@@ -19,6 +19,8 @@ import { drawHullDetail, HULL_REACH } from "./city-houseboat-hull.ts";
 import { roofTrimmer } from "./city-roof-trim.ts";
 import { drawYardStructuresInSteps } from "./city-yards-draw.ts";
 import { drawYardProps } from "./city-yards-props.ts";
+import { drawAmsterdamStreetItems } from "./city-street-props.ts";
+import { streetDataEnabled, streetTile } from "../layout/city-street-tiles.ts";
 
 type Draw = (sink: BackdropSink, column: number, row: number, spans: Map<number, TileSpan>) => void;
 
@@ -75,6 +77,23 @@ export function detailDressing(map: CityMap, index: BackdropIndex, floor: number
       if (props?.length) {
         drawYardProps(sink, map, props);
         yield;
+      }
+      if (streetDataEnabled(map.city)) {
+        const st = streetTile(map.city, column, row);
+        const pits = index.streetTreePits.get(yardKey) ?? [];
+        if (st || pits.length) {
+          drawAmsterdamStreetItems(
+            sink,
+            map,
+            st?.houseboats ?? [],
+            st?.boats ?? [],
+            st?.cars ?? [],
+            st?.bikes ?? [],
+            st?.furniture ?? [],
+            pits,
+          );
+          yield;
+        }
       }
       const detail = index.detail, list = buildingsAt(column, row), shell = (b: MapBuilding): Shell => shellOf(b, index.outlineOf(b), map.city);
       // The neighbours each real roof's walls are judged against.

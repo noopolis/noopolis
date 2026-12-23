@@ -9,6 +9,7 @@ import {
 } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
+import { GROUND_Y } from "./city-map-levels.ts";
 import { ROME_BRICK_LOOK, ROME_MARBLE_LOOK, ROME_STONES, ROME_TRAVERTINE_LOOK, ROME_TUFF_LOOK } from "./skin-rome-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
 
@@ -236,10 +237,12 @@ export function drawArchOfConstantine(s: CitySolids, map: CityMap, b: MapBuildin
   const M = ROME_MARBLE_LOOK, S = ROME_STONES;
   const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
   const hu = f.halfU, hv = f.halfV, mainH = y0 + m(14.8), atticTop = y0 + m(21.0);
-  retainingPlinth(s, map, outer, y0, M.stone);
   // Four marble piers leaving 3 open barrel-vaulted bays (central 6.5 m wide, side bays 3.4 m wide).
   for (const [u0, u1] of [[-hu, -hu * 0.72], [-hu * 0.44, -hu * 0.24], [hu * 0.24, hu * 0.44], [hu * 0.72, hu]] as const) {
-    prism(s, subRect(f, u0, u1, -hv, hv), y0, mainH, M.marble, M.marble);
+    const pier = subRect(f, u0, u1, -hv, hv);
+    // Each pier has its own footing: the street goes through at the height of the ground.
+    retainingPlinth(s, map, pier, y0, M.stone);
+    prism(s, pier, y0, mainH, M.marble, M.marble);
   }
   // Spandrel bridges above the central arch (11.5 m clear) and side arches (7.4 m clear).
   prism(s, subRect(f, -hu * 0.24, hu * 0.24, -hv, hv), y0 + m(11.4), mainH, M.marble, M.marble);
@@ -254,7 +257,8 @@ export function drawArchOfConstantine(s: CitySolids, map: CityMap, b: MapBuildin
     const colV = face * (hv + m(0.55));
     for (const u of [-hu * 0.86, -hu * 0.34, hu * 0.34, hu * 0.86] as const) {
       const [px, pz] = f.at(u, colV);
-      s.box(px, y0, pz, m(1.3), m(3.2), m(1.3), M.marble, f.yaw);
+      const foot = map.hasTerrain ? Math.min(y0, GROUND_Y + map.groundOffset(px, pz) - m(0.8)) : y0;
+      s.box(px, foot, pz, m(1.3), y0 + m(3.2) - foot, m(1.3), M.marble, f.yaw);
       s.box(px, y0 + m(3.2), pz, m(0.85), m(8.6), m(0.85), S.gialloAntico, f.yaw);
       s.box(px, y0 + m(11.8), pz, m(1.15), m(1.0), m(1.15), M.marble, f.yaw);
       // Pavonazzetto Dacian prisoner standing on the attic pedestal above each column.

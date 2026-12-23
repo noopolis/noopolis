@@ -2,7 +2,7 @@
 // earcut, the ten-float facade vertices of its walls and the seven-float ground vertices (ground-shader.ts) in
 // layers. Colours are 0 to 1, multiplied by a light factor the way city solids shade their faces.
 import { ShapeUtils, Vector2 } from "three";
-import { finishInk, roofInk, type RoofLay, type TileProp } from "../../../shared/three/index.ts";
+import { finishInk, roofInk, type RoofLay, type StreetCarPlacement, type TileProp } from "../../../shared/three/index.ts";
 import type { AncientFinish, Point2 } from "../../../shared/layout/index.ts";
 
 export type Rgb = readonly [number, number, number];
@@ -141,6 +141,25 @@ export class GroundSink {
     for (const [a, b, c] of triangulate(rings)) this.triangle(layer, [a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], color, surface);
   }
 
+  // Hands a layer's triangles over one by one and puts the convex pieces `cut` returns in their place (null keeps one).
+  carve(layer: number, cut: (a: Point3, b: Point3, c: Point3) => readonly (readonly Point3[])[] | null): void {
+    const from = this.layers[layer];
+    if (!from) return;
+    const { data } = from, size = this.stride * 3;
+    this.layers[layer] = undefined;
+    for (let i = 0; i < from.floats; i += size) {
+      const point = (k: number): Point3 => [data[i + k * this.stride]!, data[i + k * this.stride + 1]!, data[i + k * this.stride + 2]!];
+      const pieces = cut(point(0), point(1), point(2));
+      if (!pieces) {
+        const buffer = this.layers[layer] ??= new Floats(this.capacity), at = buffer.reserve(size);
+        buffer.data.set(data.subarray(i, i + size), at);
+        continue;
+      }
+      const color: Rgb = [data[i + 3]!, data[i + 4]!, data[i + 5]!], surface = data[i + 6]!;
+      for (const piece of pieces) for (let k = 1; k + 1 < piece.length; k++) this.triangle(layer, piece[0]!, piece[k]!, piece[k + 1]!, color, surface);
+    }
+  }
+
   // The layers one after another, and the vertex each starts at, then the end.
   result(): { ground: Float32Array; layers: number[] } {
     const ground = new Float32Array(this.layers.reduce((sum, layer) => sum + (layer?.floats ?? 0), 0)), layers = [0];
@@ -159,6 +178,7 @@ export class GroundSink {
 export class BackdropSink extends Floats {
   readonly landmarks: { start: number; model: Float32Array }[] = [];
   readonly props: TileProp[] = [];
+  readonly cars: StreetCarPlacement[] = [];
   readonly city: string;
 
   constructor(capacity?: number, city = "") {

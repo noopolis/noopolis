@@ -19,15 +19,25 @@ import type { GroundSink } from "./city-backdrop-sink.ts";
 import { terrainLayerLift } from "./city-backdrop-terrain.ts";
 import { inside, lineOf, type DetailIndex } from "./city-detail-index.ts";
 import { KERB_WIDTH, SIDEWALK_WIDTH, SIDEWALK_Y, wayProfile } from "./city-detail-streets.ts";
-import { AMSTERDAM_GROUND, Layer, type GroundPalette, type Look } from "./city-ground-layers.ts";
+import { AMSTERDAM_GROUND, CONCRETE_PAVERS, Layer, type GroundPalette, type Look } from "./city-ground-layers.ts";
+import { deckOffset } from "./city-terrain-streets.ts";
 import { drawSmoothJunctions, type JunctionArm } from "./city-ground-junctions.ts";
 import { insideRing, type JunctionCores } from "./city-junction-cores.ts";
 import { drawnPoints, isCarriageway } from "../layout/city-way-drawn.ts";
+import { streetIndex } from "../layout/city-street-tiles.ts";
 import { taperedLine, variableRibbonEdges, wayAdjustmentsInSteps, wayAdjustmentsOf, type WayAdjustment } from "./city-ground-tapers.ts";
 
 const carriageLook = (palette: GroundPalette): Partial<Record<MapWay["kind"], Look>> => ({
   main: palette.asphalt, busway: palette.busway, street: palette.clinker, service: palette.service, pedestrian: palette.pedestrian,
 });
+function resolvedWayLook(wayIndex: number, kind: MapWay["kind"], palette: GroundPalette, waySurfaces?: string): Look {
+  const code = wayIndex >= 0 ? waySurfaces?.[wayIndex] : undefined;
+  if (code === "a") return palette.asphalt;
+  if (code === "b") return palette.clinker;
+  if (code === "t") return palette.sidewalk;
+  if (code === "c") return CONCRETE_PAVERS;
+  return carriageLook(palette)[kind]!;
+}
 const pathLook = (palette: GroundPalette): Partial<Record<MapWay["kind"], Look>> => ({
   footway: palette.footway, steps: palette.steps, cycleway: palette.cycle,
 });
@@ -37,6 +47,10 @@ const OPEN = new Set<CoverKind>(["square"]);
 
 /** Land cover under a point, for a footpath to know what it crosses. */
 export type CoverAt = (x: number, z: number) => MapCover | undefined;
+
+/** Whether a way paves its own ground between two points: a pedestrian street leaves the squares it crosses as they are. */
+export const pavesAt = (way: MapWay, coverAt: CoverAt) => (a: Point2, b: Point2): boolean =>
+  way.kind !== "pedestrian" || !OPEN.has(coverAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)?.kind ?? "parking");
 
 /** A way meeting a junction: its heading away from the junction, how wide it is, and its sidewalks on the side
  *  turning counter-clockwise (by increasing angle) and clockwise. */
@@ -51,14 +65,14 @@ export function junctionsOf(ways: readonly MapWay[], palette: GroundPalette = AM
 }
 
 // The same, pausing every few hundred ways.
-export function* junctionsInSteps(ways: readonly MapWay[], palette: GroundPalette = AMSTERDAM_GROUND, cityId?: string, coverAt?: CoverAt): WorkSteps<Junction[]> {
+export function* junctionsInSteps(ways: readonly MapWay[], palette: GroundPalette = AMSTERDAM_GROUND, cityId?: string, coverAt?: CoverAt, waySurfaces?: string): WorkSteps<Junction[]> {
   const { mergeTaperRatio } = cityRoadNorms(cityId);
   const adjustments = yield* wayAdjustmentsInSteps(ways, mergeTaperRatio);
-  const nodes = new Map<number, { at: Point2; ways: Set<MapWay>; arms: Arm[] }>(), looks = carriageLook(palette);
+  const nodes = new Map<number, { at: Point2; ways: Set<MapWay>; arms: Arm[] }>();
   for (const [index, way] of ways.entries()) {
     if (index % 400 === 399) yield;
     if (!isCarriageway(way)) continue;
-    const profile = wayProfile(way, cityId), points = way.points, layer = carriageLayer(way), look = looks[way.kind]!;
+    const profile = wayProfile(way, cityId), points = way.points, layer = carriageLayer(way), look = resolvedWayLook(index, way.kind, palette, waySurfaces);
     const adj = adjustments.get(way);
     points.forEach((at, i) => {
       const key = (Math.round(at[0] * 10) + 131072) * 262144 + (Math.round(at[1] * 10) + 131072);
@@ -90,7 +104,7 @@ function emitRibbon(sink: GroundSink, layer: number, pts: readonly Point2[], lef
   const start = pts[0]!, end = pts.at(-1)!, nSeg = Math.max(1, pts.length - 1);
   const yAt = (p: Point2, i: number): number => {
     if (!terrain || !map) return y;
-    const h = isBridge ? bridgeOffset(start, end, i / nSeg, map.groundOffset, 0.55) : map.groundOffset(p[0], p[1]);
+    const h = isBridge ? deckOffset(map, p, bridgeOffset(start, end, i / nSeg, map.groundOffset, 0.55)) : map.groundOffset(p[0], p[1]);
     return y + lift + h;
   };
   for (let i = 0; i + 1 < left.length; i++) {
@@ -227,7 +241,8 @@ const cleaned = (points: readonly Point2[]): Point2[] =>
  *  crosses as they are. */
 function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt: CoverAt, palette: GroundPalette,
   map?: CityMap, adj?: WayAdjustment): void {
-  const profile = wayProfile(way, detail.map.city), look = carriageLook(palette)[way.kind]!, { half, y } = profile;
+  const wayIndex = detail.map.ways.indexOf(way);
+  const profile = wayProfile(way, detail.map.city), look = resolvedWayLook(wayIndex, way.kind, palette, streetIndex(detail.map.city)?.waySurfaces), { half, y } = profile;
   const drawn = drawnPoints(detail.map.ways, way), line = way.kind === "pedestrian" ? lineOf(drawn).points : [...drawn];
   if (line.length < 2) return;
   const bridge = !!(way.flags & WAY_BRIDGE);
@@ -235,7 +250,7 @@ function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt
     ribbon(sink, carriageLayer(way), line, Math.max(half, 1.94), 0, y, look, undefined, map, bridge);
     return;
   }
-  const open = (a: Point2, b: Point2): boolean => way.kind !== "pedestrian" || !OPEN.has(coverAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)?.kind ?? "parking");
+  const open = pavesAt(way, coverAt);
   const baseLine = map?.hasTerrain ? subdivideLine(line, 6) : line;
   const tapered = taperedLine(baseLine, half, adj);
   if (bridge) {
@@ -275,7 +290,14 @@ function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt
     }
   }
   [1, -1].forEach((side, n) => {
-    if (!profile.kerbs[n]) return;
+    if (!profile.kerbs[n]) {
+      // A lane through a gate has a flush kerb where its paving ends at the pier.
+      if (way.kind === "service" && palette.gateKerbs) {
+        const points = tapered?.points ?? baseLine, halfs = tapered?.halfs ?? points.map(() => half);
+        variableRibbon(sink, Layer.kerb, points, halfs, () => KERB_WIDTH * 0.925, (h) => side * (h + KERB_WIDTH * 0.925), y, palette.kerb, open, map, bridge);
+      }
+      return;
+    }
     // Sidewalks the map does not give are left out where they would stand over a canal's quay.
     const keep = (a: Point2, b: Point2): boolean => {
       if (!open(a, b)) return false;

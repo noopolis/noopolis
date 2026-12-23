@@ -2,9 +2,10 @@
 // zero duplicate near-field trees, and bounded vertex budget in the single static horizon VBO.
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { pinLook } from "../../../core/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { POMPEII_SARNO_PORT } from "../layout/pompeii-hinterland.ts";
-import { buildHorizonDraw } from "./city-backdrop-horizon.ts";
+import { buildHorizonDraw, horizonInLook } from "./city-backdrop-horizon.ts";
 
 test("Pompeii hinterland builds ships, cargo, tombs, vineyards, and roads within a bounded single VBO", () => {
   const map = cityMap("pompeii");
@@ -31,4 +32,19 @@ test("Pompeii hinterland builds ships, cargo, tombs, vineyards, and roads within
   assert.ok(portVerts > 1500, `rich Sarno port geometry (${portVerts} verts)`);
   assert.ok(shipVerts > 400, `moored Roman ships in Sarno channel (${shipVerts} verts)`);
   assert.ok(cargoVerts > 150, `amphorae/cargo clusters on quay and decks (${cargoVerts} verts)`);
+});
+
+test("vines on stakes grow in the detailed look only, and a change of look brings the other fields", () => {
+  const map = cityMap("pompeii"), size = (draw: ReturnType<typeof buildHorizonDraw>): number => draw!.structures!.length;
+  try {
+    pinLook("detailed");
+    const close = horizonInLook(buildHorizonDraw(map));
+    pinLook("current");
+    const plain = horizonInLook(close);
+    assert.notEqual(size(plain), size(close));
+    pinLook("pixel");
+    assert.equal(horizonInLook(plain), plain, "one set of fields for both other looks");
+    pinLook("detailed");
+    assert.equal(size(horizonInLook(plain)), size(close));
+  } finally { pinLook(null); }
 });

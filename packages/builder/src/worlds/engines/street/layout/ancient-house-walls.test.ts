@@ -10,6 +10,7 @@ import { computeHouseDaylight } from "./ancient-house-lighting.ts";
 import { CUTAWAY_WALL_CAP } from "./pompeii-house-cutaway.ts";
 import { housePoint, pompeiiHouseMesh } from "./pompeii-house-kit.ts";
 import { housePlotId, pompeiiHouse } from "./pompeii-house-plan.ts";
+import type { Point3 } from "./street-path-types.ts";
 import { resolvePompeiiPaintings } from "./pompeii-paintings-placements.ts";
 
 const map = cityMap("pompeii");
@@ -48,6 +49,34 @@ test("named and ordinary Pompeii houses carry wall thickness, cutaway caps, door
     const maxY = Math.max(...cut.faces.flatMap((f) => f.points.map((p) => p[1] ?? 0)));
     assert.ok(maxY <= CUTAWAY_WALL_CAP + 0.05, `${plotId} cutaway maxY ${maxY.toFixed(2)} <= ${CUTAWAY_WALL_CAP}`);
   }
+});
+
+test("draws a house front once: no room's paint lies in its plane, or in the plane of the room next door", () => {
+  const houses = map.buildings.filter((b) => !b.hidden && pompeiiHouse(b)).filter((_, i) => i % 12 === 0);
+  assert.ok(houses.length > 60);
+  let front = 0, partition = 0;
+  for (const b of houses) {
+    const plan = pompeiiHouse(b)!;
+    const walls = (detail: boolean) => [...pompeiiHouseMesh(plan, detail, undefined, { building: b }).owners]
+      .filter(([id]) => /\/wall\/\d+$/.test(id)).flatMap(([id, o]) => o.faces.map((f) => {
+        const [[ax, , az], [bx, , bz]] = f.points as [Point3, Point3];
+        const len = Math.hypot(bx - ax, bz - az), ys = f.points.map((p) => p[1]!);
+        return { id, ax, az, bx, bz, len, c: (bx - ax) / len, s: (bz - az) / len, y0: Math.min(...ys), y1: Math.max(...ys) };
+      }));
+    type Wall = ReturnType<typeof walls>[number];
+    // The area (square metres) two faces share when they lie within 5 mm of one plane.
+    const shared = (f: Wall, g: Wall): number => {
+      const off = (x: number, z: number) => Math.abs((x - f.ax) * f.s - (z - f.az) * f.c), on = (x: number, z: number) => (x - f.ax) * f.c + (z - f.az) * f.s;
+      if (off(g.ax, g.az) > 0.005 || off(g.bx, g.bz) > 0.005) return 0;
+      const a = on(g.ax, g.az), e = on(g.bx, g.bz);
+      return Math.max(0, Math.min(f.len, Math.max(a, e)) - Math.max(0, Math.min(a, e))) * Math.max(0, Math.min(f.y1, g.y1) - Math.max(f.y0, g.y0));
+    };
+    const near = walls(true);
+    for (const f of walls(false)) for (const g of near) front += shared(f, g);
+    for (const f of near) for (const g of near) if (f.id < g.id) partition += shared(f, g);
+  }
+  assert.ok(front < 1, `${front.toFixed(1)} m2 of room paint lies in the plane of a front`);
+  assert.ok(partition < 40, `${partition.toFixed(1)} m2 of room paint lies in the plane of another room's`);
 });
 
 test("open courts stay bright by day while enclosed rooms away from daylight dim measurably", () => {

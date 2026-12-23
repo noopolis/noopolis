@@ -1,3 +1,4 @@
+import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { sceneInkShader, skyVertexChunk, trafficAttributes } from "./shader-chunks.ts";
 import { sunVertexChunk } from "./sun-chunks.ts";
 
@@ -11,6 +12,7 @@ in vec4 surface;
 out vec4 finish;
 #endif
 uniform mat4 projectionMatrix;
+${eyeDepthUniform}
 uniform mat4 modelMatrix;
 out float coverage;
 out vec3 lightPoint;
@@ -34,8 +36,8 @@ void main(){
   // itemRoom: 1 a lamp-lit window figure, 2 smooth close-up normals, 4 a body indoors (traffic-models.ts), 8 a tree, 16 street masonry.
   bool smoothed=trafficPass && mod(floor(itemRoom*.5),2.)>.5;
   indoorLit=trafficPass ? mod(floor(itemRoom*.25),2.) : indoorPass;
-  // Rigid street stone uses the same mineral texture as the city. Spare the water and bronze.
-  isTraffic=trafficPass && (itemRoom<15.5 || color.b>color.r) ? 1. : 0.;
+  // Rigid street stone uses the same mineral texture as the city. Spare vehicles, boats (2), water and bronze.
+  isTraffic=trafficPass && (itemRoom<15.5 || itemRoom>23.5 || color.b>color.r) ? (itemRoom>31.5 ? 2. : 1.) : 0.;
   // -1 is a rigid model indoors, seen from a step away: city coordinates are too coarse there for a face's own slope,
   // so its place from its own origin rides along instead of a normal.
 #ifdef AUTHORED_SURFACE
@@ -50,5 +52,6 @@ void main(){
   finish=surface;
 #endif
   gl_Position=projectionMatrix*world4;
+  ${eyeDepth}
   sceneInk(color);
 }`;

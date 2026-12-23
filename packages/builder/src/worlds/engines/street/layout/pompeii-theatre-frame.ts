@@ -108,6 +108,20 @@ function buildRows(): CaveaRow[] {
 
 export const CAVEA_ROWS: readonly CaveaRow[] = buildRows();
 
+/** Height of a decurion's chair in the orchestra, units. */
+export const CHAIR_H = 0.19;
+
+/** The chairs of the decurions in three arcs inside the horseshoe (Mau p.143): one list serves the drawing and the audience. */
+export function orchestraChairs(fr: TheatreFrame): { arc: number; su: number; sv: number }[] {
+  return [0, 1, 2].flatMap((arc) => {
+    const rm = 0.2 + arc * 0.045, count = Math.floor((Math.PI * 0.8 * fr.rMax * rm * 2.4) / 1.6);
+    return Array.from({ length: count }, (_, k) => {
+      const [su, sv] = fr.polar(rm, (0.1 + 0.8 * ((k + 0.5) / count)) * Math.PI);
+      return { arc, su, sv };
+    });
+  });
+}
+
 /** Six stairs divide the media cavea into five wedges (cunei) with a small block at each end (Mau pp.143-144). Radians. */
 export const STAIR_ANGLES: readonly number[] = [28, 52.8, 77.6, 102.4, 127.2, 152].map((d) => (d * Math.PI) / 180);
 /** Half width of a cavea stair in units (1.3 m wide). */

@@ -12,6 +12,7 @@ import type { SceneFrame } from "./scene-frame.ts";
 import { streetTexture } from "./street-texture.ts";
 import { qualityProfile } from "./quality.ts";
 import { HouseColorSurface } from "./house-colors.ts";
+import type { TileProps } from "./tile-props.ts";
 import { TreeDraws, type InstanceFrame } from "./tree-draws.ts";
 import { TREE_CARD, type TreeFrame } from "./tree-field.ts";
 import { waterNormalMap } from "./water-normal-map.ts";
@@ -20,8 +21,9 @@ import { WaterSeen } from "./water-seen.ts";
 const MIRROR_LIMIT = 960;
 const PHONE_MIRROR_LIMIT = 320;
 const REFLECT_RANGE = 62.5; // 150 m in city units (2.4 m / unit)
-const REFLECT_FAR = 110; // 264 m, for a skyline the eye sees over wide water
+const REFLECT_FAR = 190; // 456 m, for a skyline the eye sees over wide water
 const EYE_REST = .001; // An eye that moved further than 2.4 mm needs a new mirror: an old one follows turns, not steps.
+const EYE_TURN = Math.cos(Math.PI / 180); // A turn of more than 1 degree shows a strip the old mirror never drew.
 const REVEAL_MS = 50;
 const SLOW_FRAME_MS = 25;
 const flip = new Matrix4().makeScale(1, -1, 1);
@@ -154,6 +156,11 @@ export class CanalSurface {
     return this.distance({ x: positions.getX(0), z: positions.getZ(0), dx: 0, dz: 0 }) <= REFLECT_RANGE;
   }
 
+  /** The moored boats and houseboats around the eye, for the mirror. */
+  moored(props: TileProps): readonly InstancedBufferGeometry[] {
+    return this.reflectsBanks ? props.floating(this.focusX, this.focusZ, REFLECT_RANGE) : [];
+  }
+
   // The reflected camera can see walls hidden from the eye. Request their
   // original ranges before the main pass removes occluded geometry.
   begin(frame: SceneFrame, look: RenderLook, options?: BeginMirrorOptions): boolean {
@@ -202,7 +209,7 @@ export class CanalSurface {
       // An old mirror stays right while the eye turns (mirrorProject), but not once it changed its place. Parallel
       // rays reflect alike from everywhere, so a flat view keeps its mirror while it pans.
       const stale = !(Math.hypot(fx - this.renderFx, fy - this.renderFy, fz - this.renderFz) <= (perspective ? EYE_REST : 10))
-        || frontX * this.renderFrontX + frontY * this.renderFrontY + frontZ * this.renderFrontZ < 0.85;
+        || frontX * this.renderFrontX + frontY * this.renderFrontY + frontZ * this.renderFrontZ < (perspective ? EYE_TURN : 0.85);
       const isPhone = tier === "low";
       const width = Math.min(isPhone ? PHONE_MIRROR_LIMIT : MIRROR_LIMIT, Math.max(1, Math.round(w * (isPhone ? 0.25 : 0.5))));
       const height = Math.max(1, Math.round(h * (width / Math.max(1, w))));

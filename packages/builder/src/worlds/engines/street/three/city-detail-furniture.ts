@@ -29,6 +29,8 @@ import { boulevardLamp } from "./city-porteno-pavement.ts";
 import { classicalStreetProp } from "./ancient-props.ts";
 import { underBirHakeimHall } from "./station-place-paris.ts";
 import { railSpan, streetProp } from "./street-kit.ts";
+import { emitAmsterdamStreetProp, postHitsAmsterdamCar, streetItemCleared } from "./city-street-props.ts";
+import { streetDataEnabled } from "../layout/city-street-tiles.ts";
 import { caminitoLamp } from "./city-caminito.ts";
 import type { DetailIndex, Line, NearestSegment, TileItems } from "./city-detail-index.ts";
 
@@ -49,6 +51,7 @@ function nearestWay(index: DetailIndex, at: Point2, reach: number, drivable: boo
 }
 
 function lantern(sink: BackdropSink, [x, z]: Point2, city: string, d: DetailPalette, y = WALK_Y): void {
+  if (city === "amsterdam" && emitAmsterdamStreetProp(sink, "street-lamp", x, y, z, 0)) return;
   if (streetProp(sink, "lamp", x, y, z, 0, LANTERN_SCALE)) return;
   if (classicalStreetProp(sink, "lamp", x, y, z, 0, city, d)) return;
   const solids = citySolids(), base: [number, number, number] = [x, y, z];
@@ -64,6 +67,7 @@ function lantern(sink: BackdropSink, [x, z]: Point2, city: string, d: DetailPale
 }
 
 function bollard(sink: BackdropSink, x: number, z: number, city: string, d: DetailPalette, y = WALK_Y): void {
+  if (city === "amsterdam" && emitAmsterdamStreetProp(sink, "street-bollard", x, y, z, 0)) return;
   if (streetProp(sink, "bollard", x, y, z, 0, .365 / .84)) return;
   if (classicalStreetProp(sink, "bollard", x, y, z, 0, city, d)) return;
   if (d.style === "tokyo") {
@@ -79,6 +83,7 @@ function bollard(sink: BackdropSink, x: number, z: number, city: string, d: Deta
 }
 
 function bench(sink: BackdropSink, [x, z]: Point2, yaw: number, city: string, d: DetailPalette, y = WALK_Y): void {
+  if (city === "amsterdam" && emitAmsterdamStreetProp(sink, "street-bench", x, y, z, yaw)) return;
   if (streetProp(sink, "bench", x, y, z, yaw + Math.PI)) return;
   if (classicalStreetProp(sink, "bench", x, y, z, yaw, city, d)) return;
   const c = Math.cos(yaw), s = Math.sin(yaw);
@@ -89,6 +94,7 @@ function bench(sink: BackdropSink, [x, z]: Point2, yaw: number, city: string, d:
 }
 
 function bin(sink: BackdropSink, [x, z]: Point2, yaw: number, city: string, d: DetailPalette, seed: number, y = WALK_Y): void {
+  if (city === "amsterdam" && emitAmsterdamStreetProp(sink, "street-bin", x, y, z, yaw)) return;
   if (streetProp(sink, "bin", x, y, z, yaw)) return;
   if (classicalStreetProp(sink, "bin", x, y, z, yaw, city, d)) return;
   if (d.style === "tokyo") {
@@ -108,19 +114,20 @@ function bin(sink: BackdropSink, [x, z]: Point2, yaw: number, city: string, d: D
 }
 
 // A row of inverted-U hoops across the street, with a few bicycles parked against them.
-function bikeRack(sink: BackdropSink, [x, z]: Point2, yaw: number, seed: number, d: DetailPalette, y = WALK_Y): void {
+function bikeRack(sink: BackdropSink, [x, z]: Point2, yaw: number, seed: number, d: DetailPalette, y = WALK_Y, city = "", hasRealBikes = false): void {
   const c = Math.cos(yaw), s = Math.sin(yaw), hoops = 3 + (seed % 3), solids = citySolids();
   const hoop = d.style === "tokyo" ? d.hoop : HOOP;
   for (let k = 0; k < hoops; k++) {
     const u = (k - (hoops - 1) / 2) * 0.36, hx = x + c * u, hz = z + s * u;
     const foot = (v: number): [number, number] => [hx - s * v, hz + c * v];
     const [ax, az] = foot(-0.16), [bx, bz] = foot(0.16), top = y + 0.32;
-    if (!streetProp(sink, "bike-rack", hx, y, hz, yaw)) {
+    if (!(city === "amsterdam" && emitAmsterdamStreetProp(sink, "street-bike-rack", hx, y, hz, yaw))
+      && !streetProp(sink, "bike-rack", hx, y, hz, yaw)) {
       beam(sink, [ax, y, az], [ax, top, az], 0.025, hoop);
       beam(sink, [bx, y, bz], [bx, top, bz], 0.025, hoop);
       beam(sink, [ax, top, az], [bx, top, bz], 0.025, hoop);
     }
-    if ((seed >>> (k + 3)) % 3 !== 0) parkedFiets(solids, hx + c * 0.1, y, hz + s * 0.1, yaw + Math.PI / 2);
+    if (!hasRealBikes && (seed >>> (k + 3)) % 3 !== 0) parkedFiets(solids, hx + c * 0.1, y, hz + s * 0.1, yaw + Math.PI / 2);
   }
   appendFaces(sink, solids.faces);
 }
@@ -131,9 +138,11 @@ function furniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, i
   switch (item.kind) {
     case "lamp":
       if (cityStreetscape(city)?.paintedStreet && caminitoLamp(sink, index, item.at)) return;
+      if (postHitsAmsterdamCar(sink, index.map, item.at[0], item.at[1])) return;
       lantern(sink, item.at, city, d, WALK_Y + dy);
       return;
     case "bollard":
+      if (postHitsAmsterdamCar(sink, index.map, item.at[0], item.at[1])) return;
       bollard(sink, item.at[0], item.at[1], city, d, WALK_Y + dy);
       return;
     case "crossing":
@@ -143,6 +152,7 @@ function furniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, i
       drawSignals(sink, ground, index, item.at, seed, d);
       return;
     default: {
+      if (streetItemCleared(index.map, item.at)) return;
       const road = nearestWay(index, item.at, 6, false), yaw = road?.yaw ?? (seed % 628) / 100;
       if (item.kind === "bench") {
         let at: Point2 = item.at;
@@ -158,7 +168,7 @@ function furniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, i
         }
         bench(sink, at, yaw, city, d, WALK_Y + dy);
       } else if (item.kind === "bin") bin(sink, item.at, yaw, city, d, seed, WALK_Y + dy);
-      else bikeRack(sink, item.at, yaw, seed, d, WALK_Y + dy);
+      else bikeRack(sink, item.at, yaw, seed, d, WALK_Y + dy, city, streetDataEnabled(city));
     }
   }
 }
@@ -223,9 +233,12 @@ function quay(sink: BackdropSink, index: DetailIndex, n: number, segments: reado
     edgeFace(sink, edge, i, sunken ? GROUND_Y + 0.006 : WATER_Y, topY, quayWall);
     if (berlin && stationQuay(sink, line, i, topY)) continue;
     if (!d.quayBollards) continue;
+    const inset = streetDataEnabled(city) ? 0.24 : 0.4;
     for (const [t] of spots(line.at, i, 1.7)) {
-      const [at, along] = wayFrame(line, i, t), x = at[0] + along[1] * water * 0.4, z = at[1] - along[0] * water * 0.4;
-      if (nearestWay(index, [x, z], 2.6, true)) bollard(sink, x, z, city, d, topY - 0.004);
+      const [at, along] = wayFrame(line, i, t), x = at[0] + along[1] * water * inset, z = at[1] - along[0] * water * inset;
+      if (!nearestWay(index, [x, z], 2.6, true)) continue;
+      if (postHitsAmsterdamCar(sink, index.map, x, z)) continue;
+      bollard(sink, x, z, city, d, topY - 0.004);
     }
   }
 }

@@ -5,7 +5,8 @@
 import { drawAncientSites } from "./ancient-street-detail.ts";
 import { GROUND_Y, WATER_Y } from "../layout/city-map-levels.ts";
 import { hasStreetscapeDetail } from "../layout/city-streetscape.ts";
-import type { TileBox, TileData, TileLevel, TileSpan } from "../../../shared/three/index.ts";
+import { hasAmsterdamStreetAssets, preloadAmsterdamStreetAssets, type TileBox, type TileData, type TileLevel, type TileSpan } from "../../../shared/three/index.ts";
+import { requestStreetTile, streetDataEnabled } from "../layout/city-street-tiles.ts";
 import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { BackdropSink, FacadeSink, GroundSink } from "./city-backdrop-sink.ts";
 import { LAYERS } from "./city-ground-layers.ts";
@@ -59,13 +60,14 @@ function* buildDetailTile(index: () => DetailIndex, extra: DetailExtra | undefin
     else extra.draw(sink, column, row, spans);
   }
   const props = sink.props.length ? { props: sink.props } : {};
+  const cars = sink.cars.length ? { cars: sink.cars } : {};
   if (hasStreetscapeDetail(detail.map.city)) {
     yield;
     const facades = new FacadeSink(1 << 14);
     drawStreetscapeDetail(sink, facades, detail, items);
-    return { flats: sink.result(), ...props, facades: facades.result(), ...ground.result(), ...(spans?.size && { spans }) };
+    return { flats: sink.result(), ...props, ...cars, facades: facades.result(), ...ground.result(), ...(spans?.size && { spans }) };
   }
-  return { flats: sink.result(), ...props, ...ground.result(), ...(spans?.size && { spans }) };
+  return { flats: sink.result(), ...props, ...cars, ...ground.result(), ...(spans?.size && { spans }) };
 }
 
 /** The detail level over an index of the map, which `index` hands over once built. */
@@ -83,5 +85,11 @@ export function cityDetail(index: () => DetailIndex, ceiling = CEILING, extra?: 
     },
     build: (column, row) => finishSteps(buildDetailTile(index, extra, column, row)),
     buildInSteps: (column, row) => buildDetailTile(index, extra, column, row),
+    pending(column, row) {
+      const city = index().map.city;
+      if (!streetDataEnabled(city)) return false;
+      if (!hasAmsterdamStreetAssets()) { void preloadAmsterdamStreetAssets(); return true; }
+      return requestStreetTile(city, column, row);
+    },
   };
 }

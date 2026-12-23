@@ -7,8 +7,10 @@
 import type { CityMap, MapBuilding, MapCover } from "../layout/city-map-data.ts";
 import { boxOf as boundsOf } from "../layout/city-map-plane.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
-import type { LightMap, TileBox } from "../../../shared/three/index.ts";
+import { hasAmsterdamStreetAssets, type LightMap, type TileBox } from "../../../shared/three/index.ts";
+import { streetDataEnabled, streetIndex } from "../layout/city-street-tiles.ts";
 import { houseboatPrism } from "../layout/city-canal-level.ts";
+import { boxesOverlap } from "../layout/city-map-clip.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { nightWindowFrontsInSteps } from "../layout/city-map-night-windows.ts";
@@ -24,6 +26,8 @@ import { bakeLightInSteps } from "./city-backdrop-light.ts";
 import type { GroundParts } from "./city-ground.ts";
 import { groundPalette } from "./city-ground-layers.ts";
 import { coverLookup, junctionsInSteps, type CoverAt } from "./city-ground-ways.ts";
+import { coversFollowLand } from "./city-terrain-streets.ts";
+import { roadCoverInSteps } from "./city-ground-walk-cut.ts";
 import { GroundWidths } from "./city-ground-widths.ts";
 import { junctionCores } from "./city-junction-cores.ts";
 import { HULL_REACH } from "./city-houseboat-hull.ts";
@@ -38,6 +42,8 @@ export interface GroundItems extends GroundParts {
 }
 // Edge of the cells covers are found by.
 const COVER_CELL = 24;
+// How far past a tile's edge its land looks for covers, so that two tiles cut their shared edge alike.
+const COVER_REACH = 18;
 type Box = [number, number, number, number];
 
 const grow = (boxes: Map<number, Box>, key: number, [l, r, n, f]: readonly number[]): void => {
@@ -71,6 +77,7 @@ export class BackdropIndex {
   readonly yardShrubs = new Map<number, number[]>();
   readonly yardProps = new Map<number, number[]>();
   readonly yardDetailBoxes = new Map<number, Box>();
+  readonly streetTreePits = new Map<number, number[]>();
   readonly trees = new Map<number, number[]>();
   readonly groundBoxes = new Map<number, Box>();
   readonly blockBoxes = new Map<number, Box>();
@@ -163,9 +170,15 @@ export class BackdropIndex {
   private *work(streamed: boolean): Generator<void, void> {
     const { map } = this, { overhangPad = 0, rooftopHeadroom = 0 } = cityStreetscape(map.city) ?? {};
     const expanded = new Set(this.skip);
+    const stIndex = streetIndex(map.city);
+    const hasBagHouseboats = hasAmsterdamStreetAssets() && !!stIndex && stIndex.tiles.size > 0;
     for (let i = 0; i < map.buildings.length; i++) {
       if (i && i % CHUNK === 0) yield;
       const b = map.buildings[i]!;
+      if (hasBagHouseboats && b.use === "houseboat") {
+        expanded.add(b.index);
+        continue;
+      }
       if (!b.name || b.hidden || b.partOf !== undefined || expanded.has(b.index)) continue;
       const extra = mapLandmark(map, b)?.skip?.(map, b);
       if (extra) for (const idx of extra) expanded.add(idx);
@@ -231,9 +244,14 @@ export class BackdropIndex {
     }
     // Quays reach a little past the water's edge.
     map.water.forEach((rings, i) => ground(boxOf(rings[0] ?? [], 0.5)).water.push(i));
+    const onLand = coversFollowLand(map);
+    if (onLand) for (const items of this.ground.values()) items.coversOnLand = true;
     for (let i = 0; i < map.cover.length; i++) {
       const cover = map.cover[i]!;
-      ground([...cover.box] as Box).cover.push(i);
+      if (onLand) {
+        const [cl, cr, cn, cf] = cover.box, reach: Box = [cl - COVER_REACH, cr + COVER_REACH, cn - COVER_REACH, cf + COVER_REACH];
+        for (const items of this.ground.values()) if (items.terrainBox && boxesOverlap(items.terrainBox, reach)) items.cover.push(i);
+      } else ground([...cover.box] as Box).cover.push(i);
       const [l, r, n, f] = cover.box;
       for (let x = Math.floor(l / COVER_CELL); x <= Math.floor(r / COVER_CELL); x++)
         for (let z = Math.floor(n / COVER_CELL); z <= Math.floor(f / COVER_CELL); z++) push(this.covers, x + "/" + z, cover);
@@ -251,7 +269,7 @@ export class BackdropIndex {
     cityRailElevation(map);
     yield;
     // A junction's corners reach a carriageway and its sidewalk past the point.
-    const junctions = yield* junctionsInSteps(map.ways, groundPalette(map.city), map.city, this.coverAt);
+    const junctions = yield* junctionsInSteps(map.ways, groundPalette(map.city), map.city, this.coverAt, stIndex?.waySurfaces);
     for (const junction of junctions) ground(boxOf([junction.at], 6)).junctions.push(junction);
     yield;
     // A crown reaches 1.7 units round its trunk.
@@ -299,6 +317,21 @@ export class BackdropIndex {
         if (i % 400 === 399) yield;
       }
     }
+    if (streetDataEnabled(map.city)) {
+      const idx = streetIndex(map.city);
+      if (idx) {
+        for (const slot of idx.tiles) {
+          const [col = 0, row = 0] = slot.split("_").map(Number);
+          const x0 = this.left + col * DETAIL_TILE, z0 = this.near + row * DETAIL_TILE;
+          grow(this.yardDetailBoxes, this.keyAt(DETAIL_TILE, col, row), [x0 - 4.5, x0 + DETAIL_TILE + 4.5, z0 - 4.5, z0 + DETAIL_TILE + 4.5]);
+        }
+      }
+      for (let i = 0; i < map.trees.length; i++) {
+        const at = map.trees[i]!, key = this.key(DETAIL_TILE, at);
+        push(this.streetTreePits, key, i);
+        grow(this.yardDetailBoxes, key, boxOf([at], 0.6));
+      }
+    }
     yield;
     this.red = yield* nightWindowFrontsInSteps(map);
     this.screens = yield* screenFrontsInSteps(map);
@@ -314,6 +347,13 @@ export class BackdropIndex {
     yield;
     yield* detail.quaySteps();
     yield;
+    // Streets with cart ruts end their own raised walks (raisedSidewalkRuns).
+    const palette = groundPalette(map.city);
+    if (palette.raisedSidewalks && !palette.clinker.cartGauge) {
+      const roads = yield* roadCoverInSteps(map, detail, junctions, palette, this.coverAt);
+      for (const items of this.ground.values()) items.roads = roads;
+      yield;
+    }
     if (!streamed) this.light = yield* bakeLightInSteps(map, this.red);
   }
 }

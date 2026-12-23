@@ -170,6 +170,8 @@ const cityTerrainSchema = z.strictObject({
   style: terrainStyleSchema.optional(),
   // Optional sampling step in scene units for dense terrain mesh around landmarks (defaults to 4).
   landmarkStep: z.number().positive().optional(),
+  // Optional shortest piece in scene units streets and the land under them are cut to where the hill bends (6 without it).
+  streetStep: z.number().positive().optional(),
 });
 export type CityTerrainConfig = z.infer<typeof cityTerrainSchema>;
 

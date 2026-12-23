@@ -8,11 +8,17 @@ export type TileBox = readonly [left: number, right: number, near: number, far: 
 
 export interface TileProp {
   near: Float32Array;
+  mid?: Float32Array;
   far: Float32Array;
   at: readonly [number, number, number];
   scale: number;
   yaw: number;
+  lengthScale?: number;
   widthScale?: number;
+  roll?: number;
+  /** Optional rigid or floating non-uniform [lengthScale, widthScale] without tree wind sway. */
+  rigid?: boolean;
+  bob?: boolean;
   /** Optional owning map building index; hidden when that building opens in a cutaway or ghosts. */
   building?: number;
   // Rigid masonry follows the local ground plane. Length and height scale independently.

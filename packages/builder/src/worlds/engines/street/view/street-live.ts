@@ -1,4 +1,4 @@
-import { nightStreetLife } from "./night-street-life.ts";
+import { nightStreetLife, venueStands } from "./night-street-life.ts";
 import { emergencyTraffic, type SirenMix } from "./emergency-traffic.ts";
 import { createSceneQueues } from "./street-scene-queues.ts";
 import { HomeWalks, homeRequest, officeSeatSpot, officeTripRequest } from "./street-home-walk.ts";
@@ -227,7 +227,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const terrace = terraceCrowd(city.places, clock, layer.frame?.weather, false);
       if (!layer.frame?.crowd?.detail) for (const person of terrace.people) poses.push({ id: person.id, at: [...person.at], heading: person.heading, mode: "walk", posture: person.posture ?? "standing", moving: false, offstage: false });
       terraceTables = terrace.tables.map((table) => ({ id: table.id, mode: "cart", vehicleModel: "table", parked: true, at: [...table.at], heading: table.heading, scale: 1 }));
-      nightStreetLife(terrainMap, now, p => poses.push(p), terraceTables);
+      nightStreetLife(terrainMap, now, p => poses.push(p), terraceTables, city.buildings);
       cafeProps = cafes.frame(agents, poses, (layer.frame?.renderTick ?? tick ?? 0) * (layer.frame?.tickSeconds ?? 1), locate);
       byId.clear(); residents.clear();
       for (const pose of poses) {
@@ -358,11 +358,12 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const frameVehicles = openUnderground
         ? baseVehicles.map(v => isVisibleUndergroundVehicle(v, openUnderground, maxDepthMetres) ? { ...v, underground: false } : v)
         : baseVehicles;
-      const tickSec = layer.frame?.tickSeconds ?? 5;
+      const tickSec = layer.frame?.tickSeconds ?? 5, stands = venueStands(map, layer.motion?.minute ?? layer.frame?.daylight?.minute, camera, overlay, city.buildings);
       const exchange = platformFlows(visibleWalkers, frameVehicles, renderTick, Math.min(5, tickSec));
       drawnVehicles = exchange.vehicles;
+      const waiting = mergeStationPlatformWalkers(city.mapCity, map, layer.frame?.crowd?.at, departureBoards.circuits(tickSec), departureBoards.vehicles(), exchange.walkers, renderTick, tickSec, scale, hallOpen(map, camera));
       const prepared = walkers.prepare({
-        camera, walkers: mergeStationPlatformWalkers(city.mapCity, map, layer.frame?.crowd?.at, departureBoards.circuits(tickSec), departureBoards.vehicles(), exchange.walkers, renderTick, tickSec, scale, hallOpen(map, camera)),
+        camera, walkers: stands.poses.length ? [...waiting, ...stands.poses] : waiting,
         vehicles: terraceTables.length ? [...exchange.vehicles, ...terraceTables] : exchange.vehicles,
         crowd: layer.frame?.crowd, walkLinks: layer.frame?.walkLinks, cycleLinks: layer.frame?.cycleLinks,
         recordedCohortMoving, progress: 1 + renderTick - (layer.frame?.tick ?? renderTick), tickSeconds: layer.frame?.tickSeconds,
@@ -376,7 +377,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         items: lightHall(trafficInstances(transit.rest, architecture, city.vehicleModels, roadVehicles, looks).concat(transit.cars), map, layer.lighting.glow).concat(trains,
           departureBoards.instances(map, renderTick, tickSec), hallBoards(cityStationScreens.instances(map, city.scenery ?? [], renderTick, layer), map, camera), boatsAndBirds(map, renderTick * (layer.frame?.tickSeconds ?? 1), camera, prepared.robots),
           applause.instances((props) => trafficInstances(props, architecture, city.vehicleModels, roadVehicles, looks), overlay, camera)),
-        dots: prepared.dots,
+        crowd: stands.items, dots: prepared.dots,
         drawnWalkers: prepared.drawnWalkers + interior.length + stationRiders.length,
         drawnDots: prepared.drawnDots,
         drawnRobots: prepared.drawnRobots + interior.length + stationRiders.length,
