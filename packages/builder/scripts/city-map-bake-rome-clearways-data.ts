@@ -33,6 +33,7 @@ export const REROUTES: readonly Reroute[] = [
   { way: 28, from: 0, to: 0, points: [[-162.4, 64.8], [-202, 58], [-212.2, 57.2], [-222, 54.6]] },
   { way: 42, from: 1, to: 1, points: [[-126.9, -94.6], [-123, -85.5]] },
   { way: 59, name: "Via Portuensis", from: 3, to: 3, points: [[-313, 240.4], [-331.1, 256.9]] },
+  { way: 72, from: 2, to: 2, points: [[-352, 500.4], [-374.9, 495.2]] },
   { way: 75, name: "Clivus Publicius", from: 1, to: 1, points: [[-91.6, 385.1], [-116.8, 387]] },
   { way: 77, from: 0, to: 0, points: [[-91.6, 385.1], [-76.8, 403.1]] },
   { way: 116, from: 4, to: 4, points: [[924.2, -58.6]] },
@@ -44,6 +45,8 @@ export const REROUTES: readonly Reroute[] = [
   { way: 106, name: "Via Labicana", from: 2, to: 2, points: [[1040.1, 55.4]] },
   // Via Appia square under the aqueduct before the Arch of Drusus.
   { way: 92, name: "Via Appia", from: 4, to: 4, points: [[551.5, 850.5], [557.8, 866.3]] },
+  // The street beside it leaves the fork with the Via Latina; it crossed both roads just beyond.
+  { way: 97, from: 0, to: 0, points: [[484.8, 751.6]] },
   // The lane behind the wall from Porta Metronia starts inside the wall.
   { way: 94, from: 0, to: 0, points: [[461, 471.1], [456.8, 464], [463, 458.3]] },
   { way: 117, from: 0, to: 0, points: [[864.3, -229.5], [864.5, -215]] },
@@ -90,7 +93,7 @@ export const PASSAGES: readonly Passage[] = [
   { building: 6498, name: "Porta Latina", openings: [[0, 11.8]], depthM: 3.9 },
   { building: 6499, name: "Porta Metronia", openings: [[0, 6.8]], depthM: 3.8 },
   { building: 6500, name: "Porta Asinaria", openings: [[-5.3, 8.3], [5.3, 8.3]], depthM: 3.9 },
-  { building: 7226, name: "Arch of Constantine", openings: [[0, 7.4]], depthM: 4.9 },
+  { building: 7226, name: "Arch of Constantine", openings: [[0, 6.1]], depthM: 4.9 },
   { building: 7256, name: "Porta Praenestina", openings: [[-7.5, 5.4], [7.5, 5.4]], depthM: 3.6 },
   { building: 7257, name: "Porta Tiburtina", openings: [[0, 8.9]], depthM: 3.8 },
 ];

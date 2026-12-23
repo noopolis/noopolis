@@ -173,7 +173,7 @@ const buildings = [...cleared, ...servian, ...infill.buildings].map((raw) => {
   return { ...b, baseM, heightM: Math.round((baseM + b.heightM) * 10) / 10 };
 });
 const standingNow = buildings.filter((b) => !b.superseded);
-const trees = clearCrowns(buildTrees(earlierOutline, standingNow, groundCovers, drawnWays, water, outline), standingNow, groundCovers, drawnWays, water);
+const trees = clearCrowns(buildTrees(earlierOutline, standingNow, groundCovers, drawnWays, water, outline), standingNow, groundCovers, drawnWays, water, infill.barriers);
 // No torch stands in a wall, an aqueduct pier or a carriageway: its foot (0.3 m) stays clear of every building, also after
 // the map rounds both to its grid (0.24 m).
 const TORCH_FOOT: readonly P[] = [[0, 0], ...Array.from({ length: 8 }, (_, i): P => [Math.cos((i * Math.PI) / 4) * 0.54 / CITY_UNIT, Math.sin((i * Math.PI) / 4) * 0.54 / CITY_UNIT])];

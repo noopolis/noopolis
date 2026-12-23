@@ -7,6 +7,7 @@ import { CITY_UNIT, MAP_QUANTUM } from "../src/worlds/engines/street/layout/city
 import { pointInPolygon, type P } from "./city-map-geometry.ts";
 import { ARCADES, MOVED_BUILDINGS, MOVED_NODES, PASSAGES, REROUTES, TURNED, WALL_ENDS } from "./city-map-bake-rome-clearways-data.ts";
 import { metres, rectRing, type RawBuilding } from "./city-map-bake-rome-monuments.ts";
+import type { RawBarrier } from "./city-map-bake-rome-infill.ts";
 import { inWater, nearWays } from "./city-map-bake-rome-fabric.ts";
 import type { RawCover, RawWay } from "./city-map-bake-rome-streets.ts";
 
@@ -228,8 +229,12 @@ function crownReach(at: P): number {
   return tree.height * (tree.width / 2 + Math.hypot(...tree.lean)) + metres(0.3);
 }
 
-/** Moves every tree whose crown would pass through a wall or a roof to the nearest free ground of its own garden; one that finds none is left out. */
-export function clearCrowns(trees: readonly P[], buildings: readonly RawBuilding[], covers: readonly RawCover[], ways: readonly RawWay[], water: readonly P[][][]): P[] {
+/** How far a trunk stays from a garden wall. */
+const TRUNK_CLEAR = metres(0.9);
+
+/** Moves every tree whose crown would pass through a house wall or a roof, or whose trunk would stand in a garden wall, to the nearest free ground of its own garden; one that finds none is left out. */
+export function clearCrowns(trees: readonly P[], buildings: readonly RawBuilding[], covers: readonly RawCover[], ways: readonly RawWay[], water: readonly P[][][],
+  walls: readonly RawBarrier[]): P[] {
   const quantised = ([x, z]: P): P => [Math.round(x * MAP_QUANTUM) / MAP_QUANTUM, Math.round(z * MAP_QUANTUM) / MAP_QUANTUM];
   const standing = buildings.filter((b) => !b.superseded).map((b) => {
     const ring = b.rings[0]!, [x, z] = centreOf(ring);
@@ -237,6 +242,7 @@ export function clearCrowns(trees: readonly P[], buildings: readonly RawBuilding
   });
   const clear = (at: P): boolean => {
     const reach = crownReach(at);
+    if (walls.some(({ points }) => points.some((b, i) => i > 0 && toSegment(at, points[i - 1]!, b) < TRUNK_CLEAR))) return false;
     return !standing.some((b) => Math.hypot(at[0] - b.x, at[1] - b.z) < b.reach + reach &&
       (pointInPolygon(at, b.ring) || b.ring.some((p, i) => toSegment(at, p, b.ring[(i + 1) % b.ring.length]!) < reach)));
   };

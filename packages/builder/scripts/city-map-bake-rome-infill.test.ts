@@ -59,6 +59,13 @@ test("the garden walls of Rome cross no building and no street", () => {
   assert.deepEqual(hits, []);
 });
 
+test("no tree of Rome stands in a garden wall", () => {
+  const walls = map.barriers.filter((b) => b.kind === "wall").flatMap((w) => w.points.slice(1).map((b, i) => ({ a: w.points[i]!, b, box: boxOf([w.points[i]!, b]) })));
+  const hits = map.trees.filter(([x, z]) => walls.some(({ a, b, box }) => x > box[0] - 1 && x < box[1] + 1 && z > box[2] - 1 && z < box[3] + 1 && toSegment([x, z], a, b) * CITY_UNIT < 0.8));
+  assert.ok(map.trees.length > 2000, `${map.trees.length} trees`);
+  assert.deepEqual(hits, []);
+});
+
 test("no two buildings of the Esquiline plots share ground", () => {
   const list = map.buildings.filter((b) => !b.hidden && b.rings[0]!.length > 2).map((b) => ({ b, box: boxOf(b.rings[0]!) }));
   const first = Math.max(...list.filter((o) => o.b.name === "Servian Wall Esquiline").map((o) => o.b.index)) + 1, last = list.filter((o) => o.b.index >= first);

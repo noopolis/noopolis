@@ -34,15 +34,17 @@ const doubleArea = (a: Point2, b: Point2, c: Point2): number => (b[0] - a[0]) * 
 export class RoadCover {
   private readonly cells = new Map<string, Triangle[]>();
 
-  add(a: Point2, b: Point2, c: Point2): void {
+  /** Files a triangle unless it has no area. */
+  add(a: Point2, b: Point2, c: Point2): Triangle | undefined {
     const area = doubleArea(a, b, c);
-    if (Math.abs(area) < 1e-6) return;
+    if (Math.abs(area) < 1e-6) return undefined;
     const triangle: Triangle = area > 0 ? [a, b, c] : [a, c, b];
     this.around(triangle, (key) => {
       const list = this.cells.get(key);
       if (list) list.push(triangle);
       else this.cells.set(key, [triangle]);
     });
+    return triangle;
   }
 
   /** The road triangles that may meet a triangle, each once. */
@@ -96,8 +98,9 @@ export function* roadCoverInSteps(map: CityMap, detail: DetailIndex, junctions: 
   return cover;
 }
 
-// What is left of a polygon outside a road triangle, in convex pieces; null where they only touch or lie apart.
-function outside(polygon: readonly Point3[], road: Triangle): Point3[][] | null {
+/** Splits a polygon at a filed triangle: the part within it and the convex pieces beyond; null where they only touch
+ *  (overlap by no more than `touch`) or lie apart. */
+export function splitBy(polygon: readonly Point3[], road: Triangle, touch = TOUCH): { within: Point3[]; beyond: Point3[][] } | null {
   const sides = road.map((a, i) => {
     const b = road[(i + 1) % 3]!, length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     return (p: Point3): number => ((b[0] - a[0]) * (p[2] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / length;
@@ -106,7 +109,7 @@ function outside(polygon: readonly Point3[], road: Triangle): Point3[][] | null 
   let inner = [...polygon];
   for (const side of sides) {
     const depths = inner.map(side);
-    if (Math.max(...depths) <= TOUCH) return null;
+    if (Math.max(...depths) <= touch) return null;
     if (Math.min(...depths) >= 0) continue;
     const within: Point3[] = [], beyond: Point3[] = [];
     inner.forEach((p, i) => {
@@ -120,7 +123,7 @@ function outside(polygon: readonly Point3[], road: Triangle): Point3[][] | null 
     left.push(beyond);
     inner = within;
   }
-  return left;
+  return { within: inner, beyond: left };
 }
 
 // A piece too thin to see.
@@ -141,7 +144,7 @@ export function* cutWalksInSteps(sink: GroundSink, roads: RoadCover): WorkSteps<
       let pieces: Point3[][] = [[a, b, c]], cut = false;
       for (const road of roads.near([[a[0], a[2]], [b[0], b[2]], [c[0], c[2]]])) {
         pieces = pieces.flatMap((piece) => {
-          const rest = outside(piece, road);
+          const rest = splitBy(piece, road)?.beyond;
           if (!rest) return [piece];
           cut = true;
           return rest.filter((p) => !sliver(p));

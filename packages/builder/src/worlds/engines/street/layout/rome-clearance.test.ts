@@ -52,6 +52,24 @@ test("no pier of a gate, an arch or an aqueduct stands in a street of Rome", () 
   assert.deepEqual([...hits], []);
 });
 
+test("no footing of a gate or an arch crosses the lane that goes through it", () => {
+  const lanes = map.ways.flatMap((w, index) => (w.kind === "service" ? w.points.slice(1).map((b, i) => ({ a: w.points[i]!, b, name: `${w.name ?? "a street"} ${index}` })) : []));
+  assert.ok(lanes.length > 15, `${lanes.length} lanes through gates`);
+  const side = (p: Point2, a: Point2, b: Point2): number => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+  const hits = new Set<string>();
+  for (const { b } of standing.filter((s) => passable(s.b))) {
+    const mesh = citySolids();
+    mapLandmark(map, b)?.draw(mesh, map, b);
+    for (const { points } of mesh.faces) {
+      const ys = points.map((q) => q[1] ?? 0), plan = points.map(([x = 0, , z = 0]): Point2 => [x, z]), from = plan[0]!;
+      const to = plan.reduce((far, p) => (Math.hypot(p[0] - from[0], p[1] - from[1]) > Math.hypot(far[0] - from[0], far[1] - from[1]) ? p : far), from), ground = map.groundOffset(...from) + 0.3;
+      if (Math.max(...ys) - Math.min(...ys) < 0.05 || Math.max(...ys) < ground + 0.1 || Math.min(...ys) > ground + 0.8) continue;
+      for (const l of lanes) if (side(from, l.a, l.b) * side(to, l.a, l.b) < 0 && side(l.a, from, to) * side(l.b, from, to) < 0) hits.add(`${b.name} across ${l.name}`);
+    }
+  }
+  assert.deepEqual([...hits], []);
+});
+
 test("no street of Rome runs through a building, only through gates, arches and aqueducts", () => {
   const hits = new Set<string>();
   map.ways.forEach((w, index) => w.points.forEach((q, i) => {

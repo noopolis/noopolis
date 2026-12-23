@@ -7,9 +7,9 @@ import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { BackdropIndex, GROUND_TILE } from "./city-backdrop-index.ts";
 import { GroundSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
 import { drawGround } from "./city-ground.ts";
-import { Layer, LAYERS } from "./city-ground-layers.ts";
+import { groundPalette, Layer, LAYERS } from "./city-ground-layers.ts";
 import { cutWalksInSteps, RoadCover } from "./city-ground-walk-cut.ts";
-import { terrainGroundFloats as stride } from "../../../shared/three/index.ts";
+import { surfaceOf, terrainGroundFloats as stride } from "../../../shared/three/index.ts";
 
 const STONE: Rgb = [1, 1, 1];
 
@@ -77,6 +77,47 @@ test("in Rome the walks stop at the kerb of a crossing street and the hill stays
   }
   assert.ok(paved > 2000, `${paved} points on a street`);
   assert.deepEqual(wrong, { walk: 0, land: 0, cover: 0 });
+}, 60_000);
+
+test("bare earth comes through no garden and no yard on the hills of Rome", () => {
+  const map = cityMap("rome"), index = new BackdropIndex(map, new Set(), true);
+  while (!index.prepare());
+  let points = 0;
+  const through: string[] = [];
+  // Steep gardens of the Oppian and Esquiline, and one that two tiles share.
+  for (const at of [[335.2, -269.1], [995.8, 231.1], [457.2, -92.6], [386.5, -64.2], [832, 129]] as const) {
+    const [l, c]: [Point3, Point3, Point3][][] = [[], []];
+    for (const key of new Set([[-20, -20], [-20, 20], [20, -20], [20, 20]].map(([dx, dz]) => index.key(GROUND_TILE, [at[0] + dx!, at[1] + dz!])))) {
+      const { ground, layers } = drawGround(map, index.detail!, index.ground.get(key)!, index.coverAt);
+      for (const [into, layer] of [[l!, Layer.land], [c!, Layer.cover]] as const) for (let v = layers[layer]!; v < layers[layer + 1]!; v += 3) {
+        const p = (k: number): Point3 => [ground[(v + k) * stride]!, ground[(v + k) * stride + 1]!, ground[(v + k) * stride + 2]!];
+        if ([0, 1, 2].some((k) => Math.abs(p(k)[0] - at[0]) < 24 && Math.abs(p(k)[2] - at[1]) < 24)) into.push([p(0), p(1), p(2)]);
+      }
+    }
+    for (let x = at[0] - 15.03; x < at[0] + 15; x += 0.37) for (let z = at[1] - 15.07; z < at[1] + 15; z += 0.37) {
+      if (!index.coverAt(x, z)) continue;
+      points++;
+      if (heights(l!, x, z) >= heights(c!, x, z)) through.push(`${x.toFixed(1)}, ${z.toFixed(1)}`);
+    }
+  }
+  assert.ok(points > 5000, `${points} points in a garden or yard`);
+  assert.deepEqual(through, []);
+}, 60_000);
+
+test("the paving of the roads of Rome goes through every gate, with a kerb on both sides", () => {
+  const map = cityMap("rome"), index = new BackdropIndex(map, new Set(), true);
+  while (!index.prepare());
+  const lanes = map.ways.filter((w) => w.kind === "service"), look = groundPalette("rome").asphalt;
+  assert.ok(lanes.length > 15, `${lanes.length} lanes through gates`);
+  const wrong: string[] = [];
+  for (const lane of lanes) {
+    const own = [...index.ground.values()].find((items) => items.ways.some((i) => map.ways[i] === lane))!;
+    const { ground, layers } = drawGround(map, index.detail!, { ...own, ways: own.ways.filter((i) => map.ways[i] === lane), junctions: [], cover: [], roads: undefined }, index.coverAt);
+    const [paved, kerbs] = [Layer.minor, Layer.kerb].map((layer) => layers[layer + 1]! - layers[layer]!), at = layers[Layer.minor]! * stride;
+    const surface = Math.floor(ground[at + 6]!), same = look.color.every((v, k) => Math.abs(ground[at + 3 + k]! - v) < 1e-4);
+    if (!paved || !same || surface !== Math.floor(surfaceOf(look.surface)) || !kerbs) wrong.push(`${lane.name ?? "street"} at ${lane.points[0]!.join(", ")}`);
+  }
+  assert.deepEqual(wrong, []);
 }, 60_000);
 
 test("the coping of the Tiber lies on its banks and never spans the air over the water", () => {
