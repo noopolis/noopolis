@@ -2,8 +2,7 @@
 // grass, water...) and the direction it is laid in, and the fragment shader draws the bricks, joints, grain and
 // ripples from the world position, so the pattern runs on across tiles and pieces. Ground
 // draws first, layer by layer (scene-renderer.ts), so surfaces meet without fighting for depth. A ground vertex has
-// seven floats: position, colour, and surface (its code plus the laying angle over pi as the fraction). Plain
-// strings and numbers: no three.js import.
+// seven floats: position, colour, surface (its code plus the laying angle over pi as the fraction). No three.js here.
 
 import { ancientGroundChunk, ancientUniforms } from "./ancient-ground-chunks.ts";
 import { groundDetailChunk } from "./ground-detail-chunks.ts";
