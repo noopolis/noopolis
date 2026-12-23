@@ -64,7 +64,8 @@ function openingOf(b: RawBuilding, near: Opening["near"], depthM: number, arcade
 }
 
 function openings(buildings: readonly RawBuilding[]): Opening[] {
-  const gates = PASSAGES.filter((g) => g.building < buildings.length).map((g) => openingOf(
+  const found = PASSAGES.map((g) => ({ ...g, building: g.building ?? buildings.findIndex((b) => b.name === g.name) }));
+  const gates = found.filter((g) => g.building >= 0 && g.building < buildings.length).map((g) => openingOf(
     expect(buildings[g.building], g.name, g.building),
     (at) => g.openings.map(([c, w]) => [metres(c), w] as const).reduce((m, o) => (Math.abs(o[0] - at) < Math.abs(m[0] - at) ? o : m)),
     g.depthM, false, g.approachM === undefined ? undefined : g.depthM + g.approachM,

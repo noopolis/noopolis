@@ -33,11 +33,11 @@
               41.8985
             ],
             [
-              12.4988,
+              12.5115,
               41.8985
             ],
             [
-              12.4988,
+              12.5115,
               41.9122
             ],
             [
@@ -4684,6 +4684,2124 @@
             [
               12.513709,
               41.890554
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "quirinal-district",
+      "properties": {
+        "role": "district",
+        "name": "Regiones VI-VII Quirinal, Viminal, Pincian & Praetorian Camp",
+        "late": true,
+        "outer": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.4838,
+              41.898
+            ],
+            [
+              12.4992,
+              41.898
+            ],
+            [
+              12.4992,
+              41.8985
+            ],
+            [
+              12.5115,
+              41.8985
+            ],
+            [
+              12.5115,
+              41.912
+            ],
+            [
+              12.4838,
+              41.912
+            ],
+            [
+              12.4838,
+              41.898
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "thermae-diocletiani",
+      "properties": {
+        "role": "landmark",
+        "name": "Thermae Diocletiani",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.496016,
+              41.902545
+            ],
+            [
+              12.49849,
+              41.902545
+            ],
+            [
+              12.49849,
+              41.904389
+            ],
+            [
+              12.496016,
+              41.904389
+            ],
+            [
+              12.496016,
+              41.902545
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "exedra-diocletiani",
+      "properties": {
+        "role": "landmark",
+        "name": "Exedra Thermarum Diocletiani",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.494836,
+              41.901812
+            ],
+            [
+              12.4966,
+              41.901812
+            ],
+            [
+              12.4966,
+              41.903128
+            ],
+            [
+              12.494836,
+              41.903128
+            ],
+            [
+              12.494836,
+              41.901812
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "bibliotheca-diocletiani-west",
+      "properties": {
+        "role": "landmark",
+        "name": "Bibliotheca Graeca Thermarum",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.494566,
+              41.903137
+            ],
+            [
+              12.495194,
+              41.903137
+            ],
+            [
+              12.495194,
+              41.903605
+            ],
+            [
+              12.494566,
+              41.903605
+            ],
+            [
+              12.494566,
+              41.903137
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "bibliotheca-diocletiani-east",
+      "properties": {
+        "role": "landmark",
+        "name": "Bibliotheca Latina Thermarum",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.496496,
+              41.901502
+            ],
+            [
+              12.497124,
+              41.901502
+            ],
+            [
+              12.497124,
+              41.90197
+            ],
+            [
+              12.496496,
+              41.90197
+            ],
+            [
+              12.496496,
+              41.901502
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "rotunda-diocletiani-west",
+      "properties": {
+        "role": "landmark",
+        "name": "Rotunda Thermarum Occidentalis",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.494235,
+              41.903514
+            ],
+            [
+              12.494519,
+              41.903514
+            ],
+            [
+              12.494519,
+              41.903726
+            ],
+            [
+              12.494235,
+              41.903726
+            ],
+            [
+              12.494235,
+              41.903514
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "rotunda-diocletiani-east",
+      "properties": {
+        "role": "landmark",
+        "name": "Rotunda Thermarum Orientalis",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.496933,
+              41.901214
+            ],
+            [
+              12.497217,
+              41.901214
+            ],
+            [
+              12.497217,
+              41.901426
+            ],
+            [
+              12.496933,
+              41.901426
+            ],
+            [
+              12.496933,
+              41.901214
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "botte-termini",
+      "properties": {
+        "role": "landmark",
+        "name": "Cisterna Thermarum Diocletiani",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.498965,
+              41.901888
+            ],
+            [
+              12.499935,
+              41.901888
+            ],
+            [
+              12.499935,
+              41.902612
+            ],
+            [
+              12.498965,
+              41.902612
+            ],
+            [
+              12.498965,
+              41.901888
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "thermae-constantinianae",
+      "properties": {
+        "role": "landmark",
+        "name": "Thermae Constantinianae",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.487007,
+              41.897562
+            ],
+            [
+              12.488183,
+              41.897562
+            ],
+            [
+              12.488183,
+              41.898438
+            ],
+            [
+              12.487007,
+              41.898438
+            ],
+            [
+              12.487007,
+              41.897562
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "templum-serapidis",
+      "properties": {
+        "role": "landmark",
+        "name": "Templum Serapidis",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.485669,
+              41.898465
+            ],
+            [
+              12.486391,
+              41.898465
+            ],
+            [
+              12.486391,
+              41.899003
+            ],
+            [
+              12.485669,
+              41.899003
+            ],
+            [
+              12.485669,
+              41.898465
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "porticus-serapidis",
+      "properties": {
+        "role": "landmark",
+        "name": "Porticus Serapidis",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.485378,
+              41.898259
+            ],
+            [
+              12.486696,
+              41.898259
+            ],
+            [
+              12.486696,
+              41.899241
+            ],
+            [
+              12.485378,
+              41.899241
+            ],
+            [
+              12.485378,
+              41.898259
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "scalae-serapidis",
+      "properties": {
+        "role": "landmark",
+        "name": "Scalae Serapidis",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.484671,
+              41.898496
+            ],
+            [
+              12.485381,
+              41.898496
+            ],
+            [
+              12.485381,
+              41.899026
+            ],
+            [
+              12.484671,
+              41.899026
+            ],
+            [
+              12.484671,
+              41.898496
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "templum-quirini",
+      "properties": {
+        "role": "landmark",
+        "name": "Aedes Quirini",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.487755,
+              41.900608
+            ],
+            [
+              12.488299,
+              41.900608
+            ],
+            [
+              12.488299,
+              41.901014
+            ],
+            [
+              12.487755,
+              41.901014
+            ],
+            [
+              12.487755,
+              41.900608
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "porticus-quirini",
+      "properties": {
+        "role": "landmark",
+        "name": "Porticus Quirini",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.487572,
+              41.900462
+            ],
+            [
+              12.488498,
+              41.900462
+            ],
+            [
+              12.488498,
+              41.901152
+            ],
+            [
+              12.487572,
+              41.901152
+            ],
+            [
+              12.487572,
+              41.900462
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "templum-salutis",
+      "properties": {
+        "role": "landmark",
+        "name": "Aedes Salutis",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.490566,
+              41.902479
+            ],
+            [
+              12.4909,
+              41.902479
+            ],
+            [
+              12.4909,
+              41.902729
+            ],
+            [
+              12.490566,
+              41.902729
+            ],
+            [
+              12.490566,
+              41.902479
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "templum-florae",
+      "properties": {
+        "role": "landmark",
+        "name": "Aedes Florae",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.489863,
+              41.901822
+            ],
+            [
+              12.490087,
+              41.901822
+            ],
+            [
+              12.490087,
+              41.901988
+            ],
+            [
+              12.489863,
+              41.901988
+            ],
+            [
+              12.489863,
+              41.901822
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "capitolium-vetus",
+      "properties": {
+        "role": "landmark",
+        "name": "Capitolium Vetus",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.488978,
+              41.901824
+            ],
+            [
+              12.489262,
+              41.901824
+            ],
+            [
+              12.489262,
+              41.902036
+            ],
+            [
+              12.488978,
+              41.902036
+            ],
+            [
+              12.488978,
+              41.901824
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "templum-gentis-flaviae",
+      "properties": {
+        "role": "landmark",
+        "name": "Templum Gentis Flaviae",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.490425,
+              41.901202
+            ],
+            [
+              12.490719,
+              41.901202
+            ],
+            [
+              12.490719,
+              41.901422
+            ],
+            [
+              12.490425,
+              41.901422
+            ],
+            [
+              12.490425,
+              41.901202
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "porticus-gentis-flaviae",
+      "properties": {
+        "role": "landmark",
+        "name": "Porticus Gentis Flaviae",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.490227,
+              41.901031
+            ],
+            [
+              12.490925,
+              41.901031
+            ],
+            [
+              12.490925,
+              41.901551
+            ],
+            [
+              12.490227,
+              41.901551
+            ],
+            [
+              12.490227,
+              41.901031
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "ara-incendii",
+      "properties": {
+        "role": "landmark",
+        "name": "Ara Incendii Neroniani",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.488979,
+              41.900547
+            ],
+            [
+              12.489075,
+              41.900547
+            ],
+            [
+              12.489075,
+              41.900619
+            ],
+            [
+              12.488979,
+              41.900619
+            ],
+            [
+              12.488979,
+              41.900547
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "templum-sanci",
+      "properties": {
+        "role": "landmark",
+        "name": "Aedes Semonis Sanci",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.486819,
+              41.897374
+            ],
+            [
+              12.487021,
+              41.897374
+            ],
+            [
+              12.487021,
+              41.897526
+            ],
+            [
+              12.486819,
+              41.897526
+            ],
+            [
+              12.486819,
+              41.897374
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "templum-fortunae",
+      "properties": {
+        "role": "landmark",
+        "name": "Aedes Fortunae Primigeniae",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.49725,
+              41.907173
+            ],
+            [
+              12.497584,
+              41.907173
+            ],
+            [
+              12.497584,
+              41.907423
+            ],
+            [
+              12.49725,
+              41.907423
+            ],
+            [
+              12.49725,
+              41.907173
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "templum-solis",
+      "properties": {
+        "role": "landmark",
+        "name": "Templum Solis Aureliani",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.480641,
+              41.902474
+            ],
+            [
+              12.481919,
+              41.902474
+            ],
+            [
+              12.481919,
+              41.903426
+            ],
+            [
+              12.480641,
+              41.903426
+            ],
+            [
+              12.480641,
+              41.902474
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "castra-urbana",
+      "properties": {
+        "role": "landmark",
+        "name": "Castra Urbana",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.482084,
+              41.904102
+            ],
+            [
+              12.483016,
+              41.904102
+            ],
+            [
+              12.483016,
+              41.904798
+            ],
+            [
+              12.482084,
+              41.904798
+            ],
+            [
+              12.482084,
+              41.904102
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "forum-suarium",
+      "properties": {
+        "role": "landmark",
+        "name": "Forum Suarium",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.482325,
+              41.90227
+            ],
+            [
+              12.483075,
+              41.90227
+            ],
+            [
+              12.483075,
+              41.90283
+            ],
+            [
+              12.482325,
+              41.90283
+            ],
+            [
+              12.482325,
+              41.90227
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "porticus-vipsania",
+      "properties": {
+        "role": "landmark",
+        "name": "Porticus Vipsania",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.480238,
+              41.900455
+            ],
+            [
+              12.482022,
+              41.900455
+            ],
+            [
+              12.482022,
+              41.901785
+            ],
+            [
+              12.480238,
+              41.901785
+            ],
+            [
+              12.480238,
+              41.900455
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "castra-vigilum-i",
+      "properties": {
+        "role": "landmark",
+        "name": "Statio Cohortis I Vigilum",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.482147,
+              41.898182
+            ],
+            [
+              12.483323,
+              41.898182
+            ],
+            [
+              12.483323,
+              41.899058
+            ],
+            [
+              12.482147,
+              41.899058
+            ],
+            [
+              12.482147,
+              41.898182
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "domus-valentini",
+      "properties": {
+        "role": "landmark",
+        "name": "Domus Fori Traiani",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.483568,
+              41.896527
+            ],
+            [
+              12.483872,
+              41.896527
+            ],
+            [
+              12.483872,
+              41.896753
+            ],
+            [
+              12.483568,
+              41.896753
+            ],
+            [
+              12.483568,
+              41.896527
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "domus-betitii",
+      "properties": {
+        "role": "landmark",
+        "name": "Domus Betitii Perpetui",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.489237,
+              41.899691
+            ],
+            [
+              12.489663,
+              41.899691
+            ],
+            [
+              12.489663,
+              41.900009
+            ],
+            [
+              12.489237,
+              41.900009
+            ],
+            [
+              12.489237,
+              41.899691
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "domus-lucinae",
+      "properties": {
+        "role": "landmark",
+        "name": "Domus Lucinae",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.481528,
+              41.898752
+            ],
+            [
+              12.481792,
+              41.898752
+            ],
+            [
+              12.481792,
+              41.898948
+            ],
+            [
+              12.481528,
+              41.898948
+            ],
+            [
+              12.481528,
+              41.898752
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "thermae-novati",
+      "properties": {
+        "role": "landmark",
+        "name": "Thermae Novati",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.495169,
+              41.898209
+            ],
+            [
+              12.495737,
+              41.898209
+            ],
+            [
+              12.495737,
+              41.898633
+            ],
+            [
+              12.495169,
+              41.898633
+            ],
+            [
+              12.495169,
+              41.898209
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "balneum-naeratii",
+      "properties": {
+        "role": "landmark",
+        "name": "Balneum Naeratii Cerealis",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.49788,
+              41.898306
+            ],
+            [
+              12.498408,
+              41.898306
+            ],
+            [
+              12.498408,
+              41.8987
+            ],
+            [
+              12.49788,
+              41.8987
+            ],
+            [
+              12.49788,
+              41.898306
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "domus-fulvii",
+      "properties": {
+        "role": "landmark",
+        "name": "Domus Fulvii Maximi",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.497088,
+              41.905797
+            ],
+            [
+              12.497636,
+              41.905797
+            ],
+            [
+              12.497636,
+              41.906205
+            ],
+            [
+              12.497088,
+              41.906205
+            ],
+            [
+              12.497088,
+              41.905797
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "piscinae-tepulae",
+      "properties": {
+        "role": "landmark",
+        "name": "Piscinae Aquarum Marciae Tepulae Iuliae",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.497851,
+              41.905757
+            ],
+            [
+              12.498309,
+              41.905757
+            ],
+            [
+              12.498309,
+              41.906099
+            ],
+            [
+              12.497851,
+              41.906099
+            ],
+            [
+              12.497851,
+              41.905757
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "domus-nummiorum",
+      "properties": {
+        "role": "landmark",
+        "name": "Domus Nummiorum",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.493726,
+              41.903375
+            ],
+            [
+              12.49406,
+              41.903375
+            ],
+            [
+              12.49406,
+              41.903625
+            ],
+            [
+              12.493726,
+              41.903625
+            ],
+            [
+              12.493726,
+              41.903375
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "domus-vectii",
+      "properties": {
+        "role": "landmark",
+        "name": "Domus Valerii Vegeti",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.49193,
+              41.902353
+            ],
+            [
+              12.492376,
+              41.902353
+            ],
+            [
+              12.492376,
+              41.902685
+            ],
+            [
+              12.49193,
+              41.902685
+            ],
+            [
+              12.49193,
+              41.902353
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "mithraeum-barberini",
+      "properties": {
+        "role": "landmark",
+        "name": "Mithraeum Horti Barberini",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.491159,
+              41.903604
+            ],
+            [
+              12.491341,
+              41.903604
+            ],
+            [
+              12.491341,
+              41.90374
+            ],
+            [
+              12.491159,
+              41.90374
+            ],
+            [
+              12.491159,
+              41.903604
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "porticus-miliariensis",
+      "properties": {
+        "role": "landmark",
+        "name": "Porticus Miliariensis",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.495377,
+              41.905362
+            ],
+            [
+              12.497091,
+              41.905362
+            ],
+            [
+              12.497091,
+              41.90664
+            ],
+            [
+              12.495377,
+              41.90664
+            ],
+            [
+              12.495377,
+              41.905362
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "horti-sallustiani",
+      "properties": {
+        "role": "landmark",
+        "name": "Nymphaeum Hortorum Sallustianorum",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.496666,
+              41.907863
+            ],
+            [
+              12.497194,
+              41.907863
+            ],
+            [
+              12.497194,
+              41.908257
+            ],
+            [
+              12.496666,
+              41.908257
+            ],
+            [
+              12.496666,
+              41.907863
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "venus-erycina",
+      "properties": {
+        "role": "landmark",
+        "name": "Aedes Veneris Erycinae",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.49567,
+              41.90955
+            ],
+            [
+              12.495934,
+              41.90955
+            ],
+            [
+              12.495934,
+              41.909746
+            ],
+            [
+              12.49567,
+              41.909746
+            ],
+            [
+              12.49567,
+              41.90955
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "obeliscus-sallustianus",
+      "properties": {
+        "role": "landmark",
+        "name": "Obeliscus Hortorum Sallustianorum",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.491561,
+              41.907207
+            ],
+            [
+              12.491657,
+              41.907207
+            ],
+            [
+              12.491657,
+              41.907279
+            ],
+            [
+              12.491561,
+              41.907279
+            ],
+            [
+              12.491561,
+              41.907207
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "horti-lucullani",
+      "properties": {
+        "role": "landmark",
+        "name": "Hemicyclium Hortorum Lucullanorum",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.482609,
+              41.906975
+            ],
+            [
+              12.483797,
+              41.906975
+            ],
+            [
+              12.483797,
+              41.907861
+            ],
+            [
+              12.482609,
+              41.907861
+            ],
+            [
+              12.482609,
+              41.906975
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "octagon-pincius",
+      "properties": {
+        "role": "landmark",
+        "name": "Aedificium Octagonum Hortorum Acilianorum",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.4848,
+              41.907628
+            ],
+            [
+              12.485094,
+              41.907628
+            ],
+            [
+              12.485094,
+              41.907848
+            ],
+            [
+              12.4848,
+              41.907848
+            ],
+            [
+              12.4848,
+              41.907628
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "porta-collina",
+      "properties": {
+        "role": "landmark",
+        "name": "Porta Collina",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.498514,
+              41.907101
+            ],
+            [
+              12.498646,
+              41.907101
+            ],
+            [
+              12.498646,
+              41.907199
+            ],
+            [
+              12.498514,
+              41.907199
+            ],
+            [
+              12.498514,
+              41.907101
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "porta-viminalis",
+      "properties": {
+        "role": "landmark",
+        "name": "Porta Viminalis",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.501099,
+              41.902643
+            ],
+            [
+              12.501231,
+              41.902643
+            ],
+            [
+              12.501231,
+              41.902741
+            ],
+            [
+              12.501099,
+              41.902741
+            ],
+            [
+              12.501099,
+              41.902643
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "porta-pinciana",
+      "properties": {
+        "role": "landmark",
+        "name": "Porta Pinciana",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.488239,
+              41.90941
+            ],
+            [
+              12.488401,
+              41.90941
+            ],
+            [
+              12.488401,
+              41.90953
+            ],
+            [
+              12.488239,
+              41.90953
+            ],
+            [
+              12.488239,
+              41.90941
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "porta-salaria",
+      "properties": {
+        "role": "landmark",
+        "name": "Porta Salaria",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.497979,
+              41.910702
+            ],
+            [
+              12.498161,
+              41.910702
+            ],
+            [
+              12.498161,
+              41.910838
+            ],
+            [
+              12.497979,
+              41.910838
+            ],
+            [
+              12.497979,
+              41.910702
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "porta-nomentana",
+      "properties": {
+        "role": "landmark",
+        "name": "Porta Nomentana",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.502009,
+              41.908512
+            ],
+            [
+              12.502191,
+              41.908512
+            ],
+            [
+              12.502191,
+              41.908648
+            ],
+            [
+              12.502009,
+              41.908648
+            ],
+            [
+              12.502009,
+              41.908512
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "castra-praetoria",
+      "properties": {
+        "role": "landmark",
+        "name": "Castra Praetoria",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.504616,
+              41.906356
+            ],
+            [
+              12.505552,
+              41.906356
+            ],
+            [
+              12.505552,
+              41.907054
+            ],
+            [
+              12.504616,
+              41.907054
+            ],
+            [
+              12.504616,
+              41.906356
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "castra-praetoria-south",
+      "properties": {
+        "role": "landmark",
+        "name": "Centuriae Praetoriae",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.505212,
+              41.905251
+            ],
+            [
+              12.506084,
+              41.905251
+            ],
+            [
+              12.506084,
+              41.905901
+            ],
+            [
+              12.505212,
+              41.905901
+            ],
+            [
+              12.505212,
+              41.905251
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "castra-praetoria-stores",
+      "properties": {
+        "role": "landmark",
+        "name": "Horrea Castrorum Praetoriorum",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.505777,
+              41.904574
+            ],
+            [
+              12.506263,
+              41.904574
+            ],
+            [
+              12.506263,
+              41.904936
+            ],
+            [
+              12.505777,
+              41.904936
+            ],
+            [
+              12.505777,
+              41.904574
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "arcus-gordiani",
+      "properties": {
+        "role": "landmark",
+        "name": "Arcus Gordiani",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.504875,
+              41.905954
+            ],
+            [
+              12.505139,
+              41.905954
+            ],
+            [
+              12.505139,
+              41.90615
+            ],
+            [
+              12.504875,
+              41.90615
+            ],
+            [
+              12.504875,
+              41.905954
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "aurelian-wall-quirinal",
+      "properties": {
+        "role": "landmark",
+        "name": "Aurelian Wall Quirinal",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.494055,
+              41.910692
+            ],
+            [
+              12.494345,
+              41.910692
+            ],
+            [
+              12.494345,
+              41.910908
+            ],
+            [
+              12.494055,
+              41.910908
+            ],
+            [
+              12.494055,
+              41.910692
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "servian-wall-quirinal",
+      "properties": {
+        "role": "landmark",
+        "name": "Servian Wall Quirinal",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.499655,
+              41.904452
+            ],
+            [
+              12.499945,
+              41.904452
+            ],
+            [
+              12.499945,
+              41.904668
+            ],
+            [
+              12.499655,
+              41.904668
+            ],
+            [
+              12.499655,
+              41.904452
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "peribolus-diocletiani",
+      "properties": {
+        "role": "landmark",
+        "name": "Peribolus Thermarum Diocletiani",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.495555,
+              41.904392
+            ],
+            [
+              12.495845,
+              41.904392
+            ],
+            [
+              12.495845,
+              41.904608
+            ],
+            [
+              12.495555,
+              41.904608
+            ],
+            [
+              12.495555,
+              41.904392
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "cellae-castrorum",
+      "properties": {
+        "role": "landmark",
+        "name": "Cellae Castrorum Praetoriorum",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.509255,
+              41.906092
+            ],
+            [
+              12.509545,
+              41.906092
+            ],
+            [
+              12.509545,
+              41.906308
+            ],
+            [
+              12.509255,
+              41.906308
+            ],
+            [
+              12.509255,
+              41.906092
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "aqua-virgo",
+      "properties": {
+        "role": "landmark",
+        "name": "Aqua Virgo",
+        "late": true,
+        "stage": "quirinal"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              12.484735,
+              41.903352
+            ],
+            [
+              12.485025,
+              41.903352
+            ],
+            [
+              12.485025,
+              41.903568
+            ],
+            [
+              12.484735,
+              41.903568
+            ],
+            [
+              12.484735,
+              41.903352
             ]
           ]
         ]

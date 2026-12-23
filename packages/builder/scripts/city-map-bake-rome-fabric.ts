@@ -94,13 +94,15 @@ export interface DistrictObstacles {
   replaces?: ReadonlySet<string>;
   /** Also keeps lots off narrow paths that would pass between a lot's corners. */
   narrowPaths?: boolean;
+  /** Ground where the plain houses of the base city stood for a district not yet drawn: they make room for its own blocks. */
+  clears?: readonly P[];
   /** The city outline this district may build in when it reaches past the earlier one. */
   outline?: readonly P[];
 }
 
 type Placed = { rings: P[][]; box: [number, number, number, number] };
 const plazasOf = (covers: readonly RawCover[]): Placed[] =>
-  covers.filter((c) => c.kind === "square" || c.kind === "garden").map((c) => ({ rings: c.rings, box: boxOf(c.rings[0]!) }));
+  covers.filter((c) => c.kind === "square" || c.kind === "garden" || (c.kind === "grass" && c.quirinal)).map((c) => ({ rings: c.rings, box: boxOf(c.rings[0]!) }));
 
 /**
  * Generates dense street-fronting Roman insulae, aristocratic courtyard domus and anchored households.
@@ -300,7 +302,7 @@ export function buildUrbanFabric(
     out.forEach((b, i) => {
       const outer = b.rings[0]!;
       if (hitsAny(b.rings, districtMonuments, metres(1.2)) || hitsAny(b.rings, districtPlazas, 0) ||
-        nearWays(outer, district.ways, metres(1.1))) out[i] = { ...b, superseded: true };
+        nearWays(outer, district.ways, metres(1.1)) || (district.clears && !b.name && pointInPolygon(outer[0]!, district.clears))) out[i] = { ...b, superseded: true };
     });
     const superseded = new Set(out.filter((b) => b.superseded).map((b) => b.rings));
     const replaced = new Set(monuments.filter((m) => m.name && district.replaces?.has(m.name)).map((m) => m.rings));
@@ -327,6 +329,8 @@ export function buildTrees(
   water: readonly P[][][],
   /** The outline the Esquiline Part B gardens grow in. */
   eastOutline: readonly P[] = outline,
+  /** The outline the Quirinal gardens grow in. */
+  northOutline: readonly P[] = eastOutline,
 ): P[] {
   const rand = rng(320_1337);
   const green = covers.filter((c) => c.kind === "garden" || c.kind === "trees");
@@ -340,7 +344,7 @@ export function buildTrees(
     for (let x = l + 2; x < r - 2; x += step) {
       for (let z = n + 2; z < f - 2; z += step) {
         const pt: P = [x + (rand() - 0.5) * 3.2, z + (rand() - 0.5) * 3.2];
-        if (!pointInPolygon(pt, area.rings[0]!) || !pointInPolygon(pt, area.esquilineB ? eastOutline : outline)) continue;
+        if (!pointInPolygon(pt, area.rings[0]!) || !pointInPolygon(pt, area.quirinal ? northOutline : area.esquilineB ? eastOutline : outline)) continue;
         if (area.ghost || inBuilding(pt) || inWater([pt], water) || nearWays([pt], ways, 1.4)) continue;
         trees.push(pt);
       }

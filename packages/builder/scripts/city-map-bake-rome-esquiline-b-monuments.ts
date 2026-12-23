@@ -11,7 +11,8 @@ import {
   type EsquilineBSite,
 } from "./city-map-bake-rome-esquiline-b-data.ts";
 
-function siteRings(x: number, z: number, s: EsquilineBSite): P[][] {
+/** The rings of a site: its own plan, an oval, a courtyard or a rectangle. */
+export function siteRings(x: number, z: number, s: EsquilineBSite): P[][] {
   if (s.plan) {
     const a = (s.deg * Math.PI) / 180, c = Math.cos(a), n = Math.sin(a);
     return [s.plan.map(([u, v]): P => [x + (u * c - v * n) / CITY_UNIT, z + (u * n + v * c) / CITY_UNIT])];

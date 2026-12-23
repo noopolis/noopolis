@@ -25,6 +25,8 @@ export interface RawCover {
   esquiline?: true;
   /** A cover of the Esquiline Part B district, laid after Part A. */
   esquilineB?: true;
+  /** A cover of the Quirinal district, laid last. */
+  quirinal?: true;
   /** Drawn nowhere: it keeps its slot in the tree stream so the trees of every later cover stay where they were. */
   ghost?: boolean;
 }
@@ -44,6 +46,8 @@ export interface RawWay {
   esquiline?: true;
   /** A street of the Esquiline Part B district, laid after Part A. */
   esquilineB?: true;
+  /** A street of the Quirinal district, laid last. */
+  quirinal?: true;
   /** A lane laid between standing houses: it asks them for a hand's breadth beside it, not for a street's clearance. */
   alley?: true;
   points: P[];

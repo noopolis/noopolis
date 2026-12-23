@@ -3,6 +3,7 @@
 // keeps its slot as superseded. Runs after the streets are drawn; an alley is reconstructed and unnamed.
 import type { P } from "./city-map-geometry.ts";
 import { ARCADES } from "./city-map-bake-rome-clearways-data.ts";
+import { QUIRINAL_DOORS } from "./city-map-bake-rome-quirinal-data.ts";
 import { Ground } from "./city-map-bake-rome-infill.ts";
 import { metres, type RawBuilding } from "./city-map-bake-rome-monuments.ts";
 import type { RawCover, RawWay } from "./city-map-bake-rome-streets.ts";
@@ -16,6 +17,7 @@ export const ALLEY_PLACES: readonly string[] = [
   "Insula Vici Iugarii", "Insula Collis Oppii", "Domus of the Palatine Clerks", "Via Lata Courtyard Insula", "Transtiberim Commercial Insulae",
   "Insula Portuensis", "Domus Cilonis", "Domus Aventino", "Privata Traiani", "Domus Claudiana", "Insula Clivi Scauri", "Domus Carinarum",
   "Domus Cispia", "Basilica Ulpia", "Forum of Trajan", "Campus Codetanus",
+  "Insula Viae Salariae Veteris",
 ];
 /** Fields wide enough that the layout looks for their way in from the middle: the alley runs on this far (units) into them. */
 const INTO: Readonly<Record<string, number>> = { "Campus Codetanus": 10 };
@@ -27,6 +29,20 @@ const REACH = 130;
 const ROOM = metres(ALLEY_WIDTH_M / 2 + 0.25) + 0.25;
 /** A step through a plain house counts as this many steps in the open. */
 const THROUGH_HOUSE = 9;
+
+/** The point one unit outside the door of a ring, straight out from its wall; `door` is in metres from the middle of the ring. */
+function beforeDoor(ring: readonly P[], door: readonly [number, number]): P {
+  const mean = (k: 0 | 1): number => ring.reduce((sum, p) => sum + p[k], 0) / ring.length, at: P = [mean(0) + metres(door[0]), mean(1) + metres(door[1])];
+  let best = Infinity, out: P = at;
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length]!, dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz) || 1, off = ((at[0] - a[0]) * dz - (at[1] - a[1]) * dx) / length;
+    const along = ((at[0] - a[0]) * dx + (at[1] - a[1]) * dz) / length, away = Math.hypot(off, Math.max(0, -along, along - length));
+    if (away >= best) return;
+    const side = Math.sign((mean(0) - a[0]) * dz - (mean(1) - a[1]) * dx) || 1;
+    best = away; out = [at[0] - (side * dz) / length, at[1] + (side * dx) / length];
+  });
+  return out;
+}
 
 const plain = (b: RawBuilding): boolean => !b.name && (b.use === "house" || b.use === "shop" || b.use === "works");
 
@@ -54,7 +70,7 @@ class Queue {
   }
 }
 
-function alleyTo(ring: readonly P[], open: boolean, standing: readonly RawBuilding[], ways: readonly RawWay[], water: readonly P[][][]): RawWay | undefined {
+function alleyTo(ring: readonly P[], open: boolean, standing: readonly RawBuilding[], ways: readonly RawWay[], water: readonly P[][][], before?: P): RawWay | undefined {
   const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
   const box = [Math.min(...xs) - REACH, Math.min(...zs) - REACH, Math.max(...xs) + REACH, Math.max(...zs) + REACH] as const;
   const near = (r: readonly P[]): boolean => r.some((p) => p[0] > box[0] && p[0] < box[2] && p[1] > box[1] && p[1] < box[3]);
@@ -67,9 +83,10 @@ function alleyTo(ring: readonly P[], open: boolean, standing: readonly RawBuildi
   for (const g of [hard, soft, street, own]) g.measure();
   const { cols, rows } = hard, cost = new Float64Array(cols * rows).fill(Infinity), from = new Int32Array(cols * rows).fill(-1), queue = new Queue();
   const inside = (cell: number): boolean => own.distance[cell] === 0;
+  const atDoor = (cell: number): boolean => { const p = hard.at(cell % cols, Math.floor(cell / cols)); return !before || Math.hypot(p[0] - before[0], p[1] - before[1]) < 0.6; };
   // An open square is reached at its edge from outside, a building in front of its wall.
-  cost.forEach((_, cell) => { const d = own.distance[cell]!; if (!inside(cell) && d > (open ? 0 : 0.6) && d < (open ? 0.8 : 1.4) && hard.distance[cell]! >= ROOM) { cost[cell] = 0; queue.push(0, cell); } });
-  const step = (cell: number): number => (hard.distance[cell]! < ROOM || inside(cell) ? Infinity : soft.distance[cell]! < ROOM ? THROUGH_HOUSE : 1);
+  cost.forEach((_, cell) => { const d = own.distance[cell]!; if (!inside(cell) && d > (open ? 0 : 0.6) && d < (open ? 0.8 : before ? 2 : 1.4) && (!before || d >= ROOM) && hard.distance[cell]! >= ROOM && atDoor(cell)) { cost[cell] = 0; queue.push(0, cell); } });
+  const step = (cell: number): number => (hard.distance[cell]! < ROOM || inside(cell) || (before && own.distance[cell]! < ROOM) ? Infinity : soft.distance[cell]! < ROOM ? THROUGH_HOUSE : 1);
   let end = -1;
   while (queue.size) {
     const [c, cell] = queue.pop();
@@ -97,16 +114,17 @@ function alleyTo(ring: readonly P[], open: boolean, standing: readonly RawBuildi
     k = next;
     points.push(at(cells[k]!));
   }
+  if (before) points[0] = before;
   return { kind: "footway", widthM: ALLEY_WIDTH_M, points };
 }
 
 /** An alley, from the door out to the street, for every place of ALLEY_PLACES that is standing. */
 export function doorAlleys(buildings: readonly RawBuilding[], covers: readonly RawCover[], ways: readonly RawWay[], water: readonly P[][][]): RawWay[] {
   const standing = buildings.filter((b) => !b.superseded), out: RawWay[] = [];
-  for (const name of ALLEY_PLACES) {
+  for (const name of [...ALLEY_PLACES, ...Object.keys(QUIRINAL_DOORS)]) {
     const building = standing.find((b) => b.name === name), cover = building ? undefined : covers.find((c) => c.name === name && !c.ghost);
     const ring = (building ?? cover)?.rings[0];
-    const alley = ring && alleyTo(ring, !building, standing, [...ways, ...out], water);
+    const door = QUIRINAL_DOORS[name], alley = ring && alleyTo(ring, !building, standing, [...ways, ...out], water, door && beforeDoor(ring, door));
     const into = INTO[name], first = alley?.points[0];
     if (into && ring && first) {
       const x = ring.reduce((sum, p) => sum + p[0], 0) / ring.length - first[0], z = ring.reduce((sum, p) => sum + p[1], 0) / ring.length - first[1], k = into / Math.hypot(x, z);

@@ -72,8 +72,8 @@ export const WALL_ENDS: readonly { building: number; name: string; from: P; to: 
 ];
 
 /** The clear openings of a gate or arch: [centre along the gate, clear width], and half its depth. `approachM` shortens the
- *  straight way in where something else stands close. */
-export interface Passage { building: number; name: string; openings: readonly (readonly [number, number])[]; depthM: number; approachM?: number }
+ *  straight way in where something else stands close. A gate laid after the last lots is found by its name alone. */
+export interface Passage { building?: number; name: string; openings: readonly (readonly [number, number])[]; depthM: number; approachM?: number }
 export const PASSAGES: readonly Passage[] = [
   { building: 83, name: "Arcus Novus of Diocletian", openings: [[0, 5]], depthM: 3.3 },
   { building: 84, name: "Arch of Claudius", openings: [[0, 5]], depthM: 3.3 },
@@ -93,7 +93,13 @@ export const PASSAGES: readonly Passage[] = [
   { building: 7226, name: "Arch of Constantine", openings: [[0, 7.4]], depthM: 4.9 },
   { building: 7256, name: "Porta Praenestina", openings: [[-7.5, 5.4], [7.5, 5.4]], depthM: 3.6 },
   { building: 7257, name: "Porta Tiburtina", openings: [[0, 8.9]], depthM: 3.8 },
+  { name: "Porta Collina", openings: [[0, 5.4]], depthM: 3.1 },
+  { name: "Porta Viminalis", openings: [[0, 5.4]], depthM: 3.1 },
+  { name: "Porta Pinciana", openings: [[0, 7.9]], depthM: 3.8 },
+  { name: "Porta Salaria", openings: [[0, 8.9]], depthM: 3.9 },
+  { name: "Porta Nomentana", openings: [[0, 8.9]], depthM: 3.9 },
+  { name: "Arcus Gordiani", openings: [[0, 6]], depthM: 3.5 },
 ];
 
 /** Aqueduct arcades drawn with a pier every 9.8 m or less (at least 8 bays a piece): a street crosses in the middle of a bay. */
-export const ARCADES: ReadonlySet<string> = new Set(["Arcus Neroniani", "Arcus Antoniniani"]);
+export const ARCADES: ReadonlySet<string> = new Set(["Arcus Neroniani", "Arcus Antoniniani", "Aqua Virgo"]);
