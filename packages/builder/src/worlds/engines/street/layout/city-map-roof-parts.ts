@@ -44,6 +44,8 @@ export interface RealRoofsFile extends CityRoofsFile {
   /** Those of them that stand over a path or a track through a mapped house: which one, the house, and the height the
    *  gate leaves open (in REGION_STEPs), three by three. */
   gates?: number[];
+  /** What street photos show of the fronts (surveyed-fronts.ts): building and front, pair by pair. */
+  fronts?: number[];
 }
 
 export const planeAt = (p: RoofPlane, x: number, z: number): number => p.h + p.gx * (x - p.x) + p.gz * (z - p.z);

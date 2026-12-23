@@ -11,7 +11,7 @@ import type { FacadeStyleId } from "../../../shared/three/index.ts";
 /** What of a backdrop building's shell its walls are drawn from. */
 export interface WallShell extends RoofLineShell {
   building: { index: number; rings: readonly (readonly Point2[])[] };
-  wall: Rgb; floor: number; band: number; seed: number; style: FacadeStyleId; area: number; plots?: (seed: number) => Rgb; wallFinish?: AncientFinish;
+  wall: Rgb; floor: number; band: number; seed: number; style: FacadeStyleId; area: number; plots?: (seed: number) => Rgb; front?: number; wallFinish?: AncientFinish;
 }
 
 // The ground storey's height in units and how dark a wall's foot is; PLOT_PROBE is how far in from a wall the roof
@@ -78,7 +78,7 @@ export function raisedSide(facades: FacadeSink, shell: WallShell, model: RoofMod
     if (Math.min(hi[0] - lo[0], hi[1] - lo[1]) < STOREY) return false;
     const dx = r[0] - p[0], dz = r[1] - p[1], length = Math.hypot(dx, dz) || 1, shade = 0.9 * wallLight(dz / length, -dx / length);
     const plot = shell.plots ? hashOf(shell.seed + model.pieces.indexOf(at) + 1) : shell.seed;
-    const wall = facadeWall(shell.style, plot, length, shell.area, shade, false);
+    const wall = facadeWall(shell.style, plot, length, shell.area, shade, !!shell.front);
     piece(facades, shell, { a: p, wall, shade, roof: hi, color: shell.plots?.(plot) ?? shell.wall }, p, r, lo[0], lo[1], hi[0], hi[1]);
     return true;
   };

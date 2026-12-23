@@ -16,7 +16,7 @@ vec3 sampleWallSurface(
   outN = N;
   outRough = 0.84;
   outCavity = 1.0;
-  if (obs <= 0.001 || style > 6.5) return baseAlbedo;
+  if (obs <= 0.001 || (style > 6.5 && !frontKnown)) return baseAlbedo;
   float pick = rand(seed, 3.0, 11.0);
   float layer = 3.0;
   float tile = 2.4;
@@ -37,8 +37,9 @@ vec3 sampleWallSurface(
     layer = pick < 0.38 ? 2.0 : (pick < 0.72 ? 3.0 : 1.0);
     tile = layer < 1.5 ? 1.85 : (layer < 2.5 ? 1.45 : 2.4);
     bump = layer < 2.5 ? 0.54 : 0.36;
-    if (houseWallKnown && facadeMode > 1.5 && facadeMode < 2.5) { layer = 3.0; tile = 2.4; bump = 0.36; } // A Berlin front is plaster.
   }
+  // A Berlin front is plaster, where it is not cut stone.
+  if (houseWallKnown && facadeMode > 1.5 && facadeMode < 2.5) { layer = frontStone ? 1.0 : 3.0; tile = frontStone ? 1.9 : 2.4; bump = 0.36; }
   vec2 uv = vec2(along * bay / tile + seed * 0.137, up / tile + seed * 0.073);
   vec3 modAlb = texture(detailAlb, vec3(uv, layer)).rgb * 2.0;
   vec4 nrm = texture(detailNrm, vec3(uv, layer));

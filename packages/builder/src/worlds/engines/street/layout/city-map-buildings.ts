@@ -33,6 +33,8 @@ export interface MapBuilding {
   roofModel?: RoofModel;
   // What most of its surveyed roof is laid with; a surveyed dome or spire without a model takes it whole.
   cover?: RoofPaint;
+  // What a street photo shows of its front (surveyed-fronts.ts).
+  front?: number;
   // A train shed: a roof of steel and glass high over the tracks, with no walls or windows (city-map-data.ts).
   shed?: true;
 }

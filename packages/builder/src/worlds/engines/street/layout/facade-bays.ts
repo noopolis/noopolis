@@ -2,6 +2,7 @@
 // and the layout that puts things in those bays (the red-light window rooms): the facade style by use and year, the
 // bay width by wall length (canal houses two or three bays); the red window door's opening is shared/layout/red-door.ts.
 import type { MapBuilding } from "./city-map-data.ts";
+import { frontStyle } from "./surveyed-fronts.ts";
 
 // The facade shader's styles (shared/three/facade-shader.ts FacadeStyle), by the same numbers.
 export const WallStyle = { blank: 0, house: 1, shop: 2, block: 3, church: 4, boat: 5, works: 6, curtain: 7 } as const;
@@ -14,6 +15,7 @@ export const NARROWEST = 0.7;
 const SMALL_HOUSE = 140, LARGE_BAY = 1.25;
 
 export function wallStyle(building: MapBuilding): WallStyleId {
+  if (building.front) return frontStyle(building.front);
   switch (building.use) {
     case "houseboat": return WallStyle.boat;
     case "church": return WallStyle.church;

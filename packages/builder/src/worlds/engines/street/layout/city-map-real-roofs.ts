@@ -80,6 +80,10 @@ export function withRealRoofs(map: CityMap, file: RealRoofsFile): CityMap {
     const known = buildings[local(floors[i]!)];
     if (known) buildings[known.index] = { ...known, base: floors[i + 1]! * REGION_STEP };
   }
+  for (let i = 0; i + 1 < (file.fronts?.length ?? 0); i += 2) {
+    const known = buildings[local(file.fronts![i]!)];
+    if (known) buildings[known.index] = { ...known, front: file.fronts![i + 1]! };
+  }
   for (const known of (file.gone ?? []).map((index) => buildings[local(index)])) if (known) buildings[known.index] = { ...known, hidden: true };
   const lacked: MapBuilding[] = [];
   const gates = new Map<number, [number, number]>();

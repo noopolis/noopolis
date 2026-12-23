@@ -5,9 +5,12 @@
 import { cityById } from "../layout/city-registry.ts";
 import type { MapBuilding } from "../layout/city-map-data.ts";
 import { typologyOf } from "../layout/city-map-homes.ts";
+import { Front, frontOf, hasPart } from "../layout/surveyed-fronts.ts";
 import { facadeStyle, facadeWall } from "./city-backdrop-facades.ts";
+import type { Point2 } from "../layout/street-path-types.ts";
 import type { DressedShell } from "./city-backdrop-porteno.ts";
-import { hashOf, rgb, wallLight, type BackdropSink, type Rgb } from "./city-backdrop-sink.ts";
+import { hashOf, rgb, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
+import { piece, type WallShell } from "./city-backdrop-wall-pieces.ts";
 import type { ExposedEdge } from "./city-backdrop-zakkyo.ts";
 
 // The facade shader's storeys (shared/three/facade-shader.ts): a taller ground floor, then even storeys.
@@ -75,24 +78,46 @@ function loggias(sink: BackdropSink, f: Frame, floor: number, eave: number, bay:
     }
 }
 
+// Bay windows in the columns `cols`, from the first floor to under the top one: a box of the wall with slanted sides, a
+// window in its front on every storey, and a stone slab under and over it.
+function bayWindows(sink: BackdropSink, facades: FacadeSink, f: Frame, shell: WallShell, eave: number, bay: number, cols: readonly number[]): void {
+  const storeys = Math.floor((eave - shell.floor - GROUND - .5) / STOREY), y0 = shell.floor + GROUND - .1, y1 = shell.floor + GROUND + storeys * STOREY - .02;
+  if (storeys < 2) return;
+  const depth = .36, slant = .3, on = (s: number, out: number): Point2 => { const [x, , z] = at(f, s, out, 0); return [x, z]; };
+  for (const c of cols) {
+    const s0 = c * bay, s1 = s0 + bay, line = [on(s0 - slant, 0), on(s0, depth), on(s1, depth), on(s1 + slant, 0)];
+    for (let i = 0; i < 3; i++) {
+      const p = line[i]!, r = line[i + 1]!, length = Math.hypot(r[0] - p[0], r[1] - p[1]), shade = wallLight((r[1] - p[1]) / length, (p[0] - r[0]) / length);
+      const wall = facadeWall(i === 1 ? shell.style : 0, shell.seed, length, shell.area, shade, true);
+      piece(facades, shell, { a: p, wall, shade, roof: [y1 + .24, y1 + .24], color: shell.wall }, p, r, y0, y0, y1, y1);
+    }
+    for (const [lo, hi] of [[y0 - .08, y0], [y1, y1 + .08]] as const) ledge(sink, f, s0 - slant * .6, s1 + slant * .6, depth + .03, lo, hi, SLAB);
+  }
+}
+
 /** Dresses one backdrop building's longest street front as an Altbau or a Plattenbau, under its eave (the walls' top,
  *  below a mansard); nothing for anything else. */
-export function drawAltbauFront(sink: BackdropSink, cityId: string, shell: DressedShell, exposed: readonly ExposedEdge[], under: number | ((front: ExposedEdge) => number)): void {
-  const kind = frontKind(cityId, shell.building);
+export function drawAltbauFront(sink: BackdropSink, cityId: string, shell: DressedShell & Partial<WallShell>, exposed: readonly ExposedEdge[], under: number | ((front: ExposedEdge) => number),
+  facades?: FacadeSink): void {
+  // A front a photo has shown has the parts of the photo, any other what its kind of house mostly has.
+  const seen = shell.front ?? 0, slab = frontOf(seen) === Front.slab, known = !!seen;
+  const kind = known ? (slab ? "platte" : "altbau") : frontKind(cityId, shell.building);
   const front = [...exposed].filter((e) => e.length >= 2.4).sort((x, y) => y.length - x.length)[0];
   if (!kind || !front) return;
   const eave = typeof under === "number" ? under : under(front);
   if (eave - shell.floor < GROUND + 2 * STOREY) return;
+  if (known && !slab && frontOf(seen) !== Front.old && !hasPart(seen, Front.balconies | Front.bays)) return;
   const f = frameOf(front), { bay, count } = columns(shell, front), h = hashOf(shell.seed + 5);
   if (kind === "altbau") {
     // The main cornice under the roof, a little proud over the stucco band the shader paints.
-    if (!shell.gable) ledge(sink, f, 0, front.length, .16, eave - .2, eave - .04, SLAB);
+    if (!shell.gable && (!known || frontOf(seen) === Front.old)) ledge(sink, f, 0, front.length, .16, eave - .2, eave - .04, SLAB);
     if (count < 3) return;
     const cols = count >= 6 && (h & 1) ? [1, count - 2] : [Math.floor(count / 2)];
-    balconies(sink, f, shell.floor, eave, bay, cols);
+    if (facades && hasPart(seen, Front.bays)) bayWindows(sink, facades, f, shell as WallShell, eave, bay, count >= 6 ? [1, count - 2] : [Math.floor(count / 2)]);
+    if (!known || hasPart(seen, Front.balconies)) balconies(sink, f, shell.floor, eave, bay, cols);
     return;
   }
-  if (count < 4) return;
+  if (count < 4 || (known && !hasPart(seen, Front.balconies))) return;
   const cols: number[] = [];
   for (let c = 1 + (h % 2); c + 2 <= count; c += 4) cols.push(c);
   loggias(sink, f, shell.floor, eave, bay, cols);

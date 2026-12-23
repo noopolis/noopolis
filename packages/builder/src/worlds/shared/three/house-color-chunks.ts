@@ -17,7 +17,7 @@ vec4 sampleHouseMap(sampler2D mapTex,vec3 N,vec3 p,float inward){
 
 export const houseColorFacadeChunk = `${houseColorUniforms}
 vec3 applyHouseWall(vec3 base,vec3 N,vec3 p,float style){
-  if(houseColorOn<.5||style>3.5)return base;
+  if(houseColorOn<.5||(style>3.5&&!frontKnown))return base;
   vec4 hw=sampleHouseMap(houseWallMap,N,p,.55);
   houseWallKnown=hw.a>.5;
   return houseWallKnown?hw.rgb:base;

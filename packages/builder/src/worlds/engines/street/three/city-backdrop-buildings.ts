@@ -26,6 +26,7 @@ import { drawPortenoBuildingDetails, hasPortenoDressing, paintedFronts } from ".
 import { typologyOf } from "../layout/city-map-homes.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { zincRise } from "../layout/city-roof-style.ts";
+import { frontSeed, frontStyle } from "../layout/surveyed-fronts.ts";
 import { seedAt } from "./city-detail-parts.ts";
 import { drawRidges, gableOf, ridgesOf, type Gable } from "./city-backdrop-ridges.ts";
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
@@ -56,7 +57,7 @@ export interface Shell {
   model?: RoofModel; covers?: RoofCovers; wallFinish?: AncientFinish;
   // A large building's walls under a stepped real roof: each run between two steps a plot of its own, in this colour.
   plots?: (seed: number) => Rgb;
-  style: FacadeStyleId; seed: number; area: number; porteno?: boolean;
+  style: FacadeStyleId; seed: number; area: number; porteno?: boolean; front?: number;
   // The mapped building whose parts overlap this one, or -1.
   group: number;
 }
@@ -139,6 +140,7 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
   const shell = shellFor(building, outline, city, maxTop);
   const facing = buildingFinishes(city, outline)?.parts?.facing;
   if (facing) { shell.wallFinish = facing.finish; shell.wall = rgb(facing.hex); }
+  if (outline.front) Object.assign(shell, { front: outline.front, style: frontStyle(outline.front), seed: frontSeed(shell.seed, outline.front) });
   shells.set(building, { outline, city, maxTop, shell });
   return shell;
 }
@@ -155,7 +157,7 @@ function shellFor(building: MapBuilding, outline: MapBuilding, city: string, max
   delete real.gable;
   delete real.spire;
   delete real.platform;
-  const size = shell.area, plots = plain && size >= PLOT_AREA ? (seed: number): Rgb => wallColor(outline, seed, city, size) : undefined;
+  const size = shell.area, plots = plain && !outline.front && size >= PLOT_AREA ? (seed: number): Rgb => wallColor(outline, seed, city, size) : undefined;
   return { ...real, model, ...(plots && { plots }), top: GROUND_Y + roofRange(model, building.rings)[1],
     roof: plain ? pick(SLATES, shell.seed >>> 5) : shell.roof, covers: plain ? roofCovers(building) : plainCovers(shell.roof, shell.roof, laid?.cover) };
 }
@@ -270,7 +272,7 @@ export function* drawBuildingsInSteps(sink: BackdropSink, walled: WallSinks, own
     else if (s.building.use === "houseboat") drawHull(sink, s.building.rings[0]!, s.seed, city);
     yield* roof(sink, walled.facades, s, covered);
     if (classical) drawClassicalBuildingDetails(sink, s, city);
-    else if (exposed && altbau) drawAltbauFront(sink, city, s, exposed, (e) => eaveOver(s, e));
+    else if (exposed && altbau) drawAltbauFront(sink, city, s, exposed, (e) => eaveOver(s, e), walled.facades);
     else if (exposed) (porteno ? drawPortenoBuildingDetails : drawZakkyoBuildingDetails)(sink, walled.facades, city, s, exposed, walled.red.get(s.building.index));
     walled.spans?.set(s.building.index, [flats, sink.floats / 6, facades, walled.facades.floats / 10]);
   }
@@ -327,7 +329,7 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
       if (length < 1e-6) continue;
       const shade = light * wallLight(dz / length, -dx / length);
       const style = fronts?.has(i) && shell.style <= 3 && shell.style > 0 && shell.porteno ? 2 : shell.style;
-      const open = facadeWall(style, shell.seed, length, shell.area, shade, false), columns = ri === 0 ? reds?.get(i) : undefined;
+      const open = facadeWall(style, shell.seed, length, shell.area, shade, !!shell.front), columns = ri === 0 ? reds?.get(i) : undefined;
       const door = columns && facadeWall(style, shell.seed, length, shell.area, shade, true);
       const blank = blankWall(shell.seed, shade);
       const at = (wall: FacadeWall, roof?: readonly [number, number], color = shell.wall): Face => roof ? { a, wall, shade, roof, color } : { a, wall, shade, color };
@@ -340,7 +342,7 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
           const p = points[j]!, r = points[j + 1]!;
           const [hp, hr] = runOf(shell, p, r, true), run = shell.model ? [hp, hr] as const : undefined;
           const plot = plotOf(shell, p, r), color = plot === shell.seed || !shell.plots ? shell.wall : shell.plots(plot);
-          const front = plot === shell.seed ? open : facadeWall(style, plot, length, shell.area, shade, false);
+          const front = plot === shell.seed ? open : facadeWall(style, plot, length, shell.area, shade, !!shell.front);
           const face = at(door && inRedColumn(a, p, r, open.bay, columns) ? door : front, run, color);
           if (twin && covers(twin, shell, p, r)) {
             // Only what shows above the twin, and under its raised floor.
