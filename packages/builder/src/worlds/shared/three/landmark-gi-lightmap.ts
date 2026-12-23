@@ -270,7 +270,7 @@ ${ENV_ROUGH_GLSL}${STATION_FLOOR_GLSL}${INDOOR_DAY_GLSL}`,
       )
       .replace("#include <colorspace_fragment>", "gl_FragColor.rgb = hbfIndoorDay(hbfFilmicSrgb(gl_FragColor.rgb, 1.0), HBF_PAINT, smoothstep(0.3, 0.8, -vHbfLocalNorm.y), uHbfEye, uSkyGain);");
   };
-  mat.customProgramCacheKey = () => `hbf-gi-filmic-${kind}-v21`;
+  mat.customProgramCacheKey = () => `hbf-gi-filmic-${kind}-v22`;
 }
 
 // At night some offices behind the outer glass are lit, storey by storey.
@@ -376,4 +376,18 @@ export function applyAgxExposureShader(
       .replace("#include <colorspace_fragment>", `gl_FragColor.rgb = hbfFilmicSrgb(gl_FragColor.rgb, ${expScale.toFixed(2)});`);
   };
   mat.customProgramCacheKey = () => `hbf-filmic-${isEmissiveOnly ? "em" : "std"}-${Math.round(expScale * 100)}-v6`;
+}
+
+/** Signs, pictures and lamps share one atlas: the corner colour holds each part's glow in red and its baked shade in green. */
+export function applyGlowShader(mat: MeshStandardMaterial, uPassMode: { value: number }): void {
+  applyAgxExposureShader(mat, uPassMode, true);
+  const filmic = mat.onBeforeCompile;
+  mat.vertexColors = true;
+  mat.onBeforeCompile = (shader, renderer) => {
+    filmic(shader, renderer);
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <color_fragment>", "diffuseColor.rgb *= vColor.g;")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor.r;");
+  };
+  mat.customProgramCacheKey = () => "hbf-glow-v1";
 }

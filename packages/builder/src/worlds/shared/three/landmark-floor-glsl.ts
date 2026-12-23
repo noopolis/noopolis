@@ -108,8 +108,11 @@ vec3 hbfFloorGloss(vec3 lp, vec3 eyeL, float skyGain) {
   vec3 seen = hbfRoomView(lp, rL, day);
   float ahead = rL.z < 0.0 ? smoothstep(-40.0, -47.0, lp.z) : smoothstep(38.0, 45.0, lp.z);
   if (lp.y > -1.0 && ahead > 0.0) seen = mix(seen, hbfHallEndView(lp, rL, rL.z < 0.0 ? -85.1 : 71.1, day), ahead);
-  float fresnel = 0.05 + 0.62 * pow(1.0 - clamp(vL.y, 0.0, 1.0), 3.0);
-  return seen * fresnel * hbfSlabJointMask(lp.xz) * mix(1.0, 0.62, day);
+  float low = 1.0 - clamp(vL.y, 0.0, 1.0);
+  // By day the stone is dull: an even shine far ahead, a little stronger near the glass fronts, with no picture in it
+  float front = max(smoothstep(-10.0, -80.0, lp.z), smoothstep(20.0, 75.0, lp.z));
+  vec3 dull = vec3(0.30, 0.34, 0.37) * mix(0.10, 0.26, front) * pow(low, 4.0);
+  return mix(seen * (0.05 + 0.62 * pow(low, 3.0)) * mix(1.0, 0.62, day), dull, smoothstep(0.1, 0.5, day)) * hbfSlabJointMask(lp.xz);
 }`;
 
 /**

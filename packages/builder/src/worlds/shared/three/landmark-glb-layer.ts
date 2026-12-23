@@ -6,11 +6,12 @@ import {
   type Material, type Object3D, type Texture, type WebGLRenderer, type WebGLRenderTarget,
 } from "three";
 import {
-  applyAgxExposureShader, applyStationShader, applyGlassMirrorShader, createGiUniforms,
+  applyAgxExposureShader, applyGlowShader, applyStationShader, applyGlassMirrorShader, createGiUniforms,
   makeInteriorEnv, makeSkyEnv, pmremFromEquirect, readHbfPassMode, syncGiUniforms, takeBakedPictures,
   type GiUniforms, type SunShadowUniforms,
 } from "./landmark-gi-lightmap.ts";
 import { eyeInFrame } from "./landmark-eye.ts";
+import { landmarkShadow, type LandmarkShadow } from "./landmark-shadow.ts";
 import type { LandmarkGlbDraw, SceneLighting } from "./scene-frame.ts";
 
 export interface LandmarkSource {
@@ -28,11 +29,6 @@ interface EnvTarget {
   readonly dayGlow: number;
 }
 
-interface ShadowProxyPair {
-  readonly source: Mesh;
-  readonly proxy: Mesh;
-}
-
 interface LoadedLandmark {
   readonly root: Group;
   readonly materials: readonly Material[];
@@ -40,7 +36,7 @@ interface LoadedLandmark {
   readonly hallGi: GiUniforms | null;
   readonly upperGi: GiUniforms | null;
   readonly tiefGi: GiUniforms | null;
-  readonly shadowPairs: readonly ShadowProxyPair[];
+  readonly shadows: readonly LandmarkShadow[];
   readonly localEnvRts: readonly WebGLRenderTarget[];
 }
 
@@ -117,7 +113,7 @@ async function parseLandmarkGlb(
 
   const envTargets: EnvTarget[] = [];
   const seenTarget = new Set<MeshStandardMaterial>();
-  const shadowPairs: ShadowProxyPair[] = [];
+  const shadows: LandmarkShadow[] = [];
 
   for (const group of gltf.scene.children) {
     const isHall = group.name === "Hbf_MainHall";
@@ -126,6 +122,7 @@ async function parseLandmarkGlb(
     const isInterior = isHall || isTief;
     const groupGi = isHall ? hallGi : isUpper ? upperGi : isTief ? tiefGi : null;
     const groupCloneCache = new Map<MeshStandardMaterial, MeshStandardMaterial>();
+    const casters: Mesh[] = [];
 
     group.traverse((obj) => {
       if (!(obj instanceof Mesh) || !obj.visible) return;
@@ -141,6 +138,7 @@ async function parseLandmarkGlb(
         const low = orig.name.toLowerCase();
         const isGlass = orig.transparent && low.includes("glass");
         const isHallFloor = low.includes("granitehall");
+        const isGlow = low.startsWith("hbfglow");
         const isPortalText = low.includes("portalheader") || low.includes("portalletters");
         const isEmissive = orig.emissiveIntensity > 0.05 && (orig.emissive.r + orig.emissive.g + orig.emissive.b > 0.05);
         if (!isGlass && !isPortalText && !isTief) castsShadow = true;
@@ -186,6 +184,10 @@ async function parseLandmarkGlb(
             groupCloneCache.set(orig, cloned);
           }
           mat = cloned;
+        } else if (isGlow) {
+          mat = groupCloneCache.get(orig) ?? orig.clone();
+          if (!groupCloneCache.has(orig)) applyGlowShader(mat, passModeUniform);
+          groupCloneCache.set(orig, mat);
         } else {
           if (hasColor && !isGlass && !isPortalText && !groupGi) mat.vertexColors = true;
           const isOutLetters = low.includes("portalletters") && !low.includes("portallettersin");
@@ -203,6 +205,7 @@ async function parseLandmarkGlb(
         materials.add(mat);
         if (!seenTarget.has(mat)) {
           seenTarget.add(mat);
+          const lampLit = isInterior || (isGlow && isUpper);
           const dayGlow = low.includes("daylightglass") ? 1.42 : isGlass ? mat.emissiveIntensity : 0;
           // Keep exact Cycles PBR albedo so diffuse matches Cycles; warm lower platform stone slightly.
           if (isHallFloor) { mat.roughness = 0.20; mat.metalness = 0.0; }
@@ -210,13 +213,7 @@ async function parseLandmarkGlb(
           if (low.includes("trainpart") && low.includes("glass")) {
             mat.color.setRGB(0.007, 0.010, 0.015); mat.roughness = 0.14; mat.metalness = 0.04;
           }
-          if (low.includes("banner")) mat.emissiveIntensity = 0.28;
-          else if (low.includes("warmshop")) mat.emissiveIntensity = 2.6;
-          else if (low.includes("warmshelf")) mat.emissiveIntensity = 0.92;
-          else if (low.includes("shop_")) mat.emissiveIntensity = 0.48;
-          else if (low.includes("info")) mat.emissiveIntensity = 0.76;
-          else if (low.includes("dbblue")) { mat.emissive.copy(mat.color); mat.emissiveIntensity = 0.5; }
-          else if (low.includes("sign") && !low.includes("taxi")) { mat.color.setRGB(0.62, 0.90, 1.06); mat.emissive.setRGB(0.62, 0.90, 1.06); mat.emissiveIntensity = Math.min(mat.emissiveIntensity, 0.95); }
+          if (low.includes("hallsign")) { mat.color.setRGB(0.62, 0.90, 1.06); mat.emissive.setRGB(0.62, 0.90, 1.06); mat.emissiveIntensity = Math.min(mat.emissiveIntensity, 0.95); }
           else if ((low.includes("trainpart") || (isUpper && !isGlass && !wantsGi && !isEmissive)) && !low.includes("glass")) {
             const lum = mat.color.r + mat.color.g + mat.color.b;
             const isRed = mat.color.r > 0.16 && mat.color.g < 0.08;
@@ -230,12 +227,12 @@ async function parseLandmarkGlb(
             mat.color.setRGB(1.0, 1.0, 1.0); mat.emissive.setRGB(1.0, 1.0, 1.0);
             mat.emissiveIntensity = 5.0; mat.roughness = 0.1; mat.side = FrontSide;
           }
-          mat.envMap = isInterior && !isGlass ? interiorEnv : skyEnv;
+          mat.envMap = lampLit && !isGlass ? interiorEnv : skyEnv;
           const isPortalIn = low.includes("glassportalin"), isVault = low.includes("glassvault");  // Its flat panes would each mirror another tone
           const isTrainGlass = low.includes("trainpart") && low.includes("glass");
-          const baseIntensity = isPortalIn || isVault ? 0.45 : low.includes("glassclear") ? 0.5 : isGlass ? 1.45 : isTrainGlass ? 0.10 : isHallFloor ? 0.25 : isInterior ? 0.35 : 0.85;
+          const baseIntensity = isPortalIn || isVault ? 0.45 : low.includes("glassclear") ? 0.5 : isGlass ? 1.45 : isTrainGlass ? 0.10 : isHallFloor ? 0.25 : lampLit ? 0.35 : 0.85;
           mat.envMapIntensity = baseIntensity;
-          envTargets.push({ mat, baseIntensity, isInterior, dayGlow });
+          envTargets.push({ mat, baseIntensity, isInterior: lampLit, dayGlow });
         }
         if (mat.transparent && !low.includes("glassportal") && !low.includes("portalletters")) {
           mat.depthWrite = false;
@@ -245,15 +242,12 @@ async function parseLandmarkGlb(
         return mat;
       });
       obj.material = Array.isArray(obj.material) ? nextList : nextList[0]!;
-      if (castsShadow) {
-        const proxy = new Mesh(obj.geometry);
-        proxy.frustumCulled = false;
-        proxy.matrixAutoUpdate = false;
-        shadowPairs.push({ source: obj, proxy });
-      }
+      if (castsShadow) casters.push(obj);
     });
+    const shadow = landmarkShadow(group, casters);
+    if (shadow) shadows.push(shadow);
   }
-  return { root, materials: [...materials], envTargets, hallGi, upperGi, tiefGi, shadowPairs, localEnvRts };
+  return { root, materials: [...materials], envTargets, hallGi, upperGi, tiefGi, shadows, localEnvRts };
 }
 
 function disposeLandmark(entry: LoadedLandmark): void {
@@ -261,6 +255,7 @@ function disposeLandmark(entry: LoadedLandmark): void {
   entry.root.traverse((obj) => {
     if (obj instanceof Mesh) obj.geometry.dispose();
   });
+  for (const { proxy } of entry.shadows) proxy.geometry.dispose();
   for (const mat of entry.materials) {
     if (mat instanceof MeshStandardMaterial) {
       for (const tex of [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.emissiveMap, mat.aoMap, mat.lightMap]) {
@@ -314,11 +309,10 @@ export class LandmarkGlbLayer {
       entry.root.rotation.set(0, -draw.yaw, 0);
       entry.root.scale.setScalar(draw.scale);
       entry.root.updateMatrixWorld(true);
-      for (const pair of entry.shadowPairs) {
-        if (!pair.source.visible) continue;
-        pair.proxy.matrix.copy(pair.source.matrixWorld);
-        pair.proxy.matrixWorld.copy(pair.source.matrixWorld);
-        out.push(pair.proxy);
+      for (const { source, proxy } of entry.shadows) {
+        proxy.matrix.copy(source.matrixWorld);
+        proxy.matrixWorld.copy(source.matrixWorld);
+        out.push(proxy);
       }
     }
     return out;
