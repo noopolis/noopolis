@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { decodeSurveyTile, type CitySurveyIndexFile } from "./city-map-survey.ts";
 import { packShift, SHIFT_ROOM, SHIFT_SIDE, shiftIn, unpackShift } from "./city-survey-shift.ts";
 import { provideSurvey, resetSurvey, surveyShift } from "./city-survey-tiles.ts";
@@ -6,7 +6,7 @@ import { provideSurvey, resetSurvey, surveyShift } from "./city-survey-tiles.ts"
 const INDEX: CitySurveyIndexFile = { version: 1, unit: 2.4, tileSize: 48, origin: [-96, -96], tiles: ["0_0", "1_0"], sources: [] };
 const ground = [[0, 0, 0], [0, 0, 4800, 0, 0, 4800]];
 const all = (dx: number, dz: number): number[][] => packShift(new Int16Array(SHIFT_SIDE * SHIFT_SIDE * 2).map((_, i) => i % 2 ? dz : dx));
-afterEach(resetSurvey);
+afterEach(() => { resetSurvey(); vi.restoreAllMocks(); });
 
 test("a tile's areas, kerbs and objects come back in the map's units", () => {
   const tile = decodeSurveyTile({ a: [[[1, 0, 500], [0, 0, 240, 0, 0, 480]]], e: [[1, 0, 0, 480, 0]], o: [[0, 240, 480, 1571, 3]] }, { ...INDEX, tiles: new Set(INDEX.tiles), stops: new Set(), trees: new Map() }, 1, 0);
@@ -26,8 +26,10 @@ test("a shift grid keeps its steps and reads between its nodes", () => {
 });
 
 test("a walker's shift eases in and never jumps, on a tile, over its edge or toward one still to come", () => {
+  const t0 = 1000; // The tiles arrive at a set time, however busy the machine is.
+  vi.spyOn(performance, "now").mockReturnValue(t0);
   provideSurvey("berlin", INDEX, { "0_0": { a: [ground], w: all(240, 0) }, "1_0": { a: [ground], w: all(240, 0) } });
-  const t0 = performance.now(), out: [number, number] = [0, 0], at = (x: number, z: number, ms: number): number => { surveyShift("berlin", "walkShift", x, z, out, t0 + ms); return out[0]; };
+  const out: [number, number] = [0, 0], at = (x: number, z: number, ms: number): number => { surveyShift("berlin", "walkShift", x, z, out, t0 + ms); return out[0]; };
   expect(at(-72, -72, 0)).toBeLessThan(.05);
   expect(at(-72, -72, 5000)).toBeCloseTo(1);
   for (let x = -90, last = at(x, -72, 5000); x < -6; x += .1) {

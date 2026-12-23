@@ -91,12 +91,11 @@ export function cityDetail(index: () => DetailIndex, ceiling = CEILING, extra?: 
       const more = extra?.box?.(column, row) ?? null;
       return own && more ? [Math.min(own[0], more[0]), Math.max(own[1], more[1]), Math.min(own[2], more[2]), Math.max(own[3], more[3])] : own ?? more;
     },
-    pending: (column, row) => surveyPending(index().map.city, column, row),
     build: (column, row) => finishSteps(buildDetailTile(index, extra, column, row)),
     buildInSteps: (column, row) => buildDetailTile(index, extra, column, row),
     pending(column, row) {
       const city = index().map.city;
-      if (!streetDataEnabled(city)) return false;
+      if (!streetDataEnabled(city)) return surveyPending(city, column, row);
       if (!hasAmsterdamStreetAssets()) { void preloadAmsterdamStreetAssets(); return true; }
       return requestStreetTile(city, column, row);
     },
