@@ -216,6 +216,14 @@ export interface WaterFrame {
   readonly wakes: Float32Array;
 }
 
+export interface LandmarkGlbDraw {
+  readonly id: string;
+  readonly owner: string;
+  readonly at: readonly [number, number, number];
+  readonly yaw: number;
+  readonly scale: number;
+}
+
 export interface SceneFrame {
   view: AxisView;
   // The L1 radius around the origin that holds everything drawn; it sets the depth range.
@@ -233,4 +241,5 @@ export interface SceneFrame {
   layers: readonly LayerDraw[];
   atmosphere: Atmosphere | null;
   water?: WaterFrame | null | undefined;
+  landmarkModels?: readonly LandmarkGlbDraw[] | undefined;
 }

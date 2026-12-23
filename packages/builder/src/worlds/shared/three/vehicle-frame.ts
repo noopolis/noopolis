@@ -23,6 +23,8 @@ const coaches = new Set(["bus", "colectivo", "at-bus", "at-minibus", "double-dec
   "ratp-metro", "jr-e235", "jr-e233", "jr-e233-kt", "jr-e231-sobu", "gvb-15g", "bvg-flexity", "ns-sng", "bvg-hk", "bvg-ik"]);
 const small = new Set(["ferry", "sailboat", "sloep", "bicycle", ...Object.keys(personalSaddles)]);
 const SURFACE_TRAINS = new Set(["sbahn-br481", "ns-sng", "ns-icng", "ns-virm", "jr-e235", "jr-e233", "jr-e233-kt", "jr-e231-sobu", "ice-3", "eurostar-e320"]);
+// Trains whose saloon lamps burn after dusk, on whoever rides in them (body-draws.ts itemRoom: 4 is a body indoors).
+const LIT_ROOMS = new Set(["ratp-line6"]), INDOORS = 4;
 const isSurfaceTrain = (part: FleetPart): boolean => SURFACE_TRAINS.has(part.name);
 
 export interface FleetPassengerSeat {
@@ -236,7 +238,9 @@ export function vehicleFrame(traffic: readonly Draw[] | undefined, camera: Scene
     const part = fleetPart(item.mesh) ?? (item.fleet && item.model ? roadPart(item.model, item.fleet) : undefined);
     if (!part || item.alpha === 0 || !trafficVisible(item, camera)) continue;
     const eye = camera.perspective;
-    const depth = eye ? Math.max(eye.near, -camera.project(item.at).depth) : 0;
+    // Beside a long lit car its middle can lie behind the eye, where no depth is given: the plain distance counts.
+    const ahead = eye ? -camera.project(item.at).depth : 0, beside = eye && ahead === Infinity && LIT_ROOMS.has(part.name);
+    const depth = eye ? Math.max(eye.near, beside ? Math.hypot(...eye.eye.map((c, i) => c - item.at[i]!)) : ahead) : 0;
     const pixels = (eye ? eye.focal / depth : camera.scale) * part.unit * item.scale;
     // Reuse visibility and projection. Normally a single unit responds, but in
     // lockdown two may be on calls at once. No extra pass over the street.
@@ -262,6 +266,7 @@ export function vehicleFrame(traffic: readonly Draw[] | undefined, camera: Scene
     }
     const drawn = replace(item, part, tier !== "low" && pixels >= threshold);
     if (drawn === item) continue;
+    if (lighting && lighting.glow > 0 && LIT_ROOMS.has(part.name)) drawn.riders = drawn.riders?.map((rider) => ({ ...rider, roomLight: INDOORS }));
     changed ??= traffic.slice();
     changed[index] = drawn;
   }
