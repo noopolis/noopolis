@@ -87,6 +87,7 @@ export function berlinHbfGlbDraws(
     at: [frame.centre[0], GROUND_Y, frame.centre[1]],
     yaw: frame.yaw,
     scale: 1 / CITY_UNIT,
+    hall: true,
     hideGroups,
     groundCavity: hbfCavity(frame, hallVisible ? HALL_WELLS : LOWER_HALL),
   }];

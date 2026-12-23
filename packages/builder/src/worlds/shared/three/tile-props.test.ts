@@ -70,3 +70,19 @@ test("building-owned props hide when their building opens and keepFar masonry st
   assert.equal(draws.visible(tiles, view, new Set([99])).length, 1, "unrelated hidden buildings keep props visible");
   draws.dispose();
 });
+
+test("bicycles and boats take their own levels, and leave the picture behind the camera", () => {
+  const model = (corners: number): Float32Array => new Float32Array(corners * 6);
+  const at = (x: number, more: Partial<TileProp>): TileProp => ({ near: model(9), mid: model(6), far: model(3), at: [x, 0, 0], scale: 1, yaw: 0, ...more });
+  const draws = new TileProps(), focal = 840;
+  const seen = (props: TileProp[], forward: number): number[] => draws.visible(
+    [{ tile: new MapTile(1, 0, 0, { flats: new Float32Array(), props }), flats: [], facades: [] }],
+    { right: [0, 0, forward], down: [0, -1, 0], front: [-forward, 0, 0], scale: 1, ox: 0, oy: 0, w: 1440, h: 900, perspective: { eye: [0, 0, 0], focal, near: .1, far: 1000 } },
+  ).map((g) => g.getAttribute("position").count);
+  assert.deepEqual([3, 10, 40, 100].map((x) => seen([at(x, { rigid: true })], 1)[0]), [9, 6, 3, undefined]);
+  assert.deepEqual([8, 25, 100].map((x) => seen([at(x, { bob: true })], 1)[0]), [9, 6, 3]);
+  assert.deepEqual([20, 50, 100].map((x) => seen([at(x, { bob: true, lengthScale: 1 })], 1)[0]), [9, 6, 3], "a houseboat stays whole farther out");
+  assert.deepEqual(seen([at(20, { rigid: true })], -1), [], "nothing behind the camera");
+  assert.equal(seen([at(3, { rigid: true })], -1).length, 1, "but what stands close may still throw a shadow into view");
+  draws.dispose();
+});

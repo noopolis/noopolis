@@ -15,6 +15,8 @@ export interface LandmarkGlbDraw {
   readonly at: readonly [number, number, number];
   readonly yaw: number;
   readonly scale: number;
+  /** A closed hall: drawn after the vehicles and people, which its glass covers. People stand in its dimmer light with the eye inside. */
+  readonly hall?: boolean | undefined;
   readonly hideGroups?: readonly string[] | undefined;
   /** Optional world-space 6-float-per-vertex stencil cavity cutting the flat city ground inside open interior wells. */
   readonly groundCavity?: Vertices | undefined;
@@ -224,6 +226,14 @@ export interface GroundCut {
 export interface WaterFrame {
   readonly clock: number;
   readonly wakes: Float32Array;
+}
+
+export interface LandmarkGlbDraw {
+  readonly id: string;
+  readonly owner: string;
+  readonly at: readonly [number, number, number];
+  readonly yaw: number;
+  readonly scale: number;
 }
 
 export interface SceneFrame {

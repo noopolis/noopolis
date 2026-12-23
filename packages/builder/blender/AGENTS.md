@@ -148,6 +148,8 @@ or waterline. The renderer converts to model units once. A train's car origin is
   and pantographs. The near files carry seat contacts and wheel axes in extras. Distant wheels stay in the model.
 - `fleet_fronts.py` builds the rounded cabs and the stepped doorways of the `-rounded` sets that the detailed Berlin
   Hauptbahnhof draws. A regional pair holds cab and door only; its middle cars come from the plain pair.
+- `fleet_line6.py` builds the Paris line 6 train of the Detailed look. A paint that starts with `!` keeps its own colour
+  as a lamp after dusk; one that starts with `*` turns to lamplight.
 - `fleet_heritage.py` builds carts, wagons and the hull kit. The kit is small JSON because a map tile bakes its
   triangles along the exact houseboat perimeter before the tile uploads. The map still owns the cabin and cutaway.
 - `vehicle-assets.test.ts` reads the generated files. `street-transit-consists.test.ts` checks the real door,
@@ -221,3 +223,28 @@ No real brand logos, video frames, or baked people are included.
 | `hbf_palette.py` | Joins every plain painted part of a group into one mesh with small swatch pictures, after the light bake. |
 | `hbf_glow.py` | Puts all glowing pictures and lamps of a group into one atlas, so that they cost one draw. A picture that repeats has no place there. |
 | `build_berlin_hbf.py` | Entry point: Cycles GPU proof renders and near/phone GLB export. |
+
+## Station halls
+
+Run from `packages/builder`, then pack. The bake needs a GPU and takes about a minute.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python blender/build_paris_bir_hakeim.py
+node --conditions=noopolis-source scripts/pack-landmark-glb.ts /tmp/paris_bh_bake_tex/paris-bir-hakeim-raw.glb \
+  src/worlds/shared/three/landmarks/paris-bir-hakeim-near.glb
+```
+
+Commit the GLB with the scripts. Metres: `s` along the hall, `t` across it, height from the platform. The rails,
+platform edges and train width must match `paris-bir-hakeim-track.ts`; `station-place-paris.test.ts` checks them. Live
+trains run through the hall, so the model holds no train.
+
+| File | Holds |
+|---|---|
+| `build_paris_bir_hakeim.py` | The entry: materials, the order of the parts, the bake and the export. |
+| `paris_bir_hakeim_plan.py` | Every size of the hall and the mesh helpers. People walk by the same sizes in `paris-bir-hakeim-plan.ts`. |
+| `paris_bir_hakeim_geo.py` | Platforms, stair wells, flights, tracks and benches. |
+| `paris_bir_hakeim_roof.py` | Ribs, trusses, girders, glass, boards, lamps and the coloured ends. |
+| `paris_bir_hakeim_ext.py`, `paris_bir_hakeim_posters.py` | Inner walls, name signs and our own posters; outer brick walls and the street girders. |
+| `paris_bir_hakeim_under.py` | Vaulted deck, columns, stone pillars, corner towers, street fence and the galleries to the street. |
+| `station_pbr_maps.py`, `station_iron_maps.py` | Surface maps. |
+| `station_bake_utils.py`, `station_bar_light.py` | The two light maps (sky and lamps). Every thin bar gets its own strip of the map. |

@@ -3,7 +3,7 @@ import { BoxGeometry, DataTexture, Group, type Material, Mesh, MeshStandardMater
 import { describe, it } from "vitest";
 import { hasLandmarkFile, loadLandmarkFile } from "#landmark-models";
 import { STATION_FLOOR_GLSL } from "./landmark-floor-glsl.ts";
-import { applyGlowShader, applyStationShader, createGiUniforms, syncGiUniforms, takeBakedPictures } from "./landmark-gi-lightmap.ts";
+import { applyGlowShader, applyStationShader, createHbfUniforms, syncHbfUniforms, takeBakedPictures } from "./landmark-hbf-gi.ts";
 import type { SceneLighting } from "./scene-frame.ts";
 
 describe("Authored landmark GLB catalog", () => {
@@ -51,24 +51,24 @@ describe("Authored landmark GLB catalog", () => {
   it("multiplies dual Cycles GI sky and lamp lightmaps by hour of day and zeroes sky underground", () => {
     const skyTex = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
     const lampTex = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
-    const gi = createGiUniforms(skyTex, lampTex);
+    const gi = createHbfUniforms(skyTex, lampTex);
     const day = { gain: [1, 1, 1], glow: 0, sun: { elevation: 35, direction: [0.3, 0.8, 0.5], color: [1, 0.95, 0.9], exposure: 1 } } as unknown as SceneLighting;
     const night = { gain: [0.35, 0.4, 0.5], glow: 1, sun: { elevation: -10, direction: [0, -1, 0], color: [0, 0, 0], exposure: 0 } } as unknown as SceneLighting;
-    syncGiUniforms(gi, day, "hall");
+    syncHbfUniforms(gi, day, "hall");
     const daySky = gi.uSkyGain.value;
     const dayLamp = gi.uLampGain.value;
-    syncGiUniforms(gi, night, "hall");
+    syncHbfUniforms(gi, night, "hall");
     assert.ok(daySky > gi.uSkyGain.value * 5, "sky GI lightmap drops at night");
     assert.ok(gi.uLampGain.value > dayLamp, "lamp GI lightmap boosts at night");
     assert.equal(gi.uSunColor.value.length(), 0, "live sun patch disables below horizon");
-    syncGiUniforms(gi, day, "tief");
+    syncHbfUniforms(gi, day, "tief");
     assert.equal(gi.uSkyGain.value, 0, "subterranean Tiefbahnhof takes zero sky light");
     assert.ok(gi.uLampGain.value > 0.4, "subterranean Tiefbahnhof runs overhead LED GI bounce");
   });
 
   it("gives every station surface deep shade by day for an eye in the halls, and leaves the night alone", () => {
     const tex = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
-    const gi = createGiUniforms(tex, tex);
+    const gi = createHbfUniforms(tex, tex);
     for (const kind of ["baked", "floor", "paint"] as const) {
       const mat = new MeshStandardMaterial();
       applyStationShader(mat, gi, kind);
@@ -79,7 +79,7 @@ describe("Authored landmark GLB catalog", () => {
     }
     // The daylight sets in at a quarter of the noon sky (0.54)
     const share = (gain: [number, number, number], glow: number): number => {
-      syncGiUniforms(gi, { gain, glow, sun: null } as unknown as SceneLighting, "hall");
+      syncHbfUniforms(gi, { gain, glow, sun: null } as unknown as SceneLighting, "hall");
       return gi.uSkyGain.value / 0.54;
     };
     assert.ok(share([1, 1, 1], 0) > 0.8, "whole at noon");
