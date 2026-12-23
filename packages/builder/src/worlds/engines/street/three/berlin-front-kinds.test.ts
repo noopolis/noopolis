@@ -1,12 +1,15 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { CITY_UNIT } from "@noopolis/model";
 import { loadCityRoofFaces } from "#city-maps";
 import { facadeDetailedFragmentShader, facadeFragmentShader } from "../../../shared/three/facade-shader.ts";
 import { cityMap, type CityMap } from "../layout/city-map-data.ts";
 import { withRealRoofs } from "../layout/city-map-real-roofs.ts";
-import { Front, frontOf, frontSeed, frontStyle, hasPart } from "../layout/surveyed-fronts.ts";
+import { Front, frontOf, frontSeed, frontStyle, hasPart, shaderHeight } from "../layout/surveyed-fronts.ts";
 import { drawAltbauFront } from "./city-backdrop-altbau.ts";
 import { shellOf } from "./city-backdrop-buildings.ts";
+import { facadeWall } from "./city-backdrop-facades.ts";
 import type { BackdropSink, FacadeSink } from "./city-backdrop-sink.ts";
+import { piece } from "./city-backdrop-wall-pieces.ts";
 import type { ExposedEdge } from "./city-backdrop-zakkyo.ts";
 
 type P3 = readonly [number, number, number];
@@ -54,6 +57,20 @@ describe("Berlin fronts a street photo has shown", () => {
     expect(Math.min(...walls.map((p) => p[1]))).toBeGreaterThan(1.4);
     expect(Math.max(...walls.map((p) => p[1]))).toBeLessThan(9);
     expect(dress(Front.old).walls).toEqual([]);
+  });
+
+  it("puts the storeys and window columns where the photo has them", () => {
+    // The corner house in Linienstrasse: four storeys of plain windows 2.35 m apart, the ground floor 5.3 m high.
+    const house = roofed.buildings[652]!, shell = shellOf(house, house, "berlin"), grid = shell.grid!, rows = new Map<number, number>(), bays: number[] = [];
+    expect([grid.bay, grid.ground, grid.storey].map((n) => Math.round(n * CITY_UNIT * 10) / 10)).toEqual([2.4, 5.3, 3.9]);
+    const facades = { vertex: (...v: number[]) => { rows.set(v[1]!, v[6]!); bays.push(v[5]!); } } as unknown as FacadeSink;
+    const wall = facadeWall(shell.style, shell.seed, 14, shell.area, 1, true, grid.bay), a = [0, 0] as const, b = [14, 0] as const;
+    for (const y of [grid.ground, grid.ground + grid.storey]) piece(facades, shell, { a, wall, shade: 1, roof: [30, 30], color: shell.wall }, a, b, shell.floor, shell.floor, shell.floor + y, shell.floor + y);
+    expect(rows.get(shell.floor + grid.ground)).toBeCloseTo(1.65, 6);
+    expect(rows.get(shell.floor + grid.ground + grid.storey)).toBeCloseTo(2.95, 6);
+    expect(Math.max(...bays)).toBeCloseTo(Math.round(14 / grid.bay), 6);
+    // Every other house keeps the storeys of the shader.
+    expect(shaderHeight(undefined, 4.2)).toBe(4.2);
   });
 
   it("tells the shader of the Detailed look, and only that one", () => {

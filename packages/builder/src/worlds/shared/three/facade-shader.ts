@@ -6,7 +6,7 @@ import { FINISH_OFFSET } from "./ancient-ink.ts";
 import { ancientUniforms } from "./ancient-ground-chunks.ts";
 import { blockRoofChunk, blockWindowChunk, facadeDetailChunk, windowFade, windowMean } from "./facade-detail-chunks.ts";
 import { facadeInteriorChunkFor, openWindowChunk } from "./facade-interior-chunks.ts";
-import { frontKindChunk, frontKindUniforms, frontWallChunk, frontWindowChunk } from "./front-kind-chunks.ts";
+import { frontArchChunk, frontKindChunk, frontKindUniforms, frontWallChunk, frontWindowChunk } from "./front-kind-chunks.ts";
 import { houseColorFacadeChunk } from "./house-color-chunks.ts";
 import { facadeMaterialChunk } from "./material-pass-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
@@ -186,7 +186,7 @@ ${blockRoofChunk}
     y0=k<.5?0.:ground+(k-1.)*storey;
     h=k<.5?ground:storey;
   }
-  float col=floor(along),x=(fract(along)-.5)*bay,y=up-y0;
+  ${detailed ? frontArchChunk : ""}float col=floor(along),x=(fract(along)-.5)*bay,y=up-y0;
   float hw=min(.29,.34*bay),lo=.3,hi=1.12;
   bool door=false,arch=false,taberna=false,shutterClosed=false,shutterOpen=false;
 #ifndef MODERN_ONLY

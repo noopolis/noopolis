@@ -14,9 +14,9 @@ export interface FacadeWall {
 
 /** A wall's window columns and code; `area` is the footprint's area, `red` whether its ground-floor bays are red-light
  *  window doors. */
-export function facadeWall(style: FacadeStyleId, seed: number, length: number, area: number, shade: number, red: boolean): FacadeWall {
+export function facadeWall(style: FacadeStyleId, seed: number, length: number, area: number, shade: number, red: boolean, measured?: number): FacadeWall {
   const shown = length >= NARROWEST ? style : FacadeStyle.blank;
-  const bay = wallBay(style, length, area);
+  const bay = wallBay(style, length, area, measured);
   return { bay, code: packFacade({ seed, style: shown, red, bay, shade }) };
 }
 

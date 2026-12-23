@@ -18,3 +18,12 @@ export const frontStyle = (front: number): WallStyleId =>
 export const frontSeed = (seed: number, front: number): number => (seed & 31) + 32 * (
   (hasPart(front, Front.shops) ? 1 : 0) + (hasPart(front, Front.arches) ? 2 : 0)
   + (frontOf(front) === Front.slab ? 4 : 0) + (hasPart(front, Front.stone) ? 8 : 0));
+
+/** Where a front's windows stand: the width of a window column, the height of the ground floor and of each storey over
+ *  it, in units. */
+export interface FrontGrid { bay: number; ground: number; storey: number }
+/** The storeys the facade shader draws (shared/three/facade-shader.ts), and those of a front without a measured grid. */
+export const SHADER_GRID = { ground: 1.65, storey: 1.3 } as const;
+/** A height over a front's foot in the shader's storeys: a wall's own floors then fall on the shader's. */
+export const shaderHeight = (grid: FrontGrid | undefined, up: number): number =>
+  grid ? SHADER_GRID.ground + (up - grid.ground) * SHADER_GRID.storey / grid.storey : up;

@@ -12,6 +12,10 @@ export const frontKindChunk = `if(red&&facadeMode>1.5&&facadeMode<2.5){
     frontShops=mod(parts,2.)>.5;frontArches=mod(floor(parts*.5),2.)>.5;frontPanels=mod(floor(parts*.25),2.)>.5;frontStone=parts>7.5;
   }`;
 
+/** Wide arches take two window columns each. */
+export const frontArchChunk = `if(frontArches&&k<.5&&bay<1.6){along*=.5;bay*=2.;}
+  `;
+
 /** The openings of the ground floor. */
 export const frontWindowChunk = `if(frontKnown&&k<.5){
     if(frontShops){lo=.14;hi=1.4;hw=.43*bay;door=false;}

@@ -27,9 +27,9 @@ export function wallStyle(building: MapBuilding): WallStyleId {
   }
 }
 
-/** The width of one window column on a wall `length` units long, of a footprint `area` square units. */
-export function wallBay(style: WallStyleId, length: number, area: number): number {
-  const target = style === WallStyle.house && area >= SMALL_HOUSE ? LARGE_BAY : BAY[style];
+/** The width of one window column on a wall `length` units long, of a footprint `area` square units; `measured`: as a photo shows it. */
+export function wallBay(style: WallStyleId, length: number, area: number, measured?: number): number {
+  const target = measured ?? (style === WallStyle.house && area >= SMALL_HOUSE ? LARGE_BAY : BAY[style]);
   return length / Math.max(1, Math.round(length / target));
 }
 

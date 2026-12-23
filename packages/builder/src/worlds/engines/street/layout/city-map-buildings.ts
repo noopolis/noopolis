@@ -2,6 +2,7 @@
 import type { BuildingStatus, BuildingUse, RoofShape } from "./city-map-format.ts";
 import type { RoofModel, RoofPaint } from "./city-map-roof-model.ts";
 import type { Point2 } from "./street-path-types.ts";
+import type { FrontGrid } from "./surveyed-fronts.ts";
 
 export type MapRings = Point2[][];
 export type MapBox = [left: number, right: number, near: number, far: number];
@@ -42,6 +43,7 @@ export interface MapBuilding {
   tower?: readonly TowerLevel[];
   // What a street photo shows of its front (surveyed-fronts.ts).
   front?: number;
+  grid?: FrontGrid;
   // A train shed: a roof of steel and glass high over the tracks, with no walls or windows (city-map-data.ts).
   shed?: true;
 }
