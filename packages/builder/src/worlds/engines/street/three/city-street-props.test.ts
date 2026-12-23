@@ -201,7 +201,7 @@ test("full-area Amsterdam street geometry audit: 0 cars over water, 0 cutting bu
   let bikeTreeFaults = 0, bikeRoadFaults = 0, bikeCarFaults = 0, bikeStopFaults = 0, bgtFurnCarFaults = 0;
   const allBoats: { at: readonly [number, number] }[] = [];
   const allHb: { x: number; z: number; yaw: number; l: number; w: number }[] = [];
-  const allCars: { id: string; x: number; z: number; yaw: number; l: number; w: number }[] = [];
+  const allCars: { id: string; paint: number; inBay: boolean; x: number; z: number; yaw: number; l: number; w: number }[] = [];
   const allBikes: [number, number][] = [];
   const allBgtFurn: [number, number][] = [];
   const carBuckets = new Map<string, (typeof allCars)[number][]>();
@@ -235,10 +235,10 @@ test("full-area Amsterdam street geometry audit: 0 cars over water, 0 cutting bu
     const placedInTile: StreetCarPlacement[] = [];
     for (const car of tile.cars) {
       totalCars++;
-      const { id, paintHex } = resolveStreetCar(car.kind, car.at[0], car.at[1], placedInTile, CITY_UNIT, car.y !== undefined);
+      const { id, paintHex } = resolveStreetCar(car.kind, car.at[0], car.at[1], placedInTile, CITY_UNIT, car.y !== undefined, car.paint);
       const spec = STREET_CAR_SPECS[id];
       placedInTile.push({ id, at: [car.at[0], 0.33, car.at[1]], yaw: car.yaw, paintHex, scale: 1 / CITY_UNIT, moving: false });
-      const rec = { id, x: car.at[0], z: car.at[1], yaw: car.yaw, l: spec.lengthM, w: spec.widthM };
+      const rec = { id, paint: paintHex, inBay: car.paint !== undefined, x: car.at[0], z: car.at[1], yaw: car.yaw, l: spec.lengthM, w: spec.widthM };
       allCars.push(rec);
       const ck = `${Math.floor(rec.x / 6)}_${Math.floor(rec.z / 6)}`;
       let cList = carBuckets.get(ck);
@@ -278,7 +278,11 @@ test("full-area Amsterdam street geometry audit: 0 cars over water, 0 cutting bu
         if (o !== c && o.x >= c.x && carOverlapsCar(c.x, c.z, c.yaw, c.l, c.w, o.x, o.z, o.yaw, o.l, o.w, 0.05, CITY_UNIT)) overlapFaults++;
     let same = idBuckets.get(c.id);
     if (!same) idBuckets.set(c.id, (same = []));
-    for (const o of same) if (Math.hypot(c.x - o.x, c.z - o.z) * CITY_UNIT < 40) dup40Faults++;
+    for (const o of same) {
+      // With 8 models a full row of canal bays (84 percent on the pilot quay) cannot keep 40 m: there one model keeps 14 m, and 40 m in one paint.
+      const canal = c.inBay && o.inBay, far = Math.hypot(c.x - o.x, c.z - o.z) * CITY_UNIT;
+      if (far < (canal && c.paint !== o.paint ? 14 : 40)) dup40Faults++;
+    }
     same.push(c);
   }
   for (let i = 0; i < allHb.length; i++) for (let j = i + 1; j < allHb.length; j++) {
@@ -310,7 +314,7 @@ test("full-area Amsterdam street geometry audit: 0 cars over water, 0 cutting bu
   assert.equal(obstacleFaults, 0, `0 cars within 0.30 m of tree pits, lamps, posts, bollards, or benches, got ${obstacleFaults}`);
   assert.equal(bgtFurnCarFaults, 0, `0 BGT lamps/bollards/furniture within 0.40 m of any car, got ${bgtFurnCarFaults}`);
   assert.equal(overlapFaults, 0, `0 overlapping parked cars, got ${overlapFaults}`);
-  assert.equal(dup40Faults, 0, `0 same-model car pairs within 40 m across all tiles, got ${dup40Faults}`);
+  assert.equal(dup40Faults, 0, `0 same-model car pairs within 40 m (14 m between two canal bays when the paint differs), got ${dup40Faults}`);
   assert.equal(hbCornerFaults, 0, `0 houseboat corners outside map.water, got ${hbCornerFaults}`);
   assert.equal(hbOverlapFaults, 0, `0 overlapping houseboat rectangles, got ${hbOverlapFaults}`);
   assert.equal(bikeTreeFaults, 0, `0 bikes inside tree trunks, got ${bikeTreeFaults}`);
