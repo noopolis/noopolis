@@ -90,7 +90,7 @@ vec3 interiorWindow(
   vec2 pin=q-(vt.xy/vt.z)*recess;
   // The jamb, sill and lintel of the reveal.
   if(abs(pin.x)>hf.x||abs(pin.y)>hf.y)return wallBase*(pin.y<-hf.y?1.06:(pin.y>hf.y?.54:.72));
-  if (ancientMaterial > 2.5) {
+  if (ancientMaterial > 2.5${detailed ? " || (ancientMaterial > .5 && ancientMaterial < 1.5)" : ""}) {
     vec3 rd = -vt;
     rd.x = abs(rd.x)<1e-4 ? 1e-4 : rd.x;
     rd.y = abs(rd.y)<1e-4 ? 1e-4 : rd.y;

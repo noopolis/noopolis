@@ -48,7 +48,7 @@ vec3 romePlaster(vec3 paint, vec2 p, float seed, float age, bool bricks, float d
   coat *= 1. + .34 * broad + .20 * trowel + .15 * (a.g - .5) + .12 * (b.r - .5) * (1. - smoothstep(.02, .09, fp));
   // Plaster falls first at the foot and in broad patches. A lip of shadow shows how thick it was.
   float loss = texture(ancientTile, p * .13 + o.yx).g * .56 + a.g * .30 + b.g * .14 + .13 * (1. - smoothstep(.0, .75, p.y));
-  float edge = loss - (.735 - .13 * age), bare = smoothstep(.0, .010 + fp * .15, edge);
+  float edge = loss - (.70 - .13 * age), bare = smoothstep(.0, .010 + fp * .15, edge);
   if (bare <= 0. || fp > .3) return coat;
   vec3 under = bricks ? faceFinish(vec3(.62, .45, .34), ${id.latericium}., p, fp) : ancientRubble(p, b.rg - .5, seed, seed * .5 == floor(seed * .5), fp) * .86;
   float lip = 1. - smoothstep(.0, .035, edge);
@@ -66,7 +66,7 @@ vec3 romeWall(vec3 paint, vec2 p, vec2 foot, float seed, float style, float top,
   float luma = dot(paint, vec3(.299, .587, .114)), sat = max(paint.r, max(paint.g, paint.b)) - min(paint.r, min(paint.g, paint.b));
   float pick = rand(seed, 5., 13.), age = rand(seed, 8., 29.);
   vec3 red = vec3(.52, .23, .16) * (.7 + .5 * luma), wall;
-  if (paint.r - paint.b > .16 && paint.r - paint.g > .08 && style < 3.5) {
+  if (paint.r - paint.g > .17 * (luma + .35) && style < 3.5) {
     // Brick insulae: bare facing, or plastered up to the first floor.
     float skirt = pick < .46 ? 1.49 : 0.;
     wall = p.y < skirt ? romePlaster(vec3(.80, .71, .56) * (.62 + .55 * luma), p, seed, age, true, .52, red, fp) : romeBrick(paint, p, seed, fp);
@@ -114,9 +114,23 @@ vec3 romeGarden(vec3 c, vec3 p, vec3 N, float kind) {
 export const romeOpeningsChunk = `
     if(ancientMaterial<1.5&&style>2.5&&style<3.5){
       if(k<.5&&!door){
-        float use=rand(seed,col,91.),trade=.30+.42*rand(seed,3.,77.);
+        float use=rand(seed,col,91.),trade=.42+.38*rand(seed,3.,77.);
         if(use<trade){taberna=true;lo=0.;hi=1.22;hw=min(.44,.38*bay);shutterClosed=rand(seed,col,31.)<.42;}
         else if(use>.84){lo=.94;hi=1.20;hw=min(.10,.14*bay);}
       }else if(k>.5&&lo>=hi&&rand(seed,col,k+61.)<.42){lo=.46;hi=.86;hw=min(.12,.16*bay);shutterOpen=rand(seed,col,k+63.)<.5;}
     }
+`;
+
+// Openings framed in the wall's own brick, in timber or in stone, and boards that weathered grey, brown or stained red.
+export const romeTrimChunk = `
+  if(classical&&ancientMaterial<1.5&&style<3.5){
+    float frame=rand(seed,14.,3.),stain=rand(seed,15.,5.);
+    vec3 made=frame<.42?vec3(.60,.40,.29):frame<.72?vec3(.37,.27,.19):vec3(.74,.68,.57);
+    made*=.84+.32*texture(ancientTile,vec2(along*bay,up)*vec2(.9,1.3)).g;
+    trim=sunShadeWith(made*shade,sunFace,shadowVis);
+    vec3 board=stain<.4?vec3(.40,.33,.26):stain<.75?vec3(.33,.21,.13):stain<.9?vec3(.44,.19,.13):vec3(.27,.34,.29);
+    float plank=fract(x*11.),grain=texture(ancientTile,vec2(x*3.1+seed,up*.22)).g;
+    wood=sunShadeWith(board*(.74+.52*grain)*(1.-.35*(1.-smoothstep(.02,.02+wx*11.,min(plank,1.-plank)))*step(wx,.05))*shade,sunFace,shadowVis);
+    if(door)glass=wood*(1.-.25*step(abs(y-.62),.02));
+  }
 `;

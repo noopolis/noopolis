@@ -5,9 +5,8 @@
 // seven floats: position, colour, and surface (its code plus the laying angle over pi as the fraction). Plain
 // strings and numbers: no three.js import.
 
-import { ancientGroundChunk, ancientUniforms } from "./ancient-ground-chunks.ts";
+import { ancientGroundChunk, ancientUniforms, romeGroundChunk, romeGroundState } from "./ancient-ground-chunks.ts";
 import { groundDetailChunk } from "./ground-detail-chunks.ts";
-import { romeGroundChunk, romeGroundState } from "./rome-ground-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
 import { pavingChunk, streetUniforms } from "./street-chunks.ts";
@@ -325,8 +324,7 @@ ${detailed ? "  if(ancientMaterial>.5&&ancientMaterial<1.5)c=romeGround(c,code,u
   ${detailed ? `float obs=1.-smoothstep(.08,.30,px);
   vec3 surfN=vec3(0.,1.,0.);float surfRough=.85;
   // Generic sett and brick normal maps would emboss a second, rectangular grid across the lava.
-  if(romePaved){surfN=romeN;surfRough=romeRough;}else
-  if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough);` : ""}
+  if(romePaved){surfN=romeN;surfRough=romeRough;}else if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough);` : ""}
   sunSmoothGround=ancientMaterial>2.5&&px<.08; if((sunkenCanal||planarWater)&&code==1.)sunSmoothGround=true;
   float shadowVis=1.;
   vec3 lit=sunShade(c,code>.5&&code<1.5?vec3(0.,1.,0.):groundN,true,shadowVis);

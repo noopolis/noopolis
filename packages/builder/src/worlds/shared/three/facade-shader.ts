@@ -1,7 +1,7 @@
 // Facades drawn by the shader: storeys, window columns, frames, sills and cornice over a plain wall quad.
 // Each vertex has ten floats: position, colour, and facade coordinates (along in bays, height, roof, packed code).
 import { lamplight, RED_DOOR, RED_DOOR_HALF } from "../layout/index.ts";
-import { ancientFacadeChunk, classicalOpeningsChunk, romeOpeningsChunk, romeWallChunk } from "./ancient-facade-chunks.ts";
+import { ancientFacadeChunk, classicalOpeningsChunk, romeOpeningsChunk, romeTrimChunk, romeWallChunk } from "./ancient-facade-chunks.ts";
 import { FINISH_OFFSET } from "./ancient-ink.ts";
 import { ancientUniforms } from "./ancient-ground-chunks.ts";
 import { blockRoofChunk, blockWindowChunk, facadeDetailChunk, windowFade, windowMean } from "./facade-detail-chunks.ts";
@@ -244,7 +244,7 @@ ${blockWindowChunk}
 ${redTrimChunk}
 #endif
   vec3 wood=sunShadeWith((taberna?vec3(.38,.24,.15):vec3(.42,.27,.17))*(.88+.2*rand(seed,col,k+73.))*shade,sunFace,shadowVis);
-  if(door)glass=sunShadeWith((classical?vec3(.28,.19,.12):vec3(.16,.2,.15))*shade,sunFace,shadowVis);
+  if(door)glass=sunShadeWith((classical?vec3(.28,.19,.12):vec3(.16,.2,.15))*shade,sunFace,shadowVis);${detailed ? romeTrimChunk : ""}
   if(pompeii){
     // Dark lintel, narrow jambs and boards slid across the opening, without projecting shutter leaves.
     trim = mix(trim, wood, taberna ? step(hi - .065, y) : .90);
