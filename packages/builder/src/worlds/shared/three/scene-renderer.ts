@@ -16,6 +16,7 @@ import { BodyDraws } from "./body-draws.ts";
 import { PersonLayer } from "./person-glb-layer.ts";
 import { StreetCarLayer } from "./street-car-layer.ts";
 import { loadCharacterFile } from "#person-characters";
+import { LandmarkGlbLayer } from "./landmark-glb-layer.ts";
 import { DotDraws } from "./dot-draws.ts";
 import { TreeLayer } from "./tree-material.ts";
 import { TileProps } from "./tile-props.ts";
@@ -55,6 +56,7 @@ export interface SceneRenderer {
   memory(): GpuMemory;
   // People the last paint drew as their authored characters (person-glb-layer.ts).
   characters(): number;
+  landmarkReady?(id: string): boolean;
   dispose(): void;
 }
 
@@ -71,23 +73,21 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const isCapture = typeof location !== "undefined" && new URLSearchParams(location.search).get("capture") === "landing";
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer, bodies.uniforms);
   const looks = new LookPipeline(renderer), canal = new CanalSurface();
+  const landmarks = new LandmarkGlbLayer({ prepare: (object, lights) => renderer.compileAsync(object, camera, lights), renderer, sunUniforms: sun.uniforms });
   let streetCars: StreetCarLayer | null = null;
   const materials = new SceneMaterials({ eyeDepth: camera.eyeDepth, ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   // People who wear authored characters draw as them once each is in (person-glb-layer.ts).
   const people = new PersonLayer({ load: loadCharacterFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights) }, materials.cityUniforms());
-  const far = new FarField(renderer, materials);
-  const dots = new DotDraws(camera.eyeDepth), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeLayer(materials.model(true, "solid"));
+  const far = new FarField(renderer, materials), dots = new DotDraws(camera.eyeDepth), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeLayer(materials.model(true, "solid"));
   const floors = new FloorBuffers(), models = new ModelRanges(modelLayout), groundBatches = new GroundBatches(renderer.getContext());
   const tiles = new Map<MapTile, TileRanges | null>(), tilesDrawn = new Set<MapTile>();
   const tileIds = new WeakMap<MapTile, number>();
   let nextTileId = 1;
-  const light = new NightLight(), visibility = new TileOcclusion();
-  const instances = new InstanceOcclusion();
+  const light = new NightLight(), visibility = new TileOcclusion(), instances = new InstanceOcclusion();
   bodies.visibility = props.visibility = trees.visibility = instances;
   const meshes: Mesh[] = [], lines: LineSegments[] = [], list: Object3D[] = [], sharp: Object3D[] = [], casters: ShadowCaster[] = [];
   const horizonMesh = fresh(new Mesh()), horizonPropsMesh = fresh(new Mesh());
-  const programs = new Scene(), prime = prepareObject(renderer, camera), empty = new BufferGeometry();
-  const pendingUse: Mesh[] = [];
+  const programs = new Scene(), prime = prepareObject(renderer, camera), empty = new BufferGeometry(), pendingUse: Mesh[] = [];
   let usedMeshes = 0, usedLines = 0, surfaceCount = 0, castTraffic = false, uploadedTiles = false, shadowPrepared = false, detailedLook = false, waterLayer = -1;
   const identity = new Matrix4(), lifted = new Matrix4(), street = new Matrix4();
   function emitTo(target: Object3D[], geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void {
@@ -297,22 +297,19 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       // Paint frescoes and alpha-blended notices after opaque base places so base geometry never overwrites depthWrite:false decals.
       if (frame.backdrop) paintTilePaintings(renderer, frame.backdrop, tiles, materials, emit);
       if (frame.districts) districts(frame.districts, overlay);
+      landmarks.emit(list, frame.landmarkModels, frame.lighting); // Before the vehicles, whose windows blend over it.
       for (const batch of frame.traffic) moving(batch.alpha, batch.bodies);
-      if (frame.dots && frame.dots.count > 0) {
-        const dotMesh = dots.prepare(frame.dots, frame.view, frame.reach, frame.lighting, cel ? null : visibility.active);
-        if (dotMesh) overlay.push(dotMesh);
-      }
+      const dotMesh = frame.dots && frame.dots.count > 0 ? dots.prepare(frame.dots, frame.view, frame.reach, frame.lighting, cel ? null : visibility.active) : null;
+      if (dotMesh) overlay.push(dotMesh);
       for (const section of frame.layers) layer(section);
       const casterSig = `${tileSig}:${casters.length}:${layerSpanSig(frame.base?.spans, frame.base?.shadowSpans)}:${frame.layers.length}:${trees.generation}:${props.generation}`;
       const deferShadow = uploadedTiles || (!!frame.backdrop && frame.backdrop.tiles.length === 0);
-      sun.render(frame.lighting.sun, frame.view, frame.reach, casters, casterSig, deferShadow, isPixel, frame.lighting.moon, cinematicLighting() ? people.prepare() : undefined);
+      sun.render(frame.lighting.sun, frame.view, frame.reach, casters, casterSig, deferShadow, isPixel, frame.lighting.moon, [...(cinematicLighting() ? people.prepare() : []), ...landmarks.shadowObjects(frame.landmarkModels)]);
       const ghosts = frame.backdrop?.ghosts;
       if (ghosts) {
         towardViewer(frame.view, GHOST_LIFT, lifted);
         backdropTiles(ghosts.tiles, true);
-        // Drop occluder outline contours near the camera so close-follow streets stay clear.
-        const closeFade = Math.max(0, Math.min(1, (26 - frame.view.scale) / 16));
-        const lineAlpha = 0.22 * closeFade;
+        const lineAlpha = 0.22 * Math.max(0, Math.min(1, (26 - frame.view.scale) / 16));
         if (ghosts.lines?.length && lineAlpha > 0.01) emit(whole(ghosts.lines), materials.ghost(true, lineAlpha), true, lifted);
       }
       surfaceCount = list.length; // Pick through weather and sky.
@@ -387,11 +384,12 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     uploading: () => light.pending() || sun.pending() || materials.paintingsPending() || canal.pending(),
     memory: () => surface.memory(),
     characters: () => people.drawn(),
+    landmarkReady: (id: string) => landmarks.ready(id),
     dispose() {
       scene.clear(); models.dispose();
       for (const tile of [...tiles.keys()]) dropTile(tile);
       light.dispose();
-      for (const part of [far, bodies, people, dots, weather, sky, sun, moon, looks, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();
+      for (const part of [far, bodies, people, landmarks, dots, weather, sky, sun, moon, looks, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();
       streetCars?.dispose(); streetCars = null;
       programs.clear(); pendingUse.length = 0; surface.dispose(scene);
     },

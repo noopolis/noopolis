@@ -72,6 +72,15 @@ const inks: Record<string, Vec3> = {
   glass: [.17,.31,.41], cabglass: [.09,.14,.18], head: [1,.934,-1.72], railhead: [2.4,2.17,-3.71],
 };
 
+// A part's colour. After dusk a part marked `!` stays lit in its own colour, one marked `*` turns to lamplight.
+function pigment(paint: string): Vec3 {
+  const known = inks[paint];
+  if (known) return known;
+  const lit = paint[0] === "!" ? 3 : paint[0] === "*" ? 1 : 0;
+  const [r, g, b] = materialRgb(lit ? "#" + paint.slice(1) : paint);
+  return [r, g, lit ? -lit - b : b];
+}
+
 class Shell {
   readonly mesh = cityMesh();
   private readonly uv: number[] = [];
@@ -84,7 +93,7 @@ class Shell {
     const parts = model.parts.map(label => {
       const [paint = "", tile = "0"] = label.split("|");
       const lamp = paint === "head" || paint === "railhead";
-      const tint = tail === "coupled" && lamp ? [.24,.27,.25] : tail && lamp ? [1,.13,-3.04] : inks[paint] ?? materialRgb(paint);
+      const tint = tail === "coupled" && lamp ? [.24,.27,.25] : tail && lamp ? [1,.13,-3.04] : pigment(paint);
       return { glass: paint === "glass" || paint === "cabglass", tint, column: Number(tile) % 4, row: Math.floor(Number(tile) / 4) };
     });
     // Keep the GLB's vertex sharing, including the splits at paint and UV seams.

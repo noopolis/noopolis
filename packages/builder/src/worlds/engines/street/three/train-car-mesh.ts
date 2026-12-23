@@ -34,11 +34,11 @@ function spans(x0: number, x1: number, gaps: readonly (readonly [number, number]
   return free.filter(([a, b]) => b - a > .5);
 }
 
-/** Where a car's doors stand along it: one near each end, or one at its rear. */
+/** Where a car's doors stand along it: one near each end, with a third between them, or one at its rear. */
 export function doorPositions(set: TrainSet, length: number): number[] {
   if (set.centreDoors) return [0];
   const at = length / 2 - set.doorInset;
-  return set.doors >= 2 ? [-at, at] : [-at];
+  return set.doors >= 3 ? [-at, 0, at] : set.doors === 2 ? [-at, at] : [-at];
 }
 
 // Both sides of the straight body between x0 and x1: stripe, doors, and the window rows with their pillars.
