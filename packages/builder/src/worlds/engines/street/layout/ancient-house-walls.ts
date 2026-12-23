@@ -1,7 +1,7 @@
 // Thick Roman masonry walls, cutaway wall caps, doorway jambs, lintel soffits, thresholds,
 // and archaeologically varied Pompeian plaster/dado/masonry finishes for ancient-house-kit.
-// Inner room faces stay at d = 0 and exterior outer faces stay at d = 0 so every painting and
-// inscription stays flush with zero floating offsets.
+// Inner room faces stay at d = 0 (ROOM_FACE in a house that is not opened) and exterior outer faces stay at d = 0
+// so every painting and inscription stays flush with zero floating offsets.
 import { pointInRing, type CitySolids, type Material, type Point2 } from "../../../shared/layout/index.ts";
 import type { HouseDoor, HousePlan, HouseRoom, RoomUse } from "./ancient-house-plan.ts";
 import type { HouseDaylight } from "./ancient-house-lighting.ts";
@@ -64,6 +64,17 @@ function wallDepth(
     }
   }
   return maxD;
+}
+
+// Rooms are planned to the middle of the walls between them and to the edge of the plot, so two paints would lie in one
+// plane, and a room's would show through the front in the street. Each room's paint stands this far inside its own edge
+// (metres): enough for the depth buffer to tell apart at 100 m, and too little to see. An opened house has no front.
+const ROOM_FACE = 0.007;
+// A few plans carry a room a little over the edge of the plot: its paint moves in until it stands behind the front.
+function roomFace(x: number, z: number, c: number, s: number, len: number, plot: readonly Point2[]): number {
+  const mx = x + c * len * 0.5, mz = z + s * len * 0.5;
+  return [0, 0.03, 0.06, 0.09].map((over) => ROOM_FACE + over)
+    .find((d) => pointInRing([mx - s * (d - 0.004), mz + c * (d - 0.004)], plot)) ?? ROOM_FACE;
 }
 
 interface RoomWallColors {
@@ -135,15 +146,20 @@ export function drawThickWalls(
     const paint = explicit ?? (exterior ? extUpperBase : opts.plaster);
     const thick = wallDepth(x, z, c, s, len, exterior, plan, room);
     const dBack = exterior ? thick : -thick;
+    const inset = exterior || opts.wallCap !== undefined ? 0 : roomFace(x, z, c, s, len, plan.plot);
+    // At a corner that points into the room both faces reach on to meet.
+    const [q, r] = ring[(i + ring.length - 1) % ring.length]!, [e, f] = ring[(i + 2) % ring.length]!;
+    const start = (x - q) * s - (z - r) * c < 0 ? inset : 0, end = c * (f - v) - s * (e - u) < 0 ? inset : 0;
 
     const shadeOf = (y0: number, y1: number): number => {
       if (exterior || !daylight || !room) return 0.91 + 0.08 * s;
       return daylight.wallShade(room.id, s, (y0 + y1) * 0.5, base, wallTop);
     };
 
-    const band = (a: number, b: number, y: number, h: number, color: Material, d = 0): void => {
-      const hi = Math.min(h, wallTop);
-      if (hi > y && b > a) m.face([p(a, y, d), p(b, y, d), p(b, hi, d), p(a, hi, d)], color, shadeOf(y, hi));
+    const band = (a: number, b: number, y: number, h: number, color: Material, out = 0): void => {
+      const hi = Math.min(h, wallTop), d = inset + out;
+      const l = a === 0 ? -start : a, n = b === len ? len + end : b;
+      if (hi > y && b > a) m.face([p(l, y, d), p(n, y, d), p(n, hi, d), p(l, hi, d)], color, shadeOf(y, hi));
     };
 
     const topCap = (a: number, b: number): void => {
