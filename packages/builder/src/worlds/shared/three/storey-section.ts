@@ -1,14 +1,17 @@
 import { DoubleSide, GLSL3, RawShaderMaterial } from "three";
+import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 
 // Project the original roof onto the slicing plane. Its triangles preserve roof slopes and courtyard holes.
 const capVertex = `precision highp float;
 in vec3 position;
 uniform mat4 projectionMatrix;
+${eyeDepthUniform}
 uniform float cutHeight;
 out vec3 source;
 void main(){
   source = position;
   gl_Position = projectionMatrix * vec4(position.x, cutHeight, position.z, 1.);
+  ${eyeDepth}
 }`;
 const capFragment = `precision highp float;
 in vec3 source;

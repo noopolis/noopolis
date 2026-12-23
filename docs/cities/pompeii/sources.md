@@ -71,3 +71,4 @@ apply to the regional layer. GLO-30 and the old in-city surface tiles were rejec
 local ground because they include above-ground features.
 
 The Large Theatre, its venue schedule and the Odeon roof are sourced in [theatre.md](theatre.md).
+The people of the amphitheatre, the baths and the temples are sourced in [venue-crowds.md](venue-crowds.md).

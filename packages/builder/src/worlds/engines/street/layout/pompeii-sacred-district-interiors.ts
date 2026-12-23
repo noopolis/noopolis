@@ -14,6 +14,9 @@ import {
 import { drawCultPedestal } from "./pompeii-sacred-pedestal.ts";
 import { inscribedRect } from "./pompeii-work-leisure-kit.ts";
 import type { Point2 } from "./street-path-types.ts";
+import { templeNotes } from "./pompeii-temple-records.ts";
+import { noteHeightM } from "./pompeii-theatre-notes.ts";
+import { VENUS } from "./pompeii-venue-schedule.ts";
 import type { StreetRoom } from "./street-scene.ts";
 
 const spareSanctuary = (_floor: number, slot: number): StreetRoom =>
@@ -78,6 +81,7 @@ function venusFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): FloorFi
   drawSacrificialAltar(tf, -4.6, 0, 0, 1.2);
   tf.label("Cella of Venus Pompeiana", cella0 + cellaL * 0.55, 0, pod + 2.5);
   tf.label("Forecourt Altar", -4.6, 0, 1.8);
+  templeNotes(VENUS).forEach((t, i) => tf.label(t, -4.6, 0, noteHeightM(i)));
   f.label("Corinthian Peribolos", -south * lenM * 0.38, widM * 0.36, 2.2);
   f.label("Sea Overlook Terrace", south * lenM * 0.42, 0, 1.4);
   return br.finish();

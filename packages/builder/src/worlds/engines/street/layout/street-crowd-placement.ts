@@ -29,6 +29,8 @@ export interface VisibleCrowdInput {
   readonly walkLinks?: ArrayLike<number> | undefined;
   /** Opened cutaway building area so resting indoor crowd appears on its open floor. */
   readonly openCutaway?: CrowdPlaceArea | undefined;
+  /** Where a building stands: nobody spreads over a square, or across a path, into its walls. */
+  readonly wallBlocked?: ((x: number, z: number) => boolean) | undefined;
   readonly maxTotal?: number | undefined;
   readonly maxPerPlace?: number | undefined;
   /**
@@ -175,7 +177,7 @@ function pathSquares(index: CrowdWalkIndex): (readonly CrowdPlaceArea[])[] {
  * from the run seed and immutable crowd counts. Returns the number of emitted walkers.
  */
 export function placeVisibleCrowd(input: VisibleCrowdInput): number {
-  const { index, bounds, view, crowd, recordedMoving, seed, renderTick, residentScale, openCutaway, emit } = input;
+  const { index, bounds, view, crowd, recordedMoving, seed, renderTick, residentScale, openCutaway, wallBlocked, emit } = input;
   const maxTotal = input.maxTotal ?? DEFAULT_MAX_TOTAL;
   const maxPerPlace = input.maxPerPlace ?? DEFAULT_MAX_PER_PLACE;
   if (maxTotal <= 0) return 0;
@@ -310,19 +312,23 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
             const a = near[q]!;
             if (Math.abs(cx - a.x) <= a.halfW && Math.abs(cz - a.z) <= a.halfD) { area = a; break; }
           }
-          let x = cx;
-          let z = cz;
+          // The same point moved across the path, as sampling it again at this lateral offset gives.
+          let x = cx + at[4]! * lat;
+          let z = cz + at[5]! * lat;
+          if (wallBlocked?.(x, z)) {
+            const other = wallBlocked(cx - at[4]! * lat, cz - at[5]! * lat) ? 0 : -lat;
+            x = cx + at[4]! * other;
+            z = cz + at[5]! * other;
+          }
           if (area) {
             const cols = Math.max(2, Math.floor((area.halfW * 2) / gap));
             const rows = Math.max(2, Math.floor((area.halfD * 2) / gap));
             const col = (slot + m) % cols;
             const row = (Math.floor(slot / cols) + Math.floor(travel / gap)) % rows;
-            x = area.x - area.halfW + (col + 0.5) * ((area.halfW * 2) / cols);
-            z = area.z - area.halfD + (row + 0.5) * ((area.halfD * 2) / rows);
-          } else {
-            // The same point moved across the path, as sampling it again at this lateral offset gives.
-            x = cx + at[4]! * lat;
-            z = cz + at[5]! * lat;
+            const sx = area.x - area.halfW + (col + 0.5) * ((area.halfW * 2) / cols);
+            const sz = area.z - area.halfD + (row + 0.5) * ((area.halfD * 2) / rows);
+            // The box round a square can hold a building beside it: whoever would stand in it stays on the path.
+            if (!wallBlocked?.(sx, sz)) { x = sx; z = sz; }
           }
           if (x >= minX && x <= maxX && z >= minZ && z <= maxZ && (!view || inGroundView(view, x, z))) {
             const isChild = chosen?.kind === "family" && cluster >= 3 && m >= 2;
