@@ -60,12 +60,22 @@ vec3 romePlaster(vec3 paint, vec2 p, float seed, float age, bool bricks, float d
 // A street wall by its palette: brick, plaster or stone.
 export const romeWallChunk = `${romeMasonryChunk}
 vec3 romeWall(vec3 paint, vec2 p, vec2 foot, float seed, float style, float top, mat3 frame, inout vec3 N) {
-  float fp = max(foot.x, foot.y), near = 1. - smoothstep(.10, .34, fp);
+  float fp = max(foot.x, foot.y);
+  // The substructure under a house on a slope comes without a place on its wall: big tufa blocks, brick or net work.
+  bool under = style < .5 && dot(abs(p), vec2(1.)) < 1e-5;
+  if (under) { p = vec2(dot(point, frame[0]), point.y); fp = length(fwidth(p)); }
+  float near = 1. - smoothstep(.10, .34, fp);
   if (near <= .001) return paint;
   if (finishKind > .5) return mix(paint, faceFinish(paint, finishKind, p, fp), near);
   float luma = dot(paint, vec3(.299, .587, .114)), sat = max(paint.r, max(paint.g, paint.b)) - min(paint.r, min(paint.g, paint.b));
   float pick = rand(seed, 5., 13.), age = rand(seed, 8., 29.);
   vec3 red = vec3(.52, .23, .16) * (.7 + .5 * luma), wall;
+  if (under) {
+    float light = .55 + .5 * luma, stain = texture(ancientTile, vec2(p.x * .5, p.y * .06)).g, patchy = texture(ancientTile, p * .1).g;
+    wall = pick < .5 ? faceFinish(vec3(.56, .49, .38), ${id.yellowTuff}., p * .55, fp * .55) * .80 : pick < .8 ? romeBrick(vec3(.72, .47, .35), p, seed, fp) : ancientRubble(p, texture(ancientTile, p).rg - .5, seed, true, fp) * .9;
+    N = normalize(frame * vec3(romeSlope * near, 1.));
+    return mix(paint, wall * light * (.80 + .36 * patchy) * (1. - .34 * smoothstep(.48, .66, stain)), near);
+  }
   if (paint.r - paint.g > .17 * (luma + .35) && style < 3.5) {
     // Brick insulae: bare facing, or plastered up to the first floor.
     float skirt = pick < .46 ? 1.49 : 0.;

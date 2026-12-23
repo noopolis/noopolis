@@ -17,7 +17,7 @@ describe("ancient material shaders and lifecycle", () => {
       expect(src).toContain("ancientWallSurface(");
     }
     expect(sceneFragmentShader).toContain("uniform float ancientMaterial;");
-    expect(sceneFragmentShader).toContain("if(ancientMaterial>.5 && isTraffic<.5 && lampFlag<.5 && indoorLit<.5 && roofCover<.5)");
+    expect(sceneFragmentShader).toContain("if(ancientMaterial>.5 && isTraffic<.5 && lampFlag<.5 && indoorLit<.5 && cover<.5)");
     expect(sceneFragmentShader).toContain("ancientModelSurface(ink,lightPoint,N)");
     expect(sceneFragmentShader).toContain("vec3 lamps=ancient ? vec3(.42,.33,.26)*(.58+.18*clamp(N.y,0.,1.))");
     expect(sceneFragmentShader).toContain("sunAmbient*mix(1.,.18,clamp(nightGlow,0.,1.))");
