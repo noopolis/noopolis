@@ -295,5 +295,6 @@ export function romeSociety(): Society {
   s.description = `${s.people.length} residents in ${romeHouseholds.length} households across Imperial Rome (AD 320): Forum Romanum, Imperial Fora, Palatine, Colosseum, Circus Maximus, Capitoline, Subura and the Tiber bridges.`;
   applyBlueprint(s, s, "rome");
   s.population = "population/imperial-rome";
+  s.bodyLooks = { mix: [{ look: "people", share: 1 }] };
   return s;
 }
