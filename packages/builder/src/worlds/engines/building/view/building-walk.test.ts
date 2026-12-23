@@ -287,8 +287,8 @@ test("the offline editor keeps a paused delegate on screen through pointer-cente
   });
   assert.ok(step && step > 0);
   trip.minutes = count * 5;
-  // Ticks of five minutes, as the walk above stepped them, played at 600x so each takes 500 ms of the page clock.
-  project.liveSession = { ...project.liveSession, simSecondsPerTick: 300, speed: 600 };
+  // The app plays this design in ticks of 5 s: at 10x each takes 500 ms of the page clock, and none passes in one frame.
+  project.liveSession = { ...project.liveSession, simSecondsPerTick: 300, speed: 10 };
   const browser = await launchChrome();
   ui.onTestFinished(() => browser.close());
   const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1280, height: 850 } });
