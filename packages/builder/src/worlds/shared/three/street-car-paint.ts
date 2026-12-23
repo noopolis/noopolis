@@ -1,6 +1,7 @@
 // One material for a whole parked car: every part of a model (paint, glass, tyre, rim, lamp, plate) is a row of a small
 // table, so all cars of one model draw together. Paint and glass mirror the sky, the house row and the lit street by angle.
 import { Color, DoubleSide, MeshPhysicalMaterial, ShaderChunk, Vector3, Vector4, type Texture } from "three";
+import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 
 interface Part {
   readonly color: number; readonly roughness: number; readonly metalness: number;
@@ -38,6 +39,8 @@ export interface StreetCarUniforms {
   eye: { value: Vector3 };
   /** x: strength of the mirrored street, y: how much more of it dark paint shows, z: light of driving lamps, w: night. */
   light: { value: Vector4 };
+  /** The depth line every shader of the scene shares (eye-depth.ts). */
+  depth: { value: number[] };
 }
 
 export function streetCarMaterial(env: Texture | null, uniforms: StreetCarUniforms, clearGlass: boolean): MeshPhysicalMaterial {
@@ -51,11 +54,11 @@ export function streetCarMaterial(env: Texture | null, uniforms: StreetCarUnifor
   });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
-      uCarEye: uniforms.eye, uCarLight: uniforms.light, uPartTint: { value: tint }, uPartSurface: { value: surface }, uPartExtra: { value: extra },
+      uCarEye: uniforms.eye, eyeDepth: uniforms.depth, uCarLight: uniforms.light, uPartTint: { value: tint }, uPartSurface: { value: surface }, uPartExtra: { value: extra },
     });
     // The axis camera folds its view into the projection, so the true eye comes in as a uniform.
-    shader.vertexShader = `attribute float carPart; attribute vec4 carPaint; uniform vec3 uCarEye; flat varying int vCarPart; flat varying vec4 vCarPaint;\n`
-      + shader.vertexShader.replace("vViewPosition = - mvPosition.xyz;", "vViewPosition = uCarEye - mvPosition.xyz; vCarPart = int(carPart + .5); vCarPaint = carPaint;");
+    shader.vertexShader = `attribute float carPart; attribute vec4 carPaint; uniform vec3 uCarEye; ${eyeDepthUniform} flat varying int vCarPart; flat varying vec4 vCarPaint;\n`
+      + shader.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n" + eyeDepth).replace("vViewPosition = - mvPosition.xyz;", "vViewPosition = uCarEye - mvPosition.xyz; vCarPart = int(carPart + .5); vCarPaint = carPaint;");
     const lamps = `vCarPart == ${NAMES.indexOf("car_headlight")} ? vec3(1., .91, .66) * 3. : vCarPart == ${NAMES.indexOf("car_taillight")} ? vec3(1., .02, .01) * 2.5 : vec3(0.)`;
     shader.fragmentShader = `flat varying int vCarPart; flat varying vec4 vCarPaint; uniform vec4 uCarLight;
 uniform vec4 uPartTint[${COUNT}]; uniform vec4 uPartSurface[${COUNT}]; uniform vec3 uPartExtra[${COUNT}]; float carStreet = 1., carGround = 1.; vec3 carHue = vec3(1.);\n`

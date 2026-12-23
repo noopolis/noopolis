@@ -78,7 +78,7 @@ export const romeEsquilineLandmarks: Readonly<Record<string, MapLandmark>> = {
     rooms: [["chapel", "Domed Cella of Divus Romulus"]], fixtures: rotundaRomulusFixtures,
   }),
   "rome/horrea-piperataria": makeAventineLandmark({
-    draw: drawHorreaPiperataria, top: HORREA_PIPERATARIA_TOP, eave: 9, hallFrac: 0.72, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "storage", finish: ROME_BRICK_LOOK.finish,
+    draw: drawHorreaPiperataria, top: HORREA_PIPERATARIA_TOP, eave: 9, hallFrac: 0.3, openFloors: [0], noHallCheck: true, noDoor: true, ownRoomType: "storage", finish: ROME_BRICK_LOOK.finish,
     what: "Horrea Piperataria (surviving AD 320 spice-trade wing south of Basilica Nova, Notitia Regio IV): vaulted brick tabernae storing pepper, cinnamon and eastern spices",
     rooms: [["storage", "Spice Vaults"], ["shop-floor", "Spice Merchants"]], fixtures: horreaPiperatariaFixtures,
   }),

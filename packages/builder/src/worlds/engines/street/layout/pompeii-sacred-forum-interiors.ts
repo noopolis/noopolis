@@ -18,6 +18,9 @@ import { framePen } from "./pompeii-sacred-pens.ts";
 import { drawPlacements } from "./pompeii-sacred-placement.ts";
 import { CAPITOLIUM_TRIAD, apolloCourtPlacements, capitoliumEquestrians, fortunaNichePlacement } from "./pompeii-sacred-sites.ts";
 import { drawStatue, facingToYaw, frameSink } from "./pompeii-statues.ts";
+import { templeNotes } from "./pompeii-temple-records.ts";
+import { noteHeightM } from "./pompeii-theatre-notes.ts";
+import { APOLLO, CAPITOLIUM } from "./pompeii-venue-schedule.ts";
 import type { StreetRoom } from "./street-scene.ts";
 
 const spareSanctuary = (_floor: number, slot: number): StreetRoom =>
@@ -119,6 +122,7 @@ function jupiterFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): Floor
   f.label("Capitoline Triad Cult Base", triadU, 0, podM + 2.8);
   f.label("Hexastyle Pronaos", south * lenM * 0.17, 0, podM + 1.4);
   f.label("Forum Sacrificial Altar", altarU, 0, midH + 1.4);
+  templeNotes(CAPITOLIUM).forEach((t, i) => f.label(t, altarU, 0, midH + noteHeightM(i)));
   f.label("Sub-Podium Aerarium Vaults", vaultU, 0, podM * 0.55);
   return br.finish();
 }
@@ -202,6 +206,7 @@ function apolloFixtures(frame: PlaceFrame, map: CityMap, b: MapBuilding): FloorF
   f.box(sundialU, -widM * 0.18, 3.2, 0.65, 0.65, 0.38, MAT.marble);
   f.label("Cella & Cult Base of Apollo", cellaC, 0, podH + 2.4);
   f.label("Luna Marble Altar", altarU, 0, 1.8);
+  templeNotes(APOLLO).forEach((t, i) => f.label(t, altarU, 0, noteHeightM(i)));
   f.label("Marble Sundial Column", sundialU, -widM * 0.18, 3.8);
   f.label("Peribolos Portico", 0, widM / 2 - portD * 0.5, 2.2);
   return br.finish();

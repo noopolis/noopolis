@@ -2,11 +2,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { Box3, Mesh, Vector3 } from "three";
+import { Box3, Mesh, ShaderLib, Vector3, Vector4 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { beforeAll, test } from "vitest";
+import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { STREET_CAR_IDS, type StreetCarId } from "./street-car-catalog.ts";
+import { streetCarMaterial } from "./street-car-paint.ts";
 
 interface Part { readonly material: string; readonly box: Box3; readonly triangles: readonly (readonly [Vector3, Vector3, Vector3])[] }
 const cars = new Map<StreetCarId, Part[]>();
@@ -89,4 +91,13 @@ test("the wheels are round and all four stand on the ground", () => {
     if (Math.abs(size.z / size.y - 1) > .08 || Math.abs(wheel.min.y) > .015) wrong.push(`${id} ${size.z.toFixed(2)}x${size.y.toFixed(2)} at ${wheel.min.y.toFixed(3)}`);
   }
   assert.deepEqual(wrong, []);
+});
+
+test("a parked car takes its depth from the line every shader of the scene shares, so walls and trees hide it rightly", () => {
+  const depth = { value: [0, 1, -2] }, uniforms = { eye: { value: new Vector3() }, light: { value: new Vector4() }, depth };
+  const shader = { uniforms: {} as Record<string, unknown>, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader };
+  streetCarMaterial(null, uniforms, false).onBeforeCompile(shader as never, null as never);
+  assert.ok(shader.vertexShader.includes(`#include <project_vertex>\n${eyeDepth}`));
+  assert.ok(shader.vertexShader.includes(eyeDepthUniform));
+  assert.equal(shader.uniforms["eyeDepth"], depth);
 });

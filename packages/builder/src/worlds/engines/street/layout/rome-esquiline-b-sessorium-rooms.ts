@@ -178,7 +178,7 @@ export function helenaCisternFixtures(frame: PlaceFrame): FloorFixtures[] {
     for (const v of [-1, 1]) { s.pool(u - bay / 2 + 0.5, u + bay / 2 - 0.5, v * 0.5, v * (hv - 1.1), p.coccio, p.water, v > 0 && (i === 2 || i === 3) ? 0.5 : 1.3); s.box(u, v * (hv - 1.2), 1.4, 0.5, 0.2, 1.2, p.bronze); }
   }
   s.box(hu - 1.4, 0, 1.6, 1.8, 1.2, 1.6, p.trav); s.box(hu - 2.2, 0, 1.6, 0.2, 0.9, 1.5, p.water);
-  for (const v of [-4, 4]) { s.brazier(-hu + 1.8, v, 1.4); s.brazier(hu - 1.8, v, 1.4); }
+  for (const end of [-1, 1]) s.brazier(end * (hu - 0.8 - bay / 2) + 0.5, 0, 1.4); // In the passages between the end tanks.
   s.label("Inlet from the aqueduct branch", hu - 1.6, 0, 3.8);
   s.label("Twelve vaulted chambers in waterproof mortar", 0, 3, 4.4);
   return s.faces();

@@ -53,6 +53,11 @@ vec3 ancientRubble(vec2 p, vec2 warp, float seed, bool net, float fp) {
 }
 
 vec3 faceFinish(vec3 paint, float kind, vec2 p, float fp) {
+  if (kind == ${id.brownTuff}.) {
+    // Squared blocks of a brownish tuff, close to the grey one, in the detailed look; golden stone in the others.
+    kind = pompeiiDetailed() ? ${id.greyTuff}. : ${id.yellowTuff}.;
+    if (pompeiiDetailed()) paint *= vec3(.855,.938,1.148);
+  }
   if (fp > .38) return paint;
   vec4 a = texture(ancientTile, p * .41 + vec2(.32,.68));
   vec4 b = texture(ancientTile, p * 1.12 + vec2(.72,.15));

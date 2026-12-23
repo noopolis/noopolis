@@ -44,8 +44,9 @@ export function drawCaelianArch(m: CitySolids, map: CityMap, b: MapBuilding, kin
   const brick = ancientPaint("latericium", ROME_BRICK_LOOK.brick);
   const halfM = kind === "dolabella" ? 2.55 : 2.4, springM = kind === "dolabella" ? 3.6 : 3.4, topM = kind === "dolabella" ? 8.6 : 8.0, depthM = f.halfV * 2 * M;
   const [cx, cz] = f.at(0, 0), uM = f.halfU * 2 * M;
-  retainingPlinth(m, map, outer, y0, trav);
   for (const s of [-1, 1]) {
+    // Each pier has its own footing: the street goes through at the height of the ground.
+    retainingPlinth(m, map, subRect(f, s < 0 ? -f.halfU : m2u(halfM), s < 0 ? -m2u(halfM) : f.halfU, -f.halfV, f.halfV), y0, trav);
     const [px, pz] = f.at(s * (m2u(halfM) + (f.halfU - m2u(halfM)) / 2), 0);
     m.box(px, y0, pz, f.halfU - m2u(halfM), m2u(topM), m2u(depthM), trav, f.yaw);
   }

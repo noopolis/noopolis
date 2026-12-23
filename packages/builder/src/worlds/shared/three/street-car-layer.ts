@@ -27,11 +27,11 @@ export class StreetCarLayer {
   private readonly models = new Map<string, CarModel | null>();
   private readonly batches = new Map<string, CarBatch>();
   private readonly mirrored = new Map<string, CarBatch>();
-  private readonly uniforms = { eye: { value: new Vector3() }, light: { value: new Vector4(1, 0, 0, 0) } };
+  private readonly uniforms;
   private readonly body;
   private readonly glass;
   private readonly shadowGeo = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  private readonly shadowMat = carShadowMaterial();
+  private readonly shadowMat;
   private readonly sun = new DirectionalLight(0xfff6e5, 2.2);
   private readonly sky = new HemisphereLight(0xb8d4f5, 0x45474c, 0.95);
   private readonly fill = new DirectionalLight(0xa8c8f0, 0.45);
@@ -40,7 +40,9 @@ export class StreetCarLayer {
   private readonly paint = new Color();
   private disposed = false;
 
-  constructor(renderer?: WebGLRenderer) {
+  constructor(renderer?: WebGLRenderer, depth = { value: [1, 0, 0] }) {
+    this.uniforms = { eye: { value: new Vector3() }, light: { value: new Vector4(1, 0, 0, 0) }, depth };
+    this.shadowMat = carShadowMaterial(depth);
     this.dayMap = renderer ? createStreetCarEnvMap(renderer) : null;
     this.nightMap = renderer ? createStreetCarNightMap(renderer) : null;
     this.body = streetCarMaterial(this.dayMap, this.uniforms, false);

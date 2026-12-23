@@ -7,6 +7,7 @@
 // So this serves the looks that draw the scene offscreen first (detailed-post.ts, cinematic-post.ts, cel-post.ts); in
 // the others a character keeps three.js's own shaders.
 import { Material, Mesh, type IUniform, type Object3D } from "three";
+import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { personLightChunk } from "./person-light-chunks.ts";
 import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
@@ -24,6 +25,7 @@ vec3 towardEye(vec3 p){
 }`;
 
 const vertexHead = `uniform bool receiveShadow;
+${eyeDepthUniform}
 ${viewChunk}
 ${skyVertexChunk(true)}
 ${sunVertexChunk()}
@@ -68,7 +70,7 @@ const fragmentColour = `gl_FragColor.rgb=receiveShadow
 #endif`;
 
 const parts = {
-  vertexShader: [["void main() {", vertexHead], ["vViewPosition = - mvPosition.xyz;", vertexPlace]],
+  vertexShader: [["void main() {", vertexHead], ["#include <project_vertex>", "#include <project_vertex>\n" + eyeDepth], ["vViewPosition = - mvPosition.xyz;", vertexPlace]],
   fragmentShader: [["void main() {", fragmentHead], ["#include <colorspace_fragment>", fragmentColour]],
 } as const;
 

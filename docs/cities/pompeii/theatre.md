@@ -40,6 +40,10 @@ awning, and each venue's drawing (people, awning, notes) is looked up by its ven
 (`VENUE_CROWDS`) and an awning kit (`VENUE_AWNINGS`) and the loops draw it. Its seat tables are its own. The notes stand on open
 ground behind the stage (`placeNotes`), so none runs under a neighbour's roof.
 
+The audience sits on the rows with the feet on the row below, the decurions on chairs in the orchestra and the guests of
+honour on the bisellia of the tribunals. Dress follows the place: togas in front, tunics above, households and women in the
+gallery, costumes on the stage. Dress by place is inferred from the seating by rank.
+
 ## Rejected sources
 
 - Google Earth and Google 3D Tiles: not allowed.

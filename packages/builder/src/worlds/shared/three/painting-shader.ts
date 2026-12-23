@@ -4,6 +4,7 @@
 // chunks as sceneFragmentShader so painted surfaces blend seamlessly day and night.
 import { lightChunk } from "./light-chunks.ts";
 import { roomLightChunk } from "./room-light-chunks.ts";
+import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
 
@@ -26,6 +27,7 @@ in vec3 normal;
 in vec2 uv;
 in vec4 paint;
 uniform mat4 projectionMatrix;
+${eyeDepthUniform}
 uniform mat4 modelMatrix;
 out vec3 vPoint;
 out vec3 vNormal;
@@ -42,6 +44,7 @@ void main(){
   skyVertex(vPoint);
   sunVertex(vPoint);
   gl_Position=projectionMatrix*world4;
+  ${eyeDepth}
 }`;
 
 export const paintingFragmentShader = `precision highp float;
