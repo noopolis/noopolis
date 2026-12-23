@@ -7,8 +7,10 @@ import { hauptbahnhofRailSettle, hbfPlatformCovers, type RailSettle } from "../l
 import { findHauptbahnhof, hauptbahnhofFrame, hauptbahnhofInTrackDeck, type HbfFrame } from "../layout/berlin-landmark-hauptbahnhof-frame.ts";
 import type { CityMap, MapCover } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
+import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { hbfCurvePoint } from "./berlin-hbf-boards.ts";
+import { HBF_LOWER_HALL } from "./berlin-hbf-glb.ts";
 import type { BackdropSink } from "./city-backdrop-sink.ts";
 import type { DetailIndex } from "./city-detail-index.ts";
 
@@ -21,6 +23,9 @@ const HBF_MODEL_HALL = { half: 27, north: -93, south: 70 } as const;
 
 /** The glass roof over the model's tracks, in metres. */
 const HBF_TRAIN_ROOF = { length: 321, half: 37 } as const;
+
+/** How the ids of the people in the station's halls start. They stand on the model's floors, so they need the model. */
+export const HBF_CROWD = "hub-hbf.w.";
 
 const frames = new WeakMap<CityMap, HbfFrame | null>();
 
@@ -56,6 +61,22 @@ export function hbfLampLit(map: CityMap | undefined, cars: readonly TrafficInsta
 /** The map whose birds and boats show: none while the station model's lower platforms are open, which lie below the street. */
 export const hbfOpenAir = (map: CityMap | undefined, openId: string | undefined, floor: number | null | undefined): CityMap | undefined =>
   map && openId === "hauptbahnhof" && floor === 0 && stationRails(map) ? undefined : map;
+
+/** Tells what must not show while the station model's lower platforms are open: all of the street that lies over them. */
+export function hbfUnderStreet(map: CityMap | undefined, openId: string | undefined, floor: number | null | undefined): ((id: string, x: number, z: number) => boolean) | undefined {
+  const frame = map && !hbfOpenAir(map, openId, floor) ? stationFrame(map) : null;
+  if (!frame) return undefined;
+  const [west, east, north, south] = HBF_LOWER_HALL.map((metres) => metres / CITY_UNIT) as [number, number, number, number];
+  return (id, x, z) => {
+    const [s, t] = frame.fromWorld(x, z);
+    return s > west && s < east && t > north && t < south && !id.startsWith(HBF_CROWD);
+  };
+}
+
+/** The vehicles that still show beside the open lower platforms: those out of `hidden` ground, and the ones that run below the street. */
+export const clearOfOpenHall = <T extends { readonly at?: ArrayLike<number> | undefined; readonly underground?: boolean | undefined }>(
+  vehicles: readonly T[], hidden: ReturnType<typeof hbfUnderStreet>): readonly T[] =>
+  hidden ? vehicles.filter(({ at, underground }) => underground || !at || at[1]! < GROUND_Y - 0.5 || !hidden("", at[0]!, at[2]!)) : vehicles;
 
 /** The tile span keys of the platforms and tracks the station model replaces. */
 export const hbfReplacedKeys = (map: CityMap): readonly number[] => (stationFrame(map) ? KEYS : []);

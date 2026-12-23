@@ -8,7 +8,7 @@ import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { hbfCurvePoint } from "./berlin-hbf-boards.ts";
-import { HBF_MODEL_DECK, hbfLampLit, hbfOpenAir, hbfReplacedKeys } from "./berlin-hbf-platforms.ts";
+import { clearOfOpenHall, HBF_CROWD, HBF_MODEL_DECK, hbfLampLit, hbfOpenAir, hbfReplacedKeys, hbfUnderStreet } from "./berlin-hbf-platforms.ts";
 import { BackdropSink, GroundSink } from "./city-backdrop-sink.ts";
 import { DetailIndex } from "./city-detail-index.ts";
 import { drawDetailFurniture } from "./city-detail-furniture.ts";
@@ -99,6 +99,25 @@ describe("Berlin Hauptbahnhof mapped tracks and platforms under the station mode
       assert.deepEqual(lit(0), [0, 0, 0]);
       pinLook("current");
       assert.deepEqual(lit(1), [0, 0, 0]);
+    } finally { pinLook(null); }
+  });
+
+  it("hides the street's walkers and traffic over the open lower platforms and their tunnels, but not the people down there", () => {
+    const frame = hauptbahnhofFrame(findHauptbahnhof(map)!);
+    const at = (s: number, t: number, y = GROUND_Y): number[] => [frame.centre[0] + (frame.ew[0] * s + frame.ns[0] * t) / CITY_UNIT, y,
+      frame.centre[1] + (frame.ew[1] * s + frame.ns[1] * t) / CITY_UNIT];
+    try {
+      pinLook("detailed");
+      const hidden = hbfUnderStreet(map, "hauptbahnhof", 0)!;
+      const over = (id: string, s: number, t: number): boolean => hidden(id, at(s, t)[0]!, at(s, t)[2]!);
+      assert.deepEqual([over("walker.1", 0, 0), over("walker.1", 20, 110), over("walker.1", -20, -110), over(HBF_CROWD + 1, 0, 0), over("walker.1", 60, 0), over("walker.1", 0, 130)],
+        [true, true, true, false, false, false]);
+      const bus = { at: at(0, 100) }, far = { at: at(90, 100) }, metro = { at: at(0, 100), underground: true }, below = { at: at(0, 100, GROUND_Y - 4) };
+      assert.deepEqual(clearOfOpenHall([bus, far, metro, below], hidden), [far, metro, below]);
+      assert.equal(hbfUnderStreet(map, "hauptbahnhof", 1), undefined);
+      assert.equal(hbfUnderStreet(map, undefined, undefined), undefined);
+      pinLook("current");
+      assert.equal(hbfUnderStreet(map, "hauptbahnhof", 0), undefined);
     } finally { pinLook(null); }
   });
 

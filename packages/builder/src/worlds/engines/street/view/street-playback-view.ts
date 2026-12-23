@@ -187,7 +187,10 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     if (!camera) return;
     const viewer = camera.perspective?.viewer;
     live.prepare(cut, viewer);
-    const drawn = live.traffic(cut, camera, ui.selected);
+    const cityMap = city.mapCity ? cityMapFor(city.mapCity, city.mapArea) : undefined;
+    const landmarkModels = berlinHbfGlbDraws(cityMap, camera, cut?.id, cut?.inside?.index);
+    const hbfGlbReady = landmarkModels.some(m => m.owner === "hauptbahnhof" && painter.landmarkReady?.(m.id));
+    const drawn = live.traffic(cut, camera, ui.selected, hbfGlbReady);
     traffic = viewer ? drawn.items.filter(item => item.id !== viewer && item.body?.id !== viewer) : drawn.items;
     entities = trafficEntities(traffic);
     // The open floor's figures, then the city's own: where a seated or sleeping body's name stands this frame.
@@ -242,9 +245,6 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const view = camera, names = frameWork("labels", () => districts.prepare(view, cut, !!detail || (cut?.amount ?? 0) > .72, roads.editing));
     const visible = hiddenCaptureActors ? surfaceTraffic.filter(item => !hiddenCaptureActors?.has(item.consist?.id ?? item.id)) : surfaceTraffic;
     const figures = ui.showWalkways ? pedestrianFlow(visible) : visible;
-    const cityMap = city.mapCity ? cityMapFor(city.mapCity, city.mapArea) : undefined;
-    const landmarkModels = berlinHbfGlbDraws(cityMap, camera, cut?.id, cut?.inside?.index);
-    const hbfGlbReady = landmarkModels.some(m => m.owner === "hauptbahnhof" && painter.landmarkReady?.(m.id));
     const hbfShell = hbfGlbReady ? city.buildings.get("hauptbahnhof")?.shell : undefined;
     const hbfSpan: Span | undefined = hbfShell && hbfShell.end !== undefined && hbfShell.first !== undefined && hbfShell.end > hbfShell.first
       ? [hbfShell.first, hbfShell.end] : undefined;

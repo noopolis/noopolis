@@ -14,6 +14,7 @@ describe("hauptbahnhofCrowdPoses", () => {
     expect(hall.length).toBeGreaterThanOrEqual(40);
     expect(tief.length).toBeGreaterThanOrEqual(15);
     expect(hauptbahnhofCrowdPoses("berlin", berlin, null, null, 120, 5, 1, "detailed")).toEqual(hall);
+    expect(hauptbahnhofCrowdPoses("berlin", berlin, null, null, 120, 5, 1, "detailed", false), "nobody hangs in the air before the model is in").toEqual([]);
     expect(hauptbahnhofCrowdPoses("amsterdam", berlin, null, null, 120, 5, 1, "detailed")).toEqual([]);
     for (const pose of [...hall, ...tief]) {
       const coat = personOf(pose.id, false).palette[3] ?? 0;
@@ -22,6 +23,22 @@ describe("hauptbahnhofCrowdPoses", () => {
       const luma = 0.299 * r + 0.587 * g + 0.114 * b;
       expect(luma).toBeLessThan(155);
       expect(sat).toBeLessThan(100);
+    }
+  });
+
+  it("gives everybody an id of their own and shares a few bodies, haircuts and bags among them", () => {
+    const berlin = cityMap("berlin");
+    for (const floor of [null, 0]) {
+      const ids = hauptbahnhofCrowdPoses("berlin", berlin, floor === 0 ? "hauptbahnhof" : null, floor, 120, 5, 1, "detailed").map((pose) => pose.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      const people = ids.map((id) => personOf(id, false)), parts = new Set(people.flatMap((p) => {
+        const body = p.physique + p.presents, head = p.shape + p.presents;
+        return [`body ${body} ${p.garment}`, `head ${head}`, `hair ${head} ${p.hair} ${p.hat}`,
+          ...[`hat ${head} ${p.hat}`, `beard ${head} ${p.beard}`, `glasses ${p.glasses}`, `bag ${body} ${p.bag}`, `scarf ${body} ${p.garment} ${p.scarf}`]
+            .filter((part) => !/(none|false)$/.test(part))];
+      }));
+      expect(parts.size, [...parts].join(", ")).toBeLessThanOrEqual(20);
+      expect(new Set(people.map((p) => p.palette.join() + p.shirt)).size).toBeGreaterThan(people.length * 0.9);
     }
   });
 

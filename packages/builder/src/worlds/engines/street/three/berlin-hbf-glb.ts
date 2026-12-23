@@ -23,7 +23,8 @@ const HALL_WELLS: readonly Rect[] = [
   [-15.8, 16.4, -67.4, -14.0],
 ];
 // The whole lower hall with its tunnels: its tracks lie below the city's ground
-const LOWER_HALL: readonly Rect[] = [[-44, 45, -118, 118]];
+export const HBF_LOWER_HALL: Rect = [-44, 45, -118, 118];
+const LOWER_HALL: readonly Rect[] = [HBF_LOWER_HALL];
 // The cut stands just over the ground and once more just under it, for an eye close above it.
 const CUT_LEVELS = [0.01, -0.02];
 
