@@ -48,3 +48,15 @@ test("every drawable register kind has distinct branching variants inside the ce
     assert.equal(treeModel(kind, "full", "far", 0), TREE_CARD);
   }
 });
+
+test("a street elm has a bole of true thickness and no wide foot, and keeps its crown", async () => {
+  await loadTreeAsset("elm");
+  const { heightM } = TREE_FORMS.elm;
+  for (let v = 0; v < TREE_VARIANTS; v++) {
+    const wide = treeModel("elm", "full", "near", v), slim = treeModel("elm", "full", "near", v, true);
+    const foot = (mesh: Float32Array): number => { let r = 0; for (let i = 0; i < mesh.length; i += 6) if (mesh[i + 1]! < .06) r = Math.max(r, Math.hypot(mesh[i]!, mesh[i + 2]!)); return 2 * r * heightM; };
+    assert.ok(foot(wide) > 1.2 && foot(slim) > .35 && foot(slim) < .55, `${foot(wide)} ${foot(slim)}`);
+    assert.equal(slim.length, wide.length);
+    for (let i = 0; i < slim.length; i += 6) if (slim[i + 1]! > .42) assert.equal(slim[i], wide[i]);
+  }
+});

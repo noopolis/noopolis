@@ -47,6 +47,7 @@ export const STREET_ASSET_KINDS = [
   "quay-shrub",
   "quay-charger",
   "quay-parking-machine",
+  "quay-lantern",
 ] as const;
 
 export type StreetAssetKind = (typeof STREET_ASSET_KINDS)[number];

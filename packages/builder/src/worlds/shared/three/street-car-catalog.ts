@@ -121,6 +121,7 @@ export function resolveStreetCar(
   z: number,
   nearby: readonly StreetCarPlacement[] = [],
   metresPerUnit = 2.4,
+  keepType = false,
 ): { id: StreetCarId; paintHex: number } {
   const hash = Math.abs(Math.imul(Math.round(x * 37), 2654435761) ^ Math.imul(Math.round(z * 53), 2246822519)) >>> 0;
   const hash2 = Math.abs(Math.imul(Math.round(x * 97), 1597334677) ^ Math.imul(Math.round(z * 71), 3812015801)) >>> 0;
@@ -141,7 +142,7 @@ export function resolveStreetCar(
     return palette[start % palette.length]!;
   };
   const direct = KIND_TO_CAR_ID[kind];
-  if (direct && !usedIds.has(direct)) {
+  if (direct && (keepType || !usedIds.has(direct))) {
     return { id: direct, paintHex: pickPaint(direct.startsWith("van-") ? STREET_VAN_PAINTS : STREET_CAR_PAINTS, hash2) };
   }
   const pickFrom = (pool: readonly StreetCarId[], start: number): StreetCarId => {

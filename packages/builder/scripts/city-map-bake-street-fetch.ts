@@ -38,7 +38,7 @@ export interface StreetRawData {
   readonly roadsOpen?: readonly GeoFeature[];
 }
 
-async function fetchJson(url: string, accept = "application/geo+json"): Promise<unknown> {
+export async function fetchJson(url: string, accept = "application/geo+json"): Promise<unknown> {
   let lastErr: unknown;
   for (let attempt = 0; attempt < 4; attempt++) {
     try {

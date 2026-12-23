@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { quayPropMesh, quayPropSize } from "./quay-prop-models.ts";
 
-const KINDS = ["stoep", "steps-left", "steps-right", "steps-front", "bench", "bench-teak", "pots", "tubs", "shrub", "charger", "parking-machine"].map((name) => "quay-" + name);
+const KINDS = ["stoep", "steps-left", "steps-right", "steps-front", "bench", "bench-teak", "pots", "tubs", "shrub", "charger", "parking-machine", "bollard"].map((name) => "quay-" + name);
 
 test("every quay model stands on the ground, gets lighter with distance and keeps its size", () => {
   for (const kind of KINDS) {
@@ -27,5 +27,15 @@ test("the flat tops of the steps look up on both hands", () => {
       if (n > 1e-6) up++; else if (n < -1e-6) down++;
     }
     expect([up, down], kind).toEqual([8, 0]);
+  }
+});
+
+test("the canal lantern stands 4.7 m tall under its crown, and only its four panes glow", () => {
+  for (const lod of ["near", "mid", "far"] as const) {
+    const mesh = quayPropMesh("quay-lantern", lod)!, glow: number[] = [];
+    for (let i = 0; i < mesh.length; i += 6) if (mesh[i + 5]! < 0) glow.push(mesh[i + 1]!);
+    expect(glow, lod).toHaveLength(4 * 6);
+    expect(Math.min(...glow)).toBeGreaterThan(3.6);
+    expect(quayPropSize("quay-lantern")![2]).toBeCloseTo(4.72, 1);
   }
 });

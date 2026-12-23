@@ -82,7 +82,7 @@ void main(){
 const fragment = `precision highp float;
 uniform highp sampler2DArray crowns;
 uniform bool baked;
-uniform float detailedBark;
+uniform float detailedBark,amsterdamWater;
 in vec3 world;
 in vec3 paint;
 in vec2 uv;
@@ -141,10 +141,12 @@ void main(){
     float ridge=mix(furrow,micro,.38);
     vec3 elmBase=mix(ink,vec3(.36,.33,.29),.48);
     ink=elmBase*(.72+.48*ridge)+vec3(.04,.04,.03)*smoothstep(.65,.95,micro);
+    if(amsterdamWater>.5)ink=mix(vec3(dot(ink,vec3(.3,.59,.11))),ink,.45)*.62;
     vec3 tang=normalize(cross(vec3(0.,1.,0.),normal)+vec3(1.e-4));
     float dRidge=cos(ang*15.+sin(y*2.1+seed)*1.1+seed);
     normal=normalize(normal+tang*dRidge*.26);
   }
+  if(card && !leaf && detailedBark*amsterdamWater>.5) ink=mix(vec3(dot(ink,vec3(.3,.59,.11))),ink,.45)*.7;
   float ndl=dot(normal,sunDir);
   // Translucent sprays catch light on both sides. A card carries baked canopy shading.
   float light=card ? .56 : leaf ? .39+.49*abs(ndl) : max(0.,ndl);

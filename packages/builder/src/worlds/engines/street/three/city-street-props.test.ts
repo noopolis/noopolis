@@ -138,7 +138,7 @@ test("Detailed look loads tiled street props, material flags, and real-world dim
     const decoded = provideStreetTile("amsterdam", 0, 0, tileFile);
     const sink = new BackdropSink(1024, "amsterdam");
     const fakeMap = { city: "amsterdam", bounds: cityMap("amsterdam").bounds, hasTerrain: false, ways: [], cover: [], water: [], buildings: [], trees: [[25, -20]], furniture: [] } as unknown as CityMap;
-    drawAmsterdamStreetItems(sink, fakeMap, decoded.houseboats, decoded.boats, decoded.cars, decoded.bikes, decoded.furniture, [0]);
+    drawAmsterdamStreetItems(sink, fakeMap, decoded.houseboats, decoded.boats, decoded.cars, decoded.bikes, decoded.furniture);
     assert.equal(sink.props.length, 4);
     assert.equal(sink.cars.length, 1, "parked cars emit as shared PBR StreetCarPlacement");
     assert.equal(sink.cars[0]!.moving, false, "parked cars stay dark at night (moving=false)");
@@ -235,7 +235,7 @@ test("full-area Amsterdam street geometry audit: 0 cars over water, 0 cutting bu
     const placedInTile: StreetCarPlacement[] = [];
     for (const car of tile.cars) {
       totalCars++;
-      const { id, paintHex } = resolveStreetCar(car.kind, car.at[0], car.at[1], placedInTile, CITY_UNIT);
+      const { id, paintHex } = resolveStreetCar(car.kind, car.at[0], car.at[1], placedInTile, CITY_UNIT, car.y !== undefined);
       const spec = STREET_CAR_SPECS[id];
       placedInTile.push({ id, at: [car.at[0], 0.33, car.at[1]], yaw: car.yaw, paintHex, scale: 1 / CITY_UNIT, moving: false });
       const rec = { id, x: car.at[0], z: car.at[1], yaw: car.yaw, l: spec.lengthM, w: spec.widthM };
@@ -368,7 +368,7 @@ test("all 8 shared street cars have named materials (0 default white), <= 400 KB
     const sink = new BackdropSink(1024, "amsterdam");
     const fakeMap = { city: "amsterdam", hasTerrain: false, ways: [], cover: [], water: [], buildings: [], trees: [[10, 10]], furniture: [] } as unknown as CityMap;
     const rowCars = [0, 2.5, 5.0, 7.5, 10.0, 12.5, 15.0].map((d) => ({ kind: "car-city-a" as const, at: [10, 10 + d] as [number, number], yaw: 0 }));
-    drawAmsterdamStreetItems(sink, fakeMap, [], [], rowCars, [], [{ kind: "street-bollard", at: [10, 10], yaw: 0 }], [0]);
+    drawAmsterdamStreetItems(sink, fakeMap, [], [], rowCars, [], [{ kind: "street-bollard", at: [10, 10], yaw: 0 }]);
     assert.ok(sink.cars.length >= 6, "emits full parked row");
     for (let i = 0; i < sink.cars.length; i++) {
       const a = sink.cars[i]!;

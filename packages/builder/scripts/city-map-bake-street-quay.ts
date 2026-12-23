@@ -10,13 +10,14 @@ import { CITY_UNIT } from "../src/worlds/engines/street/layout/city-map-format.t
 import { GROUND_Y } from "../src/worlds/engines/street/layout/city-map-levels.ts";
 import { onWater } from "../src/worlds/engines/street/layout/city-bridge-arches.ts";
 import { decodeStreetIndex, decodeStreetTile, STREET_ASSET_KINDS, type CityStreetIndexFile, type CityStreetTileFile, type StreetAssetKind } from "../src/worlds/engines/street/layout/city-map-street.ts";
-import { createWaySurfaceQuery } from "../src/worlds/engines/street/layout/street-car-geometry.ts";
+import { carPointClearanceM, createWaySurfaceQuery } from "../src/worlds/engines/street/layout/street-car-geometry.ts";
 import { BodyGrid, boxBody, placedBody } from "../src/worlds/engines/street/three/street-prop-bodies.ts";
 import { groundHeights } from "../src/worlds/engines/street/three/street-ground-heights.ts";
 import { drawnProp } from "./city-map-bake-street-bikes.ts";
 import { fixedStreetProps, loadStreetModels, streetTiles } from "./city-map-bake-street-fixed.ts";
-import { STOEP_M } from "../src/worlds/shared/three/index.ts";
+import { KIND_TO_CAR_ID, STOEP_M, STREET_CAR_SPECS } from "../src/worlds/shared/three/index.ts";
 import { sweptByVehicles } from "./city-map-bake-street-paths.ts";
+import { canalBays, parkInBays } from "./city-map-bake-street-bays.ts";
 import { frontDoors, type FrontWall } from "./city-map-bake-street-doors.ts";
 
 // The stretch: from A to B in map units, houses on its left. Along (s) and across (t, to the water) are metres.
@@ -43,27 +44,65 @@ const index = decodeStreetIndex(JSON.parse(await readFile(join(cityDir, "street.
 const [left, top] = index.origin, cm = (v: number): number => Math.round(v * CITY_UNIT * 100);
 
 type Open = { file: { -readonly [K in keyof CityStreetTileFile]: number[][] } };
-const lamps: [number, number][] = [], open = new Map<string, Open>(), bodies = new BodyGrid();
-const near = (x: number, z: number): boolean => { const [s, t] = along(x, z); return s > -12 && s < LONG_M + 12 && t > -14 && t < 14; };
+const lampsAt: [number, number][] = [], open = new Map<string, Open>(), bodies = new BodyGrid();
+// The other bank lies 30 m away: its lamps and parked cars belong to the picture too.
+const near = (x: number, z: number): boolean => { const [s, t] = along(x, z); return s > -12 && s < LONG_M + 12 && t > -14 && t < 42; };
+const onStretch = (x: number, z: number): boolean => { const [s] = along(x, z); return near(x, z) && s > 0 && s < LONG_M; };
 const keyAt = (x: number, z: number): [number, number] => [Math.floor((x - left) / index.tileSize), Math.floor((z - top) / index.tileSize)];
-for (let s = -8; s <= LONG_M + 8; s += 4) for (const t of [-6, 0, 6]) {
+for (let s = -8; s <= LONG_M + 8; s += 4) for (const t of [-6, 0, 6, 28, 34]) {
   const [c, r] = keyAt(...at(s, t)), key = `${c}_${r}`;
   if (open.has(key)) continue;
   const file = JSON.parse(await readFile(join(cityDir, "street", `${key}.json`), "utf8").catch(() => "{}")) as Open["file"];
   open.set(key, { file });
   const tile = decodeStreetTile(file, index.origin, index.tileSize, c, r, index.unit);
-  for (const group of ["bikes", "furniture"] as const) for (const item of tile[group]) if (near(...(item.at as [number, number]))) bodies.add(placedBody(drawnProp(map, item, group)));
-  lamps.push(...tile.furniture.filter(({ kind }) => kind === "street-lamp").map((l) => along(l.at[0], l.at[1])));
-  for (const { at: place, yaw } of tile.cars) bodies.add(boxBody(place as [number, number], Math.atan2(Math.cos(yaw), -Math.sin(yaw)), 4.95, 1.95, 0.6, 1.8));
+  // The register's bays replace the cars of the stretch, and its lamps become the old canal lantern.
+  file.c = (file.c ?? []).filter((_, i) => !onStretch(...(tile.cars[i]!.at as [number, number])));
+  tile.furniture.forEach((item, i) => {
+    const place = item.at as [number, number];
+    if (!near(...place)) return;
+    if (item.kind === "street-lamp") { lampsAt.push(place); if (onStretch(...place)) file.f![i]![0] = STREET_ASSET_KINDS.indexOf("quay-lantern"); }
+    bodies.add(placedBody(drawnProp(map, item, "furniture")));
+  });
+  for (const { at: place, yaw } of tile.cars) if (!onStretch(...(place as [number, number]))) bodies.add(boxBody(place as [number, number], Math.atan2(Math.cos(yaw), -Math.sin(yaw)), 4.95, 1.95, 0.2, 1.8));
 }
+const lamps = lampsAt.map(([x, z]) => along(x, z));
 const fixed = fixedStreetProps(map, tiles);
 for (const prop of [...fixed.props, ...fixed.railings]) if (near(prop.at[0], prop.at[2])) bodies.add(placedBody(prop));
 for (const [x, z] of map.trees) if (near(x, z)) bodies.add(boxBody([x, z], 0, 0.7, 0.7, 0, 3));
+
+const roll = (() => { let state = 20261222; return (): number => (state = (state * 48271) % 2147483647) / 2147483647; })();
+const cityFile = JSON.parse(await readFile(join(cityDir, "city.json"), "utf8")) as { map: { origin: [number, number] } };
+const bays = (await canalBays(resolve(process.argv[2] || "."), ["Prinsengracht"], cityFile.map.origin)).filter((bay) => onStretch(bay.x, bay.z));
+const parked = parkInBays(bays, { map, heightAt, lamps: lampsAt, taken: (body) => !!bodies.meets(body, 0.3) || !!moving.meets(body) }, roll);
+for (const { kind, x, z, yaw, y, body } of parked) {
+  const [c, r] = keyAt(x, z);
+  (open.get(`${c}_${r}`)!.file.c ??= []).push([STREET_ASSET_KINDS.indexOf(kind), cm(x - left - c * index.tileSize), cm(z - top - r * index.tileSize), Math.round(yaw * 1000), Math.round((y - GROUND_Y) * CITY_UNIT * 1000)]);
+  bodies.add(body);
+}
+const here = (list: readonly { x: number; z: number }[]): number => list.filter(({ x, z }) => along(x, z)[1] < 14).length;
+console.log(`bays ${bays.length}, cars ${parked.length}; on this bank ${here(bays)} and ${here(parked)}`);
+/** Whether the middle of a bicycle lies closer than 32 cm to a parked car. */
+const byCar = (x: number, z: number): boolean => parked.some((car) => {
+  const { lengthM, widthM } = STREET_CAR_SPECS[KIND_TO_CAR_ID[car.kind]!];
+  return carPointClearanceM(car.x, car.z, car.yaw, lengthM, widthM, x, z, CITY_UNIT) < 0.32;
+});
+// A bicycle that stood in a bay with a car makes room for it.
+for (const [key, { file }] of open) {
+  const [c = 0, r = 0] = key.split("_").map(Number), { bikes } = decodeStreetTile(file, index.origin, index.tileSize, c, r, index.unit);
+  file.k = (file.k ?? []).filter((_, i) => {
+    if (!near(...(bikes[i]!.at as [number, number]))) return true;
+    const body = placedBody(drawnProp(map, bikes[i]!, "bikes"));
+    if (bodies.meets(body) || byCar(...(bikes[i]!.at as [number, number]))) return false;
+    bodies.add(body);
+    return true;
+  });
+}
 
 /** Stands one thing if its whole body has room. `turn` is its heading from the line of the quay, `floor` the height it stands at, else the ground's. */
 function stand(kind: StreetAssetKind, s: number, t: number, turn = 0, floor?: number, solid = true): boolean {
   const [x, z] = at(s, t), ground = floor ?? heightAt(x, z), group = kind.startsWith("bike-") ? "bikes" as const : "furniture" as const;
   if (ground === undefined || onWater(map, x, z)) return false;
+  if (group === "bikes" && byCar(x, z)) return false;
   // Both wheels of a bicycle stand on one level.
   const c0 = Math.cos(turn), s0 = Math.sin(turn);
   if (group === "bikes" && floor === undefined && (kind === "bike-cargo" ? [-0.8, 0.89] : [-0.56, 0.56]).some((l) => Math.abs((heightAt(...at(s + c0 * l, t + s0 * l)) ?? -9) - ground) * CITY_UNIT > 0.015)) return false;
@@ -82,7 +121,6 @@ function stand(kind: StreetAssetKind, s: number, t: number, turn = 0, floor?: nu
   return true;
 }
 
-const roll = (() => { let state = 20261222; return (): number => (state = (state * 48271) % 2147483647) / 2147483647; })();
 const pick = <T>(list: readonly T[]): T => list[Math.floor(roll() * list.length)]!;
 const walls = frontDoors(tiles, along, LONG_M), doors = walls.flatMap((w) => w.doors.map((s) => ({ s, wall: w })));
 const wallAt = (s: number): FrontWall | undefined => walls.find((w) => s >= w.s0 && s <= w.s1), line = (w: FrontWall, s: number): number => w.t0 + (w.t1 - w.t0) * (s - w.s0) / (w.s1 - w.s0);

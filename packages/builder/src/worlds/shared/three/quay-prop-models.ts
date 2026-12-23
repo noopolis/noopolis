@@ -11,6 +11,8 @@ export const STOEP_M = 0.09;
 const STONE = hex(0x4a4b4a), STONE_TOP = hex(0x5a5b59), IRON = hex(0x17191b), BLACK_WOOD = hex(0x25282a), TEAK = hex(0x4d3d2e);
 const CLAY = hex(0x643a2a), GLAZE = hex(0x323c39), SOIL = hex(0x33291f), BLOOM = hex(0xe9e4d8), ROSE = hex(0xb8566a);
 const GREENS = [hex(0x22381b), hex(0x304a22), hex(0x41602b), hex(0x284028)] as const, SHADE = [hex(0x121f0f), hex(0x182813)] as const;
+// The city paints its bollards and old lanterns one dark maroon. A pane glows after dusk: its blue is negative.
+const MAROON = hex(0x2f2123), LAMP_GLASS: Colour = [0.62, 0.64, -1.58];
 const STEEL = hex(0x60666a), DARK_STEEL = hex(0x33393f), SIGN_BLUE = hex(0x1f5aa8), WHITE = hex(0xeceeee);
 
 class Shape {
@@ -43,6 +45,15 @@ class Shape {
     const ring = (p: Point): Point[] => [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([s = 0, u = 0]) => [p[0] + side[0] * s + up[0] * u, p[1] + side[1] * s + up[1] * u, p[2] + side[2] * s + up[2] * u]);
     const p = ring(a), q = ring(b);
     for (let i = 0; i < 4; i++) this.quad(p[i]!, q[i]!, q[(i + 1) % 4]!, p[(i + 1) % 4]!, colour);
+  }
+
+  /** A round post from radius `r0` at `y0` to `r1` at `y1`, closed on top. */
+  post(y0: number, r0: number, y1: number, r1: number, sides: number, colour: Colour): void {
+    const at = (i: number, y: number, r: number): Point => [Math.cos(i / sides * 2 * Math.PI) * r, y, Math.sin(i / sides * 2 * Math.PI) * r];
+    for (let i = 0; i < sides; i++) {
+      this.quad(at(i + 1, y0, r0), at(i, y0, r0), at(i, y1, r1), at(i + 1, y1, r1), colour);
+      this.triangle([0, y1, 0], at(i + 1, y1, r1), at(i, y1, r1), colour);
+    }
   }
 
   /** A round tub that widens to its top, `sides` faces around. */
@@ -163,6 +174,39 @@ function parkingMachine(s: Shape, lod: Lod): void {
   for (const z of [-0.206, 0.2]) { s.box(-0.13, 0.13, 1.18, 1.36, z, z + 0.006, IRON); s.box(-0.1, 0.02, 0.9, 1.06, z, z + 0.006, DARK_STEEL); }
 }
 
+// The cast-iron bollard: a cone with a ring and a round head, dark maroon.
+function bollard(s: Shape, lod: Lod): void {
+  const sides = lod === "near" ? 12 : lod === "mid" ? 8 : 5;
+  s.post(0, 0.078, 0.7, 0.056, sides, MAROON);
+  if (lod === "far") { s.post(0.7, 0.056, 0.84, 0.03, sides, MAROON); return; }
+  s.post(0.7, 0.066, 0.745, 0.066, sides, MAROON);
+  s.post(0.745, 0.055, 0.8, 0.05, sides, MAROON);
+  s.post(0.8, 0.05, 0.84, 0.026, sides, MAROON);
+}
+
+// The old canal lantern: a cast-iron post on a wide foot, four brackets, four panes that lean out and a roof with a crown.
+const PANE_FOOT = 3.66, PANE_TOP = 4.24, PANE_IN = 0.125, PANE_OUT = 0.21;
+function lantern(s: Shape, lod: Lod): void {
+  const sides = lod === "near" ? 12 : lod === "mid" ? 8 : 5, wide = lod === "far" ? 1.25 : 1;
+  for (const [y0, r0, y1, r1] of [[0, 0.17, 0.22, 0.13], [0.22, 0.115, 0.95, 0.085], [0.95, 0.11, 1.02, 0.11], [1.02, 0.07 * wide, 3.2, 0.045 * wide], [3.2, 0.07, 3.27, 0.07], [3.27, 0.04, 3.45, 0.03]] as const) s.post(y0, r0, y1, r1, sides, MAROON);
+  const corner = (i: number, r: number, y: number): Point => [i === 0 || i === 3 ? -r : r, y, i < 2 ? -r : r];
+  for (let i = 0; i < 4; i++) {
+    const a = corner(i, PANE_IN, PANE_FOOT), b = corner((i + 1) % 4, PANE_IN, PANE_FOOT), c = corner((i + 1) % 4, PANE_OUT, PANE_TOP), d = corner(i, PANE_OUT, PANE_TOP);
+    s.quad(b, a, d, c, LAMP_GLASS);
+    if (lod !== "far") s.rail(a, d, 0.012, MAROON);
+    const [knee, hand] = [corner(i, 0.075, 3.5), corner(i, PANE_IN - 0.02, PANE_FOOT)];
+    if (lod !== "far") { s.rail([0, 3.3, 0], knee, 0.012, MAROON); s.rail(knee, hand, 0.012, MAROON); }
+    s.quad(corner((i + 1) % 4, 0.235, PANE_TOP + 0.045), corner(i, 0.235, PANE_TOP + 0.045), corner(i, 0.075, PANE_TOP + 0.2), corner((i + 1) % 4, 0.075, PANE_TOP + 0.2), MAROON);
+    if (lod === "near") for (const k of [0, 0.25, 0.5, 0.75]) {
+      const p = corner(i, 0.23, PANE_TOP + 0.045), q = corner((i + 1) % 4, 0.23, PANE_TOP + 0.045), x = p[0] + (q[0] - p[0]) * k, z = p[2] + (q[2] - p[2]) * k, r = k ? 0.014 : 0.02;
+      s.box(x - r, x + r, p[1], p[1] + (k ? 0.045 : 0.085), z - r, z + r, MAROON);
+    }
+  }
+  s.box(-PANE_IN - 0.02, PANE_IN + 0.02, PANE_FOOT - 0.03, PANE_FOOT, -PANE_IN - 0.02, PANE_IN + 0.02, MAROON);
+  s.box(-0.235, 0.235, PANE_TOP, PANE_TOP + 0.045, -0.235, 0.235, MAROON);
+  for (const [y0, r0, y1, r1] of [[4.44, 0.07, 4.49, 0.055], [4.49, 0.06, 4.56, 0.085], [4.56, 0.085, 4.62, 0.05], [4.62, 0.02, 4.72, 0.01]] as const) s.post(y0, r0, y1, r1, Math.min(8, sides), MAROON);
+}
+
 const MODELS: Readonly<Record<string, (shape: Shape, lod: Lod) => void>> = {
   "quay-stoep": stoep,
   "quay-steps-right": sideSteps,
@@ -176,6 +220,8 @@ const MODELS: Readonly<Record<string, (shape: Shape, lod: Lod) => void>> = {
   ]),
   "quay-tubs": (s, lod) => planted(s, lod, [[-0.3, 0.32, 0.25, 0.46, [0.34, 0.5, 0.3], GLAZE], [0.34, 0.28, 0.2, 0.34, [0.24, 0.26, 0.22], CLAY, ROSE]]),
   "quay-shrub": shrub,
+  "quay-bollard": bollard,
+  "quay-lantern": lantern,
   "quay-charger": charger,
   "quay-parking-machine": parkingMachine,
 };

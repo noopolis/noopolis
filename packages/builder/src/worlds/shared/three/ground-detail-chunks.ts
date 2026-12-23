@@ -12,6 +12,23 @@ export const groundDetailChunk = `
 #else
 #define BRICK(small,usual) usual
 #endif
+// Every street brick has its own tone, and one in six came much darker out of the kiln.
+#ifdef SMALL_BRICK
+#define DARK_BRICKS if(code>6.5&&code<7.5){float kiln=hash(herring(vec2(u.x+u.y,u.y-u.x)*.7071,.0417).xy*1.7+3.);c*=1.+(.3*(kiln-.5)-.24*step(kiln,.16))*sharp(.0417,px);}
+#else
+#define DARK_BRICKS
+#endif
+// The canal streets as the photos show them: warm grey brown bricks, dark grey quay paving, bare earth round the trees.
+vec3 streetColour(vec3 c,float code){
+#ifdef SMALL_BRICK
+  vec3 grey=vec3(dot(c,vec3(.299,.587,.114)));
+  if(code>6.5&&code<7.5)return mix(grey,c,.2)*vec3(.86,.835,.82);
+  if(code>9.5&&code<10.5)return mix(grey,c,.35)*.41;
+  if(code>10.5&&code<12.5)return mix(grey,c,.5)*(code<11.5?.74:.42);
+  if(code>14.5&&code<15.5)return vec3(.17,.155,.13);
+#endif
+  return c;
+}
 uniform highp sampler2DArray detailAlb;
 uniform highp sampler2DArray detailNrm;
 uniform vec3 viewFront;

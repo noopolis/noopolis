@@ -119,9 +119,13 @@ function baseSlugOf(slug: string): string {
   return slug;
 }
 
+/** The name of the model this code builds itself instead of reading it from the pack. */
+const ownModel = (slug: string): string | undefined => slug === "street-bollard" ? "quay-bollard" : slug.startsWith("quay-") ? slug : undefined;
+
 /** Nominal [length, width, height] in metres recorded in the pack's extras, if loaded. */
 export function amsterdamStreetSize(slug: string): readonly [number, number, number] | undefined {
-  if (slug.startsWith("quay-")) return quayPropSize(slug);
+  const own = ownModel(slug);
+  if (own) return quayPropSize(own);
   const pack = packs.get("near") ?? packs.get("mid") ?? packs.get("far");
   const sizes = pack?.extras["sizes"] as Record<string, readonly [number, number, number]> | undefined;
   return sizes?.[baseSlugOf(slug)];
@@ -129,7 +133,8 @@ export function amsterdamStreetSize(slug: string): readonly [number, number, num
 
 /** Returns cached six-float vertices for `slug` at `lod` (falling back to any loaded lod), or undefined before load. */
 export function amsterdamStreetMesh(slug: string, lod: StreetLod, lit = true): Float32Array | undefined {
-  if (slug.startsWith("quay-")) return quayPropMesh(slug, lod);
+  const own = ownModel(slug);
+  if (own) return quayPropMesh(own, lod);
   // The coarsest lantern has no post and hardly a lamp: far away stands the middle one with a wider post.
   const lamp = slug === "street-lamp", pack = packs.get(lamp && lod === "far" ? "mid" : lod) ?? packs.get("mid") ?? packs.get("far") ?? packs.get("near");
   const mesh = pack?.meshes.get(baseSlugOf(slug));
