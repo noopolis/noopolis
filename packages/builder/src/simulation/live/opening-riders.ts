@@ -2,7 +2,7 @@
 // sit in the vehicles of the first frame and leave them at their own stops, and count as travelling until they are
 // there. The world itself holds them at that place already, so nobody counts twice. All of it follows from the
 // opening and the vehicles' own stops: no draw and no clock of its own.
-import type { UnderWay } from "./opening-day.ts";
+import type { UnderWay } from "./live-motion-types.ts";
 import { lineLoop } from "./opening-ways.ts";
 import type { SimBody, SimEvent, SimSample } from "./live-types.ts";
 

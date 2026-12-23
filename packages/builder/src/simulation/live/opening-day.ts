@@ -5,6 +5,7 @@
 // carries them there. People waiting at a stop start at the stop.
 import type { SimCohort, SimOuting } from "@noopolis/model";
 import type { LiveWorld } from "./live-routines.ts";
+import type { UnderWay } from "./live-motion-types.ts";
 import type { SessionSettings } from "./live-types.ts";
 import { DAY_START, followDay, type DayCohort, type Packet, type Places, type Window } from "./opening-trips.ts";
 import { linesOf, openingWays } from "./opening-ways.ts";
@@ -17,16 +18,6 @@ const LONGEST = 120;
 // Minutes in which a street that keeps its own count of walkers (`flow_demand`) fills up after the opening.
 const FILLS = 10;
 
-interface Stop { id: string; travel_ticks: number; dwell_ticks: number }
-export interface OpeningLine { stops: Stop[]; capacity?: number }
-/** What a session file holds of its opening. `walks`: by the place they reach, the people under way and the ticks from
- *  which and until which they are. `rides`: the people sitting in the vehicles of a line, or at the stop from tick `at`. */
-export interface UnderWay {
-  walks: Record<string, [from: number, until: number, people: number][]>;
-  rides: { cohort: string; line: string; board: string; alight: string; people: number; at?: number }[];
-  lines: Record<string, OpeningLine>;
-  counts: Record<string, number>;
-}
 type Goal = Record<string, unknown>;
 
 const minutes = (value: unknown): number => {
