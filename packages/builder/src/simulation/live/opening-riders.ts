@@ -57,7 +57,7 @@ export function openingRiders({ walks, rides, lines, counts }: UnderWay): Openin
   /** Who gets off and on where a vehicle stands. */
   function call(body: SimBody, tick: number, events: SimEvent[]): void {
     const riders = cars.get(body.id) ?? [], staying = riders.filter((rider) => rider.alight !== body.stop), waiting = stops.get(body.service + "|" + body.stop) ?? [];
-    const event = (kind: string, actor: string): void => void events.push({ kind, actor, payload: { tick, body: body.id, stop: body.stop, service: body.service } });
+    const event = (kind: string, actor: string): void => void events.push({ kind, actor, payload: { tick, body: body.id, stop: body.stop!, service: body.service } });
     for (const rider of riders) if (rider.alight === body.stop) event("service.alighted", rider.id);
     let room = (lines[body.service!]?.capacity ?? Infinity) - (body.passengers?.length ?? 0) - staying.length, came = 0;
     for (; came < waiting.length && waiting[came]!.at <= tick; came++) {
