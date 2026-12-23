@@ -122,7 +122,7 @@ for (const [rise, lines] of byRise) for (const line of joinLines(lines)) {
 
 const inMetres = (all: readonly Point2[][][]): Rings[] => all.map((rings) => rings.map((ring) => ring.map(metres)));
 const built = inMetres(map.buildings.filter(({ hidden, outline }) => !hidden && !outline).map(({ rings }) => rings));
-const gaps = fillGaps({ ...grid, houses: built, water: inMetres(map.water), trees: map.trees.map(metres),
+const gaps = fillGaps({ ...grid, houses: built, water: inMetres(map.water), trees: map.trees.map(metres), kerbs,
   driven: surveyed.filter(({ use }) => DRIVEN.has(use)).map(({ rings }) => rings), raised: surveyed.filter(({ use }) => !DRIVEN.has(use)).map(({ rings }) => rings),
   lanes: map.ways.filter((way) => DRIVABLE_WAYS.has(way.kind) && isCarriageway(way)).map((way) => ({
     line: drawnPoints(map.ways, way).map(metres), half: wayHalfWidth(way) * CITY_UNIT, walk: waySidewalkKerbs(way).some(Boolean) ? SIDEWALK_WIDTH * CITY_UNIT : 0 })) });

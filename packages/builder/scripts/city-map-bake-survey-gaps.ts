@@ -2,6 +2,7 @@
 // carriageways and pavements there, as areas that lie under the survey's, and the kerbs between them. Worked out on a
 // raster of half metres, in metres from the map's north-west corner.
 import { signedArea } from "../src/worlds/engines/street/layout/city-map-clip.ts";
+import { lineIndex } from "../src/worlds/engines/street/layout/city-map-plane.ts";
 import type { Point2 } from "../src/worlds/shared/layout/index.ts";
 import { boxOf, type Rings } from "./city-map-bake-survey-geometry.ts";
 
@@ -22,6 +23,8 @@ export interface GapWorld {
   houses: readonly Rings[];
   water: readonly Rings[];
   trees: readonly Point2[];
+  /** The surveyed kerbs, the pavement at their positive normal. */
+  kerbs: readonly (readonly Point2[])[];
   /** The map's carriageways: their middle, half their width and how wide a pavement each side has. */
   lanes: readonly { line: readonly Point2[]; half: number; walk: number }[];
 }
@@ -173,9 +176,16 @@ export function fillGaps(world: GapWorld): Gaps {
   const at = (c: number, r: number): number => c < 0 || r < 0 || c >= across || r >= down ? 0 : cells[r * across + c]!;
   // The map's pavement in front of the surveyed one lies past the real kerb: that is road, but where a tree stands.
   const planted = new Set(world.trees.map(([x, z]) => Math.floor(z / CELL) * across + Math.floor(x / CELL)));
+  const stones = lineIndex(world.kerbs, 12), beforeKerb = (cell: number): boolean => {
+    const p: Point2 = [(cell % across + .5) * CELL, (Math.floor(cell / across) + .5) * CELL], near = stones.near(p, 3);
+    if (!near) return false;
+    const a = world.kerbs[near.line]![near.segment]!, b = world.kerbs[near.line]![near.segment + 1]!;
+    return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) < 0;
+  };
   for (const { cells: piece, sides } of piecesOf((c, r) => !!(at(c, r) & WALK_FILL), across, down)) {
     const beside = (bit: number): number => sides.filter(([c, r, side]) => at(c + STEPS[side]![0], r + STEPS[side]![1]) & bit).length / sides.length;
-    if (beside(RAISED) > .3 && beside(DRIVEN | ROAD_FILL) > .25 && !piece.some((i) => planted.has(i))) for (const i of piece) cells[i]! ^= WALK_FILL | ROAD_FILL;
+    const before = beside(RAISED) > .3 && beside(DRIVEN | ROAD_FILL) > .25 || piece.filter(beforeKerb).length > piece.length / 2;
+    if (before && !piece.some((i) => planted.has(i))) for (const i of piece) cells[i]! ^= WALK_FILL | ROAD_FILL;
   }
   // Each piece reaches a little under what lies over it, so no slit shows.
   const spread = (fill: number, over: number): Rings[] => {
@@ -187,7 +197,7 @@ export function fillGaps(world: GapWorld): Gaps {
     // The pavement lies outside: walk the ring with its inside on the left of the positive normal.
     const hole = ring !== rings[0], points = signedArea(ring) > 0 !== hole ? [...ring].reverse() : ring;
     let run: Point2[] = [];
-    const end = (): void => { if (run.length > 4) kerbs.push(run); run = []; };
+    const end = (): void => { if (run.length > 2) kerbs.push(run); run = []; };
     for (let i = 0; i < points.length; i++) {
       const a = points[i]!, b = points[(i + 1) % points.length]!, length = Math.hypot(b[0] - a[0], b[1] - a[1]), steps = Math.max(1, Math.round(length));
       for (let k = 0; k < steps; k++) {

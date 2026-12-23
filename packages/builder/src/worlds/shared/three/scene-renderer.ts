@@ -362,8 +362,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         const probe = fresh(new Mesh(empty, material));
         programs.add(probe); pendingUse.push(probe);
       }
-      const dotProbe = dots.warmMesh();
-      programs.add(dotProbe); pendingUse.push(dotProbe);
+      const dotProbe = dots.warmMesh(); programs.add(dotProbe); pendingUse.push(dotProbe);
       return Promise.all([renderer.compileAsync(programs, camera), textures]).then(() => { programs.clear(); });
     },
     use() {
