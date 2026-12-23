@@ -210,12 +210,13 @@ export function* drawRoofModelInSteps(model: RoofModel, rings: readonly (readonl
     }
   }
   for (const piece of model.pieces) if (piece.region) {
-    sides(model, piece, piece.region, rings, y, faces);
-    if ((work += piece.region.length) >= STEP_WORK) { work = 0; yield; }
+    work = yield* sides(model, piece, piece.region, rings, y, faces, work);
   }
 }
 // About a third of a millisecond of a large roof's work: pieces cut to the footprint's parts, or region edges stood up.
 const STEP_WORK = 64;
+// A run of an upright side, read against the roof beside it, costs as much as this many of them.
+const SIDE_WORK = 4;
 
 const welded = (beside: readonly RoofPiece[], [x, z]: Point2, own: number): number => beside.reduce((high, { region, planes }) => {
   const h = lowest(planes, x, z);
@@ -223,18 +224,21 @@ const welded = (beside: readonly RoofPiece[], [x, z]: Point2, own: number): numb
 }, own);
 
 // The upright sides along a piece's region edges inside the footprint, where it stands above the roof beside it.
-function sides(model: RoofModel, piece: RoofPiece, region: readonly Point2[], rings: readonly (readonly Point2[])[], y: number,
-  faces: RoofFaces): void {
+// Pauses whenever `work` reaches STEP_WORK, and hands on the rest.
+function* sides(model: RoofModel, piece: RoofPiece, region: readonly Point2[], rings: readonly (readonly Point2[])[], y: number,
+  faces: RoofFaces, work: number): Generator<void, number, void> {
   const least = piece.paint ? WELD : HIDDEN;
-  region.forEach((a, i) => {
+  for (const [i, a] of region.entries()) {
     const b = region[(i + 1) % region.length]!, ex = b[0] - a[0], ez = b[1] - a[1], length = Math.hypot(ex, ez);
-    if (length < 1e-3) return;
+    if (++work >= STEP_WORK) { work = 0; yield; }
+    if (length < 1e-3) continue;
     // Outward is to the right of a counter-clockwise edge.
     const nx = ez / length, nz = -ex / length;
     for (const [p, r] of withinFootprint(a, b, rings, [nx, nz])) {
       // The piece's own height along its region's edge: read off its planes, as a corner may fall just past the region.
       const inner = (q: Point2): number => lowest(piece.planes, q[0], q[1]);
       const points = sideBreaks(model, piece, p, r, nx * 2e-3, nz * 2e-3);
+      if ((work += points.length * SIDE_WORK) >= STEP_WORK) { work = 0; yield; }
       // Runs that carry straight on (both their foot and their top) draw as one side.
       let run: { s: Point2; t: Point2; lo: [number, number]; hi: [number, number] } | undefined;
       const flush = (): void => {
@@ -257,7 +261,8 @@ function sides(model: RoofModel, piece: RoofPiece, region: readonly Point2[], ri
       }
       flush();
     }
-  });
+  }
+  return work;
 }
 
 // The breaks along a piece's side from p to r, in order from p: where the piece's own planes cross (or cross the

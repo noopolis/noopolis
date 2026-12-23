@@ -11,7 +11,7 @@ import { trainShedBodiesInSteps } from "./city-train-sheds.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { cityOverview, loadCityPage, workingPageKeys } from "../layout/city-paged.ts";
 import { pagedBackdrop } from "./city-paged-backdrop.ts";
-import { withRealRoofs } from "../layout/city-map-real-roofs.ts";
+import { withRealRoofsInSteps } from "../layout/city-map-real-roofs.ts";
 import type { RoofedScene } from "./street-real-roofs.ts";
 import { hasLandmarkNightEffects, mapLandmark } from "../layout/city-map-landmarks.ts";
 import { mapVisits, type MapVisits } from "../layout/city-map-visit.ts";
@@ -56,7 +56,11 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
     const city = drawn.mapCity, overview = cityOverview(city);
     const skip = drawn.mapSkip, options = { framed: !!(overview || drawn.mapArea), interiors: drawn.mapInteriors };
     const backdrop = cityBackdrop(map, skip, options);
-    if (!overview) drawn.roofed = (file) => cityBackdrop(withRealRoofs(map, file), skip, options);
+    if (!overview) drawn.roofed = function* (file) {
+      const roofed = yield* withRealRoofsInSteps(map, file);
+      yield;
+      return cityBackdrop(roofed, skip, options);
+    };
     if (backdrop.extent) drawn.panBounds = [...backdrop.extent];
     // A close opening frame sets the initial zoom. Dragging can still reach the mapped streets.
     else if (drawn.frame && !drawn.mapArea) drawn.panBounds = [...map.bounds];

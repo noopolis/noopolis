@@ -81,7 +81,7 @@ export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElem
     const faces = roofs.load();
     if (layoutReady) yield layoutReady;
     const city = yield* scene;
-    if (faces) yield roofs.dress(city);
+    if (faces) yield* roofs.dressInSteps(city);
     const navigation = streetNavigation(city, project);
     openingDaylight(project);
     yield;
