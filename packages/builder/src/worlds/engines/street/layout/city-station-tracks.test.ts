@@ -38,7 +38,7 @@ describe("station tracks", () => {
     const at = (id: string) => stops[lineOf("paris", "m6").stops.findIndex((stop) => stop.id === id)]!;
     expect(awayFrom(at("passy"), metro)).toBeLessThan(0.1);
     expect(awayFrom(at("passy"), out)).toBeGreaterThan(1);
-    expect(awayFrom(at("bir-hakeim"), out)).toBeLessThan(0.8);
+    expect(at("bir-hakeim")).toEqual(lineOf("paris", "m6").stops.find((stop) => stop.id === "bir-hakeim")!.at);
     expect(awayFrom(tracksOf("paris", "m5").stops.at(-1)!, metro)).toBeLessThan(0.1);
     expect(back).toHaveLength(out.length);
   });

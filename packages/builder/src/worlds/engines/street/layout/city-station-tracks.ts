@@ -46,8 +46,8 @@ const DRIFT = 0.8;
 // The way back never joins the track out, so a switch between the two is passed over.
 const APART = 1;
 // A line turns round at its first and last stop on one track, so there the way back starts and ends beside the course
-// and changes tracks between the stations.
-const TURN = 40, CHANGE = 50;
+// and changes tracks between the stations, past the bridges there that carry each track on a deck of its own.
+const TURN = 85, CHANGE = 50;
 // A single station has its own tracks this far to each side of the known point, and changes back over this length.
 const STAND = 32, PART = 90;
 // A society on a part of the city may have the line without the known station.
@@ -125,7 +125,12 @@ function trace(map: CityMap, line: TrackLine, { at: known, here }: Known): Stati
     return [at[0] - u[1] * across, at[1] + u[0] * across];
   });
   const out = course(() => 0, beside), back = course((i) => right[i]!, -beside).reverse();
-  const stops = [...line.stops].reverse().map((stop) => ({ ...stop, at: nearestOn(back, stop.at) }));
+  // Where both ways share the course, the stop stays the mapped one.
+  const ownStop = ({ at }: DecodedTransitStop): boolean => {
+    const away = along.map((station) => Math.hypot(station.at[0] - at[0], station.at[1] - at[1]));
+    return own(away.indexOf(Math.min(...away))) > 0;
+  };
+  const stops = [...line.stops].reverse().map((stop) => ownStop(stop) ? { ...stop, at: nearestOn(back, stop.at) } : stop);
   return { out: sliceLineSegments(out, line.stops, 0.1), back: sliceLineSegments(back, stops, 0.1), stops: stops.map((stop) => stop.at).reverse() };
 }
 
