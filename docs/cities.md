@@ -18,6 +18,7 @@ packages/registry/cities/<id>/
   settled.json      what settling the map's overlapping buildings changes, written by the bake
   transit.json      optional baked real public transport lines and ordered stops, written by the transit bake
   roofs.json        optional baked roof shapes from the city's 3D building model, written by the bake (map.roofModel)
+  roof-faces.json   optional surveyed roof faces with their colours, loaded and drawn in the Detailed look only (map.roofFaces)
   README.md         optional: the city's sources and the credits their licences ask for
 ```
 
