@@ -13,6 +13,7 @@ import type { DistrictUi } from "./street-district-controls.ts";
 import { vehicleDisplay } from "../layout/vehicle-inspection.ts";
 import { streetActorAt, streetVehicleAt } from "../three/street-vehicle-picking.ts";
 import { activeLandmarkNightEffects } from "../three/city-landmark-effects.ts";
+import { withoutSurveyedStops } from "../three/city-survey.ts";
 import { hallOpen, stationPlaceGlbDraws } from "../three/station-place-glb.ts";
 import { hallFarBody } from "../three/station-hall-far.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
@@ -259,7 +260,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       ...(activeFocus !== undefined && { focus: activeFocus }), ...(activeGhostSpans?.length ? { ghostSpans: activeGhostSpans } : {}),
       sections, traffic: extras, ...(drawn.dots && { dots: drawn.dots }), lighting: live.lighting,
       atmosphere: live.atmosphere(camera, !!ui.cityTourPlaying), districts: names, selected: ui.selected, motion: live.motion,
-      openWindows: live.applause?.open, shut: live.shut, ...(landmarkModels.length && { landmarkModels }) });
+      openWindows: live.applause?.open, shut: withoutSurveyedStops(city.mapCity, city.mesh, live.shut), ...(landmarkModels.length && { landmarkModels }) });
     pane.toggleAttribute("data-idle-actors", idle);
     activity.update(painter.posed());
     const characters = String(painter.characters());

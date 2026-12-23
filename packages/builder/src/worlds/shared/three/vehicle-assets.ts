@@ -55,7 +55,7 @@ export const fleetPart = (mesh: CityMesh): FleetPart | undefined => sources.get(
 export function loadVehicleFile(key: string): Promise<void> {
   const request = loading.get(key);
   if (request) return request;
-  const job = loadModelFile("vehicles/" + key).then(async bytes => { files.set(key, await readGlbSliced(bytes)); });
+  const load = (): Promise<Uint8Array> => loadModelFile("vehicles/" + key), job = load().catch(load).then(async bytes => { files.set(key, await readGlbSliced(bytes)); });
   loading.set(key, job);
   return job;
 }

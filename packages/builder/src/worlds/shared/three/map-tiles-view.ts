@@ -15,6 +15,9 @@ export interface TileProp {
   yaw: number;
   lengthScale?: number;
   widthScale?: number;
+  /** A rigid model in its own units, which no wind bends as it does a tree-high prop, and the paint of its vertices that
+   *  ask for one (a red below 0), so that every colour shares them. */
+  ink?: readonly [number, number, number];
   roll?: number;
   /** Optional rigid or floating non-uniform [lengthScale, widthScale] without tree wind sway. */
   rigid?: boolean;

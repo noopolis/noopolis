@@ -275,6 +275,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       instances.active = visibility.active;
       const reflecting = canal.begin(frame, look, { defer: uploadedTiles, waterInView: () => visibility.waterInView(frame, camera.projectionMatrix) });
       materials.setAncientMaterial(frame.backdrop?.ancientMaterial ?? 0, detailedLook);
+      materials.groundPatch = frame.backdrop?.groundPatch;
       materials.setAmsterdamSurface(!!frame.backdrop?.amsterdamSurface, frame.lighting.day);
       if (frame.backdrop) {
         for (const draw of frame.backdrop.shadowTiles ?? []) collect(draw, true);
@@ -358,8 +359,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         const probe = fresh(new Mesh(empty, material));
         programs.add(probe); pendingUse.push(probe);
       }
-      const dotProbe = dots.warmMesh();
-      programs.add(dotProbe); pendingUse.push(dotProbe);
+      const dotProbe = dots.warmMesh(); programs.add(dotProbe); pendingUse.push(dotProbe);
       return Promise.all([renderer.compileAsync(programs, camera), textures]).then(() => { programs.clear(); });
     },
     use() {
