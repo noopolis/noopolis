@@ -6,6 +6,7 @@ import type { LabelInside } from "../../../shared/view/index.ts";
 import type { TrafficPose } from "../../../shared/three/index.ts";
 import type { TrackedVehicle } from "../layout/street-place-index.ts";
 import type { StreetBuilding, StreetPlan } from "../layout/street-scene.ts";
+import { meteredGround } from "../three/city-survey.ts";
 import type { StreetActor } from "../three/street-vehicle-picking.ts";
 import type { ActorPose, StreetUi } from "./street-view-types.ts";
 
@@ -80,7 +81,7 @@ export function roomFocus(target: StreetBuilding, room: NavRoom): Bounds4 | unde
 // keeping tight near/far bounds at street level for depth precision and fast tile culling.
 export function captureEyeCamera(
   anchor: Point, yaw: number, tilt: number, fov: number, w: number, h: number,
-  bounds: Readonly<Bounds4>, height: number, terrainHeight?: (x: number, z: number) => number,
+  bounds: Readonly<Bounds4>, height: number, terrainHeight?: (x: number, z: number) => number, city?: string,
 ): SceneCamera {
   const [ax = 0, ay = 0, az = 0] = anchor;
   const [l, r, n, f] = bounds;
@@ -94,7 +95,7 @@ export function captureEyeCamera(
       Math.max(240, Math.hypot(Math.max(Math.abs(ax - l), Math.abs(ax - r)), Math.max(Math.abs(ay), height), Math.max(Math.abs(az - n), Math.abs(az - f))) + 40),
       altitude > 12 ? Math.min(2, Math.max(0.08, (altitude - 12) * 0.05)) : 0.08,
     );
-  if (cam.perspective) cam.perspective.groundY = groundY;
+  if (cam.perspective) cam.perspective.groundY = meteredGround(city, groundY);
   return cam;
 }
 

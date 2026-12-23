@@ -4,6 +4,7 @@
 // the ground's top layer.
 import { drawAncientSites } from "./ancient-street-detail.ts";
 import { GROUND_Y, WATER_Y } from "../layout/city-map-levels.ts";
+import type { MapBox } from "../layout/city-map-data.ts";
 import { hasStreetscapeDetail } from "../layout/city-streetscape.ts";
 import { hasAmsterdamStreetAssets, preloadAmsterdamStreetAssets, type TileBox, type TileData, type TileLevel, type TileSpan } from "../../../shared/three/index.ts";
 import { requestStreetTile, streetDataEnabled } from "../layout/city-street-tiles.ts";
@@ -19,6 +20,7 @@ import { drawDetailWays } from "./city-detail-streets.ts";
 import { drawDetailFurniture } from "./city-detail-furniture.ts";
 import { drawStreetscapeDetail } from "./city-streetscape-detail.ts";
 import { drawRedRoomFurniture } from "./red-room-furniture.ts";
+import { surveyed, surveyPending } from "./city-survey.ts";
 import { mapsWindowRooms } from "../layout/city-map-window-rooms.ts";
 
 // Canvas pixels per unit (2.4 m) from which the detail draws.
@@ -36,14 +38,20 @@ export interface DetailExtra {
   ceiling?: number;
 }
 
+// Junctions' kerb returns belong to the map's own kerbs, which a surveyed tile does not draw.
+const NOWHERE: MapBox = [Infinity, -Infinity, Infinity, -Infinity];
+
 function* buildDetailTile(index: () => DetailIndex, extra: DetailExtra | undefined, column: number, row: number): WorkSteps<TileData> {
-  const detail = index(), items = detail.items(column, row), sink = new BackdropSink(1 << 16, detail.map.city);
+  const detail = index(), survey = surveyed(detail.map.city, column, row), all = detail.items(column, row), sink = new BackdropSink(1 << 16, detail.map.city);
+  // Surveyed streets draw themselves, and the map only what the survey leaves over.
+  const items = survey ? survey.drawing.restOf(detail, all, survey.tile) : all;
   // The paint joins the ground's layers, so on a hilly map it carries the ground's normals too (10 floats).
-  const ground = new GroundSink(LAYERS, 1 << 14, detail.map.hasTerrain ? detail.map.groundNormal : undefined);
+  const ground = new GroundSink(survey?.drawing.SURVEY_LAYERS ?? LAYERS, 1 << 14, detail.map.hasTerrain ? detail.map.groundNormal : undefined);
   drawDetailRails(sink, detail, items);
   yield;
-  drawDetailWays(sink, ground, detail, items);
+  drawDetailWays(sink, ground, detail, survey ? { ...items, square: NOWHERE } : items);
   yield;
+  if (survey) yield* survey.drawing.drawSurvey(sink, ground, detail, all, survey.tile);
   drawDetailFurniture(sink, ground, detail, items);
   if (detail.map.city === "berlin") {
     for (const { line, segments } of items.rails) {
@@ -87,7 +95,7 @@ export function cityDetail(index: () => DetailIndex, ceiling = CEILING, extra?: 
     buildInSteps: (column, row) => buildDetailTile(index, extra, column, row),
     pending(column, row) {
       const city = index().map.city;
-      if (!streetDataEnabled(city)) return false;
+      if (!streetDataEnabled(city)) return surveyPending(city, column, row);
       if (!hasAmsterdamStreetAssets()) { void preloadAmsterdamStreetAssets(); return true; }
       return requestStreetTile(city, column, row);
     },

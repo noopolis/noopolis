@@ -333,7 +333,7 @@ export function tokyoStationPlacements(map: CityMap): ScreenPlacementRecord[] {
   const layout = resolveTokyoLayout(map), M = TOKYO_ATOS_METRICS;
   return [
     ...layout.boards.map((m): ScreenPlacementRecord => ({
-      id: m.id, cityId: "tokyo", kind: "screen", at: m.at, heading: m.heading,
+      id: m.id, departures: m.spec, cityId: "tokyo", kind: "screen", at: m.at, heading: m.heading,
       widthMetres: M.widthM, heightMetres: M.heightM, textHeightMetres: M.rowTextHeightM,
       surface: "platform", postPoints: m.postPoints, mountMode: m.mount.mode, deckY: m.deckY,
       ...(m.mount.mode === "ceiling" ? { roofHeightAboveDeckM: m.mount.roofH } : {}),

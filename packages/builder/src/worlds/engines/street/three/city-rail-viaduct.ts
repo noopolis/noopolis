@@ -12,6 +12,7 @@ import { rgb, triangulate, wallLight, type BackdropSink, type Point3, type Rgb }
 import type { DetailIndex } from "./city-detail-index.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { drawBerlinPlatformOpenings } from "./city-platform-openings.ts";
+import { birHakeimRailLine, isParisBirHakeimPlatform } from "./station-place-paris.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 
@@ -270,11 +271,14 @@ export function drawRailViaducts(
     if (!elev.isElevatedRail(ri)) continue;
     const rail = map.rails[ri];
     if (!rail || rail.points.length < 2) continue;
-    const { pts, arcs } = subdivideWithArc(rail.points);
+    const mapped = subdivideWithArc(rail.points);
+    const hall = birHakeimRailLine(map, { points: mapped.pts, at: mapped.arcs }, [...mapped.pts.keys()]);
+    const outside = hall && new Set(hall.segments), pts = hall?.line.points ?? mapped.pts, arcs = hall?.line.at ?? mapped.arcs;
     if (pts.length < 2) continue;
     const nearWater = railWaterOverlap(waters, pts);
     const [left, right] = ribbonEdges(pts, DECK_HALF, 0, false, DECK_CAP);
     for (let i = 0; i + 1 < pts.length; i++) {
+      if (outside && !outside.has(i)) continue;
       const a = pts[i]!, b = pts[i + 1]!;
       const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
       if (elev.inLandmarkDeck(mx, mz)) continue;
@@ -301,6 +305,7 @@ export function drawRailViaducts(
 
       const steelViaduct = rail.kind === "metro";
       for (const side of [1, -1] as const) {
+        if (hall?.inner(mx, mz, nx * side, nz * side)) continue;
         const probeX = mx + nx * side * 2.5, probeZ = mz + nz * side * 2.5;
         if (elev.hasOtherElevatedRail(probeX, probeZ, 1.5, ri)) continue;
         if (hasBridgeClearance && !checkedBridge) {
@@ -327,6 +332,7 @@ export function drawRailViaducts(
     if (platY === undefined) continue;
     const cx = (cover.box[0] + cover.box[1]) / 2, cz = (cover.box[2] + cover.box[3]) / 2;
     if (elev.inLandmarkDeck(cx, cz)) continue;
+    if (isParisBirHakeimPlatform(map, cover)) continue;
     drawElevatedPlatform(sink, map, cover, platY);
   }
 }
