@@ -1,7 +1,7 @@
 // Packs restored house fronts into sheets of neighbouring houses, beside the fronts the city has already.
 // Near the camera a sheet shows 64 px/m, farther away and on phones the half size.
-// Usage: node --conditions=noopolis-source scripts/city-facades-pack.ts <plan.json> <frontsDir> [outDir]
-// <plan.json>: [{ id, b, widthM, maxHM, pxW, pxH }]; <frontsDir>: <id>.webp with a clear sky and <id>.json with "pass".
+// Usage: node --conditions=noopolis-source scripts/city-facades-pack.ts <plan.json> <frontsDir> <accepted.json> [outDir]
+// <plan.json>: [{ id, b, widthM, maxHM, pxW, pxH }]; <frontsDir>: <id>.webp with a clear sky and <id>.json; <accepted.json>: the ids that may be used, no other front is read.
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -196,13 +196,12 @@ function edgesOf(s: Sheet, id: string): PhotoFacadeEdge[] {
 }
 
 function main(): void {
-  const [planPath, fronts, outArg] = process.argv.slice(2);
-  if (!planPath || !fronts) throw new Error("usage: city-facades-pack.ts <plan.json> <frontsDir> [outDir]");
+  const [planPath, fronts, acceptedPath, outArg] = process.argv.slice(2);
+  if (!planPath || !fronts || !acceptedPath) throw new Error("usage: city-facades-pack.ts <plan.json> <frontsDir> <accepted.json> [outDir]");
   const home = path.resolve("../registry/cities/amsterdam/facades"), out = path.resolve(outArg ?? home);
   mkdirSync(out, { recursive: true });
   if (out !== home) cpSync(home, out, { recursive: true });
-  const passed = (id: string): boolean => existsSync(path.join(fronts, `${id}.json`)) && (JSON.parse(readFileSync(path.join(fronts, `${id}.json`), "utf8")) as { pass: boolean }).pass;
-  const plan = (JSON.parse(readFileSync(planPath, "utf8")) as PilotMetaEntry[]).filter((m) => passed(m.id) && existsSync(path.join(fronts, `${m.id}.webp`)));
+  const accepted = new Set(JSON.parse(readFileSync(acceptedPath, "utf8")) as string[]), plan = (JSON.parse(readFileSync(planPath, "utf8")) as PilotMetaEntry[]).filter((m) => accepted.has(m.id));
   const city = cityById("amsterdam"), map = cityMap("amsterdam"), panos = [process.env.PANOS, process.env.PANOS_MORE].filter((f): f is string => !!f);
   const sight = panos.flatMap((f) => JSON.parse(readFileSync(f, "utf8")) as FacadePanoMeta[]).map((m) => { const [cx, cz] = city.projection.project(m.lat, m.lon); return { cx, cz, surface: m.surface }; });
   const targetOf = frontTargets(map, new Set(plan.map((m) => m.b)), sight), placed: Placed[] = [], left: string[] = [], tmp = mkdtempSync(path.join(tmpdir(), "fronts-"));
