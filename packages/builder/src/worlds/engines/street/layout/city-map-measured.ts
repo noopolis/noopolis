@@ -3,8 +3,7 @@
 import { CITY_UNIT } from "@noopolis/model";
 import type { MapBuilding } from "./city-map-buildings.ts";
 import { ROOF_SHAPES, type CityMapFile } from "./city-map-format.ts";
-import { ringArea } from "../../../shared/layout/footprint-geometry.ts";
-import { footprintOverlap } from "../../../shared/layout/footprint-overlap.ts";
+import { footprintOverlap, ringArea } from "../../../shared/layout/index.ts";
 
 const OWN_ROOFS = new Set(["pyramidal", "dome", "round"]);
 
