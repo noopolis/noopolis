@@ -36,7 +36,7 @@ it("gives every surface it draws the depth of the scene, whatever light the surf
   let drawn = 0;
   scene.traverse((object) => {
     if (!(object instanceof Mesh)) return;
-    const mat = object.material as Material, shader = { uniforms: {} as Record<string, unknown>, ...ShaderLib.standard };
+    const mat = object.material as Material, shader = { ...ShaderLib.standard, uniforms: {} as Record<string, unknown> };
     expect(materials, mat.name).toContain(mat);
     mat.onBeforeCompile(shader as never, null as never);
     expect(shader.vertexShader.split("#include <project_vertex>")[1]!.trimStart().startsWith(eyeDepth), mat.name).toBe(true);
