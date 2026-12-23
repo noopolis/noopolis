@@ -102,7 +102,7 @@ function outside(map: CityMap, f: AmphitheatreFrame, s: AmphitheatreSeat, lane: 
   return hit;
 }
 
-export const NORTH_LINE: readonly UV[] = [[-150, 43], [-97, 41.6], [-92.6, 38], [-90.6, 29], [-90.4, 14], [-89.41, 2.45], [-74, 0], [-67.5, 0], [CRYPTA_DOOR.north, 0]];
+export const NORTH_LINE: readonly UV[] = [[-150, 44.2], [-97, 42.6], [-92.6, 38], [-90.6, 29], [-90.4, 14], [-89.41, 2.45], [-74, 0], [-67.5, 0], [CRYPTA_DOOR.north, 0]];
 export const SOUTH_LINE: readonly UV[] = [[86, 118], [80.5, 90], [75.5, 72], [70, 62.6], [57, 57], [50.19, 49.08], [54.5, 39.5], [50.2, 34.6], [47.3, 31.4], [50.2, 18], [48.9, 1.2], [CRYPTA_DOOR.south, 0]];
 
 /** The passage mouth nearest a bay, on the same stretch of the walk (the gates and the west passage cut it in three). */
@@ -154,11 +154,11 @@ function lowerWay(map: CityMap, f: AmphitheatreFrame, s: AmphitheatreSeat): Way 
 /** Street approaches to each outside stair from the end of its lane, ending a step before its foot. */
 export const STAIR_STREETS: Readonly<Record<string, readonly UV[]>> = {
   "stair-sse-single": [[90, 118], [84.5, 90], [79.5, 71], [72, 58.8], [60, 54.4], [55.8, 50.6], [58.2, 42]],
-  "stair-wnw-south": [[-82.2, 117], [-81.6, 68], [-74, 59.2], [-44, 58.9], [-36.5, 58.69], [-42.6, 50.4]],
-  "stair-wnw-north": [[-85.6, 117], [-85.2, 40], [-80.45, 20.08], [-71, 23.2]],
+  "stair-wnw-south": [[-82.8, 117], [-82.75, 85], [-81.75, 70], [-80.8, 60], [-74, 59.2], [-44, 58.9], [-36.5, 58.69], [-42.6, 50.4]],
+  "stair-wnw-north": [[-84.45, 117], [-84.45, 85], [-84, 66], [-84, 50], [-83.3, 38], [-80.45, 20.08], [-71, 23.2]],
   "stair-nne-single": [[-92, -20], [-87.5, -25], [-75.5, -24], [-65.6, -31]],
   "stair-wsw-south": [[82, 118], [76.5, 90], [71.5, 73], [66, 66], [56, 62.6], [41, 60.6], [33.11, 56.13], [25, 53.2]],
-  "stair-wsw-north": [[-78.9, 117], [-78.6, 68], [-72, 61.4], [-26, 61.2], [-20, 57.5], [-9.5, 53.4]],
+  "stair-wsw-north": [[-81.1, 117], [-81.1, 85], [-80, 70], [-79.3, 62.5], [-72, 61.4], [-26, 61.2], [-20, 57.5], [-9.5, 53.4]],
 };
 /** Metres from a flight's inner edge that people climb at: the middle between the wall and the parapet. */
 const STAIR_LINE = 0.82, STAIR_TREADS = 20, CORNER_M = 0.5;

@@ -11,6 +11,7 @@ import { amphitheatreSeats, type AmphitheatreSeat } from "./pompeii-amphitheatre
 import { LONGEST_LEAD_MIN, LONGEST_WALK_MIN, showHours, spectatorsAt } from "./pompeii-amphitheatre-stands.ts";
 import { streetOfSeat, wayToSeat } from "./pompeii-amphitheatre-ways-in.ts";
 import { pompeiiHouse } from "./pompeii-house-plan.ts";
+import { streetLevel } from "./pompeii-street-level.ts";
 import { wayMinutes, type Leg } from "./pompeii-venue-crowd.ts";
 import { AMPHITHEATRE, venueBuilding } from "./pompeii-venue-schedule.ts";
 
@@ -52,6 +53,17 @@ test("no way goes through a wall: a body 45 cm broad is clear of every building 
     assert.ok(out, "comes out of the house");
   }
   assert.deepEqual([...new Set(faults)].slice(0, 20), [], `${faults.length} faults`);
+});
+
+test("people walk on the pavement or on the road, not along the edge with a foot in the kerb", () => {
+  let edge = 0, all = 0;
+  for (const [{ points }] of streets) for (let i = 1; i < points.length; i++) {
+    const [x0, , z0] = points[i - 1]!, [x1, , z1] = points[i]!, long = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / long, nz = (x1 - x0) / long, x = (x0 + x1) / 2, z = (z0 + z1) / 2;
+    const [left, right] = [-0.15, 0.15].map((side) => streetLevel(map, x + (nx * side) / M, z + (nz * side) / M)) as [number, number];
+    all += long;
+    if (Math.abs(left - right) * M > 0.05) edge += long;
+  }
+  assert.ok(edge / all < 0.04, `${((edge / all) * 100).toFixed(1)} % of the ways run on an edge`);
 });
 
 test("a way starts with the whole body behind the house front", () => {
