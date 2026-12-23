@@ -58,6 +58,24 @@ export function runOf(shell: Shell, p: Point2, r: Point2, outer = false): [numbe
   return realRoofRun(shell.model, p, r);
 }
 
+// A set-back this shallow (units, 1.2 m) is a flaw of the roof model, not a terrace. A step on it is this tall or more.
+const LEDGE_DEPTH = .5, LEDGE_STEP = .5, LEDGE_PROBE = .05;
+
+/** Whether an upright side of the roof stands on a narrow ledge behind a run's wall top, so the front seems to go on
+ *  above it. A slope, however steep, is no ledge. */
+export function onLedge(shell: Shell, p: Point2, r: Point2, top: number): boolean {
+  if (!shell.model) return false;
+  const dx = r[0] - p[0], dz = r[1] - p[1], length = Math.hypot(dx, dz) || 1;
+  const height = (d: number): number => heightAt(shell, (p[0] + r[0]) / 2 - dz / length * d, (p[1] + r[1]) / 2 + dx / length * d);
+  if (height(LEDGE_DEPTH) < top + LEDGE_STEP) return false;
+  for (let d = LEDGE_PROBE, last = top; d < LEDGE_DEPTH + 1e-6; d += LEDGE_PROBE) {
+    const next = height(d);
+    if (next > last + LEDGE_STEP) return true;
+    last = next;
+  }
+  return false;
+}
+
 /** Whether a twin part's wall stands over this one's between p and r: it is taller there, or as tall and drawn first. */
 export function covers(twin: Shell, shell: Shell, p: Point2, r: Point2): boolean {
   const mx = (p[0] + r[0]) / 2, mz = (p[1] + r[1]) / 2, mine = heightAt(shell, mx, mz), theirs = heightAt(twin, mx, mz);
