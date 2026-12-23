@@ -2,14 +2,20 @@ import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { GROUND_Y, WALK_Y } from "../layout/city-map-levels.ts";
 import { nearestOnRing } from "../layout/city-map-plane.ts";
+import { surveyStep } from "../three/city-survey.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 
 // Recorded outdoor routes can graze a facade. Seat the drawn body on the pavement side
-// of that wall, keeping the simulation coordinates and indoor poses intact.
+// of that wall, keeping the simulation coordinates and indoor poses intact. On surveyed streets a walker first draws on
+// the street's own pavement.
 export function groundStreetPoses(poses: StreetPose[], map: CityMap): void {
   for (const pose of poses) {
     // A venue sets its own people exactly on its seats, stairs and passage floors, some of them under the terrain.
     if (pose.offstage || pose.inside || !pose.at || pose["placed"] === true) continue;
+    if ((!pose.mode || pose.mode === "walk") && !pose.vehicleId && !pose["onboard"]) {
+      const [dx, dz] = surveyStep(map.city, "walkShift", pose.at[0]!, pose.at[2]!);
+      if (dx || dz) pose.at = [pose.at[0]! + dx, pose.at[1]!, pose.at[2]! + dz];
+    }
     const [x = 0, y = 0, z = 0] = pose.at;
     if (map.hasTerrain) {
       const ground = WALK_Y + .08 + map.groundOffset(x, z);

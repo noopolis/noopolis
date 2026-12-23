@@ -38,6 +38,7 @@ function tileTransforms(tile: TileDraw["tile"]): Float32Array {
       instances!.set([16, length, riseX, riseZ, prop.masonry.heightScale ?? 1], offset + 10);
       return;
     }
+    if (prop.ink) return instances!.set(prop.ink, offset + 7);
     if (prop.bob) {
       // Floating boat/houseboat: itemRoom 32 applies gentle water bobbing and independent length/width fit.
       instances![offset + 10] = 32;
