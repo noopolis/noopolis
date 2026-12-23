@@ -1,6 +1,5 @@
-import { Texture } from "three";
 import assert from "node:assert/strict";
-import { AlwaysStencilFunc, EqualStencilFunc, NotEqualStencilFunc, ReplaceStencilOp, type RawShaderMaterial } from "three";
+import { AlwaysStencilFunc, EqualStencilFunc, NotEqualStencilFunc, ReplaceStencilOp, Texture, type RawShaderMaterial } from "three";
 import { test } from "vitest";
 import { SceneMaterials } from "./scene-material.ts";
 import { StoreySections } from "./storey-section.ts";
