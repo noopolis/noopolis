@@ -73,6 +73,24 @@ function syncLights(sky: HemisphereLight, sun: DirectionalLight, lighting: Scene
   }
 }
 
+/** Takes the lightmaps off the meshes that only carry them, and those out of the scene: compiled with it, they would leave a program behind. */
+export function takeLightmaps(scene: Object3D): { readonly sky: Texture | null; readonly lamp: Texture | null } {
+  let sky: Texture | null = null, lamp: Texture | null = null;
+  const carriers: Mesh[] = [];
+  scene.traverse((obj) => {
+    if (!(obj instanceof Mesh)) return;
+    const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+    if (!(mat instanceof MeshStandardMaterial) || !mat.map) return;
+    if (mat.name.includes("__LmSky")) sky = mat.map;
+    else if (mat.name.includes("__LmLamp")) lamp = mat.map;
+    else return;
+    mat.dispose();
+    carriers.push(obj);
+  });
+  for (const carrier of carriers) { carrier.removeFromParent(); carrier.geometry.dispose(); }
+  return { sky, lamp };
+}
+
 async function parseLandmarkGlb(
   bytes: Uint8Array,
   skyEnv: Texture,
@@ -91,15 +109,7 @@ async function parseLandmarkGlb(
   const root = new Group();
   root.add(gltf.scene);
 
-  let lmSkyTex: Texture | null = null;
-  let lmLampTex: Texture | null = null;
-  gltf.scene.traverse((obj) => {
-    if (!(obj instanceof Mesh)) return;
-    const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
-    if (!(mat instanceof MeshStandardMaterial) || !mat.map) return;
-    if (mat.name.includes("__LmSky")) { lmSkyTex = mat.map; obj.visible = false; }
-    else if (mat.name.includes("__LmLamp")) { lmLampTex = mat.map; obj.visible = false; }
-  });
+  const { sky: lmSkyTex, lamp: lmLampTex } = takeLightmaps(gltf.scene);
   const giUniforms = lmSkyTex && lmLampTex ? createGiUniforms(lmSkyTex, lmLampTex, sunUniforms) : null;
 
   const materials = new Set<Material>();
@@ -112,7 +122,7 @@ async function parseLandmarkGlb(
     const isHall = group.name.startsWith("Station_");
     const isInterior = isHall;
     group.traverse((obj) => {
-      if (!(obj instanceof Mesh) || !obj.visible) return;
+      if (!(obj instanceof Mesh)) return;
       obj.frustumCulled = false;
       const hasColor = Boolean(obj.geometry.getAttribute("color"));
       const hasUv1 = Boolean(obj.geometry.getAttribute("uv1"));
