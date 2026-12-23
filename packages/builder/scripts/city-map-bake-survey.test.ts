@@ -153,3 +153,11 @@ test("a tree in a lane moves to the pavement beside it, apart from the next, or 
   expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThanOrEqual(3);
   expect(moved.get(3)).toBeNull();
 });
+
+test("the map's pavement in front of a surveyed kerb is filled in as road", () => {
+  // The real pavement ends at z 10, the map has 1.7 m more of it before its lane.
+  const { road, walk, kerbs } = fillGaps({ width: 60, depth: 30, driven: [], raised: [[box(0, 60, 5, 10)]], houses: [], water: [], lanes: [{ line: [[0, 16.7], [60, 16.7]], half: 5, walk: 1.7 }] });
+  expect(road.some(([outer]) => pointInRing([30, 10.8], outer!))).toBe(true);
+  expect(walk.some(([outer]) => pointInRing([30, 10.8], outer!))).toBe(false);
+  expect(kerbs.every((line) => line.every(([, z]) => z > 20))).toBe(true);
+});

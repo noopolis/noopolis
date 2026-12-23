@@ -133,11 +133,14 @@ const moved = (samples: readonly Sample[], drawn: (sample: Sample) => boolean = 
 const tracks = shiftTracks(map.rails.filter(isTramTrack).map(({ points }) => points.map(metres)), covered), trackLines = moved(tracks), trams = lineIndex(trackLines, 12);
 
 // Tree pits stand round the tree the map draws there; a street tree the survey does not know yet gets a round one.
-const houses = new AreaIndex<true>();
+const scene = cityMapScene(berlinSociety()), files = cityMapFiles(id);
+const walks = (scene.streetPaths?.walk.edges ?? []).map(({ from: a, to: b, surface }) =>
+  ({ from: metres([a[0]!, a[2]!]), to: metres([b[0]!, b[2]!]), kind: surface ?? "" }));
+const paths = lineIndex(walks.map(({ from: a, to: b }) => [a, b]), 12), houses = new AreaIndex<true>();
 for (const rings of built) houses.add(rings, true);
 const trees = map.trees.map(metres), rooted = new Set<number>(), GREEN: ReadonlySet<SurveyUse> = new Set(["walk", "square", "island", "green"]);
 const replanted = clearLanes(trees, { inRoad: gaps.inRoad, free: (p) => !!covered.at(p, (use) => GREEN.has(use)) && !covered.at(p, (use) => !GREEN.has(use))
-  && !touchesHouse(houses, p, 1) && !trams.near(p, 1.8) });
+  && !touchesHouse(houses, p, 1) && !trams.near(p, 1.8) && !paths.near(p, .8) });
 for (const [i, at] of replanted) {
   count(at ? "trees moved out of a lane" : "trees left out of a lane");
   trees[i] = at ?? [-1e4 - i * 50, -1e4];
@@ -208,9 +211,6 @@ if (!today.length) {
 // Nothing stands within a tram's width and 10 cm of its track.
 const offTrack = standing.filter((item) => !footprintSpots(item).some(({ at, room }) => trams.near(at, 1.43 + room)));
 const spots = [...offTrack.filter(({ kind }) => kind !== "manhole" && kind !== "gully" && kind !== "lamp-wall").flatMap(footprintSpots), ...trees.map((at) => ({ at, room: .22 }))];
-const scene = cityMapScene(berlinSociety()), files = cityMapFiles(id);
-const walks = (scene.streetPaths?.walk.edges ?? []).map(({ from: a, to: b, surface }) =>
-  ({ from: metres([a[0]!, a[2]!]), to: metres([b[0]!, b[2]!]), kind: surface ?? "" }));
 const shifted = shiftWalks(walks, { covered, houses, spots, roads: map.ways.filter(({ points }) => points.length > 1).map(({ points }) => points.map(metres)) });
 const walkers = lineIndex(moved(shifted), 12), placed = offTrack.filter((item) => item.detail >= 4096 || !footprintSpots(item).some(({ at, room }) => walkers.near(at, .26 + room)));
 count("objects left out in a tram's way", standing.length - offTrack.length);

@@ -10,6 +10,7 @@ const CELL = .5;
 const CLOSE = 3;
 /** How far a piece reaches under the survey's areas and the houses beside it (cells), and its smallest size (cells). */
 const UNDER = 2, LEAST = 12;
+const STEPS = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
 const DRIVEN = 1, RAISED = 2, HOUSE = 4, WATER = 8, LANE = 16, WALK = 32, ROAD_FILL = 64, WALK_FILL = 128;
 const SURVEYED = DRIVEN | RAISED, TAKEN = SURVEYED | HOUSE | WATER;
 
@@ -66,27 +67,38 @@ const smooth = (ring: Point2[]): Point2[] => {
   return [...simple(0, half), ...simple(half, points.length)];
 };
 
-/** The outlines of a mask's pieces, each with its holes, smoothed; pieces under `least` cells go. */
-export function outlines(inside: (column: number, row: number) => boolean, across: number, down: number, least = LEAST): Rings[] {
-  const seen = new Uint8Array(across * down), found: Rings[] = [];
+type Inside = (column: number, row: number) => boolean;
+type Side = readonly [column: number, row: number, side: number];
+// Each piece of a mask: its cells, and the sides where it ends (up, right, down, left from 0 to 3).
+function* piecesOf(inside: Inside, across: number, down: number): Generator<{ cells: number[]; sides: Side[] }> {
+  const seen = new Uint8Array(across * down);
   for (let row = 0; row < down; row++) for (let column = 0; column < across; column++) {
     if (seen[row * across + column] || !inside(column, row)) continue;
-    // One piece's cells, then the edges round them with the piece on their right: right, down, left, up from 0 to 3.
-    const queue = [row * across + column], edges = new Map<number, number>();
-    seen[queue[0]!] = 1;
-    for (let n = 0; n < queue.length; n++) {
-      const c = queue[n]! % across, r = Math.floor(queue[n]! / across);
-      ([[0, -1], [1, 0], [0, 1], [-1, 0]] as const).forEach(([dc, dr], side) => {
+    const cells = [row * across + column], sides: Side[] = [];
+    seen[cells[0]!] = 1;
+    for (let n = 0; n < cells.length; n++) {
+      const c = cells[n]! % across, r = Math.floor(cells[n]! / across);
+      STEPS.forEach(([dc, dr], side) => {
         const i = c + dc, j = r + dr;
-        if (i >= 0 && j >= 0 && i < across && j < down && inside(i, j)) {
-          if (!seen[j * across + i]) { seen[j * across + i] = 1; queue.push(j * across + i); }
-          return;
-        }
-        const x = c + +(side === 1 || side === 2), z = r + +(side === 2 || side === 3), key = z * (across + 1) + x;
-        edges.set(key, (edges.get(key) ?? 0) | 1 << side);
+        if (i < 0 || j < 0 || i >= across || j >= down || !inside(i, j)) sides.push([c, r, side]);
+        else if (!seen[j * across + i]) { seen[j * across + i] = 1; cells.push(j * across + i); }
       });
     }
-    if (queue.length < least) continue;
+    yield { cells, sides };
+  }
+}
+
+/** The outlines of a mask's pieces, each with its holes, smoothed; the smallest pieces go. */
+function outlines(inside: Inside, across: number, down: number): Rings[] {
+  const found: Rings[] = [];
+  for (const { cells, sides } of piecesOf(inside, across, down)) {
+    if (cells.length < LEAST) continue;
+    // The sides as edges with the piece on their right, by the corner they start from.
+    const edges = new Map<number, number>();
+    for (const [c, r, side] of sides) {
+      const x = c + +(side === 1 || side === 2), z = r + +(side === 2 || side === 3), key = z * (across + 1) + x;
+      edges.set(key, (edges.get(key) ?? 0) | 1 << side);
+    }
     const rings: Rings = [];
     for (const [start] of edges) while (edges.get(start)) {
       const ring: Point2[] = [];
@@ -146,17 +158,24 @@ export function fillGaps(world: GapWorld): Gaps {
   }
   // Bridges carry the lane over water.
   for (let i = 0; i < cells.length; i++) if (cells[i]! & LANE && cells[i]! & WATER) cells[i]! &= ~WATER;
-  const lane = (cell: number): boolean => !!(cell & LANE) && !(cell & TAKEN), third = 3 / CELL;
+  const lane = (cell: number): boolean => !!(cell & LANE) && !(cell & (SURVEYED | WATER)), third = 3 / CELL;
   const toRoad = distances(cells, across, (cell) => !!(cell & DRIVEN) && !(cell & RAISED) || lane(cell)), toLane = distances(cells, across, lane);
   const wide = Uint8Array.from(toRoad, (d) => +(d > CLOSE * third)), toOpen = distances(wide, across, (open) => !!open);
   for (let i = 0; i < cells.length; i++) {
     const cell = cells[i]!;
-    if (cell & TAKEN) continue;
-    if (cell & LANE || toLane[i]! <= CLOSE * third && toOpen[i]! > CLOSE * third) cells[i]! |= ROAD_FILL;
+    // A lane may pass under a house.
+    if (lane(cell)) cells[i]! |= ROAD_FILL;
+    if (lane(cell) || cell & TAKEN) continue;
+    if (toLane[i]! <= CLOSE * third && toOpen[i]! > CLOSE * third) cells[i]! |= ROAD_FILL;
     else if (cell & WALK) cells[i]! |= WALK_FILL;
   }
-  // Each piece reaches a little under what lies over it, so no slit shows.
   const at = (c: number, r: number): number => c < 0 || r < 0 || c >= across || r >= down ? 0 : cells[r * across + c]!;
+  // The map's pavement in front of the surveyed one lies past the real kerb: that is road.
+  for (const { cells: piece, sides } of piecesOf((c, r) => !!(at(c, r) & WALK_FILL), across, down)) {
+    const beside = (bit: number): number => sides.filter(([c, r, side]) => at(c + STEPS[side]![0], r + STEPS[side]![1]) & bit).length / sides.length;
+    if (beside(RAISED) > .3 && beside(DRIVEN | ROAD_FILL) > .25) for (const i of piece) cells[i]! ^= WALK_FILL | ROAD_FILL;
+  }
+  // Each piece reaches a little under what lies over it, so no slit shows.
   const spread = (fill: number, over: number): Rings[] => {
     const near = distances(cells, across, (cell) => !!(cell & fill));
     return outlines((c, r) => { const i = r * across + c, cell = cells[i]!; return !!(cell & fill) || !!(cell & over) && !(cell & WATER) && near[i]! <= UNDER * 3; }, across, down);
