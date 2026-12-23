@@ -120,7 +120,7 @@ test("every site has an honest label, its true height, finishes and a builder of
 });
 
 test("the great sites stand where the buildings on their remains stand today", () => {
-  const proj = cityProjection(files.map.origin);
+  const proj = cityProjection(files.map.origin as readonly [number, number]);
   // Published points of today's buildings, never copied from the baked sites.
   const anchors: readonly (readonly [name: string, today: string, lat: number, lon: number, withinM: number])[] = [
     ["Thermae Diocletiani", "Santa Maria degli Angeli", 41.9032, 12.497, 50], ["Rotunda Thermarum Occidentalis", "San Bernardo alle Terme", 41.9036, 12.4942, 20],
