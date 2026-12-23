@@ -210,8 +210,8 @@ for (const { geometry, properties } of await features("paint_marks")) {
   const at = ringOf([geometry.coordinates as number[]])[0]!, kind = String(properties.look), heading = Number(properties.heading) * Math.PI / 180, size = properties.size as number[];
   const [long = 0, wide = 0] = size, cycle = kind === "cycle-street", shape = markShapes[kind as keyof typeof markShapes] as [number, number][][] | undefined;
   const reach = cycle ? [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([v = 0, u = 0]): [number, number] => [v * long / 2, u * wide / 2]) : [];
-  // A cycle street's field lies wholly in the lane of one; a blue car at the kerb looks a little like one from above.
-  if (cycle ? !cycleStreets.near(at, 12) || !layMark([reach], at, heading)[0]!.every((p) => !!covered.at(p, (use) => use === "road")) : !shape || !onRoad(at) || kind === "bicycle" && !!covered.at(at, (use) => use === "parking")) { count("road signs off the road"); continue; }
+  // A cycle street's field and its long bicycle lie in the lane of one; a blue or red car at the kerb looks a little like them from above.
+  if ((cycle || kind === "bicycle-long") && !cycleStreets.near(at, 12) || (cycle ? !layMark([reach], at, heading)[0]!.every((p) => !!covered.at(p, (use) => use === "road")) : !shape || !onRoad(at) || kind === "bicycle" && !!covered.at(at, (use) => use === "parking"))) { count("road signs off the road"); continue; }
   count("painted " + kind);
   if (cycle) fields.push({ kind: "cycle-field", at, yaw: heading - Math.PI / 2, detail: packField(size) });
   else paint(layMark(shape!, at, heading));

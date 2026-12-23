@@ -22,8 +22,8 @@ SIDE, PX, EDGE = photo.SIDE, photo.PX, photo.EDGE
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "city-map-marks.json")) as file:
     SHAPES = json.load(file)  # kind: rings of [forward, right] in metres, round the middle
 ROOM, REACH = .45, 1.3  # clear ground round a marking, and how far its middle may lie from where the trace found a piece
-FITS = {"straight": .77, "right": .77, "left": .77, "straight-right": .77, "straight-left": .77, "every-way": .77, "bicycle": .86, "bicycle-long": .66, "bus": .54, "bay": .87}
-CONTRAST = {"bicycle": .33, "bicycle-long": .33, "bus": .33}
+FITS = {"straight": .77, "right": .77, "left": .77, "straight-right": .77, "straight-left": .77, "every-way": .77, "bicycle": .86, "bicycle-long": .66, "bus": .54, "bay": .87, "speed-10": .64, "speed-20": .64, "speed-30": .64, "number-30": .7}
+CONTRAST = {"bicycle": .33, "bicycle-long": .33, "bus": .33, "speed-10": .15, "speed-20": .15, "speed-30": .15, "number-30": .33}
 EVEN = .8  # the share of the ground round a sign that is as light as the rest of it: what lies beside a car is not
 GREY = 9  # how far from grey the ground round a sign may be
 STANDS, BROWN, UNEVEN = .3, 7, 36  # how far paint stands out (0 to 1), and how brown and how unlike the ground beside it may be
@@ -47,6 +47,7 @@ def model(rings):
 
 
 ARROWS = [kind for kind in SHAPES if kind not in ("bicycle", "bicycle-long", "bay")]
+NUMBERS = {kind: model(SHAPES[kind][2:]) for kind in SHAPES if kind.startswith("speed-")}
 MODELS, PLAINS = {kind: model(rings) for kind, rings in SHAPES.items()}, [model(rings) for rings in PLAIN]
 
 
@@ -75,7 +76,7 @@ def headings(at, lines):
     return [k * 3 + 1.5 for k in out]
 
 
-def best_fit(power, at, ways, kinds):
+def best_fit(power, at, ways, kinds, ease=0.):
     """The marking that fits best round a place: fit, kind, place and heading (degrees from north, clockwise)."""
     best, size = (0, "", at, 0.), 92
     for way in ways:
@@ -90,9 +91,17 @@ def best_fit(power, at, ways, kinds):
                 shape = MODELS[kind]
                 value, x, y = fit(window, shape, size / 2 - .5, size / 2 - .5, int(REACH * PX))
                 # A sign has to beat plain dashes and lines at its own place.
-                if value > max(best[0], FITS[kind]) and value > max(fit(window, one, x, y, 4)[0] for one in PLAINS) + .02:
+                if value > max(best[0], FITS[kind] - ease) and value > max(fit(window, one, x, y, 4)[0] for one in PLAINS) + .02:
                     best = (value, kind, cv2.invertAffineTransform(spin) @ [x, y, 1], turn % 360)
     return best
+
+
+def number(power, at, turn):
+    """The number in a speed's oval, by its first digit alone."""
+    spin = cv2.getRotationMatrix2D((float(at[0]), float(at[1])), turn, 1)
+    spin[:, 2] += [46 - at[0], 46 - at[1]]
+    window = cv2.warpAffine(power, spin, (92, 92), flags=cv2.INTER_LINEAR)
+    return max(NUMBERS, key=lambda kind: fit(window, NUMBERS[kind], 45.5, 45.5, 3)[0])
 
 
 def fit(window, shape, x, y, reach):
@@ -262,12 +271,14 @@ def work(job):
         value, kind, place, turn = best_fit(power, at, ways, ARROWS)
         if not kind:
             # A bicycle on a coat also faces who crosses it, and it is longer there.
-            on = coated[int(at[1]), int(at[0])]
-            both = ways + [way + 90 for way in ways]
-            value, kind, place, turn = best_fit(power, at, both, ("bay",))
-            if not kind:
-                value, kind, place, turn = best_fit(power, at, both, ("bicycle", *(("bicycle-long",) if on else ())))
-        if kind in CONTRAST | {"bay": 0} and not coated[int(at[1]), int(at[0])] and even(power, lab, kind, place, turn) < EVEN:
+            both, on = ways + [way + 90 for way in ways], coated[int(at[1]), int(at[0])]
+            for kinds in (("bay",), *((("bicycle-long",),) if on else ()), ("bicycle",)):
+                value, kind, place, turn = best_fit(power, at, both, kinds, .06 if on else 0)
+                if kind:
+                    break
+        if kind.startswith("speed-"):
+            kind = number(power, place, turn)
+        elif kind in CONTRAST | {"bay": 0} and not coated[int(at[1]), int(at[0])] and even(power, lab, kind, place, turn) < EVEN:
             continue
         if kind and sand[int(place[1]), int(place[0])] < SAND and contrast(power, kind, place, turn) > CONTRAST.get(kind, .52):
             found.append((value, kind, place, turn))
