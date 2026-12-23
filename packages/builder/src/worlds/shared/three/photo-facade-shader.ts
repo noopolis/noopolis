@@ -6,6 +6,7 @@
 // - mode 3: crisp whole-window glass quads seated exact inside each real window frame (including true circular arches):
 //           real photo curtains/bars + antique Fresnel sky reflection by day; ~22% lit 3D-depth curtained warm rooms at night.
 import { lamplight } from "../layout/index.ts";
+import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
@@ -29,6 +30,7 @@ in vec2 uv;
 in vec4 facadeMeta;
 uniform mat4 projectionMatrix;
 uniform mat4 modelMatrix;
+${eyeDepthUniform}
 out vec3 vPoint;
 out vec3 vNormal;
 out vec2 vUv;
@@ -44,6 +46,7 @@ void main(){
   skyVertex(vPoint);
   sunVertex(vPoint);
   gl_Position=projectionMatrix*world4;
+  ${eyeDepth}
 }`;
 
 export const photoFacadeFragmentShader = `precision highp float;
