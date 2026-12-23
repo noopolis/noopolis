@@ -10,6 +10,7 @@ import type { Point2 } from "../../../shared/layout/index.ts";
 import { hasAmsterdamStreetAssets, type LightMap, type TileBox } from "../../../shared/three/index.ts";
 import { streetDataEnabled, streetIndex } from "../layout/city-street-tiles.ts";
 import { houseboatPrism } from "../layout/city-canal-level.ts";
+import { boxesOverlap } from "../layout/city-map-clip.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { nightWindowFrontsInSteps } from "../layout/city-map-night-windows.ts";
@@ -24,6 +25,8 @@ import { bakeLightInSteps } from "./city-backdrop-light.ts";
 import type { GroundParts } from "./city-ground.ts";
 import { groundPalette } from "./city-ground-layers.ts";
 import { coverLookup, junctionsInSteps, type CoverAt } from "./city-ground-ways.ts";
+import { coversFollowLand } from "./city-terrain-streets.ts";
+import { roadCoverInSteps } from "./city-ground-walk-cut.ts";
 import { GroundWidths } from "./city-ground-widths.ts";
 import { junctionCores } from "./city-junction-cores.ts";
 import { HULL_REACH } from "./city-houseboat-hull.ts";
@@ -38,6 +41,8 @@ export interface GroundItems extends GroundParts {
 }
 // Edge of the cells covers are found by.
 const COVER_CELL = 24;
+// How far past a tile's edge its land looks for covers, so that two tiles cut their shared edge alike.
+const COVER_REACH = 18;
 type Box = [number, number, number, number];
 
 const grow = (boxes: Map<number, Box>, key: number, [l, r, n, f]: readonly number[]): void => {
@@ -238,9 +243,14 @@ export class BackdropIndex {
     }
     // Quays reach a little past the water's edge.
     map.water.forEach((rings, i) => ground(boxOf(rings[0] ?? [], 0.5)).water.push(i));
+    const onLand = coversFollowLand(map);
+    if (onLand) for (const items of this.ground.values()) items.coversOnLand = true;
     for (let i = 0; i < map.cover.length; i++) {
       const cover = map.cover[i]!;
-      ground([...cover.box] as Box).cover.push(i);
+      if (onLand) {
+        const [cl, cr, cn, cf] = cover.box, reach: Box = [cl - COVER_REACH, cr + COVER_REACH, cn - COVER_REACH, cf + COVER_REACH];
+        for (const items of this.ground.values()) if (items.terrainBox && boxesOverlap(items.terrainBox, reach)) items.cover.push(i);
+      } else ground([...cover.box] as Box).cover.push(i);
       const [l, r, n, f] = cover.box;
       for (let x = Math.floor(l / COVER_CELL); x <= Math.floor(r / COVER_CELL); x++)
         for (let z = Math.floor(n / COVER_CELL); z <= Math.floor(f / COVER_CELL); z++) push(this.covers, x + "/" + z, cover);
@@ -336,6 +346,13 @@ export class BackdropIndex {
     yield;
     yield* detail.quaySteps();
     yield;
+    // Streets with cart ruts end their own raised walks (raisedSidewalkRuns).
+    const palette = groundPalette(map.city);
+    if (palette.raisedSidewalks && !palette.clinker.cartGauge) {
+      const roads = yield* roadCoverInSteps(map, detail, junctions, palette, this.coverAt);
+      for (const items of this.ground.values()) items.roads = roads;
+      yield;
+    }
     if (!streamed) this.light = yield* bakeLightInSteps(map, this.red);
   }
 }

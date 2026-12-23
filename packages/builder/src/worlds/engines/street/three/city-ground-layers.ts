@@ -73,6 +73,8 @@ export interface GroundPalette {
   clinker: Look; service: Look; pedestrian: Look; asphalt: Look; busway: Look; deck: Look;
   tramBed: Look; ballast: Look; pit: Look; paint: Look; steel: Look; groove: Look;
   raisedSidewalks?: boolean;
+  // Whether the lanes through the city gates end at a kerb.
+  gateKerbs?: boolean;
 }
 
 export const AMSTERDAM_GROUND: GroundPalette = {
@@ -329,6 +331,10 @@ export function groundPalette(city?: string): GroundPalette {
     // Via Marina is closed to carts. Its lava paving continues to the limestone square.
     built.pedestrian = built.clinker;
     built.service = built.clinker;
+  }
+  if (finishes?.pavedGateLanes) {
+    built.service = built.asphalt;
+    built.gateKerbs = true;
   }
   if (finishes?.cartGaugeM && found.definition.streetscape?.wheelRuts) {
     const cartGauge = finishes.cartGaugeM / CITY_UNIT;

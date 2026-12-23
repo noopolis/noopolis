@@ -316,8 +316,8 @@ export function workshopInteriorFixtures(
     const yW = Math.max(4, maxX - minX - 0.6), yD = Math.max(3, maxZ - minZ - 0.6);
     const ycx = (minX + maxX) * 0.5, ycz = (minZ + maxZ) * 0.5, quayZ = minZ + 1.1;
     m.ground(ycx, ycz, yW, yD, FLOOR + 0.004, look.sand);
-    m.box(ycx, FLOOR, quayZ, yW, 0.34, 1.6, P.travertine);
-    for (let i = -3; i <= 3; i++) m.box(ycx + i * (yW * 0.13), FLOOR + 0.34, quayZ - 0.45, 0.32, 0.36, 0.32, P.bronze);
+    m.box(ycx, FLOOR, quayZ, yW, 0.03, 1.6, P.travertine); // The quay is the floor the workers walk on.
+    for (let i = -3; i <= 3; i++) m.box(ycx + i * (yW * 0.13), FLOOR + 0.03, quayZ - 0.45, 0.32, 0.36, 0.32, P.bronze);
     const crX = ycx - yW * 0.12, crZ = quayZ + 2.2;
     for (const sx of [-1.1, 1.1]) m.box(crX + sx, FLOOR, crZ, 0.24, 5.2, 0.24, P.timber);
     m.box(crX, FLOOR + 4.9, crZ, 2.7, 0.28, 0.28, P.timber);
