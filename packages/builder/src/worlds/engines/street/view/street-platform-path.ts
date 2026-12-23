@@ -149,14 +149,14 @@ export function platformRidePose(ride: PlatformRide, clock: number, scale: numbe
   const length = Math.min(stepped.distance, total);
   const p = samplePath(points, length);
   const at = world(d, p[0], p[1], p[2]);
-  const base = { id, mode: "walk", at, scale, platformFlow: true };
+  const base = { id, mode: "walk", at, scale, platformFlow: true, ...(p[2] * d.sign <= d.wall && { surface: "carriage" }) };
   const settled = boarding ? clamp((elapsed - walk.total/ride.pace)/bendTime) : 1-clamp(elapsed/bendTime);
   if (boarding && settled >= 1) return;
   if (settled > 0) {
     const contact = world(d, ride.along, ride.level, ride.cross);
     contact[1] -= robotSeatHeight * scale;
     const standX = ride.along + standOffset * Math.cos(ride.facing), standZ = ride.cross + standOffset * Math.sin(ride.facing);
-    return { ...base, at: contact, heading: d.heading + ride.facing, posture: "seated", moving: false,
+    return { ...base, surface: "carriage", at: contact, heading: d.heading + ride.facing, posture: "seated", moving: false,
       rest: { kind: "transit", floor: Math.max(.35, ride.level - d.floor) * d.unit, back: .15 * d.unit, front: .21 * d.unit, armrest: (ride.cross < 0 ? -1 : 1) as -1 | 1 },
       sit: { settled, stand: world(d, standX, d.floor, standZ), facing: d.heading + ride.facing, rising: !boarding } };
   }

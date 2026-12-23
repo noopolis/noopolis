@@ -33,7 +33,7 @@ import { groundLayout, terrainGroundFloats, terrainGroundLayout, topFirstGround 
 import { celShadingFor, cinematicLighting, renderLook } from "../../core/index.ts";
 import { LookPipeline } from "./look-pipeline.ts";
 import { MoonDisc } from "./moon-disc.ts";
-import { noteFrame } from "./quality.ts";
+import { isSoftwareWebGl, noteFrame } from "./quality.ts";
 
 export interface WarmHints { readonly terrain?: boolean; readonly sunken?: boolean; readonly ancient?: boolean; readonly portrait?: boolean; readonly amsterdam?: boolean }
 export interface SceneRenderer {
@@ -291,7 +291,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
           casters.push({ geometry, instanced: true, still: true });
         }
       }
-      for (const part of canal.treeCards(canal.reflectsBanks ? frame.backdrop?.trees : null)) mirror(part, trees.colour);
+      for (const part of canal.treeCards(canal.reflectsBanks ? frame.backdrop?.trees : null)) mirror(part, trees.colour); for (const hulls of canal.moored(props)) mirror(hulls, materials.model(true, "solid"));
       if (frame.base) layer(frame.base, true);
       // Paint frescoes and alpha-blended notices after opaque base places so base geometry never overwrites depthWrite:false decals.
       if (frame.backdrop) paintTilePaintings(renderer, frame.backdrop, tiles, materials, emit);
@@ -315,7 +315,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         if (ghosts.lines?.length && lineAlpha > 0.01) emit(whole(ghosts.lines), materials.ghost(true, lineAlpha), true, lifted);
       }
       surfaceCount = list.length; // Pick through weather and sky.
-      if (isAmsDetail && frame.backdrop) { (streetCars ??= new StreetCarLayer(renderer)).emit(frame.backdrop.tiles, frame.view, frame.lighting, list); } else if (streetCars) { streetCars.dispose(); streetCars = null; }
+      if (isAmsDetail && frame.backdrop) { (streetCars ??= new StreetCarLayer(renderer)).emit(frame.backdrop.tiles, frame.view, frame.lighting, list); if (canal.reflectsBanks) streetCars.mirror(frame.backdrop.tiles, frame.view, frame.lighting, reflections); } else if (streetCars) { streetCars.dispose(); streetCars = null; }
       people.emit(list, frame.lighting);
       if (frame.atmosphere) weather.emit(frame.atmosphere, materials, emit);
       sky.emit(emit);
@@ -345,8 +345,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     prepare(width, height, ratio) { surface.resize(width, height, ratio); },
     warm(hints) {
       programs.clear(); pendingUse.length = 0; shadowPrepared = false;
-      if (hints?.ancient !== undefined) materials.setSceneMode(hints.ancient);
-      materials.setAmsterdamSurface(!!hints?.amsterdam);
+      if (hints?.ancient !== undefined) materials.setSceneMode(hints.ancient); materials.setAmsterdamSurface(!!hints?.amsterdam);
+      const textures = materials.warmSurfaces(renderer).then(() => looks.warmTextures(renderLook()));
+      if (isSoftwareWebGl()) return textures;
       const terrain = hints?.terrain, sunken = hints?.sunken ?? true, portrait = hints?.portrait ?? true;
       const warmed: Material[] = [
         materials.model(false, "solid"), materials.model(true, "solid"), materials.model(false, "solid", 1, true), materials.surface("solid"),
@@ -362,7 +363,6 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       }
       const dotProbe = dots.warmMesh();
       programs.add(dotProbe); pendingUse.push(dotProbe);
-      const textures = materials.warmSurfaces(renderer).then(() => looks.warmTextures(renderLook()));
       return Promise.all([renderer.compileAsync(programs, camera), textures]).then(() => { programs.clear(); });
     },
     use() {
@@ -384,7 +384,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     },
     warmAncient() { materials.warmAncient(renderer); },
     // A band the last frame did not take up or a deferred shadow pass waits for the next frame.
-    uploading: () => light.pending() || sun.pending() || materials.paintingsPending(),
+    uploading: () => light.pending() || sun.pending() || materials.paintingsPending() || canal.pending(),
     memory: () => surface.memory(),
     characters: () => people.drawn(),
     dispose() {

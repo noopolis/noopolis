@@ -97,9 +97,12 @@ function inPage({ want, depth, tolerance, still, mode, timeout }: Args): Promise
 export const readCapture = (page: Page, want: CaptureWant): Promise<CaptureRead> =>
   page.evaluate(inPage, asArgs({ want, depth: OPEN_DEPTH, tolerance: ANGLE_TOLERANCE, still: STILL_FRAMES, mode: "read", timeout: 0 }));
 
+const timeoutFactor = Math.max(1, Number(process.env.NOOPOLIS_TIMEOUT_FACTOR) || 1);
+
 /** Waits until the panes hold a valid reading for eight drawn frames in a row; throws the last reason on timeout. */
 export async function waitForCapture(page: Page, want: CaptureWant, timeoutMs = 90_000): Promise<CaptureRead> {
-  const read = await page.evaluate(inPage, asArgs({ want, depth: OPEN_DEPTH, tolerance: ANGLE_TOLERANCE, still: STILL_FRAMES, mode: "wait", timeout: timeoutMs }));
-  if (!read.ok) throw new Error(`The camera view was not ready for its shot: ${read.why}`);
+  const scaled = Math.round(timeoutMs * timeoutFactor);
+  const read = await page.evaluate(inPage, asArgs({ want, depth: OPEN_DEPTH, tolerance: ANGLE_TOLERANCE, still: STILL_FRAMES, mode: "wait", timeout: scaled }));
+  if (!read.ok) throw new Error(`The camera view was not ready for its shot: ${read.why || `only ${read.run}/${STILL_FRAMES} steady frames in ${scaled}ms`}`);
   return read;
 }

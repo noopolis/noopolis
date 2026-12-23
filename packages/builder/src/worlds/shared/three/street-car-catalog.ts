@@ -74,6 +74,8 @@ export interface StreetCarPlacement {
   readonly scale: number;
   /** True only for actively driving vehicles; parked cars keep headlights and taillights dark at night. */
   readonly moving?: boolean;
+  /** Stands at the edge of a canal, so the water mirrors it. */
+  readonly quay?: boolean;
 }
 
 /** Exact horizontal clearance (metres) from point (px, pz) to a car oriented bounding box (rotY = -yaw). */

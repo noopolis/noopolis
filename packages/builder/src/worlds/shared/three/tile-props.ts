@@ -1,3 +1,4 @@
+import type { InstancedBufferGeometry } from "three";
 import type { AxisView } from "../layout/index.ts";
 import type { TileDraw, Vertices } from "./scene-frame.ts";
 import { trafficInstanceFloats } from "./shader-chunks.ts";
@@ -15,6 +16,8 @@ const MASONRY_SCALE = 9.6;
 const RIGID_SCALES = [210, 62, 9.6] as const, BOB_SCALES = [85, 27, 0] as const, PHONE_BOAT_SCALE = 10, HOUSEBOAT_SCALES = [34, 14, 0] as const, LOW_TIER = 2;
 // They leave the picture by steps of a sixteenth turn, with room for a step and for shadows that fall into view.
 const TURN_STEP = Math.PI / 8, BESIDE = 6;
+// In the canal's mirror, in units from the eye: where a hull takes its far model, and where a small boat is left out.
+const MIRROR_MID = 14, MIRROR_BOAT = 25;
 const source = { stride: trafficInstanceFloats };
 
 // Each tile's props as instance floats, worked out once: the set of tiles in view changes as the camera moves, the
@@ -67,6 +70,10 @@ export class TileProps extends TreeDraws {
   private selected: (Vertices | null)[] = [];
   private batch: InstanceFrame | null = null;
   private eye = "";
+  private readonly mirrored = new TreeDraws();
+  private mirrorOf: InstanceFrame | null = null;
+  private mirrorAt = "";
+  private mirrorBatch: InstanceFrame | null = null;
 
   visible(tiles: readonly TileDraw[], view: AxisView, hidden?: ReadonlySet<number>) {
     const perspective = view.perspective, near = view.scale >= NEAR_SCALE, mid = view.scale >= MID_SCALE;
@@ -134,6 +141,25 @@ export class TileProps extends TreeDraws {
     return this.draw(this.batch);
   }
 
+  /** What floats within `reach` of a place, for the mirror: also what a wall hides from the eye, in lighter models. */
+  floating(x: number, z: number, reach: number): readonly InstancedBufferGeometry[] {
+    const at = [Math.round(x / 2), Math.round(z / 2), reach].join();
+    if (this.batch === this.mirrorOf && at === this.mirrorAt) return this.mirrored.draw(this.mirrorBatch);
+    this.mirrorOf = this.batch;
+    this.mirrorAt = at;
+    const groups = new Map<Vertices, number[]>();
+    let index = -1;
+    for (const { tile } of this.prior) for (const prop of tile.props) {
+      if (!this.selected[++index] || !prop.bob) continue;
+      const away = Math.hypot(prop.at[0] - x, prop.at[2] - z);
+      if (away > (prop.lengthScale === undefined ? MIRROR_BOAT : reach)) continue;
+      const model = away < MIRROR_MID && prop.mid ? prop.mid : prop.far, group = groups.get(model);
+      if (group) group.push(index); else groups.set(model, [index]);
+    }
+    this.mirrorBatch = this.batch && groups.size ? { instances: this.batch.instances, source, groups: [...groups].map(([model, ids]) => ({ model, trees: Int32Array.from(ids) })) } : null;
+    return this.mirrored.draw(this.mirrorBatch);
+  }
+
   private transforms(tiles: readonly TileDraw[]): Float32Array {
     let count = 0;
     for (const { tile } of tiles) count += tile.props.length;
@@ -148,6 +174,8 @@ export class TileProps extends TreeDraws {
   }
 
   override dispose(): void {
+    this.mirrored.dispose();
+    this.mirrorOf = this.mirrorBatch = null;
     this.prior = [];
     this.selected = [];
     this.batch = null;

@@ -53,6 +53,7 @@ export function streetAreaFrame(host: AreaFrameHost): void {
     const detail = event instanceof CustomEvent ? event.detail as FrameAreaDetail : null;
     if (!detail) return;
     if (!detail.ids) {
+      delete host.pane.dataset["areaFramed"];
       host.flight.cancel();
       if (host.returnView.restore(host.ui)) host.draw();
       return;
@@ -83,6 +84,7 @@ export function streetAreaFrame(host: AreaFrameHost): void {
     const end = cityCamera(area, height, zoomed, w, h, false, [pivot[0] ?? 0, pivot[1] ?? 0, pivot[2] ?? 0]);
     host.ui.cityAnchor = [...end.center];
     host.flight.flyTo(host.ui, from, end, cityCamera(bounds, height, state, w, h).fit, host.draw, { minScale: host.worldFit() });
+    host.pane.dataset["areaFramed"] = detail.ids.join(",");
   }, { signal: host.signal });
   host.pane.addEventListener(FRONTAGE_EVENT, (event) => {
     if (event instanceof CustomEvent && event.detail) { const ask = event.detail as FrontageDetail; const yaw = host.frontage(ask.id); if (yaw !== undefined) ask.yaw = yaw; }

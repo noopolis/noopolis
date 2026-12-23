@@ -9,6 +9,7 @@ import {
 } from "../layout/index.ts";
 import { placedPieces, placing } from "./city-cutaway-placing.ts";
 import { requestInteriorKit } from "./interior-kit-files.ts";
+import { isSoftwareWebGl } from "./quality.ts";
 import { finishSteps, type WorkSteps } from "../../core/index.ts";
 
 export function cutawayAmount(place: { kind: string; shell: { width: number; depth: number }; frame?: PlaceFrame | undefined } | null | undefined,
@@ -245,8 +246,10 @@ export interface CutawayOwners { owners: { get(id: string): MeshOwner | undefine
 
 // The time a frame gives to building floors before the cut shows them, checked every so many faces' buffers.
 const FLOOR_SLICE_MS = 6, FACES_A_SLICE = 1500;
+// Software rendering takes seconds a frame: 6 ms of each would keep a big floor waiting for minutes.
+const SOFTWARE_FLOOR_SLICE_MS = 250;
 
-export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.performance.now()) {
+export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.performance.now(), software = isSoftwareWebGl()) {
   let building: CutawayPlace | undefined, sides: string | undefined, kit = interiorKitVersion();
   const floors = new Map<number, FullWorldFloor>(),
     models = new Map<number, Section>(), pending = new Map<number, WorkSteps<FullWorldFloor>>(),
@@ -318,7 +321,7 @@ export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.per
     const nextDetail = pixelsPerUnit >= (detail === "near" ? 30 : 36) ? "near" : "far";
     if (detail !== nextDetail) { detail = nextDetail; building = undefined; }
 
-    const facing = facingFor(place, yaw, plan), until = now() + FLOOR_SLICE_MS;
+    const facing = facingFor(place, yaw, plan), until = now() + (software ? SOFTWARE_FLOOR_SLICE_MS : FLOOR_SLICE_MS);
     for (const index of indices) {
       let floor = floors.get(index);
       if (!floor) {
@@ -341,7 +344,7 @@ export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.per
       const pack = !!prepareFloor && mesh.faces.length >= largeFloorFaces;
       for (const part of [mesh, front, roof])
         while (!part.deriveVertices(FACES_A_SLICE, pack && part === mesh)) if (now() > until) return false;
-      if (prepareFloor && !prepareFloor(mesh)) return false;
+      while (prepareFloor && !prepareFloor(mesh)) if (!software || now() > until) return false;
     }
     return true;
   };

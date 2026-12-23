@@ -51,7 +51,9 @@ export async function openAddPalette(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Add to world", exact: true }).click();
 }
 export async function exitInterior(page: Page): Promise<void> {
-  const exit = page.locator(".v33-interior-exit");
+  const exit = page.locator(".v33-interior-exit"), back = page.getByRole("button", { name: "Back to Lakeside neighborhood" });
+  // On a slow renderer the interior opens some frames after its scope is set: wait until one way out shows.
+  await exit.or(back).filter({ visible: true }).first().waitFor();
   if (await exit.isVisible()) await exit.click();
-  else await page.getByRole("button", { name: "Back to Lakeside neighborhood" }).click();
+  else await back.click();
 }

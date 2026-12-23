@@ -160,7 +160,7 @@ test("providers: endpoints, hosted keys and browser finders feed the agent model
   const before = Number(await page.locator(".orbit-pane").getAttribute("data-live-tick"));
   await openPersonSection(page, "live");
   const now = page.locator("#inspector [data-mind-now]");
-  await now.and(page.locator("[data-to='" + MARKET + "']")).waitFor({ timeout: 90000 }).catch(async (error: unknown) => {
+  await now.and(page.locator("[data-to='" + MARKET + "'], [data-place='" + MARKET + "']")).waitFor({ timeout: 90000 }).catch(async (error: unknown) => {
     throw Error(String(error) + " " + JSON.stringify(open.chats) + " " + await page.locator(".live-dock").getAttribute("data-mind-note"));
   });
   await page.getByRole("button", { name: "Show session activity" }).click();
