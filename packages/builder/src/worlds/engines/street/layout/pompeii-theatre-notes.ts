@@ -15,6 +15,9 @@ export function theatreNotes(venue: VenueId = LARGE_THEATRE, data: VenueData = P
   return [...noted, ...lines];
 }
 
+/** The notes of a bath or a temple stand one above another over a point of its court: metres over the floor. */
+export const noteHeightM = (i: number): number => 4 + i * 2.2;
+
 /** Where a note stands: frame u and v behind the stage, and its height in metres. */
 export interface NoteSpot { readonly su: number; readonly sv: number; readonly y: number }
 

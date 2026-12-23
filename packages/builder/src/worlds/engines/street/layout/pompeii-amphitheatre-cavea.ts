@@ -2,7 +2,7 @@
 // sunken sand arena (66.8 x 35.1 m), 2.18 m Fourth-Style painted podium wall with Sarno coping,
 // 35 grey-tuff seating rows (5 ima + 12 media + 18 summa, Mau 1899 Ch. XXIX), two praecinctiones with
 // baltei and human-scale 2.15 m arched crypta vomitoria, radial scalae, dressed arena-gate cheeks,
-// 60 semicircular-arched upper gallery boxes (summa crypta) with closed rear parapet portals, and velarium masts.
+// 60 semicircular-arched upper gallery boxes (summa crypta) with rear parapet doors, and velarium masts.
 import { illuminated, type CitySolids, type Material } from "../../../shared/layout/index.ts";
 import {
   AMPHITHEATRE_PLAN as P, AMPH_MAT as MAT, VOMITORIUM_BAYS, bayAngles, bayLight, clipBayForGate, mToU,
@@ -23,7 +23,7 @@ const flatBand = (
 const lerp2 = (p: Point2, q: Point2, t: number): Point2 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
 
 /** Draws a semicircular arched portal face (voussoir arch ring + spandrel + recessed vaulted passage). */
-function drawArchedPortal(
+export function drawArchedPortal(
   m: CitySolids,
   frontL: Point2,
   frontR: Point2,
@@ -315,7 +315,7 @@ function drawTribunaliaAndCheeks(m: CitySolids, f: AmphitheatreFrame): void {
   }
 }
 
-/** Upper gallery boxes (summa crypta, P-LOD space-5..84) with semicircular arched fronts, closed rear parapet portals & velarium masts. */
+/** Upper gallery boxes (summa crypta, P-LOD space-5..84) with semicircular arched fronts, rear parapet doors & velarium masts. */
 function drawSummaGalleryAndVelarium(m: CitySolids, f: AmphitheatreFrame): void {
   const { bays } = P;
   const rInner = 29.8, rBoxBack = 31.65, rWallOut = 32.35;
@@ -336,22 +336,23 @@ function drawSummaGalleryAndVelarium(m: CitySolids, f: AmphitheatreFrame): void 
 
     // Box floor slab, low front breast parapet, and radial masonry partition wall.
     flatBand(m, i0, i1, b0, b1, yFloor, MAT.sarno!, 0.92);
-    quad(m, i0, i1, yFloor, yBreast, MAT.plasterCream!, inLight);
     quad(m, i0, b0, yFloor, yRoof, MAT.incertum!, 0.78);
 
     // Semicircular arched box front (attested in AD 59 Riot fresco, Mau 1899 Ch. XXIX).
     const aL = a0 + (a1 - a0) * 0.14, aR = a1 - (a1 - a0) * 0.14;
     const iL = f.ringAt(rInner, aL), iR = f.ringAt(rInner, aR);
     const pL = f.ringAt(rInner + 0.35, aL), pR = f.ringAt(rInner + 0.35, aR);
-    quad(m, i0, iL, yBreast, yRoof, MAT.greyTuff!, inLight * 0.92);
-    quad(m, iR, i1, yBreast, yRoof, MAT.greyTuff!, inLight * 0.92);
-    drawArchedPortal(m, iL, iR, pL, pR, yBreast, ySpring, yCrown, yRoof, inLight, MAT.sarno!, MAT.plasterCream!, false);
+    // A box with a door behind it is the way down into the seats: no parapet stands across it.
+    const hasDoor = i % 3 === 1, ySill = hasDoor ? yFloor : yBreast;
+    if (!hasDoor) quad(m, i0, i1, yFloor, yBreast, MAT.plasterCream!, inLight);
+    quad(m, i0, iL, ySill, yRoof, MAT.greyTuff!, inLight * 0.92);
+    quad(m, iR, i1, ySill, yRoof, MAT.greyTuff!, inLight * 0.92);
+    drawArchedPortal(m, iL, iR, pL, pR, ySill, ySpring, yCrown, yRoof, inLight, MAT.sarno!, MAT.plasterCream!, false);
 
     // Solid roof deck closing the gallery cleanly up to the parapet wall (zero sky holes).
     flatBand(m, i0, i1, o0, o1, yRoof, MAT.incertum!, 0.9);
 
-    // Solid rear parapet wall with recessed shaded arched entrance doors on every 3rd bay (no see-through sky slits).
-    const hasDoor = i % 3 === 1;
+    // Solid rear parapet wall with arched entrance doors on every 3rd bay (steps: pompeii-amphitheatre-doors.ts).
     if (hasDoor) {
       const dL = a0 + (a1 - a0) * 0.34, dR = a1 - (a1 - a0) * 0.34;
       const bL = f.ringAt(rBoxBack, dL), bR = f.ringAt(rBoxBack, dR);
@@ -359,17 +360,17 @@ function drawSummaGalleryAndVelarium(m: CitySolids, f: AmphitheatreFrame): void 
       const oL = f.ringAt(rWallOut, dL), oR = f.ringAt(rWallOut, dR);
       const omL = f.ringAt(rWallOut - 0.32, dL), omR = f.ringAt(rWallOut - 0.32, dR);
       const yDoorSpringIn = yFloor + mToU(1.55), yDoorCrownIn = yFloor + mToU(2.05);
-      const yDoorSpringOut = yWalkExt + mToU(1.55), yDoorCrownOut = yWalkExt + mToU(2.1);
+      const yDoorSpringOut = yWalkExt + mToU(2.0), yDoorCrownOut = yWalkExt + mToU(2.55);
 
-      // Inner box wall with shaded arched entrance portal (backed by dark passage recess, never open sky).
+      // Inner box wall with shaded arched entrance portal (open through the wall to the terrace).
       quad(m, b0, bL, yFloor, yParapetTop, MAT.incertum!, inLight * 0.88);
       quad(m, bR, b1, yFloor, yParapetTop, MAT.incertum!, inLight * 0.88);
-      drawArchedPortal(m, bL, bR, mL, mR, yFloor, yDoorSpringIn, yDoorCrownIn, yParapetTop, inLight, MAT.greyTuff!, MAT.incertum!, true);
+      drawArchedPortal(m, bL, bR, mL, mR, yFloor, yDoorSpringIn, yDoorCrownIn, yParapetTop, inLight, MAT.greyTuff!, MAT.incertum!, false);
 
       // Outer parapet wall with matching shaded arched doorway opening off the +8.6 m ambulatory terrace.
       quad(m, o0, oL, yWalkExt, yParapetTop, MAT.incertum!, outLight);
       quad(m, oR, o1, yWalkExt, yParapetTop, MAT.incertum!, outLight);
-      drawArchedPortal(m, oL, oR, omL, omR, yWalkExt, yDoorSpringOut, yDoorCrownOut, yParapetTop, outLight, MAT.greyTuff!, MAT.incertum!, true);
+      drawArchedPortal(m, oL, oR, omL, omR, yWalkExt, yDoorSpringOut, yDoorCrownOut, yParapetTop, outLight, MAT.greyTuff!, MAT.incertum!, false);
     } else {
       quad(m, b0, b1, yFloor, yParapetTop, MAT.incertum!, inLight * 0.88);
       quad(m, o0, o1, yWalkExt, yParapetTop, MAT.incertum!, outLight);
