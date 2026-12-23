@@ -62,6 +62,7 @@ export interface WalkerFrameInput {
   readonly renderTick: number;
   readonly overlay: StreetCut | undefined;
   readonly selectedId: string | null | undefined;
+  readonly hidden?: ((id: string, x: number, z: number) => boolean) | undefined;
 }
 
 export interface StreetWalkers {
@@ -164,7 +165,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       if (!crowdIndex && city.mapCity && (project.population || project.populationSettings))
         crowdIndex = yield* sceneCrowdIndex(city, outdoor, groupCycle, groupBands);
     },
-    prepare({ camera, walkers, vehicles, crowd, progress = 1, tickSeconds, walkLinks, cycleLinks, recordedCohortMoving, renderTick, overlay, selectedId }) {
+    prepare({ camera, walkers, vehicles, crowd, progress = 1, tickSeconds, walkLinks, cycleLinks, recordedCohortMoving, renderTick, overlay, selectedId, hidden }) {
       // How tall a body or a car stands on the canvas picks how it draws. A parallel view sees everything at one size; a
       // real eye sees each at its own depth, so near bodies keep their detail while the far end of the street is dots.
       const eye = camera.perspective, robotPx = 1.2 * scale * camera.scale;
@@ -187,8 +188,8 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       // `at` holds x, y, z, heading and stride: numbers handed over one by one would each be a heap number.
       const pushWalker = (at: ArrayLike<number>, group: GroupColorKey, id: string, named: boolean, moving: boolean,
         existing?: StreetPose, groupSize = 1, guide = false, child = false, activity?: string, dog = false): void => {
-        if (id === eye?.viewer) return;
         const x = at[0]!, y = at[1]!, z = at[2]!;
+        if (id === eye?.viewer || hidden?.(id, x, z)) return;
         const perspective = eyeView ? projectEye(eyeView, x, y, z, screen) : undefined;
         const screenX = perspective ? perspective.x : ox + (x * rx + y * ry + z * rz) * pixelsPerUnit;
         // At arm's length the feet can leave the screen while the face still fills it.
@@ -196,10 +197,9 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const pad = eye?.walkingTo ? Math.max(margin, tall) : margin;
         if (screenX < -pad || screenX > w + pad) return;
         const screenY = perspective ? perspective.y : oy + (x * dx + y * dy + z * dz) * pixelsPerUnit;
-        if (screenY < -pad || screenY > h + pad) return;
-        if (venueCulled(existing, tall, eye?.eye, x, y, z, overlay)) return;
+        if (screenY < -pad || screenY > h + pad || venueCulled(existing, tall, eye?.eye, x, y, z, overlay)) return;
         drawnWalkers++;
-        const { dotAlpha, robotAlpha } = perspective ? walkerLod(tall, !named, lod) : named ? namedLod : crowdLod;
+        const { dotAlpha, robotAlpha } = perspective ? walkerLod(tall, !named, lod, existing?.unfading === true) : named ? namedLod : crowdLod;
         if (dotAlpha > 0) {
           ensureDotCapacity(dotCount + 1);
           const at = dotCount * DOT_INSTANCE_FLOATS, marked = named || guide || id === selectedId;

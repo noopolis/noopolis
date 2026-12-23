@@ -100,6 +100,10 @@
       "browser": "./src/worlds/shared/three/person-files-browser.ts",
       "default": "./src/worlds/shared/three/person-files-node.ts"
     },
+    "#landmark-models": {
+      "browser": "./src/worlds/shared/three/landmark-files-browser.ts",
+      "default": "./src/worlds/shared/three/landmark-files-node.ts"
+    },
     "#engine-payload": {
       "browser": "./src/simulation/live/engine-payload-browser.ts",
       "default": "./src/simulation/live/engine-payload.ts"

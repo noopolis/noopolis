@@ -18,7 +18,7 @@ const LOD_FADE = 250;
 export interface BackdropPainter {
   // What a frame draws of `backdrop` (`shown` false when the cutaway covers the whole view) on a day of the year.
   frame(backdrop: Backdrop | null, view: AxisView, shown: boolean, opened?: string | null, focus?: BackdropFocus | null, sections?: readonly BuildingSection[],
-    day?: number, glow?: number, sun?: Vec3): BackdropDraw | null;
+    day?: number, glow?: number, sun?: Vec3, replaced?: readonly number[]): BackdropDraw | null;
   stats(): TileStats | null;
   // The buildings the last frame left out of the solid city: the opened one and those drawn as ghosts.
   hidden(): ReadonlySet<number>;
@@ -46,7 +46,7 @@ export function backdropPainter(): BackdropPainter {
   // The backdrop whose trees wait for its tiles in view to be built, so they never hold the first meshes back.
   let trees: TreeSource | null = null, picked: TreeFrame | null = null, plant: Backdrop | null = null;
   return {
-    frame(backdrop, view, show, opened, focus, sections, day = DEFAULT_DAY, glow = 0, sun) {
+    frame(backdrop, view, show, opened, focus, sections, day = DEFAULT_DAY, glow = 0, sun, replaced = []) {
       if (source !== backdrop) {
         trees = picked = null;
         plant = backdrop?.trees ? backdrop : null;
@@ -80,7 +80,7 @@ export function backdropPainter(): BackdropPainter {
         asked = focus && backdrop.ghosts ? backdrop.ghosts(focus, view, inside) : [];
       }
       const ghosts = new Set(asked);
-      const hidden = new Set([...inside, ...ghosts]); left = hidden;
+      const hidden = new Set([...inside, ...ghosts, ...replaced]); left = hidden;
       const draws: TileDraw[] = [], faint: TileDraw[] = [];
       const cuts = new Map<number, number>();
       for (const { building, height } of sections ?? []) if (typeof building.key === "number") {

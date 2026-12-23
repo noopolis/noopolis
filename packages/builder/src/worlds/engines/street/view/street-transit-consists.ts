@@ -6,6 +6,7 @@ import type { LiveLooks } from "../../../core/index.ts";
 import { materialRgb, type TrafficInstance, type TrafficPose } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { railFollower } from "../layout/city-rail-follow.ts";
+import { stationRails } from "../three/berlin-hbf-platforms.ts";
 import { placeOnRails, type PlacedCar } from "../three/train-consist.ts";
 import { carKind, setCarMesh, doorLeafMesh, doorPositions } from "../three/train-car-mesh.ts";
 import { carCount, carLength, setLength, type TrainSet } from "../three/train-sets.ts";
@@ -90,7 +91,7 @@ export function placedFleet(pose: TrafficPose, cityId: string | undefined, map: 
   const draw = kind && !pose.underground && at && transitSetOf(cityId, pose.vehicleModel, pose.mode, pose.scale ?? 1);
   if (!draw || !kind || !at || !pose.id) return;
   return { ...draw, kind, cars: placeOnRails(draw.set, railFollower(map, kind), at, pose.heading ?? 0, draw.unit,
-    String(pose.vehicleId ?? pose.id), shut) };
+    String(pose.vehicleId ?? pose.id), shut, stationRails(map)) };
 }
 
 /** The poses left to draw as plain models, and the cars of those drawn as a fleet. */

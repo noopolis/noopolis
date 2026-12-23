@@ -5,8 +5,10 @@ import type { StreetPose } from "../three/street-movement.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { cityMapLoaded, type CityMap, type MapCover } from "../layout/city-map-data.ts";
 import { PLATFORM_OVER_TRACK, WALK_Y } from "../layout/city-map-levels.ts";
+import { hbfPlatformY } from "../layout/berlin-hbf-tracks.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { drawScale, type StreetScene } from "../layout/street-scene.ts";
+import { stationPlatforms } from "../three/berlin-hbf-platforms.ts";
 import { carCount, carLength } from "../three/train-sets.ts";
 import { doorPositions } from "../three/train-car-mesh.ts";
 import { DOOR_TICKS, placedFleet } from "./street-transit-consists.ts";
@@ -64,7 +66,7 @@ export function platformRides(pose: Exchange, city: string, map: CityMap, platfo
       const x = car.at[0]! + along * unit * Math.cos(car.heading), z = car.at[2]! + along * unit * Math.sin(car.heading);
       const wall = set.width / 2, side = platformSide(platforms, x, z, car.heading, wall * unit);
       if (!side || side.edge/unit - wall > .65) continue;
-      const ground = cityRailElevation(map).platformYAt(side.cover) ?? (fleet.kind === "tram" ? WALK_Y : car.at[1]! + PLATFORM_OVER_TRACK);
+      const ground = hbfPlatformY(side.cover) ?? cityRailElevation(map).platformYAt(side.cover) ?? (fleet.kind === "tram" ? WALK_Y : car.at[1]! + PLATFORM_OVER_TRACK);
       if (Math.abs(ground - car.at[1]! - set.floor*unit) > .55*unit) continue;
       doors.push({ origin: car.at, heading: car.heading, unit, along, wall, floor: set.floor,
         platform: (ground-car.at[1]!)/unit, sign: side.sign, edge: side.edge/unit, depth: side.depth/unit });
@@ -140,7 +142,7 @@ export function createPlatformFlows(city: Pick<StreetScene, "mapCity" | "mapArea
       const v: Exchange = body, walkingPassengers: string[] = [];
       if (!v.id || !city.mapCity || !cityMapLoaded(city.mapCity)) return v;
       const map = cityMapFor(city.mapCity, city.mapArea);
-      platforms ??= map.cover.filter(c => c.kind === "platform");
+      platforms ??= stationPlatforms(map);
       for (const exchange of [v.upcomingExchange ?? v, ...(v.recentExchanges ?? [])]) {
         if (!exchange?.at || !Number.isFinite(exchange.dwellSince)) continue;
         const future = exchange === v.upcomingExchange, prior = !future && exchange !== v;

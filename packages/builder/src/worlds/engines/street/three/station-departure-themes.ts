@@ -2,6 +2,28 @@
 // across Builder cities: Berlin (DB S-Bahn), Amsterdam (NS CTA), Tokyo (JR East ATOS),
 // Paris (RATP SIEL), New York (MTA), Buenos Aires (Subte) and Rome (Trenitalia/RFI).
 import { selfLit, type CityMesh, type Material } from "../../../shared/three/index.ts";
+import type { PlatformDepartureSpec } from "../layout/station-departures.ts";
+
+export interface DepartureBoardMount {
+  readonly id: string;
+  readonly spec: PlatformDepartureSpec;
+  /** World-space center of the board housing. */
+  readonly at: readonly [number, number, number];
+  /** Heading in radians: local +X runs along board width, local +Z faces the primary viewer. */
+  readonly heading: number;
+  readonly widthMetres: number;
+  readonly heightMetres: number;
+  readonly depthMetres: number;
+  readonly doubleSided?: boolean | undefined;
+  readonly maxEntries?: number | undefined;
+  /** Suspended from overhead rods/poles (platforms) or twin ground posts (street subway entrances). */
+  readonly mountStyle?: "suspended" | "totem" | "poles" | undefined;
+  /** Berlin DB single-train 3.6:1 LCD layout vs standard two-row list layout. */
+  readonly layout?: "list" | "db-lcd" | undefined;
+  /** Mounts a compact platform CCTV camera on top of the screen case. */
+  readonly hasCamera?: boolean | undefined;
+  readonly theme: DepartureBoardTheme;
+}
 
 export interface DepartureBoardLabels {
   readonly arriving: string;

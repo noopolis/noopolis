@@ -1,3 +1,4 @@
+from fleet_fronts import front, stepped_floor
 from fleet_mesh import Model, black, glass, rim, rubber, steel, white
 
 
@@ -27,6 +28,8 @@ def pantograph(spec, up, near):
 
 def door(spec, near):
     leaf = Model(near)
+    if spec.get("steps"):  # The leaf reaches down over the steps
+        leaf.box(spec["livery"]["door"], (0,-.17,0), (spec["doorWidth"]/2-.012,.34,.036))
     width, height = spec["doorWidth"]/2, spec["doorHeight"]
     if near:
         paint = spec["livery"]["door"]
@@ -164,12 +167,18 @@ def coach(spec, driving, near):
         offset = half-spec["doorInset"]
         doorways = [0] if spec.get("centreDoors") else [-offset,offset] if spec["doors"]>1 else [-offset]
     if driving:
-        cab(body,spec,end,half,spec["rows"][0][0],spec["rows"][0][1])
+        if spec.get("rounded"):
+            front(body,spec,end,half)
+        else:
+            cab(body,spec,end,half,spec["rows"][0][0],spec["rows"][0][1])
     else:
         body.box(black,(end-.01,(height+depth)/2,0),(.045,height-depth,width-.05))
     body.box(black,(start+.01,(height+depth)/2,0),(.06,height-depth,width-.06))
     body.box(paint["roof"],(middle,height-.087,0),(length,.174,width),.078)
-    body.box("#49494a",(middle,floor-.052,0),(length,.104,width-.056))
+    if spec.get("steps"):
+        stepped_floor(body,spec,start,end,[at for at in doorways if start<at-spec["doorWidth"]/2 and at+spec["doorWidth"]/2<end])
+    else:
+        body.box("#49494a",(middle,floor-.052,0),(length,.104,width-.056))
     if len(spec["rows"])>1:
         body.box("#575c5a",(middle,spec["rows"][1][0]-.56,0),(length,.09,width-.08))
     if bus:
@@ -192,7 +201,8 @@ def coach(spec, driving, near):
                         "foot":None,"stripe":None},left,right,hand,spec["rows"][1:])
             else:
                 body.side(paint["body"],doorway,(height-.1+head)/2,hand*width/2,spec["doorWidth"],height-.1-head)
-            body.box(rubber,(doorway,floor-.045,hand*(width/2-.08)),(spec["doorWidth"],.09,.17))
+            if not spec.get("steps"):
+                body.box(rubber,(doorway,floor-.045,hand*(width/2-.08)),(spec["doorWidth"],.09,.17))
             if bus and floor>.65:
                 body.box(paint["foot"],(doorway,(floor+depth)/2,hand*(width/2-.32)),
                          (spec["doorWidth"],floor-depth,.63))

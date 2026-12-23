@@ -72,6 +72,8 @@ export interface TrainSet {
   centreDoors?: boolean;
   // The door leaves are drawn apart, to slide open at a stop (transit-sets.ts); the car itself shows the doorway.
   leaves?: boolean;
+  // The fleet model of the cars between the cabs, where the set's own holds the cabs alone.
+  middles?: string;
   livery: TrainLivery;
 }
 

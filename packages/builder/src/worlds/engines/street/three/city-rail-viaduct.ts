@@ -7,6 +7,8 @@ import { GROUND_Y, PLATFORM_OVER_TRACK, TRACK_Y, VIADUCT_DECK_DROP, VIADUCT_DECK
 import { pointInRing } from "../layout/city-map-plane.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
+import type { TileSpan } from "../../../shared/three/index.ts";
+import { hbfReplacesPlatform, hbfReplacesTrack, markHbfReplaced } from "./berlin-hbf-platforms.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { rgb, triangulate, wallLight, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
 import type { DetailIndex } from "./city-detail-index.ts";
@@ -261,6 +263,7 @@ export function drawRailViaducts(
   railIndices: readonly number[],
   coverIndices: readonly number[],
   detail: DetailIndex,
+  spans?: Map<number, TileSpan>,
 ): void {
   const elev = cityRailElevation(map);
   if (!elev.hasElevated) return;
@@ -274,10 +277,14 @@ export function drawRailViaducts(
     if (pts.length < 2) continue;
     const nearWater = railWaterOverlap(waters, pts);
     const [left, right] = ribbonEdges(pts, DECK_HALF, 0, false, DECK_CAP);
+    let replacedFrom = -1;
+    const endReplaced = (): void => { if (replacedFrom >= 0) markHbfReplaced(spans, sink, replacedFrom); replacedFrom = -1; };
     for (let i = 0; i + 1 < pts.length; i++) {
+      endReplaced();
       const a = pts[i]!, b = pts[i + 1]!;
       const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
       if (elev.inLandmarkDeck(mx, mz)) continue;
+      if (hbfReplacesTrack(map, mx, mz)) replacedFrom = sink.floats;
       const ya = elev.railYAtArc(ri, arcs[i]!, a[0], a[1]);
       const yb = elev.railYAtArc(ri, arcs[i + 1]!, b[0], b[1]);
       if (ya <= TRACK_Y + 0.02 && yb <= TRACK_Y + 0.02) continue;
@@ -318,6 +325,7 @@ export function drawRailViaducts(
         }
       }
     }
+    endReplaced();
   }
 
   for (const ci of coverIndices) {
@@ -327,6 +335,8 @@ export function drawRailViaducts(
     if (platY === undefined) continue;
     const cx = (cover.box[0] + cover.box[1]) / 2, cz = (cover.box[2] + cover.box[3]) / 2;
     if (elev.inLandmarkDeck(cx, cz)) continue;
+    const from = sink.floats;
     drawElevatedPlatform(sink, map, cover, platY);
+    if (hbfReplacesPlatform(map, cover)) markHbfReplaced(spans, sink, from);
   }
 }
