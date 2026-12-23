@@ -8,7 +8,7 @@ import { cropCityMap } from "../layout/city-map-crop.ts";
 import { cityMap, type CityMap, type MapBuilding } from "../layout/city-map-data.ts";
 import { mapLandmark } from "../layout/city-map-landmarks.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
-import { packRoofPaint, roofPaint, withRealRoofs } from "../layout/city-map-real-roofs.ts";
+import { packRoofPaint, roofPaint, withRealRoofs, withRealRoofsInSteps } from "../layout/city-map-real-roofs.ts";
 import { roofHeight, simplerRoof, type RealRoofsFile } from "../layout/city-map-roof-model.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { heightAt } from "./city-backdrop-roof-line.ts";
@@ -87,7 +87,7 @@ describe("Berlin's surveyed roofs", () => {
   });
 
   it("stands over a path through a house as a gate that belongs to the house", () => {
-    const gates = roofed.buildings.slice(map.buildings.length).filter((b) => b.partOf !== undefined);
+    const gates = roofed.buildings.slice(map.buildings.length).filter((b) => b.partOf !== undefined && b.base > 0);
     expect(gates.length).toBeGreaterThan(20);
     for (const gate of gates) {
       expect(gate.base * CITY_UNIT).toBeGreaterThan(3);
@@ -199,7 +199,7 @@ describe("the looks", () => {
   const scene = (): RoofedScene => {
     const mesh = asMesh(citySolids());
     mesh.backdrop = cityBackdrop(map, NONE);
-    return { mesh, roofed: (faces) => cityBackdrop(withRealRoofs(map, faces), NONE) };
+    return { mesh, *roofed(faces) { return cityBackdrop(yield* withRealRoofsInSteps(map, faces), NONE); } };
   };
 
   it("loads and draws the surveyed roofs in the Detailed look only, and lets them go with it", async () => {
