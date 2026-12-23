@@ -5,6 +5,11 @@ import type { Point2 } from "./street-path-types.ts";
 
 export type MapRings = Point2[][];
 export type MapBox = [left: number, right: number, near: number, far: number];
+/** One stage of a tower's top: where it starts (units above the ground), half its width there, and what it is made of;
+ *  "open" is a stone storey with louvres behind columns. */
+export interface TowerLevel { height: number; half: number; made: (typeof TOWER_MADE)[number] }
+export const TOWER_MADE = ["stone", "open", "copper", "gilt"] as const;
+
 export interface MapBuilding {
   index: number;
   // The outer ring counter-clockwise in x/z, then its courtyards.
@@ -33,6 +38,8 @@ export interface MapBuilding {
   roofModel?: RoofModel;
   // What most of its surveyed roof is laid with; a surveyed dome or spire without a model takes it whole.
   cover?: RoofPaint;
+  // What stands over its walls when it is a church tower known from photos, from the walls' top up.
+  tower?: readonly TowerLevel[];
   // What a street photo shows of its front (surveyed-fronts.ts).
   front?: number;
   // A train shed: a roof of steel and glass high over the tracks, with no walls or windows (city-map-data.ts).

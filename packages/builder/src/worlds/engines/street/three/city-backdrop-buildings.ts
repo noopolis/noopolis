@@ -45,7 +45,7 @@ export { heightAt, splitAtRidge } from "./city-backdrop-roof-line.ts";
 import { roofRange, type RoofModel } from "../layout/city-map-roof-model.ts";
 import { piece, plotOf, raisedSide, STOREY, type Face } from "./city-backdrop-wall-pieces.ts";
 import { drawHull } from "./city-houseboat-hull.ts";
-import { domeOf, drawDome, type Dome } from "./city-backdrop-domes.ts";
+import { domeOf, drawDome, TOWER_STONE, type Dome } from "./city-backdrop-domes.ts";
 import { laidAs, plainCovers, roofCovers, type RoofCovers } from "./city-roof-covers.ts";
 import { FacadeStyle, LEDGE, type FacadeStyleId, type TileSpan } from "../../../shared/three/index.ts";
 
@@ -152,7 +152,7 @@ function shellFor(building: MapBuilding, outline: MapBuilding, city: string, max
   if (laid) shell.roof = laid.color;
   if (laid && shell.platform) shell.platform = { ...shell.platform, deck: laid.color };
   if (!model) return laid && building.roof === "dome"
-    ? { ...shell, dome: domeOf(building.rings[0] ?? [], shell.top, shell.floor), covers: plainCovers(laid.color, laid.color, laid.cover) } : shell;
+    ? { ...shell, dome: domeOf(building.rings[0] ?? [], shell.top, shell.floor, building.tower), ...(building.tower && { wall: TOWER_STONE }), covers: plainCovers(laid.color, laid.color, laid.cover) } : shell;
   const real: Shell = { ...shell }, plain = city === "amsterdam";
   delete real.gable;
   delete real.spire;

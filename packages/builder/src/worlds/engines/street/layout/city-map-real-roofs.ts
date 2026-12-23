@@ -5,13 +5,13 @@
 // buildings the map lacks stand after its own.
 import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { orientedBox } from "../../../shared/layout/index.ts";
-import type { MapBox, MapBuilding } from "./city-map-buildings.ts";
+import { TOWER_MADE, type MapBox, type MapBuilding, type TowerLevel } from "./city-map-buildings.ts";
 import { croppedMapInfo } from "./city-map-crop.ts";
 import type { CityMap, MapFurniture } from "./city-map-data.ts";
 import { fittedRoof } from "./city-map-fitted-roof.ts";
 import { boxOf, pointInRing } from "./city-map-plane.ts";
 import { keepRoofRange, readRoofModel, REGION_STEP, roofRange, shoelace, type RealRoofsFile, type RoofModel, type RoofPaint } from "./city-map-roof-model.ts";
-import { RANGE_STEP } from "./city-map-roof-parts.ts";
+import { RANGE_STEP, TOWER_STEP } from "./city-map-roof-parts.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 /** A cover and colour packed as cover, red, green and blue: 3, 6, 6 and 6 bits, the light of each colour as its root
@@ -114,6 +114,12 @@ export function* withRealRoofsInSteps(map: CityMap, file: RealRoofsFile): WorkSt
   for (let i = 0; i + 1 < (file.fronts?.length ?? 0); i += 2) {
     const known = buildings[local(file.fronts![i]!)];
     if (known) buildings[known.index] = { ...known, front: file.fronts![i + 1]! };
+  }
+  for (const [index, ...stages] of file.towers ?? []) {
+    const known = buildings[local(index!)], tower: TowerLevel[] = [];
+    if (!known) continue;
+    for (let i = 0; i + 2 < stages.length; i += 3) tower.push({ height: stages[i]! * TOWER_STEP, half: stages[i + 1]! * TOWER_STEP, made: TOWER_MADE[stages[i + 2]!] ?? "stone" });
+    buildings[known.index] = { ...known, roof: "dome", tower };
   }
   for (const known of (file.gone ?? []).map((index) => buildings[local(index)])) if (known) buildings[known.index] = { ...known, hidden: true };
   const lacked: MapBuilding[] = [];

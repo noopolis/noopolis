@@ -1,10 +1,18 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { CITY_UNIT } from "@noopolis/model";
+import { loadCityRoofFaces } from "#city-maps";
 import { berlinSociety } from "../../../../simulation/cities/index.ts";
 import { finishSteps, pinLook } from "../../../core/index.ts";
 import { eyeCamera } from "../../../shared/layout/index.ts";
 import { AxisCamera } from "../../../shared/three/axis-camera.ts";
 import { cullBaseSpans, skylineReach } from "../../../shared/view/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
+import { GROUND_Y } from "../layout/city-map-levels.ts";
+import { withRealRoofs } from "../layout/city-map-real-roofs.ts";
+import { shellOf } from "./city-backdrop-buildings.ts";
+import { drawDome } from "./city-backdrop-domes.ts";
+import { heightAt } from "./city-backdrop-roof-line.ts";
+import { BackdropSink } from "./city-backdrop-sink.ts";
 import { drawnStreetModel, type DrawnStreetScene } from "./street-drawing.ts";
 import { realRoofs, type RealRoofs } from "./street-real-roofs.ts";
 
@@ -67,5 +75,27 @@ describe("the places of Berlin that have a surveyed roof", () => {
     expect(Math.abs(lens.depth(...at))).toBeLessThan(1);
     expect(lens.toScreen(...at).x).toBeCloseTo(700, -1.5);
     expect(lens.toScreen(...at).y).toBeGreaterThan(0);
+  });
+});
+
+describe("the tower of the Sophienkirche", () => {
+  it("steps back over its gallery, under a copper hood that swells and a lantern, up to 69 m", async () => {
+    const map = withRealRoofs(cityMap("berlin"), await loadCityRoofFaces("berlin"));
+    const church = map.buildings.find((b) => b.name === "Sophienkirche")!, tower = map.buildings.find((b) => b.partOf === church.index && b.tower)!;
+    const shell = shellOf(tower, church, "berlin"), sink = new BackdropSink();
+    expect(heightAt(shell, ...tower.centre)).toBeCloseTo(shell.dome!.eave, 6);
+    drawDome(sink, shell.dome!, shell.covers!.pitched);
+    const v = sink.result(), wide = (low: number, high: number): number => {
+      let far = 0;
+      for (let i = 0; i < v.length; i += 6) if ((v[i + 1]! - GROUND_Y) * CITY_UNIT >= low && (v[i + 1]! - GROUND_Y) * CITY_UNIT <= high) {
+        far = Math.max(far, Math.hypot(v[i]! - shell.dome!.x, v[i + 2]! - shell.dome!.z) * CITY_UNIT / Math.SQRT2);
+      }
+      return far;
+    };
+    // The gallery, the lower and the upper storey, the waist of the hood, the lantern's ledge, the needle.
+    const steps = [wide(26, 27), wide(30, 37), wide(43, 48), wide(54.1, 54.4), wide(54.8, 55.3), wide(61.5, 63.5)];
+    expect(steps.map((w) => Math.round(w * 10) / 10)).toEqual([6, 3.8, 3.1, 1.5, 2.5, 0.3]);
+    expect(wide(68.9, 69.1)).toBeGreaterThan(0);
+    expect(wide(69.2, 200)).toBe(0);
   });
 });
