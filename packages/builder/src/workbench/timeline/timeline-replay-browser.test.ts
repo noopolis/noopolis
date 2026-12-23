@@ -115,14 +115,14 @@ test("dropping the timeline in the past replays the recorded city, and Back to l
   const errors: string[] = [];
   const page = await openCity(browser, errors);
 
-  // Morning, when the city moves: jump the live run to 07:00, let it go 60 ticks (15 minutes), then pause it.
+  // Morning, when the city moves continuously: jump to 07:35, let it go 60 ticks (15 minutes), then pause it.
   await page.getByRole("button", { name: "Show session activity" }).click();
   await page.locator(".activity-time-chip").click();
-  await page.locator(".activity-time-input").fill("07:00");
+  await page.locator(".activity-time-input").fill("07:35");
   await page.locator(".activity-jump-btn").click();
   await page.waitForFunction(() => {
     const dock = document.querySelector<HTMLElement>(".live-dock");
-    return dock?.getAttribute("aria-busy") === "false" && /^07:0\d/.test(dock.querySelector(".live-time")?.textContent ?? "");
+    return dock?.getAttribute("aria-busy") === "false" && /^07:3\d/.test(dock.querySelector(".live-time")?.textContent ?? "");
   }, undefined, { timeout: 120_000 });
   await page.getByRole("button", { name: "Close session panel" }).click();
   const start = await dockTick(page);

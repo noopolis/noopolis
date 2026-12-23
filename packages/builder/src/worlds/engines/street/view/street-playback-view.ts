@@ -169,6 +169,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
         const { x, y, depth } = view.project(item.at);
         if (x < 0 || y < 0 || x >= view.w || y >= view.h) return [];
         return [{ id: item.id, mode: item.mode, x, y, depth, at: item.at, heading: item.heading, stopped: typeof item.stop === "string",
+          ...(typeof item.surface === "string" && { surface: item.surface }),
           ...(typeof item.service === "string" && { service: item.service }) }];
       });
       (event.detail as { items: typeof items }).items = items;
