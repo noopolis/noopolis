@@ -60,7 +60,7 @@ let benchCache: CityMesh | undefined;
 let binCache: CityMesh | undefined;
 
 function buildNsCtaFace(
-  mesh: CityMesh, spoorLabel: string, departures: readonly StationDeparture[] | undefined, simSecondsOfDay: number, dir: 1 | -1,
+  mesh: CityMesh, spoorLabel: string, departures: readonly StationDeparture[], simSecondsOfDay: number, dir: 1 | -1,
 ): void {
   const M = AMSTERDAM_CTA_METRICS;
   const hw = M.totalWidthM / 2;
@@ -83,7 +83,7 @@ function buildNsCtaFace(
   rect(sx0, sx1, sy0, sy0 + 0.095, recessZ + dir * 0.001, selfLit(NS_TFT_BOTTOM));
   addGlassReflection(mesh, dir > 0 ? sx0 : -sx1, dir > 0 ? sx1 : -sx0, sy0, sy1, recessZ + dir * 0.002, dir, "#233c72");
 
-  const primary = departures?.[0], nextUp = departures?.[1];
+  const primary = departures[0], nextUp = departures[1];
   const sx = (localFromScreenCenter: number) => xScreenMid + dir * localFromScreenCenter;
   if (primary) {
     const depTime = formatDepartureClockTime(simSecondsOfDay, primary.remainingSeconds);
@@ -107,12 +107,12 @@ function buildNsCtaFace(
       const cx0 = sx0 + 0.05 + c * 0.145;
       rect(cx0, cx0 + 0.115, sy0 + 0.118, sy0 + 0.142, textZ, selfLit("#b6c8e8"));
     }
-  } else if (departures) {
+  } else {
     drawSignLine(mesh, "Amsterdam Centraal", { x: xScreenMid, y: 0.01, z: textZ, height: 0.095, width: sw - 0.10, depth: 0, face: selfLit(NS_WHITE), reverse });
   }
 
   const hierna = nextUp ? `Hierna: ${formatDepartureClockTime(simSecondsOfDay, nextUp.remainingSeconds)} ${nextUp.line} ${nextUp.destination}` : "Hierna: zie vertrekstaat";
-  if (departures) drawSignLine(mesh, hierna, { x: sx(-0.01), y: sy0 + 0.024, z: textZ, height: 0.046, width: sw - 0.10, depth: 0, face: selfLit(NS_WHITE), reverse });
+  drawSignLine(mesh, hierna, { x: sx(-0.01), y: sy0 + 0.024, z: textZ, height: 0.046, width: sw - 0.10, depth: 0, face: selfLit(NS_WHITE), reverse });
 
   // Right NS blue wing: white square "spoor" badge with top-left blue dog-ear corner.
   const bx0 = xSpoorMid - 0.135, bx1 = xSpoorMid + 0.135, by0 = -0.115, by1 = 0.155, badgeZ = bezelZ + dir * 0.004;
@@ -123,19 +123,16 @@ function buildNsCtaFace(
   drawSignLine(mesh, spoorLabel, { x: xSpoorMid, y: by0 + 0.032, z: badgeZ + dir * 0.004, height: 0.145, width: 0.22, depth: 0, face: NS_BLUE, reverse });
 }
 
-/**
- * Builds the 3-part Amsterdam Centraal NS CTA + live clock CityMesh (ceiling-hung under a live roof or ground-mounted).
- * Without departures the platform has no trains at all: the board shows its number and the clock.
- */
+/** Builds the 3-part Amsterdam Centraal NS CTA + live clock CityMesh (ceiling-hung under a live roof or ground-mounted). */
 export function buildAmsterdamNsCtaMesh(
   spoorLabel: string,
-  departures: readonly StationDeparture[] | undefined,
+  departures: readonly StationDeparture[],
   simSecondsOfDay: number,
   mount: { readonly mode: "ceiling"; readonly hangerLenM: number } | { readonly mode: "ground"; readonly centerHeightM: number; readonly postHalfSpanM: number } = { mode: "ground", centerHeightM: 3.15, postHalfSpanM: 1.14 },
 ): CityMesh {
   const sec = Math.floor(((simSecondsOfDay % 86400) + 86400) % 86400);
   const mountKey = mount.mode === "ceiling" ? `c:${mount.hangerLenM.toFixed(2)}` : `g:${mount.centerHeightM.toFixed(2)}:${mount.postHalfSpanM.toFixed(2)}`;
-  const depKey = !departures ? "none" : departures.map((d) => `${d.line}|${d.destination}|${d.status}|${d.delayMinutes}|${formatDepartureMinutes(d.remainingSeconds, d.atPlatform, d.status, NS_LABELS)}`).join(";");
+  const depKey = departures.map((d) => `${d.line}|${d.destination}|${d.status}|${d.delayMinutes}|${formatDepartureMinutes(d.remainingSeconds, d.atPlatform, d.status, NS_LABELS)}`).join(";");
   return ctaCache.getOrBuild(`ams-cta::${spoorLabel}::${mountKey}::${sec}::${depKey}`, () => {
     const M = AMSTERDAM_CTA_METRICS;
     const hw = M.totalWidthM / 2, hh = M.totalHeightM / 2;
@@ -295,7 +292,8 @@ function resolveAmsterdamLayout(map: CityMap) {
         && !insideSolidBuilding(map, [pt[0] - ax * off, pt[1] - az * off]);
     };
 
-    for (const [k, f] of [0.22, 0.50, 0.78].entries()) {
+    // No board hangs where no train of the map ever leaves.
+    for (const [k, f] of (calls.stopIds.length ? [0.22, 0.50, 0.78] : []).entries()) {
       const pt = ptAt(f), roofH = liveRoofHeightAbove(map, pt, platY);
       if (!clearOfWall(pt, across, AMSTERDAM_CTA_METRICS.totalWidthM / 2)) continue;
       if (roofH !== undefined && roofH <= 14.5) {
@@ -375,7 +373,7 @@ export function amsterdamStationPlacements(map: CityMap): ScreenPlacementRecord[
 export function amsterdamStationScreenInstances(ctx: StationScreenContext): TrafficInstance[] {
   const layout = resolveAmsterdamLayout(ctx.map), out: TrafficInstance[] = [];
   for (const m of layout.ctas) {
-    const deps = m.spec.stopIds.length ? computePlatformDepartures(m.spec, ctx.services, ctx.vehicles, ctx.renderTick, ctx.tickSeconds, 2) : undefined;
+    const deps = computePlatformDepartures(m.spec, ctx.services, ctx.vehicles, ctx.renderTick, ctx.tickSeconds, 2);
     out.push(toBoardInstance(`station-screen/${m.id}`, m.at, m.heading, buildAmsterdamNsCtaMesh(m.spoorLabel, deps, ctx.simSecondsOfDay, m.mount)));
   }
   for (const s of layout.signs) {

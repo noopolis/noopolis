@@ -29,8 +29,6 @@ interface City {
   readonly gapM?: number;
   /** For each stop with a board: the stop its trains call at next on the way to the destination the board names. */
   readonly towards: Readonly<Record<string, string>>;
-  /** Boards at platforms where no train of the map opens its doors: they name no train. */
-  readonly unserved: readonly string[];
 }
 
 const stadtbahn = (line: string, west: string, east: string): Readonly<Record<string, string>> => ({
@@ -44,14 +42,12 @@ const CITIES: Readonly<Record<string, City>> = {
       "line-m6/dupleix Étoile": "bir-hakeim", "line-m6/bir-hakeim Étoile": "passy", "line-m6/bir-hakeim-r Nation": "dupleix",
       "line-m6/passy-r Nation": "bir-hakeim-r", "line-m5/gare-d-austerlitz Bobigny": "quai-de-la-rapee-r",
     },
-    unserved: [],
   },
   amsterdam: {
     project: amsterdamSociety, ticks: 400,
     towards: {
       "line-ic-direct/centraal-station Amsterdam Centraal": "ic-direct-edge-east",
     },
-    unserved: ["ams-cta-p2-0", "ams-cta-p7-2"],
   },
   tokyo: {
     project: tokyoSociety, ticks: 140, gapM: 2.2,
@@ -59,13 +55,11 @@ const CITIES: Readonly<Record<string, City>> = {
       "line-jr-jy/tokyo Shinagawa": "yurakucho", "line-jr-jy/tokyo-r Ueno": "kanda-r",
       "line-jr-jk/tokyo Ofuna": "yurakucho", "line-jr-jk/tokyo-r Omiya": "kanda-r", "line-jr-jc/tokyo Takao": "kanda",
     },
-    unserved: [],
   },
   berlin: {
     project: berlinSociety, ticks: 140,
     towards: { ...stadtbahn("s3", "Spandau", "Erkner"), ...stadtbahn("s5", "Westkreuz", "Strausberg Nord"),
       ...stadtbahn("s7", "Potsdam Hbf", "Ahrensfelde"), ...stadtbahn("s9", "Spandau", "Flughafen BER") },
-    unserved: [],
   },
 };
 
@@ -134,14 +128,14 @@ it.each(Object.entries(CITIES))("announces the trains of %s at the platform, for
   }
   expect(boards.filter(({ id }) => promises.filter(({ board }) => board === id).length < city.ticks).map(({ id }) => id), "boards without a train at some time").toEqual([]);
   const opensAt = (cover: MapCover | undefined): string[] => [...served].filter(([, { open }]) => cover && open.has(cover)).map(([call]) => call);
-  expect(boards.filter((board) => !opensAt(board.cover).length).map((board) => board.id)).toEqual(city.unserved);
+  expect(boards.filter((board) => !opensAt(board.cover).length).map((board) => board.id)).toEqual([]);
 
   // Whoever opens doors beside a board is on one of the platform's boards.
   for (const { id, cover } of boards) {
     const listed = boards.filter((b) => b.cover === cover).flatMap(({ spec }) => (spec.services ?? []).flatMap((service) => spec.stopIds.map((stop) => `${service}/${stop}`)));
     for (const call of opensAt(cover)) expect(listed, id).toContain(call);
   }
-  // And whoever a board names opens its doors there. A board without trains names none.
+  // And whoever a board names opens its doors there.
   for (const { board, cover, call } of promises) expect(opensAt(cover), board).toContain(call);
   // Where each track of a platform has its own board, the board hangs on the side its trains stop at.
   for (const { board, call } of promises) {

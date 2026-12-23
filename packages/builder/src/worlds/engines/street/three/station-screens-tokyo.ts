@@ -282,6 +282,7 @@ function resolveTokyoLayout(map: CityMap) {
     };
 
     for (const [k, frac] of [0.28, 0.54, 0.78].entries()) for (const [t, cfg] of tracks.entries()) {
+      if (!cfg.stopIds.length) continue; // No board hangs where no train of the map ever leaves.
       const pt = ptAt(frac, t ? 1 : -1), roofH = liveRoofHeightAbove(map, pt, platY);
       const board = {
         id: `tokyo-atos-${cfg.trackNum}-${k}`, cfg, heading: across, deckY: platY,
