@@ -83,11 +83,11 @@ test("each city folder holds its configuration, areas and baked map, naming regi
     const files = (await readdir(path.join(root, id))).sort();
     const read = async (name: string): Promise<unknown> => JSON.parse(await readFile(path.join(root, id, name), "utf8"));
     const city = parseCityDefinition(await read("city.json"), id);
-    // A paged city (docs/cities.md) is baked as pages and an overview instead of one map. Its transit, traffic and
-    // real roofs (`roofs.json`, only with a `map.roofModel`), house plots (`house-plots.json`), backyards (`yards.json`) and photo facades (`facades/`) are baked beside, and a README may credit its sources.
+    // A paged city (docs/cities.md) is baked as pages and an overview instead of one map. Its transit, traffic,
+    // real roofs (`roofs.json`, only with a `map.roofModel`), house plots (`house-plots.json`), backyards (`yards.json`), street props (`street.json`) and photo facades (`facades/`) are baked beside, and a README may credit its sources.
     assert.equal(files.includes("roofs.json"), !!city.map.roofModel, id + " has roofs.json exactly when it names a roof model");
     if (files.includes("facades")) assert.ok((await readdir(path.join(root, id, "facades"))).includes("manifest.json"), id + " facades/ has manifest.json");
-    assert.deepEqual(files.filter((file) => !["traffic.json", "transit.json", "roofs.json", "house-plots.json", "yards.json", "house-colors.json", "facades", "README.md"].includes(file)),
+    assert.deepEqual(files.filter((file) => !["traffic.json", "transit.json", "roofs.json", "house-plots.json", "yards.json", "street.json", "house-colors.json", "street", "facades", "README.md"].includes(file)),
       city.map.pages ? ["areas.geo.json", "city.json", "overview.json", "pages"] : ["areas.geo.json", "city.json", "map.json", "settled.json"], id);
     const credits = await readFile(path.join(root, id, "README.md"), "utf8");
     const source = city.map.treeRegister ?? city.map.imports?.find(item => item.kind === "trees");

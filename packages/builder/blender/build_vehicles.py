@@ -9,6 +9,7 @@ sys.dont_write_bytecode = True
 
 from body_glb import write_glb
 import fleet_br481
+import fleet_line6
 from br481_cab import rail_wheel
 from fleet_mesh import wheel_model
 from fleet_rescue import ambulances, rescue
@@ -70,6 +71,7 @@ def build():
         trains[name] = bus_spec(name,size,*config)
     trains["sirio-tram"] = dict(trains["gvb-15g"],model="sirio-tram",cab=7.6,middle=5.56,
         livery=dict(trains["gvb-15g"]["livery"],foot="#b44430",body="#e7e5dd"))
+    trains["ratp-line6"] = trains["ratp-metro"]
     trains["ratp-metro"] = dict(trains["bvg-ik"],model="ratp-metro",cab=15.1,middle=15.1,
         livery=dict(trains["bvg-ik"]["livery"],body="#dde2e4",door="#20a997",foot="#15a790",nose="#f0f1f0"))
     trains["jr-e231-sobu"] = dict(trains["jr-e233"],model="jr-e231-sobu",
@@ -117,7 +119,8 @@ def build():
         for name,spec in trains.items():
             if only and name not in only:
                 continue
-            car, leaf = (fleet_br481.coach, fleet_br481.door) if name=="sbahn-br481" else (coach, door)
+            kit = {"sbahn-br481":fleet_br481,"ratp-line6":fleet_line6}.get(name)
+            car, leaf = (kit.coach, kit.door) if kit else (coach, door)
             parts = {"cab":car(spec,True,near),"door":leaf(spec,near)}
             if not spec.get("bus"):
                 parts["middle"] = car(spec,False,near)
@@ -125,7 +128,7 @@ def build():
                     parts["up"] = pantograph(spec,True,near)
                     parts["down"] = pantograph(spec,False,near)
             offset = spec["cab"]/2-spec.get("doorInset",0)
-            doors = [0] if spec.get("centreDoors") else [-offset,offset] if spec.get("doors")==2 else [-offset]
+            doors = [0] if spec.get("centreDoors") else [-offset,0,offset] if spec.get("doors")==3 else [-offset,offset] if spec.get("doors")==2 else [-offset]
             doors = [point for point in doors if point+spec["doorWidth"]/2 <= spec["cab"]/2-spec["nose"]]
             save(name,near,parts,dict(floor=spec["floor"],width=spec["width"],doorWidth=spec["doorWidth"],
                  doors=spec.get("doorways",doors),bus=spec.get("bus",False)))

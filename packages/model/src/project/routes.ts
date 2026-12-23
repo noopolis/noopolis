@@ -7,7 +7,7 @@ export const legacyPages: Record<string, string> = {
 export const isLibraryFile = (name: string): boolean => name === "library.json" || /^library-data\/[a-z0-9-]+\.json$/.test(name);
 
 // Both the development server and the folder launcher serve only these baked resources.
-export const cityFiles = ["map.json", "settled.json", "transit.json", "traffic.json", "roofs.json", "house-plots.json", "yards.json", "house-colors.json", "overview.json"] as const;
+export const cityFiles = ["map.json", "settled.json", "transit.json", "traffic.json", "roofs.json", "house-plots.json", "yards.json", "street.json", "house-colors.json", "overview.json"] as const;
 
 export function isCityFile(name: string): boolean {
   const match = /^cities\/[a-z0-9-]+\/(.+)$/.exec(name);
@@ -15,5 +15,6 @@ export function isCityFile(name: string): boolean {
   const file = match[1]!;
   return cityFiles.some((item) => item === file)
     || /^pages\/[0-9]+-[0-9]+\.json$/.test(file)
-    || /^facades\/(manifest\.json|[a-z0-9_-]+\.webp)$/.test(file);
+    || /^facades\/(manifest\.json|[a-z0-9_-]+\.webp)$/.test(file)
+    || /^street\/[0-9]+_[0-9]+\.json$/.test(file);
 }

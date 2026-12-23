@@ -38,9 +38,11 @@ export function cityMaps(): Plugin {
         const present = cityFiles.filter((name) => existsSync(path.join(sourceCity, name)));
         const pagesDir = path.join(sourceCity, "pages");
         const facadesDir = path.join(sourceCity, "facades");
+        const streetDir = path.join(sourceCity, "street");
         const hasPages = existsSync(pagesDir);
         const hasFacades = existsSync(facadesDir);
-        if (!present.length && !hasPages && !hasFacades) continue;
+        const hasStreet = existsSync(streetDir);
+        if (!present.length && !hasPages && !hasFacades && !hasStreet) continue;
         const targetCity = path.join(outDir, "cities", id);
         await mkdir(targetCity, { recursive: true });
         await Promise.all(present.map((name) => copyFile(path.join(sourceCity, name), path.join(targetCity, name))));
@@ -55,6 +57,12 @@ export function cityMaps(): Plugin {
           await mkdir(targetFacades, { recursive: true });
           const names = (await readdir(facadesDir)).filter((name) => name.endsWith(".json") || name.endsWith(".webp")).sort();
           await Promise.all(names.map((name) => copyFile(path.join(facadesDir, name), path.join(targetFacades, name))));
+        }
+        if (hasStreet) {
+          const targetStreet = path.join(targetCity, "street");
+          await mkdir(targetStreet, { recursive: true });
+          const names = (await readdir(streetDir)).filter((name) => name.endsWith(".json")).sort();
+          await Promise.all(names.map((name) => copyFile(path.join(streetDir, name), path.join(targetStreet, name))));
         }
       }
     },

@@ -163,3 +163,6 @@ export function streetPixelRatio(repaint: () => void, signal: AbortSignal): () =
     return ratio;
   };
 }
+
+/** A phone, by its setting or its narrow screen: street vehicles and furniture change to lighter models earlier. */
+export const phoneTier = (): boolean => qualityChoice() === "low" || (globalThis.innerWidth > 0 && globalThis.innerWidth <= 540);

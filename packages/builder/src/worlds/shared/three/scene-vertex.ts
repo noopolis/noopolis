@@ -36,10 +36,17 @@ void main(){
   // itemRoom: 1 a lamp-lit window figure, 2 smooth close-up normals, 4 a body indoors (traffic-models.ts), 8 a tree, 16 street masonry.
   bool smoothed=trafficPass && mod(floor(itemRoom*.5),2.)>.5;
   indoorLit=trafficPass ? mod(floor(itemRoom*.25),2.) : indoorPass;
-  // Rigid street stone uses the same mineral texture as the city. Spare the water and bronze.
-  isTraffic=trafficPass && (itemRoom<15.5 || color.b>color.r) ? 1. : 0.;
-  smoothLit=smoothed?(itemGait.x>7.5?2.:1.):0.;
-  smoothNormal=smoothed?mat3(modelMatrix)*(worldPoint(position+normal*.02)-local):vec3(0.);
+  // Rigid street stone uses the same mineral texture as the city. Spare vehicles, boats (2), water and bronze.
+  isTraffic=trafficPass && (itemRoom<15.5 || itemRoom>23.5 || color.b>color.r) ? (itemRoom>31.5 ? 2. : 1.) : 0.;
+  // -1 is a rigid model indoors, seen from a step away: city coordinates are too coarse there for a face's own slope,
+  // so its place from its own origin rides along instead of a normal.
+#ifdef AUTHORED_SURFACE
+  bool rigid=trafficPass && !smoothed && indoorLit>.5 && itemGait.x==0.;
+#else
+  const bool rigid=false; // station boards and other plain models keep their look
+#endif
+  smoothLit=smoothed?(itemGait.x>7.5?2.:1.):rigid?-1.:0.;
+  smoothNormal=smoothed?mat3(modelMatrix)*(worldPoint(position+normal*.02)-local):rigid?world-itemAtScale.xyz:vec3(0.);
   coverage=particleAlpha;
 #ifdef AUTHORED_SURFACE
   finish=surface;

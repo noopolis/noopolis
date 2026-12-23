@@ -1,6 +1,7 @@
 // The city fleets a live tram, metro or train is drawn as, each measured after the real one in metres like the
 // train sets (train-sets.ts), and the scale it draws at. Urban fleets stand beside the people who ride them, so they
 // draw at the people's own metre (vehicle-sizes.ts); main-line sets keep the railway's, under its contact wire.
+import { renderLook } from "../../../core/index.ts";
 import { MODEL_PER_METRE } from "../../../shared/layout/index.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { PEOPLE_SCALE } from "../layout/city-map-levels.ts";
@@ -30,7 +31,7 @@ function metro(model: string, name: string, cars: number, car: number, width: nu
   };
 }
 
-export type TransitModel = "gvb-15g" | "bvg-flexity" | "bvg-hk" | "bvg-ik" | "subte-200";
+export type TransitModel = "gvb-15g" | "bvg-flexity" | "bvg-hk" | "bvg-ik" | "subte-200" | "ratp-metro";
 
 export const TRANSIT_SETS: Readonly<Record<TransitModel, TrainSet>> = {
   // GVB 15G, CAF Urbos 100: 30.0 m in five modules, 2.40 m wide, white with a dark window band and a blue foot.
@@ -49,6 +50,11 @@ export const TRANSIT_SETS: Readonly<Record<TransitModel, TrainSet>> = {
   "subte-200": metro("subte-200", "Subte 200 series", 5, 17.6, 2.6, 3.7, { body: "#eceeea", skirt: UNDERFRAME, roof: "#b6bcc0",
     glass: "#161b20", door: "#d7dbdc", band: "#1b2024", pad: [.06, .1], stripe: { color: "#22a7dd", y: .95, h: .26 }, mask: "#161b20",
     nose: "#eceeea", brow: "#22a7dd" }),
+  // RATP Paris Metro Line 6 (Detailed look only): five 15.1 m cars on rubber tyres, 2.44 m wide, dark with a jade band
+  // over a cream foot and a white roof, three doors a side.
+  "ratp-metro": { ...metro("ratp-line6", "RATP Metro Line 6", 5, 15.1, 2.44, 3.48, { body: "#2a2826", skirt: UNDERFRAME, roof: "#e9e9e4",
+    glass: "#28333c", door: "#2a2826", stripe: { color: "#21a58a", y: 1.36, h: .18 }, foot: "#dedccf", mask: "#161617",
+    nose: "#2a2826", brow: "#21a58a" }), floor: .82, doors: 3, doorInset: 3.15, doorHeight: 2.1 },
 };
 
 // Live line models drawn as a skin's main-line sets.
@@ -71,6 +77,7 @@ export function transitSetOf(cityId: string | undefined, vehicleModel: string | 
   if (vehicleModel === "metro-small" && city === "berlin") return { set: TRANSIT_SETS["bvg-hk"], unit: people };
   if (vehicleModel === "metro-large" && city === "berlin") return { set: TRANSIT_SETS["bvg-ik"], unit: people };
   if (vehicleModel === "metro-large" && city === "buenos-aires") return { set: TRANSIT_SETS["subte-200"], unit: people };
+  if (vehicleModel === "ratp-metro" && city === "paris" && renderLook() === "detailed") return { set: TRANSIT_SETS["ratp-metro"], unit: railway };
   const set = liveSets.get(vehicleModel);
   return set ? { set, unit: railway } : undefined;
 }
