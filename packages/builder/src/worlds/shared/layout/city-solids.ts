@@ -74,6 +74,8 @@ export interface SolidSpan {
   readonly district?: string;
   // Left out of the picture: the map around the scene draws this place.
   hidden?: boolean;
+  // A tower the Detailed look shows over the roofs however far it stands.
+  skyline?: boolean;
 }
 
 // Recorded faces, grouped by owner, and the robots furnished among them.

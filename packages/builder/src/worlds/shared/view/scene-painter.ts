@@ -13,7 +13,7 @@ import {
 import { atmosphereOrder, bakeBones, packRig, trafficVisible } from "../layout/index.ts";
 import { citySoftwarePainter } from "./city-software-painter.ts";
 import { backdropPainter } from "./backdrop-painter.ts";
-import { cullBaseSpans, intersectSpans } from "./base-cull.ts";
+import { cullBaseSpans, intersectSpans, skylineReach } from "./base-cull.ts";
 import { waterFrame } from "./water-frame.ts";
 
 export type { DistrictScene, DistrictTitle, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/index.ts";
@@ -191,6 +191,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
 
   return {
     paint({ camera: c, ratio, mesh, overlay, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels }) {
+      if (c.perspective) c.perspective.skyline = renderLook() === "detailed" ? skylineReach(mesh, c.perspective) : undefined;
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
       const weather = order.prepare(quality.weather ? atmosphere : null, c);

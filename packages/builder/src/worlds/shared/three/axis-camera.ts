@@ -2,7 +2,7 @@
 // lands at (ox + right·p · scale, oy + down·p · scale) in canvas pixels, and front·p is its nearness.
 // Picking, labels and the GPU all read the same axes, so they land on the same pixel.
 import { Camera, Matrix4, Vector3 } from "three";
-import { dot, type AxisView, type Vec3 } from "../layout/index.ts";
+import { dot, drawnFar, type AxisView, type Vec3 } from "../layout/index.ts";
 
 export type { AxisView, Vec3 };
 
@@ -20,7 +20,7 @@ export function axisMatrix(view: AxisView, reach: number, target = new Matrix4()
 }
 
 function eyeMatrix(view: AxisView, target: Matrix4): Matrix4 {
-  const { eye, focal, near, far } = view.perspective!;
+  const { eye, focal, near } = view.perspective!, far = drawnFar(view.perspective!);
   const { right: r, down: d, front: f, w, h } = view;
   const x = 2 * focal / w, y = -2 * focal / h;
   const z = (far + near) / (far - near), offset = dot(eye, f);
@@ -50,7 +50,7 @@ export class AxisCamera extends Camera {
     this.size = { width: view.w, height: view.h };
     if (view.perspective) eyeMatrix(view, this.projectionMatrix);
     else axisMatrix(view, reach, this.projectionMatrix);
-    const { near, far } = view.perspective ?? { near: 0, far: 0 };
+    const near = view.perspective?.near ?? 0, far = view.perspective ? drawnFar(view.perspective) : 0;
     this.eyeDepth.value = far ? [0, (far + near) / (far - near), -2 * far * near / (far - near)] : [1, 0, 0];
     this.projectionMatrixInverse.copy(this.projectionMatrix).invert();
   }
@@ -58,7 +58,7 @@ export class AxisCamera extends Camera {
   // Keep the city and the regional survey on the same rays, even at minimum tilt.
   // A second perspective eye at low orbit angles can sink inside a hillside.
   setHorizon(view: AxisView, reach: number): void {
-    this.set(view.perspective ? { ...view, perspective: { ...view.perspective, far: reach } } : view, reach);
+    this.set(view.perspective ? { ...view, perspective: { ...view.perspective, far: reach, skyline: undefined } } : view, reach);
   }
 
   // The canvas pixel a world point lands on.

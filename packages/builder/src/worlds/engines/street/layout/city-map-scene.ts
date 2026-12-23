@@ -116,7 +116,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
         culledSpans.push({
           box: [minX - pad, maxX + pad, minZ - pad, maxZ + pad],
           floor: minY - pad, ceiling: maxY + pad, first, end: building.shell.end,
-          ...(place.district && { district: place.district }),
+          ...(place.district && { district: place.district }), ...(site.building && mapLandmark(map, site.building)?.seenFar && { skyline: true }),
         });
       }
     }

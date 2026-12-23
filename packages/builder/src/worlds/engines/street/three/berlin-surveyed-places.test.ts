@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { berlinSociety } from "../../../../simulation/cities/index.ts";
 import { finishSteps, pinLook } from "../../../core/index.ts";
+import { eyeCamera } from "../../../shared/layout/index.ts";
+import { AxisCamera } from "../../../shared/three/axis-camera.ts";
+import { cullBaseSpans, skylineReach } from "../../../shared/view/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { drawnStreetModel, type DrawnStreetScene } from "./street-drawing.ts";
 import { realRoofs, type RealRoofs } from "./street-real-roofs.ts";
@@ -47,5 +50,22 @@ describe("the places of Berlin that have a surveyed roof", () => {
 
   it("leaves the homes to the scene", () => {
     for (const place of scene.mapMonuments!.keys()) expect(scene.buildings.get(place)!.kind).not.toBe("house");
+  });
+
+  it("shows the television tower over the roofs from Oranienburger Strasse, 900 m away", () => {
+    // Where the street photo was taken: the tower stands in its middle, over the round house at the end of the street.
+    const view = eyeCamera([-34.1, 0.97, -244.4], -1.9724, 0.048, 50.2, 1440, 1080), eye = view.perspective!;
+    const tower = scene.mesh.culledSpans!.filter(({ skyline }) => skyline), count = scene.mesh.vertices.length / 6;
+    expect(tower).toHaveLength(1);
+    const { box: [l, r, n, f], ceiling, first, end } = tower[0]!;
+    const seen = () => cullBaseSpans(scene.mesh, view, count).visible.some(([from, to]) => from <= first && to >= end);
+    expect(seen()).toBe(false);
+    eye.skyline = skylineReach(scene.mesh, eye);
+    expect(seen()).toBe(true);
+    const lens = new AxisCamera(), at = [(l + r) / 2, ceiling * 0.55, (n + f) / 2] as const;
+    lens.set(view, 1000);
+    expect(Math.abs(lens.depth(...at))).toBeLessThan(1);
+    expect(lens.toScreen(...at).x).toBeCloseTo(700, -1.5);
+    expect(lens.toScreen(...at).y).toBeGreaterThan(0);
   });
 });
