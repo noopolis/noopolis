@@ -9,7 +9,7 @@ import {
   type BufferGeometry, type ShaderMaterialParameters, type Texture, type WebGLRenderer,
 } from "three";
 import { ancientTexture } from "./ancient-texture.ts";
-import { facadeDetailedFragmentShader, facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
+import { facadeDetailedFragmentShader, facadeDetailedVertexShader, facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
 import {
   groundDetailedFragmentShader, groundFragmentShader, groundTerrainDetailedFragmentShader,
   groundTerrainFragmentShader, groundTerrainVertexShader, groundVertexShader,
@@ -313,7 +313,7 @@ export class SceneMaterials {
   facade(ghost = false, detailed = false, block = false): RawShaderMaterial {
     return this.cached((detailed ? "facade/detailed/" : "facade/") + ghost + (block ? "/block" : ""), () => new RawShaderMaterial({
       defines: { ...(this.cityDefine ? { [this.cityDefine]: 1 } : {}), ...(block ? { BLOCK_ROOFS: 1 } : {}) },
-      vertexShader: facadeVertexShader, fragmentShader: detailed ? facadeDetailedFragmentShader : facadeFragmentShader, glslVersion: GLSL3,
+      vertexShader: detailed ? facadeDetailedVertexShader : facadeVertexShader, fragmentShader: detailed ? facadeDetailedFragmentShader : facadeFragmentShader, glslVersion: GLSL3,
       uniforms: {
         daylightGain: this.gain, nightGlow: this.glow, opacity: { value: ghost ? GHOST_FILL : 1 }, lodFade: { value: 1 }, cutHeight: { value: 1e9 },
         facadeMode: this.facadeModeUniform, ...this.open.uniforms, ...this.sky, materialPass: this.buildings, ...(detailed ? this.detail : {}),
