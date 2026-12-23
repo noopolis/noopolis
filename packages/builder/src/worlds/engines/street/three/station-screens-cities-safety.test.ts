@@ -36,7 +36,13 @@ describe("City station screen safety, anchoring, track truth and sign fit", () =
       const svc = mount.spec.services?.[0] ?? "";
       const circuit = parisCircuits?.[svc];
       assert.ok(circuit, `Paris mount ${mount.id} missing circuit ${svc}`);
-      const stopId = mount.spec.stopIds[0]!;
+      const stopId = mount.spec.stopIds[0];
+      if (!stopId) { // The side of a terminus that no train calls at: the other side keeps the stop.
+        const station = mount.spec.stationId.replace("paris-", ""), sameStation = parisMounts.filter((m) => m.spec.stationId === mount.spec.stationId);
+        assert.ok(!circuit.stops.some((s) => s.id === `${station}-r`), `Paris mount ${mount.id} lost its trains`);
+        assert.ok(sameStation.some((m) => m.spec.stopIds[0] === station), `Paris ${station} needs a side with trains`);
+        continue;
+      }
       assert.ok(
         circuit.stops.some((s) => s.id === stopId),
         `Paris mount ${mount.id} stopId ${stopId} must exist in ${svc} circuit (no phantom -r at terminus)`,

@@ -96,7 +96,10 @@ test("a browser model in the offline file with no network reads unavailable, and
   await page.getByRole("button", { name: "Settings" }).first().click();
   await page.getByRole("tab", { name: "Providers" }).click();
   const row = page.locator(`[data-installed-model="${model}"]`);
-  await page.locator(`[data-installed-model="${model}"][data-cached="unavailable"]`).waitFor({ timeout: 60_000 });
+  await page.locator(`[data-installed-model="${model}"][data-cached="unavailable"]`).waitFor({ timeout: 60_000 }).catch(async (error: unknown) => {
+    const rows = await row.evaluateAll((found) => found.map((el) => el.outerHTML));
+    throw Error(String(error) + " " + JSON.stringify({ rows, workers: page.workers().map((worker) => worker.url().slice(0, 80)), errors, requests }));
+  });
   assert.equal(await row.getByRole("alert").innerText(), MODELS_UNAVAILABLE);
   assert.deepEqual(errors, [], "no page or worker errors");
   assert.deepEqual(requests, [], "the offline file asks the network for nothing");

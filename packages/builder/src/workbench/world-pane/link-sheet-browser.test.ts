@@ -124,12 +124,12 @@ describe.skipIf(!driver)("Linked simulations: shared weather between two saved w
       await leaveBuild(page);
 
       // The sender: past its 03:00 update its own session holds no receipt.
-      await playToTick(page, 130, 50);
+      await playToTick(page, 130, 50, { passing: "undrawn" });
       assert.deepEqual(await receipts(page, 122), []);
 
       // The receiver, not asked yet: nothing crosses, and its sheet asks instead of saying it receives.
       await openWorld(page, site.origin, berlin, [amsterdam, berlin], false);
-      await playToTick(page, 130, 50);
+      await playToTick(page, 130, 50, { passing: "undrawn" });
       assert.deepEqual(await receipts(page, 122), []);
       await openLinks(page);
       assert.equal(await sheet.getAttribute("data-link-sheet"), "request");
@@ -144,7 +144,7 @@ describe.skipIf(!driver)("Linked simulations: shared weather between two saved w
       await sheet.getByRole("button", { name: "Close Linked simulations" }).click();
       await leaveBuild(page);
       await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 120_000 });
-      await playToTick(page, 380, 50);
+      await playToTick(page, 380, 50, { passing: "undrawn" });
       assert.deepEqual(await receipts(page, 362), [`link_${link.id}_t361@361`]);
       assert.equal(must((await stored()).received[link.id]).rule, `link_${link.id}_t361`, "the receipt the sender's sheet shows");
       // Berlin's sheet tells its own clock's time it applied the update apart from the minute of Amsterdam's computed
@@ -167,14 +167,14 @@ describe.skipIf(!driver)("Linked simulations: shared weather between two saved w
       await leaveBuild(page);
       assert.deepEqual([(await stored()).links, (await stored()).allows, (await stored()).received], [[], {}, {}]);
       await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 120_000 });
-      await playToTick(page, 625, 50);
+      await playToTick(page, 625, 50, { passing: "undrawn" });
       const history = [`link_${link.id}_t361@361`, `link_${link.id}_local_stopped_r380@381`];
       assert.deepEqual(await receipts(page, 605), history);
       // Berlin keeps the span it played, accepted at tick 130 and stopped at 380, so its run replays the same.
       assert.deepEqual((await stored()).runs, { [berlin.id]: [{ link: link.id, source: amsterdam.id, every: 60, from: 32.5, until: 95, cause: "stopped" }] });
       await page.reload();
       await openWorld(page, site.origin, berlin, [amsterdam, berlin], false);
-      await playToTick(page, 865, 50);
+      await playToTick(page, 865, 50, { passing: "undrawn" });
       // After a reload the run resumes by a jump over both: its record holds each once, on its own tick, and nothing new.
       assert.deepEqual(await receipts(page, 845), history);
       assert.deepEqual(errors, []);

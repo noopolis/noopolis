@@ -12,6 +12,7 @@ import type { SceneFrame } from "./scene-frame.ts";
 import { streetTexture } from "./street-texture.ts";
 import { qualityProfile } from "./quality.ts";
 import { HouseColorSurface } from "./house-colors.ts";
+import type { TileProps } from "./tile-props.ts";
 import { TreeDraws, type InstanceFrame } from "./tree-draws.ts";
 import { TREE_CARD, type TreeFrame } from "./tree-field.ts";
 import { waterNormalMap } from "./water-normal-map.ts";
@@ -153,6 +154,11 @@ export class CanalSurface {
     if (!positions || Math.abs(positions.getY(0) - this.level) >= .001) return false;
     if (!this.uniforms.planarWater.value) return true;
     return this.distance({ x: positions.getX(0), z: positions.getZ(0), dx: 0, dz: 0 }) <= REFLECT_RANGE;
+  }
+
+  /** The moored boats and houseboats around the eye, for the mirror. */
+  moored(props: TileProps): readonly InstancedBufferGeometry[] {
+    return this.reflectsBanks ? props.floating(this.focusX, this.focusZ, REFLECT_RANGE) : [];
   }
 
   // The reflected camera can see walls hidden from the eye. Request their

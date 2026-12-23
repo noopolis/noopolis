@@ -1,18 +1,18 @@
 // A house with a photo front draws once in every frame: as built until its picture is there, as photographed from then on.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { afterEach, beforeEach, it } from "vitest";
 import { pinLook } from "../../../core/index.ts";
 import type { BackdropDraw, PhotoFacadesManifest, TileDraw } from "../../../shared/three/index.ts";
 import { backdropPainter } from "../../../shared/view/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { mapBuildingId } from "../layout/city-map-visit.ts";
+import { resetStreetTiles } from "../layout/city-street-tiles.ts";
 import { cityBackdrop } from "./city-backdrop.ts";
+import { amsterdamFile, drawUntil, streetThingsFirst } from "./city-photo-test-support.ts";
 import { setPhotoFacadesManifest } from "./city-photo-state.ts";
 
 beforeEach(() => pinLook("detailed"));
-afterEach(() => { pinLook(null); setPhotoFacadesManifest("amsterdam", null); });
+afterEach(() => { pinLook(null); setPhotoFacadesManifest("amsterdam", null); resetStreetTiles(); });
 
 // The trees wait for their models, which a test has none of: what stays pending once every tile stands.
 const HOUSE_LEVEL = 2, TREES_WAIT = 2;
@@ -25,9 +25,10 @@ function draws({ tile, flats, facades }: TileDraw, building: number): boolean {
   return whole(span[0], span[1], flats) || whole(span[2], span[3], facades);
 }
 
-it("never leaves a house open or draws it twice while its picture is late, fails or arrives", () => {
+it("never leaves a house open or draws it twice while its picture is late, fails or arrives", async () => {
+  await streetThingsFirst();
   const map = cityMap("amsterdam");
-  const manifest = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../../../../../../registry/cities/amsterdam/facades/manifest.json"), "utf8")) as PhotoFacadesManifest;
+  const manifest = JSON.parse(amsterdamFile("facades/manifest.json")) as PhotoFacadesManifest;
   setPhotoFacadesManifest("amsterdam", manifest);
   const zoneOf = new Map(manifest.edges.map((e) => [e.b, e.z])), backdrop = cityBackdrop(map, new Set()), painter = backdropPainter();
   const row = [...zoneOf].filter(([, zone]) => zone.startsWith("batch50_cam4")).map(([b]) => map.buildings[b]!);
@@ -52,8 +53,10 @@ it("never leaves a house open or draws it twice while its picture is late, fails
     return count;
   };
 
-  let drawn = frame();
-  while (painter.stats()!.pending > TREES_WAIT || !drawn.tiles.some(({ tile }) => tile.photoFacades.length)) check(drawn = frame());
+  let drawn = drawUntil(frame, (now) => {
+    check(now);
+    return painter.stats()!.pending <= TREES_WAIT && now.tiles.some(({ tile }) => tile.photoFacades.length);
+  });
   const before = check(drawn), zones = new Set(row.map((b) => zoneOf.get(b.index)!));
   assert.ok(before.built >= 10 && before.photographed === 0, `all built first: ${JSON.stringify(before)}`);
   let shown = 0;

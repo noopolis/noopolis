@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { expect, test } from "vitest";
 import { cityMapFiles } from "#city-maps";
-import { decodeCityMap } from "../layout/city-map-data.ts";
+import { decodeCityMap, type CityMap } from "../layout/city-map-data.ts";
 import { treeCodes } from "../layout/city-map-format.ts";
 import { plantTrees } from "../layout/city-tree-plan.ts";
 import { TREE_KINDS } from "../layout/city-tree-species.ts";
 import { TREE_FAR, TREE_NEAR, loadTreeAsset, treeAsset } from "../../../shared/three/index.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import { joinedTrees } from "./city-paged-trees.ts";
 import { cityTreeField } from "./city-tree-field.ts";
 
@@ -100,4 +101,18 @@ test("Almagro keeps the street census and a surveyed pair of jacarandas on Guard
     const index = map.trees.findIndex(([tx, tz]) => tx === x && tz === z);
     assert.equal(map.treeKinds?.[index], "jacaranda");
   }
+});
+
+test("trees given another place stand there once it is known, and one left out is out of sight", () => {
+  const map = { city: "berlin", bounds: [0, 100, 0, 100], trees: [[10, 10], [20, 20], [30, 30]], hasTerrain: false } as unknown as CityMap;
+  const places = new Map<number, Point2 | null>([[0, [12, 9]], [2, null]]);
+  let known = false;
+  const field = cityTreeField(map, undefined, () => known ? places : undefined)!, at = (tree: number) => [...field.instances(180).slice(tree * field.stride, tree * field.stride + 3)];
+  const before = field.instances(180), ground = at(0)[1]!;
+  expect([at(0), field.instances(180)]).toEqual([[10, ground, 10], before]);
+  known = true;
+  expect(field.places?.()).toBe(places);
+  expect([at(0), at(1)]).toEqual([[12, ground, 9], [20, ground, 20]]);
+  expect(at(2)[1]).toBeLessThan(-100);
+  expect(field.instances(180)).not.toBe(before);
 });

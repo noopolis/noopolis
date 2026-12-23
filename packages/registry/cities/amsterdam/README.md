@@ -11,6 +11,7 @@ fetch and bake it, are in [docs/cities.md](../../../../docs/cities.md). Never ed
 | `settled.json` | What settling the overlapping buildings changes | `city-map-settle.ts` |
 | `roofs.json` | Each building's real roof | `city-map-bake-roofs.ts` |
 | `facades/` | Restored real-photo canal house facade atlases and manifest (Detailed look) | `city-facades-pilot.ts` |
+| `street.json` | Houseboats, moored canal boats, parked cars, parked bicycles and street furniture | `city-map-bake-street.ts` |
 | `transit.json` | The real public transport lines and stops | `city-transit-bake.ts` |
 | `traffic.json` | The road traffic plan | The traffic bake |
 
@@ -31,6 +32,8 @@ fetch and bake it, are in [docs/cities.md](../../../../docs/cities.md). Never ed
   [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). See the
   [3DBAG copyright page](https://docs.3dbag.nl/en/copyright/).
 - Facades: Panorama, Gemeente Amsterdam (open data, `https://api.data.amsterdam.nl/panorama/panoramas/`).
+- Houseboats, parked cars and street furniture: Gemeente Amsterdam BAG `ligplaatsen` (`api.data.amsterdam.nl`),
+  and PDOK BGT `wegdeel` (`parkeervlak`), `paal` and `straatmeubilair`.
 
 ## Changes made to the 3DBAG data
 

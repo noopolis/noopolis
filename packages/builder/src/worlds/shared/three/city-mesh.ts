@@ -98,6 +98,8 @@ export interface Backdrop {
   readonly amsterdamSurface?: boolean;
   // Optional real-photo house facades atlas spec (Detailed look only, loaded lazily by distance).
   photoFacades?(): PhotoFacadeAtlasSpec | undefined;
+  /** What the detailed ground shader gains for this city, once its code is in. */
+  readonly groundPatch?: () => ((source: string) => string) | undefined;
   readonly houseColors?: HouseColorSpec;
 }
 // The open floor of a building in the cutaway: its footprint (x, z), the floor's height, optional sub-regions for
@@ -181,6 +183,20 @@ export function asMesh<T extends CitySolids>(solids: T): T & CityMesh {
 }
 
 export const cityMesh = (): CityMesh => asMesh(citySolids());
+
+/** Lets a draw leave out what these owners' faces show, as it leaves out figures: their spans join the mesh's figures. */
+export function hideableOwners(mesh: CityMesh, owners: ReadonlySet<string>): void {
+  const { figures } = mesh;
+  let at = 0;
+  for (const id of owners) figures.set(id, []);
+  for (const { points, owner } of mesh.faces) {
+    const start = at;
+    at += faceCorners(points);
+    const spans = owner && at > start && owners.has(owner) ? figures.get(owner) : undefined, last = spans?.at(-1);
+    if (last?.[1] === start) last[1] = at;
+    else spans?.push([start, at]);
+  }
+}
 
 // Vertex ranges of a mesh section that remain after the hidden figures are removed.
 export function visibleSpans(figures: ReadonlyMap<string, readonly (readonly [number, number])[]> | null | undefined,
