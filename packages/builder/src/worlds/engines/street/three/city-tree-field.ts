@@ -6,6 +6,7 @@ import type { CityMap } from "../layout/city-map-data.ts";
 import { leafState, plantTrees, treeColor, TREE_VARIANTS, type LeafStage, type PlantedTree } from "../layout/city-tree-plan.ts";
 import { TREE_FORMS, TREE_KINDS } from "../layout/city-tree-species.ts";
 import { TREE_FAR, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import { treeModel } from "./city-tree-models.ts";
 import { birHakeimCrownWidth, insideParisBirHakeimCanopy } from "./station-place-paris.ts";
 
@@ -35,8 +36,11 @@ export function treeInstance(tree: PlantedTree, day: number, out: Float32Array, 
   return state.stage;
 }
 
-/** The map's trees as a field, or null for an empty page. */
-export function cityTreeField(map: CityMap, skip?: ReadonlySet<number>): TreeSource | null {
+// Far under the ground, where a tree left out is never seen.
+const GONE = -1000;
+
+/** The map's trees as a field, or null for an empty page. `replanted` gives other places for some, from when it knows them. */
+export function cityTreeField(map: CityMap, skip?: ReadonlySet<number>, replanted?: () => ReadonlyMap<number, Point2 | null> | undefined): TreeSource | null {
   if (!map.trees.length) return null;
   const planted = plantTrees(map).map(tree => {
     const width = birHakeimCrownWidth(map, tree);
@@ -58,13 +62,15 @@ export function cityTreeField(map: CityMap, skip?: ReadonlySet<number>): TreeSou
     }
     cells.push({ box: [x0, x1, z0, z1], floor, ceiling, trees });
   }
-  let day = NaN, stages: Uint8Array, instances: Float32Array;
+  let day = NaN, places: ReturnType<NonNullable<typeof replanted>>, stages: Uint8Array, instances: Float32Array;
   const settle = (on: number): void => {
-    if (on === day) return;
-    day = on;
+    const moved = replanted?.();
+    if (on === day && moved === places) return;
+    [day, places] = [on, moved];
     stages = new Uint8Array(count);
     instances = new Float32Array(count * trafficInstanceFloats);
     planted.forEach((tree, i) => { stages[i] = STAGES.indexOf(treeInstance(tree, on, instances, i * trafficInstanceFloats)); });
+    for (const [i, at] of moved ?? []) instances.set(at ? [at[0], planted[i]!.y, at[1]] : [planted[i]!.x, GONE, planted[i]!.z], i * trafficInstanceFloats);
   };
   return {
     cells, count, stride: trafficInstanceFloats,
@@ -73,6 +79,7 @@ export function cityTreeField(map: CityMap, skip?: ReadonlySet<number>): TreeSou
       const t = planted[tree]!;
       return treeModel(t.kind, STAGES[stages[tree]!]!, lod === TREE_FAR ? "far" : "near", t.variant);
     },
+    ...(replanted && { places: replanted }),
     instances(on) {
       settle(on);
       return instances;

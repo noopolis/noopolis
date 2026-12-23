@@ -1,12 +1,10 @@
-// View-only walker LOD and on-demand crowd assembly for the street engine:
-// combines outdoor named walkers, recorded cohort walkers and unrecorded/park crowd into a
-// single zero-allocation instanced DotDraw when far and culled 3D robot poses when close.
+// View-only walker LOD and on-demand crowd assembly: outdoor named walkers, recorded cohort walkers and unrecorded or park
+// crowd join one zero-allocation instanced DotDraw when far and culled 3D robot poses when close.
 import { amsterdamRoad, cycleAppearance } from "./amsterdam-fleet.ts";
 import { agentBody, cycleVehicleIds, personalVehicleLooks, readPersonalTransport, type PersonalTransport, type Society } from "@noopolis/model";
-import type { SceneCamera } from "../../../shared/layout/index.ts";
 import {
   DOT_INSTANCE_FLOATS, projectEye, projectWalkerGroups, visibleGroundBounds, visibleGroundEdges, walkerGroupColor, walkerLod,
-  writeDotInstance, writeFigureInstance, type GroupColorKey,
+  writeDotInstance, writeFigureInstance, type GroupColorKey, type SceneCamera,
 } from "../../../shared/layout/index.ts";
 import type { DotDraw, TrafficInstance, TrafficItem, TrafficPose } from "../../../shared/three/index.ts";
 import {
@@ -20,6 +18,7 @@ import { crowdWalkIndexSteps } from "../layout/street-crowd-index.ts";
 import { applyGroupFormations } from "../layout/street-group-formation.ts";
 import { carriagewayBlock, squareOccupants, type SquareMemory } from "../layout/street-square-life.ts";
 import { drawScale, type StreetScene } from "../layout/street-scene.ts";
+import { surveyStep } from "../three/city-survey.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import { placeRiders } from "../layout/street-cycle-riders.ts";
 import { ROAD_Y } from "../layout/city-map-levels.ts";
@@ -358,8 +357,8 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           const { id, x, y, z, heading, moving, activity } = person;
           if (platformRiders.has(id)) return;
           const group = groupCycle[hashId(id) % groupCycle.length] ?? "blue";
-          const stride = person.stride ?? 0;
-          pushWalker(spot(x, y, z, heading, stride), group, id, false, moving, undefined, 1, false, false, activity);
+          const [dx, dz] = person.stride === undefined ? [0, 0] : surveyStep(city.mapCity ?? "", "walkShift", x, z);
+          pushWalker(spot(x + dx, y, z + dz, heading, person.stride ?? 0), group, id, false, moving, undefined, 1, false, false, activity);
         }, offCarriageway, tickSeconds, reserved, crowd.at, room ??= pavementRoom(city.streetPaths?.walkways ?? []), wallBlocked);
       } else if (walkCrowd && (needStreets || (openArea && !outdoorIds.has(openArea.id) && (walkCrowd.at[openArea.id] ?? 0) > 0))) {
         const idx = getCrowdIndex(needStreets);
@@ -380,7 +379,8 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           openCutaway: openArea,
           maxTotal: Math.max(0, MAX_CROWD_DRAW - drawnWalkers),
           emit: (at, group, id, moving, groupSize, guide, child) => {
-            pushWalker(at, group, id, false, moving, undefined, groupSize ?? 1, Boolean(guide), Boolean(child),
+            const [dx, dz] = id.startsWith("crowd-at.") ? [0, 0] : surveyStep(city.mapCity ?? "", "walkShift", at[0]!, at[2]!);
+            pushWalker(spot(at[0]! + dx, at[1]!, at[2]! + dz, at[3]!, at[4]!), group, id, false, moving, undefined, groupSize ?? 1, Boolean(guide), Boolean(child),
               moving ? undefined : (groupSize ?? 1) > 1 ? "talking" : "browsing");
           },
         });

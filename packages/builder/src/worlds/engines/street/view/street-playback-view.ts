@@ -15,6 +15,7 @@ import { streetActorAt, streetVehicleAt } from "../three/street-vehicle-picking.
 import { activeLandmarkNightEffects } from "../three/city-landmark-effects.ts";
 import { berlinHbfGlbDraws } from "../three/berlin-hbf-glb.ts";
 import { hbfReplacedKeys } from "../three/berlin-hbf-platforms.ts";
+import { withoutSurveyedStops } from "../three/city-survey.ts";
 import { hallOpen, stationPlaceGlbDraws } from "../three/station-place-glb.ts";
 import { hallFarBody } from "../three/station-hall-far.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
@@ -270,7 +271,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       ...(activeFocus !== undefined && { focus: activeFocus }), ...(activeGhostSpans?.length ? { ghostSpans: activeGhostSpans } : {}),
       sections, traffic: extras, ...(drawn.dots && { dots: drawn.dots }), lighting: live.lighting,
       atmosphere: live.atmosphere(camera, !!ui.cityTourPlaying), districts: names, selected: ui.selected, motion: live.motion,
-      openWindows: live.applause?.open, shut: live.shut,
+      openWindows: live.applause?.open, shut: withoutSurveyedStops(city.mapCity, city.mesh, live.shut),
       ...(landmarkModels.length ? { landmarkModels } : {}),
       ...(hbfSpan ? { replacedSpans: [hbfSpan] } : {}),
       ...(hbfGlbReady && cityMap ? { replacedKeys: hbfReplacedKeys(cityMap) } : {}) });
