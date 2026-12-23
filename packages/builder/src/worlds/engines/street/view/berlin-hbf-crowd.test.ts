@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { robotHardware } from "../../../shared/layout/index.ts";
 import { personOf } from "../../../shared/three/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { hauptbahnhofCrowdPoses } from "./berlin-hbf-crowd.ts";
@@ -13,6 +14,7 @@ describe("hauptbahnhofCrowdPoses", () => {
     const tief = hauptbahnhofCrowdPoses("berlin", berlin, "hauptbahnhof", 0, 120, 5, 1, "detailed");
     expect(hall.length).toBeGreaterThanOrEqual(40);
     expect(tief.length).toBeGreaterThanOrEqual(15);
+    expect([...hall, ...tief].every((pose) => pose["unfading"] === true), "one opacity for all, so that they share their draws").toBe(true);
     expect(hauptbahnhofCrowdPoses("berlin", berlin, null, null, 120, 5, 1, "detailed")).toEqual(hall);
     expect(hauptbahnhofCrowdPoses("berlin", berlin, null, null, 120, 5, 1, "detailed", false), "nobody hangs in the air before the model is in").toEqual([]);
     expect(hauptbahnhofCrowdPoses("amsterdam", berlin, null, null, 120, 5, 1, "detailed")).toEqual([]);
@@ -38,6 +40,9 @@ describe("hauptbahnhofCrowdPoses", () => {
             .filter((part) => !/(none|false)$/.test(part))];
       }));
       expect(parts.size, [...parts].join(", ")).toBeLessThanOrEqual(20);
+      const robots = ids.map((id) => robotHardware(id)), shapes = new Set(robots.flatMap((r) =>
+        [`body ${r.chassis}`, `head ${r.head}`, `ears ${r.head} ${r.ears}`, `face ${r.head} ${r.display} ${r.eye}`, `aerial ${r.aerial}`]));
+      expect(shapes.size, [...shapes].join(", ")).toBeLessThanOrEqual(12);
       expect(new Set(people.map((p) => p.palette.join() + p.shirt)).size).toBeGreaterThan(people.length * 0.9);
     }
   });

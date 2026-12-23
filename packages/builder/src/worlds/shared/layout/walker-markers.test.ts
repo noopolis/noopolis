@@ -35,6 +35,7 @@ describe("walker far markers", () => {
   it("keeps a wider pedestrian marker until the crowd body has enough screen height", () => {
     assert.deepEqual(walkerLod(7, true), { dotAlpha: 1, robotAlpha: 0 });
     assert.deepEqual(walkerLod(14, true), { dotAlpha: 0, robotAlpha: 1 });
+    for (let pixels = 7; pixels < 14; pixels += 0.25) assert.ok([0, 1].includes(walkerLod(pixels, true, undefined, true).robotAlpha), "an unfading body is there or not");
     const pixels = new Float32Array(DOT_INSTANCE_FLOATS);
     writeDotInstance(pixels, 0, 0, 1, 0, "blue", 1, false, false, 1, false, true);
     assert.ok(pixels[3]! >= 5);

@@ -198,7 +198,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         if (screenY < -pad || screenY > h + pad) return;
         if (venueCulled(existing, tall, eye?.eye, x, y, z)) return;
         drawnWalkers++;
-        const { dotAlpha, robotAlpha } = perspective ? walkerLod(tall, !named, lod) : named ? namedLod : crowdLod;
+        const { dotAlpha, robotAlpha } = perspective ? walkerLod(tall, !named, lod, existing?.unfading === true) : named ? namedLod : crowdLod;
         if (dotAlpha > 0) {
           ensureDotCapacity(dotCount + 1);
           const at = dotCount * DOT_INSTANCE_FLOATS, marked = named || guide || id === selectedId;
