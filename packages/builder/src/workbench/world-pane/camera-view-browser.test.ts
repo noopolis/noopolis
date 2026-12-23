@@ -179,7 +179,11 @@ describe.skipIf(!driver)("V33 rendered camera view", () => {
     addCamera(society, "gvb-dispatch", "Lobby");
     const { page, errors } = await openScene(browser, site.origin, validateSociety(society), 390, 844);
     const tappable = async (where: string): Promise<void> => {
-      await page.locator(".live-dock .live-timeline-toggle").click({ trial: true, timeout: 5_000 }).catch(() => assert.fail(`the timeline is covered on ${where}`));
+      // What a finger on its middle would reach. A trial click also waits for two drawn frames, up to a minute on software.
+      await page.waitForFunction(() => {
+        const box = document.querySelector(".live-dock .live-timeline-toggle")?.getBoundingClientRect();
+        return !!box?.width && !!document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)?.closest(".live-timeline-toggle");
+      }, undefined, { timeout: 5_000, polling: 100 }).catch(() => assert.fail(`the timeline is covered on ${where}`));
     };
     await page.locator('[data-v33-tool="measure"]').click();
     await page.locator('[data-measure="systems"]').click();
