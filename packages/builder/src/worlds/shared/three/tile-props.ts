@@ -50,7 +50,8 @@ function tileTransforms(tile: TileDraw["tile"]): Float32Array {
     }
     if (prop.rigid) {
       // Rigid street prop/vehicle: itemRoom 24 scales cleanly without tree wind sway; itemGait.x carries lean roll.
-      instances![offset + 10] = 24;
+      // The quarter marks plants, which take the night light of the trees.
+      instances![offset + 10] = prop.plant ? 24.25 : 24;
       instances![offset + 11] = prop.widthScale ?? 1;
       instances![offset + 12] = 1;
       instances![offset + 13] = 1;

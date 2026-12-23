@@ -20,6 +20,8 @@ export interface TileProp {
   roll?: number;
   /** Optional rigid or floating non-uniform [lengthScale, widthScale] without tree wind sway. */
   rigid?: boolean;
+  /** Potted plants: by night they take as little light as the crowns of the trees. */
+  plant?: boolean;
   bob?: boolean;
   /** Optional owning map building index; hidden when that building opens in a cutaway or ghosts. */
   building?: number;

@@ -37,7 +37,7 @@ void main(){
   bool smoothed=trafficPass && mod(floor(itemRoom*.5),2.)>.5;
   indoorLit=trafficPass ? mod(floor(itemRoom*.25),2.) : indoorPass;
   // Rigid street stone uses the same mineral texture as the city. Spare vehicles, boats (2), water and bronze.
-  isTraffic=trafficPass && (itemRoom<15.5 || itemRoom>23.5 || color.b>color.r) ? (itemRoom>31.5 ? 2. : 1.) : 0.;
+  isTraffic=trafficPass && (itemRoom<15.5 || itemRoom>23.5 || color.b>color.r) ? (itemRoom>31.5 ? 2. : itemRoom>24.1 && itemRoom<24.9 ? 1.25 : 1.) : 0.;
   smoothLit=smoothed?(itemGait.x>7.5?2.:1.):0.;
   smoothNormal=smoothed?mat3(modelMatrix)*(worldPoint(position+normal*.02)-local):vec3(0.);
   coverage=particleAlpha;

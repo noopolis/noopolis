@@ -19,7 +19,7 @@ import { carHitsBridge, carHitsBuilding, carHitsWater, carOverlapsCar, postBlock
 import type { Point2 } from "../../../shared/layout/index.ts";
 import type { BackdropSink } from "./city-backdrop-sink.ts";
 
-const UNIT_SCALE = 1 / CITY_UNIT;
+const UNIT_SCALE = 1 / CITY_UNIT, PLANTS = new Set<StreetAssetKind>(["quay-pots", "quay-tubs", "quay-shrub"]);
 const TREE_TRUNK_CLEAR_M = 0.78; // 0.34 m trunk radius + >= 0.44 m air gap to car body
 const POST_CLEAR_M = 0.48; // >= 0.40 m required clearance from any bollard, lamp, or post
 const DRIVABLE_KINDS = new Set(["main", "busway", "street", "service"]);
@@ -143,6 +143,7 @@ export function emitAmsterdamStreetProp(
     ...(options?.widthScale !== undefined && { widthScale: options.widthScale }),
     ...(options?.roll !== undefined && { roll: options.roll }),
     rigid: !options?.bob,
+    ...(PLANTS.has(kind) && { plant: true }),
     bob: !!options?.bob,
   });
   return true;
@@ -194,7 +195,7 @@ export function drawAmsterdamStreetItems(
 
   for (const car of cars) {
     // The bake measured the ground and the bay for this very type.
-    const { id, paintHex } = resolveStreetCar(car.kind, car.at[0], car.at[1], sink.cars, CITY_UNIT, car.y !== undefined);
+    const { id, paintHex } = resolveStreetCar(car.kind, car.at[0], car.at[1], sink.cars, CITY_UNIT, car.y !== undefined, car.paint);
     const rotY = -car.yaw;
     const fx = Math.sin(rotY), fz = Math.cos(rotY);
     for (const shift of [0, 0.35, -0.35, 0.72, -0.72, 1.08, -1.08] as const) {

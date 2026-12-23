@@ -97,3 +97,14 @@ test("a slim rigid prop takes its wider shape in the distance, and one without s
     draws.dispose();
   }
 });
+
+test("a plant is marked for the night light of the trees and keeps the flags of a rigid prop", () => {
+  const prop: TileProp = { near: new Float32Array(54), far: new Float32Array(18), at: [1, 0, 3], scale: .5, yaw: 0, rigid: true };
+  const tiles = [{ tile: new MapTile(1, 0, 0, { flats: new Float32Array(), props: [prop, { ...prop, plant: true }] }), flats: [], facades: [] }];
+  const view: AxisView = { right: [1, 0, 0], down: [0, 0, 1], front: [0, -1, 0], scale: 50, ox: 100, oy: 100, w: 200, h: 200 };
+  const room = new TileProps().visible(tiles, view)[0]!.getAttribute("itemRoom"), [plain, plant] = [room.getX(0), room.getX(1)];
+  assert.equal(plain, 24);
+  assert.ok(plant! > 24.1 && plant! < 24.9);
+  // Halves and quarters of the number switch smooth normals, indoor light and window figures (scene-vertex.ts).
+  for (const step of [1, 2, 4]) assert.equal(Math.floor(plant! / step), Math.floor(plain! / step));
+});
