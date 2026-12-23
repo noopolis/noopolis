@@ -1,17 +1,21 @@
 // The height of the drawn ground anywhere on a map, read from the ground tiles themselves: the street bake stands
 // cars, bicycles and posts on it, and the full-area test measures the air under them with it.
-import type { TileSource } from "../../../shared/three/index.ts";
+import type { TileLevel, TileSource } from "../../../shared/three/index.ts";
+import { DETAIL_FROM } from "./city-detail.ts";
 import { Layer } from "./city-ground-layers.ts";
 
 const CELL = 4;
 type Triangle = readonly [layer: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number];
+
+/** The level that draws the streets close up. Other levels can come after it (a city's photo fronts). */
+export const nearLevel = (tiles: TileSource): TileLevel => tiles.levels.findLast((level) => level.from === DETAIL_FROM)!;
 
 /** Gives the height of the topmost ground layer at a point, or undefined over water and where none is drawn. */
 export function groundHeights(tiles: TileSource): (x: number, z: number) => number | undefined {
   while (tiles.prepare && !tiles.prepare());
   // The far ground and the near tiles each draw part of it; one tile can draw past its own edge (the land is one shape).
   const cells = new Map<string, Triangle[]>();
-  for (const level of [tiles.levels[0]!, tiles.levels.at(-1)!]) {
+  for (const level of [tiles.levels[0]!, nearLevel(tiles)]) {
     for (let row = 0; row < Math.ceil(tiles.depth / level.size); row++) for (let column = 0; column < Math.ceil(tiles.width / level.size); column++) {
       const { ground: v, layers } = level.box(column, row) ? level.build(column, row) : {};
       if (!v || !layers?.length) continue;

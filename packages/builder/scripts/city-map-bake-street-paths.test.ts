@@ -8,6 +8,7 @@ import { cityMap } from "../src/worlds/engines/street/layout/city-map-data.ts";
 import { STREET_ASSET_KINDS, type CityStreetIndexFile, type CityStreetTileFile } from "../src/worlds/engines/street/layout/city-map-street.ts";
 import { provideStreetIndex, provideStreetTile, resetStreetTiles } from "../src/worlds/engines/street/layout/city-street-tiles.ts";
 import { cityBackdrop } from "../src/worlds/engines/street/three/city-backdrop.ts";
+import { nearLevel } from "../src/worlds/engines/street/three/street-ground-heights.ts";
 import { boxBody, placedBody } from "../src/worlds/engines/street/three/street-prop-bodies.ts";
 import { amsterdamStreetMesh, STREET_CAR_SPECS } from "../src/worlds/shared/three/index.ts";
 import { loadStreetModels } from "./city-map-bake-street-fixed.ts";
@@ -28,7 +29,7 @@ beforeAll(async () => {
     provideStreetTile("amsterdam", column, row, read<CityStreetTileFile>(`street/${file}`));
   }
   const kinds = new Map(STREET_ASSET_KINDS.map((kind) => [amsterdamStreetMesh(kind, "near"), kind.startsWith("bike-") ? "bicycle" : kind]));
-  const { tiles } = cityBackdrop(cityMap("amsterdam"), new Set()), near = tiles.levels.at(-1)!;
+  const { tiles } = cityBackdrop(cityMap("amsterdam"), new Set()), near = nearLevel(tiles);
   while (tiles.prepare && !tiles.prepare());
   const hit = (what: string, x: number, z: number): void => { (inWay[what] ??= []).push(`${x.toFixed(1)},${z.toFixed(1)}`); };
   for (let column = 0; column * near.size < tiles.width; column++) for (let row = 0; row * near.size < tiles.depth; row++) {
