@@ -21,6 +21,7 @@ export interface GapWorld {
   raised: readonly Rings[];
   houses: readonly Rings[];
   water: readonly Rings[];
+  trees: readonly Point2[];
   /** The map's carriageways: their middle, half their width and how wide a pavement each side has. */
   lanes: readonly { line: readonly Point2[]; half: number; walk: number }[];
 }
@@ -170,10 +171,11 @@ export function fillGaps(world: GapWorld): Gaps {
     else if (cell & WALK) cells[i]! |= WALK_FILL;
   }
   const at = (c: number, r: number): number => c < 0 || r < 0 || c >= across || r >= down ? 0 : cells[r * across + c]!;
-  // The map's pavement in front of the surveyed one lies past the real kerb: that is road.
+  // The map's pavement in front of the surveyed one lies past the real kerb: that is road, but where a tree stands.
+  const planted = new Set(world.trees.map(([x, z]) => Math.floor(z / CELL) * across + Math.floor(x / CELL)));
   for (const { cells: piece, sides } of piecesOf((c, r) => !!(at(c, r) & WALK_FILL), across, down)) {
     const beside = (bit: number): number => sides.filter(([c, r, side]) => at(c + STEPS[side]![0], r + STEPS[side]![1]) & bit).length / sides.length;
-    if (beside(RAISED) > .3 && beside(DRIVEN | ROAD_FILL) > .25) for (const i of piece) cells[i]! ^= WALK_FILL | ROAD_FILL;
+    if (beside(RAISED) > .3 && beside(DRIVEN | ROAD_FILL) > .25 && !piece.some((i) => planted.has(i))) for (const i of piece) cells[i]! ^= WALK_FILL | ROAD_FILL;
   }
   // Each piece reaches a little under what lies over it, so no slit shows.
   const spread = (fill: number, over: number): Rings[] => {

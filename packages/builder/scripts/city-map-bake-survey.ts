@@ -122,7 +122,7 @@ for (const [rise, lines] of byRise) for (const line of joinLines(lines)) {
 
 const inMetres = (all: readonly Point2[][][]): Rings[] => all.map((rings) => rings.map((ring) => ring.map(metres)));
 const built = inMetres(map.buildings.filter(({ hidden, outline }) => !hidden && !outline).map(({ rings }) => rings));
-const gaps = fillGaps({ ...grid, houses: built, water: inMetres(map.water),
+const gaps = fillGaps({ ...grid, houses: built, water: inMetres(map.water), trees: map.trees.map(metres),
   driven: surveyed.filter(({ use }) => DRIVEN.has(use)).map(({ rings }) => rings), raised: surveyed.filter(({ use }) => !DRIVEN.has(use)).map(({ rings }) => rings),
   lanes: map.ways.filter((way) => DRIVABLE_WAYS.has(way.kind) && isCarriageway(way)).map((way) => ({
     line: drawnPoints(map.ways, way).map(metres), half: wayHalfWidth(way) * CITY_UNIT, walk: waySidewalkKerbs(way).some(Boolean) ? SIDEWALK_WIDTH * CITY_UNIT : 0 })) });
@@ -213,6 +213,11 @@ const offTrack = standing.filter((item) => !footprintSpots(item).some(({ at, roo
 const spots = [...offTrack.filter(({ kind }) => kind !== "manhole" && kind !== "gully" && kind !== "lamp-wall").flatMap(footprintSpots), ...trees.map((at) => ({ at, room: .22 }))];
 const shifted = shiftWalks(walks, { covered, houses, spots, roads: map.ways.filter(({ points }) => points.length > 1).map(({ points }) => points.map(metres)) });
 const walkers = lineIndex(moved(shifted), 12), placed = offTrack.filter((item) => item.detail >= 4096 || !footprintSpots(item).some(({ at, room }) => walkers.near(at, .26 + room)));
+trees.forEach((tree, i) => {
+  if (!walkers.near(tree, .46) && !trams.near(tree, 1.65)) return;
+  count("trees left out in a walker's or tram's way");
+  replanted.set(i, null);
+});
 count("objects left out in a tram's way", standing.length - offTrack.length);
 count("objects left out in a walker's way", offTrack.length - placed.length);
 const transit = resolveCityTransit(berlinSociety()), blocked = new Spots();

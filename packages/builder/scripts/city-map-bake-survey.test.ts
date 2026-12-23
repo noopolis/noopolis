@@ -125,7 +125,7 @@ test("a hole in the surveyed street is filled with road between the map's paveme
   // The survey stops at x 40 and goes on at x 60; the map's street runs through.
   const sides = (l: number, r: number) => ({ driven: [[box(l, r, 14, 24)]], raised: [[box(l, r, 10, 14)], [box(l, r, 24, 28)]] }), a = sides(0, 40), b = sides(60, 100);
   const { road, walk, kerbs, inRoad } = fillGaps({ width: 100, depth: 40, driven: [...a.driven, ...b.driven], raised: [...a.raised, ...b.raised],
-    houses: [[box(45, 50, 27, 40)]], water: [], lanes: [{ line: [[0, 19], [100, 19]], half: 5, walk: 1.7 }] });
+    houses: [[box(45, 50, 27, 40)]], water: [], trees: [], lanes: [{ line: [[0, 19], [100, 19]], half: 5, walk: 1.7 }] });
   expect([road.length, walk.length]).toEqual([1, 2]);
   const inside = (all: Point2[][][], p: Point2) => all.some(([outer, ...holes]) => pointInRing(p, outer!) && !holes.some((hole) => pointInRing(p, hole)));
   for (let x = 40.2; x < 60; x += .4) {
@@ -156,8 +156,11 @@ test("a tree in a lane moves to the pavement beside it, apart from the next, or 
 
 test("the map's pavement in front of a surveyed kerb is filled in as road", () => {
   // The real pavement ends at z 10, the map has 1.7 m more of it before its lane.
-  const { road, walk, kerbs } = fillGaps({ width: 60, depth: 30, driven: [], raised: [[box(0, 60, 5, 10)]], houses: [], water: [], lanes: [{ line: [[0, 16.7], [60, 16.7]], half: 5, walk: 1.7 }] });
+  const fill = (trees: Point2[]) => fillGaps({ width: 60, depth: 30, driven: [], raised: [[box(0, 60, 5, 10)]], houses: [], water: [], trees, lanes: [{ line: [[0, 16.7], [60, 16.7]], half: 5, walk: 1.7 }] });
+  const { road, walk, kerbs } = fill([]);
   expect(road.some(([outer]) => pointInRing([30, 10.8], outer!))).toBe(true);
   expect(walk.some(([outer]) => pointInRing([30, 10.8], outer!))).toBe(false);
   expect(kerbs.every((line) => line.every(([, z]) => z > 20))).toBe(true);
+  // A tree shows that the survey left a piece of pavement out.
+  expect(fill([[20, 10.9]]).walk.some(([outer]) => pointInRing([30, 10.8], outer!))).toBe(true);
 });
