@@ -15,5 +15,6 @@ export function isCityFile(name: string): boolean {
   const file = match[1]!;
   return cityFiles.some((item) => item === file)
     || /^pages\/[0-9]+-[0-9]+\.json$/.test(file)
+    || /^facades\/(manifest\.json|[a-z0-9_-]+\.webp)$/.test(file)
     || /^street\/[0-9]+_[0-9]+\.json$/.test(file);
 }

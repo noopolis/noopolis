@@ -180,7 +180,7 @@ describe("berlin true LoD2 heights and roofs", () => {
     const elev = cityRailElevation(map);
     const empty = new Set<number>();
     const drawn = map.buildings.filter((b) => !skippedBuilding(b, empty) && !landmarkOwner(map, b, outlineOf(b)));
-    const { drawn: shells } = dressedShells(drawn, drawn, outlineOf, map, true);
+    const { drawn: shells } = dressedShells(drawn, drawn, outlineOf, map, { keepPartyWalls: true });
 
     // 1. Railway viaduct clearance: every capped building stays flat at or below its viaduct cap.
     for (const s of shells) {

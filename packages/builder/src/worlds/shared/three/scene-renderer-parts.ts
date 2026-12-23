@@ -1,4 +1,4 @@
-import type { BackdropDraw, TileDraw, Span } from "./scene-frame.ts";
+import type { BackdropDraw, SceneFrame, Span, TileDraw } from "./scene-frame.ts";
 import type { ShadowCaster } from "./sun-shadow-pass.ts";
 import type { TileOrder } from "./tile-order.ts";
 import type { TileOcclusion } from "./tile-occlusion.ts";
@@ -6,6 +6,7 @@ import { around, type VertexRanges } from "./vertex-ranges.ts";
 import type { SceneMaterials } from "./scene-material.ts";
 import type { MapTile } from "./map-tile.ts";
 export { paintingLayout } from "./painting-shader.ts";
+export { photoFacadeLayout } from "./photo-facade-shader.ts";
 // Small pieces the scene renderer shares: the night light texture and objects drawn exactly as placed.
 import { ClampToEdgeWrapping, DataTexture, LinearFilter, RGBAFormat, UnsignedByteType, type BufferGeometry, type Camera, type Material, type Matrix4, type Object3D, Scene, type WebGLRenderer } from "three";
 import type { LightMap } from "./map-tiles.ts";
@@ -61,7 +62,96 @@ export class NightLight {
   }
 }
 
-export type TileRanges = [VertexRanges, VertexRanges | null, VertexRanges | null, VertexRanges | null, VertexRanges | null];
+export type TileRanges = [
+  VertexRanges, VertexRanges | null, VertexRanges | null, VertexRanges | null, VertexRanges | null,
+  // The photo walls, in the order of the tile's `photoFacades`.
+  readonly VertexRanges[] | null,
+];
+
+export function beginTileRanges(held: TileRanges): void {
+  for (let i = 0; i < 5; i++) (held[i] as VertexRanges | null)?.begin();
+  for (const ranges of held[5] ?? []) ranges.begin();
+}
+
+export function releaseTileRanges(held: TileRanges | null | undefined): void {
+  if (!held) return;
+  for (let i = 0; i < 5; i++) (held[i] as VertexRanges | null)?.release();
+  for (const ranges of held[5] ?? []) ranges.release();
+}
+
+/** Draws the photo walls whose picture is there, without those of hidden houses (opened, or before an open floor), and asks for pictures by camera distance (near: full WebP, mid/overview: phone _sm WebP,
+ *  far: none). The built houses stand until then (view/backdrop-painter.ts). */
+export function paintTilePhotoFacades(
+  renderer: WebGLRenderer,
+  view: SceneFrame["view"],
+  backdrop: BackdropDraw,
+  tiles: ReadonlyMap<MapTile, TileRanges | null>,
+  materials: SceneMaterials,
+  emit: (geometry: BufferGeometry, material: Material) => void,
+  reflect?: (geometry: BufferGeometry, material: Material) => void,
+  casters?: ShadowCaster[],
+): void {
+  if (!backdrop.photoFacades) {
+    materials.configurePhotoFacades(null);
+    return;
+  }
+  materials.configurePhotoFacades(backdrop.photoFacades, backdrop.photoReady);
+  const eye = view.perspective?.eye;
+  const nearDist = 20; // ~48 m: sharp full-res desktop WebP for nearest ~12 fronts around camera
+  const maxDist = 115; // ~276 m: mid distance uses 4.5x lighter _sm.webp; beyond skips until closer
+  let refX = eye?.[0] ?? 0, refZ = eye?.[2] ?? 0, hasRef = !!eye;
+  const eyeY = eye?.[1] ?? 0;
+  if (!eye) {
+    const { right: r, down: d, scale, ox, oy, w, h } = view;
+    const r0 = r[0] ?? 0, r2 = r[2] ?? 0, d0 = d[0] ?? 0, d2 = d[2] ?? 0;
+    const det = r0 * d2 - r2 * d0;
+    if (Math.abs(det) > 1e-5 && scale > 0) {
+      const rx = (w * 0.5 - ox) / scale, dy = (h * 0.5 - oy) / scale;
+      refX = (rx * d2 - dy * r2) / det;
+      refZ = (r0 * dy - d0 * rx) / det;
+      hasRef = true;
+    }
+  }
+  // Rank visible textured zones by camera distance and cap full-res desktop WebPs to the nearest 12 atlases (keeps first view <= 5 MB!)
+  const zoneDist = new Map<string, number>();
+  if (hasRef) {
+    for (const { tile, fade = 1 } of backdrop.tiles) {
+      if (!fade || !tile.photoFacades.length) continue;
+      for (const { zone } of tile.photoFacades) {
+        if (zoneDist.has(zone)) continue;
+        const atlas = backdrop.photoFacades.atlases.get(zone);
+        if (!atlas) continue;
+        const [l, r, n, f] = atlas.box;
+        const dx = refX < l ? l - refX : refX > r ? refX - r : 0;
+        const dz = refZ < n ? n - refZ : refZ > f ? refZ - f : 0;
+        zoneDist.set(zone, Math.hypot(dx, dz));
+      }
+    }
+  }
+  const allowFull = new Set(
+    [...zoneDist.entries()]
+      .filter(([, d]) => (eye ? (d <= nearDist && eyeY < 45) : (view.scale >= 28 && d <= nearDist)))
+      .sort((a, b) => a[1] - b[1])
+      .slice(0, 12)
+      .map(([z]) => z),
+  );
+  for (const { tile, fade = 1 } of backdrop.tiles) {
+    if (!fade || !tile.photoFacades.length) continue;
+    const chunks = tiles.get(tile)?.[5];
+    if (!chunks) continue;
+    for (const [i, { zone, count, spans, plain = false }] of tile.photoFacades.entries()) {
+      if (eye && (zoneDist.get(zone) ?? 0) > maxDist && !backdrop.photoReady?.has(zone)) continue;
+      const base = materials.photoFacade(zone, plain, renderer, allowFull.has(zone));
+      if (!base) continue;
+      const mat = materials.faded(base, fade), out = [...spans].flatMap(([building, span]) => backdrop.hidden?.has(building) ? [span] : []);
+      for (const geo of around(chunks[i]!, count, out)) {
+        emit(geo, mat);
+        reflect?.(geo, mat);
+        if (casters && fade >= 1) casters.push({ geometry: geo, instanced: false });
+      }
+    }
+  }
+}
 
 /** Lazily prepares painting atlases and emits opaque fresco/mosaic and alpha-blended inscription passes for visible tiles. */
 export function paintTilePaintings(

@@ -19,7 +19,7 @@ import { cityBackdrop } from "./city-backdrop.ts";
 import { BackdropSink } from "./city-backdrop-sink.ts";
 import { drawParapets } from "./city-bridge-parapets.ts";
 import { postHitsAmsterdamCar } from "./city-street-props.ts";
-import { groundHeights } from "./street-ground-heights.ts";
+import { groundHeights, nearLevel } from "./street-ground-heights.ts";
 import { BodyGrid, bodiesMeet, boxBody, placedBody, type PlacedBody } from "./street-prop-bodies.ts";
 
 const cityDir = fileURLToPath(new URL("../../../../../../registry/cities/amsterdam/", import.meta.url));
@@ -66,7 +66,7 @@ describe("every bicycle, parked car and moored boat of Amsterdam", () => {
 
   // The city is drawn once, as the near level draws it; each test below reads one kind of fault from it.
   beforeAll(() => {
-    const map = cityMap("amsterdam"), { tiles } = cityBackdrop(map, new Set()), near = tiles.levels.at(-1)!;
+    const map = cityMap("amsterdam"), { tiles } = cityBackdrop(map, new Set()), near = nearLevel(tiles);
     // Reading the ground builds every near tile, so what stands on each is kept from that one pass.
     const stood = new Map<string, Pick<ReturnType<typeof near.build>, "cars" | "props">>();
     const build: typeof near.build = (column, row) => {
@@ -74,7 +74,7 @@ describe("every bicycle, parked car and moored boat of Amsterdam", () => {
       stood.set(`${column}_${row}`, { cars: built.cars ?? [], props: built.props ?? [] });
       return built;
     };
-    const ground = groundHeights({ ...tiles, levels: [...tiles.levels.slice(0, -1), { ...near, build }] });
+    const ground = groundHeights({ ...tiles, levels: tiles.levels.map((level) => level === near ? { ...near, build } : level) });
     const bikeMeshes = new Set(STREET_ASSET_KINDS.filter((kind) => kind.startsWith("bike-")).map((kind) => amsterdamStreetMesh(kind, "near")));
     const hullMeshes = new Map(STREET_ASSET_KINDS.filter((kind) => /^(house)?boat-/.test(kind)).flatMap((kind) =>
       [true, false].map((lit) => [amsterdamStreetMesh(kind, "near", lit), kind.startsWith("house")] as const)));
