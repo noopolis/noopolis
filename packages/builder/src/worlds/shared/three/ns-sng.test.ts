@@ -70,6 +70,24 @@ it("sculpts a rounded aerodynamic bow nose inside track clearance with sloped sm
   expect(interior.length).toBeGreaterThan(30);
 });
 
+it("cuts the livery of the nose where the real train has it, over an open well for the coupler", () => {
+  const body = points(vehicleAsset(part, true)!.body), tip = Math.max(...body.map(p => p.x));
+  const yellow = (p: { r: number; b: number }) => p.r > p.b + 0.4, blue = (p: { r: number; b: number }) => p.b > p.r + 0.2;
+  const white = (p: { r: number; g: number; b: number }) => Math.min(p.r, p.g, p.b) > 0.6;
+  const front = (low: number, high: number) => body.filter(p => p.x > tip - 0.3 && Math.abs(p.z) < 0.5 && p.y > low && p.y < high);
+  expect(front(1.62, 2.05).some(yellow)).toBe(true);
+  expect(front(1.42, 1.60).some(white)).toBe(true);
+  expect(front(1.42, 2.05).some(blue)).toBe(false);
+  // The blue of the side ends in a point behind the headlamp, and the yellow runs up beside the windscreen to the roof.
+  const side = body.filter(p => Math.abs(p.z) > 1.2 && p.x > tip - 2.3);
+  const wedge = side.filter(blue);
+  expect(tip - Math.max(...wedge.map(p => p.x))).toBeCloseTo(1.43, 1);
+  expect(side.filter(p => yellow(p) && p.y > 3.4).length).toBeGreaterThan(20);
+  // The well lies more than half a metre deep behind the apron, and nothing stands out past the tip.
+  expect(body.some(p => p.x < tip - 0.7 && p.x > tip - 0.9 && Math.abs(p.z) < 0.6 && p.y > 0.7 && p.y < 1.3)).toBe(true);
+  expect(front(0.8, 1.3).filter(p => p.r < 0.15 && p.b < 0.15).length).toBeGreaterThan(0);
+});
+
 it("mounts live amber destinations on windscreen and both sides, keyed by line and direction", () => {
   const east = cab("line-sprinter-zaandam", 0.2), west = cab("line-sprinter-zaandam", Math.PI);
   expect(east).toBe(cab("line-sprinter-zaandam", 0.05));
@@ -87,11 +105,12 @@ it("mounts live amber destinations on windscreen and both sides, keyed by line a
   expect(east.surfaceData!.length).toBe(east.vertices.length / 6 * 4);
 });
 
-it("keeps blue sliding doors, smooth glass roughness, four rail wheels on cab and lean triangle budgets", () => {
+it("keeps yellow sliding doors, smooth glass roughness, four rail wheels on cab and lean triangle budgets", () => {
   const open = vehicleAsset(part, true)!, leaf = vehicleAsset({ ...part, section: "door" }, true)!;
   expect(points(leaf.glass!).length).toBeGreaterThanOrEqual(4);
   const leafBody = points(leaf.body);
-  expect(leafBody.some(p => p.b > p.r + 0.25 && p.b > p.g + 0.12)).toBe(true);
+  expect(leafBody.some(p => p.r > p.b + 0.4 && p.g > p.b + 0.2)).toBe(true);
+  expect(leafBody.some(p => p.b > p.r + 0.2)).toBe(false);
   const glassSurf = open.glass!.surfaceData!;
   for (let i = 0; i < glassSurf.length; i += 4) {
     expect(glassSurf[i + 2]!).toBeGreaterThanOrEqual(0.32);

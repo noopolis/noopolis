@@ -1,295 +1,202 @@
-"""Sculpted aerodynamic cab nose, dark smoked sloped windscreen, white side curves, headlight clusters, Scharfenberg coupler and bogies of NS SNG Sprinter."""
-from math import cos, pi, sin, tau
+"""The nose of the NS Sprinter: one curved shell with its livery cut along lines measured on photographs, the cab behind
+the windscreen, lamps, coupler and bogies. Rail metres; `u` counts back from the tip of the nose, `z` from the middle."""
+from math import acos, asin, ceil, cos, dist, pi, sin, tau
 
-from br481_cab import rail_wheel
-from fleet_mesh import Model, black, rubber, steel
+import numpy as np
 
-YELLOW = "#d07a00"
+from fleet_mesh import black, rubber, steel
+from livery_patch import dense, patch, rounded
+
+YELLOW = "#e08a00"
 LED = [1.9, 0.78, -3.02]  # Self-lit orange letters
-BLUE = "#153a8a"
-WHITE = "#e6e9ec"
-BROW = "#1c2127"
-SKIRT = "#282c32"
-ROOF = "#8e9498"
-GASKET = "#101418"
-CAST = "#404347"
-EDGE = "#74787c"
-RUBY = "#6c1820"
+BLUE = "#0d479f"
+WHITE = "#e4e6e8"
+BROW = "#2f363d"
+SKIRT = "#34393f"
+ROOF = "#47535f"
+GASKET = "#0d1013"
+CAST = "#5b5f63"
+EDGE = "#8b8f92"
 CAB_GLASS = "cabglass"
-CAB_WALL = "#454b52"
-CAB_CEIL = "#5e656c"
-DESK = "#22272c"
-FASCIA = "#363e46"
-CONSOLE_SCREEN = "#506874"
-SEAT_FABRIC = "#253b54"
+CAB_WALL = "#3a4148"
+DESK = "#1d2226"
 
-# Smooth horizontal station sampling across cab width z = t * width (15 stations for curved bow).
-BOW_TS = [-1.0, -.95, -.88, -.78, -.64, -.44, -.22, 0.0, .22, .44, .64, .78, .88, .95, 1.0]
+SEAM, HIGH, LOW = 2.32, 4.0, .44  # the joint of the nose with the car, the roof and the foot of the apron
+FULLNESS, SWEEP = 2.7, 2.05  # the plan curve: 2 is an ellipse, more is a flatter front; how far its corners reach back
 
-
-def _bow_x(t, center_x, curve_back):
-    """Smooth elliptical forward bow protrusion: furthest forward at t=0, curving back toward sides."""
-    return center_x - curve_back * (1.0 - cos(t * pi * 0.5))
+_MIDDLE = np.array([(.44, .55), (.47, .31), (.53, .11), (.67, .02), (.87, 0), (1.33, 0), (1.44, .02), (1.58, .06), (1.79, .14), (1.99, .22),
+                    (2.22, .40), (2.56, .63), (2.93, .86), (3.25, 1.09), (3.50, 1.32), (3.73, 1.55), (3.89, 1.78), (3.97, 2.01), (4.0, SEAM)])
+_HALF = np.array([(.44, 1.24), (.60, 1.36), (.82, 1.43), (1.0, 1.44), (3.28, 1.44), (3.55, 1.40), (3.78, 1.31), (3.92, 1.20), (4.0, 1.06)])
 
 
-def _nose_ring(start, y, center_x, half_w, curve_back, bow_w=None):
-    """Closed horizontal cross-section ring from rear cab wall `start` around the curved front nose."""
-    bw = half_w if bow_w is None else bow_w
-    front = [(_bow_x(t, center_x, curve_back), y, t * bw) for t in BOW_TS]
-    return [(start, y, -half_w), *front, (start, y, half_w)]
+def middle(y):
+    """How far the middle line of the nose lies behind its tip."""
+    return float(np.interp(y, *_MIDDLE.T))
 
 
-def windscreen(body, start, nose_end, half_w, h):
-    """Sloped curved trapezoid smoked windscreen framed by golden-yellow A-pillars and dark charcoal forehead brow."""
-    nose_tip = nose_end - 0.28
-    rake = 0.42
-
-    def wpt(t, y, width, offset, taper=0.0):
-        # Gentle upward trapezoid taper matching the real CAF Civity cab profile.
-        w_eff = width * (1.0 - taper * max(0.0, (y - 1.88) / 1.80))
-        z = t * w_eff
-        bow = (0.34 - 0.08 * max(0.0, (y - 1.88) / 1.80)) * (1.0 - cos(t * pi * 0.5))
-        x = nose_tip - rake * (y - 1.88) - bow + offset
-        return (x, y, z)
-
-    def outline(t, low, top, r):
-        edge = max(0.0, (abs(t) - 0.78) / 0.22)
-        smile = 0.045 * t * t
-        crown = 0.045 * (1.0 - t * t)
-        return low + smile + r * edge, top + crown - r * edge
-
-    def profile(width, low, top, r, offset, taper=0.08):
-        return [(wpt(t, b, width, offset, taper), wpt(t, a, width, offset, taper)) for t in BOW_TS
-                for b, a in [outline(t, low, top, r)]]
-
-    # Outer edge matches r_yel_top seamlessly at y ~ 1.84 m (z = +/-1.41 m) and tapers cleanly up into roof cantrail.
-    # Each ring starts flush with the nose below it, so no edge hangs over the apron.
-    outer = profile(1.41, 1.80, 3.48, 0.10, -0.034, taper=0.09)
-    lip = profile(1.32, 1.85, 3.44, 0.11, -0.030, taper=0.10)
-    bead = profile(1.06, 1.95, 3.36, 0.09, 0.0, taper=0.12)
-    gasket = profile(1.01, 1.99, 3.32, 0.08, 0.008, taper=0.12)
-    pane = profile(0.97, 2.03, 3.28, 0.07, -0.020, taper=0.12)
-
-    def loop(rows):
-        return [v[0] for v in rows] + [v[1] for v in reversed(rows)]
-
-    lo_outer, lo_lip, lo_bead = loop(outer), loop(lip), loop(bead)
-    n = len(BOW_TS)
-    for rings in ((lo_outer, lo_lip), (lo_lip, lo_bead)):
-        first, last = rings
-        total = len(first)
-        for idx in range(total):
-            # Top crown above windscreen is dark charcoal brow; side A-pillars and lower chin are golden yellow.
-            top_crown = (n + 1 <= idx <= total - 2)
-            paint = BROW if top_crown else YELLOW
-            body.face(paint, [first[idx - 1], first[idx], last[idx], last[idx - 1]])
-
-    body.skin(rubber, [lo_bead, loop(gasket)], False)
-    body.skin(GASKET, [loop(gasket), loop(pane)], False)
-    for left, right in zip(pane, pane[1:]):
-        body.face(CAB_GLASS, [left[0], right[0], right[1], left[1]])
-
-    # Seamless curved dark forehead brow wrapping from upper windscreen bezel directly into roof shoulders (zero corner ears).
-    brow_mid = [wpt(t, 3.68, half_w - 0.16, -0.05, taper=0.0) for t in BOW_TS]
-    brow_top = [wpt(t, h - 0.04, half_w - 0.24, -0.14, taper=0.0) for t in BOW_TS]
-    brow_back = [(start, h, t * (half_w - 0.24)) for t in BOW_TS]
-    top_outer = [v[1] for v in outer]
-    # The yellow A-pillars run up past the dark brow into the roof.
-    for low, high in ((top_outer, brow_mid), (brow_mid, brow_top)):
-        for i in range(1, n):
-            paint = YELLOW if max(abs(BOW_TS[i - 1]), abs(BOW_TS[i])) > 0.9 else BROW
-            body.face(paint, [low[i - 1], low[i], high[i], high[i - 1]])
-    body.skin(ROOF, [brow_top, brow_back], False)
-
-    # Watertight side shoulder bridge from brow/windscreen outer edge back to cab wall `start` (eliminates cheek gaps & roof ears).
-    for side in (-1, 1):
-        idx = -1 if side > 0 else 0
-        p_bot = outer[idx][0]
-        p_top = outer[idx][1]
-        p_mid = brow_mid[idx]
-        p_rtop = brow_top[idx]
-        p_rback = brow_back[idx]
-        z_wall = side * half_w
-        # Crisp white ribbon border hugging behind the yellow A-pillar (iconic NS Flow sweeping edge).
-        p_w0 = (p_bot[0] - 0.14, p_bot[1], z_wall)
-        p_w1 = (p_top[0] - 0.16, p_top[1], side * (half_w - 0.06))
-        if side > 0:
-            body.face(WHITE, [p_w0, p_bot, p_top, p_w1])
-            body.face(BROW, [(start, 3.44, side * (half_w - 0.02)), p_w1, (start, 3.68, side * (half_w - 0.10))])
-            body.face(YELLOW, [p_w1, p_top, p_mid, (start, 3.68, side * (half_w - 0.10))])
-            body.face(ROOF, [(start, 3.68, side * (half_w - 0.10)), p_mid, p_rtop, p_rback])
-        else:
-            body.face(WHITE, [p_bot, p_w0, p_w1, p_top])
-            body.face(BROW, [p_w1, (start, 3.44, side * (half_w - 0.02)), (start, 3.68, side * (half_w - 0.10))])
-            body.face(YELLOW, [p_top, p_w1, (start, 3.68, side * (half_w - 0.10)), p_mid])
-            body.face(ROOF, [p_mid, (start, 3.68, side * (half_w - 0.10)), p_rback, p_rtop])
-
-    # Central upper LED third marker lamp recessed in the dark forehead brow.
-    top_lamp = wpt(0.0, 3.62, 1.0, -0.026, taper=0.0)
-    body.tube(GASKET, (top_lamp[0] - 0.02, top_lamp[1], 0.0), (top_lamp[0] + 0.018, top_lamp[1], 0.0), 0.056, 10)
-    body.tube("railhead", (top_lamp[0] + 0.018, top_lamp[1], 0.0), (top_lamp[0] + 0.028, top_lamp[1], 0.0), 0.038, 10)
-
-    # Dark destination display backing + live amber LED text mount inside upper smoked windscreen.
-    def scr(y, z, off):
-        w_eff = 0.97 * (1.0 - 0.12 * max(0.0, (y - 1.88) / 1.80))
-        t = min(1.0, abs(z) / max(0.1, w_eff))
-        bow = (0.34 - 0.08 * max(0.0, (y - 1.88) / 1.80)) * (1.0 - cos(t * pi * 0.5))
-        return (nose_tip - rake * (y - 1.88) - bow + off - 0.042, y, z)
-
-    body.face(GASKET, [scr(y, z, 0.038) for y, z in [(3.00, -0.78), (3.00, 0.78), (3.25, 0.78), (3.25, -0.78)]])
-    body.displays.append(dict(at=scr(3.12, 0.0, 0.052), right=[0, 0, -1], width=1.0, rake=rake, ink=LED))
-
-    # Single-arm windscreen wiper & pivot boss parked neatly on the right side of the windscreen.
-    body.tube(black, scr(2.02, 0.02, 0.015), scr(2.02, 0.02, 0.082), 0.042, 8)
-    body.tube(black, scr(2.02, 0.02, 0.072), scr(2.56, -0.41, 0.088), 0.016, 5)
-    body.tube(GASKET, scr(2.16, -0.44, 0.092), scr(2.94, -0.38, 0.092), 0.020, 5)
-
-    return outer
+def half_width(y):
+    return float(np.interp(y, *_HALF.T))
 
 
-def cab_interior(body, spec, start, nose_end):
-    """Dark shadowed SNG driver cab interior behind the smoked laminated windscreen."""
-    floor = spec["floor"]
-    front = nose_end - 1.15
-    body.face(CAB_CEIL, [(start, 3.34, -1.16), (front - 0.10, 3.34, -1.02), (front - 0.10, 3.34, 1.02), (start, 3.34, 1.16)])
-    body.face(SKIRT, [(start, floor, -1.24), (front, floor, -1.10), (front, floor, 1.10), (start, floor, 1.24)])
-    bx = start + 0.04
-    body.end(CAB_WALL, bx, (floor + 1.68) / 2.0, 0.0, 2.52, 1.68 - floor)
-    body.end(CAB_WALL, bx, (2.72 + 3.34) / 2.0, 0.0, 2.44, 3.34 - 2.72)
-    for side in (-1, 1):
-        body.end(CAB_WALL, bx, 2.20, side * 0.86, 0.74, 1.04)
-        body.side(CAB_WALL, (start + front) / 2.0, (floor + 1.54) / 2.0, side * 1.26, front - start, 1.54 - floor)
-    body.end(CAB_GLASS, bx + 0.01, 2.20, 0.0, 0.94, 1.04)
-    body.box(DESK, (front - 0.25, 1.56, 0.0), (0.60, 0.42, 2.06))
-    body.face(FASCIA, [(front - 0.55, 1.78, -0.94), (front + 0.02, 1.90, -0.94),
-                       (front + 0.02, 1.90, 0.94), (front - 0.55, 1.78, 0.94)])
-    for z in (-0.28, 0.24):
-        body.face(CONSOLE_SCREEN, [(front - 0.36, 1.83, z - 0.15), (front - 0.12, 1.90, z - 0.15),
-                                   (front - 0.12, 1.90, z + 0.15), (front - 0.36, 1.83, z + 0.15)])
-    sx = start + 0.58
-    body.box(SEAT_FABRIC, (sx, floor + 0.56, 0.0), (0.46, 0.12, 0.48))
-    body.box(SEAT_FABRIC, (sx - 0.20, floor + 0.98, 0.0), (0.10, 0.76, 0.46))
-    body.box(DESK, (sx - 0.20, floor + 1.44, 0.0), (0.075, 0.22, 0.26))
+def _corner(y):
+    return min(SWEEP, .97 * (SEAM - middle(y)))
 
 
-def _headlight_clusters(body, nose_end):
-    """Sleek upward-swept cat-eye teardrop dark headlight housings sitting flush on the curved bow cheek."""
-    def surface_x(y, z):
-        # Exact interpolation of the front bow loft between r_white_top (y~1.30+0.34*t^2) and r_yel_top (y~1.80+0.14*t^2).
-        t = min(1.0, abs(z) / 1.41)
-        y_lo = 1.30 + 0.34 * (t * t)
-        y_hi = 1.80 + 0.14 * (t * t)
-        frac = max(0.0, min(1.0, (y - y_lo) / max(0.08, y_hi - y_lo)))
-        cx = (nose_end - 0.14) * (1.0 - frac) + (nose_end - 0.28) * frac
-        cb = 0.41 * (1.0 - frac) + 0.34 * frac
-        return _bow_x(t, cx, cb)
+def shell(a, y):
+    """The shell: `a` runs from the middle line (0) round the corner (1) and along the side to the joint (2)."""
+    u, w, deep = middle(y), half_width(y), _corner(y)
+    if a >= 1:
+        return u + deep + (a - 1) * (SEAM - u - deep), y, w
+    turn = max(0, a) * pi / 2
+    return u + deep * (1 - max(0, cos(turn)) ** (2 / FULLNESS)), y, w * sin(turn) ** (2 / FULLNESS)
 
-    # Cat-eye teardrop contour centered cleanly inside the cheek (z in [0.76..1.24], y in [1.44..1.86]):
-    # pointed upper-outer tail + rounded lower-inner bulb matching the real SNG headlamp housing.
-    teardrop = [
-        (0.24, 0.20), (0.14, 0.23), (0.01, 0.19), (-0.11, 0.10), (-0.20, -0.02),
-        (-0.22, -0.12), (-0.15, -0.19), (-0.02, -0.20), (0.11, -0.14), (0.20, -0.04),
-        (0.25, 0.08), (0.26, 0.16),
+
+def _side(u, y):
+    """A point seen from the side, on the shell."""
+    at, deep = middle(y), _corner(y)
+    if u >= at + deep:
+        return 1 + (u - at - deep) / max(1e-6, SEAM - at - deep), y
+    return acos(min(1, 1 - max(0, u - at) / deep) ** (FULLNESS / 2)) / (pi / 2), y
+
+
+def _front(z, y):
+    """A point seen from the front, on the shell."""
+    return asin(min(1, z / half_width(y)) ** (FULLNESS / 2)) / (pi / 2), y
+
+
+def _side_line(points, step):
+    return [_side(*p) for p in dense(points, step)]
+
+
+def _front_line(points, step):
+    return [_front(*p) for p in dense(points, step)]
+
+
+# Seen from the side: the blue wedge, the yellow line, the dark side window and its pane, the borders of yellow and apron.
+WEDGE = [(SEAM, 2.38), (1.46, 1.945), (1.43, 1.91), (1.45, 1.87), (SEAM, 1.18)]
+SILL_LINE = [(SEAM, .97), (1.16, .97), (1.445, .835), (SEAM, .835)]
+SIDE_WINDOW = [(SEAM, 3.237), (2.08, 3.23), (1.84, 3.145), (1.63, 2.96), (1.355, 2.62), (1.06, 2.265), (1.08, 2.19), (1.29, 2.03), (1.37, 2.045), (SEAM, 2.505)]
+SIDE_PANE = [(2.20, 3.15), (1.94, 3.095), (1.73, 2.96), (1.52, 2.70), (1.31, 2.40), (1.45, 2.155), (2.19, 2.48)]
+YELLOW_EDGE = [(SEAM, 3.40), (2.02, 3.373), (1.785, 3.30), (1.57, 3.11), (1.35, 2.83), (1.13, 2.51), (.90, 2.10)]
+APRON_EDGE = [(SEAM, .83), (1.445, .832), (1.16, .967), (.876, 1.106), (.53, 1.30)]
+# Seen from the front: windscreen, pane, brow with its lamp window, headlamp and the opening for the coupler.
+WINDSCREEN = [(0, 2.09), (.40, 2.095), (.78, 2.12), (.835, 2.27), (1.025, 3.365), (0, 3.405)]
+PANE = [(0, 2.25), (.72, 2.265), (.79, 2.36), (.93, 3.31), (0, 3.33)]
+FOREHEAD = [(0, 3.405), (1.025, 3.365), (1.06, 3.45), (1.10, 3.565), (1.15, 3.74), (1.13, 3.88), (1.02, 4.0), (0, 4.0)]
+LAMP_WINDOW = [(0, 3.48), (.35, 3.48), (.47, 3.74), (0, 3.75)]
+HEADLAMP = [(.73, 1.615), (.72, 1.73), (.775, 1.89), (.90, 2.03), (1.03, 2.085), (1.195, 2.11), (1.19, 1.935), (1.12, 1.775), (.98, 1.655), (.83, 1.61)]
+COUPLER_WELL = [(0, 1.42), (.857, 1.405), (.80, 1.185), (.755, .98), (.68, .76), (.56, .68), (0, .665)]
+
+
+def _border(side, front, step, *corners):
+    """An open border that starts in the side view and ends in the front view, closed over `corners`."""
+    def path(points):
+        return [p for a, b in zip(points, points[1:]) for p in dense([a, b], step)[:max(1, ceil(dist(a, b) / step))]]
+    return [_side(*p) for p in path(side)] + [_front(*p) for p in path(front)] + [_front(*front[-1]), *corners]
+
+
+def _livery(step):
+    yellow = _border(YELLOW_EDGE, [(1.05, 1.95), (.80, 1.612), (0, 1.59)], step, (0, HIGH), (2, HIGH))
+    apron = _border(APRON_EDGE, [(.93, 1.395), (.857, 1.405), (0, 1.42)], step, (0, LOW), (2, LOW))
+    under = [_side(SEAM, .82), _side(2.05, LOW), (2, LOW)]
+    return [
+        (WHITE, dense([(0, LOW), (2, LOW), (2, HIGH), (0, HIGH)], step)), (YELLOW, yellow),
+        (BLUE, _side_line(WEDGE, step)), (YELLOW, _side_line(SILL_LINE, step)), (SKIRT, apron), (None, under),
+        (GASKET, _side_line(rounded(SIDE_WINDOW, .05), step)), (CAB_GLASS, _side_line(rounded(SIDE_PANE, .07), step)),
+        (BROW, _front_line(FOREHEAD, step)), (GASKET, _front_line(LAMP_WINDOW, step)),
+        (GASKET, _front_line(WINDSCREEN, step)), (CAB_GLASS, _front_line(PANE, step)),
+        (GASKET, _front_line(rounded(HEADLAMP, .04), step)), (None, _front_line(COUPLER_WELL, step)),
     ]
-    for side in (-1, 1):
-        pts_outer, pts_inner = [], []
-        for u, v in teardrop:
-            lz = side * (0.98 + u)
-            ly = 1.63 + v
-            pts_outer.append((surface_x(ly, lz) + 0.032, ly, lz))
-            lz_i = side * (0.98 + u * 0.84)
-            ly_i = 1.63 + v * 0.84
-            pts_inner.append((surface_x(ly_i, lz_i) + 0.040, ly_i, lz_i))
-        body.face(GASKET, pts_outer if side > 0 else list(reversed(pts_outer)))
-        body.face(SKIRT, pts_inner if side > 0 else list(reversed(pts_inner)))
-        # Main glowing LED projector lens + inner DRL + subtle tail lens strictly inside the black teardrop.
-        for paint, dz, dy, rad, off in [
-            ("railhead", 1.04, 1.69, 0.072, 0.048),
-            ("head", 0.93, 1.56, 0.042, 0.047),
-            (RUBY, 0.85, 1.50, 0.024, 0.046),
-        ]:
-            ring_pts = []
-            for k in range(10):
-                a = k * tau / 10.0
-                lz = side * (dz + rad * cos(a))
-                ly = dy + rad * sin(a)
-                ring_pts.append((surface_x(ly, lz) + off, ly, lz))
-            body.face(paint, ring_pts if side > 0 else list(reversed(ring_pts)))
 
 
-def cab(body, spec, start, nose_end):
-    """Builds the sculpted aerodynamic NS SNG cab nose (start..nose_end = body-to-tip, width 2.88 m, height 4.00 m)."""
-    half_w, h, base = spec["width"] / 2.0, spec["height"], spec["underside"]
-    c0 = start
+def _on(nose_end, z, y, lift=.012):
+    """A point just in front of the shell, seen from the front."""
+    u, y, across = shell(*_front(abs(z), y))
+    return nose_end - u + lift, y, across if z >= 0 else -across
 
-    # 1. Lower dark charcoal aerodynamic bumper skirt & obstacle plough (rounded bow, y = 0.24 .. 1.02 m).
-    r_plough = _nose_ring(c0, 0.24, nose_end - 0.24, half_w * 0.88, 0.44, half_w * 0.85)
-    r_base = _nose_ring(c0, base, nose_end - 0.08, half_w, 0.48, half_w * 0.97)
-    r_skirt = _nose_ring(c0, 1.02, nose_end - 0.02, half_w, 0.48, half_w * 0.99)
-    body.skin(SKIRT, [r_plough, r_base, r_skirt], False)
-    body.face(black, r_plough)
 
-    # 2. Sweeping satin white lower band wrapping front nose & rising up around the headlight cheeks.
-    r_white_mid = _nose_ring(c0, 1.20, nose_end - 0.05, half_w, 0.45, half_w * 0.99)
-    r_white_top = [(c0, 1.50, -half_w)] + [
-        (_bow_x(t, nose_end - 0.14, 0.41), 1.30 + 0.34 * (t * t), t * (half_w * 0.985)) for t in BOW_TS
-    ] + [(c0, 1.50, half_w)]
-    body.skin(WHITE, [r_skirt, r_white_mid, r_white_top], False)
+def _disc(body, paint, nose_end, z, y, r, lift, sides=12):
+    ring = [_on(nose_end, z + r * cos(k * tau / sides), y + r * sin(k * tau / sides), lift) for k in range(sides)]
+    body.face(paint, ring[::-1])
 
-    # 3. Rounded golden-yellow lower nose apron meeting the windscreen lower lip seamlessly (ZERO logo).
-    r_yel_top = [(c0, 1.88, -half_w)] + [
-        (_bow_x(t, nose_end - 0.28, 0.34), 1.80 + 0.14 * (t * t), t * (half_w * 0.98)) for t in BOW_TS
-    ] + [(c0, 1.88, half_w)]
-    body.skin(YELLOW, [r_white_top, r_yel_top], False)
 
+def _lamps(body, nose_end):
+    for hand in (-1, 1):
+        for paint, z, y, r, lift in [(CAST, .945, 1.81, .088, .012), ("#23282c", .945, 1.81, .074, .016), ("head", .945, 1.81, .034, .020), ("railhead", 1.05, 1.965, .050, .014),
+                                     ("#6c1820", 1.09, 1.84, .022, .014)]:
+            _disc(body, paint, nose_end, hand * z, y, r, lift)
+    _disc(body, "railhead", nose_end, -.05, 3.63, .055, .02)
+    # Three wiper rods from the foot of the windscreen, and the joints of the bonnet.
+    for start, end in [((0, 2.12), (-.55, 2.56)), ((-.10, 2.12), (-.52, 2.47)), ((-.56, 2.17), (-.54, 2.98))]:
+        body.tube(black, _on(nose_end, *start, .05), _on(nose_end, *end, .06), .013, 5)
+    for hand in (-1, 1):
+        line = [(hand * (.443 - .126 * k / 6), 2.08 - .655 * k / 6) for k in range(7)]
+        for (az, ay), (bz, by) in zip(line, line[1:]):
+            quad = [_on(nose_end, az - .006, ay, .003), _on(nose_end, bz - .006, by, .003), _on(nose_end, bz + .006, by, .003), _on(nose_end, az + .006, ay, .003)]
+            body.face(GASKET, quad)
+
+
+def _coupler(body, nose_end):
+    """The dark well behind the apron and the automatic coupler in it, kept inside the length of the car."""
+    rim = [p for p in dense(COUPLER_WELL, .2) if p[0] > 0 or p in (COUPLER_WELL[0], COUPLER_WELL[-1])]
+    back = nose_end - .80
+    for hand in (-1, 1):
+        for a, b in zip(rim, rim[1:]):
+            quad = [_on(nose_end, hand * a[0], a[1], 0), _on(nose_end, hand * b[0], b[1], 0), (back, b[1], hand * b[0] * .92), (back, a[1], hand * a[0] * .92)]
+            body.face("#14171a", quad if hand > 0 else quad[::-1])
+    body.end("#0b0d0f", back + .01, 1.04, 0, 1.62, .78)
+    if not body.near:
+        return
+    x = nose_end - .02
+    body.box("#2b2f33", (x - .14, 1.21, 0), (.26, .16, .66), .02)
+    body.box("#9e2228", (x - .14, 1.30, 0), (.20, .025, .56))
+    for z in (-.25, .25):
+        body.face("#e2b400", [(x - .008, 1.16, z + .05), (x - .008, 1.16, z - .05), (x - .008, 1.25, z)])
+    body.box(CAST, (x - .16, .97, 0), (.24, .30, .62), .03)
+    body.box(CAST, (x - .52, .97, 0), (.52, .20, .22))
+    body.tube(EDGE, (x - .05, .98, .15), (x - .005, .98, .15), .115, 12)
+    body.tube("#3b3f43", (x - .01, .98, .15), (x + .012, .98, .15), .07, 10)
+    body.tube("#050607", (x - .05, .98, -.15), (x - .02, .98, -.15), .115, 12)
+    body.box(EDGE, (x - .35, 1.02, -.56), (.30, .42, .26), .02)
+    body.tube("#a02a2c", (x - .06, .77, -.06), (x - .02, .64, -.26), .018, 6)
+
+
+def _interior(body, spec, nose_end):
+    """The cab as the windscreen shows it: floor, back wall, desk, seat and the board of the destination."""
+    floor, seam, wide = spec["floor"], nose_end - SEAM, 1.34
+    front = nose_end - .62
+    body.face(DESK, [(seam, floor, -wide), (front, floor, -.9), (front, floor, .9), (seam, floor, wide)])
+    body.end(CAB_WALL, seam - .72, (floor + 3.4) / 2, 0, 2 * wide, 3.4 - floor)
+    body.end("#8f969b", seam - .71, 2.35, .55, .62, 1.1)
+    body.face(CAB_WALL, [(seam - .72, 3.40, wide), (nose_end - 1.72, 3.40, .95), (nose_end - 1.72, 3.40, -.95), (seam - .72, 3.40, -wide)])
+    body.box(DESK, (nose_end - 1.10, 1.78, 0), (.52, .46, 1.60), .04)
+    for z in (-.45, 0, .45):
+        body.face("#4d6b86", [(nose_end - 1.22, 2.03, z + .16), (nose_end - 1.22, 2.03, z - .16), (nose_end - 1.10, 2.17, z - .16), (nose_end - 1.10, 2.17, z + .16)])
+    body.box("#27354a", (nose_end - 1.90, floor + .62, 0), (.46, .12, .48), .03)
+    body.box("#27354a", (nose_end - 2.12, floor + 1.15, 0), (.12, .92, .46), .04)
+    board = nose_end - 1.27
+    body.end("#08090a", board, 3.18, 0, 1.50, .25)
+    body.displays.append(dict(at=(board + .012, 3.18, 0.0), right=[0, 0, -1], width=1.15, ink=LED))
+
+
+def cab(body, spec, nose_end):
+    step = .07 if body.near else .5
+    columns = 13 if body.near else 4
+    rows = 44 if body.near else 9
+    grid = [(a, LOW + (HIGH - LOW) * (r + .5) / rows) for r in range(rows)
+            for a in [(k + .5) / columns for k in range(columns)] + ([1.2, 1.5, 1.8] if body.near else [])]
+    regions = _livery(step)
+    if not body.near:
+        regions = [(paint if paint != CAB_GLASS else "#1b2530", region) for paint, region in regions]
+
+    def place(a, y):
+        u, y, z = shell(a, y)
+        return nose_end - u, y, z
+    patch(body, dense([(0, LOW), (2, LOW), (2, HIGH), (0, HIGH)], step), regions, grid, place)
+    _coupler(body, nose_end)
     if body.near:
-        outer = windscreen(body, c0, nose_end, half_w, h)
-        cab_interior(body, spec, c0, nose_end)
-        _headlight_clusters(body, nose_end)
-    else:
-        r_scr_top = _nose_ring(c0, 3.44, nose_end - 0.94, half_w * 0.92, 0.28, half_w * 0.88)
-        r_brow = _nose_ring(c0, 3.88, nose_end - 1.24, half_w * 0.86, 0.22, half_w * 0.82)
-        body.skin("#1b2530", [r_yel_top, r_scr_top], False)
-        body.skin(BROW, [r_scr_top, r_brow], False)
-        body.face(ROOF, r_brow)
-
-    # 4. Watertight sculpted cab side flanks (blue lower wedge, sweeping white cheek curve, smoked side cab window).
-    for side in (-1, 1):
-        z = side * half_w
-        if body.near:
-            idx = -1 if side > 0 else 0
-            p_bot = outer[idx][0]
-            p_top = outer[idx][1]
-            p_w0 = (p_bot[0] - 0.14, p_bot[1], z)
-            p_w1 = (p_top[0] - 0.16, p_top[1], side * (half_w - 0.06))
-            w0, w1, wy0, wy1 = c0 + 0.14, c0 + 0.84, 1.92, 3.08
-            # Diagonal sweeping blue-to-white Flow curve along the lower cab flank.
-            body.face(BLUE, [(c0, 1.02, z), (c0 + 0.48, 1.02, z), (c0 + 0.90, 1.62, z), (c0, 1.88, z)])
-            body.face(WHITE, [(c0 + 0.48, 1.02, z), (p_bot[0], 1.02, z), (p_bot[0], 1.64, z), (c0 + 0.90, 1.62, z)])
-            body.face(BLUE, [(c0, 1.88, z), (c0 + 0.90, 1.62, z), (w1, wy0, z), (c0, wy0, z)])
-            body.face(WHITE, [(c0 + 0.90, 1.62, z), (p_bot[0], 1.64, z), p_bot, p_w0, (w1, wy0, z)])
-            body.face(GASKET, [(c0, wy0, z), (w0, wy0, z), (w0, wy1, z), (c0, wy1, z)])
-            body.face(GASKET, [(w1, wy0, z), p_w0, p_w1, (w1, wy1, z)])
-            body.face(GASKET, [(c0, wy1, z), (w1, wy1, z), p_w1, (c0, 3.44, side * (half_w - 0.02))])
-            body.side(CAB_GLASS, (w0 + w1) / 2.0, (wy0 + wy1) / 2.0, z - side * 0.014, w1 - w0, wy1 - wy0)
-            body.box(black, (c0 + 0.84, 2.38, z + side * 0.05), (0.16, 0.24, 0.10), 0.025)
-        else:
-            body.face(BLUE, [(c0, 1.02, z), (c0 + 0.62, 1.02, z), (c0, 1.88, z)])
-            body.face(YELLOW, [(c0, 1.88, z), (c0 + 1.34, 1.88, z), (c0 + 0.78, 3.44, z), (c0, 3.44, z)])
-
-    # Detailed Scharfenberg automatic coupler recessed cleanly inside <= nose_end (+10.84 m).
-    if body.near:
-        cx = nose_end - 0.18
-        body.end(black, cx - 0.08, 0.76, 0.0, 0.86, 0.48)
-        body.box(CAST, (cx, 0.78, 0.0), (0.28, 0.30, 0.52))
-        body.box(EDGE, (cx + 0.09, 0.80, 0.0), (0.12, 0.22, 0.38))
-        body.box("#9e2228", (cx + 0.02, 0.96, 0.0), (0.24, 0.06, 0.36))
-        body.tube(steel, (cx + 0.12, 0.81, 0.10), (cx + 0.16, 0.81, 0.10), 0.038, 6)
-        body.tube(black, (cx + 0.12, 0.81, -0.10), (cx + 0.15, 0.81, -0.10), 0.048, 6)
-        body.box(CAST, (cx + 0.04, 0.60, 0.0), (0.20, 0.12, 0.34))
-        for hand in (-1, 1):
-            body.tube(black, (cx - 0.06, 0.60, 0.24 * hand), (cx - 0.22, 0.40, 0.36 * hand), 0.032, 5)
-            body.end("#d6a428", cx + 0.09, 0.80, 0.24 * hand, 0.045, 0.09)
+        _lamps(body, nose_end)
+        _interior(body, spec, nose_end)
 
 
 def bogies(body, spec, half, driving):
@@ -300,11 +207,11 @@ def bogies(body, spec, half, driving):
         body.box(rubber, (pivot, r + 0.16, 0.0), (2.0 * span + 0.36, 0.26, 1.24))
         for hand in (-1, 1):
             if body.near:
-                body.box(SKIRT, (pivot, 0.50, hand * 0.88), (2.0 * span + 0.40, 0.20, 0.16))
+                body.box("#4a3f37", (pivot, 0.50, hand * 0.88), (2.0 * span + 0.40, 0.20, 0.16))
                 body.box(black, (pivot, 0.38, hand * 0.99), (1.24, 0.15, 0.12))
             for axle in (-1, 1):
                 x = pivot + axle * span
                 body.wheel(x, r, hand * 0.718, r, 0.14)
                 if body.near:
-                    body.tube(CAST, (x, r, 0.78 * hand), (x, r, 0.99 * hand), 0.135, 6)
-                    body.side(EDGE, x, r, 1.00 * hand, 0.13, 0.12)
+                    body.tube("#4a3f37", (x, r, 0.78 * hand), (x, r, 0.99 * hand), 0.135, 6)
+                    body.side(steel, x, r, 1.00 * hand, 0.13, 0.12)
