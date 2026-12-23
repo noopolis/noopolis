@@ -345,15 +345,15 @@ const written = new Map(names.map((name) => {
   const tile = tiles.get(name)!, whole = { ...tile, a: [...yards.get(name) ?? [], ...tile.a] };
   return [name, Object.fromEntries(Object.entries(whole).filter(([, list]) => list.length)) as CitySurveyTileFile];
 }));
-const far = farTiles(written, TILE);
+const fromAfar = farTiles(written, TILE);
 let bytes = 0, largest = 0, farBytes = 0;
-for (const [name, file] of [...written, ...[...far].map(([name, tile]) => [FAR + name, tile] as const)]) {
+for (const [name, file] of [...written, ...[...fromAfar].map(([name, tile]) => [FAR + name, tile] as const)]) {
   const text = JSON.stringify(file) + "\n";
   bytes += text.length;
   if (name.startsWith(FAR)) farBytes += text.length;
   largest = Math.max(largest, text.length);
   await writeFile(join(out, name + ".json"), text);
 }
-const index: CitySurveyIndexFile = { version: 1, unit: CITY_UNIT, tileSize: TILE_UNITS, origin: [left, near], tiles: [...names, ...[...far.keys()].map((name) => FAR + name)], stops: stops.keys, names: named.names, yardTrees: packYardTrees(yardTrees, TILE), trees: [...replanted].map(([i, at]) => at ? [i, Math.round(at[0] * 100), Math.round(at[1] * 100)] : [i]), sources: SOURCES };
+const index: CitySurveyIndexFile = { version: 1, unit: CITY_UNIT, tileSize: TILE_UNITS, origin: [left, near], tiles: [...names, ...[...fromAfar.keys()].map((name) => FAR + name)], stops: stops.keys, names: named.names, yardTrees: packYardTrees(yardTrees, TILE), trees: [...replanted].map(([i, at]) => at ? [i, Math.round(at[0] * 100), Math.round(at[1] * 100)] : [i]), sources: SOURCES };
 await writeFile(join(home, "street.json"), JSON.stringify(index) + "\n");
-console.log(report, dropped, parked.left, { tiles: names.length, farTiles: far.size, farMegabytes: +(farBytes / 1e6).toFixed(2), megabytes: +(bytes / 1e6).toFixed(2), largestKilobytes: Math.round(largest / 1e3) });
+console.log(report, dropped, parked.left, { tiles: names.length, farTiles: fromAfar.size, farMegabytes: +(farBytes / 1e6).toFixed(2), megabytes: +(bytes / 1e6).toFixed(2), largestKilobytes: Math.round(largest / 1e3) });

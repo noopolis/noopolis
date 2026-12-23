@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { decodeSurveyIndex, decodeSurveyTile, NAME_STEP, packLine, SURVEY_MATERIALS, SURVEY_SIGNS, SURVEY_USES, type SurveyUse } from "../src/worlds/engines/street/layout/city-map-survey.ts";
+import { decodeSurveyIndex, decodeSurveyTile, NAME_STEP, packLine, SURVEY_MATERIALS, SURVEY_SIGNS, SURVEY_USES, type CitySurveyTileFile, type SurveyUse } from "../src/worlds/engines/street/layout/city-map-survey.ts";
 import type { Point2 } from "../src/worlds/shared/layout/index.ts";
 import { pointInRing } from "../src/worlds/engines/street/layout/city-map-plane.ts";
 import { clearLanes } from "./city-map-bake-survey-trees.ts";
@@ -228,7 +228,7 @@ test("from afar the pieces of one street are one piece, over the pavement beside
   const [road, walk, asphalt, slabs] = [SURVEY_USES.indexOf("road"), SURVEY_USES.indexOf("walk"), SURVEY_MATERIALS.indexOf("asphalt"), SURVEY_MATERIALS.indexOf("slabs")];
   const piece = (material: number, use: number, ring: Point2[]): number[][] => [[material, use, 0], packLine(ring.map(([x, z]): Point2 => [x * 100, z * 100]))];
   const tile = { a: [piece(asphalt, road, box(0, 60, 20, 30)), piece(asphalt, road, box(60, 115.2, 20, 30)), piece(slabs, walk, box(0, 115.2, 30, 34))], m: [packLine(box(1000, 1050, 2400, 2412)), packLine(box(1000, 2400, 2500, 2512))] };
-  const far = farTiles(new Map([["0_0", tile], ["1_0", { a: [piece(asphalt, road, box(0, 50, 20, 30))] }]]), 115.2).get("0_0")!;
+  const far = farTiles(new Map<string, CitySurveyTileFile>([["0_0", tile], ["1_0", { a: [piece(asphalt, road, box(0, 50, 20, 30))] }]]), 115.2).get("0_0")!;
   expect(far.a!.map(([head]) => head)).toEqual([[slabs, walk, 0], [asphalt, road, 0]]);
   // The short line is too small to be seen, the long one stays.
   expect(far.m).toHaveLength(1);
