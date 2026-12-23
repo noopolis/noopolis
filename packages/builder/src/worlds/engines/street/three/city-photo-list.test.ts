@@ -4,19 +4,25 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, it, vi } from "vitest";
 import { pinLook } from "../../../core/index.ts";
-import type { MapTile } from "../../../shared/three/index.ts";
+import { preloadAmsterdamStreetAssets, type MapTile } from "../../../shared/three/index.ts";
 import { backdropPainter } from "../../../shared/view/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
+import type { CityStreetIndexFile } from "../layout/city-map-street.ts";
+import { provideStreetIndex, resetStreetTiles } from "../layout/city-street-tiles.ts";
 import { cityBackdrop } from "./city-backdrop.ts";
 
 beforeEach(() => pinLook("detailed"));
-afterEach(() => { pinLook(null); vi.unstubAllGlobals(); });
+afterEach(() => { pinLook(null); vi.unstubAllGlobals(); resetStreetTiles(); });
 
 // The trees wait for their models, which a test has none of: what stays pending once every tile stands.
 const HOUSE_LEVEL = 2, TREES_WAIT = 2, FRAMES = 20_000;
 
 it("builds the city while the list of its fronts is on its way, and fits the houses beside the fronts once it is there", async () => {
-  const list = readFileSync(path.resolve(import.meta.dirname, "../../../../../../registry/cities/amsterdam/facades/manifest.json"), "utf8");
+  const read = (file: string): string => readFileSync(path.resolve(import.meta.dirname, "../../../../../../registry/cities/amsterdam", file), "utf8");
+  const list = read("facades/manifest.json");
+  // The things on the street come on their own too: they are here from the start, so only the list is late.
+  await preloadAmsterdamStreetAssets();
+  provideStreetIndex("amsterdam", { ...JSON.parse(read("street.json")) as CityStreetIndexFile, tiles: [] });
   let arrive = (): void => assert.fail("nobody asked for the list");
   vi.stubGlobal("fetch", () => new Promise((resolve) => { arrive = () => resolve(new Response(list)); }));
   const map = cityMap("amsterdam"), house = map.buildings[8474]!, backdrop = cityBackdrop(map, new Set()), painter = backdropPainter();
