@@ -1,4 +1,4 @@
-// GLSL3 chunks for per-house measured wall and trim colours in Amsterdam Detailed look (house-colors.ts).
+// GLSL3 chunks for per-house measured wall and trim colours in the Detailed look (house-colors.ts).
 // Plain strings only: no three.js import.
 
 export const houseColorUniforms = `uniform sampler2D houseWallMap;
@@ -19,7 +19,8 @@ export const houseColorFacadeChunk = `${houseColorUniforms}
 vec3 applyHouseWall(vec3 base,vec3 N,vec3 p,float style){
   if(houseColorOn<.5||style>3.5)return base;
   vec4 hw=sampleHouseMap(houseWallMap,N,p,.55);
-  return hw.a>.5?hw.rgb:base;
+  houseWallKnown=hw.a>.5;
+  return houseWallKnown?hw.rgb:base;
 }
 vec3 applyHouseTrim(vec3 base,vec3 N,vec3 p,float style){
   if(houseColorOn<.5||style<.5||style>3.5)return base;
@@ -31,6 +32,7 @@ export const houseColorGableChunk = `${houseColorUniforms}
 vec3 applyHouseGableWall(vec3 ink,vec3 N,vec3 p,float cover,float traffic,float lamp,float indoor){
   if(houseColorOn<.5||cover>.5||traffic>.5||lamp>.5||indoor>.5||abs(N.y)>.28||p.y<1.8)return ink;
   if(min(ink.r,min(ink.g,ink.b))>.56||max(ink.r,max(ink.g,ink.b))<.15)return ink;
+  if(houseColorOn>1.5&&ink.g>ink.r&&ink.g>ink.b&&ink.g<.34&&ink.g-ink.r<.04)return ink; // An iron balcony rail.
   vec4 hw=sampleHouseMap(houseWallMap,N,p,.50);
   return hw.a>.5?hw.rgb:ink;
 }`;

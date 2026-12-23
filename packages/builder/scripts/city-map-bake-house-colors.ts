@@ -1,16 +1,18 @@
-// Bakes per-building median wall and trim colours for Amsterdam from city facade measurements,
+// Bakes per-building median wall and trim colours of a city (Amsterdam by default) from its facade measurements,
 // filling unmeasured houses from their own street's measured colour distribution (capped to photo saturation).
 // The manifests hold the colours of the photo with the white frames balanced to white.
-// Run: npx tsx packages/builder/scripts/city-map-bake-house-colors.ts --sources <manifest1.json> [manifest2.json ...]
+// Run: npx tsx packages/builder/scripts/city-map-bake-house-colors.ts [--city berlin] [--measured-only] --sources <manifest1.json> [manifest2.json ...]
+// With --measured-only the houses without a measurement keep the colour of the look.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { amsterdamSociety } from "../src/simulation/cities/index.ts";
+import { amsterdamSociety, berlinSociety } from "../src/simulation/cities/index.ts";
 import { loadStreetData } from "../src/worlds/contract/index.ts";
 import { cityMap, type MapBuilding } from "../src/worlds/engines/street/layout/city-map-data.ts";
 
 type Rgb = readonly [number, number, number];
 interface MeasuredColor { readonly wall: Rgb; readonly trim: Rgb }
 
+const SOCIETIES = { amsterdam: amsterdamSociety, berlin: berlinSociety } as const;
 const SKIP_USES = new Set(["houseboat", "church", "station", "ruin", "civic"]);
 const DEFAULT_TRIM: Rgb = [214, 209, 196];
 // The Detailed look adapts its exposure like an eye, so a wall in the picture is brighter than its table entry, and a
@@ -61,11 +63,11 @@ function tableEntry(seen: Rgb): Rgb {
   return entry.map((v) => Math.max(v, low)) as unknown as Rgb;
 }
 
-function cleanTrim(rgb: Rgb): Rgb {
+function cleanTrim(rgb: Rgb, maxSat: number): Rgb {
   // Neutralize any sky-blue reflection bias in trim measurements (trim is cream, off-white, warm grey, or dark green-black).
   const r = rgb[0], g = rgb[1];
   const b = rgb[2] > r + 4 ? Math.round(r * 0.96 + g * 0.04) : rgb[2];
-  const capped = capSaturation([r, g, b], MAX_TRIM_SAT);
+  const capped = capSaturation([r, g, b], maxSat);
   const l = 0.299 * capped[0] + 0.587 * capped[1] + 0.114 * capped[2];
   if (l < 52) return [54, 58, 52]; // classic dark Amsterdam green-black trim
   if (l > 224) {
@@ -91,7 +93,7 @@ function distSqToSegment(px: number, pz: number, ax: number, az: number, bx: num
   return dx * dx + dz * dz;
 }
 
-function loadMeasured(paths: readonly string[]): Map<number, MeasuredColor> {
+function loadMeasured(paths: readonly string[], trimSat: number): Map<number, MeasuredColor> {
   const out = new Map<number, MeasuredColor>();
   for (const file of paths) {
     const raw = JSON.parse(readFileSync(file, "utf8")) as {
@@ -100,7 +102,7 @@ function loadMeasured(paths: readonly string[]): Map<number, MeasuredColor> {
     };
     const trims = new Map<number, Rgb>();
     for (const e of raw.edges ?? []) {
-      if (e.trim && e.trim.length >= 3) trims.set(e.b, cleanTrim([e.trim[0]!, e.trim[1]!, e.trim[2]!]));
+      if (e.trim && e.trim.length >= 3) trims.set(e.b, cleanTrim([e.trim[0]!, e.trim[1]!, e.trim[2]!], trimSat));
       if (e.rgb && e.rgb.length >= 3) {
         const wall = cleanWall([e.rgb[0]!, e.rgb[1]!, e.rgb[2]!]);
         const trim = trims.get(e.b) ?? out.get(e.b)?.trim ?? DEFAULT_TRIM;
@@ -137,9 +139,12 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  await loadStreetData(amsterdamSociety());
-  const map = cityMap("amsterdam");
-  const measured = loadMeasured(sources);
+  const cityIdx = args.indexOf("--city"), city = (cityIdx >= 0 ? args[cityIdx + 1] : "amsterdam") as keyof typeof SOCIETIES;
+  if (!SOCIETIES[city]) throw Error("No house colours for city " + city);
+  const measuredOnly = args.includes("--measured-only");
+  await loadStreetData(SOCIETIES[city]());
+  const map = cityMap(city);
+  const measured = loadMeasured(sources, city === "amsterdam" ? MAX_TRIM_SAT : MAX_WALL_SAT);
 
   // Spatial grid of street way segments for fast nearest-street lookup per building.
   const CELL = 24;
@@ -204,6 +209,8 @@ async function main(): Promise<void> {
     let chosen = measured.get(b.index);
     if (chosen) {
       directMeasured++;
+    } else if (measuredOnly) {
+      continue;
     } else {
       const sk = nearestStreetKey(b.centre[0], b.centre[1]);
       const sp = streetPools.get(sk);
@@ -226,12 +233,13 @@ async function main(): Promise<void> {
       }
     }
     const o = b.index * 3;
-    wallBuf.set(tableEntry(chosen.wall), o);
+    // Outside Amsterdam a colour is measured under an even sky with white paint at white: the paint itself.
+    wallBuf.set(city === "amsterdam" ? tableEntry(chosen.wall) : chosen.wall, o);
     trimBuf[o] = chosen.trim[0]; trimBuf[o + 1] = chosen.trim[1]; trimBuf[o + 2] = chosen.trim[2];
     painted++;
   }
 
-  const outPath = path.resolve("packages/registry/cities/amsterdam/house-colors.json");
+  const outPath = path.resolve("packages/registry/cities", city, "house-colors.json");
   mkdirSync(path.dirname(outPath), { recursive: true });
   const payload = {
     version: 1,

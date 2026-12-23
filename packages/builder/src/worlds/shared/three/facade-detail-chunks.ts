@@ -6,6 +6,7 @@ export const facadeDetailChunk = `
 uniform highp sampler2DArray detailAlb;
 uniform highp sampler2DArray detailNrm;
 uniform vec3 viewFront;
+bool houseWallKnown=false; // The colour of this wall is measured (house-color-chunks.ts).
 
 // Samples procedural masonry/stone/plaster relief near the camera; returns perturbed normal and cavity/roughness.
 vec3 sampleWallSurface(
@@ -36,6 +37,7 @@ vec3 sampleWallSurface(
     layer = pick < 0.38 ? 2.0 : (pick < 0.72 ? 3.0 : 1.0);
     tile = layer < 1.5 ? 1.85 : (layer < 2.5 ? 1.45 : 2.4);
     bump = layer < 2.5 ? 0.54 : 0.36;
+    if (houseWallKnown && facadeMode > 1.5 && facadeMode < 2.5) { layer = 3.0; tile = 2.4; bump = 0.36; } // A Berlin front is plaster.
   }
   vec2 uv = vec2(along * bay / tile + seed * 0.137, up / tile + seed * 0.073);
   vec3 modAlb = texture(detailAlb, vec3(uv, layer)).rgb * 2.0;
