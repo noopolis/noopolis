@@ -114,3 +114,20 @@ export const ZONES_ESQUILINE: readonly Zone[] = [
   { id: "esquiline-subura-infill", bounds: [41.8936, 12.4888, 41.8962, 12.4926], bearingDeg: 18, kind: "insula" },
   { id: "esquiline-labicana-insulae", bounds: [41.8891, 12.4956, 41.8906, 12.4984], bearingDeg: 10, kind: "insula" },
 ];
+
+export const HOUSEHOLD_PARCELS_ESQUILINE_B: readonly HouseholdParcel[] = [
+  { name: "Insula Fori Esquilini", lat: 41.89618, lon: 12.50262, wM: 22, dM: 16, bearingDeg: 14, kind: "insula", heightM: 18.6 },
+  { name: "Insula Viae Tiburtinae", lat: 41.89655, lon: 12.5066, wM: 22, dM: 16, bearingDeg: 28, kind: "insula", heightM: 18.6 },
+  { name: "Domus Cispia", lat: 41.8948, lon: 12.4999, wM: 28, dM: 22, bearingDeg: 4, kind: "domus", heightM: 10.2 },
+  { name: "Domus Spei Veteris", lat: 41.88985, lon: 12.51475, wM: 26, dM: 20, bearingDeg: 24, kind: "domus", heightM: 10.2 },
+];
+
+/** Esquiline Part B fabric zones: insulae round the Forum Esquilinum, domus on the Cispian edge, below the gardens and
+ *  in the Sessorian quarter. The horti between them stay open ground. */
+export const ZONES_ESQUILINE_B: readonly Zone[] = [
+  { id: "esquiline-b-forum-insulae", bounds: [41.8957, 12.5016, 41.8983, 12.5080], bearingDeg: 28, kind: "insula" },
+  { id: "esquiline-b-cispius-domus", bounds: [41.8930, 12.4992, 41.8968, 12.5013], bearingDeg: 4, kind: "domus" },
+  { id: "esquiline-b-merulana-domus", bounds: [41.8893, 12.4993, 41.8916, 12.5096], bearingDeg: 8, kind: "domus" },
+  { id: "esquiline-b-spes-vetus-domus", bounds: [41.8916, 12.5085, 41.8934, 12.5142], bearingDeg: 24, kind: "domus" },
+  { id: "esquiline-b-sessorium-domus", bounds: [41.8884, 12.5120, 41.8911, 12.5172], bearingDeg: 24, kind: "domus" },
+];

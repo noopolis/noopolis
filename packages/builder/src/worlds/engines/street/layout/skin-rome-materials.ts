@@ -15,6 +15,7 @@ const pigments: Record<AncientFinish, string> = {
   sarno: L.stone,
   greyTuff: T.wall,
   yellowTuff: "#a89268",
+  brownTuff: "#a89268",
   incertum: T.stone,
   reticulatum: "#a88464",
   latericium: B.brick,
@@ -190,6 +191,26 @@ record(["Basilica Maxentii", "Temple of Venus and Roma"], "latericium", "plaster
 record(["Colossus Solis", "Meta Sudans", "Arch of Constantine"], "whiteMarble", "whiteMarble", "limestone", "colouredMarble", "whiteMarble");
 record(["Rotunda of Divus Romulus"], "latericium", "plaster", "sectile", "colouredMarble", "plaster");
 record(["Horrea Piperataria", "Insula Suburana", "Fullonica Clivi Suburani", "Pistrinum Argileti"], "latericium", "latericium", "cocciopesto", "limestone", "plaster");
+
+// Esquiline Part B material profiles (materials-esquiline-b.json).
+record(["Nymphaeum Hortorum Licinianorum"], "latericium", "plaster", "sectile", "colouredMarble", "colouredMarble");
+record(["Porta Tiburtina", "Porta Praenestina"], "limestone", "limestone", "basalt", "limestone", "limestone");
+record(["Arch of Gallienus"], "limestone", "limestone", "basalt", "limestone", "limestone");
+record(["Macellum Liviae"], "greyTuff", "plaster", "tesserae", "limestone", "plaster");
+record(["Nymphaeum Alexandri"], "latericium", "whiteMarble", "cocciopesto", "colouredMarble", "whiteMarble");
+record(["Auditorium Maecenatis"], "greyTuff", "plaster", "tesserae", "whiteMarble", "plaster");
+record(["Palatium Sessorianum", "Aula Sessoriana"], "latericium", "plaster", "sectile", "limestone", "colouredMarble");
+record(["Amphitheatrum Castrense"], "latericium", "latericium", "limestone", "limestone", "latericium");
+record(["Thermae Helenianae"], "latericium", "plaster", "tesserae", "limestone", "plaster");
+record(["Cisterna Helenae", "Cisterna Hortorum Lamianorum"], "latericium", "cocciopesto", "cocciopesto", "limestone", "cocciopesto");
+record(["Tomb of Eurysaces"], "limestone", "limestone", "limestone", "limestone", "limestone");
+record(["Domus Aufidiae Corneliae", "Domus Viae Graziosae"], "latericium", "plaster", "tesserae", "limestone", "plaster");
+record(["Iseum Metellinum"], "latericium", "plaster", "tesserae", "colouredMarble", "plaster");
+record(["Porticus Hortorum Lamianorum"], "latericium", "plaster", "sectile", "colouredMarble", "colouredMarble");
+record(["Castra Cohortis II Vigilum"], "latericium", "latericium", "limestone", "limestone", "plaster");
+record(["Aurelian Wall Esquiline"], "latericium", "latericium", "limestone", "limestone", "latericium");
+record(["Servian Wall Esquiline"], "greyTuff", "greyTuff", "limestone", "greyTuff", "greyTuff");
+record(["Aqua Iulia", "Arcus Caelemontani"], "latericium", "latericium", "cocciopesto", "limestone", "limestone");
 
 /** Per-building material lookup for AD 320 Rome monuments, workshops and insulae. */
 export const romeBuildings: ReadonlyMap<string, RomeBuildingFinishes> = buildings;

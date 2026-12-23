@@ -276,7 +276,7 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
     const face = nearestOnRing(service?.door ?? houseDoor ?? (customRing ? entry : undefined) ?? curb.at, customRing ?? ring);
     const outward = site.cover ? -1 : 1;
     const doorAt: Point2 = [face.at[0] + face.normal[0] * .12 * outward, face.at[1] + face.normal[1] * .12 * outward];
-    const doorLift = map.hasTerrain ? map.groundOffset(doorAt[0], doorAt[1]) + 0.06 : 0;
+    const doorLift = !map.hasTerrain ? 0 : (landmark?.raisedDoor ? Math.max(site.building!.base, map.groundOffset(doorAt[0], doorAt[1])) : map.groundOffset(doorAt[0], doorAt[1])) + 0.06;
     const entrance: Point3 = [doorAt[0], WALK_Y + doorLift, doorAt[1]];
     const courtyard = site.building?.rings[1];
     const stay = service?.stand ?? (place.kind === "park" || site.cover ? insidePoint(courtyard ?? ring) : undefined);

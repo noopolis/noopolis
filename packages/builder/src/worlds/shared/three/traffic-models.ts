@@ -68,7 +68,7 @@ export interface TrafficPose {
   stride?: number | undefined;
   groundDistance?: number | undefined;
   step?: number | undefined; passing?: number | undefined;
-  stage?: string | undefined;
+  stage?: string | undefined; surface?: string | undefined;
   footFlow?: string | undefined;
   alpha?: number | undefined;
   navigation?: unknown;
@@ -124,7 +124,7 @@ export interface TrafficInstance extends BodyTraffic {
   turn: readonly [number, number];
   ink: readonly [number, number, number];
   body?: TrafficBody;
-  footFlow?: string;
+  footFlow?: string; surface?: string;
   alpha?: number;
   navigation?: unknown;
   service?: unknown;
@@ -365,7 +365,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       ? animalStep(distance, scale, look.mid.idleFrame?.[3] ?? .3, look.mid.gait?.[1])
       : typeof pose.step === "number" && Number.isFinite(pose.step) ? pose.step
       : typeof stride === "number" && Number.isFinite(stride) ? walkStepFromDistance(stride, scale) : 0;
-    const instance: TrafficInstance = { id, mode, model, at: poseAt, heading, scale, turn, ...(pose.inside ? { indoors: true } : {}),
+    const instance: TrafficInstance = { id, mode, model, at: poseAt, heading, scale, turn, ...(pose.inside ? { indoors: true } : {}), ...(pose.surface ? { surface: pose.surface } : {}),
       step: mode === "walk" && body?.posture === "standing" && !body.idle ? gaitStep : 0,
       ink: (mode === "walk" ? body?.look?.ink : undefined) ?? materialRgb(mode === "drive" ? cityCarColor(roadVehicles, hardware.finish)
         : model === "bus" && roadVehicles?.bus ? cityBusColor(roadVehicles, hardware.finish) : robotEnamel(hardware)),

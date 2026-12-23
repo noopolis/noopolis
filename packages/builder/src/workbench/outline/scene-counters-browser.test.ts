@@ -4,7 +4,7 @@ import { test } from "vitest";
 import { emptyWorkspace, readDesign } from "@noopolis/model";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
-import { painted } from "../../../scripts/time-driver.ts";
+import { painted, playToTick } from "../../../scripts/time-driver.ts";
 
 const link = process.env["NOOPOLIS_SCENE_LINK"];
 const proof = process.env["NOOPOLIS_SCENE_PROOF"];
@@ -29,10 +29,8 @@ test("grocer draws its real queue, sells out and seals the run in the sidebar", 
     const play = page.getByRole("button", { name: "Play live simulation" });
     await page.locator('[data-scene-tick="0"]').waitFor();
     await play.waitFor();
-    await painted(page);
-    await play.click();
+    await playToTick(page, 3, 2000);
     await page.locator('[data-scene-tick="3"]').waitFor();
-    await page.getByRole("button", { name: "Pause live simulation" }).click();
     await painted(page);
     const count = (id: string) => pane.locator('[data-counter="' + id + '"]').innerText();
     assert.equal(await count("bread"), "0");

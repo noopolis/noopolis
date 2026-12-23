@@ -6,10 +6,10 @@ import { withBuildingFinishes } from "./ancient-finishes.ts";
 import { prism, retainingPlinth, landmarkBaseY } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { drawCavea, drawDrum, drawMastSockets, drawOutsideFlights } from "./pompeii-theatre-cavea.ts";
-import { CAVEA, theatreFrame, type TheatreFrame } from "./pompeii-theatre-frame.ts";
+import { CAVEA, CHAIR_H, orchestraChairs, theatreFrame, type TheatreFrame } from "./pompeii-theatre-frame.ts";
 import { THEATRE_MAT as M } from "./pompeii-theatre-materials.ts";
 import { drawCrypta, drawParodoi, exteriorPlace, PERIMETER_WALL_T, VERSURA_V } from "./pompeii-theatre-passages.ts";
-import { arcSteps, frameWall, pairs, tread, type TheatreCtx } from "./pompeii-theatre-solids.ts";
+import { arcSteps, boxFrame, frameWall, pairs, tread, type TheatreCtx } from "./pompeii-theatre-solids.ts";
 import { citySolids, type CitySolids } from "../../../shared/layout/index.ts";
 
 /** Height of the scaenae frons above the stage-side floor, units, and the plinth under the whole building. */
@@ -20,10 +20,11 @@ export const STAGE_TOP = 0.5625;
 /** Highest point: the tops of the awning masts. */
 export const THEATRE_REACH = 8.2;
 
-/** The full orchestra floor, the half toward the cavea and the horseshoe toward the stage. */
+/** The full orchestra floor, the half toward the cavea and the horseshoe toward the stage, with the decurions' chairs. */
 export function drawOrchestra(c: TheatreCtx): void {
   const r = c.fr.rMax * CAVEA.orchestraF;
   for (const [a, b] of pairs(arcSteps(0, 2 * Math.PI))) tread(c, 0, r, a, b, CAVEA.orchestraY, M.marble, 0.96);
+  for (const chair of orchestraChairs(c.fr)) boxFrame(c, chair.su, chair.sv, 0.18, 0.18, CAVEA.orchestraY, CAVEA.orchestraY + CHAIR_H, M.timber);
 }
 
 /**

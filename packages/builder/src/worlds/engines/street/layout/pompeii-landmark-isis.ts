@@ -15,6 +15,9 @@ import { drawIsisStatues, type IsisStatueLabel } from "./pompeii-landmark-isis-s
 import { drawSanctuaryRoomFittings, drawSanctuaryRoofs } from "./pompeii-landmark-isis-rooms.ts";
 import { drawCourtyardAltars, drawPurgatorium, drawRaisedTemple } from "./pompeii-landmark-isis-temple.ts";
 
+import { templeNotes } from "./pompeii-temple-records.ts";
+import { noteHeightM } from "./pompeii-theatre-notes.ts";
+import { ISIS_TEMPLE } from "./pompeii-venue-schedule.ts";
 export { ISIS_ORIGIN, ISIS_ROOMS, ISIS_THRESHOLDS, ISIS_YAW, isisBounds, isisEntry, isisOuterRing, isisPoint, isisReachableRooms, isisToUv } from "./pompeii-landmark-isis-plan.ts";
 
 /** Highest point of the Temple of Isis (pediment apex ~7.76 m above sanctuary base). */
@@ -113,5 +116,7 @@ export function isisCutawayFixtures(frame: PlaceFrame): FloorFixtures[] {
     const ly = 0.14 + ((room.floorYM ?? 0) + 1.45) / M;
     labels.push({ name: room.name, at: [lx, ly, lz] });
   }
+  const [nx, nz] = toLocal(6, 0);
+  templeNotes(ISIS_TEMPLE).forEach((name, i) => labels.push({ name, at: [nx, 0.14 + noteHeightM(i) / M, nz] }));
   return [{ faces: m.faces, labels }];
 }

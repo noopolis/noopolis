@@ -8,7 +8,8 @@ import type { StreetPose } from "../three/street-movement.ts";
 // of that wall, keeping the simulation coordinates and indoor poses intact.
 export function groundStreetPoses(poses: StreetPose[], map: CityMap): void {
   for (const pose of poses) {
-    if (pose.offstage || pose.inside || !pose.at) continue;
+    // A venue sets its own people exactly on its seats, stairs and passage floors, some of them under the terrain.
+    if (pose.offstage || pose.inside || !pose.at || pose["placed"] === true) continue;
     const [x = 0, y = 0, z = 0] = pose.at;
     if (map.hasTerrain) {
       const ground = WALK_Y + .08 + map.groundOffset(x, z);
