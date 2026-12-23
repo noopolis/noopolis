@@ -4,40 +4,16 @@
 // region of it (a dormer, a raised wing, a penthouse set back). The roof over a point is the highest piece there, or
 // the flat `base` where the pieces leave the footprint uncovered. Heights are in units above the building's ground.
 import { CITY_UNIT } from "./city-map-format.ts";
+import { lowest, planeAt, type RoofModel, type RoofPiece, type RoofPlane } from "./city-map-roof-parts.ts";
+import { farPatchwork } from "./city-map-roof-patchwork.ts";
 import type { Point2 } from "./street-path-types.ts";
-
-/** A city's baked roofs, packages/registry/cities/<id>/roofs.json beside its map (scripts/city-map-bake-roofs.ts): the
- *  credit the model's licence asks for, the buildings with a real roof (delta-coded indices into the map's buildings)
- *  and each one's roof in their order, as `readRoofModel` reads it. */
-export interface CityRoofsFile { attribution: string; buildings: number[]; data: number[] }
-
-/** A roof plane: its height `h` over (x, z), rising `gx` and `gz` a unit along x and z. */
-export interface RoofPlane { h: number; x: number; z: number; gx: number; gz: number }
-/** Planes whose lowest is the roof, over the whole footprint or within a convex region (counter-clockwise). */
-export interface RoofPiece { planes: RoofPlane[]; region?: Point2[] }
-export interface RoofModel {
-  pieces: RoofPiece[];
-  // A raw fit tolerates small sample offsets. After closing rounding seams, the
-  // wall must change height at the same edge that clips the rendered roof.
-  edgeSlack?: number;
-  // A flat roof under the pieces where they leave the footprint uncovered, or 0 when they cover it all.
-  base: number;
-}
+export { lowest, planeAt, type CityRoofsFile, type RealRoofsFile, type RoofModel, type RoofPaint, type RoofPiece, type RoofPlane } from "./city-map-roof-parts.ts";
 
 // The file's heights are in decimetres.
 const DM = 10 * CITY_UNIT;
 // A point this near a region's edge (units) counts as inside it.
 const EDGE = 1e-3;
 export const FITTED_EDGE = 1e-6;
-
-export const planeAt = (p: RoofPlane, x: number, z: number): number => p.h + p.gx * (x - p.x) + p.gz * (z - p.z);
-
-/** The lowest of some planes over (x, z): a piece's roof there, whether or not its region holds the point. */
-export const lowest = (planes: readonly RoofPlane[], x: number, z: number): number => {
-  let h = Infinity;
-  for (const p of planes) h = Math.min(h, planeAt(p, x, z));
-  return h;
-};
 
 // Each region's edges as start point and unit direction, worked out once.
 const edgesOf = new WeakMap<readonly Point2[], Float64Array>();
@@ -224,13 +200,14 @@ export function simplerRoof(model: RoofModel, rings: readonly (readonly Point2[]
   const size = (piece: RoofPiece): number => piece.region ? Math.abs(shoelace(piece.region)) : area;
   const sizes = model.pieces.map(size), most = Math.max(...sizes);
   let far = model;
-  if (most >= main * area) far = { base: 0, pieces: [{ planes: model.pieces[sizes.indexOf(most)]!.planes }] };
+  if (model.pieces.some((piece) => piece.paint)) far = farPatchwork(model, sizes, area, outer);
+  else if (most >= main * area) far = { base: 0, pieces: [{ planes: model.pieces[sizes.indexOf(most)]!.planes }] };
   else {
     const pieces = model.pieces.filter((_, i) => sizes[i]! >= share * area);
     if (pieces.length < model.pieces.length) far = { ...model, pieces };
   }
   const low = roofRange(model, rings)[0];
-  if (far !== model && far.base < low && roofRange(far, rings)[0] < Math.max(low - FLOOR, 0)) far = { ...far, base: Math.max(low, 0.1) };
+  if (far !== model && !far.pieces.some((piece) => piece.paint) && far.base < low && roofRange(far, rings)[0] < Math.max(low - FLOOR, 0)) far = { ...far, base: Math.max(low, 0.1) };
   simpler.set(model, far);
   return far;
 }
@@ -350,7 +327,7 @@ const middle = (corners: readonly Point2[]): Point2 => {
  *  plane count, its region's corner count (0: the whole footprint) and its corners counter-clockwise in REGION_STEPs,
  *  the first from the box's corner and each next from the one before, then per plane its height in decimetres over
  *  the middle of the region's box and its slopes along u and v in SLOPE_STEPs. */
-export function readRoofModel(data: readonly number[], at: number, frame: RoofFrame): [RoofModel, number] {
+export function readRoofModel(data: readonly number[], at: number, frame: RoofFrame, slope = SLOPE_STEP): [RoofModel, number] {
   let i = at;
   const next = (): number => data[i++] ?? 0;
   const base = next() / DM, pieces: RoofPiece[] = [];
@@ -360,7 +337,7 @@ export function readRoofModel(data: readonly number[], at: number, frame: RoofFr
     for (let n = next(); n > 0; n--) corners.push([u += next() * REGION_STEP, v += next() * REGION_STEP]);
     const [mu, mv] = corners.length ? middle(corners) : middle([frame.lo, frame.hi]), [mx, mz] = fromFrame(frame, mu, mv), planes: RoofPlane[] = [];
     for (let n = count; n > 0; n--) {
-      const h = next() / DM, gu = next() * SLOPE_STEP, gv = next() * SLOPE_STEP;
+      const h = next() / DM, gu = next() * slope, gv = next() * slope;
       planes.push({ h, x: mx, z: mz, gx: gu * frame.u[0] + gv * frame.v[0], gz: gu * frame.u[1] + gv * frame.v[1] });
     }
     pieces.push(corners.length ? { planes, region: corners.map(([a, b]) => fromFrame(frame, a, b)) } : { planes });
@@ -370,7 +347,7 @@ export function readRoofModel(data: readonly number[], at: number, frame: RoofFr
 
 /** Writes a roof given in its frame (x along u, z across v; region corners on whole REGION_STEPs from the box's corner,
  *  slopes in whole SLOPE_STEPs) the way `readRoofModel` reads it. */
-export function writeRoofModel(model: RoofModel, frame: RoofFrame, out: number[]): void {
+export function writeRoofModel(model: RoofModel, frame: RoofFrame, out: number[], slope = SLOPE_STEP): void {
   const step = (value: number, size: number): number => Math.round(value / size);
   out.push(Math.round(model.base * DM), model.pieces.length);
   for (const piece of model.pieces) {
@@ -383,6 +360,6 @@ export function writeRoofModel(model: RoofModel, frame: RoofFrame, out: number[]
       [u, v] = [su, sv];
     }
     const [mu, mv] = corners.length ? middle(corners) : middle([frame.lo, frame.hi]);
-    for (const p of piece.planes) out.push(Math.round(planeAt(p, mu, mv) * DM), step(p.gx, SLOPE_STEP), step(p.gz, SLOPE_STEP));
+    for (const p of piece.planes) out.push(Math.round(planeAt(p, mu, mv) * DM), step(p.gx, slope), step(p.gz, slope));
   }
 }

@@ -42,7 +42,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const furniture = streetFurniture(skin, art);
   const ready = layoutReady || furniture ? Promise.all([layoutReady, furniture]) : undefined;
   const space = required(canvas.parentElement, "map space"), pane = required(space.parentElement, "pane"), stage = required(pane.parentElement, "stage");
-  const { city, navigation, playback, painter, cut, visits, framePeople } =
+  const { city, navigation, playback, painter, cut, visits, framePeople, roofs } =
     yield* prepareStreetOpening(canvas, space, build.inSteps(project), project, ui, ready);
   const { buildings, places, memberships, mesh } = city;
   const classic = skin === "city", home = cityHome;
@@ -58,7 +58,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const positionLabels = streetWorldLabels(layer, project, ui, city, districtViews, agentPose, () => live.vitals, () => live.hoveredAgent, () => live.sentiments, (id) => live.crown(id));
   const { toolbar, finderButton, planToggle } = streetToolbar(pane, ui.cityPlan, ui);
   const abort = new AbortController(), { signal } = abort;
-  onLookChange(() => draw(), signal); onNamesChange(() => draw(), signal); watchHudLayout(space, () => draw(), signal);
+  onLookChange(() => { draw(); void roofs.dress(city).then((changed) => { if (changed && !signal.aborted) draw(); }); }, signal); onNamesChange(() => draw(), signal); watchHudLayout(space, () => draw(), signal);
   mountMapCredit(space, city.attribution, signal, mesh.backdrop?.paintings?.credits);
   const showRooms = roomLocator(toolbar, ui, go, signal);
   const flight = cameraFlight(signal, pane);

@@ -9,6 +9,7 @@ import { findCityById } from "../layout/city-registry.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { streetFamily } from "../layout/street-dressing.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
+import { realRoofs } from "../three/street-real-roofs.ts";
 import { loadSceneInSteps, scenePainter } from "../../../shared/view/index.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
 import { streetLive } from "./street-live.ts";
@@ -29,7 +30,7 @@ export const openingPortraitZoom = (w: number, h: number): number =>
 // Prepare the crowd, camera obstacles and authored opening floor before touching the pane.
 // The first draw uses these same cutaway and body models, including its camera's choice of detail.
 function* openingFloor(city: DrawnStreetScene, project: Society, ui: StreetUi, space: HTMLElement) {
-  const framePeople = followFraming(city.buildings, city.mesh.backdrop, space);
+  const framePeople = followFraming(city.buildings, city.mesh, space);
   const visits = streetMapVisits(city, id => cut.forget(id)), cut = cutawayBuilder(visits.owners(city.mesh));
   const { opens, building, floor } = streetFocus(project, ui, city.buildings);
   let openingMesh;
@@ -71,13 +72,16 @@ function warmHintsFor(project: Society): WarmHints | undefined {
 export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElement, scene: WorkSteps<DrawnStreetScene>,
   project: Society, ui: StreetUi, layoutReady?: Promise<unknown>) {
   const painter = scenePainter(canvas);
+  const roofs = realRoofs(sceneLayout(project));
   let playback: ReturnType<typeof streetLive> | undefined, ready = false;
   try {
     yield;
     painter.prepare(space.clientWidth, space.clientHeight, renderRatio());
     const warm = painter.warm(warmHintsFor(project));
+    const faces = roofs.load();
     if (layoutReady) yield layoutReady;
     const city = yield* scene;
+    if (faces) yield roofs.dress(city);
     const navigation = streetNavigation(city, project);
     openingDaylight(project);
     yield;
@@ -86,7 +90,7 @@ export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElem
     const floor = yield* openingFloor(city, project, ui, space);
     yield* loadSceneInSteps(painter, warm, city.mesh, floor.openingMesh);
     ready = true;
-    return { ...floor, city, navigation, playback, painter };
+    return { ...floor, city, navigation, playback, painter, roofs };
   } finally {
     if (!ready) { playback?.dispose(); painter.dispose(); }
   }

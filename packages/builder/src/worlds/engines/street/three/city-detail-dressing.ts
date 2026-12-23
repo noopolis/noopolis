@@ -16,6 +16,7 @@ import { dressable, drawCanalHouse, GABLE_REACH, GABLE_RISE } from "./city-canal
 import type { DetailExtra } from "./city-detail.ts";
 import { TILE } from "./city-detail-index.ts";
 import { drawHullDetail, HULL_REACH } from "./city-houseboat-hull.ts";
+import { drawChimneys } from "./city-roof-chimneys.ts";
 import { roofTrimmer } from "./city-roof-trim.ts";
 import { drawYardStructuresInSteps } from "./city-yards-draw.ts";
 import { drawYardProps } from "./city-yards-props.ts";
@@ -86,8 +87,9 @@ export function detailDressing(map: CityMap, index: BackdropIndex, floor: number
         const start = sink.floats / 6, own = shell(building);
         if (building.use === "houseboat") drawHullDetail(sink, building.rings[0]!, own.seed, map.city);
         else if (own.model) {
-          if (detail && dressable(building)) drawCanalHouse(sink, detail, building, own.model, own.wall, own.seed);
+          if (detail && map.city === "amsterdam" && dressable(building)) drawCanalHouse(sink, detail, building, own.model, own.wall, own.seed);
           trim(sink, own);
+          if (building.cover) drawChimneys(sink, building, own.model);
         }
         if (start < sink.floats / 6) spans.set(building.index, [start, sink.floats / 6, 0, 0]);
         if (++built % 16 === 0) yield;

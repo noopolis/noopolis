@@ -25,6 +25,7 @@
     ],
     "clip": "extent",
     "maxBytes": 3000000,
+    "roofFaces": true,
     "treeRegister": {
       "url": "https://gdi.berlin.de/services/wfs/baumbestand",
       "format": "wfs",

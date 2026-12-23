@@ -44,13 +44,14 @@ export { heightAt, splitAtRidge } from "./city-backdrop-roof-line.ts";
 import { roofRange, type RoofModel } from "../layout/city-map-roof-model.ts";
 import { piece, plotOf, raisedSide, STOREY, type Face } from "./city-backdrop-wall-pieces.ts";
 import { drawHull } from "./city-houseboat-hull.ts";
-import { plainCovers, roofCovers, type RoofCovers } from "./city-roof-covers.ts";
+import { domeOf, drawDome, type Dome } from "./city-backdrop-domes.ts";
+import { laidAs, plainCovers, roofCovers, type RoofCovers } from "./city-roof-covers.ts";
 import { FacadeStyle, LEDGE, type FacadeStyleId, type TileSpan } from "../../../shared/three/index.ts";
 
 // A pyramid roof (a spire or a turret): its apex over (x, z), its eave and rise.
 interface Spire { x: number; z: number; eave: number; rise: number }
 export interface Shell {
-  building: MapBuilding; floor: number; top: number; capped?: boolean; gable?: Gable; spire?: Spire; platform?: PlatformRoof; wall: Rgb; roof: Rgb; band: number;
+  building: MapBuilding; floor: number; top: number; capped?: boolean; gable?: Gable; spire?: Spire; dome?: Dome; platform?: PlatformRoof; wall: Rgb; roof: Rgb; band: number;
   // Its real roof (from the city's 3D building model) and what each of its planes is laid with; it then has no gable.
   model?: RoofModel; covers?: RoofCovers; wallFinish?: AncientFinish;
   // A large building's walls under a stepped real roof: each run between two steps a plot of its own, in this colour.
@@ -144,15 +145,19 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
 const shells = new WeakMap<MapBuilding, { outline: MapBuilding; city: string; maxTop: number | undefined; shell: Shell }>();
 
 function shellFor(building: MapBuilding, outline: MapBuilding, city: string, maxTop?: number): Shell {
-  const shell = guessedShell(building, outline, city, maxTop), model = building.roofModel;
-  if (!model || shell.capped || building.use === "houseboat") return shell;
+  const shell = guessedShell(building, outline, city, maxTop), model = building.roofModel, laid = building.cover && laidAs(building.cover);
+  if (shell.capped || building.use === "houseboat") return shell;
+  if (laid) shell.roof = laid.color;
+  if (laid && shell.platform) shell.platform = { ...shell.platform, deck: laid.color };
+  if (!model) return laid && building.roof === "dome"
+    ? { ...shell, dome: domeOf(building.rings[0] ?? [], shell.top, shell.floor), covers: plainCovers(laid.color, laid.color, laid.cover) } : shell;
   const real: Shell = { ...shell }, plain = city === "amsterdam";
   delete real.gable;
   delete real.spire;
   delete real.platform;
   const size = shell.area, plots = plain && size >= PLOT_AREA ? (seed: number): Rgb => wallColor(outline, seed, city, size) : undefined;
   return { ...real, model, ...(plots && { plots }), top: GROUND_Y + roofRange(model, building.rings)[1],
-    roof: plain ? pick(SLATES, shell.seed >>> 5) : shell.roof, covers: plain ? roofCovers(building) : plainCovers(shell.roof) };
+    roof: plain ? pick(SLATES, shell.seed >>> 5) : shell.roof, covers: plain ? roofCovers(building) : plainCovers(shell.roof, shell.roof, laid?.cover) };
 }
 
 function guessedShell(building: MapBuilding, outline: MapBuilding, city: string, maxTop?: number): Shell {
@@ -189,7 +194,7 @@ function guessedShell(building: MapBuilding, outline: MapBuilding, city: string,
       building, floor, top, ...(gable && { gable }), ...(spire && { spire }), ...(driven.platform && { platform: driven.platform }),
       wall: metal ? pick(CHAPA, seed) : ornate ? pick(REVOQUE, seed) : wallColor(outline, seed, city, size),
       style: classicalHouseStyle ?? facadeStyle(outline), seed: frontSeed, area: size, porteno: !!streetscape?.portenoPavement,
-      group: part ? outline.index : -1, roof: driven.roof, band: lower ? floor + STOREY : -Infinity,
+      group: part ? outline.index : building.cover && building.parts?.length ? building.index : -1, roof: driven.roof, band: lower ? floor + STOREY : -Infinity,
     };
   }
   const spire = part && POINTED.has(building.roof) ? spireOf(outer, top, floor, size) : undefined;
@@ -209,7 +214,7 @@ function guessedShell(building: MapBuilding, outline: MapBuilding, city: string,
     ?? (streetscape?.modernFacades ? modernFacadeStyle(city, outline) : facadeStyle(outline));
   return {
     building, floor, top, ...(gable ? { gable } : rows && { gable: rows }), ...(spire && { spire }), wall: wallColor(outline, seed, city, size), style,
-    seed, area: size, group: part ? outline.index : -1,
+    seed, area: size, group: part ? outline.index : building.cover && building.parts?.length ? building.index : -1,
     roof: boat ? pick(BOAT_ROOF, seed)
       : (dressed || custom) ? pal.roofColor(building, seed, !!(gable || spire))
         : florence ? (gable || spire ? pick(FLORENCE_TERRACOTTA, seed >>> 5) : pick(FLORENCE_ROOF_FLAT, seed >>> 5))
@@ -265,11 +270,15 @@ export function* drawBuildingsInSteps(sink: BackdropSink, walled: WallSinks, own
     else if (s.building.use === "houseboat") drawHull(sink, s.building.rings[0]!, s.seed, city);
     yield* roof(sink, walled.facades, s, covered);
     if (classical) drawClassicalBuildingDetails(sink, s, city);
-    else if (exposed && altbau) drawAltbauFront(sink, city, s, exposed, s.platform?.eave ?? s.gable?.eave ?? s.top);
+    else if (exposed && altbau) drawAltbauFront(sink, city, s, exposed, (e) => eaveOver(s, e));
     else if (exposed) (porteno ? drawPortenoBuildingDetails : drawZakkyoBuildingDetails)(sink, walled.facades, city, s, exposed, walled.red.get(s.building.index));
     walled.spans?.set(s.building.index, [flats, sink.floats / 6, facades, walled.facades.floats / 10]);
   }
 }
+
+// The walls' top over a front: under a surveyed roof the lowest it stands there.
+const eaveOver = (s: Shell, { a, b }: ExposedEdge): number => s.model
+  ? Math.min(...[.1, .3, .5, .7, .9].map((t) => heightAt(s, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))) : s.platform?.eave ?? s.gable?.eave ?? s.top;
 
 // A step draws about STEP_BUILDINGS houses' worth: a real roof of many pieces (a hotel's) counts as one house more for
 // every PIECES_A_HOUSE of them.
@@ -366,7 +375,8 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
 }
 
 function* roof(sink: BackdropSink, facades: FacadeSink, shell: Shell, coveredOuter?: Uint8Array): WorkSteps<void> {
-  const { model } = shell;
+  const { model, dome } = shell;
+  if (dome) return drawDome(sink, dome, shell.covers!.pitched);
   if (model) return yield* drawRealRoofInSteps(sink, model, shell.building.rings, shell.wall, shell.covers ?? plainCovers(shell.roof), raisedSide(facades, shell, model));
   if (shell.platform) return drawPlatformRoof(sink, shell, coveredOuter);
   const spire = shell.spire;

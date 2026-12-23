@@ -11,6 +11,8 @@ import { trainShedBodiesInSteps } from "./city-train-sheds.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { cityOverview, loadCityPage, workingPageKeys } from "../layout/city-paged.ts";
 import { pagedBackdrop } from "./city-paged-backdrop.ts";
+import { withRealRoofs } from "../layout/city-map-real-roofs.ts";
+import type { RoofedScene } from "./street-real-roofs.ts";
 import { hasLandmarkNightEffects, mapLandmark } from "../layout/city-map-landmarks.ts";
 import { mapVisits, type MapVisits } from "../layout/city-map-visit.ts";
 import { withPompeiiDomusVisits } from "../layout/pompeii-house-cutaway.ts";
@@ -29,6 +31,8 @@ export type DrawnStreetScene = StreetScene<CityMesh> & {
   landmarkEffects?: DrawnLandmarkEffect[];
   // Scheduled venue meshes (Pompeii's theatre awning), drawn by the clock.
   venueMeshes?: DrawnVenueMeshes;
+  // The backdrop under the map's surveyed roofs (street-real-roofs.ts).
+  roofed?: RoofedScene["roofed"];
 };
 export type DrawnSceneBuilder = (project: Society, furniture?: boolean, includeDistricts?: boolean) => DrawnStreetScene;
 // A builder that also builds in steps pausing between parts of the scene.
@@ -50,9 +54,9 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
     yield;
     const map = cityMapFor(drawn.mapCity, drawn.mapArea);
     const city = drawn.mapCity, overview = cityOverview(city);
-    const backdrop = cityBackdrop(map, drawn.mapSkip, {
-      framed: !!(overview || drawn.mapArea), interiors: drawn.mapInteriors,
-    });
+    const skip = drawn.mapSkip, options = { framed: !!(overview || drawn.mapArea), interiors: drawn.mapInteriors };
+    const backdrop = cityBackdrop(map, skip, options);
+    if (!overview) drawn.roofed = (file) => cityBackdrop(withRealRoofs(map, file), skip, options);
     if (backdrop.extent) drawn.panBounds = [...backdrop.extent];
     // A close opening frame sets the initial zoom. Dragging can still reach the mapped streets.
     else if (drawn.frame && !drawn.mapArea) drawn.panBounds = [...map.bounds];
