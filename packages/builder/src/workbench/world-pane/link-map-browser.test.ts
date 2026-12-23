@@ -43,13 +43,19 @@ describe.skipIf(!driver)("Linked world on the map", () => {
     await page.evaluate(() => window.dispatchEvent(new Event("noopolis:open-links")));
     await page.getByRole("region", { name: "Linked simulations" }).waitFor();
     await page.getByRole("group", { name: "Linked world on the map" }).waitFor();
-    // The marks settle once the controls over the view stop moving (they look four times a second).
+    // The marks settle once both the link sheet and the away card stop moving across two 600ms intervals (beyond the
+    // 250ms clear-box re-check and a repaint).
     await page.waitForFunction(() => {
       const card = document.querySelector<HTMLElement>(".street-link-away");
-      const box = card?.getBoundingClientRect(), key = box && `${Math.round(box.left)},${Math.round(box.top)}`;
+      const sheet = document.querySelector<HTMLElement>(".v33-link-sheet");
+      const c = card?.getBoundingClientRect(), s = sheet?.getBoundingClientRect();
+      if (!c || !s || c.width <= 0 || s.width <= 0) return false;
+      const key = `${Math.round(c.left)},${Math.round(c.top)}|${Math.round(s.left)},${Math.round(s.top)},${Math.round(s.width)},${Math.round(s.height)}`;
       const was = document.body.dataset["linkSettle"];
-      document.body.dataset["linkSettle"] = key ?? "";
-      return !!key && was === key;
+      const streak = was === key ? Number(document.body.dataset["linkStreak"] ?? 0) + 1 : 0;
+      document.body.dataset["linkSettle"] = key;
+      document.body.dataset["linkStreak"] = String(streak);
+      return streak >= 2;
     }, null, { polling: 600, timeout: 30_000 });
     return page;
   }

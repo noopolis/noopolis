@@ -99,7 +99,8 @@ async function damPixels(page: Page, origin: string, quarterCrowd: boolean): Pro
   await page.addInitScript(id => sessionStorage.setItem("noopolis.view.v2." + id, JSON.stringify({
     view: "3d", cityVersion: 2, canvasLayout: 2, selected: id, focus: id, cityTourSeen: true, hideDistrictTitles: true,
   })), project.id);
-  const url = origin + "canvas/?project=" + project.id + "&quality=high#world";
+  const quality = process.env.NOOPOLIS_SWIFTSHADER ? "" : "&quality=high";
+  const url = origin + "canvas/?project=" + project.id + quality + "#world";
   await openWithWorkspace(page, url, { ...emptyWorkspace(), active: project.id, societies: [project] });
   const pane = page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]');
   // The opening preview plays before the complete population takes over. Seek and capture that complete session.

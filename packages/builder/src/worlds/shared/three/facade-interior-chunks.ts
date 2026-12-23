@@ -8,10 +8,11 @@ import { ROOM_SALT, ROOM_SHARE, STAIR } from "../layout/index.ts";
 
 const f = (n: number): string => n.toFixed(3);
 
-export const facadeInteriorChunk = `
+export function facadeInteriorChunkFor(detailed: boolean): string {
+  return `
 uniform vec4 viewEye;
 uniform vec2 viewAway;
-uniform float viewTilt;
+uniform float viewTilt;${detailed ? "\nuniform float amsterdamWater;" : ""}
 
 // Tangent frame aligned with +along (T) and +up (B) on a vertical or gabled wall.
 mat3 wallFrame(vec3 N, vec3 p, float along) {
@@ -124,9 +125,11 @@ vec3 interiorWindow(
     floorC=vec3(.26,.27,.29)*(.9+.1*step(.5,fract(hp.z*3.)));
   }
   if(shop){paper=mix(vec3(.80,.77,.70),vec3(.56,.62,.60),step(.6,h3));floorC=vec3(.62,.60,.56)*(.86+.14*step(.5,fract(floor(hp.x*3.)*.5+floor(hp.z*3.)*.5)));}
+  ${detailed ? `bool calmShop=(shop||office)&&amsterdamWater>.5;
+  if(calmShop){paper=mix(vec3(.34,.30,.26),vec3(.27,.28,.26),step(.5,h3));floorC=vec3(.20,.17,.14)*(.9+.1*step(.5,fract(hp.x*4.)));}` : "const bool calmShop=false;"}
   // A shop's walls are shelves of goods: a dark board every fifth of a unit, the stock on it in short runs of colour.
   vec3 goods=vec3(0.);float shelved=0.;
-  if(shop){
+  if(shop&&!calmShop){
     float row=hp.y/.2,run=abs(hp.x+hp.z)*11.;
     float stock=rand(seed,floor(run)+floor(row)*13.,h3*50.);
     goods=mix(mix(vec3(.66,.30,.24),vec3(.30,.40,.54),step(.3,stock)),mix(vec3(.80,.70,.42),vec3(.86,.84,.78),step(.78,stock)),step(.52,stock));
@@ -145,8 +148,8 @@ vec3 interiorWindow(
     if(kind>.5&&kind<1.5)rc=mix(rc,vec3(.86,.84,.78)*(.8+.2*h4),step(.6,hp.y/h)*step(hp.y/h,.86)*step(.12,fract(hp.x*2.6)));
     if(kind>1.5&&kind<2.5)rc=mix(rc,vec3(.30,.20,.16),step(abs(hp.x-(h3-.5)*hx*.6),.34)*step(hp.y,.62)*step(.36,hp.y));
   }else if(th==ty){
-    rc=rd.y>0.?vec3(.78,.74,.66):floorC;
-    if(kind>3.5&&rd.y>0.)rc=mix(rc,vec3(1.4),step(.82,fract(hp.z*1.2))*step(abs(hp.x),hx*.5));
+    rc=rd.y>0.?(calmShop?vec3(.30,.28,.25):vec3(.78,.74,.66)):floorC;
+    if(kind>3.5&&!calmShop&&rd.y>0.)rc=mix(rc,vec3(1.4),step(.82,fract(hp.z*1.2))*step(abs(hp.x),hx*.5));
   }else{
     rc=paper*.7;
     if(shop)rc=mix(rc,goods*.8,shelved);
@@ -167,13 +170,16 @@ vec3 interiorWindow(
   else if(kind<2.5){
     t0=roomBox(ro,rd,vec3(c-.3,0.,-D),vec3(c+.3,.22,-D+.85),n0);c0=mix(vec3(.82,.80,.76),vec3(.56,.62,.70),step(.6,h2));
     t1=roomBox(ro,rd,vec3(s*hx-.26,0.,-D),vec3(s*hx+.26,.95,-D+.24),n1);
-  }else if(office){
+  }else if(office&&!calmShop){
     t0=roomBox(ro,rd,vec3(-.42,0.,-D*.5-.22),vec3(.42,.3,-D*.5+.22),n0);c0=vec3(.46,.44,.42);
     t1=roomBox(ro,rd,vec3(-.14,.3,-D*.5-.04),vec3(.14,.5,-D*.5),n1);c1=vec3(.12,.14,.18);
-  }else if(shop){
+  }else if(shop&&!calmShop){
     // The counter to one side and a display table down the middle.
     t0=roomBox(ro,rd,vec3(s*hx*.55-.3,0.,-D*.62),vec3(s*hx*.55+.3,.42,-D*.62+.26),n0);c0=mix(vec3(.40,.27,.18),vec3(.82,.80,.76),step(.5,h2));
     t1=roomBox(ro,rd,vec3(-s*hx*.2-.24,0.,-D*.34-.2),vec3(-s*hx*.2+.24,.3,-D*.34+.2),n1);c1=mix(vec3(.72,.22,.16),vec3(.20,.36,.58),step(.5,h4));
+  }else if(calmShop){
+    // True-scale low dark timber counter and quiet back shelf inside a dim shop room (about 85 cm high).
+    t0=roomBox(ro,rd,vec3(-hx*.58,0.,-D*.58),vec3(hx*.58,.34,-D*.58+.22),n0);c0=mix(vec3(.28,.21,.16),vec3(.24,.23,.21),step(.5,h2));
   }
   float tf=min(t0,t1);
   bool onWall=tf>=th;
@@ -232,7 +238,7 @@ vec3 interiorWindow(
   vec3 dayPane=dayRoom;
   if(!classical){
     float ndv=clamp(dot(N,V),0.,1.);
-    float fresnel=.2+.55*pow(1.-ndv,2.5);
+    float fresnel=calmShop?(.26+.54*pow(1.-ndv,2.8)):(.2+.55*pow(1.-ndv,2.5));
     vec3 R=reflect(-V,N);
     float rn=max(dot(R,N),.05);
     vec3 across=point+R*(4./rn);
@@ -241,16 +247,28 @@ vec3 interiorWindow(
     vec3 front=mix(mix(wallBase*1.2,vec3(.40,.26,.21),.6),dayGlass*.8,pane);
     vec3 sky=sunSkyTint*1.05+vec3(.12);
     vec3 mirror=across.y<.3?vec3(.2,.2,.21):mix(front,sky,smoothstep(3.6,4.6,across.y));
-    // A soft sheen sweeps the pane as the reflected ray turns.
-    float sweep=fract(dot(R,frame[0])*1.4+R.y*.8+pin.x*.6+pin.y*.4);
-    mirror+=sky*(smoothstep(0.,.05,sweep)*smoothstep(.24,.16,sweep)*.55+smoothstep(.32,.35,sweep)*smoothstep(.4,.37,sweep)*.35);
-    dayPane=mix(dayRoom,mirror,fresnel);
+    // A soft sheen sweeps the pane as the reflected ray turns; calm shop glass stays dark and quiet.
+    if(calmShop){
+      vec3 darkGlass=dayRoom*.58+vec3(.028,.032,.030);
+      vec3 softSky=sky*.55+vec3(.07,.09,.11);
+      vec3 softRefl=mix(vec3(.11,.11,.10),softSky,smoothstep(1.2,4.2,across.y));
+      float paneGrad=clamp((y-lo)/max(hi-lo,.01),0.,1.);
+      softRefl=mix(softRefl*.78,softSky*.92,paneGrad*.42);
+      dayPane=mix(darkGlass,softRefl,clamp(fresnel*.68,.20,.64));
+    }else{
+      float sweep=fract(dot(R,frame[0])*1.4+R.y*.8+pin.x*.6+pin.y*.4);
+      mirror+=sky*(smoothstep(0.,.05,sweep)*smoothstep(.24,.16,sweep)*.55+smoothstep(.32,.35,sweep)*smoothstep(.4,.37,sweep)*.35);
+      dayPane=mix(dayRoom,mirror,fresnel);
+    }
     if(sunShadowParams.x>=-0.5&&shadowVis>.05){
       vec3 H=normalize(V+sunDir);
-      dayPane+=sunColor*pow(max(dot(N,H),0.),28.)*shadowVis*(1.-nightGlow)*.45;
+      dayPane+=sunColor*pow(max(dot(N,H),0.),28.)*shadowVis*(1.-nightGlow)*(calmShop?.16:.45);
     }
   }
   vec3 paneCol=mix(dayPane,nightRoom,(lit||redLit)?nightGlow:nightGlow*.65);
   return mix(mix(dayGlass,lit||redLit?roomTint*.8:dayGlass,nightGlow),paneCol,obs);
 }
 `;
+}
+
+export const facadeInteriorChunk = facadeInteriorChunkFor(false);

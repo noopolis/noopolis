@@ -96,10 +96,13 @@ function walk(make: typeof sceneRenderer, camera: typeof eyeCamera, Tile: typeof
 test("fixed and moving street cameras match unculled pixels on every frame", { skip: !process.env.NOOPOLIS_PLAYWRIGHT }, async t => {
   const { build } = await import("esbuild");
   const bundle = await build({ stdin: { contents: `
+    import {pinQuality} from "../../core/index.ts";
     import {sceneRenderer} from "./scene-renderer.ts";
     import {GroundRun} from "./ground-batches.ts";
     import {MapTile} from "./map-tile.ts";
     import {eyeCamera} from "../layout/index.ts";
+    // The canal's reflections belong to the detailed tiers; software graphics would pick the low one.
+    pinQuality("high");
     window.walk = () => (${walk.toString()})(sceneRenderer,eyeCamera,MapTile,GroundRun);
   `, resolveDir: fileURLToPath(new URL(".", import.meta.url)) }, bundle: true, write: false, logLevel: "silent" });
   const browser = await launchChrome();
