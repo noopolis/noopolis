@@ -45,8 +45,8 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
     vec2 way=romeBlocks(p,.225,id,edge);
     float seen=sharp(.24,px),lines=sharp(.12,px),tone=hash(id+13.),warm=hash(id*1.9+31.);
     // Leucitite: grey, some blocks paler from wear, a few dark ones.
-    vec3 block=.52*grey*mix(vec3(1.),mix(vec3(.97,.99,1.),vec3(1.05,1.,.92),warm),.8*seen)*vec3(1.035,1.,.945);
-    block*=mix(.93,.74+.38*tone,seen)+.20*mottle+.20*grit;
+    vec3 block=.43*grey*mix(vec3(1.),mix(vec3(.96,.99,1.02),vec3(1.05,1.,.93),warm),.8*seen)*vec3(1.01,1.,.975);
+    block*=mix(.93,.74+.38*tone,seen)+.17*mottle+.17*grit;
     float dome=smoothstep(0.,.07,edge),worn=1.-smoothstep(.004,.06,edge);
     block*=mix(1.,.86+.17*dome,seen);
     // Small gas holes of the lava.
@@ -80,7 +80,7 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
   // Trodden earth: pale where people walk, darker and stony beside it, dry grass where nobody does.
   float slope=clamp(1.-up.y,0.,1.),close=sharp(.16,px);
   // Paths and yards are the same soil, only trodden paler.
-  c*=mix(1.,.62/max(grey,.62),.8);
+  c*=mix(1.,.57/max(grey,.57),.8);
   float a=noise(p*.085)+.35*noise(p*.31),trail=1.-smoothstep(.035,.10,abs(a-.68)),wide=noise(p*.043+7.);
   vec3 soil=c*mix(vec3(.73,.70,.655),vec3(.93,.91,.88),smoothstep(.28,.74,wide+.4*mottle));
   soil*=1.+.24*mottle+.26*grit;
@@ -88,7 +88,7 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
   float pebble=smoothstep(.66,.80,texture(ancientTile,p*2.3).r)*close*(1.-.7*trail);
   soil=mix(soil,vec3(.66,.62,.55),pebble*.45);
   float tuft=noise(p*2.1)*.55+noise(p*6.3)*.45,meadow=smoothstep(.50,.72,noise(p*.13+3.)+.25*(wide-.5)-.45*trail);
-  float grass=meadow*mix(.55,smoothstep(.40,.62,tuft),sharp(.5,px))*(code<.5?1.:.35)*(1.-smoothstep(.16,.36,slope));
+  float grass=meadow*mix(.55,smoothstep(.40,.62,tuft),sharp(.5,px))*(code<.5?1.:.6)*(1.-smoothstep(.16,.36,slope));
   float blade=texture(ancientTile,p*vec2(3.1,2.6)).g;
   vec3 green=mix(vec3(.40,.415,.215),vec3(.56,.52,.31),noise(p*.6))*(.72+.55*mix(.5,blade,close));
   c=mix(soil,green,grass*.82);

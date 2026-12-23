@@ -3,7 +3,7 @@
 // panels round the dedication on the attic). The Arcus Novus and the Arch of Claudius over the Via Lata, known from their
 // carved pieces, share its parts round one bay. Measures in metres. Pure CitySolids.
 import { ancientPaint, type CitySolids, type Material } from "../../../shared/layout/index.ts";
-import { ancientColumn } from "./ancient-orders.ts";
+import { drawStyledColumn } from "./ancient-column-draw.ts";
 import { ancientQuadriga, standingStatue } from "./ancient-statue-kit.ts";
 import { landmarkBaseY, landmarkFrame, type LandmarkFrame } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
@@ -27,7 +27,7 @@ interface Arch { s: CitySolids; f: LandmarkFrame; y0: number; block: Block; p: R
 
 function archOf(s: CitySolids, map: CityMap, b: MapBuilding, body?: Material): Arch {
   const f = landmarkFrame(b.rings[0] ?? []), y0 = landmarkBaseY(map, b), p = romePaints();
-  return { s, f, y0, block: blocksOn(s, f, y0), p, body: body ?? p.marble, trim: ancientPaint("whiteMarble", ROME_MARBLE_LOOK.trim), shade: ancientPaint("whiteMarble", "#b9b2a2") };
+  return { s, f, y0, block: blocksOn(s, f, y0), p, body: body ?? p.marble, trim: ancientPaint("whiteMarble", ROME_MARBLE_LOOK.trim), shade: ancientPaint("whiteMarble", "#9d9383") };
 }
 
 /** The turn of a figure that looks out from face `v`. */
@@ -69,9 +69,10 @@ function panel(a: Arch, v: Side, faceV: number, u: number, h: number, wide: numb
   }
 }
 
-/** Small carved figures in a row, half out of the stone: soldiers, captives and citizens of a frieze. */
+/** Small carved figures in a row, half out of a sunk and weathered ground: soldiers, captives and citizens of a frieze. */
 function carvedRow(a: Arch, v: Side, faceV: number, u0: number, u1: number, h: number, high: number): void {
   const n = Math.max(2, Math.floor((u1 - u0) / (high * 0.52)));
+  carving(a, v, faceV + 0.04, 0, 1, [[u0, h - 0.06], [u1, h - 0.06], [u1, h + high * 1.06], [u0, h + high * 1.06]], a.shade, 0.95);
   for (let i = 0; i < n; i++) {
     const u = u0 + ((i + 0.5) * (u1 - u0)) / n, k = Math.min(high, ((u1 - u0) / n) * 3.6) * (0.86 + 0.12 * ((i * 7) % 5) / 4), lean = (((i * 5) % 3) - 1) * 0.05 * high;
     chip(a, v, faceV, u, h, k * 0.24, 0.12, k * 0.5, i % 3 ? a.trim : a.body);
@@ -100,7 +101,7 @@ function roundel(a: Arch, v: Side, faceV: number, u: number, h: number, r: numbe
     a.s.face(points, paint, light);
   };
   ring(r, 0.1, 0.94, a.trim);
-  ring(r * 0.86, 0.12, 0.8, a.body);
+  ring(r * 0.86, 0.12, 0.95, a.shade);
   for (const [du, k] of [[-0.42, 0.95], [0.05, 0.8], [0.46, 1]] as const) {
     const foot = h - r * 0.55, tall = r * 1.2 * k;
     chip(a, v, faceV, u + du * r, foot, r * 0.24, 0.23, tall * 0.55, a.trim);
@@ -141,7 +142,8 @@ function standingColumn(map: CityMap, a: Arch, v: Side, faceV: number, u: number
   a.block(u, at, o.pedestalM - 0.24, wide + 0.18, wide + 0.18, 0.24, a.trim);
   carvedRow(a, v, faceV + o.out + wide / 2 - 0.02, u - wide * 0.36, u + wide * 0.36, 0.42, o.pedestalM - 0.85);
   a.block(u, at, o.pedestalM, o.r * 2.6, o.r * 2.6, 0.22, a.trim);
-  ancientColumn(a.s, x, a.y0 + m(o.pedestalM + 0.22), z, m(o.r), m(o.topM - o.pedestalM - 0.22), "corinthian", o.shaft, a.trim, a.f.yaw);
+  const high = o.topM - o.pedestalM - 0.22;
+  drawStyledColumn(a.s, x, a.y0 + m(o.pedestalM + 0.22), z, m(o.r), m(high), "corinthian", { ratio: high / (2 * o.r), base: true, flutes: o.r > 0.4 ? 16 : 0, plain: 0 }, o.shaft, a.trim, a.f.yaw, CITY_UNIT);
   // The beam breaks forward over the column.
   a.block(u, v * (faceV + (o.out + o.r) / 2), o.topM, o.r * 2.7, o.out + o.r * 1.6, 0.95, a.body);
   a.block(u, v * (faceV + (o.out + o.r) / 2), o.topM + 0.95, o.r * 3.3, o.out + o.r * 2.3, 0.4, a.trim);
@@ -241,7 +243,7 @@ export function drawViaLataArch(s: CitySolids, map: CityMap, b: MapBuilding, aqu
       const u = e * U * 0.725;
       panel(a, v, V, u, 3.1, 1.6, 3, a.shade);
       carvedGroup(a, v, V, u, 3.15, 1.5, 2.8, aqueduct ? 1 : e + 1);
-      panel(a, v, V, u, 7.2, 1.6, 1.6, a.body);
+      panel(a, v, V, u, 7.2, 1.6, 1.6, a.shade);
       carvedRow(a, v, V, u - 0.75, u + 0.75, 7.3, 1.4);
       chip(a, v, V * 0.93, e * U * 0.7, atticFoot + 0.4, U * 0.5, 0.06, 1.75, a.shade);
       carvedRow(a, v, V * 0.93 + 0.06, e * U * 0.7 - U * 0.22, e * U * 0.7 + U * 0.22, atticFoot + 0.5, 1.5);
