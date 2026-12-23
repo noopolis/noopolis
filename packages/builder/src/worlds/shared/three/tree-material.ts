@@ -86,6 +86,7 @@ void main(){
 const fragment = `precision highp float;
 uniform highp sampler2DArray crowns;
 uniform bool baked;
+uniform float detailedBark;
 uniform bool darkCrowns;
 in vec3 world;
 in vec3 paint;
@@ -135,6 +136,20 @@ void main(){
 #else
   vec3 raw=cross(dFdx(world)*512.,dFdy(world)*512.);
   vec3 normal=raw/max(length(raw),1.e-9);
+  if(!card && !leaf && detailedBark>.5){
+    // Grey-brown ridged elm bark on 3D street tree trunks (vertical furrows + flaky grain + ridge normal relief).
+    float ang=atan(normal.z,normal.x);
+    float seed=fract(sin(dot(floor(world.xz*.5),vec2(12.9898,78.233)))*43758.5453)*6.283;
+    float y=world.y*2.4;
+    float furrow=sin(ang*15.+sin(y*2.1+seed)*1.1+seed)*.5+.5;
+    float micro=sin(ang*34.+y*5.5+sin(ang*11.-y*3.2))*.5+.5;
+    float ridge=mix(furrow,micro,.38);
+    vec3 elmBase=mix(ink,vec3(.36,.33,.29),.48);
+    ink=elmBase*(.72+.48*ridge)+vec3(.04,.04,.03)*smoothstep(.65,.95,micro);
+    vec3 tang=normalize(cross(vec3(0.,1.,0.),normal)+vec3(1.e-4));
+    float dRidge=cos(ang*15.+sin(y*2.1+seed)*1.1+seed);
+    normal=normalize(normal+tang*dRidge*.26);
+  }
   float ndl=dot(normal,sunDir);
   // Translucent sprays catch light on both sides. A card carries baked canopy shading.
   float light=card ? .56 : leaf ? .39+.49*abs(ndl) : max(0.,ndl);
@@ -151,6 +166,7 @@ void main(){
 export class TreeLayer extends TreeDraws {
   private readonly atlas = { value: null as Texture | null };
   private readonly baked = { value: false };
+  private readonly detailedBark = { value: 0 };
   private readonly darkCrowns = { value: false };
   private started = false;
   private disposed = false;
@@ -161,13 +177,17 @@ export class TreeLayer extends TreeDraws {
     super();
     const common = {
       vertexShader: vertex, fragmentShader: fragment, glslVersion: GLSL3, side: DoubleSide, blending: NoBlending,
-      uniforms: { ...scene.uniforms, crowns: this.atlas, baked: this.baked, darkCrowns: this.darkCrowns },
+      uniforms: { ...scene.uniforms, crowns: this.atlas, baked: this.baked, detailedBark: this.detailedBark, darkCrowns: this.darkCrowns },
     };
     this.colour = new RawShaderMaterial(common);
     this.depth = new RawShaderMaterial({ ...common, uniforms: { ...common.uniforms }, defines: { TREE_DEPTH: 1 }, colorWrite: false,
       polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 });
     anchorLod(this.colour);
     anchorLod(this.depth, scene.uniforms["sunLightMatrix"]?.value);
+  }
+
+  setDetailed(on: boolean): void {
+    this.detailedBark.value = on ? 1 : 0;
   }
 
   emit(renderer: WebGLRenderer, frame: TreeFrame | null | undefined, emit: (g: BufferGeometry, m: Material) => void, casters: ShadowCaster[], look: RenderLook = "current"): void {
