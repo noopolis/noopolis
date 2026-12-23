@@ -14,9 +14,10 @@ import type { NightPose } from "../layout/red-window-figures.ts";
 import { shotSolids } from "../layout/street-shot-solids.ts";
 import type { Point3 } from "../layout/street-path-types.ts";
 import { drawnScene } from "../three/street-drawing.ts";
-import { nightStreetLife } from "./night-street-life.ts";
+import { loadVenuePeople, nightStreetLife } from "./night-street-life.ts";
 
 const map = cityMap("pompeii");
+await loadVenuePeople();
 const named = (name: string) => map.buildings.find((b) => !b.hidden && !b.outline && b.partOf === undefined && b.name === name)!;
 const theatre = named("Large Theatre"), odeon = named("Odeon");
 const hh = (h: number, m = 0): number => h * 60 + m;

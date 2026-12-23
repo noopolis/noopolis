@@ -54,6 +54,24 @@ describe("view-only crowd placement", () => {
     assert.ok(eastOnly.every((w) => w.x >= 380), "east view places nobody in west");
   });
 
+  it("sends nobody of a square or a path into a building that stands in the square's box", () => {
+    const index = buildCrowdWalkIndex([edge(0, 0, 60, 0)], [{ id: "forum", x: 30, y: 0.33, z: 8, halfW: 20, halfD: 10 }]);
+    const inTheatre = (x: number, z: number): boolean => (x > 25 && x < 45 && z > 4) || z < -0.1;
+    const collect = (wallBlocked?: (x: number, z: number) => boolean) => {
+      const out: [number, number][] = [];
+      placeVisibleCrowd({
+        index, bounds: [-10, 70, -20, 30], crowd: { at: {}, travelling: 200 }, recordedMoving: 0, seed: "pompeii", renderTick: 10,
+        residentScale: 0.7, wallBlocked, emit: (at) => out.push([at[0]!, at[2]!]),
+      });
+      return out;
+    };
+    const free = collect(), walled = collect(inTheatre);
+    assert.ok(free.some(([x, z]) => inTheatre(x, z)), "without walls the box of the square is filled whole");
+    assert.equal(walled.length, free.length, "everyone is still drawn");
+    assert.deepEqual(walled.filter(([x, z]) => inTheatre(x, z)), [], "nobody stands in the building");
+    assert.deepEqual(walled.filter((_, i) => !inTheatre(...free[i]!)), free.filter(([x, z]) => !inTheatre(x, z)), "whoever stood free stays there");
+  });
+
   it("keeps walkers on already-visible streets stable when panning other streets into view", () => {
     const index = buildCrowdWalkIndex([edge(0, 0, 100, 0), edge(300, 0, 400, 0)], []);
     const capture = (bounds: readonly [number, number, number, number]) => {

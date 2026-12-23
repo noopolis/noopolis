@@ -3,6 +3,7 @@
 // The Odeon stays roofed at every hour.
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { periodCrowdOutfit } from "@noopolis/model";
 import { pompeiiSociety } from "../../../../simulation/cities/index.ts";
 import { cutawayBuilder } from "../../../shared/three/index.ts";
 import { landmarkBaseY } from "./city-landmark-kit.ts";
@@ -17,8 +18,9 @@ import { PARODOS_V, cryptaClearance, parodosClearance, parodosSpans } from "./po
 import { NOTE_HALF, placeNotes, theatreNotes } from "./pompeii-theatre-notes.ts";
 import { THEATRE_RECORDS } from "./pompeii-theatre-records.ts";
 import { frameAt } from "./pompeii-theatre-solids.ts";
+import { bodyOf } from "./pompeii-venue-crowd.ts";
 import { VENUE_SCHEDULE, VENUES, entryLine, isWarm, venueBuilding, venueState, type VenueData } from "./pompeii-venue-schedule.ts";
-import { citySolids, eyeCamera, inFootprint } from "../../../shared/layout/index.ts";
+import { citySolids, eyeCamera, inFootprint, robotSeatHeight } from "../../../shared/layout/index.ts";
 import { shotSolids } from "./street-shot-solids.ts";
 import type { Point3 } from "./street-path-types.ts";
 import { activeVenueItems, collectVenueMeshes, type AwningKit } from "../three/pompeii-venue-meshes.ts";
@@ -168,10 +170,11 @@ test("poses come out only for Pompeii and only at the scheduled hours", () => {
   assert.ok(poses.length > 400 && poses.every((p) => p.mode === "walk" && !p.offstage));
   assert.ok(poses.some((p) => p.posture === "seated") && poses.some((p) => p.posture === "standing"));
   const none: NightPose[] = [];
-  venueLifePoses(map, hh(7), (p) => none.push(p));
+  venueLifePoses(map, hh(7), (p) => { if (p["venue"] === "large-theatre") none.push(p); });
+  venueLifePoses(map, hh(3), (p) => none.push(p));
   venueLifePoses(map, -1, (p) => none.push(p));
   for (const city of ["rome", "athens"] as const) venueLifePoses(cityMap(city), hh(11), (p) => none.push(p));
-  assert.equal(none.length, 0, "empty off hours, and nothing in Rome or Athens");
+  assert.equal(none.length, 0, "the theatre is empty off hours, everything at night, and nothing in Rome or Athens");
 });
 
 test("the Odeon stays roofed at every hour", () => {
@@ -208,6 +211,35 @@ test("the tribunalia figures sit on a bisellium: a surface lies just under each,
   assert.equal(seated.length, 4);
   for (const f of seated) {
     assert.ok(sight.blocks([f.at[0], f.at[1] + 0.01, f.at[2]], [f.at[0], f.at[1] - 0.1, f.at[2]]), `${f.id} has a seat under it`);
+  }
+});
+
+test("the shins of everyone on the tribunalia hang free in front of the seat, down to the marble", () => {
+  for (const f of theatreFigures(map, theatre).filter((q) => q.zone === "tribunalia")) for (const side of [-0.05, 0.05]) for (const ahead of [0.15, 0.19, 0.24]) {
+    const c = Math.cos(f.heading), s = Math.sin(f.heading), x = f.at[0] + c * ahead - s * side, z = f.at[2] + s * ahead + c * side, floor = f.at[1] - f.step!;
+    assert.ok(!sight.blocks([x, f.at[1] - 0.005, z], [x, floor + 0.005, z]) && !sight.blocks([f.at[0] + c * 0.11 - s * side, floor + 0.08, f.at[2] + s * 0.11 + c * side], [x, floor + 0.08, z]), `${f.id} has a leg in stone`);
+    assert.ok(sight.blocks([x, floor + 0.005, z], [x, floor - 0.02, z]), `${f.id} has no floor under a foot`);
+  }
+});
+
+test("the audience dresses for its place: togas in front, no fighter or soldier on a seat, players in costume", () => {
+  for (const f of theatreFigures(map, theatre)) {
+    const outfit = periodCrowdOutfit(f.id);
+    if (f.zone === "orchestra") assert.equal(outfit, "toga", f.id);
+    if (f.zone === "stage") assert.equal(outfit, "histrio", f.id);
+    else assert.ok(!/^(gladiator|miles|histrio|sacerdos)/.test(outfit), `${f.id} wears ${outfit}`);
+    if (["tunica-femina", "stola-palla"].includes(outfit)) assert.equal(bodyOf(f.id), "woman", f.id);
+  }
+});
+
+test("everyone who watches is carried: the hips on the row, chair or bisellium and the feet on the floor below it", () => {
+  const seated: NightPose[] = [];
+  venueLifePoses(map, hh(11), (p) => { if (p["venue"] === "large-theatre" && p.posture === "seated") seated.push(p); });
+  assert.ok(seated.length > 400);
+  for (const p of seated) {
+    const hips = p.at[1]! + robotSeatHeight * (p.scale ?? 1), step = (p["rest"] as { step?: number } | undefined)?.step ?? 0;
+    assert.ok(sight.blocks([p.at[0]!, hips + 0.01, p.at[2]!], [p.at[0]!, hips - 0.02, p.at[2]!]), `${p.id} has stone or wood right under the hips`);
+    assert.ok(step >= 0.119 && step <= 0.2, `${p.id}: the floor for the feet lies ${step} under the seat`);
   }
 });
 

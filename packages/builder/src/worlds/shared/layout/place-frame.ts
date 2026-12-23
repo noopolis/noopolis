@@ -124,7 +124,7 @@ export function toWorld(frame: PlaceFrame, [x, y, z]: readonly number[]): Point3
 }
 
 /** A world point in the plan. */
-export function toPlan(frame: PlaceFrame, [x, y, z]: readonly number[]): Point3 {
+export function toPlan(frame: Pick<PlaceFrame, "x" | "z" | "yaw">, [x, y, z]: readonly number[]): Point3 {
   const c = Math.cos(frame.yaw), s = Math.sin(frame.yaw), dx = (x ?? 0) - frame.x, dz = (z ?? 0) - frame.z;
   return [frame.x + c * dx + s * dz, y ?? 0, frame.z - s * dx + c * dz];
 }

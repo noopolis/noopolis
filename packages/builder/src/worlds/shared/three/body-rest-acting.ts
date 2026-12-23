@@ -55,7 +55,7 @@ export function restingPose(skin: MeshSkin | undefined, id: string, place: RestP
   if (!skin) return undefined;
   const speech = voices?.get(id), listener = mate && voices?.get(mate.id);
   const at = coarse && !speech && !listener ? Math.floor(t / coarseStep) * coarseStep : t;
-  const key = [id, place.kind, place.act, place.front, place.back, place.backTop, place.arm, place.armrest, place.armTop, place.top,
+  const key = [id, place.kind, place.act, place.front, place.back, place.backTop, place.arm, place.armrest, place.armTop, place.top, place.step,
     mate?.id, mate?.side, mate?.gap, skin.rest.kind, skin.measures.armZ, skin.rest.seat, !!skin.buffer].join("|");
   const kept = cache.get(key);
   if (kept && kept.t === at && !speech && !listener) return kept;

@@ -14,6 +14,8 @@ export interface RestTag {
   top?: number | undefined; sill?: number | undefined;
   // Seated: how far under the seat the floor lies.
   floor?: number | undefined;
+  // Seated on a stone step: how far under the seat the tread for the feet lies.
+  step?: number | undefined;
 }
 /** Sitting down on a seat that measures its floor, or standing up from it (home walks): how far it has settled, 0
  * standing to 1 seated, where the body stands beside the seat and the way it faces there, in the world, and for a
@@ -27,7 +29,7 @@ export interface SitMotion {
 /** Whether a seat measures the floor under it, so a body sits down onto it and stands up from it on its own legs. */
 export const sitsOnLegs = (rest: RestTag | undefined): boolean => rest?.floor !== undefined && rest.kind !== "bed";
 
-const lengths = ["back", "backTop", "front", "arm", "armTop", "top", "sill", "floor"] as const;
+const lengths = ["back", "backTop", "front", "arm", "armTop", "top", "sill", "floor", "step"] as const;
 
 /** A rest tag with its measures scaled by `k` (a place projected into a room or a floor). */
 export function scaleRest(tag: RestTag, k: number): RestTag {
