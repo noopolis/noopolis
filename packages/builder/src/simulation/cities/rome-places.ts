@@ -1,19 +1,12 @@
 // Imperial Rome (AD 320) four Augustan regiones and twenty-five anchored places, as world-agnostic data:
 // each place names its regio, building use and multi-function Roman affordances (courts, Senate, temples,
 // public fountains/lacus, baths, spectacles, markets, vigiles watch, horrea) and never coordinates.
-import { minuteOf, type PlaceAffordance } from "@noopolis/model";
+import { offer, work, type Hours, type RomePlace } from "./rome-place-types.ts";
+import { romeQuirinalPlaces } from "./rome-quirinal-places.ts";
+
+export type { RomePlace } from "./rome-place-types.ts";
 
 export interface RomeDistrict { id: string; name: string; streets: string; description: string }
-export interface RomePlace {
-  id: string;
-  name: string;
-  district: string;
-  use: string;
-  outdoor?: true;
-  description: string;
-  affordances: PlaceAffordance[];
-}
-
 export const romeDistricts: readonly RomeDistrict[] = [
   { id: "forum-capitoline", name: "Forum Romanum & Capitoline", streets: "Via Sacra, Vicus Iugarius, Clivus Capitolinus and Via Lata",
     description: "Regio VIII: the political, legal and religious heart of the Empire, from the Senate and law courts to the Imperial Fora and Temple of Jupiter." },
@@ -33,13 +26,9 @@ export const romeDistricts: readonly RomeDistrict[] = [
     description: "Regiones I and II: Temple of Divus Claudius, Macellum Magnum, Castra Peregrina, the Lateran Basilica under construction on the razed Castra Nova, Case Romane, Baths of Severus, Porta Capena and the Aurelian Wall gates on the south-east." },
   { id: "esquiline", name: "Regio V Esquiliae & Sessorium", streets: "Clivus Suburanus, Via Labicana, Via Praenestina and Via Tiburtina",
     description: "Regio V on the Esquiline plateau: Porta Esquilina and its market, the Nymphaeum of Alexander, the imperial gardens of Maecenas, Lamia and Licinius, the Sessorian Palace with its amphitheatre and baths, and the Aurelian Wall gates on the east." },
+  { id: "quirinal", name: "Regiones VI-VII Alta Semita & Via Lata", streets: "Alta Semita, Vicus Longus, Via Salaria Vetus, Via Nomentana and Vicus Patricius",
+    description: "Regiones VI and VII on the Quirinal, the Viminal and the Pincian: the Baths of Diocletian and of Constantine, the temples of Serapis, Quirinus and the Sun, the gardens of Sallust and Lucullus, the emptied Praetorian Camp, and the walls and gates on the north." },
 ];
-
-const hours = (open: string, close: string): [number, number] => [minuteOf(open), minuteOf(close)];
-type Hours = readonly [string, string];
-const offer = (kind: string, satisfies: string[], [open, close]: Hours, apparatus?: string): PlaceAffordance =>
-  ({ kind, satisfies, hours: hours(open, close), ...(apparatus && { apparatus }) });
-const work = (open: Hours, apparatus: string): PlaceAffordance => offer("work", ["work"], open, apparatus);
 
 const morningCivic: Hours = ["06:30", "14:00"];
 const marketDay: Hours = ["06:00", "18:00"];
@@ -342,6 +331,8 @@ export const romePlaces: readonly RomePlace[] = [
   { id: "eq-domus-graziosa", name: "Domus of the Odyssey Landscapes", district: "esquiline", use: "archive",
     description: "Old house on the Cispian slope whose long room keeps a painted frieze of the travels of Odysseus.",
     affordances: [work(["07:00", "15:00"], "ideological"), offer("teach", ["teach", "leisure"], ["09:00", "14:00"], "ideological")] },
+  // Regiones VI-VII: Quirinal, Viminal & Via Lata
+  ...romeQuirinalPlaces,
 ];
 
 export function romePlace(id: string): RomePlace {

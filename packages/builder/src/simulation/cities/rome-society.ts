@@ -91,6 +91,7 @@ function romanRoutine(home: RomanHousehold, r: RomanResident, index: number): Tr
       : home.district === "aventine" ? "av-piscina-publica"
       : home.district === "caelian" ? "ca-macellum"
       : home.district === "esquiline" ? "eq-forum-esquilinum"
+      : home.district === "quirinal" ? "qu-area-thermarum"
       : "subura-lacus";
     trips.push(
       trip("morning-roll", home.id, r.place, 395 + stagger, "Walk", 14),
@@ -127,6 +128,7 @@ function romanRoutine(home: RomanHousehold, r: RomanResident, index: number): Tr
     : home.district === "aventine" ? "av-thermae-caracallae"
     : home.district === "caelian" ? "ca-thermae-severianae"
     : home.district === "esquiline" ? "eq-thermae-helenianae"
+    : home.district === "quirinal" ? "qu-thermae-diocletiani"
     : "rome-thermae";
   if (r.baths && r.place !== bathTarget && r.place !== "rome-thermae" && workEnd <= 840) {
     // Straight from morning business to the afternoon thermae (hours 7 to 9), then home for cena.
