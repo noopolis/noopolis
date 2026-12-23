@@ -24,7 +24,7 @@ export function lateranFixtures(frame: PlaceFrame): FloorFixtures[] {
   s.stack(hu - 6, -hv * 0.7, 4.6, 1.2, 1.2, p.brick, 5);
   s.stack(hu - 6, hv * 0.7, 4.6, 1.2, 1.0, p.wood, 4);
   s.bench(workU + 8, -hv * 0.45, 3.2, 0.9, 0.9); s.box(workU + 8, -hv * 0.45, 0.9, 1.2, 0.9, 0.5, p.marble);
-  s.box(workU + 14, hv * 0.4, 0, 3.0, 1.5, 0.6, p.lime);
+  s.box(workU + 14, hv * 0.33, 0, 3.0, 1.5, 0.6, p.lime);
   s.label("Unfinished east end: masons, mortar and column drums", workU + 10, 0, 2.4);
   // Apse with its stepped bench (synthronon) and the bishop's cathedra on the axis, and the altar under a silver ciborium.
   for (let i = 0; i < 9; i++) {
@@ -96,19 +96,18 @@ export function macellumFixtures(frame: PlaceFrame): FloorFixtures[] {
 
 /** Temple of Honos and Virtus: twin cellae on one podium, each with its bronze cult statue and a Syracusan spoil row. */
 export function honosVirtusFixtures(frame: PlaceFrame): FloorFixtures[] {
-  const s = openScene(frame, false), { p } = s, hu = s.halfU, hv = s.halfV, podium = 3.4;
+  const s = openScene(frame, false), { p } = s, hu = s.halfU, hv = s.halfV, podium = 0; // The cella floor: the podium below it belongs to the outside.
   s.slab(-hu, hu, -hv, hv, 0, p.trav, 0.05);
-  s.box(-hu * 0.1, 0, 0, hu * 1.8, 2 * hv, podium, p.trav);
-  s.slab(-hu * 0.9, hu * 0.7, -hv * 0.9, hv * 0.9, podium, p.marble, 0.1);
+  s.slab(-hu * 0.9, hu * 0.7, -hv * 0.9, hv * 0.9, podium, p.marble, 0.08);
   const wall = (u0: number, v0: number, u1: number, v1: number): void => s.wall(u0, v0, u1, v1, 0.9, 4.2, p.marble, podium);
   wall(-hu * 0.7, -hv * 0.7, -hu * 0.7, hv * 0.7); wall(-hu * 0.7, -hv * 0.7, hu * 0.2, -hv * 0.7); wall(-hu * 0.7, hv * 0.7, hu * 0.2, hv * 0.7);
   wall(-hu * 0.7, 0, hu * 0.2, 0); wall(hu * 0.2, -hv * 0.7, hu * 0.2, -1.6); wall(hu * 0.2, 1.6, hu * 0.2, hv * 0.7);
   for (const [v, name, attr, head] of [[-hv * 0.35, "Honos, laurelled, with cornucopia and spear", "cornucopia-rudder", "none"], [hv * 0.35, "Virtus, helmeted, with parazonium and spear", "spear", "helmet"]] as const) {
-    s.statue(-hu * 0.45, v, { heightM: 2.8, pose: head === "helmet" ? "armed" : "standing", attribute: attr, headgear: head, body: p.bronze, accent: p.gilt, pedestalH: 0.9, pedestalStone: p.marble, baseM: podium + 0.1, yawDeg: 0 });
+    s.statue(-hu * 0.45, v, { heightM: 2.8, pose: head === "helmet" ? "armed" : "standing", attribute: attr, headgear: head, body: p.bronze, accent: p.gilt, pedestalH: 0.9, pedestalStone: p.marble, baseM: podium + 0.08, yawDeg: 0 });
     s.altar(-hu * 0.1, v, 1.2, 0.9, 1.0);
     s.label(name + " (reconstructed from the coinage)", -hu * 0.45, v, podium + 4.2);
   }
-  for (const u of ROW(4, -hu * 0.5, hu * 0.1)) { s.statue(u, -hv * 0.62, { heightM: 1.6, pose: "athlete", body: p.bronze, pedestalH: 0.5, pedestalStone: p.trav, baseM: podium + 0.1, yawDeg: 90 }); }
+  for (const u of ROW(4, -hu * 0.5, hu * 0.1)) { s.statue(u, -hv * 0.62, { heightM: 1.6, pose: "athlete", body: p.bronze, pedestalH: 0.5, pedestalStone: p.trav, baseM: podium + 0.08, yawDeg: 90 }); }
   s.label("Spoils of Syracuse set up by Marcellus (Livy 25.40, attested)", -hu * 0.3, -hv * 0.62, podium + 2.4);
   for (const side of [-1, 1]) for (const v of ROW(4, 1.2, hv - 1.2)) s.stub(hu * 0.7 - 0.6, side * v, podium, 0.5, 4.2, p.marble);
   return s.faces();
