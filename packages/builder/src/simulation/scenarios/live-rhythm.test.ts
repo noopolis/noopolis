@@ -52,7 +52,9 @@ test("Imperial Rome is dark and still at 05:00 but for carters, who haul by nigh
   assert.ok(population >= 20000, `Rome's crowd is counted (${population})`);
   assert.ok(at0500 >= 0, "the session reached 05:00");
   assert.ok(at0500 <= population * 0.002, `at most 0.2% of Rome is out at 05:00, got ${at0500} of ${population}`);
-  const size = validatePopulation(populations.preset("imperial-rome")).groups?.find((group) => group.id === "night-carters")?.size;
+  const preset = populations.preset("imperial-rome");
+  assert.ok(preset);
+  const size = validatePopulation(preset).groups?.find((group) => group.id === "night-carters")?.size;
   const carters = population * (size && "share" in size ? size.share : 0);
   assert.ok(night > 0 && night <= carters, `only the ${carters} carters are out between 01:00 and 03:00 (${night})`);
   assert.equal(quiet, 0, "nobody is out while the carters unload");
