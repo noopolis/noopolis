@@ -176,7 +176,7 @@ export async function openWorldForCapture(
     { key: viewKey, value: JSON.stringify(viewState) },
   );
 
-  const params = new URLSearchParams({ project: project.id, quality: "high" });
+  const params = new URLSearchParams({ project: project.id, ...(process.env.NOOPOLIS_SWIFTSHADER ? {} : { quality: "high" }) });
   if (look) params.set("look", look);
   if (capture) params.set("capture", capture);
   for (const [key, value] of Object.entries(extra)) params.set(key, value);

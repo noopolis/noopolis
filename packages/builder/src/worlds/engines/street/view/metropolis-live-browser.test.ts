@@ -6,7 +6,7 @@ import { test } from "vitest";
 import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { emptyWorkspace, type Person, type Society } from "@noopolis/model";
 import { must } from "../../../shared/layout/layout-test-support.ts";
-import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
+import { cityLimit, launchChrome } from "../../../../../scripts/chrome-driver.ts";
 import { idleFor } from "../../../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
@@ -85,7 +85,7 @@ test("a metropolis resident is visible in the apartment, on the commute and at w
 });
 
 test("the city preset opens from Welcome, shows walkable paths and sleeps when hidden", {
-  skip: !driver, timeout: 30000,
+  skip: !driver, timeout: cityLimit(30_000),
 }, async t => {
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
