@@ -7,7 +7,7 @@
 // through the contract's ARKit shapes. Each frame lights the characters by a sky and a sun set from the scene's, or, in
 // the looks drawn offscreen first, outdoors by the city's own light (person-glb-light.ts).
 import {
-  CircleGeometry, Color, DirectionalLight, GLSL3, Group, HemisphereLight, Mesh, RawShaderMaterial, Scene,
+  CircleGeometry, Color, DirectionalLight, GLSL3, Group, HemisphereLight, Mesh, RawShaderMaterial, Scene, SkinnedMesh,
   type Material, type Object3D, type Texture,
 } from "three";
 import { cinematicLighting } from "../../core/index.ts";
@@ -224,6 +224,8 @@ export class PersonLayer {
 
   private forget(id: string, worn: Worn): void {
     for (const material of worn.owned) material.dispose();
+    // A clone has skeletons of its own, each with its bones in a texture.
+    worn.holder.traverse((node) => { if (node instanceof SkinnedMesh) node.skeleton.dispose(); });
     this.worn.delete(id);
   }
 

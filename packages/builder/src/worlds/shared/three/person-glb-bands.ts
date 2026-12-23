@@ -23,6 +23,15 @@ function weldSmoothNormals(geo: BufferGeometry, count: number): void {
   nAttr.needsUpdate = true;
 }
 
+/** Faces that moving the `tucked` corners under the band turned inside out: they would show the dark back of the cloth. */
+function turnedOver(idx: BufferAttribute, from: readonly Vector3[], to: readonly Vector3[], tucked: ReadonlyMap<number, Vector3>): number[] {
+  const facing = (at: readonly Vector3[], [a, b, c]: readonly [number, number, number]): Vector3 => at[b]!.clone().sub(at[a]!).cross(at[c]!.clone().sub(at[a]!));
+  return Array.from({ length: idx.count / 3 }, (_, t) => t).filter((t) => {
+    const face = [idx.getX(t * 3), idx.getX(t * 3 + 1), idx.getX(t * 3 + 2)] as const;
+    return face.some((i) => tucked.has(i)) && facing(from, face).dot(facing(to, face)) < 0;
+  });
+}
+
 /** Append a closed collar band and rebuilt torn sleeves into `garment`'s own BufferGeometry & Material (zero extra draw calls). */
 export function addCollarAndCuffBands(
   garment: SkinnedMesh, exposed: SkinnedMesh, cloned: Map<SkinnedMesh, BufferGeometry>,
@@ -32,6 +41,7 @@ export function addCollarAndCuffBands(
   if (!sp0 || !idx0) return [];
   const v = new Vector3(), gVerts: Vector3[] = [], expVerts: Vector3[] = [];
   for (let i = 0; i < sp0.count; i++) { garment.getVertexPosition(i, v).applyMatrix4(garment.matrixWorld); gVerts.push(v.clone()); }
+  const asWorn = [...gVerts];
   const spE = exposed.geometry.getAttribute("position") as BufferAttribute;
   for (let i = 0; i < spE.count; i++) { exposed.getVertexPosition(i, v).applyMatrix4(exposed.matrixWorld); expVerts.push(v.clone()); }
 
@@ -70,6 +80,11 @@ export function addCollarAndCuffBands(
       for (let i = 0; i < origN; i++) for (let j = 0; j < attr.itemSize; j++) next[i * attr.itemSize + j] = attr.getComponent(i, j);
       return new BufferAttribute(next, attr.itemSize);
     });
+  }
+  const index = geo.index!;
+  for (const t of turnedOver(index, asWorn, gVerts, tucked)) {
+    const b = index.getX(t * 3 + 1);
+    index.setX(t * 3 + 1, index.getX(t * 3 + 2)); index.setX(t * 3 + 2, b);
   }
   removeTriangles(geo, (t) => dropTris.has(t));
   const oldIdx = geo.index!.array as Uint16Array | Uint32Array;

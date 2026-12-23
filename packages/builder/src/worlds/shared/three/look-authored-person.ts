@@ -7,7 +7,7 @@ import { hemOf, lapSkirt, underLap, type DrawnPart, type Weights } from "./look-
 import { headOf, skullRing } from "./look-person-head.ts";
 import { drawPutBy, drawTrayOnly } from "./look-person-tray.ts";
 import { drawCane, drawScarf, drawSeatedBag, drawUmbrella } from "./look-person-gear.ts";
-import { seatContact, type Frame, type Person, type PersonPose, type Physique } from "./look-person-traits.ts";
+import { seatContact, sharedShape, type Frame, type Person, type PersonPose, type Physique } from "./look-person-traits.ts";
 import { remapped } from "./look-rest.ts";
 import { surfaceLight } from "./robot-body-geometry.ts";
 import type { Carry } from "./people-motion.ts";
@@ -190,7 +190,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
     const fitted = authored || name === shape || name === "legs" || name === "waist" || name === "untucked" || name === cut || name === "apron";
     const repaint = underwear && !authored && lingeriePaint(name, underwear.stockings);
     const mesh = weightedPart((onHead && !sitting ? level + "/" + pose + "/" : key)
-      + name + variant + (fittedLeg ? "/woman" : "") + (person.diner ? "/diner" : "") + (repaint ? "/lingerie" + underwear.stockings : "") + (name.startsWith("figure") ? outfitKey : ""), base, (sink, weights) => {
+      + name + variant + sharedShape(name, person, onHead) + (fittedLeg ? "/woman" : "") + (person.diner ? "/diner" : "") + (repaint ? "/lingerie" + underwear.stockings : "") + (name.startsWith("figure") ? outfitKey : ""), base, (sink, weights) => {
       const source = file.meshes.get(name);
       if (!source) throw new Error("Missing person mesh: " + name);
       const { indices, positions, partOf, fields } = source;
@@ -320,7 +320,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   const torso = figure ? (outfit.full ? "figure-full" : "figure") : shape;
   const parts = lying ? [part("quilt")] : [part(torso, top + untucked + (lap ? "/lap" : "")), figure ? part("arms-bare") : part(close && long ? "arms-long" : "arms", top),
     heels ? part("legs-heels", "/" + outfit.shoes) : part("legs", lap ? "/lap" : skirt ? "/bare" + (sitting ? "/" + cut : "") : trousers ? "/trousers" : "/shorts")];
-  parts.push(part("head", "/" + person.age + "/" + person.presents + "/" + person.shape + (close ? "/" + person.nose : ""), true));
+  parts.push(part("head", "/" + person.age + "/" + person.presents + "/" + person.shape + "/" + person.nose, true));
   if (!lying && person.hat !== "none") parts.push(part(person.hat, "/" + person.age, true));
   const carry: Carry = {};
   const result = { parts, carry, skin: base, drawn, headMap, portrait };
