@@ -66,3 +66,27 @@ it("keeps the close model on a car the eye stands beside, also with its middle b
   expect(seen(6)).toBe(near.body);
   expect(seen(-3)).toBe(near.body);
 });
+
+it("has flat cab sides and corners, with no edge across them in low light", () => {
+  for (const near of [true, false]) {
+    const { body } = vehicleAsset(car("cab"), near)!, corners = points(body), all = [...body.triangleIndices!].map((i) => corners[i]!);
+    const faces = new Map<string, { n: number[]; area: number }[]>();
+    for (let i = 0; i + 2 < all.length; i += 3) {
+      const three = [all[i]!, all[i + 1]!, all[i + 2]!] as const, [a, b, c] = three, low = Math.min(...three.map((p) => p.y)), high = Math.max(...three.map((p) => p.y));
+      // The outer skin from the skirt to the roof.
+      if (Math.min(...three.map((p) => p.x)) < 5.16 || low < 0.75 || high > 3.22 || Math.min(...three.map((p) => Math.abs(p.z))) < 0.85) continue;
+      const u = [b.x - a.x, b.y - a.y, b.z - a.z] as const, v = [c.x - a.x, c.y - a.y, c.z - a.z] as const;
+      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], area = Math.hypot(...n) / 2;
+      const unit = n.map((k) => k / area / 2 * Math.sign(n[2]! * a.z)), side = Math.abs(unit[2]!) > 0.95;
+      // Smaller parts lie inside; the corners lean back with the face only beside the windscreen.
+      if (area < 0.06 || Math.abs(unit[2]!) < 0.3 || !side && (low < 1.7 || high > 3.02)) continue;
+      const key = `${a.z > 0 ? "left" : "right"} ${side ? "side" : "corner"}`;
+      faces.set(key, [...faces.get(key) ?? [], { n: unit, area }]);
+    }
+    expect([...faces.keys()].sort()).toEqual(["left corner", "left side", "right corner", "right side"]);
+    for (const [key, parts] of faces) {
+      const flat = parts.reduce((most, part) => part.area > most.area ? part : most).n;
+      expect(Math.max(...parts.map(({ n }) => Math.acos(Math.min(1, n.reduce((sum, k, i) => sum + k * flat[i]!, 0))) * 180 / Math.PI)), key).toBeLessThan(1);
+    }
+  }
+});

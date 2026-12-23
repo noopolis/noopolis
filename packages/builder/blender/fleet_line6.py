@@ -133,10 +133,15 @@ FACE = [(.52, .46, .92), (.76, .10, 1.02), (1.10, 0, 1.06), (1.15, .10, 1.07), (
 
 def cab(body, spec, start, tip):
     half = spec["width"]/2
+    # The sides close in towards the tip on one plane, and every corner turns onto the face at the same angle: strips
+    # of flat faces, so no edge shows across them in low light.
+    taper, turn = (half-1.155)/(tip-.36-start), .24/.175
     def ring(y, back, w, inset=0):
         x = tip-back
-        side = min(half-inset, w+.075)
-        return [(start,y,half-inset), (x-.24,y,side), (x,y,w-.10), (x,y,.10-w), (x-.24,y,-side), (start,y,inset-half)]
+        depth = turn*(half-inset-taper*(x-start)-w+.10)/(1-turn*taper)
+        bend = x-depth
+        side = half-inset-taper*(bend-start)
+        return [(start,y,half-inset), (bend,y,side), (x,y,w-.10), (x,y,.10-w), (bend,y,-side), (start,y,inset-half)]
     insets = {level: depth for level, depth in ROOF}
     rings = [ring(y, back, w, insets.get(y, 0)) for y, back, w in FACE]
     # Side, corner and face paints of each strip, from the skirt to the roof.
@@ -187,8 +192,7 @@ def cab(body, spec, start, tip):
     body.tube(steel, (tip+.02,.55,.08), (tip+.12,.55,.08), .06, 8)
     for hand in (-1, 1):
         def wall(x, y, out):
-            f = (x-start)/(tip-.36-start)
-            return (x, y, hand*(half-(half-1.155)*max(0,f)+out))
+            return (x, y, hand*(half-taper*max(0,x-start)+out))
         def panel(paint, x0, x1, y0, y1, out, tile=0):
             points = [wall(x0,y0,out), wall(x1,y0,out), wall(x1,y1,out), wall(x0,y1,out)]
             body.face(paint, points if hand > 0 else points[::-1], tile)
