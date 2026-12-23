@@ -385,7 +385,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     },
     warmAncient() { materials.warmAncient(renderer); },
     // A band the last frame did not take up or a deferred shadow pass waits for the next frame.
-    uploading: () => light.pending() || sun.pending() || materials.paintingsPending(),
+    uploading: () => light.pending() || sun.pending() || materials.paintingsPending() || canal.pending(),
     memory: () => surface.memory(),
     characters: () => people.drawn(),
     dispose() {
