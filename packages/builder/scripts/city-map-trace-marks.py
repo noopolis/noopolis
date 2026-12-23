@@ -22,9 +22,10 @@ SIDE, PX, EDGE = photo.SIDE, photo.PX, photo.EDGE
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "city-map-marks.json")) as file:
     SHAPES = json.load(file)  # kind: rings of [forward, right] in metres, round the middle
 ROOM, REACH = .45, 1.3  # clear ground round a marking, and how far its middle may lie from where the trace found a piece
-FITS = {"straight": .77, "right": .77, "left": .77, "straight-right": .77, "straight-left": .77, "every-way": .77, "bicycle": .78, "bicycle-long": .66, "bus": .54, "bay": .8}
+FITS = {"straight": .77, "right": .77, "left": .77, "straight-right": .77, "straight-left": .77, "every-way": .77, "bicycle": .86, "bicycle-long": .66, "bus": .54, "bay": .87}
 CONTRAST = {"bicycle": .33, "bicycle-long": .33, "bus": .33}
 EVEN = .8  # the share of the ground round a sign that is as light as the rest of it: what lies beside a car is not
+GREY = 9  # how far from grey the ground round a sign may be
 STANDS, BROWN, UNEVEN = .3, 7, 36  # how far paint stands out (0 to 1), and how brown and how unlike the ground beside it may be
 SAND = .3  # the share of brown ground within three metres that makes a building site
 # What is no sign but fits one a little: lane dashes, a line and rows of short dashes. A sign has to beat them.
@@ -160,12 +161,14 @@ def fields(image, lab):
     return out
 
 
-def even(power, light, kind, at, turn):
-    """The share of the ground round a marking that is of one lightness, other paint aside."""
+def even(power, lab, kind, at, turn):
+    """The share of the ground round a marking that is of one lightness, other paint aside; none when it is green or brown."""
     hull = np.zeros(power.shape, np.uint8)
     cv2.fillPoly(hull, [cv2.convexHull(np.concatenate(lay(kind, at, turn)).astype(np.float32)).round().astype(np.int32)], 1)
-    ground = light[(cv2.dilate(hull, photo.disc(13)) > 0) & (cv2.dilate(hull, photo.disc(3)) == 0) & (cv2.dilate(power, photo.disc(3)) < .3)].astype(float)
-    return float((np.abs(ground - np.median(ground)) < 9).mean()) if ground.size > 40 else 0.
+    ground = lab[(cv2.dilate(hull, photo.disc(13)) > 0) & (cv2.dilate(hull, photo.disc(3)) == 0) & (cv2.dilate(power, photo.disc(3)) < .3)].astype(float)
+    if len(ground) < 40 or np.abs(np.median(ground[:, 1:], 0) - 128).max() > GREY:
+        return 0.
+    return float((np.abs(ground[:, 0] - np.median(ground[:, 0])) < 9).mean())
 
 
 def lay(kind, at, turn):
@@ -260,8 +263,11 @@ def work(job):
         if not kind:
             # A bicycle on a coat also faces who crosses it, and it is longer there.
             on = coated[int(at[1]), int(at[0])]
-            value, kind, place, turn = best_fit(power, at, ways + [way + 90 for way in ways], ("bicycle", "bay", *(("bicycle-long",) if on else ())))
-        if kind in CONTRAST | {"bay": 0} and not coated[int(at[1]), int(at[0])] and even(power, lab[..., 0], kind, place, turn) < EVEN:
+            both = ways + [way + 90 for way in ways]
+            value, kind, place, turn = best_fit(power, at, both, ("bay",))
+            if not kind:
+                value, kind, place, turn = best_fit(power, at, both, ("bicycle", *(("bicycle-long",) if on else ())))
+        if kind in CONTRAST | {"bay": 0} and not coated[int(at[1]), int(at[0])] and even(power, lab, kind, place, turn) < EVEN:
             continue
         if kind and sand[int(place[1]), int(place[0])] < SAND and contrast(power, kind, place, turn) > CONTRAST.get(kind, .52):
             found.append((value, kind, place, turn))

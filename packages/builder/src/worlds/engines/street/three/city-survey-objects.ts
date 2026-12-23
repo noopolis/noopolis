@@ -1,22 +1,23 @@
-// What the survey measured on the pavement, each at its own point: lamps by their kind, masts, signals, road signs by
-// their shape (no lettering), bollards, racks, benches, bins, cabinets, advertising columns, and the covers and gully
+// What the survey measured on the pavement, each at its own point: lamps by their kind, masts, signals, road signs and
+// the streets' name plates (city-survey-signs.ts), bollards, racks, benches, bins, cabinets, advertising columns, and the covers and gully
 // grates lying in the ground. Solids are models in metres shared by every copy; +x runs with the traffic beside them.
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { RESIDENT_SCALE, WALK_Y } from "../layout/city-map-levels.ts";
 import { drawLitfassColumn } from "../layout/berlin-street-props.ts";
 import { drawBerlinHaltestelle } from "../layout/skin-berlin.ts";
-import type { CitySurveyTile, SurveyObject } from "../layout/city-map-survey.ts";
+import { HUNG, NAME_STEP, type CitySurveyTile, type SurveyObject } from "../layout/city-map-survey.ts";
 import { citySolids, type Point2 } from "../../../shared/layout/index.ts";
 import { BackdropSink, rgb, type GroundSink, type Rgb } from "./city-backdrop-sink.ts";
 import { appendFaces, beam, block, seedAt } from "./city-detail-parts.ts";
-import { signPlates } from "./city-survey-signs.ts";
+import { namePlate, signPlates } from "./city-survey-signs.ts";
 import { SurveySurface } from "./city-survey-paving.ts";
 import { drawParkedCar, drawRackBikes } from "./city-survey-vehicles.ts";
 import { streetProp } from "./street-kit.ts";
 
 const SCALE = 1 / CITY_UNIT;
 const STEEL = rgb("#7d8284"), DARK = rgb("#3b4442"), LAMP_GREEN = rgb("#47544f"), CABINET = rgb("#a3a59d"), CABINET_TOP = rgb("#8b8d86");
-const BENCH = rgb("#8a6a48"), ORANGE = rgb("#d9651f"), IRON: Rgb = rgb("#4c4a47"), IRON_RIM = rgb("#6d6a65"), HEAD = rgb("#23282a");
+const BENCH = rgb("#8a6a48"), ORANGE = rgb("#d9651f"), IRON: Rgb = rgb("#4c4a47"), IRON_RIM = rgb("#6d6a65"), HEAD = rgb("#23282a"), BLACK = rgb("#232627");
+const BELL = rgb("#5c6f66"), GLASS = [rgb("#d9d9d2"), rgb("#6a4327"), rgb("#2f6b41")];
 const lit = (hex: string): Rgb => { const [r, g, b] = rgb(hex); return [r, g, -1 - b]; };
 const WARM = lit("#ffdda0"), WHITE_GLASS = lit("#fff0d2");
 
@@ -89,11 +90,6 @@ function build(sink: BackdropSink, { kind, detail }: SurveyObject, variant: numb
   switch (kind) {
     case "mast": shaft(sink, 0, 0, 0, 7.6, .12, .07, STEEL, sides); return;
     case "signal": signal(sink, variant === 1, sides); return;
-    case "sign": {
-      const hung = detail >= 4096, plates = signPlates(sink, detail % 4096, sides, hung ? -.09 : 0);
-      if (!hung) shaft(sink, .03, 0, 0, plates + .05, .03, .03, STEEL, Math.min(sides, 6));
-      return;
-    }
     case "column": {
       const solids = citySolids();
       drawLitfassColumn(solids, [0, 0, 0], 1, 101 + variant * 977);
@@ -110,6 +106,12 @@ function build(sink: BackdropSink, { kind, detail }: SurveyObject, variant: numb
       if (!detail) shaft(sink, 0, 0, 0, 1.15, .035, .035, STEEL, 6);
       shaft(sink, 0, -.02, .45, 1.02, .17, .2, ORANGE, sides);
       shaft(sink, 0, -.02, 1.02, 1.12, .21, .13, ORANGE, sides);
+      return;
+    case "glass":
+      // A rounded bell of grey-green plastic with a round hole on both sides and a band in the glass's colour.
+      for (const [y0, y1, r0, r1] of [[.06, .3, .56, .66], [.3, 1.05, .66, .66], [1.05, 1.4, .66, .5], [1.4, 1.6, .5, .18]] as const) shaft(sink, 0, 0, y0, y1, r0, r1, BELL, sides + 2);
+      shaft(sink, 0, 0, .78, .98, .67, .67, GLASS[detail] ?? BELL, sides + 2);
+      for (const side of [-1, 1]) disc(sink, side * .6, 1.2, 0, .1, BLACK, sides);
       return;
     case "rack":
       for (const x of [-.4, .4]) shaft(sink, x, 0, 0, .8, .024, .024, STEEL, 6);
@@ -133,8 +135,10 @@ function build(sink: BackdropSink, { kind, detail }: SurveyObject, variant: numb
       haltestelle(sink, 1.62, -.5);
       return;
     default:
-      shaft(sink, 0, 0, 0, .82, .045, .045, DARK, sides);
-      shaft(sink, 0, 0, .82, .9, .06, .02, DARK, sides);
+      // Black iron with a ball on top.
+      shaft(sink, 0, 0, 0, .1, .055, .05, BLACK, sides);
+      shaft(sink, 0, 0, .1, .8, .04, .036, BLACK, sides);
+      for (const [y0, y1, r0, r1] of [[.79, .83, .02, .055], [.83, .87, .055, .055], [.87, .91, .055, .02]] as const) shaft(sink, 0, 0, y0, y1, r0, r1, BLACK, sides);
   }
 }
 
@@ -143,6 +147,39 @@ function haltestelle(sink: BackdropSink, x: number, z: number): void {
   const solids = citySolids(), size = RESIDENT_SCALE * CITY_UNIT;
   drawBerlinHaltestelle(solids, 0, 0);
   appendFaces(sink, solids.faces.map((face) => ({ ...face, points: face.points.map(([a = 0, b = 0, c = 0]) => [x - c * size, Math.max(0, b * size), z + a * size]) })));
+}
+
+// Plates and their posts differ from one to the next, so they join the tile's own triangles instead of one model each.
+const signs = new Map<number, Float32Array>();
+function made(make: (sink: BackdropSink) => void): Float32Array {
+  const sink = new BackdropSink(1 << 12, "berlin");
+  make(sink);
+  return sink.result();
+}
+function stamp(sink: BackdropSink, made: Float32Array, { at: [x, z], yaw }: SurveyObject): void {
+  const out = made.slice(), c = Math.cos(yaw) * SCALE, s = Math.sin(yaw) * SCALE;
+  for (let i = 0; i < out.length; i += 6) {
+    const a = made[i]!, b = made[i + 2]!;
+    out[i] = x + c * a - s * b;
+    out[i + 1] = WALK_Y + made[i + 1]! * SCALE;
+    out[i + 2] = z + s * a + c * b;
+  }
+  sink.append(out);
+}
+function drawName(sink: BackdropSink, object: SurveyObject): void {
+  const { detail, name = "" } = object, post = detail % 2 === 1;
+  stamp(sink, made((own) => {
+    if (post) shaft(own, 0, 0, 0, 3.2, .03, .03, STEEL, 6);
+    namePlate(own, name, detail % NAME_STEP > 1 ? 2.9 : 2.6, post ? .03 : .09);
+  }), object);
+}
+function drawSign(sink: BackdropSink, object: SurveyObject): void {
+  const { detail } = object, known = signs.get(detail) ?? made((own) => {
+    const hung = detail >= HUNG, top = signPlates(own, detail % HUNG, hung ? -.09 : 0);
+    if (!hung) shaft(own, .03, 0, 0, top + .05, .03, .03, STEEL, 6);
+  });
+  signs.set(detail, known);
+  stamp(sink, known, object);
 }
 
 const UNPAINTED = [0, 0, 0] as const;
@@ -179,14 +216,16 @@ function setIn(ground: GroundSink, layer: number, { kind, at: [x, z], yaw }: Sur
 /** Draws a tile's surveyed objects: solids as shared models, covers into ground layer `layer`. */
 export function drawSurveyObjects(sink: BackdropSink, ground: GroundSink, layer: number, tile: CitySurveyTile): void {
   for (const object of tile.objects) {
-    const { kind, at: [x, z], yaw, detail } = object;
+    const { kind, at: [x, z], yaw } = object;
     if (kind === "manhole" || kind === "gully") { setIn(ground, layer, object); continue; }
-    if (kind === "lamp-wall") continue;
+    if (kind === "lamp-wall" || kind === "cycle-field") continue;
+    if (kind === "sign") { drawSign(sink, object); continue; }
+    if (kind === "name") { drawName(sink, object); continue; }
     if (kind === "car") { drawParkedCar(sink, object); continue; }
     if (kind === "rack") drawRackBikes(sink, object);
     if (kind === "bench" && streetProp(sink, "bench", x, WALK_Y, z, yaw + Math.PI)) continue;
     const seed = seedAt(x, z, 11), variant = kind === "column" ? seed % 4 : kind === "signal" ? +(Math.abs(Math.sin(yaw)) > .7) : 0;
     const [near, far] = modelOf(object, variant);
-    sink.props.push({ near, far, at: [x, WALK_Y, z], scale: SCALE, yaw: detail >= 4096 || kind !== "column" ? yaw : 0, ink: UNPAINTED });
+    sink.props.push({ near, far, at: [x, WALK_Y, z], scale: SCALE, yaw: kind !== "column" ? yaw : 0, ink: UNPAINTED });
   }
 }

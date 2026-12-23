@@ -1,12 +1,14 @@
 import { expect, test } from "vitest";
-import type { SurveyUse } from "../src/worlds/engines/street/layout/city-map-survey.ts";
+import { NAME_STEP, SURVEY_SIGNS, type SurveyUse } from "../src/worlds/engines/street/layout/city-map-survey.ts";
 import type { Point2 } from "../src/worlds/shared/layout/index.ts";
 import { pointInRing } from "../src/worlds/engines/street/layout/city-map-plane.ts";
 import { clearLanes } from "./city-map-bake-survey-trees.ts";
 import { fillGaps } from "./city-map-bake-survey-gaps.ts";
 import { AreaIndex, cutArea, cutLine } from "./city-map-bake-survey-geometry.ts";
-import { paintLine, realPaint } from "./city-map-bake-survey-marks.ts";
+import { layMark, paintLine, realPaint } from "./city-map-bake-survey-marks.ts";
+import { crossings, namePlates } from "./city-map-bake-survey-names.ts";
 import { placeObjects, type Placed } from "./city-map-bake-survey-objects.ts";
+import { packSigns, signCode, signsOf, unpackSigns } from "./city-map-bake-survey-signs.ts";
 import { fillRacks, parkCars } from "./city-map-bake-survey-parking.ts";
 import { standStops, stopKerb } from "./city-map-bake-survey-stops.ts";
 import { shiftWalks } from "./city-map-bake-survey-shift.ts";
@@ -88,15 +90,14 @@ test("a lane line is painted three metres in nine and an edge line through", () 
   expect(area(edge[0]!)).toBeCloseTo(27 * .12);
 });
 
-test("traced paint loses rails, kerb stones, lone specks, car parts and what shines in a tree", () => {
-  const line = (...points: Point2[]) => ({ line: points, width: .12 }), letter = (x: number): Point2[] => box(x, x + .5, 2.6, 4.4);
+test("traced paint loses rails, kerb stones, lone specks and what shines in a tree", () => {
+  const line = (...points: Point2[]) => ({ line: points, width: .12 });
   const lane = line([0, 2], [30, 2]), side = line([0, -18.4], [30, -18.4]), rails = [-.72, .72, -20.35, -18.89].map((z) => line([0, z], [30, z])), dashes = [50, 50.7, 51.4].map((x) => line([x, 4], [x + .5, 4]));
-  const { lines, areas } = realPaint({ lines: [lane, side, ...rails, ...dashes, line([0, 9.2], [2, 9.2]), line([70, 4], [70.4, 4]), line([90, 4], [91, 4])], areas: [letter(10), letter(20), letter(60), box(12, 13, 2.6, 3.4)] }, {
+  const lines = realPaint([lane, side, ...rails, ...dashes, line([0, 9.2], [2, 9.2]), line([70, 4], [70.4, 4]), line([90, 4], [91, 4])], {
     road: () => true, tree: ([x], reach) => Math.abs(x - 90) < reach || Math.abs(x - 20) < reach, track: ([x, z], reach) => [0, -20].map((at): Point2 => [x, at]).find(([, at]) => Math.abs(z - at) < reach),
     kerb: ([x, z], reach) => Math.abs(z - 9) < reach ? [x, 9] : undefined,
   });
   expect(lines).toEqual([lane, side, ...dashes]);
-  expect(areas).toEqual([letter(10)]);
 });
 
 test("a sidewalk mapped on the road draws on the pavement on its own side", () => {
@@ -166,4 +167,44 @@ test("the map's pavement in front of a surveyed kerb is filled in as road", () =
     expect(fill([], [], [line]).road.some(([outer]) => pointInRing([30, 10.8], outer!))).toBe(filled);
   // A tree shows that the survey left a piece of pavement out.
   expect(fill([[20, 10.9]]).walk.some(([outer]) => pointInRing([30, 10.8], outer!))).toBe(true);
+});
+
+test("a road sign shows the picture of its number in the traffic code", () => {
+  const kind = (code: string): string | undefined => SURVEY_SIGNS[(signCode(code) >> 2) - 1];
+  expect(["274-30", "274.1", "e224-41", "209-10", "1022-10", "1047-3"].map(kind)).toEqual(["speed-30", "zone-30", "tram", "turn-left", "note-bicycle", "note"]);
+  // The arrow of a stopping sign says which way its stretch runs.
+  expect(["283", "283-10", "283-20", "283-30"].map((code) => signCode(code) & 3)).toEqual([0, 1, 2, 3]);
+  expect(["SZ", "437", "", "None"].map(signCode)).toEqual([0, 0, 0, 0]);
+  const plates = unpackSigns(signsOf("283-20, SZ, 1022-10"));
+  expect(plates).toEqual([signCode("283-20"), signCode("1022-10")]);
+  expect(packSigns(plates)).toBe(signsOf("283-20, SZ, 1022-10"));
+});
+
+test("a marking lies at its place, turned to its heading", () => {
+  const [ring] = layMark([[[2, 0], [0, 1]]], [10, 10], Math.PI / 2);
+  // Toward the east, its right side to the south.
+  expect(ring!.map((p) => p.map((v) => +v.toFixed(6)))).toEqual([[12, 10], [10, 11]]);
+});
+
+test("a crossing names both its streets once, on a clear post by the kerb", () => {
+  const across = (z: number) => ({ name: "Querstraße", points: [[50, z - 40], [50, z], [50, z + 40]] as Point2[] });
+  // Two carriageways of one street 12 m apart make one crossing.
+  const lines = [{ name: "Lange Straße", points: [[0, 0], [50, 0], [100, 0]] as Point2[] }, { name: "Lange Straße", points: [[0, 12], [50, 12], [100, 12]] as Point2[] }, across(0), across(12)];
+  expect(crossings(lines)).toHaveLength(1);
+  const road = ([x, z]: Point2): boolean => z > -4 && z < 16 || Math.abs(x - 50) < 4;
+  const world = { measured: [], poles: [], free: (p: Point2) => !road(p) && p[1] < 0 && p[1] > -5, hangs: (p: Point2) => !road(p) };
+  const { placed, names } = namePlates(lines, world);
+  expect(names).toEqual(["Lange Straße", "Querstraße"]);
+  expect(placed.map(({ detail }) => [Math.floor(detail / NAME_STEP), detail % NAME_STEP])).toEqual([[0, 1], [1, 2]]);
+  for (const { at, yaw } of placed) expect(road([at[0] + Math.cos(yaw), at[1] + Math.sin(yaw)])).toBe(false);
+  // A measured name post comes first, and no post at all without a clear place.
+  expect(namePlates(lines, { ...world, measured: [[42, -9]] }).placed[0]!.at).toEqual([42, -9]);
+  expect(namePlates(lines, { ...world, free: () => false }).counts).toEqual({ "crossings without a place for their names": 1 });
+});
+
+test("the open map adds a row of bows only where the survey counts none", () => {
+  const racks = { layer: "racks", at: [50, -2] as Point2, ring: [[50, -2]] as Point2[], properties: { places: 6 } }, bow = { ...racks, layer: "bq_fahrradstaender", at: [55, -2] as Point2, ring: [[54.5, -2], [55.5, -2]] as Point2[] };
+  const world = { kerbs: [kerb.line], houses: new AreaIndex<true>(), trees: [], furniture: [], driven: ([, z]: Point2) => z > 0 };
+  expect(placeObjects([racks], world).placed.map(({ at }) => Math.round(at[0] * 100))).toEqual(expect.arrayContaining([4895, 5000, 5105]));
+  expect(placeObjects([racks, bow], world).placed).toHaveLength(1);
 });

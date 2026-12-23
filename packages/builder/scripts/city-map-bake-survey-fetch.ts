@@ -1,5 +1,5 @@
 // Fetches a city's open street survey (Berlin: Straßenbefahrung, WFS) for the baked street surfaces:
-// one GeoJSON file per layer, paged, one request at a time with a pause between requests.
+// one GeoJSON file per layer, paged, one request at a time with a pause between requests, and what only the open map knows.
 // Caches in .local/survey/<cityId>/ (gitignored) unless a folder is given.
 // Usage:
 //   node --conditions=noopolis-source packages/builder/scripts/city-map-bake-survey-fetch.ts berlin [folder] [--bbox south,west,north,east]
@@ -13,6 +13,7 @@ import type { SettledMap } from "../src/worlds/engines/street/layout/city-map-se
 import { DRIVABLE_WAYS, wayHalfWidth } from "../src/worlds/engines/street/layout/city-map-way-width.ts";
 
 const SERVICE = "https://gdi.berlin.de/services/wfs/";
+const OPEN_MAP = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
 const PAGE = 2000, PAUSE_MS = 600;
 
 /** The survey layers the bake reads, surfaces first. */
@@ -47,6 +48,25 @@ async function page(layer: string, bbox: string, start: number): Promise<Page> {
   }
 }
 
+interface Found { tags: Record<string, string>; lat?: number; lon?: number; center?: { lat: number; lon: number }; geometry?: { lat: number; lon: number }[] }
+// What the open map knows and the survey does not: cycle streets, bicycle stands with their places, glass containers.
+async function openMap(bbox: string): Promise<unknown[]> {
+  const data = `[out:json][timeout:90][bbox:${bbox}];way["bicycle_road"="yes"];out tags geom;nwr["amenity"="bicycle_parking"];out tags center;nwr["amenity"="recycling"]["recycling:glass_bottles"="yes"];out tags center;`;
+  let found: Found[] | undefined;
+  for (const url of OPEN_MAP) {
+    const response = await fetch(url, { method: "POST", body: new URLSearchParams({ data }), headers: { "User-Agent": "city-map-bake/1.0" }, signal: AbortSignal.timeout(120_000) });
+    if (response.ok) { found = (await response.json() as { elements: Found[] }).elements; break; }
+  }
+  if (!found) throw new Error("The open map does not answer.");
+  return found.flatMap(({ tags, lat, lon, center, geometry }) => {
+    const at = center ?? { lat, lon }, look = tags.bicycle_road ? "cycle-street" : tags.amenity === "recycling" ? "glass" : "racks";
+    // Stands in houses and yards, and other kinds than the city's bows, are no part of the street.
+    if (look === "racks" && (!/^(stands|wide_stands)$/.test(tags.bicycle_parking ?? "") || tags.indoor === "yes" || /^(private|no|customers)$/.test(tags.access ?? "")) || look === "glass" && tags.location === "underground") return [];
+    return [{ type: "Feature", properties: { look, places: Number(tags.capacity) || 0 },
+      geometry: geometry ? { type: "LineString", coordinates: geometry.map((p) => [p.lon, p.lat]) } : { type: "Point", coordinates: [at.lon, at.lat] } }];
+  });
+}
+
 if (process.argv[1]?.endsWith("city-map-bake-survey-fetch.ts")) {
   const args = process.argv.slice(2), at = args.indexOf("--bbox"), given = at < 0 ? undefined : args.splice(at, 2)[1];
   const id = args[0] ?? "berlin", folder = resolve(args[1] ?? join(".local/survey", id));
@@ -67,6 +87,11 @@ if (process.argv[1]?.endsWith("city-map-bake-survey-fetch.ts")) {
     }
     await writeFile(file, JSON.stringify({ type: "FeatureCollection", features }));
     console.log(layer, features.length);
+  }
+  if (!existsSync(join(folder, "map_extras.json"))) {
+    const features = await openMap(bbox);
+    await writeFile(join(folder, "map_extras.json"), JSON.stringify({ type: "FeatureCollection", features }));
+    console.log("map_extras", features.length);
   }
   // The map's own roads as a layer of the same folder: city-map-trace-photo.py looks at them where the survey has none.
   const plane = cityProjection(city.map.origin), read = async (name: string): Promise<unknown> => JSON.parse(await readFile(join("packages/registry/cities", id, name), "utf8"));

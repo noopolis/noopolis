@@ -16,6 +16,7 @@ import { SIDEWALK_Y } from "./city-detail-streets.ts";
 import { HALF_GAUGE, TRAM_WIRE } from "./city-detail-rails.ts";
 import { LAYERS } from "./city-ground-layers.ts";
 import { SurveySurface, surveyGround } from "./city-survey-paving.ts";
+import { drawCycleField } from "./city-survey-fields.ts";
 import { drawSurveyObjects } from "./city-survey-objects.ts";
 import { loadParkedVehicles } from "./city-survey-vehicles.ts";
 import { drawTramWires, trackRuns } from "./city-survey-wires.ts";
@@ -153,6 +154,7 @@ export function* drawSurvey(sink: BackdropSink, ground: GroundSink, index: Detai
   pits(ground, tile);
   // Lines come after the coats they lie on: of one layer's pieces the later wins.
   for (const { green, ring } of tile.coats) ground.polygon(PAINT, [ring], ROAD_LEVEL + .001, COATS[green ? "green" : "red"].color, paved(SurveySurface.paint, 0));
+  for (const object of tile.objects) if (object.kind === "cycle-field") drawCycleField(ground, PAINT, ROAD_LEVEL + .001, object);
   for (const ring of tile.marks) ground.polygon(PAINT, [ring], ROAD_LEVEL + .001, WHITE.color, paved(WHITE.surface, 0));
   rails(ground, index, items, tile);
   yield;
