@@ -352,9 +352,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         : vehicleTraffic;
       const map = city.mapCity && cityMapLoaded(city.mapCity) ? cityMapFor(city.mapCity, city.mapArea) : undefined;
       const baseVehicles = stationHallTrains(responses(roadBodies, canHaveRoadTraffic ? map : undefined, layer.frame), map);
-      const stationRiders = openUnderground
-        ? undergroundStationRiders(openUnderground, poses, vehicleTraffic, scale, renderTick, maxDepthMetres)
-        : [];
+      const stationRiders = openUnderground ? undergroundStationRiders(openUnderground, poses, vehicleTraffic, scale, renderTick, maxDepthMetres) : [];
       const frameVehicles = openUnderground
         ? baseVehicles.map(v => isVisibleUndergroundVehicle(v, openUnderground, maxDepthMetres) ? { ...v, underground: false } : v)
         : baseVehicles;
