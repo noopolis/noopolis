@@ -117,10 +117,10 @@ export function paintTilePhotoFacades(
     if (!fade || !tile.photoFacades.length) continue;
     const chunks = tiles.get(tile)?.[5];
     if (!chunks) continue;
-    for (const [i, { zone, count, spans, plain = false }] of tile.photoFacades.entries()) {
+    for (const [i, { zone, count, spans }] of tile.photoFacades.entries()) {
       const tier = plan?.get(zone) ?? "phone";
       if (tier === "none") continue;
-      const base = materials.photoFacade(zone, plain, renderer, tier === "full");
+      const base = materials.photoFacade(zone, renderer, tier === "full");
       if (!base) continue;
       const mat = materials.faded(base, fade), out = [...spans].flatMap(([building, span]) => backdrop.hidden?.has(building) ? [span] : []);
       for (const geo of around(chunks[i]!, count, out)) {

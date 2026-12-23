@@ -70,13 +70,13 @@ describe("city-photo-facades", () => {
     assert.ok(box !== null, "expected non-null tile box for De Rode Hoed tile");
 
     const tile = level.build(col, row);
-    assert.ok(tile.photoFacades && tile.photoFacades.length >= 2, "expected textured front chunk and 3D relief/side chunk");
-    const textured = tile.photoFacades.find((c) => c.zone === "z_m1_m2" && !c.plain);
-    const relief = tile.photoFacades.find((c) => c.plain);
-    assert.ok(textured && textured.vertices.length >= 8 * 6 * photoFacadeFloats);
-    assert.ok(relief && relief.vertices.length > 0);
-    assert.equal(textured.vertices.length % photoFacadeFloats, 0);
-    assert.equal(relief.vertices.length % photoFacadeFloats, 0);
+    assert.ok(tile.photoFacades, "expected photo walls");
+    // One draw for all houses of a picture: the photo, its caps and the side walls.
+    assert.deepEqual(tile.photoFacades.map((c) => c.zone), ["z_m1_m2"]);
+    const { vertices } = tile.photoFacades[0]!, modes = new Set<number>();
+    assert.equal(vertices.length % photoFacadeFloats, 0);
+    for (let i = 11; i < vertices.length; i += photoFacadeFloats) modes.add(vertices[i]!);
+    assert.ok([0, 1, 2].every((mode) => modes.has(mode)), `modes ${[...modes].join(" ")}`);
 
     const spec = photoFacadeSpec("amsterdam");
     assert.ok(spec && spec.atlases.get("z_m1_m2")?.phoneFile === "z_m1_m2_sm.webp");
@@ -120,7 +120,7 @@ describe("city-photo-facades", () => {
     const col = Math.floor((target.centre[0] - index.left) / level.size);
     const row = Math.floor((target.centre[1] - index.near) / level.size);
     const tile = level.build(col, row);
-    const textured = tile.photoFacades?.find((c) => c.zone === "pilot_cam1" && !c.plain);
+    const textured = tile.photoFacades?.find((c) => c.zone === "pilot_cam1");
     assert.ok(textured, "expected pilot_cam1 textured chunk");
 
     let hasMode3Recessed = false, hasMode4Door = false;
@@ -164,7 +164,7 @@ describe("city-photo-facades", () => {
     const level = photoFacadeLevels(map, index, 1.5)[0]!;
     const col = Math.floor((target.centre[0] - index.left) / level.size);
     const row = Math.floor((target.centre[1] - index.near) / level.size);
-    const textured = level.build(col, row).photoFacades?.find((c) => c.zone === "pilot_cam1" && !c.plain);
+    const textured = level.build(col, row).photoFacades?.find((c) => c.zone === "pilot_cam1");
     assert.ok(textured);
     let hasRecessedGlass = false, hasFlushGlass = false;
     for (let i = 0; i < textured.vertices.length; i += photoFacadeFloats) {
@@ -180,13 +180,13 @@ describe("city-photo-facades", () => {
   it("closes ImageBitmap textures and disposes their materials on city switch", () => {
     const surfaces = new PhotoFacadeSurfaces();
     surfaces.configure({ city: "amsterdam", baseUrl: "/cities/amsterdam/facades/", atlases: new Map() });
-    assert.equal(surfaces.materialFor("pilot_cam1", false, {} as never, {}, false), null, "no walls before their picture");
+    assert.equal(surfaces.materialFor("pilot_cam1", {} as never, {}, false), null, "no walls before their picture");
     let closed = 0;
     const fakeTex = new DataTexture(new Uint8Array(4), 1, 1, RGBAFormat, UnsignedByteType);
     (fakeTex as unknown as { image: { close: () => void } }).image = { close: () => { closed++; } };
     const zones = (surfaces as unknown as { zones: Map<string, { texture: unknown }> }).zones;
     zones.get("pilot_cam1")!.texture = fakeTex;
-    const mat = surfaces.materialFor("pilot_cam1", false, {} as never, {}, false)!;
+    const mat = surfaces.materialFor("pilot_cam1", {} as never, {}, false)!;
     let disposed = 0;
     mat.addEventListener("dispose", () => { disposed++; });
     surfaces.configure(null);

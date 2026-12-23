@@ -2,8 +2,8 @@
 // Loads only the spatial zones visible near the camera, uses half-res _sm.webp on phones or mid/overview distances
 // (seamlessly changing size as the camera moves), and frees the sheets the camera has left behind.
 import {
-  ClampToEdgeWrapping, DataTexture, DoubleSide, GLSL3, LessEqualDepth, LinearFilter, LinearMipmapLinearFilter,
-  NoBlending, NoColorSpace, RawShaderMaterial, RGBAFormat, Texture, UnsignedByteType,
+  ClampToEdgeWrapping, DoubleSide, GLSL3, LessEqualDepth, LinearFilter, LinearMipmapLinearFilter,
+  NoBlending, NoColorSpace, RawShaderMaterial, Texture,
   type WebGLRenderer,
 } from "three";
 import { photoFacadeFragmentShader, photoFacadeVertexShader } from "./photo-facade-shader.ts";
@@ -33,17 +33,10 @@ interface ZoneEntry {
 const RETRY_AFTER = [5_000, 30_000];
 
 export class PhotoFacadeSurfaces {
-  private readonly placeholder: DataTexture;
   private readonly zones = new Map<string, ZoneEntry>();
-  private untexturedMat: RawShaderMaterial | null = null;
   private spec: PhotoFacadeAtlasSpec | null = null;
   private ready: Set<string> | null = null;
   private disposed = false;
-
-  constructor() {
-    this.placeholder = new DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1, RGBAFormat, UnsignedByteType);
-    this.placeholder.needsUpdate = true;
-  }
 
   /** Registers the active city's photo facade atlas directory; frees the textures and materials of the city before.
    *  `ready` holds, from here on, the zones whose picture is on the graphics card. */
@@ -55,11 +48,9 @@ export class PhotoFacadeSurfaces {
     for (const [zone, entry] of this.zones) if (entry.texture) ready?.add(zone);
   }
 
-  /** The shader material of a zone's photo walls (or of its `plain` ones: sides, backs, caps), or null while its picture is
-   *  not on the graphics card. Asks for the picture that suits the distance. */
+  /** The shader material of a zone's photo walls, or null while its picture is not on the graphics card. Asks for the picture that suits the distance. */
   materialFor(
     zone: string,
-    plain: boolean,
     renderer: WebGLRenderer,
     sharedUniforms: Readonly<Record<string, { value: unknown }>>,
     wantFull = true,
@@ -70,7 +61,6 @@ export class PhotoFacadeSurfaces {
     entry.want = want;
     if (entry.tier !== want && entry.loadingTier === "none" && entry.failures <= RETRY_AFTER.length && performance.now() >= entry.retryAt) this.startLoad(zone, entry, want, renderer);
     if (!entry.texture) return null;
-    if (plain) return (this.untexturedMat ??= this.makeMaterial(this.placeholder, sharedUniforms));
     return (entry.material ??= this.makeMaterial(entry.texture, sharedUniforms));
   }
 
@@ -94,9 +84,6 @@ export class PhotoFacadeSurfaces {
   dispose(): void {
     this.disposed = true;
     this.clearZones();
-    this.untexturedMat?.dispose();
-    this.untexturedMat = null;
-    this.placeholder.dispose();
   }
 
   private clearZones(): void {

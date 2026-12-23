@@ -352,7 +352,7 @@ export class SceneMaterials {
   configurePhotoFacades(spec: PhotoFacadeAtlasSpec | null, ready?: Set<string>): void { this.photoFacadeSurfaces.configure(spec, ready); }
   keepPhotoFacades(at: readonly [number, number], sharp: boolean): ReadonlyMap<string, PhotoFacadeTier> { return this.photoFacadeSurfaces.keep(at, sharp); }
   photoFacadesPending(): boolean { return this.photoFacadeSurfaces.pending(); }
-  photoFacade(zone: string, plain: boolean, renderer: WebGLRenderer, wantFull: boolean): RawShaderMaterial | null { return this.photoFacadeSurfaces.materialFor(zone, plain, renderer, { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.detail }, wantFull); }
+  photoFacade(zone: string, renderer: WebGLRenderer, wantFull: boolean): RawShaderMaterial | null { return this.photoFacadeSurfaces.materialFor(zone, renderer, { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.detail }, wantFull); }
 
   dispose(): void {
     for (const material of [...this.fixed.values(), ...this.blends, ...this.surfaceBlends]) material.dispose();

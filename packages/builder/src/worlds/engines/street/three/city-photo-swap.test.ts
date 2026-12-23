@@ -64,6 +64,11 @@ it("never leaves a house open or draws it twice while its picture is late, fails
     assert.ok(now.photographed > shown, `${zone} swaps in the next frame`);
     shown = now.photographed;
   }
+  // With every picture there, one piece is left out of a house tile, however many of its houses have a photo.
+  for (const { z: zone } of manifest.edges) drawn.photoReady!.add(zone);
+  const pieces = (out: readonly (readonly [number, number])[]): number => out.filter(([from], i) => !i || from !== out[i - 1]![1]).length;
+  const homes = frame().tiles.filter(({ tile }) => tile.level === HOUSE_LEVEL), left = homes.map((d) => [d.flats.length, pieces(d.flats), pieces(d.facades)] as const);
+  assert.ok(left.some(([houses]) => houses >= 5) && left.every(([, flats, facades]) => flats <= 1 && facades <= 1), JSON.stringify(left));
   // Opened, a photographed house goes whole: its built self, the rest of its photographed self and its photo walls.
   const open = [...zoneOf.keys()].find((b) => drawn.photoReady!.has(zoneOf.get(b)!) && drawn.tiles.some(({ tile }) => tile.photoFacades.some((c) => c.spans.has(b))))!;
   const opened = painter.frame(backdrop, view, true, mapBuildingId(open))!;

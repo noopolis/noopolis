@@ -60,7 +60,7 @@ class PhotoSink {
   }
 }
 
-function emitPhotoFront(sink: PhotoSink, relief: PhotoSink, building: MapBuilding, edge: PhotoFacadeEdge): void {
+function emitPhotoFront(sink: PhotoSink, building: MapBuilding, edge: PhotoFacadeEdge): void {
   const ring = building.rings[0] ?? [];
   if (edge.e >= ring.length) return;
   const a = ring[edge.e]!, c = ring[(edge.e + 1) % ring.length]!;
@@ -120,7 +120,7 @@ function emitPhotoFront(sink: PhotoSink, relief: PhotoSink, building: MapBuildin
       const cnx = segDy * (-nz), cny = segDz * (-nx) - segDx * (-nz), cnz = -segDy * (-nx);
       const cl = Math.hypot(cnx, cny, cnz) || 1;
       const cn: readonly [number, number, number] = cny >= 0 ? [cnx / cl, cny / cl, cnz / cl] : [-cnx / cl, -cny / cl, -cnz / cl];
-      relief.quad(
+      sink.quad(
         [x0, yTop0, z0], [x1, yTop1, z1], [bx1, yTop1, bz1], [bx0, yTop0, bz0],
         cn, capUv, capUv, capUv, capUv, capMeta, capMeta, capMeta, capMeta,
       );
@@ -128,7 +128,7 @@ function emitPhotoFront(sink: PhotoSink, relief: PhotoSink, building: MapBuildin
       const [wr, wg, wb] = edge.rgb;
       const backUv: readonly [number, number] = [wr / 255, wg / 255];
       const backMeta: readonly [number, number, number, number] = [0, 0, wb / 255, 2];
-      relief.quad(
+      sink.quad(
         [bx1, lipBot1, bz1], [bx0, lipBot0, bz0], [bx0, yTop0, bz0], [bx1, yTop1, bz1],
         [-nx, 0, -nz], backUv, backUv, backUv, backUv, backMeta, backMeta, backMeta, backMeta,
       );
@@ -136,7 +136,7 @@ function emitPhotoFront(sink: PhotoSink, relief: PhotoSink, building: MapBuildin
   }
 
   if (recessed) {
-    emitRecessedOpenings(sink, relief, building.index, edge, left, dx, dz, widthM, tx, tz, nx, nz, wallPush);
+    emitRecessedOpenings(sink, building.index, edge, left, dx, dz, widthM, tx, tz, nx, nz, wallPush);
   }
   emitFlushWindows(sink, building.index, edge, left, dx, dz, widthM, nx, nz, wallPush);
 }
@@ -235,8 +235,8 @@ function emitCheek(
   }
 }
 
-/** A front's photo walls (`front`) and the plain ones beside, behind and on top of them (`relief`), for one picture. */
-interface ZoneWalls { front: PhotoSink; relief: PhotoSink; frontSpans: Map<number, [number, number]>; reliefSpans: Map<number, [number, number]> }
+/** The walls of the photographed houses that share a picture, the plain ones beside, behind and on top of the photo included: one draw. */
+interface PictureWalls { walls: PhotoSink; spans: Map<number, [number, number]> }
 
 /** Returns streamed 96-unit photo facade TileLevels for cities with baked real facades. */
 export function photoFacadeLevels(map: CityMap, index: BackdropIndex, fromScale: number): TileLevel[] {
@@ -299,38 +299,34 @@ export function photoFacadeLevels(map: CityMap, index: BackdropIndex, fromScale:
     yield;
     const { drawn, party } = dressedShells(owned, around, index.outlineOf, map, { ringsBeside });
     const shellsByIdx = new Map(drawn.map((s) => [s.building.index, s]));
-    const byZone = new Map<string, ZoneWalls>();
+    const byZone = new Map<string, PictureWalls>();
     for (const b of owned) {
       const edges = edgesByBuilding.get(b.index) ?? [], zone = edges[0]?.z;
       if (zone === undefined) continue;
-      let walls = byZone.get(zone);
-      if (!walls) byZone.set(zone, (walls = { front: new PhotoSink(), relief: new PhotoSink(), frontSpans: new Map(), reliefSpans: new Map() }));
-      const { front, relief, frontSpans, reliefSpans } = walls, frontFrom = front.count, reliefFrom = relief.count;
+      let picture = byZone.get(zone);
+      if (!picture) byZone.set(zone, (picture = { walls: new PhotoSink(), spans: new Map() }));
+      const { walls, spans: houses } = picture, from = walls.count;
       const ring = b.rings[0] ?? [], covered = new Set(edges.map((edge) => edge.e));
       const photo: [number, number] = [Math.min(...edges.map((edge) => edge.uv[0])), Math.max(...edges.map((edge) => edge.uv[2]))];
       for (const edge of edges) {
-        emitPhotoFront(front, relief, b, edge);
+        emitPhotoFront(walls, b, edge);
         for (const end of ["left", "right"] as const) {
           const { strips, ends } = stripsBeside(ring, edge, end, covered);
           let offM = 0;
           for (const strip of strips) {
             covered.add(strip);
-            offM = emitPhotoStrip(front, ring, edge, end, strip, offM, photo);
+            offM = emitPhotoStrip(walls, ring, edge, end, strip, offM, photo);
           }
-          if (ends) emitCheek(front, ring, edge, end, strips.at(-1) ?? edge.e, offM, photo);
+          if (ends) emitCheek(walls, ring, edge, end, strips.at(-1) ?? edge.e, offM, photo);
         }
       }
       const shell = shellsByIdx.get(b.index);
       const rgb = m.colors[String(b.index)];
-      if (shell && rgb) emitSideRearWalls(relief, shell, covered, rgb, party, WALL_PUSH, 0.80);
-      frontSpans.set(b.index, [frontFrom, front.count]);
-      reliefSpans.set(b.index, [reliefFrom, relief.count]);
+      if (shell && rgb) emitSideRearWalls(walls, shell, covered, rgb, party, WALL_PUSH, 0.80);
+      houses.set(b.index, [from, walls.count]);
     }
     const chunks: PhotoFacadeChunk[] = [];
-    for (const [zone, { front, relief, frontSpans, reliefSpans }] of byZone) {
-      if (front.count > 0) chunks.push({ zone, spans: frontSpans, vertices: front.result() });
-      if (relief.count > 0) chunks.push({ zone, spans: reliefSpans, plain: true, vertices: relief.result() });
-    }
+    for (const [zone, { walls, spans: houses }] of byZone) if (walls.count > 0) chunks.push({ zone, spans: houses, vertices: walls.result() });
     return { flats: sink.result(), facades: facades.result(), spans, ...(chunks.length && { photoFacades: chunks }) };
   }
 

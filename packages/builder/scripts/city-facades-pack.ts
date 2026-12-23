@@ -1,4 +1,5 @@
-// Packs restored house fronts into sheets of neighbouring houses, beside the fronts the city has already.
+// Packs restored house fronts into sheets, beside the fronts the city has already. The houses of one map tile share a sheet or
+// two, so all their photo walls take as many draws.
 // Near the camera a sheet shows 64 px/m, farther away and on phones the half size.
 // Usage: node --conditions=noopolis-source scripts/city-facades-pack.ts <plan.json> <frontsDir> <accepted.json> [outDir]
 // <plan.json>: [{ id, b, widthM, maxHM, pxW, pxH }]; <frontsDir>: <id>.webp with a clear sky and <id>.json; <accepted.json>: the ids that may be used, no other front is read.
@@ -12,15 +13,15 @@ import { cityMap, type CityMap, type MapBuilding } from "../src/worlds/engines/s
 import { cityById } from "../src/worlds/engines/street/layout/city-registry.ts";
 import { dressedShells, skippedBuilding } from "../src/worlds/engines/street/three/city-backdrop-buildings.ts";
 import { landmarkOwner } from "../src/worlds/engines/street/three/city-backdrop-landmarks.ts";
+import { BackdropIndex, HOUSE_TILE } from "../src/worlds/engines/street/three/city-backdrop-index.ts";
 import { inFootprint } from "../src/worlds/shared/layout/index.ts";
 import type { PhotoFacadeAtlasEntry, PhotoFacadeEdge, PhotoFacadesManifest } from "../src/worlds/shared/three/photo-facade-types.ts";
 import { loadRestoredPilotFacade, type PilotMetaEntry } from "./city-facades-pilot.ts";
 import type { FacadePanoMeta, RectifiedFacade } from "./city-facades-rectify.ts";
 import { collectUnifiedFronts, type PanoSightPoint, type UnifiedFrontTarget } from "./city-facades-unify.ts";
 
-/** A sheet takes houses up to this far (60 m) from its middle. */
-const SHEET_REACH = 60 / CITY_UNIT;
-const ATLAS = 2048, PAD = 2, RECESS = 64;
+/** The largest sheet, in pixels: about twenty fronts. */
+const WIDE = 4096, HIGH = 2048, PAD = 2, RECESS = 64;
 const r1 = (n: number): number => Math.round(n * 10) / 10, r2 = (n: number): number => Math.round(n * 100) / 100, r4 = (n: number): number => Number(n.toFixed(4));
 
 interface Placed { readonly target: UnifiedFrontTarget; readonly members: UnifiedFrontTarget["members"]; readonly fac: RectifiedFacade }
@@ -116,40 +117,42 @@ function sheetOf(placed: readonly Placed[]): Sheet | null {
   let x = PAD, y = PAD, row = 0, width = 0, height = 0;
   for (const p of [...placed].sort((a, b) => b.fac.height - a.fac.height || a.target.buildingIndex - b.target.buildingIndex)) {
     const { width: w, height: h } = p.fac;
-    if (x + w + PAD > ATLAS) { x = PAD; y += row + PAD; row = 0; }
-    if (x + w + PAD > ATLAS || y + h + PAD > ATLAS) return null;
+    if (x + w + PAD > WIDE) { x = PAD; y += row + PAD; row = 0; }
+    if (x + w + PAD > WIDE || y + h + PAD > HIGH) return null;
     items.push({ p, x, y });
     x += w + PAD; row = Math.max(row, h);
     width = Math.max(width, x); height = Math.max(height, y + h + PAD);
   }
   // Whole mip levels down to the phone size and below.
-  return { items, width: Math.min(ATLAS, Math.ceil(width / 64) * 64), height: Math.min(ATLAS, Math.ceil(height / 64) * 64) };
+  return { items, width: Math.min(WIDE, Math.ceil(width / 64) * 64), height: Math.min(HIGH, Math.ceil(height / 64) * 64) };
 }
 
-/** Neighbours share a sheet: each sheet grows from the house nearest to the sheet before, so distance decides what loads. */
+/** The sheets of one tile: each grows from the house at the west end of those left by its nearest neighbours, until it is full. */
 function sheetsOf(placed: readonly Placed[]): Sheet[] {
-  const left = [...placed], sheets: Sheet[] = [];
-  let from: readonly [number, number] = [-1e4, -1e4];
-  const nearest = (at: readonly [number, number], within: number): number => {
-    let best = -1, away = within;
-    left.forEach((p, i) => { const [x, z] = middle(p), d = Math.hypot(x - at[0], z - at[1]); if (d < away) { away = d; best = i; } });
-    return best;
-  };
+  const left = [...placed].sort((a, b) => middle(a)[0] - middle(b)[0] || middle(a)[1] - middle(b)[1]), sheets: Sheet[] = [];
   while (left.length) {
-    const group = left.splice(nearest(from, Infinity), 1);
+    const group = left.splice(0, 1), [x, z] = middle(group[0]!), away = (p: Placed): number => Math.hypot(middle(p)[0] - x, middle(p)[1] - z);
     let sheet = sheetOf(group);
     if (!sheet) throw new Error(`${group[0]!.target.buildingIndex} is larger than a sheet`);
-    for (;;) {
-      const mids = group.map(middle);
-      from = [mids.reduce((a, m) => a + m[0], 0) / mids.length, mids.reduce((a, m) => a + m[1], 0) / mids.length];
-      const next = nearest(from, SHEET_REACH), more: Sheet | null = next < 0 ? null : sheetOf([...group, left[next]!]);
+    for (const p of [...left].sort((a, b) => away(a) - away(b))) {
+      const more = sheetOf([...group, p]);
       if (!more) break;
-      group.push(...left.splice(next, 1));
+      group.push(...left.splice(left.indexOf(p), 1));
       sheet = more;
     }
     sheets.push(sheet);
   }
   return sheets;
+}
+
+/** The houses by the map tile that draws them, as city-photo-facades.ts sorts them. */
+function byTile(map: CityMap, placed: readonly Placed[]): Placed[][] {
+  const { left, near } = new BackdropIndex(map, new Set()), tiles = new Map<string, Placed[]>();
+  for (const p of placed) {
+    const [x, z] = map.buildings[p.target.buildingIndex]!.centre, key = `${Math.floor((x - left) / HOUSE_TILE)}:${Math.floor((z - near) / HOUSE_TILE)}`;
+    tiles.set(key, [...(tiles.get(key) ?? []), p]);
+  }
+  return [...tiles.values()];
 }
 
 function drawSheet(s: Sheet): Buffer {
@@ -223,7 +226,7 @@ function main(): void {
   for (const a of before.atlases) if (!keptZones.has(a.id)) for (const f of [a.file, a.phoneFile]) rmSync(path.join(out, f), { force: true });
   const atlases: PhotoFacadeAtlasEntry[] = before.atlases.filter((a) => keptZones.has(a.id)), edges = [...kept], colors: Record<string, readonly [number, number, number]> = {};
   for (const e of kept) colors[String(e.b)] = before.colors[String(e.b)]!;
-  const weight = [0, 0, 0] as [number, number, number], sheets = sheetsOf(placed);
+  const weight = [0, 0, 0] as [number, number, number], tiles = byTile(map, placed).map(sheetsOf), sheets = tiles.flat();
   sheets.forEach((s, i) => {
     const id = `s${i + 1}`, mine = edgesOf(s, id), rgba = drawSheet(s), pts = s.items.flatMap(({ p }) => [p.target.leftPt, p.target.rightPt]), xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
     weight[0] += s.items.length;
@@ -234,7 +237,7 @@ function main(): void {
     for (const { p } of s.items) colors[String(p.target.buildingIndex)] = p.fac.wallRgb;
   });
   writeFileSync(path.join(out, "manifest.json"), JSON.stringify({ ...before, atlases, edges, colors } satisfies PhotoFacadesManifest));
-  console.log(`${weight[0]} new houses on ${sheets.length} sheets, near ${(weight[1] / 2 ** 20).toFixed(1)} MB, far ${(weight[2] / 2 ** 20).toFixed(1)} MB; ${Object.keys(colors).length} houses in all; left out ${left.length}`);
+  console.log(`${weight[0]} new houses on ${sheets.length} sheets for ${tiles.length} tiles (at most ${Math.max(0, ...tiles.map((t) => t.length))} a tile), near ${(weight[1] / 2 ** 20).toFixed(1)} MB, far ${(weight[2] / 2 ** 20).toFixed(1)} MB; ${Object.keys(colors).length} houses in all; left out ${left.length}`);
   for (const l of left) console.log(`  ${l}`);
 }
 
