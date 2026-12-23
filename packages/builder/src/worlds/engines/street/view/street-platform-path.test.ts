@@ -20,5 +20,9 @@ for (const sign of [-1, 1]) for (const boarding of [true, false]) {
     expect(bend.sit!.stand[2]).toBeCloseTo(stand.at![2]!, 4);
     expect(bend.rest).toMatchObject({ kind: "transit", front: .21, back: .15, armrest: -sign });
     expect(hi).toBeGreaterThan(1);
+    expect(bend["surface"]).toBe("carriage");
+    expect(stand["surface"]).toBe("carriage");
+    expect(pose(.01)?.["surface"]).toBe("carriage");
+    expect(pose(end - .01)?.["surface"]).toBeUndefined();
   });
 }

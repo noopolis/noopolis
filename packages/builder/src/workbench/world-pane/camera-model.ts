@@ -80,3 +80,13 @@ export function watcherLabel(project: Society, watching: Watching, roleNames: Re
 export function turn([fx, fz]: readonly [number, number], size: { w: number; h: number } | null, w: number, h: number): number {
   return size && size.w > 0 && size.h > 0 ? Math.atan2(fx * size.w / w, fz * size.h / h) : Math.atan2(fx, fz);
 }
+
+/** How long the world's camera has stood still and free, counted in drawn frames. */
+export interface FreeStill { camera: string; frames: number }
+/** The next count, from the pane's own data attributes. An open building, an eye in a room or a flight under way is not
+ *  the city view the viewer left, however still it stands, so it starts the count over. */
+export function freeStill(last: FreeStill, pane: Readonly<DOMStringMap> | undefined): FreeStill {
+  const free = !!pane && !pane["cutaway"] && pane["cameraLow"] === undefined && !pane["cameraTransition"];
+  const camera = free ? pane["camera"] ?? "" : "";
+  return { camera, frames: camera && camera === last.camera ? last.frames + 1 : 0 };
+}
