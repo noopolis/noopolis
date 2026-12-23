@@ -6,7 +6,7 @@
 
 import { ancientGroundChunk, ancientUniforms } from "./ancient-ground-chunks.ts";
 import { brickSize, groundDetailChunk } from "./ground-detail-chunks.ts";
-import { groundLampChunk, lampFieldChunk } from "./lamp-field.ts";
+import { groundLampChunk, groundWarmChunk, lampFieldChunk } from "./lamp-field.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
@@ -370,7 +370,7 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     // cooled with the lamps it would vanish from the paving.
     vec3 accent=code!=1.?c*accentLight(lamp)*nightGlow:vec3(0.);
     lit-=accent;
-    if(code!=1.)lit*=mix(vec3(1.),vec3(.56,.68,.82),clamp(nightGlow,0.,1.));
+    if(code!=1.)lit*=mix(vec3(1.),vec3(.56,.68,.82),clamp(nightGlow,0.,1.));${detailed ? groundWarmChunk : ""}
     float peak=max(lit.r,max(lit.g,lit.b));
     // Night bloom adds the lamp halo later. Leave it room on lit paving.
     float knee=code==1.?.76:mix(.76,.48,nightGlow);

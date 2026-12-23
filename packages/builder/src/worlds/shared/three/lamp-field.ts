@@ -39,11 +39,12 @@ export interface LightTexture {
 
 type Wall = readonly [Point2, Point2];
 
+// How the light thins out with the way it goes. Its end at the reach is laid into the field itself: halfway between two
+// lamps the grid blends two opposite ways into none, and there must be no light left to be placed wrongly.
+const spread = (distance: number): number => (1 + (distance / SPREAD) ** 2) ** -1.5;
+
 /** A lamp's light on level ground at a distance, 1 at its foot. */
-export const lampFall = (distance: number): number => {
-  const rim = Math.max(0, 1 - (distance / FIELD_REACH) ** 2);
-  return rim * rim * (1 + (distance / SPREAD) ** 2) ** -1.5;
-};
+export const lampFall = (distance: number): number => Math.max(0, 1 - (distance / FIELD_REACH) ** 2) ** 2 * spread(distance);
 
 /** How far along the way from a to b, 0 to 1, a wall crosses it, or undefined. */
 function crossing(a: Point2, b: Point2, [p, q]: Wall): number | undefined {
@@ -77,11 +78,9 @@ export function* lampFieldInSteps(bounds: readonly [number, number, number, numb
       for (let i = Math.max(0, Math.ceil(cx - reach)); i <= Math.min(width - 1, Math.floor(cx + reach)); i++) {
         const east = (cx - i) * FIELD_TEXEL, south = (cz - j) * FIELD_TEXEL, distance = Math.hypot(east, south);
         if (distance >= SPAN) continue;
-        const at = (j * width + i) * 4, weight = (1 - (distance / SPAN) ** 2) ** 6 + 1e-6;
-        // Past the reach the share still counts for the grid's blending, but no wall is worth a look there.
-        const share = distance < FIELD_REACH ? lampShare(lamp, [l + i * FIELD_TEXEL, n + j * FIELD_TEXEL], walls) : 1;
+        const at = (j * width + i) * 4, weight = (1 - (distance / SPAN) ** 2) ** 4 + 1e-6;
         sums[at]! += east * weight; sums[at + 1]! += south * weight; sums[at + 2]! += weight;
-        sums[at + 3]! += lampFall(Math.min(distance, FIELD_REACH * .97)) * share;
+        if (distance < FIELD_REACH) sums[at + 3]! += lampFall(distance) * lampShare(lamp, [l + i * FIELD_TEXEL, n + j * FIELD_TEXEL], walls);
       }
     if (++done % 4 === 0) yield;
   }
@@ -95,7 +94,7 @@ export function* lampFieldInSteps(bounds: readonly [number, number, number, numb
     const east = sums[at]! / weight, south = sums[at + 1]! / weight;
     data[at] = Math.round(127.5 + 127.5 * east / SPAN);
     data[at + 1] = Math.round(127.5 + 127.5 * south / SPAN);
-    data[at + 2] = Math.min(255, Math.round(255 / SHARE * sums[at + 3]! / lampFall(Math.min(Math.hypot(east, south), FIELD_REACH * .97))));
+    data[at + 2] = Math.min(255, Math.round(255 / SHARE * sums[at + 3]! / spread(Math.hypot(east, south))));
   }
   const half = FIELD_TEXEL / 2;
   return { width, height, data, frame: [l - half, n - half, width * FIELD_TEXEL, height * FIELD_TEXEL] };
@@ -115,10 +114,7 @@ vec3 lampsNear(highp vec2 p){
   vec3 s=texture(lampField,uv).rgb;
   return vec3((s.rg*2.-1.)*${glsl(SPAN)},s.b*${glsl(SHARE)});
 }
-float lampFall(float d2){
-  float rim=max(0.,1.-d2*${glsl(1 / FIELD_REACH ** 2)});
-  return rim*rim*pow(1.+d2*${glsl(1 / SPREAD ** 2)},-1.5);
-}
+float lampFall(float d2){return pow(1.+d2*${glsl(1 / SPREAD ** 2)},-1.5);}
 float groundLamp(highp vec2 p){vec3 s=lampsNear(p);return s.z*lampFall(dot(s.xy,s.xy));}
 // The lamps' light on a wall: strongest at the height of the light, turned by the wall's side to it, and held back
 // above it, where a lantern's hood shades it.
@@ -137,27 +133,42 @@ vec3 nightWall(vec3 c,vec3 paint){
   float tone=nightLuma(paint);
   return mix(c,mix(vec3(nightLuma(c)),c,.35)+mix(vec3(tone),paint,.6)*vec3(1.,.9,.82)*.075+vec3(.004),nightGlow);
 }
+// Pale plaster shows far less over dark brick at night than by day: the eye, like a camera, has set itself to the lamps.
+vec3 nightKnee(vec3 c){return c/(1.+nightLuma(c)*1.6*nightGlow);}
+const vec3 DOOR_PAINT=vec3(.16,.2,.15);
 // White frames take the light their wall takes, at most this much brighter than it.
 vec3 nightTrim(vec3 trim,vec3 wall,vec3 spill){
   float tone=nightLuma(trim),lamps=nightLuma(spill);
   vec3 lit=mix(vec3(tone),trim,.35)+vec3(.8,.78,.72)*spill;
-  float most=2.4*nightLuma(wall)+.004;
+  float most=1.8*nightLuma(wall)+.004;
   return mix(trim,lit*min(1.,most/max(nightLuma(lit),1e-4)),nightGlow);
 }
-vec3 nightSpill(highp vec3 p,vec3 N){return (NIGHT_LAMP*wallLamp(p,N)*1.6+accentLight(lightAt(p))+responseLight(p))*nightGlow;}
+vec3 nightSpill(highp vec3 p,vec3 N){return (NIGHT_LAMP*wallLamp(p,N)*2.2+accentLight(lightAt(p))+responseLight(p))*nightGlow;}
 #endif`;
 
 /** What the lamps change in the facade shader once its wall colour is known. */
 export const nightFacadeChunk = `
 #ifdef NIGHT_LAMPS
   spill=nightSpill(point,N);
-  base=nightWall(color,wallAlbedo)*facadeContactFactor(up,roof,style,seed)+wallAlbedo*spill;
+  base=nightKnee(nightWall(color,wallAlbedo)*facadeContactFactor(up,roof,style,seed)+wallAlbedo*spill);
   trim=nightTrim(trim,base,spill);
-  if(door)glass=nightTrim(glass,base*.4,spill*.3);
+  if(door)glass=nightKnee(nightWall(glass,DOOR_PAINT)+DOOR_PAINT*spill);
+#endif`;
+
+/** The plaster frames of a stucco front, lit as its window frames are. */
+export const nightStuccoChunk = `
+#ifdef NIGHT_LAMPS
+    orn=nightTrim(orn,base,spill);
 #endif`;
 
 /** The ground's own light from the field, in place of the baked pool. */
 export const groundLampChunk = `
 #ifdef NIGHT_LAMPS
   lamp.x=groundLamp(world.xz)*.62;
+#endif`;
+
+/** The part of a lamp's pool the ground shader's cool night tint leaves out, so the pool stays warm. */
+export const groundWarmChunk = `
+#ifdef NIGHT_LAMPS
+    if(code!=1.)lit+=c*NIGHT_LAMP*lamp.x*.5*nightGlow;
 #endif`;

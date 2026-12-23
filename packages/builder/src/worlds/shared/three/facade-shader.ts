@@ -9,7 +9,7 @@ import { facadeInteriorChunkFor } from "./facade-interior-chunks.ts";
 import { houseColorFacadeChunk } from "./house-color-chunks.ts";
 import { facadeMaterialChunk } from "./material-pass-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
-import { lampFieldChunk, nightFacadeChunk } from "./lamp-field.ts";
+import { lampFieldChunk, nightFacadeChunk, nightStuccoChunk } from "./lamp-field.ts";
 import { redRoomChunk, redTrimChunk, redTubeChunk } from "./red-door-chunks.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
@@ -356,7 +356,7 @@ ${windowFade}
     }
   }
   if(stucco){
-    vec3 orn=sunShadeWith(mix(wallAlbedo,vec3(.94,.91,.85),.5)*shade,sunFace,shadowVis);
+    vec3 orn=sunShadeWith(mix(wallAlbedo,vec3(.94,.91,.85),.5)*shade,sunFace,shadowVis);${detailed ? nightStuccoChunk : ""}
     float framed=shows&&!door?1.:0.,upper=k>.5?1.:0.;
     float o=framed*span(x,-hw-.075,hw+.075,wx)*span(y,lo-.03,hi+.05,wy);
     o=max(o,framed*upper*span(x,-hw-.11,hw+.11,wx)*span(y,hi+.07,hi+.15,wy));

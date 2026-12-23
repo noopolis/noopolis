@@ -30,12 +30,17 @@ describe("lamp field", () => {
 
   it("keeps the way to the lamp and its share on every side the light reaches", () => {
     const field = run(lampFieldInSteps([-14, 14, -14, 14], [[1.4, 0]], () => house));
-    const [east, south, light] = spot(field, -2.8, 0);
-    expect(east).toBeGreaterThan(128);
+    const [east, south, light] = spot(field, 0, 0);
+    expect(east).toBeGreaterThan(135);
     expect(Math.abs(south! - 127.5)).toBeLessThan(2);
-    expect(light).toBeGreaterThan(120);
+    expect(light).toBeGreaterThan(90);
     expect(spot(field, 5.6, 0)[2]).toBe(0);
     expect(spot(field, 14, 14)[2]).toBe(0);
+  });
+
+  it("places no light halfway between two lamps that both stand out of reach", () => {
+    const field = run(lampFieldInSteps([-14, 14, -14, 14], [[-6, 0], [6, 0]], () => []));
+    for (const x of [-1.4, 0, 1.4]) expect(spot(field, x, 0)[2]).toBeLessThan(2);
   });
 
   it("reaches only the Detailed look's night programs", () => {
