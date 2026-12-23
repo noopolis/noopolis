@@ -10,7 +10,7 @@ import { test } from "vitest";
 import { emptyWorkspace } from "@noopolis/model";
 import { amsterdamSociety } from "../../simulation/cities/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
-import { painted } from "../../../scripts/time-driver.ts";
+import { painted, playToTick } from "../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 
 const SHOT_DIR = process.env["NOOPOLIS_SHOT_DIR"];
@@ -126,10 +126,7 @@ test("dropping the timeline in the past replays the recorded city, and Back to l
   }, undefined, { timeout: 120_000 });
   await page.getByRole("button", { name: "Close session panel" }).click();
   const start = await dockTick(page);
-  const play = page.getByRole("button", { name: "Play live simulation" });
-  if (await play.count()) await play.click();
-  await page.waitForFunction((n) => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= n, start + 60, { timeout: 120_000 });
-  await page.getByRole("button", { name: "Pause live simulation" }).first().click();
+  await playToTick(page, start + 60, 250, { passing: "undrawn" });
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
   await painted(page);
   const live = await dockTick(page);
@@ -184,15 +181,17 @@ test("dropping the timeline in the past replays the recorded city, and Back to l
   await banner.waitFor({ state: "visible", timeout: 20_000 });
   const from = await bannerTick(page);
   await watchShownTicks(page);
-  await banner.getByRole("button", { name: "Play replay" }).click();
-  await banner.waitFor({ state: "detached", timeout: 30_000 });
-  await page.waitForFunction((n) => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= n, live + 8, { timeout: 30_000 });
+  // The dock's Play drives the replay too, and its tick moves only once the live run has taken over.
+  await playToTick(page, live + 8, 250);
+  assert.equal(await banner.count(), 0, "the replay handed over");
   const shownTicks = await page.evaluate(() => window.__shownTicks.filter((at, i, all) => i === 0 || at !== all[i - 1]));
   const tail = shownTicks.slice(shownTicks.indexOf(from));
   assert.deepEqual(tail, tail.map((_, i) => from + i), `the world drew ${shownTicks.join(", ")}`);
   assert.ok(tail.at(-1)! >= live + 8, "the live run plays on past where it waited");
 
   // Letting go in the past while playing plays on from there, the live run waiting at its tick.
+  await page.getByRole("button", { name: "Play live simulation" }).click();
+  await page.getByRole("button", { name: "Pause live simulation" }).waitFor();
   await dropBack(page, 5);
   await banner.waitFor({ state: "visible", timeout: 20_000 });
   // A live step already on its way when the playhead dropped may still land; after it the live run waits.
@@ -230,10 +229,7 @@ test("after a reload a time the run jumped past has no recording, and a recorded
   }, undefined, { timeout: 120_000 });
   await page.getByRole("button", { name: "Close session panel" }).click();
   const start = await dockTick(page);
-  const play = page.getByRole("button", { name: "Play live simulation" });
-  if (await play.count()) await play.click();
-  await page.waitForFunction((n) => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= n, start + 60, { timeout: 120_000 });
-  await page.getByRole("button", { name: "Pause live simulation" }).first().click();
+  await playToTick(page, start + 60, 250, { passing: "undrawn" });
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
   const frames = await page.evaluate(() => window.__live);
   const ticks = Object.keys(frames).map(Number).sort((a, b) => a - b), landed = ticks.find((tick) => tick > start)!;
