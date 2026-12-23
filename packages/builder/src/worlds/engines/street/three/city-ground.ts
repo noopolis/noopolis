@@ -18,8 +18,10 @@ import {
   groundPalette, LAYERS, Layer, type GroundPalette, type Look,
 } from "./city-ground-layers.ts";
 import { drawTerrainLandInSteps, drawTerrainPolygon, terrainLayerLift } from "./city-backdrop-terrain.ts";
+import { drapeInSteps } from "./city-terrain-streets.ts";
 import { drawSmoothJunctions } from "./city-ground-junctions.ts";
 import { drawGroundWaysInSteps, type CoverAt, type Junction } from "./city-ground-ways.ts";
+import { cutWalksInSteps, type RoadCover } from "./city-ground-walk-cut.ts";
 import { drawYardGroundInSteps } from "./city-yards-draw.ts";
 import { drawnRailPoints } from "../layout/city-rail-drawn.ts";
 
@@ -40,6 +42,8 @@ export interface GroundParts {
   rails: readonly number[];
   junctions: readonly Junction[];
   trees: readonly number[];
+  // Every carriageway's ground, for cities whose raised walks are cut at it.
+  roads?: RoadCover;
 }
 
 const signedArea = (ring: readonly Point2[]): number => {
@@ -163,7 +167,7 @@ export function* drawGroundInSteps(map: CityMap, detail: DetailIndex, parts: Gro
   const sink = new GroundSink(LAYERS, 1 << 14, map.hasTerrain ? map.groundNormal : undefined);
   const palette = groundPalette(map.city), elev = cityRailElevation(map);
   if (parts.terrainBox) {
-    yield* drawTerrainLandInSteps(sink, Layer.land, map, parts.terrainBox, palette.land);
+    yield* drawTerrainLandInSteps(sink, Layer.land, map, parts.terrainBox, palette.land, undefined, (box) => !!parts.roads?.meets(box));
   } else if (parts.outline) {
     if (map.hasTerrain) yield* drawTerrainLandInSteps(sink, Layer.land, map, map.bounds, palette.land);
     else sink.polygon(Layer.land, [map.outline], GROUND_Y, palette.land.color, surfaceOf(palette.land.surface));
@@ -184,6 +188,8 @@ export function* drawGroundInSteps(map: CityMap, detail: DetailIndex, parts: Gro
   yield;
   yield* drawSmoothJunctions(sink, detail, parts.junctions, palette, map);
   yield;
+  if (parts.roads) yield* cutWalksInSteps(sink, parts.roads);
+  if (map.hasTerrain) yield* drapeInSteps(sink, [Layer.cover, Layer.quay, Layer.path, Layer.sidewalk, Layer.kerb, Layer.minor, Layer.main], map);
   rails(sink, map, parts.rails, palette);
   pits(sink, map, parts.trees, coverAt, detail, palette);
   return sink.result();
