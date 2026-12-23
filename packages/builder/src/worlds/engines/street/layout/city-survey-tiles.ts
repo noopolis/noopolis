@@ -28,11 +28,11 @@ const keep = (key: string, tile: CitySurveyTile): void => {
   tiles.set(key, { tile, since: now, used: now, drawn: false });
 };
 
-// Runs one load at a time per key; a failed one leaves the tile as the map alone draws it.
+// Runs one load at a time per key; one that fails twice leaves the tile as the map alone draws it.
 function start(key: string, load: () => Promise<void>, failed: () => void): void {
   if (loading.has(key)) return;
   loading.add(key);
-  void load().catch(failed).finally(() => loading.delete(key));
+  void load().catch(load).catch(failed).finally(() => loading.delete(key));
 }
 
 /** Asks for a tile's survey: true while its file (or the city's index) is still on its way. */
@@ -65,6 +65,9 @@ export function surveyTile(city: string, column: number, row: number): CitySurve
 
 /** The simulation's stops the city's tiles draw in their own place, once its index is in. */
 export const surveyStops = (city: string): ReadonlySet<string> | undefined => indexes.get(city)?.stops;
+
+/** Where the city's trees stand that the map alone has in a lane, once its index is in. */
+export const surveyTrees = (city: string): CitySurveyIndex["trees"] | undefined => indexes.get(city)?.trees;
 
 const read2: [number, number] = [0, 0];
 /**

@@ -55,7 +55,7 @@ import { drawGroundInSteps } from "./city-ground.ts";
 import { AMSTERDAM_CANAL_GROUND, AMSTERDAM_GROUND, groundPalette, Layer } from "./city-ground-layers.ts";
 import { ancientPaintingLevels, ancientPaintingSpec } from "./city-paintings.ts";
 import { drawRailViaducts } from "./city-rail-viaduct.ts";
-import { surveyGroundPatch } from "./city-survey.ts";
+import { surveyedTrees, surveyGroundPatch } from "./city-survey.ts";
 
 export { shellPaint, skippedBuilding } from "./city-backdrop-buildings.ts";
 
@@ -185,7 +185,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       const sources = [street, garden].filter((s): s is NonNullable<typeof s> => s !== null);
       return (trees = joinedTrees(sources));
     }
-    const street = cityTreeField(map, yardSkipMapTrees(map));
+    const street = cityTreeField(map, yardSkipMapTrees(map), () => surveyedTrees(map.city));
     const yard = cityYardTreeField(map);
     const sources = [street, yard].filter((s): s is NonNullable<typeof s> => s !== null);
     return (trees = sources.length > 1 ? joinedTrees(sources) : sources[0] ?? null);

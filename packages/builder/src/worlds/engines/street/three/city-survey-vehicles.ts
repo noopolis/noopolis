@@ -40,9 +40,9 @@ function parked(r: number, g: number, b: number, y: number, across: number, bike
   return r > .12 && r < .14 ? TYRE : [r, g, b];
 }
 
-/** Fetches the models, so that a tile never draws without them. */
+/** Fetches the models, so that a tile never draws before them. A model that does not come leaves only its own cars out. */
 export const loadParkedVehicles = (): Promise<unknown> =>
-  Promise.all([...PARKED_CARS.map(({ model }) => model), ...BIKES].flatMap((name) => [loadVehicleFile(name + "-near"), loadVehicleFile(name + "-far")]));
+  Promise.allSettled([...PARKED_CARS.map(({ model }) => model), ...BIKES].flatMap((name) => [loadVehicleFile(name + "-near"), loadVehicleFile(name + "-far")]));
 
 const built = new Map<string, Float32Array | null>();
 // A standing vehicle as plain triangles in metres as it is parked.

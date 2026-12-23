@@ -170,10 +170,11 @@ vec3 surveyPaving(vec3 c,vec2 u,vec2 p,float px,vec2 along,out vec3 N,out float 
 `;
 
 // What the survey leaves out keeps the map's shapes: bare ground becomes mosaic, and pale paving takes the measured
-// tone of the stones beside it.
+// tone of the stones beside it. The map's asphalt and red cycle lanes become the road's asphalt.
 const unsurveyed = `
   code=given();
   if(code<.5&&distance(albedo,vec3(.553,.549,.533))<.03){code=26.;c=vec3(.427,.416,.396);}
+  else if(code>=8.&&code<10.){code=24.;c=vec3(.251,.247,.239);}
   else if((code>=6.&&code<7.)||(code>=10.&&code<12.)||(code>=14.&&code<15.))c*=mix(1.,.62,smoothstep(.5,.7,dot(c,vec3(.3,.6,.1))));`;
 
 const PATCHES: readonly (readonly [find: string, put: string])[] = [

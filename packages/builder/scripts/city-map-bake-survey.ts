@@ -17,17 +17,20 @@ import {
 import type { Point2 } from "../src/worlds/shared/layout/index.ts";
 import { SURVEY_LAYERS } from "./city-map-bake-survey-fetch.ts";
 import { AreaIndex, cutArea, cutLine, drawnArea, joinLines, ringsArea, runOf, type Grid, type Rings } from "./city-map-bake-survey-geometry.ts";
+import { fillGaps } from "./city-map-bake-survey-gaps.ts";
 import { cityMapFiles } from "#city-maps";
 import { paintBarred, paintLine, realPaint, ribbon, TRACED } from "./city-map-bake-survey-marks.ts";
 import { fillRacks, parkCars } from "./city-map-bake-survey-parking.ts";
 import { shiftGrids, shiftRoads, shiftTracks, shiftWalks, type Sample } from "./city-map-bake-survey-shift.ts";
 import { standStops, stopKerb } from "./city-map-bake-survey-stops.ts";
-import { DRIVABLE_WAYS } from "../src/worlds/engines/street/layout/city-map-way-width.ts";
+import { DRIVABLE_WAYS, SIDEWALK_WIDTH, wayHalfWidth, waySidewalkKerbs } from "../src/worlds/engines/street/layout/city-map-way-width.ts";
 import { RESIDENT_SCALE } from "../src/worlds/engines/street/layout/city-map-levels.ts";
+import { drawnPoints, isCarriageway } from "../src/worlds/engines/street/layout/city-way-drawn.ts";
 import { resolveRealTransitStops } from "../src/worlds/engines/street/layout/city-stop-real.ts";
 import { resolveCityTransit } from "../src/worlds/engines/street/layout/city-transit-hubs.ts";
 import { cityMapScene } from "../src/worlds/engines/street/layout/city-map-scene.ts";
 import { isTramTrack } from "../src/worlds/engines/street/layout/city-rail-drawn.ts";
+import { clearLanes } from "./city-map-bake-survey-trees.ts";
 import { packShift, SHIFT_ROOM } from "../src/worlds/engines/street/layout/city-survey-shift.ts";
 import { berlinSociety } from "../src/simulation/cities/index.ts";
 import { footprintSpots, objectRow, placeObjects, Spots, touchesHouse, type ObjectSource, type SurveyFeature } from "./city-map-bake-survey-objects.ts";
@@ -75,11 +78,12 @@ const tileAt = (column: number, row: number): Tile => {
   return tile;
 };
 
-const covered = new AreaIndex<SurveyUse>();
+const covered = new AreaIndex<SurveyUse>(), surveyed: { rings: Rings; use: SurveyUse }[] = [];
 for (const [layer, use] of Object.entries(AREAS)) for (const feature of await features(layer)) for (const rings of polygonsOf(feature)) {
   const code = feature.properties.material, given = typeof code === "string" ? MATERIAL[code] : undefined;
   const material = given ?? (use === "green" ? "green" : use === "tram" ? "asphalt" : "mixed");
   covered.add(rings, use);
+  surveyed.push({ rings, use });
   count(use + " areas");
   const head = [SURVEY_MATERIALS.indexOf(material), SURVEY_USES.indexOf(use), Math.min(3141, Math.round(runOf(rings[0]!) * 1000))];
   cutArea(rings, grid, (column, row, cut) => {
@@ -116,8 +120,28 @@ for (const [rise, lines] of byRise) for (const line of joinLines(lines)) {
   cutLine(line, grid, (column, row, cut) => tileAt(column, row).e.push([rise, ...packLine(cut)]));
 }
 
+const inMetres = (all: readonly Point2[][][]): Rings[] => all.map((rings) => rings.map((ring) => ring.map(metres)));
+const built = inMetres(map.buildings.filter(({ hidden, outline }) => !hidden && !outline).map(({ rings }) => rings));
+const gaps = fillGaps({ ...grid, houses: built, water: inMetres(map.water),
+  driven: surveyed.filter(({ use }) => DRIVEN.has(use)).map(({ rings }) => rings), raised: surveyed.filter(({ use }) => !DRIVEN.has(use)).map(({ rings }) => rings),
+  lanes: map.ways.filter((way) => DRIVABLE_WAYS.has(way.kind) && isCarriageway(way)).map((way) => ({
+    line: drawnPoints(map.ways, way).map(metres), half: wayHalfWidth(way) * CITY_UNIT, walk: waySidewalkKerbs(way).some(Boolean) ? SIDEWALK_WIDTH * CITY_UNIT : 0 })) });
+
+// The simulated walk and tram lines beside the real pavement and rails: how far the detailed look moves what it draws.
+const moved = (samples: readonly Sample[], drawn: (sample: Sample) => boolean = () => true): Point2[][] => samples.flatMap((s, i) => s.near.filter((k) => k > i && drawn(s) && drawn(samples[k]!))
+  .map((k): Point2[] => [s, samples[k]!].map(({ at, shift }): Point2 => [at[0] + shift[0], at[1] + shift[1]])));
+const tracks = shiftTracks(map.rails.filter(isTramTrack).map(({ points }) => points.map(metres)), covered), trackLines = moved(tracks), trams = lineIndex(trackLines, 12);
+
 // Tree pits stand round the tree the map draws there; a street tree the survey does not know yet gets a round one.
-const trees = map.trees.map(metres), rooted = new Set<number>();
+const houses = new AreaIndex<true>();
+for (const rings of built) houses.add(rings, true);
+const trees = map.trees.map(metres), rooted = new Set<number>(), GREEN: ReadonlySet<SurveyUse> = new Set(["walk", "square", "island", "green"]);
+const replanted = clearLanes(trees, { inRoad: gaps.inRoad, free: (p) => !!covered.at(p, (use) => GREEN.has(use)) && !covered.at(p, (use) => !GREEN.has(use))
+  && !touchesHouse(houses, p, 1) && !trams.near(p, 1.8) });
+for (const [i, at] of replanted) {
+  count(at ? "trees moved out of a lane" : "trees left out of a lane");
+  trees[i] = at ?? [-1e4 - i * 50, -1e4];
+}
 for (const feature of await features("bn_baumscheibe")) for (const [ring] of polygonsOf(feature)) {
   const middle = ringCentre(ring!);
   let best = -1, gap = 1.7;
@@ -140,8 +164,6 @@ trees.forEach((tree, i) => {
   cutArea([ring], grid, (column, row, [cut]) => tileAt(column, row).p.push(packLine(cut!)));
 });
 
-const houses = new AreaIndex<true>();
-for (const building of map.buildings) if (!building.hidden && !building.outline) houses.add(building.rings.map((ring) => ring.map(metres)), true);
 const pointed = SURVEY_LAYERS.filter((layer) => /^a[a-z]1?_|^bq_|^bj_|^beleuchtung$/.test(layer) && !layer.startsWith("an_"));
 const sources: ObjectSource[] = [];
 for (const layer of pointed) for (const { geometry, properties } of await features(layer)) {
@@ -151,11 +173,7 @@ for (const layer of pointed) for (const { geometry, properties } of await featur
   const at = ring.length > 2 ? ringCentre(ring) : ring.length === 2 ? [(ring[0]![0] + ring[1]![0]) / 2, (ring[0]![1] + ring[1]![1]) / 2] as Point2 : ring[0]!;
   sources.push({ layer, at, ring, properties });
 }
-const { placed: standing, left: dropped } = placeObjects(sources, { kerbs, houses, trees, driven: (at) => !!covered.at(at, (use) => use === "road" || use === "tram") && !covered.at(at, (use) => !DRIVEN.has(use)), furniture: map.furniture.map(({ kind, at }) => ({ kind, at: metres(at) })) });
-// The simulated walk and tram lines beside the real pavement and rails: how far the detailed look moves what it draws.
-const moved = (samples: readonly Sample[], drawn: (sample: Sample) => boolean = () => true): Point2[][] => samples.flatMap((s, i) => s.near.filter((k) => k > i && drawn(s) && drawn(samples[k]!))
-  .map((k): Point2[] => [s, samples[k]!].map(({ at, shift }): Point2 => [at[0] + shift[0], at[1] + shift[1]])));
-const tracks = shiftTracks(map.rails.filter(isTramTrack).map(({ points }) => points.map(metres)), covered), trackLines = moved(tracks), trams = lineIndex(trackLines, 12);
+const { placed: standing, left: dropped } = placeObjects(sources, { kerbs, houses, trees, driven: (at) => gaps.inRoad(at, 1) || !!covered.at(at, (use) => use === "road" || use === "tram") && !covered.at(at, (use) => !DRIVEN.has(use)), furniture: map.furniture.map(({ kind, at }) => ({ kind, at: metres(at) })) });
 // Paint: what the city's orthophoto shows today (city-map-trace-photo.py), else the older survey's own lines.
 const paint = (rings: readonly Point2[][]): void => {
   for (const ring of rings) cutArea([ring], grid, (column, row, [cut]) => tileAt(column, row).m.push(packLine(cut!)));
@@ -216,7 +234,9 @@ const lanes = links.filter(({ classes }) => classes.some((one) => one !== "b" &&
 });
 const drives = shiftRoads(lanes, covered);
 for (const feature of await features("parked_areas")) for (const rings of polygonsOf(feature)) seen.add(rings, true);
-const parked = parkCars({ kerbs: raised, covered, seen, coats, houses, spots: [...spots, ...stops.placed.flatMap(stopKerb)], lines: [
+// Two kerbs a wide vehicle's own path brushes: bus 120 at the main station and an ambulance in Invalidenstrasse (metres from the city's origin).
+const brushed = (id === "berlin" ? [[-1976, -846], [-1155, -1060]] : []).map(([x = 0, z = 0]) => ({ at: metres([x / CITY_UNIT, z / CITY_UNIT]), room: 3 }));
+const parked = parkCars({ kerbs: raised, covered, seen, coats, houses, spots: [...spots, ...brushed, ...stops.placed.flatMap(stopKerb)], lines: [
   { points: trackLines, room: 1.45 }, { points: moved(drives), room: 1.02 }, { points: byHand, room: .3 }, { points: moved(shifted, ({ kind }) => kind === "crossing"), room: .9 }, { points: moved(shifted), room: .4 },
 ] });
 count("bicycles", fillRacks(placed, (p, room, rack) => !touchesHouse(houses, p, .22) && !walkers.near(p, room + .25) && !trams.near(p, room + 1.43)
@@ -227,6 +247,26 @@ for (const object of [...placed, ...parked.cars]) {
   const line = [kind, Math.round((object.at[0] - column * TILE) * 100), Math.round((object.at[1] - row * TILE) * 100), yaw];
   tileAt(column, row).o.push(detail ? [...line, detail] : line);
   count("object " + object.kind);
+}
+
+// The filled streets lie under the survey's own, so they come first in their tiles.
+const under = new Map<string, number[][][]>();
+for (const [use, material, all] of [["walk", "slabs", gaps.walk], ["road", "asphalt", gaps.road]] as const) for (const rings of all) {
+  count("square metres of " + use + " filled in", ringsArea(rings));
+  cutArea(rings, grid, (column, row, cut) => {
+    const key = column + "_" + row, list = under.get(key) ?? [];
+    list.push([[SURVEY_MATERIALS.indexOf(material), SURVEY_USES.indexOf(use), Math.min(3141, Math.round(runOf(cut[0]!) * 1000))], ...cut.map(packLine)]);
+    under.set(key, list);
+  });
+}
+for (const [key, list] of under) {
+  const [column = 0, row = 0] = key.split("_").map(Number);
+  tileAt(column, row).a.unshift(...list);
+}
+for (const line of gaps.kerbs) {
+  if (line.every((p) => stones.near(p, 1.2))) continue;
+  count("kerbs filled in");
+  cutLine(line, grid, (column, row, cut) => tileAt(column, row).e.push([1, ...packLine(cut)]));
 }
 
 const put = (letter: "w" | "t" | "r", samples: readonly Pick<Sample, "at" | "shift">[], margin: number): void => {
@@ -253,6 +293,6 @@ for (const name of names) {
   largest = Math.max(largest, text.length);
   await writeFile(join(out, name + ".json"), text);
 }
-const index: CitySurveyIndexFile = { version: 1, unit: CITY_UNIT, tileSize: TILE_UNITS, origin: [left, near], tiles: names, stops: stops.keys, sources: SOURCES };
+const index: CitySurveyIndexFile = { version: 1, unit: CITY_UNIT, tileSize: TILE_UNITS, origin: [left, near], tiles: names, stops: stops.keys, trees: [...replanted].map(([i, at]) => at ? [i, Math.round(at[0] * 100), Math.round(at[1] * 100)] : [i]), sources: SOURCES };
 await writeFile(join(home, "street.json"), JSON.stringify(index) + "\n");
 console.log(report, dropped, parked.left, { tiles: names.length, megabytes: +(bytes / 1e6).toFixed(2), largestKilobytes: Math.round(largest / 1e3) });

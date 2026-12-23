@@ -41,6 +41,10 @@ const FINISH: Record<SurveyMaterial, Finish> = {
 };
 // Pavement asphalt is finer and paler than the road's, and tram tracks lie in a darker strip of it.
 const WALK_ASPHALT = finish("#504e4b", SurveySurface.asphalt), TRACK_ASPHALT = finish("#3f3e3c", SurveySurface.asphalt);
+// The great squares' stone is paler than a pavement's: in the orthophoto 1.6 (slabs) and 1.25 times as bright as asphalt.
+const SQUARES: Partial<Record<SurveyMaterial, Finish>> = {
+  "stone-slabs": finish("#8f8a83", SurveySurface.stoneSlabs), "granite-slabs": finish("#8f8a83", SurveySurface.stoneSlabs), "small-sett": finish("#787470", SurveySurface.smallSett),
+};
 const KERB_STONE = finish("#6f6c67", SurveySurface.kerb), KERB_FACE = rgb("#5e5b57"), PIT = finish("#5b4c3b", 15), PIT_EDGE = finish("#6f6c65", SurveySurface.kerb);
 const KERB_WORN = finish("#7c7974", SurveySurface.kerb);
 const WHITE = finish("#c9c7c0", SurveySurface.paint);
@@ -57,7 +61,7 @@ const paved = (surface: number, angle: number): number => {
   const turn = ((angle % Math.PI) + Math.PI) % Math.PI / Math.PI;
   return surface + Math.min(.999, turn);
 };
-const lookOf = ({ material, use }: SurveyArea): Finish => material !== "asphalt" ? FINISH[material]
+const lookOf = ({ material, use }: SurveyArea): Finish => material !== "asphalt" ? use === "square" && SQUARES[material] || FINISH[material]
   : use === "tram" ? TRACK_ASPHALT : use === "road" || use === "parking" || use === "cycle" ? FINISH.asphalt : WALK_ASPHALT;
 const driven = ({ use }: SurveyArea): boolean => use === "road" || use === "parking" || use === "tram";
 

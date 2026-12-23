@@ -1,6 +1,9 @@
 import { expect, test } from "vitest";
 import type { SurveyUse } from "../src/worlds/engines/street/layout/city-map-survey.ts";
 import type { Point2 } from "../src/worlds/shared/layout/index.ts";
+import { pointInRing } from "../src/worlds/engines/street/layout/city-map-plane.ts";
+import { clearLanes } from "./city-map-bake-survey-trees.ts";
+import { fillGaps } from "./city-map-bake-survey-gaps.ts";
 import { AreaIndex, cutArea, cutLine } from "./city-map-bake-survey-geometry.ts";
 import { paintLine, realPaint } from "./city-map-bake-survey-marks.ts";
 import { placeObjects, type Placed } from "./city-map-bake-survey-objects.ts";
@@ -116,4 +119,37 @@ test("a stop on the road moves to the clear pavement at its kerb and its people 
   expect(Math.hypot(x - post[0], z - post[1])).toBeGreaterThan(.4);
   for (const { shift } of waits) expect(1 + shift[1]).toBeLessThan(0);
   for (const { at } of stopKerb(placed[0]!)) expect(at[1]).toBeGreaterThan(z);
+});
+
+test("a hole in the surveyed street is filled with road between the map's pavements, under the survey's own areas", () => {
+  // The survey stops at x 40 and goes on at x 60; the map's street runs through.
+  const sides = (l: number, r: number) => ({ driven: [[box(l, r, 14, 24)]], raised: [[box(l, r, 10, 14)], [box(l, r, 24, 28)]] }), a = sides(0, 40), b = sides(60, 100);
+  const { road, walk, kerbs, inRoad } = fillGaps({ width: 100, depth: 40, driven: [...a.driven, ...b.driven], raised: [...a.raised, ...b.raised],
+    houses: [[box(45, 50, 27, 40)]], water: [], lanes: [{ line: [[0, 19], [100, 19]], half: 5, walk: 1.7 }] });
+  expect([road.length, walk.length]).toEqual([1, 2]);
+  const inside = (all: Point2[][][], p: Point2) => all.some(([outer, ...holes]) => pointInRing(p, outer!) && !holes.some((hole) => pointInRing(p, hole)));
+  for (let x = 40.2; x < 60; x += .4) {
+    for (const z of [14.4, 19, 23.6]) expect(inside(road, [x, z])).toBe(true);
+    for (const z of [12.8, 25.2]) expect([inside(road, [x, z]), inside(walk, [x, z])]).toEqual([false, true]);
+  }
+  expect([inRoad([50, 19], 4), inRoad([50, 14.6], 1), inRoad([20, 19], 4), inRoad([50, 12], 0)]).toEqual([true, false, true, false]);
+  // One kerb a side, with the pavement at its positive normal.
+  expect(kerbs).toHaveLength(2);
+  for (const line of kerbs) {
+    const [x, z] = line[0]!, [u] = line.at(-1)!;
+    expect(Math.abs(x - u)).toBeGreaterThan(15);
+    expect(Math.min(Math.abs(z - 14), Math.abs(z - 24))).toBeLessThan(.3);
+    expect(Math.sign(u - x)).toBe(z > 19 ? 1 : -1);
+  }
+});
+
+test("a tree in a lane moves to the pavement beside it, apart from the next, or goes where none is near", () => {
+  // A road from z 0 to z 30; its pavement north of it.
+  const depth = ([, z]: Point2): number => Math.min(z, 30 - z), free = ([, z]: Point2): boolean => z < 0 && z > -3;
+  const moved = clearLanes([[0, 2], [1, 2], [20, .3], [40, 15], [60, -1]], { inRoad: (p, deep) => depth(p) > deep, free });
+  expect([...moved.keys()]).toEqual([0, 1, 3]);
+  const [a, b] = [moved.get(0)!, moved.get(1)!];
+  for (const p of [a, b]) expect([free(p), depth(p) <= -.5]).toEqual([true, true]);
+  expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThanOrEqual(3);
+  expect(moved.get(3)).toBeNull();
 });

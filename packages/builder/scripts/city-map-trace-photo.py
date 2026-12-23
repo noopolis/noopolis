@@ -176,6 +176,9 @@ def patches(image, road, coated):
         ys, xs = np.nonzero((cv2.dilate(coarse, disc(11)) > 0) & (cv2.dilate(coarse, disc(3)) == 0) & (beside[window] == 0))
         if len(ys) < 8 or not coarse.any():
             continue
+        # Yellow paint is a building site's, gone when the site is.
+        if np.percentile(lab[..., 2][window][coarse > 0], 70) - 128 > 8:
+            continue
         # The ground round it, metre by metre: even and grey on most sides.
         ground, hue, cell = light[window][ys, xs], tint[window][ys, xs], (ys // 10) * 1000 + xs // 10
         order = np.argsort(cell)

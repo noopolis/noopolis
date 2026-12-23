@@ -5,25 +5,30 @@ import { renderLook } from "../../../core/index.ts";
 import { hideableOwners, type CityMesh } from "../../../shared/three/index.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import type { ShiftField } from "../layout/city-survey-shift.ts";
-import type { CitySurveyTile } from "../layout/city-map-survey.ts";
+import type { CitySurveyIndex, CitySurveyTile } from "../layout/city-map-survey.ts";
 
 type Drawing = typeof import("./city-survey-draw.ts");
 type Tiles = typeof import("../layout/city-survey-tiles.ts");
 const SURVEYED: ReadonlySet<string> = new Set(["berlin"]);
-let drawing: Drawing | undefined, tiles: Tiles | undefined, loading: Promise<void> | undefined;
+let drawing: Drawing | undefined, tiles: Tiles | undefined, loading: Promise<void> | undefined, lost = false;
 
 const wanted = (city: string): boolean => SURVEYED.has(city) && renderLook() === "detailed";
 
-/** Loads the code that draws a survey. */
+const code = (): Promise<[Drawing, Tiles]> => Promise.all([import("./city-survey-draw.ts"), import("../layout/city-survey-tiles.ts")]);
+
+/** Loads the code that draws a survey, with a second try. Without it the tiles draw the map's own streets. */
 export const loadSurveyDrawing = (): Promise<void> =>
-  loading ??= Promise.all([import("./city-survey-draw.ts"), import("../layout/city-survey-tiles.ts")]).then(async ([draw, files]) => {
+  loading ??= code().catch(code).then(async ([draw, files]) => {
     await draw.loadParkedVehicles();
     [drawing, tiles] = [draw, files];
+  }).catch((error: unknown) => {
+    lost = true;
+    console.warn("The surveyed streets are left out:", error);
   });
 
 /** True while a detail tile's survey, or the code drawing it, is on its way. */
 export function surveyPending(city: string, column: number, row: number): boolean {
-  if (!wanted(city)) return false;
+  if (!wanted(city) || lost) return false;
   if (!tiles) { void loadSurveyDrawing(); return true; }
   return tiles.requestSurveyTile(city, column, row);
 }
@@ -41,6 +46,9 @@ export function surveyStep(city: string, field: ShiftField, x: number, z: number
   if (tiles && wanted(city)) tiles.surveyShift(city, field, x, z, step);
   return step;
 }
+
+/** Where the trees stand that the map alone has in a real lane, once the survey is in; null for one left out. */
+export const surveyedTrees = (city: string): CitySurveyIndex["trees"] | undefined => wanted(city) ? tiles?.surveyTrees(city) : undefined;
 
 /** What the ground's shader adds for surveyed paving, once a survey draws. */
 export const surveyGroundPatch = (city: string): ((source: string) => string) | undefined => wanted(city) ? drawing?.surveyGround : undefined;

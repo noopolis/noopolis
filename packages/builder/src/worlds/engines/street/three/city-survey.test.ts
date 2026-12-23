@@ -39,3 +39,35 @@ test("parked cars take the paints of the city's register", () => {
   expect(seen.get("#bcbdb9")).toBeCloseTo(190, -1);
   expect(paintOf(.9999)).toBe("#6b3315");
 });
+
+test("streets whose code does not load draw as the map has them, after a second try", async () => {
+  vi.resetModules();
+  let tries = 0;
+  vi.doMock("./city-survey-draw.ts", () => { tries++; throw new Error("offline"); });
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const core = await import("../../../core/index.ts"), survey = await import("./city-survey.ts");
+  core.setRenderLook("detailed");
+  expect(survey.surveyPending("berlin", 3, 4)).toBe(true);
+  await survey.loadSurveyDrawing();
+  expect([tries, survey.surveyPending("berlin", 3, 4), survey.surveyed("berlin", 3, 4)]).toEqual([2, false, undefined]);
+  expect(warn).toHaveBeenCalledOnce();
+  vi.doUnmock("./city-survey-draw.ts");
+});
+
+test("a car model that does not load leaves only its own cars out", async () => {
+  vi.resetModules();
+  vi.doMock("#body-models", async (original) => {
+    const files = await original<{ loadModelFile: (path: string) => Promise<Uint8Array> }>();
+    return { ...files, loadModelFile: (path: string) => path.includes("compact-hatchback") ? Promise.reject(new Error("offline")) : files.loadModelFile(path) };
+  });
+  const { loadParkedVehicles, drawParkedCar } = await import("./city-survey-vehicles.ts"), { BackdropSink } = await import("./city-backdrop-sink.ts");
+  const { PARKED_CARS } = await import("../layout/city-map-survey.ts");
+  await loadParkedVehicles();
+  const drawn = PARKED_CARS.map((_, detail) => {
+    const sink = new BackdropSink(16, "berlin");
+    drawParkedCar(sink, { kind: "car", at: [0, 0], yaw: 0, detail });
+    return sink.props.length;
+  });
+  expect(drawn).toEqual(PARKED_CARS.map(({ model }) => model === "compact-hatchback" ? 0 : 1));
+  vi.doUnmock("#body-models");
+});

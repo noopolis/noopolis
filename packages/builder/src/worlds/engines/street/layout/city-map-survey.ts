@@ -37,6 +37,8 @@ export interface CitySurveyIndexFile {
   readonly tiles: readonly string[];
   /** The simulation's stops that the tiles draw at their place on the surveyed pavement. */
   readonly stops?: readonly string[];
+  /** The map's trees that would stand in a real lane: their place in its list and, unless left out, where they stand (cm from the origin). */
+  readonly trees?: readonly (readonly number[])[];
   readonly sources: readonly string[];
 }
 
@@ -82,6 +84,8 @@ export interface CitySurveyIndex {
   readonly origin: readonly [number, number];
   readonly tiles: ReadonlySet<string>;
   readonly stops: ReadonlySet<string>;
+  /** Where the trees of the map stand that would be in a real lane, by their place in its list; null for one left out. */
+  readonly trees: ReadonlyMap<number, Point2 | null>;
 }
 
 /** The numbers of a line from its points in centimetres. */
@@ -96,7 +100,9 @@ export function packLine(points: readonly Point2[]): number[] {
 }
 
 export const decodeSurveyIndex = (file: CitySurveyIndexFile): CitySurveyIndex =>
-  ({ unit: file.unit, tileSize: file.tileSize, origin: file.origin, tiles: new Set(file.tiles), stops: new Set(file.stops) });
+  ({ unit: file.unit, tileSize: file.tileSize, origin: file.origin, tiles: new Set(file.tiles), stops: new Set(file.stops),
+    trees: new Map((file.trees ?? []).map(([tree = 0, x, z]) => [tree, x === undefined || z === undefined ? null
+      : [file.origin[0] + x / (file.unit * 100), file.origin[1] + z / (file.unit * 100)]])) });
 
 /** A tile's areas, kerbs and objects in the map's units. */
 export function decodeSurveyTile(file: CitySurveyTileFile, index: CitySurveyIndex, column: number, row: number): CitySurveyTile {
