@@ -224,7 +224,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     }),
     buildingsOf(id) {
       const interior = options.interiors?.get(id);
-      if (interior !== undefined) return [interior];
+      if (interior !== undefined) return [interior, ...index.building(interior)?.parts ?? []];
       if (id.startsWith(UNDERGROUND_PREFIX)) {
         const station = findUndergroundStation(map.city, { stationId: id });
         if (!station) return [];

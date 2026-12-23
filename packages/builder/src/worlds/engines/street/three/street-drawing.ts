@@ -34,6 +34,7 @@ export type DrawnStreetScene = StreetScene<CityMesh> & {
   venueMeshes?: DrawnVenueMeshes;
   // The backdrop under the map's surveyed roofs (street-real-roofs.ts).
   roofed?: RoofedScene["roofed"];
+  monuments?: RoofedScene["monuments"];
   // Draws the map around the scene anew when an authored station hall comes or goes (a look change, a file that fails).
   refresh?: () => void;
 };
@@ -66,7 +67,12 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
     if (!overview) drawn.roofed = function* (file) {
       const roofed = yield* withRealRoofsInSteps(map, file);
       yield;
-      return cityBackdrop(roofed, skip, options);
+      // The churches and public buildings of the scene stand in their surveyed form too: the map draws them.
+      const own = [...drawn.mapMonuments ?? []].filter(([, { index }]) => roofed.buildings[index]?.roofModel);
+      drawn.monuments = new Set(own.map(([, { first }]) => first));
+      const surveyed = new Set(own.flatMap(([, { index }]) => [index, ...roofed.buildings[index]!.parts ?? []]));
+      return cityBackdrop(roofed, new Set([...skip].filter((index) => !surveyed.has(index))),
+        { ...options, interiors: new Map([...drawn.mapInteriors ?? [], ...own.map(([id, { index }]) => [id, index] as const)]) });
     };
     if (backdrop.extent) drawn.panBounds = [...backdrop.extent];
     // A close opening frame sets the initial zoom. Dragging can still reach the mapped streets.

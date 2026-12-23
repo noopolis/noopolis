@@ -31,7 +31,7 @@ export function cullBaseSpans(
   for (const span of indexed) {
     if (span.first > cursor) pushMerged(visible, cursor, Math.min(span.first, count));
     const end = Math.min(span.end, count);
-    if (end > span.first) {
+    if (end > span.first && !span.hidden) {
       if (inCamera(camera, span)) pushMerged(visible, span.first, end);
       else if (sun && castsIntoView(camera, sun, span.box, span.floor, span.ceiling)) pushMerged(shadow, span.first, end);
     }

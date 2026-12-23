@@ -72,6 +72,8 @@ export interface SolidSpan {
   readonly first: number;
   readonly end: number;
   readonly district?: string;
+  // Left out of the picture: the map around the scene draws this place.
+  hidden?: boolean;
 }
 
 // Recorded faces, grouped by owner, and the robots furnished among them.
