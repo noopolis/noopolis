@@ -161,10 +161,10 @@ export class SceneMaterials {
 
   // A map's ground: drawn first, the top layer first, each pixel taken by the first surface that reaches it
   // (stencil bit 1), whatever its depth, and writing the depth everything after tests against.
-  ground(detailed = false): RawShaderMaterial {
-    return this.cached(detailed ? "ground/detailed" : "ground", () => this.flatGround(detailed, {
+  ground(detailed = false, smallBrick = detailed && this.light.amsterdamWater.value > 0): RawShaderMaterial {
+    return this.cached(smallBrick ? "ground/detailed/brick" : detailed ? "ground/detailed" : "ground", () => this.flatGround(detailed, {
       depthFunc: AlwaysDepth, stencilFunc: NotEqualStencilFunc, stencilRef: 1, stencilFuncMask: 1, stencilZPass: ReplaceStencilOp,
-    }));
+    }, smallBrick));
   }
 
   // Water sunk below its quays (city.json canals) takes its pixels at street level as the ground does but draws nothing
@@ -184,10 +184,10 @@ export class SceneMaterials {
     }));
   }
 
-  private flatGround(detailed: boolean, state: ShaderMaterialParameters): RawShaderMaterial {
+  private flatGround(detailed: boolean, state: ShaderMaterialParameters, smallBrick = false): RawShaderMaterial {
     return new RawShaderMaterial({
       vertexShader: groundVertexShader, fragmentShader: detailed ? groundDetailedFragmentShader : groundFragmentShader, glslVersion: GLSL3,
-      ...(this.cityDefine ? { defines: { [this.cityDefine]: 1 } } : {}),
+      defines: { ...(this.cityDefine ? { [this.cityDefine]: 1 } : {}), ...(smallBrick ? { SMALL_BRICK: 1 } : {}) },
       uniforms: { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...(detailed ? this.detail : {}) },
       side: DoubleSide, transparent: false, blending: NoBlending, stencilWrite: true, ...state,
     });
@@ -221,7 +221,7 @@ export class SceneMaterials {
     this.light.ancientMaterial.value = detailed && profile === 3 ? POMPEII_DETAILED : profile;
     if (profile > 0) this.light.ancientTile.value ??= ancientTexture();
   }
-  setAmsterdamSurface(active: boolean, day: number | undefined): void {
+  setAmsterdamSurface(active: boolean, day?: number): void {
     this.light.amsterdamWater.value = active ? 1 : 0;
     this.light.seasonGreen.value = active ? seasonGreenOf(day) : 1;
   }
