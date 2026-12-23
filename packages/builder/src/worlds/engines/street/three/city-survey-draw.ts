@@ -25,9 +25,9 @@ export { loadParkedVehicles, surveyGround };
 
 const metres = (m: number): number => m / CITY_UNIT;
 // The survey's layers lie over all of the map's, so its ground covers theirs whatever their heights.
-const PAVING = LAYERS, KERB = LAYERS + 1, SET_IN = LAYERS + 2, PAINT = LAYERS + 3, RAIL = LAYERS + 4;
+const FROM_AFAR = LAYERS, PAVING = LAYERS + 1, KERB = LAYERS + 2, SET_IN = LAYERS + 3, PAINT = LAYERS + 4, RAIL = LAYERS + 5;
 /** The ground layers of a tile that draws a survey. */
-export const SURVEY_LAYERS = LAYERS + 5;
+export const SURVEY_LAYERS = LAYERS + 6;
 
 const ROAD_LEVEL = WAY_Y + .0066, KERB_WIDTH = metres(.3), GUTTER = metres(.38);
 interface Finish { color: Rgb; surface: number }
@@ -141,21 +141,39 @@ function rails(ground: GroundSink, index: DetailIndex, items: TileItems, tile: C
   }
 }
 
+function pave(ground: GroundSink, layer: number, area: SurveyArea): void {
+  const { color, surface } = lookOf(area), y = driven(area) ? ROAD_LEVEL : SIDEWALK_Y, code = paved(surface, area.angle);
+  for (const [a, b, c] of triangulate(area.rings)) ground.triangle(layer, [a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], color, code);
+}
+
+// Lines come after the coats they lie on: of one layer's pieces the later wins.
+function coats(ground: GroundSink, layer: number, tile: CitySurveyTile): void {
+  for (const { green, ring } of tile.coats) ground.polygon(layer, [ring], ROAD_LEVEL + .001, COATS[green ? "green" : "red"].color, paved(SurveySurface.paint, 0));
+}
+function marks(ground: GroundSink, layer: number, tile: CitySurveyTile): void {
+  for (const ring of tile.marks) ground.polygon(layer, [ring], ROAD_LEVEL + .001, WHITE.color, paved(WHITE.surface, 0));
+}
+
+/** Draws a far tile's paving and widest paint, all in one layer under the detail tiles' own. */
+export function drawSurveyFar(ground: GroundSink, tile: CitySurveyTile): void {
+  for (const area of tile.areas) pave(ground, FROM_AFAR, area);
+  coats(ground, FROM_AFAR, tile);
+  marks(ground, FROM_AFAR, tile);
+}
+
 /** Draws a tile's survey. */
 export function* drawSurvey(sink: BackdropSink, ground: GroundSink, index: DetailIndex, items: TileItems, tile: CitySurveyTile): Generator<void> {
   let done = 0;
   for (const area of tile.areas) {
-    const { color, surface } = lookOf(area), y = driven(area) ? ROAD_LEVEL : SIDEWALK_Y, code = paved(surface, area.angle);
-    for (const [a, b, c] of triangulate(area.rings)) ground.triangle(PAVING, [a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], color, code);
+    pave(ground, PAVING, area);
     if (++done % 40 === 0) yield;
   }
   yield;
   kerbs(sink, ground, tile);
   pits(ground, tile);
-  // Lines come after the coats they lie on: of one layer's pieces the later wins.
-  for (const { green, ring } of tile.coats) ground.polygon(PAINT, [ring], ROAD_LEVEL + .001, COATS[green ? "green" : "red"].color, paved(SurveySurface.paint, 0));
+  coats(ground, PAINT, tile);
   for (const object of tile.objects) if (object.kind === "cycle-field") drawCycleField(ground, PAINT, ROAD_LEVEL + .001, object);
-  for (const ring of tile.marks) ground.polygon(PAINT, [ring], ROAD_LEVEL + .001, WHITE.color, paved(WHITE.surface, 0));
+  marks(ground, PAINT, tile);
   rails(ground, index, items, tile);
   yield;
   drawTramWires(sink, index, items, tile, WAY_Y + TRAM_WIRE);

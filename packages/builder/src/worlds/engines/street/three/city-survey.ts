@@ -27,15 +27,15 @@ export const loadSurveyDrawing = (): Promise<void> =>
   });
 
 /** True while a detail tile's survey, or the code drawing it, is on its way. */
-export function surveyPending(city: string, column: number, row: number): boolean {
+export function surveyPending(city: string, column: number, row: number, far = false): boolean {
   if (!wanted(city) || lost) return false;
   if (!tiles) { void loadSurveyDrawing(); return true; }
-  return tiles.requestSurveyTile(city, column, row);
+  return tiles.requestSurveyTile(city, column, row, far);
 }
 
 /** A detail tile's survey and the code drawing it, once both are in. */
-export function surveyed(city: string, column: number, row: number): { drawing: Drawing; tile: CitySurveyTile } | undefined {
-  const tile = wanted(city) ? tiles?.surveyTile(city, column, row) : undefined;
+export function surveyed(city: string, column: number, row: number, far = false): { drawing: Drawing; tile: CitySurveyTile } | undefined {
+  const tile = wanted(city) ? tiles?.surveyTile(city, column, row, far) : undefined;
   return tile && drawing && { drawing, tile };
 }
 

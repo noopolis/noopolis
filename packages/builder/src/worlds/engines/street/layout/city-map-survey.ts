@@ -43,6 +43,8 @@ export const NAME_STEP = 4;
 export const packField = (sizes: readonly number[]): number => sizes.reduce((sum, size) => sum * 100 + Math.min(99, Math.round(size * 10)), 0);
 export const unpackField = (detail: number): number[] => [4, 3, 2, 1, 0].map((k) => Math.floor(detail / 100 ** k) % 100 / 10);
 
+/** How many tiles a far tile spans each way, and what its name begins with. */
+export const FAR_TILES = 4, FAR = "far_";
 /** A tile's side in the steps a yard tree's place is given in. */
 export const YARD_TREE_STEPS = 256;
 
@@ -58,7 +60,7 @@ export interface CitySurveyIndexFile {
   readonly unit: number;
   readonly tileSize: number;
   readonly origin: readonly [left: number, near: number];
-  /** The tiles that have a file, "<col>_<row>". */
+  /** The tiles that have a file, "<col>_<row>", then the far ones, "far_<col>_<row>". */
   readonly tiles: readonly string[];
   /** The simulation's stops that the tiles draw at their place on the surveyed pavement. */
   readonly stops?: readonly string[];

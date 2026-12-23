@@ -56,6 +56,7 @@ import { AMSTERDAM_CANAL_GROUND, AMSTERDAM_GROUND, groundPalette, Layer } from "
 import { ancientPaintingLevels, ancientPaintingSpec } from "./city-paintings.ts";
 import { drawRailViaducts } from "./city-rail-viaduct.ts";
 import { surveyedTrees, surveyGroundPatch } from "./city-survey.ts";
+import { surveyFarLevels } from "./city-survey-far.ts";
 import { withYardTrees } from "./city-survey-trees.ts";
 
 export { shellPaint, skippedBuilding } from "./city-backdrop-buildings.ts";
@@ -168,6 +169,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
         if (!index.detail) throw new Error("The backdrop's index is still being built");
         return index.detail;
       }, effectiveDetailCeiling, detailDressing(map, index, low, nearDetails)),
+      ...surveyFarLevels(map),
       ...(map.city === "pompeii" ? [houseInteriors(index, options.interiors), landmarkColumnLevel(map, index.left, index.near, DETAIL_TILE, GROUND_Y + top)] : []),
       ...ancientPaintingLevels(map, index),
     ],
