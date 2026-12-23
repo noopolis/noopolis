@@ -48,7 +48,7 @@ test("amsterdam: Transit and Activity heatmaps toggle on/off, paint pixels, and 
   const url = new URL(appUrl);
   url.searchParams.set("page", "canvas");
   url.searchParams.set("project", project.id);
-  url.searchParams.set("quality", "high");
+  if (!process.env.NOOPOLIS_SWIFTSHADER) url.searchParams.set("quality", "high");
   url.hash = "world";
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
 

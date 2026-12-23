@@ -30,6 +30,43 @@ export async function wheelUntil(page: Page, deltaY: number, done: () => Promise
   }
 }
 
+// Flushes React passive effects (scheduled via MessageChannel) while the fake clock is paused, so
+// LivePlayback's step timer is registered before page.clock.runFor() advances the clock.
+async function flushEffects(page: Page): Promise<void> {
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    const first = new MessageChannel();
+    first.port1.onmessage = () => {
+      const second = new MessageChannel();
+      second.port1.onmessage = () => resolve();
+      second.port2.postMessage(null);
+    };
+    first.port2.postMessage(null);
+  }));
+}
+
+// Resolves once the graphics process has drawn every frame the page has sent it. Frames run on Playwright's clock are not
+// held to the pace of the drawing: software graphics falls minutes behind them, and the page's own next frame waits for all.
+export async function drawn(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const gl = document.querySelector<HTMLCanvasElement>('.orbit-pane[data-world-layer="meshes"] canvas#orbit')?.getContext("webgl2");
+    gl?.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  });
+}
+
+// Installs Playwright's clock before the page loads and keeps its animation frames at the pace of the drawing, as a real
+// screen does: each waits until the graphics process has drawn it, so frames never pile up on software graphics.
+export async function installPacedClock(page: Page): Promise<void> {
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const request = window.requestAnimationFrame.bind(window), pixel = new Uint8Array(4);
+    window.requestAnimationFrame = (callback) => request((time) => {
+      callback(time);
+      const gl = document.querySelector<HTMLCanvasElement>('.orbit-pane[data-world-layer="meshes"] canvas#orbit')?.getContext("webgl2");
+      gl?.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    });
+  });
+}
+
 // Plays the live session one step at a time on the page clock until it shows `tick`, then pauses it there.
 // Waiting for a tick and clicking Pause lets a loaded runner miss the tick by a step or more. Each step waits
 // for the dock to show the next tick before the clock moves again, so no step can start in between.
@@ -39,14 +76,35 @@ export async function playToTick(page: Page, tick: number, stepMs = 650): Promis
   // A design edit compiles its new input on a worker in real time; the clock stops only once it is in.
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
   await freeze(page);
-  await page.getByRole("button", { name: "Play live simulation" }).click();
-  await page.getByRole("button", { name: "Pause live simulation" }).waitFor();
+  const play = page.getByRole("button", { name: "Play live simulation" });
+  await play.click();
+  const pause = page.getByRole("button", { name: "Pause live simulation" });
+  await pause.waitFor({ state: "visible" });
+  await flushEffects(page);
+  // While Playwright's fake clock is paused, window.setTimeout and requestAnimationFrame do not advance on their own,
+  // so observe the dock's data-live-tick attribute directly via MutationObserver and click Pause before resuming.
   for (let now = await shown(); now < tick; now = await shown()) {
-    await page.clock.runFor(stepMs);
-    await page.waitForFunction((n) => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) > n,
-      now, { polling: 50 });
+    // The clock runs on until the page has asked its worker for the next tick; the answer comes in real time.
+    do {
+      // At once, so the page draws one frame a step and not one for every 16 ms of it.
+      await page.clock.fastForward(stepMs);
+      await flushEffects(page);
+      await drawn(page);
+      // At rest first, then the tick: read the other way round, an answer between the two would start a step too many.
+    } while (await page.locator('.live-dock[aria-busy="false"]').count() && await shown() === now);
+    await page.evaluate((n) => new Promise<void>((resolve, reject) => {
+      const dock = document.querySelector<HTMLElement>(".live-dock");
+      if (!dock) { reject(new Error("Missing .live-dock")); return; }
+      if (Number(dock.dataset["liveTick"]) > n) { resolve(); return; }
+      const observer = new MutationObserver(() => {
+        if (Number(dock.dataset["liveTick"]) > n) { observer.disconnect(); resolve(); }
+      });
+      observer.observe(dock, { attributes: true, attributeFilter: ["data-live-tick"] });
+    }), now);
+    await flushEffects(page);
   }
-  await page.getByRole("button", { name: "Pause live simulation" }).click();
+  await pause.click();
+  await play.waitFor({ state: "visible" });
   await page.clock.resume();
 }
 
@@ -56,6 +114,7 @@ export async function playToTick(page: Page, tick: number, stepMs = 650): Promis
 export async function idleFor(page: Page, ms: number): Promise<void> {
   await freeze(page);
   await page.clock.runFor(ms);
+  await drawn(page);
   await page.clock.resume();
 }
 
