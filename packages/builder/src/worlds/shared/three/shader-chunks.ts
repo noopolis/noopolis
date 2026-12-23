@@ -3,7 +3,7 @@ import { bodyGaitShader, bodyIdleShader, bodySkinShader, lamplight, SKY_COLS, SK
 import { FINISH_OFFSET } from "./ancient-ink.ts";
 import { ancientFinishChunk } from "./ancient-finish-chunks.ts";
 import { ancientUniforms } from "./ancient-ground-chunks.ts";
-import { ancientSurfaceChunk } from "./ancient-surface-chunks.ts";
+import { ancientSurfaceChunk, GARDEN_TAG, romeModelChunk } from "./ancient-surface-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { personLightChunk } from "./person-light-chunks.ts";
 import { sunFragmentChunk } from "./sun-chunks.ts";
@@ -193,7 +193,7 @@ ${roofCoverChunk}${roofMaterialChunk}${houseColorGableChunk}
 ${ancientUniforms}
 ${ancientSurfaceChunk}
 float hash(vec2 p){return roofHash(p);}
-${ancientFinishChunk}
+${ancientFinishChunk}${romeModelChunk}
 #endif
 #endif
 void main(){
@@ -220,16 +220,16 @@ void main(){
   float shadowVis=1.;
   if(smoothLit>0.5){ sunBiasScale=4.; sunShadowSoft=.6; }
 #ifndef AUTHORED_SURFACE
-  float finish=roofCover-${FINISH_OFFSET}.;
-  vec3 ink=roofCover>.5 && finish<.5 ? roofSurface(inkBase,lightPoint,roofCover) : applyHouseGableWall(inkBase,N,lightPoint,roofCover,isTraffic,lampFlag,indoorLit);
+  float garden=roofCover-${GARDEN_TAG}.,cover=garden<-.5?roofCover:0.,finish=cover-${FINISH_OFFSET}.; // A garden wall is plain paint but for Rome close up.
+  vec3 ink=cover>.5 && finish<.5 ? roofSurface(inkBase,lightPoint,cover) : applyHouseGableWall(inkBase,N,lightPoint,cover,isTraffic,lampFlag,indoorLit);
 #ifndef MODERN_ONLY
   if(ancientMaterial>.5 && finish>.5) {
     vec3 n=abs(N);
     vec2 uv=n.y>max(n.x,n.z)?lightPoint.xz:vec2(n.x>n.z?lightPoint.z:lightPoint.x,lightPoint.y);
-    ink=faceFinish(ink,finish,uv,length(fwidth(uv)));
+    ink=faceFinish(ink,finish,uv,length(fwidth(uv))); if(closeLook>.5 && ancientMaterial<1.5 && indoorLit<.5) ink=romeStone(ink,inkBase,finish,clamp(nightGlow,0.,1.));
     if(finish==${ancientFinishId.terracotta}.) ink=ancientRoofTiles(ink,lightPoint,N);
   }
-  if(ancientMaterial>.5 && isTraffic<.5 && lampFlag<.5 && indoorLit<.5 && roofCover<.5) ink=ancientModelSurface(ink,lightPoint,N);
+  if(ancientMaterial>.5 && isTraffic<.5 && lampFlag<.5 && indoorLit<.5 && cover<.5) ink=closeLook<.5||ancientMaterial>1.5 ? ancientModelSurface(ink,lightPoint,N) : garden>-.5 ? romeGarden(ink,lightPoint,N,garden) : romeModel(ink,lightPoint,N);
 #endif
 #else
   vec3 ink=inkBase;
@@ -243,7 +243,7 @@ void main(){
   vec3 shaded=lampFlag>2.5&&lampFlag<3.5 ? ink*outlookLight() : room ? ink*roomLight(lightPoint,N)
     : indoorLit>0.5 && sunReceive>0.5 ? ink*indoorLight(N,ancientIndoor) : sunReceive>0.5 ? sunShade(ink,N,false,shadowVis) : ink*daylightGain;
 #ifndef AUTHORED_SURFACE
-  if(materialPass>0.&&indoorLit<.5&&isTraffic<.5&&lampFlag<.5&&sunReceive>.5) shaded=roofMaterialResponse(shaded,ink,lightPoint,N,roofCover,shadowVis);
+  if(materialPass>0.&&indoorLit<.5&&isTraffic<.5&&lampFlag<.5&&sunReceive>.5) shaded=roofMaterialResponse(shaded,ink,lightPoint,N,cover,shadowVis);
 #endif
   vec3 emit=lampFlag>1.5 ? min(vec3(1.),inkBase*1.15) : LAMP_EMIT;
   if(lampFlag>1.5 && lampFlag<2.5 && isTraffic>1.5){

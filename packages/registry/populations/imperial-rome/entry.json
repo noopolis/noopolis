@@ -2,7 +2,7 @@
   "kind": "population",
   "slug": "imperial-rome",
   "name": "Imperial Rome (AD 320)",
-  "description": "20,000 statistical inhabitants across four Augustan regiones living by the Roman hourly rhythm: dawn salutatio at patron domus and fountain water runs, staggered morning Forum courts, markets and trades, afternoon baths and spectacles, evening cena and night vigiles patrols.",
+  "description": "500,000 statistical inhabitants of the city inside the Aurelian Wall living by the Roman hourly rhythm: dawn salutatio at patron domus and fountain water runs, staggered morning Forum courts, markets and trades, afternoon baths and spectacles, evening cena and night vigiles patrols.",
   "version": "0.1.0",
   "order": 7,
   "tags": ["city", "historical", "rome"],
@@ -42,11 +42,28 @@
         ]
       }
     ],
+    "sources": [
+      "Size: the city inside the Aurelian Wall held some 500,000 to 800,000 people about AD 320. The Regionary Catalogues (Notitia and Curiosum) count about 44,000 insulae and 1,790 domus in the fourteen regions; Lo Cascio, Le procedure di recensus (1997) and Lancon, Rome in Late Antiquity (2000) give the range. The lower figure, 500,000 people, is used."
+    ],
+    "outings": [
+      { "id": "salutatio", "label": "Morning greetings at a patron's house", "share": 0.1, "at": "06:40", "spreadMinutes": 45, "stayMinutes": 40,
+        "sources": ["Martial, Epigrams 4.8: the first two hours for the morning greetings, work to the fifth, rest at the sixth, the eighth for exercise and the baths, dinner at the ninth. https://www.thelatinlibrary.com/martial/mart4.shtml (share and spread are modeled inferences)"] },
+      { "id": "market", "label": "The morning market", "share": 0.16, "at": "09:30", "spreadMinutes": 90, "stayMinutes": 35,
+        "sources": ["Martial, Epigrams 4.8; Notitia Urbis on the macella of Livia and Nero (share and spread are modeled inferences)."] },
+      { "id": "prandium", "label": "A light meal at the sixth hour", "share": 0.18, "at": "12:15", "spreadMinutes": 70, "stayMinutes": 35, "from": "work",
+        "sources": ["Martial, Epigrams 4.8; the popinae and counters of Ostia and Rome, Hermansen, Ostia (1982) (share and spread are modeled inferences)."] },
+      { "id": "errands", "label": "Afternoon errands and visits", "share": 0.14, "at": "16:00", "spreadMinutes": 70, "stayMinutes": 40,
+        "sources": ["Horace, Satires 1.6.111-131 on an afternoon walk through market and Forum (share and spread are modeled inferences)."] },
+      { "id": "cena", "label": "Dinner as a guest", "share": 0.09, "at": "17:45", "spreadMinutes": 70, "stayMinutes": 135,
+        "sources": ["Martial, Epigrams 4.8 (share and spread are modeled inferences)."] },
+      { "id": "taverns", "label": "Evening taverns by lamplight", "share": 0.02, "at": "20:35", "spreadMinutes": 75, "stayMinutes": 75,
+        "sources": ["Ammianus Marcellinus 14.6.25 on the poor of Rome who spend the night in wine shops (share is a modeled inference)."] }
+    ],
     "groups": [
       {
         "id": "citizens",
         "label": "Inhabitants of Rome",
-        "size": { "count": 20000 },
+        "size": { "count": 500000 },
         "home": { "affordance": "home", "weightBy": "even" },
         "walkSpeed": { "mean": 1.24, "sd": 0.14 },
         "marginMinutes": { "from": 3, "to": 8 },

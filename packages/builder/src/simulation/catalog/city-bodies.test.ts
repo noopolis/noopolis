@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { test } from "vitest";
-import { bodyLookResolver, parseEntryRef, type BodyLookId, type OrganizationEntry, type RegistryEntry, type SocietyEntry } from "@noopolis/model";
+import { bodyLookResolver, parseEntryRef, validateSociety, type BodyLookId, type OrganizationEntry, type RegistryEntry, type SocietyEntry } from "@noopolis/model";
 import { registryEntries } from "#registry";
 import { projectFromTemplate, registryDocument } from "./projects.ts";
 import { registryTemplate } from "./presets.ts";
@@ -22,8 +22,21 @@ test("every real-city world in the registry declares people with a few robots, a
     assert.ok(cityWorlds.some((entry) => entry.slug === slug), slug + " is a real-city world");
   for (const entry of cityWorlds) {
     const dated = entry.kind === "society" && !!(registryDocument(`society/${entry.slug}`) as { liveSession?: { date?: string } }).liveSession?.date;
-    const humansOnly = dated || entry.slug === "pompeii";
+    const humansOnly = dated || entry.slug === "pompeii" || entry.slug === "rome";
     assert.deepEqual(entry.bodyLooks?.mix.map((part) => part.look), humansOnly ? ["people"] : ["people", "robot"], entry.slug);
+  }
+});
+
+test("Rome of AD 320 opens without a robot, also a project saved when it still had some", () => {
+  const project = projectFromTemplate(registryTemplate("society/rome"));
+  const saved = structuredClone(project);
+  saved.bodyLooks = { mix: [{ look: "people", share: .97 }, { look: "robot", share: .03 }] };
+  saved.people[0]!.bodyLook = "robot";
+  for (const rome of [project, validateSociety(saved)]) {
+    const look = bodyLookResolver(rome);
+    assert.ok(look, "Rome wears more than robots");
+    const everybody = [...rome.people.map((person) => person.id), ...Array.from({ length: 4000 }, (_, i) => "crowd-" + i)];
+    assert.equal(robotShare(look, everybody), 0);
   }
 });
 

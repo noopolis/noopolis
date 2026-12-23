@@ -4,7 +4,7 @@
 // draws first, layer by layer (scene-renderer.ts), so surfaces meet without fighting for depth. A ground vertex has
 // seven floats: position, colour, surface (its code plus the laying angle over pi as the fraction). No three.js here.
 
-import { ancientGroundChunk, ancientUniforms } from "./ancient-ground-chunks.ts";
+import { ancientGroundChunk, ancientUniforms, romeGroundChunk, romeGroundState } from "./ancient-ground-chunks.ts";
 import { brickSize, groundDetailChunk } from "./ground-detail-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
@@ -138,9 +138,9 @@ vec3 basoli(vec2 p,float s){
 // How a pattern of cells this big fades into its average as the pixel grows.
 float sharp(float cell,float pixel){return 1.-smoothstep(.25*cell,.9*cell,pixel);}
 ${streetUniforms}
-${ancientUniforms}
+${ancientUniforms}${detailed ? romeGroundState : ""}
 #ifndef MODERN_ONLY
-${ancientGroundChunk}
+${ancientGroundChunk}${detailed ? romeGroundChunk : ""}
 #endif
 #ifndef ANCIENT_ONLY
 ${pavingChunk}
@@ -184,7 +184,7 @@ void main(){
   float waveDx=0.,waveDz=0.,shade=.5;
 ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal/lenN:vec3(0.,1.,0.);" : "  vec3 rawN=cross(dFdx(world)*512.,dFdy(world)*512.);\n  float lenN=length(rawN);\n  vec3 groundN=lenN>1e-6?(rawN.y<0.?-rawN:rawN)/lenN:vec3(0.,1.,0.);"}
 #ifndef MODERN_ONLY
-  if(ancientMaterial>.5&&!(code>.5&&code<1.5)){
+${detailed ? "  if(ancientMaterial>.5&&ancientMaterial<1.5)c=romeGround(c,code,u,p,px,groundN);\n  if(!romePaved)" : "  "}if(ancientMaterial>.5&&!(code>.5&&code<1.5)){
     c=ancientGround(c,code,u,p,px,n,groundN);
   }else
 #endif
@@ -324,7 +324,7 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
   ${detailed ? `float obs=1.-smoothstep(.08,.30,px);
   vec3 surfN=vec3(0.,1.,0.);float surfRough=.85;
   // Generic sett and brick normal maps would emboss a second, rectangular grid across the lava.
-  if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough);` : ""}
+  if(romePaved){surfN=romeN;surfRough=romeRough;}else if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough);` : ""}
   sunSmoothGround=ancientMaterial>2.5&&px<.08; if((sunkenCanal||planarWater)&&code==1.)sunSmoothGround=true;
   float shadowVis=1.;
   vec3 lit=sunShade(c,code>.5&&code<1.5?vec3(0.,1.,0.):groundN,true,shadowVis);

@@ -15,6 +15,8 @@ export const ROME_BASE_TERRAIN_COLS = 136;
 export const ROME_BASE_COVERS = 28;
 /** The base grove the Aventine replaced: its slot stays, as a one-point ring, so the covers after it keep their index. */
 export const ROME_GHOST_COVER = 14;
+/** Trees planted before the yards between the blocks of the other regions; the trees of those yards follow them. */
+const EARLIER_TREES = 2288;
 const CHUNK = 100;
 /** The north of the city: every building and tree with a centre z (scene units) below this lies in Campus Martius,
  *  Transtiberim or the centre, clear of the Aventine. */
@@ -50,11 +52,11 @@ function fnv(values: Iterable<number | string>): string {
 
 const isSuperseded = (rings: readonly (readonly unknown[])[]): boolean => (rings[0]?.length ?? 0) < 2;
 
-/** The points of one encoded run that lie in the north (quantised units). */
-function northPoints(data: readonly number[]): [number, number][] {
+/** The points of one encoded run that lie in the north (quantised units), of its first `count`. */
+function northPoints(data: readonly number[], count = Infinity): [number, number][] {
   const points: [number, number][] = [];
   let x = 0, z = 0;
-  for (let i = 0; i < (data[0] ?? 0); i++) {
+  for (let i = 0; i < Math.min(count, data[0] ?? 0); i++) {
     x += data[1 + 2 * i] ?? 0;
     z += data[2 + 2 * i] ?? 0;
     if (z / MAP_QUANTUM < NORTH_Z && x / MAP_QUANTUM < NORTH_X) points.push([x, z]);
@@ -102,7 +104,7 @@ export function romeBaseControl(
     buildings, superseded, chunk: CHUNK, layout, north: fnv(north), covers: fnv(covers),
     terrain: fnv(Array.from({ length: ROME_BASE_TERRAIN_ROWS * ROME_BASE_TERRAIN_COLS }, (_, i) =>
       heights[Math.floor(i / ROME_BASE_TERRAIN_COLS) * cols + (i % ROME_BASE_TERRAIN_COLS)] ?? NaN)),
-    scatter: fnv([...northPoints(file.trees).flat(), ...northPoints(file.furniture.points).flat()]),
+    scatter: fnv([...northPoints(file.trees, EARLIER_TREES).flat(), ...northPoints(file.furniture.points).flat()]),
   };
 }
 

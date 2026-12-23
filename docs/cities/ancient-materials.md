@@ -32,6 +32,22 @@ All textures are procedurally synthesized in `packages/builder/src/worlds/shared
 | **Roofs (*tegulae* & *imbrices*)** | Flat flanged pan tiles (~40 to 60 cm long x 30 to 45 cm wide) covered at vertical joints by half-round *imbrices* (Ostia Antica; JRA). | Slope-aligned tile courses (`0.165 x 0.225 u`) on pitched terracotta surfaces with cover-tile ribs, horizontal overlap shadows, and kiln-fired clay variation; mottled *cocciopesto* variation on flat terracotta roofs. |
 | **Dirt, wear & terrain** | Capillary street damp at wall bases, rainwater wash under eaves, and volcanic tuff/earth hills (Palatine, Capitoline, Oppian). | Noise-modulated lower-wall damp (`up < 0.66 u`), eave wash, and slope-aware tuff strata on `Surface.plain` terrain meshes. |
 
+#### Rome in the detailed look
+
+Sizes and tones were measured on photographs of the Via Appia, the Via Sacra, the streets of Ostia and standing garden walls
+(sRGB, in open shade or thin sun). The other looks keep the table above.
+
+| Part | Measured | Drawn (`rome-ground-chunks.ts`, `rome-wall-chunks.ts`) |
+|---|---|---|
+| Basalt street | Blocks of 45 to 65 cm, joints of 2 to 3 cm filled with dust, mean tone about 110, 103, 91 | One rounded polygon a block, slightly domed and worn, dark dusty joints, two pale wheel tracks, wet shine only in rain |
+| Kerbs and walks | Travertine and trodden earth, about 143, 135, 121 | Kerb blocks of 0.6 to 1.1 m, slabs with wide joints |
+| Open ground | Trodden pozzolana, about 172, 164, 148 | Paths, cart tracks, stones, damp and grass at wall feet; no single flat tone |
+| Garden walls | Plaster over brick and tufa under a tile coping | One of three builds a wall (plaster, tufa net work, brick) with a socle, stains and places where the plaster fell |
+| Plain house fronts | Brick, tufa and brick bands, or plaster with a red socle | Open shops or doors in long blank walls, slit windows, frames of brick, timber or stone |
+
+Awnings, jars, benches and boards before the shops are instanced (`rome-street-dressing.ts`) and stand where the front
+shader opens a shop (`openShop` mirrors it).
+
 ### Classical Athens (c. 400 BC, `ancientMaterial = 2`)
 
 | Surface | Archaeological Basis | Rendering Choice & Scale (`1 unit = 2.4 m`) |

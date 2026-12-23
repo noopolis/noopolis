@@ -25,7 +25,6 @@ export const HOROLOGIUM_TOP = m2u(32);
 export const ARA_PACIS_TOP = m2u(8.5);
 export const MAUSOLEUM_AUGUSTI_TOP = m2u(46);
 export const MAUSOLEUM_HADRIANI_TOP = m2u(50);
-export const VIA_LATA_ARCH_TOP = m2u(19);
 
 /** Hadrianeum (Temple of Divus Hadrianus): giallo antico precinct + 15 m Proconnesian octastyle marble temple. */
 export function drawHadrianeum(m: CitySolids, map: CityMap, b: MapBuilding): number {
@@ -296,32 +295,6 @@ export function drawMausoleumHadriani(m: CitySolids, map: CityMap, b: MapBuildin
   lathe(m, f.cx, f.cz, [[m2u(29.5), drumTop + m2u(1.0)], [m2u(13.0), moundTop]], 20, L.foliage);
   lathe(m, f.cx, f.cz, [[m2u(8.5), moundTop - m2u(1.5)], [m2u(8.5), moundTop + m2u(3.2)]], 16, marble);
   return ancientQuadriga(m, [f.cx, f.cz], moundTop + m2u(3.2), Math.PI / 2, 2.2, gilt);
-}
-
-/** Triumphal marble arches spanning Via Lata (Arcus Novus of Diocletian & Arch of Claudius / Aqua Virgo). */
-export function drawViaLataArch(m: CitySolids, map: CityMap, b: MapBuilding, aqueductChannel = false): number {
-  const L = ROME_MARBLE_LOOK, S = ROME_STONES;
-  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
-  const marble = ancientPaint("whiteMarble", L.marble);
-  const trav = ancientPaint("limestone", L.stone);
-  const gilt = ancientPaint("bronze", S.giltBronze);
-  const pierH = m2u(10.5), atticH = m2u(4.2), topY = y0 + pierH + atticH;
-  const mat = aqueductChannel ? trav : marble;
-
-  // Two monumental piers flanking a wide open roadway passage spanning Via Lata, grounded into the slope.
-  const yFoot = Math.min(y0, ...outer.map((p) => map.groundOffset(p[0], p[1]))) - m2u(0.4);
-  for (const side of [-1, 1] as const) {
-    const [px, pz] = f.at(side * f.halfU * 0.66, 0);
-    m.box(px, yFoot, pz, f.halfU * 0.66, y0 + pierH - yFoot, f.halfV * 1.9, mat, f.yaw);
-  }
-  const [ax, az] = f.at(0, 0);
-  m.box(ax, y0 + pierH, az, f.halfU * 2.04, atticH, f.halfV * 1.95, marble, f.yaw);
-  if (aqueductChannel) {
-    // Aqua Virgo travertine water specus channel crowning the Arch of Claudius!
-    m.box(ax, topY, az, f.halfU * 2.1, m2u(1.8), m2u(2.6), trav, f.yaw);
-    return topY + m2u(2.0);
-  }
-  return ancientQuadriga(m, [ax, az], topY, f.yaw + Math.PI / 2, 1.35, gilt);
 }
 
 export function drawAthenaeum(m: CitySolids, map: CityMap, b: MapBuilding): number {

@@ -1,7 +1,7 @@
 // Facades drawn by the shader: storeys, window columns, frames, sills and cornice over a plain wall quad.
 // Each vertex has ten floats: position, colour, and facade coordinates (along in bays, height, roof, packed code).
 import { lamplight, RED_DOOR, RED_DOOR_HALF } from "../layout/index.ts";
-import { ancientFacadeChunk, classicalOpeningsChunk } from "./ancient-facade-chunks.ts";
+import { ancientFacadeChunk, classicalOpeningsChunk, romeOpeningsChunk, romeTrimChunk, romeWallChunk } from "./ancient-facade-chunks.ts";
 import { FINISH_OFFSET } from "./ancient-ink.ts";
 import { ancientUniforms } from "./ancient-ground-chunks.ts";
 import { blockRoofChunk, blockWindowChunk, facadeDetailChunk, windowFade, windowMean } from "./facade-detail-chunks.ts";
@@ -123,7 +123,7 @@ ${streetUniforms}${ancientUniforms}
 ${masonryChunk}
 #endif
 #ifndef MODERN_ONLY
-${ancientFacadeChunk}
+${ancientFacadeChunk}${detailed ? romeWallChunk : ""}
 #endif
 ${facadeInteriorChunkFor(detailed)}${facadeMaterialChunk}${detailed ? facadeDetailChunk + houseColorFacadeChunk : ""}
 // How much of a pixel w wide around x the interval [lo, hi] covers.
@@ -153,7 +153,7 @@ ${blockRoofChunk}
   vec3 baseAlbedo=ancientMaterial>2.5?albedo:applyHouseWall(albedo,N,point,style);
   vec3 wallAlbedo=ancientMaterial>2.5?albedo:sampleWallSurface(baseAlbedo,N,wFrame,style,seed,along,bay,up,obs,surfN,surfRough,surfCav);
 #ifndef MODERN_ONLY
-  if(ancientMaterial>.5&&style<6.5)wallAlbedo=ancientWallSurface(wallAlbedo,vec2(along*bay,up),vec2(wx,wy),seed,style,up,roof);
+  if(ancientMaterial>.5&&ancientMaterial<1.5&&style<6.5){surfN=N;wallAlbedo=romeWall(albedo,vec2(along*bay,up),vec2(wx,wy),seed,style,roof,wFrame,surfN);}else if(ancientMaterial>.5&&style<6.5)wallAlbedo=ancientWallSurface(wallAlbedo,vec2(along*bay,up),vec2(wx,wy),seed,style,up,roof);
 #endif
   vec3 color=sunShade(wallAlbedo,surfN,false,shadowVis);
   if(obs>.001&&sunShadowParams.x>=-0.5&&shadowVis>.05&&style<6.5){
@@ -189,7 +189,7 @@ ${blockRoofChunk}
   float hw=min(.29,.34*bay),lo=.3,hi=1.12;
   bool door=false,arch=false,taberna=false,shutterClosed=false,shutterOpen=false;
 #ifndef MODERN_ONLY
-${classicalOpeningsChunk}  }
+${classicalOpeningsChunk}${detailed ? romeOpeningsChunk : ""}  }
 #ifndef ANCIENT_ONLY
   else
 #endif
@@ -244,7 +244,7 @@ ${blockWindowChunk}
 ${redTrimChunk}
 #endif
   vec3 wood=sunShadeWith((taberna?vec3(.38,.24,.15):vec3(.42,.27,.17))*(.88+.2*rand(seed,col,k+73.))*shade,sunFace,shadowVis);
-  if(door)glass=sunShadeWith((classical?vec3(.28,.19,.12):vec3(.16,.2,.15))*shade,sunFace,shadowVis);
+  if(door)glass=sunShadeWith((classical?vec3(.28,.19,.12):vec3(.16,.2,.15))*shade,sunFace,shadowVis);${detailed ? romeTrimChunk : ""}
   if(pompeii){
     // Dark lintel, narrow jambs and boards slid across the opening, without projecting shutter leaves.
     trim = mix(trim, wood, taberna ? step(hi - .065, y) : .90);

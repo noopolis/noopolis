@@ -2,7 +2,7 @@
 // beams between two points, strips between ribbon edges, and faces borrowed from the street art's CitySolids.
 import type { MeshFace } from "../../../shared/three/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
-import { hashOf, wallLight, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
+import { hashOf, wallLight, type BackdropSink, type FaceLay, type Point3, type Rgb } from "./city-backdrop-sink.ts";
 
 // A stable seed from a map point, so the same place always draws the same way.
 export const seedAt = (x: number, z: number, salt = 0): number =>
@@ -63,21 +63,21 @@ export const lerp2 = (a: Point2, b: Point2, t: number): Point2 => [a[0] + (b[0] 
 
 // The piece of a ribbon between fractions t0 and t1 of segment i, flat at y.
 export function stripPiece(sink: BackdropSink, left: readonly Point2[], right: readonly Point2[], i: number, t0: number, t1: number,
-  y: number, color: Rgb): void {
+  y: number, color: Rgb, finish?: FaceLay): void {
   const l0 = left[i], l1 = left[i + 1], r0 = right[i], r1 = right[i + 1];
   if (!l0 || !l1 || !r0 || !r1) return;
   const a = lerp2(l0, l1, t0), b = lerp2(l0, l1, t1), c = lerp2(r0, r1, t1), d = lerp2(r0, r1, t0);
-  sink.quad([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], [d[0], y, d[1]], color);
+  sink.quad([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], [d[0], y, d[1]], color, 1, finish);
 }
 
 // An upright face along segment i of one edge line, from y0 up to y1 (with optional sloped end heights for terrain).
 export function edgeFace(sink: BackdropSink, edge: readonly Point2[], i: number, y0: number, y1: number, color: Rgb,
-  endY0 = y0, endY1 = y1): void {
+  endY0 = y0, endY1 = y1, finish?: FaceLay): void {
   const a = edge[i], b = edge[i + 1];
   if (!a || !b) return;
   const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz) || 1;
   sink.quad([a[0], y0, a[1]], [b[0], endY0, b[1]], [b[0], endY1, b[1]], [a[0], y1, a[1]], color,
-    wallLight(Math.abs(dz) / length, Math.abs(dx) / length));
+    wallLight(Math.abs(dz) / length, Math.abs(dx) / length), finish);
 }
 
 // The arc-length pieces of segment i of a line whose points sit at the cumulative lengths `at`: each piece is a

@@ -18,7 +18,7 @@ import { mapLandmark } from "../layout/city-map-landmarks.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { hashOf, rgb, triangulate, wallLight, type BackdropSink, type Rgb } from "./city-backdrop-sink.ts";
 import {
-  classicalMaenianum, classicalPillarProp, classicalTabernaHood, classicalWallBand, outwardYaw,
+  classicalMaenianum, classicalPillarProp, classicalTabernaHood, classicalWallBand, outwardYaw, romanBalconyParts,
 } from "./ancient-props.ts";
 import { cityPalette } from "./city-palettes.ts";
 
@@ -316,8 +316,11 @@ export function drawClassicalNearDetails(
           const hoodW = Math.max(0.8, len - 2 * Math.min(0.28, len * 0.1));
           const maenW = Math.min(len - 0.5, Math.max(1.2, len * 0.72));
           if (h % 10 < 5) classicalTabernaHood(sink, cx, floorY + 1.36, cz, hoodW, yaw, roof, b.index);
-          if ((h >>> 4) % 10 < 6) classicalMaenianum(sink, cx, floorY + 1.58, cz, maenW, yaw, b.index);
-          if (height > 6.4 && (h >>> 8) % 10 < 4) classicalMaenianum(sink, cx, floorY + 2.76, cz, maenW, yaw, b.index);
+          for (const rise of [(h >>> 4) % 10 < 6 && 1.58, height > 6.4 && (h >>> 8) % 10 < 4 && 2.76]) {
+            if (!rise) continue;
+            classicalMaenianum(sink, cx, floorY + rise, cz, maenW, yaw, b.index);
+            if (map.city === "rome") romanBalconyParts(sink, cx, floorY + rise, cz, maenW, yaw, b.index);
+          }
         }
       }
     }

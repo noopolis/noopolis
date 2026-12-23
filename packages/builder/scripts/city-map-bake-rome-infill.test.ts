@@ -1,7 +1,7 @@
-// The ground between the blocks of the Esquiline is laid out: no bare spot is left, and nothing laid there stands in another thing.
+// The ground between the blocks of Rome is laid out: no bare spot is left, and nothing laid there stands in another thing.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { INFILL_AREAS } from "./city-map-bake-rome-infill-data.ts";
+import { INFILL_AREAS, INFILL_OTHER_AREAS } from "./city-map-bake-rome-infill-data.ts";
 import { footprintOverlap } from "../src/worlds/shared/layout/index.ts";
 import { cityMap } from "../src/worlds/engines/street/layout/city-map-data.ts";
 import { wayHalfWidth } from "../src/worlds/engines/street/layout/city-map-way-width.ts";
@@ -26,24 +26,38 @@ const boxOf = (ring: readonly Point2[]): [number, number, number, number] => [
   Math.min(...ring.map((p) => p[0])), Math.max(...ring.map((p) => p[0])), Math.min(...ring.map((p) => p[1])), Math.max(...ring.map((p) => p[1])),
 ];
 
-test("no bare spot is left between the blocks of the Esquiline", () => {
-  const solids = [...map.buildings.filter((b) => !b.hidden).map((b) => b.rings[0]!), ...map.cover.map((c) => c.rings[0]!)].filter((r) => r.length > 2).map((ring) => ({ ring, box: boxOf(ring) }));
-  const streets = map.ways.flatMap((w) => w.points.slice(1).map((b, i) => ({ a: w.points[i]!, b, half: wayHalfWidth(w), box: boxOf([w.points[i]!, b]) })));
+const PATCH = 32;
+/** What lies near a spot: every item is filed under the patches of ground its box touches, `pad` round it. */
+function byPatch<T extends { box: readonly number[] }>(items: readonly T[], pad: number): (at: Point2) => readonly T[] {
+  const patches = new Map<string, T[]>();
+  for (const item of items) {
+    const [x0, x1, z0, z1] = item.box.map((v, i) => Math.floor((v + (i % 2 ? pad : -pad)) / PATCH)) as [number, number, number, number];
+    for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
+      const key = `${i} ${j}`;
+      (patches.get(key) ?? patches.set(key, []).get(key)!).push(item);
+    }
+  }
+  return ([x, z]) => patches.get(`${Math.floor(x / PATCH)} ${Math.floor(z / PATCH)}`) ?? [];
+}
+
+test("no bare spot is left between the blocks of the Esquiline and the regions round the centre", () => {
   const reach = BARE_M / CITY_UNIT, bare: string[] = [];
+  const rings = [...map.buildings.filter((b) => !b.hidden).map((b) => b.rings[0]!), ...map.cover.map((c) => c.rings[0]!), ...map.water.map((w) => w[0]!)].filter((r) => r.length > 2);
+  const solidsAt = byPatch(rings.map((ring) => ({ ring, box: boxOf(ring) })), reach);
+  const streetsAt = byPatch(map.ways.flatMap((w) => w.points.slice(1).map((b, i) => ({ a: w.points[i]!, b, half: wayHalfWidth(w), box: boxOf([w.points[i]!, b]) }))), reach + 6);
   let spots = 0;
-  for (const area of INFILL_AREAS) {
+  for (const area of [...INFILL_AREAS, ...INFILL_OTHER_AREAS]) {
     const [l, r, n, f] = boxOf(area);
     for (let x = l; x < r; x += 2) for (let z = n; z < f; z += 2) {
       const at: Point2 = [x, z];
       if (!inside(at, area) || area.some((p, i) => toSegment(at, p, area[(i + 1) % area.length]!) < reach)) continue;
       spots++;
-      const close = ([x0, x1, z0, z1]: readonly number[], pad: number): boolean => x > x0! - pad && x < x1! + pad && z > z0! - pad && z < z1! + pad;
-      if (solids.some(({ ring, box }) => close(box, reach) && (inside(at, ring) || ring.some((p, i) => toSegment(at, p, ring[(i + 1) % ring.length]!) < reach)))) continue;
-      if (streets.some((s) => close(s.box, reach + s.half) && toSegment(at, s.a, s.b) < reach + s.half)) continue;
+      if (solidsAt(at).some(({ ring }) => inside(at, ring) || ring.some((p, i) => toSegment(at, p, ring[(i + 1) % ring.length]!) < reach))) continue;
+      if (streetsAt(at).some((s) => toSegment(at, s.a, s.b) < reach + s.half)) continue;
       bare.push(`${x.toFixed(0)}, ${z.toFixed(0)}`);
     }
   }
-  assert.ok(spots > 50_000, `${spots} spots looked at`);
+  assert.ok(spots > 200_000, `${spots} spots looked at`);
   assert.deepEqual(bare, []);
 });
 

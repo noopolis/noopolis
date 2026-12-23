@@ -14,7 +14,7 @@ import { buildFurniture, buildTrees, buildUrbanFabric } from "./city-map-bake-ro
 import { clearCrowns, clearGates, clearWays, joinLanes, onStreet, supersedeInStreets } from "./city-map-bake-rome-clearways.ts";
 import { doorAlleys } from "./city-map-bake-rome-alleys.ts";
 import { buildInfill } from "./city-map-bake-rome-infill.ts";
-import { INFILL_AREAS, INFILL_LANES, SERVIAN_WALL_OPPIAN_GAP, SERVIAN_WALL_OPPIAN_LINE } from "./city-map-bake-rome-infill-data.ts";
+import { INFILL_AREAS, INFILL_LANES, INFILL_OTHER_AREAS, SERVIAN_WALL_OPPIAN_GAP, SERVIAN_WALL_OPPIAN_LINE } from "./city-map-bake-rome-infill-data.ts";
 import { footprintOverlap } from "../src/worlds/shared/layout/footprint-overlap.ts";
 import { buildCampusMartiusMonuments } from "./city-map-bake-rome-campus-monuments.ts";
 import { buildTranstiberimMonuments } from "./city-map-bake-rome-transtiberim-monuments.ts";
@@ -166,6 +166,13 @@ const cleared = supersedeInStreets(gated, drawnWays, changed, footprintOverlap);
 // The ground the Esquiline leaves open is parcelled out last, after the last reach of the Republican wall.
 const servian = hideEsquilineB ? [] : strip(SERVIAN_WALL_OPPIAN_LINE, 3.6, 7, "Servian Wall Esquiline", "reconstructed", { pieceM: 90, trimM: 1.2, gaps: [[SERVIAN_WALL_OPPIAN_GAP, 4]] });
 const infill = buildInfill(hideEsquilineB ? [] : INFILL_AREAS, [...cleared.filter((b) => !b.superseded), ...servian], allCovers, drawnWays, water);
+// The other regions follow it, each on its own.
+for (const area of hideEsquilineB ? [] : INFILL_OTHER_AREAS) {
+  const more = buildInfill([area], [...cleared.filter((b) => !b.superseded), ...servian, ...infill.buildings], [...allCovers, ...infill.covers], drawnWays, water, {});
+  infill.buildings.push(...more.buildings);
+  infill.covers.push(...more.covers);
+  infill.barriers.push(...more.barriers);
+}
 const groundCovers = [...allCovers, ...infill.covers];
 const buildings = [...cleared, ...servian, ...infill.buildings].map((raw) => {
   const b = hollow(raw);

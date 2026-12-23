@@ -9,7 +9,6 @@ import {
 } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
-import { GROUND_Y } from "./city-map-levels.ts";
 import { ROME_BRICK_LOOK, ROME_MARBLE_LOOK, ROME_STONES, ROME_TRAVERTINE_LOOK, ROME_TUFF_LOOK } from "./skin-rome-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
 
@@ -28,7 +27,6 @@ export const PORTICUS_LIVIAE_TOP = m(15);
 export const MONETA_TOP = m(15.5);
 export const TEMPLUM_PACIS_TOP = m(19);
 export const META_SUDANS_TOP = m(18);
-export const ARCH_CONSTANTINE_TOP = m(24.5);
 export const ROTUNDA_ROMULUS_TOP = m(18.5);
 export const HORREA_PIPERATARIA_TOP = m(12.5);
 export const TEMPLE_TELLUS_TOP = m(20);
@@ -230,53 +228,6 @@ export function drawMetaSudans(s: CitySolids, map: CityMap, b: MapBuilding): num
   ], 20, M.marble);
   lathe(s, cx, cz, [[0, y0 + m(16.2)], [m(0.75), y0 + m(16.7)], [m(0.85), y0 + m(17.2)], [0, y0 + m(17.9)]], 12, S.giltBronze);
   return y0 + META_SUDANS_TOP;
-}
-
-/** Arch of Constantine (AD 315): 25.7 x 7.4 m, 21 m tall triple-bay white marble triumphal arch with giallo antico columns, porphyry roundels and Dacian captives. */
-export function drawArchOfConstantine(s: CitySolids, map: CityMap, b: MapBuilding): number {
-  const M = ROME_MARBLE_LOOK, S = ROME_STONES;
-  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
-  const hu = f.halfU, hv = f.halfV, mainH = y0 + m(14.8), atticTop = y0 + m(21.0);
-  // Four marble piers leaving 3 open barrel-vaulted bays (central 6.5 m wide, side bays 3.4 m wide).
-  for (const [u0, u1] of [[-hu, -hu * 0.72], [-hu * 0.44, -hu * 0.24], [hu * 0.24, hu * 0.44], [hu * 0.72, hu]] as const) {
-    const pier = subRect(f, u0, u1, -hv, hv);
-    // Each pier has its own footing: the street goes through at the height of the ground.
-    retainingPlinth(s, map, pier, y0, M.stone);
-    prism(s, pier, y0, mainH, M.marble, M.marble);
-  }
-  // Spandrel bridges above the central arch (11.5 m clear) and side arches (7.4 m clear).
-  prism(s, subRect(f, -hu * 0.24, hu * 0.24, -hv, hv), y0 + m(11.4), mainH, M.marble, M.marble);
-  for (const side of [-1, 1] as const) {
-    prism(s, subRect(f, side < 0 ? -hu * 0.72 : hu * 0.44, side < 0 ? -hu * 0.44 : hu * 0.72, -hv, hv), y0 + m(7.4), mainH, M.marble, M.marble);
-  }
-  // Full entablature cornice and marble attic with inscription panel.
-  prism(s, subRect(f, -hu * 1.03, hu * 1.03, -hv * 1.06, hv * 1.06), mainH, mainH + m(1.2), M.trim, M.marble);
-  prism(s, subRect(f, -hu * 0.98, hu * 0.98, -hv * 0.95, hv * 0.95), mainH + m(1.2), atticTop, M.marble, M.marble);
-  // Eight detached giallo antico Corinthian columns, porphyry Hadrianic tondi, and 8 attic Dacian prisoner statues.
-  for (const face of [-1, 1] as const) {
-    const colV = face * (hv + m(0.55));
-    for (const u of [-hu * 0.86, -hu * 0.34, hu * 0.34, hu * 0.86] as const) {
-      const [px, pz] = f.at(u, colV);
-      const foot = map.hasTerrain ? Math.min(y0, GROUND_Y + map.groundOffset(px, pz) - m(0.8)) : y0;
-      s.box(px, foot, pz, m(1.3), y0 + m(3.2) - foot, m(1.3), M.marble, f.yaw);
-      s.box(px, y0 + m(3.2), pz, m(0.85), m(8.6), m(0.85), S.gialloAntico, f.yaw);
-      s.box(px, y0 + m(11.8), pz, m(1.15), m(1.0), m(1.15), M.marble, f.yaw);
-      // Pavonazzetto Dacian prisoner standing on the attic pedestal above each column.
-      s.box(px, mainH + m(1.4), pz, m(0.95), m(3.0), m(0.85), M.trim, f.yaw);
-    }
-    // Paired Hadrianic porphyry-backed roundels over the side arches + central dedicatory inscription plaque.
-    for (const u of [-hu * 0.58, hu * 0.58] as const) {
-      for (const du of [-m(1.3), m(1.3)] as const) {
-        const [rx, rz] = f.at(u + du, face * (hv + m(0.12)));
-        s.box(rx, y0 + m(10.2), rz, m(2.1), m(2.1), m(0.24), S.porphyry, f.yaw);
-      }
-    }
-    const [ix, iz] = f.at(0, face * (hv + m(0.14)));
-    s.box(ix, mainH + m(2.0), iz, m(6.8), m(3.2), m(0.24), S.giltBronze, f.yaw);
-  }
-  const [qx, qz] = f.at(0, 0);
-  s.box(qx, atticTop, qz, m(5.8), m(2.8), m(2.6), S.giltBronze, f.yaw);
-  return y0 + ARCH_CONSTANTINE_TOP;
 }
 
 /** Rotunda of Divus Romulus (AD 309): 15 m domed brick rotunda with concave facade, 2 red porphyry columns and bronze doors. */

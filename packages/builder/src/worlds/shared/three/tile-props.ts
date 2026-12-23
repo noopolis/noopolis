@@ -76,12 +76,12 @@ export class TileProps extends TreeDraws {
   private mirrorAt = "";
   private mirrorBatch: InstanceFrame | null = null;
 
-  visible(tiles: readonly TileDraw[], view: AxisView, hidden?: ReadonlySet<number>) {
+  visible(tiles: readonly TileDraw[], view: AxisView, hidden?: ReadonlySet<number>, detailed = false) {
     const perspective = view.perspective, near = view.scale >= NEAR_SCALE, mid = view.scale >= MID_SCALE;
     const hideKey = hidden?.size ? "|" + [...hidden].join(",") : "";
     const [fx, fy, fz] = view.front, turn = perspective && Math.abs(fy) < 0.7 ? Math.round(Math.atan2(-fz, -fx) / TURN_STEP) : null;
     const low = phoneTier() ? LOW_TIER : 1;
-    const eye = (perspective ? [...perspective.eye, perspective.focal, turn, low].join(",") : String(near) + "/" + String(mid) + "/" + String(view.scale >= MASONRY_SCALE) + "/" + [...RIGID_SCALES, ...BOB_SCALES, ...HOUSEBOAT_SCALES].filter((s) => view.scale >= s * low).length) + hideKey;
+    const eye = (detailed ? "detailed|" : "") + (perspective ? [...perspective.eye, perspective.focal, turn, low].join(",") : String(near) + "/" + String(mid) + "/" + String(view.scale >= MASONRY_SCALE) + "/" + [...RIGID_SCALES, ...BOB_SCALES, ...HOUSEBOAT_SCALES].filter((s) => view.scale >= s * low).length) + hideKey;
     const same = tiles.length === this.prior.length && tiles.every(({ tile }, i) => tile === this.prior[i]!.tile);
     if (same && eye === this.eye) return this.draw(this.batch);
     this.eye = eye;
@@ -99,7 +99,7 @@ export class TileProps extends TreeDraws {
     const ax = Math.cos((turn ?? 0) * TURN_STEP), az = Math.sin((turn ?? 0) * TURN_STEP);
     let changed = !same, index = 0;
     for (const { tile } of tiles) for (const prop of tile.props) {
-      if (prop.building !== undefined && hidden?.has(prop.building)) {
+      if (prop.look && !detailed || prop.building !== undefined && hidden?.has(prop.building)) {
         if (this.selected[index] !== null) changed = true;
         this.selected[index++] = null;
         continue;
