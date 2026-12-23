@@ -8,7 +8,7 @@ import {
   NoBlending, NotEqualStencilFunc, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, ReplaceStencilOp, SrcAlphaFactor,
   type BufferGeometry, type ShaderMaterialParameters, type Texture, type WebGLRenderer,
 } from "three";
-import { ancientTexture } from "./ancient-texture.ts";
+import { ancientTexture } from "./ancient-texture.ts"; import { POMPEII_DETAILED } from "./ancient-ground-chunks.ts";
 import { facadeDetailedFragmentShader, facadeDetailedVertexShader, facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
 import {
   groundDetailedFragmentShader, groundFragmentShader, groundTerrainDetailedFragmentShader,
@@ -93,7 +93,7 @@ export class SceneMaterials {
   };
 
   constructor(sky: SkyUniforms = {}) {
-    this.sky = { ...sky, ...this.light };
+    this.sky = { eyeDepth: { value: [1, 0, 0] }, ...sky, ...this.light };
   }
 
   cityUniforms(): SkyUniforms { return { daylightGain: this.gain, nightGlow: this.glow, ...this.sky }; } // For person-glb-light.ts.
@@ -217,8 +217,8 @@ export class SceneMaterials {
     this.open.set(open);
   }
 
-  setAncientMaterial(profile: number): void {
-    this.light.ancientMaterial.value = profile;
+  setAncientMaterial(profile: number, detailed = false): void {
+    this.light.ancientMaterial.value = detailed && profile === 3 ? POMPEII_DETAILED : profile;
     if (profile > 0) this.light.ancientTile.value ??= ancientTexture();
   }
   setAmsterdamSurface(active: boolean, day: number | undefined): void {
