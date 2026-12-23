@@ -16,7 +16,7 @@ import { streetProp } from "./street-kit.ts";
 
 const SCALE = 1 / CITY_UNIT;
 const STEEL = rgb("#7d8284"), DARK = rgb("#3b4442"), LAMP_GREEN = rgb("#47544f"), CABINET = rgb("#a3a59d"), CABINET_TOP = rgb("#8b8d86");
-const BENCH = rgb("#8a6a48"), ORANGE = rgb("#d9651f"), IRON: Rgb = rgb("#4c4a47"), IRON_RIM = rgb("#6d6a65"), HEAD = rgb("#23282a"), BLACK = rgb("#232627");
+const BENCH = rgb("#8a6a48"), ORANGE = rgb("#d9651f"), IRON: Rgb = rgb("#4c4a47"), IRON_RIM = rgb("#393734"), HEAD = rgb("#23282a"), BLACK = rgb("#232627");
 const BELL = rgb("#5c6f66"), GLASS = [rgb("#d9d9d2"), rgb("#6a4327"), rgb("#2f6b41")];
 const lit = (hex: string): Rgb => { const [r, g, b] = rgb(hex); return [r, g, -1 - b]; };
 const WARM = lit("#ffdda0"), WHITE_GLASS = lit("#fff0d2");
@@ -203,13 +203,13 @@ function setIn(ground: GroundSink, layer: number, { kind, at: [x, z], yaw }: Sur
   const code = (surface: number): number => surface + Math.min(.999, ((yaw % Math.PI) + Math.PI) % Math.PI / Math.PI);
   if (kind === "manhole") {
     const round = (r: number): Point2[] => Array.from({ length: 16 }, (_, k): Point2 => [x + r * SCALE * Math.cos(k * Math.PI / 8), z + r * SCALE * Math.sin(k * Math.PI / 8)]);
-    ground.polygon(layer, [round(.375)], WALK_Y - .001, IRON_RIM, code(SurveySurface.concrete));
+    ground.polygon(layer, [round(.335)], WALK_Y - .001, IRON_RIM, code(SurveySurface.concrete));
     ground.polygon(layer, [round(.31)], WALK_Y - .001, IRON, code(SurveySurface.iron));
     return;
   }
   const c = Math.cos(yaw) * SCALE, s = Math.sin(yaw) * SCALE;
   const box = (u: number, v: number): Point2[] => [[-u, -v], [u, -v], [u, v], [-u, v]].map(([a = 0, b = 0]): Point2 => [x + c * a - s * b, z + s * a + c * b]);
-  ground.polygon(layer, [box(.27, .19)], WALK_Y - .001, IRON_RIM, code(SurveySurface.concrete));
+  ground.polygon(layer, [box(.25, .17)], WALK_Y - .001, IRON_RIM, code(SurveySurface.concrete));
   ground.polygon(layer, [box(.23, .15)], WALK_Y - .001, IRON, code(SurveySurface.grate));
 }
 

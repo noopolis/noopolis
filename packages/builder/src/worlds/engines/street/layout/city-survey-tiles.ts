@@ -68,6 +68,8 @@ export const surveyStops = (city: string): ReadonlySet<string> | undefined => in
 
 /** Where the city's trees stand that the map alone has in a lane, once its index is in. */
 export const surveyTrees = (city: string): CitySurveyIndex["trees"] | undefined => indexes.get(city)?.trees;
+/** The trees of yards and parks the map does not have, once the city's index is in. */
+export const surveyYardTrees = (city: string): CitySurveyIndex["yardTrees"] | undefined => indexes.get(city)?.yardTrees;
 
 const read2: [number, number] = [0, 0];
 /**

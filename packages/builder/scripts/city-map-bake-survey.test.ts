@@ -1,10 +1,12 @@
 import { expect, test } from "vitest";
-import { NAME_STEP, SURVEY_SIGNS, type SurveyUse } from "../src/worlds/engines/street/layout/city-map-survey.ts";
+import { decodeSurveyIndex, NAME_STEP, SURVEY_SIGNS, type SurveyUse } from "../src/worlds/engines/street/layout/city-map-survey.ts";
 import type { Point2 } from "../src/worlds/shared/layout/index.ts";
 import { pointInRing } from "../src/worlds/engines/street/layout/city-map-plane.ts";
 import { clearLanes } from "./city-map-bake-survey-trees.ts";
 import { fillGaps } from "./city-map-bake-survey-gaps.ts";
 import { AreaIndex, cutArea, cutLine } from "./city-map-bake-survey-geometry.ts";
+import { closeRings } from "./city-map-bake-survey-fetch-yards.ts";
+import { packYardTrees } from "./city-map-bake-survey-yards.ts";
 import { layMark, paintLine, realPaint } from "./city-map-bake-survey-marks.ts";
 import { crossings, namePlates } from "./city-map-bake-survey-names.ts";
 import { placeObjects, type Placed } from "./city-map-bake-survey-objects.ts";
@@ -207,4 +209,16 @@ test("the open map adds a row of bows only where the survey counts none", () => 
   const world = { kerbs: [kerb.line], houses: new AreaIndex<true>(), trees: [], furniture: [], driven: ([, z]: Point2) => z > 0 };
   expect(placeObjects([racks], world).placed.map(({ at }) => Math.round(at[0] * 100))).toEqual(expect.arrayContaining([4895, 5000, 5105]));
   expect(placeObjects([racks, bow], world).placed).toHaveLength(1);
+});
+
+test("a yard's trees come back at their place and height", () => {
+  const packed = packYardTrees([{ at: [130, 20], height: 12.3 }, { at: [3, 4], height: 7 }], 115.2);
+  expect(packed.map(([column, row]) => [column, row])).toEqual([[0, 0], [1, 0]]);
+  const { yardTrees } = decodeSurveyIndex({ version: 1, unit: 2.4, tileSize: 48, origin: [-10, 5], tiles: [], sources: [], yardTrees: packed });
+  const [near, far] = yardTrees.map(({ at: [x, z], height }) => [(x + 10) * 2.4, (z - 5) * 2.4, height]);
+  for (const [tree, given] of [[near!, [3, 4, 7]], [far!, [130, 20, 12.25]]] as const) given.forEach((v, i) => expect(Math.abs(tree[i]! - v)).toBeLessThan(.25));
+});
+
+test("the outline of a green area closes from the ways that share its ends", () => {
+  expect(closeRings([[[0, 0], [1, 0]], [[1, 1], [0, 0]], [[1, 0], [1, 1]], [[5, 5], [6, 6]]])).toEqual([[[1, 0], [1, 1], [0, 0], [1, 0]]]);
 });

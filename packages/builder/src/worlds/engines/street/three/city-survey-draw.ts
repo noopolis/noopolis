@@ -38,7 +38,7 @@ const FINISH: Record<SurveyMaterial, Finish> = {
   "small-sett": finish("#64615c", SurveySurface.smallSett), "large-sett": finish("#5e5b58", SurveySurface.largeSett),
   pavers: finish("#64615c", SurveySurface.pavers), slabs: finish("#6f6c65", SurveySurface.slabs), "stone-slabs": finish("#6a6661", SurveySurface.stoneSlabs),
   "granite-slabs": finish("#6a6661", SurveySurface.stoneSlabs), "large-slabs": finish("#6e6b65", SurveySurface.concrete),
-  gravel: finish("#a3987f", 5), sand: finish("#9a8c70", 5), green: finish("#5d7f46", 2), mixed: finish("#6d6a65", SurveySurface.smallSett),
+  gravel: finish("#a3987f", 5), sand: finish("#9a8c70", 5), green: finish("#5d7f46", 2), mixed: finish("#6d6a65", SurveySurface.smallSett), soil: finish("#5b4c3b", 15),
 };
 // Pavement asphalt is finer and paler than the road's, and tram tracks lie in a darker strip of it.
 const WALK_ASPHALT = finish("#504e4b", SurveySurface.asphalt), TRACK_ASPHALT = finish("#3f3e3c", SurveySurface.asphalt);
@@ -66,11 +66,11 @@ const lookOf = ({ material, use }: SurveyArea): Finish => material !== "asphalt"
   : use === "tram" ? TRACK_ASPHALT : use === "road" || use === "parking" || use === "cycle" ? FINISH.asphalt : WALK_ASPHALT;
 const driven = ({ use }: SurveyArea): boolean => use === "road" || use === "parking" || use === "tram";
 
-/** Finds the surveyed area under a point of the tile. */
+/** Finds the surveyed area under a point of the tile: the uppermost, as a later one lies over those before it. */
 export function coverOf(tile: CitySurveyTile): (x: number, z: number) => SurveyArea | undefined {
   const boxes = tile.areas.map(({ rings: [outer = []] }): MapBox => [Math.min(...outer.map((p) => p[0])), Math.max(...outer.map((p) => p[0])),
     Math.min(...outer.map((p) => p[1])), Math.max(...outer.map((p) => p[1]))]);
-  return (x, z) => tile.areas.find(({ rings }, i) => {
+  return (x, z) => tile.areas.findLast(({ rings }, i) => {
     const [l, r, n, f] = boxes[i]!;
     return x >= l && x <= r && z >= n && z <= f && pointInRing([x, z], rings[0]!) && !rings.slice(1).some((hole) => pointInRing([x, z], hole));
   });

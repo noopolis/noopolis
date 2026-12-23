@@ -8,7 +8,7 @@ import type { Point2 } from "./street-path-types.ts";
 /** What an area is paved with, in the file's order. */
 export const SURVEY_MATERIALS = [
   "asphalt", "concrete", "mosaic", "small-sett", "large-sett", "pavers", "slabs", "stone-slabs", "granite-slabs", "large-slabs",
-  "gravel", "sand", "green", "mixed",
+  "gravel", "sand", "green", "mixed", "soil",
 ] as const;
 export type SurveyMaterial = (typeof SURVEY_MATERIALS)[number];
 /** What an area is for, in the file's order. */
@@ -43,6 +43,9 @@ export const NAME_STEP = 4;
 export const packField = (sizes: readonly number[]): number => sizes.reduce((sum, size) => sum * 100 + Math.min(99, Math.round(size * 10)), 0);
 export const unpackField = (detail: number): number[] => [4, 3, 2, 1, 0].map((k) => Math.floor(detail / 100 ** k) % 100 / 10);
 
+/** A tile's side in the steps a yard tree's place is given in. */
+export const YARD_TREE_STEPS = 256;
+
 /** The cars parked at the kerb: their model file, length in metres and share of the street. A car's detail is its place
  *  here plus 8 times its paint, a rack's 1 and 2 for a bicycle on either side plus 4 times its look. */
 export const PARKED_CARS = [
@@ -63,6 +66,8 @@ export interface CitySurveyIndexFile {
   readonly trees?: readonly (readonly number[])[];
   /** The streets' names on the name plates. */
   readonly names?: readonly string[];
+  /** Trees of yards and parks that the map does not have: [column, row, three bytes a tree in base64]. */
+  readonly yardTrees?: readonly (readonly [column: number, row: number, trees: string])[];
   readonly sources: readonly string[];
 }
 
@@ -111,6 +116,7 @@ export interface CitySurveyIndex {
   /** Where the trees of the map stand that would be in a real lane, by their place in its list; null for one left out. */
   readonly trees: ReadonlyMap<number, Point2 | null>;
   readonly names: readonly string[];
+  readonly yardTrees: readonly { readonly at: Point2; readonly height: number }[];
 }
 
 /** The numbers of a line from its points in centimetres. */
@@ -124,8 +130,16 @@ export function packLine(points: readonly Point2[]): number[] {
   return out;
 }
 
+function* yardTrees({ origin, tileSize, yardTrees: packed = [] }: CitySurveyIndexFile): Generator<CitySurveyIndex["yardTrees"][number]> {
+  for (const [column, row, trees] of packed) {
+    const bytes = atob(trees), place = (i: number): number => (bytes.charCodeAt(i) + .5) / YARD_TREE_STEPS;
+    for (let i = 0; i < bytes.length; i += 3)
+      yield { at: [origin[0] + (column + place(i)) * tileSize, origin[1] + (row + place(i + 1)) * tileSize], height: bytes.charCodeAt(i + 2) / 4 };
+  }
+}
+
 export const decodeSurveyIndex = (file: CitySurveyIndexFile): CitySurveyIndex =>
-  ({ unit: file.unit, tileSize: file.tileSize, origin: file.origin, tiles: new Set(file.tiles), stops: new Set(file.stops), names: file.names ?? [],
+  ({ unit: file.unit, tileSize: file.tileSize, origin: file.origin, tiles: new Set(file.tiles), stops: new Set(file.stops), names: file.names ?? [], yardTrees: [...yardTrees(file)],
     trees: new Map((file.trees ?? []).map(([tree = 0, x, z]) => [tree, x === undefined || z === undefined ? null
       : [file.origin[0] + x / (file.unit * 100), file.origin[1] + z / (file.unit * 100)]])) });
 

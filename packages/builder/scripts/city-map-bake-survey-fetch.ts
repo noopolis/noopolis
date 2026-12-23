@@ -10,11 +10,13 @@ import { cityProjection, parseCityDefinition } from "@noopolis/model";
 import { decodeCityMap } from "../src/worlds/engines/street/layout/city-map-data.ts";
 import { CITY_UNIT, type CityMapFile } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import type { SettledMap } from "../src/worlds/engines/street/layout/city-map-settled.ts";
+import { fetchYards } from "./city-map-bake-survey-fetch-yards.ts";
 import { DRIVABLE_WAYS, wayHalfWidth } from "../src/worlds/engines/street/layout/city-map-way-width.ts";
 
 const SERVICE = "https://gdi.berlin.de/services/wfs/";
 const OPEN_MAP = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
 const PAGE = 2000, PAUSE_MS = 600;
+const OWN_SERVICE: ReadonlySet<string> = new Set(["beleuchtung", "gruenanlagen"]);
 
 /** The survey layers the bake reads, surfaces first. */
 export const SURVEY_LAYERS = [
@@ -32,8 +34,18 @@ interface Page { features: unknown[]; numberMatched?: number }
 
 const pause = (ms: number): Promise<void> => new Promise((done) => { setTimeout(done, ms); });
 
+async function every(layer: string, bbox: string): Promise<unknown[]> {
+  const features: unknown[] = [];
+  for (;;) {
+    const got = await page(layer, bbox, features.length);
+    features.push(...got.features);
+    await pause(PAUSE_MS);
+    if (got.features.length < PAGE) return features;
+  }
+}
+
 async function page(layer: string, bbox: string, start: number): Promise<Page> {
-  const service = layer === "beleuchtung" ? layer : "strassenbefahrung";
+  const service = OWN_SERVICE.has(layer) ? layer : "strassenbefahrung";
   const url = `${SERVICE}${service}?service=WFS&version=2.0.0&request=GetFeature&outputFormat=application/json&srsName=EPSG:4326` +
     `&typeNames=${service}:${layer}&count=${PAGE}&startIndex=${start}&bbox=${bbox},urn:ogc:def:crs:EPSG::4326`;
   for (let attempt = 0; ; attempt++) {
@@ -49,15 +61,18 @@ async function page(layer: string, bbox: string, start: number): Promise<Page> {
 }
 
 interface Found { tags: Record<string, string>; lat?: number; lon?: number; center?: { lat: number; lon: number }; geometry?: { lat: number; lon: number }[] }
+async function ask(bbox: string, query: string): Promise<Found[]> {
+  const data = `[out:json][timeout:120][bbox:${bbox}];${query}`;
+  for (const url of OPEN_MAP) {
+    const response = await fetch(url, { method: "POST", body: new URLSearchParams({ data }), headers: { "User-Agent": "city-map-bake/1.0" }, signal: AbortSignal.timeout(150_000) });
+    if (response.ok) return (await response.json() as { elements: Found[] }).elements;
+  }
+  throw new Error("The open map does not answer.");
+}
+
 // What the open map knows and the survey does not: cycle streets, bicycle stands with their places, glass containers.
 async function openMap(bbox: string): Promise<unknown[]> {
-  const data = `[out:json][timeout:90][bbox:${bbox}];way["bicycle_road"="yes"];out tags geom;nwr["amenity"="bicycle_parking"];out tags center;nwr["amenity"="recycling"]["recycling:glass_bottles"="yes"];out tags center;`;
-  let found: Found[] | undefined;
-  for (const url of OPEN_MAP) {
-    const response = await fetch(url, { method: "POST", body: new URLSearchParams({ data }), headers: { "User-Agent": "city-map-bake/1.0" }, signal: AbortSignal.timeout(120_000) });
-    if (response.ok) { found = (await response.json() as { elements: Found[] }).elements; break; }
-  }
-  if (!found) throw new Error("The open map does not answer.");
+  const found = await ask(bbox, `way["bicycle_road"="yes"];out tags geom;nwr["amenity"="bicycle_parking"];out tags center;nwr["amenity"="recycling"]["recycling:glass_bottles"="yes"];out tags center;`);
   return found.flatMap(({ tags, lat, lon, center, geometry }) => {
     const at = center ?? { lat, lon }, look = tags.bicycle_road ? "cycle-street" : tags.amenity === "recycling" ? "glass" : "racks";
     // Stands in houses and yards, and other kinds than the city's bows, are no part of the street.
@@ -78,13 +93,7 @@ if (process.argv[1]?.endsWith("city-map-bake-survey-fetch.ts")) {
   for (const layer of SURVEY_LAYERS) {
     const file = join(folder, layer + ".json");
     if (existsSync(file)) continue;
-    const features: unknown[] = [];
-    for (;;) {
-      const got = await page(layer, bbox, features.length);
-      features.push(...got.features);
-      await pause(PAUSE_MS);
-      if (got.features.length < PAGE) break;
-    }
+    const features = await every(layer, bbox);
     await writeFile(file, JSON.stringify({ type: "FeatureCollection", features }));
     console.log(layer, features.length);
   }
@@ -101,4 +110,5 @@ if (process.argv[1]?.endsWith("city-map-bake-survey-fetch.ts")) {
     geometry: { type: "LineString", coordinates: way.points.map(([x, z]) => plane.unproject(x, z).reverse()) },
   }));
   await writeFile(join(folder, "map_roads.json"), JSON.stringify({ type: "FeatureCollection", features: roads }));
+  await fetchYards({ folder, map, unproject: (x, z) => { const [lat, lon] = plane.unproject(x, z); return [lon, lat]; }, ask: (query) => ask(bbox, query), parks: () => every("gruenanlagen", bbox) });
 }

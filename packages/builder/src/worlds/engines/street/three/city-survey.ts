@@ -50,6 +50,10 @@ export function surveyStep(city: string, field: ShiftField, x: number, z: number
 /** Where the trees stand that the map alone has in a real lane, once the survey is in; null for one left out. */
 export const surveyedTrees = (city: string): CitySurveyIndex["trees"] | undefined => wanted(city) ? tiles?.surveyTrees(city) : undefined;
 
+/** The trees of yards and parks the map does not have, once the survey is in. */
+export const surveyedYardTrees = (city: string): CitySurveyIndex["yardTrees"] | undefined => wanted(city) ? tiles?.surveyYardTrees(city) : undefined;
+export const isSurveyed = (city: string): boolean => SURVEYED.has(city);
+
 /** What the ground's shader adds for surveyed paving, once a survey draws. */
 export const surveyGroundPatch = (city: string): ((source: string) => string) | undefined => wanted(city) ? drawing?.surveyGround : undefined;
 

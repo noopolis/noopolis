@@ -25,6 +25,8 @@ import { bearsName } from "./city-map-bake-survey-signs.ts";
 import markShapes from "./city-map-marks.json" with { type: "json" };
 import { fillRacks, parkCars } from "./city-map-bake-survey-parking.ts";
 import { shiftGrids, shiftRoads, shiftTracks, shiftWalks, type Sample } from "./city-map-bake-survey-shift.ts";
+import tracedStreets from "./city-map-traced.json" with { type: "json" };
+import { packYardTrees, yardGround } from "./city-map-bake-survey-yards.ts";
 import { standStops, stopKerb } from "./city-map-bake-survey-stops.ts";
 import { DRIVABLE_WAYS, SIDEWALK_WIDTH, wayHalfWidth, waySidewalkKerbs } from "../src/worlds/engines/street/layout/city-map-way-width.ts";
 import { RESIDENT_SCALE } from "../src/worlds/engines/street/layout/city-map-levels.ts";
@@ -62,9 +64,12 @@ const map = decodeCityMap(id, { map: await json(join(home, "map.json")) as CityM
 const [left, right, near, far] = map.bounds, grid: Grid = { size: TILE, width: (right - left) * CITY_UNIT, depth: (far - near) * CITY_UNIT };
 const metres = ([x, z]: Point2): Point2 => [(x - left) * CITY_UNIT, (z - near) * CITY_UNIT];
 const ringOf = (points: readonly (readonly number[])[]): Point2[] => points.map(([lon = 0, lat = 0]) => metres(plane.project(lat, lon)));
+// Streets rebuilt since the survey, read off the orthophoto by eye: roads and pavements by their outlines, kerbs as lines.
+const rebuilt = ((tracedStreets as Record<string, Record<string, unknown[]>>)[id]) ?? {};
 const features = async (layer: string): Promise<SurveyFeature[]> => {
   const file = join(folder, layer + ".json");
-  return existsSync(file) ? (await json(file) as { features: SurveyFeature[] }).features : [];
+  const eyed = (rebuilt[layer] ?? []).map((coordinates) => ({ properties: { material: layer === "cl_gehweg" ? "07" : "02", bor: 1 }, geometry: { type: layer === "bd_bordstein" ? "LineString" : "Polygon", coordinates } }) as unknown as SurveyFeature);
+  return existsSync(file) ? [...eyed, ...(await json(file) as { features: SurveyFeature[] }).features] : eyed;
 };
 const polygonsOf = ({ geometry }: SurveyFeature): Rings[] => {
   const all = (geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates) as number[][][][];
@@ -304,6 +309,20 @@ for (const line of gaps.kerbs) {
   cutLine(line, grid, (column, row, cut) => tileAt(column, row).e.push([1, ...packLine(cut)]));
 }
 
+// Churchyards, parks and courtyards lie under all the survey has in a tile.
+const yards = new Map<string, number[][][]>();
+for (const feature of await features("yard_areas")) for (const rings of polygonsOf(feature)) {
+  const [material, use] = yardGround(feature.properties);
+  count("yard areas of " + material);
+  cutArea(rings, grid, (column, row, cut) => {
+    const name = column + "_" + row;
+    if (tiles.get(name)?.a.length) yards.set(name, [...yards.get(name) ?? [], [[SURVEY_MATERIALS.indexOf(material), SURVEY_USES.indexOf(use), 0], ...cut.map(packLine)]]);
+  });
+}
+const yardTrees = (await features("yard_trees")).map(({ geometry, properties }) => ({ at: ringOf([geometry.coordinates as number[]])[0]!, height: Number(properties.height) }))
+  .filter(({ at }) => at[0] > 0 && at[1] > 0 && at[0] < grid.width && at[1] < grid.depth && !covered.at(at) && !gaps.inRoad(at, 0) && !touchesHouse(houses, at, 1) && !trams.near(at, 1.8) && !paths.near(at, .8));
+count("yard trees", yardTrees.length);
+
 const put = (letter: "w" | "t" | "r", samples: readonly Pick<Sample, "at" | "shift">[], margin: number): void => {
   for (const [name, grid] of shiftGrids(samples, TILE, margin)) {
     const tile = tiles.get(name);
@@ -323,11 +342,11 @@ await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
 let bytes = 0, largest = 0;
 for (const name of names) {
-  const file = Object.fromEntries(Object.entries(tiles.get(name)!).filter(([, list]) => list.length)) as CitySurveyTileFile, text = JSON.stringify(file) + "\n";
+  const tile = tiles.get(name)!, file = Object.fromEntries(Object.entries({ ...tile, a: [...yards.get(name) ?? [], ...tile.a] }).filter(([, list]) => list.length)) as CitySurveyTileFile, text = JSON.stringify(file) + "\n";
   bytes += text.length;
   largest = Math.max(largest, text.length);
   await writeFile(join(out, name + ".json"), text);
 }
-const index: CitySurveyIndexFile = { version: 1, unit: CITY_UNIT, tileSize: TILE_UNITS, origin: [left, near], tiles: names, stops: stops.keys, names: named.names, trees: [...replanted].map(([i, at]) => at ? [i, Math.round(at[0] * 100), Math.round(at[1] * 100)] : [i]), sources: SOURCES };
+const index: CitySurveyIndexFile = { version: 1, unit: CITY_UNIT, tileSize: TILE_UNITS, origin: [left, near], tiles: names, stops: stops.keys, names: named.names, yardTrees: packYardTrees(yardTrees, TILE), trees: [...replanted].map(([i, at]) => at ? [i, Math.round(at[0] * 100), Math.round(at[1] * 100)] : [i]), sources: SOURCES };
 await writeFile(join(home, "street.json"), JSON.stringify(index) + "\n");
 console.log(report, dropped, parked.left, { tiles: names.length, megabytes: +(bytes / 1e6).toFixed(2), largestKilobytes: Math.round(largest / 1e3) });
