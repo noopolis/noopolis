@@ -264,6 +264,8 @@ export interface SessionSettings {
   crowdGroups?: CompiledCrowdGroup[];
   /** The homes (places marked as homes) the crowd's cohorts start from, sorted: where a City TV bulletin reaches the crowd. */
   crowdHomes?: string[];
+  /** The crowd's trips that were under way when the session opens (opening-riders.ts). */
+  underWay?: import("./opening-day.ts").UnderWay;
   trafficPlaces?: Record<string, SessionTrafficPlaceMeta>;
   trafficSignals?: SessionTrafficSignalMeta[];
   trafficRoad?: SessionTrafficRoadMeta;

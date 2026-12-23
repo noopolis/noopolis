@@ -1,0 +1,97 @@
+// Carries the people who were under way when the session opened (opening-day.ts) to the place they reach next. They
+// sit in the vehicles of the first frame and leave them at their own stops, and count as travelling until they are
+// there. The world itself holds them at that place already, so nobody counts twice. All of it follows from the
+// opening and the vehicles' own stops: no draw and no clock of its own.
+import type { UnderWay } from "./opening-day.ts";
+import { lineLoop } from "./opening-ways.ts";
+import type { SimBody, SimEvent, SimSample } from "./live-types.ts";
+
+interface Rider { id: string; alight: string }
+interface Waiting { at: number; people: number; cohort: string; alight: string }
+export type OpeningRiders = (sample: SimSample, events?: SimEvent[]) => SimSample;
+
+export function openingRiders({ walks, rides, lines, counts }: UnderWay): OpeningRiders {
+  const cars = new Map<string, Rider[]>(), next = new Map<string, number>();
+  const last = Math.max(...Object.values(walks).map((list) => list.at(-1)![1]));
+  // Who comes to a stop later, by line and stop, in the order they come.
+  const stops = new Map<string, Waiting[]>();
+  for (const { at, line, board, people, cohort, alight } of rides) if (at !== undefined) {
+    const key = line + "|" + board, list = stops.get(key);
+    if (list) list.push({ at, people, cohort, alight }); else stops.set(key, [{ at, people, cohort, alight }]);
+  }
+  for (const list of stops.values()) list.sort((a, b) => a.at - b.at);
+  let seated = false;
+
+  const member = (cohort: string): string => {
+    const index = next.get(cohort) ?? 0;
+    next.set(cohort, (index + 1) % counts[cohort]!);
+    return cohort + "." + index;
+  };
+  /** Shares each line's riders out over its vehicles on the stretch between their stops. */
+  function seat(bodies: readonly SimBody[]): void {
+    seated = true;
+    for (const [id, line] of Object.entries(lines)) {
+      const running = bodies.filter((body) => body.service === id), loop = lineLoop(line), index = new Map(line.stops.map((stop, i) => [stop.id, i]));
+      let tick = 0;
+      const leaves = line.stops.map((stop) => { tick += stop.dwell_ticks; const at = tick; tick += stop.travel_ticks; return at; });
+      const places = running.map((body) => {
+        const at = index.get(body.stop ?? body.nextStop ?? "") ?? 0, before = (at + line.stops.length - 1) % line.stops.length;
+        // Ticks since the round's first stop: at a stop with everybody aboard, or on the way to the next one.
+        return body.stop !== undefined ? leaves[at]! : leaves[before]! + line.stops[before]!.travel_ticks * (typeof body.progress === "number" ? body.progress : 0);
+      });
+      const owed = running.map(() => 0);
+      for (const { cohort, line: own, board, alight, people, at } of rides) {
+        if (own !== id || at !== undefined) continue;
+        const from = leaves[index.get(board)!]!, long = (leaves[index.get(alight)!]! - line.stops[index.get(alight)!]!.dwell_ticks - from + loop) % loop || loop;
+        const each = people * loop / running.length / long; // What a vehicle on the stretch holds on average.
+        for (const [n, body] of running.entries()) {
+          if ((places[n]! - from + loop) % loop >= long) continue;
+          const riders = cars.get(body.id) ?? [], room = (line.capacity ?? Infinity) - (body.passengers?.length ?? 0);
+          for (owed[n]! += each; owed[n]! >= 1 && riders.length < room; owed[n]!--) riders.push({ id: member(cohort), alight });
+          if (riders.length) cars.set(body.id, riders);
+        }
+      }
+    }
+  }
+
+  /** Who gets off and on where a vehicle stands. */
+  function call(body: SimBody, tick: number, events: SimEvent[]): void {
+    const riders = cars.get(body.id) ?? [], staying = riders.filter((rider) => rider.alight !== body.stop), waiting = stops.get(body.service + "|" + body.stop) ?? [];
+    const event = (kind: string, actor: string): void => void events.push({ kind, actor, payload: { tick, body: body.id, stop: body.stop, service: body.service } });
+    for (const rider of riders) if (rider.alight === body.stop) event("service.alighted", rider.id);
+    let room = (lines[body.service!]?.capacity ?? Infinity) - (body.passengers?.length ?? 0) - staying.length, came = 0;
+    for (; came < waiting.length && waiting[came]!.at <= tick; came++) {
+      const group = waiting[came]!;
+      for (; group.people >= .5 && room > 0; group.people--, room--) {
+        staying.push({ id: member(group.cohort), alight: group.alight });
+        event("service.boarded", staying.at(-1)!.id);
+      }
+      if (group.people >= .5) break;
+    }
+    waiting.splice(0, came);
+    if (staying.length) cars.set(body.id, staying); else cars.delete(body.id);
+  }
+
+  /** The sample with these people in it. On a step, their getting off and on joins its `events`. */
+  return (sample, events) => {
+    const { tick } = sample;
+    if (!seated) seat(sample.bodies ?? []);
+    if (tick > last && !cars.size) return sample;
+    const bodies = (sample.bodies ?? []).map((body) => {
+      if (events && body.stop !== undefined && body.service) call(body, tick, events);
+      const riders = cars.get(body.id);
+      return body.passengers && riders ? { ...body, passengers: [...body.passengers, ...riders.map((rider) => rider.id)].sort() } : body;
+    });
+    if (!sample.crowd) return { ...sample, bodies };
+    const at = { ...sample.crowd.at };
+    let travelling = sample.crowd.travelling;
+    for (const [place, list] of Object.entries(walks)) {
+      const people = list.reduce((sum, [from, until, count]) => from <= tick && tick < until ? sum + count : sum, 0), moved = Math.min(at[place] ?? 0, Math.round(people));
+      if (moved <= 0) continue;
+      at[place] = at[place]! - moved;
+      if (!at[place]) delete at[place];
+      travelling += moved;
+    }
+    return { ...sample, bodies, crowd: { ...sample.crowd, at, travelling } };
+  };
+}

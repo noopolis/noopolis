@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import type { LiveWorld } from "./live-routines.ts";
+import { openDay } from "./opening-day.ts";
+
+// Commuters who take the tram to work for a time between 8 and 9 and stay until five.
+const city = (extra: Record<string, unknown> = {}): LiveWorld => JSON.parse(JSON.stringify({
+  places: { home: { at: 0 }, work: { at: 1 } },
+  navigation: { nodes: [[0, 0, 0], [9000, 0, 0]], links: [[0, 1]], ...extra },
+  policies: { plan: { estimate: "planner", modes: {} } },
+  routes: { tram: { from: "home", to: "work", travel_ticks: 80, ride: { line: "tram-1", board: "a", alight: "b", access_ticks: 4, exit_ticks: 4 } },
+    back: { from: "work", to: "home", travel_ticks: 80, ride: { line: "tram-1", board: "b", alight: "a", access_ticks: 4, exit_ticks: 4 } } },
+  services: { "tram-1": { mode: "tram", capacity: 200, stops: [{ id: "a", dwell_ticks: 2, travel_ticks: 80 }, { id: "b", dwell_ticks: 2, travel_ticks: 80 }] } },
+  bodies: Object.fromEntries(Array.from({ length: 10 }, (_, n) => ["car-" + n, { service: { line: "tram-1" } }])),
+  cohorts: { commuters: { count: 1000, seed: "c", policy: "plan", start: "home", params: { walk_speed: { normal: [1.3, 0] }, margin: { uniform: ["2m", "6m"] } }, anchors: { home: ["home"], work: ["work"] },
+    goals: [{ at: "home", not_before: "00:01", give_up: "60m" }, { at: "work", by: { uniform: ["04:00", "05:00"] }, late: "20m", stay: "8h" }, { at: "home", not_before: "13:00" }] } },
+})) as LiveWorld;
+const none = (): boolean => false;
+const open = (minute: number, world = city()) => ({ world, ...openDay(world, minute, 15, none) });
+const people = (world: LiveWorld): number => Object.values(world.cohorts ?? {}).reduce((sum, { count }) => sum + (count ?? 0), 0);
+const startsAt = (world: LiveWorld, place: string): number => Object.values(world.cohorts ?? {}).filter((cohort) =>
+  cohort.start === place || Object.keys(cohort.anchors?.[cohort.start as string] ?? {}).join() === place).reduce((sum, { count }) => sum + (count ?? 0), 0);
+
+test("a city that opens in the rush has people at home, at work and in the trams between", () => {
+  const { world, underWay } = open(8 * 60 + 25);
+  assert.equal(people(world), 1000);
+  const riders = underWay!.rides.reduce((sum, ride) => sum + ride.people, 0);
+  assert.ok(riders > 100 && riders < 600, "riders " + riders);
+  assert.ok(underWay!.rides.every(({ line, board, alight }) => line === "tram-1" && board === "a" && alight === "b"));
+  assert.ok(startsAt(world, "home") > 100, "some have not left yet");
+  const reaching = underWay!.walks["work"]!.reduce((sum, [, , count]) => sum + count, 0);
+  assert.ok(Math.abs(reaching - riders) < 60, `${reaching} on their way to work, ${riders} of them riding`);
+});
+
+test("by noon everybody is at work and nobody is under way", () => {
+  const { world, underWay } = open(12 * 60);
+  assert.equal(underWay, undefined);
+  assert.equal(people(world), 1000);
+  assert.equal(startsAt(world, "home"), 0);
+  const [cohort] = Object.values(world.cohorts!);
+  assert.deepEqual(cohort!.goals![0], { at: "home", not_before: "05:00", give_up: "60m" }); // Five in the afternoon, from noon.
+});
+
+test("the same day opens the same way twice", () => {
+  assert.deepEqual(open(8 * 60 + 25), open(8 * 60 + 25));
+});
+
+test("a day that opens at its start keeps its cohorts whole", () => {
+  const { world, underWay } = open(4 * 60);
+  assert.equal(underWay, undefined);
+  assert.deepEqual(Object.keys(world.cohorts!), ["commuters"]);
+});
+
+test("lunch already under way is carried and not sent out again", () => {
+  const lunch = { id: "lunch", share: .3, at: "12:00", spread_minutes: 30, stay_minutes: 30 };
+  const { world, underWay } = open(12 * 60, city({ outings: [lunch] }));
+  const later = world.navigation!["outings"] as (typeof lunch)[];
+  assert.ok(underWay && underWay.rides.length > 0);
+  assert.ok(later.reduce((sum, { share }) => sum + share, 0) < .3 * .6, "the first half of the lunches has gone");
+});
+
+test("where the street counts its own walkers, the ones under way make room for them within ten minutes", () => {
+  const walking = (extra: Record<string, unknown>) => { const world = city(extra); delete world.routes; delete world.services; delete world.bodies; return open(8 * 60, world).underWay!; };
+  const longest = ({ walks }: ReturnType<typeof walking>): number => Math.max(...Object.values(walks).flat().map(([, until]) => until));
+  assert.ok(longest(walking({})) > 60);
+  assert.ok(longest(walking({ flow_demand: { walkers: Array<number>(24).fill(100_000), visits: [] } })) <= 40);
+});
