@@ -163,7 +163,7 @@
         "routine": {
           "activities": [
             { "id": "night-haul", "need": "work", "at": "work", "start": { "from": "22:45", "to": "23:59" }, "stay": { "from": 60, "to": 150 }, "earlyMinutes": 10, "lateMinutes": 20 },
-            { "id": "home-before-dawn", "need": "home", "at": "home", "start": "03:45", "notBefore": { "from": "01:15", "to": "03:45" }, "stay": 0 }
+            { "id": "home-before-dawn", "need": "home", "at": "home", "start": "03:15", "notBefore": { "from": "01:30", "to": "03:00" }, "stay": 0 }
           ]
         },
         "sources": [

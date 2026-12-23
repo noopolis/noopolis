@@ -7,7 +7,8 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { compileProject, parseProjectWorld, validateSociety } from "@noopolis/model";
+import { compileProject, parseProjectWorld, validatePopulation, validateSociety } from "@noopolis/model";
+import { populations } from "../../worlds/contract/index.ts";
 import { amsterdamSociety, romeSociety } from "../cities/index.ts";
 import { liveSessionFiles } from "../live/live-design.ts";
 import { engineModule } from "../live/live-engine.ts";
@@ -37,7 +38,7 @@ test("Imperial Rome is busy all day, and dark and still at 05:00 but for carters
   assert.ok(minutesPerTick);
   // Local minutes from the opening to 05:00 the next morning.
   const until0500 = (((300 - input.settings.startMinute) % 1440) + 1440) % 1440;
-  let night = 0, population = 0, at0500 = -1, quietest = Infinity;
+  let night = 0, quiet = 0, population = 0, at0500 = -1, quietest = Infinity;
   for (let tick = 0; tick <= Math.round(until0500 / minutesPerTick); tick++) {
     const { frame, sample } = session.step();
     const minute = Math.round(sample.variables["local_minute"] ?? 0) % 1440;
@@ -46,11 +47,18 @@ test("Imperial Rome is busy all day, and dark and still at 05:00 but for carters
     population = Math.max(population, travelling + Object.values(crowd?.at ?? {}).reduce((sum, n) => sum + n, 0));
     if (minute >= 60 && minute < 180) night = Math.max(night, travelling);
     if (tick * minutesPerTick < 720 && minute >= 450 && minute < 1080) quietest = Math.min(quietest, travelling);
+    // Every load is in by 01:00 and the first carters start home at 01:30.
+    if (minute >= 60 && minute < 90) quiet = Math.max(quiet, travelling);
     if (minute === 300) at0500 = travelling;
   }
   assert.ok(population >= 20000, `Rome's crowd is counted (${population})`);
   assert.ok(quietest > population * 0.03, `at least 3% of Rome is under way at any time between 07:30 and 18:00, got ${quietest} of ${population}`);
   assert.ok(at0500 >= 0, "the session reached 05:00");
   assert.ok(at0500 <= population * 0.002, `at most 0.2% of Rome is out at 05:00, got ${at0500} of ${population}`);
-  assert.ok(night > 0 && night <= population * 0.01, `carters, and only a few, are out between 01:00 and 03:00 (${night})`);
+  const preset = populations.preset("imperial-rome");
+  assert.ok(preset);
+  const size = validatePopulation(preset).groups?.find((group) => group.id === "night-carters")?.size;
+  const carters = population * (size && "share" in size ? size.share : 0);
+  assert.ok(night > 0 && night <= carters, `only the ${carters} carters are out between 01:00 and 03:00 (${night})`);
+  assert.equal(quiet, 0, "nobody is out while the carters unload");
 }, 180_000);
