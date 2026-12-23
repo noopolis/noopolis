@@ -22,7 +22,8 @@ import { drawCloseBody } from "./look-person-torso.ts";
 import { drawCloseFace } from "./look-person-face.ts";
 import type { FaceExpression, ProfileLook } from "../../core/index.ts";
 import type { Point } from "../layout/index.ts";
-import { authoredPerson, type AuthoredPerson } from "./look-authored-person.ts";
+import { authoredPerson, peopleFile, type AuthoredPerson } from "./look-authored-person.ts";
+import { periodCloth } from "./look-person-period-cloth.ts";
 import type { Carry } from "./people-motion.ts";
 import { finishPerson } from "./person-surface.ts";
 
@@ -135,7 +136,7 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
     if (p.scarf) list.push(lookPart(`person/scarf/${body}/${p.garment === "coat"}/${level}`, walk, (m) => drawScarf(m, f, p.garment === "coat", near)));
     if (p.apron && !seated) list.push(lookPart(`person/apron/${body}/${level}`, walk, (m) => drawApron(m, f, near)));
     if (p.period) {
-      list.push(lookPart(`person/period-body/${body}/${p.period}/${pose}/${level}`, walk, (m) => drawPersonPeriodBody(m, f, p.period!, seated, near)));
+      list.push(lookPart(`person/period-body/${body}/${p.period}/${pose}/${level}`, walk, (m) => drawPersonPeriodBody(m, f, p.period!, seated, near, (b) => drawBody(b, f, p.garment, seated, near, tray))));
       if (hasPersonPeriodHead(p.period))
         list.push(headPart(`person/period-head/${head}/${p.period}/${level}`, (m) => drawPersonPeriodHead(m, p.age, p.period!, near)));
     }
@@ -178,10 +179,8 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
     if (beard !== "none") detail("beard/" + beard, (sink) => drawBeard(sink, skull, beard));
     if (!fine && glasses !== "none") detail("glasses/" + glasses, (sink) => drawGlasses(sink, p.age, glasses));
     if (p.period) {
-      const periodBody = shared(`person/period-body/${body}/${p.period}/${pose}/${fine ? "close" : "near"}`, walk,
-        (m) => drawPersonPeriodBody(m, f, p.period!, seated, true), true);
-      periodBody.skin = art.skin;
-      art.parts.push(periodBody);
+      const cloth = periodCloth(art, `${peopleFile(fine)}/${body}/${p.physique}/${pose}${seated ? "/" + scale : ""}`, p.period, seated, fine);
+      if (cloth) art.parts.push(cloth);
       if (hasPersonPeriodHead(p.period)) detail("period-head/" + p.period, (sink) => drawPersonPeriodHead(sink, p.age, p.period!, true));
     }
     return art;

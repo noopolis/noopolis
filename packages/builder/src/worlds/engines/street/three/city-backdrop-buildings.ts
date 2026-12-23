@@ -39,13 +39,13 @@ import {
 } from "./city-backdrop-colors.ts";
 import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { drawRealRoofInSteps } from "./city-backdrop-real-roofs.ts";
-import { covers, heightAt, runOf, splitAtBoth } from "./city-backdrop-roof-line.ts";
+import { covers, heightAt, onLedge, runOf, splitAtBoth } from "./city-backdrop-roof-line.ts";
 export { heightAt, splitAtRidge } from "./city-backdrop-roof-line.ts";
 import { roofRange, type RoofModel } from "../layout/city-map-roof-model.ts";
 import { piece, plotOf, raisedSide, STOREY, type Face } from "./city-backdrop-wall-pieces.ts";
 import { drawHull } from "./city-houseboat-hull.ts";
 import { plainCovers, roofCovers, type RoofCovers } from "./city-roof-covers.ts";
-import { FacadeStyle, type FacadeStyleId, type TileSpan } from "../../../shared/three/index.ts";
+import { FacadeStyle, LEDGE, type FacadeStyleId, type TileSpan } from "../../../shared/three/index.ts";
 
 // A pyramid roof (a spire or a turret): its apex over (x, z), its eave and rise.
 interface Spire { x: number; z: number; eave: number; rise: number }
@@ -343,7 +343,8 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
           }
           if (!neighbour) {
             exposed = true;
-            piece(sink, shell, face, p, r, shell.floor, shell.floor, hp, hr);
+            const wall = onLedge(shell, p, r, Math.max(hp, hr)) ? { ...face.wall, code: face.wall.code + LEDGE } : face.wall;
+            piece(sink, shell, { ...face, wall }, p, r, shell.floor, shell.floor, hp, hr);
             continue;
           }
           // What the neighbour does not cover: under its raised floor, and above its roof line.

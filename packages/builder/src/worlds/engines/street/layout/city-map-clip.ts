@@ -35,7 +35,7 @@ export function isConvexRing(ring: readonly Point2[]): boolean {
 }
 
 /** Whether two axis-aligned [minX, maxX, minZ, maxZ] boxes overlap. */
-export const boxesOverlap = (a: MapBox, b: MapBox): boolean =>
+export const boxesOverlap = (a: Readonly<MapBox>, b: Readonly<MapBox>): boolean =>
   a[0] <= b[1] && a[1] >= b[0] && a[2] <= b[3] && a[3] >= b[2];
 
 /** Whether a point lies inside an axis-aligned [minX, maxX, minZ, maxZ] box. */

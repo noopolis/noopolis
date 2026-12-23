@@ -1,8 +1,10 @@
 // One city material for the baked trees and their cards. The depth pass uses the same moving
 // branches, leaf cutouts and complementary coverage, with the cards turned toward the sun.
 import { DoubleSide, GLSL3, NoBlending, RawShaderMaterial, type BufferGeometry, type Material, type Texture, type WebGLRenderer } from "three";
+import type { RenderLook } from "../../core/index.ts";
 import { anchorLod } from "./lod-mask.ts";
 import { lightChunk } from "./light-chunks.ts";
+import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk, treePointShader } from "./shader-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
 import { trackTreeLoad } from "./tree-assets.ts";
@@ -22,6 +24,7 @@ in vec4 itemPaletteA;
 in vec4 itemPaletteB;
 in vec4 itemIdle;
 uniform mat4 projectionMatrix;
+${eyeDepthUniform}
 uniform vec2 viewAway;
 uniform float viewTilt;
 uniform vec3 sunDir;
@@ -76,12 +79,14 @@ void main(){
 #else
   skyVertex(world);
   gl_Position=projectionMatrix*vec4(world,1.);
+  ${eyeDepth}
 #endif
 }`;
 
 const fragment = `precision highp float;
 uniform highp sampler2DArray crowns;
 uniform bool baked;
+uniform bool darkCrowns;
 in vec3 world;
 in vec3 paint;
 in vec2 uv;
@@ -135,6 +140,9 @@ void main(){
   float light=card ? .56 : leaf ? .39+.49*abs(ndl) : max(0.,ndl);
   sunShadowSoft=leaf ? .38 : .08;
   vec3 c=sunShadeWithN(ink,light,sunShadowAt(light),normal);
+  // By night the leaves shade each other and their wood, so little of the sky gets into a crown, and the eye sees no
+  // green in it. Lamps still light the leaves next to them.
+  if(darkCrowns && nightGlow>0.) c=mix(c,leaf ? dot(c,vec3(.299,.587,.114))*vec3(.56,.65,.76) : c*.6,nightGlow);
   if(nightGlow>0.) c+=ink*(lampLight(lightAt(world))+responseLight(world))*nightGlow;
   fragColor=vec4(skyTint(c),1.);
 #endif
@@ -143,6 +151,7 @@ void main(){
 export class TreeLayer extends TreeDraws {
   private readonly atlas = { value: null as Texture | null };
   private readonly baked = { value: false };
+  private readonly darkCrowns = { value: false };
   private started = false;
   private disposed = false;
   readonly colour: RawShaderMaterial;
@@ -152,7 +161,7 @@ export class TreeLayer extends TreeDraws {
     super();
     const common = {
       vertexShader: vertex, fragmentShader: fragment, glslVersion: GLSL3, side: DoubleSide, blending: NoBlending,
-      uniforms: { ...scene.uniforms, crowns: this.atlas, baked: this.baked },
+      uniforms: { ...scene.uniforms, crowns: this.atlas, baked: this.baked, darkCrowns: this.darkCrowns },
     };
     this.colour = new RawShaderMaterial(common);
     this.depth = new RawShaderMaterial({ ...common, uniforms: { ...common.uniforms }, defines: { TREE_DEPTH: 1 }, colorWrite: false,
@@ -161,7 +170,8 @@ export class TreeLayer extends TreeDraws {
     anchorLod(this.depth, scene.uniforms["sunLightMatrix"]?.value);
   }
 
-  emit(renderer: WebGLRenderer, frame: TreeFrame | null | undefined, emit: (g: BufferGeometry, m: Material) => void, casters: ShadowCaster[]): void {
+  emit(renderer: WebGLRenderer, frame: TreeFrame | null | undefined, emit: (g: BufferGeometry, m: Material) => void, casters: ShadowCaster[], look: RenderLook = "current"): void {
+    this.darkCrowns.value = look === "detailed";
     if (frame) this.prepare(renderer);
     for (const geometry of this.draw(frame ?? null)) {
       if (!this.visibility || this.visibility.visible(geometry)) emit(geometry, this.colour);
