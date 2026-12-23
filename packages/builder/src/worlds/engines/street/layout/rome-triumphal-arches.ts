@@ -3,7 +3,7 @@
 // panels round the dedication on the attic). The Arcus Novus and the Arch of Claudius over the Via Lata, known from their
 // carved pieces, share its parts round one bay. Measures in metres. Pure CitySolids.
 import { ancientPaint, type CitySolids, type Material } from "../../../shared/layout/index.ts";
-import { drawStyledColumn } from "./ancient-column-draw.ts";
+import { fineColumn } from "./ancient-column-draw.ts";
 import { ancientQuadriga, standingStatue } from "./ancient-statue-kit.ts";
 import { landmarkBaseY, landmarkFrame, type LandmarkFrame } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
@@ -143,7 +143,7 @@ function standingColumn(map: CityMap, a: Arch, v: Side, faceV: number, u: number
   carvedRow(a, v, faceV + o.out + wide / 2 - 0.02, u - wide * 0.36, u + wide * 0.36, 0.42, o.pedestalM - 0.85);
   a.block(u, at, o.pedestalM, o.r * 2.6, o.r * 2.6, 0.22, a.trim);
   const high = o.topM - o.pedestalM - 0.22;
-  drawStyledColumn(a.s, x, a.y0 + m(o.pedestalM + 0.22), z, m(o.r), m(high), "corinthian", { ratio: high / (2 * o.r), base: true, flutes: o.r > 0.4 ? 16 : 0, plain: 0 }, o.shaft, a.trim, a.f.yaw, CITY_UNIT);
+  fineColumn(a.s, x, a.y0 + m(o.pedestalM + 0.22), z, m(o.r), m(high), "corinthian", { ratio: high / (2 * o.r), base: true, flutes: o.r > 0.4 ? 16 : 0, plain: 0 }, o.shaft, a.trim, a.f.yaw, CITY_UNIT);
   // The beam breaks forward over the column.
   a.block(u, v * (faceV + (o.out + o.r) / 2), o.topM, o.r * 2.7, o.out + o.r * 1.6, 0.95, a.body);
   a.block(u, v * (faceV + (o.out + o.r) / 2), o.topM + 0.95, o.r * 3.3, o.out + o.r * 2.3, 0.4, a.trim);

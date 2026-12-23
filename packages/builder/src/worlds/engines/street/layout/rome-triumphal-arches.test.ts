@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { CITY_UNIT } from "@noopolis/model";
 import { citySolids } from "../../../shared/layout/index.ts";
+import { withPlainColumns } from "./ancient-column-style.ts";
 import { landmarkFrame } from "./city-landmark-kit.ts";
 import { cityMap } from "./city-map-data.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
@@ -24,6 +25,10 @@ for (const [name, clear] of arches) test(`${name} is carved on both faces and op
   const strokes = local.filter((at) => at[0]!.h > 11 && Math.abs(spread(at.map(({ h }) => h)) - 0.05) < 0.002 && spread(at.map(({ v }) => v)) < 0.002);
   const front = strokes.filter((at) => at[0]!.v > 0).length;
   assert.ok(front > 150 && front * 2 === strokes.length, `${front} of ${strokes.length} strokes face one side`);
+  // The backdrop draws columns as light stand-ins without a base; the free columns of an arch would hang in the air.
+  const plain = citySolids();
+  withPlainColumns(() => mapLandmark(map, b)!.draw(plain, map, b));
+  assert.equal(plain.faces.length, s.faces.length, "the columns stay whole in the backdrop");
   // Up to a rider's height no stone stands in the bay in the middle.
   const inWay = local.filter((at) => at.some(({ u, h }) => Math.abs(u) < clear && h > 0.2 && h < 4.5));
   assert.equal(inWay.length, 0, `${inWay.length} faces in the way`);
