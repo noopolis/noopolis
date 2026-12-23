@@ -7,6 +7,7 @@ import { project } from "./vitest.shared.ts";
 export const nightlyOnly = [
   ...cityScenarios,
   "packages/builder/src/worlds/engines/street/view/city-moments-session.test.ts",
+  "packages/builder/src/worlds/engines/street/view/station-board-trains.test.ts",
   "packages/builder/scripts/city-verify.test.ts",
   "packages/builder/src/worlds/engines/street/three/landmark-walls-cities.test.ts",
   "packages/builder/src/worlds/shared/three/clothing-poses.test.ts",
@@ -37,6 +38,7 @@ export const nightlyOnly = [
   "packages/builder/src/simulation/scenarios/live-goals.test.ts",
   "packages/builder/src/simulation/scenarios/live-population.test.ts",
   "packages/builder/src/simulation/scenarios/live-rhythm.test.ts",
+  "packages/builder/src/simulation/scenarios/opening-hours.test.ts",
   "packages/builder/src/simulation/scenarios/live-session.test.ts",
   "packages/builder/src/simulation/scenarios/world-link.test.ts",
   "packages/builder/scripts/world-link-memory.test.ts",

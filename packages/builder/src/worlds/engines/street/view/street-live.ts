@@ -11,7 +11,8 @@ import { liveBodyLooks, smooth, createSentimentTracker, deriveFrameSentiments, t
 import { cityById } from "../layout/city-registry.ts";
 import { cityDriveSide } from "../layout/city-traffic-config.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
-import { prepareTransitCars, transitConsists } from "./street-transit-consists.ts";
+import { hallBoards, hallOpen, lightHall } from "./station-hall-light.ts";
+import { prepareTransitCars, stationHallTrains, transitConsists } from "./street-transit-consists.ts";
 import { cityMapLoaded } from "../layout/city-map-data.ts";
 import { groundStreetPoses } from "./street-ground-poses.ts";
 import { GROUND_Y, ROAD_Y } from "../layout/city-map-levels.ts";
@@ -26,7 +27,7 @@ import { streetFleet } from "../layout/street-vehicles.ts";
 import { streetLampPools, type LampStream } from "../layout/street-lights.ts";
 import { waitingRiders } from "../layout/street-platform-crowd.ts";
 import { createPlatformFlows } from "./street-platform-flows.ts";
-import { stationPlatformWaiters } from "./street-platform-waiters.ts";
+import { mergeStationPlatformWalkers } from "./street-platform-waiters.ts";
 import { trafficInstances, type TrafficInstance, type TrafficPose, streetWeatherSurface, streetWeatherSurfaceInSteps, type CityMesh } from "../../../shared/three/index.ts";
 import { publicMode } from "../layout/street-transit-world.ts";
 import { drawScale, type StreetScene } from "../layout/street-scene.ts";
@@ -350,19 +351,17 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         }, visibleGroundBounds(camera, ROAD_Y, 16), renderTick, scale, architecture)
         : vehicleTraffic;
       const map = city.mapCity && cityMapLoaded(city.mapCity) ? cityMapFor(city.mapCity, city.mapArea) : undefined;
-      const baseVehicles = responses(roadBodies, canHaveRoadTraffic ? map : undefined, layer.frame);
-      const stationRiders = openUnderground
-        ? undergroundStationRiders(openUnderground, poses, vehicleTraffic, scale, renderTick, maxDepthMetres)
-        : [];
+      const baseVehicles = stationHallTrains(responses(roadBodies, canHaveRoadTraffic ? map : undefined, layer.frame), map);
+      const stationRiders = openUnderground ? undergroundStationRiders(openUnderground, poses, vehicleTraffic, scale, renderTick, maxDepthMetres) : [];
       const frameVehicles = openUnderground
         ? baseVehicles.map(v => isVisibleUndergroundVehicle(v, openUnderground, maxDepthMetres) ? { ...v, underground: false } : v)
         : baseVehicles;
       const tickSec = layer.frame?.tickSeconds ?? 5, stands = venueStands(map, layer.motion?.minute ?? layer.frame?.daylight?.minute, camera, overlay, city.buildings);
       const exchange = platformFlows(visibleWalkers, frameVehicles, renderTick, Math.min(5, tickSec));
       drawnVehicles = exchange.vehicles;
-      const platformWaiters = stationPlatformWaiters(city.mapCity, map, layer.frame?.crowd?.at, departureBoards.circuits(tickSec), departureBoards.vehicles(), exchange.walkers, renderTick, tickSec, scale);
+      const waiting = mergeStationPlatformWalkers(city.mapCity, map, layer.frame?.crowd?.at, departureBoards.circuits(tickSec), departureBoards.vehicles(), exchange.walkers, renderTick, tickSec, scale, hallOpen(map, camera));
       const prepared = walkers.prepare({
-        camera, walkers: platformWaiters.length || stands.poses.length ? [...exchange.walkers, ...platformWaiters, ...stands.poses] : exchange.walkers,
+        camera, walkers: stands.poses.length ? [...waiting, ...stands.poses] : waiting,
         vehicles: terraceTables.length ? [...exchange.vehicles, ...terraceTables] : exchange.vehicles,
         crowd: layer.frame?.crowd, walkLinks: layer.frame?.walkLinks, cycleLinks: layer.frame?.cycleLinks,
         recordedCohortMoving, progress: 1 + renderTick - (layer.frame?.tick ?? renderTick), tickSeconds: layer.frame?.tickSeconds,
@@ -373,8 +372,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         : prepared.vehicles;
       const transit = transitConsists(ancientStreetTraffic(combined, map), city.mapCity, map, renderTick, looks);
       return {
-        items: trafficInstances(transit.rest, architecture, city.vehicleModels, roadVehicles, looks).concat(transit.cars, trains,
-          departureBoards.instances(map, renderTick, tickSec), cityStationScreens.instances(map, city.scenery ?? [], renderTick, layer), boatsAndBirds(map, renderTick * (layer.frame?.tickSeconds ?? 1), camera, prepared.robots),
+        items: lightHall(trafficInstances(transit.rest, architecture, city.vehicleModels, roadVehicles, looks).concat(transit.cars), map, layer.lighting.glow).concat(trains,
+          departureBoards.instances(map, renderTick, tickSec), hallBoards(cityStationScreens.instances(map, city.scenery ?? [], renderTick, layer), map, camera), boatsAndBirds(map, renderTick * (layer.frame?.tickSeconds ?? 1), camera, prepared.robots),
           applause.instances((props) => trafficInstances(props, architecture, city.vehicleModels, roadVehicles, looks), overlay, camera)),
         crowd: stands.items, dots: prepared.dots,
         drawnWalkers: prepared.drawnWalkers + interior.length + stationRiders.length,

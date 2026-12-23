@@ -28,6 +28,7 @@ import { drawCrossing, drawSignals } from "./city-detail-crossings.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { boulevardLamp } from "./city-porteno-pavement.ts";
 import { classicalStreetProp } from "./ancient-props.ts";
+import { underBirHakeimHall } from "./station-place-paris.ts";
 import { railSpan, streetProp } from "./street-kit.ts";
 import { emitAmsterdamStreetProp, postHitsAmsterdamCar, streetItemCleared } from "./city-street-props.ts";
 import { streetDataEnabled } from "../layout/city-street-tiles.ts";
@@ -201,6 +202,7 @@ function barrier(sink: BackdropSink, index: DetailIndex, n: number, segments: re
   const every = kind === "fence" ? 1 : 0.6;
   for (const i of segments) {
     const a = line.points[i]!, b = line.points[i + 1]!;
+    if (underBirHakeimHall(index.map, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) continue;
     // Bridge rails already follow the deck outline. A barrier spanning open water (a lock or a
     // shipping channel) must not put a street-level railing across the road above it.
     if (kind === "railing" && waterLevel(city) < WATER_Y && onWater(index.map, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) continue;

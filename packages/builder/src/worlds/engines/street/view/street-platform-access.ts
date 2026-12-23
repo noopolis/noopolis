@@ -20,37 +20,45 @@ function onDeck(cover: MapCover, a: Point, b: Point): boolean {
   return true;
 }
 
-export function platformAccess(ride: PlatformRide, platforms: readonly MapCover[], before: number, after: number, reserved: PlatformAccess[], rides: PlatformRide[]): PlatformAccess | undefined {
-  const queue = platformLanePoint(ride), d = ride.door;
+/** A flight from below up to a platform, and the ground between its top and the queue at a door. */
+export interface PlatformFlight { steps: readonly Point[]; clear(a: Point, b: Point): boolean }
+
+/** The mapped stairs of the platform a rider queues on, each lane on the rider's own side of the central handrail. */
+export function mappedFlights(ride: PlatformRide, platforms: readonly MapCover[]): PlatformFlight[] {
+  const queue = platformLanePoint(ride);
   const cover = platforms.find(({ box: [l,r,n,f], rings }) => queue[0] >= l && queue[0] <= r && queue[2] >= n && queue[2] <= f && inFootprint([queue[0],queue[2]], rings));
-  if (!cover || cover.rings.length < 2) return;
+  return (cover?.rings.slice(1) ?? []).flatMap(ring => {
+    const hole = analyzePlatformHole(ring);
+    if (!cover || !hole || hole.kind !== "stair") return [];
+    return [1,-1].map(sign => ({ steps: platformStairRoute(hole, queue[1], sign*(ride.boarding ? 1 : -1)*Math.min(.34,hole.width*.24)),
+      clear: (a: Point, b: Point) => onDeck(cover,a,b) }));
+  });
+}
+
+export function platformAccess(ride: PlatformRide, flights: readonly PlatformFlight[], before: number, after: number, reserved: PlatformAccess[], rides: PlatformRide[]): PlatformAccess | undefined {
+  const queue = platformLanePoint(ride), d = ride.door;
   let best: PlatformAccess | undefined;
   const neighbours = rides.filter(r => r !== ride && Math.hypot(r.door.origin[0]!-queue[0],r.door.origin[2]!-queue[2]) < 22);
-  for (const ring of cover.rings.slice(1)) {
-    const hole = analyzePlatformHole(ring);
-    if (!hole || hole.kind !== "stair") continue;
-    for (const sign of [1,-1]) {
-      const steps = platformStairRoute(hole, queue[1], sign*(ride.boarding ? 1 : -1)*Math.min(.34,hole.width*.24));
-      const lip = steps.at(-1);
-      if (!lip || Math.hypot(lip[0]-queue[0],lip[2]-queue[2]) > 25) continue;
-      const c = Math.cos(d.heading), s = Math.sin(d.heading);
-      const along = (lip[0]-queue[0])*c + (lip[2]-queue[2])*s;
-      const corner: Point = [queue[0]+along*c,queue[1],queue[2]+along*s];
-      const deck = onDeck(cover,lip,queue) ? [queue] : onDeck(cover,lip,corner) && onDeck(cover,corner,queue) ? [corner,queue] : undefined;
-      if (!deck) continue;
-      const points = [...steps, ...deck];
-      const length = points.reduce((sum,p,i) => sum + (i ? distance(p,points[i-1]!) : 0), 0);
-      if (best && best.length <= length) continue;
-      if (!ride.boarding) points.reverse();
-      for (let delay = 0; delay < (ride.boarding ? 3 : 8); delay += .65) {
-        const start = (ride.boarding ? -before + .12 : after) + delay;
-        const available = ride.start/(ride.secondsScale ?? 1) - start - .25;
-        const speed = ride.boarding ? Math.max(1.35/CITY_UNIT,length/Math.max(.1,available)) : 1.28/CITY_UNIT;
-        if (speed*CITY_UNIT > 1.95) continue;
-        const access = { points, length, speed, start };
-        if (reserved.some(other => meetOnStairs(access, other)) || crossesQueue(access,neighbours)) continue;
-        best = access; break;
-      }
+  for (const { steps, clear } of flights) {
+    const lip = steps.at(-1);
+    if (!lip || Math.hypot(lip[0]-queue[0],lip[2]-queue[2]) > 25) continue;
+    const c = Math.cos(d.heading), s = Math.sin(d.heading);
+    const along = (lip[0]-queue[0])*c + (lip[2]-queue[2])*s;
+    const corner: Point = [queue[0]+along*c,queue[1],queue[2]+along*s];
+    const deck = clear(lip,queue) ? [queue] : clear(lip,corner) && clear(corner,queue) ? [corner,queue] : undefined;
+    if (!deck) continue;
+    const points = [...steps, ...deck];
+    const length = points.reduce((sum,p,i) => sum + (i ? distance(p,points[i-1]!) : 0), 0);
+    if (best && best.length <= length) continue;
+    if (!ride.boarding) points.reverse();
+    for (let delay = 0; delay < (ride.boarding ? 3 : 8); delay += .65) {
+      const start = (ride.boarding ? -before + .12 : after) + delay;
+      const available = ride.start/(ride.secondsScale ?? 1) - start - .25;
+      const speed = ride.boarding ? Math.max(1.35/CITY_UNIT,length/Math.max(.1,available)) : 1.28/CITY_UNIT;
+      if (speed*CITY_UNIT > 1.95) continue;
+      const access = { points, length, speed, start };
+      if (reserved.some(other => meetOnStairs(access, other)) || crossesQueue(access,neighbours)) continue;
+      best = access; break;
     }
   }
   if (best) reserved.push(best);

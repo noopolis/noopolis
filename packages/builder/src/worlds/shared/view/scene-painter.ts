@@ -5,10 +5,10 @@ import { prepareStreetTexture } from "../three/index.ts";
 import type { Vec3, SceneCamera, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
 import { frameWork, renderLook, type Steps } from "../../core/index.ts";
 import type {
-  BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, HorizonDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, OpenWindows, Overlay, SceneMesh, TrafficItem, WarmHints,
+  BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, HorizonDraw, LandmarkGlbDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, OpenWindows, Overlay, SceneMesh, TrafficItem, WarmHints,
 } from "../three/index.ts";
 import {
-  largeFloorFaces, visibleSpans, type BackdropFocus, drawTrafficOpacity, bodyBuildBudget, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, terrainGroundFloats, vehicleFrame,
+  landmarkState, largeFloorFaces, visibleSpans, type BackdropFocus, drawTrafficOpacity, bodyBuildBudget, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, terrainGroundFloats, vehicleFrame,
 } from "../three/index.ts";
 import { atmosphereOrder, bakeBones, packRig, trafficVisible } from "../layout/index.ts";
 import { citySoftwarePainter } from "./city-software-painter.ts";
@@ -37,6 +37,8 @@ export interface PaintInput {
   openWindows?: OpenWindows | null | undefined;
   // Figures of the scene mesh left out this frame: the glass of a home's window standing open.
   shut?: ReadonlySet<string> | undefined;
+  // Authored landmark models, each loaded when first drawn.
+  landmarkModels?: readonly LandmarkGlbDraw[] | undefined;
 }
 export interface ScenePainter {
   // Draws and returns whether an idle (breathing or working) robot is on screen.
@@ -61,6 +63,8 @@ export interface ScenePainter {
   memory(): GpuMemory | null;
   // People the last paint drew as their authored characters; none without WebGL.
   characters(): number;
+  // Whether a lazily loaded authored landmark GLB is ready on the GPU.
+  landmarkReady?(id: string): boolean;
   // What each body posed at home was drawn doing in the last paint, by body id.
   posed(): ReadonlyMap<string, PosedBody>;
   dispose(): void;
@@ -186,7 +190,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       ? spansOf(mesh.figures, hidden, first, end).map(([from = 0, to = 0]): Span => [from, to]) : [[first, end]];
 
   return {
-    paint({ camera: c, ratio, mesh, overlay, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut }) {
+    paint({ camera: c, ratio, mesh, overlay, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels }) {
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
       const weather = order.prepare(quality.weather ? atmosphere : null, c);
@@ -262,11 +266,13 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         traffic: moving, ...(dots && dots.count > 0 && { dots }), layers,
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
         water: waterFrame(traffic, motion, c),
+        ...(landmarkModels?.length && { landmarkModels }),
       };
       if (frame.backdrop && openWindows) frame.backdrop.openWindows = openWindows;
       renderer.paint(frame);
-      // Bodies still waiting for their detailed parts ask for another frame, as idle ones do.
-      return bodies.idleVisible || bodies.pending;
+      const landmarksPending = !!landmarkModels?.some((m) => !renderer.landmarkReady?.(m.id) && landmarkState(m.id) !== "failed");
+      // Bodies or landmark GLBs still waiting to finish loading ask for another frame.
+      return bodies.idleVisible || bodies.pending || landmarksPending;
     },
     surfaceAt: renderer.surfaceAt,
     prepare: renderer.prepare,
@@ -295,6 +301,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     },
     memory: renderer.memory,
     characters: renderer.characters,
+    ...(renderer.landmarkReady && { landmarkReady: renderer.landmarkReady }),
     posed: () => posed,
     dispose() {
       backdrop.clear();
