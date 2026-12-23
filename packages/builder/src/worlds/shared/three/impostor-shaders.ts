@@ -1,4 +1,5 @@
 import { lamplight } from "../layout/index.ts";
+import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk, trafficAttributes } from "./shader-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
@@ -56,6 +57,7 @@ export const cardVertex = `precision highp float;
 in vec3 position;
 in float particleAlpha;
 uniform mat4 projectionMatrix;
+${eyeDepthUniform}
 uniform vec4 eyeOrFront;
 out vec2 uvAtlas;
 flat out vec2 heading;
@@ -87,10 +89,12 @@ void main(){
   sunVertex(world);
   skyVertex(world);
   gl_Position=projectionMatrix*vec4(world,1.);
+  ${eyeDepth}
 }`;
 
 export const cardFragment = `precision highp float;
 uniform mat4 projectionMatrix;
+${eyeDepthUniform}
 uniform sampler2D pigmentMap;
 uniform sampler2D reliefMap;
 uniform vec3 daylightGain;
@@ -117,7 +121,7 @@ void main(){
   vec4 shape=texture(reliefMap,uvAtlas);
   vec3 p=world+depthAxis*(1.-2.*shape.a);
   vec4 clip=projectionMatrix*vec4(p,1.);
-  gl_FragDepth=.5+.5*clip.z/clip.w;
+  gl_FragDepth=.5+.5*dot(vec3(clip.zw,1.),eyeDepth)/clip.w;
   vec3 n=shape.rgb*2.-1.;
   n.xz=mat2(heading,vec2(-heading.y,heading.x))*n.xz;
   vec3 ink=2.*paint.rgb;

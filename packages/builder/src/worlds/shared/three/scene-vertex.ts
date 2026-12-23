@@ -1,3 +1,4 @@
+import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { sceneInkShader, skyVertexChunk, trafficAttributes } from "./shader-chunks.ts";
 import { sunVertexChunk } from "./sun-chunks.ts";
 
@@ -11,6 +12,7 @@ in vec4 surface;
 out vec4 finish;
 #endif
 uniform mat4 projectionMatrix;
+${eyeDepthUniform}
 uniform mat4 modelMatrix;
 out float coverage;
 out vec3 lightPoint;
@@ -43,5 +45,6 @@ void main(){
   finish=surface;
 #endif
   gl_Position=projectionMatrix*world4;
+  ${eyeDepth}
   sceneInk(color);
 }`;

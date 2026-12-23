@@ -72,11 +72,11 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer, bodies.uniforms);
   const looks = new LookPipeline(renderer), canal = new CanalSurface();
   let streetCars: StreetCarLayer | null = null;
-  const materials = new SceneMaterials({ ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
+  const materials = new SceneMaterials({ eyeDepth: camera.eyeDepth, ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   // People who wear authored characters draw as them once each is in (person-glb-layer.ts).
   const people = new PersonLayer({ load: loadCharacterFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights) }, materials.cityUniforms());
   const far = new FarField(renderer, materials);
-  const dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeLayer(materials.model(true, "solid"));
+  const dots = new DotDraws(camera.eyeDepth), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeLayer(materials.model(true, "solid"));
   const floors = new FloorBuffers(), models = new ModelRanges(modelLayout), groundBatches = new GroundBatches(renderer.getContext());
   const tiles = new Map<MapTile, TileRanges | null>(), tilesDrawn = new Set<MapTile>();
   const tileIds = new WeakMap<MapTile, number>();
@@ -315,7 +315,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         if (ghosts.lines?.length && lineAlpha > 0.01) emit(whole(ghosts.lines), materials.ghost(true, lineAlpha), true, lifted);
       }
       surfaceCount = list.length; // Pick through weather and sky.
-      if (isAmsDetail && frame.backdrop) { (streetCars ??= new StreetCarLayer(renderer)).emit(frame.backdrop.tiles, frame.view, frame.lighting, list); if (canal.reflectsBanks) streetCars.mirror(frame.backdrop.tiles, frame.view, frame.lighting, reflections); } else if (streetCars) { streetCars.dispose(); streetCars = null; }
+      if (isAmsDetail && frame.backdrop) { (streetCars ??= new StreetCarLayer(renderer, camera.eyeDepth)).emit(frame.backdrop.tiles, frame.view, frame.lighting, list); if (canal.reflectsBanks) streetCars.mirror(frame.backdrop.tiles, frame.view, frame.lighting, reflections); } else if (streetCars) { streetCars.dispose(); streetCars = null; }
       people.emit(list, frame.lighting);
       if (frame.atmosphere) weather.emit(frame.atmosphere, materials, emit);
       sky.emit(emit);

@@ -1,11 +1,12 @@
 // The soft contact shadows under the parked and moving cars, all in one draw.
 import { GLSL3, RawShaderMaterial } from "three";
+import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 
 const shadowVertex = `precision highp float;
 in vec3 position; in vec2 uv; in mat4 instanceMatrix;
-uniform mat4 projectionMatrix; uniform mat4 modelViewMatrix;
+uniform mat4 projectionMatrix; uniform mat4 modelViewMatrix; ${eyeDepthUniform}
 out vec2 vUv;
-void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }`;
+void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); ${eyeDepth} }`;
 
 const shadowFragment = `precision highp float;
 in vec2 vUv;
@@ -21,8 +22,8 @@ void main(){
   fragColor=vec4(0.02,0.025,0.035,a);
 }`;
 
-export const carShadowMaterial = (): RawShaderMaterial => new RawShaderMaterial({
+export const carShadowMaterial = (depth: { value: number[] }): RawShaderMaterial => new RawShaderMaterial({
   glslVersion: GLSL3, vertexShader: shadowVertex, fragmentShader: shadowFragment,
-  uniforms: { uAlpha: { value: 0.62 } }, transparent: true, depthWrite: false,
+  uniforms: { uAlpha: { value: 0.62 }, eyeDepth: depth }, transparent: true, depthWrite: false,
   polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
 });
