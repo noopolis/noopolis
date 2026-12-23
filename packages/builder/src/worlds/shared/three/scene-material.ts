@@ -307,9 +307,9 @@ export class SceneMaterials {
 
   // Backdrop walls with their windows drawn by the shader, under the same daylight and night glow: solid, or faint
   // as a ghost.
-  facade(ghost = false, detailed = false, block = false): RawShaderMaterial {
-    return this.cached((detailed ? "facade/detailed/" : "facade/") + ghost + (block ? "/block" : ""), () => new RawShaderMaterial({
-      defines: { ...(this.cityDefine ? { [this.cityDefine]: 1 } : {}), ...(block ? { BLOCK_ROOFS: 1 } : {}) },
+  facade(ghost = false, detailed = false, block = false, mirror = false): RawShaderMaterial {
+    return this.cached((detailed ? "facade/detailed/" : "facade/") + ghost + (block ? "/block" : "") + (mirror ? "/mirror" : ""), () => new RawShaderMaterial({
+      defines: { ...(this.cityDefine ? { [this.cityDefine]: 1 } : {}), ...(block ? { BLOCK_ROOFS: 1 } : {}), ...(mirror ? { HOUSE_MIRROR: 1 } : {}) },
       vertexShader: detailed ? facadeDetailedVertexShader : facadeVertexShader, fragmentShader: detailed ? facadeDetailedFragmentShader : facadeFragmentShader, glslVersion: GLSL3,
       uniforms: {
         daylightGain: this.gain, nightGlow: this.glow, opacity: { value: ghost ? GHOST_FILL : 1 }, lodFade: { value: 1 }, cutHeight: { value: 1e9 },

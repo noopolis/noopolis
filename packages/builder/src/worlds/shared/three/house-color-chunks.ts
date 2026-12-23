@@ -27,6 +27,19 @@ vec3 applyHouseTrim(vec3 base,vec3 N,vec3 p,float style){
   return ht.a>.5?ht.rgb:base;
 }`;
 
+// The canal's mirror draws every wall with the plain facade program. HOUSE_MIRROR gives it the houses' measured colours;
+// without it the program stays as it is.
+export const houseColorMirrorChunk = `
+#ifdef HOUSE_MIRROR
+${houseColorFacadeChunk}
+#define HOUSE_WALL(c) applyHouseWall(c,N,point,style)
+#define HOUSE_TRIM(c) applyHouseTrim(c,N,point,style)
+#else
+#define HOUSE_WALL(c) c
+#define HOUSE_TRIM(c) c
+#endif
+`;
+
 export const houseColorGableChunk = `${houseColorUniforms}
 vec3 applyHouseGableWall(vec3 ink,vec3 N,vec3 p,float cover,float traffic,float lamp,float indoor){
   if(houseColorOn<.5||cover>.5||traffic>.5||lamp>.5||indoor>.5||abs(N.y)>.28||p.y<1.8)return ink;
