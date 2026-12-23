@@ -128,11 +128,14 @@ export function classicalMaenianum(
   sink.props.push(prop);
 }
 
+/** Rail posts of a balcony by its length (units), 1.2 to 1.6 m apart. Every number is a model of its own, so there are few. */
+const RAIL_POSTS = [[5.7, 9], [7.3, 11], [12, 14], [Infinity, 36]] as const;
+
 /** What the plain balcony leaves out and the Detailed look of Rome shows: rail posts, closed ends, whole stone brackets. */
 export function romanBalconyParts(
   sink: BackdropSink, cx: number, y: number, cz: number, width: number, yaw: number, building: number,
 ): void {
-  const d = 0.36, posts = Math.max(2, Math.round(width / 0.62)) + 1;
+  const d = 0.36, posts = RAIL_POSTS.find(([upTo]) => width < upTo)![1];
   const pair = cachedSingle(`roman-balcony-${posts}`, (s) => {
     const thin = 0.032 / (posts - 1), bracket = 0.03;
     for (let k = 0; k < posts; k++) {

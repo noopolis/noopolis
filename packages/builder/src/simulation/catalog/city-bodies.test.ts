@@ -22,7 +22,7 @@ test("every real-city world in the registry declares people with a few robots, a
     assert.ok(cityWorlds.some((entry) => entry.slug === slug), slug + " is a real-city world");
   for (const entry of cityWorlds) {
     const dated = entry.kind === "society" && !!(registryDocument(`society/${entry.slug}`) as { liveSession?: { date?: string } }).liveSession?.date;
-    const humansOnly = dated || entry.slug === "pompeii";
+    const humansOnly = dated || entry.slug === "pompeii" || entry.slug === "rome";
     assert.deepEqual(entry.bodyLooks?.mix.map((part) => part.look), humansOnly ? ["people"] : ["people", "robot"], entry.slug);
   }
 });

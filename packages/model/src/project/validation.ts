@@ -237,7 +237,7 @@ export function validateSociety(input: unknown): Society {
   migrateNetworks(s);
   if (!societySchema.safeParse(s).success) fail();
   settleBodies(s);
-  if (s.sceneRenderer === "pompeii" || s.worldLayout === "pompeii") {
+  if ([s.sceneRenderer, s.worldLayout].some((city) => city === "pompeii" || city === "rome")) {
     const isRobotLook = (look: string): boolean => look === "robots" || (isBodyLookId(look) && bodyLook(look).family === "robots");
     const mix = s.bodyLooks?.mix;
     if (!mix || mix.some((entry) => isRobotLook(entry.look))) {
