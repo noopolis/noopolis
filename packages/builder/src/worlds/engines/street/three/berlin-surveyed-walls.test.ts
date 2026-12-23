@@ -36,10 +36,10 @@ function openWall(b: MapBuilding, metres: number): number {
 describe("the walls under Berlin's surveyed roofs", () => {
   it("stand at every edge of a house, though the survey is up to a metre smaller than the mapped ground", () => {
     for (const index of [476, 3168, 3753, 5761, 6066, 6155]) expect(openWall(roofed.buildings[index]!, 2), `house ${index}`).toBeLessThan(3);
-    // What is left open in the whole city are passages, open ground floors and halls on posts.
+    // What is left open in the whole city are passages, open ground floors, halls on posts and roofs that stand out over a forecourt.
     const surveyed = roofed.buildings.filter((b) => b.roofModel && !b.base && drawn(b));
     expect(surveyed.length).toBeGreaterThan(5000);
-    expect(surveyed.reduce((sum, b) => sum + openWall(b, 1), 0)).toBeLessThan(1700);
+    expect(surveyed.reduce((sum, b) => sum + openWall(b, 1), 0)).toBeLessThan(1900);
   }, 60_000);
 
   it("leave the television tower its slim shaft: the ball above it is no wall down to the ground", () => {
@@ -48,6 +48,16 @@ describe("the walls under Berlin's surveyed roofs", () => {
       const at: Point2 = [x + metres / CITY_UNIT * Math.cos(i * Math.PI / 8), z + metres / CITY_UNIT * Math.sin(i * Math.PI / 8)];
       for (const b of roofed.buildingsNear(...at)) if (b.roofModel && drawn(b) && inFootprint(at, b.rings))
         expect(roofHeight(b.roofModel, ...at) * CITY_UNIT, `body ${b.index}`).toBeLessThan(40);
+    }
+  });
+});
+
+describe("the roof of the Paul-Löbe-Haus", () => {
+  it("stands free over the ground at both ends", () => {
+    for (const at of [[-697, -74], [-697, -68], [-624, -72], [-622, -70]] as Point2[]) {
+      const over = roofed.buildingsNear(...at).filter((b) => drawn(b) && b.roofModel && inFootprint(at, b.rings) && roofHeight(b.roofModel, ...at) > 0.1);
+      expect(over.length).toBe(1);
+      expect(over[0]!.base * CITY_UNIT).toBeGreaterThan(20);
     }
   });
 });
