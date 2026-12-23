@@ -54,7 +54,7 @@ test("a day that opens at its start keeps its cohorts whole", () => {
 test("lunch already under way is carried and not sent out again", () => {
   const lunch = { id: "lunch", share: .3, at: "12:00", spread_minutes: 30, stay_minutes: 30 };
   const { world, underWay } = open(12 * 60, city({ outings: [lunch] }));
-  const later = world.navigation!["outings"] as (typeof lunch)[];
+  const later = world.navigation!.outings!;
   assert.ok(underWay && underWay.rides.length > 0);
   assert.ok(later.reduce((sum, { share }) => sum + share, 0) < .3 * .6, "the first half of the lunches has gone");
 });
@@ -64,4 +64,11 @@ test("where the street counts its own walkers, the ones under way make room for 
   const longest = ({ walks }: ReturnType<typeof walking>): number => Math.max(...Object.values(walks).flat().map(([, until]) => until));
   assert.ok(longest(walking({})) > 60);
   assert.ok(longest(walking({ flow_demand: { walkers: Array<number>(24).fill(100_000), visits: [] } })) <= 40);
+});
+
+test("once most people are at work, a lunch from work leaves from where they start", () => {
+  const lunch = { id: "lunch", share: .3, at: "16:00", spread_minutes: 30, stay_minutes: 30, from: "away" }, shop = { ...lunch, id: "shop", from: undefined };
+  const from = (minute: number) => (open(minute, city({ outings: [lunch, shop] })).world.navigation!.outings!).map((outing) => outing.from);
+  assert.deepEqual(from(6 * 60), ["away", undefined]);
+  assert.deepEqual(from(14 * 60 + 30), [undefined, "away"]);
 });

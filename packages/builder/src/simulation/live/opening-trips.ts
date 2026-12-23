@@ -21,7 +21,7 @@ export interface Packet {
   /** The goal it comes to next, the tick its trip there starts and the tick the goal is given up. */
   next?: { goal: number; to: string; leaves: number; ends: number } | undefined;
   /** Under way to `place`, on foot or in a vehicle, until this tick. */
-  until?: number;
+  until?: number | undefined;
   ride?: { line: string; board: string; alight: string } | undefined;
   /** An outing not over at the opening: when its people are due out there, how long before that they leave, when they
    *  are still under way, and the vehicles they will take from which tick on. */

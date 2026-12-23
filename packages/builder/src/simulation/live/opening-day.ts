@@ -3,7 +3,7 @@
 // each cohort splits into the people who have come equally far, each part starting where its day has brought it with
 // the goals it still has. People on foot or in a vehicle start at the place they reach next, and opening-riders.ts
 // carries them there. People waiting at a stop start at the stop.
-import type { SimCohort } from "@noopolis/model";
+import type { SimCohort, SimOuting } from "@noopolis/model";
 import type { LiveWorld } from "./live-routines.ts";
 import type { SessionSettings } from "./live-types.ts";
 import { DAY_START, followDay, type DayCohort, type Packet, type Places, type Window } from "./opening-trips.ts";
@@ -54,6 +54,11 @@ const writtenWindow = ([low, high]: Window): unknown => {
   const from = written(low), to = written(Math.max(low, high));
   return from === to ? from : { uniform: [from, to] };
 };
+function groupBy<T, K>(items: Iterable<T>, key: (item: T) => K): Map<K, T[]> {
+  const groups = new Map<K, T[]>();
+  for (const item of items) { const own = key(item), list = groups.get(own); if (list) list.push(item); else groups.set(own, [item]); }
+  return groups;
+}
 const middle = (window: Window | undefined): number => window ? (window[0] + window[1]) / 2 : 0;
 
 function shares(places: string[] | Places): Places {
@@ -87,9 +92,8 @@ function dayOf(world: LiveWorld, id: string, cohort: SimCohort, ways: ReturnType
   };
 }
 
-interface Outing { id: string; share: number; at: string; spread_minutes: number; stay_minutes: number; from?: string }
 /** The outings without those whose people are due out there in the first `lead` minutes. */
-function laterOutings(outings: readonly Outing[], now: number, lead: number): Outing[] {
+function laterOutings(outings: readonly SimOuting[], now: number, lead: number): SimOuting[] {
   return outings.flatMap((outing) => {
     const wide = outing.spread_minutes, mid = (clock(outing.at) - DAY_START - now + 2 * DAY + DAY / 2) % DAY - DAY / 2; // Minutes from the opening.
     const parts: Window[] = [[mid - wide, Math.min(0, mid + wide)], [Math.max(lead, mid - wide), mid + wide]];
@@ -103,11 +107,11 @@ function laterOutings(outings: readonly Outing[], now: number, lead: number): Ou
 function outingsOf(world: LiveWorld, day: DayCohort, now: number, perTick: number): DayCohort[] {
   const away = day.goals.find((goal) => goal.today && goal.at !== day.start)?.at;
   if (away === undefined) return [];
-  const near = ({ at, spread_minutes: wide, stay_minutes: stay }: Outing): boolean => {
+  const near = ({ at, spread_minutes: wide, stay_minutes: stay }: SimOuting): boolean => {
     const mid = (clock(at) - DAY_START + DAY) % DAY;
     return mid - wide - LONGEST < now && now < mid + wide + stay + LONGEST;
   };
-  return ((world.navigation?.["outings"] ?? []) as Outing[]).filter(near).map(({ share, at, spread_minutes: wide, stay_minutes: stay, from }): DayCohort => {
+  return (world.navigation?.outings ?? []).filter(near).map(({ share, at, spread_minutes: wide, stay_minutes: stay, from }): DayCohort => {
     const mid = (clock(at) - DAY_START + DAY) % DAY, back = from === "away", home = { [day.start]: 1 };
     const anchors = { ...day.anchors, ...(!day.anchors[day.start] && { [day.start]: home }), ...(typeof away !== "string" && { away }) }, there = typeof away === "string" ? away : "away";
     const [start, to] = back ? [there, day.start] : [day.start, there], rule = { giveUp: 60 / perTick, today: true };
@@ -132,14 +136,14 @@ export function openDay(world: LiveWorld, startMinute: number, secondsPerTick: n
   }
   const all = [...days, ...days.flatMap((day) => outingsOf(world, day, now, perTick))];
   const packets = followDay(world, all, nowTick, secondsPerTick);
-  const byCohort = Map.groupBy(packets.filter((packet) => !packet.cohort.outing), (packet) => packet.cohort.id);
+  const byCohort = groupBy(packets.filter((packet) => !packet.cohort.outing), (packet) => packet.cohort.id);
   const counted = world.navigation?.["flow_demand"] !== undefined;
   let walked = 0;
   const walks: UnderWay["walks"] = {}, rides = new Map<string, UnderWay["rides"][number]>();
   for (const [id, packets] of byCohort) {
     const cohort = world.cohorts![id]!, size = cohort.group_size, group = typeof size === "number" ? size : size?.uniform[1] ?? 1;
     // People who have come equally far: the same goals behind them, at the same sort of place, going to the same one.
-    const parts = Map.groupBy(packets, ({ at, done, next, until }) => [typeof at === "string" ? at : Object.keys(at).join(), done.map(Number).join(""),
+    const parts = groupBy(packets, ({ at, done, next, until }) => [typeof at === "string" ? at : Object.keys(at).join(), done.map(Number).join(""),
       next?.goal, next && next.leaves <= Math.max(nowTick, until ?? 0) ? next.to : ""].join("|"));
     const people = (part: Packet[]): number => part.reduce((sum, packet) => sum + packet.people, 0);
     const sized = [...parts.values()].sort((a, b) => people(b) - people(a)), fewest = Math.max(group, cohort.count! / 100);
@@ -169,7 +173,12 @@ export function openDay(world: LiveWorld, startMinute: number, secondsPerTick: n
     if (ride) sit(ride, people, cohort.id);
     for (const { at, ...later } of out!.rides) sit(later, people, cohort.id, Math.max(0, Math.round((at - nowTick) / 4) * 4));
   }
-  if (outings.length) world.navigation!["outings"] = laterOutings(world.navigation!["outings"] as Outing[], now, lead * perTick);
+  if (outings.length) world.navigation!.outings = laterOutings(world.navigation!.outings!, now, lead * perTick);
+  // The engine reads an outing between the place a cohort starts from and its next one. Once most people are out for the
+  // day they start from work, and lunch out from work goes from the start and no longer from the place after it.
+  let away = 0;
+  for (const own of byCohort.values()) for (const packet of own) away += (packet.at === packet.cohort.start ? -1 : 1) * packet.people;
+  if (away > 0 && world.navigation?.outings) world.navigation.outings = world.navigation.outings.map(({ from, ...outing }) => ({ ...outing, ...(from !== "away" && { from: "away" as const }) }));
   function carry({ until, ride, place, people }: Packet, cohort: string): void {
     if (until === undefined || until <= nowTick) return;
     walk(place, 0, until - nowTick, people, ride !== undefined);
@@ -234,7 +243,7 @@ export function openCrowdDay(world: LiveWorld, session: SessionSettings, crowd: 
   const { underWay, from } = openDay(world, session.startMinute, secondsPerTick, (id) => /-drivers(-\d+)?$/.test(id) || counted.has(id));
   world.cohorts = Object.fromEntries([...Object.entries(world.cohorts), ...others].sort(([a], [b]) => a < b ? -1 : 1));
   if (underWay) session.underWay = underWay;
-  const parts = Map.groupBy(from.keys(), (id) => from.get(id)!), roles = session.populationDay?.roles;
+  const parts = groupBy(from.keys(), (id) => from.get(id)!), roles = session.populationDay?.roles;
   if (roles) for (const [id, origin] of from) if (roles[origin]) roles[id] = roles[origin];
   if (session.crowdGroups) session.crowdGroups = session.crowdGroups.flatMap((group) => (parts.get(group.cohort) ?? [group.cohort])
     .map((cohort) => ({ ...group, cohort, count: world.cohorts?.[cohort]?.count ?? group.count })));

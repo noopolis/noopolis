@@ -118,6 +118,7 @@ export interface EventPayload extends FootObservation {
   body?: string;
   driver?: string;
   service?: unknown;
+  stop?: string;
   motion?: number[];
   footPlacement?: unknown;
   content?: string;
