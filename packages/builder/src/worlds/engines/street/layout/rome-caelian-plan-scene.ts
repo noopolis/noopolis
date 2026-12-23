@@ -22,9 +22,10 @@ export interface Scene extends PlanKit {
   labels: Label[];
   /** Pushes a label at plan metres (u, v) and `h` metres above the floor. */
   label(name: string, u: number, v: number, h?: number): void;
-  altar(u: number, v: number, w?: number, d?: number, h?: number): void;
-  brazier(u: number, v: number, s?: number): void;
-  bench(u: number, v: number, long: number, wide?: number, h?: number, turn?: number): void;
+  /** `baseM` stands an altar, a brazier or a bench on a step or a platform instead of the floor. */
+  altar(u: number, v: number, w?: number, d?: number, h?: number, baseM?: number): void;
+  brazier(u: number, v: number, s?: number, baseM?: number): void;
+  bench(u: number, v: number, long: number, wide?: number, h?: number, turn?: number, baseM?: number): void;
   bunk(u: number, v: number, turn?: number): void;
   rack(u: number, v: number, long: number, turn?: number): void;
   jar(u: number, v: number, r?: number, h?: number): void;
@@ -54,20 +55,20 @@ export function openScene(frame: PlaceFrame, south: boolean | "east" = false): S
   const scene: Scene = {
     ...k, p, labels,
     label: (name, u, v, h = 1.6) => { labels.push({ name, at: at3(u, v, h) }); },
-    altar: (u, v, w = 1.2, d = 0.9, h = 1.05) => {
-      k.box(u, v, 0, w * 1.2, d * 1.2, 0.18, p.trav);
-      k.box(u, v, 0.18, w, d, h - 0.3, p.marble);
-      k.box(u, v, h - 0.12, w * 1.14, d * 1.14, 0.14, p.trav);
+    altar: (u, v, w = 1.2, d = 0.9, h = 1.05, baseM = 0) => {
+      k.box(u, v, baseM, w * 1.2, d * 1.2, 0.18, p.trav);
+      k.box(u, v, baseM + 0.18, w, d, h - 0.3, p.marble);
+      k.box(u, v, baseM + h - 0.12, w * 1.14, d * 1.14, 0.14, p.trav);
     },
-    brazier: (u, v, s = 1) => {
-      k.box(u, v, 0, 0.36 * s, 0.36 * s, 0.58 * s, p.bronze);
-      k.box(u, v, 0.58 * s, 0.26 * s, 0.26 * s, 0.15 * s, p.flame);
+    brazier: (u, v, s = 1, baseM = 0) => {
+      k.box(u, v, baseM, 0.36 * s, 0.36 * s, 0.58 * s, p.bronze);
+      k.box(u, v, baseM + 0.58 * s, 0.26 * s, 0.26 * s, 0.15 * s, p.flame);
     },
-    bench: (u, v, long, wide = 0.5, h = 0.45, turn = 0) => {
-      k.box(u, v, h - 0.08, long, wide, 0.08, p.wood, turn);
+    bench: (u, v, long, wide = 0.5, h = 0.45, turn = 0, baseM = 0) => {
+      k.box(u, v, baseM + h - 0.08, long, wide, 0.08, p.wood, turn);
       for (const s of [-1, 1]) {
         const du = Math.cos(turn) * (long / 2 - 0.12) * s, dv = Math.sin(turn) * (long / 2 - 0.12) * s;
-        k.box(u + du, v + dv, 0, 0.08, wide * 0.9, h - 0.08, p.wood, turn);
+        k.box(u + du, v + dv, baseM, 0.08, wide * 0.9, h - 0.08, p.wood, turn);
       }
     },
     bunk: (u, v, turn = 0) => {

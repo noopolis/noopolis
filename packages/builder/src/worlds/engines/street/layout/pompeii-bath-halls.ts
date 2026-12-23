@@ -17,7 +17,7 @@ export interface HallSpec {
   readonly upper: Material;
   readonly dado: Material;
   readonly vault?: "barrel" | "dome";
-  readonly fit?: (br: WorkBridge, m: CitySolids, r: OrientedRect, ring: Ring) => void;
+  readonly fit?: (br: WorkBridge, m: CitySolids, r: OrientedRect, ring: Ring, doors?: readonly Door[]) => void;
   /** Hall left unroofed and unplastered (the unfinished Central Baths). */
   readonly bare?: boolean;
 }
@@ -27,17 +27,20 @@ export interface HallJob {
   readonly halls: readonly HallSpec[];
   /** Pairs of room ids joined by a doorway, with an optional width in metres. */
   readonly doors: readonly (readonly [string, string, number?])[];
+  /** Doorways given by place, where two outlines meet at a corner or a room opens on the street: rooms, x, z, metres. */
+  readonly openings?: readonly (readonly [string, string | undefined, number, number, number])[];
   readonly thickM?: number;
 }
 
 /** Doorways found between the listed pairs (a pair whose outlines do not face each other has no door). */
 export function hallDoors(job: HallJob, ringFor: (id: string) => Ring): Map<string, Door[]> {
   const out = new Map<string, Door[]>();
+  const add = (door: Door, ids: readonly (string | undefined)[]): void => { for (const id of ids) if (id) out.set(id, [...(out.get(id) ?? []), door]); };
   for (const [a, b, w] of job.doors) {
     const door = findDoor(ringFor(a), ringFor(b), w ?? 1.7);
-    if (!door) continue;
-    for (const id of [a, b]) out.set(id, [...(out.get(id) ?? []), door]);
+    if (door) add(door, [a, b]);
   }
+  for (const [a, b, x, z, widthM] of job.openings ?? []) add({ at: [x, z], widthM }, [a, b]);
   return out;
 }
 
@@ -58,7 +61,7 @@ export function drawHalls(
       const rad = Math.sqrt(ringAreaM2(ring) / Math.PI), y = h.heightM;
       br.lathe(m, rect.cx, rect.cz, [[rad + 0.25, y], [rad * 0.93, y + 0.55], [rad * 0.78, y + 1.05], [rad * 0.6, y + 1.45]], 20, h.upper);
     }
-    h.fit?.(br, m, rect, ring);
+    h.fit?.(br, m, rect, ring, doors.get(h.id));
     if (h.label) labels.push({ name: h.label, at: br.pt(ringCentroid(ring), 1.25) });
   }
   return { rings, doorCount: [...doors.values()].reduce((s, d) => s + d.length, 0) / 2, wallBoxes };

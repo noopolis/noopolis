@@ -34,7 +34,9 @@ function shifted(map: CityMapFile, count: number): CityMapFile {
   };
 }
 
-test("Rome's base buildings, trees, furniture and terrain rows read as they did before the Aventine (7c1d9dfce)", () => {
+// The stored control was written new when the streets were led clear of walls and piers: against 7c1d9dfce it differs by the
+// base houses that stood in a street (superseded in place), two wall ends of the Transtiberim, and the torches and trees that stood in a wall.
+test("Rome's base buildings, trees, furniture and terrain rows read as in the stored control", () => {
   assert.deepEqual(romeControlMismatches(romeBaseControl(file), expected), []);
 });
 

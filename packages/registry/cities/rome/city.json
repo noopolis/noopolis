@@ -236,6 +236,7 @@
     "noRoadPaint": true
   },
   "terrain": {
+    "streetStep": 1.5,
     "style": {
       "baseColor": "#a8987e",
       "midColor": "#94846c",

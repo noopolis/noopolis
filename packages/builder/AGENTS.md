@@ -124,7 +124,8 @@ what the other folders use; when a new caller needs a file the facade does not l
   non-enumerable properties on `CityMap` so flat-city hashes stay unchanged). Steep outcrops smoothed by 30 m DEMs
   are declared generically in `city.json` under `terrain.plateaus` (`ring`, `elevationM`, `cliffWidthM`) with
   optional slope/elevation shading in `terrain.style` (`baseColor`, `midColor`, `rockColor`, `cliffSlope`) and fine
-  sampling step in `terrain.landmarkStep`. `city-backdrop-terrain.ts` streams terrain per 192-unit ground tile with
+  sampling step in `terrain.landmarkStep` and, where streets must lie close on
+  steep hills, the shortest piece of street in `terrain.streetStep`. `city-backdrop-terrain.ts` streams terrain per 192-unit ground tile with
   adaptive refinement around landmarks and plateau rims, T-junction edge snapping, and smooth per-vertex normals
   through `terrainGroundLayout` (10 floats) and `groundTerrain()` (`ground-shader.ts`, `scene-material.ts`).
   `city-weather-surface.ts` lifts cloud ceilings above elevated terrain peaks automatically. Flat cities omit

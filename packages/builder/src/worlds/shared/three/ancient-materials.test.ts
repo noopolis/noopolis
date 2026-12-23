@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { ancientFinishId } from "../layout/index.ts";
+import { ancientFinishChunk } from "./ancient-finish-chunks.ts";
+import { ancientGroundChunk, ancientUniforms } from "./ancient-ground-chunks.ts";
 import { facadeDetailedFragmentShader, facadeFragmentShader } from "./facade-shader.ts";
 import { groundDetailedFragmentShader, groundFragmentShader, groundTerrainFragmentShader } from "./ground-shader.ts";
 import { paintingFragmentShader } from "./painting-shader.ts";
@@ -120,5 +123,23 @@ describe("ancient material shaders and lifecycle", () => {
 
     materials.dispose();
     expect(ground.uniforms["ancientTile"]?.value).toBeNull();
+  });
+
+  it("draws Pompeii's closer ground and brown tuff in the detailed look only", () => {
+    const materials = new SceneMaterials(), ground = materials.ground(false);
+    for (const [profile, detailed, value] of [[3, false, 3], [3, true, 3.5], [1, true, 1], [2, true, 2], [0, true, 0]] as const) {
+      materials.setAncientMaterial(profile, detailed);
+      expect(ground.uniforms["ancientMaterial"]?.value, `${profile}, ${detailed}`).toBe(value);
+    }
+    materials.dispose();
+    expect(ancientUniforms).toContain("bool pompeiiDetailed() { return ancientMaterial > 3.25; }");
+    // Each use of the new ground stands behind the look; the colours of the soil on the other side are the ones it had.
+    const body = ancientGroundChunk.slice(ancientGroundChunk.indexOf("vec3 ancientGround("));
+    for (const call of ["sarnoFields(c,", "cartRuts(p,"]) for (const line of body.split("\n")) {
+      if (line.includes(call)) expect(line).toMatch(/if \((lifelike|pompeiiDetailed\(\))\)/);
+    }
+    expect(body).toContain("if (lifelike && px < .05)");
+    expect(body).toContain("mix(vec3(.52,.43,.33), vec3(.70,.61,.49), dust)");
+    expect(ancientFinishChunk).toContain(`kind = pompeiiDetailed() ? ${ancientFinishId.greyTuff}. : ${ancientFinishId.yellowTuff}.;`);
   });
 });

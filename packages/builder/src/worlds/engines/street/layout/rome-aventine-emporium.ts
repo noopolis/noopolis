@@ -15,10 +15,10 @@ export function emporiumQuayFixtures(frame: PlaceFrame): FloorFixtures[] {
   const terra = ancientPaint("terracotta", B.roof), timber = ancientPaint("timber", ROME_TRAVERTINE_LOOK.timber);
   const bronze = ancientPaint("bronze", S.bronze), sack = "#d4c39e", { halfU } = k;
 
-  k.slab(-halfU, halfU, -9, 0, 0, trav, 0.1);
+  k.slab(-halfU, halfU, -9, 0, 0, trav, 0.08);
   k.slab(-halfU, halfU, 0, 9, 0.1, brick, 0.1);
   // Quay edge: travertine bollards pierced for the hawsers, every 11 m along the Tiber side.
-  for (let u = -66; u <= 66; u += 11) {
+  for (let u = -60.5; u <= 60.5; u += 11) {
     k.box(u, -8.2, 0, 1.2, 1.2, 0.9, trav);
     k.box(u, -8.2, 0.9, 0.4, 0.4, 0.22, bronze);
   }

@@ -239,6 +239,33 @@ export function subdivideLine(points: readonly Point2[], maxStep: number): Point
   return out;
 }
 
+// How far a street's straight piece may part from the hill under it before it is cut shorter.
+const STREET_FIT = 0.06;
+
+/** Whether the ground bends away from the straight piece between two points. */
+export function partsFromGround(a: Point2, b: Point2, offset: (x: number, z: number) => number): boolean {
+  const from = offset(a[0], a[1]), to = offset(b[0], b[1]);
+  return [0.25, 0.5, 0.75].some((t) =>
+    Math.abs(offset(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) - from - (to - from) * t) > STREET_FIT);
+}
+
+/** A street's line cut to follow the hill: in pieces of 6 units and, where the city sets a street step, each piece the
+ *  ground bends away from halved until it fits or is that short. */
+export function streetLine(points: readonly Point2[], offset: (x: number, z: number) => number, step?: number): Point2[] {
+  const line = subdivideLine(points, 6);
+  if (!step) return line;
+  const out: Point2[] = line.slice(0, 1);
+  const fit = (a: Point2, b: Point2): void => {
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) > step && partsFromGround(a, b, offset)) {
+      const mid: Point2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      fit(a, mid);
+      fit(mid, b);
+    } else out.push(b);
+  };
+  for (let i = 1; i < line.length; i++) fit(line[i - 1]!, line[i]!);
+  return out;
+}
+
 /** Recursively splits a 2D triangle until all edges are <= `maxStep` (capped at depth 4), for terrain-hugging covers. */
 export function subdivideTriangle(
   a: Point2,

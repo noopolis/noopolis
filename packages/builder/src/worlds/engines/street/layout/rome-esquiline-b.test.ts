@@ -192,13 +192,14 @@ test("a hall has one light: after dusk no window or door of it stays dark beside
   }
 });
 
-test("the staff of every Part B place stands on open floor, at full size and clear of walls and furniture", () => {
+test("the staff of every place in Rome stands on open floor, clear of walls and furniture, and at full size in Part B", () => {
   const scene = cityMapScene(romeSociety(), false, false), stuck: string[] = [];
+  const partB = new Set<string | null>(SITES.map(([, place]) => place));
   let staff = 0;
-  for (const [, place] of SITES) {
-    if (!place) continue;
-    const building = scene.buildings.get(place) as Parameters<typeof footprintFloor>[0], { frame } = building;
-    assert.ok(frame.layout.scale >= 0.55, `${place} draws its people at scale ${frame.layout.scale.toFixed(2)}`);
+  for (const [place, any] of scene.buildings) {
+    const building = any as Parameters<typeof footprintFloor>[0], { frame } = building;
+    if (!frame) continue;
+    assert.ok(!partB.has(place) || frame.layout.scale >= 0.55, `${place} draws its people at scale ${frame.layout.scale.toFixed(2)}`);
     for (const seat of footprintFloor(building, 0).seats) {
       staff++;
       const x = seat.at[0] - frame.x, z = seat.at[2] - frame.z;
@@ -223,6 +224,6 @@ test("the staff of every Part B place stands on open floor, at full size and cle
       if (near || (east % 2 && south % 2)) stuck.push(`${seat.p.name} in ${place}`);
     }
   }
-  assert.ok(staff >= 24, `${staff} people work in the Part B places`);
+  assert.ok(staff >= 100, `${staff} people work in the places of Rome`);
   assert.deepEqual([...new Set(stuck)], []);
 });

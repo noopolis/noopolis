@@ -15,6 +15,7 @@ const pigments: Record<AncientFinish, string> = {
   sarno: L.stone,
   greyTuff: T.wall,
   yellowTuff: "#a89268",
+  brownTuff: "#a89268",
   incertum: T.stone,
   reticulatum: "#a88464",
   latericium: B.brick,

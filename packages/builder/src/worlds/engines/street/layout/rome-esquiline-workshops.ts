@@ -121,9 +121,10 @@ export function setteSaleFixtures(frame: PlaceFrame): FloorFixtures[] {
     s.box(u, gapV, 3.2, 0.82, 4.6, 0.75, p.brick); // Arched lintel over staggered sluice opening.
   }
   // North aqueduct intake manifold channel + bronze sluice valves feeding the Baths of Trajan.
-  s.box(0, -hv * 0.86, 0.08, hu * 1.4, 2.2, 1.8, p.trav);
-  for (const u of ROW(5, -hu * 0.6, hu * 0.6)) s.box(u, -hv * 0.82, 1.88, 0.9, 0.9, 1.1, p.bronze);
-  s.brazier(-hu * 0.65, -hv * 0.86, 1.15); s.brazier(hu * 0.65, -hv * 0.86, 1.15);
+  // It ends short of the west chambers, where the keeper of the cistern stands.
+  s.box(hu * 0.11, -hv * 0.86, 0.08, hu * 1.18, 2.2, 1.8, p.trav);
+  for (const u of ROW(5, -hu * 0.42, hu * 0.6)) s.box(u, -hv * 0.82, 1.88, 0.9, 0.9, 1.1, p.bronze);
+  s.brazier(-hu * 0.8, -hv * 0.86, 1.15); s.brazier(hu * 0.8, -hv * 0.86, 1.15);
   s.label("9 parallel cocciopesto cistern chambers with staggered sluices (~8M litres)", 0, 0, 4.6);
   s.label("Aqueduct intake manifold and bronze sluice gates", 0, -hv * 0.84, 3.6);
   return s.faces();
@@ -140,9 +141,14 @@ export function monetaFixtures(frame: PlaceFrame): FloorFixtures[] {
     for (const u of ROW(6, -hu * 0.44, hu * 0.36)) s.column(u, side * hv * 0.42, 0.05, 0.34, 3.6, "doric", p.tufa, p.trav);
   }
   // Bullion strongroom in the center court with stacked gold/silver ingots and iron security grille.
-  s.box(-hu * 0.04, 0, 0.05, 9.5, 6.5, 2.8, p.tufa);
-  s.stack(-hu * 0.14, 0, 2.4, 1.8, 1.3, p.gilt, 5);
-  s.stack(hu * 0.06, 0, 2.4, 1.8, 1.3, p.marble, 5);
+  const strong = -hu * 0.04;
+  for (const side of [-1, 1] as const) {
+    s.wall(strong + side * 4.5, -3, strong + side * 4.5, 3, 0.5, 2.8, p.tufa, 0.05);
+    s.wall(strong + side * 0.9, 3, strong + side * 4.75, 3, 0.5, 2.8, p.tufa, 0.05); // The guarded doorway stays open.
+  }
+  s.wall(strong - 4.75, -3, strong + 4.75, -3, 0.5, 2.8, p.tufa, 0.05);
+  s.stack(strong - 2.6, 0, 2.4, 1.8, 1.3, p.gilt, 5);
+  s.stack(strong + 2.6, 0, 2.4, 1.8, 1.3, p.marble, 5);
   // West & North Officinae (minting bays): brick melting furnaces with flames, coin-striking anvils, die-cutting benches & blank-flan chests.
   s.wall(-hu * 0.56, -hv * 0.88, -hu * 0.56, hv * 0.88, 0.75, 3.8, p.tufa, 0.05);
   for (const v of ROW(5, -hv * 0.68, hv * 0.68)) {

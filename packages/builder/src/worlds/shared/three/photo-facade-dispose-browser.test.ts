@@ -51,7 +51,7 @@ test("photo front textures and tiles leave the GPU with their city, their look a
             const empty = { tiles: [], released: [], ghosts: null };
             renderer.paint(frame(empty));
             const before = renderer.memory();
-            const tile = new MapTile(4, 0, 0, { flats: new Float32Array(0), photoFacades: [{ zone: "z", vertices: wall() }] });
+            const tile = new MapTile(4, 0, 0, { flats: new Float32Array(0), photoFacades: [{ zone: "z", spans: new Map(), vertices: wall() }] });
             const city = { ...empty, tiles: [{ tile, flats: [], facades: [] }], photoFacades: spec };
             renderer.paint(frame(city));
             for (let i = 0; i < 200 && renderer.uploading(); i++) await new Promise((done) => setTimeout(done, 10));

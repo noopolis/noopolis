@@ -8,9 +8,14 @@
 //   wheel tracks, NOT stone-paved in 400 BC (ASCSA Agora XIV, Thompson & Wycherley 1972; Shear Jr.).
 // - Acropolis / Areopagus / Pnyx & Roman hill slopes: slope-aware crystalline limestone / volcanic tuff strata.
 
+/** What `ancientMaterial` is for Pompeii (3) in the detailed look. */
+export const POMPEII_DETAILED = 3.5;
+
 export const ancientUniforms = `
 uniform float ancientMaterial;
 uniform sampler2D ancientTile;
+// Pompeii in the detailed look carries ${POMPEII_DETAILED}: its closer stone and ground are drawn in no other look.
+bool pompeiiDetailed() { return ancientMaterial > 3.25; }
 `;
 
 export const ancientStoneChunk = `
@@ -53,6 +58,43 @@ vec4 ancientBasoli(vec2 p, float s) {
 
 export const ancientGroundChunk = `
 ${ancientStoneChunk}
+// Loose stones on beaten earth, one to some of the cells 'size' units wide: colour, and how much of the earth it hides.
+vec4 looseStones(vec2 p, float size, float few, vec3 c) {
+  vec2 g = p / size, cell = floor(g);
+  float h = hash(cell + 3.7), here = step(few, h), r = .07 + .15 * hash(cell + 47.);
+  vec2 d = (fract(g) - .3 - .4 * vec2(hash(cell + 11.), hash(cell + 29.))) * mat2(.8, .6, -.6, .8) * vec2(1., 1.2 + .7 * hash(cell + 5.));
+  float stone = here * (1. - smoothstep(r * .82, r, length(d)));
+  vec2 sun = sunDir.xz * mat2(.8, .6, -.6, .8);
+  float shade = here * (1. - smoothstep(r * .7, r * 1.5, length(d + sun * r * .8)));
+  vec3 tone = mix(vec3(.45,.42,.38), vec3(.73,.69,.61), hash(cell + 61.)) * (.92 + .5 * dot(d, sun) / r * .5);
+  return vec4(mix(c * (1. - .34 * shade), tone, stone), max(stone, shade));
+}
+// The two ruts of carts, 1.4 m apart, that wander along the open ground and fade out where the earth is hard: how deep
+// (0 to 1) and, below 0, the crumbled rim beside them.
+float cartRuts(vec2 p, float px) {
+  vec2 q = vec2(dot(p, vec2(.499,.867)), dot(p, vec2(-.867,.499)));
+  float lane = q.y + 1.9 * (texture(ancientTile, vec2(q.x * .011, .37)).g - .5) + .5 * (texture(ancientTile, vec2(q.x * .037, .71)).g - .5);
+  float row = floor(lane / 3.1), at = abs(fract(lane / 3.1) - .5) * 3.1;
+  float worn = smoothstep(.52, .64, texture(ancientTile, vec2(q.x * .021 + hash(vec2(row, 3.)), row * .31)).g);
+  float off = abs(at - .29), wide = .034 + .5 * px;
+  return worn * (1. - smoothstep(wide * .55, wide, off) - .55 * smoothstep(wide * .8, wide * 1.2, off) * (1. - smoothstep(wide * 1.2, wide * 2.2, off))) * min(1., .034 / wide + .25);
+}
+// The plain of the Sarno outside the walls of Pompeii at the end of summer, in the parcels of a Roman survey: vines in
+// rows, olives in a grid, stubble and ploughed earth, paler and bluer toward the hills.
+vec3 sarnoFields(vec3 c, vec2 p, float px, float broad, float slope) {
+  float outside = smoothstep(1.02, 1.22, max(abs(p.x) / 276., abs(p.y) / 155.));
+  if (outside <= 0.) return c;
+  vec2 q = vec2(dot(p, vec2(.9703, .2419)), dot(p, vec2(-.2419, .9703))) + 5. * (broad - .5), size = vec2(46., 34.), cell = floor(q / size), in01 = fract(q / size);
+  float kind = hash(cell + 3.), row = hash(cell + 11.) > .5 ? q.x : q.y, rows = mix(.5, .5 + .5 * sin(row * 2.6), sharp(.9, px));
+  float crowns = mix(.36, 1. - smoothstep(.22, .36, length(fract(q / 3.4) - .5)), sharp(.8, px));
+  vec3 field = kind < .38 ? mix(vec3(.50, .44, .31), vec3(.33, .37, .19), .25 + .6 * rows) : kind < .68 ? mix(vec3(.57, .52, .36), vec3(.36, .40, .26), .85 * crowns)
+    : kind < .86 ? vec3(.65, .58, .39) : vec3(.50, .42, .31) * (.94 + .12 * rows);
+  vec2 rim = min(in01, 1. - in01) * size;
+  field = mix(vec3(.40, .39, .25), field, smoothstep(.5, 1.1 + px, min(rim.x, rim.y)));
+  field *= .90 + .20 * broad;
+  field = mix(field, vec3(.58, .62, .63), .5 * smoothstep(600., 3600., length(p)));
+  return mix(c, field, outside * .85 * (1. - smoothstep(.05, .22, slope)));
+}
 // Modern cities bypass this path.
 vec3 ancientGround(vec3 c, float code, vec2 u, vec2 p, float px, float n, vec3 groundN) {
   bool pompeii = ancientMaterial > 2.5;
@@ -79,12 +121,25 @@ vec3 ancientGround(vec3 c, float code, vec2 u, vec2 p, float px, float n, vec3 g
     if (pompeii) {
       // Dry, beaten volcanic earth between the paving and the buildings. Leave the far slopes green.
       float dust = smoothstep(.05, .95, n * .30 + tMid.g * .70);
-      vec3 soil = mix(vec3(.52,.43,.33), vec3(.70,.61,.49), dust);
-      float verge = (1.0 - smoothstep(0.04, 0.28, slope)) * sharp(.21, px);
+      bool lifelike = pompeiiDetailed();
+      vec3 soil = lifelike ? mix(vec3(.42,.37,.30), vec3(.59,.53,.44), dust) : mix(vec3(.52,.43,.33), vec3(.70,.61,.49), dust);
+      float verge = (1.0 - smoothstep(0.04, 0.28, slope)) * sharp(lifelike ? .42 : .21, px);
       c = mix(c, soil, verge * .90);
       float flatMottle = (1. - close) * (.14 * mottle - .04 * smoothstep(.42, .72, tBroad.g));
       float gritShadow = .05 * grit + .014 * (tMid.r - .5) + .80 * lowSun * aggregate;
+      if (lifelike) c = sarnoFields(c, p, px, tBroad.g, slope);
       vec3 plainCol = c * (1. + flatMottle + (.07 * mottle + gritShadow) * close);
+      if (lifelike) plainCol *= 1. - .30 * verge * cartRuts(p, px) * sharp(.12, px);
+      if (lifelike && px < .05) {
+        // Dust and grit, down to single grains underfoot.
+        plainCol *= 1. + verge * (.26 * (texture(ancientTile, p * 3.3).r - .5) * sharp(.05, px) + .22 * (texture(ancientTile, p * 11.7).g - .5) * sharp(.016, px));
+        // Small stones, thicker in some places, and gravel that shows from a few steps away.
+        float lie = .62 + .3 * smoothstep(.40, .62, tMid.g);
+        vec4 small = looseStones(p + 7.3, .052, lie, plainCol);
+        plainCol = mix(plainCol, small.rgb, verge * sharp(.012, px));
+        vec4 big = looseStones(p, .19, lie + .1, plainCol);
+        plainCol = mix(plainCol, big.rgb, verge * sharp(.045, px));
+      }
       if (slope < .06) return plainCol;
       float strata = sin(world.y * 6.4 + tMid.g * 4.2) * 0.5 + 0.5;
       vec3 rockCol = c * vec3(0.96, 0.97, 0.99) * (0.86 + 0.22 * strata + 0.18 * grit * close) * (0.92 + 0.16 * mottle);
@@ -101,6 +156,7 @@ vec3 ancientGround(vec3 c, float code, vec2 u, vec2 p, float px, float n, vec3 g
 
   // Code 2 & 4: Mediterranean sanctuary grass, gardens and olive/plane tree shade.
   if (code > 1.5 && code < 2.5) {
+    if (pompeiiDetailed()) c = sarnoFields(c, p, px, tBroad.g, clamp(1. - groundN.y, 0., 1.));
     float dryPatch = smoothstep(0.42, 0.72, tBroad.g + 0.22 * (tMid.g - 0.5));
     vec3 dryDust = isRome ? vec3(0.56, 0.50, 0.38) : vec3(0.68, 0.61, 0.47);
     vec3 col = mix(c, dryDust, dryPatch * (isRome ? 0.22 : 0.34));

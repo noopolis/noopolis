@@ -9,11 +9,14 @@ import type { CitySolids, FloorFixtures, PlaceFrame, Point2 } from "../../../sha
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { STABIAN_SPACES } from "./pompeii-bath-plod-spaces.ts";
 import { HALL, drawHalls, type HallJob, type HallSpec } from "./pompeii-bath-halls.ts";
+import { bathNotes } from "./pompeii-bath-records.ts";
 import { ringOf, orientedRect, rectPoint } from "./pompeii-bath-hall-kit.ts";
 import {
   FLOOR_FOR, apodyteriumFittings, caldariumFittings, frigidariumFittings, furnaceFittings, openHypocaust, tepidariumFittings,
 } from "./pompeii-bath-hall-fixtures.ts";
 import { createWorkBridge, drawNatatioPool, newSolids } from "./pompeii-work-leisure-kit.ts";
+import { noteHeightM } from "./pompeii-theatre-notes.ts";
+import { STABIAN_BATHS } from "./pompeii-venue-schedule.ts";
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 
 const w = (id: string, label: string | undefined, kind: keyof typeof FLOOR_FOR, heightM: number, extra: Partial<HallSpec> = {}): HallSpec => ({
@@ -63,12 +66,19 @@ function wallBench(br: Parameters<NonNullable<HallSpec["fit"]>>[0], m: CitySolid
 }
 
 export const STABIAN_DOORS: HallJob["doors"] = [
-  ["1", "2"], ["2", "4"], ["2", "3"], ["3", "5"], ["4", "3"], ["8", "5", 1.4], ["7", "5", 1.2],
-  ["12", "11"], ["11", "10"], ["10", "9"], ["9", "7", 1.2], ["8", "7", 1.4],
-  ["f", "e"], ["g", "h"],
+  ["1", "2"], ["2", "3"], ["3", "5"], ["4", "3"], ["8", "5", 1.4], ["7", "5", 1.2],
+  ["11", "10"], ["10", "9"], ["9", "7", 1.2], ["8", "7", 1.4],
+  ["f", "e"], ["g", "h"], ["b", "1"], ["b", "a"],
 ];
 
-const JOB: HallJob = { spaces: STABIAN_SPACES, halls: STABIAN_HALLS, doors: STABIAN_DOORS };
+/** [reconstructed] Doorways placed by hand: the short passage from the anteroom into the frigidarium that the outline of
+ *  room 4 shows, the street door of the main entrance, and the women's own door from the side street (Mau ch. XXVII:
+ *  two entrances from the side streets by corridors). */
+export const STABIAN_OPENINGS: NonNullable<HallJob["openings"]> = [
+  ["1", "4", -30.97, 47.97, 0.95], ["a", undefined, -32.1, 55.05, 2.0], ["12", undefined, -36.4, 31.27, 1.5], ["12", "11", -39.55, 34.0, 1.3],
+];
+
+export const STABIAN_JOB: HallJob = { spaces: STABIAN_SPACES, halls: STABIAN_HALLS, doors: STABIAN_DOORS, openings: STABIAN_OPENINGS };
 
 /** Colonnade runs of the three portico sides (Mau: colonnade on three sides, the west side is the bowling strip). */
 export const STABIAN_PORTICO_RUNS: readonly [Point2, Point2, number][] = [
@@ -103,7 +113,8 @@ export function stabianBathCutaway(map: CityMap, b: MapBuilding): (frame: PlaceF
     drawNatatioPool(br, m, nat.cx, nat.cz, nat.yaw, nat.longM - 1.0, nat.shortM - 1.0, true);
     labels.push({ name: "Natatio", at: br.pt([nat.cx, nat.cz], 1.2) });
     labels.push({ name: "Palaestra", at: br.pt([-38.8, 47.4], 1.2) });
-    drawHalls(br, m, labels, JOB);
+    bathNotes(STABIAN_BATHS).forEach((name, i) => labels.push({ name, at: br.pt([-38.8, 47.4], noteHeightM(i)) }));
+    drawHalls(br, m, labels, STABIAN_JOB);
     return [{ faces: m.faces, labels }];
   };
 }

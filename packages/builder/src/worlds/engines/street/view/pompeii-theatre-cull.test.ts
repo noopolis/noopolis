@@ -14,10 +14,11 @@ import { venueBuilding } from "../layout/pompeii-venue-schedule.ts";
 import type { NightPose } from "../layout/red-window-figures.ts";
 import { activeVenueItems, collectVenueMeshes } from "../three/pompeii-venue-meshes.ts";
 import type { StreetPose } from "../three/street-movement.ts";
-import { nightStreetLife } from "./night-street-life.ts";
+import { loadVenuePeople, nightStreetLife } from "./night-street-life.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
 
 const map = cityMap("pompeii");
+await loadVenuePeople();
 const theatre = venueBuilding(map, "large-theatre")!;
 const [cx, cz] = theatreFrame(theatre.rings[0] ?? []).at(0, 0);
 const y0 = landmarkBaseY(map, theatre) + THEATRE_PLINTH;

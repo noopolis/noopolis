@@ -27,6 +27,16 @@ export interface TileData {
   spans?: ReadonlyMap<number, TileSpan>;
 }
 
+export interface TileStats {
+  resident: number;
+  vertices: number;
+  // Tiles in view still to build or not yet drawn: draw again while any are.
+  pending: number;
+  built: number;
+  // The longest single tile build or preparation step so far, in milliseconds.
+  slowest: number;
+}
+
 // One built tile. Its arrays go to the renderer once (`take`); it keeps their sizes and the building spans.
 export class MapTile {
   readonly level: number;
@@ -183,12 +193,14 @@ function mergeBlock(data: TileData, walls: Float32Array): TileData {
 export class Resident {
   readonly tile: MapTile;
   used: number;
+  readonly from: unknown;
   private readonly until: number;
   private block?: TileData;
   private overview?: MapTile;
 
-  constructor(level: number, column: number, row: number, data: TileData, groundFloats: number, frame: number, until = Infinity, indoor = false) {
+  constructor(level: number, column: number, row: number, data: TileData, groundFloats: number, frame: number, until = Infinity, indoor = false, from?: unknown) {
     this.used = frame;
+    this.from = from;
     this.until = until;
     if (data.block && data.facades?.length && data.flats.length) this.block = data;
     this.tile = new MapTile(level, column, row, this.block ? { ...data, block: false } : data, 10, groundFloats, indoor);

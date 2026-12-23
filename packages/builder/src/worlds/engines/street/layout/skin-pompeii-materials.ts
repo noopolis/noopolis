@@ -5,7 +5,7 @@ import { ancientPaint, type AncientFinish, type AncientPalette, type BuildingFin
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 
 const pigments: Record<AncientFinish, string> = {
-  basalt: C.basalt, sarno: C.limestone, greyTuff: C.tuff, yellowTuff: C.tuff,
+  basalt: C.basalt, sarno: C.limestone, greyTuff: C.tuff, yellowTuff: C.tuff, brownTuff: C.tuff,
   incertum: C.tuff, reticulatum: C.tuff, latericium: C.brick, whiteMarble: C.marble, colouredMarble: C.marbleShade,
   plaster: C.plaster, terracotta: C.terracotta, bronze: C.bronze, timber: C.timber, limestone: C.travertine,
   marbledStucco: C.plaster, cocciopesto: "#ba876f", tesserae: C.mosaicLight, sectile: C.marble,

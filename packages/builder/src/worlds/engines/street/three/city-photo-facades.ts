@@ -19,12 +19,12 @@ import { BackdropSink, FacadeSink, hashOf } from "./city-backdrop-sink.ts";
 import { emitFlushWindows, emitRecessedOpenings, emitSideRearWalls, hasRecessedOpenings, vAtHeight, WALL_PUSH_RECESSED } from "./city-photo-recess.ts";
 import {
   ensurePhotoFacadesManifest, hasPhotoFacades, isPhotoFacadeLoading,
-  photoFacadeGeneration, photoFacadeReady, photoFacadeRestoredEdges, photoFacadeSpec, photoFrontHouse, photoHouseRings, setPhotoFacadesManifest,
+  photoFacadeGeneration, photoFacadeRestoredEdges, photoFacadeSpec, photoFrontHouse, photoHouseRings, setPhotoFacadesManifest,
 } from "./city-photo-state.ts";
 import { roofTrimmer } from "./city-roof-trim.ts";
 
 export {
-  hasPhotoFacades, photoFacadeGeneration, photoFacadeReady,
+  hasPhotoFacades, isPhotoFacadeLoading, photoFacadeGeneration,
   photoFacadeRestoredEdges, photoFacadeSpec, setPhotoFacadesManifest,
 };
 
@@ -236,7 +236,7 @@ function emitCheek(
 }
 
 /** A front's photo walls (`front`) and the plain ones beside, behind and on top of them (`relief`), for one picture. */
-interface ZoneWalls { front: PhotoSink; relief: PhotoSink; buildings: number[] }
+interface ZoneWalls { front: PhotoSink; relief: PhotoSink; frontSpans: Map<number, [number, number]>; reliefSpans: Map<number, [number, number]> }
 
 /** Returns streamed 96-unit photo facade TileLevels for cities with baked real facades. */
 export function photoFacadeLevels(map: CityMap, index: BackdropIndex, fromScale: number): TileLevel[] {
@@ -304,9 +304,8 @@ export function photoFacadeLevels(map: CityMap, index: BackdropIndex, fromScale:
       const edges = edgesByBuilding.get(b.index) ?? [], zone = edges[0]?.z;
       if (zone === undefined) continue;
       let walls = byZone.get(zone);
-      if (!walls) byZone.set(zone, (walls = { front: new PhotoSink(), relief: new PhotoSink(), buildings: [] }));
-      const { front, relief, buildings } = walls;
-      buildings.push(b.index);
+      if (!walls) byZone.set(zone, (walls = { front: new PhotoSink(), relief: new PhotoSink(), frontSpans: new Map(), reliefSpans: new Map() }));
+      const { front, relief, frontSpans, reliefSpans } = walls, frontFrom = front.count, reliefFrom = relief.count;
       const ring = b.rings[0] ?? [], covered = new Set(edges.map((edge) => edge.e));
       const photo: [number, number] = [Math.min(...edges.map((edge) => edge.uv[0])), Math.max(...edges.map((edge) => edge.uv[2]))];
       for (const edge of edges) {
@@ -324,11 +323,13 @@ export function photoFacadeLevels(map: CityMap, index: BackdropIndex, fromScale:
       const shell = shellsByIdx.get(b.index);
       const rgb = m.colors[String(b.index)];
       if (shell && rgb) emitSideRearWalls(relief, shell, covered, rgb, party, WALL_PUSH, 0.80);
+      frontSpans.set(b.index, [frontFrom, front.count]);
+      reliefSpans.set(b.index, [reliefFrom, relief.count]);
     }
     const chunks: PhotoFacadeChunk[] = [];
-    for (const [zone, { front, relief, buildings }] of byZone) {
-      if (front.count > 0) chunks.push({ zone, buildings, vertices: front.result() });
-      if (relief.count > 0) chunks.push({ zone, buildings, plain: true, vertices: relief.result() });
+    for (const [zone, { front, relief, frontSpans, reliefSpans }] of byZone) {
+      if (front.count > 0) chunks.push({ zone, spans: frontSpans, vertices: front.result() });
+      if (relief.count > 0) chunks.push({ zone, spans: reliefSpans, plain: true, vertices: relief.result() });
     }
     return { flats: sink.result(), facades: facades.result(), spans, ...(chunks.length && { photoFacades: chunks }) };
   }
@@ -340,9 +341,6 @@ export function photoFacadeLevels(map: CityMap, index: BackdropIndex, fromScale:
     first: true,
     floor: GROUND_Y,
     ceiling: GROUND_Y + index.top + 3.5 / CITY_UNIT,
-    pending(): boolean {
-      return isPhotoFacadeLoading(map.city);
-    },
     box(column: number, row: number): TileBox | null {
       const m = syncIndex();
       if (!m) return null;
