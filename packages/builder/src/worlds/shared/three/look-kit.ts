@@ -22,31 +22,53 @@ export type LookDraw = (m: MeshSink, near: boolean) => void;
 const models = new Map<string, CityMesh>();
 
 // Close-up (smooth) parts are heavy: a person seen up close holds megabytes, and a long walk through a city meets
-// thousands. Past `detailCap` triangle corners of them, the cache lets them all go at once; each look builds its
-// close-up parts again the next time it is seen close, within the frames' build budget. A look keeps what it built
-// only through a memo the cache holds (`heldMemo`), so letting go frees them.
+// thousands. Past `detailCap` triangle corners of them, the cache lets go of the looks unseen for longest, down to half
+// the cap; each builds its close-up parts again the next time it is seen close, within the frames' build budget. What
+// the last frames drew stays, however much it is: letting go of it would switch a body on screen to its plain model. A
+// look keeps what it built only through a memo the cache holds (`heldMemo`), so letting go frees it.
 const detailCap = 1_200_000;
 const maxDetailMemos = 256;
 let detailCorners = 0;
-const detailKeys = new Set<string>(), memos = new Set<object>();
+interface DetailMemo { meshes(): Iterable<CityMesh> }
+// Both by the frame that last asked for them, the memos the longest unseen first.
+const detailKeys = new Map<string, number>(), memos = new Map<DetailMemo, number>();
+// Drawn frames, counted by their budgets. Two views on one page take turns.
+let frames = 0;
+const recentFrames = 4;
+const stamp = (): number => budget ? frames : -Infinity;
+const onScreen = (asked: number): boolean => asked > frames - recentFrames;
 
 /** A look's memo of its close-up parts: the same object until the cache lets close-up parts go, then a fresh one. */
-export function heldMemo<T extends object>(ref: { memo?: WeakRef<T> }, make: () => T): T {
-  let memo = ref.memo?.deref();
-  if (!memo || !memos.has(memo)) {
-    // Shared mesh parts can stay below the corner cap while thousands of individual appearance records accumulate.
-    if (memos.size >= maxDetailMemos) memos.delete(memos.values().next().value!);
-    memos.add(memo = make());
-    ref.memo = new WeakRef(memo);
+export function heldMemo<T extends DetailMemo>(ref: { memo?: WeakRef<T> }, make: () => T): T {
+  const held = ref.memo?.deref(), asked = held && memos.get(held);
+  if (held && asked !== undefined) {
+    if (asked < stamp()) { memos.delete(held); memos.set(held, stamp()); }
+    return held;
   }
+  // Shared mesh parts can stay below the corner cap while thousands of individual appearance records accumulate.
+  for (const [memo, last] of memos) {
+    if (memos.size < maxDetailMemos || onScreen(last)) break;
+    memos.delete(memo);
+  }
+  const memo = make();
+  memos.set(memo, stamp());
+  ref.memo = new WeakRef(memo);
   return memo;
 }
 
 function letDetailGo(): void {
-  for (const key of detailKeys) models.delete(key);
-  detailKeys.clear();
-  memos.clear();
+  const kept = new Set<CityMesh>();
+  let corners = 0;
+  for (const [memo, last] of [...memos].reverse()) {
+    if (corners > detailCap / 2 && !onScreen(last)) { memos.delete(memo); continue; }
+    for (const mesh of memo.meshes()) if (!kept.has(mesh)) { kept.add(mesh); corners += mesh.vertexCount; }
+  }
   detailCorners = 0;
+  for (const [key, last] of detailKeys) {
+    const mesh = models.get(key)!;
+    if (kept.has(mesh) || onScreen(last)) detailCorners += mesh.vertexCount;
+    else { models.delete(key); detailKeys.delete(key); }
+  }
 }
 
 // Building a part costs milliseconds, and a crowd turning the corner asks for dozens at once. A frame that draws
@@ -57,7 +79,7 @@ let budget: BuildBudget | undefined;
 const pending = new Error("look part pending");
 
 /** A budget of `ms` milliseconds from now for one frame's new look parts. */
-export const buildBudget = (ms: number): BuildBudget => ({ until: performance.now() + ms, built: false });
+export const buildBudget = (ms: number): BuildBudget => { frames++; return { until: performance.now() + ms, built: false }; };
 
 /** Runs `draw` with new look parts built within `frame`'s budget; undefined if a part was refused. */
 export function withinBuildBudget<T>(frame: BuildBudget, draw: () => T): T | undefined {
@@ -98,12 +120,12 @@ export function lookPart(key: string, gait: BodyGait, draw: (m: MeshSink) => voi
     mesh = finishLookMesh(sink, gait);
     if (smooth) {
       smoothLookMesh(mesh);
-      detailKeys.add(key);
       detailCorners += mesh.vertexCount;
     }
     models.set(key, mesh);
     if (budget) budget.built = true;
   }
+  if (smooth) detailKeys.set(key, stamp());
   return mesh;
 }
 
