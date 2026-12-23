@@ -12,7 +12,7 @@ import { pointInPolygon, signedArea, type P } from "./city-map-geometry.ts";
 import { settle } from "./city-map-settle.ts";
 import { buildFurniture, buildTrees, buildUrbanFabric } from "./city-map-bake-rome-fabric.ts";
 import { clearCrowns, clearGates, clearWays, joinLanes, onStreet, supersedeInStreets } from "./city-map-bake-rome-clearways.ts";
-import { doorAlleys } from "./city-map-bake-rome-alleys.ts";
+import { doorAlleys, doorGround } from "./city-map-bake-rome-alleys.ts";
 import { buildInfill } from "./city-map-bake-rome-infill.ts";
 import { INFILL_AREAS, INFILL_LANES, SERVIAN_WALL_OPPIAN_GAP, SERVIAN_WALL_OPPIAN_LINE } from "./city-map-bake-rome-infill-data.ts";
 import { footprintOverlap } from "../src/worlds/shared/layout/footprint-overlap.ts";
@@ -190,7 +190,7 @@ const servian = hideEsquilineB ? [] : strip(SERVIAN_WALL_OPPIAN_LINE, 3.6, 7, "S
 const parcels = buildInfill(hideEsquilineB ? [] : INFILL_AREAS, [...before.cleared.filter((b) => !b.superseded), ...servian], allCovers, before.drawnWays, water);
 const infill = { ...parcels, buildings: hideQuirinal ? parcels.buildings : supersedeInStreets(parcels.buildings, drawnWays, new Set(newest), footprintOverlap) };
 // Then the ground the Quirinal leaves open, round everything that stands there.
-const plots = buildInfill(hideQuirinal ? [] : [quirinalWithin(proj)], [...cleared.filter((b) => !b.superseded), ...servian, ...infill.buildings.filter((b) => !b.superseded)], [...openCovers, ...infill.covers], drawnWays, water, { quirinal: true });
+const plots = buildInfill(hideQuirinal ? [] : [quirinalWithin(proj)], [...cleared.filter((b) => !b.superseded), ...servian, ...infill.buildings.filter((b) => !b.superseded)], [...openCovers, ...infill.covers], drawnWays, water, { quirinal: true }, doorGround(cleared));
 const groundCovers = [...allCovers, ...infill.covers, ...quirinal.covers, ...plots.covers];
 const buildings = [...cleared.slice(0, now.earlier), ...servian, ...infill.buildings, ...cleared.slice(now.earlier), ...plots.buildings].map((raw) => {
   const b = hollow(raw);

@@ -48,7 +48,7 @@ test("Rome AD 320 declares ten districts of Augustan regiones, 127 places, 42 ho
   assert.equal(homes.length, 42);
   assert.equal(sites.length, 116);
   assert.equal((s.outdoorPlaces ?? []).length, 11);
-  assert.equal(s.people.length, 160);
+  assert.equal(s.people.length, 166);
   assert.equal(new Set(s.people.map((p) => p.name)).size, s.people.length);
   for (const district of Object.keys(districtNames)) {
     assert.ok(homes.filter((h) => h.parentId === district).length >= 4, district + " homes");

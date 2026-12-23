@@ -22,6 +22,8 @@ export const romeQuirinalHouseholds: readonly RomanHousehold[] = [
     { name: "Naeratius Unctor", stratum: "M", role: "Masseur at the Balneum of Naeratius", place: "qu-balneum-naeratii", mode: "Walk", trait: "Patient", civicRole: "civis", shift: ["10:00", "19:00"] },
     { name: "Marcius Aquilegus", stratum: "M", role: "Water Man of the Settling Tanks", place: "qu-piscinae-tepulae", mode: "Walk", trait: "Practical", civicRole: "civis", shift: ["06:00", "16:30"] },
     { name: "Anicetus Mithrae", stratum: "P", role: "Father of the Mithraeum", place: "qu-mithraeum-barberini", mode: "Walk", trait: "Observant", civicRole: "civis", shift: ["15:00", "21:30"] },
+    { name: "Iunia Capitolina", stratum: "P", role: "Priestess of the Capitolium Vetus", place: "qu-capitolium-vetus", mode: "Walk", trait: "Methodical", civicRole: "civis" },
+    { name: "Hermes Ostiarius", stratum: "F", role: "Doorkeeper of the House of Betitius", place: "qu-domus-betitii", mode: "Walk", trait: "Observant", civicRole: "civis" },
   ] },
   { id: "insula-salariae-veteris", name: "Insula Viae Salariae Veteris", district: "quirinal", address: "Via Salaria Vetus 8", kind: "insula", members: [
     { name: "Apion Serapiacus", stratum: "P", role: "Priest of Serapis", place: "qu-serapis", mode: "Walk", trait: "Methodical", civicRole: "civis", baths: true },
@@ -31,6 +33,8 @@ export const romeQuirinalHouseholds: readonly RomanHousehold[] = [
     { name: "Flavius Urbanicianus", stratum: "V", role: "Soldier of the City Cohorts", place: "qu-castra-urbana", mode: "Walk", trait: "Observant", civicRole: "vigil" },
     { name: "Septimius Siphonarius", stratum: "V", role: "Pump Man of Cohort I", place: "qu-castra-vigilum-i", mode: "Walk", trait: "Practical", civicRole: "vigil" },
     { name: "Agathe Geographa", stratum: "C", role: "Guide to the Map of Agrippa", place: "qu-porticus-vipsania", mode: "Walk", trait: "Curious", civicRole: "civis", shift: ["08:00", "17:00"] },
+    { name: "Statius Cocus", stratum: "F", role: "Cook of the House of the Nummii", place: "qu-domus-nummiorum", mode: "Walk", trait: "Inventive", civicRole: "civis" },
+    { name: "Cornelia Lectrix", stratum: "C", role: "Scroll Copier of the Libraries", place: "qu-bibliotheca-diocletiani", mode: "Walk", trait: "Curious", civicRole: "civis", shift: ["08:00", "16:00"] },
     { name: "Syriscus (Quirinal Carter)", stratum: "N", role: "Night Pork and Wine Carter", place: "qu-forum-suarium", mode: "Cart", trait: "Practical", civicRole: "civis" },
   ] },
   { id: "insula-portae-viminalis", name: "Insula Portae Viminalis", district: "quirinal", address: "Vicus Portae Viminalis 5", kind: "insula", members: [
@@ -42,6 +46,8 @@ export const romeQuirinalHouseholds: readonly RomanHousehold[] = [
     { name: "Venustus Aedituus", stratum: "P", role: "Keeper of the Temple of Venus Erycina", place: "qu-venus-erycina", mode: "Walk", trait: "Patient", civicRole: "civis" },
     { name: "Sancia Aeditua", stratum: "P", role: "Keeper of the Oaths of Sancus", place: "qu-sancus", mode: "Walk", trait: "Methodical", civicRole: "civis", baths: true },
     { name: "Iulius Tabularius", stratum: "C", role: "Clerk of the Domus by the Forum of Trajan", place: "qu-domus-valentini", mode: "Walk", trait: "Methodical", civicRole: "civis", shift: ["07:00", "15:00"] },
+    { name: "Philon Hortulanus", stratum: "F", role: "Gardener of the House of the Fulvii", place: "qu-domus-fulvii", mode: "Walk", trait: "Patient", civicRole: "civis" },
+    { name: "Petronius Signifer", stratum: "V", role: "Standard Bearer of the City Cohorts", place: "qu-castra-urbana", mode: "Walk", trait: "Methodical", civicRole: "vigil" },
   ] },
 ];
 

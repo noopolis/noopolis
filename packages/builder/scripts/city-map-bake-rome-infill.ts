@@ -13,6 +13,8 @@ export interface Infill { buildings: RawBuilding[]; covers: RawCover[]; barriers
 /** Plot sizes in metres, the largest first, each with the free ground kept round it. */
 const PLOTS: readonly (readonly [w: number, d: number, clearM: number])[] = [[30, 23, 1.6], [23, 16, 1.5], [16, 11, 1.4], [11, 8, 1.3]];
 const CELL = 0.5;
+/** How far round the foot of a door nothing is laid (m). */
+const OPEN_M = 9;
 
 /** The free ground as a raster of half-unit cells, with each cell's distance (units) to the nearest thing. */
 export class Ground {
@@ -104,7 +106,9 @@ function plotWall(cx: number, cz: number, w: number, d: number, deg: number, str
 /** Fills the open ground of `areas` round everything that stands. */
 export function buildInfill(areas: readonly (readonly P[])[], standing: readonly RawBuilding[], covers: readonly RawCover[], ways: readonly RawWay[], water: readonly P[][][],
   /** The district its yards and gardens belong to. */
-  district: Pick<RawCover, "esquilineB" | "quirinal"> = { esquilineB: true }): Infill {
+  district: Pick<RawCover, "esquilineB" | "quirinal"> = { esquilineB: true },
+  /** Spots kept open: the ground in front of a door or a city gate. */
+  open: readonly P[] = []): Infill {
   if (!areas.length) return { buildings: [], covers: [], barriers: [] };
   const all = areas.flat(), xs = all.map((p) => p[0]), zs = all.map((p) => p[1]);
   const ground = new Ground(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
@@ -112,6 +116,7 @@ export function buildInfill(areas: readonly (readonly P[])[], standing: readonly
   for (const b of standing) ground.take(b.rings[0]!);
   for (const c of covers) if (!c.ghost) ground.take(c.rings[0]!);
   for (const rings of water) ground.take(rings[0]!);
+  for (const p of open) ground.takeLine([p, p], metres(OPEN_M));
   // The verge keeps the torches beside the roadway clear of every plot.
   for (const w of ways) ground.takeLine(w.points, metres((w.widthM ?? 7) / 2 + (w.kind === "footway" ? 0.3 : 1.6)));
   const roads = ways.filter((w) => w.kind !== "footway");

@@ -134,3 +134,14 @@ export function doorAlleys(buildings: readonly RawBuilding[], covers: readonly R
   }
   return out;
 }
+
+/** The spots nothing may be laid on: before the door of every place of the Quirinal, and before and behind its city gates. */
+export function doorGround(buildings: readonly RawBuilding[]): P[] {
+  return buildings.filter((b) => !b.superseded).flatMap((b): P[] => {
+    const ring = b.rings[0]!, door = b.name ? QUIRINAL_DOORS[b.name] : undefined;
+    if (door) return [beforeDoor(ring, door)];
+    if (!b.name?.startsWith("Porta ") || ring.length !== 4) return [];
+    // The two long faces of the gate.
+    return [0, 2].map((i): P => [(ring[i]![0] + ring[i + 1]![0]) / 2, (ring[i]![1] + ring[i + 1]![1]) / 2]);
+  });
+}
