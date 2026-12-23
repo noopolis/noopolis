@@ -8,7 +8,7 @@ import {
   DOT_INSTANCE_FLOATS, projectEye, projectWalkerGroups, visibleGroundBounds, visibleGroundEdges, walkerGroupColor, walkerLod,
   writeDotInstance, writeFigureInstance, type GroupColorKey,
 } from "../../../shared/layout/index.ts";
-import type { DotDraw, TrafficInstance, TrafficPose } from "../../../shared/three/index.ts";
+import type { DotDraw, TrafficInstance, TrafficItem, TrafficPose } from "../../../shared/three/index.ts";
 import {
   nearestWalkCorridor, placeVisibleCrowd,
   type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex,
@@ -44,6 +44,8 @@ export interface PreparedWalkers extends WalkerCounts {
 
 export interface DrawnTraffic extends WalkerCounts {
   readonly items: TrafficInstance[];
+  // People of a great crowd and their wares: drawn, but not picked, followed or counted one by one.
+  readonly crowd: readonly TrafficItem[];
 }
 
 export interface WalkerFrameInput {
@@ -196,7 +198,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         if (screenX < -pad || screenX > w + pad) return;
         const screenY = perspective ? perspective.y : oy + (x * dx + y * dy + z * dz) * pixelsPerUnit;
         if (screenY < -pad || screenY > h + pad) return;
-        if (venueCulled(existing, tall, eye?.eye, x, y, z)) return;
+        if (venueCulled(existing, tall, eye?.eye, x, y, z, overlay)) return;
         drawnWalkers++;
         const { dotAlpha, robotAlpha } = perspective ? walkerLod(tall, !named, lod) : named ? namedLod : crowdLod;
         if (dotAlpha > 0) {
@@ -368,7 +370,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const view = visibleGroundEdges(camera, groundY, 12);
         placeVisibleCrowd({
           index: idx,
-          bounds,
+          bounds, wallBlocked,
           view,
           crowd: walkCrowd,
           walkLinks,

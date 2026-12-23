@@ -1,14 +1,16 @@
 // The scheduled, moving parts of Pompeii's venues, meshed once and drawn as traffic items by the clock:
-// the awning of the Large Theatre, deployed or furled. No city-specific branch lives in the shared painter.
-import { citySolids } from "../../../shared/layout/index.ts";
+// the awnings of the Large Theatre and the Amphitheatre, deployed or furled. No city-specific branch lives in the shared painter.
+import { citySolids, type CitySolids } from "../../../shared/layout/index.ts";
 import { asMesh, type CityMesh, type TrafficItem } from "../../../shared/three/index.ts";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import { landmarkBaseY } from "../layout/city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { THEATRE_PLINTH } from "../layout/pompeii-theatre-ad79.ts";
 import { theatreFrame } from "../layout/pompeii-theatre-frame.ts";
+import { amphitheatreFrame } from "../layout/pompeii-amphitheatre-plan.ts";
+import { drawAmphitheatreVelarium } from "../layout/pompeii-amphitheatre-velarium.ts";
 import { drawVelarium, type VelariumState } from "../layout/pompeii-theatre-velarium.ts";
-import { LARGE_THEATRE, POMPEII_VENUE_DATA, isWarm, venueBuilding, venueState, type VenueData, type VenueId } from "../layout/pompeii-venue-schedule.ts";
+import { AMPHITHEATRE, LARGE_THEATRE, POMPEII_VENUE_DATA, isWarm, venueBuilding, venueState, type VenueData, type VenueId } from "../layout/pompeii-venue-schedule.ts";
 import type { Point3 } from "../layout/street-path-types.ts";
 
 /** The two states of a venue's awning, in coordinates local to the venue's floor. */
@@ -33,18 +35,28 @@ const radiusOf = (mesh: CityMesh): number =>
 function theatreAwning(map: CityMap, b: MapBuilding): DrawnAwning {
   const fr = theatreFrame(b.rings[0] ?? []);
   const [cx, cz] = fr.at(0, 0), y0 = landmarkBaseY(map, b) + THEATRE_PLINTH;
+  return awning([cx, y0, cz], (m, state) => { drawVelarium({ m, fr, P: (su, sv, y) => { const [x, z] = fr.at(su, sv); return [x - cx, y, z - cz]; } }, state); });
+}
+
+function amphitheatreAwning(map: CityMap, b: MapBuilding): DrawnAwning {
+  const f = amphitheatreFrame(map, b);
+  return awning([f.cx, f.arenaY, f.cz], (m, state) => { drawAmphitheatreVelarium(m, f, state); });
+}
+
+/** Both states of an awning meshed, each drawn round `at`. */
+function awning(at: Point3, draw: (m: CitySolids, state: VelariumState) => void): DrawnAwning {
   const build = (state: VelariumState): CityMesh => {
     const m = citySolids();
-    drawVelarium({ m, fr, P: (su, sv, y) => { const [x, z] = fr.at(su, sv); return [x - cx, y, z - cz]; } }, state);
+    draw(m, state);
     const mesh = asMesh(m);
     mesh.radius = radiusOf(mesh);
     return mesh;
   };
   const states = { deployed: build("deployed"), furled: build("furled") };
-  return { at: [cx, y0, cz], radius: Math.max(states.deployed.radius ?? 1, states.furled.radius ?? 1), states };
+  return { at, radius: Math.max(states.deployed.radius ?? 1, states.furled.radius ?? 1), states };
 }
 
-export const VENUE_AWNINGS: Readonly<Record<VenueId, AwningKit>> = { [LARGE_THEATRE]: theatreAwning };
+export const VENUE_AWNINGS: Readonly<Record<VenueId, AwningKit>> = { [LARGE_THEATRE]: theatreAwning, [AMPHITHEATRE]: amphitheatreAwning };
 
 /** Meshes the awning of every venue that has one on a Pompeii map; undefined for any other city or when none is found. */
 export function collectVenueMeshes(

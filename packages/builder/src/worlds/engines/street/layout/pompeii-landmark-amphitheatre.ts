@@ -6,10 +6,14 @@
 import { citySolids, inFootprint, type CitySolids, type FloorFixtures, type PlaceFrame } from "../../../shared/layout/index.ts";
 import { boxOf, type CityMap, type MapBuilding } from "./city-map-data.ts";
 import { drawAmphitheatreCavea } from "./pompeii-amphitheatre-cavea.ts";
+import { drawAmphitheatreDoors } from "./pompeii-amphitheatre-doors.ts";
 import { drawAmphitheatreExterior } from "./pompeii-amphitheatre-exterior.ts";
 import {
   AMPHITHEATRE_PLAN as P, AMPH_MAT as MAT, TAU, amphitheatreFrame, mToU,
 } from "./pompeii-amphitheatre-plan.ts";
+import { AMPHITHEATRE_RECORDS } from "./pompeii-amphitheatre-records.ts";
+import { theatreNotes } from "./pompeii-theatre-notes.ts";
+import { AMPHITHEATRE, POMPEII_VENUE_DATA } from "./pompeii-venue-schedule.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export {
@@ -25,6 +29,7 @@ export function drawAmphitheatre(m: CitySolids, map: CityMap, b: MapBuilding): n
   const f = amphitheatreFrame(map, b);
   drawAmphitheatreCavea(m, f);
   drawAmphitheatreExterior(m, f);
+  drawAmphitheatreDoors(m, f);
   return f.extY + mToU(P.summaParapetTopAboveExtM + 3.0);
 }
 
@@ -75,6 +80,8 @@ export function amphitheatreFixtures(frame: PlaceFrame): FloorFixtures[] {
     if (inside(mu - ru * 1.15, mv)) labels.push({ name: "North Entrance Tunnel", at: [mu - ru * 1.15, 1.0, mv] });
     if (inside(mu + ru * 1.15, mv)) labels.push({ name: "South Dogleg Tunnel", at: [mu + ru * 1.15, 1.0, mv] });
     if (inside(mu, mv + rv * 1.18)) labels.push({ name: "Porta Libitinensis", at: [mu, 1.0, mv + rv * 1.18] });
+    // What is inferred about the people, and a line for each entry of the schedule, one above another over the sand.
+    theatreNotes(AMPHITHEATRE, POMPEII_VENUE_DATA, AMPHITHEATRE_RECORDS).forEach((name, i) => labels.push({ name, at: [mu, 2.6 + i * 1.2, mv] }));
   }
   return [{ faces: m.faces, labels }];
 }

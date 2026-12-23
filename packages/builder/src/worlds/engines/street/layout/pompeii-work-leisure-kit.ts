@@ -116,8 +116,13 @@ export function openStaffRooms(own: readonly (readonly StreetRoom[])[], renameOf
   }));
 }
 
+/** What a bridge needs of a place's frame. */
+type WorkFrame = Pick<PlaceFrame, "x" | "z" | "yaw" | "levels"> & { readonly layout: { readonly scale: number; readonly body?: number } };
+/** The frame of the map itself, for drawing the same things out in the open. */
+export const OPEN_GROUND: WorkFrame = { x: 0, z: 0, yaw: 0, levels: [0], layout: { scale: 0 } };
+
 export interface WorkBridge {
-  readonly frame: PlaceFrame;
+  readonly frame: WorkFrame;
   readonly yGround: number;
   readonly toLocal: (worldXZ: readonly [number, number]) => Point2;
   readonly pt: (worldXZ: readonly [number, number], yM?: number) => Point3;
@@ -131,7 +136,7 @@ export interface WorkBridge {
 }
 
 /** Transforms world-coordinate Pompeii monument geometry into PlaceFrame-local coordinates cleanly above floor slabs. */
-export function createWorkBridge(frame: PlaceFrame, map: CityMap, b: MapBuilding, floorIndex = 0): WorkBridge {
+export function createWorkBridge(frame: WorkFrame, map: CityMap, b: MapBuilding, floorIndex = 0): WorkBridge {
   const floorBase = frame.levels[floorIndex] ?? frame.levels[0] ?? (GROUND_Y + (map.hasTerrain ? b.base : 0));
   const k = bodyScale(frame.layout);
   const yGround = floorIndex === 0
@@ -239,16 +244,20 @@ export function drawHypocaustPilaeGrid(
 /** [excavated] Recessed wall clothes niches (loculi) above apodyterium benches (Mau 1899 ch. XXVII-XXVIII). */
 export function drawApodyteriumNiches(
   br: WorkBridge, m: CitySolids, cx: number, cz: number, yaw: number, widthM: number, lengthM: number,
+  runs: (side: -1 | 1, half: number) => readonly (readonly [number, number])[] = (_, half) => [[-half, half]],
 ): void {
   const hw = widthM * 0.5, count = Math.max(3, Math.min(8, Math.floor((lengthM - 2.2) / 1.2)));
   const span = Math.max(1.4, lengthM - 2.6);
   for (const side of [-1, 1] as const) {
-    const u = side * (hw - 0.24);
-    const [sx, sz] = localAt(cx, cz, yaw, u, 0);
-    br.box(m, sx, sz, 0.36, 0.14, span + 0.4, yaw, C.marbleShade, 1.38);
-    br.box(m, sx, sz, 0.36, 0.14, span + 0.4, yaw, C.marbleShade, 2.02);
+    const u = side * (hw - 0.24), parts = runs(side, (span + 0.4) / 2);
+    for (const [from, to] of parts) {
+      const [sx, sz] = localAt(cx, cz, yaw, u, (from + to) / 2);
+      br.box(m, sx, sz, 0.36, 0.14, to - from, yaw, C.marbleShade, 1.38);
+      br.box(m, sx, sz, 0.36, 0.14, to - from, yaw, C.marbleShade, 2.02);
+    }
     for (let i = 0; i <= count; i++) {
       const v = -span * 0.5 + (span * i) / count;
+      if (!parts.some(([from, to]) => v >= from && v <= to)) continue;
       const [dx, dz] = localAt(cx, cz, yaw, u, v);
       br.box(m, dx, dz, 0.34, 0.52, 0.14, yaw, C.plaster, 1.50);
     }
@@ -261,7 +270,7 @@ export function drawNatatioPool(
 ): void {
   if (!finished) {
     br.box(m, cx, cz, wM, 0.36, lM, yaw, C.tuffDark, 0.02);
-    br.box(m, cx, cz, Math.max(1, wM - 1.2), 0.12, Math.max(1, lM - 1.2), yaw, C.sandDark, 0.28);
+    br.box(m, cx, cz, Math.max(1, wM - 1.2), 0.12, Math.max(1, lM - 1.2), yaw, C.arenaSand, 0.28);
     return;
   }
   br.box(m, cx, cz, wM, 0.44, lM, yaw, C.marble, 0.02);

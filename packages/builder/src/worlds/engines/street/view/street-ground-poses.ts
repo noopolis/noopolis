@@ -10,7 +10,8 @@ import type { StreetPose } from "../three/street-movement.ts";
 // the street's own pavement.
 export function groundStreetPoses(poses: StreetPose[], map: CityMap): void {
   for (const pose of poses) {
-    if (pose.offstage || pose.inside || !pose.at) continue;
+    // A venue sets its own people exactly on its seats, stairs and passage floors, some of them under the terrain.
+    if (pose.offstage || pose.inside || !pose.at || pose["placed"] === true) continue;
     if ((!pose.mode || pose.mode === "walk") && !pose.vehicleId && !pose["onboard"]) {
       const [dx, dz] = surveyStep(map.city, "walkShift", pose.at[0]!, pose.at[2]!);
       if (dx || dz) pose.at = [pose.at[0]! + dx, pose.at[1]!, pose.at[2]! + dz];
