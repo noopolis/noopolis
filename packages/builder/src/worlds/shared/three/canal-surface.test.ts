@@ -293,14 +293,21 @@ test("planar mirror culls water-free views (looking up, facing away) and draws a
     expect(canal.uniforms.mirrorStrength.value).toBe(1);
   }
   expect(turned.slice(2).filter(Boolean)).toHaveLength(2);
+  // A fast turn uncovers a strip the old mirror never drew: it draws every frame, also while a tile uploads.
+  for (let i = 1; i < 5; i++) {
+    const fast = makeFrame([10, 1, z], .05 + i * .04, 0);
+    camera.set(fast.view, 200);
+    expect(canal.begin(fast, "detailed", { defer: i > 2, nowMs: 1300 + i * 16 })).toBe(true);
+    canal.render(renderer, camera, [new Mesh()]);
+  }
   expect(canal.withinReflectRange({ x: 55, y: 0, z: 10, dx: 5, dy: 1, dz: 5 }, 2)).toBe(true);
   // Bounds hold the centre and half the size: the viewer stands inside this large tile, so its quay wall must reflect.
   expect(canal.withinReflectRange({ x: 10, y: 0, z: 100, dx: 100, dy: 1, dz: 95 }, 2)).toBe(true);
 
   // At rest, a tile upload reuses the mirror without queuing banks.
-  const rest = makeFrame([10, 1, z], .05, 0);
+  const rest = makeFrame([10, 1, z], .21, 0);
   camera.set(rest.view, 200);
-  for (let i = 0; i < 2; i++) expect(canal.begin(rest, "detailed", { defer: true, nowMs: 1300 + i * 16 })).toBe(false);
+  for (let i = 0; i < 2; i++) expect(canal.begin(rest, "detailed", { defer: true, nowMs: 1400 + i * 16 })).toBe(false);
   expect(canal.reflectsBanks).toBe(false);
 });
 
@@ -367,6 +374,7 @@ test("wide water mirrors the far tiles the eye sees, and a high view keeps to 15
   expect(canal.withinReflectRange(far, 3)).toBe(false);
   expect(canal.withinReflectRange(far, 3, eye(true))).toBe(false);
   expect(canal.withinReflectRange(far, 3, eye(false))).toBe(true);
+  expect(canal.withinReflectRange({ ...far, x: 190 }, 3, eye(false))).toBe(true); // The far bank of the widest water.
   expect(canal.withinReflectRange({ ...far, x: 300 }, 3, eye(false))).toBe(false);
   at(25);
   expect(canal.withinReflectRange(far, 3, eye(false))).toBe(false);
