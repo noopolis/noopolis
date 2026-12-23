@@ -13,6 +13,7 @@ import {
 import { cinematicLighting } from "../../core/index.ts";
 import { rigTargets, type PersonCharacterDraw } from "../layout/index.ts";
 import { customLookKey } from "@noopolis/model";
+import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { applyCustomLook } from "./person-custom.ts";
 import { fitClothes, type FittedClothes } from "./person-glb-fitted.ts";
 import { parsePersonGlb, type PersonCharacter } from "./person-glb.ts";
@@ -39,10 +40,10 @@ export interface CharacterSource {
 const contactVertex = `precision highp float;
 in vec3 position;
 in vec2 uv;
-uniform mat4 projectionMatrix;
+uniform mat4 projectionMatrix; ${eyeDepthUniform}
 uniform mat4 modelViewMatrix;
 out vec2 vUv;
-void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
+void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); ${eyeDepth} }`;
 
 const contactFragment = `precision highp float;
 in vec2 vUv;
@@ -82,6 +83,7 @@ export class PersonLayer {
   constructor(source: CharacterSource, city?: CityUniforms) {
     this.source = source;
     this.cityLit = city && cityLit(city);
+    this.contactMat.uniforms["eyeDepth"] = city?.["eyeDepth"] ?? { value: [1, 0, 0] };
     this.contactGeo.rotateX(-Math.PI / 2);
   }
 

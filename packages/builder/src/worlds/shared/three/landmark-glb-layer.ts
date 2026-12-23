@@ -10,7 +10,7 @@ import {
   makeInteriorEnv, makeSkyEnv, pmremFromEquirect, readHbfPassMode, syncGiUniforms, takeBakedPictures,
   type GiUniforms, type SunShadowUniforms,
 } from "./landmark-gi-lightmap.ts";
-import { eyeInFrame } from "./landmark-eye.ts";
+import { eyeInFrame, takeEyeDepth } from "./landmark-eye.ts";
 import { landmarkShadow, type LandmarkShadow } from "./landmark-shadow.ts";
 import type { LandmarkGlbDraw, SceneLighting } from "./scene-frame.ts";
 
@@ -19,6 +19,8 @@ export interface LandmarkSource {
   prepare(scene: Object3D, lights: Scene): Promise<unknown>;
   renderer: WebGLRenderer;
   sunUniforms?: SunShadowUniforms | undefined;
+  /** Depth of the eye (eye-depth.ts), as every other shader of the scene takes it. */
+  eyeDepth?: { value: number[] };
 }
 
 interface EnvTarget {
@@ -74,6 +76,7 @@ async function parseLandmarkGlb(
   fallbackSkyEnv: Texture,
   fallbackInteriorEnv: Texture,
   sunUniforms?: SunShadowUniforms,
+  eyeDepth: { value: number[] } = { value: [1, 0, 0] },
 ): Promise<LoadedLandmark> {
   const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
     import("three/examples/jsm/loaders/GLTFLoader.js"),
@@ -247,6 +250,7 @@ async function parseLandmarkGlb(
     const shadow = landmarkShadow(group, casters);
     if (shadow) shadows.push(shadow);
   }
+  for (const mat of materials) takeEyeDepth(mat, eyeDepth);
   return { root, materials: [...materials], envTargets, hallGi, upperGi, tiefGi, shadows, localEnvRts };
 }
 
@@ -371,7 +375,7 @@ export class LandmarkGlbLayer {
       if (!bytes || this.disposed) return;
       this.skyEnvRt ??= makeSkyEnv(this.source.renderer);
       this.interiorEnvRt ??= makeInteriorEnv(this.source.renderer);
-      const parsed = await parseLandmarkGlb(bytes, this.source.renderer, this.skyEnvRt.texture, this.interiorEnvRt.texture, this.source.sunUniforms);
+      const parsed = await parseLandmarkGlb(bytes, this.source.renderer, this.skyEnvRt.texture, this.interiorEnvRt.texture, this.source.sunUniforms, this.source.eyeDepth);
       if (this.disposed) { disposeLandmark(parsed); return; }
       const probe = new Scene();
       probe.add(parsed.root, this.sky, this.sun);

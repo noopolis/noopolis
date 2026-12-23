@@ -76,12 +76,12 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const isCapture = typeof location !== "undefined" && new URLSearchParams(location.search).get("capture") === "landing";
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer, bodies.uniforms);
   const looks = new LookPipeline(renderer), canal = new CanalSurface();
-  const landmarks = new LandmarkGlbLayer({ load: loadLandmarkFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights), renderer, sunUniforms: sun.uniforms });
-  const materials = new SceneMaterials({ ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
+  const landmarks = new LandmarkGlbLayer({ load: loadLandmarkFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights), renderer, sunUniforms: sun.uniforms, eyeDepth: camera.eyeDepth });
+  const materials = new SceneMaterials({ eyeDepth: camera.eyeDepth, ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   // People who wear authored characters draw as them once each is in (person-glb-layer.ts).
   const people = new PersonLayer({ load: loadCharacterFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights) }, materials.cityUniforms());
   const far = new FarField(renderer, materials);
-  const dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeLayer(materials.model(true, "solid"));
+  const dots = new DotDraws(camera.eyeDepth), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeLayer(materials.model(true, "solid"));
   const floors = new FloorBuffers(), models = new ModelRanges(modelLayout), groundBatches = new GroundBatches(renderer.getContext());
   const tiles = new Map<MapTile, TileRanges | null>(), tilesDrawn = new Set<MapTile>();
   const tileIds = new WeakMap<MapTile, number>();

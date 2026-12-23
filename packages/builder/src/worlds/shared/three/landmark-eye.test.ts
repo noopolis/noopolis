@@ -1,6 +1,7 @@
-import { Matrix4, Object3D, OrthographicCamera, PerspectiveCamera, Vector3 } from "three";
+import { Matrix4, Object3D, OrthographicCamera, PerspectiveCamera, ShaderLib, Vector3, MeshStandardMaterial } from "three";
 import { expect, it } from "vitest";
-import { eyeInFrame } from "./landmark-eye.ts";
+import { eyeDepth } from "./eye-depth.ts";
+import { eyeInFrame, takeEyeDepth } from "./landmark-eye.ts";
 
 const station = new Object3D();
 station.position.set(30, 1, -80);
@@ -27,4 +28,18 @@ it("puts the eye of a camera without perspective far behind its picture", () => 
   camera.updateMatrixWorld(true);
   const eye = eyeInFrame(camera, new Object3D(), new Vector3());
   expect(eye.y).toBeGreaterThan(9e4);
+});
+
+it("gives a station material the depth of the scene after its own changes", () => {
+  const mat = new MeshStandardMaterial(), uniform = { value: [0, 1, -0.2] };
+  mat.onBeforeCompile = (shader) => { shader.fragmentShader += "// own"; };
+  mat.customProgramCacheKey = () => "station";
+  takeEyeDepth(mat, uniform);
+  const shader = { uniforms: {} as Record<string, unknown>, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: "" };
+  mat.onBeforeCompile(shader as never, null as never);
+  expect(shader.vertexShader.replace("#include <project_vertex>", "")).toMatch(/uniform vec3 eyeDepth;/);
+  expect(shader.vertexShader.split("#include <project_vertex>")[1]!.trimStart().startsWith(eyeDepth)).toBe(true);
+  expect(shader.uniforms["eyeDepth"]).toBe(uniform);
+  expect(shader.fragmentShader).toBe("// own");
+  expect(mat.customProgramCacheKey()).toBe("station-eye");
 });

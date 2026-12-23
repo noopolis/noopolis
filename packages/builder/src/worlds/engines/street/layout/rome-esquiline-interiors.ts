@@ -94,7 +94,7 @@ export function thermaeTraianiFixtures(frame: PlaceFrame): FloorFixtures[] {
     for (const sv of [-1, 1] as const) {
       s.pool(su * 16 - 6, su * 16 + 6, sv * 11 - 4.5, sv * 11 + 4.5, p.marble, p.water, 0.7);
       s.column(su * 24, sv * 12, 0.1, 0.72, 5.2, "corinthian", p.granite, p.marble);
-      s.bench(su * 8, sv * 14, 7.2, 0.8, 0.48);
+      s.bench(su * 6, sv * 14, 7.2, 0.8, 0.48);
     }
   }
   // Tepidarium transition hall and South domed Caldarium with 3 hot alvei, labrum basin and glowing braziers.
@@ -144,8 +144,8 @@ export function templumPacisFixtures(frame: PlaceFrame): FloorFixtures[] {
   }
   for (const u of ROW(5, -hu * 0.45, hu * 0.45)) s.slab(u - 2.4, u + 2.4, -hv * 0.48, hv * 0.26, 0.06, p.coccio, 0.14);
   // Greek masterpieces displayed in the piazza (Pliny NH 36.58: Basanite Nile, bronze athletes, inscribed bases).
-  s.statue(-hu * 0.36, -hv * 0.11, { heightM: 2.5, pose: "draped", body: p.tufa, pedestalH: 0.9, pedestalStone: p.marble, baseM: 0.1 });
-  s.statue(hu * 0.36, -hv * 0.11, { heightM: 2.3, pose: "athlete", body: p.bronze, pedestalH: 0.85, pedestalStone: p.marble, baseM: 0.1 });
+  s.statue(-hu * 0.448, -hv * 0.11, { heightM: 2.5, pose: "draped", body: p.tufa, pedestalH: 0.9, pedestalStone: p.marble, baseM: 0.1 });
+  s.statue(hu * 0.448, -hv * 0.11, { heightM: 2.3, pose: "athlete", body: p.bronze, pedestalH: 0.85, pedestalStone: p.marble, baseM: 0.1 });
   s.statue(0, -hv * 0.11, { heightM: 2.4, pose: "draped", body: p.bronze, accent: p.gilt, pedestalH: 0.9, pedestalStone: p.marble, baseM: 0.1 });
   // Walled Axial Cult Hall of Pax on the south flank with 6 front columns, giallo antico floor, throne & spoil tables.
   s.slab(-16, 16, hv * 0.44, hv * 0.88, 0.06, p.giallo, 0.05);
@@ -153,18 +153,18 @@ export function templumPacisFixtures(frame: PlaceFrame): FloorFixtures[] {
   for (const u of ROW(6, -13, 13)) s.column(u, hv * 0.44, 0.08, 0.48, 4.6, "corinthian", p.marble, p.gilt);
   s.throne(0, hv * 0.76, 4.2, 270, { body: p.marble, pedestalH: 0.85, baseM: 0.12 });
   s.altar(0, hv * 0.56, 2.2, 1.4, 1.1); s.brazier(-5, hv * 0.56, 1.3); s.brazier(5, hv * 0.56, 1.3);
-  s.counter(-11, hv * 0.68, 5.5, Math.PI / 2); s.counter(11, hv * 0.68, 5.5, Math.PI / 2); // Spoils display tables.
+  s.counter(-11, hv * 0.68, 4.9, Math.PI / 2); s.counter(11, hv * 0.68, 4.9, Math.PI / 2); // Spoils display tables.
   // Walled Southwest Forma Urbis Romae Hall + Southeast Library of Peace.
   s.wall(-hu * 0.86, hv * 0.46, -hu * 0.44, hv * 0.46, 0.9, 4.6, p.brick, 0.05);
   s.box(-hu * 0.65, hv * 0.50, 0.8, 16, 0.35, 3.6, p.marble); // Mounted incised Severan Marble Plan slabs.
   s.bench(-hu * 0.65, hv * 0.64, 10, 0.85, 0.78); // Surveyor table.
   s.wall(hu * 0.44, hv * 0.46, hu * 0.86, hv * 0.46, 0.9, 4.6, p.brick, 0.05);
-  for (const v of [hv * 0.58, hv * 0.74]) s.rack(hu * 0.65, v, 12, 0); // Library scroll racks.
-  s.bench(hu * 0.65, hv * 0.66, 9, 0.75, 0.46);
+  for (const v of [hv * 0.56, hv * 0.7]) s.rack(hu * 0.65, v, 12, 0); // Library scroll racks.
+  s.bench(hu * 0.65, hv * 0.63, 9, 0.75, 0.46);
   s.label("Cult Hall of Pax (enthroned goddess, reconstructed)", 0, hv * 0.76, 5.0);
   s.label("Forma Urbis Romae (Severan Marble Plan wall)", -hu * 0.65, hv * 0.52, 4.8);
-  s.label("Library of Peace (scroll racks)", hu * 0.65, hv * 0.66, 3.6);
-  s.label("Basanite Nile and 6 garden euripi (Pliny NH 36.58)", -hu * 0.36, -hv * 0.11, 3.6);
+  s.label("Library of Peace (scroll racks)", hu * 0.65, hv * 0.63, 3.6);
+  s.label("Basanite Nile and 6 garden euripi (Pliny NH 36.58)", -hu * 0.448, -hv * 0.11, 3.6);
   return s.faces();
 }
 
@@ -238,7 +238,7 @@ export function porticusLiviaeFixtures(frame: PlaceFrame): FloorFixtures[] {
   s.box(0, 0, 0.05, 9.5, 6.8, 1.0, p.marble);
   for (const su of [-3.6, 3.6]) for (const sv of [-2.4, 2.4]) s.column(su, sv, 1.05, 0.32, 3.4, "corinthian", p.porphyry, p.gilt);
   s.statue(0, 0, { heightM: 2.8, pose: "draped", attribute: "cornucopia-rudder", body: p.marble, accent: p.gilt, pedestalH: 0.75, pedestalStone: p.marble, baseM: 1.05 });
-  s.altar(8.5, 0, 1.6, 1.1, 1.05); s.brazier(8.5, -2.4, 1.15); s.brazier(8.5, 2.4, 1.15);
+  s.altar(18, 0, 1.6, 1.1, 1.05); s.brazier(18, -2.4, 1.15); s.brazier(18, 2.4, 1.15);
   s.label("Shrine of Concordia (Ovid Fasti 6.637)", 0, 0, 5.0);
   s.label("Double marble colonnade and vine pergolas (Pliny NH 14.11)", 0, hv * 0.72, 4.4);
   return s.faces();
