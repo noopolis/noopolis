@@ -119,11 +119,11 @@ def build_main_hall(col: bpy.types.Collection, mats: dict[str, bpy.types.Materia
     _gallery_balustrade(b, to_blender(-well_s, 23.8, og_z), to_blender(well_s, 23.8, og_z))
 
     # Dark coffered ceiling over central-south concourse (no bake helper walls shipped!)
-    b.box("ceiling_dark", to_blender(0.0, 14.9, 9.08), (hall_s * 2.0, 19.0, 0.18))
+    b.box("ceiling_field", to_blender(0.0, 14.9, 9.08), (hall_s * 2.0, 19.0, 0.18))
     for t_beam in (5.6, 11.2, 16.8, 22.4):
-        b.box("ceiling_dark", to_blender(0.0, t_beam, 8.86), (hall_s * 2.0, 0.46, 0.24))
+        b.box("ceiling_field", to_blender(0.0, t_beam, 8.86), (hall_s * 2.0, 0.46, 0.24))
     for s_c in (-13.0, -7.5, -2.0, 3.5, 9.0, 14.5):
-        b.box("ceiling_dark", to_blender(s_c, 14.9, 8.87), (0.36, 18.8, 0.22))
+        b.box("ceiling_field", to_blender(s_c, 14.9, 8.87), (0.36, 18.8, 0.22))
         for t_c in (8.4, 14.0, 19.6):
             b.box("ceiling_coffer", to_blender(s_c + 2.75, t_c, 8.95), (4.6, 4.6, 0.08))
 
@@ -152,7 +152,7 @@ def build_main_hall(col: bpy.types.Collection, mats: dict[str, bpy.types.Materia
         for k_pier in range(8):
             b.box("concrete_smooth", to_blender(sgn * 19.9, (k_pier - 3.5) * bay_w, 4.60), (0.50, 0.66, 8.84))
         for z_fl in (eg_z, og_z):
-            b.box("granite_hall", to_blender(sgn * 20.2, 0.5 * (shop_t + tower_t), z_fl - 0.07), (0.60, tower_t - shop_t, 0.12))  # Floor strip up to the tower glass
+            b.box("granite_hall", to_blender(sgn * 19.9 + (1.5 if sgn > 0.0 else -0.3), 0.5 * (shop_t + tower_t), z_fl - 0.07), (3.0 if sgn > 0.0 else 0.6, tower_t - shop_t, 0.12))  # Floor strip up to the tower glass
             b.box("granite_hall", to_blender(bay_s, 0.0, z_fl - 0.07), (back_s - 19.7, shop_t * 2.0, 0.12))
     b.box("concrete_smooth", to_blender(0.0, -16.0, og_z + 2.15), (hall_s * 2.04, 0.36, 4.50))  # Back wall of the gallery shops
 
@@ -160,7 +160,7 @@ def build_main_hall(col: bpy.types.Collection, mats: dict[str, bpy.types.Materia
     for ps, pt in ((-1.8, 5.5), (7.6, 6.8), (-11.2, 5.5), (-1.8, -9.2), (17.4, -9.2), (-17.4, -9.2)):
         b.cylinder("concrete_column", to_blender(ps, pt, eg_z + 4.30), 0.52, 0.52, 8.60, 18)
         b.cylinder("steel_structural", to_blender(ps, pt, 8.82), 0.58, 0.96, 0.34, 18)
-    b.cylinder("poster_1", to_blender(7.6, 6.8, eg_z + 1.15), 0.57, 0.57, 1.55, 16)
+    b.cylinder("poster_1", to_blender(7.6, 6.8, eg_z + 1.15), 0.57, 0.57, 1.55, 18, pictures=3)
 
     # 5. Distinct shopfronts along the 1. OG north gallery and both side walls
     shop_mats = ["shop_apotheke", "shop_drogerie", "shop_cafe", "shop_bakery", "shop_flowers", "shop_presse"]

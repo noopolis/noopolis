@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { BoxGeometry, DataTexture, Group, type Material, Mesh, MeshStandardMaterial } from "three";
 import { describe, it } from "vitest";
 import { hasLandmarkFile, loadLandmarkFile } from "#landmark-models";
-import { applyStationShader, createGiUniforms, syncGiUniforms, takeBakedPictures } from "./landmark-gi-lightmap.ts";
+import { STATION_FLOOR_GLSL } from "./landmark-floor-glsl.ts";
+import { applyGlowShader, applyStationShader, createGiUniforms, syncGiUniforms, takeBakedPictures } from "./landmark-gi-lightmap.ts";
 import type { SceneLighting } from "./scene-frame.ts";
 
 describe("Authored landmark GLB catalog", () => {
@@ -15,7 +16,7 @@ describe("Authored landmark GLB catalog", () => {
       assert.equal(view.getUint32(0, true), 0x46546c67, id + " has glTF magic header");
       const jsonLen = view.getUint32(12, true);
       const doc = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLen))) as {
-        nodes?: { name?: string }[];
+        nodes?: { name?: string; mesh?: number }[];
         materials?: { name?: string }[];
         meshes?: { name?: string; primitives?: { attributes?: Record<string, number> }[] }[];
         extensionsUsed?: string[];
@@ -31,6 +32,8 @@ describe("Authored landmark GLB catalog", () => {
       const hallFloor = (doc.meshes ?? []).find((m) => m.name === "MainHall_granite_hall");
       assert.ok(hallFloor?.primitives?.[0]?.attributes?.["TEXCOORD_1"] !== undefined, id + " exports TEXCOORD_1 lightmap UVs");
       assert.ok(doc.extensionsUsed?.includes("EXT_meshopt_compression"), id + " is meshopt compressed");
+      const seen = (doc.nodes ?? []).filter((n) => /^(Upper|MainHall|Exterior)_/.test(n.name ?? "")).reduce((sum, n) => sum + (doc.meshes?.[n.mesh ?? -1]?.primitives?.length ?? 0), 0);
+      assert.ok(seen > 20 && seen <= 48, `${id} draws ${seen} parts above the ground, one for all glowing parts of a group`);
     }
   });
 
@@ -81,5 +84,23 @@ describe("Authored landmark GLB catalog", () => {
     };
     assert.ok(share([1, 1, 1], 0) > 0.8, "whole at noon");
     assert.ok(share([0.35, 0.4, 0.5], 1) < 0.25, "none at night");
+  });
+
+  it("draws no picture into the hall floor by day, only an even shine that fades towards the eye", () => {
+    const gloss = /vec3 hbfFloorGloss\([\s\S]*?\n}/.exec(STATION_FLOOR_GLSL)![0];
+    const dull = /vec3 dull = (.*);/.exec(gloss)![1]!;
+    assert.doesNotMatch(dull, /seen|hbfRoomView|hbfHallEndView/, "the day's shine knows no walls or panes");
+    assert.match(gloss, /return mix\(seen \* .*, dull, smoothstep\(0\.1, 0\.5, day\)\)/, "the mirror belongs to the night");
+  });
+
+  it("lets signs, pictures and lamps share one material whose corners tell how strongly each glows", () => {
+    const mat = new MeshStandardMaterial();
+    applyGlowShader(mat, { value: 0 });
+    const shader = { uniforms: {}, vertexShader: "", fragmentShader: "#include <common>\n#include <color_fragment>\n#include <emissivemap_fragment>\n#include <colorspace_fragment>" };
+    mat.onBeforeCompile(shader as never, null as never);
+    assert.equal(mat.vertexColors, true);
+    assert.match(shader.fragmentShader, /totalEmissiveRadiance \*= vColor\.r;/);
+    assert.match(shader.fragmentShader, /diffuseColor\.rgb \*= vColor\.g;/);
+    assert.match(shader.fragmentShader, /hbfFilmicSrgb\(gl_FragColor\.rgb, 1\.00\);$/);
   });
 });

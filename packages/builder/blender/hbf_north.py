@@ -103,6 +103,9 @@ def _basement(b: MeshBucket, phone: bool) -> None:
         gallery_balustrade(b, to_blender(s0, t0, UG_Z), to_blender(s1, t1, UG_Z))
     for s0, s1 in ((west, WELL_W - 0.7), (WELL_E + 0.7, east)):
         b.prism("ceiling_dark", [(s0, WELL_N), (s1, WELL_N), (s1, WELL_S), (s0, WELL_S)], -3.1, -2.9)
+        f0, f1 = (s0, s1 + 0.55) if s0 == west else (s0 - 0.55, s1)  # Up to the beam around the well
+        b.box("aluminum_fascia", to_blender(0.5 * (f0 + f1), WELL_N - 0.45, -3.7), (f1 - f0, 1.0, 1.7))  # Closes the step down to the ceiling over the tracks
+    b.box("ceiling_dark", to_blender(0.5 * (WELL_W + WELL_E), WELL_N - 0.55, -4.22), (WELL_E - WELL_W + 0.4, 0.9, 0.4))  # From the well beam to that ceiling
     info_pillar(b, 3.4, -41.0, UG_Z, "info_78")
     info_pillar(b, -4.5, -46.0, UG_Z, "info_14")
     for s, t in UG_COLUMNS:
@@ -135,7 +138,7 @@ def _train_level(b: MeshBucket, phone: bool) -> None:
     for t, top in ((north, -2.9), (south, UG_Z - 0.4)):  # Above the south wall the shopping level runs on
         b.box("well_concrete", to_blender(mid, t, 0.5 * (TRACK_LOW_Z + top)), (east - west, 0.3, top - TRACK_LOW_Z))
     for s in (west, east):
-        b.box("well_concrete", to_blender(s, 0.5 * (north + south), z_mid), (0.3, south - north, h))
+        b.box("well_concrete", to_blender(s, 0.5 * (north + south) + 0.15, z_mid), (0.3, south - north + 0.3, h))
 
 
 def _gallery(b: MeshBucket, lifts: list[tuple[float, float]]) -> None:
@@ -153,7 +156,7 @@ def _gallery(b: MeshBucket, lifts: list[tuple[float, float]]) -> None:
             n0, n1 = (gallery_t(s0), gallery_t(s1)) if t0 is None else (t0, t0)
             ring = [(s0, n0), (s1, n1), (s1, t1), (s0, t1)]
             b.prism("granite_hall", ring, OG_Z - 0.36, OG_Z)
-            b.prism("ceiling_dark", [(s0, n0 + 0.4), (s1, n1 + 0.4), (s1, t1), (s0, t1)], OG_Z - 1.0, OG_Z - 0.37)
+            b.prism("ceiling_field", [(s0, n0 + 0.4), (s1, n1 + 0.4), (s1, t1), (s0, t1)], OG_Z - 1.0, OG_Z - 0.37)
         e0, e1 = to_blender(s0, gallery_t(s0), 0.0), to_blender(s1, gallery_t(s1), 0.0)
         mid, d = 0.5 * (e0 + e1), e1 - e0
         b.box("aluminum_fascia", mid + to_blender(0.0, 0.0, OG_Z - 0.62), (d.length, 0.30, 1.22), yaw=math.atan2(d.y, d.x))

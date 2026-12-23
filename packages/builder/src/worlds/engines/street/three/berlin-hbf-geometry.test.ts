@@ -8,13 +8,14 @@ import { Matrix4, Quaternion, Vector3 } from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { berlinSociety } from "../../../../simulation/cities/index.ts";
 import { liveSessionFiles } from "../../../../simulation/live/index.ts";
-import { hauptbahnhofRailSettle } from "../layout/berlin-hbf-tracks.ts";
+import { HBF_TRACKS, hauptbahnhofRailSettle, hbfRailHeight, hbfTrackOffset, hbfTrackPoint } from "../layout/berlin-hbf-tracks.ts";
 import { findHauptbahnhof, hauptbahnhofFrame } from "../layout/berlin-landmark-hauptbahnhof-frame.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { passingTrains } from "../layout/city-map-trains.ts";
 import { hauptbahnhofCrowdPoses } from "../view/berlin-hbf-crowd.ts";
+import { HBF_MODEL_DECK } from "./berlin-hbf-platforms.ts";
 
 interface Tri {
   readonly group: string;
@@ -160,34 +161,25 @@ function pointInTri2D(px: number, py: number, t: Tri): boolean {
   return !((d1 < -1e-4 || d2 < -1e-4 || d3 < -1e-4) && (d1 > 1e-4 || d2 > 1e-4 || d3 > 1e-4));
 }
 
+/** Whether any part of a triangle lies in a box along the track: the triangle is cut at each side of the box in turn. */
 function triIntersectsTrackBox(
   t: Tri, cx: number, cy: number, cz: number, ax: number, ay: number, halfAlong: number, halfAcross: number, hMin: number, hMax: number,
 ): boolean {
   if (t.maxZ < cz + hMin || t.minZ > cz + hMax) return false;
   const r = Math.hypot(halfAlong, halfAcross) + 0.2;
   if (t.maxX < cx - r || t.minX > cx + r || t.maxY < cy - r || t.minY > cy + r) return false;
-  const nx = -ay, ny = ax;
-  // Check triangle vertices + edge midpoints + centroid in track-aligned box
-  const pts: readonly (readonly [number, number, number])[] = [
-    [t.ax, t.ay, t.az], [t.bx, t.by, t.bz], [t.cx, t.cy, t.cz],
-    [(t.ax + t.bx) / 2, (t.ay + t.by) / 2, (t.az + t.bz) / 2],
-    [(t.bx + t.cx) / 2, (t.by + t.cy) / 2, (t.bz + t.cz) / 2],
-    [(t.cx + t.ax) / 2, (t.cy + t.ay) / 2, (t.cz + t.az) / 2],
-    [(t.ax + t.bx + t.cx) / 3, (t.ay + t.by + t.cy) / 3, (t.az + t.bz + t.cz) / 3],
-  ];
-  for (const [px, py, pz] of pts) {
-    if (pz < cz + hMin || pz > cz + hMax) continue;
-    const dx = px - cx, dy = py - cy;
-    const along = dx * ax + dy * ay;
-    const across = dx * nx + dy * ny;
-    if (Math.abs(along) < halfAlong && Math.abs(across) < halfAcross) return true;
+  const inBox = (x: number, y: number, z: number): number[] => [((x - cx) * ax + (y - cy) * ay) / halfAlong,
+    ((y - cy) * ax - (x - cx) * ay) / halfAcross, (2 * (z - cz) - hMin - hMax) / (hMax - hMin)];
+  let part = [inBox(t.ax, t.ay, t.az), inBox(t.bx, t.by, t.bz), inBox(t.cx, t.cy, t.cz)];
+  for (const axis of [0, 1, 2]) for (const side of [-1, 1]) {
+    part = part.flatMap((p, i) => {
+      const q = part[(i + 1) % part.length]!, dp = 1 - side * p[axis]!, dq = 1 - side * q[axis]!;
+      const kept = dp > 1e-6 ? [p] : [];
+      return dp > 1e-6 !== dq > 1e-6 ? [...kept, p.map((v, k) => v + (q[k]! - v) * dp / (dp - dq))] : kept;
+    });
+    if (part.length < 3) return false;
   }
-  // Also check if box center passes inside a large triangle spanning across the track
-  if (t.minZ <= cz + hMax && t.maxZ >= cz + hMin && pointInTri2D(cx, cy, t)) {
-    const zMid = (t.az + t.bz + t.cz) / 3;
-    if (zMid >= cz + hMin && zMid <= cz + hMax) return true;
-  }
-  return false;
+  return true;
 }
 
 describe("Berlin Hauptbahnhof shipped GLB geometry, track clearance, walk grid and connectivity", () => {
@@ -229,6 +221,12 @@ describe("Berlin Hauptbahnhof shipped GLB geometry, track clearance, walk grid a
       }
     }
 
+    // A long train stands and runs beyond its path, so each track is checked over the whole deck.
+    for (const name of HBF_TRACKS) for (let a = HBF_MODEL_DECK.west; a < HBF_MODEL_DECK.east; a += 1.5) {
+      const at = (x: number): readonly [number, number, number] => [...hbfTrackPoint(x, hbfTrackOffset(name, x)), hbfRailHeight(x)];
+      trackSegs.push({ name: `track ${name}`, a: at(a), b: at(a + 1.5) });
+    }
+
     for (const glbName of ["berlin-hbf-near.glb", "berlin-hbf-phone.glb"]) {
       const { tris, matNames } = await loadGlbTriangles(glbName);
       // 1. No bake helper walls, static clocks, static master boards, or baked plaza cars in shipped GLBs
@@ -245,8 +243,8 @@ describe("Berlin Hauptbahnhof shipped GLB geometry, track clearance, walk grid a
       let hits = 0;
       const samples: string[] = [];
       for (const seg of trackSegs) {
-        if (Math.min(Math.abs(seg.a[0]), Math.abs(seg.b[0])) > 170) continue;
-        if (Math.min(Math.abs(seg.a[1]), Math.abs(seg.b[1])) > 60) continue;
+        if (Math.min(seg.a[0], seg.b[0]) > HBF_MODEL_DECK.east || Math.max(seg.a[0], seg.b[0]) < HBF_MODEL_DECK.west) continue;
+        if (Math.min(Math.abs(seg.a[1]), Math.abs(seg.b[1])) > 90) continue;
         const dx = seg.b[0] - seg.a[0], dy = seg.b[1] - seg.a[1];
         const len = Math.hypot(dx, dy);
         if (len < 0.05) continue;
@@ -259,7 +257,7 @@ describe("Berlin Hauptbahnhof shipped GLB geometry, track clearance, walk grid a
         for (let k = 0; k <= steps; k++) {
           const u = k / steps;
           const cx = seg.a[0] + dx * u, cy = seg.a[1] + dy * u, cz = seg.a[2] + (seg.b[2] - seg.a[2]) * u;
-          if (Math.abs(cx) > 165 || Math.abs(cy) > 52) continue;
+          if (cx > HBF_MODEL_DECK.east || cx < HBF_MODEL_DECK.west) continue;
           for (const t of beside) {
             if (triIntersectsTrackBox(t, cx, cy, cz, ux, uy, 0.9, 1.60, 1.00, 4.60) || triIntersectsTrackBox(t, cx, cy, cz, ux, uy, 0.9, 1.40, 0.20, 1.00)) {
               hits++;

@@ -2,7 +2,7 @@
 import math
 from mathutils import Vector
 from hbf_mesh import (
-    VAULT_CROWN_Z, VAULT_EAVE_Z, MeshBucket, add_citylight_vitrine, add_ticket_machine, curve_frame, vault_half_w,
+    VAULT_CROWN_Z, VAULT_EAVE_Z, MeshBucket, add_citylight_vitrine, add_ticket_machine, curve_frame, platform_sign, vault_half_w,
 )
 from hbf_stairs import FLIGHTS, build_flights
 from hbf_tracks import DECK_EAST, DECK_WEST, PLATFORMS, TRACKS, curve_pt, plat_edges, rail_z, track_off
@@ -130,12 +130,16 @@ def _platform(b: MeshBucket, kind: str, phone: bool) -> None:
         b.quad("concrete_smooth", [curve_pt(a, near, low), curve_pt(a, far, low), curve_pt(a, far, pz), curve_pt(a, near, pz)])
 
 
-def _face(b: MeshBucket, mat: str, c: Vector, n_dir: Vector, t_dir: Vector, out: float, hw: float, hh: float) -> None:
-    """Both faces of a hanging sign."""
+def _face(b: MeshBucket, mat: str, c: Vector, n_dir: Vector, t_dir: Vector, out: float, hw: float, hh: float, tracks: bool = False) -> None:
+    """Both faces of a hanging sign; one with track numbers shows each number on the side of its track."""
     up = Vector((0, 0, hh))
     for sgn in (-1.0, 1.0):
         f, w = c + n_dir * (sgn * out), t_dir * (hw * sgn)
-        b.quad(mat, [f - w - up, f + w - up, f + w + up, f - w + up], (0.0, 0.0, 1.0, 1.0))
+        corners = [f - w - up, f + w - up, f + w + up, f - w + up]
+        if tracks:  # Seen from the east the lower, southern track lies on the left
+            platform_sign(b, mat, corners, swap=sgn < 0.0)
+        else:
+            b.quad(mat, corners, (0.0, 0.0, 1.0, 1.0))
 
 
 def _roof_z(a: float, off: float) -> float:
@@ -153,7 +157,7 @@ def _signs(b: MeshBucket, kind: str) -> None:
         for dr in (-1.25, 1.25):
             b.tube("steel_dark", curve_pt(a, mid + dr, pz + 4.86), curve_pt(a, mid + dr, _roof_z(a, mid + dr)), 0.032, 4)
         b.box("db_blue", c, (0.24, 3.2, 0.80), yaw=yaw, bevel=0.02)
-        _face(b, "sign_sbahn" if kind == "sbahn" else "sign_main", c, n_dir, t_dir, 0.13, 1.55, 0.37)
+        _face(b, {"sbahn": "sign_sbahn", "main_mid": "sign_main13", "main_south": "sign_main11"}[kind], c, n_dir, t_dir, 0.13, 1.55, 0.37, tracks=True)
         if abs(a) < 40.0:  # Rod of the live clock beside the sign
             b.tube("steel_dark", curve_pt(a + 1.2, mid + 2.1, pz + 4.59), curve_pt(a + 1.2, mid + 2.1, _roof_z(a, mid + 2.1)), 0.03, 4)
         sec = curve_pt(a - 1.2, mid - 2.1, pz + 4.35)

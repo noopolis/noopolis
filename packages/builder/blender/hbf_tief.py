@@ -3,7 +3,7 @@ import math
 import bpy
 from mathutils import Vector
 from hbf_hall_fixtures import escalator_run, gallery_balustrade
-from hbf_mesh import MeshBucket, add_citylight_vitrine, to_blender
+from hbf_mesh import MeshBucket, add_citylight_vitrine, platform_sign, to_blender
 from hbf_stairs import fixed_stair
 from hbf_tief_upper import FLIGHTS, FLOOR_Z, build_upper_floor
 from hbf_tracks import LOW_PLATFORMS, LOW_TRACKS, low_ring, low_s
@@ -99,7 +99,7 @@ def _platform(b: MeshBucket, index: int, phone: bool) -> None:
             b.tube("steel_dark", c + Vector((0, 0, 0.25)), Vector((c.x, c.y, CEIL_Z if not -7.8 < t < 25.0 else 12.0)), 0.03, 5)
             _cube(b, c, ("sector_a", "sector_e", "sector_c")[k % 3])
     for k, t in enumerate((-22.8, 30.0, 46.0)):
-        _sign(b, low_s(mid, t), t, clock=index in (1, 2) and k < 2)
+        _sign(b, low_s(mid, t), t, index, clock=index in (1, 2) and k < 2)
         if phone:
             continue
         for ds in (-1.3, 1.3):
@@ -137,7 +137,7 @@ def _cube(b: MeshBucket, c: Vector, mat: str) -> None:
         b.quad(mat, [c + y - x - up, c + y + x - up, c + y + x + up, c + y - x + up], (0.0, 0.0, 1.0, 1.0))
 
 
-def _sign(b: MeshBucket, s: float, t: float, clock: bool) -> None:
+def _sign(b: MeshBucket, s: float, t: float, index: int, clock: bool) -> None:
     c, up = to_blender(s, t, PLAT_Z + 3.35), Vector((0, 0, 0.37))
     b.box("db_blue", c, (3.1, 0.24, 0.78), bevel=0.02)
     for ds in (-1.2, 1.2):
@@ -146,7 +146,8 @@ def _sign(b: MeshBucket, s: float, t: float, clock: bool) -> None:
         b.tube("steel_dark", to_blender(s, t + 2.0, 4.8), to_blender(s, t + 2.0, CEIL_Z), 0.03, 5)
     for sgn in (-1.0, 1.0):
         x, y = Vector((1.5 * sgn, 0, 0)), Vector((0, -0.13 * sgn, 0))
-        b.quad("sign_tief", [c + y - x - up, c + y + x - up, c + y + x + up, c + y - x + up], (0.0, 0.0, 1.0, 1.0))
+        corners = [c + y - x - up, c + y + x - up, c + y + x + up, c + y - x + up]
+        platform_sign(b, f"sign_low{2 * index + 1}", corners, swap=sgn < 0.0)  # Seen from the south track 1 lies on the left
 
 
 def _ends(b: MeshBucket, phone: bool) -> None:
@@ -159,7 +160,7 @@ def _ends(b: MeshBucket, phone: bool) -> None:
             wide, high, z = (1.5, 0.37, 2.95) if name else (0.9, 1.35, 2.75)
             b.box("db_blue" if name else "steel_dark", to_blender(s + math.copysign(0.31, -s), t, z), (0.02, 2.0 * wide + 0.12, 2.0 * high + 0.12))
             ends = [(t - turn * wide, z - high), (t + turn * wide, z - high), (t + turn * wide, z + high), (t - turn * wide, z + high)]
-            b.quad("sign_tief" if name else f"poster_{k % 3 + 1}", [to_blender(face, *p) for p in ends], (0.0, 0.0, 1.0, 1.0))
+            b.quad("sign_name" if name else f"poster_{k % 3 + 1}", [to_blender(face, *p) for p in ends], (0.0, 0.0, 1.0, 1.0))
     # Four tunnel mouths: single tracks at the sides, a pair of tracks on either side of each wall
     gaps = ((LOW_TRACKS[0], LOW_TRACKS[0]), (LOW_TRACKS[1], LOW_TRACKS[2]), (LOW_TRACKS[3], LOW_TRACKS[4]), (LOW_TRACKS[5], LOW_TRACKS[6]), (LOW_TRACKS[7], LOW_TRACKS[7]))
     for end in (-1.0, 1.0):

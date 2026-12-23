@@ -152,7 +152,8 @@ def _office_leg(b: MeshBucket, side: float, phone: bool) -> None:
     rows = [t0 + step * i for i in range(count)]
     for t in rows:
         b.box("hall_steel", to_blender(line, t, 0.5 * TOP_Z), (0.56, 0.56, TOP_Z))
-        b.box("steel_structural", to_blender(outer + side * 0.25, t, 0.5 * TOP_Z), (0.56, 0.56, TOP_Z))
+        if t < south:  # The first row stands in front of the tower, where the outer column would block a track
+            b.box("steel_structural", to_blender(outer + side * 0.25, t, 0.5 * TOP_Z), (0.56, 0.56, TOP_Z))
         for z in floors[:4]:
             b.box("hall_steel", to_blender(0.5 * (line + inner), t, z), (abs(inner - line), 0.34, 0.5))
     for z in floors[:4]:

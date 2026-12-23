@@ -219,4 +219,5 @@ No real brand logos, video frames, or baked people are included.
 | `hbf_tief.py`, `hbf_tief_upper.py` | The lower platforms with lamps and tunnel mouths, and the floor between them and the hall. |
 | `hbf_lightmap.py`, `hbf_lightmap_ops.py` | The light bake: sky and lamp pictures for each group, and the two pictures that glass and floors mirror. |
 | `hbf_palette.py` | Joins every plain painted part of a group into one mesh with small swatch pictures, after the light bake. |
+| `hbf_glow.py` | Puts all glowing pictures and lamps of a group into one atlas, so that they cost one draw. A picture that repeats has no place there. |
 | `build_berlin_hbf.py` | Entry point: Cycles GPU proof renders and near/phone GLB export. |

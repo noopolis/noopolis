@@ -2,7 +2,7 @@
 import math
 import bpy
 from mathutils import Euler, Vector
-from hbf_mesh import PORTAL_SLOPE, portal_t
+from hbf_mesh import PORTAL_SLOPE, portal_t, vault_pt
 from hbf_portal import HALL_MID, LEGS, build_north_front
 from hbf_south import LEG_NORTH, build_south_front
 from hbf_upper import MeshBucket, to_blender
@@ -73,6 +73,39 @@ def _build_ns_vault_and_portals(b: MeshBucket, phone: bool) -> None:
     build_north_front(b, phone, _ns_vault_pt)
 
     build_south_front(b, phone, _ns_vault_pt)
+    _side_glass(b, phone)
+
+
+def _shed_edge(s: float, q: float) -> tuple[float, float]:
+    """Where the line q of the train shed crosses the plane at s: its t and height."""
+    a = s
+    for _ in range(12):
+        a += s - vault_pt(a, q).x
+    p = vault_pt(a, q)
+    return -p.y, p.z
+
+
+def _side_glass(b: MeshBucket, phone: bool) -> None:
+    """Upright glass between the train shed and the office legs, below the eaves of the hall roof."""
+    for side, end, s, leg_t in ((-1.0, 1.0, -19.9, LEG_NORTH), (1.0, 1.0, 23.4, LEG_NORTH), (-1.0, -1.0, -19.9, LEGS[-1.0]["south"])):
+        eave = _ns_vault_pt(0.5 * leg_t, side)
+        top = eave.z
+        line = [_shed_edge(s, end * (1.0 - 0.02 * k)) for k in range(16)]
+        t_deck = line[0][0] - end * 0.8  # Past the edge of the track deck, below the foot of the shed
+        b.quad("glass_vault", [to_blender(s, line[0][0], 9.1), to_blender(s, t_deck, 9.1), to_blender(s, t_deck, 11.5), to_blender(s, line[0][0], 11.5)])
+        line = [(leg_t, 9.1), (line[0][0], 9.1), *[(t, z - (0.8 if phone else 0.35)) for t, z in line if z < top]]
+        for (t0, z0), (t1, z1) in zip(line, line[1:]):
+            if abs(t0 - t1) > 0.01:
+                b.quad("glass_vault", [to_blender(s, t0, z0), to_blender(s, t1, z1), to_blender(s, t1, top), to_blender(s, t0, top)])
+        t_in = line[-1][0]
+        b.box("steel_dark", to_blender(0.5 * (s + eave.x), 0.5 * (leg_t + t_in), top), (abs(s - eave.x) + 0.2, abs(leg_t - t_in), 0.16))
+        t_shed, span = line[1][0], leg_t - line[1][0]
+        posts = 2 if phone else 4
+        for k in range(posts + 1):
+            t = t_shed + span * k / posts
+            b.box("steel_structural", to_blender(s, t, 0.5 * (9.1 + top)), (0.16, 0.16, top - 9.1))
+        for z in (12.4, 15.6, 18.8):
+            b.box("steel_dark", to_blender(s, t_shed + 0.5 * span, z), (0.08, abs(span), 0.08))
 
 
 def _build_office_bridges(b: MeshBucket, phone: bool) -> None:

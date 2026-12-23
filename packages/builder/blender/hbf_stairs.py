@@ -82,6 +82,11 @@ def _casing(b: MeshBucket, f: Flight) -> None:
                 w = v + math.copysign(out, v)
                 q = [f.at(a, w, min(z0a, z1)), f.at(c, w, min(z0c, z1)), f.at(c, w, z1), f.at(a, w, z1)]
                 b.quad("warm_well_wall", q[::-1] if flipped else q)
+    s, z1 = f.side * 25.3, OG_Z + slope * (25.15 - FOOT_S) - 0.2
+    t = -f.at(25.3 - FOOT_S, 0.0, 0.0).y
+    b.box("warm_well_wall", to_blender(s, t, 0.5 * (OG_Z + z1)), (0.3, 2.0 * wall + 0.6, z1 - OG_Z))  # Closes the space under the flight
+    for v in (-wall - 0.24, wall + 0.24):
+        b.box("warm_well_wall", to_blender(s, t + v, 0.5 * (OG_Z + 9.2)), (0.3, 0.36, 9.2 - OG_Z))
     for d, z0, z1, face in ((HEAD_ROOM, DECK_LOW, f.top_z, 1.0), (RUN, f.top_z - 0.7, f.top_z, -1.0)):
         q = [f.at(d, -wall, z0), f.at(d, wall, z0), f.at(d, wall, z1), f.at(d, -wall, z1)]
         b.quad("warm_well_wall", q if face * f.side > 0.0 else q[::-1])

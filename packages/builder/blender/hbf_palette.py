@@ -1,7 +1,8 @@
-"""Joins all plainly painted meshes of a group into one mesh with a small swatch picture, so that they cost one draw."""
+"""Joins the plainly painted meshes of a group into one mesh with a small swatch picture and its glowing parts into another."""
 import bpy
 import numpy as np
 
+from hbf_glow import GlowAtlas, glow_of
 from hbf_graphics import save_and_load_image
 
 COLUMNS, ROWS, CELL = 16, 8, 8
@@ -82,6 +83,8 @@ def join_paints(cols: dict[str, bpy.types.Collection], out_dir: str) -> None:
     swatch = {p: i for i, p in enumerate(paints)}
     images = _swatches(out_dir, paints)
     kinds = {kind: _paint_material(name, *images) for kind, name in (("lit", "HbfPaintLit"), ("plain", "HbfPaint"), ("train", "TrainPart_paint"))}
+    glowing = {o.data.materials[0].name: o.data.materials[0] for o in meshes if len(o.data.materials) == 1 and glow_of(o.data.materials[0]) is not None}
+    atlas = GlowAtlas(list(glowing.values()), out_dir)
     for col in cols.values():
         joined: dict[str, list[bpy.types.Object]] = {}
         for o in [o for o in col.objects if o.type == "MESH" and o.data.materials]:
@@ -90,7 +93,10 @@ def join_paints(cols: dict[str, bpy.types.Collection], out_dir: str) -> None:
             kind = "train" if any(n.startswith("TrainPart") for n in names) else "lit" if len(o.data.uv_layers) > 1 else "plain"
             if painted:
                 _repaint(o, swatch, kinds[kind])
-            if painted and len(names) == 1 or kind == "train":
+            if len(names) == 1 and names[0] in glowing:
+                atlas.repaint(o)
+                joined.setdefault("glow", []).append(o)
+            elif painted and len(names) == 1 or kind == "train":
                 joined.setdefault(kind, []).append(o)
             elif len(names) == 1:
                 joined.setdefault(names[0], []).append(o)

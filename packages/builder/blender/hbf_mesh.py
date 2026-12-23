@@ -114,7 +114,8 @@ class MeshBucket:
                 if len(f.verts) == 4:
                     f.smooth = True
 
-    def cylinder(self, mat_key: str, center: Vector, radius1: float, radius2: float, height: float, segs: int = 16) -> None:
+    def cylinder(self, mat_key: str, center: Vector, radius1: float, radius2: float, height: float, segs: int = 16, pictures: int = 0) -> None:
+        """`pictures` whole pictures stand side by side around the side; `segs` must be a multiple of it."""
         bm = self.bm(mat_key)
         res = bmesh.ops.create_cone(
             bm, cap_ends=True, cap_tris=False, segments=segs,
@@ -124,6 +125,16 @@ class MeshBucket:
             for f in v.link_faces:
                 if len(f.verts) == 4:
                     f.smooth = True
+        if not pictures:
+            return
+        uv_layer, each = bm.loops.layers.uv.verify(), segs // pictures
+        for f in {f for v in res["verts"] for f in v.link_faces}:
+            mid = f.calc_center_median() - center
+            k = int((math.atan2(mid.y, mid.x) / math.tau % 1.0) * segs + 1e-3) % segs  # Which side face, counted around
+            for l in f.loops:
+                at = l.vert.co - center
+                turn = int(mid.x * at.y > mid.y * at.x)  # 0 or 1: the start or the end of the face
+                l[uv_layer].uv = ((k % each + turn) / each, 1.0 if at.z > 0.0 else 0.0) if len(f.verts) == 4 else (0.5, 0.02)
 
     def finalize(self, prefix: str, uv_tile_m: float = 2.4) -> list[bpy.types.Object]:
         objs = []
@@ -153,6 +164,14 @@ class MeshBucket:
             self.col.objects.link(obj)
             objs.append(obj)
         return objs
+
+
+def platform_sign(b: MeshBucket, mat: str, corners: list[Vector], swap: bool) -> None:
+    """Sign face from its lower left corner on; `swap` puts the right number of the picture on the left side."""
+    p0, p1, p2, p3 = corners
+    edge = 0.26  # Share of the width that holds one number
+    for x0, x1, u0 in ((0.0, edge, 1.0 - edge if swap else 0.0), (edge, 1.0 - edge, edge), (1.0 - edge, 1.0, 0.0 if swap else 1.0 - edge)):
+        b.quad(mat, [p0.lerp(p1, x0), p0.lerp(p1, x1), p3.lerp(p2, x1), p3.lerp(p2, x0)], (u0, 0.0, u0 + x1 - x0, 1.0))
 
 
 def add_citylight_vitrine(b: MeshBucket, center: Vector, yaw: float, poster_mat: str) -> None:

@@ -150,8 +150,7 @@ func renderDepartureBoard() {
 
 // 3. Luminous backlit cobalt-blue DB platform & overhead directional signs
 func renderSign(_ name: String, _ left: String, _ mid: String, _ right: String, sbahn: Bool = false, ubahn: Bool = false) {
-  let w = 512, h = 128
-  let (cg, rep) = makeCtx(w, h)
+  let (cg, rep) = makeCtx(512, 128)
   fill(cg, 0, 0, 512, 128, color(0.07, 0.08, 0.38))
   fill(cg, 0, 120, 512, 8, color(0.88, 0.90, 0.96))
   fill(cg, 0, 0, 512, 6, color(0.80, 0.84, 0.92))
@@ -175,8 +174,7 @@ func renderSign(_ name: String, _ left: String, _ mid: String, _ right: String, 
 
 // 4. Crisp backlit cobalt sector cube (A, C, E) and dark "H" marker
 func renderSector(_ letter: String) {
-  let s = 128
-  let (cg, rep) = makeCtx(s, s)
+  let (cg, rep) = makeCtx(128, 128)
   fill(cg, 0, 0, 128, 128, color(0.07, 0.08, 0.38))
   fill(cg, 0, 118, 128, 10, color(0.88, 0.90, 0.96))
   drawStr(letter, x: 0, y: 18, size: 84, col: color(0.98, 0.99, 1.0), align: .center, width: 128)
@@ -184,8 +182,7 @@ func renderSector(_ letter: String) {
 }
 
 func renderHMarker() {
-  let w = 128, h = 256
-  let (cg, rep) = makeCtx(w, h)
+  let (cg, rep) = makeCtx(128, 256)
   fill(cg, 0, 0, 128, 256, color(0.08, 0.09, 0.11))
   fill(cg, 8, 8, 112, 240, color(0.94, 0.94, 0.92))
   fill(cg, 14, 14, 100, 176, color(0.08, 0.09, 0.11))
@@ -303,7 +300,8 @@ func renderHallSigns() {
   (x, y) = cell(1); fill(cg, x + 4, y + 20, 504, 88, white)
   drawStr("Gesundheit an der Spree", x: x + 4, y: y + 40, size: 40, col: color(0.16, 0.44, 0.62), bold: false, align: .center, width: 504)
   (x, y) = cell(2); drawStr("MARKTHALLE", x: x + 6, y: y + 26, size: 74, col: red, align: .center, width: 500)
-  (x, y) = cell(3); drawStr("Hanna & Fritz", x: x + 6, y: y + 38, size: 74, col: white, align: .center, width: 500)
+  (x, y) = cell(3); fill(cg, x + 4, y + 2, 504, 124, color(0.03, 0.03, 0.035))
+  drawStr("Hanna & Fritz", x: x + 6, y: y + 38, size: 74, col: white, align: .center, width: 500)
   drawStr("SUPPEN  SALATE  LIMONADE", x: x + 6, y: y + 4, size: 28, col: color(0.93, 0.86, 0.16), align: .center, width: 500)
   (x, y) = cell(4); drawStr("KIEZLADEN", x: x + 6, y: y + 16, size: 94, col: color(0.12, 0.26, 0.78), align: .center, width: 500)
   (x, y) = cell(5); fill(cg, x + 4, y + 4, 504, 120, color(0.03, 0.03, 0.035))
@@ -354,8 +352,7 @@ func renderShopInteriors() {
 
 // 9. Citylight posters (crisp vector posters, zero brands)
 func renderPoster(_ name: String, _ bg: NSColor, _ accent: NSColor, _ title: String, _ sub: String) {
-  let w = 256, h = 384
-  let (cg, rep) = makeCtx(w, h)
+  let (cg, rep) = makeCtx(256, 384)
   fill(cg, 0, 0, 256, 384, bg)
   fill(cg, 18, 144, 220, 214, accent)
   cg.setFillColor(color(0.98, 0.96, 0.90).cgColor)
@@ -368,8 +365,10 @@ func renderPoster(_ name: String, _ bg: NSColor, _ accent: NSColor, _ title: Str
 renderClock()
 renderDepartureBoard()
 renderSign("HbfSignSBahnImg", "15", "S-Bahn", "16", sbahn: true)
-renderSign("HbfSignMainImg", "11", "Fernbahn", "14")
-renderSign("HbfSignTiefImg", "3", "ICE  RE", "4")
+renderSign("HbfSignMain13Img", "13", "Fernbahn", "14")
+renderSign("HbfSignMain11Img", "11", "Fernbahn", "12")
+for low in [1, 3, 5, 7] { renderSign("HbfSignLow\(low)Img", "\(low)", "ICE  RE", "\(low + 1)") }
+renderSign("HbfSignNameImg", "", "Berlin Hauptbahnhof", "")
 renderSign("HbfSignDirImg", "1-4", "← Gleise →", "5-8", sbahn: true, ubahn: true)
 renderSign("HbfSignUpperDirImg", "11-16", "Ausgang →", "", sbahn: true)
 renderSector("A")
@@ -397,4 +396,4 @@ renderInfoPillar("ImgInfo78", "7-8")
 renderPoster("ImgPoster1", color(0.09, 0.22, 0.42), color(0.88, 0.50, 0.14), "BERLIN", "KONZERT")
 renderPoster("ImgPoster2", color(0.12, 0.34, 0.24), color(0.90, 0.74, 0.20), "MUSEUM", "MITTE")
 renderPoster("ImgPoster3", color(0.48, 0.12, 0.18), color(0.16, 0.44, 0.68), "SPREE", "KULTUR")
-print("Rendered 27 crisp DIN graphics into \(outDir)")
+print("Rendered all crisp DIN graphics into \(outDir)")
