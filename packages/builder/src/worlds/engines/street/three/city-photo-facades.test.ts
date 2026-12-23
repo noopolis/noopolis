@@ -202,6 +202,8 @@ describe("city-photo-facades", () => {
     assert.equal(manifest.edges.length, 68, "expected 68 restored Amsterdam edges");
     const unproven = [10635, 8446, 7969, 8259, 8084, 10756, 10759, 10765, 8499, 10731, 10735, 15016, 8287, 10174, 10726];
     assert.deepEqual(manifest.edges.filter((e) => unproven.includes(e.b)), [], "the city photo does not show these houses whole: they keep their built front");
+    // Their photos show the street in front of the house: only the house stands on the wall, so its door or shop window starts near the quay.
+    for (const b of [8469, 10334, 10355]) assert.ok(Math.min(...manifest.edges.filter((e) => e.b === b).flatMap((e) => e.wins.map((w) => w[2]))) < 1, `house ${b} stands on the ground`);
     setPhotoFacadesManifest("amsterdam", manifest);
 
     const bd = cityBackdrop(map, new Set());
@@ -297,7 +299,7 @@ describe("city-photo-facades", () => {
     }
   });
 
-  it("masks flush window panes strictly to dark glass so day wall, shutter and frame pixels have 0 diff across all 292 windows", () => {
+  it("masks flush window panes strictly to dark glass so day wall, shutter and frame pixels have 0 diff across all 288 windows", () => {
     assert.ok(photoFacadeFragmentShader.includes("if(isRecessed<0.5 && (tex.a>0.84 || tex.a<0.68)) discard;"), "flush Mode 3 must discard non-glass pixels");
     assert.ok(photoFacadeFragmentShader.includes("if(isRecessed<0.5 && nightGlow<=0.) discard;"), "by day the photo's own glass shows");
     const map = cityMap("amsterdam");
@@ -307,9 +309,9 @@ describe("city-photo-facades", () => {
     for (const edge of manifest.edges) {
       for (const w of edge.wins) if ((w[4] & 1) === 0) windowCount++;
     }
-    assert.equal(windowCount, 292, "expected 292 non-door windows across restored fronts");
+    assert.equal(windowCount, 288, "expected 288 non-door windows across restored fronts");
 
-    // When ffmpeg is available, decode every restored desktop WebP atlas and verify 0 non-glass pixels inside all 292 windows carry glass-mask alpha (A in [174..214]).
+    // When ffmpeg is available, decode every restored desktop WebP atlas and verify 0 non-glass pixels inside all 288 windows carry glass-mask alpha (A in [174..214]).
     let hasFfmpeg = true;
     try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); } catch { hasFfmpeg = false; }
     if (!hasFfmpeg) return;
