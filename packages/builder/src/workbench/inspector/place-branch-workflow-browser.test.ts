@@ -98,10 +98,21 @@ describe.skipIf(!driver)("V33 place What if workflows", () => {
 
       // Cancel while the arms run: nothing shows and nothing the run keeps changes.
       const kept = await savedState(page), now = await liveTick(page);
+      const cancelled = page.evaluate(() => new Promise<void>((resolve, reject) => {
+        const root = document.querySelector("#inspector");
+        if (!root) { reject(new Error("Missing #inspector")); return; }
+        const tryCancel = (): boolean => {
+          const progress = root.querySelector<HTMLProgressElement>('[data-v33-branch="running"] progress');
+          const button = root.querySelector<HTMLButtonElement>('[data-v33-branch="cancel"]');
+          if (!progress || !button || progress.value <= 0) return false;
+          button.click();
+          return true;
+        };
+        const observer = new MutationObserver(() => { if (tryCancel()) { observer.disconnect(); resolve(); } });
+        observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["value"] });
+      }));
       await sheet.locator('[data-v33-branch="start"]').click();
-      // An arm is under way once its progress counts a tick.
-      await page.waitForFunction(() => Number(document.querySelector<HTMLProgressElement>('#inspector [data-v33-branch="running"] progress')?.value) > 0, null, { polling: 50 });
-      await sheet.locator('[data-v33-branch="cancel"]').click();
+      await cancelled;
       await sheet.locator('[data-v33-branch="refused"]').waitFor();
       facts["cancelled"] = await sheet.locator('[data-v33-branch="refused"]').innerText();
       assert.equal(facts["cancelled"], "Cancelled");

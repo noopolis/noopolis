@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { addCamera, installCameraService, setDuty, type CameraHost } from "@noopolis/model";
-import { DESIGNER, feedSpot, feedView, mayEditStation, turn, watchRole } from "./camera-model.ts";
+import { DESIGNER, feedSpot, feedView, freeStill, mayEditStation, turn, watchRole, type FreeStill } from "./camera-model.ts";
 
 const host = (): CameraHost => ({ teams: [{ id: "bank", name: "Bank" }, { id: "hall", name: "Hall" }], people: [{ id: "a", name: "A" }] });
 const frame = { tick: 4, time: "09:00", agents: [{ id: "a", place: "bank", moving: false }, { id: "b", place: "hall", moving: false }, { id: "c", moving: true, to: "bank" }] };
@@ -56,5 +56,23 @@ describe("map directions", () => {
     // The same plan squeezed into 100 by 25 pixels: north covers half the pixels east does, so the turn leans east.
     expect(turn(northEast, { w: 100, h: 25 }, 100, 50)).toBeGreaterThan(Math.PI / 4 + 0.3);
     expect(turn([0, 1], { w: 100, h: 25 }, 100, 50)).toBeCloseTo(0, 9);
+  });
+});
+
+describe("freeStill", () => {
+  const count = (...panes: DOMStringMap[]): number => panes.reduce<FreeStill>(freeStill, { camera: "", frames: 0 }).frames;
+  const free = { camera: "sky" };
+  it("counts drawn frames of one still, free city view", () => {
+    expect(count(free, free, free)).toBe(2);
+    expect(count(free, free, { camera: "elsewhere" })).toBe(0);
+    expect(freeStill({ camera: "sky", frames: 3 }, undefined).frames).toBe(0);
+  });
+  it("never counts a still view of an open building, an eye in a room or a flight", () => {
+    for (const held of [{ cutaway: "bank" }, { cameraLow: "" }, { cameraTransition: "to" }]) {
+      const pane = { ...free, ...held };
+      expect(count(pane, pane, pane, pane, pane, pane)).toBe(0);
+      expect(count(pane, pane, free)).toBe(0);
+    }
+    expect(count({ ...free, cutaway: "" }, { ...free, cutaway: "" })).toBe(1);
   });
 });
