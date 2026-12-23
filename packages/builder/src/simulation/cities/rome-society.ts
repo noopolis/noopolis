@@ -66,6 +66,12 @@ const trip = (id: string, from: string, to: string, minute: number, mode: string
 // - Afternoon (13:30-16:30): Baths of Trajan (thermae) & spectacles (Colosseum, Circus Maximus, Theatre of Marcellus).
 // - Evening (17:00-20:00): Cena at home or senatorial domus; nightfall.
 // - Night (19:00-23:30 & pre-dawn 04:30-05:45): Vigiles fire patrols & nocturnal supply carts (Lex Iulia Municipalis).
+const gardenOfDistrict: Readonly<Record<string, string>> = {
+  "campus-martius": "cm-nemus-augusti", "forum-capitoline": "cm-nemus-augusti",
+  transtiberim: "tr-horti-caesaris", aventine: "tr-horti-caesaris", "palatine-circus": "tr-horti-caesaris",
+  esquiline: "eq-horti-maecenatis",
+};
+
 function romanRoutine(home: RomanHousehold, r: RomanResident, index: number): Trip[] {
   const stagger = (index % 4) * 8;
   const trips: Trip[] = [];
@@ -134,6 +140,13 @@ function romanRoutine(home: RomanHousehold, r: RomanResident, index: number): Tr
       trip("afternoon-baths", r.place, bathTarget, workEnd, r.mode === "Boat" ? "Walk" : r.mode, 16),
       trip("home-for-cena", bathTarget, home.id, 975 + stagger, r.mode === "Boat" ? "Walk" : r.mode, 16),
     );
+  } else if (!r.shift && !r.baths && workEnd <= 840) {
+    // Whoever skips the baths walks in the public garden nearest home until cena.
+    const garden = gardenOfDistrict[home.district] ?? "eq-campus-esquilinus";
+    trips.push(
+      trip("garden-walk", r.place, garden, workEnd, r.mode, 16),
+      trip("home-for-cena", garden, home.id, 975 + stagger, r.mode, 16),
+    );
   } else {
     trips.push(trip("home-return", r.place, home.id, workEnd, r.mode, 16));
   }
@@ -159,12 +172,12 @@ function buildPerson(home: RomanHousehold, r: RomanResident, index: number): Per
     : r.mode === "Boat" ? "works the Tiber river barges"
     : "walks the basalt streets of Rome";
   return {
-    id, name: r.name, role: r.role, householdRole: "adult", teamIds: [home.id, r.place], tools: [],
+    id, name: r.name, role: r.role, householdRole: "adult", teamIds: site.outdoor ? [home.id] : [home.id, r.place], tools: [],
     civicRole: r.civicRole,
     traits: [r.trait, r.stratum === "N" ? "Nocturnal carter" : "On foot"],
     story: `${r.name} lives at ${home.name} (${home.address}) in ${area}, serves as ${r.role.toLowerCase()} at ${site.name}, and ${transportNote}. A favourite pastime is ${hobby}.`,
     goal: `This week, ${goal}.`,
-    instructions: `Use your household room for domestic affairs and your ${site.name} room for daytime business. Distinguish what you saw in the Forum from rumour.`,
+    instructions: `Use your household room for domestic affairs${site.outdoor ? "" : ` and your ${site.name} room for daytime business`}. Distinguish what you saw in the Forum from rumour.`,
     trips: romanRoutine(home, r, index),
   };
 }
