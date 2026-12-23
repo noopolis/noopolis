@@ -111,8 +111,9 @@ test("the paving of the roads of Rome goes through every gate, with a kerb on bo
   assert.ok(lanes.length > 15, `${lanes.length} lanes through gates`);
   const wrong: string[] = [];
   for (const lane of lanes) {
-    const own = [...index.ground.values()].find((items) => items.ways.some((i) => map.ways[i] === lane))!;
-    const { ground, layers } = drawGround(map, index.detail!, { ...own, ways: own.ways.filter((i) => map.ways[i] === lane), junctions: [], cover: [], roads: undefined }, index.coverAt);
+    const own = { ...[...index.ground.values()].find((items) => items.ways.some((i) => map.ways[i] === lane))! };
+    delete own.roads;
+    const { ground, layers } = drawGround(map, index.detail!, { ...own, ways: own.ways.filter((i) => map.ways[i] === lane), junctions: [], cover: [] }, index.coverAt);
     const [paved, kerbs] = [Layer.minor, Layer.kerb].map((layer) => layers[layer + 1]! - layers[layer]!), at = layers[Layer.minor]! * stride;
     const surface = Math.floor(ground[at + 6]!), same = look.color.every((v, k) => Math.abs(ground[at + 3 + k]! - v) < 1e-4);
     if (!paved || !same || surface !== Math.floor(surfaceOf(look.surface)) || !kerbs) wrong.push(`${lane.name ?? "street"} at ${lane.points[0]!.join(", ")}`);
