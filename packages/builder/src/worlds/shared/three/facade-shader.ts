@@ -9,6 +9,7 @@ import { facadeInteriorChunkFor } from "./facade-interior-chunks.ts";
 import { houseColorFacadeChunk } from "./house-color-chunks.ts";
 import { facadeMaterialChunk } from "./material-pass-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
+import { lampFieldChunk, nightFacadeChunk } from "./lamp-field.ts";
 import { redRoomChunk, redTrimChunk, redTubeChunk } from "./red-door-chunks.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
@@ -128,7 +129,7 @@ ${masonryChunk}
 #ifndef MODERN_ONLY
 ${ancientFacadeChunk}
 #endif
-${facadeInteriorChunkFor(detailed)}${facadeMaterialChunk}${detailed ? facadeDetailChunk + houseColorFacadeChunk : ""}
+${detailed ? lampFieldChunk + "\n" : ""}${facadeInteriorChunkFor(detailed)}${facadeMaterialChunk}${detailed ? facadeDetailChunk + houseColorFacadeChunk : ""}
 // How much of a pixel w wide around x the interval [lo, hi] covers.
 float span(float x,float lo,float hi,float w){return clamp((min(hi,x+.5*w)-max(lo,x-.5*w))/w,0.,1.);}
 ${lodFadeChunk}
@@ -281,7 +282,7 @@ ${windowFade}
   float window=shows?(arch?outer:span(x,-hw,hw,wx)*span(y,lo,hi,wy)):0.;
   // The street lamps and accent windows below light the wall's foot.
   vec3 spill=(lampLight(lightAt(point))+responseLight(point))*nightGlow;
-  vec3 base=color*facadeContactFactor(up,roof,style,seed)+wallAlbedo*spill;
+  vec3 base=color*facadeContactFactor(up,roof,style,seed)+wallAlbedo*spill;${detailed ? nightFacadeChunk : ""}
   if(classical&&!pompeii){
     // Subtle masonry course texture + travertine marcapiano stringcourses and rustic domus plinth.
     float brickBand=sin(up*18.+seed*3.1)*.022;

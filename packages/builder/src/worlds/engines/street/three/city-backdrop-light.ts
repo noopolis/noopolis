@@ -8,7 +8,8 @@ import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { shedFrames, shedLamps } from "../layout/city-map-sheds.ts";
-import type { LightMap } from "../../../shared/three/index.ts";
+import { lampFieldInSteps, type LampField, type LightMap } from "../../../shared/three/index.ts";
+import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { splatCityStreetLight } from "./city-street-light.ts";
 import { sodiumLamp } from "./city-detail-parts.ts";
@@ -160,7 +161,23 @@ export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, Readonl
     width, height, data, frame: [l - half, n - half, width * texel, height * texel], floor: GROUND_Y,
     sources: [mixedLamps ? 3.035 : LAMP_HEAD, RED_WINDOW],
     ...(accent && { accent }),
+    ...(SINGLE_LAMPS.has(map.city) && { lamps: () => lampField(map) }),
   };
+}
+
+// Cities whose night is lit by street lamps alone, each standing in the map.
+const SINGLE_LAMPS = new Set(["amsterdam", "berlin"]);
+
+/** The field of a map's street lamps, no light passing through its houses. */
+export function lampField(map: CityMap): Generator<void, LampField> {
+  const lamps = map.furniture.flatMap((item) => item.kind === "lamp" ? [item.at] : []);
+  return lampFieldInSteps(map.bounds, lamps, ([x, z], reach) => map.buildingsNear(x, z, reach).flatMap((house) => {
+    // A lamp under a roof (an arcade, a gate) shines out of it.
+    if (house.hidden || !house.rings[0] || inFootprint([x, z], house.rings)) return [];
+    return house.rings.flatMap((ring) => ring.map((a, i): readonly [Point2, Point2] => [a, ring[(i + 1) % ring.length]!]))
+      .filter(([a, b]) => Math.max(a[0], b[0]) > x - reach && Math.min(a[0], b[0]) < x + reach
+        && Math.max(a[1], b[1]) > z - reach && Math.min(a[1], b[1]) < z + reach);
+  }));
 }
 
 // A steady fraction in [0, 1) for a point, the same every bake.

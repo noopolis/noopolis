@@ -6,6 +6,7 @@
 
 import { ancientGroundChunk, ancientUniforms } from "./ancient-ground-chunks.ts";
 import { brickSize, groundDetailChunk } from "./ground-detail-chunks.ts";
+import { groundLampChunk, lampFieldChunk } from "./lamp-field.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
@@ -87,7 +88,7 @@ uniform vec2 viewAway;
 uniform float viewTilt;
 out vec4 fragColor;
 ${skyFragmentChunk(true)}
-${lightChunk(true)}
+${lightChunk(true)}${detailed ? "\n" + lampFieldChunk : ""}
 ${sunFragmentChunk()}
 ${detailed ? groundDetailChunk : ""}
 float hash(vec2 p){
@@ -332,7 +333,7 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     float relief=1.+dot(surfN-vec3(0.,1.,0.),sunDir)*1.15*shadowVis*(1.-nightGlow);
     lit*=clamp(relief,.72,1.28);
   }` : ""}
-  vec2 lamp=lightAt(world);
+  vec2 lamp=lightAt(world);${detailed ? groundLampChunk : ""}
   if(code>.5&&code<1.5${withNormals ? "||waterCoverage>0." : ""}){${withNormals ? `
     // Preserve the actual ground lighting under partial reflections. A
     // replacement colour would disagree with the adjacent dry triangle.

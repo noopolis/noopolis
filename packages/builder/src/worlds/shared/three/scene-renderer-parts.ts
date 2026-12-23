@@ -9,6 +9,7 @@ export { paintingLayout } from "./painting-shader.ts";
 // Small pieces the scene renderer shares: the night light texture and objects drawn exactly as placed.
 import { ClampToEdgeWrapping, DataTexture, LinearFilter, RGBAFormat, UnsignedByteType, type BufferGeometry, type Camera, type Material, type Matrix4, type Object3D, Scene, type WebGLRenderer } from "three";
 import type { LightMap } from "./map-tiles.ts";
+import { LampFieldTexture } from "./lamp-field-texture.ts";
 
 // Texels of the night light uploaded a frame (about 1 MB).
 export const LIGHT_BAND = 1 << 18;
@@ -28,21 +29,24 @@ export function fresh<T extends Object3D>(object: T): T {
 }
 
 export class NightLight {
+  private readonly lamps = new LampFieldTexture();
   private light: { map: LightMap; texture: DataTexture; rows: number } | null = null;
 
   pending(): boolean {
     const { light } = this;
-    return !!light && light.rows < light.map.height && !light.texture.updateRanges.length;
+    return this.lamps.pending() || !!light && light.rows < light.map.height && !light.texture.updateRanges.length;
   }
 
   dispose(): void {
+    this.lamps.dispose();
     this.light?.texture.dispose();
     this.light = null;
   }
 
   // The baked night light, uploaded once per map, a band of rows a frame: the whole map (some 16 MB) in one upload is
   // a long task. A band goes up once the one before it has (the texture is only uploaded in frames that sample it).
-  apply(materials: SceneMaterials, map: LightMap | null | undefined): void {
+  // `lamps` asks for the field of single lamps too, which the Detailed look lights its walls by.
+  apply(materials: SceneMaterials, map: LightMap | null | undefined, lamps = false): void {
     let light = this.light;
     if (light?.map !== map) {
       light?.texture.dispose();
@@ -56,7 +60,7 @@ export class NightLight {
       light.texture.needsUpdate = true;
     }
     this.light = light;
-    materials.lightWith(light && { texture: light.texture, frame: light.map.frame, floor: light.map.floor, sources: light.map.sources,
+    materials.lightWith(light && { texture: light.texture, frame: light.map.frame, floor: light.map.floor, sources: light.map.sources, lamps: lamps ? this.lamps.of(light.map) : undefined,
       ...(light.map.accent && { accent: light.map.accent }) });
   }
 }

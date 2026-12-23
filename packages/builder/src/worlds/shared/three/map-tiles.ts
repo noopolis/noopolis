@@ -2,6 +2,7 @@
 // Culls offscreen tiles, builds missing ones near center within a time slice, evicts LRU under a vertex budget,
 // and draws coarser stand-in tiles while finer children are pending or building.
 import type { AxisView, Vec3 } from "../layout/index.ts";
+import type { LampField } from "./lamp-field.ts";
 import type { WorkSteps } from "../../core/index.ts";
 import { casterView, castsIntoView, EyeTiles, parallelDistance, viewFootprint, visibleChildren, type TileBox } from "./map-tiles-view.ts";
 import { viewMeshShare } from "./impostor-view.ts";
@@ -24,7 +25,7 @@ export interface LightMap {
   // How high over the ground the lamp heads and the accent windows of the last two channels shine.
   readonly sources: readonly [lamps: number, red: number];
   // RGB colour of the city's signature night light (defaults to Amsterdam red [1, 0.07, 0.16]).
-  readonly accent?: readonly [number, number, number];
+  readonly accent?: readonly [number, number, number]; readonly lamps?: (() => Generator<void, LampField>) | undefined; // Its single lamps, for the Detailed look (lamp-field.ts).
 }
 
 export interface TileLevel {
