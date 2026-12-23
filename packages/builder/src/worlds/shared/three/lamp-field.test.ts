@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { facadeDetailedFragmentShader, facadeFragmentShader } from "./facade-shader.ts";
 import { groundDetailedFragmentShader, groundFragmentShader } from "./ground-shader.ts";
-import { FIELD_REACH, FIELD_TEXEL, lampFall, lampFieldInSteps, lampShare, type LampField } from "./lamp-field.ts";
+import { boundsRound, FIELD_REACH, FIELD_TEXEL, lampFall, lampFieldInSteps, lampShare, layPart, type LampField } from "./lamp-field.ts";
 import type { Point2 } from "../layout/index.ts";
 
 const run = (steps: Generator<void, LampField>): LampField => {
@@ -41,6 +41,16 @@ describe("lamp field", () => {
   it("places no light halfway between two lamps that both stand out of reach", () => {
     const field = run(lampFieldInSteps([-14, 14, -14, 14], [[-6, 0], [6, 0]], () => []));
     for (const x of [-1.4, 0, 1.4]) expect(spot(field, x, 0)[2]).toBeLessThan(2);
+  });
+
+  it("takes lamps that come in later as if they had been there from the start", () => {
+    const bounds = [-31, 32, -27, 29] as const, first: Point2[] = [[-9, 1], [12, 6]], late: Point2[] = [[1.4, 0], [5, -24]];
+    const field = run(lampFieldInSteps(bounds, first, () => house));
+    const rows = late.flatMap((lamp, i) =>
+      layPart(field, run(lampFieldInSteps(boundsRound(bounds, [lamp]), [...first, ...late.slice(0, i + 1)], () => house))));
+    expect([...field.data]).toEqual([...run(lampFieldInSteps(bounds, [...first, ...late], () => house)).data]);
+    // One upload range is one row: it never runs on into the next.
+    for (const [start, count] of rows) expect(Math.floor(start / 4 / field.width)).toBe(Math.floor((start + count - 1) / 4 / field.width));
   });
 
   it("reaches only the Detailed look's night programs", () => {

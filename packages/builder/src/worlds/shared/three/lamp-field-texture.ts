@@ -1,7 +1,7 @@
 // The lamps' field (lamp-field.ts) on the graphics card: worked out a few milliseconds a frame on the first night
-// frame that asks for it, then uploaded once.
+// frame that asks for it, then uploaded once. Lamps that come in later change only the rows they light.
 import { ClampToEdgeWrapping, DataTexture, LinearFilter, RGBAFormat, UnsignedByteType } from "three";
-import type { LampField, LightTexture } from "./lamp-field.ts";
+import { layPart, type LampField, type LightTexture } from "./lamp-field.ts";
 import type { LightMap } from "./map-tiles.ts";
 
 const STEP_MS = 3;
@@ -9,7 +9,7 @@ const STEP_MS = 3;
 export class LampFieldTexture {
   private map: LightMap | null = null;
   private steps: Generator<void, LampField> | null = null;
-  private ready: LightTexture["lamps"] & { texture: DataTexture } | null = null;
+  private ready: LightTexture["lamps"] & { texture: DataTexture; field: LampField; sent: boolean } | null = null;
 
   /** Work left for the next frames. */
   pending(): boolean { return !!this.steps; }
@@ -19,16 +19,31 @@ export class LampFieldTexture {
     if (this.map !== map) {
       this.dispose();
       this.map = map;
-      this.steps = map.lamps?.() ?? null;
+      this.steps = map.lamps?.all() ?? null;
     }
+    if (this.ready) this.steps ??= map.lamps?.more() ?? null;
     const until = performance.now() + STEP_MS;
     while (this.steps && performance.now() < until) {
       const step = this.steps.next();
       if (!step.done) continue;
-      this.steps = null;
-      this.ready = { texture: textureOf(step.value), frame: step.value.frame };
+      if (this.ready) this.lay(step.value);
+      else this.start(step.value);
+      this.steps = map.lamps?.more() ?? null;
     }
     return this.ready ?? undefined;
+  }
+
+  private start(field: LampField): void {
+    const ready = { texture: textureOf(field), frame: field.frame, field, sent: false };
+    ready.texture.onUpdate = () => { ready.sent = true; };
+    this.ready = ready;
+  }
+
+  private lay(part: LampField): void {
+    const { texture, field, sent } = this.ready!;
+    // The first upload takes the whole field, so it must not be told of single rows.
+    for (const [start, count] of layPart(field, part)) if (sent) texture.addUpdateRange(start, count);
+    texture.needsUpdate = true;
   }
 
   dispose(): void {

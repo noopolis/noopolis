@@ -13,7 +13,7 @@ export const FIELD_REACH = 4.6, FIELD_HEIGHT = 1.5;
 const SPREAD = 2.4;
 // The grid, and how far past the reach the way to a lamp is still kept, so the grid never blends into spots without one.
 export const FIELD_TEXEL = 1.4;
-const SPAN = FIELD_REACH + 2 * FIELD_TEXEL;
+export const SPAN = FIELD_REACH + 2 * FIELD_TEXEL;
 // Light goes on this far behind the first wall it meets: spots just inside a house hold the light of its front, and
 // the grid blends them into the street. No house is as thin.
 const SKIN = 1.7, SKIN_FADE = 0.8;
@@ -27,6 +27,13 @@ export interface LampField {
   /** Four bytes a spot: the way to the lamps east and south (128 is none), their unblocked share, and full. */
   readonly data: Uint8Array;
   readonly frame: readonly [number, number, number, number];
+}
+
+/** The single lamps of a map: the field of those it holds, and then of each place more lamps have come in at. */
+export interface LampSource {
+  all(): Generator<void, LampField>;
+  /** The field round the next lamps that came in later, on the grid of the whole, or undefined when there are none. */
+  more(): Generator<void, LampField> | undefined;
 }
 
 // A map's baked night light: the texture and the ground it spans (left, near, width, depth), the ground's height and
@@ -62,11 +69,32 @@ export function lampShare(lamp: Point2, spot: Point2, walls: readonly Wall[]): n
   return Math.max(0, Math.min(1, 1 - ((1 - first) * length - SKIN) / SKIN_FADE));
 }
 
+/** The spots of a map's field round some lamps: every one that takes their light. */
+export function boundsRound([l, , n]: readonly [number, number, number, number], lamps: readonly Point2[]): [number, number, number, number] {
+  const low = (v: number, edge: number): number => edge + Math.floor((v - SPAN - edge) / FIELD_TEXEL) * FIELD_TEXEL;
+  const high = (v: number, edge: number): number => edge + Math.ceil((v + SPAN - edge) / FIELD_TEXEL) * FIELD_TEXEL;
+  const xs = lamps.map(([x]) => x), zs = lamps.map(([, z]) => z);
+  return [low(Math.min(...xs), l), high(Math.max(...xs), l), low(Math.min(...zs), n), high(Math.max(...zs), n)];
+}
+
+/** Lays a part of a field over the whole. Gives the rows it changed: where each starts and how many bytes it has. */
+export function layPart(whole: LampField, part: LampField): (readonly [start: number, count: number])[] {
+  const left = Math.round((part.frame[0] - whole.frame[0]) / FIELD_TEXEL), top = Math.round((part.frame[1] - whole.frame[1]) / FIELD_TEXEL);
+  const from = Math.max(0, -left), to = Math.min(part.width, whole.width - left), rows: [number, number][] = [];
+  if (to <= from) return rows;
+  for (let j = Math.max(0, -top); j < Math.min(part.height, whole.height - top); j++) {
+    const start = ((j + top) * whole.width + left + from) * 4;
+    whole.data.set(part.data.subarray((j * part.width + from) * 4, (j * part.width + to) * 4), start);
+    rows.push([start, (to - from) * 4]);
+  }
+  return rows;
+}
+
 /** Lays the lamps of a map into a field, a few at a step. `wallsNear` gives the house walls round a lamp. */
 export function* lampFieldInSteps(bounds: readonly [number, number, number, number], lamps: readonly Point2[],
   wallsNear: (lamp: Point2, reach: number) => readonly Wall[]): Generator<void, LampField> {
   const [l, r, n, f] = bounds;
-  const width = Math.ceil((r - l) / FIELD_TEXEL) + 1, height = Math.ceil((f - n) / FIELD_TEXEL) + 1;
+  const width = Math.ceil((r - l) / FIELD_TEXEL - 1e-6) + 1, height = Math.ceil((f - n) / FIELD_TEXEL - 1e-6) + 1;
   // Per spot: weighted way east and south, the weight, and the light.
   const sums = new Float32Array(width * height * 4);
   yield;
@@ -131,13 +159,13 @@ float nightLuma(vec3 c){return dot(c,vec3(.299,.587,.114));}
 // keeps the tone of its own paint in the city's dim glow.
 vec3 nightWall(vec3 c,vec3 paint){
   float tone=nightLuma(paint);
-  return mix(c,mix(vec3(nightLuma(c)),c,.35)+mix(vec3(tone),paint,.6)*vec3(1.,.9,.82)*.075+vec3(.004),nightGlow);
+  return mix(c,mix(vec3(nightLuma(c)),c,.35)+mix(vec3(tone),paint,.6)*vec3(1.,.9,.82)*.18+vec3(.008),nightGlow);
 }
 // Pale plaster shows far less over dark brick at night than by day: the eye, like a camera, has set itself to the lamps.
-vec3 nightKnee(vec3 c){return c/(1.+nightLuma(c)*3.0*nightGlow);}
+vec3 nightKnee(vec3 c){return c/(1.+nightLuma(c)*4.2*nightGlow);}
 const vec3 DOOR_PAINT=vec3(.16,.2,.15);
 // Even the darkest brick has pale joints and a worn face that answer a lamp close by.
-const float NIGHT_SHEEN=.03;
+const float NIGHT_SHEEN=.1;
 // White frames take the light their wall takes, at most this much brighter than it.
 vec3 nightTrim(vec3 trim,vec3 wall,vec3 spill){
   float tone=nightLuma(trim),lamps=nightLuma(spill);
@@ -145,7 +173,7 @@ vec3 nightTrim(vec3 trim,vec3 wall,vec3 spill){
   float most=1.5*nightLuma(wall)+.004;
   return mix(trim,lit*min(1.,most/max(nightLuma(lit),1e-4)),nightGlow);
 }
-vec3 nightSpill(highp vec3 p,vec3 N){return (NIGHT_LAMP*wallLamp(p,N)*3.0+accentLight(lightAt(p))+responseLight(p))*nightGlow;}
+vec3 nightSpill(highp vec3 p,vec3 N){return (NIGHT_LAMP*wallLamp(p,N)*4.4+accentLight(lightAt(p))+responseLight(p))*nightGlow;}
 #endif`;
 
 /** What the lamps change in the facade shader once its wall colour is known. */

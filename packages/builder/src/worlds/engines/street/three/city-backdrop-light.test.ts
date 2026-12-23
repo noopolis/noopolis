@@ -1,7 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { pinLook } from "../../../core/index.ts";
 import { cityMap, type CityMap, type MapBuilding } from "../layout/city-map-data.ts";
-import type { LightMap } from "../../../shared/three/index.ts";
-import { LAMP_HEAD, RED_WINDOW, bakeLight } from "./city-backdrop-light.ts";
+import { provideStreetIndex, provideStreetTile, resetStreetTiles } from "../layout/city-street-tiles.ts";
+import { STREET_ASSET_KINDS } from "../layout/city-map-street.ts";
+import type { LampField, LightMap } from "../../../shared/three/index.ts";
+import { LAMP_HEAD, RED_WINDOW, bakeLight, lampSource } from "./city-backdrop-light.ts";
 
 const real = cityMap("amsterdam");
 // A house whose outline runs counter-clockwise, its front edge (0) facing -z.
@@ -99,5 +102,36 @@ describe("the lit windows the canals mirror", () => {
     expect(along(bakeLight(canal, new Map()), -10).every((v) => v === 0)).toBe(true);
     const hilly = { ...canal, hasTerrain: true };
     expect(along(bakeLight(hilly, new Map()), -2).every((v) => v === 0)).toBe(true);
+  });
+});
+
+describe("the lamps of the street tiles", () => {
+  afterEach(() => { resetStreetTiles(); pinLook(null); });
+  const run = (steps: Generator<void, LampField>): LampField => {
+    for (;;) { const step = steps.next(); if (step.done) return step.value; }
+  };
+  const lightAt = ({ frame: [l, n, w, d], data, width, height }: LampField, x: number, z: number): number =>
+    data[(Math.floor((z - n) / d * height) * width + Math.floor((x - l) / w * width)) * 4 + 2]!;
+
+  it("get a pool each once their tile has loaded, and only in the Detailed look", () => {
+    const load = (): void => {
+      provideStreetIndex("amsterdam", { version: 2, unit: 2.4, tileSize: 20, origin: [-20, -20], tiles: ["0_0", "1_1"], sources: [] });
+      const lamp = STREET_ASSET_KINDS.indexOf("street-lamp"), bench = STREET_ASSET_KINDS.indexOf("street-bench");
+      provideStreetTile("amsterdam", 0, 0, { f: [[bench, 240, 240, 0]] });
+      provideStreetTile("amsterdam", 1, 1, { f: [[lamp, 2400, 2400, 0]] });
+    };
+    pinLook("detailed");
+    const lamps = lampSource(map);
+    expect(lightAt(run(lamps.all()), 10, 10)).toBe(0);
+    expect(lamps.more()).toBeUndefined();
+    load();
+    expect(lightAt(run(lamps.more()!), 10, 10)).toBeGreaterThan(90);
+    expect(lamps.more()).toBeUndefined();
+    // Laid out anew, for another view or after the graphics card lost it, the field asks for them again.
+    lamps.all();
+    expect(lamps.more()).toBeDefined();
+    pinLook("current");
+    lamps.all();
+    expect(lamps.more()).toBeUndefined();
   });
 });

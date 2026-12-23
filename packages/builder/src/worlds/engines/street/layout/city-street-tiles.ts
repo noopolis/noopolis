@@ -28,6 +28,11 @@ export const streetIndex = (city: string): CityStreetIndex | undefined =>
 export const streetTile = (city: string, col: number, row: number): CityStreetTile | undefined =>
   streetDataEnabled(city) ? tileCache.get(tileKey(city, col, row)) : undefined;
 
+/** The tiles of `city` among those loaded after the first `from` of any city, in the order they came in. */
+export const streetTilesAfter = (city: string, from: number): readonly (CityStreetTile | undefined)[] =>
+  tileCache.size > from && streetDataEnabled(city)
+    ? [...tileCache].slice(from).map(([key, tile]) => key.startsWith(`${city}:`) ? tile : undefined) : [];
+
 /** Loads the tiny street.json index on demand in Detailed look. Does nothing (0 bytes) in Default look. */
 export function loadStreetIndex(city: string): Promise<CityStreetIndex | undefined> {
   if (!streetDataEnabled(city)) return Promise.resolve(undefined);
