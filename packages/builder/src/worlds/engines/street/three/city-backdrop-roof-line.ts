@@ -8,12 +8,13 @@ import { realRoofBreaks, realRoofRun } from "./city-backdrop-real-roofs.ts";
 import { ridgeHeight, splitAtFolds, type Gable } from "./city-backdrop-ridges.ts";
 
 /** What of a backdrop building's shell its roof line is read from. */
-export interface Shell { building: { index: number }; model?: RoofModel; platform?: { eave: number }; spire?: { eave: number }; gable?: Gable; top: number }
+export interface Shell { building: { index: number }; model?: RoofModel; platform?: { eave: number }; spire?: { eave: number }; dome?: { eave: number }; gable?: Gable; top: number }
 
 /** Height of a shell's wall top (its roof line) over a point of its footprint. */
 export function heightAt(shell: Shell, x: number, z: number): number {
   if (shell.model) return GROUND_Y + roofHeight(shell.model, x, z);
   if (shell.platform) return shell.platform.eave;
+  if (shell.dome) return shell.dome.eave;
   if (shell.spire) return shell.spire.eave;
   return shell.gable ? ridgeHeight(shell.gable, x, z) : shell.top;
 }

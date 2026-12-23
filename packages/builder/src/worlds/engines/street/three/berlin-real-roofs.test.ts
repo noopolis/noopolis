@@ -200,6 +200,18 @@ describe("a round dome", () => {
   });
 });
 
+describe("the round domes of Berlin", () => {
+  it("stand on the walls under them", () => {
+    const domed = roofed.buildings.flatMap((b) => {
+      if (b.hidden || skippedBuilding(b, NONE)) return [];
+      const shell = shellOf(b, b.partOf === undefined ? b : roofed.buildings[b.partOf]!, "berlin");
+      return shell.dome ? [{ shell, dome: shell.dome, at: b.rings[0]![0]! }] : [];
+    });
+    expect(domed.length).toBeGreaterThan(3);
+    for (const { shell, dome, at } of domed) expect(heightAt(shell, ...at), String(shell.building.index)).toBeCloseTo(dome.eave, 6);
+  });
+});
+
 describe("the looks", () => {
   const scene = (): RoofedScene => {
     const mesh = asMesh(citySolids());
