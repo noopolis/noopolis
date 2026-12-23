@@ -4,7 +4,7 @@
 // animates and scales the pixel ratio down when they run long, and back up when there is headroom. Looks
 // only: nothing here reaches the simulation. DOM and WebGL are reached through globalThis at call time.
 import {
-  qualityChoice, qualityProfiles, type QualityProfile, type QualityTier,
+  qualityChoice, qualityProfiles, setSoftwareFrameBudget, type QualityProfile, type QualityTier,
 } from "../../core/index.ts";
 
 interface DeviceHints { hardwareConcurrency?: number; deviceMemory?: number; webdriver?: boolean; connection?: { saveData?: boolean } }
@@ -36,13 +36,16 @@ let detected: QualityTier | null = null;
 let softwareGl: boolean | null = null;
 const softwareWebdriverProfile: QualityProfile = Object.freeze({
   ...qualityProfiles.low,
-  maxPixelRatio: 2,
+  maxPixelRatio: 0.5,
   weather: true,
 });
 
 /** True when WebGL runs on a software rasterizer (SwiftShader, llvmpipe, basic render). */
 export function isSoftwareWebGl(): boolean {
-  softwareGl ??= probeGl()?.software ?? false;
+  if (softwareGl === null) {
+    softwareGl = probeGl()?.software ?? false;
+    if (softwareGl) setSoftwareFrameBudget(true);
+  }
   return softwareGl;
 }
 
@@ -51,11 +54,12 @@ export function isSoftwareWebGl(): boolean {
  *  explicit ?quality= pin they drop MSAA and shadow maps so functional suites stay responsive while weather and
  *  pinned ?quality=high checks keep full fidelity. */
 export function qualityProfile(): QualityProfile {
+  const software = isSoftwareWebGl();
   const choice = qualityChoice();
   if (choice !== "auto") return qualityProfiles[choice];
   const hints: DeviceHints = globalThis.navigator ?? {};
   if (hints.webdriver) {
-    return isSoftwareWebGl() ? softwareWebdriverProfile : qualityProfiles.high;
+    return software ? softwareWebdriverProfile : qualityProfiles.high;
   }
   detected ??= detectTier();
   return qualityProfiles[detected];

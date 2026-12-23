@@ -10,6 +10,7 @@ import { emptyWorkspace, STORAGE, validateSociety, type Society } from "@noopoli
 import { registryDocument } from "../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../scripts/static-site-driver.ts";
+import { playToTick } from "../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../scripts/workspace-driver.ts";
 import {
   assertCompactCovers, openRowOptions, openWorldRow, startWorld, waitForNewSimulation, worldRowTrigger,
@@ -226,24 +227,13 @@ describe.skipIf(!driver)("V33 Slice 4 home, gallery, canvas, split and What if",
 
   test("What if on the waveform replays the recording behind the clock and jumps the live clock ahead", { timeout: 240_000 }, async () => {
     const project = almagro();
-    project.liveSession = { ...project.liveSession, speed: 60 };
+    project.liveSession = { ...project.liveSession, speed: 300 };
     const { page, errors } = await open("canvas/?project=" + project.id + "#world", 1440, 900, "dark", [project]);
     try {
       await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 60_000 });
       await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 60_000 });
-      const minuteOf = async (): Promise<number> => {
-        const [h, m] = (await page.locator(".live-time").innerText()).trim().split(":").map(Number);
-        return (h ?? 0) * 60 + (m ?? 0);
-      };
-      const start = await minuteOf();
-      // Play until the clock is at least 20 minutes on, so a moment behind it is recorded, then pause.
-      const play = page.getByRole("button", { name: "Play live simulation" });
-      if (await play.count()) await play.click();
-      await page.waitForFunction((from) => {
-        const [h, m] = (document.querySelector(".live-time")?.textContent ?? "").trim().split(":").map(Number);
-        return (h ?? 0) * 60 + (m ?? 0) >= from + 20;
-      }, start, { timeout: 120_000 });
-      await page.getByRole("button", { name: "Pause live simulation" }).click();
+      // Sixteen minutes of the run at 12 ticks a minute, so the moment one 15 minute step behind the clock is recorded.
+      await playToTick(page, 192, 17);
       await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
 
       // Hover opens What if for the moment under the pointer, and leaving the bar closes it.
