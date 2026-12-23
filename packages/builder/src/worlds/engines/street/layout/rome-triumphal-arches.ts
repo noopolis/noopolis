@@ -11,11 +11,14 @@ import { CITY_UNIT } from "./city-map-format.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { LETTER_ROWS, letteringWidth } from "./landmark-lettering.ts";
 import { archThrough, blocksOn, m, romePaints, type Block, type RomePaints } from "./rome-esquiline-b-kit.ts";
-import { ROME_MARBLE_LOOK } from "./skin-rome-landmarks.ts";
+import { ROME_MARBLE_LOOK, ROME_STONES } from "./skin-rome-landmarks.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 export const ARCH_CONSTANTINE_TOP = m(24.5);
 export const VIA_LATA_ARCH_TOP = m(19);
+
+/** Coloured stone in one piece, a column or a field, where the finish named for it lays slabs of many colours. */
+const ONE_BLOCK = { giallo: ancientPaint("whiteMarble", "#dcbf85"), porphyry: ancientPaint("whiteMarble", ROME_STONES.porphyry) } as const;
 
 type Side = -1 | 1;
 const SIDES: readonly Side[] = [-1, 1];
@@ -200,11 +203,11 @@ export function drawArchOfConstantine(s: CitySolids, map: CityMap, b: MapBuildin
   const face = V * 0.93, columnsAt = [U * 0.34, U * 0.86];
   for (const v of SIDES) {
     for (const e of SIDES) {
-      for (const at of columnsAt) standingColumn(map, a, v, V, e * at, { out: 0.62, pedestalM: 3.2, topM: main, r: 0.44, shaft: p.giallo, statue: pavonazzetto });
+      for (const at of columnsAt) standingColumn(map, a, v, V, e * at, { out: 0.62, pedestalM: 3.2, topM: main, r: 0.44, shaft: ONE_BLOCK.giallo, statue: pavonazzetto });
       victories(a, v, V, e * sideAt, side, springs.side - 0.15);
       carvedRow(a, v, V, e * sideAt - side - 0.75, e * sideAt + side + 0.75, 8.75, 1.05);
       // Two roundels of Hadrian's hunts over each side bay, on a field of porphyry.
-      panel(a, v, V, e * sideAt, 10.15, side * 2 + 2.05, 2.6, p.porphyry);
+      panel(a, v, V, e * sideAt, 10.15, side * 2 + 2.05, 2.6, ONE_BLOCK.porphyry);
       for (const d of SIDES) {
         roundel(a, v, V + 0.02, e * sideAt + d * 1.37, 11.45, 1.18);
         const u = e * U * 0.6 + d * 1.45;
@@ -234,7 +237,7 @@ export function drawViaLataArch(s: CitySolids, map: CityMap, b: MapBuilding, aqu
   for (const v of SIDES) {
     victories(a, v, V, 0, half, spring);
     for (const e of SIDES) {
-      for (const at of [0.53, 0.92]) standingColumn(map, a, v, V, e * U * at, { out, pedestalM: 2.3, topM: main, r: 0.31, shaft: aqueduct ? p.trav : p.giallo });
+      for (const at of [0.53, 0.92]) standingColumn(map, a, v, V, e * U * at, { out, pedestalM: 2.3, topM: main, r: 0.31, shaft: aqueduct ? p.trav : ONE_BLOCK.giallo });
       const u = e * U * 0.725;
       panel(a, v, V, u, 3.1, 1.6, 3, a.shade);
       carvedGroup(a, v, V, u, 3.15, 1.5, 2.8, aqueduct ? 1 : e + 1);

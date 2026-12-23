@@ -45,7 +45,7 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
     vec2 way=romeBlocks(p,.225,id,edge);
     float seen=sharp(.24,px),lines=sharp(.12,px),tone=hash(id+13.),warm=hash(id*1.9+31.);
     // Leucitite: grey, some blocks paler from wear, a few dark ones.
-    vec3 block=.60*grey*mix(vec3(1.),mix(vec3(.97,.99,1.),vec3(1.05,1.,.92),warm),.8*seen)*vec3(1.035,1.,.945);
+    vec3 block=.52*grey*mix(vec3(1.),mix(vec3(.97,.99,1.),vec3(1.05,1.,.92),warm),.8*seen)*vec3(1.035,1.,.945);
     block*=mix(.93,.74+.38*tone,seen)+.20*mottle+.20*grit;
     float dome=smoothstep(0.,.07,edge),worn=1.-smoothstep(.004,.06,edge);
     block*=mix(1.,.86+.17*dome,seen);
@@ -59,7 +59,7 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
     c=mix(block*(1.-.20*(shoulder-seam)),fill,seam*.9);
     // Seen from afar the joints and their dust only warm the grey.
     c=mix(c,mix(c,sand,.05),1.-lines);
-    c=mix(c,sand*.9,dust*(.08+.22*worn*lines)*(1.-.5*rut));
+    c=mix(c,sand*.9,dust*(.05+.16*worn*lines)*(1.-.5*rut));
     romeN=normalize(vec3(way.x*worn*.34*lines+(tone-.5)*.09*seen,1.,way.y*worn*.34*lines+(warm-.5)*.09*seen));
     romeRough=mix(.66,.88,dust)-.10*rut;
     return c;
@@ -79,6 +79,8 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
   }
   // Trodden earth: pale where people walk, darker and stony beside it, dry grass where nobody does.
   float slope=clamp(1.-up.y,0.,1.),close=sharp(.16,px);
+  // Paths and yards are the same soil, only trodden paler.
+  c*=mix(1.,.62/max(grey,.62),.8);
   float a=noise(p*.085)+.35*noise(p*.31),trail=1.-smoothstep(.035,.10,abs(a-.68)),wide=noise(p*.043+7.);
   vec3 soil=c*mix(vec3(.73,.70,.655),vec3(.93,.91,.88),smoothstep(.28,.74,wide+.4*mottle));
   soil*=1.+.24*mottle+.26*grit;
