@@ -65,8 +65,10 @@ describe("prompt prefix caching, cache telemetry, selective councils, and 24h sc
       .toEqual({ input: 2000, output: 45, cacheRead: 1600 });
 
     const seenHeaders: Headers[] = [];
+    const seenBodies: Record<string, unknown>[] = [];
     const send = (async (_url: string | URL | Request, init?: RequestInit) => {
       seenHeaders.push(new Headers(init?.headers));
+      seenBodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
       return Response.json({
         usage: { prompt_tokens: 1400, completion_tokens: 60, prompt_tokens_details: { cached_tokens: 1050 } },
         choices: [{ message: { content: "Mate is ready." } }],
@@ -77,6 +79,13 @@ describe("prompt prefix caching, cache telemetry, selective councils, and 24h sc
     const stream = chatStream(mind, { api: "openai-completions", provider: "endpoint", model: "gemini-neon" }, complete);
     const done = await stream({}, { systemPrompt: "You are Mara.", messages: [{ role: "user", content: "Morning." }] }).result?.();
     expect(seenHeaders[0]?.get("x-caller")).toBe("noopolis-test");
+    expect(seenBodies[0]).not.toHaveProperty("prompt_cache_key");
+
+    const gptComplete = endpointComplete("https://subproxy.local:8317/v1", "k", "gpt-6.1-terra", send);
+    await gptComplete({ messages: [{ role: "system", content: "You are Mara." }, { role: "user", content: "Turn 1." }], tools: [] });
+    await gptComplete({ messages: [{ role: "system", content: "You are Mara." }, { role: "user", content: "Turn 2." }], tools: [] });
+    expect(typeof seenBodies[1]?.["prompt_cache_key"]).toBe("string");
+    expect(seenBodies[1]?.["prompt_cache_key"]).toBe(seenBodies[2]?.["prompt_cache_key"]);
 
     const fields = modelCallFields(
       { purpose: "talk", agent: "mara" },
@@ -172,9 +181,9 @@ describe("prompt prefix caching, cache telemetry, selective councils, and 24h sc
     const selective = await runMode("selective");
     expect(always.spoken).toBeGreaterThanOrEqual(6);
     expect(selective.spoken).toBe(always.spoken);
-    expect(selective.councils).toBeGreaterThanOrEqual(2);
+    expect(selective.councils).toBeGreaterThanOrEqual(1);
     expect(selective.councils).toBeLessThan(always.councils);
-    expect(selective.calls).toBeLessThan(always.calls * 0.6);
+    expect(selective.calls).toBeLessThan(always.calls * 0.5);
   });
 
   it("keeps nightly dream consolidation working on Day 2+ even after >120 spoken lines saturate the ring buffer", async () => {

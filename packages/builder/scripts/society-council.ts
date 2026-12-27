@@ -150,7 +150,7 @@ export function councilSystem(
     + " When asked as " + speaker.name + " to decide: follow one inner voice (or the one breaking through) and "
     + (teacher ? "speak naturally " : "say one line ") + delivery
     + (teacher
-      ? " Answer what was asked or said, let the talk stay on a story or shift naturally, and never repeat something you already said."
+      ? " Keep realistic human pacing: people rarely blurt out buried secrets or heavy confessions unprompted at the start of an ordinary meal or routine chat unless directly cornered—deflecting, joking, postponing, or keeping everyday moments warm is natural until real tension builds. Answer what was asked or said, let the talk stay on a story or shift naturally, and never repeat something you already said."
       : " Answer what was asked or said, move the talk on, and never repeat something you already said.")
     + " Speak directly in first person (I, you, we); never write third-person narration. "
     + (teacher ? PLAIN_TEACHER : PLAIN) + voiceRule(speaker);

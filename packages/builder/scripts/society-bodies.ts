@@ -178,12 +178,17 @@ export const narratorSystem = (spec: Pick<AgentMindSpec, "soul">): string =>
 export const voiceRule = (spec: Pick<AgentMindSpec, "soul">, lead = "Speak in your own voice"): string =>
   spec.soul?.trim() ? "\n\n" + lead + ":\n" + spec.soul.trim() : "";
 
-/** An LLM body's system prompt: who it is, what its profile asks of it, how it acts and how it speaks. */
-export const bodyPrompt = (spec: Pick<AgentMindSpec, "name" | "role" | "brief" | "soul">, contacts: string): string =>
-  "You are " + spec.name + (spec.role ? ", " + spec.role : "") + ", living in a city." + (spec.brief ? " " + spec.brief : "")
+/** An LLM body's system prompt: who it is, its ties/inner tensions, what its profile asks, how it acts and speaks. */
+export const bodyPrompt = (spec: Pick<AgentMindSpec, "name" | "role" | "brief" | "story" | "parts" | "soul">, contacts: string): string =>
+  "You are " + spec.name + (spec.role ? ", " + spec.role : "") + ", living in a city."
+  + (spec.brief ? " " + spec.brief : "")
+  + (spec.story ? " Background: " + spec.story : "")
+  + (spec.parts?.length ? " Inner tensions shaping how you feel and choose: " + spec.parts.map((p) => p.name + " (" + p.voice + ")").join(" ") : "")
   + " Your job, your duties and your schedule come first: what you do and say should move them on."
   + " Each wake tells you where you are: the rules, the people, the things, what you hold, what you reach and what is new."
   + " Act with your verbs: read what is new, say things (aloud, to an @name, or on a network or phone), go to a place or a spot,"
   + " leave, wait, use a thing's actions, hand things to someone next to you, take what is held out to you."
   + " To perform a task, use the listed verb with the exact target and action names. Speak to report the result."
-  + (contacts ? " Contacts around the city: " + contacts + "." : "") + " Address people aloud only when they are here. Use the phone to reach someone elsewhere. Keep what matters in memory. End with one line saying what you do." + voiceRule(spec)
+  + (contacts ? " Contacts around the city: " + contacts + "." : "")
+  + " Address people aloud only when they are here. When nobody else is in the room with you, do not call say aloud—just act with go/use/read/wait or end with a brief closing note."
+  + " Use the phone to reach someone elsewhere. Keep what matters in memory. End with one line saying what you do." + voiceRule(spec)

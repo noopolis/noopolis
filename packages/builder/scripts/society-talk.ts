@@ -278,20 +278,22 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     lastClockMinute = view.minute;
     totalMinute = (view.day ?? clockDay) * 1440 + view.minute;
     if (prevTotal >= 0 && totalMinute > prevTotal) clockMoved = true;
-    const here = new Map<string, AgentMindSpec[]>(), everyone = new Map<string, AgentMindSpec[]>();
+    const here = new Map<string, AgentMindSpec[]>(), partners = new Map<string, AgentMindSpec[]>(), everyone = new Map<string, AgentMindSpec[]>();
     for (const agent of agents) {
       const where = view.where(agent.id);
       if (where.sleeping || where.moving || !where.place) continue;
       everyone.set(where.place, [...everyone.get(where.place) ?? [], agent]);
-      if ((agent.voice || agent.parts?.length) && options.speak(agent)) here.set(where.place, [...here.get(where.place) ?? [], agent]);
+      const talksHere = Boolean((agent.voice || agent.parts?.length) && options.speak(agent));
+      if (talksHere) here.set(where.place, [...here.get(where.place) ?? [], agent]);
+      if (talksHere || agent.body === "llm") partners.set(where.place, [...partners.get(where.place) ?? [], agent]);
     }
     pulse.observe(everyone, totalMinute);
     // Round-robin across occupied rooms (with optional priority boost for urgent health/news events),
     // and optional concurrency limit so rooms finish cleanly without bursting simultaneously.
     const candidates = [...here.entries()].filter(([place, present]) =>
-      present.length >= 2 && !busy.has(place) && beat - (lastLine.get(place) ?? -PAUSE) >= PAUSE
+      (partners.get(place)?.length ?? 0) >= 2 && present.length >= 1 && !busy.has(place) && beat - (lastLine.get(place) ?? -PAUSE) >= PAUSE
       && !pulse.resting(place, totalMinute, today.get(place)?.length ?? 0)
-      && readyByPace(place, present),
+      && readyByPace(place, partners.get(place) ?? present),
     );
     candidates.sort(([a], [b]) => {
       const pa = options.priority?.(a) ?? 0, pb = options.priority?.(b) ?? 0;
@@ -300,17 +302,23 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     });
     for (const [place, present] of candidates) {
       if (options.maxConcurrent && busy.size >= options.maxConcurrent) break;
-      // Turns: whoever said the last line here waits for a reply, unless the others keep failing to give one. Of the
-      // rest, the one who has gone longest without speaking speaks next, so everyone in the room takes turns.
+      // Turns: whoever said the last line here waits for a reply, unless an LLM partner answered or others keep failing.
       const open = (misses.get(place) ?? 0) >= PATIENCE;
       const owed = open ? undefined : lastSpeaker.get(place);
+      const answeredByPartner = (agent: AgentMindSpec): boolean => {
+        const tail = options.heard(agent.id).at(-1) ?? "";
+        return Boolean(tail) && !tail.startsWith(agent.name + ": ");
+      };
       const key = (agent: AgentMindSpec): number => (open ? tried : spoke).get(agent.id) ?? -1;
-      const speaker = present.filter((agent) => agent.id !== owed).sort((a, b) => key(a) - key(b))[0];
+      const speaker = present
+        .filter((agent) => agent.id !== owed || (present.length === 1 && answeredByPartner(agent)))
+        .sort((a, b) => key(a) - key(b))[0];
       if (!speaker) continue;
+      const roomPeers = partners.get(place) ?? present;
       busy.add(place);
       lastTurn.set(place, turnSeq += 1);
       tried.set(speaker.id, beat);
-      void line(speaker, place, present, beat).then((ok) => {
+      void line(speaker, place, roomPeers, beat).then((ok) => {
         if (ok) { spoke.set(speaker.id, beat); lastSpokenMinute.set(place, totalMinute); lastSpeaker.set(place, speaker.id); misses.set(place, 0); }
         else miss(place);
       }, (error: unknown) => {

@@ -198,9 +198,9 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     if (!options.narrator) throw Error("The narrator voice needs a model. Add one in Settings > Providers.");
     return lineOn(options.narrator, systemPrompt, prompt, { purpose: "narrator", agent });
   };
-  // A person with inner parts talks and deliberates on its own model, else on the narrator's; a voice on the narrator's.
+  // LLM bodies speak via their own `say` verb; mechanical bodies with inner parts or voice use roomTalk / councils.
   const talkModel = (spec: AgentMindSpec): RunModel | null =>
-    spec.parts?.length ? options.models[spec.id] ?? options.narrator : spec.voice ? options.narrator : null;
+    spec.body === "llm" ? null : spec.parts?.length ? options.models[spec.id] ?? options.narrator : spec.voice ? options.narrator : null;
   const records = lineRecords();
 
   let beat = 0;

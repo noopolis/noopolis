@@ -49,5 +49,5 @@ export function shouldConveneCouncil(input: CouncilGateInput): boolean {
   if (health.length > 0 && (input.healthChanged || ACUTE_HEALTH.test(health))) return true;
   if (input.news.some((item) => SALIENT_COUNCIL.test(item))) return true;
   if (input.heard.slice(-2).some((line) => SALIENT_COUNCIL.test(stripSpeaker(line)))) return true;
-  return input.speakerTurns % COUNCIL_CADENCE === 0;
+  return input.speakerTurns > 0 && input.speakerTurns % COUNCIL_CADENCE === 0;
 }

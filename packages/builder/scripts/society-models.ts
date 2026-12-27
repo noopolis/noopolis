@@ -1,6 +1,6 @@
 // Where a society session's model turns go. Hosted providers go through Daimon's own catalog and transports;
 // OpenAI-compatible endpoints and browser models go through the chat adapter; the test model is the fake stream.
-import type { AgentMindSpec, MindPlace } from "./society-bodies.ts";
+import { hash, type AgentMindSpec, type MindPlace } from "./society-bodies.ts";
 import { boundedHistory, chatStream, currentWake, parseToolCalls, textOnly, toolRounds, TOOL_ROUNDS, type ChatReply, type Complete } from "./chat-adapter.ts";
 import { decisionPrompt, decisionTools, REPLY, type Decision, type DecisionTargets } from "./chat-decision.ts";
 import { fakeStream } from "./society-fake.ts";
@@ -73,6 +73,8 @@ export function parseEndpointUsage(raw: EndpointUsage | undefined): ChatReply["u
   return { input, output, ...(cacheRead > 0 && { cacheRead }), ...(cacheWrite > 0 && { cacheWrite }) };
 }
 
+const supportsPromptCacheKey = (model: string): boolean => /^(?:gpt-|o[134](?:-|$)|codex)/i.test(model);
+
 /** One OpenAI-compatible chat call, tools sent natively; a reply that writes <tool_call> blocks is read too. */
 export function endpointComplete(baseUrl: string, key: string, model: string, send: typeof fetch = fetch, options?: EndpointOptions): Complete {
   let turn = 0;
@@ -82,7 +84,9 @@ export function endpointComplete(baseUrl: string, key: string, model: string, se
     const messages = options?.historyWakes && options.historyWakes > 1
       ? boundedHistory(request.messages, options.historyWakes)
       : currentWake(request.messages);
-    const payload: object = { model, messages, ...(tools.length && { tools }), stream: false };
+    const sys = messages.find((m) => m.role === "system")?.content;
+    const cacheKey = sys && supportsPromptCacheKey(model) ? "noopolis-" + hash(model + "\0" + sys).toString(16) : undefined;
+    const payload: object = { model, messages, ...(tools.length && { tools }), ...(cacheKey && { prompt_cache_key: cacheKey }), stream: false };
     const response = await send(baseUrl.replace(/\/+$/, "") + "/chat/completions", {
       method: "POST",
       headers: { ...options?.headers, "content-type": "application/json", ...(key && { authorization: "Bearer " + key }) },

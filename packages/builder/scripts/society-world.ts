@@ -47,7 +47,7 @@ const norm = (text: string): string => text.trim().toLowerCase().replace(/^@/, "
 export function atNames(agents: readonly { id: string; name: string }[]): Map<string, string> {
   const out = new Map<string, string>();
   for (const agent of agents) {
-    const base = (agent.name.split(" ")[0] ?? agent.id).toLowerCase().replace(/[^a-z0-9]/g, "") || agent.id;
+    const base = (agent.name.split(" ")[0] ?? agent.id).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "") || agent.id;
     let name = base;
     for (let n = 2; [...out.values()].includes(name); n += 1) name = base + n;
     out.set(agent.id, name);
