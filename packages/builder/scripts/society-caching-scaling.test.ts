@@ -96,6 +96,20 @@ describe("prompt prefix caching, cache telemetry, selective councils, and 24h sc
     expect(fields.tokens).toEqual({ input: 1400, output: 60, total: 1460, cacheRead: 1050 });
   });
 
+  it("retries transient 502/429 and network failures with backoff when retries > 0", async () => {
+    let calls = 0;
+    const flaky = (async () => {
+      calls += 1;
+      if (calls === 1) throw TypeError("fetch failed");
+      if (calls === 2) return new Response("bad gateway", { status: 502 });
+      return new Response(JSON.stringify({ choices: [{ message: { content: "Recovered." } }], usage: { prompt_tokens: 10, completion_tokens: 2 } }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const complete = endpointComplete("https://subproxy.local:8317/v1", "k", "gpt-6.1-terra", flaky, { retries: 3 });
+    const reply = await complete({ messages: [{ role: "user", content: "Hi" }], tools: [] });
+    expect(calls).toBe(3);
+    expect(reply.text).toBe("Recovered.");
+  });
+
   it("compacts multi-wake history in deterministic cache-preserving chunks over 200+ wakes", () => {
     const sys: ChatMessage = { role: "system", content: "Immutable system prompt." };
     const mkWake = (i: number): ChatMessage[] => [

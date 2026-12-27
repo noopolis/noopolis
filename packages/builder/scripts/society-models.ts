@@ -43,6 +43,8 @@ export interface EndpointOptions {
   headers?: Record<string, string> | undefined;
   /** When > 1, sends chunked bounded wake history (`boundedHistory`) instead of `currentWake` to preserve prefix caches. */
   historyWakes?: number | undefined;
+  /** Retry attempts on transient HTTP 429/5xx or network errors (defaults to 3 on real `fetch`, 0 on custom test `send`). */
+  retries?: number | undefined;
 }
 
 interface EndpointUsage {
@@ -75,9 +77,18 @@ export function parseEndpointUsage(raw: EndpointUsage | undefined): ChatReply["u
 
 const supportsPromptCacheKey = (model: string): boolean => /^(?:gpt-|o[134](?:-|$)|codex)/i.test(model);
 
+const RETRY_STATUS = new Set([408, 429, 500, 502, 503, 504]);
+const sleep = (ms: number, signal?: AbortSignal): Promise<void> => new Promise((resolve, reject) => {
+  if (signal?.aborted) { reject(signal.reason ?? Error("Aborted")); return; }
+  const timer = setTimeout(() => { signal?.removeEventListener("abort", onAbort); resolve(); }, ms);
+  const onAbort = (): void => { clearTimeout(timer); reject(signal?.reason ?? Error("Aborted")); };
+  signal?.addEventListener("abort", onAbort, { once: true });
+});
+
 /** One OpenAI-compatible chat call, tools sent natively; a reply that writes <tool_call> blocks is read too. */
 export function endpointComplete(baseUrl: string, key: string, model: string, send: typeof fetch = fetch, options?: EndpointOptions): Complete {
   let turn = 0;
+  const maxRetries = options?.retries ?? (send === fetch ? 3 : 0);
   return async (request, signal, hooks) => {
     turn += 1;
     const tools = toolRounds(request.messages) < TOOL_ROUNDS ? request.tools : [];
@@ -87,12 +98,23 @@ export function endpointComplete(baseUrl: string, key: string, model: string, se
     const sys = messages.find((m) => m.role === "system")?.content;
     const cacheKey = sys && supportsPromptCacheKey(model) ? "noopolis-" + hash(model + "\0" + sys).toString(16) : undefined;
     const payload: object = { model, messages, ...(tools.length && { tools }), ...(cacheKey && { prompt_cache_key: cacheKey }), stream: false };
-    const response = await send(baseUrl.replace(/\/+$/, "") + "/chat/completions", {
-      method: "POST",
-      headers: { ...options?.headers, "content-type": "application/json", ...(key && { authorization: "Bearer " + key }) },
-      body: JSON.stringify(hooks ? await hooks.payload(payload) : payload),
-      ...(signal && { signal }),
-    });
+    const bodyText = JSON.stringify(hooks ? await hooks.payload(payload) : payload);
+    const url = baseUrl.replace(/\/+$/, "") + "/chat/completions";
+    const headers = { ...options?.headers, "content-type": "application/json", ...(key && { authorization: "Bearer " + key }) };
+    let response: Response | undefined;
+    let lastErr: unknown;
+    for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+      try {
+        response = await send(url, { method: "POST", headers, body: bodyText, ...(signal && { signal }) });
+        if (response.ok || !RETRY_STATUS.has(response.status) || attempt === maxRetries) break;
+        await response.text().catch(() => "");
+      } catch (error) {
+        lastErr = error;
+        if (signal?.aborted || attempt === maxRetries) throw error;
+      }
+      await sleep(500 * Math.pow(2, attempt), signal);
+    }
+    if (!response) throw lastErr instanceof Error ? lastErr : Error("Endpoint request failed.");
     await hooks?.response(response.status, headerRecord(response.headers));
     if (!response.ok) throw Error("The endpoint answered " + response.status + ": " + (await response.text()).slice(0, 200));
     const body = await response.json() as { usage?: EndpointUsage; choices?: { message?: { content?: string | null; tool_calls?: { id?: string; function?: { name?: string; arguments?: string } }[] } }[] };
