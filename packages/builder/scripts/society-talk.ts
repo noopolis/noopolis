@@ -6,9 +6,9 @@ import { placeName, voiceRule, type AgentMindSpec, type WorldView } from "./soci
 import { deliberate, type Council, type CouncilPush, type CouncilStep, type ModelAsk } from "./society-council.ts";
 import { shouldConveneCouncil, type CouncilMode } from "./society-council-gate.ts";
 import { inWorld, IN_WORLD } from "./in-world.ts";
-import { dayStamp, FOCUS, nowDoing } from "./society-focus.ts";
+import { activityPhrase, dayStamp, FOCUS, FOCUS_TEACHER, nowDoing } from "./society-focus.ts";
 import { LONGEST_TEACHER, spokenLine } from "./society-talk-line.ts";
-import { REST, talkPulse } from "./society-talk-pulse.ts";
+import { hasInterruptiveNews, REST, talkPaceMinutes, talkPulse } from "./society-talk-pulse.ts";
 import { avoidRule, mentions, notAReply, spentSubjects, talkedAbout, vocabulary, type PlaceLine, type TurnedDown } from "./society-talk-repeats.ts";
 
 export { spokenLine } from "./society-talk-line.ts";
@@ -57,7 +57,7 @@ export interface TalkOptions {
   /** The named things the agent's place offers to talk about (its menu): one the talk keeps coming back to is spent. */
   subjects?: (agent: string) => string[];
   /** Personal memories recalled from Mneme for this speaker and scene cue. */
-  memories?: (agent: string, cue: string) => Promise<string[]> | string[];
+  memories?: (agent: string, cue: string, recentlyUsed?: ReadonlySet<string>) => Promise<string[]> | string[];
   /** Current bodily/health status for this speaker (symptoms, treatment, exposure anxiety). */
   health?: (agent: string) => string;
   /** Optional priority bonus per place (higher runs sooner when turns are queued across multiple rooms). */
@@ -80,11 +80,13 @@ export function talkSystem(
   return "You are " + speaker.name + (speaker.role ? ", " + speaker.role : "") + "."
     + (speaker.duties ? " " + speaker.duties : "")
     + (speaker.story ? " " + speaker.story : "")
-    + " " + FOCUS + (teacher
-      ? " Speak naturally as yourself in 2-4 sentences, weaving in recalled memories, your daily routine, or a brief story when it fits."
-      : " Speak as yourself in one line, under 20 words.")
-    + " Answer the last thing said (or open with what you are here for right now if nobody has spoken yet), then carry it on: news, a question, a next step, a problem."
-    + " If the talk drifted off into fancy, bring it back to what you are here for. Do not greet again. "
+    + " " + (teacher ? FOCUS_TEACHER : FOCUS)
+    + (teacher
+      ? " Speak naturally as yourself. Usually 1-2 sentences, sometimes just a few words; up to 4-5 sentences when telling a story or sharing a memory."
+        + " Answer the last thing said (or open naturally if nobody has spoken yet). Stay with the topic, add a detail, tease, share a memory, or let it shift naturally. Do not greet again. "
+      : " Speak as yourself in one line, under 20 words."
+        + " Answer the last thing said (or open with what you are here for right now if nobody has spoken yet), then carry it on: news, a question, a next step, a problem."
+        + " If the talk drifted off into fancy, bring it back to what you are here for. Do not greet again. ")
     + IN_WORLD + voiceRule(speaker);
 }
 
@@ -95,6 +97,7 @@ const covered = (words: readonly string[], spent: readonly string[], open: reado
     + [...open, "someone here", "your next task"].join(", ") + "." : "") + (spent.length ? " Leave " + spent.join(" and ") + " be until something new happens to it." : "");
 
 const textOf = (line: string): string => line.slice(line.indexOf(": ") + 2).replace(/[“”]/g, "");
+const stripSpeaker = (line: string): string => line.replace(/^[^:\n]{1,40}:\s+/, "");
 
 /** Starts the talk; call the returned function once per beat. */
 export function roomTalk(options: TalkOptions): (beat: number) => void {
@@ -115,12 +118,16 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
   const today = new Map<string, PlaceLine[]>();
   const won = new Map<string, string[]>();
   const speakerTurns = new Map<string, number>();
+  const lastSpokenMinute = new Map<string, number>();
+  const lastHealth = new Map<string, string>();
+  const recentlyRecalled = new Map<string, string[]>();
   const names = agents.map((agent) => agent.name);
   const pulse = talkPulse(options.news);
   const teacher = options.localModel === false;
   const councilMode: CouncilMode = options.councilMode ?? "always";
   const heardCap = teacher ? HEARD_TEACHER : HEARD;
-  let now = 0, minute = -1;
+  const recallWindow = teacher ? 12 : 6;
+  let now = 0, clockDay = 0, lastClockMinute = -1, lastViewDay: number | undefined = view.day, totalMinute = 0, clockMoved = false;
 
   const line = async (speaker: AgentMindSpec, place: string, present: readonly AgentMindSpec[], at: number): Promise<boolean> => {
     const model = options.speak(speaker);
@@ -133,8 +140,8 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
       return reply;
     };
     const said = today.get(place) ?? [];
-    // After a rest the talk starts over from what happened, without the loop that came before it.
-    const kept = pulse.heard(place, said.length, heardCap);
+    // After a rest in local mode the talk starts fresh; teacher mode keeps 2 trailing lines for continuity.
+    const kept = pulse.heard(place, said.length, heardCap, teacher ? 2 : 0);
     const heard = (kept ? options.heard(speaker.id).slice(-kept) : []).map((entry) => entry.replace(/[“”]/g, ""));
     const news = pulse.news(place);
     // A named subject the last lines here kept coming back to is spent until something happens to it (an order, a cup
@@ -148,8 +155,11 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     const activity = view.where(speaker.id).activity;
     const doingNow = nowDoing(speaker, view, activity);
     const health = options.health?.(speaker.id) ?? "";
-    const cue = [others, placeName(view, place), doingNow, ...heard, ...news, health].filter(Boolean).join(" ");
-    const memories = (await options.memories?.(speaker.id, cue)) ?? [];
+    const prevHealth = lastHealth.get(speaker.id);
+    const healthChanged = prevHealth !== undefined ? health !== prevHealth : health.trim().length > 0;
+    const cue = [...heard.slice(-3).map(stripSpeaker), ...news, health, activityPhrase(activity)].filter(Boolean).join(" ");
+    const recentSet = new Set(recentlyRecalled.get(speaker.id) ?? []);
+    const memories = (await options.memories?.(speaker.id, cue, recentSet)) ?? [];
     let text: string | null;
     let council: Omit<Council, "said"> | undefined;
     const useCouncil = Boolean(speaker.parts?.length) && shouldConveneCouncil({
@@ -158,8 +168,9 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
       won: won.get(speaker.id) ?? [],
       speakerTurns: speakerTurns.get(speaker.id) ?? 0,
       saidCount: said.length,
-      heard, news, health,
+      heard, news, health, healthChanged,
       avoidCount: avoid.length,
+      localModel: !teacher,
     });
     if (useCouncil) {
       const where = placeName(view, place);
@@ -168,7 +179,7 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
         speaker, others, where, cast,
         doing: [doingNow, news.length ? "Just now here: " + news.join("; ") + "." : ""].filter(Boolean).join(" "),
         time: stamp, heard, ask: model, step, avoid, won: won.get(speaker.id) ?? [],
-        talked: [...spent, ...talkedAbout(said, names)],
+        talked: teacher ? spent : [...spent, ...talkedAbout(said, names)],
         ...(memories.length && { memories }),
         ...(health && { health }),
         localModel: !teacher,
@@ -185,17 +196,22 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
         + (health ? " How you feel right now: " + health : "")
         + (memories.length ? " What you remember: " + memories.join(" | ") + "." : "")
         + (news.length ? " Just now here: " + news.join("; ") + ". Start from that." : "")
-        + covered(talkedAbout(said, names), spent, open)
-        + (heard.length ? "" : " Open with what you are here for right now.")
+        + covered(teacher ? [] : talkedAbout(said, names), spent, open)
+        + (heard.length ? "" : teacher ? " Start the conversation naturally." : " Open with what you are here for right now.")
         + avoidRule(avoid);
       const prompt = situation + "\n\n" + (heard.length ? "What was said so far:\n" + heard.join("\n") + "\n" : "") + speaker.name + ":";
       text = inWorld(spokenLine(await ask(system, prompt), speaker.name, teacher ? { maxLength: LONGEST_TEACHER, rich: true } : undefined));
     }
-    // A line that says again what was said here today, or what the speaker said anywhere, is no reply; nor is one that
-    // opens like a recent line or answers a question with a question.
-    const own = options.heard(speaker.id).filter((entry) => entry.startsWith(speaker.name + ": ")).map((entry) => ({ who: speaker.id, text: textOf(entry) }));
+    // A line that says again what was said here today, or what the speaker said recently elsewhere, is no reply; nor is
+    // one that opens like a recent line or answers a question with a question.
+    const inRoom = new Set(said.map((entry) => entry.text));
+    const own = options.heard(speaker.id)
+      .filter((entry) => entry.startsWith(speaker.name + ": "))
+      .map((entry) => ({ who: speaker.id, text: textOf(entry) }))
+      .filter((entry) => !inRoom.has(entry.text))
+      .slice(teacher ? -4 : -HEARD);
     const worn = text ? spent.find((subject) => mentions(text ?? "", subject)) : undefined;
-    const why = text ? notAReply(text, speaker.id, [...own, ...said], vocabulary([cast, speaker.role ?? "", speaker.duties ?? ""].join(" "))) || (worn ? "it brings up the " + worn + " again" : "") : "";
+    const why = text ? notAReply(text, speaker.id, [...own, ...said], vocabulary([cast, speaker.role ?? "", speaker.duties ?? ""].join(" ")), { names, wornAt: teacher ? 6 : 4 }) || (worn ? "it brings up the " + worn + " again" : "") : "";
     if (!text || why) {
       if (text) turnedDown.set(speaker.id, [...avoid, { text, why }].slice(-3));
       if (council) options.inner?.(speaker.id, at, { dropped: text ?? "", why: why || "it breaks the scene" });
@@ -212,6 +228,11 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     if (!awake(speaker)) return false;
     today.set(place, [...said, { who: speaker.id, text }]);
     speakerTurns.set(speaker.id, (speakerTurns.get(speaker.id) ?? 0) + 1);
+    lastHealth.set(speaker.id, health);
+    if (memories.length) {
+      const prev = recentlyRecalled.get(speaker.id) ?? [];
+      recentlyRecalled.set(speaker.id, [...prev, ...memories.map((item) => item.trim().toLowerCase())].slice(-recallWindow));
+    }
     pulse.answered(place);
     if (council) {
       won.set(speaker.id, [...(won.get(speaker.id) ?? []), council.winner].slice(-64));
@@ -229,15 +250,34 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     const count = (misses.get(place) ?? 0) + 1;
     misses.set(place, count >= REST ? 0 : count);
     if (count < REST) return;
-    pulse.rest(place, minute);
+    pulse.rest(place, totalMinute);
     for (const agent of agents) if (view.where(agent.id).place === place) turnedDown.delete(agent.id);
+  };
+
+  const readyByPace = (place: string, present: readonly AgentMindSpec[]): boolean => {
+    if (!teacher || !clockMoved) return true;
+    const lastAt = lastSpokenMinute.get(place);
+    if (lastAt === undefined) return true;
+    if (hasInterruptiveNews(pulse.news(place))) return true;
+    return totalMinute - lastAt >= talkPaceMinutes(present.map((agent) => view.where(agent.id).activity));
   };
 
   return (beat) => {
     now = beat;
-    // A new day starts the day's talk afresh.
-    if (view.minute < minute) today.clear();
-    minute = view.minute;
+    // A new day starts the day's talk afresh while keeping monotonic totalMinute across midnight.
+    const dayRolled = view.day !== undefined
+      ? (lastViewDay !== undefined && view.day > lastViewDay)
+      : (lastClockMinute >= 0 && view.minute < lastClockMinute);
+    if (dayRolled) {
+      if (view.day === undefined) clockDay += 1;
+      today.clear();
+      pulse.newDay();
+    }
+    if (view.day !== undefined) lastViewDay = view.day;
+    const prevTotal = lastClockMinute >= 0 ? totalMinute : -1;
+    lastClockMinute = view.minute;
+    totalMinute = (view.day ?? clockDay) * 1440 + view.minute;
+    if (prevTotal >= 0 && totalMinute > prevTotal) clockMoved = true;
     const here = new Map<string, AgentMindSpec[]>(), everyone = new Map<string, AgentMindSpec[]>();
     for (const agent of agents) {
       const where = view.where(agent.id);
@@ -245,12 +285,13 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
       everyone.set(where.place, [...everyone.get(where.place) ?? [], agent]);
       if ((agent.voice || agent.parts?.length) && options.speak(agent)) here.set(where.place, [...here.get(where.place) ?? [], agent]);
     }
-    pulse.observe(everyone, minute);
+    pulse.observe(everyone, totalMinute);
     // Round-robin across occupied rooms (with optional priority boost for urgent health/news events),
-    // and optional concurrency limit so a single browser GPU completes one full Jungian council cleanly at a time.
+    // and optional concurrency limit so rooms finish cleanly without bursting simultaneously.
     const candidates = [...here.entries()].filter(([place, present]) =>
       present.length >= 2 && !busy.has(place) && beat - (lastLine.get(place) ?? -PAUSE) >= PAUSE
-      && !pulse.resting(place, minute, today.get(place)?.length ?? 0),
+      && !pulse.resting(place, totalMinute, today.get(place)?.length ?? 0)
+      && readyByPace(place, present),
     );
     candidates.sort(([a], [b]) => {
       const pa = options.priority?.(a) ?? 0, pb = options.priority?.(b) ?? 0;
@@ -270,7 +311,7 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
       lastTurn.set(place, turnSeq += 1);
       tried.set(speaker.id, beat);
       void line(speaker, place, present, beat).then((ok) => {
-        if (ok) { spoke.set(speaker.id, beat); lastSpeaker.set(place, speaker.id); misses.set(place, 0); }
+        if (ok) { spoke.set(speaker.id, beat); lastSpokenMinute.set(place, totalMinute); lastSpeaker.set(place, speaker.id); misses.set(place, 0); }
         else miss(place);
       }, (error: unknown) => {
         miss(place);

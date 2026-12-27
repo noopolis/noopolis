@@ -168,6 +168,8 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
         if (!stopped) post({ kind: "say", agent: id, place, where: placeName(view, place), text, beat, time: view.time, ...manner, reason: "its own decision" });
       },
       wake: (id) => { wakeNext.add(id); },
+      phoned: (from, to) => bridge.onPhone(from, to),
+      handed: (from, to, item) => bridge.onHand(from, to, item),
     }, spec.id);
     const contacts = agents.filter((agent) => agent.id !== spec.id).map((agent) => agent.name + " @" + (world.handles.get(agent.id) ?? agent.id)).join(", ");
     const bank = agentMemory(mind, spec.id);
@@ -241,7 +243,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       const reach = reachableNetworks(networks, { id: spec.id, items: me.items }, here);
       const news = await unreadNews(transport, world, agents, spec.id, reach);
       const parts = wakeParts(world.wakeInput(spec.id, { reach: reach.map((n) => networkName(n) + (n.how === "item" ? " (" + (n.item ?? "phone") + ")" : "")), ...news }));
-      parts.where = [parts.where, cast(spec.id)].filter(Boolean).join(" ");
+      parts.where = [parts.where, cast(spec.id), bridge.health(spec.id)].filter(Boolean).join(" ");
       const ask = mind.formatWorldWake(parts);
       world.log("wake", { agent: spec.id, beat: at, text: ask });
       me.notes = [];
@@ -268,7 +270,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     onCouncil: (council) => { if (!stopped) post({ kind: "council", agent: council.agent, council }); },
     onInner: (agent, at, step) => { if (!stopped) post({ kind: "inner", agent, beat: at, step }); },
     onAct: (agent, body, text, reason, go) => { if (!stopped) post({ kind: "act", agent, body, text, reason, beat, time: view.time, ...(go && { go }) }); },
-    onFailed: (error) => state(scrub(error)),
+    onWake: (id) => { wakeNext.add(id); }, onFailed: (error) => state(scrub(error)),
   });
   // A body without a model dresses for the weather through the wear and take off actions where it stands.
   const dress = (spec: AgentMindSpec, at: number): void => {

@@ -23,8 +23,11 @@ const show = (d: Window): number => Math.max(EVENING + 10, d.end + 25);
 const at = (time: string): number => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 const wrap = (minute: number): number => ((minute % 1440) + 1440) % 1440;
 
-/** Whether a person works at home: they carry a laptop or a computer. */
+const child = (person: Person): boolean => person.age !== undefined && person.age < 14;
+
+/** A laptop enables remote work for an adult whose role allows it. */
 export const worksAtHome = (person: Person): boolean =>
+  !child(person) && !/\b(?:retired|retiree|cashier)\b/iu.test(person.role) &&
   (person.items ?? []).some((item) => /laptop|computer/iu.test(item.label ?? item.id));
 
 /** When the household goes to bed: after its dinner, never before half past ten. */
@@ -74,25 +77,53 @@ function keeperDay(b: Window, l: Window, d: Window, sleep: number, wake: number,
   ];
 }
 
+// Children use the book, game and television poses, without taking a turn at the stove or on the phone.
+function childDay(wake: number, sleep: number): Span[] {
+  return [
+    { from: wake, to: wake + 10, act: "bath" },
+    { from: 10 * 60 + 30, to: 11 * 60, act: "game" },
+    { from: 12 * 60 + 30, to: LUNCH.start, act: "tv" },
+    { from: LUNCH.end + 15, to: LUNCH.end + 25, act: "bath" },
+    { from: 15 * 60, to: 16 * 60, act: "game" },
+    { from: 17 * 60, to: 17 * 60 + 30, act: "window" },
+    { from: EVENING, to: EVENING + 45, act: "tv" },
+    { from: sleep - 30, to: sleep - 20, act: "bath" },
+    { from: sleep - 20, to: sleep, act: "read" },
+  ];
+}
+
+function windowSpans(moment: HomeMoment): Span[] {
+  const from = at(moment.at), to = from + moment.minutes;
+  // For the 21:00 balcony applause, gather at the window first and join the neighbourhood on the hour.
+  const hour = 21 * 60;
+  if (moment.act === "applaud" && from < hour - 1 && to > hour && from >= hour - 10) {
+    return [{ from, to: hour - 1, act: "window" }, { from: hour - 1, to: Math.min(to, hour + 5), act: "applaud" }];
+  }
+  return [{ from, to, act: moment.act }];
+}
+
 interface Day { wake: number; sleep: number; spans: Span[]; evening: StayActivity; daytime: StayActivity }
 const days = new WeakMap<HouseholdMeals, Map<string, Day>>();
 
 function dayOf(members: readonly Person[], index: number, meals: HouseholdMeals, moments: readonly HomeMoment[]): Day {
-  const person = members[index], key = `${person?.id}|${index}|${moments.map((m) => m.at + m.minutes + m.act).join()}`;
+  const person = members[index]!;
+  const key = `${person.id}|${person.age}|${person.role}|${index}|${members.length}|${moments.map((m) => m.at + m.minutes + m.act).join()}`;
   let byMember = days.get(meals);
   if (!byMember) days.set(meals, byMember = new Map());
   const kept = byMember.get(key);
   if (kept) return kept;
-  const workers = members.filter(worksAtHome), worker = workers.length ? workers.includes(person!) : index === 0;
-  const keepers = members.filter((member) => !(workers.length ? worksAtHome(member) : member === members[0]));
-  const k = Math.max(0, keepers.indexOf(person!)), b = meals.breakfast, d = meals.dinner, sleep = bedtimeOf(meals) + Math.min(index, 5);
+  const kid = child(person);
+  const workers = members.length === 1 && (person.age ?? 0) >= 65 ? [] : members.filter(worksAtHome);
+  const worker = workers.includes(person);
+  const keepers = members.filter((member) => !child(member) && !workers.includes(member));
+  const k = Math.max(0, keepers.indexOf(person)), b = meals.breakfast, d = meals.dinner, sleep = bedtimeOf(meals) + Math.min(index, 5);
   // The worker gets up first; the keeper lies in a little longer and makes breakfast.
-  const wake = b.start - (worker ? 45 + Math.max(0, workers.indexOf(person!)) * 4 : 30) + (worker ? 0 : k * 4);
+  const wake = b.start - (worker ? 45 + workers.indexOf(person) * 4 : kid ? 15 : 30 - k * 4);
   const meal = (w: Window): Span => ({ from: w.start, to: w.end, act: "eat" });
-  const together: Span[] = moments.map((m) => ({ from: at(m.at), to: at(m.at) + m.minutes, act: m.act }));
-  const own = worker ? workerDay(b, LUNCH, d, sleep, wake) : keeperDay(b, LUNCH, d, sleep, wake, k === 0 && keepers.length > 0, k);
+  const together = moments.flatMap(windowSpans);
+  const own = kid ? childDay(wake, sleep) : worker ? workerDay(b, LUNCH, d, sleep, wake) : keeperDay(b, LUNCH, d, sleep, wake, k === 0, k);
   const day: Day = { wake, sleep, spans: [...together, meal(b), meal(LUNCH), meal(d), ...own].filter((s) => s.to > s.from),
-    evening: worker ? "sofa" : "game", daytime: worker ? "read" : "tinker" };
+    evening: worker ? "sofa" : "game", daytime: worker || kid ? "read" : "tinker" };
   byMember.set(key, day);
   return day;
 }

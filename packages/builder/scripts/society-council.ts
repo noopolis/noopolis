@@ -18,8 +18,10 @@ export interface Council { agent: string; place: string; time: string; beat: num
 
 /** Councils in a row one part may lead before the person turns to another. */
 export const STREAK = 2;
-/** Councils a part may go unheeded before it breaks through and leads. */
+/** Councils a part may go unheeded before it breaks through and leads (compact local models). */
 export const HELD_BACK = 8;
+/** Councils a part may go unheeded before it breaks through in teacher mode (`localModel === false`). */
+export const HELD_BACK_TEACHER = 16;
 
 export interface DeliberateInput {
   speaker: Pick<AgentMindSpec, "name" | "role" | "story" | "duties" | "soul" | "parts">;
@@ -65,11 +67,11 @@ export function closestPart(line: string, pushes: readonly CouncilPush[]): strin
   return best;
 }
 
-/** Which parts the person may follow this time. A part unheeded for HELD_BACK councils breaks through (the longest
+/** Which parts the person may follow this time. A part unheeded for `heldBack` councils breaks through (the longest
  * held back, the first on a tie); otherwise any part but one that led the last STREAK councils. */
-export function voiceChoice(parts: readonly string[], won: readonly string[]): { open: string[]; held?: string; note?: string } {
+export function voiceChoice(parts: readonly string[], won: readonly string[], heldBack = HELD_BACK): { open: string[]; held?: string; note?: string } {
   const unheeded = (part: string): number => won.length - 1 - won.lastIndexOf(part);
-  const held = parts.reduce<string | undefined>((best, part) => (unheeded(part) >= HELD_BACK && (!best || unheeded(part) > unheeded(best)) ? part : best), undefined);
+  const held = parts.reduce<string | undefined>((best, part) => (unheeded(part) >= heldBack && (!best || unheeded(part) > unheeded(best)) ? part : best), undefined);
   if (held) return { open: [held], held, note: held + " was held back for " + unheeded(held) + " lines and broke through" };
   const last = won.at(-1);
   const tired = last && won.length >= STREAK && won.slice(-STREAK).every((part) => part === last) ? last : undefined;
@@ -109,18 +111,23 @@ const scene = (input: DeliberateInput): string => {
     + (lines.length ? "What was said so far:\n" + lines.join("\n") : "Nobody has spoken yet.");
 };
 
-/** The rule that keeps every council line plain: small models drift into poetry, emojis and other languages. */
-const PLAIN = "Use plain everyday English about real things: what you are doing now, your work and duties, the day, money, the people here."
-  + " Keep mostly to the matter at hand; a little small talk is fine. No daydreams, metaphors, poetry, emojis, markdown or stage directions."
-  + " Never mention bodies, agents, models, programs, simulations or assistants.";
+/** The rule that keeps compact local-model council lines plain: small models drift into poetry, emojis and other languages. */
+const PLAIN = "Use plain everyday English about real things: what you are doing now, your work and duties, the day, food, money, memories, jokes, the people here."
+  + " Keep mostly to the matter at hand; ordinary domestic talk is fine. No daydreams, metaphors, poetry, emojis, markdown or stage directions."
+  + " Never mention AI, LLMs, chatbots, NPCs, language models, algorithms, or simulations.";
 
-/** What the talk asks of the person now: an answer when the last line asked it something, else to move the talk on. */
+/** Natural everyday language rule for frontier/endpoint teacher councils (`localModel === false`). */
+const PLAIN_TEACHER = "Use plain everyday English about real life: what you are doing now, food, memories, gossip, jokes, affection, gentle teasing, brief stories, work, money, and the people here."
+  + " No poetry, emojis, markdown, or stage directions."
+  + " Never mention AI, LLMs, chatbots, NPCs, language models, algorithms, or simulations.";
+
+/** What the talk asks of the person now: an answer when the last line asked it something, else to respond naturally. */
 const owed = (input: DeliberateInput): string => {
   const last = input.heard.at(-1) ?? "";
-  if (!last || last.startsWith(input.speaker.name + ": ")) return input.heard.length ? " Move the talk on." : " Start the conversation.";
+  if (!last || last.startsWith(input.speaker.name + ": ")) return input.heard.length ? " Pick up the conversation naturally or bring up something new." : " Start the conversation.";
   const text = last.slice(last.indexOf(": ") + 2);
   return asksOnly(text.replace(/[“”]/g, "")) ? " You were just asked something: answer it first, in a statement, not a question."
-    : " Answer the last thing said, then move the talk on: no going back over what was already talked about.";
+    : " Answer the last thing said. Stay with it, add a detail, tease, share a memory, or let it shift naturally.";
 };
 
 /** The immutable per-person system prompt shared across every inner-voice call and the final decision call so prefix
@@ -133,18 +140,20 @@ export function councilSystem(
     + (speaker.story ? " " + speaker.story : "") + (speaker.duties ? " " + speaker.duties : "");
   const adviceLen = teacher ? "in 1-2 crisp sentences (up to 45 words)" : "under 20 words";
   const delivery = teacher
-    ? "out loud in 2-4 natural sentences, weaving in recalled memories, feelings, or your daily routine (a brief story or concrete detail is welcome)."
+    ? "out loud. Usually 1-2 sentences, sometimes just a few words; up to 4-5 sentences when telling a story or sharing a memory."
     : "out loud, under 25 words.";
   return "You are inside the mind of " + who
     + " Before " + speaker.name + " speaks to the people present, their inner voices hold a private council; nobody but " + speaker.name + "'s other inner voices ever hears it."
     + " When asked as an inner voice: push for what you want " + adviceLen
-    + ", starting with a verb (Tell, Admit, Answer, Joke, Hide, Suggest, Ask, Warn, Check, Change the subject...)."
+    + ", starting with a verb (Tell, Admit, Answer, Joke, Hide, Suggest, Ask, Warn, Check, Remember, Tease, Thank, Comfort, Say little, Change the subject...)."
     + " Advice only, never the line itself; never repeat another voice's advice, and disagree when you want something else."
     + " When asked as " + speaker.name + " to decide: follow one inner voice (or the one breaking through) and "
     + (teacher ? "speak naturally " : "say one line ") + delivery
-    + " Answer what was asked or said, move the talk on, and never repeat something you already said."
+    + (teacher
+      ? " Answer what was asked or said, let the talk stay on a story or shift naturally, and never repeat something you already said."
+      : " Answer what was asked or said, move the talk on, and never repeat something you already said.")
     + " Speak directly in first person (I, you, we); never write third-person narration. "
-    + PLAIN + voiceRule(speaker);
+    + (teacher ? PLAIN_TEACHER : PLAIN) + voiceRule(speaker);
 }
 
 /** Runs one council: every part pushes once, then the person follows one it may follow and says a line. */
@@ -175,12 +184,12 @@ export async function deliberate(input: DeliberateInput): Promise<Deliberation> 
     if (text) pushes.push({ part: part.name, text });
     input.step?.({ part: part.name, ...(text && { text }) });
   }
-  const choice = voiceChoice(pushes.map((push) => push.part), input.won ?? []);
+  const choice = voiceChoice(pushes.map((push) => push.part), input.won ?? [], teacher ? HELD_BACK_TEACHER : HELD_BACK);
   const allowed = pushes.filter((push) => choice.open.includes(push.part));
   const open = allowed.length ? allowed : pushes;
   const forced = choice.held && allowed.length ? choice.held : undefined;
   const directive = [
-    forced ? "Your " + forced + " wins this time: you cannot hold it back any longer. Say what it pushes for to " + to + "."
+    forced ? "Let your " + forced + " colour this line: a slip, a hint, a change of tone, or say it outright if asked directly."
       : "Now decide as " + speaker.name + ": follow one of your inner voices and speak to " + to + ".",
     owed(input).trim(),
     avoidRule(input.avoid ?? []).trim(),

@@ -7,12 +7,39 @@
 export const REST = 10;
 /** Minutes a resting room stays quiet when nothing else happens. */
 export const QUIET = 10;
+/** Sim-minute pacing tiers in teacher mode (`localModel === false`). */
+export const PACE_SOCIAL = 2;
+export const PACE_AMBIENT = 5;
+export const PACE_QUIET = 15;
 /** The newest happenings a prompt names. */
 const KEPT = 4;
 
-const clock = (minute: number): string => String(Math.floor(minute / 60) % 24).padStart(2, "0") + ":" + String(Math.floor(minute % 60)).padStart(2, "0");
+const SOCIAL_ACTIVITIES = new Set(["eat", "cook", "sofa", "meme", "laugh", "applaud"]);
+const AMBIENT_ACTIVITIES = new Set(["tv", "game", "stove", "fridge", "sink", "window"]);
+const QUIET_ACTIVITIES = new Set(["read", "work", "tinker", "call", "scroll", "bath"]);
+const ROUTINE_SOLO_NOTE = /\bstarted\s+(?:reading|working|fixing|washing|checking|looking|watching|taking a phone)\b/i;
 
-interface Room { who: Map<string, string>; news: string[]; rest?: number | undefined; since: number; restart?: number }
+/** Sim-minute target gap between lines in a room given the activities of those present.
+ * Rooms with no home activity (shops, clinics) or any social activity pace briskly;
+ * quiet solo blocks pace slowly unless interruptive news arrives. */
+export function talkPaceMinutes(activities: readonly (string | undefined)[]): number {
+  let pace = PACE_QUIET;
+  for (const activity of activities) {
+    if (!activity || SOCIAL_ACTIVITIES.has(activity)) return PACE_SOCIAL;
+    if (AMBIENT_ACTIVITIES.has(activity)) pace = Math.min(pace, PACE_AMBIENT);
+    else if (!QUIET_ACTIVITIES.has(activity)) return PACE_SOCIAL;
+  }
+  return activities.length ? pace : PACE_SOCIAL;
+}
+
+/** True when pending room news should interrupt a quiet pacing gap (arrivals, departures, health, service, or social shifts). */
+export const hasInterruptiveNews = (news: readonly string[]): boolean =>
+  news.some((item) => !/^it has been quiet here/i.test(item) && !ROUTINE_SOLO_NOTE.test(item));
+
+const clock = (minute: number): string => String(Math.floor(minute / 60) % 24).padStart(2, "0") + ":" + String(Math.floor(minute % 60)).padStart(2, "0");
+const elapsed = (minute: number, start: number): number => (minute >= start ? minute - start : minute + 1440 - start);
+
+interface Room { who: Map<string, string>; news: string[]; rest?: number | undefined; since: number; restart?: number | undefined }
 
 /** One room's pulse per place: who is there, what happened since the last line, and whether the talk rests. */
 export function talkPulse(news?: (place: string, since: number) => string[]) {
@@ -43,7 +70,7 @@ export function talkPulse(news?: (place: string, since: number) => string[]) {
     resting(place: string, minute: number, said: number): boolean {
       const r = room(place, minute);
       if (r.rest === undefined) return false;
-      if (!r.news.length && minute - r.rest < QUIET) return true;
+      if (!r.news.length && elapsed(minute, r.rest) < QUIET) return true;
       if (!r.news.length) r.news = ["it has been quiet here since " + clock(r.rest) + "; it is " + clock(minute) + " now"];
       r.rest = undefined;
       r.restart = said;
@@ -51,14 +78,16 @@ export function talkPulse(news?: (place: string, since: number) => string[]) {
     },
     /** Rests the place's talk; what it could not get going on is old news by the time it wakes. */
     rest(place: string, minute: number): void { const r = room(place, minute); r.rest = minute; r.news = []; },
+    /** Clears rest restart cursors when a new day starts afresh. */
+    newDay(): void { for (const r of rooms.values()) r.restart = undefined; },
     /** What happened in the place since its last line, oldest first. */
     news: (place: string): readonly string[] => rooms.get(place)?.news ?? [],
     /** A line was said: what happened is answered. */
     answered(place: string): void { const r = rooms.get(place); if (r) r.news = []; },
-    /** How many lines of the place's talk a speaker hears: those since it last woke from rest, else `all`. */
-    heard(place: string, said: number, all: number): number {
+    /** How many lines of the place's talk a speaker hears: those since it last woke from rest plus `carry`, else `all`. */
+    heard(place: string, said: number, all: number, carry = 0): number {
       const restart = rooms.get(place)?.restart;
-      return restart === undefined ? all : Math.min(all, said - restart);
+      return restart === undefined ? all : Math.min(all, Math.max(0, said - restart) + carry);
     },
   };
 }

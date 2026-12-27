@@ -26,7 +26,7 @@ const usage = "Usage: noopolis [folder] [--port N]\n       noopolis create <soci
   "       noopolis validate <folder> [--json]\n       noopolis compile <folder> --out <empty-dir>\n       noopolis open <folder> [--port N]\n" +
   "       noopolis run <folder-or-slug> [--days N | --ticks N] [--seed S] [--out <dir>]\n" +
   "                    (--test-model | --endpoint <url> --model <id> [--api-key <key>] [--caller <name>])\n" +
-  "                    [--council-mode always|selective] [--history-wakes N]\n" +
+  "                    [--council-mode always|selective] [--history-wakes N] [--start-minute N] [--llm-agents ids|all]\n" +
   "                    [--beat-ticks N] [--sim-seconds-per-tick N] [--include-private]\n" +
   "       noopolis extract <run-dir...> --out <empty-dir> [--private-dir <dir>]\n" +
   "                        [--val-ratio 0.1] [--test-ratio 0.1] [--redact-pattern <regex>]\n";
@@ -81,7 +81,7 @@ export function parseRunArgs(argv: string[]): HeadlessOptions {
     args: argv, allowPositionals: true,
     options: {
       days: string, ticks: string, seed: string, out: string, endpoint: string, model: string, "api-key": string,
-      caller: string, "council-mode": string, "history-wakes": string,
+      caller: string, "council-mode": string, "history-wakes": string, "start-minute": string, "llm-agents": string,
       "test-model": { type: "boolean" }, "beat-ticks": string, "sim-seconds-per-tick": string, "include-private": { type: "boolean" },
     },
   });
@@ -109,6 +109,17 @@ export function parseRunArgs(argv: string[]): HeadlessOptions {
     if (values["council-mode"] !== "always" && values["council-mode"] !== "selective")
       throw Error("Expected always or selective for --council-mode.");
     options.councilMode = values["council-mode"];
+  }
+  if (values["start-minute"] !== undefined) {
+    const start = Number(values["start-minute"]);
+    if (!/^\d+$/u.test(values["start-minute"]) || !Number.isSafeInteger(start) || start < 0 || start >= 1440)
+      throw Error("Expected an integer in 0..1439 for --start-minute");
+    options.startMinute = start;
+  }
+  if (values["llm-agents"]) {
+    const ids = values["llm-agents"].split(",").map((id) => id.trim()).filter(Boolean);
+    if (!ids.length) throw Error("Missing value for --llm-agents");
+    options.llmAgents = ids;
   }
   if (values["include-private"]) options.includePrivate = true;
   const numbers = [["days", "days"], ["ticks", "ticks"], ["beat-ticks", "beatTicks"], ["sim-seconds-per-tick", "simSecondsPerTick"], ["history-wakes", "historyWakes"]] as const;

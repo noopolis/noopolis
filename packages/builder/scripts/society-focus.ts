@@ -5,10 +5,14 @@ import { clockTime } from "@noopolis/model";
 import { placeName, type AgentMindSpec, type WorldView } from "./society-bodies.ts";
 import type { WorldEntry, WorldPlace } from "./society-world.ts";
 
-/** The rule that keeps talk on the matter at hand: work, role and the moment first, a little small talk allowed. */
+/** The rule that keeps compact local-model talk grounded in the work at hand. */
 export const FOCUS = "Talk like people in the middle of their day: mostly about what you are doing here and now: your job and duties if you work"
-  + " here, else what brought you here, and your schedule. A little small talk now and then is fine. Keep to real, concrete things: no daydreams,"
+  + " here, else what brought you here, and your schedule. Ordinary talk about food, memories, jokes, gossip, or affection is fine too. Keep to real, concrete things: no daydreams,"
   + " fantasies, made-up wonders or poetry.";
+
+/** Natural everyday conversation rule for frontier/endpoint teacher models (`localModel === false`). */
+export const FOCUS_TEACHER = "Talk like real people sharing a room: what you are doing now, food, memories, gossip, jokes, affection, gentle teasing, brief stories, work, or worries."
+  + " Keep to real, concrete life: no poetry, emojis, markdown, or stage directions.";
 
 /** A place on a schedule by name; an organization's shared room ("org/common") is its common room. */
 const stop = (view: Pick<WorldView, "places">, id: string): string => placeName(view, id) + (id.endsWith("/common") ? " common room" : "");
@@ -87,13 +91,49 @@ export const placeSubjects = (place: WorldPlace | undefined): string[] =>
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
-/** What happened at a place after minute `since` that talk there would pick up: drinks and dishes made, ready, served or
- * handed over. `placeOf` finds where an entry's agent is when the entry names no place. */
-export function placeNews(record: readonly WorldEntry[], place: string, since: number, nameOf: (id: string) => string, placeOf: (id: string) => string | undefined): string[] {
+const OBSERVABLE_HEALTH_NEWS = new Set(["prodrome", "symptoms", "cough", "triage", "recovered", "call_107"]);
+
+/** What happened at a place after minute `since` (monotonic total minutes or day-wrapped) that talk there would pick up:
+ * drinks and dishes made, ready, served or handed over, activities, and observable health events. `placeOf` finds where
+ * an entry's agent is when the entry names no place. Pass monotonic `now` on multi-day runs to resolve midnight wraps. */
+export function placeNews(
+  record: readonly WorldEntry[],
+  place: string,
+  since: number,
+  nameOf: (id: string) => string,
+  placeOf: (id: string) => string | undefined,
+  now?: number,
+): string[] {
   const out: string[] = [];
+  const last = record.at(-1);
+  if (!last) return out;
+  const ref = now ?? since;
+  let day = Math.floor(Math.max(0, ref) / 1440);
+  const refMod = ((ref % 1440) + 1440) % 1440;
+  if (last.minute < 1440) {
+    if (now !== undefined) {
+      if (last.minute > refMod) day = Math.max(0, day - 1);
+    } else if (refMod - last.minute > 720) {
+      day += 1;
+    } else if (last.minute - refMod > 720) {
+      day = Math.max(0, day - 1);
+    }
+  }
+  let prevMinute = last.minute;
   for (let i = record.length - 1; i >= 0; i -= 1) {
     const entry = record[i];
-    if (!entry || entry.minute <= since) break;
+    if (!entry) break;
+    let entryMinute: number;
+    if (typeof entry["day"] === "number") {
+      entryMinute = entry["day"] * 1440 + entry.minute;
+    } else if (entry.minute >= 1440) {
+      entryMinute = entry.minute;
+    } else {
+      if (entry.minute > prevMinute) day -= 1;
+      prevMinute = entry.minute;
+      entryMinute = day * 1440 + entry.minute;
+    }
+    if (entryMinute <= since) break;
     const who = entry.agent ? nameOf(entry.agent) : "";
     const at = text(entry["place"]) || (entry.agent ? placeOf(entry.agent) ?? "" : "");
     if (!who || (at !== place && at.split("/")[0] !== place)) continue;
@@ -102,7 +142,7 @@ export function placeNews(record: readonly WorldEntry[], place: string, since: n
     else if (entry.kind === "hand") out.push(who + " handed over a " + text(entry["item"]) + " to " + nameOf(text(entry["to"])));
     else if (entry.kind === "used" && entry["thing"]) out.push(who + " used the " + text(entry["thing"]) + ": " + text(entry["action"]));
     else if (entry.kind === "activity" && text(entry["text"])) out.push(text(entry["text"]));
-    else if (entry.kind === "health" && (entry["event"] === "prodrome" || entry["event"] === "symptoms" || entry["event"] === "cough" || entry["event"] === "triage" || entry["event"] === "recovered") && text(entry["text"])) out.push(text(entry["text"]));
+    else if (entry.kind === "health" && OBSERVABLE_HEALTH_NEWS.has(text(entry["event"])) && text(entry["text"])) out.push(text(entry["text"]));
   }
   return out.reverse();
 }

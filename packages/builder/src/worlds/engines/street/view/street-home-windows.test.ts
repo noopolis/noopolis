@@ -27,7 +27,7 @@ test("Mara and Julián open their balcony door before stepping out for the appla
     const leaves = windows.poses(people, second);
     return { people, leaves };
   };
-  const t = 20 * 60 + 53, before = frame(t - 1, 0);
+  const t = 20 * 60 + 59, before = frame(t - 1, 0);
   assert.equal(before.leaves.length, 0);
   const play = (minute: number, start: number) => Array.from({ length: 600 }, (_, i) => frame(minute, start + (i + 1) / 20));
   const outward = play(t, 0), out = outward.at(-1)!.people, open = outward.at(-1)!.leaves;

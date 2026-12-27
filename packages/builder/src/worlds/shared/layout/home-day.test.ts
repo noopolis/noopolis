@@ -34,3 +34,40 @@ test("a household's moments at the window come first", () => {
   assert.deepEqual([0, 1].map((i) => stayHomeActivity(members, i, 18 * 60 + 32, usual, moments)), ["applaud", "applaud"]);
   assert.notEqual(stayHomeActivity(members, 0, 18 * 60 + 36, usual, moments), "applaud");
 });
+
+test("living alone never invents a laptop job for a retiree, a cashier or someone without a computer", () => {
+  for (const member of [
+    { ...person("rosa"), role: "Retired tailor", age: 73 },
+    { ...person("older", true), age: 65 },
+    { ...person("nico", true), role: "Shop cashier", age: 28 },
+    person("solo"),
+  ]) {
+    const day = Array.from({ length: 1440 }, (_, m) => stayHomeActivity([member], 0, m, usual));
+    assert.ok(!day.includes("work"), member.id);
+    assert.equal(day[12 * 60 + 40], "stove");
+  }
+});
+
+test("children keep their own day and leave the cooking to an adult, even when listed first", () => {
+  const family = [{ ...person("alma", true), age: 8 }, person("parent"), { ...person("bruno"), age: 13 }];
+  for (const index of [0, 2]) {
+    const day = new Set(Array.from({ length: 1440 }, (_, m) => stayHomeActivity(family, index, m, usual)));
+    for (const act of ["read", "game", "tv", "eat", "bath", "sleep"] as const) assert.ok(day.has(act), act);
+    for (const act of ["tinker", "work", "call", "scroll", "stove"] as const) assert.ok(!day.has(act), act);
+  }
+  assert.equal(stayHomeActivity(family, 1, 12 * 60 + 40, usual), "stove");
+});
+
+test("the couple wake in turn before breakfast and gather at the window before the 21:00 applause", () => {
+  const couple = [person("mara", true), person("julian")];
+  const meals: HouseholdMeals = { breakfast: { kind: "breakfast", start: 480, end: 515 }, dinner: { kind: "dinner", start: 1275, end: 1320 } };
+  const moments = [{ at: "20:53", minutes: 11, act: "applaud" as const }];
+  const both = (m: number) => [0, 1].map((i) => stayHomeActivity(couple, i, m, meals, moments));
+  assert.deepEqual(both(7 * 60 + 20), ["bath", "sleep"]);
+  assert.deepEqual(both(7 * 60 + 30), ["read", "bath"]);
+  assert.deepEqual(both(20 * 60 + 53), ["window", "window"]);
+  assert.deepEqual(both(20 * 60 + 58), ["window", "window"]);
+  assert.deepEqual(both(20 * 60 + 59), ["applaud", "applaud"]);
+  assert.deepEqual(both(21 * 60 + 1), ["applaud", "applaud"]);
+  assert.ok(!both(21 * 60 + 5).includes("applaud"));
+});

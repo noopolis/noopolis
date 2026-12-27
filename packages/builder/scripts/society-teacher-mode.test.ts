@@ -83,7 +83,7 @@ describe("teacher-mode conversation scaling and midnight dream consolidation", (
     expect(heardLines(teacher.seen.prompt)).toHaveLength(14);
     expect(teacher.seen.prompt).toContain("Line 1 ");
     expect(teacher.seen.prompt).toContain("Line 14 ");
-    expect(teacher.seen.system).toContain("2-4 sentences");
+    expect(teacher.seen.system).toContain("Usually 1-2 sentences, sometimes just a few words; up to 4-5 sentences when telling a story or sharing a memory.");
     expect(teacher.said.length).toBeGreaterThan(LONGEST);
     expect(teacher.said).toContain("shopping list for tomorrow morning.");
   });
@@ -121,7 +121,7 @@ describe("teacher-mode conversation scaling and midnight dream consolidation", (
     expect(local.result.said.length).toBeLessThanOrEqual(LONGEST + 3);
     expect(local.result.said).not.toContain("both Beatriz and the landlord.");
 
-    expect(teacher.systems.at(-1)).toContain("2-4 natural sentences");
+    expect(teacher.systems.at(-1)).toContain("Usually 1-2 sentences, sometimes just a few words; up to 4-5 sentences when telling a story or sharing a memory.");
     expect(teacher.result.winner).toBe("Shadow");
     expect(teacher.result.said.length).toBeGreaterThan(LONGEST);
     expect(teacher.result.said).toContain("both Beatriz and the landlord.");
@@ -186,6 +186,11 @@ describe("teacher-mode conversation scaling and midnight dream consolidation", (
     expect(dreamPrompts).toEqual([]);
     expect((talkPrompts[0]?.match(/Lockdown memory \d/g) ?? []).length).toBeGreaterThan(4);
 
+    // Log both observer-only (seeded/infected) and personally observable (prodrome) health events before midnight.
+    world.log("health", { event: "seeded", agent: "tm-mara", text: "Mara started lockdown already carrying COVID-19 (asymptomatic)" });
+    world.log("health", { event: "infected", agent: "tm-julian", text: "Julián caught COVID-19 from Mara at The flat" });
+    world.log("health", { event: "prodrome", agent: "tm-mara", text: "Mara notices a scratchy throat and fatigue (37.5°C)" });
+
     // Roll clock across midnight into Day 2 -> triggers onNewDay(1, 0) and nightly Mneme consolidation
     clock.day = 1;
     clock.minute = 15;
@@ -195,8 +200,13 @@ describe("teacher-mode conversation scaling and midnight dream consolidation", (
 
     expect(newDays).toEqual([[1, 0]]);
     expect(dreamPrompts.map((entry) => entry.agent).sort()).toEqual(["tm-julian", "tm-mara"]);
+    expect(dreamPrompts[0]?.system).toContain("something funny or kind");
     expect(dreamPrompts[0]?.prompt).toContain("Day 1 (Wed 25 Mar)");
     expect(dreamPrompts[0]?.prompt).toContain("pharmacy tomorrow morning");
+    // Observer-only seeded/infected events must NEVER leak into midnight reflections, while observable prodrome does.
+    expect(dreamPrompts.every((entry) => !entry.prompt.includes("carrying COVID-19") && !entry.prompt.includes("caught COVID-19"))).toBe(true);
+    const maraDream = dreamPrompts.find((entry) => entry.agent === "tm-mara");
+    expect(maraDream?.prompt).toContain("scratchy throat");
 
     const maraMems = (await listMemories(mind, "tm-mara")).map((m) => m.text);
     expect(maraMems.some((text) => text.startsWith("Nightly reflection (Day 1 (Wed 25 Mar)):") && text.includes("check on Nico tomorrow"))).toBe(true);
@@ -210,5 +220,36 @@ describe("teacher-mode conversation scaling and midnight dream consolidation", (
     await flight.idle();
     expect(newDays).toEqual([[1, 0], [2, 1]]);
     expect(dreamPrompts).toHaveLength(beforeDay3);
+  });
+
+  it("caps teacher-mode concurrent room deliberations to 2 across 3 occupied rooms", async () => {
+    const places = ["flat-a", "flat-b", "flat-c"].map((id) => worldPlace({ id, name: id, kind: "home" }));
+    const agents: AgentMindSpec[] = places.flatMap((place, idx) => [
+      { id: "c" + idx + "a", name: "Host" + idx, body: "mechanical", rules: "deterministic", voice: true, home: place.id },
+      { id: "c" + idx + "b", name: "Guest" + idx, body: "mechanical", rules: "deterministic", voice: true, home: place.id },
+    ]);
+    const view: WorldView = {
+      time: "12:00", minute: 720, day: 0, places,
+      where: (id) => ({ place: agents.find((a) => a.id === id)?.home ?? "flat-a", moving: false }),
+    };
+    const world = createWorld({ seed: "cap-2", agents, places, view, wake: () => undefined });
+    const flight = inFlight();
+    let inFlightCount = 0, peak = 0, seq = 0;
+    const bridge = createTalkBridge({
+      mind, seed: "cap-2", agents, world, view, records: lineRecords(), localModel: false, track: flight.track,
+      cast: () => "", transcript: () => undefined,
+      speak: () => async () => {
+        inFlightCount += 1;
+        peak = Math.max(peak, inFlightCount);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        inFlightCount -= 1;
+        return "Fresh midday update number " + (++seq) + " from the kitchen table.";
+      },
+      onSay: () => undefined, onCouncil: () => undefined, onInner: () => undefined, onAct: () => undefined,
+      onFailed: (error) => { throw error; },
+    });
+    bridge.step(0);
+    await flight.idle();
+    expect(peak).toBe(2);
   });
 });

@@ -26,4 +26,15 @@ describe("recallMemories", () => {
     const withSecret = recallMemories(bank, "brother borrowed money", 2, true);
     expect(withSecret[0]).toContain("borrowed money");
   });
+
+  it("rotates memories when recentlyUsed cooldown is supplied and normalises long boilerplate", () => {
+    const first = recallMemories(bank, "quiet morning tea", 2);
+    const second = recallMemories(bank, "quiet morning tea", 2, false, new Set(first.map((m) => m.toLowerCase())));
+    expect(second[0]).not.toBe(first[0]);
+    expect(new Set([...first, ...second]).size).toBeGreaterThan(2);
+
+    const verbose = { text: "Long rambling biography covering guitar cables, podcast microphones, bicycle spokes, balcony herbs, laundry detergent, old vinyl records, football scores, bakery croissants, and asthma inhalers." };
+    const crisp = { text: "Beatriz needs her asthma inhaler refilled." };
+    expect(recallMemories([verbose, crisp], "asthma inhaler", 1)[0]).toBe(crisp.text);
+  });
 });

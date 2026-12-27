@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { boundedHistory, chatStream, type ChatMessage } from "./chat-adapter.ts";
 import { loadMindModule } from "./mind-payload.ts";
 import type { AgentMindSpec, Whereabouts, WorldView } from "./society-bodies.ts";
-import { councilSystem, deliberate, HELD_BACK } from "./society-council.ts";
+import { councilSystem, deliberate, HELD_BACK, HELD_BACK_TEACHER } from "./society-council.ts";
 import { COUNCIL_CADENCE, shouldConveneCouncil } from "./society-council-gate.ts";
 import { lineRecords } from "./society-lines.ts";
 import { modelCallFields } from "./society-model-calls.ts";
@@ -116,13 +116,22 @@ describe("prompt prefix caching, cache telemetry, selective councils, and 24h sc
 
   it("uses selective Jungian councils to cut mundane banter calls while preserving salient and breakthrough councils", async () => {
     const parts = ["Persona", "Ego", "Shadow", "Animus", "Self"];
-    // Scene open, clinical health, salient talk, repeat rejection, breakthrough proximity, and periodic cadence all trigger council.
+    expect(COUNCIL_CADENCE).toBe(4);
+    // Scene open, changed or acute clinical health, salient talk (past speaker prefix), breakthrough proximity, and cadence trigger council.
     expect(shouldConveneCouncil({ mode: "selective", parts, won: [], speakerTurns: 1, saidCount: 0, heard: [], news: [], health: "", avoidCount: 0 })).toBe(true);
     expect(shouldConveneCouncil({ mode: "selective", parts, won: [], speakerTurns: 1, saidCount: 2, heard: ["Mara: Pass the toast."], news: [], health: "", avoidCount: 0 })).toBe(false);
-    expect(shouldConveneCouncil({ mode: "selective", parts, won: [], speakerTurns: 2, saidCount: 3, heard: ["Mara: Pass the toast."], news: [], health: "You have a 38.2°C fever.", avoidCount: 0 })).toBe(true);
+    expect(shouldConveneCouncil({ mode: "selective", parts, won: [], speakerTurns: 2, saidCount: 3, heard: ["Rosa Paz: Kettle is on."], news: [], health: "", avoidCount: 0 })).toBe(false);
+    expect(shouldConveneCouncil({ mode: "selective", parts, won: [], speakerTurns: 2, saidCount: 3, heard: ["Mara: Sorry, the drawer is stuck and my mother Beatriz called Nico to lie down."], news: [], health: "", avoidCount: 0 })).toBe(false);
+    expect(shouldConveneCouncil({ mode: "selective", parts, won: [], speakerTurns: 2, saidCount: 3, heard: ["Mara: What's wrong? You're not telling me why you were on the phone."], news: [], health: "", avoidCount: 0 })).toBe(true);
+    expect(shouldConveneCouncil({ mode: "selective", parts, won: [], speakerTurns: 2, saidCount: 3, heard: ["Mara: Do we still owe them for the masks?"], news: [], health: "", avoidCount: 0 })).toBe(true);
+    expect(shouldConveneCouncil({ mode: "selective", parts, won: [], speakerTurns: 2, saidCount: 3, heard: ["Mara: Pass the toast."], news: [], health: "You are on SAME 107 respiratory standby for Almagro.", healthChanged: false, avoidCount: 0 })).toBe(false);
+    expect(shouldConveneCouncil({ mode: "selective", parts, won: [], speakerTurns: 2, saidCount: 3, heard: ["Mara: Pass the toast."], news: [], health: "You have a 38.2°C fever.", healthChanged: true, avoidCount: 0 })).toBe(true);
+    expect(shouldConveneCouncil({ mode: "selective", parts, won: [], speakerTurns: 2, saidCount: 3, heard: ["Mara: Pass the toast."], news: [], health: "You have a high fever (39.1°C) and urgently need help.", healthChanged: false, avoidCount: 0 })).toBe(true);
     expect(shouldConveneCouncil({ mode: "selective", parts, won: [], speakerTurns: 2, saidCount: 3, heard: ["Mara: Did you borrow the rent from Nico?"], news: [], health: "", avoidCount: 0 })).toBe(true);
-    expect(shouldConveneCouncil({ mode: "selective", parts, won: [], speakerTurns: 2, saidCount: 3, heard: ["Mara: Pass the toast."], news: [], health: "", avoidCount: 1 })).toBe(true);
+    expect(shouldConveneCouncil({ mode: "selective", parts, won: [], speakerTurns: 2, saidCount: 3, heard: ["Mara: Pass the toast."], news: [], health: "", avoidCount: 1 })).toBe(false);
     expect(shouldConveneCouncil({ mode: "selective", parts, won: Array(HELD_BACK - 1).fill("Persona"), speakerTurns: 2, saidCount: 3, heard: ["Mara: Pass the toast."], news: [], health: "", avoidCount: 0 })).toBe(true);
+    expect(shouldConveneCouncil({ mode: "selective", parts, won: Array(HELD_BACK - 1).fill("Persona"), speakerTurns: 2, saidCount: 3, heard: ["Mara: Pass the toast."], news: [], health: "", avoidCount: 0, localModel: false })).toBe(false);
+    expect(shouldConveneCouncil({ mode: "selective", parts, won: Array(HELD_BACK_TEACHER - 1).fill("Persona"), speakerTurns: 2, saidCount: 3, heard: ["Mara: Pass the toast."], news: [], health: "", avoidCount: 0, localModel: false })).toBe(true);
     expect(shouldConveneCouncil({ mode: "selective", parts, won: [], speakerTurns: COUNCIL_CADENCE, saidCount: 5, heard: ["Mara: Pass the toast."], news: [], health: "", avoidCount: 0 })).toBe(true);
 
     // End-to-end roomTalk comparison: selective mode uses fewer than half the calls of always mode on calm morning banter.

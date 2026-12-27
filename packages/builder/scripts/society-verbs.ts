@@ -30,6 +30,9 @@ export interface VerbOptions {
   /** A line said aloud: the city's speech bubble and its one line in the run log, how and at which spot it was said. */
   said: (agent: string, place: string, text: string, manner?: SaidManner) => void;
   wake: (agent: string, why: string) => void;
+  /** Optional hooks when an agent sends a phone message or offers an item, for mind-driven world hooks (e.g. 107 calls/triage). */
+  phoned?: (from: string, to: string, text: string) => void;
+  handed?: (from: string, to: string, item: string) => void;
 }
 
 /** How a line was said aloud: its volume as a verb and the spot the speaker stands at. */
@@ -120,6 +123,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         world.log("phone", { agent: agentId, to, text: said });
         options.acted(agentId, "texts " + world.nameOf(to) + ": “" + said + "”");
         options.wake(to, "a message");
+        options.phoned?.(agentId, to, said);
         return "Sent to " + world.nameOf(to) + " on " + MOLTNET + ".";
       }
       if (on) {
@@ -227,6 +231,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       world.log("hand", { agent: agentId, to, item: shown });
       options.acted(agentId, "holds out " + shown + " to " + world.nameOf(to));
       options.wake(to, "offered " + shown);
+      options.handed?.(agentId, to, held.label);
       return "You hold out " + shown + " to " + world.nameOf(to) + ".";
     };
 

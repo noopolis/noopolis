@@ -81,6 +81,7 @@ export interface TalkBridgeOptions {
   onInner: (agent: string, beat: number, step: InnerStep) => void;
   onAct: (agent: string, body: string, text: string, reason: string, go?: BodyGo) => void;
   onFailed: (error: unknown) => void;
+  onWake?: (agentId: string, why: string) => void;
   /** Optional midnight hook triggered when `view.day` advances to a new day (for nightly dream consolidation). */
   onNewDay?: (day: number, previousDay: number) => void | Promise<void>;
   /** Counts a promise as work in flight until it settles (`inFlight`). */
@@ -92,6 +93,7 @@ const SALIENT = /\b(cough|fever|sick|throat|virus|covid|mask|doctor|paramedic|am
 const perceived = (detail: HeardDetail): string =>
   detail.band === "gist" ? "(" + detail.text + ")" : detail.band === "partial" ? detail.text + " (partly heard)" : detail.text;
 const NOTEWORTHY_ACT = new Set(["read", "tv", "game", "stove", "cook", "sink", "eat", "work", "tinker", "call", "window", "applaud", "meme"]);
+const OBSERVABLE_HEALTH = new Set(["prodrome", "symptoms", "cough", "triage", "recovered", "call_107"]);
 
 export function createTalkBridge(options: TalkBridgeOptions) {
   const { mind, agents, world, view, records } = options;
@@ -144,15 +146,20 @@ export function createTalkBridge(options: TalkBridgeOptions) {
         return [];
       });
       const dayNotes = dayRecords.flatMap((entry) => {
-        if (entry.agent !== agent.id) return [];
         const text = typeof entry["text"] === "string" ? entry["text"].trim() : "";
-        return text && (entry.kind === "health" || entry.kind === "activity" || entry.kind === "phone") ? [entry.time + " " + text] : [];
+        if (!text) return [];
+        if (entry.kind === "health") {
+          const event = typeof entry["event"] === "string" ? entry["event"] : "";
+          const mine = entry.agent === agent.id || (event === "triage" && entry["to"] === agent.id);
+          return mine && OBSERVABLE_HEALTH.has(event) ? [entry.time + " " + text] : [];
+        }
+        return entry.agent === agent.id && (entry.kind === "activity" || entry.kind === "phone") ? [entry.time + " " + text] : [];
       });
       const highlights = [...dayTalk, ...dayNotes].slice(-HEARD_TEACHER);
       if (!highlights.length) continue;
       // Immutable system prompt across days so nightly dream reflections reuse the prefix cache.
       const system = "You are " + agent.name + (agent.role ? ", " + agent.role : "") + ". At midnight at the end of the day,"
-        + " write a brief 1-2 sentence first-person reflection summarizing what mattered most today (conversations, worries, promises, or health) to keep in memory for tomorrow. " + IN_WORLD;
+        + " write a brief 1-2 sentence first-person reflection summarizing what mattered most today (conversations, something funny or kind, worries, promises, or health) to keep in memory for tomorrow. " + IN_WORLD;
       const prompt = "What happened on " + prevLabel + ":\n" + highlights.join("\n") + "\n\nReflection:";
       void options.track((async () => {
         const raw = await model(system, prompt, "dream");
@@ -189,11 +196,12 @@ export function createTalkBridge(options: TalkBridgeOptions) {
   };
 
   const contagion = options.contagion
-    ? createContagion(options.contagion, agents.map((agent) => ({ id: agent.id, name: agent.name, home: agent.home, age: agent.age })), {
+    ? createContagion(options.contagion, agents.map((agent) => ({ id: agent.id, name: agent.name, home: agent.home, age: agent.age, body: agent.body })), {
       log: (fields) => world.log("health", fields),
       act: (agentId, text, reason, go) => options.onAct(agentId, specOf(agentId)?.body ?? "mechanical", text, reason, go),
       remember: (agentId, text) => remember(agentId, text, true),
       placeName: (id) => placeName(view, id),
+      ...(options.onWake && { wake: options.onWake }),
     }, seededRng(options.seed + "/contagion"))
     : undefined;
 
@@ -202,10 +210,10 @@ export function createTalkBridge(options: TalkBridgeOptions) {
     view,
     startDate: options.startDate,
     cast: (id) => [options.cast(id), placeScene(world.placeOf(id), world.of(id))].filter(Boolean).join(" "),
-    news: (place, since) => placeNews(world.record, place, since, world.nameOf, (id) => world.placeOf(id)?.id),
+    news: (place, since) => placeNews(world.record, place, since, world.nameOf, (id) => world.placeOf(id)?.id, elapsedNow()),
     subjects: (id) => placeSubjects(world.placeOf(id)),
-    memories: async (agentId, cue) => {
-      try { return recallMemories(await options.track(listMemories(mind, agentId)), cue, memoryCap); } catch { return []; }
+    memories: async (agentId, cue, recentlyUsed) => {
+      try { return recallMemories(await options.track(listMemories(mind, agentId)), cue, memoryCap, false, recentlyUsed); } catch { return []; }
     },
     ...(contagion && { health: (agentId) => contagion.describe(agentId, (id) => view.where(id)) }),
     priority: (placeId) => {
@@ -215,8 +223,8 @@ export function createTalkBridge(options: TalkBridgeOptions) {
     },
     localModel: options.localModel,
     councilMode: options.councilMode,
-    // On a single in-browser GPU model, complete one full Jungian council at a time in round-robin across rooms.
-    ...(options.localModel && { maxConcurrent: 1 }),
+    // Serialize to 1 room on a single local browser GPU, and cap teacher-mode runs to 2 rooms at once so focus flat + shop/clinic progress smoothly without 5-apartment bursts.
+    maxConcurrent: options.localModel ? 1 : 2,
     speak: options.speak,
     heard: (agent) => talkOf(world.of(agent), agent).slice(-heardCap).map((line) => (line.heard ? line.from : nameOf(line.from)) + ": \u201c" + line.text + "\u201d"),
     say: (agent, text) => {
@@ -247,6 +255,15 @@ export function createTalkBridge(options: TalkBridgeOptions) {
 
   return {
     mustIsolate: (agentId: string): boolean => contagion?.mustIsolate(agentId) ?? false,
+    health: (agentId: string): string => contagion?.describe(agentId, (id) => view.where(id)) ?? "",
+    onPhone: (callerId: string, toId: string): void => {
+      contagion?.recordCall107(callerId, toId, elapsedNow(), stampNow(), (id) => view.where(id));
+    },
+    onHand: (giverId: string, toId: string, itemLabel: string): void => {
+      if (/\b(?:masks?|paracetamol|triage|thermometer|oximeter|medicine|kit)\b/i.test(itemLabel)) {
+        contagion?.treatPatient(giverId, toId, elapsedNow(), stampNow(), (id) => view.where(id));
+      }
+    },
     step(beat: number): void {
       checkNewDay();
       noteActivities();

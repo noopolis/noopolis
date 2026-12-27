@@ -43,6 +43,8 @@ export interface HeadlessOptions {
   ticks?: number;
   days?: number;
   simSecondsPerTick?: number;
+  startMinute?: number;
+  llmAgents?: readonly string[];
   seed?: string;
   beatTicks?: number;
   outDir?: string;
@@ -83,6 +85,7 @@ function compile(project: Society, options: HeadlessOptions, seed: string) {
   const liveSession = { ...project.liveSession, ...(agents.length && { agents }) };
   const seconds = options.simSecondsPerTick ?? (options.days !== undefined ? 60 : undefined);
   if (seconds !== undefined) liveSession.simSecondsPerTick = seconds;
+  if (options.startMinute !== undefined) liveSession.startMinute = options.startMinute;
   if (options.ticks !== undefined) liveSession.ticks = options.ticks;
   const compiled = compileProject({ ...project, liveSession }, liveSessionFiles);
   const settings = compiled["live-session.json"];
@@ -148,7 +151,19 @@ async function execute(options: HeadlessOptions) {
     const value = options[key];
     if (value !== undefined && (!Number.isSafeInteger(value) || value < 1)) throw Error("Expected a positive integer for " + key);
   }
-  const { project, root } = await design(options.target);
+  if (options.startMinute !== undefined && (!Number.isSafeInteger(options.startMinute) || options.startMinute < 0 || options.startMinute >= 1440)) {
+    throw Error("Expected an integer in 0..1439 for startMinute");
+  }
+  const { project: rawProject, root } = await design(options.target);
+  const llmSet = options.llmAgents?.length ? new Set(options.llmAgents) : undefined;
+  const project: Society = llmSet
+    ? {
+      ...rawProject,
+      people: rawProject.people.map((person) => (llmSet.has("all") || llmSet.has(person.id)) && person.mind
+        ? { ...person, mind: { ...person.mind, body: "llm" as const } }
+        : person),
+    }
+    : rawProject;
   const seed = options.seed ?? project.id, beatTicks = options.beatTicks ?? 1;
   const outDir = path.resolve(options.outDir ?? path.join(root, RUNS_RELATIVE_DIR, randomUUID()));
   const { settings, input, simSecondsPerTick, totalTicks } = compile(project, options, seed);

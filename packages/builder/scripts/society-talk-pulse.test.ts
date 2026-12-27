@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AgentMindSpec, Whereabouts } from "./society-bodies.ts";
 import { placeNews } from "./society-focus.ts";
-import { QUIET, REST, talkPulse } from "./society-talk-pulse.ts";
+import { hasInterruptiveNews, PACE_AMBIENT, PACE_QUIET, PACE_SOCIAL, QUIET, REST, talkPaceMinutes, talkPulse } from "./society-talk-pulse.ts";
 import { HEARD, roomTalk } from "./society-talk.ts";
 import type { WorldEntry } from "./society-world.ts";
 
@@ -49,6 +49,81 @@ describe("a room's pulse", () => {
       "Crema used the espresso machine: make filter coffee", "Crema's filter coffee is ready", "Max served a filter coffee",
     ]);
   });
+
+  it("wakes from rest cleanly across midnight wrap, keeps trailing context in teacher mode, and resolves wrapped placeNews", () => {
+    const pulse = talkPulse();
+    pulse.observe(new Map([["flat", people("Mara", "Julián")]]), 1435);
+    pulse.rest("flat", 1435);
+    expect(pulse.resting("flat", 1444, 12)).toBe(true);
+    expect(pulse.resting("flat", 1445, 12)).toBe(false);
+    expect(pulse.news("flat")).toEqual(["it has been quiet here since 23:55; it is 00:05 now"]);
+    expect(pulse.heard("flat", 12, 16, 2)).toBe(2);
+    expect(pulse.heard("flat", 13, 16, 2)).toBe(3);
+
+    // Day-wrapped clock without monotonic day offset also wakes cleanly.
+    pulse.rest("flat", 1435);
+    expect(pulse.resting("flat", 4, 12)).toBe(true);
+    expect(pulse.resting("flat", 5, 12)).toBe(false);
+
+    const midnightRecord: WorldEntry[] = [
+      { minute: 1430, time: "23:50", tick: 1, kind: "activity", agent: "mara", place: "flat", text: "Mara started reading" },
+      { minute: 1438, time: "23:58", tick: 2, kind: "health", event: "cough", agent: "mara", place: "flat", text: "Mara coughs dryly" },
+      { minute: 2, time: "00:02", tick: 3, kind: "health", event: "call_107", agent: "julian", place: "flat", text: "Julián called 107" },
+    ];
+    const name = (id: string): string => id[0]!.toUpperCase() + id.slice(1);
+    expect(placeNews(midnightRecord, "flat", 1435, name, () => "flat", 1445)).toEqual(["Mara coughs dryly", "Julián called 107"]);
+    expect(placeNews(midnightRecord.slice(0, 2), "flat", 1442, name, () => "flat", 1445)).toEqual([]);
+  });
+
+  it("paces teacher rooms by activity tier unless interruptive news arrives", async () => {
+    expect(talkPaceMinutes(["eat", "cook"])).toBe(PACE_SOCIAL);
+    expect(talkPaceMinutes(["tv", "read"])).toBe(PACE_AMBIENT);
+    expect(talkPaceMinutes(["read", "work"])).toBe(PACE_QUIET);
+    expect(talkPaceMinutes([undefined, "read"])).toBe(PACE_SOCIAL);
+    expect(hasInterruptiveNews(["Mara started reading a book"])).toBe(false);
+    expect(hasInterruptiveNews(["Elena came in"])).toBe(true);
+
+    const agents = [agent("mara", "Mara"), agent("julian", "Julián")];
+    const where: Record<string, Whereabouts> = {
+      mara: { place: "flat", moving: false, activity: "read" },
+      julian: { place: "flat", moving: false, activity: "work" },
+    };
+    const clock = { day: 0, minute: 600 };
+    const spokenAt: number[] = [];
+    const replies = [
+      "Finishing this chapter before noon.",
+      "The balcony basil needs water soon.",
+      "Pass the salt for these empanadas.",
+      "That garlic smell came out amazing.",
+      "Let us save two for dinner later.",
+    ];
+    let seq = 0;
+    const talk = roomTalk({
+      agents, localModel: false, cast: () => "",
+      view: { time: "10:00", get day() { return clock.day; }, get minute() { return clock.minute; }, places: [{ id: "flat", name: "Flat", kind: "home" }], where: (id) => where[id] ?? { moving: false } },
+      heard: () => [],
+      say: () => { spokenAt.push(clock.minute); },
+      speak: () => async () => replies[seq++] ?? "Quiet update " + seq + ".",
+      said: () => undefined,
+      failed: (error) => { throw error; },
+    });
+    // Beat 0 at 10:00 opens; quiet solo block holds off until 10:15 (+15 sim-min).
+    for (let i = 0; i < 20; i += 1) {
+      clock.minute = 600 + i;
+      talk(i * 2);
+      await settle();
+    }
+    expect(spokenAt).toEqual([600, 615]);
+    // Switching to social `eat` lets them chat briskly (~2 sim-min).
+    where["mara"] = { place: "flat", moving: false, activity: "eat" };
+    where["julian"] = { place: "flat", moving: false, activity: "eat" };
+    for (let i = 20; i < 25; i += 1) {
+      clock.minute = 600 + i;
+      talk(i * 2);
+      await settle();
+    }
+    expect(spokenAt).toEqual([600, 615, 620, 622, 624]);
+  });
 });
 
 describe("room talk that loops", () => {
@@ -76,7 +151,8 @@ describe("room talk that loops", () => {
     minute += 1;
     await play(2);
     const woke = asks[REST + 1];
-    expect(woke?.system).toContain("Just now here: Dev came in. Start from that.");
+    expect(woke?.prompt).toContain("Just now here: Dev came in. Start from that.");
     expect(woke?.prompt, "the loop before the rest is not heard again").not.toContain("five euros");
+    expect(woke?.system).toBe(asks[1]?.system);
   });
 });

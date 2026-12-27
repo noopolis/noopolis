@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AgentMindSpec, Whereabouts } from "./society-bodies.ts";
-import { closestPart, deliberate, readDecision, type Council, type CouncilStep } from "./society-council.ts";
+import { closestPart, councilSystem, deliberate, HELD_BACK_TEACHER, readDecision, voiceChoice, type Council, type CouncilStep } from "./society-council.ts";
 import { HEARD, repeats, roomTalk, PATIENCE, type TalkOptions } from "./society-talk.ts";
 import { talkOf } from "./society-talk-line.ts";
 
@@ -83,6 +83,30 @@ describe("inner council", () => {
     expect(readDecision("FOLLOW: the Self\nSAY: Let's talk.", "Mara", ["Shadow", "Self"])).toEqual({ winner: "Self", said: "Let's talk." });
     expect(readDecision("Let's just eat.", "Mara", ["Shadow"])).toEqual({ winner: "", said: "Let's just eat." });
     expect(closestPart("Ask him about the money now", [{ part: "Ego", text: "Plan the class." }, { part: "Animus", text: "Ask him straight about the money." }])).toBe("Animus");
+  });
+
+  it("uses HELD_BACK_TEACHER (16), softened breakthrough prompt, and natural rhythm verbs in teacher mode", async () => {
+    const won8 = Array.from({ length: 8 }, (_, i) => (i % 2 ? "Self" : "Ego"));
+    expect(voiceChoice(["Persona", "Ego", "Shadow", "Self"], won8, HELD_BACK_TEACHER).held).toBeUndefined();
+    const won16 = Array.from({ length: HELD_BACK_TEACHER }, (_, i) => (i % 2 ? "Self" : "Ego"));
+    expect(voiceChoice(["Persona", "Ego", "Shadow", "Self"], won16, HELD_BACK_TEACHER)).toMatchObject({ open: ["Persona"], held: "Persona" });
+
+    const sys = councilSystem({ name: "Mara", role: "Teacher" }, true);
+    expect(sys).toContain("Usually 1-2 sentences, sometimes just a few words; up to 4-5 sentences when telling a story or sharing a memory.");
+    expect(sys).toContain("Remember, Tease, Thank, Comfort, Say little");
+
+    const prompts: string[] = [];
+    await deliberate({
+      speaker: { name: "Julián", role: "Sound engineer", parts }, others: "Mara (Teacher)", where: "The flat", time: "20:00",
+      heard: ["Mara: Pass the mate, please."], won: Array(HELD_BACK_TEACHER).fill("Persona"), localModel: false,
+      ask: async (_system, prompt, part) => {
+        prompts.push(prompt);
+        if (part === "Julián decides") return "FOLLOW: Shadow\nSAY: Sure, here you go — I just hope the studio pays soon.";
+        return "Push angle for " + (part ?? "voice") + ".";
+      },
+    });
+    expect(prompts.at(-1)).toContain("Let your Shadow colour this line: a slip, a hint, a change of tone, or say it outright if asked directly.");
+    expect(prompts.at(-1)).toContain("Answer the last thing said. Stay with it, add a detail, tease, share a memory, or let it shift naturally.");
   });
 });
 
