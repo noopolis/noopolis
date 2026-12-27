@@ -6,7 +6,7 @@ import { placeName, voiceRule, type AgentMindSpec, type WorldView } from "./soci
 import { deliberate, type Council, type CouncilPush, type CouncilStep, type ModelAsk } from "./society-council.ts";
 import { inWorld, IN_WORLD } from "./in-world.ts";
 import { dayStamp, FOCUS, nowDoing } from "./society-focus.ts";
-import { spokenLine } from "./society-talk-line.ts";
+import { LONGEST_TEACHER, spokenLine } from "./society-talk-line.ts";
 import { REST, talkPulse } from "./society-talk-pulse.ts";
 import { avoidRule, mentions, notAReply, spentSubjects, talkedAbout, vocabulary, type PlaceLine, type TurnedDown } from "./society-talk-repeats.ts";
 
@@ -23,8 +23,10 @@ export interface LineTrace {
 /** A council step, or the line a council settled on turned down (`dropped`), and why. */
 export type InnerStep = CouncilStep | { dropped: string; why: string };
 
-/** The room lines a speaker reads before it answers. */
+/** The room lines a compact local browser model reads before it answers. */
 export const HEARD = 6;
+/** Expanded conversation window for frontier/endpoint teacher models (`localModel === false`). */
+export const HEARD_TEACHER = 16;
 /** Beats between two lines in one place, so a room talks at a walking pace. */
 export const PAUSE = 2;
 /** Failed tries by the one whose turn it is before anyone else present may speak instead. */
@@ -63,6 +65,8 @@ export interface TalkOptions {
   maxConcurrent?: number;
   /** Optional ISO start date ("2020-03-25") so multi-day runs show the day of lockdown in prompts. */
   startDate?: string | undefined;
+  /** When false (frontier/endpoint teacher model), expands context to HEARD_TEACHER and lifts 0.6B brevity caps. */
+  localModel?: boolean;
 }
 
 /** What the room already went over today, so the next line picks up another part of the work: the subjects it wore out
@@ -93,6 +97,8 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
   const won = new Map<string, string[]>();
   const names = agents.map((agent) => agent.name);
   const pulse = talkPulse(options.news);
+  const teacher = options.localModel === false;
+  const heardCap = teacher ? HEARD_TEACHER : HEARD;
   let now = 0, minute = -1;
 
   const line = async (speaker: AgentMindSpec, place: string, present: readonly AgentMindSpec[], at: number): Promise<boolean> => {
@@ -107,7 +113,7 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     };
     const said = today.get(place) ?? [];
     // After a rest the talk starts over from what happened, without the loop that came before it.
-    const kept = pulse.heard(place, said.length, HEARD);
+    const kept = pulse.heard(place, said.length, heardCap);
     const heard = (kept ? options.heard(speaker.id).slice(-kept) : []).map((entry) => entry.replace(/[“”]/g, ""));
     const news = pulse.news(place);
     // A named subject the last lines here kept coming back to is spent until something happens to it (an order, a cup
@@ -135,6 +141,7 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
         talked: [...spent, ...talkedAbout(said, names)],
         ...(memories.length && { memories }),
         ...(health && { health }),
+        localModel: !teacher,
       });
       asks.push(...result.asks);
       text = inWorld(result.said);
@@ -147,12 +154,14 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
         + (health ? " How you feel right now: " + health : "")
         + (memories.length ? " What you remember: " + memories.join(" | ") + "." : "")
         + (news.length ? " Just now here: " + news.join("; ") + ". Start from that." : "")
-        + " " + FOCUS + " Speak as yourself in one line, under 20 words." + covered(talkedAbout(said, names), spent, open)
+        + " " + FOCUS + (teacher
+          ? " Speak naturally as yourself in 2-4 sentences, weaving in recalled memories, your daily routine, or a brief story when it fits."
+          : " Speak as yourself in one line, under 20 words.") + covered(talkedAbout(said, names), spent, open)
         + (heard.length ? " Answer the last thing said, then carry it on: news, a question, a next step, a problem. If the talk drifted off into fancy,"
           + " bring it back to what you are here for. Do not greet again." : " Open with what you are here for right now.")
         + " " + IN_WORLD + avoidRule(avoid) + voiceRule(speaker);
       const prompt = (heard.length ? heard.join("\n") + "\n" : "") + speaker.name + ":";
-      text = inWorld(spokenLine(await ask(system, prompt), speaker.name));
+      text = inWorld(spokenLine(await ask(system, prompt), speaker.name, teacher ? { maxLength: LONGEST_TEACHER, rich: true } : undefined));
     }
     // A line that says again what was said here today, or what the speaker said anywhere, is no reply; nor is one that
     // opens like a recent line or answers a question with a question.
@@ -177,7 +186,7 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     pulse.answered(place);
     if (council) {
       won.set(speaker.id, [...won.get(speaker.id) ?? [], council.winner]);
-      options.deliberated?.({ ...council, said: text });
+      options.deliberated?.({ ...council, said: text, ...(avoid.length && { turnedDown: avoid }) });
     }
     options.said(speaker.id, place, text, {
       agent: speaker.id, place, time, beat: at, said: text, asks, pushes: council?.pushes ?? [], winner: council?.winner ?? "",

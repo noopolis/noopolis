@@ -9,8 +9,9 @@ import type { Council } from "./society-council.ts";
 import { activityPhrase, dayStamp, placeNews, placeScene, placeSubjects } from "./society-focus.ts";
 import type { LineRecords } from "./society-lines.ts";
 import type { MoltnetTransport, SocietyModule } from "./society-payload.ts";
-import { HEARD, roomTalk, type InnerStep } from "./society-talk.ts";
-import { talkOf } from "./society-talk-line.ts";
+import { inWorld, IN_WORLD } from "./in-world.ts";
+import { HEARD, HEARD_TEACHER, roomTalk, type InnerStep } from "./society-talk.ts";
+import { LONGEST_TEACHER, spokenLine, talkOf } from "./society-talk-line.ts";
 import type { HeardDetail, World } from "./society-world.ts";
 
 /** A stream of numbers in [0, 1) from a seed (mulberry32), so a run's chances replay with its seed. */
@@ -78,6 +79,8 @@ export interface TalkBridgeOptions {
   onInner: (agent: string, beat: number, step: InnerStep) => void;
   onAct: (agent: string, body: string, text: string, reason: string, go?: BodyGo) => void;
   onFailed: (error: unknown) => void;
+  /** Optional midnight hook triggered when `view.day` advances to a new day (for nightly dream consolidation). */
+  onNewDay?: (day: number, previousDay: number) => void | Promise<void>;
   /** Counts a promise as work in flight until it settles (`inFlight`). */
   track: <T>(work: Promise<T>) => Promise<T>;
 }
@@ -94,17 +97,68 @@ export function createTalkBridge(options: TalkBridgeOptions) {
   const specOf = (id: string): AgentMindSpec | undefined => agents.find((agent) => agent.id === id);
   const lastMemAt = new Map<string, number>();
   const lastActivity = new Map<string, string>();
+  const dayTalkCursor = new Map<string, number>();
+  let dayRecordCursor = 0;
+  let lastDay: number | undefined = view.day;
   let seededActs = false;
   let lastSpokenPlace = "";
+  const heardCap = options.localModel ? HEARD : HEARD_TEACHER;
+  const memoryCap = options.localModel ? 4 : 8;
 
   const elapsedNow = (): number => (view.day ?? 0) * 1440 + view.minute;
   const stampNow = (): string => dayStamp(view.day, view.time, options.startDate);
 
-  const remember = (agentId: string, text: string, force = false): void => {
+  const remember = (agentId: string, text: string, force = false): Promise<void> => {
     const now = elapsedNow();
-    if (!force && now - (lastMemAt.get(agentId) ?? -99) < 8) return;
+    if (!force && now - (lastMemAt.get(agentId) ?? -99) < 8) return Promise.resolve();
     lastMemAt.set(agentId, now);
-    void options.track(addMemory(mind, agentId, text)).catch(() => undefined);
+    return options.track(addMemory(mind, agentId, text)).catch(() => undefined);
+  };
+
+  const consolidateNight = (previousDay: number, nextDay: number): void => {
+    if (options.onNewDay) {
+      void options.track(Promise.resolve().then(() => options.onNewDay?.(nextDay, previousDay))).catch(options.onFailed);
+    }
+    const dayRecords = world.record.slice(dayRecordCursor);
+    dayRecordCursor = world.record.length;
+    const prevLabel = dayStamp(previousDay, "23:59", options.startDate).replace(/, 23:59$/, "");
+    for (const agent of agents) {
+      const allTalk = talkOf(world.of(agent.id), agent.id);
+      const dayTalk = allTalk.slice(dayTalkCursor.get(agent.id) ?? 0);
+      dayTalkCursor.set(agent.id, allTalk.length);
+      if (options.localModel) continue;
+      const model = options.speak(agent);
+      if (!model) continue;
+      const dayNotes = dayRecords.flatMap((entry) => {
+        if (entry.agent !== agent.id) return [];
+        const text = typeof entry["text"] === "string" ? entry["text"].trim() : "";
+        return text && (entry.kind === "health" || entry.kind === "activity" || entry.kind === "phone") ? [entry.time + " " + text] : [];
+      });
+      const highlights = [
+        ...dayTalk.map((line) => (line.heard ? line.from : nameOf(line.from)) + ": " + line.text),
+        ...dayNotes,
+      ].slice(-HEARD_TEACHER);
+      if (!highlights.length) continue;
+      const system = "You are " + agent.name + (agent.role ? ", " + agent.role : "") + ". It is midnight at the end of " + prevLabel
+        + ". Write a brief 1-2 sentence first-person reflection summarizing what mattered most today (conversations, worries, promises, or health) to keep in memory for tomorrow. " + IN_WORLD;
+      const prompt = "What happened on " + prevLabel + ":\n" + highlights.join("\n") + "\n\nReflection:";
+      void options.track((async () => {
+        const raw = await model(system, prompt, "dream");
+        const reflection = inWorld(spokenLine(raw, agent.name, { maxLength: LONGEST_TEACHER, rich: true }));
+        if (reflection) await remember(agent.id, "Nightly reflection (" + prevLabel + "): " + reflection, true);
+      })()).catch(options.onFailed);
+    }
+  };
+
+  const checkNewDay = (): void => {
+    const day = view.day;
+    if (day === undefined) return;
+    if (lastDay === undefined) { lastDay = day; return; }
+    if (day > lastDay) {
+      const previousDay = lastDay;
+      lastDay = day;
+      consolidateNight(previousDay, day);
+    }
   };
 
   const noteActivities = (): void => {
@@ -139,7 +193,7 @@ export function createTalkBridge(options: TalkBridgeOptions) {
     news: (place, since) => placeNews(world.record, place, since, world.nameOf, (id) => world.placeOf(id)?.id),
     subjects: (id) => placeSubjects(world.placeOf(id)),
     memories: async (agentId, cue) => {
-      try { return recallMemories(await options.track(listMemories(mind, agentId)), cue, 4); } catch { return []; }
+      try { return recallMemories(await options.track(listMemories(mind, agentId)), cue, memoryCap); } catch { return []; }
     },
     ...(contagion && { health: (agentId) => contagion.describe(agentId, (id) => view.where(id)) }),
     priority: (placeId) => {
@@ -147,10 +201,11 @@ export function createTalkBridge(options: TalkBridgeOptions) {
       const focusBoost = options.focusPlace && placeId === options.focusPlace && lastSpokenPlace !== placeId ? 1 : 0;
       return clinical + focusBoost;
     },
+    localModel: options.localModel,
     // On a single in-browser GPU model, complete one full Jungian council at a time in round-robin across rooms.
     ...(options.localModel && { maxConcurrent: 1 }),
     speak: options.speak,
-    heard: (agent) => talkOf(world.of(agent), agent).slice(-HEARD).map((line) => (line.heard ? line.from : nameOf(line.from)) + ": \u201c" + line.text + "\u201d"),
+    heard: (agent) => talkOf(world.of(agent), agent).slice(-heardCap).map((line) => (line.heard ? line.from : nameOf(line.from)) + ": \u201c" + line.text + "\u201d"),
     say: (agent, text) => {
       const heard = world.speak(agent, text, "normal");
       const place = view.where(agent).place;
@@ -180,6 +235,7 @@ export function createTalkBridge(options: TalkBridgeOptions) {
   return {
     mustIsolate: (agentId: string): boolean => contagion?.mustIsolate(agentId) ?? false,
     step(beat: number): void {
+      checkNewDay();
       noteActivities();
       contagion?.step(elapsedNow(), stampNow(), (id) => view.where(id));
       talk?.(beat);

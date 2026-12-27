@@ -3,12 +3,14 @@
 //        noopolis create <kind> <name> [dir] [--behavior <slug>]
 //        noopolis validate <folder> [--json] | compile <folder> --out <dir> | open <folder> [--port N]
 //        noopolis run <folder-or-slug> --test-model | --endpoint <url> --model <id>
+//        noopolis extract <run-dir...> --out <dir> [--private-dir <dir>] [--val-ratio 0.1] [--test-ratio 0.1] [--redact-pattern <regex>]
 // Opens the editor on a local folder via a 127.0.0.1-only server. Never opens
 // a browser and never writes to the folder until you save.
 import { realpathSync } from "node:fs";
 import type { Server } from "node:http";
 import { pathToFileURL } from "node:url";
 import { parseArgs as parseOptions } from "node:util";
+import type { DistillOptions } from "../server/headless-distill.ts";
 import type { HeadlessOptions } from "../server/headless-run.ts";
 import { killActiveProbeProcesses } from "../server/live-run-exec.ts";
 import { startNoopolis } from "../server/server.ts";
@@ -24,7 +26,9 @@ const usage = "Usage: noopolis [folder] [--port N]\n       noopolis create <soci
   "       noopolis validate <folder> [--json]\n       noopolis compile <folder> --out <empty-dir>\n       noopolis open <folder> [--port N]\n" +
   "       noopolis run <folder-or-slug> [--days N | --ticks N] [--seed S] [--out <dir>]\n" +
   "                    (--test-model | --endpoint <url> --model <id> [--api-key <key>])\n" +
-  "                    [--beat-ticks N] [--sim-seconds-per-tick N] [--include-private]\n";
+  "                    [--beat-ticks N] [--sim-seconds-per-tick N] [--include-private]\n" +
+  "       noopolis extract <run-dir...> --out <empty-dir> [--private-dir <dir>]\n" +
+  "                        [--val-ratio 0.1] [--test-ratio 0.1] [--redact-pattern <regex>]\n";
 
 export function parseArgs(argv: string[]): CliArgs {
   const out: CliArgs = { folder: undefined, port: 0 };
@@ -134,9 +138,61 @@ async function run(argv: string[]): Promise<number> {
   }
 }
 
+export function parseExtractArgs(argv: string[]): DistillOptions {
+  const { positionals, values } = parseOptions({
+    args: argv, allowPositionals: true,
+    options: {
+      out: { type: "string" }, "private-dir": { type: "string", multiple: true },
+      "val-ratio": { type: "string" }, "test-ratio": { type: "string" },
+      "redact-pattern": { type: "string", multiple: true },
+    },
+  });
+  const runDirs = positionals.filter((dir) => dir.trim());
+  if (!runDirs.length || runDirs.length !== positionals.length) throw Error("Expected: extract <run-dir...> --out <empty-dir>");
+  if (!values.out?.trim()) throw Error("Missing required --out <empty-dir>.");
+  const privateDirs = values["private-dir"];
+  if (privateDirs?.some((dir) => !dir.trim())) throw Error("Missing value for --private-dir");
+  if (privateDirs?.length && privateDirs.length !== runDirs.length) throw Error("Expected one --private-dir per run directory.");
+  const parseRatio = (flag: string, raw: string | undefined, fallback: number): number => {
+    if (raw === undefined) return fallback;
+    const parsed = Number(raw);
+    if (!raw.trim() || !Number.isFinite(parsed) || parsed < 0 || parsed >= 1) throw Error("Expected a ratio in [0, 1) for --" + flag);
+    return parsed;
+  };
+  const valRatio = parseRatio("val-ratio", values["val-ratio"], 0.1);
+  const testRatio = parseRatio("test-ratio", values["test-ratio"], 0.1);
+  if (valRatio + testRatio >= 1) throw Error("Expected --val-ratio + --test-ratio < 1.");
+  const redactPatterns = values["redact-pattern"];
+  if (redactPatterns) for (const pattern of redactPatterns) { if (!pattern) throw Error("Missing value for --redact-pattern"); new RegExp(pattern); }
+  return {
+    runDirs, outDir: values.out, valRatio, testRatio,
+    ...(privateDirs?.length ? { privateDirs } : {}),
+    ...(redactPatterns?.length ? { redactPatterns } : {}),
+  };
+}
+
+async function extract(argv: string[]): Promise<number> {
+  if (argv.includes("--help") || argv.includes("-h")) { process.stdout.write(usage); return 0; }
+  let options: DistillOptions;
+  try { options = parseExtractArgs(argv); } catch (error) {
+    process.stderr.write(`noopolis: ${message(error)}\n${usage}`);
+    return 2;
+  }
+  try {
+    const { extractDistillationDataset } = await import("../server/headless-distill.ts");
+    const { outDir, manifest } = await extractDistillationDataset(options);
+    process.stdout.write(`Dataset: ${outDir}\nSFT: ${manifest.counts.sft.total}\nDPO: ${manifest.counts.dpo.total}\n`);
+    return 0;
+  } catch (error) {
+    process.stderr.write(`noopolis: ${message(error)}\n`);
+    return 1;
+  }
+}
+
 export async function main(argv = process.argv.slice(2)): Promise<number | null> {
   const command = argv[0];
   if (command === "run") return run(argv.slice(1));
+  if (command === "extract") return extract(argv.slice(1));
   if (command === "--version") {
     const { createRequire } = await import("node:module");
     const { version } = createRequire(import.meta.url)("../package.json") as { version: string };

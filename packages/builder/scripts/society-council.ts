@@ -4,7 +4,7 @@
 import { voiceRule, type AgentMindSpec } from "./society-bodies.ts";
 import { inWorld } from "./in-world.ts";
 import { asksOnly, avoidRule, type TurnedDown } from "./society-talk-repeats.ts";
-import { spokenLine, stripThinking } from "./society-talk-line.ts";
+import { LONGEST_TEACHER, spokenLine, stripThinking, type SpokenLineOptions } from "./society-talk-line.ts";
 
 export interface CouncilPush { part: string; text: string }
 /** One reply asked of the model: who it spoke for (a part, or the person), the prompt it got and what it answered. */
@@ -14,7 +14,7 @@ export interface ModelAsk { who: string; system: string; prompt: string; reply: 
 /** One step of a council as it happens, for the observer: a part thinking (no text yet), what it said, or the
  * person deciding. */
 export interface CouncilStep { part: string; text?: string; decide?: true }
-export interface Council { agent: string; place: string; time: string; beat: number; heard: string[]; pushes: CouncilPush[]; winner: string; said: string; note?: string }
+export interface Council { agent: string; place: string; time: string; beat: number; heard: string[]; pushes: CouncilPush[]; winner: string; said: string; note?: string; turnedDown?: TurnedDown[] }
 
 /** Councils in a row one part may lead before the person turns to another. */
 export const STREAK = 2;
@@ -42,6 +42,8 @@ export interface DeliberateInput {
   avoid?: readonly TurnedDown[];
   /** The parts the person followed in its past councils, oldest first. */
   won?: readonly string[];
+  /** When false (frontier/endpoint teacher model), lifts 0.6B brevity caps for natural multi-sentence responses. */
+  localModel?: boolean;
   /** Each step as it happens. */
   step?: (step: CouncilStep) => void;
   /** One reply from the person's model. */
@@ -77,19 +79,19 @@ export function voiceChoice(parts: readonly string[], won: readonly string[]): {
 
 /** Reads "FOLLOW: part" and "SAY: line" from the person's reply. The prompt ends in "FOLLOW:", so the reply may start
  * with the part's bare name; a reply without a SAY line is the line itself. */
-export function readDecision(reply: string, name: string, parts: readonly string[]): { winner: string; said: string } {
+export function readDecision(reply: string, name: string, parts: readonly string[], options?: SpokenLineOptions): { winner: string; said: string } {
   const clean = stripThinking(reply);
-  const say = /^\W*say\W*:?\s*([\s\S]+)$/im.exec(clean)?.[1];
+  const say = /^[*_\s]*say(?:[*_]*:[*_]*|\s+)[ \t]*([\s\S]+)$/im.exec(clean)?.[1];
   const first = clean.trim().split("\n")[0] ?? "";
   const follow = /^\W*follow\w*\W*:?\s*(.+)$/im.exec(clean)?.[1] ?? (say !== undefined && !/^\W*say\b/i.test(first) ? first : "");
   const winner = parts.find((part) => follow.toLowerCase().includes(part.toLowerCase())) ?? "";
   const rest = say ?? clean.split("\n").filter((line) => !/^\W*follow/i.test(line)).join("\n");
-  return { winner, said: spokenLine(rest, name) };
+  return { winner, said: spokenLine(rest, name, options) };
 }
 
-/** A part's push as one plain sentence: no "You say:" lead, no closing "Why?". */
-export const advice = (reply: string, part: string): string =>
-  spokenLine(stripThinking(reply), part)
+/** A part's push as plain advice: no "You say:" lead, no closing "Why?". */
+export const advice = (reply: string, part: string, options?: SpokenLineOptions): string =>
+  spokenLine(stripThinking(reply), part, options)
     .replace(/^(?:you (?:should )?say|say)\s*[,:]?\s*/i, "")
     .replace(/^(?:answer|advice|response|push|suggestion|line)\s*:\s*/i, "")
     .replace(/^["“']+/, "")
@@ -133,17 +135,21 @@ export async function deliberate(input: DeliberateInput): Promise<Deliberation> 
     asks.push({ who: whom, system, prompt, reply });
     return reply;
   };
+  const teacher = input.localModel === false;
+  const adviceOpts: SpokenLineOptions | undefined = teacher ? { maxLength: 320, rich: true } : undefined;
+  const sayOpts: SpokenLineOptions | undefined = teacher ? { maxLength: LONGEST_TEACHER, rich: true } : undefined;
   const pushes: CouncilPush[] = [];
   for (const part of parts) {
     const system = "You are " + part.name + ", one voice inside the head of " + who + " " + part.voice
       + " Nobody but " + speaker.name + "'s other inner voices ever hears you."
       + " Draw on what " + speaker.name + " remembers and feels right now."
-      + " Give " + speaker.name + " one piece of advice for the next thing to say to " + to + ", from what you want: under 20 words, starting with a verb"
+      + " Give " + speaker.name + " one piece of advice for the next thing to say to " + to + ", from what you want: "
+      + (teacher ? "in 1-2 crisp sentences (up to 45 words)" : "under 20 words") + ", starting with a verb"
       + " (Tell, Admit, Answer, Joke, Hide, Suggest, Ask, Warn, Check, Change the subject...). Advice only, never the line itself."
       + " Push for what you want, not what the other voices want: never repeat their advice; disagree with them if you want something else. " + PLAIN;
     const prompt = scene(input) + (pushes.length ? "\n\nThe other inner voices said:\n" + pushes.map((push) => push.part + ": " + push.text).join("\n") : "") + "\n\n" + part.name + ":";
     input.step?.({ part: part.name });
-    const text = inWorld(advice(await ask(part.name, system, prompt), part.name));
+    const text = inWorld(advice(await ask(part.name, system, prompt), part.name, adviceOpts));
     if (text) pushes.push({ part: part.name, text });
     input.step?.({ part: part.name, ...(text && { text }) });
   }
@@ -151,9 +157,12 @@ export async function deliberate(input: DeliberateInput): Promise<Deliberation> 
   const allowed = pushes.filter((push) => choice.open.includes(push.part));
   const open = allowed.length ? allowed : pushes;
   const forced = choice.held && allowed.length ? choice.held : undefined;
+  const delivery = teacher
+    ? "out loud to " + to + " in 2-4 natural sentences, weaving in recalled memories, feelings, or your daily routine (a brief story or concrete detail is welcome)."
+    : "out loud to " + to + ", under 25 words.";
   const system = "You are " + who + " You are at " + input.where + " with " + to + ", not an assistant."
-    + (forced ? " Your " + forced + " wins this time: you cannot hold it back any longer. Say what it pushes for, out loud to " + to + ", under 25 words."
-      : " Your inner voices just advised you. Follow one of them and say one line out loud to " + to + ", under 25 words.")
+    + (forced ? " Your " + forced + " wins this time: you cannot hold it back any longer. Say what it pushes for, " + delivery
+      : " Your inner voices just advised you. Follow one of them and " + (teacher ? "speak naturally " : "say one line ") + delivery)
     + owed(input) + " Never repeat something you already said."
     + avoidRule(input.avoid ?? [])
     + " " + PLAIN + " Speak directly in first person (I, you, we); never write third-person narration." + voiceRule(speaker) + "\n\nReply in exactly two lines:\nFOLLOW: <the voice you follow>\nSAY: <your line>";
@@ -161,7 +170,7 @@ export async function deliberate(input: DeliberateInput): Promise<Deliberation> 
     + (forced ? "\n\nFOLLOW: " + forced + "\nSAY:" : "\n\nFOLLOW:");
   input.step?.({ part: speaker.name, decide: true });
   const reply = await ask(speaker.name, system, prompt);
-  const decision = readDecision(reply, speaker.name, open.map((push) => push.part));
+  const decision = readDecision(reply, speaker.name, open.map((push) => push.part), sayOpts);
   const winner = forced ?? (decision.winner || closestPart(decision.said, open));
   return { pushes, said: decision.said, winner, asks, ...(choice.note && open.length < pushes.length && { note: choice.note }) };
 }

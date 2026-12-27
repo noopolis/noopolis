@@ -6,13 +6,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { registryDocument } from "@noopolis/builder/presets";
 import { WORLD_RECORD } from "@noopolis/builder/society";
-import { writeDesign } from "@noopolis/model";
+import { reduceRunRecords, writeDesign } from "@noopolis/model";
 import { test, vi, type TestContext } from "vitest";
 import { main, parseRunArgs } from "../bin/noopolis.ts";
 import { listSealedRuns, readReplayFrame, RUNS_RELATIVE_DIR } from "./composed-replay.ts";
 import { WORLD_FRAMES_RELATIVE_PATH, WORLD_FRAME_VERSION } from "./composed-staging.ts";
 import { recordRun, type Digest } from "./headless-artifacts.ts";
-import { runHeadlessSociety } from "./headless-run.ts";
+import { MEASURE_RECORD, runHeadlessSociety } from "./headless-run.ts";
 
 const target = "society/scene-covid-couple";
 const options = { target, model: { kind: "test" }, ticks: 15, simSecondsPerTick: 60, beatTicks: 3, seed: "phase0-test" } as const;
@@ -67,6 +67,12 @@ test("sealed runs replay each tick, isolate private captures and reproduce the s
   assert.ok(world.some((row) => row.kind === "health" && row.event === "seeded" && row.agent === "nico"));
   assert.ok(world.some((row) => row.kind === "say"));
   assert.ok(world.some((row) => row.kind === "heard"));
+  const liveMeasure = JSON.parse(await readFile(path.join(outDir, MEASURE_RECORD), "utf8")) as Record<string, unknown>;
+  const replayMeasure = reduceRunRecords({
+    frames: await readFile(path.join(outDir, WORLD_FRAMES_RELATIVE_PATH), "utf8"),
+    worldEvents: await readFile(path.join(outDir, WORLD_RECORD), "utf8"),
+  });
+  assert.deepEqual(liveMeasure, replayMeasure);
   const memories = manifest.files.filter((file) => /^organization\/raw\/mneme\/[^/]+\/events\.jsonl$/u.test(file.path));
   assert.ok(memories.length > 0);
   const repeat = await runHeadlessSociety({ ...options, outDir: path.join(root, RUNS_RELATIVE_DIR, "second"), includePrivate: true });

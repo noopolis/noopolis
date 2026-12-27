@@ -113,6 +113,7 @@ export * from "./export/git-resources.ts";
 export * from "./export/street-world-source.ts";
 export * from "./export/composed-world.ts";
 export * from "./export/world-sidecars.ts";
+export * from "./measure/index.ts";
 export * from "./civics/civics-schema.ts";
 export * from "./civics/civics-rules.ts";
 export * from "./civics/civics-effects.ts";

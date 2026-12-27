@@ -16,13 +16,15 @@ import {
 } from "@noopolis/builder/society";
 import { householdActivity, householdSleep } from "@noopolis/builder/worlds";
 import {
-  agentBody, civicMoment, civicRoles, civicView, clockTime, compileProject, groupMeetings, isStationary,
+  agentBody, civicMoment, civicRoles, civicView, clockTime, compileProject, createLedgerMeasureReducer, groupMeetings, isStationary,
   ruleSentence, validateSociety, type Society,
 } from "@noopolis/model";
 import { hydrateWorldSidecars, readContained } from "@noopolis/model/folder";
 import { RUNS_RELATIVE_DIR } from "./composed-replay.ts";
 import { formatWorldFrameLine } from "./composed-staging.ts";
 import { recordRun } from "./headless-artifacts.ts";
+
+export const MEASURE_RECORD = "organization/raw/noopolis/measure.json";
 
 export interface HeadlessOptions {
   target: string;
@@ -149,9 +151,11 @@ async function execute(options: HeadlessOptions) {
       },
     });
     let checkedCalls = 0;
+    const measure = createLedgerMeasureReducer();
     try {
       for (let index = 0; index < totalTicks; index++) {
         const result = session.step();
+        measure.ingestFrame(result.frame);
         await append(formatWorldFrameLine(result.frame.tick, result.frame));
         society.observe(observe(result));
         if (index > 0 && index % beatTicks === 0) society.step();
@@ -172,7 +176,15 @@ async function execute(options: HeadlessOptions) {
       society.stop();
     }
     const files = await society.files();
-    if (options.includePrivate) files.push(...society.privateCaptureFiles());
+    const worldRecord = files.find((file) => file.path === "organization/raw/noopolis/world.jsonl");
+    if (worldRecord) measure.ingestWorldEvents(worldRecord.text);
+    files.push({ path: MEASURE_RECORD, text: JSON.stringify(measure.snapshot(), null, 2) + "\n" });
+    if (options.includePrivate) {
+      const privateFiles = society.privateCaptureFiles();
+      const councilsFile = privateFiles.find((file) => file.path === "organization/private/noopolis/councils.jsonl");
+      if (councilsFile) measure.ingestCouncils(councilsFile.text);
+      files.push(...privateFiles, { path: "organization/private/noopolis/measure-private.json", text: JSON.stringify(measure.snapshot(), null, 2) + "\n" });
+    }
     return files;
   });
 }

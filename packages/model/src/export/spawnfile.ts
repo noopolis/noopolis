@@ -11,9 +11,14 @@ import { civicOrderDoc, civicRoleDoc, civicsBundle, civicsTar, wireRulebook } fr
 import { civicSimfile } from "../civics/civics-simfile.ts";
 import { gitResourceYaml, repoHarnessDoc, repoMcpConnections } from "./git-resources.ts";
 import { groupMeetingSchema } from "../project/group-meeting-schema.ts";
+import { expandInnerMinds, relativeTeamRef } from "./inner-mind-export.ts";
 import { agentDoc, teamDoc, withSection } from "./spawnfile-docs.ts";
 import type { ExportModel, ExportPerson, ExportRelation, ExportRoot, ExportTeam } from "./spawnfile-model.ts";
 export type { ExportModel, ExportPerson, ExportRelation, ExportRoot, ExportTeam } from "./spawnfile-model.ts";
+export {
+  hasInnerMindExport, INNER_COUNCIL_HELD_BACK, INNER_COUNCIL_STREAK, innerCouncilProtocolDoc,
+  innerCouncilRoomId, innerLifeMemoryId, innerMindTeamId, innerPartAgentId, shadowVaultMemoryId,
+} from "./inner-mind-export.ts";
 
 // Adds the browser preview session to the compiled files. The street skins supply it from their
 // geometry (liveSessionFiles in @noopolis/builder/live); it may rewrite the Simfile.
@@ -118,6 +123,8 @@ const normalize = (society: Society): ExportModel => {
     if (typeof mode !== "string" || !MODES.has(mode)) return fail(`${at}.mode must be "hierarchical" or "swarm".`);
     const parentId = raw.parentId === undefined || raw.parentId === null ? null : checkId(raw.parentId, `${at}.parentId`);
     const leadId = raw.leadId === undefined || raw.leadId === null ? null : checkId(raw.leadId, `${at}.leadId`);
+    const external = raw.external === undefined ? undefined : list(raw.external, `${at}.external`).map((memberId, i) => checkId(memberId, `${at}.external[${i}]`));
+    const linkedTeams = raw.linkedTeams === undefined ? undefined : list(raw.linkedTeams, `${at}.linkedTeams`).map((memberId, i) => checkId(memberId, `${at}.linkedTeams[${i}]`));
     const meets = raw.meets === undefined ? undefined : groupMeetingSchema.safeParse(raw.meets).data;
     teams.set(id, {
       prompt: raw.prompt as string | undefined,
@@ -128,6 +135,8 @@ const normalize = (society: Society): ExportModel => {
       parentId,
       mode,
       leadId,
+      ...(external !== undefined ? { external } : {}),
+      ...(linkedTeams?.length ? { linkedTeams } : {}),
       name: text(raw.name, `${at}.name`, { required: true }),
       description: text(raw.description, `${at}.description`),
       summary: manifestText(raw.description, `${at}.description`),
@@ -220,13 +229,19 @@ const buildTree = (model: ExportModel): void => {
   if (root.people.length + root.children.length === 0) fail("the society has no agents or teams to export.");
   for (const team of teams.values()) {
     const at = `team ${q(team.id)}`;
-    if (team.people.length + team.children.length === 0)
+    const teamMembers = [...team.children, ...(team.linkedTeams ?? [])];
+    if (team.people.length + teamMembers.length === 0)
       fail(`${at} is empty. Add an agent or a subgroup before exporting.`);
     if (team.mode === "swarm" && team.leadId !== null) fail(`${at} is a swarm and must not have a lead.`);
     if (team.mode === "hierarchical") {
       if (team.leadId === null) fail(`${at} is hierarchical and needs a lead.`);
-      if (!team.people.includes(team.leadId) && !team.children.includes(team.leadId)) {
+      if (!team.people.includes(team.leadId) && !teamMembers.includes(team.leadId)) {
         fail(`${at}.leadId ${q(team.leadId)} is not a direct member or sub-team of that team.`);
+      }
+    }
+    for (const memberId of team.external ?? []) {
+      if (!team.people.includes(memberId) && !teamMembers.includes(memberId)) {
+        fail(`${at}.external member ${q(memberId)} is not a direct member or sub-team of that team.`);
       }
     }
   }
@@ -286,16 +301,18 @@ const placeRelations = (model: ExportModel): void => {
   });
 };
 
-const teamManifest = (team: ExportTeam, personRef: (id: string) => string, teamRef: (id: string) => string): string => {
+const teamManifest = (team: ExportTeam, personRef: (id: string) => string, teamRef: (id: string) => string, linkedRef: (id: string) => string): string => {
   const lines = header("team", team.id, team.summary);
   lines.push("", `mode: ${team.mode}`);
   if (team.mode === "hierarchical") lines.push(`lead: ${q(team.leadId)}`);
+  if (team.external !== undefined) lines.push(`external: [${team.external.map(q).join(", ")}]`);
   lines.push("", "shared:", "  workspace:", "    docs:", "      system: TEAM.md");
   const resourceLines = gitResourceYaml(team.resources);
   if (resourceLines.length) lines.push(...resourceLines);
   lines.push("", "members:");
   for (const id of team.people) lines.push(`  - id: ${q(id)}`, `    ref: ${q(personRef(id))}`);
   for (const id of team.children) lines.push(`  - id: ${q(id)}`, `    ref: ${q(teamRef(id))}`);
+  for (const id of team.linkedTeams ?? []) lines.push(`  - id: ${q(id)}`, `    ref: ${q(linkedRef(id))}`);
   if (team.networks?.length) lines.push("", yamlText({ networks: team.networks }).trimEnd());
   if (team.memory?.length) lines.push("", yamlText({ memory: team.memory }).trimEnd());
   return lines.join("\n") + "\n";
@@ -306,12 +323,14 @@ const teamManifest = (team: ExportTeam, personRef: (id: string) => string, teamR
 // project-export.ts decides who is seated: every person for the browser, LLM agents for the deployable project.
 export const compileOrganization = (design: Society, liveSession?: LiveSessionFiles, simfile?: string): ProjectFiles => {
   // The world keeps every group as a place; the organization holds only the groups someone is in.
-  const society = Array.isArray(design.people) && Array.isArray(design.teams) && Array.isArray(design.relations) ? occupiedView(design) : design;
-  if (society.people?.length === 0 && (society.worldFiles?.Simfile || cityEnvironment(society))) {
+  const occupied = Array.isArray(design.people) && Array.isArray(design.teams) && Array.isArray(design.relations) ? occupiedView(design) : design;
+  if (occupied.people?.length === 0 && (occupied.worldFiles?.Simfile || cityEnvironment(occupied))) {
     const files = worldFiles(design);
-    if (!society.follows?.length) delete files.Moltnet;
+    if (!occupied.follows?.length) delete files.Moltnet;
     return { ...files, ...liveSession?.(design, files) };
   }
+  const physicalIds = Array.isArray(occupied.people) ? occupied.people.map((person) => person.id) : [];
+  const { society, protocols } = expandInnerMinds(occupied);
   const model = normalize(society);
   buildTree(model);
   placeRelations(model);
@@ -331,6 +350,7 @@ export const compileOrganization = (design: Society, liveSession?: LiveSessionFi
       team,
       (id) => up + "agents/" + id,
       (id) => "./teams/" + id,
+      (id) => relativeTeamRef(path, teamDirectory(society, id)),
     );
     const baseDoc = team.prompt === undefined ? teamDoc(model, team, isSociety)
       : withSection(team.prompt, "Civic order", team.id === model.civic.home ? model.civic.order : "");
@@ -343,15 +363,17 @@ export const compileOrganization = (design: Society, liveSession?: LiveSessionFi
     files[path + "Spawnfile"] = source;
     if (filter && !files[filterTar]) files[filterTar] = filterArchive();
     if (civic && !files[civicsTar]) files[civicsTar] = civicsBundle(society);
-    files[path + "AGENTS.md"] = person.prompt === undefined ? agentDoc(model, person)
+    const baseAgentDoc = person.prompt === undefined ? agentDoc(model, person)
       : withSection(person.prompt, "Civic role", model.civic.roles.get(person.id) ?? "");
+    const protocol = protocols.get(person.id);
+    files[path + "AGENTS.md"] = protocol ? withSection(baseAgentDoc, "Inner Council Protocol", protocol) : baseAgentDoc;
     if (person.soul !== undefined) files[path + "SOUL.md"] = person.soul;
     if (person.seed) files[path + "MEMORY.md"] = person.seed;
     if (person.toolNotes) files[path + "TOOLS.md"] = person.toolNotes;
   }
   addScriptedHarness(files, society, teams, teams.get(society.rootGroupId ?? "") || rootTeam);
   if (liveSession) Object.assign(files, liveSession(design, files));
-  return withComposedWorld(files, society, composedMembers([...people.keys()], teams, society.rootGroupId));
+  return withComposedWorld(files, society, composedMembers(physicalIds, teams, society.rootGroupId));
 };
 export function promptPreview(s: Society, id: string): string {
   try {

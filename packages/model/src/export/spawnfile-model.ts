@@ -8,6 +8,8 @@ export interface ExportTeam {
   parentId: string | null;
   mode: string;
   leadId: string | null;
+  external?: string[] | undefined;
+  linkedTeams?: string[] | undefined;
   name: string;
   description: string;
   summary: string;

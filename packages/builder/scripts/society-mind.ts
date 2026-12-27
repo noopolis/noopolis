@@ -19,7 +19,7 @@ import { replyText, turnSeen } from "./society-turn-trace.ts";
 import { sceneCast, type ScenePerson } from "./society-scene.ts";
 import { createTalkBridge, inFlight, unreadNews } from "./society-talk-bridge.ts";
 import { verbTools, type SaidManner } from "./society-verbs.ts";
-import { createWorld, worldPlace } from "./society-world.ts";
+import { atNames, createWorld, worldPlace } from "./society-world.ts";
 import { agentHistory, type AgentHistory, type Decision, type HistoryMessage } from "./society-history.ts";
 import { modelCalls, type ModelCallWho } from "./society-model-calls.ts";
 import { readRecords, recordAt, type RecordsCursor } from "./society-records.ts";
@@ -93,11 +93,12 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     return source;
   };
   const keys = [...Object.values(options.models), options.narrator].flatMap((run) => (run && "key" in run && run.key ? [run.key] : []));
+  const wakeNext = new Set<string>();
   // Every message any room takes reaches the observer's chat, with the moment and, said aloud, the spot.
   const { transport, nets, phoneRooms: roomsOf } = runRooms(mind, agents.map((agent) => agent.id), options.places, options.networks ?? [], (message) => {
     const spot = message.room.startsWith(placeRoom("")) ? world.of(message.agent).spot : undefined;
     if (!stopped && !view.where(message.agent).sleeping) post({ kind: "message", ...message, tick: view.tick ?? 0, time: view.time, ...(spot && { spot }) });
-  });
+  }, { onWake: (wake) => { wakeNext.add(wake.recipient); }, handles: atNames(agents), tick: () => view.tick ?? 0 });
   const networks = options.networks ?? [];
   const flight = inFlight();
   /** Keeps a line said aloud in its place's room, the run's transcript. */
@@ -125,7 +126,6 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   };
 
   // The world layer: bundles at run time, spots, items, hearing. Wakes it asks for run on the next beat.
-  const wakeNext = new Set<string>();
   const packages = options.packages ?? [];
   const world = createWorld({ seed: options.seed, agents, places: options.places.map((place) => worldPlace(place, packages)), view, packages, wake: (id) => { wakeNext.add(id); }, clothing: options.clothing });
   // Every model call, recorded once for the observer (never the world): who asked, the context, reply, tokens and ticks.
