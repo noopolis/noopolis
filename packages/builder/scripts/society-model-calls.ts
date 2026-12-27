@@ -4,9 +4,8 @@
 // tick its answer landed on, and any error. Nothing else keeps a call's reply, usage or timing; Daimon's raw training
 // captures keep only the request an LLM body's provider was sent. It never joins the world record: inner parts and
 // prompts reach only the observer, never the world or another agent.
-import type { RunModel } from "../src/workbench/shared/index.ts";
 import { chatRequest, currentWake, type ChatMessage, type PiContext } from "./chat-adapter.ts";
-import type { StreamFn } from "./society-payload.ts";
+import type { RunModel, StreamFn } from "./society-payload.ts";
 
 export type ModelPurpose = "body" | "narrator" | "talk" | "council";
 /** Why a call was made: an agent's own turn, its narrator, its line in a room, or one inner part of its council. */

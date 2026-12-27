@@ -8,6 +8,16 @@
   padding: var(--space-2) var(--space-3); border-bottom: var(--border-width) solid var(--line-subtle);
 }
 .inside-back, .inside-pair { display: inline-flex; align-items: center; gap: var(--space-1); }
+.inside-more { position: relative; }
+.inside-more > summary { list-style: none; cursor: pointer; }
+.inside-more > summary::-webkit-details-marker { display: none; }
+.inside-more-menu {
+  position: absolute; right: 0; top: calc(100% + var(--space-1)); z-index: 20;
+  display: grid; gap: 2px; min-width: 11rem; max-height: 16rem; overflow-y: auto;
+  padding: var(--space-1); border: var(--border-width) solid var(--line-subtle);
+  border-radius: var(--radius-md); background: var(--glass-strong); box-shadow: var(--shadow-md);
+}
+.inside-more-menu button { justify-content: flex-start; width: 100%; }
 .inside-crumbs { flex: 1 1 auto; min-width: 0; }
 .inside-crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); }
 .inside-crumbs li { display: inline-flex; align-items: center; gap: var(--space-1); }

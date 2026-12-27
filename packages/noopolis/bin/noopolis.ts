@@ -2,11 +2,14 @@
 // Usage: noopolis [folder] [--port N]
 //        noopolis create <kind> <name> [dir] [--behavior <slug>]
 //        noopolis validate <folder> [--json] | compile <folder> --out <dir> | open <folder> [--port N]
+//        noopolis run <folder-or-slug> --test-model | --endpoint <url> --model <id>
 // Opens the editor on a local folder via a 127.0.0.1-only server. Never opens
 // a browser and never writes to the folder until you save.
 import { realpathSync } from "node:fs";
 import type { Server } from "node:http";
 import { pathToFileURL } from "node:url";
+import { parseArgs as parseOptions } from "node:util";
+import type { HeadlessOptions } from "../server/headless-run.ts";
 import { killActiveProbeProcesses } from "../server/live-run-exec.ts";
 import { startNoopolis } from "../server/server.ts";
 
@@ -18,7 +21,10 @@ export const buildIdentity = (): string => (typeof __NOOPOLIS_BUILD__ === "strin
 
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 const usage = "Usage: noopolis [folder] [--port N]\n       noopolis create <society|organization|team|skin> <name> [dir] [--behavior <slug>]\n" +
-  "       noopolis validate <folder> [--json]\n       noopolis compile <folder> --out <empty-dir>\n       noopolis open <folder> [--port N]\n";
+  "       noopolis validate <folder> [--json]\n       noopolis compile <folder> --out <empty-dir>\n       noopolis open <folder> [--port N]\n" +
+  "       noopolis run <folder-or-slug> [--days N | --ticks N] [--seed S] [--out <dir>]\n" +
+  "                    (--test-model | --endpoint <url> --model <id> [--api-key <key>])\n" +
+  "                    [--beat-ticks N] [--sim-seconds-per-tick N] [--include-private]\n";
 
 export function parseArgs(argv: string[]): CliArgs {
   const out: CliArgs = { folder: undefined, port: 0 };
@@ -64,8 +70,73 @@ async function create(argv: string[]): Promise<number> {
   return 0;
 }
 
+export function parseRunArgs(argv: string[]): HeadlessOptions {
+  const string = { type: "string" } as const;
+  const { positionals, values } = parseOptions({
+    args: argv, allowPositionals: true,
+    options: {
+      days: string, ticks: string, seed: string, out: string, endpoint: string, model: string, "api-key": string,
+      "test-model": { type: "boolean" }, "beat-ticks": string, "sim-seconds-per-tick": string, "include-private": { type: "boolean" },
+    },
+  });
+  const [target, ...extra] = positionals;
+  if (!target?.trim() || extra.length) throw Error("Expected: run <folder-or-slug>");
+  for (const [name, value] of Object.entries(values)) {
+    if (typeof value === "string" && !value.trim()) throw Error("Missing value for --" + name);
+  }
+  if (values.days && values.ticks) throw Error("Choose either --days or --ticks.");
+  let model: HeadlessOptions["model"];
+  if (values["test-model"]) {
+    if (values.endpoint || values.model || values["api-key"]) throw Error("--test-model cannot be combined with endpoint options.");
+    model = { kind: "test" };
+  } else {
+    if (!values.endpoint || !values.model) throw Error("Choose --test-model or supply both --endpoint and --model.");
+    if (!URL.canParse(values.endpoint) || !["http:", "https:"].includes(new URL(values.endpoint).protocol))
+      throw Error("Expected an HTTP or HTTPS URL for --endpoint.");
+    model = { kind: "endpoint", baseUrl: values.endpoint, model: values.model, ...(values["api-key"] && { apiKey: values["api-key"] }) };
+  }
+  const options: HeadlessOptions = { target, model };
+  if (values.seed) options.seed = values.seed;
+  if (values.out) options.outDir = values.out;
+  if (values["include-private"]) options.includePrivate = true;
+  const numbers = [["days", "days"], ["ticks", "ticks"], ["beat-ticks", "beatTicks"], ["sim-seconds-per-tick", "simSecondsPerTick"]] as const;
+  for (const [flag, key] of numbers) {
+    const value = values[flag];
+    if (value === undefined) continue;
+    if (!/^\d+$/u.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) < 1)
+      throw Error("Expected a positive integer for --" + flag);
+    options[key] = Number(value);
+  }
+  return options;
+}
+
+async function run(argv: string[]): Promise<number> {
+  if (argv.includes("--help") || argv.includes("-h")) {
+    process.stdout.write(usage);
+    return 0;
+  }
+  let options: HeadlessOptions;
+  try {
+    options = parseRunArgs(argv);
+  } catch (error) {
+    process.stderr.write(`noopolis: ${message(error)}\n${usage}`);
+    return 2;
+  }
+  try {
+    const { runHeadlessSociety } = await import("../server/headless-run.ts");
+    const { outDir, privateDir, manifest } = await runHeadlessSociety(options);
+    process.stdout.write(`Run: ${outDir}\nTicks: ${manifest.ticks}\nFrames: ${manifest.framesCount}\n`);
+    if (privateDir) process.stdout.write(`Private: ${privateDir}\n`);
+    return 0;
+  } catch (error) {
+    process.stderr.write(`noopolis: ${message(error)}\n`);
+    return 1;
+  }
+}
+
 export async function main(argv = process.argv.slice(2)): Promise<number | null> {
   const command = argv[0];
+  if (command === "run") return run(argv.slice(1));
   if (command === "--version") {
     const { createRequire } = await import("node:module");
     const { version } = createRequire(import.meta.url)("../package.json") as { version: string };

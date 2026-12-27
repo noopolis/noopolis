@@ -5,7 +5,7 @@
 import { placeName, voiceRule, type AgentMindSpec, type WorldView } from "./society-bodies.ts";
 import { deliberate, type Council, type CouncilPush, type CouncilStep, type ModelAsk } from "./society-council.ts";
 import { inWorld, IN_WORLD } from "./in-world.ts";
-import { FOCUS, nowDoing } from "./society-focus.ts";
+import { dayStamp, FOCUS, nowDoing } from "./society-focus.ts";
 import { spokenLine } from "./society-talk-line.ts";
 import { REST, talkPulse } from "./society-talk-pulse.ts";
 import { avoidRule, mentions, notAReply, spentSubjects, talkedAbout, vocabulary, type PlaceLine, type TurnedDown } from "./society-talk-repeats.ts";
@@ -53,6 +53,16 @@ export interface TalkOptions {
   news?: (place: string, since: number) => string[];
   /** The named things the agent's place offers to talk about (its menu): one the talk keeps coming back to is spent. */
   subjects?: (agent: string) => string[];
+  /** Personal memories recalled from Mneme for this speaker and scene cue. */
+  memories?: (agent: string, cue: string) => Promise<string[]> | string[];
+  /** Current bodily/health status for this speaker (symptoms, treatment, exposure anxiety). */
+  health?: (agent: string) => string;
+  /** Optional priority bonus per place (higher runs sooner when turns are queued across multiple rooms). */
+  priority?: (place: string) => number;
+  /** Caps simultaneous room deliberations (use 1 on a single local browser GPU so rooms finish cleanly in round-robin). */
+  maxConcurrent?: number;
+  /** Optional ISO start date ("2020-03-25") so multi-day runs show the day of lockdown in prompts. */
+  startDate?: string | undefined;
 }
 
 /** What the room already went over today, so the next line picks up another part of the work: the subjects it wore out
@@ -71,6 +81,8 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
   const tried = new Map<string, number>();
   const busy = new Set<string>();
   const lastLine = new Map<string, number>();
+  const lastTurn = new Map<string, number>();
+  let turnSeq = 0;
   // Who said the last line in each place, and how often the one owing a reply has failed since.
   const lastSpeaker = new Map<string, string>();
   const misses = new Map<string, number>();
@@ -105,12 +117,25 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     const others = present.filter((agent) => agent.id !== speaker.id).map((agent) => agent.name + (agent.role ? " (" + agent.role + ")" : "")).join(", ");
     const avoid = turnedDown.get(speaker.id) ?? [];
     const time = view.time;
+    const stamp = dayStamp(view.day, time, options.startDate);
+    const activity = view.where(speaker.id).activity;
+    const doingNow = nowDoing(speaker, view, activity);
+    const health = options.health?.(speaker.id) ?? "";
+    const cue = [others, placeName(view, place), doingNow, ...heard, ...news, health].filter(Boolean).join(" ");
+    const memories = (await options.memories?.(speaker.id, cue)) ?? [];
     let text: string | null;
     let council: Omit<Council, "said"> | undefined;
     if (speaker.parts?.length) {
       const where = placeName(view, place);
       const step = (inner: CouncilStep): void => options.inner?.(speaker.id, at, inner);
-      const result = await deliberate({ speaker, others, where, cast, doing: [nowDoing(speaker, view), news.length ? "Just now here: " + news.join("; ") + "." : ""].filter(Boolean).join(" "), time, heard, ask: model, step, avoid, won: won.get(speaker.id) ?? [], talked: [...spent, ...talkedAbout(said, names)] });
+      const result = await deliberate({
+        speaker, others, where, cast,
+        doing: [doingNow, news.length ? "Just now here: " + news.join("; ") + "." : ""].filter(Boolean).join(" "),
+        time: stamp, heard, ask: model, step, avoid, won: won.get(speaker.id) ?? [],
+        talked: [...spent, ...talkedAbout(said, names)],
+        ...(memories.length && { memories }),
+        ...(health && { health }),
+      });
       asks.push(...result.asks);
       text = inWorld(result.said);
       council = { agent: speaker.id, place, time, beat: at, heard, pushes: result.pushes, winner: result.winner, ...(result.note && { note: result.note }) };
@@ -118,7 +143,9 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
       // Small chat models default to sounding like an assistant, and left with a name and a room they free-associate; the
       // prompt casts them as a person at work among people they know: job and duties, the schedule, the room, then the talk.
       const system = "You are " + speaker.name + (speaker.role ? ", " + speaker.role : "") + "." + (speaker.duties ? " " + speaker.duties : "")
-        + " It is " + time + " and you are at " + placeName(view, place) + " with " + others + ". " + cast + " " + nowDoing(speaker, view)
+        + " It is " + stamp + " and you are at " + placeName(view, place) + " with " + others + ". " + cast + " " + doingNow
+        + (health ? " How you feel right now: " + health : "")
+        + (memories.length ? " What you remember: " + memories.join(" | ") + "." : "")
         + (news.length ? " Just now here: " + news.join("; ") + ". Start from that." : "")
         + " " + FOCUS + " Speak as yourself in one line, under 20 words." + covered(talkedAbout(said, names), spent, open)
         + (heard.length ? " Answer the last thing said, then carry it on: news, a question, a next step, a problem. If the talk drifted off into fancy,"
@@ -181,9 +208,19 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
       if ((agent.voice || agent.parts?.length) && options.speak(agent)) here.set(where.place, [...here.get(where.place) ?? [], agent]);
     }
     pulse.observe(everyone, minute);
-    for (const [place, present] of here) {
-      if (present.length < 2 || busy.has(place) || beat - (lastLine.get(place) ?? -PAUSE) < PAUSE) continue;
-      if (pulse.resting(place, minute, today.get(place)?.length ?? 0)) continue;
+    // Round-robin across occupied rooms (with optional priority boost for urgent health/news events),
+    // and optional concurrency limit so a single browser GPU completes one full Jungian council cleanly at a time.
+    const candidates = [...here.entries()].filter(([place, present]) =>
+      present.length >= 2 && !busy.has(place) && beat - (lastLine.get(place) ?? -PAUSE) >= PAUSE
+      && !pulse.resting(place, minute, today.get(place)?.length ?? 0),
+    );
+    candidates.sort(([a], [b]) => {
+      const pa = options.priority?.(a) ?? 0, pb = options.priority?.(b) ?? 0;
+      if (pa !== pb) return pb - pa;
+      return (lastTurn.get(a) ?? -1) - (lastTurn.get(b) ?? -1);
+    });
+    for (const [place, present] of candidates) {
+      if (options.maxConcurrent && busy.size >= options.maxConcurrent) break;
       // Turns: whoever said the last line here waits for a reply, unless the others keep failing to give one. Of the
       // rest, the one who has gone longest without speaking speaks next, so everyone in the room takes turns.
       const open = (misses.get(place) ?? 0) >= PATIENCE;
@@ -192,6 +229,7 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
       const speaker = present.filter((agent) => agent.id !== owed).sort((a, b) => key(a) - key(b))[0];
       if (!speaker) continue;
       busy.add(place);
+      lastTurn.set(place, turnSeq += 1);
       tried.set(speaker.id, beat);
       void line(speaker, place, present, beat).then((ok) => {
         if (ok) { spoke.set(speaker.id, beat); lastSpeaker.set(place, speaker.id); misses.set(place, 0); }

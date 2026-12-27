@@ -72,6 +72,10 @@
       "types": "./types/src/simulation/world/index.d.ts",
       "default": "./src/simulation/world/index.ts"
     },
+    "./society": {
+      "types": "./types/scripts/scripts/society-headless.d.ts",
+      "default": "./scripts/society-headless.ts"
+    },
     "./worlds": {
       "types": "./types/src/worlds/contract/index.d.ts",
       "default": "./src/worlds/contract/index.ts"
@@ -127,6 +131,14 @@
     "scripts/landing-shot-clocks.ts",
     "scripts/landing-shot-types.ts",
     "scripts/landing-shot-validation.ts",
+    "scripts/branch-live-money.ts",
+    "scripts/chat-adapter.ts",
+    "scripts/chat-decision.ts",
+    "scripts/in-world.ts",
+    "scripts/mind-payload.json",
+    "scripts/mind-payload.ts",
+    "scripts/society-*.ts",
+    "!scripts/*.test.ts",
     "!src/app/",
     "!src/assets/",
     "!src/**/*.test.js",

@@ -7,7 +7,7 @@ import type { HomeMoment, HouseholdMeals, Person } from "@noopolis/model";
 
 /** Where someone at home is and what they do there; each maps to one home spot (house-routines.ts). */
 export type StayActivity = "sleep" | "nap" | "bath" | "eat" | "stove" | "fridge" | "sink" | "work" | "tinker" | "read" | "scroll" |
-  "call" | "applaud" | "window" | "game" | "sofa" | "meme" | "laugh";
+  "call" | "applaud" | "window" | "game" | "tv" | "sofa" | "meme" | "laugh";
 
 interface Span { from: number; to: number; act: StayActivity }
 interface Window { start: number; end: number }
@@ -42,30 +42,35 @@ function workerDay(b: Window, l: Window, d: Window, sleep: number, wake: number)
     { from: l.end + 25, to: workTo, act: "work" },
     { from: workTo, to: workTo + 60, act: "read" }, { from: workTo + 60, to: workTo + 75, act: "bath" },
     { from: workTo + 75, to: workTo + 95, act: "call" }, { from: workTo + 95, to: workTo + 120, act: "scroll" },
+    { from: Math.max(EVENING + 30, workTo + 120), to: d.start - 55, act: "tv" },
     { from: d.start - 45, to: d.start - 20, act: "sink" }, { from: d.start - 20, to: d.start, act: "fridge" },
     { from: d.end, to: d.end + 15, act: "sink" }, { from: show(d), to: show(d) + 8, act: "meme" },
     { from: sleep - 25, to: sleep - 15, act: "bath" }, { from: sleep - 15, to: sleep, act: "read" },
-    { from: Math.max(d.end + 15, EVENING), to: sleep - 25, act: "sofa" },
+    { from: Math.max(d.end + 15, EVENING), to: sleep - 25, act: "tv" },
   ];
 }
 
 // The keeper's day: breakfast, lunch and dinner at the stove, the washing up, a repair at the table, a call and the phone
-// at the window, a nap after lunch, a book, the bathroom between, and a game on the sofa in the evening. Only the first
+// at the window, a nap after lunch, books, evening TV news and games on the sofa, and the bathroom between. Only the first
 // keeper cooks; the others keep the same day a few minutes apart, away from the stove.
 function keeperDay(b: Window, l: Window, d: Window, sleep: number, wake: number, cook: boolean, k: number): Span[] {
-  const later = k * 12, gameTo = d.start - 58;
+  const later = k * 12, gameTo = d.start - 58, tvFrom = Math.min(gameTo, EVENING + 45);
   return [
     ...(cook ? [{ from: b.start - 18, to: b.start, act: "stove" as const }, { from: b.end, to: b.end + 18, act: "sink" as const },
       { from: l.start - 50, to: l.start - 42, act: "fridge" as const }, { from: l.start - 42, to: l.start, act: "stove" as const },
       { from: l.end, to: l.end + 20, act: "sink" as const }, { from: d.start - 58, to: d.start - 50, act: "fridge" as const },
       { from: d.start - 50, to: d.start, act: "stove" as const }] : []),
     { from: wake + later, to: wake + later + 12, act: "bath" }, { from: b.end + 18, to: b.end + 45, act: "scroll" },
+    { from: 11 * 60, to: l.start - 80, act: "read" },
     { from: l.start - 80 + later, to: l.start - 70 + later, act: "bath" }, { from: l.start - 70, to: l.start - 50, act: "call" },
     { from: l.end + 20, to: l.end + 75, act: "nap" }, { from: l.end + 75 + later, to: l.end + 85 + later, act: "bath" },
-    { from: 17 * 60, to: 18 * 60, act: "read" }, { from: 18 * 60, to: 18 * 60 + 20, act: "scroll" },
-    { from: EVENING, to: gameTo, act: "game" }, { from: d.end + later, to: d.end + later + 10, act: "bath" },
+    { from: 16 * 60 + 30, to: 17 * 60 + 45, act: "read" }, { from: 17 * 60 + 45, to: 18 * 60 + 10, act: "window" },
+    { from: 18 * 60 + 10, to: 18 * 60 + 35, act: "scroll" },
+    { from: EVENING, to: tvFrom, act: "game" }, { from: tvFrom, to: gameTo, act: "tv" },
+    { from: d.end + later, to: d.end + later + 10, act: "bath" },
     { from: show(d), to: show(d) + 8, act: "laugh" }, { from: sleep - 10 - later, to: sleep - later, act: "bath" },
-    { from: Math.max(EVENING, d.end + 10), to: sleep - 10, act: "game" },
+    { from: Math.max(EVENING, d.end + 10), to: show(d), act: "tv" },
+    { from: show(d) + 8, to: sleep - 10, act: "game" },
   ];
 }
 

@@ -16,15 +16,55 @@ const stop = (view: Pick<WorldView, "places">, id: string): string => placeName(
 /** Minutes ahead a next stop is worth naming: further off, people only recite it. */
 const SOON = 60;
 
-/** Where the person's planned day has them now and where it takes them next within SOON minutes, or nothing without a
- * planned day. */
-export function nowDoing(spec: Pick<AgentMindSpec, "day">, view: Pick<WorldView, "minute" | "places">): string {
+const ACTIVITIES: Readonly<Record<string, string>> = {
+  read: "reading a book",
+  tv: "watching TV on the sofa",
+  game: "playing a video game on the TV",
+  sofa: "relaxing on the sofa scrolling the phone",
+  meme: "showing something funny on the phone",
+  laugh: "laughing at a post on the phone",
+  work: "working on the laptop at the table",
+  tinker: "fixing an appliance at the table",
+  stove: "cooking at the stove",
+  cook: "cooking dinner at the stove",
+  fridge: "checking what is left in the fridge",
+  sink: "washing dishes at the sink",
+  eat: "eating a meal at the kitchen table",
+  call: "taking a phone call by the window",
+  scroll: "checking messages by the window",
+  window: "looking out the window at the empty street",
+  applaud: "applauding health workers from the balcony at 21:00",
+  bath: "washing up in the bathroom",
+};
+
+/** Plain-English description of a resident's current home activity, or empty string when unset. */
+export const activityPhrase = (activity: string | undefined): string => (activity ? ACTIVITIES[activity] ?? "" : "");
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+
+/** Formats multi-day lockdown clock ("Day 2 (Thu 26 Mar), 14:20"), falling back to `time` on undated runs. */
+export function dayStamp(day: number | undefined, time: string, startDate?: string): string {
+  if (day === undefined && !startDate) return time;
+  const d = Math.max(0, day ?? 0);
+  if (startDate && /^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
+    const [y = 2020, m = 1, dd = 1] = startDate.split("-").map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, dd + d));
+    const cal = WEEKDAYS[dt.getUTCDay()] + " " + dt.getUTCDate() + " " + MONTHS[dt.getUTCMonth()];
+    return "Day " + (d + 1) + " (" + cal + "), " + time;
+  }
+  return "Day " + (d + 1) + ", " + time;
+}
+
+/** Where the person's planned day has them now and where it takes them next within SOON minutes, plus current home activity. */
+export function nowDoing(spec: Pick<AgentMindSpec, "day">, view: Pick<WorldView, "minute" | "places">, activity?: string): string {
   const day = [...spec.day ?? []].sort((a, b) => a.at - b.at);
-  if (!day.length) return "";
   const current = day.filter((leg) => leg.at <= view.minute).at(-1), next = day.find((leg) => leg.at > view.minute && leg.at - view.minute <= SOON);
+  const doing = activityPhrase(activity);
   return [
+    doing ? "Right now you are " + doing + "." : "",
     current ? "Your schedule has you at " + stop(view, current.to) + " since " + clockTime(current.at) + "."
-      : "Your planned day has not started yet.",
+      : day.length ? "Your planned day has not started yet." : "",
     next ? "Next on your schedule, at " + clockTime(next.at) + ": " + stop(view, next.to) + "." : "",
   ].filter(Boolean).join(" ");
 }
@@ -61,6 +101,8 @@ export function placeNews(record: readonly WorldEntry[], place: string, since: n
     else if (entry.kind === "ready") out.push(who + "'s " + text(entry["item"]) + " is ready");
     else if (entry.kind === "hand") out.push(who + " handed over a " + text(entry["item"]) + " to " + nameOf(text(entry["to"])));
     else if (entry.kind === "used" && entry["thing"]) out.push(who + " used the " + text(entry["thing"]) + ": " + text(entry["action"]));
+    else if (entry.kind === "activity" && text(entry["text"])) out.push(text(entry["text"]));
+    else if (entry.kind === "health" && (entry["event"] === "prodrome" || entry["event"] === "symptoms" || entry["event"] === "cough" || entry["event"] === "triage" || entry["event"] === "recovered") && text(entry["text"])) out.push(text(entry["text"]));
   }
   return out.reverse();
 }

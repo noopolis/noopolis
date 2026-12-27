@@ -37,6 +37,8 @@ export interface AgentMindSpec {
   knows?: string[];
   /** What the person does, as the profile says ("Student"). */
   role?: string;
+  /** The person's age in years, when set (used for clinical vulnerability in contagion scenes). */
+  age?: number | undefined;
   /** The profile's storyline: who the person is, for its inner council. */
   story?: string;
   /** The profile's goal and instructions: what an LLM body works toward. */
@@ -51,12 +53,14 @@ export interface AgentMindSpec {
   stationary?: boolean;
 }
 
-export interface Whereabouts { sleeping?: boolean; place?: string; to?: string; moving: boolean; riding?: Riding | undefined }
+export interface Whereabouts { sleeping?: boolean; activity?: string | undefined; place?: string; to?: string; moving: boolean; riding?: Riding | undefined }
 
 /** What a body sees of the live world: the clock, the places and where each agent is. */
 export interface WorldView {
   time: string;
   minute: number;
+  /** Zero-based simulated day of the run (0 on day 1, increments across midnight). */
+  day?: number | undefined;
   /** The live frame the run last observed; the world record stamps each entry with it. */
   tick?: number | undefined;
   places: readonly MindPlace[];
@@ -68,6 +72,9 @@ export interface WorldView {
   /** The rulebook now: its sentences, who must be home and which places are shut. */
   civic?: CivicView | undefined;
 }
+
+/** A body act for the live world: walk to a place, board a line at the stop serving this place, or get off. */
+export type BodyGo = { act_id: string } & ({ to: string } | { action: "board"; line: string } | { action: "leave"; to?: string });
 
 export type BodyAction =
   | { kind: "go"; to: string; text: string; reason: string }

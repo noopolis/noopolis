@@ -101,6 +101,14 @@ test("Covid couple opens on Mara and Julián in Almagro, each one person whose m
   assert.doesNotMatch([julian!.story, julian!.goal, julian!.seed ?? "", julian!.instructions].join(" "), /rent|brother|loan/i);
   // Ready on the first chat model in Providers: no part and no person needs a model picked by hand.
   assert.ok(project.people.every((person) => person.mind?.body !== "llm" && !person.mind?.model));
+  // Every resident (all households, Día cashier, and SAME paramedic) is a 5-part Jungian mind with deep starting memories.
+  assert.equal(project.people.length, 13);
+  for (const person of project.people) {
+    assert.equal(innerParts(person).length, 5, person.id + " has five Jungian parts");
+    assert.ok((person.seed ?? "").split("\n").filter((line) => line.trim().startsWith("- ")).length >= 5, person.id + " has deep memories");
+  }
+  assert.ok(project.teams.some((team) => team.id === "same-post"), "SAME Health Post stands in Almagro");
+  assert.ok(project.contagion && project.contagion.initialInfected.includes("nico") && project.contagion.responders.includes("elena"));
 });
 
 test("Clank & Slop works on one floor of the Leipziger Straße tower, in the middle of its area: a walled room per desk, an office per editor and the conference room", () => {

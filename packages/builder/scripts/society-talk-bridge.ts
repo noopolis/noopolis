@@ -1,0 +1,188 @@
+// Bridges room talk, Jungian councils, Mneme memory recall/writing, live home activity beats, and multi-day stochastic
+// contagion for society-mind. Also what society-mind shares with them: the work in flight and an agent's unread counts.
+import { networkName, networkRoom, phoneRoom, type ContagionConfig } from "@noopolis/model";
+import { addMemory, listMemories } from "./society-memory.ts";
+import { recallMemories } from "./society-memory-recall.ts";
+import { createContagion } from "./society-contagion.ts";
+import { hash, placeName, type AgentMindSpec, type BodyGo, type WorldView } from "./society-bodies.ts";
+import type { Council } from "./society-council.ts";
+import { activityPhrase, dayStamp, placeNews, placeScene, placeSubjects } from "./society-focus.ts";
+import type { LineRecords } from "./society-lines.ts";
+import type { MoltnetTransport, SocietyModule } from "./society-payload.ts";
+import { HEARD, roomTalk, type InnerStep } from "./society-talk.ts";
+import { talkOf } from "./society-talk-line.ts";
+import type { HeardDetail, World } from "./society-world.ts";
+
+/** A stream of numbers in [0, 1) from a seed (mulberry32), so a run's chances replay with its seed. */
+function seededRng(seed: string): () => number {
+  let state = hash(seed);
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** The work a run starts and does not wait for: turns, room lines, memory notes. */
+export function inFlight() {
+  const pending = new Set<Promise<unknown>>();
+  return {
+    track<T>(work: Promise<T>): Promise<T> {
+      const done = (): void => { pending.delete(work); };
+      pending.add(work);
+      work.then(done, done);
+      return work;
+    },
+    /** Settles once nothing is under way. A council asks its next model call only after the last one answered, so a
+     * whole turn of the event loop must pass with nothing new. */
+    async idle(): Promise<void> {
+      do {
+        await Promise.allSettled(pending);
+        await new Promise((resolve) => { setTimeout(resolve, 0); });
+      } while (pending.size);
+    },
+  };
+}
+
+/** What is new on the networks and phone an agent reaches, as counts for its wake. */
+export async function unreadNews(transport: MoltnetTransport, world: World, agents: readonly AgentMindSpec[], id: string, reach: readonly { id: string; name: string }[]) {
+  const count = async (room: string): Promise<number> => {
+    const page = await transport.roomMessages(room, { limit: 200 }, { token: id + "-token" });
+    return page.messages.slice(world.cursor(id, room)).filter((message) => message.from?.id !== id).length;
+  };
+  const posts = [];
+  for (const net of reach) posts.push({ network: networkName(net), count: await count(networkRoom(net.id)) });
+  let messages = 0;
+  for (const other of agents) if (other.id !== id) messages += await count(phoneRoom(id, other.id));
+  return { posts, messages };
+}
+
+export interface TalkBridgeOptions {
+  mind: SocietyModule;
+  /** The run's seed: the same seed and observations roll the same contagion. */
+  seed: string;
+  agents: readonly AgentMindSpec[];
+  world: World;
+  view: WorldView;
+  records: LineRecords;
+  contagion?: ContagionConfig | undefined;
+  startDate?: string | undefined;
+  focusPlace?: string | undefined;
+  localModel: boolean;
+  cast: (id: string) => string;
+  speak: (spec: AgentMindSpec) => ((system: string, prompt: string, part?: string) => Promise<string>) | null;
+  transcript: (agent: string, place: string, text: string) => void;
+  onSay: (agent: string, place: string, where: string, text: string, beat: number, time: string) => void;
+  onCouncil: (council: Council) => void;
+  onInner: (agent: string, beat: number, step: InnerStep) => void;
+  onAct: (agent: string, body: string, text: string, reason: string, go?: BodyGo) => void;
+  onFailed: (error: unknown) => void;
+  /** Counts a promise as work in flight until it settles (`inFlight`). */
+  track: <T>(work: Promise<T>) => Promise<T>;
+}
+
+const SALIENT = /\b(cough|fever|sick|throat|virus|covid|mask|doctor|paramedic|ambulance|107|hospital|debt|rent|loan|borrowed|sorry|truth|scared|afraid|mother|rosa|applause|book|news|tv|isolated|quarantine)\b/i;
+/** A line as one listener got it: a gist in brackets, a partly heard line marked, as `talkOf` prints them. */
+const perceived = (detail: HeardDetail): string =>
+  detail.band === "gist" ? "(" + detail.text + ")" : detail.band === "partial" ? detail.text + " (partly heard)" : detail.text;
+const NOTEWORTHY_ACT = new Set(["read", "tv", "game", "stove", "cook", "sink", "eat", "work", "tinker", "call", "window", "applaud", "meme"]);
+
+export function createTalkBridge(options: TalkBridgeOptions) {
+  const { mind, agents, world, view, records } = options;
+  const nameOf = (id: string): string => agents.find((agent) => agent.id === id)?.name ?? id;
+  const specOf = (id: string): AgentMindSpec | undefined => agents.find((agent) => agent.id === id);
+  const lastMemAt = new Map<string, number>();
+  const lastActivity = new Map<string, string>();
+  let seededActs = false;
+  let lastSpokenPlace = "";
+
+  const elapsedNow = (): number => (view.day ?? 0) * 1440 + view.minute;
+  const stampNow = (): string => dayStamp(view.day, view.time, options.startDate);
+
+  const remember = (agentId: string, text: string, force = false): void => {
+    const now = elapsedNow();
+    if (!force && now - (lastMemAt.get(agentId) ?? -99) < 8) return;
+    lastMemAt.set(agentId, now);
+    void options.track(addMemory(mind, agentId, text)).catch(() => undefined);
+  };
+
+  const noteActivities = (): void => {
+    for (const agent of agents) {
+      const where = view.where(agent.id);
+      const act = where.moving || where.sleeping ? "" : where.activity ?? "";
+      const prev = lastActivity.get(agent.id);
+      if (act === prev) continue;
+      lastActivity.set(agent.id, act);
+      if (!seededActs || !act || !where.place || !NOTEWORTHY_ACT.has(act)) continue;
+      const phrase = activityPhrase(act);
+      if (!phrase) continue;
+      world.log("activity", { agent: agent.id, place: where.place, activity: act, text: nameOf(agent.id) + " started " + phrase });
+    }
+    seededActs = true;
+  };
+
+  const contagion = options.contagion
+    ? createContagion(options.contagion, agents.map((agent) => ({ id: agent.id, name: agent.name, home: agent.home, age: agent.age })), {
+      log: (fields) => world.log("health", fields),
+      act: (agentId, text, reason, go) => options.onAct(agentId, specOf(agentId)?.body ?? "mechanical", text, reason, go),
+      remember: (agentId, text) => remember(agentId, text, true),
+      placeName: (id) => placeName(view, id),
+    }, seededRng(options.seed + "/contagion"))
+    : undefined;
+
+  const talk = !agents.some((agent) => options.speak(agent)) ? undefined : roomTalk({
+    agents,
+    view,
+    startDate: options.startDate,
+    cast: (id) => [options.cast(id), placeScene(world.placeOf(id), world.of(id))].filter(Boolean).join(" "),
+    news: (place, since) => placeNews(world.record, place, since, world.nameOf, (id) => world.placeOf(id)?.id),
+    subjects: (id) => placeSubjects(world.placeOf(id)),
+    memories: async (agentId, cue) => {
+      try { return recallMemories(await options.track(listMemories(mind, agentId)), cue, 4); } catch { return []; }
+    },
+    ...(contagion && { health: (agentId) => contagion.describe(agentId, (id) => view.where(id)) }),
+    priority: (placeId) => {
+      const clinical = contagion?.urgency(placeId, (id) => view.where(id)) ?? 0;
+      const focusBoost = options.focusPlace && placeId === options.focusPlace && lastSpokenPlace !== placeId ? 1 : 0;
+      return clinical + focusBoost;
+    },
+    // On a single in-browser GPU model, complete one full Jungian council at a time in round-robin across rooms.
+    ...(options.localModel && { maxConcurrent: 1 }),
+    speak: options.speak,
+    heard: (agent) => talkOf(world.of(agent), agent).slice(-HEARD).map((line) => (line.heard ? line.from : nameOf(line.from)) + ": \u201c" + line.text + "\u201d"),
+    say: (agent, text) => {
+      const heard = world.speak(agent, text, "normal");
+      const place = view.where(agent).place;
+      if (!place) return;
+      options.transcript(agent, place, text);
+      const note = (who: string, words: string): string => "At " + stampNow() + " in " + placeName(view, place) + ", " + who + " said: \"" + words + "\"";
+      if (SALIENT.test(text)) remember(agent, note(nameOf(agent), text));
+      // A listener keeps only its own share of the line, and only when that share is worth keeping.
+      for (const detail of heard.heardDetails) if (SALIENT.test(detail.text)) remember(detail.agent, note(detail.speaker ?? detail.who, perceived(detail)));
+    },
+    said: (agent, place, text, trace) => {
+      lastSpokenPlace = place;
+      records.trace(trace);
+      options.onSay(agent, place, placeName(view, place), text, trace.beat, trace.time);
+    },
+    deliberated: (council) => {
+      records.council(council);
+      options.onCouncil(council);
+      if (council.winner === "Shadow" && council.note) {
+        remember(council.agent, "At " + stampNow() + ", your Shadow broke through and you finally said: \"" + council.said + "\"");
+      }
+    },
+    inner: options.onInner,
+    failed: options.onFailed,
+  });
+
+  return {
+    mustIsolate: (agentId: string): boolean => contagion?.mustIsolate(agentId) ?? false,
+    step(beat: number): void {
+      noteActivities();
+      contagion?.step(elapsedNow(), stampNow(), (id) => view.where(id));
+      talk?.(beat);
+    },
+  };
+}

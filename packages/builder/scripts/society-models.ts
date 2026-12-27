@@ -1,11 +1,10 @@
 // Where a society session's model turns go. Hosted providers go through Daimon's own catalog and transports;
 // OpenAI-compatible endpoints and browser models go through the chat adapter; the test model is the fake stream.
-import type { RunModel } from "../src/workbench/shared/index.ts";
 import type { AgentMindSpec, MindPlace } from "./society-bodies.ts";
 import { chatStream, currentWake, parseToolCalls, textOnly, toolRounds, TOOL_ROUNDS, type ChatReply, type Complete } from "./chat-adapter.ts";
 import { decisionPrompt, decisionTools, REPLY, type Decision, type DecisionTargets } from "./chat-decision.ts";
 import { fakeStream } from "./society-fake.ts";
-import type { SocietyModule, StreamFn } from "./society-payload.ts";
+import type { RunModel, SocietyModule, StreamFn } from "./society-payload.ts";
 
 export interface ModelSource { model: unknown; key: string; stream: (spec: AgentMindSpec | null) => StreamFn | undefined }
 export type LocalAsk = (request: object) => Promise<unknown>;
@@ -81,7 +80,7 @@ export function localComplete(ask: LocalAsk, run: Extract<RunModel, { source: "b
     const sent = async (body: object): Promise<object> => (hooks ? hooks.payload(body) : body);
     const actions = toolRounds(request.messages) < TOOL_ROUNDS ? decisionTools(request.tools, targets?.()) : [];
     if (!actions.length) {
-      const text = await ask(await sent({ op: "chat", ...model, messages: textOnly(request), maxTokens: 80 }));
+      const text = await ask(await sent({ op: "chat", ...model, messages: textOnly(request), maxTokens: 64 }));
       return { text: typeof text === "string" ? text.trim() : "", calls: [] };
     }
     const tools = [...actions, REPLY];

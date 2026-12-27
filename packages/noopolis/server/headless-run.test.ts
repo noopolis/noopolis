@@ -1,0 +1,172 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { registryDocument } from "@noopolis/builder/presets";
+import { WORLD_RECORD } from "@noopolis/builder/society";
+import { writeDesign } from "@noopolis/model";
+import { test, vi, type TestContext } from "vitest";
+import { main, parseRunArgs } from "../bin/noopolis.ts";
+import { listSealedRuns, readReplayFrame, RUNS_RELATIVE_DIR } from "./composed-replay.ts";
+import { WORLD_FRAMES_RELATIVE_PATH, WORLD_FRAME_VERSION } from "./composed-staging.ts";
+import { recordRun, type Digest } from "./headless-artifacts.ts";
+import { runHeadlessSociety } from "./headless-run.ts";
+
+const target = "society/scene-covid-couple";
+const options = { target, model: { kind: "test" }, ticks: 15, simSecondsPerTick: 60, beatTicks: 3, seed: "phase0-test" } as const;
+
+async function scratch(t: TestContext): Promise<string> {
+  const dir = await mkdtemp(path.join(tmpdir(), "noopolis-headless-"));
+  t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+async function checkFiles(dir: string, index: string) {
+  const manifest = JSON.parse(await readFile(path.join(dir, index), "utf8")) as { runId: string; files: Digest[] };
+  const disk = await readdir(dir, { recursive: true, withFileTypes: true });
+  const paths = disk.filter((entry) => entry.isFile()).map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"));
+  assert.deepEqual(manifest.files.map((file) => file.path), paths.filter((name) => name !== index).sort());
+  for (const file of manifest.files) {
+    const bytes = await readFile(path.join(dir, file.path));
+    assert.equal(file.bytes, bytes.length, file.path);
+    assert.equal(file.sha256, createHash("sha256").update(bytes).digest("hex"), file.path);
+  }
+  return manifest;
+}
+
+async function rows(dir: string, name: string): Promise<Record<string, unknown>[]> {
+  const text = await readFile(path.join(dir, name), "utf8");
+  return text.trim().split("\n").map((line) => JSON.parse(line) as Record<string, unknown>);
+}
+
+test("sealed runs replay each tick, isolate private captures and reproduce the same world in process", async (t) => {
+  const root = await scratch(t);
+  const outDir = path.join(root, RUNS_RELATIVE_DIR, "first");
+  const first = await runHeadlessSociety({ ...options, outDir });
+  const manifest = await checkFiles(outDir, "manifest.json");
+  assert.deepEqual(manifest, first.manifest);
+  assert.deepEqual(first.manifest, {
+    schema: "noopolis.headless-run.v1", runId: "first", projectId: "society-scene-covid-couple", seed: options.seed,
+    ticks: 15, simSecondsPerTick: 60, framesCount: 15, model: { source: "test", model: "faux-1" },
+    createdAt: new Date(first.manifest.createdAt).toISOString(), files: manifest.files,
+  });
+  assert.equal(existsSync(outDir + ".private"), false);
+  assert.equal(existsSync(path.join(outDir, "organization/private")), false);
+  const frames = { count: 15, firstTick: 0, lastTick: 14 };
+  assert.deepEqual(await listSealedRuns(root), [{ id: "first", frames }]);
+  for (const tick of [0, 10]) {
+    const line = await readReplayFrame(root, "first", tick);
+    assert.equal(line?.version, WORLD_FRAME_VERSION);
+    assert.equal(line.tick, tick);
+    assert.equal(line.frame.tick, tick);
+    assert.ok(Array.isArray(line.frame.agents) && line.frame.agents.length > 0);
+  }
+  const world = await rows(outDir, WORLD_RECORD);
+  assert.ok(world.some((row) => row.kind === "health" && row.event === "seeded" && row.agent === "nico"));
+  assert.ok(world.some((row) => row.kind === "say"));
+  assert.ok(world.some((row) => row.kind === "heard"));
+  const memories = manifest.files.filter((file) => /^organization\/raw\/mneme\/[^/]+\/events\.jsonl$/u.test(file.path));
+  assert.ok(memories.length > 0);
+  const repeat = await runHeadlessSociety({ ...options, outDir: path.join(root, RUNS_RELATIVE_DIR, "second"), includePrivate: true });
+  assert.deepEqual(await rows(repeat.outDir, WORLD_RECORD), world);
+  assert.deepEqual(await rows(repeat.outDir, WORLD_FRAMES_RELATIVE_PATH), await rows(outDir, WORLD_FRAMES_RELATIVE_PATH));
+  for (const memory of memories) {
+    const events = await rows(outDir, memory.path);
+    assert.ok(events.some((row) => row.type === "memory.registered" && row.content));
+    // Mneme generates fresh timestamps and event ids. Compare the memories themselves to detect accumulated ledgers.
+    assert.deepEqual((await rows(repeat.outDir, memory.path)).map((row) => row.content), events.map((row) => row.content));
+  }
+  assert.equal(existsSync(path.join(repeat.outDir, "organization/private")), false);
+  await checkFiles(repeat.outDir, "manifest.json");
+  assert.equal(repeat.privateDir, repeat.outDir + ".private");
+  const privateIndex = await checkFiles(repeat.privateDir, "private-manifest.json");
+  assert.equal(privateIndex.runId, "second");
+  assert.ok(privateIndex.files.every((file) => file.path.startsWith("organization/private/")));
+  const calls = await rows(repeat.privateDir, "organization/private/noopolis/calls.jsonl");
+  assert.ok(calls.length && calls.every((call) => call.tick === call.asked && Number(call.tick) % options.beatTicks === 0));
+  assert.ok((await rows(repeat.privateDir, "organization/private/noopolis/councils.jsonl")).length);
+  assert.deepEqual(await listSealedRuns(root), [{ id: "second", frames }, { id: "first", frames }]);
+}, 60000);
+
+test("run accepts a local design, derives a multi-day length and defaults to the project's seed and runs folder", async (t) => {
+  const root = await scratch(t);
+  const project = registryDocument(target);
+  await writeFile(path.join(root, "noopolis.json"), writeDesign(project));
+  const stdout = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+  t.onTestFinished(() => { stdout.mockRestore(); });
+  assert.equal(await main(["run", root, "--test-model", "--days", "2", "--sim-seconds-per-tick", "3600", "--beat-ticks", "12"]), 0);
+  const [run] = await listSealedRuns(root);
+  assert.ok(run);
+  const dir = path.join(root, RUNS_RELATIVE_DIR, run.id);
+  assert.equal(run.frames?.count, 48);
+  const manifest = JSON.parse(await readFile(path.join(dir, "manifest.json"), "utf8")) as Record<string, unknown>;
+  assert.equal(manifest.seed, project.id);
+  assert.equal(manifest.simSecondsPerTick, 3600);
+  assert.ok(stdout.mock.calls.some(([text]) => String(text).includes(dir) && String(text).includes("Frames: 48")));
+}, 30000);
+
+test("failed or repeated writes cannot publish a partial run or change an existing one", async (t) => {
+  const root = await scratch(t);
+  const dir = path.join(root, RUNS_RELATIVE_DIR, "partial");
+  const info = { projectId: "local", createdAt: new Date().toISOString(), model: { source: "test", model: "faux-1" }, seed: "local", simSecondsPerTick: 60 } as const;
+  const privateFile = { path: "organization/private/daimon/a/private-training/pi/raw/turn.json", text: "private" };
+  await assert.rejects(recordRun(dir, true, info, async (append) => {
+    await append("partial");
+    throw Error("interrupted");
+  }), /interrupted/);
+  assert.deepEqual(await readdir(path.dirname(dir)), []);
+  await recordRun(dir, false, info, async () => [privateFile]);
+  assert.equal(existsSync(path.join(dir, privateFile.path)), false);
+  await assert.rejects(recordRun(dir, true, info, async () => []), /empty output/);
+  assert.equal(existsSync(dir + ".private"), false);
+  const next = await recordRun(dir + "-2", true, info, async () => [privateFile]);
+  assert.equal(existsSync(path.join(next.outDir, privateFile.path)), false);
+  assert.ok(next.privateDir);
+  assert.equal(await readFile(path.join(next.privateDir, privateFile.path), "utf8"), privateFile.text);
+});
+
+test("run parses endpoint options, explains usage and distinguishes invalid arguments from runtime errors", async (t) => {
+  const root = await scratch(t);
+  const stdout = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+  const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+  t.onTestFinished(() => { stdout.mockRestore(); stderr.mockRestore(); });
+  assert.deepEqual(parseRunArgs([target, "--endpoint", "http://localhost:9999/v1", "--model=m", "--api-key", "secret", "--include-private",
+    "--ticks=15", "--seed", "s", "--out", root, "--beat-ticks", "3", "--sim-seconds-per-tick", "60"]), {
+    target, model: { kind: "endpoint", baseUrl: "http://localhost:9999/v1", model: "m", apiKey: "secret" },
+    includePrivate: true, ticks: 15, seed: "s", outDir: root, beatTicks: 3, simSecondsPerTick: 60,
+  });
+  for (const args of [
+    [], [target], ["--test-model"], [target, "--endpoint", "http://localhost"], [target, "--model", "m"],
+    [target, "--endpoint", "invalid", "--model", "m"], [target, "--test-model", "--api-key", "secret"],
+    [target, "--test-model", "--endpoint", "http://localhost", "--model", "m"],
+    ...[["extra"], ["--ticks", "0"], ["--beat-ticks", "-1"], ["--sim-seconds-per-tick", "1.5"], ["--days", "x"],
+      ["--days=1", "--ticks=15"], ["--bad"], ["--out"]].map((args) => [target, "--test-model", ...args]),
+  ]) {
+    assert.throws(() => parseRunArgs(args));
+    assert.equal(await main(["run", ...args]), 2);
+  }
+  assert.equal(await main(["run", "--help"]), 0);
+  assert.ok(stdout.mock.calls.some(([text]) => String(text).includes("noopolis run") && String(text).includes("--test-model")));
+  assert.equal(await main(["run", root, "--test-model"]), 1);
+  assert.ok(stderr.mock.calls.every(([text]) => !String(text).includes("secret")));
+});
+
+test("a failed endpoint call exits 1 without sealing the run or printing credentials", async (t) => {
+  const root = await scratch(t);
+  const out = path.join(root, "failed");
+  const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+  const request = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("Denied secret-key", { status: 401 }));
+  t.onTestFinished(() => { request.mockRestore(); stderr.mockRestore(); });
+  const code = await main(["run", target, "--ticks", "2", "--sim-seconds-per-tick", "60", "--seed", options.seed,
+    "--out", out, "--endpoint", "https://example.invalid/v1", "--model", "mock", "--api-key", "secret-key", "--include-private"]);
+  assert.equal(code, 1);
+  const [url, init] = request.mock.calls[0] ?? [];
+  assert.equal(url, "https://example.invalid/v1/chat/completions");
+  assert.equal(new Headers(init?.headers).get("authorization"), "Bearer secret-key");
+  const errors = stderr.mock.calls.map(([text]) => String(text)).join("");
+  assert.match(errors, /tick 0 .*HTTP 401/);
+  assert.doesNotMatch(errors, /secret-key/);
+  assert.deepEqual(await readdir(root), []);
+}, 30000);

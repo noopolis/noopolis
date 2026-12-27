@@ -124,6 +124,12 @@ export function homeActPose(act: HomeAct, r: RestSkeleton, place: RestPlace, v: 
       p.props = ["controller"];
       return p;
     }
+    case "tv": {
+      // Settled back on the sofa facing the television, head up toward the screen.
+      const p = place.kind === "sofa" ? sofaPose(v < .5 ? "back" : "settled", r, place, v) : seated(r, place, v);
+      p.head = [.05, 0, 0];
+      return p;
+    }
     case "scroll": {
       if (place.kind === "sofa") return sofaPose("phone", r, place, v);
       // Rest both feet on the floor and hold the phone above the lap.
@@ -221,6 +227,12 @@ export function homeActMotion(act: string, t: number, out: BodyPose, seed: numbe
       const tense = pulse(t, [6, 18], 3, seed + 5);
       out.chest[0] -= .1 * tense;
       out.head[0] += .06 * tense;
+      return;
+    }
+    case "tv": {
+      // Relaxed shifts while following a broadcast or movie on the screen.
+      out.head[1] += .05 * swing(t, .14, seed + 7, .25, .4);
+      out.head[0] += .03 * pulse(t, [14, 30], 2.5, seed + 8);
       return;
     }
     case "read": {

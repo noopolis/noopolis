@@ -65,11 +65,11 @@ export function isBedtime(minute: number | undefined): boolean {
 }
 
 // Minds use the same local clock and household order as the street locator, even when the frame
-// represents someone at home by the society id. A visitor does not inherit the hosts' sleep.
-export function householdSleep(project: Society): (id: string, place: string | undefined, minute: number) => boolean {
+// represents someone at home by the society id. A visitor does not inherit the hosts' sleep or home activity.
+function householdResolver(project: Society): (id: string, place: string | undefined, minute: number) => HomeActivity | undefined {
   const meals = householdMeals(project), own = new Map<string, string>();
   const homes = new Map(project.teams.filter(t => meals.has(t.id))
-    .map(t => [t.id, { kind: "house", members: [] as Person[], moments: t.homeDay?.moments }]));
+    .map(t => [t.id, { kind: "house", members: [] as Person[], moments: t.homeDay?.moments, hasHomeDay: !!t.homeDay }]));
   for (const person of project.people) for (const team of person.teamIds) {
     const home = homes.get(team);
     if (!home) continue;
@@ -79,10 +79,22 @@ export function householdSleep(project: Society): (id: string, place: string | u
   return (id, place, minute) => {
     const key = !place || place === project.id || place === project.rootGroupId && !homes.has(place) ? own.get(id) : place;
     const home = key && homes.get(key);
-    if (!home || !home.members.some(person => person.id === id)) return false;
-    const activity = homeActivity(home, id, minute, meals.get(key), home.moments);
+    if (!home || !home.members.some(person => person.id === id)) return undefined;
+    return homeActivity(home, id, minute, meals.get(key), home.moments, home.hasHomeDay);
+  };
+}
+
+export function householdSleep(project: Society): (id: string, place: string | undefined, minute: number) => boolean {
+  const resolve = householdResolver(project);
+  return (id, place, minute) => {
+    const activity = resolve(id, place, minute);
     return activity === "sleep" || activity === "nap";
   };
+}
+
+/** What a resident currently does at home (reading, watching TV, cooking, working, applauding...), or undefined away. */
+export function householdActivity(project: Society): (id: string, place: string | undefined, minute: number) => HomeActivity | undefined {
+  return householdResolver(project);
 }
 
 // The half hour before dinner one member cooks, the household taking turns by member.
@@ -94,9 +106,9 @@ const WORK_HOURS: readonly (readonly [number, number])[] = [[9 * 60 + 15, 12 * 6
 // after breakfast, a rest on the bed before sleep, and time in the living room between meals. Members use the bathroom
 // in turn; one cooks before dinner and works at the kitchen table through the day whenever home.
 function rawHomeActivity(site: Pick<LocatedSite, "kind" | "members"> | undefined, id: string, minute: number | undefined, meals = USUAL_MEALS,
-  moments: readonly HomeMoment[] = []): HomeActivity {
+  moments: readonly HomeMoment[] = [], useStayDay = false): HomeActivity {
   const index = site?.kind === "house" ? site.members.findIndex(person => person.id === id) : -1;
-  if (site && index >= 0 && minute !== undefined && Number.isFinite(minute) && !site.members[index]?.trips?.length)
+  if (site && index >= 0 && minute !== undefined && Number.isFinite(minute) && (useStayDay || !site.members[index]?.trips?.length || moments.length > 0))
     return stayHomeActivity(site.members, index, minute, meals, moments);
   const phase = housePhase(minute, meals);
   // Residents with trips also get up in turn, before the household gathers for breakfast.
@@ -118,14 +130,14 @@ function rawHomeActivity(site: Pick<LocatedSite, "kind" | "members"> | undefined
 }
 
 export function homeActivity(site: Pick<LocatedSite, "kind" | "members"> | undefined, id: string, minute: number | undefined, meals = USUAL_MEALS,
-  moments: readonly HomeMoment[] = []): HomeActivity {
-  const act = rawHomeActivity(site, id, minute, meals, moments);
+  moments: readonly HomeMoment[] = [], useStayDay = false): HomeActivity {
+  const act = rawHomeActivity(site, id, minute, meals, moments, useStayDay);
   if (act !== "bath" || site?.kind !== "house" || minute === undefined) return act;
   const index = site.members.findIndex(person => person.id === id);
   if (index <= 0) return act;
   // Single-occupancy bathroom: if an earlier household member is already using it, take a useful alternate task.
   for (let j = 0; j < index; j++) {
-    if (rawHomeActivity(site, site.members[j]!.id, minute, meals, moments) === "bath") {
+    if (rawHomeActivity(site, site.members[j]!.id, minute, meals, moments, useStayDay) === "bath") {
       return index % 2 === 0 ? "window" : "read";
     }
   }
@@ -285,7 +297,7 @@ const STAY: Partial<Record<StayActivity, readonly [HouseRoomType | "window", (Ki
   eat: ["kitchen"], stove: ["kitchen", "stove"], fridge: ["kitchen", "fridge"], sink: ["kitchen", "sink"], work: ["kitchen", "work"],
   tinker: ["kitchen", undefined, "tinker"], read: ["bedroom", undefined, "read"], scroll: ["window", undefined, "scroll"],
   call: ["window", undefined, "call"], applaud: ["window", undefined, "applaud"], window: ["window", undefined, "window"],
-  game: ["living", undefined, "game"], sofa: ["living", undefined, "scroll"], meme: ["living", undefined, "meme"],
+  game: ["living", undefined, "game"], tv: ["living", undefined, "tv"], sofa: ["living", undefined, "scroll"], meme: ["living", undefined, "meme"],
   laugh: ["living", undefined, "laugh"],
 };
 

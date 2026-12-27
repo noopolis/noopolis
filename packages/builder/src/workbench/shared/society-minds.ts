@@ -3,7 +3,7 @@
 // The live dock reports each frame here; the minds see the clock and places, and their moves go back to the city.
 import {
   dailyMemory, placeWindows, householdMeals, clockTime, jobOf, type Meal, CASH, CREDIT_CARD, DEBIT_CARD, agentBody, innerParts, clothesOf, defaultBundles, isStationary, livesAt, postOf, worksAt, tripsOf, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems, teamSetup,
-  type AgentBody, type AgentRules, type AttachedBundle, type CivicMoment, type CivicView, type DressRules, type LiveEdit, type Person, type Society, type Trip, type WeatherNow,
+  type AgentBody, type AgentRules, type AttachedBundle, type CivicMoment, type CivicView, type ContagionConfig, type DressRules, type LiveEdit, type Person, type Society, type Trip, type WeatherNow,
 } from "@noopolis/model";
 import { deedOf, noteDeed } from "./agent-lines.ts";
 import { noteInnerCouncil, noteInnerStep, type InnerStepEvent } from "./inner-talk.ts";
@@ -63,7 +63,7 @@ export interface MindHistory {
 export interface MindMemory { id: string; text: string; secret?: boolean }
 
 export interface Whereabouts {
-  id: string; place?: string; from?: string; to?: string; moving: boolean; progress?: number;
+  id: string; place?: string; from?: string; to?: string; moving: boolean; progress?: number; activity?: string;
   riding?: { line: string; vehicle?: string; board?: string; stop?: string; stage?: string };
 }
 /** The city's lines as a mind run sees them: those that board at each place, and every stop's name. */
@@ -97,7 +97,7 @@ const onFrame = (event: Event): void => {
     workers.get(note.projectId)?.postMessage({ type: "society-world", observation: observationOf(note) });
   }
 };
-const observationOf = (note: LiveFrameNote) => ({ time: note.time, minute: minuteOf(note.time), tick: note.tick, agents: note.agents, ...(note.transit && { transit: note.transit }), ...(note.weather && { weather: note.weather }), ...(note.civic && { civic: note.civic }) });
+const observationOf = (note: LiveFrameNote) => ({ time: note.time, minute: minuteOf(note.time), ...(note.moment && { day: note.moment.day }), tick: note.tick, agents: note.agents, ...(note.transit && { transit: note.transit }), ...(note.weather && { weather: note.weather }), ...(note.civic && { civic: note.civic }) });
 
 /** The day and minute the live city showed last, while it plays. */
 export function liveMoment(projectId: string): CivicMoment | undefined {
@@ -329,6 +329,7 @@ export function profileRunAgents(project: Society) {
     const atHome = meals.get(livesAt(project, person)?.id ?? ""), table = atHome ? [atHome.breakfast, atHome.dinner] : [];
     return {
       id: person.id, name: person.name, role: jobOf(project, person),
+      ...(person.age !== undefined && { age: person.age }),
       brief: [person.goal, person.instructions, dayBrief(project, person, trips), mealBrief(table)].map((text) => text.trim()).filter(Boolean).join("\n\n"),
       duties: [workBrief(project, person), person.goal, person.instructions].map((text) => text.trim()).filter(Boolean).join(" "),
       ...agentMind(project, person),
@@ -375,8 +376,12 @@ export function startProfileRun(project: Society, paused = false): { started: nu
   listen();
   running.add(project.id);
   const residents = project.people.map((person) => ({ id: person.id, name: person.name, role: jobOf(project, person) }));
+  const contagion: ContagionConfig | undefined = project.contagion;
   const message = { type: "society", paused, agents, residents, seeds: startingMemoryOf(project), places: mindPlaces(project), packages: installedPackages(project), networks: societyNetworks(project), models, narrator, seed: project.id, beatMs: 1500,
-    ...(clothingRules(project) && { clothing: clothingRules(project) }) };
+    ...(project.liveSession?.date && { startDate: project.liveSession.date }),
+    ...(project.worldFocus?.place && { focusPlace: project.worldFocus.place }),
+    ...(clothingRules(project) && { clothing: clothingRules(project) }),
+    ...(contagion && { contagion }) };
   if (local) {
     const port = localModelsPort();
     mindWorker(project.id).postMessage(message, [port]);

@@ -25,6 +25,9 @@ import type { AgentState, HeardLine, HeldThing, Left, Making, Offer } from "./so
 
 export type WorldEntry = { minute: number; time: string; tick: number; kind: string; agent?: string } & Record<string, unknown>;
 
+/** What one listener got of a line, as the hearing rule let it through: never more than its share. */
+export interface HeardDetail { agent: string; band: string; text: string; speaker?: string | undefined; who: string }
+
 export interface WorldOptions {
   seed: string;
   agents: readonly AgentMindSpec[];
@@ -178,8 +181,8 @@ export function createWorld(options: WorldOptions) {
   }
 
   /** Says a line aloud where the speaker stands; every listener in the same place gets its own share, once. */
-  function speak(speaker: string, text: string, volume: Volume, to?: string): { heardBy: string[] } {
-    if (view.where(speaker).sleeping) return { heardBy: [] };
+  function speak(speaker: string, text: string, volume: Volume, to?: string): { heardBy: string[]; heardDetails: HeardDetail[] } {
+    if (view.where(speaker).sleeping) return { heardBy: [], heardDetails: [] };
     const place = placeOf(speaker);
     if (!place) throw Error("You are on the move; say it when you get there, or use say with on: phone.");
     const id = "line-" + (lineCount += 1);
@@ -190,7 +193,7 @@ export function createWorld(options: WorldOptions) {
     const own = of(speaker).said;
     own.push({ line: id, minute: view.minute, place: place.id, text });
     if (own.length > 120) own.splice(0, own.length - 120);
-    const heardBy: string[] = [];
+    const heardBy: string[] = [], heardDetails: HeardDetail[] = [];
     for (const [listenerId, listener] of state) {
       if (listenerId === speaker || view.where(listenerId).sleeping || placeOf(listenerId) !== place) continue;
       const spec = specs.get(listenerId);
@@ -209,10 +212,11 @@ export function createWorld(options: WorldOptions) {
       if (listener.heard.length > 120) listener.heard.splice(0, listener.heard.length - 120);
       log("heard", { agent: listenerId, line: id, band: got.band, text: got.text });
       heardBy.push(listenerId);
+      heardDetails.push({ agent: listenerId, ...got, speaker: got.speaker ?? undefined });
       const awaited = listener.waitingFor && !/^\d{1,2}:\d{2}$/.test(listener.waitingFor) && got.text.toLowerCase().includes(listener.waitingFor.toLowerCase().replace(/^@/, ""));
       if (called || awaited) options.wake(listenerId, called ? "called" : "heard " + listener.waitingFor);
     }
-    return { heardBy };
+    return { heardBy, heardDetails };
   }
 
   /** The heard lines an agent has not read, as read prints them; gist from one spot within a minute merged. */

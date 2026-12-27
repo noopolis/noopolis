@@ -2,23 +2,22 @@
 // through the eight verbs (society-verbs.ts) over the world layer (society-world.ts); a go to another place becomes a
 // Simfile `affordance:go` act on the city's own walker. The run never holds the city clock.
 // Model turns run on Daimon's browser session.
-import { networkName, paymentsSince, phoneRoom as roomOf, placeRoom, reachableNetworks, tillOf, wakeParts, type AttachedBundle, type CivicView, type Clothes, type DressRules, type Holding, type LiveEdit, type NetworkSpec, type WeatherNow } from "@noopolis/model";
-import { bodyPrompt, mechanicalAction, narratorPrompt, narratorSystem, placeName, type AgentMindSpec, type BodyAction, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
+import { networkName, paymentsSince, phoneRoom as roomOf, placeRoom, reachableNetworks, tillOf, wakeParts, type AttachedBundle, type CivicView, type Clothes, type ContagionConfig, type DressRules, type Holding, type LiveEdit, type NetworkSpec, type WeatherNow } from "@noopolis/model";
+import { bodyPrompt, goOrWait, mechanicalAction, narratorPrompt, narratorSystem, placeName, type AgentMindSpec, type BodyAction, type BodyGo, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
 import { agentMemory, memoryLedgerText, openBanks } from "./society-memory.ts";
 import { runCapture } from "./society-capture.ts";
 import { browserMarks, plantSeed, type SeedMarks } from "./society-seed.ts";
-import type { RunModel } from "../src/workbench/shared/index.ts";
 import { modelSource, type LocalAsk, type ModelSource } from "./society-models.ts";
-import { promptFor, type AgentLoop, type AgentTool, type PiSession, type SocietyModule, type StreamFn } from "./society-payload.ts";
+import { promptFor, type AgentLoop, type AgentTool, type PiSession, type RunModel, type SocietyModule, type StreamFn } from "./society-payload.ts";
 import { inWorld } from "./in-world.ts";
-import { networkRoom, runRooms } from "./society-networks.ts";
-import { HEARD, roomTalk, spokenLine, type InnerStep } from "./society-talk.ts";
-import { talkOf } from "./society-talk-line.ts";
+import { runRooms } from "./society-networks.ts";
+import type { InnerStep } from "./society-talk.ts";
+import { spokenLine } from "./society-talk-line.ts";
 import type { Council } from "./society-council.ts";
 import { lineRecords } from "./society-lines.ts";
 import { replyText, turnSeen } from "./society-turn-trace.ts";
 import { sceneCast, type ScenePerson } from "./society-scene.ts";
-import { placeNews, placeScene, placeSubjects } from "./society-focus.ts";
+import { createTalkBridge, inFlight, unreadNews } from "./society-talk-bridge.ts";
 import { verbTools, type SaidManner } from "./society-verbs.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
 import { agentHistory, type AgentHistory, type Decision, type HistoryMessage } from "./society-history.ts";
@@ -65,18 +64,22 @@ export interface SocietyOptions {
   narrator: RunModel | null;
   local: LocalAsk | null;
   seed: string;
+  /** Milliseconds between beats; 0 or less starts no timer and the caller beats with `step`. */
   beatMs: number;
+  /** Optional ISO start date ("2020-03-25") and focused place id for multi-day stamps and dialogue scheduling. */
+  startDate?: string | undefined;
+  focusPlace?: string | undefined;
   /** The dress rule, present only while the Clothing package is installed. */
   clothing?: DressRules | undefined;
+  /** Optional stochastic contagion and paramedic dispatch settings. */
+  contagion?: ContagionConfig | undefined;
   post: (event: SocietyEvent) => void;
 }
 
 /** Where the world record lands in the run's export. */
 export const WORLD_RECORD = "organization/raw/noopolis/world.jsonl";
-export type { AgentHistory, Decision, HistoryMessage };
-/** A body act for the live world: walk to a place, board a line at the stop serving this place, or get off. */
-export type BodyGo = { act_id: string } & ({ to: string } | { action: "board"; line: string } | { action: "leave"; to?: string });
-export interface WorldObservation { time: string; minute: number; tick?: number; agents: (Whereabouts & { id: string })[]; transit?: Transit; weather?: WeatherNow; civic?: CivicView }
+export type { AgentHistory, BodyGo, Decision, HistoryMessage };
+export interface WorldObservation { time: string; minute: number; day?: number; tick?: number; agents: (Whereabouts & { id: string })[]; transit?: Transit; weather?: WeatherNow; civic?: CivicView }
 
 export async function startSociety(mind: SocietyModule, options: SocietyOptions) {
   const { agents, post } = options;
@@ -96,9 +99,10 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     if (!stopped && !view.where(message.agent).sleeping) post({ kind: "message", ...message, tick: view.tick ?? 0, time: view.time, ...(spot && { spot }) });
   });
   const networks = options.networks ?? [];
+  const flight = inFlight();
   /** Keeps a line said aloud in its place's room, the run's transcript. */
   const transcript = (agent: string, place: string, text: string): void => {
-    void transport.send({ from: { type: "agent", id: agent }, target: { kind: "room", room_id: placeRoom(place) }, parts: [{ kind: "text", text }] }, { token: agent + "-token" }).catch(() => undefined);
+    void flight.track(transport.send({ from: { type: "agent", id: agent }, target: { kind: "room", room_id: placeRoom(place) }, parts: [{ kind: "text", text }] }, { token: agent + "-token" })).catch(() => undefined);
   };
   let observed: WorldObservation | null = null;
   let positions = new Map<string, Whereabouts>();
@@ -106,6 +110,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const view: WorldView = {
     get time() { return observed?.time ?? ""; },
     get minute() { return observed?.minute ?? 0; },
+    get day() { return observed?.day; },
     get tick() { return observed?.tick ?? 0; },
     places: options.places,
     where: (id) => positions.get(id) ?? { moving: false },
@@ -140,7 +145,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   saveWallets(holdings, 0);
   const shareWorn = (): void => { for (const change of holdings.worn()) if (!stopped) post({ kind: "worn", ...change }); };
   const decided = new Map<string, BodyAction>();
-  const cast = (id: string): string => sceneCast(world, options.residents ?? agents, id);
+  const cast = (id: string): string => sceneCast(world, options.residents ?? agents, id, (agentId) => view.where(agentId).activity);
   const sessions = new Map<string, { session: PiSession; loop: AgentLoop; wake: { current: string }; base: AgentTool[] }>();
   const llmSession = async (spec: AgentMindSpec) => {
     let open = sessions.get(spec.id);
@@ -177,7 +182,9 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       cwd: "browser:/workspaces/" + spec.id,
     });
     session.subscribe((event) => { if (event.type === "message_end" && event.message?.role === "assistant") step.reply = replyText(event.message.content); });
-    open = { wake, base, session, loop: capture.agent(spec.id, session, bank) };
+    const openDreamSession = async (): Promise<PiSession> =>
+      new mind.Session({ getApiKey: () => source.key || "none", model: source.model, streamFn: stream, tools: bank.tools, cwd: "browser:/workspaces/" + spec.id });
+    open = { wake, base, session, loop: capture.agent(spec.id, session, bank, openDreamSession) };
     sessions.set(spec.id, open);
     return open;
   };
@@ -222,19 +229,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     const act_id = "mind-" + spec.id + "-" + at;
     const go: BodyGo | undefined = action.kind === "go" ? { to: action.to, act_id } : action.kind === "board" ? { action: "board", line: action.line, act_id } : undefined;
     post({ kind: "act", agent: spec.id, body: spec.body, text: action.text, reason: action.reason, beat: at, time: view.time, ...(go && { go }) });
-    if (spec.voice && !view.where(spec.id).sleeping) void narrate(spec, action, at, from, place).catch((error: unknown) => state(scrub(error)));
-  };
-  /** What is new on the networks and phone an agent reaches, as counts for its wake. */
-  const unread = async (id: string, reach: readonly { id: string; name: string }[]) => {
-    const count = async (room: string): Promise<number> => {
-      const page = await transport.roomMessages(room, { limit: 200 }, { token: id + "-token" });
-      return page.messages.slice(world.cursor(id, room)).filter((message) => message.from?.id !== id).length;
-    };
-    const posts = [];
-    for (const net of reach) posts.push({ network: networkName(net), count: await count(networkRoom(net.id)) });
-    let messages = 0;
-    for (const other of agents) if (other.id !== id) messages += await count(roomOf(id, other.id));
-    return { posts, messages };
+    if (spec.voice && !view.where(spec.id).sleeping) void flight.track(narrate(spec, action, at, from, place)).catch((error: unknown) => state(scrub(error)));
   };
   const think = async (spec: AgentMindSpec, at: number): Promise<void> => {
     const open = await llmSession(spec);
@@ -245,7 +240,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       const me = world.of(spec.id);
       me.waitingFor = undefined;
       const reach = reachableNetworks(networks, { id: spec.id, items: me.items }, here);
-      const news = await unread(spec.id, reach);
+      const news = await unreadNews(transport, world, agents, spec.id, reach);
       const parts = wakeParts(world.wakeInput(spec.id, { reach: reach.map((n) => networkName(n) + (n.how === "item" ? " (" + (n.item ?? "phone") + ")" : "")), ...news }));
       parts.where = [parts.where, cast(spec.id)].filter(Boolean).join(" ");
       const ask = mind.formatWorldWake(parts);
@@ -264,25 +259,17 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       state("thought", spec.id);
     }
   };
-  // Voiced agents in one place talk to each other on the narrator's model.
-  const nameOf = (id: string): string => agents.find((agent) => agent.id === id)?.name ?? id;
-  const talk = !agents.some(talkModel) ? undefined : roomTalk({
-    agents, view, cast: (id) => [cast(id), placeScene(world.placeOf(id), world.of(id))].filter(Boolean).join(" "),
-    news: (place, since) => placeNews(world.record, place, since, world.nameOf, (id) => world.placeOf(id)?.id),
-    subjects: (id) => placeSubjects(world.placeOf(id)),
-    speak: (spec) => { const run = talkModel(spec); return run && ((system, prompt, part) => lineOn(run, system, prompt, part ? { purpose: "council", agent: spec.id, part } : { purpose: "talk", agent: spec.id })); },
-    heard: (agent) => talkOf(world.of(agent), agent).slice(-HEARD).map((line) => (line.heard ? line.from : nameOf(line.from)) + ": \u201c" + line.text + "\u201d"),
-    say: (agent, text) => { world.speak(agent, text, "normal"); const place = view.where(agent).place; if (place) transcript(agent, place, text); },
-    said: (agent, place, text, trace) => {
-      records.trace(trace);
-      if (!stopped) post({ kind: "say", agent, place, where: placeName(view, place), text, beat: trace.beat, time: trace.time });
-    },
-    deliberated: (council) => {
-      records.council(council);
-      if (!stopped) post({ kind: "council", agent: council.agent, council });
-    },
-    inner: (agent, beat, step) => { if (!stopped) post({ kind: "inner", agent, beat, step }); },
-    failed: (error) => state(scrub(error)),
+  // Room talk, Jungian councils with Mneme memory recall, and optional stochastic contagion + paramedic dispatch.
+  const localModel = [...Object.values(options.models), options.narrator].some((run) => run?.source === "browser");
+  const responders = new Set(options.contagion?.responders ?? []);
+  const bridge = createTalkBridge({
+    mind, seed: options.seed, track: flight.track, agents, world, view, records, contagion: options.contagion, startDate: options.startDate, focusPlace: options.focusPlace, localModel, cast, transcript,
+    speak: (spec) => { const run = talkModel(spec); return run && ((system, prompt, part) => flight.track(lineOn(run, system, prompt, part ? { purpose: "council", agent: spec.id, part } : { purpose: "talk", agent: spec.id }))); },
+    onSay: (agent, place, where, text, at, time) => { if (!stopped) post({ kind: "say", agent, place, where, text, beat: at, time }); },
+    onCouncil: (council) => { if (!stopped) post({ kind: "council", agent: council.agent, council }); },
+    onInner: (agent, at, step) => { if (!stopped) post({ kind: "inner", agent, beat: at, step }); },
+    onAct: (agent, body, text, reason, go) => { if (!stopped) post({ kind: "act", agent, body, text, reason, beat, time: view.time, ...(go && { go }) }); },
+    onFailed: (error) => state(scrub(error)),
   });
   // A body without a model dresses for the weather through the wear and take off actions where it stands.
   const dress = (spec: AgentMindSpec, at: number): void => {
@@ -310,17 +297,23 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     for (const spec of agents) {
       if (spec.body === "mechanical") {
         const errand = (id: string, text: string): void => { if (!stopped) post({ kind: "act", agent: id, body: spec.body, text, reason: "its errand", beat: at, time: view.time }); };
-        if (!bankErrand(world, spec, at, options.seed, errand)) shopErrand(world, spec, at, options.seed, errand);
-        dress(spec, at);
-        acted(spec, mechanicalAction(spec, view, at, options.seed), at);
+        if (!responders.has(spec.id)) {
+          if (bridge.mustIsolate(spec.id)) {
+            acted(spec, goOrWait(spec, view, spec.home, "strict home isolation"), at);
+          } else {
+            if (!bankErrand(world, spec, at, options.seed, errand)) shopErrand(world, spec, at, options.seed, errand);
+            dress(spec, at);
+            acted(spec, mechanicalAction(spec, view, at, options.seed), at);
+          }
+        }
       }
       else if (!view.where(spec.id).sleeping && !busy.has(spec.id) && (wakeNext.has(spec.id) || (at % 4 === 0 && !waitingTooLong(spec.id, at)))) {
         wakeNext.delete(spec.id);
         busy.add(spec.id);
-        void think(spec, at).catch((error: unknown) => state(scrub(error))).finally(() => busy.delete(spec.id));
+        void flight.track(think(spec, at)).catch((error: unknown) => state(scrub(error))).finally(() => busy.delete(spec.id));
       }
     }
-    talk?.(at);
+    bridge.step(at);
     holdings.note();
     saveWallets(holdings, view.tick ?? 0);
     shareWorn();
@@ -330,7 +323,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   for (const [agentId, seed] of Object.entries(options.seeds ?? {})) {
     try { await plantSeed(mind, agentId, seed, marks); } catch (error) { state(scrub(error)); }
   }
-  const timer = setInterval(tick, options.beatMs);
+  const timer = options.beatMs > 0 ? setInterval(tick, options.beatMs) : null;
   state("started");
 
   return {
@@ -359,6 +352,11 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       if (first) tick();
     },
     pause(on: boolean): void { paused = on; },
+    /** Runs one beat now, as the timer would: nothing while stopped, paused or before the first observation, which
+     * runs the first beat itself. */
+    step(): void { tick(); },
+    /** Settles once every turn, room line and note under way has finished. */
+    idle: (): Promise<void> => flight.idle(),
     /** What an agent holds now, or at a past tick read from the record; null when it is not in this run. */
     holding(agentId: string, tick?: number): { holding: Holding; tick: number } | null {
       if (!holdings.has(agentId)) return null;
@@ -375,13 +373,16 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       shareWorn();
       return holding;
     },
-    stop(): void { stopped = true; clearInterval(timer); state("stopped"); },
+    stop(): void { stopped = true; if (timer !== null) clearInterval(timer); state("stopped"); },
     /** Every private council a person held in this run, oldest first. */
     councils: (agentId: string): Council[] => records.councils(agentId),
     /** Everything behind the line an agent said aloud on `beat`: prompts, raw replies, pushes. */
     line: records.line,
-    /** Every LLM body's Daimon runtime home and Mneme ledger, at the paths a local run exports them. */
-    files: async () => [...await capture.files([...sessions.keys()]), { path: WORLD_RECORD, text: world.record.map((entry) => JSON.stringify(entry)).join("\n") + "\n" }],
+    /** Every LLM body's Daimon runtime home and Mneme ledger, at the paths a local run exports them, and the ledger of
+     * each mechanical body that remembers anything. */
+    files: async () => [...await capture.files([...sessions.keys()], openBanks().filter((id) => agents.some((agent) => agent.id === id && agent.body === "mechanical"))), { path: WORLD_RECORD, text: world.record.map((entry) => JSON.stringify(entry)).join("\n") + "\n" }],
+    /** The run's model calls and inner councils, for the observer only: never part of `files`. */
+    privateCaptureFiles: () => capture.privateFiles(records.calls, agents.flatMap((agent) => records.councils(agent.id))),
     history: (agentId: string): Promise<AgentHistory> => agentHistory(agentId, [...roomsOf(agentId), ...nets.filter((net) => net.members.includes(agentId))], transport, world.record),
     /** The run's records from `cursor` on, for the events console: the world record, Mneme and causal ledgers. */
     records: async (cursor: RecordsCursor) => ({ run: capture.runId, ...await readRecords({ record: world.record, calls: records.calls, agents: openBanks(),

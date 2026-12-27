@@ -8,12 +8,25 @@ const shortened = (line: string): string => {
   return sentence > 40 ? head.slice(0, sentence + 1) : head.slice(0, head.lastIndexOf(" ")).replace(/[,;:]$/, "") + "...";
 };
 
-/** One line as said aloud: its first line, without a "Name:" lead or quotes, shortened to a whole sentence or word. */
+/** Drops Qwen/reasoning `<think>...</think>` scratchpads (closed or truncated at max tokens). */
+export const stripThinking = (text: string): string =>
+  text.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, "").trim();
+
+const PARTS = /^(?:persona|ego|shadow|self|anima|animus)\s*:\s*/i;
+
+/** One line as said aloud: its first line, without thinking tags, emojis, markdown, stage directions or a "Name:" lead. */
 export function spokenLine(text: string, name: string): string {
-  const line = text.split("\n").map((part) => part.trim()).find(Boolean) ?? "";
+  const line = stripThinking(text).split("\n").map((part) => part.trim()).find(Boolean) ?? "";
   const own = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const spoken = line.replace(new RegExp("^\\**" + own + "\\**\\s*:\\s*", "i"), "")
-    .replace(/^["“']+|["”']+$/g, "").trim()
+  const spoken = line
+    .replace(/[*_`]+/g, "")
+    .replace(/\p{Extended_Pictographic}|\uFE0F/gu, "")
+    .replace(/\s*\([^)]{2,40}\)\s*$/g, "")
+    .replace(new RegExp("^" + own + "\\s*:\\s*", "i"), "")
+    .replace(PARTS, "")
+    .replace(/^["“']+|["”']+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
     // A speaker never calls itself by name: "Mara, did you..." said by Mara is "Did you...".
     .replace(new RegExp("^" + own + "\\s*,\\s*(\\S)", "i"), (_all: string, first: string) => first.toUpperCase());
   return shortened(spoken);

@@ -1,0 +1,186 @@
+// Drive the preview world and its minds with one virtual clock. A turn must finish before the next frame.
+import { randomUUID } from "node:crypto";
+import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { liveChecks, openDesign } from "@noopolis/builder/export";
+import {
+  boardingLines, isBodyAct, liveSessionFiles, MAX_WORLD_TICKS, sessionInput,
+  type LiveSession, type LiveStep, type SessionInput,
+} from "@noopolis/builder/live";
+import { registryDocument } from "@noopolis/builder/presets";
+import {
+  headlessSocietyInput, loadMindModule, pageMarks, resetMemoryBanks, societyModule, startSociety,
+  type RunModel, type SocietyModule, type WorldObservation,
+} from "@noopolis/builder/society";
+import { householdActivity, householdSleep } from "@noopolis/builder/worlds";
+import {
+  agentBody, civicMoment, civicRoles, civicView, clockTime, compileProject, groupMeetings, isStationary,
+  ruleSentence, validateSociety, type Society,
+} from "@noopolis/model";
+import { hydrateWorldSidecars, readContained } from "@noopolis/model/folder";
+import { RUNS_RELATIVE_DIR } from "./composed-replay.ts";
+import { formatWorldFrameLine } from "./composed-staging.ts";
+import { recordRun } from "./headless-artifacts.ts";
+
+export interface HeadlessOptions {
+  target: string;
+  ticks?: number;
+  days?: number;
+  simSecondsPerTick?: number;
+  seed?: string;
+  beatTicks?: number;
+  outDir?: string;
+  model: { kind: "test" } | { kind: "endpoint"; baseUrl: string; model: string; apiKey?: string };
+  includePrivate?: boolean;
+}
+
+const runModel = (choice: HeadlessOptions["model"]): RunModel => choice.kind === "test"
+  ? { source: "test", ref: "faux/faux-1", provider: "faux", model: "faux-1" }
+  : { source: "endpoint", ref: "endpoint/" + choice.model, provider: "endpoint", model: choice.model, baseUrl: choice.baseUrl, key: choice.apiKey ?? "" };
+
+async function design(target: string): Promise<{ project: Society; root: string }> {
+  const root = path.resolve(target);
+  const local = await stat(root).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== "ENOENT") throw error;
+    return null;
+  });
+  if (!local && /^[a-z-]+\/[\w.-]+$/u.test(target)) return { project: validateSociety(registryDocument(target)), root: process.cwd() };
+  const bytes = await readContained(root, "noopolis.json", 20 * 1024 * 1024);
+  if (!bytes) throw Error("Missing noopolis.json in " + root);
+  const project = await openDesign(new File([bytes.toString("utf8")], "noopolis.json"));
+  if (project.worldFiles) await hydrateWorldSidecars(root, "noopolis.json", project.worldFiles, { required: true });
+  return { project, root };
+}
+
+function compile(project: Society, options: HeadlessOptions, seed: string) {
+  const agents = project.people.filter((person) => person.mind && !isStationary(person)
+    && (agentBody(project, person) !== "mechanical" || (person.mind.rules ?? "deterministic") === "stochastic"))
+    .map((person) => person.id).sort();
+  const liveSession = { ...project.liveSession, ...(agents.length && { agents }) };
+  const seconds = options.simSecondsPerTick ?? (options.days !== undefined ? 60 : undefined);
+  if (seconds !== undefined) liveSession.simSecondsPerTick = seconds;
+  if (options.ticks !== undefined) liveSession.ticks = options.ticks;
+  const compiled = compileProject({ ...project, liveSession }, liveSessionFiles);
+  const settings = compiled["live-session.json"];
+  if (typeof settings !== "string") throw Error("This design has no live session.");
+  const input = sessionInput(compiled);
+  const simSecondsPerTick = (input.minutesPerTick ?? 1 / 60) * 60;
+  const totalTicks = options.ticks ?? Math.ceil((options.days ?? 1) * 86400 / simSecondsPerTick);
+  if (!Number.isSafeInteger(totalTicks) || totalTicks < 1 || totalTicks > MAX_WORLD_TICKS)
+    throw Error("Use a session length of 1 to " + MAX_WORLD_TICKS + " ticks.");
+  input.seed = seed;
+  input.settings.ticks = totalTicks;
+  delete input.settings.passTicks;
+  return { settings, input, simSecondsPerTick, totalTicks };
+}
+
+async function openSession(settings: string, input: SessionInput): Promise<LiveSession> {
+  const source = liveChecks(settings)["preview/engine.mjs"];
+  if (!source) throw Error("Missing preview engine.");
+  const temp = await mkdtemp(path.join(tmpdir(), "noopolis-engine-"));
+  try {
+    const file = path.join(temp, "engine.mjs");
+    await writeFile(file, source);
+    const engine = await import(pathToFileURL(file).href) as { createSession(input: SessionInput): LiveSession };
+    return engine.createSession(input);
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+}
+
+/** Same clock, rooms, transit and rules the workbench sends to the mind worker. */
+function observations(project: Society, input: SessionInput): (step: LiveStep) => WorldObservation {
+  const asleep = householdSleep(project), activityOf = householdActivity(project);
+  const transit = boardingLines(input);
+  const hasCivic = project.civics || groupMeetings(project).length > 0;
+  const roles = civicRoles(project);
+  return ({ frame, sample }) => {
+    const moment = civicMoment(input.settings.startMinute + frame.tick * (input.minutesPerTick ?? 1 / 60));
+    const local = frame.daylight?.minute ?? sample.variables.local_minute ?? input.settings.startMinute + sample.sim_time / 60;
+    const minute = Math.floor(local % 1440);
+    const stops = new Map(frame.vehicles?.map((vehicle) => [vehicle.id, vehicle.stop]));
+    const agents = frame.agents.map(({ id, place, from, to, progress, awaitingEntry, service, vehicleId, board, stage }) => {
+      const moving = place === undefined && to !== undefined;
+      const sleeping = !moving && asleep(id, place, local);
+      const activity = !moving && !sleeping ? activityOf(id, place, local) : undefined;
+      return {
+        id, moving, ...(sleeping && { sleeping: true }),
+        ...(activity && !["day", "living", "kitchen", "bedroom"].includes(activity) && { activity }),
+        ...(place !== undefined && { place }), ...(from !== undefined && { from }), ...(to !== undefined && { to }),
+        ...(progress !== undefined && { progress }), ...(awaitingEntry && { waiting: true }),
+        ...(service && { riding: { line: service, board, stage, ...(vehicleId && { vehicle: vehicleId, stop: stops.get(vehicleId) }) } }),
+      };
+    });
+    const sky = frame.weather;
+    const weather = sky && { rain: sky.rain, wind: sky.wind, ...(sky.temperature !== undefined && { temperature: sky.temperature }) };
+    const civic = hasCivic && civicView(project, moment, (rule) => ruleSentence(rule, roles));
+    return { tick: frame.tick, time: clockTime(minute), day: moment.day, minute, agents, transit, ...(weather && { weather }), ...(civic && { civic }) };
+  };
+}
+
+async function execute(options: HeadlessOptions) {
+  if (options.ticks !== undefined && options.days !== undefined) throw Error("Choose either ticks or days.");
+  for (const key of ["ticks", "days", "beatTicks", "simSecondsPerTick"] as const) {
+    const value = options[key];
+    if (value !== undefined && (!Number.isSafeInteger(value) || value < 1)) throw Error("Expected a positive integer for " + key);
+  }
+  const { project, root } = await design(options.target);
+  const seed = options.seed ?? project.id, beatTicks = options.beatTicks ?? 1;
+  const outDir = path.resolve(options.outDir ?? path.join(root, RUNS_RELATIVE_DIR, randomUUID()));
+  const { settings, input, simSecondsPerTick, totalTicks } = compile(project, options, seed);
+  const model = runModel(options.model);
+  const info = { projectId: project.id, seed, createdAt: new Date().toISOString(), simSecondsPerTick, model: { source: model.source, model: model.model } };
+  return recordRun(outDir, options.includePrivate ?? false, info, async (append) => {
+    const session = await openSession(settings, input);
+    const observe = observations(project, input);
+    resetMemoryBanks();
+    const base = societyModule({ ...await loadMindModule() });
+    const mind: SocietyModule = { ...base, openBrowserMemory: (opts) => base.openBrowserMemory({ ...opts, ledger: "memory" }) };
+    const spec = headlessSocietyInput(project);
+    const models = Object.fromEntries(spec.agents.filter((agent) => agent.body === "llm" || agent.parts?.length).map((agent) => [agent.id, model]));
+    const society = await startSociety(mind, {
+      ...spec, models, narrator: model, local: null, marks: pageMarks(), seed, beatMs: 0,
+      post(event) {
+        if (event.kind !== "act" || !event.go || !event.agent) return;
+        const act = { actor: event.agent, ...event.go };
+        if (isBodyAct(act)) session.act?.([act]);
+      },
+    });
+    let checkedCalls = 0;
+    try {
+      for (let index = 0; index < totalTicks; index++) {
+        const result = session.step();
+        await append(formatWorldFrameLine(result.frame.tick, result.frame));
+        society.observe(observe(result));
+        if (index > 0 && index % beatTicks === 0) society.step();
+        await society.idle();
+        // A provider failure can finish a turn without rejecting idle(). Never seal that as a successful run.
+        for (;;) {
+          const { entry: call } = society.record(checkedCalls, "calls");
+          if (!call) break;
+          checkedCalls++;
+          if (call.stop === "error" || call.stop === "aborted" || call.error) {
+            const status = typeof call.error === "string" && /^The endpoint answered (\d{3})/u.exec(call.error)?.[1];
+            throw Error("Model call failed at tick " + result.frame.tick + (status ? " (HTTP " + status + ")" : ""));
+          }
+        }
+        if (result.done) break;
+      }
+    } finally {
+      society.stop();
+    }
+    const files = await society.files();
+    if (options.includePrivate) files.push(...society.privateCaptureFiles());
+    return files;
+  });
+}
+
+// Mneme banks are module-scoped. Keep overlapping callers from resetting a running society's memory.
+let pending = Promise.resolve();
+export function runHeadlessSociety(options: HeadlessOptions) {
+  const result = pending.then(() => execute(options));
+  pending = result.then(() => undefined, () => undefined);
+  return result;
+}

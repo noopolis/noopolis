@@ -120,5 +120,8 @@ export async function memoryLedgerFiles(mind: SocietyModule, agentId: string): P
 /** The agents whose Mneme bank is open: LLM bodies and anyone given a starting memory. */
 export const openBanks = (): string[] => [...banks.keys()];
 
+/** Drops cached process-local Mneme banks so consecutive headless runs start with clean memory state. */
+export const resetMemoryBanks = (): void => { banks.clear(); };
+
 /** The agent's Mneme ledger (`memory/events.jsonl`) as text: memories registered and forgotten, recalls, wakes claimed. */
 export const memoryLedgerText = (mind: SocietyModule, agentId: string): Promise<string> => agentMemory(mind, agentId).ledger.readText("memory/events.jsonl");

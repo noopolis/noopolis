@@ -20,6 +20,7 @@ export { tripSchema };
 import { placeAffordanceSchema } from "./place-kinds.ts";
 import { transitLineSpecSchema } from "./transit-lines.ts";
 import { cameraServiceSchema } from "./cameras.ts";
+import { contagionSchema } from "./contagion-schema.ts";
 
 const record = z.record(z.string(), z.unknown());
 
@@ -367,6 +368,8 @@ export const societySchema = z.looseObject({
   // Where on a real city's map the society is laid out (docs/cities.md): an area of the city's areas.geo.json, or a
   // drawn polygon of latitude, longitude points. Without it, places take their real addresses across the whole map.
   mapArea: mapAreaSchema.optional(),
+  // Optional stochastic contagion and paramedic response configuration (contagion-schema.ts).
+  contagion: contagionSchema.optional(),
   // The place the world opens framed on, at a floor (its guests' floor when unset). With `lock` the view stays there,
   // that floor and no other, until the viewer chooses to see the city.
   worldFocus: worldFocusSchema.optional(),

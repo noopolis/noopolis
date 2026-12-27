@@ -3,6 +3,7 @@
 import type { InitProgressReport, ModelRecord } from "@mlc-ai/web-llm";
 import type { InstallProgress, LocalModel } from "../src/workbench/shared/index.ts";
 import { decisionBudget, decisionSchema, guidedDecision, readDecision, REPLY, type Decision, type DecisionTool } from "./chat-decision.ts";
+import { stripThinking } from "./society-talk-line.ts";
 import { guidedGenerator, type GuidedPipe, type TextMessage } from "./transformers-guided.ts";
 
 export type Progress = (progress: InstallProgress) => void;
@@ -70,11 +71,19 @@ async function loadTransformers(model: LocalModel, progress?: Progress): Promise
       progress({ loaded: all.reduce((sum, file) => sum + file.loaded, 0), total: all.reduce((sum, file) => sum + file.total, 0), text: info.file });
     },
   }) as unknown as Pipe;
+  const formatPrompt = (messages: TextMessage[]): string | null => {
+    try {
+      const rendered = pipe.tokenizer?.apply_chat_template?.(messages, { tokenize: false, add_generation_prompt: true, enable_thinking: false });
+      return typeof rendered === "string" && rendered.length ? rendered : null;
+    } catch { return null; }
+  };
   return {
     async chat(messages, maxTokens) {
-      const out = await pipe(messages, { max_new_tokens: maxTokens, ...SAMPLED }) as { generated_text: string | { role: string; content: string }[] }[];
+      const formatted = formatPrompt(messages);
+      const out = await pipe(formatted ?? messages, { max_new_tokens: maxTokens, ...(formatted !== null && { return_full_text: false }), ...SAMPLED }) as { generated_text: string | { role: string; content: string }[] }[];
       const text = out[0]?.generated_text;
-      return { text: Array.isArray(text) ? text[text.length - 1]?.content ?? "" : text ?? "" };
+      const raw = Array.isArray(text) ? text[text.length - 1]?.content ?? "" : text ?? "";
+      return { text: stripThinking(raw) };
     },
     decide: (messages, tools, maxTokens) => guidedDecision(guidedGenerator(pipe, messages), tools, maxTokens),
     async embed(texts) {
@@ -92,17 +101,22 @@ async function loadWebllm(model: LocalModel, progress?: Progress): Promise<Loade
   });
   return {
     async chat(messages, maxTokens) {
-      const reply = await engine.chat.completions.create({ messages, max_tokens: maxTokens, temperature: SAMPLED.temperature, frequency_penalty: 0.5, presence_penalty: 0.5 });
+      const reply = await engine.chat.completions.create({
+        messages, max_tokens: maxTokens, temperature: SAMPLED.temperature, frequency_penalty: 0.5, presence_penalty: 0.5,
+        extra_body: { enable_thinking: false },
+      });
       const used = reply.usage;
-      return { text: reply.choices[0]?.message.content ?? "",
+      return { text: stripThinking(reply.choices[0]?.message.content ?? ""),
         ...(used && { tokens: { input: used.prompt_tokens, output: used.completion_tokens, total: used.total_tokens } }) };
     },
     // WebLLM holds the reply to the decision's JSON schema (XGrammar); text that still fails to parse is the reply.
     async decide(messages, tools, maxTokens) {
       const reply = await engine.chat.completions.create({
-        messages, max_tokens: decisionBudget(tools, maxTokens), temperature: 0, response_format: { type: "json_object", schema: JSON.stringify(decisionSchema(tools)) },
+        messages, max_tokens: decisionBudget(tools, maxTokens), temperature: 0,
+        response_format: { type: "json_object", schema: JSON.stringify(decisionSchema(tools)) },
+        extra_body: { enable_thinking: false },
       });
-      const text = reply.choices[0]?.message.content ?? "";
+      const text = stripThinking(reply.choices[0]?.message.content ?? "");
       return readDecision(text, tools) ?? { name: REPLY.name, arguments: { text } };
     },
     async embed(texts) {
