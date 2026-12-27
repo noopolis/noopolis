@@ -66,7 +66,7 @@ export function runRooms(mind: Pick<SocietyModule, "memoryTransport">, agents: r
   ];
   const router = createWakeRouter({
     rooms: wakeRooms,
-    tokens: Object.fromEntries(agents.map((agent) => [agent + "-token", agent])),
+    tokenAgents: Object.fromEntries(agents.map((agent) => [agent + "-token", agent])),
     ...(options?.handles && { handles: options.handles }),
     ...(options?.teams && { teams: options.teams }),
     ...(options?.representatives && { representatives: options.representatives }),

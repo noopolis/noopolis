@@ -12,12 +12,12 @@ import {
 import { registryDocument } from "@noopolis/builder/presets";
 import {
   headlessSocietyInput, loadMindModule, pageMarks, resetMemoryBanks, societyModule, startSociety,
-  type RunModel, type SocietyModule, type WorldObservation,
+  type CouncilMode, type RunModel, type SocietyModule, type WorldObservation,
 } from "@noopolis/builder/society";
 import { householdActivity, householdSleep } from "@noopolis/builder/worlds";
 import {
   agentBody, civicMoment, civicRoles, civicView, clockTime, compileProject, createLedgerMeasureReducer, groupMeetings, isStationary,
-  ruleSentence, validateSociety, type Society,
+  ruleSentence, validateSociety, type MeasureFrameInput, type Society,
 } from "@noopolis/model";
 import { hydrateWorldSidecars, readContained } from "@noopolis/model/folder";
 import { RUNS_RELATIVE_DIR } from "./composed-replay.ts";
@@ -25,6 +25,18 @@ import { formatWorldFrameLine } from "./composed-staging.ts";
 import { recordRun } from "./headless-artifacts.ts";
 
 export const MEASURE_RECORD = "organization/raw/noopolis/measure.json";
+export const USAGE_RECORD = "organization/private/noopolis/usage-summary.json";
+
+export interface HeadlessUsageSummary {
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  cacheHitRate: number;
+  totalMs: number;
+  byPurpose: Record<string, number>;
+}
 
 export interface HeadlessOptions {
   target: string;
@@ -34,13 +46,21 @@ export interface HeadlessOptions {
   seed?: string;
   beatTicks?: number;
   outDir?: string;
+  councilMode?: CouncilMode;
+  caller?: string;
+  historyWakes?: number;
   model: { kind: "test" } | { kind: "endpoint"; baseUrl: string; model: string; apiKey?: string };
   includePrivate?: boolean;
 }
 
-const runModel = (choice: HeadlessOptions["model"]): RunModel => choice.kind === "test"
+const runModel = (choice: HeadlessOptions["model"], options: Pick<HeadlessOptions, "caller" | "historyWakes">): RunModel => choice.kind === "test"
   ? { source: "test", ref: "faux/faux-1", provider: "faux", model: "faux-1" }
-  : { source: "endpoint", ref: "endpoint/" + choice.model, provider: "endpoint", model: choice.model, baseUrl: choice.baseUrl, key: choice.apiKey ?? "" };
+  : {
+    source: "endpoint", ref: "endpoint/" + choice.model, provider: "endpoint", model: choice.model, baseUrl: choice.baseUrl,
+    key: choice.apiKey ?? process.env["SUBSCRIPTIONS_PROXY_KEY"] ?? process.env["OPENAI_API_KEY"] ?? "",
+    headers: { "X-Caller": options.caller ?? process.env["NOOPOLIS_CALLER"] ?? "noopolis" },
+    historyWakes: options.historyWakes ?? 6,
+  };
 
 async function design(target: string): Promise<{ project: Society; root: string }> {
   const root = path.resolve(target);
@@ -124,7 +144,7 @@ function observations(project: Society, input: SessionInput): (step: LiveStep) =
 
 async function execute(options: HeadlessOptions) {
   if (options.ticks !== undefined && options.days !== undefined) throw Error("Choose either ticks or days.");
-  for (const key of ["ticks", "days", "beatTicks", "simSecondsPerTick"] as const) {
+  for (const key of ["ticks", "days", "beatTicks", "simSecondsPerTick", "historyWakes"] as const) {
     const value = options[key];
     if (value !== undefined && (!Number.isSafeInteger(value) || value < 1)) throw Error("Expected a positive integer for " + key);
   }
@@ -132,9 +152,12 @@ async function execute(options: HeadlessOptions) {
   const seed = options.seed ?? project.id, beatTicks = options.beatTicks ?? 1;
   const outDir = path.resolve(options.outDir ?? path.join(root, RUNS_RELATIVE_DIR, randomUUID()));
   const { settings, input, simSecondsPerTick, totalTicks } = compile(project, options, seed);
-  const model = runModel(options.model);
+  const model = runModel(options.model, options);
+  const councilMode: CouncilMode = options.councilMode ?? (options.model.kind === "endpoint" ? "selective" : "always");
   const info = { projectId: project.id, seed, createdAt: new Date().toISOString(), simSecondsPerTick, model: { source: model.source, model: model.model } };
-  return recordRun(outDir, options.includePrivate ?? false, info, async (append) => {
+  const byPurpose: Record<string, number> = {};
+  let callCount = 0, inputTokens = 0, outputTokens = 0, cacheReadTokens = 0, cacheWriteTokens = 0, totalMs = 0;
+  const recorded = await recordRun(outDir, options.includePrivate ?? false, info, async (append) => {
     const session = await openSession(settings, input);
     const observe = observations(project, input);
     resetMemoryBanks();
@@ -143,7 +166,7 @@ async function execute(options: HeadlessOptions) {
     const spec = headlessSocietyInput(project);
     const models = Object.fromEntries(spec.agents.filter((agent) => agent.body === "llm" || agent.parts?.length).map((agent) => [agent.id, model]));
     const society = await startSociety(mind, {
-      ...spec, models, narrator: model, local: null, marks: pageMarks(), seed, beatMs: 0,
+      ...spec, models, narrator: model, local: null, marks: pageMarks(), seed, beatMs: 0, councilMode,
       post(event) {
         if (event.kind !== "act" || !event.go || !event.agent) return;
         const act = { actor: event.agent, ...event.go };
@@ -155,7 +178,7 @@ async function execute(options: HeadlessOptions) {
     try {
       for (let index = 0; index < totalTicks; index++) {
         const result = session.step();
-        measure.ingestFrame(result.frame);
+        measure.ingestFrame(result.frame as unknown as MeasureFrameInput);
         await append(formatWorldFrameLine(result.frame.tick, result.frame));
         society.observe(observe(result));
         if (index > 0 && index % beatTicks === 0) society.step();
@@ -165,6 +188,17 @@ async function execute(options: HeadlessOptions) {
           const { entry: call } = society.record(checkedCalls, "calls");
           if (!call) break;
           checkedCalls++;
+          callCount++;
+          const purpose = typeof call.purpose === "string" ? call.purpose : "unknown";
+          byPurpose[purpose] = (byPurpose[purpose] ?? 0) + 1;
+          if (typeof call.ms === "number" && Number.isFinite(call.ms)) totalMs += call.ms;
+          const tok = call.tokens as { input?: unknown; output?: unknown; cacheRead?: unknown; cacheWrite?: unknown } | undefined;
+          if (tok && typeof tok === "object") {
+            if (typeof tok.input === "number") inputTokens += tok.input;
+            if (typeof tok.output === "number") outputTokens += tok.output;
+            if (typeof tok.cacheRead === "number") cacheReadTokens += tok.cacheRead;
+            if (typeof tok.cacheWrite === "number") cacheWriteTokens += tok.cacheWrite;
+          }
           if (call.stop === "error" || call.stop === "aborted" || call.error) {
             const status = typeof call.error === "string" && /^The endpoint answered (\d{3})/u.exec(call.error)?.[1];
             throw Error("Model call failed at tick " + result.frame.tick + (status ? " (HTTP " + status + ")" : ""));
@@ -183,10 +217,25 @@ async function execute(options: HeadlessOptions) {
       const privateFiles = society.privateCaptureFiles();
       const councilsFile = privateFiles.find((file) => file.path === "organization/private/noopolis/councils.jsonl");
       if (councilsFile) measure.ingestCouncils(councilsFile.text);
-      files.push(...privateFiles, { path: "organization/private/noopolis/measure-private.json", text: JSON.stringify(measure.snapshot(), null, 2) + "\n" });
+      const usageSummary: HeadlessUsageSummary = {
+        calls: callCount, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens,
+        cacheHitRate: inputTokens > 0 ? Number((cacheReadTokens / inputTokens).toFixed(4)) : 0,
+        totalMs: Math.round(totalMs), byPurpose,
+      };
+      files.push(
+        ...privateFiles,
+        { path: "organization/private/noopolis/measure-private.json", text: JSON.stringify(measure.snapshot(), null, 2) + "\n" },
+        { path: USAGE_RECORD, text: JSON.stringify(usageSummary, null, 2) + "\n" },
+      );
     }
     return files;
   });
+  const usage: HeadlessUsageSummary = {
+    calls: callCount, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens,
+    cacheHitRate: inputTokens > 0 ? Number((cacheReadTokens / inputTokens).toFixed(4)) : 0,
+    totalMs: Math.round(totalMs), byPurpose,
+  };
+  return { ...recorded, usage };
 }
 
 // Mneme banks are module-scoped. Keep overlapping callers from resetting a running society's memory.

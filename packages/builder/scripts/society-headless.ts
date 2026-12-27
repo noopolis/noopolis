@@ -11,6 +11,7 @@ import type { AgentMindSpec } from "./society-bodies.ts";
 import type { SocietyOptions } from "./society-mind.ts";
 
 export { startSociety, WORLD_RECORD, type SocietyEvent, type SocietyOptions, type WorldObservation } from "./society-mind.ts";
+export type { CouncilMode } from "./society-council-gate.ts";
 export { loadMindModule } from "./mind-payload.ts";
 export { resetMemoryBanks } from "./society-memory.ts";
 export { createOrgMemoryHost, MemoryAccessDeniedError, type OrgMemoryBankSpec, type OrgMemoryHost, type OrgMemoryHostOptions, type OrgMemoryOp, type RecallMemoryOptions, type RegisterMemoryOptions } from "./society-org-memory.ts";

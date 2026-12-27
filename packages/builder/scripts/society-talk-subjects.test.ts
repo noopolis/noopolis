@@ -28,32 +28,32 @@ const WORK = [
 async function counter(beats: number) {
   const agents = [staff("crema", "Crema"), staff("max", "Max")];
   const where: Record<string, Whereabouts> = { crema: { place: "cafe", moving: false }, max: { place: "cafe", moving: false } };
-  const room: { who: string; text: string }[] = [], systems: string[] = [];
+  const room: { who: string; text: string }[] = [], systems: string[] = [], prompts: string[] = [];
   let praise = 0, work = 0;
   const talk = roomTalk({
     agents, cast: () => "You can see: Chalkboard: today's experiment is the " + V7 + ". Here: espresso machine (make espresso, make " + V7 + ").",
     view: { time: "08:30", minute: 510, places: [{ id: "cafe", name: "Brewed Awakening", kind: "work" }], where: (id) => where[id] ?? { moving: false } },
     heard: () => room.slice(-6).map((line) => (line.who === "crema" ? "Crema" : "Max") + ": “" + line.text + "”"),
     say: (who, text) => { room.push({ who, text }); },
-    speak: () => async (system) => {
-      systems.push(system);
-      return system.includes("Leave " + V7 + " be") ? WORK[work++ % WORK.length] ?? "" : PRAISE[praise++ % PRAISE.length] ?? "";
+    speak: () => async (system, prompt) => {
+      systems.push(system); prompts.push(prompt);
+      return prompt.includes("Leave " + V7 + " be") ? WORK[work++ % WORK.length] ?? "" : PRAISE[praise++ % PRAISE.length] ?? "";
     },
     subjects: () => ["espresso", "filter coffee", V7],
     said: () => undefined,
     failed: (error) => { throw error; },
   });
   for (let beat = 0; beat < beats; beat += 1) { talk(beat); await settle(); }
-  return { lines: room.map((line) => line.text), systems };
+  return { lines: room.map((line) => line.text), systems, prompts };
 }
 
 describe("named subjects in room talk", () => {
   it("brings a menu item up again only while the last lines have not worn it out", async () => {
-    const { lines, systems } = await counter(48);
+    const { lines, prompts } = await counter(48);
     expect(lines.length).toBeGreaterThanOrEqual(12);
     for (let i = 0; i + 6 <= lines.length; i += 1) expect(lines.slice(i, i + 6).filter((line) => mentions(line, V7)).length).toBeLessThanOrEqual(2);
     expect(lines.filter((line) => mentions(line, V7)).length).toBeGreaterThanOrEqual(3);
-    expect(systems.some((system) => system.includes("Bring up something else you are here for: espresso, filter coffee"))).toBe(true);
+    expect(prompts.some((prompt) => prompt.includes("Bring up something else you are here for: espresso, filter coffee"))).toBe(true);
   });
 
   it("knows a subject by its numbered name or most of its words, and lets news bring it back", () => {

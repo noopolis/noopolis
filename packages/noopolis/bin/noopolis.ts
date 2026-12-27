@@ -25,7 +25,8 @@ const message = (error: unknown): string => (error instanceof Error ? error.mess
 const usage = "Usage: noopolis [folder] [--port N]\n       noopolis create <society|organization|team|skin> <name> [dir] [--behavior <slug>]\n" +
   "       noopolis validate <folder> [--json]\n       noopolis compile <folder> --out <empty-dir>\n       noopolis open <folder> [--port N]\n" +
   "       noopolis run <folder-or-slug> [--days N | --ticks N] [--seed S] [--out <dir>]\n" +
-  "                    (--test-model | --endpoint <url> --model <id> [--api-key <key>])\n" +
+  "                    (--test-model | --endpoint <url> --model <id> [--api-key <key>] [--caller <name>])\n" +
+  "                    [--council-mode always|selective] [--history-wakes N]\n" +
   "                    [--beat-ticks N] [--sim-seconds-per-tick N] [--include-private]\n" +
   "       noopolis extract <run-dir...> --out <empty-dir> [--private-dir <dir>]\n" +
   "                        [--val-ratio 0.1] [--test-ratio 0.1] [--redact-pattern <regex>]\n";
@@ -80,6 +81,7 @@ export function parseRunArgs(argv: string[]): HeadlessOptions {
     args: argv, allowPositionals: true,
     options: {
       days: string, ticks: string, seed: string, out: string, endpoint: string, model: string, "api-key": string,
+      caller: string, "council-mode": string, "history-wakes": string,
       "test-model": { type: "boolean" }, "beat-ticks": string, "sim-seconds-per-tick": string, "include-private": { type: "boolean" },
     },
   });
@@ -102,8 +104,14 @@ export function parseRunArgs(argv: string[]): HeadlessOptions {
   const options: HeadlessOptions = { target, model };
   if (values.seed) options.seed = values.seed;
   if (values.out) options.outDir = values.out;
+  if (values.caller) options.caller = values.caller;
+  if (values["council-mode"]) {
+    if (values["council-mode"] !== "always" && values["council-mode"] !== "selective")
+      throw Error("Expected always or selective for --council-mode.");
+    options.councilMode = values["council-mode"];
+  }
   if (values["include-private"]) options.includePrivate = true;
-  const numbers = [["days", "days"], ["ticks", "ticks"], ["beat-ticks", "beatTicks"], ["sim-seconds-per-tick", "simSecondsPerTick"]] as const;
+  const numbers = [["days", "days"], ["ticks", "ticks"], ["beat-ticks", "beatTicks"], ["sim-seconds-per-tick", "simSecondsPerTick"], ["history-wakes", "historyWakes"]] as const;
   for (const [flag, key] of numbers) {
     const value = values[flag];
     if (value === undefined) continue;
@@ -128,8 +136,12 @@ async function run(argv: string[]): Promise<number> {
   }
   try {
     const { runHeadlessSociety } = await import("../server/headless-run.ts");
-    const { outDir, privateDir, manifest } = await runHeadlessSociety(options);
+    const { outDir, privateDir, manifest, usage } = await runHeadlessSociety(options);
     process.stdout.write(`Run: ${outDir}\nTicks: ${manifest.ticks}\nFrames: ${manifest.framesCount}\n`);
+    if (usage.calls > 0) {
+      const pct = (usage.cacheHitRate * 100).toFixed(1);
+      process.stdout.write(`Calls: ${usage.calls} | Tokens: in=${usage.inputTokens} out=${usage.outputTokens} cacheRead=${usage.cacheReadTokens} (${pct}%)\n`);
+    }
     if (privateDir) process.stdout.write(`Private: ${privateDir}\n`);
     return 0;
   } catch (error) {

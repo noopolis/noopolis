@@ -1,0 +1,212 @@
+import { createHash } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { boundedHistory, chatStream, type ChatMessage } from "./chat-adapter.ts";
+import { loadMindModule } from "./mind-payload.ts";
+import type { AgentMindSpec, Whereabouts, WorldView } from "./society-bodies.ts";
+import { councilSystem, deliberate, HELD_BACK } from "./society-council.ts";
+import { COUNCIL_CADENCE, shouldConveneCouncil } from "./society-council-gate.ts";
+import { lineRecords } from "./society-lines.ts";
+import { modelCallFields } from "./society-model-calls.ts";
+import { endpointComplete, parseEndpointUsage } from "./society-models.ts";
+import { societyModule } from "./society-payload.ts";
+import { createTalkBridge, inFlight } from "./society-talk-bridge.ts";
+import { roomTalk } from "./society-talk.ts";
+import { createWorld, worldPlace } from "./society-world.ts";
+
+const mind = societyModule(await loadMindModule() as unknown as Record<string, unknown>);
+const sha = (text: string): string => createHash("sha256").update(text).digest("hex");
+const settle = async (): Promise<void> => { for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setTimeout(resolve, 0)); };
+
+describe("prompt prefix caching, cache telemetry, selective councils, and 24h scaling", () => {
+  it("keeps systemPrompt byte-identical across all council calls and extends prompt prefix monotonically", async () => {
+    const parts = [
+      { name: "Persona", voice: "Warm and calm." },
+      { name: "Ego", voice: "Practical planner." },
+      { name: "Shadow", voice: "Hides the rent debt." },
+      { name: "Self", voice: "Seeks honesty." },
+    ];
+    const speaker = { name: "Julián", role: "Sound engineer", story: "Freelance sound engineer in Almagro.", duties: "Mix podcasts at home.", soul: "Dry humor.", parts };
+    const seen: { system: string; prompt: string; part: string }[] = [];
+
+    for (const [time, where, others, heard] of [
+      ["08:15", "Flat 3B", "Mara (Teacher)", ["Mara: Morning, the kettle is boiling."]],
+      ["19:40", "Día supermarket", "Nico (Cashier)", ["Nico: We are low on flour today."]],
+    ] as const) {
+      await deliberate({
+        speaker, others, where, time, heard: [...heard], localModel: false,
+        memories: ["Borrowed rent from Nico on Tuesday.", "Podcast client delayed invoice."],
+        ask: async (system, prompt, part) => {
+          seen.push({ system, prompt, part: part ?? "" });
+          if (part === "Julián decides") return "FOLLOW: Persona\nSAY: Good point, let's sort out dinner first.";
+          return "Push angle for " + (part ?? "voice") + " right now.";
+        },
+      });
+    }
+
+    // All 10 calls across 2 completely different times, rooms, companions, and parts share ONE byte-identical systemPrompt.
+    expect(seen).toHaveLength(10);
+    expect(new Set(seen.map((call) => sha(call.system))).size).toBe(1);
+    expect(seen[0]?.system).toBe(councilSystem(speaker, true));
+
+    // Within a single council (calls 0..4), each call starts with the exact [baseScene + prior voices] prefix of the prior call!
+    const firstCouncil = seen.slice(0, 5);
+    const baseScene = firstCouncil[0]!.prompt.split("\n\nNow advise ")[0]!;
+    for (const call of firstCouncil) expect(call.prompt.startsWith(baseScene)).toBe(true);
+    const voicesAtCall3 = firstCouncil[3]!.prompt.split("\n\nNow advise ")[0]!;
+    expect(firstCouncil[4]!.prompt.startsWith(voicesAtCall3)).toBe(true);
+  });
+
+  it("parses cached tokens across OpenAI, Anthropic, and Gemini shapes, forwards X-Caller, and logs cacheRead/cacheWrite", async () => {
+    expect(parseEndpointUsage({ prompt_tokens: 1500, completion_tokens: 80, prompt_tokens_details: { cached_tokens: 1200 } }))
+      .toEqual({ input: 1500, output: 80, cacheRead: 1200 });
+    expect(parseEndpointUsage({ input_tokens: 300, output_tokens: 90, cache_read_input_tokens: 1100, cache_creation_input_tokens: 200 }))
+      .toEqual({ input: 1600, output: 90, cacheRead: 1100, cacheWrite: 200 });
+    expect(parseEndpointUsage({ prompt_tokens: 2000, completion_tokens: 45, cached_content_token_count: 1600 }))
+      .toEqual({ input: 2000, output: 45, cacheRead: 1600 });
+
+    const seenHeaders: Headers[] = [];
+    const send = (async (_url: string | URL | Request, init?: RequestInit) => {
+      seenHeaders.push(new Headers(init?.headers));
+      return Response.json({
+        usage: { prompt_tokens: 1400, completion_tokens: 60, prompt_tokens_details: { cached_tokens: 1050 } },
+        choices: [{ message: { content: "Mate is ready." } }],
+      });
+    }) as typeof fetch;
+
+    const complete = endpointComplete("https://subproxy.local:8317/v1", "k", "gemini-neon", send, { headers: { "X-Caller": "noopolis-test" } });
+    const stream = chatStream(mind, { api: "openai-completions", provider: "endpoint", model: "gemini-neon" }, complete);
+    const done = await stream({}, { systemPrompt: "You are Mara.", messages: [{ role: "user", content: "Morning." }] }).result?.();
+    expect(seenHeaders[0]?.get("x-caller")).toBe("noopolis-test");
+
+    const fields = modelCallFields(
+      { purpose: "talk", agent: "mara" },
+      { source: "endpoint", ref: "e", provider: "endpoint", model: "gemini-neon", baseUrl: "https://subproxy.local:8317/v1", key: "k" },
+      { systemPrompt: "You are Mara.", messages: [{ role: "user", content: "Morning." }] },
+      done, "model-1", 10, 42,
+    );
+    expect(fields.tokens).toEqual({ input: 1400, output: 60, total: 1460, cacheRead: 1050 });
+  });
+
+  it("compacts multi-wake history in deterministic cache-preserving chunks over 200+ wakes", () => {
+    const sys: ChatMessage = { role: "system", content: "Immutable system prompt." };
+    const mkWake = (i: number): ChatMessage[] => [
+      { role: "user", content: "Wake " + i },
+      { role: "assistant", content: "Reply " + i },
+    ];
+    const snaps: ChatMessage[][] = [];
+    let all: ChatMessage[] = [sys];
+    for (let i = 0; i < 12; i += 1) {
+      all = [...all, ...mkWake(i)];
+      snaps.push(boundedHistory(all, 6, 3));
+    }
+    // Wakes 0..5 grow monotonically (100% prefix hit on every step).
+    for (let i = 1; i <= 5; i += 1) expect(snaps[i]!.slice(0, snaps[i - 1]!.length)).toEqual(snaps[i - 1]);
+    // Wake 6 compacts cleanly at wake boundary down to wakes [4, 5, 6] (system + 6 messages).
+    expect(snaps[6]!.map((m) => m.content)).toEqual(["Immutable system prompt.", "Wake 4", "Reply 4", "Wake 5", "Reply 5", "Wake 6", "Reply 6"]);
+    // Wakes 7..9 grow monotonically again from wake 6's compacted prefix!
+    for (let i = 7; i <= 9; i += 1) expect(snaps[i]!.slice(0, snaps[i - 1]!.length)).toEqual(snaps[i - 1]);
+
+    // Over 200 wakes, size remains strictly bounded to system + at most 6 wakes (13 messages).
+    const huge = [sys, ...Array.from({ length: 200 }, (_, i) => mkWake(i)).flat()];
+    const bounded = boundedHistory(huge, 6, 3);
+    expect(bounded.length).toBeLessThanOrEqual(1 + 6 * 2);
+    expect(bounded[0]).toEqual(sys);
+    expect(bounded.at(-1)?.content).toBe("Reply 199");
+  });
+
+  it("uses selective Jungian councils to cut mundane banter calls while preserving salient and breakthrough councils", async () => {
+    const parts = ["Persona", "Ego", "Shadow", "Animus", "Self"];
+    // Scene open, clinical health, salient talk, repeat rejection, breakthrough proximity, and periodic cadence all trigger council.
+    expect(shouldConveneCouncil({ mode: "selective", parts, won: [], speakerTurns: 1, saidCount: 0, heard: [], news: [], health: "", avoidCount: 0 })).toBe(true);
+    expect(shouldConveneCouncil({ mode: "selective", parts, won: [], speakerTurns: 1, saidCount: 2, heard: ["Mara: Pass the toast."], news: [], health: "", avoidCount: 0 })).toBe(false);
+    expect(shouldConveneCouncil({ mode: "selective", parts, won: [], speakerTurns: 2, saidCount: 3, heard: ["Mara: Pass the toast."], news: [], health: "You have a 38.2°C fever.", avoidCount: 0 })).toBe(true);
+    expect(shouldConveneCouncil({ mode: "selective", parts, won: [], speakerTurns: 2, saidCount: 3, heard: ["Mara: Did you borrow the rent from Nico?"], news: [], health: "", avoidCount: 0 })).toBe(true);
+    expect(shouldConveneCouncil({ mode: "selective", parts, won: [], speakerTurns: 2, saidCount: 3, heard: ["Mara: Pass the toast."], news: [], health: "", avoidCount: 1 })).toBe(true);
+    expect(shouldConveneCouncil({ mode: "selective", parts, won: Array(HELD_BACK - 1).fill("Persona"), speakerTurns: 2, saidCount: 3, heard: ["Mara: Pass the toast."], news: [], health: "", avoidCount: 0 })).toBe(true);
+    expect(shouldConveneCouncil({ mode: "selective", parts, won: [], speakerTurns: COUNCIL_CADENCE, saidCount: 5, heard: ["Mara: Pass the toast."], news: [], health: "", avoidCount: 0 })).toBe(true);
+
+    // End-to-end roomTalk comparison: selective mode uses fewer than half the calls of always mode on calm morning banter.
+    const runMode = async (councilMode: "always" | "selective") => {
+      const jung = parts.map((name) => ({ name, voice: name + " voice." }));
+      const agents: AgentMindSpec[] = [
+        { id: "mara", name: "Mara", body: "mechanical", rules: "deterministic", voice: false, home: "flat", parts: jung },
+        { id: "julian", name: "Julián", body: "mechanical", rules: "deterministic", voice: false, home: "flat", parts: jung },
+      ];
+      const where: Record<string, Whereabouts> = { mara: { place: "flat", moving: false }, julian: { place: "flat", moving: false } };
+      const lines = [
+        "The kettle just clicked off for breakfast.", "Toasting sourdough bread right now.", "Watering the basil on the balcony shelf.",
+        "Sorting the fresh pencils on the desk.", "Listening to vinyl records softly.", "Folding laundry from the rack today.",
+        "Checking the clouds over the courtyard.", "Wiping the ceramic cups after tea.",
+      ];
+      const room: { who: string; text: string }[] = [];
+      let calls = 0, councils = 0, idx = 0;
+      const talk = roomTalk({
+        agents, councilMode, localModel: false, cast: () => "",
+        view: { time: "08:30", minute: 510, places: [{ id: "flat", name: "Flat 3B", kind: "home" }], where: (id) => where[id] ?? { moving: false } },
+        heard: () => room.slice(-16).map((l) => (l.who === "mara" ? "Mara" : "Julián") + ": " + l.text),
+        say: (who, text) => { room.push({ who, text }); },
+        speak: () => async (_system, prompt) => {
+          calls += 1;
+          if (prompt.includes("FOLLOW:")) return "FOLLOW: Persona\nSAY: " + (lines[idx++] ?? "Quiet afternoon here " + idx + ".");
+          if (prompt.includes("Now advise ")) return "Keep breakfast light.";
+          return lines[idx++] ?? "Calm afternoon here " + idx + ".";
+        },
+        said: () => undefined,
+        deliberated: () => { councils += 1; },
+        failed: (error) => { throw error; },
+      });
+      for (let beat = 0; beat < 16; beat += 1) { talk(beat); await settle(); }
+      return { spoken: room.length, calls, councils };
+    };
+
+    const always = await runMode("always");
+    const selective = await runMode("selective");
+    expect(always.spoken).toBeGreaterThanOrEqual(6);
+    expect(selective.spoken).toBe(always.spoken);
+    expect(selective.councils).toBeGreaterThanOrEqual(2);
+    expect(selective.councils).toBeLessThan(always.councils);
+    expect(selective.calls).toBeLessThan(always.calls * 0.6);
+  });
+
+  it("keeps nightly dream consolidation working on Day 2+ even after >120 spoken lines saturate the ring buffer", async () => {
+    const clock = { day: 0, minute: 1380, time: "23:00" };
+    const at: Whereabouts = { place: "flat", moving: false };
+    const flat = worldPlace({ id: "flat", name: "Flat 3B", kind: "home" });
+    const view: WorldView = { get time() { return clock.time; }, get minute() { return clock.minute; }, get day() { return clock.day; }, places: [flat], where: () => at };
+    const agents: AgentMindSpec[] = [
+      { id: "roll-mara", name: "Mara", role: "Teacher", body: "mechanical", rules: "deterministic", voice: true, home: "flat" },
+      { id: "roll-julian", name: "Julián", role: "Sound engineer", body: "mechanical", rules: "deterministic", voice: true, home: "flat" },
+    ];
+    const world = createWorld({ seed: "rollover", agents, places: [flat], view, wake: () => undefined });
+    const flight = inFlight();
+    const dreamSystems: string[] = [], dreamPrompts: string[] = [];
+    const bridge = createTalkBridge({
+      mind, seed: "rollover", agents, world, view, records: lineRecords(), startDate: "2020-03-25", localModel: false, track: flight.track,
+      cast: () => "", transcript: () => undefined,
+      speak: () => async (system, prompt, part) => {
+        if (part === "dream") { dreamSystems.push(system); dreamPrompts.push(prompt); return "Remembered the long day clearly."; }
+        return "Quiet evening.";
+      },
+      onSay: () => undefined, onCouncil: () => undefined, onInner: () => undefined, onAct: () => undefined,
+      onFailed: (error) => { throw error; },
+    });
+
+    // Day 1: saturate both agents' 120-line ring buffers.
+    for (let i = 0; i < 130; i += 1) world.speak(i % 2 === 0 ? "roll-mara" : "roll-julian", "Day one chatter number " + i, "normal");
+    clock.day = 1; clock.minute = 5; clock.time = "00:05";
+    bridge.step(1);
+    await flight.idle();
+    expect(dreamPrompts).toHaveLength(2);
+
+    // Day 2: add new lines after the ring buffer is already full at 120 entries.
+    world.speak("roll-mara", "Day two fresh promise about calling Beatriz.", "normal");
+    clock.day = 2; clock.minute = 5; clock.time = "00:05";
+    bridge.step(2);
+    await flight.idle();
+    expect(dreamPrompts).toHaveLength(4);
+    expect(dreamPrompts.slice(2).every((p) => p.includes("Day two fresh promise about calling Beatriz."))).toBe(true);
+    // Dream system prompts stay byte-identical across Day 1 and Day 2 for each agent!
+    expect(dreamSystems[0]).toBe(dreamSystems[2]);
+    expect(dreamSystems[1]).toBe(dreamSystems[3]);
+  });
+});

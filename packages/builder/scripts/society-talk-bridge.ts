@@ -6,6 +6,7 @@ import { recallMemories } from "./society-memory-recall.ts";
 import { createContagion } from "./society-contagion.ts";
 import { hash, placeName, type AgentMindSpec, type BodyGo, type WorldView } from "./society-bodies.ts";
 import type { Council } from "./society-council.ts";
+import type { CouncilMode } from "./society-council-gate.ts";
 import { activityPhrase, dayStamp, placeNews, placeScene, placeSubjects } from "./society-focus.ts";
 import type { LineRecords } from "./society-lines.ts";
 import type { MoltnetTransport, SocietyModule } from "./society-payload.ts";
@@ -71,6 +72,7 @@ export interface TalkBridgeOptions {
   startDate?: string | undefined;
   focusPlace?: string | undefined;
   localModel: boolean;
+  councilMode?: CouncilMode | undefined;
   cast: (id: string) => string;
   speak: (spec: AgentMindSpec) => ((system: string, prompt: string, part?: string) => Promise<string>) | null;
   transcript: (agent: string, place: string, text: string) => void;
@@ -97,7 +99,6 @@ export function createTalkBridge(options: TalkBridgeOptions) {
   const specOf = (id: string): AgentMindSpec | undefined => agents.find((agent) => agent.id === id);
   const lastMemAt = new Map<string, number>();
   const lastActivity = new Map<string, string>();
-  const dayTalkCursor = new Map<string, number>();
   let dayRecordCursor = 0;
   let lastDay: number | undefined = view.day;
   let seededActs = false;
@@ -123,24 +124,35 @@ export function createTalkBridge(options: TalkBridgeOptions) {
     dayRecordCursor = world.record.length;
     const prevLabel = dayStamp(previousDay, "23:59", options.startDate).replace(/, 23:59$/, "");
     for (const agent of agents) {
-      const allTalk = talkOf(world.of(agent.id), agent.id);
-      const dayTalk = allTalk.slice(dayTalkCursor.get(agent.id) ?? 0);
-      dayTalkCursor.set(agent.id, allTalk.length);
       if (options.localModel) continue;
       const model = options.speak(agent);
       if (!model) continue;
+      // Read the day's spoken/heard lines from `dayRecords` instead of ring-buffered `said`/`heard` arrays so multi-day
+      // runs (>120 lines) never stall nightly dream consolidation.
+      const dayTalk = dayRecords.flatMap((entry) => {
+        const text = typeof entry["text"] === "string" ? entry["text"].trim() : "";
+        if (!text) return [];
+        if (entry.kind === "say" && entry.agent === agent.id) return [nameOf(agent.id) + ": " + text];
+        if (entry.kind === "heard" && entry.agent === agent.id) {
+          const band = entry["band"];
+          const spoken = band === "gist" ? "(" + text + ")" : band === "partial" ? text + " (partly heard)" : text;
+          const lineId = entry["line"];
+          const sayRow = typeof lineId === "string" ? dayRecords.find((r) => r.kind === "say" && r["line"] === lineId) : undefined;
+          const speaker = sayRow?.agent ? nameOf(sayRow.agent) : "Someone";
+          return [speaker + ": " + spoken];
+        }
+        return [];
+      });
       const dayNotes = dayRecords.flatMap((entry) => {
         if (entry.agent !== agent.id) return [];
         const text = typeof entry["text"] === "string" ? entry["text"].trim() : "";
         return text && (entry.kind === "health" || entry.kind === "activity" || entry.kind === "phone") ? [entry.time + " " + text] : [];
       });
-      const highlights = [
-        ...dayTalk.map((line) => (line.heard ? line.from : nameOf(line.from)) + ": " + line.text),
-        ...dayNotes,
-      ].slice(-HEARD_TEACHER);
+      const highlights = [...dayTalk, ...dayNotes].slice(-HEARD_TEACHER);
       if (!highlights.length) continue;
-      const system = "You are " + agent.name + (agent.role ? ", " + agent.role : "") + ". It is midnight at the end of " + prevLabel
-        + ". Write a brief 1-2 sentence first-person reflection summarizing what mattered most today (conversations, worries, promises, or health) to keep in memory for tomorrow. " + IN_WORLD;
+      // Immutable system prompt across days so nightly dream reflections reuse the prefix cache.
+      const system = "You are " + agent.name + (agent.role ? ", " + agent.role : "") + ". At midnight at the end of the day,"
+        + " write a brief 1-2 sentence first-person reflection summarizing what mattered most today (conversations, worries, promises, or health) to keep in memory for tomorrow. " + IN_WORLD;
       const prompt = "What happened on " + prevLabel + ":\n" + highlights.join("\n") + "\n\nReflection:";
       void options.track((async () => {
         const raw = await model(system, prompt, "dream");
@@ -202,6 +214,7 @@ export function createTalkBridge(options: TalkBridgeOptions) {
       return clinical + focusBoost;
     },
     localModel: options.localModel,
+    councilMode: options.councilMode,
     // On a single in-browser GPU model, complete one full Jungian council at a time in round-robin across rooms.
     ...(options.localModel && { maxConcurrent: 1 }),
     speak: options.speak,

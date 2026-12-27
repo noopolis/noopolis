@@ -131,7 +131,7 @@ describe("Moltnet wake router", () => {
 
     const router = createWakeRouter({
       rooms: [{ id: "mara-private", members: ["mara", "mara-ego"], policy: "all", private: true }],
-      tokens: { "tok-mara": "mara", "tok-ego": "mara-ego", "tok-julian": "julian" },
+      tokenAgents: { "tok-mara": "mara", "tok-ego": "mara-ego", "tok-julian": "julian" },
     });
     const transport = router.wrap(base);
 

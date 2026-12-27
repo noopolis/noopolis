@@ -22,10 +22,13 @@ export function narratorLine(prompt: string): string {
 
 const LINES = ["Morning, the kettle is on", "Mate please, the yerba is fresh", "Class at nine, keep the music down", "Fine, I will fix the mixer quietly",
   "Lunch at one then, milanesas", "Deal, and we clap at nine tonight", "Nico called again, by the way", "Then tell me what he wanted"];
-/** An inner part's advice, or the person's FOLLOW and SAY after its council: the line is the next of LINES. */
+/** An inner part's advice, a council's FOLLOW/SAY decision, or a direct room-talk line: picks the next of LINES. */
 export function councilLine(prompt: string): string | undefined {
   const parts = /\n\nYour inner voices:\n(\w+)/.exec(prompt);
-  if (parts) return "FOLLOW: " + parts[1] + "\nSAY: " + LINES[(/What was said so far:\n([\s\S]*?)\n\n/.exec(prompt)?.[1]?.split("\n").length ?? 0) % LINES.length];
+  const heardCount = /What was said so far:\n([\s\S]*?)(?:\n\n|\n[^:\n]+:$)/.exec(prompt)?.[1]?.split("\n").filter(Boolean).length ?? 0;
+  if (parts && /\n\nFOLLOW:/.test(prompt)) return "FOLLOW: " + parts[1] + "\nSAY: " + LINES[heardCount % LINES.length];
+  if (/\n\nNow advise /.test(prompt) && /\n\n\w+:$/.test(prompt)) return "Keep it kind.";
+  if (!/^Time: /m.test(prompt) && /\n[^\n:]+:$/.test(prompt)) return LINES[heardCount % LINES.length];
   return /\n\n\w+:$/.test(prompt) && !/^Time: /m.test(prompt) ? "Keep it kind." : undefined;
 }
 

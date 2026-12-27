@@ -66,13 +66,12 @@ export interface SocietyOptions {
   seed: string;
   /** Milliseconds between beats; 0 or less starts no timer and the caller beats with `step`. */
   beatMs: number;
-  /** Optional ISO start date ("2020-03-25") and focused place id for multi-day stamps and dialogue scheduling. */
+  /** Optional ISO start date ("2020-03-25"), focused place id, dress rules, contagion, and council mode. */
   startDate?: string | undefined;
   focusPlace?: string | undefined;
-  /** The dress rule, present only while the Clothing package is installed. */
   clothing?: DressRules | undefined;
-  /** Optional stochastic contagion and paramedic dispatch settings. */
   contagion?: ContagionConfig | undefined;
+  councilMode?: "always" | "selective" | undefined;
   post: (event: SocietyEvent) => void;
 }
 
@@ -263,7 +262,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const localModel = [...Object.values(options.models), options.narrator].some((run) => run?.source === "browser");
   const responders = new Set(options.contagion?.responders ?? []);
   const bridge = createTalkBridge({
-    mind, seed: options.seed, track: flight.track, agents, world, view, records, contagion: options.contagion, startDate: options.startDate, focusPlace: options.focusPlace, localModel, cast, transcript,
+    mind, seed: options.seed, track: flight.track, agents, world, view, records, contagion: options.contagion, startDate: options.startDate, focusPlace: options.focusPlace, localModel, councilMode: options.councilMode, cast, transcript,
     speak: (spec) => { const run = talkModel(spec); return run && ((system, prompt, part) => flight.track(lineOn(run, system, prompt, part ? { purpose: "council", agent: spec.id, part } : { purpose: "talk", agent: spec.id }))); },
     onSay: (agent, place, where, text, at, time) => { if (!stopped) post({ kind: "say", agent, place, where, text, beat: at, time }); },
     onCouncil: (council) => { if (!stopped) post({ kind: "council", agent: council.agent, council }); },

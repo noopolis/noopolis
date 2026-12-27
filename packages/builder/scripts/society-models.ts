@@ -1,7 +1,7 @@
 // Where a society session's model turns go. Hosted providers go through Daimon's own catalog and transports;
 // OpenAI-compatible endpoints and browser models go through the chat adapter; the test model is the fake stream.
 import type { AgentMindSpec, MindPlace } from "./society-bodies.ts";
-import { chatStream, currentWake, parseToolCalls, textOnly, toolRounds, TOOL_ROUNDS, type ChatReply, type Complete } from "./chat-adapter.ts";
+import { boundedHistory, chatStream, currentWake, parseToolCalls, textOnly, toolRounds, TOOL_ROUNDS, type ChatReply, type Complete } from "./chat-adapter.ts";
 import { decisionPrompt, decisionTools, REPLY, type Decision, type DecisionTargets } from "./chat-decision.ts";
 import { fakeStream } from "./society-fake.ts";
 import type { RunModel, SocietyModule, StreamFn } from "./society-payload.ts";
@@ -38,23 +38,62 @@ const headerRecord = (headers: Headers): Record<string, string> => {
   return record;
 };
 
+export interface EndpointOptions {
+  /** Extra HTTP headers forwarded on every call (e.g. `X-Caller` for subproxy telemetry attribution). */
+  headers?: Record<string, string> | undefined;
+  /** When > 1, sends chunked bounded wake history (`boundedHistory`) instead of `currentWake` to preserve prefix caches. */
+  historyWakes?: number | undefined;
+}
+
+interface EndpointUsage {
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  cached_tokens?: number;
+  cache_read_input_tokens?: number;
+  cache_creation_input_tokens?: number;
+  cache_read_tokens?: number;
+  cached_content_token_count?: number;
+  input_tokens?: number;
+  output_tokens?: number;
+  prompt_tokens_details?: { cached_tokens?: number; cache_creation_tokens?: number };
+}
+
+/** Normalizes OpenAI, Anthropic, Gemini/AGY, and subproxy usage shapes into input/output/cacheRead/cacheWrite counts. */
+export function parseEndpointUsage(raw: EndpointUsage | undefined): ChatReply["usage"] | undefined {
+  if (!raw) return undefined;
+  const cacheRead = raw.prompt_tokens_details?.cached_tokens
+    ?? raw.cache_read_input_tokens
+    ?? raw.cached_tokens
+    ?? raw.cache_read_tokens
+    ?? raw.cached_content_token_count
+    ?? 0;
+  const cacheWrite = raw.cache_creation_input_tokens ?? raw.prompt_tokens_details?.cache_creation_tokens ?? 0;
+  const input = raw.prompt_tokens !== undefined ? raw.prompt_tokens : (raw.input_tokens ?? 0) + cacheRead + cacheWrite;
+  const output = raw.completion_tokens ?? raw.output_tokens ?? 0;
+  return { input, output, ...(cacheRead > 0 && { cacheRead }), ...(cacheWrite > 0 && { cacheWrite }) };
+}
+
 /** One OpenAI-compatible chat call, tools sent natively; a reply that writes <tool_call> blocks is read too. */
-export function endpointComplete(baseUrl: string, key: string, model: string, send: typeof fetch = fetch): Complete {
+export function endpointComplete(baseUrl: string, key: string, model: string, send: typeof fetch = fetch, options?: EndpointOptions): Complete {
   let turn = 0;
   return async (request, signal, hooks) => {
     turn += 1;
     const tools = toolRounds(request.messages) < TOOL_ROUNDS ? request.tools : [];
-    const payload: object = { model, messages: currentWake(request.messages), ...(tools.length && { tools }), stream: false };
+    const messages = options?.historyWakes && options.historyWakes > 1
+      ? boundedHistory(request.messages, options.historyWakes)
+      : currentWake(request.messages);
+    const payload: object = { model, messages, ...(tools.length && { tools }), stream: false };
     const response = await send(baseUrl.replace(/\/+$/, "") + "/chat/completions", {
       method: "POST",
-      headers: { "content-type": "application/json", ...(key && { authorization: "Bearer " + key }) },
+      headers: { ...options?.headers, "content-type": "application/json", ...(key && { authorization: "Bearer " + key }) },
       body: JSON.stringify(hooks ? await hooks.payload(payload) : payload),
       ...(signal && { signal }),
     });
     await hooks?.response(response.status, headerRecord(response.headers));
     if (!response.ok) throw Error("The endpoint answered " + response.status + ": " + (await response.text()).slice(0, 200));
-    const body = await response.json() as { usage?: { prompt_tokens?: number; completion_tokens?: number }; choices?: { message?: { content?: string | null; tool_calls?: { id?: string; function?: { name?: string; arguments?: string } }[] } }[] };
-    const usage = body.usage && { usage: { input: body.usage.prompt_tokens ?? 0, output: body.usage.completion_tokens ?? 0 } };
+    const body = await response.json() as { usage?: EndpointUsage; choices?: { message?: { content?: string | null; tool_calls?: { id?: string; function?: { name?: string; arguments?: string } }[] } }[] };
+    const parsedUsage = parseEndpointUsage(body.usage);
+    const usage = parsedUsage && { usage: parsedUsage };
     const message = body.choices?.[0]?.message;
     const calls = (message?.tool_calls ?? []).flatMap((call, index) => {
       try {
@@ -106,7 +145,8 @@ export async function modelSource(mind: SocietyModule, run: RunModel, world: { a
     case "endpoint":
       return {
         model: endpointModel(run), key: run.key,
-        stream: () => chatStream(mind, { api: "openai-completions", provider: run.provider, model: run.model }, endpointComplete(run.baseUrl, run.key, run.model)),
+        stream: () => chatStream(mind, { api: "openai-completions", provider: run.provider, model: run.model },
+          endpointComplete(run.baseUrl, run.key, run.model, fetch, { ...(run.headers && { headers: run.headers }), ...(run.historyWakes && { historyWakes: run.historyWakes }) })),
       };
     case "browser": {
       if (!local) throw Error("Browser models need the models worker; start the run from the page.");

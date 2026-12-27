@@ -123,11 +123,34 @@ const owed = (input: DeliberateInput): string => {
     : " Answer the last thing said, then move the talk on: no going back over what was already talked about.";
 };
 
+/** The immutable per-person system prompt shared across every inner-voice call and the final decision call so prefix
+ * caches stay warm across all 6 calls of a council and across turns over a multi-day run. */
+export function councilSystem(
+  speaker: Pick<AgentMindSpec, "name" | "role" | "story" | "duties" | "soul">,
+  teacher: boolean,
+): string {
+  const who = speaker.name + (speaker.role ? ", " + speaker.role + "." : ".")
+    + (speaker.story ? " " + speaker.story : "") + (speaker.duties ? " " + speaker.duties : "");
+  const adviceLen = teacher ? "in 1-2 crisp sentences (up to 45 words)" : "under 20 words";
+  const delivery = teacher
+    ? "out loud in 2-4 natural sentences, weaving in recalled memories, feelings, or your daily routine (a brief story or concrete detail is welcome)."
+    : "out loud, under 25 words.";
+  return "You are inside the mind of " + who
+    + " Before " + speaker.name + " speaks to the people present, their inner voices hold a private council; nobody but " + speaker.name + "'s other inner voices ever hears it."
+    + " When asked as an inner voice: push for what you want " + adviceLen
+    + ", starting with a verb (Tell, Admit, Answer, Joke, Hide, Suggest, Ask, Warn, Check, Change the subject...)."
+    + " Advice only, never the line itself; never repeat another voice's advice, and disagree when you want something else."
+    + " When asked as " + speaker.name + " to decide: follow one inner voice (or the one breaking through) and "
+    + (teacher ? "speak naturally " : "say one line ") + delivery
+    + " Answer what was asked or said, move the talk on, and never repeat something you already said."
+    + " Speak directly in first person (I, you, we); never write third-person narration. "
+    + PLAIN + voiceRule(speaker);
+}
+
 /** Runs one council: every part pushes once, then the person follows one it may follow and says a line. */
 export async function deliberate(input: DeliberateInput): Promise<Deliberation> {
   const { speaker } = input;
   const parts = speaker.parts ?? [];
-  const who = speaker.name + (speaker.role ? ", " + speaker.role + "." : ".") + (speaker.story ? " " + speaker.story : "") + (speaker.duties ? " " + speaker.duties : "");
   const to = input.others.replace(/ \(.*?\)/g, "") || "the others";
   const asks: ModelAsk[] = [];
   const ask = async (whom: string, system: string, prompt: string): Promise<string> => {
@@ -136,18 +159,17 @@ export async function deliberate(input: DeliberateInput): Promise<Deliberation> 
     return reply;
   };
   const teacher = input.localModel === false;
+  const system = councilSystem(speaker, teacher);
+  const baseScene = scene(input);
   const adviceOpts: SpokenLineOptions | undefined = teacher ? { maxLength: 320, rich: true } : undefined;
   const sayOpts: SpokenLineOptions | undefined = teacher ? { maxLength: LONGEST_TEACHER, rich: true } : undefined;
   const pushes: CouncilPush[] = [];
   for (const part of parts) {
-    const system = "You are " + part.name + ", one voice inside the head of " + who + " " + part.voice
-      + " Nobody but " + speaker.name + "'s other inner voices ever hears you."
-      + " Draw on what " + speaker.name + " remembers and feels right now."
-      + " Give " + speaker.name + " one piece of advice for the next thing to say to " + to + ", from what you want: "
-      + (teacher ? "in 1-2 crisp sentences (up to 45 words)" : "under 20 words") + ", starting with a verb"
-      + " (Tell, Admit, Answer, Joke, Hide, Suggest, Ask, Warn, Check, Change the subject...). Advice only, never the line itself."
-      + " Push for what you want, not what the other voices want: never repeat their advice; disagree with them if you want something else. " + PLAIN;
-    const prompt = scene(input) + (pushes.length ? "\n\nThe other inner voices said:\n" + pushes.map((push) => push.part + ": " + push.text).join("\n") : "") + "\n\n" + part.name + ":";
+    const prior = pushes.length ? "\n\nYour inner voices:\n" + pushes.map((push) => push.part + ": " + push.text).join("\n") : "";
+    const prompt = baseScene + prior
+      + "\n\nNow advise " + speaker.name + " as " + part.name + " (" + part.voice + ")."
+      + " Draw on what " + speaker.name + " remembers and feels right now. Advice only, for the next thing to say to " + to + "."
+      + "\n\n" + part.name + ":";
     input.step?.({ part: part.name });
     const text = inWorld(advice(await ask(part.name, system, prompt), part.name, adviceOpts));
     if (text) pushes.push({ part: part.name, text });
@@ -157,16 +179,15 @@ export async function deliberate(input: DeliberateInput): Promise<Deliberation> 
   const allowed = pushes.filter((push) => choice.open.includes(push.part));
   const open = allowed.length ? allowed : pushes;
   const forced = choice.held && allowed.length ? choice.held : undefined;
-  const delivery = teacher
-    ? "out loud to " + to + " in 2-4 natural sentences, weaving in recalled memories, feelings, or your daily routine (a brief story or concrete detail is welcome)."
-    : "out loud to " + to + ", under 25 words.";
-  const system = "You are " + who + " You are at " + input.where + " with " + to + ", not an assistant."
-    + (forced ? " Your " + forced + " wins this time: you cannot hold it back any longer. Say what it pushes for, " + delivery
-      : " Your inner voices just advised you. Follow one of them and " + (teacher ? "speak naturally " : "say one line ") + delivery)
-    + owed(input) + " Never repeat something you already said."
-    + avoidRule(input.avoid ?? [])
-    + " " + PLAIN + " Speak directly in first person (I, you, we); never write third-person narration." + voiceRule(speaker) + "\n\nReply in exactly two lines:\nFOLLOW: <the voice you follow>\nSAY: <your line>";
-  const prompt = scene(input) + "\n\nYour inner voices:\n" + pushes.map((push) => push.part + ": " + push.text).join("\n")
+  const directive = [
+    forced ? "Your " + forced + " wins this time: you cannot hold it back any longer. Say what it pushes for to " + to + "."
+      : "Now decide as " + speaker.name + ": follow one of your inner voices and speak to " + to + ".",
+    owed(input).trim(),
+    avoidRule(input.avoid ?? []).trim(),
+    "Reply in exactly two lines:\nFOLLOW: <the voice you follow>\nSAY: <your line>",
+  ].filter(Boolean).join(" ");
+  const prompt = baseScene + "\n\nYour inner voices:\n" + pushes.map((push) => push.part + ": " + push.text).join("\n")
+    + "\n\n" + directive
     + (forced ? "\n\nFOLLOW: " + forced + "\nSAY:" : "\n\nFOLLOW:");
   input.step?.({ part: speaker.name, decide: true });
   const reply = await ask(speaker.name, system, prompt);

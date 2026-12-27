@@ -70,14 +70,17 @@ describe("teacher-mode conversation scaling and midnight dream consolidation", (
     const local = await capturePrompt(true);
     const teacher = await capturePrompt(false);
 
+    const heardLines = (prompt: string): string[] =>
+      (/What was said so far:\n([\s\S]*?)\n[^:\n]+:$/.exec(prompt)?.[1] ?? "").split("\n").filter(Boolean);
+
     expect(HEARD).toBe(6);
     expect(HEARD_TEACHER).toBe(16);
-    expect(local.seen.prompt.split("\n")).toHaveLength(HEARD + 1);
+    expect(heardLines(local.seen.prompt)).toHaveLength(HEARD);
     expect(local.seen.prompt).not.toContain("Line 1 ");
     expect(local.seen.system).toContain("under 20 words");
     expect(local.said.length).toBeLessThanOrEqual(LONGEST);
 
-    expect(teacher.seen.prompt.split("\n")).toHaveLength(14 + 1);
+    expect(heardLines(teacher.seen.prompt)).toHaveLength(14);
     expect(teacher.seen.prompt).toContain("Line 1 ");
     expect(teacher.seen.prompt).toContain("Line 14 ");
     expect(teacher.seen.system).toContain("2-4 sentences");
@@ -101,10 +104,10 @@ describe("teacher-mode conversation scaling and midnight dream consolidation", (
         heard: ["Mara: Why did Nico call twice?"],
         memories: ["Borrowed rent from Nico on Tuesday.", "Mara's mother Beatriz has mild asthma."],
         localModel,
-        ask: async (system) => {
+        ask: async (system, _prompt, part) => {
           systems.push(system);
-          if (system.startsWith("You are Persona")) return "Reassure Mara calmly and change the subject to dinner.";
-          if (system.startsWith("You are Shadow")) return "Admit the truth about borrowing the rent from Nico and explain why you hid it.";
+          if (part === "Persona") return "Reassure Mara calmly and change the subject to dinner.";
+          if (part === "Shadow") return "Admit the truth about borrowing the rent from Nico and explain why you hid it.";
           return richReply;
         },
       });
@@ -146,7 +149,7 @@ describe("teacher-mode conversation scaling and midnight dream consolidation", (
     const flight = inFlight();
     const newDays: [number, number][] = [];
     const dreamPrompts: { agent: string; system: string; prompt: string }[] = [];
-    const talkSystems: string[] = [];
+    const talkPrompts: string[] = [];
 
     const bridge = createTalkBridge({
       mind,
@@ -165,7 +168,7 @@ describe("teacher-mode conversation scaling and midnight dream consolidation", (
           dreamPrompts.push({ agent: spec.id, system, prompt });
           return "<think>summarize day</think>Today Julián and I talked through the groceries and the pharmacy errand before curfew, and I want to check on Nico tomorrow.";
         }
-        talkSystems.push(system);
+        talkPrompts.push(prompt);
         return "We should make a proper list for the pharmacy tomorrow morning before the line stretches down the block. I also want to check whether my mother received her prescription in Mar del Plata.";
       },
       onSay: () => undefined,
@@ -181,7 +184,7 @@ describe("teacher-mode conversation scaling and midnight dream consolidation", (
     await flight.idle();
     expect(newDays).toEqual([]);
     expect(dreamPrompts).toEqual([]);
-    expect((talkSystems[0]?.match(/Lockdown memory \d/g) ?? []).length).toBeGreaterThan(4);
+    expect((talkPrompts[0]?.match(/Lockdown memory \d/g) ?? []).length).toBeGreaterThan(4);
 
     // Roll clock across midnight into Day 2 -> triggers onNewDay(1, 0) and nightly Mneme consolidation
     clock.day = 1;

@@ -12,7 +12,7 @@ import { main, parseRunArgs } from "../bin/noopolis.ts";
 import { listSealedRuns, readReplayFrame, RUNS_RELATIVE_DIR } from "./composed-replay.ts";
 import { WORLD_FRAMES_RELATIVE_PATH, WORLD_FRAME_VERSION } from "./composed-staging.ts";
 import { recordRun, type Digest } from "./headless-artifacts.ts";
-import { MEASURE_RECORD, runHeadlessSociety } from "./headless-run.ts";
+import { MEASURE_RECORD, runHeadlessSociety, USAGE_RECORD } from "./headless-run.ts";
 
 const target = "society/scene-covid-couple";
 const options = { target, model: { kind: "test" }, ticks: 15, simSecondsPerTick: 60, beatTicks: 3, seed: "phase0-test" } as const;
@@ -171,8 +171,54 @@ test("a failed endpoint call exits 1 without sealing the run or printing credent
   const [url, init] = request.mock.calls[0] ?? [];
   assert.equal(url, "https://example.invalid/v1/chat/completions");
   assert.equal(new Headers(init?.headers).get("authorization"), "Bearer secret-key");
+  assert.equal(new Headers(init?.headers).get("x-caller"), "noopolis");
   const errors = stderr.mock.calls.map(([text]) => String(text)).join("");
   assert.match(errors, /tick 0 .*HTTP 401/);
   assert.doesNotMatch(errors, /secret-key/);
   assert.deepEqual(await readdir(root), []);
 }, 30000);
+
+test("endpoint runs record cached token telemetry in usage-summary.json and scale cleanly over a full 24h test-model day", async (t) => {
+  const root = await scratch(t);
+  const outEndpoint = path.join(root, RUNS_RELATIVE_DIR, "cached-endpoint");
+  let reqSeq = 0;
+  const mockFetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+    reqSeq += 1;
+    const headers = new Headers(init?.headers);
+    assert.equal(headers.get("x-caller"), "noopolis-calib");
+    const body = JSON.parse(String(init?.body)) as { messages: { role: string; content: string }[] };
+    const last = body.messages.at(-1)?.content ?? "";
+    const content = last.includes("FOLLOW:")
+      ? "FOLLOW: Persona\nSAY: Fresh morning reply number " + reqSeq + " over mate."
+      : last.includes("Now advise ") ? "Keep breakfast gentle." : "Quiet morning remark number " + reqSeq + ".";
+    return Response.json({
+      usage: { prompt_tokens: 1200, completion_tokens: 30, prompt_tokens_details: { cached_tokens: reqSeq > 1 ? 900 : 0 } },
+      choices: [{ message: { content } }],
+    });
+  });
+  t.onTestFinished(() => { mockFetch.mockRestore(); });
+
+  const endpointRun = await runHeadlessSociety({
+    target, ticks: 12, simSecondsPerTick: 60, beatTicks: 2, seed: "cache-test", outDir: outEndpoint, includePrivate: true,
+    caller: "noopolis-calib", councilMode: "selective",
+    model: { kind: "endpoint", baseUrl: "https://subproxy.local:8317/v1", model: "gemini-neon", apiKey: "test-key" },
+  });
+  assert.ok(endpointRun.usage.calls > 1);
+  assert.ok(endpointRun.usage.cacheReadTokens > 0);
+  assert.ok(endpointRun.usage.cacheHitRate > 0.5);
+  const savedUsage = JSON.parse(await readFile(path.join(endpointRun.privateDir!, USAGE_RECORD), "utf8")) as Record<string, unknown>;
+  assert.deepEqual(savedUsage, endpointRun.usage);
+
+  mockFetch.mockRestore();
+  // Zero-token 24h scaling stress test (1,440 ticks @ 60s/tick, selective councils) completes cleanly with bounded state.
+  const out24h = path.join(root, RUNS_RELATIVE_DIR, "stress-24h");
+  const fullDay = await runHeadlessSociety({
+    target, days: 1, simSecondsPerTick: 60, beatTicks: 15, seed: "scale-24h", outDir: out24h, includePrivate: true,
+    councilMode: "selective", model: { kind: "test" },
+  });
+  assert.equal(fullDay.manifest.ticks, 1440);
+  assert.equal(fullDay.manifest.framesCount, 1440);
+  assert.ok(fullDay.usage.calls > 0);
+  assert.ok((fullDay.usage.byPurpose["talk"] ?? 0) > 0, "selective mode should emit fast talk turns");
+  assert.ok((fullDay.usage.byPurpose["council"] ?? 0) > 0, "selective mode should preserve salient councils");
+}, 90000);

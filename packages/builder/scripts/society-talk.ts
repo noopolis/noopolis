@@ -4,6 +4,7 @@
 // private council first (`society-council.ts`) and says the line it settles on.
 import { placeName, voiceRule, type AgentMindSpec, type WorldView } from "./society-bodies.ts";
 import { deliberate, type Council, type CouncilPush, type CouncilStep, type ModelAsk } from "./society-council.ts";
+import { shouldConveneCouncil, type CouncilMode } from "./society-council-gate.ts";
 import { inWorld, IN_WORLD } from "./in-world.ts";
 import { dayStamp, FOCUS, nowDoing } from "./society-focus.ts";
 import { LONGEST_TEACHER, spokenLine } from "./society-talk-line.ts";
@@ -67,6 +68,24 @@ export interface TalkOptions {
   startDate?: string | undefined;
   /** When false (frontier/endpoint teacher model), expands context to HEARD_TEACHER and lifts 0.6B brevity caps. */
   localModel?: boolean;
+  /** Whether residents with inner parts convene a full council on every line ("always") or selectively ("selective"). */
+  councilMode?: CouncilMode | undefined;
+}
+
+/** Immutable per-speaker system prompt for direct room talk so server-side prefix caches hit across every turn. */
+export function talkSystem(
+  speaker: Pick<AgentMindSpec, "name" | "role" | "story" | "duties" | "soul">,
+  teacher: boolean,
+): string {
+  return "You are " + speaker.name + (speaker.role ? ", " + speaker.role : "") + "."
+    + (speaker.duties ? " " + speaker.duties : "")
+    + (speaker.story ? " " + speaker.story : "")
+    + " " + FOCUS + (teacher
+      ? " Speak naturally as yourself in 2-4 sentences, weaving in recalled memories, your daily routine, or a brief story when it fits."
+      : " Speak as yourself in one line, under 20 words.")
+    + " Answer the last thing said (or open with what you are here for right now if nobody has spoken yet), then carry it on: news, a question, a next step, a problem."
+    + " If the talk drifted off into fancy, bring it back to what you are here for. Do not greet again. "
+    + IN_WORLD + voiceRule(speaker);
 }
 
 /** What the room already went over today, so the next line picks up another part of the work: the subjects it wore out
@@ -92,12 +111,14 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
   const misses = new Map<string, number>();
   // Lines a speaker came up with that were no reply, so its next try says something else.
   const turnedDown = new Map<string, TurnedDown[]>();
-  // Every line said in each place today, and the parts each person followed, oldest first.
+  // Every line said in each place today, the parts each person followed (capped for 24h+ runs), and accepted speaker turns.
   const today = new Map<string, PlaceLine[]>();
   const won = new Map<string, string[]>();
+  const speakerTurns = new Map<string, number>();
   const names = agents.map((agent) => agent.name);
   const pulse = talkPulse(options.news);
   const teacher = options.localModel === false;
+  const councilMode: CouncilMode = options.councilMode ?? "always";
   const heardCap = teacher ? HEARD_TEACHER : HEARD;
   let now = 0, minute = -1;
 
@@ -131,7 +152,16 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     const memories = (await options.memories?.(speaker.id, cue)) ?? [];
     let text: string | null;
     let council: Omit<Council, "said"> | undefined;
-    if (speaker.parts?.length) {
+    const useCouncil = Boolean(speaker.parts?.length) && shouldConveneCouncil({
+      mode: councilMode,
+      parts: (speaker.parts ?? []).map((part) => part.name),
+      won: won.get(speaker.id) ?? [],
+      speakerTurns: speakerTurns.get(speaker.id) ?? 0,
+      saidCount: said.length,
+      heard, news, health,
+      avoidCount: avoid.length,
+    });
+    if (useCouncil) {
       const where = placeName(view, place);
       const step = (inner: CouncilStep): void => options.inner?.(speaker.id, at, inner);
       const result = await deliberate({
@@ -147,20 +177,18 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
       text = inWorld(result.said);
       council = { agent: speaker.id, place, time, beat: at, heard, pushes: result.pushes, winner: result.winner, ...(result.note && { note: result.note }) };
     } else {
-      // Small chat models default to sounding like an assistant, and left with a name and a room they free-associate; the
-      // prompt casts them as a person at work among people they know: job and duties, the schedule, the room, then the talk.
-      const system = "You are " + speaker.name + (speaker.role ? ", " + speaker.role : "") + "." + (speaker.duties ? " " + speaker.duties : "")
-        + " It is " + stamp + " and you are at " + placeName(view, place) + " with " + others + ". " + cast + " " + doingNow
+      // Static identity & style live in `system` for prefix caching; dynamic scene, schedule, health, memories and turn
+      // directives go into the user prompt right above the conversation transcript.
+      const system = talkSystem(speaker, teacher);
+      const situation = "It is " + stamp + " and you are at " + placeName(view, place) + " with " + others + "."
+        + (cast ? " " + cast : "") + (doingNow ? " " + doingNow : "")
         + (health ? " How you feel right now: " + health : "")
         + (memories.length ? " What you remember: " + memories.join(" | ") + "." : "")
         + (news.length ? " Just now here: " + news.join("; ") + ". Start from that." : "")
-        + " " + FOCUS + (teacher
-          ? " Speak naturally as yourself in 2-4 sentences, weaving in recalled memories, your daily routine, or a brief story when it fits."
-          : " Speak as yourself in one line, under 20 words.") + covered(talkedAbout(said, names), spent, open)
-        + (heard.length ? " Answer the last thing said, then carry it on: news, a question, a next step, a problem. If the talk drifted off into fancy,"
-          + " bring it back to what you are here for. Do not greet again." : " Open with what you are here for right now.")
-        + " " + IN_WORLD + avoidRule(avoid) + voiceRule(speaker);
-      const prompt = (heard.length ? heard.join("\n") + "\n" : "") + speaker.name + ":";
+        + covered(talkedAbout(said, names), spent, open)
+        + (heard.length ? "" : " Open with what you are here for right now.")
+        + avoidRule(avoid);
+      const prompt = situation + "\n\n" + (heard.length ? "What was said so far:\n" + heard.join("\n") + "\n" : "") + speaker.name + ":";
       text = inWorld(spokenLine(await ask(system, prompt), speaker.name, teacher ? { maxLength: LONGEST_TEACHER, rich: true } : undefined));
     }
     // A line that says again what was said here today, or what the speaker said anywhere, is no reply; nor is one that
@@ -183,9 +211,10 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     await options.say(speaker.id, text);
     if (!awake(speaker)) return false;
     today.set(place, [...said, { who: speaker.id, text }]);
+    speakerTurns.set(speaker.id, (speakerTurns.get(speaker.id) ?? 0) + 1);
     pulse.answered(place);
     if (council) {
-      won.set(speaker.id, [...won.get(speaker.id) ?? [], council.winner]);
+      won.set(speaker.id, [...(won.get(speaker.id) ?? []), council.winner].slice(-64));
       options.deliberated?.({ ...council, said: text, ...(avoid.length && { turnedDown: avoid }) });
     }
     options.said(speaker.id, place, text, {

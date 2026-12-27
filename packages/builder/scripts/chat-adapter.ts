@@ -11,8 +11,8 @@ export type ChatMessage =
   | { role: "tool"; content: string; tool_call_id: string };
 export interface ChatTool { type: "function"; function: { name: string; description: string; parameters: unknown } }
 export interface ChatRequest { messages: ChatMessage[]; tools: ChatTool[] }
-/** usage: the tokens the provider reported for the call, when it reports any. */
-export interface ChatReply { text: string; calls: ChatToolCall[]; usage?: { input: number; output: number } }
+/** usage: the tokens the provider reported for the call, including prompt-cache read/write tokens when available. */
+export interface ChatReply { text: string; calls: ChatToolCall[]; usage?: { input: number; output: number; cacheRead?: number; cacheWrite?: number } }
 /** Pi's provider seams: the exact request sent (a hook may replace it) and the response status, as Daimon captures them. */
 export interface ProviderHooks { payload: (body: object) => Promise<object>; response: (status: number, headers: Record<string, string>) => Promise<void> }
 export type Complete = (request: ChatRequest, signal?: AbortSignal, hooks?: ProviderHooks) => Promise<ChatReply>;
@@ -63,6 +63,24 @@ export function currentWake(messages: readonly ChatMessage[]): ChatMessage[] {
   let wake = messages.length;
   while (wake > 0 && messages[wake - 1]?.role !== "user") wake -= 1;
   return messages.filter((item, index) => item.role === "system" || index >= wake - 1);
+}
+
+/** Bounded chunked wake history for frontier endpoints: preserves the static system prompt and grows monotonically
+ * across wakes (for high server-side prefix-cache hit rates), compacting in deterministic wake chunks once `maxWakes`
+ * is exceeded so 24h+ runs never overflow context. */
+export function boundedHistory(messages: readonly ChatMessage[], maxWakes = 6, keepWakes = 3): ChatMessage[] {
+  const system: ChatMessage[] = [];
+  const wakes: ChatMessage[][] = [];
+  for (const item of messages) {
+    if (item.role === "system") { system.push(item); continue; }
+    if (item.role === "user" || !wakes.length) wakes.push([item]);
+    else wakes[wakes.length - 1]!.push(item);
+  }
+  const cap = Math.max(1, maxWakes), keep = Math.max(1, Math.min(keepWakes, cap));
+  if (wakes.length <= cap) return [...system, ...wakes.flat()];
+  const step = Math.max(1, cap - keep + 1);
+  const drop = Math.floor((wakes.length - keep) / step) * step;
+  return [...system, ...wakes.slice(drop).flat()];
 }
 
 /** Text-only chat messages for small models, over the current wake only: `extra` ends the system prompt, earlier
@@ -122,7 +140,16 @@ export function chatStream(mind: StreamParts, source: { api: string; provider: s
     const signal = options && typeof options === "object" && "signal" in options && options.signal instanceof AbortSignal ? options.signal : undefined;
     const message = (content: unknown[], stopReason: string, errorMessage?: string, used?: ChatReply["usage"]) => ({
       role: "assistant", content, api: source.api, provider: source.provider, model: source.model, stopReason, timestamp: Date.now(),
-      usage: used ? { ...USAGE, input: used.input, output: used.output, totalTokens: used.input + used.output } : USAGE,
+      usage: used
+        ? {
+          ...USAGE,
+          input: used.input,
+          output: used.output,
+          cacheRead: used.cacheRead ?? 0,
+          cacheWrite: used.cacheWrite ?? 0,
+          totalTokens: used.input + used.output,
+        }
+        : USAGE,
       ...(errorMessage && { errorMessage }),
     });
     const seams = (options && typeof options === "object" ? options : {}) as { onPayload?: (payload: unknown, model: unknown) => unknown; onResponse?: (response: unknown, model: unknown) => unknown };

@@ -22,7 +22,7 @@ export interface ModelCallFields {
   model: string;
   asked: number;
   ms: number;
-  tokens?: { input: number; output: number; total: number };
+  tokens?: { input: number; output: number; total: number; cacheRead?: number; cacheWrite?: number };
   stop: string;
   error?: string;
   system: string;
@@ -35,7 +35,7 @@ export interface ModelCallFields {
   calls: { name: string; arguments: unknown }[];
 }
 
-interface Usage { input?: number; output?: number; totalTokens?: number }
+interface Usage { input?: number; output?: number; cacheRead?: number; cacheWrite?: number; totalTokens?: number }
 interface Finished { content?: unknown; provider?: string; model?: string; usage?: Usage; stopReason?: string; errorMessage?: string }
 interface Part { type?: string; text?: string; name?: string; arguments?: unknown }
 
@@ -47,11 +47,11 @@ export function modelCallFields(who: ModelCallWho, run: RunModel, context: PiCon
   const finished = isFinished(done) ? done : { stopReason: "error", errorMessage: String(done) };
   const all = chatRequest(context).messages, wake = currentWake(all).filter((message) => message.role !== "system");
   const parts = partsOf(finished.content), usage = finished.usage;
-  const input = usage?.input ?? 0, output = usage?.output ?? 0;
+  const input = usage?.input ?? 0, output = usage?.output ?? 0, cacheRead = usage?.cacheRead ?? 0, cacheWrite = usage?.cacheWrite ?? 0;
   return {
     call, agent: who.agent, purpose: who.purpose, ...(who.part && { part: who.part }), source: run.source,
     provider: finished.provider || run.provider, model: finished.model || run.model, asked, ms: Math.round(ms),
-    ...(input + output > 0 && { tokens: { input, output, total: usage?.totalTokens || input + output } }),
+    ...(input + output > 0 && { tokens: { input, output, total: usage?.totalTokens || input + output, ...(cacheRead > 0 && { cacheRead }), ...(cacheWrite > 0 && { cacheWrite }) } }),
     stop: finished.stopReason ?? "stop", ...(finished.errorMessage && { error: finished.errorMessage }),
     system: context.systemPrompt ?? "", messages: wake, earlier: Math.max(0, all.length - wake.length - (context.systemPrompt ? 1 : 0)),
     tools: (context.tools ?? []).map((tool) => tool.name),

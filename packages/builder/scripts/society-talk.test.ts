@@ -36,43 +36,45 @@ describe("room talk", () => {
       return me + ": \"" + (last ? ["", "Hi", "Sure", "Right"][prompts.length - 1] + " " + last[1] + ", " + ["one", "two", "three", "four"][prompts.length - 1] : "Morning all") + "\"\nextra";
     });
     expect(said).toEqual(["ada@office: Morning all", "bo@office: Hi Ada, two", "ada@office: Sure Bo, three", "bo@office: Right Ada, four"]);
-    expect(prompts[0]).toBe("Ada:");
-    expect(prompts[1]).toBe("Ada: Morning all\nBo:");
+    expect(prompts[0]).toMatch(/\n\nAda:$/);
+    expect(prompts[1]).toContain("What was said so far:\nAda: Morning all\nBo:");
     expect(room.map((message) => message.from?.id)).toEqual(["ada", "bo", "ada", "bo"]);
   });
 
   it("speaks each line in the speaker's own voice from its profile", async () => {
-    const systems: string[] = [];
+    const systems: string[] = [], prompts: string[] = [];
     const noir = "# Noir narrator\n\nClipped noir style, one sharp image per line.";
-    await office(async (system) => { systems.push(system); return "Rain again. " + systems.length; }, { soul: noir });
+    await office(async (system, prompt) => { systems.push(system); prompts.push(prompt); return "Rain again. " + systems.length; }, { soul: noir });
     const [ada, bo] = systems;
     expect(ada).toMatch(/^You are Ada\./);
-    expect(ada).toContain("Di (Editor, sitting at the desk)");
+    expect(prompts[0]).toContain("Di (Editor, sitting at the desk)");
     expect(ada).toContain("Speak in your own voice:\n" + noir);
     expect(bo).toMatch(/^You are Bo\./);
     expect(bo).not.toContain("voice");
   });
 
   it("puts the speaker's job, duties and schedule before the talk, and steers drift back to the work", async () => {
-    const systems: string[] = [];
+    const systems: string[] = [], prompts: string[] = [];
     const brief = "Hold every filing to the paper's evidence standard.";
     const day = [{ at: 510, to: "office" }, { at: 570, to: "press" }];
-    await office(async (system) => { systems.push(system); return "Line " + systems.length; }, { role: "Review editor", duties: brief, day });
+    await office(async (system, prompt) => { systems.push(system); prompts.push(prompt); return "Line " + systems.length; }, { role: "Review editor", duties: brief, day });
     const [opening, reply] = systems;
     expect(opening).toMatch(/^You are Ada, Review editor\. Hold every filing/);
-    expect(opening).toContain("Your schedule has you at The Office since 08:30. Next on your schedule, at 09:30: The Press Room.");
+    expect(prompts[0]).toContain("Your schedule has you at The Office since 08:30. Next on your schedule, at 09:30: The Press Room.");
     expect(opening).toContain("mostly about what you are doing here and now: your job and duties if you work here, else what brought you here");
-    expect(opening).toContain("Open with what you are here for right now.");
+    expect(prompts[0]).toContain("Open with what you are here for right now.");
     expect(opening).not.toContain("about your day");
     expect(reply).toContain("If the talk drifted off into fancy, bring it back to what you are here for.");
+    expect(systems[0]).toBe(systems[2]);
   });
 
   it("names what the room already went over, so the next line moves to another part of the work", async () => {
-    const systems: string[] = [];
+    const systems: string[] = [], prompts: string[] = [];
     const lines = ["The espresso grinder jams again.", "Espresso grinder needs a clean.", "Clean the espresso grinder after the rush.", "Fine."];
-    await office(async (system) => { systems.push(system); return lines[systems.length - 1] ?? "Done " + systems.length; });
-    expect(systems[0]).not.toContain("Already talked about");
-    expect(systems[3]).toContain("Already talked about here today: espresso, grinder. Bring up something else you are here for");
+    await office(async (system, prompt) => { systems.push(system); prompts.push(prompt); return lines[systems.length - 1] ?? "Done " + systems.length; });
+    expect(prompts[0]).not.toContain("Already talked about");
+    expect(prompts[3]).toContain("Already talked about here today: espresso, grinder. Bring up something else you are here for");
+    expect(systems[0]).toBe(systems[2]);
   });
 
   it("drops a line that only repeats one already said", async () => {

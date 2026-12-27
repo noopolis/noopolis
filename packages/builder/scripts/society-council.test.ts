@@ -11,7 +11,7 @@ const person = (id: string, name: string, withParts = true): AgentMindSpec =>
 
 /** Mara and Julián in one flat for `beats` beats; every line said reaches both, and each hears the last HEARD lines, as in
  * the mind run. */
-async function flat(reply: (speaker: string, system: string, prompt: string) => string, beats = 9, models = true, inner?: TalkOptions["inner"]) {
+async function flat(reply: (speaker: string, system: string, prompt: string, part?: string) => string, beats = 9, models = true, inner?: TalkOptions["inner"]) {
   const agents = [person("mara", "Mara"), person("julian", "Julián")];
   const where: Record<string, Whereabouts> = { mara: { place: "flat", moving: false }, julian: { place: "flat", moving: false } };
   const room: { who: string; text: string }[] = [];
@@ -22,7 +22,7 @@ async function flat(reply: (speaker: string, system: string, prompt: string) => 
     view: { time: "10:00", minute: 600, places: [{ id: "flat", name: "The flat", kind: "home" }], where: (id) => where[id] ?? { moving: false } },
     heard: () => room.slice(-HEARD).map((line) => (agents.find((a) => a.id === line.who)?.name ?? "") + ": “" + line.text + "”"),
     say: (who, text) => { room.push({ who, text }); },
-    speak: (agent) => (models ? async (system, prompt) => { asked.push(agent.id); return reply(agent.name, system, prompt); } : null),
+    speak: (agent) => (models ? async (system, prompt, part) => { asked.push(agent.id); return reply(agent.name, system, prompt, part); } : null),
     said: () => undefined,
     deliberated: (council) => councils.push(council),
     ...(inner && { inner }),
@@ -39,10 +39,10 @@ describe("inner council", () => {
       step: (step) => steps.push(step),
       speaker: { name: "Julián", role: "Sound engineer", parts }, others: "Mara (Teacher)", where: "The flat", cast: "Mara (Teacher, sitting at the table)", time: "10:00",
       heard: ["Mara: “Why did Nico call twice?”"],
-      ask: async (system, prompt) => {
+      ask: async (system, prompt, part) => {
         systems.push(system); prompts.push(prompt);
-        if (system.startsWith("You are Persona")) return "Persona: Make a joke about Nico's football team.";
-        if (system.startsWith("You are Shadow")) return "Tell her about the rent before she finds out.";
+        if (part === "Persona") return "Persona: Make a joke about Nico's football team.";
+        if (part === "Shadow") return "Tell her about the rent before she finds out.";
         return "Shadow\nSAY: \"Mara, I borrowed the rent from Nico. I should have told you.\"";
       },
     });
@@ -58,9 +58,11 @@ describe("inner council", () => {
       { part: "Persona" }, { part: "Persona", text: "Make a joke about Nico's football team." },
       { part: "Shadow" }, { part: "Shadow", text: "Tell her about the rent before she finds out." }, { part: "Julián", decide: true },
     ]);
+    // Every call in a council shares the exact same immutable system prompt for server-side prefix caching.
+    expect(new Set(systems).size).toBe(1);
     expect(prompts.every((prompt) => prompt.includes("Mara (Teacher, sitting at the table)"))).toBe(true);
-    expect(systems[0]).toContain("Nobody but Julián's other inner voices ever hears you");
-    expect(prompts[1]).toContain("The other inner voices said:\nPersona: Make a joke");
+    expect(systems[0]).toContain("nobody but Julián's other inner voices ever hears it");
+    expect(prompts[1]).toContain("Your inner voices:\nPersona: Make a joke");
     expect(prompts[2]).toContain("Mara: “Why did Nico call twice?”");
   });
 
@@ -87,8 +89,8 @@ describe("inner council", () => {
 describe("talk between two inner minds", () => {
   it("takes turns: each person waits for the other's reply and answers it, its council private", async () => {
     let n = 0;
-    const { room, councils } = await flat((name, system) => {
-      if (!system.includes("FOLLOW")) return "Say something kind.";
+    const { room, councils } = await flat((name, _system, prompt) => {
+      if (!prompt.includes("FOLLOW:")) return "Say something kind.";
       n += 1;
       return "FOLLOW: Persona\nSAY: " + ["Morning, the kettle is on", "Coffee or mate today", "Mate, obviously, thanks", "Class starts soon, keep quiet", "Fine, fixing the mixer meanwhile"][n - 1] + ", " + name + ".";
     });
@@ -103,8 +105,8 @@ describe("talk between two inner minds", () => {
   it("never lets a person repeat itself while the other has not answered", async () => {
     // Julián's model keeps confessing; Mara's model fails to answer at first.
     let maraTries = 0;
-    const { room } = await flat((name, system) => {
-      if (!system.includes("FOLLOW")) return "Push.";
+    const { room } = await flat((name, _system, prompt) => {
+      if (!prompt.includes("FOLLOW:")) return "Push.";
       if (name === "Julián") return "SAY: I have to tell you something about the rent money, Mara.";
       maraTries += 1;
       return maraTries < 3 ? "SAY: As an assistant I stay put." : "SAY: What about the rent, Julián?";
@@ -119,23 +121,26 @@ describe("talk between two inner minds", () => {
 
   it("tells a speaker which line was turned down as a repeat, so its next try says something new", async () => {
     const finals: string[] = [];
+    const julianSystems: string[] = [];
     let n = 0;
-    const { room } = await flat((name, system) => {
-      if (!system.includes("FOLLOW")) return "Push.";
-      finals.push(system);
+    const { room } = await flat((name, system, prompt) => {
+      if (!prompt.includes("FOLLOW:")) return "Push.";
+      finals.push(prompt);
+      if (name === "Julián") julianSystems.push(system);
       n += 1;
       if (name === "Mara") return "SAY: Did you hide the phone from me again this morning?";
       return n < 4 ? "SAY: Did you hide the phone from me again this morning, Mara?" : "SAY: Fine. Nico lent me the rent.";
     }, 12);
     expect(room.map((line) => line.who + ": " + line.text)).toEqual(["mara: Did you hide the phone from me again this morning?", "julian: Fine. Nico lent me the rent."]);
     expect(finals[2]).toContain("none was a reply: \"Did you hide the phone from me again this morning, Mara?\" (it says again what was already said today). Say something new instead.");
+    expect(new Set(julianSystems).size).toBe(1);
   });
 
   it("tells the observer of each council step on its beat, and of a line turned down", async () => {
     const inner: string[] = [];
     let n = 0;
-    await flat((name, system) => {
-      if (!system.includes("FOLLOW")) return "Push.";
+    await flat((name, _system, prompt) => {
+      if (!prompt.includes("FOLLOW:")) return "Push.";
       n += 1;
       return n === 2 ? "SAY: As an assistant I stay put." : "SAY: Line " + n + " from " + name + " about the mixer.";
     }, 4, true, (agent, beat, step) => inner.push(agent + "@" + beat + " " + ("dropped" in step ? "dropped: " + step.why : step.part + (step.text ? ": " + step.text : step.decide ? " decides" : " thinks"))));
@@ -145,8 +150,8 @@ describe("talk between two inner minds", () => {
 
   it("gives the floor to the other after PATIENCE failed tries, so a broken model does not stall the room", async () => {
     let julianLines = 0;
-    const { room } = await flat((name, system) => {
-      if (!system.includes("FOLLOW")) return "Push.";
+    const { room } = await flat((name, _system, prompt) => {
+      if (!prompt.includes("FOLLOW:")) return "Push.";
       if (name === "Mara") return "SAY: As an agent I stay put.";
       julianLines += 1;
       return "SAY: " + ["The mixer works again", "Lunch is milanesas", "Nico called about football", "The neighbours clap at nine"][julianLines - 1] + ".";
