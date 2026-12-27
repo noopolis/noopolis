@@ -119,7 +119,7 @@ const PLAIN = "Use plain everyday English about real things: what you are doing 
 /** Natural everyday language rule for frontier/endpoint teacher councils (`localModel === false`). */
 const PLAIN_TEACHER = "Use plain everyday English about real life: what you are doing now, food, memories, gossip, jokes, affection, gentle teasing, brief stories, work, money, and the people here."
   + " No poetry, emojis, markdown, or stage directions."
-  + " Never mention AI, LLMs, chatbots, NPCs, language models, algorithms, or simulations.";
+  + " Never sound like an assistant ('I cannot confirm from here') and never mention AI, LLMs, chatbots, NPCs, language models, algorithms, or simulations.";
 
 /** What the talk asks of the person now: an answer when the last line asked it something, else to respond naturally. */
 const owed = (input: DeliberateInput): string => {
@@ -150,7 +150,10 @@ export function councilSystem(
     + " When asked as " + speaker.name + " to decide: follow one inner voice (or the one breaking through) and "
     + (teacher ? "speak naturally " : "say one line ") + delivery
     + (teacher
-      ? " Keep realistic human pacing: people rarely blurt out buried secrets or heavy confessions unprompted at the start of an ordinary meal or routine chat unless directly cornered—deflecting, joking, postponing, or keeping everyday moments warm is natural until real tension builds. Answer what was asked or said, let the talk stay on a story or shift naturally, and never repeat something you already said."
+      ? " " + speaker.name + " is a real, living human being experiencing this exact moment—not a character performing a plot or reciting a bio."
+        + " Keep realistic human pacing: ease into ordinary moments first (food, mate, errands, jokes, small talk) and never dump major secrets, money troubles, or backstory in the first two lines unless directly cornered—deflecting, joking, postponing, or staying warm and light is natural until real tension builds."
+        + " Say one natural thing at a time rather than cramming multiple topics into a speech; brief 4-15 word reactions are often the most human."
+        + " Answer what was asked or said, let a story breathe across several turns, and never repeat something you already said."
       : " Answer what was asked or said, move the talk on, and never repeat something you already said.")
     + " Speak directly in first person (I, you, we); never write third-person narration. "
     + (teacher ? PLAIN_TEACHER : PLAIN) + voiceRule(speaker);

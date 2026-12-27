@@ -8,7 +8,7 @@ export const REST = 10;
 /** Minutes a resting room stays quiet when nothing else happens. */
 export const QUIET = 10;
 /** Sim-minute pacing tiers in teacher mode (`localModel === false`). */
-export const PACE_SOCIAL = 2;
+export const PACE_SOCIAL = 1;
 export const PACE_AMBIENT = 5;
 export const PACE_QUIET = 15;
 /** The newest happenings a prompt names. */

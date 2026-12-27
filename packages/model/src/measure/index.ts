@@ -19,3 +19,4 @@ export {
   type PlaceMeasure,
   type ReduceRunRecordsInput,
 } from "./ledger-measure.ts";
+export { gradeRealism, realismTurns, type RealismGrade, type RealismInput } from "./realism-grade.ts";

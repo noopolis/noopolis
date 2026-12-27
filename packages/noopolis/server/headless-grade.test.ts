@@ -1,0 +1,67 @@
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, test, type TestContext } from "vitest";
+import { gradeHeadlessRun } from "./headless-grade.ts";
+
+async function fixture(ctx: TestContext) {
+  const runDir = await mkdtemp(join(tmpdir(), "noopolis-grade-"));
+  ctx.onTestFinished(() => rm(runDir, { recursive: true, force: true }));
+  await writeFile(join(runDir, "manifest.json"), JSON.stringify({ runId: "test", simSecondsPerTick: 5 }));
+  const dir = join(runDir, "organization/raw/noopolis");
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, "world.jsonl"), [
+    { kind: "say", tick: 1, agent: "a", place: "shop", text: "Ready?" },
+    { kind: "say", tick: 3, agent: "b", place: "shop", text: "Almost." },
+    { kind: "post", tick: 4, agent: "b", text: "Open today" },
+  ].map((row) => JSON.stringify(row)).join("\n"));
+  return runDir;
+}
+
+test("read-only deterministic grading with optional output", async (ctx) => {
+  const runDir = await fixture(ctx);
+  const before = await readdir(runDir, { recursive: true });
+  const report = await gradeHeadlessRun({ runDir });
+  expect(report.deterministic.questionReplyLagSec.median).toBe(10);
+  expect(report.deterministic.utterancesTotal).toBe(2);
+  expect(report.judge).toBeUndefined();
+  expect(await readdir(runDir, { recursive: true })).toEqual(before);
+  const outPath = join(runDir, "grade.json");
+  await gradeHeadlessRun({ runDir, outPath });
+  expect(JSON.parse(await readFile(outPath, "utf8"))).toEqual(report);
+});
+
+test("HTTP judge receives public windows only and fenced scores are validated", async (ctx) => {
+  const runDir = await fixture(ctx);
+  const dir = join(runDir, "organization/private/noopolis");
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, "councils.jsonl"), JSON.stringify({ agent: "a", note: "secret thought" }));
+  const verdict = {
+    embodiedBelief: 4, conversationalFlow: 5, pacingAndTiming: 4, voiceAndDepth: 3, worldCoherence: 4,
+    overallScore: 80, bestMoments: ["opening"], worstLines: [{ quote: "Almost.", why: "vague" }], fixes: ["Add detail"],
+  };
+  let body = "", path = "", auth = "";
+  const server = createServer(async (req, res) => {
+    path = req.url ?? "";
+    auth = req.headers.authorization ?? "";
+    for await (const chunk of req) body += String(chunk);
+    const content = "\x60\x60\x60json\n" + JSON.stringify(verdict) + "\n\x60\x60\x60";
+    res.end(JSON.stringify({ choices: [{ message: { content } }] }));
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  ctx.onTestFinished(() => { server.close(); });
+  const address = server.address();
+  if (!address || typeof address === "string") throw Error("Missing test port");
+  const judge = { endpoint: "http://127.0.0.1:" + address.port + "/v1/", model: "local", apiKey: "test" };
+  const result = await gradeHeadlessRun({ runDir, judge });
+  expect(result.judge).toEqual(verdict);
+  expect(result.deterministic.councilCount).toBe(1);
+  expect(path).toBe("/v1/chat/completions");
+  expect(auth).toBe("Bearer test");
+  expect(body).toContain("Ready?");
+  expect(body).toContain("Open today");
+  expect(body).not.toContain("secret thought");
+  verdict.embodiedBelief = 6;
+  await expect(gradeHeadlessRun({ runDir, judge })).rejects.toThrow("Invalid judge rating");
+});

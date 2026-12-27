@@ -223,8 +223,8 @@ export function createTalkBridge(options: TalkBridgeOptions) {
     },
     localModel: options.localModel,
     councilMode: options.councilMode,
-    // Serialize to 1 room on a single local browser GPU, and cap teacher-mode runs to 2 rooms at once so focus flat + shop/clinic progress smoothly without 5-apartment bursts.
-    maxConcurrent: options.localModel ? 1 : 2,
+    // Serialize to 1 room on a single local browser GPU, and allow 4 active teacher rooms so breakfast/shop conversations run in parallel without stalling replies.
+    maxConcurrent: options.localModel ? 1 : 4,
     speak: options.speak,
     heard: (agent) => talkOf(world.of(agent), agent).slice(-heardCap).map((line) => (line.heard ? line.from : nameOf(line.from)) + ": \u201c" + line.text + "\u201d"),
     say: (agent, text) => {

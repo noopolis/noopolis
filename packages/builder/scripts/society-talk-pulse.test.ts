@@ -94,8 +94,11 @@ describe("a room's pulse", () => {
       "Finishing this chapter before noon.",
       "The balcony basil needs water soon.",
       "Pass the salt for these empanadas.",
+      "Here you go, careful, the pan is hot.",
       "That garlic smell came out amazing.",
+      "Best batch all week, honestly.",
       "Let us save two for dinner later.",
+      "Deal, I will hide them in the back.",
     ];
     let seq = 0;
     const talk = roomTalk({
@@ -110,19 +113,19 @@ describe("a room's pulse", () => {
     // Beat 0 at 10:00 opens; quiet solo block holds off until 10:15 (+15 sim-min).
     for (let i = 0; i < 20; i += 1) {
       clock.minute = 600 + i;
-      talk(i * 2);
+      talk(i);
       await settle();
     }
     expect(spokenAt).toEqual([600, 615]);
-    // Switching to social `eat` lets them chat briskly (~2 sim-min).
+    // Switching to social `eat` runs natural 2-line back-and-forth exchanges every sim-minute (~30s/line), without PAUSE stacking.
     where["mara"] = { place: "flat", moving: false, activity: "eat" };
     where["julian"] = { place: "flat", moving: false, activity: "eat" };
-    for (let i = 20; i < 25; i += 1) {
+    for (let i = 20; i < 23; i += 1) {
       clock.minute = 600 + i;
-      talk(i * 2);
+      talk(i);
       await settle();
     }
-    expect(spokenAt).toEqual([600, 615, 620, 622, 624]);
+    expect(spokenAt).toEqual([600, 615, 620, 620, 621, 621, 622, 622]);
   });
 });
 

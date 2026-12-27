@@ -8,7 +8,7 @@ import { shouldConveneCouncil, type CouncilMode } from "./society-council-gate.t
 import { inWorld, IN_WORLD } from "./in-world.ts";
 import { activityPhrase, dayStamp, FOCUS, FOCUS_TEACHER, nowDoing } from "./society-focus.ts";
 import { LONGEST_TEACHER, spokenLine } from "./society-talk-line.ts";
-import { hasInterruptiveNews, REST, talkPaceMinutes, talkPulse } from "./society-talk-pulse.ts";
+import { hasInterruptiveNews, PACE_SOCIAL, REST, talkPaceMinutes, talkPulse } from "./society-talk-pulse.ts";
 import { avoidRule, mentions, notAReply, spentSubjects, talkedAbout, vocabulary, type PlaceLine, type TurnedDown } from "./society-talk-repeats.ts";
 
 export { spokenLine } from "./society-talk-line.ts";
@@ -77,13 +77,18 @@ export function talkSystem(
   speaker: Pick<AgentMindSpec, "name" | "role" | "story" | "duties" | "soul">,
   teacher: boolean,
 ): string {
-  return "You are " + speaker.name + (speaker.role ? ", " + speaker.role : "") + "."
-    + (speaker.duties ? " " + speaker.duties : "")
-    + (speaker.story ? " " + speaker.story : "")
+  const identity = teacher
+    ? "You are " + speaker.name + (speaker.role ? ", " + speaker.role : "") + "."
+      + (speaker.story ? " " + speaker.story : "")
+      + (speaker.duties ? " " + speaker.duties : "")
+    : "You are " + speaker.name + (speaker.role ? ", " + speaker.role : "") + "."
+      + (speaker.duties ? " " + speaker.duties : "")
+      + (speaker.story ? " " + speaker.story : "");
+  return identity
     + " " + (teacher ? FOCUS_TEACHER : FOCUS)
     + (teacher
-      ? " Speak naturally as yourself. Usually 1-2 sentences, sometimes just a few words; up to 4-5 sentences when telling a story or sharing a memory."
-        + " Answer the last thing said (or open naturally if nobody has spoken yet). Stay with the topic, add a detail, tease, share a memory, or let it shift naturally. Do not greet again. "
+      ? " Speak naturally as yourself. Often just 4-15 words (a quick reaction, tease, or answer); usually 1-2 short sentences; up to 4-5 sentences only when actually telling a story or sharing a vivid memory."
+        + " Answer the last thing said (or open casually from what is right in front of you if nobody has spoken yet). Stay on one thread, add a small detail, tease, or let it shift naturally. Do not greet again, do not bundle three separate topics into one turn, and never sound like an assistant ('I cannot confirm from here'). "
       : " Speak as yourself in one line, under 20 words."
         + " Answer the last thing said (or open with what you are here for right now if nobody has spoken yet), then carry it on: news, a question, a next step, a problem."
         + " If the talk drifted off into fancy, bring it back to what you are here for. Do not greet again. ")
@@ -129,9 +134,9 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
   const recallWindow = teacher ? 12 : 6;
   let now = 0, clockDay = 0, lastClockMinute = -1, lastViewDay: number | undefined = view.day, totalMinute = 0, clockMoved = false;
 
-  const line = async (speaker: AgentMindSpec, place: string, present: readonly AgentMindSpec[], at: number): Promise<boolean> => {
+  const line = async (speaker: AgentMindSpec, place: string, present: readonly AgentMindSpec[], at: number): Promise<string | null> => {
     const model = options.speak(speaker);
-    if (!model) return false;
+    if (!model) return null;
     const cast = options.cast(speaker.id);
     const asks: ModelAsk[] = [];
     const ask = async (system: string, prompt: string): Promise<string> => {
@@ -148,7 +153,10 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     // served): naming it is not enough, since a goal or a sign that names it would pull the talk back to it all day.
     const subjects = options.subjects?.(speaker.id) ?? [];
     const spent = spentSubjects(said, subjects, news), open = subjects.filter((subject) => !said.some((line) => mentions(line.text, subject)));
-    const others = present.filter((agent) => agent.id !== speaker.id).map((agent) => agent.name + (agent.role ? " (" + agent.role + ")" : "")).join(", ");
+    const others = present
+      .filter((agent) => agent.id !== speaker.id)
+      .map((agent) => agent.name + (agent.role && (!teacher || !agent.home || agent.home !== speaker.home) ? " (" + agent.role + ")" : ""))
+      .join(", ");
     const avoid = turnedDown.get(speaker.id) ?? [];
     const time = view.time;
     const stamp = dayStamp(view.day, time, options.startDate);
@@ -215,17 +223,17 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     if (!text || why) {
       if (text) turnedDown.set(speaker.id, [...avoid, { text, why }].slice(-3));
       if (council) options.inner?.(speaker.id, at, { dropped: text ?? "", why: why || "it breaks the scene" });
-      return false;
+      return null;
     }
     // A reply can finish after the speaker or the last listener has gone to bed.
     const awake = (agent: AgentMindSpec): boolean => {
       const now = view.where(agent.id);
       return !now.sleeping && !now.moving && now.place === place;
     };
-    if (!awake(speaker) || !present.some(agent => agent !== speaker && awake(agent))) return false;
+    if (!awake(speaker) || !present.some(agent => agent !== speaker && awake(agent))) return null;
     turnedDown.delete(speaker.id);
     await options.say(speaker.id, text);
-    if (!awake(speaker)) return false;
+    if (!awake(speaker)) return null;
     today.set(place, [...said, { who: speaker.id, text }]);
     speakerTurns.set(speaker.id, (speakerTurns.get(speaker.id) ?? 0) + 1);
     lastHealth.set(speaker.id, health);
@@ -242,7 +250,7 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
       agent: speaker.id, place, time, beat: at, said: text, asks, pushes: council?.pushes ?? [], winner: council?.winner ?? "",
       ...(council?.note && { note: council.note }), turnedDown: avoid,
     });
-    return true;
+    return text;
   };
 
   // A try that came to nothing; after REST in a row the place's talk rests until something happens there.
@@ -278,6 +286,7 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     lastClockMinute = view.minute;
     totalMinute = (view.day ?? clockDay) * 1440 + view.minute;
     if (prevTotal >= 0 && totalMinute > prevTotal) clockMoved = true;
+    const stepMinutes = prevTotal >= 0 ? Math.max(0, totalMinute - prevTotal) : 1;
     const here = new Map<string, AgentMindSpec[]>(), partners = new Map<string, AgentMindSpec[]>(), everyone = new Map<string, AgentMindSpec[]>();
     for (const agent of agents) {
       const where = view.where(agent.id);
@@ -290,8 +299,10 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     pulse.observe(everyone, totalMinute);
     // Round-robin across occupied rooms (with optional priority boost for urgent health/news events),
     // and optional concurrency limit so rooms finish cleanly without bursting simultaneously.
+    // In clocked teacher mode, sim-minute `readyByPace` governs room rhythm directly instead of stacking beat-based `PAUSE`.
     const candidates = [...here.entries()].filter(([place, present]) =>
-      (partners.get(place)?.length ?? 0) >= 2 && present.length >= 1 && !busy.has(place) && beat - (lastLine.get(place) ?? -PAUSE) >= PAUSE
+      (partners.get(place)?.length ?? 0) >= 2 && present.length >= 1 && !busy.has(place)
+      && ((teacher && clockMoved) || beat - (lastLine.get(place) ?? -PAUSE) >= PAUSE)
       && !pulse.resting(place, totalMinute, today.get(place)?.length ?? 0)
       && readyByPace(place, partners.get(place) ?? present),
     );
@@ -300,9 +311,7 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
       if (pa !== pb) return pb - pa;
       return (lastTurn.get(a) ?? -1) - (lastTurn.get(b) ?? -1);
     });
-    for (const [place, present] of candidates) {
-      if (options.maxConcurrent && busy.size >= options.maxConcurrent) break;
-      // Turns: whoever said the last line here waits for a reply, unless an LLM partner answered or others keep failing.
+    const pickSpeaker = (place: string, present: readonly AgentMindSpec[]): AgentMindSpec | undefined => {
       const open = (misses.get(place) ?? 0) >= PATIENCE;
       const owed = open ? undefined : lastSpeaker.get(place);
       const answeredByPartner = (agent: AgentMindSpec): boolean => {
@@ -310,18 +319,44 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
         return Boolean(tail) && !tail.startsWith(agent.name + ": ");
       };
       const key = (agent: AgentMindSpec): number => (open ? tried : spoke).get(agent.id) ?? -1;
-      const speaker = present
+      return present
         .filter((agent) => agent.id !== owed || (present.length === 1 && answeredByPartner(agent)))
         .sort((a, b) => key(a) - key(b))[0];
+    };
+    const commitLine = (place: string, speakerId: string, atBeat: number): void => {
+      spoke.set(speakerId, atBeat);
+      lastSpokenMinute.set(place, totalMinute);
+      lastSpeaker.set(place, speakerId);
+      misses.set(place, 0);
+    };
+    for (const [place, present] of candidates) {
+      if (options.maxConcurrent && busy.size >= options.maxConcurrent) break;
+      const speaker = pickSpeaker(place, present);
       if (!speaker) continue;
       const roomPeers = partners.get(place) ?? present;
       busy.add(place);
       lastTurn.set(place, turnSeq += 1);
       tried.set(speaker.id, beat);
-      void line(speaker, place, roomPeers, beat).then((ok) => {
-        if (ok) { spoke.set(speaker.id, beat); lastSpokenMinute.set(place, totalMinute); lastSpeaker.set(place, speaker.id); misses.set(place, 0); }
+      void (async () => {
+        const first = await line(speaker, place, roomPeers, beat);
+        if (!first) { miss(place); return; }
+        commitLine(place, speaker.id, beat);
+        // On coarse (1-min+) teacher beats, follow a social opening or any direct question with one immediate reply
+        // so conversations feel like a real 30s back-and-forth instead of waiting minutes between sentences.
+        if (!teacher || !clockMoved || roomPeers.length < 2) return;
+        const pace = talkPaceMinutes(roomPeers.map((agent) => view.where(agent.id).activity));
+        if (!first.includes("?") && (pace > PACE_SOCIAL || stepMinutes < 0.75)) return;
+        const stillHere = present.filter((agent) => {
+          const w = view.where(agent.id);
+          return !w.sleeping && !w.moving && w.place === place;
+        });
+        const replySpeaker = pickSpeaker(place, stillHere);
+        if (!replySpeaker) return;
+        tried.set(replySpeaker.id, beat);
+        const second = await line(replySpeaker, place, roomPeers, beat);
+        if (second) commitLine(place, replySpeaker.id, beat);
         else miss(place);
-      }, (error: unknown) => {
+      })().catch((error: unknown) => {
         miss(place);
         options.failed(error);
       }).finally(() => {

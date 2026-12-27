@@ -28,6 +28,7 @@ const usage = "Usage: noopolis [folder] [--port N]\n       noopolis create <soci
   "                    (--test-model | --endpoint <url> --model <id> [--api-key <key>] [--caller <name>])\n" +
   "                    [--council-mode always|selective] [--history-wakes N] [--start-minute N] [--llm-agents ids|all]\n" +
   "                    [--beat-ticks N] [--sim-seconds-per-tick N] [--include-private]\n" +
+  "       noopolis grade <run-dir> [--judge-model <id> --endpoint <url> [--api-key <key>]] [--out <file>] [--json]\n" +
   "       noopolis extract <run-dir...> --out <empty-dir> [--private-dir <dir>]\n" +
   "                        [--val-ratio 0.1] [--test-ratio 0.1] [--redact-pattern <regex>]\n";
 
@@ -212,8 +213,42 @@ async function extract(argv: string[]): Promise<number> {
   }
 }
 
+async function grade(argv: string[]): Promise<number> {
+  if (argv.includes("--help") || argv.includes("-h")) { process.stdout.write(usage); return 0; }
+  let code = 2;
+  try {
+    const string = { type: "string" } as const;
+    const { positionals, values } = parseOptions({
+      args: argv, allowPositionals: true,
+      options: { "judge-model": string, endpoint: string, "api-key": string, out: string, json: { type: "boolean" } },
+    });
+    const [runDir, ...extra] = positionals;
+    if (!runDir?.trim() || extra.length) throw Error("Expected: grade <run-dir>");
+    for (const [name, value] of Object.entries(values)) {
+      if (typeof value === "string" && !value.trim()) throw Error("Missing value for --" + name);
+    }
+    const { endpoint, "judge-model": model, "api-key": apiKey } = values;
+    if ((endpoint || model || apiKey) && !(endpoint && model)) throw Error("Supply both --judge-model and --endpoint");
+    code = 1;
+    const { gradeHeadlessRun } = await import("../server/headless-grade.ts");
+    const report = await gradeHeadlessRun({
+      runDir, ...(values.out ? { outPath: values.out } : {}),
+      ...(endpoint && model ? { judge: { endpoint, model, ...(apiKey ? { apiKey } : {}) } } : {}),
+    });
+    const { grade, score, findings } = report.deterministic;
+    const lines = ["Realism " + grade + " (" + score + "/100)", ...findings];
+    if (report.judge) lines.push("Judge " + report.judge.overallScore + "/100", ...report.judge.fixes);
+    process.stdout.write((values.json ? JSON.stringify(report, null, 2) : lines.join("\n")) + "\n");
+    return 0;
+  } catch (error) {
+    process.stderr.write("noopolis: " + message(error) + "\n" + (code === 2 ? usage : ""));
+    return code;
+  }
+}
+
 export async function main(argv = process.argv.slice(2)): Promise<number | null> {
   const command = argv[0];
+  if (command === "grade") return grade(argv.slice(1));
   if (command === "run") return run(argv.slice(1));
   if (command === "extract") return extract(argv.slice(1));
   if (command === "--version") {
