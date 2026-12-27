@@ -170,4 +170,12 @@ describe("the eight verbs in a cafe", () => {
     expect(second.world.record).toEqual(first.world.record);
     expect(first.world.record.filter((entry) => entry.kind === "heard").map((entry) => entry["agent"] + ":" + entry["band"])).toEqual(["max:clear", "gus:gist"]);
   });
+
+  it("lets an agent leave a held item at the door for contactless drop-off and lets a neighbor take it", async () => {
+    const { call, world } = cafe();
+    expect(await call("dev", "hand", { item: "cash 2", to: "door" })).toBe("You leave cash 2 here.");
+    expect(world.of("dev").items.find((item) => item.label === "cash")?.count).toBe(10);
+    expect(await call("max", "take", { item: "cash" })).toBe("You take the cash.");
+    expect(world.of("max").items.find((item) => item.label === "cash")?.count).toBe(2);
+  });
 });

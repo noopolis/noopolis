@@ -169,8 +169,9 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       board: (id, line, name) => { decided.set(id, { kind: "board", line, text: "walks to the stop for the " + name, reason: "its own decision" }); },
       leave: leaveAt,
       acted: (id, text) => { if (!stopped) post({ kind: "act", agent: id, body: spec.body, text, reason: "its own decision", beat, time: view.time }); },
-      said: (id, place, text, manner) => {
+      said: (id, place, text, manner, heardDetails) => {
         transcript(id, place, text);
+        if (heardDetails) bridge.onSaid(id, place, text, heardDetails);
         records.trace({ agent: id, place, time: view.time, beat, said: text, asks: [{ who: spec.name, ...turnSeen(step.context), reply: step.reply }], pushes: [], winner: "", turnedDown: [] });
         if (!stopped) post({ kind: "say", agent: id, place, where: placeName(view, place), text, beat, time: view.time, ...manner, reason: "its own decision" });
       },

@@ -4,7 +4,7 @@
 // Out of reach is an answer, not a missing tool: a verb that cannot happen says why in plain words.
 import { findItem, isVolume, MOLTNET, networkName, readItemRef, reachableNetworks, removeItem, type NetworkReach, type NetworkSpec } from "@noopolis/model";
 import type { AgentTool, MoltnetTransport, SocietyModule } from "./society-payload.ts";
-import type { World } from "./society-world.ts";
+import type { HeardDetail, World } from "./society-world.ts";
 import { networkRoom } from "./society-networks.ts";
 import { useThing } from "./society-use.ts";
 
@@ -28,7 +28,7 @@ export interface VerbOptions {
   /** A line for the run log: "hands cash 4 to Max". */
   acted: (agent: string, text: string) => void;
   /** A line said aloud: the city's speech bubble and its one line in the run log, how and at which spot it was said. */
-  said: (agent: string, place: string, text: string, manner?: SaidManner) => void;
+  said: (agent: string, place: string, text: string, manner?: SaidManner, heardDetails?: readonly HeardDetail[]) => void;
   wake: (agent: string, why: string) => void;
   /** Optional hooks when an agent sends a phone message or offers an item, for mind-driven world hooks (e.g. 107 calls/triage). */
   phoned?: (from: string, to: string, text: string) => void;
@@ -138,10 +138,10 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       const place = world.placeOf(agentId);
       if (!place) return "You are on the move. Say it when you get there, or send it on " + MOLTNET + " with on: phone.";
       const volume = isVolume(str(params, "volume")) ? str(params, "volume") as "whisper" | "normal" | "shout" : "normal";
-      const { heardBy } = world.speak(agentId, said, volume, to);
+      const { heardBy, heardDetails } = world.speak(agentId, said, volume, to);
       // One line in the run log: the said line carries how and where, so no acted line repeats it.
       const spot = me().spot;
-      options.said(agentId, place.id, said, { verb: volume === "normal" ? "says" : volume === "shout" ? "shouts" : "whispers", ...(spot && { spot }) });
+      options.said(agentId, place.id, said, { verb: volume === "normal" ? "says" : volume === "shout" ? "shouts" : "whispers", ...(spot && { spot }) }, heardDetails);
       return heardBy.length ? "Said aloud. Within earshot: " + heardBy.map(world.nameOf).join(", ") + "." : "Said aloud. Nobody is close enough to hear.";
     };
 
@@ -216,15 +216,26 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
   const use: Handler = (params) => useThing(world, agentId, str(params, "thing"), str(params, "action"), options.acted);
 
   const hand: Handler = (params) => {
-      const near = [...world.state.keys()].filter((other) => other !== agentId && world.nextTo(agentId, other));
-      if (!near.length) return "Nobody is close enough to hand that to.";
-      const to = who(str(params, "to"));
-      if (!to || !near.includes(to)) return (to ? world.nameOf(to) : "Nobody called " + str(params, "to")) + " is not close enough to hand that to. Next to you: " + near.map(world.nameOf).join(", ") + ".";
       const ref = readItemRef(str(params, "item"));
       const held = findItem(me().items, ref.label);
       if (!held || held.count < ref.count) return "You do not hold " + str(params, "item") + ".";
-      const item = { ...held, count: ref.count };
+      const toRaw = str(params, "to");
       const place = world.placeOf(agentId);
+      if (place && (!toRaw || /^(?:here|door|floor|table|counter|landing|outside)$/i.test(toRaw))) {
+        const item = { ...held, count: ref.count };
+        me().items = removeItem(me().items, held.label, ref.count).items;
+        world.left = [...world.left, { place: place.id, spot: me().spot, item }];
+        const shown = held.kind === "money" ? held.label + " " + ref.count : held.label;
+        world.log("leave-item", { agent: agentId, place: place.id, item: shown });
+        options.acted(agentId, "leaves " + shown + " at " + place.name);
+        for (const other of world.state.keys()) if (other !== agentId && world.placeOf(other) === place) options.wake(other, "offered " + shown);
+        return "You leave " + shown + " here.";
+      }
+      const near = [...world.state.keys()].filter((other) => other !== agentId && world.nextTo(agentId, other));
+      if (!near.length) return "Nobody is close enough to hand that to.";
+      const to = who(toRaw);
+      if (!to || !near.includes(to)) return (to ? world.nameOf(to) : "Nobody called " + toRaw) + " is not close enough to hand that to. Next to you: " + near.map(world.nameOf).join(", ") + ".";
+      const item = { ...held, count: ref.count };
       world.offers = [...world.offers.filter((offer) => !(offer.from === agentId && offer.to === to && offer.item.label === held.label)),
         { from: agentId, to, item, minute: world.minute(), place: place?.id ?? "", spot: me().spot }];
       const shown = held.kind === "money" ? held.label + " " + ref.count : held.label;
