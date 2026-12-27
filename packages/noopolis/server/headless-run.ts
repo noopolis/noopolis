@@ -61,7 +61,7 @@ const runModel = (choice: HeadlessOptions["model"], options: Pick<HeadlessOption
     source: "endpoint", ref: "endpoint/" + choice.model, provider: "endpoint", model: choice.model, baseUrl: choice.baseUrl,
     key: choice.apiKey ?? process.env["SUBSCRIPTIONS_PROXY_KEY"] ?? process.env["OPENAI_API_KEY"] ?? "",
     headers: { "X-Caller": options.caller ?? process.env["NOOPOLIS_CALLER"] ?? "noopolis" },
-    historyWakes: options.historyWakes ?? 6,
+    historyWakes: options.historyWakes ?? 20,
   };
 
 async function design(target: string): Promise<{ project: Society; root: string }> {
@@ -141,7 +141,8 @@ function observations(project: Society, input: SessionInput): (step: LiveStep) =
     const sky = frame.weather;
     const weather = sky && { rain: sky.rain, wind: sky.wind, ...(sky.temperature !== undefined && { temperature: sky.temperature }) };
     const civic = hasCivic && civicView(project, moment, (rule) => ruleSentence(rule, roles));
-    return { tick: frame.tick, time: clockTime(minute), day: moment.day, minute, agents, transit, ...(weather && { weather }), ...(civic && { civic }) };
+    const simSec = Math.round((input.minutesPerTick ?? 1 / 60) * 60);
+    return { tick: frame.tick, time: clockTime(minute), day: moment.day, minute, simSecondsPerTick: simSec, agents, transit, ...(weather && { weather }), ...(civic && { civic }) };
   };
 }
 

@@ -154,7 +154,10 @@ export function createWorld(options: WorldOptions) {
       agent.place = now;
       agent.spot = fixed(id) ? postSpot(placeOf(id)) : undefined; agent.since = undefined; agent.outside = false; agent.sitting = false;
       offers = offers.filter((offer) => offer.from !== id && offer.to !== id);
-      if (now) { log("arrive", { agent: id, place: now }); options.wake(id, "arrived"); }
+      if (now) {
+        log("arrive", { agent: id, place: now }); options.wake(id, "arrived");
+        if (previous.size > 0) for (const [otherId] of state) if (otherId !== id && !view.where(otherId).sleeping && placeOf(otherId)?.id === now) options.wake(otherId, "neighbor arrived");
+      }
     }
     for (const made of making.filter((entry) => entry.ready <= view.minute)) {
       left.push({ place: made.place, spot: made.spot, item: made.item });
@@ -193,7 +196,8 @@ export function createWorld(options: WorldOptions) {
     const own = of(speaker).said;
     own.push({ line: id, minute: view.minute, place: place.id, text });
     if (own.length > 120) own.splice(0, own.length - 120);
-    const heardBy: string[] = [], heardDetails: HeardDetail[] = [];
+    const heardBy: string[] = [], heardDetails: HeardDetail[] = [], ambientWakes: [string, string][] = [];
+    let someoneCalled = false;
     for (const [listenerId, listener] of state) {
       if (listenerId === speaker || view.where(listenerId).sleeping || placeOf(listenerId) !== place) continue;
       const spec = specs.get(listenerId);
@@ -206,16 +210,21 @@ export function createWorld(options: WorldOptions) {
         crowdQuiet(place.setup.quiet, near), seed,
       );
       if (!got) continue;
-      const handle = handles.get(listenerId) ?? "";
-      const called = got.band !== "gist" && (to === listenerId || new RegExp("@" + handle + "\\b", "i").test(got.text));
+      const handle = handles.get(listenerId) ?? "", first = (nameOf(listenerId).split(" ")[0] ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+      const normText = got.text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+      const named = (place.kind === "home" && (specs.get(speaker)?.age ?? 25) < 18 && (spec?.age ?? 25) >= 18 && /\b(?:mom|mama|dad|papa)\b/i.test(normText))
+        || Boolean(first.length >= 2 && new RegExp("\\b" + first + "\\b", "i").test(normText));
+      const called = got.band !== "gist" && (to === listenerId || new RegExp("@" + handle + "\\b", "i").test(got.text) || named);
       listener.heard.push({ ...got, line: id, minute: view.minute, place: place.id, called, read: false, ...(at.spot && { spot: at.spot }) });
       if (listener.heard.length > 120) listener.heard.splice(0, listener.heard.length - 120);
       log("heard", { agent: listenerId, line: id, band: got.band, text: got.text });
       heardBy.push(listenerId);
       heardDetails.push({ agent: listenerId, ...got, speaker: got.speaker ?? undefined });
       const awaited = listener.waitingFor && !/^\d{1,2}:\d{2}$/.test(listener.waitingFor) && got.text.toLowerCase().includes(listener.waitingFor.toLowerCase().replace(/^@/, ""));
-      if (called || awaited) options.wake(listenerId, called ? "called" : "heard " + listener.waitingFor);
+      if (called || awaited) { if (called) someoneCalled = true; options.wake(listenerId, called ? (got.text.includes("?") ? "called?" : "called") : "heard " + listener.waitingFor); }
+      else if (got.band === "clear") ambientWakes.push([listenerId, got.text.includes("?") ? "heard?" : "heard"]);
     }
+    if (!someoneCalled) for (const [listenerId, why] of ambientWakes) options.wake(listenerId, why);
     return { heardBy, heardDetails };
   }
 

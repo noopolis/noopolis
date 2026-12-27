@@ -1,0 +1,106 @@
+import { describe, expect, it } from "vitest";
+import { wakeParts } from "@noopolis/model";
+import { loadMindModule } from "./mind-payload.ts";
+import { societyModule, type MoltnetMessage } from "./society-payload.ts";
+import type { AgentMindSpec, Whereabouts, WorldView } from "./society-bodies.ts";
+import { createAutonomy } from "./society-autonomy.ts";
+import { createWorld, worldPlace } from "./society-world.ts";
+
+const mind = societyModule(await loadMindModule() as unknown as Record<string, unknown>);
+const agent = (id: string, name: string, home = "flat", age = 35): AgentMindSpec => ({ id, name, body: "llm", rules: "deterministic", voice: false, home, age });
+
+function setup() {
+  const clock = { time: "08:00", minute: 480, day: 0 };
+  const where: Record<string, Whereabouts> = {
+    lucia: { place: "flat", moving: false, activity: "eat" },
+    diego: { place: "flat", moving: false, activity: "eat" },
+    alma: { place: "flat", moving: false, activity: "eat" },
+    nico: { place: "shop", moving: false },
+  };
+  const view: WorldView = {
+    get time() { return clock.time; },
+    get minute() { return clock.minute; },
+    get day() { return clock.day; },
+    places: [{ id: "flat", name: "Vega Flat", kind: "home" }, { id: "shop", name: "Día", kind: "shop" }],
+    where: (id) => where[id] ?? { moving: false },
+  };
+  const agents = [agent("lucia", "Lucía Vega", "flat", 37), agent("diego", "Diego Ruiz", "flat", 39), agent("alma", "Alma Ruiz", "flat", 8), agent("nico", "Nico Costa", "studio", 28)];
+  const places = [worldPlace({ id: "flat", name: "Vega Flat", kind: "home" }), worldPlace({ id: "shop", name: "Día", kind: "shop" })];
+  const wakes: string[] = [];
+  const autonomyRef: { current?: ReturnType<typeof createAutonomy> } = {};
+  const world = createWorld({
+    seed: "auto-test", agents, places, view,
+    wake: (id, why) => { wakes.push(id + ":" + why); autonomyRef.current?.wake(id, why, 1); },
+  });
+  const rooms = new Map<string, MoltnetMessage[]>();
+  const transport = {
+    roomMessages: async (id: string) => ({ messages: rooms.get(id) ?? [] }),
+  };
+  const autonomy = createAutonomy({ mind, world, view, transport, agents, seed: "auto-test", startDate: "2020-03-25", track: (p) => p });
+  autonomyRef.current = autonomy;
+  world.settle(new Map());
+  wakes.length = 0;
+  return { clock, where, view, agents, world, autonomy, wakes, rooms };
+}
+
+describe("decoupled autonomous perception and wake rhythm", () => {
+  it("recognizes real first names with accents, avoids interrupting directed remarks, staggers ambient bystanders, and ignores ambient noise while reading", () => {
+    const { where, world, autonomy, wakes } = setup();
+    world.speak("lucia", "Diego, pass the butter?", "normal");
+    expect(wakes).toEqual(["diego:called?"]);
+    // Directed question wakes Diego on the next beat (at=2) without interrupting bystander Alma.
+    const first = autonomy.selectWakes(2, new Set()).map((a) => a.id);
+    expect(first).toContain("diego");
+    expect(first).not.toContain("alma");
+
+    // Open ambient speech wakes at most one bystander per room per beat (serialized room floor, variable 1-3 beat lag).
+    wakes.length = 0;
+    world.speak("lucia", "Toast is almost done.", "normal");
+    const seen = new Set<string>();
+    for (let beat = 2; beat <= 6; beat += 1) {
+      const flatWakes = autonomy.selectWakes(beat, new Set()).map((a) => a.id).filter((id) => id === "diego" || id === "alma");
+      expect(flatWakes.length).toBeLessThanOrEqual(1);
+      for (const id of flatWakes) seen.add(id);
+    }
+    expect(seen).toEqual(new Set(["diego", "alma"]));
+
+    // While absorbed in quiet solo reading, ambient chatter not addressed to you does not jolt you awake.
+    where["diego"] = { place: "flat", moving: false, activity: "read" };
+    where["alma"] = { place: "flat", moving: false, activity: "read" };
+    autonomy.noteOutcome("diego", 6, false, false);
+    autonomy.noteOutcome("alma", 6, false, false);
+    world.speak("lucia", "Hmm, forgot my glasses.", "normal");
+    for (let beat = 7; beat <= 10; beat += 1) {
+      expect(autonomy.selectWakes(beat, new Set()).filter((a) => a.id === "diego" || a.id === "alma")).toEqual([]);
+    }
+  });
+
+  it("delivers clear room speech and arrivals directly into the wake and honors voluntary wait silences", async () => {
+    const { where, agents, world, autonomy, wakes } = setup();
+    const prev = new Map([...world.state].map(([id, st]) => [id, st.place]));
+    where["lucia"] = { place: "shop", moving: false };
+    world.settle(prev);
+    expect(wakes).toContain("nico:neighbor arrived");
+
+    world.speak("lucia", "Got any flour left?", "normal");
+    expect(autonomy.selectWakes(5, new Set()).some((a) => a.id === "nico")).toBe(true);
+    const parts = wakeParts(world.wakeInput("nico", { reach: [], posts: [], messages: 0 }));
+    await autonomy.enrichWake(agents[3]!, parts, "", "");
+    expect(parts.news.some((line) => line.includes("Got any flour left?"))).toBe(true);
+    expect(parts.news.some((line) => line.includes("Use read"))).toBe(false);
+
+    // Voluntary wait keeps an agent peacefully silent across subsequent quiet beats, but symptoms wake immediately.
+    autonomy.noteOutcome("nico", 5, false, false);
+    expect(autonomy.selectWakes(6, new Set()).some((a) => a.id === "nico")).toBe(false);
+    expect(autonomy.selectWakes(7, new Set()).some((a) => a.id === "nico")).toBe(false);
+    autonomy.wake("nico", "early symptoms", 7);
+    expect(autonomy.selectWakes(8, new Set()).some((a) => a.id === "nico")).toBe(true);
+  });
+
+  it("wakes parents immediately when a child calls Mom/Mamá or Dad/Papá at home", () => {
+    const { where, world, wakes } = setup();
+    where["lucia"] = { place: "flat", moving: false, activity: "read" };
+    world.speak("alma", "Where is the string, Mamá?", "normal");
+    expect(wakes).toContain("lucia:called?");
+  });
+});

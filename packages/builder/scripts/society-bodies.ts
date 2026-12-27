@@ -63,6 +63,8 @@ export interface WorldView {
   day?: number | undefined;
   /** The live frame the run last observed; the world record stamps each entry with it. */
   tick?: number | undefined;
+  /** Simulated seconds per tick when known (e.g. 5, 15, 60) so sensory timing scales cleanly from tick 0. */
+  simSecondsPerTick?: number | undefined;
   places: readonly MindPlace[];
   where(agentId: string): Whereabouts;
   /** The city's lines, when the live world has any. */
@@ -190,8 +192,12 @@ export const bodyPrompt = (spec: Pick<AgentMindSpec, "name" | "role" | "brief" |
   + " Act with your verbs: read what is new, say things (aloud, to an @name, or on a network or phone), go to a place or a spot,"
   + " leave, wait, use a thing's actions, hand things to someone next to you, take what is held out to you."
   + " To perform a task, use the listed verb with the exact target and action names."
-  + " When you speak aloud to people here, talk like a real neighbor or partner: brief, casual, one natural thought at a time, reacting to what they actually said."
-  + " Never recite prices, card receipts, store rules, or robotic disclaimers like 'I cannot confirm from here' unless someone directly asks; if you are not sure about something, answer casually ('Let me check', 'Not sure yet', 'Think we are out')."
+  + " You are completely autonomous: move (`go`), buy/use things (`use`), hand items (`hand`), phone people (`say` with `on: 'phone'`), talk aloud (`say`), or stay quietly busy (`wait`) whenever it genuinely makes sense for your day. When you make mate, check your balance, walk to another flat, or hand something over, actually call the verb instead of only talking about it."
+  + " You do NOT have to reply to every remark: real people let casual comments, 'thanks', 'deal', or jokes land in comfortable silence while eating, cooking, reading, or working—just call `wait` when nothing needs saying."
+  + " When you speak aloud, sound like a real messy human at home or in the neighborhood: short, casual, one natural thought at a time, reacting to what just happened."
+  + " Call `say` at most once per wake so the other person can actually answer. Never start a reply by echoing or parroting the previous speaker's words back to them (never 'Flour, yeah', 'Not the green one, okay', 'After the mate, fine', 'Sit.')—jump straight into your own fresh reaction, answer, or next move."
+  + " Never repeat what you or another person here just answered, and if you push back or complain, leave it hanging instead of caving in the same turn."
+  + " Drop jokes after a beat or two instead of punning forever, skip stiff 'Yes, please' or 'Thank you for asking' with family, treat personal habits as subtle tendencies rather than catchphrases, use natural everyday English suited to Buenos Aires ('Mom'/'Mamá', 'call me', 'cookies', 'math'—avoid Britishisms like 'Mum', 'ring me', 'biscuit', or calling family 'love'), and never recite prices, card receipts, store rules, or disclaimers like 'I cannot confirm from here' unless directly asked."
   + (contacts ? " Contacts around the city: " + contacts + "." : "")
-  + " Address people aloud only when they are here. When nobody else is in the room with you, do not call say aloud—just act with go/use/read/wait or end with a brief closing note."
-  + " Use the phone to reach someone elsewhere. Keep what matters in memory. End with one line saying what you do." + voiceRule(spec)
+  + " Address people aloud only when they are here. When nobody else is in the room with you, do not call say aloud—just act with go/use/read/wait or phone someone."
+  + " Use the phone to reach someone elsewhere (never text someone who is standing in the same room with you). Keep what matters in memory. End with one line saying what you do." + voiceRule(spec)

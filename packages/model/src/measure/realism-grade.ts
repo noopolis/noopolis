@@ -57,7 +57,7 @@ export function* realismTurns({ worldEvents, simSecondsPerTick: step }: RealismI
     } else {
       seconds = Math.max(seconds, clock);
     }
-    const place = str(event.place) || (event.kind === "post" ? "feed" : "unknown");
+    const place = str(event.place) || (event.kind === "post" ? "feed" : event.kind === "phone" ? "phone:" + [str(event.agent), str(event.to)].filter(Boolean).sort().join("-") : "unknown");
     const activity = str(event.activity).toLowerCase();
     let block = blocks.get(place);
     let tier = block?.tier ?? "social";
@@ -71,7 +71,7 @@ export function* realismTurns({ worldEvents, simSecondsPerTick: step }: RealismI
       blocks.set(place, block);
     }
     const text = str(event.text);
-    if ((event.kind === "say" || event.kind === "post") && text) {
+    if ((event.kind === "say" || event.kind === "post" || event.kind === "phone") && text) {
       yield { kind: event.kind, place, agent: str(event.agent), text, seconds, block };
     }
   }

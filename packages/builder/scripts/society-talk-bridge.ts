@@ -182,6 +182,7 @@ export function createTalkBridge(options: TalkBridgeOptions) {
 
   const noteActivities = (): void => {
     for (const agent of agents) {
+      if (agent.body === "llm") continue;
       const where = view.where(agent.id);
       const act = where.moving || where.sleeping ? "" : where.activity ?? "";
       const prev = lastActivity.get(agent.id);
