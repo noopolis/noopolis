@@ -53,11 +53,13 @@ export interface WalkerLod {
 }
 
 /** Crossfade opacities between a far screen-space dot and a 3D robot for a given robot CSS height, written into `out`
- * when given (a crowd asks this for every walker each frame). */
-export function walkerLod(robotPixels: number, crowd = false, out?: { dotAlpha: number; robotAlpha: number }): WalkerLod {
+ * when given (a crowd asks this for every walker each frame). An `unfading` one swaps halfway instead: everybody with an
+ * opacity of their own costs a dozen draws, too many for a hall full of people. */
+export function walkerLod(robotPixels: number, crowd = false, out?: { dotAlpha: number; robotAlpha: number }, unfading = false): WalkerLod {
   const far = crowd ? CROWD_FAR_FULL_PX : WALKER_FAR_FULL_PX;
   const near = crowd ? CROWD_NEAR_FULL_PX : WALKER_NEAR_FULL_PX;
-  const t = !Number.isFinite(robotPixels) || robotPixels <= far ? 0 : robotPixels >= near ? 1 : smooth(far, near, robotPixels);
+  const fade = !Number.isFinite(robotPixels) || robotPixels <= far ? 0 : robotPixels >= near ? 1 : smooth(far, near, robotPixels);
+  const t = unfading ? Math.round(fade) : fade;
   if (!out) return { dotAlpha: 1 - t, robotAlpha: t };
   out.dotAlpha = 1 - t;
   out.robotAlpha = t;

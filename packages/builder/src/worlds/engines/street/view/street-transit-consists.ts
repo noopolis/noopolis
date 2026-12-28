@@ -7,8 +7,10 @@ import { materialRgb, type TrafficInstance, type TrafficPose } from "../../../sh
 import type { CityMap, MapCover } from "../layout/city-map-data.ts";
 import { railFollower, type RailFollower } from "../layout/city-rail-follow.ts";
 import { cityDriveSide } from "../layout/city-traffic-config.ts";
+import { serviceTrack } from "../layout/city-station-tracks.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { birHakeimRails, birHakeimTrainAt } from "../layout/paris-bir-hakeim-track.ts";
+import { stationPlatforms, stationRails } from "../three/berlin-hbf-platforms.ts";
 import { birHakeimHall } from "../three/station-place-paris.ts";
 import { surveyStep } from "../three/city-survey.ts";
 import { placeOnRails, type PlacedCar } from "../three/train-consist.ts";
@@ -82,7 +84,7 @@ function platformDoors(pose: TrafficPose, draw: { set: TrainSet; unit: number; c
   let served = known.get(id);
   if (served?.at !== at) {
     let platforms = platformsOf.get(map);
-    if (!platforms) platformsOf.set(map, platforms = map.cover.filter((c) => c.kind === "platform"));
+    if (!platforms) platformsOf.set(map, platforms = stationPlatforms(map));
     const [x = 0, , z = 0] = pose.at ?? [], reach = setLength(set) * unit / 2 + 4;
     const near = platforms.filter(({ box: [l, r, n, f] }) => x > l - reach && x < r + reach && z > n - reach && z < f + reach);
     const sides = new Map<string, number>(), wall = set.width / 2;
@@ -151,7 +153,7 @@ export function onSurveyedStreet<T extends TrafficPose>(pose: T, city: string | 
 }
 
 function fleetRails(map: CityMap, kind: "tram" | "rail" | "metro", pose: TrafficPose): RailFollower {
-  const rails = railFollower(map, kind), hall = pose.service === "line-m6" ? birHakeimHall(map) : null;
+  const [x = 0, , z = 0] = pose.at ?? [], rails = serviceTrack(map.city, pose.service, x, z, pose.heading ?? 0) ?? railFollower(map, kind), hall = pose.service === "line-m6" ? birHakeimHall(map) : null;
   return hall ? birHakeimRails(hall, rails) : rails;
 }
 
@@ -174,7 +176,7 @@ export function placedFleet(pose: TrafficPose, cityId: string | undefined, map: 
   const draw = kind && !pose.underground && at && transitSetOf(cityId, pose.vehicleModel, pose.mode, pose.scale ?? 1);
   if (!draw || !kind || !at || !pose.id) return;
   const cars = placeOnRails(draw.set, fleetRails(map, kind, pose), at, pose.heading ?? 0, draw.unit,
-    String(pose.vehicleId ?? pose.id), shut);
+    String(pose.vehicleId ?? pose.id), shut, stationRails(map));
   return { ...draw, kind, cars: kind === "tram" ? onSurveyedRails(cars, map.city, draw.unit) : cars };
 }
 
