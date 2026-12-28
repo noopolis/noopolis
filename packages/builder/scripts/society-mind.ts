@@ -4,7 +4,7 @@
 // Model turns run on Daimon's browser session.
 import { networkName, paymentsSince, phoneRoom as roomOf, placeRoom, reachableNetworks, tillOf, wakeParts, type AttachedBundle, type CivicView, type Clothes, type ContagionConfig, type DressRules, type Holding, type LiveEdit, type NetworkSpec, type WeatherNow } from "@noopolis/model";
 import { bodyPrompt, goOrWait, mechanicalAction, narratorPrompt, narratorSystem, placeName, type AgentMindSpec, type BodyAction, type BodyGo, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
-import { agentMemory, memoryLedgerText, openBanks } from "./society-memory.ts";
+import { addMemory, agentMemory, memoryLedgerText, openBanks } from "./society-memory.ts";
 import { runCapture } from "./society-capture.ts";
 import { browserMarks, plantSeed, type SeedMarks } from "./society-seed.ts";
 import { modelSource, type LocalAsk, type ModelSource } from "./society-models.ts";
@@ -49,31 +49,12 @@ export type SocietyEvent =
   | { kind: "spot"; agent: string; place: string; room: string };
 
 export interface SocietyOptions {
-  agents: AgentMindSpec[];
-  residents?: ScenePerson[];
-  /** Each agent's starting memory by agent id, planted in its Mneme bank before the first beat. */
-  seeds?: Record<string, string>;
-  savedProject?: string;
-  marks?: SeedMarks;
-  /** The places, each with its bundles (a plain room or open space when it has none). */
+  agents: AgentMindSpec[]; residents?: ScenePerson[]; seeds?: Record<string, string>; savedProject?: string; marks?: SeedMarks;
   places: (MindPlace & { bundles?: AttachedBundle[]; members?: string[]; label?: string })[];
-  /** The simulation packages installed ("banking"): their bundles run, and agents with a `bank` hold accounts. */
-  packages?: string[];
-  /** The society's networks; an agent reads and writes those it reaches with read and say {on}. */
-  networks?: NetworkSpec[];
-  /** Each LLM body's model, and the model each inner mind's parts think on, by agent id; the narrator speaks on `narrator`. */
-  models: Record<string, RunModel>;
-  narrator: RunModel | null;
-  local: LocalAsk | null;
-  seed: string;
-  /** Milliseconds between beats; 0 or less starts no timer and the caller beats with `step`. */
-  beatMs: number;
-  /** Optional ISO start date ("2020-03-25"), focused place id, dress rules, contagion, and council mode. */
-  startDate?: string | undefined;
-  focusPlace?: string | undefined;
-  clothing?: DressRules | undefined;
-  contagion?: ContagionConfig | undefined;
-  councilMode?: "always" | "selective" | undefined;
+  packages?: string[]; networks?: NetworkSpec[];
+  models: Record<string, RunModel>; narrator: RunModel | null; local: LocalAsk | null; seed: string; beatMs: number;
+  startDate?: string | undefined; focusPlace?: string | undefined; clothing?: DressRules | undefined;
+  contagion?: ContagionConfig | undefined; councilMode?: "always" | "selective" | undefined;
   post: (event: SocietyEvent) => void;
 }
 
@@ -153,6 +134,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const shareWorn = (): void => { for (const change of holdings.worn()) if (!stopped) post({ kind: "worn", ...change }); };
   const decided = new Map<string, BodyAction>();
   const wakeSnap = new Map<string, { place?: string | undefined; simSec?: number | undefined }>();
+  const seenInspects = new Set<string>();
   const homeOf = new Map(agents.map((agent) => [agent.id, agent.home]));
   const castPeople = (options.residents ?? agents).map((person) => ({ ...person, home: homeOf.get(person.id) }));
   const cast = (id: string): string => sceneCast(world, castPeople, id, (agentId) => view.where(agentId).activity);
@@ -174,18 +156,27 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       leave: leaveAt,
       acted: (id, text) => { if (!stopped) post({ kind: "act", agent: id, body: spec.body, text, reason: "its own decision", beat, time: view.time }); },
       said: (id, place, text, manner, heardDetails) => {
-        transcript(id, place, text);
-        if (heardDetails) bridge.onSaid(id, place, text, heardDetails);
+        const passing = place.startsWith("passing:");
+        if (!passing) transcript(id, place, text);
+        if (heardDetails && !passing) bridge.onSaid(id, place, text, heardDetails);
+        const where = passing ? place.slice("passing:".length) : placeName(view, place);
         records.trace({ agent: id, place, time: view.time, beat, said: text, asks: [{ who: spec.name, ...turnSeen(step.context), reply: step.reply }], pushes: [], winner: "", turnedDown: [] });
-        if (!stopped) post({ kind: "say", agent: id, place, where: placeName(view, place), text, beat, time: view.time, ...manner, reason: "its own decision" });
+        if (!stopped) post({ kind: "say", agent: id, place, where, text, beat, time: view.time, ...manner, reason: "its own decision" });
       },
       wake: (id, why) => { wakeAgent(id, why); },
       phoned: (from, to) => bridge.onPhone(from, to),
       handed: (from, to, item) => bridge.onHand(from, to, item),
       onSpot: (id, place, room) => { if (!stopped) post({ kind: "spot", agent: id, place, room }); },
+      onInspect: (id, memoryLine) => {
+        const key = id + "|" + memoryLine;
+        if (seenInspects.has(key)) return;
+        seenInspects.add(key);
+        void flight.track(addMemory(mind, id, memoryLine)).catch(() => undefined);
+      },
       staleSay: (id) => {
         const snap = wakeSnap.get(id);
         if (!snap) return undefined;
+        if (!snap.place) return world.passingNear(id).length ? undefined : "You already walked past.";
         if (view.where(id).place !== snap.place) return "You already moved on.";
         if (view.simTimeSec !== undefined && snap.simSec !== undefined && view.simTimeSec - snap.simSec > 120) return "The moment passed.";
         return undefined;

@@ -3,7 +3,7 @@ import { emergencyTraffic, type SirenMix } from "./emergency-traffic.ts";
 import { createSceneQueues } from "./street-scene-queues.ts";
 import { HomeWalks, homeRequest, officeSeatSpot, officeTripRequest } from "./street-home-walk.ts";
 import { streetPhones } from "./street-phones.ts";
-import { streetLocator, housePhase, type HousePhase, createWalkGaitTracker, atSeat, visibleGroundBounds, applyFrontage, terraceCrowd, createCityWeather, type WeatherStreams } from "../../../shared/layout/index.ts";
+import { streetLocator, housePhase, mindVenueSpot, type HousePhase, type HomeActivity, createWalkGaitTracker, atSeat, visibleGroundBounds, applyFrontage, terraceCrowd, createCityWeather, type WeatherStreams } from "../../../shared/layout/index.ts";
 import type { Anchor, ResolveSite, UndergroundCutSpec, SceneCamera, CityLight } from "../../../shared/layout/index.ts";
 import { footFlowState, liveLayer, type LiveLayer } from "../../../shared/view/index.ts";
 import { CITY_UNIT, sceneArchitecture, type Society } from "@noopolis/model";
@@ -159,9 +159,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   }
   const visitors = project.dynamics && createSceneQueues(project.dynamics, locate, scale, canvas);
   return {
-    whenPrepared() {
-      return preparer.whenPrepared(Boolean(city.mapSkip));
-    },
+    whenPrepared() { return preparer.whenPrepared(Boolean(city.mapSkip)); },
     set(frame) {
       pendingGuests = null;
       layer.set(frame);
@@ -191,7 +189,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         const still = !cohort && !agent.moving && !agent.offstage;
         const anchor = still ? locate(agent.place, agent.id) : undefined;
         const home = anchor && !anchor.offstage ? anchor.household : undefined;
-        const phase = home ? phones.note(agent.id, lookup.housePhase(home, minute, agent.id)) : "day";
+        const venueSpot = !home && still && agent.place ? mindVenueSpot(agent.id, agent.place) : undefined;
+        const phase = home ? phones.note(agent.id, lookup.housePhase(home, minute, agent.id)) : (venueSpot ?? "day") as HomeActivity;
         const pending = anchor?.offstage && anchor.pending;
         const previous = still && !pending && stationary.cached(agent.id, agent.place, phase);
         if (previous) {
@@ -208,7 +207,9 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         let pose = streetPose(rider, locate, router, cohort ? undefined : people.get(agent.id), scale, physical, recordedPlaces, cohortDoor, stopPoses, driveSide, roadView?.laneOffsetAt);
         if (pose.mode === "walk" && !pose.offstage) pose.footFlow = footFlowState(agent);
         if (anchor && !pending) {
-          const spot = home && !agent.place?.includes("/") ? lookup.houseSpot(home, agent.id, minute) : officeSeatSpot(anchor, pose.scale ?? scale);
+          const spot = home && !agent.place?.includes("/") ? lookup.houseSpot(home, agent.id, minute)
+            : venueSpot && agent.place ? lookup.venueSpot(agent.place, agent.id, venueSpot) ?? officeSeatSpot(anchor, pose.scale ?? scale)
+              : officeSeatSpot(anchor, pose.scale ?? scale);
           pose = stationary.arrive(agent.place, phase, pose, anchor, spot, home && minute !== undefined && tick !== undefined
             ? homeRequest(lookup, home, agent.id, agent.place, minute, tick, layer.frame?.tickSeconds ?? 60, layer.frame?.playbackSecondsPerTick ?? layer.frame?.tickSeconds ?? 1)
             : officeTripRequest(agent, locate, scale));
@@ -232,9 +233,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       byId.clear(); residents.clear();
       for (const pose of poses) {
         byId.set(pose.id, pose);
-        if (!pose.id.includes(".") && pose.at && pose.heading !== undefined)
-          residents.set(pose.id, { at: pose.at, heading: pose.heading, ...(typeof pose.parkingPlace === "string" && { parkingPlace: pose.parkingPlace }),
-            ...(pose.mode !== undefined && { mode: pose.mode }) });
+        if (!pose.id.includes(".") && pose.at && pose.heading !== undefined) residents.set(pose.id, { at: pose.at, heading: pose.heading, ...(typeof pose.parkingPlace === "string" && { parkingPlace: pose.parkingPlace }), ...(pose.mode !== undefined && { mode: pose.mode }) });
       }
       walkGait.prune(byId);
       if (terrainMap) groundStreetPoses(poses, terrainMap);

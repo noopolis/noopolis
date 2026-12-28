@@ -5,10 +5,11 @@ import * as React from "react";
 import { LIVE_SKY_EVENT, liveSky, withSteeredAgents } from "../shared/index.ts";
 import { boardingLines, isBodyAct, type SessionInput } from "../../simulation/live/index.ts";
 import { frameTime, type FrameReply } from "./live-log.ts";
+import { buildSameBuilding, livePassingEncounters, type LiveNearby } from "./live-encounters.ts";
 
 /** A rider's line, vehicle, boarding stop and walk stage, and the stop its vehicle stands at. */
 export interface LiveRiding { line: string; vehicle?: string; board?: string; stop?: string; stage?: string }
-export interface LiveWhereabouts { sleeping?: boolean; activity?: string; id: string; place?: string; from?: string; to?: string; moving: boolean; progress?: number; riding?: LiveRiding; waiting?: true }
+export interface LiveWhereabouts { sleeping?: boolean; activity?: string; id: string; place?: string; from?: string; to?: string; moving: boolean; progress?: number; riding?: LiveRiding; waiting?: true; nearby?: LiveNearby[] }
 
 /** Passes the minds' moves to the world worker and tells them where everyone is after each frame. */
 export function useMindBridge(worker: React.RefObject<Worker | null>, project: Society, output: FrameReply | null, input: SessionInput | undefined, speed = 1): void {
@@ -22,19 +23,24 @@ export function useMindBridge(worker: React.RefObject<Worker | null>, project: S
   }, [worker]);
   const asleep = React.useMemo(() => householdSleep(project), [project]);
   const activityOf = React.useMemo(() => householdActivity(project), [project]);
+  const sameBuilding = React.useMemo(() => buildSameBuilding(project), [project]);
   const transit = React.useMemo(() => (input ? boardingLines(input) : undefined), [input]);
   React.useEffect(() => {
     if (!output || !input) return;
     const minute = output.localMinute ?? input.settings.startMinute + output.simTime / 60;
     const stops = new Map((output.frame.vehicles ?? []).map((vehicle) => [vehicle.id, vehicle.stop]));
+    const sleepingIds = new Set(output.frame.agents.filter((agent) => (agent.place || !agent.to) && asleep(agent.id, agent.place, minute)).map((agent) => agent.id));
+    const encounters = livePassingEncounters(output.frame.agents, sleepingIds, sameBuilding);
     const agents: LiveWhereabouts[] = output.frame.agents.map((agent) => {
       const moving = agent.place === undefined && agent.to !== undefined;
-      const sleeping = (agent.place || !agent.to) && asleep(agent.id, agent.place, minute);
+      const sleeping = sleepingIds.has(agent.id);
       const mindRoom = !moving && !sleeping && agent.place ? mindHomeRoom(agent.id, agent.place) : undefined;
       const act = mindRoom ?? (!moving && !sleeping && (agent.place || !agent.to) ? activityOf(agent.id, agent.place, minute) : undefined);
+      const near = encounters.get(agent.id);
       return {
         ...(sleeping && { sleeping: true }),
         ...(act && act !== "day" && { activity: act }),
+        ...(near?.length && { nearby: near }),
         id: agent.id, moving,
         ...(agent.awaitingEntry && { waiting: true as const }),
         ...(agent.place !== undefined && { place: agent.place }), ...(agent.from !== undefined && { from: agent.from }),
@@ -67,7 +73,7 @@ export function useMindBridge(worker: React.RefObject<Worker | null>, project: S
     send();
     window.addEventListener("noopolis-live-frame-request", send);
     return () => window.removeEventListener("noopolis-live-frame-request", send);
-  }, [output, input, projectId, transit, asleep, activityOf, speed]);
+  }, [output, input, projectId, transit, asleep, activityOf, sameBuilding, speed]);
 }
 
 /** The society as the live world runs it, with the agents its minds steer named in the session. */

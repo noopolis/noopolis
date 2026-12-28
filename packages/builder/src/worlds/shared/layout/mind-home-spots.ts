@@ -1,11 +1,14 @@
-// Live per-agent indoor home room choices emitted by autonomous LLM bodies.
-// Keeps 3D home avatars (`live-anchors.ts` / `house-routines.ts`) and mind perception (`mind-bridge.ts`) unified.
+// Live per-agent indoor home room and venue section choices emitted by autonomous LLM bodies.
+// Keeps 3D avatars (`live-anchors.ts` / `house-routines.ts` / `venue-browse-spot.ts`) and mind perception unified.
 export type MindHouseRoom = "bedroom" | "kitchen" | "living" | "bath";
 
-interface MindSpotEntry { place: string; room: MindHouseRoom }
-const spots = new Map<string, MindSpotEntry>();
+interface HomeSpotEntry { place: string; room: MindHouseRoom }
+interface VenueSpotEntry { place: string; spot: string }
 
-/** Maps a natural room name ("kitchen", "living room", "bedroom", "bathroom") to a 3D home room type. */
+const homeSpots = new Map<string, HomeSpotEntry>();
+const venueSpots = new Map<string, VenueSpotEntry>();
+
+/** Maps a natural home room name ("kitchen", "living room", "bedroom", "bathroom") to a 3D home room type. */
 export function toHouseRoomType(room: string | undefined): MindHouseRoom | undefined {
   const clean = (room ?? "").trim().toLowerCase().replace(/^the\s+/, "");
   if (clean === "kitchen") return "kitchen";
@@ -15,25 +18,48 @@ export function toHouseRoomType(room: string | undefined): MindHouseRoom | undef
   return undefined;
 }
 
-/** Records an autonomous agent's chosen room inside its current home. */
+/** Records an autonomous agent's chosen home room OR indoor venue section (e.g. supermarket aisle/checkout). */
 export function noteMindHomeSpot(agent: string, place: string, room: string): void {
+  if (!agent || !place || !room) return;
   const mapped = toHouseRoomType(room);
-  if (agent && place && mapped) spots.set(agent, { place, room: mapped });
+  if (mapped) {
+    homeSpots.set(agent, { place, room: mapped });
+    venueSpots.delete(agent);
+  } else {
+    venueSpots.set(agent, { place, spot: room.trim().toLowerCase() });
+    homeSpots.delete(agent);
+  }
 }
 
-/** Clears one agent's chosen home room (e.g. on sleep/departure) or all agents on reset/stop. */
+/** Clears one agent's chosen indoor spot (e.g. on sleep/departure) or all agents on reset/stop. */
 export function clearMindHomeSpots(agent?: string): void {
-  if (agent) spots.delete(agent);
-  else spots.clear();
+  if (agent) {
+    homeSpots.delete(agent);
+    venueSpots.delete(agent);
+  } else {
+    homeSpots.clear();
+    venueSpots.clear();
+  }
 }
 
-/** The agent's active LLM-chosen room inside `place`, clearing stale entries once the agent leaves home. */
+/** The agent's active LLM-chosen room inside home `place`, clearing stale entries once the agent leaves home. */
 export function mindHomeRoom(agent: string, place: string | undefined): MindHouseRoom | undefined {
-  const entry = spots.get(agent);
+  const entry = homeSpots.get(agent);
   if (!entry) return undefined;
   if (place && entry.place !== place) {
-    spots.delete(agent);
+    homeSpots.delete(agent);
     return undefined;
   }
   return entry.room;
+}
+
+/** The agent's active LLM-chosen section inside venue `place` (e.g. "aisle 1", "dairy cold case", "checkout"). */
+export function mindVenueSpot(agent: string, place: string | undefined): string | undefined {
+  const entry = venueSpots.get(agent);
+  if (!entry) return undefined;
+  if (place && entry.place !== place) {
+    venueSpots.delete(agent);
+    return undefined;
+  }
+  return entry.spot;
 }

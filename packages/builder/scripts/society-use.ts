@@ -6,6 +6,7 @@ import {
   type Account, type PaymentFields, type ActionSetup, type Item, type ItemSpec, type ThingSetup,
 } from "@noopolis/model";
 import { hash, type AgentMindSpec } from "./society-bodies.ts";
+import { payBasketAtTill } from "./society-shop-browse.ts";
 import type { World, WorldPlace } from "./society-world.ts";
 
 /** Lines for the run log: "withdraws 20 at the cash machine". */
@@ -27,6 +28,11 @@ export function useThing(world: World, agentId: string, thingName: string, said:
   const carried = world.heldThings(agentId).find((thing) => thing.item === held);
   if (carried) return act(world, agentId, { id: "held/" + carried.label, label: carried.label, actions: carried.actions }, said, acted, false);
   const place = world.placeOf(agentId);
+  const shop = world.shopFloor(place);
+  if (place && shop && /till|checkout|register/i.test(thingName) && /pay\s+basket/i.test(said)) {
+    const method = /cash/i.test(said) ? "cash" : /credit/i.test(said) ? "credit" : "debit";
+    return payBasketAtTill(world, agentId, place, shop, method, acted);
+  }
   const thing = place && world.find(place.setup.things.map((entry) => entry.label), thingName);
   const found = place?.setup.things.find((entry) => entry.label === thing);
   if (!place || !found) return "There is no " + thingName + " here.";

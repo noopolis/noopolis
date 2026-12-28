@@ -15,7 +15,7 @@ interface WakeAnchor { place: string; day: number; people: string; holding: stri
 
 const QUIET_ACT = new Set(["read", "work", "tinker", "call", "scroll", "bath"]);
 const AMBIENT_ACT = new Set(["tv", "game", "stove", "fridge", "sink", "window"]);
-const HIGH_WAKE = /\b(?:called|a message|offered|health|emergency|107|cough|fever|symptoms|civic)\b/i;
+const HIGH_WAKE = /\b(?:called|a message|offered|health|emergency|107|cough|fever|symptoms|civic|bumped into)\b/i;
 const MED_WAKE = /^(?:arrived|neighbor arrived|.+ is ready|at |it is |schedule)/i;
 const FAST_FORWARD_RATE = 30;
 
@@ -60,8 +60,11 @@ export function createAutonomy(options: AutonomyOptions) {
     return ((view.day ?? 0) * 1440 + view.minute) * 60 + at * 10;
   };
 
-  const roomKeyOf = (id: string, placeId = view.where(id).place): string | undefined =>
-    placeId ? placeId + "/" + (world.roomOf(id) ?? "") : undefined;
+  const roomKeyOf = (id: string, placeId = view.where(id).place): string | undefined => {
+    if (placeId) return placeId + "/" + (world.roomOf(id) ?? "");
+    const near = world.passingNear(id)[0];
+    return near ? "passing:" + (id < near.id ? id + "|" + near.id : near.id + "|" + id) : undefined;
+  };
 
   const peersIn = (placeId: string | undefined, excludeId: string): AgentMindSpec[] => {
     if (!placeId) return [];
@@ -89,17 +92,19 @@ export function createAutonomy(options: AutonomyOptions) {
     if (priority <= 1 && (view.simRate ?? 1) >= FAST_FORWARD_RATE) return;
     const now = nowSec(atBeat);
     const h = hash(seed + "/lag/" + id + "/" + atBeat + "/" + reason);
-    const [minSec, maxSec] = reason === "called?" || reason === "called"
-      ? [3, 8]
-      : reason === "heard?"
-        ? [4, 10]
-        : /^a message$/i.test(reason)
-          ? [12, 30]
-          : /^(?:offered |health|emergency|107|arrived|neighbor arrived|schedule|early symptoms|symptoms)/i.test(reason)
-            ? [3, 9]
-            : priority >= 2
-              ? [6, 15]
-              : [8, 18];
+    const [minSec, maxSec] = /^bumped into /i.test(reason)
+      ? [2, 5]
+      : reason === "called?" || reason === "called"
+        ? [3, 8]
+        : reason === "heard?"
+          ? [4, 10]
+          : /^a message$/i.test(reason)
+            ? [12, 30]
+            : /^(?:offered |health|emergency|107|arrived|neighbor arrived|schedule|early symptoms|symptoms)/i.test(reason)
+              ? [3, 9]
+              : priority >= 2
+                ? [6, 15]
+                : [8, 18];
     const targetSec = minSec + (h % Math.max(1, maxSec - minSec + 1));
     const next: WakeSignal = { priority, reason, readySec: now + targetSec };
     const prev = signals.get(id);
@@ -297,14 +302,16 @@ export function createAutonomy(options: AutonomyOptions) {
     }
     lastPeers.set(spec.id, { place: roomKey, ids: nowPeerIds });
 
-    // 5. Cue-triggered involuntary memory recall (skip when all memories already fit in the initial `Memories:` block).
-    const cueText = [...audible.map((entry) => entry.text), ...phoneLines, ...postLines, ...presenceNotes, healthText].filter(Boolean).join(" ");
+    // 5. Cue-triggered involuntary memory recall (runs for >12 memories OR whenever entering/browsing a shop so spatial aisle memories surface naturally).
+    const atShop = world.placeOf(spec.id)?.kind === "shop";
+    const shopCue = atShop ? (world.placeOf(spec.id)?.name ?? "") + " " + (me.spot ?? "aisle flour milk bread") : "";
+    const cueText = [...audible.map((entry) => entry.text), ...phoneLines, ...postLines, ...presenceNotes, healthText, shopCue].filter(Boolean).join(" ");
     const memoryNotes: string[] = [];
     const cueSet = cueWords(cueText);
     if (cueSet.size >= 2) {
       try {
         const bank = await options.track(listMemories(mind, spec.id));
-        if (bank.length > 12) {
+        if (bank.length > 12 || (atShop && bank.length > 0)) {
           const recent = new Set(recentRecalls.get(spec.id) ?? []);
           const candidates = recallMemories(bank, cueText, 4, false, recent);
           for (const item of candidates) {
@@ -312,7 +319,7 @@ export function createAutonomy(options: AutonomyOptions) {
             const itemWords = cueWords(item);
             let overlap = 0;
             for (const word of itemWords) if (cueSet.has(word)) overlap += 1;
-            if (overlap >= 2) memoryNotes.push(item);
+            if (overlap >= (atShop ? 1 : 2)) memoryNotes.push(item);
             if (memoryNotes.length >= 2) break;
           }
           if (memoryNotes.length) {

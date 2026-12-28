@@ -1,13 +1,16 @@
 // World layer of a mind run: places' bundles, spots, held items, and hearing (all recorded for replay).
 import {
-  actionChoices, addItem, bankingPackage, bodyHearing, crowdQuiet, defaultBundles, hear, heldEntry, heldItemBundles, madeItem, mergedGist, openAccount, placeSetup, spotDistance,
-  thingEntry, tillOf, type Account, type ActionSetup, type AttachedBundle, type DressRules, type Earshot, type Item, type PlaceSetup, type Volume, type WakeInput, type WakePerson,
+  addItem, bankingPackage, bodyHearing, crowdQuiet, defaultBundles, hear, heldEntry, heldItemBundles, madeItem, mergedGist, openAccount, placeSetup, spotDistance,
+  thingEntry, tillOf, type Account, type AttachedBundle, type DressRules, type Earshot, type Item, type PlaceSetup, type Volume, type WakeInput, type WakePerson,
 } from "@noopolis/model";
 import { clothingWake, dressAgent, type Dress } from "./society-clothing.ts";
 import type { DecisionTargets } from "./chat-decision.ts";
 import { closedHours, type AgentMindSpec, type MindPlace, type WorldView } from "./society-bodies.ts";
+import { passingPeople, settleEncounters, speakPassing, type NearbyEncounter } from "./society-encounters.ts";
 import { homeRoomExits, homeRoomOf, homeSignVisible } from "./society-home-rooms.ts";
+import { basketHoldingText, createShopFloor, isBrowseableShop, shopSectionNames, shopVisibleThings, type ShopFloor } from "./society-shop-browse.ts";
 import { aboard, leavableStop, lineNameOf, NO_TRANSIT, stopNameOf, vehicleId, type Riding } from "./society-transit.ts";
+import { decisionTargetsOf } from "./society-world-targets.ts";
 
 export interface WorldPlace extends MindPlace { setup: PlaceSetup; label: string }
 export const worldPlace = (place: MindPlace & { bundles?: AttachedBundle[]; members?: string[]; label?: string }, packages: readonly string[] = []): WorldPlace => ({
@@ -72,7 +75,18 @@ export function createWorld(options: WorldOptions) {
   let making: Making[] = [];
   const voices: { speaker: string; place: string; at: Earshot; minute: number }[] = [];
   const cursors = new Map<string, number>();
+  const shopFloors = new Map<string, ShopFloor>();
+  const encounterAt = new Map<string, number>();
+  let passingMap = new Map<string, NearbyEncounter[]>();
   let lineCount = 0, itemCount = 0;
+
+  const shopFloorOf = (place: WorldPlace | undefined): ShopFloor | undefined => {
+    if (!place || !isBrowseableShop(place)) return undefined;
+    let floor = shopFloors.get(place.id);
+    if (!floor) shopFloors.set(place.id, floor = createShopFloor(place));
+    return floor;
+  };
+  const passingNear = (id: string): readonly NearbyEncounter[] => passingMap.get(id) ?? view.where(id).nearby ?? [];
 
   const log = (kind: string, fields: Record<string, unknown>): void => { record.push({ minute: view.minute, time: view.time, tick: view.tick ?? 0, kind, ...fields }); };
   const of = (id: string): AgentState => { const found = state.get(id); if (!found) throw Error("No agent " + id + " in this run."); return found; };
@@ -100,8 +114,7 @@ export function createWorld(options: WorldOptions) {
   // Every bus and train is a room while riders are aboard: the vehicle bundle, named after its line.
   const vehicles = new Map<string, WorldPlace>();
   const vehicleOf = (riding: Riding & { vehicle: string }): WorldPlace => {
-    const id = vehicleId(riding);
-    const known = vehicles.get(id);
+    const id = vehicleId(riding), known = vehicles.get(id);
     if (known) return known;
     const made = worldPlace({ id, name: lineNameOf(transit(), riding.line), kind: "work", label: "vehicle", bundles: [{ bundle: "boardable-vehicle" }] });
     vehicles.set(id, made);
@@ -144,6 +157,9 @@ export function createWorld(options: WorldOptions) {
       if (view.where(id).sleeping && agent.spot) agent.spot = undefined;
       const now = placeOf(id)?.id;
       if (now === previous.get(id)) continue;
+      const oldShop = previous.get(id) ? shopFloors.get(previous.get(id)!) : undefined;
+      for (const item of oldShop?.baskets.get(id) ?? []) item.item.stock += item.qty;
+      oldShop?.baskets.delete(id);
       agent.place = now;
       agent.spot = fixed(id) ? postSpot(placeOf(id)) : undefined; agent.since = undefined; agent.outside = false; agent.sitting = false;
       offers = offers.filter((offer) => offer.from !== id && offer.to !== id);
@@ -177,13 +193,19 @@ export function createWorld(options: WorldOptions) {
       const goal = agent.waitingFor && /^\d{1,2}:\d{2}$/.test(agent.waitingFor) ? agent.waitingFor : undefined;
       if (goal && view.time >= goal.padStart(5, "0")) { agent.waitingFor = undefined; options.wake(id, "it is " + goal); }
     }
+    passingMap = settleEncounters(options.agents, view, encounterAt, nameOf, options.wake, log);
   }
 
-  /** Says a line aloud where the speaker stands; every listener in the same place gets its own share, once. */
-  function speak(speaker: string, text: string, volume: Volume, to?: string): { heardBy: string[]; heardDetails: HeardDetail[] } {
+  /** Says a line aloud where the speaker stands (or while passing someone on stairs/street). */
+  function speak(speaker: string, text: string, volume: Volume, to?: string): { heardBy: string[]; heardDetails: HeardDetail[]; passingWhere?: string } {
     if (view.where(speaker).sleeping) return { heardBy: [], heardDetails: [] };
     const place = placeOf(speaker);
-    if (!place) throw Error("You are on the move; say it when you get there, or use say with on: phone.");
+    if (!place) {
+      const near = passingNear(speaker);
+      if (!near.length) throw Error("You are on the move; say it when you get there, or use say with on: phone.");
+      const res = speakPassing({ speaker, text, volume, to, lineId: "line-" + (lineCount += 1), nearby: near, view, seed, specs, state, handles, nameOf, wake: options.wake, log });
+      return { heardBy: res.heardBy, heardDetails: res.heardDetails, passingWhere: res.whereLabel };
+    }
     const id = "line-" + (lineCount += 1);
     const at = earshot(speaker);
     while (voices[0] && voices[0].minute < view.minute - 2) voices.shift();
@@ -248,7 +270,7 @@ export function createWorld(options: WorldOptions) {
 
   function people(id: string): WakePerson[] {
     const place = placeOf(id);
-    if (!place) return [];
+    if (!place) return view.where(id).moving ? passingPeople(id, passingNear(id), view, nameOf, handles) : [];
     return options.agents.filter((agent) => agent.id !== id && placeOf(agent.id) === place).map((agent) => {
       const other = of(agent.id), asleep = view.where(agent.id).sleeping;
       const offer = offers.find((entry) => entry.from === agent.id && entry.to === id);
@@ -263,9 +285,10 @@ export function createWorld(options: WorldOptions) {
     const here = placeOf(id);
     if (aboard(view.where(id).riding) || fixed(id)) return { spots: [], places: [], lines: [] };
     const bundleSpots = here ? here.setup.spots.map((spot) => spot.name).filter((name) => name !== of(id).spot) : [];
-    const roomSpots = homeRoomExits(here?.kind, roomOf(id)).filter((room) => !bundleSpots.includes(room));
+    const shop = shopFloorOf(here);
+    const extraSpots = shop ? shopSectionNames(shop, of(id).spot) : homeRoomExits(here?.kind, roomOf(id));
     return {
-      spots: [...bundleSpots, ...roomSpots],
+      spots: [...new Set([...extraSpots, ...bundleSpots])],
       places: options.places.filter((place) => place !== here && !refusal(id, place.id)).map((place) => place.name),
       lines: linesAt(id).map((entry) => entry.name),
     };
@@ -281,24 +304,21 @@ export function createWorld(options: WorldOptions) {
     const signs = signsInSight(id).filter((text) => !agent.seenSigns.has(text));
     const left0 = place ? left.filter((entry) => entry.place === place.id && (entry.spot ?? "") === (agent.spot ?? "")) : [];
     const targets = goTargets(id);
+    const shop = shopFloorOf(place);
+    const rawThings = [...(place?.setup.things.map((thing) => thingEntry(thing, isStaff(id, place))) ?? []), ...left0.map((entry) => heldEntry(entry.item) + " left here (take)")];
+    const basket = shop && basketHoldingText(shop, id);
     return {
-      time: view.time,
-      place: place && { name: place.name, kind: place.label },
+      time: view.time, place: place && { name: place.name, kind: place.label },
       walkingTo: where.riding && !aboard(where.riding) ? "the stop for the " + lineNameOf(transit(), where.riding.line)
         : where.moving ? options.places.find((entry) => entry.id === where.to)?.name : undefined,
       spot: agent.spot ?? (agent.outside ? "door, outside" : roomOf(id)),
       rules: [place?.setup.rules ?? "", cityRules(id, place?.id)].filter(Boolean).join("\n"),
       people: people(id),
-      things: [
-        ...(place?.setup.things.map((thing) => thingEntry(thing, isStaff(id, place))) ?? []),
-        ...left0.map((entry) => heldEntry(entry.item) + " left here (take)"),
-      ],
-      holding: agent.items.map((item) => heldEntry(item, heldThings(id).find((thing) => thing.item === item)?.actions.map((action) => action.name))),
+      things: shop ? shopVisibleThings(shop, id, agent.spot, isStaff(id, place!), rawThings) : rawThings,
+      holding: [...agent.items.map((item) => heldEntry(item, heldThings(id).find((thing) => thing.item === item)?.actions.map((action) => action.name))), ...(basket ? [basket] : [])],
       reach: extra.reach,
       news: { heard: unread.length - (called ? 1 : 0), notices: signs.length, posts: extra.posts, messages: extra.messages, called: called && (called.speaker ?? called.who) + " said: “" + called.text + "”", notes: agent.notes },
-      spots: targets.spots,
-      places: targets.places,
-      lines: targets.lines,
+      spots: targets.spots, places: targets.places, lines: targets.lines,
       leaveTo: place?.setup.space === "vehicle" ? (leavableStop(where.riding) && stopNameOf(transit(), where.riding?.line ?? "", leavableStop(where.riding) ?? ""))
         : place && place.setup.space !== "open" && !agent.outside && !fixed(id) ? "the street" : undefined,
       waiting: agent.waitingFor,
@@ -306,53 +326,17 @@ export function createWorld(options: WorldOptions) {
     };
   }
 
-  /** The values a small model may pick for each verb field this turn: the decoding grammar's enums. */
-  function targets(id: string): DecisionTargets {
-    const place = placeOf(id);
-    const agent = of(id);
-    const go = goTargets(id);
-    const things = place?.setup.things ?? [];
-    const byThing: Record<string, string[]> = {};
-    const everyone = options.agents.filter((other) => other.id !== id).slice(0, 8).map((other) => "@" + handles.get(other.id));
-    const said = (actions: readonly ActionSetup[]): string[] => actions.flatMap((action) => actionChoices(action.name, everyone));
-    for (const thing of things) {
-      const open = said(thing.actions.filter((action) => action.who === "anyone" || isStaff(id, place as WorldPlace)));
-      if (open.length) byThing[thing.label] = open;
-    }
-    for (const item of agent.items) if (item.use) byThing[item.label] = [item.use];
-    for (const thing of heldThings(id)) byThing[thing.label] = said(thing.actions);
-    const near = options.agents.filter((other) => other.id !== id && nextTo(id, other.id)).map((other) => "@" + handles.get(other.id));
-    const cash = agent.items.find((item) => item.kind === "money");
-    const handable = [...agent.items.filter((item) => item.kind !== "money").map((item) => item.label), ...(cash ? Array.from({ length: Math.min(cash.count, 20) }, (_, i) => cash.label + " " + (i + 1)) : [])];
-    const takable = [
-      ...offers.filter((offer) => offer.to === id).map((offer) => offer.item.kind === "money" ? offer.item.label + " " + offer.item.count : offer.item.label),
-      ...left.filter((entry) => entry.place === place?.id && (entry.spot ?? "") === (agent.spot ?? "")).map((entry) => entry.item.label),
-    ];
-    const none = (values: string[]): string[] => (values.length ? [...new Set(values)] : ["none"]);
-    return { fields: { "go.to": none([...go.spots, ...go.lines, ...go.places]), "use.thing": none(Object.keys(byThing)), "hand.item": none(handable), "hand.to": none(near), "take.item": none(takable) }, dependent: { "use.action": { on: "thing", options: byThing } } };
-  }
+  const targets = (id: string): DecisionTargets => decisionTargetsOf({
+    id, place: placeOf(id), agent: of(id), go: goTargets(id), agents: options.agents, handles, isStaff, heldThings, nextTo, offers, left,
+  });
 
   return {
     sleeping: (id: string) => view.where(id).sleeping,
-    state, handles, record, places, log, of, nameOf, placeOf, roomOf, linesAt, nextTo, refusal,
-    /** The stop a rider's vehicle stands at that it may get off at now, by name. */
-    stopNow: (id: string): string | undefined => {
-      const riding = view.where(id).riding;
-      const stop = leavableStop(riding);
-      return riding && stop ? stopNameOf(transit(), riding.line, stop) : undefined;
-    },
-    /** Whether an agent is on a line: just chose it, walks to its stop, waits there or rides. */
-    onLine: (id: string): boolean => {
-      const boarding = of(id).boarding;
-      return view.where(id).riding !== undefined || (boarding !== undefined && view.minute - boarding < 10);
-    },
-    /** Follows the run's clock: a tick below the last one (a jump into the past) opens the run's next session, written
-     * down at once as a `session` entry. The first call picks up a restored record's sessions and last tick. */
+    state, handles, record, places, log, of, nameOf, placeOf, roomOf, shopFloor: shopFloorOf, passingNear, linesAt, nextTo, refusal,
+    stopNow: (id: string): string | undefined => { const r = view.where(id).riding, s = leavableStop(r); return r && s ? stopNameOf(transit(), r.line, s) : undefined; },
+    onLine: (id: string): boolean => { const b = of(id).boarding; return view.where(id).riding !== undefined || (b !== undefined && view.minute - b < 10); },
     clock: (tick: number): void => {
-      if (clockAt === undefined) {
-        sessions = record.filter((entry) => entry.kind === "session").length;
-        clockAt = record.findLast((entry) => entry.kind !== "opening")?.tick;
-      }
+      if (clockAt === undefined) { sessions = record.filter((e) => e.kind === "session").length; clockAt = record.findLast((e) => e.kind !== "opening")?.tick; }
       if (clockAt !== undefined && tick < clockAt) log("session", { session: sessions += 1, from: clockAt });
       clockAt = tick;
     },

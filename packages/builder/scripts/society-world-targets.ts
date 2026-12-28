@@ -1,0 +1,48 @@
+// Grammar target enums for small browser models (`DecisionTargets`), extracted from `society-world.ts`.
+import { actionChoices, type ActionSetup, type PlaceSetup } from "@noopolis/model";
+import type { DecisionTargets } from "./chat-decision.ts";
+import type { AgentMindSpec } from "./society-bodies.ts";
+import type { AgentState, HeldThing, Left, Offer } from "./society-world-types.ts";
+
+export interface TargetPlace { id: string; setup: PlaceSetup }
+
+export interface TargetsInput {
+  id: string;
+  place: TargetPlace | undefined;
+  agent: AgentState;
+  go: { spots: string[]; places: string[]; lines: string[] };
+  agents: readonly AgentMindSpec[];
+  handles: ReadonlyMap<string, string>;
+  isStaff: (id: string, place: TargetPlace) => boolean;
+  heldThings: (id: string) => HeldThing[];
+  nextTo: (a: string, b: string) => boolean;
+  offers: readonly Offer[];
+  left: readonly Left[];
+}
+
+/** The values a small model may pick for each verb field this turn: the decoding grammar's enums. */
+export function decisionTargetsOf(input: TargetsInput): DecisionTargets {
+  const { id, place, agent, go, agents, handles, isStaff, heldThings, nextTo, offers, left } = input;
+  const things = place?.setup.things ?? [];
+  const byThing: Record<string, string[]> = {};
+  const everyone = agents.filter((other) => other.id !== id).slice(0, 8).map((other) => "@" + handles.get(other.id));
+  const said = (actions: readonly ActionSetup[]): string[] => actions.flatMap((action) => actionChoices(action.name, everyone));
+  for (const thing of things) {
+    const open = said(thing.actions.filter((action) => action.who === "anyone" || isStaff(id, place as TargetPlace)));
+    if (open.length) byThing[thing.label] = open;
+  }
+  for (const item of agent.items) if (item.use) byThing[item.label] = [item.use];
+  for (const thing of heldThings(id)) byThing[thing.label] = said(thing.actions);
+  const near = agents.filter((other) => other.id !== id && nextTo(id, other.id)).map((other) => "@" + handles.get(other.id));
+  const cash = agent.items.find((item) => item.kind === "money");
+  const handable = [...agent.items.filter((item) => item.kind !== "money").map((item) => item.label), ...(cash ? Array.from({ length: Math.min(cash.count, 20) }, (_, i) => cash.label + " " + (i + 1)) : [])];
+  const takable = [
+    ...offers.filter((offer) => offer.to === id).map((offer) => (offer.item.kind === "money" ? offer.item.label + " " + offer.item.count : offer.item.label)),
+    ...left.filter((entry) => entry.place === place?.id && (entry.spot ?? "") === (agent.spot ?? "")).map((entry) => entry.item.label),
+  ];
+  const none = (values: string[]): string[] => (values.length ? [...new Set(values)] : ["none"]);
+  return {
+    fields: { "go.to": none([...go.spots, ...go.lines, ...go.places]), "use.thing": none(Object.keys(byThing)), "hand.item": none(handable), "hand.to": none(near), "take.item": none(takable) },
+    dependent: { "use.action": { on: "thing", options: byThing } },
+  };
+}

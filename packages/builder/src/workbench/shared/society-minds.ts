@@ -53,6 +53,7 @@ export interface MindMemory { id: string; text: string; secret?: boolean }
 export interface Whereabouts {
   id: string; place?: string; from?: string; to?: string; moving: boolean; progress?: number; activity?: string;
   riding?: { line: string; vehicle?: string; board?: string; stop?: string; stage?: string };
+  nearby?: { id: string; where: string }[];
 }
 /** The city's lines as a mind run sees them: those that board at each place, and every stop's name. */
 interface Transit { lines: Record<string, { line: string; name: string }[]>; stops: Record<string, Record<string, string>> }
