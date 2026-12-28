@@ -63,7 +63,7 @@ export function berlinFriedrichstrasseBoards(map?: CityMap): DepartureBoardMount
         spec: {
           stationId: "berlin-friedrichstrasse",
           platformLabel: "Gl. 5",
-          stopIds: ["friedrichstrasse"],
+          stopIds: ["friedrichstrasse-r"],
           services: sBahnServices,
           formatService: formatBerlinService,
         },
@@ -84,7 +84,7 @@ export function berlinFriedrichstrasseBoards(map?: CityMap): DepartureBoardMount
         spec: {
           stationId: "berlin-friedrichstrasse",
           platformLabel: "Gl. 6",
-          stopIds: ["friedrichstrasse-r"],
+          stopIds: ["friedrichstrasse"],
           services: sBahnServices,
           formatService: formatBerlinService,
         },

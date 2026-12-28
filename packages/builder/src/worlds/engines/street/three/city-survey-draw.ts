@@ -14,7 +14,7 @@ import type { DetailIndex, Owned, TileItems } from "./city-detail-index.ts";
 import { edgeFace, jitter, lerp2, seedAt } from "./city-detail-parts.ts";
 import { SIDEWALK_Y } from "./city-detail-streets.ts";
 import { HALF_GAUGE, TRAM_WIRE } from "./city-detail-rails.ts";
-import { LAYERS } from "./city-ground-layers.ts";
+import { Layer } from "./city-ground-layers.ts";
 import { SurveySurface, surveyGround } from "./city-survey-paving.ts";
 import { drawSurveyObjects } from "./city-survey-objects.ts";
 import { loadParkedVehicles } from "./city-survey-vehicles.ts";
@@ -24,9 +24,7 @@ export { loadParkedVehicles, surveyGround };
 
 const metres = (m: number): number => m / CITY_UNIT;
 // The survey's layers lie over all of the map's, so its ground covers theirs whatever their heights.
-const PAVING = LAYERS, KERB = LAYERS + 1, SET_IN = LAYERS + 2, PAINT = LAYERS + 3, RAIL = LAYERS + 4;
-/** The ground layers of a tile that draws a survey. */
-export const SURVEY_LAYERS = LAYERS + 5;
+const { surveyPaving: PAVING, surveyKerb: KERB, surveySetIn: SET_IN, surveyPaint: PAINT, surveyRail: RAIL } = Layer;
 
 const ROAD_LEVEL = WAY_Y + .0066, KERB_WIDTH = metres(.3), GUTTER = metres(.38);
 interface Finish { color: Rgb; surface: number }

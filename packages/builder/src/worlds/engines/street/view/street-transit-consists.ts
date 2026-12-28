@@ -7,6 +7,7 @@ import { materialRgb, type TrafficInstance, type TrafficPose } from "../../../sh
 import type { CityMap, MapCover } from "../layout/city-map-data.ts";
 import { railFollower, type RailFollower } from "../layout/city-rail-follow.ts";
 import { cityDriveSide } from "../layout/city-traffic-config.ts";
+import { serviceTrack } from "../layout/city-station-tracks.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { birHakeimRails, birHakeimTrainAt } from "../layout/paris-bir-hakeim-track.ts";
 import { stationPlatforms, stationRails } from "../three/berlin-hbf-platforms.ts";
@@ -152,7 +153,7 @@ export function onSurveyedStreet<T extends TrafficPose>(pose: T, city: string | 
 }
 
 function fleetRails(map: CityMap, kind: "tram" | "rail" | "metro", pose: TrafficPose): RailFollower {
-  const rails = railFollower(map, kind), hall = pose.service === "line-m6" ? birHakeimHall(map) : null;
+  const [x = 0, , z = 0] = pose.at ?? [], rails = serviceTrack(map.city, pose.service, x, z, pose.heading ?? 0) ?? railFollower(map, kind), hall = pose.service === "line-m6" ? birHakeimHall(map) : null;
   return hall ? birHakeimRails(hall, rails) : rails;
 }
 
