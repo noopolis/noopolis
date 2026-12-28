@@ -33,15 +33,28 @@ const minuteOf = (time: string): number => {
   return hours * 60 + minutes;
 };
 
+/** Groups co-located apartment teams (same mapBuilding or <=16m mapAt) under one canonical building id. */
+function buildingOf(project: Society, team: Society["teams"][number]): string | undefined {
+  if (team.mapBuilding !== undefined) return "bldg:" + String(team.mapBuilding);
+  if (team.groupType !== "Household" || !team.mapAt) return undefined;
+  const p = team.mapAt;
+  const peers = project.teams.filter((other) => other.groupType === "Household" && other.mapAt && (() => {
+    const q = other.mapAt!, cos = Math.cos((p[0] + q[0]) * Math.PI / 360);
+    return Math.hypot(p[0] - q[0], (p[1] - q[1]) * cos) * 111_320 <= 16;
+  })()).map((other) => other.id).sort();
+  return peers.length > 1 ? peers[0] : undefined;
+}
+
 /** The places a mind may go, each with its bundles; while the Clothing package is installed every home has a wardrobe. */
 function places(project: Society): HeadlessSocietyInput["places"] {
   const dressed = !!readClothing(project);
   const withWardrobe = (bundles: AttachedBundle[]): AttachedBundle[] => (bundles.some((entry) => entry.bundle === "wardrobe") ? bundles
     : [...(bundles.length ? bundles : defaultBundles(false)), { bundle: "wardrobe" }]);
   const teams = mindPlaceTeams(project).map((team) => {
-    const home = team.groupType === "Household";
+    const home = team.groupType === "Household", building = buildingOf(project, team);
     return {
       id: team.id, name: team.name, kind: home ? "home" as const : SHOP.test(team.name) ? "shop" as const : "work" as const,
+      ...(building && { building }),
       label: team.buildingUse ?? (home ? "home" : team.groupType?.toLowerCase() ?? "place"),
       bundles: home && dressed ? withWardrobe(team.bundles ?? []) : team.bundles ?? [], members: placeMembers(project, team),
       hours: placeWindows(project, team.id),

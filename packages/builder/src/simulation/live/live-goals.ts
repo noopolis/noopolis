@@ -109,13 +109,19 @@ export function bindAllPlaceWalkNodes(world: LiveWorld, session: SessionSettings
     if (!Array.isArray(target) || target.length < 3) continue;
     const [tx = 0, ty = 0, tz = 0] = target;
     let bestNode: number | undefined, bestDist = Infinity;
+    let sharedDoor: number | undefined, sharedDist = 0.5 ** 2;
     for (const nodeIdx of component) {
-      if (used.has(nodeIdx)) continue;
       const pose = nodes[nodeIdx];
       if (!pose) continue;
       const dx = (pose[0] ?? 0) - tx, dy = (pose[1] ?? 0) - ty, dz = (pose[2] ?? 0) - tz;
       const d2 = dx * dx + dy * dy + dz * dz;
-      if (d2 < bestDist) { bestDist = d2; bestNode = nodeIdx; }
+      if (used.has(nodeIdx)) {
+        if (d2 <= sharedDist) { sharedDist = d2; sharedDoor = nodeIdx; }
+      } else if (d2 < bestDist) { bestDist = d2; bestNode = nodeIdx; }
+    }
+    // Flats sharing a door must not gain shortcuts to other points along the sidewalk.
+    if (bestDist > 0.5 ** 2 && sharedDoor !== undefined) {
+      bestNode = sharedDoor;
     }
     if (bestNode !== undefined) {
       place.at = bestNode;

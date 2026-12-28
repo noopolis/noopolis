@@ -15,7 +15,7 @@ interface WakeAnchor { place: string; day: number; people: string; holding: stri
 
 const QUIET_ACT = new Set(["read", "work", "tinker", "call", "scroll", "bath"]);
 const AMBIENT_ACT = new Set(["tv", "game", "stove", "fridge", "sink", "window"]);
-const HIGH_WAKE = /\b(?:called|a message|offered|health|emergency|107|cough|fever|symptoms|civic|bumped into|abruptly|woke you)\b/i;
+const HIGH_WAKE = /\b(?:called|a message|offered|health|emergency|107|cough|fever|symptoms|civic|bumped into|walking with|heading (?:out|downstairs) to|waiting downstairs to|abruptly|woke you)\b/i;
 const MED_WAKE = /^(?:arrived|neighbor arrived|.+ is ready|at |it is |schedule|woke up|browsing|moved room|finished task|finished checkout)/i;
 const FAST_FORWARD_RATE = 30;
 
@@ -87,7 +87,7 @@ export function createAutonomy(options: AutonomyOptions) {
     if (priority <= 1 && (view.simRate ?? 1) >= FAST_FORWARD_RATE) return;
     const now = nowSec(atBeat);
     const h = hash(seed + "/lag/" + id + "/" + atBeat + "/" + reason);
-    const [minSec, maxSec] = /^bumped into /i.test(reason)
+    const [minSec, maxSec] = /^(?:bumped into |walking with |.+ is (?:heading (?:out|downstairs)|waiting downstairs) to )/i.test(reason)
       ? [2, 5]
       : reason === "called?" || reason === "called"
         ? [3, 8]

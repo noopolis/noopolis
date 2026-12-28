@@ -5,11 +5,11 @@ import * as React from "react";
 import { LIVE_SKY_EVENT, liveSky, withSteeredAgents } from "../shared/index.ts";
 import { boardingLines, isBodyAct, type SessionInput } from "../../simulation/live/index.ts";
 import { frameTime, type FrameReply } from "./live-log.ts";
-import { buildSameBuilding, livePassingEncounters, type LiveNearby } from "./live-encounters.ts";
+import { createEncounterTracker, placeBuildings, type LiveNearby } from "./live-encounters.ts";
 
 /** A rider's line, vehicle, boarding stop and walk stage, and the stop its vehicle stands at. */
 export interface LiveRiding { line: string; vehicle?: string; board?: string; stop?: string; stage?: string }
-export interface LiveWhereabouts { sleeping?: boolean; activity?: string; id: string; place?: string; from?: string; to?: string; moving: boolean; progress?: number; riding?: LiveRiding; waiting?: true; nearby?: LiveNearby[] }
+export interface LiveWhereabouts { sleeping?: boolean; activity?: string; id: string; place?: string; from?: string; to?: string; moving: boolean; progress?: number; y?: number; riding?: LiveRiding; waiting?: true; nearby?: LiveNearby[] }
 
 /** Passes the minds' moves to the world worker and tells them where everyone is after each frame. */
 export function useMindBridge(worker: React.RefObject<Worker | null>, project: Society, output: FrameReply | null, input: SessionInput | undefined, speed = 1): void {
@@ -23,14 +23,15 @@ export function useMindBridge(worker: React.RefObject<Worker | null>, project: S
   }, [worker]);
   const asleep = React.useMemo(() => householdSleep(project), [project]);
   const activityOf = React.useMemo(() => householdActivity(project), [project]);
-  const sameBuilding = React.useMemo(() => buildSameBuilding(project), [project]);
+  const tracker = React.useMemo(() => createEncounterTracker(project, 1, input?.places), [project, input?.places]);
+  const buildings = React.useMemo(() => placeBuildings(project, input?.places), [project, input?.places]);
   const transit = React.useMemo(() => (input ? boardingLines(input) : undefined), [input]);
   React.useEffect(() => {
     if (!output || !input) return;
     const minute = output.localMinute ?? input.settings.startMinute + output.simTime / 60;
     const stops = new Map((output.frame.vehicles ?? []).map((vehicle) => [vehicle.id, vehicle.stop]));
     const sleepingIds = new Set(output.frame.agents.filter((agent) => (agent.place || !agent.to) && asleep(agent.id, agent.place, minute)).map((agent) => agent.id));
-    const encounters = livePassingEncounters(output.frame.agents, sleepingIds, sameBuilding);
+    const encounters = tracker.detect(output.frame.agents, sleepingIds, output.frame.tick);
     const agents: LiveWhereabouts[] = output.frame.agents.map((agent) => {
       const moving = agent.place === undefined && agent.to !== undefined;
       const sleeping = sleepingIds.has(agent.id);
@@ -40,11 +41,12 @@ export function useMindBridge(worker: React.RefObject<Worker | null>, project: S
       return {
         ...(sleeping && { sleeping: true }),
         ...(act && act !== "day" && { activity: act }),
-        ...(near?.length && { nearby: near }),
+        nearby: near ?? [],
         id: agent.id, moving,
         ...(agent.awaitingEntry && { waiting: true as const }),
         ...(agent.place !== undefined && { place: agent.place }), ...(agent.from !== undefined && { from: agent.from }),
         ...(agent.to !== undefined && { to: agent.to }), ...(agent.progress !== undefined && { progress: agent.progress }),
+        ...(agent.at?.[1] !== undefined && { y: Math.round(agent.at[1] * 100) / 100 }),
         ...(agent.service && { riding: {
           line: agent.service, ...(agent.vehicleId && { vehicle: agent.vehicleId }), ...(agent.board && { board: agent.board }), ...(agent.stage && { stage: agent.stage }),
           ...(agent.vehicleId && stops.get(agent.vehicleId) && { stop: stops.get(agent.vehicleId) as string }),
@@ -68,12 +70,12 @@ export function useMindBridge(worker: React.RefObject<Worker | null>, project: S
     const tick = output.frame.tick, time = frameTime(output, input) ?? "";
     const simTimeSec = Number.isFinite(output.simTime) ? input.settings.startMinute * 60 + output.simTime : (moment.day * 1440 + moment.minute) * 60;
     const send = (): void => { window.dispatchEvent(new CustomEvent("noopolis-live-frame", { detail: { projectId, tick, time, simTimeSec, simRate: speed, agents, transit, moment,
-      ...(vitals && { vitals }), ...(tickMinutes && { tickMinutes }), ...(weather && { weather }), ...(civic && { civic }) } })); };
+      ...(Object.keys(buildings).length && { buildings }), ...(vitals && { vitals }), ...(tickMinutes && { tickMinutes }), ...(weather && { weather }), ...(civic && { civic }) } })); };
     // A panel that opens after the frame (the Systems camera wall) asks for the newest one, so a paused world still shows.
     send();
     window.addEventListener("noopolis-live-frame-request", send);
     return () => window.removeEventListener("noopolis-live-frame-request", send);
-  }, [output, input, projectId, transit, asleep, activityOf, sameBuilding, speed]);
+  }, [output, input, projectId, transit, asleep, activityOf, tracker, buildings, speed]);
 }
 
 /** The society as the live world runs it, with the agents its minds steer named in the session. */

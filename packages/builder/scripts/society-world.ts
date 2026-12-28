@@ -8,7 +8,7 @@ import type { DecisionTargets } from "./chat-decision.ts";
 import { closedHours, type AgentMindSpec, type MindPlace, type WorldView } from "./society-bodies.ts";
 import { passingPeople, settleEncounters, speakPassing, type NearbyEncounter } from "./society-encounters.ts";
 import { createHomePropMemory, homeRoomExits, homeRoomOf, homeRoomPropTargets, homeRoomThings, homeSignVisible, isGroceryItem, sleepArousalStrength } from "./society-home-rooms.ts";
-import { abandonBasket, shopTargets, basketHoldingText, createShopFloor, isBrowseableShop, shopSectionNames, shopVisibleThings, type ShopFloor } from "./society-shop-browse.ts";
+import { abandonBasket, shopTargets, basketHoldingText, createShopFloor, isBrowseableShop, shopSectionCoords, shopSectionNames, shopVisibleThings, type ShopFloor } from "./society-shop-browse.ts";
 import { aboard, leavableStop, lineNameOf, NO_TRANSIT, stopNameOf, vehicleId, type Riding } from "./society-transit.ts";
 import { decisionTargetsOf } from "./society-world-targets.ts";
 
@@ -134,7 +134,7 @@ export function createWorld(options: WorldOptions) {
   };
   const isSleeping = (id: string): boolean => Boolean(options.isAsleep?.(id) ?? view.where(id).sleeping);
   const roomOf = (id: string): string | undefined => homeRoomOf(placeOf(id)?.kind, of(id).spot, view.where(id).activity, isSleeping(id));
-  const earshot = (id: string): Earshot & { room?: string } => { const room = roomOf(id) ?? (placeOf(id)?.kind === "home" ? "living room" : undefined); return { spot: of(id).spot, outside: of(id).outside, ...(room && { room }) }; };
+  const earshot = (id: string): Earshot => { const p = placeOf(id), s = of(id), room = roomOf(id) ?? (p?.kind === "home" ? "living room" : undefined), xy = shopSectionCoords(shopFloorOf(p), s.spot); return { spot: s.spot, outside: s.outside, ...(room && { room }), ...(xy && { xy }) }; };
   const nextTo = (a: string, b: string): boolean => {
     const pa = placeOf(a);
     return !!pa && pa === placeOf(b) && (of(a).spot ?? "") === (of(b).spot ?? "") && roomOf(a) === roomOf(b) && of(a).outside === of(b).outside;
@@ -251,9 +251,9 @@ export function createWorld(options: WorldOptions) {
       heardBy.push(listenerId);
       heardDetails.push({ agent: listenerId, ...got, speaker: got.speaker ?? undefined });
       const awaited = listener.waitingFor && !/^\d{1,2}:\d{2}$/.test(listener.waitingFor) && got.text.toLowerCase().includes(listener.waitingFor.toLowerCase().replace(/^@/, ""));
-      const sameRoom = !at.room || !listenerAt.room || at.room === listenerAt.room;
+      const sameZone = (!at.room || !listenerAt.room || at.room === listenerAt.room) && (!at.xy || !listenerAt.xy || (at.spot ?? "") === (listenerAt.spot ?? ""));
       if (called || awaited) { if (called) someoneCalled = true; options.wake(listenerId, called ? (got.text.includes("?") ? "called?" : "called") : "heard " + listener.waitingFor); }
-      else if (got.band === "clear" || (got.band === "partial" && (sameRoom || got.text.includes("?")))) ambientWakes.push([listenerId, got.text.includes("?") ? "heard?" : "heard"]);
+      else if (got.band === "clear" || (got.band === "partial" && (sameZone || got.text.includes("?")))) ambientWakes.push([listenerId, got.text.includes("?") ? "heard?" : "heard"]);
     }
     if (!someoneCalled) for (const [listenerId, why] of ambientWakes) options.wake(listenerId, why);
     return { heardBy, heardDetails };

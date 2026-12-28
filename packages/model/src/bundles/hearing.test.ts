@@ -63,4 +63,20 @@ describe("hearing", () => {
     expect(hear(line({ at: kitchen, volume: "shout" }), listener({ at: bath }), 1, "run")?.band).toBe("clear");
     expect(hear(line({ at: kitchen, volume: "normal" }), listener({ at: living }), 1, "run")?.band).toBe("partial");
   });
+
+  it("attenuates speech across 2D floor coordinates (same aisle clear, adjacent aisle partial, across store gist)", () => {
+    const aisle1 = { spot: "aisle 1", outside: false, xy: [0, 6] as const };
+    const aisle2 = { spot: "aisle 2", outside: false, xy: [6, 6] as const };
+    const checkout = { spot: "checkout", outside: false, xy: [12, 6] as const };
+    const entrance = { spot: "entrance", outside: false, xy: [13, 8] as const };
+    expect(spotDistance(aisle2, { spot: "aisle 2", outside: false, xy: [6, 6] })).toBe(1);
+    expect(spotDistance(checkout, entrance)).toBe(2.2);
+    expect(spotDistance(aisle1, aisle2)).toBe(6);
+    expect(spotDistance(aisle1, checkout)).toBe(12);
+    expect(hear(line({ at: aisle2, volume: "normal" }), listener({ at: aisle2 }), 1, "run")?.band).toBe("clear");
+    expect(hear(line({ at: checkout, volume: "normal" }), listener({ at: entrance }), 1, "run")?.band).toBe("clear");
+    expect(hear(line({ at: aisle2, volume: "normal" }), listener({ at: aisle1 }), 1, "run")?.band).toBe("partial");
+    expect(hear(line({ at: aisle1, volume: "normal" }), listener({ at: checkout }), 1, "run")?.band).toBe("gist");
+    expect(hear(line({ at: aisle1, volume: "shout" }), listener({ at: checkout }), 1, "run")?.band).toBe("clear");
+  });
 });

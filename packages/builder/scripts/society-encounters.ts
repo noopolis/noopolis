@@ -1,10 +1,17 @@
 // Decoupled proximity & route-overlap encounter detection and passing speech for stairs, hallways, and streets.
 // Works both with live 3D coordinates (browser) and route-progress fallbacks (headless runs).
-import { bodyHearing, hear, type Volume, type WakePerson } from "@noopolis/model";
+import { bodyHearing, hear, type Earshot, type Volume, type WakePerson } from "@noopolis/model";
 import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
 import type { AgentState } from "./society-world-types.ts";
 
-export interface NearbyEncounter { id: string; where: string }
+/** Where the other body is, seen by the walker: at its side, a step ahead or behind on the same way, or going past. */
+export type EncounterRelation = "together" | "ahead" | "behind" | "passing";
+export interface NearbyEncounter {
+  id: string;
+  where: string;
+  relation?: EncounterRelation | undefined;
+  distanceM?: number | undefined;
+}
 
 export interface PassingBody {
   id: string;
@@ -62,9 +69,21 @@ export function detectRouteEncounters(
   return out;
 }
 
-/** Formats an encounter location smoothly for natural wake perception ("passing on the stairs", "passing on the street"). */
-export const passingPhrase = (where: string): string =>
-  where === "stairs" ? "passing on the stairs" : where === "hallway" ? "passing in the hallway" : "passing on the street";
+const PHRASES: Record<EncounterRelation, { stairs: string; hallway: string; street: string }> = {
+  ahead: { stairs: "walking just ahead of you on the stairs", hallway: "just ahead of you in the hallway", street: "walking just ahead of you on the street" },
+  behind: { stairs: "walking right behind you on the stairs", hallway: "right behind you in the hallway", street: "walking just behind you on the street" },
+  together: { stairs: "on the stairs with you", hallway: "walking with you in the hallway", street: "walking alongside you on the street" },
+  passing: { stairs: "passing on the stairs", hallway: "passing in the hallway", street: "passing on the street" },
+};
+
+/** Formats an encounter smoothly for natural wake perception ("passing on the stairs", "walking alongside you on the street"). */
+export const passingPhrase = (where: string, relation: EncounterRelation = "passing"): string =>
+  PHRASES[relation][where === "stairs" || where === "hallway" ? where : "street"];
+
+const walksWith = (entry: NearbyEncounter): boolean => entry.relation !== undefined && entry.relation !== "passing";
+
+/** Past this many metres a voice on the move carries by its real distance; closer, it is as clear as at one spot. */
+const CLOSE_TALK_M = 3.5;
 
 /** Resolves all awake passing encounters for every agent (prefers live 3D `where.nearby`, falls back to route progress). */
 export function resolvePassingMap(agents: readonly AgentMindSpec[], view: WorldView): Map<string, NearbyEncounter[]> {
@@ -72,9 +91,9 @@ export function resolvePassingMap(agents: readonly AgentMindSpec[], view: WorldV
   let hasLive = false;
   for (const agent of agents) {
     const near = view.where(agent.id).nearby;
-    if (near?.length) {
+    if (near !== undefined) {
       hasLive = true;
-      out.set(agent.id, [...near]);
+      if (near.length) out.set(agent.id, [...near]);
     }
   }
   if (hasLive) return out;
@@ -100,9 +119,10 @@ export function settleEncounters(
       const prev = lastSeen.get(pair);
       if (prev !== undefined && Math.abs(view.minute - prev) < ENCOUNTER_COOLDOWN_MIN) continue;
       lastSeen.set(pair, view.minute);
-      log("encounter", { agent: id, with: entry.id, where: entry.where });
-      wake(id, "bumped into " + nameOf(entry.id) + " on the " + entry.where);
-      wake(entry.id, "bumped into " + nameOf(id) + " on the " + entry.where);
+      log("encounter", { agent: id, with: entry.id, where: entry.where, ...(entry.relation && { relation: entry.relation }) });
+      const met = walksWith(entry) ? "walking with " : "bumped into ";
+      wake(id, met + nameOf(entry.id) + " on the " + entry.where);
+      wake(entry.id, met + nameOf(id) + " on the " + entry.where);
     }
   }
   return map;
@@ -121,7 +141,7 @@ export function passingPeople(
     .map((entry) => ({
       name: nameOf(entry.id) + " @" + (handles.get(entry.id) ?? entry.id),
       staff: false,
-      at: passingPhrase(entry.where),
+      at: passingPhrase(entry.where, entry.relation),
       sitting: false,
     }));
 }
@@ -155,14 +175,18 @@ export function speakPassing(args: {
     const listener = state.get(entry.id);
     if (!listener || view.where(entry.id).sleeping) continue;
     const spec = specs.get(entry.id);
+    const outside = whereLabel === "street";
+    const far = entry.distanceM !== undefined && entry.distanceM > CLOSE_TALK_M ? entry.distanceM : undefined;
+    const from: Earshot = { spot: whereLabel, outside, ...(far !== undefined && { xy: [0, 0] as const }) };
+    const at: Earshot = far === undefined ? from : { spot: whereLabel + ":far", outside, xy: [far, 0] };
     const got = hear(
-      { id: lineId, text, volume, speaker: nameOf(speaker), at: { spot: whereLabel, outside: whereLabel === "street" } },
-      { id: entry.id, name: nameOf(entry.id), at: { spot: whereLabel, outside: whereLabel === "street" }, hearing: bodyHearing(spec?.senses), knows: (who) => who === nameOf(speaker) && (spec?.knows ?? []).includes(speaker) },
+      { id: lineId, text, volume, speaker: nameOf(speaker), at: from },
+      { id: entry.id, name: nameOf(entry.id), at, hearing: bodyHearing(spec?.senses), knows: (who) => who === nameOf(speaker) && (spec?.knows ?? []).includes(speaker) },
       0.85, seed,
     );
     if (!got) continue;
     const handle = handles.get(entry.id) ?? "";
-    const called = to === entry.id || new RegExp("@" + handle + "\\b", "i").test(got.text) || nearby.length === 1;
+    const called = walksWith(entry) || to === entry.id || new RegExp("@" + handle + "\\b", "i").test(got.text) || nearby.length === 1;
     listener.heard.push({ ...got, line: lineId, minute: view.minute, place: placeKey, called, read: false, spot: whereLabel });
     if (listener.heard.length > 120) listener.heard.splice(0, listener.heard.length - 120);
     log("heard", { agent: entry.id, line: lineId, band: got.band, text: got.text });

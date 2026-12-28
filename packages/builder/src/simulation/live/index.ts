@@ -42,3 +42,4 @@ export { layoutDoor, momentDigest, PASS_RADIUS, traceArm, type ArmReading } from
 export { passersBy, type ArmPassing, type ArmPassingRecord } from "./branch-passing.ts";
 export { clipSales, compareSales, liveMoneyOf, serviceAt, type LiveMoney, type ArmSales, type ArmTill, type ArmVisit, type ArmWage, type ServiceTally, type SalesComparison, type SalesTally } from "./branch-sales.ts";
 export type { ArmSummary, BranchComparison, FirstDifference } from "./branch-compare.ts";
+export * from "./live-encounters.ts";

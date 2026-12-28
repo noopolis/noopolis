@@ -9,8 +9,8 @@ describe("live 3D passing encounters", () => {
       { id: "rosa", from: "home-rosa", to: "dia-market", progress: 0.14, at: [11.5, 3.8, 5.4, 0] },
       { id: "tomas", from: "home-ines-tomas", to: "dia-market", progress: 0.14, at: [10.2, 9.5, 5.1, 0] },
     ], new Set(), sameBlock);
-    expect(near.get("lucia")).toEqual([{ id: "rosa", where: "stairs" }]);
-    expect(near.get("rosa")).toEqual([{ id: "lucia", where: "stairs" }]);
+    expect(near.get("lucia")).toEqual([{ id: "rosa", where: "stairs", relation: "ahead", distanceM: 1.7 }]);
+    expect(near.get("rosa")).toEqual([{ id: "lucia", where: "stairs", relation: "behind", distanceM: 1.7 }]);
     expect(near.get("tomas")).toBeUndefined();
   });
 });

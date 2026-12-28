@@ -6,6 +6,7 @@ import { findItem, isVolume, MOLTNET, networkName, readItemRef, reachableNetwork
 import type { AgentTool, MoltnetTransport, SocietyModule } from "./society-payload.ts";
 import type { HeardDetail, World } from "./society-world.ts";
 import { networkRoom } from "./society-networks.ts";
+import { parseCompanionGo } from "./society-companions.ts";
 import { homeRoomOf, resolveHomeRoom } from "./society-home-rooms.ts";
 import { basketTotal, collectHold, holdsForAgent, inspectShopSection, pickShelfItem, resolveShopSection, returnBasketItem } from "./society-shop-browse.ts";
 import { useThing } from "./society-use.ts";
@@ -20,11 +21,12 @@ export interface VerbOptions {
   networks: readonly NetworkSpec[];
   /** The private room two agents' phones share. */
   phoneRoom: (a: string, b: string) => string;
-  /** The agent walks or rides to a place. */
-  goPlace: (agent: string, place: string) => void;
+  /** The agent walks or rides to a place, maybe with someone. A string it returns is what the agent is told. */
+  goPlace: (agent: string, place: string, companionId?: string) => unknown;
+  /** Where following someone leads, when they are about to leave or on their way. */
+  followTarget?: (companionId: string) => string | undefined;
   /** The agent walks to the stop serving where it stands and boards the line there. */
   board: (agent: string, line: string, name: string) => void;
-  /** The agent gets off its vehicle at the stop it stands at. */
   /** Gets a rider off at the next stop, or at the stop serving place `to`. */
   leave: (agent: string, stop: string, to?: string) => void;
   /** A line for the run log: "hands cash 4 to Max". */
@@ -159,11 +161,22 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
     };
 
   const go: Handler = (params) => {
-      const to = str(params, "to");
+      const asked = parseCompanionGo(str(params, "to"), who), to = asked.placeQuery;
+      const companionId = asked.companionId === agentId ? undefined : asked.companionId;
       const place = world.placeOf(agentId);
       if (world.fixed(agentId)) return fixedHere(place?.name);
+      const followId = companionId && !to ? options.followTarget?.(companionId) ?? world.walkingTo(companionId) : undefined;
+      const followed = followId ? world.places.get(followId) ?? world.places.get(followId.split("/")[0] ?? "") : undefined;
+      if (companionId && !to && !followed) {
+        const compPlace = world.placeOf(companionId);
+        const sameBlock = Boolean(place && compPlace && (compPlace === place || (place.building && place.building === compPlace.building)));
+        if (!sameBlock) return world.nameOf(companionId) + " is not heading anywhere from here right now.";
+        me().waitingFor = "@" + (world.handles.get(companionId) ?? companionId);
+        world.log("wait", { agent: agentId, for: me().waitingFor });
+        return "You wait by the door to walk with " + world.nameOf(companionId) + ".";
+      }
       const target = world.find([...world.places.values()].map((entry) => entry.name), to) ?? [...world.places.values()].find((entry) => entry.id === to)?.name;
-      const dest = [...world.places.values()].find((entry) => entry.name === target);
+      const dest = followed ?? [...world.places.values()].find((entry) => entry.name === target);
       if (place?.setup.space === "vehicle" && !dest) return "You are on the " + place.name + ". Name a place to get off for, or leave at a stop.";
       if (dest && dest !== place && (place?.setup.space === "vehicle" || world.onLine(agentId))) {
         // The live run holds the leave until the vehicle stands at a stop serving that place.
@@ -179,7 +192,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         return "You walk to the stop for the " + line.name + " and wait for it.";
       }
       const shop = world.shopFloor(place);
-      const section = place && shop ? resolveShopSection(shop, to) : undefined;
+      const section = place && shop && !followed ? resolveShopSection(shop, to) : undefined;
       if (place && shop && section) {
         const agent = me();
         Object.assign(agent, { spot: section.name, since: world.time(), outside: false, sitting: false });
@@ -201,7 +214,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         options.wake(agentId, "browsing");
         return "You walk to " + section.name + ". " + view.text + (present.length ? " Here: " + present.map(world.nameOf).join(", ") + "." : "");
       }
-      const homeRoom = place?.kind === "home" ? resolveHomeRoom(to) : undefined;
+      const homeRoom = place?.kind === "home" && !followed ? resolveHomeRoom(to) : undefined;
       if (place && homeRoom) {
         const agent = me();
         if (world.roomOf(agentId) === homeRoom && !agent.outside && agent.spot !== "doorway") return "You are already in the " + homeRoom + ".";
@@ -220,7 +233,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         const here = present.map((other) => world.nameOf(other) + (world.sleeping(other) ? " (asleep)" : ""));
         return "You walk into the " + homeRoom + "." + (here.length ? " Here: " + here.join(", ") + "." : " Nobody else is in here.");
       }
-      const spot = place && world.find(place.setup.spots.map((entry) => entry.name), to);
+      const spot = place && !followed && world.find(place.setup.spots.map((entry) => entry.name), to);
       if (place && spot) {
         const agent = me();
         if (agent.spot === spot && !agent.outside) return "You are already at the " + spot + ".";
@@ -239,9 +252,9 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         if (unpaid > 0) return "You still have unpaid items in your basket ($" + unpaid + "). Pay at checkout or put them back on a shelf first.";
         const refused = world.refusal(agentId, dest.id);
         if (refused) return refused;
-        options.goPlace(agentId, dest.id);
-        world.log("go", { agent: agentId, place: dest.id });
-        return "On the way to " + dest.name + ".";
+        const note = options.goPlace(agentId, dest.id, companionId);
+        world.log("go", { agent: agentId, place: dest.id, ...(companionId && { with: companionId }) });
+        return typeof note === "string" ? note : "On the way to " + dest.name + (followed && companionId ? " with " + world.nameOf(companionId) : "") + ".";
       }
       return "No place or spot called " + to + ". Look under Exits for where you can go.";
     };

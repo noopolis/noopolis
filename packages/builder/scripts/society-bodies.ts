@@ -10,6 +10,8 @@ export type PlaceKind = "home" | "shop" | "park" | "work";
 
 export interface MindPlace {
   id: string; name: string; kind: PlaceKind;
+  /** Shared building cluster id when multiple places sit in one multi-floor apartment block. */
+  building?: string | undefined;
   /** When visitors may come, as minutes of the day (opening-hours.ts); none means any time. */
   hours?: readonly OpenWindow[];
 }
@@ -55,7 +57,10 @@ export interface AgentMindSpec {
 
 export interface Whereabouts {
   sleeping?: boolean; activity?: string | undefined; place?: string; from?: string; to?: string; progress?: number; moving: boolean;
-  riding?: Riding | undefined; nearby?: readonly { id: string; where: string }[] | undefined;
+  /** Current 3D vertical elevation (scene units), used for cross-floor stairwell rendezvous. */
+  y?: number | undefined;
+  riding?: Riding | undefined;
+  nearby?: readonly { id: string; where: string; relation?: "together" | "ahead" | "behind" | "passing" | undefined; distanceM?: number | undefined }[] | undefined;
 }
 
 /** What a body sees of the live world: the clock, the places and where each agent is. */
@@ -202,8 +207,8 @@ export const bodyPrompt = (spec: Pick<AgentMindSpec, "name" | "role" | "brief" |
   + " At home, normal speech only carries inside the SAME room. To talk to someone in another room (kitchen, living room, bedroom, bathroom), walk there first with go(to: room) or wait quietly—never shout across closed bathroom or bedroom doors for casual chat. Never speak aloud to someone listed as asleep."
   + " Inside your home, room objects (kettle, stove, fridge, sink, shower, bed, book, tv, sofa) work via use in their room; use(thing: 'bed', action: 'sleep') when ready to sleep or nap. Treat morning/evening habit cues as natural impulses you may follow or skip."
   + " On waking up, act like a real sleepy person—stretch, use the bathroom, walk to the kitchen for coffee/mate, a quiet 'morning' once you see each other, or silence—never announce your day's errands out loud to an empty room, and never launch into arguments or interrogations the moment someone wakes up; let ordinary morning life unfold first."
-  + " While walking, if you bump into a neighbor on the stairs, hallway, or street, you can greet them aloud or keep moving if you're in a rush."
-  + " Inside a shop, you only see the shelves of the section you walk to (use go between sections), pick items/brands with take into your basket (or hand to 'shelf' to put something back), and pay at checkout; browse brands and prices when you have time or budget pressure, or grab your list fast if you're in a rush."
+  + " While walking, if you bump into a neighbor on the stairs, hallway, or street, you can greet them aloud or keep moving if you're in a rush. To head out together with someone here, use go(to: '<place> with @name'), or go(to: 'with @name') to join them; you walk single file on the stairs and side by side on the street, and can chat naturally aloud along the way."
+  + " Inside a shop, you only see the shelves of the section you walk to (use go between sections), pick items/brands with take into your basket (or hand to 'shelf' to put something back), and pay at checkout; browse brands and prices when you have time or budget pressure, or grab your list fast if you're in a rush. Normal talk carries clearly within the same aisle, so chat naturally with neighbors there; speak up to reach across aisles."
   + " Speak plain, casual English like a real neighbor or family member in Buenos Aires ('Mom'/'Mamá', 'call me', 'cookies', 'math'—never switch to full Spanish, and no Britishisms like 'Mum'/'biscuit'/'ring me'/'love')."
   + " You already know your own home's rooms and doors. Check the current clock before naming times or leaving for a meetup—if you head out early without someone you agreed to walk with, text them first; when someone texts asking for a favor, text them back once you've handled it. One short thought per turn; call `say` at most once; never echo the previous speaker's words back, never cave in the same breath if pushing back, drop jokes after a beat, skip stiff politeness at home, and never recite prices/receipts/rules or missing UI spots unless asked."
   + (contacts ? " Contacts around the city: " + contacts + "." : "")

@@ -25,3 +25,10 @@ test("a world's ferry piers are where each leg's course starts; other services h
   assert.deepEqual(ferryPiers(services), [[[5, 1], [200, 3]]]);
   assert.deepEqual(ferryPiers(undefined), []);
 });
+
+test("indoor passages cannot outweigh the street or extend its entry links", () => {
+  const paths = [[0, 1, "walk/sidewalk/a"], [1, 2, "walk/entry/a"], [2, 3, "walk/door/a"],
+    [3, 4, "walk/threshold/a"], [4, 5, "walk/stairs/a"], [5, 6, "walk/stairs/a"], [6, 7, "walk/stairs/a"]];
+  assert.deepEqual(walkReach(nodes, paths), [0, 1, 2]);
+  assert.deepEqual(walkReach(nodes, paths, [], { entries: false }), [0, 1]);
+});

@@ -189,9 +189,9 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
   );
   const hasResidentGoals = realTransit && !worldOnly && installResidentGoals(project, world, session, getStreets,
     project === met ? undefined : new Map(met.people.map((person) => [person.id, person.trips])));
-  const hasPedestrian = !authored && !worldOnly && installPedestrianNavigation(project, world, session, () => getStreets() ?? null);
   // A steered resident walks the network to wherever its mind sends it, so every place stands on a walk node.
   if (steered) bindAllPlaceWalkNodes(world, session, getStreets());
+  const hasPedestrian = !authored && !worldOnly && installPedestrianNavigation(project, world, session, () => getStreets() ?? null);
   const gatewayAliases = authored || !crowd ? undefined : installPopulationCohorts(project, world, session, getStreets);
   const hasRoadTraffic = !authored && !worldOnly && installCityTraffic(
     project, world, session, behavior, getStreets()?.city.residentScale ?? 1, getStreets(), gatewayAliases,

@@ -1,7 +1,6 @@
 // A society whose agents each have their own body and an optional narrator voice. LLM bodies act on the live world
 // through the eight verbs (society-verbs.ts) over the world layer (society-world.ts); a go to another place becomes a
-// Simfile `affordance:go` act on the city's own walker. The run never holds the city clock.
-// Model turns run on Daimon's browser session.
+// Simfile `affordance:go` act on the city's own walker. The run never holds the city clock. Turns run on Daimon's browser session.
 import { networkName, paymentsSince, phoneRoom as roomOf, placeRoom, reachableNetworks, tillOf, wakeParts, type AttachedBundle, type CivicView, type Clothes, type ContagionConfig, type DressRules, type Holding, type LiveEdit, type NetworkSpec, type WeatherNow } from "@noopolis/model";
 import { bodyPrompt, goOrWait, mechanicalAction, narratorPrompt, narratorSystem, placeName, type AgentMindSpec, type BodyAction, type BodyGo, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
 import { addMemory, agentMemory, memoryLedgerText, openBanks } from "./society-memory.ts";
@@ -22,6 +21,7 @@ import { createCognitionBridge } from "./society-cognition-bridge.ts";
 import type { MindConfigInput } from "./society-mind-config.ts";
 import { createSleepBridge } from "./society-sleep-bridge.ts";
 import { createAutonomy } from "./society-autonomy.ts";
+import { clockSec, createCompanionSync, holdNote, resolveFollowTarget } from "./society-companions.ts";
 import { verbTools, type SaidManner } from "./society-verbs.ts";
 import { atNames, createWorld, worldPlace } from "./society-world.ts";
 import { agentHistory, type AgentHistory, type Decision, type HistoryMessage } from "./society-history.ts";
@@ -61,7 +61,7 @@ export interface SocietyOptions {
 /** Where the world record lands in the run's export. */
 export const WORLD_RECORD = "organization/raw/noopolis/world.jsonl";
 export type { AgentHistory, BodyGo, Decision, HistoryMessage };
-export interface WorldObservation { time: string; minute: number; day?: number; tick?: number; simSecondsPerTick?: number; simTimeSec?: number; simRate?: number; agents: (Whereabouts & { id: string })[]; transit?: Transit; weather?: WeatherNow; civic?: CivicView }
+export interface WorldObservation { time: string; minute: number; day?: number; tick?: number; simSecondsPerTick?: number; simTimeSec?: number; simRate?: number; agents: (Whereabouts & { id: string })[]; transit?: Transit; weather?: WeatherNow; civic?: CivicView; buildings?: Record<string, string> }
 
 export async function startSociety(mind: SocietyModule, options: SocietyOptions) {
   const { agents, post } = options;
@@ -148,7 +148,8 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     const stream = watch(source.stream(spec) ?? mind.streamSimple, { purpose: "body", agent: spec.id }, run);
     const verbs = verbTools({
       mind, world, transport, networks, phoneRoom: roomOf,
-      goPlace: (id, to) => { decided.set(id, { kind: "go", to, text: "walks to " + placeName(view, to), reason: "its own decision" }); },
+      goPlace: (id, to, companionId) => holdNote(companions.requestGo(id, to, placeName(view, to), companionId, clockSec(view)), placeName(view, to), world.nameOf),
+      followTarget: (id) => resolveFollowTarget(id, world, companions),
       board: (id, line, name) => { decided.set(id, { kind: "board", line, text: "walks to the stop for the " + name, reason: "its own decision" }); },
       leave: leaveAt,
       acted: (id, text) => { if (!stopped) post({ kind: "act", agent: id, body: spec.body, text, reason: "its own decision", beat, time: view.time }); },
@@ -230,19 +231,24 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     if (stopped || !line || world.sleeping(spec.id)) return;
     records.trace({ agent: spec.id, place: from, time, beat: at, said: line, asks: [{ who: "Narrator", system, prompt, reply: said }], pushes: [], winner: "", turnedDown: [] });
     post({ kind: "voice", agent: spec.id, text: line, beat: at, time });
-    // The line joins the room of the place it was said at, so the chat holds what the bubbles showed.
     if (place) transcript(spec.id, place, line);
   };
-  const acted = (spec: AgentMindSpec, action: BodyAction, at: number): void => {
+  const acted = (spec: AgentMindSpec, action: BodyAction, at: number, tag = ""): void => {
     if (last.get(spec.id) === action.text) return;
     last.set(spec.id, action.text);
     const place = view.where(spec.id).place ?? view.where(spec.id).to;
     const from = placeName(view, place);
-    const act_id = "mind-" + spec.id + "-" + at;
+    const act_id = "mind-" + spec.id + "-" + tag + at;
     const go: BodyGo | undefined = action.kind === "go" ? { to: action.to, act_id } : action.kind === "board" ? { action: "board", line: action.line, act_id } : undefined;
     post({ kind: "act", agent: spec.id, body: spec.body, text: action.text, reason: action.reason, beat: at, time: view.time, ...(go && { go }) });
     if (spec.voice && !world.sleeping(spec.id)) void flight.track(narrate(spec, action, at, from, place)).catch((error: unknown) => state(scrub(error)));
   };
+  // Two who walk together leave at once. Inside its own turn the decision is kept too, and `last` stops it going out twice.
+  const companions = createCompanionSync({ world, view, wake: (id, why) => { world.notify(id, why + "."); }, dispatchGo: (id, to, atOnce) => {
+    const spec = agents.find((agent) => agent.id === id), action: BodyAction = { kind: "go", to, text: "walks to " + placeName(view, to), reason: "its own decision" };
+    last.delete(id); if (wakeSnap.has(id)) decided.set(id, action);
+    if (atOnce && spec && !stopped) acted(spec, action, beat, "together-");
+  } });
   const think = async (spec: AgentMindSpec, at: number): Promise<void> => {
     const open = await llmSession(spec);
     open.wake.current = spec.id + "-wake-" + at;
@@ -254,7 +260,9 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       const reach = reachableNetworks(networks, { id: spec.id, items: me.items }, here);
       const news = await unreadNews(transport, world, agents, spec.id, reach);
       const healthText = bridge.health(spec.id);
+      companions.onTurnStart(spec.id);
       const parts = wakeParts(world.wakeInput(spec.id, { reach: reach.map((n) => networkName(n) + (n.how === "item" ? " (" + (n.item ?? "phone") + ")" : "")), ...news }));
+      me.notes = [];
       const unreadSpeech = me.heard.filter((e) => !e.read && e.band !== "gist").slice(-4).map((e) => (e.speaker ?? e.who) + ": " + e.text);
       const presentNames = parts.people.map((p) => p.split(" @")[0] ?? p);
       const { componentLines, coalaMemories } = await cognition.prepareWake(spec, {
@@ -264,7 +272,6 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       await autonomy.enrichWake(spec, parts, cast(spec.id), healthText, componentLines, coalaMemories);
       const ask = autonomy.formatDeltaWake(spec, parts, healthText, options.models[spec.id]?.source === "endpoint");
       world.log("wake", { agent: spec.id, beat: at, text: ask });
-      me.notes = [];
       decided.delete(spec.id);
       wakeSnap.set(spec.id, { place: here.place, simSec: view.simTimeSec });
       const beforeRecord = world.record.length;
@@ -276,6 +283,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       if (!stopped && !world.sleeping(spec.id)) acted(spec, choice, at);
     } finally {
       wakeSnap.delete(spec.id);
+      const went = decided.get(spec.id); companions.onTurnDone(spec.id, went?.kind === "go" ? went.to : undefined);
       holdings.note(); saveWallets(holdings, view.tick ?? 0); shareWorn(); state("thought", spec.id);
     }
   };
@@ -305,7 +313,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const tick = (): void => {
     if (stopped || paused || !observed) return;
     const at = beat;
-    beat += 1;
+    beat += 1; companions.flush(clockSec(view));
     for (const spec of agents) {
       if (spec.body === "mechanical" && !responders.has(spec.id)) {
         const errand = (id: string, text: string): void => { if (!stopped) post({ kind: "act", agent: id, body: spec.body, text, reason: "its errand", beat: at, time: view.time }); };
@@ -321,9 +329,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       void flight.track(think(spec, at)).catch((error: unknown) => state(scrub(error))).finally(() => busy.delete(spec.id));
     }
     bridge.step(at);
-    holdings.note();
-    saveWallets(holdings, view.tick ?? 0);
-    shareWorn();
+    holdings.note(); saveWallets(holdings, view.tick ?? 0); shareWorn();
   };
   // Starting memories land before the first beat, so the first wake already recalls them.
   const marks = options.marks ?? browserMarks();
@@ -338,6 +344,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       const first = !observed, was = observed?.civic;
       const before = new Map(agents.map((agent) => [agent.id, world.of(agent.id).place]));
       observed = next;
+      if (next.buildings) for (const [p, b] of Object.entries(next.buildings)) { const wp = world.places.get(p); if (wp && !wp.building) wp.building = b; }
       positions = new Map(next.agents.map((agent) => [agent.id, agent]));
       // A rule or a group meeting that starts or stops asking something of a mind wakes it at once.
       for (const spec of agents) if (spec.body === "llm" && (was?.home[spec.id] !== next.civic?.home[spec.id]
@@ -346,9 +353,9 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       transit = next.transit ?? transit;
       const tickNow = next.tick ?? 0;
       world.clock(tickNow);
-      sleepBridge.step();
-      cognition.step();
+      sleepBridge.step(); cognition.step();
       world.settle(first ? new Map() : before);
+      companions.flush(clockSec(view));
       const beforePay = world.record.length;
       if (!stopped) payday(next.minute, tickNow);
       if (world.record.length !== beforePay) { holdings.note(); saveWallets(holdings, view.tick ?? 0); }

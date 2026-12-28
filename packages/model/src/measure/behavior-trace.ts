@@ -170,11 +170,11 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       closeDwell(agent, seconds, dest, "", "", "go");
       state.push({ t: seconds, seq, clock, agent, kind: "go", place: dest, room: "", spot: "", activity: "go", dwellSec: 0, ...(fromPlace && { from: fromPlace }) });
     } else if (kind === "encounter" && agent) {
-      const withAgent = str(ev.with), where = str(ev.where);
+      const withAgent = str(ev.with), where = str(ev.where), relation = str(ev.relation);
       agentPlace.set(agent, "passing:" + where);
       agentSpot.set(agent, where);
       agentRoom.set(agent, where);
-      state.push({ t: seconds, seq, clock, agent, kind: "encounter", place: "passing:" + where, room: where, spot: where, activity: "encounter", dwellSec: 0, withAgent, where });
+      state.push({ t: seconds, seq, clock, agent, kind: "encounter", place: "passing:" + where, room: where, spot: where, activity: "encounter", dwellSec: 0, withAgent, where, ...(relation && { relation }) });
     } else if ((kind === "wake-up" || kind === "sleep") && agent) {
       state.push({ t: seconds, seq, clock, agent, kind, place: evPlace, room: "bedroom", spot: "bedroom", activity: kind, dwellSec: 0, reason: str(ev.reason) });
     } else if (kind === "dream" && agent) {

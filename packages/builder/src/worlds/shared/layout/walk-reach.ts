@@ -31,6 +31,7 @@ export function walkReach(
   for (const [from, to, section] of links) {
     if (typeof from !== "number" || typeof to !== "number" || from < 0 || to < 0 || from >= nodes.length || to >= nodes.length) continue;
     if (typeof section !== "string" || !section.startsWith("walk/") || (!entries && section.startsWith("walk/entry/"))) continue;
+    if (/^walk\/(stairs|door|threshold)\//.test(section)) continue;
     for (const [a, b] of [[from, to], [to, from]] as const) {
       if (!adjacency[a]!.length) touched.push(a);
       adjacency[a]!.push(b);

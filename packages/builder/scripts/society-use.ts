@@ -7,7 +7,7 @@ import {
 } from "@noopolis/model";
 import { hash, type AgentMindSpec } from "./society-bodies.ts";
 import { isGroceryItem, matchHomeProp } from "./society-home-rooms.ts";
-import { collectHold, payBasketAtTill, reserveItemFor } from "./society-shop-browse.ts";
+import { collectHold, payBasketAtTill, releaseHoldTo, reserveItemFor } from "./society-shop-browse.ts";
 import type { World, WorldPlace } from "./society-world.ts";
 
 /** Lines for the run log: "withdraws 20 at the cash machine". */
@@ -38,8 +38,24 @@ export function useThing(world: World, agentId: string, thingName: string, said:
   const found = place?.setup.things.find((entry) => entry.label === thing);
   if (place && shop && (/till|checkout|register/i.test(thingName) || /^checkout till$/i.test(found?.label ?? ""))) {
     if (world.isStaff(agentId, place)) {
+      const release = /^(?:release|hand|give)\s+(?:the\s+)?(?:reserved\s+)?(.+?)\s+to\s+(.+)$/i.exec(said.trim());
+      if (release) {
+        const target = world.who(release[2]!);
+        if (!target) return "Nobody called " + release[2] + " here.";
+        const atCheckout = world.placeOf(target)?.id === place.id && world.of(target).spot?.trim().toLowerCase() === "checkout";
+        const result = releaseHoldTo(shop, release[1]!, target, world.nameOf(target), atCheckout);
+        if (result.ok) {
+          world.log("used", { agent: agentId, place: place.id, thing: "checkout till", action: said });
+          if (result.picked) {
+            world.log("pick", { agent: target, place: place.id, section: "checkout", reserved: true, item: result.picked.label, price: result.picked.price });
+            world.notify(target, world.nameOf(agentId) + " handed you the reserved " + result.picked.label + " at checkout");
+          }
+          acted(agentId, "hands reserved " + (result.picked?.label ?? release[1]) + " to " + world.nameOf(target));
+        }
+        return result.text;
+      }
       const match = /^set aside\s+(.+?)\s+for\s+(.+)$/i.exec(said.trim());
-      if (!match) return "Use the checkout till to set aside <item> for <name>.";
+      if (!match) return "Use the checkout till to set aside <item> for <name> or release reserved <item> to <name>.";
       const result = reserveItemFor(shop, match[1]!, match[2]!);
       if (result.ok) {
         world.log("used", { agent: agentId, place: place.id, thing: "checkout till", action: said });

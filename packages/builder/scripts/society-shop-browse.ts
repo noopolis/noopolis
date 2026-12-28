@@ -22,34 +22,16 @@ export interface ShopWorldLike {
 export type ShopActed = (agent: string, text: string) => void;
 
 export interface ShelfItem {
-  id: string;
-  category: string;
-  brand: string;
-  label: string;
-  price: number;
-  stock: number;
-  limit?: number;
-  movedFrom?: string;
-  availableFromMinute?: number;
-  note?: string;
+  id: string; category: string; brand: string; label: string; price: number; stock: number;
+  limit?: number; movedFrom?: string; availableFromMinute?: number; note?: string;
 }
 
-export interface ShopSection {
-  id: string;
-  name: string;
-  aliases: readonly string[];
-  items: ShelfItem[];
-}
+export interface ShopSection { id: string; name: string; aliases: readonly string[]; xy: readonly [number, number]; items: ShelfItem[] }
 
 export interface ShopHold { id: string; forName: string; item: ShelfItem; note?: string; collected?: boolean }
 export interface BasketItem { sectionId: string; item: ShelfItem; qty: number; reserved?: boolean; hold?: ShopHold }
 
-export interface ShopFloor {
-  placeId: string;
-  sections: ShopSection[];
-  holds: ShopHold[];
-  baskets: Map<string, BasketItem[]>;
-}
+export interface ShopFloor { placeId: string; sections: ShopSection[]; holds: ShopHold[]; baskets: Map<string, BasketItem[]> }
 
 const norm = (text: string): string => text.trim().toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/^the\s+/, "").replace(/\s+/g, " ");
 
@@ -66,7 +48,7 @@ export function isBrowseableShop(place: ShopPlaceLike | undefined): boolean {
 export function createShopFloor(place: ShopPlaceLike): ShopFloor {
   const sections: ShopSection[] = [
     {
-      id: "produce", name: "produce", aliases: ["produce", "fruit", "vegetables", "verduras", "fresh produce"],
+      id: "produce", name: "produce", aliases: ["produce", "fruit", "vegetables", "verduras", "fresh produce"], xy: [0, 0],
       items: [
         { id: "veg-mix", category: "vegetables", brand: "Fresh", label: "fresh vegetables", price: 140, stock: 12 },
         { id: "potatoes", category: "potatoes", brand: "Fresh", label: "bag of potatoes", price: 75, stock: 10 },
@@ -75,7 +57,7 @@ export function createShopFloor(place: ShopPlaceLike): ShopFloor {
       ],
     },
     {
-      id: "dairy", name: "dairy cold case", aliases: ["dairy cold case", "dairy", "cold case", "fridge", "milk aisle"],
+      id: "dairy", name: "dairy cold case", aliases: ["dairy cold case", "dairy", "cold case", "fridge", "milk aisle"], xy: [6, 0],
       items: [
         { id: "milk-serenisima", category: "milk", brand: "La Serenísima", label: "La Serenísima whole milk", price: 62, stock: 8, limit: 2 },
         { id: "milk-dia", category: "milk", brand: "Día", label: "Día house milk", price: 54, stock: 6, limit: 2 },
@@ -85,7 +67,7 @@ export function createShopFloor(place: ShopPlaceLike): ShopFloor {
       ],
     },
     {
-      id: "aisle-1", name: "aisle 1", aliases: ["aisle 1", "dry goods", "pasta", "yerba", "aisle one"],
+      id: "aisle-1", name: "aisle 1", aliases: ["aisle 1", "dry goods", "pasta", "yerba", "aisle one"], xy: [0, 6],
       items: [
         { id: "noodles-marolio", category: "pasta", brand: "Marolio", label: "Marolio noodles", price: 58, stock: 10 },
         { id: "pasta-lucchetti", category: "pasta", brand: "Lucchetti", label: "Lucchetti spaghetti", price: 84, stock: 8 },
@@ -97,7 +79,7 @@ export function createShopFloor(place: ShopPlaceLike): ShopFloor {
       ],
     },
     {
-      id: "aisle-2", name: "aisle 2", aliases: ["aisle 2", "pantry", "baking", "oil", "aisle two", "cleaning"],
+      id: "aisle-2", name: "aisle 2", aliases: ["aisle 2", "pantry", "baking", "oil", "aisle two", "cleaning"], xy: [6, 6],
       items: [
         { id: "flour-pureza", category: "flour", brand: "Pureza", label: "Pureza 0000 flour", price: 48, stock: 5, limit: 1, movedFrom: "aisle 1" },
         { id: "oil-dia", category: "oil", brand: "Día", label: "Día sunflower oil", price: 112, stock: 6 },
@@ -107,14 +89,14 @@ export function createShopFloor(place: ShopPlaceLike): ShopFloor {
       ],
     },
     {
-      id: "bakery", name: "bakery", aliases: ["bakery", "bread", "bread rack", "pan"],
+      id: "bakery", name: "bakery", aliases: ["bakery", "bread", "bread rack", "pan"], xy: [12, 0],
       items: [
         { id: "bread-fresh", category: "bread", brand: "Bakery", label: "fresh bread", price: 85, stock: 8, availableFromMinute: 8 * 60 + 30, note: "delivered at 08:30" },
         { id: "toast-dia", category: "crackers", brand: "Día", label: "water crackers", price: 45, stock: 10 },
       ],
     },
     {
-      id: "checkout", name: "checkout", aliases: ["checkout", "till", "register", "checkout till", "queue"],
+      id: "checkout", name: "checkout", aliases: ["checkout", "till", "register", "checkout till", "queue"], xy: [12, 6],
       items: [
         { id: "mints", category: "candy", brand: "DRF", label: "mint candies", price: 30, stock: 12 },
       ],
@@ -180,6 +162,22 @@ export function collectHold(floor: ShopFloor, agentId: string, agentName: string
   return { ok: true, picked: hold.item, text: "You put reserved " + hold.item.label + " in your basket ($" + basketTotal(floor, agentId) + " total)." };
 }
 
+/** Staff hands a behind-the-till reservation to a proxy customer at checkout, or reassigns it for pickup. */
+export function releaseHoldTo(floor: ShopFloor, query: string, toAgentId: string, toName: string, atCheckout: boolean): { ok: boolean; text: string; picked?: ShelfItem } {
+  const pending = floor.holds.filter((h) => !h.collected);
+  const want = norm(query.replace(/\b(?:release|hand|give|reserved|put by|set aside|for|to)\b/gi, ""));
+  const hold = !want
+    ? (pending.length === 1 ? pending[0] : undefined)
+    : pending.find((h) => matchesItem(h.item, want) || want.includes(norm(h.forName).split(" ")[0]!));
+  if (!hold) return { ok: false, text: "No matching reserved item behind the till." };
+  if (!atCheckout) { hold.forName = toName.trim(); return { ok: true, text: "You reassign reserved " + hold.item.label + " to " + hold.forName + "." }; }
+  hold.collected = true;
+  const basket = floor.baskets.get(toAgentId) ?? [];
+  basket.push({ sectionId: "checkout", item: hold.item, qty: 1, reserved: true, hold });
+  floor.baskets.set(toAgentId, basket);
+  return { ok: true, picked: hold.item, text: "You hand reserved " + hold.item.label + " to " + toName + " at checkout ($" + basketTotal(floor, toAgentId) + " basket total)." };
+}
+
 function restoreEntry(entry: BasketItem, qty: number) {
   if (!entry.reserved) entry.item.stock += qty;
   else if (entry.hold) entry.hold.collected = false;
@@ -202,6 +200,12 @@ export function resolveShopSection(floor: ShopFloor, input: string): ShopSection
 export function shopSectionNames(floor: ShopFloor, currentSpot: string | undefined): string[] {
   const cur = currentSpot ? norm(currentSpot) : "";
   return floor.sections.map((sec) => sec.name).filter((name) => norm(name) !== cur);
+}
+
+/** Local 2D floor coordinates (metres) for a shop section or entrance so aisle speech attenuates naturally. */
+export function shopSectionCoords(floor: ShopFloor | undefined, spot: string | undefined): readonly [number, number] | undefined {
+  if (!floor) return undefined;
+  return !spot || norm(spot) === "entrance" ? [13, 8] : resolveShopSection(floor, spot)?.xy;
 }
 
 const isStockedNow = (item: ShelfItem, minute: number): boolean =>
@@ -352,9 +356,8 @@ export function payBasketAtTill(
 export function shopVisibleThings(floor: ShopFloor, agentId: string, spot: string | undefined, isStaff: boolean, rawThings: readonly string[], minute = 0, agentName?: string): string[] {
   const base = rawThings.filter((text) => !/^checkout till:/i.test(text));
   if (isStaff) {
-    base.push("checkout till: set aside <item> for <name>");
-    const pending = floor.holds.filter((h) => !h.collected);
-    const done = floor.holds.filter((h) => h.collected);
+    const pending = floor.holds.filter((h) => !h.collected), done = floor.holds.filter((h) => h.collected);
+    base.push("checkout till: set aside <item> for <name>" + (pending.length ? " or release reserved <item> to <name>" : ""));
     if (pending.length) base.push("behind till (reserved): " + pending.map((h) => h.item.label + " for " + h.forName + (h.note ? " (" + h.note + ")" : "")).join(", "));
     if (done.length) base.push("already collected today: " + done.map((h) => h.item.label + " by " + h.forName).join(", "));
     return base;
@@ -379,7 +382,10 @@ export function shopTargets(floor: ShopFloor | undefined, id: string, spot: stri
   const options = targets.dependent?.["use.action"]?.options;
   if (!floor || !options) return targets;
   const actions: string[] = [];
-  if (staff) actions.push("set aside <item> for <name>");
+  if (staff) {
+    actions.push("set aside <item> for <name>");
+    if (floor.holds.some((h) => !h.collected)) actions.push("release reserved <item> to <name>");
+  }
   else if (norm(spot ?? "") === "checkout") {
     for (const hold of holdsForAgent(floor, name)) actions.push("collect reserved " + hold.item.label);
     if (basketTotal(floor, id)) actions.push("pay basket by debit card", "pay basket in cash");

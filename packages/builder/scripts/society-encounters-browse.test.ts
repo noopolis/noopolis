@@ -284,3 +284,47 @@ describe("shared kitchen", () => {
     expect(await unpack()).toBe("You unpack your groceries into the kitchen.");
   });
 });
+
+describe("supermarket aisle acoustics", () => {
+  it("keeps same-aisle and entrance-to-checkout speech clear, adjacent aisles partial, and cross-store talk gist", async () => {
+    const { world, where, call, wakes } = shopFixture();
+    where.rosa = { place: "dia-market", moving: false };
+    world.settle(new Map([...world.state].map(([id, st]) => [id, st.place])));
+    // Lucía and Rosa in aisle 2 hear each other clearly; Nico at checkout hears only partial/gist depending on distance.
+    await call("lucia", "go", { to: "aisle 2" });
+    await call("rosa", "go", { to: "aisle 2" });
+    wakes.length = 0;
+    const sameAisle = world.speak("lucia", "Found the flour over here.", "normal");
+    expect(sameAisle.heardDetails.find((h) => h.agent === "rosa")?.band).toBe("clear");
+    expect(sameAisle.heardDetails.find((h) => h.agent === "nico")?.band).toBe("partial");
+    expect(wakes).toContain("rosa:heard");
+    expect(wakes).not.toContain("nico:heard");
+
+    // Across the store (produce vs checkout), normal speech attenuates to gist and does not spam wakes; shouting reaches clearly.
+    await call("lucia", "go", { to: "produce" });
+    wakes.length = 0;
+    const farNormal = world.speak("nico", "Next in line please.", "normal");
+    expect(farNormal.heardDetails.find((h) => h.agent === "lucia")?.band).toBe("gist");
+    expect(wakes).not.toContain("lucia:heard");
+    const farShout = world.speak("nico", "Lucía, your milk is behind the till!", "shout");
+    expect(farShout.heardDetails.find((h) => h.agent === "lucia")?.band).toBe("clear");
+    expect(wakes.some((w) => w.startsWith("lucia:called"))).toBe(true);
+
+    // Entrance to checkout is right next to the till -> clear greeting.
+    world.of("rosa").spot = "entrance";
+    const greet = world.speak("nico", "Morning Rosa.", "normal");
+    expect(greet.heardDetails.find((h) => h.agent === "rosa")?.band).toBe("clear");
+  });
+
+  it("lets staff release a reserved item behind the till to a proxy customer at checkout", async () => {
+    const { world, where, call } = shopFixture(["Behind the till: reserved La Serenisima whole milk for Lucia Vega (for Rosa)."]);
+    where.rosa = { place: "dia-market", moving: false };
+    world.settle(new Map([...world.state].map(([id, st]) => [id, st.place])));
+    await call("rosa", "go", { to: "checkout" });
+    expect(await call("nico", "use", { thing: "checkout till", action: "release reserved bread to Rosa" })).toContain("No matching reserved item");
+    const released = await call("nico", "use", { thing: "checkout till", action: "release reserved milk to Rosa" });
+    expect(released).toContain("You hand reserved La Serenísima whole milk to Rosa Paz at checkout ($62 basket total)");
+    expect(world.of("rosa").notes.at(-1)).toContain("handed you the reserved La Serenísima whole milk");
+    expect(holdsForAgent(world.shopFloor(world.placeOf("nico"))!, "Lucía Vega")).toEqual([]);
+  });
+});

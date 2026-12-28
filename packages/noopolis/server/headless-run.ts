@@ -6,7 +6,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { liveChecks, openDesign } from "@noopolis/builder/export";
 import {
-  boardingLines, isBodyAct, liveSessionFiles, MAX_WORLD_TICKS, sessionInput,
+  boardingLines, createEncounterTracker, isBodyAct, liveSessionFiles, MAX_WORLD_TICKS, placeBuildings, sessionInput,
   type LiveSession, type LiveStep, type SessionInput,
 } from "@noopolis/builder/live";
 import { registryDocument } from "@noopolis/builder/presets";
@@ -120,6 +120,8 @@ async function openSession(settings: string, input: SessionInput): Promise<LiveS
 function observations(project: Society, input: SessionInput): (step: LiveStep) => WorldObservation {
   const asleep = householdSleep(project), activityOf = householdActivity(project);
   const transit = boardingLines(input);
+  const tracker = createEncounterTracker(project, 1, input.places);
+  const buildings = placeBuildings(project, input.places);
   const hasCivic = project.civics || groupMeetings(project).length > 0;
   const roles = civicRoles(project);
   return ({ frame, sample }) => {
@@ -127,12 +129,15 @@ function observations(project: Society, input: SessionInput): (step: LiveStep) =
     const local = frame.daylight?.minute ?? sample.variables.local_minute ?? input.settings.startMinute + sample.sim_time / 60;
     const minute = Math.floor(local % 1440);
     const stops = new Map(frame.vehicles?.map((vehicle) => [vehicle.id, vehicle.stop]));
-    const agents = frame.agents.map(({ id, place, from, to, progress, awaitingEntry, service, vehicleId, board, stage }) => {
+    const sleepingIds = new Set(frame.agents.filter(a => (a.place || !a.to) && asleep(a.id, a.place, local)).map(a => a.id));
+    const encounters = tracker.detect(frame.agents, sleepingIds, frame.tick);
+    const agents = frame.agents.map(({ id, place, from, to, progress, at, awaitingEntry, service, vehicleId, board, stage }) => {
       const moving = place === undefined && to !== undefined;
-      const sleeping = !moving && asleep(id, place, local);
+      const sleeping = sleepingIds.has(id), near = encounters.get(id);
       const activity = !moving && !sleeping ? activityOf(id, place, local) : undefined;
       return {
-        id, moving, ...(sleeping && { sleeping: true }),
+        id, moving, nearby: near ?? [], ...(sleeping && { sleeping: true }),
+        ...(at?.[1] !== undefined && { y: Math.round(at[1] * 100) / 100 }),
         ...(activity && !["day", "living", "kitchen", "bedroom"].includes(activity) && { activity }),
         ...(place !== undefined && { place }), ...(from !== undefined && { from }), ...(to !== undefined && { to }),
         ...(progress !== undefined && { progress }), ...(awaitingEntry && { waiting: true }),
@@ -143,7 +148,8 @@ function observations(project: Society, input: SessionInput): (step: LiveStep) =
     const weather = sky && { rain: sky.rain, wind: sky.wind, ...(sky.temperature !== undefined && { temperature: sky.temperature }) };
     const civic = hasCivic && civicView(project, moment, (rule) => ruleSentence(rule, roles));
     const simSec = Math.round((input.minutesPerTick ?? 1 / 60) * 60);
-    return { tick: frame.tick, time: clockTime(minute), day: moment.day, minute, simSecondsPerTick: simSec, agents, transit, ...(weather && { weather }), ...(civic && { civic }) };
+    const simTimeSec = Number.isFinite(sample.sim_time) ? input.settings.startMinute * 60 + sample.sim_time : (moment.day * 1440 + moment.minute) * 60;
+    return { tick: frame.tick, time: clockTime(minute), day: moment.day, minute, simSecondsPerTick: simSec, simTimeSec, agents, transit, ...(Object.keys(buildings).length && { buildings }), ...(weather && { weather }), ...(civic && { civic }) };
   };
 }
 

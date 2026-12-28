@@ -11,7 +11,7 @@ export interface StateEvent {
   t: number; seq?: number; clock: string; agent: string;
   kind: "dwell" | "arrive" | "spot" | "go" | "encounter" | "wake-up" | "sleep";
   place: string; room: string; spot: string; activity: string; dwellSec: number;
-  withAgent?: string; where?: string; reason?: string;
+  withAgent?: string; where?: string; relation?: string; reason?: string;
   /** Where a `go` set out from, when known. */
   from?: string;
 }
@@ -107,7 +107,10 @@ export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = 
     if (s.kind === "spot") lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/${s.spot}] *${s.agent} walks to ${s.spot}*` });
     else if (s.kind === "arrive" && s.t !== startT) lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}] *${s.agent} arrives*` });
     else if (s.kind === "go") lines.push({ t: s.t, seq: order, place: origin, text: `${s.clock} [${origin}] *${s.agent} leaves for ${s.place}*` });
-    else if (s.kind === "encounter") lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.where ?? "passing"}] *${s.agent} bumps into ${s.withAgent}*` });
+    else if (s.kind === "encounter") {
+      const verb = s.relation === "together" ? "walks alongside" : s.relation === "ahead" ? "walks just behind" : s.relation === "behind" ? "walks just ahead of" : s.relation === "passing" ? "passes" : "bumps into";
+      lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.where ?? "passing"}] *${s.agent} ${verb} ${s.withAgent}*` });
+    }
     else if (s.kind === "wake-up") lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/bedroom] *${s.agent} wakes up (${s.reason || "morning"})*` });
     else if (s.kind === "sleep") lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/bedroom] *${s.agent} falls asleep (${s.reason || "bedtime"})*` });
   }

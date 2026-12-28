@@ -127,7 +127,7 @@ export function createSurpriseSystem({ seed, log }: Options) {
       expected.tone += (obs.tone - expected.tone) * 0.3;
     }
     if (obs.speech && sharp.test(obs.speech)) error("social", "Tense speech: " + obs.speech, 0.8);
-    for (const text of obs.texts ?? []) error("social", "Message: " + text, sharp.test(text) ? 0.9 : 0.5);
+    for (const text of obs.texts ?? []) error("social", "Message: " + text, sharp.test(text) ? 0.85 : 0.34);
 
     // Unobserved cues gradually regain salience. Prune old messages and alerts.
     for (const [key, known] of expected.familiarity) {

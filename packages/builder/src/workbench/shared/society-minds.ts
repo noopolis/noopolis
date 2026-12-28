@@ -51,15 +51,15 @@ export interface MindHistory {
 export interface MindMemory { id: string; text: string; secret?: boolean }
 
 export interface Whereabouts {
-  id: string; place?: string; from?: string; to?: string; moving: boolean; progress?: number; activity?: string;
+  id: string; place?: string; from?: string; to?: string; moving: boolean; progress?: number; activity?: string; y?: number;
   riding?: { line: string; vehicle?: string; board?: string; stop?: string; stage?: string };
-  nearby?: { id: string; where: string }[];
+  nearby?: { id: string; where: string; relation?: "together" | "ahead" | "behind" | "passing"; distanceM?: number }[];
 }
 /** The city's lines as a mind run sees them: those that board at each place, and every stop's name. */
 interface Transit { lines: Record<string, { line: string; name: string }[]>; stops: Record<string, Record<string, string>> }
 interface LiveFrameNote {
   projectId: string; tick: number; time: string; simTimeSec?: number; simRate?: number; agents: Whereabouts[]; transit?: Transit | undefined; weather?: WeatherNow | undefined;
-  civic?: CivicView | undefined; moment?: CivicMoment | undefined;
+  civic?: CivicView | undefined; moment?: CivicMoment | undefined; buildings?: Record<string, string> | undefined;
 }
 
 const frames = new Map<string, LiveFrameNote>();
@@ -78,7 +78,7 @@ const onFrame = (event: Event): void => {
 const observationOf = (note: LiveFrameNote) => ({
   time: note.time, minute: minuteOf(note.time), ...(note.simTimeSec !== undefined && { simTimeSec: note.simTimeSec }),
   ...(note.simRate !== undefined && { simRate: note.simRate }), ...(note.moment && { day: note.moment.day }),
-  tick: note.tick, agents: note.agents, ...(note.transit && { transit: note.transit }), ...(note.weather && { weather: note.weather }), ...(note.civic && { civic: note.civic }),
+  tick: note.tick, agents: note.agents, ...(note.buildings && { buildings: note.buildings }), ...(note.transit && { transit: note.transit }), ...(note.weather && { weather: note.weather }), ...(note.civic && { civic: note.civic }),
 });
 
 export function liveMoment(projectId: string): CivicMoment | undefined { listen(); return frames.get(projectId)?.moment; }
@@ -200,6 +200,14 @@ export async function mindRunFiles(projectId: string): Promise<RunFile[]> {
 
 const SHOP = /market|bakery|pharmacy|grocery|shop|store|cafe/i;
 
+function buildingOf(project: Society, team: Society["teams"][number]): string | undefined {
+  if (team.mapBuilding !== undefined) return "bldg:" + String(team.mapBuilding);
+  if (team.groupType !== "Household" || !team.mapAt) return undefined;
+  const p = team.mapAt;
+  const peers = project.teams.filter((other) => other.groupType === "Household" && other.mapAt && Math.hypot(p[0] - other.mapAt[0], (p[1] - other.mapAt[1]) * Math.cos((p[0] + other.mapAt[0]) * Math.PI / 360)) * 111_320 <= 16).map((o) => o.id).sort();
+  return peers.length > 1 ? peers[0] : undefined;
+}
+
 /** The places a mind may go: homes, shops, parks and workplaces, as the live world names them, each with its bundles.
  * While the Clothing package is installed every home carries a wardrobe. */
 export function mindPlaces(project: Society) {
@@ -207,9 +215,10 @@ export function mindPlaces(project: Society) {
   const withWardrobe = (bundles: AttachedBundle[]): AttachedBundle[] => (bundles.some((entry) => entry.bundle === "wardrobe") ? bundles
     : [...(bundles.length ? bundles : defaultBundles(false)), { bundle: "wardrobe" }]);
   const teams = mindPlaceTeams(project).map((team) => {
-    const home = team.groupType === "Household";
+    const home = team.groupType === "Household", building = buildingOf(project, team);
     return {
       id: team.id, name: team.name, kind: home ? "home" as const : SHOP.test(team.name) ? "shop" as const : "work" as const,
+      ...(building && { building }),
       label: team.buildingUse ?? (home ? "home" : team.groupType?.toLowerCase() ?? "place"),
       bundles: home && dressed ? withWardrobe(team.bundles ?? []) : team.bundles ?? [], members: placeMembers(project, team),
       hours: placeWindows(project, team.id),

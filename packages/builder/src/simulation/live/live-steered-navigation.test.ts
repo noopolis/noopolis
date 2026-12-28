@@ -1,0 +1,96 @@
+import { readFileSync } from "node:fs";
+import { expect, test } from "vitest";
+import { compileProject, parseProjectWorld, validateSociety } from "@noopolis/model";
+import { liveSessionFiles } from "./live-design.ts";
+import { sessionInput } from "./live-input.ts";
+import { engineModule } from "./live-engine.ts";
+import { createEncounterTracker, livePassingEncounters } from "./live-encounters.ts";
+import type { LiveSession, SessionInput } from "./live-types.ts";
+
+const { createSession } = await import(/* @vite-ignore */ "data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64")) as {
+  createSession(input: SessionInput): LiveSession;
+};
+test("steered residents visit another floor and walk together to the market", () => {
+  const file = new URL("../../../../registry/societies/scene-covid-couple/project.json", import.meta.url);
+  const project = validateSociety(JSON.parse(readFileSync(file, "utf8")).society);
+  const agents = project.people.map(({ id }) => id);
+  expect(agents).toHaveLength(13);
+  const files = compileProject({ ...project, liveSession: { ...project.liveSession, agents, simSecondsPerTick: 5 } }, liveSessionFiles);
+  const input = sessionInput(files);
+  const { world } = parseProjectWorld(files, input.settings.world);
+  const nodes = world.navigation!.nodes as number[][];
+  const doors = { "dia-market": [-278, 301], "home-sosa": [-264, 295], "home-nico": [-251, 315], "same-post": [-294, 310] };
+  for (const [place, [x, z]] of Object.entries(doors)) {
+    const door = nodes[world.places![place]!.at!]!;
+    expect(Math.hypot(door[0]! - x!, door[2]! - z!)).toBeLessThan(1);
+    expect(door[1]).toBeCloseTo(0.33);
+  }
+  const flats = ["home-ines-tomas", "home-vega", "home-rosa", "home-mara-julian"];
+  expect(new Set(flats.map(id => world.places![id]!.at))).toEqual(new Set([world.places!["home-vega"]!.at]));
+  const spots = world.navigation!.foot_places as Record<string, Record<string, number>>;
+  for (const id of agents) for (const place of [...flats, ...Object.keys(doors)]) expect(spots[id]?.[place]).toBeTypeOf("number");
+
+  const session = createSession(input);
+  const tracker = createEncounterTracker(project);
+  const go = (actor: string, to: string) => session.act!([{ actor, to, act_id: actor + "-" + to }]);
+  go("tomas", "home-vega");
+  const heights: number[] = [];
+  for (let i = 0; i < 60; i++) {
+    const tomas = session.step().frame.agents.find(a => a.id === "tomas")!;
+    if (tomas.place === "home-vega") break;
+    heights.push(tomas.at![1]!);
+  }
+  expect(heights.length).toBeLessThan(60);
+  expect(heights[0]).toBeCloseTo(7.18, 1);
+  expect(heights.at(-1)).toBeCloseTo(3.43, 1);
+  expect(Math.min(...heights)).toBeGreaterThanOrEqual(3);
+
+  go("lucia", "dia-market");
+  let ordered = false, together = false;
+  const arrivals = new Set<string>();
+  const awake = new Set<string>();
+  for (let i = 0; i < 60 && arrivals.size < 2; i++) {
+    if (i === 2) go("tomas", "dia-market");
+    const { frame } = session.step();
+    const pair = frame.agents.filter(a => a.id === "lucia" || a.id === "tomas");
+    const near = tracker.detect(pair, awake, frame.tick);
+    const lucia = near.get("lucia")?.[0], tomas = near.get("tomas")?.[0];
+    if (lucia?.where === "stairs" && lucia.relation === "behind" && tomas?.relation === "ahead"
+      && pair.every(a => a.at && a.at[1]! > 1 && a.at[1]! < 3)) ordered = true;
+    if (lucia?.where === "street" && lucia.relation === "together" && tomas?.relation === "together"
+      && pair.every(a => a.at && a.at[2]! < 314 && a.at[1]! < 0.4)) together = true;
+    for (const a of pair) if (a.place === "dia-market" && !arrivals.has(a.id)) {
+      expect(i).toBeGreaterThanOrEqual(5);
+      const spot = a.arrivalFoot!.at!;
+      expect(Math.hypot(spot[0]! + 281, spot[2]! - 301)).toBeLessThan(4);
+      arrivals.add(a.id);
+    }
+  }
+  expect(arrivals.size).toBe(2);
+  expect(ordered).toBe(true);
+  expect(together).toBe(true);
+});
+
+test("motion distinguishes companions from passing walkers and scales 3D distances", () => {
+  const a = { id: "a", from: "west", to: "east", at: [1, 0, 0] };
+  const b = { id: "b", from: "park", to: "shop", at: [5, 0, 0] };
+  const detect = (x: number) => livePassingEncounters([a, b], new Set(), () => false, {
+    prevAt: new Map([["a", [0, 0, 0]], ["b", [x, 0, 0]]]), unitsPerMeter: 2,
+  });
+  expect(detect(4).get("a")).toEqual([{ id: "b", where: "street", relation: "ahead", distanceM: 2 }]);
+  expect(detect(4).get("b")?.[0]?.relation).toBe("behind");
+  expect(detect(6).get("a")?.[0]?.relation).toBe("passing");
+});
+
+test("stopping and rewinding discard old headings", () => {
+  const file = new URL("../../../../registry/societies/scene-covid-couple/project.json", import.meta.url);
+  const tracker = createEncounterTracker(validateSociety(JSON.parse(readFileSync(file, "utf8")).society));
+  const detect = (x: number, tick: number) => tracker.detect([
+    { id: "a", to: "east", at: [x, 0, 0] }, { id: "b", to: "park", at: [x + 2, 0, 0] },
+  ], new Set(), tick).get("a")?.[0]?.relation;
+  expect(detect(0, 5)).toBe("passing");
+  expect(detect(1, 6)).toBe("together");
+  expect(detect(0, 4)).toBe("passing");
+  tracker.detect([{ id: "a", place: "east" }], new Set(), 5);
+  expect(detect(1, 6)).toBe("passing");
+});
