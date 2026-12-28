@@ -7,6 +7,7 @@ import { liveBodyLooks, skins, finishSteps, type WorkSteps } from "../../../core
 import { cityBackdrop, shellPaint } from "./city-backdrop.ts";
 import { collectLandmarkNightEffectsInSteps, type DrawnLandmarkEffect } from "./city-landmark-effects.ts";
 import { collectVenueMeshes, type DrawnVenueMeshes } from "./pompeii-venue-meshes.ts";
+import { amsterdamHall } from "./amsterdam-train-hall.ts";
 import { trainShedBodies, trainShedBodiesInSteps } from "./city-train-sheds.ts";
 import { birHakeimHall } from "./station-place-paris.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
@@ -70,6 +71,13 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
         if (stands === hall) return;
         hall = stands;
         drawn.mesh.backdrop = around(cityBackdrop(map, skip, options));
+        drawn.sheds = trainShedBodies(map);
+      };
+    }
+    if (city === "amsterdam") {
+      let own = amsterdamHall(map);
+      drawn.refresh = () => {
+        if (own === (own = amsterdamHall(map))) return;
         drawn.sheds = trainShedBodies(map);
       };
     }
