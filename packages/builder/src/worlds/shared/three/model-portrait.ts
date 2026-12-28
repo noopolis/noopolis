@@ -2,7 +2,7 @@
 // so a card shows what the canvas will draw. One small renderer serves every portrait and keeps no scene.
 import {
   Box3, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Line, Mesh, MeshBasicMaterial, OrthographicCamera, Scene,
-  SRGBColorSpace, Vector3, WebGLRenderer, type Material, type Object3D,
+  SRGBColorSpace, Vector3, type Material, type Object3D, type WebGLRenderer,
 } from "three";
 import type { CityMesh, MeshFace } from "./city-mesh.ts";
 import { detailedRobotParts } from "./robot-body.ts";
@@ -11,6 +11,7 @@ import { materialRgb } from "./city-mesh.ts";
 import { robotEnamel, robotHardware, unpackRgb, type Palette } from "../layout/index.ts";
 import type { BodyLookId } from "@noopolis/model";
 import { lookModel } from "./body-look-models.ts";
+import { webglRenderer } from "./webgl-renderer.ts";
 
 // What a portrait shows. A landmark is built by the caller (an engine's model), the rest from shared models.
 export type PortraitSpec =
@@ -91,7 +92,7 @@ function surface(size: number): WebGLRenderer | null {
   if (renderer === undefined) {
     const doc = (globalThis as { document?: Document }).document;
     try {
-      renderer = doc ? new WebGLRenderer({ canvas: doc.createElement("canvas"), antialias: true, alpha: true, preserveDrawingBuffer: true }) : null;
+      renderer = doc ? webglRenderer({ canvas: doc.createElement("canvas"), antialias: true, alpha: true, preserveDrawingBuffer: true }) : null;
     } catch {
       renderer = null;
     }
