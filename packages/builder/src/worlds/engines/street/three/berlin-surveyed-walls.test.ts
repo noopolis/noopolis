@@ -42,6 +42,22 @@ describe("the walls under Berlin's surveyed roofs", () => {
     expect(surveyed.reduce((sum, b) => sum + openWall(b, 1), 0)).toBeLessThan(1900);
   }, 60_000);
 
+  it("stay off the trees and paths that the map has beside a house", () => {
+    const tall = (on: CityMap, at: Point2): boolean => on.buildingsNear(...at).some((b) => !b.base && drawn(b) && inFootprint(at, b.rings) &&
+      (b.roofModel ? roofHeight(b.roofModel, ...at) : b.top) * CITY_UNIT > 2);
+    const walled = (at: Point2): boolean => tall(roofed, at) && !tall(map, at);
+    expect(map.trees.filter((t) => walled([t[0], t[1]]))).toEqual([]);
+    // The longest stretch of one path in a wall. A path may end at a door, half a step inside the wall's line.
+    let longest = 0;
+    for (const way of map.ways) if (way.layer >= 0 && !(way.flags & 18)) for (const [i, q] of way.points.slice(1).entries()) {
+      const p = way.points[i]!, length = Math.hypot(q[0] - p[0], q[1] - p[1]), count = Math.ceil(length);
+      let inside = 0;
+      for (let k = 0; k < count; k++) if (walled([p[0] + (q[0] - p[0]) * (k + 0.5) / count, p[1] + (q[1] - p[1]) * (k + 0.5) / count])) inside++;
+      if (inside) longest = Math.max(longest, inside / count * length * CITY_UNIT);
+    }
+    expect(longest).toBeLessThan(6);
+  }, 60_000);
+
   it("leave the television tower its slim shaft: the ball above it is no wall down to the ground", () => {
     const [x, z] = map.buildings.find((b) => b.name === "Berliner Fernsehturm")!.centre;
     for (const metres of [9, 13, 16]) for (let i = 0; i < 16; i++) {
