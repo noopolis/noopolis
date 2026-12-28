@@ -46,7 +46,7 @@ function* buildDetailTile(index: () => DetailIndex, extra: DetailExtra | undefin
   // Surveyed streets draw themselves, and the map only what the survey leaves over.
   const items = survey ? survey.drawing.restOf(detail, all, survey.tile) : all;
   // The paint joins the ground's layers, so on a hilly map it carries the ground's normals too (10 floats).
-  const ground = new GroundSink(survey?.drawing.SURVEY_LAYERS ?? LAYERS, 1 << 14, detail.map.hasTerrain ? detail.map.groundNormal : undefined);
+  const ground = new GroundSink(LAYERS, 1 << 14, detail.map.hasTerrain ? detail.map.groundNormal : undefined);
   drawDetailRails(sink, detail, items);
   yield;
   drawDetailWays(sink, ground, detail, survey ? { ...items, square: NOWHERE } : items);

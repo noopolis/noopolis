@@ -107,7 +107,8 @@ describe("berlin true LoD2 heights and roofs", () => {
       if (was.partOf === undefined || was.hidden) continue;
       for (const index of mapped.buildings[was.partOf]!.parts ?? []) {
         const tip = mapped.buildings[index]!;
-        if (tip === was || tip.hidden || tip.top <= was.top + 0.1 || map.buildings[was.index]!.mapped === undefined) continue;
+        if (tip === was || tip.hidden || tip.top <= was.top + 0.01) continue;
+        if (map.buildings[was.index]!.mapped === undefined && map.buildings[index]!.mapped === undefined) continue;
         if (footprintOverlap(was.rings, tip.rings) < 0.5 * ringArea(tip.rings[0] ?? [])) continue;
         spires++;
         assert.ok(map.buildings[index]!.top > map.buildings[was.index]!.top, `b=${was.index} swallowed ${index}`);
@@ -179,7 +180,7 @@ describe("berlin true LoD2 heights and roofs", () => {
     const elev = cityRailElevation(map);
     const empty = new Set<number>();
     const drawn = map.buildings.filter((b) => !skippedBuilding(b, empty) && !landmarkOwner(map, b, outlineOf(b)));
-    const { drawn: shells } = dressedShells(drawn, drawn, outlineOf, map, true);
+    const { drawn: shells } = dressedShells(drawn, drawn, outlineOf, map, { keepPartyWalls: true });
 
     // 1. Railway viaduct clearance: every capped building stays flat at or below its viaduct cap.
     for (const s of shells) {

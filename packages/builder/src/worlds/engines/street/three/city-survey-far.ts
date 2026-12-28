@@ -6,6 +6,7 @@ import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { FAR_TILES } from "../layout/city-map-survey.ts";
 import { GroundSink } from "./city-backdrop-sink.ts";
 import { TILE } from "./city-detail-index.ts";
+import { LAYERS } from "./city-ground-layers.ts";
 import { isSurveyed, surveyed, surveyPending } from "./city-survey.ts";
 
 const SIZE = TILE * FAR_TILES;
@@ -22,7 +23,7 @@ export function surveyFarLevels({ city, bounds: [left, right, near, far] }: Pick
       return x < right && z < far ? [x, Math.min(right, x + SIZE), z, Math.min(far, z + SIZE)] : null;
     },
     build(column, row) {
-      const survey = surveyed(city, column, row, true), ground = new GroundSink(survey?.drawing.SURVEY_LAYERS ?? 1, 1 << 14);
+      const survey = surveyed(city, column, row, true), ground = new GroundSink(survey ? LAYERS : 1, 1 << 14);
       if (survey) survey.drawing.drawSurveyFar(ground, survey.tile);
       return { flats: new Float32Array(0), ...ground.result() };
     },

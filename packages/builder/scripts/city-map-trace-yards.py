@@ -77,7 +77,7 @@ def main():
         ground.setdefault(feature["properties"]["look"], []).append(flat(feature["geometry"]))
     streets = fill([flat(f["geometry"]) for name in SURVEY for f in features(name)])
     # Some houses stand only in the city's register, and a roof is as tall as a crown. What lies underground (1200) is no house.
-    registered = [flat(f["geometry"]) for f in features("houses") if str(f["properties"].get("lag")) != "1200"]
+    registered = [flat(f["geometry"]) for f in features("houses") if str(f["properties"].get("ofl")) != "1200"]
     houses, taken = fill(ground["house"] + registered), fill(ground["water"] + ground["cover"])
     free = (streets | houses | taken) == 0
     greens = features("open_greens")

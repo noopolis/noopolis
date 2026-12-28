@@ -3,6 +3,7 @@ import type { CityOverview } from "../layout/city-overview-format.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import type { Backdrop, TileLevel } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
+import { LAYERS } from "./city-ground-layers.ts";
 import { cutLine, overviewLevel } from "./city-overview-tiles.ts";
 import { pagedBackdrop, PAGES_FROM } from "./city-paged-backdrop.ts";
 
@@ -39,7 +40,7 @@ describe("overview tiles", () => {
     expect(right.facades!.length).toBeGreaterThan(left.facades!.length);
     // The ground of each holds its land, and the first its water, its piece of the avenue and the rail.
     expect(left.ground!.length).toBeGreaterThan(right.ground!.length / 4);
-    expect(left.layers!.length).toBe(14);
+    expect(left.layers!.length).toBe(LAYERS + 1);
   });
 });
 

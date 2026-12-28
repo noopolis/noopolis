@@ -10,10 +10,11 @@ import type { BackdropSink } from "./city-backdrop-sink.ts";
 import { drawEaves } from "./city-roof-eaves.ts";
 
 /** The open runs of a shell's outer walls (no neighbour against them), split where its roof line folds or steps. */
-export function openRuns(shell: Shell, party: PartyWalls<Shell>): [Point2, Point2][] {
+export function openRuns(shell: Shell, party: PartyWalls<Shell>, skipEdges?: ReadonlySet<number>): [Point2, Point2][] {
   const ring = shell.building.rings[0] ?? [], out: [Point2, Point2][] = [];
   const tallest = (other: Shell, at: Point2): number => heightAt(other, at[0], at[1]);
   ring.forEach((a, i) => {
+    if (skipEdges && (skipEdges.has(i) || skipEdges.has((i + ring.length - 1) % ring.length) || skipEdges.has((i + 1) % ring.length))) return;
     const b = ring[(i + 1) % ring.length]!, dx = b[0] - a[0], dz = b[1] - a[1];
     for (const { from, to, neighbour, twin } of party.stretches(shell, a, b, tallest, shell.group)) {
       if (neighbour) continue;
@@ -26,12 +27,12 @@ export function openRuns(shell: Shell, party: PartyWalls<Shell>): [Point2, Point
 }
 
 /** A drawer of roofed buildings' trim, their walls judged against the `around` buildings' shells. */
-export function roofTrimmer(around: readonly Shell[]): (sink: BackdropSink, shell: Shell) => void {
+export function roofTrimmer(around: readonly Shell[]): (sink: BackdropSink, shell: Shell, skipEdges?: ReadonlySet<number>) => void {
   const party = new PartyWalls<Shell>();
   for (const s of around) party.add(s, s.building.rings, s.group);
-  return (sink, s) => {
+  return (sink, s, skipEdges) => {
     if (!s.model || !s.covers) return;
     drawRidgeCaps(sink, s.model, s.building.rings, s.covers);
-    drawEaves(sink, s.model, s.building.rings, openRuns(s, party), s.covers, (q) => party.touches(s, q));
+    drawEaves(sink, s.model, s.building.rings, openRuns(s, party, skipEdges), s.covers, (q) => party.touches(s, q));
   };
 }
