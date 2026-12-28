@@ -13,6 +13,7 @@ import { landmarkSheds } from "../layout/city-map-landmarks.ts";
 import { ribStations, shedColumns, shedFrames, shedLamps, vaultPoint, type ShedFrame } from "../layout/city-map-sheds.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
+import { birHakeimHall } from "./station-place-paris.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 // Steps across the arch, how much light the glass lets through (its opacity), and the steel's and glass's colours
@@ -126,7 +127,9 @@ export function* trainShedBodiesInSteps(map: CityMap): WorkSteps<TrafficItem[]> 
   }
   const origin: Corner = [x, 0, z], frame = cityMesh(), pane = cityMesh();
   const butterfly = cityStreetscape(map.city)?.shedStyle === "butterfly";
+  const baked = birHakeimHall(map) ? "Bir-Hakeim" : undefined; // drawn by station-place-glb.ts
   for (const shed of frames) {
+    if (baked && shed.building.name === baked) continue;
     if (butterfly) {
       butterflyCanopy(frame, map, shed, origin);
     } else {

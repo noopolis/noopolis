@@ -11,6 +11,7 @@ import { validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { serveDist, type StaticSite } from "../../../scripts/static-site-driver.ts";
+import { playToTick } from "../../../scripts/time-driver.ts";
 import { openScene } from "./v33-browser-test-support.ts";
 
 const shotDir = process.env["NOOPOLIS_INSTRUMENT_SHOTS"];
@@ -85,11 +86,8 @@ describe.skipIf(!driver)("V33 vitals instruments", () => {
       await page.getByRole("button", { name: "Show session activity" }).click();
       await page.getByRole("region", { name: "Session activity" }).getByRole("radiogroup", { name: "Playback speed" }).getByRole("radio", scenario.speed === "fastest" ? {} : { name: scenario.speed }).last().click();
       await page.getByRole("button", { name: "Close session panel" }).click();
-      await page.getByRole("button", { name: "Play live simulation" }).click();
       const from = Number(await page.locator(".live-dock").getAttribute("data-live-tick"));
-      await page.waitForFunction((n) => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= n, from + scenario.ticks, { timeout: 560_000, polling: 100 });
-      await page.getByRole("button", { name: "Pause live simulation" }).click();
-      await page.getByRole("button", { name: "Play live simulation" }).waitFor();
+      await playToTick(page, from + scenario.ticks, 2000, { passing: "undrawn" });
       await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
       await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
       const tally = await raw(page);

@@ -15,7 +15,8 @@ import { cityPalette } from "./city-palettes.ts";
 import { splatCityStreetLight } from "./city-street-light.ts";
 import { sodiumLamp } from "./city-detail-parts.ts";
 import { byCaminito } from "./city-caminito.ts";
-import { streetTilesAfter } from "../layout/city-street-tiles.ts";
+import { streetTilesIn } from "../layout/city-street-tiles.ts";
+import { surveyedTiles } from "./city-survey.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { quayEdges } from "./city-quay-walls.ts";
 
@@ -178,23 +179,40 @@ export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, Readonl
 // Cities whose night is lit by street lamps alone, each standing in the map.
 const SINGLE_LAMPS = new Set(["amsterdam", "berlin"]);
 
-/** A map's street lamps: those it holds, and those of its street tiles as they load. */
+interface LateLamps { readonly lamps: readonly Point2[]; readonly instead?: (lamp: Point2) => boolean }
+
+// The lamps that come with the tiles near the eye: a street tile adds its own, a surveyed one draws them in place of the map's.
+function* lateLamps(city: string, seen: Set<string>): Generator<LateLamps> {
+  for (const [key, { furniture }] of streetTilesIn(city)) {
+    if (seen.has(key)) continue;
+    seen.add(key);
+    yield { lamps: furniture.filter(({ kind }) => kind === "street-lamp").map(({ at }) => at) };
+  }
+  for (const [key, { corner: [l, n], size, objects }] of surveyedTiles(city)) {
+    if (seen.has(key)) continue;
+    seen.add(key);
+    yield { lamps: objects.filter(({ kind }) => kind.startsWith("lamp-") && kind !== "lamp-wall").map(({ at }) => at),
+      instead: ([x, z]) => x >= l && x < l + size && z >= n && z < n + size };
+  }
+}
+
+/** A map's street lamps: those it holds, and those of its tiles as they load. */
 function lampSource(map: CityMap, splatOn: (light: Uint8Array) => Splat): LampSource {
-  const own = map.furniture.flatMap((item) => item.kind === "lamp" ? [item.at] : []);
-  let seen = 0, late: Point2[] = [];
+  const own = map.furniture.flatMap((item) => item.kind === "lamp" ? [item.at] : []), seen = new Set<string>();
+  let standing = own, late: Point2[] = [];
   return {
     all() {
-      seen = 0; late = [];
+      seen.clear(); standing = own; late = [];
       return lampField(map, map.bounds, own);
     },
     more() {
-      for (const tile of streetTilesAfter(map.city, seen)) {
-        seen++;
-        const lamps = tile?.furniture.flatMap((item) => item.kind === "street-lamp" ? [item.at] : []) ?? [];
-        if (!lamps.length) continue;
+      for (const { lamps, instead } of lateLamps(map.city, seen)) {
+        const gone = instead ? own.filter(instead) : [];
+        if (!lamps.length && !gone.length) continue;
         late.push(...lamps);
-        const box = boundsRound(map.bounds, lamps), [l, r, n, f] = box;
-        return lampField(map, box, [...own, ...late].filter(([x, z]) => x > l - LAMP_SPAN && x < r + LAMP_SPAN && z > n - LAMP_SPAN && z < f + LAMP_SPAN));
+        standing = [...standing.filter((lamp) => !gone.includes(lamp)), ...lamps];
+        const box = boundsRound(map.bounds, [...lamps, ...gone]), [l, r, n, f] = box;
+        return lampField(map, box, standing.filter(([x, z]) => x > l - LAMP_SPAN && x < r + LAMP_SPAN && z > n - LAMP_SPAN && z < f + LAMP_SPAN));
       }
       return undefined;
     },

@@ -1,10 +1,15 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { pinLook } from "../../../core/index.ts";
 import { cityMap, type CityMap, type MapBuilding } from "../layout/city-map-data.ts";
 import { provideStreetIndex, provideStreetTile, resetStreetTiles } from "../layout/city-street-tiles.ts";
 import { STREET_ASSET_KINDS } from "../layout/city-map-street.ts";
+import type { CitySurveyTile } from "../layout/city-map-survey.ts";
 import type { LampField, LightMap } from "../../../shared/three/index.ts";
+import { layPart } from "../../../shared/three/lamp-field.ts";
 import { LAMP_HEAD, RED_WINDOW, bakeLight } from "./city-backdrop-light.ts";
+
+const survey = vi.hoisted(() => ({ tiles: [] as [string, unknown][] }));
+vi.mock("./city-survey.ts", async (original) => ({ ...await original<object>(), surveyedTiles: () => survey.tiles as [string, CitySurveyTile][] }));
 
 const real = cityMap("amsterdam");
 // A house whose outline runs counter-clockwise, its front edge (0) facing -z.
@@ -106,7 +111,7 @@ describe("the lit windows the canals mirror", () => {
 });
 
 describe("the lamps of the street tiles", () => {
-  afterEach(() => { resetStreetTiles(); pinLook(null); });
+  afterEach(() => { resetStreetTiles(); pinLook(null); survey.tiles = []; });
   const run = (steps: Generator<void, LampField>): LampField => {
     for (;;) { const step = steps.next(); if (step.done) return step.value; }
   };
@@ -145,6 +150,18 @@ describe("the lamps of the street tiles", () => {
     expect(lamps.more()).toBeDefined();
     pinLook("current");
     lamps.all();
+    expect(lamps.more()).toBeUndefined();
+  });
+  it("move to where a survey draws them, off the places the map alone had", () => {
+    const lamps = bakeLight(map, new Map()).lamps!, whole = run(lamps.all());
+    expect(lightAt(whole, -10, -10)).toBeGreaterThan(90);
+    survey.tiles = [["amsterdam:0_0", { corner: [-20, -20], size: 20, objects: [
+      { kind: "lamp-arm", at: [-16, -3], yaw: 0, detail: 0 }, { kind: "lamp-wall", at: [-3, -16], yaw: 0, detail: 0 },
+    ] }]];
+    layPart(whole, run(lamps.more()!));
+    expect(lightAt(whole, -10, -10)).toBe(0);
+    expect(lightAt(whole, -3, -16)).toBe(0);
+    expect(lightAt(whole, -16, -3)).toBeGreaterThan(90);
     expect(lamps.more()).toBeUndefined();
   });
 });
