@@ -13,7 +13,7 @@ import { landmarkSheds } from "../layout/city-map-landmarks.ts";
 import { ribStations, shedColumns, shedFrames, shedLamps, vaultPoint, type ShedFrame } from "../layout/city-map-sheds.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
-import { amsterdamHall, amsterdamHallShed, HALL_GLASS_ALPHA } from "./amsterdam-train-hall.ts";
+import { amsterdamHall, amsterdamHallFittings, amsterdamHallShed, HALL_GLASS_ALPHA } from "./amsterdam-train-hall.ts";
 import { birHakeimHall } from "./station-place-paris.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
@@ -130,6 +130,7 @@ export function* trainShedBodiesInSteps(map: CityMap): WorkSteps<TrafficItem[]> 
   const butterfly = cityStreetscape(map.city)?.shedStyle === "butterfly";
   const baked = birHakeimHall(map) ? "Bir-Hakeim" : undefined; // drawn by station-place-glb.ts
   const own = amsterdamHall(map);
+  if (own) amsterdamHallFittings(frame, map, origin);
   for (const shed of frames) {
     if (baked && shed.building.name === baked) continue;
     if (own) amsterdamHallShed(frame, pane, map, shed, origin);

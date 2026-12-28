@@ -77,7 +77,9 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
     if (city === "amsterdam") {
       let own = amsterdamHall(map);
       drawn.refresh = () => {
-        if (own === (own = amsterdamHall(map))) return;
+        if (own === amsterdamHall(map)) return;
+        own = !own;
+        drawn.mesh.backdrop = around(cityBackdrop(map, skip, options));
         drawn.sheds = trainShedBodies(map);
       };
     }

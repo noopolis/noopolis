@@ -3,9 +3,11 @@
 import { renderLook } from "../../../core/index.ts";
 import { illuminated, type MeshSink } from "../../../shared/three/index.ts";
 import type { Point } from "../../../shared/layout/index.ts";
+import { orientedBox } from "../../../shared/layout/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
-import { GROUND_Y } from "../layout/city-map-levels.ts";
+import type { MapBuilding } from "../layout/city-map-buildings.ts";
+import { GROUND_Y, RAILWAY_PLATFORM_Y } from "../layout/city-map-levels.ts";
 import { ribStations, shedColumns, shedLamps, type ShedFrame } from "../layout/city-map-sheds.ts";
 
 type P3 = readonly [number, number, number];
@@ -22,6 +24,18 @@ const DEEP = metres(1.05), RAISED = metres(0.75), CHORD = metres(0.22), WEB = me
 
 /** True where Centraal's own roofs stand in for the general glass sheds: the detailed look only. */
 export const amsterdamHall = (map: CityMap | undefined): boolean => map?.city === "amsterdam" && renderLook() === "detailed";
+
+const SIGNAL_HOUSE = "Seinwachtershuis";
+
+/** What the map has as solid buildings inside the hall, drawn by the hall itself: the signal house, which stands on
+ *  legs over its platform, and the long narrow valley between two of the roofs. */
+export function inAmsterdamHall(map: CityMap, building: MapBuilding): boolean {
+  if (!amsterdamHall(map)) return false;
+  if (building.name === SIGNAL_HOUSE) return true;
+  if (building.use !== "works" || building.name) return false;
+  const { lo, hi } = orientedBox(building.rings[0] ?? []);
+  return hi[0] - lo[0] > metres(300) && hi[1] - lo[1] < metres(4);
+}
 
 interface Arch { at(a: number, side: 1 | -1, angle: number, over?: number): Point; from: number; to: number }
 
@@ -130,5 +144,44 @@ function screen(m: MeshSink, pane: MeshSink, { at }: Arch, side: 1 | -1, a: numb
   for (const share of [0, 0.25, 0.5, 0.75]) {
     const edge = at(a, side, Math.asin(share)), y = eaves[1]! + (ridge[1]! - eaves[1]!) * share;
     bar(m, [ridge[0]!, y, ridge[2]!], [edge[0]!, y, edge[2]!], metres(share ? 0.12 : 0.4), STEEL);
+  }
+}
+
+const HOUSE = "#454d4b", HOUSE_DARK = "#343a39", SHUTTER = "#c3b283", HOUSE_ROOF = "#5b6361";
+
+/** The old signal house on its iron legs over the platform, and the gutter between the two northern roofs. */
+export function amsterdamHallFittings(m: MeshSink, map: CityMap, origin: P3): void {
+  for (const building of map.buildings) {
+    if (!inAmsterdamHall(map, building)) continue;
+    const { u, v, lo, hi } = orientedBox(building.rings[0] ?? []), yaw = Math.atan2(u[1], u[0]);
+    const long = hi[0] - lo[0], wide = hi[1] - lo[1], middle = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2] as const;
+    // A box at `s` along and `t` across from the middle, `y` its foot.
+    const box = (s: number, t: number, y: number, w: number, h: number, d: number, color: string): void => {
+      const a = middle[0] + s, b = middle[1] + t;
+      m.box(u[0] * a + v[0] * b - origin[0], y, u[1] * a + v[1] * b - origin[2], w, h, d, color, yaw);
+    };
+    if (building.name !== SIGNAL_HOUSE) {
+      box(0, 0, GROUND_Y + metres(7.4), long, metres(0.25), wide + metres(0.6), ROOF);
+      continue;
+    }
+    const floor = RAILWAY_PLATFORM_Y + metres(4.6), high = metres(3.6);
+    for (const s of [-0.42, -0.14, 0.14, 0.42]) {
+      for (const t of [-0.4, 0.4]) {
+        box(s * long, t * wide, RAILWAY_PLATFORM_Y, metres(0.45), floor - RAILWAY_PLATFORM_Y, metres(0.45), HOUSE_DARK);
+        box(s * long, t * wide, RAILWAY_PLATFORM_Y, metres(0.75), metres(1.1), metres(0.75), HOUSE);
+      }
+      box(s * long, 0, floor - metres(0.95), metres(0.3), metres(0.35), wide, HOUSE_DARK);
+    }
+    for (const t of [-0.4, 0.4]) box(0, t * wide, floor - metres(0.6), long, metres(0.6), metres(0.35), HOUSE_DARK);
+    // The cabin: a wider middle, a bay at each end, a band of shutters between iron plates, a low roof.
+    for (const [s, w, d] of [[0, long * 0.62, wide], [-0.38 * long, long * 0.24, wide * 0.78], [0.38 * long, long * 0.24, wide * 0.78]] as const) {
+      box(s, 0, floor, w, high, d, HOUSE);
+      box(s, 0, floor + metres(0.95), w + metres(0.06), metres(1.35), d + metres(0.06), SHUTTER);
+      const posts = Math.round(w / metres(1.3));
+      for (let k = 0; k <= posts; k++) box(s - w / 2 + w * k / posts, 0, floor + metres(0.95), metres(0.12), metres(1.35), d + metres(0.12), HOUSE_DARK);
+      box(s, 0, floor + high, w + metres(0.3), metres(0.18), d + metres(0.3), HOUSE_ROOF);
+    }
+    box(0, 0, floor - metres(0.05), long + metres(1.2), metres(0.12), wide + metres(1.2), HOUSE_DARK);
+    for (const t of [-1, 1]) box(0, t * (wide / 2 + metres(0.58)), floor + metres(0.85), long + metres(1.2), metres(0.06), metres(0.05), HOUSE_DARK);
   }
 }
