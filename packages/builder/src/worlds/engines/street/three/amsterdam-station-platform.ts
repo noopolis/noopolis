@@ -13,11 +13,11 @@ import { edgeFace, lerp2 } from "./city-detail-parts.ts";
 import { amsterdamHall } from "./amsterdam-train-hall.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
-const ASPHALT = rgb("#6b6964"), SIDE = rgb("#4b4945"), COPING = rgb("#9b9890"), BLOCK = rgb("#dedcd4"), RIB = rgb("#c4bfb2"), GROOVE = rgb("#77736a");
+const ASPHALT = rgb("#474541"), SIDE = rgb("#5a5751"), COPING = rgb("#85827a"), BLOCK = rgb("#cfccc2"), RIB = rgb("#a39e91"), GROOVE = rgb("#5d5a52"), BALLAST = rgb("#6f6b65");
 const STEP = rgb("#8f8c85"), RISER = rgb("#5f5d58"), WELL = rgb("#2a2b2c"), RAIL = rgb("#3b403f"), PANEL = rgb("#7d8a8f");
 const TRACK_REACH = metres(2.7), RAILING = metres(1.05), RISE = metres(0.17);
 
-interface Edge { a: Point2; b: Point2; length: number; kind: "track" | "seam" | "side" }
+interface Edge { a: Point2; b: Point2; length: number; kind: "track" | "seam" | "side"; bare?: true }
 interface Plan { covers: Map<MapCover, Edge[]> }
 const plans = new WeakMap<CityMap, Plan>();
 
@@ -57,7 +57,7 @@ function planOf(map: CityMap): Plan {
     // Where the map leaves out a platform's own track (the works at 13 and 14), its long outer sides are still its edges.
     if (!edges.some(({ kind }) => kind === "track") && ring.some((p) => tracks.some((track) => near(p, track, metres(10))))) {
       const outer = edges.filter((edge, i) => edge.kind === "side" && edge.length > metres(8) && !isWell(edges, i));
-      for (const edge of outer) edge.kind = "track";
+      for (const edge of outer) Object.assign(edge, { kind: "track", bare: true });
     }
     plan.covers.set(cover, edges);
   }
@@ -79,6 +79,7 @@ export function drawAmsterdamStationPlatform(sink: BackdropSink, map: CityMap, c
   let along = 0;
   for (const edge of edges) {
     if (edge.kind === "track") trackEdge(sink, edge, inward, y, along);
+    if (edge.bare) trackBed(sink, edge, inward);
     along += edge.length;
   }
   edges.forEach((edge, i) => {
@@ -124,6 +125,12 @@ function trackEdge(sink: BackdropSink, { a, b, length }: Edge, inward: number, y
   for (let s = (step - along % step) % step; s + size < length; s += step) strip(s, s + size, 0.46, 0.74, BLOCK, 0.003);
 }
 
+// The ballast bed of a track taken up for the works.
+function trackBed(sink: BackdropSink, { a, b, length }: Edge, inward: number): void {
+  const wide = -metres(4.6) * inward / length, nx = -(b[1] - a[1]) * wide, nz = (b[0] - a[0]) * wide, y = GROUND_Y + 0.045;
+  sink.quad([a[0], y, a[1]], [b[0], y, b[1]], [b[0] + nx, y, b[1] + nz], [a[0] + nx, y, a[1] + nz], BALLAST);
+}
+
 function railing(sink: BackdropSink, a: Point2, b: Point2, y: number): void {
   const length = between(a, b);
   if (length < metres(0.4)) return;
@@ -141,7 +148,7 @@ function railing(sink: BackdropSink, a: Point2, b: Point2, y: number): void {
 function flight(sink: BackdropSink, corners: readonly [Point2, Point2, Point2, Point2], y: number, seam: boolean): void {
   const [a, b, c, d] = corners, length = between(a, b), steps = Math.floor((y - GROUND_Y) / RISE), tread = Math.min(metres(0.3), length / (steps + 1));
   const at = (s: number, side: 0 | 1, height: number): Point3 => { const p = side ? lerp2(d, c, s / length) : lerp2(a, b, s / length); return [p[0], height, p[1]]; };
-  sink.quad(at(0, 0, GROUND_Y + 0.012), at(length, 0, GROUND_Y + 0.012), at(length, 1, GROUND_Y + 0.012), at(0, 1, GROUND_Y + 0.012), WELL);
+  sink.quad(at(0, 0, GROUND_Y + 0.045), at(length, 0, GROUND_Y + 0.045), at(length, 1, GROUND_Y + 0.045), at(0, 1, GROUND_Y + 0.045), WELL);
   for (let k = 0; k < steps; k++) {
     const top = y - (k + 1) * RISE, s = k * tread;
     sink.quad(at(s, 0, top), at(s, 1, top), at(s, 1, top + RISE), at(s, 0, top + RISE), RISER, 0.9);

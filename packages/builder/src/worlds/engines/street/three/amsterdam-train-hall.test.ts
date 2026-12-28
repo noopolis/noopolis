@@ -45,11 +45,11 @@ describe("the roofs of Amsterdam Centraal in the detailed look", () => {
     expect([...near]).toEqual([]);
   });
 
-  it("draw the signal house and the valley themselves, in this look only", () => {
+  it("draw the signal house, the valley and the promenade themselves, in this look only", () => {
     const inside = (): string[] => map.buildings.filter((b) => inAmsterdamHall(map, b)).map((b) => b.name ?? b.use);
     expect(inside()).toEqual([]);
     setRenderLook("detailed");
-    expect(inside().sort()).toEqual(["Seinwachtershuis", "works"]);
+    expect(inside().sort()).toEqual(["Amsterdam Centraal IJboulevard", "Seinwachtershuis", "works"]);
   });
 
   it("pave the platforms by the tracks, with a railing round every opening", () => {
