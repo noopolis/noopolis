@@ -1,6 +1,7 @@
 import { loadModelFile } from "#body-models";
+import { renderLook } from "../../core/index.ts";
 import { readGlbSliced, type GlbMesh, type GlbModels } from "./body-glb.ts";
-import { br481Destination, mountDestination, type DisplayMount } from "./br481-display.ts";
+import { br481Destination, mountDestination, nsSngDestination, type DisplayMount } from "./br481-display.ts";
 import type { FleetState } from "./traffic-models.ts";
 import { cityMesh, materialRgb, type CityMesh } from "./city-mesh.ts";
 import { attachVehicleWheels } from "./traffic-rig.ts";
@@ -159,7 +160,7 @@ function assemble(file: GlbModels, part: FleetPart, near: boolean, coupled: bool
   const glass = windows ?? (glazing?.mesh.vertices.length ? glazing.finish(true) : undefined);
   const wheels = sheet.wheels?.[section] ?? [];
   attachVehicleWheels(body, wheels.map(([along, level, cross, radius, depth, open, number]) => {
-    const key = [radius,depth,open,unit,part.name === "sbahn-br481"].join("/");
+    const key = [radius,depth,open,unit,part.name === "sbahn-br481" || part.name === SPRINTER].join("/");
     let mesh = wheelsByShape.get(key);
     if (!mesh) {
       const tyre = new Shell();
@@ -176,13 +177,18 @@ function assemble(file: GlbModels, part: FleetPart, near: boolean, coupled: bool
     ...(glass && { glass }) };
 }
 
-export function vehicleAsset(part: FleetPart, near: boolean, fleet?: FleetState): VehicleAsset | undefined {
+// The Detailed look alone draws and loads the sculpted Sprinter.
+const SPRINTER = "ns-sng-detailed";
+const inLook = (part: FleetPart): FleetPart => part.name === "ns-sng" && renderLook() === "detailed" ? { ...part, name: SPRINTER } : part;
+
+export function vehicleAsset(requested: FleetPart, near: boolean, fleet?: FleetState): VehicleAsset | undefined {
+  const part = inLook(requested);
   const file = source(part.name, near);
   if (!file) return near && files.has(part.name + "-far") ? vehicleAsset(part, false) : undefined;
   let cache = built.get(file);
   if (!cache) built.set(file, cache = { parts: new Map(), windows: new Map() });
-  const cab = near && part.name === "sbahn-br481" && part.section === "cab";
-  const sign = cab && fleet ? br481Destination(fleet.pose) : undefined;
+  const cab = near && (part.name === "sbahn-br481" || part.name === SPRINTER) && part.section === "cab";
+  const sign = cab && fleet ? (part.name === SPRINTER ? nsSngDestination(fleet.pose) : br481Destination(fleet.pose)) : undefined;
   const index = fleet?.index ?? 0;
   const coupled = cab && index > 0 && index < (fleet?.count ?? 1)-1;
   // Only the opaque shell carries route lettering and lamps. Both coupled cabs
