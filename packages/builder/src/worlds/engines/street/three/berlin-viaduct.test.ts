@@ -77,13 +77,12 @@ describe("Berlin's elevated railway in the detailed look", () => {
       expect(Math.min(...trams.map(({ points }) => gap(post, points))) * CITY_UNIT, bridge.name).toBeGreaterThan(1.5);
     }
     const tracks = rails.map((i) => map.rails[i]!.points);
-    for (const points of drawn()) {
-      if (Math.max(...points.map((p) => p[1])) < VIADUCT_TRACK_Y + 0.02) continue;
-      for (const [x, , z] of points) {
-        if (Math.abs(elev.trackYAt(x, z) - VIADUCT_TRACK_Y) > 0.01) continue;
-        expect(Math.min(...tracks.map((line) => gap([x, z], line))) * CITY_UNIT).toBeGreaterThan(1.7);
-      }
+    const near = new Set<string>();
+    for (const [x, y, z] of drawn().flat()) {
+      if (y < VIADUCT_TRACK_Y + 0.02 || Math.abs(elev.trackYAt(x, z) - VIADUCT_TRACK_Y) > 0.01) continue;
+      if (Math.min(...tracks.map((line) => gap([x, z], line))) * CITY_UNIT < 1.7) near.add(`${x.toFixed(0)}, ${z.toFixed(0)}`);
     }
+    expect([...near]).toEqual([]);
   });
 
   it("changes nothing in the other looks", () => {
