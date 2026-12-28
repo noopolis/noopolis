@@ -47,12 +47,13 @@ function* buildDetailTile(index: () => DetailIndex, extra: DetailExtra | undefin
   const items = survey ? survey.drawing.restOf(detail, all, survey.tile) : all;
   // The paint joins the ground's layers, so on a hilly map it carries the ground's normals too (10 floats).
   const ground = new GroundSink(survey?.drawing.SURVEY_LAYERS ?? LAYERS, 1 << 14, detail.map.hasTerrain ? detail.map.groundNormal : undefined);
-  drawDetailRails(sink, detail, items);
+  const spans = new Map<number, TileSpan>();
+  drawDetailRails(sink, detail, items, spans);
   yield;
   drawDetailWays(sink, ground, detail, survey ? { ...items, square: NOWHERE } : items);
   yield;
   if (survey) yield* survey.drawing.drawSurvey(sink, ground, detail, all, survey.tile);
-  drawDetailFurniture(sink, ground, detail, items);
+  drawDetailFurniture(sink, ground, detail, items, spans);
   if (detail.map.city === "berlin") {
     for (const { line, segments } of items.rails) {
       if (islandTrack(detail.rails[line]!)) islandBallast(ground, detail.railLines[line]!, segments);
@@ -62,8 +63,7 @@ function* buildDetailTile(index: () => DetailIndex, extra: DetailExtra | undefin
   drawAncientSites(sink, detail, items);
   if (mapsWindowRooms(detail.map)) drawRedRoomFurniture(sink, detail.map, items.square);
   yield;
-  const spans = extra ? new Map<number, TileSpan>() : undefined;
-  if (extra && spans) {
+  if (extra) {
     if (extra.drawInSteps) yield* extra.drawInSteps(sink, column, row, spans);
     else extra.draw(sink, column, row, spans);
   }
@@ -73,9 +73,9 @@ function* buildDetailTile(index: () => DetailIndex, extra: DetailExtra | undefin
     yield;
     const facades = new FacadeSink(1 << 14);
     drawStreetscapeDetail(sink, facades, detail, items);
-    return { flats: sink.result(), ...props, ...cars, facades: facades.result(), ...ground.result(), ...(spans?.size && { spans }) };
+    return { flats: sink.result(), ...props, ...cars, facades: facades.result(), ...ground.result(), ...(spans.size && { spans }) };
   }
-  return { flats: sink.result(), ...props, ...cars, ...ground.result(), ...(spans?.size && { spans }) };
+  return { flats: sink.result(), ...props, ...cars, ...ground.result(), ...(spans.size && { spans }) };
 }
 
 /** The detail level over an index of the map, which `index` hands over once built. */

@@ -9,6 +9,8 @@ import { BRIDGE_Y, GROUND_Y, RAILWAY_PLATFORM_Y, TRACK_Y, WAY_Y } from "../layou
 import type { CityMap, MapCover } from "../layout/city-map-data.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
+import type { TileSpan } from "../../../shared/three/index.ts";
+import { drawHbfMarked, hbfReplacesPlatform, hbfTrackParts } from "./berlin-hbf-platforms.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { hashOf, rgb, triangulate, wallLight, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
 import { SIDEWALK_Y } from "./city-detail-streets.ts";
@@ -375,12 +377,10 @@ export function tunnelPortals(map: CityMap): readonly TunnelPortal[] {
 }
 
 function drawTilePortals(sink: BackdropSink, index: DetailIndex, items: TileItems): void {
-  const portals = tunnelPortals(index.map);
-  if (!portals.length) return;
+  const portals = tunnelPortals(index.map); if (!portals.length) return;
   const [l, r, n, f] = items.box;
   for (const p of portals) {
-    const [x, z] = p.at;
-    if (x < l || x > r || z < n || z > f) continue;
+    const [x, z] = p.at; if (x < l || x > r || z < n || z > f) continue;
     // Masonry tunnel headwall framing a dark tunnel mouth aligned with the incoming track.
     const h = metres(5.6), w = metres(4.8);
     block(sink, x, p.y - BALLAST_DROP, z, 0.9, h, w, PORTAL_STONE, p.yaw);
@@ -390,10 +390,10 @@ function drawTilePortals(sink: BackdropSink, index: DetailIndex, items: TileItem
 }
 
 /** The tram and railway tracks and platforms of one tile. */
-export function drawDetailRails(sink: BackdropSink, index: DetailIndex, items: TileItems): void {
-  for (const cover of items.platforms) platform(sink, index, cover);
+export function drawDetailRails(sink: BackdropSink, index: DetailIndex, items: TileItems, spans?: Map<number, TileSpan>): void {
+  for (const cover of items.platforms) drawHbfMarked(spans, sink, hbfReplacesPlatform(index.map, cover), () => platform(sink, index, cover));
   for (const { line, segments } of items.rails)
     if (index.rails[line]!.kind === "tram") tram(sink, index, line, segments);
-    else railway(sink, index, line, segments);
+    else for (const { replaced, part } of hbfTrackParts(index, line, segments)) drawHbfMarked(spans, sink, replaced, () => railway(sink, index, line, part));
   drawTilePortals(sink, index, items);
 }

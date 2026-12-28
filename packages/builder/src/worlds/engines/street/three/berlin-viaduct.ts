@@ -194,23 +194,25 @@ function passageFace(sink: BackdropSink, run: EdgeRun, site: BridgeSite, low: Wh
 }
 
 /** What all tracks of a bridge share, drawn by the tile that owns its first track: abutments, piers, columns, arch. */
-export function drawBerlinBridgeSupports(sink: BackdropSink, map: CityMap, sites: readonly BridgeSite[], rails: ReadonlySet<number>): void {
+export function drawBerlinBridgeSupports(sink: BackdropSink, map: CityMap, sites: readonly BridgeSite[], rails: ReadonlySet<number>, stands: Where = () => true): void {
   const elev = cityRailElevation(map);
   for (const site of sites) {
     if (!rails.has(site.owner)) continue;
     const { bridge, ends } = site, [first, last] = ends, low = steelFrom(site);
     const deck = (p: Point2): number => elev.railYAt(site.owner, p[0], p[1]) - VIADUCT_DECK_THICK;
     for (const [a, b] of ends) {
+      if (!stands(lerp2(a, b, 0.5))) continue;
       const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz) || 1, light = wallLight(Math.abs(dz) / length, Math.abs(dx) / length);
       upright(sink, a, b, GROUND_Y, bridge.arch ? passageHeight(site, 0) : deck(a), bridge.arch ? passageHeight(site, 0) : deck(b), ABUTMENT, light * 0.9);
       if (!bridge.arch) beam(sink, lift(a, low - metres(0.2)), lift(b, low - metres(0.2)), metres(0.4), STONE);
     }
-    if (bridge.arch) for (let i = 0; i < ARCH_STEPS; i++) {
+    if (bridge.arch && stands(bridge.ring[0])) for (let i = 0; i < ARCH_STEPS; i++) {
       const [f, g] = [i, i + 1].map((k) => (1 - Math.cos(Math.PI * k / ARCH_STEPS)) / 2) as [number, number];
       const at = (s: 0 | 1, t: number): Point3 => lift(lerp2(first[s], last[s], t), passageHeight(site, t));
       sink.quad(at(0, f), at(0, g), at(1, g), at(1, f), INFILL, 0.72);
     }
     for (const row of bridge.columns ?? []) {
+      if (!stands(row[0]!)) continue;
       for (const [x, z] of row) {
         block(sink, x, GROUND_Y, z, metres(0.42), low - GROUND_Y, metres(0.42), STEEL_EDGE);
         block(sink, x, GROUND_Y, z, metres(0.8), metres(0.25), metres(0.8), STONE);
@@ -218,6 +220,7 @@ export function drawBerlinBridgeSupports(sink: BackdropSink, map: CityMap, sites
       if (row.length > 1) beam(sink, lift(row[0]!, low + metres(0.2)), lift(row.at(-1)!, low + metres(0.2)), metres(0.4), STEEL);
     }
     for (const [a, b] of bridge.piers ?? []) {
+      if (!stands(lerp2(a, b, 0.5))) continue;
       const yaw = Math.atan2(b[1] - a[1], b[0] - a[0]), [x, z] = lerp2(a, b, 0.5), long = Math.hypot(b[0] - a[0], b[1] - a[1]);
       block(sink, x, GROUND_Y - metres(1), z, long, low - GROUND_Y + metres(0.7), metres(1.7), STONE, yaw);
       block(sink, x, low - metres(0.3), z, long + metres(0.3), metres(0.3), metres(2), COPING, yaw);
