@@ -148,6 +148,9 @@ or waterline. The renderer converts to model units once. A train's car origin is
   and pantographs. The near files carry seat contacts and wheel axes in extras. Distant wheels stay in the model.
 - `fleet_line6.py` builds the Paris line 6 train of the Detailed look. A paint that starts with `!` keeps its own colour
   as a lamp after dusk; one that starts with `*` turns to lamplight.
+- `fleet_ns_sng.py` and `ns_sng_cab.py` build the detailed NS Sprinter. Its nose is one curved shell. `livery_patch.py`
+  cuts the paint, windows and openings into a surface along drawn outlines, so a colour ends where the line runs and
+  no part lies over another. The outlines are measured on photographs in rail metres.
 - `fleet_heritage.py` builds carts, wagons and the hull kit. The kit is small JSON because a map tile bakes its
   triangles along the exact houseboat perimeter before the tile uploads. The map still owns the cabin and cutaway.
 - `vehicle-assets.test.ts` reads the generated files. `street-transit-consists.test.ts` checks the real door,
