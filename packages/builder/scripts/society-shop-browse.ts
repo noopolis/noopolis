@@ -260,11 +260,18 @@ export function payBasketAtTill(
   return "Paid $" + total + " " + how + ". You now hold: " + bought.join(", ") + ".";
 }
 
-/** Returns shop-scoped `Things:` enforcing epistemic fog-of-war: hides checkout menu until you walk to checkout. */
-export function shopVisibleThings(floor: ShopFloor, agentId: string, spot: string | undefined, isStaff: boolean, rawThings: readonly string[]): string[] {
+/** Returns shop-scoped `Things:` enforcing epistemic fog-of-war: hides checkout menu until you walk to checkout,
+ * and shows live stocked shelves only for the aisle you currently stand in. */
+export function shopVisibleThings(floor: ShopFloor, agentId: string, spot: string | undefined, isStaff: boolean, rawThings: readonly string[], minute = 0): string[] {
   if (isStaff) return [...rawThings];
   const atCheckout = norm(spot ?? "") === "checkout";
-  if (!atCheckout) return rawThings.filter((text) => !/^checkout till:/i.test(text));
+  if (!atCheckout) {
+    const base = rawThings.filter((text) => !/^checkout till:/i.test(text));
+    const sec = spot ? resolveShopSection(floor, spot) : undefined;
+    if (!sec) return base;
+    const stocked = sec.items.filter((item) => isStockedNow(item, minute)).map((item) => item.label + " $" + item.price);
+    return stocked.length ? ["shelves here (take): " + stocked.join(", "), ...base] : base;
+  }
   const total = basketTotal(floor, agentId);
   if (total > 0) {
     return [

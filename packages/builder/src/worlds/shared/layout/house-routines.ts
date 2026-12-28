@@ -3,7 +3,7 @@ import { type HomePlace, type KitchenWork, type RestTag } from "./home-place.ts"
 import type { HomeAct } from "./home-acts.ts";
 import type { RollingChair } from "./chair-types.ts";
 import { stayHomeActivity, type StayActivity } from "./home-day.ts";
-import { clearMindHomeSpots, mindHomeRoom } from "./mind-home-spots.ts";
+import { clearMindHomeSpots, mindHomeRoom, mindSleepOverride } from "./mind-home-spots.ts";
 import { passageOf, type WalkFloor } from "./indoor-walk.ts";
 import type { BedCover, Point3 } from "./interior-types.ts";
 import { headingToWorld, toWorld } from "./place-frame.ts";
@@ -88,6 +88,8 @@ function householdResolver(project: Society): (id: string, place: string | undef
 export function householdSleep(project: Society): (id: string, place: string | undefined, minute: number) => boolean {
   const resolve = householdResolver(project);
   return (id, place, minute) => {
+    const override = mindSleepOverride(id);
+    if (override !== undefined) return override;
     const activity = resolve(id, place, minute);
     return activity === "sleep" || activity === "nap";
   };
@@ -145,10 +147,13 @@ export function homeActivity(site: Pick<LocatedSite, "kind" | "members"> | undef
   return act;
 }
 
-/** Live at-home activity including any autonomous LLM room choice while awake (cleared automatically on sleep). */
+/** Live at-home activity including any autonomous LLM sleep override or room choice while awake. */
 export function liveHomeActivity(site: Pick<LocatedSite, "id" | "kind" | "members"> | undefined, id: string, minute: number | undefined, meals = USUAL_MEALS,
   moments: readonly HomeMoment[] = [], useStayDay = false): HomeActivity {
+  const override = mindSleepOverride(id);
+  if (override === true) { clearMindHomeSpots(id); return "sleep"; }
   const base = homeActivity(site, id, minute, meals, moments, useStayDay);
+  if (override === false) return (site?.kind === "house" && mindHomeRoom(id, site.id)) || (base === "sleep" || base === "nap" ? "bedroom" : base);
   if (base === "sleep" || base === "nap") { clearMindHomeSpots(id); return base; }
   return (site?.kind === "house" && mindHomeRoom(id, site.id)) || base;
 }
@@ -275,8 +280,10 @@ export function houseRoutineSpot(
   moments?: readonly HomeMoment[],
 ): HouseRoutineSpot | undefined {
   if (!site || site.kind !== "house") return undefined;
+  const override = mindSleepOverride(personId);
   const phase = homeActivity(site, personId, minute, meals, moments);
-  if (phase === "sleep" || phase === "nap") {
+  const isAsleep = override !== undefined ? override : (phase === "sleep" || phase === "nap");
+  if (isAsleep) {
     clearMindHomeSpots(personId);
     const berth = bed(site.id, personId);
     if (!berth) return undefined;
@@ -290,7 +297,7 @@ export function houseRoutineSpot(
       rest: { kind: "bed" },
     };
   }
-  const chosen = mindHomeRoom(personId, site.id);
+  const chosen = mindHomeRoom(personId, site.id) ?? (override === false && (phase === "sleep" || phase === "nap") ? "bedroom" : undefined);
   if (chosen) return houseRoomSpot(site, personId, chosen, readFloor) ?? houseRoomSpot(site, personId, "living", readFloor);
   if (phase === "day") return undefined;
   if (phase === "cook" || phase === "work")

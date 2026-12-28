@@ -50,3 +50,86 @@ export function homeSignVisible(signText: string, room: string | undefined): boo
   if (room === "bedroom" && /\b(?:fridge|stove|counter|kitchen|hallway|door|living room|television)\b/i.test(signText)) return false;
   return true;
 }
+
+export interface HomePropSpec {
+  label: string;
+  aliases: readonly string[];
+  actions: readonly string[];
+  sleep?: boolean;
+  caffeine?: boolean;
+}
+
+const HOME_ROOM_PROPS: Readonly<Record<HomeRoom, readonly HomePropSpec[]>> = {
+  kitchen: [
+    { label: "kettle", aliases: ["kettle", "mate", "thermos", "coffee maker", "coffee", "tea"], actions: ["boil water", "make mate", "make coffee", "make tea"], caffeine: true },
+    { label: "stove", aliases: ["stove", "burner", "oven"], actions: ["cook", "heat food"] },
+    { label: "fridge", aliases: ["fridge", "refrigerator"], actions: ["check fridge", "get snack"] },
+  ],
+  bathroom: [
+    { label: "sink", aliases: ["sink", "washbasin", "faucet", "tap", "bathroom sink"], actions: ["wash hands", "brush teeth", "wash face"] },
+    { label: "shower", aliases: ["shower", "bath"], actions: ["take shower"] },
+  ],
+  bedroom: [
+    { label: "bed", aliases: ["bed", "mattress"], actions: ["sleep", "nap", "lie down"], sleep: true },
+    { label: "book", aliases: ["book", "novel", "notebook"], actions: ["read"] },
+  ],
+  "living room": [
+    { label: "tv", aliases: ["tv", "television", "news"], actions: ["watch", "turn off"] },
+    { label: "sofa", aliases: ["sofa", "couch", "chair"], actions: ["rest", "read"] },
+  ],
+};
+
+const normProp = (text: string): string => text.trim().toLowerCase().replace(/^the\s+/, "").replace(/\s+/g, " ");
+
+/** Room-scoped interactive home props shown in `Things:` ONLY when an awake resident is inside that room. */
+export function homeRoomThings(room: string | undefined): string[] {
+  if (!room || !(room in HOME_ROOM_PROPS)) return [];
+  return HOME_ROOM_PROPS[room as HomeRoom].map((prop) => prop.label + ": " + prop.actions.join(", "));
+}
+
+/** Grammar target map for room-scoped home props (used by small local browser models). */
+export function homeRoomPropTargets(room: string | undefined): Record<string, string[]> {
+  if (!room || !(room in HOME_ROOM_PROPS)) return {};
+  return Object.fromEntries(HOME_ROOM_PROPS[room as HomeRoom].map((prop) => [prop.label, [...prop.actions]]));
+}
+
+export type HomePropMatch =
+  | { ok: true; room: HomeRoom; prop: string; action: string; verbText: string; sleep?: "sleep" | "nap"; caffeine?: boolean }
+  | { ok: false; text: string };
+
+/** Resolves a home `use(thing, action)` call strictly within the resident's current room (epistemic room scoping). */
+export function matchHomeProp(room: string | undefined, thingName: string, said: string): HomePropMatch | undefined {
+  const wantThing = normProp(thingName);
+  if (!wantThing) return undefined;
+  let foundRoom: HomeRoom | undefined;
+  let foundSpec: HomePropSpec | undefined;
+  for (const r of HOME_ROOMS) {
+    const spec = HOME_ROOM_PROPS[r].find((p) => p.label === wantThing || p.aliases.includes(wantThing));
+    if (spec) { foundRoom = r; foundSpec = spec; break; }
+  }
+  if (!foundRoom || !foundSpec) return undefined;
+  if (room && room !== foundRoom) {
+    return { ok: false, text: "The " + foundSpec.label + " is in the " + foundRoom + ". Walk to " + foundRoom + " first." };
+  }
+  const wantAct = normProp(said);
+  const action = foundSpec.actions.find((a) => a === wantAct)
+    ?? foundSpec.actions.find((a) => wantAct.includes(a) || a.includes(wantAct))
+    ?? (foundSpec.sleep && /\b(?:go to sleep|bed|asleep|rest)\b/.test(wantAct) ? "sleep" : undefined)
+    ?? (foundSpec.caffeine && /\b(?:boil|mate|coffee|tea|water)\b/.test(wantAct) ? foundSpec.actions[0] : undefined);
+  if (!action) {
+    return { ok: false, text: "The " + foundSpec.label + " can: " + foundSpec.actions.join(", ") + "." };
+  }
+  const sleep = foundSpec.sleep && (action === "sleep" || action === "nap") ? action : undefined;
+  const verbText = action === "sleep" ? "gets into bed to sleep"
+    : action === "nap" ? "lies down for a nap"
+      : "uses the " + foundSpec.label + " (" + action + ")";
+  return { ok: true, room: foundRoom, prop: foundSpec.label, action, verbText, ...(sleep && { sleep }), ...(foundSpec.caffeine && { caffeine: true }) };
+}
+
+/** Acoustic sleep-arousal strength (0..1) from speech volume, shared bedroom, and direct naming. */
+export function sleepArousalStrength(volume: "whisper" | "normal" | "shout", sameRoom: boolean, named: boolean): number {
+  if (volume === "shout") return 0.85;
+  if (!sameRoom) return 0;
+  if (named) return 0.8;
+  return volume === "normal" ? 0.45 : 0.15;
+}

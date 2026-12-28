@@ -5,7 +5,7 @@ import {
   dailyMemory, placeWindows, householdMeals, clockTime, jobOf, type Meal, CASH, CREDIT_CARD, DEBIT_CARD, agentBody, innerParts, clothesOf, defaultBundles, isStationary, livesAt, postOf, worksAt, tripsOf, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems, teamSetup,
   type AgentBody, type AgentRules, type AttachedBundle, type CivicMoment, type CivicView, type ContagionConfig, type DressRules, type LiveEdit, type Person, type Society, type Trip, type WeatherNow,
 } from "@noopolis/model";
-import { clearMindHomeSpots, noteMindHomeSpot } from "../../worlds/contract/index.ts";
+import { clearMindHomeSpots, noteMindHomeSpot, noteMindSleep } from "../../worlds/contract/index.ts";
 import { deedOf, noteDeed } from "./agent-lines.ts";
 import { noteInnerCouncil, noteInnerStep, type InnerStepEvent } from "./inner-talk.ts";
 import { noteMessage } from "./org-chat.ts";
@@ -134,6 +134,11 @@ export function mindWorker(projectId: string): Worker {
       if (data.kind === "spot") {
         const spot = data as { agent?: unknown; place?: unknown; room?: unknown };
         if (typeof spot.agent === "string" && typeof spot.place === "string" && typeof spot.room === "string") noteMindHomeSpot(spot.agent, spot.place, spot.room);
+        return;
+      }
+      if (data.kind === "sleep") {
+        const ev = data as { agent?: unknown; asleep?: unknown; place?: unknown };
+        if (typeof ev.agent === "string" && typeof ev.asleep === "boolean") noteMindSleep(ev.agent, ev.asleep, typeof ev.place === "string" ? ev.place : undefined);
         return;
       }
       if (data.kind === "message") { if (isMessage(data)) noteMessage(projectId, { room: data.room, agent: data.agent, text: data.text, tick: data.tick, time: data.time, spot: data.spot }); return; }

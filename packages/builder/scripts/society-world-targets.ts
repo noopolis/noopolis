@@ -18,11 +18,12 @@ export interface TargetsInput {
   nextTo: (a: string, b: string) => boolean;
   offers: readonly Offer[];
   left: readonly Left[];
+  homeProps?: Readonly<Record<string, readonly string[]>> | undefined;
 }
 
 /** The values a small model may pick for each verb field this turn: the decoding grammar's enums. */
 export function decisionTargetsOf(input: TargetsInput): DecisionTargets {
-  const { id, place, agent, go, agents, handles, isStaff, heldThings, nextTo, offers, left } = input;
+  const { id, place, agent, go, agents, handles, isStaff, heldThings, nextTo, offers, left, homeProps } = input;
   const things = place?.setup.things ?? [];
   const byThing: Record<string, string[]> = {};
   const everyone = agents.filter((other) => other.id !== id).slice(0, 8).map((other) => "@" + handles.get(other.id));
@@ -31,6 +32,7 @@ export function decisionTargetsOf(input: TargetsInput): DecisionTargets {
     const open = said(thing.actions.filter((action) => action.who === "anyone" || isStaff(id, place as TargetPlace)));
     if (open.length) byThing[thing.label] = open;
   }
+  for (const [label, actions] of Object.entries(homeProps ?? {})) if (!byThing[label] && actions.length) byThing[label] = [...actions];
   for (const item of agent.items) if (item.use) byThing[item.label] = [item.use];
   for (const thing of heldThings(id)) byThing[thing.label] = said(thing.actions);
   const near = agents.filter((other) => other.id !== id && nextTo(id, other.id)).map((other) => "@" + handles.get(other.id));

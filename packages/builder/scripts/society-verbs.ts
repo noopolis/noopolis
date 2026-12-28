@@ -6,7 +6,7 @@ import { findItem, isVolume, MOLTNET, networkName, readItemRef, reachableNetwork
 import type { AgentTool, MoltnetTransport, SocietyModule } from "./society-payload.ts";
 import type { HeardDetail, World } from "./society-world.ts";
 import { networkRoom } from "./society-networks.ts";
-import { resolveHomeRoom } from "./society-home-rooms.ts";
+import { homeRoomOf, resolveHomeRoom } from "./society-home-rooms.ts";
 import { basketTotal, inspectShopSection, pickShelfItem, resolveShopSection, returnBasketItem } from "./society-shop-browse.ts";
 import { useThing } from "./society-use.ts";
 
@@ -37,6 +37,9 @@ export interface VerbOptions {
   handed?: (from: string, to: string, item: string) => void;
   onSpot?: (agent: string, place: string, room: string) => void;
   onInspect?: (agent: string, memoryLine: string) => void;
+  onSleep?: (agent: string, nap: boolean) => string;
+  onCaffeine?: (agent: string) => void;
+  onPhoneArouse?: (from: string, to: string) => void;
   staleSay?: (agent: string) => string | undefined;
 }
 
@@ -128,6 +131,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         await transport.send({ from: { type: "agent", id: agentId }, target: { kind: "room", room_id: options.phoneRoom(agentId, to) }, parts: [{ kind: "text", text: said }] }, token);
         world.log("phone", { agent: agentId, to, text: said });
         options.acted(agentId, "texts " + world.nameOf(to) + ": “" + said + "”");
+        options.onPhoneArouse?.(agentId, to);
         options.wake(to, "a message");
         options.phoned?.(agentId, to, said);
         return "Sent to " + world.nameOf(to) + " on " + MOLTNET + ".";
@@ -183,7 +187,8 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         const present = [...world.state.keys()].filter((other) => other !== agentId && !world.sleeping(other) && world.placeOf(other) === place && (world.of(other).spot ?? "").toLowerCase() === section.name.toLowerCase());
         for (const other of present) options.wake(other, "entered aisle");
         const view = inspectShopSection(place.name, section, world.minute());
-        options.onInspect?.(agentId, view.memory);
+        if (!world.isStaff(agentId, place) && section.id !== "checkout") options.onInspect?.(agentId, view.memory);
+        options.wake(agentId, "browsing");
         return "You walk to " + section.name + ". " + view.text + (present.length ? " Here: " + present.map(world.nameOf).join(", ") + "." : "");
       }
       const spot = place && world.find(place.setup.spots.map((entry) => entry.name), to);
@@ -194,6 +199,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         Object.assign(agent, { spot, since: world.time(), outside, sitting: false });
         world.offers = world.offers.filter((offer) => offer.from !== agentId && offer.to !== agentId);
         world.log("spot", { agent: agentId, place: place.id, spot });
+        if (place.kind === "home") options.onSpot?.(agentId, place.id, homeRoomOf("home", spot) ?? spot);
         options.acted(agentId, "goes to the " + spot);
         return "You are at the " + spot + ".";
       }
@@ -212,6 +218,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         options.acted(agentId, "walks into the " + homeRoom);
         const present = [...world.state.keys()].filter((other) => other !== agentId && world.placeOf(other) === place && world.roomOf(other) === homeRoom);
         for (const other of present) if (!world.sleeping(other)) options.wake(other, "entered room");
+        options.wake(agentId, "moved room");
         const here = present.map((other) => world.nameOf(other) + (world.sleeping(other) ? " (asleep)" : ""));
         return "You walk into the " + homeRoom + "." + (here.length ? " Here: " + here.join(", ") + "." : " Nobody else is in here.");
       }
@@ -256,7 +263,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       return until ? "You wait for " + until + "." : "You wait.";
     };
 
-  const use: Handler = (params) => useThing(world, agentId, str(params, "thing"), str(params, "action"), options.acted);
+  const use: Handler = (params) => useThing(world, agentId, str(params, "thing"), str(params, "action"), options.acted, { onSleep: options.onSleep, onCaffeine: options.onCaffeine });
 
   const hand: Handler = (params) => {
       const toRaw = str(params, "to");

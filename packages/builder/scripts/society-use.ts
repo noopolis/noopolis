@@ -6,16 +6,21 @@ import {
   type Account, type PaymentFields, type ActionSetup, type Item, type ItemSpec, type ThingSetup,
 } from "@noopolis/model";
 import { hash, type AgentMindSpec } from "./society-bodies.ts";
+import { matchHomeProp } from "./society-home-rooms.ts";
 import { payBasketAtTill } from "./society-shop-browse.ts";
 import type { World, WorldPlace } from "./society-world.ts";
 
 /** Lines for the run log: "withdraws 20 at the cash machine". */
 export type Acted = (agent: string, text: string) => void;
+export interface UseHooks {
+  onSleep?: ((agentId: string, nap: boolean) => string) | undefined;
+  onCaffeine?: ((agentId: string) => void) | undefined;
+}
 
 const shown = (labels: readonly { label: string }[]): string => labels.map((entry) => entry.label).join(", ");
 
 /** Carries out `said` ("withdraw 20") on the thing `thingName` names, here or held; returns what the agent is told. */
-export function useThing(world: World, agentId: string, thingName: string, said: string, acted: Acted): string {
+export function useThing(world: World, agentId: string, thingName: string, said: string, acted: Acted, hooks?: UseHooks): string {
   const me = world.of(agentId);
   const held = findItem(me.items, thingName);
   if (held?.use) {
@@ -35,8 +40,20 @@ export function useThing(world: World, agentId: string, thingName: string, said:
   }
   const thing = place && world.find(place.setup.things.map((entry) => entry.label), thingName);
   const found = place?.setup.things.find((entry) => entry.label === thing);
-  if (!place || !found) return "There is no " + thingName + " here.";
-  return act(world, agentId, found, said, acted, true);
+  if (place && found) return act(world, agentId, found, said, acted, true);
+  if (place?.kind === "home") {
+    const prop = matchHomeProp(world.roomOf(agentId), thingName, said);
+    if (prop) {
+      if (!prop.ok) return prop.text;
+      world.log("used", { agent: agentId, thing: prop.prop, action: prop.action, place: place.id, room: prop.room });
+      acted(agentId, prop.verbText);
+      if (prop.sleep) return hooks?.onSleep?.(agentId, prop.sleep === "nap") ?? "You get into bed and fall asleep.";
+      if (prop.caffeine) hooks?.onCaffeine?.(agentId);
+      me.sitting = prop.prop === "sofa" || prop.prop === "bed" || prop.prop === "book";
+      return "You " + prop.action + " at the " + prop.prop + ".";
+    }
+  }
+  return "There is no " + thingName + " here.";
 }
 
 function act(world: World, agentId: string, found: ThingSetup, said: string, acted: Acted, here: boolean): string {

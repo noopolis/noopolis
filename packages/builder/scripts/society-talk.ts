@@ -3,6 +3,7 @@
 // needs no tools, only a chat model, so it works on any body (a mechanical one too). A person with inner parts holds a
 // private council first (`society-council.ts`) and says the line it settles on.
 import { placeName, voiceRule, type AgentMindSpec, type WorldView } from "./society-bodies.ts";
+import { homeRoomOf } from "./society-home-rooms.ts";
 import { deliberate, type Council, type CouncilPush, type CouncilStep, type ModelAsk } from "./society-council.ts";
 import { shouldConveneCouncil, type CouncilMode } from "./society-council-gate.ts";
 import { inWorld, IN_WORLD } from "./in-world.ts";
@@ -127,6 +128,14 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
   const lastHealth = new Map<string, string>();
   const recentlyRecalled = new Map<string, string[]>();
   const names = agents.map((agent) => agent.name);
+  const placeKind = new Map(view.places.map((p) => [p.id, p.kind]));
+  const talkRoomOf = (id: string): string | undefined => {
+    const w = view.where(id);
+    if (w.sleeping || w.moving || !w.place) return undefined;
+    if (placeKind.get(w.place) !== "home") return w.place;
+    return w.place + "\0" + (homeRoomOf("home", undefined, w.activity, w.sleeping) ?? "living room");
+  };
+  const placeOfKey = (key: string): string => key.split("\0")[0] ?? key;
   const pulse = talkPulse(options.news);
   const teacher = options.localModel === false;
   const councilMode: CouncilMode = options.councilMode ?? "always";
@@ -225,10 +234,11 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
       if (council) options.inner?.(speaker.id, at, { dropped: text ?? "", why: why || "it breaks the scene" });
       return null;
     }
-    // A reply can finish after the speaker or the last listener has gone to bed.
+    // A reply can finish after the speaker or the last listener has gone to bed or walked to another room.
+    const speakerRoom = talkRoomOf(speaker.id);
     const awake = (agent: AgentMindSpec): boolean => {
-      const now = view.where(agent.id);
-      return !now.sleeping && !now.moving && now.place === place;
+      const w = view.where(agent.id);
+      return !w.sleeping && !w.moving && w.place === place && (!speakerRoom || talkRoomOf(agent.id) === speakerRoom);
     };
     if (!awake(speaker) || !present.some(agent => agent !== speaker && awake(agent))) return null;
     turnedDown.delete(speaker.id);
@@ -292,24 +302,26 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
       const where = view.where(agent.id);
       if (where.sleeping || where.moving || !where.place) continue;
       everyone.set(where.place, [...everyone.get(where.place) ?? [], agent]);
+      const roomKey = talkRoomOf(agent.id) ?? where.place;
       const talksHere = Boolean((agent.voice || agent.parts?.length) && options.speak(agent));
-      if (talksHere) here.set(where.place, [...here.get(where.place) ?? [], agent]);
-      if (talksHere || agent.body === "llm") partners.set(where.place, [...partners.get(where.place) ?? [], agent]);
+      if (talksHere) here.set(roomKey, [...here.get(roomKey) ?? [], agent]);
+      if (talksHere || agent.body === "llm") partners.set(roomKey, [...partners.get(roomKey) ?? [], agent]);
     }
     pulse.observe(everyone, totalMinute);
     // Round-robin across occupied rooms (with optional priority boost for urgent health/news events),
     // and optional concurrency limit so rooms finish cleanly without bursting simultaneously.
     // In clocked teacher mode, sim-minute `readyByPace` governs room rhythm directly instead of stacking beat-based `PAUSE`.
-    const candidates = [...here.entries()].filter(([place, present]) =>
-      (partners.get(place)?.length ?? 0) >= 2 && present.length >= 1 && !busy.has(place)
-      && ((teacher && clockMoved) || beat - (lastLine.get(place) ?? -PAUSE) >= PAUSE)
-      && !pulse.resting(place, totalMinute, today.get(place)?.length ?? 0)
-      && readyByPace(place, partners.get(place) ?? present),
-    );
+    const candidates = [...here.entries()].filter(([roomKey, present]) => {
+      const place = placeOfKey(roomKey);
+      return (partners.get(roomKey)?.length ?? 0) >= 2 && present.length >= 1 && !busy.has(place)
+        && ((teacher && clockMoved) || beat - (lastLine.get(place) ?? -PAUSE) >= PAUSE)
+        && !pulse.resting(place, totalMinute, today.get(place)?.length ?? 0)
+        && readyByPace(place, partners.get(roomKey) ?? present);
+    });
     candidates.sort(([a], [b]) => {
-      const pa = options.priority?.(a) ?? 0, pb = options.priority?.(b) ?? 0;
+      const pa = options.priority?.(placeOfKey(a)) ?? 0, pb = options.priority?.(placeOfKey(b)) ?? 0;
       if (pa !== pb) return pb - pa;
-      return (lastTurn.get(a) ?? -1) - (lastTurn.get(b) ?? -1);
+      return (lastTurn.get(placeOfKey(a)) ?? -1) - (lastTurn.get(placeOfKey(b)) ?? -1);
     });
     const pickSpeaker = (place: string, present: readonly AgentMindSpec[]): AgentMindSpec | undefined => {
       const open = (misses.get(place) ?? 0) >= PATIENCE;
@@ -329,11 +341,13 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
       lastSpeaker.set(place, speakerId);
       misses.set(place, 0);
     };
-    for (const [place, present] of candidates) {
+    for (const [roomKey, present] of candidates) {
+      const place = placeOfKey(roomKey);
+      if (busy.has(place)) continue;
       if (options.maxConcurrent && busy.size >= options.maxConcurrent) break;
       const speaker = pickSpeaker(place, present);
       if (!speaker) continue;
-      const roomPeers = partners.get(place) ?? present;
+      const roomPeers = partners.get(roomKey) ?? present;
       busy.add(place);
       lastTurn.set(place, turnSeq += 1);
       tried.set(speaker.id, beat);
@@ -346,10 +360,7 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
         if (!teacher || !clockMoved || roomPeers.length < 2) return;
         const pace = talkPaceMinutes(roomPeers.map((agent) => view.where(agent.id).activity));
         if (!first.includes("?") && (pace > PACE_SOCIAL || stepMinutes < 0.75)) return;
-        const stillHere = present.filter((agent) => {
-          const w = view.where(agent.id);
-          return !w.sleeping && !w.moving && w.place === place;
-        });
+        const stillHere = present.filter((agent) => talkRoomOf(agent.id) === roomKey);
         const replySpeaker = pickSpeaker(place, stillHere);
         if (!replySpeaker) return;
         tried.set(replySpeaker.id, beat);

@@ -9,9 +9,9 @@ export interface BehaviorTraceInput {
 }
 
 export interface StateEvent {
-  t: number; clock: string; agent: string; kind: "dwell" | "arrive" | "spot" | "go" | "encounter";
+  t: number; seq?: number; clock: string; agent: string; kind: "dwell" | "arrive" | "spot" | "go" | "encounter" | "wake-up" | "sleep";
   place: string; room: string; spot: string; activity: string; dwellSec: number;
-  withAgent?: string; where?: string;
+  withAgent?: string; where?: string; reason?: string;
 }
 
 export interface SenseEvent {
@@ -21,18 +21,18 @@ export interface SenseEvent {
 }
 
 export interface ActionEvent {
-  t: number; clock: string; agent: string; verb: string; place: string; room: string; spot: string;
+  t: number; seq?: number; clock: string; agent: string; verb: string; place: string; room: string; spot: string;
   ok: boolean; result: string; item: string; section: string; to: string; amount: number;
   inspectedBeforePick: boolean;
 }
 
 export interface MindEvent {
-  t: number; clock: string; agent: string; kind: "council" | "decision" | "recall";
+  t: number; seq?: number; clock: string; agent: string; kind: "council" | "decision" | "recall" | "dream";
   place: string; winner: string; pushesCount: number; text: string;
 }
 
 export interface SpeechEvent {
-  t: number; clock: string; agent: string; kind: "say" | "phone" | "post";
+  t: number; seq?: number; clock: string; agent: string; kind: "say" | "phone" | "post";
   place: string; room: string; spot: string; volume: string; text: string; words: number;
   sameRoomAwake: number; sleepersPresent: number; heardClear: number; heardPartial: number; heardGist: number;
   replyLagSec: number; sinceFirstWakeSec: number; isConflict: boolean; isRobotic: boolean; isSeedDump: boolean;
@@ -127,7 +127,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
   const mind: MindEvent[] = [];
   const speech: SpeechEvent[] = [];
 
-  let day = 0, seconds = 0, firstSec: number | undefined, lastMinute: number | undefined, lastTick: number | undefined, tickBase = 0;
+  let day = 0, seconds = 0, seq = 0, firstSec: number | undefined, lastMinute: number | undefined, lastTick: number | undefined, tickBase = 0;
   const agentPlace = new Map<string, string>();
   const agentRoom = new Map<string, string>();
   const agentSpot = new Map<string, string>();
@@ -149,6 +149,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
   };
 
   for (const ev of rawEvents) {
+    seq += 1;
     const min = minuteOf(ev);
     if (min !== undefined) {
       if (lastMinute !== undefined && min < lastMinute - 720) day += 86400;
@@ -177,7 +178,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       agentRoom.delete(agent);
       inspectedSections.set(agent, new Set());
       closeDwell(agent, seconds, p, "", "", "arrive");
-      state.push({ t: seconds, clock, agent, kind: "arrive", place: p, room: "", spot: "", activity: "arrive", dwellSec: 0 });
+      state.push({ t: seconds, seq, clock, agent, kind: "arrive", place: p, room: "", spot: "", activity: "arrive", dwellSec: 0 });
     } else if (kind === "spot" && agent) {
       const p = str(ev.place) || agentPlace.get(agent) || "";
       const s = str(ev.spot);
@@ -188,17 +189,22 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       seen.add(s.toLowerCase());
       inspectedSections.set(agent, seen);
       closeDwell(agent, seconds, p, s, s, s);
-      state.push({ t: seconds, clock, agent, kind: "spot", place: p, room: s, spot: s, activity: s, dwellSec: 0 });
+      state.push({ t: seconds, seq, clock, agent, kind: "spot", place: p, room: s, spot: s, activity: s, dwellSec: 0 });
     } else if (kind === "go" && agent) {
       const dest = str(ev.place);
       closeDwell(agent, seconds, dest, "", "", "go");
-      state.push({ t: seconds, clock, agent, kind: "go", place: dest, room: "", spot: "", activity: "go", dwellSec: 0 });
+      state.push({ t: seconds, seq, clock, agent, kind: "go", place: dest, room: "", spot: "", activity: "go", dwellSec: 0 });
     } else if (kind === "encounter" && agent) {
       const withAgent = str(ev.with), where = str(ev.where);
       agentPlace.set(agent, "passing:" + where);
       agentSpot.set(agent, where);
       agentRoom.set(agent, where);
-      state.push({ t: seconds, clock, agent, kind: "encounter", place: "passing:" + where, room: where, spot: where, activity: "encounter", dwellSec: 0, withAgent, where });
+      state.push({ t: seconds, seq, clock, agent, kind: "encounter", place: "passing:" + where, room: where, spot: where, activity: "encounter", dwellSec: 0, withAgent, where });
+    } else if ((kind === "wake-up" || kind === "sleep") && agent) {
+      state.push({ t: seconds, seq, clock, agent, kind, place: evPlace, room: "bedroom", spot: "bedroom", activity: kind, dwellSec: 0, reason: str(ev.reason) });
+    } else if (kind === "dream" && agent) {
+      const dream = str(ev.dream), mood = str(ev.mood), kept = ev.remembered === true ? "remembered" : "faded";
+      mind.push({ t: seconds, seq, clock, agent, kind: "dream", place: evPlace, winner: mood + "/" + kept, pushesCount: Array.isArray(ev.archetypes) ? ev.archetypes.length : 0, text: dream });
     } else if (kind === "wake" && agent) {
       if (!agentFirstWake.has(agent)) agentFirstWake.set(agent, seconds);
       const text = str(ev.text);
@@ -217,7 +223,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
         seenThingsCount: thingsMatch ? thingsMatch.split(",").length : 0,
         hasRecall: Boolean(recallMatch), recalledText: recallMatch, hasHeard: /\bsaid:\s*[“"]/i.test(text), text,
       });
-      if (recallMatch) mind.push({ t: seconds, clock, agent, kind: "recall", place: evPlace, winner: "", pushesCount: 0, text: recallMatch });
+      if (recallMatch) mind.push({ t: seconds, seq, clock, agent, kind: "recall", place: evPlace, winner: "", pushesCount: 0, text: recallMatch });
     } else if (kind === "verb" && agent) {
       const verb = str(ev.verb), result = str(ev.result);
       const params = ev.params && typeof ev.params === "object" ? ev.params as Record<string, unknown> : {};
@@ -227,14 +233,14 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       const seen = inspectedSections.get(agent);
       const inspectedBeforePick = verb !== "take" ? true : Boolean(sec && seen?.has(sec.toLowerCase()));
       action.push({
-        t: seconds, clock, agent, verb, place: evPlace, room: evRoom, spot: sec,
+        t: seconds, seq, clock, agent, verb, place: evPlace, room: evRoom, spot: sec,
         ok: !FAILED_RESULT.test(result), result, item, section: sec, to, amount: 0, inspectedBeforePick,
       });
     } else if (kind === "pick" && agent) {
       const sec = str(ev.section);
       const seen = inspectedSections.get(agent);
       action.push({
-        t: seconds, clock, agent, verb: "pick", place: evPlace, room: sec, spot: sec,
+        t: seconds, seq, clock, agent, verb: "pick", place: evPlace, room: sec, spot: sec,
         ok: true, result: "picked " + str(ev.item), item: str(ev.item), section: sec, to: "",
         amount: finite(ev.price) ? ev.price : 0, inspectedBeforePick: Boolean(sec && seen?.has(sec.toLowerCase())),
       });
@@ -242,12 +248,12 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       const actName = str(ev.action);
       const inspected = (inspectedSections.get(agent)?.size ?? 0) > 0;
       action.push({
-        t: seconds, clock, agent, verb: "bank", place: evPlace, room: evRoom, spot: evSpot,
+        t: seconds, seq, clock, agent, verb: "bank", place: evPlace, room: evRoom, spot: evSpot,
         ok: true, result: actName, item: str(ev.item), section: evSpot, to: str(ev.to),
         amount: finite(ev.sum) ? ev.sum : 0, inspectedBeforePick: inspected,
       });
     } else if (kind === "decided" && agent) {
-      mind.push({ t: seconds, clock, agent, kind: "decision", place: evPlace, winner: "", pushesCount: 0, text: str(ev.text) });
+      mind.push({ t: seconds, seq, clock, agent, kind: "decision", place: evPlace, winner: "", pushesCount: 0, text: str(ev.text) });
     } else if ((kind === "say" || kind === "phone" || kind === "post") && agent) {
       const text = str(ev.text);
       if (!text) continue;
@@ -262,9 +268,9 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       const words = (text.toLowerCase().match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu) ?? []).length;
       const firstWake = agentFirstWake.get(agent) ?? seconds;
       speech.push({
-        t: seconds, clock, agent, kind, place: evPlace, room: evRoom, spot: evSpot,
+        t: seconds, seq, clock, agent, kind, place: evPlace, room: evRoom, spot: evSpot,
         volume: str(ev.volume) || "normal", text, words,
-        sameRoomAwake: sensed?.sameRoomAwake ?? (heard.clear + heard.partial),
+        sameRoomAwake: Math.max(sensed?.sameRoomAwake ?? 0, heard.clear + heard.partial),
         sleepersPresent: sensed?.sleepers ?? 0,
         heardClear: heard.clear, heardPartial: heard.partial, heardGist: heard.gist,
         replyLagSec, sinceFirstWakeSec: Math.round(seconds - firstWake),
@@ -299,37 +305,46 @@ export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = 
   const fromSec = slice.fromMinute !== undefined ? slice.fromMinute * 60 : -Infinity;
   const toSec = slice.toMinute !== undefined ? slice.toMinute * 60 : Infinity;
   const placeSet = slice.places?.length ? new Set(slice.places) : null;
-  const lines: { t: number; place: string; text: string }[] = [];
+  const lines: { t: number; seq: number; place: string; text: string }[] = [];
   const inWindow = (t: number, place: string): boolean => {
     const mod = ((t % 86400) + 86400) % 86400;
     return mod >= fromSec && mod <= toSec && (!placeSet || placeSet.has(place));
   };
+  const startT = trace.state[0]?.t;
 
   for (const s of trace.state) {
     if (s.kind === "dwell" || !inWindow(s.t, s.place)) continue;
-    if (s.kind === "spot") lines.push({ t: s.t, place: s.place, text: `${s.clock} [${s.place}/${s.spot}] *${s.agent} walks to ${s.spot}*` });
-    else if (s.kind === "arrive") lines.push({ t: s.t, place: s.place, text: `${s.clock} [${s.place}] *${s.agent} arrives*` });
-    else if (s.kind === "encounter") lines.push({ t: s.t, place: s.place, text: `${s.clock} [${s.where ?? "passing"}] *${s.agent} bumps into ${s.withAgent}*` });
+    const order = s.seq ?? 0;
+    if (s.kind === "spot") lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/${s.spot}] *${s.agent} walks to ${s.spot}*` });
+    else if (s.kind === "arrive" && s.t !== startT) lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}] *${s.agent} arrives*` });
+    else if (s.kind === "encounter") lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.where ?? "passing"}] *${s.agent} bumps into ${s.withAgent}*` });
+    else if (s.kind === "wake-up") lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/bedroom] *${s.agent} wakes up (${s.reason || "morning"})*` });
+    else if (s.kind === "sleep") lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/bedroom] *${s.agent} falls asleep (${s.reason || "bedtime"})*` });
   }
   for (const a of trace.action) {
     if (!inWindow(a.t, a.place)) continue;
-    if (a.verb === "pick") lines.push({ t: a.t, place: a.place, text: `${a.clock} [${a.place}/${a.section}] *${a.agent} puts ${a.item} ($${a.amount}) in basket*` });
-    else if (a.verb === "bank") lines.push({ t: a.t, place: a.place, text: `${a.clock} [${a.place}/${a.spot || "checkout"}] *${a.agent} pays $${a.amount} (${a.item || a.result})*` });
-    else if (a.verb === "wait" && a.ok) lines.push({ t: a.t, place: a.place, text: `${a.clock} [${a.place}/${a.room || "-"}] *${a.agent} stays quiet*` });
+    const order = a.seq ?? 0;
+    if (a.verb === "pick") lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}/${a.section}] *${a.agent} puts ${a.item} ($${a.amount}) in basket*` });
+    else if (a.verb === "bank") lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}/${a.spot || "checkout"}] *${a.agent} pays $${a.amount} (${a.item || a.result})*` });
+    else if (a.verb === "use" && a.ok && a.item) lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}/${a.room || "-"}] *${a.agent}: ${a.result}*` });
+    else if (a.verb === "wait" && a.ok) lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}/${a.room || "-"}] *${a.agent} stays quiet*` });
   }
   for (const m of trace.mind) {
+    const order = m.seq ?? 0;
     if (m.kind === "recall" && inWindow(m.t, m.place)) {
-      lines.push({ t: m.t, place: m.place, text: `${m.clock} [${m.place}] (memory: ${m.agent} recalls "${m.text.slice(0, 120)}")` });
+      lines.push({ t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}] (memory: ${m.agent} recalls "${m.text.slice(0, 120)}")` });
+    } else if (m.kind === "dream" && inWindow(m.t, m.place)) {
+      lines.push({ t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}/bedroom] (REM dream [${m.winner}]: ${m.agent} — "${m.text.slice(0, 140)}")` });
     }
   }
   for (const sp of trace.speech) {
     if (!inWindow(sp.t, sp.place)) continue;
     const tag = sp.kind === "phone" ? "text" : sp.kind === "post" ? "post" : sp.volume !== "normal" ? sp.volume : "";
     const meta = [tag, sp.replyLagSec >= 0 ? `${sp.replyLagSec}s lag` : "", sp.sleepersPresent > 0 ? `${sp.sleepersPresent} asleep` : ""].filter(Boolean).join(", ");
-    lines.push({ t: sp.t, place: sp.place, text: `${sp.clock} [${sp.place}/${sp.room || "-"}] ${sp.agent}${meta ? ` (${meta})` : ""}: "${sp.text}"` });
+    lines.push({ t: sp.t, seq: sp.seq ?? 0, place: sp.place, text: `${sp.clock} [${sp.place}/${sp.room || "-"}] ${sp.agent}${meta ? ` (${meta})` : ""}: "${sp.text}"` });
   }
 
-  lines.sort((a, b) => a.t - b.t);
+  lines.sort((a, b) => a.t - b.t || a.seq - b.seq);
   const capped = lines.slice(0, slice.maxLines ?? 140);
   const out: string[] = [];
   let prevT: number | undefined;

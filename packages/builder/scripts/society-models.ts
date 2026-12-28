@@ -145,7 +145,7 @@ export function isTerminalRound(messages: readonly ChatMessage[]): boolean {
     if (name === "wait" && text.startsWith("You wait")) return true;
     if (name === "say" && /^(?:Said aloud|Sent to |Posted on )/.test(text)) return true;
     if (name === "leave" && /^You (?:step out|get off)/.test(text)) return true;
-    if (name === "go" && /^(?:On the way to |You ride on|You walk to the stop)/.test(text)) return true;
+    if (name === "go" && /^(?:On the way to |You ride on|You walk to |You walk into )/.test(text)) return true;
   }
   return false;
 }

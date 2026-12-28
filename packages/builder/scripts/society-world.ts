@@ -7,7 +7,7 @@ import { clothingWake, dressAgent, type Dress } from "./society-clothing.ts";
 import type { DecisionTargets } from "./chat-decision.ts";
 import { closedHours, type AgentMindSpec, type MindPlace, type WorldView } from "./society-bodies.ts";
 import { passingPeople, settleEncounters, speakPassing, type NearbyEncounter } from "./society-encounters.ts";
-import { homeRoomExits, homeRoomOf, homeSignVisible } from "./society-home-rooms.ts";
+import { homeRoomExits, homeRoomOf, homeRoomPropTargets, homeRoomThings, homeSignVisible, sleepArousalStrength } from "./society-home-rooms.ts";
 import { basketHoldingText, createShopFloor, isBrowseableShop, shopSectionNames, shopVisibleThings, type ShopFloor } from "./society-shop-browse.ts";
 import { aboard, leavableStop, lineNameOf, NO_TRANSIT, stopNameOf, vehicleId, type Riding } from "./society-transit.ts";
 import { decisionTargetsOf } from "./society-world-targets.ts";
@@ -37,6 +37,9 @@ export interface WorldOptions {
   packages?: readonly string[];
   /** The dress rule, present only while the Clothing package is installed. */
   clothing?: DressRules | undefined;
+  /** Optional physiological sleep override and external acoustic arousal callback (society-sleep.ts). */
+  isAsleep?: (id: string) => boolean | undefined;
+  onArouse?: (agentId: string, stimulus: string, strength: number) => boolean;
 }
 
 const norm = (text: string): string => text.trim().toLowerCase().replace(/^@/, "").replace(/^the\s+/, "").replace(/\s+/g, " ");
@@ -131,7 +134,8 @@ export function createWorld(options: WorldOptions) {
     const where = view.where(id);
     return where.place && !where.moving && !where.riding ? transit().lines[where.place] ?? [] : [];
   };
-  const roomOf = (id: string): string | undefined => homeRoomOf(placeOf(id)?.kind, of(id).spot, view.where(id).activity, view.where(id).sleeping);
+  const isSleeping = (id: string): boolean => Boolean(options.isAsleep?.(id) ?? view.where(id).sleeping);
+  const roomOf = (id: string): string | undefined => homeRoomOf(placeOf(id)?.kind, of(id).spot, view.where(id).activity, isSleeping(id));
   const earshot = (id: string): Earshot => { const room = roomOf(id) ?? (placeOf(id)?.kind === "home" ? "living room" : undefined); return { spot: of(id).spot, outside: of(id).outside, ...(room && { room }) }; };
   /** Whether two agents stand next to each other: same place, same room/spot (or both just inside). */
   const nextTo = (a: string, b: string): boolean => {
@@ -154,7 +158,7 @@ export function createWorld(options: WorldOptions) {
   /** Follows the clock and the bodies: arrivals reset the spot and wake the agent, made items become ready. */
   function settle(previous: ReadonlyMap<string, string | undefined>): void {
     for (const [id, agent] of state) {
-      if (view.where(id).sleeping && agent.spot) agent.spot = undefined;
+      if (isSleeping(id) && agent.spot) agent.spot = undefined;
       const now = placeOf(id)?.id;
       if (now === previous.get(id)) continue;
       const oldShop = previous.get(id) ? shopFloors.get(previous.get(id)!) : undefined;
@@ -167,7 +171,7 @@ export function createWorld(options: WorldOptions) {
         log("arrive", { agent: id, place: now });
         if (previous.size > 0) {
           options.wake(id, "arrived");
-          for (const [otherId] of state) if (otherId !== id && !view.where(otherId).sleeping && placeOf(otherId)?.id === now) options.wake(otherId, "neighbor arrived");
+          for (const [otherId] of state) if (otherId !== id && !isSleeping(otherId) && placeOf(otherId)?.id === now) options.wake(otherId, "neighbor arrived");
         }
       }
     }
@@ -198,7 +202,7 @@ export function createWorld(options: WorldOptions) {
 
   /** Says a line aloud where the speaker stands (or while passing someone on stairs/street). */
   function speak(speaker: string, text: string, volume: Volume, to?: string): { heardBy: string[]; heardDetails: HeardDetail[]; passingWhere?: string } {
-    if (view.where(speaker).sleeping) return { heardBy: [], heardDetails: [] };
+    if (isSleeping(speaker)) return { heardBy: [], heardDetails: [] };
     const place = placeOf(speaker);
     if (!place) {
       const near = passingNear(speaker);
@@ -217,9 +221,20 @@ export function createWorld(options: WorldOptions) {
     const heardBy: string[] = [], heardDetails: HeardDetail[] = [], ambientWakes: [string, string][] = [];
     let someoneCalled = false;
     for (const [listenerId, listener] of state) {
-      if (listenerId === speaker || view.where(listenerId).sleeping || placeOf(listenerId) !== place) continue;
+      if (listenerId === speaker || placeOf(listenerId) !== place) continue;
       const spec = specs.get(listenerId);
       const listenerAt = earshot(listenerId);
+      const first = (nameOf(listenerId).split(" ")[0] ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+      if (isSleeping(listenerId)) {
+        if (options.onArouse) {
+          const normRaw = text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+          const calledBed = to === listenerId || (first.length >= 2 && new RegExp("\\b" + first + "\\b", "i").test(normRaw))
+            || (place.kind === "home" && (specs.get(speaker)?.age ?? 25) < 18 && (spec?.age ?? 25) >= 18 && /\b(?:mom|mama|dad|papa)\b/i.test(normRaw));
+          const strength = sleepArousalStrength(volume, at.room === listenerAt.room, calledBed);
+          if (strength > 0) options.onArouse(listenerId, nameOf(speaker) + (calledBed ? " called you" : volume === "shout" ? " shouted nearby" : " spoke in the room"), strength);
+        }
+        continue;
+      }
       const near = new Set(voices.filter((voice) => voice.place === place.id && voice.minute >= view.minute - 1 && voice.speaker !== listenerId
         && voice.speaker !== speaker && spotDistance(voice.at, listenerAt) <= 5).map((voice) => voice.speaker)).size;
       const got = hear(
@@ -228,7 +243,7 @@ export function createWorld(options: WorldOptions) {
         crowdQuiet(place.setup.quiet, near), seed,
       );
       if (!got) continue;
-      const handle = handles.get(listenerId) ?? "", first = (nameOf(listenerId).split(" ")[0] ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+      const handle = handles.get(listenerId) ?? "";
       const normText = got.text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
       const named = (place.kind === "home" && (specs.get(speaker)?.age ?? 25) < 18 && (spec?.age ?? 25) >= 18 && /\b(?:mom|mama|dad|papa)\b/i.test(normText))
         || Boolean(first.length >= 2 && new RegExp("\\b" + first + "\\b", "i").test(normText));
@@ -272,7 +287,7 @@ export function createWorld(options: WorldOptions) {
     const place = placeOf(id);
     if (!place) return view.where(id).moving ? passingPeople(id, passingNear(id), view, nameOf, handles) : [];
     return options.agents.filter((agent) => agent.id !== id && placeOf(agent.id) === place).map((agent) => {
-      const other = of(agent.id), asleep = view.where(agent.id).sleeping;
+      const other = of(agent.id), asleep = isSleeping(agent.id);
       const offer = offers.find((entry) => entry.from === agent.id && entry.to === id);
       const base = other.spot ?? (other.outside ? "the door, outside" : roomOf(agent.id));
       const at = asleep ? (base ? base + ", asleep" : "asleep") : base;
@@ -305,7 +320,8 @@ export function createWorld(options: WorldOptions) {
     const left0 = place ? left.filter((entry) => entry.place === place.id && (entry.spot ?? "") === (agent.spot ?? "")) : [];
     const targets = goTargets(id);
     const shop = shopFloorOf(place);
-    const rawThings = [...(place?.setup.things.map((thing) => thingEntry(thing, isStaff(id, place))) ?? []), ...left0.map((entry) => heldEntry(entry.item) + " left here (take)")];
+    const homeProps = place?.kind === "home" ? homeRoomThings(roomOf(id)) : [];
+    const rawThings = [...(place?.setup.things.map((thing) => thingEntry(thing, isStaff(id, place))) ?? []), ...homeProps, ...left0.map((entry) => heldEntry(entry.item) + " left here (take)")];
     const basket = shop && basketHoldingText(shop, id);
     return {
       time: view.time, place: place && { name: place.name, kind: place.label },
@@ -314,7 +330,7 @@ export function createWorld(options: WorldOptions) {
       spot: agent.spot ?? (agent.outside ? "door, outside" : roomOf(id)),
       rules: [place?.setup.rules ?? "", cityRules(id, place?.id)].filter(Boolean).join("\n"),
       people: people(id),
-      things: shop ? shopVisibleThings(shop, id, agent.spot, isStaff(id, place!), rawThings) : rawThings,
+      things: shop ? shopVisibleThings(shop, id, agent.spot, isStaff(id, place!), rawThings, view.minute) : rawThings,
       holding: [...agent.items.map((item) => heldEntry(item, heldThings(id).find((thing) => thing.item === item)?.actions.map((action) => action.name))), ...(basket ? [basket] : [])],
       reach: extra.reach,
       news: { heard: unread.length - (called ? 1 : 0), notices: signs.length, posts: extra.posts, messages: extra.messages, called: called && (called.speaker ?? called.who) + " said: “" + called.text + "”", notes: agent.notes },
@@ -328,10 +344,11 @@ export function createWorld(options: WorldOptions) {
 
   const targets = (id: string): DecisionTargets => decisionTargetsOf({
     id, place: placeOf(id), agent: of(id), go: goTargets(id), agents: options.agents, handles, isStaff, heldThings, nextTo, offers, left,
+    homeProps: placeOf(id)?.kind === "home" ? homeRoomPropTargets(roomOf(id)) : undefined,
   });
 
   return {
-    sleeping: (id: string) => view.where(id).sleeping,
+    sleeping: (id: string) => isSleeping(id),
     state, handles, record, places, log, of, nameOf, placeOf, roomOf, shopFloor: shopFloorOf, passingNear, linesAt, nextTo, refusal,
     stopNow: (id: string): string | undefined => { const r = view.where(id).riding, s = leavableStop(r); return r && s ? stopNameOf(transit(), r.line, s) : undefined; },
     onLine: (id: string): boolean => { const b = of(id).boarding; return view.where(id).riding !== undefined || (b !== undefined && view.minute - b < 10); },

@@ -15,8 +15,8 @@ interface WakeAnchor { place: string; day: number; people: string; holding: stri
 
 const QUIET_ACT = new Set(["read", "work", "tinker", "call", "scroll", "bath"]);
 const AMBIENT_ACT = new Set(["tv", "game", "stove", "fridge", "sink", "window"]);
-const HIGH_WAKE = /\b(?:called|a message|offered|health|emergency|107|cough|fever|symptoms|civic|bumped into)\b/i;
-const MED_WAKE = /^(?:arrived|neighbor arrived|.+ is ready|at |it is |schedule)/i;
+const HIGH_WAKE = /\b(?:called|a message|offered|health|emergency|107|cough|fever|symptoms|civic|bumped into|abruptly|woke you)\b/i;
+const MED_WAKE = /^(?:arrived|neighbor arrived|.+ is ready|at |it is |schedule|woke up|browsing|moved room)/i;
 const FAST_FORWARD_RATE = 30;
 
 const priorityOf = (reason: string): number => (HIGH_WAKE.test(reason) ? 3 : MED_WAKE.test(reason) ? 2 : 1);
@@ -72,7 +72,7 @@ export function createAutonomy(options: AutonomyOptions) {
     return agents.filter((agent) => {
       if (agent.id === excludeId) return false;
       const w = view.where(agent.id);
-      if (w.sleeping || w.moving || w.place !== placeId) return false;
+      if (world.sleeping(agent.id) || w.moving || w.place !== placeId) return false;
       const theirRoom = world.roomOf(agent.id);
       return !myRoom || !theirRoom || myRoom === theirRoom;
     });
@@ -98,13 +98,15 @@ export function createAutonomy(options: AutonomyOptions) {
         ? [3, 8]
         : reason === "heard?"
           ? [4, 10]
-          : /^a message$/i.test(reason)
-            ? [12, 30]
-            : /^(?:offered |health|emergency|107|arrived|neighbor arrived|schedule|early symptoms|symptoms)/i.test(reason)
-              ? [3, 9]
-              : priority >= 2
-                ? [6, 15]
-                : [8, 18];
+          : /^(?:browsing|moved room)$/i.test(reason)
+            ? [4, 8]
+            : /^a message$/i.test(reason)
+              ? [12, 30]
+              : /^(?:offered |health|emergency|107|arrived|neighbor arrived|schedule|early symptoms|symptoms|woke up)/i.test(reason)
+                ? [3, 9]
+                : priority >= 2
+                  ? [6, 15]
+                  : [8, 18];
     const targetSec = minSec + (h % Math.max(1, maxSec - minSec + 1));
     const next: WakeSignal = { priority, reason, readySec: now + targetSec };
     const prev = signals.get(id);
@@ -156,7 +158,7 @@ export function createAutonomy(options: AutonomyOptions) {
     for (const spec of agents) {
       if (spec.body !== "llm") continue;
       const here = view.where(spec.id);
-      if (here.sleeping) { nextOrganicSec.delete(spec.id); continue; }
+      if (world.sleeping(spec.id)) { nextOrganicSec.delete(spec.id); continue; }
       if (busy.has(spec.id)) continue;
       checkScheduleLegs(spec, at);
       const signal = signals.get(spec.id);
@@ -227,9 +229,8 @@ export function createAutonomy(options: AutonomyOptions) {
     nextOrganicSec.set(id, now + baseSec + jitterSec);
   };
 
-  /** Enriches an autonomous wake with direct sensory hearing, incoming phone texts, room arrivals/departures,
-   * bodily activity/date, and cue-triggered involuntary Mneme memories. */
-  const enrichWake = async (spec: AgentMindSpec, parts: WakeParts, castText: string, healthText: string): Promise<void> => {
+  /** Enriches an autonomous wake with hearing, phone texts, room transitions, sleep/dream/habit cues, and Mneme recall. */
+  const enrichWake = async (spec: AgentMindSpec, parts: WakeParts, castText: string, healthText: string, sleepText = ""): Promise<void> => {
     const me = world.of(spec.id);
     const here = view.where(spec.id);
     const stamp = dayStamp(view.day, view.time, options.startDate);
@@ -337,9 +338,10 @@ export function createAutonomy(options: AutonomyOptions) {
       && !heardLines.some((line) => item.includes(line)));
     const remainingRead = unread.some((entry) => !entry.read);
     const extraRead = remainingRead ? ["You heard faint talk nearby. Use read."] : [];
+    const sleepBlock = sleepText ? [sleepText] : [];
     const memBlock = memoryNotes.length ? ["Comes to mind: " + memoryNotes.join(" | ")] : [];
     const actHint = !heardLines.length && !phoneLines.length && spec.body !== "llm" && here.activity ? ["Activity: " + activityPhrase(here.activity) + "."] : [];
-    parts.news = [...presenceNotes, ...heardLines, ...phoneLines, ...postLines, ...signLines, ...existing, ...extraRead, ...memBlock, ...actHint];
+    parts.news = [...sleepBlock, ...presenceNotes, ...heardLines, ...phoneLines, ...postLines, ...signLines, ...existing, ...extraRead, ...memBlock, ...actHint];
   };
 
   /** Formats either a compact full-room anchor wake (on first wake, room change, new day, or every 6 wakes)
