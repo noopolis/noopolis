@@ -16,7 +16,7 @@ interface WakeAnchor { place: string; day: number; people: string; holding: stri
 const QUIET_ACT = new Set(["read", "work", "tinker", "call", "scroll", "bath"]);
 const AMBIENT_ACT = new Set(["tv", "game", "stove", "fridge", "sink", "window"]);
 const HIGH_WAKE = /\b(?:called|a message|offered|health|emergency|107|cough|fever|symptoms|civic|bumped into|abruptly|woke you)\b/i;
-const MED_WAKE = /^(?:arrived|neighbor arrived|.+ is ready|at |it is |schedule|woke up|browsing|moved room)/i;
+const MED_WAKE = /^(?:arrived|neighbor arrived|.+ is ready|at |it is |schedule|woke up|browsing|moved room|finished task|finished checkout)/i;
 const FAST_FORWARD_RATE = 30;
 
 const priorityOf = (reason: string): number => (HIGH_WAKE.test(reason) ? 3 : MED_WAKE.test(reason) ? 2 : 1);
@@ -26,15 +26,10 @@ const cueWords = (text: string): Set<string> =>
   new Set(stripAccents(text).replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((word) => word.length >= 4));
 
 export interface AutonomyOptions {
-  mind: SocietyModule;
-  world: World;
-  view: WorldView;
+  mind: SocietyModule; world: World; view: WorldView;
   transport: Pick<MoltnetTransport, "roomMessages">;
-  networks?: readonly NetworkSpec[] | undefined;
-  agents: readonly AgentMindSpec[];
-  seed: string;
-  startDate?: string | undefined;
-  track: <T>(work: Promise<T>) => Promise<T>;
+  networks?: readonly NetworkSpec[] | undefined; agents: readonly AgentMindSpec[];
+  seed: string; startDate?: string | undefined; track: <T>(work: Promise<T>) => Promise<T>;
 }
 
 /** Per-agent decoupled sensory wake controller and wake-perception enricher for autonomous `body === "llm"` agents. */
@@ -44,7 +39,7 @@ export function createAutonomy(options: AutonomyOptions) {
   const quietUntilSec = new Map<string, number>();
   const nextOrganicSec = new Map<string, number>();
   const lastSpokeSec = new Map<string, number>();
-  const lastPeers = new Map<string, { place?: string | undefined; ids: Set<string> }>();
+  const lastPeers = new Map<string, { place?: string | undefined; ids: Set<string>; minute: number }>();
   const firedLegs = new Set<string>();
   const recentRecalls = new Map<string, string[]>();
   const anchors = new Map<string, WakeAnchor>();
@@ -98,9 +93,15 @@ export function createAutonomy(options: AutonomyOptions) {
         ? [3, 8]
         : reason === "heard?"
           ? [4, 10]
-          : /^(?:browsing|moved room)$/i.test(reason)
-            ? [4, 8]
-            : /^a message$/i.test(reason)
+          : reason === "browsing"
+            ? [15, 28]
+            : reason === "finished task"
+              ? [18, 25]
+              : reason === "finished checkout"
+                ? [10, 20]
+                : reason === "moved room"
+                ? [6, 12]
+                : /^a message$/i.test(reason)
               ? [12, 30]
               : /^(?:offered |health|emergency|107|arrived|neighbor arrived|schedule|early symptoms|symptoms|woke up)/i.test(reason)
                 ? [3, 9]
@@ -238,15 +239,13 @@ export function createAutonomy(options: AutonomyOptions) {
     const compactCast = parts.people.length ? castText.replace(/\s*With you at [\s\S]*$/, "").trim() : castText;
     parts.where = [parts.where, compactCast, doing, healthText].filter(Boolean).join(" ");
 
-    // 1. Direct room hearing: deliver unread clear/partial speech directly to the agent's ears (marking read).
+    // 1. Direct room hearing: deliver fresh unread clear/partial speech (expire >2 min old remarks).
     const unread = me.heard.filter((entry) => !entry.read);
     const audible = unread.filter((entry) => entry.band !== "gist");
     for (const entry of audible) entry.read = true;
-    const heardLines = audible.slice(-4).map((entry) => {
-      const ageMin = (view.minute - entry.minute + 1440) % 1440;
-      const ago = ageMin >= 2 && ageMin < 720 ? " (" + ageMin + " min ago)" : "";
-      return (entry.speaker ?? entry.who) + (entry.band === "partial" ? " (partly heard)" : "") + ago + " said: \u201c" + entry.text + "\u201d";
-    });
+    const freshAudible = audible.filter((entry) => ((view.minute - entry.minute + 1440) % 1440) <= 2);
+    const heardLines = freshAudible.slice(-4).map((entry) =>
+      (entry.speaker ?? entry.who) + (entry.band === "partial" ? " (partly heard)" : "") + " said: \u201c" + entry.text + "\u201d");
 
     // 2. Direct incoming text messages: deliver unread texts sent before this tick (preventing 0s same-tick reply races).
     const phoneLines: string[] = [];
@@ -294,18 +293,18 @@ export function createAutonomy(options: AutonomyOptions) {
     const nowPeerIds = new Set(peersIn(here.place, spec.id).map((agent) => agent.id));
     const prevPeers = lastPeers.get(spec.id);
     const presenceNotes: string[] = [];
-    if (prevPeers && prevPeers.place === roomKey) {
+    if (prevPeers && prevPeers.place === roomKey && ((view.minute - prevPeers.minute + 1440) % 1440) <= 1) {
       const entered = [...nowPeerIds].filter((id) => !prevPeers.ids.has(id)).map((id) => specOf.get(id)?.name ?? id);
       const left = [...prevPeers.ids].filter((id) => !nowPeerIds.has(id)).map((id) => specOf.get(id)?.name ?? id);
       if (entered.length) presenceNotes.push("Just walked in: " + entered.join(", ") + ".");
       if (left.length) presenceNotes.push("Just stepped out: " + left.join(", ") + ".");
     }
-    lastPeers.set(spec.id, { place: roomKey, ids: nowPeerIds });
+    lastPeers.set(spec.id, { place: roomKey, ids: nowPeerIds, minute: view.minute });
 
-    // 5. Cue-triggered involuntary memory recall (runs for >12 memories OR whenever entering/browsing a shop so spatial aisle memories surface naturally).
+    // 5. Cue-triggered involuntary memory recall (skip recent <=20m verbatim chat logs already in working memory).
     const atShop = world.placeOf(spec.id)?.kind === "shop";
     const shopCue = atShop ? (world.placeOf(spec.id)?.name ?? "") + " " + (me.spot ?? "aisle flour milk bread") : "";
-    const cueText = [...audible.map((entry) => entry.text), ...phoneLines, ...postLines, ...presenceNotes, healthText, shopCue].filter(Boolean).join(" ");
+    const cueText = [...freshAudible.map((entry) => entry.text), ...phoneLines, ...postLines, ...presenceNotes, healthText, shopCue].filter(Boolean).join(" ");
     const memoryNotes: string[] = [];
     const cueSet = cueWords(cueText);
     if (cueSet.size >= 2) {
@@ -313,9 +312,11 @@ export function createAutonomy(options: AutonomyOptions) {
         const bank = await options.track(listMemories(mind, spec.id));
         if (bank.length > 12 || (atShop && bank.length > 0)) {
           const recent = new Set(recentRecalls.get(spec.id) ?? []);
-          const candidates = recallMemories(bank, cueText, 4, false, recent);
+          const candidates = recallMemories(bank, cueText, 6, false, recent);
           for (const item of candidates) {
-            if (audible.some((entry) => entry.text.length >= 12 && item.includes(entry.text))) continue;
+            const logHit = /^At Day \d+ \([^)]+\),\s*(\d{2}):(\d{2})\s+in\s+/.exec(item);
+            if (logHit && ((view.minute - (Number(logHit[1]) * 60 + Number(logHit[2])) + 1440) % 1440) <= 20) continue;
+            if (freshAudible.some((entry) => entry.text.length >= 12 && item.includes(entry.text))) continue;
             const itemWords = cueWords(item);
             let overlap = 0;
             for (const word of itemWords) if (cueSet.has(word)) overlap += 1;
@@ -364,18 +365,21 @@ export function createAutonomy(options: AutonomyOptions) {
     const prev = anchors.get(spec.id);
     const full = !prev || prev.place !== place || prev.day !== day || prev.count >= 6;
     anchors.set(spec.id, { place, day, people, holding, things, health: healthText, count: full ? 1 : prev.count + 1 });
+    // What the person just settled on closes the wake, so it is never lost inside a crowded "New:" line.
+    const isStance = (line: string): boolean => line.startsWith("Privately settled");
+    const stanceLines = parts.news.filter(isStance), otherNews = parts.news.filter((line) => !isStance(line));
     if (full) {
-      const lines = [
+      return [
         parts.time + ". " + parts.where,
         parts.rules.length ? "Rules: " + parts.rules.join(" ") : "",
         people ? "People: " + people + "." : "",
         things ? "Things: " + things + "." : "",
         holding ? "Holding: " + holding + "." : "",
         parts.reach.length ? "Reach: " + parts.reach.join(", ") + "." : "",
-        parts.news.length ? "New: " + parts.news.join(" ") : "",
+        otherNews.length ? "New: " + otherNews.join(" ") : "",
         parts.exits.length ? "Exits: " + parts.exits.join(", ") + "." : "",
-      ].filter(Boolean);
-      return lines.join("\n");
+        ...stanceLines,
+      ].filter(Boolean).join("\n");
     }
     const delta = [
       view.time + ".",
@@ -383,13 +387,10 @@ export function createAutonomy(options: AutonomyOptions) {
       holding !== prev.holding ? "Holding: " + (holding || "none") + "." : "",
       things !== prev.things && things ? "Things: " + things + "." : "",
       healthText && healthText !== prev.health ? "Health: " + healthText : "",
-      ...parts.news,
+      ...otherNews,
     ].filter(Boolean);
-    if (delta.length === 1) {
-      const upcoming = nowDoing(spec, view);
-      delta.push(upcoming || "Quiet here.");
-    }
-    return delta.join("\n");
+    if (delta.length === 1 && !stanceLines.length) delta.push(nowDoing(spec, view) || "Quiet here.");
+    return [...delta, ...stanceLines].join("\n");
   };
 
   return { wake, selectWakes, noteOutcome, enrichWake, formatDeltaWake };

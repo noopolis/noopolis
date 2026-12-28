@@ -75,6 +75,19 @@ function relevance(words: Set<string>, cue: Set<string>, concepts: Set<string>[]
   return overlap / Math.sqrt(Math.max(1, words.size));
 }
 
+const DAY_LOG_RE = /^At Day \d+ \([^)]+\),\s*(\d{2}):(\d{2})\s+in\s+/;
+function isRecentChatLog(text: string, clock?: string): boolean {
+  const m = DAY_LOG_RE.exec(text);
+  if (!m) return false;
+  if (!clock) return true;
+  const nowM = /^(\d{1,2}):(\d{2})/.exec(clock);
+  if (!nowM) return true;
+  const cur = Number(nowM[1]) * 60 + Number(nowM[2]);
+  const logged = Number(m[1]) * 60 + Number(m[2]);
+  const diff = (cur - logged + 1440) % 1440;
+  return diff <= 20;
+}
+
 /** Mneme gives newest-first order without timestamps. Use rank in eight-entry units
  * as episodic age. Due cues bypass the ordinary recall budget, never secrecy. */
 export function hybridCoalaRecall(
@@ -92,7 +105,7 @@ export function hybridCoalaRecall(
     if (raw.secret && !options.includeSecret) continue;
     const entry = "kind" in raw ? raw : parseCoalaEntry(raw);
     const text = entry.text.trim();
-    if (!text) continue;
+    if (!text || (entry.kind === "episodic" && isRecentChatLog(text, options.time))) continue;
     const key = normalize(entry.key ?? "");
     const present = people.has(key);
     if ((entry.kind === "prospective" && (present || key === options.time)) || (entry.kind === "tom" && present)) {

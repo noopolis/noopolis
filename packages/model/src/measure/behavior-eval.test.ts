@@ -112,4 +112,42 @@ describe("configurable behavioral evaluation harness", () => {
     expect(report.failingMoments.length).toBe(2);
     expect(report.failingMoments[0]?.agent).toBe("mara");
   });
+
+  it("marks refused uses as failed", () => {
+    const results = ["You can drink the mate, nothing else.", "The table can: eat, unpack groceries.", "The table is in the kitchen. Walk to kitchen first.",
+      "You aren't carrying any groceries.", "Your basket is empty.", "Pick items from the aisles first.", "Your account holds only 2."];
+    const verbs = [...results, "You drink the mate."].map((result) => ({ minute: 480, kind: "verb", agent: "julian", verb: "use", params: { thing: "it" }, result }));
+    const { action } = buildBehaviorTrace({ worldEvents: verbs });
+    expect(action.map((entry) => entry.ok)).toEqual([...results.map(() => false), true]);
+  });
+
+  it("tags a passing place with its own room, not the last building's", () => {
+    const trace = buildBehaviorTrace({ worldEvents: [
+      { minute: 480, kind: "arrive", agent: "lucia", place: "dia-market" },
+      { minute: 480, kind: "spot", agent: "lucia", place: "dia-market", spot: "checkout" },
+      { minute: 481, kind: "say", agent: "lucia", place: "passing:stairs", text: "Morning." },
+      { minute: 482, kind: "encounter", agent: "lucia", with: "rosa", where: "stairs" },
+      { minute: 482, kind: "wake", agent: "lucia", text: "08:02. You are on the move, in the kitchen." },
+      { minute: 482, kind: "say", agent: "lucia", text: "Bye." },
+    ] });
+    expect(trace.speech.map((entry) => entry.place + "/" + entry.room)).toEqual(["passing:stairs/stairs", "passing:stairs/stairs"]);
+  });
+
+  it("shows departures and phone checks, and each payment once", () => {
+    const use = (minute: number, thing: string, result: string) => ({ minute, kind: "verb", agent: "lucia", verb: "use", params: { thing }, result });
+    const trace = buildBehaviorTrace({ worldEvents: [
+      { minute: 480, kind: "arrive", agent: "lucia", place: "home-vega" },
+      use(480, "phone", "Your account holds 40."), use(480, "kettle", "You pour cup at the kettle."), use(480, "table", "You unpack your groceries into the kitchen."),
+      { minute: 481, kind: "go", agent: "lucia", place: "dia-market" },
+      { minute: 485, kind: "arrive", agent: "lucia", place: "dia-market" },
+      { minute: 486, kind: "bank", agent: "lucia", sum: 48, action: "pay basket by debit card", to: "place" },
+      use(486, "till", "Paid $48 by debit card. You now hold: Pureza 0000 flour."), use(486, "cash machine", "Your account holds 12."),
+    ] });
+    const script = renderScreenplay(trace);
+    for (const line of ["*lucia checks balance on phone*", "*lucia checks balance at the cash machine*", "*lucia pours cup at the kettle*", "*lucia unpacks their groceries into the kitchen*",
+      "08:01:00 [home-vega] *lucia leaves for dia-market*", "*lucia pays $48 (pay basket by debit card)*"]) expect(script).toContain(line);
+    expect(script).not.toMatch(/Paid \$|account holds/);
+    for (const place of ["home-vega", "dia-market"]) expect(renderScreenplay(trace, { places: [place] })).toContain("leaves for dia-market");
+    expect(renderScreenplay(trace, { places: ["north-school"] })).toBe("");
+  });
 });

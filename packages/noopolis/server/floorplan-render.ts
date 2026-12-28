@@ -147,7 +147,7 @@ export async function renderRunFloorplanSvg(runDir: string, options: { title?: s
   const placeRooms = new Map<string, Set<string>>(), agentSet = new Set<string>();
   const track = (agent: string, place: string, room = "") => {
     if (agent) agentSet.add(agent);
-    if (!place || place.startsWith("passing:")) return;
+    if (!place || place === "transit" || place.startsWith("passing:")) return;
     const set = getOr(placeRooms, place, () => new Set());
     if (room) set.add(room);
   };
@@ -171,6 +171,7 @@ export async function renderRunFloorplanSvg(runDir: string, options: { title?: s
   const { rooms, drawArch } = buildLayout(homes, otherVenues);
 
   const keyOf = (place: string, room: string): string => {
+    if (place === "transit") return "passing/street";
     if (isPassing(place, room)) return /street|sidewalk/i.test(room || place) ? "passing/street" : "passing/stairs";
     if (isDia(place) || place === diaPlaceId) return `dia-market/${normDia(room)}`;
     if (homes.includes(place)) return `${place}/${normHome(room)}`;

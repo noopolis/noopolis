@@ -11,12 +11,12 @@ interface Options {
 }
 
 const labels: Record<Staple, RegExp> = {
-  bread: /\b(bread|loaf|baguette|pan)\b/,
-  milk: /\b(milk|leche)\b/,
-  flour: /\b(flour|harina)\b/,
+  bread: /\b(bread|loaf|baguette|pan|crackers?|toast)\b/,
+  milk: /\b(milk|leche|butter|yogurt|eggs?)\b/,
+  flour: /\b(flour|harina|pasta|noodles|spaghetti)\b/,
   yerba: /\b(yerba|mate)\b/,
-  coffee: /\b(coffee|cafe|espresso)\b/,
-  vegetables: /\b(vegetables?|verduras?|tomatoes|tomato|potatoes|onions?|carrots?)\b/,
+  coffee: /\b(coffee|cafe|espresso|tea)\b/,
+  vegetables: /\b(vegetables?|verduras?|tomato(?:es| puree)?|potatoes|onions?|carrots?|oil)\b/,
   lentils: /\b(lentils?|lentejas?)\b/,
   fruit: /\b(fruits?|frutas?|apples?|oranges?|bananas?)\b/,
 };

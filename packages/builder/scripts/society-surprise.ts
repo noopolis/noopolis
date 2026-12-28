@@ -8,6 +8,8 @@ export interface SurpriseObservation {
   /** Visible labels only. An omitted shelf conveys no new information. */
   shelves?: readonly string[];
   outOfStock?: readonly string[];
+  /** Goods a shelf tag says were moved here, so even a first visit can break an expectation. */
+  moved?: readonly string[];
   blockedAction?: string;
   health?: string;
   stress?: number;
@@ -103,7 +105,8 @@ export function createSurpriseSystem({ seed, log }: Options) {
       }
       expected.shelves.set(scene, seen);
     }
-    for (const label of obs.outOfStock ?? []) error("epistemic", "Missing: " + label, 0.8);
+    for (const label of obs.outOfStock ?? []) error("epistemic", "Missing: " + label, 0.55);
+    for (const label of obs.moved ?? []) error("epistemic", "Moved: " + label, 0.58);
     if (obs.blockedAction) error("epistemic", "Blocked: " + obs.blockedAction, 0.72);
     if (obs.overduePromise) error("prospective", "Overdue: " + obs.overduePromise, 0.82);
     if (obs.blockedPlan) error("prospective", "Plan blocked: " + obs.blockedPlan, 0.75);

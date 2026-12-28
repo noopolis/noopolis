@@ -5,13 +5,14 @@ import { societyModule, type MoltnetMessage } from "./society-payload.ts";
 import type { AgentMindSpec, Whereabouts, WorldView } from "./society-bodies.ts";
 import { createAutonomy } from "./society-autonomy.ts";
 import { addMemory, resetMemoryBanks } from "./society-memory.ts";
+import { holdsForAgent, shopVisibleThings } from "./society-shop-browse.ts";
 import { verbTools } from "./society-verbs.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
 import { detectRouteEncounters } from "./society-encounters.ts";
 
 const mind = societyModule(await loadMindModule() as unknown as Record<string, unknown>);
 
-function shopFixture() {
+function shopFixture(signs: string[] = []) {
   const clock = { time: "08:40", minute: 520, day: 0, simTimeSec: 520 * 60 };
   const where: Record<string, Whereabouts> = {
     lucia: { place: "dia-market", moving: false },
@@ -48,7 +49,7 @@ function shopFixture() {
     worldPlace({
       id: "dia-market", name: "Día supermarket", kind: "shop", label: "grocery", members: ["nico"],
       bundles: [
-        { bundle: "room-with-rules", params: { spots: ["checkout"], rules: "Keep two meters apart." } },
+        { bundle: "room-with-rules", params: { signs, spots: ["checkout"], rules: "Keep two meters apart." } },
         { bundle: "machine", params: { machine: "checkout till", menu: [{ item: "milk", price: 62 }, { item: "flour", price: 48 }] } },
         { bundle: "payroll", params: { till: 25000, wage: 1200, payday: 14 } },
       ],
@@ -131,6 +132,7 @@ describe("stairwell encounters and epistemic supermarket browsing", () => {
     const a1 = await call("lucia", "go", { to: "aisle 1" });
     expect(spots).toContain("lucia@dia-market:aisle 1");
     expect(a1).toContain("Marolio noodles ($58)");
+    expect(inspected).toEqual([]);
     expect(a1).not.toContain("flour");
     expect(await call("lucia", "take", { item: "flour" })).toContain("no flour on the shelves here in aisle 1");
 
@@ -160,5 +162,125 @@ describe("stairwell encounters and epistemic supermarket browsing", () => {
     expect(paid).toBe("Paid $102 by debit card. You now hold: Pureza 0000 flour, Día house milk.");
     expect(world.accounts.get("lucia")?.balance).toBe(898);
     expect(world.accounts.get("place:dia-market")?.balance).toBe(25102);
+  });
+});
+
+const extra = { reach: [], posts: [], messages: 0 };
+const milk = "La Serenísima whole milk";
+
+describe("physical groceries and reservations", () => {
+  it("stocks produce and dairy and blocks direct machine purchases everywhere", async () => {
+    const { world, call } = shopFixture();
+    const floor = world.shopFloor(world.placeOf("lucia"))!;
+    expect(floor.sections.find((s) => s.id === "produce")?.items).toContainEqual(expect.objectContaining({ id: "onions", stock: 10, price: 65 }));
+    expect(floor.sections.find((s) => s.id === "dairy")?.items).toContainEqual(expect.objectContaining({ id: "eggs", stock: 8, price: 110 }));
+    for (const spot of ["produce", "checkout"]) {
+      await call("lucia", "go", { to: spot });
+      const raw = ["checkout till: buy flour", "bell: ring"];
+      for (const staff of [true, false]) {
+        const visible = shopVisibleThings(floor, "lucia", spot, staff, raw);
+        expect(visible).toContain("bell: ring");
+        expect(visible.join()).not.toContain("buy flour");
+      }
+      expect(JSON.stringify(world.targets("lucia"))).not.toContain("buy flour");
+      for (const thing of ["checkout till", "register", "till"]) {
+        expect(await call("lucia", "use", { thing, action: "buy flour" })).toBe("Pick items from the aisles first, then pay your basket at checkout.");
+      }
+    }
+    expect(world.wakeInput("lucia", extra).things[0]).toContain("basket empty");
+    expect(world.accounts.get("lucia")?.balance).toBe(1000);
+  });
+
+  it("keeps posted stock behind the till even with an empty shelf and restores a returned hold", async () => {
+    const { world, call } = shopFixture(["Reserved alcohol gel for Lucía"]);
+    const floor = world.shopFloor(world.placeOf("lucia"))!;
+    const [hold] = holdsForAgent(floor, "Lucia Vega");
+    expect(hold?.item.stock).toBe(0);
+    await call("nico", "use", { thing: "checkout till", action: "set aside alcohol gel for Rosa" });
+    expect(floor.holds).toHaveLength(1);
+    await call("lucia", "go", { to: "checkout" });
+    await call("lucia", "take", { item: "reserved alcohol gel" });
+    expect(hold?.collected).toBe(true);
+    await call("lucia", "hand", { item: "alcohol gel", to: "shelf" });
+    expect(hold?.collected).toBe(false);
+    expect(hold?.item.stock).toBe(0);
+  });
+
+  it.each(["use", "take", "take by label"])("collects a signed hold via %s without consuming the household ration", async (method) => {
+    const { world, call, where } = shopFixture(["Behind the till: reserved La Serenisima whole milk for Lucia Vega (for a neighbor)."]);
+    const floor = world.shopFloor(world.placeOf("lucia"))!;
+    const [hold] = holdsForAgent(floor, "Lucía Vega");
+    expect(hold).toMatchObject({ note: "for a neighbor", item: { label: milk, stock: 7 } });
+    expect(holdsForAgent(floor, "Lucía Torres")).toEqual([]);
+    const collect = () => method === "use"
+      ? call("lucia", "use", { thing: "checkout till", action: "collect reserved milk" })
+      : call("lucia", "take", { item: method === "take" ? "reserved milk" : milk });
+    if (method === "use") expect(await collect()).toContain("Go to the checkout");
+    await call("lucia", "go", { to: "checkout" });
+    expect(world.wakeInput("lucia", extra).things[0]).toContain("collect reserved " + milk + " (for a neighbor) ($62)");
+    expect(await collect()).toContain(milk);
+    expect(world.record).toContainEqual(expect.objectContaining({ kind: "pick", reserved: true, section: "checkout" }));
+    expect(holdsForAgent(floor, "Lucía Vega")).toEqual([]);
+    expect(hold!.item.stock).toBe(7);
+    await call("lucia", "go", { to: "dairy" });
+    for (let i = 0; i < 2; i++) expect(await call("lucia", "take", { item: milk })).toContain("basket total");
+    expect(await call("lucia", "take", { item: milk })).toContain("rationing limit");
+    expect(hold!.item.stock).toBe(5);
+    where.lucia = { place: "home-vega", moving: false };
+    world.settle(new Map([["lucia", "dia-market"]]));
+    expect(hold!.item.stock).toBe(7);
+    expect(holdsForAgent(floor, "Lucía Vega")).toEqual([hold]);
+    expect(floor.baskets.has("lucia")).toBe(false);
+  });
+
+  it("lets staff reserve by first name and charges for a hold even after two shelf picks", async () => {
+    const { world, call } = shopFixture();
+    const floor = world.shopFloor(world.placeOf("lucia"))!;
+    await call("lucia", "go", { to: "dairy" });
+    for (let i = 0; i < 2; i++) await call("lucia", "take", { item: milk });
+    expect(await call("nico", "use", { thing: "checkout till", action: "set aside milk for Lucia" })).toContain("You set aside");
+    expect(world.wakeInput("nico", extra).things).toContain("behind till (reserved): " + milk + " for Lucia");
+    await call("lucia", "go", { to: "checkout" });
+    expect(await call("lucia", "take", { item: "reserved" })).toContain(milk);
+    expect(await call("lucia", "use", { thing: "checkout till", action: "pay basket by debit card" })).toContain("Paid $186");
+    expect(floor.holds[0]?.item.stock).toBe(5);
+    expect(holdsForAgent(floor, "Lucía Vega")).toEqual([]);
+  });
+});
+
+describe("shared kitchen", () => {
+  it("shares heat for fifteen minutes without resetting the timer when pouring", async () => {
+    const { world, where, call, clock } = shopFixture();
+    for (const id of ["lucia", "nico"]) {
+      where[id] = { place: "home-vega", moving: false };
+      await call(id, "go", { to: "kitchen" });
+    }
+    await call("lucia", "use", { thing: "kettle", action: "make mate" });
+    expect(world.homeProps.kettleNote("home-rosa", clock.minute)).toBeUndefined();
+    expect(world.homeProps.kettleNote("home-vega", clock.minute)).toContain("just made mate");
+    clock.minute += 2;
+    const things = world.wakeInput("nico", extra).things.join();
+    expect(things).toContain("kettle (hot — Lucía Vega made mate 2m ago): pour cup");
+    expect(things).not.toContain("boil water");
+    for (const action of ["pour", "pour cup", "pour mate", "pour coffee", "pour tea"]) {
+      expect(await call("nico", "use", { thing: "kettle", action })).toBe("You pour cup at the kettle.");
+    }
+    expect(world.homeProps.kettleNote("home-vega", clock.minute + 13)).toContain("15m ago");
+    expect(world.homeProps.kettleNote("home-vega", clock.minute + 14)).toBeUndefined();
+  });
+
+  it("gates unpacking on carried goods in perception, grammar and execution", async () => {
+    const { world, where, call } = shopFixture();
+    where.lucia = { place: "home-vega", moving: false };
+    await call("lucia", "go", { to: "kitchen" });
+    const unpack = () => call("lucia", "use", { thing: "table", action: "unpack groceries" });
+    const actions = () => world.targets("lucia").dependent?.["use.action"]?.options.table;
+    expect(world.wakeInput("lucia", extra).things.join()).not.toContain("unpack groceries");
+    expect(actions()).not.toContain("unpack groceries");
+    expect(await unpack()).toBe("You aren't carrying any groceries to unpack.");
+    world.addItem("lucia", world.madeItem({ label: "eggs", kind: "goods" }, "eggs"));
+    expect(world.wakeInput("lucia", extra).things.join()).toContain("unpack groceries");
+    expect(actions()).toContain("unpack groceries");
+    expect(await unpack()).toBe("You unpack your groceries into the kitchen.");
   });
 });

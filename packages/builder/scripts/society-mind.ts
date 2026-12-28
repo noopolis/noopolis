@@ -259,6 +259,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       const presentNames = parts.people.map((p) => p.split(" @")[0] ?? p);
       const { componentLines, coalaMemories } = await cognition.prepareWake(spec, {
         sleepText: sleepBridge.describe(spec.id), healthText, situation: parts.where, presentNames, heardLines: unreadSpeech,
+        holding: parts.holding, shopNotes: parts.things.filter((t) => /reserved|behind till/i.test(t)),
       });
       await autonomy.enrichWake(spec, parts, cast(spec.id), healthText, componentLines, coalaMemories);
       const ask = autonomy.formatDeltaWake(spec, parts, healthText, options.models[spec.id]?.source === "endpoint");

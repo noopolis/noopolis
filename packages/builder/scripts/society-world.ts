@@ -7,8 +7,8 @@ import { clothingWake, dressAgent, type Dress } from "./society-clothing.ts";
 import type { DecisionTargets } from "./chat-decision.ts";
 import { closedHours, type AgentMindSpec, type MindPlace, type WorldView } from "./society-bodies.ts";
 import { passingPeople, settleEncounters, speakPassing, type NearbyEncounter } from "./society-encounters.ts";
-import { homeRoomExits, homeRoomOf, homeRoomPropTargets, homeRoomThings, homeSignVisible, sleepArousalStrength } from "./society-home-rooms.ts";
-import { basketHoldingText, createShopFloor, isBrowseableShop, shopSectionNames, shopVisibleThings, type ShopFloor } from "./society-shop-browse.ts";
+import { createHomePropMemory, homeRoomExits, homeRoomOf, homeRoomPropTargets, homeRoomThings, homeSignVisible, isGroceryItem, sleepArousalStrength } from "./society-home-rooms.ts";
+import { abandonBasket, shopTargets, basketHoldingText, createShopFloor, isBrowseableShop, shopSectionNames, shopVisibleThings, type ShopFloor } from "./society-shop-browse.ts";
 import { aboard, leavableStop, lineNameOf, NO_TRANSIT, stopNameOf, vehicleId, type Riding } from "./society-transit.ts";
 import { decisionTargetsOf } from "./society-world-targets.ts";
 
@@ -27,17 +27,9 @@ export type WorldEntry = { minute: number; time: string; tick: number; kind: str
 export interface HeardDetail { agent: string; band: string; text: string; speaker?: string | undefined; who: string }
 
 export interface WorldOptions {
-  seed: string;
-  agents: readonly AgentMindSpec[];
-  places: readonly WorldPlace[];
-  view: WorldView;
-  /** Wakes an agent before its next beat. */
+  seed: string; agents: readonly AgentMindSpec[]; places: readonly WorldPlace[]; view: WorldView;
   wake: (agentId: string, why: string) => void;
-  /** The simulation packages installed ("banking"). */
-  packages?: readonly string[];
-  /** The dress rule, present only while the Clothing package is installed. */
-  clothing?: DressRules | undefined;
-  /** Optional physiological sleep override and external acoustic arousal callback (society-sleep.ts). */
+  packages?: readonly string[]; clothing?: DressRules | undefined;
   isAsleep?: (id: string) => boolean | undefined;
   onArouse?: (agentId: string, stimulus: string, strength: number) => boolean;
 }
@@ -78,6 +70,12 @@ export function createWorld(options: WorldOptions) {
   let making: Making[] = [];
   const voices: { speaker: string; place: string; at: Earshot; minute: number }[] = [];
   const cursors = new Map<string, number>();
+  const homeProps = createHomePropMemory();
+  const propContext = (id: string) => {
+    const place = placeOf(id);
+    const context = place?.kind === "home" ? [...place.setup.spots.map((s) => s.name), ...place.setup.signs.map((s) => s.text)].join(" ") : undefined;
+    return { hasGoods: of(id).items.some(isGroceryItem), kettleNote: homeProps.kettleNote(place?.id ?? "", view.minute), context };
+  };
   const shopFloors = new Map<string, ShopFloor>();
   const encounterAt = new Map<string, number>();
   let passingMap = new Map<string, NearbyEncounter[]>();
@@ -160,10 +158,11 @@ export function createWorld(options: WorldOptions) {
       const now = placeOf(id)?.id;
       if (now === previous.get(id)) continue;
       const oldShop = previous.get(id) ? shopFloors.get(previous.get(id)!) : undefined;
-      for (const item of oldShop?.baskets.get(id) ?? []) item.item.stock += item.qty;
-      oldShop?.baskets.delete(id);
+      if (oldShop) abandonBasket(oldShop, id);
+      const hereNow = placeOf(id);
       agent.place = now;
-      agent.spot = fixed(id) ? postSpot(placeOf(id)) : undefined; agent.since = undefined; agent.outside = false; agent.sitting = false;
+      agent.spot = fixed(id) || (hereNow && isStaff(id, hereNow) && Boolean(shopFloorOf(hereNow))) ? postSpot(hereNow) : previous.size > 0 && shopFloorOf(hereNow) ? "entrance" : previous.size > 0 && hereNow?.kind === "home" && !isSleeping(id) ? "doorway" : undefined;
+      agent.since = undefined; agent.outside = false; agent.sitting = false;
       offers = offers.filter((offer) => offer.from !== id && offer.to !== id);
       if (now) {
         log("arrive", { agent: id, place: now });
@@ -288,7 +287,8 @@ export function createWorld(options: WorldOptions) {
       const other = of(agent.id), asleep = isSleeping(agent.id);
       const offer = offers.find((entry) => entry.from === agent.id && entry.to === id);
       const base = other.spot ?? (other.outside ? "the door, outside" : roomOf(agent.id));
-      const at = asleep ? (base ? base + ", asleep" : "asleep") : base;
+      const bags = !asleep && other.items.some(isGroceryItem);
+      const at = asleep ? (base ? base + ", asleep" : "asleep") : bags ? (base ? base + ", carrying groceries" : "carrying groceries") : base;
       return { name: agent.name + " @" + handles.get(agent.id), staff: isStaff(agent.id, place), at, since: other.since, sitting: other.sitting, offers: offer && heldEntry(offer.item) };
     });
   }
@@ -318,8 +318,8 @@ export function createWorld(options: WorldOptions) {
     const left0 = place ? left.filter((entry) => entry.place === place.id && (entry.spot ?? "") === (agent.spot ?? "")) : [];
     const targets = goTargets(id);
     const shop = shopFloorOf(place);
-    const homeProps = place?.kind === "home" ? homeRoomThings(roomOf(id)) : [];
-    const rawThings = [...(place?.setup.things.map((thing) => thingEntry(thing, isStaff(id, place))) ?? []), ...homeProps, ...left0.map((entry) => heldEntry(entry.item) + " left here (take)")];
+    const roomThings = place?.kind === "home" ? homeRoomThings(roomOf(id), propContext(id)) : [];
+    const rawThings = [...(place?.setup.things.map((thing) => thingEntry(thing, isStaff(id, place))) ?? []), ...roomThings, ...left0.map((entry) => heldEntry(entry.item) + " left here (take)")];
     const basket = shop && basketHoldingText(shop, id);
     return {
       time: view.time, place: place && { name: place.name, kind: place.label },
@@ -328,7 +328,7 @@ export function createWorld(options: WorldOptions) {
       spot: agent.spot ?? (agent.outside ? "door, outside" : roomOf(id)),
       rules: [place?.setup.rules ?? "", cityRules(id, place?.id)].filter(Boolean).join("\n"),
       people: people(id),
-      things: shop ? shopVisibleThings(shop, id, agent.spot, isStaff(id, place!), rawThings, view.minute) : rawThings,
+      things: shop ? shopVisibleThings(shop, id, agent.spot, isStaff(id, place!), rawThings, view.minute, nameOf(id)) : rawThings,
       holding: [...agent.items.map((item) => heldEntry(item, heldThings(id).find((thing) => thing.item === item)?.actions.map((action) => action.name))), ...(basket ? [basket] : [])],
       reach: extra.reach,
       news: { heard: unread.length - (called ? 1 : 0), notices: signs.length, posts: extra.posts, messages: extra.messages, called: called && (called.speaker ?? called.who) + " said: “" + called.text + "”", notes: agent.notes },
@@ -340,14 +340,15 @@ export function createWorld(options: WorldOptions) {
     };
   }
 
-  const targets = (id: string): DecisionTargets => decisionTargetsOf({
+  const targets = (id: string): DecisionTargets => shopTargets(shopFloorOf(placeOf(id)), id, of(id).spot, nameOf(id), !!placeOf(id)?.setup.staff.includes(id), decisionTargetsOf({
     id, place: placeOf(id), agent: of(id), go: goTargets(id), agents: options.agents, handles, isStaff, heldThings, nextTo, offers, left,
-    homeProps: placeOf(id)?.kind === "home" ? homeRoomPropTargets(roomOf(id)) : undefined,
-  });
+    homeProps: placeOf(id)?.kind === "home" ? homeRoomPropTargets(roomOf(id), propContext(id)) : undefined,
+  }));
 
   return {
     sleeping: (id: string) => isSleeping(id),
-    state, handles, record, places, log, of, nameOf, placeOf, roomOf, shopFloor: shopFloorOf, passingNear, linesAt, nextTo, refusal,
+    walkingTo: (id: string): string | undefined => (view.where(id).moving ? view.where(id).to : undefined),
+    state, handles, record, places, log, of, nameOf, placeOf, roomOf, homeProps, shopFloor: shopFloorOf, passingNear, linesAt, nextTo, refusal,
     stopNow: (id: string): string | undefined => { const r = view.where(id).riding, s = leavableStop(r); return r && s ? stopNameOf(transit(), r.line, s) : undefined; },
     onLine: (id: string): boolean => { const b = of(id).boarding; return view.where(id).riding !== undefined || (b !== undefined && view.minute - b < 10); },
     clock: (tick: number): void => {

@@ -117,7 +117,7 @@ export const DEFAULT_MIND_COMPONENTS: readonly MindComponent[] = [
     enabled: (ctx) => ctx.deliberationStance !== undefined,
     render: (ctx) => {
       const stance = oneLine(ctx.deliberationStance ?? "");
-      return stance ? "Privately settled (act on it, never quote it): " + stance : "";
+      return stance ? "Privately settled (act on it now, never quote it): " + stance : "";
     },
   },
 ];

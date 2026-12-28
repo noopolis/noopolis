@@ -146,8 +146,47 @@ export function isTerminalRound(messages: readonly ChatMessage[]): boolean {
     if (name === "say" && /^(?:Said aloud|Sent to |Posted on )/.test(text)) return true;
     if (name === "leave" && /^You (?:step out|get off)/.test(text)) return true;
     if (name === "go" && /^(?:On the way to |You ride on|You walk to |You walk into )/.test(text)) return true;
+    if (name === "use" && /^(?:Paid \$|You (?:boil|make|cook|heat|check|get|wash|brush|take|sleep|nap|lie|read|watch|turn|rest|use|write|sew|hem|draw|sketch|eat|unpack|drink|sit|pour|put reserved|set aside))/i.test(text)) return true;
+    if (name === "take" && /^You (?:put |take )/i.test(text)) return true;
   }
   return false;
+}
+
+/** Enforces physical embodiment within one 0-second LLM turn: no multi-room teleports or chained uses+moves in 0s. */
+export function serializeTurnCalls<T extends { name: string; arguments: Record<string, unknown> }>(calls: readonly T[]): T[] {
+  if (calls.length <= 1) return [...calls];
+  const out: T[] = [];
+  let moved = false, used = false, took = false, spoke = false;
+  for (const call of calls) {
+    if (moved) break;
+    if (call.name === "wait" && (spoke || used || took)) break;
+    if (call.name === "go" || call.name === "leave" || call.name === "wait") {
+      if (used || took) break;
+      out.push(call);
+      moved = true;
+      break;
+    }
+    if (call.name === "say") {
+      out.push(call);
+      spoke = true;
+      continue;
+    }
+    if (call.name === "use") {
+      const act = String(call.arguments["action"] ?? "");
+      const isCollect = /collect|reserved/i.test(act);
+      if (used && !/pay\s+basket/i.test(act)) continue;
+      out.push(call);
+      if (!isCollect) used = true;
+      continue;
+    }
+    if (call.name === "take") {
+      out.push(call);
+      took = true;
+      continue;
+    }
+    out.push(call);
+  }
+  return out.length ? out : [calls[0]!];
 }
 
 /** One OpenAI-compatible chat call, tools sent natively; a reply that writes <tool_call> blocks is read too. */
@@ -201,7 +240,7 @@ export function endpointComplete(baseUrl: string, key: string, model: string, se
       } catch { return []; }
     });
     const text = message?.content ?? "";
-    if (calls.length) return { text, calls, ...usage };
+    if (calls.length) return { text, calls: fastClose ? serializeTurnCalls(calls) : calls, ...usage };
     // On the closing turn no tool runs, but a model that still writes a call block must not speak it as its line.
     const parsed = parseToolCalls(text, request.tools.map((tool) => tool.function.name), turn);
     if (fastClose && rounds === 0 && !parsed.calls.length && tools.some((t) => t.function.name === "say")) {
@@ -212,7 +251,8 @@ export function endpointComplete(baseUrl: string, key: string, model: string, se
         return { text: "", calls: [{ id: "call-" + turn + "-say", name: "say", arguments: { text: quoted } }], ...usage };
       }
     }
-    return { ...(tools.length ? parsed : { text: parsed.text, calls: [] }), ...usage };
+    const finalCalls = fastClose ? serializeTurnCalls(parsed.calls) : parsed.calls;
+    return { ...(tools.length ? { text: parsed.text, calls: finalCalls } : { text: parsed.text, calls: [] }), ...usage };
   };
 }
 

@@ -6,8 +6,8 @@ import {
   type Account, type PaymentFields, type ActionSetup, type Item, type ItemSpec, type ThingSetup,
 } from "@noopolis/model";
 import { hash, type AgentMindSpec } from "./society-bodies.ts";
-import { matchHomeProp } from "./society-home-rooms.ts";
-import { payBasketAtTill } from "./society-shop-browse.ts";
+import { isGroceryItem, matchHomeProp } from "./society-home-rooms.ts";
+import { collectHold, payBasketAtTill, reserveItemFor } from "./society-shop-browse.ts";
 import type { World, WorldPlace } from "./society-world.ts";
 
 /** Lines for the run log: "withdraws 20 at the cash machine". */
@@ -34,22 +34,50 @@ export function useThing(world: World, agentId: string, thingName: string, said:
   if (carried) return act(world, agentId, { id: "held/" + carried.label, label: carried.label, actions: carried.actions }, said, acted, false);
   const place = world.placeOf(agentId);
   const shop = world.shopFloor(place);
-  if (place && shop && /till|checkout|register/i.test(thingName) && /pay\s+basket/i.test(said)) {
-    const method = /cash/i.test(said) ? "cash" : /credit/i.test(said) ? "credit" : "debit";
-    return payBasketAtTill(world, agentId, place, shop, method, acted);
-  }
   const thing = place && world.find(place.setup.things.map((entry) => entry.label), thingName);
   const found = place?.setup.things.find((entry) => entry.label === thing);
+  if (place && shop && (/till|checkout|register/i.test(thingName) || /^checkout till$/i.test(found?.label ?? ""))) {
+    if (world.isStaff(agentId, place)) {
+      const match = /^set aside\s+(.+?)\s+for\s+(.+)$/i.exec(said.trim());
+      if (!match) return "Use the checkout till to set aside <item> for <name>.";
+      const result = reserveItemFor(shop, match[1]!, match[2]!);
+      if (result.ok) {
+        world.log("used", { agent: agentId, place: place.id, thing: "checkout till", action: said });
+        acted(agentId, "sets aside " + match[1] + " for " + match[2]);
+      }
+      return result.text;
+    }
+    if (/pay\s+basket/i.test(said)) {
+      const method = /cash/i.test(said) ? "cash" : /credit/i.test(said) ? "credit" : "debit";
+      return payBasketAtTill(world, agentId, place, shop, method, acted);
+    }
+    if (/collect|reserved|put by|set aside/i.test(said)) {
+      if (me.spot?.trim().toLowerCase() !== "checkout") return "Go to the checkout to collect your reservation.";
+      const result = collectHold(shop, agentId, world.nameOf(agentId), said);
+      if (result.picked) {
+        world.log("pick", { agent: agentId, place: place.id, section: "checkout", reserved: true, item: result.picked.label, price: result.picked.price });
+        acted(agentId, "collects reserved " + result.picked.label + " at checkout");
+      }
+      return result.text;
+    }
+    return "Pick items from the aisles first, then pay your basket at checkout.";
+  }
   if (place && found) return act(world, agentId, found, said, acted, true);
   if (place?.kind === "home") {
-    const prop = matchHomeProp(world.roomOf(agentId), thingName, said);
+    const context = [...place.setup.spots.map((s) => s.name), ...place.setup.signs.map((s) => s.text)].join(" ");
+    const prop = matchHomeProp(world.roomOf(agentId), thingName, said, { hasGoods: me.items.some(isGroceryItem), context });
     if (prop) {
       if (!prop.ok) return prop.text;
       world.log("used", { agent: agentId, thing: prop.prop, action: prop.action, place: place.id, room: prop.room });
       acted(agentId, prop.verbText);
+      if (prop.prop === "kettle" && prop.action !== "pour cup") world.homeProps.record(place.id, prop.prop, prop.action, world.nameOf(agentId), world.minute());
+      if (prop.action === "unpack groceries") return "You unpack your groceries into the kitchen.";
       if (prop.sleep) return hooks?.onSleep?.(agentId, prop.sleep === "nap") ?? "You get into bed and fall asleep.";
       if (prop.caffeine) hooks?.onCaffeine?.(agentId);
       me.sitting = prop.prop === "sofa" || prop.prop === "bed" || prop.prop === "book";
+      if (prop.prop === "book") return "You read your book.";
+      if (prop.prop === "tv") return prop.action === "turn off" ? "You turn off the TV." : "You watch TV.";
+      if (prop.prop === "pencils") return "You " + prop.action + " with the pencils.";
       return "You " + prop.action + " at the " + prop.prop + ".";
     }
   }

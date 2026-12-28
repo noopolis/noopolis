@@ -170,7 +170,7 @@ export interface DeliberationInput {
 const REPLY = "Return ONLY JSON: {\"thought\": string, \"stance\": string, \"planUpdate\": {\"goal\": string, \"steps\": [string]}, "
   + "\"beliefUpdate\": {\"topic\": string, \"belief\": string}, \"prospective\": {\"trigger\": string, \"note\": string}, "
   + "\"tomUpdate\": {\"person\": string, \"belief\": string}, \"proceduralUpdate\": {\"habit\": string, \"rule\": string}}. "
-  + "thought: 1-3 short first-person sentences. stance: how you will act right now, under 20 words, not a line to say. "
+  + "thought: 1-3 short first-person sentences. stance: your concrete next move right now (what to do, ask, withhold, or walk to), under 20 words — never a line to quote verbatim. "
   + "planUpdate: only if your plan really changes. beliefUpdate: only if you learned something. prospective: something to do later and the time, place or person that should remind you. "
   + "tomUpdate: what you now think someone present wants, knows or feels. proceduralUpdate: a habit worth keeping from now on. "
   + "Always give thought and stance; leave out every other key that does not apply, which is most of them most of the time.";

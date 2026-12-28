@@ -6,6 +6,7 @@ import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
 import { addProspectiveIntention, hybridCoalaRecall, listTypedMemories, upsertProceduralRule, upsertSemanticBelief, upsertTheoryOfMind } from "./society-coala-memory.ts";
 import { assembleMindComponents, createPlanStore, type ActivePlan } from "./society-components.ts";
 import { runSystem2Deliberation, shouldRunSystem2, type DeliberationAsk } from "./society-deliberation.ts";
+import { isGroceryItem } from "./society-home-rooms.ts";
 import { createInteroceptionSystem } from "./society-interoception.ts";
 import { resolveMindConfig, type MindConfigInput, type MindFeatures } from "./society-mind-config.ts";
 import { createPantrySystem } from "./society-pantry.ts";
@@ -14,7 +15,7 @@ import type { SocietyModule } from "./society-payload.ts";
 import { createSurpriseSystem, type SurpriseObservation } from "./society-surprise.ts";
 
 export interface CognitionWorld {
-  of(id: string): { spot?: string | undefined; items: { id?: string; label: string; kind: string; count: number }[]; heard: { text: string; speaker?: string | undefined; read: boolean; band: string }[] };
+  of(id: string): { spot?: string | undefined; items: { id?: string; label: string; kind: string; count: number }[]; heard: { text: string; speaker?: string | null | undefined; read: boolean; band: string }[] };
   placeOf(id: string): { id: string; name: string; kind: string } | undefined;
   roomOf(id: string): string | undefined;
   sleeping(id: string): boolean;
@@ -36,6 +37,18 @@ export interface CognitionBridgeOptions {
 }
 
 const CONFLICT_RE = /\b(?:secret|hide|hiding|lying|liar|borrowed|rent|seba|shut up|angry|furious|worried|scared|fever|cough|107|ambulance)\b/i;
+
+// Shelf-label words too common to show that a person is after the item.
+const GENERIC_GOODS = new Set(["fresh", "whole", "dried", "sweet", "generic", "house", "natural", "water"]);
+const plainText = (text: string): string => text.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "");
+const plainWords = (text: string): string[] => plainText(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/** The empty-shelf items this person's life, plan, memories or talk give them a reason to care about. */
+function relevantGoods(labels: readonly string[], context: string): string[] {
+  const text = plainText(context), known = new Set(plainWords(context));
+  return labels.filter((label) => text.includes(plainText(label))
+    || plainWords(label).some((word) => word.length >= 4 && !GENERIC_GOODS.has(word) && known.has(word)));
+}
 
 /** Modular mind + body coordinator honoring per-society/per-agent fidelity toggles (`lite` / `everyday` / `deep`). */
 export function createCognitionBridge(options: CognitionBridgeOptions) {
@@ -71,8 +84,9 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
   const plans = createPlanStore();
   const lastS2Sec = new Map<string, number>();
   const recentCoala = new Map<string, string[]>();
+  const knownBeliefs = new Map<string, string>();
   const visitedDay = new Map<string, { day: number; places: Set<string> }>();
-  const pendingShelves = new Map<string, { stocked: string[]; outOfStock: string[] }>();
+  const pendingShelves = new Map<string, { stocked: string[]; outOfStock: string[]; moved: string[] }>();
   const pendingBlocked = new Map<string, string>();
   const pendingNightmare = new Set<string>();
   const pendingTexts = new Map<string, string[]>();
@@ -99,7 +113,14 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
       if (/\b(?:eat|snack|cook|heat|bread|apple|food)\b/.test(text)) intero.noteEat(agentId, /\bsnack\b/.test(text) ? 0.45 : 0.75);
       if (/\b(?:kettle|mate|coffee|tea|drink|water)\b/.test(text)) intero.noteDrink(agentId, /\b(?:mate|coffee|tea)\b/.test(text));
     }
-    if (cfg.pantry && homeId) pantry.consume(homeId, text);
+    if (homeId && /unpack/i.test(action)) {
+      const me = w.of(agentId);
+      const goods = me.items.filter(isGroceryItem);
+      if (goods.length) {
+        if (cfg.pantry) pantry.restock(homeId, goods.map((g) => ({ label: g.label, count: g.count })));
+        me.items = me.items.filter((i) => !isGroceryItem(i));
+      }
+    } else if (cfg.pantry && homeId) pantry.consume(homeId, text);
   };
 
   const onArrive = (agentId: string, placeId: string, placeName: string): void => {
@@ -110,14 +131,6 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
     const set = cur && cur.day === day ? cur.places : new Set<string>();
     if (!spec || placeId !== spec.home) set.add(placeName);
     visitedDay.set(agentId, { day, places: set });
-    if (cfg.pantry && spec && placeId === spec.home) {
-      const me = options.world().of(agentId);
-      const goods = me.items.filter((i) => i.kind === "goods");
-      if (goods.length) {
-        pantry.restock(spec.home, goods.map((g) => ({ label: g.label, count: g.count })));
-        me.items = me.items.filter((i) => i.kind !== "goods");
-      }
-    }
     if (cfg.concordiaComponents) {
       const hint = (spec && placeId === spec.home ? "head home " : "go to ") + placeId.replace(/[-_]+/g, " ") + " " + placeName;
       plans.advance(agentId, hint);
@@ -126,11 +139,27 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
 
   const onShopSense = (agentId: string, placeName: string, sectionName: string, stocked: readonly string[], empty: readonly string[], moved: readonly { label: string; category: string; from: string }[]): void => {
     const cfg = featuresOf(agentId);
-    if (cfg.surprise) pendingShelves.set(agentId, { stocked: [...stocked], outOfStock: [...empty] });
+    if (cfg.surprise) {
+      pendingShelves.set(agentId, {
+        stocked: [...stocked], outOfStock: [...empty],
+        moved: moved.map((m) => m.label + " (now in " + sectionName + ", moved from " + m.from + ")"),
+      });
+    }
     if (cfg.coalaMemory && moved.length) {
+      const byCat = new Map<string, { labels: string[]; from: string }>();
       for (const item of moved) {
-        const topic = "shop-" + item.category;
-        const belief = "At " + placeName + ", " + item.label + " is now in " + sectionName + " (moved from " + item.from + ").";
+        const entry = byCat.get(item.category) ?? { labels: [], from: item.from };
+        entry.labels.push(item.label);
+        byCat.set(item.category, entry);
+      }
+      for (const [cat, entry] of byCat) {
+        const topic = "shop-" + cat;
+        const names = entry.labels.join(" and ");
+        const verb = entry.labels.length > 1 ? " are now in " : " is now in ";
+        const belief = "At " + placeName + ", " + names + verb + sectionName + " (moved from " + entry.from + ").";
+        const key = agentId + "|" + topic;
+        if (knownBeliefs.get(key) === belief) continue;
+        knownBeliefs.set(key, belief);
         void options.track(upsertSemanticBelief(mind, agentId, topic, belief)).catch(() => undefined);
         options.world().log("belief_update", { agent: agentId, topic, belief });
       }
@@ -149,6 +178,7 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
   /** Runs surprise detection, CoALA typed recall, adaptive S1/S2 introspection, and Concordia component assembly. */
   const prepareWake = async (spec: AgentMindSpec, input: {
     sleepText: string; healthText: string; situation: string; presentNames: readonly string[]; heardLines: readonly string[];
+    holding?: readonly string[]; shopNotes?: readonly string[];
   }): Promise<{ componentLines: string[]; coalaMemories: string[] }> => {
     const cfg = featuresOf(spec.id);
     const style = styleOf(spec.id);
@@ -194,9 +224,12 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
     const passing = w.passingNear(spec.id).map((p) => w.nameOf(p.id));
     let surp = { score: 0, reasons: [] as string[], category: "none" as string };
     if (cfg.surprise) {
+      const plan = plans.get(spec.id);
+      const context = [spec.brief, spec.duties, plan?.goal, ...(plan?.steps ?? []), ...input.heardLines, ...(texts ?? [])].filter(Boolean).join(" ");
       const obs: SurpriseObservation = {
         ...(place?.id && { place: place.id }), ...(room && { room }), peers: input.presentNames,
-        ...(passing.length && { passing }), ...(shelves && { shelves: shelves.stocked, outOfStock: shelves.outOfStock }),
+        ...(passing.length && { passing }), ...(shelves && { shelves: shelves.stocked, outOfStock: relevantGoods(shelves.outOfStock, context) }),
+        ...(shelves?.moved.length && { moved: shelves.moved }),
         ...(blockedAction && { blockedAction }), health: input.healthText,
         ...(bodyState && { stress: bodyState.stress }), ...(nightmareWake && { nightmareWake: true }),
         ...(latestSpeech && { speech: latestSpeech }), ...(texts?.length && { texts }),
@@ -220,10 +253,13 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
       let ranS2 = false;
       if (ask) {
         try {
-          const heldList = w.of(spec.id).items.map((i) => (i.count > 1 ? i.count + "x " : "") + i.label).join(", ");
+          const heldList = input.holding?.length
+            ? input.holding.join(", ")
+            : w.of(spec.id).items.map((i) => (i.count > 1 ? i.count + "x " : "") + i.label).join(", ");
+          const shopNote = input.shopNotes?.length ? " Shop notice: " + input.shopNotes.join("; ") + "." : "";
           const visited = visitedDay.get(spec.id);
           const doneToday = visited && visited.day === (view.day ?? 0) && visited.places.size ? " Already visited today: " + [...visited.places].join(", ") + "." : "";
-          const fullSituation = "Time: " + view.time + ". " + input.situation + (heldList ? " Holding: " + heldList + "." : "") + doneToday;
+          const fullSituation = "Time: " + view.time + ". " + input.situation + (heldList ? " Holding: " + heldList + "." : "") + shopNote + doneToday;
           const out = await options.track(runSystem2Deliberation({
             spec, lens: cfg.psyche, style, situation: fullSituation, recentHeard: input.heardLines,
             memories: coalaMemories, surpriseReasons: surp.reasons,
@@ -240,10 +276,14 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
               w.log("plan_update", { agent: spec.id, goal, steps: out.planUpdate.steps });
             }
             if (out.beliefUpdate && cfg.coalaMemory) {
-              await options.track(upsertSemanticBelief(mind, spec.id, out.beliefUpdate.topic, out.beliefUpdate.belief)).then(
-                () => w.log("belief_update", { agent: spec.id, topic: out.beliefUpdate!.topic, belief: out.beliefUpdate!.belief }),
-                () => undefined,
-              );
+              const key = spec.id + "|" + out.beliefUpdate.topic.trim().toLowerCase();
+              if (knownBeliefs.get(key) !== out.beliefUpdate.belief) {
+                knownBeliefs.set(key, out.beliefUpdate.belief);
+                await options.track(upsertSemanticBelief(mind, spec.id, out.beliefUpdate.topic, out.beliefUpdate.belief)).then(
+                  () => w.log("belief_update", { agent: spec.id, topic: out.beliefUpdate!.topic, belief: out.beliefUpdate!.belief }),
+                  () => undefined,
+                );
+              }
             }
             if (out.prospective && cfg.coalaMemory) {
               await options.track(addProspectiveIntention(mind, spec.id, out.prospective.trigger, out.prospective.note)).catch(() => undefined);

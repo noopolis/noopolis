@@ -1,9 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { loadMindModule } from "./mind-payload.ts";
+import type { AgentMindSpec } from "./society-bodies.ts";
 import {
   addProspectiveIntention, hybridCoalaRecall, listTypedMemories, parseCoalaEntry,
   upsertProceduralRule, upsertSemanticBelief, upsertTheoryOfMind,
 } from "./society-coala-memory.ts";
+import { createCognitionBridge, type CognitionWorld } from "./society-cognition-bridge.ts";
 import { createInteroceptionSystem } from "./society-interoception.ts";
 import { listMemories, memoryLedgerText } from "./society-memory.ts";
 import { resolveMindConfig } from "./society-mind-config.ts";
@@ -127,6 +129,64 @@ describe("prediction error", () => {
     expect(evaluate("a", { ...scene, peers: ["Lee"] }).category).toBe("novelty");
     expect(evaluate("a", { ...scene, place: "another shop" }).score).toBe(0);
     expect(evaluate("a", { ...scene, room: "dairy" }).reasons).toEqual(["Moved: milk"]);
+  });
+});
+
+describe("cognition bridge", () => {
+  const bridge = async (brief: string) => {
+    const mind = societyModule({ ...await loadMindModule() });
+    const logs: { kind: string; fields: Record<string, unknown> }[] = [];
+    const me: ReturnType<CognitionWorld["of"]> = { items: [], heard: [] };
+    const at = { id: "shop", name: "Shop", kind: "shop" };
+    const world: CognitionWorld = {
+      of: () => me, placeOf: () => at, roomOf: () => undefined, sleeping: () => false, passingNear: () => [], nameOf: (id) => id,
+      log: (kind, fields) => { logs.push({ kind, fields }); },
+    };
+    const spec: AgentMindSpec = { id: "a", name: "Lucía", body: "llm", rules: "deterministic", voice: false, home: "flat", brief };
+    const cognition = createCognitionBridge({
+      mind, agents: [spec], homes: ["flat"], seed, view: { minute: 540, time: "09:00", places: [], where: () => ({ moving: false }) },
+      world: () => world, askS2: () => null, track: (work) => work, mindConfig: { deliberation: "s1", overrides: { coalaMemory: false } },
+    });
+    const wake = async (...heardLines: string[]) => {
+      logs.length = 0;
+      await cognition.prepareWake(spec, { sleepText: "", healthText: "", situation: "", presentNames: [], heardLines });
+      return logs.find((entry) => entry.kind === "surprise")?.fields;
+    };
+    return { cognition, logs, me, at, wake };
+  };
+
+  test("a moved shelf surprises on the first visit", async () => {
+    const { cognition, wake } = await bridge("Buy flour.");
+    cognition.onShopSense("a", "Shop", "aisle 2", ["Pureza 0000 flour"], [], [{ label: "Pureza 0000 flour", category: "flour", from: "aisle 1" }]);
+    const surprise = await wake();
+    expect(surprise).toMatchObject({ category: "epistemic", reasons: ["Moved: Pureza 0000 flour (now in aisle 2, moved from aisle 1)"] });
+    expect(surprise?.["score"]).toBeGreaterThanOrEqual(0.55);
+  });
+
+  test("an empty shelf surprises only someone with a reason to want the item", async () => {
+    const { cognition, wake } = await bridge("Buy flour for fresh bread.");
+    const sense = (...empty: string[]) => { cognition.onShopSense("a", "Shop", "aisle 2", [], empty, []); };
+    sense("alcohol gel", "fresh fish");
+    expect(await wake()).toBeUndefined();
+    sense("alcohol gel", "Pureza 0000 flour");
+    expect(await wake()).toMatchObject({ reasons: ["Missing: Pureza 0000 flour"] });
+    sense("alcohol gel");
+    expect(await wake("Nico: Any alcohol left?")).toMatchObject({ category: "epistemic", reasons: ["Missing: alcohol gel"] });
+  });
+
+  test("groceries stay in hand at the door and reach the pantry when unpacked", async () => {
+    const { cognition, logs, me, at } = await bridge("");
+    const phone = { label: "phone", kind: "tool", count: 1 };
+    me.items = [phone, { label: "Pureza 0000 flour", kind: "goods", count: 2 }];
+    Object.assign(at, { id: "flat", name: "Flat", kind: "home" });
+    cognition.onArrive("a", "flat", "Flat");
+    expect(me.items).toHaveLength(2);
+    expect(logs).toEqual([]);
+    cognition.onUse("a", "table", "unpack groceries");
+    expect(me.items).toEqual([phone]);
+    expect(logs).toEqual([{ kind: "pantry", fields: expect.objectContaining({ action: "pantry-restocked", item: "flour", added: 2 }) }]);
+    cognition.onUse("a", "table", "unpack groceries");
+    expect(logs).toHaveLength(1);
   });
 });
 

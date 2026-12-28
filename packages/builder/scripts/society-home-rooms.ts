@@ -16,7 +16,7 @@ const ACT_ROOM: Readonly<Record<string, HomeRoom>> = {
 /** Resolves a natural destination phrase ("kitchen", "the bathroom", "living") to a canonical home room name. */
 export function resolveHomeRoom(input: string): HomeRoom | undefined {
   const clean = input.trim().toLowerCase().replace(/^the\s+/, "").replace(/\s+/g, " ");
-  if (clean === "kitchen" || clean === "cocina") return "kitchen";
+  if (clean === "kitchen" || clean === "cocina" || clean === "kitchen table" || clean === "dining table") return "kitchen";
   if (clean === "living room" || clean === "living" || clean === "sofa") return "living room";
   if (clean === "bedroom" || clean === "bed" || clean === "dormitorio") return "bedroom";
   if (clean === "bathroom" || clean === "bath" || clean === "toilet" || clean === "baño") return "bathroom";
@@ -32,7 +32,7 @@ export function homeRoomOf(placeKind: PlaceKind | undefined, spot?: string, acti
   if (s) {
     if (/bed|dormitorio|child/.test(s)) return "bedroom";
     if (/bath|baño|toilet/.test(s)) return "bathroom";
-    if (/living|sofa|balcony|window|desk|sewing|tv/.test(s)) return "living room";
+    if (/living|sofa|balcony|window|desk|sewing|tv|doorway|entrance/.test(s)) return "living room";
     if (/kitchen|cocina|dining|table|stove|fridge|sink/.test(s)) return "kitchen";
   }
   return activity ? ACT_ROOM[activity] : undefined;
@@ -61,7 +61,7 @@ export interface HomePropSpec {
 
 const HOME_ROOM_PROPS: Readonly<Record<HomeRoom, readonly HomePropSpec[]>> = {
   kitchen: [
-    { label: "kettle", aliases: ["kettle", "mate", "thermos", "coffee maker", "coffee", "tea"], actions: ["boil water", "make mate", "make coffee", "make tea"], caffeine: true },
+    { label: "kettle", aliases: ["kettle", "mate", "thermos", "coffee maker", "coffee", "tea"], actions: ["boil water", "make mate", "make coffee", "make tea", "pour cup"], caffeine: true },
     { label: "stove", aliases: ["stove", "burner", "oven"], actions: ["cook", "heat food"] },
     { label: "fridge", aliases: ["fridge", "refrigerator"], actions: ["check fridge", "get snack"] },
     { label: "table", aliases: ["table", "kitchen table", "dining table", "counter"], actions: ["eat", "unpack groceries"] },
@@ -85,16 +85,50 @@ const HOME_ROOM_PROPS: Readonly<Record<HomeRoom, readonly HomePropSpec[]>> = {
 
 const normProp = (text: string): string => text.trim().toLowerCase().replace(/^the\s+/, "").replace(/\s+/g, " ");
 
-/** Room-scoped interactive home props shown in `Things:` ONLY when an awake resident is inside that room. */
-export function homeRoomThings(room: string | undefined): string[] {
-  if (!room || !(room in HOME_ROOM_PROPS)) return [];
-  return HOME_ROOM_PROPS[room as HomeRoom].map((prop) => prop.label + ": " + prop.actions.join(", "));
+const GROCERY_RE = /\b(?:milk|bread|flour|yerba|coffee|tea|vegetables?|potatoes|onions?|apples?|eggs?|butter|yogurt|noodles|spaghetti|lentils|oil|tomato|crackers?|mints|grocer(?:y|ies))\b/i;
+
+/** True only for supermarket groceries (excludes personal items like cigarettes, drawing books, masks, or a single drink). */
+export const isGroceryItem = (item: { kind: string; label: string; use?: string }): boolean =>
+  item.kind === "goods" && !item.use && GROCERY_RE.test(item.label);
+
+export function createHomePropMemory() {
+  const kettles = new Map<string, { action: string; by: string; minute: number }>();
+  return {
+    record(placeId: string, prop: string, action: string, by: string, minute: number) {
+      if (prop === "kettle" && action !== "pour cup") kettles.set(placeId, { action, by, minute });
+    },
+    kettleNote(placeId: string, nowMinute: number): string | undefined {
+      const last = kettles.get(placeId);
+      if (!last) return undefined;
+      const age = nowMinute - last.minute;
+      if (age < 0 || age > 15) return undefined;
+      const action = last.action.replace(/^make /, "made ").replace(/^boil /, "boiled ");
+      return "hot — " + last.by + (age < 1 ? " just " + action : " " + action + " " + Math.floor(age) + "m ago");
+    },
+  };
 }
 
-/** Grammar target map for room-scoped home props (used by small local browser models). */
-export function homeRoomPropTargets(room: string | undefined): Record<string, string[]> {
+interface PropContext { hasGoods?: boolean; kettleNote?: string | undefined; context?: string | undefined }
+
+function propAvailable(label: string, context: string | undefined): boolean {
+  if (context === undefined) return true;
+  if (label === "sewing table") return /\b(?:sewing|singer|masks?)\b/i.test(context);
+  if (label === "pencils") return /\b(?:pencil|drawing|sketch|crayon|homework)\b/i.test(context);
+  return true;
+}
+
+export function homeRoomThings(room: string | undefined, opts?: PropContext): string[] {
+  return Object.entries(homeRoomPropTargets(room, opts)).map(([label, actions]) =>
+    label + (label === "kettle" && opts?.kettleNote ? " (" + opts.kettleNote + ")" : "") + ": " + actions.join(", "));
+}
+
+export function homeRoomPropTargets(room: string | undefined, opts?: PropContext): Record<string, string[]> {
   if (!room || !(room in HOME_ROOM_PROPS)) return {};
-  return Object.fromEntries(HOME_ROOM_PROPS[room as HomeRoom].map((prop) => [prop.label, [...prop.actions]]));
+  return Object.fromEntries(HOME_ROOM_PROPS[room as HomeRoom].filter((prop) => propAvailable(prop.label, opts?.context)).map((prop) => {
+    const actions = prop.actions.filter((a) => a !== "unpack groceries" || opts?.hasGoods === true);
+    if (prop.label === "kettle" && opts?.kettleNote) return [prop.label, ["pour cup", ...actions.filter((a) => a !== "pour cup" && a !== "boil water")]];
+    return [prop.label, actions];
+  }));
 }
 
 export type HomePropMatch =
@@ -102,26 +136,27 @@ export type HomePropMatch =
   | { ok: false; text: string };
 
 /** Resolves a home `use(thing, action)` call strictly within the resident's current room (epistemic room scoping). */
-export function matchHomeProp(room: string | undefined, thingName: string, said: string): HomePropMatch | undefined {
+export function matchHomeProp(room: string | undefined, thingName: string, said: string, opts?: PropContext): HomePropMatch | undefined {
   const wantThing = normProp(thingName);
   if (!wantThing) return undefined;
   let foundRoom: HomeRoom | undefined;
   let foundSpec: HomePropSpec | undefined;
   for (const r of HOME_ROOMS) {
-    const spec = HOME_ROOM_PROPS[r].find((p) => p.label === wantThing || p.aliases.includes(wantThing));
+    const spec = HOME_ROOM_PROPS[r].find((p) => propAvailable(p.label, opts?.context) && (p.label === wantThing || p.aliases.includes(wantThing)));
     if (spec) { foundRoom = r; foundSpec = spec; break; }
   }
   if (!foundRoom || !foundSpec) return undefined;
   if (room && room !== foundRoom) {
     return { ok: false, text: "The " + foundSpec.label + " is in the " + foundRoom + ". Walk to " + foundRoom + " first." };
   }
-  const wantAct = normProp(said);
+  const wantAct = /^pour(?: mate| coffee| tea)?$/.test(normProp(said)) ? "pour cup" : normProp(said);
   const action = foundSpec.actions.find((a) => a === wantAct)
     ?? foundSpec.actions.find((a) => wantAct.includes(a) || a.includes(wantAct))
     ?? (foundSpec.sleep && /\b(?:go to sleep|bed|asleep|rest)\b/.test(wantAct) ? "sleep" : undefined)
     ?? (foundSpec.caffeine && /\b(?:boil|mate|coffee|tea|water)\b/.test(wantAct) ? foundSpec.actions[0] : undefined);
+  if (action === "unpack groceries" && opts?.hasGoods === false) return { ok: false, text: "You aren't carrying any groceries to unpack." };
   if (!action) {
-    return { ok: false, text: "The " + foundSpec.label + " can: " + foundSpec.actions.join(", ") + "." };
+    return { ok: false, text: "The " + foundSpec.label + " can: " + homeRoomPropTargets(foundRoom, opts)[foundSpec.label]!.join(", ") + "." };
   }
   const sleep = foundSpec.sleep && (action === "sleep" || action === "nap") ? action : undefined;
   const verbText = action === "sleep" ? "gets into bed to sleep"

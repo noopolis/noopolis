@@ -28,7 +28,7 @@ const ROBOTIC = /\b(?:(?:cannot|can['’]t)\s+confirm|without checking|paid by c
 const THOUGHT_LEAK = /\b(?:system\s*[12]|prediction error|allostatic|body budget|semantic memory|prospective intention|belief update|internal family systems|firefighter part|exile part|shadow archetype|persona archetype|counterfactual|bdi model)\b/i;
 const CONFLICT = /\b(?:why didn['’]t you tell me|you['’]re hiding|stop lying|unopened|how much did you borrow|who is seba|sick of this|don['’]t lie to me|what are you hiding|shut up)\b/i;
 const SEED_DUMP = /\b(?:invoice|madrid|envelope|landlord|borrowed|seba|ram[oó]n|hinges|renault|on hold)\b/i;
-const FAILED_RESULT = /^(?:You cannot|There is no |Nobody |You need |You do not |Only staff |Go to |The bathroom door is shut|You are asleep|You are on the move|You still have unpaid|Store rationing limit|Multiple options here|The moment passed|You already moved on|No place or spot)/i;
+const FAILED_RESULT = /^(?:You cannot|There is no |Nobody |You need |You do not |Only staff |Go to |The bathroom door is shut|You are asleep|You are on the move|You still have unpaid|Store rationing limit|Multiple options here|The moment passed|You already moved on|No place or spot|You can |The .+ can:|The .+ is in the |You aren['’]t carrying |Your basket is empty|Pick items from the aisles|Your account holds only |No matching reservation|Say which reserved item|Use the checkout till|No such stocked item|Already set aside )/i;
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
@@ -139,7 +139,8 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     if (firstSec === undefined) firstSec = seconds;
     const evPlace = str(ev.place) || agentPlace.get(agent) || "";
     const evSpot = str(ev.spot) || agentSpot.get(agent) || "";
-    const evRoom = str(ev.room) || evSpot || agentRoom.get(agent) || "";
+    // An encounter on the way happens at its own landing or street, never in the last building's room.
+    const evRoom = evPlace.startsWith("passing:") ? evPlace.slice("passing:".length) : str(ev.room) || evSpot || agentRoom.get(agent) || "";
 
     if (kind === "arrive" && agent) {
       const p = str(ev.place);
@@ -162,8 +163,12 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       state.push({ t: seconds, seq, clock, agent, kind: "spot", place: p, room: s, spot: s, activity: s, dwellSec: 0 });
     } else if (kind === "go" && agent) {
       const dest = str(ev.place);
+      const fromPlace = agentPlace.get(agent) || "";
+      agentPlace.set(agent, "transit");
+      agentRoom.set(agent, "walking");
+      agentSpot.set(agent, "walking");
       closeDwell(agent, seconds, dest, "", "", "go");
-      state.push({ t: seconds, seq, clock, agent, kind: "go", place: dest, room: "", spot: "", activity: "go", dwellSec: 0 });
+      state.push({ t: seconds, seq, clock, agent, kind: "go", place: dest, room: "", spot: "", activity: "go", dwellSec: 0, ...(fromPlace && { from: fromPlace }) });
     } else if (kind === "encounter" && agent) {
       const withAgent = str(ev.with), where = str(ev.where);
       agentPlace.set(agent, "passing:" + where);
@@ -250,7 +255,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       const seen = inspectedSections.get(agent);
       action.push({
         t: seconds, seq, clock, agent, verb: "pick", place: evPlace, room: sec, spot: sec,
-        ok: true, result: "picked " + str(ev.item), item: str(ev.item), section: sec, to: "",
+        ok: true, result: (ev.reserved ? "collected reserved " : "picked ") + str(ev.item), item: str(ev.item), section: sec, to: "",
         amount: finite(ev.price) ? ev.price : 0, inspectedBeforePick: Boolean(sec && seen?.has(sec.toLowerCase())),
       });
     } else if (kind === "bank" && agent) {
@@ -266,9 +271,10 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     } else if ((kind === "say" || kind === "phone" || kind === "post") && agent) {
       const text = str(ev.text);
       if (!text) continue;
-      const roomKey = evPlace + "/" + evRoom;
+      const roomKey = evPlace.startsWith("home") ? evPlace + "/" + evRoom : evPlace;
       const prev = lastRoomSpeaker.get(roomKey);
-      const replyLagSec = prev && prev.agent !== agent ? Math.round(seconds - prev.t) : -1;
+      const rawLag = prev && prev.agent !== agent ? Math.round(seconds - prev.t) : -1;
+      const replyLagSec = rawLag >= 0 && rawLag <= 120 ? rawLag : -1;
       lastRoomSpeaker.set(roomKey, { agent, t: seconds });
       const turnNo = (roomTurnCount.get(roomKey) ?? 0) + 1;
       roomTurnCount.set(roomKey, turnNo);

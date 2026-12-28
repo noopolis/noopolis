@@ -12,6 +12,8 @@ export interface StateEvent {
   kind: "dwell" | "arrive" | "spot" | "go" | "encounter" | "wake-up" | "sleep";
   place: string; room: string; spot: string; activity: string; dwellSec: number;
   withAgent?: string; where?: string; reason?: string;
+  /** Where a `go` set out from, when known. */
+  from?: string;
 }
 
 export interface SenseEvent {
@@ -70,13 +72,20 @@ export interface ScreenplaySlice {
   maxLines?: number;
 }
 
-const STAGE_VERB = /^(?:boil|make|cook|heat|check|get|wash|brush|take|sleep|nap|lie|read|watch|turn|rest|use|write|sew|hem|draw|sketch|eat|unpack|drink|sit|put)$/i;
+const STAGE_VERB = /^(?:boil|make|cook|heat|check|get|wash|brush|take|sleep|nap|lie|read|watch|turn|rest|use|write|sew|hem|draw|sketch|eat|unpack|drink|sit|put|pour|collect|set)$/i;
 const stageUse = (agent: string, result: string): string => {
   const m = /^You ([a-z]+)\s+(.+?)\.?$/i.exec(result.trim());
   if (!m || !STAGE_VERB.test(m[1]!)) return `${agent}: ${result}`;
   const verb = m[1]!.toLowerCase();
   const third = verb.endsWith("sh") || verb.endsWith("ch") || verb.endsWith("s") ? verb + "es" : verb + "s";
-  return `${agent} ${third} ${m[2]}`;
+  return `${agent} ${third} ${m[2]!.replace(/\byour\b/g, "their")}`;
+};
+const PAID_RESULT = /^Paid \$|^Done:\s*(?:pay|buy)\b|^You put reserved /i;
+/** One `use` as a stage direction; empty for a payment, which its own `bank` event already shows. */
+const useDirection = (a: ActionEvent): string => {
+  if (PAID_RESULT.test(a.result)) return "";
+  if (/^Your account holds /i.test(a.result)) return `${a.agent} checks balance ${/\b(?:machine|atm)\b/i.test(a.item) ? "at the " + a.item : "on phone"}`;
+  return stageUse(a.agent, a.result);
 };
 
 /** Renders a Big-Brother-style stage-directed screenplay combining movement, encounters, shelf picks, cognition, silences, and speech. */
@@ -92,21 +101,41 @@ export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = 
   const startT = trace.state[0]?.t;
 
   for (const s of trace.state) {
-    if (s.kind === "dwell" || !inWindow(s.t, s.place)) continue;
+    const origin = s.kind === "go" ? s.from || s.place : s.place;
+    if (s.kind === "dwell" || !(inWindow(s.t, origin) || inWindow(s.t, s.place))) continue;
     const order = s.seq ?? 0;
     if (s.kind === "spot") lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/${s.spot}] *${s.agent} walks to ${s.spot}*` });
     else if (s.kind === "arrive" && s.t !== startT) lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}] *${s.agent} arrives*` });
+    else if (s.kind === "go") lines.push({ t: s.t, seq: order, place: origin, text: `${s.clock} [${origin}] *${s.agent} leaves for ${s.place}*` });
     else if (s.kind === "encounter") lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.where ?? "passing"}] *${s.agent} bumps into ${s.withAgent}*` });
     else if (s.kind === "wake-up") lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/bedroom] *${s.agent} wakes up (${s.reason || "morning"})*` });
     else if (s.kind === "sleep") lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/bedroom] *${s.agent} falls asleep (${s.reason || "bedtime"})*` });
   }
+  const picksBySlot = new Map<string, { t: number; seq: number; place: string; section: string; agent: string; item: string; reserved: boolean; qty: number; total: number }>();
   for (const a of trace.action) {
     if (!inWindow(a.t, a.place)) continue;
     const order = a.seq ?? 0;
-    if (a.verb === "pick") lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}/${a.section}] *${a.agent} puts ${a.item} ($${a.amount}) in basket*` });
+    if (a.verb === "pick") {
+      const reserved = a.result.startsWith("collected reserved ");
+      const slot = `${a.t}|${a.agent}|${a.place}|${a.section}|${a.item}|${reserved}`;
+      const prev = picksBySlot.get(slot);
+      if (prev) { prev.qty += 1; prev.total += a.amount; }
+      else picksBySlot.set(slot, { t: a.t, seq: order, place: a.place, section: a.section, agent: a.agent, item: a.item, reserved, qty: 1, total: a.amount });
+    }
     else if (a.verb === "bank") lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}/${a.spot || "checkout"}] *${a.agent} pays $${a.amount} (${a.item || a.result})*` });
-    else if (a.verb === "use" && a.ok && a.item) lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}/${a.room || "-"}] *${stageUse(a.agent, a.result)}*` });
-    else if (a.verb === "wait" && a.ok) lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}/${a.room || "-"}] *${a.agent} stays quiet*` });
+    else if (a.verb === "use" && a.ok && a.item) {
+      const direction = useDirection(a);
+      if (direction) lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}${a.room ? "/" + a.room : ""}] *${direction}*` });
+    }
+    else if (a.verb === "wait" && a.ok) lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}${a.room ? "/" + a.room : ""}] *${a.agent} stays quiet*` });
+  }
+  for (const p of picksBySlot.values()) {
+    const qty = p.qty > 1 ? `${p.qty}x ` : "";
+    const clock = trace.action.find((a) => a.t === p.t)?.clock ?? "";
+    const desc = p.reserved
+      ? `${p.agent} collects reserved ${qty}${p.item} ($${p.total}) from behind the till`
+      : `${p.agent} puts ${qty}${p.item} ($${p.total}) in basket`;
+    lines.push({ t: p.t, seq: p.seq, place: p.place, text: `${clock} [${p.place}/${p.section}] *${desc}*` });
   }
   const lastRecallByAgent = new Map<string, string>();
   for (const m of trace.mind) {
@@ -132,7 +161,7 @@ export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = 
     if (!inWindow(sp.t, sp.place)) continue;
     const tag = sp.kind === "phone" ? "text" : sp.kind === "post" ? "post" : sp.volume !== "normal" ? sp.volume : "";
     const meta = [tag, sp.replyLagSec >= 0 ? `${sp.replyLagSec}s lag` : "", sp.sleepersPresent > 0 ? `${sp.sleepersPresent} asleep` : ""].filter(Boolean).join(", ");
-    lines.push({ t: sp.t, seq: sp.seq ?? 0, place: sp.place, text: `${sp.clock} [${sp.place}/${sp.room || "-"}] ${sp.agent}${meta ? ` (${meta})` : ""}: "${sp.text}"` });
+    lines.push({ t: sp.t, seq: sp.seq ?? 0, place: sp.place, text: `${sp.clock} [${sp.place}${sp.room ? "/" + sp.room : ""}] ${sp.agent}${meta ? ` (${meta})` : ""}: "${sp.text}"` });
   }
 
   lines.sort((a, b) => a.t - b.t || a.seq - b.seq);

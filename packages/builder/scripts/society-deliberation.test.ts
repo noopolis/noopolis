@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
-import type { AgentMindSpec } from "./society-bodies.ts";
+import type { WakeParts } from "@noopolis/model";
+import { loadMindModule } from "./mind-payload.ts";
+import { createAutonomy } from "./society-autonomy.ts";
+import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
 import { assembleMindComponents, createPlanStore, DEFAULT_MIND_COMPONENTS, LINE_CAP, type MindComponentContext } from "./society-components.ts";
 import { hasThoughtLeak, parseDeliberationReply, runSystem2Deliberation, shouldRunSystem2, type DeliberationGateInput } from "./society-deliberation.ts";
 import { deriveCognitiveStyle, getPsychePlugin, type CognitiveStyle, type PsycheLens } from "./society-psyche.ts";
+import { societyModule } from "./society-payload.ts";
+import { createWorld, worldPlace } from "./society-world.ts";
 
 const person = (id: string, name: string, extra: Partial<AgentMindSpec> = {}): AgentMindSpec =>
   ({ id, name, body: "llm", rules: "deterministic", voice: false, home: "flat", ...extra });
@@ -90,12 +95,12 @@ describe("mind components", () => {
       "You meant to do this now: call Mom.",
       "Your plan: mark the homework. Next: read; grade.",
       "Your impression, which may be wrong: Julián is avoiding the subject of rent.",
-      "Privately settled (act on it, never quote it): Ask gently, once.",
+      "Privately settled (act on it now, never quote it): Ask gently, once.",
     ]);
   });
 
   it("leaves out what is turned off, elsewhere, expected or empty", () => {
-    expect(assembleMindComponents({ ...all, features: {} })).toEqual(["Privately settled (act on it, never quote it): Ask gently, once."]);
+    expect(assembleMindComponents({ ...all, features: {} })).toEqual(["Privately settled (act on it now, never quote it): Ask gently, once."]);
     expect(assembleMindComponents({ agentId: "mara", nowMin: 0, features: all.features })).toEqual([]);
     const lines = assembleMindComponents({ ...all, room: "bedroom", surpriseScore: 0.34 }).join("\n");
     expect(lines).not.toMatch(/fridge|expected/);
@@ -109,6 +114,26 @@ describe("mind components", () => {
     for (const line of assembleMindComponents(long)) expect(line.length).toBeLessThanOrEqual(LINE_CAP);
     for (const cap of [0, 10, 60, 150, 400]) expect(assembleMindComponents(long, undefined, cap).join("\n").length).toBeLessThanOrEqual(cap);
     expect(assembleMindComponents(long, undefined, 150).at(-1)).toContain("Ask gently, once.");
+  });
+});
+
+describe("a private decision in the wake", () => {
+  const settled = "Privately settled (act on it now, never quote it): Ask gently, once.";
+  const setup = async () => {
+    const mind = societyModule({ ...await loadMindModule() });
+    const view: WorldView = { minute: 600, time: "10:00", places: [{ id: "flat", name: "Flat", kind: "home" }], where: () => ({ place: "flat", moving: false }) };
+    const world = createWorld({ agents: [mara], view, seed: "s", places: [worldPlace({ id: "flat", name: "Flat", kind: "home" })], wake: () => undefined });
+    const { formatDeltaWake } = createAutonomy({ mind, world, view, transport: { roomMessages: () => Promise.resolve({ messages: [] }) }, agents: [mara], seed: "s", track: (work) => work });
+    const parts = (news: string[]): WakeParts => ({ time: "10:00", where: "You are in Flat.", rules: [], people: [], things: [], holding: [], reach: [], news, exits: ["shop"] });
+    return (news: string[]) => formatDeltaWake(mara, parts(news), "", true).split("\n");
+  };
+
+  it("closes both full and delta wakes on its own line, outside the news", async () => {
+    const wake = await setup();
+    const news = ["You are hungry.", settled, "Julián said: “Hi.”"];
+    expect(wake(news).slice(-3)).toEqual(["New: You are hungry. Julián said: “Hi.”", "Exits: shop.", settled]);
+    expect(wake(news)).toEqual(["10:00.", "You are hungry.", "Julián said: “Hi.”", settled]);
+    expect(wake([settled])).toEqual(["10:00.", settled]);
   });
 });
 
@@ -198,6 +223,7 @@ describe("private reflection", () => {
     expect(result).toEqual(full);
     expect(asked).toHaveLength(1);
     expect(asked[0]?.[0]).toContain(getPsychePlugin("bdi").deliberateInstruction(mara, style));
+    expect(asked[0]?.[0]).toContain("stance: your concrete next move right now (what to do, ask, withhold, or walk to), under 20 words — never a line to quote verbatim.");
     for (const part of ["in the kitchen", "just tired", "Nico called twice", "home at noon", "mark homework (grade)"]) expect(asked[0]?.[1]).toContain(part);
   });
 

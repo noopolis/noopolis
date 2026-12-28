@@ -3,6 +3,7 @@
 import {
   CASH, CREDIT_CARD, DEBIT_CARD, findItem, moveMoney, nextPaymentNumber, openAccount, paymentId, tillOf, type Account, type Item, type ItemSpec, type PlaceSetup,
 } from "@noopolis/model";
+import type { DecisionTargets } from "./chat-decision.ts";
 import type { PlaceKind } from "./society-bodies.ts";
 import type { AgentState } from "./society-world-types.ts";
 
@@ -40,11 +41,13 @@ export interface ShopSection {
   items: ShelfItem[];
 }
 
-export interface BasketItem { sectionId: string; item: ShelfItem; qty: number }
+export interface ShopHold { id: string; forName: string; item: ShelfItem; note?: string; collected?: boolean }
+export interface BasketItem { sectionId: string; item: ShelfItem; qty: number; reserved?: boolean; hold?: ShopHold }
 
 export interface ShopFloor {
   placeId: string;
   sections: ShopSection[];
+  holds: ShopHold[];
   baskets: Map<string, BasketItem[]>;
 }
 
@@ -67,6 +70,7 @@ export function createShopFloor(place: ShopPlaceLike): ShopFloor {
       items: [
         { id: "veg-mix", category: "vegetables", brand: "Fresh", label: "fresh vegetables", price: 140, stock: 12 },
         { id: "potatoes", category: "potatoes", brand: "Fresh", label: "bag of potatoes", price: 75, stock: 10 },
+        { id: "onions", category: "onions", brand: "Fresh", label: "red onions", price: 65, stock: 10 },
         { id: "apples", category: "apples", brand: "Río Negro", label: "red apples", price: 110, stock: 8 },
       ],
     },
@@ -75,6 +79,7 @@ export function createShopFloor(place: ShopPlaceLike): ShopFloor {
       items: [
         { id: "milk-serenisima", category: "milk", brand: "La Serenísima", label: "La Serenísima whole milk", price: 62, stock: 8, limit: 2 },
         { id: "milk-dia", category: "milk", brand: "Día", label: "Día house milk", price: 54, stock: 6, limit: 2 },
+        { id: "eggs", category: "eggs", brand: "Granja", label: "half-dozen eggs", price: 110, stock: 8 },
         { id: "butter-ilolay", category: "butter", brand: "Ilolay", label: "Ilolay butter", price: 115, stock: 5 },
         { id: "yogurt-ser", category: "yogurt", brand: "Ser", label: "natural yogurt", price: 68, stock: 6 },
       ],
@@ -86,6 +91,8 @@ export function createShopFloor(place: ShopPlaceLike): ShopFloor {
         { id: "pasta-lucchetti", category: "pasta", brand: "Lucchetti", label: "Lucchetti spaghetti", price: 84, stock: 8 },
         { id: "yerba-taragui", category: "yerba", brand: "Taragüi", label: "Taragüi yerba 500g", price: 165, stock: 7 },
         { id: "yerba-playadito", category: "yerba", brand: "Playadito", label: "Playadito yerba 500g", price: 190, stock: 4 },
+        { id: "coffee-cabrales", category: "coffee", brand: "Cabrales", label: "Cabrales ground coffee", price: 195, stock: 6 },
+        { id: "tea-taragui", category: "tea", brand: "Taragüi", label: "Taragüi tea bags", price: 90, stock: 8 },
         { id: "lentils-dia", category: "lentils", brand: "Día", label: "dried lentils", price: 95, stock: 9 },
       ],
     },
@@ -113,7 +120,74 @@ export function createShopFloor(place: ShopPlaceLike): ShopFloor {
       ],
     },
   ];
-  return { placeId: place.id, sections, baskets: new Map() };
+  const floor: ShopFloor = { placeId: place.id, sections, holds: [], baskets: new Map() };
+  for (const sign of place.setup.signs) {
+    const match = /reserved\s+(.+?)\s+for\s+([A-Za-zÀ-ÿ]+(?:\s+[A-Za-zÀ-ÿ]+)?)(?:\s*\(([^)]+)\))?/i.exec(sign.text);
+    if (!match) continue;
+    const item = reservationItem(floor, match[1]!);
+    if (item) addHold(floor, item, match[2]!, match[3]?.trim());
+  }
+  return floor;
+}
+
+function matchesItem(item: ShelfItem, query: string): boolean {
+  const label = norm(item.label);
+  return !!query && (label.includes(query) || query.includes(label) || query === norm(item.category));
+}
+
+function reservationItem(floor: ShopFloor, itemQuery: string): ShelfItem | undefined {
+  const query = norm(itemQuery);
+  const items = floor.sections.flatMap((section) => section.items);
+  const matches = items.filter((i) => matchesItem(i, query) || query.includes(norm(i.category)));
+  return matches.find((i) => norm(i.label) === query)
+    ?? matches.find((i) => query.includes(norm(i.brand)))
+    ?? matches.find((i) => i.stock > 0) ?? matches[0];
+}
+
+// A posted reservation can already be behind the till even if the public shelf is empty.
+function addHold(floor: ShopFloor, item: ShelfItem, forName: string, note?: string) {
+  item.stock = Math.max(0, item.stock - 1);
+  floor.holds.push({ id: "hold-" + floor.holds.length, forName: forName.trim(), item, ...(note && { note }) });
+}
+
+export function reserveItemFor(floor: ShopFloor, itemQuery: string, forName: string, note?: string) {
+  const item = reservationItem(floor, itemQuery);
+  if (!item?.stock || !forName.trim()) return { ok: false, text: "No such stocked item or missing recipient." };
+  const target = norm(forName);
+  if (floor.holds.some((h) => h.item.id === item.id && (norm(h.forName) === target || norm(h.forName).split(" ")[0] === target.split(" ")[0]))) {
+    return { ok: false, text: "Already set aside " + item.label + " for " + forName.trim() + "." };
+  }
+  addHold(floor, item, forName, note);
+  return { ok: true, text: "You set aside " + item.label + " for " + forName.trim() + "." };
+}
+
+export function holdsForAgent(floor: ShopFloor, agentName: string): ShopHold[] {
+  const name = norm(agentName);
+  return floor.holds.filter((h) => !h.collected && (norm(h.forName) === name || norm(h.forName) === name.split(" ")[0]));
+}
+
+export function collectHold(floor: ShopFloor, agentId: string, agentName: string, query = ""): { ok: boolean; text: string; picked?: ShelfItem } {
+  const holds = holdsForAgent(floor, agentName);
+  const want = norm(query.replace(/\b(?:collect|reserved|put by|set aside|my)\b/gi, "").split("(")[0]!);
+  const matches = holds.filter((h) => !want || matchesItem(h.item, want));
+  const hold = matches[0];
+  if (!hold) return { ok: false, text: "No matching reservation for you here." };
+  if (matches.some((h) => h.item !== hold.item)) return { ok: false, text: "Say which reserved item to collect." };
+  hold.collected = true;
+  const basket = floor.baskets.get(agentId) ?? [];
+  basket.push({ sectionId: "checkout", item: hold.item, qty: 1, reserved: true, hold });
+  floor.baskets.set(agentId, basket);
+  return { ok: true, picked: hold.item, text: "You put reserved " + hold.item.label + " in your basket ($" + basketTotal(floor, agentId) + " total)." };
+}
+
+function restoreEntry(entry: BasketItem, qty: number) {
+  if (!entry.reserved) entry.item.stock += qty;
+  else if (entry.hold) entry.hold.collected = false;
+}
+
+export function abandonBasket(floor: ShopFloor, id: string) {
+  for (const entry of floor.baskets.get(id) ?? []) restoreEntry(entry, entry.qty);
+  floor.baskets.delete(id);
 }
 
 /** Resolves a shopper's natural destination ("aisle 1", "dairy", "checkout") to a section on this shop floor. */
@@ -189,12 +263,12 @@ export function pickShelfItem(floor: ShopFloor, agentId: string, section: ShopSe
   }
   const item = available[0]!;
   const basket = floor.baskets.get(agentId) ?? [];
-  const sameCategory = basket.filter((entry) => entry.item.category === item.category).reduce((sum, entry) => sum + entry.qty, 0);
+  const sameCategory = basket.filter((entry) => !entry.reserved && entry.item.category === item.category).reduce((sum, entry) => sum + entry.qty, 0);
   if (item.limit && sameCategory >= item.limit) {
     return { ok: false, text: "Store rationing limit: at most " + item.limit + " " + item.category + " per household." };
   }
   item.stock -= 1;
-  const existing = basket.find((entry) => entry.item.id === item.id);
+  const existing = basket.find((entry) => !entry.reserved && entry.item.id === item.id);
   if (existing) existing.qty += 1;
   else basket.push({ sectionId: section.id, item, qty: 1 });
   floor.baskets.set(agentId, basket);
@@ -210,11 +284,11 @@ export function returnBasketItem(floor: ShopFloor, agentId: string, query: strin
   const index = basket.findIndex((entry) => norm(entry.item.label).includes(want) || norm(entry.item.category) === want);
   if (index < 0) return { ok: false, text: "No " + query + " in your basket." };
   const entry = basket[index]!;
-  entry.item.stock += 1;
+  restoreEntry(entry, 1);
   entry.qty -= 1;
   if (entry.qty <= 0) basket.splice(index, 1);
   if (!basket.length) floor.baskets.delete(agentId);
-  return { ok: true, label: entry.item.label, text: "You put " + entry.item.label + " back on the shelf." };
+  return { ok: true, label: entry.item.label, text: "You put " + entry.item.label + (entry.reserved ? " back behind the till." : " back on the shelf.") };
 }
 
 /** Total unpaid cost in a shopper's basket. */
@@ -255,7 +329,9 @@ export function payBasketAtTill(
       const owned: Item = world.madeItem({ label: entry.item.label, kind: "goods" }, world.newId(entry.item.label));
       world.addItem(agentId, owned);
     }
-    bought.push((entry.qty > 1 ? entry.qty + "x " : "") + entry.item.label);
+    bought.push(entry.reserved
+      ? "reserved " + entry.item.label + (entry.hold?.note ? " (" + entry.hold.note + ")" : "")
+      : (entry.qty > 1 ? entry.qty + "x " : "") + entry.item.label);
   }
   floor.baskets.delete(agentId);
   const cashLeft = findItem(me.items, CASH)?.count ?? 0;
@@ -273,22 +349,43 @@ export function payBasketAtTill(
 
 /** Returns shop-scoped `Things:` enforcing epistemic fog-of-war: hides checkout menu until you walk to checkout,
  * and shows live stocked shelves only for the aisle you currently stand in. */
-export function shopVisibleThings(floor: ShopFloor, agentId: string, spot: string | undefined, isStaff: boolean, rawThings: readonly string[], minute = 0): string[] {
-  if (isStaff) return [...rawThings];
+export function shopVisibleThings(floor: ShopFloor, agentId: string, spot: string | undefined, isStaff: boolean, rawThings: readonly string[], minute = 0, agentName?: string): string[] {
+  const base = rawThings.filter((text) => !/^checkout till:/i.test(text));
+  if (isStaff) {
+    base.push("checkout till: set aside <item> for <name>");
+    const pending = floor.holds.filter((h) => !h.collected);
+    const done = floor.holds.filter((h) => h.collected);
+    if (pending.length) base.push("behind till (reserved): " + pending.map((h) => h.item.label + " for " + h.forName + (h.note ? " (" + h.note + ")" : "")).join(", "));
+    if (done.length) base.push("already collected today: " + done.map((h) => h.item.label + " by " + h.forName).join(", "));
+    return base;
+  }
   const atCheckout = norm(spot ?? "") === "checkout";
   if (!atCheckout) {
-    const base = rawThings.filter((text) => !/^checkout till:/i.test(text));
     const sec = spot ? resolveShopSection(floor, spot) : undefined;
     if (!sec) return base;
     const stocked = sec.items.filter((item) => isStockedNow(item, minute)).map((item) => item.label + " $" + item.price);
     return stocked.length ? ["shelves here (take): " + stocked.join(", "), ...base] : base;
   }
   const total = basketTotal(floor, agentId);
-  if (total > 0) {
-    return [
-      "checkout till: pay basket by debit card ($" + total + ") or pay basket in cash ($" + total + ")",
-      ...rawThings.filter((text) => !/^checkout till:/i.test(text)),
-    ];
+  const actions = (agentName ? holdsForAgent(floor, agentName) : []).map((h) =>
+    "collect reserved " + h.item.label + (h.note ? " (" + h.note + ")" : "") + " ($" + h.item.price + ")");
+  if (total > 0) actions.push("pay basket by debit card ($" + total + ") or pay basket in cash ($" + total + ")");
+  return ["checkout till: " + (actions.join("; ") || "(basket empty — browse aisles first)"), ...base];
+}
+
+
+// The constrained model grammar otherwise reintroduces the machine bundle's direct sales.
+export function shopTargets(floor: ShopFloor | undefined, id: string, spot: string | undefined, name: string, staff: boolean, targets: DecisionTargets): DecisionTargets {
+  const options = targets.dependent?.["use.action"]?.options;
+  if (!floor || !options) return targets;
+  const actions: string[] = [];
+  if (staff) actions.push("set aside <item> for <name>");
+  else if (norm(spot ?? "") === "checkout") {
+    for (const hold of holdsForAgent(floor, name)) actions.push("collect reserved " + hold.item.label);
+    if (basketTotal(floor, id)) actions.push("pay basket by debit card", "pay basket in cash");
   }
-  return [...rawThings];
+  for (const label of Object.keys(options)) if (/^checkout till$/i.test(label)) delete options[label];
+  if (actions.length) options["checkout till"] = actions;
+  targets.fields["use.thing"] = Object.keys(options).length ? Object.keys(options) : ["none"];
+  return targets;
 }
