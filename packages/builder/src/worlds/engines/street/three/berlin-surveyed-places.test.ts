@@ -3,12 +3,13 @@ import { CITY_UNIT } from "@noopolis/model";
 import { loadCityRoofFaces } from "#city-maps";
 import { berlinSociety } from "../../../../simulation/cities/index.ts";
 import { finishSteps, pinLook } from "../../../core/index.ts";
-import { eyeCamera } from "../../../shared/layout/index.ts";
+import { eyeCamera, inFootprint } from "../../../shared/layout/index.ts";
 import { AxisCamera } from "../../../shared/three/axis-camera.ts";
 import { cullBaseSpans, skylineReach } from "../../../shared/view/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { withRealRoofs } from "../layout/city-map-real-roofs.ts";
+import { roofHeight } from "../layout/city-map-roof-model.ts";
 import { shellOf } from "./city-backdrop-buildings.ts";
 import { drawDome } from "./city-backdrop-domes.ts";
 import { heightAt } from "./city-backdrop-roof-line.ts";
@@ -55,6 +56,22 @@ describe("the places of Berlin that have a surveyed roof", () => {
     expect(await roofs.dress(scene)).toBe(true);
     expect([drawn(), !!span().hidden]).toEqual([0, false]);
   }, 120_000);
+
+  it("stands the main house of the clinic once: the surveyed form of the place holds it, where the map has it as a house of its own", async () => {
+    const map = cityMap("berlin"), roofed = withRealRoofs(map, await loadCityRoofFaces("berlin")), clinic = roofed.buildings[6243]!, main = map.buildings[9019]!;
+    expect(clinic.name).toBe("Charité Campus-Klinik");
+    expect([...scene.mapMonuments!.values()].map(({ index }) => index)).toContain(clinic.index);
+    let inside = 0, held = 0;
+    const [xs, zs] = [0, 1].map((k) => main.rings[0]!.map((at) => at[k]!)) as [number[], number[]];
+    for (let x = Math.min(...xs); x < Math.max(...xs); x += 0.4) for (let z = Math.min(...zs); z < Math.max(...zs); z += 0.4) {
+      if (!inFootprint([x, z], main.rings)) continue;
+      inside++;
+      if (inFootprint([x, z], clinic.rings) && roofHeight(clinic.roofModel!, x, z) * CITY_UNIT > 10) held++;
+    }
+    expect(inside).toBeGreaterThan(1000);
+    expect(held / inside).toBeGreaterThan(0.95);
+    expect(roofed.buildings[9019]!.hidden).toBe(true);
+  });
 
   it("leaves the homes to the scene", () => {
     for (const place of scene.mapMonuments!.keys()) expect(scene.buildings.get(place)!.kind).not.toBe("house");
