@@ -17,7 +17,7 @@ import { streetProp } from "./street-kit.ts";
 const SCALE = 1 / CITY_UNIT;
 const STEEL = rgb("#7d8284"), DARK = rgb("#3b4442"), LAMP_GREEN = rgb("#47544f"), CABINET = rgb("#a3a59d"), CABINET_TOP = rgb("#8b8d86");
 const BENCH = rgb("#8a6a48"), ORANGE = rgb("#d9651f"), IRON: Rgb = rgb("#4c4a47"), IRON_RIM = rgb("#393734"), HEAD = rgb("#23282a"), BLACK = rgb("#232627");
-const BELL = rgb("#5c6f66"), GLASS = [rgb("#d9d9d2"), rgb("#6a4327"), rgb("#2f6b41")];
+const CONTAINER = rgb("#3d4a45"), DOME = rgb("#d3d8d6"), GLASS = [rgb("#b9c0bd"), rgb("#6a4327"), rgb("#2f6b41")];
 const lit = (hex: string): Rgb => { const [r, g, b] = rgb(hex); return [r, g, -1 - b]; };
 const WARM = lit("#ffdda0"), WHITE_GLASS = lit("#fff0d2");
 
@@ -29,6 +29,12 @@ function shaft(sink: BackdropSink, x: number, z: number, y0: number, y1: number,
     sink.quad(at(k, r0, y0), at(k + 1, r0, y0), at(k + 1, r1, y1), at(k, r1, y1), color, light);
     sink.triangle([x, y1, z], at(k, r1, y1), at(k + 1, r1, y1), color);
   }
+}
+
+// A square box narrowing from half width a0 at y0 to a1 at y1.
+function tapered(sink: BackdropSink, y0: number, y1: number, a0: number, a1: number, color: Rgb): void {
+  const at = (k: number, a: number, y: number): [number, number, number] => [k % 4 === 0 || k % 4 === 3 ? a : -a, y, k % 4 < 2 ? a : -a];
+  for (let k = 0; k < 4; k++) sink.quad(at(k, a0, y0), at(k + 1, a0, y0), at(k + 1, a1, y1), at(k, a1, y1), color, [.95, .84, .78, .9][k]!);
 }
 
 // A mast's arm swung out and up over the road, its lamp at the end.
@@ -108,10 +114,16 @@ function build(sink: BackdropSink, { kind, detail }: SurveyObject, variant: numb
       shaft(sink, 0, -.02, 1.02, 1.12, .21, .13, ORANGE, sides);
       return;
     case "glass":
-      // A rounded bell of grey-green plastic with a round hole on both sides and a band in the glass's colour.
-      for (const [y0, y1, r0, r1] of [[.06, .3, .56, .66], [.3, 1.05, .66, .66], [1.05, 1.4, .66, .5], [1.4, 1.6, .5, .18]] as const) shaft(sink, 0, 0, y0, y1, r0, r1, BELL, sides + 2);
-      shaft(sink, 0, 0, .78, .98, .67, .67, GLASS[detail] ?? BELL, sides + 2);
-      for (const side of [-1, 1]) disc(sink, side * .6, 1.2, 0, .1, BLACK, sides);
+      // Berlin's square container: dark body drawn in at the foot, a label in the glass's colour, a pale faceted dome with its slots.
+      tapered(sink, .1, .36, .46, .66, CONTAINER);
+      tapered(sink, .36, 1.2, .66, .66, CONTAINER);
+      tapered(sink, 1.2, 1.26, .68, .68, DARK);
+      tapered(sink, 1.26, 1.56, .66, .4, DOME);
+      tapered(sink, 1.56, 1.72, .4, .06, DOME);
+      for (const side of [-1, 1]) {
+        block(sink, 0, .66, side * .665, .8, .4, .02, GLASS[detail] ?? CONTAINER);
+        block(sink, 0, 1.32, side * .6, .44, .1, .06, BLACK);
+      }
       return;
     case "rack":
       for (const x of [-.4, .4]) shaft(sink, x, 0, 0, .8, .024, .024, STEEL, 6);

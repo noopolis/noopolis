@@ -16,7 +16,7 @@ import { DRIVABLE_WAYS, wayHalfWidth } from "../src/worlds/engines/street/layout
 const SERVICE = "https://gdi.berlin.de/services/wfs/";
 const OPEN_MAP = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
 const PAGE = 2000, PAUSE_MS = 600;
-const OWN_SERVICE: ReadonlySet<string> = new Set(["beleuchtung", "gruenanlagen"]);
+const OWN_SERVICE: Readonly<Record<string, string>> = { beleuchtung: "beleuchtung", gruenanlagen: "gruenanlagen", gebaeude: "alkis_gebaeude" };
 
 /** The survey layers the bake reads, surfaces first. */
 export const SURVEY_LAYERS = [
@@ -45,7 +45,7 @@ async function every(layer: string, bbox: string): Promise<unknown[]> {
 }
 
 async function page(layer: string, bbox: string, start: number): Promise<Page> {
-  const service = OWN_SERVICE.has(layer) ? layer : "strassenbefahrung";
+  const service = OWN_SERVICE[layer] ?? "strassenbefahrung";
   const url = `${SERVICE}${service}?service=WFS&version=2.0.0&request=GetFeature&outputFormat=application/json&srsName=EPSG:4326` +
     `&typeNames=${service}:${layer}&count=${PAGE}&startIndex=${start}&bbox=${bbox},urn:ogc:def:crs:EPSG::4326`;
   for (let attempt = 0; ; attempt++) {
@@ -110,5 +110,5 @@ if (process.argv[1]?.endsWith("city-map-bake-survey-fetch.ts")) {
     geometry: { type: "LineString", coordinates: way.points.map(([x, z]) => plane.unproject(x, z).reverse()) },
   }));
   await writeFile(join(folder, "map_roads.json"), JSON.stringify({ type: "FeatureCollection", features: roads }));
-  await fetchYards({ folder, map, unproject: (x, z) => { const [lat, lon] = plane.unproject(x, z); return [lon, lat]; }, ask: (query) => ask(bbox, query), parks: () => every("gruenanlagen", bbox) });
+  await fetchYards({ folder, map, unproject: (x, z) => { const [lat, lon] = plane.unproject(x, z); return [lon, lat]; }, ask: (query) => ask(bbox, query), parks: () => every("gruenanlagen", bbox), houses: () => every("gebaeude", bbox) });
 }

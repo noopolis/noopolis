@@ -76,7 +76,9 @@ def main():
     for feature in features("map_ground"):
         ground.setdefault(feature["properties"]["look"], []).append(flat(feature["geometry"]))
     streets = fill([flat(f["geometry"]) for name in SURVEY for f in features(name)])
-    houses, taken = fill(ground["house"]), fill(ground["water"] + ground["cover"])
+    # Some houses stand only in the city's register, and a roof is as tall as a crown. What lies underground (1200) is no house.
+    registered = [flat(f["geometry"]) for f in features("houses") if str(f["properties"].get("lag")) != "1200"]
+    houses, taken = fill(ground["house"] + registered), fill(ground["water"] + ground["cover"])
     free = (streets | houses | taken) == 0
     greens = features("open_greens")
     formal = fill([flat(f["geometry"]) for f in greens if f["geometry"]["type"] != "LineString"]) > 0

@@ -85,9 +85,9 @@ export function placeObjects(sources: readonly ObjectSource[], world: ObjectWorl
         break;
       }
       case "glass": {
-        // White, brown and green glass side by side.
-        const row = heading(at);
-        for (const k of [0, 1, 2]) wanted.push({ kind: "glass", at: [at[0] + Math.cos(row) * (k - 1) * 1.6, at[1] + Math.sin(row) * (k - 1) * 1.6], yaw: row, detail: k });
+        // Berlin's containers stand in pairs along the kerb: white, brown and green glass.
+        const row = heading(at), [c, d] = [Math.cos(row) * 1.45, Math.sin(row) * 1.45];
+        for (const k of [0, 1, 2]) for (const side of [-.5, .5]) wanted.push({ kind: "glass", at: [at[0] + c * (k - 1) - d * side, at[1] + d * (k - 1) + c * side], yaw: row, detail: k });
         break;
       }
       case "bj_sitzbank": put("bench", longAxis(ring)); break;
