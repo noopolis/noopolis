@@ -13,12 +13,14 @@ import { ribStations, shedColumns, shedLamps, type ShedFrame } from "../layout/c
 type P3 = readonly [number, number, number];
 const metres = (m: number): number => m / CITY_UNIT;
 
-const LOUVRE = "#a9b1b3", GLASS = "#dfe5e6", OUTER_GLASS = "#7b8585", LAMP = "#fff1d6";
+const LOUVRE = "#a9b1b3", GLASS = "#dfe5e6", OUTER_GLASS = "#7b8585", LAMP = "#fff1d6", GOLD = "#c9a246";
 /** How a roof is painted: the two old ones are dark inside, with white frames in their ends; the middle one, a century
  *  younger, and the one on the water side are pale steel and mostly glass. */
-interface Paint { steel: string; web: string; board: string; low: string; roof: string; bar: string; frame: string; glassTop: number }
-const OLD: Paint = { steel: "#3b403f", web: "#4c5150", board: "#77756c", low: "#b3b0a4", roof: "#747c7e", bar: "#6b7070", frame: "#d5d6d1", glassTop: 42 };
-const YOUNG: Paint = { steel: "#8f989a", web: "#a3abac", board: "#9aa0a0", low: "#9aa0a0", roof: "#a9b0b1", bar: "#8d9596", frame: "#aeb5b5", glassTop: 90 };
+interface Paint { steel: string; web: string; board: string; low: string; roof: string; bar: string; frame: string;
+  /** The angle the side glass goes up to, and whether glass or boards close the ridge. */
+  glassTop: number; light: boolean }
+const OLD: Paint = { steel: "#3b403f", web: "#4c5150", board: "#77756c", low: "#b3b0a4", roof: "#747c7e", bar: "#6b7070", frame: "#d5d6d1", glassTop: 42, light: true };
+const YOUNG: Paint = { steel: "#8f989a", web: "#a3abac", board: "#7f8584", low: "#9aa0a0", roof: "#a9b0b1", bar: "#a7afb0", frame: "#aeb5b5", glassTop: 73, light: false };
 const paintOf = ({ building }: ShedFrame): Paint => building.name === "Zuidkap" || building.name === "Noordkap" ? OLD : YOUNG;
 /** How much of the frosted panes one sees: thicker than the plain sheds' clear glass. */
 export const HALL_GLASS_ALPHA = 0.55;
@@ -71,6 +73,24 @@ function bar(m: MeshSink, a: Point, b: Point, size: number, color: string): void
   });
 }
 
+// The raised light has a low gable of its own along the ridge.
+const lightOver = (angle: number): number => RAISED * (1 + 0.9 * (angle - RIDGE) / (90 * DEG - RIDGE));
+
+// The gilded winged wheel over the city's end of the oldest roof: a fan of feathers to each side.
+function wings(m: MeshSink, { at }: Arch, a: number, over: number): void {
+  const foot = at(a, 1, 90 * DEG, over), out = at(a, 1, 80 * DEG, over), flat = Math.hypot(out[0]! - foot[0]!, out[2]! - foot[2]!);
+  const [x, z] = [(out[0]! - foot[0]!) / flat, (out[2]! - foot[2]!) / flat];
+  const point = (across: number, up: number): Point => [foot[0]! + x * metres(across), foot[1]! + metres(up), foot[2]! + z * metres(across)];
+  for (const side of [1, -1]) for (let k = 0; k < 6; k++) {
+    const lean = 0.35 + k * 0.17, tip = 3.9 - k * 0.42;
+    bar(m, point(side * 0.35, 1 + k * 0.05), point(side * (0.35 + Math.sin(lean) * tip * 0.62), 1 + Math.cos(lean) * tip), metres(0.26), GOLD);
+  }
+  for (let k = 0; k < 10; k++) {
+    const [p, q] = [k, k + 1].map((i) => point(Math.cos(i * Math.PI / 5) * 0.6, 1 + Math.sin(i * Math.PI / 5) * 0.6)) as [Point, Point];
+    bar(m, p, q, metres(0.18), GOLD);
+  }
+}
+
 /** One roof: its steel, boards and lamps into `m`, its panes into `pane`. */
 export function amsterdamHallShed(m: MeshSink, pane: MeshSink, map: CityMap, frame: ShedFrame, origin: P3): void {
   const paint = paintOf(frame), glassTop = paint.glassTop * DEG + 1e-6;
@@ -81,15 +101,16 @@ export function amsterdamHallShed(m: MeshSink, pane: MeshSink, map: CityMap, fra
       const a0 = ribs[k]!, a1 = ribs[k + 1]!;
       for (let i = 0; i + 1 < STEPS.length; i++) {
         const low = STEPS[i]!, high = STEPS[i + 1]!, ridge = low >= RIDGE - 1e-6;
-        const sheet = (over: number): Point[] => [at(a0, side, low, over), at(a1, side, low, over), at(a1, side, high, over), at(a0, side, high, over)];
-        if (ridge || (low >= LOW - 1e-6 && high <= glassTop)) pane.face(sheet(ridge ? RAISED : 0), illuminated(GLASS), 0.95);
+        const sheet = (over: number, top = over): Point[] => [at(a0, side, low, over), at(a1, side, low, over), at(a1, side, high, top), at(a0, side, high, top)];
+        if (ridge && paint.light) pane.face(sheet(lightOver(low), lightOver(high)), illuminated(GLASS), 0.95);
+        else if (!ridge && (low >= LOW - 1e-6 && high <= glassTop)) pane.face(sheet(0), illuminated(GLASS), 0.95);
         else {
           m.face(sheet(metres(0.07)), paint.roof, side > 0 ? 0.95 : 0.88);
           m.face(sheet(-metres(0.07)), low < LOW ? paint.low : paint.board, 0.82);
         }
       }
       // The standing side of the raised light.
-      m.face([at(a0, side, RIDGE), at(a1, side, RIDGE), at(a1, side, RIDGE, RAISED), at(a0, side, RIDGE, RAISED)], LOUVRE, 0.9);
+      if (paint.light) m.face([at(a0, side, RIDGE), at(a1, side, RIDGE), at(a1, side, RIDGE, RAISED), at(a0, side, RIDGE, RAISED)], LOUVRE, 0.9);
       glazingBars(m, arch, side, a0, a1, paint);
     }
     for (const [angle, over, size] of [[0, 0, 0.45], [LOW, -0.1, 0.16], [21 * DEG, -0.45, 0.34], [42 * DEG, -0.1, 0.2], [52 * DEG, -0.25, 0.16], [RIDGE, -0.1, 0.24]] as const) {
@@ -97,7 +118,9 @@ export function amsterdamHallShed(m: MeshSink, pane: MeshSink, map: CityMap, fra
     }
     for (const [a, out] of [[from, -1], [to, 1]] as const) screen(m, pane, arch, side, a, out, paint);
   }
-  bar(m, at(from, 1, 90 * DEG, RAISED), at(to, 1, 90 * DEG, RAISED), metres(0.14), paint.web);
+  const top = paint.light ? lightOver(90 * DEG) : 0;
+  bar(m, at(from, 1, 90 * DEG, top), at(to, 1, 90 * DEG, top), metres(0.14), paint.web);
+  if (frame.building.name === "Zuidkap") wings(m, arch, frame.u[0] > 0 ? to : from, top);
   const yaw = Math.atan2(frame.u[1], frame.u[0]);
   for (const [x, z] of shedColumns(map, frame)) m.box(x - origin[0], GROUND_Y, z - origin[2], metres(0.42), frame.eave - GROUND_Y, metres(0.42), paint.steel, yaw);
   for (const { at: [x, z], y } of shedLamps(map, frame)) {
@@ -123,14 +146,14 @@ function lightRib(m: MeshSink, { at }: Arch, a: number, { steel }: Paint): void 
 }
 
 // Fine bars between the panes, a metre apart, in the side glass and the ridge light.
-function glazingBars(m: MeshSink, { at }: Arch, side: 1 | -1, a0: number, a1: number, { bar: color, glassTop }: Paint): void {
+function glazingBars(m: MeshSink, { at }: Arch, side: 1 | -1, a0: number, a1: number, { bar: color, glassTop, light }: Paint): void {
   const count = Math.max(1, Math.round((a1 - a0) / PANE)), half = metres(0.03);
-  const strip = (a: number, low: number, high: number, over: number): void =>
-    m.face([at(a - half, side, low, over), at(a + half, side, low, over), at(a + half, side, high, over), at(a - half, side, high, over)], color, 0.85);
+  const strip = (a: number, low: number, high: number, over: number, top = over): void =>
+    m.face([at(a - half, side, low, over), at(a + half, side, low, over), at(a + half, side, high, top), at(a - half, side, high, top)], color, 0.85);
   for (let k = 1; k < count; k++) {
     const a = a0 + (a1 - a0) * k / count;
     for (let i = 0; i + 1 < STEPS.length; i++) {
-      if (STEPS[i]! >= RIDGE - 1e-6) strip(a, STEPS[i]!, STEPS[i + 1]!, RAISED - metres(0.03));
+      if (STEPS[i]! >= RIDGE - 1e-6) { if (light) strip(a, STEPS[i]!, STEPS[i + 1]!, lightOver(STEPS[i]!) - metres(0.03), lightOver(STEPS[i + 1]!) - metres(0.03)); }
       else if (STEPS[i]! >= LOW - 1e-6 && STEPS[i + 1]! <= glassTop * DEG + 1e-6) strip(a, STEPS[i]!, STEPS[i + 1]!, -metres(0.03));
     }
   }
