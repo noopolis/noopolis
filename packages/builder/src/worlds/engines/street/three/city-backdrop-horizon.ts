@@ -147,6 +147,17 @@ function sampleTriangulatedHeight(hz: MapHorizon, heights: Float32Array, x: numb
 }
 
 const horizonCache = new WeakMap<CityMap, HorizonDraw>();
+
+// Where water meets land, a triangle's corners carry different surface codes. The shader takes the first corner's
+// (webgl-renderer.ts), and the triangles are laid out for the last one's: turn each round, its front stays its front.
+function lastCornerFirst(vertices: Float32Array): void {
+  const stride = terrainGroundFloats, last = new Float32Array(stride);
+  for (let at = 0; at < vertices.length; at += 3 * stride) {
+    last.set(vertices.subarray(at + 2 * stride, at + 3 * stride));
+    vertices.copyWithin(at + stride, at, at + 2 * stride);
+    vertices.set(last, at);
+  }
+}
 /** A horizon whose fields are drawn closer in the detailed look: which of the two it is, and how to get the other. */
 const twins = new WeakMap<HorizonDraw, { readonly detailed: boolean; other(): HorizonDraw }>();
 const detailed = (): boolean => renderLook() === "detailed";
@@ -332,6 +343,8 @@ export function* buildHorizonDrawInSteps(map: CityMap, hz = map.horizon): WorkSt
     surface.set(vertices);
     surface.set(water, at);
   }
+  yield;
+  lastCornerFirst(surface);
   yield;
   const roadJoin = {
     bounds: map.bounds,
