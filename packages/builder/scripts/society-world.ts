@@ -210,7 +210,7 @@ export function createWorld(options: WorldOptions) {
     const at = earshot(speaker);
     while (voices[0] && voices[0].minute < view.minute - 2) voices.shift();
     voices.push({ speaker, place: place.id, at, minute: view.minute });
-    log("say", { agent: speaker, line: id, place: place.id, spot: at.spot, volume, text, ...(to && { to }) });
+    log("say", { agent: speaker, line: id, place: place.id, spot: at.spot, ...(at.room && { room: at.room }), volume, text, ...(to && { to }) });
     const own = of(speaker).said;
     own.push({ line: id, minute: view.minute, place: place.id, text });
     if (own.length > 120) own.splice(0, own.length - 120);

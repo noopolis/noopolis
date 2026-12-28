@@ -20,3 +20,37 @@ export {
   type ReduceRunRecordsInput,
 } from "./ledger-measure.ts";
 export { gradeRealism, realismTurns, type RealismGrade, type RealismInput } from "./realism-grade.ts";
+export {
+  buildBehaviorTrace,
+  formatClock,
+  renderScreenplay,
+  type ActionEvent,
+  type BehaviorTrace,
+  type BehaviorTraceInput,
+  type MindEvent,
+  type ScreenplaySlice,
+  type SenseEvent,
+  type SpeechEvent,
+  type StateEvent,
+} from "./behavior-trace.ts";
+export {
+  evaluateBehaviorPack,
+  matchesWhere,
+  parseBehaviorPack,
+  type BehaviorEvalPack,
+  type BehaviorEvalReport,
+  type BehaviorRule,
+  type DistributionRule,
+  type FieldMatcher,
+  type InvariantRule,
+  type PreparedRubric,
+  type RubricCriterion,
+  type RubricRule,
+  type RuleCategory,
+  type RuleEvidence,
+  type RuleResult,
+  type RuleSeverity,
+  type SequenceRule,
+  type StreamName,
+  type WhereClause,
+} from "./behavior-eval.ts";

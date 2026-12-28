@@ -1,0 +1,218 @@
+schema: noopolis.behavior-eval.v1
+id: everyday-human-v1
+name: Everyday Human Home, Stairs & Errand Behavior
+passScore: 75
+
+# Declarative, zero-code behavioral rule pack grounded in empirical human datasets:
+# - CASAS Smart Home (WSU): multi-resident indoor room transitions & fixture dwells
+# - ATUS (BLS): daily household routines & errand time budgets
+# - SBCSAE / Switchboard / REALTALK: naturalistic spoken turn length, lag & silences
+# - Reality-TV / Big Brother slice-of-life screenplay rubrics
+
+rules:
+  # ── 1. SPATIAL & ACOUSTIC INVARIANTS ────────────────────────────────────────
+  - id: no-solo-aloud-speech
+    name: Never speak aloud in an empty room at normal volume
+    kind: invariant
+    category: spatial
+    severity: critical
+    gate: true
+    weight: 3
+    source: Physical embodiment invariant
+    stream: speech
+    when:
+      kind: say
+      volume: normal
+      sameRoomAwake: { eq: 0 }
+    forbid: true
+    maxRate: 0.05
+
+  - id: no-meta-or-robotic-leaks
+    name: Zero AI/meta/schedule-leak phrasing
+    kind: invariant
+    category: speech
+    severity: critical
+    gate: true
+    weight: 3
+    source: Immersion invariant
+    stream: speech
+    when:
+      isRobotic: true
+    forbid: true
+    maxCount: 0
+
+  - id: no-instant-morning-conflict
+    name: No heavy argument within first 5 minutes of waking
+    kind: invariant
+    category: temporal
+    severity: major
+    weight: 2
+    source: Natural morning escalation curve
+    stream: speech
+    when:
+      kind: say
+      isConflict: true
+      sinceFirstWakeSec: { lt: 300 }
+    forbid: true
+    maxCount: 0
+
+  - id: no-early-seed-dump
+    name: Avoid dumping backstory seeds on the opening turns of a room
+    kind: invariant
+    category: speech
+    severity: minor
+    weight: 1
+    source: SBCSAE naturalistic openings
+    stream: speech
+    when:
+      kind: say
+      isSeedDump: true
+    forbid: true
+    maxRate: 0.15
+
+  # ── 2. EMPIRICAL DISTRIBUTIONS (CASAS / ATUS / SBCSAE) ─────────────────────
+  - id: natural-turn-length
+    name: Casual spoken turn length (mean 4–22 words)
+    kind: distribution
+    category: speech
+    severity: major
+    weight: 2
+    source: SBCSAE & Switchboard home speech corpus
+    stream: speech
+    where:
+      kind: say
+    field: words
+    metric: mean
+    min: 4
+    max: 22
+    minSamples: 5
+
+  - id: face-to-face-reply-lag
+    name: Median same-room reply latency (2–35s sim)
+    kind: distribution
+    category: temporal
+    severity: major
+    weight: 2
+    source: Switchboard / live conversation timing
+    stream: speech
+    where:
+      kind: say
+      replyLagSec: { gte: 0, lte: 600 }
+    field: replyLagSec
+    metric: p50
+    min: 2
+    max: 35
+    minSamples: 4
+
+  - id: fridge-dwell-realistic
+    name: Fridge / quick-spot dwell time under 5 minutes (p95 <= 300s)
+    kind: distribution
+    category: temporal
+    severity: minor
+    weight: 1
+    source: CASAS Aruba / Tulum smart-home dwell bounds
+    stream: state
+    where:
+      kind: dwell
+      activity: fridge
+    field: dwellSec
+    metric: p95
+    max: 300
+    minSamples: 1
+
+  - id: indoor-movement-alive
+    name: Agents physically move between rooms or shop sections
+    kind: distribution
+    category: spatial
+    severity: major
+    weight: 2
+    source: CASAS multi-resident transition activity
+    stream: state
+    where:
+      kind: spot
+    metric: count
+    min: 1
+
+  # ── 3. EPISTEMIC & CAUSAL SEQUENCES ─────────────────────────────────────────
+  - id: shop-fog-of-war-pick
+    name: Only pick shop items after walking to and inspecting their section
+    kind: invariant
+    category: epistemic
+    severity: critical
+    gate: true
+    weight: 3
+    source: Epistemic fog-of-war invariant
+    stream: action
+    when:
+      verb: pick
+    require:
+      inspectedBeforePick: true
+    maxCount: 0
+
+  - id: stair-encounter-reaction
+    name: Passing encounters trigger an agent turn (greet or consciously move on) within 90s
+    kind: sequence
+    category: action
+    severity: major
+    weight: 2
+    source: Passing-encounter attention model
+    trigger:
+      stream: state
+      where:
+        kind: encounter
+    expect:
+      stream: action
+      where:
+        verb: [say, wait, go]
+    withinSec: 90
+    sameAgent: true
+    minPassRate: 0.75
+    minTriggers: 1
+
+  - id: voluntary-silence-present
+    name: Agents use voluntary silence (wait) instead of talking nonstop
+    kind: distribution
+    category: action
+    severity: minor
+    weight: 1
+    source: Natural home silence-to-talk ratio
+    stream: action
+    where:
+      verb: wait
+    metric: count
+    min: 1
+
+  # ── 4. BIG BROTHER STAGE-DIRECTED SCREENPLAY RUBRICS ────────────────────────
+  - id: big-brother-screenplay
+    name: Big Brother Full-Interaction Realism Judge
+    kind: rubric
+    category: speech
+    weight: 3
+    minimum: 72
+    slice:
+      maxLines: 140
+    prompt: |
+      You are an ethologist and reality-TV director auditing an unscripted "Big Brother" observation screenplay
+      of ordinary people living in an apartment block and visiting their neighborhood supermarket.
+      Evaluate the FULL embodied behavior — NOT just dialogue wording:
+      1) Physical & Spatial Plausibility: Do room walks, closed doors, sleep states, stair encounters, and shelf browsing match what they say?
+      2) Morning / Emotional Pacing: Do wake-ups start sleepy and ordinary, or jump unnaturally fast into conflict/errand speeches?
+      3) Casual Natural Voice: Do family members and kids sound like real people at home (short fragments, silence, zero AI politeness)?
+      4) Conscious Browsing & Memory: In shops, do they genuinely search aisles, notice moved/missing items, compare prices/brands, and pay cleanly?
+    criteria:
+      - id: spatialPlausibility
+        name: Spatial & physical plausibility
+        weight: 3
+        description: Room transitions, closed-door acoustics, sleep awareness, and stair/shop movement match real bodies.
+      - id: emotionalPacing
+        name: Emotional & temporal pacing
+        weight: 2
+        description: Natural wake-ups, realistic pauses/silences, gradual tension instead of instant arguments.
+      - id: naturalVoice
+        name: Casual human voice & subtext
+        weight: 3
+        description: Distinct everyday voices, kid-like kid speech, no echoing, no robotic/performative banter.
+      - id: epistemicAgency
+        name: Conscious browsing & memory
+        weight: 2
+        description: Genuine aisle searching, brand/price choices, adapting to moved shelves, zero omniscience.

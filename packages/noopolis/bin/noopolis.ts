@@ -29,6 +29,7 @@ const usage = "Usage: noopolis [folder] [--port N]\n       noopolis create <soci
   "                    [--council-mode always|selective] [--history-wakes N] [--start-minute N] [--llm-agents ids|all]\n" +
   "                    [--beat-ticks N] [--sim-seconds-per-tick N] [--include-private]\n" +
   "       noopolis grade <run-dir> [--judge-model <id> --endpoint <url> [--api-key <key>]] [--out <file>] [--json]\n" +
+  "       noopolis eval <run-dir> [--pack <file.eval.yaml>] [--judge-model <id> --endpoint <url> [--api-key <key>]] [--screenplay] [--out <file>] [--json]\n" +
   "       noopolis extract <run-dir...> --out <empty-dir> [--private-dir <dir>]\n" +
   "                        [--val-ratio 0.1] [--test-ratio 0.1] [--redact-pattern <regex>]\n";
 
@@ -246,9 +247,47 @@ async function grade(argv: string[]): Promise<number> {
   }
 }
 
+async function evaluate(argv: string[]): Promise<number> {
+  if (argv.includes("--help") || argv.includes("-h")) { process.stdout.write(usage); return 0; }
+  let code = 2;
+  try {
+    const string = { type: "string" } as const;
+    const { positionals, values } = parseOptions({
+      args: argv, allowPositionals: true,
+      options: { pack: string, "judge-model": string, endpoint: string, "api-key": string, out: string, json: { type: "boolean" }, screenplay: { type: "boolean" } },
+    });
+    const [runDir, ...extra] = positionals;
+    if (!runDir?.trim() || extra.length) throw Error("Expected: eval <run-dir>");
+    const { endpoint, "judge-model": model, "api-key": apiKey } = values;
+    if ((endpoint || model || apiKey) && !(endpoint && model)) throw Error("Supply both --judge-model and --endpoint");
+    code = 1;
+    const { evalHeadlessRun } = await import("../server/headless-eval.ts");
+    const report = await evalHeadlessRun({
+      runDir, ...(values.pack ? { packPath: values.pack } : {}), ...(values.out ? { outPath: values.out } : {}),
+      ...(values.screenplay ? { includeScreenplay: true } : {}),
+      ...(endpoint && model ? { judge: { endpoint, model, ...(apiKey ? { apiKey } : {}) } } : {}),
+    });
+    const ev = report.evaluation;
+    const lines = [
+      `Eval ${ev.packId}: ${ev.grade} (${ev.score}/100) ${ev.passed ? "PASS" : "FAIL"}${ev.failedGates.length ? " [gates: " + ev.failedGates.join(", ") + "]" : ""}`,
+      ...ev.results.map((r) => `  [${r.status.toUpperCase()}] ${r.id}: ${r.reason}`),
+    ];
+    for (const v of report.rubricVerdicts ?? []) {
+      lines.push(`Judge ${v.id}: ${v.overallScore}/100 (${Object.entries(v.ratings).map(([k, n]) => `${k}=${n}/5`).join(", ")})`, ...v.fixes.map((f) => "  fix: " + f));
+    }
+    if (report.screenplay) lines.push("\n--- Screenplay ---\n" + report.screenplay);
+    process.stdout.write((values.json ? JSON.stringify(report, null, 2) : lines.join("\n")) + "\n");
+    return ev.passed ? 0 : 1;
+  } catch (error) {
+    process.stderr.write("noopolis: " + message(error) + "\n" + (code === 2 ? usage : ""));
+    return code;
+  }
+}
+
 export async function main(argv = process.argv.slice(2)): Promise<number | null> {
   const command = argv[0];
   if (command === "grade") return grade(argv.slice(1));
+  if (command === "eval") return evaluate(argv.slice(1));
   if (command === "run") return run(argv.slice(1));
   if (command === "extract") return extract(argv.slice(1));
   if (command === "--version") {
