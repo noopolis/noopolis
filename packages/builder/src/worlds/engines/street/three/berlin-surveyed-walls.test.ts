@@ -9,6 +9,7 @@ import { projectOnSegment } from "../layout/city-map-plane.ts";
 import { drawRealRoofInSteps } from "./city-backdrop-real-roofs.ts";
 import { shellOf, skippedBuilding } from "./city-backdrop-buildings.ts";
 import { BackdropSink } from "./city-backdrop-sink.ts";
+import { overLow } from "./city-backdrop-wall-pieces.ts";
 
 let map: CityMap, file: RealRoofsFile, roofed: CityMap, added: MapBuilding[];
 beforeAll(async () => {
@@ -58,6 +59,14 @@ describe("the walls under Berlin's surveyed roofs", () => {
     expect(longest).toBeLessThan(6);
   }, 60_000);
 
+  it("have windows high over a low neighbour, and are bare just over a high one", () => {
+    // The tower of the Haus des Lehrers over the hall at its foot; a house over a neighbour that is two storeys lower.
+    const shell = shellOf(roofed.buildings[5566]!, roofed.buildings[5566]!, "berlin"), top = shell.top - shell.floor;
+    expect(overLow(shell, shell.floor + 8 / CITY_UNIT, shell.floor + top)).toBe(true);
+    expect(overLow(shell, shell.floor + top - 6 / CITY_UNIT, shell.floor + top)).toBe(false);
+    expect(overLow({ ...shell, model: undefined }, shell.floor, shell.floor + top)).toBe(false);
+  });
+
   it("leave the television tower its slim shaft: the ball above it is no wall down to the ground", () => {
     const [x, z] = map.buildings.find((b) => b.name === "Berliner Fernsehturm")!.centre;
     for (const metres of [9, 13, 16]) for (let i = 0; i < 16; i++) {
@@ -96,11 +105,23 @@ describe("the surveyed houses", () => {
   }, 60_000);
 });
 
+describe("the clinic whose own form stands in the scene", () => {
+  it("keeps the main house beside it, which is a building of its own on the map", () => {
+    expect(map.buildings[6243]!.name).toBe("Charité Campus-Klinik");
+    expect(roofed.buildings[9019]!.hidden).toBeFalsy();
+  });
+});
+
 describe("the houses the map lacks", () => {
   it("wear the fronts of the houses beside them", () => {
     const factories = added.filter((b) => b.use === "works" && (b.partOf === undefined || map.buildings[b.partOf]!.use !== "works") &&
       map.buildingsNear(...b.centre, 5).some((o) => o.use === "house"));
     expect(factories.map((b) => b.index)).toEqual([]);
+  });
+
+  it("are no ruins once the survey has their roof: the map had a building site there", () => {
+    expect(map.buildings.filter((b) => b.use === "ruin").length).toBeGreaterThan(10);
+    expect(roofed.buildings.filter((b) => b.use === "ruin" && b.roofModel && drawn(b)).map((b) => b.index)).toEqual([]);
   });
 
   it("bring no post into a track and no bollard into the palace", () => {

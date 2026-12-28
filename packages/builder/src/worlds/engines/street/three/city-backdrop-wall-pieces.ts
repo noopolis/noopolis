@@ -58,6 +58,11 @@ export function piece(sink: FacadeSink, shell: WallShell, { a, wall, shade, roof
   }
 }
 
+/** Whether a surveyed house's wall stands so far over a neighbour's roof (a tower over its podium, a house over a shop
+ *  or a shed at its foot) that it keeps its windows there. Over a higher neighbour it is a bare party wall. */
+export const overLow = (shell: WallShell, neighbour: number, own: number): boolean =>
+  !!shell.model?.pieces[0]?.paint && neighbour - shell.floor < 0.4 * (own - shell.floor);
+
 // The plot (a seed) of the roof piece over a wall from p to r, read just inside the footprint.
 export function plotOf({ model, plots, seed, building }: WallShell, p: Point2, r: Point2): number {
   if (!model || !plots) return seed;

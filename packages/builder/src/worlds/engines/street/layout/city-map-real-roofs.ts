@@ -97,6 +97,8 @@ export function* withRealRoofsInSteps(map: CityMap, file: RealRoofsFile): WorkSt
     if (!known) continue;
     const closed = filled.get(known.index), building: MapBuilding = { ...known, ...(cover && { cover }),
       ...(closed && { rings: known.rings.filter((_ring, i) => !closed.has(i)) }) };
+    // The map takes a building site for a ruin. With a surveyed roof the house is built and wears a front as its neighbour does.
+    if (known.use === "ruin") building.use = houseBeside(map, known.box, known.centre)?.use ?? "civic";
     // Drawn whole, not by its parts.
     delete building.outline;
     putUnder(building, roof);

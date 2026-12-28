@@ -42,7 +42,7 @@ import { drawRealRoofInSteps } from "./city-backdrop-real-roofs.ts";
 import { covers, heightAt, onLedge, runOf, splitAtBoth } from "./city-backdrop-roof-line.ts";
 export { heightAt, splitAtRidge } from "./city-backdrop-roof-line.ts";
 import { roofRange, type RoofModel } from "../layout/city-map-roof-model.ts";
-import { piece, plotOf, raisedSide, STOREY, type Face } from "./city-backdrop-wall-pieces.ts";
+import { overLow, piece, plotOf, raisedSide, STOREY, type Face } from "./city-backdrop-wall-pieces.ts";
 import { drawHull } from "./city-houseboat-hull.ts";
 import { domeOf, drawDome, type Dome } from "./city-backdrop-domes.ts";
 import { laidAs, plainCovers, roofCovers, type RoofCovers } from "./city-roof-covers.ts";
@@ -363,7 +363,7 @@ function* walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWal
           if (neighbour.floor > shell.floor)
             piece(sink, shell, face, p, r, shell.floor, shell.floor, Math.min(hp, neighbour.floor), Math.min(hr, neighbour.floor));
           const [np, nr] = runOf(neighbour, p, r).map((h) => Math.max(shell.floor, h)) as [number, number];
-          if (hp > np + 1e-3 || hr > nr + 1e-3) piece(sink, shell, at(blank, run, color), p, r, np, nr, hp, hr);
+          if (hp > np + 1e-3 || hr > nr + 1e-3) piece(sink, shell, overLow(shell, np, hp) ? face : at(blank, run, color), p, r, np, nr, hp, hr);
         }
       }
       if (shell.model && ++runs >= STEP_RUNS) { runs = 0; yield; }
