@@ -241,12 +241,14 @@ export async function modelSource(mind: SocietyModule, run: RunModel, world: { a
       return { model: mind.registerFauxProvider().getModel(), key: "", stream: (spec) => fakeStream(mind, spec, world.agents, world.places) };
     case "hosted":
       return { model: await mind.resolveBrowserModel({ provider: run.provider, model: run.model }), key: run.key, stream: () => mind.streamSimple };
-    case "endpoint":
+    case "endpoint": {
+      const historyWakes = run.historyWakes ?? (/(?:claude|gpt-|o[134](?:-|$)|codex|gemini)/i.test(run.model) ? 16 : undefined);
       return {
         model: endpointModel(run), key: run.key,
         stream: () => chatStream(mind, { api: "openai-completions", provider: run.provider, model: run.model },
-          endpointComplete(run.baseUrl, run.key, run.model, fetch, { ...(run.headers && { headers: run.headers }), ...(run.historyWakes && { historyWakes: run.historyWakes }), fastClose: true })),
+          endpointComplete(run.baseUrl, run.key, run.model, fetch, { ...(run.headers && { headers: run.headers }), ...(historyWakes && { historyWakes }), fastClose: true })),
       };
+    }
     case "browser": {
       if (!local) throw Error("Browser models need the models worker; start the run from the page.");
       return {
