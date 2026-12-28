@@ -2,7 +2,7 @@
 // depth buffer. Ground layers draw top first. Fading covers lay down depth before blending so their
 // trim cannot show through a wall. A tile gives up its arrays after upload and its buffers on release.
 import { BufferGeometry, LineSegments, Matrix4, Mesh, Scene, type Material, type Object3D } from "three";
-import { castLayerSpans, castTile, fresh, layerSpanSig, NightLight, paintTile, paintTilePaintings, paintingLayout, prepareObject, renderList, type TileRanges } from "./scene-renderer-parts.ts";
+import { beginTileRanges, castLayerSpans, castTile, fresh, layerSpanSig, NightLight, paintTile, paintTilePaintings, paintTilePhotoFacades, paintingLayout, photoFacadeLayout, prepareObject, releaseTileRanges, renderList, type TileRanges } from "./scene-renderer-parts.ts";
 import { CanalSurface } from "./canal-surface.ts";
 import { FloorBuffers } from "./floor-buffers.ts";
 import { sceneSurfacePoint } from "./scene-surface-point.ts";
@@ -117,17 +117,18 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const ground = data?.ground && !groundBatches.store(tile, data.ground) && topFirstGround(data.ground, tile.layers, tile.groundFloats);
       tiles.set(tile, (held = data && [load(data.flats, modelLayout), data.facades && load(data.facades, facadeLayout),
         ground ? load(ground, isTerrain ? terrainGroundLayout : groundLayout) : null,
-        data.paintings && load(data.paintings, paintingLayout), data.decals && load(data.decals, paintingLayout)]));
+        data.paintings && load(data.paintings, paintingLayout), data.decals && load(data.decals, paintingLayout),
+        data.photoFacades && data.photoFacades.map((c) => load(c.vertices, photoFacadeLayout))]));
       if (held) uploadedTiles = true;
     }
     if (held && !tilesDrawn.has(tile)) {
       tilesDrawn.add(tile);
-      for (const ranges of held) ranges?.begin();
+      beginTileRanges(held);
     }
     return held;
   }
   function dropTile(tile: MapTile): void {
-    for (const ranges of tiles.get(tile) ?? []) ranges?.release();
+    releaseTileRanges(tiles.get(tile));
     groundBatches.drop(tile);
     tiles.delete(tile);
   }
@@ -176,20 +177,16 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
           const geometry = walls.range(c, d - c); emit(geometry, material); tileReflect?.(geometry, material);
         }
       }
-      const shadow = !ghost && tile.level < 3 ? casters : null;
+      const shadow = !ghost && (tile.level < 3 || tile.photoFacades.length) ? casters : null;
       paintTile(draw, plain, flats, flat, "flat", visibility, shadow, emit, ghost ? lifted : null, far, undefined, shadow && canal.reflectsBanks ? tileReflect : undefined);
       if (walls) paintTile(draw, walls, facades, wall, "wall", visibility, shadow, emit, ghost ? lifted : null, undefined, order.active ? order : undefined,
         tileReflect && canal.planarActive ? (g) => tileReflect(g, materials.facade(false, false, tile.mergedBlock)) : tileReflect);
     }
   }
-  // The hovered district's wash blends over the ground, its line and every title draw solid; each title
-  // in its own frame.
+  // The hovered district's wash blends over the ground, its line and every title draw solid.
   const titleFrame = new Matrix4(), titleFrames: Matrix4[] = [];
   function districts({ highlight, titles }: DistrictDraw, titlesTarget: Object3D[]): void {
-    if (highlight) {
-      emit(whole(highlight.wash), materials.wash(highlight.alpha));
-      emit(whole(highlight.line), materials.model(false, "solid"));
-    }
+    if (highlight) { emit(whole(highlight.wash), materials.wash(highlight.alpha)); emit(whole(highlight.line), materials.model(false, "solid")); }
     titles.forEach((title, i) => {
       const place = (titleFrames[i] ??= titleFrame.clone()).fromArray(title.matrix), alpha = title.alpha ?? 1;
       for (const pass of alpha >= 1 ? ["solid"] as const : ["depth", "blend"] as const) {
@@ -284,6 +281,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         backdropGround(frame.backdrop.tiles, !!frame.backdrop.hasTerrain, frame.backdrop.sunken);
         order.begin(frame.view, frame.reach, disableOcclusion || isPixel);
         backdropTiles(frame.backdrop.tiles, false, reflecting ? mirror : undefined);
+        if (detailedLook) paintTilePhotoFacades(renderer, frame.view, frame.backdrop, tiles, materials, emit, reflecting ? mirror : undefined, casters);
+        else materials.configurePhotoFacades(null);
         order.flush();
         trees.emit(renderer, frame.backdrop.trees, emit, casters, look);
         for (const geometry of props.visible(frame.backdrop.tiles, frame.view, frame.backdrop.hidden)) {
@@ -381,7 +380,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     },
     warmAncient() { materials.warmAncient(renderer); },
     // A band the last frame did not take up or a deferred shadow pass waits for the next frame.
-    uploading: () => light.pending() || sun.pending() || materials.paintingsPending() || canal.pending(),
+    uploading: () => light.pending() || sun.pending() || materials.paintingsPending() || canal.pending() || (detailedLook && materials.photoFacadesPending()),
     memory: () => surface.memory(),
     characters: () => people.drawn(),
     landmarkReady: (id: string) => landmarks.ready(id),
