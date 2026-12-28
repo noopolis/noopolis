@@ -65,7 +65,8 @@ describe("the walls under Berlin's surveyed roofs", () => {
     const shell = shellOf(roofed.buildings[5566]!, roofed.buildings[5566]!, "berlin"), top = shell.top - shell.floor;
     expect(overLow(shell, shell.floor + 8 / CITY_UNIT, shell.floor + top)).toBe(true);
     expect(overLow(shell, shell.floor + top - 6 / CITY_UNIT, shell.floor + top)).toBe(false);
-    expect(overLow({ ...shell, model: undefined }, shell.floor, shell.floor + top)).toBe(false);
+    const plain = shellOf(map.buildings[5566]!, map.buildings[5566]!, "berlin");
+    expect(overLow(plain, plain.floor, plain.top)).toBe(false);
   });
 
   it("leave the television tower its slim shaft: the ball above it is no wall down to the ground", () => {
