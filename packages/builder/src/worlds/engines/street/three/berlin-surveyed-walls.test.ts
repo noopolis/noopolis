@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { CITY_UNIT } from "@noopolis/model";
 import { loadCityRoofFaces } from "#city-maps";
 import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
+import { HBF_BUEGEL_OFFSET, HBF_BUEGEL_SPAN, HBF_BUEGEL_THICK, hauptbahnhofFrame } from "../layout/berlin-landmark-hauptbahnhof-frame.ts";
 import { cityMap, type CityMap, type MapBuilding } from "../layout/city-map-data.ts";
 import { withRealRoofs, withRealRoofsInSteps } from "../layout/city-map-real-roofs.ts";
 import { roofHeight, roofRange, type RealRoofsFile } from "../layout/city-map-roof-model.ts";
@@ -117,6 +118,16 @@ describe("the houses the map lacks", () => {
     const factories = added.filter((b) => b.use === "works" && (b.partOf === undefined || map.buildings[b.partOf]!.use !== "works") &&
       map.buildingsNear(...b.centre, 5).some((o) => o.use === "house"));
     expect(factories.map((b) => b.index)).toEqual([]);
+  });
+
+  it("leave the main station to its own model, with the chimney beside it", () => {
+    const station = map.buildings.find((b) => b.use === "station" && b.name === "Berlin Hauptbahnhof")!, frame = hauptbahnhofFrame(station);
+    const half = HBF_BUEGEL_OFFSET + HBF_BUEGEL_THICK / 2 + 20 / CITY_UNIT;
+    const inside = added.filter((b) => b.rings[0]!.some(([x, z]) => {
+      const [across, along] = frame.fromWorld(x, z);
+      return Math.abs(across) < half && Math.abs(along) < HBF_BUEGEL_SPAN / 2;
+    }));
+    expect(inside.map((b) => b.index)).toEqual([]);
   });
 
   it("are no ruins once the survey has their roof: the map had a building site there", () => {
