@@ -63,7 +63,7 @@ function weatheredSlabs(ground: GroundSink, cover: MapCover, y: number): void {
       const pts: readonly [Point2, Rgb][] = [[p0, c0], [p1, c1], [p2, c2], [p3, c3]];
       for (const k of [0, 1, 2, 0, 2, 3]) {
         const [pt, col] = pts[k]!;
-        ground.vertex(Layer.paint, pt[0], wy, pt[1], col, surface);
+        ground.vertex(Layer.raisedFloor, pt[0], wy, pt[1], col, surface);
       }
     }
   }
@@ -73,7 +73,7 @@ function weatheredSlabs(ground: GroundSink, cover: MapCover, y: number): void {
 // ribbed tactile strip. The viaduct stays solid when the detail tile leaves view.
 export function islandPaving(ground: GroundSink, cover: MapCover): void {
   const ring = cover.rings[0]!, y = VIADUCT_TRACK_Y + PLATFORM_OVER_TRACK + 0.002;
-  ground.polygon(Layer.paint, cover.rings, y, STONE, surfaceOf(Surface.stationSlabs, stationYaw));
+  ground.polygon(Layer.raisedFloor, cover.rings, y, STONE, surfaceOf(Surface.stationSlabs, stationYaw));
   weatheredSlabs(ground, cover, y);
   const inward = Math.sign(signedArea(ring));
   const band = (from: number, to: number, color: Rgb, surface: SurfaceId): void => {
@@ -85,7 +85,7 @@ export function islandPaving(ground: GroundSink, cover: MapCover): void {
       // Only the two long faces are boarding edges.
       if (Math.abs(Math.cos(angle - stationYaw)) < 0.8) continue;
       const l = left[i]!, r = right[i]!, m = left[i + 1]!, n = right[i + 1]!;
-      ground.quad(Layer.paint, [l[0], by, l[1]], [m[0], by, m[1]], [n[0], by, n[1]], [r[0], by, r[1]], color, surfaceOf(surface, angle));
+      ground.quad(Layer.raisedFloor, [l[0], by, l[1]], [m[0], by, m[1]], [n[0], by, n[1]], [r[0], by, r[1]], color, surfaceOf(surface, angle));
     }
   };
   band(0, 0.19, NOSING, Surface.stationSlabs);
@@ -112,7 +112,7 @@ function flushFloorHatches(ground: GroundSink, cover: MapCover, y: number): void
       const [x, , z] = stationPoint(u + du, 5.2 + dv, 0);
       return [x, y + dy, z] as const;
     };
-    ground.quad(Layer.paint, p(u0, v0), p(u1, v0), p(u1, v1), p(u0, v1), col, surf);
+    ground.quad(Layer.raisedFloor, p(u0, v0), p(u1, v0), p(u1, v1), p(u0, v1), col, surf);
   };
   for (const u of [-42, -26, -8, 12, 28, 44]) {
     const [cx, , cz] = stationPoint(u, 5.2, 0);

@@ -206,3 +206,9 @@ export const seatContact = (f: Frame): number => .42 - f.legR * 1.2;
 /** The key of a person's body shape (build, age and presentation) for shared parts. */
 export const frameKey = (build: Build, age: Age, presents: Presentation = "man"): string =>
   (build === "tall" ? "average" : build === "short" ? "slim" : build) + (age === "child" ? "/kid" : presents === "woman" ? "/f" : "");
+
+/** All a shared part is shaped by belongs in its name: else it takes the shape of whoever was seen first. */
+export function sharedShape(name: string, { age, presents, shape }: Pick<Person, "age" | "presents" | "shape">, onHead: boolean): string {
+  if (name === "coat" || name === "jacket") return "/" + age + (age === "adult" ? "/" + presents : "");
+  return onHead && name !== "head" && age !== "child" ? "/" + (shape === "round" || shape === "long" ? shape : "even") : "";
+}
