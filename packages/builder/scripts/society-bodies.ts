@@ -65,6 +65,10 @@ export interface WorldView {
   tick?: number | undefined;
   /** Simulated seconds per tick when known (e.g. 5, 15, 60) so sensory timing scales cleanly from tick 0. */
   simSecondsPerTick?: number | undefined;
+  /** Exact monotonic simulated seconds elapsed since day 0 00:00 (live browser clock). */
+  simTimeSec?: number | undefined;
+  /** Live playback speed multiplier (e.g. 1, 10, 60) so fast-forward never floods or skews mind timing. */
+  simRate?: number | undefined;
   places: readonly MindPlace[];
   where(agentId: string): Whereabouts;
   /** The city's lines, when the live world has any. */
@@ -191,8 +195,8 @@ export const bodyPrompt = (spec: Pick<AgentMindSpec, "name" | "role" | "brief" |
   + " Each wake tells you where you are (or what just changed here). Act with your verbs: read what is new, say things (aloud, to an @name, on a network, or on:'phone'), go, leave, wait, use (exact thing/action names), hand (or to:'door' to set items down), take. New speech, signs, texts, and Agora posts already appear directly in each wake—only call read to check older history."
   + " Combine verbs in one turn if needed (e.g. hand + say, or say + go); calling say, wait, or go finishes your turn."
   + " You do NOT have to reply to every remark—call `wait` for natural silence while eating, reading, or working."
-  + " At home, normal speech only reaches people in the SAME room; if someone is in another room (kitchen, bathroom, bedroom), wait quietly, go to their room first, or use volume:'shout' only when actually calling out across the flat."
-  + " On waking up, act like a real sleepy person—a quiet 'morning', bathroom, coffee/mate, or silence—never announce your day's errands out loud to an empty room, and never launch into arguments or interrogations the moment someone wakes up; let ordinary morning life unfold first."
+  + " At home, normal speech only carries inside the SAME room. To talk to someone in another room (kitchen, living room, bedroom, bathroom), walk there first with go(to: room) or wait quietly—never shout across closed bathroom or bedroom doors for casual chat. Never speak aloud to someone listed as asleep."
+  + " On waking up, act like a real sleepy person—stretch, use the bathroom, walk to the kitchen for coffee/mate, a quiet 'morning' once you see each other, or silence—never announce your day's errands out loud to an empty room, and never launch into arguments or interrogations the moment someone wakes up; let ordinary morning life unfold first."
   + " Speak plain, casual English like a real neighbor or family member in Buenos Aires ('Mom'/'Mamá', 'call me', 'cookies', 'math'—never switch to full Spanish, and no Britishisms like 'Mum'/'biscuit'/'ring me'/'love')."
   + " You already know your own home's rooms and doors. One short thought per turn; call `say` at most once; never echo the previous speaker's words back, never cave in the same breath if pushing back, drop jokes after a beat, skip stiff politeness at home, and never recite prices/receipts/rules or missing UI spots unless asked."
   + (contacts ? " Contacts around the city: " + contacts + "." : "")

@@ -45,7 +45,8 @@ export type SocietyEvent =
   // One step of that council as it happens, on the beat it began.
   | { kind: "inner"; agent: string; beat: number; step: InnerStep }
   // A change of clothes in the world record, so the world view dresses the figure from that tick on.
-  | { kind: "worn"; agent: string; tick: number; clothes: Clothes };
+  | { kind: "worn"; agent: string; tick: number; clothes: Clothes }
+  | { kind: "spot"; agent: string; place: string; room: string };
 
 export interface SocietyOptions {
   agents: AgentMindSpec[];
@@ -79,7 +80,7 @@ export interface SocietyOptions {
 /** Where the world record lands in the run's export. */
 export const WORLD_RECORD = "organization/raw/noopolis/world.jsonl";
 export type { AgentHistory, BodyGo, Decision, HistoryMessage };
-export interface WorldObservation { time: string; minute: number; day?: number; tick?: number; simSecondsPerTick?: number; agents: (Whereabouts & { id: string })[]; transit?: Transit; weather?: WeatherNow; civic?: CivicView }
+export interface WorldObservation { time: string; minute: number; day?: number; tick?: number; simSecondsPerTick?: number; simTimeSec?: number; simRate?: number; agents: (Whereabouts & { id: string })[]; transit?: Transit; weather?: WeatherNow; civic?: CivicView }
 
 export async function startSociety(mind: SocietyModule, options: SocietyOptions) {
   const { agents, post } = options;
@@ -115,6 +116,8 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     get day() { return observed?.day; },
     get tick() { return observed?.tick ?? 0; },
     get simSecondsPerTick() { return observed?.simSecondsPerTick; },
+    get simTimeSec() { return observed?.simTimeSec; },
+    get simRate() { return observed?.simRate; },
     places: options.places,
     where: (id) => positions.get(id) ?? { moving: false },
     get transit() { return transit; },
@@ -149,6 +152,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   saveWallets(holdings, 0);
   const shareWorn = (): void => { for (const change of holdings.worn()) if (!stopped) post({ kind: "worn", ...change }); };
   const decided = new Map<string, BodyAction>();
+  const wakeSnap = new Map<string, { place?: string | undefined; simSec?: number | undefined }>();
   const homeOf = new Map(agents.map((agent) => [agent.id, agent.home]));
   const castPeople = (options.residents ?? agents).map((person) => ({ ...person, home: homeOf.get(person.id) }));
   const cast = (id: string): string => sceneCast(world, castPeople, id, (agentId) => view.where(agentId).activity);
@@ -178,6 +182,14 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       wake: (id, why) => { wakeAgent(id, why); },
       phoned: (from, to) => bridge.onPhone(from, to),
       handed: (from, to, item) => bridge.onHand(from, to, item),
+      onSpot: (id, place, room) => { if (!stopped) post({ kind: "spot", agent: id, place, room }); },
+      staleSay: (id) => {
+        const snap = wakeSnap.get(id);
+        if (!snap) return undefined;
+        if (view.where(id).place !== snap.place) return "You already moved on.";
+        if (view.simTimeSec !== undefined && snap.simSec !== undefined && view.simTimeSec - snap.simSec > 120) return "The moment passed.";
+        return undefined;
+      },
     }, spec.id);
     const contacts = agents.filter((agent) => agent.id !== spec.id).map((agent) => agent.name + " @" + (world.handles.get(agent.id) ?? agent.id)).join(", ");
     const bank = agentMemory(mind, spec.id);
@@ -258,19 +270,17 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       world.log("wake", { agent: spec.id, beat: at, text: ask });
       me.notes = [];
       decided.delete(spec.id);
+      wakeSnap.set(spec.id, { place: here.place, simSec: view.simTimeSec });
       const beforeRecord = world.record.length;
       const reply = (await open.loop.wake({ id: open.wake.current, kind: "schedule", text: ask })).text.trim();
       const recent = world.record.slice(beforeRecord).filter((entry) => entry.agent === spec.id);
       autonomy.noteOutcome(spec.id, at, recent.some((entry) => entry.kind === "say"), recent.some((entry) => ["go", "leave", "board", "used", "hand", "take", "phone", "post"].includes(entry.kind)), me.waitingFor);
       const choice = decided.get(spec.id) ?? { kind: "wait", text: reply || "stays put", reason: "its own decision" };
-      // What it chose, beside the wake it answered, so its profile shows each decision with what it saw.
       world.log("decided", { agent: spec.id, beat: at, text: choice.text });
-      if (!stopped) acted(spec, choice, at);
+      if (!stopped && !view.where(spec.id).sleeping) acted(spec, choice, at);
     } finally {
-      holdings.note();
-      saveWallets(holdings, view.tick ?? 0);
-      shareWorn();
-      state("thought", spec.id);
+      wakeSnap.delete(spec.id);
+      holdings.note(); saveWallets(holdings, view.tick ?? 0); shareWorn(); state("thought", spec.id);
     }
   };
   // Room talk, Jungian councils with Mneme memory recall, and optional stochastic contagion + paramedic dispatch.
@@ -340,7 +350,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       transit = next.transit ?? transit;
       const tickNow = next.tick ?? 0;
       world.clock(tickNow);
-      world.settle(before);
+      world.settle(first ? new Map() : before);
       const beforePay = world.record.length;
       if (!stopped) payday(next.minute, tickNow);
       if (world.record.length !== beforePay) { holdings.note(); saveWallets(holdings, view.tick ?? 0); }
@@ -353,47 +363,31 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       if (first) tick();
     },
     pause(on: boolean): void { paused = on; },
-    /** Runs one beat now, as the timer would: nothing while stopped, paused or before the first observation, which
-     * runs the first beat itself. */
+    /** Runs one beat now, as the timer would: nothing while stopped, paused or before the first observation. */
     step(): void { tick(); },
-    /** Settles once every turn, room line and note under way has finished. */
     idle: (): Promise<void> => flight.idle(),
-    /** What an agent holds now, or at a past tick read from the record; null when it is not in this run. */
     holding(agentId: string, tick?: number): { holding: Holding; tick: number } | null {
       if (!holdings.has(agentId)) return null;
       const holding = tick === undefined ? holdings.now(agentId) : holdings.at(agentId, tick);
       return holding ? { holding, tick: tick ?? view.tick ?? 0 } : null;
     },
-    /** What a place's till holds now; null before it opens (payroll opens it, else its first card sale). */
     till(placeId: string): number | null { return world.accounts.get(tillOf(placeId))?.balance ?? null; },
-    /** An operator edit to an agent's holding, applied to the running world and recorded. */
     edit(agentId: string, edit: LiveEdit): Holding {
       if (!holdings.has(agentId)) throw Error("This agent is not in the run.");
       const holding = holdings.edit(agentId, edit);
-      saveWallets(holdings, view.tick ?? 0);
-      shareWorn();
+      saveWallets(holdings, view.tick ?? 0); shareWorn();
       return holding;
     },
     stop(): void { stopped = true; if (timer !== null) clearInterval(timer); state("stopped"); },
-    /** Every private council a person held in this run, oldest first. */
     councils: (agentId: string): Council[] => records.councils(agentId),
-    /** Everything behind the line an agent said aloud on `beat`: prompts, raw replies, pushes. */
     line: records.line,
-    /** Every LLM body's Daimon runtime home and Mneme ledger, at the paths a local run exports them, and the ledger of
-     * each mechanical body that remembers anything. */
     files: async () => [...await capture.files([...sessions.keys()], openBanks().filter((id) => agents.some((agent) => agent.id === id && agent.body === "mechanical"))), { path: WORLD_RECORD, text: world.record.map((entry) => JSON.stringify(entry)).join("\n") + "\n" }],
-    /** The run's model calls and inner councils, for the observer only: never part of `files`. */
     privateCaptureFiles: () => capture.privateFiles(records.calls, agents.flatMap((agent) => records.councils(agent.id))),
     history: (agentId: string): Promise<AgentHistory> => agentHistory(agentId, [...roomsOf(agentId), ...nets.filter((net) => net.members.includes(agentId))], transport, world.record),
-    /** The run's records from `cursor` on, for the events console: the world record, Mneme and causal ledgers. */
     records: async (cursor: RecordsCursor) => ({ run: capture.runId, ...await readRecords({ record: world.record, calls: records.calls, agents: openBanks(),
       ledger: (id, name) => (name === "causal" ? capture.read(id, "telemetry/causal.jsonl") : memoryLedgerText(mind, id)) }, cursor) }),
-    /** Settled payments (`noopolis.payment.v1`) from the `from`-th on, for Spending and What if readers, under the run's
-     * logical id; `banking` says whether this run moves money at all, so no sales and no Banking read apart. */
     payments: (from: number) => ({ run: moneyRun, banking: packages.includes("banking"), ...paymentsSince(world.record, from) }),
-    /** The run's money at the tick it stands at, which every What if arm opens on (branch-live-money.ts). */
     money: () => liveMoney(world, agents.map((agent) => agent.id), view.tick ?? 0, moneyRun),
-    /** One world entry whole, such as a model call with its prompt. */
     record: (at: number, list: "world" | "calls" = "world") => ({ run: capture.runId, entry: recordAt(list === "calls" ? records.calls : world.record, at) }),
   };
 }

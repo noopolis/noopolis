@@ -4,20 +4,20 @@
 import { networkName, phoneRoom, reachableNetworks, type NetworkSpec, type WakeParts } from "@noopolis/model";
 import { hash, type AgentMindSpec, type WorldView } from "./society-bodies.ts";
 import { activityPhrase, dayStamp, nowDoing } from "./society-focus.ts";
-import { homeRoomOf } from "./society-home-rooms.ts";
 import { listMemories } from "./society-memory.ts";
 import { recallMemories } from "./society-memory-recall.ts";
 import { networkRoom } from "./society-networks.ts";
 import type { MoltnetTransport, SocietyModule } from "./society-payload.ts";
 import type { World } from "./society-world.ts";
 
-export interface WakeSignal { priority: number; reason: string; readyBeat: number }
+export interface WakeSignal { priority: number; reason: string; readySec: number }
 interface WakeAnchor { place: string; day: number; people: string; holding: string; things: string; health: string; count: number }
 
 const QUIET_ACT = new Set(["read", "work", "tinker", "call", "scroll", "bath"]);
 const AMBIENT_ACT = new Set(["tv", "game", "stove", "fridge", "sink", "window"]);
 const HIGH_WAKE = /\b(?:called|a message|offered|health|emergency|107|cough|fever|symptoms|civic)\b/i;
 const MED_WAKE = /^(?:arrived|neighbor arrived|.+ is ready|at |it is |schedule)/i;
+const FAST_FORWARD_RATE = 30;
 
 const priorityOf = (reason: string): number => (HIGH_WAKE.test(reason) ? 3 : MED_WAKE.test(reason) ? 2 : 1);
 
@@ -41,85 +41,71 @@ export interface AutonomyOptions {
 export function createAutonomy(options: AutonomyOptions) {
   const { mind, world, view, transport, agents, seed } = options;
   const signals = new Map<string, WakeSignal>();
-  const quietUntil = new Map<string, number>();
-  const lastSpokeBeat = new Map<string, number>();
+  const quietUntilSec = new Map<string, number>();
+  const nextOrganicSec = new Map<string, number>();
+  const lastSpokeSec = new Map<string, number>();
   const lastPeers = new Map<string, { place?: string | undefined; ids: Set<string> }>();
   const firedLegs = new Set<string>();
   const recentRecalls = new Map<string, string[]>();
   const anchors = new Map<string, WakeAnchor>();
   const specOf = new Map(agents.map((agent) => [agent.id, agent]));
   const networks = options.networks ?? [];
-  let lastMinute = -1;
-  let lastMinuteBeat = 0;
-  let beatsPerMinute = 1;
-  let lockedScale = false;
+  let prevNowSec = -Infinity;
+  let prevRate = 1;
 
-  const tickSec = (): number => {
-    if (view.simSecondsPerTick && view.simSecondsPerTick > 0) return view.simSecondsPerTick;
-    return Math.max(5, Math.round(60 / Math.max(1, beatsPerMinute)));
+  /** Current simulated clock in monotonic seconds, consistent across 1x/10x/60x browser speeds and headless tick sizes. */
+  const nowSec = (at: number): number => {
+    if (view.simTimeSec !== undefined && Number.isFinite(view.simTimeSec)) return view.simTimeSec;
+    if (view.simSecondsPerTick && view.simSecondsPerTick > 0) return at * view.simSecondsPerTick;
+    return ((view.day ?? 0) * 1440 + view.minute) * 60 + at * 10;
   };
 
-  const updateClockScale = (beat: number): void => {
-    if (view.simSecondsPerTick && view.simSecondsPerTick > 0) {
-      beatsPerMinute = Math.max(1, Math.min(12, Math.round(60 / view.simSecondsPerTick)));
-      lockedScale = true;
-      return;
-    }
-    const total = (view.day ?? 0) * 1440 + view.minute;
-    if (lastMinute < 0) {
-      lastMinute = total;
-      lastMinuteBeat = beat;
-    } else if (total > lastMinute) {
-      const dMin = total - lastMinute;
-      const dBeats = Math.max(1, beat - lastMinuteBeat);
-      beatsPerMinute = Math.max(1, Math.min(12, Math.round(dBeats / dMin)));
-      lockedScale = true;
-      lastMinute = total;
-      lastMinuteBeat = beat;
-    } else if (!lockedScale && beat > lastMinuteBeat) {
-      beatsPerMinute = Math.max(beatsPerMinute, Math.min(12, beat - lastMinuteBeat + 1));
-    }
-  };
-
-  /** Records a physical stimulus wake for an agent with natural human reaction latency, keeping highest priority. */
-  const wake = (id: string, reason: string, atBeat = 0): void => {
-    const priority = priorityOf(reason);
-    const sec = tickSec();
-    const h = hash(seed + "/lag/" + id + "/" + atBeat + "/" + reason);
-    const range = reason === "called?" || reason === "called"
-      ? [8, 24]
-      : reason === "heard?"
-        ? [10, 28]
-        : /^a message$/i.test(reason)
-          ? [15, 45]
-          : /^(?:offered |health|emergency|107|arrived|neighbor arrived|schedule)/i.test(reason)
-            ? [5, 15]
-            : priority >= 2
-              ? [12, 32]
-              : [18, 50];
-    const [minSec = 5, maxSec = 20] = range;
-    const span = Math.max(1, maxSec - minSec + 1);
-    const targetSec = minSec + (h % span);
-    const delay = Math.max(1, Math.round(targetSec / sec));
-    const next: WakeSignal = { priority, reason, readyBeat: atBeat + delay };
-    const prev = signals.get(id);
-    if (!prev || next.priority > prev.priority || (next.priority === prev.priority && next.readyBeat < prev.readyBeat)) {
-      signals.set(id, next);
-    }
-  };
-
-  const roomOf = (id: string): string | undefined => homeRoomOf(world.placeOf(id)?.kind, world.of(id).spot, view.where(id).activity);
+  const roomKeyOf = (id: string, placeId = view.where(id).place): string | undefined =>
+    placeId ? placeId + "/" + (world.roomOf(id) ?? "") : undefined;
 
   const peersIn = (placeId: string | undefined, excludeId: string): AgentMindSpec[] => {
     if (!placeId) return [];
-    const myRoom = roomOf(excludeId);
+    const myRoom = world.roomOf(excludeId);
     return agents.filter((agent) => {
       if (agent.id === excludeId) return false;
       const w = view.where(agent.id);
       if (w.sleeping || w.moving || w.place !== placeId) return false;
-      const theirRoom = roomOf(agent.id);
+      const theirRoom = world.roomOf(agent.id);
       return !myRoom || !theirRoom || myRoom === theirRoom;
     });
+  };
+
+  const organicIntervalSec = (id: string): number => {
+    const here = view.where(id);
+    const peers = peersIn(here.place, id);
+    const act = here.activity;
+    const min = !peers.length || (act && QUIET_ACT.has(act)) ? 16 : act && AMBIENT_ACT.has(act) ? 7 : 5;
+    return min * 60;
+  };
+
+  /** Records a physical stimulus wake for an agent with natural human reaction latency in simulated seconds. */
+  const wake = (id: string, reason: string, atBeat = 0): void => {
+    const priority = priorityOf(reason);
+    if (priority <= 1 && (view.simRate ?? 1) >= FAST_FORWARD_RATE) return;
+    const now = nowSec(atBeat);
+    const h = hash(seed + "/lag/" + id + "/" + atBeat + "/" + reason);
+    const [minSec, maxSec] = reason === "called?" || reason === "called"
+      ? [3, 8]
+      : reason === "heard?"
+        ? [4, 10]
+        : /^a message$/i.test(reason)
+          ? [12, 30]
+          : /^(?:offered |health|emergency|107|arrived|neighbor arrived|schedule|early symptoms|symptoms)/i.test(reason)
+            ? [3, 9]
+            : priority >= 2
+              ? [6, 15]
+              : [8, 18];
+    const targetSec = minSec + (h % Math.max(1, maxSec - minSec + 1));
+    const next: WakeSignal = { priority, reason, readySec: now + targetSec };
+    const prev = signals.get(id);
+    if (!prev || next.priority > prev.priority || (next.priority === prev.priority && next.readySec < prev.readySec)) {
+      signals.set(id, next);
+    }
   };
 
   /** Checks if an autonomous agent's planned day leg just arrived so its own mind can decide whether to leave or stay. */
@@ -136,29 +122,47 @@ export function createAutonomy(options: AutonomyOptions) {
     }
   };
 
-  /** Picks which autonomous LLM agents wake on beat `at` using pure physical stimuli + staggered organic intervals.
-   * Serializes wakes to at most one agent per occupied room per beat so roommates never generate overlapping replies
-   * before hearing each other, while separate rooms still run freely in parallel. */
+  /** Picks which autonomous LLM agents wake at `at` using pure physical stimuli + staggered organic intervals.
+   * Serializes wakes to at most one agent per physical room per beat so roommates never talk over each other,
+   * while separate rooms and buildings still run freely in parallel. */
   const selectWakes = (at: number, busy: ReadonlySet<string>): AgentMindSpec[] => {
-    updateClockScale(at);
-    const busyPlaces = new Set<string>();
-    for (const id of busy) {
-      const place = view.where(id).place;
-      if (place) busyPlaces.add(place);
+    const now = nowSec(at);
+    const rate = view.simRate ?? 1;
+    // Handle backward seeks/resets cleanly and flush stale fast-forward chatter when slowing back to normal speed.
+    if (now < prevNowSec - 5) {
+      signals.clear();
+      quietUntilSec.clear();
+      nextOrganicSec.clear();
+      firedLegs.clear();
+    } else if (prevRate >= FAST_FORWARD_RATE && rate < FAST_FORWARD_RATE) {
+      for (const [id, sig] of signals) if (sig.priority <= 1) signals.delete(id);
+      nextOrganicSec.clear();
     }
-    const candidates: { spec: AgentMindSpec; place?: string | undefined; priority: number; fromSignal: boolean }[] = [];
+    prevNowSec = now;
+    prevRate = rate;
+    const fastForward = rate >= FAST_FORWARD_RATE;
+
+    const busyRooms = new Set<string>();
+    for (const id of busy) {
+      const key = roomKeyOf(id);
+      if (key) busyRooms.add(key);
+    }
+    const candidates: { spec: AgentMindSpec; roomKey?: string | undefined; priority: number; fromSignal: boolean }[] = [];
     for (const spec of agents) {
       if (spec.body !== "llm") continue;
       const here = view.where(spec.id);
-      if (here.sleeping || busy.has(spec.id)) continue;
+      if (here.sleeping) { nextOrganicSec.delete(spec.id); continue; }
+      if (busy.has(spec.id)) continue;
       checkScheduleLegs(spec, at);
       const signal = signals.get(spec.id);
       // Do not interrupt an agent mid-walk unless an urgent signal (text, emergency, health) arrived.
       if (here.moving && (!signal || signal.priority < 3)) continue;
+      const roomKey = roomKeyOf(spec.id, here.place);
       if (signal) {
-        if (at < signal.readyBeat) continue;
+        if (fastForward && signal.priority <= 1) { signals.delete(spec.id); continue; }
+        if (now < signal.readySec) continue;
         if (signal.priority === 1) {
-          // Priority-1 ambient clear room speech: ignore while absorbed in quiet solo activity unless 2-person question.
+          // Priority-1 ambient room speech: ignore while absorbed in quiet solo activity unless 2-person question.
           const peers = peersIn(here.place, spec.id);
           const quietSolo = Boolean(here.activity && QUIET_ACT.has(here.activity));
           if (quietSolo && !(peers.length === 1 && signal.reason === "heard?")) {
@@ -166,33 +170,38 @@ export function createAutonomy(options: AutonomyOptions) {
             continue;
           }
         }
-        candidates.push({ spec, place: here.place, priority: signal.priority, fromSignal: true });
+        candidates.push({ spec, roomKey, priority: signal.priority, fromSignal: true });
         continue;
       }
+      if (fastForward) continue;
       // Organic independent wake when no sensory stimulus arrived, honoring voluntary `wait` silences.
-      const restUntil = quietUntil.get(spec.id) ?? 0;
-      if (at < restUntil) continue;
-      const peers = peersIn(here.place, spec.id);
-      const act = here.activity;
-      const intervalMin = !peers.length || (act && QUIET_ACT.has(act)) ? 18 : act && AMBIENT_ACT.has(act) ? 7 : 5;
-      const interval = Math.max(4, intervalMin * beatsPerMinute);
-      const phase = hash(seed + "/wake/" + spec.id) % interval;
-      if (at === 0 ? phase < Math.max(1, Math.ceil(interval / 2)) : at % interval === phase) {
-        candidates.push({ spec, place: here.place, priority: 0, fromSignal: false });
+      const restUntil = quietUntilSec.get(spec.id) ?? -Infinity;
+      if (now < restUntil) continue;
+      const interval = organicIntervalSec(spec.id);
+      let due = nextOrganicSec.get(spec.id);
+      if (due === undefined) {
+        const peers = peersIn(here.place, spec.id);
+        const initialSpan = peers.length ? 75 : 210;
+        const initialOffset = 15 + (hash(seed + "/init/" + spec.id) % initialSpan);
+        due = now + initialOffset;
+        nextOrganicSec.set(spec.id, due);
+      }
+      if (now >= due) {
+        candidates.push({ spec, roomKey, priority: 0, fromSignal: false });
+        nextOrganicSec.set(spec.id, now + interval + (hash(seed + "/wake/" + spec.id + "/" + at) % 60));
       }
     }
-    // Highest stimulus priority first, then least recently spoken, then seeded stagger.
     candidates.sort((a, b) =>
       b.priority - a.priority
-      || (lastSpokeBeat.get(a.spec.id) ?? -1) - (lastSpokeBeat.get(b.spec.id) ?? -1)
+      || (lastSpokeSec.get(a.spec.id) ?? -Infinity) - (lastSpokeSec.get(b.spec.id) ?? -Infinity)
       || (hash(seed + "/tie/" + at + "/" + a.spec.id) - hash(seed + "/tie/" + at + "/" + b.spec.id)));
-    const pickedPlaces = new Set<string>(busyPlaces);
+    const pickedRooms = new Set<string>(busyRooms);
     const chosen: AgentMindSpec[] = [];
     for (const item of candidates) {
-      if (item.place && pickedPlaces.has(item.place)) continue;
-      if (item.place) pickedPlaces.add(item.place);
+      if (item.roomKey && pickedRooms.has(item.roomKey)) continue;
+      if (item.roomKey) pickedRooms.add(item.roomKey);
       if (item.fromSignal) signals.delete(item.spec.id);
-      quietUntil.delete(item.spec.id);
+      quietUntilSec.delete(item.spec.id);
       chosen.push(item.spec);
     }
     return chosen;
@@ -200,14 +209,17 @@ export function createAutonomy(options: AutonomyOptions) {
 
   /** Records the outcome of an autonomous wake so voluntary `wait` creates real lived silence. */
   const noteOutcome = (id: string, at: number, spoke: boolean, acted: boolean, waitingFor?: string): void => {
-    if (spoke) lastSpokeBeat.set(id, at);
-    if (spoke || acted) { quietUntil.delete(id); return; }
-    const here = view.where(id);
-    const peers = peersIn(here.place, id);
-    const act = here.activity;
-    const baseMin = waitingFor ? 12 : !peers.length || (act && QUIET_ACT.has(act)) ? 18 : act && AMBIENT_ACT.has(act) ? 7 : 5;
-    const jitter = hash(seed + "/rest/" + id + "/" + at) % 3;
-    quietUntil.set(id, at + Math.max(3, (baseMin + jitter) * beatsPerMinute));
+    const now = nowSec(at);
+    if (spoke) lastSpokeSec.set(id, now);
+    if (spoke || acted) {
+      quietUntilSec.delete(id);
+      nextOrganicSec.set(id, now + organicIntervalSec(id));
+      return;
+    }
+    const baseSec = waitingFor ? 12 * 60 : organicIntervalSec(id);
+    const jitterSec = (hash(seed + "/rest/" + id + "/" + at) % 180);
+    quietUntilSec.set(id, now + baseSec + jitterSec);
+    nextOrganicSec.set(id, now + baseSec + jitterSec);
   };
 
   /** Enriches an autonomous wake with direct sensory hearing, incoming phone texts, room arrivals/departures,
@@ -217,9 +229,7 @@ export function createAutonomy(options: AutonomyOptions) {
     const here = view.where(spec.id);
     const stamp = dayStamp(view.day, view.time, options.startDate);
     parts.time = stamp;
-    // Autonomous LLM bodies own their own activity instead of inheriting synthetic home-day.ts labels.
     const doing = nowDoing(spec, view, spec.body === "llm" ? undefined : here.activity);
-    // Avoid repeating `With you at ...` when `People:` already lists everyone present with @handles.
     const compactCast = parts.people.length ? castText.replace(/\s*With you at [\s\S]*$/, "").trim() : castText;
     parts.where = [parts.where, compactCast, doing, healthText].filter(Boolean).join(" ");
 
@@ -275,7 +285,7 @@ export function createAutonomy(options: AutonomyOptions) {
     }
 
     // 4. Physical presence transitions (bumping / entering / leaving — tracked per place+room).
-    const roomKey = (here.place ?? "") + "/" + (roomOf(spec.id) ?? "");
+    const roomKey = roomKeyOf(spec.id, here.place) ?? "";
     const nowPeerIds = new Set(peersIn(here.place, spec.id).map((agent) => agent.id));
     const prevPeers = lastPeers.get(spec.id);
     const presenceNotes: string[] = [];
@@ -287,8 +297,7 @@ export function createAutonomy(options: AutonomyOptions) {
     }
     lastPeers.set(spec.id, { place: roomKey, ids: nowPeerIds });
 
-    // 5. Cue-triggered involuntary memory recall: skip when all memories fit in the session's initial `Memories:` block
-    // (<= 12 entries), and require 2+ distinct cue words while excluding speech already heard on this wake.
+    // 5. Cue-triggered involuntary memory recall (skip when all memories already fit in the initial `Memories:` block).
     const cueText = [...audible.map((entry) => entry.text), ...phoneLines, ...postLines, ...presenceNotes, healthText].filter(Boolean).join(" ");
     const memoryNotes: string[] = [];
     const cueSet = cueWords(cueText);
@@ -316,7 +325,6 @@ export function createAutonomy(options: AutonomyOptions) {
       }
     }
 
-    // Replace raw "N lines heard / notices / posts. Use read." noise with direct sensory lines.
     const existing = parts.news.filter((item) =>
       !/\b(?:line(?:s)? heard|notice(?:s)?|post(?:s)? on |message(?:s)? to your phone)\b/i.test(item)
       && !heardLines.some((line) => item.includes(line)));
@@ -327,12 +335,13 @@ export function createAutonomy(options: AutonomyOptions) {
     parts.news = [...presenceNotes, ...heardLines, ...phoneLines, ...postLines, ...signLines, ...existing, ...extraRead, ...memBlock, ...actHint];
   };
 
-  /** Formats either a compact full-room anchor wake (on first wake, room change, new day, or every 6 wakes to stay
-   * aligned with `boundedHistory` compaction) or a tiny diff-only delta wake while staying in the same room. */
+  /** Formats either a compact full-room anchor wake (on first wake, room change, new day, or every 6 wakes)
+   * or a tiny diff-only delta wake while staying in the exact same room. */
   const formatDeltaWake = (spec: AgentMindSpec, parts: WakeParts, healthText: string, compact: boolean): string => {
     if (!compact) return mind.formatWorldWake(parts);
     const currentPlace = world.placeOf(spec.id);
-    const place = view.where(spec.id).place ?? (view.where(spec.id).moving ? "moving:" + (view.where(spec.id).to ?? "") : "outside");
+    const basePlace = view.where(spec.id).place ?? (view.where(spec.id).moving ? "moving:" + (view.where(spec.id).to ?? "") : "outside");
+    const place = basePlace + "/" + (world.roomOf(spec.id) ?? "");
     const day = view.day ?? 0;
     const staffHere = Boolean(currentPlace && world.isStaff(spec.id, currentPlace));
     const people = parts.people.join(", ");

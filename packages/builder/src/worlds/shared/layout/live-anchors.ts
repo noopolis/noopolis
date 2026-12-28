@@ -14,7 +14,7 @@ import type { HouseholdMeals, Society, Team } from "@noopolis/model";
 import { floorVisitorSpaces, outsideVisitorSpaces, visitorReservations } from "./visitor-spaces.ts";
 import type { DrawnSeat, Point3 } from "./interior-types.ts";
 import type { StreetPaths } from "./street-paths-graph.ts";
-import { homeActivity, sharedHomeFloors, homeFloors, houseRoutineSpot } from "./house-routines.ts";
+import { liveHomeActivity, sharedHomeFloors, homeFloors, houseRoutineSpot } from "./house-routines.ts";
 import type { HomeActivity, HouseRoutineSpot } from "./house-routines.ts";
 import { guestPathOf, guestPose, isStanding, serveOf } from "./live-anchor-types.ts";
 import type { Anchor, GuestArea, ParkSpot, PlazaSpot, GuestFloor, GuestSpots, IndoorFoot, Located, LocatedBuilding, LocatedRoom,
@@ -229,7 +229,7 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
   locate.houseSpot = (household: string, personId: string, minute: number | undefined): HouseRoutineSpot | undefined =>
     houseRoutineSpot(city.places.get(household), personId, minute, interior, locate.bed, mealsOf(household), momentsOf(household));
   locate.housePhase = (household: string | undefined, minute: number | undefined, id: string): HomeActivity =>
-    homeActivity(household ? city.places.get(household) : undefined, id, minute, mealsOf(household), momentsOf(household));
+    liveHomeActivity(household ? city.places.get(household) : undefined, id, minute, mealsOf(household), momentsOf(household));
   locate.prepare = function* () {
     const buildings = new Map<LocatedBuilding, LocatedSite[]>();
     for (const site of city.places.values()) {

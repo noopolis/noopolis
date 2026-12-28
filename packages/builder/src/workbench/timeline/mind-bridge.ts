@@ -1,6 +1,6 @@
 // Between the live clock and a mind run: passes moves to the world worker and tells the minds where everyone is and what time it is after each frame.
 import { civicMoment, civicRoles, civicView, groupMeetings, ruleSentence, type Society } from "@noopolis/model";
-import { householdActivity, householdSleep } from "../../worlds/contract/index.ts";
+import { householdActivity, householdSleep, mindHomeRoom } from "../../worlds/contract/index.ts";
 import * as React from "react";
 import { LIVE_SKY_EVENT, liveSky, withSteeredAgents } from "../shared/index.ts";
 import { boardingLines, isBodyAct, type SessionInput } from "../../simulation/live/index.ts";
@@ -11,7 +11,7 @@ export interface LiveRiding { line: string; vehicle?: string; board?: string; st
 export interface LiveWhereabouts { sleeping?: boolean; activity?: string; id: string; place?: string; from?: string; to?: string; moving: boolean; progress?: number; riding?: LiveRiding; waiting?: true }
 
 /** Passes the minds' moves to the world worker and tells them where everyone is after each frame. */
-export function useMindBridge(worker: React.RefObject<Worker | null>, project: Society, output: FrameReply | null, input: SessionInput | undefined): void {
+export function useMindBridge(worker: React.RefObject<Worker | null>, project: Society, output: FrameReply | null, input: SessionInput | undefined, speed = 1): void {
   const projectId = project.id;
   React.useEffect(() => {
     const onGo = (event: Event): void => {
@@ -30,10 +30,11 @@ export function useMindBridge(worker: React.RefObject<Worker | null>, project: S
     const agents: LiveWhereabouts[] = output.frame.agents.map((agent) => {
       const moving = agent.place === undefined && agent.to !== undefined;
       const sleeping = (agent.place || !agent.to) && asleep(agent.id, agent.place, minute);
-      const act = !moving && !sleeping && (agent.place || !agent.to) ? activityOf(agent.id, agent.place, minute) : undefined;
+      const mindRoom = !moving && !sleeping && agent.place ? mindHomeRoom(agent.id, agent.place) : undefined;
+      const act = mindRoom ?? (!moving && !sleeping && (agent.place || !agent.to) ? activityOf(agent.id, agent.place, minute) : undefined);
       return {
         ...(sleeping && { sleeping: true }),
-        ...(act && act !== "day" && act !== "living" && act !== "kitchen" && act !== "bedroom" && { activity: act }),
+        ...(act && act !== "day" && { activity: act }),
         id: agent.id, moving,
         ...(agent.awaitingEntry && { waiting: true as const }),
         ...(agent.place !== undefined && { place: agent.place }), ...(agent.from !== undefined && { from: agent.from }),
@@ -59,13 +60,14 @@ export function useMindBridge(worker: React.RefObject<Worker | null>, project: S
     const light = output.frame.daylight?.light;
     if (sky) window.dispatchEvent(new CustomEvent(LIVE_SKY_EVENT, { detail: liveSky(projectId, output.frame.tick, input.settings.startMinute, input.minutesPerTick, sky, light) }));
     const tick = output.frame.tick, time = frameTime(output, input) ?? "";
-    const send = (): void => { window.dispatchEvent(new CustomEvent("noopolis-live-frame", { detail: { projectId, tick, time, agents, transit, moment,
+    const simTimeSec = Number.isFinite(output.simTime) ? input.settings.startMinute * 60 + output.simTime : (moment.day * 1440 + moment.minute) * 60;
+    const send = (): void => { window.dispatchEvent(new CustomEvent("noopolis-live-frame", { detail: { projectId, tick, time, simTimeSec, simRate: speed, agents, transit, moment,
       ...(vitals && { vitals }), ...(tickMinutes && { tickMinutes }), ...(weather && { weather }), ...(civic && { civic }) } })); };
     // A panel that opens after the frame (the Systems camera wall) asks for the newest one, so a paused world still shows.
     send();
     window.addEventListener("noopolis-live-frame-request", send);
     return () => window.removeEventListener("noopolis-live-frame-request", send);
-  }, [output, input, projectId, transit, asleep, activityOf]);
+  }, [output, input, projectId, transit, asleep, activityOf, speed]);
 }
 
 /** The society as the live world runs it, with the agents its minds steer named in the session. */

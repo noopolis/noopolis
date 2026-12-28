@@ -155,4 +155,56 @@ describe("decoupled autonomous perception and wake rhythm", () => {
     world.speak("diego", "Alma, breakfast!", "shout");
     expect(wakes.some((w) => w.startsWith("alma:called"))).toBe(true);
   });
+
+  it("syncs reaction latency to exact simTimeSec across 60x->1x speed changes and pauses ambient chatter at 60x", () => {
+    const clock = { time: "07:20", minute: 440, day: 0, simTimeSec: 440 * 60, simRate: 60 };
+    const where: Record<string, Whereabouts> = {
+      mara: { place: "flat", moving: false, activity: "kitchen" },
+      julian: { place: "flat", moving: false, activity: "kitchen" },
+    };
+    const view: WorldView = {
+      get time() { return clock.time; },
+      get minute() { return clock.minute; },
+      get day() { return clock.day; },
+      get simTimeSec() { return clock.simTimeSec; },
+      get simRate() { return clock.simRate; },
+      places: [{ id: "flat", name: "Flat", kind: "home" }],
+      where: (id) => where[id] ?? { moving: false },
+    };
+    const agents = [agent("mara", "Mara", "flat"), agent("julian", "Julián", "flat")];
+    const places = [worldPlace({ id: "flat", name: "Flat", kind: "home" })];
+    const autonomyRef: { current?: ReturnType<typeof createAutonomy> } = {};
+    const world = createWorld({ seed: "speed-test", agents, places, view, wake: (id, why) => autonomyRef.current?.wake(id, why, 0) });
+    const autonomy = createAutonomy({ mind, world, view, transport: { roomMessages: async () => ({ messages: [] }) }, agents, seed: "speed-test", track: (p) => p });
+    autonomyRef.current = autonomy;
+    world.settle(new Map());
+
+    // Fast-forwarding at 60x advances 10 simulated minutes without firing organic/ambient chatter.
+    for (let i = 1; i <= 10; i += 1) {
+      clock.simTimeSec += 60;
+      clock.minute += 1;
+      expect(autonomy.selectWakes(i, new Set())).toEqual([]);
+    }
+
+    // Drop down to 1x real time: a direct greeting must wake Julián within 8 simulated seconds (not 60s!).
+    clock.simRate = 1;
+    autonomy.selectWakes(11, new Set());
+    world.speak("mara", "Morning, Julián.", "normal");
+    clock.simTimeSec += 2;
+    expect(autonomy.selectWakes(12, new Set())).toEqual([]);
+    clock.simTimeSec += 7;
+    expect(autonomy.selectWakes(13, new Set()).map((a) => a.id)).toEqual(["julian"]);
+  });
+
+  it("labels sleeping housemates as asleep and isolates rooms for acoustics and nextTo", () => {
+    const { where, world } = setup();
+    where["diego"] = { place: "flat", moving: false, activity: "kitchen" };
+    where["lucia"] = { place: "flat", moving: false, sleeping: true };
+    where["alma"] = { place: "flat", moving: false, activity: "living" };
+    const input = world.wakeInput("diego", { reach: [], posts: [], messages: 0 });
+    expect(input.people.find((p) => p.name.includes("Lucía"))?.at).toBe("bedroom, asleep");
+    expect(input.people.find((p) => p.name.includes("Alma"))?.at).toBe("living room");
+    expect(world.nextTo("diego", "alma")).toBe(false);
+    expect(input.spots).toEqual(["living room", "bedroom", "bathroom"]);
+  });
 });

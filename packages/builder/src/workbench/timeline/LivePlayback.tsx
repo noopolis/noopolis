@@ -79,13 +79,13 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const handover = useHandover();
   // A prepared input can arrive before the engine download. Warm the spare once the first worker has produced a frame.
   const warm = useWarmWorker(project, worker, output && !compiling && !handover.busy ? prepared?.key ?? null : null);
-  useMindBridge(worker, project, output, prepared?.input);
   const [running, setRunning] = useRememberedRunning(project.id, () => !captureMode() && !reducedMotion() && playsOnOpen(project.people.length));
   const runningRef = React.useRef(running), autoPausedByEdit = React.useRef(false);
   runningRef.current = running;
   const commandRef = React.useRef<(type: "step" | "loop" | "restart") => void>(() => {});
   usePlaybackEvents(runningRef, autoPausedByEdit, setRunning, worker, busy, commandRef);
   const visible = usePageVisible(), [speed, setSpeed] = usePlaybackSpeed(project, prepared?.input);
+  useMindBridge(worker, project, output, prepared?.input, speed);
   React.useEffect(() => { if (!running || !visible) handover.pause(); }, [running, visible]);
   const [panel, setPanel] = React.useState<"" | Exclude<ClockView, "activity">>(() => (settingsOpen ? "settings" : ""));
   const [timelineOpen, setTimelineOpen] = React.useState(false), [localActivity, setLocalActivity] = React.useState(false);

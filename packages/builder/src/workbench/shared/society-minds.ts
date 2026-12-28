@@ -5,6 +5,7 @@ import {
   dailyMemory, placeWindows, householdMeals, clockTime, jobOf, type Meal, CASH, CREDIT_CARD, DEBIT_CARD, agentBody, innerParts, clothesOf, defaultBundles, isStationary, livesAt, postOf, worksAt, tripsOf, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems, teamSetup,
   type AgentBody, type AgentRules, type AttachedBundle, type CivicMoment, type CivicView, type ContagionConfig, type DressRules, type LiveEdit, type Person, type Society, type Trip, type WeatherNow,
 } from "@noopolis/model";
+import { clearMindHomeSpots, noteMindHomeSpot } from "../../worlds/contract/index.ts";
 import { deedOf, noteDeed } from "./agent-lines.ts";
 import { noteInnerCouncil, noteInnerStep, type InnerStepEvent } from "./inner-talk.ts";
 import { noteMessage } from "./org-chat.ts";
@@ -32,23 +33,10 @@ export interface MindLineTrace {
 
 export interface MindEvent {
   kind: "act" | "voice" | "say" | "state" | "council" | "inner";
-  council?: MindCouncil;
-  /** One step of a council as it happens, on its beat. */
-  step?: InnerStepEvent;
-  /** A body act for the live world: walk to a place, board a line, or get off at a stop. */
+  council?: MindCouncil; step?: InnerStepEvent;
   go?: { act_id: string; to?: string; action?: "go" | "board" | "leave"; line?: string };
-  time?: string;
-  agent?: string;
-  text?: string;
-  reason?: string;
-  /** Where a "say" line was said, by name, and the spot in it; how it was said (says, shouts, whispers). */
-  where?: string;
-  spot?: string;
-  verb?: string;
-  body?: string;
-  beat?: number;
-  phase?: "running" | "idle";
-  note?: string;
+  time?: string; agent?: string; text?: string; reason?: string;
+  where?: string; spot?: string; verb?: string; body?: string; beat?: number; phase?: "running" | "idle"; note?: string;
 }
 
 export interface MindHistory {
@@ -69,49 +57,35 @@ export interface Whereabouts {
 /** The city's lines as a mind run sees them: those that board at each place, and every stop's name. */
 interface Transit { lines: Record<string, { line: string; name: string }[]>; stops: Record<string, Record<string, string>> }
 interface LiveFrameNote {
-  projectId: string; tick: number; time: string; agents: Whereabouts[]; transit?: Transit | undefined; weather?: WeatherNow | undefined;
+  projectId: string; tick: number; time: string; simTimeSec?: number; simRate?: number; agents: Whereabouts[]; transit?: Transit | undefined; weather?: WeatherNow | undefined;
   civic?: CivicView | undefined; moment?: CivicMoment | undefined;
 }
 
 const frames = new Map<string, LiveFrameNote>();
 const running = new Set<string>();
 const frameListeners = new Set<(note: LiveFrameNote) => void>();
-const minuteOf = (time: string): number => {
-  const [hours = 0, minutes = 0] = time.split(":").map(Number);
-  return hours * 60 + minutes;
-};
-
+const minuteOf = (time: string): number => { const [h = 0, m = 0] = time.split(":").map(Number); return h * 60 + m; };
 let listening = false;
-// Installed on first use, so loading this module changes nothing until a mind feature asks.
-function listen(): void {
-  if (listening) return;
-  listening = true;
-  window.addEventListener("noopolis-live-frame", onFrame);
-}
+function listen(): void { if (listening) return; listening = true; window.addEventListener("noopolis-live-frame", onFrame); }
 const onFrame = (event: Event): void => {
   if (!(event instanceof CustomEvent)) return;
   const note = event.detail as LiveFrameNote;
   frames.set(note.projectId, note);
   for (const listener of frameListeners) listener(note);
-  if (running.has(note.projectId)) {
-    workers.get(note.projectId)?.postMessage({ type: "society-world", observation: observationOf(note) });
-  }
+  if (running.has(note.projectId)) workers.get(note.projectId)?.postMessage({ type: "society-world", observation: observationOf(note) });
 };
-const observationOf = (note: LiveFrameNote) => ({ time: note.time, minute: minuteOf(note.time), ...(note.moment && { day: note.moment.day }), tick: note.tick, agents: note.agents, ...(note.transit && { transit: note.transit }), ...(note.weather && { weather: note.weather }), ...(note.civic && { civic: note.civic }) });
+const observationOf = (note: LiveFrameNote) => ({
+  time: note.time, minute: minuteOf(note.time), ...(note.simTimeSec !== undefined && { simTimeSec: note.simTimeSec }),
+  ...(note.simRate !== undefined && { simRate: note.simRate }), ...(note.moment && { day: note.moment.day }),
+  tick: note.tick, agents: note.agents, ...(note.transit && { transit: note.transit }), ...(note.weather && { weather: note.weather }), ...(note.civic && { civic: note.civic }),
+});
 
-/** The day and minute the live city showed last, while it plays. */
-export function liveMoment(projectId: string): CivicMoment | undefined {
-  listen();
-  return frames.get(projectId)?.moment;
-}
-
-/** Where an agent was on the last live frame, and at which tick. */
+export function liveMoment(projectId: string): CivicMoment | undefined { listen(); return frames.get(projectId)?.moment; }
 export function liveWhereabouts(projectId: string, agentId: string): { tick: number; time: string; where: Whereabouts | undefined } | undefined {
   listen();
   const note = frames.get(projectId);
   return note && { tick: note.tick, time: note.time, where: note.agents.find((agent) => agent.id === agentId) };
 }
-
 export function onLiveFrame(listener: (projectId: string) => void): () => void {
   listen();
   const wrapped = (note: LiveFrameNote): void => listener(note.projectId);
@@ -156,6 +130,11 @@ export function mindWorker(projectId: string): Worker {
         return;
       }
       if (data.kind === "worn") { if (isWornChange(data)) noteWorn(projectId, data); return; }
+      if (data.kind === "spot") {
+        const spot = data as { agent?: unknown; place?: unknown; room?: unknown };
+        if (typeof spot.agent === "string" && typeof spot.place === "string" && typeof spot.room === "string") noteMindHomeSpot(spot.agent, spot.place, spot.room);
+        return;
+      }
       if (data.kind === "message") { if (isMessage(data)) noteMessage(projectId, { room: data.room, agent: data.agent, text: data.text, tick: data.tick, time: data.time, spot: data.spot }); return; }
       if (data.kind !== "act" && data.kind !== "voice" && data.kind !== "say" && data.kind !== "state" && data.kind !== "council" && data.kind !== "inner") return;
       const event = data as MindEvent, tick = frames.get(projectId)?.tick;
@@ -177,10 +156,7 @@ export function mindWorker(projectId: string): Worker {
   return worker;
 }
 
-export function onMindEvent(listener: (projectId: string, event: MindEvent) => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+export function onMindEvent(listener: (projectId: string, event: MindEvent) => void): () => void { listeners.add(listener); return () => listeners.delete(listener); }
 
 type Ask =
   | { op: "export" } | { op: "record"; at: number; list: "world" | "calls" }
@@ -367,38 +343,37 @@ export const startingMemoryOf = (project: Society): Record<string, string> =>
  * waits for them. Returns how many woke and who has no model. */
 export function startProfileRun(project: Society, paused = false): { started: number; missing: string[]; quiet: string[] } {
   clearWorn(project.id);
+  clearMindHomeSpots();
   const { models, missing, quiet } = agentModels(project);
   const asleep = new Set(project.people.filter((person) => needsModel(project, person)).map((person) => person.id));
   const agents = profileRunAgents(project).filter((agent) => !asleep.has(agent.id));
-  // Narrator voices speak on the first chat model set up in Settings > Providers.
   const narrator = agentRunModel(undefined, "");
   const local = [...Object.values(models), narrator].some((run) => run?.source === "browser");
   listen();
   running.add(project.id);
   const residents = project.people.map((person) => ({ id: person.id, name: person.name, role: jobOf(project, person) }));
   const contagion: ContagionConfig | undefined = project.contagion;
-  const message = { type: "society", paused, agents, residents, seeds: startingMemoryOf(project), places: mindPlaces(project), packages: installedPackages(project), networks: societyNetworks(project), models, narrator, seed: project.id, beatMs: 1500,
+  const message = { type: "society", paused, agents, residents, seeds: startingMemoryOf(project), places: mindPlaces(project), packages: installedPackages(project), networks: societyNetworks(project), models, narrator, seed: project.id, beatMs: 500,
     ...(project.liveSession?.date && { startDate: project.liveSession.date }),
     ...(project.worldFocus?.place && { focusPlace: project.worldFocus.place }),
     ...(clothingRules(project) && { clothing: clothingRules(project) }),
     ...(contagion && { contagion }) };
-  if (local) {
-    const port = localModelsPort();
-    mindWorker(project.id).postMessage(message, [port]);
-  } else mindWorker(project.id).postMessage(message);
+  if (local) mindWorker(project.id).postMessage(message, [localModelsPort()]);
+  else mindWorker(project.id).postMessage(message);
   const note = frames.get(project.id);
   if (note) workers.get(project.id)?.postMessage({ type: "society-world", observation: observationOf(note) });
   return { started: agents.length, missing, quiet };
 }
 
 /** A confirmed session reset: the run's minds and money start again as a fresh run of the same design would. */
-export const resetProfileRun = (projectId: string): void => { if (running.has(projectId)) { frames.delete(projectId); workers.get(projectId)?.postMessage({ type: "society-reset" }); } };
-/** Holds a society's minds still while the session is paused, and lets them go on when it plays. */
-export function pauseProfileRun(projectId: string, paused: boolean): void {
-  if (running.has(projectId)) workers.get(projectId)?.postMessage({ type: "society-pause", paused });
-}
-
+export const resetProfileRun = (projectId: string): void => {
+  clearMindHomeSpots();
+  window.dispatchEvent(new CustomEvent("noopolis-mind-voice-reset"));
+  if (running.has(projectId)) { frames.delete(projectId); workers.get(projectId)?.postMessage({ type: "society-reset" }); }
+};
+export function pauseProfileRun(projectId: string, paused: boolean): void { if (running.has(projectId)) workers.get(projectId)?.postMessage({ type: "society-pause", paused }); }
 export function stopProfileRun(projectId: string): void {
   running.delete(projectId);
+  clearMindHomeSpots();
   workers.get(projectId)?.postMessage({ type: "society-stop" });
 }

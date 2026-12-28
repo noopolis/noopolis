@@ -6,6 +6,7 @@ import { findItem, isVolume, MOLTNET, networkName, readItemRef, reachableNetwork
 import type { AgentTool, MoltnetTransport, SocietyModule } from "./society-payload.ts";
 import type { HeardDetail, World } from "./society-world.ts";
 import { networkRoom } from "./society-networks.ts";
+import { resolveHomeRoom } from "./society-home-rooms.ts";
 import { useThing } from "./society-use.ts";
 
 export const VERBS = ["read", "say", "go", "leave", "wait", "use", "hand", "take"] as const;
@@ -30,9 +31,11 @@ export interface VerbOptions {
   /** A line said aloud: the city's speech bubble and its one line in the run log, how and at which spot it was said. */
   said: (agent: string, place: string, text: string, manner?: SaidManner, heardDetails?: readonly HeardDetail[]) => void;
   wake: (agent: string, why: string) => void;
-  /** Optional hooks when an agent sends a phone message or offers an item, for mind-driven world hooks (e.g. 107 calls/triage). */
+  /** Optional hooks when an agent sends a phone message, offers an item, moves to an indoor home room, or goes stale. */
   phoned?: (from: string, to: string, text: string) => void;
   handed?: (from: string, to: string, item: string) => void;
+  onSpot?: (agent: string, place: string, room: string) => void;
+  staleSay?: (agent: string) => string | undefined;
 }
 
 /** How a line was said aloud: its volume as a verb and the spot the speaker stands at. */
@@ -110,12 +113,13 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
 
   const say: Handler = async (params) => {
       if (world.sleeping(agentId)) return "You are asleep.";
+      const on = str(params, "on").toLowerCase();
+      if (!on) { const stale = options.staleSay?.(agentId); if (stale) return stale; }
       const said = str(params, "text");
       if (!said) return "Say something: text is empty.";
       const toName = str(params, "to");
       const to = toName ? who(toName) : undefined;
       if (toName && !to) return "Nobody called " + toName + " in this city.";
-      const on = str(params, "on").toLowerCase();
       if (on === "phone") {
         if (!me().items.some((item) => /phone/i.test(item.label))) return "You have no phone.";
         if (!to) return "Say who the message is for: to, an @name.";
@@ -175,6 +179,24 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         world.log("spot", { agent: agentId, place: place.id, spot });
         options.acted(agentId, "goes to the " + spot);
         return "You are at the " + spot + ".";
+      }
+      const homeRoom = place?.kind === "home" ? resolveHomeRoom(to) : undefined;
+      if (place && homeRoom) {
+        const agent = me();
+        if (world.roomOf(agentId) === homeRoom && !agent.outside) return "You are already in the " + homeRoom + ".";
+        if (homeRoom === "bathroom") {
+          const occupant = [...world.state.keys()].find((other) => other !== agentId && !world.sleeping(other) && world.placeOf(other) === place && world.roomOf(other) === "bathroom");
+          if (occupant) return "The bathroom door is shut — " + world.nameOf(occupant) + " is inside.";
+        }
+        Object.assign(agent, { spot: homeRoom, since: world.time(), outside: false, sitting: false });
+        world.offers = world.offers.filter((offer) => offer.from !== agentId && offer.to !== agentId);
+        world.log("spot", { agent: agentId, place: place.id, spot: homeRoom });
+        options.onSpot?.(agentId, place.id, homeRoom);
+        options.acted(agentId, "walks into the " + homeRoom);
+        const present = [...world.state.keys()].filter((other) => other !== agentId && world.placeOf(other) === place && world.roomOf(other) === homeRoom);
+        for (const other of present) if (!world.sleeping(other)) options.wake(other, "entered room");
+        const here = present.map((other) => world.nameOf(other) + (world.sleeping(other) ? " (asleep)" : ""));
+        return "You walk into the " + homeRoom + "." + (here.length ? " Here: " + here.join(", ") + "." : " Nobody else is in here.");
       }
       if (dest) {
         if (place === dest) return "You are already at " + dest.name + ". Pick a spot here, or another place.";

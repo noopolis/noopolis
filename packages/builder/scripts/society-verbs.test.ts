@@ -178,4 +178,38 @@ describe("the eight verbs in a cafe", () => {
     expect(await call("max", "take", { item: "cash" })).toBe("You take the cash.");
     expect(world.of("max").items.find((item) => item.label === "cash")?.count).toBe(2);
   });
+
+  it("lets home residents walk room-to-room via go, enforces single-occupancy bathroom, and guards stale speech", async () => {
+    const where: Record<string, Whereabouts> = {
+      mara: { place: "home", moving: false, activity: "bath" },
+      julian: { place: "home", moving: false, activity: "kitchen" },
+    };
+    const view: WorldView = { time: "07:20", minute: 440, places: [{ id: "home", name: "Flat", kind: "home" }], where: (id) => where[id] ?? { moving: false } };
+    const agents = [agent("mara", "Mara"), agent("julian", "Julián")];
+    const places = [worldPlace({ id: "home", name: "Flat", kind: "home" })];
+    const spots: string[] = [], wakes: string[] = [];
+    const stale: { reason?: string } = {};
+    const world = createWorld({ seed: "home-go", agents, places, view, wake: (id, why) => wakes.push(id + ":" + why) });
+    const transport = { roomMessages: async () => ({ messages: [] }), send: async () => {} };
+    const tools = (id: string) => verbTools({
+      mind, world, transport, networks: [], phoneRoom: (a, b) => a + "--" + b,
+      goPlace: () => {}, board: () => {}, leave: () => {}, acted: () => {}, said: () => {},
+      wake: (who, why) => wakes.push(who + ":" + why),
+      onSpot: (who, place, room) => spots.push(who + "@" + place + ":" + room),
+      staleSay: () => stale.reason,
+    }, id);
+    const call = async (id: string, verb: string, params: object = {}) =>
+      (await tools(id).find((t) => t.name === verb)!.execute("c", params)).content.map((p) => p.text ?? "").join("");
+    world.settle(new Map());
+
+    // Bathroom is occupied by Mara, so Julián is turned away politely.
+    expect(await call("julian", "go", { to: "bathroom" })).toBe("The bathroom door is shut — Mara is inside.");
+    // Mara walks into the kitchen: emits onSpot, reports Julián is there, and wakes Julián.
+    expect(await call("mara", "go", { to: "kitchen" })).toBe("You walk into the kitchen. Here: Julián.");
+    expect(spots).toEqual(["mara@home:kitchen"]);
+    expect(wakes).toContain("julian:entered room");
+    // Stale speech guard drops delayed aloud speech after fast-forward.
+    stale.reason = "The moment passed.";
+    expect(await call("mara", "say", { text: "Morning" })).toBe("The moment passed.");
+  });
 });

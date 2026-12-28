@@ -6,7 +6,7 @@ import {
 import { clothingWake, dressAgent, type Dress } from "./society-clothing.ts";
 import type { DecisionTargets } from "./chat-decision.ts";
 import { closedHours, type AgentMindSpec, type MindPlace, type WorldView } from "./society-bodies.ts";
-import { homeRoomOf, homeSignVisible } from "./society-home-rooms.ts";
+import { homeRoomExits, homeRoomOf, homeSignVisible } from "./society-home-rooms.ts";
 import { aboard, leavableStop, lineNameOf, NO_TRANSIT, stopNameOf, vehicleId, type Riding } from "./society-transit.ts";
 
 export interface WorldPlace extends MindPlace { setup: PlaceSetup; label: string }
@@ -75,11 +75,7 @@ export function createWorld(options: WorldOptions) {
   let lineCount = 0, itemCount = 0;
 
   const log = (kind: string, fields: Record<string, unknown>): void => { record.push({ minute: view.minute, time: view.time, tick: view.tick ?? 0, kind, ...fields }); };
-  const of = (id: string): AgentState => {
-    const found = state.get(id);
-    if (!found) throw Error("No agent " + id + " in this run.");
-    return found;
-  };
+  const of = (id: string): AgentState => { const found = state.get(id); if (!found) throw Error("No agent " + id + " in this run."); return found; };
   const nameOf = (id: string): string => specs.get(id)?.name ?? id;
   const transit = () => view.transit ?? NO_TRANSIT;
   /** Why the rulebook keeps an agent from a place now, or nothing: home is always open to its own people. */
@@ -122,12 +118,12 @@ export function createWorld(options: WorldOptions) {
     const where = view.where(id);
     return where.place && !where.moving && !where.riding ? transit().lines[where.place] ?? [] : [];
   };
-  const roomOf = (id: string): string | undefined => homeRoomOf(placeOf(id)?.kind, of(id).spot, view.where(id).activity);
-  const earshot = (id: string): Earshot => { const room = roomOf(id); return { spot: of(id).spot, outside: of(id).outside, ...(room && { room }) }; };
-  /** Whether two agents stand next to each other: same place, same spot (or both just inside). */
+  const roomOf = (id: string): string | undefined => homeRoomOf(placeOf(id)?.kind, of(id).spot, view.where(id).activity, view.where(id).sleeping);
+  const earshot = (id: string): Earshot => { const room = roomOf(id) ?? (placeOf(id)?.kind === "home" ? "living room" : undefined); return { spot: of(id).spot, outside: of(id).outside, ...(room && { room }) }; };
+  /** Whether two agents stand next to each other: same place, same room/spot (or both just inside). */
   const nextTo = (a: string, b: string): boolean => {
-    const pa = placeOf(a), pb = placeOf(b);
-    return !!pa && pa === pb && (of(a).spot ?? "") === (of(b).spot ?? "") && of(a).outside === of(b).outside;
+    const pa = placeOf(a);
+    return !!pa && pa === placeOf(b) && (of(a).spot ?? "") === (of(b).spot ?? "") && roomOf(a) === roomOf(b) && of(a).outside === of(b).outside;
   };
   const isStaff = (id: string, place: WorldPlace): boolean => place.setup.staff.includes(id);
   /** Whether an agent's body is fixed at its post (a counter machine): it never goes anywhere, not even to a spot. */
@@ -145,14 +141,18 @@ export function createWorld(options: WorldOptions) {
   /** Follows the clock and the bodies: arrivals reset the spot and wake the agent, made items become ready. */
   function settle(previous: ReadonlyMap<string, string | undefined>): void {
     for (const [id, agent] of state) {
+      if (view.where(id).sleeping && agent.spot) agent.spot = undefined;
       const now = placeOf(id)?.id;
       if (now === previous.get(id)) continue;
       agent.place = now;
       agent.spot = fixed(id) ? postSpot(placeOf(id)) : undefined; agent.since = undefined; agent.outside = false; agent.sitting = false;
       offers = offers.filter((offer) => offer.from !== id && offer.to !== id);
       if (now) {
-        log("arrive", { agent: id, place: now }); options.wake(id, "arrived");
-        if (previous.size > 0) for (const [otherId] of state) if (otherId !== id && !view.where(otherId).sleeping && placeOf(otherId)?.id === now) options.wake(otherId, "neighbor arrived");
+        log("arrive", { agent: id, place: now });
+        if (previous.size > 0) {
+          options.wake(id, "arrived");
+          for (const [otherId] of state) if (otherId !== id && !view.where(otherId).sleeping && placeOf(otherId)?.id === now) options.wake(otherId, "neighbor arrived");
+        }
       }
     }
     for (const made of making.filter((entry) => entry.ready <= view.minute)) {
@@ -250,19 +250,22 @@ export function createWorld(options: WorldOptions) {
     const place = placeOf(id);
     if (!place) return [];
     return options.agents.filter((agent) => agent.id !== id && placeOf(agent.id) === place).map((agent) => {
-      const other = of(agent.id);
+      const other = of(agent.id), asleep = view.where(agent.id).sleeping;
       const offer = offers.find((entry) => entry.from === agent.id && entry.to === id);
-      const at = other.spot ?? (other.outside ? "the door, outside" : roomOf(agent.id));
+      const base = other.spot ?? (other.outside ? "the door, outside" : roomOf(agent.id));
+      const at = asleep ? (base ? base + ", asleep" : "asleep") : base;
       return { name: agent.name + " @" + handles.get(agent.id), staff: isStaff(agent.id, place), at, since: other.since, sitting: other.sitting, offers: offer && heldEntry(offer.item) };
     });
   }
 
-  /** What `go` reaches: spots here, then every other place by name. */
+  /** What `go` reaches: spots (and indoor home rooms) here, then every other place by name. */
   const goTargets = (id: string): { spots: string[]; places: string[]; lines: string[] } => {
     const here = placeOf(id);
     if (aboard(view.where(id).riding) || fixed(id)) return { spots: [], places: [], lines: [] };
+    const bundleSpots = here ? here.setup.spots.map((spot) => spot.name).filter((name) => name !== of(id).spot) : [];
+    const roomSpots = homeRoomExits(here?.kind, roomOf(id)).filter((room) => !bundleSpots.includes(room));
     return {
-      spots: here ? here.setup.spots.map((spot) => spot.name).filter((name) => name !== of(id).spot) : [],
+      spots: [...bundleSpots, ...roomSpots],
       places: options.places.filter((place) => place !== here && !refusal(id, place.id)).map((place) => place.name),
       lines: linesAt(id).map((entry) => entry.name),
     };
@@ -331,7 +334,7 @@ export function createWorld(options: WorldOptions) {
 
   return {
     sleeping: (id: string) => view.where(id).sleeping,
-    state, handles, record, places, log, of, nameOf, placeOf, linesAt, nextTo, refusal,
+    state, handles, record, places, log, of, nameOf, placeOf, roomOf, linesAt, nextTo, refusal,
     /** The stop a rider's vehicle stands at that it may get off at now, by name. */
     stopNow: (id: string): string | undefined => {
       const riding = view.where(id).riding;
@@ -357,12 +360,10 @@ export function createWorld(options: WorldOptions) {
     /** The body an agent in the run thinks with: "mechanical" or "llm". */
     bodyOf: (id: string) => specs.get(id)?.body,
     wake: options.wake,
-    /** Tells an agent what happened to its money in its next wake, and wakes it. The last 12 notes are kept. */
+  /** Tells an agent what happened to its money in its next wake, and wakes it. The last 12 notes are kept. */
     notify: (id: string, text: string): void => {
       const agent = state.get(id);
-      if (!agent) return;
-      agent.notes = [...agent.notes, text].slice(-12);
-      options.wake(id, text);
+      if (agent) { agent.notes = [...agent.notes, text].slice(-12); options.wake(id, text); }
     },
     /** Puts a garment on or takes one off through a place's action, in the world record: "You put on the coat." */
     dress: (id: string, dress: Dress, thing: string): string => {

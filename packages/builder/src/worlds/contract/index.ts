@@ -6,7 +6,7 @@ export { dressingOf, plainDressing, transportKindOf, transportName, word } from 
 export { runWorldContractTests, type WorldContractFixture, type WorldContractReport } from "../core/index.ts";
 export { buildingLayout } from "../shared/layout/index.ts";
 export { buildingLocator, indoorWalkLength, streetLocator } from "../shared/layout/index.ts";
-export { cityLayout, cityPlaces, householdActivity, householdRole, householdSleep } from "../shared/layout/index.ts";
+export { cityLayout, cityPlaces, clearMindHomeSpots, householdActivity, householdRole, householdSleep, mindHomeRoom, noteMindHomeSpot } from "../shared/layout/index.ts";
 export { PEDESTRIAN_SHAPE_OFFSET } from "../shared/layout/index.ts";
 export { indoorTripFraction, streetClearancePath } from "../shared/layout/index.ts";
 export { anchorLiftTiming, tripIndoorFractions } from "../shared/layout/index.ts";

@@ -3,6 +3,7 @@ import { type HomePlace, type KitchenWork, type RestTag } from "./home-place.ts"
 import type { HomeAct } from "./home-acts.ts";
 import type { RollingChair } from "./chair-types.ts";
 import { stayHomeActivity, type StayActivity } from "./home-day.ts";
+import { clearMindHomeSpots, mindHomeRoom } from "./mind-home-spots.ts";
 import { passageOf, type WalkFloor } from "./indoor-walk.ts";
 import type { BedCover, Point3 } from "./interior-types.ts";
 import { headingToWorld, toWorld } from "./place-frame.ts";
@@ -144,6 +145,14 @@ export function homeActivity(site: Pick<LocatedSite, "kind" | "members"> | undef
   return act;
 }
 
+/** Live at-home activity including any autonomous LLM room choice while awake (cleared automatically on sleep). */
+export function liveHomeActivity(site: Pick<LocatedSite, "id" | "kind" | "members"> | undefined, id: string, minute: number | undefined, meals = USUAL_MEALS,
+  moments: readonly HomeMoment[] = [], useStayDay = false): HomeActivity {
+  const base = homeActivity(site, id, minute, meals, moments, useStayDay);
+  if (base === "sleep" || base === "nap") { clearMindHomeSpots(id); return base; }
+  return (site?.kind === "house" && mindHomeRoom(id, site.id)) || base;
+}
+
 /** The floors a household looks for a room on: its own first (the guests' floor of a flat up the stair), then the rest. */
 export function homeFloors(building: LocatedBuilding): number[] {
   const own = building.frame?.guestFloor ?? 0;
@@ -267,8 +276,8 @@ export function houseRoutineSpot(
 ): HouseRoutineSpot | undefined {
   if (!site || site.kind !== "house") return undefined;
   const phase = homeActivity(site, personId, minute, meals, moments);
-  if (phase === "day") return undefined;
   if (phase === "sleep" || phase === "nap") {
+    clearMindHomeSpots(personId);
     const berth = bed(site.id, personId);
     if (!berth) return undefined;
     return {
@@ -281,6 +290,9 @@ export function houseRoutineSpot(
       rest: { kind: "bed" },
     };
   }
+  const chosen = mindHomeRoom(personId, site.id);
+  if (chosen) return houseRoomSpot(site, personId, chosen, readFloor) ?? houseRoomSpot(site, personId, "living", readFloor);
+  if (phase === "day") return undefined;
   if (phase === "cook" || phase === "work")
     return houseRoomSpot(site, personId, "kitchen", readFloor, phase === "cook" ? "stove" : "work") ?? houseRoomSpot(site, personId, "living", readFloor);
   const stay = STAY[phase as StayActivity];

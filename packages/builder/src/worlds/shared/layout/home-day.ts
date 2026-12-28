@@ -38,15 +38,15 @@ export const bedtimeOf = (meals: HouseholdMeals): number => Math.max(BEDTIME, me
 function workerDay(b: Window, l: Window, d: Window, sleep: number, wake: number): Span[] {
   const workFrom = Math.max(b.end + 12, 8 * 60 + 30), workTo = Math.min(17 * 60 + 30, d.start - 60);
   return [
-    { from: wake, to: wake + 12, act: "bath" }, { from: wake + 12, to: b.start - 8, act: "read" }, { from: b.start - 8, to: b.start, act: "fridge" },
-    { from: b.end, to: b.end + 12, act: "bath" }, { from: 10 * 60 + 45, to: 10 * 60 + 55, act: "bath" },
-    { from: 15 * 60 + 30, to: 15 * 60 + 40, act: "bath" }, { from: workFrom, to: l.start - 10, act: "work" },
-    { from: l.start - 10, to: l.start, act: "fridge" }, { from: l.end, to: l.end + 25, act: "call" },
+    { from: wake, to: wake + 7, act: "bath" }, { from: wake + 7, to: b.start - 2, act: "read" }, { from: b.start - 2, to: b.start, act: "fridge" },
+    { from: b.end, to: b.end + 6, act: "bath" }, { from: 10 * 60 + 45, to: 10 * 60 + 50, act: "bath" },
+    { from: 15 * 60 + 30, to: 15 * 60 + 35, act: "bath" }, { from: workFrom, to: l.start - 2, act: "work" },
+    { from: l.start - 2, to: l.start, act: "fridge" }, { from: l.end, to: l.end + 25, act: "call" },
     { from: l.end + 25, to: workTo, act: "work" },
-    { from: workTo, to: workTo + 60, act: "read" }, { from: workTo + 60, to: workTo + 75, act: "bath" },
-    { from: workTo + 75, to: workTo + 95, act: "call" }, { from: workTo + 95, to: workTo + 120, act: "scroll" },
+    { from: workTo, to: workTo + 60, act: "read" }, { from: workTo + 60, to: workTo + 68, act: "bath" },
+    { from: workTo + 68, to: workTo + 95, act: "call" }, { from: workTo + 95, to: workTo + 120, act: "scroll" },
     { from: Math.max(EVENING + 30, workTo + 120), to: d.start - 55, act: "tv" },
-    { from: d.start - 45, to: d.start - 20, act: "sink" }, { from: d.start - 20, to: d.start, act: "fridge" },
+    { from: d.start - 45, to: d.start - 15, act: "sink" }, { from: d.start - 3, to: d.start, act: "fridge" },
     { from: d.end, to: d.end + 15, act: "sink" }, { from: show(d), to: show(d) + 8, act: "meme" },
     { from: sleep - 25, to: sleep - 15, act: "bath" }, { from: sleep - 15, to: sleep, act: "read" },
     { from: Math.max(d.end + 15, EVENING), to: sleep - 25, act: "tv" },
@@ -60,10 +60,10 @@ function keeperDay(b: Window, l: Window, d: Window, sleep: number, wake: number,
   const later = k * 12, gameTo = d.start - 58, tvFrom = Math.min(gameTo, EVENING + 45);
   return [
     ...(cook ? [{ from: b.start - 18, to: b.start, act: "stove" as const }, { from: b.end, to: b.end + 18, act: "sink" as const },
-      { from: l.start - 50, to: l.start - 42, act: "fridge" as const }, { from: l.start - 42, to: l.start, act: "stove" as const },
-      { from: l.end, to: l.end + 20, act: "sink" as const }, { from: d.start - 58, to: d.start - 50, act: "fridge" as const },
+      { from: l.start - 44, to: l.start - 42, act: "fridge" as const }, { from: l.start - 42, to: l.start, act: "stove" as const },
+      { from: l.end, to: l.end + 20, act: "sink" as const }, { from: d.start - 52, to: d.start - 50, act: "fridge" as const },
       { from: d.start - 50, to: d.start, act: "stove" as const }] : []),
-    { from: wake + later, to: wake + later + 12, act: "bath" }, { from: b.end + 18, to: b.end + 45, act: "scroll" },
+    { from: wake + later, to: wake + later + 6, act: "bath" }, { from: b.end + 18, to: b.end + 45, act: "scroll" },
     { from: 11 * 60, to: l.start - 80, act: "read" },
     { from: l.start - 80 + later, to: l.start - 70 + later, act: "bath" }, { from: l.start - 70, to: l.start - 50, act: "call" },
     { from: l.end + 20, to: l.end + 75, act: "nap" }, { from: l.end + 75 + later, to: l.end + 85 + later, act: "bath" },
@@ -80,7 +80,7 @@ function keeperDay(b: Window, l: Window, d: Window, sleep: number, wake: number,
 // Children use the book, game and television poses, without taking a turn at the stove or on the phone.
 function childDay(wake: number, sleep: number): Span[] {
   return [
-    { from: wake, to: wake + 10, act: "bath" },
+    { from: wake, to: wake + 8, act: "bath" },
     { from: 10 * 60 + 30, to: 11 * 60, act: "game" },
     { from: 12 * 60 + 30, to: LUNCH.start, act: "tv" },
     { from: LUNCH.end + 15, to: LUNCH.end + 25, act: "bath" },
