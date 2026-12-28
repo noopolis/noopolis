@@ -57,6 +57,19 @@ describe("the places of Berlin that have a surveyed roof", () => {
     expect([drawn(), !!span().hidden]).toEqual([0, false]);
   }, 120_000);
 
+  it("gives the Nikolaikirche a level ridge, one eave all round and a half round of tiles over the choir", async () => {
+    const roof = withRealRoofs(cityMap("berlin"), await loadCityRoofFaces("berlin")).buildings[church.index]!.roofModel!;
+    // Metres east and south of the church's centre: the ridge runs from the tower to the middle of the choir, 47.6 m on.
+    const at = (east: number, south: number): number => roofHeight(roof, church.centre[0] + east / CITY_UNIT, church.centre[1] + south / CITY_UNIT) * CITY_UNIT;
+    const ridge = (t: number): [number, number] => [-32.5 + 47.6 * t, -4.4 - 2.1 * t], [x, z] = ridge(1);
+    for (const t of [0.1, 0.4, 0.7, 1]) expect(at(...ridge(t)), `ridge at ${t}`).toBeCloseTo(33, -0.5);
+    // Just inside the eave, along both long sides and round the choir.
+    const eaves = [0.35, 0.6].flatMap((t) => [-1, 1].map((side) => at(ridge(t)[0], ridge(t)[1] + side * 12)));
+    for (let turn = -80; turn <= 80; turn += 20) eaves.push(at(x + 12 * Math.cos(turn * Math.PI / 180), z + 12 * Math.sin(turn * Math.PI / 180)));
+    expect(Math.min(...eaves)).toBeGreaterThan(18);
+    expect(Math.max(...eaves)).toBeLessThan(20.5);
+  });
+
   it("stands the main house of the clinic once: the surveyed form of the place holds it, where the map has it as a house of its own", async () => {
     const map = cityMap("berlin"), roofed = withRealRoofs(map, await loadCityRoofFaces("berlin")), clinic = roofed.buildings[6243]!, main = map.buildings[9019]!;
     expect(clinic.name).toBe("Charité Campus-Klinik");
