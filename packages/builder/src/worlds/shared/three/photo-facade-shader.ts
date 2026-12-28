@@ -7,6 +7,7 @@
 //           real photo curtains/bars + antique Fresnel sky reflection by day; ~22% lit 3D-depth curtained warm rooms at night.
 import { lamplight } from "../layout/index.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
+import { lampFieldChunk, nightFrontChunk } from "./lamp-field.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
@@ -69,6 +70,8 @@ uniform highp sampler2DArray detailNrm;
 out vec4 fragColor;
 ${skyFragmentChunk(true)}
 ${lightChunk(true)}
+${lampFieldChunk}
+${nightFrontChunk}
 ${sunFragmentChunk()}
 ${lodFadeChunk}
 const vec3 LAMP=vec3(${lamplight.map(glsl).join(",")});
@@ -171,7 +174,7 @@ void main(){
   float mode=vMeta.w;
   float ndl=max(dot(N,sunDir),0.0);
   float shadowVis=sunShadowAt(ndl);
-  vec3 spill=(lampLight(lightAt(vPoint))+responseLight(vPoint))*nightGlow;
+  vec3 spill=frontSpill(vPoint,N);
 
   if(mode>3.5){
     // Mode 4: 10 cm recessed front door panel sampled from restored atlas (A>=0.28) with real lintel/jamb self-shadow
@@ -188,7 +191,7 @@ void main(){
     vec3 doorAlb=tex.rgb;
     vec3 sunLit=sunShade(doorAlb,N,false,recVis)*1.20;
     vec3 skyBounce=doorAlb*daylightGain*1.12+vec3(0.036,0.038,0.038);
-    vec3 litDoor=mix(sunLit,skyBounce,SHADE_LIFT*dShade*(1.-nightGlow))*mix(1.0,0.48,nightGlow)+doorAlb*spill;
+    vec3 litDoor=nightFront(mix(sunLit,skyBounce,SHADE_LIFT*dShade*(1.-nightGlow)),doorAlb,spill,0.48);
     fragColor=vec4(skyTint(litDoor),opacity);
     return;
   }
@@ -260,7 +263,7 @@ void main(){
     float rShade=1.0-clamp(ndl*shadowVis,0.0,1.0);
     vec3 sunLit=sunShade(colRgb,N,false,shadowVis)*1.18;
     vec3 skyBounce=colRgb*daylightGain*1.14+vec3(0.044,0.043,0.039);
-    vec3 lit=mix(sunLit,skyBounce,SHADE_LIFT*rShade*(1.-nightGlow))*mix(1.0,0.52,nightGlow)+colRgb*spill;
+    vec3 lit=nightFront(mix(sunLit,skyBounce,SHADE_LIFT*rShade*(1.-nightGlow)),colRgb,spill,0.52);
     fragColor=vec4(skyTint(lit),opacity);
     return;
   }
@@ -297,7 +300,7 @@ void main(){
     float sShade=1.0-clamp(max(dot(surfN,sunDir),0.0)*shadowVis,0.0,1.0);
     vec3 sunSide=sunShade(alb,surfN,false,shadowVis)*1.20;
     vec3 bounceSide=alb*daylightGain*1.16+vec3(0.048,0.047,0.043);
-    vec3 wallCol=mix(sunSide,bounceSide,SHADE_LIFT*sShade*(1.-nightGlow))*mix(1.0,0.52,nightGlow)+alb*spill;
+    vec3 wallCol=nightFront(mix(sunSide,bounceSide,SHADE_LIFT*sShade*(1.-nightGlow)),alb,spill,0.52);
     if(hasWin>.5){
       if(innerPane>.5 && thinBar<.5){
         vec2 uWin=vec2((loc.x-0.28)/0.44,(loc.y-0.24)/0.54);
@@ -306,7 +309,7 @@ void main(){
         vec3 trim=vec3(trimLum,trimLum*0.98,trimLum*0.95);
         vec3 sunT=sunShade(trim,N,false,shadowVis)*1.16;
         vec3 bounceT=trim*daylightGain*1.14+vec3(0.044,0.043,0.040);
-        wallCol=mix(sunT,bounceT,SHADE_LIFT*sShade*(1.-nightGlow))*mix(1.0,0.52,nightGlow)+trim*spill;
+        wallCol=nightFront(mix(sunT,bounceT,SHADE_LIFT*sShade*(1.-nightGlow)),trim,spill,0.52);
       }
     }
     fragColor=vec4(skyTint(wallCol),opacity);
@@ -350,12 +353,11 @@ void main(){
   // Gentle highlight shoulder above 0.85 keeps cream signs & red "Rode Hoed" lettering crisp without clipping
   vec3 overHi=max(litWall-vec3(0.85),vec3(0.0));
   litWall=min(litWall,vec3(0.85))+overHi/(vec3(1.0)+overHi*2.0);
-  litWall*=mix(1.0,0.52,nightGlow);
   if(obs>.01&&sunShadowParams.x>=-0.5&&shadowVis>.05&&isMasonry>.05){
     vec3 H=normalize(viewFront+sunDir);
     float spec=pow(max(dot(surfN,H),0.),18.);
     litWall+=sunColor*spec*0.025*shadowVis*(1.-nightGlow)*obs*isMasonry;
   }
-  litWall+=alb*spill;
+  litWall=nightFront(litWall,alb,spill,0.52);
   fragColor=vec4(skyTint(mix(litWall,paneCol,flushPane*nightGlow)),opacity);
 }`;

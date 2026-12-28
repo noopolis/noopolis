@@ -226,3 +226,12 @@ export const nightModelLitChunk = `
 #if defined(NIGHT_LAMPS)&&defined(STATIC_EXTERIOR)
   if(nightModel)c=nightKnee(c);
 #endif`;
+
+/** The photo fronts take the night of the walls beside them. Without the field they keep a dimmed moonlight (`dim`). */
+export const nightFrontChunk = `#ifdef NIGHT_LAMPS
+vec3 frontSpill(vec3 p,vec3 N){return nightSpill(p,N);}
+vec3 nightFront(vec3 lit,vec3 paint,vec3 spill,float dim){return nightKnee(nightWall(lit,paint)+(paint+NIGHT_SHEEN)*spill);}
+#else
+vec3 frontSpill(vec3 p,vec3 N){return (lampLight(lightAt(p))+responseLight(p))*nightGlow;}
+vec3 nightFront(vec3 lit,vec3 paint,vec3 spill,float dim){return lit*mix(1.,dim,nightGlow)+paint*spill;}
+#endif`;
