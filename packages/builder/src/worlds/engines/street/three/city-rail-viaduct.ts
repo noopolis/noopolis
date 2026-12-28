@@ -7,6 +7,7 @@ import { GROUND_Y, PLATFORM_OVER_TRACK, TRACK_Y, VIADUCT_DECK_DROP, VIADUCT_DECK
 import { pointInRing } from "../layout/city-map-plane.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
+import { berlinViaduct, drawBerlinBridgeSupports, drawBerlinTrackSides } from "./berlin-viaduct.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { rgb, triangulate, wallLight, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
 import type { DetailIndex } from "./city-detail-index.ts";
@@ -266,6 +267,8 @@ export function drawRailViaducts(
   const elev = cityRailElevation(map);
   if (!elev.hasElevated) return;
 
+  const berlin = berlinViaduct(map, DECK_HALF);
+  if (berlin) drawBerlinBridgeSupports(sink, map, berlin, new Set(railIndices));
   const waters = waterEntries(map);
   for (const ri of railIndices) {
     if (!elev.isElevatedRail(ri)) continue;
@@ -277,6 +280,14 @@ export function drawRailViaducts(
     if (pts.length < 2) continue;
     const nearWater = railWaterOverlap(waters, pts);
     const [left, right] = ribbonEdges(pts, DECK_HALF, 0, false, DECK_CAP);
+    const ownSides = berlin && rail.kind !== "metro";
+    if (ownSides) {
+      const tops = pts.map(([x, z], i) => elev.railYAtArc(ri, arcs[i]!, x, z) - DECK_DROP);
+      drawBerlinTrackSides(sink, berlin, pts, [left, right], tops,
+        ([x, z], [ox, oz]) => !elev.hasOtherElevatedRail(x + ox * (2.5 - DECK_HALF), z + oz * (2.5 - DECK_HALF), 1.5, ri) &&
+          !elev.hasOtherElevatedRail(x, z, metres(2.3), ri),
+        ([x, z], top) => top > TRACK_Y + 0.02 - DECK_DROP && !elev.inLandmarkDeck(x, z));
+    }
     for (let i = 0; i + 1 < pts.length; i++) {
       if (outside && !outside.has(i)) continue;
       const a = pts[i]!, b = pts[i + 1]!;
@@ -296,6 +307,7 @@ export function drawRailViaducts(
         quad(sink, [r0[0], botA, r0[1]], [r1[0], botB, r1[1]], [l1[0], botB, l1[1]], [l0[0], botA, l0[1]], DECK_SOFFIT, 0.62);
       }
 
+      if (ownSides) continue;
       // Outer-edge masonry arch wall or steel bridge girder (skip interior walls between parallel tracks).
       const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
       if (len < 0.2) continue;
