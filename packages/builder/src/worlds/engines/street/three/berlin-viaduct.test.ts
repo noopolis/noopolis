@@ -123,7 +123,7 @@ describe("Berlin's elevated railway in the detailed look", () => {
       }
       const heights = triangles(sink).flat().flatMap(([x, y, z]) => {
         const [u, v] = stationFrame([x, z]);
-        return u > WEST && u < EAST && v < 45 ? [(y - VIADUCT_TRACK_Y) * CITY_UNIT] : [];
+        return u > WEST + 0.05 && u < EAST - 0.05 && v > columns(u)[n]! + 0.05 && v < columns(u)[n + 1]! - 0.05 ? [(y - VIADUCT_TRACK_Y) * CITY_UNIT] : [];
       });
       expect(Math.min(...heights)).toBeGreaterThan(eaves + 0.05);
       expect(Math.max(...heights)).toBeLessThan(ridge + 0.7);

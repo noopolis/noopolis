@@ -1,13 +1,14 @@
 // The roof of Friedrichstraße station as one sees it from above, laid closely over the hall's own shell: pale ribbed
 // metal, long stepped rows of roof lights from end to end, and a flat pale rim at both slanted ends. Metres in the
 // station's frame; measured on the city's aerial survey.
-import { rgb, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
+import { rgb, wallLight, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
 import { seedAt } from "./city-detail-parts.ts";
-import { BAY, EAST, WEST, columns, stationPoint } from "./berlin-friedrichstrasse.ts";
+import { BAY, BAYS, EAST, WEST, columns, stationPoint, stationYaw } from "./berlin-friedrichstrasse.ts";
 import { archHeight, pier, windowBay } from "./berlin-station-hall.ts";
 
-const METAL = rgb("#a2ab9e"), CREAM = rgb("#b0b4a3"), GUTTER = rgb("#7c7f76"), SEAM = rgb("#8f968c"), FLASHING = rgb("#b2b5ac");
-const BAR = rgb("#3b403f"), PANE = rgb("#a0a69b"), FASCIA = rgb("#59605f"), SHADE = rgb("#4d5253");
+const METAL = rgb("#929a8e"), CREAM = rgb("#9ea293"), GUTTER = rgb("#7c7f76"), SEAM = rgb("#81877e"), FLASHING = rgb("#b2b5ac");
+const BAR = rgb("#3b403f"), PANE = rgb("#90958c"), FASCIA = rgb("#59605f"), SHADE = rgb("#4d5253");
+const OUTER_GLASS = rgb("#5f6b70"), FRAME = rgb("#333a3e");
 
 // Where the roof and its rows of lights end, as [v, u] along each line from the north eaves to the south ones.
 type Line = readonly (readonly [number, number])[];
@@ -23,17 +24,47 @@ function along(line: Line, v: number): number {
 interface Row { from: number; to: number; color: Rgb }
 const row = (from: number, to: number, hex: string): Row => ({ from, to, color: rgb(hex) });
 const HALLS = [
-  { light: [0.88, 1], rows: [[row(0.4, 0.61, "#4b5453"), row(0.66, 0.92, "#464e4d")], [row(0.44, 0.63, "#6b726e"), row(0.68, 0.97, "#818479")]] },
-  { light: [0.88, 1], rows: [[row(0.46, 0.66, "#544a45"), row(0.7, 0.93, "#57554e")], [row(0.49, 0.66, "#79695f"), row(0.68, 0.95, "#877e74")]] },
+  { light: [0.88, 1], rows: [[row(0.4, 0.61, "#444c4b"), row(0.66, 0.92, "#3f4645")], [row(0.44, 0.63, "#606763"), row(0.68, 0.97, "#74776d")]] },
+  { light: [0.88, 1], rows: [[row(0.46, 0.66, "#4c433e"), row(0.7, 0.93, "#4e4c46")], [row(0.49, 0.66, "#6d5e56"), row(0.68, 0.95, "#7a7168")]] },
 ] as const;
 
 const SKIN = 0.16, STEP_LOW = 0.6, STEP_HIGH = 0.22, SPANS = 24;
 // The shell bends at these fractions of its slope.
 const BENDS = [0, 0.07, 0.18, 0.32, 0.4, 0.78, 1];
 
+// The glazing as the street sees it: dark by day, in iron frames, just outside the panes that light the hall.
+function outerGlass(sink: BackdropSink, regional: boolean): void {
+  const k = regional ? 2 : 0, out = regional ? 0.1 : -0.1, foot = regional ? 3 : 2.74, top = 7.36;
+  const light = wallLight(-Math.sin(stationYaw) * Math.sign(out), Math.cos(stationYaw) * Math.sign(out));
+  for (let i = regional ? -1 : 0; i < BAYS + (regional ? 1 : 0); i++) {
+    const u = WEST + i * BAY, v0 = columns(u)[k]! + out, v1 = columns(u + BAY)[k]! + out;
+    const pane = (t0: number, t1: number, h0: number, h1: number, off: number, color: Rgb): void => {
+      const at = (t: number, h: number): Point3 => stationPoint(u + BAY * t, v0 + (v1 - v0) * t + off, h);
+      sink.quad(at(t0, h0), at(t1, h0), at(t1, h1), at(t0, h1), color, light);
+    };
+    pane(0, 1, foot, top, 0, OUTER_GLASS);
+    for (let j = 0; j < 6; j++) pane(j / 6, j / 6 + 0.01, foot, top, out / 4, FRAME);
+    for (const h of [foot, 4.55, 6.05]) pane(0, 1, h, h + 0.09, out / 4, FRAME);
+  }
+  for (const [u, way] of [[WEST, -1], [EAST, 1]] as const) {
+    const n = regional ? 1 : 0, left = columns(u)[n]!, right = columns(u)[n + 1]!, chord = regional ? 7.45 : 5.6, cols = regional ? 24 : 14;
+    const topAt = (v: number): number => archHeight(1 - Math.abs(2 * v - left - right) / (right - left), regional) - 0.06;
+    const at = (v: number, h: number, off: number): Point3 => stationPoint(u + way * off, v, h);
+    for (let i = 0; i < cols; i++) {
+      const v0 = left + (right - left) * i / cols, v1 = left + (right - left) * (i + 1) / cols;
+      sink.quad(at(v0, chord, 0.14), at(v1, chord, 0.14), at(v1, Math.max(chord, topAt(v1)), 0.14), at(v0, Math.max(chord, topAt(v0)), 0.14), OUTER_GLASS, 0.85);
+      sink.quad(at(v0, chord, 0.17), at(v0 + 0.09, chord, 0.17), at(v0 + 0.09, topAt(v0), 0.17), at(v0, topAt(v0), 0.17), FRAME);
+      for (const h of regional ? [8.7, 10, 11.3] : [6.9, 8.2, 9.5, 10.8]) {
+        if (Math.min(topAt(v0), topAt(v1)) > h) sink.quad(at(v0, h, 0.17), at(v1, h, 0.17), at(v1, h + 0.07, 0.17), at(v0, h + 0.07, 0.17), FRAME);
+      }
+    }
+  }
+}
+
 /** Draws one hall's outer roof: the northern one of the S-Bahn or the wider southern one. */
 export function stationRoof(sink: BackdropSink, regional: boolean): void {
   const n = regional ? 1 : 0, hall = HALLS[n]!;
+  outerGlass(sink, regional);
   // The southern wall runs on under the slanted ends.
   if (regional) for (const [u, foot] of [[WEST - BAY, WEST - BAY], [EAST, EAST + BAY]] as const) {
     windowBay(sink, u, columns(u)[2], columns(u + BAY)[2], true);

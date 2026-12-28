@@ -11,7 +11,7 @@ import { lerp2 } from "./city-detail-parts.ts";
 const metres = (m: number): number => m / CITY_UNIT;
 const glaze = (hex: string): Rgb => { const [r, g, b] = rgb(hex); return [r, -1 - g, b]; };
 const IRON = rgb("#3b4346"), LINING = rgb("#c3beb0"), BOARD = rgb("#a59f91"), PANE = glaze("#dfe3e4"), DARK_PANE = rgb("#4e5753");
-const FLASHING = rgb("#a3aaa5"), PLINTH = rgb("#77716a");
+const FLASHING = rgb("#8f9691"), PLINTH = rgb("#77716a"), OUTER_GLASS = rgb("#5f6b70");
 
 interface Hall {
   /** A platform inside the hall: whoever draws it draws the hall. */
@@ -29,10 +29,10 @@ interface Hall {
 }
 
 export const BERLIN_HALLS: readonly Hall[] = [
-  { platform: "Alexanderplatz", near: [365, -140], bays: 16, ridge: 0.86, metal: [rgb("#697a79"), rgb("#8b9186")],
+  { platform: "Alexanderplatz", near: [365, -140], bays: 16, ridge: 0.86, metal: [rgb("#5e6e6d"), rgb("#787d73")],
     walls: [[[350.5, -164.5], [371.3, -142.7], [392, -120.6]], [[338.3, -153], [358.9, -131.4], [380.5, -109.7]]],
     vault: [[0, 11.6], [0.1, 13.4], [0.26, 15.6], [0.45, 17.4], [0.68, 18.9], [0.86, 19.6], [1, 19.9]] },
-  { platform: "Hackescher Markt", near: [105, -187], bays: 11, across: [0.24, 0.94], metal: [rgb("#7f8883"), rgb("#949d95")],
+  { platform: "Hackescher Markt", near: [105, -187], bays: 11, across: [0.24, 0.94], metal: [rgb("#707873"), rgb("#828a83")],
     walls: [[[94.3, -185.9], [108.6, -190.3], [122.5, -195.1], [134.8, -200]], [[96.1, -178.5], [111, -183], [125.5, -188.4], [137.8, -193.2]]],
     vault: [[0, 5.2], [0.14, 6.2], [0.32, 7.1], [0.55, 7.9], [0.78, 8.4], [1, 8.6]] },
 ];
@@ -94,23 +94,31 @@ function drawHall(sink: BackdropSink, hall: Hall): void {
       // The wall: a plinth, tall panes between iron posts, two transoms.
       pane(t0, t1, -0.2, WALL_FROM, 0, PLINTH);
       pane(t0, t1, WALL_FROM, top, 0, PANE);
-      for (const out of [-0.004, 0.004]) {
+      // Dark by day as the street sees it.
+      pane(t0, t1, WALL_FROM, top, -0.003, OUTER_GLASS);
+      for (const out of [-0.006, 0.004]) {
         pane(t0, t0 + bar * 3, -0.2, top, out, IRON);
         for (const j of [1, 2, 3]) pane(t0 + wide * j / 4, t0 + wide * j / 4 + bar, WALL_FROM, top, out, IRON);
         for (const h of [WALL_FROM, (WALL_FROM + top) / 2, top - 0.25]) pane(t0, t1, h, h + 0.16, out, IRON);
       }
     }
     // Both ends: a glazed screen over the trains' clearance, hung from the last rib.
-    for (const t of [0, 1]) {
-      const foot = Math.min(top, 6.2);
+    const foot = Math.min(top, 6.2), posts = Math.ceil(length / bays / 1.2), rows = [foot, ...[2, 4.4, 7, 9.6, 12.2].map((h) => foot + h)];
+    for (const [t, way] of [[0, -1], [1, 1]] as const) {
+      const screen = (f0: number, f1: number, h0: number, h1: number, out: number, color: Rgb, h2 = h1): void =>
+        sink.quad(at(side, t + way * out, f0, h0), at(side, t + way * out, f1, h0), at(side, t + way * out, f1, h2), at(side, t + way * out, f0, h1), color);
       for (let i = 1; i < bends.length; i++) {
         const f0 = bends[i - 1]!, f1 = bends[i]!, y0 = heightAt(hall, f0) + SKIN, y1 = heightAt(hall, f1) + SKIN;
-        sink.quad(at(side, t, f0, foot), at(side, t, f1, foot), at(side, t, f1, y1), at(side, t, f0, y0), PANE);
-        for (const out of [-bar, bar]) {
-          sink.quad(at(side, t + out, f0, y0 - 0.5), at(side, t + out, f1, y1 - 0.5), at(side, t + out, f1, y1), at(side, t + out, f0, y0), IRON);
-          sink.quad(at(side, t + out, f0, foot), at(side, t + out, f1, foot), at(side, t + out, f1, foot + 0.25), at(side, t + out, f0, foot + 0.25), IRON);
-          sink.quad(at(side, t + out, f1 - 0.006, foot), at(side, t + out, f1, foot), at(side, t + out, f1, y1), at(side, t + out, f1 - 0.006, y1), IRON);
+        screen(f0, f1, foot, y0, 0, PANE, y1);
+        screen(f0, f1, foot, y0, bar, OUTER_GLASS, y1);
+        for (const out of [-bar, 2 * bar]) {
+          sink.quad(at(side, t + way * out, f0, y0 - 0.5), at(side, t + way * out, f1, y1 - 0.5), at(side, t + way * out, f1, y1), at(side, t + way * out, f0, y0), IRON);
         }
+      }
+      for (let j = 0; j < posts; j++) for (const out of [-bar, 2 * bar]) {
+        const f0 = j / posts, f1 = (j + 1) / posts, high = heightAt(hall, f0);
+        screen(f1 - (j % 3 === 2 ? 0.008 : 0.004), f1, foot, heightAt(hall, f1), out, IRON);
+        for (const h of rows) if (h === foot || h < high - 0.4) screen(f0, f1, h, h + (h === foot ? 0.3 : 0.08), out, IRON);
       }
     }
   }
