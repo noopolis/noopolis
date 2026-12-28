@@ -139,7 +139,7 @@ describe.skipIf(!driver)("V33 Measure instruments", () => {
       await page.getByRole("button", { name: "Close session panel" }).click();
       // Two hours of ticks, each stepped and shown, so both tallies count the same ones on every machine.
       const from = Number(await page.locator(".live-dock").getAttribute("data-live-tick"));
-      await playToTick(page, from + Number(process.env["NOOPOLIS_BUSY_TICKS"] ?? 480), 50);
+      await playToTick(page, from + Number(process.env["NOOPOLIS_BUSY_TICKS"] ?? 480), 50, { passing: "undrawn" });
       const busiest = await page.evaluate(() => {
         const t = (window as Window & { __tally?: { byPlace: Map<string, { visits: number; maxWait: number }> } }).__tally!;
         return [...t.byPlace.entries()].sort((a, b) => b[1].visits - a[1].visits).slice(0, 2).map(([id, v]) => ({ id, ...v }));
