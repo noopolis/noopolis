@@ -23,6 +23,17 @@ const plans = new WeakMap<CityMap, Plan>();
 
 const between = (a: Point2, b: Point2): number => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
+// The ring without the points the map sets on a straight side.
+function straightened(ring: readonly Point2[]): readonly Point2[] {
+  let points = ring;
+  for (let again = true; again && points.length > 4;) {
+    const at = points.findIndex((p, i) => projectOnSegment(p, points.at(i - 1)!, points[(i + 1) % points.length]!).distance < metres(0.13));
+    again = at >= 0;
+    if (again) points = points.filter((_, i) => i !== at);
+  }
+  return points;
+}
+
 // Which edges of each platform run along a track, and which are only the line where two halves of one platform meet.
 function planOf(map: CityMap): Plan {
   let plan = plans.get(map);
@@ -31,22 +42,24 @@ function planOf(map: CityMap): Plan {
   const sheds = shedFrames(map).map(({ building }) => building.rings);
   const covers = map.cover.filter(({ kind, rings: [ring] }) => {
     if (kind !== "platform" || !ring || ring.length < 3) return false;
-    const { u, v, lo, hi } = orientedBox(ring), probe = (t: number): Point2 => {
-      const a = lo[0] + (hi[0] - lo[0]) * t, b = (lo[1] + hi[1]) / 2;
-      return [u[0] * a + v[0] * b, u[1] * a + v[1] * b];
-    };
-    return [0.1, 0.3, 0.5, 0.7, 0.9].some((t) => sheds.some((rings) => inFootprint(probe(t), rings)));
+    return ring.some((a, i) => sheds.some((rings) => inFootprint(lerp2(a, ring[(i + 1) % ring.length]!, 0.5), rings)));
   });
   const tracks = map.rails.filter(({ kind }) => kind === "rail").map(({ points }) => points);
   const near = (p: Point2, line: readonly Point2[], reach: number): boolean => line.some((b, i) => i > 0 && projectOnSegment(p, line[i - 1]!, b).distance < reach);
   for (const cover of covers) {
-    const ring = cover.rings[0]!, others = covers.filter((other) => other !== cover).map(({ rings: [r] }) => [...r!, r![0]!]);
-    plan.covers.set(cover, ring.flatMap((a, i) => {
+    const ring = straightened(cover.rings[0]!), others = covers.filter((other) => other !== cover).map(({ rings: [r] }) => [...r!, r![0]!]);
+    const edges = ring.flatMap((a, i): Edge[] => {
       const b = ring[(i + 1) % ring.length]!, length = between(a, b), mid = lerp2(a, b, 0.5);
       if (length < 1e-4) return [];
       const kind = others.some((other) => near(mid, other, 0.03)) ? "seam" : tracks.some((track) => near(mid, track, TRACK_REACH)) ? "track" : "side";
-      return [{ a, b, length, kind } as const];
-    }));
+      return [{ a, b, length, kind }];
+    });
+    // Where the map leaves out a platform's own track (the works at 13 and 14), its long outer sides are still its edges.
+    if (!edges.some(({ kind }) => kind === "track") && ring.some((p) => tracks.some((track) => near(p, track, metres(10))))) {
+      const outer = edges.filter((edge, i) => edge.kind === "side" && edge.length > metres(8) && !isWell(edges, i));
+      for (const edge of outer) edge.kind = "track";
+    }
+    plan.covers.set(cover, edges);
   }
   return plan;
 }
@@ -55,7 +68,8 @@ function planOf(map: CityMap): Plan {
 export function drawAmsterdamStationPlatform(sink: BackdropSink, map: CityMap, cover: MapCover, y: number): boolean {
   if (!amsterdamHall(map)) return false;
   const edges = planOf(map).covers.get(cover);
-  if (!edges) return false;
+  // A platform no track runs along, such as the bus station's, is none of the railway's.
+  if (!edges?.some(({ kind }) => kind === "track")) return false;
   const ring = cover.rings[0]!, inward = signedArea(ring) > 0 ? 1 : -1;
   // A hole smaller than a stair is a pillar's foot in the map: the floor runs on round the pillar.
   const holes = cover.rings.slice(1).filter((hole) => Math.abs(signedArea(hole)) * CITY_UNIT ** 2 > 12);
@@ -68,10 +82,8 @@ export function drawAmsterdamStationPlatform(sink: BackdropSink, map: CityMap, c
     along += edge.length;
   }
   edges.forEach((edge, i) => {
-    const before = edges.at(i - 1)!, after = edges[(i + 1) % edges.length]!;
     if (edge.kind !== "side") return;
-    const well = edge.length > metres(3) && edge.length < metres(16) && [before, after].every((side) => side.kind === "side" && side.length < metres(4.5) && square(edge, side));
-    if (well) stair(sink, edge, before.length, inward, y);
+    if (isWell(edges, i)) stair(sink, edge, edges.at(i - 1)!.length, inward, y);
     else if (!isWellSide(edges, i)) railing(sink, edge.a, edge.b, y);
   });
   for (const hole of holes) holeStair(sink, hole, y);
@@ -80,6 +92,13 @@ export function drawAmsterdamStationPlatform(sink: BackdropSink, map: CityMap, c
 
 const square = (p: Edge, q: Edge): boolean =>
   Math.abs((p.b[0] - p.a[0]) * (q.b[0] - q.a[0]) + (p.b[1] - p.a[1]) * (q.b[1] - q.a[1])) < 0.35 * p.length * q.length;
+
+// The long side of an opening: two short sides stand square on it.
+function isWell(edges: readonly Edge[], i: number): boolean {
+  const edge = edges[i]!;
+  return edge.kind === "side" && edge.length > metres(3) && edge.length < metres(16) &&
+    [edges.at(i - 1)!, edges[(i + 1) % edges.length]!].every((side) => side.kind === "side" && side.length < metres(4.5) && square(edge, side));
+}
 
 function isWellSide(edges: readonly Edge[], i: number): boolean {
   const edge = edges[i]!;
