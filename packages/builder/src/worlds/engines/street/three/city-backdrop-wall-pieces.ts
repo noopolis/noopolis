@@ -22,6 +22,10 @@ const FOOT_SHADE = 0.72, PLOT_PROBE = 0.3;
 // The footprint edge a wall piece lies on (from its corner `a`), its window layout and its light.
 export interface Face { a: Point2; wall: FacadeWall; shade: number; roof?: readonly [number, number]; color: Rgb }
 
+/** Whether a restored photo front owns edge `i` of a ring of `count`: the front itself, and a `cheek` right beside it. */
+export const ownedByPhoto = (edges: ReadonlySet<number> | undefined, i: number, count: number, cheek = true): boolean =>
+  !!edges && (edges.has(i) || (cheek && (edges.has((i + count - 1) % count) || edges.has((i + 1) % count))));
+
 // A wall quad from (lo, hi) at p to (lo, hi) at r, with its facade coordinates: along the edge in bays, height
 // above the floor, and the roof line over the spot. Its foot darkens toward the ground storey, a shade that costs
 // no extra vertices.

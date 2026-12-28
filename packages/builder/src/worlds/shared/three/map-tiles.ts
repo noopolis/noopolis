@@ -6,26 +6,11 @@ import type { WorkSteps } from "../../core/index.ts";
 import { casterView, castsIntoView, EyeTiles, parallelDistance, viewFootprint, visibleChildren, type TileBox } from "./map-tiles-view.ts";
 import { viewMeshShare } from "./impostor-view.ts";
 import { TileFades } from "./map-tiles-fade.ts";
-import { MapTile, Resident, TileBuilds, type TileData } from "./map-tile.ts";
+import { MapTile, Resident, TileBuilds, type TileData, type TileStats } from "./map-tile.ts";
 
-export { MapTile, levelSteps, type TileData, type TileSpan } from "./map-tile.ts";
+export { MapTile, levelSteps, type TileData, type TileSpan, type TileStats } from "./map-tile.ts";
 export type { TileBox } from "./map-tiles-view.ts";
-// The night light of a map baked once into a four-channel texture over its ground: the light the lamps and the red
-// windows throw on the ground round them (first and second), sampled by every lit surface by its x and z, and where
-// those lights themselves are (third and fourth), which the water mirrors.
-export interface LightMap {
-  readonly width: number;
-  readonly height: number;
-  // Row by row from the near left corner, four bytes a texel.
-  readonly data: Uint8Array;
-  // The ground it spans: left, near, width and depth in units, and the ground's height.
-  readonly frame: readonly [number, number, number, number];
-  readonly floor: number;
-  // How high over the ground the lamp heads and the accent windows of the last two channels shine.
-  readonly sources: readonly [lamps: number, red: number];
-  // RGB colour of the city's signature night light (defaults to Amsterdam red [1, 0.07, 0.16]).
-  readonly accent?: readonly [number, number, number];
-}
+export type { LightMap } from "./light-map.ts";
 
 export interface TileLevel {
   // Offscreen buildings can still block the sun.
@@ -40,7 +25,7 @@ export interface TileLevel {
   readonly standIn?: number;
   // The lowest and highest y anything in a tile reaches, for culling.
   readonly floor: number; readonly ceiling: number;
-  readonly indoor?: boolean;
+  readonly indoor?: boolean; readonly first?: boolean; // `first`: its tiles build before the rest, also past the budget.
   // The ground a tile's drawing covers (its square and whatever overhangs it), or null when it draws nothing.
   box(column: number, row: number): TileBox | null;
   // The same drawing for the same tile every time, and optionally the same in steps, which the frames' slices share.
@@ -48,6 +33,9 @@ export interface TileLevel {
   buildInSteps?(column: number, row: number): WorkSteps<TileData>;
   // True while a tile's part of the map is still on its way (asking for it); its stand-in draws meanwhile.
   pending?(column: number, row: number): boolean;
+  // What a tile is drawn from besides the map, compared when the source's generation changes: a tile of another one is
+  // built anew, and the old one draws until then.
+  drawnFrom?(column: number, row: number): unknown;
 }
 
 export interface TileSource {
@@ -69,6 +57,8 @@ export interface TileSource {
   step?(deadline: number): void;
   // A count that changes whenever tile boxes may have changed (a part of the map came in or went).
   generation?(): number;
+  // True while something its tiles do not wait for is on its way, which will change the generation.
+  arriving?(): boolean;
 }
 
 // What a frame draws, in level order, and the tiles dropped since the last frame, whose GPU buffers can go. A tile
@@ -78,16 +68,6 @@ export interface TileFrame {
   shadowTiles?: readonly MapTile[];
   released: readonly MapTile[];
   fades?: ReadonlyMap<MapTile, number>;
-}
-
-export interface TileStats {
-  resident: number;
-  vertices: number;
-  // Tiles in view still to build or not yet drawn: draw again while any are.
-  pending: number;
-  built: number;
-  // The longest single tile build or preparation step so far, in milliseconds.
-  slowest: number;
 }
 
 export interface TileOptions {
@@ -118,6 +98,9 @@ export class MapTiles {
   private readonly now: () => number;
   private readonly resident = new Map<number, Resident>();
   private readonly building = new TileBuilds();
+  // Tiles drawn from what has changed since, and the ones replaced, which the frame that built the new ones still drew.
+  private readonly stale = new Set<number>();
+  private replaced: Resident[] = [];
   private readonly street: EyeTiles[] = [];
   private readonly boxes = new Map<number, TileBox | null>();
   private readonly grids: { columns: number; rows: number }[];
@@ -155,7 +138,7 @@ export class MapTiles {
   }
 
   stats(): TileStats {
-    return { resident: this.resident.size, vertices: this.total, pending: this.waiting, built: this.builds, slowest: this.worst };
+    return { resident: this.resident.size, vertices: this.total, pending: this.waiting + (this.source.arriving?.() ? 1 : 0), built: this.builds, slowest: this.worst };
   }
 
   resumeBuild(spent: () => boolean): void { this.building.resume(spent); }
@@ -163,6 +146,7 @@ export class MapTiles {
   // The tiles to draw in a view, building a few more.
   frame(view: AxisView, slice = this.slice, sun?: Vec3): TileFrame {
     const frame = ++this.frameNumber, start = this.now(), released: MapTile[] = [];
+    for (const held of this.replaced.splice(0)) held.release(released);
     this.waiting = 0;
     this.building.endSlice();
     // The first frame is a view's first paint, which has enough to do: the work every tile needs starts with the next.
@@ -177,6 +161,7 @@ export class MapTiles {
       this.boxes.clear();
       this.street.length = 0;
       this.building.clear();
+      for (const [key, held] of this.resident) if (held.from !== this.drawnFrom(key)) this.stale.add(key);
     }
     const tiles = new Set<MapTile>(), first: number[] = [], later: number[] = [];
     const drawn = new Map<number, MapTile>(), seen = new Set<number>(), levels = new Set<number>();
@@ -212,7 +197,7 @@ export class MapTiles {
           const tile = use(key);
           if (tile) draw(key, tile);
           else if (this.isPending(key)) this.waiting++;
-          else later.push(key);
+          else (level.first ? first : later).push(key);
         }
         return;
       }
@@ -238,6 +223,8 @@ export class MapTiles {
         children.forEach((key, i) => { if (!built[i]) { if (this.isPending(key)) this.waiting++; else later.push(key); } });
       }
     });
+    // Before the rest: what stands beside a tile that came with the change must fit it.
+    first.unshift(...[...this.stale].filter((key) => drawn.has(key)));
     // Camera tiles and their stand-ins take priority. Extra casters share the cache and build
     // budget, but never participate in camera LOD, crossfades, reflections or occlusion.
     if (sun && this.total > this.budget && (first.length || later.length)) this.evict(frame, released);
@@ -265,7 +252,8 @@ export class MapTiles {
     this.yielded = !this.yielded && !first.length && !!tiles.size && !!(queue.length || missing.length) && over();
     spent = this.yielded;
     for (const key of queue.concat(missing)) {
-      if (this.resident.has(key)) continue;
+      const old = this.resident.get(key);
+      if (old && !this.stale.has(key)) continue;
       if ((full && !standIns.has(key)) || spent || (made && this.now() - start + this.typical > slice)) {
         this.waiting += full ? 0 : 1;
         continue;
@@ -277,12 +265,14 @@ export class MapTiles {
       // A tile built in steps whose slice ran out goes on in the next frame.
       if (!data) { spent = true; this.waiting++; continue; }
       const spec = this.source.levels[level]!;
-      const held = new Resident(level, column, row, data, this.source.groundFloats ?? 7, frame, spec.until, !!spec.indoor);
+      const held = new Resident(level, column, row, data, this.source.groundFloats ?? 7, frame, spec.until, !!spec.indoor, this.drawnFrom(key));
       this.typical = this.builds ? this.typical * .8 + took * .2 : took;
       this.builds++;
       made++;
+      if (old) this.replaced.push(old);
+      this.stale.delete(key);
       this.resident.set(key, held);
-      this.total += held.tile.vertices;
+      this.total += held.tile.vertices - (old?.tile.vertices ?? 0);
       full = this.evict(frame, released);
     }
     // With every tile in view built, the source takes a step of what its tiles will want next.
@@ -306,8 +296,9 @@ export class MapTiles {
   // Every tile still held, now dropped.
   clear(): MapTile[] {
     const tiles: MapTile[] = [];
-    for (const held of this.resident.values()) held.release(tiles);
+    for (const held of [...this.replaced.splice(0), ...this.resident.values()]) held.release(tiles);
     this.resident.clear();
+    this.stale.clear();
     this.building.clear();
     this.fades?.clear();
     this.yielded = false;
@@ -336,10 +327,16 @@ export class MapTiles {
     for (const [key, held] of old) {
       if (this.total <= this.budget && frame - held.used <= this.idle) break;
       this.resident.delete(key);
+      this.stale.delete(key);
       this.total -= held.tile.vertices;
       held.release(released);
     }
     return this.total > this.budget;
+  }
+
+  private drawnFrom(key: number): unknown {
+    const level = this.source.levels[Math.floor(key / LEVEL)]!, place = key % LEVEL, { columns } = this.grids[Math.floor(key / LEVEL)]!;
+    return level.drawnFrom?.(place % columns, Math.floor(place / columns));
   }
 
   private isPending(key: number): boolean {

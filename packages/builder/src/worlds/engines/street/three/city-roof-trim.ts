@@ -8,13 +8,15 @@ import { PartyWalls } from "./city-backdrop-party.ts";
 import { drawRidgeCapsInSteps } from "./city-backdrop-real-roofs.ts";
 import { covers, heightAt, splitAtRidge } from "./city-backdrop-roof-line.ts";
 import type { BackdropSink } from "./city-backdrop-sink.ts";
+import { ownedByPhoto } from "./city-backdrop-wall-pieces.ts";
 import { drawEavesInSteps } from "./city-roof-eaves.ts";
 
 // The open runs of a shell's outer walls (no neighbour against them), split where its roof line folds or steps: a step a wall.
-function* openRuns(shell: Shell, party: PartyWalls<Shell>): WorkSteps<[Point2, Point2][]> {
+function* openRuns(shell: Shell, party: PartyWalls<Shell>, skipEdges?: ReadonlySet<number>): WorkSteps<[Point2, Point2][]> {
   const ring = shell.building.rings[0] ?? [], out: [Point2, Point2][] = [];
   const tallest = (other: Shell, at: Point2): number => heightAt(other, at[0], at[1]);
   for (const [i, a] of ring.entries()) {
+    if (ownedByPhoto(skipEdges, i, ring.length)) continue;
     const b = ring[(i + 1) % ring.length]!, dx = b[0] - a[0], dz = b[1] - a[1];
     for (const { from, to, neighbour, twin } of party.stretches(shell, a, b, tallest, shell.group)) {
       if (neighbour) continue;
@@ -28,12 +30,12 @@ function* openRuns(shell: Shell, party: PartyWalls<Shell>): WorkSteps<[Point2, P
 }
 
 /** A drawer of roofed buildings' trim, their walls judged against the `around` buildings' shells, in small steps. */
-export function roofTrimmer(around: readonly Shell[]): (sink: BackdropSink, shell: Shell) => WorkSteps<void> {
+export function roofTrimmer(around: readonly Shell[]): (sink: BackdropSink, shell: Shell, skipEdges?: ReadonlySet<number>) => WorkSteps<void> {
   const party = new PartyWalls<Shell>();
   for (const s of around) party.add(s, s.building.rings, s.group);
-  return function* (sink, s) {
+  return function* (sink, s, skipEdges) {
     if (!s.model || !s.covers) return;
     yield* drawRidgeCapsInSteps(sink, s.model, s.building.rings, s.covers);
-    yield* drawEavesInSteps(sink, s.model, s.building.rings, yield* openRuns(s, party), s.covers, (q) => party.touches(s, q));
+    yield* drawEavesInSteps(sink, s.model, s.building.rings, yield* openRuns(s, party, skipEdges), s.covers, (q) => party.touches(s, q));
   };
 }
