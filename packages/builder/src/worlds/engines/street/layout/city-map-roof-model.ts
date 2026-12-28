@@ -338,15 +338,25 @@ export function readRoofModel(data: readonly number[], at: number, frame: RoofFr
   const next = (): number => data[i++] ?? 0;
   const base = next() / DM, pieces: RoofPiece[] = [];
   for (let k = next(); k > 0; k--) {
-    const count = next(), corners: Point2[] = [];
-    let u = frame.lo[0], v = frame.lo[1];
-    for (let n = next(); n > 0; n--) corners.push([u += next() * REGION_STEP, v += next() * REGION_STEP]);
-    const [mu, mv] = corners.length ? middle(corners) : middle([frame.lo, frame.hi]), [mx, mz] = fromFrame(frame, mu, mv), planes: RoofPlane[] = [];
+    const count = next(), region: Point2[] = [], planes: RoofPlane[] = [];
+    let u = frame.lo[0], v = frame.lo[1], corners = next();
+    // Its box in the frame as it is read: a whole city's roofs open at once.
+    let [u0, v0] = corners ? [Infinity, Infinity] : frame.lo, [u1, v1] = corners ? [-Infinity, -Infinity] : frame.hi;
+    for (; corners > 0; corners--) {
+      u += next() * REGION_STEP;
+      v += next() * REGION_STEP;
+      region.push(fromFrame(frame, u, v));
+      if (u < u0) u0 = u;
+      if (u > u1) u1 = u;
+      if (v < v0) v0 = v;
+      if (v > v1) v1 = v;
+    }
+    const [mx, mz] = fromFrame(frame, (u0 + u1) / 2, (v0 + v1) / 2);
     for (let n = count; n > 0; n--) {
       const h = next() / DM, gu = next() * slope, gv = next() * slope;
       planes.push({ h, x: mx, z: mz, gx: gu * frame.u[0] + gv * frame.v[0], gz: gu * frame.u[1] + gv * frame.v[1] });
     }
-    pieces.push(corners.length ? { planes, region: corners.map(([a, b]) => fromFrame(frame, a, b)) } : { planes });
+    pieces.push(region.length ? { planes, region } : { planes });
   }
   return [{ pieces, base }, i];
 }
