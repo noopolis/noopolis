@@ -9,12 +9,9 @@ export const GARDEN_TAG = FINISH_OFFSET + id.gardenPlaster;
 
 export const romeMasonryChunk = `
 vec2 romeSlope=vec2(0.);
-// How far along an upright face a point lies. The slope comes from derivatives and shivers from pixel to pixel, which
-// far from the middle of the map would shake the masonry apart: it is measured along the nearer axis, in even steps.
-float romeAcross(vec3 p, vec3 N) {
-  bool x = abs(N.z) > abs(N.x);
-  return (x ? p.x : p.z) * (floor(8. * length(N.xz) / max(max(abs(N.x), abs(N.z)), .1) + .5) / 8.);
-}
+// How far along an upright face a point lies: read on the nearer axis, as the named finishes do. The slope comes from
+// derivatives and shivers from pixel to pixel; times a place far from the middle of the map it would shake the masonry apart.
+float romeAcross(vec3 p, vec3 N) { return abs(N.z) > abs(N.x) * 1.07 ? p.x : p.z; }
 // Rain runs under the eaves and damp that rises from the ground, over any kind of wall.
 vec3 romeWeather(vec3 c, vec2 p, float seed, float top, float fp) {
   float run = texture(ancientTile, vec2(p.x * .71 + seed * .37, p.y * .031)).g * .65 + texture(ancientTile, vec2(p.x * 2.6, p.y * .07 + seed * .11)).g * .35;
@@ -55,7 +52,7 @@ vec3 romePlaster(vec3 paint, vec2 p, float seed, float age, bool bricks, float d
   coat = mix(coat, dadoPaint, max(painted, line * .7) * (1. - .55 * smoothstep(.50, .72, a.g)) * step(.01, dado));
   coat *= 1. + .34 * broad + .20 * trowel + .15 * (a.g - .5) + .12 * (b.r - .5) * (1. - smoothstep(.02, .09, fp));
   // Plaster falls first at the foot and in broad patches. A lip of shadow shows how thick it was.
-  float loss = texture(ancientTile, p * .13 + o.yx).g * .56 + a.g * .30 + b.g * .14 + .13 * (1. - smoothstep(.0, .75, p.y));
+  float loss = texture(ancientTile, p * .13 + o.yx).g * .58 + texture(ancientTile, p * .34 + o, 1.5).g * .32 + texture(ancientTile, p * 1.21 + o, 2.).g * .10 + .13 * (1. - smoothstep(.0, .75, p.y));
   float edge = loss - (.70 - .13 * age), bare = smoothstep(.0, .010 + fp * .15, edge);
   if (bare <= 0. || fp > .3) return coat;
   vec3 under = bricks ? faceFinish(vec3(.62, .45, .34), ${id.latericium}., p, fp) : ancientRubble(p, b.rg - .5, seed, seed * .5 == floor(seed * .5), fp) * .86;
@@ -111,6 +108,12 @@ vec3 romeModel(vec3 c, vec3 p, vec3 N) {
   if (abs(N.y) > .3 || fp > .34 || luma < .30 || c.r < c.g * 1.24 || c.r < c.b * 1.5) return ancientModelSurface(c, p, N);
   vec2 uv = vec2(romeAcross(p, N), p.y);
   return mix(c, romeBrick(c, uv, floor(dot(abs(N.xz), vec2(9., 5.))), fp), 1. - smoothstep(.12, .34, fp));
+}
+// Marble and travertine that weathered in the open: ivory in the sun, and by night no brighter than the walls round them.
+vec3 romeStone(vec3 c, vec3 paint, float kind, float night) {
+  float marble = float(kind == ${id.whiteMarble}.), stone = marble + float(kind == ${id.limestone}.);
+  vec3 worn = mix(c, paint * vec3(1.05, .98, .87), .40) * mix(mix(1.20, 1.40, marble), .80, night);
+  return mix(c, worn, min(stone, 1.));
 }
 vec3 romeGarden(vec3 c, vec3 p, vec3 N, float kind) {
   float fp = length(fwidth(p));

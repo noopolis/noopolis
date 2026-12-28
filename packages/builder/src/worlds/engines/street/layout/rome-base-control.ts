@@ -15,8 +15,8 @@ export const ROME_BASE_TERRAIN_COLS = 136;
 export const ROME_BASE_COVERS = 28;
 /** The base grove the Aventine replaced: its slot stays, as a one-point ring, so the covers after it keep their index. */
 export const ROME_GHOST_COVER = 14;
-/** Trees planted before the yards between the blocks of the other regions; the trees of those yards follow them. */
-const EARLIER_TREES = 2273;
+/** Trees planted before the Quirinal and the yards between the blocks of the other regions; the trees of those follow them. */
+const EARLIER_TREES = 2260;
 const CHUNK = 100;
 /** The north of the city: every building and tree with a centre z (scene units) below this lies in Campus Martius,
  *  Transtiberim or the centre, clear of the Aventine. */

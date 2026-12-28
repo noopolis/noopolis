@@ -5,7 +5,7 @@
 // seven floats: position, colour, surface (its code plus the laying angle over pi as the fraction). No three.js here.
 
 import { ancientGroundChunk, ancientUniforms, romeGroundChunk, romeGroundState } from "./ancient-ground-chunks.ts";
-import { groundDetailChunk } from "./ground-detail-chunks.ts";
+import { brickSize, groundDetailChunk } from "./ground-detail-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
@@ -41,8 +41,7 @@ const buildGroundVertex = (withNormals: boolean): string => `precision highp flo
 in vec3 position;
 in vec3 color;
 in float surface;${withNormals ? "\nin vec3 normal;" : ""}
-uniform mat4 projectionMatrix; ${eyeDepthUniform}
-uniform mat4 modelMatrix;
+uniform mat4 projectionMatrix; uniform mat4 modelMatrix; ${eyeDepthUniform}
 out vec3 albedo;
 out vec3 world;${withNormals ? "\nout vec3 vNormal;\nout float waterCoverage;" : ""}
 out float wheelOffset;
@@ -75,6 +74,7 @@ export const groundTerrainVertexShader = buildGroundVertex(true);
 // Sizes in units (2.4 m), drawn somewhat over life size so they read from the street view: clinker 40 x 20 cm,
 // sidewalk tiles 43 cm, setts 26 cm, kerb stones a metre.
 function buildGroundFragmentShader(withNormals: boolean, detailed: boolean): string {
+  const brick = brickSize(detailed);
   return `precision highp float;
 in vec3 albedo;
 in vec3 world;${withNormals ? "\nin vec3 vNormal;\nin float waterCoverage;" : ""}
@@ -242,25 +242,25 @@ ${detailed ? "  if(ancientMaterial>.5&&ancientMaterial<1.5)c=romeGround(c,code,u
   }else if(streetFinish&&(code<12.5||abs(code-14.)<.5||abs(code-17.)<.5)){
     c=paving(c,u,p,px,n);
   }else if(code<6.5){
-    vec3 b=bond(u,.11,1.2);
+    vec3 b=bond(u,${brick(".055", ".11")},1.2);
     float tone=hash(b.xy+7.);
-    c*=.84+.26*tone*sharp(.11,px)+.06*n;
-    c*=1.-.45*joint(b.z,.008,px)*sharp(.09,px);
+    c*=.84+.26*tone*sharp(${brick(".055", ".11")},px)+.06*n;
+    c*=1.-.45*joint(b.z,${brick(".0038", ".008")},px)*sharp(${brick(".045", ".09")},px);
   }else if(code<7.5){
-    vec3 b=herring(vec2(u.x+u.y,u.y-u.x)*.7071,.085);
+    vec3 b=herring(vec2(u.x+u.y,u.y-u.x)*.7071,${brick(".0417", ".085")});
     float tone=hash(b.xy*1.7+3.);
-    c*=.86+.24*tone*sharp(.085,px)+.05*n;
-    c*=1.-.5*joint(b.z,.007,px)*sharp(.07,px);
+    c*=.86+.24*tone*sharp(${brick(".0417", ".085")},px)+.05*n;
+    c*=1.-.5*joint(b.z,${brick(".0028", ".007")},px)*sharp(${brick(".034", ".07")},px);
   }else if(code<9.5){
     float repair=smoothstep(.55,.75,noise(p*.6));
     c*=.95+.05*n+.07*(fine-.5)-.05*repair;
     c*=1.+(.12*hash(p*60.)-.06)*sharp(.02,px);
   }else if(code<10.5){
-    vec2 q=u/.18,f=fract(q);
+    vec2 q=u/${brick(".125", ".18")},f=fract(q);
     float tone=hash(floor(q)+19.);
-    c*=.91+.12*tone*sharp(.18,px)+.04*n;
-    vec2 e=min(f,1.-f)*.18;
-    c*=1.-.4*joint(min(e.x,e.y),.006,px)*sharp(.14,px);
+    c*=.91+.12*tone*sharp(${brick(".125", ".18")},px)+.04*n;
+    vec2 e=min(f,1.-f)*${brick(".125", ".18")};
+    c*=1.-.4*joint(min(e.x,e.y),${brick(".0032", ".006")},px)*sharp(${brick(".0975", ".14")},px);
   }else if(code<11.5){
     float q=u.x/.42,e=min(fract(q),1.-fract(q))*.42;
     c*=.95+.08*hash(vec2(floor(q),3.))+.04*fine;

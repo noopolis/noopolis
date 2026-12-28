@@ -141,11 +141,12 @@ export function appendPassengers(out: (BodyPart | BodyTraffic)[], item: BodyTraf
       ...(shared ? sharedPlace(rider,lookWhole(shared),shared.scale) : { mesh: rider.fallbackMesh, at, scale: rider.scale }), id, cabin,
       turn: heading === undefined ? item.turn : [Math.cos(heading), Math.sin(heading)],
       step: 0, ink: rider.ink, rig: rider.posture === "riding" ? item.riderRig : undefined, ...(look && { palette: look.palette }), ...(item.alpha !== undefined && { alpha: item.alpha }),
+      ...(rider.roomLight && { roomLight: rider.roomLight }),
     });
   }
   if (item.canopy) {
     const alpha = (focused ? Math.min(item.canopy.alpha, .14) : item.canopy.alpha) * (item.alpha ?? 1);
     out.push({ mesh: item.canopy.mesh, id: (item.id ?? "vehicle") + "/canopy", at: item.at, scale: item.scale,
-      turn: item.turn, step: 0, ink: item.ink, alpha, rig: item.rig });
+      turn: item.turn, step: 0, ink: item.ink, alpha, rig: item.rig, ...(item.roomLight && { roomLight: item.roomLight }) });
   }
 }

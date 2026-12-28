@@ -183,6 +183,7 @@ describe("City-authentic station screens, clocks and signs", () => {
       assert.ok(instances.length >= 2, `${c.id} should render live station instances`);
       const litScreens = instances.filter((inst) => inst.id.startsWith("station-screen/"));
       assert.ok(litScreens.length >= 1 && litScreens.every((inst) => inst.roomLight === 4), `${c.id} lit screens must carry roomLight=4 for daytime brightness`);
+      assert.ok(litScreens.every((inst) => !inst.mesh.surfaceData), `${c.id} screens are plain models, so the close vehicle shading leaves them alone`);
     }
   });
 

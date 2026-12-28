@@ -111,7 +111,7 @@ export function bibliothecaFixtures(frame: PlaceFrame): FloorFixtures[] {
   for (const u of [-13, -6.5, 6.5, 13]) { s.box(u, 2.4, 0, 3.4, 1.2, 0.78, p.wood); for (const e of EACH) s.bench(u, 2.4 + e * 1.3, 3, 0.4); s.box(u, 2.4, 0.78, 0.9, 0.5, 0.06, p.lime); s.box(u + 1.2, 2.4, 0.78, 0.12, 0.12, 0.4, p.bronze); s.box(u + 1.2, 2.4, 1.18, 0.14, 0.14, 0.12, p.flame); }
   god(s, "Minerva, keeper of the books", 0, V - 2.4, 2.6, -90, { pose: "armed", attribute: "spear-shield", headgear: "helmet" });
   for (const u of ROW(10, -U + 2, U - 2)) s.column(u, -V + 1, 0.04, 0.4, 4.2, "corinthian", p.granite, p.marble);
-  s.label("Greek books from the library of Trajan", -8, V - 2, 4); s.label("Reading hall", 7, 2.4, 2.4); s.label("Copyists", x + 6, 0, 2);
+  s.label("Greek books from the library of Trajan", -8, V - 2, 4); s.label("Reading hall", 7, 2.4, 2.4); s.label("Desks of the copyists", x + 6, 0, 2);
   return s.faces();
 }
 

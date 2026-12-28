@@ -2,6 +2,7 @@
 // frames. No DOM and no three.js.
 import { inOneStep, type WorkSteps } from "../../core/index.ts";
 import type { TileProp } from "./map-tiles-view.ts";
+import type { StreetCarPlacement } from "./street-car-catalog.ts";
 
 const PAINTING_FLOATS = 12;
 
@@ -15,6 +16,7 @@ export interface TileData {
   block?: boolean;
   landmarks?: readonly { start: number; model: Float32Array }[];
   props?: readonly TileProp[];
+  cars?: readonly StreetCarPlacement[];
   flats: Float32Array;
   facades?: Float32Array;
   ground?: Float32Array;
@@ -41,6 +43,7 @@ export class MapTile {
   readonly mergedBlock: boolean;
   readonly landmarks: NonNullable<TileData["landmarks"]>;
   readonly props: readonly TileProp[];
+  readonly cars: readonly StreetCarPlacement[];
   readonly indoor: boolean;
   private data: TileData | null;
   constructor(level: number, column: number, row: number, data: TileData, facadeFloats = 10, groundFloats = 7, indoor = false) {
@@ -51,6 +54,7 @@ export class MapTile {
     this.landmarks = data.landmarks ?? [];
     this.indoor = indoor;
     this.props = data.props ?? [];
+    this.cars = data.cars ?? [];
     this.flats = data.flats.length / 6;
     this.facades = (data.facades?.length ?? 0) / facadeFloats;
     this.groundFloats = groundFloats;

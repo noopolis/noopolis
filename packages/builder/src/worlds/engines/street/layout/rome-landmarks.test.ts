@@ -14,6 +14,7 @@ import { cityMapScene } from "./city-map-scene.ts";
 import { cityById } from "./city-registry.ts";
 import { romeHouseholds, romeSociety } from "../../../../simulation/cities/index.ts";
 import { cityMapLayout } from "./city-map-layout.ts";
+import { GROUND_Y } from "./city-map-levels.ts";
 import { COLOSSEUM_TOP } from "./rome-landmark-arena.ts";
 import { ROME_BRICK_LOOK, ROME_STONES } from "./skin-rome-landmarks.ts";
 
@@ -34,8 +35,11 @@ test("all 272 AD 320 Rome landmarks draw valid geometry, terrain elevation and n
 
     const mesh = citySolids();
     const top = builder.draw(mesh, map, building);
-    const minRise = building.use === "ruin" ? 0.5 : 2;
-    assert.ok(Number.isFinite(top) && top > building.base + minRise, `${areaId} top=${top} base=${building.base}`);
+    // The stairs of Serapis climb the hill, whose top the map gives as their base: they rise 20 m over the street at their foot.
+    const stairs = areaId === "scalae-serapidis", base = stairs ? GROUND_Y + Math.min(...building.rings[0]!.map(([x, z]) => map.groundOffset(x, z))) : building.base;
+    // The altar of the fire of Nero is no house: an open altar on its steps, 2.6 m high at least.
+    const minRise = stairs ? 20 / CITY_UNIT : areaId === "ara-incendii" ? 2.6 / CITY_UNIT : building.use === "ruin" ? 0.5 : 2;
+    assert.ok(Number.isFinite(top) && top > base + minRise, `${areaId} top=${top} base=${base}`);
     assert.ok(mesh.vertexCount > 36, `${areaId} vertexCount=${mesh.vertexCount}`);
     if (builder.plan) {
       const plan = builder.plan(map, building, [[{ name: "Hall", type: "office", people: [] }]]);

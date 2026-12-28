@@ -195,7 +195,9 @@ for (const area of hideEsquilineB ? [] : INFILL_OTHER_AREAS) {
   parcels.covers.push(...more.covers);
   parcels.barriers.push(...more.barriers);
 }
-const infill = { ...(hideQuirinal ? parcels : yieldPlots(parcels, newest, drawnWays.filter((w) => w.quirinal), footprintOverlap)), buildings: hideQuirinal ? parcels.buildings : supersedeInStreets(parcels.buildings, drawnWays, new Set(newest), footprintOverlap) };
+// Every street and door path the earlier city did not have.
+const earlierWays = new Set(before.drawnWays.map((w) => JSON.stringify(w.points))), laterWays = drawnWays.filter((w) => !earlierWays.has(JSON.stringify(w.points)));
+const infill = { ...(hideQuirinal ? parcels : yieldPlots(parcels, newest, laterWays, footprintOverlap)), buildings: hideQuirinal ? parcels.buildings : supersedeInStreets(parcels.buildings, drawnWays, new Set(newest), footprintOverlap) };
 // Then the ground the Quirinal leaves open, round everything that stands there and where an earlier plot gave way.
 const plots = buildInfill(hideQuirinal ? [] : [quirinalWithin(proj), ...INFILL_AREAS, ...INFILL_OTHER_AREAS], [...cleared.filter((b) => !b.superseded), ...servian, ...infill.buildings.filter((b) => !b.superseded)], [...openCovers, ...infill.covers], drawnWays, water, { quirinal: true }, doorGround(cleared));
 const groundCovers = [...allCovers, ...infill.covers, ...quirinal.covers, ...plots.covers];
