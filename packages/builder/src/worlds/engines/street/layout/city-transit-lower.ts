@@ -13,6 +13,7 @@ import {
 } from "./city-transit-hubs.ts";
 import { viaductProfile } from "./city-transit-elevation.ts";
 import { stitchCircuitPaths, validTransitCircuit } from "./city-transit-stitch.ts";
+import { RAIL_OFFSET, stationTracks } from "./city-station-tracks.ts";
 import { traceTramCircuitOnRails } from "./city-tram-track.ts";
 import { alignSegmentToUndergroundStations, undergroundLineElevation } from "./city-transit-underground-track.ts";
 import type { Point2 } from "./street-path-types.ts";
@@ -138,6 +139,8 @@ interface BuiltLine {
   targetFleet: number;
   bodySize: number[];
   stagger: number;
+  /** Where the line's own tracks lie apart, the stops they belong to: a train starts from a station once, not from each track. */
+  stations?: ReadonlyMap<string, Point2> | undefined;
 }
 
 interface PlacedBody {
@@ -161,9 +164,9 @@ function placeVehicle(item: BuiltLine, round: number, placed: PlacedBody[], bodi
   const preferred = (stopAfterTicks(item.stops, first, (round * loopTicks(item.stops)) / item.targetFleet) + item.stagger) % item.stops.length;
   for (let offset = 0; offset < item.stops.length; offset++) {
     const stop = item.stops[(preferred + offset) % item.stops.length]!;
-    const at = stop.path[0]!.slice(1);
-    if (overlapsAny(at, radius, placed)) continue;
-    placed.push({ at, radius });
+    const at = stop.path[0]!.slice(1), station = item.stations?.get(stop.id), place = station ? [station[0], at[1]!, station[1]] : at;
+    if (overlapsAny(place, radius, placed)) continue;
+    placed.push({ at: place, radius });
     bodies[`${item.serviceId}/${round + 1}`] = {
       at, size: item.bodySize, service: { line: item.serviceId, start: stop.id },
     };
@@ -260,10 +263,11 @@ export function installCityTransitLines(
       path: number[][];
       edge?: boolean | undefined;
     }
-    const lineOffset = tramCircuit ? 0 : isSurfaceRail ? 0.55 * residentScale : laneOffset;
+    const tracks = isSurfaceRail ? stationTracks(network.cityId, line) : undefined;
+    const lineOffset = tramCircuit ? 0 : isSurfaceRail ? RAIL_OFFSET * residentScale : laneOffset;
     const circuit: CircuitEntry[] = [];
     for (let i = 0; i < k - 1; i++) {
-      const stop = line.stops[i]!, shifted = offsetPolyline(segments[i]!, lineOffset);
+      const stop = line.stops[i]!, shifted = tracks ? [...tracks.out[i]!] : offsetPolyline(segments[i]!, lineOffset);
       const aligned = isUndergroundSubway
         ? alignSegmentToUndergroundStations(shifted, network.stations, line.id, "forward", line.hubIds[i]!, line.hubIds[i + 1]!, line.points)
         : shifted;
@@ -278,7 +282,7 @@ export function installCityTransitLines(
     for (let i = k - 1; i >= 1; i--) {
       const revIdx = k - 1 - i;
       const rawRev = tramCircuit ? tramCircuit.reverse[revIdx]! : [...segments[i - 1]!].reverse();
-      const stop = line.stops[i]!, shifted = offsetPolyline(rawRev, lineOffset);
+      const stop = line.stops[i]!, shifted = tracks ? [...tracks.back[revIdx]!] : offsetPolyline(rawRev, lineOffset);
       const aligned = isUndergroundSubway
         ? alignSegmentToUndergroundStations(shifted, network.stations, line.id, "reverse", line.hubIds[i]!, line.hubIds[i - 1]!, line.points)
         : shifted;
@@ -286,7 +290,7 @@ export function installCityTransitLines(
       const travelTicks = Math.max(2, Math.round((segmentLength(seg) * CITY_UNIT) / speedMps / tickSeconds));
       const dwellTicks = stop.dwellSeconds ? Math.max(1, Math.round(stop.dwellSeconds / tickSeconds)) : baseDwell;
       circuit.push({
-        stopId: i === k - 1 ? stop.id : `${stop.id}-r`, name: stop.name, hubId: line.hubIds[i]!, at: stop.at,
+        stopId: i === k - 1 ? stop.id : `${stop.id}-r`, name: stop.name, hubId: line.hubIds[i]!, at: tracks?.stops[i] ?? stop.at,
         dwellTicks, travelTicks, path: buildCourse(seg, heightAt), ...(stop.edge && { edge: true }),
       });
     }
@@ -321,7 +325,8 @@ export function installCityTransitLines(
     const corridorKey = `${line.mode}:${mapped[0] ?? line.hubIds[0]}:${mapped.at(-1) ?? line.hubIds[k - 1]}`;
     const stagger = corridorCount.get(corridorKey) ?? 0;
     const edgeIds = circuit.filter(entry => entry.edge).map(entry => entry.stopId);
-    const item = { edgeStops: new Set(edgeIds), serviceId, stops, targetFleet, bodySize: sizeForMode(line.mode, residentScale, line.underground), stagger };
+    const item = { edgeStops: new Set(edgeIds), serviceId, stops, targetFleet, bodySize: sizeForMode(line.mode, residentScale, line.underground), stagger,
+      stations: tracks && new Map(line.stops.flatMap(({ id, at }) => [[id, at], [`${id}-r`, at]] as const)) };
     if (!placeVehicle(item, 0, placed, world.bodies)) {
       warn();
       continue;
