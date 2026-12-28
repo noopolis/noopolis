@@ -8,13 +8,15 @@ import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { signedArea } from "../layout/city-map-clip.ts";
 import { projectOnSegment } from "../layout/city-map-plane.ts";
 import { shedFrames } from "../layout/city-map-sheds.ts";
-import { rgb, triangulate, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
+import { Surface, surfaceOf, type SurfaceId } from "../../../shared/three/index.ts";
+import { rgb, triangulate, type BackdropSink, type GroundSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
 import { edgeFace, lerp2 } from "./city-detail-parts.ts";
+import { Layer } from "./city-ground-layers.ts";
 import { amsterdamHall } from "./amsterdam-train-hall.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 const ASPHALT = rgb("#474541"), SIDE = rgb("#5a5751"), COPING = rgb("#85827a"), BLOCK = rgb("#cfccc2"), RIB = rgb("#a39e91"), GROOVE = rgb("#5d5a52"), BALLAST = rgb("#6f6b65");
-const STEP = rgb("#8f8c85"), RISER = rgb("#5f5d58"), WELL = rgb("#2a2b2c"), RAIL = rgb("#3b403f"), PANEL = rgb("#7d8a8f");
+const STEP = rgb("#8f8c85"), RISER = rgb("#5f5d58"), WELL = rgb("#2a1d0e"), RAIL = rgb("#3b403f"), PANEL = rgb("#7d8a8f");
 const TRACK_REACH = metres(2.7), RAILING = metres(1.05), RISE = metres(0.17);
 
 interface Edge { a: Point2; b: Point2; length: number; kind: "track" | "seam" | "side"; bare?: true }
@@ -64,24 +66,38 @@ function planOf(map: CityMap): Plan {
   return plan;
 }
 
-/** Draws a platform under the station's roofs; false for any other platform and look. */
-export function drawAmsterdamStationPlatform(sink: BackdropSink, map: CityMap, cover: MapCover, y: number): boolean {
-  if (!amsterdamHall(map)) return false;
-  const edges = planOf(map).covers.get(cover);
-  // A platform no track runs along, such as the bus station's, is none of the railway's.
-  if (!edges?.some(({ kind }) => kind === "track")) return false;
-  const ring = cover.rings[0]!, inward = signedArea(ring) > 0 ? 1 : -1;
-  // A hole smaller than a stair is a pillar's foot in the map: the floor runs on round the pillar.
-  const holes = cover.rings.slice(1).filter((hole) => Math.abs(signedArea(hole)) * CITY_UNIT ** 2 > 12);
-  for (const [a, b, c] of triangulate([ring, ...holes])) sink.triangle([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], ASPHALT, 0.98);
-  const closed = [...ring, ring[0]!];
-  for (let i = 0; i + 1 < closed.length; i++) edgeFace(sink, closed, i, GROUND_Y, y, SIDE);
+// The edges of a platform under the station's roofs. One no track runs along, such as the bus station's, is none of them.
+function edgesOf(map: CityMap, cover: MapCover): readonly Edge[] | undefined {
+  const edges = amsterdamHall(map) ? planOf(map).covers.get(cover) : undefined;
+  return edges?.some(({ kind }) => kind === "track") ? edges : undefined;
+}
+const inwardOf = (cover: MapCover): number => signedArea(cover.rings[0]!) > 0 ? 1 : -1;
+// A hole smaller than a stair is a pillar's foot in the map: the floor runs on round the pillar.
+const openingsOf = (cover: MapCover): (readonly Point2[])[] => cover.rings.slice(1).filter((hole) => Math.abs(signedArea(hole)) * CITY_UNIT ** 2 > 12);
+
+/** Paves a platform under the station's roofs, its floor over every street and track bed of the map's ground. */
+export function amsterdamStationPaving(ground: GroundSink, map: CityMap, cover: MapCover, y: number): void {
+  const edges = edgesOf(map, cover);
+  if (!edges) return;
+  const inward = inwardOf(cover), floor = surfaceOf(Surface.asphalt);
+  for (const [a, b, c] of triangulate([cover.rings[0]!, ...openingsOf(cover)])) {
+    ground.triangle(Layer.raisedFloor, [a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], ASPHALT, floor);
+  }
   let along = 0;
   for (const edge of edges) {
-    if (edge.kind === "track") trackEdge(sink, edge, inward, y, along);
-    if (edge.bare) trackBed(sink, edge, inward);
+    if (edge.kind === "track") trackEdge(ground, edge, inward, y, along);
+    if (edge.bare) trackBed(ground, edge, inward);
     along += edge.length;
   }
+}
+
+/** Draws the sides, stairs and railings of such a platform; false for any other platform and look. */
+export function drawAmsterdamStationPlatform(sink: BackdropSink, map: CityMap, cover: MapCover, y: number): boolean {
+  const edges = edgesOf(map, cover);
+  if (!edges) return false;
+  const ring = cover.rings[0]!, inward = inwardOf(cover);
+  const closed = [...ring, ring[0]!];
+  for (let i = 0; i + 1 < closed.length; i++) edgeFace(sink, closed, i, GROUND_Y, y, SIDE);
   edges.forEach((edge, i) => {
     if (edge.kind !== "side") return;
     if (isWell(edges, i)) stair(sink, edge, edges.at(i - 1)!.length, inward, y);
@@ -91,7 +107,7 @@ export function drawAmsterdamStationPlatform(sink: BackdropSink, map: CityMap, c
       if (short < 0.4) railing(sink, lerp2(edge.a, edge.b, short), lerp2(edge.a, edge.b, 1 - short), y);
     }
   });
-  for (const hole of holes) holeStair(sink, hole, y);
+  for (const hole of openingsOf(cover)) holeStair(sink, hole, y);
   return true;
 }
 
@@ -112,12 +128,13 @@ function isWellSide(edges: readonly Edge[], i: number): boolean {
 }
 
 // The stone edge, the safety squares and the guide strip, `d` metres in from a track's edge.
-function trackEdge(sink: BackdropSink, { a, b, length }: Edge, inward: number, y: number, along: number): void {
+function trackEdge(ground: GroundSink, { a, b, length }: Edge, inward: number, y: number, along: number): void {
   const nx = -(b[1] - a[1]) / length * inward, nz = (b[0] - a[0]) / length * inward;
   const at = (s: number, d: number, lift: number): Point3 => { const p = lerp2(a, b, s / length); return [p[0] + nx * metres(d), y + lift, p[1] + nz * metres(d)]; };
-  const strip = (s0: number, s1: number, d0: number, d1: number, color: Rgb, lift: number): void =>
-    sink.quad(at(s0, d0, lift), at(s1, d0, lift), at(s1, d1, lift), at(s0, d1, lift), color);
-  strip(0, length, 0, 0.34, COPING, 0.003);
+  const turn = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  const strip = (s0: number, s1: number, d0: number, d1: number, color: Rgb, lift: number, surface: SurfaceId = Surface.paint): void =>
+    ground.quad(Layer.raisedFloor, at(s0, d0, lift), at(s1, d0, lift), at(s1, d1, lift), at(s0, d1, lift), color, surfaceOf(surface, turn));
+  strip(0, length, 0, 0.34, COPING, 0.001, Surface.coping);
   if (length < metres(1)) return;
   strip(0, length, 0.95, 1.27, RIB, 0.003);
   for (const d of [1.02, 1.11, 1.2]) strip(0, length, d - 0.015, d + 0.015, GROOVE, 0.006);
@@ -126,9 +143,9 @@ function trackEdge(sink: BackdropSink, { a, b, length }: Edge, inward: number, y
 }
 
 // The ballast bed of a track taken up for the works.
-function trackBed(sink: BackdropSink, { a, b, length }: Edge, inward: number): void {
+function trackBed(ground: GroundSink, { a, b, length }: Edge, inward: number): void {
   const wide = -metres(4.6) * inward / length, nx = -(b[1] - a[1]) * wide, nz = (b[0] - a[0]) * wide, y = GROUND_Y + 0.045;
-  sink.quad([a[0], y, a[1]], [b[0], y, b[1]], [b[0] + nx, y, b[1] + nz], [a[0] + nx, y, a[1] + nz], BALLAST);
+  ground.quad(Layer.raisedTrack, [a[0], y, a[1]], [b[0], y, b[1]], [b[0] + nx, y, b[1] + nz], [a[0] + nx, y, a[1] + nz], BALLAST, surfaceOf(Surface.gravel));
 }
 
 function railing(sink: BackdropSink, a: Point2, b: Point2, y: number): void {

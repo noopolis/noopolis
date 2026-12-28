@@ -12,6 +12,8 @@ import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { BackdropSink, FacadeSink, GroundSink } from "./city-backdrop-sink.ts";
 import { LAYERS } from "./city-ground-layers.ts";
 import { TILE, type DetailIndex } from "./city-detail-index.ts";
+import { RAILWAY_PLATFORM_Y } from "../layout/city-map-levels.ts";
+import { amsterdamStationPaving } from "./amsterdam-station-platform.ts";
 import { islandBallast } from "./berlin-station-track.ts";
 import { isFriedrichstrasse, islandTrack } from "./berlin-friedrichstrasse.ts";
 import { islandPaving } from "./berlin-platform-paving.ts";
@@ -60,6 +62,7 @@ function* buildDetailTile(index: () => DetailIndex, extra: DetailExtra | undefin
     }
     for (const cover of items.platforms) if (isFriedrichstrasse(detail.map.city, cover)) islandPaving(ground, cover);
   }
+  for (const cover of items.platforms) amsterdamStationPaving(ground, detail.map, cover, RAILWAY_PLATFORM_Y);
   drawAncientSites(sink, detail, items);
   if (mapsWindowRooms(detail.map)) drawRedRoomFurniture(sink, detail.map, items.square);
   yield;

@@ -2,7 +2,7 @@
 // lattice arches, a band of frosted glass low on each side, grey boards above it and a raised light along the ridge.
 import { renderLook } from "../../../core/index.ts";
 import { illuminated, type MeshSink } from "../../../shared/three/index.ts";
-import { orientedBox, outlook, type Point, type Point2 } from "../../../shared/layout/index.ts";
+import { orientedBox, type Point, type Point2 } from "../../../shared/layout/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import type { MapBuilding } from "../layout/city-map-buildings.ts";
@@ -19,8 +19,8 @@ const LOUVRE = "#a9b1b3", GLASS = "#eef3f4", OUTER_GLASS = "#4e5859", LAMP = "#f
 interface Paint { steel: string; web: string; board: string; low: string; roof: string; bar: string; frame: string;
   /** The angle the side glass goes up to, and whether glass or boards close the ridge. */
   glassTop: number; light: boolean }
-const OLD: Paint = { steel: "#3b403f", web: "#4c5150", board: "#4f4d47", low: "#9d9a8e", roof: "#747c7e", bar: "#6b7070", frame: "#ecede8", glassTop: 42, light: true };
-const YOUNG: Paint = { steel: "#8f989a", web: "#a3abac", board: "#626867", low: "#9aa0a0", roof: "#a9b0b1", bar: "#a7afb0", frame: "#aeb5b5", glassTop: 73, light: false };
+const OLD: Paint = { steel: "#3b403f", web: "#4c5150", board: "#38352e", low: "#9d9a8e", roof: "#747c7e", bar: "#6b7070", frame: "#ecede8", glassTop: 42, light: true };
+const YOUNG: Paint = { steel: "#8f989a", web: "#a3abac", board: "#4a4d4a", low: "#9aa0a0", roof: "#a9b0b1", bar: "#a7afb0", frame: "#aeb5b5", glassTop: 73, light: false };
 const paintOf = ({ building }: ShedFrame): Paint => building.name === "Zuidkap" || building.name === "Noordkap" ? OLD : YOUNG;
 /** How much of the frosted panes one sees: thicker than the plain sheds' clear glass. */
 export const HALL_GLASS_ALPHA = 0.55;
@@ -108,7 +108,7 @@ function cityName(m: MeshSink, { at, from, to }: Arch, frame: ShedFrame): void {
   [...text].forEach((letter, n) => [...LETTERS[letter]!.replaceAll(" ", "")].forEach((on, i) => {
     if (on === "0") return;
     const a = start + step * (3 + n * 6 + i % 5), high = (58 - Math.floor(i / 5) * 5.2) * DEG, low = high - 5.2 * DEG, over = metres(0.1);
-    m.face([at(a, water, low, over), at(a + step, water, low, over), at(a + step, water, high, over), at(a, water, high, over)], "#a9503f", 0.95);
+    m.face([at(a, water, low, over), at(a + step, water, low, over), at(a + step, water, high, over), at(a, water, high, over)], "#8f4637", 0.95);
   }));
 }
 
@@ -123,8 +123,8 @@ export function amsterdamHallShed(m: MeshSink, pane: MeshSink, map: CityMap, fra
       for (let i = 0; i + 1 < STEPS.length; i++) {
         const low = STEPS[i]!, high = STEPS[i + 1]!, ridge = low >= RIDGE - 1e-6;
         const sheet = (over: number, top = over): Point[] => [at(a0, side, low, over), at(a1, side, low, over), at(a1, side, high, top), at(a0, side, high, top)];
-        if (ridge && paint.light) pane.face(sheet(lightOver(low), lightOver(high)), outlook(GLASS), 0.95);
-        else if (!ridge && (low >= LOW - 1e-6 && high <= glassTop)) pane.face(sheet(0), outlook(GLASS), 0.95);
+        if (ridge && paint.light) pane.face(sheet(lightOver(low), lightOver(high)), GLASS, 0.95);
+        else if (!ridge && (low >= LOW - 1e-6 && high <= glassTop)) pane.face(sheet(0), GLASS, 0.95);
         else {
           m.face(sheet(metres(0.07)), paint.roof, side > 0 ? 0.95 : 0.88);
           m.face(sheet(-metres(0.07)), low < LOW ? paint.low : paint.board, 0.82);
@@ -187,7 +187,7 @@ function screen(m: MeshSink, pane: MeshSink, { at }: Arch, side: 1 | -1, a: numb
   const foot = (angle: number, by = 0): Point => { const p = at(a + by, side, angle); return [p[0]!, level, p[2]!]; };
   for (let i = 0; i + 1 < STEPS.length; i++) {
     const low = STEPS[i]!, high = STEPS[i + 1]!;
-    pane.face([foot(low), foot(high), at(a, side, high), at(a, side, low)], outlook(GLASS), 0.85);
+    pane.face([foot(low), foot(high), at(a, side, high), at(a, side, low)], GLASS, 0.85);
     m.face([foot(low, off), foot(high, off), at(a + off, side, high), at(a + off, side, low)], OUTER_GLASS, 0.9);
     bar(m, at(a, side, low, RAISED * 0.3), at(a, side, high, RAISED * 0.3), metres(0.5), steel);
   }
@@ -202,13 +202,13 @@ function screen(m: MeshSink, pane: MeshSink, { at }: Arch, side: 1 | -1, a: numb
   }
 }
 
-const HOUSE = "#454d4b", HOUSE_DARK = "#343a39", SHUTTER = "#c3b283", HOUSE_ROOF = "#5b6361";
+const HOUSE = "#2f3734", HOUSE_DARK = "#222725", SHUTTER = "#a8986a", HOUSE_ROOF = "#3d4543";
 
 // A stone deck a step over the quay.
 function promenade(m: MeshSink, ring: readonly Point2[], origin: P3): void {
   const top = GROUND_Y + metres(0.9), at = ([x, z]: Point2, y: number): Point => [x - origin[0], y, z - origin[2]];
-  for (const [a, b, c] of triangulate([ring])) m.face([at(a, top), at(b, top), at(c, top)], "#b4b0a7", 0.96);
-  ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]!; m.face([at(a, GROUND_Y), at(b, GROUND_Y), at(b, top), at(a, top)], "#8d8a83", 0.85); });
+  for (const [a, b, c] of triangulate([ring])) m.face([at(a, top), at(b, top), at(c, top)], "#837e74", 0.96);
+  ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]!; m.face([at(a, GROUND_Y), at(b, GROUND_Y), at(b, top), at(a, top)], "#6b665d", 0.85); });
 }
 
 /** The old signal house on its iron legs over the platform, and the gutter between the two northern roofs. */

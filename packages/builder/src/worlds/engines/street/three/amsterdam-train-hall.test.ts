@@ -6,9 +6,10 @@ import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { GROUND_Y, RAILWAY_PLATFORM_Y, TRACK_Y } from "../layout/city-map-levels.ts";
 import { pointInRing, projectOnSegment } from "../layout/city-map-plane.ts";
 import { shedFrames } from "../layout/city-map-sheds.ts";
-import { drawAmsterdamStationPlatform } from "./amsterdam-station-platform.ts";
+import { amsterdamStationPaving, drawAmsterdamStationPlatform } from "./amsterdam-station-platform.ts";
 import { inAmsterdamHall } from "./amsterdam-train-hall.ts";
-import { BackdropSink } from "./city-backdrop-sink.ts";
+import { BackdropSink, GroundSink } from "./city-backdrop-sink.ts";
+import { LAYERS } from "./city-ground-layers.ts";
 import { trainShedBodies } from "./city-train-sheds.ts";
 
 const map = cityMap("amsterdam"), sheds = shedFrames(map);
@@ -59,6 +60,9 @@ describe("the roofs of Amsterdam Centraal in the detailed look", () => {
       const sink = new BackdropSink(1 << 14, "amsterdam");
       if (!drawAmsterdamStationPlatform(sink, map, cover, RAILWAY_PLATFORM_Y)) continue;
       platforms++;
+      const ground = new GroundSink(LAYERS, 1 << 10);
+      amsterdamStationPaving(ground, map, cover, RAILWAY_PLATFORM_Y);
+      expect(ground.result().ground.length, cover.name).toBeGreaterThan(0);
       const raw = sink.result();
       let high = -Infinity;
       for (let i = 0; i < raw.length; i += 6) {
@@ -72,11 +76,14 @@ describe("the roofs of Amsterdam Centraal in the detailed look", () => {
   });
 
   it("leave the other looks as they were", () => {
-    const sink = new BackdropSink(1 << 10, "amsterdam");
+    const sink = new BackdropSink(1 << 10, "amsterdam"), ground = new GroundSink(LAYERS, 1 << 10);
     for (const look of ["current", "pixel"] as const) {
       setRenderLook(look);
-      for (const cover of map.cover) expect(drawAmsterdamStationPlatform(sink, map, cover, RAILWAY_PLATFORM_Y)).toBe(false);
+      for (const cover of map.cover) {
+        expect(drawAmsterdamStationPlatform(sink, map, cover, RAILWAY_PLATFORM_Y)).toBe(false);
+        amsterdamStationPaving(ground, map, cover, RAILWAY_PLATFORM_Y);
+      }
     }
-    expect(sink.floats).toBe(0);
+    expect([sink.floats, ground.result().ground.length]).toEqual([0, 0]);
   });
 });
