@@ -37,13 +37,20 @@ function assignFlatBedrooms(level: StreetRoom[], own: readonly StreetRoom[]): vo
     level.push(created);
     beds.push(created);
   }
+  // Give each logical bedroom (e.g. a child's room) its own room on the flat's floor when space allows.
+  while (beds.length < own.length && level.length < 7) {
+    const extra: StreetRoom = { ...own[beds.length]!, people: [] };
+    const after = level.lastIndexOf(beds[beds.length - 1]!);
+    level.splice(after >= 0 ? after + 1 : level.length, 0, extra);
+    beds.push(extra);
+  }
   // A compact flat shares its last bedroom instead of spilling into the next household.
   for (const [i, room] of own.entries()) {
     const bed = beds[Math.min(i, beds.length - 1)];
     if (!bed) continue;
     if (i < beds.length) {
-      const keepName = bed.name;
-      Object.assign(bed, room, { name: keepName || room.name, people: [...room.people] });
+      const keepName = room.child ? room.name : (bed.name || room.name);
+      Object.assign(bed, room, { name: keepName, people: [...room.people] });
     } else {
       bed.people.push(...room.people);
     }
@@ -65,6 +72,18 @@ export function sharedHome(city: City, building: MapBuilding, grid: FootprintGri
     const own = (place.plan as StreetPlan).floors.flat().filter((r) => r.type === "bedroom" && r.people.length > 0);
     const level = home.floors[floor];
     if (level) assignFlatBedrooms(level, own);
+  }
+  // When a multi-bedroom family flat adds a room on one floor, insert a study before the kitchen on smaller sibling
+  // flats so the kitchen/living swap lands Living comedor in the wide glazed end bay (preserving TVs and en-suite links).
+  if (flats.length) {
+    const widest = Math.max(...home.floors.map((level) => level.length));
+    for (const level of home.floors) {
+      while (level.length < widest) {
+        const at = level.findIndex((r) => r.type === "kitchen");
+        const study: StreetRoom = { type: "spare-office", name: "Escritorio", set: "study", people: [] };
+        level.splice(at >= 0 ? at : level.length, 0, study);
+      }
+    }
   }
   return home;
 }

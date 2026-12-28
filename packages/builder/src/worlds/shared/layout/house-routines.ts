@@ -193,7 +193,7 @@ export function houseRoomSpot(
   const places = passage.homePlaces, seats = places?.filter(p => !p.use && !p.window);
   const work = task && task !== "work" ? places?.find(p => p.use === task) : undefined;
   const found = roomType === "bedroom" ? places?.find(p => p.resident === personId)
-    : work ?? seats?.[roomType === "bath" ? 0 : memberIndex];
+    : work ?? seats?.[roomType === "bath" ? 0 : memberIndex] ?? (seats?.length ? seats[memberIndex % seats.length] : undefined);
   if (!found) return undefined;
   const slot = task === "work" && found.rest ? { ...found, rest: { ...found.rest, kind: "desk" as const } } : found;
   return spotOf(site, memberIndex, floor, target.floor, act ? withAct(slot, act) : slot, roomType);

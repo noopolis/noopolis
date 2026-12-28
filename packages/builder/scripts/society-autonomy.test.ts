@@ -100,6 +100,7 @@ describe("decoupled autonomous perception and wake rhythm", () => {
   it("wakes parents immediately when a child calls Mom/Mamá or Dad/Papá at home", () => {
     const { where, world, wakes } = setup();
     where["lucia"] = { place: "flat", moving: false, activity: "read" };
+    where["alma"] = { place: "flat", moving: false, activity: "read" };
     world.speak("alma", "Where is the string, Mamá?", "normal");
     expect(wakes).toContain("lucia:called?");
   });
@@ -139,5 +140,19 @@ describe("decoupled autonomous perception and wake rhythm", () => {
     expect(autonomy.selectWakes(20, new Set()).some((a) => a.id === "lucia")).toBe(false);
     autonomy.wake("lucia", "a message", 20);
     expect(autonomy.selectWakes(30, new Set()).some((a) => a.id === "lucia")).toBe(true);
+  });
+
+  it("blocks normal-voice chat across closed home rooms (kitchen/bathroom/bedroom) unless shouting", () => {
+    const { where, world, wakes } = setup();
+    where["diego"] = { place: "flat", moving: false, activity: "stove" };
+    where["alma"] = { place: "flat", moving: false, activity: "bath" };
+    where["lucia"] = { place: "flat", moving: false, activity: "read" };
+    wakes.length = 0;
+    world.speak("diego", "Coffee is almost ready, Alma.", "normal");
+    // Closed bedroom & bathroom doors muffle normal kitchen speech to gist only — neither Alma nor Lucía wakes to chat.
+    expect(wakes).toEqual([]);
+    // Calling out loudly across the flat (`shout`) carries clearly and wakes them.
+    world.speak("diego", "Alma, breakfast!", "shout");
+    expect(wakes.some((w) => w.startsWith("alma:called"))).toBe(true);
   });
 });

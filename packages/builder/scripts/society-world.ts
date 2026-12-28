@@ -1,7 +1,4 @@
-// The world layer of a mind run (TOOLS_DESIGN.md sections 3 to 5): each place's bundles at run time, where each
-// agent stands inside a place, what it holds and holds out, what it heard and has not read yet. Speech goes through
-// the hearing rule once, when it is said. Every change is appended to the run's world record, so a replay with the
-// same seed and the same calls hears and holds the same.
+// World layer of a mind run: places' bundles, spots, held items, and hearing (all recorded for replay).
 import {
   actionChoices, addItem, bankingPackage, bodyHearing, crowdQuiet, defaultBundles, hear, heldEntry, heldItemBundles, madeItem, mergedGist, openAccount, placeSetup, spotDistance,
   thingEntry, tillOf, type Account, type ActionSetup, type AttachedBundle, type DressRules, type Earshot, type Item, type PlaceSetup, type Volume, type WakeInput, type WakePerson,
@@ -9,12 +6,10 @@ import {
 import { clothingWake, dressAgent, type Dress } from "./society-clothing.ts";
 import type { DecisionTargets } from "./chat-decision.ts";
 import { closedHours, type AgentMindSpec, type MindPlace, type WorldView } from "./society-bodies.ts";
+import { homeRoomOf, homeSignVisible } from "./society-home-rooms.ts";
 import { aboard, leavableStop, lineNameOf, NO_TRANSIT, stopNameOf, vehicleId, type Riding } from "./society-transit.ts";
 
-/** A place as the world layer runs it: its bundles resolved, its display kind and whether it is outdoors. */
 export interface WorldPlace extends MindPlace { setup: PlaceSetup; label: string }
-
-/** A place as the world runs it; bundles a package provides run only when `packages` lists it. */
 export const worldPlace = (place: MindPlace & { bundles?: AttachedBundle[]; members?: string[]; label?: string }, packages: readonly string[] = []): WorldPlace => ({
   ...place, label: place.label ?? (place.kind === "park" ? "park" : place.kind),
   setup: placeSetup(place.bundles?.length ? place.bundles : defaultBundles(place.kind === "park"), { members: place.members ?? [], packages }),
@@ -127,7 +122,8 @@ export function createWorld(options: WorldOptions) {
     const where = view.where(id);
     return where.place && !where.moving && !where.riding ? transit().lines[where.place] ?? [] : [];
   };
-  const earshot = (id: string): Earshot => ({ spot: of(id).spot, outside: of(id).outside });
+  const roomOf = (id: string): string | undefined => homeRoomOf(placeOf(id)?.kind, of(id).spot, view.where(id).activity);
+  const earshot = (id: string): Earshot => { const room = roomOf(id); return { spot: of(id).spot, outside: of(id).outside, ...(room && { room }) }; };
   /** Whether two agents stand next to each other: same place, same spot (or both just inside). */
   const nextTo = (a: string, b: string): boolean => {
     const pa = placeOf(a), pb = placeOf(b);
@@ -221,8 +217,9 @@ export function createWorld(options: WorldOptions) {
       heardBy.push(listenerId);
       heardDetails.push({ agent: listenerId, ...got, speaker: got.speaker ?? undefined });
       const awaited = listener.waitingFor && !/^\d{1,2}:\d{2}$/.test(listener.waitingFor) && got.text.toLowerCase().includes(listener.waitingFor.toLowerCase().replace(/^@/, ""));
+      const sameRoom = !at.room || !listenerAt.room || at.room === listenerAt.room;
       if (called || awaited) { if (called) someoneCalled = true; options.wake(listenerId, called ? (got.text.includes("?") ? "called?" : "called") : "heard " + listener.waitingFor); }
-      else if (got.band === "clear" || got.band === "partial") ambientWakes.push([listenerId, got.text.includes("?") ? "heard?" : "heard"]);
+      else if (got.band === "clear" || (got.band === "partial" && (sameRoom || got.text.includes("?")))) ambientWakes.push([listenerId, got.text.includes("?") ? "heard?" : "heard"]);
     }
     if (!someoneCalled) for (const [listenerId, why] of ambientWakes) options.wake(listenerId, why);
     return { heardBy, heardDetails };
@@ -245,8 +242,8 @@ export function createWorld(options: WorldOptions) {
   function signsInSight(id: string): string[] {
     const place = placeOf(id);
     if (!place) return [];
-    const at = of(id);
-    return place.setup.signs.filter((sign) => !at.outside && (sign.big || !sign.at || sign.at === at.spot)).map((sign) => sign.text);
+    const at = of(id), room = roomOf(id);
+    return place.setup.signs.filter((sign) => !at.outside && (sign.big || !sign.at || sign.at === at.spot) && homeSignVisible(sign.text, room)).map((sign) => sign.text);
   }
 
   function people(id: string): WakePerson[] {
@@ -255,7 +252,7 @@ export function createWorld(options: WorldOptions) {
     return options.agents.filter((agent) => agent.id !== id && placeOf(agent.id) === place).map((agent) => {
       const other = of(agent.id);
       const offer = offers.find((entry) => entry.from === agent.id && entry.to === id);
-      const at = other.spot ?? (other.outside ? "the door, outside" : undefined);
+      const at = other.spot ?? (other.outside ? "the door, outside" : roomOf(agent.id));
       return { name: agent.name + " @" + handles.get(agent.id), staff: isStaff(agent.id, place), at, since: other.since, sitting: other.sitting, offers: offer && heldEntry(offer.item) };
     });
   }
@@ -286,7 +283,7 @@ export function createWorld(options: WorldOptions) {
       place: place && { name: place.name, kind: place.label },
       walkingTo: where.riding && !aboard(where.riding) ? "the stop for the " + lineNameOf(transit(), where.riding.line)
         : where.moving ? options.places.find((entry) => entry.id === where.to)?.name : undefined,
-      spot: agent.spot ?? (agent.outside ? "door, outside" : undefined),
+      spot: agent.spot ?? (agent.outside ? "door, outside" : roomOf(id)),
       rules: [place?.setup.rules ?? "", cityRules(id, place?.id)].filter(Boolean).join("\n"),
       people: people(id),
       things: [

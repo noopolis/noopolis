@@ -4,6 +4,7 @@
 import { networkName, phoneRoom, reachableNetworks, type NetworkSpec, type WakeParts } from "@noopolis/model";
 import { hash, type AgentMindSpec, type WorldView } from "./society-bodies.ts";
 import { activityPhrase, dayStamp, nowDoing } from "./society-focus.ts";
+import { homeRoomOf } from "./society-home-rooms.ts";
 import { listMemories } from "./society-memory.ts";
 import { recallMemories } from "./society-memory-recall.ts";
 import { networkRoom } from "./society-networks.ts";
@@ -85,15 +86,17 @@ export function createAutonomy(options: AutonomyOptions) {
     const priority = priorityOf(reason);
     const sec = tickSec();
     const h = hash(seed + "/lag/" + id + "/" + atBeat + "/" + reason);
-    const range = reason === "called?" || reason === "heard?"
-      ? [5, 20]
-      : /^a message$/i.test(reason)
-        ? [15, 45]
-        : /^(?:offered |health|emergency|107|arrived|neighbor arrived|schedule)/i.test(reason)
-          ? [5, 15]
-          : priority >= 2
-            ? [10, 30]
-            : [15, 50];
+    const range = reason === "called?" || reason === "called"
+      ? [8, 24]
+      : reason === "heard?"
+        ? [10, 28]
+        : /^a message$/i.test(reason)
+          ? [15, 45]
+          : /^(?:offered |health|emergency|107|arrived|neighbor arrived|schedule)/i.test(reason)
+            ? [5, 15]
+            : priority >= 2
+              ? [12, 32]
+              : [18, 50];
     const [minSec = 5, maxSec = 20] = range;
     const span = Math.max(1, maxSec - minSec + 1);
     const targetSec = minSec + (h % span);
@@ -105,9 +108,18 @@ export function createAutonomy(options: AutonomyOptions) {
     }
   };
 
+  const roomOf = (id: string): string | undefined => homeRoomOf(world.placeOf(id)?.kind, world.of(id).spot, view.where(id).activity);
+
   const peersIn = (placeId: string | undefined, excludeId: string): AgentMindSpec[] => {
     if (!placeId) return [];
-    return agents.filter((agent) => agent.id !== excludeId && !view.where(agent.id).sleeping && !view.where(agent.id).moving && view.where(agent.id).place === placeId);
+    const myRoom = roomOf(excludeId);
+    return agents.filter((agent) => {
+      if (agent.id === excludeId) return false;
+      const w = view.where(agent.id);
+      if (w.sleeping || w.moving || w.place !== placeId) return false;
+      const theirRoom = roomOf(agent.id);
+      return !myRoom || !theirRoom || myRoom === theirRoom;
+    });
   };
 
   /** Checks if an autonomous agent's planned day leg just arrived so its own mind can decide whether to leave or stay. */
@@ -162,7 +174,7 @@ export function createAutonomy(options: AutonomyOptions) {
       if (at < restUntil) continue;
       const peers = peersIn(here.place, spec.id);
       const act = here.activity;
-      const intervalMin = !peers.length || (act && QUIET_ACT.has(act)) ? 18 : act && AMBIENT_ACT.has(act) ? 6 : 3;
+      const intervalMin = !peers.length || (act && QUIET_ACT.has(act)) ? 18 : act && AMBIENT_ACT.has(act) ? 7 : 5;
       const interval = Math.max(4, intervalMin * beatsPerMinute);
       const phase = hash(seed + "/wake/" + spec.id) % interval;
       if (at === 0 ? phase < Math.max(1, Math.ceil(interval / 2)) : at % interval === phase) {
@@ -193,7 +205,7 @@ export function createAutonomy(options: AutonomyOptions) {
     const here = view.where(id);
     const peers = peersIn(here.place, id);
     const act = here.activity;
-    const baseMin = waitingFor ? 12 : !peers.length || (act && QUIET_ACT.has(act)) ? 18 : act && AMBIENT_ACT.has(act) ? 6 : 3;
+    const baseMin = waitingFor ? 12 : !peers.length || (act && QUIET_ACT.has(act)) ? 18 : act && AMBIENT_ACT.has(act) ? 7 : 5;
     const jitter = hash(seed + "/rest/" + id + "/" + at) % 3;
     quietUntil.set(id, at + Math.max(3, (baseMin + jitter) * beatsPerMinute));
   };
@@ -262,17 +274,18 @@ export function createAutonomy(options: AutonomyOptions) {
       }
     }
 
-    // 4. Physical presence transitions (bumping / entering / leaving — only when staying in the same room).
+    // 4. Physical presence transitions (bumping / entering / leaving — tracked per place+room).
+    const roomKey = (here.place ?? "") + "/" + (roomOf(spec.id) ?? "");
     const nowPeerIds = new Set(peersIn(here.place, spec.id).map((agent) => agent.id));
     const prevPeers = lastPeers.get(spec.id);
     const presenceNotes: string[] = [];
-    if (prevPeers && prevPeers.place === here.place) {
+    if (prevPeers && prevPeers.place === roomKey) {
       const entered = [...nowPeerIds].filter((id) => !prevPeers.ids.has(id)).map((id) => specOf.get(id)?.name ?? id);
       const left = [...prevPeers.ids].filter((id) => !nowPeerIds.has(id)).map((id) => specOf.get(id)?.name ?? id);
       if (entered.length) presenceNotes.push("Just walked in: " + entered.join(", ") + ".");
       if (left.length) presenceNotes.push("Just stepped out: " + left.join(", ") + ".");
     }
-    lastPeers.set(spec.id, { place: here.place, ids: nowPeerIds });
+    lastPeers.set(spec.id, { place: roomKey, ids: nowPeerIds });
 
     // 5. Cue-triggered involuntary memory recall: skip when all memories fit in the session's initial `Memories:` block
     // (<= 12 entries), and require 2+ distinct cue words while excluding speech already heard on this wake.

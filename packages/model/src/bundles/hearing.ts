@@ -18,12 +18,19 @@ export function bodyHearing(senses?: Senses): Hearing {
   return { body, hearing: 1, gist: true };
 }
 
-/** Where a body is inside one space: its spot, and whether that spot is outside the walls (a terrace). */
-export interface Earshot { spot?: string | undefined; outside: boolean }
+/** Where a body is inside one space: its spot, whether that spot is outside the walls (a terrace), and its indoor room when known. */
+export interface Earshot { spot?: string | undefined; outside: boolean; room?: string | undefined }
 
-/** Metres between two positions in one place: same spot 1 m, other spot 4 m, and an open wall between inside and
- * outside adds 8 m. Different places are different spaces: closed walls, no sound (null). */
+const CLOSED_ROOMS = new Set(["bathroom", "bath", "bedroom", "child's room", "child’s room"]);
+
+/** Metres between two positions in one place: same spot 1 m, other spot 4 m, different open rooms 7 m, closed-door
+ * rooms (bedroom/bathroom) 13 m (normal speech muffles to gist, shouting carries clearly), and an open wall between
+ * inside and outside adds 8 m. Different places are different spaces: closed walls, no sound (null). */
 export function spotDistance(a: Earshot, b: Earshot): number {
+  if (a.room && b.room && a.room !== b.room) {
+    const closed = CLOSED_ROOMS.has(a.room.toLowerCase()) || CLOSED_ROOMS.has(b.room.toLowerCase());
+    return (closed ? 13 : 7) + (a.outside !== b.outside ? 8 : 0);
+  }
   const base = (a.spot ?? "") === (b.spot ?? "") ? 1 : 4;
   return base + (a.outside !== b.outside ? 8 : 0);
 }

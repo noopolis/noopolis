@@ -51,4 +51,16 @@ describe("hearing", () => {
   it("merges gist lines from one spot", () => {
     expect(mergedGist([{ who: "someone", text: "someone with a raised voice at the bar" }, { who: "Max", text: "Max with a raised voice at the bar" }])).toBe("two people with a raised voice at the bar");
   });
+
+  it("attenuates speech across closed indoor home rooms so normal talk muffles to gist while shouting carries clearly", () => {
+    const kitchen = { outside: false, room: "kitchen" };
+    const bath = { outside: false, room: "bathroom" };
+    const living = { outside: false, room: "living room" };
+    expect(spotDistance(kitchen, bath)).toBe(13);
+    expect(spotDistance(kitchen, living)).toBe(7);
+    expect(hear(line({ at: kitchen, volume: "normal" }), listener({ at: bath }), 1, "run")?.band).toBe("gist");
+    expect(hear(line({ at: kitchen, volume: "whisper" }), listener({ at: bath }), 1, "run")).toBeNull();
+    expect(hear(line({ at: kitchen, volume: "shout" }), listener({ at: bath }), 1, "run")?.band).toBe("clear");
+    expect(hear(line({ at: kitchen, volume: "normal" }), listener({ at: living }), 1, "run")?.band).toBe("partial");
+  });
 });
