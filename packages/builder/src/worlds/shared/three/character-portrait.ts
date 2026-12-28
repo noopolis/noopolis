@@ -2,13 +2,14 @@
 // (person-glb-layer.ts, person-custom.ts), on one shared renderer, copied into the caller's canvas. Head and
 // shoulders, or the whole body at rest with the arms let down. Browser only: the renderer and its canvas come from
 // the DOM at call time.
-import { Color, DirectionalLight, HemisphereLight, PerspectiveCamera, Quaternion, Scene, Vector3, WebGLRenderer, type Object3D } from "three";
+import { Color, DirectionalLight, HemisphereLight, PerspectiveCamera, Quaternion, Scene, Vector3, type Object3D, type WebGLRenderer } from "three";
 import type { CustomLook } from "@noopolis/model";
 import { loadCharacterFile } from "#person-characters";
 import { applyCustomLook } from "./person-custom.ts";
 import { fitClothes, type FittedClothes } from "./person-glb-fitted.ts";
 import { parsePersonGlb, type PersonCharacter } from "./person-glb.ts";
 import { personRig } from "./person-glb-rig.ts";
+import { webglRenderer } from "./webgl-renderer.ts";
 
 export type PortraitFrame = "face" | "body";
 
@@ -49,7 +50,7 @@ export async function drawCharacterPortrait(canvas: HTMLCanvasElement, look: Cus
   if (!loaded || !context || !custom) return false;
   const doc = globalThis.document;
   try {
-    renderer ??= new WebGLRenderer({ canvas: doc.createElement("canvas"), antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer ??= webglRenderer({ canvas: doc.createElement("canvas"), antialias: true, alpha: true, preserveDrawingBuffer: true });
   } catch {
     return false;
   }
