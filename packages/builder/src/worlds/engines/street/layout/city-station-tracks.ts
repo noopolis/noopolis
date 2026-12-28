@@ -71,8 +71,8 @@ export function stationTracks(cityId: string, line: TrackLine): StationTracks | 
 const followers = new WeakMap<StationTracks, { out: RailFollower; back: RailFollower; way: readonly Station[] }>();
 
 /** Follows the track a train of a service runs on, by the way it heads; undefined where the mapped rails alone tell it. */
-export function serviceTrack(cityId: string, service: string | undefined, x: number, z: number, heading: number): RailFollower | undefined {
-  const id = service?.replace(/^line-/, "");
+export function serviceTrack(cityId: string, service: unknown, x: number, z: number, heading: number): RailFollower | undefined {
+  const id = typeof service === "string" ? service.replace(/^line-/, "") : undefined;
   if (!id || !KNOWN[cityId]?.[id]) return undefined;
   const line = cityTransit(cityId)?.lines.find((other) => other.id === id), tracks = line && !line.underground ? stationTracks(cityId, line) : undefined;
   if (!tracks) return undefined;

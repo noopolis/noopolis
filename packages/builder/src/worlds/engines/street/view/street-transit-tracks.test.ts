@@ -25,8 +25,8 @@ it("lets a train that changes tracks roll across, and never jump to the rail bes
         cars.forEach((car, index) => {
           const last = before?.[index]?.at;
           if (!last) return;
-          const slip = Math.abs((car.at[2] - last[2]!) * Math.cos(car.heading) - (car.at[0] - last[0]!) * Math.sin(car.heading)) * CITY_UNIT;
-          if (slip > SLIP) slips.push(`${way} car ${index} ${slip.toFixed(1)} m at ${car.at[0].toFixed(0)}, ${car.at[2].toFixed(0)}`);
+          const slip = Math.abs((car.at[2]! - last[2]!) * Math.cos(car.heading) - (car.at[0]! - last[0]!) * Math.sin(car.heading)) * CITY_UNIT;
+          if (slip > SLIP) slips.push(`${way} car ${index} ${slip.toFixed(1)} m at ${car.at[0]!.toFixed(0)}, ${car.at[2]!.toFixed(0)}`);
         });
         before = cars; looks++;
       }
