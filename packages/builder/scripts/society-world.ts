@@ -222,7 +222,7 @@ export function createWorld(options: WorldOptions) {
       heardDetails.push({ agent: listenerId, ...got, speaker: got.speaker ?? undefined });
       const awaited = listener.waitingFor && !/^\d{1,2}:\d{2}$/.test(listener.waitingFor) && got.text.toLowerCase().includes(listener.waitingFor.toLowerCase().replace(/^@/, ""));
       if (called || awaited) { if (called) someoneCalled = true; options.wake(listenerId, called ? (got.text.includes("?") ? "called?" : "called") : "heard " + listener.waitingFor); }
-      else if (got.band === "clear") ambientWakes.push([listenerId, got.text.includes("?") ? "heard?" : "heard"]);
+      else if (got.band === "clear" || got.band === "partial") ambientWakes.push([listenerId, got.text.includes("?") ? "heard?" : "heard"]);
     }
     if (!someoneCalled) for (const [listenerId, why] of ambientWakes) options.wake(listenerId, why);
     return { heardBy, heardDetails };

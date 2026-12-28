@@ -61,7 +61,7 @@ const runModel = (choice: HeadlessOptions["model"], options: Pick<HeadlessOption
     source: "endpoint", ref: "endpoint/" + choice.model, provider: "endpoint", model: choice.model, baseUrl: choice.baseUrl,
     key: choice.apiKey ?? process.env["SUBSCRIPTIONS_PROXY_KEY"] ?? process.env["OPENAI_API_KEY"] ?? "",
     headers: { "X-Caller": options.caller ?? process.env["NOOPOLIS_CALLER"] ?? "noopolis" },
-    historyWakes: options.historyWakes ?? 20,
+    historyWakes: options.historyWakes ?? 16,
   };
 
 async function design(target: string): Promise<{ project: Society; root: string }> {

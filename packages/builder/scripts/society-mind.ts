@@ -130,7 +130,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   // The world layer: bundles at run time, spots, items, hearing. Wakes it asks for run on the next beat.
   const packages = options.packages ?? [];
   const world = createWorld({ seed: options.seed, agents, places: options.places.map((place) => worldPlace(place, packages)), view, packages, wake: (id, why) => { wakeAgent(id, why); }, clothing: options.clothing });
-  const autonomy = createAutonomy({ mind, world, view, transport, agents, seed: options.seed, startDate: options.startDate, track: flight.track });
+  const autonomy = createAutonomy({ mind, world, view, transport, networks, agents, seed: options.seed, startDate: options.startDate, track: flight.track });
   autonomyRef.current = autonomy;
   // Every model call, recorded once for the observer (never the world): who asked, the context, reply, tokens and ticks.
   const watch = modelCalls((kind, fields) => records.model({ minute: view.minute, time: view.time, tick: view.tick ?? 0, kind, ...fields }), () => view.tick ?? 0);
@@ -181,7 +181,8 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     }, spec.id);
     const contacts = agents.filter((agent) => agent.id !== spec.id).map((agent) => agent.name + " @" + (world.handles.get(agent.id) ?? agent.id)).join(", ");
     const bank = agentMemory(mind, spec.id);
-    const base = [...verbs, ...bank.tools];
+    // Live endpoint sessions use automatic associative recall + salient persistence, so omit unused heavy Mneme tool schemas.
+    const base = run.source === "endpoint" ? verbs : [...verbs, ...bank.tools];
     const session = new mind.Session({
       getApiKey: () => source.key || "none",
       model: source.model,
@@ -250,9 +251,10 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       me.waitingFor = undefined;
       const reach = reachableNetworks(networks, { id: spec.id, items: me.items }, here);
       const news = await unreadNews(transport, world, agents, spec.id, reach);
+      const healthText = bridge.health(spec.id);
       const parts = wakeParts(world.wakeInput(spec.id, { reach: reach.map((n) => networkName(n) + (n.how === "item" ? " (" + (n.item ?? "phone") + ")" : "")), ...news }));
-      await autonomy.enrichWake(spec, parts, cast(spec.id), bridge.health(spec.id));
-      const ask = mind.formatWorldWake(parts);
+      await autonomy.enrichWake(spec, parts, cast(spec.id), healthText);
+      const ask = autonomy.formatDeltaWake(spec, parts, healthText, options.models[spec.id]?.source === "endpoint");
       world.log("wake", { agent: spec.id, beat: at, text: ask });
       me.notes = [];
       decided.delete(spec.id);

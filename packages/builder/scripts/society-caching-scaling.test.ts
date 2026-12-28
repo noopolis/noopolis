@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { boundedHistory, chatStream, type ChatMessage } from "./chat-adapter.ts";
+import { boundedHistory, chatStream, compactWakeHistory, type ChatMessage } from "./chat-adapter.ts";
 import { loadMindModule } from "./mind-payload.ts";
 import type { AgentMindSpec, Whereabouts, WorldView } from "./society-bodies.ts";
 import { councilSystem, deliberate, HELD_BACK, HELD_BACK_TEACHER } from "./society-council.ts";
 import { COUNCIL_CADENCE, shouldConveneCouncil } from "./society-council-gate.ts";
 import { lineRecords } from "./society-lines.ts";
 import { modelCallFields } from "./society-model-calls.ts";
-import { endpointComplete, parseEndpointUsage } from "./society-models.ts";
+import { compactTools, endpointComplete, parseEndpointUsage } from "./society-models.ts";
 import { societyModule } from "./society-payload.ts";
 import { createTalkBridge, inFlight } from "./society-talk-bridge.ts";
 import { roomTalk } from "./society-talk.ts";
@@ -108,6 +108,86 @@ describe("prompt prefix caching, cache telemetry, selective councils, and 24h sc
     const reply = await complete({ messages: [{ role: "user", content: "Hi" }], tools: [] });
     expect(calls).toBe(3);
     expect(reply.text).toBe("Recovered.");
+  });
+
+  it("skips closing HTTP turns after terminal verbs in fastClose mode while continuing after non-terminal verbs or errors", async () => {
+    let calls = 0;
+    const send = (async () => {
+      calls += 1;
+      return new Response(JSON.stringify({ choices: [{ message: { content: "Follow-up." } }], usage: { prompt_tokens: 10, completion_tokens: 2 } }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const complete = endpointComplete("https://subproxy.local:8317/v1", "k", "claude-sonnet-5-5-low", send, { fastClose: true });
+    // After a clean `say`, fastClose ends locally with 0 HTTP calls.
+    const afterSay = await complete({
+      messages: [
+        { role: "user", content: "08:00." },
+        { role: "assistant", content: "", tool_calls: [{ id: "c1", type: "function", function: { name: "say", arguments: "{\"text\":\"Hi\"}" } }] },
+        { role: "tool", content: "Said aloud. Within earshot: Mara.", tool_call_id: "c1" },
+      ],
+      tools: [],
+    });
+    expect(afterSay).toEqual({ text: "Done.", calls: [], skipped: true });
+    expect(calls).toBe(0);
+
+    // After a non-terminal `take`, fastClose still allows the agent to speak next.
+    const afterTake = await complete({
+      messages: [
+        { role: "user", content: "08:00." },
+        { role: "assistant", content: "", tool_calls: [{ id: "c2", type: "function", function: { name: "take", arguments: "{\"item\":\"masks\"}" } }] },
+        { role: "tool", content: "You take surgical masks from Elena.", tool_call_id: "c2" },
+      ],
+      tools: [],
+    });
+    expect(afterTake.text).toBe("Follow-up.");
+    expect(calls).toBe(1);
+  });
+
+  it("deduplicates Daimon Memory context and Wake envelopes forward-only without busting prefix caches, and compacts tool schemas", () => {
+    const sys: ChatMessage = { role: "system", content: "You are Lucía." };
+    const mem = (extra?: string) =>
+      "## Memory context\n\nAgent: lucia\n\nActive scope: global\n\nActive room: global\n\n- agent:lucia/scope:global: memory.registered\nTranslates crime novels.\n\n- agent:lucia/scope:global: memory.registered\nMarried Diego in 2008."
+      + (extra ? "\n\n- agent:lucia/scope:global: memory.registered\n" + extra : "");
+    const env = (id: string, body: string) => mem(id === "w3" ? "Bought flour at Día." : undefined)
+      + "\n\nWake event:\n\n## Wake\nid: " + id + "\nkind: schedule\nfrom: operator\nnetwork: global\nroom: global\n\n" + body;
+    const w1: ChatMessage[] = [{ role: "user", content: env("w1", "Day 1, 07:55. In Vega family.") }, { role: "assistant", content: "Done." }];
+    const w2: ChatMessage[] = [{ role: "user", content: env("w2", "07:56.\nDiego said: Hi.") }, { role: "assistant", content: "Done." }];
+    const w3: ChatMessage[] = [{ role: "user", content: env("w3", "09:30.\nArrived at Día.") }];
+
+    const c1 = compactWakeHistory([sys, ...w1]);
+    const c2 = compactWakeHistory([sys, ...w1, ...w2]);
+    const c3 = compactWakeHistory([sys, ...w1, ...w2, ...w3]);
+    // Prefix stays byte-identical across turns 1 -> 2 -> 3.
+    expect(c2.slice(0, c1.length)).toEqual(c1);
+    expect(c3.slice(0, c2.length)).toEqual(c2);
+    // Wake 1 keeps unique memories once cleanly; Wake 2 strips all duplicates & ## Wake envelope; Wake 3 emits ONLY new memory.
+    expect(c1[1]?.content).toBe("Memories:\n- Translates crime novels.\n- Married Diego in 2008.\n\nDay 1, 07:55. In Vega family.");
+    expect(c2[3]?.content).toBe("07:56.\nDiego said: Hi.");
+    expect(c3[5]?.content).toBe("New memory: Bought flour at Día.\n09:30.\nArrived at Día.");
+
+    // compactTools shrinks verbose parameter schemas while preserving required fields and enums.
+    const compacted = compactTools([{
+      type: "function",
+      function: {
+        name: "say",
+        description: "Long verbose original description that wastes tokens every call.",
+        parameters: {
+          type: "object", required: ["text"], additionalProperties: false,
+          properties: {
+            text: { type: "string", minLength: 1, maxLength: 4096, description: "What you say aloud or on a network." },
+            volume: { type: "string", enum: ["whisper", "normal", "shout"], description: "whisper, normal or shout." },
+          },
+        },
+      },
+    }]);
+    const fn = compacted[0]!.function;
+    expect(fn.description).toContain("Speak aloud");
+    expect(fn.parameters).toEqual({
+      type: "object", required: ["text"],
+      properties: {
+        text: { type: "string", description: "line to say" },
+        volume: { type: "string", enum: ["whisper", "normal", "shout"], description: "whisper, normal, or shout" },
+      },
+    });
   });
 
   it("compacts multi-wake history in deterministic cache-preserving chunks over 200+ wakes", () => {

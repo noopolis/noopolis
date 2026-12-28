@@ -103,4 +103,41 @@ describe("decoupled autonomous perception and wake rhythm", () => {
     world.speak("alma", "Where is the string, Mamá?", "normal");
     expect(wakes).toContain("lucia:called?");
   });
+
+  it("emits compact anchor wakes on room entry and tiny delta wakes on subsequent same-room turns", async () => {
+    const { agents, where, world, autonomy } = setup();
+    const parts1 = wakeParts(world.wakeInput("diego", { reach: [], posts: [], messages: 0 }));
+    await autonomy.enrichWake(agents[1]!, parts1, "", "");
+    const anchor = autonomy.formatDeltaWake(agents[1]!, parts1, "", true);
+    expect(anchor).toContain("Vega Flat");
+    expect(anchor).toContain("Exits:");
+
+    world.speak("lucia", "Pass the salt.", "normal");
+    const parts2 = wakeParts(world.wakeInput("diego", { reach: [], posts: [], messages: 0 }));
+    await autonomy.enrichWake(agents[1]!, parts2, "", "");
+    const delta = autonomy.formatDeltaWake(agents[1]!, parts2, "", true);
+    expect(delta).toContain("Pass the salt.");
+    expect(delta).not.toContain("Exits:");
+    expect(delta.length).toBeLessThan(anchor.length / 2);
+
+    // Moving to a new room triggers a fresh full anchor wake automatically.
+    where["diego"] = { place: "shop", moving: false };
+    const parts3 = wakeParts(world.wakeInput("diego", { reach: [], posts: [], messages: 0 }));
+    await autonomy.enrichWake(agents[1]!, parts3, "", "");
+    const moved = autonomy.formatDeltaWake(agents[1]!, parts3, "", true);
+    expect(moved).toContain("Exits:");
+  });
+
+  it("wakes roommates on whispered (partial) speech and suppresses low-priority wakes while walking between places", () => {
+    const { where, world, autonomy, wakes } = setup();
+    world.speak("diego", "Madrid put you on hold? Since when?", "whisper");
+    expect(wakes.some((w) => w.startsWith("lucia:heard"))).toBe(true);
+
+    // While walking mid-street, organic/low-priority wakes pause until arrival, while urgent phone texts still wake.
+    where["lucia"] = { moving: true, to: "shop" };
+    autonomy.wake("lucia", "arrived", 10);
+    expect(autonomy.selectWakes(20, new Set()).some((a) => a.id === "lucia")).toBe(false);
+    autonomy.wake("lucia", "a message", 20);
+    expect(autonomy.selectWakes(30, new Set()).some((a) => a.id === "lucia")).toBe(true);
+  });
 });

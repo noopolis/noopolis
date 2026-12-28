@@ -1,7 +1,7 @@
 // Where a society session's model turns go. Hosted providers go through Daimon's own catalog and transports;
 // OpenAI-compatible endpoints and browser models go through the chat adapter; the test model is the fake stream.
 import { hash, type AgentMindSpec, type MindPlace } from "./society-bodies.ts";
-import { boundedHistory, chatStream, currentWake, parseToolCalls, textOnly, toolRounds, TOOL_ROUNDS, type ChatReply, type Complete } from "./chat-adapter.ts";
+import { boundedHistory, chatStream, compactWakeHistory, currentWake, parseToolCalls, textOnly, toolRounds, TOOL_ROUNDS, type ChatMessage, type ChatReply, type ChatTool, type Complete } from "./chat-adapter.ts";
 import { decisionPrompt, decisionTools, REPLY, type Decision, type DecisionTargets } from "./chat-decision.ts";
 import { fakeStream } from "./society-fake.ts";
 import type { RunModel, SocietyModule, StreamFn } from "./society-payload.ts";
@@ -45,6 +45,9 @@ export interface EndpointOptions {
   historyWakes?: number | undefined;
   /** Retry attempts on transient HTTP 429/5xx or network errors (defaults to 3 on real `fetch`, 0 on custom test `send`). */
   retries?: number | undefined;
+  /** When true, ends a wake locally (0 tokens) right after a terminal verb (`say`/`wait`/`go`/`leave`) or max rounds,
+   * avoiding wasted closing-narration HTTP turns and Anthropic cache busts, and compacts verbose tool descriptions. */
+  fastClose?: boolean | undefined;
 }
 
 interface EndpointUsage {
@@ -85,16 +88,86 @@ const sleep = (ms: number, signal?: AbortSignal): Promise<void> => new Promise((
   signal?.addEventListener("abort", onAbort, { once: true });
 });
 
+const COMPACT_DESC: Readonly<Record<string, string>> = {
+  read: "Check older history (new speech, signs, texts, and Agora posts arrive in wakes automatically).",
+  say: "Speak aloud here, text (on:'phone', to:'@name'), or post (on:'Agora').",
+  go: "Walk to a listed place, spot, or transit line.",
+  leave: "Step outside or get off transit.",
+  wait: "Stay quiet/busy (optional 'for': time or event).",
+  use: "Use a listed thing/item action with exact names.",
+  hand: "Hand held item to '@name' next to you, or leave down (to:'door').",
+  take: "Take an offered or left item here.",
+};
+
+const COMPACT_PARAM: Readonly<Record<string, string>> = {
+  from: "source name", text: "line to say", to: "@name or destination", on: "'phone' or network",
+  volume: "whisper, normal, or shout", for: "time or event", thing: "thing or item name",
+  action: "exact action name", item: "item or 'cash N'",
+};
+
+function compactParams(parameters: unknown): unknown {
+  if (!parameters || typeof parameters !== "object") return parameters;
+  const schema = parameters as { type?: unknown; required?: unknown; properties?: Record<string, Record<string, unknown>> };
+  if (!schema.properties || typeof schema.properties !== "object") return parameters;
+  const properties: Record<string, Record<string, unknown>> = {};
+  for (const [key, prop] of Object.entries(schema.properties)) {
+    const clean: Record<string, unknown> = { type: prop["type"] ?? "string" };
+    if (Array.isArray(prop["enum"])) clean["enum"] = prop["enum"];
+    const desc = COMPACT_PARAM[key] ?? (typeof prop["description"] === "string" ? prop["description"] : undefined);
+    if (desc) clean["description"] = desc;
+    properties[key] = clean;
+  }
+  return { type: schema.type ?? "object", ...(Array.isArray(schema.required) && schema.required.length ? { required: schema.required } : {}), properties };
+}
+
+export function compactTools(tools: readonly ChatTool[]): ChatTool[] {
+  return tools.map((tool) => {
+    const short = COMPACT_DESC[tool.function.name];
+    return short ? { ...tool, function: { ...tool.function, description: short, parameters: compactParams(tool.function.parameters) } } : tool;
+  });
+}
+
+/** True when the latest tool round in this wake executed a terminal verb cleanly (no closing narration needed). */
+export function isTerminalRound(messages: readonly ChatMessage[]): boolean {
+  let idx = messages.length - 1;
+  const results = new Map<string, string>();
+  while (idx >= 0 && messages[idx]?.role === "tool") {
+    const msg = messages[idx]!;
+    if (msg.role === "tool") results.set(msg.tool_call_id, msg.content);
+    idx -= 1;
+  }
+  if (!results.size || idx < 0) return false;
+  const assistant = messages[idx];
+  if (!assistant || assistant.role !== "assistant" || !assistant.tool_calls?.length) return false;
+  for (const call of assistant.tool_calls) {
+    const name = call.function.name;
+    const text = results.get(call.id) ?? "";
+    if (name === "wait" && text.startsWith("You wait")) return true;
+    if (name === "say" && /^(?:Said aloud|Sent to |Posted on )/.test(text)) return true;
+    if (name === "leave" && /^You (?:step out|get off)/.test(text)) return true;
+    if (name === "go" && /^(?:On the way to |You ride on|You walk to the stop)/.test(text)) return true;
+  }
+  return false;
+}
+
 /** One OpenAI-compatible chat call, tools sent natively; a reply that writes <tool_call> blocks is read too. */
 export function endpointComplete(baseUrl: string, key: string, model: string, send: typeof fetch = fetch, options?: EndpointOptions): Complete {
   let turn = 0;
   const maxRetries = options?.retries ?? (send === fetch ? 3 : 0);
+  const fastClose = options?.fastClose === true;
   return async (request, signal, hooks) => {
     turn += 1;
-    const tools = toolRounds(request.messages) < TOOL_ROUNDS ? request.tools : [];
-    const messages = options?.historyWakes && options.historyWakes > 1
-      ? boundedHistory(request.messages, options.historyWakes)
+    const rounds = toolRounds(request.messages);
+    if (fastClose && (rounds >= TOOL_ROUNDS || isTerminalRound(request.messages))) {
+      return { text: "Done.", calls: [], skipped: true };
+    }
+    const rawTools = rounds < TOOL_ROUNDS ? request.tools : [];
+    const tools = fastClose ? compactTools(rawTools) : rawTools;
+    const keep = options?.historyWakes ? Math.min(6, Math.max(3, Math.floor(options.historyWakes / 2))) : 3;
+    const rawMessages = options?.historyWakes && options.historyWakes > 1
+      ? boundedHistory(request.messages, options.historyWakes, keep)
       : currentWake(request.messages);
+    const messages = fastClose ? compactWakeHistory(rawMessages) : rawMessages;
     const sys = messages.find((m) => m.role === "system")?.content;
     const cacheKey = sys && supportsPromptCacheKey(model) ? "noopolis-" + hash(model + "\0" + sys).toString(16) : undefined;
     const payload: object = { model, messages, ...(tools.length && { tools }), ...(cacheKey && { prompt_cache_key: cacheKey }), stream: false };
@@ -172,7 +245,7 @@ export async function modelSource(mind: SocietyModule, run: RunModel, world: { a
       return {
         model: endpointModel(run), key: run.key,
         stream: () => chatStream(mind, { api: "openai-completions", provider: run.provider, model: run.model },
-          endpointComplete(run.baseUrl, run.key, run.model, fetch, { ...(run.headers && { headers: run.headers }), ...(run.historyWakes && { historyWakes: run.historyWakes }) })),
+          endpointComplete(run.baseUrl, run.key, run.model, fetch, { ...(run.headers && { headers: run.headers }), ...(run.historyWakes && { historyWakes: run.historyWakes }), fastClose: true })),
       };
     case "browser": {
       if (!local) throw Error("Browser models need the models worker; start the run from the page.");

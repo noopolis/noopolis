@@ -12,7 +12,7 @@ export type ChatMessage =
 export interface ChatTool { type: "function"; function: { name: string; description: string; parameters: unknown } }
 export interface ChatRequest { messages: ChatMessage[]; tools: ChatTool[] }
 /** usage: the tokens the provider reported for the call, including prompt-cache read/write tokens when available. */
-export interface ChatReply { text: string; calls: ChatToolCall[]; usage?: { input: number; output: number; cacheRead?: number; cacheWrite?: number } }
+export interface ChatReply { text: string; calls: ChatToolCall[]; usage?: { input: number; output: number; cacheRead?: number; cacheWrite?: number }; skipped?: boolean }
 /** Pi's provider seams: the exact request sent (a hook may replace it) and the response status, as Daimon captures them. */
 export interface ProviderHooks { payload: (body: object) => Promise<object>; response: (status: number, headers: Record<string, string>) => Promise<void> }
 export type Complete = (request: ChatRequest, signal?: AbortSignal, hooks?: ProviderHooks) => Promise<ChatReply>;
@@ -81,6 +81,53 @@ export function boundedHistory(messages: readonly ChatMessage[], maxWakes = 6, k
   const step = Math.max(1, cap - keep + 1);
   const drop = Math.floor((wakes.length - keep) / step) * step;
   return [...system, ...wakes.slice(drop).flat()];
+}
+
+const WAKE_SPLIT = /\n*Wake event:\s*\n+/;
+const WAKE_ENVELOPE = /^## Wake\n(?:[a-z_]+:[^\n]*\n)+\n*/i;
+const MEM_HEADER = /^(?:## Memory context|Agent:|Active scope:|Active room:)/i;
+const MEM_META = /^- (?:agent:[^\n]+|[^\n]*memory\.[^\n]+)\n/i;
+
+/** Strips repeated Daimon `## Memory context` dumps and static `## Wake` protocol headers forward-only over a retained
+ * history window: unique memories appear once on the first wake of the window (and only genuinely new memories on
+ * later wakes), keeping every earlier message byte-identical across turns so server-side prefix caches stay warm. */
+export function compactWakeHistory(messages: readonly ChatMessage[]): ChatMessage[] {
+  const seen = new Set<string>();
+  let anchored = false;
+  return messages.map((msg) => {
+    if (msg.role !== "user") return msg;
+    const raw = msg.content;
+    const hasMem = raw.startsWith("## Memory context");
+    const split = WAKE_SPLIT.exec(raw);
+    if (!hasMem && !split && !WAKE_ENVELOPE.test(raw)) return msg;
+    const memPart = split && hasMem ? raw.slice(0, split.index) : "";
+    const afterSplit = split ? raw.slice(split.index + split[0].length) : raw;
+    const body = afterSplit.replace(WAKE_ENVELOPE, "").trim();
+    const fresh: string[] = [];
+    if (memPart) {
+      for (const block of memPart.split(/\n{2,}/)) {
+        const trimmed = block.trim();
+        if (!trimmed || MEM_HEADER.test(trimmed)) continue;
+        const text = trimmed.replace(MEM_META, "").trim();
+        if (!text || seen.has(text)) continue;
+        seen.add(text);
+        fresh.push(text);
+      }
+    }
+    const isFirst = !anchored;
+    anchored = true;
+    const normBody = body.replace(/[“”"]/g, '"');
+    const visibleFresh = isFirst
+      ? fresh
+      : fresh.filter((entry) => {
+        const quoted = /"([^"]{12,})"/.exec(entry)?.[1];
+        return !(quoted && normBody.includes(quoted));
+      });
+    const content = isFirst
+      ? (visibleFresh.length ? "Memories:\n" + visibleFresh.map((entry) => "- " + entry).join("\n") + "\n\n" + body : body)
+      : (visibleFresh.length ? "New memory: " + visibleFresh.join(" | ") + "\n" + body : body);
+    return { ...msg, content };
+  });
 }
 
 /** Text-only chat messages for small models, over the current wake only: `extra` ends the system prompt, earlier
@@ -162,7 +209,10 @@ export function chatStream(mind: StreamParts, source: { api: string; provider: s
         ...(reply.text ? [{ type: "text", text: reply.text }] : []),
         ...reply.calls.map((call) => ({ type: "toolCall", id: call.id || "call-" + turn, name: call.name, arguments: call.arguments })),
       ];
-      const done = message(content.length ? content : [{ type: "text", text: "" }], reply.calls.length ? "toolUse" : "stop", undefined, reply.usage);
+      const done = {
+        ...message(content.length ? content : [{ type: "text", text: "" }], reply.calls.length ? "toolUse" : "stop", undefined, reply.usage),
+        ...(reply.skipped && { skipped: true }),
+      };
       stream.push({ type: "done", reason: reply.calls.length ? "toolUse" : "stop", message: done });
       stream.end(done);
     }, (error: unknown) => {

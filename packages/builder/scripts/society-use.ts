@@ -36,7 +36,8 @@ export function useThing(world: World, agentId: string, thingName: string, said:
 function act(world: World, agentId: string, found: ThingSetup, said: string, acted: Acted, here: boolean): string {
   const me = world.of(agentId);
   const place = here ? world.placeOf(agentId) : undefined;
-  const match = matchAction(found.actions, said);
+  const cleanSaid = said.replace(/\s*\((?:cash|pays)[^)]*\)\s*$/i, "").trim();
+  const match = matchAction(found.actions, said) ?? (cleanSaid !== said ? matchAction(found.actions, cleanSaid) : undefined);
   if (!match) return "The " + found.label + " can: " + found.actions.map((entry) => entry.name).join(", ") + ".";
   const { action } = match;
   if (place && action.who === "staff" && !world.isStaff(agentId, place)) return "Only staff use the " + found.label + ".";

@@ -66,7 +66,10 @@ export function modelCalls(log: (kind: string, fields: Record<string, unknown>) 
   return (stream: StreamFn, who: ModelCallWho, run: RunModel): StreamFn => (model, context, options) => {
     count += 1;
     const call = "model-" + count, asked = tick(), started = now();
-    const record = (done: unknown): void => { log("model", { ...modelCallFields(who, run, context as PiContext, done, call, asked, now() - started) }); };
+    const record = (done: unknown): void => {
+      if (done && typeof done === "object" && (done as { skipped?: boolean }).skipped) return;
+      log("model", { ...modelCallFields(who, run, context as PiContext, done, call, asked, now() - started) });
+    };
     let out;
     try { out = stream(model, context, options); } catch (error) { record({ stopReason: "error", errorMessage: error instanceof Error ? error.message : String(error) }); throw error; }
     void out.result?.().then(record, (error: unknown) => record({ stopReason: "error", errorMessage: error instanceof Error ? error.message : String(error) }));
