@@ -84,7 +84,11 @@ export function drawAmsterdamStationPlatform(sink: BackdropSink, map: CityMap, c
   edges.forEach((edge, i) => {
     if (edge.kind !== "side") return;
     if (isWell(edges, i)) stair(sink, edge, edges.at(i - 1)!.length, inward, y);
-    else if (!isWellSide(edges, i)) railing(sink, edge.a, edge.b, y);
+    else if (!isWellSide(edges, i)) {
+      // It stops short of the platform's edges, clear of the trains.
+      const short = metres(0.4) / edge.length;
+      if (short < 0.4) railing(sink, lerp2(edge.a, edge.b, short), lerp2(edge.a, edge.b, 1 - short), y);
+    }
   });
   for (const hole of holes) holeStair(sink, hole, y);
   return true;
