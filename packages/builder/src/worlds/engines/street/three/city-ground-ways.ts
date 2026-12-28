@@ -280,7 +280,14 @@ function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt
     }
   }
   [1, -1].forEach((side, n) => {
-    if (!profile.kerbs[n]) return;
+    if (!profile.kerbs[n]) {
+      // A lane through a gate has a flush kerb where its paving ends at the pier.
+      if (way.kind === "service" && palette.gateKerbs) {
+        const points = tapered?.points ?? baseLine, halfs = tapered?.halfs ?? points.map(() => half);
+        variableRibbon(sink, Layer.kerb, points, halfs, () => KERB_WIDTH * 0.925, (h) => side * (h + KERB_WIDTH * 0.925), y, palette.kerb, open, map, bridge);
+      }
+      return;
+    }
     // Sidewalks the map does not give are left out where they would stand over a canal's quay.
     const keep = (a: Point2, b: Point2): boolean => {
       if (!open(a, b)) return false;

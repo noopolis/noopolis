@@ -8,8 +8,8 @@ import {
   NoBlending, NotEqualStencilFunc, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, ReplaceStencilOp, SrcAlphaFactor,
   type BufferGeometry, type ShaderMaterialParameters, type Texture, type WebGLRenderer,
 } from "three";
-import { ancientTexture } from "./ancient-texture.ts";
-import { facadeDetailedFragmentShader, facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
+import { ancientTexture } from "./ancient-texture.ts"; import { POMPEII_DETAILED } from "./ancient-ground-chunks.ts";
+import { facadeDetailedFragmentShader, facadeDetailedVertexShader, facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
 import {
   groundDetailedFragmentShader, groundFragmentShader, groundTerrainDetailedFragmentShader,
   groundTerrainFragmentShader, groundTerrainVertexShader, groundVertexShader,
@@ -86,14 +86,14 @@ export class SceneMaterials {
     lightSources: { value: [0, 0] }, lightAccent: { value: [1, 0.07, 0.16] }, viewAway: { value: [0, -1] }, viewTilt: { value: Math.PI / 4 },
     roomLights: { value: new Float32Array(ROOM_LIGHTS * 4) }, roomCount: { value: 0 },
     viewEye: { value: [0, 0, 0, 0] }, waterClock: { value: 0 }, waterWakes: { value: new Float32Array(WAKES * 4) },
-    ancientMaterial: { value: 0 }, ancientTile: { value: null as Texture | null }, materialPass: { value: 0 }, seasonGreen: { value: 1 }, amsterdamWater: { value: 0 },
+    ancientMaterial: { value: 0 }, ancientTile: { value: null as Texture | null }, materialPass: { value: 0 }, seasonGreen: { value: 1 }, closeLook: { value: 0 }, amsterdamWater: { value: 0 },
   };
   private readonly detail = {
     detailAlb: { value: null as Texture | null }, detailNrm: { value: null as Texture | null }, viewFront: { value: [0, 0.707, 0.707] },
   };
 
   constructor(sky: SkyUniforms = {}) {
-    this.sky = { ...sky, ...this.light };
+    this.sky = { eyeDepth: { value: [1, 0, 0] }, ...sky, ...this.light };
   }
 
   cityUniforms(): SkyUniforms { return { daylightGain: this.gain, nightGlow: this.glow, ...this.sky }; } // For person-glb-light.ts.
@@ -120,7 +120,7 @@ export class SceneMaterials {
 
   // Binds procedural texture arrays for the detailed look, or clears them when unused.
   detailWith(textures: DetailedTextures | null): void {
-    this.detail.detailAlb.value = textures?.albedo ?? null;
+    this.detail.detailAlb.value = textures?.albedo ?? null; this.light.closeLook.value = textures ? 1 : 0;
     this.detail.detailNrm.value = textures?.normal ?? null;
   }
 
@@ -217,8 +217,8 @@ export class SceneMaterials {
     this.open.set(open);
   }
 
-  setAncientMaterial(profile: number): void {
-    this.light.ancientMaterial.value = profile;
+  setAncientMaterial(profile: number, detailed = false): void {
+    this.light.ancientMaterial.value = detailed && profile === 3 ? POMPEII_DETAILED : profile;
     if (profile > 0) this.light.ancientTile.value ??= ancientTexture();
   }
   setAmsterdamSurface(active: boolean, day: number | undefined): void {
@@ -310,7 +310,7 @@ export class SceneMaterials {
   facade(ghost = false, detailed = false, block = false): RawShaderMaterial {
     return this.cached((detailed ? "facade/detailed/" : "facade/") + ghost + (block ? "/block" : ""), () => new RawShaderMaterial({
       defines: { ...(this.cityDefine ? { [this.cityDefine]: 1 } : {}), ...(block ? { BLOCK_ROOFS: 1 } : {}) },
-      vertexShader: facadeVertexShader, fragmentShader: detailed ? facadeDetailedFragmentShader : facadeFragmentShader, glslVersion: GLSL3,
+      vertexShader: detailed ? facadeDetailedVertexShader : facadeVertexShader, fragmentShader: detailed ? facadeDetailedFragmentShader : facadeFragmentShader, glslVersion: GLSL3,
       uniforms: {
         daylightGain: this.gain, nightGlow: this.glow, opacity: { value: ghost ? GHOST_FILL : 1 }, lodFade: { value: 1 }, cutHeight: { value: 1e9 },
         facadeMode: this.facadeModeUniform, ...this.open.uniforms, ...this.sky, materialPass: this.buildings, ...(detailed ? this.detail : {}),

@@ -2,7 +2,7 @@
 // countryside structures (villas, tombs, extra-mural roads, ports, vineyard rows and orchards) from a city's
 // baked MapHorizon heightfield so distant mountains, cultivated plains, rivers and ancient coastlines draw in
 // their real places with smooth normals and zero impact on city depth or shadow precision.
-import { finishSteps, type WorkSteps } from "../../../core/index.ts";
+import { finishSteps, renderLook, type WorkSteps } from "../../../core/index.ts";
 import type { HorizonDraw } from "../../../shared/three/index.ts";
 import { Surface, surfaceOf, terrainGroundFloats } from "../../../shared/three/index.ts";
 import type { CityMap, MapHorizon } from "../layout/city-map-data.ts";
@@ -147,6 +147,14 @@ function sampleTriangulatedHeight(hz: MapHorizon, heights: Float32Array, x: numb
 }
 
 const horizonCache = new WeakMap<CityMap, HorizonDraw>();
+/** A horizon whose fields are drawn closer in the detailed look: which of the two it is, and how to get the other. */
+const twins = new WeakMap<HorizonDraw, { readonly detailed: boolean; other(): HorizonDraw }>();
+const detailed = (): boolean => renderLook() === "detailed";
+/** The same horizon as the look of this moment draws it. */
+export function horizonInLook(draw: HorizonDraw | null): HorizonDraw | null {
+  const twin = draw && twins.get(draw);
+  return twin && twin.detailed !== detailed() ? twin.other() : draw;
+}
 
 /** Builds a cached HorizonDraw payload for maps that carry a far regional heightfield, or null otherwise. */
 export function buildHorizonDraw(map: CityMap, hz = map.horizon): HorizonDraw | null {
@@ -331,13 +339,24 @@ export function* buildHorizonDrawInSteps(map: CityMap, hz = map.horizon): WorkSt
     ...(map.hasTerrain && { groundOffset: map.groundOffset }),
   };
   const sampleH = (x: number, z: number): number => sampleTriangulatedHeight(hz, heights, x, z);
+  const pompeii = map.city === "pompeii" ? hz.features : undefined, lifelike = !!pompeii && detailed();
   const structures = hz.features
-    ? map.city === "pompeii"
-      ? yield* buildPompeiiHorizonStructuresInSteps(map, hz.features, sampleH, roadJoin)
+    ? pompeii
+      ? yield* buildPompeiiHorizonStructuresInSteps(map, pompeii, sampleH, roadJoin, lifelike)
       : yield* buildHorizonStructuresInSteps(hz.features, sampleH, roadJoin)
     : undefined;
   const reach = 2 * limit + Math.max(-x0, x1) + Math.max(-z0, z1) + GROUND_Y + maxH + 40;
-  const draw = { vertices: surface, ...(structures && structures.length > 0 && { structures }), reach };
+  const draw: HorizonDraw = { vertices: surface, ...(structures && structures.length > 0 && { structures }), reach };
+  if (pompeii) {
+    let other: HorizonDraw | undefined;
+    twins.set(draw, { detailed: lifelike, other: () => {
+      if (!other) {
+        other = { ...draw, structures: finishSteps(buildPompeiiHorizonStructuresInSteps(map, pompeii, sampleH, roadJoin, !lifelike)) };
+        twins.set(other, { detailed: !lifelike, other: () => draw });
+      }
+      return other;
+    } });
+  }
   if (hz === map.horizon) horizonCache.set(map, draw);
   return draw;
 }

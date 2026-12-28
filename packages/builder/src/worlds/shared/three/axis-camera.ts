@@ -43,11 +43,15 @@ export function towardViewer(view: AxisView, distance: number, target = new Matr
 export class AxisCamera extends Camera {
   private size = { width: 1, height: 1 };
   private readonly point = new Vector3();
+  // How a vertex shader gets its depth from its distance (eye-depth.ts).
+  readonly eyeDepth = { value: [1, 0, 0] };
 
   set(view: AxisView, reach: number): void {
     this.size = { width: view.w, height: view.h };
     if (view.perspective) eyeMatrix(view, this.projectionMatrix);
     else axisMatrix(view, reach, this.projectionMatrix);
+    const { near, far } = view.perspective ?? { near: 0, far: 0 };
+    this.eyeDepth.value = far ? [0, (far + near) / (far - near), -2 * far * near / (far - near)] : [1, 0, 0];
     this.projectionMatrixInverse.copy(this.projectionMatrix).invert();
   }
 

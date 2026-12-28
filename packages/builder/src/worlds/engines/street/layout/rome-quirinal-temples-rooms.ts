@@ -93,7 +93,7 @@ export const quirinalTempleFixtures = (kind: Small) => (frame: PlaceFrame): Floo
   } else if (kind === "capitolium") {
     for (const v of EACH) wallWithDoors(s, "u", v * w * 0.34, u0, u0 + 5.4, [], 0.4, 3.2, p.tufa);
     figure("Jupiter", 0, 2.5, { pose: "standing", attribute: "sceptre", headgear: "diadem" }, p.terra); figure("Juno", -w * 0.64, 2.2, { pose: "draped", attribute: "patera", headgear: "diadem" }, p.terra); figure("Minerva", w * 0.64, 2.2, { pose: "armed", attribute: "spear-shield", headgear: "helmet" }, p.terra);
-    for (const v of [-0.64, 0, 0.64]) s.altar(u0 + 5, v * w, 1, 0.7, 0.95); gifts(s, u0 + 7.4, u1 - 2.9, w - 1, 2);
+    for (const v of [-0.64, 0, 0.64]) s.altar(u0 + 5, v * w, 1, 0.7, 0.95); gifts(s, u0 + 7.4, u1 - 4.4, w - 1, 2);
     s.label("Three rooms older than the great Capitol", u1 - 4, 0, 2.6);
   } else if (kind === "sancus") {
     figure("Semo Sancus, god of oaths", 0, 1.9, { pose: "standing", attribute: "bow" }, p.bronze);

@@ -15,7 +15,7 @@ import { cityMapScene } from "./city-map-scene.ts";
 import { cityById } from "./city-registry.ts";
 
 /** Buildings before the district: the city as the Esquiline and its infill left it. */
-const EARLIER = 8207;
+const EARLIER = 9255;
 /** Building name to its place, honest label and height in metres. */
 const SITES = [
   ["Thermae Diocletiani", "qu-thermae-diocletiani", "excavated", 30], ["Exedra Thermarum Diocletiani", null, "excavated", 12],

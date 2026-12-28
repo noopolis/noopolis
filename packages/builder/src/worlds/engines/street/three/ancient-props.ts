@@ -128,6 +128,34 @@ export function classicalMaenianum(
   sink.props.push(prop);
 }
 
+/** What the plain balcony leaves out and the Detailed look of Rome shows: rail posts, closed ends, whole stone brackets. */
+export function romanBalconyParts(
+  sink: BackdropSink, cx: number, y: number, cz: number, width: number, yaw: number, building: number,
+): void {
+  const d = 0.36, posts = Math.max(2, Math.round(width / 0.62)) + 1;
+  const pair = cachedSingle(`roman-balcony-${posts}`, (s) => {
+    const thin = 0.032 / (posts - 1), bracket = 0.03;
+    for (let k = 0; k < posts; k++) {
+      const x = -0.5 + thin + (1 - 2 * thin) * k / (posts - 1);
+      s.quad([x - thin, 0.08, d - 0.005], [x + thin, 0.08, d - 0.005], [x + thin, 0.3, d - 0.005], [x - thin, 0.3, d - 0.005], TIMBER, 0.9);
+      s.quad([x, 0.08, d - 0.045], [x, 0.08, d], [x, 0.3, d], [x, 0.3, d - 0.045], TIMBER, 0.72);
+    }
+    for (const x of [-0.5, 0.5]) {
+      s.quad([x, 0, 0], [x, 0, d], [x, 0.08, d], [x, 0.08, 0], TIMBER, 0.74);
+      s.quad([x, 0.28, 0], [x, 0.28, d], [x, 0.36, d], [x, 0.36, 0], SHUTTER, 0.74);
+    }
+    s.quad([-0.5, 0, 0], [0.5, 0, 0], [0.5, 0, d], [-0.5, 0, d], TIMBER, 0.52);
+    for (const at of [-0.42, 0, 0.42]) for (const side of [-bracket, bracket]) {
+      const x = at + side;
+      s.quad([x, -0.14, 0], [x, 0, d * 0.78], [x, 0, d * 0.39], [x, 0, 0], TRAVERTINE, 0.74);
+    }
+  });
+  sink.props.push({
+    ...pair, at: [cx, y, cz], scale: 1, yaw, building, look: "detailed",
+    masonry: { length: width, riseX: 0, riseZ: 0, heightScale: 1 },
+  });
+}
+
 /** Instanced terracotta taberna hood (unit X in [-0.5, 0.5], Z outward [0, 0.36]). */
 export function classicalTabernaHood(
   sink: BackdropSink, cx: number, y: number, cz: number, width: number, yaw: number, _roof: Rgb, building: number,

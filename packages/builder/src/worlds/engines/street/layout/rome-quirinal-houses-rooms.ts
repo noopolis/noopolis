@@ -43,21 +43,26 @@ function finds(s: Scene, kind: QuirinalDomus, u0: number, U: number, V: number, 
   }
 }
 
+/** Where the people of a house stand in its garden (m from the middle): nothing grows there. */
+const STANDS: Partial<Record<QuirinalDomus, readonly (readonly [u: number, v: number])[]>> = {
+  valentini: [[-6.7, -5]], betitii: [[-8.9, -6.4], [-7.9, -6.4]], fulvii: [[-11.3, -13.5], [-10.3, -13.5]], nummiorum: [[-7.1, -4.4], [-6.1, -4.4]],
+};
 /** The garden of a house: gravel walks that cross at the fountain, four beds behind low box, laurels and roses in them. */
-function gardenCourt(s: Scene, u0: number, u1: number, w: number): void {
+function gardenCourt(s: Scene, u0: number, u1: number, w: number, stands: readonly (readonly [number, number])[] = []): void {
   const { p } = s, mid = (u0 + u1) / 2, walk = 1.1, bed = (u1 - u0) / 2 - walk - 0.5, deep = w - walk - 0.9;
   s.slab(u0, u1, -w, w, 0.04, p.coccio, 0.03);
   if (bed < 0.9 || deep < 0.9) return;
   for (const a of EACH) for (const b of EACH) {
     const cu = mid + a * (walk + 0.9 + (bed - 0.4) / 2), cv = b * (walk + 0.5 + deep / 2), half = (bed - 0.4) / 2, h = deep / 2;
-    s.box(cu, cv, 0.06, half * 2, h * 2, 0.1, "#6b5138");
-    for (const e of EACH) { s.box(cu, cv + e * h, 0.05, half * 2 + 0.3, 0.3, 0.42, "#4f7340"); s.box(cu + e * half, cv, 0.05, 0.3, h * 2, 0.42, "#4f7340"); }
+    s.box(cu, cv, 0.02, half * 2, h * 2, 0.06, "#6b5138");
+    for (const e of EACH) { s.box(cu, cv + e * h, 0.05, half * 2 + 0.3, 0.3, 0.38, "#4f7340"); s.box(cu + e * half, cv, 0.05, 0.3, h * 2, 0.38, "#4f7340"); }
     // Rows of roses, violets and acanthus, a clipped laurel in the middle of the bed.
     ROW(Math.max(2, Math.floor(half * 2 / 0.75)), cu - half + 0.5, cu + half - 0.5).forEach((u, i) => ROW(Math.max(2, Math.floor(h * 2 / 0.75)), cv - h + 0.5, cv + h - 0.5).forEach((v, j) => {
-      if (Math.hypot(u - cu, v - cv) < 0.6) return;
+      if (Math.hypot(u - cu, v - cv) < 0.6 || stands.some(([x, z]) => Math.hypot(u - x, v - z) < 0.75)) return;
       const tall = 0.2 + ((i * 7 + j * 5) % 4) * 0.07;
       s.box(u, v, 0.14, 0.34, 0.34, tall, (i + j) % 3 ? "#5f8248" : "#6f9254", (i * 3 + j) * 0.6); s.box(u, v, 0.14 + tall, 0.2, 0.2, 0.09, ["#b8404a", "#8d6fa8", "#e6d9c0"][(i * 2 + j + (a > 0 ? 1 : 0)) % 3]!, i + j);
     }));
+    if (stands.some(([x, z]) => Math.hypot(cu - x, cv - z) < 1.1)) continue;
     s.box(cu, cv, 0.1, 0.13, 0.13, 1.2, p.wood); s.box(cu, cv, 1.1, 0.95, 0.95, 0.5, "#4a6b3a", 0.4); s.box(cu, cv, 1.55, 0.8, 0.8, 0.45, "#557a43", 1.1); s.box(cu, cv, 1.95, 0.5, 0.5, 0.35, "#5f8748", 0.2);
   }
   for (const b of EACH) s.bench(mid, b * (w - 0.45), 1.8, 0.45);
@@ -83,7 +88,7 @@ export const quirinalDomusFixtures = (kind: QuirinalDomus) => (frame: PlaceFrame
   s.label(h.owner, U - 1.8, 0, 2.6); s.label(h.hallName, x1 + 2, 0, 3.4); finds(s, kind, x1, U, V, mid);
   // Garden court.
   if (x1 - x0 > 5) {
-    gardenCourt(s, x0 + 0.3, x1 - 0.3, cv - 1.9); const n = Math.max(3, Math.round((x1 - x0) / 3) + 1);
+    gardenCourt(s, x0 + 0.3, x1 - 0.3, cv - 1.9, STANDS[kind]); const n = Math.max(3, Math.round((x1 - x0) / 3) + 1);
     for (const e of EACH) { for (const u of ROW(n, x0 + 0.7, x1 - 0.7)) s.column(u, e * (cv - 1.6), 0.04, 0.2, 3, kind === "fulvii" ? "ionic" : "corinthian", p.marble, p.trav); }
     s.pool(mid - 1.5, mid + 1.5, -1, 1, p.marble, p.water, 0.4); s.label("Garden court", mid, 0, 1.6);
     // Side rooms: kitchen and store on one side, bedroom and study on the other.

@@ -11,6 +11,9 @@ import type { GroundSink, Point3 } from "./city-backdrop-sink.ts";
 
 const streetStep = (map: CityMap): number | undefined => findCityById(map.city)?.definition.terrain?.streetStep;
 
+/** Whether a city's gardens and squares are cut out of the land its tiles draw (city-ground-covers.ts). */
+export const coversFollowLand = (map: CityMap): boolean => map.hasTerrain && !!streetStep(map);
+
 /** The points a street is drawn through: its own on flat ground, cut to follow the hill on a terrain map. */
 export const drapedLine = (map: CityMap | undefined, line: readonly Point2[]): readonly Point2[] =>
   map?.hasTerrain ? streetLine(line, map.groundOffset, streetStep(map)) : line;

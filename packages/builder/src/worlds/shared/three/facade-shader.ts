@@ -1,7 +1,7 @@
 // Facades drawn by the shader: storeys, window columns, frames, sills and cornice over a plain wall quad.
 // Each vertex has ten floats: position, colour, and facade coordinates (along in bays, height, roof, packed code).
 import { lamplight, RED_DOOR, RED_DOOR_HALF } from "../layout/index.ts";
-import { ancientFacadeChunk, classicalOpeningsChunk } from "./ancient-facade-chunks.ts";
+import { ancientFacadeChunk, classicalOpeningsChunk, romeOpeningsChunk, romeTrimChunk, romeWallChunk } from "./ancient-facade-chunks.ts";
 import { FINISH_OFFSET } from "./ancient-ink.ts";
 import { ancientUniforms } from "./ancient-ground-chunks.ts";
 import { blockRoofChunk, blockWindowChunk, facadeDetailChunk, windowFade, windowMean } from "./facade-detail-chunks.ts";
@@ -10,6 +10,7 @@ import { houseColorFacadeChunk } from "./house-color-chunks.ts";
 import { facadeMaterialChunk } from "./material-pass-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { redRoomChunk, redTrimChunk, redTubeChunk } from "./red-door-chunks.ts";
+import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
 import { masonryChunk, streetUniforms } from "./street-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
@@ -27,15 +28,17 @@ export interface FacadeCode {
   red: boolean; // Ground-floor red-light window door (layout/red-door.ts).
   bay: number; // Window column width in units.
   shade: number; // Wall and frame light factor, about 0.6 to 1.05.
+  ledge?: boolean; // The wall goes on just behind this one's top (a ledge of the roof model): no cornice belongs there.
 }
 
-// Bit layout, lowest first: bay width (6), red (1), style (3), shade (4), seed (9): 23 bits, exact in a float.
+// Bit layout, lowest first: bay width (6), red (1), style (3), shade (4), seed (9), ledge (1): 24 bits, exact in a float.
 const BAY_MIN = 0.4, BAY_STEP = 0.04, SHADE_MIN = 0.6, SHADE_STEP = 0.03;
+export const LEDGE = 2 ** 23;
 const clampInt = (n: number, high: number): number => Math.max(0, Math.min(high, Math.round(n)));
 
-export function packFacade({ seed, style, red, bay, shade }: FacadeCode): number {
+export function packFacade({ seed, style, red, bay, shade, ledge }: FacadeCode): number {
   const b = clampInt((bay - BAY_MIN) / BAY_STEP, 63), s = clampInt((shade - SHADE_MIN) / SHADE_STEP, 15);
-  return b + 64 * ((red ? 1 : 0) + 2 * (style + 8 * (s + 16 * (seed & 511))));
+  return b + 64 * ((red ? 1 : 0) + 2 * (style + 8 * (s + 16 * (seed & 511)))) + (ledge ? LEDGE : 0);
 }
 
 export function unpackFacade(code: number): FacadeCode {
@@ -43,15 +46,16 @@ export function unpackFacade(code: number): FacadeCode {
   let rest = Math.floor(code / 64);
   const red = rest % 2 === 1; rest = Math.floor(rest / 2);
   const style = (rest % 8) as FacadeStyleId; rest = Math.floor(rest / 8);
-  return { seed: Math.floor(rest / 16), style, red, bay, shade: SHADE_MIN + SHADE_STEP * (rest % 16) };
+  return { seed: Math.floor(rest / 16) & 511, style, red, bay, shade: SHADE_MIN + SHADE_STEP * (rest % 16), ...(code >= LEDGE && { ledge: true }) };
 }
 const glsl = (n: number): string => n.toFixed(3);
 
-export const facadeVertexShader = `precision highp float;
+const vertexShader = (detailed: boolean): string => `precision highp float;
 in vec3 position;
 in vec3 color;
 in vec4 facade;
 uniform mat4 projectionMatrix;
+${eyeDepthUniform}
 uniform mat4 modelMatrix;
 uniform vec3 daylightGain;
 out vec3 wall;
@@ -64,7 +68,7 @@ flat out float finishKind;
 ${skyVertexChunk(true)}
 ${sunVertexChunk()}
 void main(){
-  float code=facade.w;
+  float ledge=step(${LEDGE}.,facade.w),code=facade.w-ledge*${LEDGE}.;
   float bay=${glsl(BAY_MIN)}+${glsl(BAY_STEP)}*mod(code,64.);code=floor(code/64.);
   float red=mod(code,2.);code=floor(code/2.);
   float style=mod(code,8.);code=floor(code/8.);
@@ -78,11 +82,13 @@ void main(){
   albedo=vec3(color.r-2.*tag,color.gb);
   wall=albedo*daylightGain;
   point=position;
-  face=facade.xyz;
+  face=facade.xyz;${detailed ? "face.z+=ledge*.2;" : ""} // Lifts the cornice off a ledge; every window still ends under it.
   skyVertex(position);
   sunVertex(position);
   gl_Position=projectionMatrix*modelMatrix*vec4(position,1.);
+  ${eyeDepth}
 }`;
+export const facadeVertexShader = vertexShader(false), facadeDetailedVertexShader = vertexShader(true);
 
 // Storeys are 1.3 units, the ground floor taller. Each style sets a window's half width and its bottom and top in
 // the storey; a window shows only where it fits under the roof line with room for the cornice.
@@ -120,7 +126,7 @@ ${streetUniforms}${ancientUniforms}
 ${masonryChunk}
 #endif
 #ifndef MODERN_ONLY
-${ancientFacadeChunk}
+${ancientFacadeChunk}${detailed ? romeWallChunk : ""}
 #endif
 ${facadeInteriorChunkFor(detailed)}${facadeMaterialChunk}${detailed ? facadeDetailChunk + houseColorFacadeChunk : ""}
 // How much of a pixel w wide around x the interval [lo, hi] covers.
@@ -150,7 +156,7 @@ ${blockRoofChunk}
   vec3 baseAlbedo=ancientMaterial>2.5?albedo:applyHouseWall(albedo,N,point,style);
   vec3 wallAlbedo=ancientMaterial>2.5?albedo:sampleWallSurface(baseAlbedo,N,wFrame,style,seed,along,bay,up,obs,surfN,surfRough,surfCav);
 #ifndef MODERN_ONLY
-  if(ancientMaterial>.5&&style<6.5)wallAlbedo=ancientWallSurface(wallAlbedo,vec2(along*bay,up),vec2(wx,wy),seed,style,up,roof);
+  if(ancientMaterial>.5&&ancientMaterial<1.5&&style<6.5){surfN=N;wallAlbedo=romeWall(albedo,vec2(along*bay,up),vec2(wx,wy),seed,style,roof,wFrame,surfN);}else if(ancientMaterial>.5&&style<6.5)wallAlbedo=ancientWallSurface(wallAlbedo,vec2(along*bay,up),vec2(wx,wy),seed,style,up,roof);
 #endif
   vec3 color=sunShade(wallAlbedo,surfN,false,shadowVis);
   if(obs>.001&&sunShadowParams.x>=-0.5&&shadowVis>.05&&style<6.5){
@@ -186,7 +192,7 @@ ${blockRoofChunk}
   float hw=min(.29,.34*bay),lo=.3,hi=1.12;
   bool door=false,arch=false,taberna=false,shutterClosed=false,shutterOpen=false;
 #ifndef MODERN_ONLY
-${classicalOpeningsChunk}  }
+${classicalOpeningsChunk}${detailed ? romeOpeningsChunk : ""}  }
 #ifndef ANCIENT_ONLY
   else
 #endif
@@ -241,7 +247,7 @@ ${blockWindowChunk}
 ${redTrimChunk}
 #endif
   vec3 wood=sunShadeWith((taberna?vec3(.38,.24,.15):vec3(.42,.27,.17))*(.88+.2*rand(seed,col,k+73.))*shade,sunFace,shadowVis);
-  if(door)glass=sunShadeWith((classical?vec3(.28,.19,.12):vec3(.16,.2,.15))*shade,sunFace,shadowVis);
+  if(door)glass=sunShadeWith((classical?vec3(.28,.19,.12):vec3(.16,.2,.15))*shade,sunFace,shadowVis);${detailed ? romeTrimChunk : ""}
   if(pompeii){
     // Dark lintel, narrow jambs and boards slid across the opening, without projecting shutter leaves.
     trim = mix(trim, wood, taberna ? step(hi - .065, y) : .90);

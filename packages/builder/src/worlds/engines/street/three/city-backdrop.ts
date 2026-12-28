@@ -28,6 +28,7 @@ import { drawBuildingsInSteps, shellOf, type BuildingOptions } from "./city-back
 import { ancientFinishes } from "../layout/ancient-finishes.ts";
 import { houseInteriors } from "./city-house-interiors.ts";
 import { landmarkColumnLevel } from "./city-landmark-columns.ts";
+import { drawRomanFronts } from "./rome-street-dressing.ts";
 import { drawClassicalNearDetails } from "./city-backdrop-ancient.ts";
 import { landmarkOwner, warmLandmarks } from "./city-backdrop-landmarks.ts";
 import { drawPortenoBuildingDetails, paintedFronts, streetFronts } from "./city-backdrop-porteno.ts";
@@ -47,7 +48,7 @@ import { drawBridgeArches, drawQuayWalls } from "./city-quay-walls.ts";
 import { BackdropSink, FacadeSink } from "./city-backdrop-sink.ts";
 import { drawTerrainFallbackLand } from "./city-backdrop-terrain.ts";
 import { cityRange, plainHorizon } from "./city-range.ts";
-import { buildHorizonDrawInSteps } from "./city-backdrop-horizon.ts";
+import { buildHorizonDrawInSteps, horizonInLook } from "./city-backdrop-horizon.ts";
 import { cityDetail } from "./city-detail.ts";
 import { detailDressing } from "./city-detail-dressing.ts";
 import { TILE as DETAIL_TILE } from "./city-detail-index.ts";
@@ -107,7 +108,11 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       const tileBuildings = index.housesIn([x0, x1, z0, z1]).filter(
         (b) => b.centre[0] >= x0 && b.centre[0] < x1 && b.centre[1] >= z0 && b.centre[1] < z1,
       );
-      if (classical) return drawClassicalNearDetails(sink, map, tileBuildings, spans);
+      if (classical) {
+        drawClassicalNearDetails(sink, map, tileBuildings, spans);
+        if (ancientMaterial === 1 && index.detail) drawRomanFronts(sink, map, index.detail, tileBuildings);
+        return;
+      }
       if (!index.detail) return;
       for (const building of tileBuildings) {
         const outline = index.outlineOf(building);
@@ -208,7 +213,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     ...(ancientMaterial && { ancientMaterial }),
     ...(paintings && { paintings }),
     ...(extent && { extent }),
-    ...(horizonSource && { horizon: () => horizon }),
+    ...(horizonSource && { horizon: () => (horizon = horizonInLook(horizon)) }),
     ...((map.trees.length || map.yards?.trees.length || map.city === "pompeii") && { trees: buildTrees }),
     nearbyBuildings: box => index.housesIn(box).map(b => {
       const known = prisms.get(b);

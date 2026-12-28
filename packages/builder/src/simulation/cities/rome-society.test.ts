@@ -41,14 +41,14 @@ function keys(value: unknown, found = new Set<string>()): Set<string> {
   return found;
 }
 
-test("Rome AD 320 declares ten districts of Augustan regiones, 127 places, 42 households, 160 Romans and no coordinates", () => {
+test("Rome AD 320 declares ten districts of Augustan regiones, 131 places, 42 households, 174 Romans and no coordinates", () => {
   const s = validateSociety(romeSociety());
   assert.deepEqual(Object.fromEntries((s.districts ?? []).map((d) => [d.id, d.name])), districtNames);
   const homes = s.teams.filter(isHousehold), sites = s.teams.filter((t) => t.groupType === "Organization");
   assert.equal(homes.length, 42);
   assert.equal(sites.length, 116);
-  assert.equal((s.outdoorPlaces ?? []).length, 11);
-  assert.equal(s.people.length, 166);
+  assert.equal((s.outdoorPlaces ?? []).length, 15);
+  assert.equal(s.people.length, 174);
   assert.equal(new Set(s.people.map((p) => p.name)).size, s.people.length);
   for (const district of Object.keys(districtNames)) {
     assert.ok(homes.filter((h) => h.parentId === district).length >= 4, district + " homes");
@@ -86,6 +86,12 @@ test("Roman daily rhythm covers dawn salutatio, morning courts, afternoon baths,
   assert.ok(allTrips.some(({ trip }) => trip.id === "afternoon-baths" && trip.to === "rome-thermae" && minuteOf(trip.departure) >= minuteOf("12:30")));
   // Daily water fetching at public lacus fountains.
   assert.ok(allTrips.some(({ trip }) => trip.id === "fountain-water" && ["subura-lacus", "colosseum-plaza", "forum-boarium"].includes(trip.to)));
+  // Four public gardens each have gardeners at work and people walking in them after midday.
+  for (const garden of ["cm-nemus-augusti", "tr-horti-caesaris", "eq-campus-esquilinus", "eq-horti-maecenatis"]) {
+    const visits = allTrips.filter(({ trip }) => trip.to === garden);
+    assert.equal(visits.filter(({ trip }) => trip.id === "morning-work").length, 2, garden + " gardeners");
+    assert.ok(visits.filter(({ trip }) => trip.id === "garden-walk").length >= 5, garden + " walkers");
+  }
   // Vigiles night watch patrols after dusk.
   assert.ok(allTrips.some(({ trip }) => trip.id === "night-patrol" && minuteOf(trip.departure) >= minuteOf("19:00")));
   // Evening cena dining visits.

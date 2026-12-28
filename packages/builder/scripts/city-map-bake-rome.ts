@@ -13,8 +13,8 @@ import { settle } from "./city-map-settle.ts";
 import { buildFurniture, buildTrees, buildUrbanFabric } from "./city-map-bake-rome-fabric.ts";
 import { clearCrowns, clearGates, clearWays, joinLanes, onStreet, supersedeInStreets } from "./city-map-bake-rome-clearways.ts";
 import { doorAlleys, doorGround } from "./city-map-bake-rome-alleys.ts";
-import { buildInfill } from "./city-map-bake-rome-infill.ts";
-import { INFILL_AREAS, INFILL_LANES, SERVIAN_WALL_OPPIAN_GAP, SERVIAN_WALL_OPPIAN_LINE } from "./city-map-bake-rome-infill-data.ts";
+import { buildInfill, yieldPlots } from "./city-map-bake-rome-infill.ts";
+import { INFILL_AREAS, INFILL_LANES, INFILL_OTHER_AREAS, SERVIAN_WALL_OPPIAN_GAP, SERVIAN_WALL_OPPIAN_LINE } from "./city-map-bake-rome-infill-data.ts";
 import { footprintOverlap } from "../src/worlds/shared/layout/footprint-overlap.ts";
 import { buildCampusMartiusMonuments } from "./city-map-bake-rome-campus-monuments.ts";
 import { buildTranstiberimMonuments } from "./city-map-bake-rome-transtiberim-monuments.ts";
@@ -188,9 +188,16 @@ const { cleared, drawnWays } = now, newest = cleared.slice(now.earlier).filter((
 const servian = hideEsquilineB ? [] : strip(SERVIAN_WALL_OPPIAN_LINE, 3.6, 7, "Servian Wall Esquiline", "reconstructed", { pieceM: 90, trimM: 1.2, gaps: [[SERVIAN_WALL_OPPIAN_GAP, 4]] });
 // It is laid as it stood before the Quirinal, so that no house of it moves; what the Quirinal stands on gives way in its slot.
 const parcels = buildInfill(hideEsquilineB ? [] : INFILL_AREAS, [...before.cleared.filter((b) => !b.superseded), ...servian], allCovers, before.drawnWays, water);
-const infill = { ...parcels, buildings: hideQuirinal ? parcels.buildings : supersedeInStreets(parcels.buildings, drawnWays, new Set(newest), footprintOverlap) };
-// Then the ground the Quirinal leaves open, round everything that stands there.
-const plots = buildInfill(hideQuirinal ? [] : [quirinalWithin(proj)], [...cleared.filter((b) => !b.superseded), ...servian, ...infill.buildings.filter((b) => !b.superseded)], [...openCovers, ...infill.covers], drawnWays, water, { quirinal: true }, doorGround(cleared));
+// The other regions follow it, each on its own.
+for (const area of hideEsquilineB ? [] : INFILL_OTHER_AREAS) {
+  const more = buildInfill([area], [...before.cleared.filter((b) => !b.superseded), ...servian, ...parcels.buildings], [...allCovers, ...parcels.covers], before.drawnWays, water, {});
+  parcels.buildings.push(...more.buildings);
+  parcels.covers.push(...more.covers);
+  parcels.barriers.push(...more.barriers);
+}
+const infill = { ...(hideQuirinal ? parcels : yieldPlots(parcels, newest, drawnWays.filter((w) => w.quirinal), footprintOverlap)), buildings: hideQuirinal ? parcels.buildings : supersedeInStreets(parcels.buildings, drawnWays, new Set(newest), footprintOverlap) };
+// Then the ground the Quirinal leaves open, round everything that stands there and where an earlier plot gave way.
+const plots = buildInfill(hideQuirinal ? [] : [quirinalWithin(proj), ...INFILL_AREAS, ...INFILL_OTHER_AREAS], [...cleared.filter((b) => !b.superseded), ...servian, ...infill.buildings.filter((b) => !b.superseded)], [...openCovers, ...infill.covers], drawnWays, water, { quirinal: true }, doorGround(cleared));
 const groundCovers = [...allCovers, ...infill.covers, ...quirinal.covers, ...plots.covers];
 const buildings = [...cleared.slice(0, now.earlier), ...servian, ...infill.buildings, ...cleared.slice(now.earlier), ...plots.buildings].map((raw) => {
   const b = hollow(raw);
@@ -198,7 +205,7 @@ const buildings = [...cleared.slice(0, now.earlier), ...servian, ...infill.build
   return { ...b, baseM, heightM: Math.round((baseM + b.heightM) * 10) / 10 };
 });
 const standingNow = buildings.filter((b) => !b.superseded);
-const trees = clearCrowns(buildTrees(earlierOutline, standingNow, groundCovers, drawnWays, water, esquilineBOutline, outline), standingNow, groundCovers, drawnWays, water);
+const trees = clearCrowns(buildTrees(earlierOutline, standingNow, groundCovers, drawnWays, water, esquilineBOutline, outline), standingNow, groundCovers, drawnWays, water, [...infill.barriers, ...plots.barriers]);
 // No torch stands in a wall, an aqueduct pier or a carriageway: its foot (0.3 m) stays clear of every building, also after
 // the map rounds both to its grid (0.24 m).
 const TORCH_FOOT: readonly P[] = [[0, 0], ...Array.from({ length: 8 }, (_, i): P => [Math.cos((i * Math.PI) / 4) * 0.54 / CITY_UNIT, Math.sin((i * Math.PI) / 4) * 0.54 / CITY_UNIT])];

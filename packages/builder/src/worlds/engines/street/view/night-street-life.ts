@@ -1,11 +1,14 @@
 // Ambient figures are scenery only. They never enter a resident's history or police reports.
-import { pointInRing } from "../../../shared/layout/index.ts";
+import { inFootprint, pointInRing, type SceneCamera } from "../../../shared/layout/index.ts";
 import type { TrafficPose } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { WALK_Y } from "../layout/city-map-levels.ts";
+import { mapBuildingId } from "../layout/city-map-visit.ts";
 import { windowRooms } from "../layout/city-map-window-rooms.ts";
-import { venueLifePoses } from "../layout/pompeii-theatre-life.ts";
+import { AMPHITHEATRE, venueBuilding } from "../layout/pompeii-venue-schedule.ts";
 import type { NightPose } from "../layout/red-window-figures.ts";
+import type { DrawnStands } from "../three/pompeii-stands.ts";
+import { shellHides } from "./venue-shell-cull.ts";
 
 interface Spot { x: number; z: number; heading: number }
 const cache = new WeakMap<CityMap, { stops: Spot[]; club: boolean }>();
@@ -28,8 +31,45 @@ function sites(map: CityMap) {
   return result;
 }
 
-export function nightStreetLife(map: CityMap | undefined, minute: number, emit: (pose: NightPose) => void, props: TrafficPose[]) {
-  if (map?.city === "pompeii") venueLifePoses(map, minute, emit);
+interface OpenedAs { values(): Iterable<{ readonly id: string; readonly x: number; readonly z: number }> }
+const opened = new WeakMap<CityMap, Map<number, string>>();
+/** The id a map building opens by: the place a society put in it, else the building itself. */
+function opensAs(map: CityMap, index: number, places: OpenedAs): string {
+  let ids = opened.get(map);
+  if (!ids) opened.set(map, (ids = new Map()));
+  let id = ids.get(index);
+  if (!id) {
+    const rings = map.buildings[index]?.rings ?? [];
+    id = [...places.values()].find((p) => inFootprint([p.x, p.z], rings))?.id ?? mapBuildingId(index);
+    ids.set(index, id);
+  }
+  return id;
+}
+
+let loading: Promise<void> | undefined, venues: typeof import("./pompeii-venue-people.ts") | undefined;
+/** Fetches the code of Pompeii's people, once. */
+export const loadVenuePeople = (): Promise<void> => (loading ??= import("./pompeii-venue-people.ts").then((code) => { venues = code; }));
+/** That code once it is in; the first call starts fetching it. */
+const venuePeople = (): typeof venues => { if (!venues) void loadVenuePeople(); return venues; };
+
+const noStands: DrawnStands = { poses: [], items: [] };
+/** The thousands of spectators of a Pompeian show, drawn for this camera; none while their building stands open. */
+export function venueStands(map: CityMap | undefined, minute: number | undefined, camera: SceneCamera, open: { id?: string | null | undefined; amount?: number | undefined } | undefined, places: OpenedAs): DrawnStands {
+  if (map?.city !== "pompeii" || minute === undefined || minute < 0) return noStands;
+  const people = venuePeople();
+  if (!people) return noStands;
+  const b = (open?.amount ?? 0) > 0.5 ? venueBuilding(map, AMPHITHEATRE) : undefined, eye = camera.perspective?.eye;
+  if (b && opensAs(map, b.index, places) === open?.id) return noStands;
+  const { poses, items } = people.drawnStands(map, minute % 1440, camera, (shell) => (x, y, z) => !!eye && shellHides(shell, eye, x, y, z)), things = [...people.marketItems(map, minute % 1440, camera), ...people.offeringItems(map, minute % 1440, camera), ...people.wallFootItems(map, camera)];
+  return { poses, items: things.length ? [...items, ...things] : items };
+}
+
+export function nightStreetLife(map: CityMap | undefined, minute: number, emit: (pose: NightPose) => void, props: TrafficPose[], places: OpenedAs = []) {
+  if (map?.city === "pompeii") venuePeople()?.venueLifePoses(map, minute, (pose) => {
+    const roof = pose["indoors"], shut = pose["closedOnly"];
+    emit(typeof roof === "number" ? { ...pose, inside: { id: opensAs(map, roof, places), floor: 0 } }
+      : typeof shut === "number" ? { ...pose, goneWhenOpen: opensAs(map, shut, places) } : pose);
+  });
   if (!map || map.city !== "amsterdam" || minute < 0 || (minute >= 420 && minute < 1200)) return;
   const { stops, club } = sites(map);
   const time = minute < 420 ? minute + 1440 : minute;

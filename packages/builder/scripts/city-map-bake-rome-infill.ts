@@ -103,6 +103,18 @@ function plotWall(cx: number, cz: number, w: number, d: number, deg: number, str
   return [{ kind: "wall", points }];
 }
 
+/** The yards, gardens and walls laid before a later district: what it stands on gives way, a yard in its own slot. */
+export function yieldPlots(plots: Infill, newest: readonly RawBuilding[], ways: readonly RawWay[], overlap: (a: P[][], b: P[][]) => number): Infill {
+  const boxOf = (ring: readonly P[]): readonly number[] => [Math.min(...ring.map((p) => p[0])), Math.max(...ring.map((p) => p[0])), Math.min(...ring.map((p) => p[1])), Math.max(...ring.map((p) => p[1]))];
+  const houses = newest.map((b) => ({ rings: b.rings, box: boxOf(b.rings[0]!) }));
+  const gone = (points: readonly P[]): boolean => {
+    const [l, r, n, f] = boxOf(points) as [number, number, number, number];
+    return houses.some(({ rings, box }) => box[0]! < r && box[1]! > l && box[2]! < f && box[3]! > n && (overlap([[...points]], rings) > 0.0005 || points.some((p) => pointInPolygon(p, rings[0]!))))
+      || ways.some((w) => w.points.some((b, i) => i > 0 && points.some((p) => toSegment(p, w.points[i - 1]!, b) < metres((w.widthM ?? 7) / 2 + 0.3))));
+  };
+  return { ...plots, covers: plots.covers.map((c) => (gone(c.rings[0]!) ? { ...c, ghost: true } : c)), barriers: plots.barriers.filter((b) => !gone(b.points)) };
+}
+
 /** Fills the open ground of `areas` round everything that stands. */
 export function buildInfill(areas: readonly (readonly P[])[], standing: readonly RawBuilding[], covers: readonly RawCover[], ways: readonly RawWay[], water: readonly P[][][],
   /** The district its yards and gardens belong to. */

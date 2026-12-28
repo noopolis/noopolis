@@ -64,8 +64,8 @@ function drawOuterFacadeAndAgger(m: CitySolids, f: AmphitheatreFrame): void {
     const aL = a0 + (a1 - a0) * 0.16, aR = a1 - (a1 - a0) * 0.16;
     const iL = f.ringAt(rBack, aL), iR = f.ringAt(rBack, aR);
     const oL = f.ringAt(rPier, aL), oR = f.ringAt(rPier, aR);
-    const pierMat = i % 5 === 0 ? MAT.brick! : i % 2 === 0 ? MAT.yellowTuff! : MAT.greyTuff!;
-    const archMat = isPortal ? MAT.brick! : i % 3 === 0 ? MAT.brick! : MAT.yellowTuff!;
+    const pierMat = i % 5 === 0 ? MAT.brick! : i % 2 === 0 ? MAT.brownTuff! : MAT.greyTuff!;
+    const archMat = isPortal ? MAT.brick! : i % 3 === 0 ? MAT.brick! : MAT.brownTuff!;
     const yImp = f.extY + mToU(isPortal && i === 15 ? 2.35 : 4.5);
 
     quad(m, pOut0, oL, yFoot, yCornBot, pierMat, outLight);
@@ -123,7 +123,7 @@ function drawExternalStairFlight(m: CitySolids, f: AmphitheatreFrame, spec: Stai
     const s0 = bayStarts[a]!, s1 = s0 + pierW, s2 = bayStarts[a + 1]!;
     const yP0 = yAt(s0), yP1 = yAt(s1);
     const i0 = pAt(s0, 0), i1 = pAt(s1, 0), o0 = pAt(s0, widthM), o1 = pAt(s1, widthM);
-    const pierMat = a % 2 === 0 ? MAT.yellowTuff! : MAT.greyTuff!;
+    const pierMat = a % 2 === 0 ? MAT.brownTuff! : MAT.greyTuff!;
     m.face([[o0[0], yFoot, o0[1]], [o1[0], yFoot, o1[1]], [o1[0], yP1, o1[1]], [o0[0], yP0, o0[1]]], pierMat, outLight);
     m.face([[i1[0], yFoot, i1[1]], [i0[0], yFoot, i0[1]], [i0[0], yP0, i0[1]], [i1[0], yP1, i1[1]]], pierMat, outLight * 0.82);
     quad(m, i0, o0, yFoot, yP0, MAT.incertum!, outLight * 0.86);
@@ -138,7 +138,7 @@ function drawExternalStairFlight(m: CitySolids, f: AmphitheatreFrame, spec: Stai
     } else {
       const archTopY = yLo - mToU(0.5);
       const archRise = Math.min(mToU((s2 - s1) * 0.42), Math.max(mToU(0.55), (archTopY - yStart) * 0.44));
-      drawArchBay(m, inA, inB, outA, outB, yFoot, Math.max(yStart + mToU(0.4), archTopY - archRise), archTopY, true, outLight, MAT.yellowTuff!);
+      drawArchBay(m, inA, inB, outA, outB, yFoot, Math.max(yStart + mToU(0.4), archTopY - archRise), archTopY, true, outLight, MAT.brownTuff!);
       m.face([[outA[0], archTopY, outA[1]], [outB[0], archTopY, outB[1]], [outB[0], yHi, outB[1]], [outA[0], yLo, outA[1]]], MAT.incertum!, outLight);
       m.face([[inB[0], archTopY, inB[1]], [inA[0], archTopY, inA[1]], [inA[0], yLo, inA[1]], [inB[0], yHi, inB[1]]], MAT.incertum!, outLight * 0.84);
       m.face([[inA[0], yLo - mToU(0.18), inA[1]], [outA[0], yLo - mToU(0.18), outA[1]], [outB[0], yHi - mToU(0.18), outB[1]], [inB[0], yHi - mToU(0.18), inB[1]]], MAT.incertumDark!, 0.66);
@@ -146,8 +146,8 @@ function drawExternalStairFlight(m: CitySolids, f: AmphitheatreFrame, spec: Stai
   }
   // Top abutment pier offset 0.03 m short of len so adjacent landing pier never Z-fights.
   const t0 = len - pierW, t1 = len - 0.03;
-  quad(m, pAt(t0, widthM), pAt(t1, widthM), yFoot, yTop, MAT.yellowTuff!, outLight);
-  quad(m, pAt(t1, 0), pAt(t0, 0), yFoot, yTop, MAT.yellowTuff!, outLight * 0.84);
+  quad(m, pAt(t0, widthM), pAt(t1, widthM), yFoot, yTop, MAT.brownTuff!, outLight);
+  quad(m, pAt(t1, 0), pAt(t0, 0), yFoot, yTop, MAT.brownTuff!, outLight * 0.84);
   quad(m, pAt(t0, 0), pAt(t0, widthM), yFoot, yTop, MAT.incertum!, outLight * 0.86);
 
   // 20 stepped Nocera grey-tuff treads + outer sloped parapet with Sarno coping.
@@ -179,12 +179,12 @@ function drawStairBridgeLanding(m: CitySolids, f: AmphitheatreFrame, spec: Stair
   const pierW = 0.8, span = (len - pierW * (arches + 1)) / arches;
   for (let k = 0; k < arches; k++) {
     const s0 = pierW + k * (span + pierW);
-    drawArchBay(m, pAt(s0, 0), pAt(s0 + span, 0), pAt(s0, widthM), pAt(s0 + span, widthM), yFoot, ySpring, yTop, true, outLight, MAT.yellowTuff!);
+    drawArchBay(m, pAt(s0, 0), pAt(s0 + span, 0), pAt(s0, widthM), pAt(s0 + span, widthM), yFoot, ySpring, yTop, true, outLight, MAT.brownTuff!);
   }
   for (let k = 0; k <= arches; k++) {
     const s0 = k * (span + pierW), s1 = s0 + pierW;
     const o0 = pAt(s0, widthM), o1 = pAt(s1, widthM), i0 = pAt(s0, 0), i1 = pAt(s1, 0);
-    quad(m, o0, o1, yFoot, yTop, MAT.yellowTuff!, outLight);
+    quad(m, o0, o1, yFoot, yTop, MAT.brownTuff!, outLight);
     quad(m, i1, i0, yFoot, yTop, MAT.greyTuff!, outLight * 0.84);
     quad(m, i0, o0, yFoot, yTop, MAT.incertum!, outLight * 0.86);
     quad(m, o1, i1, yFoot, yTop, MAT.incertum!, outLight * 0.86);
@@ -201,9 +201,10 @@ function drawStairBridgeLanding(m: CitySolids, f: AmphitheatreFrame, spec: Stair
     flatBand(m, pAt(0, bridgeIn), pAt(len, bridgeIn), pAt(0, 0), pAt(len, 0), ySoffit, MAT.incertumDark!, 0.65);
     // Low side parapets guiding walkers across the bridge into the open terrace bay.
     const paraH = mToU(1.0);
+    const inner = bridgeIn + (bridgeIn > -3 ? 1.2 : 0.4); // a short bridge leaves the terrace free to walk past
     for (const edgeS of [0.04, len - 0.36]) {
-      const a0 = pAt(edgeS, bridgeIn + 0.4), a1 = pAt(edgeS, 0);
-      const b0 = pAt(edgeS + 0.32, bridgeIn + 0.4), b1 = pAt(edgeS + 0.32, 0);
+      const a0 = pAt(edgeS, inner), a1 = pAt(edgeS, 0);
+      const b0 = pAt(edgeS + 0.32, inner), b1 = pAt(edgeS + 0.32, 0);
       quad(m, a0, a1, yTop, yTop + paraH, MAT.incertum!, outLight * 0.9);
       quad(m, b1, b0, yTop, yTop + paraH, MAT.greyTuff!, outLight * 0.84);
       flatBand(m, a0, a1, b0, b1, yTop + paraH, MAT.sarno!, 0.96);
@@ -236,7 +237,7 @@ function drawExternalStaircases(m: CitySolids, f: AmphitheatreFrame): void {
       const [p0I, p1I] = atA ? [outPt(sa, st.widthM - 0.36), outPt(la, ld.widthM - 0.36)] : [outPt(la, ld.widthM - 0.36), outPt(sa, st.widthM - 0.36)];
       const pIn = f.at(st.topUV[0], st.topUV[1]), yFoot = f.groundY(st.topUV[0], st.topUV[1]) - mToU(0.8);
       const light = bayLight([f.ux * la.nu + f.vx * la.nv, f.uz * la.nu + f.vz * la.nv]);
-      quad(m, p0, p1, yFoot, yTop, MAT.yellowTuff!, light);
+      quad(m, p0, p1, yFoot, yTop, MAT.brownTuff!, light);
       quad(m, p0, p1, yTop, yPara, MAT.incertum!, light);
       quad(m, p1I, p0I, yTop, yPara, MAT.greyTuff!, light * 0.86);
       m.face([[pIn[0], yTop, pIn[1]], [p0[0], yTop, p0[1]], [p1[0], yTop, p1[1]]], MAT.sarno!, 0.96);

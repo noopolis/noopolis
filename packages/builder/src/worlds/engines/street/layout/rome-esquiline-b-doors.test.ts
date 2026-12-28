@@ -15,7 +15,7 @@ import { plantTrees } from "./city-tree-plan.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 /** First building and number of sites of each district. */
-const LAID = { eq: [7255, 19], qu: [8207, 51] } as const, TREES_ESQUILINE_A = 846, STEP_M = 0.25, WAY_M = 10;
+const LAID = { eq: [7255, 19], qu: [9255, 51] } as const, TREES_ESQUILINE_A = 846, STEP_M = 0.25, WAY_M = 10;
 const map = cityMap("rome");
 const standing = map.buildings.filter((b) => !b.hidden && (b.rings[0]?.length ?? 0) > 2);
 /** Places whose name holds a door or a stair in the drawing, with the building they stand in. */
