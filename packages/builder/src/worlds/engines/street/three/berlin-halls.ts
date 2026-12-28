@@ -10,8 +10,8 @@ import { lerp2 } from "./city-detail-parts.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 const glaze = (hex: string): Rgb => { const [r, g, b] = rgb(hex); return [r, -1 - g, b]; };
-const IRON = rgb("#3b4346"), LINING = rgb("#c3beb0"), BOARD = rgb("#a59f91"), PANE = glaze("#dfe3e4"), DARK_PANE = rgb("#5e6b6e");
-const FLASHING = rgb("#c9cecd"), PLINTH = rgb("#77716a");
+const IRON = rgb("#3b4346"), LINING = rgb("#c3beb0"), BOARD = rgb("#a59f91"), PANE = glaze("#dfe3e4"), DARK_PANE = rgb("#4e5753");
+const FLASHING = rgb("#a3aaa5"), PLINTH = rgb("#77716a");
 
 interface Hall {
   /** A platform inside the hall: whoever draws it draws the hall. */
@@ -29,10 +29,10 @@ interface Hall {
 }
 
 export const BERLIN_HALLS: readonly Hall[] = [
-  { platform: "Alexanderplatz", near: [365, -140], bays: 16, ridge: 0.86, metal: [rgb("#8d9ca3"), rgb("#a3adae")],
+  { platform: "Alexanderplatz", near: [365, -140], bays: 16, ridge: 0.86, metal: [rgb("#697a79"), rgb("#8b9186")],
     walls: [[[350.5, -164.5], [371.3, -142.7], [392, -120.6]], [[338.3, -153], [358.9, -131.4], [380.5, -109.7]]],
     vault: [[0, 11.6], [0.1, 13.4], [0.26, 15.6], [0.45, 17.4], [0.68, 18.9], [0.86, 19.6], [1, 19.9]] },
-  { platform: "Hackescher Markt", near: [105, -187], bays: 11, across: [0.24, 0.94], metal: [rgb("#98a2a5"), rgb("#aab2b2")],
+  { platform: "Hackescher Markt", near: [105, -187], bays: 11, across: [0.24, 0.94], metal: [rgb("#7f8883"), rgb("#949d95")],
     walls: [[[94.3, -185.9], [108.6, -190.3], [122.5, -195.1], [134.8, -200]], [[96.1, -178.5], [111, -183], [125.5, -188.4], [137.8, -193.2]]],
     vault: [[0, 5.2], [0.14, 6.2], [0.32, 7.1], [0.55, 7.9], [0.78, 8.4], [1, 8.6]] },
 ];
@@ -82,6 +82,7 @@ function drawHall(sink: BackdropSink, hall: Hall): void {
           sheet(a0, a1, f0, f1, SKIN, isGlass ? DARK_PANE : metal[side]);
           sheet(a0, a1, f0, f1, 0, isGlass ? PANE : i % 2 ? LINING : BOARD, isGlass ? 1 : 0.9);
         }
+        sheet(t0, t0 + bar * 0.8, f0, f1, SKIN + 0.03, FLASHING, 0.95);
         // The rib at the head of the bay.
         const y0 = heightAt(hall, f0), y1 = heightAt(hall, f1), deep = 0.45;
         sink.quad(at(side, t0, f0, y0), at(side, t0, f1, y1), at(side, t0, f1, y1 - deep), at(side, t0, f0, y0 - deep), IRON);
@@ -89,7 +90,6 @@ function drawHall(sink: BackdropSink, hall: Hall): void {
         if (glass) for (let j = 1; j < 6; j++) sheet(t0 + wide * j / 6, t0 + wide * j / 6 + bar, f0, f1, SKIN + 0.04, IRON);
         if (lit) for (const t of [m0, (m0 + m1) / 2, m1 - bar]) sheet(t, t + bar, f0, f1, SKIN + 0.04, IRON);
       }
-      sheet(t0, t0 + bar * 0.8, 0.02, 0.98, SKIN + 0.03, FLASHING, 0.95);
       if (ridge !== undefined) for (const f of [0.1, ridge - 0.02]) sheet(t0, t1, f, f + 0.02, SKIN + 0.05, f > 0.5 ? FLASHING : IRON);
       // The wall: a plinth, tall panes between iron posts, two transoms.
       pane(t0, t1, -0.2, WALL_FROM, 0, PLINTH);

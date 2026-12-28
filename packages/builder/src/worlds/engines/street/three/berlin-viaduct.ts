@@ -1,8 +1,9 @@
 // Berlin's elevated railway in the detailed look: yellow-brown brick on round arches between the streets, and an open
 // steel bridge over each street and the river, between two abutments. Tracks, decks and heights stay the general ones.
 import { renderLook } from "../../../core/index.ts";
-import type { CityMap } from "../layout/city-map-data.ts";
+import type { CityMap, MapCover } from "../layout/city-map-data.ts";
 import { GROUND_Y, VIADUCT_DECK_DROP, VIADUCT_DECK_THICK } from "../layout/city-map-levels.ts";
+import { pointInRing } from "../layout/city-map-plane.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { rgb, wallLight, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
@@ -10,9 +11,9 @@ import { beam, block, lerp2, seedAt } from "./city-detail-parts.ts";
 import { EAST, WEST, metres, stationFrame } from "./berlin-friedrichstrasse.ts";
 import { alongRun, berlinBridgeSites, edgeRuns, type BridgeSite, type EdgeRun } from "./berlin-viaduct-runs.ts";
 
-const BRICK = [rgb("#887456"), rgb("#7f6b50"), rgb("#8f7d60")] as const, INFILL = rgb("#6d5742"), REVEAL = rgb("#5e4a39");
+const BRICK = [rgb("#887456"), rgb("#7f6b50"), rgb("#8f7d60")] as const, ARCH_RING = rgb("#735a42"), INFILL = rgb("#6d5742"), REVEAL = rgb("#5e4a39");
 const ABUTMENT = rgb("#6b5140"), COPING = rgb("#a39d90"), STONE = rgb("#8f897d");
-const STEEL = rgb("#3a4341"), STEEL_EDGE = rgb("#59625f"), STEEL_DARK = rgb("#2b3231"), RAILING = rgb("#4a5250");
+const STEEL = rgb("#3a4040"), STEEL_EDGE = rgb("#5a5f5f"), STEEL_DARK = rgb("#2c3030"), RAILING = rgb("#4a4f4f");
 const GLASS = rgb("#262d31"), FRAME = rgb("#3b3a36"), DOOR = rgb("#4b3d33");
 
 // The arches of the Stadtbahn, in metres: one every nine and a half, between piers a good metre and a half wide.
@@ -28,20 +29,33 @@ export const berlinViaduct = (map: CityMap, half: number): readonly BridgeSite[]
 const steelFrom = (site: BridgeSite): number => GROUND_Y + Math.min(HIGHEST_STEEL, metres(site.bridge.clear));
 const lift = ([x, z]: Point2, y: number): Point3 => [x, y, z];
 
-// The station hall closes the railway with its own walls, so its tracks keep the low solid parapet.
-function insideHall(at: Point2): boolean {
-  const [u, v] = stationFrame(at);
-  return u > WEST - 1 && u < EAST + 1 && v > -6 && v < 57;
+const platforms = new WeakMap<CityMap, readonly MapCover[]>();
+
+// Under a platform, and in the station hall with walls of its own, a track keeps the general low solid parapet: a
+// railing would come through the platform's floor.
+function inStation(map: CityMap): (at: Point2) => boolean {
+  let raised = platforms.get(map);
+  if (!raised) {
+    const elev = cityRailElevation(map);
+    platforms.set(map, (raised = map.cover.filter((cover) => cover.kind === "platform" && elev.platformYAt(cover) !== undefined)));
+  }
+  const list = raised;
+  return (at) => {
+    const [u, v] = stationFrame(at);
+    return (u > WEST - 1 && u < EAST + 1 && v > -6 && v < 57) || list.some(({ box: [l, r, n, f], rings }) =>
+      at[0] >= l && at[0] <= r && at[1] >= n && at[1] <= f && pointInRing(at, rings[0]!));
+  };
 }
 
 /** Everything that stands beside or under one elevated track, seen from outside. */
-export function drawBerlinTrackSides(sink: BackdropSink, sites: readonly BridgeSite[], centre: readonly Point2[], edges: readonly [readonly Point2[], readonly Point2[]],
+export function drawBerlinTrackSides(sink: BackdropSink, map: CityMap, sites: readonly BridgeSite[], centre: readonly Point2[], edges: readonly [readonly Point2[], readonly Point2[]],
   tops: readonly number[], open: (at: Point2, out: Point2) => boolean, drawn: (at: Point2, top: number) => boolean): void {
+  const low = inStation(map);
   for (const side of [1, -1] as const) {
     for (const run of edgeRuns(edges[side > 0 ? 0 : 1], tops, side, sites, (at, out, top) => drawn(at, top) && open(at, out))) {
-      if (!run.bridge) brickRun(sink, run);
-      else if (run.bridge.bridge.arch) passageFace(sink, run, run.bridge);
-      else outerGirder(sink, run, steelFrom(run.bridge));
+      if (!run.bridge) brickRun(sink, run, low);
+      else if (run.bridge.bridge.arch) passageFace(sink, run, run.bridge, low);
+      else outerGirder(sink, run, steelFrom(run.bridge), low);
     }
   }
   for (const run of edgeRuns(centre, tops, 1, sites, (at, _out, top) => drawn(at, top))) if (run.bridge && !run.bridge.bridge.arch) trackSteel(sink, run, steelFrom(run.bridge));
@@ -52,7 +66,9 @@ const upright = (sink: BackdropSink, a: Point2, b: Point2, y0: number, a1: numbe
   sink.quad(lift(a, y0), lift(b, b0), lift(b, b1), lift(a, a1), color, light);
 const lightAt = (walk: Walk, s: number): number => { const [x, z] = walk.out(s); return wallLight(x, z); };
 
-function brickRun(sink: BackdropSink, run: EdgeRun): void {
+type Where = (at: Point2) => boolean;
+
+function brickRun(sink: BackdropSink, run: EdgeRun, low: Where): void {
   const walk = alongRun(run), bays = Math.max(1, Math.round(walk.length / BAY)), bay = walk.length / bays;
   for (let k = 0; k < bays; k++) {
     const s0 = k * bay, s1 = s0 + bay, mid = (s0 + s1) / 2, light = lightAt(walk, mid), seed = seedAt(...walk.at(mid), 17);
@@ -65,19 +81,22 @@ function brickRun(sink: BackdropSink, run: EdgeRun): void {
     const rise = Math.min(half, crown - metres(1.2)), spring = GROUND_Y + crown - rise, from = mid - half, to = mid + half;
     upright(sink, walk.at(s0), walk.at(from), GROUND_Y, walk.top(s0), walk.top(from), brick, light);
     upright(sink, walk.at(to), walk.at(s1), GROUND_Y, walk.top(to), walk.top(s1), brick, light);
-    const arch = Array.from({ length: ARCH_STEPS + 1 }, (_, i) => {
+    const curve = (wider: number): (readonly [number, number])[] => Array.from({ length: ARCH_STEPS + 1 }, (_, i) => {
       const angle = Math.PI * (1 - i / ARCH_STEPS);
-      return [mid + half * Math.cos(angle), spring + rise * Math.sin(angle)] as const;
+      return [mid + (half + wider) * Math.cos(angle), spring + (rise + wider) * Math.sin(angle)] as const;
     });
+    const arch = curve(0), ring = curve(metres(0.5));
     for (let i = 0; i < ARCH_STEPS; i++) {
       const [a, ya] = arch[i]!, [b, yb] = arch[i + 1]!;
       sink.quad(lift(walk.at(a), ya), lift(walk.at(b), yb), lift(walk.at(b), walk.top(b)), lift(walk.at(a), walk.top(a)), brick, light);
+      const [c, yc] = ring[i + 1]!, [d, yd] = ring[i]!;
+      sink.quad(lift(walk.at(a, 0.02), ya), lift(walk.at(b, 0.02), yb), lift(walk.at(c, 0.02), yc), lift(walk.at(d, 0.02), yd), ARCH_RING, light);
       sink.quad(lift(walk.at(a), ya), lift(walk.at(b), yb), lift(walk.at(b, -RECESS), yb), lift(walk.at(a, -RECESS), ya), REVEAL, 0.8);
     }
     for (const s of [from, to]) upright(sink, walk.at(s), walk.at(s, -RECESS), GROUND_Y, spring, spring, REVEAL, light);
     archFill(sink, walk, from, to, spring, GROUND_Y + crown, light, seed >> 3);
   }
-  topEdge(sink, walk, true);
+  topEdge(sink, walk, true, low);
 }
 
 // What closes an arch: a shop's window and door in most, plain brick in the others.
@@ -95,7 +114,7 @@ function archFill(sink: BackdropSink, walk: Walk, from: number, to: number, spri
 }
 
 // The stone coping of a brick wall or the steel edge of a bridge, with an open railing on it.
-function topEdge(sink: BackdropSink, walk: Walk, stone: boolean): void {
+function topEdge(sink: BackdropSink, walk: Walk, stone: boolean, station: Where): void {
   const pieces = Math.max(1, Math.round(walk.length / metres(4.8))), step = walk.length / pieces;
   for (let k = 0; k < pieces; k++) {
     const s0 = k * step, s1 = s0 + step, a = walk.top(s0), b = walk.top(s1), light = lightAt(walk, (s0 + s1) / 2);
@@ -107,7 +126,7 @@ function topEdge(sink: BackdropSink, walk: Walk, stone: boolean): void {
       sink.quad(lift(walk.at(s0, out), a + up), lift(walk.at(s1, out), b + up), lift(walk.at(s1, -out * 2), b + up), lift(walk.at(s0, -out * 2), a + up), COPING);
       sink.quad(lift(walk.at(s0, out), a - low), lift(walk.at(s1, out), b - low), lift(walk.at(s1), b - low), lift(walk.at(s0), a - low), COPING, 0.6);
     }
-    if (insideHall(walk.at(s0)) || insideHall(walk.at(s1))) {
+    if ([s0, s0 + step * 0.25, (s0 + s1) / 2, s1 - step * 0.25, s1].some((s) => station(walk.at(s)))) {
       upright(sink, walk.at(s0), walk.at(s1), a, a + metres(0.72), b + metres(0.72), STEEL_EDGE, light, b);
       continue;
     }
@@ -122,7 +141,7 @@ function topEdge(sink: BackdropSink, walk: Walk, stone: boolean): void {
 }
 
 // The bridge's outer side: a deep dark plate girder set back under a lighter edge beam, with a stiffener every metre and a half.
-function outerGirder(sink: BackdropSink, run: EdgeRun, low: number): void {
+function outerGirder(sink: BackdropSink, run: EdgeRun, low: number, station: Where): void {
   const walk = alongRun(run), pieces = Math.max(1, Math.round(walk.length / STIFFENER)), step = walk.length / pieces, back = -metres(0.32);
   for (let k = 0; k <= pieces; k++) {
     const s0 = k * step, light = lightAt(walk, s0), a = walk.top(s0), lip = Math.max(low + metres(0.3), a - metres(0.72));
@@ -135,7 +154,7 @@ function outerGirder(sink: BackdropSink, run: EdgeRun, low: number): void {
     for (const y of [low, low + metres(0.05)]) sink.quad(lift(walk.at(s0, back - metres(0.2)), y), lift(walk.at(s1, back - metres(0.2)), y),
       lift(walk.at(s1, back + metres(0.2)), y), lift(walk.at(s0, back + metres(0.2)), y), STEEL_DARK, y === low ? 0.65 : 1);
   }
-  topEdge(sink, walk, false);
+  topEdge(sink, walk, false, station);
 }
 
 // Under each track two long girders below the rails, and beams from side to side.
@@ -159,7 +178,7 @@ const passageHeight = (site: BridgeSite, f: number): number => {
   return GROUND_Y + spring + rise * Math.sqrt(Math.max(0, 1 - (2 * f - 1) ** 2));
 };
 
-function passageFace(sink: BackdropSink, run: EdgeRun, site: BridgeSite): void {
+function passageFace(sink: BackdropSink, run: EdgeRun, site: BridgeSite, low: Where): void {
   const walk = alongRun(run), light = lightAt(walk, walk.length / 2);
   const away = ([x, z]: Point2, [a, b]: readonly [Point2, Point2]): number =>
     Math.abs((b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0])) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1);
@@ -171,7 +190,7 @@ function passageFace(sink: BackdropSink, run: EdgeRun, site: BridgeSite): void {
     const a = walk.length * i / 12, b = walk.length * (i + 1) / 12;
     sink.quad(lift(walk.at(a), height(a)), lift(walk.at(b), height(b)), lift(walk.at(b), walk.top(b)), lift(walk.at(a), walk.top(a)), BRICK[0], light);
   }
-  topEdge(sink, walk, true);
+  topEdge(sink, walk, true, low);
 }
 
 /** What all tracks of a bridge share, drawn by the tile that owns its first track: abutments, piers, columns, arch. */

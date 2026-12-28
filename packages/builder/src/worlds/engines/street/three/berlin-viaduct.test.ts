@@ -7,7 +7,7 @@ import { GROUND_Y, VIADUCT_TRACK_Y } from "../layout/city-map-levels.ts";
 import { pointInRing, projectOnSegment } from "../layout/city-map-plane.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { BERLIN_HALLS, drawBerlinHall } from "./berlin-halls.ts";
-import { EAST, WEST, stationFrame } from "./berlin-friedrichstrasse.ts";
+import { EAST, WEST, columns, stationFrame } from "./berlin-friedrichstrasse.ts";
 import { archHeight } from "./berlin-station-hall.ts";
 import { stationRoof } from "./berlin-station-roof.ts";
 import { berlinViaduct } from "./berlin-viaduct.ts";
@@ -85,6 +85,21 @@ describe("Berlin's elevated railway in the detailed look", () => {
     expect([...near]).toEqual([]);
   });
 
+  it("lets no railing through a platform's floor", () => {
+    setRenderLook("detailed");
+    const raised = map.cover.flatMap((cover) => {
+      const y = cover.kind === "platform" ? elev.platformYAt(cover) : undefined;
+      // The main station draws its own platforms.
+      return y === undefined || cover.name === "Berlin Hauptbahnhof" ? [] : [{ y, box: cover.box, ring: cover.rings[0]! }];
+    });
+    const through = new Set<string>();
+    for (const [x, y, z] of drawn().flat()) for (const { y: floor, box, ring } of raised) {
+      if (x < box[0] || x > box[1] || z < box[2] || z > box[3] || y < floor - 0.05 || !pointInRing([x, z], ring)) continue;
+      through.add(`${x.toFixed(0)}, ${z.toFixed(0)}`);
+    }
+    expect([...through]).toEqual([]);
+  });
+
   it("changes nothing in the other looks", () => {
     for (const look of ["current", "pixel"] as const) {
       setRenderLook(look);
@@ -99,7 +114,13 @@ describe("Berlin's elevated railway in the detailed look", () => {
     for (const regional of [false, true]) {
       const sink = new BackdropSink(1 << 16, "berlin");
       stationRoof(sink, regional);
-      const ridge = archHeight(1, regional), eaves = archHeight(0, regional);
+      const ridge = archHeight(1, regional), eaves = archHeight(0, regional), n = regional ? 1 : 0;
+      for (const points of triangles(sink)) {
+        const [x, y, z] = [0, 1, 2].map((i) => (points[0]![i]! + points[1]![i]! + points[2]![i]!) / 3) as [number, number, number], [u, v] = stationFrame([x, z]);
+        if (u < WEST || u > EAST || v > columns(u)[n + 1]! - 0.5 || (y - VIADUCT_TRACK_Y) * CITY_UNIT < eaves) continue;
+        const half = (columns(u)[n + 1]! - columns(u)[n]!) / 2, fraction = 1 - Math.abs(v - columns(u)[n]! - half) / half;
+        expect((y - VIADUCT_TRACK_Y) * CITY_UNIT, `${u.toFixed(1)}, ${v.toFixed(1)}`).toBeGreaterThan(archHeight(fraction, regional) + 0.02);
+      }
       const heights = triangles(sink).flat().flatMap(([x, y, z]) => {
         const [u, v] = stationFrame([x, z]);
         return u > WEST && u < EAST && v < 45 ? [(y - VIADUCT_TRACK_Y) * CITY_UNIT] : [];

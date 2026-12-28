@@ -283,7 +283,7 @@ export function drawRailViaducts(
     const ownSides = berlin && rail.kind !== "metro";
     if (ownSides) {
       const tops = pts.map(([x, z], i) => elev.railYAtArc(ri, arcs[i]!, x, z) - DECK_DROP);
-      drawBerlinTrackSides(sink, berlin, pts, [left, right], tops,
+      drawBerlinTrackSides(sink, map, berlin, pts, [left, right], tops,
         ([x, z], [ox, oz]) => !elev.hasOtherElevatedRail(x + ox * (2.5 - DECK_HALF), z + oz * (2.5 - DECK_HALF), 1.5, ri) &&
           !elev.hasOtherElevatedRail(x, z, metres(2.3), ri),
         ([x, z], top) => top > TRACK_Y + 0.02 - DECK_DROP && !elev.inLandmarkDeck(x, z));

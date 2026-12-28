@@ -6,8 +6,8 @@ import { seedAt } from "./city-detail-parts.ts";
 import { BAY, EAST, WEST, columns, stationPoint } from "./berlin-friedrichstrasse.ts";
 import { archHeight, pier, windowBay } from "./berlin-station-hall.ts";
 
-const METAL = rgb("#b9beba"), CREAM = rgb("#c6c6bb"), GUTTER = rgb("#76848b"), SEAM = rgb("#a3a9a6"), FLASHING = rgb("#d3d6d1");
-const BAR = rgb("#545a5a"), PANE = rgb("#c2c8c7"), FASCIA = rgb("#59605f"), SHADE = rgb("#4d5253");
+const METAL = rgb("#a2ab9e"), CREAM = rgb("#b0b4a3"), GUTTER = rgb("#7c7f76"), SEAM = rgb("#8f968c"), FLASHING = rgb("#b2b5ac");
+const BAR = rgb("#3b403f"), PANE = rgb("#a0a69b"), FASCIA = rgb("#59605f"), SHADE = rgb("#4d5253");
 
 // Where the roof and its rows of lights end, as [v, u] along each line from the north eaves to the south ones.
 type Line = readonly (readonly [number, number])[];
@@ -23,11 +23,11 @@ function along(line: Line, v: number): number {
 interface Row { from: number; to: number; color: Rgb }
 const row = (from: number, to: number, hex: string): Row => ({ from, to, color: rgb(hex) });
 const HALLS = [
-  { light: [0.88, 1], rows: [[row(0.4, 0.61, "#717d81"), row(0.66, 0.92, "#667277")], [row(0.44, 0.63, "#8f9797"), row(0.68, 0.97, "#a4a7a1")]] },
-  { light: [0.88, 1], rows: [[row(0.46, 0.66, "#83746c"), row(0.7, 0.93, "#7c7a74")], [row(0.49, 0.66, "#9b8a81"), row(0.68, 0.95, "#aaa098")]] },
+  { light: [0.88, 1], rows: [[row(0.4, 0.61, "#4b5453"), row(0.66, 0.92, "#464e4d")], [row(0.44, 0.63, "#6b726e"), row(0.68, 0.97, "#818479")]] },
+  { light: [0.88, 1], rows: [[row(0.46, 0.66, "#544a45"), row(0.7, 0.93, "#57554e")], [row(0.49, 0.66, "#79695f"), row(0.68, 0.95, "#877e74")]] },
 ] as const;
 
-const SKIN = 0.1, STEP_LOW = 0.55, STEP_HIGH = 0.16, SPANS = 18;
+const SKIN = 0.16, STEP_LOW = 0.6, STEP_HIGH = 0.22, SPANS = 24;
 // The shell bends at these fractions of its slope.
 const BENDS = [0, 0.07, 0.18, 0.32, 0.4, 0.78, 1];
 
@@ -66,8 +66,8 @@ export function stationRoof(sink: BackdropSink, regional: boolean): void {
         const over = (f: number): number => STEP_LOW + (STEP_HIGH - STEP_LOW) * (f - from) / (to - from);
         const parts = from < bend && to > bend ? [[from + 0.025, bend], [bend, to]] as const : [[from + 0.025, to]] as const;
         for (const [a, b] of parts) sheet(WEST_LIGHTS, EAST_LIGHTS, t0, t1, a, b, over(a), over(b), color);
-        for (let j = 0; j < 4; j++) {
-          const t = t0 + (t1 - t0) * j / 4;
+        for (let j = 0; j < 3; j++) {
+          const t = t0 + (t1 - t0) * j / 3;
           for (const [a, b] of parts) sheet(WEST_LIGHTS, EAST_LIGHTS, t, t + 0.0009, a, b, over(a) + 0.03, over(b) + 0.03, BAR);
         }
         // Here and there a newer, clearer pane.
@@ -78,7 +78,8 @@ export function stationRoof(sink: BackdropSink, regional: boolean): void {
       }
       for (let j = 0; j < 2; j++) {
         const t = t0 + (t1 - t0) * j / 2;
-        sheet(WEST_LIGHTS, EAST_LIGHTS, t, t + 0.0012, 0.08, hall.rows[slope][0].from - 0.02, SKIN + 0.03, SKIN + 0.03, SEAM);
+        const seam = [...BENDS.filter((f) => f > 0.02 && f < hall.rows[slope][0].from - 0.03), hall.rows[slope][0].from - 0.02];
+        for (let i = 1; i < seam.length; i++) sheet(WEST_LIGHTS, EAST_LIGHTS, t, t + 0.0012, seam[i - 1]!, seam[i]!, SKIN + 0.03, SKIN + 0.03, SEAM);
       }
     }
     for (const { from, to } of hall.rows[slope]) for (const t of [0, 1]) {
