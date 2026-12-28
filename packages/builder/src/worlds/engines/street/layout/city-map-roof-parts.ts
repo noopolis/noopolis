@@ -49,6 +49,8 @@ export interface RealRoofsFile extends CityRoofsFile {
   towers?: number[][];
   /** What street photos show of the fronts (surveyed-fronts.ts): building and front, pair by pair. */
   fronts?: number[];
+  /** The colour of their walls: building and colour (0xRRGGBB), pair by pair. */
+  walls?: number[];
   /** Where the windows of such fronts stand: building, width of a window column, height of the ground floor and of the
    *  storeys over it (in TOWER_STEPs), four by four. */
   grids?: number[];

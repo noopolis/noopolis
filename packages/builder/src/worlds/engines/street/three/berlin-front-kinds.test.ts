@@ -23,12 +23,12 @@ beforeAll(async () => {
 const altbau = () => map.buildings.find((b) => !b.outline && !b.hidden && b.use === "house")!;
 
 /** The points of the parts that stand out of a front, and of the walls drawn with them. */
-function dress(front: number): { parts: P3[]; walls: P3[] } {
+function dress(front: number, length = 12): { parts: P3[]; walls: P3[] } {
   const parts: P3[] = [], walls: P3[] = [], building = altbau();
   const sink = { quad: (...a: unknown[]) => { for (const p of a.slice(0, 4)) parts.push(p as P3); } } as unknown as BackdropSink;
   const facades = { vertex: (x: number, y: number, z: number) => { walls.push([x, y, z]); } } as unknown as FacadeSink;
   const shell = { ...shellOf(building, building, "berlin"), building, floor: 0, top: 11, seed: frontSeed(3, front), area: 300, gable: undefined, front };
-  drawAltbauFront(sink, "berlin", shell as unknown as Parameters<typeof drawAltbauFront>[2], edge, 9, facades);
+  drawAltbauFront(sink, "berlin", shell as unknown as Parameters<typeof drawAltbauFront>[2], length === 12 ? edge : [{ index: 0, a: [0, 0], b: [length, 0], length }], 9, facades);
   return { parts, walls };
 }
 const out = (points: readonly P3[]): number => Math.max(0, ...points.map((p) => -p[2]));
@@ -66,12 +66,30 @@ describe("Berlin fronts a street photo has shown", () => {
     expect([grid.bay, grid.ground, grid.storey].map((n) => Math.round(n * CITY_UNIT * 10) / 10)).toEqual([2.4, 5.3, 3.9]);
     const facades = { vertex: (...v: number[]) => { rows.set(v[1]!, v[6]!); bays.push(v[5]!); } } as unknown as FacadeSink;
     const wall = facadeWall(shell.style, shell.seed, 14, shell.area, 1, true, grid.bay), a: Point2 = [0, 0], b: Point2 = [14, 0];
-    for (const y of [grid.ground, grid.ground + grid.storey]) piece(facades, shell, { a, wall, shade: 1, roof: [30, 30], color: shell.wall }, a, b, shell.floor, shell.floor, shell.floor + y, shell.floor + y);
+    for (const y of [grid.ground / 2, grid.ground, grid.ground + grid.storey]) piece(facades, shell, { a, wall, shade: 1, roof: [30, 30], color: shell.wall }, a, b, shell.floor, shell.floor, shell.floor + y, shell.floor + y);
+    expect(rows.get(shell.floor)).toBeCloseTo(0, 6);
+    expect(rows.get(shell.floor + grid.ground / 2)).toBeCloseTo(0.825, 6);
     expect(rows.get(shell.floor + grid.ground)).toBeCloseTo(1.65, 6);
     expect(rows.get(shell.floor + grid.ground + grid.storey)).toBeCloseTo(2.95, 6);
     expect(Math.max(...bays)).toBeCloseTo(Math.round(14 / grid.bay), 6);
     // Every other house keeps the storeys of the shader.
     expect(shaderHeight(undefined, 4.2)).toBe(4.2);
+  });
+
+  it("paints every wall of a house in the colour of its photo, also one too short for the colour map", () => {
+    const corner = roofed.buildings[1059]!, shell = shellOf(corner, corner, "berlin");
+    expect(shell.wall).toEqual(corner.paint);
+    expect(facadeWall(shell.style, shell.seed, 0.4, shell.area, 1, !!shell.front).code).not.toBe(facadeWall(shell.style, shell.seed, 0.4, shell.area, 1, false).code);
+    expect(map.buildings.some((b) => b.paint)).toBe(false);
+  });
+
+  it("puts the loggias of a slab at the end of the front where the photo has them", () => {
+    const along = (front: number): number[] => dress(front, 10.8).parts.map((p) => p[0]);
+    expect(Math.min(...along(Front.slab | Front.balconies))).toBeLessThan(0.1);
+    expect(Math.max(...along(Front.slab | Front.balconies))).toBeLessThan(10);
+    expect(Math.min(...along(Front.slab | Front.balconies | Front.last))).toBeGreaterThan(0.8);
+    expect(Math.max(...along(Front.slab | Front.balconies | Front.last))).toBeGreaterThan(10.7);
+    expect(hasPart(roofed.buildings[1255]!.front!, Front.last)).toBe(true);
   });
 
   it("tells the shader of the Detailed look, and only that one", () => {

@@ -66,12 +66,12 @@ function balconies(sink: BackdropSink, f: Frame, { ground, storey }: Rows, floor
 }
 
 // Loggias up a slab: a concrete parapet panel and its side walls on each storey in the columns `cols`.
-function loggias(sink: BackdropSink, f: Frame, { ground, storey }: Rows, floor: number, eave: number, bay: number, cols: readonly number[]): void {
+function loggias(sink: BackdropSink, f: Frame, { ground, storey }: Rows, floor: number, eave: number, bay: number, cols: readonly number[], wide: number, panel: Rgb): void {
   const depth = .34;
   for (let y = floor + ground, n = 0; y + storey < eave - .2 && n < 16; y += storey, n++)
     for (const c of cols) {
-      const s0 = c * bay + .04, s1 = (c + 2) * bay - .04;
-      sink.quad(at(f, s0, depth, y - .05), at(f, s1, depth, y - .05), at(f, s1, depth, y + .5), at(f, s0, depth, y + .5), PANEL, f.light);
+      const s0 = c * bay + .04, s1 = (c + wide) * bay - .04;
+      sink.quad(at(f, s0, depth, y - .05), at(f, s1, depth, y - .05), at(f, s1, depth, y + .5), at(f, s0, depth, y + .5), panel, f.light);
       sink.quad(at(f, s0, 0, y + .5), at(f, s1, 0, y + .5), at(f, s1, depth, y + .5), at(f, s0, depth, y + .5), PANEL_EDGE, 1);
       for (const s of [s0, s1]) sink.quad(at(f, s, 0, y - .05), at(f, s, depth, y - .05), at(f, s, depth, y + storey - .05), at(f, s, 0, y + storey - .05),
         PANEL_EDGE, f.light * .8);
@@ -120,6 +120,8 @@ export function drawAltbauFront(sink: BackdropSink, cityId: string, shell: Dress
   }
   if (count < 4 || (known && !hasPart(seen, Front.balconies))) return;
   const cols: number[] = [];
-  for (let c = 1 + (h % 2); c + 2 <= count; c += 4) cols.push(c);
-  loggias(sink, f, rows, shell.floor, eave, bay, cols);
+  // In a photo one column of each three has them, from the near or the far end of the front.
+  if (known) for (let c = 0; c < count; c += 3) cols.push(hasPart(seen, Front.last) ? count - 1 - c : c);
+  else for (let c = 1 + (h % 2); c + 2 <= count; c += 4) cols.push(c);
+  loggias(sink, f, rows, shell.floor, eave, bay, cols, known ? 1 : 2, shell.building.paint ?? PANEL);
 }

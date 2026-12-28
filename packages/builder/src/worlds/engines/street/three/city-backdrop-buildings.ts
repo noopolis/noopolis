@@ -130,6 +130,7 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
   const shell = shellFor(building, outline, city, maxTop);
   const facing = buildingFinishes(city, outline)?.parts?.facing;
   if (facing) { shell.wallFinish = facing.finish; shell.wall = rgb(facing.hex); }
+  if (outline.paint) shell.wall = outline.paint;
   if (outline.front) Object.assign(shell, { front: outline.front, grid: outline.grid, style: frontStyle(outline.front), seed: frontSeed(shell.seed, outline.front) });
   shells.set(building, { outline, city, maxTop, shell });
   return shell;
@@ -326,7 +327,7 @@ function* walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWal
       const style = fronts?.has(i) && shell.style <= 3 && shell.style > 0 && shell.porteno ? 2 : shell.style;
       const open = facadeWall(style, shell.seed, length, shell.area, shade, !!shell.front, shell.grid?.bay), columns = ri === 0 ? reds?.get(i) : undefined;
       const door = columns && facadeWall(style, shell.seed, length, shell.area, shade, true);
-      const blank = blankWall(shell.seed, shade);
+      const blank = blankWall(shell.seed, shade, !!shell.front);
       const at = (wall: FacadeWall, roof?: readonly [number, number], color = shell.wall): Face => roof ? { a, wall, shade, roof, color } : { a, wall, shade, color };
       let exposed = false, covered = 0;
       for (const { from, to, neighbour, twin } of party.stretches(shell, a, b, tallest, shell.group)) {

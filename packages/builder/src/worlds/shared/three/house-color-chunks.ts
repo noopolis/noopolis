@@ -19,8 +19,8 @@ export const houseColorFacadeChunk = `${houseColorUniforms}
 vec3 applyHouseWall(vec3 base,vec3 N,vec3 p,float style){
   if(houseColorOn<.5||(style>3.5&&!frontKnown))return base;
   vec4 hw=sampleHouseMap(houseWallMap,N,p,.55);
-  houseWallKnown=hw.a>.5;
-  return houseWallKnown?hw.rgb:base;
+  houseWallKnown=hw.a>.5||frontKnown;
+  return hw.a>.5?hw.rgb:base;
 }
 vec3 applyHouseTrim(vec3 base,vec3 N,vec3 p,float style){
   if(houseColorOn<.5||style<.5||style>3.5)return base;

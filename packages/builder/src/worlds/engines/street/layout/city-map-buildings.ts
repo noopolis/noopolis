@@ -44,6 +44,8 @@ export interface MapBuilding {
   // What a street photo shows of its front (surveyed-fronts.ts).
   front?: number;
   grid?: FrontGrid;
+  // The colour of its walls in that photo.
+  paint?: readonly [number, number, number];
   // A train shed: a roof of steel and glass high over the tracks, with no walls or windows (city-map-data.ts).
   shed?: true;
 }

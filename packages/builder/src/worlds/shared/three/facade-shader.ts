@@ -256,7 +256,7 @@ ${redTrimChunk}
   float outer=0.,pane=0.,clear=0.,sill=0.,shutterSide=0.; // clear: the pane without its glazing bars, all of which opens
   if(shows){
     if(arch){
-      float r=length(vec2(x,max(y-(hi-hw),0.)));
+      float r=length(vec2(x,${detailed ? "frontRise*max(y-(hi-hw/frontRise),0.)" : "max(y-(hi-hw),0.)"}));
       outer=span(y,lo,1e3,wy)*clamp((hw-r)/wx+.5,0.,1.);
       pane=span(y,lo+f,1e3,wy)*clamp((hw-f-r)/wx+.5,0.,1.);
     }else{outer=span(x,-hw,hw,wx)*span(y,lo,hi,wy);pane=span(x,-hw+f,hw-f,wx)*span(y,lo+f,hi-f,wy);}

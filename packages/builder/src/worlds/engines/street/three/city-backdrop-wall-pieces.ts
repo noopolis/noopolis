@@ -43,9 +43,17 @@ export function piece(sink: FacadeSink, shell: WallShell, { a, wall, shade, roof
     else { r = at; loR = hiR = h; }
     if (roof) roof = [hiP, hiR];
   }
+  // The ground floor of a measured front is a piece of its own: its windows have another scale than those above.
+  const first = shell.grid && shell.floor + shell.grid.ground;
+  if (first !== undefined && Math.min(loP, loR) < first - 1e-3 && Math.max(hiP, hiR) > first + 1e-3) {
+    const face: Face = { a, wall, shade, roof: roof ?? [heightAt(shell, p[0], p[1]), heightAt(shell, r[0], r[1])], color };
+    piece(sink, shell, face, p, r, loP, loR, Math.min(hiP, first), Math.min(hiR, first));
+    return piece(sink, shell, face, p, r, Math.max(loP, first), Math.max(loR, first), hiP, hiR);
+  }
+  const low = first !== undefined && Math.max(hiP, hiR) <= first + 1e-3;
   const foot = (y: number): number => shade * (y < shell.band ? FOOT_SHADE : 1);
   const vertex = (q: Point2, y: number, light: number, roof: number): void =>
-    sink.vertex(q[0], y, q[1], color, light, Math.hypot(q[0] - a[0], q[1] - a[1]) / wall.bay, shaderHeight(shell.grid, y - shell.floor),
+    sink.vertex(q[0], y, q[1], color, light, Math.hypot(q[0] - a[0], q[1] - a[1]) / wall.bay, shaderHeight(shell.grid, y - shell.floor, low),
       shaderHeight(shell.grid, roof - shell.floor), wall.code, shell.wallFinish);
   // A real roof's run brings its own roof line.
   const [roofP, roofR] = roof ?? [heightAt(shell, p[0], p[1]), heightAt(shell, r[0], r[1])];

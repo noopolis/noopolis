@@ -20,5 +20,5 @@ export function facadeWall(style: FacadeStyleId, seed: number, length: number, a
   return { bay, code: packFacade({ seed, style: shown, red, bay, shade }) };
 }
 
-export const blankWall = (seed: number, shade: number): FacadeWall =>
-  ({ bay: 1, code: packFacade({ seed, style: FacadeStyle.blank, red: false, bay: 1, shade }) });
+export const blankWall = (seed: number, shade: number, red = false): FacadeWall =>
+  ({ bay: 1, code: packFacade({ seed, style: FacadeStyle.blank, red, bay: 1, shade }) });

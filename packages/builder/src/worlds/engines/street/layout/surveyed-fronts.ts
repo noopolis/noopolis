@@ -4,8 +4,9 @@
 import type { WallStyleId } from "./facade-bays.ts";
 
 /** The kind is the low three bits: an old plaster house with stone frames and hoods, a slab of large panels, a grid
- *  with tall glass, a plain plaster house. Every part is a bit of its own. */
-export const Front = { old: 1, slab: 2, grid: 3, plain: 4, shops: 8, arches: 16, balconies: 32, bays: 64, stone: 128 } as const;
+ *  with tall glass, a plain plaster house. Every part is a bit of its own; `last` counts the loggias of a slab from the
+ *  far end of its front. */
+export const Front = { old: 1, slab: 2, grid: 3, plain: 4, shops: 8, arches: 16, balconies: 32, bays: 64, stone: 128, last: 256 } as const;
 
 export const frontOf = (front: number): number => front & 7;
 export const hasPart = (front: number, part: number): boolean => (front & part) !== 0;
@@ -24,6 +25,7 @@ export const frontSeed = (seed: number, front: number): number => (seed & 31) + 
 export interface FrontGrid { bay: number; ground: number; storey: number }
 /** The storeys the facade shader draws (shared/three/facade-shader.ts), and those of a front without a measured grid. */
 export const SHADER_GRID = { ground: 1.65, storey: 1.3 } as const;
-/** A height over a front's foot in the shader's storeys: a wall's own floors then fall on the shader's. */
-export const shaderHeight = (grid: FrontGrid | undefined, up: number): number =>
-  grid ? SHADER_GRID.ground + (up - grid.ground) * SHADER_GRID.storey / grid.storey : up;
+/** A height over a front's foot in the shader's storeys: a wall's own floors then fall on the shader's. The ground floor
+ *  has a scale of its own, so a wall is cut at its top (three/city-backdrop-wall-pieces.ts). */
+export const shaderHeight = (grid: FrontGrid | undefined, up: number, ground = !!grid && up < grid.ground): number =>
+  !grid ? up : ground ? up * SHADER_GRID.ground / grid.ground : SHADER_GRID.ground + (up - grid.ground) * SHADER_GRID.storey / grid.storey;
