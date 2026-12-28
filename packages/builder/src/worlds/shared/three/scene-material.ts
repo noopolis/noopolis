@@ -16,6 +16,8 @@ import {
 } from "./ground-shader.ts";
 import type { DetailedTextures } from "./detailed-textures.ts";
 import { paintingMaterial, PaintingSurfaces, type PaintingAtlasSpec } from "./painting-surfaces.ts";
+import { PhotoFacadeSurfaces } from "./photo-facade-surfaces.ts";
+import type { PhotoFacadeAtlasSpec } from "./photo-facade-types.ts";
 import { sceneFragmentShader } from "./shader-chunks.ts";
 import { vertexShader } from "./scene-vertex.ts";
 import type { LayerDraw, OpenWindows, SceneLighting, WaterFrame } from "./scene-frame.ts";
@@ -73,6 +75,7 @@ export class SceneMaterials {
   private readonly blends: RawShaderMaterial[] = []; private usedBlends = 0;
   private readonly surfaces = new ModelSurfaces();
   private readonly paintingSurfaces = new PaintingSurfaces();
+  private readonly photoFacadeSurfaces = new PhotoFacadeSurfaces();
   private readonly surfaceBlends: RawShaderMaterial[] = [];
   private usedSurfaces = 0;
   private readonly fadedPool = new FadedMaterialPool();
@@ -342,18 +345,17 @@ export class SceneMaterials {
     return this.fixed.size + this.blends.length + this.surfaceBlends.length + this.fadedPool.size();
   }
 
-  ensurePaintings(renderer: WebGLRenderer, spec: PaintingAtlasSpec, needsArt = true): void {
-    this.paintingSurfaces.ensure(renderer, spec, needsArt);
-  }
+  ensurePaintings(renderer: WebGLRenderer, spec: PaintingAtlasSpec, needsArt = true): void { this.paintingSurfaces.ensure(renderer, spec, needsArt); }
   paintingsPending(): boolean { return this.paintingSurfaces.pending(); }
-  painting(decal: boolean): RawShaderMaterial {
-    return this.cached("painting/" + decal, () => paintingMaterial(decal, { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.paintingSurfaces.uniforms }));
-  }
+  painting(decal: boolean): RawShaderMaterial { return this.cached("painting/" + decal, () => paintingMaterial(decal, { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.paintingSurfaces.uniforms })); }
+  configurePhotoFacades(spec: PhotoFacadeAtlasSpec | null, ready?: Set<string>): void { this.photoFacadeSurfaces.configure(spec, ready); }
+  photoFacadesPending(): boolean { return this.photoFacadeSurfaces.pending(); }
+  photoFacade(zone: string, plain: boolean, renderer: WebGLRenderer, wantFull: boolean): RawShaderMaterial | null { return this.photoFacadeSurfaces.materialFor(zone, plain, renderer, { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.detail }, wantFull); }
 
   dispose(): void {
     for (const material of [...this.fixed.values(), ...this.blends, ...this.surfaceBlends]) material.dispose();
     this.fadedPool.dispose();
-    this.surfaces.dispose(); this.paintingSurfaces.dispose(); this.open.dispose();
+    this.surfaces.dispose(); this.paintingSurfaces.dispose(); this.photoFacadeSurfaces.dispose(); this.open.dispose();
     this.light.ancientTile.value?.dispose(); this.light.ancientTile.value = null;
     this.surfaceBlends.length = 0; this.fixed.clear(); this.blends.length = 0;
   }
@@ -370,9 +372,7 @@ export class SceneMaterials {
   }
 
   private cached(key: string, make: () => RawShaderMaterial): RawShaderMaterial {
-    let material = this.fixed.get(key);
-    if (!material) this.fixed.set(key, (material = make()));
-    return material;
+    let m = this.fixed.get(key); if (!m) this.fixed.set(key, (m = make())); return m;
   }
 
   private set(material: RawShaderMaterial, values: Readonly<Record<string, number | boolean>>): void {
