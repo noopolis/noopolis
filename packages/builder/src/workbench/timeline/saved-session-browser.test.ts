@@ -107,7 +107,7 @@ test("Berlin resumes its paid household, profile, Feed and recorded timeline aft
   }));
   // Payday is tick 144. Stepping stops the run on the same tick on every machine.
   await page.getByRole("button", { name: "Pause live simulation" }).click();
-  await playToTick(page, 146, 84);
+  await playToTick(page, 146, 84, { passing: "undrawn" });
   const settled = '.live-dock[aria-busy="false"][data-live-tick]';
   await page.locator(settled).waitFor();
   const before = await inspect(page, "before");
