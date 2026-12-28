@@ -4,8 +4,7 @@ import { cityMap, type CityMap, type MapBuilding } from "../layout/city-map-data
 import { provideStreetIndex, provideStreetTile, resetStreetTiles } from "../layout/city-street-tiles.ts";
 import { STREET_ASSET_KINDS } from "../layout/city-map-street.ts";
 import type { CitySurveyTile } from "../layout/city-map-survey.ts";
-import type { LampField, LightMap } from "../../../shared/three/index.ts";
-import { layPart } from "../../../shared/three/lamp-field.ts";
+import { layPart, type LampField, type LightMap } from "../../../shared/three/index.ts";
 import { LAMP_HEAD, RED_WINDOW, bakeLight } from "./city-backdrop-light.ts";
 
 const survey = vi.hoisted(() => ({ tiles: [] as [string, unknown][] }));
