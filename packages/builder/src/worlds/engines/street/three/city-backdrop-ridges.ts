@@ -116,3 +116,14 @@ export function drawRidges(sink: BackdropSink, rings: readonly (readonly Point2[
       }
     }
 }
+
+/** A pyramid roof (a spire or a turret): its apex over (x, z), its eave and rise. */
+export interface Spire { x: number; z: number; eave: number; rise: number }
+
+/** A spire over a part's footprint: the apex over the middle of its corners, as steep as a tower's. */
+export function spireOf(outer: readonly Point2[], top: number, floor: number, size: number): Spire | undefined {
+  let x = 0, z = 0;
+  for (const p of outer) [x, z] = [x + p[0] / outer.length, z + p[1] / outer.length];
+  const rise = Math.min((top - floor) * 0.45, 6 * Math.sqrt(size / Math.PI));
+  return rise > 0.2 ? { x, z, eave: top - rise, rise } : undefined;
+}

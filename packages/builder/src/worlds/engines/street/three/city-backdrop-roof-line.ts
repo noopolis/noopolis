@@ -19,6 +19,10 @@ export function heightAt(shell: Shell, x: number, z: number): number {
   return shell.gable ? ridgeHeight(shell.gable, x, z) : shell.top;
 }
 
+/** The walls' top over a front from a to b: under a surveyed roof the lowest it stands there. */
+export const eaveOver = (s: Shell, { a, b }: { a: Point2; b: Point2 }): number => s.model
+  ? Math.min(...[.1, .3, .5, .7, .9].map((t) => heightAt(s, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))) : s.platform?.eave ?? s.gable?.eave ?? s.top;
+
 /** An edge, split where it crosses a ridge or a valley so the wall top follows each gable. */
 export const splitAtRidge = (shell: Shell, a: Point2, b: Point2): Point2[] =>
   shell.model ? realRoofBreaks(shell.model, a, b) : splitAtFolds(shell.gable, a, b);

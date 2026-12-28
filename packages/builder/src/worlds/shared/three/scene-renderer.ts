@@ -2,7 +2,7 @@
 // depth buffer. Ground layers draw top first. Fading covers lay down depth before blending so their
 // trim cannot show through a wall. A tile gives up its arrays after upload and its buffers on release.
 import { BufferGeometry, LineSegments, Matrix4, Mesh, Scene, type Material, type Object3D } from "three";
-import { castLayerSpans, castTile, fresh, layerSpanSig, NightLight, paintTile, paintTilePaintings, paintingLayout, prepareObject, renderList, type TileRanges } from "./scene-renderer-parts.ts";
+import { beginTileRanges, castLayerSpans, castTile, fresh, layerSpanSig, NightLight, paintTile, paintTilePaintings, paintTilePhotoFacades, paintingLayout, photoFacadeLayout, prepareObject, releaseTileRanges, renderList, type TileRanges } from "./scene-renderer-parts.ts";
 import { CanalSurface } from "./canal-surface.ts";
 import { FloorBuffers } from "./floor-buffers.ts";
 import { sceneSurfacePoint } from "./scene-surface-point.ts";
@@ -63,6 +63,12 @@ export interface SceneRenderer {
 const modelLayout = [["position", 3], ["color", 3]] as const;
 const GHOST_LIFT = 0.02;
 
+// Whether the eye stands in a closed hall, whose people its daylight reaches only dimly.
+const insideHall = ({ view, landmarkModels }: SceneFrame): boolean => {
+  const eye = view.perspective?.eye;
+  return !!eye && !!landmarkModels?.some((lm) => lm.hall && Math.hypot((eye[0] ?? 0) - lm.at[0], (eye[2] ?? 0) - lm.at[2]) < 26 && (eye[1] ?? 0) < lm.at[1] + 2.8);
+};
+
 // Null when the browser gives no WebGL context.
 export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const surface = createSurface(canvas);
@@ -73,7 +79,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const isCapture = typeof location !== "undefined" && new URLSearchParams(location.search).get("capture") === "landing";
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer, bodies.uniforms);
   const looks = new LookPipeline(renderer), canal = new CanalSurface();
-  const landmarks = new LandmarkGlbLayer({ prepare: (object, lights) => renderer.compileAsync(object, camera, lights), renderer, sunUniforms: sun.uniforms });
+  const landmarks = new LandmarkGlbLayer({ prepare: (object, lights) => renderer.compileAsync(object, camera, lights), renderer, sunUniforms: sun.uniforms, eyeDepth: camera.eyeDepth });
   let streetCars: StreetCarLayer | null = null;
   const materials = new SceneMaterials({ eyeDepth: camera.eyeDepth, ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   // People who wear authored characters draw as them once each is in (person-glb-layer.ts).
@@ -92,10 +98,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const identity = new Matrix4(), lifted = new Matrix4(), street = new Matrix4();
   function emitTo(target: Object3D[], geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void {
     const object = line ? (lines[usedLines++] ??= fresh(new LineSegments())) : (meshes[usedMeshes++] ??= fresh(new Mesh()));
-    object.geometry = geometry;
-    object.material = material;
-    object.matrixWorldAutoUpdate = false;
-    object.matrixWorld.copy(place);
+    object.geometry = geometry; object.material = material; object.matrixWorldAutoUpdate = false; object.matrixWorld.copy(place);
     target.push(object);
   }
   const emit = (geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void => emitTo(list, geometry, material, line, place);
@@ -117,19 +120,19 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const ground = data?.ground && !groundBatches.store(tile, data.ground) && topFirstGround(data.ground, tile.layers, tile.groundFloats);
       tiles.set(tile, (held = data && [load(data.flats, modelLayout), data.facades && load(data.facades, facadeLayout),
         ground ? load(ground, isTerrain ? terrainGroundLayout : groundLayout) : null,
-        data.paintings && load(data.paintings, paintingLayout), data.decals && load(data.decals, paintingLayout)]));
+        data.paintings && load(data.paintings, paintingLayout), data.decals && load(data.decals, paintingLayout),
+        data.photoFacades && data.photoFacades.map((c) => load(c.vertices, photoFacadeLayout))]));
       if (held) uploadedTiles = true;
     }
     if (held && !tilesDrawn.has(tile)) {
       tilesDrawn.add(tile);
-      for (const ranges of held) ranges?.begin();
+      beginTileRanges(held);
     }
     return held;
   }
   function dropTile(tile: MapTile): void {
-    for (const ranges of tiles.get(tile) ?? []) ranges?.release();
-    groundBatches.drop(tile);
-    tiles.delete(tile);
+    releaseTileRanges(tiles.get(tile));
+    groundBatches.drop(tile); tiles.delete(tile);
   }
   // The ground of every tile in view, a layer at a time: flat maps use stencil top-layer-first, while hilly terrain
   // maps use depth testing so hills properly occlude valleys and streets behind them. Sunken water takes its pixels
@@ -176,20 +179,16 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
           const geometry = walls.range(c, d - c); emit(geometry, material); tileReflect?.(geometry, material);
         }
       }
-      const shadow = !ghost && tile.level < 3 ? casters : null;
+      const shadow = !ghost && (tile.level < 3 || tile.photoFacades.length) ? casters : null;
       paintTile(draw, plain, flats, flat, "flat", visibility, shadow, emit, ghost ? lifted : null, far, undefined, shadow && canal.reflectsBanks ? tileReflect : undefined);
       if (walls) paintTile(draw, walls, facades, wall, "wall", visibility, shadow, emit, ghost ? lifted : null, undefined, order.active ? order : undefined,
         tileReflect && canal.planarActive ? (g) => tileReflect(g, materials.facade(false, false, tile.mergedBlock)) : tileReflect);
     }
   }
-  // The hovered district's wash blends over the ground, its line and every title draw solid; each title
-  // in its own frame.
+  // The hovered district's wash blends over the ground, its line and every title draw solid.
   const titleFrame = new Matrix4(), titleFrames: Matrix4[] = [];
   function districts({ highlight, titles }: DistrictDraw, titlesTarget: Object3D[]): void {
-    if (highlight) {
-      emit(whole(highlight.wash), materials.wash(highlight.alpha));
-      emit(whole(highlight.line), materials.model(false, "solid"));
-    }
+    if (highlight) { emit(whole(highlight.wash), materials.wash(highlight.alpha)); emit(whole(highlight.line), materials.model(false, "solid")); }
     titles.forEach((title, i) => {
       const place = (titleFrames[i] ??= titleFrame.clone()).fromArray(title.matrix), alpha = title.alpha ?? 1;
       for (const pass of alpha >= 1 ? ["solid"] as const : ["depth", "blend"] as const) {
@@ -263,6 +262,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         emit(whole(frame.groundCut.cavity), materials.stencilMask(1));
         if (frame.groundCut.cap?.length) emit(whole(frame.groundCut.cap), materials.stencilMask(0));
       }
+      for (const lm of frame.landmarkModels ?? [])
+        if (lm.groundCavity?.length && landmarks.ready(lm.id)) emit(whole(lm.groundCavity), materials.stencilMask(1));
       const collect = (draw: TileDraw, shadowOnly = false): void => {
         const held = tileRanges(draw.tile);
         if (shadowOnly && held) castTile(draw, held, visibility, casters);
@@ -284,6 +285,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         backdropGround(frame.backdrop.tiles, !!frame.backdrop.hasTerrain, frame.backdrop.sunken);
         order.begin(frame.view, frame.reach, disableOcclusion || isPixel);
         backdropTiles(frame.backdrop.tiles, false, reflecting ? mirror : undefined);
+        if (detailedLook) paintTilePhotoFacades(renderer, frame.view, frame.backdrop, tiles, materials, emit, reflecting ? mirror : undefined, casters);
+        else materials.configurePhotoFacades(null);
         order.flush();
         trees.emit(renderer, frame.backdrop.trees, emit, casters, look);
         for (const geometry of props.visible(frame.backdrop.tiles, frame.view, frame.backdrop.hidden)) {
@@ -297,14 +300,15 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       // Paint frescoes and alpha-blended notices after opaque base places so base geometry never overwrites depthWrite:false decals.
       if (frame.backdrop) paintTilePaintings(renderer, frame.backdrop, tiles, materials, emit);
       if (frame.districts) districts(frame.districts, overlay);
-      landmarks.emit(list, frame.landmarkModels, frame.lighting); // Before the vehicles, whose windows blend over it.
+      landmarks.emit(list, frame.landmarkModels, frame.lighting, false); // Before the vehicles, whose windows blend over it.
       for (const batch of frame.traffic) moving(batch.alpha, batch.bodies);
       const dotMesh = frame.dots && frame.dots.count > 0 ? dots.prepare(frame.dots, frame.view, frame.reach, frame.lighting, cel ? null : visibility.active) : null;
       if (dotMesh) overlay.push(dotMesh);
       for (const section of frame.layers) layer(section);
       const casterSig = `${tileSig}:${casters.length}:${layerSpanSig(frame.base?.spans, frame.base?.shadowSpans)}:${frame.layers.length}:${trees.generation}:${props.generation}`;
       const deferShadow = uploadedTiles || (!!frame.backdrop && frame.backdrop.tiles.length === 0);
-      sun.render(frame.lighting.sun, frame.view, frame.reach, casters, casterSig, deferShadow, isPixel, frame.lighting.moon, [...(cinematicLighting() ? people.prepare() : []), ...landmarks.shadowObjects(frame.landmarkModels)]);
+      const extraShadows = [...(cinematicLighting() ? people.prepare() : []), ...landmarks.shadowObjects(frame.landmarkModels)];
+      sun.render(frame.lighting.sun, frame.view, frame.reach, casters, casterSig, deferShadow, isPixel, frame.lighting.moon, extraShadows.length ? extraShadows : undefined);
       const ghosts = frame.backdrop?.ghosts;
       if (ghosts) {
         towardViewer(frame.view, GHOST_LIFT, lifted);
@@ -314,7 +318,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       }
       surfaceCount = list.length; // Pick through weather and sky.
       if (isAmsDetail && frame.backdrop) { (streetCars ??= new StreetCarLayer(renderer, camera.eyeDepth)).emit(frame.backdrop.tiles, frame.view, frame.lighting, list); if (canal.reflectsBanks) streetCars.mirror(frame.backdrop.tiles, frame.view, frame.lighting, reflections); } else if (streetCars) { streetCars.dispose(); streetCars = null; }
-      people.emit(list, frame.lighting);
+      people.emit(list, frame.lighting, insideHall(frame) ? 0.42 : 1);
+      landmarks.emit(list, frame.landmarkModels, frame.lighting, true, people.drawn() > 0);
       if (frame.atmosphere) weather.emit(frame.atmosphere, materials, emit);
       sky.emit(emit);
       moon.sync(frame, list, canvas);
@@ -355,20 +360,13 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         materials.facade(), materials.facade(false, false, true), sections.materials(materials.model(false, "solid"), 0)[1]!,
         trees.colour, trees.depth, ...sky.materials(), ...sun.materials(), ...moon.materials(), ...looks.warmMaterials(renderLook(), materials),
       ];
-      for (const material of warmed) {
-        const probe = fresh(new Mesh(empty, material));
-        programs.add(probe); pendingUse.push(probe);
-      }
+      for (const material of warmed) { const probe = fresh(new Mesh(empty, material)); programs.add(probe); pendingUse.push(probe); }
       const dotProbe = dots.warmMesh(); programs.add(dotProbe); pendingUse.push(dotProbe);
       return Promise.all([renderer.compileAsync(programs, camera), textures]).then(() => { programs.clear(); });
     },
     use() {
-      // One warmed program per step through an empty scissor box so uniforms read without stalling, then the shadow FBO.
       const next = pendingUse.shift();
-      if (next) {
-        prime(next);
-        return false;
-      }
+      if (next) { prime(next); return false; }
       if (!shadowPrepared) { shadowPrepared = true; sun.prepare(); }
       return true;
     },
@@ -376,12 +374,10 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const geometry = terrain ? models.get(vertices, terrainGroundLayout).range(0, vertices.length / terrainGroundFloats) : whole(vertices);
       prime(fresh(new Mesh(geometry, terrain ? materials.groundTerrain(renderLook() === "detailed") : materials.model(false, "solid"))));
     },
-    uploadFloor(vertices) {
-      return floors.prepare(vertices, part => models.retain(part), part => this.upload(part));
-    },
+    uploadFloor(vertices) { return floors.prepare(vertices, part => models.retain(part), part => this.upload(part)); },
     warmAncient() { materials.warmAncient(renderer); },
     // A band the last frame did not take up or a deferred shadow pass waits for the next frame.
-    uploading: () => light.pending() || sun.pending() || materials.paintingsPending() || canal.pending(),
+    uploading: () => light.pending() || sun.pending() || materials.paintingsPending() || canal.pending() || (detailedLook && materials.photoFacadesPending()),
     memory: () => surface.memory(),
     characters: () => people.drawn(),
     landmarkReady: (id: string) => landmarks.ready(id),

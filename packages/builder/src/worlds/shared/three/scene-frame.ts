@@ -5,6 +5,7 @@
 import type { AxisView, Vec3 } from "./axis-camera.ts";
 import type { LightMap, MapTile } from "./map-tiles.ts";
 import type { PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
+import type { PhotoFacadeAtlasSpec } from "./photo-facade-types.ts";
 import type { TreeFrame } from "./tree-field.ts";
 import type { BodyGait, Palette, PersonCharacterDraw, SkyFrame, SkyLight, MoonLight, SunLight } from "../layout/index.ts";
 
@@ -168,6 +169,9 @@ export interface BackdropDraw {
   trees?: TreeFrame | null;
   paintings?: PaintingAtlasSpec;
   amsterdamSurface?: boolean;
+  photoFacades?: PhotoFacadeAtlasSpec;
+  // The zones whose picture is on the graphics card: the renderer keeps it, the painter swaps built houses by it.
+  photoReady?: Set<string>;
   // Adds a city's own paving to the detailed ground shader.
   groundPatch?: ((source: string) => string) | undefined;
   houseColors?: HouseColorSpec;
@@ -218,12 +222,18 @@ export interface WaterFrame {
   readonly wakes: Float32Array;
 }
 
+/** One authored landmark GLB instance requested for this frame (landmark-glb-layer.ts). */
 export interface LandmarkGlbDraw {
   readonly id: string;
   readonly owner: string;
   readonly at: readonly [number, number, number];
   readonly yaw: number;
   readonly scale: number;
+  /** A closed hall: drawn after the vehicles and people, which its glass covers. People stand in its dimmer light with the eye inside. */
+  readonly hall?: boolean | undefined;
+  readonly hideGroups?: readonly string[] | undefined;
+  /** Optional world-space 6-float-per-vertex stencil cavity cutting the flat city ground inside open interior wells. */
+  readonly groundCavity?: Vertices | undefined;
 }
 
 export interface SceneFrame {

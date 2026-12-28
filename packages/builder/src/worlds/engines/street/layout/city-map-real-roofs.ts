@@ -97,6 +97,8 @@ export function* withRealRoofsInSteps(map: CityMap, file: RealRoofsFile): WorkSt
     if (!known) continue;
     const closed = filled.get(known.index), building: MapBuilding = { ...known, ...(cover && { cover }),
       ...(closed && { rings: known.rings.filter((_ring, i) => !closed.has(i)) }) };
+    // The map takes a building site for a ruin. With a surveyed roof the house is built and wears a front as its neighbour does.
+    if (known.use === "ruin") building.use = houseBeside(map, known.box, known.centre)?.use ?? "civic";
     // Drawn whole, not by its parts.
     delete building.outline;
     putUnder(building, roof);
@@ -161,8 +163,8 @@ export function* withRealRoofsInSteps(map: CityMap, file: RealRoofsFile): WorkSt
     ...lacked.filter(({ box: [l, r, n, f] }) => l <= x + reach && r >= x - reach && n <= z + reach && f >= z - reach),
   ];
   // A house that now stands whole where its parts left the ground open takes the bollards that stood there.
-  const covered = ({ kind, at }: MapFurniture): boolean => kind === "bollard" && buildingsNear(...at).some((b) =>
-    !!b.roofModel && !b.base && !!b.parts?.length && pointInRing(at, b.rings[0] ?? []));
+  const covered = ({ kind, at }: MapFurniture): boolean => kind === "bollard" && map.buildingsNear(...at).map((b) => buildings[b.index]!).some((b) =>
+    !!b.roofModel && !b.base && !b.hidden && !!b.parts?.length && pointInRing(at, b.rings[0] ?? []));
   // Everything else of the map is read through to it.
   return Object.create(map, { buildings: { value: buildings, enumerable: true }, buildingsNear: { value: buildingsNear, enumerable: true },
     furniture: { value: map.furniture.filter((item) => !covered(item)), enumerable: true } }) as CityMap;
