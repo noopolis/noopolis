@@ -37,6 +37,9 @@ export interface VerbOptions {
   handed?: (from: string, to: string, item: string) => void;
   onSpot?: (agent: string, place: string, room: string) => void;
   onInspect?: (agent: string, memoryLine: string) => void;
+  onShopSense?: (agent: string, placeName: string, sectionName: string, stocked: readonly string[], empty: readonly string[], moved: readonly { label: string; category: string; from: string }[]) => void;
+  onUse?: (agent: string, thing: string, action: string) => void;
+  onBlocked?: (agent: string, reason: string) => void;
   onSleep?: (agent: string, nap: boolean) => string;
   onCaffeine?: (agent: string) => void;
   onPhoneArouse?: (from: string, to: string) => void;
@@ -187,7 +190,10 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         const present = [...world.state.keys()].filter((other) => other !== agentId && !world.sleeping(other) && world.placeOf(other) === place && (world.of(other).spot ?? "").toLowerCase() === section.name.toLowerCase());
         for (const other of present) options.wake(other, "entered aisle");
         const view = inspectShopSection(place.name, section, world.minute());
-        if (!world.isStaff(agentId, place) && section.id !== "checkout") options.onInspect?.(agentId, view.memory);
+        if (!world.isStaff(agentId, place) && section.id !== "checkout") {
+          options.onInspect?.(agentId, view.memory);
+          options.onShopSense?.(agentId, place.name, section.name, view.stocked, view.empty, view.moved);
+        }
         options.wake(agentId, "browsing");
         return "You walk to " + section.name + ". " + view.text + (present.length ? " Here: " + present.map(world.nameOf).join(", ") + "." : "");
       }
@@ -209,7 +215,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         if (world.roomOf(agentId) === homeRoom && !agent.outside) return "You are already in the " + homeRoom + ".";
         if (homeRoom === "bathroom") {
           const occupant = [...world.state.keys()].find((other) => other !== agentId && !world.sleeping(other) && world.placeOf(other) === place && world.roomOf(other) === "bathroom");
-          if (occupant) return "The bathroom door is shut — " + world.nameOf(occupant) + " is inside.";
+          if (occupant) { options.onBlocked?.(agentId, "bathroom door shut"); return "The bathroom door is shut — " + world.nameOf(occupant) + " is inside."; }
         }
         Object.assign(agent, { spot: homeRoom, since: world.time(), outside: false, sitting: false });
         world.offers = world.offers.filter((offer) => offer.from !== agentId && offer.to !== agentId);
@@ -263,7 +269,12 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       return until ? "You wait for " + until + "." : "You wait.";
     };
 
-  const use: Handler = (params) => useThing(world, agentId, str(params, "thing"), str(params, "action"), options.acted, { onSleep: options.onSleep, onCaffeine: options.onCaffeine });
+  const use: Handler = (params) => {
+    const thing = str(params, "thing"), action = str(params, "action");
+    const out = useThing(world, agentId, thing, action, options.acted, { onSleep: options.onSleep, onCaffeine: options.onCaffeine });
+    if (/^You /.test(out)) options.onUse?.(agentId, thing, action);
+    return out;
+  };
 
   const hand: Handler = (params) => {
       const toRaw = str(params, "to");

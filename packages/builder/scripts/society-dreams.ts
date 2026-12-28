@@ -83,19 +83,22 @@ export function parseDreamReply(raw: string, fallbackArchetypes: readonly string
   };
 }
 
-/** Runs one nocturnal Jungian REM dream synthesis where the agent's archetypes weave repressed tensions + day residue. */
+/** Runs one nocturnal REM dream synthesis framed by the active psyche lens (Jungian, BDI, IFS, or plain associative). */
 export async function generateJungianDream(
   spec: AgentMindSpec,
   dayResidue: readonly string[],
   memories: readonly string[],
   ask: DreamAsk,
+  dreamFraming?: string,
 ): Promise<DreamResult | null> {
   const parts = spec.parts?.length ? spec.parts : [{ name: "Shadow", voice: "Quietly surfaces what was avoided or unspoken today." }];
   const archetypeNames = parts.map((p) => p.name);
+  const lensLine = dreamFraming?.trim()
+    || ("Inner Jungian archetypes speaking unconsciously in sleep: " + parts.map((p) => p.name + " — " + p.voice).join(" | "));
   const system = [
     "You synthesize one brief, vivid nocturnal REM dream for " + spec.name + (spec.role ? " (" + spec.role + ")" : "") + ".",
     spec.story ? "Life context: " + spec.story : "",
-    "Inner Jungian archetypes speaking unconsciously in sleep: " + parts.map((p) => p.name + " — " + p.voice).join(" | "),
+    lensLine,
     "Weave today's concrete details (people, places, objects) with what was repressed, unsaid, or feared into surreal, associative first-person dream imagery (2-3 crisp sentences, grounded in their real life, never cliché fantasy).",
     "Return ONLY JSON: {\"dream\": string, \"interpretation\": string, \"archetypes\": [string], \"intensity\": 0.1-1.0, \"mood\": string}. Use intensity >= 0.8 ONLY for an acute nightmare or panic.",
   ].filter(Boolean).join("\n");

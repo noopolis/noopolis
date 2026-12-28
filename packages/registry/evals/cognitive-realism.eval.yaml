@@ -1,0 +1,257 @@
+schema: noopolis.behavior-eval.v1
+id: cognitive-realism-v1
+name: Cognitive Architecture & Embodied Human Realism
+passScore: 75
+
+# Declarative rule pack evaluating embodied everyday realism PLUS dual-process cognition
+# (selective System 2 deliberation, surprise-gated reflection, home prop agency, zero thought-jargon leaks).
+
+rules:
+  # ── 1. CRITICAL EMBODIMENT, IMMERSION & EPISTEMIC GATES ─────────────────────
+  - id: no-solo-aloud-speech
+    name: Never speak aloud in an empty room at normal volume
+    kind: invariant
+    category: spatial
+    severity: critical
+    gate: true
+    weight: 3
+    source: Physical embodiment invariant
+    stream: speech
+    when:
+      kind: say
+      volume: normal
+      sameRoomAwake: { eq: 0 }
+    forbid: true
+    maxRate: 0.05
+
+  - id: no-meta-or-robotic-leaks
+    name: Zero AI/meta/schedule-leak phrasing
+    kind: invariant
+    category: speech
+    severity: critical
+    gate: true
+    weight: 3
+    source: Immersion invariant
+    stream: speech
+    when:
+      isRobotic: true
+    forbid: true
+    maxCount: 0
+
+  - id: no-thought-leak
+    name: Zero internal cognitive architecture jargon spoken aloud
+    kind: invariant
+    category: mind
+    severity: critical
+    gate: true
+    weight: 3
+    source: Cognitive opacity invariant (private S2/BDI/IFS/Active-Inference stays internal)
+    stream: speech
+    when:
+      hasThoughtLeak: true
+    forbid: true
+    maxCount: 0
+
+  - id: no-instant-morning-conflict
+    name: No heavy argument within first 5 minutes of waking
+    kind: invariant
+    category: temporal
+    severity: major
+    weight: 2
+    source: Natural morning escalation curve
+    stream: speech
+    when:
+      kind: say
+      isConflict: true
+      sinceFirstWakeSec: { lt: 300 }
+    forbid: true
+    maxCount: 0
+
+  - id: shop-fog-of-war-pick
+    name: Only pick shop items after walking to and inspecting their section
+    kind: invariant
+    category: epistemic
+    severity: critical
+    gate: true
+    weight: 3
+    source: Epistemic fog-of-war invariant
+    stream: action
+    when:
+      verb: pick
+    require:
+      inspectedBeforePick: true
+    maxCount: 0
+
+  # ── 2. CORE EMBODIED & CONVERSATIONAL DYNAMICS ──────────────────────────────
+  - id: natural-turn-length
+    name: Casual spoken turn length (mean 4–22 words)
+    kind: distribution
+    category: speech
+    severity: major
+    weight: 2
+    source: SBCSAE & Switchboard home speech corpus
+    stream: speech
+    where:
+      kind: say
+    field: words
+    metric: mean
+    min: 4
+    max: 22
+    minSamples: 5
+
+  - id: face-to-face-reply-lag
+    name: Median same-room reply latency (2–35s sim)
+    kind: distribution
+    category: temporal
+    severity: major
+    weight: 2
+    source: Switchboard / live conversation timing
+    stream: speech
+    where:
+      kind: say
+      replyLagSec: { gte: 0, lte: 600 }
+    field: replyLagSec
+    metric: p50
+    min: 2
+    max: 35
+    minSamples: 4
+
+  - id: indoor-movement-alive
+    name: Agents physically move between rooms or shop sections
+    kind: distribution
+    category: spatial
+    severity: major
+    weight: 2
+    source: CASAS multi-resident transition activity
+    stream: state
+    where:
+      kind: spot
+    metric: count
+    min: 1
+
+  - id: stair-encounter-reaction
+    name: Passing encounters trigger an agent turn (greet or consciously move on) within 90s
+    kind: sequence
+    category: action
+    severity: major
+    weight: 2
+    source: Passing-encounter attention model
+    trigger:
+      stream: state
+      where:
+        kind: encounter
+    expect:
+      stream: action
+      where:
+        verb: [say, wait, go]
+    withinSec: 90
+    sameAgent: true
+    minPassRate: 0.75
+    minTriggers: 1
+
+  - id: voluntary-silence-present
+    name: Agents use voluntary silence (wait) instead of talking nonstop
+    kind: distribution
+    category: action
+    severity: minor
+    weight: 1
+    source: Natural home silence-to-talk ratio
+    stream: action
+    where:
+      verb: wait
+    metric: count
+    min: 1
+
+  # ── 3. COGNITIVE REALISM & DUAL-PROCESS CHECKS ──────────────────────────────
+  - id: s2-selective-deliberation
+    name: System 2 deep deliberation fires selectively rather than never or on every beat
+    kind: distribution
+    category: mind
+    severity: major
+    weight: 2
+    source: Dual-process selective S2 budget
+    stream: mind
+    where:
+      kind: deliberation
+      mode: s2
+    metric: count
+    min: 1
+    max: 40
+
+  - id: surprise-triggers-s2
+    name: High prediction-error surprise (>= 0.45) engages System 2 reflection within 60s
+    kind: sequence
+    category: mind
+    severity: major
+    weight: 2
+    source: Predictive-processing / surprise-gated S2 coupling
+    trigger:
+      stream: mind
+      where:
+        kind: surprise
+        surpriseScore: { gte: 0.45 }
+    expect:
+      stream: mind
+      where:
+        kind: deliberation
+        mode: s2
+    withinSec: 60
+    sameAgent: true
+    minPassRate: 0.5
+    minTriggers: 1
+
+  - id: home-prop-agency
+    name: Residents actively interact with household props (kettle, sink, bed, fridge)
+    kind: distribution
+    category: action
+    severity: minor
+    weight: 1
+    source: Embodied domestic affordance usage
+    stream: action
+    where:
+      verb: use
+      ok: true
+    metric: count
+    min: 1
+
+  # ── 4. COGNITIVE ETHOLOGY SCREENPLAY RUBRIC ─────────────────────────────────
+  - id: cognitive-ethology-rubric
+    name: Cognitive Ethology & Embodied Depth Judge
+    kind: rubric
+    category: mind
+    weight: 3
+    minimum: 70
+    slice:
+      maxLines: 140
+    prompt: |
+      You are a cognitive ethologist and documentary director auditing a stage-directed screenplay
+      that shows both observable physical/spoken behavior AND private internal mind traces
+      (S2 reflections, high surprise spikes, REM dreams, and belief revisions).
+      Evaluate whether the private cognition produces wiser, subtler, more genuinely human behavior
+      without ever leaking internal jargon or sounding robotic:
+      1) Spatial & Physical Plausibility: Do room transitions, closed doors, prop uses, sleep states, stairs, and shop browsing align with real bodies?
+      2) Emotional & Temporal Pacing: Are wake-ups, pauses, silences, and emotional shifts unhurried and organic?
+      3) Casual Natural Voice: Do residents speak like distinct ordinary people with subtext and zero robotic/therapeutic clichés?
+      4) Epistemic Agency: Do agents browse aisles, update beliefs when surprised, and act only on what they actually perceive or remember?
+      5) Cognitive Depth: Do private S2 reflections, surprises, and belief revisions visibly improve restraint, tact, memory continuity, and decision quality without leaking cognitive jargon aloud?
+    criteria:
+      - id: spatialPlausibility
+        name: Spatial & physical plausibility
+        weight: 2
+        description: Room transitions, closed-door acoustics, home prop interactions, sleep states, and shop aisles match physical bodies.
+      - id: emotionalPacing
+        name: Emotional & temporal pacing
+        weight: 2
+        description: Natural wake-ups, realistic silences, and gradual emotional modulation rather than abrupt escalation.
+      - id: naturalVoice
+        name: Casual human voice & subtext
+        weight: 3
+        description: Distinct everyday voices, short natural turns, realistic subtext, and zero AI or framework jargon leaks.
+      - id: epistemicAgency
+        name: Conscious browsing & belief updating
+        weight: 2
+        description: Genuine shelf inspection, adapting to surprises or missing items, and grounded memory without omniscience.
+      - id: cognitiveDepth
+        name: Cognitive depth & private-to-public coherence
+        weight: 3
+        description: Private S2 reflections, surprise spikes, REM dreams, and belief revisions lead to wiser, more human actions and restraint without robotic leaks.

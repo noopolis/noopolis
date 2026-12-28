@@ -18,6 +18,8 @@ import { lineRecords } from "./society-lines.ts";
 import { replyText, turnSeen } from "./society-turn-trace.ts";
 import { sceneCast, type ScenePerson } from "./society-scene.ts";
 import { createTalkBridge, inFlight, unreadNews } from "./society-talk-bridge.ts";
+import { createCognitionBridge } from "./society-cognition-bridge.ts";
+import type { MindConfigInput } from "./society-mind-config.ts";
 import { createSleepBridge } from "./society-sleep-bridge.ts";
 import { createAutonomy } from "./society-autonomy.ts";
 import { verbTools, type SaidManner } from "./society-verbs.ts";
@@ -37,15 +39,10 @@ export type SocietyEvent =
   | { kind: "act"; agent: string; body: string; text: string; reason: string; beat: number; time: string; go?: BodyGo }
   | { kind: "voice"; agent: string; text: string; beat: number; time: string }
   | { kind: "say"; agent: string; place: string; where: string; text: string; beat: number; time: string; verb?: SaidManner["verb"]; spot?: string; reason?: string }
-  // `agent` names the mind a "thinking" or "thought" note is about.
   | { kind: "state"; phase: "running" | "idle"; note: string; agent?: string }
-  // A message as it went into one of the run's Moltnet rooms, for the observer's chat.
   | { kind: "message"; room: string; agent: string; text: string; tick: number; time: string; spot?: string }
-  // A person's private inner council before its line: for the observer only, never heard in the world.
   | { kind: "council"; agent: string; council: Council }
-  // One step of that council as it happens, on the beat it began.
   | { kind: "inner"; agent: string; beat: number; step: InnerStep }
-  // A change of clothes in the world record, so the world view dresses the figure from that tick on.
   | { kind: "worn"; agent: string; tick: number; clothes: Clothes }
   | { kind: "spot"; agent: string; place: string; room: string }
   | { kind: "sleep"; agent: string; asleep: boolean; place?: string };
@@ -57,6 +54,7 @@ export interface SocietyOptions {
   models: Record<string, RunModel>; narrator: RunModel | null; local: LocalAsk | null; seed: string; beatMs: number;
   startDate?: string | undefined; focusPlace?: string | undefined; clothing?: DressRules | undefined;
   contagion?: ContagionConfig | undefined; councilMode?: "always" | "selective" | undefined;
+  mindConfig?: MindConfigInput | undefined;
   post: (event: SocietyEvent) => void;
 }
 
@@ -94,49 +92,40 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   let positions = new Map<string, Whereabouts>();
   let transit: Transit | undefined;
   const view: WorldView = {
-    get time() { return observed?.time ?? ""; },
-    get minute() { return observed?.minute ?? 0; },
-    get day() { return observed?.day; },
-    get tick() { return observed?.tick ?? 0; },
-    get simSecondsPerTick() { return observed?.simSecondsPerTick; },
-    get simTimeSec() { return observed?.simTimeSec; },
-    get simRate() { return observed?.simRate; },
-    places: options.places,
-    where: (id) => positions.get(id) ?? { moving: false },
-    get transit() { return transit; },
-    get weather() { return observed?.weather; },
-    get civic() { return observed?.civic; },
+    get time() { return observed?.time ?? ""; }, get minute() { return observed?.minute ?? 0; }, get day() { return observed?.day; },
+    get tick() { return observed?.tick ?? 0; }, get simSecondsPerTick() { return observed?.simSecondsPerTick; },
+    get simTimeSec() { return observed?.simTimeSec; }, get simRate() { return observed?.simRate; },
+    places: options.places, where: (id) => positions.get(id) ?? { moving: false },
+    get transit() { return transit; }, get weather() { return observed?.weather; }, get civic() { return observed?.civic; },
   };
-  /** Gets a rider off at the next stop, or the stop serving place `to`: a leave act the live run holds until then. */
   const leaveAt = (id: string, stop: string, to?: string): void => {
     const spec = agents.find((agent) => agent.id === id);
     if (!stopped && spec) post({ kind: "act", agent: id, body: spec.body, text: "gets off at " + stop, reason: "its own decision", beat, time: view.time, go: { action: "leave", ...(to && { to }), act_id: "mind-" + id + "-leave-" + beat } });
   };
 
-  // The world layer: bundles at run time, spots, items, hearing. Wakes it asks for run on the next beat.
   const packages = options.packages ?? [];
+  const cognition = createCognitionBridge({
+    mind, agents, homes: options.places.filter((p) => p.kind === "home").map((p) => p.id), seed: options.seed, view,
+    world: () => world, mindConfig: options.mindConfig, track: flight.track,
+    askS2: (spec) => { const run = options.models[spec.id]; return run ? (s, p) => lineOn(run, s, p, { purpose: "deliberation", agent: spec.id }) : null; },
+  });
   const sleepBridge = createSleepBridge({
     mind, agents, seed: options.seed, view, world: () => world, track: flight.track,
     askDream: (spec) => { const run = options.models[spec.id]; return run ? (s, p) => lineOn(run, s, p, { purpose: "dream", agent: spec.id }) : null; },
+    dreamsEnabled: (id) => cognition.featuresOf(id).dreams, dreamFraming: cognition.dreamFraming, onDreamDelivered: cognition.onDream,
     onSleep: (agent, asleep, place) => { if (!stopped) post({ kind: "sleep", agent, asleep, ...(place && { place }) }); },
     onWake: (id, why) => { wakeAgent(id, why); }, onFailed: (error) => state(scrub(error)),
   });
   const world = createWorld({ seed: options.seed, agents, places: options.places.map((place) => worldPlace(place, packages)), view, packages, wake: (id, why) => { wakeAgent(id, why); }, clothing: options.clothing, isAsleep: sleepBridge.isAsleep, onArouse: sleepBridge.arouse });
   const autonomy = createAutonomy({ mind, world, view, transport, networks, agents, seed: options.seed, startDate: options.startDate, track: flight.track });
   autonomyRef.current = autonomy;
-  // Every model call, recorded once for the observer (never the world): who asked, the context, reply, tokens and ticks.
   const watch = modelCalls((kind, fields) => records.model({ minute: view.minute, time: view.time, tick: view.tick ?? 0, kind, ...fields }), () => view.tick ?? 0);
-  // The world clock pays wages from every till with payroll, the same for every body.
-  // Each LLM body is a Daimon agent on the core turn loop, as in a local run: memory, causal stamps, turn traces and
-  // raw training captures in its runtime home, all exportable with `files`.
   const capture = runCapture(mind, options.seed, keys);
-  // A saved run keeps its logical id (`wallets.run`) through reloads; a fresh one takes this capture's.
   const { run: moneyRun, save: saveWallets } = await restoreWallets(options.savedProject, world, capture.runId);
   const payday = payroll(world, (staff, text) => {
     const spec = agents.find((agent) => agent.id === staff);
     if (!stopped && spec) post({ kind: "act", agent: staff, body: spec.body, text, reason: "payday", beat, time: view.time });
   });
-  // What each agent holds, wears and carries in cards: operator edits and the run's own changes, in the record.
   const holdings = trackHoldings(world, !!options.clothing);
   saveWallets(holdings, 0);
   const shareWorn = (): void => { for (const change of holdings.worn()) if (!stopped) post({ kind: "worn", ...change }); };
@@ -172,9 +161,10 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
         if (!stopped) post({ kind: "say", agent: id, place, where, text, beat, time: view.time, ...manner, reason: "its own decision" });
       },
       wake: (id, why) => { wakeAgent(id, why); },
-      phoned: (from, to) => bridge.onPhone(from, to),
+      phoned: (from, to, text) => { bridge.onPhone(from, to); cognition.onPhone(to, text); },
       handed: (from, to, item) => bridge.onHand(from, to, item),
       onSpot: (id, place, room) => { if (!stopped) post({ kind: "spot", agent: id, place, room }); },
+      onShopSense: cognition.onShopSense, onUse: cognition.onUse, onBlocked: cognition.onBlocked,
       onSleep: sleepBridge.goToSleep, onCaffeine: sleepBridge.noteCaffeine, onPhoneArouse: sleepBridge.phoneArouse,
       onInspect: (id, memoryLine) => {
         const key = id + "|" + memoryLine;
@@ -199,7 +189,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       getApiKey: () => source.key || "none",
       model: source.model,
       streamFn: ((model, context, settings) => { step.context = context; return stream(model, context, settings); }) satisfies StreamFn,
-      systemPrompt: bodyPrompt(spec, contacts),
+      systemPrompt: bodyPrompt(spec, contacts, cognition.systemHint(spec)),
       tools: base,
       cwd: "browser:/workspaces/" + spec.id,
     });
@@ -265,7 +255,12 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       const news = await unreadNews(transport, world, agents, spec.id, reach);
       const healthText = bridge.health(spec.id);
       const parts = wakeParts(world.wakeInput(spec.id, { reach: reach.map((n) => networkName(n) + (n.how === "item" ? " (" + (n.item ?? "phone") + ")" : "")), ...news }));
-      await autonomy.enrichWake(spec, parts, cast(spec.id), healthText, sleepBridge.describe(spec.id));
+      const unreadSpeech = me.heard.filter((e) => !e.read && e.band !== "gist").slice(-4).map((e) => (e.speaker ?? e.who) + ": " + e.text);
+      const presentNames = parts.people.map((p) => p.split(" @")[0] ?? p);
+      const { componentLines, coalaMemories } = await cognition.prepareWake(spec, {
+        sleepText: sleepBridge.describe(spec.id), healthText, situation: parts.where, presentNames, heardLines: unreadSpeech,
+      });
+      await autonomy.enrichWake(spec, parts, cast(spec.id), healthText, componentLines, coalaMemories);
       const ask = autonomy.formatDeltaWake(spec, parts, healthText, options.models[spec.id]?.source === "endpoint");
       world.log("wake", { agent: spec.id, beat: at, text: ask });
       me.notes = [];
@@ -351,6 +346,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       const tickNow = next.tick ?? 0;
       world.clock(tickNow);
       sleepBridge.step();
+      cognition.step();
       world.settle(first ? new Map() : before);
       const beforePay = world.record.length;
       if (!stopped) payday(next.minute, tickNow);
@@ -358,6 +354,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       for (const spec of agents) {
         const now = world.placeOf(spec.id);
         if (first || !now || now.id === before.get(spec.id) || stopped) continue;
+        cognition.onArrive(spec.id, now.id, now.name);
         const text = now.setup.space === "vehicle" ? "rides the " + now.name : "arrives at " + now.name;
         post({ kind: "act", agent: spec.id, body: spec.body, text, reason: "the walk ended", beat, time: view.time });
       }

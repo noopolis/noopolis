@@ -12,7 +12,7 @@ import {
 import { registryDocument } from "@noopolis/builder/presets";
 import {
   headlessSocietyInput, loadMindModule, pageMarks, resetMemoryBanks, societyModule, startSociety,
-  type CouncilMode, type RunModel, type SocietyModule, type WorldObservation,
+  type CouncilMode, type MindConfigInput, type RunModel, type SocietyModule, type WorldObservation,
 } from "@noopolis/builder/society";
 import { householdActivity, householdSleep } from "@noopolis/builder/worlds";
 import {
@@ -49,6 +49,7 @@ export interface HeadlessOptions {
   beatTicks?: number;
   outDir?: string;
   councilMode?: CouncilMode;
+  mindConfig?: MindConfigInput;
   caller?: string;
   historyWakes?: number;
   model: { kind: "test" } | { kind: "endpoint"; baseUrl: string; model: string; apiKey?: string };
@@ -183,6 +184,7 @@ async function execute(options: HeadlessOptions) {
     const models = Object.fromEntries(spec.agents.filter((agent) => agent.body === "llm" || agent.parts?.length).map((agent) => [agent.id, model]));
     const society = await startSociety(mind, {
       ...spec, models, narrator: model, local: null, marks: pageMarks(), seed, beatMs: 0, councilMode,
+      ...(options.mindConfig && { mindConfig: options.mindConfig }),
       post(event) {
         if (event.kind !== "act" || !event.go || !event.agent) return;
         const act = { actor: event.agent, ...event.go };

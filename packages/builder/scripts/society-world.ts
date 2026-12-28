@@ -136,14 +136,12 @@ export function createWorld(options: WorldOptions) {
   };
   const isSleeping = (id: string): boolean => Boolean(options.isAsleep?.(id) ?? view.where(id).sleeping);
   const roomOf = (id: string): string | undefined => homeRoomOf(placeOf(id)?.kind, of(id).spot, view.where(id).activity, isSleeping(id));
-  const earshot = (id: string): Earshot => { const room = roomOf(id) ?? (placeOf(id)?.kind === "home" ? "living room" : undefined); return { spot: of(id).spot, outside: of(id).outside, ...(room && { room }) }; };
-  /** Whether two agents stand next to each other: same place, same room/spot (or both just inside). */
+  const earshot = (id: string): Earshot & { room?: string } => { const room = roomOf(id) ?? (placeOf(id)?.kind === "home" ? "living room" : undefined); return { spot: of(id).spot, outside: of(id).outside, ...(room && { room }) }; };
   const nextTo = (a: string, b: string): boolean => {
     const pa = placeOf(a);
     return !!pa && pa === placeOf(b) && (of(a).spot ?? "") === (of(b).spot ?? "") && roomOf(a) === roomOf(b) && of(a).outside === of(b).outside;
   };
-  const isStaff = (id: string, place: WorldPlace): boolean => place.setup.staff.includes(id);
-  /** Whether an agent's body is fixed at its post (a counter machine): it never goes anywhere, not even to a spot. */
+  const isStaff = (id: string, place: Pick<WorldPlace, "setup">): boolean => place.setup.staff.includes(id);
   const fixed = (id: string): boolean => specs.get(id)?.stationary === true;
   /** Where a fixed body stands in a place: at the things only staff use (the machine), else the first spot. */
   const postSpot = (place: WorldPlace | undefined): string | undefined =>

@@ -1,68 +1,38 @@
 // Normalizes any Noopolis world/council/memory trace into 5 typed behavioral streams (`state`, `sense`, `action`,
-// `mind`, `speech`) plus a timestamped "Big Brother" stage-directed screenplay renderer for declarative evaluation.
-import type { MeasureCouncilSummary, MeasureWorldEvent } from "./measure-types.ts";
+// `mind`, `speech`) and re-exports the stage-directed screenplay renderer for declarative evaluation.
+import {
+  renderScreenplay,
+  type ActionEvent,
+  type BehaviorTrace,
+  type BehaviorTraceInput,
+  type MindEvent,
+  type ScreenplaySlice,
+  type SenseEvent,
+  type SpeechEvent,
+  type StateEvent,
+} from "./behavior-screenplay.ts";
 
-export interface BehaviorTraceInput {
-  worldEvents: string | Iterable<MeasureWorldEvent | string>;
-  councils?: string | Iterable<MeasureCouncilSummary | string>;
-  simSecondsPerTick?: number;
-}
-
-export interface StateEvent {
-  t: number; seq?: number; clock: string; agent: string; kind: "dwell" | "arrive" | "spot" | "go" | "encounter" | "wake-up" | "sleep";
-  place: string; room: string; spot: string; activity: string; dwellSec: number;
-  withAgent?: string; where?: string; reason?: string;
-}
-
-export interface SenseEvent {
-  t: number; clock: string; agent: string; place: string; room: string;
-  seenPeopleCount: number; sameRoomAwake: number; sleepersPresent: number;
-  seenThingsCount: number; hasRecall: boolean; recalledText: string; hasHeard: boolean; text: string;
-}
-
-export interface ActionEvent {
-  t: number; seq?: number; clock: string; agent: string; verb: string; place: string; room: string; spot: string;
-  ok: boolean; result: string; item: string; section: string; to: string; amount: number;
-  inspectedBeforePick: boolean;
-}
-
-export interface MindEvent {
-  t: number; seq?: number; clock: string; agent: string; kind: "council" | "decision" | "recall" | "dream";
-  place: string; winner: string; pushesCount: number; text: string;
-}
-
-export interface SpeechEvent {
-  t: number; seq?: number; clock: string; agent: string; kind: "say" | "phone" | "post";
-  place: string; room: string; spot: string; volume: string; text: string; words: number;
-  sameRoomAwake: number; sleepersPresent: number; heardClear: number; heardPartial: number; heardGist: number;
-  replyLagSec: number; sinceFirstWakeSec: number; isConflict: boolean; isRobotic: boolean; isSeedDump: boolean;
-}
-
-export interface BehaviorTrace {
-  durationSec: number;
-  startClock: string;
-  endClock: string;
-  state: StateEvent[];
-  sense: SenseEvent[];
-  action: ActionEvent[];
-  mind: MindEvent[];
-  speech: SpeechEvent[];
-}
-
-export interface ScreenplaySlice {
-  fromMinute?: number;
-  toMinute?: number;
-  places?: readonly string[];
-  maxLines?: number;
-}
+export {
+  renderScreenplay,
+  type ActionEvent,
+  type BehaviorTrace,
+  type BehaviorTraceInput,
+  type MindEvent,
+  type ScreenplaySlice,
+  type SenseEvent,
+  type SpeechEvent,
+  type StateEvent,
+};
 
 const ROBOTIC = /\b(?:(?:cannot|can['’]t)\s+confirm|without checking|paid by card|scheduled for \d{1,2}:\d{2}|as an ai|language model|simulation|my system prompt)\b/i;
+const THOUGHT_LEAK = /\b(?:system\s*[12]|prediction error|allostatic|body budget|semantic memory|prospective intention|belief update|internal family systems|firefighter part|exile part|shadow archetype|persona archetype|counterfactual|bdi model)\b/i;
 const CONFLICT = /\b(?:why didn['’]t you tell me|you['’]re hiding|stop lying|unopened|how much did you borrow|who is seba|sick of this|don['’]t lie to me|what are you hiding|shut up)\b/i;
 const SEED_DUMP = /\b(?:invoice|madrid|envelope|landlord|borrowed|seba|ram[oó]n|hinges|renault|on hold)\b/i;
 const FAILED_RESULT = /^(?:You cannot|There is no |Nobody |You need |You do not |Only staff |Go to |The bathroom door is shut|You are asleep|You are on the move|You still have unpaid|Store rationing limit|Multiple options here|The moment passed|You already moved on|No place or spot)/i;
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
+const joinList = (v: unknown, sep: string): string => (Array.isArray(v) ? v.map((x) => (typeof x === "string" ? x.trim() : String(x))).filter(Boolean).join(sep) : "");
 
 function* rowsOf(source: string | Iterable<object | string>): Generator<Record<string, unknown>> {
   for (const row of typeof source === "string" ? source.split("\n") : source) {
@@ -164,9 +134,9 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       } else seconds = Math.max(seconds, tickBase + tick * step);
       lastTick = tick;
     } else seconds = Math.max(seconds, clockBase);
-    if (firstSec === undefined) firstSec = seconds;
-
     const kind = str(ev.kind), agent = str(ev.agent), clock = formatClock(seconds);
+    if (kind === "opening") continue;
+    if (firstSec === undefined) firstSec = seconds;
     const evPlace = str(ev.place) || agentPlace.get(agent) || "";
     const evSpot = str(ev.spot) || agentSpot.get(agent) || "";
     const evRoom = str(ev.room) || evSpot || agentRoom.get(agent) || "";
@@ -205,6 +175,45 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     } else if (kind === "dream" && agent) {
       const dream = str(ev.dream), mood = str(ev.mood), kept = ev.remembered === true ? "remembered" : "faded";
       mind.push({ t: seconds, seq, clock, agent, kind: "dream", place: evPlace, winner: mood + "/" + kept, pushesCount: Array.isArray(ev.archetypes) ? ev.archetypes.length : 0, text: dream });
+    } else if (kind === "deliberation" && agent) {
+      mind.push({
+        t: seconds, seq, clock, agent, kind: "deliberation", place: evPlace,
+        mode: (str(ev.mode) || "s2").toLowerCase(),
+        winner: str(ev.lens) || str(ev.trigger),
+        pushesCount: 0,
+        surpriseScore: finite(ev.surprise) ? ev.surprise : 0,
+        text: str(ev.thought) || str(ev.stance),
+      });
+    } else if (kind === "surprise" && agent) {
+      mind.push({
+        t: seconds, seq, clock, agent, kind: "surprise", place: evPlace,
+        surpriseScore: finite(ev.score) ? ev.score : 0,
+        winner: str(ev.category),
+        pushesCount: 0,
+        text: Array.isArray(ev.reasons) ? joinList(ev.reasons, "; ") : str(ev.reason),
+      });
+    } else if (kind === "belief_update" && agent) {
+      mind.push({ t: seconds, seq, clock, agent, kind: "belief_update", place: evPlace, winner: str(ev.topic), pushesCount: 0, text: str(ev.belief) });
+    } else if (kind === "plan_update" && agent) {
+      mind.push({
+        t: seconds, seq, clock, agent, kind: "plan_update", place: evPlace,
+        winner: str(ev.goal),
+        pushesCount: Array.isArray(ev.steps) ? ev.steps.length : 0,
+        text: Array.isArray(ev.steps) ? joinList(ev.steps, " -> ") : str(ev.text),
+      });
+    } else if (kind === "interoception" && agent) {
+      const summary = str(ev.text) || [
+        finite(ev.hunger) ? "hunger=" + ev.hunger.toFixed(2) : "",
+        finite(ev.stress) ? "stress=" + ev.stress.toFixed(2) : "",
+        finite(ev.fatigue) ? "fatigue=" + ev.fatigue.toFixed(2) : "",
+        finite(ev.valence) ? "valence=" + ev.valence.toFixed(2) : "",
+      ].filter(Boolean).join(" ");
+      mind.push({ t: seconds, seq, clock, agent, kind: "interoception", place: evPlace, winner: str(ev.driver), pushesCount: 0, text: summary });
+    } else if (kind === "pantry") {
+      const home = str(ev.homeId) || evPlace;
+      const item = str(ev.item);
+      const rem = finite(ev.remaining) ? " (rem=" + ev.remaining + ")" : "";
+      mind.push({ t: seconds, seq, clock, agent: agent || home, kind: "pantry", place: home, winner: str(ev.action), pushesCount: 0, text: str(ev.text) || (item + rem).trim() });
     } else if (kind === "wake" && agent) {
       if (!agentFirstWake.has(agent)) agentFirstWake.set(agent, seconds);
       const text = str(ev.text);
@@ -276,6 +285,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
         replyLagSec, sinceFirstWakeSec: Math.round(seconds - firstWake),
         isConflict: CONFLICT.test(text), isRobotic: ROBOTIC.test(text),
         isSeedDump: turnNo <= 2 && SEED_DUMP.test(text),
+        hasThoughtLeak: THOUGHT_LEAK.test(text),
       });
     }
   }
@@ -298,62 +308,4 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     endClock: formatClock(seconds),
     state, sense, action, mind, speech,
   };
-}
-
-/** Renders a Big-Brother-style stage-directed screenplay combining movement, encounters, shelf picks, silences, and speech. */
-export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = {}): string {
-  const fromSec = slice.fromMinute !== undefined ? slice.fromMinute * 60 : -Infinity;
-  const toSec = slice.toMinute !== undefined ? slice.toMinute * 60 : Infinity;
-  const placeSet = slice.places?.length ? new Set(slice.places) : null;
-  const lines: { t: number; seq: number; place: string; text: string }[] = [];
-  const inWindow = (t: number, place: string): boolean => {
-    const mod = ((t % 86400) + 86400) % 86400;
-    return mod >= fromSec && mod <= toSec && (!placeSet || placeSet.has(place));
-  };
-  const startT = trace.state[0]?.t;
-
-  for (const s of trace.state) {
-    if (s.kind === "dwell" || !inWindow(s.t, s.place)) continue;
-    const order = s.seq ?? 0;
-    if (s.kind === "spot") lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/${s.spot}] *${s.agent} walks to ${s.spot}*` });
-    else if (s.kind === "arrive" && s.t !== startT) lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}] *${s.agent} arrives*` });
-    else if (s.kind === "encounter") lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.where ?? "passing"}] *${s.agent} bumps into ${s.withAgent}*` });
-    else if (s.kind === "wake-up") lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/bedroom] *${s.agent} wakes up (${s.reason || "morning"})*` });
-    else if (s.kind === "sleep") lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/bedroom] *${s.agent} falls asleep (${s.reason || "bedtime"})*` });
-  }
-  for (const a of trace.action) {
-    if (!inWindow(a.t, a.place)) continue;
-    const order = a.seq ?? 0;
-    if (a.verb === "pick") lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}/${a.section}] *${a.agent} puts ${a.item} ($${a.amount}) in basket*` });
-    else if (a.verb === "bank") lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}/${a.spot || "checkout"}] *${a.agent} pays $${a.amount} (${a.item || a.result})*` });
-    else if (a.verb === "use" && a.ok && a.item) lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}/${a.room || "-"}] *${a.agent}: ${a.result}*` });
-    else if (a.verb === "wait" && a.ok) lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}/${a.room || "-"}] *${a.agent} stays quiet*` });
-  }
-  for (const m of trace.mind) {
-    const order = m.seq ?? 0;
-    if (m.kind === "recall" && inWindow(m.t, m.place)) {
-      lines.push({ t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}] (memory: ${m.agent} recalls "${m.text.slice(0, 120)}")` });
-    } else if (m.kind === "dream" && inWindow(m.t, m.place)) {
-      lines.push({ t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}/bedroom] (REM dream [${m.winner}]: ${m.agent} — "${m.text.slice(0, 140)}")` });
-    }
-  }
-  for (const sp of trace.speech) {
-    if (!inWindow(sp.t, sp.place)) continue;
-    const tag = sp.kind === "phone" ? "text" : sp.kind === "post" ? "post" : sp.volume !== "normal" ? sp.volume : "";
-    const meta = [tag, sp.replyLagSec >= 0 ? `${sp.replyLagSec}s lag` : "", sp.sleepersPresent > 0 ? `${sp.sleepersPresent} asleep` : ""].filter(Boolean).join(", ");
-    lines.push({ t: sp.t, seq: sp.seq ?? 0, place: sp.place, text: `${sp.clock} [${sp.place}/${sp.room || "-"}] ${sp.agent}${meta ? ` (${meta})` : ""}: "${sp.text}"` });
-  }
-
-  lines.sort((a, b) => a.t - b.t || a.seq - b.seq);
-  const capped = lines.slice(0, slice.maxLines ?? 140);
-  const out: string[] = [];
-  let prevT: number | undefined;
-  for (const row of capped) {
-    if (prevT !== undefined && row.t - prevT >= 120) {
-      out.push(`--- ${Math.round((row.t - prevT) / 60)}m quiet ---`);
-    }
-    out.push(row.text);
-    prevT = row.t;
-  }
-  return out.join("\n");
 }

@@ -11,7 +11,7 @@ export interface ShopWorldLike {
   of(id: string): AgentState;
   nameOf(id: string): string;
   accounts: Map<string, Account>;
-  record: readonly Record<string, unknown>[];
+  record: readonly ({ kind: string } & Record<string, unknown>)[];
   newId(label: string): string;
   madeItem(spec: ItemSpec, id: string): Item;
   addItem(id: string, item: Item): void;
@@ -133,10 +133,15 @@ export function shopSectionNames(floor: ShopFloor, currentSpot: string | undefin
 const isStockedNow = (item: ShelfItem, minute: number): boolean =>
   item.stock > 0 && (item.availableFromMinute === undefined || minute >= item.availableFromMinute);
 
-/** First-person visual inspection of ONLY the shelves right in front of the shopper, plus an episodic memory line. */
-export function inspectShopSection(placeName: string, section: ShopSection, minute: number): { text: string; memory: string } {
+/** First-person visual inspection of ONLY the shelves right in front of the shopper, plus structured sense & memory. */
+export function inspectShopSection(placeName: string, section: ShopSection, minute: number): {
+  text: string; memory: string; stocked: string[]; empty: string[]; moved: { label: string; category: string; from: string }[];
+} {
   const stocked: string[] = [];
   const empty: string[] = [];
+  const stockedNames: string[] = [];
+  const emptyNames: string[] = [];
+  const moved: { label: string; category: string; from: string }[] = [];
   for (const item of section.items) {
     if (isStockedNow(item, minute)) {
       const tags = [
@@ -145,8 +150,11 @@ export function inspectShopSection(placeName: string, section: ShopSection, minu
         ...(item.movedFrom ? ["shelf tag: moved from " + item.movedFrom] : []),
       ];
       stocked.push(item.label + " (" + tags.join(", ") + ")");
+      stockedNames.push(item.label);
+      if (item.movedFrom) moved.push({ label: item.label, category: item.category, from: item.movedFrom });
     } else {
       empty.push(item.label + " (out of stock" + (item.note ? " — " + item.note : "") + ")");
+      emptyNames.push(item.label);
     }
   }
   const shelfText = stocked.length ? "Shelves here: " + stocked.join(", ") + "." : "The shelves here are bare.";
@@ -155,6 +163,9 @@ export function inspectShopSection(placeName: string, section: ShopSection, minu
   return {
     text: shelfText + emptyText,
     memory: "At " + placeName + ", " + section.name + " has: " + compact + ".",
+    stocked: stockedNames,
+    empty: emptyNames,
+    moved,
   };
 }
 

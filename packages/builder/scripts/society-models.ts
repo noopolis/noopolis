@@ -204,6 +204,14 @@ export function endpointComplete(baseUrl: string, key: string, model: string, se
     if (calls.length) return { text, calls, ...usage };
     // On the closing turn no tool runs, but a model that still writes a call block must not speak it as its line.
     const parsed = parseToolCalls(text, request.tools.map((tool) => tool.function.name), turn);
+    if (fastClose && rounds === 0 && !parsed.calls.length && tools.some((t) => t.function.name === "say")) {
+      const lastUser = [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
+      const hasPeer = /^People:\s*(?!none\b)/mi.test(lastUser) || /\b(?:passing on|passing in|said:\s*[“"])/i.test(lastUser);
+      const quoted = /["“]([^"”\n]{2,240})["”]/.exec(parsed.text)?.[1]?.trim();
+      if (hasPeer && quoted) {
+        return { text: "", calls: [{ id: "call-" + turn + "-say", name: "say", arguments: { text: quoted } }], ...usage };
+      }
+    }
     return { ...(tools.length ? parsed : { text: parsed.text, calls: [] }), ...usage };
   };
 }

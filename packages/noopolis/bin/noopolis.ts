@@ -27,9 +27,10 @@ const usage = "Usage: noopolis [folder] [--port N]\n       noopolis create <soci
   "       noopolis run <folder-or-slug> [--days N | --ticks N] [--seed S] [--out <dir>]\n" +
   "                    (--test-model | --endpoint <url> --model <id> [--api-key <key>] [--caller <name>])\n" +
   "                    [--council-mode always|selective] [--history-wakes N] [--start-minute N] [--llm-agents ids|all]\n" +
+  "                    [--mind-preset lite|everyday|deep] [--psyche none|jungian|bdi|ifs|big5] [--deliberation s1|adaptive|s2]\n" +
   "                    [--beat-ticks N] [--sim-seconds-per-tick N] [--include-private]\n" +
   "       noopolis grade <run-dir> [--judge-model <id> --endpoint <url> [--api-key <key>]] [--out <file>] [--json]\n" +
-  "       noopolis eval <run-dir> [--pack <file.eval.yaml>] [--judge-model <id> --endpoint <url> [--api-key <key>]] [--screenplay] [--out <file>] [--json]\n" +
+  "       noopolis eval <run-dir> [--pack <file.eval.yaml>] [--judge-model <id> --endpoint <url> [--api-key <key>]] [--screenplay] [--floorplan <file.svg>] [--out <file>] [--json]\n" +
   "       noopolis extract <run-dir...> --out <empty-dir> [--private-dir <dir>]\n" +
   "                        [--val-ratio 0.1] [--test-ratio 0.1] [--redact-pattern <regex>]\n";
 
@@ -84,6 +85,7 @@ export function parseRunArgs(argv: string[]): HeadlessOptions {
     options: {
       days: string, ticks: string, seed: string, out: string, endpoint: string, model: string, "api-key": string,
       caller: string, "council-mode": string, "history-wakes": string, "start-minute": string, "llm-agents": string,
+      "mind-preset": string, psyche: string, deliberation: string,
       "test-model": { type: "boolean" }, "beat-ticks": string, "sim-seconds-per-tick": string, "include-private": { type: "boolean" },
     },
   });
@@ -122,6 +124,17 @@ export function parseRunArgs(argv: string[]): HeadlessOptions {
     const ids = values["llm-agents"].split(",").map((id) => id.trim()).filter(Boolean);
     if (!ids.length) throw Error("Missing value for --llm-agents");
     options.llmAgents = ids;
+  }
+  if (values["mind-preset"] || values.psyche || values.deliberation) {
+    const preset = values["mind-preset"], psyche = values.psyche, deliberation = values.deliberation;
+    if (preset && preset !== "lite" && preset !== "everyday" && preset !== "deep") throw Error("Expected lite, everyday, or deep for --mind-preset.");
+    if (psyche && !["none", "jungian", "bdi", "ifs", "big5"].includes(psyche)) throw Error("Expected none, jungian, bdi, ifs, or big5 for --psyche.");
+    if (deliberation && deliberation !== "s1" && deliberation !== "adaptive" && deliberation !== "s2") throw Error("Expected s1, adaptive, or s2 for --deliberation.");
+    options.mindConfig = {
+      ...(preset && { preset: preset as "lite" | "everyday" | "deep" }),
+      ...(psyche && { psyche: psyche as "none" | "jungian" | "bdi" | "ifs" | "big5" }),
+      ...(deliberation && { deliberation: deliberation as "s1" | "adaptive" | "s2" }),
+    };
   }
   if (values["include-private"]) options.includePrivate = true;
   const numbers = [["days", "days"], ["ticks", "ticks"], ["beat-ticks", "beatTicks"], ["sim-seconds-per-tick", "simSecondsPerTick"], ["history-wakes", "historyWakes"]] as const;
@@ -254,7 +267,7 @@ async function evaluate(argv: string[]): Promise<number> {
     const string = { type: "string" } as const;
     const { positionals, values } = parseOptions({
       args: argv, allowPositionals: true,
-      options: { pack: string, "judge-model": string, endpoint: string, "api-key": string, out: string, json: { type: "boolean" }, screenplay: { type: "boolean" } },
+      options: { pack: string, "judge-model": string, endpoint: string, "api-key": string, out: string, floorplan: string, json: { type: "boolean" }, screenplay: { type: "boolean" } },
     });
     const [runDir, ...extra] = positionals;
     if (!runDir?.trim() || extra.length) throw Error("Expected: eval <run-dir>");
@@ -267,6 +280,13 @@ async function evaluate(argv: string[]): Promise<number> {
       ...(values.screenplay ? { includeScreenplay: true } : {}),
       ...(endpoint && model ? { judge: { endpoint, model, ...(apiKey ? { apiKey } : {}) } } : {}),
     });
+    let floorplanNote = "";
+    if (values.floorplan) {
+      const { writeRunFloorplan } = await import("../server/floorplan-render.ts");
+      const pngPath = values.floorplan.endsWith(".svg") ? values.floorplan.slice(0, -4) + ".png" : values.floorplan + ".png";
+      const fp = await writeRunFloorplan(runDir, values.floorplan, pngPath);
+      floorplanNote = `Floorplan: ${fp.svgPath}${fp.pngPath ? " + " + fp.pngPath : ""}`;
+    }
     const ev = report.evaluation;
     const lines = [
       `Eval ${ev.packId}: ${ev.grade} (${ev.score}/100) ${ev.passed ? "PASS" : "FAIL"}${ev.failedGates.length ? " [gates: " + ev.failedGates.join(", ") + "]" : ""}`,
@@ -275,6 +295,7 @@ async function evaluate(argv: string[]): Promise<number> {
     for (const v of report.rubricVerdicts ?? []) {
       lines.push(`Judge ${v.id}: ${v.overallScore}/100 (${Object.entries(v.ratings).map(([k, n]) => `${k}=${n}/5`).join(", ")})`, ...v.fixes.map((f) => "  fix: " + f));
     }
+    if (floorplanNote) lines.push(floorplanNote);
     if (report.screenplay) lines.push("\n--- Screenplay ---\n" + report.screenplay);
     process.stdout.write((values.json ? JSON.stringify(report, null, 2) : lines.join("\n")) + "\n");
     return ev.passed ? 0 : 1;

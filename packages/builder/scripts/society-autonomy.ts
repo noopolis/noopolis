@@ -229,8 +229,7 @@ export function createAutonomy(options: AutonomyOptions) {
     nextOrganicSec.set(id, now + baseSec + jitterSec);
   };
 
-  /** Enriches an autonomous wake with hearing, phone texts, room transitions, sleep/dream/habit cues, and Mneme recall. */
-  const enrichWake = async (spec: AgentMindSpec, parts: WakeParts, castText: string, healthText: string, sleepText = ""): Promise<void> => {
+  const enrichWake = async (spec: AgentMindSpec, parts: WakeParts, castText: string, healthText: string, sleepOrLines: string | readonly string[] = "", extraMemories: readonly string[] = []): Promise<void> => {
     const me = world.of(spec.id);
     const here = view.where(spec.id);
     const stamp = dayStamp(view.day, view.time, options.startDate);
@@ -338,8 +337,9 @@ export function createAutonomy(options: AutonomyOptions) {
       && !heardLines.some((line) => item.includes(line)));
     const remainingRead = unread.some((entry) => !entry.read);
     const extraRead = remainingRead ? ["You heard faint talk nearby. Use read."] : [];
-    const sleepBlock = sleepText ? [sleepText] : [];
-    const memBlock = memoryNotes.length ? ["Comes to mind: " + memoryNotes.join(" | ")] : [];
+    const sleepBlock = typeof sleepOrLines === "string" ? (sleepOrLines ? [sleepOrLines] : []) : [...sleepOrLines].filter(Boolean);
+    const allMems = [...new Set([...extraMemories, ...memoryNotes])].slice(0, 4);
+    const memBlock = allMems.length ? ["Comes to mind: " + allMems.join(" | ")] : [];
     const actHint = !heardLines.length && !phoneLines.length && spec.body !== "llm" && here.activity ? ["Activity: " + activityPhrase(here.activity) + "."] : [];
     parts.news = [...sleepBlock, ...presenceNotes, ...heardLines, ...phoneLines, ...postLines, ...signLines, ...existing, ...extraRead, ...memBlock, ...actHint];
   };

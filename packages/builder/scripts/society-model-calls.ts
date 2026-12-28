@@ -7,7 +7,7 @@
 import { chatRequest, currentWake, type ChatMessage, type PiContext } from "./chat-adapter.ts";
 import type { RunModel, StreamFn } from "./society-payload.ts";
 
-export type ModelPurpose = "body" | "narrator" | "talk" | "council";
+export type ModelPurpose = "body" | "narrator" | "talk" | "council" | "dream" | "deliberation";
 /** Why a call was made: an agent's own turn, its narrator, its line in a room, or one inner part of its council. */
 export interface ModelCallWho { purpose: ModelPurpose; agent: string; part?: string | undefined }
 

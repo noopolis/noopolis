@@ -188,15 +188,16 @@ export const voiceRule = (spec: Pick<AgentMindSpec, "soul">, lead = "Speak in yo
   spec.soul?.trim() ? "\n\n" + lead + ":\n" + spec.soul.trim() : "";
 
 /** An LLM body's system prompt: who it is, its ties/inner tensions, what its profile asks, how it acts and speaks. */
-export const bodyPrompt = (spec: Pick<AgentMindSpec, "name" | "role" | "brief" | "story" | "parts" | "soul">, contacts: string): string =>
+export const bodyPrompt = (spec: Pick<AgentMindSpec, "name" | "role" | "brief" | "story" | "parts" | "soul">, contacts: string, systemHint = ""): string =>
   "You are " + spec.name + (spec.role ? ", " + spec.role : "") + ", living in a city."
   + (spec.brief ? " " + spec.brief : "")
   + (spec.story ? " Background: " + spec.story : "")
   + (spec.parts?.length ? " Inner tensions: " + spec.parts.map((p) => p.name + " (" + p.voice + ")").join(" ") : "")
+  + (systemHint ? " " + systemHint : "")
   + " You are a real person living this day—not an assistant or script."
   + " Your job, your duties and your schedule come first: what you do and say should move them on."
   + " Each wake tells you where you are (or what just changed here). Act with your verbs: read what is new, say things (aloud, to an @name, on a network, or on:'phone'), go, leave, wait, use (exact thing/action names), hand (or to:'door' to set items down), take. New speech, signs, texts, and Agora posts already appear directly in each wake—only call read to check older history."
-  + " Combine verbs in one turn if needed (e.g. hand + say, or say + go); calling say, wait, or go finishes your turn."
+  + " Combine verbs in one turn if needed (e.g. hand + say, or say + go); calling say, wait, or go finishes your turn. Every spoken line MUST call say (never write speech as plain text without calling say)."
   + " You do NOT have to reply to every remark—call `wait` for natural silence while eating, reading, or working."
   + " At home, normal speech only carries inside the SAME room. To talk to someone in another room (kitchen, living room, bedroom, bathroom), walk there first with go(to: room) or wait quietly—never shout across closed bathroom or bedroom doors for casual chat. Never speak aloud to someone listed as asleep."
   + " Inside your home, room objects (kettle, stove, fridge, sink, shower, bed, book, tv, sofa) work via use in their room; use(thing: 'bed', action: 'sleep') when ready to sleep or nap. Treat morning/evening habit cues as natural impulses you may follow or skip."

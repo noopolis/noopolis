@@ -1,0 +1,292 @@
+// Coordinates toggleable cognitive/bodily layers for autonomous LLM agents:
+// Barrett allostasis (`society-interoception.ts`), household pantry (`society-pantry.ts`), Friston surprise
+// (`society-surprise.ts`), CoALA 4-way memory (`society-coala-memory.ts`), Concordia components
+// (`society-components.ts`), Dual-Process S1/S2 (`society-deliberation.ts`), and pluggable Psyche lenses.
+import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
+import { addProspectiveIntention, hybridCoalaRecall, listTypedMemories, upsertProceduralRule, upsertSemanticBelief, upsertTheoryOfMind } from "./society-coala-memory.ts";
+import { assembleMindComponents, createPlanStore, type ActivePlan } from "./society-components.ts";
+import { runSystem2Deliberation, shouldRunSystem2, type DeliberationAsk } from "./society-deliberation.ts";
+import { createInteroceptionSystem } from "./society-interoception.ts";
+import { resolveMindConfig, type MindConfigInput, type MindFeatures } from "./society-mind-config.ts";
+import { createPantrySystem } from "./society-pantry.ts";
+import { deriveCognitiveStyle, getPsychePlugin, type CognitiveStyle } from "./society-psyche.ts";
+import type { SocietyModule } from "./society-payload.ts";
+import { createSurpriseSystem, type SurpriseObservation } from "./society-surprise.ts";
+
+export interface CognitionWorld {
+  of(id: string): { spot?: string | undefined; items: { id?: string; label: string; kind: string; count: number }[]; heard: { text: string; speaker?: string | undefined; read: boolean; band: string }[] };
+  placeOf(id: string): { id: string; name: string; kind: string } | undefined;
+  roomOf(id: string): string | undefined;
+  sleeping(id: string): boolean;
+  passingNear(id: string): readonly { id: string; where: string }[];
+  nameOf(id: string): string;
+  log(kind: string, fields: Record<string, unknown>): void;
+}
+
+export interface CognitionBridgeOptions {
+  mind: SocietyModule;
+  agents: readonly AgentMindSpec[];
+  homes: readonly string[];
+  seed: string;
+  view: WorldView;
+  world: () => CognitionWorld;
+  mindConfig?: MindConfigInput | undefined;
+  askS2: (spec: AgentMindSpec) => DeliberationAsk | null;
+  track: <T>(work: Promise<T>) => Promise<T>;
+}
+
+const CONFLICT_RE = /\b(?:secret|hide|hiding|lying|liar|borrowed|rent|seba|shut up|angry|furious|worried|scared|fever|cough|107|ambulance)\b/i;
+
+/** Modular mind + body coordinator honoring per-society/per-agent fidelity toggles (`lite` / `everyday` / `deep`). */
+export function createCognitionBridge(options: CognitionBridgeOptions) {
+  const { mind, agents, seed, view } = options;
+  const features = new Map<string, MindFeatures>();
+  const styles = new Map<string, CognitiveStyle>();
+  for (const spec of agents) {
+    features.set(spec.id, resolveMindConfig(options.mindConfig, Boolean(spec.parts?.length)));
+    styles.set(spec.id, deriveCognitiveStyle(spec, seed));
+  }
+  const featuresOf = (id: string): MindFeatures => features.get(id) ?? resolveMindConfig(options.mindConfig, false);
+  const styleOf = (id: string): CognitiveStyle => styles.get(id) ?? deriveCognitiveStyle({ id }, seed);
+  const totalMin = (): number => (view.day ?? 0) * 1440 + view.minute;
+  const nowSec = (): number => view.simTimeSec ?? totalMin() * 60;
+
+  const interoAgents = agents.filter((a) => featuresOf(a.id).interoception);
+  const intero = createInteroceptionSystem({
+    agents: interoAgents, seed,
+    log: (_kind, fields) => options.world().log("interoception", { agent: fields["id"], ...fields }),
+  });
+  const pantry = createPantrySystem({
+    homes: options.homes, seed,
+    log: (kind, fields) => options.world().log("pantry", { action: kind, ...fields }),
+  });
+  const surprise = createSurpriseSystem({
+    seed,
+    log: (_kind, fields) => {
+      const id = String(fields["agentId"] ?? "");
+      const w = options.world();
+      w.log("surprise", { agent: id, place: w.placeOf(id)?.id, room: w.roomOf(id), score: fields["score"], category: fields["category"], reasons: fields["reasons"] });
+    },
+  });
+  const plans = createPlanStore();
+  const lastS2Sec = new Map<string, number>();
+  const recentCoala = new Map<string, string[]>();
+  const visitedDay = new Map<string, { day: number; places: Set<string> }>();
+  const pendingShelves = new Map<string, { stocked: string[]; outOfStock: string[] }>();
+  const pendingBlocked = new Map<string, string>();
+  const pendingNightmare = new Set<string>();
+  const pendingTexts = new Map<string, string[]>();
+
+  const step = (): void => {
+    if (!interoAgents.length) return;
+    const w = options.world();
+    intero.step(totalMin(), (id) => view.where(id), (id) => w.sleeping(id));
+  };
+
+  const onDream = (agentId: string, mood: string, intensity: number): void => {
+    const cfg = featuresOf(agentId);
+    if (cfg.interoception) intero.noteDreamMood(agentId, mood, intensity);
+    if (cfg.surprise && intensity >= 0.8) pendingNightmare.add(agentId);
+  };
+
+  const onUse = (agentId: string, thing: string, action: string): void => {
+    const cfg = featuresOf(agentId);
+    const w = options.world();
+    const place = w.placeOf(agentId);
+    const homeId = place?.kind === "home" ? place.id : undefined;
+    const text = (thing + " " + action).toLowerCase();
+    if (cfg.interoception) {
+      if (/\b(?:eat|snack|cook|heat|bread|apple|food)\b/.test(text)) intero.noteEat(agentId, /\bsnack\b/.test(text) ? 0.45 : 0.75);
+      if (/\b(?:kettle|mate|coffee|tea|drink|water)\b/.test(text)) intero.noteDrink(agentId, /\b(?:mate|coffee|tea)\b/.test(text));
+    }
+    if (cfg.pantry && homeId) pantry.consume(homeId, text);
+  };
+
+  const onArrive = (agentId: string, placeId: string, placeName: string): void => {
+    const cfg = featuresOf(agentId);
+    const spec = agents.find((a) => a.id === agentId);
+    const day = view.day ?? 0;
+    const cur = visitedDay.get(agentId);
+    const set = cur && cur.day === day ? cur.places : new Set<string>();
+    if (!spec || placeId !== spec.home) set.add(placeName);
+    visitedDay.set(agentId, { day, places: set });
+    if (cfg.pantry && spec && placeId === spec.home) {
+      const me = options.world().of(agentId);
+      const goods = me.items.filter((i) => i.kind === "goods");
+      if (goods.length) {
+        pantry.restock(spec.home, goods.map((g) => ({ label: g.label, count: g.count })));
+        me.items = me.items.filter((i) => i.kind !== "goods");
+      }
+    }
+    if (cfg.concordiaComponents) {
+      const hint = (spec && placeId === spec.home ? "head home " : "go to ") + placeId.replace(/[-_]+/g, " ") + " " + placeName;
+      plans.advance(agentId, hint);
+    }
+  };
+
+  const onShopSense = (agentId: string, placeName: string, sectionName: string, stocked: readonly string[], empty: readonly string[], moved: readonly { label: string; category: string; from: string }[]): void => {
+    const cfg = featuresOf(agentId);
+    if (cfg.surprise) pendingShelves.set(agentId, { stocked: [...stocked], outOfStock: [...empty] });
+    if (cfg.coalaMemory && moved.length) {
+      for (const item of moved) {
+        const topic = "shop-" + item.category;
+        const belief = "At " + placeName + ", " + item.label + " is now in " + sectionName + " (moved from " + item.from + ").";
+        void options.track(upsertSemanticBelief(mind, agentId, topic, belief)).catch(() => undefined);
+        options.world().log("belief_update", { agent: agentId, topic, belief });
+      }
+    }
+  };
+
+  const onPhone = (toId: string, text: string): void => {
+    if (!featuresOf(toId).surprise) return;
+    pendingTexts.set(toId, [...(pendingTexts.get(toId) ?? []), text].slice(-4));
+  };
+
+  const onBlocked = (agentId: string, reason: string): void => {
+    if (featuresOf(agentId).surprise) pendingBlocked.set(agentId, reason);
+  };
+
+  /** Runs surprise detection, CoALA typed recall, adaptive S1/S2 introspection, and Concordia component assembly. */
+  const prepareWake = async (spec: AgentMindSpec, input: {
+    sleepText: string; healthText: string; situation: string; presentNames: readonly string[]; heardLines: readonly string[];
+  }): Promise<{ componentLines: string[]; coalaMemories: string[] }> => {
+    const cfg = featuresOf(spec.id);
+    const style = styleOf(spec.id);
+    const w = options.world();
+    const place = w.placeOf(spec.id);
+    const room = w.roomOf(spec.id) ?? w.of(spec.id).spot;
+    const nowM = totalMin();
+    const sec = nowSec();
+    const anyAdvanced = cfg.interoception || cfg.pantry || cfg.surprise || cfg.coalaMemory || cfg.concordiaComponents || cfg.deliberation !== "s1";
+    if (!anyAdvanced) {
+      return { componentLines: input.sleepText ? [input.sleepText] : [], coalaMemories: [] };
+    }
+    if (cfg.concordiaComponents) plans.seedFromSpec(spec, nowM);
+
+    // 1. CoALA 4-way typed recall (prospective cues, Theory of Mind for present peers, semantic + decayed episodic).
+    const prospectiveCues: string[] = [];
+    const tomNotes: string[] = [];
+    let coalaMemories: string[] = [];
+    if (cfg.coalaMemory) {
+      const typed = await options.track(listTypedMemories(mind, spec.id)).catch(() => []);
+      const normPresent = new Set(input.presentNames.map((n) => n.toLowerCase().split(" ")[0] ?? n.toLowerCase()));
+      for (const entry of typed) {
+        const k = (entry.key ?? "").trim().toLowerCase();
+        if (entry.kind === "prospective" && (k === view.time || normPresent.has(k))) prospectiveCues.push(entry.text);
+        else if (entry.kind === "tom" && cfg.theoryOfMind && normPresent.has(k)) tomNotes.push((entry.key ?? "Someone") + ": " + entry.text);
+      }
+      const cue = [place?.name ?? "", room ?? "", input.healthText, ...input.heardLines.slice(-3)].filter(Boolean).join(" ");
+      const usedSet = new Set(recentCoala.get(spec.id) ?? []);
+      const recalled = hybridCoalaRecall(typed, cue, { time: view.time, presentPeople: [...normPresent], limit: 4, recentlyUsed: usedSet });
+      coalaMemories = recalled.filter((m) => !usedSet.has(m.toLowerCase())).slice(0, 2);
+      if (coalaMemories.length) {
+        recentCoala.set(spec.id, [...(recentCoala.get(spec.id) ?? []), ...coalaMemories.map((m) => m.toLowerCase())].slice(-12));
+      }
+    }
+
+    // 2. Friston Active-Inference Surprise evaluation.
+    const latestSpeech = input.heardLines.at(-1) ?? "";
+    const shelves = pendingShelves.get(spec.id); pendingShelves.delete(spec.id);
+    const blockedAction = pendingBlocked.get(spec.id); pendingBlocked.delete(spec.id);
+    const texts = pendingTexts.get(spec.id); pendingTexts.delete(spec.id);
+    const nightmareWake = pendingNightmare.delete(spec.id);
+    const bodyState = intero.stateOf(spec.id);
+    const passing = w.passingNear(spec.id).map((p) => w.nameOf(p.id));
+    let surp = { score: 0, reasons: [] as string[], category: "none" as string };
+    if (cfg.surprise) {
+      const obs: SurpriseObservation = {
+        ...(place?.id && { place: place.id }), ...(room && { room }), peers: input.presentNames,
+        ...(passing.length && { passing }), ...(shelves && { shelves: shelves.stocked, outOfStock: shelves.outOfStock }),
+        ...(blockedAction && { blockedAction }), health: input.healthText,
+        ...(bodyState && { stress: bodyState.stress }), ...(nightmareWake && { nightmareWake: true }),
+        ...(latestSpeech && { speech: latestSpeech }), ...(texts?.length && { texts }),
+        ...(prospectiveCues[0] && { overduePromise: prospectiveCues[0] }),
+      };
+      surp = surprise.evaluate(spec.id, obs);
+      if (surp.score > 0 && cfg.interoception) intero.noteSurprise(spec.id, surp.score * style.stressSensitivity);
+    }
+    const hasConflict = CONFLICT_RE.test(latestSpeech) || (texts?.some((t) => CONFLICT_RE.test(t)) ?? false);
+    if (hasConflict && cfg.interoception) intero.noteSocialTone(spec.id, -0.22, 0.2 * style.stressSensitivity);
+
+    // 3. Kahneman Dual-Process Gate (S1 vs private S2 introspection).
+    let deliberationStance: string | undefined;
+    const gate = shouldRunSystem2({
+      mode: cfg.deliberation, surpriseScore: surp.score, stress: intero.stateOf(spec.id)?.stress ?? 0.1,
+      hasConflict, hasDueProspective: prospectiveCues.length > 0, style, nowSec: sec,
+      lastS2Sec: lastS2Sec.get(spec.id) ?? -9999, seed, agentId: spec.id,
+    });
+    if (gate.run) {
+      const ask = options.askS2(spec);
+      let ranS2 = false;
+      if (ask) {
+        try {
+          const heldList = w.of(spec.id).items.map((i) => (i.count > 1 ? i.count + "x " : "") + i.label).join(", ");
+          const visited = visitedDay.get(spec.id);
+          const doneToday = visited && visited.day === (view.day ?? 0) && visited.places.size ? " Already visited today: " + [...visited.places].join(", ") + "." : "";
+          const fullSituation = "Time: " + view.time + ". " + input.situation + (heldList ? " Holding: " + heldList + "." : "") + doneToday;
+          const out = await options.track(runSystem2Deliberation({
+            spec, lens: cfg.psyche, style, situation: fullSituation, recentHeard: input.heardLines,
+            memories: coalaMemories, surpriseReasons: surp.reasons,
+            ...(plans.get(spec.id) && { activePlan: plans.get(spec.id) as ActivePlan }),
+          }, ask));
+          if (out) {
+            ranS2 = true;
+            lastS2Sec.set(spec.id, sec);
+            deliberationStance = out.stance;
+            w.log("deliberation", { agent: spec.id, place: place?.id, room, mode: "s2", lens: cfg.psyche, trigger: gate.trigger, surprise: Number(surp.score.toFixed(2)), thought: out.thought, ...(out.stance && { stance: out.stance }) });
+            if (out.planUpdate && cfg.concordiaComponents) {
+              const goal = out.planUpdate.goal ?? plans.get(spec.id)?.goal ?? "get through the day";
+              plans.set(spec.id, goal, out.planUpdate.steps, nowM);
+              w.log("plan_update", { agent: spec.id, goal, steps: out.planUpdate.steps });
+            }
+            if (out.beliefUpdate && cfg.coalaMemory) {
+              await options.track(upsertSemanticBelief(mind, spec.id, out.beliefUpdate.topic, out.beliefUpdate.belief)).then(
+                () => w.log("belief_update", { agent: spec.id, topic: out.beliefUpdate!.topic, belief: out.beliefUpdate!.belief }),
+                () => undefined,
+              );
+            }
+            if (out.prospective && cfg.coalaMemory) {
+              await options.track(addProspectiveIntention(mind, spec.id, out.prospective.trigger, out.prospective.note)).catch(() => undefined);
+            }
+            if (out.tomUpdate && cfg.coalaMemory && cfg.theoryOfMind) {
+              await options.track(upsertTheoryOfMind(mind, spec.id, out.tomUpdate.person, out.tomUpdate.belief)).catch(() => undefined);
+            }
+            if (out.proceduralUpdate && cfg.coalaMemory) {
+              await options.track(upsertProceduralRule(mind, spec.id, out.proceduralUpdate.habit, out.proceduralUpdate.rule)).catch(() => undefined);
+            }
+          }
+        } catch {
+          // Graceful fallback to System 1 logged below.
+        }
+      }
+      if (!ranS2) {
+        w.log("deliberation", { agent: spec.id, place: place?.id, room, mode: "s1", lens: cfg.psyche, trigger: gate.trigger + ":fallback", surprise: Number(surp.score.toFixed(2)) });
+      }
+    } else if (cfg.deliberation !== "s1") {
+      w.log("deliberation", { agent: spec.id, place: place?.id, room, mode: "s1", lens: cfg.psyche, trigger: gate.trigger, surprise: Number(surp.score.toFixed(2)) });
+    }
+
+    // 4. Concordia composable MindComponent assembly (strictly capped, zero bloat).
+    const activePlan = plans.get(spec.id);
+    const componentLines = assembleMindComponents({
+      agentId: spec.id, nowMin: nowM,
+      ...(place?.kind && { placeKind: place.kind }), ...(room && { room }),
+      bodyText: cfg.interoception ? intero.describe(spec.id) : "",
+      sleepText: input.sleepText,
+      pantryText: cfg.pantry && place?.kind === "home" ? pantry.describe(place.id, room) : "",
+      surpriseScore: surp.score, surpriseReasons: surp.reasons,
+      ...(activePlan && { activePlan }), prospectiveCues, tomNotes,
+      ...(deliberationStance && { deliberationStance }),
+      features: { interoception: cfg.interoception, pantry: cfg.pantry, surprise: cfg.surprise, concordiaComponents: cfg.concordiaComponents, theoryOfMind: cfg.theoryOfMind },
+    });
+    if (!cfg.interoception && input.sleepText && !componentLines.includes(input.sleepText)) componentLines.unshift(input.sleepText);
+    return { componentLines, coalaMemories };
+  };
+
+  return {
+    featuresOf,
+    systemHint: (spec: AgentMindSpec): string => getPsychePlugin(featuresOf(spec.id).psyche).systemHint(spec, styleOf(spec.id)),
+    dreamFraming: (spec: AgentMindSpec): string => getPsychePlugin(featuresOf(spec.id).psyche).dreamFraming(spec),
+    step, onDream, onUse, onArrive, onShopSense, onPhone, onBlocked, prepareWake,
+  };
+}

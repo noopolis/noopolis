@@ -11,11 +11,11 @@ export interface HabitProfile {
   bedtimeMin: number;
   wakeStartMin: number;
   wakeEndMin: number;
-  alarmMin?: number;
+  alarmMin?: number | undefined;
   targetCycles: number;
-  beverage?: "mate" | "coffee" | "tea" | "milk";
-  morningHabit?: string;
-  eveningHabit?: string;
+  beverage?: "mate" | "coffee" | "tea" | "milk" | undefined;
+  morningHabit?: string | undefined;
+  eveningHabit?: string | undefined;
 }
 
 export interface DeliveredDream {
@@ -35,10 +35,10 @@ export interface SleepState {
   cyclesCompleted: number;
   lastDreamDay: number;
   groggyUntilMin: number;
-  wokeReason?: string;
+  wokeReason?: string | undefined;
   wokeAnnounced: boolean;
   habitAnnouncedDay: number;
-  pendingDream?: DeliveredDream;
+  pendingDream?: DeliveredDream | undefined;
   caffeineUntilMin: number;
 }
 

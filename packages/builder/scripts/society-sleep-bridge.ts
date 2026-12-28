@@ -25,6 +25,9 @@ export interface SleepBridgeOptions {
   onSleep: (agentId: string, asleep: boolean, homePlace: string | undefined) => void;
   onWake: (agentId: string, reason: string) => void;
   onFailed: (error: unknown) => void;
+  dreamsEnabled?: (agentId: string) => boolean;
+  dreamFraming?: (spec: AgentMindSpec) => string;
+  onDreamDelivered?: (agentId: string, mood: string, intensity: number) => void;
 }
 
 /** Wires Borbely circadian sleep cycles, REM Jungian dreaming, and external waking into a live society run. */
@@ -37,6 +40,7 @@ export function createSleepBridge(options: SleepBridgeOptions) {
   const totalMin = (): number => (view.day ?? 0) * 1440 + view.minute;
 
   const runRemDream = (agentId: string, day: number): void => {
+    if (options.dreamsEnabled && !options.dreamsEnabled(agentId)) return;
     const spec = specOf.get(agentId);
     if (!spec) return;
     const ask = options.askDream(spec);
@@ -48,9 +52,10 @@ export function createSleepBridge(options: SleepBridgeOptions) {
     void options.track((async () => {
       const bank = await listMemories(mind, agentId).catch(() => []);
       const memLines = bank.slice(-6).map((entry) => entry.text);
-      const raw = await generateJungianDream(spec, residue, memLines, ask);
+      const raw = await generateJungianDream(spec, residue, memLines, ask, options.dreamFraming?.(spec));
       if (!raw) return;
       const delivered = sleep.deliverDream(agentId, raw, totalMin());
+      options.onDreamDelivered?.(agentId, delivered.mood, delivered.intensity);
       w.log("dream", {
         agent: agentId, day, dream: delivered.dream, interpretation: delivered.interpretation,
         archetypes: delivered.archetypes, intensity: delivered.intensity, mood: delivered.mood, remembered: delivered.remembered,

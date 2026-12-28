@@ -32,8 +32,8 @@ export function homeRoomOf(placeKind: PlaceKind | undefined, spot?: string, acti
   if (s) {
     if (/bed|dormitorio|child/.test(s)) return "bedroom";
     if (/bath|baño|toilet/.test(s)) return "bathroom";
-    if (/kitchen|cocina|table|stove|fridge|sink/.test(s)) return "kitchen";
     if (/living|sofa|balcony|window|desk|sewing|tv/.test(s)) return "living room";
+    if (/kitchen|cocina|dining|table|stove|fridge|sink/.test(s)) return "kitchen";
   }
   return activity ? ACT_ROOM[activity] : undefined;
 }
@@ -64,18 +64,22 @@ const HOME_ROOM_PROPS: Readonly<Record<HomeRoom, readonly HomePropSpec[]>> = {
     { label: "kettle", aliases: ["kettle", "mate", "thermos", "coffee maker", "coffee", "tea"], actions: ["boil water", "make mate", "make coffee", "make tea"], caffeine: true },
     { label: "stove", aliases: ["stove", "burner", "oven"], actions: ["cook", "heat food"] },
     { label: "fridge", aliases: ["fridge", "refrigerator"], actions: ["check fridge", "get snack"] },
+    { label: "table", aliases: ["table", "kitchen table", "dining table", "counter"], actions: ["eat", "unpack groceries"] },
   ],
   bathroom: [
     { label: "sink", aliases: ["sink", "washbasin", "faucet", "tap", "bathroom sink"], actions: ["wash hands", "brush teeth", "wash face"] },
     { label: "shower", aliases: ["shower", "bath"], actions: ["take shower"] },
   ],
   bedroom: [
-    { label: "bed", aliases: ["bed", "mattress"], actions: ["sleep", "nap", "lie down"], sleep: true },
+    { label: "bed", aliases: ["bed", "mattress"], actions: ["get up", "sleep", "nap", "lie down"], sleep: true },
     { label: "book", aliases: ["book", "novel", "notebook"], actions: ["read"] },
   ],
   "living room": [
     { label: "tv", aliases: ["tv", "television", "news"], actions: ["watch", "turn off"] },
     { label: "sofa", aliases: ["sofa", "couch", "chair"], actions: ["rest", "read"] },
+    { label: "desk", aliases: ["desk", "laptop", "computer", "notebook"], actions: ["use laptop", "write"] },
+    { label: "sewing table", aliases: ["sewing table", "sewing machine", "singer", "masks"], actions: ["sew mask", "hem"] },
+    { label: "pencils", aliases: ["pencils", "sketchbook", "drawing", "crayons"], actions: ["draw", "sketch"] },
   ],
 };
 
