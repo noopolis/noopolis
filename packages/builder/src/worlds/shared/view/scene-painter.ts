@@ -202,7 +202,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       // A figure at the window of a building drawn as a ghost (last frame's) would float in it.
       const standing = ghosted.size ? traffic?.filter((item) => item.standsOn === undefined || !ghosted.has(item.standsOn)) : traffic;
       const lit = lightingOf(lighting);
-      const fleet = vehicleFrame(standing, c, lit), cap = Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots);
+      const fleet = vehicleFrame(standing, c, lit, mesh.backdrop?.plates), cap = Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots);
       const bodies = frameWork("bodies", ms => bodyFrame(c, mesh, overlay, fleet, cap, selected, motion, Math.min(ms, bodyBuildBudget)));
       posed = bodies.acts;
       let far = extent(mesh);

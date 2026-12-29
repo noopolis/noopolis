@@ -8,7 +8,8 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { beforeAll, test } from "vitest";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { STREET_CAR_IDS, type StreetCarId } from "./street-car-catalog.ts";
-import { streetCarMaterial } from "./street-car-paint.ts";
+import { loadCarModel } from "./street-car-models.ts";
+import { OWN_PLATES, platesInto, RIGHT_STRIP_PART, STRIP_PART, streetCarMaterial, streetCarPart } from "./street-car-paint.ts";
 
 interface Part { readonly material: string; readonly box: Box3; readonly triangles: readonly (readonly [Vector3, Vector3, Vector3])[] }
 const cars = new Map<StreetCarId, Part[]>();
@@ -94,10 +95,34 @@ test("the wheels are round and all four stand on the ground", () => {
 });
 
 test("a parked car takes its depth from the line every shader of the scene shares, so walls and trees hide it rightly", () => {
-  const depth = { value: [0, 1, -2] }, uniforms = { eye: { value: new Vector3() }, light: { value: new Vector4() }, depth };
+  const depth = { value: [0, 1, -2] }, uniforms = { eye: { value: new Vector3() }, light: { value: new Vector4() }, plate: { value: new Vector4() }, depth };
   const shader = { uniforms: {} as Record<string, unknown>, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader };
   streetCarMaterial(null, uniforms, false).onBeforeCompile(shader as never, null as never);
   assert.ok(shader.vertexShader.includes(`#include <project_vertex>\n${eyeDepth}`));
   assert.ok(shader.vertexShader.includes(eyeDepthUniform));
   assert.equal(shader.uniforms["eyeDepth"], depth);
+});
+
+test("a plate's second strip lies on the plate at the end away from the first, and shows only where a city has both", async () => {
+  for (const id of STREET_CAR_IDS) for (const lod of ["near", "mid", "far"] as const) {
+    const { body } = await loadCarModel(id, lod, false), position = body.getAttribute("position"), part = body.getAttribute("carPart");
+    for (const front of [1, -1]) {
+      const reach = (row: number): [number, number] => {
+        const across: number[] = [];
+        for (let i = 0; i < position.count; i++) if (part.getX(i) === row && position.getZ(i) * front > 0) across.push(position.getX(i) * front);
+        return [Math.min(...across), Math.max(...across)];
+      };
+      const [low, high] = reach(streetCarPart("car_plate_yellow")), first = reach(STRIP_PART), second = reach(RIGHT_STRIP_PART);
+      assert.ok(Math.abs(first[0] - low) < .002 && Math.abs(second[1] - high) < .002 && second[0] - first[1] > .3, `${id} ${lod} ${front}`);
+    }
+  }
+  const plate = new Vector4();
+  platesInto(plate, undefined);
+  assert.equal(plate.w, OWN_PLATES);
+  platesInto(plate, { color: "#eceeec", strip: "both" });
+  assert.equal(plate.w, 2);
+  platesInto(plate, { color: "#eceeec", strip: "left" });
+  assert.equal(plate.w, 1);
+  platesInto(plate, { color: "#eceeec" });
+  assert.equal(plate.w, 0);
 });

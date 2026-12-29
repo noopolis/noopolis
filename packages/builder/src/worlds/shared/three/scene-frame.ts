@@ -2,6 +2,7 @@
 // backdrop, the base model with its seated bodies, district outlines and titles, moving bodies, the cutaway sections
 // (each at an opacity, with the robots seated in it) and the weather. The view builds it from the scene
 // meshes; the renderer only uploads and draws it.
+import type { CityPlates } from "@noopolis/model";
 import type { AxisView, Vec3 } from "./axis-camera.ts";
 import type { LightMap, MapTile } from "./map-tiles.ts";
 import type { PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
@@ -169,6 +170,7 @@ export interface BackdropDraw {
   trees?: TreeFrame | null;
   paintings?: PaintingAtlasSpec;
   amsterdamSurface?: boolean;
+  plates?: CityPlates | undefined;
   photoFacades?: PhotoFacadeAtlasSpec;
   // The zones whose picture is on the graphics card: the renderer keeps it, the painter swaps built houses by it.
   photoReady?: Set<string>;
