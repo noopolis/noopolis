@@ -17,7 +17,7 @@ import { Layer } from "./city-ground-layers.ts";
 import { outwardYaw } from "./ancient-props.ts";
 
 const CLAY = rgb("#b98261"), PALE_CLAY = rgb("#c9a57f"), WICKER = rgb("#9a7a4c"), TIMBER = rgb("#6a4c33"), STONE = rgb("#bdb19a");
-const LINEN = [rgb("#d8c7a2"), rgb("#c99a5b"), rgb("#a9563c"), rgb("#cfc2ab")];
+export const LINEN = [rgb("#d8c7a2"), rgb("#c99a5b"), rgb("#a9563c"), rgb("#cfc2ab")];
 /** How far the pieces on the ground reach out from the wall. */
 export const DRESSING_DEPTH = 0.2;
 
