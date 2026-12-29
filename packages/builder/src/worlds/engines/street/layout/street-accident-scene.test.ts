@@ -6,6 +6,7 @@ import { visibleFlowVehicles } from "./street-traffic-routes.ts";
 import { roadDrivers } from "./street-car-following.ts";
 import { PEOPLE_SCALE } from "./city-map-levels.ts";
 import { bystanders } from "./street-accident-bystanders.ts";
+import { readMotion, recordMotion } from "./street-accident-record.ts";
 import { streetAccidents } from "./street-accidents.ts";
 import { accidentScene, clearOfAccident, passingTraffic } from "./street-accident-scene.ts";
 import { prepareAccidentView, appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock } from "./street-traffic-placement.ts";
@@ -216,4 +217,10 @@ test("a passing car leaves room for a driver on foot without moving the driver",
   assert.ok(clearOfAccident(passing, [car], PEOPLE_SCALE));
   assert.ok(!passingTraffic([car], PEOPLE_SCALE)(passing));
   assert.ok(passingTraffic([car], PEOPLE_SCALE)({ ...passing, at: [0, .316, -person.at[2]!] }));
+});
+
+test("the recorded dent grows identically across small floating point differences between workers", () => {
+  const { made } = readMotion(hit.motion);
+  const other = { ...made, cars: made.cars.map(car => ({ ...car, growth: car.growth.map(v => v + 5e-14) })) };
+  assert.ok(recordMotion(made, hit) === recordMotion(other, hit));
 });

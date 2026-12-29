@@ -34,7 +34,8 @@ export function recordMotion(made: Crash, { cars, queue }: Drivers): string {
     return pack(track.filter((_, n) => n % 6 === 0));
   });
   const result: Motion = { ...made, follows, cars: made.cars.map(({ track, jerk, wreck, ...rest }) => ({
-    ...rest, track: pack(track), jerk: pack(jerk),
+    // Dent growth uses the same precision as the tracks so workers agree on the last bit.
+    ...rest, growth: rest.growth.map(Math.fround), track: pack(track), jerk: pack(jerk),
     wreck: { ...wreck, crush: pack(wreck.crush), high: pack(wreck.high), way: pack(wreck.way) },
   })) };
   return JSON.stringify(result);
