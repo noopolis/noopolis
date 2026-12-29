@@ -249,5 +249,20 @@ trains run through the hall, so the model holds no train.
 | `paris_bir_hakeim_roof.py` | Ribs, trusses, girders, glass, boards, lamps and the coloured ends. |
 | `paris_bir_hakeim_ext.py`, `paris_bir_hakeim_posters.py` | Inner walls, name signs and our own posters; outer brick walls and the street girders. |
 | `paris_bir_hakeim_under.py` | Vaulted deck, columns, stone pillars, corner towers, street fence and the galleries to the street. |
+| `build_berlin_friedrichstrasse.py` | The entry for Berlin Friedrichstraße: materials, the bake and the export. |
+| `berlin_friedrichstrasse_plan.py` | Reads the exported shapes; the station frame and the mesh helpers. |
+| `berlin_friedrichstrasse_base.py` | The stone ground floor under the glazed walls. |
+| `berlin_friedrichstrasse_hall.py` | Roof lights, platforms, tracks, wires and stairs. |
+| `berlin_friedrichstrasse_fittings.py` | Signs, clock posts, lifts, seats, bins, lamps and banners. |
 | `station_pbr_maps.py`, `station_iron_maps.py` | Surface maps. |
-| `station_bake_utils.py`, `station_bar_light.py` | The two light maps (sky and lamps). Every thin bar gets its own strip of the map. |
+| `station_bake_utils.py`, `station_bar_light.py` | The two light maps (sky and lamps; with `day_lamps`, day and night). Every thin bar gets its own strip of the map. |
+
+Berlin Friedrichstraße takes its shapes from the city code, so that the plain station of the tiles and the baked inside
+stay the same. Export them first. Clocks, screens and trains are live, so the model holds none.
+
+```sh
+node --conditions=noopolis-source scripts/city-map-bake-friedrichstrasse.ts /tmp/friedrichstrasse.json
+FRIEDRICHSTRASSE_SHAPES=/tmp/friedrichstrasse.json blender -b --factory-startup --python-exit-code 1 --python blender/build_berlin_friedrichstrasse.py
+node --conditions=noopolis-source scripts/pack-landmark-glb.ts /tmp/berlin_friedrichstrasse_bake/berlin-friedrichstrasse-raw.glb \
+  src/worlds/shared/three/landmarks/berlin-friedrichstrasse-near.glb
+```

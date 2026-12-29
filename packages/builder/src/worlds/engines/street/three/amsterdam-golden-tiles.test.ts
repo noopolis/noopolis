@@ -34,8 +34,9 @@ const GOLDEN: Golden = {
   // Includes real Amsterdam backyards (yards.json) and weathered brick quay walls with mooring rings and fenders.
   // Walls under a roof line that juts out carry the ledge's mark, so no window is drawn across it.
   // The list of ground layers has one more, empty here: surveyed streets seen from afar.
-  tileVertices: 13010172,
-  tileHash: "d16cdd03b758e157",
+  // 61 roof pieces stop at the highest corner measured on their own faces.
+  tileVertices: 13011162,
+  tileHash: "7f0d2a9a38b910ca",
   sheds: "3171a402ab0ce3e9",
 };
 

@@ -24,6 +24,9 @@ export interface GiUniforms {
   readonly uSunShadowParams: { value: readonly number[] };
 }
 
+/** Strength of the lamps after dark in a station with a lamp picture of its own for the night. */
+const NIGHT_LAMPS = 1.9;
+
 function buildPmrem(renderer: WebGLRenderer, fill: (lat: number, lon: number) => [number, number, number]): WebGLRenderTarget {
   const w = 64, h = 32;
   const data = new Uint8Array(w * h * 4);
@@ -102,13 +105,18 @@ export function createGiUniforms(lmSkyTex: Texture, lmLampTex: Texture, sunUnifo
   };
 }
 
-export function syncGiUniforms(gi: GiUniforms, lighting: SceneLighting): void {
+/**
+ * Sets the strength of a station's baked light by the hour. Where the lamp picture is of the night only (`nightLamps`),
+ * the sky picture holds the whole light of the day, lamps too, at half its strength, and the other comes up as day goes.
+ */
+export function syncGiUniforms(gi: GiUniforms, lighting: SceneLighting, nightLamps = false): void {
   const night = lighting.glow;
   const [gr, gg, gb] = lighting.gain;
   const dayLevel = Math.max(0.08, (gr + gg + gb) / 3);
-  gi.uSkyGain.value = Math.max(0.16, (1 - night) * dayLevel * 1.24);
-  gi.uOpenSkyGain.value = Math.max(0.42, gi.uSkyGain.value);
-  gi.uLampGain.value = 1.04 + night * 0.56;
+  const day = (1 - night) * dayLevel;
+  gi.uSkyGain.value = nightLamps ? day * 2.48 : Math.max(0.16, day * 1.24);
+  gi.uOpenSkyGain.value = Math.max(nightLamps ? 0.84 : 0.42, gi.uSkyGain.value);
+  gi.uLampGain.value = nightLamps ? Math.max(0, 1 - day) * NIGHT_LAMPS : 1.04 + night * 0.56;
   const s = lighting.sun;
   if (s && s.elevation > 0.5) {
     gi.uSunDir.value.set(s.direction[0], s.direction[1], s.direction[2]).normalize();
