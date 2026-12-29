@@ -47,3 +47,21 @@ it("a first map asks for neither relief nor people, then a completed pair fades 
   pipeline.dispose();
   expect(maps.dispose).toHaveBeenCalledTimes(1);
 });
+
+const fallback = vi.hoisted(() => vi.fn());
+vi.mock("./detailed-textures.ts", () => ({ generateDetailedTextures: fallback }));
+
+it("a failed compressed pair loads the fallback only once, even when the camera crosses the threshold again", async t => {
+  const renderer = { domElement: {} } as WebGLRenderer;
+  const pipeline = new LookPipeline(renderer);
+  pinLook("detailed");
+  t.onTestFinished(() => { pinLook(null); pipeline.dispose(); });
+  const maps = { dispose: vi.fn() };
+  fallback.mockReturnValue(maps);
+  loadDetails.mockRejectedValue(new Error("offline"));
+  await pipeline.warmTextures("detailed");
+  expect(fallback).toHaveBeenCalledTimes(1);
+  expect(pipeline.texturesFor("detailed", 2)).toBe(maps);
+  expect(pipeline.texturesFor("detailed", 20)).toBe(maps);
+  expect(fallback).toHaveBeenCalledTimes(1);
+});

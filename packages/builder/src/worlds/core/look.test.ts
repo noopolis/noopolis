@@ -61,7 +61,7 @@ test("choosing Current writes a durable preference and explicit looks override t
     setItem: (key: string, value: string) => values.set(key, value),
     removeItem: (key: string) => values.delete(key),
   });
-  t.onTestFinished(() => vi.unstubAllGlobals());
+  t.onTestFinished(() => { vi.unstubAllGlobals(); });
   for (const look of ["pixel", "detailed", "current"] as const) {
     setRenderLook(look);
     assert.equal(values.get(LOOK_STORAGE_KEY), look);

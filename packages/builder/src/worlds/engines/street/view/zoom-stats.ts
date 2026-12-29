@@ -88,7 +88,7 @@ export async function zoomStats(pane: HTMLElement, people: readonly { id: string
     }
     const lens = (face: boolean) => {
       const spot = pose(home.id) ?? home.spot;
-      const [a, b, c] = spot.at ?? home.spot.at!;
+      const [a = 0, b = 0, c = 0] = spot.at ?? home.spot.at!;
       const scale = spot.interiorScale ?? spot.scale ?? 1 / CITY_UNIT;
       const angle = Math.PI / 2 - (spot.heading ?? 0) + .18, d = (face ? .93 : 2.2) * scale;
       return { cityAnchor: [a + Math.sin(angle) * d, b + (spot.posture === "seated" ? 1.1 : 1.49) * scale, c + Math.cos(angle) * d],
