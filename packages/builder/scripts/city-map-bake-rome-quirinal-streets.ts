@@ -72,20 +72,20 @@ export function buildQuirinalWays(proj: CityProjection): QuirinalWay[] {
   const way = (kind: WayKind, name: string | undefined, widthM: number, points: P[], fabric?: "insula" | "domus"): QuirinalWay =>
     ({ kind, ...(name && { name }), widthM, points, ...(fabric && { fabric }), quirinal: true });
   const hillS = p(41.8978, 12.48648), semitaA = p(41.89965, 12.48716), semitaB = p(41.90038, 12.48833), semitaC = p(41.90117, 12.4895), semitaD = p(41.90208, 12.49081), semitaE = p(41.90287, 12.49212);
-  const susanna = p(41.90433, 12.49378), semitaF = p(41.90467, 12.49437), semitaG = p(41.90601, 12.49652), semitaH = p(41.90668, 12.49755), collinaIn = p(41.90692, 12.49828);
+  const susanna = p(41.90433, 12.49378), semitaF = p(41.90467, 12.49437), thesanN = p(41.905259, 12.495320), semitaG = p(41.90601, 12.49652), semitaH = p(41.90668, 12.49755), collinaIn = p(41.90692, 12.49828);
   const collinaOut = p(41.90738, 12.49888), nomentanaA = p(41.90785, 12.5004), nomentanaIn = p(41.9084, 12.50183), salariaA = p(41.90885, 12.49841), salariaIn = p(41.91055, 12.49803);
-  const longusA = p(41.8975, 12.4893), longusB = p(41.89864, 12.49026), longusC = p(41.89934, 12.49088), longusD = p(41.90016, 12.49151), longusE = p(41.90127, 12.49237), longusF = p(41.90326, 12.49302);
+  const longusA = p(41.8975, 12.4893), longusB = p(41.89864, 12.49026), longusC = p(41.89934, 12.49088), longusD = p(41.90016, 12.49151), longusE = p(41.90127, 12.49237), longusF = p(41.90326, 12.49302), longusN = p(41.904030, 12.493916);
   const thermN = p(41.90357, 12.49412), thermX = p(41.90325, 12.49428), thermW = p(41.90285, 12.49448), exedraW = p(41.90209, 12.4949), exedraS = p(41.90121, 12.49537), viminalW = p(41.90051, 12.49573), viminalA = p(41.9008, 12.49663), viminalB = p(41.90127, 12.49773);
-  const viminalC = p(41.90196, 12.49908), viminalD = p(41.90242, 12.50017), viminalIn = p(41.90264, 12.50096), viminalOut = p(41.90279, 12.50146), campW = p(41.9036, 12.5033), campGate = p(41.90597, 12.50446);
-  const patriciusA = p(41.8978, 12.4948), patriciusB = p(41.89871, 12.49637), patriciusC = p(41.8994, 12.4971), patriciusD = p(41.9001, 12.49773), patriciusE = p(41.90116, 12.49898), patriciusF = p(41.8989, 12.49647), pictorum = p(41.90016, 12.49686);
-  const fortunasN = p(41.90683, 12.49818), fortunasA = p(41.9059, 12.49855), fortunasB = p(41.90491, 12.49898), fortunasC = p(41.90395, 12.49925), fortunasS = p(41.90315, 12.50017);
+  const viminalC = p(41.90196, 12.49908), viminalD = p(41.90242, 12.50017), viminalIn = p(41.902614, 12.500963), viminalOut = p(41.902804, 12.501461), campW = p(41.9036, 12.5033), campGate = p(41.90597, 12.50446);
+  const patriciusA = p(41.8978, 12.4948), patriciusB = p(41.89871, 12.49637), patriciusC = p(41.8994, 12.4971), patriciusD = p(41.9001, 12.49773), patriciusE = p(41.90116, 12.49898), patriciusF = p(41.898876, 12.496524), pictorum = p(41.90016, 12.49686);
+  const fortunasN = p(41.906813, 12.497948), fortunasA = p(41.9059, 12.49855), fortunasB = p(41.90491, 12.49898), fortunasC = p(41.90395, 12.49925), fortunasS = p(41.90315, 12.50017);
   const veterisN = p(41.90826, 12.48725), pincianaIn = p(41.9091, 12.48828), veterisB = p(41.90687, 12.48608), veterisC = p(41.90628, 12.48588), veterisD = p(41.90483, 12.48589), veterisE = p(41.90378, 12.48577), veterisS = p(41.90308, 12.4855);
   const virgoN = p(41.90262, 12.48395), caprariusB = p(41.89981, 12.48394), caprariusC = p(41.89922, 12.48425), caprariusD = p(41.89858, 12.48444), caprariusS = p(41.8978, 12.48477);
-  const cavoN = p(41.9035, 12.4887), cavoW = p(41.9029, 12.4868), suariumE = p(41.90221, 12.48352), latinE = p(41.9012, 12.4846);
-  const subagerM = p(41.90075, 12.50364), pomeriumN = p(41.90272, 12.50695);
+  const cavoN = p(41.9035, 12.4887), cavoW = p(41.9029, 12.4868), suariumE = p(41.90221, 12.48352), suariumN = p(41.902115, 12.483792), latinE = p(41.9012, 12.4846);
+  const subagerM = p(41.90075, 12.50364), pomeriumN = p(41.902720, 12.507001);
   return [
     // Alta Semita along the ridge of the Quirinal from the Baths of Constantine to Porta Collina (Tav. 10, 16).
-    way("main", "Alta Semita", 8, [semitaA, semitaB, semitaC, semitaD, semitaE, susanna, semitaF, semitaG, semitaH, collinaIn, collinaOut], "domus"),
+    way("main", "Alta Semita", 8, [semitaA, semitaB, semitaC, semitaD, semitaE, susanna, semitaF, thesanN, semitaG, semitaH, fortunasN, collinaIn, collinaOut], "domus"),
     way("main", "Via Nomentana", 7, [collinaOut, nomentanaA, nomentanaIn, p(41.90876, 12.50236), p(41.9096, 12.5036)]),
     way("main", "Via Salaria", 7, [collinaOut, salariaA, salariaIn, p(41.91099, 12.4981), p(41.912, 12.4982)]),
     // Vicus Corneliorum between the temple of Serapis and the Baths of Constantine, down to the Via Lata quarter (Tav. 16).
@@ -93,13 +93,13 @@ export function buildQuirinalWays(proj: CityProjection): QuirinalWay[] {
     // The street of the Porta Sanqualis down the west slope past the great stairs of Serapis (Tav. 16).
     way("street", undefined, 5, [semitaA, p(41.89953, 12.4866), p(41.89945, 12.4857), p(41.8993, 12.4848), caprariusC]),
     // Vicus Longus in the valley between the Quirinal and the Viminal (Tav. 10, 16, 22).
-    way("street", "Vicus Longus", 6.5, [p(41.8974, 12.4895), longusA, longusB, longusC, longusD, longusE, p(41.90225, 12.49275), longusF, susanna], "insula"),
+    way("street", "Vicus Longus", 6.5, [p(41.8974, 12.4895), longusA, longusB, longusC, longusD, longusE, p(41.90225, 12.49275), longusF, p(41.903429, 12.493068), longusN, susanna], "insula"),
     // Round the great exedra to the Vicus Portae Viminalis (Tav. 10, 17).
     way("street", undefined, 6.5, [longusF, p(41.90318, 12.4938), thermX, thermW, exedraW, exedraS, viminalW], "insula"),
-    way("street", undefined, 6, [susanna, thermN, thermX]),
-    way("main", "Vicus Portae Viminalis", 7, [longusD, p(41.90025, 12.4938), viminalW, viminalA, viminalB, viminalC, viminalD, viminalIn, viminalOut], "insula"),
+    way("street", undefined, 6.5, [longusN, thermN, thermX]),
+    way("main", "Vicus Portae Viminalis", 7, [longusD, p(41.90025, 12.4938), viminalW, p(41.900559, 12.495952), viminalA, viminalB, viminalC, viminalD, viminalIn, viminalOut], "insula"),
     way("street", undefined, 6.5, [viminalOut, campW, p(41.90424, 12.5051), campGate], "insula"),
-    way("street", undefined, 6.5, [subagerM, p(41.90015, 12.5054), p(41.8985, 12.5078), p(41.8979, 12.5092), p(41.89741, 12.51015)], "insula"),
+    way("street", undefined, 6.5, [subagerM, p(41.90015, 12.5054), p(41.8985, 12.5078), p(41.8979, 12.5092), p(41.897411, 12.510225)], "insula"),
     way("street", undefined, 6, [campGate, p(41.9066, 12.5038), p(41.9075, 12.5022), nomentanaA], "insula"),
     // Vicus Subager outside the wall of the agger, and the lanes on to the road inside the city wall (Tav. 17; the lanes are reconstructed).
     way("street", "Vicus Subager", 6, [viminalOut, p(41.90227, 12.50278), p(41.90151, 12.50321), subagerM, p(41.90016, 12.50384), p(41.89876, 12.5038), p(41.89784, 12.50347)], "insula"),
@@ -111,17 +111,17 @@ export function buildQuirinalWays(proj: CityProjection): QuirinalWay[] {
     way("street", "Clivus a Vico Patricio ad Thermas", 5.5, [patriciusF, pictorum, viminalA], "insula"),
     way("street", undefined, 5.5, [patriciusC, p(41.89895, 12.4984), p(41.8994, 12.5002), p(41.9012, 12.5011), viminalIn], "domus"),
     // The street of the three temples of Fortune inside the agger (Tav. 10).
-    way("street", "Vicus ad Tres Fortunas", 6, [collinaIn, fortunasN, fortunasA, fortunasB, fortunasC, fortunasS, viminalD], "domus"),
-    way("street", undefined, 5.5, [semitaF, p(41.90515, 12.49545), p(41.90585, 12.49683), p(41.90535, 12.4978), fortunasB]),
+    way("street", "Vicus ad Tres Fortunas", 6, [fortunasN, p(41.906588, 12.498078), fortunasA, fortunasB, fortunasC, fortunasS, viminalD], "domus"),
+    way("street", undefined, 5.5, [thesanN, p(41.90515, 12.49545), p(41.90585, 12.49683), p(41.90535, 12.4978), fortunasB]),
     // Via Salaria Vetus from Porta Pinciana down to the Aqua Virgo and the Vicus Caprarius (Tav. 9, 15, 16).
-    way("main", "Via Salaria Vetus", 6.5, [p(41.9105, 12.4882), p(41.90984, 12.48833), pincianaIn, veterisN, veterisB, veterisC, veterisD, veterisE, veterisS, p(41.90275, 12.48485), virgoN, p(41.90197, 12.48375), latinE], "insula"),
+    way("main", "Via Salaria Vetus", 6.5, [p(41.9105, 12.4882), p(41.90984, 12.48833), pincianaIn, veterisN, veterisB, veterisC, veterisD, veterisE, veterisS, p(41.90275, 12.48485), virgoN, suariumN, p(41.90197, 12.48375), latinE], "insula"),
     way("street", "Vicus Caprarius", 6, [latinE, p(41.9009, 12.48414), p(41.9002, 12.48364), caprariusB, caprariusC, caprariusD, caprariusS], "insula"),
     // The valley street under the Quirinal to the Alta Semita (Tav. 9, 16; its east half is reconstructed).
     way("street", undefined, 6, [veterisS, cavoW, cavoN, p(41.90425, 12.4905), p(41.9047, 12.4923), susanna], "insula"),
     way("street", undefined, 5.5, [veterisD, p(41.9049, 12.4882), p(41.90425, 12.4905)], "insula"),
     way("street", undefined, 5.5, [cavoN, p(41.90285, 12.4902), semitaD]),
     // From the Via Lata past the markets of the seventh region to the Aqua Virgo (Tav. 9, 15).
-    way("street", undefined, 6, [p(41.90207, 12.48), p(41.90207, 12.48203), suariumE, virgoN], "insula"),
+    way("street", undefined, 6, [p(41.90207, 12.48), p(41.90207, 12.48203), suariumE, suariumN], "insula"),
     way("street", undefined, 6, [p(41.90372, 12.47933), p(41.90395, 12.4817), p(41.9036, 12.48335), suariumE], "insula"),
     // Paths of the horti: along the valley of Sallust, over the north terrace and on the Pincian.
     way("footway", undefined, 3, [p(41.9047, 12.4923), p(41.90615, 12.49195), p(41.9073, 12.4921), p(41.90785, 12.4935), p(41.9081, 12.4953), p(41.9083, 12.49625), p(41.90875, 12.4967), salariaA]),

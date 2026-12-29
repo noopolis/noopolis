@@ -154,7 +154,7 @@ const esquilineB = {
 const quirinalLatLon: [number, number][] = [[12.4839, 41.8979], [12.4911, 41.8979], [12.4911, 41.9068], [12.4848, 41.9068], [12.4829, 41.9052], [12.4839, 41.9016]];
 const quirinal = {
   monuments: quirinalMonuments, covers: hideQuirinal ? [] : buildQuirinalCovers(proj), ways: hideQuirinal ? [] : buildQuirinalWays(proj),
-  zones: ZONES_QUIRINAL, households: HOUSEHOLD_PARCELS_QUIRINAL, outline: quirinalWithin(proj), narrowPaths: true, clears: ringOf(quirinalLatLon),
+  zones: ZONES_QUIRINAL, households: HOUSEHOLD_PARCELS_QUIRINAL, outline: quirinalWithin(proj), narrowPaths: true, gridded: true, clears: ringOf(quirinalLatLon),
 };
 const earlierDistricts = [...(hideAventine ? [] : [aventine]), ...(hideCaelian ? [] : [caelian]), ...(hideEsquiline ? [] : [esquiline]), ...(hideEsquilineB ? [] : [esquilineB])];
 const earlierFabric = buildUrbanFabric(proj, earlierOutline, monuments, covers, ways, water, earlierDistricts);
