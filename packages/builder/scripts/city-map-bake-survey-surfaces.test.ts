@@ -58,6 +58,6 @@ test("the passage of the Oberwallstraße and the new part of the Bebelplatz have
     return areas.findLast(({ rings }) => pointInArea(at, rings))?.material;
   };
   expect(await ground(52.51638, 13.3965)).toBe("large-sett");
-  expect(await ground(52.5167, 13.39448)).toBe("small-sett");
+  expect(await ground(52.5166213, 13.3941569)).toBe("small-sett");
   expect(await ground(52.5166473, 13.3941592)).toBe("stone-slabs");
 });

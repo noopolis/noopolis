@@ -112,7 +112,7 @@ export function joinLines(lines: readonly Point2[][]): Point2[][] {
   return order.flatMap((i) => used.has(i) ? [] : [follow(i)]);
 }
 
-export const pointInArea = (p: Point2, [outer, ...holes]: Rings): boolean => pointInRing(p, outer!) && !holes.some((hole) => pointInRing(p, hole));
+export const pointInArea = (p: Point2, [outer, ...holes]: readonly (readonly Point2[])[]): boolean => pointInRing(p, outer!) && !holes.some((hole) => pointInRing(p, hole));
 
 /** Outlines found by place. */
 export class AreaIndex<T> {
