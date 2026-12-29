@@ -213,8 +213,9 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       // A figure at the window of a building drawn as a ghost (last frame's) would float in it.
       const standing = ghosted.size ? traffic?.filter((item) => item.standsOn === undefined || !ghosted.has(item.standsOn)) : traffic;
       const lit = lightingOf(lighting);
+      const detailed = renderLook() === "detailed";
       const crash = incidentGraphics && standing?.some(item => item.damage || item.tow)
-        ? incidentGraphics(standing, renderLook() === "detailed" ? c.perspective?.eye : undefined) : undefined;
+        ? incidentGraphics(standing, detailed ? c.perspective?.eye : undefined, detailed ? c.h / c.scale : undefined) : undefined;
       const all = vehicleFrame(crash?.rest ?? standing, c, lit, mesh.backdrop?.plates), loaded = people && loadedPeople(), split = people && libraryPeople(canvas) && splitFigures(all, people.unit, mesh.looks);
       const rooms = split && roomFigures(opened, mesh.looks), overlay = rooms ? rooms.overlay : opened;
       if (rooms) split.figures.push(...rooms.figures);

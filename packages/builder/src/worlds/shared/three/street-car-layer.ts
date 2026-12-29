@@ -118,8 +118,12 @@ export class StreetCarLayer {
 
   /** Collects the cars of `tiles` in view and appends their draws and lights to `target`. Returns how many it drew. */
   emit(tiles: readonly TileDraw[], view: AxisView, lighting: SceneLighting, target: Object3D[], plates?: CityPlates, crashCars: readonly StreetCarPlacement[] = []): number {
-    if (!view.perspective) { this.keep(new Set()); return 0; }
-    const { eye, focal } = view.perspective, [ex = 0, ey = 0, ez = 0] = eye, { front, right, down } = view;
+    if (!view.perspective && !crashCars.length) { this.keep(new Set()); return 0; }
+    // Find opens a parallel view. Shade the wrecks from its viewing direction and
+    // choose detail by projected size. Parked cars keep their ordinary map pass.
+    const { front, right, down } = view, focal = view.perspective?.focal ?? view.h, range = focal / view.scale;
+    const eye = view.perspective?.eye ?? front.map((v, i) => crashCars[0]!.at[i]! + v * range);
+    const [ex = 0, ey = 0, ez = 0] = eye;
     const moved = Number.isFinite(this.lastEye.x) ? Math.hypot(ex - this.lastEye.x, ey - this.lastEye.y, ez - this.lastEye.z) : 0;
     this.lastEye.set(ex, ey, ez);
     this.uniforms.eye.value.set(ex, ey, ez);
@@ -133,8 +137,8 @@ export class StreetCarLayer {
 
     const seen: { car: StreetCarPlacement; dist: number }[] = [];
     this.bents?.fragments(crashCars, this.uniforms.depth, target);
-    for (const car of crashCars) seen.push({ car, dist: Math.hypot(car.at[0] - ex, car.at[1] - ey, car.at[2] - ez) });
-    for (const { tile } of tiles) for (const car of tile.cars ?? []) {
+    for (const car of crashCars) seen.push({ car, dist: view.perspective ? Math.hypot(car.at[0] - ex, car.at[1] - ey, car.at[2] - ez) : range });
+    for (const { tile } of view.perspective ? tiles : []) for (const car of tile.cars ?? []) {
       const dx = car.at[0] - ex, dy = car.at[1] - ey, dz = car.at[2] - ez, dist = Math.hypot(dx, dy, dz);
       if (dist > (car.plain ? midDist : maxDrawDist)) continue;
       const ahead = -(dx * front[0] + dy * front[1] + dz * front[2]);

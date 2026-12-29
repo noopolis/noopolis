@@ -8,15 +8,14 @@ import { carRider } from "./car-riders.ts";
 import { lookModel } from "./body-look-models.ts";
 
 const empty = new Float32Array();
-export function detailedCrash(traffic: readonly TrafficItem[], eye: readonly number[] | undefined) {
+export function detailedCrash(traffic: readonly TrafficItem[], eye: readonly number[] | undefined, parallelRange = Infinity) {
   const cars: StreetCarPlacement[] = [], riders: BodyInstance[] = [];
   const extra: TrafficItem[] = [];
   const rest = traffic.filter(item => {
     if (item.tow) { extra.push(...recoveryParts(item)); return false; }
     const { damage, at, turn } = item;
     if (!damage) return true;
-    if (!eye) return true;
-    const dist = Math.hypot(at[0]! - eye[0]!, at[1]! - eye[1]!, at[2]! - eye[2]!);
+    const dist = eye ? Math.hypot(at[0]! - eye[0]!, at[1]! - eye[1]!, at[2]! - eye[2]!) : parallelRange;
     if (dist > 65) return true;
     const { pose, body, dents, right, debris } = damage;
     const id = body.nose > 2.4 ? "van-delivery-a" : "hatch-compact-b", scale = 1 / CITY_UNIT;

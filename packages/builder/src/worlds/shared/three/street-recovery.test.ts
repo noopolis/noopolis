@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { CITY_UNIT } from "@noopolis/model";
+import { crash, crashPose, type CarBody } from "../layout/index.ts";
 import { cityMesh } from "./city-mesh.ts";
 import { detailedCrash } from "./street-car-traffic.ts";
 import { recoveryParts } from "./street-recovery.ts";
@@ -35,4 +36,16 @@ test("a roadside triangle replaces the signal placeholder in every look", () => 
     assert.ok(span(rest[1]!, 1) > .5 && span(rest[1]!, 1) < .7);
     assert.ok(rest.every(item => item.mesh !== body.mesh));
   }
+});
+
+test("Find keeps the same damaged body as the street camera in the detailed look", () => {
+  const shape: CarBody = { half: .82, nose: 1.94, tail: -1.95, mass: 1040, axles: [1.13, -1.38], track: 1.37 };
+  const hit = crash({ cars: [{ body: shape, at: [0, -8], heading: 0, speed: 13 }],
+    things: [{ at: [0, 1], half: [4, 1], heading: 0 }], seed: 5 });
+  const items = [{ ...body, damage: { body: shape, pose: crashPose(hit, 0, hit.rest), right: false, dents: hit.cars[0]!.wreck } }];
+  const street = detailedCrash(items, [1, 1, 1]), found = detailedCrash(items, undefined, 9);
+  assert.equal(street.cars.length, 1);
+  assert.deepEqual(found.cars, street.cars);
+  assert.equal(found.rest.length, 0);
+  assert.deepEqual(detailedCrash(items, undefined).rest, items);
 });
