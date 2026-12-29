@@ -310,11 +310,13 @@ for (const object of [...placed, ...parked.cars, ...fields]) {
 const under = new Map<string, number[][][]>(), over: typeof under = new Map(), filled = (use: SurveyUse, material: SurveyMaterial, all: readonly Rings[]) => all.map((rings) => ({ use, material, rings }));
 for (const { use, material, rings } of [...filled("walk", "slabs", gaps.walk), ...filled("road", "asphalt", gaps.road), ...gaps.paved.map((area) => ({ use: "road" as const, ...area })), ...squares.map((area) => ({ use: "square" as const, ...area }))]) {
   count("square metres of " + use + " filled in with " + material, ringsArea(rings));
+  // Tile edges cannot determine the direction of a street. Measure the continuous stretch before clipping.
+  const course = use === "road" && material.endsWith("sett") ? runOf(rings[0]!) : undefined;
   cutArea(rings, grid, (column, row, cut) => {
     // Rows of slabs lie in the setts of the survey too.
     const key = column + "_" + row, layer = material === "stone-slabs" ? over : under, list = layer.get(key) ?? [];
     if (use === "square" && !tiles.get(key)?.a.length) return;
-    list.push([[SURVEY_MATERIALS.indexOf(material), SURVEY_USES.indexOf(use), Math.min(3141, Math.round(runOf(cut[0]!) * 1000))], ...cut.map(packLine)]);
+    list.push([[SURVEY_MATERIALS.indexOf(material), SURVEY_USES.indexOf(use), Math.min(3141, Math.round((course ?? runOf(cut[0]!)) * 1000))], ...cut.map(packLine)]);
     layer.set(key, list);
   });
 }

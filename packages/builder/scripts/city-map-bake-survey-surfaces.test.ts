@@ -17,6 +17,7 @@ test("the open map's words for paving become ours, and a street checked on a pho
   expect(openMaterial(way(1, { surface: "sett", "sett:length": "0.1" }), false)).toBe("small-sett");
   expect(openMaterial(way(1, { surface: "paving_stones" }), false)).toBe("pavers");
   expect(openMaterial(way(1, { surface: "asphalt" }), false)).toBeUndefined();
+  expect(openMaterial(way(23129533, { highway: "service", surface: "sett" }), false)).toBeUndefined();
   expect(openMaterial(way(977762573, { surface: "sett" }), false)).toBeUndefined();
 });
 
@@ -59,15 +60,24 @@ test("an area the survey saw as asphalt has setts where most of its streets have
 test("the passage of the Oberwallstraße and the new part of the Bebelplatz have setts, with rows of slabs in the square", async () => {
   const home = new URL("../../registry/cities/berlin/", import.meta.url), read = async (name: string) => JSON.parse(await readFile(new URL(name, home), "utf8")) as unknown;
   const { map } = parseCityDefinition(await read("city.json"), "berlin"), plane = cityProjection(map.origin), index = decodeSurveyIndex(await read("street.json") as CitySurveyIndexFile);
-  const ground = async (lat: number, lon: number): Promise<string | undefined> => {
-    const at = plane.project(lat, lon), column = Math.floor((at[0] - index.origin[0]) / index.tileSize), row = Math.floor((at[1] - index.origin[1]) / index.tileSize);
+  const surface = async (at: Point2) => {
+    const column = Math.floor((at[0] - index.origin[0]) / index.tileSize), row = Math.floor((at[1] - index.origin[1]) / index.tileSize);
     const { areas } = decodeSurveyTile(await read(`street/${column}_${row}.json`) as CitySurveyTileFile, index, column, row);
-    return areas.findLast(({ rings }) => pointInArea(at, rings))?.material;
+    return areas.findLast(({ rings }) => pointInArea(at, rings));
   };
+  const ground = async (lat: number, lon: number) => (await surface(plane.project(lat, lon)))?.material;
   // A service street off Seydlitzstraße and the asphalt approach to the Oberwallstraße passage.
   expect(await ground(52.52824815, 13.36309155)).toBe("large-sett");
   expect(await ground(52.51587, 13.39660)).toBe("asphalt");
   expect(await ground(52.51638, 13.3965)).toBe("large-sett");
   expect(await ground(52.5166213, 13.3941569)).toBe("small-sett");
   expect(await ground(52.5166473, 13.3941592)).toBe("stone-slabs");
+  expect((await surface([-452.9, -246.3]))?.material).toBe("asphalt");
+  // A cut along either axis must preserve the direction of the whole service lane.
+  for (const [x, z, dx, dz] of [[-1144, -79.446, 0.015, 0], [-1099.565, -496, 0, 0.015], [-1096, -492.102, 0.015, 0]] as const) {
+    const left = await surface([x - dx, z - dz]), right = await surface([x + dx, z + dz]);
+    expect(left?.material).toMatch(/-sett$/);
+    expect(right?.material).toBe(left?.material);
+    expect(right?.angle).toBe(left?.angle);
+  }
 });

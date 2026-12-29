@@ -11,8 +11,8 @@ export interface OpenWay { id: number; tags?: Record<string, string>; geometry?:
 
 // Pieces with setts in the open map that are asphalt on photos of 2017 to 2024, that cross a wide asphalt street to a
 // paved mouth, or that were a building site: Hegelplatz, Marlene-Dietrich-Platz, Reichstagufer, Saarbrücker Straße,
-// Claire-Waldoff-Promenade, Karl-Marx-Allee, Alex-Wedding-Straße, Joachim-Karnatz-Allee, Unterbaumstraße.
-const ASPHALT: ReadonlySet<number> = new Set([122820534, 1119838636, 305640730, 671587649, 194073677, 4606254, 896703364, 1167428150, 310849037, 1095407472, 261565091, 977762573]);
+// Claire-Waldoff-Promenade, Karl-Marx-Allee, Alex-Wedding-Straße, Joachim-Karnatz-Allee, Unterbaumstraße. The last yard entrance is surveyed asphalt.
+const ASPHALT: ReadonlySet<number> = new Set([122820534, 1119838636, 305640730, 671587649, 194073677, 4606254, 896703364, 1167428150, 310849037, 1095407472, 261565091, 977762573, 23129533]);
 // Setts up to this long (m) are small ones. Where the map gives no size, a carriageway has large ones, as nine in ten
 // of the survey's have, and a square small ones.
 const SMALL = .13;
