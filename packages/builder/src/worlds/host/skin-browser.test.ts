@@ -183,11 +183,8 @@ test("every Lakeside place stays closed on zoom, opens on click and closes on Es
     assert.ok(await city.locator(".city-room:visible").count(), place.name);
     // A plate is as wide as its name, however long that is.
     assert.ok(await city.locator(".city-room:visible").first().evaluate((plate: HTMLElement) => {
-      const name = plate.textContent;
-      plate.textContent = "Gate of the giver of the games, by the great stairs";
-      const fits = plate.scrollWidth <= plate.clientWidth;
-      plate.textContent = name;
-      return fits;
+      const name = plate.textContent, fits = (plate.textContent = "Gate of the giver of the games, by the great stairs", plate.scrollWidth <= plate.clientWidth);
+      plate.textContent = name; return fits;
     }), place.name);
     const occupants = await city.locator(".city-resident[data-place-kind=person]")
       .evaluateAll((nodes: HTMLElement[]) => nodes.map((n) => n.dataset["orbitId"]));
