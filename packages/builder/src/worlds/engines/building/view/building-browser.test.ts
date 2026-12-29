@@ -158,7 +158,8 @@ test(
     // Reverse the cut part way down the stairs at a fixed moment, however slowly frames arrive.
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     await pane.locator('.floor-landing [data-step="-1"]').evaluate((el: HTMLElement) => el.click());
-    await page.clock.runFor(200);
+    // Sample the 200 ms frame directly. Running every intervening paint stalls software rendering.
+    await page.clock.fastForward(200);
     const midway = () =>
       pane.evaluate((el) => ({
         at: Number(el.dataset.floorPosition),

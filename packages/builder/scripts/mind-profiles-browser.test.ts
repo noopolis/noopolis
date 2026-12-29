@@ -66,9 +66,7 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await page.locator("#inspector [data-needs-model]").waitFor();
   // Minds wake whenever the session plays, so pause first: the run under test is the one after the reload.
   await page.getByRole("button", { name: "Pause live simulation" }).click();
-  await page.locator("#mind-model").selectOption("faux/faux-1");
-  await page.locator("#inspector [data-needs-model]").waitFor({ state: "detached" });
-  // The choices are saved in the project: after a reload the world runs with the LLM agent and the seeded body as its own walkers.
+  // Leave the thinker unconfigured while the narrator speaks, so the trip cannot finish offscreen.
   await page.reload();
   await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
   // The saved session opens paused.
@@ -97,6 +95,15 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await page.getByRole("button", { name: "Pause live simulation" }).click();
   await page.locator('.live-dock[aria-busy="false"]').getByRole("button", { name: "Play live simulation" }).waitFor();
 
+  await profile(page, thinker.id, thinker.name);
+  await page.locator(".mind-profile[data-mind-body='llm']").waitFor();
+  await page.locator("#mind-model").selectOption("faux/faux-1");
+  await page.locator("#inspector [data-needs-model]").waitFor({ state: "detached" });
+  // Reload the saved choice before the first decision.
+  await page.reload();
+  await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
+  // The saved session opens paused.
+  await page.getByRole("button", { name: "Play live simulation" }).waitFor();
   await profile(page, thinker.id, thinker.name);
   await page.locator(".mind-profile[data-mind-body='llm']").waitFor();
   await openTab(page, "live");
