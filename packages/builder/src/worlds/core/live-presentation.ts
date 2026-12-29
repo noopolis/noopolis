@@ -32,19 +32,19 @@ export function presentationOf(person: Profile): Presentation | undefined {
   return shes > hes ? "woman" : hes > shes ? "man" : undefined;
 }
 
-/** A profile's look, or undefined when it gives the body nothing. */
-export function profileLookOf(person: Profile & { age?: number | undefined; appearance?: Appearance | undefined }): ProfileLook | undefined {
-  const presents = presentationOf(person), picks = appearanceOf(person), years = person.age;
+/** A profile's look, or undefined when it gives the body nothing. `called`: the presentation of their name, for a profile that does not say. */
+export function profileLookOf(person: Profile & { age?: number | undefined; appearance?: Appearance | undefined }, called?: Presentation): ProfileLook | undefined {
+  const presents = presentationOf(person) ?? called, picks = appearanceOf(person), years = person.age;
   const parts = Object.entries(picks).map(([k, v]) => k + "=" + String(v));
   if (!presents && years === undefined && !parts.length) return undefined;
   return { ...(presents && { presents }), ...(years !== undefined && { years }), picks, key: [presents ?? "", years ?? "", ...parts].join(";") };
 }
 
 /** Each agent's profile look by id, read once per profile edit. */
-export function profileLooks(people: readonly ({ id: string } & Parameters<typeof profileLookOf>[0])[]): ReadonlyMap<string, ProfileLook> {
+export function profileLooks<P extends { id: string } & Parameters<typeof profileLookOf>[0]>(people: readonly P[], called?: (person: P) => Presentation | undefined): ReadonlyMap<string, ProfileLook> {
   const known = new Map<string, ProfileLook>();
   for (const person of people) {
-    const look = profileLookOf(person);
+    const look = profileLookOf(person, called?.(person));
     if (look) known.set(person.id, look);
   }
   return known;

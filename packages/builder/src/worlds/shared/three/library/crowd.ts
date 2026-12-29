@@ -93,7 +93,7 @@ export class LibraryCrowd {
   }
 
   /** The person an id is, the same all day. */
-  who(id: string): Choice { return this.cast.who(id); }
+  who(f: Pick<Figure, "id" | "profile">): Choice { return this.cast.who(f); }
 
   /** Puts everybody of a frame on `list` and, where bodies cast shadows, on `casters`. `seconds` is the city's clock of
    *  small movements. Tells whether somebody near enough to see breathe was drawn. */
@@ -118,7 +118,7 @@ export class LibraryCrowd {
     this.cast.settle(large.slice(0, MOST_LIGHT).map(({ f }) => f));
     large.forEach(({ f, px }, place) => {
       if (place >= MOST_LIGHT) return this.smallest(f, px, above, seconds);
-      const c = this.who(f.id), { now, before, left } = this.motions.show(f, c, seconds, clock), size = c.size * grown(px, above);
+      const c = this.who(f), { now, before, left } = this.motions.show(f, c, seconds, clock), size = c.size * grown(px, above);
       this.under.add(f, c, size, now, before, left, 0, 0);
       for (const [bone, held] of [[HAND, now.hand], [BACK, now.back]] as readonly [number, Held | undefined][])
         if (held) this.things.add(f, c, size, now, before, 0, ...things[held[0]]!, bone, held[2]);
@@ -150,7 +150,7 @@ export class LibraryCrowd {
 
   /** Somebody too small to see a change of motion: nothing about them is kept. */
   private smallest(f: Figure, px: number, above: number, seconds: number): void {
-    const c = this.who(f.id), level = px >= SMALL_PX ? 2 : 3, { shown } = this, [first, corners] = c.person.levels[level];
+    const c = this.who(f), level = px >= SMALL_PX ? 2 : 3, { shown } = this, [first, corners] = c.person.levels[level];
     if (level === 2) showClip(clipOf(c, f.act), c, seconds, f.stride / (f.unit * c.size), shown);
     else shown.a = shown.b = c.person.clips["stand"]![0]; // Legs of one block do not walk.
     if (px !== this.lastPx) this.lastGrown = grown(this.lastPx = px, above);

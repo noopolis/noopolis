@@ -369,7 +369,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         vehicles: terraceTables.length ? [...exchange.vehicles, ...terraceTables] : exchange.vehicles,
         crowd: layer.frame?.crowd, walkLinks: layer.frame?.walkLinks, cycleLinks: layer.frame?.cycleLinks,
         recordedCohortMoving, progress: 1 + renderTick - (layer.frame?.tick ?? renderTick), tickSeconds: layer.frame?.tickSeconds,
-        renderTick: crowdClock(renderTick, layer.frame?.tickSeconds), overlay, selectedId, library,
+        renderTick: crowdClock(renderTick, layer.frame?.tickSeconds), overlay, selectedId, library, looks,
       });
       const combined = prepared.robots.length || interior.length || stationRiders.length
         ? [...prepared.robots, ...clearOfOpenHall(prepared.vehicles, hidden), ...interior, ...props, ...stationRiders]
