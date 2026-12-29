@@ -7,6 +7,8 @@ import { beam, edgeFace, jitter, lerp2, pieces, spots, stripPiece } from "./city
 import { Layer } from "./city-ground-layers.ts";
 import type { Line } from "./city-detail-index.ts";
 import { BAY, EAST, WEST, columns, metres, stationFrame, stationPoint } from "./berlin-friedrichstrasse.ts";
+import { mastsBy } from "./berlin-station-regional.ts";
+import { renderLook } from "../../../core/index.ts";
 
 const CAP = rgb("#a39680"), RUST = rgb("#644433"), IRON = rgb("#423e3a"), CHAIRS = rgb("#443930");
 const STONE = rgb("#4d4741"), TROUGH = rgb("#38322d"), OIL = rgb("#3d342e"), INSULATOR = rgb("#ada595");
@@ -96,6 +98,17 @@ export function regionalSpan(sink: BackdropSink, a: Point2, b: Point2, contact: 
   const [start, v0] = stationFrame(a), [end, v1] = stationFrame(b);
   beam(sink, [a[0], contact, a[1]], [b[0], contact, b[1]], metres(0.018), WIRE);
   beam(sink, [a[0], messenger, a[1]], [b[0], messenger, b[1]], metres(0.023), WIRE);
+  // The real masts stand on the platforms and reach over the track; the other looks hang the wire from the roof.
+  if (renderLook() === "detailed") {
+    for (const [u, mast] of mastsBy((v0 + v1) / 2)) {
+      if ((start <= u) === (end <= u)) continue;
+      const v = v0 + (v1 - v0) * (u - start) / (end - start), at = (h: number) => stationPoint(u, v, h);
+      beam(sink, stationPoint(u, mast, 7.4), at(6.6), metres(0.07), HANGER);
+      beam(sink, stationPoint(u, mast, 6.2), at(5.75), metres(0.05), HANGER);
+      beam(sink, at(5.5), at(6.6), metres(0.019), WIRE);
+    }
+    return true;
+  }
   for (let u = WEST; u <= EAST; u += BAY * 2) {
     if ((start <= u) === (end <= u)) continue;
     const v = v0 + (v1 - v0) * (u - start) / (end - start);

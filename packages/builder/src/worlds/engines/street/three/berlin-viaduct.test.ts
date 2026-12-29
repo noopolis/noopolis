@@ -7,8 +7,8 @@ import { GROUND_Y, VIADUCT_TRACK_Y } from "../layout/city-map-levels.ts";
 import { pointInRing, projectOnSegment } from "../layout/city-map-plane.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { BERLIN_HALLS, drawBerlinHall } from "./berlin-halls.ts";
-import { EAST, WEST, columns, stationFrame } from "./berlin-friedrichstrasse.ts";
-import { archHeight } from "./berlin-station-hall.ts";
+import { stationFrame } from "./berlin-friedrichstrasse.ts";
+import { FRAMES, shedFrame, shedHeight, shedLines } from "./berlin-station-shed.ts";
 import { stationRoof } from "./berlin-station-roof.ts";
 import { berlinViaduct } from "./berlin-viaduct.ts";
 import { crossing } from "./berlin-viaduct-runs.ts";
@@ -114,16 +114,18 @@ describe("Berlin's elevated railway in the detailed look", () => {
     for (const regional of [false, true]) {
       const sink = new BackdropSink(1 << 16, "berlin");
       stationRoof(sink, regional);
-      const ridge = archHeight(1, regional), eaves = archHeight(0, regional), n = regional ? 1 : 0;
+      const ridge = shedHeight(1, regional), eaves = shedHeight(0, regional), n = regional ? 1 : 0;
+      // The halls end in a slant: between the two inner corners there is roof all the way across.
+      const west = Math.max(...shedFrame(0).slice(n, n + 2).map(([u]) => u)), east = Math.min(...shedFrame(FRAMES - 1).slice(n, n + 2).map(([u]) => u));
       for (const points of triangles(sink)) {
         const [x, y, z] = [0, 1, 2].map((i) => (points[0]![i]! + points[1]![i]! + points[2]![i]!) / 3) as [number, number, number], [u, v] = stationFrame([x, z]);
-        if (u < WEST || u > EAST || v > columns(u)[n + 1]! - 0.5 || (y - VIADUCT_TRACK_Y) * CITY_UNIT < eaves) continue;
-        const half = (columns(u)[n + 1]! - columns(u)[n]!) / 2, fraction = 1 - Math.abs(v - columns(u)[n]! - half) / half;
-        expect((y - VIADUCT_TRACK_Y) * CITY_UNIT, `${u.toFixed(1)}, ${v.toFixed(1)}`).toBeGreaterThan(archHeight(fraction, regional) + 0.02);
+        if (u < west || u > east || v > shedLines(u)[n + 1]! - 0.5 || (y - VIADUCT_TRACK_Y) * CITY_UNIT < eaves) continue;
+        const half = (shedLines(u)[n + 1]! - shedLines(u)[n]!) / 2, fraction = 1 - Math.abs(v - shedLines(u)[n]! - half) / half;
+        expect((y - VIADUCT_TRACK_Y) * CITY_UNIT, `${u.toFixed(1)}, ${v.toFixed(1)}`).toBeGreaterThan(shedHeight(fraction, regional) + 0.02);
       }
       const heights = triangles(sink).flat().flatMap(([x, y, z]) => {
         const [u, v] = stationFrame([x, z]);
-        return u > WEST + 0.05 && u < EAST - 0.05 && v > columns(u)[n]! + 0.05 && v < columns(u)[n + 1]! - 0.05 ? [(y - VIADUCT_TRACK_Y) * CITY_UNIT] : [];
+        return u > west + 0.05 && u < east - 0.05 && v > shedLines(u)[n]! + 0.05 && v < shedLines(u)[n + 1]! - 0.05 ? [(y - VIADUCT_TRACK_Y) * CITY_UNIT] : [];
       });
       expect(Math.min(...heights)).toBeGreaterThan(eaves + 0.05);
       expect(Math.max(...heights)).toBeLessThan(ridge + 0.7);

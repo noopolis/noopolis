@@ -189,22 +189,22 @@ function clockHandBar(
   mesh.face(dir > 0 ? quad : [...quad].reverse(), color, 1);
 }
 
-/** Draws an authentic live analog station clock face tracking simulation time to the second. */
+/** Draws an authentic live analog station clock face tracking simulation time to the second, on a `dial` of its own colour if given. */
 export function drawAnalogClockFace(
   mesh: CityMesh, cx: number, cy: number, z: number, radius: number,
-  simSecondsOfDay: number, style: AnalogClockStyle, dir: 1 | -1,
+  simSecondsOfDay: number, style: AnalogClockStyle, dir: 1 | -1, dial?: string,
 ): void {
   const { hours, minutes, seconds } = simClockParts(simSecondsOfDay);
   const zStep = dir * 0.0025;
   const rimCol = style === "ns" ? "#3b4249" : style === "solari" ? "#1c2025" : "#2e3338";
-  const dialCol = selfLit("#e2e5ea");
+  const dialCol = selfLit(dial ?? "#e2e5ea");
   const markCol = style === "ns" ? "#163c8c" : "#161a1f";
   const handCol = style === "ns" ? "#1d2430" : "#15191e";
   const secCol = style === "ns" ? "#c9252d" : style === "jr" ? "#cc2a24" : "#22262b";
 
   drawFaceDisc(mesh, cx, cy, z - zStep * 0.6, radius * 1.05, 28, rimCol, dir);
   drawFaceDisc(mesh, cx, cy, z, radius, 28, dialCol, dir);
-  addGlassReflection(mesh, cx - radius * 0.68, cx + radius * 0.68, cy - radius * 0.68, cy + radius * 0.68, z + zStep * 0.4, dir, "#eef1f6");
+  if (!dial) addGlassReflection(mesh, cx - radius * 0.68, cx + radius * 0.68, cy - radius * 0.68, cy + radius * 0.68, z + zStep * 0.4, dir, "#eef1f6");
 
   for (let i = 0; i < 60; i++) {
     const a = (i / 60) * Math.PI * 2;

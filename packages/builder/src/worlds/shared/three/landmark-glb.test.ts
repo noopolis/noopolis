@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { BoxGeometry, DataTexture, Group, type Material, Mesh, MeshStandardMaterial } from "three";
+import { BoxGeometry, DataTexture, DoubleSide, FrontSide, Group, type Material, Mesh, MeshStandardMaterial } from "three";
 import { describe, it } from "vitest";
 import { hasLandmarkFile, loadLandmarkFile } from "#landmark-models";
 import { STATION_FLOOR_GLSL } from "./landmark-floor-glsl.ts";
+import { dressStation } from "./landmark-glb-layer.ts";
 import { applyGlowShader, applyStationShader, createHbfUniforms, syncHbfUniforms, takeBakedPictures } from "./landmark-hbf-gi.ts";
 import type { SceneLighting } from "./scene-frame.ts";
 
@@ -108,5 +109,14 @@ describe("Authored landmark GLB catalog", () => {
     assert.match(shader.fragmentShader, /totalEmissiveRadiance \*= vColor\.r;/);
     assert.match(shader.fragmentShader, /diffuseColor\.rgb \*= vColor\.g;/);
     assert.match(shader.fragmentShader, /hbfFilmicSrgb\(gl_FragColor\.rgb, 1\.00\);$/);
+  });
+
+  it("shows the panes of a station from both sides, but a one-way pane only from its own", () => {
+    const panes = ["Side_Glass", "Side_Glass_Oneway"].map((name) => new MeshStandardMaterial({ name, transparent: true, opacity: 0.8 }));
+    const station = new Group(), sky = new DataTexture();
+    station.name = "Station_Test";
+    station.add(...panes.map((pane) => new Mesh(new BoxGeometry(), pane)));
+    dressStation(new Group().add(station), { sky, interior: sky });
+    assert.deepEqual(panes.map(({ side }) => side), [DoubleSide, FrontSide]);
   });
 });
