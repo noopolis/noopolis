@@ -6,7 +6,7 @@ import type { Point, SceneCamera } from "../../../shared/layout/index.ts";
 import type { CityMesh, Span } from "../../../shared/three/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import type { DrawnStands } from "../three/pompeii-stands.ts";
-import type { LiveColosseum, LiveGround, LiveModels } from "./colosseum-live.ts";
+import type { ArenaView, LiveColosseum, LiveGround, LiveModels } from "./colosseum-live.ts";
 
 const NAME = "Amphitheatrum Flavium";
 interface Place { readonly shell?: { readonly first?: number | undefined; readonly end?: number | undefined } | undefined }
@@ -83,6 +83,9 @@ export function colosseumOpened<T extends OpenFloor>(map: CityMap | undefined, f
   const rooms = labels.flatMap((label) => { const at = open.rooms.get(label.name); return at ? [{ ...label, at }] : []; });
   return { ...floor, layers: open.layers, walls: [], stairs: floor.stairs && { ...floor.stairs, at: open.stair }, inside: { ...floor.inside, labels: [...rooms, ...open.labels] }, groundCut: open.cavity && { cavity: open.cavity } };
 }
+
+/** From where a visitor in the sky sees the show that begins now; the awning goes in for it. */
+export const colosseumView = (map: CityMap | undefined): ArenaView | undefined => arenaOf(map)?.live?.over();
 
 /** Does the new body stand or lie open in this city now? Then the seats of the plain one are not there. */
 export const colosseumStands = (city: string | undefined): boolean => city === "rome" && instead && renderLook() === "detailed";

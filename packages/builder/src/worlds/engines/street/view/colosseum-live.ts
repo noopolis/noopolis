@@ -37,9 +37,13 @@ export interface LiveColosseum {
   toggle(): void;
   /** Starts the show with ships of the year 80 while the house is full; `again` draws once its code is in. It ends by itself. */
   ships(again: () => void): void;
+  /** For an eye in the sky: from where the arena is seen. The awning goes in while the show runs, for it would hide the half of it. */
+  over(): ArenaView;
   /** What stands in place of an opened floor, or undefined while models are still made. */
   opened(floor: number, amount: number, camera: SceneCamera, bodies: CityMesh["robotBodies"]): OpenedColosseum | undefined;
 }
+/** The middle of the arena, the way the eye looks from the north, and half its length and width, in units. */
+export interface ArenaView { readonly at: Point3; readonly yaw: number; readonly tilt: number; readonly half: readonly [long: number, wide: number] }
 export interface OpenedColosseum {
   readonly layers: { mesh: CityMesh; alpha: number; floor?: number }[];
   /** The hole in the ground of the city. */
@@ -53,11 +57,11 @@ export interface OpenedColosseum {
 
 export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
   const body = colosseumBody(map, b), crew = awningCrew(), versions = new WeakMap<CityMesh, number>();
-  let ships: { readonly show: ShipsShow; readonly long: number } | undefined, began: number | undefined, wanted = false;
+  let ships: { readonly show: ShipsShow; readonly long: number } | undefined, began: number | undefined, wanted = false, out = false, aside = false;
   /** The second of the show, or undefined while there is none. */
   const second = (): number | undefined => {
     const t = ships && began !== undefined ? (performance.now() - began) / 1000 : undefined;
-    if (t !== undefined && ships && t >= ships.long) began = undefined;
+    if (t !== undefined && ships && t >= ships.long) { began = undefined; if (aside && !out) crew.toggle(); aside = false; }
     return began === undefined ? undefined : t;
   };
   let cloth = FURLED, minute = 0, dressed = 0, house: CityMesh | undefined, count = 0, cavity: CityMesh | undefined;
@@ -73,8 +77,13 @@ export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
     while (dressed < seats.length && performance.now() < until) lookOf(seats[dressed++]!, sitterOf);
     return house ??= dressed < seats.length ? undefined : drawColosseumHouse(seats, (seat) => lookOf(seat, sitterOf));
   };
+  const [ax, ay, az] = body.site.put(0, 0, SAND), [nx, , nz] = body.site.put(0, -1, SAND);
   return {
-    toggle: () => { crew.toggle(); },
+    over() {
+      if (out) { crew.toggle(); aside = true; }
+      return { at: [ax, ay, az], yaw: Math.atan2(nx - ax, nz - az), tilt: 1, half: [ARENA_A / CITY_UNIT, ARENA_B / CITY_UNIT] };
+    },
+    toggle: () => { crew.toggle(); aside = false; },
     ships(again) {
       if (began !== undefined || wanted || !showIsOn(minute)) return;
       wanted = true;
@@ -92,6 +101,7 @@ export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
     },
     draw(camera, moment) {
       const sun = moment.sun && body.site.along(...moment.sun), awning = crew.at({ ...moment, sun }, performance.now());
+      out = awning.out;
       cloth = awning.state; minute = moment.minute;
       const t = second(), word = t !== undefined || wanted ? "on" : showIsOn(minute) ? "ready" : "wait";
       if (!body.step()) return { models: undefined, out: awning.out, moving: true, ships: word };

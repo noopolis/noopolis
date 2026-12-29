@@ -24,7 +24,7 @@ import { actorId, actorPose, captureEyeCamera, floorCamera, labelInside, require
 import type { ActorPose, FollowEntry, Landmark, StreetActions, StreetUi } from "./street-view-types.ts";
 import { bindStreetWorldInput } from "./street-world-input.ts";
 import { mountMapCredit } from "./map-credit.ts";
-import { streetAreaFrame } from "./street-area-frame.ts";
+import { streetAreaFrame } from "./street-area-frame.ts"; import { watchShips } from "./colosseum-watch.ts";
 import { frontageYaw } from "../layout/place-frontage.ts";
 import { streetReturnView } from "./street-return-view.ts";
 import { buildingFarFromView, pointFarFromView, rebaseCameraInPlace } from "./street-explore-camera.ts";
@@ -330,6 +330,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
       if (openB || ui.cityTarget) closeInterior(true); else if (ui.selected && ui.selected !== project.id) deselect();
     }
   }
+  watchShips(pane, city, space, ui, () => camera, flight, draw, signal);
   streetAreaFrame({ pane, signal, ui, returnView, flight, camera: () => camera, inside: () => !!target || !!overlay || !!ui.cityTarget, draw,
     boundsOf: (id) => { const building = resolve(id).site?.building; return building && placeBounds(building); },
     visit: (id) => { go(id, null, null, false); }, leave: () => { if (shots.firstPerson) { shots.unwatch(); draw(); } closeInterior(false, true); },
