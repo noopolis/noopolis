@@ -1,7 +1,7 @@
 // Draws the parts of the Doral entrance: every part that stands more than once in one instanced draw a piece, and only where
 // the camera looks. Their shadows are drawn apart, and only again when the sun or a caster has moved.
 import {
-  Color, DirectionalLight, Frustum, Group, InstancedMesh, Matrix4, Mesh, OrthographicCamera, Scene, Sphere, Vector3,
+  Color, DirectionalLight, Frustum, Group, InstancedMesh, Matrix4, Mesh, OrthographicCamera, Scene, Sphere, Texture, Vector3,
   type Camera, type Material, type MeshStandardMaterial, type Object3D, type WebGLRenderer,
 } from "three";
 import type { DoralLod, DoralPlacement } from "./doral-entrance-placements.ts";
@@ -10,7 +10,7 @@ import { paler, type DoralPart, type DoralPiece } from "./doral-part-pieces.ts";
 /** One placement: `batch` is the part and level it shows now. */
 export interface Stand { readonly spec: DoralPlacement; readonly at: Matrix4; shown: boolean; batch: string | null }
 interface Drawn { readonly mesh: Mesh; readonly piece: DoralPiece }
-interface Batch { readonly part: DoralPart; readonly drawn: readonly Drawn[]; readonly casts: readonly Drawn[]; shows: string }
+interface Batch { readonly part: DoralPart; readonly drawn: readonly Drawn[]; readonly casts: readonly Drawn[]; shows: string; resident?: boolean }
 
 const sphere = new Sphere(), place = new Matrix4(), tint = new Color(), middle = new Vector3();
 /** The models a part casts its shadow from, best first: leaves throw the same shade from their lightest copy, the lions from the middle one. */
@@ -73,6 +73,26 @@ export class DoralPartBatches {
     stand.batch = batch; stand.shown = shown; this.stale = true;
   }
 
+  /** A phone keeps decoded levels, but releases their graphics buffers when a new level replaces them. */
+  trim(): void {
+    if (!this.stale) return;
+    const keep = new Set(this.stands.filter(stand => stand.shown).map(stand => stand.batch));
+    for (const [key, batch] of this.batches) {
+      // The street palms share their foliage with the entrance.
+      if (keep.has(key) || !batch.resident || key.includes("palm")) continue;
+      batch.resident = false;
+      const used = new Set<Material>();
+      for (const { mesh, piece } of batch.drawn) {
+        piece.geometry.dispose();
+        used.add(mesh.material as Material);
+      }
+      for (const mat of used) {
+        for (const value of Object.values(mat)) if (value instanceof Texture && !value.isRenderTargetTexture) value.dispose();
+        mat.dispose();
+      }
+    }
+  }
+
   /** Puts the stands in view into the draws, the farthest first, for the soft rims of the leaves. */
   look(camera: Camera): void {
     this.group.updateWorldMatrix(true, false);
@@ -90,6 +110,7 @@ export class DoralPartBatches {
       const list = (seen.get(key) ?? []).sort((a, b) => b.far - a.far), shows = list.map(({ index }) => index).join();
       if (shows === batch.shows) continue;
       batch.shows = shows;
+      if (list.length) batch.resident = true;
       fill(batch.drawn, list.map(({ stand }) => stand));
     }
   }

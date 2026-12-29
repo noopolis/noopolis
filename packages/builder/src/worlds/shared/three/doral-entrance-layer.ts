@@ -333,6 +333,7 @@ export class DoralEntranceLayer {
       const lod = levels.get(part) ?? "far";
       return this.batches.pieces(`${part}:${lod}`) ?? void this.enqueue(part, lod, 30);
     });
+    if (this.isPhone) this.batches.trim();
     this.pumpQueue();
   }
 

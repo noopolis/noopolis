@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import { expect, test, vi } from "vitest";
-import { Raycaster, Texture, Vector3, type TextureLoader, type WebGLRenderer } from "three";
+import { Group, Raycaster, Texture, Vector3, type TextureLoader, type WebGLRenderer } from "three";
 import { DoralAerialGround } from "./doral-aerial-ground.ts";
 import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 import { DoralEntranceLayer } from "./doral-entrance-layer.ts";
+import { CourtView } from "./doral-textures.ts";
 import { DoralSceneHost } from "./doral-entrance-host.ts";
 import { foyerFloor, hallExits } from "./doral-exits.ts";
 import { VenueGlbLayer } from "./venue-glb-layer.ts";
@@ -110,4 +111,19 @@ test("a phone returning to the overview releases the hall buffers and keeps the 
   expect(layer.hold(phone)).toBe(false);
   expect(hall.root.children).toContain(wall);
   layer.dispose();
+});
+
+test("a phone drops the court behind the eye and restores it on the return", () => {
+  const part = foyerFloor(), root = new Group(), court = new CourtView(), release = vi.fn();
+  part.name = "Venue_hall-outside";
+  root.add(part);
+  const phone = { ...view, w: 390, perspective: { ...view.perspective!, eye: [61, 1, 268] as const } };
+  court.set(phone, root, release);
+  expect(part.visible).toBe(true);
+  for (let frame = 0; frame < 3; frame++) court.set({ ...phone, front: [0, 0, -1] }, root, release);
+  expect(part.visible).toBe(false);
+  expect(release).toHaveBeenCalledTimes(1);
+  court.set(phone, root, release);
+  expect(part.visible).toBe(true);
+  part.geometry.dispose();
 });

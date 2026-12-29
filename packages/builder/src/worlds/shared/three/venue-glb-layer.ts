@@ -10,7 +10,7 @@ import { loadVenueModel } from "#venue-models";
 import { renderLook } from "../../core/index.ts";
 import type { AxisView } from "./axis-camera.ts";
 import type { SceneLighting } from "./scene-frame.ts";
-import { limitCourt } from "./doral-textures.ts";
+import { CourtView, limitCourt } from "./doral-textures.ts";
 import { foyerFloor, hallExits } from "./doral-exits.ts";
 import { joinSmall } from "./doral-part-pieces.ts";
 import {
@@ -44,7 +44,8 @@ export class VenueGlbLayer {
   private readonly uniforms: VenueShaderUniforms = { detailed: { value: 0 }, light: { value: new Color(1, 1, 1) } };
   private readonly outdoor: VenueShaderUniforms = { detailed: this.uniforms.detailed, light: { value: new Color(1, 1, 1) } };
   private courtDrawn = false;
-  private active?: Group | undefined;
+  private active: Group | undefined;
+  private readonly courtView = new CourtView();
   private courtChanged = false;
   private envMiami: Texture | null = null;
   private envPlenary: Texture | null = null;
@@ -181,8 +182,10 @@ export class VenueGlbLayer {
       // From a hundred metres and eye height the flowers of the court are lost behind their own hedge.
       const flowers = near(court) < 40 || (eye[1] ?? 0) > 2;
       for (const bed of this.flowers) bed.visible = flowers;
+      zone.root.updateMatrixWorld(true);
+      this.courtView.set(view, zone.root, part => this.release([part]));
       const hall = zone.root.getObjectByName(`Venue_${HALL_OUTSIDE}`);
-      if (hall) hall.visible = !opened;
+      if (hall && opened) hall.visible = false;
       // The baked light is a clear day: late sun and night take it down with the light of the city.
       const [r, g, b] = lighting.gain.map((v) => Math.min(1, v / DAY_GAIN) ** 2.2) as [number, number, number];
       const mean = (r + g + b) / 3, golden = lighting.sun?.golden ?? 0, soft = 0.6 * golden;
@@ -190,7 +193,7 @@ export class VenueGlbLayer {
       this.outdoor.light.value.setRGB(r + (mean - r) * soft, (g + (mean - g) * soft) * (1 + 0.06 * golden), (b + (mean - b) * soft) * (1 - 0.24 * golden));
     }
     this.indoors = zone.spec.id === "plenary" && !!zone.root.getObjectByName("Venue_plenary");
-    zone.root.updateMatrixWorld(true);
+    if (zone !== court) zone.root.updateMatrixWorld(true);
     this.active = zone.root;
     list.push(zone.root);
   }
@@ -230,7 +233,7 @@ export class VenueGlbLayer {
       if (this.disposed) return;
 
       if (zone.spec.id === "welcome" && file === asset.phone) {
-        await limitCourt(gltf.scene, asset.key === "welcome-front" ? 1024 : 512);
+        await limitCourt(gltf.scene, 512);
         if (this.disposed) return;
       }
 
@@ -354,7 +357,7 @@ export class VenueGlbLayer {
     }
   }
 
-  private release(roots: readonly Group[]): void {
+  private release(roots: readonly Object3D[]): void {
     const mats = new Set<Material>(), texs = new Set<Texture>();
     for (const grp of roots) {
       grp.traverse((node) => {

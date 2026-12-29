@@ -1,5 +1,6 @@
 // Keep the full ground under the eye. Distant roofs and walls use smaller maps on phones.
-import { Mesh, Texture, type Object3D } from "three";
+import { Box3, Frustum, Mesh, Texture, type Object3D } from "three";
+import { AxisCamera, type AxisView } from "./axis-camera.ts";
 
 export async function limitPicture(texture: Texture, limit: number): Promise<void> {
   const img = texture.image as HTMLImageElement | ImageBitmap | null;
@@ -24,4 +25,31 @@ export async function limitCourt(root: Object3D, limit: number): Promise<void> {
     }
   });
   for (const tex of maps.values()) await limitPicture(tex, limit);
+}
+
+/** Separate buildings of the same court can stand hundreds of metres apart.
+ *  Retain some space around their bounds so a small turn does not reload the same buffer. */
+export class CourtView {
+  private readonly camera = new AxisCamera();
+  private readonly frustum = new Frustum();
+  private readonly bounds = new WeakMap<Object3D, Box3>();
+
+  set(view: AxisView, root: Object3D, release: (part: Object3D) => void): void {
+    if (view.w < 640) {
+      this.camera.set(view, 1); // A perspective view supplies its own far plane.
+      this.frustum.setFromProjectionMatrix(this.camera.projectionMatrix);
+    }
+    for (const part of root.children) {
+      if (!part.name.startsWith("Venue_")) continue;
+      if (view.w >= 640) { part.visible = true; continue; }
+      let box = this.bounds.get(part);
+      if (!box) {
+        box = new Box3().setFromObject(part).expandByScalar(4);
+        this.bounds.set(part, box);
+      }
+      const show = this.frustum.intersectsBox(box);
+      if (!show && part.visible) release(part);
+      part.visible = show;
+    }
+  }
 }
