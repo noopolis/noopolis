@@ -6,7 +6,7 @@
 // courses fade to the plain colour where they would shrink under a few pixels. Plain strings and numbers: no three.js
 // import.
 
-export const RoofCover = { none: 0, pantile: 1, glazed: 2, slate: 3, zinc: 4, bitumen: 5, quay: 6 } as const;
+export const RoofCover = { none: 0, pantile: 1, glazed: 2, slate: 3, zinc: 4, bitumen: 5, quay: 6, tegula: 7 } as const;
 export type RoofCoverId = (typeof RoofCover)[keyof typeof RoofCover];
 /** A cover laid on a plane rising `gx` and `gz` a unit along x and z. */
 export interface RoofLay { cover: RoofCoverId; gx: number; gz: number }
@@ -24,7 +24,7 @@ export function roofInk([r, g, b]: readonly [number, number, number], { cover, g
 export function readRoofInk([r, g, b]: readonly [number, number, number]): [[number, number, number], RoofLay | undefined] {
   if (r < 1.5) return [[r, g, b], undefined];
   const cover = Math.floor(r / 2) as RoofCoverId, way = Math.floor(g / 2), steep = Math.floor(b / 2), angle = way / TURN * 2 * Math.PI;
-  if (cover > RoofCover.quay) return [[r - 2 * cover, g, b], undefined];
+  if (cover > RoofCover.tegula) return [[r - 2 * cover, g, b], undefined];
   return [[r - 2 * cover, g - 2 * way, b - 2 * steep], { cover, gx: Math.cos(angle) * steep / SLOPE, gz: Math.sin(angle) * steep / SLOPE }];
 }
 

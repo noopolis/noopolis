@@ -1,47 +1,115 @@
 // The Colosseum as the Detailed look draws it, in a chunk of its own that only the city with the building fetches.
-import type { SceneCamera } from "../../../shared/layout/index.ts";
-import type { CityMesh } from "../../../shared/three/index.ts";
+import { citySolids, type SceneCamera } from "../../../shared/layout/index.ts";
+import { asMesh, type CityMesh } from "../../../shared/three/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
-import { colosseumPeople, colosseumShell, sitterOf } from "../layout/colosseum-crowd.ts";
-import { HALF_A, HALF_B, TOP } from "../layout/colosseum-plan.ts";
+import { awningHides, FURLED } from "../layout/colosseum-awning.ts";
+import { colosseumPeople, colosseumSeating, colosseumShell, sitterOf } from "../layout/colosseum-crowd.ts";
+import { FLOOR_HOLES } from "../layout/colosseum-ground.ts";
+import { ARENA_A, ARENA_B, EMPEROR_SIDE, HALF_A, HALF_B, SAND, TOP } from "../layout/colosseum-plan.ts";
+import { showIsOn } from "../layout/rome-show-hours.ts";
+import type { Point3 } from "../layout/street-path-types.ts";
 import { colosseumBody, type ColosseumBody } from "../three/colosseum-body.ts";
-import { drawStands, type DrawnStands } from "../three/pompeii-stands.ts";
+import { drawColosseumHouse } from "../three/colosseum-house.ts";
+import { drawStands, lookOf, type DrawnStands } from "../three/pompeii-stands.ts";
 import { awningCrew, type AwningMoment } from "./colosseum-awning-crew.ts";
 import { shellHides } from "./venue-shell-cull.ts";
 
-/** How far a long shadow of the wall reaches past it, and from where on the figures in the arches have limbs, metres. */
-const SHADOW = 150, FIGURES = 260;
+/** How far a long shadow of the wall reaches past it; from where on the figures in the arches have limbs, the balustrades
+ * are there at all, and the marble has its carving, metres. */
+const SHADOW = 150, FIGURES = 260, MARBLE = 120, CARVING = 25;
+/** Below this many pixels to a metre a full house is one model; and milliseconds a frame may spend on getting it ready. */
+const HOUSE_PX = 6, HOUSE_MS = 3;
+/** How far a head is above the place somebody sits or stands, world units. */
+const HEAD = .5;
 
 export interface LiveColosseum {
   /** The models for this camera and moment, once all are made; the awning is out or in; more frames are wanted. */
   draw(camera: SceneCamera, moment: AwningMoment): { readonly models: readonly { readonly mesh: CityMesh; readonly version: number }[] | undefined; readonly out: boolean; readonly moving: boolean };
-  people(camera: SceneCamera, minute: number): DrawnStands;
+  /** Its people for this camera; those under the cloth are left out unless the building lies `open`, which has none. */
+  people(camera: SceneCamera, minute: number, open: boolean): DrawnStands;
   toggle(): void;
+  /** What stands in place of an opened floor, or undefined while models are still made. */
+  opened(floor: number, amount: number, camera: SceneCamera, bodies: CityMesh["robotBodies"]): OpenedColosseum | undefined;
+}
+export interface OpenedColosseum {
+  readonly layers: { mesh: CityMesh; alpha: number; floor?: number }[];
+  /** The hole in the ground of the city. */
+  readonly cavity: CityMesh | undefined;
+  /** Names on the floor; those that begin with a room's own name in `rooms` move that room's sign. */
+  readonly labels: readonly { readonly name: string; readonly at: Point3 }[];
+  readonly rooms: ReadonlyMap<string, Point3>;
+  /** The great stair where the buttons to the other floor hang. */
+  readonly stair: Point3;
 }
 
 export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
   const body = colosseumBody(map, b), crew = awningCrew(), versions = new WeakMap<CityMesh, number>();
-  let count = 0;
+  let cloth = FURLED, minute = 0, dressed = 0, house: CityMesh | undefined, count = 0, cavity: CityMesh | undefined;
   const model = (mesh: CityMesh): { mesh: CityMesh; version: number } => {
     let version = versions.get(mesh);
     if (version === undefined) versions.set(mesh, version = ++count);
     return { mesh, version };
   };
+  /** The house in one model, where that is what this eye sees; made ready over some frames before. */
+  const farHouse = (camera: SceneCamera): CityMesh | undefined => {
+    if (!showIsOn(minute) || pixels(body, camera) >= HOUSE_PX) return undefined;
+    const seats = colosseumSeating(map, b), until = performance.now() + HOUSE_MS;
+    while (dressed < seats.length && performance.now() < until) lookOf(seats[dressed++]!, sitterOf);
+    return house ??= dressed < seats.length ? undefined : drawColosseumHouse(seats, (seat) => lookOf(seat, sitterOf));
+  };
   return {
     toggle: () => { crew.toggle(); },
+    opened(floor, amount, camera, bodies) {
+      if (!body.step()) return undefined;
+      const shell = Math.min(1, 2 * (1 - amount)), sign = ([name, u, v, h]: Sign) => ({ name, at: body.site.put(u, v, h) });
+      const signs = { stair: body.site.put(38, 50, floor === 0 ? 13 : TOP), labels: SIGNS[floor === 0 ? "ground" : "seats"].map(sign), rooms: new Map(ROOMS[floor === 0 ? "ground" : "seats"].map(sign).map(({ name, at }) => [name, at])) };
+      const full = floor !== 0 && farHouse(camera);
+      if (floor !== 0) return { layers: [...(["outside", "cavea", "farFigures"] as const).map((name) => body.part(name)!), ...marbleAt(distance(body, camera)).map((name) => body.part(name)!), ...(full ? [full] : [])].map((mesh) => ({ mesh, alpha: 1 })), cavity: undefined, ...signs };
+      const ground = body.opened();
+      ground.robotBodies.splice(0, Infinity, ...bodies);
+      return { layers: [{ mesh: ground, alpha: 1, floor }, ...(shell > 0 ? (["outside", "cavea"] as const).map((name) => ({ mesh: body.part(name)!, alpha: shell })) : [])], cavity: cavity ??= holeOf(body), ...signs };
+    },
     draw(camera, moment) {
       const sun = moment.sun && body.site.along(...moment.sun), awning = crew.at({ ...moment, sun }, performance.now());
+      cloth = awning.state; minute = moment.minute;
       if (!body.step()) return { models: undefined, out: awning.out, moving: true };
-      const meshes = near(body, camera) ? [body.part("outside")!, ...(overRim(body, camera) ? [body.part("cavea")!] : []), body.part("masts")!, body.cloth(awning.state),
-        body.part(distance(body, camera) < FIGURES ? "figures" : "farFigures")!] : [];
+      const away = distance(body, camera), close = away < FIGURES, seen = near(body, camera), over = seen && overRim(body, camera), full = over && farHouse(camera);
+      const meshes = seen ? [body.part("outside")!, ...(over ? [body.part("cavea")!, ...marbleAt(away).map((name) => body.part(name)!), ...(full ? [full] : [])] : []), body.part("masts")!, body.cloth(awning.state),
+        body.part(close ? "figures" : "farFigures")!] : [];
       return { models: meshes.map(model), out: awning.out, moving: awning.moving };
     },
-    people: (camera, minute) => {
-      const eye = camera.perspective?.eye, shell = colosseumShell(map, b);
-      return drawStands({ venue: "colosseum", idOf: sitterOf, people: (emit, view) => { colosseumPeople(map, b, minute, emit, view); } }, camera, (x, y, z) => !!eye && shellHides(shell, eye, x, y, z));
+    people: (camera, now, open) => {
+      if (house && farHouse(camera)) return { poses: [], items: [] };
+      const eye = camera.perspective?.eye, shell = colosseumShell(map, b), [cx, , cz] = body.site.put(0, 0, 0);
+      const metres = (x: number, y: number, z: number): readonly [number, number, number] => { const [u, h, v] = body.site.along(x - cx, y - body.site.y0, z - cz); return [u * CITY_UNIT, v * CITY_UNIT, h * CITY_UNIT]; };
+      const from = eye && !open && cloth.some((n) => n) ? metres(eye[0]!, eye[1]!, eye[2]!) : undefined;
+      return drawStands({ venue: "colosseum", specks: true, idOf: sitterOf, people: (emit, view) => { colosseumPeople(map, b, now, emit, view); } }, camera, (x, y, z) => !!eye && (shellHides(shell, eye, x, y, z) || !!from && awningHides(cloth, from, metres(x, y + HEAD, z))));
     },
   };
+}
+
+/** The parts of the marble an eye at this distance sees. */
+const marbleAt = (away: number): readonly ("marble" | "carved" | "blocks")[] => away > MARBLE ? [] : ["marble", away < CARVING ? "carved" : "blocks"];
+
+type Sign = readonly [name: string, u: number, v: number, h: number];
+/** The names on the two opened floors, and where the rooms of the plan lie in the building. */
+const SIGNS: Readonly<Record<"ground" | "seats", readonly Sign[]>> = {
+  ground: [
+    ["Emperor's gate", 0, 74 * EMPEROR_SIDE, 7], ["Covered passage of Commodus", 24.5, 40, 1], ["Gate of the giver of the games", 0, -74 * EMPEROR_SIDE, 7], ["Gate of the parade", -90, 0, 7], ["Gate of the dead", 90, 0, 7],
+    ["Great stairs: 36", -38, 52, 13], ["Stairs to the first rank", -15, 38, 7], ["Lifts for animals and people: 32", 27, -14, 0], ["Ramps for scenery: 20", 10, 9, 0],
+    ["Tunnel to the gladiators' school", 60, 0, 0],
+  ],
+  seats: [["Box of the giver of the games", 0, -27 * EMPEROR_SIDE, 10], ["Senators", -36, 14, 6], ["First rank", 50, -24, 11], ["Second rank", 62, 32, 22], ["Women, under the colonnade", -70, -38, 46]],
+};
+const ROOMS: typeof SIGNS = { ground: [["Spoliarium", 47, 0, 1]], seats: [["Imperial Pulvinar", 0, 27 * EMPEROR_SIDE, 10], ["Media Cavea", -56, 30, 20], ["Summa Cavea Porticus", 40, -62, 46]] };
+
+/** The outline of the arena and of the holes in the ground floor: there the ground of the city gives way. */
+function holeOf({ site }: ColosseumBody): CityMesh {
+  const m = citySolids(), rim = Array.from({ length: 48 }, (_, i) => site.put(ARENA_A * Math.cos(i * Math.PI / 24), ARENA_B * Math.sin(i * Math.PI / 24), SAND));
+  m.face(rim, "#000000");
+  for (const hole of FLOOR_HOLES) m.face(hole.map(([u, v]) => site.put(u, v, 0)), "#000000");
+  return asMesh(m);
 }
 
 /** Metres from the eye to the middle of the arena, less the building's half length; a parallel view counts its scale. */
@@ -49,6 +117,12 @@ function distance({ site }: ColosseumBody, camera: SceneCamera): number {
   const eye = camera.perspective?.eye, [x, , z] = site.put(0, 0, 0);
   if (eye) return Math.hypot(eye[0]! - x, eye[2]! - z) * CITY_UNIT - HALF_A;
   return camera.scale > 6 ? 0 : Infinity;
+}
+
+/** Pixels a metre covers in the middle of the arena. */
+function pixels({ site }: ColosseumBody, camera: SceneCamera): number {
+  const eye = camera.perspective, [x, y, z] = site.put(0, 0, 0);
+  return (eye ? eye.focal / Math.max(eye.near, Math.hypot(eye.eye[0]! - x, eye.eye[1]! - y, eye.eye[2]! - z)) : camera.scale) / CITY_UNIT;
 }
 
 /** Is any of the building or its shadow in the picture? */

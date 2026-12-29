@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { afterEach, test } from "vitest";
+import { pinLook } from "../../../core/index.ts";
 import { TREE_KINDS, TREE_FORMS } from "../layout/city-tree-species.ts";
 import { TREE_VARIANTS } from "../layout/city-tree-plan.ts";
 import { loadTreeAsset, treeAsset, TREE_CARD } from "../../../shared/three/index.ts";
 import { treeModel } from "./city-tree-models.ts";
+
+afterEach(() => pinLook(null));
 
 test("every drawable register kind has distinct branching variants inside the cell budget", async () => {
   for (const kind of TREE_KINDS) {
@@ -53,7 +56,10 @@ test("a street elm has a bole of true thickness and no wide foot, and keeps its 
   await loadTreeAsset("elm");
   const { heightM } = TREE_FORMS.elm;
   for (let v = 0; v < TREE_VARIANTS; v++) {
-    const wide = treeModel("elm", "full", "near", v), slim = treeModel("elm", "full", "near", v, true);
+    pinLook("current");
+    const wide = treeModel("elm", "bare", "near", v);
+    pinLook("detailed");
+    const slim = treeModel("elm", "bare", "near", v);
     const foot = (mesh: Float32Array): number => { let r = 0; for (let i = 0; i < mesh.length; i += 6) if (mesh[i + 1]! < .06) r = Math.max(r, Math.hypot(mesh[i]!, mesh[i + 2]!)); return 2 * r * heightM; };
     assert.ok(foot(wide) > 1.2 && foot(slim) > .35 && foot(slim) < .55, `${foot(wide)} ${foot(slim)}`);
     assert.equal(slim.length, wide.length);

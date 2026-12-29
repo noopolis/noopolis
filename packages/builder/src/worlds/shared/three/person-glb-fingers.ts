@@ -69,6 +69,7 @@ const GRIP_ANGLES: Readonly<Record<HandGrip, readonly [leftDeg: number, rightDeg
   wash: [26, 26, 12, 12],
   brush: [16, 54, 8, 28],
   cook: [58, 54, 30, 28],
+  wheel: [62, 62, 34, 34],
 };
 
 /** Applies a procedural hand grip, or a natural relaxed resting finger curl when `grip` is undefined. */

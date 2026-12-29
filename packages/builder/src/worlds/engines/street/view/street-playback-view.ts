@@ -319,7 +319,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   const view: StreetPlayback = {
     walkers: () => traffic,
     agentPose: live.agentPose,
-    crown: (id) => crowns(id),
+    crown: (id) => painter.crown(id) ?? crowns(id),
     trackingPose: entry => live.trackingPose(entry),
     vehicles: () => live.vehicles,
     drawnVehicles: () => live.drawnVehicles,

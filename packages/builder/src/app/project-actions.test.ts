@@ -42,3 +42,13 @@ test("a new city plays at a minute a second, and the Brewed Awakening scene open
   assert.equal(cafe.liveSession?.speed, 1, "the café plays at 1x");
   assert.equal(cafe.liveSession?.startMinute, 7 * 60);
 });
+
+test("a ready-made city opens in clear light, a new town before its people set out, and a design keeps its own hour", () => {
+  const opened = (project: ReturnType<typeof gridSociety>): number | undefined => { morningStart(project); return project.liveSession?.startMinute; };
+  for (const city of ["berlin", "amsterdam", "paris", "rome", "pompeii", "athens", "g20-world"])
+    assert.equal(opened(registryDocument("society/" + city)), 10 * 60 + 30, city);
+  assert.equal(opened(gridSociety(6)), 7 * 60);
+  const own = registryDocument("society/berlin");
+  own.liveSession = { ...own.liveSession, startMinute: 21 * 60 };
+  assert.equal(opened(own), 21 * 60);
+});

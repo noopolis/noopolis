@@ -12,6 +12,9 @@ const TREE_SLOTS = { bark: 1, mottle: 2, blossom: 3, twig: 4 } as const;
 
 type Mesh = NonNullable<ReturnType<typeof treeAsset>>;
 
+// These keep the trunk of their model: a palm has no fork, an olive is knotted, a silk floss swells like a bottle.
+const OWN_BOLE: ReadonlySet<TreeKind> = new Set(["palm", "olive", "silk-floss"]);
+
 // Expand indexed vertices once per arrangement and season. The bare model
 // keeps the complete skeleton. The sparse model drops the outer leaf sprays.
 // A street elm of 15 m has a bole of 40 to 45 cm, and its roots lie under the bricks: no wide foot. The bole takes the
@@ -47,14 +50,14 @@ function branches(kind: DrawnKind, mesh: Mesh, stage: LeafStage, slim: boolean):
 }
 
 const cache = new Map<string, Float32Array>();
-export function treeModel(kind: DrawnKind, stage: LeafStage, lod: TreeLod, variant: number, slim = false): Float32Array {
+export function treeModel(kind: DrawnKind, stage: LeafStage, lod: TreeLod, variant: number): Float32Array {
   const asset = lod === "near" && treeAsset(kind, variant);
   if (!asset) return TREE_CARD;
-  const detailed = renderLook() === "detailed", key = kind + "/" + stage + "/" + variant + (slim ? "/slim" : "") + (detailed ? "/sprays" : "");
+  const detailed = renderLook() === "detailed", key = kind + "/" + stage + "/" + variant + (detailed ? "/detailed" : "");
   let model = cache.get(key);
   if (!model) {
-    model = branches(kind, asset, stage, slim);
-    if (detailed && stage !== "bare") leafSprays(kind, model);
+    model = branches(kind, asset, stage, detailed && !OWN_BOLE.has(kind));
+    if (detailed && stage !== "bare") model = leafSprays(kind, model);
     cache.set(key, model);
   }
   return model;

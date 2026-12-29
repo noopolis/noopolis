@@ -16,4 +16,9 @@ describe("live body looks", () => {
     for (let i = 0; i < 70; i++) looks("ana");
     expect(looks("ana")).toBe("person");
   });
+  it("tell a child by age, else by their place in the household", () => {
+    const of = (id: string, more: object) => personSchema.parse({ id, name: id, role: "", story: "", goal: "", instructions: "", teamIds: [], tools: [], ...more });
+    const looks = liveBodyLooks({ id: "p", people: [of("lea", { householdRole: "child" }), of("ben", { age: 8 }), of("ana", { age: 40 }), of("tom", {})] });
+    expect(["lea", "ben", "ana", "tom"].map((id) => looks.child!(id))).toEqual([true, true, false, false]);
+  });
 });

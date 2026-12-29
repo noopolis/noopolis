@@ -193,6 +193,15 @@ selects one permitted colour per service.
 | US, New York City | Red | Red | [NY VTL §375(41)](https://www.nysenate.gov/legislation/laws/VAT/375) |
 | US, Doral | Red | Blue | [Florida §316.2397](https://www.leg.state.fl.us/Statutes./index.cfm?App_mode=Display_Statute&URL=0300-0399%2F0316%2FSections%2F0316.2397.html) |
 
+## Street cars
+
+- `build_cars.py` makes the close file of a street car: the measured body of its near file at its true width, with a cabin
+  (`car_seats.py`, `car_dash.py`, `car_trim.py`), lamps behind lenses and wheels with brakes (`car_outside.py`). All
+  measures stand in `car_specs.py`, in metres in the car's own frame: x to its left, y up, z ahead.
+- Light is worked out for each corner by rays against the whole car and saved with the corner. The build stops when a part
+  cuts into another that does not hold it: name every part and list what may meet it in `car_fit.py`.
+- The commands are in `src/worlds/shared/three/street-cars/AGENTS.md`.
+
 ## Landmarks
 
 Run from `packages/builder`, then pack with `pack-landmark-glb.ts` (deduplicates textures and adds `EXT_meshopt_compression`):
@@ -302,3 +311,12 @@ the ground a model covers, is repeated in `berlin-stone-models.ts`: change both 
 | `masonry_mesh.py` | The mesh, flat and round walls with openings, turned bodies and mouldings. |
 | `masonry_orders.py` | Columns, capitals, pilasters, cornices, gables, window frames, balusters and steps. |
 | `masonry_figures.py` | Stone and bronze figures, melted from simple solids and thinned out. |
+
+## Carved stones of the Colosseum
+
+`build_colosseum_carvings.py` makes one capital and the griffin, sphinx and horn at the ends of the balustrades, with the
+masonry files above. It writes them as text to `colosseum-carvings-data.ts` in the street engine: no GLB, no materials.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python blender/build_colosseum_carvings.py
+```

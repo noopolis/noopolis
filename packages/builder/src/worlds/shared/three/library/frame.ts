@@ -1,6 +1,7 @@
 // What a frame of the city hands to the library people: who stands where, and what draws them once their file is in.
 import type { BufferGeometry, Camera, IUniform, Material, Object3D, WebGLRenderer } from "three";
-import type { AxisView } from "../../layout/index.ts";
+import type { AxisView, Point, SceneCamera } from "../../layout/index.ts";
+import type { ProfileLook } from "../../../core/index.ts";
 import type { PeopleData } from "./pack.ts";
 
 export type Act = "stand" | "walk" | "talk" | "listen" | "phone" | "sit";
@@ -17,6 +18,8 @@ export interface Figure {
   stride: number;
   /** Lit as a body in a room (1) instead of the street (0). */
   room: number;
+  /** What the profile of a named agent gives their look; none for the crowd. */
+  profile?: ProfileLook | undefined;
 }
 
 /** What draws them (crowd.ts). `casters` takes the shadows, null in a frame without them. */
@@ -29,6 +32,8 @@ export interface PeopleDraws {
 export interface Library {
   readonly data: PeopleData;
   readonly Crowd: new (data: PeopleData, city: Readonly<Record<string, IUniform>>, renderer: WebGLRenderer, camera: Camera) => PeopleDraws;
+  /** The top of a figure's head in the world at `seconds` (crown.ts). */
+  readonly crown: (f: Figure, data: PeopleData, seconds: number, camera: Pick<SceneCamera, "down">) => Point;
 }
 
 /** The canvases whose card holds the people: set by what draws them, read before the crowd wears them (gate.ts). */

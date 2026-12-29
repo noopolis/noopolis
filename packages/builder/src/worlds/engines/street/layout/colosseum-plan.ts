@@ -5,6 +5,7 @@ import { pointInRing } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { landmarkBaseY, landmarkFrame, type LandmarkFrame } from "./city-landmark-kit.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
+import { wayHalfWidth } from "./city-map-way-width.ts";
 import type { Point3 } from "./street-path-types.ts";
 
 const TAU = Math.PI * 2;
@@ -15,13 +16,19 @@ export const BAYS = 80;
 export const TOP = 48.5, SAND = -1.3;
 
 /** Bays count from the east gate over the south: the four gates stand on the axes. */
-export const GATE = { dead: 0, emperor: 20, parade: 40, giver: 60 } as const;
+const SOUTH = 20, NORTH = 60;
+/** The side of the emperor is disputed. This constant alone moves his box, gate, seats and signs, and with them those of
+ * the giver of the games to the other side; the reasons are in docs/cities/rome/colosseum.md. */
+const EMPEROR: number = NORTH;
+export const GATE = { dead: 0, emperor: EMPEROR, parade: 40, giver: SOUTH + NORTH - EMPEROR };
+/** Which way the emperor's side lies on the short axis: 1 south, -1 north. */
+export const EMPEROR_SIDE = GATE.emperor === SOUTH ? 1 : -1;
 
-/** The number over a gate: they begin just east of the emperor's gate and run anticlockwise; the four gates have none. */
+/** The number over a gate: they begin just east of the south gate and run anticlockwise; the four gates have none. */
 export function gateNumber(bay: number): number | undefined {
   const i = ((bay % BAYS) + BAYS) % BAYS;
   if (i % 20 === 0) return undefined;
-  const steps = (GATE.emperor - i + BAYS) % BAYS;
+  const steps = (SOUTH - i + BAYS) % BAYS;
   return steps - Math.floor(steps / 20);
 }
 
@@ -55,6 +62,13 @@ export const WALKWAY = { from: 43.6, to: 46.9, floor: 12.9, top: 15 } as const;
 export const HIGH_WALL = { radius: 63, from: 24.5, top: 31.5 } as const;
 export const COLONNADE = { wall: 69.6, columns: 70.4, floor: 37, capital: 47.2, roof: 48.2, back: 77.2 } as const;
 
+/** The two boxes on the short axis: half their width, how deep and how high their platform is, and how far in the seats stand. */
+export const BOX = { half: 5.25, deep: 4.1, floor: 4.1, seat: 2.3 } as const;
+/** Is this bay of the arena wall behind the front of a box? */
+export const boxAt = (bay: number): boolean => [GATE.emperor, GATE.giver].some((gate) => Math.abs(((bay - gate) % BAYS + BAYS * 1.5) % BAYS - BAYS / 2) <= 2);
+/** The seats of a box, metres along its front: the first is the high one in the middle. */
+export const boxSeats = (emperor: boolean): readonly number[] => emperor ? [0, -1.15, 1.15, -3.35, 3.35] : [0, -1.15, 1.15];
+
 /** How far a row of a rank lies out and how high its seat is: the first row is 0. */
 export function rowAt(rank: Rank, row: number): { readonly radius: number; readonly height: number; readonly depth: number } {
   const deep = (rank.radius[1] - rank.radius[0]) / rank.rows, high = (rank.height[1] - rank.height[0]) / rank.rows;
@@ -63,12 +77,13 @@ export function rowAt(rank: Rank, row: number): { readonly radius: number; reado
 
 /** A door to the seats: at the end of a cutting through the rows, whose near end `radius` is, or in a wall. */
 export interface SeatDoor { readonly bay: number; readonly radius: number; readonly floor: number; readonly kind: "slope" | "wall"; readonly serves: Rank["id"] }
+// The walls behind the doors run square to the outside, so towards the arena a door lies further round than the arch before it.
 const doors = (places: readonly number[], radius: number, floor: number, kind: SeatDoor["kind"], serves: Rank["id"]): SeatDoor[] =>
   mirrored(places).map((bay) => ({ bay, radius, floor, kind, serves }));
 export const SEAT_DOORS: readonly SeatDoor[] = [
-  ...doors([5, 9, 19], 28.1, 4, "slope", "podium"),
-  ...doors([3, 7, 11, 16], 35.075, 8, "slope", "first"),
-  ...doors([0, 5, 9, 14, 20], WALKWAY.to, WALKWAY.floor, "wall", "first"),
+  ...doors([7, 11, 19], 28.1, 4, "slope", "podium"),
+  ...doors([4, 9, 13, 17], 35.075, 8, "slope", "first"),
+  ...doors([0, 5, 10, 15, 20], WALKWAY.to, WALKWAY.floor, "wall", "first"),
   ...doors([3, 7, 11, 16], 57.984, 22, "slope", "second"),
   ...doors([0, 5, 9, 14, 20], HIGH_WALL.radius, HIGH_WALL.from, "wall", "second"),
   ...doors([2.5, 6.5, 9.5, 12.5, 15.5, 18.5], COLONNADE.wall, 34.8, "wall", "third"),
@@ -88,9 +103,11 @@ export function cuttingEnd(door: SeatDoor): number {
 }
 /** The stairs between the seats, by rank: they lead from the doors, so nobody climbs over the rows. */
 export const AISLES: Readonly<Record<Rank["id"], readonly number[]>> = {
-  podium: mirrored([5, 9, 19]), first: mirrored([0, 3, 5, 7, 9, 11, 14, 16, 20]), second: mirrored([0, 3, 5, 7, 9, 11, 14, 16, 20]),
+  podium: mirrored([7, 11, 19]), first: mirrored([0, 2, 4, 6, 9, 11, 13, 15, 17, 20]), second: mirrored([0, 3, 5, 7, 9, 11, 14, 16, 20]),
   third: mirrored([2.5, 6.5, 9.5, 12.5, 15.5, 18.5]), wood: mirrored([2.5, 6.5, 9.5, 12.5, 15.5, 18.5]),
 };
+/** The small doors of the staff in the arena wall: fourteen, one under each box and three in every quarter. */
+export const ARENA_DOORS = mirrored([0, 2.6, 9.2, 15]);
 /** The numbered arches people use for each rank, after the stairs behind them. */
 export const ENTRY_BAYS: Readonly<Record<Rank["id"], readonly number[]>> = {
   podium: mirrored([1, 19]), first: mirrored([7, 11, 15]), second: mirrored([4, 8, 12, 16]),
@@ -151,10 +168,23 @@ export interface ColosseumSite {
   along(x: number, y: number, z: number): readonly [number, number, number];
   /** How high the ground stands there over the arcade floor, in metres. */
   ground(bay: number, depth: number): number;
-  /** Does no other building stand there? */
+  /** Is there no other building and no street? */
   free(bay: number, depth: number): boolean;
   /** The level direction away from the arena there. */
   outward(bay: number, depth?: number): readonly [number, number];
+}
+
+/** Does one of these streets run over this point? */
+function onStreet(ways: CityMap["ways"], x: number, z: number): boolean {
+  return ways.some((way) => {
+    const half = wayHalfWidth(way) + .2;
+    return way.points.some(([ax, az], i) => {
+      const [bx, bz] = way.points[i + 1] ?? [ax, az], dx = bx - ax, dz = bz - az;
+      if (Math.min(ax, bx) - half > x || Math.max(ax, bx) + half < x || Math.min(az, bz) - half > z || Math.max(az, bz) + half < z) return false;
+      const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      return Math.hypot(x - ax - dx * t, z - az - dz * t) < half;
+    });
+  });
 }
 
 export function colosseumSite(map: CityMap, b: MapBuilding): ColosseumSite {
@@ -165,6 +195,10 @@ export function colosseumSite(map: CityMap, b: MapBuilding): ColosseumSite {
     const [x, z] = frame.at(su * u / CITY_UNIT, sv * v / CITY_UNIT);
     return [x, y0 + height / CITY_UNIT, z];
   };
+  const reach = (HALF_A + 60) / CITY_UNIT, streets = map.ways.filter(({ points }) => [0, 1].every((k) => {
+    const at = points.map((p) => p[k]!), middle = k ? frame.cz : frame.cx;
+    return Math.min(...at) < middle + reach && Math.max(...at) > middle - reach;
+  }));
   return {
     frame, y0, put,
     along: (x, y, z) => [su * (x * frame.u[0]! + z * frame.u[1]!), y, sv * (x * frame.v[0]! + z * frame.v[1]!)],
@@ -175,7 +209,7 @@ export function colosseumSite(map: CityMap, b: MapBuilding): ColosseumSite {
     },
     free(bay, depth) {
       const [x, , z] = this.at(bay, depth, 0);
-      return !map.buildingsNear(x, z, 1).some((other) => other !== b && pointInRing([x, z], other.rings[0] ?? []));
+      return !onStreet(streets, x, z) && !map.buildingsNear(x, z, 1).some((other) => other !== b && pointInRing([x, z], other.rings[0] ?? []));
     },
     outward(bay, depth = 0) {
       const p = this.at(bay - .05, depth, 0), q = this.at(bay + .05, depth, 0), dx = q[0] - p[0], dz = q[2] - p[2], l = Math.hypot(dx, dz) || 1;

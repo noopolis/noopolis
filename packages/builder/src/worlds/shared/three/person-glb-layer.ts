@@ -147,7 +147,7 @@ export class PersonLayer {
       worn.holder.position.set(item.at[0] ?? 0, item.at[1] ?? 0, item.at[2] ?? 0);
       worn.holder.rotation.set(0, Math.atan2(item.turn[0] ?? 1, item.turn[1] ?? 0), 0);
       worn.holder.scale.setScalar(scale);
-      const targets = rigTargets(draw.rest, draw.pose, draw.surfaces), standing = draw.standing;
+      const targets = draw.targets ?? rigTargets(draw.rest, draw.pose, draw.surfaces), standing = draw.standing;
       if (draw.grip) targets.grip = draw.grip;
       if (draw.held) targets.held = draw.held;
       if (standing && targets.settled !== undefined && targets.settled < 1) targets.from = { targets: rigTargets(standing.rest, standing.pose), ratio: standing.ratio };

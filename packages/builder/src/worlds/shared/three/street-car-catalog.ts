@@ -23,6 +23,11 @@ export interface StreetCarSpec {
   readonly heightM: number;
 }
 
+/** The cars that have a close file: a cabin behind clear glass, whole lamps and brakes, at their true width. */
+export const CLOSE_CARS: ReadonlySet<StreetCarId> = new Set(["hatch-compact-b"]);
+/** Up to here from the eye (city units) a car shows its close file. */
+export const CLOSE_REACH = 6.25;
+
 export const STREET_CAR_SPECS: Readonly<Record<StreetCarId, StreetCarSpec>> = {
   "hatch-compact-a": { id: "hatch-compact-a", category: "hatchback", lengthM: 3.86, widthM: 1.73, heightM: 1.41 },
   "hatch-compact-b": { id: "hatch-compact-b", category: "hatchback", lengthM: 3.88, widthM: 1.66, heightM: 1.44 },
@@ -76,6 +81,8 @@ export interface StreetCarPlacement {
   readonly moving?: boolean;
   /** Stands at the edge of a canal, so the water mirrors it. */
   readonly quay?: boolean;
+  /** Its driver sits on the right, as in a city that drives on the left. */
+  readonly right?: boolean;
   /** Has a plain car in its tile's props, which stands there wherever this one is not drawn. */
   readonly plain?: boolean;
 }
