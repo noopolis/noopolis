@@ -99,7 +99,10 @@ test("only the Detailed look's night, once its lamps are laid out, gives outdoor
   assert.equal(scene.model(false, "solid").defines["NIGHT_LAMPS"], 1);
   assert.equal(scene.model(false, "solid", 1, "enclosed").defines["NIGHT_LAMPS"], undefined);
   assert.equal(scene.model(true, "solid").defines["NIGHT_LAMPS"], undefined);
+  // What stands in the street follows by a uniform, so its program stays the one of the day.
+  assert.equal(day.uniforms["streetNight"]?.value, 1);
   scene.lightWith(light);
+  assert.equal(day.uniforms["streetNight"]?.value, 0);
   assert.equal(scene.model(false, "solid"), day);
   assert.equal(day.defines["NIGHT_LAMPS"], undefined);
   scene.dispose();
