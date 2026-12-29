@@ -42,6 +42,7 @@ import { BackdropIndex, GROUND_TILE, HOUSE_TILE } from "./city-backdrop-index.ts
 import { bakeLight } from "./city-backdrop-light.ts";
 import { cityTreeField } from "./city-tree-field.ts";
 import { cityYardTreeField, yardSkipMapTrees } from "./city-yard-trees.ts";
+import { cityYardPlants } from "./city-yard-plants.ts";
 import { joinedTrees } from "./city-paged-trees.ts";
 import { drawYardStructuresInSteps } from "./city-yards-draw.ts";
 import { yardExtensions } from "./city-yards-detailed-draw.ts";
@@ -217,7 +218,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     }
     const street = withYardTrees(map, cityTreeField(map, yardSkipMapTrees(map), () => surveyedTrees(map.city)));
     const yard = cityYardTreeField(map);
-    const sources = [street, yard].filter((s): s is NonNullable<typeof s> => s !== null);
+    const sources = [street, yard, cityYardPlants(map)].filter((s): s is NonNullable<typeof s> => s !== null);
     return (trees = sources.length > 1 ? joinedTrees(sources) : sources[0] ?? null);
   };
   return {

@@ -12,6 +12,9 @@ export interface TreeCell {
   readonly floor: number;
   readonly ceiling: number;
   readonly trees: readonly number[];
+  /** What the cell holds has no card (a hedge, a bush): its own models stand at every distance. Pixels a unit must span
+   *  for the near ones, and for any at all. */
+  readonly own?: readonly [near: number, far: number];
 }
 
 export const TREE_NEAR = 0, TREE_FAR = 1, TREE_LIMIT = 128;
@@ -48,15 +51,16 @@ export interface TreeFrame {
 /** A cell outside the canvas or too far to see has no band. */
 export function cellBand(view: AxisView, cell: TreeCell): number {
   let scale: number;
+  const [near, far] = cell.own ?? [LOAD_SCALE, FAR_SCALE];
   if (view.perspective) {
     const distance = eyeTileDistance(view, cell.box, cell.floor, cell.ceiling);
     if (distance === undefined) return -1;
     scale = eyeScale(view, distance);
   } else {
     scale = view.scale;
-    if (scale < FAR_SCALE || parallelDistance(view, cell.box, cell.floor, cell.ceiling, false) === undefined) return -1;
+    if (scale < far || parallelDistance(view, cell.box, cell.floor, cell.ceiling, false) === undefined) return -1;
   }
-  return scale >= LOAD_SCALE ? TREE_NEAR : scale >= FAR_SCALE ? TREE_FAR : -1;
+  return scale >= near ? TREE_NEAR : scale >= far ? TREE_FAR : -1;
 }
 
 interface Candidate { tree: number; distance: number; scale: number }
@@ -67,7 +71,7 @@ function nearest(source: TreeSource, data: Float32Array, bands: Int8Array, view:
   const [ex = 0, ey = 0, ez = 0] = perspective?.eye ?? screenToPlane(view, view.w / 2, view.h / 2, 3);
   const candidates: Candidate[] = [];
   for (let c = 0; c < bands.length; c++) {
-    if (bands[c] !== TREE_NEAR) continue;
+    if (bands[c] !== TREE_NEAR || source.cells[c]!.own) continue;
     for (const tree of source.cells[c]!.trees) {
       if (hidden.has(tree)) continue;
       const i = tree * source.stride, height = data[i + 3]!;
@@ -149,6 +153,7 @@ export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySe
     if (bands[c]! < 0) return;
     for (const tree of cell.trees) {
       if (hidden.has(tree)) continue;
+      if (cell.own) { add(source.model(tree, bands[c]!, day), tree, 16); continue; }
       const near = selected.get(tree);
       if (near) add(near.model, tree, near.share);
       if (near?.share !== 16) add(TREE_CARD, tree, near?.share ?? 0);

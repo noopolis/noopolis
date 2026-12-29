@@ -1,21 +1,21 @@
-// The yards of the Detailed look: garden houses of boards with a door, a window and an eave, board fences on posts, and
-// hedges and bushes of leaves (quay-prop-models.ts). An extension is a small house: the house tiles give it brick,
+// The yards of the Detailed look: garden houses of boards with a door, a window and an eave, board fences on posts.
+// Hedges and bushes stand among the trees (city-yard-plants.ts). An extension is a small house: the house tiles give it brick,
 // windows and a door like the others.
 import { orientedBox, ringArea, type Point2 } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
-import type { YardDivider, YardRgb, YardShed, YardShrub } from "../layout/city-map-yards.ts";
+import type { YardDivider, YardRgb, YardShed } from "../layout/city-map-yards.ts";
 import { detailedYards, yardsOf } from "../layout/city-yards-detailed.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { hashOf, rgb, wallLight, type BackdropSink } from "./city-backdrop-sink.ts";
+import { cityPalette } from "./city-palettes.ts";
 import { block } from "./city-detail-parts.ts";
-import { emitAmsterdamStreetProp } from "./city-street-props.ts";
 
 // A yard's building from this height or ground area on, in metres, is an extension of its house.
 const EXTENSION_HIGH = 2.9, EXTENSION_AREA = 16;
 // Extensions take numbers past every house of the map.
-const EXTENSION_INDEX = 1_000_000;
-const BOARD = 0.11, FENCE_BOARD = 0.13, HEDGE_PIECE = 0.6, EAVE = 0.09;
+const EXTENSION_INDEX = 1_000_000, EXTENSION_STEP = 12;
+const BOARD = 0.11, FENCE_BOARD = 0.13, EAVE = 0.09;
 const FRAME = rgb("#d9d6cc"), DOOR = rgb("#33443a"), PANE = rgb("#2f3b42");
 
 const shade = ([r, g, b]: YardRgb, k: number): YardRgb => [Math.min(1, r * k), Math.min(1, g * k), Math.min(1, b * k)];
@@ -31,7 +31,13 @@ export function yardExtensions(map: CityMap, sheds: readonly number[]): MapBuild
     const shed = yards?.sheds[index];
     if (!shed || !isExtension(map, shed)) return [];
     const ring = ringArea(shed.ring) < 0 ? [...shed.ring].reverse() : [...shed.ring];
-    return [{ index: EXTENSION_INDEX + index, rings: [ring], use: "house", roof: "flat", top: shed.height, base: 0, year: 1930, centre: shed.centre, box: shed.box }];
+    const house: MapBuilding = { index: EXTENSION_INDEX + index * EXTENSION_STEP, rings: [ring], use: "house", roof: "flat", top: shed.height, base: 0, year: 1930, centre: shed.centre, box: shed.box };
+    // A small wall of the dark red brick reads as paint: an extension takes the next number with a brown one.
+    for (let i = 0; i < EXTENSION_STEP; i++) {
+      const [r, g] = cityPalette(map.city).wallColor({ ...house, index: house.index + i }, hashOf(house.index + i));
+      if (r < g * 1.9) return [{ ...house, index: house.index + i }];
+    }
+    return [house];
   });
 }
 
@@ -86,7 +92,7 @@ export function drawGardenHouse(sink: BackdropSink, map: CityMap, shed: YardShed
   }
 }
 
-/** A fence of boards between posts, or a hedge of leaves; false for what the plain look draws as well. */
+/** A fence of boards between posts, nothing for a hedge (city-yard-plants.ts); false for what the plain look draws as well. */
 export function drawDetailedDivider(sink: BackdropSink, { points, kind, height, color }: YardDivider, y0: number, seed: number): boolean {
   if (kind === "wood-fence") {
     const wood = shade(color, 1.2);
@@ -100,18 +106,5 @@ export function drawDetailedDivider(sink: BackdropSink, { points, kind, height, 
     }
     return true;
   }
-  if (kind !== "hedge-deciduous" && kind !== "hedge-evergreen") return false;
-  for (let i = 0; i + 1 < points.length; i++) {
-    const a = points[i]!, b = points[i + 1]!, long = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(long / HEDGE_PIECE)), yaw = Math.atan2(b[1] - a[1], b[0] - a[0]);
-    for (let k = 0; k < n; k++) {
-      const s = (k + 0.5) / n, scale = height * (0.94 + (hashOf(seed + i * 17 + k) % 100) / 1000);
-      if (!emitAmsterdamStreetProp(sink, "yard-hedge", a[0] + (b[0] - a[0]) * s, y0, a[1] + (b[1] - a[1]) * s, k % 2 ? yaw + Math.PI : yaw, { scale, widthScale: long / n / scale * 1.04 })) return false;
-    }
-  }
-  return true;
-}
-
-export function drawDetailedBush(sink: BackdropSink, { at: [x, z], radius, height }: YardShrub, y0: number, seed: number): boolean {
-  const scale = (height + radius * 2) / 2;
-  return emitAmsterdamStreetProp(sink, "yard-bush", x, y0, z, (hashOf(seed) % 628) / 100, { scale, widthScale: Math.max(0.8, Math.min(1.5, radius * 2 / scale)) });
+  return kind === "hedge-deciduous" || kind === "hedge-evergreen";
 }

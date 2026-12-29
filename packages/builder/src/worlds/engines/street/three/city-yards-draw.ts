@@ -12,7 +12,7 @@ import { hashOf, rgb, wallLight, type BackdropSink, type GroundSink } from "./ci
 import { drawTerrainPolygon } from "./city-backdrop-terrain.ts";
 import { beam, edgeFace, stripPiece } from "./city-detail-parts.ts";
 import { Layer } from "./city-ground-layers.ts";
-import { drawDetailedBush, drawDetailedDivider, drawGardenHouse, isExtension } from "./city-yards-detailed-draw.ts";
+import { drawDetailedDivider, drawGardenHouse, isExtension } from "./city-yards-detailed-draw.ts";
 
 const YARD_SURFACE_ID: Readonly<Record<YardSurface, SurfaceId>> = {
   lawn: Surface.grass,
@@ -26,7 +26,7 @@ const YARD_SURFACE_ID: Readonly<Record<YardSurface, SurfaceId>> = {
 
 // In the Detailed look a surface leans to the colour it has in the sun on the air pictures: the baked one keeps the
 // shadow of the houses, which falls on it once more.
-const SUNLIT: Readonly<Partial<Record<YardSurface, YardRgb>>> = { stone: rgb("#8d897f"), gravel: rgb("#978d7c") };
+const SUNLIT: Readonly<Partial<Record<YardSurface, YardRgb>>> = { stone: rgb("#8d897f"), gravel: rgb("#7d7262") };
 const GREEN = 0.8;
 const sunlit = ({ surface, color }: YardPatch): YardRgb => {
   const to = SUNLIT[surface];
@@ -265,11 +265,12 @@ export function* drawYardStructuresInSteps(
     if (!detailed || !drawDetailedDivider(sink, d, GROUND_Y + lift, idx * 53 + 7)) drawDivider(sink, d, lift, idx * 53 + 7);
     if (++drawn % 20 === 0) yield;
   }
-  for (const idx of shrubIndices) {
+  // In the Detailed look bushes and hedges stand among the trees (city-yard-plants.ts).
+  if (!detailed) for (const idx of shrubIndices) {
     const sh = yards.shrubs[idx];
     if (!sh) continue;
     const lift = map.hasTerrain ? map.groundOffset(sh.at[0], sh.at[1]) : 0;
-    if (!detailed || !drawDetailedBush(sink, sh, GROUND_Y + lift, idx * 89 + 3)) drawShrub(sink, sh, lift, idx * 89 + 3);
+    drawShrub(sink, sh, lift, idx * 89 + 3);
     if (++drawn % 20 === 0) yield;
   }
 }
