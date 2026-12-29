@@ -5,6 +5,7 @@ import { pointInRing } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { landmarkBaseY, landmarkFrame, type LandmarkFrame } from "./city-landmark-kit.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
+import { wayHalfWidth } from "./city-map-way-width.ts";
 import type { Point3 } from "./street-path-types.ts";
 
 const TAU = Math.PI * 2;
@@ -154,10 +155,23 @@ export interface ColosseumSite {
   along(x: number, y: number, z: number): readonly [number, number, number];
   /** How high the ground stands there over the arcade floor, in metres. */
   ground(bay: number, depth: number): number;
-  /** Does no other building stand there? */
+  /** Is there no other building and no street? */
   free(bay: number, depth: number): boolean;
   /** The level direction away from the arena there. */
   outward(bay: number, depth?: number): readonly [number, number];
+}
+
+/** Does one of these streets run over this point? */
+function onStreet(ways: CityMap["ways"], x: number, z: number): boolean {
+  return ways.some((way) => {
+    const half = wayHalfWidth(way) + .2;
+    return way.points.some(([ax, az], i) => {
+      const [bx, bz] = way.points[i + 1] ?? [ax, az], dx = bx - ax, dz = bz - az;
+      if (Math.min(ax, bx) - half > x || Math.max(ax, bx) + half < x || Math.min(az, bz) - half > z || Math.max(az, bz) + half < z) return false;
+      const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      return Math.hypot(x - ax - dx * t, z - az - dz * t) < half;
+    });
+  });
 }
 
 export function colosseumSite(map: CityMap, b: MapBuilding): ColosseumSite {
@@ -168,6 +182,10 @@ export function colosseumSite(map: CityMap, b: MapBuilding): ColosseumSite {
     const [x, z] = frame.at(su * u / CITY_UNIT, sv * v / CITY_UNIT);
     return [x, y0 + height / CITY_UNIT, z];
   };
+  const reach = (HALF_A + 60) / CITY_UNIT, streets = map.ways.filter(({ points }) => [0, 1].every((k) => {
+    const at = points.map((p) => p[k]!), middle = k ? frame.cz : frame.cx;
+    return Math.min(...at) < middle + reach && Math.max(...at) > middle - reach;
+  }));
   return {
     frame, y0, put,
     along: (x, y, z) => [su * (x * frame.u[0]! + z * frame.u[1]!), y, sv * (x * frame.v[0]! + z * frame.v[1]!)],
@@ -178,7 +196,7 @@ export function colosseumSite(map: CityMap, b: MapBuilding): ColosseumSite {
     },
     free(bay, depth) {
       const [x, , z] = this.at(bay, depth, 0);
-      return !map.buildingsNear(x, z, 1).some((other) => other !== b && pointInRing([x, z], other.rings[0] ?? []));
+      return !onStreet(streets, x, z) && !map.buildingsNear(x, z, 1).some((other) => other !== b && pointInRing([x, z], other.rings[0] ?? []));
     },
     outward(bay, depth = 0) {
       const p = this.at(bay - .05, depth, 0), q = this.at(bay + .05, depth, 0), dx = q[0] - p[0], dz = q[2] - p[2], l = Math.hypot(dx, dz) || 1;

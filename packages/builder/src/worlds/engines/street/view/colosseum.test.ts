@@ -68,7 +68,7 @@ describe("the body in the scene", () => {
     draw = colosseumDraw(map, scene({ minute: 760 }));
     expect(draw!.standIns.map(({ version }) => version)).not.toEqual(before);
     expect(colosseumDraw(map, scene({ open: { id: "arena", amount: .2 } }))).toBeUndefined();
-    expect(colosseumStands("rome")).toBe(false);
+    expect(colosseumStands("rome")).toBe(true); expect(colosseumPeople(map, 720, camera)).toBeUndefined();
     expect(colosseumDraw(map, scene({ ghosts: [[0, 200]] }))).toBeUndefined();
     expect(colosseumDraw(map, scene({ open: { id: "other", amount: 1 } }))).toBeDefined();
   });
@@ -79,7 +79,7 @@ describe("the body in the scene", () => {
   });
   it("opens on its stairs and underground, and leaves every other floor as it is", async () => {
     const mesh = { vertices: new Float32Array(), robotBodies: [] } as never, at = [0, 0, 0] as const;
-    const floor = (id: string, index: number) => ({ id, amount: 1, layers: [{ mesh, alpha: 1 }], walls: "walls" as unknown, stairs: "stairs" as unknown, inside: { index, labels: [{ name: "Spoliarium", at }, { name: "Arena Floor", at }] } });
+    const floor = (id: string, index: number) => ({ id, amount: 1, layers: [{ mesh, alpha: 1 }], walls: [{}] as readonly object[], stairs: { index, at }, inside: { index, labels: [{ name: "Spoliarium", at }, { name: "Arena Floor", at }] } });
     const arena = floor("arena", 0), other = floor("other", 0), open = (f: typeof arena) => colosseumOpened(map, f, camera, () => {});
     pinLook("detailed"); await loadColosseum(map);
     for (let i = 0; i < 8; i++) colosseumDraw(map, scene());
@@ -87,12 +87,12 @@ describe("the body in the scene", () => {
     for (const look of ["current", "pixel"] as const) { pinLook(look); expect(open(arena)).toBe(arena); }
     pinLook("detailed");
     const ground = open(arena) as typeof arena & { groundCut?: unknown };
-    expect(ground.layers).toHaveLength(1); expect(ground.layers[0]!.mesh).not.toBe(mesh); expect(ground.stairs).toBeNull(); expect(ground.groundCut).toBeDefined();
+    expect(ground.layers).toHaveLength(1); expect(ground.layers[0]!.mesh).not.toBe(mesh); expect(ground.stairs.index).toBe(0); expect(ground.stairs.at).not.toEqual(at); expect(ground.walls).toEqual([]); expect(ground.groundCut).toBeDefined();
     const names = ground.inside.labels.map(({ name }) => name);
     expect(names).toContain("Spoliarium"); expect(names).toContain("Emperor's tunnel"); expect(names).not.toContain("Arena Floor");
     const seats = open(floor("arena", 1)) as typeof ground;
     expect(seats.groundCut).toBeUndefined(); expect(seats.layers.length).toBeGreaterThan(1);
-    colosseumDraw(map, scene({ open: { id: "arena", amount: 1, inside: { index: 0 } } })); expect(colosseumStands("rome")).toBe(false);
-    colosseumDraw(map, scene({ open: { id: "arena", amount: 1, inside: { index: 1 } } })); expect(colosseumStands("rome")).toBe(true);
+    colosseumDraw(map, scene({ open: { id: "arena", amount: 1, inside: { index: 0 } } })); expect(colosseumStands("rome")).toBe(true); expect(colosseumPeople(map, 720, camera)).toBeUndefined();
+    colosseumDraw(map, scene({ open: { id: "arena", amount: 1, inside: { index: 1 } } })); expect(colosseumPeople(map, 720, camera)).toBeDefined();
   });
 });

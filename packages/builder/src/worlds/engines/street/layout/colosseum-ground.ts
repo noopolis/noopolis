@@ -6,7 +6,7 @@ import { drawEastHoles, EMPEROR_TRENCH, EAST_HOLES } from "./colosseum-below.ts"
 import { inside, masonry, without, type Masonry, type Spot } from "./colosseum-masonry.ts";
 import { ARENA_DOORS, axes, BAYS, depthOf, GATE, ovalDepth, ovalPoint, PODIUM, SAND, type ColosseumSite } from "./colosseum-plan.ts";
 
-const PIER = ancientPaint("limestone", "#cfc4b4"), WALLS = ancientPaint("yellowTuff", "#b9a27c"), CUT = ancientPaint("plaster", "#8d5f4a"), FLOOR = ancientPaint("limestone", "#c4b9a9");
+const PIER = ancientPaint("limestone", "#cfc4b4"), WALLS = ancientPaint("limestone", "#ad9a7c"), CUT = ancientPaint("plaster", "#7c5c4d"), FLOOR = ancientPaint("limestone", "#c4b9a9");
 const TREAD = ancientPaint("limestone", "#ddd3c4"), RISER = ancientPaint("limestone", "#b3a797"), MARBLE = ancientPaint("whiteMarble", "#e0d9cc"), BRICK = ancientPaint("latericium", "#b0785c");
 
 /** The three rings of pillars, by depth: before the street, between the two outer corridors, and at the head of the walls. */

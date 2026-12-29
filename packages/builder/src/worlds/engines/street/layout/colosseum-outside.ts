@@ -207,9 +207,13 @@ function drawFoot(m: CitySolids, site: ColosseumSite, i: number, light: number):
     out += .42;
   }
   // Slabs of travertine lie from there to the boundary stones, on the ground as it is.
-  const rings = [out, out + (PAVING - out) / 3, out + (PAVING - out) * 2 / 3, PAVING], lie = (bay: number, d: number): Point3 => site.at(bay, -d, site.ground(bay, -d) + .1);
-  for (let k = 0; k < 3; k++) for (const half of [-.5, 0]) {
-    m.face([lie(i + half, rings[k]!), lie(i + half + .5, rings[k]!), lie(i + half + .5, rings[k + 1]!), lie(i + half, rings[k + 1]!)], PAVED, .97 + ((i * 5 + k * 3) % 4) * .012);
+  const RINGS = 6, PARTS = 4, ring = (k: number): number => out + (PAVING - out) * k / RINGS;
+  // Over a bump of the ground they lie on its top; at a street or a building they dip under it.
+  const lie = (bay: number, d: number): Point3 => site.at(bay, -d, site.free(bay, -d)
+    ? Math.max(...[-.12, 0, .12].flatMap((x) => [-1.2, 0, 1.2].map((y) => site.ground(bay + x, -d - y)))) + .1 : site.ground(bay, -d) - .4);
+  for (let k = 0; k < RINGS; k++) for (let j = 0; j < PARTS; j++) {
+    const from = i - .5 + j / PARTS, to = from + 1 / PARTS;
+    m.face([lie(from, ring(k)), lie(to, ring(k)), lie(to, ring(k + 1)), lie(from, ring(k + 1))], PAVED, .97 + ((i * 5 + (k >> 1) * 3) % 4) * .012);
   }
 }
 

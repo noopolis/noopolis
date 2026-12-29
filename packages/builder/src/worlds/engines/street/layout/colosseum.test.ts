@@ -4,7 +4,7 @@ import { citySolids } from "../../../shared/layout/index.ts";
 import { awningForSun, FURLED, REACH, STRIPS } from "./colosseum-awning.ts";
 import { drawColosseumCavea } from "./colosseum-cavea.ts";
 import { colosseumPeople, colosseumSeating, LONGEST, wayIn, wayOfSeat } from "./colosseum-crowd.ts";
-import { drawColosseumOutside } from "./colosseum-outside.ts";
+import { drawColosseumFoot, drawColosseumOutside, PAVING } from "./colosseum-outside.ts";
 import { BAYS, colosseumSite, cuttingAt, cuttingEnd, CUT_ROWS, ENTRY_BAYS, GATE, gateNumber, HALF_A, HALF_B, RANKS, SEAT_DOORS, STOREYS, TOP } from "./colosseum-plan.ts";
 import { STATUE_PLACES } from "./colosseum-statues.ts";
 import { cityMapFor } from "./city-map-crop.ts";
@@ -47,6 +47,15 @@ describe("the measured body", () => {
     expect(Object.values(GATE).map(gateNumber)).toEqual([undefined, undefined, undefined, undefined]);
     expect([...numbers].sort((p, q) => p - q)).toEqual(Array.from({ length: 76 }, (_, i) => i + 1));
     expect(gateNumber(GATE.emperor - 1)).toBe(1);
+  });
+  it("lays its paving under the streets and on top of the ground elsewhere", () => {
+    const foot = drawn(drawColosseumFoot), edge = (bay: number): number => {
+      const [cx, , cz] = site.put(0, 0, 0), [x, y, z] = site.at(bay, -PAVING, 0), [u, , v] = site.along(x - cx, y - site.y0, z - cz);
+      return Math.max(...foot.filter((p) => Math.hypot(p[0] - u * M, p[2] - v * M) < .01).map((p) => p[1])) - site.ground(bay, -PAVING);
+    };
+    const bays = Array.from({ length: BAYS }, (_, i) => i + .25), streets = bays.filter((bay) => !site.free(bay, -PAVING));
+    expect(streets.length).toBeGreaterThan(0); expect(streets.length).toBeLessThan(BAYS / 2);
+    for (const bay of bays) if (streets.includes(bay)) expect(edge(bay)).toBeLessThan(0); else expect(edge(bay)).toBeGreaterThan(.05);
   });
   it("shows the 156 figures its museum counts, in all upper arches but four over the gates", () => {
     expect(STATUE_PLACES).toHaveLength(156);

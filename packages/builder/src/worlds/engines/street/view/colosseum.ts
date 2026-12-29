@@ -14,7 +14,8 @@ interface Opened { readonly id?: string | null | undefined; readonly amount?: nu
 interface Arena { readonly b: MapBuilding; id?: string; live?: LiveColosseum; loading?: boolean }
 
 const arenas = new WeakMap<CityMap, Arena | null>(), told = new WeakSet<HTMLElement>();
-let standing = false;
+/** Whether the house of the new body is in the picture, and whether the new body or its opened ground floor hides the plain one's seats. */
+let standing = false, instead = false;
 const arenaOf = (map: CityMap | undefined): Arena | null => {
   if (map?.city !== "rome" || renderLook() !== "detailed") return null;
   let arena = arenas.get(map);
@@ -48,7 +49,7 @@ export function colosseumDraw(map: CityMap | undefined, scene: (b: MapBuilding) 
   const arena = arenaOf(map);
   if (!map || !arena) return undefined;
   const { camera, pane, open, ghosts, minute, weather, sun, id, place, again } = scene(arena.b), { first = 0, end = 0 } = place?.shell ?? {};
-  standing = false;
+  standing = instead = false;
   arena.id = id;
   if (!arena.live) { fetchFor(map, arena, again); return undefined; }
   const { live } = arena;
@@ -59,14 +60,14 @@ export function colosseumDraw(map: CityMap | undefined, scene: (b: MapBuilding) 
   if (pane.dataset["awning"] !== word) pane.dataset["awning"] = word;
   const opened = (open?.amount ?? 0) > 0 && open?.id === id;
   // The upper floor of the opened building is the seats, with everyone in them.
-  if (opened) standing = !!models && (open?.inside?.index ?? 0) > 0;
+  if (opened) { instead = !!models; standing = instead && (open?.inside?.index ?? 0) > 0; }
   if (!models || end <= first || opened || ghosts?.some(([a, b]) => a < end && b > first)) return undefined;
-  standing = true;
+  standing = instead = true;
   return { replacedSpans: [[first, end]], standIns: models };
 }
 
 interface OpenFloor {
-  readonly id: string; readonly amount: number; layers: { mesh: CityMesh; alpha: number }[]; walls: unknown; stairs: unknown;
+  readonly id: string; readonly amount: number; layers: { mesh: CityMesh; alpha: number }[]; walls: readonly object[]; stairs: { at: Point } | null | undefined;
   readonly inside: { readonly index: number; readonly labels: readonly { readonly name: string; at: Point }[] };
 }
 /** The opened floor of the building after its drawings, in place of the plain one; every other building's floor as it is. */
@@ -77,11 +78,11 @@ export function colosseumOpened<T extends OpenFloor>(map: CityMap | undefined, f
   const { index, labels } = floor.inside, open = arena.live.opened(index, floor.amount, camera, floor.layers[0]?.mesh.robotBodies ?? []);
   if (!open) { setTimeout(again, 0); return floor; }
   const rooms = labels.flatMap((label) => { const at = open.rooms.get(label.name); return at ? [{ ...label, at }] : []; });
-  return { ...floor, layers: open.layers, walls: { perimeter: [], contours: [] }, stairs: null, inside: { ...floor.inside, labels: [...rooms, ...open.labels] }, groundCut: open.cavity && { cavity: open.cavity } };
+  return { ...floor, layers: open.layers, walls: [], stairs: floor.stairs && { ...floor.stairs, at: open.stair }, inside: { ...floor.inside, labels: [...rooms, ...open.labels] }, groundCut: open.cavity && { cavity: open.cavity } };
 }
 
-/** Does the new body stand in this city now? Then the seats of the plain one are not there. */
-export const colosseumStands = (city: string | undefined): boolean => city === "rome" && standing && renderLook() === "detailed";
+/** Does the new body stand or lie open in this city now? Then the seats of the plain one are not there. */
+export const colosseumStands = (city: string | undefined): boolean => city === "rome" && instead && renderLook() === "detailed";
 
 /** The people of the new body: in their seats, and on their way in and out. */
 export function colosseumPeople(map: CityMap | undefined, minute: number, camera: SceneCamera): DrawnStands | undefined {

@@ -30,6 +30,8 @@ export interface OpenedColosseum {
   /** Names on the floor; those that begin with a room's own name in `rooms` move that room's sign. */
   readonly labels: readonly { readonly name: string; readonly at: Point3 }[];
   readonly rooms: ReadonlyMap<string, Point3>;
+  /** The great stair where the buttons to the other floor hang. */
+  readonly stair: Point3;
 }
 
 export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
@@ -45,7 +47,7 @@ export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
     opened(floor, amount, camera, bodies) {
       if (!body.step()) return undefined;
       const shell = Math.min(1, 2 * (1 - amount)), sign = ([name, u, v, h]: Sign) => ({ name, at: body.site.put(u, v, h) });
-      const signs = { labels: SIGNS[floor === 0 ? "ground" : "seats"].map(sign), rooms: new Map(ROOMS[floor === 0 ? "ground" : "seats"].map(sign).map(({ name, at }) => [name, at])) };
+      const signs = { stair: body.site.put(38, 50, floor === 0 ? 13 : TOP), labels: SIGNS[floor === 0 ? "ground" : "seats"].map(sign), rooms: new Map(ROOMS[floor === 0 ? "ground" : "seats"].map(sign).map(({ name, at }) => [name, at])) };
       if (floor !== 0) return { layers: [...["outside", "cavea", "farFigures"] as const, ...(distance(body, camera) < FIGURES ? ["marble"] as const : [])].map((name) => ({ mesh: body.part(name)!, alpha: 1 })), cavity: undefined, ...signs };
       const ground = body.opened();
       ground.robotBodies.splice(0, Infinity, ...bodies);
@@ -70,10 +72,10 @@ type Sign = readonly [name: string, u: number, v: number, h: number];
 const SIGNS: Readonly<Record<"ground" | "seats", readonly Sign[]>> = {
   ground: [
     ["Emperor's gate", 0, 74, 7], ["Emperor's tunnel", 24.5, 40, 1], ["Gate of the giver of the games", 0, -74, 7], ["Gate of the parade", -90, 0, 7], ["Gate of the dead", 90, 0, 7],
-    ["36 great stairs: up from the street and from the inner corridor", 30, 59, 13], ["Stairs to the first rank", -15, 38, 7], ["Lifts for animals and people: 32", 27, -14, 0], ["Ramps for scenery: 20", 10, 9, 0],
-    ["Hall under the gate, and the tunnel to the gladiators' school", 60, 0, 0],
+    ["Great stairs: 36", -38, 52, 13], ["Stairs to the first rank", -15, 38, 7], ["Lifts for animals and people: 32", 27, -14, 0], ["Ramps for scenery: 20", 10, 9, 0],
+    ["Tunnel to the gladiators' school", 60, 0, 0],
   ],
-  seats: [["Emperor's box", 0, 27, 10], ["Box of the giver of the games", 0, -27, 10], ["Senators", -36, 14, 6], ["First rank", 50, -24, 11], ["Second rank", 62, 32, 22], ["Women, under the colonnade", -70, -38, 46]],
+  seats: [["Box of the giver of the games", 0, -27, 10], ["Senators", -36, 14, 6], ["First rank", 50, -24, 11], ["Second rank", 62, 32, 22], ["Women, under the colonnade", -70, -38, 46]],
 };
 const ROOMS: typeof SIGNS = { ground: [["Spoliarium", 47, 0, 1]], seats: [["Imperial Pulvinar", 0, 30, 7], ["Media Cavea", -56, 30, 20], ["Summa Cavea Porticus", 40, -62, 46]] };
 
