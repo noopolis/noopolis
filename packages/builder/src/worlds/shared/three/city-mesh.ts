@@ -25,6 +25,8 @@ export interface CityMesh extends CitySolids {
   deriveVertices(faces: number, packed?: boolean): boolean;
   // A floor prepared for display can go straight into its GPU format.
   readonly packedVertices?: Float32Array | undefined;
+  // The models it joins as they are, so their bounds are its own.
+  readonly joins?: readonly CityMesh[] | undefined;
   // A body model's reach from its origin, set by the robot and vehicle builders for culling.
   radius?: number;
   // How a body look's model moves (body-gait.ts); unset for robots and vehicles.
