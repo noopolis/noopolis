@@ -21,6 +21,7 @@ class Resident {
   private body: Awaited<ReturnType<typeof loadResidentBody>>;
   private gone = false;
   private readonly foam = { value: 0 };
+  private readonly eyelids = { value: 0 };
   private readonly sleeping = { value: 0 };
   private readonly glasses = new Spectacles();
   private size = 0;
@@ -35,7 +36,7 @@ class Resident {
     void loadResidentBody(build.file, own, renderer).then(body => {
       if (this.gone) body?.dispose();
       else if (body) {
-        clothes(body.rows.mesh, this.sleeping, build.tall, this.foam);
+        clothes(body.rows.mesh, this.sleeping, build.tall, this.foam, this.eyelids);
         this.body = body;
       }
     }, () => { /* Keep the assigned character when a page cannot load its close body. */ });
@@ -46,6 +47,7 @@ class Resident {
     const { at, turn, scale } = item;
     this.wearing = !this.build.tall && !sleeping ? item : undefined;
     this.sleeping.value = Number(sleeping);
+    this.eyelids.value = Number(draw.blink);
     const wash = seconds % 18;
     this.foam.value = draw.targets?.palms ? smooth(3, 4, wash) - smooth(8.7, 10, wash) : 0;
     this.size = scale * poseResident(this.data, draw, this.build.tall);

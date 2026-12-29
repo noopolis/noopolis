@@ -3,7 +3,7 @@ import { renderLook } from "../../core/index.ts";
 import type { OpenFlat } from "../layout/index.ts";
 import type { BodyTraffic } from "./body-parts.ts";
 import { leftCover } from "./bed-cover.ts";
-import type { FlatRoom } from "./flat-room.ts";
+import type { FlatRoom, RoomFade } from "./flat-room.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
 /** Distance to the open room in metres. Only this gate asks for its close surfaces and fittings. */
@@ -14,6 +14,9 @@ interface Parts { traffic?: TrafficItem[]; pending: boolean }
 /** Held by one painter. Loading a module never holds a floor, a person or a graphics resource. */
 export class FlatLayer {
   private Room?: typeof FlatRoom;
+  private Fade?: typeof RoomFade;
+  private previous: boolean | undefined;
+  fade: RoomFade | undefined;
   private room: FlatRoom | undefined;
   private waiting = false;
   private failed = false;
@@ -21,16 +24,21 @@ export class FlatLayer {
 
   prepare(flat: OpenFlat | undefined, traffic: readonly BodyTraffic[] | undefined, bodies: Parts, seconds: number): FlatRoom | undefined {
     this.hidden.clear();
-    if (!flat?.near) this.dispose();
-    if (!flat || !flat.near && renderLook() !== "detailed") return;
+    if (!flat || !flat.near && renderLook() !== "detailed") { this.dispose(); return; }
+    this.previous ??= flat.near;
     if (flat.near && !this.Room && !this.failed) {
       if (!this.waiting) {
         this.waiting = true;
-        void import("./flat-room.ts").then(({ FlatRoom }) => { this.Room = FlatRoom; }, () => { this.failed = true; });
+        void import("./flat-room.ts").then(({ FlatRoom, RoomFade }) => { this.Room = FlatRoom; this.Fade = RoomFade; }, () => { this.failed = true; });
       }
       bodies.pending = true;
     }
-    const room = flat.near && this.Room ? this.room ??= new this.Room() : undefined;
+    if (flat.pending) { bodies.pending = true; return; }
+    if (this.Fade) this.fade ??= new this.Fade(this.previous);
+    const near = this.fade?.request(flat.near) ?? flat.near;
+    if (this.fade?.active) bodies.pending = true;
+    const room = near && this.Room ? this.room ??= new this.Room() : undefined;
+    if (!room && this.room) { this.room.dispose(); this.room = undefined; }
     const items = bodies.traffic as BodyTraffic[] | undefined;
     const kept = new Set<string>();
     for (const state of flat.beds) {
@@ -60,5 +68,8 @@ export class FlatLayer {
     return indoor && this.hidden.size ? new Set([...hidden ?? [], ...this.hidden]) : hidden;
   }
 
-  dispose(): void { this.room?.dispose(); this.room = undefined; }
+  dispose(): void {
+    this.room?.dispose(); this.room = undefined;
+    this.fade?.dispose(); this.fade = undefined; this.previous = undefined;
+  }
 }

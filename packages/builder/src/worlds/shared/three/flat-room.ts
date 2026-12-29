@@ -27,7 +27,7 @@ class Bed {
   }
   emit(list: Object3D[], state: LinenState, people: ReadonlyMap<string, BedMotion>, seconds: number): void {
     const loads = weights(state, people), width = this.width;
-    const rest = [state.straight, state.gather, ...loads.flatMap(p => [p.head, p.hips, p.roll, p.fold])].join(",");
+    const rest = [state.straight, state.gather, ...loads.flatMap(p => [p.head, p.hips, p.roll, p.fold, p.clear])].join(",");
     const changed = rest !== this.rest;
     if (changed) {
       this.rest = rest;
@@ -44,6 +44,8 @@ class Bed {
   }
   dispose(): void { this.sheet.dispose(); this.pad.dispose(); this.basket.dispose(); }
 }
+
+export { RoomFade } from "./flat-fade.ts";
 
 export class FlatRoom {
   surface!: RawShaderMaterial;

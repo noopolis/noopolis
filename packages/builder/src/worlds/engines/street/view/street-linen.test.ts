@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import { validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../../../simulation/catalog/index.ts";
 import { setRenderLook, type NormalizedLiveFrame } from "../../../core/index.ts";
-import { eyeCamera, floorInWorld, streetLocator, streetNavigation } from "../../../shared/layout/index.ts";
+import { eyeCamera, floorInWorld, linenFrame, streetLocator, streetNavigation } from "../../../shared/layout/index.ts";
 import { loadStreetData, streetContext } from "../layout/street-paths-context.ts";
+import { streetLive } from "./street-live.ts";
+import { createStreetWalkers } from "./street-walkers.ts";
 import { streetLinen } from "./street-linen.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 
@@ -31,6 +33,13 @@ test("the couple share one clock, keeper and basket across visits, observers and
     assert.equal(observer.houseSpot(home.id, "mara", 455)?.rest?.act, "linen");
     assert.notEqual(observer.houseSpot(home.id, "julian", 455)?.rest?.act, "linen");
     assert.equal(visit(0, 470).stage, "made");
+    assert.equal(visit(0, 840).stage, "sleep");
+    assert.equal(visit(0, 1400).stage, "sleep");
+    for (const worldLayout of ["athens", "florence"] as const) {
+      const other = { ...cut };
+      streetLinen({ ...project, worldLayout }, schedule).open(other, camera, { localMinute: 455, renderTick: 35 } as NormalizedLiveFrame);
+      assert.equal(other.flat, undefined);
+    }
     const stripped = visit(4, 470);
     assert.equal(stripped.stage, "bare");
     assert.equal(visit(4, 580).stage, "made");
@@ -58,4 +67,54 @@ test("the couple share one clock, keeper and basket across visits, observers and
     observer.open(cut, camera, undefined);
     assert.equal(cut.flat, undefined);
   } finally { setRenderLook("current"); }
+});
+
+test("street traffic opens the room on a cold seek and keeps the resident on the correct side of the furniture", async () => {
+  const project = validateSociety(registryDocument("society/scene-covid-couple"));
+  await loadStreetData(project);
+  const city = streetContext(project)()!.city, home = city.places.get("home-mara-julian")!;
+  const { beds, fixtures } = floorInWorld(home.building, home.floor!);
+  const cut: StreetCut = { id: home.building.id, amount: 1, layers: [], inside: { index: home.floor!, beds, fixtures } };
+  const camera = eyeCamera(beds[0]!.at, 0, .45, 54, 640, 480);
+  const pane = { dataset: {}, closest: () => null, querySelector: () => null, append() {} };
+  const canvas = { parentElement: pane, dataset: {}, getContext: () => null } as unknown as HTMLCanvasElement;
+  vi.stubGlobal("document", { createElement: () => ({ getContext: () => null, setAttribute() {}, remove() {} }) });
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  vi.stubGlobal("getComputedStyle", () => ({}));
+  setRenderLook("detailed");
+  const live = streetLive(canvas, city, project, streetNavigation(city, project).resolve, createStreetWalkers(city, project));
+  const set = (minute: number) => live.set({ localMinute: minute, tick: minute - 420, tickSeconds: 60,
+    playbackSecondsPerTick: 60, agents: beds.map(b => ({ id: b.id, place: home.id, moving: false })) });
+  const resident = () => live.traffic(cut, camera).items.find(t => t.body?.id === "mara")!;
+  try {
+    await set(455);
+    resident();
+    await vi.waitFor(() => {
+      const item = resident();
+      assert.equal(cut.flat?.beds[0]?.stage, "making");
+      assert.equal(item.body?.rest?.act, "linen");
+      const { origin, heading, unit, width } = linenFrame(beds[0]!);
+      const side = (item.at[2]! - origin[2]) * Math.cos(heading) - (item.at[0]! - origin[0]) * Math.sin(heading);
+      assert.ok(Math.abs(side) / unit > width / 2 + .2);
+    });
+    await set(1230);
+    assert.equal(resident().body?.posture, "seated");
+    await set(435);
+    assert.ok(resident().body?.bed);
+    await set(435.15);
+    assert.ok(resident().body?.bed?.exit);
+    await set(435.55);
+    assert.equal(resident().body?.bed, undefined);
+    assert.ok(cut.flat?.pyjamas?.has("mara"));
+    await set(447);
+    resident();
+    assert.ok(!cut.flat?.pyjamas?.has("mara"));
+    setRenderLook("pixel");
+    resident();
+    assert.ok(!cut.flat?.near);
+  } finally {
+    live.dispose();
+    vi.unstubAllGlobals();
+    setRenderLook("current");
+  }
 });

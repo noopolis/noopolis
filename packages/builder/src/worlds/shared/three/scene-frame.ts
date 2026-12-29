@@ -257,6 +257,7 @@ export interface LandmarkGlbDraw {
 }
 
 export interface SceneFrame {
+  flatFade?: { paint(renderer: WebGLRenderer): void } | undefined;
   flat?: {
     readonly surface: RawShaderMaterial;
     emit(list: Object3D[], base: RawShaderMaterial, renderer: WebGLRenderer): void;

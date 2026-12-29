@@ -1,4 +1,3 @@
-import { setRenderLook } from "../../core/index.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { RawShaderMaterial, type Mesh, type Object3D } from "three";
@@ -107,26 +106,29 @@ test("the woven rim clears the bed frame on both sides, including the overhang b
 });
 
 test("the simple bed keeps its original sleeping and made image, folds when left and strips on wash day", () => {
-  setRenderLook("detailed");
-  try {
-  const view = new FlatLayer();
-  const snapshots = (["make", "wash", "leave"] as const).map(habit => {
-    const read = (minute: number) => {
-      const state = linenAt({ ...plan, habit }, minute), bodies = { traffic: [], pending: false };
-      const room = view.prepare({ beds: [state], fixtures: [], near: false }, [], bodies, 0);
-      assert.equal(room, undefined);
-      assert.equal(bodies.pending, false);
-      assert.equal(view.visible(null, false), null);
-      const hidden = view.visible(null, true);
-      assert.ok(!hidden?.has("bedding/-1/pad"));
-      return [!!hidden?.has("bedding/-1/sheet"), bodies.traffic.length];
-    };
-    return [read(420), read(451), read(475), read(600)];
-  });
-  const original = [false, 0], folded = [true, 1], bare = [true, 0];
-  assert.deepEqual(snapshots, [[original, folded, original, original], [original, folded, bare, original], [original, folded, folded, folded]]);
-  view.dispose();
-  } finally { setRenderLook("current"); }
+  for (const look of ["current", "pixel", "detailed"] as const) {
+    setRenderLook(look);
+    try {
+      const view = new FlatLayer();
+      const snapshots = (["make", "wash", "leave"] as const).map(habit => {
+        const read = (minute: number) => {
+          const state = linenAt({ ...plan, habit }, minute), bodies = { traffic: [], pending: false };
+          const room = view.prepare({ beds: [state], fixtures: [], near: false }, [], bodies, 0);
+          assert.equal(room, undefined);
+          assert.equal(bodies.pending, false);
+          assert.equal(view.visible(null, false), null);
+          const hidden = view.visible(null, true);
+          assert.ok(!hidden?.has("bedding/-1/pad"));
+          return [!!hidden?.has("bedding/-1/sheet"), bodies.traffic.length];
+        };
+        return [read(420), read(451), read(475), read(600)];
+      });
+      const original = [false, 0], folded = [true, 1], bare = [true, 0];
+      if (look !== "detailed") assert.deepEqual(snapshots, Array(3).fill(Array(4).fill(original)));
+      else assert.deepEqual(snapshots, [[original, folded, original, original], [original, folded, bare, original], [original, folded, folded, folded]]);
+      view.dispose();
+    } finally { setRenderLook("current"); }
+  }
 });
 
 test("the bare ticking has shallow dimples and adjacent stitches stay close in the keeper's hands", () => {

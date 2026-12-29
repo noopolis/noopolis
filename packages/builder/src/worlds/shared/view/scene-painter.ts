@@ -284,7 +284,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         backdrop: backdrop.frame(mesh.backdrop ?? null, c, !overlay?.replaceAll, overlay?.id,
           focus === undefined ? overlay?.focus : focus, sections, lit.day, lit.glow, shadowSun, replacedKeys),
         ...(groundCut && { groundCut }), base, districts: titled,
-        flat, traffic: moving, ...(dots && dots.count > 0 && { dots }), layers,
+        flat, flatFade: home.fade, traffic: moving, ...(dots && dots.count > 0 && { dots }), layers,
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
         water: waterFrame(traffic, motion, c),
         ...(landmarkModels?.length && { landmarkModels }),

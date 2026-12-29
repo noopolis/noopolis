@@ -87,6 +87,23 @@ export function poseResident(dst: Int16Array, draw: PersonCharacterDraw, taller:
   const scale = draw.legs / (bind.hip.y - bind.heel.y), point = (p: Triple) => toBody(p).divideScalar(scale);
   const hips = point(targets.pelvis), pelvis = axes(targets.pelvisFrame), chest = axes(targets.chestFrame), head = axes(targets.headFrame);
   const root = joint(0, bind.hip.y, bind.hip.z);
+  const leaving = targets.kind === "seated" ? 1 - smooth(.02, .98, targets.settled ?? 1) : 0;
+  const seated = hips.clone();
+  const turn = new Quaternion();
+  if (targets.kind === "seated") {
+    const cushion = targets.sofa !== undefined || targets.front !== undefined;
+    hips.y = (targets.seat ?? 0) / scale + (cushion ? .176 : .154);
+    // Sit towards the front edge so the calf can drop past the cushion.
+    hips.z = cushion ? (targets.front ?? targets.sofa!.front) / scale + .035
+      : (targets.floor ?? 0) > 0 ? .266 : .175;
+    if (targets.stand && targets.facing) {
+      const at = point(targets.stand);
+      at.y = (targets.floor ?? 0) / scale + bind.hip.y;
+      hips.lerp(at, leaving);
+      turn.setFromUnitVectors(joint(0, 0, 1), toBody(targets.facing).normalize());
+      for (const q of [pelvis, chest, head]) q.slerp(turn, leaving);
+    }
+  }
   const place = (p: Vector3, pivot: Vector3, turn: Quaternion, at: Vector3) => p.clone().sub(pivot).applyQuaternion(turn).add(at);
   const waist = place(bind.waist, root, pelvis, hips), neck = place(bind.neck, bind.waist, chest, waist);
   put(dst, 0, 0, pelvis, root, hips);
@@ -100,9 +117,17 @@ export function poseResident(dst: Int16Array, draw: PersonCharacterDraw, taller:
     const thigh = mirror(bind.hip), knee = mirror(bind.knee), heel = mirror(bind.heel);
     const s = place(shoulder, bind.waist, chest, waist), h = place(thigh, root, pelvis, hips);
     const e = point(arm.middle), w = point(arm.end), k = point(leg.middle), f = point(leg.end);
+    const tip = point(arm.tip);
+    if (targets.kind === "seated") {
+      const shift = hips.clone().sub(seated);
+      const hang = (x: number, y: number) => joint(sign * x, y, .036).applyQuaternion(turn).add(s);
+      e.add(shift).lerp(hang(.055, -.237), leaving);
+      w.add(shift).lerp(hang(.068, -.455), leaving);
+      tip.add(shift).lerp(hang(.068, -.563), leaving);
+    }
     const upper = aim(shoulder, elbow, s, e), lower = aim(elbow, wrist, e, w);
     const knuckles = taller ? joint(sign * .091, -.083, .058) : joint(sign * .055, -.095, .071);
-    const fingers = aim(wrist, wrist.clone().add(knuckles), w, point(arm.tip));
+    const fingers = aim(wrist, wrist.clone().add(knuckles), w, tip);
     const palm = targets.palms?.[i];
     if (palm) {
       const axis = point(arm.tip).sub(w).normalize();
@@ -124,12 +149,15 @@ export function poseResident(dst: Int16Array, draw: PersonCharacterDraw, taller:
     let foot = aim(heel, heel.clone().add(joint(0, -.048, .166)), f, point(leg.tip));
     if (targets.kind === "seated" || targets.kind === "standing" && draw.held) {
       if (targets.kind === "seated") {
-        f.z = h.z + thigh.distanceTo(knee) + .048;
+        f.z = h.z + thigh.distanceTo(knee) - .032;
         f.x = h.x + sign * .032;
+        if (leaving) f.lerp(joint(sign * .047, 0, .023).applyQuaternion(turn).add(h), leaving);
       }
+      // Shoes have a longer toe than the plain standing look.
+      if (targets.kind === "standing") f.z -= .04;
       f.y = (targets.kind === "seated" ? (targets.floor ?? leg.sole?.[0][1] ?? 0) / scale : 0)
         + heel.y + (taller ? .003 : 0);
-      foot = new Quaternion();
+      foot = new Quaternion().slerp(turn, leaving);
       const direction = f.clone().sub(h), length = direction.length();
       direction.normalize();
       const upperLeg = thigh.distanceTo(knee), lowerLeg = knee.distanceTo(heel);

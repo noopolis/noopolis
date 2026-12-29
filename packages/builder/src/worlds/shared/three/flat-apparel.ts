@@ -33,19 +33,26 @@ function paintHands(mesh: Mesh, tall: boolean, material: RawShaderMaterial): voi
 
 // This body belongs to a resident. Only its two private materials receive the indoor wardrobe.
 // Dress the legs down to the ankles and soften the shoes to socks while the resident is in bed.
-export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, foam = { value: 0 }): void {
+export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, foam = { value: 0 }, eyelids = { value: 0 }): void {
   for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
     if (!(material instanceof RawShaderMaterial)) continue;
     paintHands(mesh, tall, material);
     material.uniforms["inBed"] = sleeping;
+    material.uniforms["eyelids"] = eyelids;
     material.uniforms["lather"] = foam;
     material.vertexShader = material.vertexShader.replace("void main(){", "in float foam; out vec4 garment; out float palmArea; uniform float inBed;\nvoid main(){")
       .replace("ivec4 j=bones();", `ivec4 j=bones();
         palmArea=(j.x>=10 && j.x<30) || (j.x>=34 && j.x<54) ? foam : 0.;
         garment=vec4(p,j.x>=59 || (j.x==0 && p.y<${tall ? ".94" : ".87"}) ? 1. : 0.);
         if(inBed>.5 && (j.x==61 || j.x==64)) p.z*=.84;`);
-    material.fragmentShader = material.fragmentShader.replace("void main(){", "in vec4 garment; in float palmArea; uniform float lather; uniform float inBed;\nvoid main(){")
+    material.fragmentShader = material.fragmentShader.replace("void main(){", "in vec4 garment; in float palmArea; uniform float lather; uniform float eyelids; uniform float inBed;\nvoid main(){")
       .replace("  fragColor=vec4(cityLight", `  vec3 local=garment.xyz;
+  if(eyelids>.5 && local.z>.056 && vKind!=3){
+    vec2 eye=vec2(abs(local.x)-.032,local.y-${tall ? "1.638" : "1.548"});
+    float cover=1.-smoothstep(.76,1.,length(eye/vec2(.020,.011)));
+    float lash=1.-smoothstep(.0006,.002,abs(eye.y+.002-9.*eye.x*eye.x));
+    c=mix(c,mix(vec3(.33,.145,.096),vec3(.049,.024,.021),lash),cover);
+  }
   if(lather>.001 && palmArea>.01 && vKind==0){
     // A film in bind space stays on the moving fingers. Each cell spans 2.4 mm.
     vec2 cell=vec2(local.x+.35*local.z,local.y+.31*local.z)*417.;

@@ -51,7 +51,7 @@ export function washing(seconds: number, dishes: boolean): Hands {
   if (dishes) {
     const centre = dishCentre(t), [x, y] = centre;
     const sponge: Triple = [x + .024 + .042 * rub, y + .048, .03 + .03 * Math.cos(t * 6)];
-    return { act: "scrub", at: [0, 0, .474], left: [x - .093, y + .025, .073],
+    return { act: "scrub", at: [0, 0, .455], left: [x - .093, y + .025, .073],
       right: [sponge[0], sponge[1] + .022, sponge[2]], tools: [
         { name: "dish", at: centre, roll: -.25 }, { name: "sponge", at: sponge }] };
   }
