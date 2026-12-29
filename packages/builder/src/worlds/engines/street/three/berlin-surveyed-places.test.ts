@@ -156,9 +156,9 @@ describe("houses the map only has as an empty outline, or not at all", () => {
     expect(metres(-472, 492)).toBeGreaterThan(31);
     expect(metres(297, -144)).toBeCloseTo(26, 0);
     expect(metres(305, -148)).toBeCloseTo(30, 0);
-    // With the five and seven floors that the register gives them.
+    // With the seven floors that the register gives one, and the three tall rows of windows that a photo shows on the other.
     const floors = (index: number, eave: number): number => { const { ground, storey } = map.buildings[index]!.grid!; return 1 + (eave / CITY_UNIT - ground) / storey; };
-    expect([floors(458, 24.8), floors(5432, 26)].map(Math.round)).toEqual([5, 7]);
+    expect([floors(458, 24.8), floors(5432, 26)].map(Math.round)).toEqual([3, 7]);
     // A school, a pavilion and the glass roof of a yard that the map lacks.
     expect(metres(224, -350)).toBeCloseTo(8.3, 0);
     expect(metres(-690, 50)).toBeCloseTo(4.5, 0);
