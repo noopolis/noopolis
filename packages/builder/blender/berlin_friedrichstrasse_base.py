@@ -1,7 +1,8 @@
 """The stone ground floor of Friedrichstraße below the two glazed walls: piers, four tall windows to a bay, and a ledge."""
 import math
 
-from berlin_friedrichstrasse_plan import PLAN, Kit
+from berlin_friedrichstrasse_plan import PLAN
+from station_kit import Kit
 
 GROUND = -7.2
 # The top below the north wall, the south wall and the two ends, and how far the stone and the piers stand out.

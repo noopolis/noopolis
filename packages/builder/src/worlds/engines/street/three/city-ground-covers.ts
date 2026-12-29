@@ -12,12 +12,26 @@ import { RoadCover, splitBy } from "./city-ground-walk-cut.ts";
 
 // Land this far under the hill is the bed of a river: a square on the bank stays up.
 const BED = 0.7;
+// Every cover is drawn this much past its outline (5 mm), so no rounding leaves a line of bare earth along its edge.
+const RIM = 0.002;
+
+/** A ring moved out by RIM, a hole by as much into itself. */
+function rimmed(ring: readonly Point2[], hole: boolean): Point2[] {
+  const area = ring.reduce((sum, [x, z], i) => { const [u, v] = ring[(i + 1) % ring.length]!; return sum + x * v - u * z; }, 0);
+  const side = area > 0 === hole ? -RIM : RIM;
+  return ring.map(([x, z], i) => {
+    const a = ring[(i + ring.length - 1) % ring.length]!, b = ring[(i + 1) % ring.length]!;
+    const out = ([ax, az]: Point2, [bx, bz]: Point2): Point2 => { const length = Math.hypot(bx - ax, bz - az) || 1; return [(bz - az) / length, (ax - bx) / length]; };
+    const [px, pz] = out(a, [x, z]), [qx, qz] = out([x, z], b);
+    return [x + (px + qx) * side, z + (pz + qz) * side];
+  });
+}
 
 /** Lays each cover on the land its tile has drawn, as far as that land reaches. */
 export function* drawCoversOnLandInSteps(sink: GroundSink, covers: readonly MapCover[], palette: GroundPalette, map: CityMap): WorkSteps<void> {
   const filed = new RoadCover(), owner = new Map<object, number>(), pieces: Point3[][][] = covers.map(() => []);
   covers.forEach((cover, i) => {
-    for (const corners of triangulate(cover.rings)) {
+    for (const corners of triangulate(cover.rings.map((ring, k) => rimmed(ring, k > 0)))) {
       const triangle = filed.add(...corners);
       if (triangle) owner.set(triangle, i);
     }

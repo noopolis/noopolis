@@ -25,6 +25,7 @@ import { romeAventineLandmarks } from "./rome-aventine-landmark-builders.ts";
 import { romeCaelianLandmarks } from "./rome-caelian-landmark-builders.ts";
 import { romeEsquilineBLandmarks } from "./rome-esquiline-b-landmark-builders.ts";
 import { romeEsquilineLandmarks } from "./rome-esquiline-landmark-builders.ts";
+import { romeQuirinalLandmarks } from "./rome-quirinal-landmark-builders.ts";
 import {
   basilicaMaxentiusFixtures, colosseumEsquilineFixtures, templeVenusRomaFixtures, thermaeTraianiFixtures,
 } from "./rome-esquiline-interiors.ts";
@@ -369,4 +370,5 @@ export const romeLandmarks: Readonly<Record<string, MapLandmark>> = {
   ...romeCaelianLandmarks,
   ...romeEsquilineLandmarks,
   ...romeEsquilineBLandmarks,
+  ...romeQuirinalLandmarks,
 };
