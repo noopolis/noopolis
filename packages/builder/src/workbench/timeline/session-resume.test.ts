@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { RecordedTick } from "./live-replay.ts";
-import { checkpointFrame, resumeWorld } from "./session-resume.ts";
+import { checkpointFrame, editLeg, resumeWorld, savedCrowdStart } from "./session-resume.ts";
 
 test("resume replays commands once and exposes only the settled tick", () => {
   const commands: unknown[] = [], shown: number[] = [];
@@ -37,4 +37,18 @@ test("only a saved observation from the same world and recording can preview a r
   assert.equal(await preview("world-a", { ...frame, frame: { ...frame.frame, tick: 11 } }), null);
   assert.equal(await preview("world-a", frame), frame);
   assert.deepEqual(shown, [12]);
+});
+
+test("a saved session opens with its crowd where it came in, and one saved before that keeps its project's start", () => {
+  assert.deepEqual(savedCrowdStart({ tick: 900, crowdFrom: 48 }), { from: 48 });
+  assert.deepEqual(savedCrowdStart({ tick: 20, crowdLater: true }), { from: 20 }, "closed before its crowd was in");
+  assert.deepEqual(savedCrowdStart({ tick: 900 }), { from: 0 }, "a record from before crowds came in late");
+});
+
+test("a leg stops for a road the visitor closed, and does an earlier day's at once", () => {
+  const road = { id: "bridge", closed: true }, seek = (tick: number) => ({ type: "seek", tick, fidelity: "full" });
+  assert.deepEqual(editLeg([{ at: 7, road }], 0, 0, 30), { done: 0, send: [seek(7)] });
+  assert.deepEqual(editLeg([{ at: 7, road }], 0, 7, 30), { done: 1, send: [{ type: "road", ...road }, seek(30)] });
+  assert.deepEqual(editLeg([{ at: 7, road }], 0, 0, 130, 100), { done: 1, send: [{ type: "road", ...road }, seek(130)] });
+  assert.deepEqual(editLeg([{ at: 40, road }], 0, 7, 30), { done: 0, send: [seek(30)] }, "not before its tick");
 });

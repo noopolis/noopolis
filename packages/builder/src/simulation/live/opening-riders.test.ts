@@ -41,3 +41,16 @@ test("people under way are counted as travelling until they are there, and nobod
   assert.deepEqual([0, 6, 12, 25, 30].map((tick) => crowd(tick).travelling), [65, 45, 53, 45, 5]);
   for (const tick of [0, 6, 12, 25, 30]) assert.equal(crowd(tick).at["work"]! + crowd(tick).travelling, 105);
 });
+
+test("riders whose stretch no vehicle is on sit in the next one to come, and ride to their own stop", () => {
+  const first = under()(sample(0, [body("far", { nextStop: "a", progress: .1 }), body("near", { nextStop: "a", progress: .9 })])).bodies!;
+  assert.deepEqual(first.map(({ passengers }) => passengers!.length), [0, 10]);
+});
+
+test("people left at a full stop are still on their way after they were due", () => {
+  const carry = openingRiders({ walks: { work: [[0, 6, 20]] }, lines: { line: { stops, capacity: 5 } }, counts: { crowd: 500 },
+    rides: [{ cohort: "crowd", line: "line", board: "b", alight: "c", people: 20, at: 0, due: { place: "work", until: 6 } }] });
+  const at = (tick: number, where: Partial<SimBody>) => carry(sample(tick, [body("car", where)]), []).crowd!.travelling;
+  assert.equal(at(0, { nextStop: "b", progress: .5 }), 25);
+  assert.equal(at(7, { stop: "b" }), 5 + 15, "five got on, fifteen wait on");
+});

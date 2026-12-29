@@ -48,6 +48,8 @@ export interface PlayedClock {
 
 // How far the clock goes while a session steps one tick before that session, sent twice its gap ahead, falls further behind.
 const TOO_SLOW = 0.6;
+// The pace to expect of a session whose crowd has just come in: a low one, as its next leg measures it.
+const OPENED = 0.1;
 
 export interface Handover {
   /** Whether a session is catching up to take over. */
@@ -124,10 +126,12 @@ export function useHandover(): Handover {
       };
       const behind = (at: number): void => {
         const now = clock().tick, [pace, distance] = legAim(now - legClock, stepped, at - legFrom, now - at);
+        // The leg its crowd came in on tells how long a crowd takes to open, not how fast this one plays.
+        const opened = legFrom < crowdFrom && at >= crowdFrom;
         // Its crowd is in and it is hardly faster than the clock: this machine never catches up. A later crowd does.
         if (missed && crowdFrom && legFrom >= crowdFrom && pace > TOO_SLOW) { stop(); return missed(); }
         waitsAt = null; waiting = null; legFrom = at;
-        aim(at, pace, distance);
+        aim(at, opened ? Math.min(pace, OPENED) : pace, distance);
       };
       const settle = (at: number): void => {
         const now = clock().tick;

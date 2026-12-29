@@ -10,6 +10,7 @@ import { entryRef, parseRegistryIndex, validateSociety, type Society } from "@no
 import registry from "@noopolis/registry/registry.json" with { type: "json" };
 import { registryDocument } from "../catalog/index.ts";
 import { amsterdamSociety } from "../cities/index.ts";
+import type { CrowdStart } from "../live/crowd-start.ts";
 import { attachCompileWorker, prepareLoadedSession, prepareSession, type CompileCache, type CompileReply, type CompileRequest, type PreparedInput } from "../live/session-compile.ts";
 
 const projects = parseRegistryIndex(registry).entries.filter((entry) => entry.kind !== "behavior" && entry.kind !== "layout" && entry.kind !== "blueprint" && entry.kind !== "population").map((entry) => entryRef(entry));
@@ -99,13 +100,13 @@ test("a crowd compiles later: an early ask answers without the crowd, and each i
   worker.on("message", (data: CompileRequest) => port.onmessage?.({ data }));
   attachCompileWorker(port, cache);
   let id = 0;
-  const ask = (project: Society, early: boolean | "if-needed"): Promise<PreparedInput> => new Promise((done) => {
+  const ask = (project: Society, early: boolean | "if-needed", start?: CrowdStart): Promise<PreparedInput> => new Promise((done) => {
     const asked = ++id;
     const take = (data: CompileReply): void => {
       if (data.type === "compiled" && data.id === asked) { page.off("message", take); done(data.prepared); }
     };
     page.on("message", take);
-    page.postMessage({ type: "compile", id: asked, project, early } satisfies CompileRequest);
+    page.postMessage({ type: "compile", id: asked, project, early, start } satisfies CompileRequest);
   });
   try {
     const project = validateSociety(registryDocument("society/amsterdam-ndsm"));
@@ -124,5 +125,10 @@ test("a crowd compiles later: an early ask answers without the crowd, and each i
     assert.equal(JSON.stringify(await ask(project, "if-needed")), JSON.stringify(whole), "a returning visitor gets the whole cached session first");
     assert.equal(JSON.stringify(await ask(project, true)), JSON.stringify(without), "kept apart from the whole session");
     assert.equal(JSON.stringify(await ask(project, false)), JSON.stringify(whole));
+    // The crowd that comes in while the first session plays: at a tick the clock has not reached yet, and kept under it.
+    const asked = Date.now(), late = await ask(project, false, { tick: 10, at: asked, rate: 1 / 250 }), from = late.input!.settings.crowdFrom!;
+    assert.ok(from >= 10 + (Date.now() - asked) / 250 - 1, `crowd at ${from} after ${Date.now() - asked} ms`);
+    assert.equal(JSON.stringify(await ask(project, "if-needed", { from })), JSON.stringify(late), "a reload opens the same session");
+    assert.equal(kept.size, 3);
   } finally { page.close(); worker.close(); }
 }, 120_000);
