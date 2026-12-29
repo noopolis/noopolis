@@ -17,13 +17,19 @@ vec4 sampleHouseMap(sampler2D mapTex,vec3 N,vec3 p,float inward){
 
 /** `fronts`: the wall also knows the fronts a photo has shown (front-kind-chunks.ts). */
 const facadeColours = (fronts: boolean): string => `${houseColorUniforms}
+vec3 houseWallSeen=vec3(.8);
 vec3 applyHouseWall(vec3 base,vec3 N,vec3 p,float style){
-  if(houseColorOn<.5||${fronts ? "(style>3.5&&!frontKnown)" : "style>3.5"})return base;
-  vec4 hw=sampleHouseMap(houseWallMap,N,p,.55);${fronts ? "\n  houseWallKnown=hw.a>.5||frontKnown;" : ""}
-  return hw.a>.5?hw.rgb:base;
+  // Berlin's table (2) holds churches, works and glass fronts too; elsewhere they keep the colour of the look.
+  if(houseColorOn<.5||(style>3.5&&houseColorOn<1.5${fronts ? "&&!frontKnown" : ""}))return base;
+  vec4 hw=sampleHouseMap(houseWallMap,N,p,.55);
+${fronts ? `  // Berlin's table holds every house: a corner too thin for the map is still of the plaster beside it.
+  houseWallKnown=hw.a>.5||frontKnown||houseColorOn>1.5;
+` : ""}  houseWallSeen=hw.a>.5?hw.rgb:base;
+  return houseWallSeen;
 }
 vec3 applyHouseTrim(vec3 base,vec3 N,vec3 p,float style){
   if(houseColorOn<.5||style<.5||style>3.5)return base;
+  if(houseColorOn>1.5)return min(houseWallSeen*1.08,vec3(1.)); // Berlin's frames are plaster as the wall is, a little lighter.
   vec4 ht=sampleHouseMap(houseTrimMap,N,p,.55);
   return ht.a>.5?ht.rgb:base;
 }`;
@@ -65,6 +71,7 @@ vec3 applyHouseGableWall(vec3 ink,vec3 N,vec3 p,float cover,float traffic,float 
   // Fired red paint of a model: less red than it was mixed, as the brick in our street photos. Amsterdam only (1), not Berlin (2).
   bool dutch=houseColorOn<1.5,fired=dutch&&ink.r>.34&&ink.r-ink.g>.06&&ink.g>ink.r*.38&&ink.g<ink.r*.70&&ink.b>ink.g*.74;
   vec3 plain=fired?plainBrick(mix(vec3(dot(ink,vec3(.3,.59,.11))),ink,.72)*.88,N,p,footprint):ink;
+  if(!dutch&&abs(N.y)>.08)return ink; // Berlin's churches are in the table: their steep spires and domes are roofs, no walls.
   if(p.y<1.8)return plain;
   if(min(ink.r,min(ink.g,ink.b))>.56||max(ink.r,max(ink.g,ink.b))<.15)return plain;
   if(!dutch&&ink.g>ink.r&&ink.g>ink.b&&ink.g<.34&&ink.g-ink.r<.04)return ink; // An iron balcony rail.

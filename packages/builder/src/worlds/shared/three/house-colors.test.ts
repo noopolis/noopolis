@@ -50,7 +50,13 @@ describe("HouseColorSurface", () => {
   it("exports valid GLSL facade and gable colour lookup helpers", () => {
     expect(houseColorFacadeChunk).toContain("applyHouseWall");
     expect(houseColorFacadeChunk).toContain("applyHouseTrim");
+    // Berlin (2) knows every wall, so that no thin corner turns to brick between plaster.
+    expect(houseColorFacadeChunk).toContain("houseWallKnown=hw.a>.5||frontKnown||houseColorOn>1.5;");
+    // Its frames follow the wall itself: one colour for all windows of a house.
+    expect(houseColorFacadeChunk).toContain("if(houseColorOn>1.5)return min(houseWallSeen*1.08,vec3(1.));");
     expect(houseColorGableChunk).toContain("applyHouseGableWall");
+    // The spire of a church does not wear the colour of its walls.
+    expect(houseColorGableChunk).toContain("if(!dutch&&abs(N.y)>.08)return ink;");
   });
 
   it("gives the canal's mirror the measured colours, and leaves the plain walls of every other view alone", () => {

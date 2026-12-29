@@ -38,8 +38,14 @@ vec3 sampleWallSurface(
     tile = layer < 1.5 ? 1.85 : (layer < 2.5 ? 1.45 : 2.4);
     bump = layer < 2.5 ? 0.54 : 0.36;
   }
-  // A Berlin front is plaster, where it is not cut stone.
-  if (houseWallKnown && facadeMode > 1.5 && facadeMode < 2.5) { layer = frontStone ? 1.0 : 3.0; tile = frontStone ? 1.9 : 2.4; bump = 0.36; }
+  // A Berlin front is plaster, where it is not cut stone or as red as only brick is. A church or a palace has no painted
+  // plaster, so a brown red is brick there already.
+  if (houseWallKnown && facadeMode > 1.5 && facadeMode < 2.5) {
+    bool church = style > 3.5 && style < 4.5;
+    bool brick = !frontStone && baseAlbedo.r > (church || frontPalace ? 1.15 : 1.42) * baseAlbedo.g && baseAlbedo.r < 0.75;
+    bool cut = (frontStone && !frontPalace) || (!brick && church);
+    layer = cut ? 1.0 : (brick ? 2.0 : 3.0); tile = cut ? 1.9 : (brick ? 1.45 : 2.4); bump = 0.36;
+  }
   vec2 uv = vec2(along * bay / tile + seed * 0.137, up / tile + seed * 0.073);
   vec3 modAlb = texture(detailAlb, vec3(uv, layer)).rgb * 2.0;
   vec4 nrm = texture(detailNrm, vec3(uv, layer));

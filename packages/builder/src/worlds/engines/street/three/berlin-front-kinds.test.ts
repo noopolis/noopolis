@@ -1,13 +1,17 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { CITY_UNIT } from "@noopolis/model";
 import { loadCityRoofFaces } from "#city-maps";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { facadeDetailedFragmentShader, facadeFragmentShader } from "../../../shared/three/index.ts";
 import { cityMap, type CityMap } from "../layout/city-map-data.ts";
+import { mapLandmark } from "../layout/city-map-landmarks.ts";
 import { withRealRoofs } from "../layout/city-map-real-roofs.ts";
 import { frontStyle } from "../layout/facade-bays.ts";
 import { Front, frontOf, frontSeed, hasPart, shaderHeight } from "../layout/surveyed-fronts.ts";
 import { drawAltbauFront } from "./city-backdrop-altbau.ts";
+import { pilasterRuns } from "./city-backdrop-palace.ts";
 import { shellOf } from "./city-backdrop-buildings.ts";
 import { facadeWall } from "./city-backdrop-facades.ts";
 import type { BackdropSink, FacadeSink } from "./city-backdrop-sink.ts";
@@ -91,6 +95,97 @@ describe("Berlin fronts a street photo has shown", () => {
     expect(Math.min(...along(Front.slab | Front.balconies | Front.last))).toBeGreaterThan(0.8);
     expect(Math.max(...along(Front.slab | Front.balconies | Front.last))).toBeGreaterThan(10.7);
     expect(hasPart(roofed.buildings[1255]!.front!, Front.last)).toBe(true);
+  });
+
+  it("gives a palace its cornice, and pilasters only where the photo has them", () => {
+    const shafts = (front: number): number[] => dress(front, 30).parts.filter((p) => Math.abs(p[2] + 0.13) < 1e-6).map((p) => p[0]);
+    expect(out(dress(Front.palace, 30).parts)).toBeCloseTo(0.32, 5);
+    expect(shafts(Front.palace)).toEqual([]);
+    const middle = shafts(Front.palace | Front.pilasters), whole = shafts(Front.palace | Front.colonnade);
+    expect(middle.length).toBeGreaterThan(0);
+    expect(Math.min(...middle)).toBeGreaterThan(8);
+    expect(Math.max(...middle)).toBeLessThan(22);
+    expect(Math.min(...whole)).toBeLessThan(0.1);
+    expect(Math.max(...whole)).toBeGreaterThan(29.9);
+    expect(Math.max(...dress(Front.palace | Front.railing, 30).parts.map((p) => p[1]))).toBeGreaterThan(9.3);
+  });
+
+  it("puts the pilasters on the part that stands out in the middle of a long front, not on a wing or in a yard", () => {
+    const line = (x0: number, x1: number, z: number): ExposedEdge => ({ index: 0, a: [x0, z], b: [x1, z], length: x1 - x0 });
+    const wing = line(0, 15, 0), part = line(15, 27, -0.6), far = line(27, 42, 0), yard = line(5, 40, 9);
+    const runs = pilasterRuns([wing, part, far, yard], false, (e) => Math.round(e.length / 2));
+    expect(runs).toEqual([{ edge: part, first: 0, last: 6 }]);
+    expect(pilasterRuns([wing, part, far, yard], true, () => 1).map((r) => r.edge)).toEqual([wing, far, part]);
+  });
+
+  it("dresses no dome and no part on a roof, and goes on with the storeys on a part over a gateway", () => {
+    const hall = roofed.buildings[4149]!, drum = roofed.buildings[8776]!, castle = roofed.buildings[5373]!;
+    expect([drum.partOf, castle.front !== undefined]).toEqual([hall.index, true]);
+    for (const [part, whole] of [[drum, hall], [roofed.buildings[8494]!, castle], [roofed.buildings[8499]!, castle]] as const) {
+      expect(part.roof).toBe("dome");
+      expect(shellOf(part, whole, "berlin").front, String(part.index)).toBeUndefined();
+    }
+    const over = shellOf({ ...castle, base: 2.4 }, castle, "berlin");
+    expect(over.front).toBe(castle.front);
+    expect(over.grid!.ground + 2.4).toBeCloseTo(castle.grid!.ground, 6);
+    expect(shellOf({ ...castle, base: 6 }, castle, "berlin").front).toBeUndefined();
+  });
+
+  it("paints the houses the map lacks, and a part of a house as its house", () => {
+    const added = roofed.buildings.slice(map.buildings.length).filter((b) => b.use !== "works" || b.paint);
+    expect(added.length).toBeGreaterThan(1000);
+    expect(added.filter((b) => !b.paint).map((b) => b.index)).toEqual([]);
+    // The gables of the Deutscher Dom are of its stone, not of a church's red brick.
+    const dom = roofed.buildings.find((b) => b.name === "Deutscher Dom")!, gable = roofed.buildings.find((b) => b.partOf === dom.index && b.paint)!;
+    const [r, g] = shellOf(gable, dom, "berlin").wall;
+    expect(r / g).toBeLessThan(1.2);
+  });
+
+  it("draws the Abgeordnetenhaus as a palace with round windows in a base of large stones", () => {
+    const front = roofed.buildings[458]!.front!;
+    expect(frontOf(front)).toBe(Front.palace);
+    for (const part of [Front.arches, Front.stone, Front.pilasters]) expect(hasPart(front, part)).toBe(true);
+    expect(hasPart(roofed.buildings[5366]!.front!, Front.rounds)).toBe(true);
+    // Shops and arches together, which no other front has, tell the shader.
+    expect(frontSeed(255, front)).toBe(15 + 32 * 15);
+    expect(roofed.buildings.filter((b) => b.front && frontOf(b.front) !== Front.palace && hasPart(b.front, Front.shops) && hasPart(b.front, Front.arches))).toEqual([]);
+    expect(facadeDetailedFragmentShader).toContain("frontPalace");
+  });
+
+  it("has a measured colour for every house, one for all parts of a building", () => {
+    const file = path.resolve(import.meta.dirname, "../../../../../../registry/cities/berlin/house-colors.json");
+    const { wall } = JSON.parse(readFileSync(file, "utf8")) as { wall: string }, bytes = Buffer.from(wall, "base64");
+    const colour = (i: number): string => bytes.subarray(i * 3, i * 3 + 3).join();
+    // A landmark (the Dom, the Rotes Rathaus) is a model with its own paint, its copper and its gilt too.
+    const modelled = map.buildings.filter((b) => mapLandmark(map, map.buildings[b.partOf ?? b.index]!));
+    expect(modelled.length).toBeGreaterThan(150);
+    expect(modelled.filter((b) => colour(b.index) !== "0,0,0")).toEqual([]);
+    const own = new Set(modelled), houses = map.buildings.filter((b) => !own.has(b) && !b.outline && !b.hidden && !b.shed && !["houseboat", "church", "ruin"].includes(b.use));
+    expect(houses.filter((b) => colour(b.index) === "0,0,0")).toEqual([]);
+    const parts = houses.filter((b) => b.partOf !== undefined && colour(b.partOf) !== "0,0,0");
+    expect(parts.length).toBeGreaterThan(500);
+    expect(parts.filter((b) => colour(b.index) !== colour(b.partOf!)).map((b) => b.index)).toEqual([]);
+    // As different as they are in the pictures from the air: neither one grey nor all brown.
+    const light = houses.map((b) => bytes[b.index * 3 + 1]!).sort((a, b) => a - b), at = (q: number): number => light[Math.floor(light.length * q)]!;
+    expect(at(0.9) - at(0.1)).toBeGreaterThan(70);
+    expect(houses.filter((b) => bytes[b.index * 3]! > 1.5 * bytes[b.index * 3 + 2]!).length / houses.length).toBeLessThan(0.12);
+  });
+
+  it("takes a church from its sunny side: light sandstone at the Gendarmenmarkt, brick where it is brick", () => {
+    const file = path.resolve(import.meta.dirname, "../../../../../../registry/cities/berlin/house-colors.json");
+    const { wall } = JSON.parse(readFileSync(file, "utf8")) as { wall: string }, bytes = Buffer.from(wall, "base64");
+    const named = (name: string): number[] => { const { index } = map.buildings.find((b) => b.name === name)!; return [...bytes.subarray(index * 3, index * 3 + 3)]; };
+    const luma = ([r, g, b]: number[]): number => 0.299 * r! + 0.587 * g! + 0.114 * b!;
+    for (const pair of [["Französischer Dom", "Französische Friedrichstadtkirche"], ["Deutscher Dom", "Neue Kirche"]]) {
+      expect(luma(named(pair[0]!))).toBeGreaterThan(165);
+      expect(named(pair[0]!)).toEqual(named(pair[1]!));
+    }
+    expect(luma(named("Prinzessinnenpalais"))).toBeGreaterThan(180);
+    // Brick for the shader: as red as its own rule for churches asks.
+    const least = Number(/church \|\| frontPalace \? ([\d.]+)/.exec(facadeDetailedFragmentShader)![1]);
+    const [r, g] = named("Friedrichswerdersche Kirche"), [stoneR, stoneG] = named("Deutscher Dom");
+    expect(r! / g!).toBeGreaterThan(least);
+    expect(stoneR! / stoneG!).toBeLessThan(least);
   });
 
   it("tells the shader of the Detailed look, and only that one", () => {

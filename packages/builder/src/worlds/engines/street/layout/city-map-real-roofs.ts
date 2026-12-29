@@ -47,6 +47,9 @@ function roofReader(file: RealRoofsFile): (box: MapBox) => ReadRoof {
   };
 }
 
+// A wall's colour from 0xRRGGBB.
+const wallPaint = (color: number): readonly [number, number, number] => [(color >> 16) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255];
+
 // Half a post's width (units).
 const POST = 0.07;
 
@@ -123,8 +126,8 @@ export function* withRealRoofsInSteps(map: CityMap, file: RealRoofsFile): WorkSt
     if (known) buildings[known.index] = { ...known, front: file.fronts![i + 1]! };
   }
   for (let i = 0; i + 1 < (file.walls?.length ?? 0); i += 2) {
-    const known = buildings[local(file.walls![i]!)], color = file.walls![i + 1]!;
-    if (known) buildings[known.index] = { ...known, paint: [(color >> 16) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255] };
+    const known = buildings[local(file.walls![i]!)];
+    if (known) buildings[known.index] = { ...known, paint: wallPaint(file.walls![i + 1]!) };
   }
   for (let i = 0; i + 3 < (file.grids?.length ?? 0); i += 4) {
     const known = buildings[local(file.grids![i]!)], [bay, ground, storey] = [1, 2, 3].map((k) => file.grids![i + k]! * TOWER_STEP);
@@ -147,7 +150,7 @@ export function* withRealRoofsInSteps(map: CityMap, file: RealRoofsFile): WorkSt
     if (!pointInRing(centre, map.outline)) continue;
     const like = houseBeside(map, box, centre);
     const building: MapBuilding = { index: buildings.length, rings, use: like?.use ?? "works", roof: "flat", top: 0, base: 0, year: like?.year ?? 0,
-      centre, box, ...(cover && { cover }) };
+      centre, box, ...(cover && { cover }), ...(file.extraWalls && { paint: wallPaint(file.extraWalls[i]!) }) };
     building.top = roofRange(putUnder(building, roof), rings)[1];
     const gate = gates.get(i), house = gate && buildings[gate[0]];
     if (gate && !house) continue;

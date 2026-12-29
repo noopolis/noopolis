@@ -3,15 +3,21 @@
 // Berlin fronts the parts that stand out (three/city-backdrop-altbau.ts).
 
 /** The kind is the low three bits: an old plaster house with stone frames and hoods, a slab of large panels, a grid
- *  with tall glass, a plain plaster house. Every part is a bit of its own; `last` counts the loggias of a slab from the
- *  far end of its front. */
-export const Front = { old: 1, slab: 2, grid: 3, plain: 4, shops: 8, arches: 16, balconies: 32, bays: 64, stone: 128, last: 256 } as const;
+ *  with tall glass, a plain plaster house, a palace (city-backdrop-palace.ts): a base under a main floor of tall
+ *  windows with pediments and a low top floor. Every part is a bit of its own; `last` counts the loggias of a slab from
+ *  the far end of its front. A palace has round windows in its base (`arches`) or on its main floor (`rounds`), a base of
+ *  large stones (`stone`), a railing on its cornice, and pilasters over the middle part or over the whole front. */
+export const Front = { old: 1, slab: 2, grid: 3, plain: 4, palace: 5, shops: 8, arches: 16, balconies: 32, bays: 64, stone: 128, last: 256,
+  pilasters: 512, colonnade: 1024, rounds: 2048, railing: 4096 } as const;
 
 export const frontOf = (front: number): number => front & 7;
 export const hasPart = (front: number, part: number): boolean => (front & part) !== 0;
 
-/** The house's seed with what the shader draws of the front in its four high bits. */
-export const frontSeed = (seed: number, front: number): number => (seed & 31) + 32 * (
+/** The house's seed with what the shader draws of the front in its four high bits. Shops and arches together are a
+ *  palace: its base has the other two, and the round windows of its main floor take one more bit. */
+export const frontSeed = (seed: number, front: number): number => frontOf(front) === Front.palace
+  ? (seed & 15) + (hasPart(front, Front.rounds) ? 16 : 0) + 32 * (3 + (hasPart(front, Front.arches) ? 4 : 0) + (hasPart(front, Front.stone) ? 8 : 0))
+  : (seed & 31) + 32 * (
   (hasPart(front, Front.shops) ? 1 : 0) + (hasPart(front, Front.arches) ? 2 : 0)
   + (frontOf(front) === Front.slab ? 4 : 0) + (hasPart(front, Front.stone) ? 8 : 0));
 
@@ -20,6 +26,12 @@ export const frontSeed = (seed: number, front: number): number => (seed & 31) + 
 export interface FrontGrid { bay: number; ground: number; storey: number }
 /** The storeys the facade shader draws (shared/three/facade-shader.ts), and those of a front without a measured grid. */
 export const SHADER_GRID = { ground: 1.65, storey: 1.3 } as const;
+/** The front that a part of a building wears, its storeys at the heights of the building's own: none on a dome or on a
+ *  part that starts over the ground floor. */
+export function partFront({ front, grid }: { front?: number; grid?: FrontGrid }, { base, roof }: { base: number; roof: string }): { front: number; grid: FrontGrid | undefined } | undefined {
+  if (!front || roof === "dome" || base > (grid ?? SHADER_GRID).ground - 0.4) return undefined;
+  return { front, grid: grid && { ...grid, ground: grid.ground - base } };
+}
 /** A height over a front's foot in the shader's storeys: a wall's own floors then fall on the shader's. The ground floor
  *  has a scale of its own, so a wall is cut at its top (three/city-backdrop-wall-pieces.ts). */
 export const shaderHeight = (grid: FrontGrid | undefined, up: number, ground = !!grid && up < grid.ground): number =>
