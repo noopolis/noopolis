@@ -21,7 +21,7 @@ export function liveAccidents(input: SessionInput, meta: SessionTrafficMeta | un
       ? { ...change, closed: true } : change);
     return mergeRoadChanges(result, active.flatMap(a => changes.some(c => c.section === a.section && c.tick <= a.clear) ? restore(a) : []));
   }
-  function observe(sample: SimSample, events: SimEvent[]) {
+  const observe = (sample: SimSample, events: SimEvent[]) => {
     const flow = sample.flows?.through;
     if (!flow) return;
     if (flow.from !== from) {
@@ -47,6 +47,6 @@ export function liveAccidents(input: SessionInput, meta: SessionTrafficMeta | un
       const minute = (settings.startMinute + a.contact * minutesPerTick) % 1440;
       events.push({ kind: "road.accident", event_id: "accident/" + a.seed, payload: { tick: sample.tick, content, value: { at: a.impact, minute } } });
     }
-  }
+  };
   return Object.assign(observe, { roads });
 }

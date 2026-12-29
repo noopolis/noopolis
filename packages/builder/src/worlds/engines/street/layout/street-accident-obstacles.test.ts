@@ -27,3 +27,12 @@ test("the incident planner keeps the full drive clear of trunks, poles and groun
   assert.equal(run(false).length, 1);
   assert.equal(run(true).length, 0);
 });
+
+test("a van can clip a post with its nose while its centre follows a clear bend", () => {
+  const town = cityMap("berlin");
+  const route = { index: 0, points: Float32Array.of(0, 0, 4, 0, 4, 4), cumLen: Float32Array.of(0, 4, 8),
+    headings: Float32Array.of(0, Math.PI / 4, Math.PI / 2), length: 8, minX: 0, maxX: 4, minZ: 0, maxZ: 4, busy: 1, signals: [] };
+  const obstacles = roadsideObstacles([route], { ...town, ways: [], water: [], rails: [], cover: [],
+    furniture: [{ at: [4.8, .8], kind: "lamp" }], buildingsNear: () => [], trees: [] });
+  assert.deepEqual(obstacles[0], [4]);
+});

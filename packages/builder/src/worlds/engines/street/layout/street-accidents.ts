@@ -36,13 +36,13 @@ export function streetAccidents(meta: SessionTrafficInput, streets: Streets, see
   const view = buildSessionRoadTraffic(meta), rates = cityAccidentRates(streets.city);
   if (!view?.routes.length || !rates || !meta.road) return;
   const perDay = accidentsPerDay(rates, streetsKm2(view)), name = roadUnder(meta, streets), pace = TOWN * seconds;
-  const taken = new Set<string>();
+  const taken = new Set<string>(), waiting = new Set<number>();
   let day = -1, wishes: AccidentWish[] = [];
   return (flow: ThroughFlow, residents: Record<string, number>): RoadAccident[] => {
     const from = flow.from * seconds, end = from + flow.every * seconds, result: RoadAccident[] = [];
     const today = Math.floor(from / 86400);
     if (day !== today) {
-      taken.clear();
+      taken.clear(); waiting.clear();
       day = today;
       wishes = accidentWishes(perDay, seed, day).map(w => ({ ...w, second: day * 86400 + (w.second - startMinute * 60 + 86400) % 86400 }));
     }
@@ -51,13 +51,19 @@ export function streetAccidents(meta: SessionTrafficInput, streets: Streets, see
     const roads: AccidentStreets = { view, rates, seed, window, scale: PEOPLE_SCALE, tickSeconds: 1 / TOWN,
       obstacles: streets.obstacles, out: () => residents, through: { flow, tick: flow.from, pace } };
     for (const wish of wishes) {
-      if (wish.second < from || wish.second >= end) continue;
-      // Leave time to approach from the road and to finish before the pass ends.
-      const second = Math.min(window[1] - .01, Math.max(window[0], wish.second));
+      // Traffic is counted afresh each quarter. Only a later count in the same local hour
+      // can supply a missing pair. A silent hour cannot create a catch-up crash next hour.
+      const due = wish.second < from && waiting.has(wish.seed)
+        ? wish.second + Math.ceil((from - wish.second) / (end - from)) * (end - from) : wish.second;
+      const hour = (s: number) => Math.floor((s + startMinute * 60) / 3600);
+      if (due < from || due >= end || hour(wish.second) !== hour(due)) continue;
+      const second = Math.min(window[1] - .01, Math.max(window[0], due));
       const kind = wish.kind === "single" || wish.kind === "parked" ? "rear" : wish.kind;
       const made = planMeeting(roads, { ...wish, second, kind }, 0, taken)
         ?? (kind !== "rear" && planMeeting(roads, { ...wish, second, kind: "rear" }, 0, taken));
-      if (!made || made.tick / pace < flow.from + 1 || made.tick / TOWN > last) continue;
+      if (!made) { waiting.add(wish.seed); continue; }
+      waiting.delete(wish.seed);
+      if (made.tick / pace < flow.from + 1 || made.tick / TOWN > last) continue;
       const impact = made.crash.cars[0]!.track, k = Math.round(made.crash.contact / made.crash.step) * 5;
       const point = [made.at[0] + impact[k]! / CITY_UNIT, made.at[1] + impact[k + 1]! / CITY_UNIT] as const;
       const street = name(point[0], point[1], Math.PI / 2 - impact[k + 2]!);

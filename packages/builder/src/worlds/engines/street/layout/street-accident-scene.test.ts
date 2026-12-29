@@ -79,3 +79,12 @@ test("undented cars fit between bumpers, and opposing traffic stays visible in t
   assert.ok(clearOfAccident({ ...car, at: [2, 0, 4], heading: Math.PI }, [car], PEOPLE_SCALE));
   assert.ok(!clearOfAccident({ ...car, at: [2, 0, 4], heading: Math.PI / 2 }, [car], PEOPLE_SCALE));
 });
+
+test("a missed pair can use fresh traffic in the same hour, never a later one", () => {
+  const visit = () => streetAccidents(meta, streets, "town", 0, 15)!;
+  const again = visit(), later = visit();
+  for (const plan of [again, later]) assert.deepEqual(plan({ ...flow, counts: {} }, {}), []);
+  const next = again({ ...flow, from: flow.from + flow.every }, {});
+  assert.equal(next.find(a => a.seed === hit.seed)?.seed, hit.seed);
+  assert.ok(!later({ ...flow, from: flow.from + 2 * flow.every }, {}).some(a => a.seed === hit.seed));
+});
