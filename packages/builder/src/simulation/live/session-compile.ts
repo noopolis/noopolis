@@ -4,7 +4,7 @@
 // so a worker's input is byte-identical to one compiled in the page.
 import { cityEnvironment, compileBrowserSession, type ProjectFiles, type Society } from "@noopolis/model";
 import { parse } from "yaml";
-import { loadStreetData, provideStreetData, streetLayoutParts, type StreetLayoutPart } from "../../worlds/contract/index.ts";
+import { chooseCityData, loadStreetData, provideStreetData, streetLayoutParts, type StreetLayoutPart } from "../../worlds/contract/index.ts";
 import { liveSessionFiles } from "./live-design.ts";
 import { sessionInput } from "./live-input.ts";
 import type { SessionInput } from "./live-types.ts";
@@ -61,6 +61,7 @@ export const prepareLoadedSession = (project: Society, crowd = true): Promise<Pr
 // out: each part of the layout as it is done, then a reply with no part.
 export type CompileRequest = { type: "compile"; id: number; project: Society; early?: boolean | "if-needed" }
   | { type: "lay-out"; id: number; project: Society }
+  | { type: "city-data"; detailed: boolean }
   | { type: "city-map"; city: string; text: string; paged?: Record<string, string> };
 export type CompileReply = { type: "compiled"; id: number; prepared: PreparedInput } | { type: "laid-out"; id: number; part?: StreetLayoutPart };
 
@@ -87,6 +88,7 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
   const compile = (project: Society, crowd = true): Promise<PreparedInput> => loadStreetData(project).catch(() => {})
     .then(() => new Promise((next) => setTimeout(next))).then(() => laying).then(() => prepareLoadedSession(project, crowd));
   port.onmessage = ({ data }) => {
+    if (data.type === "city-data") return chooseCityData(data.detailed);
     if (data.type === "city-map") {
       provideStreetData(data);
       return;

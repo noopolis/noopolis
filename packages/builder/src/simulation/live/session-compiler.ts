@@ -3,7 +3,7 @@
 // second worker compiles the whole session. Each starts with its first request. Where workers are missing (plain
 // Node) or a worker fails, the design compiles (and lays out) in place with the same functions.
 import type { Society } from "@noopolis/model";
-import { adoptStreetLayoutPart, loadStreetData, offlineStreetData, streetLayoutHeavy, type StreetLayoutPart } from "../../worlds/contract/index.ts";
+import { adoptStreetLayoutPart, detailedCityData, loadStreetData, offlineStreetData, streetLayoutHeavy, type StreetLayoutPart } from "../../worlds/contract/index.ts";
 import { crowdCompilesLater, prepareLoadedSession, type CompileReply, type CompileRequest, type PreparedInput } from "./session-compile.ts";
 
 interface Compiler { name: string; worker?: Worker | null; maps: Set<string> }
@@ -16,6 +16,7 @@ const waiting = new Map<number, Request>();
 const laying = new Map<number, (part?: StreetLayoutPart) => void>();
 
 function handOfflineMap(at: Compiler, port: Worker, project: Society): void {
+  port.postMessage({ type: "city-data", detailed: detailedCityData() } satisfies CompileRequest);
   const offline = offlineStreetData(project);
   if (!offline || at.maps.has(offline.city)) return;
   at.maps.add(offline.city);
