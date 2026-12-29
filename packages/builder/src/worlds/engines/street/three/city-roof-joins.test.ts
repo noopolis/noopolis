@@ -13,6 +13,7 @@ import { BackdropSink, FacadeSink } from "./city-backdrop-sink.ts";
 import { EAVE } from "./city-roof-eaves.ts";
 import { roofTrimmer } from "./city-roof-trim.ts";
 import type { TileSpan } from "../../../shared/three/index.ts";
+import { finishSteps } from "../../../core/index.ts";
 
 const map = cityMap("amsterdam");
 // The canal houses round the Herengracht's bend: old, deep and joined wall to wall.
@@ -32,7 +33,7 @@ for (const b of roofed) {
   const [from, to] = spans.get(b.index)!, start = trimmed.floats / 6;
   const [into, at] = trimmed.room((to - from) * 6);
   into.set(roofs.subarray(from * 6, to * 6), at);
-  trim(trimmed, shellOf(b, outlineOf(b) ?? b));
+  finishSteps(trim(trimmed, shellOf(b, outlineOf(b) ?? b)));
   spansOf.set(b.index, [start, trimmed.floats / 6]);
 }
 const flats = trimmed.result();

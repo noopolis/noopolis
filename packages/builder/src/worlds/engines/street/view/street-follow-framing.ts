@@ -1,5 +1,5 @@
 import { orbitAbout, rayOccludesPrism, type SceneCamera, type Vec3 } from "../../../shared/layout/index.ts";
-import type { Backdrop, BuildingPrism, BuildingSection, TrafficInstance } from "../../../shared/three/index.ts";
+import type { BuildingPrism, BuildingSection, CityMesh, TrafficInstance } from "../../../shared/three/index.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
 import { footprintOf } from "./street-occluders.ts";
 
@@ -128,7 +128,7 @@ function societyPrisms(buildings: ReadonlyMap<string, StreetBuilding>): Building
   });
 }
 
-export function followFraming(buildings: ReadonlyMap<string, StreetBuilding>, backdrop: Backdrop | undefined, pane: HTMLElement) {
+export function followFraming(buildings: ReadonlyMap<string, StreetBuilding>, mesh: Pick<CityMesh, "backdrop">, pane: HTMLElement) {
   const society = societyPrisms(buildings);
   let neighborhood: BuildingPrism[] = [], origin: Vec3 | undefined, previousOpen: string | null | undefined;
   let from = natural, goal = natural, started = 0, travel = duration, checked = -Infinity, hits = new Set<BuildingPrism>(), goalHits = new Set<BuildingPrism>();
@@ -143,9 +143,9 @@ export function followFraming(buildings: ReadonlyMap<string, StreetBuilding>, ba
     const now = performance.now(), [x,,z] = pivot;
     if (!origin || opened !== previousOpen || Math.hypot(x - origin[0], z - origin[2]) > 8) {
       const reach = 120, box = [x - reach, x + reach, z - reach, z + reach] as const;
-      const inside = new Set(opened ? backdrop?.buildingsOf(opened) : []);
+      const inside = new Set(opened ? mesh.backdrop?.buildingsOf(opened) : []);
       neighborhood = [...society.filter(b => b.key !== opened && b.box[0] <= box[1] && b.box[1] >= box[0] &&
-        b.box[2] <= box[3] && b.box[3] >= box[2]), ...(backdrop?.nearbyBuildings?.(box) ?? []).filter(b => !inside.has(Number(b.key)))];
+        b.box[2] <= box[3] && b.box[3] >= box[2]), ...(mesh.backdrop?.nearbyBuildings?.(box) ?? []).filter(b => !inside.has(Number(b.key)))];
       origin = pivot; previousOpen = opened; checked = -Infinity;
     }
     const progress = ease((now - started) / travel);

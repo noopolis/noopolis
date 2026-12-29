@@ -28,6 +28,18 @@ test("a raised roof just inside the facade has a side down to the lower roof", (
   expect(sideArea(data, 0.08)).toBeCloseTo(24);
 });
 
+test("a low step between two surveyed faces leans out instead of standing upright as a dark crack", () => {
+  const paint = { cover: 0, color: [0.8, 0.8, 0.7] as const };
+  const steps = (high: number) => mesh({ base: 0, pieces: [
+    { region: [[-1, -1], [5, -1], [5, 7], [-1, 7]], planes: [flat(6)], paint },
+    { region: [[2, -1], [5, -1], [5, 7], [2, 7]], planes: [flat(6 + high)], paint }] } as RoofModel);
+  expect(sideArea(steps(0.3), 2)).toBe(0);
+  // Its foot stands on the lower roof, as far out as the step is high.
+  const xs = [...steps(0.3)].filter((_v, i) => i % 6 === 0);
+  expect(xs.some((x) => Math.abs(x - 1.7) < 1e-6)).toBe(true);
+  expect(sideArea(steps(1), 2)).toBeCloseTo(6);
+});
+
 test("a roof side tapering to a point only emits triangles with area", () => {
   const data = mesh({ base: 2, pieces: [{ region: [[1, -1], [5, -1], [5, 7], [1, 7]], planes: [{ ...flat(2), gz: 1 }] }] });
   let sides = 0;
