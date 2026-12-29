@@ -2,7 +2,7 @@
 // after the first picture of such a city; until it is in, everybody stays as they were.
 import { renderLook } from "../../../core/index.ts";
 import { zoomDetail, type ZoomView } from "../quality.ts";
-import { holding, type Library } from "./frame.ts";
+import { holding, type Library, type PeopleDraws } from "./frame.ts";
 
 const cities: ReadonlySet<string> = new Set(["berlin", "paris", "amsterdam", "tokyo", "florence"]);
 let asked: Promise<void> | undefined, library: Library | undefined, waiting = false;
@@ -28,4 +28,24 @@ export function requestLibrary(): void {
     const [{ readPeople }, { LibraryCrowd: Crowd }, { figureCrown: crown }] = await Promise.all([import("./pack.ts"), import("./crowd.ts"), import("./crown.ts")]);
     library = { data: await readPeople(bytes), Crowd, crown };
   })().catch(() => {}).finally(() => { waiting = false; });
+}
+
+// Use the same twelve-second retention as the bounded pool of close bodies. Dropping
+// the whole renderer on every turn otherwise downloads the same faces on the next step.
+export class StreetPeople {
+  private crowd?: PeopleDraws;
+  private timer?: ReturnType<typeof setTimeout>;
+  use(load: () => PeopleDraws): PeopleDraws {
+    if (this.timer !== undefined) { clearTimeout(this.timer); delete this.timer; }
+    return this.crowd ??= load();
+  }
+  away(detailed: boolean): void {
+    if (!this.crowd) return;
+    if (!detailed) this.dispose();
+    else this.timer ??= setTimeout(() => this.dispose(), 12000);
+  }
+  dispose(): void {
+    clearTimeout(this.timer); delete this.timer;
+    this.crowd?.dispose(); delete this.crowd;
+  }
 }

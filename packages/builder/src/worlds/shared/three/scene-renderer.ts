@@ -14,7 +14,7 @@ import { SunShadowPass, type ShadowCaster } from "./sun-shadow-pass.ts";
 import { FarField } from "./far-field.ts";
 import { BodyDraws } from "./body-draws.ts";
 import { PersonLayer } from "./person-glb-layer.ts";
-import type { PeopleDraws } from "./library/frame.ts";
+import { StreetPeople } from "./library/gate.ts";
 import { StreetCarLayer } from "./street-car-layer.ts";
 import { loadCharacterFile } from "#person-characters";
 import { LandmarkGlbLayer } from "./landmark-glb-layer.ts";
@@ -80,7 +80,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer, bodies.uniforms);
   const looks = new LookPipeline(renderer), canal = new CanalSurface();
   const landmarks = new LandmarkGlbLayer({ prepare: (object, lights) => renderer.compileAsync(object, camera, lights), renderer, sunUniforms: sun.uniforms, eyeDepth: camera.eyeDepth, cityUniforms: () => materials.cityUniforms() });
-  let streetCars: StreetCarLayer | null = null, library: PeopleDraws | null = null;
+  let streetCars: StreetCarLayer | null = null; const library = new StreetPeople();
   const materials = new SceneMaterials({ eyeDepth: camera.eyeDepth, ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   const people = new PersonLayer({ load: loadCharacterFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights) }, materials.cityUniforms());
   const far = new FarField(renderer, materials), dots = new DotDraws(camera.eyeDepth, materials.cityUniforms()), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeLayer(materials.model(true, "solid"));
@@ -297,13 +297,13 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         }
       }
       for (const part of canal.treeCards(canal.reflectsBanks ? frame.backdrop?.trees : null)) mirror(part, trees.colour); for (const hulls of canal.moored(props)) mirror(hulls, materials.model(true, "solid"));
-      if (frame.base) layer(frame.base, true);
-      // Paint frescoes and alpha-blended notices after opaque base places so base geometry never overwrites depthWrite:false decals.
+      if (frame.base) layer(frame.base, true); // Draw decals after opaque places.
       if (frame.backdrop) paintTilePaintings(renderer, frame.backdrop, tiles, materials, emit);
       if (frame.districts) districts(frame.districts, overlay);
       landmarks.emit(list, frame.landmarkModels, frame.lighting, false); // Before the vehicles, whose windows blend over it.
-      if (frame.people) frame.people.moving = (library ??= new frame.people.library.Crowd(frame.people.library.data, materials.cityUniforms(), renderer, camera)).emit(frame.people.figures, frame.view, frame.people.seconds, list, castTraffic ? casters : null);
-      else if (library) { library.dispose(); library = null; }
+      const crowd = frame.people;
+      if (crowd) crowd.moving = library.use(() => new crowd.library.Crowd(crowd.library.data, materials.cityUniforms(), renderer, camera)).emit(crowd.figures, frame.view, crowd.seconds, list, castTraffic ? casters : null);
+      else library.away(detailedLook);
       for (const batch of frame.traffic) moving(batch.alpha, batch.bodies);
       const dotMesh = frame.dots && frame.dots.count > 0 ? dots.prepare(frame.dots, frame.view, frame.reach, frame.lighting, cel ? null : visibility.active) : null;
       if (dotMesh) overlay.push(dotMesh);
@@ -392,7 +392,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       for (const tile of [...tiles.keys()]) dropTile(tile);
       light.dispose();
       for (const part of [far, bodies, people, landmarks, dots, weather, sky, sun, moon, looks, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();
-      streetCars?.dispose(); streetCars = null; library?.dispose(); library = null;
+      streetCars?.dispose(); streetCars = null; library.dispose();
       programs.clear(); pendingUse.length = 0; surface.dispose(scene);
     },
   };

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { pinLook, pinQuality, qualityProfiles } from "../../core/index.ts";
+import { StreetPeople } from "./library/gate.ts";
 import { zoomDetail, zoomVertices, detectTier, noteFrame, renderRatio, resolutionGovernor, resolutionScale, streetPixelRatio } from "./quality.ts";
 
 const gpu = { maxTexture: 16384, software: false };
@@ -157,4 +158,24 @@ test("perspective flights use altitude above local ground, even with a fixed foc
   assert.equal(zoomDetail(canvas, view(160)), 1);
   assert.equal(zoomDetail(canvas, view(120)), 2);
   assert.equal(zoomDetail(canvas, view(12)), 2);
+});
+
+test("the same near pack survives a quick return, then releases once while idle or on a look change", t => {
+  vi.useFakeTimers();
+  t.onTestFinished(() => { vi.useRealTimers(); });
+  const held = new StreetPeople(), dispose = vi.fn(), load = vi.fn(() => ({ emit: () => false, dispose }));
+  const original = held.use(load);
+  held.away(true);
+  vi.advanceTimersByTime(6000);
+  assert.equal(held.use(load), original);
+  vi.advanceTimersByTime(6000);
+  assert.equal(load.mock.calls.length, 1);
+  assert.equal(dispose.mock.calls.length, 0);
+  held.away(true);
+  vi.advanceTimersByTime(12000);
+  assert.equal(dispose.mock.calls.length, 1);
+  assert.notEqual(held.use(load), original);
+  held.away(false);
+  held.dispose();
+  assert.equal(dispose.mock.calls.length, 2);
 });
