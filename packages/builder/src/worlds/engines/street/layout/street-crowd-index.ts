@@ -51,7 +51,8 @@ export interface CrowdPlaceArea {
   readonly step?: { readonly x: number; readonly z: number; readonly height: number };
   // Authored treads inside this square. A share of the standing crowd uses these instead of the plaza knots.
   readonly benches?: readonly { x: number; y: number; z: number; heading: number }[];
-  readonly seats?: readonly { readonly x: number; readonly y: number; readonly z: number }[];
+  /** Seats people of the place may take; with a `shell` the seat stands in the house of a closed bowl (`BleacherSeat`). */
+  readonly seats?: readonly { readonly x: number; readonly y: number; readonly z: number; readonly shell?: unknown }[];
   // Optional walkable polygon for tilted ancient squares so spots cover the full plaza instead of an axis box.
   readonly ring?: readonly Point2[];
 }

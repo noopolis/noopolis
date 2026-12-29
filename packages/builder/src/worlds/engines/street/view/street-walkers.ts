@@ -24,7 +24,7 @@ import type { StreetPose } from "../three/street-movement.ts";
 import { placeRiders } from "../layout/street-cycle-riders.ts";
 import { ROAD_Y } from "../layout/city-map-levels.ts";
 import type { StreetCut } from "./street-playback-types.ts";
-import { ancientWallBlock, outdoorAreas, parkDog, romanStroll } from "./park-activity.ts";
+import { ancientWallBlock, outdoorAreas, parkDog, romanStroll, withoutShowSeats } from "./park-activity.ts";
 import { enamelOf, populationVisuals } from "./street-walker-visuals.ts";
 import { bowlSpectators } from "./bowl-spectators.ts";
 import { venueCulled } from "./venue-shell-cull.ts";
@@ -116,7 +116,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   const { seed, groupCycle, groupBands } = populationVisuals(project);
   // Bodies draw at the scene's body scale; the crowd keeps the street's pace and spacing.
   const scale = drawScale(city), street = city.residentScale ?? 1;
-  const outdoor = outdoorAreas(city), unseated = outdoor.map((area) => area.seats ? { ...area, seats: [] } : area);
+  const outdoor = outdoorAreas(city), noShow = withoutShowSeats(outdoor);
   const roads = city.carriageways?.length ? city.carriageways
     : city.streetPaths?.roads.length ? city.streetPaths.roads
     : city.streetPaths?.road.edges.map(edge => ({ points: [edge.from, edge.to], halfWidth: 2.4 })) ?? [];
@@ -246,7 +246,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         if (!pose.moving && !pose.inside && typeof pose["siteId"] === "string" && outdoorIds.has(pose["siteId"])) staying.set(pose.id, pose);
       }
       const squareBounds = visibleGroundBounds(camera, outdoor[0]?.y ?? 0.33, 12);
-      squareOccupants(minute === undefined || showIsOn(minute) ? outdoor : unseated, staying.values(), crowd?.detail ? undefined : crowd?.at, seed, renderTick, street, squareBounds, (square, existing) => {
+      squareOccupants(minute === undefined || showIsOn(minute) ? outdoor : noShow, staying.values(), crowd?.detail ? undefined : crowd?.at, seed, renderTick, street, squareBounds, (square, existing) => {
         if (crowd?.detail) {
           reserved.push(square);
           if (!speakers.has(square.id) && (square.activity === "talking" || square.activity === "listening")) square = { ...square, activity: "browsing" };
