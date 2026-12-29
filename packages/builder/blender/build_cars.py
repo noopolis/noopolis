@@ -12,6 +12,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import car_cockpit  # noqa: E402
 import car_dash  # noqa: E402
 import car_fit  # noqa: E402
 import car_outside  # noqa: E402
@@ -29,7 +30,9 @@ GROUND, UNDER = .38, .04    # what the street gives back beside the sky's 1, and
 def cabin(c):
     """What stands once inside, and what stands on the left and again, mirrored, on the right."""
     single, pair = car_trim.lining(c)
-    return [*car_seats.front_seat(c, 1), *pair], [*car_seats.bench(c), *car_dash.dashboard(c), *car_dash.steering(c), *car_dash.console(c), *single]
+    bench = car_seats.bench(c) if getattr(c, "rear", True) else []
+    dash = car_cockpit.dashboard(c) if hasattr(c, "style") else car_dash.dashboard(c)
+    return [*car_seats.front_seat(c, 1), *pair], [*bench, *dash, *car_dash.steering(c), *car_dash.console(c), *single]
 
 
 def read_body(path):

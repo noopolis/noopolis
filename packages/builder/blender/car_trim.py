@@ -45,16 +45,22 @@ def grille(r):
 def door(c):
     """The left door from inside."""
     z0, z1 = c.door
+    lift = c.floor - .24
     arm = lambda z, y: .058 * bump(z, y, (z0 + .16, z1 - .46, .655, .700), .035) + .030 * bump(z, y, (z0 + .12, z1 - .40, .56, .70), .10)
-    depth = lambda z, y: .012 + arm(z, y) + .034 * bump(z, y, (.02, z1 - .20, .33, .455), .030) + .006 * bump(z, y, (z0 + .05, z1 - .14, .50, .83), .02) - .014 * ease((z - z1 + .20) / .03)
+    reach = min(1., (c.wall - c.seat_x - .274) / .082) if hasattr(c, "style") else 1.
+    depth = lambda z, y: .012 + reach * arm(z, y - lift) + .034 * bump(z, y, (.02, z1 - .20, .33, .455), .030) + .006 * bump(z, y, (z0 + .05, z1 - .14, .50, .83), .02) - .014 * ease((z - z1 + .20) / .03)
     out = [panel(c, z0, z1, c.floor + .055, depth, (z0 + .07, z1 - .36, .095, .195), "door card")]
     wall = Stand((c.wall, 0, 0), (-1, 0, 0))                                   # x of the stand is the car's -z ahead of a left door
     at = lambda z: -z * np.sign(wall.axes[2, 0] * -1)
-    out += wall.put(grille(.072), "door speaker", x=at(z1 - .115), y=.42, z=.004)
+    out += wall.put(grille(.072), "door speaker", x=at(z1 - .115), y=.42 + lift, z=.004)
     cup = [ring_plate(round_rect(.110, .052, .016), round_rect(.094, .038, .012), .010, "car_plastic"), plate(round_rect(.096, .040, .012), .001, "car_dial").at(0, 0, .002), box((.070, .016, .006), .003, "car_steel", 2).at(.006, 0, .007)]
-    out += wall.put(cup, "door opener", x=at(z1 - .27), y=.775, z=.012)
+    out += wall.put(cup, "door opener", x=at(z1 - .27), y=.775 + lift, z=.012)
     crank = [lathe([(0, 0), (.022, 0), (.021, .010), (.014, .014), (0, .014)], "car_plastic", 16).turn("x", 90), box((.020, .115, .010), .005, "car_plastic", 1).at(0, -.050, .016), tube([(0, -.098, .018), (0, -.098, .046)], np.array([.010, .012]), "car_plastic", 9)]
-    out += wall.put([m.turn("z", -38) for m in crank], "window crank", x=at(z1 - .40), y=.585, z=.034)
+    if hasattr(c, "style"):
+        controls = [box((.007, .026, .016), .002, "car_dial", 1).at(0, 0, q) for q in (-.023, .023)]
+        out += wall.put(controls, "window switch", x=at(z1 - .54), y=.70 + lift, z=.076)
+    else:
+        out += wall.put([m.turn("z", -38) for m in crank], "window crank", x=at(z1 - .40), y=.585, z=.034)
     out += wall.put(tube([(0, 0, 0), (0, .020, 0)], .005, "car_plastic", 8), "lock knob", x=at(z0 + .06), y=float(curve(c.belt)(z0 + .06)) + .006, z=.020)
     return out
 
@@ -66,6 +72,8 @@ def quarter(c):
     depth = lambda z, y: .016 + .030 * bump(z, y, (z0 + .30, z1 - .10, .62, .68), .04) + .006 * bump(z, y, (z0 + .1, z1 - .05, .50, .83), .02)
     out = [panel(c, z0, z1, c.floor + .055, depth, (z0 + .16, z1 - .07, .095, .195), "side panel", (44, 40), house)]
     wall = Stand((c.wall, 0, 0), (-1, 0, 0))
+    if not getattr(c, "rear", True):
+        return out
     return out + wall.put(grille(.060), "rear speaker", x=(z1 - .12) * -np.sign(-wall.axes[2, 0]), y=.52, z=.014)
 
 
@@ -95,16 +103,17 @@ def roof(c):
     out = [lining.called("roof lining", True)]
     z = c.roof_mid[-1][0]
     y = float(middle(z))
+    visor_w = min(.40, float(wide(z)) - .118) if hasattr(c, "style") else .40
     for s in (1, -1):
-        visor = box((.40, .150, .018), .008, "car_lining", 3).turn("x", 90 - 14).at(s * .285, y - .024, z - .108)
-        out += [visor.called("sun visor"), tube([(s * .13, y - .012, z - .030), (s * .46, y - .016, z - .030)], .0045, "car_plastic", 8).called("sun visor")]
+        visor = box((visor_w, .150, .018), .008, "car_lining", 3).turn("x", 90 - 14).at(s * (.085 + visor_w / 2), y - .024, z - .108)
+        out += [visor.called("sun visor"), tube([(s * .13, y - .012, z - .030), (s * (.06 + visor_w), y - .016, z - .030)], .0045, "car_plastic", 8).called("sun visor")]
     out += [box((.10, .022, .075), .008, "car_plastic", 3).at(0, y - .020, z - .10).called("mirror foot"), tube([(0, y - .030, z - .085), (0, c.mirror[1] + .010, c.mirror[2] + .022)], .007, "car_plastic", 10).called("mirror foot")]
     lean = lambda m: m.turn("x", 6).turn("y", 180).at(*c.mirror)
     shell = [[(p[0] * k, p[1] * k, d) for p in round_rect(.235, .062, .026, 5)] for k, d in ((.80, -.026), (.95, -.018), (1, -.004), (1, .004), (.965, .007))]
     out += [lean(loft(shell, "car_plastic", 40)).called("mirror"), lean(plate(round_rect(.222, .050, .021, 5), .001, "car_mirror").at(0, 0, .0072)).called("mirror")]
     lz = -.30
     out += [box((.115, .020, .075), .008, "car_lining", 2).at(0, float(middle(lz)) - .008, lz).called("reading light"), box((.075, .008, .050), .004, "car_print", 2).at(0, float(middle(lz)) - .019, lz).called("reading light")]
-    for s, gz in ((1, -.24), (-1, -.24), (1, -1.0), (-1, -1.0)):
+    for s, gz in ((s, z) for z in ([c.seat_z + .04, c.bench_z + .06] if getattr(c, "rear", True) else [c.seat_z]) for s in (1, -1)):
         gx, gy = s * (float(wide(gz)) - .075), float(side(gz)) + .008
         path = spline([(gx, gy + .010, gz - .10), (gx - s * .018, gy - .022, gz - .080), (gx - s * .024, gy - .032, gz), (gx - s * .018, gy - .022, gz + .080), (gx, gy + .010, gz + .10)], 16)
         out.append(tube(path, .0085, "car_lining", 10).called("grip"))
@@ -126,21 +135,39 @@ def shelf(c):
 def carpet_line(c):
     """The carpet from the side, from the wall before the feet to the bench: (z, y)."""
     y = c.floor
-    return spline([(c.pedal_z + .16, y + .50), (c.pedal_z + .15, y + .30), (c.pedal_z + .10, y + .12), (c.pedal_z, y + .02), (c.pedal_z - .08, y), (-.30, y), (-.62, y), (-.70, y + .02), (-.74, y + .10), (-.75, y + .19)], 44)
+    end = c.bench_z + c.bench_long - .13 if getattr(c, "rear", True) else c.seat_z - .47
+    flat = c.seat_z if hasattr(c, "style") else -.30
+    line = spline([(c.pedal_z + .16, min(y + .50, c.wheel[1] - .277) if hasattr(c, "style") else y + .50), (c.pedal_z + .15, y + .30), (c.pedal_z + .10, y + .12), (c.pedal_z, y + .02), (c.pedal_z - .08, y), (flat, y), (end + .13, y), (end + .05, y + .02), (end + .01, y + .10), (end, y + .19)], 44)
+    if hasattr(c, "style"):
+        line[:, 1] = np.maximum(line[:, 1], y)
+    return line
 
 
 def floor(c):
     y = c.floor
-    rows = [[(x, h, z) for x in np.linspace(-c.wall, c.wall, 25)] for z, h in carpet_line(c)]
+    def width(z):
+        if not hasattr(c, "style"):
+            return c.wall
+        edge = c.hub_front[0] - c.tyre_w / 2 - .016
+        if getattr(c, "style", "") == "city" and z < -.45:
+            return c.wall - .134 * ease((-z - .45) / .125)
+        return c.wall - (c.wall - edge) * ease((z - c.hub_front[1] + c.tyre_r + .13) / .095)
+    rows = [[(x, h, z) for x in np.linspace(-width(z), width(z), 25)] for z, h in carpet_line(c)]
     m = grid(rows, "car_carpet", crease=60)
     m = m if m.v[m.f[600]].shape and np.cross(m.v[m.f[600][1]] - m.v[m.f[600][0]], m.v[m.f[600][2]] - m.v[m.f[600][0]])[1] > 0 else m.flip()
     out = [m.called("carpet", True)]
+    style = getattr(c, "style", "")
+    end = min(c.door[1], c.hub_front[1] - c.tyre_r - .036) if style else .68
+    start = c.door[0]
+    offset = {"city": .060, "round": .021}.get(style, .008)
+    mat_x = min(.385, c.seat_x) if style else .385
+    foot = {"city": .164, "": .225}.get(style, .208)
     for s in (1, -1):
-        out.append(box((.036, .070, 1.24), .012, "car_plastic", 2).at(s * (c.wall - .008), y + .034, .06).called("sill"))
-        out.append(box((.40, .010, .38), .004, "car_fabric", 1).at(s * .385, y + .008, .37).called("mat"))
-        out.append(box((.36, .010, .26), .004, "car_fabric", 1).at(s * .385, y + .008, -.60 + .06).called("rear mat"))
-    out.append(box((.24, .008, .20), .003, "car_rubber", 1).at(c.wheel[0], y + .016, .40).called("mat"))
-    out.append(box((.060, .15, .020), .006, "car_rubber", 1).turn("x", 38).at(c.wheel[0] + .225, y + .10, c.pedal_z + .02).called("foot rest"))
+        out.append(box((.036, .070, end - start), .012, "car_plastic", 2).at(s * (c.wall - offset), y + .034, (start + end) / 2).called("sill"))
+        out.append(box((.40, .010, .38), .004, "car_fabric", 1).at(s * mat_x, y + .008, c.pedal_z - .31).called("mat"))
+        out.append(box((.36, .010, .26), .004, "car_fabric", 1).at(s * mat_x, y + .008, c.seat_z - .26).called("rear mat"))
+    out.append(box((.24, .008, .20), .003, "car_rubber", 1).at(c.wheel[0], y + .016, c.pedal_z - .28).called("mat"))
+    out.append(box((.060, .15, .020), .006, "car_rubber", 1).turn("x", 38).at(c.wheel[0] + foot, y + .10, c.pedal_z + .02).called("foot rest"))
     return out
 
 
@@ -167,10 +194,19 @@ def rear_belt(c):
 def kick(c):
     """Closes the side beside the feet, ahead of the door."""
     clear = c.wall + .004 - (c.hub_front[0] - c.tyre_w / 2 - .016)        # room for the front wheel
-    rows = [[(c.wall + .004 - clear * ease((z - c.pedal_z - .07) / .05), y, z) for y in np.linspace(.90, c.floor - .01, 9)] for z in np.linspace(c.door[1] - .03, c.pedal_z + .17, 13)]
+    start, span = (c.hub_front[1] - c.tyre_r - .15, .09) if hasattr(c, "style") else (c.pedal_z + .07, .05)
+    rows = [[(c.wall + .004 - clear * ease((z - start) / span), y, z) for y in np.linspace(.90, c.floor - .01, 9)] for z in np.linspace(c.door[1] - .03, c.pedal_z + .17, 13)]
     return grid(rows, "car_carpet").flip().called("kick panel", True)
 
 
 def lining(c):
     left = [kick(c), *door(c), *quarter(c), pillar(c.post_a[0], c.post_a[1], c.post_in, "car_plastic", "front pillar"), pillar(c.post_b[0], c.post_b[1], c.post_in, "car_plastic", "middle pillar", 10), pillar(c.post_c[0], c.post_c[1], c.post_in, "car_plastic", "rear pillar")]
-    return roof(c) + shelf(c) + floor(c), left + belt(c) + rear_belt(c)
+    rear = getattr(c, "rear", True)
+    whole = roof(c) + (shelf(c) if rear else []) + floor(c)
+    if not rear and c.style == "city":
+        whole.append(box((1.07, .039, .503), .018, "car_carpet").at(0, .641, -.866).called("load floor"))
+    elif not rear:
+        whole.append(box((1.61, 1.502, .034), .012, "car_lining").at(0, 1.275, .373).called("bulkhead"))
+        for k in range(-3, 4):
+            whole.append(box((.032, 1.36, .035), .01, "car_plastic").at(.20 * k, 1.275, .397).called("bulkhead"))
+    return whole, left + belt(c) + (rear_belt(c) if rear else [])

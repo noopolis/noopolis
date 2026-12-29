@@ -197,7 +197,8 @@ selects one permitted colour per service.
 
 - `build_cars.py` makes the close file of a street car: the measured body of its near file at its true width, with a cabin
   (`car_seats.py`, `car_dash.py`, `car_trim.py`), lamps behind lenses and wheels with brakes (`car_outside.py`). All
-  measures stand in `car_specs.py`, in metres in the car's own frame: x to its left, y up, z ahead.
+  measures live in `car_specs.py` and `car_fleet.py`, in metres along the left, up and forward axes.
+  `car_cockpit.py` fits the dash to the screen and seat tracks. `car_shell.py` separates the glass, lamps and body skin.
 - Light is worked out for each corner by rays against the whole car and saved with the corner. The build stops when a part
   cuts into another that does not hold it: name every part and list what may meet it in `car_fit.py`.
 - The commands are in `src/worlds/shared/three/street-cars/AGENTS.md`.
