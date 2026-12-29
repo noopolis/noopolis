@@ -3,6 +3,7 @@
 // blank street walls shops, doors and high slits. Every other city and look draws as before.
 import { ancientFinishId as id } from "../layout/index.ts";
 import { FINISH_OFFSET } from "./ancient-ink.ts";
+import { COLOSSEUM_AXIS, COLOSSEUM_ROUND, vec } from "./rome-ground-chunks.ts";
 import { romeRoofChunk } from "./rome-roof-chunks.ts";
 
 /** Red and blue over green of the kerb stones of Rome, top and face, as the palette of its streets paints them. */
@@ -198,6 +199,20 @@ vec3 romeStone(vec3 c, vec3 paint, float kind, float night) {
   float marble = float(kind == ${id.whiteMarble}.), stone = marble + float(kind == ${id.limestone}.);
   vec3 worn = mix(c, paint * vec3(1.05, .98, .87), .40) * mix(mix(1.20, 1.40, marble), .80, night);
   return mix(c, worn, min(stone, 1.));
+}
+// The travertine between the steps of the Colosseum and its boundary stones: large slabs in rings, worn and dusty.
+vec3 romeRound(vec3 c, vec3 p, vec3 N) {
+  if (N.y < .9) return c;
+  const vec4 ROUND = ${vec(COLOSSEUM_ROUND)}; const vec2 AXIS = ${vec(COLOSSEUM_AXIS)};
+  vec2 away = p.xz - ROUND.xy; away = vec2(dot(away, AXIS), dot(away, vec2(-AXIS.y, AXIS.x))) / ROUND.zw;
+  float far = length(away), row = (1. - far) * 43. / .55, fp = length(fwidth(p.xz));
+  if (far > 1.015 || row > 13.3) return c;
+  float turn = atan(away.y, away.x) * 43. / .95 + .5 * mod(floor(row), 2.);
+  vec2 slab = vec2(floor(turn), floor(row)), in01 = min(fract(vec2(turn, row)), 1. - fract(vec2(turn, row))) * vec2(.95, .55);
+  float seen = 1. - smoothstep(.12, .40, fp), tone = mix(.5, hash(slab), seen), worn = texture(ancientTile, p.xz * .071).g * .5 + texture(ancientTile, p.xz * .27).g * .5;
+  float seam = (1. - smoothstep(.007, .007 + fp, min(in01.x, in01.y))) * min(1., .014 / max(fp, .001)) * seen;
+  c *= vec3(.80, .785, .76) * (.86 + .20 * tone) * (.72 + .56 * worn);
+  return mix(c, vec3(.33, .295, .24), .7 * seam);
 }
 vec3 romeGarden(vec3 c, vec3 p, vec3 N, float kind) {
   float fp = length(fwidth(p));

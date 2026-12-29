@@ -3,8 +3,8 @@
 // ancient-materials.md): blocks of 45 to 65 cm, slightly domed and worn smooth, joints of 2 to 3 cm filled with dust,
 // dark grey in the sun, almost black in the shade, joints darker than the stone. Every other city and look draws as before.
 export const romeGroundState = `
-// Whether this pixel was drawn here, the slope of its surface and how rough it is.
-bool romePaved=false;vec3 romeN=vec3(0.,1.,0.);float romeRough=.9;`;
+// Whether this pixel was drawn here, the slope of its surface, how rough it is, and how much of the sky it gets where the sun does not reach.
+bool romePaved=false;float romeSky=1.;vec3 romeN=vec3(0.,1.,0.);float romeRough=.9;`;
 
 /** Middle and half axes of the outer edge of the travertine round the Colosseum, and the way of the long one. A street of basalt runs round outside it. */
 export const COLOSSEUM_ROUND = [238.45, 106.45, 46.28, 39.71] as const, COLOSSEUM_AXIS = [.95854, .28495] as const;
@@ -12,7 +12,8 @@ export const COLOSSEUM_ROUND = [238.45, 106.45, 46.28, 39.71] as const, COLOSSEU
 export const TRAJAN_SQUARE = [-24, 37.5, -140, -82] as const;
 /** The corners of the ground where the squares of the old Forum and of the emperors lay side by side, all of it paved. */
 export const FORA = [[-60, -165], [15, -145], [66, -82], [70, 20], [45, 40], [-36, 4], [-62, -110]] as const;
-const vec = (of: readonly number[]): string => `vec${of.length}(${of.map((v) => v.toFixed(5)).join(",")})`;
+/** Numbers as a vector of the shader. */
+export const vec = (of: readonly number[]): string => `vec${of.length}(${of.map((v) => v.toFixed(5)).join(",")})`;
 const PLACES = `const vec4 ROUND=${vec(COLOSSEUM_ROUND)},TRAJAN=${vec(TRAJAN_SQUARE)};const vec2 AXIS=${vec(COLOSSEUM_AXIS)};
 const vec2 FORA[${FORA.length}]=vec2[${FORA.length}](${FORA.map(vec).join(",")});`;
 
@@ -62,11 +63,15 @@ vec3 romeSlabs(vec3 c,vec2 u,vec2 p,float px,vec2 size,float rough){
   float seen=sharp(size.x,px),tone=hash(b.xy+29.),warm=hash(b.xy*1.7+11.),vein=texture(ancientTile,vec2(u.x*.33+tone*3.,u.y*1.3+tone*5.)).g;
   float worn=texture(ancientTile,p*.071).g*.55+texture(ancientTile,p*.27).g*.45,pit=texture(ancientTile,p*2.1).r;
   romePaved=true;
-  c*=(.86+.22*mix(.5,tone,seen))*mix(vec3(1.),mix(vec3(.985,1.,1.02),vec3(1.02,1.,.965),warm),seen)*(1.-.17*smoothstep(.50,.68,vein)*sharp(.2,px))*(.70+.60*worn)*(1.-.10*smoothstep(.58,.75,pit)*sharp(.1,px));
+  // No two slabs are alike, a few are much greyer or were laid anew, and whole rows differ a little: so it reads as stone from the air too.
+  float row=hash(vec2(b.y,3.)),odd=smoothstep(.80,.84,warm)-smoothstep(.10,.06,warm);
+  c*=(.80+.26*mix(.5,tone,seen)+.10*mix(.5,row,sharp(size.x*2.,px))-.13*odd*seen*(1.-.5*smoothstep(.02,.07,px)))*mix(vec3(1.),mix(vec3(.985,1.,1.02),vec3(1.02,1.,.965),warm),seen)*(1.-.17*smoothstep(.50,.68,vein)*sharp(.2,px))*(.86+.30*worn)*(1.-.10*smoothstep(.58,.75,pit)*sharp(.1,px));
   // Dust gathers in low corners between the slabs.
-  float lie=smoothstep(.52,.80,noise(p*.55+3.)*.7+noise(p*2.1)*.3+.25*(pit-.5));
-  c=mix(c,vec3(.40,.365,.305),.38*lie);
-  c=mix(c,vec3(.33,.295,.24),joint(b.z,.0052,px)*seen*.8);
+  float lie=smoothstep(.58,.82,noise(p*.55+3.)*.7+noise(p*2.1)*.3+.25*(pit-.5));
+  c=mix(c,vec3(.40,.365,.305),.24*lie);
+  float seam=joint(b.z,.0075,px)*seen*min(1.,.030/max(px,.001)+.25);
+  c=mix(c,vec3(.33,.295,.24),seam*.8);
+  romeSky=1.-.35*seam;
   romeN=normalize(vec3((tone-.5)*.014*seen,1.,(warm-.5)*.014*seen));romeRough=rough;
   return c;
 }
@@ -90,14 +95,14 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
     vec2 away=p-ROUND.xy;away=vec2(dot(away,AXIS),dot(away,vec2(-AXIS.y,AXIS.x)));
     float ring=(length(away/ROUND.zw)-1.)*43.+.30*(noise(p*1.1)-.5);
     float square=earth?romeFora(p)+3.*(noise(p*.21)-.5):0.;
-    if(square>0.&&up.y>.978)return romeSlabs(vec3(.615,.582,.527),vec2(p.x*.857+p.y*.515,p.y*.857-p.x*.515),p,px,vec2(.42,1.7),.8);
+    if(square>0.&&up.y>.978)return romeSlabs(vec3(.615,.582,.527),vec2(p.x*.857+p.y*.515,p.y*.857-p.x*.515),p,px,vec2(.56,1.7),.8);
     if(ring>0.&&ring<4.6){stone=true;earth=false;c=vec3(.485);u=vec2(atan(away.y,away.x)*46.,ring-2.3);}
   }
   // Open squares of travertine are no whiter than the buildings of it.
   if(code==12.)c*=vec3(.74,.715,.69);
   if(code==19.){
-    if(p.x>TRAJAN.x&&p.x<TRAJAN.y&&p.y>TRAJAN.z&&p.y<TRAJAN.w)return romeSlabs(vec3(.735,.715,.67),u,p,px,vec2(.62,1.9),.55);
-    return romeSlabs(c*vec3(.70,.70,.715),u,p,px,vec2(.42,1.7),.8);
+    if(p.x>TRAJAN.x&&p.x<TRAJAN.y&&p.y>TRAJAN.z&&p.y<TRAJAN.w)return romeSlabs(vec3(.735,.715,.67),u,p,px,vec2(.76,1.8),.55);
+    return romeSlabs(c*vec3(.70,.70,.715),u,p,px,vec2(.56,1.7),.8);
   }
   if(!stone&&!walk&&!earth)return c;
   romePaved=true;
@@ -132,8 +137,11 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
     float buried=smoothstep(0.,.10,lie*1.45-.88-.34*dome*(.55+.45*tone))*seen;
     c=mix(c,sand*.92*(.86+.5*(texture(ancientTile,p*2.1).g-.3)),buried*.86);
     c=mix(c,vec3(.185,.205,.125)*(.7+.6*near.g),smoothstep(.58,.78,noise(p*.9+31.))*max(seam,shoulder*.6)*.6*(1.-rut));
-    // In the shade of a street the darkest blocks still show their grain.
+    // In the shade of a street the darkest blocks still show their grain. There the sky alone models the stones:
+    // each keeps its own tone, its crown is bright, its shoulder and the joint lie dark.
     c=max(c,vec3(.186,.180,.168)*(.9+.3*near.g));
+    float open=1.-buried*.8;
+    romeSky=mix(1.,(.84+.42*tone)*(.86+.22*smoothstep(0.,.085,edge)),seen*open)*(1.-(.13*(shoulder-seam)+.27*seam)*open);
     romeN=normalize(vec3(way.x*worn*.20*lines+(tone-.5)*.07*seen,1.,way.y*worn*.20*lines+(warm-.5)*.07*seen));
     romeRough=mix(.66,.88,dust)-.10*rut;
     return c;
