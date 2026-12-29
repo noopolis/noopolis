@@ -8,7 +8,7 @@ export interface CrowdClock { tick: number; at: number; rate: number; slower?: n
 export type CrowdStart = CrowdClock | { from: number };
 
 // Opening a session against compiling it, on the same machine: the world itself, and more for every million people.
-const OPENING = 1.7, PER_MILLION = 1.2;
+const OPENING = 1.2, PER_MILLION = 1.8;
 
 /** The tick to come in at, asked just before the day of `people` opens: by then the compile, which took `spent` ms, has
  *  shown how fast this machine is. */
