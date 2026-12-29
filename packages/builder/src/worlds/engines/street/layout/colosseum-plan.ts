@@ -63,12 +63,13 @@ export function rowAt(rank: Rank, row: number): { readonly radius: number; reado
 
 /** A door to the seats: at the end of a cutting through the rows, whose near end `radius` is, or in a wall. */
 export interface SeatDoor { readonly bay: number; readonly radius: number; readonly floor: number; readonly kind: "slope" | "wall"; readonly serves: Rank["id"] }
+// The walls behind the doors run square to the outside, so towards the arena a door lies further round than the arch before it.
 const doors = (places: readonly number[], radius: number, floor: number, kind: SeatDoor["kind"], serves: Rank["id"]): SeatDoor[] =>
   mirrored(places).map((bay) => ({ bay, radius, floor, kind, serves }));
 export const SEAT_DOORS: readonly SeatDoor[] = [
-  ...doors([5, 9, 19], 28.1, 4, "slope", "podium"),
-  ...doors([3, 7, 11, 16], 35.075, 8, "slope", "first"),
-  ...doors([0, 5, 9, 14, 20], WALKWAY.to, WALKWAY.floor, "wall", "first"),
+  ...doors([7, 11, 19], 28.1, 4, "slope", "podium"),
+  ...doors([4, 9, 13, 17], 35.075, 8, "slope", "first"),
+  ...doors([0, 5, 10, 15, 20], WALKWAY.to, WALKWAY.floor, "wall", "first"),
   ...doors([3, 7, 11, 16], 57.984, 22, "slope", "second"),
   ...doors([0, 5, 9, 14, 20], HIGH_WALL.radius, HIGH_WALL.from, "wall", "second"),
   ...doors([2.5, 6.5, 9.5, 12.5, 15.5, 18.5], COLONNADE.wall, 34.8, "wall", "third"),
@@ -88,9 +89,11 @@ export function cuttingEnd(door: SeatDoor): number {
 }
 /** The stairs between the seats, by rank: they lead from the doors, so nobody climbs over the rows. */
 export const AISLES: Readonly<Record<Rank["id"], readonly number[]>> = {
-  podium: mirrored([5, 9, 19]), first: mirrored([0, 3, 5, 7, 9, 11, 14, 16, 20]), second: mirrored([0, 3, 5, 7, 9, 11, 14, 16, 20]),
+  podium: mirrored([7, 11, 19]), first: mirrored([0, 2, 4, 6, 9, 11, 13, 15, 17, 20]), second: mirrored([0, 3, 5, 7, 9, 11, 14, 16, 20]),
   third: mirrored([2.5, 6.5, 9.5, 12.5, 15.5, 18.5]), wood: mirrored([2.5, 6.5, 9.5, 12.5, 15.5, 18.5]),
 };
+/** The small doors of the staff in the arena wall: fourteen, one under each box and three in every quarter. */
+export const ARENA_DOORS = mirrored([0, 2.6, 9.2, 15]);
 /** The numbered arches people use for each rank, after the stairs behind them. */
 export const ENTRY_BAYS: Readonly<Record<Rank["id"], readonly number[]>> = {
   podium: mirrored([1, 19]), first: mirrored([7, 11, 15]), second: mirrored([4, 8, 12, 16]),

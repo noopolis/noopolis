@@ -48,9 +48,9 @@ describe("the measured body", () => {
     expect([...numbers].sort((p, q) => p - q)).toEqual(Array.from({ length: 76 }, (_, i) => i + 1));
     expect(gateNumber(GATE.emperor - 1)).toBe(1);
   });
-  it("shows a figure in every upper arch but those over the gates", () => {
-    expect(STATUE_PLACES).toHaveLength(152);
-    expect(STATUE_PLACES.every(({ bay, sill }) => bay % 20 !== 0 && STOREYS.some((s) => s.sill === sill))).toBe(true);
+  it("shows the 156 figures its museum counts, in all upper arches but four over the gates", () => {
+    expect(STATUE_PLACES).toHaveLength(156);
+    expect(STATUE_PLACES.every(({ bay, sill }) => STOREYS.slice(bay % 20 === 0 ? 2 : 1).some((s) => s.sill === sill))).toBe(true);
   });
 });
 

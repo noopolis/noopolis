@@ -5,7 +5,7 @@ import { eyeCamera } from "../../../shared/layout/index.ts";
 import { FURLED, SPREAD } from "../layout/colosseum-awning.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { awningCrew, awningDue, STEP_MS, type AwningMoment } from "./colosseum-awning-crew.ts";
-import { colosseumDraw, colosseumPeople, colosseumStands, loadColosseum, type ColosseumScene } from "./colosseum.ts";
+import { colosseumDraw, colosseumOpened, colosseumPeople, colosseumStands, loadColosseum, type ColosseumScene } from "./colosseum.ts";
 
 const clear = { sun: 1, rain: 0, wind: .2 }, sun = [0, .6, .8] as const, noon: AwningMoment = { minute: 720, weather: clear, sun };
 afterEach(() => { pinLook(null); });
@@ -55,7 +55,7 @@ describe("the body in the scene", () => {
     await loadColosseum(map);
     let draw = colosseumDraw(map, scene());
     for (let i = 0; i < 6 && !draw; i++) draw = colosseumDraw(map, scene());
-    expect(draw?.replacedSpans).toEqual([[30, 90]]); expect(draw?.standIns).toHaveLength(5);
+    expect(draw?.replacedSpans).toEqual([[30, 90]]); expect(draw?.standIns).toHaveLength(6);
     expect(pane.dataset["awning"]).toBe("out arena");
     // Clothes are made a few a frame, so the house fills over the first frames.
     let people = 0;
@@ -76,5 +76,23 @@ describe("the body in the scene", () => {
     pinLook("detailed");
     const street = eyeCamera([(l + r) / 2, 1, (n + f) / 2 + 60], 0, 0, 60, 1280, 800, 4000);
     expect(colosseumDraw(map, scene({ camera: street }))?.standIns).toHaveLength(4);
+  });
+  it("opens on its stairs and underground, and leaves every other floor as it is", async () => {
+    const mesh = { vertices: new Float32Array(), robotBodies: [] } as never, at = [0, 0, 0] as const;
+    const floor = (id: string, index: number) => ({ id, amount: 1, layers: [{ mesh, alpha: 1 }], walls: "walls" as unknown, stairs: "stairs" as unknown, inside: { index, labels: [{ name: "Spoliarium", at }, { name: "Arena Floor", at }] } });
+    const arena = floor("arena", 0), other = floor("other", 0), open = (f: typeof arena) => colosseumOpened(map, f, camera, () => {});
+    pinLook("detailed"); await loadColosseum(map);
+    for (let i = 0; i < 8; i++) colosseumDraw(map, scene());
+    expect(open(other)).toBe(other); expect(colosseumOpened(undefined, arena, camera, () => {})).toBe(arena);
+    for (const look of ["current", "pixel"] as const) { pinLook(look); expect(open(arena)).toBe(arena); }
+    pinLook("detailed");
+    const ground = open(arena) as typeof arena & { groundCut?: unknown };
+    expect(ground.layers).toHaveLength(1); expect(ground.layers[0]!.mesh).not.toBe(mesh); expect(ground.stairs).toBeNull(); expect(ground.groundCut).toBeDefined();
+    const names = ground.inside.labels.map(({ name }) => name);
+    expect(names).toContain("Spoliarium"); expect(names).toContain("Emperor's tunnel"); expect(names).not.toContain("Arena Floor");
+    const seats = open(floor("arena", 1)) as typeof ground;
+    expect(seats.groundCut).toBeUndefined(); expect(seats.layers.length).toBeGreaterThan(1);
+    colosseumDraw(map, scene({ open: { id: "arena", amount: 1, inside: { index: 0 } } })); expect(colosseumStands("rome")).toBe(false);
+    colosseumDraw(map, scene({ open: { id: "arena", amount: 1, inside: { index: 1 } } })); expect(colosseumStands("rome")).toBe(true);
   });
 });

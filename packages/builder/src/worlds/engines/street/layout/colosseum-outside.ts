@@ -2,15 +2,15 @@
 // the closed top storey with its windows and round shields, the stones that carry the masts, and the steps round the foot.
 // Heights and widths follow Duc's elevation, checked on a photo of the standing north side.
 import { ancientPaint, type CitySolids, type Material } from "../../../shared/layout/index.ts";
-import { ancientQuadriga } from "./ancient-statue-kit.ts";
 import { facing } from "./city-landmark-kit.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
+import { drawChariot } from "./colosseum-chariot.ts";
 import { BAYS, GATE, STOREYS, TOP, type ColosseumSite, type Storey } from "./colosseum-plan.ts";
 import type { Point3 } from "./street-path-types.ts";
 
 /** Travertine kept in repair: the ashlar, dressed mouldings, and the stone in the shade of the passages. */
 export const TRAVERTINE = ancientPaint("limestone", "#d0c5b5"), DRESSED = ancientPaint("limestone", "#ddd3c4"), SHADED = ancientPaint("limestone", "#b5a999");
-const PAVED = ancientPaint("limestone", "#c4b9a9"), PLASTER = ancientPaint("plaster", "#d2c7b7"), DARK = "#2b241d", GILT = ancientPaint("plaster", "#bf9340"), PORPHYRY = ancientPaint("plaster", "#743c38");
+const PAVED = ancientPaint("limestone", "#c4b9a9"), PLASTER = ancientPaint("plaster", "#d2c7b7"), DARK = "#2b241d", GILT = ancientPaint("plaster", "#bf9340"), MARBLE = ancientPaint("whiteMarble", "#e0d9cc"), PORPHYRY = ancientPaint("plaster", "#743c38");
 /** Thickness of the wall, and where the next wall stands behind the passage. */
 export const WALL = 2.7, PASSAGE = 8.5;
 /** The paving round the building, and the stones that end it, metres from the wall. */
@@ -187,6 +187,11 @@ function drawShield(m: CitySolids, bay: Bay, h: number): void {
   }
 }
 
+/** The steps and the paving alone, for the view that opens the building. */
+export function drawColosseumFoot(m: CitySolids, site: ColosseumSite): void {
+  for (let i = 0; i < BAYS; i++) { drawFoot(m, site, i, bayOf(site, i).light); if (site.free(i, -PAVING)) drawStone(m, site, i); }
+}
+
 // A walk of slabs before the arches, then steps down to the ground, as many as it lies lower there.
 function drawFoot(m: CitySolids, site: ColosseumSite, i: number, light: number): void {
   const flat = (d0: number, d1: number, h: number): void =>
@@ -215,8 +220,8 @@ function drawStone(m: CitySolids, site: ColosseumSite, i: number): void {
   m.box(x, y + 1.55 / u, z, .34 / u, .2 / u, .4 / u, DRESSED, yaw);
 }
 
-// The four gates on the axes. The emperor's has a porch of two columns with a gilded four-horse chariot; the one of the
-// giver of the games a porch with a gable; those of the parade and of the dead a frame of marble.
+// The four gates on the axes. Those of the emperor and of the giver of the games have a porch of two columns with a bronze
+// chariot on it, all of marble like the walls behind; those of the parade and of the dead have a frame of marble.
 function drawGates(m: CitySolids, site: ColosseumSite): void {
   for (const gate of Object.values(GATE)) {
     const [nx, nz] = site.outward(gate), light = facing([nx, nz]), porch = gate === GATE.emperor || gate === GATE.giver;
@@ -231,31 +236,24 @@ function drawGates(m: CitySolids, site: ColosseumSite): void {
       m.face([put(s0, o0, h0), put(s1, o0, h0), put(s1, o1, h0), put(s0, o1, h0)], paint, .6);
     };
     if (!porch) {
-      for (const side of [-1, 1]) block(side * 2.15, side * 2.85, 0, .8, 0, 7.6, DRESSED);
-      block(-3.2, 3.2, 0, 1.1, 7.6, 8.5, DRESSED);
+      for (const side of [-1, 1]) block(side * 2.15, side * 2.85, 0, .8, 0, 7.6, MARBLE);
+      block(-3.2, 3.2, 0, 1.1, 7.6, 8.5, MARBLE);
       continue;
     }
     for (const side of [-1, 1]) {
       const c = side * 2.75;
-      block(c - .7, c + .7, 1.6, 3, 0, .7, DRESSED);
+      block(c - .7, c + .7, 1.6, 3, 0, .7, MARBLE);
       for (let j = 0; j < 8; j++) {
         const a = j * Math.PI / 4, b = a + Math.PI / 4, q = (t: number, r: number, h: number): Point3 => put(c + r * Math.cos(t), 2.3 + r * Math.sin(t), h);
         m.face([q(a, .5, .7), q(b, .5, .7), q(b, .43, 7), q(a, .43, 7)], PORPHYRY, light * (.84 + .16 * Math.max(0, Math.sin(a + .4))));
       }
-      block(c - .72, c + .72, 1.55, 3.05, 7, 7.9, DRESSED);
+      block(c - .72, c + .72, 1.55, 3.05, 7, 7.9, MARBLE);
     }
-    block(-3.7, 3.7, 0, 3.3, 7.9, 9.2, DRESSED);
-    if (gate === GATE.emperor) {
-      block(-2.3, 2.3, .4, 2.9, 9.2, 10, DRESSED);
-      const [x, y, z] = put(0, 1.7, 10);
-      ancientQuadriga(m, [x, z], y, Math.atan2(nz, nx), .92, GILT);
-    } else {
-      m.face([put(-3.7, 3.1, 9.2), put(3.7, 3.1, 9.2), put(0, 3.1, 11.3)], DRESSED, light * .9);
-      for (const side of [-1, 1]) {
-        m.face([put(side * 4.2, 3.7, 9.2), put(side * 4.2, 3.7, 9.55), put(0, 3.7, 12), put(0, 3.7, 11.5)], DRESSED, light * 1.03);
-        m.face([put(side * 4.2, 0, 9.2), put(side * 4.2, 3.7, 9.2), put(0, 3.7, 11.5), put(0, 0, 11.5)], DRESSED, .6);
-        m.face([put(side * 4.2, 0, 9.55), put(side * 4.2, 3.7, 9.55), put(0, 3.7, 12), put(0, 0, 12)], ancientPaint("terracotta", "#b88c6c"), .95);
-      }
-    }
+    block(-3.7, 3.7, 0, 3.3, 7.9, 9.2, MARBLE);
+    // The sides of the arch and of the passage behind it are lined with marble.
+    for (const side of [-1, 1]) m.face([put(side * 2.04, .05, 0), put(side * 2.04, -PASSAGE, 0), put(side * 2.04, -PASSAGE, 4.9), put(side * 2.04, .05, 4.9)], MARBLE, light * .8, [.9, .55, .6, 1]);
+    block(-2.6, 2.6, .2, 3.2, 9.2, 10, MARBLE);
+    const [x, y, z] = put(0, 1.9, 10);
+    drawChariot(m, [x, z], y, [nx, nz]);
   }
 }

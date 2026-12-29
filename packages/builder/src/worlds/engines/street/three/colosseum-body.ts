@@ -4,14 +4,17 @@ import { citySolids, type CitySolids } from "../../../shared/layout/index.ts";
 import { asMesh, type CityMesh } from "../../../shared/three/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { drawAwningCloth, drawAwningFrame, type AwningState } from "../layout/colosseum-awning.ts";
+import { drawColosseumBelow } from "../layout/colosseum-below.ts";
 import { drawColosseumCavea } from "../layout/colosseum-cavea.ts";
-import { drawColosseumOutside } from "../layout/colosseum-outside.ts";
+import { drawColosseumGround } from "../layout/colosseum-ground.ts";
+import { drawColosseumMarble } from "../layout/colosseum-marble.ts";
+import { drawColosseumFoot, drawColosseumOutside } from "../layout/colosseum-outside.ts";
 import { colosseumSite, type ColosseumSite } from "../layout/colosseum-plan.ts";
 import { drawColosseumStatues } from "../layout/colosseum-statues.ts";
 
-export type ColosseumPart = "outside" | "cavea" | "masts" | "figures" | "farFigures";
+export type ColosseumPart = "outside" | "cavea" | "marble" | "masts" | "figures" | "farFigures";
 const PARTS: Readonly<Record<ColosseumPart, (m: CitySolids, site: ColosseumSite) => void>> = {
-  outside: drawColosseumOutside, cavea: drawColosseumCavea, masts: drawAwningFrame,
+  outside: drawColosseumOutside, cavea: drawColosseumCavea, marble: drawColosseumMarble, masts: drawAwningFrame,
   farFigures: (m, site) => { drawColosseumStatues(m, site, false); }, figures: (m, site) => { drawColosseumStatues(m, site, true); },
 };
 
@@ -21,13 +24,15 @@ export interface ColosseumBody {
   step(): boolean;
   part(name: ColosseumPart): CityMesh | undefined;
   cloth(state: AwningState): CityMesh;
+  /** The ground floor, cut open over what lies below it; made when a visitor first opens the building. */
+  opened(): CityMesh;
 }
 
 const made = (draw: (m: CitySolids) => void): CityMesh => { const m = citySolids(); draw(m); return asMesh(m); };
 
 export function colosseumBody(map: CityMap, b: MapBuilding): ColosseumBody {
   const site = colosseumSite(map, b), parts = new Map<ColosseumPart, CityMesh>(), names = Object.keys(PARTS) as ColosseumPart[];
-  let shown: { readonly state: AwningState; readonly mesh: CityMesh } | undefined;
+  let ground: CityMesh | undefined, shown: { readonly state: AwningState; readonly mesh: CityMesh } | undefined;
   return {
     site,
     step() {
@@ -36,6 +41,7 @@ export function colosseumBody(map: CityMap, b: MapBuilding): ColosseumBody {
       return parts.size === names.length;
     },
     part: (name) => parts.get(name),
+    opened: () => ground ??= made((m) => { for (const draw of [drawColosseumFoot, drawColosseumGround, drawColosseumBelow]) draw(m, site); }),
     cloth(state) {
       if (shown?.state !== state) shown = { state, mesh: made((m) => { drawAwningCloth(m, site, state); }) };
       return shown.mesh;

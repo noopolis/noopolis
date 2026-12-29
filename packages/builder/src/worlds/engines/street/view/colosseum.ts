@@ -2,7 +2,7 @@
 // has in the scene. The plain body stays in the scene for picking, and comes back while its own inside is open. This file is
 // all the other cities carry of it.
 import { renderLook } from "../../../core/index.ts";
-import type { SceneCamera } from "../../../shared/layout/index.ts";
+import type { Point, SceneCamera } from "../../../shared/layout/index.ts";
 import type { CityMesh, Span } from "../../../shared/three/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import type { DrawnStands } from "../three/pompeii-stands.ts";
@@ -10,8 +10,8 @@ import type { LiveColosseum } from "./colosseum-live.ts";
 
 const NAME = "Amphitheatrum Flavium";
 interface Place { readonly shell?: { readonly first?: number | undefined; readonly end?: number | undefined } | undefined }
-interface Opened { readonly id?: string | null | undefined; readonly amount?: number | undefined }
-interface Arena { readonly b: MapBuilding; live?: LiveColosseum; loading?: boolean }
+interface Opened { readonly id?: string | null | undefined; readonly amount?: number | undefined; readonly inside?: { readonly index: number } | undefined }
+interface Arena { readonly b: MapBuilding; id?: string; live?: LiveColosseum; loading?: boolean }
 
 const arenas = new WeakMap<CityMap, Arena | null>(), told = new WeakSet<HTMLElement>();
 let standing = false;
@@ -30,6 +30,10 @@ export async function loadColosseum(map: CityMap): Promise<void> {
   arena.live ??= liveColosseum(map, arena.b);
 }
 
+function fetchFor(map: CityMap, arena: Arena, again: () => void): void {
+  if (!arena.loading) { arena.loading = true; void loadColosseum(map).then(again); }
+}
+
 export interface ColosseumScene {
   readonly camera: SceneCamera; readonly pane: HTMLElement; readonly open: Opened | undefined; readonly ghosts: readonly Span[] | undefined;
   readonly minute: number | undefined; readonly weather: { sun?: number; rain?: number; wind?: number } | undefined; readonly sun: readonly number[] | undefined;
@@ -45,19 +49,35 @@ export function colosseumDraw(map: CityMap | undefined, scene: (b: MapBuilding) 
   if (!map || !arena) return undefined;
   const { camera, pane, open, ghosts, minute, weather, sun, id, place, again } = scene(arena.b), { first = 0, end = 0 } = place?.shell ?? {};
   standing = false;
-  if (!arena.live) {
-    if (!arena.loading) { arena.loading = true; void loadColosseum(map).then(again); }
-    return undefined;
-  }
+  arena.id = id;
+  if (!arena.live) { fetchFor(map, arena, again); return undefined; }
   const { live } = arena;
   if (!told.has(pane)) { told.add(pane); pane.addEventListener("noopolis:awning", () => { arena.live?.toggle(); again(); }); }
   const { models, out, moving } = live.draw(camera, { minute: (minute ?? 0) % 1440, weather, sun: sun && [sun[0] ?? 0, sun[1] ?? 0, sun[2] ?? 0] });
   if (moving) setTimeout(again, 60);
   const word = `${out ? "out" : "in"} ${id}`;
   if (pane.dataset["awning"] !== word) pane.dataset["awning"] = word;
-  if (!models || end <= first || (open?.amount ?? 0) > 0 && open?.id === id || ghosts?.some(([a, b]) => a < end && b > first)) return undefined;
+  const opened = (open?.amount ?? 0) > 0 && open?.id === id;
+  // The upper floor of the opened building is the seats, with everyone in them.
+  if (opened) standing = !!models && (open?.inside?.index ?? 0) > 0;
+  if (!models || end <= first || opened || ghosts?.some(([a, b]) => a < end && b > first)) return undefined;
   standing = true;
   return { replacedSpans: [[first, end]], standIns: models };
+}
+
+interface OpenFloor {
+  readonly id: string; readonly amount: number; layers: { mesh: CityMesh; alpha: number }[]; walls: unknown; stairs: unknown;
+  readonly inside: { readonly index: number; readonly labels: readonly { readonly name: string; at: Point }[] };
+}
+/** The opened floor of the building after its drawings, in place of the plain one; every other building's floor as it is. */
+export function colosseumOpened<T extends OpenFloor>(map: CityMap | undefined, floor: T, camera: SceneCamera, again: () => void): T {
+  const arena = arenaOf(map);
+  if (!map || !arena || arena.id !== floor.id) return floor;
+  if (!arena.live) { fetchFor(map, arena, again); return floor; }
+  const { index, labels } = floor.inside, open = arena.live.opened(index, floor.amount, camera, floor.layers[0]?.mesh.robotBodies ?? []);
+  if (!open) { setTimeout(again, 0); return floor; }
+  const rooms = labels.flatMap((label) => { const at = open.rooms.get(label.name); return at ? [{ ...label, at }] : []; });
+  return { ...floor, layers: open.layers, walls: { perimeter: [], contours: [] }, stairs: null, inside: { ...floor.inside, labels: [...rooms, ...open.labels] }, groundCut: open.cavity && { cavity: open.cavity } };
 }
 
 /** Does the new body stand in this city now? Then the seats of the plain one are not there. */

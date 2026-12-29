@@ -1,10 +1,12 @@
 // The Colosseum as the Detailed look draws it, in a chunk of its own that only the city with the building fetches.
-import type { SceneCamera } from "../../../shared/layout/index.ts";
-import type { CityMesh } from "../../../shared/three/index.ts";
+import { citySolids, type SceneCamera } from "../../../shared/layout/index.ts";
+import { asMesh, type CityMesh } from "../../../shared/three/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { colosseumPeople, colosseumShell, sitterOf } from "../layout/colosseum-crowd.ts";
-import { HALF_A, HALF_B, TOP } from "../layout/colosseum-plan.ts";
+import { FLOOR_HOLES } from "../layout/colosseum-ground.ts";
+import { ARENA_A, ARENA_B, HALF_A, HALF_B, SAND, TOP } from "../layout/colosseum-plan.ts";
+import type { Point3 } from "../layout/street-path-types.ts";
 import { colosseumBody, type ColosseumBody } from "../three/colosseum-body.ts";
 import { drawStands, type DrawnStands } from "../three/pompeii-stands.ts";
 import { awningCrew, type AwningMoment } from "./colosseum-awning-crew.ts";
@@ -18,11 +20,21 @@ export interface LiveColosseum {
   draw(camera: SceneCamera, moment: AwningMoment): { readonly models: readonly { readonly mesh: CityMesh; readonly version: number }[] | undefined; readonly out: boolean; readonly moving: boolean };
   people(camera: SceneCamera, minute: number): DrawnStands;
   toggle(): void;
+  /** What stands in place of an opened floor, or undefined while models are still made. */
+  opened(floor: number, amount: number, camera: SceneCamera, bodies: CityMesh["robotBodies"]): OpenedColosseum | undefined;
+}
+export interface OpenedColosseum {
+  readonly layers: { mesh: CityMesh; alpha: number; floor?: number }[];
+  /** The hole in the ground of the city. */
+  readonly cavity: CityMesh | undefined;
+  /** Names on the floor; those that begin with a room's own name in `rooms` move that room's sign. */
+  readonly labels: readonly { readonly name: string; readonly at: Point3 }[];
+  readonly rooms: ReadonlyMap<string, Point3>;
 }
 
 export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
   const body = colosseumBody(map, b), crew = awningCrew(), versions = new WeakMap<CityMesh, number>();
-  let count = 0;
+  let count = 0, cavity: CityMesh | undefined;
   const model = (mesh: CityMesh): { mesh: CityMesh; version: number } => {
     let version = versions.get(mesh);
     if (version === undefined) versions.set(mesh, version = ++count);
@@ -30,11 +42,20 @@ export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
   };
   return {
     toggle: () => { crew.toggle(); },
+    opened(floor, amount, camera, bodies) {
+      if (!body.step()) return undefined;
+      const shell = Math.min(1, 2 * (1 - amount)), sign = ([name, u, v, h]: Sign) => ({ name, at: body.site.put(u, v, h) });
+      const signs = { labels: SIGNS[floor === 0 ? "ground" : "seats"].map(sign), rooms: new Map(ROOMS[floor === 0 ? "ground" : "seats"].map(sign).map(({ name, at }) => [name, at])) };
+      if (floor !== 0) return { layers: [...["outside", "cavea", "farFigures"] as const, ...(distance(body, camera) < FIGURES ? ["marble"] as const : [])].map((name) => ({ mesh: body.part(name)!, alpha: 1 })), cavity: undefined, ...signs };
+      const ground = body.opened();
+      ground.robotBodies.splice(0, Infinity, ...bodies);
+      return { layers: [{ mesh: ground, alpha: 1, floor }, ...(shell > 0 ? (["outside", "cavea"] as const).map((name) => ({ mesh: body.part(name)!, alpha: shell })) : [])], cavity: cavity ??= holeOf(body), ...signs };
+    },
     draw(camera, moment) {
       const sun = moment.sun && body.site.along(...moment.sun), awning = crew.at({ ...moment, sun }, performance.now());
       if (!body.step()) return { models: undefined, out: awning.out, moving: true };
-      const meshes = near(body, camera) ? [body.part("outside")!, ...(overRim(body, camera) ? [body.part("cavea")!] : []), body.part("masts")!, body.cloth(awning.state),
-        body.part(distance(body, camera) < FIGURES ? "figures" : "farFigures")!] : [];
+      const close = distance(body, camera) < FIGURES, meshes = near(body, camera) ? [body.part("outside")!, ...(overRim(body, camera) ? [body.part("cavea")!, ...(close ? [body.part("marble")!] : [])] : []), body.part("masts")!, body.cloth(awning.state),
+        body.part(close ? "figures" : "farFigures")!] : [];
       return { models: meshes.map(model), out: awning.out, moving: awning.moving };
     },
     people: (camera, minute) => {
@@ -42,6 +63,26 @@ export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
       return drawStands({ venue: "colosseum", idOf: sitterOf, people: (emit, view) => { colosseumPeople(map, b, minute, emit, view); } }, camera, (x, y, z) => !!eye && shellHides(shell, eye, x, y, z));
     },
   };
+}
+
+type Sign = readonly [name: string, u: number, v: number, h: number];
+/** The names on the two opened floors, and where the rooms of the plan lie in the building. */
+const SIGNS: Readonly<Record<"ground" | "seats", readonly Sign[]>> = {
+  ground: [
+    ["Emperor's gate", 0, 74, 7], ["Emperor's tunnel", 24.5, 40, 1], ["Gate of the giver of the games", 0, -74, 7], ["Gate of the parade", -90, 0, 7], ["Gate of the dead", 90, 0, 7],
+    ["36 great stairs: up from the street and from the inner corridor", 30, 59, 13], ["Stairs to the first rank", -15, 38, 7], ["Lifts for animals and people: 32", 27, -14, 0], ["Ramps for scenery: 20", 10, 9, 0],
+    ["Hall under the gate, and the tunnel to the gladiators' school", 60, 0, 0],
+  ],
+  seats: [["Emperor's box", 0, 27, 10], ["Box of the giver of the games", 0, -27, 10], ["Senators", -36, 14, 6], ["First rank", 50, -24, 11], ["Second rank", 62, 32, 22], ["Women, under the colonnade", -70, -38, 46]],
+};
+const ROOMS: typeof SIGNS = { ground: [["Spoliarium", 47, 0, 1]], seats: [["Imperial Pulvinar", 0, 30, 7], ["Media Cavea", -56, 30, 20], ["Summa Cavea Porticus", 40, -62, 46]] };
+
+/** The outline of the arena and of the holes in the ground floor: there the ground of the city gives way. */
+function holeOf({ site }: ColosseumBody): CityMesh {
+  const m = citySolids(), rim = Array.from({ length: 48 }, (_, i) => site.put(ARENA_A * Math.cos(i * Math.PI / 24), ARENA_B * Math.sin(i * Math.PI / 24), SAND));
+  m.face(rim, "#000000");
+  for (const hole of FLOOR_HOLES) m.face(hole.map(([u, v]) => site.put(u, v, 0)), "#000000");
+  return asMesh(m);
 }
 
 /** Metres from the eye to the middle of the arena, less the building's half length; a parallel view counts its scale. */
