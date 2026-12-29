@@ -9,8 +9,8 @@ export * from "./city-sign-type.ts";
 export * from "./city-signs.ts";
 export * from "./city-weather-surface.ts";
 export * from "./facade-shader.ts";
-export { finishInk } from "./ancient-ink.ts";
 export { CUT, wallShade } from "./front-kind-chunks.ts";
+export { finishInk, FINISH_OFFSET } from "./ancient-ink.ts";
 export { CLAY_HUE, readRoofInk, RoofCover, roofInk, type RoofCoverId, type RoofLay } from "./roof-cover-chunks.ts";
 export { flockModel } from "./flock-model.ts";
 export { bodyModels, preloadBodyModels } from "./body-models.ts";
@@ -73,3 +73,4 @@ export type { PhotoFacadeAtlasEntry, PhotoFacadeAtlasSpec, PhotoFacadeChunk, Pho
 export { drawCharacterPortrait, type PortraitFrame } from "./character-portrait.ts";
 export { LandmarkGlbLayer, landmarkState, noteLandmark, type LandmarkSource } from "./landmark-glb-layer.ts";
 export { applyDualLightmapShader, createGiUniforms, makeInteriorEnv, makeSkyEnv, syncGiUniforms, type GiUniforms } from "./landmark-gi-lightmap.ts";
+export { CLAY_RED, CLOTH_SLACK, ROME_CLOTH_HUES, ROME_KERB_HUES } from "./rome-wall-chunks.ts";

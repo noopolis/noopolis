@@ -32,6 +32,7 @@ import { seedAt } from "./city-detail-parts.ts";
 import { drawRidges, gableOf, ridgesOf, spireOf, type Gable, type Spire } from "./city-backdrop-ridges.ts";
 import { isOpenFront } from "./city-backdrop-open-front.ts";
 import { wearFront } from "./city-backdrop-worn-front.ts";
+import { detailedRome, drawRomanRoof } from "./rome-roofs.ts";
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
 import { layRedRooms } from "./red-room-boxes.ts";
 import {
@@ -392,6 +393,7 @@ function* roof(sink: BackdropSink, facades: FacadeSink, shell: Shell, coveredOut
     }
     return;
   }
+  if (!shell.gable && detailedRome(sink.city) && drawRomanRoof(sink, shell)) return;
   if (!shell.gable) return void sink.polygon(shell.building.rings, shell.top, shell.roof);
   drawRidges(sink, shell.building.rings, shell.gable, shell.roof);
 }
