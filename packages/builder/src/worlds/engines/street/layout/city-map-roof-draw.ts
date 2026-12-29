@@ -136,10 +136,12 @@ export const drawRoofModel = (model: RoofModel, rings: readonly (readonly Point2
 /** The same, in steps of about STEP_WORK pieces cut or region edges stood up, so a large roof never holds a frame long. */
 export function* drawRoofModelInSteps(model: RoofModel, rings: readonly (readonly Point2[])[], y: number, faces: RoofFaces,
   triangulateCourtyard?: (rings: readonly (readonly Point2[])[]) => [Point2, Point2, Point2][]): WorkSteps<void> {
+  // One reading of the faces for the whole draw: the upright sides look for a piece among them by itself.
+  const { pieces } = model;
   // The footprint in as few convex parts as its triangles merge into, so each is cut once.
   const facesInFootprint = triangulateCourtyard && rings.length > 1 ? triangulateCourtyard(rings) : earClip(keyhole(rings));
-  const triangles = convexParts(facesInFootprint), alone = model.pieces.length === 1 && !model.pieces[0]!.region && model.base <= 0;
-  const order = new Map(model.pieces.map((piece, i) => [piece, i]));
+  const triangles = convexParts(facesInFootprint), alone = pieces.length === 1 && !pieces[0]!.region && model.base <= 0;
+  const order = new Map(pieces.map((piece, i) => [piece, i]));
   const emit = (cell: readonly Point2[], plane: RoofPlane, piece: RoofPiece | undefined): void => {
     // A slope ends where it sinks into the base or the ground: what lies under them is hidden (a lone piece is the roof,
     // down to the ground).
@@ -209,7 +211,7 @@ export function* drawRoofModelInSteps(model: RoofModel, rings: readonly (readonl
       });
     }
   }
-  for (const piece of model.pieces) if (piece.region) {
+  for (const piece of pieces) if (piece.region) {
     work = yield* sides(model, piece, piece.region, rings, y, faces, work);
   }
 }

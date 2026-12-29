@@ -8,9 +8,9 @@ import { orientedBox } from "../../../shared/layout/index.ts";
 import { TOWER_MADE, type MapBox, type MapBuilding, type TowerLevel } from "./city-map-buildings.ts";
 import { croppedMapInfo } from "./city-map-crop.ts";
 import type { CityMap, MapFurniture } from "./city-map-data.ts";
-import { fittedRoof } from "./city-map-fitted-roof.ts";
+import { heldRoof } from "./city-map-fitted-roof.ts";
 import { boxOf, pointInRing } from "./city-map-plane.ts";
-import { keepRoofRange, readRoofModel, REGION_STEP, roofRange, shoelace, type RealRoofsFile, type RoofModel, type RoofPaint } from "./city-map-roof-model.ts";
+import { keepRoofRange, readRoofModel, REGION_STEP, roofRange, shoelace, type RealRoofsFile, type RoofFrame, type RoofModel, type RoofPaint } from "./city-map-roof-model.ts";
 import { RANGE_STEP, TOWER_STEP } from "./city-map-roof-parts.ts";
 import type { Point2 } from "./street-path-types.ts";
 
@@ -21,24 +21,29 @@ export const packRoofPaint = (cover: number, rgb: readonly number[]): number =>
 export const roofPaint = (packed: number): RoofPaint =>
   ({ cover: packed >> 18, color: [((packed >> 12 & 63) / 63) ** 2, ((packed >> 6 & 63) / 63) ** 2, ((packed & 63) / 63) ** 2] });
 
-// Reads the file's roofs one after another, each piece in its paint, with what most of the roof is laid with.
-interface ReadRoof { model: RoofModel; cover?: RoofPaint; range?: [number, number] }
+// Reads the file's roofs one after another: where each stands in its numbers, its range and what most of it is laid with.
+interface ReadRoof { base: number; read: () => RoofModel; cover?: RoofPaint; range?: [number, number] }
 function roofReader(file: RealRoofsFile): (box: MapBox) => ReadRoof {
   const paints = new Map<number, RoofPaint>();
   let at = 0, piece = 0, roof = 0;
   return ([l, r, n, f]) => {
-    const [model, next] = readRoofModel(file.data, at, { u: [1, 0], v: [0, 1], lo: [l, n], hi: [r, f] }, file.slope), shares = new Map<RoofPaint, number>();
-    at = next;
-    for (const own of model.pieces) {
-      const packed = file.paint[piece++];
-      if (!packed) continue;
-      own.paint = paints.get(packed) ?? roofPaint(packed);
-      paints.set(packed, own.paint);
-      shares.set(own.paint, (shares.get(own.paint) ?? 0) + Math.abs(shoelace(own.region ?? [])));
-    }
+    const start = at, first = piece, frame: RoofFrame = { u: [1, 0], v: [0, 1], lo: [l, n], hi: [r, f] };
+    const laid = (model: RoofModel): RoofModel => {
+      model.pieces.forEach((own, i) => {
+        const packed = file.paint[first + i];
+        if (!packed) return;
+        own.paint = paints.get(packed) ?? roofPaint(packed);
+        paints.set(packed, own.paint);
+      });
+      return model;
+    };
+    const [model, next] = readRoofModel(file.data, start, frame, file.slope), shares = new Map<RoofPaint, number>();
+    [at, piece] = [next, first + model.pieces.length];
+    for (const { paint, region } of laid(model).pieces) if (paint) shares.set(paint, (shares.get(paint) ?? 0) + Math.abs(shoelace(region ?? [])));
     const [most] = [...shares].sort((a, b) => b[1] - a[1]);
     const low = file.ranges?.[roof * 2], high = file.ranges?.[roof++ * 2 + 1];
-    return { model, ...(most && { cover: most[0] }), ...(low !== undefined && high !== undefined && { range: [low * RANGE_STEP, high * RANGE_STEP] }) };
+    return { base: model.base, read: () => laid(readRoofModel(file.data, start, frame, file.slope)[0]), ...(most && { cover: most[0] }),
+      ...(low !== undefined && high !== undefined && { range: [low * RANGE_STEP, high * RANGE_STEP] }) };
   };
 }
 
@@ -52,8 +57,8 @@ const ringsOf = (lattice: readonly (readonly number[])[]): Point2[][] => lattice
 });
 
 // A building under the roof read for it.
-function putUnder(building: MapBuilding, { model, range }: ReadRoof): RoofModel {
-  const roof = building.roofModel = fittedRoof(model, building);
+function putUnder(building: MapBuilding, { read, base, range }: ReadRoof): RoofModel {
+  const roof = building.roofModel = heldRoof(read, base, building);
   if (range) keepRoofRange(roof, building.rings, range);
   return roof;
 }
