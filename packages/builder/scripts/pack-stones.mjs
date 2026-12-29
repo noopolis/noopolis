@@ -10,7 +10,7 @@ const { default: sharp } = await import(process.env["SHARP"] ?? "sharp");
 const [folder, out] = process.argv.slice(2);
 if (!folder || !out) throw new Error("usage: node scripts/pack-stones.mjs <folder of the shapes and maps> <out.bin>");
 /** Down to how many pixels of a stone's own size its levels are drawn, how wide its map is and how steep its cuts may be. */
-const DOWN = [260, 100, 42], STONES = { capital: { down: DOWN, wide: 768 }, griffin: { down: DOWN, wide: 768 }, dolphin: { down: DOWN, wide: 512 }, scroll: { down: DOWN, wide: 512 }, panel: { down: [330, 130, 40], wide: 640 } };
+const DOWN = [260, 100, 42], STONES = { capital: { down: DOWN, wide: 704 }, griffin: { down: DOWN, wide: 640 }, dolphin: { down: DOWN, wide: 512 }, scroll: { down: DOWN, wide: 448 }, panel: { down: [170, 80, 30], wide: 576 } };
 const STEEP = 1.6, parts = [], stones = {};
 let offset = 0, units = [];
 /** @param {Buffer} part */

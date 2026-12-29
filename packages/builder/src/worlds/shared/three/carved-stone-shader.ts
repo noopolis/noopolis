@@ -114,11 +114,12 @@ vec3 paintAt(vec3 p,float pixel,out float rough,out float shine){
     c=mix(c,vec3(.205,.195,.185),smoothstep(.66,.75,a)*.8*see);
     rough*=.5;shine=.34;
   }else if(vKind==CIPOLLINO){
-    // Cipollino: pale, with green and grey bands that wave as the layers of an onion.
-    vec3 w=q+vec3(noise3(q*1.3),noise3(q*1.1+4.),noise3(q*1.5+8.))*.5;
-    float band=noise3(w*vec3(9.,1.1,3.)),thin=noise3(w*vec3(34.,2.4,9.));
-    c=mix(vec3(.80,.80,.735),vec3(.47,.535,.475),smoothstep(.38,.74,band)*.75);
-    c=mix(c,c*vec3(.72,.80,.74),smoothstep(.55,.85,thin)*.55);
+    // Cipollino: pale green and grey layers with thin dark ones between, folded as those of an onion.
+    vec3 w=q*vec3(1.,.26,1.)+vec3(noise3(q*1.2),0.,noise3(q*1.5+4.))*.5;
+    float layer=noise3(w*2.2)*24.+noise3(w*7.+7.)*3.4;
+    c=mix(vec3(.72,.695,.635),vec3(.56,.595,.52),smoothstep(.34,.60,noise3(vec3(layer*.55,9.5,2.5))));
+    c=mix(c,vec3(.32,.37,.325),smoothstep(.50,.76,noise3(vec3(layer*1.5,1.5,8.5)))*.85*shown(.03,pixel));
+    c*=.94+.12*noise3(q*vec3(120.,60.,120.))*shown(.012,pixel);
     rough*=.5;shine=.28;
   }else if(vKind==TRAVERTINE){
     // Travertine lies in beds, with long pores where plants once grew.
