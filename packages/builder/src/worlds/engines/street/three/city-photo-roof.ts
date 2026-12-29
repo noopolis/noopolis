@@ -11,6 +11,17 @@ import { plainCovers } from "./city-roof-covers.ts";
 // How far behind the front the face stands, clear of the gable's cap and the depth of its windows, how far it goes on below
 // the lowest end of the gable, and the pitch its tiles are laid for, close to upright. Metres, metres, rise over run.
 const BEHIND = 0.3, BELOW = 1.5, PITCH = 4;
+// A fall of the roof line of about 0.5 m on both sides is a notch when it is no wider than about 2 m (units).
+const STEP = 0.2, GAP = 0.85;
+
+/** The roof line of an edge without its notches. Where two surveyed roof parts do not meet, the line falls on both sides of
+ *  the gap and one sees the back of the roof: the gap gets the line between the ends beside it. A valley has no such step. */
+export function bridgeNotches(tops: readonly (readonly [number, number])[], widths: readonly number[]): [number, number][] {
+  return tops.map(([p, r], i) => {
+    const left = tops[i - 1]?.[1] ?? p, right = tops[i + 1]?.[0] ?? r;
+    return widths[i]! < GAP && left > p + STEP && right > r + STEP ? [left, right] : [p, r];
+  });
+}
 
 /** A face in the roof's own tiles behind each photo edge, from under the gable up to the roof line. It shows only where the
  *  roof stands over the photo. */
@@ -25,8 +36,10 @@ export function closeRoofBehind(sink: BackdropSink, shell: Shell, edges: readonl
     const foot = shell.floor + Math.max(0, Math.min(edge.h, ...edge.gable) - BELOW) / CITY_UNIT;
     const light = 0.9 * wallLight(nx, nz), lay = { cover, gx: -nx * PITCH, gz: -nz * PITCH };
     const points = splitAtRidge(shell, a, b);
+    const tops = bridgeNotches(points.slice(1).map((r, i) => runOf(shell, points[i]!, r, true)),
+      points.slice(1).map((r, i) => Math.hypot(r[0] - points[i]![0], r[1] - points[i]![1])));
     for (let i = 0; i + 1 < points.length; i++) {
-      const p = points[i]!, r = points[i + 1]!, [hp, hr] = runOf(shell, p, r, true);
+      const p = points[i]!, r = points[i + 1]!, [hp, hr] = tops[i]!;
       if (Math.max(hp, hr) <= foot) continue;
       const at = ([x, z]: Point2, y: number): readonly [number, number, number] => [x - nx * back, y, z - nz * back];
       sink.quad(at(p, foot), at(r, foot), at(r, Math.max(foot, hr)), at(p, Math.max(foot, hp)), color, light, lay);

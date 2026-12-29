@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { CITY_UNIT } from "@noopolis/model";
 import { gableRuns } from "./city-photo-facades.ts";
-import { closeRoofBehind } from "./city-photo-roof.ts";
+import { bridgeNotches, closeRoofBehind } from "./city-photo-roof.ts";
 import type { Shell } from "./city-backdrop-buildings.ts";
 import { BackdropSink } from "./city-backdrop-sink.ts";
 import type { PhotoFacadeEdge } from "../../../shared/three/index.ts";
@@ -27,4 +27,10 @@ test("a gable run that crosses the change of the picture's scale is cut there", 
   assert.deepEqual(gableRuns([8, 10], 9), [[0, 0.5, 8, 9], [0.5, 1, 9, 10]]);
   assert.deepEqual(gableRuns([8, 10], 8), [[0, 1, 8, 10]]);
   assert.deepEqual(gableRuns([9, 10], Infinity), [[0, 1, 9, 10]]);
+});
+
+test("a narrow notch in the surveyed roof line is bridged, a valley and a wide gap stay", () => {
+  assert.deepEqual(bridgeNotches([[5, 6], [3, 3], [6, 5]], [1, 0.6, 1]), [[5, 6], [6, 6], [6, 5]]);
+  assert.deepEqual(bridgeNotches([[5, 6], [3, 3], [6, 5]], [1, 2, 1]), [[5, 6], [3, 3], [6, 5]]);
+  assert.deepEqual(bridgeNotches([[6, 4], [4, 6]], [0.5, 0.5]), [[6, 4], [4, 6]]);
 });
