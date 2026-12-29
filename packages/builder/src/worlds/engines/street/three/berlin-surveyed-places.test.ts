@@ -70,6 +70,15 @@ describe("the places of Berlin that have a surveyed roof", () => {
     expect(Math.max(...eaves)).toBeLessThan(20.5);
   });
 
+  it("gives the Parochialkirche two crossed ridges over its four round ends, a flat front building and a tower", async () => {
+    const roofed = withRealRoofs(cityMap("berlin"), await loadCityRoofFaces("berlin")), whole = roofed.buildings.find((b) => b.name === "Parochialkirche")!;
+    const at = (east: number, south: number): number => roofHeight(whole.roofModel!, whole.centre[0] + east / CITY_UNIT, whole.centre[1] + south / CITY_UNIT) * CITY_UNIT;
+    // The measured surface of the city, metres east and south of the centre: crossing, four round ends, front building, tower.
+    for (const [east, south, height] of [[9, -1, 31], [9, -10, 31], [9, 8, 30], [9, -20, 19], [9, 18, 19], [27, 0, 24], [-6, 0, 24], [-9, -4, 19], [-18, 9, 17.5]] as const)
+      expect(Math.abs(at(east, south) - height), `${east},${south}`).toBeLessThan(3);
+    expect(at(-18, 0)).toBeGreaterThan(60);
+  });
+
   it("stands the main house of the clinic once: the surveyed form of the place holds it, where the map has it as a house of its own", async () => {
     const map = cityMap("berlin"), roofed = withRealRoofs(map, await loadCityRoofFaces("berlin")), clinic = roofed.buildings[6243]!, main = map.buildings[9019]!;
     expect(clinic.name).toBe("Charité Campus-Klinik");
