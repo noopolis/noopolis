@@ -3,7 +3,7 @@
 import { renderLook } from "../../../core/index.ts";
 import { holding, type Library } from "./frame.ts";
 
-const cities: ReadonlySet<string> = new Set(["berlin", "paris", "amsterdam", "tokyo", "florence"]);
+const cities: ReadonlySet<string> = new Set(["berlin", "paris", "amsterdam", "tokyo", "florence", "doral"]);
 let asked: Promise<void> | undefined, library: Library | undefined, waiting = false;
 
 /** Whether a city wears the library people in the look drawn now. */

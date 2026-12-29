@@ -52,6 +52,9 @@ const covered = (id: string): boolean => id in headwear || id.startsWith("worker
 const bald = new Set(["elder-tie"]);
 const long = new Set(["berlin-w-f14", "berlin-f04", "berlin-f01", "jumper-white"]);
 
+/** Who wears business clothes: those at a formal table, all of them with a jacket. */
+export const businessOf = (persons: readonly LibraryPerson[]): readonly LibraryPerson[] => persons.filter((p) => p.kind.includes("b") && p.id !== "delegate-2");
+
 /** The most the skin of a person is made lighter or darker: past it a face loses its shape. */
 export const MOST_SKIN = 1.6;
 
@@ -72,10 +75,10 @@ function fit(p: Person, skin: Triple, hair: Triple, l: LibraryPerson, worker: bo
 
 /** The person that fits an id; with `without`, the next best that still fits, if there is one. `profile`: what a named
  *  agent's profile settles (sex, age, chosen skin, hair and clothes colours). */
-export function choose(id: string, persons: readonly LibraryPerson[], profile?: ProfileLook): Choice;
-export function choose(id: string, persons: readonly LibraryPerson[], profile: ProfileLook | undefined, without: ReadonlySet<LibraryPerson>): Choice | undefined;
-export function choose(id: string, persons: readonly LibraryPerson[], profile?: ProfileLook, without?: ReadonlySet<LibraryPerson>): Choice | undefined {
-  const p = personOf(id, false, profile), picks = profile?.picks, skin = skinOf(p.palette[0]!), own = colour(p.palette[1]!);
+export function choose(id: string, persons: readonly LibraryPerson[], profile?: ProfileLook, without?: undefined, formal?: boolean): Choice;
+export function choose(id: string, persons: readonly LibraryPerson[], profile: ProfileLook | undefined, without: ReadonlySet<LibraryPerson>, formal?: boolean): Choice | undefined;
+export function choose(id: string, persons: readonly LibraryPerson[], profile?: ProfileLook, without?: ReadonlySet<LibraryPerson>, formal = false): Choice | undefined {
+  const born = personOf(id, false, profile), old = born.age === "elder", p: Person = formal && old ? { ...born, age: "adult" } : born, picks = profile?.picks, skin = skinOf(p.palette[0]!), own = colour(p.palette[1]!);
   const dark = p.age !== "elder" && luma(colour(p.palette[0]!)) < DARK_SKIN;
   const hair = dark && !picks?.hairColor && luma(own) > DARK_HAIR ? darkHair[Math.floor(unitOf(id, 88) * darkHair.length)]! : own;
   const worker = id.includes(".") && p.presents === "man" && p.age === "adult" && p.hair !== "bald" && p.hat === "none" && unitOf(id, 81) < .05;
@@ -93,17 +96,17 @@ export function choose(id: string, persons: readonly LibraryPerson[], profile?: 
   let roll = unitOf(id, 82) * total, at = weights.length - 1;
   for (let i = 0; i < weights.length; i++) if (weights[i]! > 0 && (roll -= weights[i]!) < 0) { at = i; break; }
   while (at > 0 && !weights[at]) at--;
-  const person = persons[at]!, made = worker || unitOf(id, 83) < .2;
+  const person = persons[at]!, made = worker || formal || unitOf(id, 83) < .2;
   // As light as its picture allows, and always grey: no colour of the picture stays behind.
   const most = p.age === "elder" ? 4 : 2.6, dim = p.age === "elder" ? Math.min(1, ...soft.map((v, i) => most * Math.max(person.hair[i]!, .004) / v)) : 1;
   const dye = (list: readonly Triple[], from: Triple, salt: number, picked?: Triple): number =>
-    picked ? packInk(ratio(picked, from, .06, 4)) : made ? AS_MADE : packInk(ratio(list[Math.floor(unitOf(id, salt) * list.length)]!, from, .25, 2.4));
+    picked && !formal ? packInk(ratio(picked, from, .06, 4)) : made ? AS_MADE : packInk(ratio(list[Math.floor(unitOf(id, salt) * list.length)]!, from, .25, 2.4));
   const older = person.kind.includes("o"), woman = person.sex === "f";
   const carry: Carry = older && p.cane ? "stick" : woman && (p.bag === "shoulder" || p.bag === "tote") ? "bag"
     : p.bag === "briefcase" && "casestand" in person.clips ? "case" : p.bag === "backpack" && person.clips["stand"]?.[4].back ? "back" : "none";
   return {
     person, carry, size: .97 + .06 * unitOf(id, 86), offset: unitOf(id, 87) * 40,
-    inks: [packInk(ratio(skin, person.skin, 1 / MOST_SKIN, MOST_SKIN)), covered(person.id) ? AS_MADE : packInk(ratio(each((i) => soft[i] * dim), person.hair, dark ? .03 : .3, most)),
+    inks: [packInk(ratio(skin, person.skin, 1 / MOST_SKIN, MOST_SKIN)), covered(person.id) || formal && old ? AS_MADE : packInk(ratio(each((i) => soft[i] * dim), person.hair, dark ? .03 : .3, most)),
       dye(uppers, person.upper, 84, picks?.top && hexes(p.shirt.slice(1))[0]), dye(lowers, person.lower, 85, picks?.bottom && colour(p.palette[2]!))],
   };
 }
@@ -111,12 +114,12 @@ export function choose(id: string, persons: readonly LibraryPerson[], profile?: 
 /** Remembers who everybody is, so the same id is worked out once. */
 export class Choices {
   private readonly held = new Map<string, Choice>();
-  of({ id, profile }: Pick<Figure, "id" | "profile">, persons: readonly LibraryPerson[]): Choice {
-    const key = profile ? id + "|" + profile.key : id;
+  of({ id, profile, formal }: Pick<Figure, "id" | "profile" | "formal">, persons: readonly LibraryPerson[]): Choice {
+    const key = (profile ? id + "|" + profile.key : id) + (formal ? "|formal" : "");
     let c = this.held.get(key);
     if (!c) {
       if (this.held.size > 40_000) this.held.clear();
-      this.held.set(key, c = choose(id, persons, profile));
+      this.held.set(key, c = choose(id, persons, profile, undefined, formal));
     }
     return c;
   }
