@@ -7,6 +7,11 @@ import { romeRoofChunk } from "./rome-roof-chunks.ts";
 
 /** Red and blue over green of the kerb stones of Rome, top and face, as the palette of its streets paints them. */
 export const ROME_KERB_HUES = [[1.04545, .90909], [1.07527, .85484]] as const;
+/** The same of the dyed linen over shops and over the seats of the Colosseum, which is as red or yellow as tiles are. Shaded
+ * models round their colours to whole steps, so a cloth may be this far off. */
+export const CLOTH_SLACK = .018;
+export const ROME_CLOTH_HUES = [[1.33951, 0.46914], [2.06897, 0.72414], [1.30519, 0.59091], [1.96512, 0.69767]] as const;
+const hueOf = (hues: readonly (readonly [number, number])[], slack: number): string => hues.map((hue) => `all(lessThan(abs(hue - vec2(${hue.map((v) => v.toFixed(5)).join(", ")})), vec2(${slack.toFixed(3)})))`).join(" || ");
 
 /** Whether a tag names a garden wall, and which: 0 plaster, 1 tufa, 2 brick, 3 the coping on top. */
 export const GARDEN_TAG = FINISH_OFFSET + id.gardenPlaster;
@@ -140,13 +145,18 @@ export const romeModelChunk = `uniform float closeLook;${romeMasonryChunk}${rome
 // The kerbs of the streets by the hue of their paint (engines/street/three/city-palettes.ts), the top and the face.
 bool romeKerb(vec3 c) {
   vec2 hue = c.rb / max(c.g, .001);
-  return all(lessThan(abs(hue - vec2(${ROME_KERB_HUES[0].join(", ")})), vec2(.002))) || all(lessThan(abs(hue - vec2(${ROME_KERB_HUES[1].join(", ")})), vec2(.002)));
+  return ${hueOf(ROME_KERB_HUES, .002)};
+}
+bool romeCloth(vec3 c) {
+  vec2 hue = c.rb / max(c.g, .001);
+  return ${hueOf(ROME_CLOTH_HUES, CLOTH_SLACK)};
 }
 // Lawns and beds that stand on the models: dark at the end of summer, dry in patches, as on the ground.
 bool romeGreen(vec3 c) { return c.g > max(c.r, c.b) * 1.08; }
 vec3 romeLawn(vec3 p) { return mix(vec3(.225, .29, .12), vec3(.40, .38, .215), .75 * smoothstep(.44, .70, texture(ancientTile, p.xz * .065).g)) * (.62 + .76 * texture(ancientTile, p.xz * .24).g); }
 vec3 romeModel(vec3 c, vec3 p, vec3 N) {
   float fp = length(fwidth(p)), luma = dot(c, vec3(.299, .587, .114));
+  if (romeCloth(c)) return c * (.90 + .20 * texture(ancientTile, p.xz * .41).g);
   bool clayRed = c.r > c.g * 1.12 && c.r > c.b * 1.25;
   if (N.y > .3 && clayRed) return romeTop(c, p, N, fp);
   // From below one sees the boards that carry the tiles.

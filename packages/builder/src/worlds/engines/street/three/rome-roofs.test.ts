@@ -1,12 +1,16 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
-import { FINISH_OFFSET, readRoofInk, ROME_KERB_HUES, RoofCover } from "../../../shared/three/index.ts";
+import { citySolids, inFootprint, type Point2 } from "../../../shared/layout/index.ts";
+import { asMesh, CLOTH_SLACK, FINISH_OFFSET, readRoofInk, ROME_CLOTH_HUES, ROME_KERB_HUES, RoofCover } from "../../../shared/three/index.ts";
 import { setRenderLook } from "../../../core/index.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { cityMap, type MapBuilding } from "../layout/city-map-data.ts";
+import { drawAwningCloth, SPREAD } from "../layout/colosseum-awning.ts";
+import { colosseumSite } from "../layout/colosseum-plan.ts";
+import { ROME_BRICK_LOOK, ROME_MARBLE_LOOK, ROME_TRAVERTINE_LOOK, ROME_TUFF_LOOK } from "../layout/skin-rome-landmarks.ts";
 import { heightAt, shellOf } from "./city-backdrop-buildings.ts";
-import { BackdropSink, type Point3 } from "./city-backdrop-sink.ts";
+import { BackdropSink, rgb, type Point3 } from "./city-backdrop-sink.ts";
 import { detailedRome, drawRomanRoof, keepsTerrace, laySlopes, MOST_RISE, romanRoof } from "./rome-roofs.ts";
+import { LINEN } from "./rome-street-dressing.ts";
 
 const area = (r: readonly Point2[]): number => Math.abs(r.reduce((s, p, i) => s + p[0] * r[(i + 1) % r.length]![1] - r[(i + 1) % r.length]![0] * p[1], 0)) / 2;
 const middle = (t: readonly Point3[]): Point3 => [0, 1, 2].map((k) => t.reduce((s, p) => s + p[k]!, 0) / t.length) as unknown as Point3;
@@ -75,6 +79,18 @@ describe("the roofs of Rome in the Detailed look", () => {
       expect(r / g).toBeCloseTo(ROME_KERB_HUES[i]![0], 4);
       expect(b / g).toBeCloseTo(ROME_KERB_HUES[i]![1], 4);
     }
+  });
+
+  it("takes no dyed linen for clay", () => {
+    const sail = citySolids(), cloth: number[][] = LINEN.map((c) => [...c]);
+    drawAwningCloth(sail, colosseumSite(map, map.buildings.find((b) => b.name === "Amphitheatrum Flavium")!), SPREAD);
+    const { vertices } = asMesh(sail);
+    for (let i = 0; i < vertices.length; i += 6) cloth.push([...vertices.slice(i + 3, i + 6)]);
+    const red = cloth.filter(([r, g, b]) => r! > g! * 1.12 && r! > b! * 1.25);
+    const known = ([r, g, b]: number[]): boolean => ROME_CLOTH_HUES.some(([x, z]) => Math.abs(r! / g! - x) < CLOTH_SLACK && Math.abs(b! / g! - z) < CLOTH_SLACK);
+    expect(red.length).toBeGreaterThan(100);
+    expect(red.filter((c) => !known(c))).toEqual([]);
+    for (const look of [ROME_TRAVERTINE_LOOK, ROME_MARBLE_LOOK, ROME_BRICK_LOOK, ROME_TUFF_LOOK]) expect(known([...rgb(look.roof)])).toBe(false);
   });
 
   it("belongs to Rome in the Detailed look alone", () => {

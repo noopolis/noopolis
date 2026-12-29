@@ -73,4 +73,4 @@ export type { PhotoFacadeAtlasEntry, PhotoFacadeAtlasSpec, PhotoFacadeChunk, Pho
 export { drawCharacterPortrait, type PortraitFrame } from "./character-portrait.ts";
 export { LandmarkGlbLayer, landmarkState, noteLandmark, type LandmarkSource } from "./landmark-glb-layer.ts";
 export { applyDualLightmapShader, createGiUniforms, makeInteriorEnv, makeSkyEnv, syncGiUniforms, type GiUniforms } from "./landmark-gi-lightmap.ts";
-export { ROME_KERB_HUES } from "./rome-wall-chunks.ts";
+export { CLOTH_SLACK, ROME_CLOTH_HUES, ROME_KERB_HUES } from "./rome-wall-chunks.ts";
