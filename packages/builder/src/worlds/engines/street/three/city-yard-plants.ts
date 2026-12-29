@@ -98,16 +98,11 @@ function bush(s: Leaves, near: boolean, seed: number, tall: boolean): void {
     const u = start + (i + 0.35 * r()) / (count - 1) * 6.28, wide = 0.2 + 0.09 * r(), high = 0.24 + 0.17 * ((i * 2) % 3) / 2 + 0.05 * r(), out = 0.27 + 0.07 * r();
     bulges.push([Math.cos(u) * out, high * 0.72, Math.sin(u) * out, wide, high]);
   }
-  for (const [x, y, z, wide, high] of bulges) {
-    // The dark inside: a spindle in each bulge, closed at the top and open where it stands in the ground.
-    const w = wide * 0.46, top: Point = [x, y + high * 0.22, z], sides = near ? 4 : 3, foot = (j: number, k: number, h: number): Point => {
-      const u = j / sides * 6.2832 + x * 9;
-      return [x + Math.cos(u) * w * k, h, z + Math.sin(u) * w * k];
-    };
-    for (let j = 0; j < sides; j++) {
-      s.face(foot(j + 1, 1, y), foot(j, 1, y), top);
-      s.face(foot(j, 0.9, -0.03), foot(j, 1, y), foot(j + 1, 1, y), foot(j + 1, 0.9, -0.03));
-    }
+  // The dark inside is leaves too, in the shade: sheets that cross in each bulge, from the ground up. A solid core would show.
+  const turns = near ? 3 : 2, levels = near ? 2 : 1;
+  for (const [x, y, z, wide, high] of bulges) for (let i = 0; i < turns * levels; i++) {
+    const u = start + x * 9 + i * Math.PI / turns, tip = y + high * 0.78, side = i % 2 ? 0.05 : -0.05, part = tip / levels;
+    s.plane([x + Math.cos(u) * side, part * (Math.floor(i / turns) + 0.5), z + Math.sin(u) * side], [Math.cos(u), 0.1, Math.sin(u)], wide * 1.72, part * (near ? 1.35 : 1.12), 0.2, 0.62);
   }
   const within = ([x, y, z]: Point, but: Bulge): boolean => bulges.some((b) => b !== but && Math.hypot((x - b[0]) / b[3], (y - b[1]) / b[4], (z - b[2]) / b[3]) < 0.72);
   const each = near ? tall ? 11 : 9 : 3, size = near ? tall ? 0.3 : 0.36 : 0.56;
