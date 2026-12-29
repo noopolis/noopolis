@@ -5,9 +5,12 @@ import {
   setCelShading, setRenderLook,
 } from "./look.ts";
 
-test("look defaults to detailed and exposes current, detailed, and pixel choices", (t) => {
-  t.onTestFinished(() => pinLook(null));
+test("a new browser starts detailed while an offline layout still uses the plain map", (t) => {
+  t.onTestFinished(() => { pinLook(null); vi.unstubAllGlobals(); });
   pinLook(null);
+  assert.equal(renderLook(), "current");
+  vi.stubGlobal("location", { search: "" });
+  assert.equal(chosenLook(), null);
   assert.equal(renderLook(), "detailed");
   assert.equal(pinnedLook(), null);
   assert.deepEqual(lookChoices.map((c) => c.id), ["current", "detailed", "pixel"]);

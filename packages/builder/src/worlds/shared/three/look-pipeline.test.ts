@@ -10,8 +10,9 @@ vi.mock("./basis-details.ts", () => ({ loadDetails }));
 it("a first map asks for neither relief nor people, then a completed pair fades in once", async t => {
   const renderer = { domElement: {} } as WebGLRenderer;
   const pipeline = new LookPipeline(renderer);
+  vi.stubGlobal("location", { search: "" });
   pinQuality("high");
-  t.onTestFinished(() => { pinQuality(null); pinLook(null); vi.restoreAllMocks(); });
+  t.onTestFinished(() => { pinQuality(null); pinLook(null); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
   const now = vi.spyOn(performance, "now").mockReturnValue(100);
   const maps = { albedo: new DataArrayTexture(), normal: new DataArrayTexture(), dispose: vi.fn() };
   let finish!: () => void;

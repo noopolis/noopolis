@@ -56,7 +56,8 @@ export function chosenLook(): RenderLook | null {
 }
 
 export function renderLook(): RenderLook {
-  return chosenLook() ?? "detailed";
+  // An offline layout job has no page or camera. It must not queue downloads or change the map it exports.
+  return chosenLook() ?? (globalThis.location ? "detailed" : "current");
 }
 
 function notify(look: RenderLook): void {
