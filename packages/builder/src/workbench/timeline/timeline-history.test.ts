@@ -209,7 +209,8 @@ test("restoring a day retains its events and continues across midnight", () => {
 test("an accident marks its time and street among the notable events", () => {
   const history = new TimelineHistory();
   const content = "Traffic accident on River Street";
-  const snap = history.record({ tick: 34, loop: 0, agents: [] }, 600, [{ kind: "road.accident", payload: { content } }], undefined);
+  const snap = history.record({ tick: 42, loop: 0, agents: [] }, 608, [{ kind: "road.accident", payload: { content, tick: 34, value: { minute: 600 } } }], undefined);
   assert.equal(snap.events[0]?.title, content);
   assert.equal(snap.events[0]?.minute, 600);
+  assert.equal(snap.events[0]?.tick, 34);
 });

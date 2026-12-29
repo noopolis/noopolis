@@ -1,5 +1,6 @@
 // What the live dock reads from the world worker: its replies, the session input of a design, the
 // activity log lines of a frame and the clock and sky captions.
+import { incidentMinute } from "../shared/index.ts";
 import { strFromU8, unzipSync } from "fflate";
 import { readPublicTransport, weekdayName, weekdayOf, type RoadChange, type Society } from "@noopolis/model";
 import { parse } from "yaml";
@@ -129,7 +130,8 @@ export function eventLines(data: FrameReply, project: Society, input: SessionInp
       const verb = e.kind === "presence.left" ? " left " : " arrived at ";
       lines.push(lineFromParts(tick, time, [actor, verb, destination], actor));
     } else if (e.kind === "road.accident") {
-      lines.push(lineFromParts(tick, time, [e.payload.content || "Traffic accident"]));
+      const minute = incidentMinute(e.payload.value);
+      lines.push(lineFromParts(e.payload.tick ?? tick, minute === undefined ? time : timeText(minute), [e.payload.content || "Traffic accident"]));
     } else if (e.kind === "navigation.closed" || e.kind === "navigation.opened") {
       const text = (input.settings.roadLabels?.[e.target ?? ""] || e.target) + (e.kind === "navigation.closed" ? " closed" : " reopened");
       lines.push(lineFromParts(tick, time, [text]));

@@ -51,6 +51,8 @@ export function shiftStep(step: LiveStep, base: number, tickSeconds: number): Li
   const { frame, sample } = step;
   return {
     ...step,
+    ...(step.events.some(e => e.kind === "road.accident") && { events: step.events.map(e => e.kind === "road.accident"
+      ? { ...e, payload: { ...e.payload, tick: (e.payload.tick ?? frame.tick) + base } } : e) }),
     sample: { ...sample, tick: sample.tick + base, sim_time: sample.sim_time + seconds, ...(sample.flows && { flows: shiftThrough(sample.flows, base) }) },
     frame: {
       ...frame, tick: frame.tick + base, agents: frame.agents.map(journey),

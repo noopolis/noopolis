@@ -4,7 +4,7 @@
 // Vitals and budget are NEVER accumulated imperatively; they are computed seek-deterministically via agent-needs.ts.
 import { availableConnections, type Person, type Society } from "@noopolis/model";
 import type { FrameAgent, LiveFrame } from "../../simulation/live/index.ts";
-import { createMentionResolver, feedText, seesIncident, timeText, weatherText, type FeedPart, type FrameReply } from "../shared/index.ts";
+import { createMentionResolver, feedText, incidentMinute, seesIncident, timeText, weatherText, type FeedPart, type FrameReply } from "../shared/index.ts";
 import { describeActivity, isWaitingTransit, resolvePlacePart, serviceWords, type PovInput } from "./agent-pov-activity.ts";
 import { recordRoutineFrame, resetRoutineSession } from "./routine-session.ts";
 import { recordAgentSentiments, resetAgentSentiments, type SentimentMemoryLike } from "./agent-sentiment.ts";
@@ -272,7 +272,9 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
         const parts: FeedPart[] = [ev.kind === "presence.arrived" ? "Arrived at " : "Left ", target, "."];
         pushEntry(mem, { tick, time: clock, kind: "action", label: "Did", text: feedText(parts), parts });
       } else if (ev.kind === "road.accident" && seesIncident(fa?.at, ev.payload.value)) {
-        pushEntry(mem, { tick, time: clock, kind: "perception", label: "Saw", text: ev.payload.content || "Traffic accident" });
+        const minute = incidentMinute(ev.payload.value);
+        pushEntry(mem, { tick: ev.payload.tick ?? tick, time: minute === undefined ? clock : timeText(minute),
+          kind: "perception", label: "Saw", text: ev.payload.content || "Traffic accident" });
       } else if (ev.kind === "navigation.closed" && fa?.to) {
         const road = input.settings.roadLabels?.[ev.target ?? ""] || ev.target || "a road ahead";
         pushEntry(mem, { tick, time: clock, kind: "perception", label: "Saw", text: `${road} is closed; recalculating route.` });

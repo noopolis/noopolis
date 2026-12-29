@@ -33,7 +33,8 @@ export function liveAccidents(input: SessionInput, meta: SessionTrafficMeta | un
     sample.flows!.through = last;
     for (const a of accidents) if (Math.ceil(a.contact) === sample.tick) {
       const content = "Traffic accident on " + a.street;
-      events.push({ kind: "road.accident", event_id: "accident/" + a.seed, payload: { tick: sample.tick, content, value: { at: a.impact } } });
+      const minute = (settings.startMinute + a.contact * minutesPerTick) % 1440;
+      events.push({ kind: "road.accident", event_id: "accident/" + a.seed, payload: { tick: sample.tick, content, value: { at: a.impact, minute } } });
     }
   };
 }

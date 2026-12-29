@@ -2,7 +2,7 @@
 // recording keeps, which a local run writes to raw/noopolis-world-live-frames.jsonl) as rows, one per world event,
 // organization message and act result, and one for the tick itself.
 import type { ScannedTick } from "../../../simulation/live/index.ts";
-import { incidentPoint, timeText } from "../../shared/index.ts";
+import { incidentMinute, incidentPoint, timeText } from "../../shared/index.ts";
 import { field, oneLine, type EventDraft, type EventType, type Namer } from "./console-event.ts";
 
 type Loose = Readonly<Record<string, unknown>>;
@@ -58,7 +58,9 @@ function simEvent(raw: unknown, tick: number, time: string | undefined, index: n
   else text = kind + (actor ? " · " + name(actor) : "") + (target ? " → " + name(target) : "");
   const agent = actor && actor !== "@world" ? actor : undefined;
   const others = target && target !== place && type !== "road" ? [target] : undefined;
-  return { type, kind, tick, time, ...(kind === "road.accident" && { location: incidentPoint(value) }), agent, others, place: place || undefined, text: oneLine(text), ref: { source: "simfile", tick, list: "events", index } };
+  const when = kind === "road.accident" ? incidentMinute(value) : undefined;
+  const reported = kind === "road.accident" && typeof payload["tick"] === "number" ? payload["tick"] : tick;
+  return { type, kind, tick: reported, time: when === undefined ? time : timeText(when), ...(kind === "road.accident" && { location: incidentPoint(value) }), agent, others, place: place || undefined, text: oneLine(text), ref: { source: "simfile", tick, list: "events", index } };
 }
 
 /** Every row of one recorded tick, in the order Simfile reported them. */
