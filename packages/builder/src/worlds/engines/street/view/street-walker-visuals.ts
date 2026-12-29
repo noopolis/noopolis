@@ -6,6 +6,8 @@ import { dressPeriodPerson, periodStyle, personOf } from "../../../shared/three/
 import { ancientFinishes } from "../layout/ancient-finishes.ts";
 import type { CrowdGroupBand, CrowdPlaceArea } from "../layout/street-crowd-placement.ts";
 import type { StreetScene } from "../layout/street-scene.ts";
+import type { StreetPose } from "../three/street-movement.ts";
+import { squareOccupants, type SquareMemory, type SquarePose } from "../layout/street-square-life.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 
 export function populationVisuals(project: Society): { seed: string; groupCycle: GroupColorKey[]; groupBands?: CrowdGroupBand[] } {
@@ -99,4 +101,29 @@ export function cutawayArea(city: StreetScene, overlay: StreetCut | undefined): 
     halfW: Math.max(1.5, building.shell.width * 0.36),
     halfD: Math.max(1.5, building.shell.depth * 0.36),
   };
+}
+
+// A tile or texture can finish between two paints of the same instant. Reuse the
+// positions, but always read each named resident's latest pose from this frame.
+export class SquareFrame {
+  private readonly memories = new Map<string, SquareMemory>();
+  private key = "";
+  private poses: SquarePose[] = [];
+
+  draw(frame: string, areas: readonly CrowdPlaceArea[], staying: ReadonlyMap<string, StreetPose>,
+    crowd: Readonly<Record<string, number>> | undefined, seed: string, tick: number, scale: number,
+    bounds: readonly [number, number, number, number], emit: (pose: SquarePose, person: StreetPose | undefined) => void,
+    blocked: (x: number, z: number) => boolean): void {
+    const key = frame && frame + JSON.stringify([...staying].map(([id, p]) => [id, p["siteId"]]));
+    if (key && this.key === key) {
+      for (const pose of this.poses) emit(pose, staying.get(pose.id));
+      return;
+    }
+    this.poses = [];
+    squareOccupants(areas, staying.values(), crowd, seed, tick, scale, bounds, (pose, person) => {
+      if (key) this.poses.push(pose);
+      emit(pose, person);
+    }, this.memories, blocked);
+    this.key = key;
+  }
 }

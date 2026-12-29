@@ -15,6 +15,7 @@ import { eyeCamera, sceneCamera } from "../../../shared/layout/index.ts";
 import { PEOPLE_SCALE } from "../layout/city-map-levels.ts";
 import { cityMapScene } from "../layout/city-map-scene.ts";
 import { countRecordedCohortWalkers } from "./street-live.ts";
+import * as plazas from "../layout/street-square-life.ts";
 import * as placement from "../layout/street-crowd-placement.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
 
@@ -65,6 +66,24 @@ describe("street walkers LOD and crowd assembly", () => {
     walkers.prepare({ ...input, camera: { ...camera, ox: camera.ox + 5 } });
     walkers.prepare({ ...input, crowd: { at: {}, travelling: 2400 } });
     assert.equal(place.mock.calls.length, 4);
+  });
+
+  it("holds the same street crowd below an eye and releases it on movement or a change of square", t => {
+    const lanes = vi.spyOn(placement, "placeVisibleCrowd"), squares = vi.spyOn(plazas, "squareOccupants");
+    t.onTestFinished(() => { lanes.mockRestore(); squares.mockRestore(); });
+    const camera = eyeCamera([0, 15, 5], 0, .45, 54, 1440, 900);
+    const input = { camera, walkers: [], crowd: { at: {}, travelling: 3000 }, recordedCohortMoving: 0, renderTick: 11, overlay: undefined, selectedId: null };
+    const first = walkers.prepare(input), bodies = first.robots.slice(), dots = first.dots?.data.slice();
+    const held = walkers.prepare(input);
+    assert.deepEqual(held.robots, bodies);
+    assert.deepEqual(held.dots?.data, dots);
+    assert.equal(held.drawnWalkers, first.drawnWalkers);
+    assert.equal(lanes.mock.calls.length, 1);
+    assert.equal(squares.mock.calls.length, 1);
+    walkers.prepare({ ...input, camera: eyeCamera([1, 15, 5], 0, .45, 54, 1440, 900) });
+    walkers.prepare({ ...input, crowd: { at: { park: 5 }, travelling: 3000 } });
+    assert.equal(lanes.mock.calls.length, 3);
+    assert.equal(squares.mock.calls.length, 3);
   });
 
   it("draws thousands of crowd dots in the overview", () => {

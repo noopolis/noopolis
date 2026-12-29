@@ -17,7 +17,7 @@ import { pavementRoom, resolvePeople } from "../layout/street-crowd-lives.ts";
 import { chosenLook, finishSteps, renderLook, type LiveLooks, type WorkSteps } from "../../../core/index.ts";
 import { crowdWalkIndexSteps } from "../layout/street-crowd-index.ts";
 import { applyGroupFormations } from "../layout/street-group-formation.ts";
-import { carriagewayBlock, squareOccupants, type SquareMemory } from "../layout/street-square-life.ts";
+import { carriagewayBlock } from "../layout/street-square-life.ts";
 import { drawScale, type StreetScene } from "../layout/street-scene.ts";
 import { surveyChanges, surveyStep } from "../three/city-survey.ts";
 import type { StreetPose } from "../three/street-movement.ts";
@@ -26,7 +26,7 @@ import { ROAD_Y } from "../layout/city-map-levels.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 import { crowdRoom } from "./crowd-ground.ts";
 import { ancientWallBlock, outdoorAreas, parkDog, withoutShowSeats } from "./park-activity.ts";
-import { cutawayArea, enamelOf, populationVisuals, wornColours } from "./street-walker-visuals.ts";
+import { cutawayArea, enamelOf, populationVisuals, SquareFrame, wornColours } from "./street-walker-visuals.ts";
 import { bowlSpectators, colosseumStands } from "./bowl-spectators.ts";
 import { venueCulled } from "./venue-shell-cull.ts";
 import { hashId, MAX_VEHICLE_DOTS, ROAD_DOT_MODES, roadDotGroup, roadVehicleLod, vehicleCabinHalfLength } from "./street-vehicle-dots.ts";
@@ -120,7 +120,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   let roadBlock: ReturnType<typeof carriagewayBlock> | undefined;
   const offCarriageway = (x: number, z: number): boolean => (roadBlock ??= carriagewayBlock(roads))(x, z);
   let crowdIndex: CrowdWalkIndex | null = null;
-  let prior: { key: string; links: ArrayLike<number> | undefined; count: number } | undefined;
+  let prior: { key: string; links: ArrayLike<number> | undefined; count: number; dots: number; bodies: TrafficPose[]; reserved: { x: number; y?: number; z: number }[] } | undefined;
   let dotCapacity = INITIAL_DOT_CAPACITY;
   let dotBuffer = new Float32Array(dotCapacity * DOT_INSTANCE_FLOATS);
 
@@ -142,7 +142,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   };
 
   const outdoorIds = new Set(outdoor.map(area => area.id));
-  const squareMemories = new Map<string, SquareMemory>();
+  const squares = new SquareFrame();
   // The model each cycle vehicle slot draws as, from the personal transport package's looks; undefined is the skin's own.
   const local = city.mapCity === "amsterdam";
   let mixCars = false;
@@ -170,8 +170,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const eye = camera.perspective, robotPx = 1.2 * scale * camera.scale;
       const pixelsAt = (size: number, depth: number): number =>
         eye && Number.isFinite(depth) ? size * scale * eye.focal / Math.max(eye.near, -depth) : size * scale * camera.scale;
-      const namedLod = walkerLod(robotPx);
-      const crowdLod = walkerLod(robotPx, true);
+      const namedLod = walkerLod(robotPx), crowdLod = walkerLod(robotPx, true);
       const viewVehicleLod = roadVehicleLod(2.3 * scale * camera.scale);
       const margin = Math.max(8, robotPx * 1.4), keepHeads = eye && (eye.walkingTo || renderLook() === "detailed");
       const dotLift = 0.55 * scale;
@@ -246,7 +245,8 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         if (!pose.moving && !pose.inside && typeof pose["siteId"] === "string" && outdoorIds.has(pose["siteId"])) staying.set(pose.id, pose);
       }
       const squareBounds = visibleGroundBounds(camera, outdoor[0]?.y ?? 0.33, 12);
-      squareOccupants(!colosseumStands(city.mapCity) && (minute === undefined || showIsOn(minute)) ? outdoor : noShow, staying.values(), crowd?.detail ? undefined : crowd?.at, seed, renderTick, street, squareBounds, (square, existing) => {
+      const repeat = city.mapCity && !overlay && !hidden && !library && !crowd?.detail && !chosenLook() ? JSON.stringify([cameraKey(camera), eye?.viewer, eye?.near, eye?.far, surveyChanges(), renderTick, minute, crowd?.at]) : "";
+      squares.draw(repeat, !colosseumStands(city.mapCity) && (minute === undefined || showIsOn(minute)) ? outdoor : noShow, staying, crowd?.detail ? undefined : crowd?.at, seed, renderTick, street, squareBounds, (square, existing) => {
         reserved.push(square);
         if (crowd?.detail) {
           if (!speakers.has(square.id) && (square.activity === "talking" || square.activity === "listening")) square = { ...square, activity: "browsing" };
@@ -256,7 +256,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           stride: square.stride, step: undefined, ...(square.activity === "sitting" && { posture: "seated" }), activity: square.activity };
         pushWalker(spot(square.x, square.y, square.z, square.heading, square.stride), group, square.id, !square.id.includes("."), square.moving, pose,
           square.groupSize, false, false, square.activity, square.dog);
-      }, squareMemories, offCarriageway);
+      }, offCarriageway);
       if (city.bleachers && !crowd?.detail && !colosseumStands(city.mapCity)) bowlSpectators(city.bleachers, camera, !overlay?.amount, minute, (seat, i, sitting) =>
         pushWalker(spot(seat.x, seat.y, seat.z, seat.heading ?? 0, sitting ? 0 : 0.55), groupCycle[i % groupCycle.length] ?? "coral", `bowl.${i}`, false, !sitting, undefined, 1, false, false, sitting ? "sitting" : "walking"));
       for (const pose of formedWalkers) {
@@ -372,22 +372,22 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         // A real eye's box round the ground it sees holds as much ground again beside it: skip that before placing.
         const view = visibleGroundEdges(camera, groundY, 12);
         // Anonymous dots are last in the buffer. A redraw of the same instant can reuse that untouched tail.
-        const start = dotCount, key = city.mapCity && !eye && !overlay && !hidden && !library && !crowdLod.robotAlpha && !namedLod.robotAlpha && !chosenLook()
-          ? JSON.stringify([cameraKey(camera), surveyChanges(), renderTick, minute, walkCrowd.travelling, recordedCohortMoving, selectedId, start, drawnWalkers, reserved]) : "";
-        if (key && cached?.key === key && cached.links === walkLinks) { drawnWalkers += cached.count; dotCount += cached.count; }
-        else placeVisibleCrowd({
+        const start = dotCount, total = drawnWalkers, body = robots.length, key = repeat && JSON.stringify([repeat, walkCrowd.travelling, recordedCohortMoving, selectedId, start, total]);
+        if (key && cached?.key === key && cached.links === walkLinks && reserved.length === cached.reserved.length &&
+          reserved.every(({ x, y, z }, i) => { const p = cached.reserved[i]!; return p.x === x && p.y === y && p.z === z; })) {
+          drawnWalkers += cached.count; dotCount += cached.dots; robots.push(...cached.bodies);
+        } else placeVisibleCrowd({
           index: idx, bounds, wallBlocked, room: walkRoom(idx), others: reserved, minute, eye: eye?.eye, view,
           crowd: walkCrowd, walkLinks, recordedMoving: recordedCohortMoving, seed, renderTick,
           residentScale: street, openCutaway: openArea, maxTotal: Math.max(0, MAX_CROWD_DRAW - drawnWalkers),
           emit: (at, group, id, moving, groupSize, guide, child) => pushWalker(at, group, id, false, moving, undefined, groupSize ?? 1, Boolean(guide),
             Boolean(child), moving ? undefined : (groupSize ?? 1) > 1 ? "talking" : "browsing"),
         });
-        if (key) prior = { key, links: walkLinks, count: dotCount - start };
+        if (key) prior = { key, links: walkLinks, count: drawnWalkers - total, dots: dotCount - start, bodies: robots.slice(body), reserved };
       }
 
       return { dots: dotCount > 0 ? { data: dotBuffer, count: dotCount } : null,
-        robots, far,
-        vehicles: keptVehicles,
+        robots, far, vehicles: keptVehicles,
         drawnWalkers,
         drawnDots: dotCount,
         drawnRobots: robots.length,
