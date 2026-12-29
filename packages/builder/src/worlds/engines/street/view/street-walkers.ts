@@ -3,7 +3,7 @@
 import { amsterdamRoad, cycleAppearance } from "./amsterdam-fleet.ts";
 import { agentBody, cycleVehicleIds, personalVehicleLooks, readPersonalTransport, type PersonalTransport, type Society } from "@noopolis/model";
 import {
-  DOT_INSTANCE_FLOATS, projectEye, projectWalkerGroups, visibleGroundBounds, visibleGroundEdges, walkerGroupColor, walkerLod,
+  cameraKey, DOT_INSTANCE_FLOATS, projectEye, projectWalkerGroups, visibleGroundBounds, visibleGroundEdges, walkerGroupColor, walkerLod,
   writeDotInstance, writeFigureInstance, type GroupColorKey, type SceneCamera,
 } from "../../../shared/layout/index.ts";
 import { actOf, type DotDraw, type Figure, type TrafficInstance, type TrafficItem, type TrafficPose } from "../../../shared/three/index.ts";
@@ -14,7 +14,7 @@ import {
 import { showIsOn } from "../layout/rome-show-hours.ts";
 import { crowdDistricts } from "../layout/street-crowd-districts.ts";
 import { pavementRoom, resolvePeople } from "../layout/street-crowd-lives.ts";
-import { finishSteps, renderLook, type LiveLooks, type WorkSteps } from "../../../core/index.ts";
+import { chosenLook, finishSteps, renderLook, type LiveLooks, type WorkSteps } from "../../../core/index.ts";
 import { crowdWalkIndexSteps } from "../layout/street-crowd-index.ts";
 import { applyGroupFormations } from "../layout/street-group-formation.ts";
 import { carriagewayBlock, squareOccupants, type SquareMemory } from "../layout/street-square-life.ts";
@@ -120,6 +120,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   let roadBlock: ReturnType<typeof carriagewayBlock> | undefined;
   const offCarriageway = (x: number, z: number): boolean => (roadBlock ??= carriagewayBlock(roads))(x, z);
   let crowdIndex: CrowdWalkIndex | null = null;
+  let prior: { key: string; links: ArrayLike<number> | undefined; count: number } | undefined;
   let dotCapacity = INITIAL_DOT_CAPACITY;
   let dotBuffer = new Float32Array(dotCapacity * DOT_INSTANCE_FLOATS);
 
@@ -352,6 +353,8 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const drivingCrowd = (byProfile?.["car"] ?? 0) + (byProfile?.["van"] ?? 0) + (byProfile?.["taxi"] ?? 0) + riders;
       const walkCrowd = crowd ? { ...crowd, travelling: Math.max(0, crowd.travelling - drivingCrowd) } : undefined;
       const needStreets = Boolean(walkCrowd && walkCrowd.travelling > recordedCohortMoving);
+      const cached = prior;
+      prior = undefined;
       if (crowd?.detail) {
         const areas = openArea && !outdoorIds.has(openArea.id) ? [...outdoor, openArea] : outdoor;
         const platformRiders = new Set(walkers.filter(walker => walker.platformFlow).map(walker => walker.id));
@@ -368,24 +371,21 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const bounds = visibleGroundBounds(camera, groundY, 12);
         // A real eye's box round the ground it sees holds as much ground again beside it: skip that before placing.
         const view = visibleGroundEdges(camera, groundY, 12);
-        placeVisibleCrowd({
-          index: idx,
-          bounds, wallBlocked, room: walkRoom(idx), others: reserved, minute, eye: eye?.eye, view,
-          crowd: walkCrowd,
-          walkLinks,
-          recordedMoving: recordedCohortMoving,
-          seed,
-          renderTick,
-          residentScale: street,
-          openCutaway: openArea,
-          maxTotal: Math.max(0, MAX_CROWD_DRAW - drawnWalkers),
+        // Anonymous dots are last in the buffer. A redraw of the same instant can reuse that untouched tail.
+        const start = dotCount, key = city.mapCity && !eye && !overlay && !hidden && !library && !crowdLod.robotAlpha && !namedLod.robotAlpha && !chosenLook()
+          ? JSON.stringify([cameraKey(camera), renderTick, minute, walkCrowd.travelling, recordedCohortMoving, selectedId, start, drawnWalkers, reserved]) : "";
+        if (key && cached?.key === key && cached.links === walkLinks) { drawnWalkers += cached.count; dotCount += cached.count; }
+        else placeVisibleCrowd({
+          index: idx, bounds, wallBlocked, room: walkRoom(idx), others: reserved, minute, eye: eye?.eye, view,
+          crowd: walkCrowd, walkLinks, recordedMoving: recordedCohortMoving, seed, renderTick,
+          residentScale: street, openCutaway: openArea, maxTotal: Math.max(0, MAX_CROWD_DRAW - drawnWalkers),
           emit: (at, group, id, moving, groupSize, guide, child) => pushWalker(at, group, id, false, moving, undefined, groupSize ?? 1, Boolean(guide),
             Boolean(child), moving ? undefined : (groupSize ?? 1) > 1 ? "talking" : "browsing"),
         });
+        if (key) prior = { key, links: walkLinks, count: dotCount - start };
       }
 
-      return {
-        dots: dotCount > 0 ? { data: dotBuffer, count: dotCount } : null,
+      return { dots: dotCount > 0 ? { data: dotBuffer, count: dotCount } : null,
         robots, far,
         vehicles: keptVehicles,
         drawnWalkers,

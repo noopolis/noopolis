@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { describe, it } from "vitest";
+import { describe, it, vi } from "vitest";
 import { cityHome, compileProject, validateSociety } from "@noopolis/model";
 import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import {
@@ -15,6 +15,7 @@ import { eyeCamera, sceneCamera } from "../../../shared/layout/index.ts";
 import { PEOPLE_SCALE } from "../layout/city-map-levels.ts";
 import { cityMapScene } from "../layout/city-map-scene.ts";
 import { countRecordedCohortWalkers } from "./street-live.ts";
+import * as placement from "../layout/street-crowd-placement.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
 
 describe("street walkers LOD and crowd assembly", () => {
@@ -49,6 +50,21 @@ describe("street walkers LOD and crowd assembly", () => {
     assert.equal(street.drawnDots, 0, "street zoom draws bodies");
     assert.ok(street.drawnRobots > 0);
     assert.equal(street.drawnRobots, street.drawnWalkers);
+  });
+
+  it("reuses the same subpixel dots only for the same view and clock", t => {
+    const place = vi.spyOn(placement, "placeVisibleCrowd");
+    t.onTestFinished(() => place.mockRestore());
+    const camera = sceneCamera(city.bounds, city.height, { ...cityHome, zoom: .16, orbitPan: { x: 0, y: 0 } }, 1440, 900);
+    const input = { camera, walkers: [], crowd: { at: {}, travelling: 3000 }, recordedCohortMoving: 0, renderTick: 10, overlay: undefined, selectedId: null };
+    const first = walkers.prepare(input).dots!;
+    const dots = first.data.slice();
+    assert.deepEqual(walkers.prepare(input).dots!.data, dots);
+    assert.equal(place.mock.calls.length, 1);
+    walkers.prepare({ ...input, renderTick: 11 });
+    walkers.prepare({ ...input, camera: { ...camera, ox: camera.ox + 5 } });
+    walkers.prepare({ ...input, crowd: { at: {}, travelling: 2400 } });
+    assert.equal(place.mock.calls.length, 4);
   });
 
   it("draws thousands of crowd dots in the overview", () => {
