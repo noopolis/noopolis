@@ -5,7 +5,7 @@
 import { cityById } from "../layout/city-registry.ts";
 import type { MapBuilding } from "../layout/city-map-data.ts";
 import { typologyOf } from "../layout/city-map-homes.ts";
-import { Front, frontOf, hasPart, SHADER_GRID, type FrontGrid } from "../layout/surveyed-fronts.ts";
+import { Front, frontOf, hasPart, SHADER_GRID, Stucco, type FrontGrid } from "../layout/surveyed-fronts.ts";
 import { facadeWall } from "./city-backdrop-facades.ts";
 import { at, columns, frameOf, ledge, type Frame } from "./city-backdrop-front-frame.ts";
 import { drawPalaceFront } from "./city-backdrop-palace.ts";
@@ -79,18 +79,19 @@ export function drawAltbauFront(sink: BackdropSink, cityId: string, shell: Dress
   facades?: FacadeSink): void {
   // A front a photo has shown has the parts of the photo, any other what its kind of house mostly has.
   if (frontOf(shell.front ?? 0) === Front.palace) return drawPalaceFront(sink, shell, exposed, under);
-  const seen = shell.front ?? 0, slab = frontOf(seen) === Front.slab, known = !!seen;
+  const seen = shell.front ?? 0, { stucco } = shell, slab = frontOf(seen) === Front.slab, known = !!seen || stucco !== undefined;
+  const old = stucco === undefined ? !known || frontOf(seen) === Front.old : hasPart(stucco, Stucco.cornice);
   const kind = known ? (slab ? "platte" : "altbau") : frontKind(cityId, shell.building);
   const front = [...exposed].filter((e) => e.length >= 2.4).sort((x, y) => y.length - x.length)[0];
   if (!kind || !front) return;
   const eave = typeof under === "number" ? under : under(front);
   const rows: Rows = shell.grid ?? SHADER_GRID;
   if (eave - shell.floor < rows.ground + 2 * rows.storey) return;
-  if (known && !slab && frontOf(seen) !== Front.old && !hasPart(seen, Front.balconies | Front.bays)) return;
+  if (known && !slab && !old && !hasPart(seen, Front.balconies | Front.bays)) return;
   const f = frameOf(front), { bay, count } = columns(shell, front), h = hashOf(shell.seed + 5);
   if (kind === "altbau") {
     // The main cornice under the roof, a little proud over the stucco band the shader paints.
-    if (!shell.gable && (!known || frontOf(seen) === Front.old)) ledge(sink, f, 0, front.length, .16, eave - .2, eave - .04, SLAB);
+    if (!shell.gable && old) ledge(sink, f, 0, front.length, stucco === undefined ? .16 : .24, eave - .2, eave - .04, SLAB);
     if (count < 3) return;
     const cols = count >= 6 && (h & 1) ? [1, count - 2] : [Math.floor(count / 2)];
     if (facades && hasPart(seen, Front.bays)) bayWindows(sink, facades, f, rows, shell as WallShell, eave, bay, count >= 6 ? [1, count - 2] : [Math.floor(count / 2)]);

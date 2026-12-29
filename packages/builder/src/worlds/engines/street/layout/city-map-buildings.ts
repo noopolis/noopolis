@@ -43,6 +43,7 @@ export interface MapBuilding {
   tower?: readonly TowerLevel[];
   // What a street photo shows of its front (surveyed-fronts.ts).
   front?: number;
+  stucco?: number;
   grid?: FrontGrid;
   // The colour of its walls in that photo.
   paint?: readonly [number, number, number];

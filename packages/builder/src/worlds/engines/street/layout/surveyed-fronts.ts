@@ -21,16 +21,27 @@ export const frontSeed = (seed: number, front: number): number => frontOf(front)
   (hasPart(front, Front.shops) ? 1 : 0) + (hasPart(front, Front.arches) ? 2 : 0)
   + (frontOf(front) === Front.slab ? 4 : 0) + (hasPart(front, Front.stone) ? 8 : 0));
 
+/** What an old plaster house shows of its stucco, one number a house in the same file (`stucco`): whether it is still
+ *  there or was taken off, a ground floor cut like large stones or with shops, a heavy cornice, a band at each floor, and
+ *  the hoods over the windows of the first, the second and the third floor, two bits each. The floors above have flat
+ *  hoods when any floor has some. The wall's vertices carry the number beside their colour (three/ancient-ink.ts). */
+export const Stucco = { kept: 1, stone: 2, shops: 4, cornice: 8, bands: 16, hoods: 32 } as const;
+export const HOODS = ["none", "flat", "triangle", "round"] as const;
+export type Hood = typeof HOODS[number];
+export const stuccoOf = (parts: number, ...hoods: Hood[]): number => hoods.reduce((sum, hood, i) => sum + HOODS.indexOf(hood) * Stucco.hoods * 4 ** i, parts);
+
 /** Where a front's windows stand: the width of a window column, the height of the ground floor and of each storey over
  *  it, in units. */
 export interface FrontGrid { bay: number; ground: number; storey: number }
 /** The storeys the facade shader draws (shared/three/facade-shader.ts), and those of a front without a measured grid. */
 export const SHADER_GRID = { ground: 1.65, storey: 1.3 } as const;
+/** What a street photo shows of a house. */
+export interface PhotoFront { front?: number; stucco?: number; grid?: FrontGrid | undefined }
 /** The front that a part of a building wears, its storeys at the heights of the building's own: none on a dome or on a
  *  part that starts over the ground floor. */
-export function partFront({ front, grid }: { front?: number; grid?: FrontGrid }, { base, roof }: { base: number; roof: string }): { front: number; grid: FrontGrid | undefined } | undefined {
-  if (!front || roof === "dome" || base > (grid ?? SHADER_GRID).ground - 0.4) return undefined;
-  return { front, grid: grid && { ...grid, ground: grid.ground - base } };
+export function partFront({ front, stucco, grid }: PhotoFront, { base, roof }: { base: number; roof: string }): PhotoFront | undefined {
+  if ((!front && stucco === undefined) || roof === "dome" || base > (grid ?? SHADER_GRID).ground - 0.4) return undefined;
+  return { ...(front && { front }), ...(stucco !== undefined && { stucco }), grid: grid && { ...grid, ground: grid.ground - base } };
 }
 /** A height over a front's foot in the shader's storeys: a wall's own floors then fall on the shader's. The ground floor
  *  has a scale of its own, so a wall is cut at its top (three/city-backdrop-wall-pieces.ts). */

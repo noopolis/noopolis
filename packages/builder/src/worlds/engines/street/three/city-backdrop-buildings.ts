@@ -134,7 +134,7 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
   const paint = outline.paint ?? building.paint;
   if (paint) shell.wall = paint;
   const worn = partFront(outline, building);
-  if (worn) Object.assign(shell, { ...worn, style: frontStyle(worn.front), seed: frontSeed(shell.seed, worn.front) });
+  if (worn) Object.assign(shell, worn, worn.front && { style: frontStyle(worn.front), seed: frontSeed(shell.seed, worn.front) });
   shells.set(building, { outline, city, maxTop, shell });
   return shell;
 }

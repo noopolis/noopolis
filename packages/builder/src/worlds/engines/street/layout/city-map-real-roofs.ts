@@ -121,9 +121,9 @@ export function* withRealRoofsInSteps(map: CityMap, file: RealRoofsFile): WorkSt
     const known = buildings[local(floors[i]!)];
     if (known) buildings[known.index] = { ...known, base: floors[i + 1]! * REGION_STEP };
   }
-  for (let i = 0; i + 1 < (file.fronts?.length ?? 0); i += 2) {
-    const known = buildings[local(file.fronts![i]!)];
-    if (known) buildings[known.index] = { ...known, front: file.fronts![i + 1]! };
+  for (const [part, pairs] of [["front", file.fronts ?? []], ["stucco", file.stucco ?? []]] as const) for (let i = 0; i + 1 < pairs.length; i += 2) {
+    const known = buildings[local(pairs[i]!)];
+    if (known) buildings[known.index] = { ...known, [part]: pairs[i + 1]! };
   }
   for (let i = 0; i + 1 < (file.walls?.length ?? 0); i += 2) {
     const known = buildings[local(file.walls![i]!)];
