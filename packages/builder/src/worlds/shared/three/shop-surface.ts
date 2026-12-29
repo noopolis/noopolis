@@ -3,7 +3,7 @@
 // look goes. The other looks and cities without the file load nothing.
 import { DataTexture, NearestFilter, RGBAFormat, UnsignedByteType, type Texture } from "three";
 import type { RenderLook } from "../../core/index.ts";
-import { SHOP_CELL } from "../layout/index.ts";
+import { SHOP_AWNING, SHOP_CELL } from "../layout/index.ts";
 import { cityFileUrl } from "./house-colors.ts";
 import type { SceneFrame, ShopFrontSpec } from "./scene-frame.ts";
 import { shopSignPicture } from "./shop-signs.ts";
@@ -30,7 +30,7 @@ export function shopCells(fronts: readonly number[], [minX, maxX, minZ, maxZ]: S
       middle = [(fronts[best + 1]! + fronts[best + 3]!) / 20 - minX, (fronts[best + 2]! + fronts[best + 4]!) / 20 - minZ];
       room = longOf(best);
     }
-    const sign = room < NARROW ? 0 : fronts[i]! >> 8;
+    const front = fronts[i]!, sign = (room < NARROW ? 0 : front >> 8 & 127) + (front >= SHOP_AWNING ? 128 : 0);
     const across = Math.ceil(long / .3);
     for (let a = 0; a <= across; a++) for (let d = .1; d <= DEEP; d += .3) {
       // The house lies to the left of the way, seen from above with z to the south.

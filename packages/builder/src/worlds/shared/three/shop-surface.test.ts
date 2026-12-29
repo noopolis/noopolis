@@ -27,7 +27,7 @@ test("Berlin's shops are of known kinds, and no two next to each other look the 
   let run = 0, changes = 0;
   rows.forEach(([code, x0, z0, x1, z1], i) => {
     const kind = Math.floor((code & 255) / SHOP_VARIANTS), last = rows[i - 1];
-    assert.ok(kind >= 1 && kind <= SHOP_KINDS.length && code >> 8 <= SHOP_SIGNS.length);
+    assert.ok(kind >= 1 && kind <= SHOP_KINDS.length && (code >> 8 & 127) <= SHOP_SIGNS.length);
     // The pieces of one shop, along a wall with bends, follow each other. Two alike side by side would be wider than any shop.
     run = last?.[0] === code ? run + Math.hypot(x1 - x0, z1 - z0) : Math.hypot(x1 - x0, z1 - z0);
     assert.ok(run <= 70, `front ${i} is ${run / 10} units wide`);

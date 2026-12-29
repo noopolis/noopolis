@@ -128,6 +128,7 @@ function lightingOf(value: unknown): SceneLighting {
   const sun = "sun" in value && isSunLight(value.sun) ? value.sun : undefined;
   const moon = "moon" in value && isMoonLight(value.moon) ? value.moon : undefined;
   const day = "day" in value && typeof value.day === "number" ? value.day : undefined;
+  const minute = "minute" in value && typeof value.minute === "number" ? value.minute : undefined;
   const sky = "sky" in value && isSkyLight(value.sky) ? value.sky : undefined;
   return {
     gain: [Number(gain[0]), Number(gain[1]), Number(gain[2])],
@@ -135,6 +136,7 @@ function lightingOf(value: unknown): SceneLighting {
     ...(sun ? { sun } : {}),
     ...(moon ? { moon } : {}),
     ...(day !== undefined ? { day } : {}),
+    ...(minute !== undefined ? { minute } : {}),
     ...(sky ? { sky } : {}),
   };
 }
