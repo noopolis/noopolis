@@ -70,17 +70,18 @@ describe("lamp field", () => {
     expect(pending(false, true)).toBe(false);
   });
 
-  it("lights no wall before the night programs are linked beside the frames", async () => {
+  it("lights no wall before the night programs are linked beside the frames and have drawn once, frames apart", async () => {
     const given: unknown[] = [], made = (): object => ({});
     const materials = { lightWith: (light: { lamps?: unknown } | null) => given.push(light?.lamps), model: made, facade: made, ground: made, groundSunken: made, groundTerrain: made } as unknown as SceneMaterials;
     const map: LightMap = { width: 1, height: 1, data: new Uint8Array(4), frame: [0, 0, 1, 1], floor: 0, sources: [1, 1],
       lamps: { all: () => lampFieldInSteps([-3, 3, -3, 3], [[0, 0]], () => []), more: () => undefined, later: () => [], lay: () => [] } };
     const night = new NightLight();
     let linked = (): void => {}, asked = 0;
+    const drawn: unknown[] = [];
     const frame = (): unknown => {
       night.apply(materials, map, true, true);
       const lamps = given.at(-1);
-      night.link(materials, () => { asked++; return new Promise<void>((done) => { linked = done; }); });
+      night.link(materials, {}, () => { asked++; return new Promise<void>((done) => { linked = done; }); }, (_geometry, material) => { drawn.push(material); });
       return lamps;
     };
     for (let i = 0; i < 200 && !asked; i++) expect(frame()).toBeUndefined();
@@ -89,6 +90,16 @@ describe("lamp field", () => {
     expect(night.pending()).toBe(true);
     linked();
     await Promise.resolve();
+    const at: number[] = [];
+    for (let i = 0; night.pending() && i < 1000; i++) {
+      const before = drawn.length;
+      expect(frame()).toBeUndefined();
+      if (drawn.length > before) at.push(i);
+      expect(drawn.length - before).toBeLessThan(2);
+    }
+    // The plain walls, the house walls, the merged blocks and the flat ground: this city has no sunken water, hills or photos.
+    expect(new Set(drawn).size).toBe(4);
+    for (const [i, n] of at.slice(1).entries()) expect(n - at[i]!).toBeGreaterThan(10);
     expect(frame()).toBeDefined();
     expect(asked).toBe(1);
     expect(night.pending()).toBe(false);

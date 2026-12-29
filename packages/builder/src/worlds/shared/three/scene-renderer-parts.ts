@@ -2,20 +2,26 @@ import type { BackdropDraw, SceneFrame, Span, TileDraw } from "./scene-frame.ts"
 import type { ShadowCaster } from "./sun-shadow-pass.ts";
 import type { TileOrder } from "./tile-order.ts";
 import type { TileOcclusion } from "./tile-occlusion.ts";
-import { around, type VertexRanges } from "./vertex-ranges.ts";
+import { around, VertexRanges, type VertexLayout } from "./vertex-ranges.ts";
 import type { SceneMaterials } from "./scene-material.ts";
 import type { MapTile } from "./map-tile.ts";
 export { paintingLayout } from "./painting-shader.ts";
 export { photoFacadeLayout } from "./photo-facade-shader.ts";
-import { photoFacadeFragmentShader, photoFacadeVertexShader } from "./photo-facade-shader.ts";
+import { photoFacadeFragmentShader, photoFacadeLayout, photoFacadeVertexShader } from "./photo-facade-shader.ts";
 // Small pieces the scene renderer shares: the night light texture and objects drawn exactly as placed.
 import { ClampToEdgeWrapping, DataTexture, GLSL3, LinearFilter, RawShaderMaterial, RGBAFormat, UnsignedByteType, type BufferGeometry, type Camera, type Material, type Matrix4, type Object3D, Scene, type WebGLRenderer } from "three";
 import type { LightMap } from "./map-tiles.ts";
 import { LampFieldTexture } from "./lamp-field-texture.ts";
 import type { LightTexture } from "./lamp-field.ts";
+import { facadeLayout } from "./facade-shader.ts";
+import { groundLayout, terrainGroundLayout } from "./ground-shader.ts";
+
+export const modelLayout: VertexLayout = [["position", 3], ["color", 3]];
 
 // Lamps that came in later laid into the night light a frame.
 const LATE_LAMPS = 4;
+// Frames between the first draws of two night programs, each of which holds the card for 0.2 to 0.5 s.
+const WARM_GAP = 20;
 // Texels of the night light uploaded a frame (about 1 MB).
 export const LIGHT_BAND = 1 << 18;
 
@@ -37,7 +43,9 @@ export class NightLight {
   private readonly lamps = new LampFieldTexture();
   private light: { map: LightMap; texture: DataTexture; rows: number; laid: number; late: boolean } | null = null;
   // The night programs of the Detailed look, and the field that waits for them.
-  private programs: "none" | "linking" | "linked" = "none";
+  private programs: "none" | "linking" | "warming" | "linked" = "none";
+  private readonly probes: { material: Material; ranges: VertexRanges; drawn: boolean }[] = [];
+  private wait = 0;
   private waiting: LightTexture["lamps"];
   private photo: Material | null = null;
 
@@ -46,12 +54,13 @@ export class NightLight {
     if (!light) return false;
     // The lamps' field waits, half done, while a day or another look draws: only frames that ask for it count it as work.
     const free = !light.texture.updateRanges.length;
-    return light.late && (this.lamps.pending() || this.programs === "linking") || free && (light.rows < light.map.height || light.late && light.laid < (light.map.lamps?.later().length ?? 0));
+    return light.late && (this.lamps.pending() || this.programs === "linking" || this.programs === "warming") || free && (light.rows < light.map.height || light.late && light.laid < (light.map.lamps?.later().length ?? 0));
   }
 
   dispose(): void {
     this.lamps.dispose();
     this.photo?.dispose();
+    for (const { ranges } of this.probes) ranges.release();
     this.light?.texture.dispose();
     this.light = null;
   }
@@ -79,18 +88,41 @@ export class NightLight {
     this.give(materials, this.programs === "linked" ? lamps : undefined);
   }
 
-  // Links the night programs beside the frames, once the field is there: linked in the frame that first draws with them
-  // they hold it for a tenth of a second. The walls take the lamps' light when that is done. Called when the frame is laid out.
-  link(materials: SceneMaterials, compile: (list: readonly Material[]) => Promise<unknown>): void {
+  // Links the night programs beside the frames, once the field is there. Then each draws one triangle without a size, with
+  // frames between them: the card builds the second part of a program at its first draw, for that vertex layout and target.
+  // The walls take the lamps' light only after the last of them. Called when the frame is laid out.
+  link(materials: SceneMaterials, backdrop: Pick<BackdropDraw, "hasTerrain" | "horizon" | "sunken" | "photoFacades">, compile: (list: readonly Material[]) => Promise<unknown>, draw: (geometry: BufferGeometry, material: Material) => void): void {
+    if (this.programs === "warming" && this.light?.late && --this.wait < 0) {
+      const probe = this.probes.find(({ drawn }) => !drawn);
+      if (probe) {
+        draw(probe.ranges.range(0, 3), probe.material);
+        probe.drawn = true;
+        this.wait = WARM_GAP;
+      } else {
+        for (const { ranges } of this.probes.splice(0)) ranges.release();
+        this.programs = "linked";
+      }
+    }
     if (!this.waiting) return;
     this.programs = "linking";
     this.give(materials, this.waiting);
-    this.photo = new RawShaderMaterial({ vertexShader: photoFacadeVertexShader, fragmentShader: photoFacadeFragmentShader, glslVersion: GLSL3, defines: { NIGHT_LAMPS: 1 } });
-    const list = [materials.model(false, "solid"), materials.facade(false, true), materials.facade(false, true, true),
-      materials.ground(true), materials.groundSunken(true), materials.groundTerrain(true), this.photo];
+    const add = (layout: VertexLayout, ...list: readonly Material[]): void => {
+      for (const material of list) {
+        const ranges = new VertexRanges(layout);
+        ranges.load(new Float32Array(3 * layout.reduce((sum, [, size]) => sum + size, 0)));
+        this.probes.push({ material, ranges, drawn: false });
+      }
+    };
+    add(modelLayout, materials.model(false, "solid"));
+    add(facadeLayout, materials.facade(false, true), materials.facade(false, true, true));
+    if (!backdrop.hasTerrain) add(groundLayout, materials.ground(true), ...(backdrop.sunken ? [materials.groundSunken(true)] : []));
+    if (backdrop.hasTerrain || backdrop.horizon) add(terrainGroundLayout, materials.groundTerrain(true));
+    if (backdrop.photoFacades) add(photoFacadeLayout, this.photo = new RawShaderMaterial({
+      vertexShader: photoFacadeVertexShader, fragmentShader: photoFacadeFragmentShader, glslVersion: GLSL3, defines: { NIGHT_LAMPS: 1 },
+    }));
     this.give(materials, undefined);
-    const done = (): void => { this.programs = "linked"; };
-    void compile(list).then(done, done);
+    const done = (): void => { this.programs = "warming"; };
+    void compile(this.probes.map(({ material }) => material)).then(done, done);
   }
 
   private give(materials: SceneMaterials, lamps: LightTexture["lamps"]): void {
