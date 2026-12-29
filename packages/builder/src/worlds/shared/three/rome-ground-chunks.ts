@@ -126,7 +126,8 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
   vec3 green=mix(vec3(.25,.262,.15),vec3(.37,.345,.235),noise(p*.6))*(.72+.55*mix(.5,blade,close));
   // Stones and grit of the street, single ones from near.
   soil*=1.+.30*(texture(ancientTile,p*3.3).r-.5)*close;
-  c=mix(soil,green,grass*.82);
+  // As bright in the live light as dry earth on the photographs, from the street and from the air.
+  c=mix(soil,green,grass*.82)*1.48;
   romeN=normalize(vec3((near.r-.5)*.34*close,1.,(near.g-.5)*.34*close));
   romeRough=.95;
   return c;
