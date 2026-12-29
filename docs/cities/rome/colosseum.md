@@ -118,10 +118,14 @@ The ships follow from the arena (83 x 48 m) and the depth:
 | Oars | 12, each 3.55 m long with one man | its benches and the reconstruction |
 | Ram | sheathed in bronze | Pisa ends in a pointed forefoot of oak, and the museum calls it a ship without a ram; the small warship of Phanagoria (first century BC, about 19 x 2.8 m) had a bronze casing |
 | Paint | white with a broad red band; a blue-green band for the other fleet | red and white traces at Pisa; the second colour is inferred |
+| Timber | strakes edge to edge on ribs, two wales, a cap on the side, decks and benches of boards, a port with a leather sleeve, a thole and a loop for each oar | the finds at Pisa and the rebuilt ships |
 | Eye, curled stem, fan at the stern | drawn | ships on Trajan's column and on Pompeian wall paintings |
 | Crew | 18: twelve rowers, helmsman, trumpeter, four fighters | twelve places at Pisa; Martial's "naval trumpet"; the rest is inferred |
 | Speed | up to 3.5 m/s, 7 knots | the rebuilt trireme Olympias passed 9 knots in her trials and turned within two and a half lengths |
 
 - Ships of the line were far too large: a trireme like Olympias is 36.9 m long, 5.5 m wide and draws 1.25 m. The lake ships of Nemi were over 70 m long. Neither could turn here.
 - Inferred: four ships a side, the course of the fight, the boards that go from the middle to both ends, and the lining of the basin. No source says who won in the theatre, so nobody wins. That ships in the show carried rams is inferred too.
+- Inferred: how wide the strakes are (about 16 cm), where the paint has worn off, and that the oars have leather sleeves here as on larger ships.
+- The water stands in a closed basin without wind or current. So it is dark and calm and mirrors the wall, the seats and the ships; only bows, oars and swimmers move it. The mirror is worked out in the shader from the shape of the house and of the hulls, the house is not drawn a second time.
+- For near eyes the ships and the water have their own shaders (`three/colosseum-boat.ts`, `three/colosseum-fleet.ts`, `shared/three/carved-boat-shader.ts`, `shared/three/basin-water.ts`). Until those are ready, and where the browser cannot draw them, the plain ship and the plain water stand in.
 - Eighteen men sail in each ship. Those who jump swim to an open door in the arena wall and climb out. Nobody is hurt.
