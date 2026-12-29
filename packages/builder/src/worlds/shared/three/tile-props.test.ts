@@ -120,3 +120,17 @@ test("a plant is marked for the night light of the trees and keeps the flags of 
   // Halves and quarters of the number switch smooth normals, indoor light and window figures (scene-vertex.ts).
   for (const step of [1, 2, 4]) assert.equal(Math.floor(plant! / step), Math.floor(plain! / step));
 });
+
+test("a café's tables stand near the eye in the Detailed look, and come in after closing on a winter's evening", () => {
+  const model = new Float32Array(18), closes = 22 * 60, table = (at: number, last: number): TileProp =>
+    ({ near: model, far: model, at: [at, 0, 0], scale: .4, yaw: 0, ink: [1, 1, 1], rigid: true, look: "detailed", closes: last });
+  const tiles = [{ tile: new MapTile(1, 0, 0, { flats: new Float32Array(), props: [table(0, closes), table(1, 0)] }), flats: [], facades: [] }];
+  const view: AxisView = { right: [1, 0, 0], down: [0, 0, 1], front: [0, -1, 0], scale: 70, ox: 0, oy: 0, w: 200, h: 200 }, draws = new TileProps();
+  const drawn = (scale: number, detailed: boolean, day?: number, minute?: number): number =>
+    draws.visible(tiles, { ...view, scale }, undefined, null, detailed, { day, minute }).reduce((sum, { instanceCount }) => sum + instanceCount, 0);
+  assert.deepEqual([drawn(70, true), drawn(70, false), drawn(12, true)], [2, 0, 0]);
+  const winter = 350, summer = 180;
+  assert.deepEqual([drawn(70, true, winter, closes - 5), drawn(70, true, winter, closes + 5), drawn(70, true, winter, 60), drawn(70, true, winter, 600)], [2, 1, 1, 2]);
+  assert.equal(drawn(70, true, summer, closes + 5), 2);
+  draws.dispose();
+});

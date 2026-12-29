@@ -18,6 +18,7 @@ export type SurveyUse = (typeof SURVEY_USES)[number];
 export const SURVEY_OBJECTS = [
   "bollard", "bollard-chain", "mast", "signal", "sign", "column", "rack", "bench", "bin", "cabinet", "manhole", "gully",
   "lamp-top", "lamp-arm", "lamp-side", "lamp-double", "lamp-wall", "car", "stop", "shelter", "name", "cycle-field", "glass",
+  "table", "menu", "awning",
 ] as const;
 export type SurveyObjectKind = (typeof SURVEY_OBJECTS)[number];
 

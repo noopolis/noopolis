@@ -15,11 +15,11 @@ vec4 sampleHouseMap(sampler2D mapTex,vec3 N,vec3 p,float inward){
   return texture(mapTex,uv2);
 }`;
 
-export const houseColorFacadeChunk = `${houseColorUniforms}
+/** `fronts`: the wall also knows the fronts a photo has shown (front-kind-chunks.ts). */
+const facadeColours = (fronts: boolean): string => `${houseColorUniforms}
 vec3 applyHouseWall(vec3 base,vec3 N,vec3 p,float style){
-  if(houseColorOn<.5||(style>3.5&&!frontKnown))return base;
-  vec4 hw=sampleHouseMap(houseWallMap,N,p,.55);
-  houseWallKnown=hw.a>.5||frontKnown;
+  if(houseColorOn<.5||${fronts ? "(style>3.5&&!frontKnown)" : "style>3.5"})return base;
+  vec4 hw=sampleHouseMap(houseWallMap,N,p,.55);${fronts ? "\n  houseWallKnown=hw.a>.5||frontKnown;" : ""}
   return hw.a>.5?hw.rgb:base;
 }
 vec3 applyHouseTrim(vec3 base,vec3 N,vec3 p,float style){
@@ -27,13 +27,13 @@ vec3 applyHouseTrim(vec3 base,vec3 N,vec3 p,float style){
   vec4 ht=sampleHouseMap(houseTrimMap,N,p,.55);
   return ht.a>.5?ht.rgb:base;
 }`;
+export const houseColorFacadeChunk = facadeColours(true);
 
 // The canal's mirror draws every wall with the plain facade program. HOUSE_MIRROR gives it the houses' measured colours;
 // without it the program stays as it is.
 export const houseColorMirrorChunk = `
 #ifdef HOUSE_MIRROR
-bool frontKnown=false,houseWallKnown=false; // The wall colour names both, and the plain program has neither.
-${houseColorFacadeChunk}
+${facadeColours(false)}
 #define HOUSE_WALL(c) applyHouseWall(c,N,point,style)
 #define HOUSE_TRIM(c) applyHouseTrim(c,N,point,style)
 #else

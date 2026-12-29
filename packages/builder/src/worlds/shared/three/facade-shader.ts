@@ -7,6 +7,7 @@ import { ancientUniforms } from "./ancient-ground-chunks.ts";
 import { blockRoofChunk, blockWindowChunk, facadeDetailChunk, windowFade, windowMean } from "./facade-detail-chunks.ts";
 import { facadeInteriorChunkFor, openWindowChunk } from "./facade-interior-chunks.ts";
 import { frontArchChunk, frontKindChunk, frontKindUniforms, frontWallChunk, frontWindowChunk } from "./front-kind-chunks.ts";
+import { shopAwningChunk, shopBarsChunk, shopBoardChunk, shopFrontChunk, shopLitChunk, shopOpeningChunk, shopPickChunk, shopTrimChunk, shopVertexOut, shopVertexSet } from "./shop-front-chunks.ts";
 import { houseColorFacadeChunk, houseColorMirrorChunk } from "./house-color-chunks.ts";
 import { facadeMaterialChunk } from "./material-pass-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
@@ -64,7 +65,7 @@ out vec3 wall, albedo, point, face;
 flat out vec4 kind;
 flat out float shade;
 flat out float finishKind;
-${skyVertexChunk(true)}
+${detailed ? shopVertexOut : ""}${skyVertexChunk(true)}
 ${sunVertexChunk()}
 void main(){
   float ledge=step(${LEDGE}.,facade.w),code=facade.w-ledge*${LEDGE}.;
@@ -81,7 +82,7 @@ void main(){
   albedo=vec3(color.r-2.*tag,color.gb);
   wall=albedo*daylightGain;
   point=position;
-  face=facade.xyz;${detailed ? "face.z+=ledge*.2;" : ""} // Lifts the cornice off a ledge; every window still ends under it.
+${detailed ? shopVertexSet : ""}  face=facade.xyz;${detailed ? "face.z+=ledge*.2;" : ""} // Lifts the cornice off a ledge; every window still ends under it.
   skyVertex(position);
   sunVertex(position);
   gl_Position=projectionMatrix*modelMatrix*vec4(position,1.); ${eyeDepth}
@@ -126,7 +127,7 @@ ${masonryChunk}
 #ifndef MODERN_ONLY
 ${ancientFacadeChunk}${detailed ? romeWallChunk : ""}
 #endif
-${detailed ? lampFieldChunk + "\n" : ""}${facadeInteriorChunkFor(detailed)}${facadeMaterialChunk}${detailed ? frontKindUniforms + facadeDetailChunk + houseColorFacadeChunk : houseColorMirrorChunk}
+${detailed ? lampFieldChunk + "\n" : houseColorMirrorChunk}${facadeInteriorChunkFor(detailed)}${facadeMaterialChunk}${detailed ? frontKindUniforms + facadeDetailChunk + houseColorFacadeChunk + shopFrontChunk : ""}
 // How much of a pixel w wide around x the interval [lo, hi] covers.
 float span(float x,float lo,float hi,float w){return clamp((min(hi,x+.5*w)-max(lo,x-.5*w))/w,0.,1.);}
 ${lodFadeChunk}
@@ -184,7 +185,7 @@ ${blockRoofChunk}
     y0=k<.5?0.:ground+(k-1.)*storey;
     h=k<.5?ground:storey;
   }
-  ${detailed ? frontArchChunk : ""}float col=floor(along),x=(fract(along)-.5)*bay,y=up-y0;
+  ${detailed ? frontArchChunk : ""}float col=floor(along),x=(fract(along)-.5)*bay,y=up-y0;${detailed ? shopPickChunk : ""}
   float hw=min(.29,.34*bay),lo=.3,hi=1.12;
   bool door=false,arch=false,taberna=false,shutterClosed=false,shutterOpen=false;
 #ifndef MODERN_ONLY
@@ -203,7 +204,7 @@ ${classicalOpeningsChunk}${detailed ? romeOpeningsChunk : ""}  }
   else if(style<5.5){hw=min(.17,.3*bay);lo=roof-.5;hi=roof-.22;}
   else if(style<6.5){hw=min(.6,.36*bay);lo=.55;hi=1.15;}
   else{hw=.44*bay;lo=k<.5?.12:.22;hi=k<.5?1.46:1.06;}
-  if(stucco&&k>.5){hw=min(.25,.3*bay);lo=localFront?.12:.26;hi=1.1;}${detailed ? frontWindowChunk : ""}
+  if(stucco&&k>.5){hw=min(.25,.3*bay);lo=localFront?.12:.26;hi=1.1;}${detailed ? frontWindowChunk + shopOpeningChunk : ""}
   if(zinc){door=k<.5&&mod(col+seed,3.)<.5;hw=min(.23,.29*bay);lo=k<.5?.23:.12;hi=.91;}
 #endif
   // A red-light window door: a glass door from a step over the pavement, its room drawn behind it as geometry.
@@ -223,7 +224,7 @@ ${classicalOpeningsChunk}${detailed ? romeOpeningsChunk : ""}  }
   vec3 day=classical?(taberna?vec3(.12,.085,.06):vec3(.14,.105,.08)):vec3(.11,.135,.17)+.08*clamp((y-lo)/max(hi-lo,.01),0.,1.);
   if(style>3.5&&style<4.5)day=vec3(.1,.09,.12);
   if(curtain&&!classical)day=vec3(.14,.19,.26)+.09*clamp((y-lo)/max(hi-lo,.01),0.,1.);
-  vec3 glow=lit?warm:vec3(0.);
+${detailed ? shopLitChunk + "\n" : ""}  vec3 glow=lit?warm:vec3(0.);
   if(style>3.5&&style<4.5)glow*=.55;
   // Accent windows keep their signature glow and tint it by the map's accent.
   vec3 tint=lightAccent/vec3(1.,.07,.16);
@@ -242,7 +243,7 @@ ${blockWindowChunk}
 #ifndef ANCIENT_ONLY
 ${redTrimChunk}
 #endif
-  vec3 wood=sunShadeWith((taberna?vec3(.38,.24,.15):vec3(.42,.27,.17))*(.88+.2*rand(seed,col,k+73.))*shade,sunFace,shadowVis);
+${detailed ? shopTrimChunk + "\n" : ""}  vec3 wood=sunShadeWith((taberna?vec3(.38,.24,.15):vec3(.42,.27,.17))*(.88+.2*rand(seed,col,k+73.))*shade,sunFace,shadowVis);
   if(door)glass=sunShadeWith((classical?vec3(.28,.19,.12):vec3(.16,.2,.15))*shade,sunFace,shadowVis);${detailed ? romeTrimChunk : ""}
   if(pompeii){
     // Dark lintel, narrow jambs and boards slid across the opening, without projecting shutter leaves.
@@ -260,7 +261,7 @@ ${redTrimChunk}
     }else{outer=span(x,-hw,hw,wx)*span(y,lo,hi,wy);pane=span(x,-hw+f,hw-f,wx)*span(y,lo+f,hi-f,wy);}
     clear=pane;if(house&&!door&&!classical){
       float bars=(1.-span(x,-.022,.022,wx))*(1.-span(y,lo+(hi-lo)*.6-.022,lo+(hi-lo)*.6+.022,wy));
-      pane*=(k<.5&&style>1.5)||redLit?1.:bars;
+      pane*=(k<.5&&style>1.5)||redLit${detailed ? "||shopFront" : ""}?1.:bars;
       sill=span(x,-hw-.05,hw+.05,wx)*span(y,lo-.07,lo,wy);
     }
     if(classical&&!pompeii&&!door&&!taberna){
@@ -271,7 +272,7 @@ ${redTrimChunk}
         shutterSide=max(span(x,-hw-sw-.01,-hw-.01,wx),span(x,hw+.01,hw+sw+.01,wx))*span(y,lo+.01,hi-.01,wy);
       }
     }
-    if(arch&&!classical)pane*=1.-span(x,-.018,.018,wx);
+    if(arch&&!classical)pane*=1.-span(x,-.018,.018,wx);${detailed ? shopBarsChunk : ""}
   }
 ${windowFade}
   float window=shows?(arch?outer:span(x,-hw,hw,wx)*span(y,lo,hi,wy)):0.;
@@ -296,7 +297,7 @@ ${windowFade}
   }` : ""}
   // Near the eye, the room behind the pane (facade-interior-chunks.ts).
   if(obs>.01&&shows&&!door&&pane>.01&&!(pompeii&&shutterClosed)){
-    glass=interiorWindow(base,dayGlass,warm,N,wFrame,seed,col,k,bay,h,style,x,y,lo,hi,hw,f,lit,redLit,classical,tint,shadowVis,obs);
+    glass=${detailed ? "shopFront?shopWindow(base,dayGlass,shopN,shopWall,shopCode,vec2(along*bay,y*frontRise),h,frontRise,shadowVis,obs):" : ""}interiorWindow(base,dayGlass,warm,N,wFrame,seed,col,k,bay,h,style,x,y,lo,hi,hw,f,lit,redLit,classical,tint,shadowVis,obs);
   }
   vec3 detail=base;
 #ifndef ANCIENT_ONLY
@@ -368,11 +369,11 @@ ${windowFade}
     }
   }
 #endif
-  ${detailed ? frontWallChunk : ""}
+  ${detailed ? frontWallChunk + shopBoardChunk : ""}
   if(house)detail=mix(detail,pompeii?wood:trim,span(up,roof-(pompeii?.055:.14),roof+1.,wy)*fine);
   detail=mix(detail,wood,shutterSide*fine);
   detail=mix(detail,trim,max(sill,outer)*fine);
-  detail=mix(detail,glass,mix(window,pane,fine));
+  detail=mix(detail,glass,mix(window,pane,fine));${detailed ? shopAwningChunk : ""}
 #ifndef ANCIENT_ONLY
 ${redTubeChunk}
 #endif

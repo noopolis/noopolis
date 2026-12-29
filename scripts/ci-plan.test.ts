@@ -181,10 +181,10 @@ test("broad PRs that also touch nightly/extended tests preserve explicit coverag
 test("city scenarios run once for affected code, including deletions and both sides of renames", () => {
   const live = "packages/builder/src/simulation/live/";
   const arm = "packages/builder/scripts/branch-arm-";
-  const whatIf = "packages/builder/src/simulation/scenarios/whatif-branch.test.ts";
+  const whatIf = ["branch", "market"].map(name => `packages/builder/src/simulation/scenarios/whatif-${name}.test.ts`);
   const seek = "packages/builder/src/simulation/scenarios/world-link-seek.test.ts";
   const sales = arm + "sales.test.ts", fork = arm + "fork.test.ts", passing = arm + "passing.test.ts";
-  const branches = [fork, passing, sales, whatIf], all = [...branches, seek];
+  const branches = [fork, passing, sales, ...whatIf], all = [...branches, seek];
   const fastTests = new Set([live + "branch-arms.test.ts", arm + "weather.test.ts"]);
   const fullTests = new Set([...fastTests, ...all]);
   const plan = (changes: Parameters<typeof planCi>[0]["changes"], diffReliable = true) =>
@@ -288,6 +288,7 @@ test("changed Amsterdam goldens and city scenarios run explicitly against the fu
     "packages/builder/scripts/branch-arm-passing.test.ts",
     "packages/builder/scripts/branch-arm-sales.test.ts",
     "packages/builder/src/simulation/scenarios/whatif-branch.test.ts",
+    "packages/builder/src/simulation/scenarios/whatif-market.test.ts",
     "packages/builder/src/simulation/scenarios/world-link-seek.test.ts",
   ]) {
     const result = planCi({

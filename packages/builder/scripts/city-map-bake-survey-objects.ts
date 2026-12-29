@@ -16,6 +16,7 @@ const ROOM: Record<SurveyObjectKind, readonly [radius: number, along: number]> =
   bollard: [.09, 0], "bollard-chain": [.09, 0], mast: [.13, 0], signal: [.12, 0], sign: [.05, 0], column: [.72, 0], rack: [.06, .42],
   bench: [.32, .75], bin: [.24, 0], cabinet: [.24, .4], manhole: [0, 0], gully: [0, 0],
   "lamp-top": [.12, 0], "lamp-arm": [.13, 0], "lamp-side": [.12, 0], "lamp-double": [.13, 0], "lamp-wall": [0, 0], car: [0, 0], stop: [.2, 0], shelter: [.75, 1.6], glass: [.72, 0], name: [.05, 0], "cycle-field": [0, 0],
+  table: [0, 0], menu: [0, 0], awning: [0, 0],
 };
 // What keeps its place when two stand in one spot, first to last.
 const ORDER: readonly SurveyObjectKind[] = [
