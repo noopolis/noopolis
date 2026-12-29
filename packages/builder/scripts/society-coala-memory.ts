@@ -51,6 +51,7 @@ export interface CoalaRecallOptions {
   limit?: number;
   includeSecret?: boolean;
   recentlyUsed?: ReadonlySet<string>;
+  minScore?: number;
 }
 
 const clusters = [
@@ -61,9 +62,11 @@ const clusters = [
   "secret hide truth trust",
 ].map((group) => new Set(group.split(" ")));
 
-const stop = new Set("the and for from with this that was have are you".split(" "));
+const stop = new Set((
+  "the and for from with this that was have are you she her his him they them our their its not but all can had has were will would could should about into over after before just also more only very much some any been being here there when where what which while who whom why how now then than out off down back come came going went get got put see saw say said says told ask asked know knew think thought want wanted need needs make made take took look looked one two three four day days morning night time home flat room floor kitchen living bedroom bathroom"
+).split(" "));
 function tokens(text: string) {
-  return new Set((normalize(text).match(/[\p{L}\p{N}]+/gu) ?? []).filter((word) => !stop.has(word)));
+  return new Set((normalize(text).match(/[\p{L}\p{N}]+/gu) ?? []).filter((word) => word.length >= 3 && !stop.has(word)));
 }
 
 function relevance(words: Set<string>, cue: Set<string>, concepts: Set<string>[]) {
@@ -112,10 +115,12 @@ export function hybridCoalaRecall(
       due.add(text);
       continue;
     }
+    const used = options.recentlyUsed && (options.recentlyUsed.has(text.toLowerCase()) || options.recentlyUsed.has(text));
+    if (used && (options.minScore ?? 0) > 0) continue;
     const score = relevance(tokens(key + " " + text), words, concepts);
     const decay = entry.kind === "episodic" ? Math.exp(-age++ / 8) : 1;
-    const cooled = options.recentlyUsed && (options.recentlyUsed.has(text.toLowerCase()) || options.recentlyUsed.has(text)) ? 0.15 : 1;
-    if (score > 0) ranked.push({ text, score: score * decay * cooled });
+    const cooled = used ? 0.15 : 1;
+    if (score > (options.minScore ?? 0)) ranked.push({ text, score: score * decay * cooled });
   }
   ranked.sort((a, b) => b.score - a.score);
   const output = new Set(due);

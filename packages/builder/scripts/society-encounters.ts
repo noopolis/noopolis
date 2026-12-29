@@ -28,6 +28,8 @@ export interface PassingBody {
 const SAME_BUILDING_STAIR_BAND = 0.28;
 const STREET_PASS_BAND = 0.14;
 const ENCOUNTER_COOLDOWN_MIN = 3;
+/** Two who just met are not woken again when their way goes on somewhere else, from the stairs to the street. */
+const TRANSITION_WAKE_GAP_MIN = 1;
 
 /** Detects passing encounters from route progress when live 3D coordinates are absent (e.g. headless runs). */
 export function detectRouteEncounters(
@@ -101,7 +103,8 @@ export function resolvePassingMap(agents: readonly AgentMindSpec[], view: WorldV
   return detectRouteEncounters(bodies, (a, b) => Boolean(a && b && a === b));
 }
 
-/** Wakes both neighbors when they first stumble upon each other on stairs, hallway, or street (with cooldown). */
+/** Wakes both neighbors when they first stumble upon each other on stairs, hallway, or street (with a cooldown for each
+ * kind of place). Walking on together into another kind of place is logged at once but wakes nobody mid-conversation. */
 export function settleEncounters(
   agents: readonly AgentMindSpec[],
   view: WorldView,
@@ -116,13 +119,15 @@ export function settleEncounters(
     for (const entry of list) {
       if (view.where(entry.id).sleeping) continue;
       const pair = id < entry.id ? id + "|" + entry.id : entry.id + "|" + id;
-      const prev = lastSeen.get(pair);
+      const spot = pair + "|" + entry.where, prev = lastSeen.get(spot), met = lastSeen.get(pair);
       if (prev !== undefined && Math.abs(view.minute - prev) < ENCOUNTER_COOLDOWN_MIN) continue;
+      lastSeen.set(spot, view.minute);
       lastSeen.set(pair, view.minute);
       log("encounter", { agent: id, with: entry.id, where: entry.where, ...(entry.relation && { relation: entry.relation }) });
-      const met = walksWith(entry) ? "walking with " : "bumped into ";
-      wake(id, met + nameOf(entry.id) + " on the " + entry.where);
-      wake(entry.id, met + nameOf(id) + " on the " + entry.where);
+      if (met !== undefined && Math.abs(view.minute - met) <= TRANSITION_WAKE_GAP_MIN) continue;
+      const how = walksWith(entry) ? "walking with " : "bumped into ";
+      wake(id, how + nameOf(entry.id) + " on the " + entry.where);
+      wake(entry.id, how + nameOf(id) + " on the " + entry.where);
     }
   }
   return map;

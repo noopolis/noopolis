@@ -87,6 +87,7 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
   const knownBeliefs = new Map<string, string>();
   const visitedDay = new Map<string, { day: number; places: Set<string> }>();
   const pendingShelves = new Map<string, { stocked: string[]; outOfStock: string[]; moved: string[] }>();
+  const pendingBeliefs = new Map<string, { topic: string; belief: string }[]>();
   const pendingBlocked = new Map<string, string>();
   const pendingNightmare = new Set<string>();
   const pendingTexts = new Map<string, string[]>();
@@ -140,9 +141,12 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
   const onShopSense = (agentId: string, placeName: string, sectionName: string, stocked: readonly string[], empty: readonly string[], moved: readonly { label: string; category: string; from: string }[]): void => {
     const cfg = featuresOf(agentId);
     if (cfg.surprise) {
+      const prev = pendingShelves.get(agentId);
+      const merge = (a: readonly string[] | undefined, b: readonly string[]) => [...new Set([...(a ?? []), ...b])];
       pendingShelves.set(agentId, {
-        stocked: [...stocked], outOfStock: [...empty],
-        moved: moved.map((m) => m.label + " (now in " + sectionName + ", moved from " + m.from + ")"),
+        stocked: merge(prev?.stocked, stocked),
+        outOfStock: merge(prev?.outOfStock, empty),
+        moved: merge(prev?.moved, moved.map((m) => m.label + " (now in " + sectionName + ", moved from " + m.from + ")")),
       });
     }
     if (cfg.coalaMemory && moved.length) {
@@ -152,6 +156,7 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
         entry.labels.push(item.label);
         byCat.set(item.category, entry);
       }
+      const queued = pendingBeliefs.get(agentId) ?? [];
       for (const [cat, entry] of byCat) {
         const topic = "shop-" + cat;
         const names = entry.labels.join(" and ");
@@ -160,9 +165,9 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
         const key = agentId + "|" + topic;
         if (knownBeliefs.get(key) === belief) continue;
         knownBeliefs.set(key, belief);
-        void options.track(upsertSemanticBelief(mind, agentId, topic, belief)).catch(() => undefined);
-        options.world().log("belief_update", { agent: agentId, topic, belief });
+        queued.push({ topic, belief });
       }
+      if (queued.length) pendingBeliefs.set(agentId, queued);
     }
   };
 
@@ -205,12 +210,18 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
         if (entry.kind === "prospective" && (k === view.time || normPresent.has(k))) prospectiveCues.push(entry.text);
         else if (entry.kind === "tom" && cfg.theoryOfMind && normPresent.has(k)) tomNotes.push((entry.key ?? "Someone") + ": " + entry.text);
       }
-      const cue = [place?.name ?? "", room ?? "", input.healthText, ...input.heardLines.slice(-3)].filter(Boolean).join(" ");
+      const shopCue = place?.kind === "shop" ? [place.name, room ?? ""].join(" ") : "";
+      const cue = [shopCue, input.healthText, ...input.heardLines.slice(-3), ...(pendingTexts.get(spec.id) ?? [])].filter(Boolean).join(" ");
       const usedSet = new Set(recentCoala.get(spec.id) ?? []);
-      const recalled = hybridCoalaRecall(typed, cue, { time: view.time, presentPeople: [...normPresent], limit: 4, recentlyUsed: usedSet });
-      coalaMemories = recalled.filter((m) => !usedSet.has(m.toLowerCase())).slice(0, 2);
-      if (coalaMemories.length) {
-        recentCoala.set(spec.id, [...(recentCoala.get(spec.id) ?? []), ...coalaMemories.map((m) => m.toLowerCase())].slice(-12));
+      const dueSet = new Set([...prospectiveCues, ...tomNotes.map((n) => n.replace(/^[^:]+:\s*/, ""))].map((m) => m.toLowerCase()));
+      const recalled = cue.trim()
+        ? hybridCoalaRecall(typed, cue, { time: view.time, presentPeople: [...normPresent], limit: 3, recentlyUsed: usedSet, minScore: 0.42 })
+        : hybridCoalaRecall(typed, "", { time: view.time, presentPeople: [...normPresent], limit: 2, recentlyUsed: usedSet, minScore: 0.42 });
+      const dueHits = recalled.filter((m) => dueSet.has(m.toLowerCase()));
+      const rankedHits = recalled.filter((m) => !dueSet.has(m.toLowerCase()) && !usedSet.has(m.toLowerCase())).slice(0, 2);
+      coalaMemories = [...dueHits, ...rankedHits];
+      if (rankedHits.length) {
+        recentCoala.set(spec.id, [...(recentCoala.get(spec.id) ?? []), ...rankedHits.map((m) => m.toLowerCase())].slice(-12));
       }
     }
 
@@ -237,6 +248,14 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
       };
       surp = surprise.evaluate(spec.id, obs);
       if (surp.score > 0 && cfg.interoception) intero.noteSurprise(spec.id, surp.score * style.stressSensitivity);
+    }
+    const deferredBeliefs = pendingBeliefs.get(spec.id);
+    if (deferredBeliefs?.length) {
+      pendingBeliefs.delete(spec.id);
+      for (const { topic, belief } of deferredBeliefs) {
+        void options.track(upsertSemanticBelief(mind, spec.id, topic, belief)).catch(() => undefined);
+        w.log("belief_update", { agent: spec.id, topic, belief });
+      }
     }
     const hasConflict = CONFLICT_RE.test(latestSpeech) || (texts?.some((t) => CONFLICT_RE.test(t)) ?? false);
     if (hasConflict && cfg.interoception) intero.noteSocialTone(spec.id, -0.22, 0.2 * style.stressSensitivity);

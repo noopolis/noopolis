@@ -53,7 +53,20 @@ describe("reading a go with someone", () => {
     ["Room with a view", "Room with a view", undefined],
     ["Room with a view with @tomas", "Room with a view", "tomas"],
   ])("reads %s", (raw, placeQuery, companionId) => {
-    expect(parseCompanionGo(raw, who)).toEqual({ placeQuery, ...(companionId && { companionId }) });
+    expect(parseCompanionGo(raw, who)).toEqual({ placeQuery, ...(companionId && { companionId, companionIds: [companionId] }) });
+  });
+
+  it.each([
+    ["Día supermarket with @tomas and @alma", "Día supermarket", ["tomas", "alma"]],
+    ["with @tomas, @ines and @mara", "", ["tomas", "ines", "mara"]],
+    ["Día supermarket together with Tomas, @ines, and Mara.", "Día supermarket", ["tomas", "ines", "mara"]],
+    ["@tomas & @alma", "", ["tomas", "alma"]],
+    ["Room with a view with @alma, @alma and @ines", "Room with a view", ["alma", "ines"]],
+    ["Room with a view and @tomas", "Room with a view and @tomas", []],
+    ["Día supermarket with @tomas and the dog", "Día supermarket with @tomas and the dog", []],
+  ])("reads the group in %s", (raw, placeQuery, companionIds) => {
+    const known = (name: string): string | undefined => ["tomas", "alma", "ines", "mara"].find((id) => id === name.toLowerCase().replace(/^@/, ""));
+    expect(parseCompanionGo(raw, known)).toEqual({ placeQuery, ...(companionIds.length && { companionId: companionIds[0], companionIds }) });
   });
 });
 
@@ -137,6 +150,7 @@ describe("setting out together", () => {
     expect(acts.map((act) => [act.agent, act.go && "to" in act.go && act.go.to])).toEqual([["lucia", "dia-market"], ["tomas", "dia-market"]]);
     expect(acts[0]!.beat).toBe(acts[1]!.beat);
     expect(new Set(acts.map((act) => act.go?.act_id)).size).toBe(2);
+    expect(acts.map((act) => act.go && "with" in act.go && act.go.with)).toEqual([["tomas"], ["lucia"]]);
   }, 30000);
 
   it("coordinates cross-floor neighbors in one building so downstairs joins as upstairs reaches their landing", async () => {
@@ -188,6 +202,99 @@ describe("setting out together", () => {
   });
 });
 
+describe("setting out as a group", () => {
+  const PEOPLE = { alma: "Alma Ruiz", diego: "Diego Ruiz", lucia: "Lucía Vega", mara: "Mara Paz" };
+  const FLOORS = [2, 5].map((floor) => ({ id: "f" + floor, name: "Floor " + floor, kind: "home" as const, building: "palacio" }));
+
+  /** Four neighbours of one building, each on a floor, and every go sent out with who it was sent with. */
+  function block(homes: Partial<Record<keyof typeof PEOPLE, Whereabouts>> = {}) {
+    const where: Record<string, Whereabouts> = Object.fromEntries(Object.keys(PEOPLE).map((id) => [id, { place: "f2", moving: false }]));
+    Object.assign(where, homes);
+    const view: WorldView = { time: "09:00", minute: 540, day: 0, places: [...FLOORS, DIA], where: (id) => where[id] ?? { moving: false } };
+    const agents = Object.entries(PEOPLE).map(([id, name]): AgentMindSpec => ({ id, name, body: "llm", rules: "deterministic", voice: false, home: "f2" }));
+    const gone: [string, readonly string[] | undefined][] = [], wakes: string[] = [];
+    const world = createWorld({ seed: "group", agents, view, places: view.places.map((place) => worldPlace(place)), wake: () => {} });
+    const sync = createCompanionSync({ world, view, wake: (id, why) => wakes.push(id + ":" + why), dispatchGo: (id, _to, _atOnce, withIds) => gone.push([id, withIds]) });
+    world.settle(new Map());
+    const go = (id: string, withIds: string | string[] | undefined, at: number) => sync.requestGo(id, "dia-market", DIA.name, withIds, at);
+    return { where, world, sync, gone, wakes, go };
+  }
+
+  it("waits for all three, then sends them off at once, each with the other two", () => {
+    const { go, gone, sync, wakes, world } = block();
+    const held = go("lucia", ["diego", "alma"], 100);
+    expect(holdNote(held, DIA.name, world.nameOf)).toBe("You wait a moment at the door for Diego Ruiz and Alma Ruiz, then head to Día supermarket.");
+    expect(wakes).toEqual(["diego:Lucía Vega is heading out to Día supermarket with you and Alma Ruiz", "alma:Lucía Vega is heading out to Día supermarket with you and Diego Ruiz"]);
+    sync.onTurnStart("diego");
+    expect(go("diego", "lucia", 104)).toMatchObject({ held: true, withIds: ["alma"] });
+    sync.onTurnDone("diego", undefined);
+    expect(gone).toEqual([]);
+    expect(go("alma", ["lucia"], 108)).toMatchObject({ held: false, synced: true });
+    expect(gone).toEqual([["lucia", ["alma", "diego"]], ["diego", ["alma", "lucia"]], ["alma", ["diego", "lucia"]]]);
+    expect(world.record.filter((entry) => entry.kind === "companion-sync")).toEqual([expect.objectContaining({ agents: ["lucia", "diego", "alma"], to: "dia-market" })]);
+  });
+
+  it("grows to four when someone who joins names one more, and asks nobody twice", () => {
+    const { go, gone, wakes } = block();
+    go("lucia", ["diego"], 100);
+    expect(go("diego", ["lucia", "alma", "mara"], 110)).toMatchObject({ held: true, withIds: ["alma", "mara"] });
+    expect(go("alma", ["lucia", "diego", "mara"], 116)).toMatchObject({ held: true, withIds: ["mara"] });
+    expect(wakes.map((why) => why.split(":")[0])).toEqual(["diego", "alma", "mara"]);
+    go("mara", "alma", 120);
+    expect(gone.map(([id]) => id).sort()).toEqual(["alma", "diego", "lucia", "mara"]);
+    for (const [id, withIds] of gone) expect(withIds).toEqual(Object.keys(PEOPLE).filter((other) => other !== id));
+  });
+
+  it("goes with whoever came when one declines, runs out of time or is no longer waited for", () => {
+    const endings: ((run: ReturnType<typeof block>) => void)[] = [
+      ({ sync }) => { sync.onTurnStart("alma"); sync.onTurnDone("alma", undefined); },
+      ({ sync }) => { sync.flush(115); },
+      ({ go }) => { go("lucia", undefined, 108); },
+    ];
+    for (const end of endings) {
+      const run = block();
+      run.go("lucia", ["diego", "alma"], 100);
+      run.go("diego", "lucia", 104);
+      end(run);
+      expect(new Map(run.gone)).toEqual(new Map([["lucia", ["diego"]], ["diego", ["lucia"]]]));
+      run.go("alma", ["lucia", "diego"], 116);
+      expect(run.gone.at(-1)).toEqual(["alma", ["diego", "lucia"]]);
+    }
+  });
+
+  it("tells a lone walker's trip apart: nobody is named when nobody comes", () => {
+    const { go, gone, sync } = block();
+    go("lucia", ["diego", "alma"], 100);
+    sync.flush(115);
+    expect(gone).toEqual([["lucia", undefined]]);
+  });
+
+  it("starts down from the top floor and picks the others up on their landing", () => {
+    const { go, gone, sync, where, wakes } = block({ lucia: { place: "f5", moving: false, y: 7.2 }, diego: { place: "f2", moving: false, y: 3.4 }, alma: { place: "f2", moving: false, y: 3.4 }, mara: { place: "f5", moving: false, y: 7.2 } });
+    go("lucia", ["mara", "diego"], 100);
+    go("diego", "lucia", 103);
+    expect(gone).toEqual([]);
+    go("mara", "lucia", 106);
+    expect(gone).toEqual([["lucia", ["diego", "mara"]], ["mara", ["diego", "lucia"]]]);
+    for (const id of ["lucia", "mara"]) where[id] = { moving: true, from: "f5", to: "dia-market", y: 4.2 };
+    sync.flush(115);
+    expect(gone.at(-1)).toEqual(["diego", ["lucia", "mara"]]);
+
+    const down = block({ lucia: { place: "f5", moving: false, y: 7.2 }, diego: { place: "f2", moving: false, y: 3.4 }, alma: { place: "f2", moving: false, y: 3.4 } });
+    expect(down.go("lucia", ["diego", "alma"], 100).held).toBe(false);
+    expect(down.gone).toEqual([["lucia", ["alma", "diego"]]]);
+    expect(down.wakes[0]).toBe("diego:Lucía Vega is heading downstairs to Día supermarket to walk with you and Alma Ruiz");
+    expect(wakes).toHaveLength(2);
+  });
+
+  it("keeps an already-walking companion in with when a waiting pair departs", () => {
+    const { go, gone } = block({ alma: { moving: true, from: "f2", to: "dia-market" } });
+    go("lucia", "diego", 100);
+    go("diego", ["lucia", "alma"], 104);
+    expect(new Map(gone)).toEqual(new Map([["lucia", ["alma", "diego"]], ["diego", ["alma", "lucia"]]]));
+  });
+});
+
 describe("talking on the way", () => {
   const walk = (relation: EncounterRelation, back: EncounterRelation, where: string, distanceM: number) => {
     const run = flat();
@@ -209,6 +316,20 @@ describe("talking on the way", () => {
     expect(["stairs", "hallway", "street"].map((where) => passingPhrase(where))).toEqual(["passing on the stairs", "passing in the hallway", "passing on the street"]);
   });
 
+  it("logs the street once two on the stairs reach it, and wakes them again only when they had parted a while", () => {
+    const run = walk("ahead", "behind", "stairs", 1.2);
+    const minute = (at: number, spot: string) => {
+      Object.assign(run.view, { minute: at });
+      for (const [id, other] of [["lucia", "tomas"], ["tomas", "lucia"]] as const) run.where[id] = { ...run.where[id]!, nearby: [{ id: other, where: spot, relation: "together", distanceM: 1 }] };
+      run.wakes.length = 0;
+      run.world.settle(new Map());
+      return [run.world.record.filter((entry) => entry.kind === "encounter").map((entry) => entry["where"]), run.wakes.filter((why) => why.includes("walking with")).length];
+    };
+    expect(minute(541, "street")).toEqual([["stairs", "street"], 0]);
+    expect(minute(542, "street")).toEqual([["stairs", "street"], 0]);
+    expect(minute(543, "hallway")).toEqual([["stairs", "street", "hallway"], 2]);
+  });
+
   it("keeps a conversation going turn after turn while both walk", () => {
     const { world, clock, autonomy } = walk("ahead", "behind", "stairs", 2);
     autonomy.selectWakes(0, new Set());
@@ -217,7 +338,7 @@ describe("talking on the way", () => {
       const { heardDetails } = world.speak(speaker, text, "normal");
       expect(heardDetails).toEqual([expect.objectContaining({ agent: listener, band: "clear", text })]);
       expect(world.of(listener).heard.at(-1)?.called).toBe(true);
-      clock.simTimeSec += 9;
+      clock.simTimeSec += 14;
       expect(autonomy.selectWakes(1, new Set([speaker, "nico"])).map((spec) => spec.id)).toEqual([]);
       expect(autonomy.selectWakes(1, new Set(["nico"])).map((spec) => spec.id)).toContain(listener);
       [speaker, listener] = [listener, speaker];

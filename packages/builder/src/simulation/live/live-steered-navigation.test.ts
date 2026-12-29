@@ -32,7 +32,7 @@ test("steered residents visit another floor and walk together to the market", ()
 
   const session = createSession(input);
   const tracker = createEncounterTracker(project);
-  const go = (actor: string, to: string) => session.act!([{ actor, to, act_id: actor + "-" + to }]);
+  const go = (actor: string, to: string, withIds?: string[]) => session.act!([{ actor, to, ...(withIds && { with: withIds }), act_id: actor + "-" + to }]);
   go("tomas", "home-vega");
   const heights: number[] = [];
   for (let i = 0; i < 60; i++) {
@@ -50,7 +50,7 @@ test("steered residents visit another floor and walk together to the market", ()
   const arrivals = new Set<string>();
   const awake = new Set<string>();
   for (let i = 0; i < 60 && arrivals.size < 2; i++) {
-    if (i === 2) go("tomas", "dia-market");
+    if (i === 2) go("tomas", "dia-market", ["lucia"]);
     const { frame } = session.step();
     const pair = frame.agents.filter(a => a.id === "lucia" || a.id === "tomas");
     const near = tracker.detect(pair, awake, frame.tick);
@@ -93,4 +93,48 @@ test("stopping and rewinding discard old headings", () => {
   expect(detect(0, 4)).toBe("passing");
   tracker.detect([{ id: "a", place: "east" }], new Set(), 5);
   expect(detect(1, 6)).toBe("passing");
+});
+
+test("bonded pairs, trios, and quartets sync outside Palacio Raggio and form abreast on Rivadavia", () => {
+  const file = new URL("../../../../registry/societies/scene-covid-couple/project.json", import.meta.url);
+  const project = validateSociety(JSON.parse(readFileSync(file, "utf8")).society);
+  const agents = project.people.map(({ id }) => id);
+  const files = compileProject({ ...project, liveSession: { ...project.liveSession, agents, simSecondsPerTick: 5 } }, liveSessionFiles);
+  const input = sessionInput(files);
+  const walk = (ids: string[]) => {
+    const session = createSession(input);
+    session.act!(ids.map((actor, i) => ({ actor, to: "dia-market", with: ids.filter((o) => o !== actor), act_id: "f" + i })));
+    const arrivals = new Map<string, number>();
+    const street: number[][][] = [];
+    for (let t = 1; t <= 45; t++) {
+      const { frame } = session.step();
+      const row = ids.map((id) => frame.agents.find((a) => a.id === id)!);
+      for (const a of row) if (a.place === "dia-market" && !arrivals.has(a.id)) arrivals.set(a.id, t);
+      if (row.every((a) => a.at && a.at[1]! < 0.5 && a.at[0]! > -288 && a.at[0]! < -278 && a.at[2]! < 310))
+        street.push(row.map((a) => a.at!));
+      if (arrivals.size === ids.length) break;
+    }
+    return { arrivals, street };
+  };
+  const pair = walk(["lucia", "tomas"]);
+  expect(Math.abs(pair.arrivals.get("lucia")! - pair.arrivals.get("tomas")!)).toBeLessThanOrEqual(1);
+  expect(pair.street.some(([a, b]) => Math.hypot(a![0]! - b![0]!, a![2]! - b![2]!) < 0.7)).toBe(true);
+  // Approaching a single-unit street shop stays "street" rather than flipping to "hallway".
+  const shopApproach = createEncounterTracker(project, undefined, parseProjectWorld(files, input.settings.world).world.places).detect([
+    { id: "lucia", from: "home-vega", to: "dia-market", progress: 0.85, at: [-278.5, 0.33, 303.8, 0] },
+    { id: "tomas", from: "home-ines-tomas", to: "dia-market", progress: 0.85, at: [-278.9, 0.33, 304.2, 0] },
+  ], new Set(), 1);
+  expect(shopApproach.get("lucia")?.[0]?.where).toBe("street");
+
+  const trio = walk(["lucia", "diego", "alma"]);
+  expect(trio.street.some((pts) => pts.every((a) => pts.every((b) => Math.hypot(a[0]! - b[0]!, a[2]! - b[2]!) < 1.2)))).toBe(true);
+
+  const quartet = walk(["lucia", "diego", "alma", "rosa"]);
+  expect(quartet.street.some((pts) => {
+    const ux = 0.88, uz = -0.47, nx = 0.47, nz = 0.88;
+    const proj = pts.map((p) => ({ f: p[0]! * ux + p[2]! * uz, s: p[0]! * nx + p[2]! * nz })).sort((a, b) => b.f - a.f);
+    return Math.abs(proj[0]!.f - proj[1]!.f) < 0.4 && Math.abs(proj[2]!.f - proj[3]!.f) < 0.4
+      && Math.abs(proj[0]!.s - proj[1]!.s) > 0.4 && Math.abs(proj[2]!.s - proj[3]!.s) > 0.4
+      && proj[1]!.f - proj[2]!.f > 0.4;
+  })).toBe(true);
 });

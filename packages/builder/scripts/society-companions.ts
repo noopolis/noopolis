@@ -1,5 +1,5 @@
-// Two agents who want to walk together step out on the same tick. A departure waits at the door for a few seconds while
-// the other decides, and every hold ends by itself: joined, declined or timed out. Nobody is ever walked by someone else.
+// Agents who want to walk together, two or more, step out on the same tick. A departure waits at the door for a few seconds
+// while the others decide, and every hold ends by itself: joined, declined or timed out. Nobody is ever walked by someone else.
 import type { WorldView } from "./society-bodies.ts";
 import type { World } from "./society-world.ts";
 
@@ -11,20 +11,25 @@ const FLOOR_DIFF_M = 0.8;
 const LANDING_REACH_M = 1.1;
 
 interface Hold {
-  to: string; name: string; from: string; withId: string;
-  heldAtSec: number; expiresAtSec: number; seq: number;
-  /** When set, hold at this floor until the upstairs companion descends to `y <= waitY`. */
-  waitY?: number | undefined;
+  to: string; from: string;
+  /** Everyone this trip is with: those it was asked of and those who said yes. */
+  withIds: readonly string[];
+  /** Who was asked and has not answered, each with the invitation's number. */
+  pending: Map<string, number>;
+  heldAtSec: number; expiresAtSec: number;
+  /** When set, hold at this floor until `above`, coming down the stairs, reaches `y`. */
+  stairs?: { above: string; y: number } | undefined;
 }
 
-export interface CompanionGo { held: boolean; synced?: boolean; withId?: string; rendezvous?: boolean }
+/** `withId` is the first of `withIds`: who is waited for, or who comes along. */
+export interface CompanionGo { held: boolean; synced?: boolean; withId?: string; withIds?: readonly string[]; rendezvous?: boolean }
 
 export interface CompanionDeps {
   world: Pick<World, "placeOf" | "places" | "sleeping" | "of" | "state" | "nameOf" | "handles" | "log" | "bodyOf" | "fixed" | "walkingTo">;
   view?: Pick<WorldView, "where"> | undefined;
   wake: (agent: string, why: string) => void;
-  /** Sends an agent on its way. `atOnce` leaves this tick, else its own turn may finish first. */
-  dispatchGo: (agent: string, to: string, atOnce: boolean) => void;
+  /** Sends an agent on its way, with the others on the same trip. `atOnce` leaves this tick, else its own turn may finish first. */
+  dispatchGo: (agent: string, to: string, atOnce: boolean, withIds?: readonly string[]) => void;
 }
 
 const plain = (text: string): string => text.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -33,26 +38,36 @@ const plain = (text: string): string => text.normalize("NFKD").replace(/[̀-ͯ]/
 export const clockSec = (view: Pick<WorldView, "simTimeSec" | "simSecondsPerTick" | "tick" | "day" | "minute">): number =>
   view.simTimeSec ?? (view.simSecondsPerTick && view.tick !== undefined ? view.tick * view.simSecondsPerTick : ((view.day ?? 0) * 1440 + view.minute) * 60);
 
-/** Reads "Día supermarket with @tomas" or "with @tomas". Only a real agent's name counts, so a place called "Room with a view" stays whole. */
-export function parseCompanionGo(rawTo: string, who: (name: string) => string | undefined): { placeQuery: string; companionId?: string } {
+export interface ParsedGo { placeQuery: string; companionId?: string; companionIds?: string[] }
+
+/** Reads "Día supermarket with @tomas and @alma" or "with @tomas". Only real agents' names count, every one of them, so a
+ * place called "Room with a view" stays whole. */
+export function parseCompanionGo(rawTo: string, who: (name: string) => string | undefined): ParsedGo {
   const raw = rawTo.trim();
   const agentOf = (text: string): string | undefined => {
     const name = text.trim().replace(/[.,!?]+$/, "");
     return who(name) ?? (name.startsWith("@") ? who(name.split(/[\s,]/)[0] ?? "") : undefined);
   };
+  const agentsOf = (text: string): string[] => {
+    const ids = text.split(/\s*[,&]\s*|\s+and\s+/i).map((name) => name.replace(/^and\s+/i, "")).filter((name) => /[^\s.,!?]/.test(name)).map(agentOf);
+    return ids.every((id) => id !== undefined) ? [...new Set(ids)] : [];
+  };
+  const found = (placeQuery: string, companionIds: string[]): ParsedGo => ({ placeQuery, companionId: companionIds[0]!, companionIds });
   const alone = /^(?:(?:go |walk )?(?:together )?with|alongside|follow(?:ing)?)\s+(.+)$/i.exec(raw)?.[1] ?? (raw.startsWith("@") ? raw : undefined);
-  const follow = alone && agentOf(alone);
-  if (follow) return { placeQuery: "", companionId: follow };
-  const [, place, name] = /^(.*\S)\s+(?:with|alongside)\s+(.+)$/i.exec(raw) ?? [];
-  const companionId = name && agentOf(name);
-  return place && companionId ? { placeQuery: place.replace(/\s+together$/i, ""), companionId } : { placeQuery: raw };
+  const follow = alone ? agentsOf(alone) : [];
+  if (follow.length) return found("", follow);
+  const [, place, names] = /^(.*\S)\s+(?:with|alongside)\s+(.+)$/i.exec(raw) ?? [];
+  const along = place && names ? agentsOf(names) : [];
+  return place && along.length ? found(place.replace(/\s+together$/i, ""), along) : { placeQuery: raw };
 }
+
+const inWords = (names: readonly string[]): string => (names.length > 1 ? names.slice(0, -1).join(", ") + " and " : "") + (names.at(-1) ?? "");
 
 export function createCompanionSync({ world, view, wake, dispatchGo }: CompanionDeps) {
   const holds = new Map<string, Hold>();
   /** Who was just sent off, until the world shows them walking. */
   const leaving = new Map<string, { to: string; from: string | undefined; atSec: number }>();
-  /** The last hold made before each agent's current turn began: a turn answers only the invitations it could see. */
+  /** The last invitation made before each agent's current turn began: a turn answers only the invitations it could see. */
   const turnSeq = new Map<string, number>();
   let seq = 0, clock = 0;
 
@@ -62,10 +77,11 @@ export function createCompanionSync({ world, view, wake, dispatchGo }: Companion
     Boolean(a && b && (a === b || (buildingOf(a) !== undefined && buildingOf(a) === buildingOf(b))));
   const heightOf = (id: string): number | undefined => view?.where(id).y;
   const originOf = (id: string): string | undefined => view?.where(id).from ?? leaving.get(id)?.from ?? placeId(id);
-  const depart = (id: string, to: string, atOnce: boolean): void => {
+  const depart = (id: string, to: string, atOnce: boolean, along: readonly string[] = []): void => {
     holds.delete(id);
     leaving.set(id, { to, from: placeId(id), atSec: clock });
-    dispatchGo(id, to, atOnce);
+    const withIds = [...new Set(along)].filter((other) => other !== id).sort();
+    dispatchGo(id, to, atOnce, withIds.length ? withIds : undefined);
   };
   const leavingFor = (id: string): string | undefined => {
     const gone = leaving.get(id);
@@ -80,9 +96,47 @@ export function createCompanionSync({ world, view, wake, dispatchGo }: Companion
     const words = plain(world.of(other).waitingFor ?? "").split(/[^a-z0-9]+/);
     return [world.handles.get(id), plain(world.nameOf(id)).split(" ")[0]].some((name) => name && words.includes(name));
   };
-  const hold = (id: string, to: string, name: string, withId: string, nowSec: number, windowSec: number, waitY?: number): CompanionGo => {
-    holds.set(id, { to, name, from: placeId(id) ?? "", withId, heldAtSec: nowSec, expiresAtSec: nowSec + windowSec, seq: seq += 1, ...(waitY !== undefined && { waitY }) });
-    return { held: true, withId, ...(waitY !== undefined && { rendezvous: true }) };
+  /** Whether `id` stands more than a landing above `other`. */
+  const isAbove = (id: string, other: string): boolean => {
+    const y = heightOf(id), otherY = heightOf(other);
+    return y !== undefined && otherY !== undefined && y > otherY + FLOOR_DIFF_M;
+  };
+  /** Waits on the landing for someone coming down from a higher floor of the same building. */
+  const meetOnStairs = (id: string, to: string, above: string, withIds: readonly string[]): CompanionGo => {
+    holds.set(id, { to, from: placeId(id) ?? "", withIds, pending: new Map(), heldAtSec: clock, expiresAtSec: clock + RENDEZVOUS_WINDOW_SEC, stairs: { above, y: (heightOf(id) ?? 0) + LANDING_REACH_M } });
+    return { held: true, withId: above, withIds: [above], rendezvous: true };
+  };
+  /** Who else waits at a door of the same building for this trip: those `id` names, those who named `id`, and those with them. */
+  const partyOf = (id: string, to: string, from: string | undefined, names: readonly string[]): string[] => {
+    const party = new Set([id]), named = new Set(names);
+    for (let size = 0; size !== party.size;) {
+      size = party.size;
+      for (const [other, held] of holds) {
+        if (party.has(other) || held.stairs || held.to !== to || world.sleeping(other) || !sameBuilding(held.from, from)) continue;
+        if (!named.has(other) && !held.withIds.some((each) => party.has(each))) continue;
+        party.add(other);
+        for (const each of held.withIds) named.add(each);
+      }
+    }
+    party.delete(id);
+    return [...party];
+  };
+  /** The invitations a party still waits on. */
+  const pendingOf = (party: readonly string[]): Map<string, number> =>
+    new Map(party.flatMap((id) => [...holds.get(id)?.pending ?? []]).filter(([other]) => !party.includes(other)));
+  /** Sends a party off at once; whoever lives on a lower floor steps out as the ones from the top reach their landing. */
+  const launch = (party: readonly string[], to: string, extraWith: readonly string[] = []): void => {
+    const top = party.reduce((best, id) => ((heightOf(id) ?? -Infinity) > (heightOf(best) ?? -Infinity) ? id : best));
+    const below = party.filter((id) => isAbove(top, id)), out = party.filter((id) => !below.includes(id));
+    const all = [...new Set([...party, ...extraWith])];
+    for (const id of out) depart(id, to, true, all);
+    for (const id of below) meetOnStairs(id, to, top, all);
+    if (out.length > 1) world.log("companion-sync", { agents: out, to });
+  };
+  const launchHolder = (id: string, held: Hold): void => {
+    const group = [id, ...partyOf(id, held.to, held.from, held.withIds)];
+    const moving = [...new Set(group.flatMap((member) => holds.get(member)?.withIds ?? []))].filter((other) => !group.includes(other) && headingTo(other) === held.to);
+    launch(group, held.to, moving);
   };
 
   return {
@@ -90,73 +144,82 @@ export function createCompanionSync({ world, view, wake, dispatchGo }: Companion
     holdTarget: (id: string): string | undefined => holds.get(id)?.to,
     leavingFor,
 
-    /** An agent decides to go: with whoever holds the door for it, after a companion on the way, after a short wait, or alone. */
-    requestGo(agentId: string, destId: string, destName: string, companionId: string | undefined, nowSec: number): CompanionGo {
+    /** An agent decides to go: with whoever holds the door for it, after companions on the way, after a short wait, or alone. */
+    requestGo(agentId: string, destId: string, destName: string, companions: string | readonly string[] | undefined, nowSec: number): CompanionGo {
       clock = nowSec;
       if (headingTo(agentId) === destId) return { held: false };
+      const named = [...new Set(typeof companions === "string" ? [companions] : companions ?? [])].filter((id) => id !== agentId);
+      // Asking again for the same trip means it is done waiting.
       const asked = holds.get(agentId)?.to === destId;
       holds.delete(agentId);
-      const myPlace = placeId(agentId), myY = heightOf(agentId);
-      const joined = [...holds].filter(([other, held]) => held.waitY === undefined && held.to === destId && sameBuilding(held.from, myPlace) && (held.withId === agentId || other === companionId));
-      if (joined[0]) {
-        const [firstOther] = joined[0];
-        const otherY = heightOf(firstOther);
-        // If joining from upstairs in the same building, start walking down now while downstairs waits for our landing height.
-        if (myY !== undefined && otherY !== undefined && myY > otherY + FLOOR_DIFF_M) {
-          depart(agentId, destId, true);
-          hold(firstOther, destId, destName, agentId, nowSec, RENDEZVOUS_WINDOW_SEC, otherY + LANDING_REACH_M);
-          return { held: false, synced: true, withId: firstOther };
+      const myPlace = placeId(agentId), me = world.nameOf(agentId);
+      const party = partyOf(agentId, destId, myPlace, named);
+      const invited = asked ? [] : named.filter((id) => !party.includes(id) && canJoin(agentId, id));
+      const withYou = (guest: string): string => inWords(["you", ...[...party, ...invited].filter((id) => id !== guest).map(world.nameOf)]);
+      const invite = (guest: string): void => {
+        wake(guest, me + (placeId(guest) !== myPlace && !isAbove(agentId, guest) ? " is waiting downstairs to walk to " : " is heading out to ") + destName + " with " + withYou(guest));
+      };
+      const ahead = named.filter((id) => headingTo(id) === destId);
+      if (party.length) {
+        const pending = new Map([...pendingOf(party)].filter(([id]) => canJoin(agentId, id)));
+        const fresh = invited.filter((id) => !pending.has(id));
+        const movingWith = [...new Set([...ahead, ...party.flatMap((id) => holds.get(id)?.withIds ?? []).filter((other) => headingTo(other) === destId)])];
+        if (asked || (!pending.size && !fresh.length)) {
+          launch([...party, agentId], destId, movingWith);
+          const stairs = holds.get(agentId)?.stairs;
+          const allWith = [...new Set([...party, ...movingWith])];
+          return stairs ? { held: true, withId: stairs.above, withIds: [stairs.above], rendezvous: true } : { held: false, synced: true, withId: allWith[0]!, withIds: allWith };
         }
-        const together = [...joined.map(([other]) => other), agentId];
-        for (const id of together) depart(id, destId, true);
-        world.log("companion-sync", { agents: together, to: destId });
-        return { held: false, synced: true, withId: firstOther };
+        if (fresh.length) seq += 1;
+        for (const id of fresh) { pending.set(id, seq); invite(id); }
+        // Everyone at the door waits for the same people until the same moment.
+        const expiresAtSec = Math.max(...party.map((id) => holds.get(id)?.expiresAtSec ?? 0), fresh.length ? nowSec + HOLD_WINDOW_SEC : 0);
+        const withIds = [...new Set([...party, ...pending.keys(), ...movingWith])];
+        for (const id of party) { const held = holds.get(id); if (held) { held.expiresAtSec = expiresAtSec; held.withIds = [...new Set([...held.withIds, ...movingWith])]; } }
+        holds.set(agentId, { to: destId, from: myPlace ?? "", withIds, pending, heldAtSec: nowSec, expiresAtSec });
+        return { held: true, withId: [...pending.keys()][0]!, withIds: [...pending.keys()] };
       }
-      if (companionId && headingTo(companionId) === destId) {
-        const compY = heightOf(companionId);
-        // Companion is walking down from a higher floor of our building: step out right as they reach our floor landing.
-        if (myY !== undefined && compY !== undefined && compY > myY + LANDING_REACH_M && sameBuilding(myPlace, originOf(companionId))) {
-          return hold(agentId, destId, destName, companionId, nowSec, RENDEZVOUS_WINDOW_SEC, myY + LANDING_REACH_M);
-        }
-        depart(agentId, destId, true);
-        return { held: false, withId: companionId };
+      if (ahead[0]) {
+        for (const id of invited) invite(id);
+        // A companion is walking down from a higher floor of our building: step out right as they reach our floor landing.
+        const myY = heightOf(agentId), above = ahead.find((id) => myY !== undefined && (heightOf(id) ?? myY) > myY + LANDING_REACH_M && sameBuilding(myPlace, originOf(id)));
+        if (above) return meetOnStairs(agentId, destId, above, ahead);
+        depart(agentId, destId, true, ahead);
+        return { held: false, withId: ahead[0], withIds: ahead };
       }
-      // Asking again for the same trip means it is done waiting.
-      if (!asked && companionId && canJoin(agentId, companionId)) {
-        const compY = heightOf(companionId);
-        // Upstairs invites downstairs in the same building: start descending now and alert downstairs to meet on the stairs.
-        if (myY !== undefined && compY !== undefined && myY > compY + FLOOR_DIFF_M) {
-          wake(companionId, world.nameOf(agentId) + " is heading downstairs to " + destName + " to walk with you");
-          depart(agentId, destId, false);
-          return { held: false, withId: companionId };
-        }
-        const crossFloor = placeId(companionId) !== myPlace;
-        wake(companionId, world.nameOf(agentId) + (crossFloor ? " is waiting downstairs to walk to " + destName + " with you" : " is heading out to " + destName + " with you"));
-        return hold(agentId, destId, destName, companionId, nowSec, crossFloor ? CROSS_FLOOR_WINDOW_SEC : HOLD_WINDOW_SEC);
+      const awaiting = asked || named.length ? [] : [...world.state.keys()].filter((other) => canJoin(agentId, other) && waitsFor(other, agentId));
+      const guests = invited.length ? invited : awaiting;
+      if (!guests[0]) {
+        depart(agentId, destId, false);
+        return { held: false };
       }
-      const waiting = asked || companionId ? undefined : [...world.state.keys()].find((other) => canJoin(agentId, other) && waitsFor(other, agentId));
-      if (waiting) {
-        const waitY = heightOf(waiting);
-        if (myY !== undefined && waitY !== undefined && myY > waitY + FLOOR_DIFF_M) {
-          wake(waiting, world.nameOf(agentId) + " is heading downstairs to " + destName);
-          depart(agentId, destId, false);
-          return { held: false, withId: waiting };
-        }
-        wake(waiting, world.nameOf(agentId) + " is heading out to " + destName);
-        return hold(agentId, destId, destName, waiting, nowSec, COURTESY_WINDOW_SEC);
+      // Upstairs invites downstairs in the same building: start descending now and alert them to meet on the stairs.
+      if (guests.every((id) => isAbove(agentId, id))) {
+        for (const id of guests) wake(id, me + " is heading downstairs to " + destName + (invited.length ? " to walk with " + withYou(id) : ""));
+        depart(agentId, destId, false, guests);
+        return { held: false, withId: guests[0], withIds: guests };
       }
-      depart(agentId, destId, false);
-      return { held: false };
+      for (const id of guests) { if (invited.length) invite(id); else wake(id, me + " is heading out to " + destName); }
+      const windowSec = !invited.length ? COURTESY_WINDOW_SEC : guests.some((id) => placeId(id) !== myPlace) ? CROSS_FLOOR_WINDOW_SEC : HOLD_WINDOW_SEC;
+      seq += 1;
+      holds.set(agentId, { to: destId, from: myPlace ?? "", withIds: guests, pending: new Map(guests.map((id) => [id, seq])), heldAtSec: nowSec, expiresAtSec: nowSec + windowSec });
+      return { held: true, withId: guests[0], withIds: guests };
     },
 
     /** Call as an agent reads its wake, so a turn already under way never counts as a no to a later invitation. */
     onTurnStart(agentId: string): void { turnSeq.set(agentId, seq); },
 
-    /** An invited agent that finished its turn without coming lets the one at the door leave alone. */
+    /** An invited agent that finished its turn without coming lets those at the door leave without it. */
     onTurnDone(agentId: string, wentToPlaceId: string | undefined): void {
       const seen = turnSeq.get(agentId) ?? seq;
-      for (const [other, held] of [...holds]) {
-        if (held.waitY === undefined && held.withId === agentId && held.seq <= seen && wentToPlaceId !== held.to) depart(other, held.to, true);
+      const declined = [...holds].filter(([, held]) => {
+        const invitation = held.pending.get(agentId);
+        // Waiting at the door for the same trip is a yes.
+        return invitation !== undefined && invitation <= seen && wentToPlaceId !== held.to && holds.get(agentId)?.to !== held.to;
+      });
+      for (const [, held] of declined) held.pending.delete(agentId);
+      for (const [id, held] of declined) {
+        if (holds.get(id) === held && !pendingOf([id, ...partyOf(id, held.to, held.from, held.withIds)]).size) launchHolder(id, held);
       }
     },
 
@@ -166,19 +229,20 @@ export function createCompanionSync({ world, view, wake, dispatchGo }: Companion
       for (const [id, gone] of [...leaving]) {
         if (gone.from !== placeId(id) || nowSec - gone.atSec >= HOLD_WINDOW_SEC || nowSec < gone.atSec) leaving.delete(id);
       }
+      // Asleep or already elsewhere: the trip is off, never a walk in its sleep.
+      for (const [id, held] of [...holds]) if (world.sleeping(id) || placeId(id) !== held.from) holds.delete(id);
       for (const [id, held] of [...holds]) {
-        // Asleep or already elsewhere: the trip is off, never a walk in its sleep.
-        if (world.sleeping(id) || placeId(id) !== held.from) { holds.delete(id); continue; }
-        if (held.waitY !== undefined) {
-          const yOther = heightOf(held.withId);
-          const met = yOther !== undefined && yOther <= held.waitY && headingTo(held.withId) === held.to;
-          if (met || yOther === undefined || headingTo(held.withId) !== held.to || nowSec >= held.expiresAtSec || nowSec < held.heldAtSec) {
-            if (met) world.log("companion-sync", { agents: [held.withId, id], to: held.to, rendezvous: "stairs" });
-            depart(id, held.to, true);
-          }
+        if (holds.get(id) !== held) continue;
+        const over = nowSec >= held.expiresAtSec || nowSec < held.heldAtSec;
+        if (held.stairs) {
+          const { above, y } = held.stairs, aboveY = heightOf(above), coming = aboveY !== undefined && headingTo(above) === held.to;
+          const met = coming && aboveY <= y;
+          if (met) world.log("companion-sync", { agents: [above, id], to: held.to, rendezvous: "stairs" });
+          if (met || !coming || over) depart(id, held.to, true, held.withIds.filter((other) => headingTo(other) === held.to || holds.get(other)?.to === held.to));
           continue;
         }
-        if (nowSec >= held.expiresAtSec || nowSec < held.heldAtSec || world.sleeping(held.withId) || !sameBuilding(placeId(held.withId), held.from)) depart(id, held.to, true);
+        const waited = pendingOf([id, ...partyOf(id, held.to, held.from, held.withIds)]);
+        if (over || ![...waited.keys()].some((other) => !world.sleeping(other) && sameBuilding(placeId(other), held.from))) launchHolder(id, held);
       }
     },
   };
@@ -195,5 +259,5 @@ export const holdNote = (go: CompanionGo, destName: string, nameOf: (id: string)
   go.held && go.withId
     ? go.rendezvous
       ? "You listen at the door as " + nameOf(go.withId) + " comes down the stairs to walk to " + destName + " together."
-      : "You wait a moment at the door for " + nameOf(go.withId) + ", then head to " + destName + "."
+      : "You wait a moment at the door for " + inWords((go.withIds ?? [go.withId]).map(nameOf)) + ", then head to " + destName + "."
     : undefined;

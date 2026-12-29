@@ -155,10 +155,26 @@ describe("cognition bridge", () => {
     return { cognition, logs, me, at, wake };
   };
 
-  test("a moved shelf surprises on the first visit", async () => {
-    const { cognition, wake } = await bridge("Buy flour.");
+  test("a moved shelf surprises on the first visit and logs belief revision after surprise", async () => {
+    const mind = societyModule({ ...await loadMindModule() });
+    const logs: { kind: string; fields: Record<string, unknown> }[] = [];
+    const world: CognitionWorld = {
+      of: () => ({ items: [], heard: [] }), placeOf: () => ({ id: "shop", name: "Shop", kind: "shop" }), roomOf: () => "aisle 2",
+      sleeping: () => false, passingNear: () => [], nameOf: (id) => id, log: (kind, fields) => { logs.push({ kind, fields }); },
+    };
+    const spec: AgentMindSpec = { id: "a", name: "Lucía", body: "llm", rules: "deterministic", voice: false, home: "flat", brief: "Buy flour." };
+    const cognition = createCognitionBridge({
+      mind, agents: [spec], homes: ["flat"], seed, view: { minute: 540, time: "09:00", places: [], where: () => ({ moving: false }) },
+      world: () => world, askS2: () => null, track: (work) => work, mindConfig: { deliberation: "s1", overrides: { coalaMemory: true } },
+    });
     cognition.onShopSense("a", "Shop", "aisle 2", ["Pureza 0000 flour"], [], [{ label: "Pureza 0000 flour", category: "flour", from: "aisle 1" }]);
-    const surprise = await wake();
+    cognition.onShopSense("a", "Shop", "dairy", ["milk"], [], []);
+    expect(logs).toEqual([]);
+    await cognition.prepareWake(spec, { sleepText: "", healthText: "", situation: "", presentNames: [], heardLines: [] });
+    const kinds = logs.map((e) => e.kind);
+    expect(kinds.indexOf("surprise")).toBeGreaterThanOrEqual(0);
+    expect(kinds.indexOf("belief_update")).toBeGreaterThan(kinds.indexOf("surprise"));
+    const surprise = logs.find((e) => e.kind === "surprise")?.fields;
     expect(surprise).toMatchObject({ category: "epistemic", reasons: ["Moved: Pureza 0000 flour (now in aisle 2, moved from aisle 1)"] });
     expect(surprise?.["score"]).toBeGreaterThanOrEqual(0.55);
   });

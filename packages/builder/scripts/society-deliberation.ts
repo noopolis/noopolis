@@ -85,13 +85,19 @@ const FIELD_CAP = 200;
 const STEP_CAP = 100;
 const MAX_STEPS = 5;
 
+/** The line within `max` characters: up to its last whole sentence when that keeps most of it, else its last whole word. */
+function clip(line: string, max: number): string {
+  if (line.length <= max) return line;
+  const sentences = /^.*[.!?]["'”’)]*(?=\s)/.exec(line.slice(0, max + 1))?.[0] ?? "";
+  return sentences.length >= max * 0.55 ? sentences : line.slice(0, max).replace(/\s+\S*$/, "").slice(0, max - 1) + "…";
+}
+
 /** The value as one line within `max` characters that stays in the world, or "". */
 function clean(value: unknown, max: number): string {
   if (typeof value !== "string") return "";
   const line = value.replace(/\s+/g, " ").trim();
   if (/<\/?[a-z][a-z0-9_:-]{1,24}/i.test(line)) return "";
-  const cut = line.length <= max ? line : line.slice(0, max - 1).replace(/\s+\S*$/, "") + "…";
-  return inWorld(line) ? cut : "";
+  return inWorld(line) ? clip(line, max) : "";
 }
 
 /** As `clean`, for a field that goes back into the person's prompts: no theory words either. */
@@ -170,18 +176,25 @@ export interface DeliberationInput {
 const REPLY = "Return ONLY JSON: {\"thought\": string, \"stance\": string, \"planUpdate\": {\"goal\": string, \"steps\": [string]}, "
   + "\"beliefUpdate\": {\"topic\": string, \"belief\": string}, \"prospective\": {\"trigger\": string, \"note\": string}, "
   + "\"tomUpdate\": {\"person\": string, \"belief\": string}, \"proceduralUpdate\": {\"habit\": string, \"rule\": string}}. "
-  + "thought: 1-3 short first-person sentences. stance: your concrete next move right now (what to do, ask, withhold, or walk to), under 20 words — never a line to quote verbatim. "
+  + "thought: 1-2 short, complete first-person sentences in your own voice. stance: one concrete physical or spoken move right now (check a shelf, step back, walk to a room, ask, or stay quiet), under 20 words — never a line to quote verbatim. "
   + "planUpdate: only if your plan really changes. beliefUpdate: only if you learned something. prospective: something to do later and the time, place or person that should remind you. "
   + "tomUpdate: what you now think someone present wants, knows or feels. proceduralUpdate: a habit worth keeping from now on. "
   + "Always give thought and stance; leave out every other key that does not apply, which is most of them most of the time.";
 
+/** The first line of the profile's voice that says something; a heading only when there is nothing else. */
+const voiceCue = (soul = ""): string => {
+  const lines = soul.split("\n").map((line) => line.trim()).filter(Boolean);
+  return lines.find((line) => !line.startsWith("#")) ?? lines[0]?.replace(/^#+\s*/, "") ?? "";
+};
+
 /** The same for every reflection of one person, so prompt caches stay warm. */
 function reflectionSystem(spec: AgentMindSpec, lens: PsycheLens, style: CognitiveStyle): string {
-  const child = spec.age !== undefined && spec.age < 13;
+  const child = spec.age !== undefined && spec.age < 13, voice = voiceCue(spec.soul);
   return [
     "You are " + spec.name + (spec.role ? ", " + spec.role : "") + (spec.age !== undefined ? ", " + spec.age + " years old" : "") + ". This is a private moment of thought; nobody hears it.",
     spec.story ? "Your life: " + spec.story : "",
     spec.duties ? "Your duties: " + spec.duties : "",
+    voice ? "Inner voice: " + voice : "",
     getPsychePlugin(lens).deliberateInstruction(spec, style),
     (child ? "Think as a child your age does: simple words, one worry or wish at a time." : "Think in plain everyday words.")
       + " Keep to ordinary life and to what you actually know; small matters deserve small thoughts, and doing nothing is a fair choice. No drama, no psychology terms.",

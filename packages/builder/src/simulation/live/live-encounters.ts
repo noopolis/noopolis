@@ -31,6 +31,12 @@ export function buildSameBuilding(project: Society, places?: Places): SameBuildi
   };
 }
 
+function buildHasHallway(project: Society, places?: Places): (id?: string) => boolean {
+  const teams = new Map(project.teams.map(team => [team.id, team]));
+  const shared = new Set(Object.keys(placeBuildings(project, places)));
+  return (id) => Boolean(id && (shared.has(id) || teams.get(id)?.groupType === "Household"));
+}
+
 /** Maps co-located places (connected component under sameBuilding) to one canonical shared building key. */
 export function placeBuildings(project: Society, places?: Places): Record<string, string> {
   const ids = Object.keys(places ?? {}).sort();
@@ -68,6 +74,7 @@ function direction(before: Point | undefined, now: Point | undefined): Point {
 interface Options {
   prevAt?: ReadonlyMap<string, Point>;
   unitsPerMeter?: number | undefined;
+  hasHallway?: ((id?: string) => boolean) | undefined;
 }
 
 export function livePassingEncounters(
@@ -104,7 +111,8 @@ export function livePassingEncounters(
       const gap = delta(p, q), dy = gap[1], horiz = Math.hypot(gap[0], gap[2]);
       if (Math.abs(dy) > PASS_VERT || horiz > (sameWay ? COMPANION_HORIZ : PASS_HORIZ)) continue;
       const avgY = (p[1] + q[1]) / 2;
-      const where = (shared && avgY > 0.75) || (avgY > 1 && horiz <= 5) ? "stairs" : shared ? "hallway" : "street";
+      const indoor = shared && (!options.hasHallway || (options.hasHallway(block) && options.hasHallway(other)));
+      const where = (shared && avgY > 0.75) || (avgY > 1 && horiz <= 5) ? "stairs" : indoor ? "hallway" : "street";
       const distanceM = Math.round(Math.hypot(horiz, dy) / (options.unitsPerMeter ?? 1) * 10) / 10;
       let relation: EncounterRelation = "passing";
       if (sameWay) {
@@ -123,11 +131,12 @@ export function livePassingEncounters(
 
 export function createEncounterTracker(project: Society, unitsPerMeter?: number, places?: Places) {
   const sameBuilding = buildSameBuilding(project, places);
+  const hasHallway = buildHasHallway(project, places);
   let prevAt = new Map<string, Point>(), lastTick: number | undefined;
   return {
     detect(agents: readonly FrameAgent[], sleepingIds: ReadonlySet<string>, tick?: number) {
       if (tick !== undefined && lastTick !== undefined && tick < lastTick) prevAt.clear();
-      const encounters = livePassingEncounters(agents, sleepingIds, sameBuilding, { prevAt, unitsPerMeter });
+      const encounters = livePassingEncounters(agents, sleepingIds, sameBuilding, { prevAt, unitsPerMeter, hasHallway });
       lastTick = tick;
       prevAt = new Map();
       for (const agent of agents) {

@@ -148,7 +148,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     const stream = watch(source.stream(spec) ?? mind.streamSimple, { purpose: "body", agent: spec.id }, run);
     const verbs = verbTools({
       mind, world, transport, networks, phoneRoom: roomOf,
-      goPlace: (id, to, companionId) => holdNote(companions.requestGo(id, to, placeName(view, to), companionId, clockSec(view)), placeName(view, to), world.nameOf),
+      goPlace: (id, to, companionIds) => holdNote(companions.requestGo(id, to, placeName(view, to), companionIds, clockSec(view)), placeName(view, to), world.nameOf),
       followTarget: (id) => resolveFollowTarget(id, world, companions),
       board: (id, line, name) => { decided.set(id, { kind: "board", line, text: "walks to the stop for the " + name, reason: "its own decision" }); },
       leave: leaveAt,
@@ -239,13 +239,13 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     const place = view.where(spec.id).place ?? view.where(spec.id).to;
     const from = placeName(view, place);
     const act_id = "mind-" + spec.id + "-" + tag + at;
-    const go: BodyGo | undefined = action.kind === "go" ? { to: action.to, act_id } : action.kind === "board" ? { action: "board", line: action.line, act_id } : undefined;
+    const go: BodyGo | undefined = action.kind === "go" ? { to: action.to, ...(action.with?.length && { with: action.with }), act_id } : action.kind === "board" ? { action: "board", line: action.line, act_id } : undefined;
     post({ kind: "act", agent: spec.id, body: spec.body, text: action.text, reason: action.reason, beat: at, time: view.time, ...(go && { go }) });
     if (spec.voice && !world.sleeping(spec.id)) void flight.track(narrate(spec, action, at, from, place)).catch((error: unknown) => state(scrub(error)));
   };
   // Two who walk together leave at once. Inside its own turn the decision is kept too, and `last` stops it going out twice.
-  const companions = createCompanionSync({ world, view, wake: (id, why) => { world.notify(id, why + "."); }, dispatchGo: (id, to, atOnce) => {
-    const spec = agents.find((agent) => agent.id === id), action: BodyAction = { kind: "go", to, text: "walks to " + placeName(view, to), reason: "its own decision" };
+  const companions = createCompanionSync({ world, view, wake: (id, why) => { world.notify(id, why + "."); }, dispatchGo: (id, to, atOnce, withIds) => {
+    const spec = agents.find((agent) => agent.id === id), action: BodyAction = { kind: "go", to, ...(withIds?.length && { with: [...withIds] }), text: "walks to " + placeName(view, to), reason: "its own decision" };
     last.delete(id); if (wakeSnap.has(id)) decided.set(id, action);
     if (atOnce && spec && !stopped) acted(spec, action, beat, "together-");
   } });

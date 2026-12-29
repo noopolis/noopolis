@@ -88,6 +88,13 @@ const useDirection = (a: ActionEvent): string => {
   return stageUse(a.agent, a.result);
 };
 
+/** Text within `max` characters: up to its last whole sentence when that keeps most of it, else its last whole word. */
+const clipText = (text: string, max: number): string => {
+  if (text.length <= max) return text;
+  const sentences = /^[\s\S]*[.!?]["'”’)]*(?=\s)/.exec(text.slice(0, max + 1))?.[0] ?? "";
+  return sentences.length >= max * 0.55 ? sentences : text.slice(0, max).replace(/\s+\S*$/, "") + "…";
+};
+
 /** Renders a Big-Brother-style stage-directed screenplay combining movement, encounters, shelf picks, cognition, silences, and speech. */
 export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = {}): string {
   const fromSec = slice.fromMinute !== undefined ? slice.fromMinute * 60 : -Infinity;
@@ -148,16 +155,16 @@ export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = 
       const sig = m.text.slice(0, 80).toLowerCase();
       if (lastRecallByAgent.get(m.agent) === sig) continue;
       lastRecallByAgent.set(m.agent, sig);
-      lines.push({ t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}] (memory: ${m.agent} recalls "${m.text.slice(0, 120)}")` });
+      lines.push({ t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}] (memory: ${m.agent} recalls "${clipText(m.text, 120)}")` });
     } else if (m.kind === "dream") {
-      lines.push({ t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}/bedroom] (REM dream [${m.winner}]: ${m.agent} — "${m.text.slice(0, 140)}")` });
+      lines.push({ t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}/bedroom] (REM dream [${m.winner}]: ${m.agent} — "${clipText(m.text, 140)}")` });
     } else if (m.kind === "deliberation" && (m.mode || "s2") === "s2" && m.text.trim()) {
-      lines.push({ t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}] (S2 private [${m.winner}]: ${m.agent} — "${m.text.slice(0, 160)}")` });
+      lines.push({ t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}] (S2 private [${m.winner}]: ${m.agent} — "${clipText(m.text, 240)}")` });
     } else if (m.kind === "surprise" && (m.surpriseScore ?? 0) >= 0.45) {
       const score = (m.surpriseScore ?? 0).toFixed(2);
-      lines.push({ t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}] (surprise ${score}: ${m.agent} — "${m.text.slice(0, 140)}")` });
+      lines.push({ t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}] (surprise ${score}: ${m.agent} — "${clipText(m.text, 140)}")` });
     } else if (m.kind === "belief_update") {
-      lines.push({ t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}] (belief revised: ${m.agent} [${m.winner}] = "${m.text.slice(0, 140)}")` });
+      lines.push({ t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}] (belief revised: ${m.agent} [${m.winner}] = "${clipText(m.text, 140)}")` });
     }
   }
   for (const sp of trace.speech) {

@@ -90,7 +90,7 @@ export function createAutonomy(options: AutonomyOptions) {
     const [minSec, maxSec] = /^(?:bumped into |walking with |.+ is (?:heading (?:out|downstairs)|waiting downstairs) to )/i.test(reason)
       ? [2, 5]
       : reason === "called?" || reason === "called"
-        ? [3, 8]
+        ? (reason === "called?" ? [2, 8] : [3, 10])
         : reason === "heard?"
           ? [4, 10]
           : reason === "browsing"
@@ -313,24 +313,20 @@ export function createAutonomy(options: AutonomyOptions) {
         if (bank.length > 12 || (atShop && bank.length > 0)) {
           const recent = new Set(recentRecalls.get(spec.id) ?? []);
           const candidates = recallMemories(bank, cueText, 6, false, recent);
-          for (const item of candidates) {
+          for (const rawItem of candidates) {
+            const item = rawItem.replace(/^\[(?:semantic|procedural|prospective|tom):[^\]]+\]\s*/i, "").trim();
+            if (!item || recent.has(item.toLowerCase())) continue;
             const logHit = /^At Day \d+ \([^)]+\),\s*(\d{2}):(\d{2})\s+in\s+/.exec(item);
             if (logHit && ((view.minute - (Number(logHit[1]) * 60 + Number(logHit[2])) + 1440) % 1440) <= 20) continue;
             if (freshAudible.some((entry) => entry.text.length >= 12 && item.includes(entry.text))) continue;
-            const itemWords = cueWords(item);
             let overlap = 0;
-            for (const word of itemWords) if (cueSet.has(word)) overlap += 1;
-            if (overlap >= (atShop ? 1 : 2)) memoryNotes.push(item);
+            for (const word of cueWords(item)) if (cueSet.has(word)) overlap += 1;
+            if (overlap >= 2) memoryNotes.push(item);
             if (memoryNotes.length >= 2) break;
           }
-          if (memoryNotes.length) {
-            const prev = recentRecalls.get(spec.id) ?? [];
-            recentRecalls.set(spec.id, [...prev, ...memoryNotes.map((m) => m.toLowerCase())].slice(-10));
-          }
+          if (memoryNotes.length) recentRecalls.set(spec.id, [...(recentRecalls.get(spec.id) ?? []), ...memoryNotes.map((m) => m.toLowerCase())].slice(-10));
         }
-      } catch {
-        // Ignore memory recall errors cleanly.
-      }
+      } catch { /* ignore recall errors */ }
     }
 
     const existing = parts.news.filter((item) =>
@@ -339,7 +335,8 @@ export function createAutonomy(options: AutonomyOptions) {
     const remainingRead = unread.some((entry) => !entry.read);
     const extraRead = remainingRead ? ["You heard faint talk nearby. Use read."] : [];
     const sleepBlock = typeof sleepOrLines === "string" ? (sleepOrLines ? [sleepOrLines] : []) : [...sleepOrLines].filter(Boolean);
-    const allMems = [...new Set([...extraMemories, ...memoryNotes])].slice(0, 4);
+    const seenMems = new Set<string>();
+    const allMems = [...extraMemories, ...memoryNotes].filter((m) => { const k = m.toLowerCase(); if (seenMems.has(k)) return false; seenMems.add(k); return true; }).slice(0, 3);
     const memBlock = allMems.length ? ["Comes to mind: " + allMems.join(" | ")] : [];
     const actHint = !heardLines.length && !phoneLines.length && spec.body !== "llm" && here.activity ? ["Activity: " + activityPhrase(here.activity) + "."] : [];
     parts.news = [...sleepBlock, ...presenceNotes, ...heardLines, ...phoneLines, ...postLines, ...signLines, ...existing, ...extraRead, ...memBlock, ...actHint];

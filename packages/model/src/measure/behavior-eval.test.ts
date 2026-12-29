@@ -133,6 +133,17 @@ describe("configurable behavioral evaluation harness", () => {
     expect(trace.speech.map((entry) => entry.place + "/" + entry.room)).toEqual(["passing:stairs/stairs", "passing:stairs/stairs"]);
   });
 
+  it("never cuts a private thought mid-word or mid-sentence", () => {
+    const thought = (text: string): string => renderScreenplay({
+      durationSec: 0, startClock: "", endClock: "", state: [], sense: [], action: [], speech: [],
+      mind: [{ t: 28800, clock: "08:00:00", agent: "mara", kind: "deliberation", place: "flat", winner: "surprise", pushesCount: 0, text }],
+    }).split("— ")[1] ?? "";
+    const short = "He came home early and said nothing about it, which is not like him at all. ".repeat(3).trim();
+    expect(thought(short)).toBe(`"${short}")`);
+    expect(thought(short + " And then I kept wondering about the rent.")).toBe(`"${short}")`);
+    expect(thought("maybe ".repeat(60))).toBe(`"${"maybe ".repeat(40).trim()}…")`);
+  });
+
   it("shows departures and phone checks, and each payment once", () => {
     const use = (minute: number, thing: string, result: string) => ({ minute, kind: "verb", agent: "lucia", verb: "use", params: { thing }, result });
     const trace = buildBehaviorTrace({ worldEvents: [

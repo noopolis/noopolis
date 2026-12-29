@@ -22,7 +22,7 @@ export interface VerbOptions {
   /** The private room two agents' phones share. */
   phoneRoom: (a: string, b: string) => string;
   /** The agent walks or rides to a place, maybe with someone. A string it returns is what the agent is told. */
-  goPlace: (agent: string, place: string, companionId?: string) => unknown;
+  goPlace: (agent: string, place: string, companionIds?: string | readonly string[]) => unknown;
   /** Where following someone leads, when they are about to leave or on their way. */
   followTarget?: (companionId: string) => string | undefined;
   /** The agent walks to the stop serving where it stands and boards the line there. */
@@ -162,18 +162,21 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
 
   const go: Handler = (params) => {
       const asked = parseCompanionGo(str(params, "to"), who), to = asked.placeQuery;
-      const companionId = asked.companionId === agentId ? undefined : asked.companionId;
+      const companionIds = (asked.companionIds ?? []).filter((id) => id !== agentId), [companionId] = companionIds;
+      const names = (ids: readonly string[]): string => ids.map(world.nameOf).join(" and ");
       const place = world.placeOf(agentId);
       if (world.fixed(agentId)) return fixedHere(place?.name);
-      const followId = companionId && !to ? options.followTarget?.(companionId) ?? world.walkingTo(companionId) : undefined;
+      const followId = to ? undefined : companionIds.map((id) => options.followTarget?.(id) ?? world.walkingTo(id)).find(Boolean);
       const followed = followId ? world.places.get(followId) ?? world.places.get(followId.split("/")[0] ?? "") : undefined;
       if (companionId && !to && !followed) {
-        const compPlace = world.placeOf(companionId);
-        const sameBlock = Boolean(place && compPlace && (compPlace === place || (place.building && place.building === compPlace.building)));
-        if (!sameBlock) return world.nameOf(companionId) + " is not heading anywhere from here right now.";
-        me().waitingFor = "@" + (world.handles.get(companionId) ?? companionId);
+        const near = companionIds.filter((id) => {
+          const theirs = world.placeOf(id);
+          return place && theirs && (theirs === place || (place.building && place.building === theirs.building));
+        });
+        if (!near.length) return names(companionIds) + (companionIds.length > 1 ? " are" : " is") + " not heading anywhere from here right now.";
+        me().waitingFor = near.map((id) => "@" + (world.handles.get(id) ?? id)).join(" and ");
         world.log("wait", { agent: agentId, for: me().waitingFor });
-        return "You wait by the door to walk with " + world.nameOf(companionId) + ".";
+        return "You wait by the door to walk with " + names(near) + ".";
       }
       const target = world.find([...world.places.values()].map((entry) => entry.name), to) ?? [...world.places.values()].find((entry) => entry.id === to)?.name;
       const dest = followed ?? [...world.places.values()].find((entry) => entry.name === target);
@@ -252,9 +255,9 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         if (unpaid > 0) return "You still have unpaid items in your basket ($" + unpaid + "). Pay at checkout or put them back on a shelf first.";
         const refused = world.refusal(agentId, dest.id);
         if (refused) return refused;
-        const note = options.goPlace(agentId, dest.id, companionId);
-        world.log("go", { agent: agentId, place: dest.id, ...(companionId && { with: companionId }) });
-        return typeof note === "string" ? note : "On the way to " + dest.name + (followed && companionId ? " with " + world.nameOf(companionId) : "") + ".";
+        const note = options.goPlace(agentId, dest.id, companionIds);
+        world.log("go", { agent: agentId, place: dest.id, ...(companionId && { with: companionIds.length > 1 ? companionIds : companionId }) });
+        return typeof note === "string" ? note : "On the way to " + dest.name + (followed && companionId ? " with " + names(companionIds) : "") + ".";
       }
       return "No place or spot called " + to + ". Look under Exits for where you can go.";
     };

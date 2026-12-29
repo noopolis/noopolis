@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { createActQueue, stoppedRiders } from "./live-acts.ts";
+import { createActQueue, isBodyAct, stoppedRiders } from "./live-acts.ts";
 
 const frame = (stop?: string) => ({
   agents: [{ id: "dev", vehicleId: "bus-1", board: "s1" }, { id: "gus", vehicleId: "bus-1", board: "s2" }],
@@ -26,4 +26,16 @@ test("a leave Simfile turns down at one stop waits for the next under a fresh ac
   expect(queue.drain(9, stoppedRiders(frame("s3")))).toEqual([expect.objectContaining({ act_id: "leave-1-9" })]);
   queue.settle([{ act_id: "leave-1-9", accepted: true }]);
   expect(queue.drain(12, stoppedRiders(frame("s4")))).toEqual([]);
+});
+
+test("a go names who sets out together, and an empty list names nobody", () => {
+  const go = { actor: "dev", act_id: "go-1", to: "market" };
+  for (const list of [undefined, [], ["gus"], ["ada", "gus"]]) expect(isBodyAct({ ...go, with: list })).toBe(true);
+  for (const list of ["gus", [""], ["gus", 3], null, {}]) expect(isBodyAct({ ...go, with: list })).toBe(false);
+  const queue = createActQueue();
+  queue.add([{ ...go, with: ["ada", "gus"] }, { ...go, act_id: "go-2", with: [] }]);
+  expect(queue.drain(4, new Set())).toEqual([
+    expect.objectContaining({ action: "affordance:go", input: { to: "market", with: ["ada", "gus"] } }),
+    expect.objectContaining({ action: "affordance:go", input: { to: "market" } }),
+  ]);
 });

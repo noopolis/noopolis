@@ -223,7 +223,7 @@ describe("private reflection", () => {
     expect(result).toEqual(full);
     expect(asked).toHaveLength(1);
     expect(asked[0]?.[0]).toContain(getPsychePlugin("bdi").deliberateInstruction(mara, style));
-    expect(asked[0]?.[0]).toContain("stance: your concrete next move right now (what to do, ask, withhold, or walk to), under 20 words — never a line to quote verbatim.");
+    expect(asked[0]?.[0]).toContain("stance: one concrete physical or spoken move right now (check a shelf, step back, walk to a room, ask, or stay quiet), under 20 words — never a line to quote verbatim.");
     for (const part of ["in the kitchen", "just tired", "Nico called twice", "home at noon", "mark homework (grade)"]) expect(asked[0]?.[1]).toContain(part);
   });
 
@@ -240,6 +240,26 @@ describe("private reflection", () => {
       prospective: null, tomUpdate: { person: "Nico", belief: "He is an NPC." }, proceduralUpdate: "none",
     }))).toEqual({ thought: "Fine." });
     expect(parseDeliberationReply(JSON.stringify({ thought: "word ".repeat(400) }))?.thought.length).toBeLessThanOrEqual(600);
+  });
+
+  it("cuts a long thought at a whole sentence, else at a whole word", () => {
+    const thoughtOf = (thought: string) => parseDeliberationReply(JSON.stringify({ thought }))?.thought ?? "";
+    expect(thoughtOf("I should call Mom. ".repeat(40))).toMatch(/^(?:I should call Mom\. )+I should call Mom\.$/);
+    expect(thoughtOf("word ".repeat(400))).toMatch(/^(?:word )+word…$/);
+    expect(thoughtOf("a".repeat(700))).toHaveLength(600);
+  });
+
+  it("thinks in the person's own voice, read past the profile's heading", async () => {
+    const systemOf = async (soul?: string): Promise<string> => {
+      let asked = "";
+      await runSystem2Deliberation({
+        spec: { ...mara, ...(soul && { soul }) }, lens: "none", style: deriveCognitiveStyle(mara, "s"), situation: "Home.", recentHeard: [], memories: [], surpriseReasons: [],
+      }, async (system) => { asked = system; return "Fine."; });
+      return asked;
+    };
+    expect(await systemOf("# Mara\n\nDry, tidy and a little tired.\nCounts coins.")).toContain("\nInner voice: Dry, tidy and a little tired.\n");
+    expect(await systemOf("Blunt.")).toContain("\nInner voice: Blunt.\n");
+    expect(await systemOf()).not.toContain("Inner voice");
   });
 });
 
