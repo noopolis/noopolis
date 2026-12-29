@@ -55,14 +55,15 @@ function shiftClock(clock: string, offsetMinutes: number): string {
   return formatClockMinutes(parseClockMinutes(clock) - offsetMinutes);
 }
 
-export function lowerTimeSpread(spread: TimeSpread, offsetMinutes: number): string | { uniform: [string, string] } | { normal: [string, string] } {
+export function lowerTimeSpread(spread: TimeSpread, offsetMinutes: number, wholeDay = false): string | { uniform: [string, string] } | { normal: [string, string] } {
   const offset = Math.round(offsetMinutes);
   if (typeof spread === "string") return shiftClock(spread, offset);
   if ("from" in spread) {
     const rawLow = parseClockMinutes(spread.from) - offset;
     const rawHigh = parseClockMinutes(spread.to) - offset;
     // A morning window ending shortly before session start (within 3 hours) clamps to tick 0 instead of wrapping to 23:xx.
-    if (rawLow < 0 && rawHigh <= 0 && rawLow >= -180 && rawHigh >= rawLow) return "00:00";
+    // A list of a whole day misses nothing: what ends before its start is the end of that day.
+    if (!wholeDay && rawLow < 0 && rawHigh <= 0 && rawLow >= -180 && rawHigh >= rawLow) return "00:00";
     const low = ((rawLow % 1440) + 1440) % 1440;
     const high = ((rawHigh % 1440) + 1440) % 1440;
     if (low === high) return formatClockMinutes(low);
@@ -197,6 +198,7 @@ export function lowerGoal(
   avgLikes: Readonly<Record<string, number>>,
   avgAversion: number,
   startMinute: number,
+  wholeDay = false,
 ): Record<string, unknown> {
   let at: string | Record<string, number>;
   if (activity.at === "home") at = anchors.home;
@@ -204,9 +206,9 @@ export function lowerGoal(
   else at = resolvePlaceChoice(activity.at, places, avgLikes, avgAversion);
 
   const goal: Record<string, unknown> = { at };
-  if (activity.notBefore !== undefined) goal.not_before = lowerTimeSpread(activity.notBefore, startMinute);
+  if (activity.notBefore !== undefined) goal.not_before = lowerTimeSpread(activity.notBefore, startMinute, wholeDay);
   if (activity.at !== "home" || activity.notBefore === undefined) {
-    goal.by = lowerTimeSpread(activity.start, startMinute);
+    goal.by = lowerTimeSpread(activity.start, startMinute, wholeDay);
   }
   if (activity.earlyMinutes !== undefined) goal.early = formatDurationMinutes(activity.earlyMinutes);
   if (activity.lateMinutes !== undefined) goal.late = formatDurationMinutes(activity.lateMinutes);

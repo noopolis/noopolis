@@ -1,17 +1,18 @@
 // Draws the street vehicles (near <= 22k triangles, mid <= 4k, far <= 2k): all cars of one model and level in one instanced
-// draw, clear glass apart where a car is near, and every contact shadow in one more. Only cars in view are drawn. On a
-// low-tier phone the levels change earlier and new models wait while the camera moves.
+// draw, clear glass apart where a car is near, and every contact shadow in one more. Only cars in view are drawn. The few
+// beside the eye show their close file with its cabin, once it is in. On a low-tier phone the levels change earlier, no
+// cabin shows and new models wait while the camera moves.
 import {
-  BufferGeometry, Color, DirectionalLight, HemisphereLight, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry,
+  BufferGeometry, Color, DirectionalLight, HemisphereLight, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, type MeshPhysicalMaterial,
   Vector3, Vector4, type Material, type Object3D, type Texture, type WebGLRenderer,
 } from "three";
 import type { CityPlates } from "@noopolis/model";
 import { phoneTier } from "./quality.ts";
 import type { AxisView } from "./axis-camera.ts";
 import type { SceneLighting, TileDraw } from "./scene-frame.ts";
-import { STREET_CAR_SPECS, type StreetCarPlacement } from "./street-car-catalog.ts";
+import { CLOSE_CARS, CLOSE_REACH, STREET_CAR_SPECS, type StreetCarPlacement } from "./street-car-catalog.ts";
 import { createStreetCarEnvMap, createStreetCarNightMap } from "./street-car-env.ts";
-import { loadCarModel, type CarLod, type CarModel } from "./street-car-models.ts";
+import type { CarLod, CarModel } from "./street-car-models.ts";
 import { OWN_PLATES, platesInto, streetCarMaterial, type StreetCarUniforms } from "./street-car-paint.ts";
 import { carShadowMaterial } from "./street-car-shadow.ts";
 
@@ -21,6 +22,8 @@ interface CarBatch { mesh: InstancedMesh; paint: InstancedBufferAttribute | null
 const CAR_ROOM = 1.5;
 // The mirror of the canal shows the cars at its edge this far from the eye, the nearest first.
 const MIRROR_REACH = 25, MIRROR_CARS = 24;
+// So many cars at most show their cabin at once, the nearest first.
+const CLOSE_MOST = 8;
 
 export class StreetCarLayer {
   private readonly dayMap: Texture | null;
@@ -31,6 +34,8 @@ export class StreetCarLayer {
   private readonly uniforms;
   private readonly body;
   private readonly glass;
+  private closeBody: MeshPhysicalMaterial | null = null;
+  private closeGlass: MeshPhysicalMaterial | null = null;
   private readonly shadowGeo = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   private readonly shadowMat;
   private readonly sun = new DirectionalLight(0xfff6e5, 2.2);
@@ -54,10 +59,10 @@ export class StreetCarLayer {
   }
 
   private model(car: StreetCarPlacement, lod: CarLod, clearGlass: boolean, allowFetch: boolean): CarModel | null {
-    const key = `${car.id}:${lod}`, known = this.models.get(key);
+    const right = lod === "close" && !!car.right, key = `${car.id}:${lod}${right ? ":right" : ""}`, known = this.models.get(key);
     if (known !== undefined || !allowFetch) return known ?? null;
     this.models.set(key, null);
-    loadCarModel(car.id, lod, clearGlass).then((model) => {
+    import("./street-car-models.ts").then(({ loadCarModel }) => loadCarModel(car.id, lod, clearGlass, right)).then((model) => {
       if (!this.disposed) this.models.set(key, model);
       else { model.body.dispose(); model.glass?.dispose(); }
     }).catch((error: unknown) => { console.error("StreetCarLayer failed to load", key, error); });
@@ -125,17 +130,23 @@ export class StreetCarLayer {
     seen.sort((a, b) => a.dist - b.dist);
     seen.length = Math.min(seen.length, lowTier ? 14 : 88);
 
-    let drawn = 0;
+    let drawn = 0, close = 0;
     const plain = new Set<StreetCarPlacement>();
     for (const { car, dist } of seen) {
-      const want: CarLod = dist < nearDist ? "near" : dist < midDist ? "mid" : "far";
+      // The cabin is fetched only where the near car already stands beside the eye.
+      const open = !lowTier && dist < CLOSE_REACH && close < CLOSE_MOST && CLOSE_CARS.has(car.id) && this.models.get(`${car.id}:near`);
+      const want: CarLod = open && this.model(car, "close", true, allowFetch) ? "close" : dist < nearDist ? "near" : dist < midDist ? "mid" : "far";
       let lod: CarLod | undefined, model: CarModel | null = null;
-      for (lod of car.plain ? [want, "mid"] as const : [want, "mid", "far"] as const) if ((model = this.model(car, lod, lod === "near" && !lowTier, allowFetch))) break;
+      for (lod of car.plain ? [want, "mid"] as const : [want, "mid", "far"] as const) if ((model = this.model(car, lod, (lod === "near" || lod === "close") && !lowTier, allowFetch))) break;
       if (!model) continue;
-      const { widthM, lengthM } = STREET_CAR_SPECS[car.id], key = `${car.id}:${lod}`;
+      const { widthM, lengthM } = STREET_CAR_SPECS[car.id], key = `${car.id}:${lod}${lod === "close" && car.right ? ":right" : ""}`;
       this.stand(car);
-      this.add(this.batches, key, model.body, this.body, car, 0);
-      if (model.glass) this.add(this.batches, `${key}:glass`, model.glass, this.glass, car, 2);
+      if (model.more) {
+        close++;
+        this.closeBody ??= streetCarMaterial(this.body.envMap, this.uniforms, false, model.more); this.closeGlass ??= streetCarMaterial(this.body.envMap, this.uniforms, true, model.more);
+      }
+      this.add(this.batches, key, model.body, lod === "close" && this.closeBody || this.body, car, 0);
+      if (model.glass) this.add(this.batches, `${key}:glass`, model.glass, lod === "close" && this.closeGlass || this.glass, car, 2);
       this.place.makeRotationY(-car.yaw).scale(new Vector3(widthM * car.scale * 1.18, 1, lengthM * car.scale * 1.1)).setPosition(car.at[0], car.at[1] + 0.006, car.at[2]);
       this.add(this.batches, "shadow", this.shadowGeo, this.shadowMat, car, 1);
       if (car.plain) plain.add(car);
@@ -198,7 +209,7 @@ export class StreetCarLayer {
     // By day the bright street stands in dark paint; after dark the lit windows and lamps do, as the eye would open to them.
     this.uniforms.light.value.set(night ? 3.1 : 1 - glow * 0.72, night ? 3.4 : 1.8, glow > 0.15 ? glow : 0, glow);
     const map = night ? this.nightMap : this.dayMap;
-    if (this.body.envMap !== map) this.body.envMap = this.glass.envMap = map;
+    for (const material of [this.body, this.glass, this.closeBody, this.closeGlass]) if (material) material.envMap = map;
     if (s) {
       const sx = s.direction[0] * 100, sy = Math.max(18, s.direction[1] * 100), sz = s.direction[2] * 100;
       this.sun.position.set(sx, sy, sz);
@@ -224,6 +235,6 @@ export class StreetCarLayer {
     for (const batch of [...this.batches.values(), ...this.mirrored.values()]) this.drop(batch);
     for (const model of this.models.values()) { model?.body.dispose(); model?.glass?.dispose(); }
     this.batches.clear(); this.mirrored.clear(); this.models.clear();
-    for (const part of [this.dayMap, this.nightMap, this.body, this.glass, this.shadowGeo, this.shadowMat]) part?.dispose();
+    for (const part of [this.dayMap, this.nightMap, this.body, this.glass, this.closeBody, this.closeGlass, this.shadowGeo, this.shadowMat]) part?.dispose();
   }
 }

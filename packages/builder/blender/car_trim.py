@@ -1,0 +1,176 @@
+# What lines a street car's cabin: door cards, side panels, pillars, roof, floor, shelf, belts, visors and mirror. The
+# lines of the windows come from the measured body (car_specs.py), so that the trim ends where the glass begins.
+import math
+
+import numpy as np
+
+from car_dash import Stand
+from car_mesh import box, circle, curve, ease, grid, lathe, loft, plate, ring_plate, round_rect, spline, sweep, tube
+
+
+def panel(c, z0, z1, low, depth, cloth, name, count=(64, 46), house=lambda z, y: 0):
+    """A side lining from the window down; cloth: its field from and to ahead, and from and to below the window. depth(z, y) is how far it stands into the cabin from its plain wall, house(z, y) how far at the least."""
+    belt, glass, wall = curve(c.belt), curve(c.glass_x), c.wall
+    rows, inset = [], np.array([cloth[2] - .002, cloth[2], cloth[2] + .002, cloth[3] - .002, cloth[3], cloth[3] + .002])
+    zs = np.unique(np.round(np.r_[np.linspace(z0, z1, count[0]), [b for b in cloth[:2] for b in (b - .003, b, b + .003)]], 4))
+    share = np.unique(np.r_[np.linspace(.030, .30, 14), inset, np.linspace(.30, 1, count[1] - 14)])        # below the window: metres, then shares
+    for z in zs:
+        top, pane = float(belt(z)), float(glass(z))
+        lip = [(pane - .008, top - .004), (pane - .014, top + .006), (pane - .026, top + .009), (pane - .036, top + .002), (wall - .003, top - .016)]
+        ys = np.where(share <= .30, top - share, top - .30 - (share - .30) / .70 * (top - .30 - low))
+        end = ease(min(z - z0, z1 - z) / .02)
+        sewn = lambda z, d: .003 * bump(z, d, (cloth[0], cloth[1], cloth[2], cloth[3]), .006)
+        rows.append([(x, y, z) for x, y in lip] + [(wall - np.maximum(end * depth(z, y), house(z, y)) - sewn(z, d), y, z) for y, d in zip(ys, share)])
+    m = grid(rows, "car_plastic", crease=50)
+    j, i = np.arange(len(m.f)) % (len(m.f) // 2) % (len(rows[0]) - 1) - len(lip), np.arange(len(m.f)) % (len(m.f) // 2) // (len(rows[0]) - 1)
+    across, down = (zs[i] + zs[i + 1]) / 2, np.where(j >= 0, (share[np.clip(j, 0, len(share) - 2)] + share[np.clip(j, 0, len(share) - 2) + 1]) / 2, 0)
+    m.part[(j >= 0) & (across > cloth[0]) & (across < cloth[1]) & (down > cloth[2]) & (down < cloth[3])] = "car_cloth"
+    m.part[(down < cloth[2])] = "car_dash"
+    m = m.called(name, True)
+    towards = np.cross(m.v[m.f[:, 1]] - m.v[m.f[:, 0]], m.v[m.f[:, 2]] - m.v[m.f[:, 0]]).sum(0)
+    return m if towards[0] < 0 else m.flip()
+
+
+def bump(z, y, box_, soft):
+    z0, z1, y0, y1 = box_
+    return ease((z - z0) / soft + .5) * ease((z1 - z) / soft + .5) * ease((y - y0) / soft + .5) * ease((y1 - y) / soft + .5)
+
+
+def grille(r):
+    """A round loudspeaker cover that looks along +z."""
+    out = [lathe([(0, 0), (r, 0), (r, .004), (r * .93, .006), (r * .90, .003), (0, .0032)], "car_plastic", 20).turn("x", 90)]
+    return out + [grid([[(*p, .0038) for p in circle(q, 18)] for q in (size, size - .0032)], "car_dial", around=True) for size in np.linspace(r * .25, r * .84, 7)]
+
+
+def door(c):
+    """The left door from inside."""
+    z0, z1 = c.door
+    arm = lambda z, y: .058 * bump(z, y, (z0 + .16, z1 - .46, .655, .700), .035) + .030 * bump(z, y, (z0 + .12, z1 - .40, .56, .70), .10)
+    depth = lambda z, y: .012 + arm(z, y) + .034 * bump(z, y, (.02, z1 - .20, .33, .455), .030) + .006 * bump(z, y, (z0 + .05, z1 - .14, .50, .83), .02) - .014 * ease((z - z1 + .20) / .03)
+    out = [panel(c, z0, z1, c.floor + .055, depth, (z0 + .07, z1 - .36, .095, .195), "door card")]
+    wall = Stand((c.wall, 0, 0), (-1, 0, 0))                                   # x of the stand is the car's -z ahead of a left door
+    at = lambda z: -z * np.sign(wall.axes[2, 0] * -1)
+    out += wall.put(grille(.072), "door speaker", x=at(z1 - .115), y=.42, z=.004)
+    cup = [ring_plate(round_rect(.110, .052, .016), round_rect(.094, .038, .012), .010, "car_plastic"), plate(round_rect(.096, .040, .012), .001, "car_dial").at(0, 0, .002), box((.070, .016, .006), .003, "car_steel", 2).at(.006, 0, .007)]
+    out += wall.put(cup, "door opener", x=at(z1 - .27), y=.775, z=.012)
+    crank = [lathe([(0, 0), (.022, 0), (.021, .010), (.014, .014), (0, .014)], "car_plastic", 16).turn("x", 90), box((.020, .115, .010), .005, "car_plastic", 1).at(0, -.050, .016), tube([(0, -.098, .018), (0, -.098, .046)], np.array([.010, .012]), "car_plastic", 9)]
+    out += wall.put([m.turn("z", -38) for m in crank], "window crank", x=at(z1 - .40), y=.585, z=.034)
+    out += wall.put(tube([(0, 0, 0), (0, .020, 0)], .005, "car_plastic", 8), "lock knob", x=at(z0 + .06), y=float(curve(c.belt)(z0 + .06)) + .006, z=.020)
+    return out
+
+
+def quarter(c):
+    """The panel beside the rear bench, pushed in where the wheel turns behind it."""
+    z0, z1 = c.quarter
+    house = lambda z, y: (c.wall - c.hub_rear[0] + c.tyre_w / 2 + .022) * ease((c.tyre_r + .045 - np.hypot(z - c.hub_rear[1], y - c.tyre_r)) / .022)
+    depth = lambda z, y: .016 + .030 * bump(z, y, (z0 + .30, z1 - .10, .62, .68), .04) + .006 * bump(z, y, (z0 + .1, z1 - .05, .50, .83), .02)
+    out = [panel(c, z0, z1, c.floor + .055, depth, (z0 + .16, z1 - .07, .095, .195), "side panel", (44, 40), house)]
+    wall = Stand((c.wall, 0, 0), (-1, 0, 0))
+    return out + wall.put(grille(.060), "rear speaker", x=(z1 - .12) * -np.sign(-wall.axes[2, 0]), y=.52, z=.014)
+
+
+def pillar(front, rear, inset, part, name, n=14, wide=9):
+    """A lining between two window edges, bulged into the cabin."""
+    a, b = spline(front, n), spline(rear, n)
+    rows = []
+    for p, q in zip(a, b):
+        mid = (p + q) / 2
+        way = np.array([-mid[0], .25 * abs(mid[0]), 0]) / np.linalg.norm([mid[0], .25 * mid[0]])
+        rows.append([p + (q - p) * t + np.array([-np.sign(mid[0]), -.6, -.6]) * .005 + way * inset * (1 - abs(2 * t - 1) ** 3.5) for t in np.linspace(0, 1, wide)])
+    m = grid(rows, part, crease=60).called(name, True)
+    inward = np.cross(m.v[m.f[:, 1]] - m.v[m.f[:, 0]], m.v[m.f[:, 2]] - m.v[m.f[:, 0]]).sum(0)
+    return m if inward[0] * np.sign(m.v[:, 0].mean()) < 0 else m.flip()
+
+
+def roof(c):
+    """Lining, visors, mirror, reading light and grips."""
+    middle, side, wide = curve(c.roof_mid), curve(c.roof_side), curve(c.roof_half)
+    rows = []
+    for z in np.linspace(c.roof_mid[0][0], c.roof_mid[-1][0], 40):
+        m, s, w = float(middle(z)), float(side(z)), float(wide(z))
+        rows.append([(w * u, m - (m - s) * (.42 * abs(u) ** 2 + .58 * abs(u) ** 7), z) for u in np.linspace(-1, 1, 41)] )
+    lining = grid(rows, "car_lining", crease=60)
+    if np.cross(lining.v[lining.f[0][1]] - lining.v[lining.f[0][0]], lining.v[lining.f[0][2]] - lining.v[lining.f[0][0]])[1] > 0:
+        lining.flip()
+    out = [lining.called("roof lining", True)]
+    z = c.roof_mid[-1][0]
+    y = float(middle(z))
+    for s in (1, -1):
+        visor = box((.40, .150, .018), .008, "car_lining", 3).turn("x", 90 - 14).at(s * .285, y - .024, z - .108)
+        out += [visor.called("sun visor"), tube([(s * .13, y - .012, z - .030), (s * .46, y - .016, z - .030)], .0045, "car_plastic", 8).called("sun visor")]
+    out += [box((.10, .022, .075), .008, "car_plastic", 3).at(0, y - .020, z - .10).called("mirror foot"), tube([(0, y - .030, z - .085), (0, c.mirror[1] + .010, c.mirror[2] + .022)], .007, "car_plastic", 10).called("mirror foot")]
+    lean = lambda m: m.turn("x", 6).turn("y", 180).at(*c.mirror)
+    shell = [[(p[0] * k, p[1] * k, d) for p in round_rect(.235, .062, .026, 5)] for k, d in ((.80, -.026), (.95, -.018), (1, -.004), (1, .004), (.965, .007))]
+    out += [lean(loft(shell, "car_plastic", 40)).called("mirror"), lean(plate(round_rect(.222, .050, .021, 5), .001, "car_mirror").at(0, 0, .0072)).called("mirror")]
+    lz = -.30
+    out += [box((.115, .020, .075), .008, "car_lining", 2).at(0, float(middle(lz)) - .008, lz).called("reading light"), box((.075, .008, .050), .004, "car_print", 2).at(0, float(middle(lz)) - .019, lz).called("reading light")]
+    for s, gz in ((1, -.24), (-1, -.24), (1, -1.0), (-1, -1.0)):
+        gx, gy = s * (float(wide(gz)) - .075), float(side(gz)) + .008
+        path = spline([(gx, gy + .010, gz - .10), (gx - s * .018, gy - .022, gz - .080), (gx - s * .024, gy - .032, gz), (gx - s * .018, gy - .022, gz + .080), (gx, gy + .010, gz + .10)], 16)
+        out.append(tube(path, .0085, "car_lining", 10).called("grip"))
+    return out
+
+
+def shelf(c):
+    z1, z0 = c.shelf
+    rows = [[(x, c.shelf_y + .012 * ease((z1 - z) / (z1 - z0)) - .010 * ease((z - z1 + .02) / .02) - .02 * ease((abs(x) - .60) / .03), z - .10 * (abs(x) / .64) ** 3 * -ease((z1 - z) / (z1 - z0))) for x in np.linspace(-.64, .64, 41)] for z in np.linspace(z1, z0, 16)]
+    m = grid(rows, "car_carpet", crease=60)
+    m = m if np.cross(m.v[m.f[0][1]] - m.v[m.f[0][0]], m.v[m.f[0][2]] - m.v[m.f[0][0]])[1] > 0 else m.flip()
+    front = box((1.22, .022, .014), .005, "car_carpet", 2).at(0, c.shelf_y - .010, z1 + .004)
+    out = [m.called("shelf", True), front.called("shelf")]
+    for s in (1, -1):
+        out += [g.turn("x", -90).at(s * .47, c.shelf_y + .010, (z0 + z1) / 2 + .05).called("shelf speaker") for g in grille(.062)]
+    return out
+
+
+def carpet_line(c):
+    """The carpet from the side, from the wall before the feet to the bench: (z, y)."""
+    y = c.floor
+    return spline([(c.pedal_z + .16, y + .50), (c.pedal_z + .15, y + .30), (c.pedal_z + .10, y + .12), (c.pedal_z, y + .02), (c.pedal_z - .08, y), (-.30, y), (-.62, y), (-.70, y + .02), (-.74, y + .10), (-.75, y + .19)], 44)
+
+
+def floor(c):
+    y = c.floor
+    rows = [[(x, h, z) for x in np.linspace(-c.wall, c.wall, 25)] for z, h in carpet_line(c)]
+    m = grid(rows, "car_carpet", crease=60)
+    m = m if m.v[m.f[600]].shape and np.cross(m.v[m.f[600][1]] - m.v[m.f[600][0]], m.v[m.f[600][2]] - m.v[m.f[600][0]])[1] > 0 else m.flip()
+    out = [m.called("carpet", True)]
+    for s in (1, -1):
+        out.append(box((.036, .070, 1.24), .012, "car_plastic", 2).at(s * (c.wall - .008), y + .034, .06).called("sill"))
+        out.append(box((.40, .010, .38), .004, "car_fabric", 1).at(s * .385, y + .008, .37).called("mat"))
+        out.append(box((.36, .010, .26), .004, "car_fabric", 1).at(s * .385, y + .008, -.60 + .06).called("rear mat"))
+    out.append(box((.24, .008, .20), .003, "car_rubber", 1).at(c.wheel[0], y + .016, .40).called("mat"))
+    out.append(box((.060, .15, .020), .006, "car_rubber", 1).turn("x", 38).at(c.wheel[0] + .225, y + .10, c.pedal_z + .02).called("foot rest"))
+    return out
+
+
+def belt(c):
+    """The front belt of a free seat: from the reel at the sill up to the guide on the pillar and back to the sill."""
+    x, y, z = c.guide
+    web = [(-.024, -.0007), (.024, -.0007), (.024, .0007), (-.024, .0007)]
+    guide = [box((.014, .045, .066), .006, "car_plastic", 2).at(x + .008, y, z), box((.012, .010, .056), .003, "car_dial", 1).at(x + .001, y - .012, z)]
+    up = [(c.wall - .030, c.floor + .08, z - .015), (c.wall - .034, .60, z - .015), (c.wall - .040, .86, z - .010), (x - .004, y - .014, z)]
+    down = [(x - .010, y - .014, z), (c.wall - .050, .86, z + .020), (c.wall - .044, .60, z + .030), (c.wall - .040, c.floor + .06, z + .045)]
+    out = guide + [sweep(spline(p, 16), web, "car_webbing", up=(-1, 0, .001)) for p in (up, down)]
+    out += [box((.006, .060, .050), .002, "car_steel", 1).at(c.wall - .046, .70, z + .026), box((.012, .030, .054), .004, "car_plastic", 2).at(c.wall - .048, .735, z + .025)]
+    return [m.called("belt") for m in out]
+
+
+def rear_belt(c):
+    x, y, z = c.rear_guide
+    web = [(-.023, -.0007), (.023, -.0007), (.023, .0007), (-.023, .0007)]
+    path = spline([(x, y, z), (x - .02, y - .028, z + .13), (x - .03, y - .15, z + .215), (x - .015, c.bench_y + .15, c.bench_z + .15), (x + .005, c.bench_y + .055, c.bench_z + .15)], 18)
+    out = [sweep(path, web, "car_webbing", up=(0, .3, 1)), box((.066, .030, .040), .008, "car_plastic", 2).at(x, y + .006, z - .012)]
+    return [m.called("rear belt") for m in out]
+
+
+def kick(c):
+    """Closes the side beside the feet, ahead of the door."""
+    clear = c.wall + .004 - (c.hub_front[0] - c.tyre_w / 2 - .016)        # room for the front wheel
+    rows = [[(c.wall + .004 - clear * ease((z - c.pedal_z - .07) / .05), y, z) for y in np.linspace(.90, c.floor - .01, 9)] for z in np.linspace(c.door[1] - .03, c.pedal_z + .17, 13)]
+    return grid(rows, "car_carpet").flip().called("kick panel", True)
+
+
+def lining(c):
+    left = [kick(c), *door(c), *quarter(c), pillar(c.post_a[0], c.post_a[1], c.post_in, "car_plastic", "front pillar"), pillar(c.post_b[0], c.post_b[1], c.post_in, "car_plastic", "middle pillar", 10), pillar(c.post_c[0], c.post_c[1], c.post_in, "car_plastic", "rear pillar")]
+    return roof(c) + shelf(c) + floor(c), left + belt(c) + rear_belt(c)

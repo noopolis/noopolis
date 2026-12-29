@@ -7,6 +7,7 @@ import { createActQueue, stoppedRiders } from "./live-acts.ts";
 import { footObservation } from "./live-foot-observation.ts";
 import { populationSteps } from "./live-population-seek.ts";
 import { populationDay, shiftBoundary } from "./live-population-day.ts";
+import { openingRiders } from "./opening-riders.ts";
 import { sceneCapture, sendScene } from "./live-scene.ts";
 import { recordRun } from "./live-record.ts";
 import { openPasses, passOpening, passStart } from "./live-passes.ts";
@@ -51,8 +52,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
   const missing = new Set(settings.unmapped || []);
   const plan = input.privateVehicles === undefined ? vehicleDeclarations(parse(source) as FleetWorld) : input.privateVehicles;
   const fleet = trackPrivateVehicles(plan, actors, anchor, missing, settings.parking), stopFlows = stopFlowTracker(settings.flowDetail === "v1", input.stopDwells, id => actors.has(id));
-  const parkedByPlace = new Map<string, Map<string, number>>();
-  const sessionTraffic = trafficForSession(settings);
+  const parkedByPlace = new Map<string, Map<string, number>>(), sessionTraffic = trafficForSession(settings), underWay = settings.underWay && openingRiders(settings.underWay);
   let observed: Record<string, number | undefined> = {}, stopped: ReadonlySet<string> = new Set();
   function buildStep(sample: SimSample, events: SimEvent[],
     actions: unknown[], messages: unknown[], actResults: unknown[], loop: number): LiveStep {
@@ -163,7 +163,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
     if (hearing) actions.push(...hearing.before(tick));
     const bodyActs = replayed ? replayed.get(tick) ?? [] : acts.drain(tick, stopped);
     const submitted = [...actions, ...bodyActs];
-    const { sample, events, actResults } = world.step(submitted, !hearing && summary && !shiftBoundary(input, world.tick) && !tx.due(world.tick) ? "summary" : "full");
+    const { sample: stepped, events, actResults } = world.step(submitted, !hearing && summary && !shiftBoundary(input, world.tick) && !tx.due(world.tick) ? "summary" : "full"), sample = underWay?.(stepped, events) ?? stepped;
     hearing?.after(sample, events);
     events.push(...tx.observe(sample, events, messages));
     if (!replayed && bodyActs.length) applied.push({ tick, acts: bodyActs });
@@ -208,7 +208,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
     }
     : undefined;
   const methods = !hearing && !scene && (settings.populationDay || input.cohortIds?.length) && world.seek ? populationSteps(step, () => world.tick, settings.ticks, !settings.populationDay,
-    loop => buildStep(world.seek!(0, { fidelity: "full" }).sample, [], [], [], [], loop)) : { step, ...(seekCoarse && { seekCoarse }) };
+    loop => buildStep(((at) => underWay?.(at) ?? at)(world.seek!(0, { fidelity: "full" }).sample), [], [], [], [], loop)) : { step, ...(seekCoarse && { seekCoarse }) };
   return { ...methods, supportsCoarseSeek,
     warnings: [...settings.warnings, ...world.warnings], organization,
     get wasmCoreActive() { return world.wasmCoreActive ?? false; },

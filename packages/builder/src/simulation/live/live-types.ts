@@ -8,7 +8,7 @@ import type {
   LiveFidelity, LiveSeekState, SessionTrafficCycleMeta, SessionTrafficPlaceMeta, SessionTrafficRoadMeta, SessionTrafficSignalMeta,
   SessionTransitHubMeta, SessionTransitLineMeta,
 } from "../../worlds/contract/index.ts";
-import type { FootObservation, FrameAgent, FrameVehicle } from "./live-motion-types.ts";
+import type { FootObservation, FrameAgent, FrameVehicle, UnderWay } from "./live-motion-types.ts";
 export type { FlowSample, LinkLoadSample, LiveFidelity, LiveSeekState };
 export type { FootObservation, FootSegment, FrameAgent, FrameVehicle, Journey, Pose } from "./live-motion-types.ts";
 
@@ -118,6 +118,7 @@ export interface EventPayload extends FootObservation {
   body?: string;
   driver?: string;
   service?: unknown;
+  stop?: string;
   motion?: number[];
   footPlacement?: unknown;
   content?: string;
@@ -264,6 +265,8 @@ export interface SessionSettings {
   crowdGroups?: CompiledCrowdGroup[];
   /** The homes (places marked as homes) the crowd's cohorts start from, sorted: where a City TV bulletin reaches the crowd. */
   crowdHomes?: string[];
+  /** The crowd's trips that were under way when the session opens (opening-riders.ts). */
+  underWay?: UnderWay;
   trafficPlaces?: Record<string, SessionTrafficPlaceMeta>;
   trafficSignals?: SessionTrafficSignalMeta[];
   trafficRoad?: SessionTrafficRoadMeta;
