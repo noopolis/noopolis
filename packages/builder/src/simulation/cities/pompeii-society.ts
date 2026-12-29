@@ -83,7 +83,7 @@ function householdTies(days: PompeiiDay[], surname: string, address: string): Re
 export function pompeiiSociety(): Society {
   const s: Society = {
     id: "pompeii", name: "Pompeii (AD 79)", projectType: "society", description: "",
-    liveSession: { simSecondsPerTick: 30, startMinute: 375 },
+    liveSession: { simSecondsPerTick: 30, startMinute: 630 },
     liveWeather: { mode: "climate", preset: "pompeii", day: 235 },
     teams: [], people: [], relations: [], outdoorPlaces: [],
     polities: [{ id: polityId, name: "Colonia Cornelia Veneria Pompeianorum" }],
