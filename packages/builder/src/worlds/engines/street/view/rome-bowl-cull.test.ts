@@ -3,8 +3,9 @@
 import { describe, expect, it } from "vitest";
 import { validateSociety } from "@noopolis/model";
 import { projectFromTemplate, registryTemplate } from "../../../../simulation/catalog/index.ts";
-import { eyeCamera, sceneCamera, type SceneCamera } from "../../../shared/layout/index.ts";
+import { DOT_INSTANCE_FLOATS, eyeCamera, sceneCamera, type SceneCamera } from "../../../shared/layout/index.ts";
 import { cityMapScene } from "../layout/city-map-scene.ts";
+import { ROME_SHOW } from "../layout/rome-show-hours.ts";
 import { createStreetWalkers, type PreparedWalkers, type WalkerFrameInput } from "./street-walkers.ts";
 
 const project = validateSociety(projectFromTemplate(registryTemplate("society/rome")));
@@ -17,8 +18,8 @@ const spectators = (eye: [number, number, number], overlay?: { id: string; amoun
   const yaw = Math.atan2(eye[0] - cx, eye[2] - cz), away = Math.hypot(eye[0] - cx, eye[2] - cz), tilt = Math.atan2(eye[1] - top * .6, away);
   return drawn(eyeCamera(eye, yaw, tilt, 60, 1280, 800, 4000), overlay);
 };
-const drawn = (camera: SceneCamera, overlay?: { id: string; amount: number }): number => {
-  const frame = walkers.prepare({ camera, walkers: [], crowd: { at: {}, travelling: 0 },
+const drawn = (camera: SceneCamera, overlay?: { id: string; amount: number }, minute?: number): number => {
+  const frame = walkers.prepare({ camera, minute, walkers: [], crowd: { at: {}, travelling: 0 },
     recordedCohortMoving: 0, renderTick: 1, overlay, selectedId: null } as unknown as WalkerFrameInput) as PreparedWalkers;
   return frame.drawnWalkers;
 };
@@ -49,5 +50,31 @@ describe("the house of the Colosseum", () => {
     expect(spectators(at(.2, 0, street))).toBeGreaterThan(500);
     expect(spectators(at(1.5, 0, top * 3))).toBeGreaterThan(500);
     expect(spectators(at(1.3, 0, street), { id: "open", amount: 1 })).toBeGreaterThan(500);
+  });
+  it("fills in the morning and is empty before dusk and all night", () => {
+    const above = eyeCamera(at(1.5, 0, top * 3), Math.atan2(ux, uz), Math.atan2(top * 2.4, radius * 1.5), 60, 1280, 800, 4000);
+    const full = drawn(above);
+    expect(full).toBeGreaterThan(500);
+    for (const minute of [12 * 60, 13 * 60 + 30]) expect(drawn(above, undefined, minute)).toBe(full);
+    const half = drawn(above, undefined, (ROME_SHOW.open + ROME_SHOW.full) / 2);
+    expect(half).toBeGreaterThan(full * .4);
+    expect(half).toBeLessThan(full * .6);
+    // The sun sets at 16:39 at the earliest in Rome.
+    for (const minute of [6 * 60, 16 * 60 + 39, 19 * 60, 22 * 60 + 10, 0]) expect(drawn(above, undefined, minute)).toBe(0);
+  });
+  it("keeps the visitors of the square beside it out of its seats while there is no show", () => {
+    const above = eyeCamera(at(1.5, 0, top * 3), Math.atan2(ux, uz), Math.atan2(top * 2.4, radius * 1.5), 60, 1280, 800, 4000);
+    const inSeats = (minute: number): number => {
+      const { dots } = walkers.prepare({ camera: above, minute, walkers: [], crowd: { at: { "colosseum-plaza": 60 }, travelling: 0 },
+        recordedCohortMoving: 0, renderTick: 1, overlay: undefined, selectedId: null } as unknown as WalkerFrameInput);
+      let n = 0;
+      for (let i = 0; i < (dots?.count ?? 0); i++) {
+        const [x, y, z] = dots!.data.subarray(i * DOT_INSTANCE_FLOATS) as unknown as [number, number, number], dx = x - cx, dz = z - cz;
+        if (y > street && Math.hypot((dx * ux + dz * uz) / radius, (dz * ux - dx * uz) * stretch / radius) < .95) n++;
+      }
+      return n;
+    };
+    expect(inSeats(13 * 60)).toBeGreaterThan(500);
+    expect(inSeats(22 * 60 + 10)).toBe(0);
   });
 });

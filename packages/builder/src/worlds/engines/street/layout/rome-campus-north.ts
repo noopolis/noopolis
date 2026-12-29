@@ -31,7 +31,7 @@ export function drawHadrianeum(m: CitySolids, map: CityMap, b: MapBuilding): num
   const L = ROME_MARBLE_LOOK, S = ROME_STONES;
   const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
   const marble = ancientPaint("whiteMarble", L.marble);
-  const giallo = ancientPaint("colouredMarble", S.gialloAntico);
+  const giallo = ancientPaint("whiteMarble", S.gialloAntico);
   const gilt = ancientPaint("bronze", S.giltBronze);
   const roof = ancientPaint("terracotta", L.roof);
   const pod = y0 + m2u(0.8), wallH = m2u(10.0), wing = m2u(9.5);
