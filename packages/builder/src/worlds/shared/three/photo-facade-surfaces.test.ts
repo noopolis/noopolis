@@ -39,6 +39,19 @@ describe("photo-facade-surfaces", () => {
     surfaces.dispose();
   });
 
+  it("draws the night with materials of its own that read the same picture", async () => {
+    answer = async () => new Response("picture");
+    const surfaces = new PhotoFacadeSurfaces(), ask = (night: boolean) => surfaces.materialFor("z", false, card as never, {}, false, night);
+    surfaces.configure(spec);
+    ask(false);
+    await vi.advanceTimersByTimeAsync(0);
+    const [day, night] = [ask(false)!, ask(true)!];
+    assert.deepEqual([day.defines, night.defines].map((d) => !!d && "NIGHT_LAMPS" in d), [false, true]);
+    assert.ok(day.uniforms["photoAtlas"]!.value);
+    assert.equal(day.uniforms["photoAtlas"], night.uniforms["photoAtlas"], "a sharper picture reaches both");
+    surfaces.dispose();
+  });
+
   it("asks for a failed picture again after 5 and 30 seconds, then never", async () => {
     answer = async () => new Response("", { status: 503 });
     const surfaces = new PhotoFacadeSurfaces(), ready = new Set<string>(), times: number[] = [];

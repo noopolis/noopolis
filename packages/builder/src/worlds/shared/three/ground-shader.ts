@@ -6,6 +6,7 @@
 
 import { ancientGroundChunk, ancientUniforms, romeGroundChunk, romeGroundState } from "./ancient-ground-chunks.ts";
 import { brickSize, groundDetailChunk } from "./ground-detail-chunks.ts";
+import { groundGlowChunk, groundLampChunk, groundWarmChunk, lampFieldChunk } from "./lamp-field.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
@@ -87,7 +88,7 @@ uniform vec2 viewAway;
 uniform float viewTilt;
 out vec4 fragColor;
 ${skyFragmentChunk(true)}
-${lightChunk(true)}
+${lightChunk(true)}${detailed ? "\n" + lampFieldChunk : ""}
 ${sunFragmentChunk()}
 ${detailed ? groundDetailChunk : ""}
 float hash(vec2 p){
@@ -332,7 +333,7 @@ ${detailed ? "  if(ancientMaterial>.5&&ancientMaterial<1.5)c=romeGround(c,code,u
     float relief=1.+dot(surfN-vec3(0.,1.,0.),sunDir)*1.15*shadowVis*(1.-nightGlow);
     lit*=clamp(relief,.72,1.28);
   }` : ""}
-  vec2 lamp=lightAt(world);
+  vec2 lamp=lightAt(world);${detailed ? groundLampChunk : ""}
   if(code>.5&&code<1.5${withNormals ? "||waterCoverage>0." : ""}){${withNormals ? `
     // Preserve the actual ground lighting under partial reflections. A
     // replacement colour would disagree with the adjacent dry triangle.
@@ -361,7 +362,7 @@ ${detailed ? "  if(ancientMaterial>.5&&ancientMaterial<1.5)c=romeGround(c,code,u
     }${withNormals ? `
     if(code!=1.) lit=mix(dry,lit,waterCoverage);` : ""}
   }
-  lit+=c*(lampLight(lamp)+responseLight(world))*nightGlow;
+  lit+=c*(lampLight(lamp)+responseLight(world))*nightGlow;${detailed ? groundGlowChunk : ""}
   if((code>22.5||(code>19.5&&code<20.5&&world.y>2.5))&&nightGlow>0.)lit+=c*vec3(.84,.68,.36)*(.80+.20*cos(u.x*2.154)*(.65+.35*cos(u.y*1.45)))*nightGlow;
   // Roll off strong glints and lamplight after lighting, retaining the colour of the stone.
   if(streetFinish&&(code==1.||(code>=6.&&code<=12.)||code==14.||code==17.)){
@@ -369,7 +370,7 @@ ${detailed ? "  if(ancientMaterial>.5&&ancientMaterial<1.5)c=romeGround(c,code,u
     // cooled with the lamps it would vanish from the paving.
     vec3 accent=code!=1.?c*accentLight(lamp)*nightGlow:vec3(0.);
     lit-=accent;
-    if(code!=1.)lit*=mix(vec3(1.),vec3(.56,.68,.82),clamp(nightGlow,0.,1.));
+    if(code!=1.)lit*=mix(vec3(1.),vec3(.56,.68,.82),clamp(nightGlow,0.,1.));${detailed ? groundWarmChunk : ""}
     float peak=max(lit.r,max(lit.g,lit.b));
     // Night bloom adds the lamp halo later. Leave it room on lit paving.
     float knee=code==1.?.76:mix(.76,.48,nightGlow);

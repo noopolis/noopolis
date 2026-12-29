@@ -1,8 +1,7 @@
 // Road paint of a surveyed city as the rings its tiles draw. The orthophoto's paint comes ready measured
 // (city-map-trace-photo.py). Without it the survey's marking lines (each kind at its width and dash of the German road
 // marking rules) and barred areas stand in. Metres from the map's north-west corner.
-import { signedArea } from "../src/worlds/engines/street/layout/city-map-clip.ts";
-import { lineIndex, ringCentre } from "../src/worlds/engines/street/layout/city-map-plane.ts";
+import { lineIndex } from "../src/worlds/engines/street/layout/city-map-plane.ts";
 import type { Point2 } from "../src/worlds/shared/layout/index.ts";
 
 interface Look { width: number; dash?: number; gap?: number }
@@ -78,7 +77,13 @@ export function paintBarred(ring: readonly Point2[]): Point2[][] {
   return rings;
 }
 
-export interface TracedPaint { lines: { line: Point2[]; width: number }[]; areas: Point2[][] }
+/** A marking's outlines, given ahead and to the right of its middle, at its place and heading (from north, clockwise). */
+export function layMark(rings: readonly (readonly (readonly [ahead: number, right: number])[])[], at: Point2, heading: number): Point2[][] {
+  const s = Math.sin(heading), c = Math.cos(heading);
+  return rings.map((ring) => ring.map(([v, u]): Point2 => [at[0] + v * s + u * c, at[1] - v * c + u * s]));
+}
+
+export interface TracedLine { line: Point2[]; width: number }
 export interface PaintGround {
   /** Whether a point lies on a road that is painted. */
   road: (p: Point2) => boolean;
@@ -91,8 +96,8 @@ export interface PaintGround {
 const GAUGE = 1.46;
 const lengthOf = (line: readonly Point2[]): number => line.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - line[i]![0], p[1] - line[i]![1]), 0);
 
-/** The orthophoto's paint without what only shines like it: rails, sleepers, kerb stones, bare branches, bits of cars. */
-export function realPaint({ lines, areas }: TracedPaint, { road, tree, track, kerb }: PaintGround): TracedPaint {
+/** The orthophoto's strokes without what only shines like paint: rails, sleepers, kerb stones, bare branches. */
+export function realPaint(lines: readonly TracedLine[], { road, tree, track, kerb }: PaintGround): TracedLine[] {
   const middle = (line: readonly Point2[]): Point2 => [(line[0]![0] + line.at(-1)![0]) / 2, (line[0]![1] + line.at(-1)![1]) / 2];
   const all = lines.map(({ line, width }) => ({ width, line: line.filter((p, i) => !i || Math.hypot(p[0] - line[i - 1]![0], p[1] - line[i - 1]![1]) > .02) })).filter(({ line }) => line.length > 1);
   const bright = lineIndex(all.flatMap(({ line }) => lengthOf(line) > 1.5 ? [line] : []), 8);
@@ -109,7 +114,7 @@ export function realPaint({ lines, areas }: TracedPaint, { road, tree, track, ke
     return gap < 1.3 || gap < 1.8 && lengthOf(line) > .7 && !!bright.near([m[0] - off![0] / gap * GAUGE, m[1] - off![1] / gap * GAUGE], .16);
   };
   const kept = all.filter(({ line }) => road(middle(line)) && !rail(line) && (lengthOf(line) > 1.5 || !tree(middle(line), 2.2)) && !(lengthOf(line) > .7 && beside(line, kerb, .5)));
-  const long = lineIndex(kept.flatMap(({ line }) => lengthOf(line) > 2 ? [line] : []), 8), at = kept.map(({ line }) => middle(line));
+  const at = kept.map(({ line }) => middle(line));
   const cells = new Map<string, number[]>(), cell = ([x, z]: Point2, i = 0, j = 0): string => (Math.floor(x / 4) + i) + "," + (Math.floor(z / 4) + j);
   at.forEach((p, i) => { cells.set(cell(p), [...cells.get(cell(p)) ?? [], i]); });
   // A short dash is paint where others go on in a row with it, along it or side by side as in a crossing.
@@ -121,13 +126,5 @@ export function realPaint({ lines, areas }: TracedPaint, { road, tree, track, ke
     }
     return near.some((a, k) => near.some((b, m) => m > k && Math.abs(a[0] * b[1] - a[1] * b[0]) < .1));
   };
-  return {
-    lines: kept.filter(({ line }, i) => lengthOf(line) > 1 || inRow(i)),
-    areas: areas.filter((ring) => {
-      const p = ringCentre(ring), xs = ring.map(([x]) => x), zs = ring.map(([, z]) => z);
-      // Letters and arrows are longer than a lamp's head or the glass of a car.
-      return Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) > 1.7
-        && Math.abs(signedArea(ring)) > .1 && road(p) && !tree(p, 3.5) && !track(p, 1.3) && !!long.near(p, 5);
-    }),
-  };
+  return kept.filter(({ line }, i) => lengthOf(line) > 1 || inRow(i));
 }

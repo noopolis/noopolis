@@ -152,9 +152,10 @@ vec3 surveyPaving(vec3 c,vec2 u,vec2 p,float px,vec2 along,out vec3 N,out float 
     c*=mix(.6,smoothstep(.14,.24,bar)*1.1+.08,sharp(.05,w));
     rough=.55;
   }else if(code<35.5){
-    // Road paint worn through on the stones that stand proud.
-    float worn=smoothstep(.50,.78,noise(g*2.1)*.55+noise(g*13.)*.45+.12*(grit-.5));
-    c=mix(c*(.90+.12*soil),vec3(.36,.35,.34),worn*.72*(1.-smoothstep(.05,.2,w))+.2*smoothstep(.05,.2,w));
+    // White lines wear through on the stones that stand proud. A coloured coat only pales a little: soft and broad, never in spots.
+    float coat=smoothstep(.05,.12,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)));
+    float worn=smoothstep(.50,.78,noise(g*2.1)*.55+noise(g*13.)*.45+.12*(grit-.5))*(.5*(1.-smoothstep(.05,.2,w))+.14*smoothstep(.05,.2,w));
+    c=mix(c*mix(.90+.12*soil,.93+.08*broad+.05*(fine-.5)+(.10*grit-.05)*seen,coat),vec3(.36,.35,.34),mix(worn,.05+.05*broad,coat));
   }else{
     // Tram rails: near the eye the steel shows its own grey, further off it mirrors the sky.
     float low=viewEye.w>.5?atan(viewEye.y-world.y,max(length(p-viewEye.xz),1e-3)):viewTilt,steel=smoothstep(.22,.38,c.r);

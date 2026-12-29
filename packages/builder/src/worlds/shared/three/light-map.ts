@@ -1,3 +1,5 @@
+import type { LampSource } from "./lamp-field.ts";
+
 // The night light of a map baked once into a four-channel texture over its ground: the light the lamps and the red
 // windows throw on the ground round them (first and second), sampled by every lit surface by its x and z, and where
 // those lights themselves are (third and fourth), which the water mirrors.
@@ -13,4 +15,6 @@ export interface LightMap {
   readonly sources: readonly [lamps: number, red: number];
   // RGB colour of the city's signature night light (defaults to Amsterdam red [1, 0.07, 0.16]).
   readonly accent?: readonly [number, number, number];
+  // Its single lamps, for the Detailed look (lamp-field.ts).
+  readonly lamps?: LampSource | undefined;
 }

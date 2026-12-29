@@ -18,6 +18,7 @@ import type { TileSpan } from "../../../shared/three/index.ts";
 import { onWater } from "../layout/city-bridge-arches.ts";
 import { drawHbfMarked, hbfReplacesFurniture } from "./berlin-hbf-platforms.ts";
 import { stationQuay } from "./berlin-station-quay.ts";
+import { underAmsterdamHall } from "./amsterdam-train-hall.ts";
 import { exposedBank } from "./city-quay-walls.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { hashOf, rgb, type BackdropSink, type GroundSink } from "./city-backdrop-sink.ts";
@@ -254,7 +255,7 @@ export function drawDetailFurniture(
 ): void {
   const d = cityPalette(index.map.city).detail;
   for (const { line, segments } of items.quays) quay(sink, index, line, segments, d);
-  for (const { line, segments } of items.barriers) barrier(sink, index, line, segments, d);
+  for (const { line, segments } of items.barriers) if (!underAmsterdamHall(index.map, index.barriers[line]!.points)) barrier(sink, index, line, segments, d);
   for (const item of items.furniture)
     drawHbfMarked(spans, sink, hbfReplacesFurniture(index.map, item.at[0], item.at[1]), () => furniture(sink, ground, index, item, d));
 }
