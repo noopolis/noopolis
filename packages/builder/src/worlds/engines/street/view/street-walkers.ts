@@ -54,7 +54,7 @@ export interface DrawnTraffic extends WalkerCounts {
 }
 
 export interface WalkerFrameInput {
-  readonly camera: SceneCamera; readonly avoid?: ((at: ArrayLike<number>, cycle: boolean) => number[] | undefined) | undefined;
+  readonly camera: SceneCamera; readonly avoid?: (((at: ArrayLike<number>, cycle: boolean) => number[] | undefined) & { drivers?: StreetPose[] }) | undefined;
   readonly walkers: readonly StreetPose[];
   readonly vehicles?: readonly TrafficPose[] | undefined;
   readonly crowd: CrowdSnapshot | undefined;
@@ -246,7 +246,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const corridorLookup = hasGrouped && city.streetPaths?.walk.edges.length
         ? (x: number, z: number) => nearestWalkCorridor(getCrowdIndex(true), x, z)
         : undefined;
-      const formedWalkers = applyGroupFormations(walkers, street, corridorLookup);
+      const formedWalkers = applyGroupFormations(avoid?.drivers?.length ? [...avoid.drivers, ...walkers] : walkers, street, corridorLookup);
       const staying = new Map<string, StreetPose>();
       const reserved: { x: number; y?: number; z: number }[] = [], spots = new Set<number>();
       for (const pose of formedWalkers) {

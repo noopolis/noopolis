@@ -117,5 +117,7 @@ export interface CrashAppearance {
   readonly body: CarBody;
   readonly dents: Crash["cars"][number]["wreck"];
   readonly right: boolean;
+  /** Seconds since stepping down, and until the driver gets back in. The towed car stays empty. */
+  readonly driver?: { id: string; elapsed: number; returningIn?: number } | "gone";
   readonly debris?: { crash: Crash; bodies: readonly CarBody[]; at: readonly [number, number]; time: number };
 }

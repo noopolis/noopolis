@@ -5,6 +5,7 @@ import type { ThroughFlow } from "../../../core/index.ts";
 import { visibleFlowVehicles } from "./street-traffic-routes.ts";
 import { roadDrivers } from "./street-car-following.ts";
 import { PEOPLE_SCALE } from "./city-map-levels.ts";
+import { bystanders } from "./street-accident-bystanders.ts";
 import { streetAccidents } from "./street-accidents.ts";
 import { accidentScene, clearOfAccident, passingTraffic } from "./street-accident-scene.ts";
 import { prepareAccidentView, appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock } from "./street-traffic-placement.ts";
@@ -191,4 +192,19 @@ test("two requests on different sections of one route leave time for recovery an
   assert.equal(found.length, 2);
   assert.equal(found[0]!.cars[0]!.route, found[1]!.cars[0]!.route);
   assert.ok(found[0]!.clear <= found[1]!.tick - 4);
+});
+
+test("both drivers wait at the kerb during the police visit and only the rolling car gets its driver back", () => {
+  const people = (seconds: number) => bystanders(at(seconds))?.drivers;
+  assert.deepEqual(people(3), []);
+  const waiting = people(42)!;
+  assert.deepEqual(waiting.map(w => w.id), [0, 1].map(i => "driver/" + by(42, i).damage!.dents.seed));
+  assert.notEqual(waiting[0]!.id, waiting[1]!.id);
+  assert.ok(waiting.every(w => !w.moving));
+  assert.deepEqual(people(73), waiting);
+  assert.ok(people(85.9)![1]!.moving);
+  assert.deepEqual(people(90), []);
+  assert.equal(by(90, 0).damage!.driver, "gone");
+  assert.equal(by(90, 1).damage!.driver, undefined);
+  assert.deepEqual(people(42), waiting);
 });

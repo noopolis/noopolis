@@ -107,7 +107,10 @@ export function accidentScene(view: ViewRoadTraffic, road: NonNullable<ThroughFl
       reserved.add(car.id);
       const leave = i ? LEAVE : TOW, roll = run(t - leave, i ? 7 : 4.5);
       const p = crashPose(made, i, t);
-      const damage: CrashAppearance = { pose: p, body: bodies[i]!, dents: made.cars[i]!.wreck, right: view.driveSide === "left",
+      const dents = made.cars[i]!.wreck, elapsed = t - made.rest - 4 - i * 1.2;
+      const damage: CrashAppearance = { pose: p, body: bodies[i]!, dents, right: view.driveSide === "left",
+        ...(elapsed >= 0 && t < LEAVE - 2 && { driver: { id: "driver/" + dents.seed, elapsed, ...(i && { returningIn: LEAVE - 2 - t }) } }),
+        ...(!i && t >= LEAVE - 2 && { driver: "gone" as const }),
         ...(!i && t >= made.contact && t < TOW && { debris: { crash: made, bodies, at: a.at, time: t } }) };
       const distance = t < 0 ? approach(car) : stop(car, i) + roll / U;
       if (distance < 0 || distance > view.routes[car.route]!.length || t > RELEASE) continue;

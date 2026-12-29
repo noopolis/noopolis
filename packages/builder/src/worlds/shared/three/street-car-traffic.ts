@@ -24,7 +24,7 @@ export function detailedCrash(traffic: readonly TrafficItem[], eye: readonly num
     const paintHex = id === "van-delivery-a" ? 0xd7dace : [0x931c12, 0x426184, 0xc3c6c7, 0xe7d9bb][dents.seed & 3]!;
     cars.push({ id, at: pos, yaw, paintHex, scale, right, moving: true, tilt: [pose.dip, pose.lean],
       wreck: { body, dents, share: pose.share, blink: pose.blink }, debris });
-    if (dist < 6.25) {
+    if (dist < 6.25 && !damage.driver) {
       const targets = carRider(id, "driver", right, 0, pose.jerk), driver = "driver/" + dents.seed;
       const look = targets && lookModel("person", driver, "standing"), skin = look && (look.close[0]?.skin ?? look.near[0]?.skin);
       if (targets && skin) riders.push({ shape: empty, at: pos, scale, turn, step: 0, ink: [0, 0, 0], deformation: null,
