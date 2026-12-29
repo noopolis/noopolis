@@ -3,8 +3,9 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { SceneFrame } from "./scene-frame.ts";
 import { decodeRgbBase64, HouseColorSurface } from "./house-colors.ts";
-import { houseColorFacadeChunk, houseColorGableChunk } from "./house-color-chunks.ts";
+import { houseColorFacadeChunk, houseColorGableChunk, houseColorMirrorChunk } from "./house-color-chunks.ts";
 import { facadeInteriorChunkFor } from "./facade-interior-chunks.ts";
+import { SceneMaterials } from "./scene-material.ts";
 
 function makeFrame(withColors: boolean): SceneFrame {
   return {
@@ -56,6 +57,18 @@ describe("HouseColorSurface", () => {
     expect(houseColorGableChunk).toContain("applyHouseGableWall");
     // The spire of a church does not wear the colour of its walls.
     expect(houseColorGableChunk).toContain("if(!dutch&&abs(N.y)>.08)return ink;");
+  });
+
+  it("gives the canal's mirror the measured colours, and leaves the plain walls of every other view alone", () => {
+    const materials = new SceneMaterials(), mirror = materials.facade(false, false, false, true), plain = materials.facade();
+    expect(mirror.defines["HOUSE_MIRROR"]).toBe(1);
+    expect(plain.defines["HOUSE_MIRROR"]).toBeUndefined();
+    expect(mirror.fragmentShader).toBe(plain.fragmentShader);
+    // The plain program declares neither of these, so its colours may not read them.
+    for (const name of ["frontKnown", "houseWallKnown"]) expect(plain.fragmentShader).not.toContain(name);
+    expect(plain.fragmentShader).toContain("wallAlbedo=HOUSE_WALL(wallAlbedo)");
+    expect(houseColorMirrorChunk).toMatch(/#else\n#define HOUSE_WALL\(c\) c\n#define HOUSE_TRIM\(c\) c\n#endif/);
+    materials.dispose();
   });
 
   it("caps baked Amsterdam wall saturation below wine-red and keeps trim neutral", () => {

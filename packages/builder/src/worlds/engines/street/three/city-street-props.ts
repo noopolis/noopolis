@@ -1,7 +1,7 @@
 // Instanced real-shape Amsterdam street props, parked European vehicles, irregular Dutch bicycles,
 // moored canal boats and real BAG-berth houseboats rendered through the shared TileProps pipeline.
 import {
-  amsterdamStreetMesh, amsterdamStreetSize, carBodyClearanceM, hasAmsterdamStreetAssets,
+  amsterdamDistantMesh, amsterdamStreetMesh, amsterdamStreetSize, carBodyClearanceM, hasAmsterdamStreetAssets,
   resolveStreetCar, STREET_CAR_SPECS, type StreetCarId, type StreetCarPlacement,
 } from "../../../shared/three/index.ts";
 import { streetDataEnabled, streetTile } from "../layout/city-street-tiles.ts";
@@ -17,12 +17,9 @@ import { onWater } from "../layout/city-bridge-arches.ts";
 import { onBridgeDeck } from "../layout/city-bridge-decks.ts";
 import { carHitsBridge, carHitsBuilding, carHitsWater, carOverlapsCar, postBlocksCar } from "../layout/street-car-geometry.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
-import { rgb, type BackdropSink } from "./city-backdrop-sink.ts";
-import { block } from "./city-detail-parts.ts";
+import type { BackdropSink } from "./city-backdrop-sink.ts";
 
-const UNIT_SCALE = 1 / CITY_UNIT;
-const PIT_CURB = rgb("#8f8b83");
-const PIT_SOIL = rgb("#4c433a");
+const UNIT_SCALE = 1 / CITY_UNIT, PLANTS = new Set<StreetAssetKind>(["quay-pots", "quay-tubs", "quay-shrub"]);
 const TREE_TRUNK_CLEAR_M = 0.78; // 0.34 m trunk radius + >= 0.44 m air gap to car body
 const POST_CLEAR_M = 0.48; // >= 0.40 m required clearance from any bollard, lamp, or post
 const DRIVABLE_KINDS = new Set(["main", "busway", "street", "service"]);
@@ -133,10 +130,12 @@ export function emitAmsterdamStreetProp(
   const mid = amsterdamStreetMesh(kind, "mid", lit);
   const far = amsterdamStreetMesh(kind, "far", lit);
   if (!near || !far) return false;
+  const distant = amsterdamDistantMesh(kind);
   sink.props.push({
     near,
     ...(mid && { mid }),
     far,
+    ...(distant && { distant }),
     at: [x, y, z],
     scale: options?.scale ?? UNIT_SCALE,
     yaw,
@@ -144,6 +143,7 @@ export function emitAmsterdamStreetProp(
     ...(options?.widthScale !== undefined && { widthScale: options.widthScale }),
     ...(options?.roll !== undefined && { roll: options.roll }),
     rigid: !options?.bob,
+    ...(PLANTS.has(kind) && { plant: true }),
     bob: !!options?.bob,
   });
   return true;
@@ -169,7 +169,6 @@ export function drawAmsterdamStreetItems(
   cars: readonly StreetPlacement[],
   bikes: readonly StreetPlacement[],
   furniture: readonly StreetPlacement[],
-  treeIndices: readonly number[],
 ): void {
   if (!hasAmsterdamStreetAssets()) return;
   const waterY = waterLevel(map.city);
@@ -195,7 +194,8 @@ export function drawAmsterdamStreetItems(
   }
 
   for (const car of cars) {
-    const { id, paintHex } = resolveStreetCar(car.kind, car.at[0], car.at[1], sink.cars, CITY_UNIT);
+    // The bake measured the ground and the bay for this very type.
+    const { id, paintHex } = resolveStreetCar(car.kind, car.at[0], car.at[1], sink.cars, CITY_UNIT, car.y !== undefined, car.paint);
     const rotY = -car.yaw;
     const fx = Math.sin(rotY), fz = Math.cos(rotY);
     for (const shift of [0, 0.35, -0.35, 0.72, -0.72, 1.08, -1.08] as const) {
@@ -221,15 +221,5 @@ export function drawAmsterdamStreetItems(
     if (item.kind === "street-bollard" ? postHitsAmsterdamCar(sink, map, item.at[0], item.at[1]) : nearAnyStreetCar(sink.cars, item.at[0], item.at[1], POST_CLEAR_M)) continue;
     const dy = map.hasTerrain ? map.groundOffset(item.at[0], item.at[1]) : 0;
     emitAmsterdamStreetProp(sink, item.kind, item.at[0], item.y ?? WALK_Y + dy, item.at[1], item.yaw);
-  }
-
-  // Belgian bluestone tree pits around Amsterdam street trees along canal quays & pavements.
-  for (const ti of treeIndices) {
-    const pt = map.trees[ti];
-    if (!pt) continue;
-    const dy = map.hasTerrain ? map.groundOffset(pt[0], pt[1]) : 0;
-    const y = WALK_Y + dy;
-    block(sink, pt[0], y, pt[1], 0.62, 0.018, 0.62, PIT_CURB, 0);
-    block(sink, pt[0], y + 0.005, pt[1], 0.48, 0.019, 0.48, PIT_SOIL, 0);
   }
 }
