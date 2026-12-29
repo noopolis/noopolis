@@ -101,6 +101,10 @@ export const DAYLIGHT_SHADE = {
   dayAoStrength: 0.40,
   dayShadowToeBlend: 0.18,
 } as const;
+
+/** The night of a lamp-lit city in the Detailed look: its own light, thrown back by the air and the walls, is near grey,
+ * and the moon hardly adds to it. A city whose air holds no such glow (city.json `air.glowLevel`) keeps the moon's blue. */
+export const CITY_NIGHT = { ambient: [0.43, 0.42, 0.41] as Vec3, moon: 0.15, from: 0.1, full: 0.3 } as const;
 const luma = (c: Vec3): number => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 const scaled = (c: Vec3, k: number): Vec3 => [c[0] * k, c[1] * k, c[2] * k];
 
@@ -199,7 +203,8 @@ export function cityLighting(
 
   // Ambient / shadow fill: deep night and blue hour stay untouched; in Detailed daylight, camera white balance
   // keeps clear shade and overcast light neutral grey instead of deep blue.
-  const nightAmbient: Vec3 = [0.36, 0.45, 0.66];
+  const cityGlow = detailed ? smoothstep(CITY_NIGHT.from, CITY_NIGHT.full, sunContext.air?.glowLevel ?? 0) * smoothstep(1, -5, el) : 0;
+  const nightAmbient = mix3([0.36, 0.45, 0.66], CITY_NIGHT.ambient, cityGlow);
   const blueAmbient: Vec3 = [0.35, 0.48, 0.79];
   const goldenShadow: Vec3 = detailed
     ? (cinematic ? DAYLIGHT_SHADE.goldenShadowCinematic : DAYLIGHT_SHADE.goldenShadowInteractive)
@@ -277,7 +282,7 @@ export function cityLighting(
   const moonVisible = moonUp > 0.04 && moonLit > 0.04;
   const moonPower = nightSky * moonUp * moonLit * clearness;
   const moonHue: Vec3 = [0.52, 0.58, 0.78];
-  const moonAltBoost = mix(0.35, 1.0, smoothstep(4.0, 35.0, moonPos.elevation));
+  const moonAltBoost = mix(0.35, 1.0, smoothstep(4.0, 35.0, moonPos.elevation)) * mix(1, CITY_NIGHT.moon, cityGlow);
   const moonColor: Vec3 = [
     moonHue[0] * moonPower * moonAltBoost * 0.22,
     moonHue[1] * moonPower * moonAltBoost * 0.22,

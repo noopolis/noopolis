@@ -129,7 +129,7 @@ export class NightLight {
   private give(materials: SceneMaterials, lamps: LightTexture["lamps"]): void {
     const { light } = this;
     materials.lightWith(light && { texture: light.texture, frame: light.map.frame, floor: light.map.floor, sources: light.map.sources, lamps,
-      ...(light.map.accent && { accent: light.map.accent }), ...(light.map.rise && { rise: light.map.rise }) });
+      ...(light.map.accent && { accent: light.map.accent }), ...(light.map.lamp && { lamp: light.map.lamp }), ...(light.map.rise && { rise: light.map.rise }) });
   }
 
   // The pools of the lamps that came in later go into a copy of the baked light, which the other looks never see.

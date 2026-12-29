@@ -4,17 +4,20 @@
 // near it and the share of their light that no house blocks. A surface works out its own light from that, so a pool
 // stays round and soft on a coarse grid.
 import type { Texture } from "three";
-import { lamplight, type Point2 } from "../layout/index.ts";
-import type { LampField, LampSource } from "./light-map.ts";
+import type { Point2 } from "../layout/index.ts";
+import type { LampField, LampSource, LightMap } from "./light-map.ts";
 
 const glsl = (n: number): string => n.toFixed(5);
 
 /** A lamp's reach over the ground and the height of its light, and how wide its pool spreads, in units of 2.4 m. */
-export const FIELD_REACH = 4.6, FIELD_HEIGHT = 1.5;
+export const FIELD_REACH = 7, FIELD_HEIGHT = 1.5;
+// The oil lamps and torches of an old city on hills.
+export const OLD_REACH = 4.6;
 const SPREAD = 2.4;
 // The grid, and how far past the reach the way to a lamp is still kept, so the grid never blends into spots without one.
 export const FIELD_TEXEL = 1.4;
 export const SPAN = FIELD_REACH + 2 * FIELD_TEXEL;
+const OLD_SPAN = OLD_REACH + 2 * FIELD_TEXEL;
 // Light goes on this far behind the first wall it meets: spots just inside a house hold the light of its front, and
 // the grid blends them into the street. No house is as thin.
 const SKIN = 1.7, SKIN_FADE = 0.8;
@@ -23,12 +26,16 @@ const FRONT = 0.7;
 const SHARE = 2; // The most lamps' worth of light a spot can hold.
 
 export type { LampField, LampSource };
+/** A lit shop front: the two ends of its wall, and how brightly it shines on the pavement before it, 0 to 1. */
+export type LitFront = readonly [a: Point2, b: Point2, light: number];
+// How far the light of a shop front spreads over the pavement, in units of 2.4 m, and where it ends.
+const FRONT_SPREAD = 1.5, FRONT_REACH = 3.6;
 
 // A map's baked night light: the texture and the ground it spans (left, near, width, depth), the ground's height and
 // how high over it the lights the water mirrors shine (map-tiles.ts LightMap), with the field of its lamps.
 export interface LightTexture {
   texture: Texture; frame: readonly [number, number, number, number]; floor: number; sources: readonly [number, number];
-  accent?: readonly [number, number, number]; rise?: number;
+  accent?: readonly [number, number, number]; lamp?: LightMap["lamp"]; rise?: number;
   lamps?: { readonly texture: Texture; readonly frame: LampField["frame"]; readonly rise?: number } | undefined;
 }
 
@@ -39,7 +46,7 @@ type Wall = readonly [Point2, Point2];
 const spread = (distance: number): number => (1 + (distance / SPREAD) ** 2) ** -1.5;
 
 /** A lamp's light on level ground at a distance, 1 at its foot. */
-export const lampFall = (distance: number): number => Math.max(0, 1 - (distance / FIELD_REACH) ** 2) ** 2 * spread(distance);
+export const lampFall = (distance: number, reach = FIELD_REACH): number => Math.max(0, 1 - (distance / reach) ** 2) ** 2 * spread(distance);
 
 /** How far along the way from a to b, 0 to 1, a wall crosses it, or undefined. */
 function crossing(a: Point2, b: Point2, [p, q]: Wall): number | undefined {
@@ -48,6 +55,9 @@ function crossing(a: Point2, b: Point2, [p, q]: Wall): number | undefined {
   const t = ((p[0] - a[0]) * ez - (p[1] - a[1]) * ex) / den, s = ((p[0] - a[0]) * dz - (p[1] - a[1]) * dx) / den;
   return t > 0 && t < 1 && s >= 0 && s <= 1 ? t : undefined;
 }
+
+/** A lit shop front's light on the pavement at a distance from its wall, 1 at its foot. */
+export const frontFall = (distance: number): number => distance >= FRONT_REACH ? 0 : Math.exp(-((distance / FRONT_SPREAD) ** 2));
 
 /** The share of a lamp's light that reaches a spot past the walls between them. */
 export function lampShare(lamp: Point2, spot: Point2, walls: readonly Wall[]): number {
@@ -82,35 +92,48 @@ export function layPart(whole: LampField, part: LampField): (readonly [start: nu
  * height of the ground over the lowest, at most `rise`. */
 export function* lampFieldInSteps(bounds: readonly [number, number, number, number], lamps: readonly Point2[],
   wallsNear: (lamp: Point2, reach: number) => readonly Wall[],
-  hills?: { readonly rise: number; readonly at: (x: number, z: number) => number }): Generator<void, LampField> {
-  const [l, r, n, f] = bounds;
+  hills?: { readonly rise: number; readonly at: (x: number, z: number) => number }, fronts: readonly LitFront[] = []): Generator<void, LampField> {
+  const [l, r, n, f] = bounds, lampReach = hills ? OLD_REACH : FIELD_REACH, span = hills ? OLD_SPAN : SPAN;
   const width = Math.ceil((r - l) / FIELD_TEXEL - 1e-6) + 1, height = Math.ceil((f - n) / FIELD_TEXEL - 1e-6) + 1;
   // Per spot: weighted way east and south, the weight, and the light.
   const sums = new Float32Array(width * height * 4);
   yield;
   for (const lamp of lamps) {
-    const cx = (lamp[0] - l) / FIELD_TEXEL, cz = (lamp[1] - n) / FIELD_TEXEL, reach = SPAN / FIELD_TEXEL;
-    const walls = wallsNear(lamp, FIELD_REACH);
+    const cx = (lamp[0] - l) / FIELD_TEXEL, cz = (lamp[1] - n) / FIELD_TEXEL, reach = span / FIELD_TEXEL;
+    const walls = wallsNear(lamp, lampReach);
     for (let j = Math.max(0, Math.ceil(cz - reach)); j <= Math.min(height - 1, Math.floor(cz + reach)); j++)
       for (let i = Math.max(0, Math.ceil(cx - reach)); i <= Math.min(width - 1, Math.floor(cx + reach)); i++) {
         const east = (cx - i) * FIELD_TEXEL, south = (cz - j) * FIELD_TEXEL, distance = Math.hypot(east, south);
-        if (distance >= SPAN) continue;
-        const at = (j * width + i) * 4, weight = (1 - (distance / SPAN) ** 2) ** 4 + 1e-6;
+        if (distance >= span) continue;
+        const at = (j * width + i) * 4, weight = (1 - (distance / span) ** 2) ** 4 + 1e-6;
         sums[at]! += east * weight; sums[at + 1]! += south * weight; sums[at + 2]! += weight;
-        if (distance < FIELD_REACH) sums[at + 3]! += lampFall(distance) * lampShare(lamp, [l + i * FIELD_TEXEL, n + j * FIELD_TEXEL], walls);
+        if (distance < lampReach) sums[at + 3]! += lampFall(distance, lampReach) * lampShare(lamp, [l + i * FIELD_TEXEL, n + j * FIELD_TEXEL], walls);
       }
     yield;
   }
   const data = new Uint8Array(width * height * 4);
+  let laid = 0;
+  for (const [a, b, light] of hills ? [] : fronts) {
+    const dx = b[0] - a[0], dz = b[1] - a[1], length2 = dx * dx + dz * dz || 1;
+    const cell = (v: number, edge: number, most: number): number => Math.max(0, Math.min(most, Math.round((v - edge) / FIELD_TEXEL)));
+    const i1 = cell(Math.max(a[0], b[0]) + FRONT_REACH, l, width - 1), j1 = cell(Math.max(a[1], b[1]) + FRONT_REACH, n, height - 1);
+    for (let j = cell(Math.min(a[1], b[1]) - FRONT_REACH, n, height - 1); j <= j1; j++)
+      for (let i = cell(Math.min(a[0], b[0]) - FRONT_REACH, l, width - 1); i <= i1; i++) {
+        const x = l + i * FIELD_TEXEL - a[0], z = n + j * FIELD_TEXEL - a[1], t = Math.max(0, Math.min(1, (x * dx + z * dz) / length2));
+        const at = (j * width + i) * 4 + 3;
+        data[at] = Math.max(data[at]!, Math.round(255 * light * frontFall(Math.hypot(x - dx * t, z - dz * t))));
+      }
+    if (++laid % 16 === 0) yield;
+  }
   for (let at = 0; at < data.length; at += 4) {
     if (at % 65536 === 0) yield;
     const weight = sums[at + 2]!, spot = at / 4;
-    data[at + 3] = !hills ? 255 : weight ? Math.round(255 / hills.rise * hills.at(l + spot % width * FIELD_TEXEL, n + Math.floor(spot / width) * FIELD_TEXEL)) : 0;
+    if (hills) data[at + 3] = weight ? Math.round(255 / hills.rise * hills.at(l + spot % width * FIELD_TEXEL, n + Math.floor(spot / width) * FIELD_TEXEL)) : 0;
     // Far from any lamp the way points past the reach, where a lamp gives nothing.
     if (!weight) { data[at] = data[at + 1] = 255; continue; }
     const east = sums[at]! / weight, south = sums[at + 1]! / weight;
-    data[at] = Math.round(127.5 + 127.5 * east / SPAN);
-    data[at + 1] = Math.round(127.5 + 127.5 * south / SPAN);
+    data[at] = Math.round(127.5 + 127.5 * east / span);
+    data[at + 1] = Math.round(127.5 + 127.5 * south / span);
     data[at + 2] = Math.min(255, Math.round(255 / SHARE * sums[at + 3]! / spread(Math.hypot(east, south))));
   }
   const half = FIELD_TEXEL / 2;
@@ -124,17 +147,24 @@ export const lampFieldChunk = `#ifdef NIGHT_LAMPS
 uniform sampler2D lampField;
 uniform highp vec4 lampFrame;
 uniform highp float lampRise;
-const vec3 NIGHT_LAMP=vec3(${lamplight.map(glsl).join(",")});
+uniform vec3 nightLamp;
 // The way to the lamps from a point of the map, their unblocked share, and how high the ground lies there.
 vec4 lampsNear(highp vec2 p){
   highp vec2 uv=(p-lampFrame.xy)*lampFrame.zw;
-  if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)return vec4(${glsl(SPAN)},${glsl(SPAN)},0.,0.);
+  float span=lampRise>0.?${glsl(OLD_SPAN)}:${glsl(SPAN)};
+  if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)return vec4(span,span,0.,0.);
   highp vec4 s=texture(lampField,uv);
-  return vec4((s.rg*2.-1.)*${glsl(SPAN)},s.b*${glsl(SHARE)},s.a*lampRise);
+  return vec4((s.rg*2.-1.)*span,s.b*${glsl(SHARE)},s.a*lampRise);
 }
 // An oil lamp or a torch of an old city (lampRise) is weak: its light is gone after a few steps.
 float lampFall(float d2){return pow(1.+d2*(lampRise>0.?${glsl(2.6 / SPREAD ** 2)}:${glsl(1 / SPREAD ** 2)}),-1.5);}
 float groundLamp(highp vec2 p){vec4 s=lampsNear(p);return s.z*lampFall(dot(s.xy,s.xy));}
+// What the lit shop windows of a flat city throw on the pavement before them.
+const vec3 SHOP_SPILL=vec3(1.,.84,.62);
+float groundShop(highp vec2 p){
+  highp vec2 uv=(p-lampFrame.xy)*lampFrame.zw;
+  return lampRise>0.||uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.?0.:texture(lampField,uv).a;
+}
 // The lamps' light on a wall: strongest at the height of the light, turned by the wall's side to it, and held back
 // above it, where a lantern's hood shades it.
 float wallLamp(highp vec3 p,vec3 N){
@@ -168,7 +198,7 @@ vec3 nightTrim(vec3 trim,vec3 wall,vec3 spill){
   float most=1.5*nightLuma(wall)+.004;
   return mix(trim,lit*min(1.,most/max(nightLuma(lit),1e-4)),nightGlow);
 }
-vec3 nightSpill(highp vec3 p,vec3 N){return (NIGHT_LAMP*wallLamp(p,N)*4.4+accentLight(lightAt(p))+responseLight(p))*nightGlow;}
+vec3 nightSpill(highp vec3 p,vec3 N){return (nightLamp*wallLamp(p,N)*4.4+accentLight(lightAt(p))+responseLight(p))*nightGlow;}
 #endif`;
 
 /** What the lamps change in the facade shader once its wall colour is known. */
@@ -202,7 +232,11 @@ export const groundLampChunk = `
 /** The part of a lamp's pool the ground shader's cool night tint leaves out, so the pool stays warm. */
 export const groundWarmChunk = `
 #ifdef NIGHT_LAMPS
-    if(code!=1.)lit+=c*NIGHT_LAMP*lamp.x*.9*nightGlow;
+    if(code!=1.){
+      // The cool tint belongs to an old city's moonlight. In a lamp-lit one the paving stays as grey as it is.
+      if(lampRise<=0.)lit*=mix(vec3(1.),vec3(.67),nightGlow)/mix(vec3(1.),vec3(.56,.68,.82),nightGlow);
+      lit+=c*(nightLamp*lamp.x*.9+SHOP_SPILL*groundShop(world.xz)*.6)*nightGlow;
+    }
 #endif`;
 
 /** The glow on the paving between the pools. */

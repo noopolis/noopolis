@@ -28,7 +28,7 @@ import { ModelSurfaces, surfaceFragment } from "./model-surfaces.ts";
 import { anchorLod } from "./lod-mask.ts"; import { FadedMaterialPool } from "./faded-material-pool.ts";
 import { qualityProfile } from "./quality.ts";
 import type { LightTexture } from "./lamp-field.ts";
-import { cinematicLighting } from "../../core/index.ts";
+import { cinematicLighting } from "../../core/index.ts"; import { lamplight } from "../layout/index.ts";
 
 // How strongly a ghost's faces and contour show and blend: over what is drawn, writing no depth.
 const GHOST_FILL = 0.09, GHOST_LINES = 0.22;
@@ -83,7 +83,7 @@ export class SceneMaterials {
     roomLights: { value: new Float32Array(ROOM_LIGHTS * 4) }, roomCount: { value: 0 },
     viewEye: { value: [0, 0, 0, 0] }, waterClock: { value: 0 }, waterWakes: { value: new Float32Array(WAKES * 4) },
     ancientMaterial: { value: 0 }, ancientTile: { value: null as Texture | null }, materialPass: { value: 0 }, seasonGreen: { value: 1 }, closeLook: { value: 0 }, amsterdamWater: { value: 0 },
-    lampField: { value: null as Texture | null }, lampFrame: { value: [0, 0, 0, 0] }, lampRise: { value: 0 }, streetNight: { value: 0 },
+    lampField: { value: null as Texture | null }, lampFrame: { value: [0, 0, 0, 0] }, lampRise: { value: 0 }, nightLamp: { value: [...lamplight] }, streetNight: { value: 0 },
   };
   private readonly detail = {
     detailAlb: { value: null as Texture | null }, detailNrm: { value: null as Texture | null }, viewFront: { value: [0, 0.707, 0.707] },
@@ -139,7 +139,7 @@ export class SceneMaterials {
     if (!light) return;
     const [left, near, width, depth] = light.frame;
     lightFrame.value = [left, near, 1 / width, 1 / depth];
-    lightFloor.value = light.floor; this.light.lightRise.value = light.rise ?? 0; this.light.lampRise.value = light.lamps?.rise ?? 0;
+    lightFloor.value = light.floor; this.light.lightRise.value = light.rise ?? 0; this.light.lampRise.value = light.lamps?.rise ?? 0; this.light.nightLamp.value = [...(light.lamp ?? lamplight)];
     lightSources.value = [...light.sources];
     lightAccent.value = [...(light.accent ?? [1, 0.07, 0.16])];
   }

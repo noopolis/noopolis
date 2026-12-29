@@ -119,6 +119,7 @@ describe("the lamps of the street tiles", () => {
 
   it("shine out of a gate on its own side only", () => {
     const deep: CityMap = { ...map, buildings: [{ ...house, rings: [[[0, 0], [3, 0], [3, 3], [0, 3]]], centre: [1.5, 1.5], box: [0, 3, 0, 3] }], furniture: [{ kind: "lamp", at: [1.5, 0.3] }] };
+    deep.buildingsNear = () => deep.buildings;
     const field = run(bakeLight(deep, new Map()).lamps!.all());
     expect(lightAt(field, 1.5, -1.5)).toBeGreaterThan(60);
     expect(lightAt(field, 1.5, 5.6)).toBe(0);

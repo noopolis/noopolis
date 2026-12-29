@@ -44,7 +44,7 @@ describe("lamp field", () => {
   });
 
   it("places no light halfway between two lamps that both stand out of reach", () => {
-    const field = run(lampFieldInSteps([-14, 14, -14, 14], [[-6, 0], [6, 0]], () => []));
+    const field = run(lampFieldInSteps([-14, 14, -14, 14], [[-FIELD_REACH - 1.4, 0], [FIELD_REACH + 1.4, 0]], () => []));
     for (const x of [-1.4, 0, 1.4]) expect(spot(field, x, 0)[2]).toBeLessThan(2);
   });
 

@@ -17,6 +17,8 @@ export interface LightMap {
   readonly accent?: readonly [number, number, number];
   // On hills the last channel holds the height of the ground near a light instead, in shares of this many units.
   readonly rise?: number;
+  // The colour of its street lamps in the Detailed look (scene-light.ts lamplight without it).
+  readonly lamp?: readonly [number, number, number];
   // Its single lamps, for the Detailed look (lamp-field.ts).
   readonly lamps?: LampSource | undefined;
 }
@@ -24,8 +26,8 @@ export interface LightMap {
 export interface LampField {
   readonly width: number;
   readonly height: number;
-  /** Four bytes a spot: the way to the lamps east and south (128 is none), their unblocked share, and full. On hills
-   * the last is the height of the ground instead, in shares of `rise` units. */
+  /** Four bytes a spot: the way to the lamps east and south (128 is none), their unblocked share, and the light of the shop
+   * fronts. On hills the last is the height of the ground instead, in shares of `rise` units. */
   readonly data: Uint8Array;
   readonly rise?: number;
   readonly frame: readonly [number, number, number, number];
