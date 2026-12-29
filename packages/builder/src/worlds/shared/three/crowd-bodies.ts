@@ -85,6 +85,19 @@ function drawFigure(m: MeshSink, seated: boolean, up: boolean): void {
     limbTo(m, [0, top - .02, side * .125], elbow, tinted); limbTo(m, elbow, hand, skin);
   }
 }
+/** The same figure where a person is only a few pixels tall: a tunic, the knees and a head under its hair. */
+export function crowdSpeck(posture: CrowdPosture, act: CrowdAct): CityMesh {
+  return lookPart(`person/crowd-speck/${posture}/${act ? "up" : "down"}`, [gaitKinds.person, .11], (m) => {
+    const seated = posture === "seated", low = seated ? robotSeatHeight / 1.17 : .24, hip = seated ? low + .06 : .46, top = hip + .33;
+    shell(m, "y", [[0, low, 0, .11, .13], [0, top, 0, .075, act ? .19 : .15]], tinted, 4, 1);
+    shell(m, "y", [[.012, top, 0, .06, .06], [.012, top + .11, 0, .065, .062]], skin, 4, 1);
+    shell(m, "y", [[-.006, top + .1, 0, .078, .073], [-.006, top + .185, 0, .05, .05]], hairSlot, 4, 1);
+    if (seated) {
+      m.face([[.02, hip + .035, -.1], [.27, hip + .03, -.1], [.27, hip + .03, .1], [.02, hip + .035, .1]], tinted, 1.02);
+      m.face([[.27, hip + .03, -.09], [.28, low - .19, -.08], [.28, low - .19, .08], [.27, hip + .03, .09]], shin, .82);
+    } else m.face([[.03, 0, -.08], [.03, .26, -.09], [.03, .26, .09], [.03, 0, .08]], shin, .9);
+  });
+}
 /** A three-sided stick between two points. */
 function limbTo(m: MeshSink, a: readonly [number, number, number], b: readonly [number, number, number], paint: Parameters<typeof shell>[3]): void {
   const r = .024, ring = ([x, y, z]: readonly [number, number, number]): Point[] => [[x + r, y, z], [x - r, y, z - r], [x - r, y, z + r]], p = ring(a), q = ring(b);
