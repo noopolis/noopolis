@@ -49,10 +49,17 @@ export interface RealRoofsFile extends CityRoofsFile {
   towers?: number[][];
   /** What street photos show of the fronts (surveyed-fronts.ts): building and front, pair by pair. */
   fronts?: number[];
+  /** Its old houses: one character a building, `0` for one that is no old house, else the place of its kind in `kinds`.
+   *  A kind is what is left of the stucco (surveyed-fronts.ts Stucco), or OLD_NEWER or OLD_UNSEEN. */
+  oldFronts?: { kinds: number[]; houses: string };
   /** The colour of their walls: building and colour (0xRRGGBB), pair by pair. */
   walls?: number[];
   /** The colour of the walls of each building in `extra`, in its order. */
   extraWalls?: number[];
+  /** The arches of passages that a street photo shows: building, middle of one mouth and of the other (x, z), width, the
+   *  heights at which the arch starts and ends, and the floor and the top of the building over it, ten by ten (in
+   *  TOWER_STEPs). A width of 0 is a flat bridge. */
+  arches?: number[];
   /** Where the windows of such fronts stand: building, width of a window column, height of the ground floor and of the
    *  storeys over it (in TOWER_STEPs), four by four. */
   grids?: number[];

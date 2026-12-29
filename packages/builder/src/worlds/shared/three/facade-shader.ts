@@ -6,7 +6,7 @@ import { FINISH_OFFSET } from "./ancient-ink.ts";
 import { ancientUniforms } from "./ancient-ground-chunks.ts";
 import { blockRoofChunk, blockWindowChunk, facadeDetailChunk, windowFade, windowMean } from "./facade-detail-chunks.ts";
 import { facadeInteriorChunkFor, openWindowChunk } from "./facade-interior-chunks.ts";
-import { frontArchChunk, frontKindChunk, frontKindUniforms, frontWallChunk, frontWindowChunk } from "./front-kind-chunks.ts";
+import { frontArchChunk, frontCutChunk, frontKindChunk, frontKindUniforms, frontStuccoChunk, frontWallChunk, frontWindowChunk } from "./front-kind-chunks.ts";
 import { shopAwningChunk, shopBarsChunk, shopBoardChunk, shopFrontChunk, shopLitChunk, shopOpeningChunk, shopPickChunk, shopTrimChunk, shopVertexOut, shopVertexSet } from "./shop-front-chunks.ts";
 import { houseColorFacadeChunk, houseColorMirrorChunk } from "./house-color-chunks.ts";
 import { facadeMaterialChunk } from "./material-pass-chunks.ts";
@@ -156,7 +156,7 @@ ${blockRoofChunk}
 #ifndef MODERN_ONLY
   if(ancientMaterial>.5&&ancientMaterial<1.5&&style<6.5){surfN=N;wallAlbedo=romeWall(albedo,vec2(along*bay,up),vec2(wx,wy),seed,style,roof,wFrame,surfN);}else if(ancientMaterial>.5&&style<6.5)wallAlbedo=ancientWallSurface(wallAlbedo,vec2(along*bay,up),vec2(wx,wy),seed,style,up,roof);
 #endif
-  vec3 color=sunShade(wallAlbedo,surfN,false,shadowVis);
+  ${frontCutChunk}vec3 color=sunShade(wallAlbedo,surfN,false,shadowVis);
   if(obs>.001&&sunShadowParams.x>=-0.5&&shadowVis>.05&&style<6.5){
     vec3 H=normalize(viewFront+sunDir);
     float spec=pow(max(dot(surfN,H),0.),mix(6.,24.,clamp(1.-surfRough,0.,1.)));
@@ -351,7 +351,7 @@ ${windowFade}
       glass=mix(glass,slats,roll*fine);
     }
   }
-  if(stucco){
+  ${detailed ? frontStuccoChunk : ""}if(stucco){
     vec3 orn=sunShadeWith(mix(wallAlbedo,vec3(.94,.91,.85),.5)*shade,sunFace,shadowVis);${detailed ? nightStuccoChunk : ""}
     float framed=shows&&!door?1.:0.,upper=k>.5?1.:0.;
     float o=framed*span(x,-hw-.075,hw+.075,wx)*span(y,lo-.03,hi+.05,wy);
