@@ -111,6 +111,8 @@ export const frontStuccoChunk = `if(oldFront){
     if(oldBands&&k>.5&&y0+h+.3<roof)under=max(under,span(y,h-.05/frontRise,h,wy));
     detail*=1.-.3*under*fine;
     if(oldBase&&k<.5)detail=orn;
+    // A foot of darker stone, with a ledge that holds its light.
+    if(k<.5)detail*=1.-fine*(.24*span(up,0.,.25/frontRise,wh/frontRise)-.1*span(up,.22/frontRise,.25/frontRise,wh/frontRise));
     if(oldStone&&k<.5){
       float course=up*frontRise/.2,row=floor(course),stone=along*bay/.46+.5*mod(row,2.);
       float joint=max(span(fract(course),0.,.13,wh/.2),.7*span(fract(stone),0.,.05,wx/.46));

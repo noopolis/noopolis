@@ -28,7 +28,7 @@ const BOXES: Pattern = { ground: [window(0.3, 0.7, m(0.7), m(0.8))], upper: [box
 const BOWS: Pattern = { ground: [window(0.22, 0.35, m(0.05), m(0.35)), window(0.44, 0.78, m(0.05), m(0.7))], upper: [window(0.22, 0.35, m(0.1), m(0.35)), box(0.4, 0.86, "bow")] };
 /** The long sides of the same house: tall narrow windows, four in a group. */
 const FOURS: Pattern = { ground: [0.09, 0.31, 0.53, 0.75].map((s) => window(s, s + 0.13, m(0.1), m(0.8))), upper: [0.09, 0.31, 0.53, 0.75].map((s) => window(s, s + 0.13, m(0.15), m(0.8))) };
-const ROWS: Pattern = { ground: [window(0.24, 0.76, m(0.1), m(0.9))], upper: [window(0.27, 0.73)], last: [box(0.08, 0.94)], base: 0.42 };
+const ROWS: Pattern = { ground: [window(0.24, 0.76, m(0.1), m(0.9))], upper: [window(0.27, 0.73)], last: [box(0.08, 0.94)], base: 0.3 };
 
 const patternOf = (front: number, length: number): Pattern => hasPart(front, Front.balconies) ? (length > m(30) ? FOURS : BOWS) : hasPart(front, Front.last) ? ROWS : BOXES;
 /** Whether a house's open sides are built here, and not drawn by the facade shader. */

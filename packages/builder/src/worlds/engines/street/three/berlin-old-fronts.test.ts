@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadCityRoofFaces } from "#city-maps";
 import { facadeDetailedFragmentShader, facadeFragmentShader, finishInk } from "../../../shared/three/index.ts";
@@ -54,11 +55,27 @@ describe("the stucco of Berlin's old houses", () => {
       // Its storeys are as high as a storey, and end under the eave.
       if (!roofed.buildings[b.index]!.grid && grid && !b.arch) expect(grid.ground + grid.storey + floor, String(b.index)).toBeLessThan(b.top + 1);
     }
-    // A house with a shop keeps its shop, unless its photo shows none.
-    const shops = old.filter((b) => b.use === "shop");
-    expect(shops.filter((b) => hasPart(b.stucco!, Stucco.shops)).length / shops.length).toBeGreaterThan(0.9);
     // The first house of brick stands over a white ground floor.
     expect(old.filter((b) => hasPart(b.stucco!, Stucco.base)).map((b) => b.index)).toEqual([1283]);
+  });
+
+  it("has shops all along its ground floor only where a photo shows them, or where the map knows a shop but not its place", () => {
+    const old = roofed.buildings.filter((b) => b.stucco !== undefined), long = (b: MapBuilding): boolean => hasPart(b.stucco!, Stucco.shops);
+    // The photos show shops at 52 old houses, and the map knows some of these.
+    expect(old.filter((b) => long(b) && b.use !== "shop").length).toBeLessThanOrEqual(52);
+    // The other shops of the map stand at their own place on the front (shops.json).
+    const { fronts } = JSON.parse(readFileSync(new URL("../../../../../../registry/cities/berlin/shops.json", import.meta.url), "utf8")) as { fronts: number[] };
+    const places = Array.from({ length: fronts.length / 5 }, (_, i) => [(fronts[i * 5 + 1]! + fronts[i * 5 + 3]!) / 20, (fronts[i * 5 + 2]! + fronts[i * 5 + 4]!) / 20] as const);
+    const placed = (b: MapBuilding): boolean => b.rings[0]!.some(([ax, az], i, ring) => {
+      const [bx, bz] = ring[(i + 1) % ring.length]!, long2 = (bx - ax) ** 2 + (bz - az) ** 2 || 1;
+      return places.some(([x, z]) => {
+        const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / long2));
+        return Math.hypot(ax + (bx - ax) * t - x, az + (bz - az) * t - z) < 0.2;
+      });
+    });
+    const shops = old.filter((b) => b.use === "shop");
+    expect(shops.length).toBeGreaterThan(100);
+    expect(shops.filter((b) => !long(b) && !placed(b)).length).toBeLessThan(shops.length * 0.05);
   });
 
   it("puts no balcony on an old front that no photo has shown", () => {
