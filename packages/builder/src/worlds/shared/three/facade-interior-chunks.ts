@@ -92,7 +92,7 @@ vec3 interiorWindow(
   float recess=rome?.21:classical?.14:(style>6.5?.025:.095);
   vec2 pin=q-(vt.xy/vt.z)*recess;
   // The jamb, sill and lintel of the reveal.
-  if(abs(pin.x)>hf.x||abs(pin.y)>hf.y)return (rome?dayGlass*vec3(4.2,5.2,6.4)*(.86+.28*texture(ancientTile,vec2(pin.x+pin.y*.3,y)*.9).g):wallBase)*(rome?(pin.y<-hf.y?.92:pin.y>hf.y?.42:pin.x*dot(sunDir,frame[0])>0.?.52:.76):pin.y<-hf.y?1.06:(pin.y>hf.y?.54:.72));
+  if(abs(pin.x)>hf.x||abs(pin.y)>hf.y)return (rome?dayGlass*vec3(4.8,5.3,5.5)*(.86+.28*texture(ancientTile,vec2(pin.x+pin.y*.3,y)*.9).g):wallBase)*(rome?(pin.y<-hf.y?.92:pin.y>hf.y?.42:pin.x*dot(sunDir,frame[0])>0.?.52:.76):pin.y<-hf.y?1.06:(pin.y>hf.y?.54:.72));
   if (ancientMaterial > 2.5${detailed ? " || (ancientMaterial > .5 && ancientMaterial < 1.5)" : ""}) {
     vec3 rd = -vt;
     rd.x = abs(rd.x)<1e-4 ? 1e-4 : rd.x;

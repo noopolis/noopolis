@@ -78,7 +78,7 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
     float track=abs(fract(u.y/1.45+.06*broad.r)-.5)*1.45,rut=exp(-pow((track-.3)/.07,2.))*sharp(.3,px);
     block*=1.-.11*rut;
     float seam=joint(edge,.0012+.0036*noise(p*7.),px)*lines,shoulder=joint(edge,.011,px)*lines;
-    vec3 fill=vec3(.195,.17,.137)*(.80+.60*near.g),sand=vec3(.36,.325,.27)*(.76+.44*near.g);
+    vec3 fill=vec3(.195,.17,.137)*(.80+.60*near.g),sand=vec3(.345,.322,.285)*(.76+.44*near.g);
     c=mix(block*(1.-.20*(shoulder-seam)),fill,seam*.9);
     // Seen from afar the joints and their dust only warm the grey.
     c=mix(c,mix(c,sand,.05),1.-lines);
@@ -112,7 +112,7 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
   // Trodden earth: pale where people walk, darker and stony beside it, dry grass where nobody does.
   float slope=clamp(1.-up.y,0.,1.),close=sharp(.16,px);
   // Paths and yards are the same soil, only trodden paler.
-  c=mix(c,vec3(dot(c,vec3(.299,.587,.114)))*vec3(1.055,.995,.925),.80)*mix(1.,.57/max(grey,.57),.8)*.67;
+  c=mix(c,vec3(dot(c,vec3(.299,.587,.114)))*vec3(1.055,.995,.925),.80)*mix(1.,.57/max(grey,.57),.8)*.57;
   float a=noise(p*.085)+.35*noise(p*.31),trail=1.-smoothstep(.035,.10,abs(a-.68)),wide=noise(p*.043+7.);
   vec3 soil=c*mix(vec3(.73,.70,.655),vec3(.93,.91,.88),smoothstep(.28,.74,wide+.4*mottle));
   soil*=1.+.24*mottle+.26*grit;
