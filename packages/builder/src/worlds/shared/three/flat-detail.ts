@@ -46,7 +46,7 @@ export class FlatLayer {
     }
     if (room) {
       if (items) bodies.traffic = items.filter(item => !item.id || !kept.has(item.id));
-      room.update(flat, traffic ?? [], bodies.traffic ?? [], seconds);
+      bodies.traffic = [...room.update(flat, traffic ?? [], bodies.traffic ?? [], seconds)];
     }
     return room;
   }

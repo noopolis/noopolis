@@ -1,0 +1,64 @@
+// Home poses face +X with +Z to the right. Library figures face +Z with +X to the left.
+// Bind points in metres. The two builds have different shoulder, elbow, knee and heel heights.
+import { Matrix4, Quaternion, Vector3 } from "three";
+import { rigTargets, type PartFrame, type PersonCharacterDraw, type Triple } from "../layout/index.ts";
+
+const toBody = ([x, y, z]: Triple) => new Vector3(-z, y, x);
+const axes = ({ right, up, forward }: PartFrame) => new Quaternion().setFromRotationMatrix(
+  new Matrix4().makeBasis(toBody(right).negate(), toBody(up), toBody(forward)));
+const aim = (a: Vector3, b: Vector3, from: Vector3, to: Vector3): Quaternion =>
+  new Quaternion().setFromUnitVectors(b.clone().sub(a).normalize(), to.clone().sub(from).normalize());
+
+const joint = (x: number, y: number, z: number) => new Vector3(x, y, z);
+const small = {
+  hip: joint(.10, .85, -.008), waist: joint(0, 1.095, -.014), neck: joint(0, 1.395, -.027),
+  shoulder: joint(.159, 1.317, -.005), elbow: joint(.324, 1.138, -.001), wrist: joint(.438, 1.013, .139),
+  knee: joint(.125, .463, .027), heel: joint(.168, .07, .005),
+};
+const tall = {
+  hip: joint(.109, .92, -.033), waist: joint(0, 1.142, -.053), neck: joint(0, 1.484, -.014),
+  shoulder: joint(.187, 1.38, -.008), elbow: joint(.351, 1.191, -.01), wrist: joint(.483, 1.065, .177),
+  knee: joint(.151, .501, .001), heel: joint(.195, .071, -.01),
+};
+const put = (dst: Int16Array, start: number, end: number, q: Quaternion, origin: Vector3, at: Vector3): void => {
+  const t = at.clone().sub(origin.clone().applyQuaternion(q)), n = 32767;
+  const i = start * 8;
+  dst[i] = q.x * n; dst[i + 1] = q.y * n; dst[i + 2] = q.z * n; dst[i + 3] = q.w * n;
+  dst[i + 4] = t.x * n / 4; dst[i + 5] = t.y * n / 4; dst[i + 6] = t.z * n / 4;
+  for (let k = start + 1; k <= end; k++) dst.copyWithin(k * 8, i, i + 8);
+};
+
+/** Write one pose into the library's two texels per bone. Returns the body's units per metre. */
+export function poseResident(dst: Int16Array, draw: PersonCharacterDraw, taller: boolean): number {
+  const bind = taller ? tall : small;
+  const targets = draw.targets ?? rigTargets(draw.rest, draw.pose, draw.surfaces);
+  const scale = draw.legs / (bind.hip.y - bind.heel.y), point = (p: Triple) => toBody(p).divideScalar(scale);
+  const hips = point(targets.pelvis), pelvis = axes(targets.pelvisFrame), chest = axes(targets.chestFrame), head = axes(targets.headFrame);
+  const root = joint(0, bind.hip.y, bind.hip.z);
+  const place = (p: Vector3, pivot: Vector3, turn: Quaternion, at: Vector3) => p.clone().sub(pivot).applyQuaternion(turn).add(at);
+  const waist = place(bind.waist, root, pelvis, hips), neck = place(bind.neck, bind.waist, chest, waist);
+  put(dst, 0, 0, pelvis, root, hips);
+  put(dst, 1, 1, pelvis.clone().slerp(chest, .45), bind.waist, waist);
+  put(dst, 2, 5, chest, bind.waist, waist);
+  put(dst, 54, 58, head, bind.neck, neck);
+  for (const i of [0, 1] as const) {
+    const sign = i ? -1 : 1, mirror = (p: Vector3) => joint(sign * p.x, p.y, p.z);
+    const arm = targets.arms[i], leg = targets.legs[i], a = i ? 30 : 6, b = i ? 62 : 59;
+    const shoulder = mirror(bind.shoulder), elbow = mirror(bind.elbow), wrist = mirror(bind.wrist);
+    const thigh = mirror(bind.hip), knee = mirror(bind.knee), heel = mirror(bind.heel);
+    const s = place(shoulder, bind.waist, chest, waist), h = place(thigh, root, pelvis, hips);
+    const e = point(arm.middle), w = point(arm.end), k = point(leg.middle), f = point(leg.end);
+    const upper = aim(shoulder, elbow, s, e), lower = aim(elbow, wrist, e, w);
+    const fingers = aim(wrist, wrist.clone().add(joint(sign * .04, -.11, .049)), w, point(arm.tip));
+    put(dst, a, a, chest, bind.waist, waist);
+    put(dst, a + 1, a + 1, upper, shoulder, s);
+    put(dst, a + 2, a + 3, lower, elbow, e);
+    put(dst, a + 4, a + 23, fingers, wrist, w);
+    put(dst, b, b, aim(thigh, knee, h, k), thigh, h);
+    put(dst, b + 1, b + 1, aim(knee, heel, k, f), knee, k);
+    const foot = aim(heel, heel.clone().add(joint(0, -.048, .166)), f, point(leg.tip));
+    if (leg.sole) f.y = Math.max(f.y, point(leg.sole[0]).y + heel.y);
+    put(dst, b + 2, b + 2, foot, heel, f);
+  }
+  return scale;
+}

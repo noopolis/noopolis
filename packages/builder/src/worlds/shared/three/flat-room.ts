@@ -1,7 +1,9 @@
-import type { Object3D, RawShaderMaterial } from "three";
+import type { Object3D, RawShaderMaterial, WebGLRenderer } from "three";
 import { linenFrame, type BedMotion, type LinenState, type OpenFlat } from "../layout/index.ts";
 import type { BodyTraffic } from "./body-parts.ts";
 import type { TrafficItem } from "./scene-input.ts";
+import { FlatTasks } from "./flat-tasks.ts";
+import { FlatPeople } from "./flat-people.ts";
 import { flatMaterial } from "./flat-finish.ts";
 import { basketPatches, coverPatches, drape, laundry } from "./linen-cover.ts";
 import { Fabric } from "./linen-geometry.ts";
@@ -45,24 +47,29 @@ class Bed {
 export class FlatRoom {
   surface!: RawShaderMaterial;
   private cotton?: RawShaderMaterial;
+  readonly tasks = new FlatTasks();
+  readonly people = new FlatPeople();
   private readonly beds = new Map<string, Bed>();
   private readonly asleep = new Map<string, BedMotion>();
   private flat!: OpenFlat;
   private seconds = 0;
 
-  update(flat: OpenFlat, traffic: readonly BodyTraffic[], _posed: readonly TrafficItem[], seconds: number): void {
+  update(flat: OpenFlat, traffic: readonly BodyTraffic[], posed: readonly TrafficItem[], seconds: number): readonly TrafficItem[] {
     if (this.flat && this.flat.beds[0]?.plan.keeper !== flat.beds[0]?.plan.keeper) this.dispose();
     this.flat = flat;
     this.seconds = seconds;
     this.asleep.clear();
     for (const { body } of traffic) if (body?.id && body.bed) this.asleep.set(body.id, body.bed);
+    return this.people.update(this.tasks.update(flat, traffic, posed, seconds), this.asleep);
   }
-  emit(list: Object3D[], base: RawShaderMaterial): void {
+  emit(list: Object3D[], base: RawShaderMaterial, renderer?: WebGLRenderer): void {
+    if (renderer) this.people.emit(list, base.uniforms, renderer);
     const keeper = this.flat.beds[0]!.plan.keeper;
     if (!this.cotton) {
       this.surface = flatMaterial(base, keeper, false);
       this.cotton = flatMaterial(base, keeper, true);
     }
+    this.tasks.emit(list, this.surface);
     for (const state of this.flat.beds) {
       const id = state.plan.keeper.cover.id;
       let bed = this.beds.get(id);
@@ -72,7 +79,7 @@ export class FlatRoom {
   }
   dispose(): void {
     for (const bed of this.beds.values()) bed.dispose();
-    this.beds.clear();
+    this.beds.clear(); this.people.dispose(); this.tasks.dispose();
     this.surface?.dispose(); this.cotton?.dispose(); delete this.cotton;
   }
 }
