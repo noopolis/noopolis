@@ -116,10 +116,18 @@ test("profiles set each agent's body and voice, and show its messages and memori
   const after = Number(await page.locator(".orbit-pane").getAttribute("data-live-tick"));
   assert.ok(after > before, before + " -> " + after);
 
+  // Hold the clock while changing the followed person.
+  await page.getByRole("button", { name: "Pause live simulation" }).click();
+  await page.locator('.live-dock[aria-busy="false"]').getByRole("button", { name: "Play live simulation" }).waitFor();
+
   // The narrator line shows in the bubble over the agent with the voice.
   await profile(page, narrated.id, narrated.name);
+  await page.locator(".mind-profile[data-mind-voice='narrator']").waitFor();
   await openTab(page, "overview");
   await page.getByRole("complementary", { name: "Inspector" }).getByRole("button", { name: "Follow " + narrated.name }).click();
+  // Start the voice with its speaker in view, after the camera has arrived.
+  await page.locator(`.orbit-pane[data-following="${narrated.id}"][data-follow-at]:not([data-camera-transition])`).waitFor();
+  await page.getByRole("button", { name: "Play live simulation" }).click();
   const bubble = page.locator(".city-speech-bubble:not(.is-sign)[data-speech-agent='" + narrated.id + "'] .city-speech-text");
   await bubble.first().waitFor({ timeout: 60000 });
   assert.match(await bubble.first().innerText(), /^At \d\d:\d\d Tomas (stays at|walks from|keeps walking to) [A-Z][^,.]+\.$/);
