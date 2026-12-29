@@ -46,8 +46,9 @@ const GOLDEN: Golden = {
   // Surface rail waiting poses at Centraal (3 lines x 2 directions) sit on mapped platforms at y=0.82 clear of tracks
   // without invalidating baked road stop obstacle hashes. Session input also carries per-stop transit dwell_ticks
   // across all 16 services and metric office desk seat walk nodes while keeping roadSections, signals and openings intact.
-  sessionBytes: 2665427,
-  session: "b19823940784bb57",
+  // Opening mid-day splits 228 cohorts into 470 and records journeys already under way (#126).
+  sessionBytes: 3091388,
+  session: "8927cbbbd0d14760",
 };
 
 const CENTRAAL_RAIL_POSES: Record<string, readonly [number, number, number]> = {
