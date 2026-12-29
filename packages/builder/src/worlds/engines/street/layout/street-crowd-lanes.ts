@@ -118,9 +118,9 @@ export function placeLanes(crowd: LaneCrowd, walk: WalkPolyline, expected: numbe
   }
   if (tour) for (let m = 0, travel = renderTick * baseSpeed * .86, lastX = 0, lastZ = 0, back = 0; m < tour.size; m++) {
     // The guide goes first, the others two by two behind.
-    const row = Math.ceil(m / 2), beside = !m ? 0 : m % 2 ? -BESIDE : BESIDE, half = tour.dir > 0 ? .5 : 0;
+    const row = Math.ceil(m / 2), beside = !m ? 0 : m % 2 ? -BESIDE : BESIDE, half = Math.ceil(lanes / 2) / lanes, from = tour.dir > 0 ? half : 0, to = tour.dir > 0 ? 1 : half;
     const s = tour.phase * length + tour.dir * (travel + tourLength / 2 - row * ROW), put = (behind: number): void =>
-      stand(way, end + wrap(s - tour.dir * behind, length), half, half + .5, .5, .5, beside, tour.dir);
+      stand(way, end + wrap(s - tour.dir * behind, length), from, to, .5, .5, beside, tour.dir);
     put(back);
     const late = beside > 0 && at[4]! > 1e-6 ? ROW / 2 : 0;
     if (late) put(back + late);

@@ -268,7 +268,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         if (!at || at.length < 3) continue;
         const x = at[0]!, y = at[1]!, z = at[2]!;
         if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
-        if (!pose.inside) reserved.push({ x, y, z });
+        if (!pose.inside && !hidden?.(pose.id, x, z)) reserved.push({ x, y, z });
         const named = !pose.id.includes(".");
         const group = walkerGroupColor(pose.id, namedGroups);
         pushWalker(spot(x, y, z, pose.heading ?? 0, pose.stride ?? 0), group, pose.id, named, Boolean(pose.moving), pose,

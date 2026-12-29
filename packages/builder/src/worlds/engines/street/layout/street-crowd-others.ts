@@ -7,7 +7,7 @@ export interface Standing { readonly x: number; readonly y?: number | undefined;
 /** How far a walker keeps away, and from how far ahead a lane bends; how far over the edge people step where there is no room. */
 const WAY = .68 * METRE, AHEAD = 7 * METRE, SPILL = .3 * METRE, FLOOR = 1, COARSE = 4;
 
-/** Those met along a walk: how far along it and how far across each one is, in turn. */
+/** Those met along a walk: how far along it, how far across, and how much each counts, in turn. */
 export type Met = Float64Array;
 /** Finds everyone met along a walk. */
 export type Others = (walk: WalkPolyline, room: WalkRoom) => Met | undefined;
@@ -31,9 +31,11 @@ export function othersAlong(others: readonly Standing[]): Others | undefined {
       for (let i = Math.max(0, at - COARSE), last = Math.min(count - 1, at + COARSE); i <= last; i++) look(i);
       const p = at * ROOM_STRIDE, nx = nodes[p + 3]!, nz = nodes[p + 4]!, dx = x - nodes[p]!, dz = z - nodes[p + 2]!;
       const across = dx * nx + dz * nz, along = dx * nz - dz * nx;
-      if (y !== undefined && Math.abs(y - nodes[p + 1]!) > FLOOR || Math.abs(along) > AHEAD) continue;
+      // Whoever comes up a stair counts more and more.
+      const level = y === undefined ? 1 : 1 - Math.abs(y - nodes[p + 1]!) / FLOOR;
+      if (level <= 0 || Math.abs(along) > AHEAD) continue;
       if (across < nodes[p + 5]! - WAY || across > nodes[p + 6]! + WAY) continue;
-      (met ??= []).push(at * step + along, across);
+      (met ??= []).push(at * step + along, across, level);
     }
     return met && Float64Array.from(met);
   };
@@ -42,10 +44,10 @@ export function othersAlong(others: readonly Standing[]): Others | undefined {
 /** Where someone `across` a walk whose way is free from `low` to `high` goes, past everyone met; `home` is their own line, which settles on which side they pass. */
 export function pass(met: Met, s: number, across: number, home: number, low: number, high: number): number {
   let from = low, to = high, left = low, right = high;
-  for (let i = 0; i < met.length; i += 2) {
+  for (let i = 0; i < met.length; i += 3) {
     const ahead = Math.abs(met[i]! - s);
     if (ahead >= AHEAD) continue;
-    const c = met[i + 1]!, t = 1 - ahead / AHEAD, near = t * t * (3 - 2 * t), under = c - WAY - low, over = high - c - WAY;
+    const c = met[i + 1]!, t = 1 - ahead / AHEAD, near = t * t * (3 - 2 * t) * met[i + 2]!, under = c - WAY - low, over = high - c - WAY;
     const up = under < -SPILL || over < -SPILL ? over > under : home > c;
     if (up) {
       left = Math.max(left, Math.min(high + SPILL, c + WAY) * near + low * (1 - near));
