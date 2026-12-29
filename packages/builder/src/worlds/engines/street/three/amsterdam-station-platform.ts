@@ -16,7 +16,7 @@ import { amsterdamHall } from "./amsterdam-train-hall.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 const ASPHALT = rgb("#474541"), SIDE = rgb("#5a5751"), COPING = rgb("#85827a"), BLOCK = rgb("#cfccc2"), RIB = rgb("#a39e91"), GROOVE = rgb("#5d5a52"), BALLAST = rgb("#6f6b65");
-const STEP = rgb("#8f8c85"), RISER = rgb("#5f5d58"), WELL = rgb("#2a1d0e"), RAIL = rgb("#3b403f"), PANEL = rgb("#7d8a8f");
+const STEP = rgb("#55524b"), RISER = rgb("#3a3833"), WELL = rgb("#15140f"), RAIL = rgb("#3b403f"), PANEL = rgb("#7d8a8f");
 const TRACK_REACH = metres(2.7), RAILING = metres(1.05), RISE = metres(0.17);
 
 interface Edge { a: Point2; b: Point2; length: number; kind: "track" | "seam" | "side"; bare?: true }
@@ -89,6 +89,10 @@ export function amsterdamStationPaving(ground: GroundSink, map: CityMap, cover: 
     if (edge.bare) trackBed(ground, edge, inward);
     along += edge.length;
   }
+  // Dark down in the openings, where the stairs go on under the tracks.
+  const dark = (corners: readonly Point2[]): void => ground.polygon(Layer.raisedTrack, [corners], GROUND_Y + 0.045, WELL, floor);
+  edges.forEach((edge, i) => { if (isWell(edges, i)) dark(wellOf(edge, edges.at(i - 1)!.length + metres(0.06), inward)); });
+  for (const hole of openingsOf(cover)) dark(hole);
 }
 
 /** Draws the sides, stairs and railings of such a platform; false for any other platform and look. */
@@ -100,7 +104,7 @@ export function drawAmsterdamStationPlatform(sink: BackdropSink, map: CityMap, c
   for (let i = 0; i + 1 < closed.length; i++) edgeFace(sink, closed, i, GROUND_Y, y, SIDE);
   edges.forEach((edge, i) => {
     if (edge.kind !== "side") return;
-    if (isWell(edges, i)) stair(sink, edge, edges.at(i - 1)!.length, inward, y);
+    if (isWell(edges, i)) flight(sink, wellOf(edge, edges.at(i - 1)!.length, inward), y, true);
     else if (!isWellSide(edges, i)) {
       // It stops short of the platform's edges, clear of the trains.
       const short = metres(0.4) / edge.length;
@@ -165,7 +169,6 @@ function railing(sink: BackdropSink, a: Point2, b: Point2, y: number): void {
 function flight(sink: BackdropSink, corners: readonly [Point2, Point2, Point2, Point2], y: number, seam: boolean): void {
   const [a, b, c, d] = corners, length = between(a, b), steps = Math.floor((y - GROUND_Y) / RISE), tread = Math.min(metres(0.3), length / (steps + 1));
   const at = (s: number, side: 0 | 1, height: number): Point3 => { const p = side ? lerp2(d, c, s / length) : lerp2(a, b, s / length); return [p[0], height, p[1]]; };
-  sink.quad(at(0, 0, GROUND_Y + 0.045), at(length, 0, GROUND_Y + 0.045), at(length, 1, GROUND_Y + 0.045), at(0, 1, GROUND_Y + 0.045), WELL);
   for (let k = 0; k < steps; k++) {
     const top = y - (k + 1) * RISE, s = k * tread;
     sink.quad(at(s, 0, top), at(s, 1, top), at(s, 1, top + RISE), at(s, 0, top + RISE), RISER, 0.9);
@@ -176,12 +179,12 @@ function flight(sink: BackdropSink, corners: readonly [Point2, Point2, Point2, P
   if (!seam) railing(sink, c, d, y);
 }
 
-// Half an opening cut into the edge where two halves of a platform meet: `edge` is its long side.
-function stair(sink: BackdropSink, { a, b, length }: Edge, deep: number, inward: number, y: number): void {
+// Half an opening cut into the edge where two halves of a platform meet, `edge` its long side. Both halves go down the
+// same way: from the end that lies further west.
+function wellOf({ a, b, length }: Edge, deep: number, inward: number): [Point2, Point2, Point2, Point2] {
   const nx = (b[1] - a[1]) / length * inward * deep, nz = -(b[0] - a[0]) / length * inward * deep;
-  // Both halves go down the same way: from the end that lies further west.
   const [from, to] = a[0] < b[0] ? [a, b] : [b, a], out = (p: Point2): Point2 => [p[0] + nx, p[1] + nz];
-  flight(sink, [from, to, out(to), out(from)], y, true);
+  return [from, to, out(to), out(from)];
 }
 
 function holeStair(sink: BackdropSink, hole: readonly Point2[], y: number): void {

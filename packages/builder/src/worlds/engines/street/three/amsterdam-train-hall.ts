@@ -19,8 +19,8 @@ const LOUVRE = "#a9b1b3", GLASS = "#eef3f4", OUTER_GLASS = "#4e5859", LAMP = "#f
 interface Paint { steel: string; web: string; board: string; low: string; roof: string; bar: string; frame: string;
   /** The angle the side glass goes up to, and whether glass or boards close the ridge. */
   glassTop: number; light: boolean }
-const OLD: Paint = { steel: "#3b403f", web: "#4c5150", board: "#38352e", low: "#9d9a8e", roof: "#747c7e", bar: "#6b7070", frame: "#ecede8", glassTop: 42, light: true };
-const YOUNG: Paint = { steel: "#8f989a", web: "#a3abac", board: "#4a4d4a", low: "#9aa0a0", roof: "#a9b0b1", bar: "#a7afb0", frame: "#aeb5b5", glassTop: 73, light: false };
+const OLD: Paint = { steel: "#23282a", web: "#30363a", board: "#38352e", low: "#9d9a8e", roof: "#747c7e", bar: "#6b7070", frame: "#ecede8", glassTop: 42, light: true };
+const YOUNG: Paint = { steel: "#7a8385", web: "#8d9596", board: "#4a4d4a", low: "#9aa0a0", roof: "#a9b0b1", bar: "#a7afb0", frame: "#aeb5b5", glassTop: 73, light: false };
 const paintOf = ({ building }: ShedFrame): Paint => building.name === "Zuidkap" || building.name === "Noordkap" ? OLD : YOUNG;
 /** How much of the frosted panes one sees: thicker than the plain sheds' clear glass. */
 export const HALL_GLASS_ALPHA = 0.55;
