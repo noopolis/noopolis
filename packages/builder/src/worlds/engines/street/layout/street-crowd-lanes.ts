@@ -9,9 +9,9 @@ import { crowdId, draw, increment, mixSeed } from "./street-crowd-random.ts";
 /** The most people a pavement of a busy street carries for each unit of its length, and for each unit of its width as well. */
 const FULL = .5 / METRE, FULL_ACROSS = .2 / (METRE * METRE);
 /** A lane's width, a place's length and the space between the people of two places. */
-const LANE = .95 * METRE, PLACE = 3 * METRE, CLEAR = .7 * METRE, MOST_LANES = 8, MOST_FILL = .7;
+const LANE = .95 * METRE, SHORTEST = 6 * METRE, PLACE = 3 * METRE, CLEAR = .7 * METRE, MOST_LANES = 8, MOST_FILL = .7;
 /** People of one group beside each other, and the row behind them. */
-const BESIDE = .62 * METRE, BEHIND = .8 * METRE;
+const BESIDE = .66 * METRE, BEHIND = .8 * METRE;
 /** How far along the streets a crowd too large for one walk spreads. */
 const NEAR = 60 * METRE;
 export const CROWD_REACH = REACH;
@@ -56,8 +56,9 @@ export function placeLanes(crowd: LaneCrowd, walk: WalkPolyline, expected: numbe
   const { view, seedHash, renderTick, baseSpeed, groups, bands, emit } = crowd, [minX, maxX, minZ, maxZ] = crowd.bounds;
   const room = crowd.room.of(walk), seed = mixSeed(seedHash, walk.seed ?? walk.index, 5);
   const lanes = Math.max(2, Math.min(MOST_LANES, Math.floor((room.narrow + APART) / LANE)));
-  // Nobody stands on the very end, where the next walk begins.
-  const end = Math.min(APART * .7, walk.length / 4), length = walk.length - 2 * end;
+  // Nobody stands on the very end, where the next walk begins, nor on a link of a few steps.
+  const end = room.from + APART * .7, length = room.to - APART * .7 - end;
+  if (length < SHORTEST) return 0;
   const places = Math.max(1, Math.floor(length / PLACE)), place = length / places;
   const heads = 1 + bands.reduce((sum, band) => sum + band.weight * (Math.min(3, (band.minSize + band.maxSize) / 2) - 1), 0);
   const people = Math.min(expected, length * Math.min(FULL, FULL_ACROSS * (room.wide + APART)));
@@ -89,7 +90,7 @@ export function placeLanes(crowd: LaneCrowd, walk: WalkPolyline, expected: numbe
       const swing = spare * (.3 + .4 * pick(own, 3)), shift = (spare - swing) * (pick(own, 4) * 2 - 1);
       const sway = Math.sin(travel / (METRE * (9 + 8 * pick(own, 5))) + TAU * pick(own, 6)) * swing, walked = travel + sway;
       const drift = Math.sin(travel / (METRE * (12 + 14 * pick(own, 7))) + TAU * pick(own, 8));
-      const side = pick(own, 9), share = side + drift * Math.min(side, 1 - side, .3);
+      const side = pick(own, 9), share = side + drift * Math.min(side, 1 - side, .2);
       const front = start + dir * walked + (i + .5) * place + dir * (shift + depth / 2);
       const group = groups[Math.floor(pick(own, 10) * groups.length)] ?? "coral", key = walk.key ?? walk.index;
       for (let m = 0; m < size; m++) {

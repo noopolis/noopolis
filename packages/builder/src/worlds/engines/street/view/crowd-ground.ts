@@ -57,14 +57,17 @@ function groundOf(city: string, map: CityMap): CrowdGround {
   let standing = trees(), known = surveyedTrees(city);
   // A walk is read again when a tile of the survey comes or goes near it: the tiles are asked for at its nodes.
   const probes = new WeakMap<WalkPolyline, { spots: readonly number[]; changes: number; stamp: number }>();
+  const wall = (x: number, z: number): boolean => obstacles.inBuilding(x, z) || obstacles.inWater(x, z) || obstacles.inRail(x, z);
   return {
+    wall,
     blocked(x, z, strip) {
       const tile = surveyGround(city, x, z);
       if (tile?.areas.length) {
-        for (const area of pavedOf(tile).areas(x, z)) if (ringsHold(area.rings, x, z)) return !area.walked || obstacles.inBuilding(x, z);
-        return !strip || obstacles.inBuilding(x, z);
+        // Of areas that lie on each other the last one is seen.
+        const top = pavedOf(tile).areas(x, z).findLast((area) => ringsHold(area.rings, x, z));
+        return (top ? !top.walked : !strip) || obstacles.inBuilding(x, z);
       }
-      return obstacles.inBuilding(x, z) || !!obstacles.roadHit(x, z, -1, strip ? 0 : EDGE) || obstacles.inRail(x, z) || obstacles.inWater(x, z)
+      return wall(x, z) || !!obstacles.roadHit(x, z, -1, strip ? 0 : EDGE)
         || (!strip && closed(x, z).some((cover) => ringsHold(cover.rings, x, z)));
     },
     thing(x, z) {

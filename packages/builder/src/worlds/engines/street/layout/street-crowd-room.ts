@@ -8,6 +8,8 @@ import type { Point2 } from "./street-path-types.ts";
 export interface CrowdGround {
   /** No one walks here. `strip` asks for the walk's own strip, which a lawn or a deck overhead does not close. */
   blocked(x: number, z: number, strip: boolean): boolean;
+  /** A house, water or rails: closed even where people cross a street. */
+  wall(x: number, z: number): boolean;
   /** Something stands here that people walk round. */
   thing(x: number, z: number): boolean;
   /** How far beside its line a walk is drawn, read before the next call. */
@@ -17,18 +19,31 @@ export interface CrowdGround {
 }
 
 /** One walk's nodes, `ROOM_STRIDE` numbers each: x, y, z, the way across (x, z) and the room from `low` to `high` along it. */
-export interface WalkRoom { readonly nodes: Float32Array; readonly count: number; readonly step: number; readonly narrow: number; readonly wide: number }
+export interface WalkRoom {
+  readonly nodes: Float32Array;
+  readonly count: number;
+  readonly step: number;
+  readonly narrow: number;
+  readonly wide: number;
+  /** The part of the walk that carries people: a longer walk beside or across it has the rest. */
+  readonly from: number;
+  readonly to: number;
+}
 export const ROOM_STRIDE = 7;
 /** Scene units in a metre. */
 export const METRE = 1 / 2.4;
 /** The least distance between two people's centres, and how far from a walk's line anyone goes. */
-export const APART = .5 * METRE, REACH = 5 * METRE;
+export const APART = .5 * METRE, REACH = 6 * METRE;
 const NODE = .6, SAMPLE = .15, SIDE = Math.floor(REACH / SAMPLE), ACROSS = 2 * SIDE + 1;
+/** How far to each side of its line people cross a street. */
+const CROSSING = 1.5 * METRE;
 /** How fast the room may narrow per unit walked, and how much a bend may squeeze its inner side. */
-const SLOPE = .25, SQUEEZE = .3, STRETCH = .5;
+const SLOPE = .35, SQUEEZE = .3, STRETCH = .4;
 /** How far before and after a corner its bend is spread, and how far along a walk people keep to one side of a row of things. */
-const TURN = 1.5, EVEN = 3, ROWS = [4, 2, 1.2], ROOMY = 4;
-const NODES_A_FRAME = 40;
+const TURN = 1.5, ROUND = 1.2, EVEN = 3, ROWS = [4, 2, 1.2], ROOMY = 4;
+/** How close to a longer walk's line a walk carries nobody. */
+const YIELD = 1.05 * METRE;
+const NODES_A_FRAME = 200;
 
 interface Work { stamp: number; nodes: Float32Array; free: Uint8Array; count: number; step: number; next: number; room?: WalkRoom; strip: WalkRoom }
 
@@ -36,7 +51,7 @@ export class CrowdRoom {
   private readonly index: CrowdWalkIndex;
   private readonly ground: CrowdGround;
   private readonly works = new WeakMap<WalkPolyline, Work>();
-  private lines: ReturnType<typeof lineIndex> | undefined;
+  private known: ReturnType<typeof lineIndex> | undefined;
   private left = 0;
   constructor(index: CrowdWalkIndex, ground: CrowdGround) { this.index = index; this.ground = ground; }
 
@@ -51,7 +66,7 @@ export class CrowdRoom {
     if (work.room) return work.room;
     while (work.next < work.count && this.left > 0) { this.look(walk, work, work.next++); this.left--; }
     if (work.next < work.count) return work.strip;
-    return work.room = finish(work, walk.halfWidth);
+    return work.room = finish(work, walk.halfWidth, work.strip);
   }
 
   private start(walk: WalkPolyline, stamp: number): Work {
@@ -59,8 +74,11 @@ export class CrowdRoom {
     const nodes = new Float32Array(count * ROOM_STRIDE), a: [number, number, number] = [0, 0, 0], b: [number, number, number] = [0, 0, 0];
     for (let i = 0; i < count; i++) {
       const s = i * step, at = i * ROOM_STRIDE;
-      along(walk, s, a);
-      nodes.set(a, at);
+      // A corner is walked as a curve.
+      for (let j = -2; j <= 2; j++) {
+        along(walk, s + j * ROUND / 2, a);
+        for (let k = 0; k < 3; k++) nodes[at + k] = nodes[at + k]! + a[k]! / 5;
+      }
       along(walk, s - TURN, a);
       along(walk, s + TURN, b);
       const dx = b[0] - a[0], dz = b[2] - a[2], length = Math.hypot(dx, dz) || 1;
@@ -74,17 +92,36 @@ export class CrowdRoom {
       for (let j = -EVEN; j <= EVEN; j++) sum += steps[Math.max(0, Math.min(count - 1, i + j))]![k]!;
       nodes[i * ROOM_STRIDE + k * 2] = nodes[i * ROOM_STRIDE + k * 2]! + sum / (2 * EVEN + 1);
     }
-    const strip = nodes.slice(), half = Math.max(APART / 2, walk.halfWidth);
+    const [from, to] = this.own(walk, count, step), strip = nodes.slice(), half = Math.max(APART / 2, walk.halfWidth);
     for (let i = 0; i < count; i++) {
       strip[i * ROOM_STRIDE + 5] = -half;
       strip[i * ROOM_STRIDE + 6] = half;
     }
-    return { stamp, nodes, count, step, next: 0, free: new Uint8Array(count * ACROSS), strip: { nodes: strip, count, step, narrow: half * 2, wide: half * 2 } };
+    return { stamp, nodes, count, step, next: 0, free: new Uint8Array(count * ACROSS), strip: { nodes: strip, count, step, narrow: half * 2, wide: half * 2, from, to } };
+  }
+
+  private lines(): ReturnType<typeof lineIndex> {
+    return this.known ??= lineIndex(this.index.polylines.map((poly) => Array.from(poly.cumLen, (_, i): Point2 => [poly.points[i * 3]!, poly.points[i * 3 + 2]!])), 12);
+  }
+
+  // The longest part of a walk that no longer walk runs along or across.
+  private own(walk: WalkPolyline, count: number, step: number): [from: number, to: number] {
+    const { polylines } = this.index, self = this.place(walk), at: [number, number, number] = [0, 0, 0];
+    const longer = polylines.flatMap((other, i) => (other.length > walk.length || (other.length === walk.length && i < self))
+      && other.minX < walk.maxX + 1 && other.maxX > walk.minX - 1 && other.minZ < walk.maxZ + 1 && other.maxZ > walk.minZ - 1 ? [i] : []);
+    let from = 0, best: [number, number] = [0, 0];
+    for (let i = 0; i <= count; i++) {
+      along(walk, i * step, at);
+      const p: Point2 = [at[0], at[2]];
+      if (i < count && !longer.some((line) => this.lines().near(p, YIELD, line))) continue;
+      if (i - 1 - from > best[1] - best[0]) best = [from, i - 1];
+      from = i + 1;
+    }
+    return [best[0] * step, best[1] * step];
   }
 
   // Which places across the walk are open ground (1) and which of them hold something to walk round (2).
   private look(walk: WalkPolyline, work: Work, node: number): void {
-    this.lines ??= lineIndex(this.index.polylines.map((poly) => Array.from(poly.cumLen, (_, i): Point2 => [poly.points[i * 3]!, poly.points[i * 3 + 2]!])), 12);
     const { nodes, free } = work, at = node * ROOM_STRIDE, first = node * ACROSS + SIDE;
     const x = nodes[at]!, z = nodes[at + 2]!, nx = nodes[at + 3]!, nz = nodes[at + 4]!;
     const [sx, sz] = this.ground.shift(x, z), strip = Math.floor(walk.halfWidth / SAMPLE);
@@ -92,8 +129,9 @@ export class CrowdRoom {
       const o = k * SAMPLE, inside = Math.abs(k) <= strip;
       if (this.ground.blocked(x + nx * o, z + nz * o, inside)) return false;
       if (inside) return true;
-      // The ground halfway to another walk is that walk's.
-      const other = this.lines!.near([x + nx * o - sx, z + nz * o - sz], Math.abs(o) - .02);
+      // The ground from halfway to another walk is that walk's, with room for a body between the two crowds.
+      const p = o + Math.sign(o) * APART / 2;
+      const other = this.lines().near([x + nx * p - sx, z + nz * p - sz], Math.abs(p) - .02);
       return !other || other.line === this.place(walk);
     };
     let from = 0;
@@ -101,7 +139,12 @@ export class CrowdRoom {
       if (open(k)) { from = k; break; }
       if (open(-k)) { from = -k; break; }
       if (k === Math.max(1, strip)) {
-        for (let i = -strip; i <= strip; i++) free[first + i] = 1;
+        const wide = Math.floor(CROSSING / SAMPLE);
+        for (const way of [1, -1]) for (let i = 0; i <= Math.max(strip, wide); i++) {
+          const o = way * i * SAMPLE;
+          if (i > strip && this.ground.wall(x + nx * o, z + nz * o)) break;
+          free[first + way * i] = 1;
+        }
         return;
       }
     }
@@ -128,7 +171,7 @@ function along(walk: WalkPolyline, distance: number, out: [number, number, numbe
 }
 
 // Picks one passage along the whole walk, the widest that hangs together, and smooths its edges.
-function finish({ nodes, free, count, step }: Work, halfWidth: number): WalkRoom {
+function finish({ nodes, free, count, step }: Work, halfWidth: number, { from: begin, to: end }: WalkRoom): WalkRoom {
   const spreads = [...ROWS.map((row) => Math.max(1, Math.round(row / step))), 0];
   const runs: [low: number, high: number][][] = [], best: number[][] = [], back: number[][] = [];
   for (let i = 0; i < count; i++) {
@@ -151,7 +194,7 @@ function finish({ nodes, free, count, step }: Work, halfWidth: number): WalkRoom
     runs.push(here);
     best.push([]);
     back.push([]);
-    here.forEach(([low, high], r) => {
+    here.forEach(([low, high]) => {
       let top = i ? -Infinity : 0, from = 0;
       if (i) runs[i - 1]!.forEach(([l, h], q) => {
         const shared = Math.min(h, high) - Math.max(l, low), score = best[i - 1]![q]! - (shared < 1 ? 60 + 10 * (1 - shared) : 0);
@@ -185,8 +228,8 @@ function finish({ nodes, free, count, step }: Work, halfWidth: number): WalkRoom
     const middle = (a[i]! + b[i]!) / 2, half = Math.max(APART / 2, (b[i]! - a[i]!) / 2), at = i * ROOM_STRIDE;
     nodes[at + 5] = middle - half;
     nodes[at + 6] = middle + half;
-    narrow = Math.min(narrow, half * 2);
+    if (i * step >= begin && i * step <= end) narrow = Math.min(narrow, half * 2);
     wide += half * 2 / count;
   }
-  return { nodes, count, step, narrow, wide };
+  return { nodes, count, step, narrow, wide, from: begin, to: end };
 }
