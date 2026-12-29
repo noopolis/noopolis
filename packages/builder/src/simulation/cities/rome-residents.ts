@@ -2,32 +2,10 @@
 // senators, magistrates, clients, shopkeepers, artisans, bankers, priests, vigiles, freedmen, slaves,
 // and nocturnal annona carters (following Lex Iulia Municipalis and Martial's Roman hourly rhythm).
 
-// S: senator/magistrate, C: client, M: merchant/artisan, P: priest, V: vigiles, F: freedman/slave, N: nocturnal carter.
-export type Stratum = "S" | "C" | "M" | "P" | "V" | "F" | "N";
+import { romeQuirinalFamilies, romeQuirinalHouseholds } from "./rome-quirinal-residents.ts";
+import type { RomanHousehold } from "./rome-resident-types.ts";
 
-export interface RomanResident {
-  id?: string;
-  name: string;
-  stratum: Stratum;
-  role: string;
-  place: string;
-  mode: "Walk" | "Horse" | "Cart" | "Boat";
-  trait: string;
-  civicRole: "consul" | "senator" | "praetor" | "aedile" | "vigil" | "civis";
-  patronHome?: string;
-  fountain?: string;
-  baths?: boolean;
-  shift?: [string, string];
-}
-
-export interface RomanHousehold {
-  id: string;
-  name: string;
-  district: string;
-  address: string;
-  kind: "domus" | "insula";
-  members: RomanResident[];
-}
+export type { RomanHousehold, RomanResident } from "./rome-resident-types.ts";
 
 export const romeHouseholds: readonly RomanHousehold[] = [
   // --- Forum Romanum & Capitoline (Regio VIII) ---
@@ -261,6 +239,9 @@ export const romeHouseholds: readonly RomanHousehold[] = [
     { name: "Helvius Unctor", stratum: "M", role: "Masseur of the Baths of Helena", place: "eq-thermae-helenianae", mode: "Walk", trait: "Patient", civicRole: "civis", shift: ["10:00", "19:00"] },
     { name: "Felix Topiarius", stratum: "M", role: "Hedge Cutter of the Horti Lamiani", place: "eq-horti-lamiani", mode: "Walk", trait: "Inventive", civicRole: "civis" },
   ] },
+
+  // --- Regiones VI-VII Quirinal, Viminal & Via Lata ---
+  ...romeQuirinalHouseholds,
 ];
 
 export const romeExtendedFamilies: readonly [string, string, string][] = [
@@ -280,6 +261,7 @@ export const romeExtendedFamilies: readonly [string, string, string][] = [
   ["domus-carinarum", "insula-vici-cyprii", "Quintus Fabius Monetarius and Publius Clodius Sandaliarius share Subura news along the Vicus Cyprius."],
   ["domus-spei-veteris", "domus-cispia", "Flavia Maxima Sessoriana and Aulus Licinius Hortensis plan the garden dinners of the Sessorium and the Horti Liciniani."],
   ["insula-fori-esquilini", "insula-tiburtina", "Gaius Livius Macellarius sells fish to Publius Sextilius Sipho and the mess of the second cohort."],
+  ...romeQuirinalFamilies,
 ];
 
 export const romeInterests: Readonly<Record<string, [hobby: string, goal: string]>> = {

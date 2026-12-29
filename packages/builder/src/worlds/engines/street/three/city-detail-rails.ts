@@ -17,7 +17,7 @@ import { beam, block, edgeFace, jitter, lerp2, pieces, spots, stripPiece } from 
 import type { DetailIndex, Line, TileItems } from "./city-detail-index.ts";
 import { inRegionalHall, islandRail, regionalSpan } from "./berlin-station-track.ts";
 import { builtPlatform, isFriedrichstrasse, islandTrack } from "./berlin-friedrichstrasse.ts";
-import { drawUnlessModel, hallTrackParts } from "./berlin-friedrichstrasse-model.ts";
+import { drawUnlessModel, hallTrackParts } from "./berlin-station-models.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { drawBerlinPlatformDetail, drawPlatformEdgeLines } from "./city-platform-detail.ts";
 import { clearPlatformHoleFoot } from "./city-platform-openings.ts";

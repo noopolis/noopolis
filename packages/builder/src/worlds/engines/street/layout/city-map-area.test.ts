@@ -36,7 +36,7 @@ test("Rome's Caelian district and landmarks are late and outer, its Aventine row
   assert.ok(outer.every((a) => a.late), "an outer row is also late, so a map cut to its core drops it");
   assert.ok(outer.some((a) => a.id === "caelian-district" && a.role === "district"));
   assert.ok(outer.some((a) => a.id === "lateran-basilica") && outer.some((a) => a.id === "porta-capena"));
-  assert.equal(outer.length, 30, "the Caelian's 28 outer rows plus the two Esquiline districts");
+  assert.equal(outer.length, 31, "the Caelian's 28 outer rows plus the two Esquiline districts and the Quirinal");
   assert.ok(!rome.areas.some((a) => a.outer && a.id.startsWith("aventine")), "no Aventine row is outer");
 });
 
@@ -47,11 +47,11 @@ test("a staged area is held only when the map's districts list includes its stag
   assert.deepEqual(ids(areasOn(staged, { bounds: [0, 10, 0, 20], core })), ["base"]);
 });
 
-test("Rome's Aventine, Caelian and Esquiline rows are late, and its base areas are not", () => {
+test("Rome's Aventine, Caelian, Esquiline and Quirinal rows are late, and its base areas are not", () => {
   const rome = findCityById("rome")!;
   const late = rome.areas.filter((a) => a.late);
   assert.ok(late.some((a) => a.id === "aventine" && a.role === "district"));
   assert.ok(late.some((a) => a.id === "porta-ostiensis"));
-  assert.equal(late.length, 47 + 28 + 17 + 24, "the Aventine's 47, Caelian's 28 and the Esquiline's 17 and 24 late rows");
+  assert.equal(late.length, 47 + 28 + 17 + 24 + 57, "the Aventine's 47, Caelian's 28, the Esquiline's 17 and 24 and the Quirinal's 57 late rows");
   assert.ok(!late.some((a) => a.id === "extent" || a.id === "pantheon"));
 });

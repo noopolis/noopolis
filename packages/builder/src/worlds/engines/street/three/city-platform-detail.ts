@@ -10,7 +10,8 @@ import type { Point2 } from "../../../shared/layout/index.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { rgb, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
 import { isFriedrichstrasse } from "./berlin-friedrichstrasse.ts";
-import { atHallEnds, drawUnlessModel, hallParts, hallPlatform, inHall } from "./berlin-friedrichstrasse-model.ts";
+import { FRIEDRICHSTRASSE_MODEL } from "./berlin-friedrichstrasse-model.ts";
+import { atHallEnds, drawUnlessModel, hallParts, hallPlatform, inHall } from "./berlin-station-models.ts";
 import { drawFriedrichstrasseFurniture } from "./berlin-platform-furniture.ts";
 import { drawBerlinHall } from "./berlin-halls.ts";
 import { stationHall } from "./berlin-station-hall.ts";
@@ -233,7 +234,7 @@ function drawPlatformPavingRelief(sink: BackdropSink, cover: MapCover, platY: nu
 function station(sink: BackdropSink, regional: boolean, spans?: Map<number, TileSpan>): void {
   if (renderLook() !== "detailed") return stationHall(sink, regional);
   stationRoof(sink, regional);
-  drawUnlessModel(spans, sink, true, () => {
+  drawUnlessModel(spans, sink, FRIEDRICHSTRASSE_MODEL, () => {
     outerGlass(sink, regional);
     stationShed(sink, regional);
     if (regional) for (const island of REGIONAL_ISLANDS) regionalIsland(sink, island);
@@ -244,14 +245,14 @@ function station(sink: BackdropSink, regional: boolean, spans?: Map<number, Tile
 export function drawBerlinPlatformDetail(sink: BackdropSink, map: CityMap, cover: MapCover, platY: number, spans?: Map<number, TileSpan>): void {
   if (map.city !== "berlin") return;
   if (isFriedrichstrasse(map.city, cover)) {
-    drawUnlessModel(spans, sink, true, () => islandDrains(sink, cover, platY));
+    drawUnlessModel(spans, sink, FRIEDRICHSTRASSE_MODEL, () => islandDrains(sink, cover, platY));
     station(sink, false, spans);
-    drawUnlessModel(spans, sink, true, () => drawFriedrichstrasseFurniture(sink, cover, platY));
+    drawUnlessModel(spans, sink, FRIEDRICHSTRASSE_MODEL, () => drawFriedrichstrasseFurniture(sink, cover, platY));
   } else {
     if (cover.name === "Berlin Friedrichstraße" && cover.box[1] < -280) {
       station(sink, true, spans);
     }
-    drawBerlinHall(sink, map, cover);
+    drawUnlessModel(spans, sink, hallPlatform(map.city, cover), () => drawBerlinHall(sink, map, cover));
     for (const part of hallParts(map.city, cover)) drawUnlessModel(spans, sink, part.inside, () => drawPlatformPavingRelief(sink, part.cover, platY));
   }
   if (cover.rings.length < 2) return;

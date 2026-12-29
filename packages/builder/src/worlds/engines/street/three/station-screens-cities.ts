@@ -11,6 +11,7 @@ import type { SceneryTrain } from "../layout/street-router-types.ts";
 import {
   amsterdamStationPlacements, amsterdamStationScreenInstances,
 } from "./station-screens-amsterdam.ts";
+import { berlinAlexanderplatzLiveInstances } from "./berlin-alexanderplatz-live.ts";
 import { berlinFriedrichstrasseLiveInstances } from "./berlin-friedrichstrasse-live.ts";
 import { berlinHbfLiveScreenInstances } from "./berlin-hbf-live-boards.ts";
 import {
@@ -46,7 +47,7 @@ export function cityStationScreenPlacements(cityId: string | undefined, map: Cit
 /** Builds live TrafficInstance meshes for the city's station screens, clocks and signs. */
 export function cityStationScreenInstances(ctx: StationScreenContext, cutawayFloor?: number | null): TrafficInstance[] {
   switch (ctx.cityId) {
-    case "berlin": return [...berlinHbfLiveScreenInstances(ctx, cutawayFloor), ...berlinFriedrichstrasseLiveInstances(ctx)];
+    case "berlin": return [...berlinHbfLiveScreenInstances(ctx, cutawayFloor), ...berlinFriedrichstrasseLiveInstances(ctx), ...berlinAlexanderplatzLiveInstances(ctx)];
     case "amsterdam": return amsterdamStationScreenInstances(ctx);
     case "paris": return parisStationScreenInstances(ctx);
     case "tokyo": return tokyoStationScreenInstances(ctx);
