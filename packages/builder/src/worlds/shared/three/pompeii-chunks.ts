@@ -73,7 +73,7 @@ vec3 pompeiiEarth(vec3 c,float code,vec2 p){
   float wide=texture(ancientTile,p*.0083+.4).g*.6+texture(ancientTile,p*.031).g*.4,tuft=texture(ancientTile,p*.47).g;
   vec3 meadow=mix(vec3(.43,.375,.27),mix(vec3(.41,.38,.235),vec3(.245,.265,.14),smoothstep(.44,.60,wide)),smoothstep(.34,.50,wide+.35*(tuft-.5)))*(.74+.50*tuft);
   float bare=1.-smoothstep(.015,.05,c.g-max(c.r,c.b)+.03);
-  vec3 field=mix(mix(c,grey*vec3(1.02,1.02,.66),.45),meadow,.12+.60*bare)*mix(.74,1.,smoothstep(500.,2600.,length(p)));
+  vec3 field=mix(mix(c,grey*vec3(1.06,1.,.68),.55),meadow,.10+.30*bare)*mix(.74,1.,smoothstep(500.,2600.,length(p)));
   field=mix(field,c,smoothstep(700.,3200.,length(p)));
   vec3 town=mix(c,grey*vec3(1.09,.99,.85),.85)*.74;
   town=mix(town,meadow,.62*smoothstep(.44,.60,wide+.25*(tuft-.5))*float(code==0.));
@@ -132,8 +132,8 @@ vec3 pompeiiPlaster(vec3 c,vec3 paint,vec2 p,float fp){
   old*=1.-.11*smoothstep(.50,.68,run);
   old*=1.-.12*(1.-smoothstep(0.,.006+.5*fp,abs(b-.5+.4*(a-.5))))*(1.-smoothstep(.004,.012,fp))*smoothstep(.54,.64,a);
   // Thin dark runs with a clear edge, and chips where the coat broke off: lime first, the brown core where it is deep.
-  float thin=texture(ancientTile,vec2(p.x*2.9+.3,p.y*.043)).g,sharpen=.012+fp*.5;
-  old*=1.-.13*smoothstep(.655,.655+2.*sharpen,thin+.16*(a-.5)+.10*broad)*(1.-smoothstep(.04,.14,fp));
+  float thin=texture(ancientTile,vec2(p.x*2.9+.3,p.y*.15)).g,sharpen=.012+fp*.5;
+  old*=1.-.12*smoothstep(.65,.65+3.*sharpen,thin+.16*(a-.5)+.10*broad)*(1.-smoothstep(.04,.14,fp));
   float loss=texture(ancientTile,p*.87+.13).g*.52+texture(ancientTile,p*2.6).g*.30+texture(ancientTile,p*.19+.7).g*.18-(red?.622:.668),chip=smoothstep(0.,sharpen*.5,loss)*(1.-smoothstep(.05,.16,fp));
   vec3 under=mix(vec3(.60,.545,.455),vec3(.40,.35,.285),smoothstep(.028,.028+sharpen*.5,loss))*(.84+.32*b)*(.62+.6*light+(red?.30:0.));
   old=mix(old,under*(1.-.30*(1.-smoothstep(0.,.014,loss))),chip);
