@@ -170,6 +170,7 @@
     }
   },
   "air": {"visibilityKm": 25, "angstrom": 0.8, "albedo": 0.95, "mixingM": 1300, "glow": "#dba474", "glowLevel": 0.55},
+  "plates": {"color": "#eceee8"},
   "landmarks": {
     "trump-doral": "doral/clubhouse",
     "legends-ballroom": "doral/ballroom",
