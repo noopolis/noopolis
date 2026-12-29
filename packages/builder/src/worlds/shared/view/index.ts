@@ -23,5 +23,5 @@ export * from "./street-foot-flow.ts";
 export * from "./street-rooms.ts";
 export * from "./street-world-navigation.ts";
 export * from "./thumbnail-surface.ts";
-export { cullBaseSpans, intersectSpans } from "./base-cull.ts";
+export { cullBaseSpans, intersectSpans, skylineReach } from "./base-cull.ts";
 export { drawRumorMoment } from "./rumor-cutaway.ts";

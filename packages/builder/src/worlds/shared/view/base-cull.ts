@@ -1,6 +1,6 @@
 // Frustum and sun-shadow span culling for a city's base SceneMesh (per place/district).
 // Districts outside both the camera frustum and the sun-shadow sweep submit zero triangles.
-import type { AxisView, SolidSpan, Vec3 } from "../layout/index.ts";
+import type { AxisView, EyeProjection, SolidSpan, Vec3 } from "../layout/index.ts";
 import { castsIntoView, eyeTileDistance, parallelDistance, type SceneMesh, type Span } from "../three/index.ts";
 
 function pushMerged(out: Span[], from: number, to: number): void {
@@ -11,9 +11,20 @@ function pushMerged(out: Span[], from: number, to: number): void {
 }
 
 function inCamera(camera: AxisView, span: SolidSpan): boolean {
-  return (camera.perspective
-    ? eyeTileDistance(camera, span.box, span.floor, span.ceiling)
+  const eye = camera.perspective, seen = eye && span.skyline && eye.skyline ? { ...camera, perspective: { ...eye, far: eye.skyline } } : camera;
+  return (eye
+    ? eyeTileDistance(seen, span.box, span.floor, span.ceiling)
     : parallelDistance(camera, span.box, span.floor, span.ceiling, false)) !== undefined;
+}
+
+/** How far an eye must see to show the mesh's farthest tower; nothing when they all stand in its usual reach. */
+export function skylineReach({ culledSpans }: SceneMesh, { eye, far }: EyeProjection): number | undefined {
+  let reach = far;
+  for (const { skyline, box: [l, r, n, f], ceiling } of culledSpans ?? []) if (skyline) {
+    const [x = 0, y = 0, z = 0] = eye;
+    reach = Math.max(reach, Math.hypot(Math.max(x - l, r - x), Math.max(z - n, f - z), ceiling - y));
+  }
+  return reach > far ? reach : undefined;
 }
 
 /** Filters `mesh.culledSpans` against `camera` and optional `sun`, keeping any un-indexed tail vertices visible. */
@@ -31,7 +42,7 @@ export function cullBaseSpans(
   for (const span of indexed) {
     if (span.first > cursor) pushMerged(visible, cursor, Math.min(span.first, count));
     const end = Math.min(span.end, count);
-    if (end > span.first) {
+    if (end > span.first && !span.hidden) {
       if (inCamera(camera, span)) pushMerged(visible, span.first, end);
       else if (sun && castsIntoView(camera, sun, span.box, span.floor, span.ceiling)) pushMerged(shadow, span.first, end);
     }

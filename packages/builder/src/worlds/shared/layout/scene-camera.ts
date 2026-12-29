@@ -15,6 +15,8 @@ export interface EyeProjection {
   focal: number;
   near: number;
   far: number;
+  /** How far a tower that is seen over the roofs is drawn, past `far` (the Detailed look). */
+  skyline?: number | undefined;
   /** A first-person shot keeps detail resident around this destination, including on approach. */
   walkingTo?: Vec3;
   /** Physical viewpoint for haze while the lens moves back to match the parallel map. */
@@ -24,6 +26,9 @@ export interface EyeProjection {
   /** The person looking through this eye, omitted from the drawing. */
   viewer?: string;
 }
+
+/** Where an eye's depth range ends. */
+export const drawnFar = ({ far, skyline }: EyeProjection): number => Math.max(far, skyline ?? 0);
 
 export interface AxisView {
   perspective?: EyeProjection | undefined;

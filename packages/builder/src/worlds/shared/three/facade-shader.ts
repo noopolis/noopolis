@@ -5,7 +5,8 @@ import { ancientFacadeChunk, classicalOpeningsChunk, romeOpeningsChunk, romeTrim
 import { FINISH_OFFSET } from "./ancient-ink.ts";
 import { ancientUniforms } from "./ancient-ground-chunks.ts";
 import { blockRoofChunk, blockWindowChunk, facadeDetailChunk, windowFade, windowMean } from "./facade-detail-chunks.ts";
-import { facadeInteriorChunkFor } from "./facade-interior-chunks.ts";
+import { facadeInteriorChunkFor, openWindowChunk } from "./facade-interior-chunks.ts";
+import { frontArchChunk, frontKindChunk, frontKindUniforms, frontWallChunk, frontWindowChunk } from "./front-kind-chunks.ts";
 import { houseColorFacadeChunk } from "./house-color-chunks.ts";
 import { facadeMaterialChunk } from "./material-pass-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
@@ -126,7 +127,7 @@ ${masonryChunk}
 #ifndef MODERN_ONLY
 ${ancientFacadeChunk}${detailed ? romeWallChunk : ""}
 #endif
-${detailed ? lampFieldChunk + "\n" : ""}${facadeInteriorChunkFor(detailed)}${facadeMaterialChunk}${detailed ? facadeDetailChunk + houseColorFacadeChunk : ""}
+${detailed ? lampFieldChunk + "\n" : ""}${facadeInteriorChunkFor(detailed)}${facadeMaterialChunk}${detailed ? frontKindUniforms + facadeDetailChunk + houseColorFacadeChunk : ""}
 // How much of a pixel w wide around x the interval [lo, hi] covers.
 float span(float x,float lo,float hi,float w){return clamp((min(hi,x+.5*w)-max(lo,x-.5*w))/w,0.,1.);}
 ${lodFadeChunk}
@@ -139,7 +140,7 @@ void main(){
   bool localFront=facadeMode>2.5&&style>.5&&style<3.5;
   bool zinc=localFront&&seed>=256.;
   bool stucco=localFront?(seed>=128.&&seed<256.):(facadeMode>1.5&&facadeMode<2.5&&style>.5&&style<2.5);
-  bool red=kind.z>.5;
+  bool red=kind.z>.5;${detailed ? frontKindChunk : ""}
   float along=max(face.x,0.),up=face.y,roof=face.z;
   vec3 rawN=cross(dFdx(point)*512.,dFdy(point)*512.);
   float lenN=length(rawN);
@@ -186,7 +187,7 @@ ${blockRoofChunk}
     y0=k<.5?0.:ground+(k-1.)*storey;
     h=k<.5?ground:storey;
   }
-  float col=floor(along),x=(fract(along)-.5)*bay,y=up-y0;
+  ${detailed ? frontArchChunk : ""}float col=floor(along),x=(fract(along)-.5)*bay,y=up-y0;
   float hw=min(.29,.34*bay),lo=.3,hi=1.12;
   bool door=false,arch=false,taberna=false,shutterClosed=false,shutterOpen=false;
 #ifndef MODERN_ONLY
@@ -205,7 +206,7 @@ ${classicalOpeningsChunk}${detailed ? romeOpeningsChunk : ""}  }
   else if(style<5.5){hw=min(.17,.3*bay);lo=roof-.5;hi=roof-.22;}
   else if(style<6.5){hw=min(.6,.36*bay);lo=.55;hi=1.15;}
   else{hw=.44*bay;lo=k<.5?.12:.22;hi=k<.5?1.46:1.06;}
-  if(stucco&&k>.5){hw=min(.25,.3*bay);lo=localFront?.12:.26;hi=1.1;}
+  if(stucco&&k>.5){hw=min(.25,.3*bay);lo=localFront?.12:.26;hi=1.1;}${detailed ? frontWindowChunk : ""}
   if(zinc){door=k<.5&&mod(col+seed,3.)<.5;hw=min(.23,.29*bay);lo=k<.5?.23:.12;hi=.91;}
 #endif
   // A red-light window door: a glass door from a step over the pavement, its room drawn behind it as geometry.
@@ -256,7 +257,7 @@ ${redTrimChunk}
   float outer=0.,pane=0.,clear=0.,sill=0.,shutterSide=0.; // clear: the pane without its glazing bars, all of which opens
   if(shows){
     if(arch){
-      float r=length(vec2(x,max(y-(hi-hw),0.)));
+      float r=length(vec2(x,${detailed ? "frontRise*max(y-(hi-hw/frontRise),0.)" : "max(y-(hi-hw),0.)"}));
       outer=span(y,lo,1e3,wy)*clamp((hw-r)/wx+.5,0.,1.);
       pane=span(y,lo+f,1e3,wy)*clamp((hw-f-r)/wx+.5,0.,1.);
     }else{outer=span(x,-hw,hw,wx)*span(y,lo,hi,wy);pane=span(x,-hw+f,hw-f,wx)*span(y,lo+f,hi-f,wy);}
@@ -370,6 +371,7 @@ ${windowFade}
     }
   }
 #endif
+  ${detailed ? frontWallChunk : ""}
   if(house)detail=mix(detail,pompeii?wood:trim,span(up,roof-(pompeii?.055:.14),roof+1.,wy)*fine);
   detail=mix(detail,wood,shutterSide*fine);
   detail=mix(detail,trim,max(sill,outer)*fine);
@@ -383,16 +385,7 @@ ${windowMean}
   // The pane opens onto the red room drawn behind it. The frame and the distant red read stay.
   if(redLit&&nightGlow>.4&&pane>.6&&max(tube,blackLight)*fine<.5) discard;
 #endif
-  // A window someone has opened, its leaves drawn swung out: the lit room drawn behind it shows through, bars and all.
-  if(openArea.w>0.&&k>.5&&k<32.5&&clear>.6){
-    vec2 g=(point.xz-openArea.xy)/openArea.z;
-    if(min(g.x,g.y)>=0.&&max(g.x,g.y)<openArea.w){
-      vec4 b=floor(texelFetch(openGrid,ivec2(g),0)*255.+.5);
-      float s=k-1.,c=floor(s/8.),v=c<.5?b.x:c<1.5?b.y:c<2.5?b.z:b.w;
-      if(mod(floor(v/exp2(mod(s,8.))),2.)>.5) discard;
-    }
-  }
-  fragColor=vec4(skyTint(colour),opacity);
+${openWindowChunk}  fragColor=vec4(skyTint(colour),opacity);
 }`;
 }
 
