@@ -7,7 +7,7 @@ import { GROUND_Y, RAILWAY_PLATFORM_Y, TRACK_Y } from "../layout/city-map-levels
 import { pointInRing, projectOnSegment } from "../layout/city-map-plane.ts";
 import { shedFrames } from "../layout/city-map-sheds.ts";
 import { amsterdamStationPaving, drawAmsterdamStationPlatform } from "./amsterdam-station-platform.ts";
-import { inAmsterdamHall } from "./amsterdam-train-hall.ts";
+import { inAmsterdamHall, underAmsterdamHall } from "./amsterdam-train-hall.ts";
 import { BackdropSink, GroundSink } from "./city-backdrop-sink.ts";
 import { LAYERS } from "./city-ground-layers.ts";
 import { trainShedBodies } from "./city-train-sheds.ts";
@@ -51,6 +51,14 @@ describe("the roofs of Amsterdam Centraal in the detailed look", () => {
     expect(inside()).toEqual([]);
     setRenderLook("detailed");
     expect(inside().sort()).toEqual(["Amsterdam Centraal IJboulevard", "Seinwachtershuis", "works"]);
+  });
+
+  it("leave out the map's fences below the platforms, and no other", () => {
+    const left = (): number => map.barriers.filter(({ points }) => underAmsterdamHall(map, points)).length;
+    expect(left()).toBe(0);
+    setRenderLook("detailed");
+    expect(left()).toBeGreaterThan(8);
+    expect(left()).toBeLessThan(20);
   });
 
   it("pave the platforms by the tracks, with a railing round every opening", () => {

@@ -2,12 +2,12 @@
 // lattice arches, a band of frosted glass low on each side, grey boards above it and a raised light along the ridge.
 import { renderLook } from "../../../core/index.ts";
 import { illuminated, type MeshSink } from "../../../shared/three/index.ts";
-import { orientedBox, type Point, type Point2 } from "../../../shared/layout/index.ts";
+import { inFootprint, orientedBox, type Point, type Point2 } from "../../../shared/layout/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import type { MapBuilding } from "../layout/city-map-buildings.ts";
 import { GROUND_Y, RAILWAY_PLATFORM_Y } from "../layout/city-map-levels.ts";
-import { ribStations, shedColumns, shedLamps, type ShedFrame } from "../layout/city-map-sheds.ts";
+import { ribStations, shedColumns, shedFrames, shedLamps, type ShedFrame } from "../layout/city-map-sheds.ts";
 import { triangulate } from "./city-backdrop-sink.ts";
 
 type P3 = readonly [number, number, number];
@@ -43,6 +43,17 @@ export function inAmsterdamHall(map: CityMap, building: MapBuilding): boolean {
   const { lo, hi } = orientedBox(building.rings[0] ?? []);
   return hi[0] - lo[0] > metres(300) && hi[1] - lo[1] < metres(4);
 }
+
+const roofs = new WeakMap<CityMap, readonly (readonly (readonly Point2[])[])[]>();
+function underRoof(map: CityMap, p: Point2): boolean {
+  let rings = roofs.get(map);
+  if (!rings) roofs.set(map, (rings = shedFrames(map).map(({ building }) => building.rings)));
+  return rings.some((ring) => inFootprint(p, ring));
+}
+
+/** The map's fences between two stairs stand on the ground below the hall's platforms, which have railings of their own. */
+export const underAmsterdamHall = (map: CityMap, points: readonly Point2[]): boolean =>
+  amsterdamHall(map) && points.every((p) => underRoof(map, p));
 
 interface Arch { at(a: number, side: 1 | -1, angle: number, over?: number): Point; from: number; to: number }
 

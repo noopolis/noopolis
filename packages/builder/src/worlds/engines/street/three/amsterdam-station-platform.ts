@@ -15,7 +15,7 @@ import { Layer } from "./city-ground-layers.ts";
 import { amsterdamHall } from "./amsterdam-train-hall.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
-const ASPHALT = rgb("#474541"), SIDE = rgb("#5a5751"), COPING = rgb("#85827a"), BLOCK = rgb("#cfccc2"), RIB = rgb("#a39e91"), GROOVE = rgb("#5d5a52"), BALLAST = rgb("#6f6b65");
+const ASPHALT = rgb("#474541"), SIDE = rgb("#5a5751"), COPING = rgb("#85827a"), BLOCK = rgb("#cfccc2"), RIB = rgb("#a39e91"), GROOVE = rgb("#5d5a52"), BALLAST = rgb("#4f4c47");
 const STEP = rgb("#55524b"), RISER = rgb("#3a3833"), WELL = rgb("#15140f"), RAIL = rgb("#3b403f"), PANEL = rgb("#7d8a8f");
 const TRACK_REACH = metres(2.7), RAILING = metres(1.05), RISE = metres(0.17);
 
@@ -91,7 +91,7 @@ export function amsterdamStationPaving(ground: GroundSink, map: CityMap, cover: 
   }
   // Dark down in the openings, where the stairs go on under the tracks.
   const dark = (corners: readonly Point2[]): void => ground.polygon(Layer.raisedTrack, [corners], GROUND_Y + 0.045, WELL, floor);
-  edges.forEach((edge, i) => { if (isWell(edges, i)) dark(wellOf(edge, edges.at(i - 1)!.length + metres(0.06), inward)); });
+  edges.forEach((edge, i) => { if (isWell(edges, i)) dark(wellOf(edge, deepOf(edges, i) + metres(0.1), inward)); });
   for (const hole of openingsOf(cover)) dark(hole);
 }
 
@@ -104,7 +104,7 @@ export function drawAmsterdamStationPlatform(sink: BackdropSink, map: CityMap, c
   for (let i = 0; i + 1 < closed.length; i++) edgeFace(sink, closed, i, GROUND_Y, y, SIDE);
   edges.forEach((edge, i) => {
     if (edge.kind !== "side") return;
-    if (isWell(edges, i)) flight(sink, wellOf(edge, edges.at(i - 1)!.length, inward), y, true);
+    if (isWell(edges, i)) flight(sink, wellOf(edge, deepOf(edges, i), inward), y, true);
     else if (!isWellSide(edges, i)) {
       // It stops short of the platform's edges, clear of the trains.
       const short = metres(0.4) / edge.length;
@@ -124,6 +124,9 @@ function isWell(edges: readonly Edge[], i: number): boolean {
   return edge.kind === "side" && edge.length > metres(3) && edge.length < metres(16) &&
     [edges.at(i - 1)!, edges[(i + 1) % edges.length]!].every((side) => side.kind === "side" && side.length < metres(4.5) && square(edge, side));
 }
+
+// How far an opening reaches in from the middle line: one of its short sides may be cut by a pillar.
+const deepOf = (edges: readonly Edge[], i: number): number => Math.max(edges.at(i - 1)!.length, edges[(i + 1) % edges.length]!.length);
 
 function isWellSide(edges: readonly Edge[], i: number): boolean {
   const edge = edges[i]!;
