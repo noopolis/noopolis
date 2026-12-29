@@ -349,7 +349,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
           crowdAt: layer.frame.crowd?.at,
           parkedAt: layer.frame.parkedAt,
           flowsByProfile: layer.frame.flows?.byProfile ?? layer.frame.crowd?.byProfile,
-          seed: project.id, ...road,
+          seed: project.id, cycleClock: crowdClock(renderTick, layer.frame.tickSeconds), residentScale: street, ...road,
         }, visibleGroundBounds(camera, ROAD_Y, 16), road.tick, scale, architecture)
         : vehicleTraffic;
       const map = city.mapCity && cityMapLoaded(city.mapCity) ? cityMapFor(city.mapCity, city.mapArea) : undefined;
