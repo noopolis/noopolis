@@ -99,7 +99,7 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
     float seen=sharp(.3,px),tone=hash(b.xy+5.),seam=joint(b.z,.0052,px)*seen,lip=joint(b.z,.017,px)*seen-seam;
     float bed=texture(ancientTile,vec2(u.x*.32+tone,u.y*1.45)).g-.5;
     // Old travertine under feet: as dark as the basalt beside it, on average, and no two stones alike.
-    c*=vec3(.565,.565,.58)*(.83+.30*mix(.5,tone,seen)+.24*bed*sharp(.12,px)+.55*mottle+.22*grit);
+    c*=vec3(.47,.47,.485)*(.83+.30*mix(.5,tone,seen)+.24*bed*sharp(.12,px)+.55*mottle+.22*grit);
     c*=1.-.10*lip;
     c=mix(c,vec3(.235,.205,.165),seam*.85);
     float lie=smoothstep(.40,.74,noise(p*.62+5.)*.7+noise(p*2.3)*.3+.45*(near.g-.5));
