@@ -98,7 +98,10 @@ function distillEvents(
   const departures = new Set(events.filter((e) => e.kind === "presence.left").flatMap((e) => e.cause_event_ids ?? []));
   for (let i = 0; i < events.length; i++) {
     const e = events[i]!;
-    if (e.kind === "navigation.closed" || e.kind === "navigation.opened") {
+    if (e.kind === "road.accident") {
+      out.push({ id: e.event_id ?? "accident-" + tick, minute, absMinute, tick, kind: "world",
+        title: e.payload.content || "Traffic accident", detail: "Emergency services responding" });
+    } else if (e.kind === "navigation.closed" || e.kind === "navigation.opened") {
       const road = (e.target && input?.settings.roadLabels?.[e.target]) || e.target || "Street section";
       out.push({
         id: e.event_id ?? `${e.kind}-${tick}-${i}`,

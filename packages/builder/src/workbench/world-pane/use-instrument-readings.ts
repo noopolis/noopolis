@@ -1,6 +1,6 @@
 // Feeds the place readings from the live frame notes while the world plays, and keeps the installed instruments per project.
 import * as React from "react";
-import { CASE_LEVELS, DEFAULT_OPTIONS, HEALTH_THRESHOLDS, type InstrumentOptions, type ReadingVitals } from "../shared/index.ts";
+import { CASE_LEVELS, DEFAULT_OPTIONS, HEALTH_THRESHOLDS, incidentPoint, type InstrumentOptions, type ReadingVitals } from "../shared/index.ts";
 import type { Reading, SavedReports, SavedWindows } from "../shared/index.ts";
 import { PlaceReadingStore, type ReadingAgent, type ReadingFrame, type Sampling } from "../shared/index.ts";
 
@@ -115,12 +115,19 @@ function saveWindows(projectId: string, store: PlaceReadingStore): void {
   } catch { /* storage is full or off: the windows stay in this page only */ }
 }
 
+export type DirectoryFrame = ReadingFrame & { incidents?: { at: [number, number]; street: string; time: string }[] };
+
 /** A live frame note read as readings input, or null when the note is not for this project. */
-export function readingFrame(detail: unknown, projectId: string): ReadingFrame | null {
+export function readingFrame(detail: unknown, projectId: string): DirectoryFrame | null {
   if (!isRecord(detail) || detail.projectId !== projectId || typeof detail.tick !== "number" || !Array.isArray(detail.agents)) return null;
   const agents = detail.agents.flatMap((raw: unknown) => readingAgent(raw) ?? []);
   const vitals = readingVitals(detail.vitals);
-  return { tick: detail.tick, time: typeof detail.time === "string" ? detail.time : "", agents, ...(vitals && { vitals }), ...(num(detail.tickMinutes) && detail.tickMinutes > 0 && { tickMinutes: detail.tickMinutes }) };
+  const incidents = Array.isArray(detail.incidents) ? detail.incidents.flatMap((item: unknown) => {
+    const at = incidentPoint(item);
+    return at && isRecord(item) && typeof item.street === "string" && typeof item.time === "string"
+      ? [{ at, street: item.street, time: item.time }] : [];
+  }) : undefined;
+  return { ...(incidents && { incidents }), tick: detail.tick, time: typeof detail.time === "string" ? detail.time : "", agents, ...(vitals && { vitals }), ...(num(detail.tickMinutes) && detail.tickMinutes > 0 && { tickMinutes: detail.tickMinutes }) };
 }
 
 /** What this browser keeps per project: installed kinds, how often each reads and the one or two places each watches (none: the busiest). */

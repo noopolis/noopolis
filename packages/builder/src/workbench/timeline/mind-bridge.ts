@@ -2,7 +2,7 @@
 import { civicMoment, civicRoles, civicView, groupMeetings, ruleSentence, type Society } from "@noopolis/model";
 import { householdSleep } from "../../worlds/contract/index.ts";
 import * as React from "react";
-import { LIVE_SKY_EVENT, liveSky, withSteeredAgents } from "../shared/index.ts";
+import { LIVE_SKY_EVENT, liveSky, timeText, withSteeredAgents } from "../shared/index.ts";
 import { boardingLines, isBodyAct, type SessionInput } from "../../simulation/live/index.ts";
 import { frameTime, type FrameReply } from "./live-log.ts";
 
@@ -52,8 +52,12 @@ export function useMindBridge(worker: React.RefObject<Worker | null>, project: S
     const light = output.frame.daylight?.light;
     if (sky) window.dispatchEvent(new CustomEvent(LIVE_SKY_EVENT, { detail: liveSky(projectId, output.frame.tick, input.settings.startMinute, input.minutesPerTick, sky, light) }));
     const tick = output.frame.tick, time = frameTime(output, input) ?? "";
+    const road = output.frame.flows?.through?.road;
+    const incidents = road?.accidents.flatMap(({ contact, clear, at, street }) =>
+      contact <= tick - road.start && tick - road.start < clear
+        ? [{ at, street, time: timeText(minute - (tick - road.start - contact) * (tickMinutes ?? 1 / 60)) }] : []);
     const send = (): void => { window.dispatchEvent(new CustomEvent("noopolis-live-frame", { detail: { projectId, tick, time, agents, transit, moment,
-      ...(vitals && { vitals }), ...(tickMinutes && { tickMinutes }), ...(weather && { weather }), ...(civic && { civic }) } })); };
+      ...(incidents?.length && { incidents }), ...(vitals && { vitals }), ...(tickMinutes && { tickMinutes }), ...(weather && { weather }), ...(civic && { civic }) } })); };
     // A panel that opens after the frame (the Systems camera wall) asks for the newest one, so a paused world still shows.
     send();
     window.addEventListener("noopolis-live-frame-request", send);

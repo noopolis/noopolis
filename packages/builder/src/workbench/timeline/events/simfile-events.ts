@@ -2,7 +2,7 @@
 // recording keeps, which a local run writes to raw/noopolis-world-live-frames.jsonl) as rows, one per world event,
 // organization message and act result, and one for the tick itself.
 import type { ScannedTick } from "../../../simulation/live/index.ts";
-import { timeText } from "../../shared/index.ts";
+import { incidentPoint, timeText } from "../../shared/index.ts";
 import { field, oneLine, type EventDraft, type EventType, type Namer } from "./console-event.ts";
 
 type Loose = Readonly<Record<string, unknown>>;
@@ -18,7 +18,7 @@ export function simfileType(kind: string): EventType {
   if (kind === "population.decisions") return "tick";
   if (kind === "world.act") return "act";
   if (kind === "world.message" || kind === "world.dm" || kind.startsWith("transmission.")) return "message";
-  if (kind.startsWith("navigation.")) return "road";
+  if (kind === "road.accident" || kind.startsWith("navigation.")) return "road";
   return "sim";
 }
 
@@ -51,13 +51,14 @@ function simEvent(raw: unknown, tick: number, time: string | undefined, index: n
   } else if (kind === "population.decisions") text = "Population decisions · " + field(value, "seconds") + " seconds";
   else if (verbs[kind]) text = who + " " + verbs[kind] + " " + name(place || field(payload, "service") || target || "?");
   else if (type === "rule") text = (field(payload, "rule") || actor).replaceAll("_", " ") + (target ? " · " + name(target) : "");
+  else if (kind === "road.accident") text = field(payload, "content") || "Traffic accident";
   else if (type === "road") text = name(target) + (kind === "navigation.closed" ? " closed" : " reopened");
   else if (type === "message") text = who + (target ? " to " + name(target) : "") + " · " + (field(payload, "content") || field(payload, "value"));
   else if (type === "act") text = who + " · " + (field(payload, "act_id") || field(payload, "variable") || kind) + (field(payload, "value") ? " = " + field(payload, "value") : "");
   else text = kind + (actor ? " · " + name(actor) : "") + (target ? " → " + name(target) : "");
   const agent = actor && actor !== "@world" ? actor : undefined;
   const others = target && target !== place && type !== "road" ? [target] : undefined;
-  return { type, kind, tick, time, agent, others, place: place || undefined, text: oneLine(text), ref: { source: "simfile", tick, list: "events", index } };
+  return { type, kind, tick, time, ...(kind === "road.accident" && { location: incidentPoint(value) }), agent, others, place: place || undefined, text: oneLine(text), ref: { source: "simfile", tick, list: "events", index } };
 }
 
 /** Every row of one recorded tick, in the order Simfile reported them. */

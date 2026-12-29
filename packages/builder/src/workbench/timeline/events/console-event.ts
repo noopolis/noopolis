@@ -66,6 +66,7 @@ export interface EventDraft {
   others?: readonly string[] | undefined;
   /** Where it happened, by id. */
   place?: string | undefined;
+  location?: [number, number] | undefined;
   /** One line, names already resolved. */
   text: string;
   ref: EventRef;

@@ -128,6 +128,8 @@ export function eventLines(data: FrameReply, project: Society, input: SessionInp
       const destination = resolver.resolvePlace(placeId) ?? String(placeId);
       const verb = e.kind === "presence.left" ? " left " : " arrived at ";
       lines.push(lineFromParts(tick, time, [actor, verb, destination], actor));
+    } else if (e.kind === "road.accident") {
+      lines.push(lineFromParts(tick, time, [e.payload.content || "Traffic accident"]));
     } else if (e.kind === "navigation.closed" || e.kind === "navigation.opened") {
       const text = (input.settings.roadLabels?.[e.target ?? ""] || e.target) + (e.kind === "navigation.closed" ? " closed" : " reopened");
       lines.push(lineFromParts(tick, time, [text]));

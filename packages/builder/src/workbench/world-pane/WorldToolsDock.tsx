@@ -14,6 +14,7 @@ import { MeasureDock, OPEN_MEASURE_EVENT, type MeasureRequest } from "./MeasureD
 import { SystemsHost } from "./SystemsPanel.tsx";
 import { useClockLift } from "./clock-lift.ts";
 import { useInstrumentReadings } from "./use-instrument-readings.ts";
+import { IncidentResults } from "./IncidentResults.tsx";
 import { BuildingBar } from "./BuildingBar.tsx";
 import {
   buildWorldDirectory, filterWorldDirectory, readRecentDirectory, recentWorldDirectory, recordRecentDirectory,
@@ -305,6 +306,7 @@ export function WorldToolsDock({ project, ui }: WorldToolsDockProps): React.JSX.
                 ))}
               </div>
               <div className="v33-dock-body v33-find-results">
+                {filter !== "people" && <IncidentResults projectId={project.id} query={query} close={close} />}
                 {!query && recentMatches.length > 0 && (
                   <>
                     <small className="v33-dock-caption">Recently viewed</small>
