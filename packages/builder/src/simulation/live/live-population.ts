@@ -302,7 +302,7 @@ export function installPopulationCohorts(
     railBoardPlaces: boards, assignedPlaces,
     seed: settings.seed ?? world.clock.seed ?? project.id,
     availableModes: availableWorldModes(world),
-    startMinute: DAY_START, // openCrowdDay moves the day to the session's opening
+    startMinute: DAY_START, wholeDay: true, // openCrowdDay moves the day to the session's opening
     walkSpeedScale: speedScale,
     staggerWakeMinutes: 20,
   });

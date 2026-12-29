@@ -52,6 +52,8 @@ export interface CompilePopulationOptions {
   availableModes?: readonly string[] | undefined;
   /** Session start clock offset in minutes from midnight (default 0). */
   startMinute?: number | undefined;
+  /** The goals are a whole day's list from `startMinute` on, not what a session that starts then still has to come. */
+  wholeDay?: boolean | undefined;
   /** Scene units per metre (default 1 for 1 m/unit standalone worlds). */
   walkSpeedScale?: number | undefined;
   /** Deterministic morning wake-up spread in minutes so cohorts do not all plan on tick 0. */
@@ -213,7 +215,7 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
       const policyId = registerPolicy(policySpec, bucket.usePlanner ? "crowd-planner" : "crowd-habit");
 
       const loweredGoals = activities.map((activity) => {
-        const lowered = lowerGoal(activity, { home: homeAnchor, work: workAnchor }, allPlaces, avgLikes, avgAversion, startMinute);
+        const lowered = lowerGoal(activity, { home: homeAnchor, work: workAnchor }, allPlaces, avgLikes, avgAversion, startMinute, options.wholeDay);
         trackPlaces(lowered.at as string | Record<string, number>);
         if (Array.isArray(lowered.through)) {
           for (const entry of lowered.through) trackPlaces(typeof entry === "string" ? entry : String((entry as { at: string }).at));
