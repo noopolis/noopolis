@@ -38,8 +38,11 @@ const result = await build({
   plugins: [{ name: "street-planner", setup(builder) {
     builder.onResolve({ filter: /worlds\/contract\/index\.ts$/ }, args => args.importer.endsWith("/live-accidents.ts")
       ? { path: path.join(root, "src/worlds/engines/street/layout/street-accidents.ts") } : undefined);
-    builder.onResolve({ filter: /^\..*\.ts$/ }, args => args.importer.includes("/src/worlds/")
-      ? { path: path.resolve(args.resolveDir, args.path), sideEffects: false } : undefined);
+    builder.onResolve({ filter: /shared\/layout\/index\.ts$/ }, () => ({ path: "road", namespace: "street" }));
+    builder.onLoad({ filter: /^road$/, namespace: "street" }, () => ({
+      resolveDir: path.join(root, "src/worlds/shared/layout"),
+      contents: ["vehicle-sizes", "vehicle-motion", "car-crash", "car-crash-scene", "footprint-geometry"].map(name => 'export * from "./' + name + '.ts";').join("\n"),
+    }));
   } }],
   stdin: { contents: [
     // The exported module runs in Node, and the offline editor runs the same code in a worker.

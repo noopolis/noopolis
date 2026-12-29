@@ -7,7 +7,7 @@ import { crashPose, metres, roadVehicleSize, type CrashAppearance } from "../../
 import { readMotion } from "./street-accident-record.ts";
 import { roadCarBody } from "./street-accident-body.ts";
 import { sampleRoadRoute } from "./street-traffic-routes.ts";
-import type { RoadTrafficPose, ViewRoadTraffic } from "./street-traffic-placement.ts";
+import type { RoadTrafficPose, ViewRoadTraffic } from "./street-traffic-types.ts";
 
 const POLICE = 36, LEAVE = 88, HOOK = 123, TOW = 144, RELEASE = 166;
 const U = CITY_UNIT;
