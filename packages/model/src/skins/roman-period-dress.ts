@@ -40,7 +40,7 @@ export function periodOutfit({ role, woman, child, wealthy }: PeriodFacts): Outf
 
 // The crowd's shares of a street, in per cent (reconstructed): men of small means, citizens and freedmen, a few in the
 // toga, children, slaves, workers, women of the working households and matrons, and a few of the trades and callings
-// the city had (priests of Isis, soldiers passing through, actors, gladiators).
+// the city had (priests of Isis, soldiers passing through; actors and gladiators in their own places only).
 const crowd: readonly (readonly [OutfitId, number])[] = [
   ["tunica-poor", 16], ["tunica-citizen", 15], ["toga", 4], ["tunica-puer", 13], ["tunica-servus", 13], ["tunica-opifex", 13],
   ["tunica-femina", 12], ["stola-palla", 5], ["worker-cloak", 3], ["miles-sagum", 2], ["sacerdos-linen", 1], ["histrio", 1],
@@ -51,10 +51,14 @@ const cumulative = (() => {
   return crowd.map(([id, share]) => [id, (sum += share)] as const);
 })();
 
+// Stage dress stays in the theatre, and arms in the arena and the gladiators' school. The figures of those places have
+// an id picked for its dress, which ends in "~" and a number.
+const venueDress: readonly OutfitId[] = ["histrio", "gladiator-thraex", "gladiator-retiarius"];
+
 /** The garment set of an unnamed figure, by its id: the same id always wears the same. */
 export function periodCrowdOutfit(id: string): OutfitId {
-  const roll = dressHash(id) % 100;
-  return cumulative.find(([, upTo]) => roll < upTo)?.[0] ?? "tunica-poor";
+  const roll = dressHash(id) % 100, outfit = cumulative.find(([, upTo]) => roll < upTo)?.[0] ?? "tunica-poor";
+  return venueDress.includes(outfit) && !/~\d+$/.test(id) ? "tunica-citizen" : outfit;
 }
 
 /** The outfits of the unnamed crowd, with their per cent shares (for a check that adds up and wears no modern dress). */
