@@ -116,6 +116,8 @@ export interface FixtureOptions {
   colors?: Readonly<Record<string, string>>;
   // The figure the faces belong to, so a view can hide them (a fridge door while it stands open).
   figure?: string;
+  // The resident whose mattress and linen the open floor can show separately.
+  bedding?: string;
   // Raises everything over `to` (in the model's metres) by `by` and stretches what lies between `from` and `to` to
   // follow, so a chair's gas lift rises at its column and the rest keeps its shape.
   lift?: { from: number; to: number; by: number };
@@ -191,9 +193,16 @@ export function placeFixture(m: MeshSink, name: FixtureName, at: Point3, heading
     const y = p[i * 3 + 1]!, raised = lift ? y + lift.by * Math.min(1, Math.max(0, (y - lift.from) / (lift.to - lift.from))) : y;
     return [at[0] + x * cosine - z * sine, at[1] + height(sheet, raised, scale[1]), at[2] + x * sine + z * cosine];
   };
-  if (options.figure !== undefined) m.figure(options.figure);
+  let figure = options.figure;
+  if (figure !== undefined) m.figure(figure);
   for (let t = 0; t + 2 < indices.length; t += 3) {
     const a = indices[t]!, b = indices[t + 1]!, c = indices[t + 2]!;
+    if (options.bedding) {
+      const part = mesh.parts[partOf[a]!];
+      const layer = part === "duvet" || part === "sheet" ? "sheet" : part === "mattress" || part === "pillow" ? "pad" : undefined;
+      const next = layer && `bedding/${options.bedding}/${layer}`;
+      if (next !== figure) { m.figure(next ?? null); figure = next; }
+    }
     if (sheet.smooth) {
       m.face([corner(a), corner(b), corner(c)], paints[partOf[a]!]!, 1, [fields[a * 4]!, fields[b * 4]!, fields[c * 4]!]);
       continue;
@@ -203,7 +212,7 @@ export function placeFixture(m: MeshSink, name: FixtureName, at: Point3, heading
     m.face([corner(a), corner(b), corner(c)], paints[partOf[a]!]!, Math.round(f * 16) / 16);
   }
   if (options.image) drawImage(m, sheet, options.image, at, heading, scale);
-  if (options.figure !== undefined) m.figure(null);
+  if (figure !== undefined) m.figure(null);
   return true;
 }
 

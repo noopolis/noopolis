@@ -1,0 +1,72 @@
+import { smooth } from "../../core/index.ts";
+import { linenFrame, type BedMotion, type LinenState } from "../layout/index.ts";
+import { bell, binding, lerp, white, type RGB, type Vertex } from "./linen-geometry.ts";
+
+export interface Weight { x: number; scale: number; roll: number; head: number; hips: number; fold: number; side: number }
+
+export function weights(state: LinenState, people: ReadonlyMap<string, BedMotion>): Weight[] {
+  return state.plan.berths.map(bed => {
+    const sleep = people.get(bed.id), exit = sleep?.exit ?? 1, roll = sleep?.roll ?? 0;
+    const { unit } = linenFrame(bed), scale = bed.scale / unit, lane = bed.cover.offset / unit;
+    const side = Math.sign(lane) || 1;
+    const x = lane - (lane ? side * .125 * scale : 0);
+    return { x, scale, roll, side, head: 1 - smooth(.35, .58, exit), hips: 1 - smooth(.72, .94, exit), fold: sleep?.fold ?? 1 };
+  });
+}
+
+// The mattress top and its rounded boxing. A fitted cotton sheet makes way for the ticking on wash day.
+const cols = 30, rows = 32, rim = 4;
+const tick: RGB = [.84, .83, .78];
+export const mattressPatches = [[cols + 2 * rim, rows + 2 * rim]] as const;
+export function mattress(point: Vertex, width: number, people: Weight[], bare: number): void {
+  for (let j = -rim; j <= rows + rim; j++) {
+    const v = Math.max(0, -j, j - rows), z = -.272 + Math.min(rows, Math.max(0, j)) * 2.035 / rows;
+    for (let i = -rim; i <= cols + rim; i++) {
+      const u = Math.max(0, -i, i - cols), x = (Math.max(0, Math.min(i, cols)) / cols - .5) * (width - .055);
+      const edge = Math.max(u, v), drop = [0, .007, .019, .027, .148][edge]!;
+      let dent = 0;
+      for (const p of people) {
+        const dx = (x - p.x) / (.21 * p.scale);
+        dent += p.hips * bell(dx) * (.038 * bell((z - .48) / .32) + .022 * bell((z - .86) / .36));
+      }
+      const stripe = bare > .45 && (i + 1) % 4 === 0;
+      const shade = (stripe ? .86 : 1) - dent * 3 - (edge === 2 ? .18 : edge ? .09 : 0);
+      const round = .035 / Math.max(1, Math.hypot(u, v));
+      point(x + Math.sign(x) * u * round, -.006 - drop - dent - bare * .013,
+        z + Math.sign(z - .7) * v * round, bare > .45 ? tick : white, shade);
+    }
+  }
+}
+
+const across = 28, along = 18;
+// Case seams and wrinkles are cut once. Only compression and orientation change with a sleeper.
+const pattern = Array.from({ length: (across + 1) * (along + 1) }, (_, index) => {
+  const u = 2 * (index % (across + 1)) / across - 1, v = 2 * Math.floor(index / (across + 1)) / along - 1;
+  const edge = Math.max(Math.abs(u), Math.abs(v));
+  const crease = Math.sin(u * 23 + v * 3) * Math.sin(v * 12 - u * 7) + .6 * Math.sin(v * 28 + u * 12);
+  return { dx: u * (1 - .04 * v ** 4), dz: v * .207 * (1 - .048 * u ** 4),
+    fullness: Math.pow(Math.max(0, (1 - u ** 4) * (1 - v ** 4)), .52), color: edge > .995 ? binding : white,
+    left: .006 * bell((u + .77) / .04), right: .006 * bell((u - .77) / .04),
+    edge: .009 * crease * edge ** 4, wrinkle: .006 * Math.sin(18 * u + 2 * v),
+    top: .149 + .011 * Math.sin(u * 5 + v), tint: .975 + .035 * crease * edge };
+});
+export function pillowPatches(count: number): [number, number][] {
+  return Array.from({ length: count * 2 }, () => [across, along]);
+}
+
+export function pillows(point: Vertex, people: Weight[], width: number, straight: number): void {
+  for (const p of people) {
+    const side = p.side, half = Math.min(.38, width / people.length * .46);
+    const messy = (1 - straight) * (1 - p.head);
+    const cx = people.length === 2 ? side * Math.min(.402, width * .238) : p.x;
+    const yaw = side * (.015 + .157 * messy - .035 * p.roll), c = Math.cos(yaw), s = Math.sin(yaw);
+    for (const top of [1, -1]) for (const q of pattern) {
+      const dx = q.dx * half, x = cx + c * dx - s * q.dz, z = .014 + s * dx + c * q.dz + .064 * messy;
+      const dimple = p.head * .087 * bell((x - p.x + p.roll * .014) / .133) * bell((z - .02) / .128);
+      const caseFold = side < 0 ? q.left : q.right, ruffle = q.edge + q.wrinkle * messy;
+      const y = top > 0 ? q.top - dimple + caseFold : -.005;
+      point(x, lerp(.059 + ruffle, y, q.fullness) + top * .002 + ruffle * .33,
+        z, q.color, q.tint - dimple * 2 - (top < 0 ? .13 : 0) - caseFold * 9);
+    }
+  }
+}

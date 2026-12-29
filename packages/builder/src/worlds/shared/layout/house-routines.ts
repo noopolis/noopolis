@@ -14,7 +14,7 @@ import { ageGroup, bodyScaleOf, householdMeals, mealAt, type Person, type Societ
 export type HousePhase = "sleep" | "kitchen" | "living" | "day";
 // "cook": at the stove before dinner; "work": at the kitchen table on a laptop through the working day; the rest is the
 // day of someone who stays home (home-day.ts).
-export type HomeActivity = HousePhase | "bath" | "bedroom" | "cook" | "work" | StayActivity;
+export type HomeActivity = HousePhase | "bath" | "bedroom" | "cook" | "work" | "linen" | StayActivity;
 export type HouseRoomType = "bedroom" | "kitchen" | "living" | "bath";
 
 export interface HouseRoutineSpot {

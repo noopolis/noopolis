@@ -80,7 +80,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer, bodies.uniforms);
   const looks = new LookPipeline(renderer), canal = new CanalSurface();
   const landmarks = new LandmarkGlbLayer({ prepare: (object, lights) => renderer.compileAsync(object, camera, lights), renderer, sunUniforms: sun.uniforms, eyeDepth: camera.eyeDepth, cityUniforms: () => materials.cityUniforms() });
-  let streetCars: StreetCarLayer | null = null, library: PeopleDraws | null = null;
+  let room: SceneFrame["flat"], streetCars: StreetCarLayer | null = null, library: PeopleDraws | null = null;
   const materials = new SceneMaterials({ eyeDepth: camera.eyeDepth, ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   // People who wear authored characters draw as them once each is in (person-glb-layer.ts).
   const people = new PersonLayer({ load: loadCharacterFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights) }, materials.cityUniforms());
@@ -218,7 +218,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     const passes: readonly ModelPass[] = alpha >= 1 ? ["solid"] : ["depth", "blend"];
     for (const pass of passes) {
       if (parts.length) {
-        const material = materials.model(false, pass, alpha, indoor);
+        const material = room && indoor && pass === "solid" ? room.surface : materials.model(false, pass, alpha, indoor);
         for (const part of parts) emit(part, material);
       }
       if (instanced.length) {
@@ -307,7 +307,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       for (const batch of frame.traffic) moving(batch.alpha, batch.bodies);
       const dotMesh = frame.dots && frame.dots.count > 0 ? dots.prepare(frame.dots, frame.view, frame.reach, frame.lighting, cel ? null : visibility.active) : null;
       if (dotMesh) overlay.push(dotMesh);
-      for (const section of frame.layers) layer(section);
+      (room = frame.flat)?.emit(list, materials.model(false, "solid", 1, true)); for (const section of frame.layers) layer(section);
       if (frame.groundCut?.pool) pool(frame.groundCut.cavity, frame.groundCut.pool, fy);
       const casterSig = `${tileSig}:${casters.length}:${layerSpanSig(frame.base?.spans, frame.base?.shadowSpans)}:${layersSig(frame.layers)}:${trees.generation}:${props.generation}`;
       const deferShadow = uploadedTiles || (!!frame.backdrop && frame.backdrop.tiles.length === 0);
@@ -388,7 +388,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     characters: () => people.drawn(),
     landmarkReady: (id: string) => landmarks.ready(id),
     dispose() {
-      scene.clear(); models.dispose();
+      room = undefined; scene.clear(); models.dispose();
       for (const tile of [...tiles.keys()]) dropTile(tile);
       light.dispose();
       for (const part of [far, bodies, people, landmarks, dots, weather, sky, sun, moon, looks, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();

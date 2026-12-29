@@ -1,0 +1,93 @@
+// The same cloth from the sleeping pose to the laundry. The two sides share every vertex on their centre seam.
+import { smooth } from "../../core/index.ts";
+import type { LinenState } from "../layout/index.ts";
+import { bell, binding, lerp, white, type RGB, type Vertex } from "./linen-geometry.ts";
+import type { Weight } from "./linen-pad.ts";
+
+const cols = 68, rows = 46;
+export const coverPatches = [[cols, rows]] as const;
+const flax: RGB = [.804, .782, .724], selvedge: RGB = [.57, .55, .52], stripe: RGB = [.59, .66, .694];
+const tau = Math.PI * 2;
+const creases = new Float32Array((cols + 1) * (rows + 1) * 3);
+for (let i = 0, k = 0; i <= cols; i++) for (let j = 0; j <= rows; j++) {
+  const u = i * 2 / cols - 1, t = j / rows;
+  // Long shallow ridges trace the warp. Shorter diagonal folds fan out from the knees and the pulled corners.
+  const wave = u * 28 + Math.sin(t * 7 + u * 5) * 1.4, bias = 27 * t + u * 10 + 3 * Math.sin(u * 5 - t * 5);
+  creases[k++] = .006 * Math.sin(wave) + .003 * Math.sin(wave * 2 + t) + .003 * Math.sin(bias * 1.87 + u * 14);
+  creases[k++] = .035 * Math.sin(bias) + .017 * Math.cos(bias * 1.79 + 7 * u) + .017 * Math.sin(17 * u + 8 * t);
+  creases[k++] = .011 * Math.sin(bias + wave) + .006 * Math.sin(72 * t + u * 25);
+}
+
+export function hamper(state: LinenState, half: number): [number, number] {
+  const bed = state.plan.keeper;
+  return bed.cover.edge ? [bed.cover.edge * (half + .187), .274] : [Math.sign(bed.cover.offset || 1) * (half - .14), 2.04];
+}
+
+export function drape(point: Vertex, width: number, state: LinenState, people: Weight[], seconds: number): void {
+  const { straight, gather, basket } = state, half = width * .5;
+  const left = people[0]!, right = people[1] ?? left, edge = state.plan.keeper.cover.edge;
+  const [bx, bz] = hamper(state, half);
+  const scrunch = smooth(.05, .61, gather), release = smooth(.7, .97, gather);
+  const draw = Math.sin(Math.PI * straight), tuck = state.stage === "fresh" ? 1 - straight : 0;
+  const loaded = people.some(p => p.fold < 1);
+  const breath = Math.sin(seconds * .92);
+  for (let i = 0, k = 0; i <= cols; i++) {
+    const u = 2 * i / cols - 1, across = Math.abs(u), blend = smooth(-.35, .35, u);
+    const fold = lerp(left.fold, right.fold, blend);
+    const rumple = fold * (1 - straight);
+    const turn = lerp(left.roll, right.roll, blend);
+    const shoulder = loaded ? .395 : .276;
+    const reach = 1 - smooth(0, .6, Math.abs(u - edge));
+    const hem = lerp(shoulder, .97 + .215 * Math.sin(3 * u + .36) + .093 * Math.sin(8 * u + .7), rumple)
+      + .046 * turn * (1 - fold) + .032 * Math.sin(7 * u) * (1 - straight) - .08 * reach * draw;
+    const x = u * (half + .053) + .037 * turn * (1 - fold) * (1 - across);
+    const side = smooth(half - .041, half + .068, Math.abs(x)), drop = side ** 2 * .132;
+    const body = (p: Weight, shift: number, spread: number) => bell((x - p.x - p.roll * shift) / (p.scale * spread)) * (1 - p.fold);
+    const a = body(left, -.015, .225), b = body(right, -.015, .225);
+    const knees = Math.max(body(left, .083, .21), body(right, .083, .21));
+    const feet = Math.max(body(left, .045, .18), body(right, .045, .18));
+    const high = Math.max(a, b) * (.265 + .071 * Math.abs(turn) + .005 * breath);
+    for (let j = 0; j <= rows; j++) {
+      const t = j / rows, fine = creases[k++]!, deep = creases[k++]!, ridge = creases[k++]!;
+      const z = lerp(hem, 1.852, t) + .24 * deep * (1 - straight) - (j === 6 ? .011 : 0);
+      const envelope = Math.max(high * (1 - smooth(.52, .845, z)), knees * .32 * bell((z - .782) / .245),
+        feet * .204 * bell((z - 1.09) / .24));
+      const crest = Math.min(1, rumple * 1.6) * (1 - smooth(.55, 1, t));
+      const foldY = fine * (.27 + .86 * (1 - straight) + 1.4 * side) + (deep + ridge) * crest;
+      const back = .119 * smooth(1.746, 1.865, z);
+      const cuff = j === 0 ? -.013 : j < 6 ? .018 : j === 6 ? .008 : j === 7 ? -.005 : .002;
+      let y = .025 + envelope + Math.max(.001, .023 * crest + foldY) + .024 * crest + cuff - Math.max(drop, back);
+      y += (draw * .11 * (1 - t) + .126 * Math.sin(fold * Math.PI)) * (.34 + .66 * reach);
+      const pulled = .035 * rumple * (1 - t) * Math.sin(13 * u + t * 6);
+      const stripeRow = j === 5 || j === 10 || j === rows - 3;
+      const color = j === 0 || j === 6 || i === 0 || i === cols ? binding : stripeRow ? stripe : j < 7 ? white : j === 8 ? selvedge : flax;
+      const shade = .956 + fine * 2.2 + Math.min(0, foldY * 2) - side * .058 - (j === 7 ? .145 : 0);
+      if (scrunch === 0) { point(x + pulled, y, z, color, shade); continue; }
+      // Gather at the keeper's hands, then lower the bundle into the open basket. Fresh linen comes from the hands.
+      const rise = .155 + .102 * Math.sin(Math.PI * gather);
+      const bundle = .068 * Math.sin(t * Math.PI) + .036 * Math.cos(u * 4 + t * tau) + ridge;
+      const into = tuck ? 0 : release;
+      const tx = lerp(edge ? edge * (half - .104) : bx, bx, into);
+      const tz = lerp(edge ? .72 : 1.72, bz, into);
+      point(lerp(x, tx + .104 * u + ridge, scrunch),
+        lerp(y, lerp(rise, -.014, into) + bundle, scrunch),
+        lerp(z, tz + .187 * (t - .5) + .27 * deep, scrunch), color, shade * (.9 + deep));
+    }
+  }
+}
+
+const cane: RGB = [.68, .51, .345], reed: RGB = [.76, .602, .435];
+export const basketPatches = [[72, 22], [28, 16]] as const;
+export function laundry(point: Vertex, width: number, state: LinenState): void {
+  const [x, z] = hamper(state, width / 2);
+  for (let j = 0; j <= 22; j++) for (let i = 0; i <= 72; i++) {
+    const a = i * tau / 72;
+    const r = .127 + .017 * j / 22 + (j > 19 || j < 2 ? .009 : .004 * Math.cos(a * 18 + j * Math.PI));
+    point(x + r * Math.cos(a), -.309 + .318 * j / 22, z + r * Math.sin(a), (i + j) % 4 < 2 ? cane : reed, .77 + j * .01);
+  }
+  for (let j = 0; j <= 16; j++) for (let i = 0; i <= 28; i++) {
+    const a = i * tau / 28, r = j / 16;
+    point(x + .14 * r * Math.cos(a), -.245 + state.basket * (.26 - .026 * r + .02 * Math.sin(4 * a + 8 * r) * r), z + .14 * r * Math.sin(a),
+      state.basket ? white : cane, .84 - .09 * r);
+  }
+}

@@ -256,6 +256,7 @@ export interface LandmarkGlbDraw {
 }
 
 export interface SceneFrame {
+  flat?: import("./flat-room.ts").FlatRoom | undefined;
   view: AxisView;
   // The L1 radius around the origin that holds everything drawn; it sets the depth range.
   reach: number;

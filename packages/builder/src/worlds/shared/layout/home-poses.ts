@@ -76,6 +76,13 @@ export function homeActPose(act: HomeAct, r: RestSkeleton, place: RestPlace, v: 
         // Her weight on one hip, the other knee eased.
         p.pelvis = [0, 0, (v < .5 ? -1 : 1) * .06];
         return p;
+      case "linen": {
+        p.pelvis = [-.34, 0, 0];
+        p.chest = [-.56, 0, 0];
+        p.head = [-.18, 0, 0];
+        p.hands = [-1, 1].map(side => ({ at: [.31, (place.top ?? .31) + .09, side * .14], pole: [-.4, 0, side] })) as [HandGoal, HandGoal];
+        return p;
+      }
       case "freshen": {
         // At the bathroom basin: slight lean over the bowl, both hands inside the water stream under the tap.
         const front = place.front ?? .24, top = (place.top ?? .50) - .05;

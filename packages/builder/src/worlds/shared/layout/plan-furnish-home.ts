@@ -146,7 +146,7 @@ function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: 
     }
   }
   // The kit's bed carries its own bedding; the pillows' places still come from the bedding's measures.
-  const kitted = kitBed(m, x, z, frame, 2.29, modernBedding.mattress, quilt);
+  const kitted = kitBed(m, x, z, frame, 2.29, modernBedding.mattress, quilt, (room.sleepers ?? room.people)[0]?.id);
   if (!balcony) kitAt(m, "curtains", x, back + .055, Math.PI / 2, { scale: [Math.min(1, frame / 1.6), .84, 1] }, 1.07);
   if (!kitted) {
     legs(m, x, z, frame, 2.29, .14, .09, .07, "#7d5a44", .02);
