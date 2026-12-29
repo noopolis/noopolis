@@ -23,3 +23,17 @@ test("even after a long wait drivers stay behind a wreck until clearance", () =>
     assert.ok(pose.dist > 8);
   }
 });
+
+test("repainting a paused accident replaces transient obstacles and keeps the drivers", () => {
+  const drivers = roadDrivers();
+  drivers.begin(20);
+  drivers.enter({ id: "car", place: 0, length: 300, pace: 1, long: 2, metre: .42, tickSeconds: .8,
+    at: x => [x, 0, 0, 0], red: () => Infinity }, 0, false);
+  for (let i = 0; i < 50; i++) {
+    drivers.block(7, 0, 0, 2);
+    assert.ok(!drivers.free(7, 0, 1));
+    drivers.begin(20);
+    assert.ok(drivers.free(7, 0, 1));
+    assert.ok(!drivers.free(0, 0, 1));
+  }
+});
