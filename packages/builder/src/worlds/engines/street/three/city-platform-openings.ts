@@ -1,5 +1,6 @@
 // Elevated Berlin station platform opening structure (lined stairwells with steps and lift shafts)
 // drawn into viaduct ground tiles so mapped platform holes never expose an unguarded void.
+import { renderLook } from "../../../core/index.ts";
 import type { CityMap, MapCover } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { PLATFORM_OVER_TRACK, VIADUCT_DECK_THICK } from "../layout/city-map-levels.ts";
@@ -7,6 +8,7 @@ import { pointInRing } from "../layout/city-map-plane.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { rgb, triangulate, wallLight, type BackdropSink, type Point3 } from "./city-backdrop-sink.ts";
+import { builtPlatform } from "./berlin-friedrichstrasse.ts";
 import { beam, block } from "./city-detail-parts.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
@@ -33,27 +35,27 @@ export interface PlatformHoleFrame {
   readonly entrySign: 1 | -1;
 }
 
-const holeRingCache = new WeakMap<CityMap, readonly (readonly Point2[])[]>();
+const holeRingCache = new WeakMap<CityMap, { look: string; holes: readonly (readonly Point2[])[] }>();
 
 function berlinElevatedHoles(map: CityMap): readonly (readonly Point2[])[] {
+  const look = renderLook();
   let cached = holeRingCache.get(map);
-  if (!cached) {
+  if (cached?.look !== look) {
     const out: (readonly Point2[])[] = [];
     if (map.city === "berlin") {
       const elev = cityRailElevation(map);
       for (const cover of map.cover) {
         if (cover.kind !== "platform" || cover.rings.length < 2) continue;
         if (elev.platformYAt(cover) === undefined) continue;
-        for (let i = 1; i < cover.rings.length; i++) {
-          const hole = cover.rings[i];
+        for (const hole of builtPlatform(cover).rings.slice(1)) {
           if (hole && hole.length >= 3) out.push(hole);
         }
       }
     }
-    cached = out;
+    cached = { look, holes: out };
     holeRingCache.set(map, cached);
   }
-  return cached;
+  return cached.holes;
 }
 
 /** True when `(x, z)` lies inside an elevated Berlin platform stairwell or shaft opening. */

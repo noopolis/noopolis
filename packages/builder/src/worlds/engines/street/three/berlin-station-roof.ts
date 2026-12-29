@@ -14,7 +14,7 @@ const OUTER_GLASS = rgb("#5f6b70"), FRAME = rgb("#333a3e");
 type Line = readonly (readonly [number, number])[];
 const ending = (i: number, by: number): Line => shedFrame(i).map(([u, v]) => [v, u + by] as const);
 const WEST_END = ending(0, -0.3), EAST_END = ending(FRAMES - 1, 0.3);
-const WEST_LIGHTS: Line = [[-1.5, -63.9], [17, -64.4], [49, -68]], EAST_LIGHTS: Line = [[-2, 52.9], [14, 54.6], [42, 61.6]];
+const WEST_LIGHTS: Line = [[-1.5, -63.9], [17, -64.4], [49, -71.7]], EAST_LIGHTS: Line = [[-2, 52.9], [14, 54.6], [42, 61.6]];
 
 function along(line: Line, v: number): number {
   const i = v < line[1]![0] ? 1 : 2, [v0, u0] = line[i - 1]!, [v1, u1] = line[i]!;
@@ -31,8 +31,8 @@ const HALLS = [
 
 const SKIN = 0.16, STEP_LOW = 0.6, STEP_HIGH = 0.22, SPANS = 24;
 
-// The glazing as the street sees it: dark by day, in iron frames, just outside the panes that light the hall.
-function outerGlass(sink: BackdropSink, regional: boolean): void {
+/** The glazing as the street sees it: dark by day, in iron frames, just outside the panes that light the hall. */
+export function outerGlass(sink: BackdropSink, regional: boolean): void {
   const k = regional ? 2 : 0, out = regional ? 0.1 : -0.1, foot = regional ? -0.5 : 0.4;
   const light = wallLight(-Math.sin(stationYaw) * Math.sign(out), Math.cos(stationYaw) * Math.sign(out));
   for (let i = 0; i < FRAMES - 1; i++) {
@@ -64,7 +64,6 @@ function outerGlass(sink: BackdropSink, regional: boolean): void {
 /** Draws one hall's outer roof: the northern one of the S-Bahn or the wider southern one. */
 export function stationRoof(sink: BackdropSink, regional: boolean): void {
   const n = regional ? 1 : 0, hall = HALLS[n]!, bends = [0, 0.07, ...shedBends(regional).slice(1)];
-  outerGlass(sink, regional);
   for (const slope of [0, 1] as const) {
     const light = hall.light[slope];
     // A point of the slope: `t` from the western line to the eastern one, `f` from the eaves to the ridge.

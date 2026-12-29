@@ -3,7 +3,6 @@
 // bridges, or an elevated viaduct deck from city-transit-elevation.ts), concrete sleepers every 60 cm, two rails
 // at standard gauge, and catenary masts every 25 units with cantilever arms holding the contact and messenger
 // wires. Platforms stand raised with a white edge line, matching ground or elevated track height.
-import { signedArea } from "../layout/city-map-clip.ts";
 import { CITY_UNIT, WAY_BRIDGE, WAY_SIDING, WAY_TUNNEL } from "../layout/city-map-format.ts";
 import { BRIDGE_Y, GROUND_Y, RAILWAY_PLATFORM_Y, TRACK_Y, WAY_Y } from "../layout/city-map-levels.ts";
 import type { CityMap, MapCover } from "../layout/city-map-data.ts";
@@ -17,9 +16,10 @@ import { SIDEWALK_Y } from "./city-detail-streets.ts";
 import { beam, block, edgeFace, jitter, lerp2, pieces, spots, stripPiece } from "./city-detail-parts.ts";
 import type { DetailIndex, Line, TileItems } from "./city-detail-index.ts";
 import { inRegionalHall, islandRail, regionalSpan } from "./berlin-station-track.ts";
-import { isFriedrichstrasse, islandTrack } from "./berlin-friedrichstrasse.ts";
+import { builtPlatform, isFriedrichstrasse, islandTrack } from "./berlin-friedrichstrasse.ts";
+import { drawUnlessModel, hallTrackParts } from "./berlin-friedrichstrasse-model.ts";
 import { cityPalette } from "./city-palettes.ts";
-import { drawBerlinPlatformDetail } from "./city-platform-detail.ts";
+import { drawBerlinPlatformDetail, drawPlatformEdgeLines } from "./city-platform-detail.ts";
 import { clearPlatformHoleFoot } from "./city-platform-openings.ts";
 import { birHakeimRailLine, drawStationPlacePlatform } from "./station-place-glb.ts";
 
@@ -32,7 +32,6 @@ const metres = (m: number): number => m / CITY_UNIT;
 const POLE = rgb("#33403a"), WIRE = rgb("#262626");
 const BALLAST = rgb("#6f6254"), SLEEPER = rgb("#8f8a83"), TIMBER = rgb("#5b4738"), RAIL_TOP = rgb("#c3c7c9"), RAIL_SIDE = rgb("#5a3424");
 const DECK = rgb("#45413e"), MAST = rgb("#4f5559"), MAST_FOOT = rgb("#8a857d");
-const EDGE_WHITE = rgb("#ecebe4");
 const PORTAL_STONE = rgb("#7c7770"), PORTAL_MOUTH = rgb("#16181c");
 
 // Tram heights: the rails a little over the carriageway, the wire 5.5 m up.
@@ -309,11 +308,11 @@ function railwayPlatform(index: DetailIndex, cover: MapCover): boolean {
   return false;
 }
 
-function platform(sink: BackdropSink, index: DetailIndex, cover: MapCover): void {
-  const ring = cover.rings[0];
+function platform(sink: BackdropSink, index: DetailIndex, mapped: MapCover, spans?: Map<number, TileSpan>): void {
+  const cover = builtPlatform(mapped), ring = cover.rings[0];
   if (!ring || ring.length < 3) return;
   const elev = cityRailElevation(index.map);
-  const elevPlatY = elev.platformYAt(cover);
+  const elevPlatY = elev.platformYAt(mapped);
   if (elevPlatY !== undefined) {
     const cx = (cover.box[0] + cover.box[1]) / 2, cz = (cover.box[2] + cover.box[3]) / 2;
     if (elev.inLandmarkDeck(cx, cz)) return;
@@ -321,24 +320,15 @@ function platform(sink: BackdropSink, index: DetailIndex, cover: MapCover): void
   const d = cityPalette(index.map.city).detail;
   const railway = elevPlatY !== undefined || railwayPlatform(index, cover);
   const y = elevPlatY !== undefined ? elevPlatY + 0.001 : railway ? RAILWAY_PLATFORM_Y : SIDEWALK_Y + 0.0015;
-  if (elevPlatY !== undefined && isFriedrichstrasse(index.map.city, cover)) return drawBerlinPlatformDetail(sink, index.map, cover, y);
+  if (elevPlatY !== undefined && isFriedrichstrasse(index.map.city, cover)) return drawBerlinPlatformDetail(sink, index.map, cover, y, spans);
   if (drawStationPlacePlatform(sink, index.map, cover, elevPlatY)) return;
   if (elevPlatY === undefined) {
     for (const [a, b, c] of triangulate(cover.rings)) sink.triangle([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], d.platform);
     const closed = [...ring, ring[0]!];
     for (let i = 0; i + 1 < closed.length; i++) edgeFace(sink, closed, i, GROUND_Y, y, d.platformSide);
   }
-  const closed = [...ring, ring[0]!];
-  const inward = signedArea(ring) > 0 ? 1 : -1, stripes: [Rgb, number, number][] = [[EDGE_WHITE, 0.06, 0.04]];
-  // The tactile line only on platforms wide enough for one: twice the area over the perimeter is about the width.
-  let perimeter = 0;
-  for (let i = 0; i + 1 < closed.length; i++) perimeter += Math.hypot(closed[i + 1]![0] - closed[i]![0], closed[i + 1]![1] - closed[i]![1]);
-  if (railway && (2 * Math.abs(signedArea(ring))) / perimeter > 1.5) stripes.push([d.tactile, 0.34, 0.06]);
-  for (const [color, offset, width] of stripes) {
-    const [left, right] = ribbonEdges(ring, width / 2, inward * offset, true);
-    for (let i = 0; i + 1 < left.length; i++) stripPiece(sink, left, right, i, 0, 1, y + 0.0008, color);
-  }
-  if (elevPlatY !== undefined) drawBerlinPlatformDetail(sink, index.map, cover, y);
+  drawPlatformEdgeLines(sink, index.map, ring, y, railway ? d.tactile : undefined, spans);
+  if (elevPlatY !== undefined) drawBerlinPlatformDetail(sink, index.map, cover, y, spans);
 }
 
 export interface TunnelPortal { at: Point2; yaw: number; y: number }
@@ -391,9 +381,11 @@ function drawTilePortals(sink: BackdropSink, index: DetailIndex, items: TileItem
 
 /** The tram and railway tracks and platforms of one tile. */
 export function drawDetailRails(sink: BackdropSink, index: DetailIndex, items: TileItems, spans?: Map<number, TileSpan>): void {
-  for (const cover of items.platforms) drawHbfMarked(spans, sink, hbfReplacesPlatform(index.map, cover), () => platform(sink, index, cover));
+  for (const cover of items.platforms) drawHbfMarked(spans, sink, hbfReplacesPlatform(index.map, cover), () => platform(sink, index, cover, spans));
   for (const { line, segments } of items.rails)
     if (index.rails[line]!.kind === "tram") tram(sink, index, line, segments);
-    else for (const { replaced, part } of hbfTrackParts(index, line, segments)) drawHbfMarked(spans, sink, replaced, () => railway(sink, index, line, part));
+    else for (const { replaced, part } of hbfTrackParts(index, line, segments)) drawHbfMarked(spans, sink, replaced, () => {
+      for (const own of hallTrackParts(index.map, index.railLines[line]!, part)) drawUnlessModel(spans, sink, own.inside, () => railway(sink, index, line, own.part));
+    });
   drawTilePortals(sink, index, items);
 }

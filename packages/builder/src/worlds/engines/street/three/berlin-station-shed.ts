@@ -8,7 +8,7 @@ import { gutter, islandFitting } from "./berlin-station-hall.ts";
 
 const glaze = (hex: string): Rgb => { const [r, g, b] = rgb(hex); return [r, -1 - g, b]; };
 const IRON = rgb("#24292e"), STEEL = rgb("#3b4147"), DUST = rgb("#4c5258"), LINING = rgb("#cfc7b0"), STONE = rgb("#7c7870"), LEDGE = rgb("#6b675f");
-const ROOF_GLASS = glaze("#ebeae2"), SIDE_GLASS = glaze("#dfe3e4");
+const ROOF_GLASS = glaze("#ebeae2"), STRIP_GLASS = glaze("#ebeae1"), SIDE_GLASS = glaze("#dfe3e4");
 
 export const FRAMES = 17;
 export const EAVES = 9.4, SILL = 8.5, CHORD = 5.7;
@@ -104,6 +104,8 @@ function purlin(sink: BackdropSink, regional: boolean, south: boolean, i: number
 }
 
 function roofBay(sink: BackdropSink, regional: boolean, south: boolean, i: number): void {
+  // The rows of roof lights begin one bay from either end.
+  const lit = i > 0 && i < FRAMES - 2;
   const hall = hallOf(regional), [from, to] = hall.lights;
   const at = (t: number, f: number, dy = 0): Point3 => up(overHall(regional, south, i, t, f), shedHeight(f, regional) + dy);
   const sheet = (f0: number, f1: number, color: Rgb): void => {
@@ -111,13 +113,13 @@ function roofBay(sink: BackdropSink, regional: boolean, south: boolean, i: numbe
     for (let k = 1; k < cuts.length; k++) sink.quad(at(0, cuts[k - 1]!), at(1, cuts[k - 1]!), at(1, cuts[k]!), at(0, cuts[k]!), color);
   };
   sheet(0, hall.strip - 0.018, LINING);
-  sheet(hall.strip - 0.018, hall.strip + 0.018, ROOF_GLASS);
+  sheet(hall.strip - 0.018, hall.strip + 0.018, STRIP_GLASS);
   sheet(hall.strip + 0.018, from, LINING);
-  sheet(from, to, ROOF_GLASS);
+  sheet(from, to, lit ? ROOF_GLASS : LINING);
   sheet(to, 1, STEEL);
   for (const f of hall.purlins) purlin(sink, regional, south, i, f, 0, 0.26, 0.07, IRON);
   // The glazing bars run up the slope, and a pipe hangs along the bay below the boards.
-  for (let j = 1; j < 13; j++) {
+  for (let j = 1; lit && j < 13; j++) {
     const cuts = [from, ...shedBends(regional).filter((f) => f > from && f < to), to];
     for (let k = 1; k < cuts.length; k++) {
       sink.quad(at(j / 13, cuts[k - 1]!, -0.02), at(j / 13 + 0.006, cuts[k - 1]!, -0.02), at(j / 13 + 0.006, cuts[k]!, -0.02), at(j / 13, cuts[k]!, -0.02), IRON);
