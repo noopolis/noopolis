@@ -4,6 +4,7 @@
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { planeLight } from "../layout/city-map-roof-draw.ts";
 import { roofHeight, type RoofModel } from "../layout/city-map-roof-model.ts";
+import type { WorkSteps } from "../../../core/index.ts";
 import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
 import type { RoofLay } from "../../../shared/three/index.ts";
 import { rgb, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
@@ -29,13 +30,14 @@ function facing(sink: BackdropSink, [a, b, c, d]: readonly Point3[], normal: Poi
 
 /** The eaves over the open stretches (p to r, on the footprint's walls) of a building with a real roof. Where a stretch
  *  ends against a neighbour (no other open stretch goes on from it, or `touches` finds a neighbour's wall there), its
- *  eave draws back at 45 degrees, so it never reaches over the neighbour's ground. */
-export function drawEaves(sink: BackdropSink, model: RoofModel, rings: readonly (readonly Point2[])[], open: readonly (readonly [Point2, Point2])[],
-  covers: RoofCovers, touches: (q: Point2) => boolean = () => false): void {
+ *  eave draws back at 45 degrees, so it never reaches over the neighbour's ground. A step a stretch. */
+export function* drawEavesInSteps(sink: BackdropSink, model: RoofModel, rings: readonly (readonly Point2[])[], open: readonly (readonly [Point2, Point2])[],
+  covers: RoofCovers, touches: (q: Point2) => boolean = () => false): WorkSteps<void> {
   const ends = new Map<string, number>();
   for (const stretch of open) for (const q of stretch) ends.set(keyOf(q), (ends.get(keyOf(q)) ?? 0) + 1);
   const g = EAVE + GUTTER;
   for (const [p, r] of open) {
+    yield;
     const dx = r[0] - p[0], dz = r[1] - p[1], length = Math.hypot(dx, dz);
     const back = (q: Point2): number => ends.get(keyOf(q))! > 1 && !touches(q) ? 0 : 1, backP = back(p), backR = back(r);
     if (length < 0.3 + g * (backP + backR)) continue;

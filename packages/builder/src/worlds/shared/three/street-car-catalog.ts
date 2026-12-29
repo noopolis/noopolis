@@ -76,6 +76,8 @@ export interface StreetCarPlacement {
   readonly moving?: boolean;
   /** Stands at the edge of a canal, so the water mirrors it. */
   readonly quay?: boolean;
+  /** Has a plain car in its tile's props, which stands there wherever this one is not drawn. */
+  readonly plain?: boolean;
 }
 
 /** Exact horizontal clearance (metres) from point (px, pz) to a car oriented bounding box (rotY = -yaw). */

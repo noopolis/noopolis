@@ -305,8 +305,8 @@ export function photoFacadeLevels(map: CityMap, index: BackdropIndex, fromScale:
     const trim = roofTrimmer([...owned, ...around].filter((b) => (b.rings[0]?.length ?? 0) >= 3).map((b) => shellOf(b, index.outlineOf(b), map.city)));
     const sink = new BackdropSink(1 << 14, map.city), facades = new FacadeSink(1 << 14), spans = new Map<number, TileSpan>();
     yield* drawBuildingsInSteps(sink, { facades, red: index.red, screens: index.screens, spans }, owned, around, index.outlineOf,
-      { photoEdges, ringsBeside, finish: (to, shell) => {
-        trim(to, shell, photoEdges.get(shell.building.index));
+      { photoEdges, ringsBeside, *finish(to, shell) {
+        yield* trim(to, shell, photoEdges.get(shell.building.index));
         closeRoofBehind(to, shell, edgesByBuilding.get(shell.building.index) ?? []);
       } }, map);
     yield;
