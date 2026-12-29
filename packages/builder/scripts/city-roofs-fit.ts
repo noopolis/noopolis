@@ -9,7 +9,7 @@
 // frame (x along its long axis, z across, city-map-roof-model.ts RoofFrame), corners and slopes snapped as the file
 // writes them, so what is judged is what ships.
 // Units throughout (2.4 m each), heights above the ground.
-import { inRegion, pieceAt, planeAt, REGION_STEP, roofHeight, roofRange, SLOPE_STEP, type RoofModel, type RoofPiece, type RoofPlane } from "../src/worlds/engines/street/layout/city-map-roof-model.ts";
+import { inRegion, lowest, pieceAt, planeAt, REGION_STEP, roofHeight, roofRange, SLOPE_STEP, type RoofModel, type RoofPiece, type RoofPlane } from "../src/worlds/engines/street/layout/city-map-roof-model.ts";
 import { convexParts } from "../src/worlds/engines/street/layout/city-map-roof-draw.ts";
 import { earClip } from "../src/worlds/shared/layout/index.ts";
 
@@ -287,10 +287,10 @@ export function fitRoof(faces: readonly Face[], rings: readonly (readonly P[])[]
   if (!planed.length) return undefined;
   const footprint = Math.abs(shoelace(rings[0] ?? [])) - rings.slice(1).reduce((s, ring) => s + Math.abs(shoelace(ring)), 0);
   const judge: Judge = { samples: samplesOf(planed), rings: planed.map(({ face }) => ringOf(face)), worth: WORTH * Math.min(1, HOUSE_AREA / Math.max(footprint, 1e-6)) };
-  const cs = clusters(planed), one = single(cs, judge);
-  if (one.bad <= ACCEPT) return floored(one, planed, rings);
+  const cs = clusters(planed), one = single(cs, judge), done = (fit: Fit): Fit => floored(topped(fit, cs, rings), planed, rings);
+  if (one.bad <= ACCEPT) return done(one);
   const many = regional(cs, judge, rings, lo);
-  if (costOf(many.model, judge) < costOf(one.model, judge)) return floored(many, planed, rings);
+  if (costOf(many.model, judge) < costOf(one.model, judge)) return done(many);
   // A low annex can be the largest individual face on a complex building. When the
   // file budget leaves one flat plane, the median minimizes absolute vertical error.
   // Never pool heights across uncertain registrations or neighbouring BAG buildings.
@@ -304,7 +304,21 @@ export function fitRoof(faces: readonly Face[], rings: readonly (readonly P[])[]
       return { kind: "single", model, bad: badShare(model, samples) };
     }
   }
-  return floored(one, planed, rings);
+  return done(one);
+}
+
+// How far (units, 2.4 m) a piece may stand over the highest corner of the faces it was fitted to.
+const RISE = 1;
+// A steep face a hand wide sets a plane that climbs metres past it where the piece's region reaches on along the wall:
+// a flat plane at the highest corner measured on the piece's own faces stops it there.
+function topped(fit: Fit, cs: readonly Cluster[], rings: readonly (readonly P[])[]): Fit {
+  const tops = new Map(cs.map((c) => [c.plane, Math.max(...c.faces.flat().map((p) => p[2]))]));
+  const pieces = fit.model.pieces.map((piece): RoofPiece => {
+    const top = Math.max(...piece.planes.map((plane) => tops.get(plane) ?? Infinity));
+    const high = Math.max(...(piece.region ?? rings[0] ?? []).map(([x, z]) => lowest(piece.planes, x, z)));
+    return high > top + RISE ? { ...piece, planes: [...piece.planes, { ...piece.planes[0]!, h: top, gx: 0, gz: 0 }] } : piece;
+  });
+  return { ...fit, model: { ...fit.model, pieces } };
 }
 
 // Planes fitted to faces over part of a footprint run on over the rest and may fall below every real roof point, even
