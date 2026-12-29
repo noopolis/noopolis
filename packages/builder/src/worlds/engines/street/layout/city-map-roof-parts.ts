@@ -57,7 +57,7 @@ export interface RealRoofsFile extends CityRoofsFile {
   extraWalls?: number[];
   /** The arches of passages that a street photo shows: building, middle of one mouth and of the other (x, z), width, the
    *  heights at which the arch starts and ends, and the floor and the top of the building over it, ten by ten (in
-   *  TOWER_STEPs). */
+   *  TOWER_STEPs). A width of 0 is a flat bridge. */
   arches?: number[];
   /** Where the windows of such fronts stand: building, width of a window column, height of the ground floor and of the
    *  storeys over it (in TOWER_STEPs), four by four. */

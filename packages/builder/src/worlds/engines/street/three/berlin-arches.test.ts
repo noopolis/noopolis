@@ -4,6 +4,7 @@ import { loadCityRoofFaces } from "#city-maps";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { cityMap, type CityMap } from "../layout/city-map-data.ts";
+import { wallBay } from "../layout/facade-bays.ts";
 import { withRealRoofs } from "../layout/city-map-real-roofs.ts";
 import { SHADER_GRID, shaderHeight } from "../layout/surveyed-fronts.ts";
 import { drawPassageArches, mouthOf } from "./city-backdrop-arch.ts";
@@ -55,6 +56,19 @@ describe("the passages over Oberwallstrasse and the bridge over Französische St
       expect(floor).toBeCloseTo(GROUND_Y + house.base, 5);
       expect(shaderHeight(grid, 0)).toBe(SHADER_GRID.ground);
     }
+    // Three windows in one row over the whole front, as in the photos.
+    for (const i of [5033, 5039]) {
+      const house = roofed.buildings[i]!, { length } = mouthOf(house.rings[0]!, house.arch!.mouths[0]!)!;
+      expect(house.rings[0], String(i)).toHaveLength(4);
+      expect(length / wallBay(1, length, 100, house.grid!.bay)).toBeCloseTo(3, 6);
+    }
+  });
+
+  it("stay flat where the photo shows a flat bridge: the footbridge high over Dorotheenstrasse", () => {
+    const house = roofed.buildings[4497]!, points: number[] = [], m = (n: number): number => Math.round(n * CITY_UNIT * 10) / 10;
+    expect([m(house.base), m(house.top)]).toEqual([15.6, 18.7]);
+    drawPassageArches({ vertex: (x: number) => points.push(x) } as unknown as FacadeSink, shellOf(house, house, "berlin"), house.arch!);
+    expect(points).toEqual([]);
   });
 
   it("lie on a front in one line, not on a corner or away from the house", () => {

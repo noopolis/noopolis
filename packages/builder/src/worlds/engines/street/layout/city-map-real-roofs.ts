@@ -59,6 +59,12 @@ const ringsOf = (lattice: readonly (readonly number[])[]): Point2[][] => lattice
   return out;
 });
 
+/** A ring without the corners that lie within half a metre of the line between the two beside them. */
+const straightened = (ring: readonly Point2[]): Point2[] => ring.filter(([x, z], i) => {
+  const [ax, az] = ring.at(i - 1)!, [bx, bz] = ring[(i + 1) % ring.length]!;
+  return Math.abs((bx - ax) * (z - az) - (bz - az) * (x - ax)) > 0.2 * Math.hypot(bx - ax, bz - az);
+});
+
 // A building under the roof read for it.
 function putUnder(building: MapBuilding, { read, base, range }: ReadRoof): RoofModel {
   const roof = building.roofModel = heldRoof(read, base, building);
@@ -136,8 +142,9 @@ export function* withRealRoofsInSteps(map: CityMap, file: RealRoofsFile): WorkSt
   for (let i = 0; i + 9 < (file.arches?.length ?? 0); i += 10) {
     const known = buildings[local(file.arches![i]!)], [ax, az, bx, bz, width, spring, crown, base, top] = file.arches!.slice(i + 1, i + 10).map((n) => n * TOWER_STEP);
     if (!known) continue;
-    // Its roof is flat at the height of the photo: from the air the ground beside it blurs with it.
-    const over: MapBuilding = { ...known, roof: "flat", base: base!, top: top!, arch: { mouths: [[ax!, az!], [bx!, bz!]], width: width!, spring: spring!, crown: crown! } };
+    // Its roof is flat at the height of the photo: from the air the ground beside it blurs with it. Its windows stand in one
+    // row over the whole front.
+    const over: MapBuilding = { ...known, rings: known.rings.map(straightened), roof: "flat", base: base!, top: top!, arch: { mouths: [[ax!, az!], [bx!, bz!]], width: width!, spring: spring!, crown: crown! } };
     delete over.roofModel;
     buildings[known.index] = over;
   }

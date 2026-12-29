@@ -40,6 +40,7 @@ const curve = ({ width, spring, crown }: PassageArch, middle: number): { s: numb
   });
 
 export function drawPassageArches(sink: FacadeSink, shell: WallShell, arch: PassageArch): void {
+  if (!arch.width) return; // A flat bridge, with nothing under it.
   for (const mouth of arch.mouths) {
     const wall = mouthOf(shell.building.rings[0] ?? [], mouth);
     if (!wall || arch.width > wall.length) continue;
