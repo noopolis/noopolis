@@ -57,6 +57,9 @@ export async function zoomStats(pane: HTMLElement, people: readonly { id: string
     if (signal.aborted) return;
     panel.textContent = [...lines, "Measuring " + label + "..."].join("\n\n");
     const gaps: number[] = [], calls: number[] = [], tris: number[] = [];
+    const settle = performance.now() + 15000;
+    window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail: view() }));
+    while (!signal.aborted && Number(pane.dataset["mapTilesPending"]) > 0 && performance.now() < settle) await frame();
     let last = 0;
     for (let i = 0; i < 52; i++) {
       const now = await frame();
@@ -74,6 +77,7 @@ export async function zoomStats(pane: HTMLElement, people: readonly { id: string
   };
   await sample("City", () => ({ cityAnchor: null, zoom: .16, tilt: .72, yaw: 0 }));
   await sample("District", () => ({ cityAnchor: building.entrance, zoom: 2, tilt: .67, yaw }));
+  await sample("Block", () => ({ cityAnchor: [x + Math.sin(yaw) * 19, y + 13, z + Math.cos(yaw) * 19], yaw, tilt: .47, zoom: 56, captureFov: 55 }));
   await sample("Street", () => ({ cityAnchor: [x + Math.sin(yaw) * 3.2, y + 1.6 / CITY_UNIT, z + Math.cos(yaw) * 3.2], yaw, tilt: -.06, zoom: 56, captureFov: 55 }));
   if (signal.aborted) return;
   if (home) {
