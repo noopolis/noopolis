@@ -1,0 +1,158 @@
+// Draws library people of every size with one light, so nobody changes when a body size does. The far sizes have no
+// vertex attributes: corners and bones are read from two whole-number textures by the number of the corner.
+import { eyeDepth, eyeDepthUniform } from "../eye-depth.ts";
+import { lightChunk } from "../light-chunks.ts";
+import { personLightChunk } from "../person-light-chunks.ts";
+import { skyFragmentChunk, skyVertexChunk } from "../shader-chunks.ts";
+import { sunFragmentChunk, sunVertexChunk } from "../sun-chunks.ts";
+import { nearChunk, nearFragmentChunk, nearShadowChunk } from "./near-shader.ts";
+import { FRAMES_ACROSS, MOTION_WIDTH, SHAPE_WIDTH } from "./pack.ts";
+
+const poseChunk = `precision highp float; precision highp int;
+uniform highp isampler2D motionMap;
+in vec4 personAt;    // place, world units a metre
+in vec4 personTurn;  // the way ahead on the ground, room, size against life
+in vec4 personNow;   // two frames, the way between, how much of the frames before is left
+in vec4 personThen;  // two frames, the way between, the bone a thing hangs on
+void bone(float frame,int j,out vec4 q,out vec3 t){
+  int f=int(frame);
+  ivec2 p=ivec2((f%${FRAMES_ACROSS})*${MOTION_WIDTH / FRAMES_ACROSS}+j*2,f/${FRAMES_ACROSS});
+  q=vec4(texelFetch(motionMap,p,0))/32767.; t=vec3(texelFetch(motionMap,p+ivec2(1,0),0).xyz)*${(4 / 32767).toExponential(9)};
+}
+void mixed(vec3 frames,int j,out vec4 q,out vec3 t){
+  bone(frames.x,j,q,t);
+  if(frames.x==frames.y) return;
+  vec4 r; vec3 s; bone(frames.y,j,r,s);
+  q=mix(q,dot(q,r)<0. ? -r : r,frames.z); t=mix(t,s,frames.z);
+}
+vec3 turned(vec4 q,vec3 v){ return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v); }
+void posed(int j,vec3 p,vec3 n,out vec3 P,out vec3 N){
+  vec4 q; vec3 t;
+  mixed(personNow.xyz,j,q,t);
+  if(personNow.w>0.){ vec4 r; vec3 s; mixed(personThen.xyz,j,r,s); q=mix(q,dot(q,r)<0. ? -r : r,personNow.w); t=mix(t,s,personNow.w); }
+  q=normalize(q); P=turned(q,p)+t; N=turned(q,n);
+}
+// Their own frame (Z ahead, X to their left) in the world, metres to world units.
+vec3 placed(vec3 p){ return vec3(p.x*personTurn.y+p.z*personTurn.x,p.y,-p.x*personTurn.x+p.z*personTurn.y); }
+void body(vec3 p,vec3 n,ivec4 joints,vec4 weights,out vec3 P,out vec3 N){
+  vec3 a,b; P=N=vec3(0.);
+  for(int i=0;i<4;i++) if(weights[i]>0.){ posed(joints[i],p,n,a,b); P+=a*weights[i]; N+=b*weights[i]; }
+  P=personAt.xyz+placed(P)*personAt.w*personTurn.w; N=normalize(placed(N));
+}`;
+
+const farChunk = `uniform highp usampler2D shapeMap; uniform vec2 shapeSpan;
+in vec3 personPart;  // the first corner, how many, the size of a thing
+vec4 bytes(uint v){ return vec4(v&255u,v>>8&255u,v>>16&255u,v>>24); }
+vec3 unfold(vec2 e){ vec3 n=vec3(e,1.-abs(e.x)-abs(e.y)); if(n.z<0.) n.xy=(1.-abs(n.yx))*vec2(n.x<0.?-1.:1.,n.y<0.?-1.:1.); return normalize(n); }
+bool corner(out vec3 p,out vec3 n,out vec2 uv,out ivec4 joints,out vec4 weights,out uvec4 more){
+  if(float(gl_VertexID)>=personPart.y) return false;
+  int i=(int(personPart.x)+gl_VertexID)*2;
+  uvec4 a=texelFetch(shapeMap,ivec2(i%${SHAPE_WIDTH},i/${SHAPE_WIDTH}),0); more=texelFetch(shapeMap,ivec2((i+1)%${SHAPE_WIDTH},(i+1)/${SHAPE_WIDTH}),0);
+  p=vec3(a.x&65535u,a.x>>16,a.y&65535u)/65535.*shapeSpan.y+shapeSpan.x;
+  ivec2 e=ivec2(int(a.y<<8)>>24,int(a.y)>>24); n=unfold(vec2(e)/127.);
+  uv=vec2(a.z&65535u,a.z>>16)/65535.; joints=ivec4(bytes(a.w)); weights=bytes(more.x)/255.;
+  if(personThen.w>0.){ p*=personPart.z; joints=ivec4(int(personThen.w)); }
+  return true;
+}
+const vec4 AWAY=vec4(2.,2.,2.,1.);`;
+
+export const crowdVertex = (near: boolean): string => `${poseChunk}
+${near ? nearChunk : farChunk}
+in uvec4 personInks;
+uniform mat4 projectionMatrix;
+${eyeDepthUniform}
+${skyVertexChunk(true)}
+${sunVertexChunk()}
+out vec2 vUv; out vec3 vNormal; out vec4 vPaint; out vec4 vZones; flat out vec3 vInk[4]; flat out vec2 vRoom;
+void main(){
+  vec3 P,N; vPaint=vZones=vec4(0.);
+${near ? `  vec3 p=position.xyz*nearSpan.y+nearSpan.x; ivec4 j=bones(); body(p,unfold(normal.xy),j,weights,P,N); vUv=uv; nearBody(p,j,P,N);` : `  vec3 p,n; ivec4 joints; vec4 weights; uvec4 more;
+  if(!corner(p,n,vUv,joints,weights,more)){ gl_Position=AWAY; return; }
+  body(p,n,joints,weights,P,N);
+  if(more.w>0u){ vPaint=bytes(more.y)/255.; vZones=bytes(more.z)/255.; }`}
+  for(int i=0;i<4;i++){ vec3 r=vec3(personInks[i]&255u,personInks[i]>>8&255u,personInks[i]>>16&255u)/255.; vInk[i]=r*r*4.; }
+  vNormal=N; vRoom=vec2(personTurn.z,smoothstep(1.02,1.6,personTurn.w));
+  gl_Position=projectionMatrix*vec4(P,1.);
+  ${eyeDepth}
+  skyVertex(P); sunVertex(P);
+}`;
+
+export const shadowVertex = (near: boolean): string => `${poseChunk}
+${near ? nearChunk : farChunk}
+${near ? nearShadowChunk : ""}
+uniform highp mat4 sunLightMatrix;
+void main(){
+  vec3 P,N;
+${near ? `  vec3 p=position.xyz*nearSpan.y+nearSpan.x; ivec4 j=bones(); body(p,unfold(normal.xy),j,weights,P,N); P=strandShade(p,j,P,sunLightMatrix);` : `  vec3 p,n; vec2 uv; ivec4 joints; vec4 weights; uvec4 more;
+  if(!corner(p,n,uv,joints,weights,more)){ gl_Position=AWAY; return; }
+  body(p,n,joints,weights,P,N);`}
+  gl_Position=sunLightMatrix*vec4(P,1.);
+}`;
+
+/** The city's light on a person (person-glb-light.ts), with the sky from above and the street from below. `room`: in a
+ *  lit room, and how much larger than life. */
+export const cityChunk = `precision highp float;
+uniform vec3 daylightGain; uniform float nightGlow;
+uniform highp vec4 viewEye; uniform vec2 viewAway; uniform float viewTilt;
+${skyFragmentChunk(true)}
+${lightChunk(true)}
+${sunFragmentChunk()}
+${personLightChunk}
+vec3 toLinear(vec3 c){ return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c)); }
+vec3 toScreen(vec3 c){ return mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c)); }
+vec3 towardEye(vec3 p){ return viewEye.w>.5 ? viewEye.xyz-p : vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt)); }
+vec3 cityLight(vec3 ink,vec3 N,vec2 room){
+  float vis=1.,night=clamp(nightGlow,0.,1.); sunBiasScale=4.; sunShadowSoft=.3;
+  vec3 c=sunShade(ink,N,false,vis),V=normalize(towardEye(skyWorld));
+  float lit=vis*sunGrade.x*clamp(dot(N,sunDir)*1.5,0.,1.),face=max(dot(N,V),0.),up=N.y*.5+.5;
+  c=mix(personLight(c,ink,sunAmbient,face,lit),c,night);
+  c*=mix(.80,1.06,up);
+  c+=ink*dot(sunAmbient,vec3(.3,.59,.11))*.30*(1.-up*.6)*(1.-lit)*(1.-night)*vec3(1.03,1.,.95);
+  if(nightGlow>0.){
+    c+=ink*(lampLight(lightAt(skyWorld))+responseLight(skyWorld))*nightGlow;
+    c+=ink*vec3(.44,.355,.24)*(.42+.58*smoothstep(-.5,1.,N.y))*nightGlow*mix(.35,1.,room.x);
+    c+=(ink+.05)*vec3(.62,.54,.42)*nightGlow*room.y; // the map's small ones stay to be seen at night
+  }
+  return skyTint(max(c,0.)+pow(1.-face,3.)*.05*ink);
+}`;
+
+export const crowdFragment = (near: boolean): string => `${cityChunk}
+uniform sampler2D picture; uniform sampler2D zones;
+in vec2 vUv; in vec3 vNormal; in vec4 vPaint; in vec4 vZones; flat in vec3 vInk[4]; flat in vec2 vRoom;
+out vec4 fragColor;
+${near ? nearFragmentChunk : ""}
+void main(){
+  vec3 c,w=vec3(0.); float skin=0.,edge=1.; vec3 N=normalize(vNormal);
+${near ? `  if(vKind==3){ vec4 s=strandInk(); c=s.rgb; edge=s.a; w=vec3(1.,0.,0.); }
+  else {
+    vec4 s=texture(picture,vUv); c=toLinear(s.rgb);
+    if(vKind==0){ skin=clamp(s.a*2.-1.,0.,1.); w=texture(zones,vUv).rgb; N=folded(N,skyWorld,vUv); }
+    else { edge=s.a; w.x=vKind==2 ? 1. : 0.; }
+  }
+  if(edge<(rim>.5 ? .02 : vKind==1 ? .4 : .6)) discard;` : `  if(vPaint.a>.5){ c=toLinear(vPaint.rgb); skin=vZones.x; w=vZones.yzw; }
+  else { vec4 s=texture(picture,vUv,-.7); c=toLinear(s.rgb); skin=clamp(s.a*2.-1.,0.,1.); w=texture(zones,vUv,-.7).rgb; } // sharper: cap, hair and skin stay apart from afar`}
+  w=clamp((w-.06)*1.12,0.,1.);
+  c*=mix(vec3(1.),vInk[0],skin)*mix(vec3(1.),vInk[1],w.x)*mix(vec3(1.),vInk[2],w.y)*mix(vec3(1.),vInk[3],w.z);
+  fragColor=vec4(cityLight(toScreen(c),N,vRoom),${near ? "rim>.5 ? edge : 1." : "1."});
+}`;
+
+// The soft dark spot where somebody touches the ground: one under each foot, or one under all of the smallest (`whole`).
+export const spotVertex = (whole: boolean): string => `${poseChunk}
+in vec2 corner;
+uniform mat4 projectionMatrix; uniform float spotFoot;
+${eyeDepthUniform}
+out vec2 vAt; out float vDark;
+void main(){
+${whole ? `  vec3 foot=vec3(0.,.03,.02); vec2 reach=vec2(.30,.26); vDark=.65;` : `  vec3 L,R,n; posed(61,vec3(.175,.03,.12),vec3(0.,1.,0.),L,n); posed(64,vec3(-.175,.03,.12),vec3(0.,1.,0.),R,n);
+  vec3 foot=spotFoot<.5 ? L : R; float far=smoothstep(1.02,1.6,personTurn.w);
+  foot=mix(foot,vec3(0.,.03,.02),far);
+  vec2 reach=mix(vec2(.13,.21),vec2(.30,.26),far); vDark=(1.-smoothstep(.03,.16,foot.y))*mix(.5,.36+.1*(1.-spotFoot),far);`}
+  vec3 P=personAt.xyz+placed(vec3(foot.x+corner.x*reach.x,0.,foot.z+corner.y*reach.y))*personAt.w*personTurn.w; P.y+=.006;
+  vAt=corner;
+  gl_Position=projectionMatrix*vec4(P,1.);
+  ${eyeDepth}
+}`;
+
+export const spotFragment = `precision highp float;
+in vec2 vAt; in float vDark; out vec4 fragColor;
+void main(){ float r=1.-min(dot(vAt,vAt),1.); fragColor=vec4(0.,0.,0.,vDark*r*r); }`;

@@ -7,6 +7,8 @@ import type { Tray } from "./worn-look.ts";
 export interface RobotBody {
   waiting?: boolean | undefined;
   passing?: number | undefined;
+  /** The way walked so far, world units (library/figure.ts). */
+  stride?: number | undefined;
   id?: string | undefined;
   hardware: RobotHardware;
   posture: Posture;

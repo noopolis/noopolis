@@ -276,7 +276,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       : overlay;
     const idle = painter.paint({ camera, ratio, mesh: city.mesh, ...(paintOverlay && { overlay: paintOverlay }),
       ...(activeFocus !== undefined && { focus: activeFocus }), ...(activeGhostSpans?.length ? { ghostSpans: activeGhostSpans } : {}),
-      sections, traffic: extras, ...(drawn.dots && { dots: drawn.dots }), lighting: live.lighting,
+      sections, traffic: extras, ...(drawn.dots && { dots: drawn.dots }), ...(drawn.people && { people: drawn.people }), lighting: live.lighting,
       atmosphere: live.atmosphere(camera, !!ui.cityTourPlaying), districts: names, selected: ui.selected, motion: live.motion,
       openWindows: live.applause?.open, shut: withoutSurveyedStops(city.mapCity, city.mesh, live.shut),
       ...(landmarkModels.length ? { landmarkModels } : {}),
