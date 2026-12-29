@@ -6,7 +6,7 @@ import {
   DOT_INSTANCE_FLOATS, projectEye, projectWalkerGroups, visibleGroundBounds, visibleGroundEdges, walkerGroupColor, walkerLod,
   writeDotInstance, writeFigureInstance, type GroupColorKey, type SceneCamera,
 } from "../../../shared/layout/index.ts";
-import type { DotDraw, TrafficInstance, TrafficItem, TrafficPose } from "../../../shared/three/index.ts";
+import { actOf, type DotDraw, type Figure, type TrafficInstance, type TrafficItem, type TrafficPose } from "../../../shared/three/index.ts";
 import {
   nearestWalkCorridor, placeVisibleCrowd,
   type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex,
@@ -25,7 +25,7 @@ import { placeRiders } from "../layout/street-cycle-riders.ts";
 import { ROAD_Y } from "../layout/city-map-levels.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 import { ancientWallBlock, outdoorAreas, parkDog, romanStroll, withoutShowSeats } from "./park-activity.ts";
-import { enamelOf, populationVisuals } from "./street-walker-visuals.ts";
+import { cutawayArea, enamelOf, populationVisuals } from "./street-walker-visuals.ts";
 import { bowlSpectators } from "./bowl-spectators.ts";
 import { venueCulled } from "./venue-shell-cull.ts";
 import { hashId, MAX_VEHICLE_DOTS, ROAD_DOT_MODES, roadDotGroup, roadVehicleLod, vehicleCabinHalfLength } from "./street-vehicle-dots.ts";
@@ -35,6 +35,8 @@ interface WalkerCounts {
   readonly drawnWalkers: number;
   readonly drawnDots: number;
   readonly drawnRobots: number;
+  // The crowd too small for bodies, where the library dresses it.
+  readonly far?: readonly Figure[] | undefined;
 }
 
 export interface PreparedWalkers extends WalkerCounts {
@@ -46,6 +48,8 @@ export interface DrawnTraffic extends WalkerCounts {
   readonly items: TrafficInstance[];
   // People of a great crowd and their wares: drawn, but not picked, followed or counted one by one.
   readonly crowd: readonly TrafficItem[];
+  // Where the library people are worn (scene-painter.ts PaintInput.people).
+  readonly people?: { readonly unit: number; readonly far: readonly Figure[] } | undefined;
 }
 
 export interface WalkerFrameInput {
@@ -65,6 +69,8 @@ export interface WalkerFrameInput {
   readonly renderTick: number;
   readonly overlay: StreetCut | undefined;
   readonly selectedId: string | null | undefined;
+  /** Where the library dresses the crowd: world units a metre and whom it dresses. */
+  readonly library?: { readonly unit: number; wears(id: string): boolean } | undefined;
   readonly hidden?: ((id: string, x: number, z: number) => boolean) | undefined;
 }
 
@@ -81,21 +87,8 @@ const spot = (x: number, y: number, z: number, heading: number, stride: number):
   return spotPose;
 };
 const INITIAL_DOT_CAPACITY = 128;
-
-function cutawayArea(city: StreetScene, overlay: StreetCut | undefined): CrowdPlaceArea | undefined {
-  if (!overlay || (overlay.amount ?? 0) <= 0.5 || !overlay.id) return undefined;
-  const building = city.buildings.get(overlay.id);
-  // Private homes and residential blocks hold only their own named residents, never scattered crowd figures.
-  if (!building || building.kind === "house") return undefined;
-  return {
-    id: building.id,
-    x: building.x,
-    y: overlay.focus?.floor ?? building.shell.base,
-    z: building.z,
-    halfW: Math.max(1.5, building.shell.width * 0.36),
-    halfD: Math.max(1.5, building.shell.depth * 0.36),
-  };
-}
+// Under this height on the canvas (CSS pixels) the library draws the crowd without a pose of its own; over it as a body.
+const SMALL_PX = 10, BODY = { dotAlpha: 0, robotAlpha: 1 } as const;
 
 function sceneCrowdIndex(city: StreetScene, outdoor: readonly CrowdPlaceArea[], groupCycle: readonly GroupColorKey[], groupBands?: readonly CrowdGroupBand[]): WorkSteps<CrowdWalkIndex> {
   const activity = city.mapCity
@@ -168,7 +161,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       if (!crowdIndex && city.mapCity && (project.population || project.populationSettings))
         crowdIndex = yield* sceneCrowdIndex(city, outdoor, groupCycle, groupBands);
     },
-    prepare({ camera, walkers, vehicles, crowd, progress = 1, tickSeconds, walkLinks, cycleLinks, recordedCohortMoving, renderTick, overlay, selectedId, hidden, minute }) {
+    prepare({ camera, walkers, vehicles, crowd, progress = 1, tickSeconds, walkLinks, cycleLinks, recordedCohortMoving, renderTick, overlay, selectedId, library, hidden, minute }) {
       // How tall a body or a car stands on the canvas picks how it draws. A parallel view sees everything at one size; a
       // real eye sees each at its own depth, so near bodies keep their detail while the far end of the street is dots.
       const eye = camera.perspective, robotPx = 1.2 * scale * camera.scale;
@@ -179,7 +172,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const viewVehicleLod = roadVehicleLod(2.3 * scale * camera.scale);
       const margin = Math.max(8, robotPx * 1.4);
       const dotLift = 0.55 * scale;
-      const robots: TrafficPose[] = [];
+      const robots: TrafficPose[] = [], far: Figure[] = [];
       const keptVehicles: TrafficPose[] = [];
       let dotCount = 0;
       let drawnWalkers = 0;
@@ -202,10 +195,13 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const screenY = perspective ? perspective.y : oy + (x * dx + y * dy + z * dz) * pixelsPerUnit;
         if (screenY < -pad || screenY > h + pad || venueCulled(existing, tall, eye?.eye, x, y, z, overlay)) return;
         drawnWalkers++;
-        const { dotAlpha, robotAlpha } = perspective ? walkerLod(tall, !named, lod, existing?.unfading === true) : named ? namedLod : crowdLod;
+        const marked = named || guide || id === selectedId, small = library && !marked && tall < SMALL_PX && library.wears(id);
+        if (small) return void far.push({ id, x, y, z, ahead: Math.cos(at[3]!), across: Math.sin(at[3]!), unit: library.unit * (child ? .7 : 1), stride: at[4]!, room: existing?.windowLit ? 1 : 0,
+            act: actOf(moving, activity, existing?.posture === "seated" || existing?.["mode"] === "cycle") });
+        const { dotAlpha, robotAlpha } = library && !marked ? BODY : perspective ? walkerLod(tall, !named, lod, existing?.unfading === true) : named ? namedLod : crowdLod;
         if (dotAlpha > 0) {
           ensureDotCapacity(dotCount + 1);
-          const at = dotCount * DOT_INSTANCE_FLOATS, marked = named || guide || id === selectedId;
+          const at = dotCount * DOT_INSTANCE_FLOATS;
           // Seen by a real eye, someone in the crowd too small for a body is a figure of its body's size and colour, so the
           // crowd shrinks down the street as the bodies it stands in for do; the people a map marks keep their marks.
           if (perspective && !marked) writeFigureInstance(dotBuffer, at, x, y + dotLift, z, enamelOf(id), dotAlpha, tall);
@@ -325,6 +321,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           for (let i = 0; i < totalRiders; i++) {
             const riderId = riders[i];
             const named = riderId !== undefined && !riderId.includes(".");
+            if (library && !named) continue; // Under a roof: only the people a map marks show through it.
             const group = riderId !== undefined
               ? walkerGroupColor(riderId, namedGroups)
               : (groupCycle[i % groupCycle.length] ?? "coral");
@@ -388,7 +385,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
 
       return {
         dots: dotCount > 0 ? { data: dotBuffer, count: dotCount } : null,
-        robots,
+        robots, far,
         vehicles: keptVehicles,
         drawnWalkers,
         drawnDots: dotCount,

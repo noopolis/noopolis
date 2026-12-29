@@ -1,0 +1,173 @@
+// Draws everybody the library dresses: one draw call for each body size, one for what they carry and one for the dark
+// spots under them. How tall somebody stands on the canvas picks their body. Seen from above, the smallest are drawn
+// larger than life so the crowd still reads, and come down to their own size smoothly as the view comes near.
+import { CustomBlending, DoubleSide, Float32BufferAttribute, GLSL3, Group, InstancedBufferGeometry, LessEqualDepth, Mesh, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, SrcAlphaFactor, type Camera, type IUniform, type Object3D, type WebGLRenderer } from "three";
+import type { AxisView } from "../axis-camera.ts";
+import { makeDepthMaterial, type ShadowCaster } from "../sun-shadow-pass.ts";
+import { Cast } from "./cast.ts";
+import type { Choice } from "./choice.ts";
+import { clipOf, Motions, showClip, type Shown } from "./figure.ts";
+import { holding, type Figure } from "./frame.ts";
+import { NearPeople } from "./near.ts";
+import { BACK, HAND, type Held, type PeopleData } from "./pack.ts";
+import { Rows } from "./rows.ts";
+import { crowdFragment, crowdVertex, shadowVertex, spotFragment, spotVertex } from "./shader.ts";
+import { peopleTextures, pictureReader, textureBytes, type PeopleTextures, type PictureReader } from "./textures.ts";
+
+const TALL = 1.75;
+/** CSS pixels a person of 1.75 m stands: from here a near body, the full far body, the light one, the small one. Below, the least. */
+export const NEAR_PX = 262, FULL_PX = 100, LIGHT_PX = 16, SMALL_PX = 5;
+/** Who has a larger body keeps it a little past the line where others get it, so nobody at the line flips back and forth. */
+export const BUFFER = 1.12;
+/** The most bodies drawn of each size, however large the city: near ones are held by near.ts, then full, light, and all. */
+export const MOST_FULL = 48, MOST_LIGHT = 600, MOST_ALL = 24_000;
+/** The most the people take on the graphics card, bytes. */
+export const MOST_BYTES = 80e6;
+/** How tall the smallest are drawn from above, CSS pixels. */
+const SEEN_PX = 8;
+
+/** How much larger than life somebody this tall on the canvas is drawn. `above`: the sine of how far the view looks down. */
+export function grown(pixels: number, above: number): number {
+  const t = Math.min(1, Math.max(0, (above - .2) / .35)), seen = SEEN_PX * t * t * (3 - 2 * t);
+  return (1 + (seen / Math.max(pixels, .05)) ** 4) ** .25;
+}
+
+/** How tall somebody at a place stands on the canvas, CSS pixels; negative behind the eye. */
+export function tallOn(view: AxisView, f: Pick<Figure, "x" | "y" | "z" | "unit">): number {
+  const p = view.perspective;
+  if (!p) return TALL * f.unit * view.scale;
+  const [fx, fy, fz] = view.front, away = (p.eye[0]! - f.x) * fx + (p.eye[1]! - f.y - f.unit * .9) * fy + (p.eye[2]! - f.z) * fz;
+  return away < -1.2 * f.unit ? -1 : TALL * f.unit * p.focal / Math.max(away, .3 * f.unit);
+}
+
+/** The corners the triangles of a body size take: one that is the same as an earlier one for everybody is worked out once. */
+export function sharedCorners({ persons, shape }: PeopleData, level: 0 | 1 | 2 | 3, corners: number): number[] {
+  const same = (i: number, j: number): boolean => persons.every(({ levels }) => {
+    const [first, count] = levels[level], a = (first + i) * 8, b = (first + j) * 8;
+    if (i >= count) return true;
+    for (let part = 0; part < 8; part++) if (shape[a + part] !== shape[b + part]) return false;
+    return true;
+  });
+  return Array.from({ length: corners }, (_, i) => { let j = 0; while (j < i && !same(i, j)) j++; return j; });
+}
+
+export class LibraryCrowd {
+  private readonly textures: PeopleTextures; private readonly reader: PictureReader;
+  private readonly cast: Cast; private readonly canvas: object;
+  /** Who had the full (1) or the near body (2) in the last frame. */
+  private had = new Map<string, 1 | 2>();
+  private readonly motions = new Motions();
+  private readonly solid: RawShaderMaterial; private readonly shade: RawShaderMaterial;
+  private readonly spotMaterials: readonly RawShaderMaterial[];
+  readonly sizes: readonly Rows[]; private readonly things: Rows; private readonly spots: readonly Mesh[]; private readonly under: Rows; private readonly marks = new InstancedBufferGeometry();
+  readonly near: NearPeople;
+  private readonly data: PeopleData;
+  private readonly shown: Shown = { a: 0, b: 0, mix: 0, hand: undefined, back: undefined };
+  private built = false; private ready = false; private lastPx = -1; private lastGrown = 1;
+
+  constructor(data: PeopleData, city: Readonly<Record<string, IUniform>>, renderer: WebGLRenderer, camera: Camera, reader = pictureReader(renderer)) {
+    // Compiles what a mesh draws with, beside the page's own work.
+    const build = (object: Object3D): Promise<unknown> => renderer.compileAsync(object, camera);
+    this.data = data; this.reader = reader; this.cast = new Cast(data.persons); this.canvas = renderer.domElement;
+    this.textures = peopleTextures(data, reader);
+    const own = { motionMap: { value: this.textures.motion }, shapeMap: { value: this.textures.shape }, shapeSpan: { value: [...data.span] },
+      picture: this.textures.picture, zones: this.textures.zones };
+    this.solid = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: crowdVertex(false), fragmentShader: crowdFragment(false), uniforms: { ...city, ...own }, side: DoubleSide, depthFunc: LessEqualDepth });
+    this.shade = makeDepthMaterial(shadowVertex(false), { sunLightMatrix: city["sunLightMatrix"]!, ...own });
+    const most = (level: 0 | 1 | 2 | 3): number => Math.max(...data.persons.map((p) => p.levels[level][1]));
+    this.sizes = ([0, 1, 2, 3] as const).map((level) => new Rows(most(level), this.solid, level > 1 ? sharedCorners(data, level, most(level)) : undefined));
+    this.things = new Rows(Math.max(...data.things.map(([, n]) => n)), this.solid);
+    this.under = new Rows(4, this.solid);
+    for (const geometry of [this.under.geometry, this.marks]) {
+      geometry.setAttribute("corner", new Float32BufferAttribute([-1, -1, 1, -1, 1, 1, -1, 1], 2)); geometry.setIndex([0, 1, 2, 0, 2, 3]);
+      geometry.setDrawRange(0, 6);
+    }
+    this.spotMaterials = [0, 1, 2].map((foot) => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: spotVertex(foot === 2), fragmentShader: spotFragment, side: DoubleSide,
+      uniforms: { eyeDepth: city["eyeDepth"]!, motionMap: own.motionMap, spotFoot: { value: foot } }, depthWrite: false, depthFunc: LessEqualDepth,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor }));
+    this.spots = this.spotMaterials.map((m, foot) => { const mesh = new Mesh(foot === 2 ? this.marks : this.under.geometry, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; return mesh; });
+    this.near = new NearPeople(own.motionMap, city, build, reader);
+    const all = new Group();
+    all.add(this.sizes[0]!.mesh.clone(), new Mesh(this.under.geometry, this.shade), ...this.spots.map((m) => m.clone()));
+    void build(all).then(() => { this.built = true; }, () => { this.built = true; });
+  }
+
+  /** The person an id is, the same all day. */
+  who(id: string): Choice { return this.cast.who(id); }
+
+  /** Puts everybody of a frame on `list` and, where bodies cast shadows, on `casters`. `seconds` is the city's clock of
+   *  small movements. Tells whether somebody near enough to see breathe was drawn. */
+  emit(figures: readonly Figure[], view: AxisView, seconds: number, list: Object3D[], casters: ShadowCaster[] | null): boolean {
+    if (!this.ready && this.built && this.textures.ready()) { this.ready = true; holding.add(this.canvas); }
+    if (!figures.length) return !this.ready;
+    const clock = performance.now() / 1000, above = view.front[1], { things } = this.data;
+    for (const rows of this.rows()) rows.begin();
+    this.near.begin(view);
+    const large: { f: Figure; px: number }[] = [];
+    let all = 0;
+    this.lastPx = -1;
+    for (const f of figures) {
+      const px = tallOn(view, f);
+      if (px < 0) continue;
+      if (all++ === MOST_ALL) break;
+      if (px >= LIGHT_PX) large.push({ f, px }); else this.smallest(f, px, above, seconds);
+    }
+    // The nearest first: they take the larger bodies until those are given out.
+    const { had } = this, has = new Map<string, 1 | 2>(), kept = (id: string, body: 1 | 2): number => (had.get(id) ?? 0) >= body ? BUFFER : 1;
+    large.sort((a, b) => b.px * kept(b.f.id, 1) - a.px * kept(a.f.id, 1));
+    this.cast.settle(large.slice(0, MOST_LIGHT).map(({ f }) => f));
+    large.forEach(({ f, px }, place) => {
+      if (place >= MOST_LIGHT) return this.smallest(f, px, above, seconds);
+      const c = this.who(f.id), { now, before, left } = this.motions.show(f, c, seconds, clock), size = c.size * grown(px, above);
+      this.under.add(f, c, size, now, before, left, 0, 0);
+      for (const [bone, held] of [[HAND, now.hand], [BACK, now.back]] as readonly [number, Held | undefined][])
+        if (held) this.things.add(f, c, size, now, before, 0, ...things[held[0]]!, bone, held[2]);
+      if (px * kept(f.id, 2) >= NEAR_PX && this.near.add(f, c, size, now, before, left)) { has.set(f.id, 2); return; }
+      const level = px * kept(f.id, 1) >= FULL_PX * BUFFER && this.sizes[0]!.count < MOST_FULL ? 0 : 1;
+      if (!level) has.set(f.id, 1);
+      this.sizes[level]!.add(f, c, size, now, before, left, ...c.person.levels[level]);
+    });
+    this.had = has;
+    this.motions.sweep(clock);
+    if (this.under.send()) list.push(this.spots[0]!, this.spots[1]!);
+    // The spots under the smallest stand in the rows of their bodies.
+    const { count, geometry } = this.sizes[3]!;
+    if (count) list.push(this.spots[2]!);
+    if (this.marks.attributes["personAt"] !== geometry.attributes["personAt"]) {
+      this.marks.dispose(); // Longer rows: the card forgets how many there were.
+      for (const name of ["personAt", "personTurn"]) this.marks.setAttribute(name, geometry.attributes[name]!);
+    }
+    this.marks.instanceCount = count;
+    for (const rows of [...this.sizes, this.things]) if (rows.send()) {
+      list.push(rows.mesh);
+      casters?.push({ geometry: rows.geometry, instanced: true, material: this.shade });
+    }
+    this.near.emit(list, casters);
+    return large.length > 0;
+  }
+
+  private rows(): readonly Rows[] { return [...this.sizes, this.things, this.under]; }
+
+  /** Somebody too small to see a change of motion: nothing about them is kept. */
+  private smallest(f: Figure, px: number, above: number, seconds: number): void {
+    const c = this.who(f.id), level = px >= SMALL_PX ? 2 : 3, { shown } = this, [first, corners] = c.person.levels[level];
+    if (level === 2) showClip(clipOf(c, f.act), c, seconds, f.stride / (f.unit * c.size), shown);
+    else shown.a = shown.b = c.person.clips["stand"]![0]; // Legs of one block do not walk.
+    if (px !== this.lastPx) this.lastGrown = grown(this.lastPx = px, above);
+    const size = c.size * this.lastGrown;
+    if (level === 2) this.under.add(f, c, size, shown, shown, 0, 0, 0);
+    this.sizes[level]!.add(f, c, size, shown, shown, 0, first, corners);
+  }
+
+  /** What all bodies, hair, motions and pictures take on the card together: never over MOST_BYTES. */
+  bytes(): number {
+    const { motion, shape, picture, zones } = this.textures;
+    return [motion, shape, picture.value, zones.value].reduce((all, t) => all + textureBytes(t), 0) + this.rows().reduce((all, r) => all + r.bytes(), 0) + this.near.bytes();
+  }
+
+  dispose(): void {
+    holding.delete(this.canvas);
+    for (const rows of this.rows()) rows.dispose();
+    for (const part of [this.solid, this.shade, ...this.spotMaterials, this.marks, this.textures, this.near, this.reader]) part.dispose();
+  }
+}
