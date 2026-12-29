@@ -7,7 +7,7 @@ import { TREE_FORMS, type TreeKind } from "../layout/city-tree-species.ts";
 // The leaf in metres as it reads in a crown, and the leaf planes' area over the tree's height squared.
 const LEAF = .17, NEEDLES = .1, COVER = 8, MOST = 1.7;
 // The part of the crown's radius within which no plane is seen.
-const HIDDEN = .32;
+const HIDDEN = .42;
 const NEEDLED: ReadonlySet<TreeKind> = new Set(["conifer", "pine", "cypress", "umbrella", "olive", "willow"]);
 
 /** The model (6 floats a corner, branches() in city-tree-models.ts) with sprays for its leaves; `model` itself is spent. */

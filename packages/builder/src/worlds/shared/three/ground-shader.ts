@@ -178,9 +178,7 @@ vec2 mirrored(vec2 p,float px,float y){
 void main(){
   vec2 p=world.xz,u=vec2(dot(p,grain),dot(p,vec2(-grain.y,grain.x)));
   float px=max(length(fwidth(p)),1e-4);
-  vec3 c=albedo;${detailed ? ` c=streetColour(c,code);
-  // In summer photos a lawn in the sun is about nine tenths as light as the road beside it, and not a pure green.
-  vec3 lawn=ancientMaterial<.5?vec3(.64,.55,.68):vec3(1.); if(code>1.5&&code<2.5)c*=lawn;` : ""}
+  vec3 c=albedo;${detailed ? " c=streetColour(c,code);vec3 lawn=lawnLight(ancientMaterial);if(code>1.5&&code<2.5)c*=lawn;" : ""}
   // Grain finer than a pixel is left out: it would only shimmer.
   float n=noise(p*1.7),fine=px<.06?mix(noise(p*23.),.5,smoothstep(.02,.06,px)):.5;
   float waveDx=0.,waveDz=0.,shade=.5;
