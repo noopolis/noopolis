@@ -34,12 +34,12 @@ describe("the small bricks of Amsterdam", () => {
   });
 
   it("show one grid of joints on the slabs, never a second pattern over it", () => {
-    const amsterdam = /#ifdef SMALL_BRICK\n  \} else if \(code > 9\.5 && code < 10\.5\) \{[^}]*?layer = ([\d.]+)/.exec(groundDetailedFragmentShader);
+    const amsterdam = /#ifdef SMALL_BRICK\n {2}\} else if \(code > 9\.5 && code < 10\.5\) \{[^}]*?layer = ([\d.]+)/.exec(groundDetailedFragmentShader);
     expect(amsterdam?.[1]).toBe("3.0"); // The grain of plaster has no joints.
   });
 
   it("build the houses of Amsterdam on every side, where another city keeps its cut stone", () => {
-    const rule = /if \(DUTCH_WALL && [^\n]*\{\n([\s\S]*?)\n  \}/.exec(facadeDetailChunk)![1]!;
+    const rule = /if \(DUTCH_WALL && [^\n]*\{\n([\s\S]*?)\n {2}\}/.exec(facadeDetailChunk)![1]!;
     expect(rule).toMatch(/if \(!pale\) \{ layer = 2\.0; tile = 0\.75;/);
     expect(rule).not.toMatch(/layer = 1\.0/);
     expect(facadeDetailChunk).toContain("#define DUTCH_WALL planarWater");
