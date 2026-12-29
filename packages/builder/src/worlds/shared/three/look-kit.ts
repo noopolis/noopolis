@@ -28,7 +28,8 @@ const models = new Map<string, CityMesh>();
 // look keeps what it built only through a memo the cache holds (`heldMemo`), so letting go frees it.
 const detailCap = 1_200_000;
 const maxDetailMemos = 256;
-let detailCorners = 0;
+// Corners held now, and right after the last time parts were let go.
+let detailCorners = 0, detailLeft = 0;
 interface DetailMemo { meshes(): Iterable<CityMesh> }
 // Both by the frame that last asked for them, the memos the longest unseen first.
 const detailKeys = new Map<string, number>(), memos = new Map<DetailMemo, number>();
@@ -69,6 +70,7 @@ function letDetailGo(): void {
     if (kept.has(mesh) || onScreen(last)) detailCorners += mesh.vertexCount;
     else { models.delete(key); detailKeys.delete(key); }
   }
+  detailLeft = detailCorners;
 }
 
 // Building a part costs milliseconds, and a crowd turning the corner asks for dozens at once. A frame that draws
@@ -113,7 +115,8 @@ export function lookPart(key: string, gait: BodyGait, draw: (m: MeshSink) => voi
   let mesh = models.get(key);
   if (!mesh) {
     if (budget?.built && performance.now() > budget.until) throw pending;
-    if (smooth && detailCorners > detailCap) letDetailGo();
+    // Going through the whole cache costs milliseconds: while what is on the screen fills it, only as it grows by a twentieth.
+    if (smooth && detailCorners > Math.max(detailCap, detailLeft * 1.05)) letDetailGo();
     startBodyPart();
     const sink = cityMesh();
     draw(sink);
