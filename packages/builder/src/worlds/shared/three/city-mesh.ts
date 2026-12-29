@@ -3,11 +3,12 @@
 import { finishInk } from "./ancient-ink.ts";
 import { citySolids, faceCorners } from "../layout/index.ts";
 import type { BodyGait, CitySolids, AxisView, MeshSkin } from "../layout/index.ts";
-import type { OutfitId } from "@noopolis/model";
+import type { CityPlates, OutfitId } from "@noopolis/model";
 import type { LiveLooks } from "../../core/index.ts";
 import type { LightMap, TileSource } from "./map-tiles.ts";
-import type { AncientMaterial, HorizonDraw, HouseColorSpec, StreetSurface, SunkenWater } from "./scene-frame.ts";
+import type { AncientMaterial, HorizonDraw, HouseColorSpec, ShopFrontSpec, StreetSurface, SunkenWater } from "./scene-frame.ts";
 import type { PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
+import type { PhotoFacadeAtlasSpec } from "./photo-facade-types.ts";
 import type { TreeSource } from "./tree-field.ts";
 
 export { anchorsOnly, appendFloorMesh, illuminated, materialRgb, projectRobotBodies, selfLit } from "../layout/index.ts";
@@ -95,9 +96,14 @@ export interface Backdrop {
   readonly paintings?: PaintingAtlasSpec;
   // True for Amsterdam canal-ring backdrops that use seasonal yard ground and aerial canal reflections.
   readonly amsterdamSurface?: boolean;
+  // The number plates its vehicles wear in the Detailed look; without them they keep the models' yellow ones.
+  readonly plates?: CityPlates | undefined;
+  // Optional real-photo house facades atlas spec (Detailed look only, loaded lazily by distance).
+  photoFacades?(): PhotoFacadeAtlasSpec | undefined;
   /** What the detailed ground shader gains for this city, once its code is in. */
   readonly groundPatch?: () => ((source: string) => string) | undefined;
   readonly houseColors?: HouseColorSpec;
+  readonly shopFronts?: ShopFrontSpec;
 }
 // The open floor of a building in the cutaway: its footprint (x, z), the floor's height, optional sub-regions for
 // multi-hall underground cutaways, and optionally a focused agent point.

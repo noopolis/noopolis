@@ -10,6 +10,7 @@ import {
   isSafeRelativeTestPath,
   parseNameStatusZ,
   planCi,
+  splitLongFiles,
   type CiPlanResult,
   type GitChange,
 } from "./ci-plan-core.ts";
@@ -19,6 +20,7 @@ export {
   isDocsOnlyPr,
   parseNameStatusZ,
   planCi,
+  splitLongFiles,
   type CiPlanMode,
   type CiPlanResult,
   type GitChange,
@@ -181,6 +183,7 @@ function emitStepSummary(result: CiPlanResult, eventName: string, changedCount: 
     `| Changed files | \`${changedCount}\` |`,
     `| Targeted config | \`${result.config || "n/a"}\` |`,
     `| Targeted files | \`${result.files.length}\` |`,
+    `| Machines for long files | \`${splitLongFiles(result).long.length}\` |`,
     `| Needs FFmpeg | \`${result.needsFfmpeg}\` |`,
     `| Needs Builder build | \`${result.needsBuilderBuild}\` |`,
     `| Needs CLI build | \`${result.needsCliBuild}\` |`,
@@ -274,7 +277,8 @@ async function main(): Promise<void> {
     const tempDir = process.env.RUNNER_TEMP || "/tmp";
     const filesPath = process.env.CI_TARGETED_FILES_PATH || path.join(tempDir, "ci-targeted-files.txt");
     const lintFilesPath = process.env.CI_LINT_FILES_PATH || path.join(tempDir, "ci-lint-files.txt");
-    writeFileSync(filesPath, result.files.length ? `${result.files.join("\n")}\n` : "", "utf8");
+    const { gate, long } = splitLongFiles(result);
+    writeFileSync(filesPath, gate.length ? `${gate.join("\n")}\n` : "", "utf8");
     writeFileSync(lintFilesPath, result.lintFiles.length ? `${result.lintFiles.join("\n")}\n` : "", "utf8");
     emitGithubOutputs({
       mode: result.mode,
@@ -289,7 +293,9 @@ async function main(): Promise<void> {
       lint_files_path: lintFilesPath,
       lint_file_count: String(result.lintFiles.length),
       files_path: filesPath,
-      file_count: String(result.files.length),
+      file_count: String(gate.length),
+      long_groups: JSON.stringify(long.map((files) => files.join("\n"))),
+      long_count: String(long.length),
     });
     emitStepSummary(result, eventName, changes.length);
   }

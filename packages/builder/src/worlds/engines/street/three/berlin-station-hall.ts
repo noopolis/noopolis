@@ -24,7 +24,7 @@ const LAMP: Rgb = [0.96, 0.97, -1.85];
 const profile = [[0, 7.65], [0.07, 8.86], [0.18, 9.84], [0.32, 10.51],
   [0.4, 10.78], [0.78, 11.72], [1, 12.27]] as const;
 
-function archHeight(f: number, regional: boolean): number {
+export function archHeight(f: number, regional: boolean): number {
   const af = Math.max(0, Math.min(1, f));
   for (let i = 1; i < profile.length; i++) {
     const [f0, h0] = profile[i - 1]!, [f1, h1] = profile[i]!;
@@ -111,7 +111,7 @@ function roof(sink: BackdropSink, u: number, v: number, centre: number, next: nu
   }
 }
 
-function windowBay(sink: BackdropSink, u: number, v: number, next: number, regional: boolean): void {
+export function windowBay(sink: BackdropSink, u: number, v: number, next: number, regional: boolean): void {
   const out = regional ? 0.03 : -0.03;
   const pt = (t: number, h: number, dv = 0) => at(u + BAY * t, v + (next - v) * t + dv, h);
   // Darker weathered lower spandrel apron with rust drip along ledge (10 mm inside), plus eaves fascia girder.
@@ -185,7 +185,7 @@ function gable(sink: BackdropSink, u: number, left: number, right: number, regio
   }
 }
 
-function pier(sink: BackdropSink, u: number, v: number, divider: boolean): void {
+export function pier(sink: BackdropSink, u: number, v: number, divider: boolean): void {
   const [x, y, z] = at(u, v, -0.22);
   block(sink, x, y, z, metres(0.84), metres(1.02), metres(0.84), STONE, stationYaw);
   // Single column core with darker soot-weathered lower flange cladding and warm rust collars at base & arch joints.
@@ -200,8 +200,11 @@ function pier(sink: BackdropSink, u: number, v: number, divider: boolean): void 
     sink.quad(at(u - 0.27, v + side * 0.228, 7.22), at(u + 0.27, v + side * 0.228, 7.22),
       at(u + 0.27, v + side * 0.228, 7.58), at(u - 0.27, v + side * 0.228, 7.58), RUST_DARK);
   }
-  if (!divider) return;
-  // Rainwater leaders along the valley of the two barrels.
+  if (divider) gutter(sink, u, v);
+}
+
+/** Rainwater leaders down a column in the valley of the two barrels. */
+export function gutter(sink: BackdropSink, u: number, v: number): void {
   beam(sink, at(u + 0.32, v, 7.62), at(u + 0.32, v, 1.4), metres(0.13), EDGE);
   beam(sink, at(u + 0.32, v, 1.4), at(u + 0.6, v, 0.8), metres(0.13), EDGE);
 }
@@ -239,12 +242,12 @@ function drawNumeralSix(sink: BackdropSink, atFace: (a: number, b: number) => Po
 
 // Suspended double-sided 3D DB Bahnhofsuhr (cream dial, black bar ticks, dark blue hands,
 // orange-red second hand with open ring, thin dark case and bird spikes above), plus platform 6 sign.
-function clock(sink: BackdropSink, u: number, v: number): void {
+function clock(sink: BackdropSink, u: number, v: number, roof: number): void {
   const p = (a: number, b: number, depth = 0) => at(u + depth, v + a, 5.5 + b);
   const halfDepth = 0.085;
   // Twin round-profile vertical hanger poles meet the tops of the clock and sign, never crossing their faces.
-  beam(sink, p(-0.5, 0.41), p(-0.5, 6.72), metres(0.044), STEEL);
-  beam(sink, p(0.48, 0.41), p(0.48, 6.72), metres(0.044), STEEL);
+  beam(sink, p(-0.5, 0.41), p(-0.5, roof - 5.5), metres(0.044), STEEL);
+  beam(sink, p(0.48, 0.41), p(0.48, roof - 5.5), metres(0.044), STEEL);
   beam(sink, p(-0.5, -0.49), p(-0.5, -0.41), metres(0.046), IRON);
   beam(sink, p(0.48, -0.49), p(0.48, -0.41), metres(0.046), IRON);
   beam(sink, p(-1.02, -0.45), p(1.02, -0.45), metres(0.056), IRON);
@@ -310,6 +313,26 @@ function clock(sink: BackdropSink, u: number, v: number): void {
   }
 }
 
+/** The S-Bahn hall's hanging clocks, lamps, speakers and cameras at one of the island's places, hung from `roof`. */
+export function islandFitting(sink: BackdropSink, i: number, u: number, centre: number, roof = 12.2): void {
+  if (i === 8 || i === 15) clock(sink, u, centre, roof + 0.02);
+  if (i > 0 && i < BAYS) {
+    // Center-spine suspended evening platform lamp (switches on at dusk via LAMP emissive channel).
+    const [lx, ly, lz] = at(u, centre, 8.75);
+    sink.quad(at(u - 0.02, centre, roof), at(u + 0.02, centre, roof), at(u + 0.02, centre, 8.85), at(u - 0.02, centre, 8.85), IRON);
+    block(sink, lx, ly, lz, metres(0.46), metres(0.11), metres(0.46), IRON, stationYaw);
+    sink.quad(at(u - 0.2, centre - 0.2, 8.74), at(u + 0.2, centre - 0.2, 8.74),
+      at(u + 0.2, centre + 0.2, 8.74), at(u - 0.2, centre + 0.2, 8.74), LAMP);
+    // Overhead PA loudspeaker and white CCTV camera every two bays along the S-Bahn hall.
+    if (i % 2 === 0) {
+      const [sx, sy, sz] = at(u + 0.16, centre - 2.4, 7.65);
+      block(sink, sx, sy, sz, metres(0.24), metres(0.22), metres(0.32), STEEL, stationYaw);
+      const [cx, cy, cz] = at(u - 0.18, centre + 2.3, 7.75);
+      block(sink, cx, cy, cz, metres(0.34), metres(0.14), metres(0.15), WHITE, stationYaw);
+    }
+  }
+}
+
 // Each of the two mapped islands owns its roof. The shared valley, piers
 // and regional wire hangers belong to the wider southern hall.
 export function stationHall(sink: BackdropSink, regional: boolean): void {
@@ -322,22 +345,7 @@ export function stationHall(sink: BackdropSink, regional: boolean): void {
       if (i % 2 === 0) beam(sink, at(u, row[1], 7.43), at(u, row[2], 7.43), metres(0.2), IRON);
     }
     const centre = (row[n] + row[n + 1]!) / 2, mid = (next[n] + next[n + 1]!) / 2;
-    if (!regional && (i === 8 || i === 15)) clock(sink, u, centre);
-    if (!regional && i > 0 && i < BAYS) {
-      // Center-spine suspended evening platform lamp (switches on at dusk via LAMP emissive channel).
-      const [lx, ly, lz] = at(u, centre, 8.75);
-      sink.quad(at(u - 0.02, centre, 12.2), at(u + 0.02, centre, 12.2), at(u + 0.02, centre, 8.85), at(u - 0.02, centre, 8.85), IRON);
-      block(sink, lx, ly, lz, metres(0.46), metres(0.11), metres(0.46), IRON, stationYaw);
-      sink.quad(at(u - 0.2, centre - 0.2, 8.74), at(u + 0.2, centre - 0.2, 8.74),
-        at(u + 0.2, centre + 0.2, 8.74), at(u - 0.2, centre + 0.2, 8.74), LAMP);
-      // Overhead PA loudspeaker and white CCTV camera every two bays along the S-Bahn hall.
-      if (i % 2 === 0) {
-        const [sx, sy, sz] = at(u + 0.16, centre - 2.4, 7.65);
-        block(sink, sx, sy, sz, metres(0.24), metres(0.22), metres(0.32), STEEL, stationYaw);
-        const [cx, cy, cz] = at(u - 0.18, centre + 2.3, 7.75);
-        block(sink, cx, cy, cz, metres(0.34), metres(0.14), metres(0.15), WHITE, stationYaw);
-      }
-    }
+    if (!regional) islandFitting(sink, i, u, centre);
     if (i === 0 || i === BAYS) gable(sink, u, row[n]!, row[n + 1]!, regional);
     for (const k of [n, n + 1]) {
       rib(sink, u, row[k]!, centre, regional);

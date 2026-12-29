@@ -2,6 +2,7 @@
 // red clay pantiles, glazed black pantiles or slate by its age and use, the steep slopes of a mansard in slate, low
 // slopes (dormers, lean-tos) in zinc and flat stretches in bitumen, every colour a little off its neighbour's.
 import type { MapBuilding } from "../layout/city-map-data.ts";
+import type { RoofPaint } from "../layout/city-map-roof-model.ts";
 import { RoofCover, type RoofCoverId } from "../../../shared/three/index.ts";
 import { hashOf, rgb, type Rgb } from "./city-backdrop-sink.ts";
 
@@ -49,10 +50,13 @@ export function roofCovers(building: MapBuilding): RoofCovers {
 }
 
 /** One cover over every plane (a city whose roofs keep their plain colours). */
-export const plainCovers = (color: Rgb, flat: Rgb = color): RoofCovers => {
-  const laid = { color, cover: RoofCover.none };
-  return { pitched: laid, steep: laid, low: laid, flat: { color: flat, cover: RoofCover.none }, ridge: color };
+export const plainCovers = (color: Rgb, flat: Rgb = color, cover: RoofCoverId = RoofCover.none): RoofCovers => {
+  const laid = { color, cover };
+  return { pitched: laid, steep: laid, low: laid, flat: { color: flat, cover }, ridge: color };
 };
+
+/** A surveyed cover as the backdrop lays it. */
+export const laidAs = ({ cover, color: [r, g, b] }: RoofPaint): Laid => ({ color: [r, g, b], cover: cover as RoofCoverId });
 
 /** The cover of a plane rising `slope` (rise over run). */
 export const coverOf = (covers: RoofCovers, slope: number): Laid =>

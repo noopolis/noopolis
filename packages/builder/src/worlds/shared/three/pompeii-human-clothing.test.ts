@@ -139,8 +139,8 @@ test("robotBodyFrame renders human period outfits for named, anonymous, selected
   assert.equal(farParts[0]?.mesh, namedInst.body.look.mid, "distant human keeps period mid mesh, not undressed default");
 });
 
-test("other cities (Amsterdam, Rome, Athens) stay unchanged with no period human dressing", () => {
-  for (const ref of ["society/amsterdam", "society/rome", "society/athens"] as const) {
+test("other cities (Amsterdam, Athens) stay unchanged with no period human dressing", () => {
+  for (const ref of ["society/amsterdam", "society/athens"] as const) {
     const project = validateSociety(projectFromTemplate(registryTemplate(ref)));
     const looks = liveBodyLooks(project);
     assert.equal(looks.periodOutfit, undefined, `${ref} has no periodOutfit`);

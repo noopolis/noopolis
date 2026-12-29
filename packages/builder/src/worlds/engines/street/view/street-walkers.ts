@@ -1,12 +1,10 @@
-// View-only walker LOD and on-demand crowd assembly for the street engine:
-// combines outdoor named walkers, recorded cohort walkers and unrecorded/park crowd into a
-// single zero-allocation instanced DotDraw when far and culled 3D robot poses when close.
+// View-only walker LOD and on-demand crowd assembly: outdoor named walkers, recorded cohort walkers and unrecorded or park
+// crowd join one zero-allocation instanced DotDraw when far and culled 3D robot poses when close.
 import { amsterdamRoad, cycleAppearance } from "./amsterdam-fleet.ts";
 import { agentBody, cycleVehicleIds, personalVehicleLooks, readPersonalTransport, type PersonalTransport, type Society } from "@noopolis/model";
-import type { SceneCamera } from "../../../shared/layout/index.ts";
 import {
   DOT_INSTANCE_FLOATS, projectEye, projectWalkerGroups, visibleGroundBounds, visibleGroundEdges, walkerGroupColor, walkerLod,
-  writeDotInstance, writeFigureInstance, type GroupColorKey,
+  writeDotInstance, writeFigureInstance, type GroupColorKey, type SceneCamera,
 } from "../../../shared/layout/index.ts";
 import type { DotDraw, TrafficInstance, TrafficItem, TrafficPose } from "../../../shared/three/index.ts";
 import {
@@ -25,9 +23,9 @@ import type { StreetPose } from "../three/street-movement.ts";
 import { placeRiders } from "../layout/street-cycle-riders.ts";
 import { ROAD_Y } from "../layout/city-map-levels.ts";
 import type { StreetCut } from "./street-playback-types.ts";
-import { ancientWallBlock, outdoorAreas, parkDog } from "./park-activity.ts";
+import { ancientWallBlock, outdoorAreas, parkDog, romanStroll } from "./park-activity.ts";
 import { enamelOf, populationVisuals } from "./street-walker-visuals.ts";
-import { venueCulled } from "./venue-shell-cull.ts";
+import { shellHidesFrom, venueCulled } from "./venue-shell-cull.ts";
 import { hashId, MAX_VEHICLE_DOTS, ROAD_DOT_MODES, roadDotGroup, roadVehicleLod, vehicleCabinHalfLength } from "./street-vehicle-dots.ts";
 
 interface WalkerCounts {
@@ -63,6 +61,7 @@ export interface WalkerFrameInput {
   readonly renderTick: number;
   readonly overlay: StreetCut | undefined;
   readonly selectedId: string | null | undefined;
+  readonly hidden?: ((id: string, x: number, z: number) => boolean) | undefined;
 }
 
 export interface StreetWalkers {
@@ -117,7 +116,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   const roads = city.carriageways?.length ? city.carriageways
     : city.streetPaths?.roads.length ? city.streetPaths.roads
     : city.streetPaths?.road.edges.map(edge => ({ points: [edge.from, edge.to], halfWidth: 2.4 })) ?? [];
-  const wallBlocked = ancientWallBlock(city);
+  const wallBlocked = ancientWallBlock(city), stroll = romanStroll(city, roads);
   let room: ReturnType<typeof pavementRoom> | undefined;
   let roadBlock: ReturnType<typeof carriagewayBlock> | undefined;
   const offCarriageway = (x: number, z: number): boolean => (roadBlock ??= carriagewayBlock(roads))(x, z);
@@ -165,7 +164,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       if (!crowdIndex && city.mapCity && (project.population || project.populationSettings))
         crowdIndex = yield* sceneCrowdIndex(city, outdoor, groupCycle, groupBands);
     },
-    prepare({ camera, walkers, vehicles, crowd, progress = 1, tickSeconds, walkLinks, cycleLinks, recordedCohortMoving, renderTick, overlay, selectedId }) {
+    prepare({ camera, walkers, vehicles, crowd, progress = 1, tickSeconds, walkLinks, cycleLinks, recordedCohortMoving, renderTick, overlay, selectedId, hidden }) {
       // How tall a body or a car stands on the canvas picks how it draws. A parallel view sees everything at one size; a
       // real eye sees each at its own depth, so near bodies keep their detail while the far end of the street is dots.
       const eye = camera.perspective, robotPx = 1.2 * scale * camera.scale;
@@ -188,8 +187,8 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       // `at` holds x, y, z, heading and stride: numbers handed over one by one would each be a heap number.
       const pushWalker = (at: ArrayLike<number>, group: GroupColorKey, id: string, named: boolean, moving: boolean,
         existing?: StreetPose, groupSize = 1, guide = false, child = false, activity?: string, dog = false): void => {
-        if (id === eye?.viewer) return;
         const x = at[0]!, y = at[1]!, z = at[2]!;
+        if (id === eye?.viewer || hidden?.(id, x, z)) return;
         const perspective = eyeView ? projectEye(eyeView, x, y, z, screen) : undefined;
         const screenX = perspective ? perspective.x : ox + (x * rx + y * ry + z * rz) * pixelsPerUnit;
         // At arm's length the feet can leave the screen while the face still fills it.
@@ -197,10 +196,9 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const pad = eye?.walkingTo ? Math.max(margin, tall) : margin;
         if (screenX < -pad || screenX > w + pad) return;
         const screenY = perspective ? perspective.y : oy + (x * dx + y * dy + z * dz) * pixelsPerUnit;
-        if (screenY < -pad || screenY > h + pad) return;
-        if (venueCulled(existing, tall, eye?.eye, x, y, z, overlay)) return;
+        if (screenY < -pad || screenY > h + pad || venueCulled(existing, tall, eye?.eye, x, y, z, overlay)) return;
         drawnWalkers++;
-        const { dotAlpha, robotAlpha } = perspective ? walkerLod(tall, !named, lod) : named ? namedLod : crowdLod;
+        const { dotAlpha, robotAlpha } = perspective ? walkerLod(tall, !named, lod, existing?.unfading === true) : named ? namedLod : crowdLod;
         if (dotAlpha > 0) {
           ensureDotCapacity(dotCount + 1);
           const at = dotCount * DOT_INSTANCE_FLOATS, marked = named || guide || id === selectedId;
@@ -255,10 +253,11 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         pushWalker(spot(square.x, square.y, square.z, square.heading, square.stride), group, square.id, !square.id.includes("."), square.moving, pose,
           square.groupSize, false, false, square.activity, square.dog);
       }, squareMemories, offCarriageway);
-      const bowl = city.bleachers;
+      // The closed wall round a bowl hides its house from outside, unless a building stands open.
+      const bowl = city.bleachers, closed = !overlay?.amount;
       if (bowl && !crowd?.detail) for (let i = 0; i < bowl.length; i++) {
         const seat = bowl[i]!, sitting = seat.kind === "seat";
-        if (seat.kind !== "seat" && seat.kind !== "stair" && seat.kind !== "gate") continue;
+        if (seat.kind !== "seat" && seat.kind !== "stair" && seat.kind !== "gate" || closed && seat.shell && shellHidesFrom(seat.shell, camera, seat.x, seat.y, seat.z)) continue;
         pushWalker(spot(seat.x, seat.y, seat.z, seat.heading ?? 0, sitting ? 0 : 0.55), groupCycle[i % groupCycle.length] ?? "coral", `bowl.${i}`, false, !sitting, undefined, 1, false, false, sitting ? "sitting" : "walking");
       }
       for (const pose of formedWalkers) {
@@ -370,7 +369,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const view = visibleGroundEdges(camera, groundY, 12);
         placeVisibleCrowd({
           index: idx,
-          bounds, wallBlocked,
+          bounds, wallBlocked, stroll: stroll(),
           view,
           crowd: walkCrowd,
           walkLinks,

@@ -17,7 +17,8 @@ const GOLDEN: Golden = {
   // Buildings carry their 3D BAG roofs (roofs.json) and the credit names the 3D BAG.
   // Retain the fitted outline and close rounding seams. Complex flat roofs use surveyed median heights.
   // The decoded map includes the refitted 3D BAG roof regions and the Koepelkerk landmark.
-  decoded: "dec2deb616a9009f",
+  // 61 roof pieces stop at the highest corner measured on their own faces (scripts/city-roofs-fit.ts).
+  decoded: "03ac28a45a751b24",
 };
 
 describe("Amsterdam golden: map", () => {

@@ -5,7 +5,7 @@ import type {
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import type { PlaceWindow } from "./city-map-windows.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
-import type { StreetRoom } from "./street-scene.ts";
+import type { BleacherSeat, StreetRoom } from "./street-scene.ts";
 
 /** A shed's frame: along `u` from `from` to `to`, across `v` about `mid` by `half`, its eaves and crown heights. */
 export interface ShedFrame { building: MapBuilding; u: Point2; v: Point2; from: number; to: number; mid: number; half: number; eave: number; crown: number }
@@ -54,6 +54,8 @@ export interface MapLandmark {
   top?: number;
   // When true, the landmark's roof carries no painted rooftop title (it uses its own facade architecture/signage).
   noRoofName?: boolean;
+  // A tower that stands over the roofs from far away: the Detailed look shows it past an eye's usual reach.
+  seenFar?: boolean;
   // When true, city-map-scene skips stamping a generic ground-level door box (e.g. podium temples with frontal steps).
   noDoor?: boolean;
   // Draws the exterior (tagged by the caller), the glass of the windows a household's `home` in it opens as figures a
@@ -65,7 +67,7 @@ export interface MapLandmark {
   // the outline mapped round them (city-map-parts-outline.ts).
   onParts?: boolean;
   // Where people may stand on this landmark (bleacher treads). Drawing only.
-  seats?(b: MapBuilding): readonly { x: number; y: number; z: number; heading?: number; kind?: string }[];
+  seats?(b: MapBuilding): readonly BleacherSeat[];
   // Where someone can come out onto a balcony at one of its lit windows (a city's evening applause). Drawing only.
   balconies?(map: CityMap, b: MapBuilding): readonly LandmarkBalcony[];
   // Optional dynamic night lighting (hourly facade sparkles, rotating summit beacon) rendered after dusk.

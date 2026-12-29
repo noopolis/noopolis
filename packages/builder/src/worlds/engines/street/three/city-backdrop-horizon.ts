@@ -147,6 +147,25 @@ function sampleTriangulatedHeight(hz: MapHorizon, heights: Float32Array, x: numb
 }
 
 const horizonCache = new WeakMap<CityMap, HorizonDraw>();
+
+// Where water meets land, a triangle's corners carry different surface codes. The shader takes the first corner's
+// (webgl-renderer.ts), and the triangles are laid out for the last one's: turn each round, its front stays its front.
+function lastCornerFirst(vertices: Float32Array): void {
+  const stride = terrainGroundFloats, last = new Float32Array(stride);
+  for (let at = 0; at < vertices.length; at += 3 * stride) {
+    last.set(vertices.subarray(at + 2 * stride, at + 3 * stride));
+    vertices.copyWithin(at + stride, at, at + 2 * stride);
+    vertices.set(last, at);
+  }
+}
+/** The lowest ground of a hilly city within the triangles round a post, less a step. Between two posts on hills the
+ * coarse triangles would otherwise pass over the street in the valley and hide the sky from it. */
+function lowestRound(map: CityMap, x: number, z: number, dx: number, dz: number): number {
+  let low = Infinity;
+  for (let i = -8; i <= 8; i++) for (let j = -8; j <= 8; j++) low = Math.min(low, map.groundOffset(x + dx * i / 8, z + dz * j / 8));
+  return low - .15;
+}
+
 /** A horizon whose fields are drawn closer in the detailed look: which of the two it is, and how to get the other. */
 const twins = new WeakMap<HorizonDraw, { readonly detailed: boolean; other(): HorizonDraw }>();
 const detailed = (): boolean => renderLook() === "detailed";
@@ -193,8 +212,8 @@ export function* buildHorizonDrawInSteps(map: CityMap, hz = map.horizon): WorkSt
         const i = r * cols + c;
         // Keep coarse triangles below the Forum terrace. Lower only posts whose entire
         // triangle fan sits on the detailed map, preserving the join at the city edge.
-        const interior = map.city === "pompeii" && x - dx >= ml && x + dx <= mr && z - dz >= mn && z + dz <= mf;
-        heights[i] = interior ? Math.min(0, h) : h + (heights[i]! - h) * blend;
+        const interior = x - dx >= ml && x + dx <= mr && z - dz >= mn && z + dz <= mf;
+        heights[i] = interior && map.city === "pompeii" ? Math.min(0, h) : interior && map.city === "rome" ? lowestRound(map, x, z, dx, dz) : h + (heights[i]! - h) * blend;
       }
     }
   }
@@ -332,6 +351,8 @@ export function* buildHorizonDrawInSteps(map: CityMap, hz = map.horizon): WorkSt
     surface.set(vertices);
     surface.set(water, at);
   }
+  yield;
+  lastCornerFirst(surface);
   yield;
   const roadJoin = {
     bounds: map.bounds,

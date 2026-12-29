@@ -1,9 +1,10 @@
 // What stands on the surveyed streets, in metres from the map's north-west corner: each object at its measured point,
 // turned along the nearest kerb, and left out where a tree, a house or an object that matters more already stands.
 import { lineIndex } from "../src/worlds/engines/street/layout/city-map-plane.ts";
-import { SURVEY_OBJECTS, type SurveyObjectKind } from "../src/worlds/engines/street/layout/city-map-survey.ts";
+import { HUNG, SURVEY_OBJECTS, type SurveyObjectKind } from "../src/worlds/engines/street/layout/city-map-survey.ts";
 import type { Point2 } from "../src/worlds/shared/layout/index.ts";
 import type { AreaIndex } from "./city-map-bake-survey-geometry.ts";
+import { packSigns, signsOf, unpackSigns } from "./city-map-bake-survey-signs.ts";
 
 export interface Placed { kind: SurveyObjectKind; at: Point2; yaw: number; detail: number }
 export interface ObjectSpot { at: Point2; room: number; of?: Placed }
@@ -14,11 +15,12 @@ export interface ObjectSource { layer: string; at: Point2; ring: Point2[]; prope
 const ROOM: Record<SurveyObjectKind, readonly [radius: number, along: number]> = {
   bollard: [.09, 0], "bollard-chain": [.09, 0], mast: [.13, 0], signal: [.12, 0], sign: [.05, 0], column: [.72, 0], rack: [.06, .42],
   bench: [.32, .75], bin: [.24, 0], cabinet: [.24, .4], manhole: [0, 0], gully: [0, 0],
-  "lamp-top": [.12, 0], "lamp-arm": [.13, 0], "lamp-side": [.12, 0], "lamp-double": [.13, 0], "lamp-wall": [0, 0], car: [0, 0], stop: [.2, 0], shelter: [.75, 1.6],
+  "lamp-top": [.12, 0], "lamp-arm": [.13, 0], "lamp-side": [.12, 0], "lamp-double": [.13, 0], "lamp-wall": [0, 0], car: [0, 0], stop: [.2, 0], shelter: [.75, 1.6], glass: [.72, 0], name: [.05, 0], "cycle-field": [0, 0],
+  table: [0, 0], menu: [0, 0], awning: [0, 0],
 };
 // What keeps its place when two stand in one spot, first to last.
 const ORDER: readonly SurveyObjectKind[] = [
-  "column", "lamp-arm", "lamp-double", "lamp-top", "lamp-side", "signal", "mast", "sign", "cabinet", "bench", "bin", "rack", "bollard", "bollard-chain",
+  "column", "lamp-arm", "lamp-double", "lamp-top", "lamp-side", "signal", "mast", "sign", "cabinet", "glass", "bench", "bin", "rack", "bollard", "bollard-chain",
 ];
 const POLES: ReadonlySet<SurveyObjectKind> = new Set(["lamp-top", "lamp-arm", "lamp-side", "lamp-double", "signal", "mast"]);
 
@@ -27,33 +29,6 @@ const LAMPS: readonly [name: string, kind: SurveyObjectKind][] = [
   ["Lichtmast mit Auslegerleuchte", "lamp-arm"], ["Ansatzleuchte", "lamp-side"], ["Wandausleger", "lamp-wall"], ["Hängeleuchte", "lamp-side"],
   ["Aufsatzleuchte", "lamp-top"], ["Lichtmast mit Sonderform", "lamp-top"],
 ];
-
-/** The shape of a road sign by its number in the traffic code: 0 for one that is not drawn. */
-export function signShape(code: string): number {
-  const n = Number.parseFloat(code), head = Math.floor(n);
-  if (code === "205") return 4;
-  if (code === "206") return 5;
-  if (code === "306" || code === "307") return 6;
-  if (code === "267") return 8;
-  if (code === "250" || code === "260" || head === 270 || head === 274 || head === 253 || head === 251 || head === 255) return 7;
-  if (head === 283 || head === 286 || head === 290) return 1;
-  if (head >= 209 && head <= 245) return 9;
-  if (head >= 101 && head <= 151) return 3;
-  if (head === 314 || head === 315 || head === 325 || head === 350 || head === 220 || head === 357) return 2;
-  if (head === 605 || head === 600) return 10;
-  return Number.isFinite(n) && head >= 1000 ? 11 : 0;
-}
-
-const signsOf = (codes: unknown): number => {
-  let detail = 0, shift = 1;
-  for (const code of (typeof codes === "string" ? codes : "").split(",").map((part) => part.trim().replace(/^e/, "")).filter(Boolean)) {
-    const shape = signShape(code);
-    if (!shape || shift > 256) continue;
-    detail += shape * shift;
-    shift *= 16;
-  }
-  return detail;
-};
 
 function longAxis(ring: readonly Point2[]): number {
   let best = 0, yaw = 0;
@@ -86,7 +61,8 @@ export function placeObjects(sources: readonly ObjectSource[], world: ObjectWorl
     const a = line[hit.segment]!, b = line[hit.segment + 1]!;
     return Math.atan2(b[1] - a[1], b[0] - a[0]);
   };
-  const wanted: Placed[] = [];
+  const wanted: Placed[] = [], bows = new Spots();
+  for (const { layer, at } of sources) if (layer === "bq_fahrradstaender") bows.add(at, "rack");
   for (const { layer, at, ring, properties } of sources) {
     const put = (kind: SurveyObjectKind, yaw: number, detail = 0): void => { wanted.push({ kind, at, yaw, detail }); };
     switch (layer) {
@@ -99,6 +75,22 @@ export function placeObjects(sources: readonly ObjectSource[], world: ObjectWorl
       case "ar_kanaldeckel": put("manhole", heading(at)); break;
       case "ax_strassensinkkasten": put("gully", heading(at)); break;
       case "bq_fahrradstaender": put("rack", longAxis(ring)); break;
+      case "racks": {
+        // Bows the open map counts where the survey has none: a row along the kerb, each across it with a bicycle to either side.
+        if (bows.within(at, 12, "rack")) { miss("map racks", "are in the survey"); break; }
+        const row = heading(at), all = Math.min(12, Math.max(1, Math.round(Number(properties.places) / 2)));
+        for (let k = 0; k < all; k++) {
+          const d = (k - (all - 1) / 2) * 1.05;
+          wanted.push({ kind: "rack", at: [at[0] + Math.cos(row) * d, at[1] + Math.sin(row) * d], yaw: row + Math.PI / 2, detail: 0 });
+        }
+        break;
+      }
+      case "glass": {
+        // Berlin's containers stand in pairs along the kerb: white, brown and green glass.
+        const row = heading(at), [c, d] = [Math.cos(row) * 1.45, Math.sin(row) * 1.45];
+        for (const k of [0, 1, 2]) for (const side of [-.5, .5]) wanted.push({ kind: "glass", at: [at[0] + c * (k - 1) - d * side, at[1] + d * (k - 1) + c * side], yaw: row, detail: k });
+        break;
+      }
       case "bj_sitzbank": put("bench", longAxis(ring)); break;
       case "aa_verkehrszeichen": {
         const detail = signsOf(properties.vkz_zeiche);
@@ -113,12 +105,12 @@ export function placeObjects(sources: readonly ObjectSource[], world: ObjectWorl
       }
     }
   }
-  // A post measured on the carriageway belongs behind the kerb beside it.
+  // A post measured on the carriageway belongs behind the kerb beside it, a bow so far that its bicycles do too.
   for (const item of wanted) {
     const [room] = ROOM[item.kind], hit = room && world.driven(item.at) ? along.near(item.at, 4.5) : undefined, line = hit && world.kerbs[hit.line]!;
     if (!room || !world.driven(item.at)) continue;
     const a = line?.[hit!.segment], b = line?.[hit!.segment + 1], length = a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0;
-    const back: Point2 | undefined = length ? [hit!.at[0] - (b![1] - a![1]) / length * .55, hit!.at[1] + (b![0] - a![0]) / length * .55] : undefined;
+    const deep = item.kind === "rack" ? 1.05 : .55, back: Point2 | undefined = length ? [hit!.at[0] - (b![1] - a![1]) / length * deep, hit!.at[1] + (b![0] - a![0]) / length * deep] : undefined;
     if (back && !world.driven(back)) item.at = back;
     miss(item.kind, back && !world.driven(back) ? "moved off the road" : "stands on the road");
   }
@@ -180,17 +172,16 @@ function standClear(wanted: readonly Placed[], world: ObjectWorld, miss: (kind: 
   for (const item of [...wanted].sort((a, b) => rank(a.kind) - rank(b.kind))) {
     if (!ROOM[item.kind][0]) { placed.push(item); continue; }
     if (item.kind === "sign") {
-      // A sign beside a lamp or mast hangs on it; the detail's top digit says so.
+      // A sign beside a lamp or mast hangs on it.
       const pole = taken.find(item.at, .7, (gap, _room, tag) => gap < .7 && tag === "pole");
       const other = pole && hung.get(pole.at);
       if (other) {
         // Two signs of one pole hang under one another, three at most.
-        const signs = [other.detail - 4096, item.detail].flatMap((all) => [all % 16, Math.floor(all / 16) % 16, Math.floor(all / 256) % 16]).filter(Boolean).slice(0, 3);
-        other.detail = signs.reduce((sum, sign, i) => sum + sign * 16 ** i, 4096);
+        other.detail = HUNG + packSigns([...unpackSigns(other.detail - HUNG), ...unpackSigns(item.detail)]);
         continue;
       }
       if (pole) {
-        const sign = { ...item, at: pole.at, detail: item.detail + 4096 };
+        const sign = { ...item, at: pole.at, detail: item.detail + HUNG };
         placed.push(sign);
         hung.set(pole.at, sign);
         continue;

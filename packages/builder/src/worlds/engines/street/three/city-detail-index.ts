@@ -171,11 +171,11 @@ export class DetailIndex {
     for (const item of map.furniture) this.itemsAt(item.at[0], item.at[1])?.furniture.push(item);
     for (const cover of map.cover) {
       if (cover.kind !== "platform") continue;
-      const [cl, cr, cn, cf] = cover.box, items = this.itemsAt((cl + cr) / 2, (cn + cf) / 2);
+      const [cl, cr, cn, cf] = cover.box, items = this.itemsAt((cl + cr) / 2, (cn + cf) / 2), reach = cover.name === "Berlin Friedrichstraße" ? 2.4 : 1;
       if (!items) continue;
       items.platforms.push(cover);
-      // A unit more for the edge lines' mitred corners.
-      items.box = [Math.min(items.box[0], cl - 1), Math.max(items.box[1], cr + 1), Math.min(items.box[2], cn - 1), Math.max(items.box[3], cf + 1)];
+      // A unit more for the edge lines' mitred corners; Friedrichstraße's shed reaches further over its platforms' ends.
+      items.box = [Math.min(items.box[0], cl - reach), Math.max(items.box[1], cr + reach), Math.min(items.box[2], cn - reach), Math.max(items.box[3], cf + reach)];
     }
   }
 

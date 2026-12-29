@@ -2,6 +2,7 @@
 // at all, and the ground a view can see between two heights, so a map of tens of thousands of tiles tests only those
 // under the camera. No DOM and no three.js.
 import { screenToPlane, type AxisView, type Vec3 } from "../layout/index.ts";
+import type { StreetCarPlacement } from "./street-car-catalog.ts";
 
 /** A tile's ground box: left, right, near and far. */
 export type TileBox = readonly [left: number, right: number, near: number, far: number];
@@ -22,8 +23,14 @@ export interface TileProp {
   /** Optional rigid or floating non-uniform [lengthScale, widthScale] without tree wind sway. */
   rigid?: boolean;
   bob?: boolean;
+  /** The finished car that stands here near the eye (street-car-layer.ts), in place of this plain one. */
+  car?: StreetCarPlacement;
   /** Optional owning map building index; hidden when that building opens in a cutaway or ghosts. */
   building?: number;
+  /** The minute after midnight, or past it the next day, from which it is put away on a winter's evening. */
+  closes?: number;
+  /** Drawn in the Detailed look only, or in all looks but that one. */
+  look?: "detailed" | "plain";
   // Rigid masonry follows the local ground plane. Length and height scale independently.
   masonry?: { length: number; riseX: number; riseZ: number; heightScale?: number; keepFar?: boolean };
   provenance?: {
