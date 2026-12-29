@@ -6,6 +6,7 @@ import { cityById } from "../layout/city-registry.ts";
 import type { MapBuilding } from "../layout/city-map-data.ts";
 import { typologyOf } from "../layout/city-map-homes.ts";
 import { Front, frontOf, hasPart, SHADER_GRID, Stucco, type FrontGrid } from "../layout/surveyed-fronts.ts";
+import { drawPassageArches } from "./city-backdrop-arch.ts";
 import { facadeWall } from "./city-backdrop-facades.ts";
 import { at, columns, frameOf, ledge, type Frame } from "./city-backdrop-front-frame.ts";
 import { drawPalaceFront } from "./city-backdrop-palace.ts";
@@ -77,6 +78,7 @@ function bayWindows(sink: BackdropSink, facades: FacadeSink, f: Frame, { ground,
  *  below a mansard); nothing for anything else. */
 export function drawAltbauFront(sink: BackdropSink, cityId: string, shell: DressedShell & Partial<WallShell>, exposed: readonly ExposedEdge[], under: number | ((front: ExposedEdge) => number),
   facades?: FacadeSink): void {
+  if (facades && shell.building.arch) drawPassageArches(facades, shell as WallShell, shell.building.arch);
   // A front a photo has shown has the parts of the photo, any other what its kind of house mostly has.
   if (frontOf(shell.front ?? 0) === Front.palace) return drawPalaceFront(sink, shell, exposed, under);
   const seen = shell.front ?? 0, { stucco } = shell, slab = frontOf(seen) === Front.slab, known = !!seen || stucco !== undefined;
