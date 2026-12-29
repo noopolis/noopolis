@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { modernDressIds, romanDressIds, societyOutfits, validateSociety } from "@noopolis/model";
-import { liveBodyLooks, skins } from "../../worlds/core/index.ts";
-import { projectFromTemplate, registryTemplate } from "../catalog/index.ts";
+import { liveBodyLooks, skins } from "../../core/index.ts";
+import { projectFromTemplate, registryTemplate } from "../../../simulation/catalog/index.ts";
 
 const society = validateSociety(projectFromTemplate(registryTemplate("society/rome")));
 const dressing = skins.get(society.sceneRenderer ?? "")?.characters;
