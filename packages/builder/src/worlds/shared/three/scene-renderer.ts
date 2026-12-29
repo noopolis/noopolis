@@ -238,7 +238,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       noteFrame();
       const look = renderLook(), isPixel = look === "pixel", cel = celShadingFor(look), overlay = isPixel || cel ? sharp : list;
       detailedLook = look === "detailed";
-      const isAmsDetail = detailedLook && Boolean(frame.backdrop?.amsterdamSurface);
+      const isAmsDetail = detailedLook && Boolean(frame.backdrop?.amsterdamSurface), fastShadow = isPixel || (!!venue && frame.view.w < 640);
       materials.detailWith(looks.texturesFor(look));
       camera.set(frame.view, frame.reach);
       const [fx, fy, fz] = frame.view.front, flat = Math.hypot(fx, fz) || 1;
@@ -252,7 +252,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       list.length = sharp.length = reflections.length = usedMeshes = usedLines = 0;
       casters.length = 0;
       uploadedTiles = false;
-      castTraffic = sun.wantsTrafficCasters(frame.view, frame.lighting.sun, isPixel);
+      castTraffic = sun.wantsTrafficCasters(frame.view, frame.lighting.sun, fastShadow);
       let tileSig = 0;
       waterLayer = frame.backdrop?.streetSurface?.planarWater ? frame.backdrop.streetSurface.waterLayer : -1;
       light.apply(materials, frame.backdrop?.light, detailedLook, frame.lighting.glow > 0);
@@ -310,7 +310,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const casterSig = `${tileSig}:${casters.length}:${layerSpanSig(frame.base?.spans, frame.base?.shadowSpans)}:${layersSig(frame.layers)}:${trees.generation}:${props.generation}`;
       const deferShadow = uploadedTiles || (!!frame.backdrop && frame.backdrop.tiles.length === 0);
       const extraShadows = [...(cinematicLighting() ? people.prepare() : []), ...landmarks.shadowObjects(frame.landmarkModels)];
-      sun.render(frame.lighting.sun, frame.view, frame.reach, casters, casterSig, deferShadow, isPixel, frame.lighting.moon, extraShadows.length ? extraShadows : undefined);
+      sun.render(frame.lighting.sun, frame.view, frame.reach, casters, casterSig, deferShadow, fastShadow, frame.lighting.moon, extraShadows.length ? extraShadows : undefined);
       const ghosts = frame.backdrop?.ghosts;
       if (ghosts) {
         towardViewer(frame.view, GHOST_LIFT, lifted);

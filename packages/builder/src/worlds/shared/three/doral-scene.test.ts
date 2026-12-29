@@ -8,6 +8,7 @@ import { DoralSceneHost } from "./doral-entrance-host.ts";
 import { foyerFloor, hallExits } from "./doral-exits.ts";
 import { VenueGlbLayer } from "./venue-glb-layer.ts";
 import { hallSpot } from "./venue-zones.ts";
+import type { SceneLighting } from "./scene-frame.ts";
 import type { AxisView } from "./axis-camera.ts";
 
 const view: AxisView = {
@@ -72,6 +73,8 @@ test("the sightline from the foyer to the rear wall has continuous indoor floori
     const ray = new Raycaster(new Vector3(60.88, 1.6, z), down);
     expect(ray.intersectObject(floor).length).toBeGreaterThan(0);
   }
+  const forward = new Raycaster(new Vector3(60.88, 1.6, 189), new Vector3(0, 0, 1));
+  expect(forward.intersectObject(floor)[0]?.distance).toBeLessThan(11);
   floor.geometry.dispose();
 });
 
@@ -90,4 +93,21 @@ test("a stationary entrance shares one level per part across stands and shadows"
       expect(layer.pending()).toBe(true);
     } finally { layer.dispose(); }
   } finally { support.mockRestore(); }
+});
+
+test("a phone returning to the overview releases the hall buffers and keeps the decoded room", () => {
+  const layer = new VenueGlbLayer({} as WebGLRenderer);
+  const hall = layer["zones"].get("plenary")!, wall = foyerFloor();
+  hall.requested = true;
+  hall.readyCount = hall.spec.assets.length;
+  hall.root.add(wall);
+  const freed = vi.spyOn(wall.geometry, "dispose");
+  const phone = { ...view, w: 390 };
+  layer.emit([], {} as SceneLighting, phone, false);
+  expect(freed).not.toHaveBeenCalled();
+  layer.emit([], {} as SceneLighting, { ...phone, perspective: { ...phone.perspective!, eye: [-160, 40, 0] } }, false);
+  expect(freed).toHaveBeenCalledTimes(1);
+  expect(layer.hold(phone)).toBe(false);
+  expect(hall.root.children).toContain(wall);
+  layer.dispose();
 });

@@ -2,20 +2,25 @@
 import { BoxGeometry, Color, Float32BufferAttribute, Mesh, MeshBasicMaterial } from "three";
 import { joined } from "./doral-shapes.ts";
 
+function painted(x: number, y: number, z: number, w: number, h: number, d: number, paint: string): BoxGeometry {
+  const shape = new BoxGeometry(w, h, d).translate(x, y, z);
+  const color = new Color(paint);
+  const colors = new Float32BufferAttribute(new Float32Array(shape.attributes["position"]!.count * 3), 3);
+  for (let i = 0; i < colors.count; i++) {
+    const shade = .84 + .16 * shape.attributes["normal"]!.getZ(i);
+    colors.setXYZ(i, color.r * shade, color.g * shade, color.b * shade);
+  }
+  shape.setAttribute("color", colors);
+  return shape;
+}
+
 export function hallExits(): Mesh {
   const parts: BoxGeometry[] = [];
   for (const west of [false, true]) {
     const half = west ? .71 : .95, height = west ? 2.01 : 2.28;
     // Local positive z faces the room. Keep the threshold clear on both sides.
     function box(x: number, y: number, z: number, w: number, h: number, d: number, paint: string) {
-      const shape = new BoxGeometry(w, h, d).translate(x, y, z);
-      const color = new Color(paint);
-      const colors = new Float32BufferAttribute(new Float32Array(shape.attributes["position"]!.count * 3), 3);
-      for (let i = 0; i < colors.count; i++) {
-        const shade = .84 + .16 * shape.attributes["normal"]!.getZ(i);
-        colors.setXYZ(i, color.r * shade, color.g * shade, color.b * shade);
-      }
-      shape.setAttribute("color", colors);
+      const shape = painted(x, y, z, w, h, d, paint);
       if (west) shape.rotateY(Math.PI / 2).translate(-11.38, 0, 0);
       else shape.rotateY(Math.PI).translate(0, 0, 7.18);
       parts.push(shape);
@@ -47,19 +52,40 @@ export function hallExits(): Mesh {
   return doors;
 }
 
-/** Tile the entire floor visible through the glazed foyer, up to the rear wall of the ballroom. */
+/** Close the floor visible through the glazed foyer, up to the rear wall of the ballroom. */
 export function foyerFloor(): Mesh {
   const tiles: BoxGeometry[] = [];
   for (const [left, right, start, end] of [[29.5, 93.6, 170.4, 181.9], [29.8, 91.7, 181.9, 188.2],
     [11, 103.8, 188.2, 253.8], [91.7, 109.7, 185.3, 188.2], [103.8, 109.7, 188.2, 240]] as const) {
-    for (let x = left; x < right; x += 2.4) {
-      const w = Math.min(2.4, right - x);
-      const tile = new BoxGeometry(w, .08, end - start).translate(x + w / 2, .006, (start + end) / 2);
-      const ink = new Color(Math.round((x - left) / 2.4) % 2 ? 0xb9a893 : 0xb4a38e);
-      const colors = new Float32BufferAttribute(new Float32Array(tile.getAttribute("position").count * 3), 3);
-      for (let i = 0; i < colors.count; i++) colors.setXYZ(i, ink.r, ink.g, ink.b);
-      tile.setAttribute("color", colors);
-      tiles.push(tile);
+    tiles.push(painted((left + right) / 2, .006, (start + end) / 2, right - left, .08, end - start, "#aa9585"));
+  }
+  // The outside face of the room must stop the sightline across it, also before the interior has loaded.
+  const x = 60.88, z = 206.54;
+  for (const [turn, span, offset, door] of [
+    [Math.PI, 22.2, 6.9, 0], [0, 22.2, 6.9, 1.9],
+    [-Math.PI / 2, 13.8, 11.1, 1.42], [Math.PI / 2, 13.8, 11.1, 0],
+  ] as const) {
+    const strip = (u: number, y: number, delta: number, w: number, h: number, d: number, tint: string) =>
+      tiles.push(painted(u, y, offset + delta, w, h, d, tint).rotateY(turn).translate(x, 0, z));
+    strip(0, 3.82, -.09, span, 7.64, .18, "#cebfad");
+    for (const [y, h, shade] of [[.135, .18, "#634036"], [.79, 1.13, "#9d7561"], [1.4, .11, "#755043"],
+      [1.48, .045, "#c7a576"], [3.65, .18, "#f5e6d1"], [3.82, .16, "#bba78e"]] as const)
+      strip(0, y, .018, span, h, .04, shade);
+    const bays = span > 20 ? 8 : 5, step = span / bays;
+    for (let i = 0; i <= bays; i++) {
+      const u = i * step - span / 2;
+      strip(u, 1.87, .058, .22, 3.65, .12, "#e1cdb8");
+      strip(u, 3.5, .082, .32, .06, .16, "#c59961");
+      strip(u, 2.26, .136, .14, .42, .052, "#926846");
+      strip(u, 2.26, .18, .115, .34, .05, "#fffceb");
+    }
+    if (door) {
+      const h = door > 1.5 ? 2.28 : 2.01;
+      strip(0, h / 2, .08, door + .26, h + .14, .08, "#533328");
+      for (const side of [-1, 1]) {
+        strip(door * side / 4, h / 2, .14, door / 2 - .02, h, .04, "#804931");
+        strip(side * .10, 1, .2, .04, .38, .08, "#cba36c");
+      }
     }
   }
   return new Mesh(joined(tiles), new MeshBasicMaterial({ vertexColors: true }));

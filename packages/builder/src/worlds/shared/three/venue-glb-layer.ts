@@ -44,6 +44,7 @@ export class VenueGlbLayer {
   private readonly uniforms: VenueShaderUniforms = { detailed: { value: 0 }, light: { value: new Color(1, 1, 1) } };
   private readonly outdoor: VenueShaderUniforms = { detailed: this.uniforms.detailed, light: { value: new Color(1, 1, 1) } };
   private courtDrawn = false;
+  private active?: Group | undefined;
   private courtChanged = false;
   private envMiami: Texture | null = null;
   private envPlenary: Texture | null = null;
@@ -151,7 +152,11 @@ export class VenueGlbLayer {
     this.changed = false;
     const before = this.courtDrawn;
     this.courtDrawn = this.indoors = false;
+    const previous = this.active;
+    this.active = undefined;
     this.emitZone(list, lighting, view, opened);
+    // Keep decoded copies for the return journey, but only one room on a phone's graphics card.
+    if (previous && previous !== this.active && view.w < 640) this.release([previous]);
     this.courtChanged = this.courtDrawn !== before; // The shells follow one frame later.
   }
 
@@ -186,6 +191,7 @@ export class VenueGlbLayer {
     }
     this.indoors = zone.spec.id === "plenary" && !!zone.root.getObjectByName("Venue_plenary");
     zone.root.updateMatrixWorld(true);
+    this.active = zone.root;
     list.push(zone.root);
   }
 
@@ -348,10 +354,8 @@ export class VenueGlbLayer {
     }
   }
 
-  dispose(): void {
-    this.disposed = true;
+  private release(roots: readonly Group[]): void {
     const mats = new Set<Material>(), texs = new Set<Texture>();
-    const roots = Array.from(this.zones.values(), (z) => z.root);
     for (const grp of roots) {
       grp.traverse((node) => {
         if (!(node instanceof Mesh)) return;
@@ -363,7 +367,12 @@ export class VenueGlbLayer {
       for (const v of Object.values(m)) if (v && typeof v === "object" && "isTexture" in v && v.isTexture) texs.add(v as Texture);
       m.dispose();
     }
-    for (const t of texs) t.dispose();
+    for (const t of texs) if (this.disposed || !t.isRenderTargetTexture) t.dispose();
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.release(Array.from(this.zones.values(), (z) => z.root));
     const own = [this.envMiami, this.envPlenary, this.envBilateral, this.carpetBump, this.clubhouseGlassTex, this.ktx2];
     for (const e of [...own, ...this.extraEnvs]) e?.dispose();
     for (const z of this.zones.values()) for (const l of z.lights) l.dispose();
