@@ -1,0 +1,100 @@
+// Berlin's survey names the size and the direction of the street, but not the bond. Small granite cubes normally
+// run on the diagonal. Large rectangular stones run across the street, each row half a stone ahead of the last.
+// In the passages below the map gives only "sett". Street photographs show square stones laid corner first.
+import type { SurveyArea } from "../layout/city-map-survey.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
+
+export const SettRoad = { across: 37, diagonal: 38, cube: 39, arch: 40 } as const;
+
+// Street axes in map units, from the ends of the mapped sett stretches. Only change the stones, never the outline.
+const OPERA: [Point2, Point2] = [[-85.32, 67.31], [-83.77, 82.55]];
+const DIAGONALS: readonly [Point2, Point2, number, number][] = [
+  [[-48.92, 94.43], [-46.03, 117.65], 2.5, SettRoad.arch], // Oberwallstraße, through the arch
+  [...OPERA, 1.8, SettRoad.diagonal], // Bebelplatz, beside the opera
+  [[-1174.03, -325.64], [-960.74, -434.99], 4, SettRoad.cube], // Seydlitzstraße, including the parking strip
+];
+
+export function roadBond({ material, rings, angle }: SurveyArea): number {
+  if (material === "small-sett") return SettRoad.diagonal;
+  for (const [[x, z], [u, v], width, bond] of DIAGONALS) {
+    const dx = u - x, dz = v - z, reach = width * Math.hypot(dx, dz);
+    if (Math.abs(Math.sin(angle - Math.atan2(dz, dx))) > .25) continue;
+    if (rings[0]?.some(([a, b]) => {
+      const t = ((a - x) * dx + (b - z) * dz) / (dx * dx + dz * dz);
+      return t >= 0 && t <= 1 && Math.abs((a - x) * dz - (b - z) * dx) < reach;
+    })) return bond;
+  }
+  return SettRoad.across;
+}
+
+export const settChunk = `
+// Along the opera the survey fills both missing pavements with slabs. The curbside strip is actually mosaic.
+// Measure from the same axis as the carriageway, so one continuous strip runs across the tile boundary.
+bool operaMosaic(vec2 p){
+  vec2 a=vec2(${OPERA[0]}),b=vec2(${OPERA[1]}),axis=normalize(b-a);
+  float along=dot(p-a,axis),side=abs(dot(p-a,vec2(axis.y,-axis.x)));
+  return along>0.&&along<length(b-a)&&side>1.1&&side<1.90;
+}
+
+// Shift a boundary once for both stones touching it. The two neighbours of a nominal cell can reach into it.
+// Return the real cell, its centre relative to the sample and its length, in units of the nominal stone.
+vec3 settSpan(float p,float course,float spread){
+  float i=floor(p),t=p-i;
+  float lo=spread*(hash(vec2(course,i))-.5),hi=1.+spread*(hash(vec2(course,i+1.))-.5);
+  if(t<lo){i-=1.;hi=lo;lo=-1.+spread*(hash(vec2(course,i))-.5);}
+  else if(t>=hi){i+=1.;lo=hi;hi=2.+spread*(hash(vec2(course,i+1.))-.5);}
+  return vec3(i,t-(lo+hi)*.5,hi-lo);
+}
+vec3 settCourses(vec3 c,vec2 m,vec2 size,vec2 axis,bool road,float w,float soil,float fine,float grit,out vec2 tilt,out float rough){
+  float near=1.-smoothstep(.22,.82,w/size.x);
+  float weather=noise(m*.33+12.),sink=smoothstep(.57,.84,weather);
+  float wear=0.;
+  if(road){
+    // Worn wheel paths run along the carriageway, independently of the direction of the joints.
+    float across=m.y+.35*(noise(m*vec2(.11,.35))-.5);
+    float track=abs(abs(fract(across/3.15)-.5)*3.15-.78);
+    wear=(1.-smoothstep(.06,.36,track))*(.4+.6*soil)*(1.-smoothstep(.08,.38,w));
+  }
+  rough=.80-.22*wear;
+  tilt=vec2(0.);
+  c*=(.91+.14*weather+.10*(soil-.5)-.14*sink-.075*wear);
+  if(near<=0.)return c*.88;
+  vec2 q=vec2(dot(m,axis),dot(m,vec2(-axis.y,axis.x)));
+  // A run wanders a few centimetres as the bed settles. A reset patch follows its own joint lines.
+  vec2 drift=vec2(noise(q*.41+17.),noise(q*.46+37.))-.5;
+  vec2 jointDrift=vec2(noise(q*3.1+11.),noise(q*3.6+7.))-.5;
+  q+=drift*(.073+.064*sink)+jointDrift*(.021+.014*sink);
+  float repair=smoothstep(.78,.83,noise(q*vec2(.52,.91)+53.));
+  if(repair>.5){
+    vec2 inset=fract(q/4.)-.5;
+    q+=.34*vec2(inset.y,-inset.x)+.16*inset;
+  }
+  q/=size;
+  vec3 row=settSpan(q.x,93.,.23);
+  float shift=.5*mod(row.x,2.)+.18*(hash(vec2(row.x,57.))-.5);
+  vec3 stone=settSpan(q.y+shift,row.x,size.y<.14?.45:.31);
+  vec2 id=vec2(row.x,stone.x),halfSize=.5*size*vec2(row.z,stone.z);
+  float lift=hash(id+41.)-.5,turn=(hash(id+23.)-.5)*.16;
+  vec2 at=vec2(row.y,stone.y)*size;
+  at+=turn*vec2(at.y,-at.x);
+  // A chipped round shoulder with sand and dark grit at a different depth in each joint.
+  float r=size.x*(.12+.125*hash(id+19.)+.03*wear);
+  vec2 edge=halfSize-abs(at),corner=max(vec2(r)-edge,0.);
+  float d=r-length(corner)+max(min(edge.x,edge.y)-r,0.);
+  float gap=max(.002,size.x*(.026+.023*hash(id+5.)-.013*lift-.01*repair)+.007*(fine-.5));
+  float width=max(w,.002);
+  float seam=clamp((gap+.5*width-d)/width,0.,min(1.,2.*gap/width));
+  float bevel=1.-smoothstep(gap,gap+size.x*.19+width*.35,d);
+  float tone=.91+.205*hash(id+11.)+.115*lift+.10*repair;
+  vec3 granite=mix(vec3(.984,.997,1.016),vec3(1.02,1.,.98),hash(id+7.));
+  vec3 face=c*granite*tone*(1.+.23*(fine-.5)+.37*(grit-.5));
+  face*=1.08-bevel*(.34-.13*lift);
+  vec3 sand=c*vec3(.30,.29,.26)*(.55+.55*soil+.28*grit);
+  // Lean the whole stone, then round the crown into the shoulder. A sunken head loses its glint.
+  vec2 lean=vec2(hash(id+29.),hash(id+31.))-.5;
+  vec2 slope=lean*.12+at/halfSize*.13+sign(at)*corner/max(length(corner),.001)*bevel*(.68+.26*lift);
+  tilt=-vec2(dot(slope,vec2(axis.x,-axis.y)),dot(slope,axis.yx))*near*(1.-.3*wear);
+  rough+=near*(.15*seam-.18*lift-.13*(1.-bevel));
+  return mix(c*.88,mix(face,sand,seam),near);
+}
+`;

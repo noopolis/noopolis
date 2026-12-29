@@ -16,6 +16,7 @@ import { SIDEWALK_Y } from "./city-detail-streets.ts";
 import { HALF_GAUGE, TRAM_WIRE } from "./city-detail-rails.ts";
 import { Layer } from "./city-ground-layers.ts";
 import { underStone } from "./berlin-stone-models.ts";
+import { roadBond, SettRoad } from "./berlin-setts.ts";
 import { SurveySurface, surveyGround } from "./city-survey-paving.ts";
 import { drawCycleField } from "./city-survey-fields.ts";
 import { drawSurveyObjects } from "./city-survey-objects.ts";
@@ -61,8 +62,22 @@ const paved = (surface: number, angle: number): number => {
   const turn = ((angle % Math.PI) + Math.PI) % Math.PI / Math.PI;
   return surface + Math.min(.999, turn);
 };
-const lookOf = ({ material, use }: SurveyArea): Finish => material !== "asphalt" ? use === "square" && SQUARES[material] || FINISH[material]
-  : use === "tram" ? TRACK_ASPHALT : use === "road" || use === "parking" || use === "cycle" ? FINISH.asphalt : WALK_ASPHALT;
+// Granite under open sky: pale and worn in the passage, dark on the two diagonal carriageways.
+const ROAD_STONE: Record<number, Finish> = {
+  [SettRoad.across]: finish("#697079", SettRoad.across),
+  [SettRoad.diagonal]: finish("#3b3d3f", SettRoad.diagonal),
+  [SettRoad.cube]: finish("#30353b", SettRoad.cube),
+  [SettRoad.arch]: finish("#696965", SettRoad.arch),
+};
+
+function lookOf(area: SurveyArea): Finish {
+  const { material, use } = area;
+  if (material === "asphalt") return use === "tram" ? TRACK_ASPHALT : use === "road" || use === "parking" || use === "cycle" ? FINISH.asphalt : WALK_ASPHALT;
+  if ((use === "road" || use === "parking") && (material === "large-sett" || material === "small-sett")) {
+    return ROAD_STONE[roadBond(area)]!;
+  }
+  return use === "square" && SQUARES[material] || FINISH[material];
+}
 const driven = ({ use }: SurveyArea): boolean => use === "road" || use === "parking" || use === "tram";
 
 /** Finds the surveyed area under a point of the tile: the uppermost, as a later one lies over those before it. */
