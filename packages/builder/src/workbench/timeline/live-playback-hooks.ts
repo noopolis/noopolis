@@ -24,10 +24,22 @@ export const playingClock = (last: PlayingClock, tick: number, running: boolean,
 export function playedRate({ tick, at, since }: PlayingClock, asked: number): number {
   return since && tick - since.tick >= 4 ? Math.min(asked, (tick - since.tick) / (at - since.at)) : asked;
 }
-export function usePreparedSession(world: Society, revision: number, clock: React.MutableRefObject<PlayingClock>): { prepared: PreparedInput | null; compiling: boolean; missed(): void; restart(): void; firstFrame(): void } {
+export function usePreparedSession(world: Society, revision: number, clock: React.MutableRefObject<PlayingClock>): { prepared: PreparedInput | null; compiling: boolean; missed(): void; restart(): void; firstFrame(target?: HTMLElement | null): void } {
   const [prepared, setPrepared] = React.useState<PreparedInput | null>(null), [compiling, setCompiling] = React.useState(true);
   const waiting = React.useRef<(() => void) | null>(null);
-  function firstFrame(): void { waiting.current?.(); waiting.current = null; }
+  const mounting = React.useRef<MutationObserver | null>(null);
+  function firstFrame(target?: HTMLElement | null): void {
+    if (!waiting.current) return;
+    // The stand-in graph stores a frame, but only the mounted world can draw it.
+    const pane = target?.closest(".map-panel")?.querySelector<HTMLElement>(".orbit-pane");
+    if (pane && pane.dataset["worldLayer"] !== "meshes") {
+      mounting.current ??= new MutationObserver(() => firstFrame(target));
+      mounting.current.observe(pane, { attributes: true, attributeFilter: ["data-world-layer"] });
+      return;
+    }
+    mounting.current?.disconnect(); mounting.current = null;
+    waiting.current(); waiting.current = null;
+  }
   const reset = React.useRef(""), played = React.useRef<string | null>(null), link = useIncomingLink(world.id);
   const [misses, setMisses] = React.useState(0), came = React.useRef({ from: 0, misses: 0 });
   React.useEffect(() => {

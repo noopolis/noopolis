@@ -138,7 +138,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     if (!frame) { publishViewFrame(project.id, null); handle.current?.setLiveFrame(null, animate); return; }
     const drawn = composeShownFrame(project.id, frame, sessionTraffic, roads.current.preview, timing, stepMs, skyEpoch.current);
     publishViewFrame(project.id, drawn, animate);
-    handle.current?.setLiveFrame(drawn, animate); firstFrame();
+    handle.current?.setLiveFrame(drawn, animate); firstFrame(target);
   }
   const composedMode = React.useSyncExternalStore(composedWorld.subscribe, () => composedWorld.get().mode);
   const composedActive = composedMode !== "idle";
