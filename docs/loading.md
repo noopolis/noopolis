@@ -27,7 +27,7 @@ sits in front of the shell, and no full-screen loading state exists.
 7. **Crowd.** A design with a population and nothing kept from an earlier visit plays first without its crowd:
    the page's compile worker compiles the same session with no crowd placed (`crowdLater`), so the city, its transit
    and its agents play within a second or two. A second worker compiles the whole session and picks the tick the
-   crowd comes in at (`crowdStart`: the clock's tick plus the time still needed at this computer's speed). The crowd's
+   crowd comes in at (`crowdStart`: the clock's tick and real pace, plus the time this computer still needs). The crowd's
    day has run until then, riders included; `settings.crowdFrom` stores the tick and the crowd stays hidden before it,
    so named people, edits and accidents run as they did. A spare worker plays to that tick off screen and takes over
    there. The clock never waits: if it gets there first, the session compiles again for a later tick. A saved visit

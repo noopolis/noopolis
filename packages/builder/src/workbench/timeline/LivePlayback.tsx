@@ -19,7 +19,7 @@ import { useMindBridge, useSteeredProject } from "./mind-bridge.ts";
 import { useTransmissionBridge } from "./transmission-bridge.ts";
 import { useCivicSession } from "./civic-feed.ts";
 import { useMealFeed } from "./meal-feed.ts";
-import { playsOnOpen, startsSky, useRememberedRunning, useRunDownload, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useTourSeek, useWarmWorker, type PlayingClock } from "./live-playback-hooks.ts";
+import { playingClock, playsOnOpen, startsSky, useRememberedRunning, useRunDownload, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useTourSeek, useWarmWorker, type PlayingClock } from "./live-playback-hooks.ts";
 import { useHandover } from "./live-handover.ts";
 import { useLiveReplay } from "./live-replay.ts";
 import { composeShownFrame, createPaintGate, useComposedWorldSink, usePlaybackPaint, type Playback, type LiveView } from "./playback-paint.ts";
@@ -86,7 +86,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const commandRef = React.useRef<(type: "step" | "loop" | "restart") => void>(() => {});
   usePlaybackEvents(runningRef, autoPausedByEdit, setRunning, worker, busy, commandRef);
   const visible = usePageVisible(), [speed, setSpeed] = usePlaybackSpeed(project, prepared?.input);
-  clock.current = { tick: frameRef.current?.tick ?? 0, at: Date.now(), running: running && visible };
+  clock.current = playingClock(clock.current, frameRef.current?.tick ?? 0, running && visible);
   React.useEffect(() => { if (!running || !visible) handover.pause(); }, [running, visible]);
   const [panel, setPanel] = React.useState<"" | Exclude<ClockView, "activity">>(() => (settingsOpen ? "settings" : ""));
   const [timelineOpen, setTimelineOpen] = React.useState(false), [localActivity, setLocalActivity] = React.useState(false);

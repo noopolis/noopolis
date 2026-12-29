@@ -18,7 +18,14 @@ import { readCheckpoint, savedCrowdStart } from "./session-resume.ts";
 // weather takes it in before it plays (`withIncomingLink`), and starts again when its link changes.
 // A crowd that comes in while the session plays does so at a tick chosen from `clock`. Every later compile of that
 // session keeps it, and so does a reload; `missed` asks for another when the session could not make it.
-export interface PlayingClock { tick: number; at: number; running: boolean }
+export interface PlayingClock { tick: number; at: number; running: boolean; /** Where it has played on from without a stop or a jump. */ since?: { tick: number; at: number } }
+/** The clock now, keeping where it has played from. */
+export const playingClock = (last: PlayingClock, tick: number, running: boolean, at = Date.now()): PlayingClock =>
+  ({ tick, at, running, since: last.since && last.running && running && tick > last.since.tick && (tick === last.tick || tick === last.tick + 1) ? last.since : { tick, at } });
+// A busy computer steps later than the speed asks for.
+export function playedRate({ tick, at, since }: PlayingClock, asked: number): number {
+  return since && tick - since.tick >= 4 ? Math.min(asked, (tick - since.tick) / (at - since.at)) : asked;
+}
 export function usePreparedSession(world: Society, revision: number, clock: React.MutableRefObject<PlayingClock>): { prepared: PreparedInput | null; compiling: boolean; missed(): void } {
   const [prepared, setPrepared] = React.useState<PreparedInput | null>(null), [compiling, setCompiling] = React.useState(true);
   const played = React.useRef<string | null>(null), link = useIncomingLink(world.id);
@@ -31,7 +38,7 @@ export function usePreparedSession(world: Society, revision: number, clock: Reac
     const early = played.current === world.id ? undefined : (first: PreparedInput): void => { input = first.input; if (open) setPrepared(first); };
     const now = (): CrowdStart => {
       const { tick, at, running } = clock.current, speed = Number(preference(world.id, "speed")) || defaultPlaybackSpeed(world, input);
-      return { tick, at: tick ? at : Date.now(), rate: running ? 1 / stepIntervalMs(input?.minutesPerTick, speed) : 0, slower: 1.5 ** misses };
+      return { tick, at: tick ? at : Date.now(), rate: running ? playedRate(clock.current, 1 / stepIntervalMs(input?.minutesPerTick, speed)) : 0, slower: 1.5 ** misses };
     };
     // A linked world's weather is laid over one crowd's whole run, so that crowd is there from the start.
     const compile = async (): Promise<PreparedInput> => {

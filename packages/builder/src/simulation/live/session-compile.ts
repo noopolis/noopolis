@@ -50,30 +50,48 @@ const differing = <T extends object>(value: T, base: T): Partial<T> =>
 /** A design's session input; without `crowd`, the same session with no crowd placed (`crowdLater`). With `start`,
  *  the crowd comes in while the session already plays without it (crowd-start.ts). */
 export function prepareSession(project: Society, crowd = true, start?: CrowdStart): PreparedInput {
+  const steps = preparing(project, crowd, start);
+  for (let step = steps.next(); ; step = steps.next(start)) if (step.done) return step.value;
+}
+
+// The compile, stopping just before the crowd's day opens to be told where the clock is by then.
+function* preparing(project: Society, crowd: boolean, start?: CrowdStart): Generator<undefined, PreparedInput, CrowdStart | undefined> {
   try {
     if (!hasSession(project)) return {};
-    const late: LateCrowd | undefined = start && { from: crowdStart(start) };
+    const late: LateCrowd | undefined = start && {}, began = Date.now();
     const files = compileBrowserSession(project, (design: Society, from: ProjectFiles) => liveSessionFiles(design, from, crowd, late));
-    const input = sessionInput(files);
-    if (late?.laterDays) {
-      const later = sessionInput({ ...files, ...late.laterDays });
-      input.laterDays = { ...differing(later, input), settings: differing(later.settings, input.settings) };
+    let input = sessionInput(files);
+    if (start && late?.open) {
+      const spent = Date.now() - began;
+      const opened = late.open(crowdStart("from" in start ? start : (yield) ?? start, late.people ?? 0, spent));
+      if (opened) {
+        const always = input;
+        input = sessionInput({ ...files, ...opened });
+        // An open-ended session starts each day on a fresh world, and only its first day has a crowd that comes in later.
+        if (input.settings.passTicks) input.laterDays = { ...differing(always, input), settings: differing(always.settings, input.settings) };
+      }
     }
     return { key: sessionKey(input), input, ...(!crowd && { crowdLater: true }) };
   } catch (error) { return { error: error instanceof Error ? error.message : String(error) }; }
 }
 
-// The same, once the layout's map data (a lazy chunk for a real-map city) is here.
-export const prepareLoadedSession = (project: Society, crowd = true, start?: CrowdStart): Promise<PreparedInput> =>
-  loadStreetData(project).then(() => prepareSession(project, crowd, start), (error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }));
+// The same, once the layout's map data (a lazy chunk for a real-map city) is here; `clock` tells where the clock is when
+// the crowd's day is about to open.
+export async function prepareLoadedSession(project: Society, crowd = true, start?: CrowdStart, clock?: () => Promise<CrowdStart | undefined>): Promise<PreparedInput> {
+  try { await loadStreetData(project); } catch (error) { return { error: error instanceof Error ? error.message : String(error) }; }
+  const steps = preparing(project, crowd, start);
+  for (let step = steps.next(); ; step = steps.next(await clock?.())) if (step.done) return step.value;
+}
 
 // The compile worker's messages: the page asks with a design and an id, the worker answers with that id; asked for
-// an `early` session of a design with a crowd, with the session without its crowd; `start` says when that crowd comes in. It also lays a design's world
+// an `early` session of a design with a crowd, with the session without its crowd; `start` says when that crowd comes in, and the worker asks for it again (`clock`)
+// just before the crowd's day opens. It also lays a design's world
 // out: each part of the layout as it is done, then a reply with no part.
 export type CompileRequest = { type: "compile"; id: number; project: Society; early?: boolean | "if-needed"; start?: CrowdStart | undefined }
+  | { type: "clock"; id: number; start?: CrowdStart | undefined }
   | { type: "lay-out"; id: number; project: Society }
   | { type: "city-map"; city: string; text: string; paged?: Record<string, string> };
-export type CompileReply = { type: "compiled"; id: number; prepared: PreparedInput } | { type: "laid-out"; id: number; part?: StreetLayoutPart };
+export type CompileReply = { type: "compiled"; id: number; prepared: PreparedInput } | { type: "clock"; id: number } | { type: "laid-out"; id: number; part?: StreetLayoutPart };
 
 export interface CompilePort {
   onmessage: ((event: { data: CompileRequest }) => void) | null;
@@ -95,11 +113,18 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
   // even when it was asked first. (A compile that ran first would lay the world out itself, in the same task, and
   // the layout's parts would wait for the whole compile.)
   let laying: Promise<unknown> = Promise.resolve();
-  const compile = (project: Society, crowd = true, start?: CrowdStart): Promise<PreparedInput> => loadStreetData(project).catch(() => {})
-    .then(() => new Promise((next) => setTimeout(next))).then(() => laying).then(() => prepareLoadedSession(project, crowd, start));
+  const clocks = new Map<number, (start?: CrowdStart) => void>();
+  const compile = (id: number, project: Society, crowd = true, start?: CrowdStart): Promise<PreparedInput> => loadStreetData(project).catch(() => {})
+    .then(() => new Promise((next) => setTimeout(next))).then(() => laying).then(() => prepareLoadedSession(project, crowd, start,
+      () => new Promise((told) => { clocks.set(id, told); port.postMessage({ type: "clock", id }); })));
   port.onmessage = ({ data }) => {
     if (data.type === "city-map") {
       provideStreetData(data);
+      return;
+    }
+    if (data.type === "clock") {
+      clocks.get(data.id)?.(data.start);
+      clocks.delete(data.id);
       return;
     }
     if (data.type === "lay-out") {
@@ -123,7 +148,7 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
       }
       const kept = key && await cache?.get(key).catch(() => null);
       if (kept) return reply(kept);
-      const prepared = await compile(project, crowd, start);
+      const prepared = await compile(id, project, crowd, start);
       reply(prepared);
       const keep = key ?? (design && from(prepared.input?.settings.crowdFrom));
       if (keep) await cache?.put(keep, prepared).catch(() => {});

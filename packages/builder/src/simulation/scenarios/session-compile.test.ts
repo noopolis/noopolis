@@ -99,10 +99,11 @@ test("a crowd compiles later: an early ask answers without the crowd, and each i
   const port = { onmessage: null as ((event: { data: CompileRequest }) => void) | null, postMessage: (message: CompileReply) => worker.postMessage(message) };
   worker.on("message", (data: CompileRequest) => port.onmessage?.({ data }));
   attachCompileWorker(port, cache);
-  let id = 0;
+  let id = 0, clock: CrowdStart | undefined;
   const ask = (project: Society, early: boolean | "if-needed", start?: CrowdStart): Promise<PreparedInput> => new Promise((done) => {
     const asked = ++id;
     const take = (data: CompileReply): void => {
+      if (data.type === "clock") page.postMessage({ type: "clock", id: data.id, start: clock } satisfies CompileRequest);
       if (data.type === "compiled" && data.id === asked) { page.off("message", take); done(data.prepared); }
     };
     page.on("message", take);
@@ -125,9 +126,12 @@ test("a crowd compiles later: an early ask answers without the crowd, and each i
     assert.equal(JSON.stringify(await ask(project, "if-needed")), JSON.stringify(whole), "a returning visitor gets the whole cached session first");
     assert.equal(JSON.stringify(await ask(project, true)), JSON.stringify(without), "kept apart from the whole session");
     assert.equal(JSON.stringify(await ask(project, false)), JSON.stringify(whole));
-    // The crowd that comes in while the first session plays: at a tick the clock has not reached yet, and kept under it.
-    const asked = Date.now(), late = await ask(project, false, { tick: 10, at: asked, rate: 1 / 250 }), from = late.input!.settings.crowdFrom!;
-    assert.ok(from >= 10 + (Date.now() - asked) / 250 - 1, `crowd at ${from} after ${Date.now() - asked} ms`);
+    // The crowd that comes in while the first session plays: at a tick the clock has not reached yet, as it plays when the
+    // crowd's day opens and not as it did when the compile began, and kept under that tick.
+    const asked = Date.now();
+    clock = { tick: 300, at: asked, rate: 1 / 500 };
+    const late = await ask(project, false, { tick: 10, at: asked, rate: 1 / 250 }), from = late.input!.settings.crowdFrom!;
+    assert.ok(from >= 300 + (Date.now() - asked) / 500 - 1, `crowd at ${from} after ${Date.now() - asked} ms`);
     assert.equal(JSON.stringify(await ask(project, "if-needed", { from })), JSON.stringify(late), "a reload opens the same session");
     assert.equal(kept.size, 3);
   } finally { page.close(); worker.close(); }

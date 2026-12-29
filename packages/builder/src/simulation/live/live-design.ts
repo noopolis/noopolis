@@ -44,12 +44,13 @@ function sessionTransport({ lines, buses, rail }: PublicTransport, realLines: bo
     ...((mode === "train" || mode === "tram") && { rail: { mode } }) };
 }
 
-/** A crowd that comes in while its session already plays without it. */
+/** A crowd that comes in while its session already plays without it. The compile gives the session with its crowd from the
+ *  start, as it is on every later day, and sets both of these for one with a crowd. */
 export interface LateCrowd {
-  /** The earliest tick it can come in at. Asked just before its day opens in `world`, since the clock runs meanwhile. */
-  from(world: LiveWorld): number;
-  /** Set to the files that differ on the days after the first, which have their crowd from the start. */
-  laterDays?: Record<string, string>;
+  people?: number;
+  /** The files that differ when the crowd comes in at `earliest` or as soon after as its day can open; none for a tick
+   *  at the session's start. For one call: it opens the day in place. */
+  open?(earliest: number): Record<string, string> | undefined;
 }
 
 // A one-choice decision takes the session's action chance.
@@ -207,11 +208,16 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
   const hasRoadTraffic = !authored && !worldOnly && installCityTraffic(
     project, world, session, behavior, getStreets()?.city.residentScale ?? 1, getStreets(), gatewayAliases,
   );
-  const from = crowdIds && late ? crowdTicks(late.from(world), clock.minutesPerTick).shown : 0;
-  // An open-ended session starts each day on a fresh world, and only its first day has a crowd that comes in later.
-  if (late && from && !limited) late.laterDays = finish(structuredClone(world), structuredClone(session));
-  if (from) session.crowdFrom = from;
-  return { ...finish(world, session), "browser-agents.json": pretty({ version: 1, decisions }) };
+  const comesLate = late && crowdIds;
+  if (comesLate) {
+    late.people = Object.values(world.cohorts ?? {}).reduce((sum, cohort) => sum + (cohort.count ?? 0), 0);
+    late.open = (earliest) => {
+      const from = crowdTicks(earliest, clock.minutesPerTick).shown;
+      return from ? finish(world, { ...session, crowdFrom: from }) : undefined;
+    };
+  }
+  const files = comesLate ? finish(structuredClone(world), structuredClone(session)) : finish(world, session);
+  return { ...files, "browser-agents.json": pretty({ version: 1, decisions }) };
 
   /** Opens the crowd's day and writes the session's world and settings. */
   function finish(world: LiveWorld, session: SessionSettings): Record<string, string> {
