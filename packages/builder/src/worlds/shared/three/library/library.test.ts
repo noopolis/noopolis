@@ -12,12 +12,26 @@ import { holding, type Figure } from "./frame.ts";
 import { loadPeopleFile } from "./files-node.ts";
 import { HELD, KEPT, MOST_NEAR } from "./near.ts";
 import { BONES, readNear, readPeople, type PeopleData } from "./pack.ts";
+import { crowdFragment } from "./shader.ts";
 import { splitFigures } from "./split.ts";
 
 let data: PeopleData;
 beforeAll(async () => { data = await readPeople((await loadPeopleFile("people"))!); });
 const ids = Array.from({ length: 3000 }, (_, i) => `crowd.${i}`);
 const figure = (more: Partial<Figure> = {}): Figure => ({ id: "crowd.1", x: 0, y: 0, z: 0, ahead: 1, across: 0, unit: .42, act: "stand", stride: 0, room: 0, ...more });
+
+describe("direct sun on skin and hair", () => {
+  it.each([true, false])("keeps the original pigment through the light pass, near %s", (near) => {
+    const source = crowdFragment(near);
+    expect(source).toContain("cityLight(toScreen(c),N,vRoom,skin,vHair.g>0.?w.x:0.)");
+    // Open shade has the floor from the soft shadow lookup, even in a fully occluded street.
+    expect(source).toContain("smoothstep(sunShadowSoft,1.,reach)*sunGrade.x*(1.-night)");
+    expect(source).toContain("vec3 diffuse=ink*(sunAmbient*");
+    expect(source).toContain("c=mix(c,diffuse+shine,mask*sun)");
+    expect(source.indexOf("diffuse+shine")).toBeGreaterThan(source.indexOf("c=mix(personLight"));
+    expect(source.indexOf("diffuse+shine")).toBeLessThan(source.indexOf("c+=ink*(lampLight"));
+  });
+});
 
 describe("the people files", () => {
   const folder = join(import.meta.dirname, "files");

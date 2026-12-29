@@ -106,13 +106,25 @@ ${personLightChunk}
 vec3 toLinear(vec3 c){ return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c)); }
 vec3 toScreen(vec3 c){ return mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c)); }
 vec3 towardEye(vec3 p){ return viewEye.w>.5 ? viewEye.xyz-p : vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt)); }
-vec3 cityLight(vec3 ink,vec3 N,vec2 room){
+vec3 cityLight(vec3 ink,vec3 N,vec2 room,float skin,float hair){
   float vis=1.,night=clamp(nightGlow,0.,1.); sunBiasScale=4.; sunShadowSoft=.3;
   vec3 c=sunShade(ink,N,false,vis),V=normalize(towardEye(skyWorld));
   float lit=vis*sunGrade.x*clamp(dot(N,sunDir)*1.5,0.,1.),face=max(dot(N,V),0.),up=N.y*.5+.5;
   c=mix(personLight(c,ink,sunAmbient,face,lit),c,night);
   c*=mix(.80,1.06,up);
   c+=ink*dot(sunAmbient,vec3(.3,.59,.11))*.30*(1.-up*.6)*(1.-lit)*(1.-night)*vec3(1.03,1.,.95);
+  // The face in direct light needs one exposure. Use the original texture here, before the final
+  // tone curve. Even the side of a nose facing away from the sun can be on a sunlit street.
+  float mask=clamp(skin+hair,0.,1.);
+  if(mask>0. && sunGrade.x>0. && night<1.){
+    float ndl=max(dot(N,sunDir),0.);
+    float reach=ndl>.001 ? vis : sunShadowAt(0.);
+    float sun=smoothstep(sunShadowSoft,1.,reach)*sunGrade.x*(1.-night);
+    float h=max(dot(normalize(sunDir+V),N),0.);
+    vec3 shine=mix(vec3(.065)*pow(h,32.),vec3(.11,.12,.135)*pow(h,13.),hair);
+    vec3 diffuse=ink*(sunAmbient*(.58+.18*up)+sunColor*(.70*ndl));
+    c=mix(c,diffuse+shine,mask*sun);
+  }
   if(nightGlow>0.){
     c+=ink*(lampLight(lightAt(skyWorld))+responseLight(skyWorld))*nightGlow;
     c+=ink*vec3(.44,.355,.24)*(.42+.58*smoothstep(-.5,1.,N.y))*nightGlow*mix(.35,1.,room.x);
@@ -140,7 +152,7 @@ ${near ? `  if(vKind==3){ vec4 s=strandInk(); c=s.rgb; edge=s.a; w=vec3(1.,0.,0.
   w=clamp((w-.06)*1.12,0.,1.);
   if(vHair.g>0.) c=mix(c,dot(c,vec3(.2126,.7152,.0722))*vHair,w.x);
   c*=mix(vec3(1.),vInk[0],skin)*mix(vec3(1.),vInk[1],w.x)*mix(vec3(1.),vInk[2],w.y)*mix(vec3(1.),vInk[3],w.z);
-  fragColor=vec4(cityLight(toScreen(c),N,vRoom),${near ? "rim>.5 ? edge : PERSON" : "PERSON"});
+  fragColor=vec4(cityLight(toScreen(c),N,vRoom,skin,vHair.g>0.?w.x:0.),${near ? "rim>.5 ? edge : PERSON" : "PERSON"});
 }`;
 
 // The soft dark spot where somebody touches the ground: one under each foot, or one under all of the smallest (`whole`).
