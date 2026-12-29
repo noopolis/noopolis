@@ -54,7 +54,7 @@ export interface DrawnTraffic extends WalkerCounts {
 }
 
 export interface WalkerFrameInput {
-  readonly camera: SceneCamera;
+  readonly camera: SceneCamera; readonly avoid?: ((at: ArrayLike<number>, cycle: boolean) => number[] | undefined) | undefined;
   readonly walkers: readonly StreetPose[];
   readonly vehicles?: readonly TrafficPose[] | undefined;
   readonly crowd: CrowdSnapshot | undefined;
@@ -163,7 +163,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       if (!crowdIndex && city.mapCity && (project.population || project.populationSettings))
         crowdIndex = yield* sceneCrowdIndex(city, outdoor, groupCycle, groupBands);
     },
-    prepare({ camera, walkers, vehicles, crowd, progress = 1, tickSeconds, walkLinks, cycleLinks, recordedCohortMoving, renderTick, overlay, selectedId, library, looks, hidden, minute }) {
+    prepare({ camera, avoid, walkers, vehicles, crowd, progress = 1, tickSeconds, walkLinks, cycleLinks, recordedCohortMoving, renderTick, overlay, selectedId, library, looks, hidden, minute }) {
       // How tall a body or a car stands on the canvas picks how it draws. A parallel view sees everything at one size; a
       // real eye sees each at its own depth, so near bodies keep their detail while the far end of the street is dots.
       const eye = camera.perspective, robotPx = 1.2 * scale * camera.scale;
@@ -185,6 +185,12 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       // `at` holds x, y, z, heading and stride: numbers handed over one by one would each be a heap number.
       const pushWalker = (at: ArrayLike<number>, group: GroupColorKey, id: string, named: boolean, moving: boolean,
         existing?: StreetPose, groupSize = 1, guide = false, child = false, activity?: string, dog = false): void => {
+        const aside = !existing?.inside && avoid?.(at, existing?.["mode"] === "cycle");
+        if (aside) {
+          if (!aside.length) return;
+          at = aside; moving = false;
+          if (existing) existing = { ...existing, at: aside.slice(0, 3), heading: aside[3]!, moving, stride: 0 };
+        }
         const x = at[0]!, y = at[1]!, z = at[2]!;
         if (id === eye?.viewer || hidden?.(id, x, z)) return;
         const perspective = eyeView ? projectEye(eyeView, x, y, z, screen) : undefined;
@@ -387,12 +393,8 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       }
 
       return {
-        dots: dotCount > 0 ? { data: dotBuffer, count: dotCount } : null,
-        robots, far,
-        vehicles: keptVehicles,
-        drawnWalkers,
-        drawnDots: dotCount,
-        drawnRobots: robots.length,
+        dots: dotCount > 0 ? { data: dotBuffer, count: dotCount } : null, robots, far, vehicles: keptVehicles,
+        drawnWalkers, drawnDots: dotCount, drawnRobots: robots.length,
       };
     },
   };

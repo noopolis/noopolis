@@ -17,17 +17,18 @@ import type { RoadDrivers } from "./street-car-following.ts";
 export type SignalPhase = RoadSignalPhase;
 export type { ViewRoadRoute };
 
-let replay: typeof import("./street-accident-scene.ts") | undefined;
+export let accidentView: typeof import("./street-accident-scene.ts") | undefined;
 let loading: Promise<void> | undefined;
 
 /** Request the playback code during the approach. A paused view also redraws when it arrives. */
 export function prepareAccidentView(count: number | undefined, guests: Promise<void> | null): Promise<void> | null {
-  if (!count || replay) return guests;
-  loading ??= import("./street-accident-scene.ts").then(module => { replay = module; });
+  if (!count || accidentView) return guests;
+  loading ??= import("./street-accident-scene.ts").then(module => { accidentView = module; });
   return guests ? Promise.all([guests, loading]).then(() => {}) : loading;
 }
 
 export interface RoadTrafficPose {
+  tow?: readonly [number, number];
   damage?: import("../../../shared/layout/index.ts").CrashAppearance;
   response?: { model: string; siren: boolean; flash: "port" | "starboard" | null };
   id?: string | undefined;
@@ -313,7 +314,7 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
     if (key in recordedByMode) recordedByMode[key]!++;
   }
   const drive = snapshot.through, road = drive?.flow.road;
-  const scene = drive && road?.accidents.length ? replay?.accidentScene(view, road, drive.tick, drive.pace * (snapshot.tickSeconds ?? 1), scale) : undefined;
+  const scene = drive && road?.accidents.length ? accidentView?.accidentScene(view, road, drive.tick, drive.pace * (snapshot.tickSeconds ?? 1), scale) : undefined;
   const parked = visibleParkedPoses(view, snapshot, bounds, scale, architecture);
   // Keep recorded moving vehicles at their exact simulated poses (never pushed backwards into buildings),
   // and place each unrecorded flow vehicle at the first non-overlapping slot along its road route.

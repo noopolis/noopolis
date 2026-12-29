@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import type { BufferGeometry } from "three";
 import { beforeAll, test } from "vitest";
 import { crash, type CarBody, type CrashThing } from "../layout/index.ts";
-import { bendCar } from "./street-car-crash.ts";
+import { bendCar, BentCars } from "./street-car-crash.ts";
 import { loadCarModel, type CarModel } from "./street-car-models.ts";
 import * as closeCar from "./street-car-close.ts";
 import { streetCarPart } from "./street-car-paint.ts";
@@ -64,4 +64,21 @@ test("lamps and panes that broke are gone, the others stay", () => {
   const lens = (geometry: BufferGeometry | null, side: number): number => { const index = geometry!.getIndex()!, p = geometry!.getAttribute("position"), row = geometry!.getAttribute("carPart"); let n = 0; for (let i = 0; i < index.count; i++) if (row.getX(index.getX(i)) === streetCarPart("car_lens", closeCar) && p.getX(index.getX(i)) * side > 0) n++; return n; };
   assert.ok(lens(bent.glass, -1) < lens(close!.glass, -1) * .5 && lens(bent.glass, 1) >= lens(close!.glass, 1));
   assert.equal(drawn(bent.glass, "car_cracked") > 0, wreck.broken.includes("windscreen"));
+});
+
+test("twenty collisions keep at most twelve bent cars and dispose the oldest first", () => {
+  const dropped: string[] = [], cache = new BentCars(key => dropped.push(key));
+  const source = models[2]!, sample = into({ at: [0, 0], radius: .15 });
+  const defects = Array.from({ length: 40 }, (_, seed) => ({ body, dents: { ...sample.wreck, seed }, share: 1, blink: false }));
+  let disposed = 0;
+  try {
+    for (const [i, wreck] of defects.entries()) {
+      if (i === 12) cache.of("car", source, defects[0]!);
+      const [, bent] = cache.of("car", source, wreck);
+      bent.body.addEventListener("dispose", () => { disposed++; });
+      assert.equal(disposed, Math.max(0, i + 1 - 12));
+    }
+    assert.deepEqual(dropped, Array.from({ length: 28 }, (_, n) => "car:crash" + (n + 1)));
+  } finally { cache.dispose(); }
+  assert.equal(disposed, 40);
 });

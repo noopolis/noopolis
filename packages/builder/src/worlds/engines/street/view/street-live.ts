@@ -16,7 +16,7 @@ import { onSurveyedStreet, prepareTransitCars, stationHallTrains, transitConsist
 import { cityMapLoaded } from "../layout/city-map-data.ts";
 import { groundStreetPoses } from "./street-ground-poses.ts";
 import { GROUND_Y, ROAD_Y } from "../layout/city-map-levels.ts";
-import { prepareAccidentView, appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock, type SessionTrafficInput, type ViewRoadTraffic } from "../layout/street-traffic-placement.ts";
+import { accidentView, prepareAccidentView, appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock, type SessionTrafficInput, type ViewRoadTraffic } from "../layout/street-traffic-placement.ts";
 import { ancientStreetTraffic } from "../three/ancient-street-traffic.ts";
 import { parseLiftService } from "../layout/street-lift-service.ts";
 import { crowdClock } from "../layout/street-walk-pace.ts";
@@ -365,7 +365,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const hidden = stationStands ? hbfUnderStreet(map, overlay?.id, floor) : undefined, minute = layer.motion?.minute ?? layer.frame?.daylight?.minute, stands = venueStands(map, minute, camera, overlay, city.buildings);
       const people = wearsLibrary(city.mapCity) ? { unit: unitOfBodies(scale) } : undefined, library = people && libraryPeople(canvas) && { ...people, wears: (id: string) => looks(id) === "person" && !looks.character?.(id) };
       const prepared = walkers.prepare({
-        camera, hidden, minute, walkers: stands.poses.length ? [...waiting, ...stands.poses] : waiting,
+        camera, hidden, minute, avoid: road?.through?.flow.road?.accidents.length ? accidentView?.bystanders(exchange.vehicles, map) : undefined, walkers: stands.poses.length ? [...waiting, ...stands.poses] : waiting,
         vehicles: terraceTables.length ? [...exchange.vehicles, ...terraceTables] : exchange.vehicles,
         crowd: layer.frame?.crowd, walkLinks: layer.frame?.walkLinks, cycleLinks: layer.frame?.cycleLinks,
         recordedCohortMoving, progress: 1 + renderTick - (layer.frame?.tick ?? renderTick), tickSeconds: layer.frame?.tickSeconds,

@@ -48,7 +48,7 @@ interface Style {
 }
 
 export interface TrafficPose {
-  damage?: import("../layout/index.ts").CrashAppearance;
+  tow?: readonly [number, number]; damage?: import("../layout/index.ts").CrashAppearance;
   streetVariant?: "bakfiets-family" | "bakfiets-freight" | "touring" | "motorcycle";
   response?: { model: string; siren: boolean; flash: "port" | "starboard" | null };
   id?: string | undefined;

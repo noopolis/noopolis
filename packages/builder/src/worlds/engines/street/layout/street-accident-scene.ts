@@ -1,5 +1,6 @@
 // Decode the session's accident at a particular instant. All times are seconds since the driver made the mistake.
 // No camera, frame counter or playback rate enters the tracks, the queue or the clearing operation.
+export { bystanders } from "./street-accident-bystanders.ts";
 import { CITY_UNIT } from "@noopolis/model";
 import type { RoadAccident, ThroughFlow } from "../../../core/index.ts";
 import { crashPose, type CrashAppearance } from "../../../shared/layout/index.ts";
@@ -80,12 +81,18 @@ export function accidentScene(view: ViewRoadTraffic, road: NonNullable<ThroughFl
       const city = road.city.replace(/-(ndsm|zehlendorf|almagro)$/, "");
       const d = ahead + (6.6 + run(POLICE - t, 7) + run(t - LEAVE + 14, 8)) / U;
       const moving = t < POLICE || t > LEAVE - 14;
+      // The patrol approaches nose first, then backs clear with the light bar on.
       onLane("response/police/" + a.seed, "drive", first.route, d, moving,
-        { response: { model: city + "-police", siren: moving, flash: t % .64 < .32 ? "port" : "starboard" } });
+        { heading: place(first.route, d)[3] + Math.PI, response: { model: city + "-police", siren: moving, flash: t % .64 < .32 ? "port" : "starboard" } });
     }
     if (t > HOOK - 18 && t < RELEASE) {
       const d = stop(first, 0) + (6 + run(HOOK - t, 5) + run(t - TOW, 4.5)) / U;
-      onLane("response/tow/" + a.seed, "van", first.route, d, t < HOOK || t > TOW);
+      const wreck = t >= HOOK && poses.find(p => p.id === first.id);
+      // The recovery vehicle reverses in and couples to the front axle before pulling away.
+      const axle = bodies[0]!.axles[0] / U;
+      onLane("response/tow/" + a.seed, "van", first.route, d, t < HOOK || t > TOW, wreck ? {
+        tow: [wreck.at![0]! + Math.cos(wreck.heading!) * axle, wreck.at![2]! + Math.sin(wreck.heading!) * axle],
+      } : undefined);
     }
   }
   return { poses, reserved };

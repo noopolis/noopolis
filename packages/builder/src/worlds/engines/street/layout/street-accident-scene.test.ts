@@ -36,7 +36,7 @@ test("braking drivers wait, police flash, one damaged car leaves, one goes under
   assert.ok(at(45).some(p => p.response?.flash));
   assert.ok(by(92, 1).moving && by(92, 1).damage!.pose.share > .9);
   assert.ok(!by(92, 0).moving);
-  assert.ok(at(149).some(p => p.id?.startsWith("response/tow/")));
+  assert.ok(at(149).some(p => p.id?.startsWith("response/tow/") && p.tow && p.tow.every(Number.isFinite)));
   assert.ok(by(149, 0).moving);
   assert.ok(at(170).some(p => p.id === following.id && p.moving));
   assert.equal(at(200).length, 0);
