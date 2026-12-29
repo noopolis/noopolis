@@ -117,6 +117,9 @@ export { useTechnicalDetails } from "./technical-details.ts";
 export { conversation, onLines, openedLine, recentDeeds, type MindDeed, type SaidLine } from "./agent-lines.ts";
 export { insideTrail, moveInside, type InsideView } from "./inside-view.ts";
 export { innerTalks, momentOf, onInnerTalk, type InnerMoment, type InnerStep, type InnerTalk } from "./inner-talk.ts";
+export {
+  clearCognition, cognitionOf, noteCognition, onCognition, type CognitionEntry, type CognitionEvent, type CognitionKind, type MindCognition,
+} from "./mind-cognition.ts";
 
 export { onReplayTick, replayTick, setReplayTick } from "./replay-tick.ts";
 export { chatPlace, hasChat } from "./chat-place.ts";

@@ -5,6 +5,44 @@ export type MindHouseRoom = "bedroom" | "kitchen" | "living" | "bath";
 interface HomeSpotEntry { place: string; room: MindHouseRoom }
 interface VenueSpotEntry { place: string; spot: string }
 
+export interface MindHomeAction extends HomeSpotEntry { prop: string; action: string; untilMs?: number; startedSec?: number; untilSec?: number }
+
+let mindControlled = new Set<string>();
+let currentSimSec: number | undefined;
+const homeActions = new Map<string, MindHomeAction>();
+export function noteMindControlled(agents: readonly string[]): void {
+  mindControlled = new Set(agents);
+}
+export function isMindControlled(agent: string): boolean {
+  return mindControlled.has(agent);
+}
+export function noteMindSimTime(simSec: number): void {
+  if (Number.isFinite(simSec)) currentSimSec = simSec;
+}
+
+export function noteMindHomeAction(agent: string, place: string, room: string, prop: string, action: string, durationSec?: number): void {
+  const mapped = toHouseRoomType(room);
+  if (!agent || !place || !mapped) return;
+  noteMindHomeSpot(agent, place, room);
+  const timing = durationSec === undefined ? {}
+    : currentSimSec !== undefined ? { startedSec: currentSimSec, untilSec: currentSimSec + durationSec }
+      : { untilMs: Date.now() + durationSec * 1000 };
+  homeActions.set(agent, { place, room: mapped, prop, action, ...timing });
+}
+
+export function mindHomeAction(agent: string, place: string | undefined): MindHomeAction | undefined {
+  const entry = homeActions.get(agent);
+  if (!entry) return undefined;
+  const expiredSim = entry.untilSec !== undefined && currentSimSec !== undefined
+    && (currentSimSec >= entry.untilSec || (entry.startedSec !== undefined && currentSimSec < entry.startedSec - 5));
+  const expiredWall = entry.untilMs !== undefined && Date.now() >= entry.untilMs;
+  if ((place && entry.place !== place) || expiredSim || expiredWall) {
+    homeActions.delete(agent);
+    return undefined;
+  }
+  return entry;
+}
+
 const homeSpots = new Map<string, HomeSpotEntry>();
 const venueSpots = new Map<string, VenueSpotEntry>();
 const sleepOverrides = new Map<string, boolean>();
@@ -23,6 +61,8 @@ export function toHouseRoomType(room: string | undefined): MindHouseRoom | undef
 export function noteMindHomeSpot(agent: string, place: string, room: string): void {
   if (!agent || !place || !room) return;
   const mapped = toHouseRoomType(room);
+  const current = homeActions.get(agent);
+  if (current && (current.place !== place || current.room !== mapped)) homeActions.delete(agent);
   if (mapped) {
     homeSpots.set(agent, { place, room: mapped });
     venueSpots.delete(agent);
@@ -37,6 +77,7 @@ export function noteMindSleep(agent: string, asleep: boolean, homePlace?: string
   if (!agent) return;
   sleepOverrides.set(agent, asleep);
   if (asleep) {
+    homeActions.delete(agent);
     homeSpots.delete(agent);
     venueSpots.delete(agent);
   } else if (homePlace && !homeSpots.has(agent)) {
@@ -50,9 +91,13 @@ export const mindSleepOverride = (agent: string): boolean | undefined => sleepOv
 /** Clears one agent's chosen indoor spot (e.g. on sleep/departure) or all agents (including sleep overrides) on reset/stop. */
 export function clearMindHomeSpots(agent?: string): void {
   if (agent) {
+    homeActions.delete(agent);
     homeSpots.delete(agent);
     venueSpots.delete(agent);
   } else {
+    homeActions.clear();
+    mindControlled.clear();
+    currentSimSec = undefined;
     homeSpots.clear();
     venueSpots.clear();
     sleepOverrides.clear();
@@ -64,6 +109,7 @@ export function mindHomeRoom(agent: string, place: string | undefined): MindHous
   const entry = homeSpots.get(agent);
   if (!entry) return undefined;
   if (place && entry.place !== place) {
+    homeActions.delete(agent);
     homeSpots.delete(agent);
     return undefined;
   }

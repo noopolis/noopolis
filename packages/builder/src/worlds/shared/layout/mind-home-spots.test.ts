@@ -1,0 +1,64 @@
+import { afterEach, expect, test, vi } from "vitest";
+import { houseRoutineSpot, liveHomeActivity } from "./house-routines.ts";
+import type { LocatedSite } from "./live-anchor-types.ts";
+import type { WalkFloor } from "./indoor-walk.ts";
+import {
+  clearMindHomeSpots, isMindControlled, mindHomeAction, mindHomeRoom, mindSleepOverride,
+  noteMindControlled, noteMindHomeAction, noteMindHomeSpot, noteMindSleep,
+} from "./mind-home-spots.ts";
+
+afterEach(() => { clearMindHomeSpots(); vi.useRealTimers(); });
+
+test("ownership replaces the roster and keeps awake minds in their room overnight", () => {
+  const site = { kind: "house" as const, id: "flat", members: [] };
+  noteMindControlled(["a"]);
+  noteMindSleep("a", false);
+  expect(liveHomeActivity(site, "a", 720)).toBe("bedroom");
+  noteMindHomeSpot("a", "flat", "living room");
+  expect(liveHomeActivity(site, "a", 1)).toBe("living");
+  expect(liveHomeActivity(site, "b", 1)).toBe("sleep");
+  noteMindControlled(["b"]);
+  expect(isMindControlled("a")).toBe(false);
+  clearMindHomeSpots();
+  expect(isMindControlled("b")).toBe(false);
+  expect(mindSleepOverride("a")).toBeUndefined();
+});
+
+test("actions expire independently of rooms and clear on movement, sleep and departure", () => {
+  vi.useFakeTimers();
+  const wash = () => noteMindHomeAction("a", "flat", "bathroom", "sink", "wash hands", 30);
+  wash();
+  vi.advanceTimersByTime(29999);
+  expect(mindHomeAction("a", "flat")).toMatchObject({ room: "bath", prop: "sink" });
+  vi.advanceTimersByTime(1);
+  expect(mindHomeAction("a", "flat")).toBeUndefined();
+  expect(mindHomeRoom("a", "flat")).toBe("bath");
+  wash();
+  noteMindHomeSpot("a", "flat", "kitchen");
+  expect(mindHomeAction("a", "flat")).toBeUndefined();
+  wash();
+  noteMindSleep("a", true);
+  expect(mindHomeAction("a", "flat")).toBeUndefined();
+  noteMindSleep("a", false, "flat");
+  expect(mindHomeRoom("a", "flat")).toBe("bedroom");
+  wash();
+  clearMindHomeSpots("a");
+  expect(mindHomeAction("a", "flat")).toBeUndefined();
+});
+
+test("the kettle anchors the body at the stove and reading on the sofa keeps the living room", () => {
+  const site = { kind: "house", id: "flat", members: [{ id: "a" }],
+    building: { id: "flat", unitSites: [], plan: { floors: [[{ type: "kitchen" }, { type: "living" }]] } },
+  } as unknown as LocatedSite;
+  const seat = { at: [1, 0, 0], heading: 0, posture: "seated" };
+  const floor = { base: 0, sy: 1, passages: [
+    { room: 0, homePlaces: [seat, { ...seat, use: "stove", at: [2, 0, 0], posture: "standing" }] },
+    { room: 1, homePlaces: [seat] },
+  ] } as unknown as WalkFloor;
+  const spot = () => houseRoutineSpot(site, "a", 1, () => floor, () => undefined);
+  noteMindControlled(["a"]);
+  noteMindHomeAction("a", "flat", "kitchen", "kettle", "make mate");
+  expect(spot()?.at).toEqual([2, 0, 0]);
+  noteMindHomeAction("a", "flat", "living room", "sofa", "read");
+  expect(spot()).toMatchObject({ room: "living", rest: { act: "read" } });
+});

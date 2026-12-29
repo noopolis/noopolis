@@ -3,7 +3,7 @@ import { type HomePlace, type KitchenWork, type RestTag } from "./home-place.ts"
 import type { HomeAct } from "./home-acts.ts";
 import type { RollingChair } from "./chair-types.ts";
 import { stayHomeActivity, type StayActivity } from "./home-day.ts";
-import { clearMindHomeSpots, mindHomeRoom, mindSleepOverride } from "./mind-home-spots.ts";
+import { clearMindHomeSpots, isMindControlled, mindHomeAction, mindHomeRoom, mindSleepOverride } from "./mind-home-spots.ts";
 import { passageOf, type WalkFloor } from "./indoor-walk.ts";
 import type { BedCover, Point3 } from "./interior-types.ts";
 import { headingToWorld, toWorld } from "./place-frame.ts";
@@ -152,6 +152,7 @@ export function liveHomeActivity(site: Pick<LocatedSite, "id" | "kind" | "member
   moments: readonly HomeMoment[] = [], useStayDay = false): HomeActivity {
   const override = mindSleepOverride(id);
   if (override === true) { clearMindHomeSpots(id); return "sleep"; }
+  if (site?.kind === "house" && isMindControlled(id)) return mindHomeRoom(id, site.id) ?? "bedroom";
   const base = homeActivity(site, id, minute, meals, moments, useStayDay);
   if (override === false) return (site?.kind === "house" && mindHomeRoom(id, site.id)) || (base === "sleep" || base === "nap" ? "bedroom" : base);
   if (base === "sleep" || base === "nap") { clearMindHomeSpots(id); return base; }
@@ -281,7 +282,17 @@ export function houseRoutineSpot(
 ): HouseRoutineSpot | undefined {
   if (!site || site.kind !== "house") return undefined;
   const override = mindSleepOverride(personId);
-  const phase = homeActivity(site, personId, minute, meals, moments);
+  if (isMindControlled(personId) && override !== true) {
+    const room = mindHomeRoom(personId, site.id) ?? "bedroom";
+    const use = mindHomeAction(personId, site.id);
+    const prop = use?.prop;
+    const task = prop === "desk" ? "work" : prop === "kettle" || prop === "stove" ? "stove"
+      : prop === "fridge" || (prop === "sink" && room === "kitchen") ? prop : undefined;
+    const act = prop === "tv" ? "tv" : prop === "book" || use?.action === "read" ? "read"
+      : prop === "sewing table" || prop === "pencils" ? "tinker" : prop === "sofa" ? "scroll" : undefined;
+    return houseRoomSpot(site, personId, room, readFloor, task, act) ?? houseRoomSpot(site, personId, "living", readFloor);
+  }
+  const phase = override === true ? "sleep" : homeActivity(site, personId, minute, meals, moments);
   const isAsleep = override !== undefined ? override : (phase === "sleep" || phase === "nap");
   if (isAsleep) {
     clearMindHomeSpots(personId);

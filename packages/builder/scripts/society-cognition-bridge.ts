@@ -24,7 +24,17 @@ export interface CognitionWorld {
   log(kind: string, fields: Record<string, unknown>): void;
 }
 
+export interface CognitionFeedEntry {
+  kind: "s2" | "surprise" | "belief" | "plan" | "body" | "dream" | "task";
+  title: string;
+  text: string;
+  lens?: string;
+  stance?: string;
+  score?: number;
+}
+
 export interface CognitionBridgeOptions {
+  onCognition?: (agentId: string, entry: CognitionFeedEntry) => void;
   mind: SocietyModule;
   agents: readonly AgentMindSpec[];
   homes: readonly string[];
@@ -67,7 +77,11 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
   const interoAgents = agents.filter((a) => featuresOf(a.id).interoception);
   const intero = createInteroceptionSystem({
     agents: interoAgents, seed,
-    log: (_kind, fields) => options.world().log("interoception", { agent: fields["id"], ...fields }),
+    log: (_kind, fields) => {
+      const id = String(fields["id"]);
+      options.world().log("interoception", { agent: id, ...fields });
+      options.onCognition?.(id, { kind: "body", title: "Body", text: intero.describe(id) || "I feel comfortable again." });
+    },
   });
   const pantry = createPantrySystem({
     homes: options.homes, seed,
@@ -99,6 +113,7 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
   };
 
   const onDream = (agentId: string, mood: string, intensity: number): void => {
+    options.onCognition?.(agentId, { kind: "dream", title: "Dream", text: mood, score: intensity });
     const cfg = featuresOf(agentId);
     if (cfg.interoception) intero.noteDreamMood(agentId, mood, intensity);
     if (cfg.surprise && intensity >= 0.8) pendingNightmare.add(agentId);
@@ -247,14 +262,21 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
         ...(prospectiveCues[0] && { overduePromise: prospectiveCues[0] }),
       };
       surp = surprise.evaluate(spec.id, obs);
+      if (surp.score >= 0.35) options.onCognition?.(spec.id, {
+        kind: "surprise", title: surp.category, text: surp.reasons.join(" · "), score: surp.score,
+      });
       if (surp.score > 0 && cfg.interoception) intero.noteSurprise(spec.id, surp.score * style.stressSensitivity);
     }
+    const logBelief = ({ topic, belief }: { topic: string; belief: string }): void => {
+      w.log("belief_update", { agent: spec.id, topic, belief });
+      options.onCognition?.(spec.id, { kind: "belief", title: topic, text: belief });
+    };
     const deferredBeliefs = pendingBeliefs.get(spec.id);
     if (deferredBeliefs?.length) {
       pendingBeliefs.delete(spec.id);
       for (const { topic, belief } of deferredBeliefs) {
         void options.track(upsertSemanticBelief(mind, spec.id, topic, belief)).catch(() => undefined);
-        w.log("belief_update", { agent: spec.id, topic, belief });
+        logBelief({ topic, belief });
       }
     }
     const hasConflict = CONFLICT_RE.test(latestSpeech) || (texts?.some((t) => CONFLICT_RE.test(t)) ?? false);
@@ -289,8 +311,11 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
             lastS2Sec.set(spec.id, sec);
             deliberationStance = out.stance;
             w.log("deliberation", { agent: spec.id, place: place?.id, room, mode: "s2", lens: cfg.psyche, trigger: gate.trigger, surprise: Number(surp.score.toFixed(2)), thought: out.thought, ...(out.stance && { stance: out.stance }) });
+            options.onCognition?.(spec.id, { kind: "s2", title: gate.trigger, text: out.thought, lens: cfg.psyche,
+              score: surp.score, ...(out.stance && { stance: out.stance }) });
             if (out.planUpdate && cfg.concordiaComponents) {
               const goal = out.planUpdate.goal ?? plans.get(spec.id)?.goal ?? "get through the day";
+              options.onCognition?.(spec.id, { kind: "plan", title: goal, text: out.planUpdate.steps.join(" → ") });
               plans.set(spec.id, goal, out.planUpdate.steps, nowM);
               w.log("plan_update", { agent: spec.id, goal, steps: out.planUpdate.steps });
             }
@@ -299,7 +324,7 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
               if (knownBeliefs.get(key) !== out.beliefUpdate.belief) {
                 knownBeliefs.set(key, out.beliefUpdate.belief);
                 await options.track(upsertSemanticBelief(mind, spec.id, out.beliefUpdate.topic, out.beliefUpdate.belief)).then(
-                  () => w.log("belief_update", { agent: spec.id, topic: out.beliefUpdate!.topic, belief: out.beliefUpdate!.belief }),
+                  () => logBelief(out.beliefUpdate!),
                   () => undefined,
                 );
               }

@@ -1,6 +1,6 @@
 // Between the live clock and a mind run: passes moves to the world worker and tells the minds where everyone is and what time it is after each frame.
 import { civicMoment, civicRoles, civicView, groupMeetings, ruleSentence, type Society } from "@noopolis/model";
-import { householdActivity, householdSleep, mindHomeRoom } from "../../worlds/contract/index.ts";
+import { householdActivity, householdSleep, isMindControlled, mindHomeRoom, mindSleepOverride, noteMindSimTime } from "../../worlds/contract/index.ts";
 import * as React from "react";
 import { LIVE_SKY_EVENT, liveSky, withSteeredAgents } from "../shared/index.ts";
 import { boardingLines, isBodyAct, type SessionInput } from "../../simulation/live/index.ts";
@@ -30,13 +30,17 @@ export function useMindBridge(worker: React.RefObject<Worker | null>, project: S
     if (!output || !input) return;
     const minute = output.localMinute ?? input.settings.startMinute + output.simTime / 60;
     const stops = new Map((output.frame.vehicles ?? []).map((vehicle) => [vehicle.id, vehicle.stop]));
-    const sleepingIds = new Set(output.frame.agents.filter((agent) => (agent.place || !agent.to) && asleep(agent.id, agent.place, minute)).map((agent) => agent.id));
+    const sleepingIds = new Set(output.frame.agents.filter((agent) => {
+      const ov = mindSleepOverride(agent.id);
+      const isSleeping = ov !== undefined ? ov : asleep(agent.id, agent.place, minute);
+      return (agent.place || !agent.to) && isSleeping;
+    }).map((agent) => agent.id));
     const encounters = tracker.detect(output.frame.agents, sleepingIds, output.frame.tick);
     const agents: LiveWhereabouts[] = output.frame.agents.map((agent) => {
       const moving = agent.place === undefined && agent.to !== undefined;
       const sleeping = sleepingIds.has(agent.id);
       const mindRoom = !moving && !sleeping && agent.place ? mindHomeRoom(agent.id, agent.place) : undefined;
-      const act = mindRoom ?? (!moving && !sleeping && (agent.place || !agent.to) ? activityOf(agent.id, agent.place, minute) : undefined);
+      const act = isMindControlled(agent.id) ? mindRoom : mindRoom ?? (!moving && !sleeping && (agent.place || !agent.to) ? activityOf(agent.id, agent.place, minute) : undefined);
       const near = encounters.get(agent.id);
       return {
         ...(sleeping && { sleeping: true }),
@@ -69,6 +73,7 @@ export function useMindBridge(worker: React.RefObject<Worker | null>, project: S
     if (sky) window.dispatchEvent(new CustomEvent(LIVE_SKY_EVENT, { detail: liveSky(projectId, output.frame.tick, input.settings.startMinute, input.minutesPerTick, sky, light) }));
     const tick = output.frame.tick, time = frameTime(output, input) ?? "";
     const simTimeSec = Number.isFinite(output.simTime) ? input.settings.startMinute * 60 + output.simTime : (moment.day * 1440 + moment.minute) * 60;
+    noteMindSimTime(simTimeSec);
     const send = (): void => { window.dispatchEvent(new CustomEvent("noopolis-live-frame", { detail: { projectId, tick, time, simTimeSec, simRate: speed, agents, transit, moment,
       ...(Object.keys(buildings).length && { buildings }), ...(vitals && { vitals }), ...(tickMinutes && { tickMinutes }), ...(weather && { weather }), ...(civic && { civic }) } })); };
     // A panel that opens after the frame (the Systems camera wall) asks for the newest one, so a paused world still shows.

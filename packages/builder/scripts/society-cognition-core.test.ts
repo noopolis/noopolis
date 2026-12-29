@@ -5,7 +5,7 @@ import {
   addProspectiveIntention, hybridCoalaRecall, listTypedMemories, parseCoalaEntry,
   upsertProceduralRule, upsertSemanticBelief, upsertTheoryOfMind,
 } from "./society-coala-memory.ts";
-import { createCognitionBridge, type CognitionWorld } from "./society-cognition-bridge.ts";
+import { createCognitionBridge, type CognitionFeedEntry, type CognitionWorld } from "./society-cognition-bridge.ts";
 import { createInteroceptionSystem } from "./society-interoception.ts";
 import { listMemories, memoryLedgerText } from "./society-memory.ts";
 import { resolveMindConfig } from "./society-mind-config.ts";
@@ -163,7 +163,9 @@ describe("cognition bridge", () => {
       sleeping: () => false, passingNear: () => [], nameOf: (id) => id, log: (kind, fields) => { logs.push({ kind, fields }); },
     };
     const spec: AgentMindSpec = { id: "a", name: "Lucía", body: "llm", rules: "deterministic", voice: false, home: "flat", brief: "Buy flour." };
+    const feed: CognitionFeedEntry[] = [];
     const cognition = createCognitionBridge({
+      onCognition: (id, entry) => { expect(id).toBe("a"); feed.push(entry); },
       mind, agents: [spec], homes: ["flat"], seed, view: { minute: 540, time: "09:00", places: [], where: () => ({ moving: false }) },
       world: () => world, askS2: () => null, track: (work) => work, mindConfig: { deliberation: "s1", overrides: { coalaMemory: true } },
     });
@@ -177,6 +179,9 @@ describe("cognition bridge", () => {
     const surprise = logs.find((e) => e.kind === "surprise")?.fields;
     expect(surprise).toMatchObject({ category: "epistemic", reasons: ["Moved: Pureza 0000 flour (now in aisle 2, moved from aisle 1)"] });
     expect(surprise?.["score"]).toBeGreaterThanOrEqual(0.55);
+    cognition.onDream("a", "calm", 0.4);
+    expect(feed.map(entry => entry.kind)).toEqual(["surprise", "belief", "dream"]);
+    expect(feed[0]?.score).toEqual(surprise?.["score"]);
   });
 
   test("an empty shelf surprises only someone with a reason to want the item", async () => {

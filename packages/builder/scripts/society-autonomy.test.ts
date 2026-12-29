@@ -3,6 +3,8 @@ import { wakeParts } from "@noopolis/model";
 import { loadMindModule } from "./mind-payload.ts";
 import { societyModule, type MoltnetMessage } from "./society-payload.ts";
 import type { AgentMindSpec, Whereabouts, WorldView } from "./society-bodies.ts";
+import { createSleepBridge } from "./society-sleep-bridge.ts";
+import { useThing } from "./society-use.ts";
 import { createAutonomy } from "./society-autonomy.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
 
@@ -207,4 +209,53 @@ describe("decoupled autonomous perception and wake rhythm", () => {
     expect(world.nextTo("diego", "alma")).toBe(false);
     expect(input.spots).toEqual(["living room", "bedroom", "bathroom"]);
   });
+});
+
+it("holds a bathroom task until its simulated deadline despite early completion signals", () => {
+  const { autonomy, view, world } = setup();
+  view.simTimeSec = 100;
+  world.of("lucia").spot = "bathroom";
+  useThing(world, "lucia", "sink", "wash hands", () => {}, {
+    onHomeAction(id, place, room, prop, action, duration) {
+      expect([id, place, room, prop, action, duration]).toEqual(["lucia", "flat", "bathroom", "sink", "wash hands", 30]);
+      autonomy.startTask(id, action, duration);
+    },
+  });
+  autonomy.wake("lucia", "finished task");
+  view.simTimeSec = 129;
+  expect(autonomy.selectWakes(1, new Set())).toEqual([]);
+  view.simTimeSec = 130;
+  expect(autonomy.selectWakes(2, new Set()).map(a => a.id)).toEqual(["lucia"]);
+});
+
+it.each(["called", "called?", "heard?", "bumped into Joe", "a message", "woke up", "Joe just woke up", "emergency", "107", "health", "arrived"])(
+  "%s cancels a long task without leaving a stale completion", (reason) => {
+    const { autonomy, view } = setup();
+    view.simTimeSec = 0;
+    view.simRate = 60;
+    autonomy.startTask("nico", "read", 180);
+    autonomy.wake("nico", reason);
+    view.simTimeSec = reason.includes("woke up") ? 6 : 30;
+    expect(autonomy.selectWakes(1, new Set()).map(a => a.id)).toEqual(["nico"]);
+    view.simTimeSec = 180;
+    expect(autonomy.selectWakes(2, new Set())).toEqual([]);
+  },
+);
+
+it("syncs the initial bedroom and alerts only awake housemates on waking", () => {
+  const { view, world, agents, where } = setup();
+  where["lucia"]!.activity = "bath";
+  where["alma"]!.sleeping = true;
+  const spots: string[] = [], wakes: string[] = [];
+  const sleep = createSleepBridge({
+    mind, agents, seed: "test", view, world: () => world, track: p => p, askDream: () => null,
+    onFailed: error => { throw error; }, onSleep: () => {},
+    onSpot: (id, place, room) => { spots.push([id, place, room].join("/")); },
+    onWake: (id, why) => { wakes.push(id + "/" + why); },
+  });
+  sleep.step();
+  expect(spots).toContain("lucia/flat/bedroom");
+  sleep.goToSleep("diego", true);
+  sleep.arouse("diego", "alarm", 1);
+  expect(wakes.filter(w => w.includes("just woke up"))).toEqual(["lucia/Diego Ruiz just woke up"]);
 });

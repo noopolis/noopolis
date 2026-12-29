@@ -131,8 +131,16 @@ export function homeRoomPropTargets(room: string | undefined, opts?: PropContext
   }));
 }
 
+const durationSeconds: Record<string, number> = {
+  "wash hands": 30, "wash face": 35, "brush teeth": 90, "take shower": 240,
+  "boil water": 90, "make mate": 75, "make coffee": 75, "make tea": 75, "pour cup": 20,
+  cook: 180, "heat food": 90, "check fridge": 20, "get snack": 45, eat: 180, "unpack groceries": 45,
+  "get up": 15, "lie down": 120, rest: 120, read: 180, "sew mask": 180, hem: 180,
+  draw: 180, sketch: 180, "use laptop": 180, write: 180, watch: 240, "turn off": 5,
+};
+
 export type HomePropMatch =
-  | { ok: true; room: HomeRoom; prop: string; action: string; verbText: string; sleep?: "sleep" | "nap"; caffeine?: boolean }
+  | { ok: true; durationSec: number; room: HomeRoom; prop: string; action: string; verbText: string; sleep?: "sleep" | "nap"; caffeine?: boolean }
   | { ok: false; text: string };
 
 /** Resolves a home `use(thing, action)` call strictly within the resident's current room (epistemic room scoping). */
@@ -162,7 +170,7 @@ export function matchHomeProp(room: string | undefined, thingName: string, said:
   const verbText = action === "sleep" ? "gets into bed to sleep"
     : action === "nap" ? "lies down for a nap"
       : "uses the " + foundSpec.label + " (" + action + ")";
-  return { ok: true, room: foundRoom, prop: foundSpec.label, action, verbText, ...(sleep && { sleep }), ...(foundSpec.caffeine && { caffeine: true }) };
+  return { ok: true, durationSec: durationSeconds[action] ?? 0, room: foundRoom, prop: foundSpec.label, action, verbText, ...(sleep && { sleep }), ...(foundSpec.caffeine && { caffeine: true }) };
 }
 
 /** Acoustic sleep-arousal strength (0..1) from speech volume, shared bedroom, and direct naming. */

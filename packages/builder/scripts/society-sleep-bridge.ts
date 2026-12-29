@@ -23,6 +23,7 @@ export interface SleepBridgeOptions {
   askDream: (spec: AgentMindSpec) => DreamAsk | null;
   track: <T>(work: Promise<T>) => Promise<T>;
   onSleep: (agentId: string, asleep: boolean, homePlace: string | undefined) => void;
+  onSpot?: (agent: string, place: string, room: string) => void;
   onWake: (agentId: string, reason: string) => void;
   onFailed: (error: unknown) => void;
   dreamsEnabled?: (agentId: string) => boolean;
@@ -72,7 +73,15 @@ export function createSleepBridge(options: SleepBridgeOptions) {
     onSleepChange: (agentId, asleep, reason) => {
       const spec = specOf.get(agentId);
       const w = options.world();
-      if (!asleep && w.placeOf(agentId)?.kind === "home" && !w.of(agentId).spot) w.of(agentId).spot = "bedroom";
+      const home = w.placeOf(agentId);
+      if (!asleep && home?.kind === "home") {
+        w.of(agentId).spot = "bedroom";
+        options.onSpot?.(agentId, home.id, "bedroom");
+        for (const peer of agents) {
+          if (peer.id !== agentId && peer.body === "llm" && sleep.isAsleep(peer.id) === false && w.placeOf(peer.id)?.id === home.id)
+            options.onWake(peer.id, w.nameOf(agentId) + " just woke up");
+        }
+      }
       options.onSleep(agentId, asleep, spec?.home);
       if (!asleep) options.onWake(agentId, "woke up: " + reason);
     },
@@ -88,9 +97,11 @@ export function createSleepBridge(options: SleepBridgeOptions) {
         if (spec.body !== "llm") continue;
         const asleep = sleep.isAsleep(spec.id);
         if (asleep === undefined) continue;
-        if (!asleep && w.placeOf(spec.id)?.kind === "home" && !w.of(spec.id).spot) {
-          const act = view.where(spec.id).activity;
-          w.of(spec.id).spot = act === "bath" ? "bathroom" : act === "eat" || act === "cook" || act === "stove" || act === "fridge" || act === "sink" ? "kitchen" : act === "read" || act === "bedroom" ? "bedroom" : "living room";
+        const home = w.placeOf(spec.id);
+        if (!asleep && home?.kind === "home" && !w.of(spec.id).spot) {
+          const spot = view.minute < 8 * 60 + 30 ? "bedroom" : "living room";
+          w.of(spec.id).spot = spot;
+          options.onSpot?.(spec.id, home.id, spot);
         }
         options.onSleep(spec.id, asleep, spec.home);
       }

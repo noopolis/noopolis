@@ -10,7 +10,7 @@ import { networkRoom } from "./society-networks.ts";
 import type { MoltnetTransport, SocietyModule } from "./society-payload.ts";
 import type { World } from "./society-world.ts";
 
-export interface WakeSignal { priority: number; reason: string; readySec: number }
+export interface WakeSignal { priority: number; reason: string; readySec: number; task?: string }
 interface WakeAnchor { place: string; day: number; people: string; holding: string; things: string; health: string; count: number }
 
 const QUIET_ACT = new Set(["read", "work", "tinker", "call", "scroll", "bath"]);
@@ -32,7 +32,6 @@ export interface AutonomyOptions {
   seed: string; startDate?: string | undefined; track: <T>(work: Promise<T>) => Promise<T>;
 }
 
-/** Per-agent decoupled sensory wake controller and wake-perception enricher for autonomous `body === "llm"` agents. */
 export function createAutonomy(options: AutonomyOptions) {
   const { mind, world, view, transport, agents, seed } = options;
   const signals = new Map<string, WakeSignal>();
@@ -48,7 +47,6 @@ export function createAutonomy(options: AutonomyOptions) {
   let prevNowSec = -Infinity;
   let prevRate = 1;
 
-  /** Current simulated clock in monotonic seconds, consistent across 1x/10x/60x browser speeds and headless tick sizes. */
   const nowSec = (at: number): number => {
     if (view.simTimeSec !== undefined && Number.isFinite(view.simTimeSec)) return view.simTimeSec;
     if (view.simSecondsPerTick && view.simSecondsPerTick > 0) return at * view.simSecondsPerTick;
@@ -81,13 +79,21 @@ export function createAutonomy(options: AutonomyOptions) {
     return min * 60;
   };
 
-  /** Records a physical stimulus wake for an agent with natural human reaction latency in simulated seconds. */
+  // The pending completion occupies the wake slot until a physical interrupt replaces it.
+  const startTask = (id: string, label: string, durationSec: number, atBeat = 0): void => {
+    if (signals.get(id)?.priority === 3) return;
+    signals.set(id, { task: label, reason: "finished task", priority: 2, readySec: nowSec(atBeat) + durationSec });
+  };
+
   const wake = (id: string, reason: string, atBeat = 0): void => {
-    const priority = priorityOf(reason);
+    const greeting = /\bwoke up\b/i.test(reason);
+    const task = signals.get(id)?.task !== undefined;
+    const priority = greeting || (task && /^(?:heard\?|arrived\b)/i.test(reason)) ? 3 : priorityOf(reason);
+    if (task && priority < 3) return;
     if (priority <= 1 && (view.simRate ?? 1) >= FAST_FORWARD_RATE) return;
     const now = nowSec(atBeat);
     const h = hash(seed + "/lag/" + id + "/" + atBeat + "/" + reason);
-    const [minSec, maxSec] = /^(?:bumped into |walking with |.+ is (?:heading (?:out|downstairs)|waiting downstairs) to )/i.test(reason)
+    const [minSec, maxSec] = greeting ? [2, 6] : /^(?:bumped into |walking with |.+ is (?:heading (?:out|downstairs)|waiting downstairs) to )/i.test(reason)
       ? [2, 5]
       : reason === "called?" || reason === "called"
         ? (reason === "called?" ? [2, 8] : [3, 10])
@@ -116,7 +122,6 @@ export function createAutonomy(options: AutonomyOptions) {
     }
   };
 
-  /** Checks if an autonomous agent's planned day leg just arrived so its own mind can decide whether to leave or stay. */
   const checkScheduleLegs = (spec: AgentMindSpec, at: number): void => {
     if (!spec.day?.length) return;
     const day = view.day ?? 0;
@@ -215,7 +220,6 @@ export function createAutonomy(options: AutonomyOptions) {
     return chosen;
   };
 
-  /** Records the outcome of an autonomous wake so voluntary `wait` creates real lived silence. */
   const noteOutcome = (id: string, at: number, spoke: boolean, acted: boolean, waitingFor?: string): void => {
     const now = nowSec(at);
     if (spoke) lastSpokeSec.set(id, now);
@@ -390,5 +394,5 @@ export function createAutonomy(options: AutonomyOptions) {
     return [...delta, ...stanceLines].join("\n");
   };
 
-  return { wake, selectWakes, noteOutcome, enrichWake, formatDeltaWake };
+  return { wake, startTask, selectWakes, noteOutcome, enrichWake, formatDeltaWake };
 }

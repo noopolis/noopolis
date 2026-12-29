@@ -3,11 +3,12 @@
 // The live dock reports each frame here; the minds see the clock and places, and their moves go back to the city.
 import {
   dailyMemory, placeWindows, householdMeals, clockTime, jobOf, type Meal, CASH, CREDIT_CARD, DEBIT_CARD, agentBody, innerParts, clothesOf, defaultBundles, isStationary, livesAt, postOf, worksAt, tripsOf, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems, teamSetup,
-  type AgentBody, type AgentRules, type AttachedBundle, type CivicMoment, type CivicView, type ContagionConfig, type DressRules, type LiveEdit, type Person, type Society, type Trip, type WeatherNow,
+  type AgentBody, type AgentRules, type AttachedBundle, type CivicMoment, type CivicView, type DressRules, type LiveEdit, type Person, type Society, type Trip, type WeatherNow,
 } from "@noopolis/model";
-import { clearMindHomeSpots, noteMindHomeSpot, noteMindSleep } from "../../worlds/contract/index.ts";
+import { clearMindHomeSpots, noteMindControlled, noteMindHomeAction, noteMindHomeSpot, noteMindSleep } from "../../worlds/contract/index.ts";
 import { deedOf, noteDeed } from "./agent-lines.ts";
 import { noteInnerCouncil, noteInnerStep, type InnerStepEvent } from "./inner-talk.ts";
+import { clearCognition, isCognition, isHomeAction, noteCognition } from "./mind-cognition.ts";
 import { noteMessage } from "./org-chat.ts";
 import { clearWorn, isWornChange, noteWorn } from "./live-worn.ts";
 import { localModelsPort } from "./local-models.ts";
@@ -63,7 +64,7 @@ interface LiveFrameNote {
 }
 
 const frames = new Map<string, LiveFrameNote>();
-const running = new Set<string>();
+const running = new Map<string, string[]>();
 const frameListeners = new Set<(note: LiveFrameNote) => void>();
 const minuteOf = (time: string): number => { const [h = 0, m = 0] = time.split(":").map(Number); return h * 60 + m; };
 let listening = false;
@@ -136,6 +137,8 @@ export function mindWorker(projectId: string): Worker {
         if (typeof spot.agent === "string" && typeof spot.place === "string" && typeof spot.room === "string") noteMindHomeSpot(spot.agent, spot.place, spot.room);
         return;
       }
+      if (data.kind === "home-action") { if (isHomeAction(data)) noteMindHomeAction(data.agent, data.place, data.room, data.prop, data.action, data.durationSec); return; }
+      if (data.kind === "cognition") { if (isCognition(data)) noteCognition(projectId, data.agent, data.time, data.tick, data.entry); return; }
       if (data.kind === "sleep") {
         const ev = data as { agent?: unknown; asleep?: unknown; place?: unknown };
         if (typeof ev.agent === "string" && typeof ev.asleep === "boolean") noteMindSleep(ev.agent, ev.asleep, typeof ev.place === "string" ? ev.place : undefined);
@@ -354,27 +357,29 @@ export const startingMemoryOf = (project: Society): Record<string, string> =>
     return [[person.id, [person.seed, `Yesterday: ${memory.yesterday}. I remember a ${memory.memory}.`].filter(Boolean).join("\n")]];
   }));
 
+/** Forgets what a run left behind; `running` holds the agents a model body steers, so the world keeps its routine off them. */
+const clearRun = (projectId: string): void => { clearMindHomeSpots(); clearCognition(projectId); noteMindControlled(running.get(projectId) ?? []); };
+
 /** Wakes every agent whose mind was set in its profile, except a model body with no model. The city clock never
  * waits for them. Returns how many woke and who has no model. */
 export function startProfileRun(project: Society, paused = false): { started: number; missing: string[]; quiet: string[] } {
   clearWorn(project.id);
-  clearMindHomeSpots();
   const { models, missing, quiet } = agentModels(project);
   const asleep = new Set(project.people.filter((person) => needsModel(project, person)).map((person) => person.id));
   const agents = profileRunAgents(project).filter((agent) => !asleep.has(agent.id));
   const narrator = agentRunModel(undefined, "");
   const local = [...Object.values(models), narrator].some((run) => run?.source === "browser");
   listen();
-  running.add(project.id);
+  const controlled = agents.filter((agent) => agent.body === "llm").map((agent) => agent.id);
+  running.set(project.id, controlled);
+  clearRun(project.id);
   const residents = project.people.map((person) => ({ id: person.id, name: person.name, role: jobOf(project, person) }));
-  const contagion: ContagionConfig | undefined = project.contagion;
   const message = { type: "society", paused, agents, residents, seeds: startingMemoryOf(project), places: mindPlaces(project), packages: installedPackages(project), networks: societyNetworks(project), models, narrator, seed: project.id, beatMs: 500,
-    ...(project.liveSession?.date && { startDate: project.liveSession.date }),
-    ...(project.worldFocus?.place && { focusPlace: project.worldFocus.place }),
+    ...(project.liveSession?.date && { startDate: project.liveSession.date }), ...(project.worldFocus?.place && { focusPlace: project.worldFocus.place }),
     ...(clothingRules(project) && { clothing: clothingRules(project) }),
-    ...(contagion && { contagion }) };
-  if (local) mindWorker(project.id).postMessage(message, [localModelsPort()]);
-  else mindWorker(project.id).postMessage(message);
+    ...(controlled.length && { mindConfig: { preset: "deep", psyche: "jungian" } }),
+    ...(project.contagion && { contagion: project.contagion }) };
+  mindWorker(project.id).postMessage(message, local ? [localModelsPort()] : []);
   const note = frames.get(project.id);
   if (note) workers.get(project.id)?.postMessage({ type: "society-world", observation: observationOf(note) });
   return { started: agents.length, missing, quiet };
@@ -382,13 +387,13 @@ export function startProfileRun(project: Society, paused = false): { started: nu
 
 /** A confirmed session reset: the run's minds and money start again as a fresh run of the same design would. */
 export const resetProfileRun = (projectId: string): void => {
-  clearMindHomeSpots();
+  clearRun(projectId);
   window.dispatchEvent(new CustomEvent("noopolis-mind-voice-reset"));
   if (running.has(projectId)) { frames.delete(projectId); workers.get(projectId)?.postMessage({ type: "society-reset" }); }
 };
 export function pauseProfileRun(projectId: string, paused: boolean): void { if (running.has(projectId)) workers.get(projectId)?.postMessage({ type: "society-pause", paused }); }
 export function stopProfileRun(projectId: string): void {
   running.delete(projectId);
-  clearMindHomeSpots();
+  clearRun(projectId);
   workers.get(projectId)?.postMessage({ type: "society-stop" });
 }

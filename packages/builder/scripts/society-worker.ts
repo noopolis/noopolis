@@ -2,6 +2,7 @@
 import type { ContagionConfig, DressRules, LiveEdit, NetworkSpec } from "@noopolis/model";
 import type { AgentMindSpec, MindPlace } from "./society-bodies.ts";
 import { addMemory, editMemory, listMemories } from "./society-memory.ts";
+import type { MindConfigInput } from "./society-mind-config.ts";
 import type { ScenePerson } from "./society-scene.ts";
 import { startSociety, type WorldObservation } from "./society-mind.ts";
 import { portAsk, type LocalAsk } from "./society-models.ts";
@@ -10,7 +11,7 @@ import { societyModule, type RunModel, type SocietyModule } from "./society-payl
 import { saveHoldings } from "../src/simulation/live/index.ts";
 
 export type SocietyRequest =
-  | { type: "society"; paused?: boolean; agents: AgentMindSpec[]; residents?: ScenePerson[]; seeds?: Record<string, string>; places: MindPlace[]; networks?: NetworkSpec[]; models: Record<string, RunModel>; narrator: RunModel | null; seed: string; beatMs: number; startDate?: string; focusPlace?: string; clothing?: DressRules; contagion?: ContagionConfig }
+  | { type: "society"; mindConfig?: MindConfigInput; paused?: boolean; agents: AgentMindSpec[]; residents?: ScenePerson[]; seeds?: Record<string, string>; places: MindPlace[]; networks?: NetworkSpec[]; models: Record<string, RunModel>; narrator: RunModel | null; seed: string; beatMs: number; startDate?: string; focusPlace?: string; clothing?: DressRules; contagion?: ContagionConfig }
   | { type: "society-stop" }
   | { type: "society-reset" }
   | { type: "society-pause"; paused: boolean }

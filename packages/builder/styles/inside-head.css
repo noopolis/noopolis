@@ -1,13 +1,15 @@
 /* Inside a head: the wider sidebar with breadcrumbs and Back, the ring of inner parts round the skull with the line in
    progress in its middle, their talk in turn below, and one part drilled into. Motion is transform and opacity only. */
 .shell:has(#inspector.is-inside) { --inspect-width: clamp(420px, 36vw, 540px); }
-.shell:has(#inspector.is-inside[data-heads="2"]) { --inspect-width: clamp(740px, 64vw, 980px); }
+.shell:has(#inspector.is-inside[data-heads="2"]) { --inspect-width: clamp(540px, 46vw, 740px); }
+@media (min-width: 961px) { .shell .inspector.v33-sheet.is-inside[data-heads="2"] { width: var(--inspect-width); } }
 .inspector.is-inside { background: var(--glass-strong); }
 .inside-bar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
+  display: flex; flex: none; align-items: center; gap: var(--space-2);
   padding: var(--space-2) var(--space-3); border-bottom: var(--border-width) solid var(--line-subtle);
 }
 .inside-back, .inside-pair { display: inline-flex; align-items: center; gap: var(--space-1); }
+.inside-bar > :not(.inside-crumbs) { flex: none; }
 .inside-more { position: relative; }
 .inside-more > summary { list-style: none; cursor: pointer; }
 .inside-more > summary::-webkit-details-marker { display: none; }
@@ -19,8 +21,10 @@
 }
 .inside-more-menu button { justify-content: flex-start; width: 100%; }
 .inside-crumbs { flex: 1 1 auto; min-width: 0; }
-.inside-crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); }
-.inside-crumbs li { display: inline-flex; align-items: center; gap: var(--space-1); }
+.inside-crumbs ol { display: flex; align-items: center; gap: var(--space-1); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); }
+.inside-crumbs li { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; }
+.inside-crumbs li:first-child { flex: none; }
+.inside-crumbs li > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inside-crumbs li + li::before { content: "›"; color: var(--text-faint); }
 .inside-crumbs button { padding: 0; border: 0; background: none; color: var(--text-muted); font: inherit; cursor: pointer; }
 .inside-crumbs button:hover, .inside-crumbs button:focus-visible { color: var(--text-strong); text-decoration: underline; text-underline-offset: 2px; }
@@ -31,6 +35,12 @@
   padding: var(--space-3);
 }
 .inside-heads[data-heads="2"] > * + * { border-left: var(--border-width) solid var(--line-subtle); }
+@media (max-width: 960px) {
+  .shell:has(#inspector.is-inside[data-heads="2"]) { --inspect-width: 424px; }
+  .inside-heads[data-heads="2"] { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); align-content: start; overflow-y: auto; }
+  .inside-heads[data-heads="2"] > * { min-height: auto; overflow-y: visible; }
+  .inside-heads[data-heads="2"] > * + * { border-top: var(--border-width) solid var(--line-subtle); border-left: 0; }
+}
 .inner-room-head { display: flex; align-items: center; gap: var(--space-2); }
 .inner-room-head > div { flex: 1; display: grid; }
 .inner-room-head b { color: var(--text-strong); font-size: var(--text-md); font-weight: var(--weight-strong); }
@@ -106,6 +116,38 @@
 }
 .inner-history li button:hover, .inner-history li button[aria-current] { background: var(--surface-raised); color: var(--text-strong); }
 .inner-live { display: inline-flex; align-items: center; gap: var(--space-1); margin-top: var(--space-2); }
+
+/* The live mind: what the body does and feels, the plan, and the stream of private thoughts. In the Mind panel it
+   scrolls as one column with the talk below it. */
+.v33-mind-wrap { overflow-y: auto; scrollbar-width: thin; }
+/* The sheet is as tall as its content, so the column takes its own height rather than a share of the sheet's. */
+.shell .inspector.v33-sheet > .v33-mind-wrap { flex: 0 1 auto; }
+.v33-mind-wrap > *, .v33-mind-wrap > .ds-panel-body > .ds-panel-scroll { flex: none; overflow: visible; }
+.mind-cognition { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-3) 0; }
+.cognition-pills { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.cognition-pill {
+  display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-md); background: var(--surface-raised);
+  color: var(--text-strong); font-size: var(--text-sm); overflow-wrap: anywhere;
+}
+.cognition-pill .icon, .cognition-row > i .icon { flex: none; width: 14px; height: 14px; color: var(--text-muted); }
+.cognition-plan {
+  display: grid; gap: 2px; padding: var(--space-2) var(--space-3); border: var(--border-width) solid var(--line-subtle);
+  border-radius: var(--radius-md); overflow-wrap: anywhere;
+}
+.cognition-plan small, .cognition-head small, .cognition-head time, .cognition-stance { color: var(--text-muted); font-size: var(--text-sm); }
+.cognition-plan b, .cognition-row strong { color: var(--text-strong); font-size: var(--text-sm); font-weight: var(--weight-strong); }
+.cognition-stream { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.cognition-row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2); padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-md); background: var(--surface-raised);
+}
+.cognition-row > div { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.cognition-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
+.cognition-head b { color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.cognition-head time { margin-left: auto; font-variant-numeric: tabular-nums; }
+.cognition-lens { text-transform: capitalize; }
+.cognition-plan p, .cognition-row p { margin: 0; color: var(--text-strong); font-size: var(--text-sm); line-height: var(--leading-normal); }
 
 /* One part drilled into. */
 .inner-part-hero { display: flex; align-items: flex-start; gap: var(--space-3); }

@@ -9,12 +9,12 @@ import { networkRoom } from "./society-networks.ts";
 import { parseCompanionGo } from "./society-companions.ts";
 import { homeRoomOf, resolveHomeRoom } from "./society-home-rooms.ts";
 import { basketTotal, collectHold, holdsForAgent, inspectShopSection, pickShelfItem, resolveShopSection, returnBasketItem } from "./society-shop-browse.ts";
-import { useThing } from "./society-use.ts";
+import { useThing, type UseHooks } from "./society-use.ts";
 
 export const VERBS = ["read", "say", "go", "leave", "wait", "use", "hand", "take"] as const;
 export type Verb = (typeof VERBS)[number];
 
-export interface VerbOptions {
+export interface VerbOptions extends UseHooks {
   mind: Pick<SocietyModule, "Type" | "createWorldVerbSpecs" | "WORLD_VERB_SCHEMAS">;
   world: World;
   transport: Pick<MoltnetTransport, "send" | "roomMessages">;
@@ -42,8 +42,6 @@ export interface VerbOptions {
   onShopSense?: (agent: string, placeName: string, sectionName: string, stocked: readonly string[], empty: readonly string[], moved: readonly { label: string; category: string; from: string }[]) => void;
   onUse?: (agent: string, thing: string, action: string) => void;
   onBlocked?: (agent: string, reason: string) => void;
-  onSleep?: (agent: string, nap: boolean) => string;
-  onCaffeine?: (agent: string) => void;
   onPhoneArouse?: (from: string, to: string) => void;
   staleSay?: (agent: string) => string | undefined;
 }
@@ -293,10 +291,10 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
 
   const use: Handler = (params) => {
     const thing = str(params, "thing"), action = str(params, "action");
-    const out = useThing(world, agentId, thing, action, options.acted, { onSleep: options.onSleep, onCaffeine: options.onCaffeine });
+    const out = useThing(world, agentId, thing, action, options.acted, options);
     if (/^You (?!aren't )/.test(out)) {
       options.onUse?.(agentId, thing, action);
-      if (/^You (?:wash|brush|take shower)/i.test(out)) options.wake(agentId, "finished task");
+      if (!options.onHomeAction && /^You (?:wash|brush|take shower)/i.test(out)) options.wake(agentId, "finished task");
       else if (/^You put reserved /i.test(out)) options.wake(agentId, "browsing");
     } else if (/^Paid \$/.test(out)) options.wake(agentId, "finished checkout");
     return out;
