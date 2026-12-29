@@ -45,6 +45,9 @@ test("only the open near Detailed room loads the close surfaces", () => {
     for (const look of ["current", "pixel", "detailed"] as const) {
       setRenderLook(look);
       assert.equal(flatDetail(2.5), look === "detailed");
+      assert.equal(flatDetail(9.5), false);
+      assert.equal(flatDetail(9.5, true), look === "detailed");
+      assert.equal(flatDetail(10.5, true), false);
       assert.equal(flatDetail(50), false);
     }
   } finally { setRenderLook("current"); }

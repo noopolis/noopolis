@@ -7,12 +7,15 @@ test("sleepwear reads the same bone indices in both solid and hair-edge passes, 
   const basis = new RawShaderMaterial({ vertexShader: "void main(){ivec4 j=bones();}", fragmentShader: "void main(){  fragColor=vec4(cityLight(),1.);}" });
   const a = basis.clone(), b = basis.clone(), actor = new Mesh(undefined, [a, b]), sleeping = { value: 0 };
   const foam = { value: .65 };
-  clothes(actor, sleeping, true, foam);
+  const eyelids = { value: 1 };
+  clothes(actor, sleeping, true, foam, eyelids);
   sleeping.value = 1;
   for (const material of actor.material) {
     assert.equal(material.uniforms["inBed"]!.value, 1);
     assert.ok(material.vertexShader.includes("garment=vec4"));
     assert.equal(material.uniforms["lather"], foam);
+    assert.equal(material.uniforms["eyelids"], eyelids);
+    assert.ok(material.fragmentShader.includes("eyelids>.5"));
     assert.ok(material.vertexShader.includes("j.x>=10 && j.x<30"));
     assert.ok(material.vertexShader.includes("j.x>=34 && j.x<54"));
     assert.ok(material.fragmentShader.includes("lather*smoothstep"));

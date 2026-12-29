@@ -122,3 +122,17 @@ test("sleep releases the standing foot constraint and the same pose plants both 
     if (exit === 0) for (const arm of draw.targets!.arms) assert.ok(arm.end[1] < .19 && arm.tip[1] < arm.end[1]);
   }
 });
+
+test("seated soles stay parallel to the floor at both chair and sofa heights", () => {
+  const seat = restSkeleton("seated", measures);
+  for (const tall of [false, true]) for (const floor of [-.106, -.028, .035]) {
+    const data = new Int16Array(67 * 8);
+    const scale = poseResident(data, { ...actor.character!, rest: seat, surfaces: { seat: .305, floor, front: .192 } }, tall);
+    for (const index of [61, 64]) {
+      const first = index * 8;
+      assert.deepEqual([...data.slice(first, first + 4)], [0, 0, 0, 32767]);
+      const sole = (data[first + 5]! * 4 / 32767 - (tall ? .003 : 0)) * scale;
+      assert.ok(Math.abs(sole - floor) < .0002);
+    }
+  }
+});
