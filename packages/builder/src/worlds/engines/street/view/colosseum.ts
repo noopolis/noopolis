@@ -40,6 +40,8 @@ export interface ColosseumScene {
   readonly minute: number | undefined; readonly weather: { sun?: number; rain?: number; wind?: number } | undefined; readonly sun: readonly number[] | undefined;
   /** The id its place opens by, and its body in the scene. */
   readonly id: string; readonly place: Place | undefined;
+  /** The square round it. A plain sheet for the pointer lies under its paving, also under the arena. */
+  readonly square?: Place | undefined;
   again(): void;
 }
 export interface ColosseumDraw { readonly replacedSpans: readonly Span[]; readonly standIns: LiveModels; readonly groundCut?: LiveGround }
@@ -48,7 +50,7 @@ export interface ColosseumDraw { readonly replacedSpans: readonly Span[]; readon
 export function colosseumDraw(map: CityMap | undefined, scene: (b: MapBuilding) => ColosseumScene): ColosseumDraw | undefined {
   const arena = arenaOf(map);
   if (!map || !arena) return undefined;
-  const { camera, pane, open, ghosts, minute, weather, sun, id, place, again } = scene(arena.b), { first = 0, end = 0 } = place?.shell ?? {};
+  const { camera, pane, open, ghosts, minute, weather, sun, id, place, square, again } = scene(arena.b), spanOf = (of: Place | undefined): Span => [of?.shell?.first ?? 0, of?.shell?.end ?? 0], [first, end] = spanOf(place);
   standing = instead = bare = false;
   arena.id = id;
   if (!arena.live) { fetchFor(map, arena, again); return undefined; }
@@ -64,7 +66,7 @@ export function colosseumDraw(map: CityMap | undefined, scene: (b: MapBuilding) 
   if (opened) { bare = true; instead = !!models; standing = instead && (open?.inside?.index ?? 0) > 0; }
   if (!models || end <= first || opened || ghosts?.some(([a, b]) => a < end && b > first)) return undefined;
   standing = instead = true;
-  return { replacedSpans: [[first, end]], standIns: models, ...(groundCut && { groundCut }) };
+  return { replacedSpans: [[first, end], ...(groundCut ? [spanOf(square)] : [])], standIns: models, ...(groundCut && { groundCut }) };
 }
 
 interface OpenFloor {
