@@ -3,7 +3,6 @@
 import { ancientPaint, type CitySolids } from "../../../shared/layout/index.ts";
 import { standingStatueFar } from "./ancient-statue-instances.ts";
 import { standingStatue, statuePedestal, type StandingStatueOptions } from "./ancient-statue-kit.ts";
-import { CITY_UNIT } from "./city-map-format.ts";
 import { BAYS, STOREYS, type ColosseumSite } from "./colosseum-plan.ts";
 
 const MARBLE = ancientPaint("whiteMarble", "#e2dac9"), CLOTH = ancientPaint("whiteMarble", "#d2c8b4"), PLINTH = ancientPaint("limestone", "#cdbfa4");

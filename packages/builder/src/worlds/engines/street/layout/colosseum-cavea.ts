@@ -9,10 +9,10 @@ import {
 } from "./colosseum-plan.ts";
 import type { Point3 } from "./street-path-types.ts";
 
-const MARBLE = ancientPaint("whiteMarble", "#e4dac8"), MARBLE_SHADE = ancientPaint("whiteMarble", "#cfc3ae"), STONE = ancientPaint("limestone", "#cfbda7");
+const MARBLE = ancientPaint("whiteMarble", "#d8ccb8"), MARBLE_SHADE = ancientPaint("whiteMarble", "#c4b8a3"), STONE = ancientPaint("limestone", "#cfbda7");
 const STONE_SHADE = ancientPaint("limestone", "#b7a68f"), WOOD = ancientPaint("timber", "#8d6a48"), WOOD_SHADE = ancientPaint("timber", "#6d4f35");
 const PAINTED = ancientPaint("plaster", "#a3503c"), CREAM = ancientPaint("plaster", "#ddd0b8"), ROOF = ancientPaint("terracotta", "#b88c6c");
-const GRANITE = ancientPaint("colouredMarble", "#a59a8d"), PURPLE = "#6b2f58", GOLD = ancientPaint("bronze", "#cda044"), DARK = "#2b241d";
+const GRANITE = ancientPaint("plaster", "#9d9389"), PURPLE = "#6b2f58", GOLD = ancientPaint("plaster", "#c79a40"), DARK = "#2b241d";
 /** The seats of each rank: marble below, then stone, and planks under the colonnade. */
 const SEATS: Readonly<Record<Rank["id"], readonly [Material, Material]>> = {
   podium: [MARBLE, MARBLE_SHADE], first: [MARBLE, MARBLE_SHADE], second: [STONE, STONE_SHADE], third: [STONE, STONE_SHADE], wood: [WOOD, WOOD_SHADE],
@@ -191,14 +191,14 @@ function drawBox(m: CitySolids, site: ColosseumSite, bay: number): void {
     m.face([p(s0, a, h0), p(s1, a, h0), p(s1, a, h1), p(s0, a, h1)], paint, light);
     for (const s of [s0, s1]) m.face([p(s, a, h0), p(s, b, h0), p(s, b, h1), p(s, a, h1)], paint, light * .86);
   };
-  slab(-half, half, r0 - .25, r1, SAND, h, own ? ancientPaint("colouredMarble", "#8c4a44") : MARBLE);
+  slab(-half, half, r0 - .25, r1, SAND, h, own ? ancientPaint("plaster", "#8c4a44") : MARBLE);
   slab(-half, half, r0 - .3, r0 + .05, h, h + .85, MARBLE);
   for (const side of [-1, 1]) slab(side * half, side * (half - .3), r0, r1, h, h + .85, MARBLE);
   slab(-half, half, r1 - .2, r1, h, h + (own ? 3.4 : 1.2), own ? PAINTED : MARBLE);
   for (const [s, r] of [[-half + .6, r0 + .7], [half - .6, r0 + .7], [-half + .6, r1 - .8], [half - .6, r1 - .8]] as const) {
     const [x, y, z] = p(s, r, h);
     m.box(x, y, z, .7 / u, .3 / u, .7 / u, MARBLE, yaw);
-    m.box(x, y + .3 / u, z, .42 / u, (own ? 4.4 : 3.6) / u, .42 / u, own ? ancientPaint("colouredMarble", "#d8b266") : MARBLE, yaw);
+    m.box(x, y + .3 / u, z, .42 / u, (own ? 4.4 : 3.6) / u, .42 / u, own ? GOLD : MARBLE, yaw);
     m.box(x, y + (own ? 4.7 : 3.9) / u, z, .75 / u, .4 / u, .75 / u, own ? GOLD : MARBLE, yaw);
   }
   // The cloth hangs a little between its poles and falls in a border at the front.

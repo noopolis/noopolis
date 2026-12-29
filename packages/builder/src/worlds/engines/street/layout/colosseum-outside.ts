@@ -10,7 +10,7 @@ import type { Point3 } from "./street-path-types.ts";
 
 /** Travertine kept in repair: the ashlar, dressed mouldings, and the stone in the shade of the passages. */
 export const TRAVERTINE = ancientPaint("limestone", "#cfbda7"), DRESSED = ancientPaint("limestone", "#dbcab4"), SHADED = ancientPaint("limestone", "#b5a38c");
-const PAVED = ancientPaint("limestone", "#c3b29c"), PLASTER = ancientPaint("plaster", "#d2c2ab"), DARK = "#2b241d", GILT = ancientPaint("bronze", "#c99a3f"), PORPHYRY = ancientPaint("colouredMarble", "#7c4038");
+const PAVED = ancientPaint("limestone", "#c3b29c"), PLASTER = ancientPaint("plaster", "#d2c2ab"), DARK = "#2b241d", GILT = ancientPaint("plaster", "#bf9340"), PORPHYRY = ancientPaint("plaster", "#743c38");
 /** Thickness of the wall, and where the next wall stands behind the passage. */
 export const WALL = 2.7, PASSAGE = 8.5;
 /** The paving round the building, and the stones that end it, metres from the wall. */

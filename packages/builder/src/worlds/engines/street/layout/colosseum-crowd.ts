@@ -6,7 +6,7 @@
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import {
-  AISLES, axes, BAYS, colosseumSite, COLONNADE, CUT_HALF, CUT_ROWS, cuttingAt, cuttingEnd, depthOf, ENTRY_BAYS, GATE, PODIUM, RANKS, rowAt, SEAT_DOORS, TOP,
+  AISLES, axes, BAYS, colosseumSite, CUT_HALF, CUT_ROWS, cuttingAt, cuttingEnd, depthOf, ENTRY_BAYS, GATE, PODIUM, RANKS, rowAt, SEAT_DOORS, TOP,
   type ColosseumSite, type Rank, type SeatDoor,
 } from "./colosseum-plan.ts";
 import { PASSAGE } from "./colosseum-outside.ts";
@@ -42,14 +42,16 @@ interface Block extends StandsPart { readonly places: readonly number[]; readonl
 /** Metres of bench for one place, the share of places taken by rank, and how far out in the square a way begins. */
 const PLACE = .62, SQUARE = 24;
 const TAKEN: Readonly<Record<Rank["id"], number>> = { podium: .6, first: .4, second: .34, third: .3, wood: .27 };
-const WEARS: Readonly<Record<RankId, readonly [Outfits, Body]>> = {
-  box: [["toga"], "man"], podium: [["toga"], "man"], first: [["toga", "tunica-citizen"], "man"],
-  second: [["tunica-citizen", "toga", "tunica-opifex", "worker-cloak"], "man"],
-  third: [["tunica-poor", "tunica-opifex", "tunica-servus", "worker-cloak"], "man"], wood: [["tunica-femina", "stola-palla"], "woman"],
+/** What the people of a rank wear, each dress with its share, and whether they are men or women. */
+const WEARS: Readonly<Record<RankId, readonly [readonly (readonly [Outfits[number], number])[], Body]>> = {
+  box: [[["toga", 1]], "man"], podium: [[["toga", 1]], "man"], first: [[["toga", .65], ["tunica-citizen", .35]], "man"],
+  second: [[["toga", .35], ["tunica-citizen", .25], ["tunica-opifex", .25], ["worker-cloak", .15]], "man"],
+  third: [[["tunica-poor", .35], ["tunica-opifex", .3], ["tunica-servus", .2], ["worker-cloak", .15]], "man"], wood: [[["tunica-femina", .6], ["stola-palla", .4]], "woman"],
 };
 /** No way is longer than this, metres: who set out that long ago has arrived. */
 export const LONGEST = 115;
-const LONGEST_MIN = LONGEST / WALK_PACE_M, FILE_MIN = 1.05 / WALK_PACE_M;
+/** How many files pass one arch, coming and going. */
+const FILES = 14, LONGEST_MIN = LONGEST / WALK_PACE_M, FILE_MIN = 1.05 / WALK_PACE_M;
 
 const apart = (a: number, b: number): number => { const d = Math.abs(a - b) % BAYS; return Math.min(d, BAYS - d); };
 const nearest = <T>(list: readonly T[], bay: number, of: (item: T) => number): T => list.reduce((best, item) => (apart(of(item), bay) < apart(of(best), bay) ? item : best));
@@ -126,7 +128,9 @@ function houseOf(map: CityMap, b: MapBuilding): House {
   const hit = houses.get(b);
   if (hit) return hit;
   const site = colosseumSite(map, b), seats = seatsOf(site), n = seats.length, come = new Float64Array(n), go = new Float64Array(n);
-  const lines = new Map<number, number[]>(), groups = new Map<string, number[]>(), turn = (i: number): number => (i * .618034) % 1;
+  const lines = new Map<number, number[]>(), groups = new Map<string, number[]>(), 
+    // People come in company: at each arch a file of them, one file after another through the morning.
+    turn = (i: number): number => (Math.floor((i * .618034) % 1 * FILES) + (seats[i]!.arch * .618034) % 1) / FILES;
   seats.forEach((s, i) => {
     for (const [group, key] of [[lines, s.arch], [groups, `${s.rank}.${Math.floor(s.bay / 4)}`]] as [Map<unknown, number[]>, unknown][]) { const list = group.get(key); if (list) list.push(i); else group.set(key, [i]); }
   });
@@ -155,7 +159,12 @@ const names = new WeakMap<ColosseumSeat, string>();
 /** Who sits there: an id that wears the dress of the rank. */
 export function sitterOf(seat: ColosseumSeat): string {
   let id = names.get(seat);
-  if (!id) names.set(seat, (id = dressedId(seat.id, ...WEARS[seat.rank])));
+  if (!id) {
+    const [wears, body] = WEARS[seat.rank];
+    let share = hash01(seat.id, 3);
+    const [dress] = wears.find(([, part]) => (share -= part) < 0) ?? wears[0]!;
+    names.set(seat, id = dressedId(seat.id, [dress], body));
+  }
   return id;
 }
 
