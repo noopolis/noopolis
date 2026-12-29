@@ -92,16 +92,24 @@ describe("who somebody is", () => {
   });
   it("puts nobody beside their double, and lets everybody stay who they are", () => {
     const queue = Array.from({ length: 24 }, (_, i) => figure({ id: `queue.${i}`, x: i * .3 })), cast = new Cast(data.persons), plain = new Cast(data.persons);
-    const doubles = (of: Cast): number => queue.filter((f, i) => queue.some((o, j) => j < i && Math.abs(o.x - f.x) / f.unit < APART && of.who(o.id).person === of.who(f.id).person)).length;
+    const doubles = (of: Cast): number => queue.filter((f, i) => queue.some((o, j) => j < i && Math.abs(o.x - f.x) / f.unit < APART && of.who(o).person === of.who(f).person)).length;
     cast.settle(queue);
     expect(doubles(plain)).toBeGreaterThan(2);
     expect(doubles(cast)).toBe(0);
-    for (const f of queue) expect(cast.who(f.id).person.sex).toBe(plain.who(f.id).person.sex);
-    const were = queue.map((f) => cast.who(f.id)), again = new Cast(data.persons);
+    for (const f of queue) expect(cast.who(f).person.sex).toBe(plain.who(f).person.sex);
+    const were = queue.map((f) => cast.who(f)), again = new Cast(data.persons);
     again.settle(queue.slice().reverse());
-    expect(queue.map((f) => again.who(f.id))).toEqual(were);
+    expect(queue.map((f) => again.who(f))).toEqual(were);
     cast.settle(queue.map((f) => ({ ...f, x: 0 })));
-    expect(queue.map((f) => cast.who(f.id))).toEqual(were);
+    expect(queue.map((f) => cast.who(f))).toEqual(were);
+  });
+  it("never changes a named agent: the crowd beside them does", () => {
+    const mira = figure({ id: "mira" }), cast = new Cast(data.persons), { person } = cast.who(mira);
+    const doubles = ids.filter((id) => choose(id, data.persons).person === person).slice(0, 3).map((id, i) => figure({ id, x: .3 + i }));
+    expect(doubles).toHaveLength(3);
+    cast.settle([...doubles, mira]);
+    expect(cast.who(mira).person).toBe(person);
+    for (const f of doubles) expect(cast.who(f).person).not.toBe(person);
   });
   it("packs a colour finely toward dark", () => {
     expect(packInk([1, 1, 1])).toBe(0x808080);
@@ -148,8 +156,8 @@ describe("whom the library dresses", () => {
   it("takes the crowd where it stands and leaves everybody else as they are", () => {
     const { rest, figures } = splitFigures([item(body({})), item(body({ id: "mira" })), item(body({ look: { look: "person", child: true } as never })), item(body({ look: { look: "robot" } as never })),
       item(body({ guide: true } as never)), item(body({ posture: "cycling" } as never)), item(body({}), { indoors: true } as never)], .42);
-    expect(rest).toHaveLength(5);
-    expect(figures).toHaveLength(2);
+    expect(rest).toHaveLength(4);
+    expect(figures).toHaveLength(3);
     expect(figures[0]).toMatchObject({ x: 3, y: .3, z: 4, ahead: 0, across: 1, act: "walk" });
   });
   it("takes riders out of their seats and leaves the driver", () => {
@@ -220,7 +228,7 @@ describe("a city of any size", () => {
     const crowd = crowdOf(), list: never[] = [];
     for (let turn = 0; turn < 3; turn++) {
       const people = Array.from({ length: 30 }, (_, i) => figure({ id: `crowd.${turn}.${i}`, x: i * .1, z: -1.5 }));
-      const wanted = (): Set<string> => new Set(people.map((f) => crowd.who(f.id).person.id));
+      const wanted = (): Set<string> => new Set(people.map((f) => crowd.who(f).person.id));
       await settled(crowd, () => crowd.emit(people, eye(900), 1, list, null), () => [...crowd.near.bodies.keys()].filter((id) => wanted().has(id)).length >= HELD);
       expect(crowd.near.bodies.size).toBe(HELD);
       expect(crowd.bytes()).toBeLessThan(MOST_BYTES);
