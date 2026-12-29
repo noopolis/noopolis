@@ -305,19 +305,20 @@ for (const object of [...placed, ...parked.cars, ...fields]) {
 }
 
 // The filled streets lie under the survey's own, so they come first in their tiles.
-const under = new Map<string, number[][][]>(), filled = (use: SurveyUse, material: SurveyMaterial, all: readonly Rings[]) => all.map((rings) => ({ use, material, rings }));
+const under = new Map<string, number[][][]>(), over: typeof under = new Map(), filled = (use: SurveyUse, material: SurveyMaterial, all: readonly Rings[]) => all.map((rings) => ({ use, material, rings }));
 for (const { use, material, rings } of [...filled("walk", "slabs", gaps.walk), ...filled("road", "asphalt", gaps.road), ...gaps.paved.map((area) => ({ use: "road" as const, ...area })), ...squares.map((area) => ({ use: "square" as const, ...area }))]) {
   count("square metres of " + use + " filled in with " + material, ringsArea(rings));
   cutArea(rings, grid, (column, row, cut) => {
-    const key = column + "_" + row, list = under.get(key) ?? [];
+    // Rows of slabs lie in the setts of the survey too.
+    const key = column + "_" + row, layer = material === "stone-slabs" ? over : under, list = layer.get(key) ?? [];
     if (use === "square" && !tiles.get(key)?.a.length) return;
     list.push([[SURVEY_MATERIALS.indexOf(material), SURVEY_USES.indexOf(use), Math.min(3141, Math.round(runOf(cut[0]!) * 1000))], ...cut.map(packLine)]);
-    under.set(key, list);
+    layer.set(key, list);
   });
 }
-for (const [key, list] of under) {
-  const [column = 0, row = 0] = key.split("_").map(Number);
-  tileAt(column, row).a.unshift(...list);
+for (const layer of [under, over]) for (const [key, list] of layer) {
+  const [column = 0, row = 0] = key.split("_").map(Number), { a } = tileAt(column, row);
+  if (layer === under) a.unshift(...list); else a.push(...list);
 }
 for (const line of gaps.kerbs) {
   if (line.every((p) => stones.near(p, 1.2))) continue;

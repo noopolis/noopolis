@@ -1,5 +1,8 @@
+import { readFile } from "node:fs/promises";
+import { cityProjection, parseCityDefinition } from "@noopolis/model";
 import { expect, test } from "vitest";
 import { pointInRing } from "../src/worlds/engines/street/layout/city-map-plane.ts";
+import { decodeSurveyIndex, decodeSurveyTile, type CitySurveyIndexFile, type CitySurveyTileFile } from "../src/worlds/engines/street/layout/city-map-survey.ts";
 import type { Point2 } from "../src/worlds/shared/layout/index.ts";
 import { fillGaps } from "./city-map-bake-survey-gaps.ts";
 import { boxOf, pointInArea, type Rings } from "./city-map-bake-survey-geometry.ts";
@@ -44,4 +47,17 @@ test("an area the survey saw as asphalt has setts where most of its streets have
   expect(ask(box(0, 100, 0, 10))).toBeUndefined();
   expect(ask(box(60, 100, 0, 10))).toBeUndefined();
   expect(ask(box(0, 60, 10, 20))).toBeUndefined();
+});
+
+test("the passage of the Oberwallstraße and the new part of the Bebelplatz have setts, with rows of slabs in the square", async () => {
+  const home = new URL("../../registry/cities/berlin/", import.meta.url), read = async (name: string) => JSON.parse(await readFile(new URL(name, home), "utf8")) as unknown;
+  const { map } = parseCityDefinition(await read("city.json"), "berlin"), plane = cityProjection(map.origin), index = decodeSurveyIndex(await read("street.json") as CitySurveyIndexFile);
+  const ground = async (lat: number, lon: number): Promise<string | undefined> => {
+    const at = plane.project(lat, lon), column = Math.floor((at[0] - index.origin[0]) / index.tileSize), row = Math.floor((at[1] - index.origin[1]) / index.tileSize);
+    const { areas } = decodeSurveyTile(await read(`street/${column}_${row}.json`) as CitySurveyTileFile, index, column, row);
+    return areas.findLast(({ rings }) => pointInArea(at, rings))?.material;
+  };
+  expect(await ground(52.51638, 13.3965)).toBe("large-sett");
+  expect(await ground(52.5167, 13.39448)).toBe("small-sett");
+  expect(await ground(52.5166473, 13.3941592)).toBe("stone-slabs");
 });
