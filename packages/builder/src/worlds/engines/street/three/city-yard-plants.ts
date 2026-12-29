@@ -4,6 +4,8 @@ import type { CityMap } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { seeded, treeColor, treeId } from "../layout/city-tree-plan.ts";
+import { projectOnSegment } from "../layout/city-map-plane.ts";
+import type { CityYards, YardShrub } from "../layout/city-map-yards.ts";
 import { clearOfWalls, detailedYards, yardsOf } from "../layout/city-yards-detailed.ts";
 import { TREE_FAR, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
 import { treeInstance } from "./city-tree-field.ts";
@@ -20,6 +22,8 @@ const CELL = 16, OWN = [34, 5] as const;
 const CORE = 0.5;
 // Green leaves are a little darker in winter.
 const WINTER = 0.82;
+// A bush stands within this of a wall, a fence or a hedge, in units, or in a group that touches.
+const BORDER = 0.4, GROUP = 3;
 
 class Leaves {
   readonly out: number[] = [];
@@ -116,6 +120,15 @@ function* along(points: readonly Point2[], piece: number): Generator<{ x: number
   }
 }
 
+/** Bushes stand in the borders and in beds: the middle of a yard stays free of a lone one. */
+function planted(map: CityMap, { dividers, shrubs }: CityYards, { at, radius }: YardShrub): boolean {
+  const [x, z] = at, reach = radius + BORDER;
+  if (clearOfWalls(map, x, z, reach) < reach) return true;
+  if (dividers.some(({ box, points }) => x > box[0] - reach && x < box[1] + reach && z > box[2] - reach && z < box[3] + reach
+    && points.some((p, i) => i > 0 && projectOnSegment(at, points[i - 1]!, p).distance < reach))) return true;
+  return shrubs.filter((other) => Math.hypot(other.at[0] - x, other.at[1] - z) < (other.radius + radius) * 1.25).length >= GROUP;
+}
+
 function plantsOf(map: CityMap): Plant[] {
   const yards = yardsOf(map), plants: Plant[] = [];
   for (const { kind, points, height } of yards?.dividers ?? []) {
@@ -128,7 +141,9 @@ function plantsOf(map: CityMap): Plant[] {
       plants.push({ model: "hedge", x, z, height: high, wide: Math.max(0.7, long / HEDGE_LONG / high * 1.02), turn: turn + (k++ % 2 ? Math.PI : 0), summer, winter });
     }
   }
-  for (const { at: [x, z], radius, height } of yards?.shrubs ?? []) {
+  for (const shrub of yards?.shrubs ?? []) {
+    const { at: [x, z], radius, height } = shrub;
+    if (!planted(map, yards!, shrub)) continue;
     const id = treeId(x, z), r = seeded(id);
     const high = Math.max(height, radius) * (1.05 + 0.3 * r()), summer = inked(GREENS[id % GREENS.length]!, 0.9 + r() * 0.2);
     plants.push({ model: id % 2 ? "bush" : "bush-2", x, z, height: high, wide: Math.max(0.7, Math.min(1.7, radius * 2 / high)), turn: r() * 6.28, summer, winter: inked(summer, WINTER) });

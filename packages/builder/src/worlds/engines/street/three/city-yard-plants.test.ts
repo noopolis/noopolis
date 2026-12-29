@@ -14,7 +14,8 @@ const yards = decodeYards(encodeYards({
   dividers: [{ kind: "hedge-deciduous", heightDm: 20, color: green, points: [[0, 8], [8, 8]] }, { kind: "wood-fence", heightDm: 18, color: green, points: [[8, 0], [8, 8]] }],
   sheds: [], props: [],
   trees: [{ at: [4, 4], kind: "linden", heightM: 12, widthTenths: 7 }],
-  shrubs: [{ at: [2, 6], radiusDm: 9, heightDm: 10, evergreen: true, color: green }],
+  // One in the border of the hedge, one by the fence, and a lone one in the middle, which is left out.
+  shrubs: [[2, 7.4], [7.4, 2], [4, 2]].map((at) => ({ at: at as [number, number], radiusDm: 9, heightDm: 10, evergreen: true, color: green })),
 }));
 const house = { index: 0, rings: [[[14, 14], [18, 14], [18, 18], [14, 18]]], use: "house", top: 4, base: 0 } as unknown as MapBuilding;
 const map = {
@@ -42,7 +43,7 @@ test("hedges and bushes stand among the trees in the Detailed look alone, with t
   for (const [scale, near] of [[40, true], [10, false]] as const) {
     const { groups } = pickTrees(plants, view(scale), new Set(), 170, null);
     expect(groups.some(({ model }) => model === TREE_CARD)).toBe(false);
-    expect(groups.find(({ model }) => model === yardPlantModel("hedge", near))!.trees.length).toBe(plants.count - 1);
+    expect(groups.find(({ model }) => model === yardPlantModel("hedge", near))!.trees.length).toBe(plants.count - 2);
     expect(groups.reduce((sum, { trees }) => sum + trees.length, 0)).toBe(plants.count);
   }
   expect(pickTrees(plants, view(3), new Set(), 170, null).groups).toHaveLength(0);
