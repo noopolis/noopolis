@@ -11,7 +11,8 @@ export type Carry = "none" | "bag" | "case" | "stick" | "back";
 
 export interface Choice {
   readonly person: LibraryPerson;
-  /** What each colour of the picture is multiplied by: skin, hair, upper and lower clothes, four packed bytes each. */
+  /** What each colour of the picture is multiplied by: skin, hair, upper and lower clothes, three packed bytes each. The
+   *  fourth bytes of skin, upper and lower hold the hue of their hair as made, or 0 for hats. */
   readonly inks: readonly [number, number, number, number];
   readonly carry: Carry;
   /** A little taller or shorter than the scan. */
@@ -45,6 +46,8 @@ const ratio = (goal: Triple, made: Triple, low: number, high: number): Triple =>
 export const packInk = (ink: Triple): number =>
   ink.reduce((all, v, i) => all | Math.round(Math.sqrt(Math.min(4, v) / 4) * 255) << 8 * i, 0) >>> 0;
 const AS_MADE = packInk([1, 1, 1]);
+/** Hair takes one hue: a dark picture made four times lighter would show the coloured specks of its compression. */
+const hueOf = (made: Triple): Triple => each((i) => made[i] / luma(made));
 
 // Who wears something over the hair, or none: only for those who do in the simulation.
 const headwear: Readonly<Record<string, string>> = { "scarf-olive": "headscarf", "beanie-check": "beanie", "denim-shirt": "cap" };
@@ -104,10 +107,11 @@ export function choose(id: string, persons: readonly LibraryPerson[], profile?: 
   const older = person.kind.includes("o"), woman = person.sex === "f";
   const carry: Carry = older && p.cane ? "stick" : woman && (p.bag === "shoulder" || p.bag === "tote") ? "bag"
     : p.bag === "briefcase" && "casestand" in person.clips ? "case" : p.bag === "backpack" && person.clips["stand"]?.[4].back ? "back" : "none";
+  const hat = covered(person.id), hue = hat ? 0 : packInk(hueOf(person.hair)), hold = (ink: number, i: number): number => (ink | (hue >> 8 * i & 255) << 24) >>> 0;
   return {
     person, carry, size: .97 + .06 * unitOf(id, 86), offset: unitOf(id, 87) * 40,
-    inks: [packInk(ratio(skin, person.skin, 1 / MOST_SKIN, MOST_SKIN)), covered(person.id) || formal && old && !picks?.hairColor ? AS_MADE : packInk(ratio(each((i) => soft[i] * dim), person.hair, dark ? .03 : .3, most)),
-      dye(uppers, person.upper, 84, picks?.top && hexes(p.shirt.slice(1))[0]), dye(lowers, person.lower, 85, picks?.bottom && colour(p.palette[2]!))],
+    inks: [hold(packInk(ratio(skin, person.skin, 1 / MOST_SKIN, MOST_SKIN)), 0), hat || formal && old && !picks?.hairColor ? AS_MADE : packInk(ratio(each((i) => soft[i] * dim), person.hair, dark ? .03 : .3, most)),
+      hold(dye(uppers, person.upper, 84, picks?.top && hexes(p.shirt.slice(1))[0]), 1), hold(dye(lowers, person.lower, 85, picks?.bottom && colour(p.palette[2]!)), 2)],
   };
 }
 

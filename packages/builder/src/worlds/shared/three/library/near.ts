@@ -30,7 +30,7 @@ class Body {
     const own = { ...uniforms, ...this.pictures, nearSpan: { value: body.span }, toneRoot: { value: [r0, g0, b0] }, toneTip: { value: [r1, g1, b1] }, toneMix: { value: mix } };
     const base = { glslVersion: GLSL3, vertexShader: crowdVertex(true), fragmentShader: crowdFragment(true), side: DoubleSide, depthFunc: LessEqualDepth } as const;
     this.materials = [new RawShaderMaterial({ ...base, uniforms: { ...own, rim: { value: 0 } } }), new RawShaderMaterial({ ...base, uniforms: { ...own, rim: { value: 1 } },
-      transparent: true, depthWrite: false, forceSinglePass: true, blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor })];
+      transparent: true, depthWrite: false, forceSinglePass: true, blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneFactor })];
     this.shade = makeDepthMaterial(shadowVertex(true), { ...own, sunLightMatrix: uniforms["sunLightMatrix"]! });
     this.rows = new Rows(body.index.length, this.materials);
     const g = this.rows.geometry, joints = new BufferAttribute(body.joints, 4);
