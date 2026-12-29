@@ -1,23 +1,17 @@
+import { BufferGeometry, Mesh, Texture } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { setQualityChoice } from "../../core/index.ts";
+import { setQualityChoice, setRenderLook } from "../../core/index.ts";
+import { CanalSurface } from "./canal-surface.ts";
 import { roofCoverChunk } from "./roof-cover-chunks.ts";
-import type { SceneFrame } from "./scene-frame.ts";
-import { ROOF_PHOTO_MODELS } from "./roof-photo-models.ts";
+import { createRoofPhotoUniforms, ROOF_PHOTO_MODELS, ROOF_PHOTO_SLOTS } from "./roof-photo-models.ts";
 import { RoofPhotoSurface } from "./roof-photos.ts";
+import type { SceneFrame } from "./scene-frame.ts";
+import { sceneFragmentShader } from "./shader-chunks.ts";
 
 function frameAt(city: string, scale: number, x = -140, z = -180): SceneFrame {
   return {
-    view: {
-      w: 1280,
-      h: 720,
-      scale,
-      ox: 640 - x * scale,
-      oy: 360 - z * scale,
-      right: [1, 0, 0],
-      down: [0, 0, 1],
-      front: [0, -1, 0],
-    },
-    backdrop: { roofPhotos: { city } },
+    view: { w: 1280, h: 720, scale, ox: 640 - x * scale, oy: 360 - z * scale, right: [1, 0, 0], down: [0, 0, 1], front: [0, 1, 0] },
+    backdrop: { tiles: [], released: [], ghosts: null, roofPhotos: { city } },
   } as unknown as SceneFrame;
 }
 
@@ -30,163 +24,221 @@ function stubStorage(): void {
   });
 }
 
-describe("RoofPhotoSurface", () => {
+function sixTileFixture() {
+  const tiles = [];
+  for (let gx = 0; gx < 3; gx++)
+    for (let gz = 0; gz < 2; gz++) {
+      const id = `t_${gx}_${gz}`, x0 = -300 + gx * 168, z0 = -300 + gz * 168;
+      tiles.push({ id, box: [x0 - 12, x0 + 180, z0 - 12, z0 + 180] as const, photo: `${id}.webp`, far: `${id}_far.webp`, bodies: `${id}.json` });
+    }
+  const bodiesFor = (box: readonly [number, number, number, number]) => ({
+    version: 1,
+    box,
+    bodies: [
+      [0, 1000, 1000, 1000, 80, 120, 80, 0, 0, 120, 90, 80, 150, 145, 140],
+      [1, 1500, 1000, 1000, 120, 20, 120, 0, 0, 210, 210, 215, 65, 85, 110],
+      [2, 2000, 1000, 1000, 160, 12, 100, 0, 0, 185, 190, 198, 24, 34, 54],
+      [3, 2500, 1000, 1000, 400, 105, 300, 0, 0, 148, 118, 92, 58, 60, 64],
+      [4, 3200, 1000, 1000, 140, 110, 120, 0, 0, 148, 152, 156, 70, 72, 76],
+      [5, 3800, 1000, 1000, 220, 150, 160, 0, 0, 95, 98, 102, 218, 214, 206],
+      [6, 4200, 1150, 1000, 520, 22, 24, 0, 0, 96, 66, 52, 96, 66, 52],
+      [7, 4200, 920, 1300, 520, 18, 20, 0, 0, 54, 56, 58, 74, 76, 78],
+    ],
+  });
+  return { index: { version: 1, unit: 2.4, tiles }, bodiesFor };
+}
+
+describe("roof photos", () => {
   afterEach(() => {
     setQualityChoice("auto");
+    setRenderLook("detailed");
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
-  it("shares few template models batched into one tile geometry and gates roof photos off vertical walls", () => {
+  it("wires shader photo lookup, wall gate, night dimming, matt clay guard, and zinc/glass highlights", () => {
     expect(ROOF_PHOTO_MODELS.length).toBeLessThanOrEqual(5);
     for (const model of ROOF_PHOTO_MODELS) {
       expect(model.length).toBeGreaterThan(0);
       expect(model.length % 18).toBe(0);
+      for (let i = 1; i < model.length; i += 6) expect(model[i]!).toBeGreaterThanOrEqual(0);
     }
-    expect(roofCoverChunk).toContain("smoothstep(.24,.44,nY)");
-    expect(roofCoverChunk).toContain("if(tileW<=.001)return proc;");
-    expect(roofCoverChunk).toContain("vec3 roofPhotoShade(");
-    expect(roofCoverChunk).toContain("if(cover>3.5){");
-    expect(roofCoverChunk).toContain("if(lo>.76&&(hiC-lo)<.14)");
+    for (let i = 0; i < ROOF_PHOTO_SLOTS; i++) expect(roofCoverChunk).toContain(`uniform sampler2D roofPhotoMap${i};`);
+    for (const clause of [
+      "if(nY<=.24)return vec4(0.);", "best.a*=smoothstep(.24,.44,nY);", "photoCol*=mix(1.,.55,clamp(nightGlow,0.,1.));",
+      "return mix(proc,photoCol,w);", "vec3 outCol=mix(matShaded,baseShaded,w);", "if(cover>3.5){", "if(lo>.76&&(hiC-lo)<.14)",
+    ]) expect(roofCoverChunk).toContain(clause);
+    expect(sceneFragmentShader).toContain("shaded=roofPhotoShade(shaded,roofMaterialResponse(shaded,ink,lightPoint,N,cover,shadowVis),ink,lightPoint,N.y,cover,shadowVis);");
   });
 
-  it("fetches zero bytes and emits zero draws in Default and Pixel looks", () => {
-    stubStorage();
-    setQualityChoice("high");
-    const fetchSpy = vi.fn();
-    vi.stubGlobal("fetch", fetchSpy);
-    vi.stubGlobal("createImageBitmap", vi.fn());
-    const shared = { roofPhotoMap: { value: null }, roofPhotoFrame: { value: [0, 0, 1, 1] }, roofPhotoFade: { value: 0 } };
-    const surface = new RoofPhotoSurface(shared);
-    const renderer = { capabilities: { getMaxAnisotropy: () => 4 }, initTexture: vi.fn() } as never;
-
-    surface.update(frameAt("amsterdam", 20), "current", renderer);
-    surface.update(frameAt("amsterdam", 20), "pixel", renderer);
-
-    expect(fetchSpy).not.toHaveBeenCalled();
-    expect(surface.uniforms.roofPhotoFade.value).toBe(0);
-    expect(surface.bodyFade()).toBe(0);
-    expect(surface.bodies()).toHaveLength(0);
-    surface.dispose();
-  });
-
-  it("fetches zero bytes and emits zero draws on phones (low tier or narrow viewport)", () => {
-    stubStorage();
-    const fetchSpy = vi.fn();
-    vi.stubGlobal("fetch", fetchSpy);
-    vi.stubGlobal("createImageBitmap", vi.fn());
-    setQualityChoice("low");
-    const shared = { roofPhotoMap: { value: null }, roofPhotoFrame: { value: [0, 0, 1, 1] }, roofPhotoFade: { value: 0 } };
-    const surface = new RoofPhotoSurface(shared);
-    const renderer = { capabilities: { getMaxAnisotropy: () => 4 }, initTexture: vi.fn() } as never;
-
-    surface.update(frameAt("amsterdam", 20), "detailed", renderer);
-    setQualityChoice("high");
-    vi.stubGlobal("innerWidth", 390);
-    surface.update(frameAt("amsterdam", 20), "detailed", renderer);
-
-    expect(fetchSpy).not.toHaveBeenCalled();
-    expect(surface.uniforms.roofPhotoFade.value).toBe(0);
-    expect(surface.bodies()).toHaveLength(0);
-    surface.dispose();
-  });
-
-  it("fetches index in Detailed look on desktop, fades by distance, and releases GPU memory when leaving", async () => {
+  it("loads 512 far tiles under 60 MB at 400 m, upgrades at most 2 near tiles with bodies, fades, and frees GPU memory", async () => {
     stubStorage();
     setQualityChoice("high");
     vi.stubGlobal("innerWidth", 1280);
-    const closeSpy = vi.fn();
-    const indexJson = {
-      version: 1,
-      unit: 2.4,
-      tiles: [{ id: "120800_487600", box: [-225.6, -57.6, -265.6, -97.6], photo: "120800_487600.webp", bodies: "120800_487600.json" }],
-    };
-    const bodiesJson = {
-      version: 1,
-      box: [-225.6, -57.6, -265.6, -97.6],
-      bodies: [
-        [0, 1000, 1000, 1000, 80, 120, 80, 0, 0, 120, 90, 80, 150, 145, 140],
-        [1, 1500, 1000, 1000, 120, 20, 120, 0, 0, 210, 210, 215, 65, 85, 110],
-        [2, 2000, 1000, 1000, 160, 10, 100, 0, 240, 185, 190, 198, 24, 34, 54],
-        [3, 2500, 1000, 1000, 400, 105, 300, 0, 0, 148, 118, 92, 58, 60, 64],
-        [4, 3200, 1000, 1000, 140, 110, 120, 0, 0, 148, 152, 156, 70, 72, 76],
-        [5, 3800, 1000, 1000, 220, 150, 160, 0, 0, 95, 98, 102, 218, 214, 206],
-        [6, 4200, 1150, 1000, 520, 22, 26, 0, 0, 96, 66, 52, 96, 66, 52],
-        [7, 4200, 920, 1300, 520, 18, 22, 0, 0, 54, 56, 58, 74, 76, 78],
-      ],
-    };
-    const fetchSpy = vi.fn((url: string) => {
-      if (url.endsWith("roof-photos.json")) return Promise.resolve({ ok: true, json: () => Promise.resolve(indexJson) });
-      if (url.endsWith(".json")) return Promise.resolve({ ok: true, json: () => Promise.resolve(bodiesJson) });
-      return Promise.resolve({ ok: true, blob: () => Promise.resolve(new Blob()) });
-    });
-    vi.stubGlobal("fetch", fetchSpy);
-    vi.stubGlobal("createImageBitmap", vi.fn(() => Promise.resolve({ width: 2048, height: 2048, close: closeSpy })));
-    setQualityChoice("high");
+    const { index, bodiesFor } = sixTileFixture();
+    const closeSpy = vi.fn(), texDispose = vi.spyOn(Texture.prototype, "dispose"), geoDispose = vi.spyOn(BufferGeometry.prototype, "dispose");
+    const requested: string[] = [];
+    vi.stubGlobal("fetch", vi.fn((url: string) => {
+      requested.push(url);
+      if (url.endsWith("roof-photos.json")) return Promise.resolve({ ok: true, json: () => Promise.resolve(index) });
+      const tile = index.tiles.find((t) => url.endsWith(t.bodies));
+      if (tile) return Promise.resolve({ ok: true, json: () => Promise.resolve(bodiesFor(tile.box)) });
+      return Promise.resolve({ ok: true, blob: () => Promise.resolve({ isFar: url.includes("_far.webp") }) });
+    }));
+    vi.stubGlobal("createImageBitmap", vi.fn((blob: { isFar?: boolean }) =>
+      Promise.resolve({ width: blob.isFar ? 512 : 2048, height: blob.isFar ? 512 : 2048, close: closeSpy }),
+    ));
     const renderer = { capabilities: { getMaxAnisotropy: () => 4 }, initTexture: vi.fn() } as never;
-    const shared = { roofPhotoMap: { value: null }, roofPhotoFrame: { value: [0, 0, 1, 1] }, roofPhotoFade: { value: 0 } };
-    const surface = new RoofPhotoSurface(shared);
+    const surface = new RoofPhotoSurface(createRoofPhotoUniforms<Texture>());
 
-    // Load index, then photo + bodies when close
-    surface.update(frameAt("amsterdam", 20), "detailed", renderer);
+    surface.update(frameAt("amsterdam", 3.5, -50, -130), "detailed", renderer);
     await new Promise((r) => setTimeout(r, 15));
-    surface.update(frameAt("amsterdam", 20), "detailed", renderer);
+    surface.update(frameAt("amsterdam", 3.5, -50, -130), "detailed", renderer);
     await new Promise((r) => setTimeout(r, 200));
-    surface.update(frameAt("amsterdam", 20), "detailed", renderer);
-
-    expect(surface.uniforms.roofPhotoMap.value).not.toBeNull();
-    expect(surface.uniforms.roofPhotoFade.value).toBe(1);
-    expect(surface.pending()).toBe(false);
-    expect(surface.bodyFade()).toBe(1);
-    const drawCalls = surface.bodies();
-    expect(drawCalls.length).toBe(1);
-    const pos = drawCalls[0]!.getAttribute("position");
-    const col = drawCalls[0]!.getAttribute("color");
-    expect(pos.count).toBeGreaterThan(300);
-    for (let i = 0; i < pos.count; i++) {
-      expect(Number.isFinite(pos.getY(i))).toBe(true);
-      expect(col.getX(i)).toBeGreaterThanOrEqual(0);
-      expect(col.getX(i)).toBeLessThanOrEqual(1.05);
-    }
-
-    // Mid-far (400m): photo fades in smoothly, bodies are off
-    surface.update(frameAt("amsterdam", 4.0), "detailed", renderer);
-    expect(surface.bodyFade()).toBe(0);
+    surface.update(frameAt("amsterdam", 3.5, -50, -130), "detailed", renderer);
+    expect(requested.some((u) => u.includes("_far.webp"))).toBe(true);
+    expect(requested.some((u) => u.endsWith(".webp") && !u.includes("_far.webp"))).toBe(false);
+    expect(surface.uniforms.roofPhotoFades.value[0]).toBeGreaterThan(0.1);
+    expect(surface.uniforms.roofPhotoFades.value[0]).toBeLessThan(0.95);
     expect(surface.bodies()).toHaveLength(0);
+    expect(surface.vramBytes()).toBeLessThan(12 * 1024 * 1024);
 
-    // Moving far away releases the GPU texture and instanced buffers
-    surface.update(frameAt("amsterdam", 20, 400, 400), "detailed", renderer);
-    expect(closeSpy).toHaveBeenCalledTimes(1);
-    expect(surface.uniforms.roofPhotoMap.value).toBeNull();
-    expect(surface.uniforms.roofPhotoFade.value).toBe(0);
-    expect(surface.bodies()).toHaveLength(0);
-
-    // Perspective oblique view (e.g. Westerkerk tower looking across the tile) activates both photo and bodies
-    const obliqueFrame = {
-      view: {
-        w: 1280, h: 866, scale: 1, ox: 640, oy: 433,
-        right: [1, 0, 0], down: [0, 0, 1], front: [0, -1, 0],
-        perspective: { eye: [-262.6, 17.5, -67.1], focal: 1514 },
-      },
-      backdrop: { roofPhotos: { city: "amsterdam" } },
-    } as unknown as SceneFrame;
-    surface.update(obliqueFrame, "detailed", renderer);
+    surface.update(frameAt("amsterdam", 10.0, -50, -130), "detailed", renderer);
     await new Promise((r) => setTimeout(r, 200));
-    surface.update(obliqueFrame, "detailed", renderer);
-    expect(surface.uniforms.roofPhotoFade.value).toBe(1);
-    expect(surface.bodyFade()).toBe(1);
-    expect(surface.bodies().length).toBe(1);
+    surface.update(frameAt("amsterdam", 10.0, -50, -130), "detailed", renderer);
+    expect(surface.bodyFade()).toBeGreaterThan(0.1);
+    expect(surface.bodyFade()).toBeLessThan(0.95);
+    expect(surface.bodies().length).toBeGreaterThan(0);
+    expect(surface.bodies().length).toBeLessThanOrEqual(2);
+    expect(surface.vramBytes()).toBeLessThan(60 * 1024 * 1024);
 
-    // 80 m angled owner view likewise submits at most 1 batched body geometry (+1 main, +1 shadow = <= +2 draw calls)
-    const angle80Frame = {
-      view: {
-        w: 1280, h: 720, scale: 1, ox: 640, oy: 360,
-        right: [1, 0, 0], down: [0, 0, 1], front: [0, -1, 0],
-        perspective: { eye: [-180.0, 33.6, -142.0], focal: 890 },
-      },
-      backdrop: { roofPhotos: { city: "amsterdam" } },
-    } as unknown as SceneFrame;
-    surface.update(angle80Frame, "detailed", renderer);
-    expect(surface.bodies().length).toBe(1);
+    surface.update(frameAt("amsterdam", 20.0, -50, -130), "detailed", renderer);
+    expect(surface.bodyFade()).toBe(1);
+    expect(surface.uniforms.roofPhotoFades.value[0]).toBe(1);
+
+    const texBefore = texDispose.mock.calls.length, geoBefore = geoDispose.mock.calls.length;
+    surface.update(frameAt("amsterdam", 3.5, -50, -130), "detailed", renderer);
+    expect(texDispose.mock.calls.length).toBeGreaterThan(texBefore);
+    expect(geoDispose.mock.calls.length).toBeGreaterThan(geoBefore);
+    expect(surface.bodies()).toHaveLength(0);
+    expect(surface.vramBytes()).toBeLessThan(12 * 1024 * 1024);
+
+    surface.update(frameAt("amsterdam", 20.0, 900, 900), "detailed", renderer);
+    expect(closeSpy.mock.calls.length).toBeGreaterThan(0);
+    expect(surface.vramBytes()).toBe(0);
+    expect(surface.uniforms.roofPhotoMap0.value).toBeNull();
+    expect(surface.uniforms.roofPhotoFades.value[0]).toBe(0);
     surface.dispose();
+  });
+
+  it("blocks Default/Pixel/phone in both RoofPhotoSurface and CanalSurface, and updates/disposes through CanalSurface", async () => {
+    stubStorage();
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    vi.stubGlobal("createImageBitmap", vi.fn());
+    const renderer = { capabilities: { getMaxAnisotropy: () => 4 }, initTexture: vi.fn() } as never;
+
+    setQualityChoice("high"); vi.stubGlobal("innerWidth", 1280);
+    const surf = new RoofPhotoSurface(createRoofPhotoUniforms<Texture>());
+    surf.update(frameAt("amsterdam", 20), "current", renderer);
+    surf.update(frameAt("amsterdam", 20), "pixel", renderer);
+    setQualityChoice("low"); surf.update(frameAt("amsterdam", 20), "detailed", renderer);
+    setQualityChoice("high"); vi.stubGlobal("innerWidth", 390);
+    surf.update(frameAt("amsterdam", 20), "detailed", renderer);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    surf.dispose();
+
+    const canal = new CanalSurface();
+    canal.begin(frameAt("amsterdam", 20), "detailed", { renderer });
+    expect(canal.roofPhotos.pending()).toBe(false);
+    vi.stubGlobal("innerWidth", 1280); setQualityChoice("low");
+    canal.begin(frameAt("amsterdam", 20), "detailed", { renderer });
+    expect(canal.roofPhotos.pending()).toBe(false);
+    setQualityChoice("high");
+    canal.begin(frameAt("amsterdam", 20), "current", { renderer });
+    expect(canal.roofPhotos.pending()).toBe(false);
+    canal.begin(frameAt("amsterdam", 20), "pixel", { renderer });
+    expect(canal.roofPhotos.pending()).toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    const { index, bodiesFor } = sixTileFixture(), closeSpy = vi.fn();
+    vi.stubGlobal("fetch", vi.fn((url: string) => {
+      if (url.endsWith("roof-photos.json")) return Promise.resolve({ ok: true, json: () => Promise.resolve(index) });
+      const tile = index.tiles.find((t) => url.endsWith(t.bodies));
+      if (tile) return Promise.resolve({ ok: true, json: () => Promise.resolve(bodiesFor(tile.box)) });
+      return Promise.resolve({ ok: true, blob: () => Promise.resolve({ isFar: false }) });
+    }));
+    vi.stubGlobal("createImageBitmap", vi.fn(() => Promise.resolve({ width: 2048, height: 2048, close: closeSpy })));
+
+    canal.begin(frameAt("amsterdam", 20, -210, -210), "detailed", { renderer });
+    await new Promise((r) => setTimeout(r, 40));
+    canal.begin(frameAt("amsterdam", 20, -210, -210), "detailed", { renderer });
+    await new Promise((r) => setTimeout(r, 200));
+    canal.begin(frameAt("amsterdam", 20, -210, -210), "detailed", { renderer });
+    expect(canal.uniforms.roofPhotoMap0.value).not.toBeNull();
+    expect(canal.roofPhotos.bodies().length).toBeGreaterThan(0);
+
+    const texDispose = vi.spyOn(Texture.prototype, "dispose"), geoDispose = vi.spyOn(BufferGeometry.prototype, "dispose");
+    canal.dispose();
+    expect(closeSpy.mock.calls.length).toBeGreaterThan(0);
+    expect(texDispose.mock.calls.length).toBeGreaterThan(0);
+    expect(geoDispose.mock.calls.length).toBeGreaterThan(0);
+    expect(canal.uniforms.roofPhotoMap0.value).toBeNull();
+    expect(canal.roofPhotos.bodies()).toHaveLength(0);
+  });
+
+  it("passes renderer to canal.begin, draws roof bodies, and tracks body generation in SceneRenderer shadow casterSig", async () => {
+    const drawnGeos: BufferGeometry[] = [];
+    const glStub = new Proxy({ getParameter: () => 0, getExtension: () => null }, { get: (t, k) => (k in t ? t[k as keyof typeof t] : () => null) });
+    const fakeRenderer = {
+      sortObjects: false, autoClear: false, shadowMap: { enabled: false },
+      capabilities: { isWebGL2: true, getMaxAnisotropy: () => 4, maxTextures: 16 },
+      extensions: { has: () => false }, getContext: () => glStub,
+      getRenderTarget: () => null, setRenderTarget: () => {}, getClearColor: () => {}, setClearColor: () => {}, getClearAlpha: () => 1,
+      getDrawingBufferSize: (v: { set: (x: number, y: number) => void }) => v.set(1280, 720), setDrawingBufferSize: () => {},
+      getPixelRatio: () => 1, setPixelRatio: () => {}, setSize: () => {}, setViewport: () => {}, setScissorTest: () => {},
+      clear: () => {}, clearDepth: () => {}, initTexture: () => {}, compileAsync: () => Promise.resolve(),
+      render: (scene: { children: unknown[] }) => { for (const child of scene.children) if (child instanceof Mesh) drawnGeos.push(child.geometry); },
+      dispose: () => {}, forceContextLoss: () => {}, info: { memory: { geometries: 0, textures: 0 }, render: { calls: 0, triangles: 0 } },
+    };
+
+    const bodyGeo = new BufferGeometry();
+    let gen = 1, passedRenderer: unknown = null;
+    const shadowCalls: { casters: readonly { geometry: BufferGeometry }[]; sig: string }[] = [];
+
+    vi.resetModules();
+    vi.doMock("./surface.ts", () => ({
+      createSurface: () => ({ renderer: fakeRenderer, resize: () => true, memory: () => ({ geometries: 0, textures: 0 }), dispose: () => {} }),
+      rgba: () => [0, 0, 0, 1],
+    }));
+    const { CanalSurface: FreshCanal } = await import("./canal-surface.ts");
+    const { SunShadowPass: FreshSun } = await import("./sun-shadow-pass.ts");
+    const origBegin = FreshCanal.prototype.begin;
+    vi.spyOn(FreshCanal.prototype, "begin").mockImplementation(function (this: CanalSurface, frame, look, opts) {
+      passedRenderer = opts?.renderer ?? null;
+      vi.spyOn(this.roofPhotos, "bodies").mockReturnValue([bodyGeo]);
+      vi.spyOn(this.roofPhotos, "bodyFade").mockReturnValue(1);
+      vi.spyOn(this.roofPhotos, "generation", "get").mockImplementation(() => gen);
+      return origBegin.call(this, frame, look, opts);
+    });
+    vi.spyOn(FreshSun.prototype, "render").mockImplementation((_sun, _view, _reach, casters, sig) => { shadowCalls.push({ casters: [...casters], sig }); });
+    const { sceneRenderer } = await import("./scene-renderer.ts");
+    const sr = sceneRenderer({ dataset: {} } as unknown as HTMLCanvasElement);
+    expect(sr).not.toBeNull();
+    const paintFrame = {
+      ...frameAt("amsterdam", 20), reach: 200, ratio: 1,
+      lighting: { gain: [1, 1, 1], glow: 0, day: 0.5, sun: { direction: [0, 1, 0], color: [1, 1, 1], intensity: 1, elevation: 0.7 } },
+      base: null, traffic: [], layers: [], atmosphere: null, districts: null,
+    } as unknown as SceneFrame;
+    sr!.paint(paintFrame, true);
+    gen = 2;
+    sr!.paint(paintFrame, true);
+    expect(passedRenderer).toBe(fakeRenderer);
+    expect(drawnGeos).toContain(bodyGeo);
+    expect(shadowCalls[0]!.casters.some((c) => c.geometry === bodyGeo)).toBe(true);
+    expect(shadowCalls[0]!.sig).not.toBe(shadowCalls[1]!.sig);
+    sr!.dispose();
+    bodyGeo.dispose();
+    vi.doUnmock("./surface.ts");
   });
 });
