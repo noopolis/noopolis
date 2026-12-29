@@ -171,4 +171,11 @@ describe("the work of the surveyed roofs", () => {
     // Triangles of three corners with six numbers each.
     expect(most / 18).toBeLessThan(600);
   });
+
+  it("leave gardens, squares and courts open where the survey laid a roof over trees or bare ground", () => {
+    // The churchyard of the Parochialkirche, the edge of a sports ground, a square, a planted roundabout and a garden.
+    const open: Point2[] = [[434, 73], [429.5, 60], [434.5, 86.5], [-1069.3, -493.1], [546, -503], [514.2, -558.9], [-1079, -617]];
+    for (const [x, z] of open)
+      expect(roofed.buildingsNear(x, z).filter((b) => drawn(b) && inFootprint([x, z], b.rings)).map(({ index }) => index), `${x},${z}`).toEqual([]);
+  });
 });
