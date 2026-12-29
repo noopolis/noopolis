@@ -7,8 +7,11 @@ import {
 } from "three";
 import {
   applyDualLightmapShader, applySkylightShader, createGiUniforms, makeInteriorEnv, makeSkyEnv, syncGiUniforms,
-  type GiUniforms, type SunShadowUniforms,
+  type SunShadowUniforms,
 } from "./landmark-gi-lightmap.ts";
+import { takeEyeDepth } from "./landmark-eye.ts";
+import { dressHbf, isHbfModel, type LandmarkDressing, type LandmarkEnvs } from "./landmark-hbf.ts";
+import type { LandmarkShadow } from "./landmark-shadow.ts";
 import { loadLandmarkFile } from "#landmark-models";
 import type { LandmarkGlbDraw, SceneLighting } from "./scene-frame.ts";
 
@@ -17,6 +20,8 @@ export interface LandmarkSource {
   prepare(scene: Object3D, lights: Scene): Promise<unknown>;
   renderer: WebGLRenderer;
   sunUniforms?: SunShadowUniforms | undefined;
+  /** Depth of the eye (eye-depth.ts), as every other shader of the scene takes it. */
+  eyeDepth?: { value: number[] };
 }
 
 interface EnvTarget {
@@ -28,17 +33,8 @@ interface EnvTarget {
   readonly night?: { value: number } | undefined;
 }
 
-interface ShadowProxyPair {
-  readonly source: Mesh;
-  readonly proxy: Mesh;
-}
-
-interface LoadedLandmark {
+interface LoadedLandmark extends LandmarkDressing {
   readonly root: Group;
-  readonly materials: readonly Material[];
-  readonly envTargets: readonly EnvTarget[];
-  readonly giUniforms: GiUniforms | null;
-  readonly shadowPairs: readonly ShadowProxyPair[];
 }
 
 export type LandmarkState = "loading" | "ready" | "failed";
@@ -54,9 +50,18 @@ export const noteLandmark = (id: string, state: LandmarkState): void => { states
 // A file that fails to load is asked for once more.
 const TRIES = 2;
 
-function syncLights(sky: HemisphereLight, sun: DirectionalLight, lighting: SceneLighting): void {
+function syncLights(sky: HemisphereLight, sun: DirectionalLight, lighting: SceneLighting, underground: boolean): void {
   const [gr, gg, gb] = lighting.gain;
   const night = lighting.glow;
+  if (underground) {
+    sky.color.setRGB(0.68, 0.70, 0.74);
+    sky.groundColor.setRGB(0.32, 0.31, 0.30);
+    sky.intensity = 0.65;
+    sun.position.set(12, 65, -18);
+    sun.color.setRGB(0.96, 0.97, 1.0);
+    sun.intensity = 0.75;
+    return;
+  }
   sky.color.setRGB(0.64 * gr + 0.12 * (1 - night), 0.74 * gg + 0.14 * (1 - night), 0.88 * gb + 0.16 * (1 - night));
   sky.groundColor.setRGB(0.34 * gr, 0.33 * gg, 0.32 * gb);
   sky.intensity = 0.85 * (1 - night * 0.60) + 0.22;
@@ -91,12 +96,7 @@ export function takeLightmaps(scene: Object3D): { readonly sky: Texture | null; 
   return { sky, lamp };
 }
 
-async function parseLandmarkGlb(
-  bytes: Uint8Array,
-  skyEnv: Texture,
-  interiorEnv: Texture,
-  sunUniforms?: SunShadowUniforms,
-): Promise<LoadedLandmark> {
+async function parseLandmarkGlb(bytes: Uint8Array, envs: LandmarkEnvs, eyeDepth: { value: number[] } = { value: [1, 0, 0] }): Promise<LoadedLandmark> {
   const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
     import("three/examples/jsm/loaders/GLTFLoader.js"),
     import("three/examples/jsm/libs/meshopt_decoder.module.js"),
@@ -108,17 +108,22 @@ async function parseLandmarkGlb(
   const gltf = await loader.parseAsync(buffer, "");
   const root = new Group();
   root.add(gltf.scene);
+  const dressing = isHbfModel(gltf.scene) ? dressHbf(gltf.scene, envs) : dressStation(gltf.scene, envs);
+  for (const mat of dressing.materials) takeEyeDepth(mat, eyeDepth);
+  return { ...dressing, root };
+}
 
-  const { sky: lmSkyTex, lamp: lmLampTex } = takeLightmaps(gltf.scene);
+function dressStation(scene: Object3D, { sky: skyEnv, interior: interiorEnv, sunUniforms }: LandmarkEnvs): LandmarkDressing {
+  const { sky: lmSkyTex, lamp: lmLampTex } = takeLightmaps(scene);
   const giUniforms = lmSkyTex && lmLampTex ? createGiUniforms(lmSkyTex, lmLampTex, sunUniforms) : null;
 
   const materials = new Set<Material>();
   const envTargets: EnvTarget[] = [];
   const seenTarget = new Set<MeshStandardMaterial>();
-  const shadowPairs: ShadowProxyPair[] = [];
+  const shadows: LandmarkShadow[] = [];
   const giApplied = new Set<MeshStandardMaterial>();
 
-  for (const group of gltf.scene.children) {
+  for (const group of scene.children) {
     const isHall = group.name.startsWith("Station_");
     const isInterior = isHall;
     group.traverse((obj) => {
@@ -165,18 +170,27 @@ async function parseLandmarkGlb(
         const proxy = new Mesh(obj.geometry);
         proxy.frustumCulled = false;
         proxy.matrixAutoUpdate = false;
-        shadowPairs.push({ source: obj, proxy });
+        shadows.push({ source: obj, proxy });
       }
     });
   }
-  return { root, materials: [...materials], envTargets, giUniforms, shadowPairs };
+  const sync = (lighting: SceneLighting): void => {
+    const night = lighting.glow, envScale = 1.0 - night * 0.62;
+    if (giUniforms) syncGiUniforms(giUniforms, lighting);
+    for (const item of envTargets) {
+      item.mat.envMapIntensity = item.baseIntensity * (item.isGlass ? 1 - night * 0.94 : item.isInterior ? 0.85 + 0.15 * (1 - night) : envScale);
+      if (item.night) { item.mat.emissiveIntensity = (1 - night) * 1.4; item.night.value = night; }
+    }
+  };
+  return { materials: [...materials], shadows, sync, textures: giUniforms ? [giUniforms.uLmSky.value, giUniforms.uLmLamp.value] : [] };
 }
 
 function disposeLandmark(entry: LoadedLandmark): void {
-  const textures = new Set<Texture>();
+  const textures = new Set<Texture>(entry.textures);
   entry.root.traverse((obj) => {
     if (obj instanceof Mesh) obj.geometry.dispose();
   });
+  for (const { proxy } of entry.shadows) proxy.geometry.dispose();
   for (const mat of entry.materials) {
     if (mat instanceof MeshStandardMaterial) {
       for (const tex of [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.emissiveMap, mat.aoMap, mat.lightMap]) {
@@ -185,8 +199,8 @@ function disposeLandmark(entry: LoadedLandmark): void {
     }
     mat.dispose();
   }
-  if (entry.giUniforms) textures.add(entry.giUniforms.uLmSky.value).add(entry.giUniforms.uLmLamp.value);
   for (const tex of textures) tex.dispose();
+  for (const rt of entry.envs ?? []) rt.dispose();
 }
 
 export class LandmarkGlbLayer {
@@ -216,36 +230,35 @@ export class LandmarkGlbLayer {
     const out: Object3D[] = [];
     for (const draw of draws) {
       const entry = this.loaded.get(draw.id);
-      if (!entry) continue;
+      if (!entry || draw.hideGroups?.includes("Hbf_Exterior")) continue; // Without its shell only its lowest floor shows.
       entry.root.position.set(draw.at[0], draw.at[1], draw.at[2]);
       entry.root.rotation.set(0, -draw.yaw, 0);
       entry.root.scale.setScalar(draw.scale);
       entry.root.updateMatrixWorld(true);
-      for (const pair of entry.shadowPairs) {
-        if (!pair.source.visible) continue;
-        pair.proxy.matrix.copy(pair.source.matrixWorld);
-        pair.proxy.matrixWorld.copy(pair.source.matrixWorld);
-        out.push(pair.proxy);
+      for (const { source, proxy } of entry.shadows) {
+        proxy.matrix.copy(source.matrixWorld);
+        proxy.matrixWorld.copy(source.matrixWorld);
+        out.push(proxy);
       }
     }
     return out;
   }
 
-  /** Emits ready landmark GLBs, updates hour-of-day dual GI lightmap gains, and syncs lights. */
-  emit(target: Object3D[], draws: readonly LandmarkGlbDraw[] | undefined, lighting: SceneLighting): void {
+  /**
+   * Emits the ready landmark GLBs in the light of the hour. Closed halls (`hall`) come in a call of their own after the
+   * vehicles and people. `litByPeople` tells that the lights of the people already stand among the frame's objects.
+   */
+  emit(target: Object3D[], draws: readonly LandmarkGlbDraw[] | undefined, lighting: SceneLighting, halls: boolean, litByPeople = false): void {
     if (!draws?.length) return;
-    let drewAny = false;
-    const night = lighting.glow;
+    let drewAny = false, underground = false;
     for (const draw of draws) {
-      if (!this.ready(draw.id)) continue;
+      if ((draw.hall ?? false) !== halls || !this.ready(draw.id)) continue;
       const entry = this.loaded.get(draw.id);
       if (!entry) continue;
-      if (entry.giUniforms) syncGiUniforms(entry.giUniforms, lighting);
-      const envScale = 1.0 - night * 0.62;
-      for (const item of entry.envTargets) {
-        item.mat.envMapIntensity = item.baseIntensity * (item.isGlass ? 1 - night * 0.94 : item.isInterior ? 0.85 + 0.15 * (1 - night) : envScale);
-        if (item.night) { item.mat.emissiveIntensity = (1 - night) * 1.4; item.night.value = night; }
-      }
+      const hide = draw.hideGroups;
+      if (hide?.includes("Hbf_Exterior") && !hide.includes("Hbf_Tiefbahnhof")) underground = true;
+      if (hide) for (const child of entry.root.children[0]?.children ?? []) child.visible = !hide.includes(child.name);
+      entry.sync(lighting, draw.yaw);
       entry.root.position.set(draw.at[0], draw.at[1], draw.at[2]);
       entry.root.rotation.set(0, -draw.yaw, 0);
       entry.root.scale.setScalar(draw.scale);
@@ -253,8 +266,8 @@ export class LandmarkGlbLayer {
       target.push(entry.root);
       drewAny = true;
     }
-    if (drewAny) {
-      syncLights(this.sky, this.sun, lighting);
+    if (drewAny && !litByPeople) {
+      syncLights(this.sky, this.sun, lighting, underground);
       this.sky.updateMatrixWorld(true);
       this.sun.updateMatrixWorld(true);
       target.push(this.sky, this.sun);
@@ -286,7 +299,8 @@ export class LandmarkGlbLayer {
       if (!bytes) { noteLandmark(id, "failed"); return true; }
       this.skyEnvRt ??= makeSkyEnv(this.source.renderer);
       this.interiorEnvRt ??= makeInteriorEnv(this.source.renderer);
-      const parsed = await parseLandmarkGlb(bytes, this.skyEnvRt.texture, this.interiorEnvRt.texture, this.source.sunUniforms);
+      const { renderer, sunUniforms, eyeDepth } = this.source;
+      const parsed = await parseLandmarkGlb(bytes, { renderer, sky: this.skyEnvRt.texture, interior: this.interiorEnvRt.texture, sunUniforms }, eyeDepth);
       if (this.disposed) {
         disposeLandmark(parsed);
         return true;

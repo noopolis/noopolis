@@ -2,6 +2,7 @@
 // Reads the simulation's actual service circuits and live vehicle poses so
 // pause, seek and replay always show the exact arrival minutes of real trains.
 import { CITY_UNIT, nativeWorld, type Society } from "@noopolis/model";
+import { stationTracks } from "./city-station-tracks.ts";
 import { resolveCityTransit, sliceLineSegments } from "./city-transit-hubs.ts";
 import type { Point2 } from "./street-path-types.ts";
 
@@ -299,19 +300,20 @@ export function resolveTransitCircuits(
     const isSurfaceRail = (line.mode === "train" || line.mode === "subway") && !line.underground;
     const isUndergroundSubway = line.mode === "subway" && Boolean(line.underground) && Boolean(network.stations?.length);
     const segments = sliceLineSegments(line.points, line.stops, isSurfaceRail || isUndergroundSubway ? 0.3 : 0.9);
+    const tracks = isSurfaceRail ? stationTracks(network.cityId, line) : undefined;
     const speedMps = (line.speedKmh * 1000) / 3600;
     const baseDwell = Math.max(1, Math.round(line.dwellSeconds / step));
     const stops: { id: string; dwell_ticks: number; travel_ticks: number }[] = [];
     for (let i = 0; i < k - 1; i++) {
       const stop = line.stops[i]!;
-      const seg = segments[i]!;
+      const seg = tracks?.out[i] ?? segments[i]!;
       const travel = Math.max(2, Math.round((polylineLength(seg) * CITY_UNIT) / speedMps / step));
       const dwell = stop.dwellSeconds ? Math.max(1, Math.round(stop.dwellSeconds / step)) : baseDwell;
       stops.push({ id: stop.id, dwell_ticks: dwell, travel_ticks: travel });
     }
     for (let i = k - 1; i >= 1; i--) {
       const stop = line.stops[i]!;
-      const seg = segments[i - 1]!;
+      const seg = tracks?.back[k - 1 - i] ?? segments[i - 1]!;
       const travel = Math.max(2, Math.round((polylineLength(seg) * CITY_UNIT) / speedMps / step));
       const dwell = stop.dwellSeconds ? Math.max(1, Math.round(stop.dwellSeconds / step)) : baseDwell;
       stops.push({ id: i === k - 1 ? stop.id : `${stop.id}-r`, dwell_ticks: dwell, travel_ticks: travel });

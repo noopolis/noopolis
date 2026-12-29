@@ -160,7 +160,7 @@ export function setCarMesh(set: TrainSet, role: CarRole, raised?: Pantograph, sh
     const length = role === "middle" ? set.middle : set.cab;
     const doors = set.leaves && !shut ? [] : doorPositions(set, length).filter(along =>
       along + set.doorWidth / 2 <= length / 2 - (role === "middle" ? .085 : set.nose));
-    mesh = bindFleetPart(build(set, role, raised, shut), { name: set.model, unit: 1, doors,
+    mesh = bindFleetPart(build(set, role, raised, shut), { name: role === "middle" ? set.middles ?? set.model : set.model, unit: 1, doors,
       section: role === "middle" ? "middle" : "cab", pantograph: raised, tail: role === "tail" });
     meshes.set(key, mesh);
   }

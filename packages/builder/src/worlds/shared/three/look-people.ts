@@ -58,7 +58,7 @@ const headSized = (draw: (m: MeshSink) => void, k: number): ((m: MeshSink) => vo
 // Seated people are drawn in steps of height, so a crowd on chairs still shares its parts.
 // A person's near and close parts, built when first drawn and held by the look cache (look-kit.ts heldMemo), which lets
 // them go when close-up bodies outgrow it.
-interface Detail { near?: CityMesh[]; close?: CityMesh[]; artNear?: AuthoredPerson | undefined; artClose?: AuthoredPerson | undefined; faces: Map<string, CityMesh> }
+interface Detail { near?: CityMesh[]; close?: CityMesh[]; artNear?: AuthoredPerson | undefined; artClose?: AuthoredPerson | undefined; faces: Map<string, CityMesh>; meshes(): Iterable<CityMesh> }
 
 const seatedScale = (scale: number): number => Math.round(scale * 20) / 20;
 
@@ -151,7 +151,9 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
     shared(`person/close-face/${head}/${p.presents}/${p.eyes}/${p.brows}/${p.nose}/${p.mouth}/${expression}${shut ? "/shut" : ""}`,
       still, headSized((m) => drawCloseFace(m, p.age, p, expression, shut), headScale(kid, true)), true, true);
   const held: { memo?: WeakRef<Detail> } = {};
-  const detailOf = (): Detail => heldMemo(held, () => ({ faces: new Map() }));
+  const detailOf = (): Detail => heldMemo(held, () => ({ faces: new Map(), meshes() {
+    return [...this.near ?? [], ...this.close ?? [], ...this.artNear?.parts ?? [], ...this.artClose?.parts ?? [], ...this.faces.values()];
+  } }));
   const headDetail = (art: AuthoredPerson, name: string, draw: (sink: MeshSink) => void, coordinates?: WeakMap<Point, Point>): CityMesh => {
     const fit = pose === "seated" ? art.skin.rest.seat + "/" + art.skin.measures.legR : pose;
     const mesh = sharedPart(`art/head/${fit}/${coordinates ? p.age : head}/${p.shape}/${soft}/${name}`, still,
