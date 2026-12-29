@@ -5,6 +5,7 @@
 // stays round and soft on a coarse grid.
 import type { Texture } from "three";
 import { lamplight, type Point2 } from "../layout/index.ts";
+import type { LampField, LampSource } from "./light-map.ts";
 
 const glsl = (n: number): string => n.toFixed(5);
 
@@ -21,31 +22,14 @@ const SKIN = 1.7, SKIN_FADE = 0.8;
 const FRONT = 0.7;
 const SHARE = 2; // The most lamps' worth of light a spot can hold.
 
-export interface LampField {
-  readonly width: number;
-  readonly height: number;
-  /** Four bytes a spot: the way to the lamps east and south (128 is none), their unblocked share, and full. */
-  readonly data: Uint8Array;
-  readonly frame: readonly [number, number, number, number];
-}
-
-/** The single lamps of a map: the field of those it holds, and then of each place more lamps have come in at. */
-export interface LampSource {
-  all(): Generator<void, LampField>;
-  /** The field round the next lamps that came in later, on the grid of the whole, or undefined when there are none. */
-  more(): Generator<void, LampField> | undefined;
-  /** The lamps that have come in later so far. */
-  later(): readonly Point2[];
-  /** Lays the pools and heads of such lamps into a copy of the baked night light. Gives the rows of bytes it changed. */
-  lay(light: Uint8Array, lamps: readonly Point2[]): (readonly [start: number, count: number])[];
-}
+export type { LampField, LampSource };
 
 // A map's baked night light: the texture and the ground it spans (left, near, width, depth), the ground's height and
 // how high over it the lights the water mirrors shine (map-tiles.ts LightMap), with the field of its lamps.
 export interface LightTexture {
   texture: Texture; frame: readonly [number, number, number, number]; floor: number; sources: readonly [number, number];
-  accent?: readonly [number, number, number];
-  lamps?: { readonly texture: Texture; readonly frame: LampField["frame"] } | undefined;
+  accent?: readonly [number, number, number]; rise?: number;
+  lamps?: { readonly texture: Texture; readonly frame: LampField["frame"]; readonly rise?: number } | undefined;
 }
 
 type Wall = readonly [Point2, Point2];
@@ -94,9 +78,11 @@ export function layPart(whole: LampField, part: LampField): (readonly [start: nu
   return rows;
 }
 
-/** Lays the lamps of a map into a field, one at a step. `wallsNear` gives the house walls round a lamp. */
+/** Lays the lamps of a map into a field, one at a step. `wallsNear` gives the house walls round a lamp, `hills` the
+ * height of the ground over the lowest, at most `rise`. */
 export function* lampFieldInSteps(bounds: readonly [number, number, number, number], lamps: readonly Point2[],
-  wallsNear: (lamp: Point2, reach: number) => readonly Wall[]): Generator<void, LampField> {
+  wallsNear: (lamp: Point2, reach: number) => readonly Wall[],
+  hills?: { readonly rise: number; readonly at: (x: number, z: number) => number }): Generator<void, LampField> {
   const [l, r, n, f] = bounds;
   const width = Math.ceil((r - l) / FIELD_TEXEL - 1e-6) + 1, height = Math.ceil((f - n) / FIELD_TEXEL - 1e-6) + 1;
   // Per spot: weighted way east and south, the weight, and the light.
@@ -117,9 +103,9 @@ export function* lampFieldInSteps(bounds: readonly [number, number, number, numb
   }
   const data = new Uint8Array(width * height * 4);
   for (let at = 0; at < data.length; at += 4) {
-    data[at + 3] = 255;
     if (at % 65536 === 0) yield;
-    const weight = sums[at + 2]!;
+    const weight = sums[at + 2]!, spot = at / 4;
+    data[at + 3] = !hills ? 255 : weight ? Math.round(255 / hills.rise * hills.at(l + spot % width * FIELD_TEXEL, n + Math.floor(spot / width) * FIELD_TEXEL)) : 0;
     // Far from any lamp the way points past the reach, where a lamp gives nothing.
     if (!weight) { data[at] = data[at + 1] = 255; continue; }
     const east = sums[at]! / weight, south = sums[at + 1]! / weight;
@@ -128,7 +114,7 @@ export function* lampFieldInSteps(bounds: readonly [number, number, number, numb
     data[at + 2] = Math.min(255, Math.round(255 / SHARE * sums[at + 3]! / spread(Math.hypot(east, south))));
   }
   const half = FIELD_TEXEL / 2;
-  return { width, height, data, frame: [l - half, n - half, width * FIELD_TEXEL, height * FIELD_TEXEL] };
+  return { width, height, data, frame: [l - half, n - half, width * FIELD_TEXEL, height * FIELD_TEXEL], ...(hills && { rise: hills.rise }) };
 }
 
 
@@ -137,22 +123,23 @@ export function* lampFieldInSteps(bounds: readonly [number, number, number, numb
 export const lampFieldChunk = `#ifdef NIGHT_LAMPS
 uniform sampler2D lampField;
 uniform highp vec4 lampFrame;
+uniform highp float lampRise;
 const vec3 NIGHT_LAMP=vec3(${lamplight.map(glsl).join(",")});
-// The way to the lamps from a point of the map, and their unblocked share.
-vec3 lampsNear(highp vec2 p){
+// The way to the lamps from a point of the map, their unblocked share, and how high the ground lies there.
+vec4 lampsNear(highp vec2 p){
   highp vec2 uv=(p-lampFrame.xy)*lampFrame.zw;
-  if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)return vec3(${glsl(SPAN)},${glsl(SPAN)},0.);
-  vec3 s=texture(lampField,uv).rgb;
-  return vec3((s.rg*2.-1.)*${glsl(SPAN)},s.b*${glsl(SHARE)});
+  if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)return vec4(${glsl(SPAN)},${glsl(SPAN)},0.,0.);
+  highp vec4 s=texture(lampField,uv);
+  return vec4((s.rg*2.-1.)*${glsl(SPAN)},s.b*${glsl(SHARE)},s.a*lampRise);
 }
 float lampFall(float d2){return pow(1.+d2*${glsl(1 / SPREAD ** 2)},-1.5);}
-float groundLamp(highp vec2 p){vec3 s=lampsNear(p);return s.z*lampFall(dot(s.xy,s.xy));}
+float groundLamp(highp vec2 p){vec4 s=lampsNear(p);return s.z*lampFall(dot(s.xy,s.xy));}
 // The lamps' light on a wall: strongest at the height of the light, turned by the wall's side to it, and held back
 // above it, where a lantern's hood shades it.
 float wallLamp(highp vec3 p,vec3 N){
-  vec3 s=lampsNear(p.xz+N.xz*${glsl(FRONT)});
+  vec4 s=lampsNear(p.xz+N.xz*${glsl(FRONT)});
   vec2 way=s.xy+N.xz*${glsl(FRONT)};
-  float rise=p.y-lightFloor-${glsl(FIELD_HEIGHT)},d2=dot(way,way);
+  float rise=p.y-lightFloor-s.w-${glsl(FIELD_HEIGHT)},d2=dot(way,way);
   float front=clamp(dot(N.xz,way)/sqrt(d2+rise*rise+.04)*.8+.2,0.,1.);
   float over=max(rise,0.);
   return s.z*inversesqrt(1.+d2*${glsl(1 / SPREAD ** 2)})*front/(1.+(d2+rise*rise)*${glsl(1 / SPREAD ** 2)})*exp(-over*over*.35);

@@ -8,19 +8,36 @@ const STEP_MS = 1;
 
 export class LampFieldTexture {
   private map: LightMap | null = null;
+  private baking: Generator<void, LightMap> | null = null;
+  private baked: LightMap | null = null;
   private steps: Generator<void, LampField> | null = null;
   private ready: LightTexture["lamps"] & { texture: DataTexture; field: LampField; sent: boolean } | null = null;
 
   /** Work left for the next frames. */
-  pending(): boolean { return !!this.steps; }
+  pending(): boolean { return !!(this.steps || this.baking); }
+
+  /** The baked light the lamps of a map ask for in place of its own: the map's until it is worked out. */
+  light(map: LightMap): LightMap {
+    this.take(map);
+    const until = performance.now() + STEP_MS;
+    while (this.baking && performance.now() < until) {
+      const step = this.baking.next();
+      if (step.done) [this.baking, this.baked] = [null, step.value];
+    }
+    return this.baked ?? map;
+  }
+
+  private take(map: LightMap): void {
+    if (this.map === map) return;
+    this.dispose();
+    this.map = map;
+    this.steps = map.lamps?.all() ?? null;
+    this.baking = map.lamps?.light?.() ?? null;
+  }
 
   /** The field of a map's lamps, or undefined while it is worked out or where the map has none. */
   of(map: LightMap): LightTexture["lamps"] {
-    if (this.map !== map) {
-      this.dispose();
-      this.map = map;
-      this.steps = map.lamps?.all() ?? null;
-    }
+    this.take(map);
     if (this.ready) this.steps ??= map.lamps?.more() ?? null;
     const until = performance.now() + STEP_MS;
     while (this.steps && performance.now() < until) {
@@ -35,7 +52,7 @@ export class LampFieldTexture {
   }
 
   private start(field: LampField): void {
-    const ready = { texture: textureOf(field), frame: field.frame, field, sent: false };
+    const ready = { texture: textureOf(field), frame: field.frame, field, sent: false, ...(field.rise && { rise: field.rise }) };
     ready.texture.onUpdate = () => { ready.sent = true; };
     this.ready = ready;
   }
@@ -49,7 +66,7 @@ export class LampFieldTexture {
 
   dispose(): void {
     this.ready?.texture.dispose();
-    this.ready = this.steps = this.map = null;
+    this.ready = this.steps = this.map = this.baking = this.baked = null;
   }
 }
 

@@ -16,6 +16,7 @@ export function lightChunk(glsl3: boolean): string {
 uniform highp vec4 lightFrame;
 uniform highp float lightOn;
 uniform highp float lightFloor;
+uniform highp float lightRise;
 uniform highp vec2 lightSources;
 uniform vec3 lightAccent;
 uniform highp vec4 beacons[4];
@@ -36,13 +37,15 @@ vec2 lightAt(highp vec3 p){
   if(lightOn<=0.)return vec2(0.);
   highp vec2 uv=(p.xz-lightFrame.xy)*lightFrame.zw;
   if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)return vec2(0.);
-  return ${glsl3 ? "texture" : "texture2D"}(lightMap,uv).rg*exp(-max(p.y-lightFloor,0.)*${glsl(FADE)});
+  highp vec4 s=${glsl3 ? "texture" : "texture2D"}(lightMap,uv);
+  return s.rg*exp(-max(p.y-lightFloor-s.a*lightRise,0.)*${glsl(FADE)});
 }
 // The lamp heads and accent lights standing at a point of the map, each at its own height (lightSources).
 vec2 sourcesAt(highp vec2 p){
   highp vec2 uv=(p-lightFrame.xy)*lightFrame.zw;
   if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)return vec2(0.);
-  return ${glsl3 ? "texture" : "texture2D"}(lightMap,uv).ba;
+  vec2 s=${glsl3 ? "texture" : "texture2D"}(lightMap,uv).ba;
+  return lightRise>0.?vec2(s.x,0.):s;
 }
 // The light a surface of albedo 1 takes from a sample: the street lamps' and the accent windows' (a red-light window's
 // glow on the street).
