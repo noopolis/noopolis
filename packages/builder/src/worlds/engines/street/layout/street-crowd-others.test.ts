@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { StreetEdge } from "../../../shared/layout/index.ts";
 import { buildCrowdWalkIndex, placeVisibleCrowd } from "./street-crowd-placement.ts";
-import { CrowdRoom } from "./street-crowd-room.ts";
+import { CrowdRoom, ROOM_STRIDE, type WalkRoom } from "./street-crowd-room.ts";
 import { busyAt } from "./street-walk-pace.ts";
 
 const M = 2.4;
@@ -41,6 +41,15 @@ describe("a crowd among others", () => {
     const all = people(40, 60), near = all.filter((p) => p.z < 4).length, far = all.length - near;
     expect(near).toBeGreaterThan(12);
     expect(far).toBeGreaterThan(near * .5);
+  });
+
+  it("divides the ground between two ways that run close beside each other", () => {
+    const twin = buildCrowdWalkIndex([way(0, 0, 100, 0), way(0, .65, 100, .65)].map((edge) => ({ ...edge, surface: "pavement" }) as StreetEdge), []);
+    const open = new CrowdRoom(twin, { blocked: (_x, z) => Math.abs(z) > 1.5, wall: () => false, house: () => false, thing: () => false, shift: () => [0, 0], stamp: () => 0 });
+    open.begin(1e6);
+    const [a, b] = twin.polylines.map((walk) => open.of(walk)) as [WalkRoom, WalkRoom];
+    const across = ({ nodes }: WalkRoom, i: number): number[] => [5, 6].map((k) => nodes[i * ROOM_STRIDE + 2]! + nodes[i * ROOM_STRIDE + 4]! * nodes[i * ROOM_STRIDE + k]!);
+    for (let i = 10; i < a.count - 10; i++) expect((Math.min(...across(b, i)) - Math.max(...across(a, i))) * M).toBeGreaterThan(.45);
   });
 
   it("leaves no long stretch of a street empty while another is full", () => {

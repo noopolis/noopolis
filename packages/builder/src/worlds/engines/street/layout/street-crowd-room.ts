@@ -52,6 +52,8 @@ const KERB = Math.round(.3 * METRE / SAMPLE), NARROW = Math.round(1.2 * METRE / 
 const YIELD = 1.05 * METRE;
 /** The most that two walks draw nearer to each other than their lines run. */
 const SHIFTED = 4 * METRE;
+/** How much nearer two walks may come within `TURN` and still run along each other. */
+const LEVEL = .15;
 const NODES_A_FRAME = 200;
 
 interface Work { stamp: number; nodes: Float32Array; free: Uint8Array; inside: Uint8Array; count: number; step: number; from: number; to: number; next: number; room?: WalkRoom; strip: WalkRoom }
@@ -154,11 +156,16 @@ export class CrowdRoom {
     const open = (k: number): boolean => {
       const o = k * SAMPLE, inside = Math.abs(k) <= strip;
       if (this.ground.blocked(x + nx * o, z + nz * o, inside)) return false;
-      if (inside) return true;
+      if (!k) return true;
       // The ground from halfway to another walk is that walk's, with room for a body between the two crowds.
       const p = o + Math.sign(o) * APART / 2;
       const other = this.lines().near([x + nx * p - sx, z + nz * p - sz], Math.abs(p) - .02);
-      return !other || other.line === this.place(walk);
+      return !other || other.line === this.place(walk) || (inside && !beside(other.line));
+    };
+    // Its own strip a walk shares only with one that runs along it; one that crosses it meets it as people do.
+    const beside = (line: number): boolean => {
+      const [here, back, ahead] = [0, -TURN, TURN].map((s) => this.lines().near([x + nz * s - sx, z - nx * s - sz], SIDE * SAMPLE, line)?.distance);
+      return !!here && !!back && !!ahead && here >= YIELD && Math.abs(back - here) < LEVEL && Math.abs(ahead - here) < LEVEL;
     };
     let from = 0;
     for (let k = 0; k <= Math.max(1, strip); k++) {
