@@ -26,9 +26,9 @@ export interface ShipsShow {
 export const SHOW_LONG = SHOW.end;
 
 /** Water of a few feet over brown mortar, stirred by eight ships: duller than the river's. */
-const WATER = [.33, .3, .2] as const;
+const WATER = [.3, .32, .22] as const;
 /** How much of the bed an eye straight above sees through this many metres of it. */
-const clearAt = (deep: number): number => .85 * Math.exp(-.42 * deep);
+const clearAt = (deep: number): number => .56 * Math.exp(-.5 * deep);
 /** In how many steps the boards go. */
 const STEPS = 26;
 const made = (draw: (m: ReturnType<typeof citySolids>) => void): CityMesh => { const m = citySolids(); draw(m); return asMesh(m); };

@@ -49,7 +49,7 @@ export function oarsOf(ship: Ship, s: ShipAt, t: number): readonly OarAt[] {
     // Trailing astern along the side: in the gate, beside a bound ship on the left, and where nobody holds them.
     const off = Math.max(tight, i < HULL.oars ? beside : 0, limp * (i < HULL.oars ? 1 : .8)), way = -1.38;
     const at = ahead + (way - ahead) * off;
-    return { ahead: at, dip: dip + ((limp ? afloat(i, at, s) : .16) - dip) * off };
+    return { ahead: at, dip: dip + ((limp ? afloat(i, at, s) : .16) - dip) * Math.max(off, limp) };
   });
 }
 
