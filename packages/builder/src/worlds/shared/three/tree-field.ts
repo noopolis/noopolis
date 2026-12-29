@@ -15,7 +15,7 @@ export interface TreeCell {
   /** What the cell holds has no card (a hedge, a bush): its own models stand at every distance. Pixels a unit must span
    *  for the near ones, and for any at all. */
   readonly own?: readonly [near: number, far: number];
-  /** Low plants under crowns: nobody sees them from high above. */
+  /** Plants under a higher crown: nobody sees them from high above. */
   readonly underCrowns?: boolean;
 }
 

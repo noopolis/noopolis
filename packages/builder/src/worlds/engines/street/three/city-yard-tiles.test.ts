@@ -63,3 +63,10 @@ test("a bush under a crown has a cell of its own, which a view from high above l
   field.places!();
   expect(field.cells.filter((cell) => cell.own).map((cell) => [cell.underCrowns ?? false, ...cell.trees])).toEqual([[true, 3], [false, 4]]);
 });
+
+test("a small tree wholly under a higher crown goes with the bushes, one beside it stays", () => {
+  const field = yardLook(map)!.withTileYards(map, base, cityYardTreeField), small = (x: number): YardTree => ({ at: [x, 30], kind: "elm", heightM: 5, widthRatio: 0.6 });
+  provideStreetTile("amsterdam", 0, 0, { y: encodeYardPlants({ trees: [trees[0]!, small(-88), small(-65)], shrubs: [] }, -100, 0) });
+  field.places!();
+  expect(field.cells.map((cell) => [cell.underCrowns ?? false, ...cell.trees])).toEqual([[true, 3], [false, 2, 4]]);
+});
