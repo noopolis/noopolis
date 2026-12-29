@@ -33,13 +33,14 @@ test("a crowd fills in after the first frame, as the whole session has it at tha
       return true;
     };
     const obs = new MutationObserver(() => { if (capture()) obs.disconnect(); });
-    obs.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-live-tick"] });
+    // This script runs before the root element exists. Observe the document from its first mutation.
+    obs.observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-live-tick"] });
   });
   await openWithWorkspace(page, site.origin + "canvas/?project=" + project.id + "#world", { ...emptyWorkspace(), active: project.id, societies: [project] });
   const pane = page.locator(".orbit-pane[data-live-tick]"), idle = page.locator('.live-dock[aria-busy="false"]');
   await pane.waitFor({ timeout: 30000 });
-  const early = await page.evaluate(() => (window as Window & { __firstCrowd?: number }).__firstCrowd)
-    ?? Number(await pane.getAttribute("data-crowd-total") ?? 0);
+  const early = await page.evaluate(() => (window as Window & { __firstCrowd?: number }).__firstCrowd);
+  assert.ok(early !== undefined && early > 0, "the first frame must be recorded before the full crowd arrives");
 
   await idle.waitFor({ state: "attached", timeout: 90000 });
   await page.getByRole("button", { name: "Pause live simulation" }).click();
