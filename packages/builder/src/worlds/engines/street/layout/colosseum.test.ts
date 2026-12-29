@@ -5,7 +5,7 @@ import { awningForSun, awningHides, FURLED, REACH, SPREAD, STRIPS } from "./colo
 import { drawColosseumCavea } from "./colosseum-cavea.ts";
 import { colosseumPeople, colosseumSeating, LONGEST, wayIn, wayOfSeat } from "./colosseum-crowd.ts";
 import { drawColosseumFoot, drawColosseumOutside, PAVING } from "./colosseum-outside.ts";
-import { BAYS, colosseumSite, cuttingAt, cuttingEnd, CUT_ROWS, EMPEROR_SIDE, ENTRY_BAYS, GATE, gateNumber, HALF_A, HALF_B, RANKS, SEAT_DOORS, STOREYS, TOP } from "./colosseum-plan.ts";
+import { BAYS, colosseumSite, cuttingAt, cuttingBay, cuttingEnd, CUT_ROWS, EMPEROR_SIDE, ENTRY_BAYS, GATE, gateNumber, HALF_A, HALF_B, RANKS, SEAT_DOORS, STOREYS, TOP } from "./colosseum-plan.ts";
 import { STATUE_PLACES } from "./colosseum-statues.ts";
 import { cityMapFor } from "./city-map-crop.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
@@ -74,7 +74,7 @@ describe("the ways of the people", () => {
       expect(hidden!.hidden).toBe(true);
       if (!door || seat.rank === "box") continue;
       expect(ENTRY_BAYS[seat.rank]).toContain(seat.arch); expect(gateNumber(seat.arch)).toBeDefined();
-      const from = site.at(door.bay, HALF_B - (door.kind === "wall" ? door.radius : cuttingEnd(door)), door.floor);
+      const from = door.kind === "wall" ? site.at(door.bay, HALF_B - door.radius, door.floor) : site.at(cuttingBay(door, cuttingEnd(door)), HALF_B - cuttingEnd(door), door.floor);
       inside!.points[0]!.forEach((n, k) => { expect(n).toBeCloseTo(from[k]!, 5); });
       expect(Math.hypot(end[0] - seat.at[0], end[2] - seat.at[2]) * M).toBeLessThan(.6);
       expect((seat.at[1] - end[1]) * M).toBeCloseTo(seat.step * M, 5);

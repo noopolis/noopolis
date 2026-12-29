@@ -70,9 +70,11 @@ The inspector opens the building on two floors: the ground floor with the rooms 
 ## Marble
 
 - The outside is travertine. Marble was inside: the seats (the building's museum: white marble for the cavea), the linings of the gates and their passages, and the carved parts.
-- Capitals of the top colonnade: Corinthian, 1.35 m high (the museum's pieces measure 0.9 to 1.5 m). One in eight carries a head, after the piece with a Medusa.
-- Balustrades at the 44 doors of the cuttings, with griffins, winged sphinxes or horns of plenty at their ends, after the museum's pieces. Which stood at which door is not known.
-- Capitals, griffins, sphinxes and horns have a carved version for eyes within 25 m or inside, and one in blocks beyond. `blender/build_colosseum_carvings.py` makes them.
+- The top colonnade: 80 Corinthian columns. Capitals are 1.2 m high (the museum's pieces measure 0.9 to 1.5 m). The shafts are of one piece, round, of grey granite or cipollino, as the shafts that lie in the building. Each stands on an Attic base.
+- Balustrades at the 44 doors of the cuttings. Their slabs carry tendrils, and a griffin, a dolphin or a scroll stands at the foot, after pieces found here and in other Roman theatres. Which stood at which door is not known.
+- Doors: a frame of three bands with a cornice, a worn sill, and a vaulted passage with steps. A cutting runs straight and square to its door, and its slabs lie along the rows with staggered joints.
+- Two versions. Within 120 m, or inside, each stone is drawn as it was carved, in four levels of detail (`shared/three/carved-stone*.ts`). Beyond, the building's own model carries plain ones (`layout/colosseum-plain.ts`). `layout/colosseum-stones.ts` says where each stone stands.
+- What is cut to rule (shafts, bases, frames, slabs, steps) is made in the page. What was carved comes from one file, `three/stones/colosseum.bin`, which `blender/build_colosseum_stones.py` and `scripts/pack-stones.mjs` write.
 
 ## The wall round the arena
 

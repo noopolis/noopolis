@@ -2,8 +2,7 @@
 // of 2022 gives the platform, 10.5 by 4.1 m and higher than the senators, marble on all of it, and a door between two
 // grated openings below; a report of 1813 saw a porch of three bays with two small columns and a finely carved gable, the
 // same in both. Curtains are attested for Nero. How it all looked together, the seats and the colours are inferred.
-import { ancientPaint, type CitySolids, type Material } from "../../../shared/layout/index.ts";
-import { drawCarving } from "./colosseum-carvings.ts";
+import { ancientPaint, citySolids, type CitySolids, type Material } from "../../../shared/layout/index.ts";
 import { facing } from "./city-landmark-kit.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { BOX, boxSeats, depthOf, GATE, PODIUM, SAND, type ColosseumSite } from "./colosseum-plan.ts";
@@ -38,8 +37,8 @@ export function drawBoxes(m: CitySolids, site: ColosseumSite): void {
 }
 
 /** The carved capitals of the porch, for near eyes. */
-export function drawBoxCapitals(m: CitySolids, site: ColosseumSite): void {
-  for (const own of [true, false]) { const { p, front } = boxOf(m, site, own); for (const s of [-COLUMN, COLUMN]) drawCarving(m, "capital", p(s, .3, HEAD - .5), front, .37, MARBLE); }
+export function boxCapitals(site: ColosseumSite): readonly { readonly at: Point3; readonly front: readonly [number, number] }[] {
+  return [true, false].flatMap((own) => { const { p, front } = boxOf(citySolids(), site, own); return [-COLUMN, COLUMN].map((s) => ({ at: p(s, .3, HEAD - .5), front })); });
 }
 
 function block({ m, p, light }: Box, s0: number, s1: number, r0: number, r1: number, h0: number, h1: number, paint: Material): void {

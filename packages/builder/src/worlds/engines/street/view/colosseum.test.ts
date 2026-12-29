@@ -55,14 +55,14 @@ describe("the body in the scene", () => {
     await loadColosseum(map);
     let draw = colosseumDraw(map, scene());
     for (let i = 0; i < 9 && !draw; i++) draw = colosseumDraw(map, scene());
-    expect(draw?.replacedSpans).toEqual([[30, 90]]); expect(draw?.standIns).toHaveLength(7);
+    expect(draw?.replacedSpans).toEqual([[30, 90]]); expect(draw?.standIns).toHaveLength(6);
     expect(pane.dataset["awning"]).toBe("out arena");
-    const before = draw!.standIns.map(({ version }) => version);
+    const before = draw!.standIns!.map(({ version }) => version);
     pane.dispatchEvent(new Event("noopolis:awning"));
     draw = colosseumDraw(map, scene());
     expect(pane.dataset["awning"]).toBe("in arena");
     draw = colosseumDraw(map, scene({ minute: 760 }));
-    expect(draw!.standIns.map(({ version }) => version)).not.toEqual(before);
+    expect(draw!.standIns!.map(({ version }) => version)).not.toEqual(before);
     // Clothes are made a few a frame, so the house fills over the first frames.
     let people = 0;
     for (let i = 0; i < 4000 && people < 4000; i++) people = colosseumPeople(map, 720, camera)!.items.length;
