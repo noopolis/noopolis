@@ -2,7 +2,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { pinLook } from "../../../core/index.ts";
 import { eyeCamera } from "../../../shared/layout/index.ts";
-import { layersSig } from "../../../shared/three/scene-renderer-parts.ts";
 import { FURLED, SPREAD } from "../layout/colosseum-awning.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { awningCrew, awningDue, STEP_MS, type AwningMoment } from "./colosseum-awning-crew.ts";
@@ -62,12 +61,12 @@ describe("the body in the scene", () => {
     let people = 0;
     for (let i = 0; i < 4000 && people < 4000; i++) people = colosseumPeople(map, 720, camera)!.items.length;
     expect(people).toBeGreaterThanOrEqual(4000);
-    const before = layersSig(draw!.standIns.map(({ version }) => ({ vertices: new Float32Array(), spans: [], alpha: 1, bodies: [], version })));
+    const before = draw!.standIns.map(({ version }) => version);
     pane.dispatchEvent(new Event("noopolis:awning"));
     draw = colosseumDraw(map, scene());
     expect(pane.dataset["awning"]).toBe("in arena");
     draw = colosseumDraw(map, scene({ minute: 760 }));
-    expect(layersSig(draw!.standIns.map(({ version }) => ({ vertices: new Float32Array(), spans: [], alpha: 1, bodies: [], version })))).not.toBe(before);
+    expect(draw!.standIns.map(({ version }) => version)).not.toEqual(before);
     expect(colosseumDraw(map, scene({ open: { id: "arena", amount: .2 } }))).toBeUndefined();
     expect(colosseumStands("rome")).toBe(false);
     expect(colosseumDraw(map, scene({ ghosts: [[0, 200]] }))).toBeUndefined();
