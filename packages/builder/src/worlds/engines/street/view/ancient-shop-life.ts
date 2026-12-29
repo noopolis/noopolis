@@ -50,7 +50,7 @@ export function shopLife(map: CityMap, minute: number, camera: SceneCamera): rea
   const poses: NightPose[] = [], { shops } = ancientNight(map);
   for (let i = 0; i < shops.length && poses.length < MOST; i++) {
     const shop = shops[i]!, [x, z] = shop.at;
-    if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
+    if (!shop.level || x < minX || x > maxX || z < minZ || z > maxZ) continue;
     if (real && Math.hypot(x - ex, z - ez) > NEAR) continue;
     const pick = hashOf(i * 7 + 3);
     if ((pick >>> 12) % 1000 < share * 1000) poses.push(...people(map, shop, pick, i));

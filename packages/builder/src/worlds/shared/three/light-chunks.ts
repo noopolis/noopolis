@@ -50,5 +50,15 @@ vec2 sourcesAt(highp vec2 p){
 // The light a surface of albedo 1 takes from a sample: the street lamps' and the accent windows' (a red-light window's
 // glow on the street).
 vec3 accentLight(vec2 l){return lightAccent*l.y*.85;}
-vec3 lampLight(vec2 l){return LIGHT_LAMP*l.x*1.3+accentLight(l);}`;
+vec3 lampLight(vec2 l){return LIGHT_LAMP*l.x*1.3+accentLight(l);}
+// In an old city on hills (lightRise) nothing in the street shines in the moonlight: people, statues and ledges keep
+// the tone of their own paint, dim, and by a lamp they stay below the brightness of its flame.
+vec3 oldNight(vec3 c,vec3 paint,float glow){
+  if(lightRise<=0.)return c;
+  const vec3 eye=vec3(.299,.587,.114);
+  float tone=dot(c,eye);
+  vec3 dim=mix(vec3(tone),c,.35)+mix(vec3(dot(paint,eye)),paint,.6)*vec3(1.,.9,.82)*.18+vec3(.015);
+  return mix(c,dim/(1.+dot(dim,eye)*2.2),glow);
+}
+vec3 oldLampKnee(vec3 c,float glow){return lightRise>0.?c/(1.+dot(c,vec3(.299,.587,.114))*.7*glow):c;}`;
 }

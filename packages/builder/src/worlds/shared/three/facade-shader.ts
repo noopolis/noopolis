@@ -174,6 +174,9 @@ ${blockRoofChunk}
   vec3 color=sunShade(wallAlbedo,N,false,shadowVis);`}
   if(style<.5){
     vec3 outColor=red?mix(mix(vec3(dot(color,vec3(.3,.59,.11))),color,.45),wallAlbedo*1.45,nightGlow):color+wallAlbedo*(lampLight(lightAt(point))+responseLight(point))*nightGlow;
+#ifdef NIGHT_LAMPS
+    if(lampRise>0.)outColor=nightKnee(nightWall(color,wallAlbedo)+(wallAlbedo+NIGHT_SHEEN)*nightSpill(point,N));
+#endif
     fragColor=vec4(skyTint(outColor),opacity);return;
   }
   bool classical=facadeMode>.5&&facadeMode<1.5;

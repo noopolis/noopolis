@@ -29,6 +29,8 @@ export interface LitShop {
   /** The middle of its opening, just before the wall, and the way out of it. */
   readonly at: Point2;
   readonly out: Point2;
+  /** Whether it opens at the level of the street. On a slope others lie higher, and only their light comes down. */
+  readonly level: boolean;
 }
 export interface AncientNight {
   readonly lamps: readonly AncientLamp[];
@@ -36,7 +38,7 @@ export interface AncientNight {
 }
 
 // A lamp hangs this far before its wall. Lamps keep a distance, or the field of the lamps (lamp-field.ts) runs together.
-const ARM = 0.2, APART = 6.5;
+const ARM = 0.2, APART = 5.2;
 // A street lies at most two cells from a wall that faces it.
 const CELL = 2.4;
 const HOUSE_NEAR = 6, LANDMARK_NEAR = 8;
@@ -48,15 +50,22 @@ function litShop(seed: number, col: number, style: number, pompeii: boolean): bo
   return (pompeii ? style === FacadeStyle.shop && facadeRand(s, col, 31) >= .28 : openShop(seed, col, style)) && facadeRand(s, col, 0) < .72;
 }
 
-function streetCells(map: CityMap): (at: Point2) => boolean {
-  const cells = new Set<string>(), key = (x: number, z: number): string => Math.floor(x / CELL) + "," + Math.floor(z / CELL);
+/** Gives how far the next street is from a point, or Infinity past two cells. */
+function streetDistance(map: CityMap): (at: Point2) => number {
+  const cells = new Map<string, Point2[]>(), key = (x: number, z: number): string => Math.floor(x / CELL) + "," + Math.floor(z / CELL);
   for (const { points } of map.ways) for (let i = 0; i + 1 < points.length; i++) {
     const a = points[i]!, b = points[i + 1]!, steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.2);
-    for (let k = 0; k <= steps; k++) cells.add(key(a[0] + (b[0] - a[0]) * k / steps, a[1] + (b[1] - a[1]) * k / steps));
+    for (let k = 0; k <= steps; k++) {
+      const at: Point2 = [a[0] + (b[0] - a[0]) * k / steps, a[1] + (b[1] - a[1]) * k / steps], cell = key(...at);
+      const held = cells.get(cell);
+      if (held) held.push(at); else cells.set(cell, [at]);
+    }
   }
   return ([x, z]) => {
-    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (cells.has(key(x + i * CELL, z + j * CELL))) return true;
-    return false;
+    let near = Infinity;
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++)
+      for (const at of cells.get(key(x + i * CELL, z + j * CELL)) ?? []) near = Math.min(near, Math.hypot(at[0] - x, at[1] - z));
+    return near;
   };
 }
 
@@ -70,14 +79,31 @@ export function* ancientNightInSteps(map: CityMap): Generator<void, AncientNight
   if (kept) return kept;
   const lamps: AncientLamp[] = [], shops: LitShop[] = [], cells = new Map<string, Point2[]>(), pompeii = map.city === "pompeii";
   const cell = (v: number): number => Math.floor(v / APART);
-  const hang = (lamp: AncientLamp): void => {
+  const hang = (lamp: AncientLamp, apart = APART): void => {
     const [x, z] = lamp.at, key = cell(x) + "," + cell(z);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++)
-      if (cells.get(cell(x) + i + "," + (cell(z) + j))?.some((o) => Math.hypot(o[0] - x, o[1] - z) < APART)) return;
+      if (cells.get(cell(x) + i + "," + (cell(z) + j))?.some((o) => Math.hypot(o[0] - x, o[1] - z) < apart)) return;
     cells.set(key, [...cells.get(key) ?? [], lamp.at]);
     lamps.push(lamp);
   };
-  const nearStreet = streetCells(map);
+  const street = streetDistance(map);
+  yield;
+  // Two fire baskets where a gate, a temple or another great building comes nearest to its street.
+  for (const b of map.buildings) {
+    const ring = b.rings[0];
+    if (!ring || b.hidden || b.outline || !(mapLandmark(map, b) || isClassicalMonument(b))) continue;
+    let best: { at: Point2; along: Point2; half: number; distance: number } | undefined;
+    ring.forEach((a, i) => {
+      const c = ring[(i + 1) % ring.length]!, length = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      if (length < 1.5) return;
+      const n = outwardNormal(a, c, length, b.rings), at: Point2 = [(a[0] + c[0]) / 2 + n[0] * .9, (a[1] + c[1]) / 2 + n[1] * .9], distance = street(at);
+      if (distance < (best?.distance ?? Infinity)) best = { at, distance, along: [(c[0] - a[0]) / length, (c[1] - a[1]) / length], half: Math.min(2.4, length * .45) };
+    });
+    if (best) for (const side of [-1, 1]) {
+      const at: Point2 = [best.at[0] + best.along[0] * best.half * side, best.at[1] + best.along[1] * best.half * side];
+      if (!covered(map, at) && street(at) > 1.4) hang({ at, kind: "fire-basket", yaw: 0 }, 1.2);
+    }
+  }
   yield;
   // The posts of the map mark the lit places. By a temple or another great building a fire basket stands there.
   const posts = map.furniture.flatMap((item) => item.kind === "lamp" ? [item.at] : []), left: { post: Point2; b: MapBuilding; at: Point2; n: Point2 }[] = [];
@@ -114,8 +140,9 @@ export function* ancientNightInSteps(map: CityMap): Generator<void, AncientNight
       for (let col = 0; (col + 1) * bay < length + .01; col++) {
         if (!litShop(shell.seed, col, shell.style, pompeii)) continue;
         const middle = at((col + .5) * bay, .4);
-        if (Math.abs(shell.floor - GROUND_Y - map.groundOffset(...middle)) > .3 || !nearStreet(middle) || covered(map, at((col + .5) * bay, .8))) continue;
-        shops.push({ at: middle, out: n });
+        const over = shell.floor - GROUND_Y - map.groundOffset(...middle);
+        if (over < -.3 || over > 1.6 || street(middle) === Infinity || covered(map, at((col + .5) * bay, .8))) continue;
+        shops.push({ at: middle, out: n, level: over < .3 });
         const pier = Math.min(length - .12, (col + 1) * bay);
         if (!covered(map, at(pier, ARM * 2))) hang({ at: at(pier, ARM), kind: "oil-lamp", yaw: outwardYaw(n), building: b.index });
       }
@@ -146,9 +173,9 @@ const MODELS: Record<AncientLamp["kind"], (s: BackdropSink) => void> = {
     const y = LIGHT_Y["oil-lamp"];
     beam(s, [0, y + .2, -ARM], [0, y + .22, .02], .014, IRON);
     beam(s, [0, y + .22, 0], [0, y + .03, 0], .007, IRON);
-    post(s, 0, y - .03, 0, .042, .035, CLAY);
-    post(s, 0, y + .005, 0, .026, .02, BRONZE);
-    post(s, 0, y + .01, .05, .014, .045, FLAME);
+    post(s, 0, y - .04, 0, .056, .045, CLAY);
+    post(s, 0, y + .005, 0, .034, .02, BRONZE);
+    post(s, 0, y + .005, .062, .02, .065, FLAME);
   },
   // A pitched staff in an iron ring.
   torch: (s) => {

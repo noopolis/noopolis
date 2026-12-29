@@ -19,8 +19,8 @@ for (const city of ["rome", "pompeii"] as const) test(`the lamps of ${city} hang
   const inside = lamps.filter(({ at }) => map.buildingsNear(...at).some((b) => !b.hidden && !b.outline && inFootprint(at, b.rings)));
   expect(inside.filter(({ kind }) => kind !== "fire-basket")).toEqual([]);
   const sorted = [...lamps].sort((a, b) => a.at[0] - b.at[0]);
-  for (let i = 0; i < sorted.length; i++) for (let j = i + 1; j < sorted.length && sorted[j]!.at[0] - sorted[i]!.at[0] < 6; j++)
-    expect(Math.abs(sorted[j]!.at[1] - sorted[i]!.at[1]) + sorted[j]!.at[0] - sorted[i]!.at[0]).toBeGreaterThan(6);
+  for (let i = 0; i < sorted.length; i++) for (let j = i + 1; j < sorted.length && sorted[j]!.at[0] - sorted[i]!.at[0] < 5; j++)
+    if (sorted[i]!.kind !== "fire-basket" || sorted[j]!.kind !== "fire-basket") expect(Math.abs(sorted[j]!.at[1] - sorted[i]!.at[1]) + sorted[j]!.at[0] - sorted[i]!.at[0]).toBeGreaterThan(5);
 
   // The light fades with the height over the ground. On a hill, measured from the lowest street, nothing is left of it.
   const light = bakeLight(map, new Map()), own = finish(light.lamps!.light!()), field = finish(light.lamps!.all());
@@ -31,7 +31,7 @@ for (const city of ["rome", "pompeii"] as const) test(`the lamps of ${city} hang
     expect(Math.abs(own.data[spot + 3]! / 255 * own.rise! - ground)).toBeLessThan(0.7);
     expect(Math.abs(field.data[texel(field, ...at) + 3]! / 255 * field.rise! - ground)).toBeLessThan(1);
   }
-  for (const { at } of shops.slice(0, 500)) expect(own.data[texel(own, ...at) + 1]).toBeGreaterThan(60);
+  for (const { at } of shops.slice(0, 500)) expect(own.data[texel(own, ...at) + 1]).toBeGreaterThan(40);
 }, 60_000);
 
 test("the lamp posts of Rome and Pompeii stand in every look but the Detailed one, those of Athens in all", () => {

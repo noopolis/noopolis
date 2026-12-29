@@ -248,7 +248,7 @@ function lampField(map: CityMap, bounds: CityMap["bounds"], lamps: readonly Poin
 }
 
 // The light of a lit shop on the street before it: warm, wide and low.
-const SHOP_REACH = 2.6, SHOP_PEAK = 120, SHOP_LIGHT: readonly [number, number, number] = [1, 0.56, 0.2];
+const SHOP_REACH = 2.6, SHOP_PEAK = 70, SHOP_LIGHT: readonly [number, number, number] = [1, 0.56, 0.2];
 
 /** The oil lamps, torches and fire baskets of Rome and Pompeii, with a baked light of their own that knows the hills. */
 function ancientSource(map: CityMap, plain: () => LightMap, corner: Point2, texel: number): LampSource {

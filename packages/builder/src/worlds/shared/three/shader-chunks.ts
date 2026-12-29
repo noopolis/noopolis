@@ -264,8 +264,15 @@ void main(){
     c=mix(c,skyR*mix(.92,.85,gl),mix(.08+.46*fr,.26+.58*fr,gl)*(1.-.65*nightGlow))+sunColor*sp*mix(.60,.90,gl);
   }
   if(indoorLit<-0.5 && lampFlag<0.5) c*=mix(vec3(1.),vec3(.48,.42,.36),clamp(nightGlow,0.,1.));${nightModelChunk}
+#ifndef STATIC_EXTERIOR
+  bool oldStreet=lightRise>0.&&nightGlow>0.&&abs(lampFlag)<.5&&abs(indoorLit)<.5;
+  if(oldStreet)c=oldNight(c,ink,nightGlow);
+#endif
   if((lampFlag<0.5 || lampFlag>3.5) && indoorLit<0.5 && nightGlow>0.)
     c+=ink*(lampLight(lightAt(lightPoint))+responseLight(lightPoint))*nightGlow;${nightModelLitChunk}
+#ifndef STATIC_EXTERIOR
+  if(oldStreet)c=oldLampKnee(c,nightGlow);
+#endif
   // A white hull lies low on dark water, out of the lamps' cones: it stays dim after dark.
   if(isTraffic>1.5 && (lampFlag<.5 || lampFlag>3.5)) c/=1.+1.6*clamp(nightGlow,0.,1.)*smoothstep(.35,.8,dot(ink,vec3(.2126,.7152,.0722)));
   if(lampFlag<0.5 && roomLampDir.y>0.1 && indoorLit>0.5){

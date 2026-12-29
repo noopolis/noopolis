@@ -187,6 +187,7 @@ export const nightStuccoChunk = `
 export const groundLampChunk = `
 #ifdef NIGHT_LAMPS
   lamp.x=groundLamp(world.xz)*.62;
+  if(code!=1.)lit=oldNight(lit,c,nightGlow);
 #endif`;
 
 /** The part of a lamp's pool the ground shader's cool night tint leaves out, so the pool stays warm. */
@@ -198,7 +199,7 @@ export const groundWarmChunk = `
 /** The glow on the paving between the pools. */
 export const groundGlowChunk = `
 #ifdef NIGHT_LAMPS
-  if(code!=1.)lit+=mix(vec3(nightLuma(c)),c,.5)*NIGHT_GROUND*nightGlow;
+  if(code!=1.)lit=lightRise>0.?oldLampKnee(lit,nightGlow):lit+mix(vec3(nightLuma(c)),c,.5)*NIGHT_GROUND*nightGlow;
 #endif`;
 
 /** What is built as a model on a house or in the street (a bay, a balcony, a bollard) keeps the night tone of the walls
@@ -210,7 +211,7 @@ export const nightModelChunk = `
 #endif`;
 export const nightModelLitChunk = `
 #if defined(NIGHT_LAMPS)&&defined(STATIC_EXTERIOR)
-  if(nightModel)c=nightKnee(c);
+  if(nightModel)c=nightKnee(c)*(lampRise>0.?1.5:1.);
 #endif`;
 
 /** The photo fronts take the night of the walls beside them. Without the field they keep a dimmed moonlight (`dim`). */
