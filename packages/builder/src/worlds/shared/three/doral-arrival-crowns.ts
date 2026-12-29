@@ -1,4 +1,4 @@
-// Written by blender/doral/arrival_photo_palms.py: one library crown on top of each trunk of the drive photo.
+// One crown on each trunk along the drive.
 // Part, position in metres (glTF axes), turn and scale. The trunks are in doral-arrival-details.
 export const DORAL_ARRIVAL_CROWNS: readonly (readonly [key: string, part: string, x: number, y: number, z: number, turn: number, scale: number])[] = [
   ["l1", "royal-palm-d", 37.8, 1.8, 7.18, 0, 0.92],

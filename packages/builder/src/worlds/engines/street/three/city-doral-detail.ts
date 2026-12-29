@@ -164,7 +164,8 @@ function drawResortGatehouse(sink: BackdropSink, cx: number, cz: number, yaw: nu
   m.box(cx, y0 + u(1.1), cz, u(3.6), u(1.4), u(3.65), illuminated("#466276", true), yaw);
   // Flanking cream limestone resort monument walls + gold Trump National Doral plaque + lift-gate arms.
   for (const side of [-1, 1]) {
-    const wx = cx - s * side * u(10.5), wz = cz + c * side * u(10.5);
+    const offset = u(side > 0 ? 10.5 : -19.5);
+    const wx = cx - s * offset, wz = cz + c * offset;
     m.box(wx, y0, wz, u(1.2), u(2.3), u(7.5), LIMESTONE, yaw);
     m.box(wx, y0 + u(2.3), wz, u(1.4), u(0.24), u(7.8), TRIM, yaw);
     m.box(wx + c * u(0.62), y0 + u(1.0), wz + s * u(0.62), u(0.08), u(0.72), u(5.2), "#c9a64c", yaw);
@@ -273,9 +274,9 @@ export function drawDoralDetail(
   if (inTile(sq, -151.5, -13.5)) {
     const flatStart = sink.floats / 6;
     drawLionFountain(sink, ground, -151.5, -13.5);
-    // Presidential Limousine ("The Beast") pulled cleanly beneath the Porte-Cochere VIP red carpet (way #558).
+    // Presidential Limousine pulled cleanly beneath the Porte-Cochere VIP red carpet (way #558).
     drawPresidentialLimo(sink, -161.2, yRoad + 0.02, -12.0, 1.06);
-    // Secret Service armored black SUVs flanking ahead and behind The Beast along the porte-cochere drive.
+    // Secret Service armored black SUVs flanking ahead and behind the limousine along the porte-cochere drive.
     drawSecretServiceSuv(sink, -158.6, yRoad + 0.02, -7.8, 0.85, true);
     drawSecretServiceSuv(sink, -163.4, yRoad + 0.02, -16.8, 1.24, true);
     drawSecretServiceSuv(sink, -154.6, yRoad + 0.02, -5.2, 0.25, true);
@@ -304,8 +305,8 @@ export function drawDoralDetail(
   if (inTile(sq, -94.0, 86.0)) {
     drawResortGatehouse(sink, -94.0, 86.0, -2.36);
     drawPoliceCruiser(sink, -97.6, yRoad, 82.2, -2.36);
-    drawVipVan(sink, -89.4, yRoad, 90.6, -2.36);
-    drawRescueAmbulance(sink, -101.2, yRoad, 87.5, -0.78);
+    drawVipVan(sink, -90.75, yRoad, 91.3, -2.19);
+    drawRescueAmbulance(sink, -99.3, yRoad, 86.2, -2.19);
   }
 
   // 3. G20 NSSE Security Checkpoints & Road Closures (NW 87th Ave at x=-80 & NW 36th St per Dec 14-15 record).

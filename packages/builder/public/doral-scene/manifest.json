@@ -6,20 +6,24 @@
     "ibl": "miami-sky-light.bin",
     "iblBytes": 196608
   },
-  "firstViewBytes": 12182326,
-  "totalBytes": 36752306,
+  "firstViewBytes": 6724878,
+  "totalBytes": 40149226,
   "parts": {
     "doral-arrival-houses": {
-      "firstView": "near",
+      "firstView": "mid",
       "lods": {
         "near": {
           "file": "doral-arrival-houses-near.glb",
           "bytes": 2217980
+        },
+        "mid": {
+          "file": "doral-arrival-houses-mid.glb",
+          "bytes": 1394708
         }
       }
     },
     "lion-fountain": {
-      "firstView": "mid",
+      "firstView": "far",
       "lods": {
         "near": {
           "file": "lion-fountain-near.glb",
@@ -36,7 +40,7 @@
       }
     },
     "entrance-paving": {
-      "firstView": "mid",
+      "firstView": "far",
       "lods": {
         "near": {
           "file": "entrance-paving-near.glb",
@@ -53,7 +57,7 @@
       }
     },
     "doral-fountain-flowerbed": {
-      "firstView": "mid",
+      "firstView": "far",
       "lods": {
         "near": {
           "file": "doral-fountain-flowerbed-near.glb",
@@ -70,7 +74,7 @@
       }
     },
     "doral-hedge": {
-      "firstView": "mid",
+      "firstView": "far",
       "lods": {
         "near": {
           "file": "doral-hedge-near.glb",
@@ -118,16 +122,20 @@
       }
     },
     "doral-arrival-details": {
-      "firstView": "near",
+      "firstView": "mid",
       "lods": {
         "near": {
           "file": "doral-arrival-details-near.glb",
           "bytes": 3406560
+        },
+        "mid": {
+          "file": "doral-arrival-details-mid.glb",
+          "bytes": 2002212
         }
       }
     },
     "royal-palm-a": {
-      "firstView": "mid",
+      "firstView": "far",
       "lods": {
         "near": {
           "file": "royal-palm-a-near.glb",
@@ -144,7 +152,7 @@
       }
     },
     "royal-palm-b": {
-      "firstView": "mid",
+      "firstView": "far",
       "lods": {
         "near": {
           "file": "royal-palm-b-near.glb",
@@ -161,7 +169,7 @@
       }
     },
     "royal-palm-c": {
-      "firstView": "mid",
+      "firstView": "far",
       "lods": {
         "near": {
           "file": "royal-palm-c-near.glb",
@@ -178,7 +186,7 @@
       }
     },
     "royal-palm-d": {
-      "firstView": "mid",
+      "firstView": "far",
       "lods": {
         "near": {
           "file": "royal-palm-d-near.glb",
@@ -195,7 +203,7 @@
       }
     },
     "royal-palm-e": {
-      "firstView": "mid",
+      "firstView": "far",
       "lods": {
         "near": {
           "file": "royal-palm-e-near.glb",
@@ -212,7 +220,7 @@
       }
     },
     "royal-palm-f": {
-      "firstView": "mid",
+      "firstView": "far",
       "lods": {
         "near": {
           "file": "royal-palm-f-near.glb",
@@ -229,7 +237,7 @@
       }
     },
     "date-palm": {
-      "firstView": "mid",
+      "firstView": "far",
       "lods": {
         "near": {
           "file": "date-palm-near.glb",
@@ -245,36 +253,36 @@
         }
       }
     },
-    "the-beast": {
-      "firstView": "mid",
+    "limousine": {
+      "firstView": "far",
       "lods": {
         "near": {
-          "file": "the-beast-near.glb",
+          "file": "limousine-near.glb",
           "bytes": 710312
         },
         "mid": {
-          "file": "the-beast-mid.glb",
+          "file": "limousine-mid.glb",
           "bytes": 351936
         },
         "far": {
-          "file": "the-beast-far.glb",
+          "file": "limousine-far.glb",
           "bytes": 115852
         }
       }
     },
-    "suburban-escort": {
-      "firstView": "mid",
+    "escort-suv": {
+      "firstView": "far",
       "lods": {
         "near": {
-          "file": "suburban-escort-near.glb",
+          "file": "escort-suv-near.glb",
           "bytes": 572632
         },
         "mid": {
-          "file": "suburban-escort-mid.glb",
+          "file": "escort-suv-mid.glb",
           "bytes": 296216
         },
         "far": {
-          "file": "suburban-escort-far.glb",
+          "file": "escort-suv-far.glb",
           "bytes": 111624
         }
       }

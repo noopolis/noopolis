@@ -13,6 +13,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from doral_photo_fit import AX0, AX1, AZ0, AZ1, H, W
+from doral_site_clearance import clear_walks
 
 REPO = Path(__file__).resolve().parents[3]
 PICTURE = Path(os.environ.get("DORAL_ASSETS", "")) / "aerial-wide/resort-mid-1440m.jpg"
@@ -199,6 +200,8 @@ def main():
         return
     for path in SITES:
         site["bays"] = flat
+        if path == SITES[1]:
+            clear_walks(site)
         path.write_text(json.dumps(site, separators=(",", ":")))
 
 

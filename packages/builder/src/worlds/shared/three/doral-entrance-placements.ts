@@ -77,11 +77,11 @@ export const DORAL_PLACEMENTS: readonly DoralPlacement[] = [
     phoneMaxLod: "far", shadowCaster: false, shadowReceiver: false },
 
   // Motorcade + real arrival road vehicles from g20-models (sedan-black, suv-black, golf-cart)
-  { key: "the-beast", part: "the-beast", pos: [-23.28, 0.27, 3.6], rotY: 1.06, scale: 1, nearDist: 34, midDist: 130, maxDist: 260,
+  { key: "limousine", part: "limousine", pos: [-23.28, 0.27, 3.6], rotY: 1.06, scale: 1, nearDist: 34, midDist: 130, maxDist: 260,
     phoneMaxLod: "mid", shadowCaster: true, shadowReceiver: true },
-  { key: "suburban-1", part: "suburban-escort", pos: [-17.04, 0.27, 13.68], rotY: 0.85, scale: 1, nearDist: 34, midDist: 130, maxDist: 260,
+  { key: "escort-1", part: "escort-suv", pos: [-17.04, 0.27, 13.68], rotY: 0.85, scale: 1, nearDist: 34, midDist: 130, maxDist: 260,
     phoneMaxLod: "mid", shadowCaster: true, shadowReceiver: true },
-  { key: "suburban-2", part: "suburban-escort", pos: [-28.56, 0.27, -7.92], rotY: 1.24, scale: 1, nearDist: 34, midDist: 130, maxDist: 260,
+  { key: "escort-2", part: "escort-suv", pos: [-28.56, 0.27, -7.92], rotY: 1.24, scale: 1, nearDist: 34, midDist: 130, maxDist: 260,
     phoneMaxLod: "mid", skipOnPhone: true, shadowCaster: true, shadowReceiver: true },
   { key: "arrival-sedan-1", part: "sedan-black", pos: b(15.5, -18.8, 0.27), rotY: 0.52, scale: 1, paint: 0x3b4046, nearDist: 0, midDist: 95, maxDist: 220,
     phoneMaxLod: "far", skipOnPhone: true, shadowCaster: true, shadowReceiver: true },
@@ -118,11 +118,11 @@ export const DORAL_PLACEMENTS: readonly DoralPlacement[] = [
   })),
 
   // Lush backdrop palm treeline behind and flanking the clubhouse (zero lime broadleaf dots!)
-  { key: "palm-bg-1", part: "royal-palm-a", pos: b(-60.0, 30.0), rotY: 0.7, scale: 1.24, nearDist: 20, midDist: 140, maxDist: 340, phoneMaxLod: "mid", shadowCaster: false },
-  { key: "palm-bg-2", part: "royal-palm-d", pos: b(-66.0, 16.0), rotY: 2.4, scale: 1.28, nearDist: 20, midDist: 140, maxDist: 340, phoneMaxLod: "mid", shadowCaster: false },
-  { key: "palm-bg-3", part: "royal-palm-a", pos: b(-78.0, -12.0), rotY: 3.9, scale: 1.32, nearDist: 20, midDist: 140, maxDist: 340, phoneMaxLod: "mid", shadowCaster: false },
-  { key: "palm-bg-4", part: "royal-palm-d", pos: b(-66.0, -40.0), rotY: 5.2, scale: 1.22, nearDist: 20, midDist: 140, maxDist: 340, phoneMaxLod: "mid", shadowCaster: false },
-  { key: "palm-bg-5", part: "royal-palm-c", pos: b(-42.0, -34.0), rotY: 1.5, scale: 1.18, nearDist: 20, midDist: 140, maxDist: 340, phoneMaxLod: "mid", skipOnPhone: true, shadowCaster: false },
+  { key: "palm-bg-1", part: "royal-palm-a", pos: b(-63.84, 36.96), rotY: 0.7, scale: 1.24, nearDist: 20, midDist: 140, maxDist: 340, phoneMaxLod: "mid", shadowCaster: false },
+  { key: "palm-bg-2", part: "royal-palm-d", pos: b(-84.96, 21.12), rotY: 2.4, scale: 1.28, nearDist: 20, midDist: 140, maxDist: 340, phoneMaxLod: "mid", shadowCaster: false },
+  { key: "palm-bg-3", part: "royal-palm-a", pos: b(-95.04, -7.44), rotY: 3.9, scale: 1.32, nearDist: 20, midDist: 140, maxDist: 340, phoneMaxLod: "mid", shadowCaster: false },
+  { key: "palm-bg-4", part: "royal-palm-d", pos: b(-45.36, -40.08), rotY: 5.2, scale: 1.22, nearDist: 20, midDist: 140, maxDist: 340, phoneMaxLod: "mid", shadowCaster: false },
+  { key: "palm-bg-5", part: "royal-palm-c", pos: b(-40.08, -35.04), rotY: 1.5, scale: 1.18, nearDist: 20, midDist: 140, maxDist: 340, phoneMaxLod: "mid", skipOnPhone: true, shadowCaster: false },
   { key: "palm-bg-6", part: "royal-palm-c", pos: b(-36.0, 36.0), rotY: 4.1, scale: 1.16, nearDist: 20, midDist: 140, maxDist: 340, phoneMaxLod: "mid", skipOnPhone: true, shadowCaster: false },
   { key: "palm-bg-7", part: "royal-palm-d", pos: b(-28.0, 42.0), rotY: 0.9, scale: 1.12, nearDist: 20, midDist: 140, maxDist: 340, phoneMaxLod: "mid", skipOnPhone: true, shadowCaster: false },
   { key: "palm-bg-8", part: "royal-palm-a", pos: b(-26.0, -40.0), rotY: 2.8, scale: 1.14, nearDist: 20, midDist: 140, maxDist: 340, phoneMaxLod: "mid", skipOnPhone: true, shadowCaster: false },

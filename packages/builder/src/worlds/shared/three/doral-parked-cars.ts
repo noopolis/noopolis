@@ -37,14 +37,16 @@ function modelOf(gltf: GLTF, name: string, size = 1): BufferGeometry | null {
   return out;
 }
 
-/** The two side lines of one bay, 12 cm wide and 5 m long. */
-function bayLines(): BufferGeometry {
-  const pos: number[] = [];
-  for (const side of [-1.375, 1.375]) {
-    const a = side - 0.06, b = side + 0.06;
-    pos.push(a, 0, -2.5, a, 0, 2.5, b, 0, 2.5, a, 0, -2.5, b, 0, 2.5, b, 0, -2.5);
+/** A paved stall and its two 12 cm lines share one instance, including at the edge of a lot. */
+export function bayLines(): BufferGeometry {
+  const pos: number[] = [], colors: number[] = [];
+  function quad(a: number, b: number, end: number, lift: number, shade: number) {
+    pos.push(a, lift, -end, a, lift, end, b, lift, end, a, lift, -end, b, lift, end, b, lift, -end);
+    for (let i = 0; i < 6; i++) colors.push(shade, shade, shade);
   }
-  return new BufferGeometry().setAttribute("position", new Float32BufferAttribute(pos, 3));
+  quad(-1.46, 1.46, 2.8, -.012, .21);
+  for (const side of [-1.375, 1.375]) quad(side - .06, side + .06, 2.5, 0, .92);
+  return new BufferGeometry().setAttribute("position", new Float32BufferAttribute(pos, 3)).setAttribute("color", new Float32BufferAttribute(colors, 3));
 }
 
 export class DoralParkedCars {

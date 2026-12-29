@@ -52,7 +52,7 @@ export class DoralPartBatches {
     const make = (piece: DoralPiece, target: Group): Drawn => {
       const mesh = piece.many ?? (room > 1 ? new InstancedMesh(piece.geometry, piece.material, room) : new Mesh(piece.geometry, piece.material));
       if (mesh instanceof InstancedMesh && !piece.many) {
-        mesh.count = 0; mesh.frustumCulled = false;
+        mesh.count = 0;
         if (piece.paint && this.stands.some((stand) => stand.spec.part === id && stand.spec.paint !== undefined)) {
           mesh.material = paler(piece.material as MeshStandardMaterial, false);
           for (let i = 0; i < room; i++) mesh.setColorAt(i, tint);
@@ -146,6 +146,7 @@ function fill(draws: readonly Drawn[], stands: readonly Stand[]): void {
       if (mesh.instanceColor) mesh.setColorAt(i, stand.spec.paint === undefined ? tint.copy((piece.material as MeshStandardMaterial).color) : tint.setHex(stand.spec.paint));
     });
     mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
 }

@@ -133,7 +133,7 @@ interface Kind { name: string; near: string; close?: string; length: number; tur
 const DARK = 0.055, CLOSE_FACES = 7000, NEAR_FACES = 1500, KINDS: readonly Kind[] = [
   { name: "sedan", near: `${parts}/sedan-black/sedan-black-middle.glb`, close: `${parts}/sedan-black/sedan-black-near.glb`, length: 4.9, turn: 0,
     groupOf: (m) => (/mat_body/.test(m) ? [1, 0.66] : /mat_glass$/.test(m) ? [DARK, 0.14] : /mat_tires/.test(m) ? [DARK * 0.9, 0.20] : /lights_glass$/.test(m) ? [0.5, 0.08] : /mat_wheels/.test(m) ? [0.4, 0.20] : null) },
-  { name: "suv", near: `${parts}/suburban-escort/suburban-escort-middle.glb`, length: 5.6, turn: 0,
+  { name: "suv", near: `${parts}/escort-suv/escort-suv-middle.glb`, length: 5.6, turn: 0,
     groupOf: (m) => (/paint/.test(m) ? [1, 0.70] : /glass|windshield|grille/.test(m) ? [DARK, 0.10] : /tire/.test(m) ? [DARK * 0.9, 0.20] : /rim|led_head/.test(m) && !/trim/.test(m) ? [0.4, 0.10] : null) },
   { name: "van", near: `${parts}/press-van/press-van-middle.glb`, length: 5.9, turn: 0,
     groupOf: (m) => (/carrosserie|porte/.test(m) ? [1, 0.66] : /vitre/.test(m) ? [DARK, 0.12] : /^material$/.test(m) ? [DARK * 0.9, 0.22] : /chassis$/.test(m) ? [0.2, 0.10] : null) },

@@ -33,7 +33,7 @@ const ARCH_PART = /venue-|fountain|urn|g20-letters/;
 const GROUND_PART = /paving|lawn|golf|welcome-ground|arrival-details/;
 const LAWN_PART = /lawn|golf/;
 const LEAFY = /floralcurb|goldhedge|shrub/i;
-export const VEHICLE_PART = /beast|suburban|police|sedan|suv|golf-cart|press-van/;
+export const VEHICLE_PART = /limousine|escort|police|sedan|suv|golf-cart|press-van/;
 
 // Calibrated warm weathered cream limestone, rich terracotta tile, dark grass, and grey stamped concrete.
 const WARM_CREAM_STUCCO = new Color(0.94, 0.84, 0.70), WARM_TERRACOTTA = new Color(0.88, 0.44, 0.28);

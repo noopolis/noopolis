@@ -1,11 +1,13 @@
 // The measured site of the Doral air view: no tree stands in a house or on a car, no two cars share ground.
 import { readFileSync } from "node:fs";
+import { DORAL_PLACEMENTS } from "./doral-entrance-placements.ts";
+import { bayLines } from "./doral-parked-cars.ts";
 import { expect, test } from "vitest";
 
 const METRES = 2.4;
 type Point = readonly [number, number];
 const site = JSON.parse(readFileSync(new URL("../../../../public/doral-scene/lidar-site.json", import.meta.url), "utf8")) as {
-  trees: number[]; treeStride: number; cars: number[]; carKinds: number[]; bays: number[]; roofPolys: { ring10: number[] }[];
+  lamps: number[]; trees: number[]; treeStride: number; cars: number[]; carKinds: number[]; bays: number[]; roofPolys: { ring10: number[] }[];
 };
 const rows = (flat: readonly number[], stride: number): number[][] =>
   Array.from({ length: flat.length / stride }, (_, i) => flat.slice(i * stride, (i + 1) * stride));
@@ -41,4 +43,34 @@ test("parked cars share no ground with each other or with a house", () => {
   expect(cars.length).toBeGreaterThan(600);
   expect(cars.filter((car, i) => cars.slice(0, i).some((other) => !apart(car, other)))).toEqual([]);
   expect(cars.filter((car) => houses.some((house) => car.some((corner) => inside(corner, house))))).toEqual([]);
+});
+
+test("the ambulance, carts and gate walls have clear footprints", () => {
+  const posts = rows(site.lamps, 2).map(([x, z]): Point => [x! / 10, z! / 10]);
+  const clear = (x: number, z: number, angle: number, length: number, width: number) => {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const hits = [...trees, ...posts].filter(([u, v]) => {
+      const along = (u - x) * c + (v - z) * s, across = (v - z) * c - (u - x) * s;
+      return Math.abs(along) * METRES < length / 2 + .12 && Math.abs(across) * METRES < width / 2 + .12;
+    });
+    expect(hits).toEqual([]);
+  };
+  clear(-99.3, 86.2, -2.19, 5, 1.9);
+  for (const offset of [-19.5, 10.5])
+    clear(-94 - Math.sin(-2.36) * offset / METRES, 86 + Math.cos(-2.36) * offset / METRES, -2.36, 1.2, 7.5);
+  for (let i = 0; i < 6; i++) clear(-204 - i * 1.45, -10 - i * .85, -.68, 2.3, 1.1);
+  for (const { part, pos, crownOnly } of DORAL_PLACEMENTS) if (!crownOnly && part.includes("palm"))
+    expect(houses.some(ring => inside([pos[0] / METRES - 151.5, pos[2] / METRES - 13.5], ring))).toBe(false);
+});
+
+test("every white stripe is inside its own paved bay", () => {
+  const bay = bayLines(), points = bay.getAttribute("position");
+  const x = Math.abs(points.getX(0)), z = Math.abs(points.getZ(0));
+  expect(points.count).toBe(18);
+  for (let i = 6; i < points.count; i++) {
+    expect(Math.abs(points.getX(i))).toBeLessThan(x);
+    expect(Math.abs(points.getZ(i))).toBeLessThan(z);
+    expect(points.getY(i)).toBeGreaterThan(points.getY(0));
+  }
+  bay.dispose();
 });

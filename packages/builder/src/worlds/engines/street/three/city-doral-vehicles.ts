@@ -74,7 +74,7 @@ function addRearLamps(v: MeshSink, shape: CarShape): void {
   for (const side of [-1, 1]) v.box(-shape.half - u(0.01), y, side * shape.side * 0.68, u(0.06), u(0.14), u(0.32), TAILLIGHT);
 }
 
-/** Armored black Presidential Limousine ("The Beast", 5.56 m) with US/Presidential fender flags and chrome grille. */
+/** Armored black Presidential Limousine (5.56 m) with US/Presidential fender flags and chrome grille. */
 export function drawPresidentialLimo(sink: BackdropSink, cx: number, y0: number, cz: number, yaw: number): void {
   appendLocalVehicle(sink, (v) => {
     carBody(v, LIMO_SHAPE, OBSIDIAN);
@@ -90,7 +90,7 @@ export function drawPresidentialLimo(sink: BackdropSink, cx: number, y0: number,
   }, cx, y0, cz, yaw);
 }
 
-/** Secret Service Black Armored SUV (Suburban/Escalade, 5.7 m) with comms antennas and red/blue grille strobes. */
+/** Secret Service Black Armored SUV (5.7 m) with comms antennas and red/blue grille strobes. */
 export function drawSecretServiceSuv(sink: BackdropSink, cx: number, y0: number, cz: number, yaw: number, strobes = true): void {
   appendLocalVehicle(sink, (v) => {
     carBody(v, SUV_SHAPE, OBSIDIAN);

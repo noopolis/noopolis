@@ -128,18 +128,18 @@ export class DoralAerialLayer {
   private readonly houses = new Set<number>();
   private readonly swap = new DoralTreeSwap();
   private readonly site = fetch(`${BASE}doral-scene/lidar-site.json`).then(res => (res.ok ? res.json() as Promise<LidarSiteData> : null));
-  private readonly lineMat = asDisplayColor(new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: DoubleSide, toneMapped: false }));
+  private readonly lineMat = asDisplayColor(new MeshBasicMaterial({ color: 0xffffff, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: DoubleSide, toneMapped: false }));
   private parked: DoralParkedCars | null = null;
   private lamps: DoralAirLamps | null = null;
   private loadCount = 0;
   private dirty = false;
   private disposed = false;
 
-  constructor(renderer: WebGLRenderer) {
+  constructor(renderer: WebGLRenderer, phone = false) {
     this.renderer = renderer;
     this.camera.matrixAutoUpdate = false;
     this.scene.add(this.root);
-    void this.initGroundAndRoofs().finally(() => this.markReady());
+    void this.initGroundAndRoofs(phone).finally(() => this.markReady());
     void this.initCarsAndLamps().finally(() => this.markReady());
   }
 
@@ -151,12 +151,12 @@ export class DoralAerialLayer {
     }
   }
 
-  private async initGroundAndRoofs(): Promise<void> {
+  private async initGroundAndRoofs(phone: boolean): Promise<void> {
     try {
       const loader = new TextureLoader();
       const aniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
       const [ground, rTex, leaves, data] = await Promise.all([
-        DoralAerialGround.load(loader, BASE, aniso, asDisplayColor),
+        DoralAerialGround.load(loader, BASE, aniso, asDisplayColor, phone),
         loader.loadAsync(`${BASE}doral-scene/doral-aerial-roofs.webp`),
         loader.loadAsync(`${BASE}doral-scene/doral-aerial-leaves.webp`),
         this.site,
@@ -221,7 +221,7 @@ export class DoralAerialLayer {
   /** Leaves out the light copies of the palms that stand finished. */
   showPalms(standing: ReadonlySet<SitePalm>): void { this.swap.standing = standing; }
 
-  render(view: AxisView, reach: number, lighting: SceneLighting, opened?: string | null, finishedCars?: ReadonlySet<StreetCarPlacement>): void {
+  render(view: AxisView, reach: number, lighting: SceneLighting, opened?: string | null, finishedCars?: ReadonlySet<StreetCarPlacement>, clock = 0): void {
     if (this.disposed || opened) return;
     const altM = altitudeM(view);
     const spanM = view.perspective ? Math.max(40, altM * Math.min(3.5, 2.3 * view.w / view.perspective.focal)) : (view.w / Math.max(view.scale, 0.01)) * CITY_UNIT;
@@ -234,7 +234,7 @@ export class DoralAerialLayer {
     const [gr, gg, gb] = lighting.gain;
     // Full day shows the air picture as taken; the gain is a display value, so take it back to linear.
     const gain = Math.min(1, Math.max(0.32, (gr + gg + gb) / 3 / DAY_GAIN));
-    this.ground?.sync(drapeAlpha, gain, view.perspective);
+    this.ground?.sync(drapeAlpha, gain, view.perspective, clock);
     for (const mat of [this.treeMat, this.leafMat, this.carMat, this.wallMat, this.lineMat, ...this.roofMats]) mat.color.setRGB(gain, gain, gain, SRGBColorSpace);
     syncPbrCamera(this.camera, view, reach, this.eyeBuf);
     const [ex = 0, ey = 60, ez = 0] = view.perspective?.eye ?? [];
@@ -248,11 +248,8 @@ export class DoralAerialLayer {
     Object.assign(this.renderer, { autoClear, sortObjects });
   }
 
-  consumeDirty(): boolean {
-    if (!this.dirty) return false;
-    this.dirty = false;
-    return true;
-  }
+  pending(): boolean { return this.loadCount < 2 || this.dirty; }
+  begin(): void { this.dirty = false; }
 
   dispose(): void {
     this.disposed = true;
