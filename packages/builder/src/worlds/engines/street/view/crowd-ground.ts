@@ -1,0 +1,103 @@
+// What a real city's ground says to its crowd: where the pavement ends, and what stands on it. Where a survey of the
+// streets is drawn it answers, elsewhere the map.
+import { boxCells, ringsHold, type Point2 } from "../../../shared/layout/index.ts";
+import { CITY_UNIT, WAY_BRIDGE } from "../layout/city-map-format.ts";
+import { cityMap, type CityMap } from "../layout/city-map-data.ts";
+import { boxOf } from "../layout/city-map-plane.ts";
+import { SidewalkObstacles } from "../layout/city-map-sidewalk-obstacles.ts";
+import type { CitySurveyTile, SurveyObjectKind, SurveyUse } from "../layout/city-map-survey.ts";
+import type { CrowdWalkIndex, WalkPolyline } from "../layout/street-crowd-index.ts";
+import { CrowdRoom, type CrowdGround } from "../layout/street-crowd-room.ts";
+import { surveyChanges, surveyedTrees, surveyedYardTrees, surveyGround } from "../three/city-survey.ts";
+
+const metres = (m: number): number => m / CITY_UNIT;
+/** How far a walker's middle stays from the edge of what it passes. */
+const BODY = .28;
+/** How far from its middle a thing on the pavement reaches, in metres; the rest lies flat or hangs overhead. */
+const OBJECTS: Partial<Record<SurveyObjectKind, number>> = {
+  bollard: .15, "bollard-chain": .2, mast: .15, signal: .15, sign: .1, column: .7, rack: .95, bench: .8, bin: .35, cabinet: .5,
+  "lamp-top": .15, "lamp-arm": .15, "lamp-side": .15, "lamp-double": .15, stop: .2, shelter: 1.7, table: .95, menu: .35, car: 1.9,
+};
+const FURNITURE = { lamp: .15, bench: .8, bollard: .15, "bike-rack": .95, bin: .35, crossing: 0, signals: .15 } as const;
+const WALKED: ReadonlySet<SurveyUse> = new Set(["walk", "square", "island", "driveway"]);
+const CLOSED: ReadonlySet<string> = new Set(["grass", "garden", "trees", "flowerbed", "parking", "construction", "playground", "pitch"]);
+const CELL = 4, EDGE = metres(.35);
+
+type Thing = readonly [x: number, z: number, reach: number];
+const thingCells = (things: readonly Thing[]): ((x: number, z: number) => readonly Thing[]) => boxCells(things, ([x, z, r]) => [x - r, x + r, z - r, z + r], CELL);
+const hits = (things: readonly Thing[], x: number, z: number): boolean => {
+  for (const [a, b, r] of things) if ((a - x) ** 2 + (b - z) ** 2 < r * r) return true;
+  return false;
+};
+
+interface Paved { areas: (x: number, z: number) => readonly { rings: readonly (readonly Point2[])[]; walked: boolean }[]; things: (x: number, z: number) => readonly Thing[] }
+const paved = new WeakMap<CitySurveyTile, Paved>();
+function pavedOf(tile: CitySurveyTile): Paved {
+  let known = paved.get(tile);
+  if (!known) paved.set(tile, known = {
+    areas: boxCells(tile.areas.map((area) => ({ rings: area.rings, walked: WALKED.has(area.use) })), (area) => boxOf(area.rings[0] ?? []), CELL),
+    things: thingCells(tile.objects.flatMap((o): Thing[] => OBJECTS[o.kind] ? [[o.at[0], o.at[1], metres(OBJECTS[o.kind]! + BODY)]] : [])),
+  });
+  return known;
+}
+
+const step: [number, number] = [0, 0];
+
+function groundOf(city: string, map: CityMap): CrowdGround {
+  const obstacles = new SidewalkObstacles([], Object.create(map, { rails: { value: map.rails.filter((rail) => !(rail.flags & WAY_BRIDGE)) } }) as CityMap);
+  const closed = boxCells(map.cover.filter((cover) => CLOSED.has(cover.kind)), (cover) => cover.box, 24);
+  const furniture = map.furniture.flatMap((f): Thing[] => FURNITURE[f.kind] ? [[f.at[0], f.at[1], metres(FURNITURE[f.kind] + BODY)]] : []);
+  const trees = (): ((x: number, z: number) => readonly Thing[]) => {
+    const moved = surveyedTrees(city), at = (p: readonly number[]): Thing => [p[0]!, p[1]!, metres(.3 + BODY)];
+    return thingCells([...furniture, ...map.trees.flatMap((tree, i) => {
+      const place = moved?.has(i) ? moved.get(i) : tree;
+      return place ? [at(place)] : [];
+    }), ...(surveyedYardTrees(city) ?? []).map((tree) => at(tree.at))]);
+  };
+  let standing = trees(), known = surveyedTrees(city);
+  // A walk is read again when a tile of the survey comes or goes near it: the tiles are asked for at its nodes.
+  const probes = new WeakMap<WalkPolyline, { spots: readonly number[]; changes: number; stamp: number }>();
+  return {
+    blocked(x, z, strip) {
+      const tile = surveyGround(city, x, z);
+      if (tile?.areas.length) {
+        for (const area of pavedOf(tile).areas(x, z)) if (ringsHold(area.rings, x, z)) return !area.walked || obstacles.inBuilding(x, z);
+        return !strip || obstacles.inBuilding(x, z);
+      }
+      return obstacles.inBuilding(x, z) || !!obstacles.roadHit(x, z, -1, strip ? 0 : EDGE) || obstacles.inRail(x, z) || obstacles.inWater(x, z)
+        || (!strip && closed(x, z).some((cover) => ringsHold(cover.rings, x, z)));
+    },
+    thing(x, z) {
+      if (hits(standing(x, z), x, z)) return true;
+      const tile = surveyGround(city, x, z);
+      return !!tile && hits(pavedOf(tile).things(x, z), x, z);
+    },
+    shift(x, z) { surveyGround(city, x, z, step); return step; },
+    stamp(walk) {
+      if (surveyedTrees(city) !== known) { known = surveyedTrees(city); standing = trees(); }
+      if (!known) return 0;
+      let probe = probes.get(walk);
+      if (!probe) {
+        const spots: number[] = [];
+        for (let x = walk.minX - 24; x < walk.maxX + 72; x += 48) for (let z = walk.minZ - 24; z < walk.maxZ + 72; z += 48) spots.push(x, z);
+        probes.set(walk, probe = { spots, changes: -1, stamp: 0 });
+      }
+      if (probe.changes === surveyChanges()) return probe.stamp;
+      let stamp = 1;
+      for (let i = 0; i < probe.spots.length; i += 2) if (surveyGround(city, probe.spots[i]!, probe.spots[i + 1]!)) stamp += i + 1;
+      probe.changes = surveyChanges();
+      probe.stamp = stamp;
+      return stamp;
+    },
+  };
+}
+
+/** The free ground of a real city's walks, or nothing for a town without a map. */
+export function crowdRoom(city: { readonly mapCity?: string | undefined }): (index: CrowdWalkIndex) => CrowdRoom | undefined {
+  let room: CrowdRoom | undefined, of: CrowdWalkIndex | undefined;
+  return (index) => {
+    if (!city.mapCity) return undefined;
+    if (of !== index) [room, of] = [new CrowdRoom(index, groundOf(city.mapCity, cityMap(city.mapCity))), index];
+    return room;
+  };
+}

@@ -23,7 +23,8 @@ import type { StreetPose } from "../three/street-movement.ts";
 import { placeRiders } from "../layout/street-cycle-riders.ts";
 import { ROAD_Y } from "../layout/city-map-levels.ts";
 import type { StreetCut } from "./street-playback-types.ts";
-import { ancientWallBlock, outdoorAreas, parkDog, romanStroll } from "./park-activity.ts";
+import { crowdRoom } from "./crowd-ground.ts";
+import { ancientWallBlock, outdoorAreas, parkDog } from "./park-activity.ts";
 import { enamelOf, populationVisuals } from "./street-walker-visuals.ts";
 import { shellHidesFrom, venueCulled } from "./venue-shell-cull.ts";
 import { hashId, MAX_VEHICLE_DOTS, ROAD_DOT_MODES, roadDotGroup, roadVehicleLod, vehicleCabinHalfLength } from "./street-vehicle-dots.ts";
@@ -116,7 +117,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   const roads = city.carriageways?.length ? city.carriageways
     : city.streetPaths?.roads.length ? city.streetPaths.roads
     : city.streetPaths?.road.edges.map(edge => ({ points: [edge.from, edge.to], halfWidth: 2.4 })) ?? [];
-  const wallBlocked = ancientWallBlock(city), stroll = romanStroll(city, roads);
+  const wallBlocked = ancientWallBlock(city), walkRoom = crowdRoom(city);
   let room: ReturnType<typeof pavementRoom> | undefined;
   let roadBlock: ReturnType<typeof carriagewayBlock> | undefined;
   const offCarriageway = (x: number, z: number): boolean => (roadBlock ??= carriagewayBlock(roads))(x, z);
@@ -369,8 +370,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const view = visibleGroundEdges(camera, groundY, 12);
         placeVisibleCrowd({
           index: idx,
-          bounds, wallBlocked, stroll: stroll(),
-          view,
+          bounds, wallBlocked, room: walkRoom(idx), view,
           crowd: walkCrowd,
           walkLinks,
           recordedMoving: recordedCohortMoving,
@@ -380,8 +380,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           openCutaway: openArea,
           maxTotal: Math.max(0, MAX_CROWD_DRAW - drawnWalkers),
           emit: (at, group, id, moving, groupSize, guide, child) => {
-            const [dx, dz] = id.startsWith("crowd-at.") ? [0, 0] : surveyStep(city.mapCity ?? "", "walkShift", at[0]!, at[2]!);
-            pushWalker(spot(at[0]! + dx, at[1]!, at[2]! + dz, at[3]!, at[4]!), group, id, false, moving, undefined, groupSize ?? 1, Boolean(guide), Boolean(child),
+            pushWalker(spot(at[0]!, at[1]!, at[2]!, at[3]!, at[4]!), group, id, false, moving, undefined, groupSize ?? 1, Boolean(guide), Boolean(child),
               moving ? undefined : (groupSize ?? 1) > 1 ? "talking" : "browsing");
           },
         });

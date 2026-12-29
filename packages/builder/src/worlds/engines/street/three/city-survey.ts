@@ -50,6 +50,14 @@ export function surveyStep(city: string, field: ShiftField, x: number, z: number
   return step;
 }
 
+/** The survey's tile at a point, if it is in; and in `out` how far beside a simulated point its walkers draw. */
+export function surveyGround(city: string, x: number, z: number, out?: [number, number]): CitySurveyTile | undefined {
+  if (out) out[0] = out[1] = 0;
+  return tiles && wanted(city) ? tiles.surveyAt(city, x, z, out) : undefined;
+}
+
+export const surveyChanges = (): number => tiles?.surveyChanges() ?? 0;
+
 /** Where the trees stand that the map alone has in a real lane, once the survey is in; null for one left out. */
 export const surveyedTrees = (city: string): CitySurveyIndex["trees"] | undefined => wanted(city) ? tiles?.surveyTrees(city) : undefined;
 
