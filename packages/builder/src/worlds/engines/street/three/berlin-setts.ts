@@ -72,7 +72,7 @@ vec3 settCourses(vec3 c,vec2 m,vec2 size,vec2 axis,bool road,float w,float soil,
   q/=size;
   vec3 row=settSpan(q.x,93.,.23);
   float shift=.5*mod(row.x,2.)+.18*(hash(vec2(row.x,57.))-.5);
-  vec3 stone=settSpan(q.y+shift,row.x,size.y<.14?.45:.31);
+  vec3 stone=settSpan(q.y+shift,row.x,size.y<.14?.49:.36);
   vec2 id=vec2(row.x,stone.x),halfSize=.5*size*vec2(row.z,stone.z);
   float lift=hash(id+41.)-.5,turn=(hash(id+23.)-.5)*.16;
   vec2 at=vec2(row.y,stone.y)*size;
@@ -81,15 +81,17 @@ vec3 settCourses(vec3 c,vec2 m,vec2 size,vec2 axis,bool road,float w,float soil,
   float r=size.x*(.12+.125*hash(id+19.)+.03*wear);
   vec2 edge=halfSize-abs(at),corner=max(vec2(r)-edge,0.);
   float d=r-length(corner)+max(min(edge.x,edge.y)-r,0.);
-  float gap=max(.002,size.x*(.026+.023*hash(id+5.)-.013*lift-.01*repair)+.007*(fine-.5));
+  float grain=(noise(m*64.)-.5)*(1.-smoothstep(.007,.021,w));
+  float gap=max(.002,size.x*(.023+.023*hash(id+5.)-.013*lift-.01*repair)+.007*(fine-.5)+.004*grain);
   float width=max(w,.002);
   float seam=clamp((gap+.5*width-d)/width,0.,min(1.,2.*gap/width));
   float bevel=1.-smoothstep(gap,gap+size.x*.19+width*.35,d);
   float tone=.91+.205*hash(id+11.)+.115*lift+.10*repair;
   vec3 granite=mix(vec3(.984,.997,1.016),vec3(1.02,1.,.98),hash(id+7.));
-  vec3 face=c*granite*tone*(1.+.23*(fine-.5)+.37*(grit-.5));
+  vec3 face=c*granite*tone*(1.+.25*(fine-.5)+.39*(grit-.5)+.29*grain);
   face*=1.08-bevel*(.34-.13*lift);
   vec3 sand=c*vec3(.30,.29,.26)*(.55+.55*soil+.28*grit);
+  if(!road)sand+=c*(.18+.16*soil);
   // Lean the whole stone, then round the crown into the shoulder. A sunken head loses its glint.
   vec2 lean=vec2(hash(id+29.),hash(id+31.))-.5;
   vec2 slope=lean*.12+at/halfSize*.13+sign(at)*corner/max(length(corner),.001)*bevel*(.68+.26*lift);
