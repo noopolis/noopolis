@@ -86,5 +86,5 @@ The inspector opens the building on two floors: the ground floor with the rooms 
 - 156 figures stand in the arches of the second and third storey, the number the museum gives for the 160 arches. Inferred: the four empty ones are those of the second storey over the gates. Which gods and heroes the figures were is not known.
 - A bronze four-horse chariot stands over the porch of the south and of the north gate. Coins of Titus and the relief of the Haterii show one over the gate they picture; that both gates had one is inferred.
 - Round shields hang in every second bay of the top storey (Chronographer of 354 and the coins).
-- Rank decides the place: senators at the arena, women under the colonnade (Suetonius, Augustus 44). About one place in six is drawn.
+- Rank decides the place: senators at the arena, women under the colonnade (Suetonius, Augustus 44). About one place in six is drawn. People of less than 7 pixels a metre have the fewest faces.
 - The building was in use and in repair in 320: warm travertine with joints, streaks under the cornices and a darker foot.
