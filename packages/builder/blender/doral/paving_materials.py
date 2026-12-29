@@ -155,5 +155,3 @@ def make_cast_iron_material(name: str) -> bpy.types.Material:
     bsdf.inputs["Metallic"].default_value = 0.84
     bsdf.inputs["Roughness"].default_value = 0.42
     return mat
-
-

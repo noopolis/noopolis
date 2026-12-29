@@ -181,5 +181,3 @@ def build_fountain_flowerbed_foliage(name: str, mats: list[bpy.types.Material], 
     for m in mats:
         obj.data.materials.append(m)
     return obj
-
-

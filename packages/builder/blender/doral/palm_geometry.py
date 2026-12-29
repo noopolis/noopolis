@@ -336,5 +336,3 @@ def render_far_sprite(scene: bpy.types.Scene, target_obj: bpy.types.Object, all_
     for o in all_objs:
         o.hide_render = False
     return out_png
-
-

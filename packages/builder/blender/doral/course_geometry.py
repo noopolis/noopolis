@@ -324,5 +324,3 @@ def build_street_furniture_kit(name: str, mats: dict[str, bpy.types.Material]) -
     for k in ("bronze", "lamp_glass", "sign_green"):
         obj.data.materials.append(mats[k])
     return obj
-
-

@@ -178,5 +178,3 @@ def bake_dense_leaflet_curtain(
     scene.render.filepath = out_png
     bpy.ops.render.render(write_still=True)
     return out_png
-
-
