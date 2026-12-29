@@ -6,6 +6,7 @@ import { liveNoise } from "../../../core/index.ts";
 export { carriagewayBlock } from "./street-carriageway.ts";
 import { pointInRing } from "./city-map-plane.ts";
 import type { CrowdPlaceArea } from "./street-crowd-index.ts";
+import { keepApart } from "./street-square-apart.ts";
 import { unitsPerCrowdStep } from "./street-walk-pace.ts";
 
 // What a person on the square visibly does. The robot body animates each one (robot-body-motion.ts).
@@ -113,7 +114,7 @@ function spreadSlots(slots: readonly Slot[], area: CrowdPlaceArea): Slot[] {
   return out;
 }
 
-function offRoad(x: number, z: number, area: CrowdPlaceArea, blocked?: (x: number, z: number) => boolean): [number, number] {
+function offRoad(x: number, z: number, area: { readonly x: number; readonly z: number }, blocked?: (x: number, z: number) => boolean): [number, number] {
   if (!blocked?.(x, z)) return [x, z];
   for (let step = 1; step <= 8; step++) {
     const t = step / 8;
@@ -318,7 +319,7 @@ export function squareLife(area: CrowdPlaceArea, ids: readonly string[], seed: s
     const members = bySlot.get(knotKey(plan.slot, plan)) ?? [plan];
     const stood = spots.get(plan.id) ?? [center.x, center.z];
     const onSeat = seatFor.get(plan.id);
-    const [x, z] = onSeat ? [onSeat.x, onSeat.z] : offRoad(stood[0], stood[1], area, blocked);
+    const [x, z] = onSeat ? [onSeat.x, onSeat.z] : offRoad(stood[0], stood[1], slots[plan.slot]!, blocked);
     const yHere = onSeat ? onSeat.y : tread(x, z);
     if (members.length === 1) {
       // Alone: look around the square, turning slowly from side to side.
@@ -342,6 +343,8 @@ export function squareLife(area: CrowdPlaceArea, ids: readonly string[], seed: s
 
 // Most people one square draws, as the scattered crowd drew before.
 const MAX_PER_SQUARE = 240;
+// A small square, or one with little free ground, draws no more of the counted crowd than fits its gathering spots.
+const PER_SPOT = 5;
 // The counted crowd's names per square, made once rather than every frame.
 const crowdIds = new Map<string, string[]>();
 const crowdId = (square: string, n: number): string => {
@@ -379,7 +382,7 @@ export function squareOccupants<P extends { readonly id: string; readonly [detai
   const [minX, maxX, minZ, maxZ] = bounds;
   for (const area of areas) {
     const people = bySquare.get(area.id) ?? [];
-    const crowd = Math.max(0, Math.min(MAX_PER_SQUARE, Math.floor(crowdAt?.[area.id] ?? 0)));
+    const crowd = Math.max(0, Math.min(MAX_PER_SQUARE, squareSlots(area, seed, scale, blocked).length * PER_SPOT, Math.floor(crowdAt?.[area.id] ?? 0)));
     let memory = memories?.get(area.id);
     if (memories && !memory) memories.set(area.id, (memory = squareMemory()));
     const byId = new Map(people.map(person => [person.id, person]));
@@ -389,7 +392,7 @@ export function squareOccupants<P extends { readonly id: string; readonly [detai
       if (memory) squarePlans(area, ids, seed, renderTick, scale, memory, blocked);
       continue;
     }
-    const poses = squareLife(area, ids, seed, renderTick, scale, memory, blocked);
+    const poses = keepApart(squareLife(area, ids, seed, renderTick, scale, memory, blocked), (id) => byId.has(id));
     for (const pose of poses) emit(pose, byId.get(pose.id));
   }
 }

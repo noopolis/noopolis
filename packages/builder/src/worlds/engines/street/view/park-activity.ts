@@ -1,11 +1,8 @@
-import { renderLook } from "../../../core/index.ts";
 import type { TrafficPose } from "../../../shared/three/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { SidewalkObstacles } from "../layout/city-map-sidewalk-obstacles.ts";
 import type { CrowdPlaceArea } from "../layout/street-crowd-index.ts";
 import type { StreetScene } from "../layout/street-scene.ts";
-import { carriagewayBlock } from "../layout/street-carriageway.ts";
-import { StrollRoom } from "../layout/street-stroll.ts";
 
 export function outdoorAreas(city: StreetScene): CrowdPlaceArea[] {
   const areas: CrowdPlaceArea[] = [];
@@ -45,20 +42,6 @@ export function ancientWallBlock(city: StreetScene): ((x: number, z: number) => 
   if (city.mapCity !== "pompeii") return undefined;
   let obstacles: SidewalkObstacles | undefined;
   return (x: number, z: number): boolean => (obstacles ??= new SidewalkObstacles([], cityMap("pompeii"))).inBuilding(x, z);
-}
-
-/** Rome in the Detailed look: people stroll over the whole walk, but not into the street or a house. */
-export function romanStroll(city: StreetScene, roads: Parameters<typeof carriagewayBlock>[0]): () => StrollRoom | undefined {
-  let room: StrollRoom | undefined;
-  return () => {
-    if (city.mapCity !== "rome" || renderLook() !== "detailed") return undefined;
-    if (!room) {
-      // The test for a carriageway keeps a wide berth; a walk needs only a step from the kerb.
-      const obstacles = new SidewalkObstacles([], cityMap("rome")), street = carriagewayBlock(roads.map((road) => ({ points: road.points, halfWidth: road.halfWidth - .6 })));
-      room = new StrollRoom((x, z) => street(x, z) || obstacles.inBuilding(x, z));
-    }
-    return room;
-  };
 }
 
 // One of the two park benches has room beside it for a companion. The dog is
