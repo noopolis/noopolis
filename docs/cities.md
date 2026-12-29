@@ -286,8 +286,8 @@ hour and writes the through traffic into the flows, so a recording holds it. An 
 | any other | 2.7 | 2.7 | what the residents of Berlin bring in the morning |
 
 - **The pace.** A session steps 5 to 20 seconds of its day at a time, and a car covers about nine metres in a step. Played
-  in real time the road runs on its own clock (`layout/street-road-clock.ts`): 41 km/h on average. Played at about 15 times
-  or faster, the road and the session go together.
+  in real time the road runs on its own clock (`layout/street-road-clock.ts`): 41 km/h on average. From one step a
+  second on (19 times real time in Berlin) the road and the session go together.
 - **In view** a car keeps its distance to the one before it and stops at a red light (`layout/street-car-following.ts`).
   Buses and trams keep the session's clock, and cars do not see them.
 
