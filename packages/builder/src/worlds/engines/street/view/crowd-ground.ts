@@ -43,7 +43,7 @@ function pavedOf(tile: CitySurveyTile): Paved {
   return known;
 }
 
-const step: [number, number] = [0, 0];
+const step: [number, number] = [0, 0], HEADROOM = metres(2.4);
 
 function groundOf(city: string, map: CityMap): CrowdGround {
   const obstacles = new SidewalkObstacles([], Object.create(map, { rails: { value: map.rails.filter((rail) => !(rail.flags & WAY_BRIDGE)) } }) as CityMap);
@@ -59,15 +59,22 @@ function groundOf(city: string, map: CityMap): CrowdGround {
   let standing = trees(), known = surveyedTrees(city);
   // A walk is read again when a tile of the survey comes or goes near it: the tiles are asked for at its nodes.
   const probes = new WeakMap<WalkPolyline, { spots: readonly number[]; changes: number; stamp: number }>();
-  const wall = (x: number, z: number): boolean => obstacles.inBuilding(x, z) || obstacles.inWater(x, z) || obstacles.inRail(x, z);
+  // A bridge or an upper floor high enough to walk under is no wall.
+  const under = (x: number, z: number): boolean => {
+    const over = map.buildingsNear(x, z, .5).filter((b) => !b.outline && !b.hidden && ringsHold(b.rings, x, z));
+    return over.length > 0 && over.every((b) => b.base - (map.hasTerrain ? map.groundOffset(b.centre[0], b.centre[1]) : 0) >= HEADROOM);
+  };
+  const house = (x: number, z: number): boolean => obstacles.inBuilding(x, z) && !under(x, z);
+  const wall = (x: number, z: number): boolean => house(x, z) || obstacles.inWater(x, z) || obstacles.inRail(x, z);
   return {
     wall,
+    house,
     blocked(x, z, strip) {
       const tile = surveyGround(city, x, z);
       if (tile?.areas.length) {
         // Of areas that lie on each other the last one is seen.
         const top = pavedOf(tile).areas(x, z).findLast((area) => ringsHold(area.rings, x, z));
-        return (top ? !top.walked : !strip) || obstacles.inBuilding(x, z);
+        return (top ? !top.walked : !strip) || house(x, z);
       }
       return wall(x, z) || (!ON_STREET.has(city) && !!obstacles.roadHit(x, z, -1, strip ? 0 : EDGE))
         || (!strip && closed(x, z).some((cover) => ringsHold(cover.rings, x, z)));

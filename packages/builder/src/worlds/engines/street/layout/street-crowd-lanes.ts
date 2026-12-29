@@ -33,7 +33,8 @@ export interface LaneCrowd {
   readonly emit: (pose: Float64Array, group: GroupColorKey, id: string, moving: boolean, groupSize?: number, guide?: boolean, child?: boolean) => void;
 }
 
-const at = new Float64Array(5), within = (s: number, length: number): number => s < 0 ? 0 : s > length ? length : s;
+// x, y, z, heading, how far one falls behind beside another, and whether this is inside a house.
+const at = new Float64Array(6), within = (s: number, length: number): number => s < 0 ? 0 : s > length ? length : s;
 
 interface Way { readonly room: WalkRoom; readonly met: Met | undefined }
 // Where someone stands `s` along a walk and `share` across the room of the lanes from `from` to `to` (0 to 1), `beside` further on; `home` is the share they keep to.
@@ -45,10 +46,13 @@ function stand({ room, met }: Way, s: number, from: number, to: number, share: n
   const across = Math.min(span, Math.abs(beside)), first = left + (beside < 0 ? 0 : across), free = span - across;
   const o = met ? pass(met, s, first + free * share, first + free * home, low + APART / 2, low + width - APART / 2) : first + free * share;
   const nx = (nodes[p + 3]! * u + nodes[q + 3]! * t), nz = (nodes[p + 4]! * u + nodes[q + 4]! * t);
+  at[5] = nodes[(t < .5 ? p : q) + 9]!;
   at[0] = (nodes[p + 0]! * u + nodes[q + 0]! * t) + nx * o;
   at[1] = (nodes[p + 1]! * u + nodes[q + 1]! * t);
   at[2] = (nodes[p + 2]! * u + nodes[q + 2]! * t) + nz * o;
-  at[3] = Math.atan2(-dir * nx, dir * nz);
+  // Where the edges run aside, people face the way they really go.
+  const part = (o - low) / width, k = (nodes[p + 7]! * u + nodes[q + 7]! * t) * (1 - part) + (nodes[p + 8]! * u + nodes[q + 8]! * t) * part;
+  at[3] = Math.atan2(dir * (k * nz - nx), dir * (k * nx + nz));
   // What a narrow lane does not give beside, it gives behind.
   at[4] = beside ? Math.sqrt(Math.max(0, BESIDE * BESIDE - across * across)) : 0;
 }
@@ -74,7 +78,7 @@ export function placeLanes(crowd: LaneCrowd, walk: WalkPolyline, expected: numbe
   let placed = 0;
   const seen = (): boolean => {
     const x = at[0]!, z = at[2]!;
-    return placed < most && x >= minX && x <= maxX && z >= minZ && z <= maxZ && (!view || inGroundView(view, x, z));
+    return placed < most && !at[5] && x >= minX && x <= maxX && z >= minZ && z <= maxZ && (!view || inGroundView(view, x, z));
   };
   for (let lane = 0; lane < lanes; lane++) {
     // Keep to the right: the way across points to the right of someone walking along the line.
@@ -122,7 +126,7 @@ export function placeLanes(crowd: LaneCrowd, walk: WalkPolyline, expected: numbe
     const s = tour.phase * length + tour.dir * (travel + tourLength / 2 - row * ROW), put = (behind: number): void =>
       stand(way, end + wrap(s - tour.dir * behind, length), from, to, .5, .5, beside, tour.dir);
     put(back);
-    const late = beside > 0 && at[4]! > 1e-6 ? ROW / 2 : 0;
+    const late = beside > 0 ? at[4]! : 0;
     if (late) put(back + late);
     // The inner side of a bend brings them together: from there on all fall back.
     for (let again = 0; m && again < 3; again++) {

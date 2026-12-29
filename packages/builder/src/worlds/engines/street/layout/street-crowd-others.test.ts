@@ -9,7 +9,7 @@ const way = (x: number, z: number, u: number, v: number): StreetEdge =>
   ({ from: [x, .33, z], to: [u, .33, v], length: Math.hypot(u - x, v - z), surface: "sidewalk" }) as StreetEdge;
 // Two pavements 5 m wide with a street of 16 m between them. The simulation sends everybody along the first.
 const index = buildCrowdWalkIndex([way(0, 0, 100, 0), way(0, 9, 100, 9)], []);
-const room = new CrowdRoom(index, { blocked: (_x, z) => z < -1.2 || z > 10.2 || (z > .9 && z < 8.1), wall: () => false, thing: () => false, shift: () => [0, 0], stamp: () => 0 });
+const room = new CrowdRoom(index, { blocked: (_x, z) => z < -1.2 || z > 10.2 || (z > .9 && z < 8.1), wall: () => false, house: () => false, thing: () => false, shift: () => [0, 0], stamp: () => 0 });
 const others = [{ x: 30, y: .33, z: -.2 }, { x: 47, y: .33, z: .1 }, { x: 70, y: .33, z: 9.1 }];
 
 function people(tick: number, travelling: number, minute = 480, standing: typeof others = []): { x: number; z: number }[] {

@@ -15,6 +15,7 @@ const trees = Array.from({ length: 14 }, (_, i): [number, number] => [4 + i * 4,
 const ground: CrowdGround = {
   blocked: (x, z) => (z > .9 && z < 8 && x < 119) || (z < -1.2 && (x < 59 || x > 61) && z > -30 && x < 119),
   wall: (x, z) => z < -1.2 && (x < 59 || x > 61) && z > -30 && x < 119,
+  house: () => false,
   thing: (x, z) => trees.some(([a, b]) => Math.hypot(a - x, b - z) < .58 / M),
   shift: () => [0, 0],
   stamp: () => 0,

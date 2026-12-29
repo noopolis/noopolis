@@ -12,13 +12,16 @@ export interface CrowdGround {
   wall(x: number, z: number): boolean;
   /** Something stands here that people walk round. */
   thing(x: number, z: number): boolean;
+  /** Whether a house stands here. */
+  house(x: number, z: number): boolean;
   /** How far beside its line a walk is drawn, read before the next call. */
   shift(x: number, z: number): readonly [number, number];
   /** Changes when a walk's surroundings have to be read again. */
   stamp(walk: WalkPolyline): number;
 }
 
-/** One walk's nodes, `ROOM_STRIDE` numbers each: x, y, z, the way across (x, z) and the room from `low` to `high` along it. */
+/** One walk's nodes, `ROOM_STRIDE` numbers each: x, y, z, the way across (x, z) the room from `low` to `high` along
+ *  it, how both edges run aside, and whether the walk is inside a house here, where nobody is seen. */
 export interface WalkRoom {
   readonly nodes: Float32Array;
   readonly count: number;
@@ -29,7 +32,7 @@ export interface WalkRoom {
   readonly from: number;
   readonly to: number;
 }
-export const ROOM_STRIDE = 7;
+export const ROOM_STRIDE = 10;
 /** Scene units in a metre. */
 export const METRE = 1 / 2.4;
 /** The least distance between two people's centres, and how far from a walk's line anyone goes. */
@@ -49,7 +52,7 @@ const YIELD = 1.05 * METRE;
 const SHIFTED = 4 * METRE;
 const NODES_A_FRAME = 200;
 
-interface Work { stamp: number; nodes: Float32Array; free: Uint8Array; count: number; step: number; from: number; to: number; next: number; room?: WalkRoom; strip: WalkRoom }
+interface Work { stamp: number; nodes: Float32Array; free: Uint8Array; inside: Uint8Array; count: number; step: number; from: number; to: number; next: number; room?: WalkRoom; strip: WalkRoom }
 
 export class CrowdRoom {
   private readonly index: CrowdWalkIndex;
@@ -102,7 +105,7 @@ export class CrowdRoom {
       strip[i * ROOM_STRIDE + 5] = -half;
       strip[i * ROOM_STRIDE + 6] = half;
     }
-    return { stamp, nodes, count, step, from, to, next: 0, free: new Uint8Array(count * ACROSS), strip: last ?? { nodes: strip, count, step, narrow: half * 2, wide: half * 2, from, to } };
+    return { stamp, nodes, count, step, from, to, next: 0, free: new Uint8Array(count * ACROSS), inside: new Uint8Array(count), strip: last ?? { nodes: strip, count, step, narrow: half * 2, wide: half * 2, from, to } };
   }
 
   private lines(): ReturnType<typeof lineIndex> {
@@ -154,6 +157,7 @@ export class CrowdRoom {
       if (open(k)) { from = k; break; }
       if (open(-k)) { from = -k; break; }
       if (k === Math.max(1, strip)) {
+        work.inside[node] = +this.ground.house(x, z);
         const wide = Math.floor(CROSSING / SAMPLE);
         for (const way of [1, -1]) for (let i = 0; i <= Math.max(strip, wide); i++) {
           const o = way * i * SAMPLE;
@@ -207,7 +211,7 @@ function untangled(walk: WalkPolyline): WalkPolyline {
 }
 
 // Picks one passage along the whole walk, the widest that hangs together, and smooths its edges.
-function finish({ nodes, free, count, step, from: begin, to: end }: Work, halfWidth: number): WalkRoom {
+function finish({ nodes, free, inside, count, step, from: begin, to: end }: Work, halfWidth: number): WalkRoom {
   const spreads = [...ROWS.map((row) => Math.max(1, Math.round(row / step))), 0];
   const runs: [low: number, high: number][][] = [], best: number[][] = [], back: number[][] = [];
   for (let i = 0; i < count; i++) {
@@ -232,6 +236,7 @@ function finish({ nodes, free, count, step, from: begin, to: end }: Work, halfWi
       }
       if (here.some(([l, h]) => h - l >= (wide ? ROOMY : 0))) break;
     }
+    if (inside[i]) nodes[i * ROOM_STRIDE + 9] = 1;
     if (!here.length) here = [[SIDE - Math.floor(halfWidth / SAMPLE), SIDE + Math.floor(halfWidth / SAMPLE)]];
     runs.push(here);
     best.push([]);
@@ -265,6 +270,10 @@ function finish({ nodes, free, count, step, from: begin, to: end }: Work, halfWi
     nodes[at + 6] = middle + half;
     if (i * step >= begin && i * step <= end) narrow = Math.min(narrow, half * 2);
     wide += half * 2 / count;
+  }
+  for (let i = 0; i < count; i++) for (const k of [5, 6]) {
+    const p = Math.max(0, i - 1), q = Math.min(count - 1, i + 1);
+    nodes[i * ROOM_STRIDE + k + 2] = (nodes[q * ROOM_STRIDE + k]! - nodes[p * ROOM_STRIDE + k]!) / ((q - p) * step);
   }
   return { nodes, count, step, narrow, wide, from: begin, to: end };
 }
