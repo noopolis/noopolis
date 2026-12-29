@@ -14,7 +14,7 @@ import {
 import { showIsOn } from "../layout/rome-show-hours.ts";
 import { crowdDistricts } from "../layout/street-crowd-districts.ts";
 import { pavementRoom, resolvePeople } from "../layout/street-crowd-lives.ts";
-import { finishSteps, type LiveLooks, type WorkSteps } from "../../../core/index.ts";
+import { finishSteps, renderLook, type LiveLooks, type WorkSteps } from "../../../core/index.ts";
 import { crowdWalkIndexSteps } from "../layout/street-crowd-index.ts";
 import { applyGroupFormations } from "../layout/street-group-formation.ts";
 import { carriagewayBlock, squareOccupants, type SquareMemory } from "../layout/street-square-life.ts";
@@ -172,7 +172,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const namedLod = walkerLod(robotPx);
       const crowdLod = walkerLod(robotPx, true);
       const viewVehicleLod = roadVehicleLod(2.3 * scale * camera.scale);
-      const margin = Math.max(8, robotPx * 1.4);
+      const margin = Math.max(8, robotPx * 1.4), keepHeads = eye && (eye.walkingTo || renderLook() === "detailed");
       const dotLift = 0.55 * scale;
       const robots: TrafficPose[] = [], keptVehicles: TrafficPose[] = [], far: Figure[] = [], worn = looks && wornColours(city.mapCity, looks);
       let dotCount = 0;
@@ -191,7 +191,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const screenX = perspective ? perspective.x : ox + (x * rx + y * ry + z * rz) * pixelsPerUnit;
         // At arm's length the feet can leave the screen while the face still fills it.
         const tall = perspective ? pixelsAt(1.2, perspective.depth) : robotPx;
-        const pad = eye?.walkingTo ? Math.max(margin, tall) : margin;
+        const pad = keepHeads ? Math.max(margin, tall) : margin;
         if (screenX < -pad || screenX > w + pad) return;
         const screenY = perspective ? perspective.y : oy + (x * dx + y * dy + z * dz) * pixelsPerUnit;
         if (screenY < -pad || screenY > h + pad || venueCulled(existing, tall, eye?.eye, x, y, z, overlay)) return;

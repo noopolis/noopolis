@@ -10,6 +10,7 @@ import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import {
   engineModule, liveSessionFiles, recordedTick, sessionInput, type LiveSession, type SessionInput,
 } from "../../../../simulation/live/index.ts";
+import { pinLook } from "../../../core/index.ts";
 import { eyeCamera, sceneCamera } from "../../../shared/layout/index.ts";
 import { PEOPLE_SCALE } from "../layout/city-map-levels.ts";
 import { cityMapScene } from "../layout/city-map-scene.ts";
@@ -74,6 +75,17 @@ describe("street walkers LOD and crowd assembly", () => {
     });
     assert.deepEqual(result.robots.map(p => p.id), ["near"]);
     assert.equal(result.drawnDots, 0);
+  });
+
+  it("retains a visible face at arm’s length even when the eye is not following anyone", t => {
+    pinLook("detailed");
+    t.onTestFinished(() => pinLook(null));
+    const camera = eyeCamera([0, 1, 0], 0, 0, 48, 1440, 900);
+    const result = walkers.prepare({
+      camera, walkers: [{ id: "near", at: [0, .33, -.55] }, { id: "behind", at: [0, .33, 1] }],
+      crowd: undefined, recordedCohortMoving: 0, renderTick: 0, overlay: undefined, selectedId: null,
+    });
+    assert.deepEqual(result.robots.map(p => p.id), ["near"]);
   });
 
   it("culls walkers behind an eye-level camera", () => {

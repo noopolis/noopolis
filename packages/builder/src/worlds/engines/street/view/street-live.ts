@@ -90,7 +90,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const canHaveRoadTraffic = Boolean(city.mapCity && architecture !== "roman" && project.behavior !== "behavior/historical-rome");
   const definition = city.mapCity ? cityById(city.mapCity).definition : undefined;
   const roadVehicles = withCarLook(definition?.traffic?.vehicles, project);
-  const looks = liveBodyLooks(project);
+  const looks = liveBodyLooks(project, undefined, city.mapCity);
   let lastSessionTraffic: unknown, roadView: ViewRoadTraffic | null = null;
   const syncRoadView = (traffic: unknown): void => {
     if (!canHaveRoadTraffic || !traffic || traffic === lastSessionTraffic) return;

@@ -191,7 +191,7 @@ export function drawnStreetModel(kind: string, skin: StreetSkin = {}, architectu
     scene.dressed = inventory;
     // The agents' clothes are looks only: the session never builds with them.
     scene.mesh.outfits = societyOutfits(project, skin.characters);
-    scene.mesh.looks = liveBodyLooks(project);
+    scene.mesh.looks = liveBodyLooks(project, undefined, scene.mapCity);
     return scene;
   }
   const model: DrawnSceneBuilder = (project, furniture, includeDistricts) => finishSteps(inSteps(project, furniture, includeDistricts));
