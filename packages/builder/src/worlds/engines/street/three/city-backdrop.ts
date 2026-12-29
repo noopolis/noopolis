@@ -28,6 +28,7 @@ import { drawBuildingsInSteps, shellOf, type BuildingOptions } from "./city-back
 import { ancientFinishes } from "../layout/ancient-finishes.ts";
 import { houseInteriors } from "./city-house-interiors.ts";
 import { landmarkColumnLevel } from "./city-landmark-columns.ts";
+import { detailedRome, laySlopes, MOST_RISE } from "./rome-roofs.ts";
 import { drawRomanFronts } from "./rome-street-dressing.ts";
 import { drawAncientLamps } from "./ancient-night.ts";
 import { hasAncientNight } from "./ancient-props.ts";
@@ -147,6 +148,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   const tiles: TileSource = {
     left: index.left, near: index.near, width: index.width, depth: index.depth,
     ...(map.hasTerrain && { groundFloats: terrainGroundFloats }),
+    ...(map.city === "rome" && { generation: () => Number(detailedRome(map.city)) }),
     ...(usesPhotoFacades && { generation: photoFacadeGeneration, arriving: () => isPhotoFacadeLoading(map.city) }),
     prepare() {
       if (horizonWork) {
@@ -174,12 +176,13 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       },
       {
         size: HOUSE_TILE, from: HOUSES_FROM, standIn: 1, floor: low, ceiling: GROUND_Y + Math.max(top, CROWN + maxTerrain),
-        shadowTop: (column, row) => index.houseTops.get(index.keyAt(HOUSE_TILE, column, row)) ?? low,
+        shadowTop: (column, row) => (index.houseTops.get(index.keyAt(HOUSE_TILE, column, row)) ?? low) + (detailedRome(map.city) ? MOST_RISE : 0),
         box: (column, row) => index.houseBoxes.get(index.keyAt(HOUSE_TILE, column, row)) ?? null,
         build: (column, row) => finishSteps(houseTile(map, index, index.keyAt(HOUSE_TILE, column, row), options)),
         buildInSteps: (column, row) => houseTile(map, index, index.keyAt(HOUSE_TILE, column, row), options),
         // A house beside a photographed one leaves its wall whole where the photo stands further back.
         drawnFrom: (column, row) => {
+          if (map.city === "rome") return detailedRome(map.city);
           const photos = photoFacadeRestoredEdges(map.city), box = photos && index.houseBoxes.get(index.keyAt(HOUSE_TILE, column, row));
           return box && [...photos.keys()].some((b) => {
             const [l, r, n, f] = map.buildings[b]!.box;
@@ -318,5 +321,6 @@ function* houseTile(map: CityMap, index: BackdropIndex, key: number, options: Bu
     yield;
     yield* drawYardStructuresInSteps(sink, map, sheds, [], []);
   }
-  return { flats: sink.result(), ...(sink.props.length && { props: sink.props }), facades: facades.result(), spans, landmarks: sink.landmarks };
+  const flats = detailedRome(map.city) ? laySlopes(sink.result()) : sink.result();
+  return { flats, ...(sink.props.length && { props: sink.props }), facades: facades.result(), spans, landmarks: sink.landmarks };
 }
