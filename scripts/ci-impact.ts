@@ -52,6 +52,7 @@ function addToMapSet(map: Map<string, Set<string>>, key: string, value: string):
 }
 const PLANNER_FIXTURE_TESTS = new Set([
   "scripts/ci-plan.test.ts",
+  "scripts/ci-plan-long.test.ts",
   "scripts/ci-impact.test.ts",
   "scripts/test-plan.test.ts",
 ]);
