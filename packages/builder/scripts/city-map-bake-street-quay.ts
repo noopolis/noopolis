@@ -131,7 +131,7 @@ for (const [key, file] of open) if (file.k) {
   const { bikes } = decoded(key, { k: file.k });
   file.k = file.k.filter((_, i) => {
     const place = bikes[i]!.at as [number, number], body = placedBody(drawnProp(map, bikes[i]!, "bikes"));
-    if (around(...place) && (bodies.meets(body) || byCar(...place) || cornersOf(body).some(([x, z]) => !onBridgeDeck(map, x, z) && (onWater(map, x, z) || ways.onDrivableRoad(x, z))))) { dropped.bikes++; return false; }
+    if (around(...place) && (bodies.meets(body) || byCar(...place) || cornersOf(body).some(([x, z]) => inHouse(x, z) || !onBridgeDeck(map, x, z) && (onWater(map, x, z) || ways.onDrivableRoad(x, z))))) { dropped.bikes++; return false; }
     bodies.add(body);
     return true;
   });
@@ -176,7 +176,7 @@ function dress(quay: Stretch): void {
     if (bodies.meets(body, AIR_M) || moving.meets(body)) return false;
     for (const [px, pz] of cornersOf(body)) {
       const [ps, pt] = along(px, pz);
-      if (barred(px, pz) || ways.onDrivableRoad(px, pz) || ways.onCycleway(px, pz) || ways.onPlatform(px, pz) || (pt < 0 && pt > edgeAt(ps)) || (bike && inHouse(px, pz))) return false;
+      if (barred(px, pz) || ways.onDrivableRoad(px, pz) || ways.onCycleway(px, pz) || ways.onPlatform(px, pz) || (pt < 0 && pt > edgeAt(ps)) || (!kind.startsWith("quay-steps") && inHouse(px, pz))) return false;
     }
     bodies.add(body);
     put(bike ? "k" : "f", kind, x, z, yaw, ground);
