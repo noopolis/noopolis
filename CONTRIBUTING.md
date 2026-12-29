@@ -27,7 +27,8 @@ take the `docs-only` fast path; PRs editing only fast or extended Node test
 files run typecheck plus those exact files once in `gate` without booting the
 four `test` shards; code, deletes, renames, browser tests, tooling, workflows,
 and manual runs execute typecheck in `gate` followed by the four fail-fast
-`test` shards. Preview the CI plan locally before pushing with
+`test` shards. Long tests that the change affects run beside the shards in
+`long` jobs, shared out by `longTestSeconds`. Preview the CI plan locally before pushing with
 `node scripts/ci-plan.ts --base origin/main` and run `pnpm typecheck`.
 Run `pnpm verify` before pushing. The nightly job runs `pnpm verify --browser`
 with `NOOPOLIS_SWIFTSHADER=1` for headless Chrome. Use `pnpm test:browser`
