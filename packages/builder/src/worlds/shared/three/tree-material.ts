@@ -8,6 +8,7 @@ import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk, treePointShader } from "./shader-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
 import { trackTreeLoad } from "./tree-assets.ts";
+import { crownFragmentChunk, crownVertexChunk } from "./tree-crown-chunks.ts";
 import { TreeDraws } from "./tree-draws.ts";
 import type { TreeFrame } from "./tree-field.ts";
 import type { ShadowCaster } from "./sun-shadow-pass.ts";
@@ -27,7 +28,6 @@ uniform mat4 projectionMatrix;
 ${eyeDepthUniform}
 uniform vec2 viewAway;
 uniform float viewTilt;
-uniform vec3 sunDir;
 out vec3 world;
 out vec3 paint;
 out vec2 uv;
@@ -35,6 +35,7 @@ flat out vec3 bark;
 flat out vec4 mask;
 flat out float top;
 ${treePointShader}
+${crownVertexChunk}
 ${skyVertexChunk(true)}
 ${sunVertexChunk()}
 vec3 unpackInk(float v){
@@ -50,6 +51,7 @@ void main(){
   paint=itemInk;
   vec3 p;
   top=0.;
+  vec3 facing=vec3(0.);
   if(card){
 #ifdef TREE_DEPTH
     vec3 front=sunDir;
@@ -66,12 +68,15 @@ void main(){
     p=vec3(turn.x*axis.x-turn.y*axis.z,axis.y,turn.y*axis.x+turn.x*axis.z);
     p+=width*(position.x*right+top*(position.y-.5)*up);
     uv=position.xy+vec2(.5,0.);
+    facing=front;
   }else{
     vec3 point=treePoint(position,itemDeformation,itemGait);
     p=vec3(turn.x*point.x-turn.y*point.z,point.y,turn.y*point.x+turn.x*point.z);
     uv=vec2(color.g,color.b-2.);
-    paint=color.r<0. ? -color.r*itemInk : -color.g*unpackInk(itemPaletteA[int(color.r)-1]);
+    paint=color.r<0. ? -color.r*itemInk : (color.g>0. ? 2.*fract(color.r) : -color.g)*unpackInk(itemPaletteA[int(color.r)-1]);
   }
+  vec2 lean=vec2(turn.x*itemGait.x-turn.y*itemGait.y,turn.y*itemGait.x+turn.x*itemGait.y);
+  if(detailed) crownVertex(p,lean,facing);
   world=itemAtScale.xyz+itemAtScale.w*p;
   sunVertex(world);
 #ifdef TREE_DEPTH
@@ -87,7 +92,6 @@ const fragment = `precision highp float;
 uniform highp sampler2DArray crowns;
 uniform bool baked;
 uniform float detailedBark,amsterdamWater;
-uniform bool darkCrowns;
 in vec3 world;
 in vec3 paint;
 in vec2 uv;
@@ -96,6 +100,7 @@ flat in vec4 mask;
 flat in float top;
 out vec4 fragColor;
 ${lodFadeChunk}
+${crownFragmentChunk}
 #ifndef TREE_DEPTH
 uniform vec3 daylightGain;
 uniform float nightGlow;
@@ -125,11 +130,11 @@ void main(){
     float shade=mask.z<.5 ? 0. : mask.z<1.5 ? field.g : field.b;
     leaf=shade>.19;
     if(!leaf && field.r<.16) discard;
-    ink=leaf ? paint*max(.73,1.4*shade) : bark*max(.6,1.4*field.r);
+    ink=leaf ? paint*(detailed ? .5+.75*shade : max(.73,1.4*shade)) : bark*max(.6,1.4*field.r);
   }else if(mask.x>1.5 && baked){
-    vec2 spray=texture(crowns,vec3(uv,mask.y)).rg;
+    vec2 spray=detailed ? crownSpray(uv,mask.y) : texture(crowns,vec3(uv,mask.y)).rg;
     if(spray.r<.38) discard;
-    ink*=.82+.45*spray.g;
+    ink*=detailed ? spray.g : .82+.45*spray.g;
   }
 #ifdef TREE_DEPTH
   fragColor=vec4(0.);
@@ -156,10 +161,19 @@ void main(){
   // Translucent sprays catch light on both sides. A card carries baked canopy shading.
   float light=card ? .56 : leaf ? .39+.49*abs(ndl) : max(0.,ndl);
   sunShadowSoft=leaf ? .38 : .08;
-  vec3 c=sunShadeWithN(ink,light,sunShadowAt(light),normal);
+  vec3 base=ink;
+  if(detailed && leaf){
+    vec3 q=crown;
+    if(card) q+=crownFront*sqrt(max(0.,1.-dot(q,q)))*.9;
+    vec2 reach=mix(crownLight(q,world),vec2(1.),nightGlow);
+    base=mix(crownInk(ink),ink,nightGlow)*reach.y;
+    light=(card ? .62 : .3+.6*abs(ndl))*reach.x/reach.y;
+    sunShadowSoft=.2;
+  }
+  vec3 c=sunShadeWithN(base,light,sunShadowAt(light),normal);
   // By night the leaves shade each other and their wood, so little of the sky gets into a crown, and the eye sees no
   // green in it. Lamps still light the leaves next to them.
-  if(darkCrowns && nightGlow>0.) c=mix(c,leaf ? dot(c,vec3(.299,.587,.114))*vec3(.56,.65,.76) : c*.6,nightGlow);
+  if(detailed && nightGlow>0.) c=mix(c,leaf ? dot(c,vec3(.299,.587,.114))*vec3(.56,.65,.76) : c*.6,nightGlow);
   if(nightGlow>0.) c+=ink*(lampLight(lightAt(world))+responseLight(world))*nightGlow;
   fragColor=vec4(skyTint(c),1.);
 #endif
@@ -169,7 +183,7 @@ export class TreeLayer extends TreeDraws {
   private readonly atlas = { value: null as Texture | null };
   private readonly baked = { value: false };
   private readonly detailedBark = { value: 0 };
-  private readonly darkCrowns = { value: false };
+  private readonly detailed = { value: false };
   private started = false;
   private disposed = false;
   readonly colour: RawShaderMaterial;
@@ -179,7 +193,7 @@ export class TreeLayer extends TreeDraws {
     super();
     const common = {
       vertexShader: vertex, fragmentShader: fragment, glslVersion: GLSL3, side: DoubleSide, blending: NoBlending,
-      uniforms: { ...scene.uniforms, crowns: this.atlas, baked: this.baked, detailedBark: this.detailedBark, darkCrowns: this.darkCrowns },
+      uniforms: { ...scene.uniforms, crowns: this.atlas, baked: this.baked, detailedBark: this.detailedBark, detailed: this.detailed },
     };
     this.colour = new RawShaderMaterial(common);
     this.depth = new RawShaderMaterial({ ...common, uniforms: { ...common.uniforms }, defines: { TREE_DEPTH: 1 }, colorWrite: false,
@@ -193,7 +207,7 @@ export class TreeLayer extends TreeDraws {
   }
 
   emit(renderer: WebGLRenderer, frame: TreeFrame | null | undefined, emit: (g: BufferGeometry, m: Material) => void, casters: ShadowCaster[], look: RenderLook = "current"): void {
-    this.darkCrowns.value = look === "detailed";
+    this.detailed.value = look === "detailed";
     if (frame) this.prepare(renderer);
     for (const geometry of this.draw(frame ?? null)) {
       if (!this.visibility || this.visibility.visible(geometry)) emit(geometry, this.colour);

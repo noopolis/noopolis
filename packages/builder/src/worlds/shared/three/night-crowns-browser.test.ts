@@ -60,6 +60,9 @@ test("an unlit crown is a dark shape before the night sky in Detailed look and s
   await page.addScriptTag({ content: bundle.outputFiles[0]!.text });
   const results = await page.evaluate<ReturnType<typeof sample>>("window.sample()");
   const bright = (c: number[]) => .299 * c[0]! + .587 * c[1]! + .114 * c[2]!;
+  // The Detailed crown shades itself: at noon it is clearly darker than the plain one.
+  const noon = (look: RenderLook) => bright(results.find((x) => x.look === look && x.minute === 720)!.crown);
+  expect(noon("detailed")).toBeLessThan(.85 * noon("current"));
   for (const { look, minute, error, crown, sky } of results) {
     const scenario = JSON.stringify({ look, minute, crown, sky });
     if (process.env.SHOW) console.log(scenario);
