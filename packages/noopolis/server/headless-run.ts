@@ -7,12 +7,12 @@ import { pathToFileURL } from "node:url";
 import { liveChecks, openDesign } from "@noopolis/builder/export";
 import {
   boardingLines, createEncounterTracker, isBodyAct, liveSessionFiles, MAX_WORLD_TICKS, placeBuildings, sessionInput,
-  type LiveSession, type LiveStep, type SessionInput,
+  type BodyAct, type LiveSession, type LiveStep, type SessionInput,
 } from "@noopolis/builder/live";
 import { registryDocument } from "@noopolis/builder/presets";
 import {
   headlessSocietyInput, loadMindModule, pageMarks, resetMemoryBanks, societyModule, startSociety,
-  type CouncilMode, type MindConfigInput, type RunModel, type SocietyModule, type WorldObservation,
+  type CouncilMode, type MindConfigInput, type RunModel, type SocietyEvent, type SocietyModule, type WorldObservation,
 } from "@noopolis/builder/society";
 import { householdActivity, householdSleep } from "@noopolis/builder/worlds";
 import {
@@ -36,6 +36,9 @@ export interface HeadlessUsageSummary {
   cacheHitRate: number;
   totalMs: number;
   byPurpose: Record<string, number>;
+  /** The simulated latency per call and the ticks it held minds back, when a run asks for it. */
+  latencyMs?: number;
+  latencyTicks?: number;
 }
 
 export interface HeadlessOptions {
@@ -54,6 +57,9 @@ export interface HeadlessOptions {
   historyWakes?: number;
   model: { kind: "test" } | { kind: "endpoint"; baseUrl: string; model: string; apiKey?: string };
   includePrivate?: boolean;
+  /** Simulated time each model call takes, in milliseconds: the world moves on and the answer lands late, as in the
+   * browser. 0 (the default) holds the clock. `NOOPOLIS_SIM_LATENCY_MS` sets it too. */
+  simLatencyMs?: number;
 }
 
 const runModel = (choice: HeadlessOptions["model"], options: Pick<HeadlessOptions, "caller" | "historyWakes">): RunModel => choice.kind === "test"
@@ -153,6 +159,51 @@ function observations(project: Society, input: SessionInput): (step: LiveStep) =
   };
 }
 
+const ROOM_OF_ACTIVITY: Readonly<Record<string, string>> = {
+  sleep: "bedroom", nap: "bedroom", bedroom: "bedroom", read: "bedroom", bath: "bathroom", kitchen: "kitchen", cook: "kitchen",
+  work: "kitchen", eat: "kitchen", stove: "kitchen", fridge: "kitchen", sink: "kitchen", tinker: "kitchen",
+};
+
+/** What each body is doing indoors, for the recorded frames: a mind's own room, act and sleep first, its household's day otherwise. */
+function indoorRecorder(project: Society) {
+  const dayActivity = householdActivity(project), daySleep = householdSleep(project);
+  const homes = new Set(project.teams.filter((team) => team.groupType === "Household").map((team) => team.id));
+  const rooms = new Map<string, { place: string; room: string }>(), sleeping = new Map<string, boolean>();
+  const acts = new Map<string, { place: string; room: string; activity: string; untilSec: number }>();
+  let nowSec = 0;
+  return {
+    at(simTimeSec: number): void { nowSec = simTimeSec; },
+    note(event: SocietyEvent): void {
+      if (event.kind === "spot") {
+        rooms.set(event.agent, event);
+        if (acts.get(event.agent)?.room !== event.room) acts.delete(event.agent);
+      } else if (event.kind === "sleep") {
+        sleeping.set(event.agent, event.asleep);
+        if (event.asleep) { rooms.delete(event.agent); acts.delete(event.agent); }
+      } else if (event.kind === "home-action") {
+        const { place, room } = event;
+        rooms.set(event.agent, { place, room });
+        acts.set(event.agent, { place, room, activity: (event.action + " " + event.prop).trim(), untilSec: nowSec + event.durationSec });
+      }
+    },
+    /** The frame with `room`, `sleeping` and `activity` on every agent; null where a body on the move has none. */
+    frame(frame: LiveStep["frame"], minute: number) {
+      return {
+        ...frame,
+        agents: frame.agents.map((agent) => {
+          const { id, place } = agent;
+          if (place === undefined) return { ...agent, room: null, sleeping: false, activity: agent.to === undefined ? null : "walking" };
+          const asleep = sleeping.get(id) ?? daySleep(id, place, minute);
+          const own = rooms.get(id), act = acts.get(id), routine = homes.has(place) ? dayActivity(id, place, minute) : undefined;
+          const room = asleep ? "bedroom" : own?.place === place ? own.room : routine ? ROOM_OF_ACTIVITY[routine] ?? "living room" : null;
+          const doing = act?.place === place && act.untilSec > nowSec ? act.activity : null;
+          return { ...agent, room, sleeping: asleep, activity: asleep ? "sleep" : doing ?? (sleeping.has(id) ? null : routine ?? null) };
+        }),
+      };
+    },
+  };
+}
+
 async function execute(options: HeadlessOptions) {
   if (options.ticks !== undefined && options.days !== undefined) throw Error("Choose either ticks or days.");
   for (const key of ["ticks", "days", "beatTicks", "simSecondsPerTick", "historyWakes"] as const) {
@@ -162,6 +213,8 @@ async function execute(options: HeadlessOptions) {
   if (options.startMinute !== undefined && (!Number.isSafeInteger(options.startMinute) || options.startMinute < 0 || options.startMinute >= 1440)) {
     throw Error("Expected an integer in 0..1439 for startMinute");
   }
+  const simLatencyMs = options.simLatencyMs ?? Number(process.env["NOOPOLIS_SIM_LATENCY_MS"] ?? 0);
+  if (!Number.isSafeInteger(simLatencyMs) || simLatencyMs < 0) throw Error("Expected a whole number of milliseconds for simLatencyMs");
   const { project: rawProject, root } = await design(options.target);
   const llmSet = options.llmAgents?.length ? new Set(options.llmAgents) : undefined;
   const project: Society = llmSet
@@ -179,10 +232,12 @@ async function execute(options: HeadlessOptions) {
   const councilMode: CouncilMode = options.councilMode ?? (options.model.kind === "endpoint" ? "selective" : "always");
   const info = { projectId: project.id, seed, createdAt: new Date().toISOString(), simSecondsPerTick, model: { source: model.source, model: model.model } };
   const byPurpose: Record<string, number> = {};
-  let callCount = 0, inputTokens = 0, outputTokens = 0, cacheReadTokens = 0, cacheWriteTokens = 0, totalMs = 0;
+  let callCount = 0, inputTokens = 0, outputTokens = 0, cacheReadTokens = 0, cacheWriteTokens = 0, totalMs = 0, latencyTicks = 0;
   const recorded = await recordRun(outDir, options.includePrivate ?? false, info, async (append) => {
     const session = await openSession(settings, input);
-    const observe = observations(project, input);
+    const observe = observations(project, input), indoors = indoorRecorder(project);
+    // Bodies act on an answer only once it has arrived.
+    let waiting: { due: number; act: BodyAct }[] = [], tick = 0, busyUntil = 0;
     resetMemoryBanks();
     const base = societyModule({ ...await loadMindModule() });
     const mind: SocietyModule = { ...base, openBrowserMemory: (opts) => base.openBrowserMemory({ ...opts, ledger: "memory" }) };
@@ -192,20 +247,27 @@ async function execute(options: HeadlessOptions) {
       ...spec, models, narrator: model, local: null, marks: pageMarks(), seed, beatMs: 0, councilMode,
       ...(options.mindConfig && { mindConfig: options.mindConfig }),
       post(event) {
+        indoors.note(event);
         if (event.kind !== "act" || !event.go || !event.agent) return;
         const act = { actor: event.agent, ...event.go };
-        if (isBodyAct(act)) session.act?.([act]);
+        if (!isBodyAct(act)) return;
+        if (simLatencyMs) waiting.push({ due: tick, act });
+        else session.act?.([act]);
       },
     });
     let checkedCalls = 0;
     const measure = createLedgerMeasureReducer();
     try {
       for (let index = 0; index < totalTicks; index++) {
-        const result = session.step();
+        tick = index;
+        const due = waiting.filter((entry) => entry.due <= index).map((entry) => entry.act);
+        waiting = waiting.filter((entry) => entry.due > index);
+        if (due.length) session.act?.(due);
+        const result = session.step(), seen = observe(result), callsBefore = callCount;
         measure.ingestFrame(result.frame as unknown as MeasureFrameInput);
-        await append(formatWorldFrameLine(result.frame.tick, result.frame));
-        society.observe(observe(result));
-        if (index > 0 && index % beatTicks === 0) society.step();
+        indoors.at(seen.simTimeSec ?? 0);
+        society.observe(seen);
+        if (index > 0 && index % beatTicks === 0 && index >= busyUntil) society.step();
         await society.idle();
         // A provider failure can finish a turn without rejecting idle(). Never seal that as a successful run.
         for (;;) {
@@ -228,6 +290,15 @@ async function execute(options: HeadlessOptions) {
             throw Error("Model call failed at tick " + result.frame.tick + (status ? " (HTTP " + status + ")" : ""));
           }
         }
+        // Recorded once the tick's minds have settled, so tick 0 already shows who is asleep and in which room.
+        await append(formatWorldFrameLine(result.frame.tick, indoors.frame(result.frame, seen.minute)));
+        if (simLatencyMs && callCount > callsBefore) {
+          // Minds think side by side, so one round costs one call's latency.
+          const late = Math.ceil(simLatencyMs / 1000 / simSecondsPerTick);
+          busyUntil = index + late;
+          latencyTicks += late;
+          for (const entry of waiting) if (entry.due === index) entry.due = busyUntil;
+        }
         if (result.done) break;
       }
     } finally {
@@ -244,7 +315,7 @@ async function execute(options: HeadlessOptions) {
       const usageSummary: HeadlessUsageSummary = {
         calls: callCount, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens,
         cacheHitRate: inputTokens > 0 ? Number((cacheReadTokens / inputTokens).toFixed(4)) : 0,
-        totalMs: Math.round(totalMs), byPurpose,
+        totalMs: Math.round(totalMs), byPurpose, ...(simLatencyMs > 0 && { latencyMs: simLatencyMs, latencyTicks }),
       };
       files.push(
         ...privateFiles,
@@ -257,7 +328,7 @@ async function execute(options: HeadlessOptions) {
   const usage: HeadlessUsageSummary = {
     calls: callCount, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens,
     cacheHitRate: inputTokens > 0 ? Number((cacheReadTokens / inputTokens).toFixed(4)) : 0,
-    totalMs: Math.round(totalMs), byPurpose,
+    totalMs: Math.round(totalMs), byPurpose, ...(simLatencyMs > 0 && { latencyMs: simLatencyMs, latencyTicks }),
   };
   return { ...recorded, usage };
 }

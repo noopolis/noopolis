@@ -86,7 +86,7 @@ export function parseRunArgs(argv: string[]): HeadlessOptions {
       days: string, ticks: string, seed: string, out: string, endpoint: string, model: string, "api-key": string,
       caller: string, "council-mode": string, "history-wakes": string, "start-minute": string, "llm-agents": string,
       "mind-preset": string, psyche: string, deliberation: string,
-      "test-model": { type: "boolean" }, "beat-ticks": string, "sim-seconds-per-tick": string, "include-private": { type: "boolean" },
+      "test-model": { type: "boolean" }, "beat-ticks": string, "sim-seconds-per-tick": string, "sim-latency-ms": string, "include-private": { type: "boolean" },
     },
   });
   const [target, ...extra] = positionals;
@@ -137,6 +137,12 @@ export function parseRunArgs(argv: string[]): HeadlessOptions {
     };
   }
   if (values["include-private"]) options.includePrivate = true;
+  if (values["sim-latency-ms"] !== undefined) {
+    const ms = Number(values["sim-latency-ms"]);
+    if (!/^\d+$/u.test(values["sim-latency-ms"]) || !Number.isSafeInteger(ms) || ms < 0)
+      throw Error("Expected a non-negative integer for --sim-latency-ms");
+    options.simLatencyMs = ms;
+  }
   const numbers = [["days", "days"], ["ticks", "ticks"], ["beat-ticks", "beatTicks"], ["sim-seconds-per-tick", "simSecondsPerTick"], ["history-wakes", "historyWakes"]] as const;
   for (const [flag, key] of numbers) {
     const value = values[flag];

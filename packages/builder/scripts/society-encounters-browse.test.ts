@@ -328,3 +328,29 @@ describe("supermarket aisle acoustics", () => {
     expect(holdsForAgent(world.shopFloor(world.placeOf("nico"))!, "Lucía Vega")).toEqual([]);
   });
 });
+
+it("keeps room walks timed across calls and transfers a branded grocery by short name", async () => {
+  const { clock, where, call, world } = shopFixture();
+  for (const id of ["lucia", "rosa"]) where[id] = { moving: false, place: "home-vega" };
+  world.settle(new Map());
+  world.of("rosa").spot = "sofa";
+  await call("lucia", "go", { to: "bathroom" });
+  clock.simTimeSec += 9;
+  expect(await call("lucia", "go", { to: "kitchen" })).toContain("still walking");
+  clock.simTimeSec++;
+  await call("lucia", "go", { to: "sewing table" });
+  expect(world.roomOf("lucia")).toBe("living room");
+  clock.simTimeSec += 10;
+  world.addItem("lucia", { id: "bag", label: "Pureza 0000 flour", kind: "goods", count: 1 });
+  expect(await call("lucia", "hand", { item: "Flour", to: "Rosa" })).toContain("hold out");
+  expect(await call("rosa", "take", { item: "flour" })).toContain("Pureza");
+  expect(world.of("lucia").items.some(item => item.id === "bag")).toBe(false);
+  expect(world.of("rosa").items.filter(item => item.id === "bag")).toHaveLength(1);
+});
+
+it("keeps companions in earshot on a shared route without live proximity samples", async () => {
+  const { where, world, call } = shopFixture();
+  where["lucia"] = { moving: true, to: "dia-market", nearby: [] };
+  world.walkWith("lucia", "dia-market", ["rosa"]);
+  expect(await call("lucia", "say", { text: "Ready?" })).toContain("Rosa");
+});

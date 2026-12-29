@@ -43,7 +43,15 @@ export function mindHomeAction(agent: string, place: string | undefined): MindHo
   return entry;
 }
 
-const homeSpots = new Map<string, HomeSpotEntry>();
+interface Transition extends HomeSpotEntry { prevRoom: MindHouseRoom; changedAtMin: number; prevAction?: MindHomeAction }
+const homeSpots = new Map<string, HomeSpotEntry | Transition>();
+
+export function mindHomeTransition(agent: string, place: string | undefined): Transition | undefined {
+  const entry = homeSpots.get(agent);
+  if (!entry || entry.place !== place || !("prevRoom" in entry)) return undefined;
+  const age = (currentSimSec ?? 0) - entry.changedAtMin * 60;
+  return age >= -1e-6 && age <= 40 ? entry : undefined;
+}
 const venueSpots = new Map<string, VenueSpotEntry>();
 const sleepOverrides = new Map<string, boolean>();
 
@@ -61,10 +69,15 @@ export function toHouseRoomType(room: string | undefined): MindHouseRoom | undef
 export function noteMindHomeSpot(agent: string, place: string, room: string): void {
   if (!agent || !place || !room) return;
   const mapped = toHouseRoomType(room);
-  const current = homeActions.get(agent);
+  const current = mindHomeAction(agent, place);
   if (current && (current.place !== place || current.room !== mapped)) homeActions.delete(agent);
   if (mapped) {
-    homeSpots.set(agent, { place, room: mapped });
+    const prev = homeSpots.get(agent);
+    if (prev?.place !== place || prev.room !== mapped) {
+      homeSpots.set(agent, prev?.place === place && currentSimSec !== undefined
+        ? { place, room: mapped, prevRoom: prev.room, changedAtMin: currentSimSec / 60, ...(current && { prevAction: current }) }
+        : { place, room: mapped });
+    }
     venueSpots.delete(agent);
   } else {
     venueSpots.set(agent, { place, spot: room.trim().toLowerCase() });

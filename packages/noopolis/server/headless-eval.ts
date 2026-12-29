@@ -116,7 +116,7 @@ export async function evalHeadlessRun(options: EvalOptions): Promise<HeadlessEva
     run,
     packPath,
     evaluation,
-    ...(options.includeScreenplay ? { screenplay: renderScreenplay(trace, { maxLines: 160 }) } : {}),
+    ...(options.includeScreenplay ? { screenplay: renderScreenplay(trace, { maxLines: 380 }) } : {}),
   };
   if (options.judge && evaluation.rubrics.length) {
     report.rubricVerdicts = [];

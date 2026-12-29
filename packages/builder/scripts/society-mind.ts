@@ -1,3 +1,4 @@
+import { staleSpeech } from "./society-walking-party.ts";
 import { networkName, paymentsSince, phoneRoom as roomOf, placeRoom, reachableNetworks, tillOf, wakeParts, type AttachedBundle, type CivicView, type Clothes, type ContagionConfig, type DressRules, type Holding, type LiveEdit, type NetworkSpec, type WeatherNow } from "@noopolis/model";
 import { bodyPrompt, goOrWait, mechanicalAction, narratorPrompt, narratorSystem, placeName, type AgentMindSpec, type BodyAction, type BodyGo, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
 import { addMemory, agentMemory, memoryLedgerText, openBanks } from "./society-memory.ts";
@@ -150,9 +151,10 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       followTarget: (id) => resolveFollowTarget(id, world, companions),
       board: (id, line, name) => { decided.set(id, { kind: "board", line, text: "walks to the stop for the " + name, reason: "its own decision" }); },
       leave: leaveAt,
-      acted: (id, text) => { if (!stopped) post({ kind: "act", agent: id, body: spec.body, text, reason: "its own decision", beat, time: view.time }); },
+      acted: (id, text) => { cognition.remember(id, text); if (!stopped) post({ kind: "act", agent: id, body: spec.body, text, reason: "its own decision", beat, time: view.time }); },
       said: (id, place, text, manner, heardDetails) => {
         const passing = place.startsWith("passing:");
+        cognition.rememberDialog(id, 'said "' + text + '"'); for (const h of heardDetails ?? []) if (h.band !== "gist") cognition.rememberDialog(h.agent, world.nameOf(id) + ' said "' + h.text + '"');
         if (!passing) transcript(id, place, text);
         if (heardDetails && !passing) bridge.onSaid(id, place, text, heardDetails);
         const where = passing ? place.slice("passing:".length) : placeName(view, place);
@@ -160,7 +162,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
         if (!stopped) post({ kind: "say", agent: id, place, where, text, beat, time: view.time, ...manner, reason: "its own decision" });
       },
       wake: (id, why) => { wakeAgent(id, why); },
-      phoned: (from, to, text) => { bridge.onPhone(from, to); cognition.onPhone(to, text); },
+      phoned: (from, to, text) => { cognition.rememberDialog(from, 'texted ' + world.nameOf(to) + ': "' + text + '"'); cognition.rememberDialog(to, world.nameOf(from) + ' texted: "' + text + '"'); bridge.onPhone(from, to); cognition.onPhone(to, text); },
       handed: (from, to, item) => bridge.onHand(from, to, item),
       onSpot,
       onHomeAction: (agent, place, room, prop, action, durationSec) => {
@@ -177,14 +179,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
         seenInspects.add(key);
         void flight.track(addMemory(mind, id, memoryLine)).catch(() => undefined);
       },
-      staleSay: (id) => {
-        const snap = wakeSnap.get(id);
-        if (!snap) return undefined;
-        if (!snap.place) return world.passingNear(id).length ? undefined : "You already walked past.";
-        if (view.where(id).place !== snap.place) return "You already moved on.";
-        if (view.simTimeSec !== undefined && snap.simSec !== undefined && view.simTimeSec - snap.simSec > 120) return "The moment passed.";
-        return undefined;
-      },
+      staleSay: id => staleSpeech(wakeSnap.get(id), view, world.passingNear(id), id),
     }, spec.id);
     const contacts = agents.filter((agent) => agent.id !== spec.id).map((agent) => agent.name + " @" + (world.handles.get(agent.id) ?? agent.id)).join(", ");
     const bank = agentMemory(mind, spec.id);
@@ -248,6 +243,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   // Two who walk together leave at once. Inside its own turn the decision is kept too, and `last` stops it going out twice.
   const companions = createCompanionSync({ world, view, wake: (id, why) => { world.notify(id, why + "."); }, dispatchGo: (id, to, atOnce, withIds) => {
     const spec = agents.find((agent) => agent.id === id), action: BodyAction = { kind: "go", to, ...(withIds?.length && { with: [...withIds] }), text: "walks to " + placeName(view, to), reason: "its own decision" };
+    world.walkWith(id, to, withIds); cognition.remember(id, action.text + (withIds?.length ? " with " + withIds.map(world.nameOf).join(", ") : ""));
     last.delete(id); if (wakeSnap.has(id)) decided.set(id, action);
     if (atOnce && spec && !stopped) acted(spec, action, beat, "together-");
   } });
@@ -353,8 +349,9 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       world.clock(tickNow);
       // Initial placement resets indoor spots, so assign waking rooms after it.
       if (first) world.settle(new Map());
-      sleepBridge.step(); cognition.step();
+      sleepBridge.step();
       if (!first) world.settle(before);
+      cognition.step();
       companions.flush(clockSec(view));
       const beforePay = world.record.length;
       if (!stopped) payday(next.minute, tickNow);

@@ -400,8 +400,8 @@
                 "studio"
               ],
               "signs": [
-                "On the chair: Nico's red Día smock and printed essential-worker transit permit.",
-                "On the small desk: a worn football almanac, a thermometer, and his Día shift roster.",
+                "A reminder on the chair: essential workers must show a valid permit in transit.",
+                "On the small desk: his Día shift roster and a reminder to check for fever before work.",
                 "Across from the sofa: a television left low on the evening news while he cooks noodles."
               ],
               "quiet": 0.9
@@ -1841,6 +1841,13 @@
             "kind": "tool",
             "label": "book",
             "count": 1
+          },
+          {
+            "id": "elena-mate",
+            "kind": "goods",
+            "label": "mate thermos",
+            "count": 3,
+            "use": "drink"
           }
         ],
         "appearance": {

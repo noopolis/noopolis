@@ -3,7 +3,7 @@ import { houseRoutineSpot, liveHomeActivity } from "./house-routines.ts";
 import type { LocatedSite } from "./live-anchor-types.ts";
 import type { WalkFloor } from "./indoor-walk.ts";
 import {
-  clearMindHomeSpots, isMindControlled, mindHomeAction, mindHomeRoom, mindSleepOverride,
+  clearMindHomeSpots, isMindControlled, mindHomeAction, mindHomeRoom, mindHomeTransition, noteMindSimTime, mindSleepOverride,
   noteMindControlled, noteMindHomeAction, noteMindHomeSpot, noteMindSleep,
 } from "./mind-home-spots.ts";
 
@@ -61,4 +61,17 @@ test("the kettle anchors the body at the stove and reading on the sofa keeps the
   expect(spot()?.at).toEqual([2, 0, 0]);
   noteMindHomeAction("a", "flat", "living room", "sofa", "read");
   expect(spot()).toMatchObject({ room: "living", rest: { act: "read" } });
+});
+
+test("a same-room action preserves the original change time and origin", () => {
+  noteMindControlled(["a"]);
+  noteMindSleep("a", false, "flat");
+  noteMindSimTime(451 * 60 + 3);
+  noteMindHomeSpot("a", "flat", "kitchen");
+  noteMindSimTime(451 * 60 + 5);
+  noteMindHomeAction("a", "flat", "kitchen", "sink", "wash hands");
+  expect(mindHomeTransition("a", "flat")).toEqual({ place: "flat", prevRoom: "bedroom", room: "kitchen", changedAtMin: 451.05 });
+  expect(mindHomeTransition("a", "other")).toBeUndefined();
+  noteMindSleep("a", true);
+  expect(mindHomeTransition("a", "flat")).toBeUndefined();
 });

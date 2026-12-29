@@ -2,6 +2,7 @@ schema: noopolis.behavior-eval.v1
 id: cognitive-realism-v1
 name: Cognitive Architecture & Embodied Human Realism
 passScore: 75
+minCoverage: 0.6
 
 # Declarative rule pack evaluating embodied everyday realism PLUS dual-process cognition
 # (selective System 2 deliberation, surprise-gated reflection, home prop agency, zero thought-jargon leaks).
@@ -18,11 +19,9 @@ rules:
     source: Physical embodiment invariant
     stream: speech
     when:
-      kind: say
-      volume: normal
-      sameRoomAwake: { eq: 0 }
+      isSolo: true # the classifier floorplan-render.ts draws as "! SOLO"
     forbid: true
-    maxRate: 0.05
+    maxCount: 0
 
   - id: no-meta-or-robotic-leaks
     name: Zero AI/meta/schedule-leak phrasing
@@ -144,6 +143,7 @@ rules:
       stream: action
       where:
         verb: [say, wait, go]
+        ok: true
     withinSec: 90
     sameAgent: true
     minPassRate: 0.75
@@ -159,24 +159,24 @@ rules:
     stream: action
     where:
       verb: wait
+      reason: { exists: false } # a wait for something is a task, not a silence
     metric: count
     min: 1
 
   # ── 3. COGNITIVE REALISM & DUAL-PROCESS CHECKS ──────────────────────────────
-  - id: s2-selective-deliberation
-    name: System 2 deep deliberation fires selectively rather than never or on every beat
+  - id: s2-rate-healthy
+    name: System 2 fires selectively, neither never, nor on every beat, nor as a token share
     kind: distribution
     category: mind
     severity: major
     weight: 2
     source: Dual-process selective S2 budget
     stream: mind
-    where:
-      kind: deliberation
-      mode: s2
-    metric: count
+    metric: s2-rate-healthy
     min: 1
     max: 40
+    minShare: 0.04
+    minShareSamples: 20
 
   - id: surprise-triggers-s2
     name: High prediction-error surprise (>= 0.45) engages System 2 reflection within 60s
@@ -214,7 +214,44 @@ rules:
     metric: count
     min: 1
 
-  # ── 4. COGNITIVE ETHOLOGY SCREENPLAY RUBRIC ─────────────────────────────────
+  # ── 4. WHAT A VIEWER SEES: FAILED ACTS, STATUES & TELEPORTS ─────────────────
+  - id: verb-failure-rate
+    name: The world refuses at most 12% of attempted verbs
+    kind: distribution
+    category: action
+    severity: major
+    weight: 2
+    source: Affordance grounding (ghost props, broken handoffs, speech after walking past)
+    stream: action
+    metric: verb-failure-rate
+    max: 0.12
+
+  - id: no-ultrafast-room-teleport
+    name: Nobody changes rooms again within 10 seconds
+    kind: distribution
+    category: spatial
+    severity: major
+    weight: 2
+    source: Indoor walking speed
+    stream: state
+    metric: no-ultrafast-room-teleport
+    windowSec: 10
+    max: 0
+
+  - id: max-awake-idle-gap
+    name: No awake resident stands frozen for more than 11 minutes
+    kind: distribution
+    category: temporal
+    severity: critical
+    weight: 3
+    gate: true
+    source: Viewer-visible stillness
+    stream: state
+    metric: max-awake-idle-gap
+    minDurationSec: 720
+    max: 660
+
+  # ── 5. COGNITIVE ETHOLOGY SCREENPLAY RUBRIC ─────────────────────────────────
   - id: cognitive-ethology-rubric
     name: Cognitive Ethology & Embodied Depth Judge
     kind: rubric
@@ -222,13 +259,15 @@ rules:
     weight: 3
     minimum: 70
     slice:
-      maxLines: 140
+      maxLines: 380
     prompt: |
       You are a cognitive ethologist and documentary director auditing a stage-directed screenplay
       that shows both observable physical/spoken behavior AND private internal mind traces
       (S2 reflections, high surprise spikes, REM dreams, and belief revisions).
       Evaluate whether the private cognition produces wiser, subtler, more genuinely human behavior
-      without ever leaking internal jargon or sounding robotic:
+      without ever leaking internal jargon or sounding robotic.
+      The first line gives the real run length, active share, failed verbs and who stood idle: weigh that stillness and
+      every "(failed: ...)" line as things a viewer would see, and never read distant timestamps as one continuous scene.
       1) Spatial & Physical Plausibility: Do room transitions, closed doors, prop uses, sleep states, stairs, and shop browsing align with real bodies?
       2) Emotional & Temporal Pacing: Are wake-ups, pauses, silences, and emotional shifts unhurried and organic?
       3) Casual Natural Voice: Do residents speak like distinct ordinary people with subtext and zero robotic/therapeutic clichés?

@@ -2,13 +2,14 @@
 // Daimon owns their names, argument shapes and descriptions, the same every turn for every agent; this file is the
 // browser world's port behind them. Only the targets change, and they live in the wake text, not in the schemas.
 // Out of reach is an answer, not a missing tool: a verb that cannot happen says why in plain words.
-import { findItem, isVolume, MOLTNET, networkName, readItemRef, reachableNetworks, removeItem, type NetworkReach, type NetworkSpec } from "@noopolis/model";
+import { isVolume, MOLTNET, networkName, reachableNetworks, type NetworkReach, type NetworkSpec } from "@noopolis/model";
 import type { AgentTool, MoltnetTransport, SocietyModule } from "./society-payload.ts";
 import type { HeardDetail, World } from "./society-world.ts";
 import { networkRoom } from "./society-networks.ts";
 import { parseCompanionGo } from "./society-companions.ts";
 import { homeRoomOf, resolveHomeRoom } from "./society-home-rooms.ts";
-import { basketTotal, collectHold, holdsForAgent, inspectShopSection, pickShelfItem, resolveShopSection, returnBasketItem } from "./society-shop-browse.ts";
+import { basketTotal, inspectShopSection, resolveShopSection } from "./society-shop-browse.ts";
+import { handoffTools } from "./society-handoff.ts";
 import { useThing, type UseHooks } from "./society-use.ts";
 
 export const VERBS = ["read", "say", "go", "leave", "wait", "use", "hand", "take"] as const;
@@ -158,6 +159,10 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       return heardBy.length ? "Said aloud. Within earshot: " + heardBy.map(world.nameOf).join(", ") + "." : "Said aloud. Nobody is close enough to hear.";
     };
 
+  const walking = () => {
+    const elapsed = world.seconds() - (world.roomWalks.get(agentId) ?? -Infinity);
+    return elapsed >= 0 && elapsed < 10;
+  };
   const go: Handler = (params) => {
       const asked = parseCompanionGo(str(params, "to"), who), to = asked.placeQuery;
       const companionIds = (asked.companionIds ?? []).filter((id) => id !== agentId), [companionId] = companionIds;
@@ -219,13 +224,15 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       if (place && homeRoom) {
         const agent = me();
         if (world.roomOf(agentId) === homeRoom && !agent.outside && agent.spot !== "doorway") return "You are already in the " + homeRoom + ".";
+        if (walking()) return "You are still walking to the " + agent.spot + ".";
         if (homeRoom === "bathroom") {
           const occupant = [...world.state.keys()].find((other) => other !== agentId && !world.sleeping(other) && world.placeOf(other) === place && world.roomOf(other) === "bathroom");
           if (occupant) { options.onBlocked?.(agentId, "bathroom door shut"); return "The bathroom door is shut — " + world.nameOf(occupant) + " is inside."; }
         }
+        world.roomWalks.set(agentId, world.seconds());
         Object.assign(agent, { spot: homeRoom, since: world.time(), outside: false, sitting: false });
         world.offers = world.offers.filter((offer) => offer.from !== agentId && offer.to !== agentId);
-        world.log("spot", { agent: agentId, place: place.id, spot: homeRoom });
+        world.log("spot", { agent: agentId, place: place.id, spot: homeRoom, room: homeRoom, durationSec: 10 });
         options.onSpot?.(agentId, place.id, homeRoom);
         options.acted(agentId, "walks into the " + homeRoom);
         const present = [...world.state.keys()].filter((other) => other !== agentId && world.placeOf(other) === place && world.roomOf(other) === homeRoom);
@@ -238,10 +245,16 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       if (place && spot) {
         const agent = me();
         if (agent.spot === spot && !agent.outside) return "You are already at the " + spot + ".";
+        const room = homeRoomOf(place.kind, spot);
+        if (room && room !== world.roomOf(agentId)) {
+          if (walking()) return "You are still walking to the " + agent.spot + ".";
+          world.roomWalks.set(agentId, world.seconds());
+          options.wake(agentId, "moved room");
+        }
         const outside = place.setup.spots.find((entry) => entry.name === spot)?.outside === true;
         Object.assign(agent, { spot, since: world.time(), outside, sitting: false });
         world.offers = world.offers.filter((offer) => offer.from !== agentId && offer.to !== agentId);
-        world.log("spot", { agent: agentId, place: place.id, spot });
+        world.log("spot", { agent: agentId, place: place.id, spot, ...(room && { room }) });
         if (place.kind === "home") options.onSpot?.(agentId, place.id, homeRoomOf("home", spot) ?? spot);
         options.acted(agentId, "goes to the " + spot);
         return "You are at the " + spot + ".";
@@ -300,91 +313,15 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
     return out;
   };
 
-  const hand: Handler = (params) => {
-      const toRaw = str(params, "to");
-      const place = world.placeOf(agentId);
-      const shop = world.shopFloor(place);
-      if (shop && /^(?:shelf|back|rack|aisle)$/i.test(toRaw)) {
-        const res = returnBasketItem(shop, agentId, str(params, "item"));
-        if (res.ok && res.label) {
-          world.log("return-item", { agent: agentId, place: place!.id, item: res.label });
-          options.acted(agentId, "puts " + res.label + " back on the shelf");
-        }
-        return res.text;
-      }
-      const ref = readItemRef(str(params, "item"));
-      const held = findItem(me().items, ref.label);
-      if (!held || held.count < ref.count) return "You do not hold " + str(params, "item") + ".";
-      if (place && (!toRaw || /^(?:here|door|doormat|mat|floor|table|counter|landing|outside)$/i.test(toRaw))) {
-        const item = { ...held, count: ref.count };
-        me().items = removeItem(me().items, held.label, ref.count).items;
-        const dropSpot = place.kind === "home" && /^(?:door|doormat|mat|landing|outside)$/i.test(toRaw) ? "doorway" : me().spot;
-        world.left = [...world.left, { place: place.id, spot: dropSpot, item }];
-        const shown = held.kind === "money" ? held.label + " " + ref.count : held.label;
-        world.log("leave-item", { agent: agentId, place: place.id, ...(dropSpot && { spot: dropSpot }), item: shown });
-        options.acted(agentId, "leaves " + shown + (dropSpot === "doorway" ? " at the doorway of " : " at ") + place.name);
-        for (const other of world.state.keys()) if (other !== agentId && world.placeOf(other) === place) options.wake(other, "offered " + shown);
-        return dropSpot === "doorway" ? "You leave " + shown + " at the doorway." : "You leave " + shown + " here.";
-      }
-      const near = [...world.state.keys()].filter((other) => other !== agentId && world.nextTo(agentId, other));
-      if (!near.length) return "Nobody is close enough to hand that to.";
-      const to = who(toRaw);
-      if (!to || !near.includes(to)) return (to ? world.nameOf(to) : "Nobody called " + toRaw) + " is not close enough to hand that to. Next to you: " + near.map(world.nameOf).join(", ") + ".";
-      const item = { ...held, count: ref.count };
-      world.offers = [...world.offers.filter((offer) => !(offer.from === agentId && offer.to === to && offer.item.label === held.label)),
-        { from: agentId, to, item, minute: world.minute(), place: place?.id ?? "", spot: me().spot }];
-      const shown = held.kind === "money" ? held.label + " " + ref.count : held.label;
-      world.log("hand", { agent: agentId, to, item: shown });
-      options.acted(agentId, "holds out " + shown + " to " + world.nameOf(to));
-      options.wake(to, "offered " + shown);
-      options.handed?.(agentId, to, held.label);
-      return "You hold out " + shown + " to " + world.nameOf(to) + ".";
-    };
-
-  const take: Handler = (params) => {
-      const want = readItemRef(str(params, "item")).label;
-      const offer = world.offers.find((entry) => entry.to === agentId && findItem([entry.item], want) && world.nextTo(entry.from, agentId));
-      if (offer) {
-        const giver = world.of(offer.from);
-        if (!findItem(giver.items, offer.item.label)) return world.nameOf(offer.from) + " no longer holds it.";
-        giver.items = removeItem(giver.items, offer.item.label, offer.item.count).items;
-        world.addItem(agentId, offer.item);
-        world.offers = world.offers.filter((entry) => entry !== offer);
-        const shown = offer.item.kind === "money" ? offer.item.label + " " + offer.item.count : offer.item.label;
-        world.log("take", { agent: agentId, from: offer.from, item: shown });
-        options.acted(agentId, "takes " + shown + " from " + world.nameOf(offer.from));
-        return "You take " + shown + " from " + world.nameOf(offer.from) + ".";
-      }
-      const place = world.placeOf(agentId);
-      const shop = world.shopFloor(place);
-      if (place && shop) {
-        const sec = me().spot ? resolveShopSection(shop, me().spot!) : undefined;
-        if (!sec) return "Walk to a section first (produce, dairy cold case, aisle 1, aisle 2, bakery) to take items off a shelf.";
-        const query = str(params, "item");
-        const hold = sec.id === "checkout" && holdsForAgent(shop, world.nameOf(agentId)).length
-          ? collectHold(shop, agentId, world.nameOf(agentId), query) : undefined;
-        const picked = hold?.ok ? hold : pickShelfItem(shop, agentId, sec, query, world.minute());
-        if (picked.ok && picked.picked) {
-          world.log("pick", { agent: agentId, place: place.id, section: sec.name, ...(hold?.ok && { reserved: true }), item: picked.picked.label, price: picked.picked.price });
-          options.acted(agentId, "picks " + picked.picked.label + " in " + sec.name);
-          options.wake(agentId, "browsing");
-        }
-        return picked.text;
-      }
-      const lying = world.left.find((entry) => entry.place === place?.id && (entry.spot ?? "") === (me().spot ?? "") && findItem([entry.item], want));
-      if (!lying) return "Nothing like that is held out to you or left where you stand.";
-      world.left = world.left.filter((entry) => entry !== lying);
-      world.addItem(agentId, lying.item);
-      world.log("take", { agent: agentId, item: lying.item.label, place: lying.place, spot: lying.spot });
-      options.acted(agentId, "takes the " + lying.item.label + (lying.spot ? " from the " + lying.spot : ""));
-      return "You take the " + lying.item.label + ".";
-    };
-
+  const { hand, take } = handoffTools(options, agentId, str);
   const handlers: Record<Verb, Handler> = { read, say, go, leave, wait, use, hand, take };
   const port = {
     async act(call: { verb: Verb } & Record<string, string>): Promise<{ text: string }> {
       const { verb, ...params } = call;
+      const start = world.record.length;
       const result = await handlers[verb](params);
+      if (verb !== "read" && verb !== "wait" && !world.record.slice(start).some(e => e.agent === agentId && e.kind !== "verb")
+        && !/^You are already|^You wait/.test(result)) options.onBlocked?.(agentId, verb + ": " + result);
       world.log("verb", { agent: agentId, verb, params, result });
       return { text: result };
     },

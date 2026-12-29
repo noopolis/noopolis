@@ -17,6 +17,7 @@ const ACT_ROOM: Readonly<Record<string, HomeRoom>> = {
 export function resolveHomeRoom(input: string): HomeRoom | undefined {
   const clean = input.trim().toLowerCase().replace(/^the\s+/, "").replace(/\s+/g, " ");
   if (clean === "kitchen" || clean === "cocina" || clean === "kitchen table" || clean === "dining table") return "kitchen";
+  if (["balcony", "balcony door", "window", "sewing table", "sewing machine"].includes(clean)) return "living room";
   if (clean === "living room" || clean === "living" || clean === "sofa") return "living room";
   if (clean === "bedroom" || clean === "bed" || clean === "dormitorio") return "bedroom";
   if (clean === "bathroom" || clean === "bath" || clean === "toilet" || clean === "baño") return "bathroom";
@@ -75,6 +76,7 @@ const HOME_ROOM_PROPS: Readonly<Record<HomeRoom, readonly HomePropSpec[]>> = {
     { label: "book", aliases: ["book", "novel", "notebook"], actions: ["read"] },
   ],
   "living room": [
+    { label: "window", aliases: ["balcony", "balcony door", "living room window"], actions: ["open", "close", "look outside"] },
     { label: "tv", aliases: ["tv", "television", "news"], actions: ["watch", "turn off"] },
     { label: "sofa", aliases: ["sofa", "couch", "chair"], actions: ["rest", "read"] },
     { label: "desk", aliases: ["desk", "laptop", "computer", "notebook"], actions: ["use laptop", "write"] },
@@ -85,10 +87,10 @@ const HOME_ROOM_PROPS: Readonly<Record<HomeRoom, readonly HomePropSpec[]>> = {
 
 const normProp = (text: string): string => text.trim().toLowerCase().replace(/^the\s+/, "").replace(/\s+/g, " ");
 
-const GROCERY_RE = /\b(?:milk|bread|flour|yerba|coffee|tea|vegetables?|potatoes|onions?|apples?|eggs?|butter|yogurt|noodles|spaghetti|lentils|oil|tomato|crackers?|mints|grocer(?:y|ies))\b/i;
+const GROCERY_RE = /\b(?:milk|bread|flour|yerba|coffee|tea|vegetables?|potatoes|onions?|apples?|eggs?|butter|yogurt|pasta|noodles|spaghetti|lentils|oil|tomato|crackers?|mints|grocer(?:y|ies))\b/i;
 
 /** True only for supermarket groceries (excludes personal items like cigarettes, drawing books, masks, or a single drink). */
-export const isGroceryItem = (item: { kind: string; label: string; use?: string }): boolean =>
+export const isGroceryItem = (item: { kind: string; label: string; use?: string | undefined }): boolean =>
   item.kind === "goods" && !item.use && GROCERY_RE.test(item.label);
 
 export function createHomePropMemory() {

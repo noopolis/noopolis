@@ -34,9 +34,7 @@ export interface CompanionDeps {
 
 const plain = (text: string): string => text.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-/** The world's clock in seconds that only ever count up: the live clock when known, else tick duration or day/minute. */
-export const clockSec = (view: Pick<WorldView, "simTimeSec" | "simSecondsPerTick" | "tick" | "day" | "minute">): number =>
-  view.simTimeSec ?? (view.simSecondsPerTick && view.tick !== undefined ? view.tick * view.simSecondsPerTick : ((view.day ?? 0) * 1440 + view.minute) * 60);
+export { clockSec } from "./society-walking-party.ts";
 
 export interface ParsedGo { placeQuery: string; companionId?: string; companionIds?: string[] }
 
@@ -157,7 +155,7 @@ export function createCompanionSync({ world, view, wake, dispatchGo }: Companion
       const invited = asked ? [] : named.filter((id) => !party.includes(id) && canJoin(agentId, id));
       const withYou = (guest: string): string => inWords(["you", ...[...party, ...invited].filter((id) => id !== guest).map(world.nameOf)]);
       const invite = (guest: string): void => {
-        wake(guest, me + (placeId(guest) !== myPlace && !isAbove(agentId, guest) ? " is waiting downstairs to walk to " : " is heading out to ") + destName + " with " + withYou(guest));
+        wake(guest, me + (isAbove(agentId, guest) ? " is heading downstairs to " : isAbove(guest, agentId) ? " is waiting downstairs to walk to " : " is heading out to ") + destName + " with " + withYou(guest));
       };
       const ahead = named.filter((id) => headingTo(id) === destId);
       if (party.length) {

@@ -4,6 +4,7 @@ export interface SurpriseObservation {
   place?: string;
   room?: string;
   peers?: readonly string[];
+  recentCompanions?: readonly string[];
   passing?: readonly string[];
   /** Visible labels only. An omitted shelf conveys no new information. */
   shelves?: readonly string[];
@@ -46,7 +47,7 @@ interface Options {
 }
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
-const sharp = /\b(secret|hide|lying|liar|hate|betray\w*|shut up|never tell|don't tell|angry|furious)\b|!!/i;
+const sharp = /\b(secret|hide|hiding|scared|afraid|worried|worry|frightened|nervous|terrified|crying|promise me|are you okay|will you die|is it safe|miss you|keep quiet|between us|lying|liar|hate|betray\w*|shut up|never tell|don't tell|angry|furious)\b|!!/i;
 
 export function createSurpriseSystem({ seed, log }: Options) {
   const minds = new Map<string, Expectations>();
@@ -63,13 +64,13 @@ export function createSurpriseSystem({ seed, log }: Options) {
     const active = new Set<string>();
 
     // Independent errors combine as the probability of at least one mismatch.
-    function error(category: SurpriseSignal["category"], reason: string, strength: number) {
+    function error(category: SurpriseSignal["category"], reason: string, strength: number, floor = 0) {
       const key = category + "/" + reason;
       if (active.has(key) || strength <= 0) return;
       active.add(key);
       const known = expected.familiarity.get(key) ?? 0;
       expected.familiarity.set(key, known + (1 - known) * 0.75);
-      const magnitude = clamp(strength * expected.sensitivity) * (1 - known);
+      const magnitude = Math.max(floor, clamp(strength * expected.sensitivity) * (1 - known));
       if (magnitude < 0.01) return;
       result.score += (1 - result.score) * magnitude;
       result.reasons.push(reason);
@@ -83,7 +84,7 @@ export function createSurpriseSystem({ seed, log }: Options) {
       const prior = expected.peers.get(scene);
       const atHome = Boolean(obs.place && /^home[-_]/i.test(obs.place));
       if (prior && !atHome) for (const peer of obs.peers) {
-        if (!prior.has(peer)) error("novelty", "New arrival: " + peer, 0.42);
+        if (!prior.has(peer) && !obs.recentCompanions?.includes(peer) && !obs.passing?.includes(peer)) error("novelty", "New arrival: " + peer, 0.42);
       }
       expected.peers.set(scene, new Set(obs.peers));
     }
@@ -107,7 +108,7 @@ export function createSurpriseSystem({ seed, log }: Options) {
     }
     for (const label of obs.outOfStock ?? []) error("epistemic", "Missing: " + label, 0.55);
     for (const label of obs.moved ?? []) error("epistemic", "Moved: " + label, 0.58);
-    if (obs.blockedAction) error("epistemic", "Blocked: " + obs.blockedAction, 0.72);
+    if (obs.blockedAction) error("epistemic", "Blocked: " + obs.blockedAction, 0.72, 0.48);
     if (obs.overduePromise) error("prospective", "Overdue: " + obs.overduePromise, 0.82);
     if (obs.blockedPlan) error("prospective", "Plan blocked: " + obs.blockedPlan, 0.75);
 
@@ -126,8 +127,11 @@ export function createSurpriseSystem({ seed, log }: Options) {
       error("social", "Change in tone", Math.abs(obs.tone - expected.tone) * 0.7);
       expected.tone += (obs.tone - expected.tone) * 0.3;
     }
-    if (obs.speech && sharp.test(obs.speech)) error("social", "Tense speech: " + obs.speech, 0.8);
-    for (const text of obs.texts ?? []) error("social", "Message: " + text, sharp.test(text) ? 0.85 : 0.34);
+    if (obs.speech && sharp.test(obs.speech)) error("social", "Tense speech: " + obs.speech, 0.8, 0.5);
+    for (const text of obs.texts ?? []) {
+      const substantive = text.trim().length >= 35 || /\?|\b(please|can you|could you|call me|bring|send me|help|pick up|let me know)\b/i.test(text);
+      if (substantive || sharp.test(text)) error("social", "Message: " + text, sharp.test(text) ? 0.85 : 0.65, 0.46);
+    }
 
     // Unobserved cues gradually regain salience. Prune old messages and alerts.
     for (const [key, known] of expected.familiarity) {

@@ -1,0 +1,105 @@
+// Whole-run measures a single-row filter cannot express: failure rates, stillness, room hops and System 2 share.
+// Eval packs name them as a distribution rule's `metric`.
+import { ATTEMPT_VERBS, awakeIdleGaps, type BehaviorTrace } from "./behavior-screenplay.ts";
+
+export interface MetricOptions {
+  min?: number;
+  max?: number;
+  /** `no-ultrafast-room-teleport`: the shortest believable time between two room changes. */
+  windowSec?: number;
+  /** `max-awake-idle-gap`: runs shorter than this say nothing about stillness. */
+  minDurationSec?: number;
+  /** `s2-rate-healthy`: the least share of System 2 among deliberations, once there are `minShareSamples`. */
+  minShare?: number;
+  minShareSamples?: number;
+}
+
+export interface MetricReading {
+  ok: boolean;
+  measured: number;
+  samples: number;
+  violations: number;
+  reason: string;
+  evidence: { clock: string; agent: string; place: string; summary: string }[];
+  /** Score of a passing reading that still found something; 100 when absent. */
+  score?: number;
+  /** Set when the run holds nothing to judge. */
+  noEvidence?: string;
+}
+
+const round = (n: number, digits = 2): number => Number(n.toFixed(digits));
+const none = (why: string): MetricReading => ({ ok: true, measured: 0, samples: 0, violations: 0, reason: why, evidence: [], noEvidence: why });
+
+function verbFailureRate(trace: BehaviorTrace, { max = 0.12 }: MetricOptions): MetricReading {
+  const tried = trace.action.filter((a) => ATTEMPT_VERBS.has(a.verb)), failed = tried.filter((a) => !a.ok);
+  if (!tried.length) return none("no verbs attempted");
+  const rate = failed.length / tried.length;
+  return {
+    ok: rate <= max, measured: round(rate, 4), samples: tried.length, violations: failed.length, score: Math.round(100 * (1 - rate)),
+    reason: `${failed.length}/${tried.length} verbs failed (${(rate * 100).toFixed(1)}%, max ${(max * 100).toFixed(0)}%)`,
+    evidence: failed.map((a) => ({ clock: a.clock, agent: a.agent, place: a.place, summary: `${a.verb} ${a.item || a.to}: ${a.result}`.slice(0, 140) })),
+  };
+}
+
+const ROOMS: readonly [RegExp, string][] = [[/^bed/, "bedroom"], [/^(?:bath|toilet)/, "bathroom"], [/^(?:kitchen|dining table)/, "kitchen"],
+  [/^(?:living|sofa|balcony|window|sewing)/, "living room"]];
+/** Furniture counts as the room it stands in, so walking from the kitchen to its table is no room change. */
+const roomNamed = (spot: string): string => {
+  const clean = spot.trim().toLowerCase().replace(/^the\s+/, "");
+  return ROOMS.find(([pattern]) => pattern.test(clean))?.[1] ?? clean;
+};
+
+function ultrafastRoomChanges(trace: BehaviorTrace, { max = 0, windowSec = 10 }: MetricOptions): MetricReading {
+  const last = new Map<string, { t: number; place: string; room: string }>();
+  const evidence: MetricReading["evidence"] = [];
+  let samples = 0;
+  for (const s of trace.state) {
+    if (s.kind === "go" || s.kind === "arrive") last.delete(s.agent);
+    if (s.kind !== "spot" || s.initial || s.place.startsWith("passing:")) continue;
+    samples += 1;
+    const room = roomNamed(s.spot), prev = last.get(s.agent);
+    if (prev && prev.place === s.place && prev.room !== room && s.t - prev.t <= windowSec) {
+      evidence.push({ clock: s.clock, agent: s.agent, place: s.place, summary: `${prev.room} to ${room} in ${s.t - prev.t}s` });
+    }
+    last.set(s.agent, { t: s.t, place: s.place, room });
+  }
+  if (!samples) return none("no indoor moves");
+  return {
+    ok: evidence.length <= max, measured: evidence.length, samples, violations: evidence.length, evidence,
+    reason: `${evidence.length} room change(s) within ${windowSec}s of the last (${samples} moves checked, max ${max})`,
+  };
+}
+
+function maxAwakeIdleGap(trace: BehaviorTrace, { max = 660, minDurationSec = 720 }: MetricOptions): MetricReading {
+  if (trace.durationSec < minDurationSec) return none(`run of ${trace.durationSec}s is shorter than ${minDurationSec}s`);
+  const gaps = awakeIdleGaps(trace), over = gaps.filter((gap) => gap.seconds > max);
+  if (!gaps.length) return none("nobody seen awake");
+  const worst = gaps[0]?.seconds ?? 0;
+  return {
+    ok: !over.length, measured: worst, samples: gaps.length, violations: over.length,
+    reason: `longest awake freeze ${worst}s (max ${max}s)${over.length ? `, ${over.length} agent(s) over: ${over.map((gap) => `${gap.agent} ${gap.seconds}s`).join(", ")}` : ""}`,
+    evidence: over.map((gap) => ({ clock: gap.clock, agent: gap.agent, place: gap.place, summary: `awake and idle for ${gap.seconds}s` })),
+  };
+}
+
+function s2RateHealthy(trace: BehaviorTrace, { min = 1, max = Infinity, minShare = 0.04, minShareSamples = 20 }: MetricOptions): MetricReading {
+  const all = trace.mind.filter((m) => m.kind === "deliberation"), deep = all.filter((m) => (m.mode || "s2") === "s2").length;
+  const share = all.length ? deep / all.length : 0, judged = all.length >= minShareSamples;
+  const problems = [
+    ...(deep < min ? [`fewer than ${min}`] : []), ...(deep > max ? [`more than ${max}`] : []),
+    ...(judged && share < minShare ? [`share under ${(minShare * 100).toFixed(0)}%`] : []),
+  ];
+  return {
+    ok: !problems.length, measured: round(share, 4), samples: all.length, violations: problems.length, evidence: [],
+    reason: `${deep}/${all.length} deliberations in System 2 (${(share * 100).toFixed(2)}%)${problems.length ? ": " + problems.join(", ") : ""}`,
+  };
+}
+
+export const TRACE_METRICS = {
+  "verb-failure-rate": verbFailureRate,
+  "no-ultrafast-room-teleport": ultrafastRoomChanges,
+  "max-awake-idle-gap": maxAwakeIdleGap,
+  "s2-rate-healthy": s2RateHealthy,
+} as const;
+export type TraceMetric = keyof typeof TRACE_METRICS;
+export const isTraceMetric = (metric: unknown): metric is TraceMetric => typeof metric === "string" && Object.hasOwn(TRACE_METRICS, metric);

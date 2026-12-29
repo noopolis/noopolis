@@ -254,8 +254,35 @@ it("syncs the initial bedroom and alerts only awake housemates on waking", () =>
     onWake: (id, why) => { wakes.push(id + "/" + why); },
   });
   sleep.step();
+  sleep.step();
+  expect(world.record.filter(e => e.kind === "sleep")).toMatchObject([{ agent: "alma", reason: "asleep at start", room: "bedroom" }]);
+  expect(world.record.filter(e => e.kind === "spot")).toHaveLength(3);
   expect(spots).toContain("lucia/flat/bedroom");
   sleep.goToSleep("diego", true);
   sleep.arouse("diego", "alarm", 1);
   expect(wakes.filter(w => w.includes("just woke up"))).toEqual(["lucia/Diego Ruiz just woke up"]);
+});
+
+it("wakes a waiting resident for meals without a day trip and caps quiet waits", () => {
+  const { autonomy, agents, view, world } = setup();
+  view.simTimeSec = 0;
+  agents[3]!.meals = [{ kind: "breakfast", start: 480, end: 490 }];
+  autonomy.noteOutcome("nico", 0, false, false, "breakfast");
+  autonomy.selectWakes(0, new Set());
+  view.simTimeSec = 16;
+  expect(autonomy.selectWakes(1, new Set())).toContain(agents[3]);
+  expect(world.of("nico").notes).toContain("It is breakfast time at home.");
+  autonomy.noteOutcome("nico", 1, false, false, "someone");
+  view.simTimeSec += 360;
+  expect(autonomy.selectWakes(2, new Set())).toContain(agents[3]);
+});
+
+it("delivers normal speech verbatim within one room even across different furniture", () => {
+  const { world } = setup();
+  world.of("lucia").spot = "sewing table";
+  world.of("diego").spot = "sofa";
+  for (let i = 0; i < 20; i++) {
+    const text = "I'll get the kettle going.";
+    expect(world.speak("lucia", text, "normal").heardDetails).toContainEqual(expect.objectContaining({ agent: "diego", band: "clear", text }));
+  }
 });

@@ -18,6 +18,8 @@ export interface MindComponentContext {
   surpriseScore?: number;
   surpriseReasons?: readonly string[];
   activePlan?: ActivePlan;
+  /** Places outside home already visited today (keeps S1 from repeating a completed errand). */
+  visitedToday?: readonly string[];
   /** Promises and intentions that are due now. */
   prospectiveCues?: readonly string[];
   /** What the person believes about the people present or on the phone. */
@@ -97,10 +99,11 @@ export const DEFAULT_MIND_COMPONENTS: readonly MindComponent[] = [
   },
   {
     id: "activePlan",
-    enabled: (ctx) => ctx.features.concordiaComponents === true && ctx.activePlan !== undefined,
+    enabled: (ctx) => ctx.features.concordiaComponents === true && (ctx.activePlan !== undefined || Boolean(ctx.visitedToday?.length)),
     render: (ctx) => {
       const goal = oneLine(ctx.activePlan?.goal ?? "").replace(/[.;]+$/, ""), steps = list(ctx.activePlan?.steps, 3);
-      return [goal && "Your plan: " + goal + ".", steps && "Next: " + steps + "."].filter(Boolean).join(" ");
+      const done = ctx.placeKind === "home" && ctx.visitedToday?.length ? "Already went today: " + list(ctx.visitedToday, 3) + "." : "";
+      return [goal && "Your plan: " + goal + ".", steps && "Next: " + steps + ".", done].filter(Boolean).join(" ");
     },
   },
   {

@@ -12,6 +12,7 @@ export type DeliberationMode = "s1" | "adaptive" | "s2";
 export interface DeliberationGateInput {
   mode: DeliberationMode;
   surpriseScore: number;
+  highStakes?: boolean;
   stress: number;
   hasConflict: boolean;
   hasDueProspective: boolean;
@@ -43,7 +44,7 @@ export function shouldRunSystem2(input: DeliberationGateInput): { run: boolean; 
   const threshold = Math.max(0, Math.min(1, 0.42 - (style.reflectionBias - 0.5) * 0.24 + style.impulsivity * 0.16));
   if (surpriseScore >= ACUTE_SURPRISE) return { run: true, trigger: "surprise:acute", threshold };
   if (since < ADAPTIVE_COOLDOWN) return { run: false, trigger: "cooldown", threshold };
-  if (surpriseScore >= threshold) return { run: true, trigger: "surprise", threshold };
+  if (input.highStakes || surpriseScore >= threshold) return { run: true, trigger: "surprise", threshold };
   if (input.hasConflict) return { run: true, trigger: "conflict", threshold };
   if (input.hasDueProspective) return { run: true, trigger: "prospective", threshold };
   if (input.stress >= HIGH_STRESS) return { run: true, trigger: "stress", threshold };

@@ -103,6 +103,8 @@ export function createSleepBridge(options: SleepBridgeOptions) {
           w.of(spec.id).spot = spot;
           options.onSpot?.(spec.id, home.id, spot);
         }
+        const room = asleep ? "bedroom" : w.of(spec.id).spot ?? home?.id ?? "in transit";
+        w.log(asleep ? "sleep" : "spot", { agent: spec.id, place: home?.id, room, spot: room, ...(asleep && { reason: "asleep at start" }) });
         options.onSleep(spec.id, asleep, spec.home);
       }
     }
@@ -117,7 +119,7 @@ export function createSleepBridge(options: SleepBridgeOptions) {
     },
     goToSleep: (agentId: string, nap: boolean): string => sleep.goToSleep(agentId, nap),
     noteCaffeine: (agentId: string): void => sleep.noteCaffeine(agentId),
-    describe: (agentId: string): string => sleep.describe(agentId, totalMin()),
+    describe: (agentId: string): string => sleep.describe(agentId, totalMin(), options.world().placeOf(agentId)?.kind === "home"),
     sleep,
   };
 }

@@ -88,7 +88,8 @@ export function deriveHabitProfile(spec: AgentMindSpec, seed: string): HabitProf
     const bed = 23 * 60 + 45 + (h % 90); // 23:45 - 01:15
     const alarm = firstTrip !== undefined && firstTrip < 8 * 60 + 30 ? Math.max(6 * 60 + 15, firstTrip - 45) : undefined;
     return {
-      chronotype, bedtimeMin: wrap(bed), wakeStartMin: 7 * 60 + 25 + (h % 20), wakeEndMin: 8 * 60 + 35,
+      chronotype, bedtimeMin: wrap(bed), wakeStartMin: Math.min(7 * 60 + 25 + h % 20, (breakfast ?? Infinity) - 25),
+      wakeEndMin: Math.min(8 * 60 + 35, (breakfast ?? Infinity) - 5),
       ...(alarm !== undefined && { alarmMin: alarm }), targetCycles: 5, beverage,
       morningHabit: structured ? "put the kettle on for " + beverage + " once the fog clears" : undefined,
       eveningHabit: "stay up late unwinding",
@@ -126,6 +127,7 @@ export function createSleepSystem(options: SleepOptions) {
   const { agents, seed } = options;
   const profiles = new Map<string, HabitProfile>();
   const homes = new Map<string, string>();
+  const meals = new Map(agents.map(spec => [spec.id, spec.meals ?? []]));
   const states = new Map<string, SleepState>();
   let initialized = false;
   let lastTotalMin = -1;
@@ -209,6 +211,11 @@ export function createSleepSystem(options: SleepOptions) {
           st.lastDreamDay = day;
           options.onRemDream?.(id, day);
         }
+        const meal = meals.get(id)?.find(m => minOfDay >= m.start && minOfDay < m.end && minOfDay - dt < m.start);
+        if (meal && whereOf(id).place === homes.get(id)) {
+          wakeUp(id, st, totalMin, "time for " + meal.kind);
+          continue;
+        }
         // 2. Alarm clock wake.
         if (prof.alarmMin !== undefined && minOfDay >= prof.alarmMin && minOfDay < prof.alarmMin + 3 && elapsed >= 60) {
           wakeUp(id, st, totalMin, "your alarm clock went off");
@@ -276,7 +283,7 @@ export function createSleepSystem(options: SleepOptions) {
   };
 
   /** Felt bodily state, dream residue, and gentle procedural habit cues for the agent's wake prompt. */
-  const describe = (agentId: string, totalMin = lastTotalMin): string => {
+  const describe = (agentId: string, totalMin = lastTotalMin, atHome = true): string => {
     const st = states.get(agentId), prof = profiles.get(agentId);
     if (!st || !prof || st.asleep) return "";
     const notes: string[] = [];
@@ -293,7 +300,7 @@ export function createSleepSystem(options: SleepOptions) {
       notes.push("Still a bit groggy from sleep.");
     }
     const day = Math.floor(totalMin / 1440);
-    if (prof.morningHabit && st.habitAnnouncedDay < day && wrap(totalMin) < 11 * 60) {
+    if (atHome && prof.morningHabit && st.habitAnnouncedDay < day && wrap(totalMin) < 11 * 60) {
       st.habitAnnouncedDay = day;
       notes.push("Usual morning habit: " + prof.morningHabit + " (follow or skip as you feel).");
     }

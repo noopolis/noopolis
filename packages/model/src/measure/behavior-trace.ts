@@ -28,7 +28,11 @@ const ROBOTIC = /\b(?:(?:cannot|can['’]t)\s+confirm|without checking|paid by c
 const THOUGHT_LEAK = /\b(?:system\s*[12]|prediction error|allostatic|body budget|semantic memory|prospective intention|belief update|internal family systems|firefighter part|exile part|shadow archetype|persona archetype|counterfactual|bdi model)\b/i;
 const CONFLICT = /\b(?:why didn['’]t you tell me|you['’]re hiding|stop lying|unopened|how much did you borrow|who is seba|sick of this|don['’]t lie to me|what are you hiding|shut up)\b/i;
 const SEED_DUMP = /\b(?:invoice|madrid|envelope|landlord|borrowed|seba|ram[oó]n|hinges|renault|on hold)\b/i;
-const FAILED_RESULT = /^(?:You cannot|There is no |Nobody |You need |You do not |Only staff |Go to |The bathroom door is shut|You are asleep|You are on the move|You still have unpaid|Store rationing limit|Multiple options here|The moment passed|You already moved on|No place or spot|You can |The .+ can:|The .+ is in the |You aren['’]t carrying |Your basket is empty|Pick items from the aisles|Your account holds only |No matching reservation|Say which reserved item|Use the checkout till|No such stocked item|Already set aside )/i;
+const FAILED_RESULT = /^(?:You cannot|You can['’]t|There is no |Nothing like that is held out|Nobody |You need |You do not |You have no |Only staff |Go to |Walk to .+ first|The bathroom door is shut|You are asleep|You are (?:still )?on the move|You are already |You are still walking|You still have unpaid|Store rationing limit|Multiple options here|The moment passed|You already (?:moved on|walked past)|No place or spot|No matching reserv|You can |The .+ can:|The .+ is in the |The .+ does nothing with|The rule .+ keeps you|You aren['’]t carrying |Your basket is empty|Pick items from the aisles|Your account holds only |Say which |Say something:|Say who |Say how much|Name which item|Show an? |Use the checkout till|No such stocked item|Already set aside |Pay at a place)/i;
+// Refusals phrased mid-sentence. A result that opens by confirming the act may quote these words freely.
+const REFUSED_WITHIN = /\bcan:|\bnot enough\b|\bonly \$|\bcannot\b|\bcouldn['’]t\b|\brefused\b|\bclosed\b|\balready have\b|\bnot here\b|\bnot close enough\b|\baren['’]t carrying\b|\bisn['’]t here\b/i;
+const CONFIRMED_RESULT = /^(?:Said aloud|Sent to |Posted on |On the way |Paid \$|Done:|You (?:walk|wait|put|leave|take|hand|hold out|make|unpack|set aside|read|watch|write|close) )/i;
+const failedResult = (result: string): boolean => FAILED_RESULT.test(result) || (!CONFIRMED_RESULT.test(result) && REFUSED_WITHIN.test(result));
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
@@ -69,6 +73,10 @@ function parsePeopleLine(line: string, myRoom: string): { total: number; sameRoo
   return { total: entries.length, sameRoomAwake, sleepers };
 }
 
+/** Handles (`@name`) of the people a wake text shows asleep. */
+const sleepersIn = (peopleLine: string): string[] =>
+  peopleLine.split(/,\s*(?=[^,]*@)/).flatMap((entry) => (/\basleep\b/i.test(entry) ? /@([\w-]+)/.exec(entry)?.[1]?.toLowerCase() ?? [] : []));
+
 function parseWakeRoom(text: string): string {
   const m = /You are in [^.,]+(?:\([^)]*\))?,\s*at (?:the )?([^.,\n]+)/i.exec(text);
   return m?.[1]?.trim().toLowerCase() ?? "";
@@ -107,6 +115,8 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
   const inspectedSections = new Map<string, Set<string>>();
   const lastRoomSpeaker = new Map<string, { agent: string; t: number }>();
   const roomTurnCount = new Map<string, number>();
+  // Who has shown any sign of being awake, and who the record shows asleep before that.
+  const active = new Set<string>(), asleepAtStart = new Set<string>();
 
   const closeDwell = (agent: string, now: number, nextPlace: string, nextRoom: string, nextSpot: string, nextAct: string): void => {
     const prev = agentDwell.get(agent);
@@ -142,17 +152,23 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     // An encounter on the way happens at its own landing or street, never in the last building's room.
     const evRoom = evPlace.startsWith("passing:") ? evPlace.slice("passing:".length) : str(ev.room) || evSpot || agentRoom.get(agent) || "";
 
+    // The first moment places bodies (who sleeps, who stands where); nobody has moved yet.
+    const initial = seconds === firstSec && !active.has(agent);
+    if (["wake", "verb", "say", "phone", "used", "home-action", "go", "encounter"].includes(kind)) active.add(agent);
+
     if (kind === "arrive" && agent) {
       const p = str(ev.place);
+      if (!initial || agentPlace.get(agent) !== p) { agentSpot.delete(agent); agentRoom.delete(agent); }
       agentPlace.set(agent, p);
-      agentSpot.delete(agent);
-      agentRoom.delete(agent);
+      lastSense.delete(agent);
       inspectedSections.set(agent, new Set());
       closeDwell(agent, seconds, p, "", "", "arrive");
       state.push({ t: seconds, seq, clock, agent, kind: "arrive", place: p, room: "", spot: "", activity: "arrive", dwellSec: 0 });
     } else if (kind === "spot" && agent) {
       const p = str(ev.place) || agentPlace.get(agent) || "";
-      const s = str(ev.spot);
+      const s = str(ev.spot) || str(ev.room);
+      active.add(agent);
+      lastSense.delete(agent);
       agentPlace.set(agent, p);
       agentSpot.set(agent, s);
       agentRoom.set(agent, s);
@@ -160,10 +176,11 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       seen.add(s.toLowerCase());
       inspectedSections.set(agent, seen);
       closeDwell(agent, seconds, p, s, s, s);
-      state.push({ t: seconds, seq, clock, agent, kind: "spot", place: p, room: s, spot: s, activity: s, dwellSec: 0 });
+      state.push({ t: seconds, seq, clock, agent, kind: "spot", place: p, room: s, spot: s, activity: s, dwellSec: 0, ...(initial && { initial }) });
     } else if (kind === "go" && agent) {
       const dest = str(ev.place);
       const fromPlace = agentPlace.get(agent) || "";
+      lastSense.delete(agent);
       agentPlace.set(agent, "transit");
       agentRoom.set(agent, "walking");
       agentSpot.set(agent, "walking");
@@ -176,8 +193,21 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       agentRoom.set(agent, where);
       state.push({ t: seconds, seq, clock, agent, kind: "encounter", place: "passing:" + where, room: where, spot: where, activity: "encounter", dwellSec: 0, withAgent, where, ...(relation && { relation }) });
     } else if ((kind === "wake-up" || kind === "sleep") && agent) {
-      state.push({ t: seconds, seq, clock, agent, kind, place: evPlace, room: "bedroom", spot: "bedroom", activity: kind, dwellSec: 0, reason: str(ev.reason) });
+      const room = str(ev.room) || "bedroom";
+      if (!active.has(agent) && (kind === "wake-up" || initial)) asleepAtStart.add(agent);
+      if (kind === "wake-up") active.add(agent);
+      if (evPlace) agentPlace.set(agent, evPlace);
+      agentRoom.set(agent, room);
+      agentSpot.set(agent, room);
+      closeDwell(agent, seconds, evPlace, room, room, kind);
+      state.push({ t: seconds, seq, clock, agent, kind, place: evPlace, room, spot: room, activity: kind, dwellSec: 0, reason: str(ev.reason), ...(kind === "sleep" && initial && { initial }) });
+    } else if (kind === "home-action" && agent) {
+      const room = str(ev.room) || evRoom, act = str(ev.action) || str(ev.prop) || kind;
+      if (evPlace) agentPlace.set(agent, evPlace);
+      if (room) { agentRoom.set(agent, room); agentSpot.set(agent, room); }
+      closeDwell(agent, seconds, evPlace, room, room, act);
     } else if (kind === "dream" && agent) {
+      if (!active.has(agent)) asleepAtStart.add(agent);
       const dream = str(ev.dream), mood = str(ev.mood), kept = ev.remembered === true ? "remembered" : "faded";
       mind.push({ t: seconds, seq, clock, agent, kind: "dream", place: evPlace, winner: mood + "/" + kept, pushesCount: Array.isArray(ev.archetypes) ? ev.archetypes.length : 0, text: dream });
     } else if (kind === "deliberation" && agent) {
@@ -229,10 +259,14 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       const recallMatch = /Comes to mind:\s*([^\n]+)/i.exec(text)?.[1]?.trim() ?? "";
       const prev = lastSense.get(agent);
       const peopleLine = peopleMatch ?? prev?.peopleLine ?? "";
+      for (const handle of sleepersIn(peopleLine)) {
+        // A handle may be the longer form of an id ("@valeria" for "vale").
+        for (const [id, place] of agentPlace) if (place === evPlace && !active.has(id) && handle.startsWith(id)) asleepAtStart.add(id);
+      }
       const parsedPeople = parsePeopleLine(peopleLine, parsedRoom);
       lastSense.set(agent, { sameRoomAwake: parsedPeople.sameRoomAwake, sleepers: parsedPeople.sleepers, peopleLine });
       sense.push({
-        t: seconds, clock, agent, place: evPlace, room: parsedRoom,
+        t: seconds, seq, clock, agent, place: evPlace, room: parsedRoom,
         seenPeopleCount: parsedPeople.total, sameRoomAwake: parsedPeople.sameRoomAwake, sleepersPresent: parsedPeople.sleepers,
         seenThingsCount: thingsMatch ? thingsMatch.split(",").length : 0,
         hasRecall: Boolean(recallMatch), recalledText: recallMatch, hasHeard: /\bsaid:\s*[“"]/i.test(text), text,
@@ -243,12 +277,14 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       const params = ev.params && typeof ev.params === "object" ? ev.params as Record<string, unknown> : {};
       const item = str(params.item) || str(params.thing);
       const to = str(params.to);
+      const reason = verb === "wait" ? str(params.for) || str(ev.for) || str(ev.reason) || str(params.reason) : "";
       const sec = agentSpot.get(agent) ?? "";
       const seen = inspectedSections.get(agent);
       const inspectedBeforePick = verb !== "take" ? true : Boolean(sec && seen?.has(sec.toLowerCase()));
       action.push({
         t: seconds, seq, clock, agent, verb, place: evPlace, room: evRoom, spot: sec,
-        ok: !FAILED_RESULT.test(result), result, item, section: sec, to, amount: 0, inspectedBeforePick,
+        ok: ev.ok !== false && (verb === "wait" || !failedResult(result)), result, item, section: sec, to, amount: 0, inspectedBeforePick,
+        ...(reason && { reason }),
       });
     } else if (kind === "pick" && agent) {
       const sec = str(ev.section);
@@ -280,12 +316,15 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       roomTurnCount.set(roomKey, turnNo);
       const heard = heardByLine.get(str(ev.line)) ?? { clear: 0, partial: 0, gist: 0 };
       const sensed = lastSense.get(agent);
+      // Outside a home the hearing record decides who was there: a remembered glance at the shelves is no listener.
+      const heardHere = heard.clear + heard.partial, recorded = str(ev.line) !== "" && !evPlace.startsWith("home");
+      const sameRoomAwake = recorded && !heardHere ? 0 : Math.max(sensed?.sameRoomAwake ?? 0, heardHere);
+      const volume = str(ev.volume) || "normal";
       const words = (text.toLowerCase().match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu) ?? []).length;
       const firstWake = agentFirstWake.get(agent) ?? seconds;
       speech.push({
         t: seconds, seq, clock, agent, kind, place: evPlace, room: evRoom, spot: evSpot,
-        volume: str(ev.volume) || "normal", text, words,
-        sameRoomAwake: Math.max(sensed?.sameRoomAwake ?? 0, heard.clear + heard.partial),
+        volume, text, words, sameRoomAwake, isSolo: kind === "say" && volume === "normal" && sameRoomAwake === 0,
         sleepersPresent: sensed?.sleepers ?? 0,
         heardClear: heard.clear, heardPartial: heard.partial, heardGist: heard.gist,
         replyLagSec, sinceFirstWakeSec: Math.round(seconds - firstWake),
@@ -312,6 +351,8 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     durationSec: firstSec === undefined ? 0 : Math.max(0, Math.round(seconds - firstSec)),
     startClock: firstSec === undefined ? "00:00:00" : formatClock(firstSec),
     endClock: formatClock(seconds),
+    ...(step !== undefined && { simSecondsPerTick: step }),
+    asleepAtStart: [...asleepAtStart].sort(),
     state, sense, action, mind, speech,
   };
 }

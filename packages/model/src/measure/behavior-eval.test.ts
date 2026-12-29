@@ -161,4 +161,81 @@ describe("configurable behavioral evaluation harness", () => {
     for (const place of ["home-vega", "dia-market"]) expect(renderScreenplay(trace, { places: [place] })).toContain("leaves for dia-market");
     expect(renderScreenplay(trace, { places: ["north-school"] })).toBe("");
   });
+
+  const evalRules = (rules: string, events: Record<string, unknown>[]) => evaluateBehaviorPack(
+    parseBehaviorPack("schema: noopolis.behavior-eval.v1\nid: t\nname: T\nrules:\n" + rules), { worldEvents: events, simSecondsPerTick: 5 });
+  const rule = (id: string, body: string): string => `  - { id: ${id}, name: ${id}, category: action, ${body} }\n`;
+  const at = (tick: number, kind: string, agent: string, more: Record<string, unknown> = {}) => ({ minute: 480 + Math.floor(tick / 12), tick, kind, agent, ...more });
+  const verb = (tick: number, agent: string, name: string, result: string, params: Record<string, unknown> = {}) => at(tick, "verb", agent, { verb: name, params, result });
+
+  it("reports a tolerated violation and never scores a rule that checked nothing", () => {
+    const say = (tick: number, robotic: boolean) => at(tick, "say", "mara", { place: "home-a", text: robotic ? "I cannot confirm that." : "Morning." });
+    const report = evalRules(rule("leaks", "kind: invariant, stream: speech, when: { isRobotic: true }, forbid: true, maxRate: 0.5")
+      + rule("picks", "kind: invariant, stream: action, when: { verb: pick }, require: { inspectedBeforePick: true }"),
+    [say(1, true), say(2, false), say(3, false), say(4, false)]);
+    expect(report.results[0]).toMatchObject({ status: "pass", violations: 1, samples: 4, score: 35 });
+    expect(report.results[0]?.reason).toContain("1 violation(s) in 4 checked");
+    expect(report.results[1]).toMatchObject({ status: "skipped", score: 0, samples: 0 });
+    expect(report.score).toBe(35);
+    expect(report.coverage).toEqual({ checkedRules: 1, totalRules: 2, ratio: 0.5, noEvidence: ["picks"] });
+    const empty = evalRules(rule("picks", "kind: invariant, stream: action, when: { verb: pick }, require: { inspectedBeforePick: true }"), []);
+    expect(empty).toMatchObject({ score: 0, passed: false });
+    expect(() => evalRules(rule("typo", "kind: distribution, stream: action, metric: verb-fail"), [])).toThrow("invalid metric");
+  });
+
+  it("measures failed verbs, room hops and System 2 share", () => {
+    const metric = (id: string, stream: string): string => rule(id, `kind: distribution, stream: ${stream}, metric: ${id}`);
+    const hop = (tick: number, spot: string) => at(tick, "spot", "lucia", { place: "home-vega", spot });
+    const report = evalRules(metric("verb-failure-rate", "action") + metric("no-ultrafast-room-teleport", "state") + metric("s2-rate-healthy", "mind"), [
+      at(0, "arrive", "lucia", { place: "home-vega" }), hop(0, "bedroom"),
+      hop(1, "kitchen"), hop(2, "kitchen table"), hop(4, "bathroom"), hop(9, "kitchen"),
+      verb(10, "lucia", "use", "You wash hands at the sink."), verb(11, "lucia", "say", "You already walked past."),
+      ...Array.from({ length: 30 }, (_, i) => at(12 + i, "deliberation", "lucia", { mode: i ? "s1" : "s2", thought: "Hm." })),
+    ]);
+    expect(report.results.map((entry) => [entry.id, entry.status, entry.violations])).toEqual([
+      ["verb-failure-rate", "fail", 1], ["no-ultrafast-room-teleport", "fail", 1], ["s2-rate-healthy", "fail", 1],
+    ]);
+    expect(report.results[1]?.evidence[0]?.summary).toBe("kitchen to bathroom in 10s");
+    expect(report.results[2]?.reason).toContain("1/30");
+  });
+
+  it("times the longest awake freeze, leaving out sleepers and walkers", () => {
+    const events = [
+      ...["mara", "julian", "rosa", "nico"].map((agent) => at(0, "arrive", agent, { place: "home-" + agent })),
+      at(0, "sleep", "julian", { place: "home-julian", room: "bedroom", reason: "asleep at start" }),
+      at(0, "spot", "rosa", { place: "home-rosa", spot: "kitchen" }),
+      at(1, "wake", "mara", { text: "Morning." }), at(2, "go", "nico", { place: "dia-market" }),
+      at(200, "wake", "mara", { text: "Still here." }), at(200, "wake", "rosa", { text: "Hm." }), at(200, "arrive", "nico", { place: "dia-market" }),
+    ];
+    const gap = rule("max-awake-idle-gap", "kind: distribution, stream: state, metric: max-awake-idle-gap, minDurationSec: 720, max: 660");
+    const [result] = evalRules(gap, events).results;
+    expect(result).toMatchObject({ status: "fail", measured: 1000, violations: 2 });
+    expect(result?.evidence.map((entry) => entry.agent)).toEqual(["rosa", "mara"]);
+    expect(evalRules(gap, events.slice(0, 8)).results[0]?.status).toBe("skipped");
+    const trace = buildBehaviorTrace({ worldEvents: events, simSecondsPerTick: 5 });
+    expect(trace.asleepAtStart).toEqual(["julian"]);
+    const script = renderScreenplay(trace);
+    expect(script.split("\n")[0]).toContain("Idle awake >=6m: rosa (16m), mara (16m)");
+    expect(script).toContain("[home-julian/bedroom] *julian is asleep as the run starts*");
+  });
+
+  it("keeps wait reasons, shows refusals and trusts the hearing record over a stale glance in a shop", () => {
+    const trace = buildBehaviorTrace({ simSecondsPerTick: 5, worldEvents: [
+      at(0, "arrive", "nico", { place: "dia-market" }),
+      at(1, "wake", "nico", { text: "08:00. You are in Día (grocery), at the checkout.\nPeople: Lucía @lucia (next to you)." }),
+      at(2, "say", "nico", { line: "l1", place: "dia-market", room: "checkout", text: "Hey, your milk is here." }),
+      at(2, "heard", "lucia", { line: "l1", band: "gist", text: "..." }),
+      verb(3, "bruno", "wait", "You wait for cutting the flap slowly.", { for: "cutting the flap slowly" }), verb(4, "bruno", "wait", "You wait."),
+      verb(5, "elena", "use", "There is no kettle here.", { thing: "kettle" }), verb(6, "tomas", "say", "You already walked past."),
+      { ...verb(7, "rosa", "use", "Done."), ok: false },
+      verb(8, "rosa", "say", "Said aloud. Within earshot: Closed Shop."),
+    ] });
+    expect(trace.speech[0]).toMatchObject({ sameRoomAwake: 0, isSolo: true });
+    expect(trace.action.map((entry) => entry.ok)).toEqual([true, true, false, false, false, true]);
+    const script = renderScreenplay(trace);
+    for (const line of ["*bruno waits (cutting the flap slowly)*", "*bruno stays quiet*", "*elena tries kettle (failed: There is no kettle here.)*",
+      "*tomas tries say (failed: You already walked past.)*"]) expect(script).toContain(line);
+    expect(script).toContain("failed verbs 3/4");
+    expect(renderScreenplay(trace, { maxLines: 2 })).toContain("later lines cut");
+  });
 });

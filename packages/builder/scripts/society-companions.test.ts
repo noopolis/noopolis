@@ -272,6 +272,7 @@ describe("setting out as a group", () => {
   it("starts down from the top floor and picks the others up on their landing", () => {
     const { go, gone, sync, where, wakes } = block({ lucia: { place: "f5", moving: false, y: 7.2 }, diego: { place: "f2", moving: false, y: 3.4 }, alma: { place: "f2", moving: false, y: 3.4 }, mara: { place: "f5", moving: false, y: 7.2 } });
     go("lucia", ["mara", "diego"], 100);
+    expect(wakes).toContain("diego:Lucía Vega is heading downstairs to Día supermarket with you and Mara Paz");
     go("diego", "lucia", 103);
     expect(gone).toEqual([]);
     go("mara", "lucia", 106);

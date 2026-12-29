@@ -2,6 +2,7 @@
 // Evaluates arbitrary YAML/JSON rule packs over the 5 canonical streams (`state`, `sense`, `action`, `mind`, `speech`)
 // using 4 declarative primitives (`invariant`, `distribution`, `sequence`, `rubric`) — zero code edits per rule.
 import { parse as parseYaml } from "yaml";
+import { isTraceMetric, TRACE_METRICS, type MetricOptions, type TraceMetric } from "./behavior-invariants.ts";
 import { buildBehaviorTrace, renderScreenplay, type BehaviorTrace, type BehaviorTraceInput, type ScreenplaySlice } from "./behavior-trace.ts";
 
 export type StreamName = "state" | "sense" | "action" | "mind" | "speech";
@@ -46,14 +47,14 @@ export interface InvariantRule extends BaseRule {
   maxRate?: number;
 }
 
-export interface DistributionRule extends BaseRule {
+const FIELD_METRICS = ["p50", "p90", "p95", "mean", "min", "max", "count", "rate"] as const;
+
+export interface DistributionRule extends BaseRule, MetricOptions {
   kind: "distribution";
   stream: StreamName;
   where?: WhereClause;
   field?: string;
-  metric: "p50" | "p90" | "p95" | "mean" | "min" | "max" | "count" | "rate";
-  min?: number;
-  max?: number;
+  metric: (typeof FIELD_METRICS)[number] | TraceMetric;
   minSamples?: number;
 }
 
@@ -85,6 +86,8 @@ export interface BehaviorEvalPack {
   id: string;
   name: string;
   passScore?: number;
+  /** The least share of deterministic rules (0..1) that must have had something to check. */
+  minCoverage?: number;
   rules: readonly BehaviorRule[];
 }
 
@@ -126,6 +129,8 @@ export interface BehaviorEvalReport {
   passed: boolean;
   failedGates: string[];
   durationSec: number;
+  /** How many deterministic rules had anything to check; a skipped rule proves nothing. */
+  coverage: { checkedRules: number; totalRules: number; ratio: number; noEvidence: string[] };
   counts: Record<StreamName, number>;
   byCategory: Record<string, { score: number; passed: number; failed: number; skipped: number }>;
   results: RuleResult[];
@@ -158,6 +163,9 @@ export function parseBehaviorPack(text: string): BehaviorEvalPack {
     if ((r.kind === "invariant" || r.kind === "distribution") && !STREAMS.has(r.stream as StreamName)) {
       throw Error(`Rule ${r.id} has invalid stream.`);
     }
+    if (r.kind === "distribution" && !isTraceMetric(r.metric) && !FIELD_METRICS.some((name) => name === r.metric)) {
+      throw Error(`Rule ${r.id} has invalid metric.`);
+    }
     return item as BehaviorRule;
   });
   return {
@@ -165,6 +173,7 @@ export function parseBehaviorPack(text: string): BehaviorEvalPack {
     id: doc.id.trim(),
     name: doc.name.trim(),
     ...(typeof doc.passScore === "number" ? { passScore: doc.passScore } : {}),
+    ...(typeof doc.minCoverage === "number" ? { minCoverage: doc.minCoverage } : {}),
     rules,
   };
 }
@@ -212,111 +221,90 @@ const quantile = (sorted: readonly number[], q: number): number => {
   return sorted[idx] ?? 0;
 };
 
+type Outcome = Pick<RuleResult, "status" | "score" | "samples" | "violations" | "reason" | "evidence"> & { measured?: number };
+
+const resultOf = (rule: Exclude<BehaviorRule, RubricRule>, outcome: Outcome): RuleResult => ({
+  id: rule.id, name: rule.name, kind: rule.kind, category: rule.category,
+  severity: rule.severity ?? "major", gate: rule.gate === true, weight: rule.weight ?? 1,
+  ...outcome, ...(rule.source && { source: rule.source }),
+});
+
+/** Nothing to judge is neither a pass nor a perfect score: the rule leaves the total and lowers coverage. */
+const noEvidence = (rule: Exclude<BehaviorRule, RubricRule>, samples: number, why: string): RuleResult =>
+  resultOf(rule, { status: "skipped", score: 0, samples, violations: 0, reason: `NO EVIDENCE (${why})`, evidence: [] });
+
 function evalInvariant(rule: InvariantRule, trace: BehaviorTrace): RuleResult {
   const rows = trace[rule.stream].filter((row) => matchesWhere(row, rule.when));
   const bad = rule.forbid ? rows : rule.require ? rows.filter((row) => !matchesWhere(row, rule.require)) : [];
   const total = rule.forbid ? trace[rule.stream].length : rows.length;
-  const rate = total ? bad.length / total : 0;
+  if (!total) return noEvidence(rule, 0, `0 ${rule.stream} samples checked`);
+  const rate = bad.length / total;
   const maxCount = rule.maxCount ?? (rule.maxRate !== undefined ? Infinity : 0);
   const maxRate = rule.maxRate ?? (rule.maxCount !== undefined ? 1 : 0);
   const ok = bad.length <= maxCount && rate <= maxRate;
-  const penalty = ok ? 0 : Math.min(100, Math.round((bad.length / Math.max(1, total)) * 200 + bad.length * 15));
-  return {
-    id: rule.id, name: rule.name, kind: rule.kind, category: rule.category,
-    severity: rule.severity ?? "major", gate: rule.gate === true, weight: rule.weight ?? 1,
-    status: ok ? "pass" : "fail", score: ok ? 100 : Math.max(0, 100 - penalty),
-    measured: bad.length, samples: total, violations: bad.length,
-    reason: ok ? `0 violations (${total} checked)` : `${bad.length} violation(s) (${(rate * 100).toFixed(1)}%)`,
-    ...(rule.source && { source: rule.source }),
+  // A tolerated violation still costs points: tolerance decides the status, never the count or the score.
+  const penalty = bad.length ? Math.round(rate * 200 + bad.length * 15) : 0;
+  return resultOf(rule, {
+    status: ok ? "pass" : "fail", score: Math.max(0, 100 - penalty), measured: bad.length, samples: total, violations: bad.length,
+    reason: bad.length
+      ? `${bad.length} violation(s) in ${total} checked (${(rate * 100).toFixed(1)}%)${ok ? ", within tolerance" : ""}`
+      : `0 violations (${total} checked)`,
     evidence: bad.slice(0, 5).map((r) => evidenceOf(r)),
-  };
+  });
 }
 
 const fieldOf = (row: object, key: string): unknown => (row as Record<string, unknown>)[key];
 
 function evalDistribution(rule: DistributionRule, trace: BehaviorTrace): RuleResult {
-  const rows = trace[rule.stream].filter((row) => matchesWhere(row, rule.where));
-  const minSamples = rule.minSamples ?? 1;
-  if (rule.metric !== "count" && rule.metric !== "rate" && rows.length < minSamples) {
-    return {
-      id: rule.id, name: rule.name, kind: rule.kind, category: rule.category,
-      severity: rule.severity ?? "minor", gate: rule.gate === true, weight: rule.weight ?? 1,
-      status: "skipped", score: 100, samples: rows.length, violations: 0,
-      reason: `Skipped (${rows.length} < ${minSamples} samples)`, ...(rule.source && { source: rule.source }), evidence: [],
-    };
+  if (isTraceMetric(rule.metric)) {
+    const { ok, measured, samples, violations, reason, evidence, score, noEvidence: why } = TRACE_METRICS[rule.metric](trace, rule);
+    if (why) return noEvidence(rule, samples, why);
+    return resultOf(rule, { status: ok ? "pass" : "fail", score: ok ? score ?? 100 : 35, measured, samples, violations, reason, evidence: evidence.slice(0, 5) });
   }
-  const vals = rule.field ? rows.map((r) => fieldOf(r, rule.field!)).filter((v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0) : [];
+  const rows = trace[rule.stream].filter((row) => matchesWhere(row, rule.where));
+  const minSamples = rule.minSamples ?? 1, counted = rule.metric === "count" || rule.metric === "rate";
+  if (!counted && rows.length < minSamples) return noEvidence(rule, rows.length, `${rows.length} < ${minSamples} samples`);
+  if (rule.metric === "rate" && !trace[rule.stream].length) return noEvidence(rule, 0, `0 ${rule.stream} samples checked`);
+  const field = rule.field;
+  const vals = field ? rows.map((r) => fieldOf(r, field)).filter((v): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0) : [];
   const sorted = [...vals].sort((a, b) => a - b);
   let measured = 0;
   if (rule.metric === "count") measured = rows.length;
-  else if (rule.metric === "rate") measured = trace[rule.stream].length ? rows.length / trace[rule.stream].length : 0;
-  else if (!sorted.length) {
-    return {
-      id: rule.id, name: rule.name, kind: rule.kind, category: rule.category,
-      severity: rule.severity ?? "minor", gate: rule.gate === true, weight: rule.weight ?? 1,
-      status: "skipped", score: 100, samples: 0, violations: 0,
-      reason: "Skipped (no numeric samples)", ...(rule.source && { source: rule.source }), evidence: [],
-    };
-  } else if (rule.metric === "mean") measured = sorted.reduce((s, n) => s + n, 0) / sorted.length;
-  else if (rule.metric === "min") measured = sorted[0]!;
-  else if (rule.metric === "max") measured = sorted[sorted.length - 1]!;
-  else if (rule.metric === "p50") measured = quantile(sorted, 0.5);
-  else if (rule.metric === "p90") measured = quantile(sorted, 0.9);
-  else measured = quantile(sorted, 0.95);
+  else if (rule.metric === "rate") measured = rows.length / trace[rule.stream].length;
+  else if (!sorted.length) return noEvidence(rule, 0, "no numeric samples");
+  else if (rule.metric === "mean") measured = sorted.reduce((s, n) => s + n, 0) / sorted.length;
+  else if (rule.metric === "min") measured = quantile(sorted, 0);
+  else if (rule.metric === "max") measured = quantile(sorted, 1);
+  else measured = quantile(sorted, rule.metric === "p50" ? 0.5 : rule.metric === "p90" ? 0.9 : 0.95);
 
-  const lowFail = rule.min !== undefined && measured < rule.min;
-  const highFail = rule.max !== undefined && measured > rule.max;
-  const ok = !lowFail && !highFail;
+  const ok = !(rule.min !== undefined && measured < rule.min) && !(rule.max !== undefined && measured > rule.max);
   const rounded = Math.round(measured * 100) / 100;
   const bounds = [rule.min !== undefined ? `>=${rule.min}` : "", rule.max !== undefined ? `<=${rule.max}` : ""].filter(Boolean).join(" & ");
-  return {
-    id: rule.id, name: rule.name, kind: rule.kind, category: rule.category,
-    severity: rule.severity ?? "major", gate: rule.gate === true, weight: rule.weight ?? 1,
-    status: ok ? "pass" : "fail", score: ok ? 100 : 35, measured: rounded, samples: rule.metric === "count" || rule.metric === "rate" ? rows.length : sorted.length,
-    violations: ok ? 0 : 1,
-    reason: `${rule.metric}=${rounded} (expected ${bounds})`,
-    ...(rule.source && { source: rule.source }),
-    evidence: ok ? [] : rows.slice(0, 3).map((r) => evidenceOf(r, `${rule.field ?? rule.metric}=${String(fieldOf(r, rule.field ?? "") ?? rounded)}`)),
-  };
+  return resultOf(rule, {
+    status: ok ? "pass" : "fail", score: ok ? 100 : 35, measured: rounded, samples: counted ? rows.length : sorted.length,
+    violations: ok ? 0 : 1, reason: `${rule.metric}=${rounded} (expected ${bounds})`,
+    evidence: ok ? [] : rows.slice(0, 3).map((r) => evidenceOf(r, `${field ?? rule.metric}=${String(fieldOf(r, field ?? "") ?? rounded)}`)),
+  });
 }
 
 function evalSequence(rule: SequenceRule, trace: BehaviorTrace): RuleResult {
   const triggers = trace[rule.trigger.stream].filter((row) => matchesWhere(row, rule.trigger.where));
-  const minTriggers = rule.minTriggers ?? 1;
-  if (triggers.length < minTriggers) {
-    return {
-      id: rule.id, name: rule.name, kind: rule.kind, category: rule.category,
-      severity: rule.severity ?? "major", gate: rule.gate === true, weight: rule.weight ?? 1,
-      status: "skipped", score: 100, samples: triggers.length, violations: 0,
-      reason: `Skipped (${triggers.length} trigger(s) observed)`, ...(rule.source && { source: rule.source }), evidence: [],
-    };
-  }
+  if (!triggers.length || triggers.length < (rule.minTriggers ?? 1)) return noEvidence(rule, triggers.length, `${triggers.length} trigger(s) observed`);
   const expects = trace[rule.expect.stream].filter((row) => matchesWhere(row, rule.expect.where));
-  const dir = rule.direction ?? "after";
-  const failed: object[] = [];
-  for (const trig of triggers) {
-    const tr = trig as { t: number; agent: string; place: string };
-    const hit = expects.some((exp) => {
-      const er = exp as { t: number; agent: string; place: string };
-      if (rule.sameAgent !== false && er.agent !== tr.agent) return false;
-      if (rule.samePlace && er.place !== tr.place) return false;
-      const dt = dir === "after" ? er.t - tr.t : tr.t - er.t;
-      return dt >= 0 && dt <= rule.withinSec;
-    });
-    if (!hit) failed.push(trig);
-  }
+  const failed = triggers.filter((trig) => !expects.some((exp) => {
+    if (rule.sameAgent !== false && exp.agent !== trig.agent) return false;
+    if (rule.samePlace && exp.place !== trig.place) return false;
+    const dt = rule.direction === "before" ? trig.t - exp.t : exp.t - trig.t;
+    return dt >= 0 && dt <= rule.withinSec;
+  }));
   const passRate = (triggers.length - failed.length) / triggers.length;
   const target = rule.minPassRate ?? 0.8;
-  const ok = passRate >= target;
-  return {
-    id: rule.id, name: rule.name, kind: rule.kind, category: rule.category,
-    severity: rule.severity ?? "major", gate: rule.gate === true, weight: rule.weight ?? 1,
-    status: ok ? "pass" : "fail", score: Math.round(passRate * 100),
+  return resultOf(rule, {
+    status: passRate >= target ? "pass" : "fail", score: Math.round(passRate * 100),
     measured: Math.round(passRate * 100) / 100, samples: triggers.length, violations: failed.length,
     reason: `${triggers.length - failed.length}/${triggers.length} matched within ${rule.withinSec}s (min ${(target * 100).toFixed(0)}%)`,
-    ...(rule.source && { source: rule.source }),
     evidence: failed.slice(0, 5).map((r) => evidenceOf(r)),
-  };
+  });
 }
 
 /** Evaluates a declarative `BehaviorEvalPack` over a `BehaviorTrace` (or raw `BehaviorTraceInput`). */
@@ -364,15 +352,19 @@ export function evaluateBehaviorPack(pack: BehaviorEvalPack, input: BehaviorTrac
   for (const [cat, stats] of Object.entries(byCategory)) {
     const catRes = results.filter((r) => r.category === cat && r.status !== "skipped");
     const cw = catRes.reduce((s, r) => s + r.weight, 0);
-    stats.score = cw ? Math.round(catRes.reduce((s, r) => s + r.score * r.weight, 0) / cw) : 100;
+    stats.score = cw ? Math.round(catRes.reduce((s, r) => s + r.score * r.weight, 0) / cw) : 0;
   }
+  const skipped = results.filter((r) => r.status === "skipped").map((r) => r.id), checkedRules = results.length - skipped.length;
+  const ratio = results.length ? Math.round((checkedRules / results.length) * 100) / 100 : 0;
+  if (ratio < (pack.minCoverage ?? 0)) failedGates.push(`coverage ${checkedRules}/${results.length}`);
 
-  const score = wTotal ? Math.round(wSum / wTotal) : 100;
+  const score = wTotal ? Math.round(wSum / wTotal) : 0;
   const grade: BehaviorEvalReport["grade"] = score >= 90 ? "A" : score >= 80 ? "B" : score >= 70 ? "C" : score >= 60 ? "D" : "F";
   const passed = failedGates.length === 0 && score >= (pack.passScore ?? 75);
   return {
     packId: pack.id, packName: pack.name, score, grade, passed, failedGates,
     durationSec: trace.durationSec,
+    coverage: { checkedRules, totalRules: results.length, ratio, noEvidence: skipped },
     counts: { state: trace.state.length, sense: trace.sense.length, action: trace.action.length, mind: trace.mind.length, speech: trace.speech.length },
     byCategory, results, rubrics, failingMoments,
   };

@@ -1,6 +1,6 @@
 import { hash } from "./society-bodies.ts";
 
-const staples = ["bread", "milk", "flour", "yerba", "coffee", "vegetables", "lentils", "fruit"] as const;
+const staples = ["bread", "milk", "flour", "pasta", "eggs", "yerba", "coffee", "vegetables", "lentils", "fruit"] as const;
 export type Staple = typeof staples[number];
 export type PantryStock = Record<Staple, number>;
 
@@ -12,8 +12,10 @@ interface Options {
 
 const labels: Record<Staple, RegExp> = {
   bread: /\b(bread|loaf|baguette|pan|crackers?|toast)\b/,
-  milk: /\b(milk|leche|butter|yogurt|eggs?)\b/,
-  flour: /\b(flour|harina|pasta|noodles|spaghetti)\b/,
+  milk: /\b(milk|leche|butter|yogurt)\b/,
+  eggs: /\b(eggs?)\b/,
+  flour: /\b(flour|harina)\b/,
+  pasta: /\b(pasta|noodles|spaghetti)\b/,
   yerba: /\b(yerba|mate)\b/,
   coffee: /\b(coffee|cafe|espresso|tea)\b/,
   vegetables: /\b(vegetables?|verduras?|tomato(?:es| puree)?|potatoes|onions?|carrots?|oil)\b/,
@@ -27,6 +29,7 @@ const match = (label: string) => staples.find((item) => labels[item].test(label)
 function initialStock(key: string): PantryStock {
   const portions = (item: Staple, range: number) => 2 + hash(key + "/" + item) % range;
   const stock: PantryStock = {
+    pasta: portions("pasta", 5), eggs: portions("eggs", 6),
     bread: portions("bread", 6), milk: portions("milk", 4), flour: portions("flour", 6),
     yerba: portions("yerba", 14), coffee: portions("coffee", 12), vegetables: portions("vegetables", 5),
     lentils: portions("lentils", 6), fruit: portions("fruit", 5),

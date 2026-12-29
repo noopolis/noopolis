@@ -1,3 +1,4 @@
+import { reactionSeconds } from "./society-wake-policy.ts";
 // Pure decoupled sensory perception, organic wake rhythm, and associative memory for autonomous LLM bodies.
 // Zero turn orchestration or topic scripting: agents wake on physical stimuli (hearing, arrivals, phone calls,
 // health, schedule legs, or their own staggered rhythm) and freely choose to act, speak, or stay quiet (`wait`).
@@ -13,8 +14,8 @@ import type { World } from "./society-world.ts";
 export interface WakeSignal { priority: number; reason: string; readySec: number; task?: string }
 interface WakeAnchor { place: string; day: number; people: string; holding: string; things: string; health: string; count: number }
 
-const QUIET_ACT = new Set(["read", "work", "tinker", "call", "scroll", "bath"]);
-const AMBIENT_ACT = new Set(["tv", "game", "stove", "fridge", "sink", "window"]);
+const QUIET_ACT = new Set(["read", "work", "tinker", "call", "scroll", "bath", "sew", "sewing", "reading", "working"]);
+
 const HIGH_WAKE = /\b(?:called|a message|offered|health|emergency|107|cough|fever|symptoms|civic|bumped into|walking with|heading (?:out|downstairs) to|waiting downstairs to|abruptly|woke you)\b/i;
 const MED_WAKE = /^(?:arrived|neighbor arrived|.+ is ready|at |it is |schedule|woke up|browsing|moved room|finished task|finished checkout)/i;
 const FAST_FORWARD_RATE = 30;
@@ -75,8 +76,8 @@ export function createAutonomy(options: AutonomyOptions) {
     const here = view.where(id);
     const peers = peersIn(here.place, id);
     const act = here.activity;
-    const min = !peers.length || (act && QUIET_ACT.has(act)) ? 16 : act && AMBIENT_ACT.has(act) ? 7 : 5;
-    return min * 60;
+    const min = act && QUIET_ACT.has(act) ? 7 : peers.length ? 4 : 5;
+    return min * 60 + hash(seed + "/rhythm/" + id + "/" + view.minute) % 41 - 20;
   };
 
   // The pending completion occupies the wake slot until a physical interrupt replaces it.
@@ -88,33 +89,13 @@ export function createAutonomy(options: AutonomyOptions) {
   const wake = (id: string, reason: string, atBeat = 0): void => {
     const greeting = /\bwoke up\b/i.test(reason);
     const task = signals.get(id)?.task !== undefined;
-    const priority = greeting || (task && /^(?:heard\?|arrived\b)/i.test(reason)) ? 3 : priorityOf(reason);
+    const interrupt = /^it is /i.test(reason) || (world.of(id).waitingFor && /^(heard|entered room|neighbor arrived)/i.test(reason));
+    const priority = interrupt || greeting || (task && /^(?:heard\?|arrived\b)/i.test(reason)) ? 3 : priorityOf(reason);
     if (task && priority < 3) return;
     if (priority <= 1 && (view.simRate ?? 1) >= FAST_FORWARD_RATE) return;
     const now = nowSec(atBeat);
     const h = hash(seed + "/lag/" + id + "/" + atBeat + "/" + reason);
-    const [minSec, maxSec] = greeting ? [2, 6] : /^(?:bumped into |walking with |.+ is (?:heading (?:out|downstairs)|waiting downstairs) to )/i.test(reason)
-      ? [2, 5]
-      : reason === "called?" || reason === "called"
-        ? (reason === "called?" ? [2, 8] : [3, 10])
-        : reason === "heard?"
-          ? [4, 10]
-          : reason === "browsing"
-            ? [15, 28]
-            : reason === "finished task"
-              ? [18, 25]
-              : reason === "finished checkout"
-                ? [10, 20]
-                : reason === "moved room"
-                ? [6, 12]
-                : /^a message$/i.test(reason)
-              ? [12, 30]
-              : /^(?:offered |health|emergency|107|arrived|neighbor arrived|schedule|early symptoms|symptoms|woke up)/i.test(reason)
-                ? [3, 9]
-                : priority >= 2
-                  ? [6, 15]
-                  : [8, 18];
-    const targetSec = minSec + (h % Math.max(1, maxSec - minSec + 1));
+    const targetSec = reactionSeconds(reason, priority, greeting, h);
     const next: WakeSignal = { priority, reason, readySec: now + targetSec };
     const prev = signals.get(id);
     if (!prev || next.priority > prev.priority || (next.priority === prev.priority && next.readySec < prev.readySec)) {
@@ -123,9 +104,15 @@ export function createAutonomy(options: AutonomyOptions) {
   };
 
   const checkScheduleLegs = (spec: AgentMindSpec, at: number): void => {
-    if (!spec.day?.length) return;
     const day = view.day ?? 0;
-    for (const leg of spec.day) {
+    for (const meal of spec.meals ?? []) {
+      const key = spec.id + "/" + day + "/" + meal.kind + "/" + meal.start;
+      if (view.minute < meal.start || view.minute >= meal.end || firedLegs.has(key)) continue;
+      firedLegs.add(key);
+      world.of(spec.id).notes.push("It is " + meal.kind + " time at home.");
+      wake(spec.id, "it is " + meal.kind, at);
+    }
+    for (const leg of spec.day ?? []) {
       const key = spec.id + "/" + day + "/" + leg.at;
       if (firedLegs.has(key)) continue;
       if (view.minute >= leg.at - 1 && view.minute <= leg.at + 2) {
@@ -144,6 +131,7 @@ export function createAutonomy(options: AutonomyOptions) {
     // Handle backward seeks/resets cleanly and flush stale fast-forward chatter when slowing back to normal speed.
     if (now < prevNowSec - 5) {
       signals.clear();
+      for (const agent of world.state.values()) agent.waitingFor = undefined;
       quietUntilSec.clear();
       nextOrganicSec.clear();
       firedLegs.clear();
@@ -166,6 +154,8 @@ export function createAutonomy(options: AutonomyOptions) {
       const here = view.where(spec.id);
       if (world.sleeping(spec.id)) { nextOrganicSec.delete(spec.id); continue; }
       if (busy.has(spec.id)) continue;
+      const walked = world.seconds() - (world.roomWalks.get(spec.id) ?? -Infinity);
+      if (walked >= 0 && walked <= 10) continue;
       checkScheduleLegs(spec, at);
       const signal = signals.get(spec.id);
       // Do not interrupt an agent mid-walk unless an urgent signal (text, emergency, health) arrived.
@@ -201,7 +191,7 @@ export function createAutonomy(options: AutonomyOptions) {
       }
       if (now >= due) {
         candidates.push({ spec, roomKey, priority: 0, fromSignal: false });
-        nextOrganicSec.set(spec.id, now + interval + (hash(seed + "/wake/" + spec.id + "/" + at) % 60));
+        nextOrganicSec.set(spec.id, now + interval);
       }
     }
     candidates.sort((a, b) =>
@@ -214,6 +204,7 @@ export function createAutonomy(options: AutonomyOptions) {
       if (item.roomKey && pickedRooms.has(item.roomKey)) continue;
       if (item.roomKey) pickedRooms.add(item.roomKey);
       if (item.fromSignal) signals.delete(item.spec.id);
+      world.of(item.spec.id).waitingFor = undefined;
       quietUntilSec.delete(item.spec.id);
       chosen.push(item.spec);
     }
@@ -223,13 +214,14 @@ export function createAutonomy(options: AutonomyOptions) {
   const noteOutcome = (id: string, at: number, spoke: boolean, acted: boolean, waitingFor?: string): void => {
     const now = nowSec(at);
     if (spoke) lastSpokeSec.set(id, now);
-    if (spoke || acted) {
+    world.of(id).waitingFor = waitingFor;
+    if (!waitingFor && (spoke || acted)) {
       quietUntilSec.delete(id);
       nextOrganicSec.set(id, now + organicIntervalSec(id));
       return;
     }
-    const baseSec = waitingFor ? 12 * 60 : organicIntervalSec(id);
-    const jitterSec = (hash(seed + "/rest/" + id + "/" + at) % 180);
+    const baseSec = waitingFor ? 4 * 60 : organicIntervalSec(id);
+    const jitterSec = waitingFor ? hash(seed + "/rest/" + id + "/" + at) % 121 : 0;
     quietUntilSec.set(id, now + baseSec + jitterSec);
     nextOrganicSec.set(id, now + baseSec + jitterSec);
   };

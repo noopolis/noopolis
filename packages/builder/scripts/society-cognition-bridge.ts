@@ -106,7 +106,23 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
   const pendingNightmare = new Set<string>();
   const pendingTexts = new Map<string, string[]>();
 
+  const actions = new Map<string, string[]>(), dialog = new Map<string, string[]>();
+  const remember = (id: string, text: string): void => {
+    actions.set(id, [...(actions.get(id) ?? []), view.time + " " + text.slice(0, 140)].slice(-6));
+  };
+  const rememberDialog = (id: string, text: string): void => {
+    dialog.set(id, [...(dialog.get(id) ?? []), view.time + " " + text.slice(0, 120)].slice(-5));
+  };
+  const recent = new Map<string, Map<string, number>>();
   const step = (): void => {
+    const now = nowSec();
+    for (const agent of agents) {
+      if (agent.body !== "llm") continue;
+      const peers = recent.get(agent.id) ?? new Map<string, number>();
+      for (const [name, at] of peers) if (now < at || now - at > 90) peers.delete(name);
+      for (const peer of options.world().passingNear(agent.id)) peers.set(options.world().nameOf(peer.id), now);
+      recent.set(agent.id, peers);
+    }
     if (!interoAgents.length) return;
     const w = options.world();
     intero.step(totalMin(), (id) => view.where(id), (id) => w.sleeping(id));
@@ -241,7 +257,7 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
     }
 
     // 2. Friston Active-Inference Surprise evaluation.
-    const latestSpeech = input.heardLines.at(-1) ?? "";
+    const latestSpeech = input.heardLines.join(" ");
     const shelves = pendingShelves.get(spec.id); pendingShelves.delete(spec.id);
     const blockedAction = pendingBlocked.get(spec.id); pendingBlocked.delete(spec.id);
     const texts = pendingTexts.get(spec.id); pendingTexts.delete(spec.id);
@@ -254,6 +270,7 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
       const context = [spec.brief, spec.duties, plan?.goal, ...(plan?.steps ?? []), ...input.heardLines, ...(texts ?? [])].filter(Boolean).join(" ");
       const obs: SurpriseObservation = {
         ...(place?.id && { place: place.id }), ...(room && { room }), peers: input.presentNames,
+        recentCompanions: [...(recent.get(spec.id)?.keys() ?? [])],
         ...(passing.length && { passing }), ...(shelves && { shelves: shelves.stocked, outOfStock: relevantGoods(shelves.outOfStock, context) }),
         ...(shelves?.moved.length && { moved: shelves.moved }),
         ...(blockedAction && { blockedAction }), health: input.healthText,
@@ -286,6 +303,7 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
     let deliberationStance: string | undefined;
     const gate = shouldRunSystem2({
       mode: cfg.deliberation, surpriseScore: surp.score, stress: intero.stateOf(spec.id)?.stress ?? 0.1,
+      highStakes: surp.reasons.some(reason => /^(Blocked|Tense speech|Message):/.test(reason)),
       hasConflict, hasDueProspective: prospectiveCues.length > 0, style, nowSec: sec,
       lastS2Sec: lastS2Sec.get(spec.id) ?? -9999, seed, agentId: spec.id,
     });
@@ -300,7 +318,8 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
           const shopNote = input.shopNotes?.length ? " Shop notice: " + input.shopNotes.join("; ") + "." : "";
           const visited = visitedDay.get(spec.id);
           const doneToday = visited && visited.day === (view.day ?? 0) && visited.places.size ? " Already visited today: " + [...visited.places].join(", ") + "." : "";
-          const fullSituation = "Time: " + view.time + ". " + input.situation + (heldList ? " Holding: " + heldList + "." : "") + shopNote + doneToday;
+          const history = actions.get(spec.id)?.join(" | "), talk = dialog.get(spec.id)?.join(" | ");
+          const fullSituation = "Time: " + view.time + ". " + input.situation + (heldList ? " Holding: " + heldList + "." : "") + shopNote + doneToday + (history ? " Your recent actions: " + history : "") + (talk ? " Recent conversation: " + talk : "");
           const out = await options.track(runSystem2Deliberation({
             spec, lens: cfg.psyche, style, situation: fullSituation, recentHeard: input.heardLines,
             memories: coalaMemories, surpriseReasons: surp.reasons,
@@ -352,6 +371,8 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
 
     // 4. Concordia composable MindComponent assembly (strictly capped, zero bloat).
     const activePlan = plans.get(spec.id);
+    const visitedNow = visitedDay.get(spec.id);
+    const visitedToday = visitedNow && visitedNow.day === (view.day ?? 0) && visitedNow.places.size ? [...visitedNow.places] : undefined;
     const componentLines = assembleMindComponents({
       agentId: spec.id, nowMin: nowM,
       ...(place?.kind && { placeKind: place.kind }), ...(room && { room }),
@@ -359,7 +380,7 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
       sleepText: input.sleepText,
       pantryText: cfg.pantry && place?.kind === "home" ? pantry.describe(place.id, room) : "",
       surpriseScore: surp.score, surpriseReasons: surp.reasons,
-      ...(activePlan && { activePlan }), prospectiveCues, tomNotes,
+      ...(activePlan && { activePlan }), ...(visitedToday && { visitedToday }), prospectiveCues, tomNotes,
       ...(deliberationStance && { deliberationStance }),
       features: { interoception: cfg.interoception, pantry: cfg.pantry, surprise: cfg.surprise, concordiaComponents: cfg.concordiaComponents, theoryOfMind: cfg.theoryOfMind },
     });
@@ -371,6 +392,6 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
     featuresOf,
     systemHint: (spec: AgentMindSpec): string => getPsychePlugin(featuresOf(spec.id).psyche).systemHint(spec, styleOf(spec.id)),
     dreamFraming: (spec: AgentMindSpec): string => getPsychePlugin(featuresOf(spec.id).psyche).dreamFraming(spec),
-    step, onDream, onUse, onArrive, onShopSense, onPhone, onBlocked, prepareWake,
+    step, remember, rememberDialog, onDream, onUse, onArrive, onShopSense, onPhone, onBlocked, prepareWake,
   };
 }

@@ -3,7 +3,7 @@ import { type HomePlace, type KitchenWork, type RestTag } from "./home-place.ts"
 import type { HomeAct } from "./home-acts.ts";
 import type { RollingChair } from "./chair-types.ts";
 import { stayHomeActivity, type StayActivity } from "./home-day.ts";
-import { clearMindHomeSpots, isMindControlled, mindHomeAction, mindHomeRoom, mindSleepOverride } from "./mind-home-spots.ts";
+import { clearMindHomeSpots, isMindControlled, mindHomeAction, mindHomeRoom, mindHomeTransition, mindSleepOverride } from "./mind-home-spots.ts";
 import { passageOf, type WalkFloor } from "./indoor-walk.ts";
 import type { BedCover, Point3 } from "./interior-types.ts";
 import { headingToWorld, toWorld } from "./place-frame.ts";
@@ -283,8 +283,12 @@ export function houseRoutineSpot(
   if (!site || site.kind !== "house") return undefined;
   const override = mindSleepOverride(personId);
   if (isMindControlled(personId) && override !== true) {
-    const room = mindHomeRoom(personId, site.id) ?? "bedroom";
-    const use = mindHomeAction(personId, site.id);
+    const transition = mindHomeTransition(personId, site.id);
+    // The street walker queries the instant before a change to recover the prior furniture anchor.
+    const before = transition && minute !== undefined ? (transition.changedAtMin - minute + 1440) % 1440 : 0;
+    const previous = before > 1e-8 && before <= 1 ? transition : undefined;
+    const room = previous?.prevRoom ?? mindHomeRoom(personId, site.id) ?? "bedroom";
+    const use = previous ? previous.prevAction : mindHomeAction(personId, site.id);
     const prop = use?.prop;
     const task = prop === "desk" ? "work" : prop === "kettle" || prop === "stove" ? "stove"
       : prop === "fridge" || (prop === "sink" && room === "kitchen") ? prop : undefined;

@@ -184,10 +184,16 @@ export async function renderRunFloorplanSvg(runDir: string, options: { title?: s
     return { x: box.x + box.w / 2 + Math.cos(angle) * Math.min(box.w * 0.27, 46), y: box.y + box.h * 0.54 + Math.sin(angle) * Math.min(box.h * 0.24, 34) };
   };
 
-  // Agents whose first event after boot is a dream or wake-up started asleep in bedroom (not living room).
-  const sleptAtStart = new Set<string>();
-  for (const m of trace.mind) if (m.kind === "dream") sleptAtStart.add(m.agent);
-  for (const s of trace.state) if (s.kind === "wake-up") sleptAtStart.add(s.agent);
+  // Where each body starts: asleep in the bedroom, else the room its first wake names. A resident who never stirs is in bed.
+  const asleepAtStart = new Set(trace.asleepAtStart), startRoom = new Map<string, string>();
+  for (const agent of agents) {
+    const moved = trace.state.find((s) => s.agent === agent && s.kind !== "arrive" && s.kind !== "dwell");
+    const sensed = trace.sense.find((s) => s.agent === agent);
+    const stirred = moved ?? sensed ?? trace.action.find((a) => a.agent === agent) ?? trace.speech.find((sp) => sp.agent === agent);
+    if (asleepAtStart.has(agent) || !stirred) startRoom.set(agent, "bedroom");
+    else if (moved?.initial) startRoom.set(agent, moved.room);
+    else if (sensed?.room && (!moved || (sensed.seq ?? 0) < (moved.seq ?? 0))) startRoom.set(agent, sensed.room);
+  }
 
   // Trajectories, dwell halos & room timeline
   const timeline = new Map<string, { t: number; key: string }[]>(), trajectories = new Map<string, { key: string; pt: Pt; clock: string; dwell: number }[]>(), moveCounts = new Map<string, number>();
@@ -198,11 +204,11 @@ export async function renderRunFloorplanSvg(runDir: string, options: { title?: s
     const isInitial = s.kind === "arrive" && !seenArrive.has(s.agent);
     if (s.kind === "arrive") seenArrive.add(s.agent);
     const fallbackRoom = s.kind === "arrive" && !s.room && !s.spot
-      ? (isDia(s.place) || s.place === diaPlaceId ? "checkout" : isInitial && sleptAtStart.has(s.agent) ? "bedroom" : "living room")
+      ? (isDia(s.place) || s.place === diaPlaceId ? "checkout" : (isInitial && startRoom.get(s.agent)) || "living room")
       : (s.room || s.spot);
     const key = keyOf(s.place, fallbackRoom);
     getOr(timeline, s.agent, () => []).push({ t: s.t, key });
-    if (s.kind === "spot" || s.kind === "arrive" || s.kind === "encounter") roomMoves += 1;
+    if ((s.kind === "spot" && !s.initial) || s.kind === "arrive" || s.kind === "encounter") roomMoves += 1;
     const list = getOr(trajectories, s.agent, () => []), last = list.at(-1);
     if (last?.key === key) { last.dwell += 1; continue; }
     list.push({ key, pt: pointFor(key, s.agent), clock: s.clock, dwell: 1 });
@@ -234,7 +240,7 @@ export async function renderRunFloorplanSvg(runDir: string, options: { title?: s
     if (sp.kind !== "say") continue;
     if (sp.replyLagSec >= 0 && sp.replyLagSec <= 600) replyLags.push(sp.replyLagSec);
     const key = keyOf(sp.place, sp.room || sp.spot);
-    if (sp.volume === "normal" && sp.sameRoomAwake === 0) {
+    if (sp.isSolo) {
       soloViolations += 1;
       getOr(soloSpots, `${sp.agent}|${key}`, () => ({ agent: sp.agent, key, count: 0, sample: sp.text })).count += 1;
       continue;

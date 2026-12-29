@@ -256,3 +256,49 @@ describe("CoALA over Mneme", () => {
     expect(hybridCoalaRecall(memories, "cat")).toEqual(["cat ran", "cat slept", "cat outside beyond garden wall"]);
   });
 });
+
+test("stakes survive familiarity and walking together suppresses arrival surprise", () => {
+  const { evaluate } = createSurpriseSystem({ seed });
+  const observe = (obs: SurpriseObservation) => evaluate("a", { place: "store", ...obs });
+  observe({ peers: [] });
+  expect(observe({ peers: ["Jo"], recentCompanions: ["Jo"] }).reasons).toEqual([]);
+  expect(observe({ texts: ["ok", "thanks"] }).score).toBe(0);
+  for (let i = 0; i < 3; i++) {
+    expect(observe({ texts: ["Can you get milk?"] }).score).toBeGreaterThanOrEqual(0.46);
+    expect(observe({ speech: "Mom, I'm scared." }).score).toBeGreaterThanOrEqual(0.5);
+    expect(observe({ blockedAction: "door shut" }).score).toBeGreaterThanOrEqual(0.48);
+  }
+});
+
+test("eggs and pasta restock independently from milk and flour", () => {
+  const pantry = createPantrySystem({ homes: ["flat"], seed });
+  const before = pantry.stockOf("flat")!;
+  pantry.restock("flat", ["eggs", "noodles"]);
+  const after = pantry.stockOf("flat")!;
+  expect(after).toMatchObject({ flour: before.flour, milk: before.milk });
+  expect(after.eggs).toBeGreaterThan(before.eggs);
+  expect(after.pasta).toBeGreaterThan(before.pasta);
+});
+
+test("adaptive reflection sees only the last six actions, including who walked along", async () => {
+  const mind = societyModule({ ...await loadMindModule() });
+  const spec: AgentMindSpec = { id: "a", name: "Alex", body: "llm", rules: "deterministic", voice: false, home: "flat" };
+  const world: CognitionWorld = {
+    of: () => ({ items: [], heard: [] }), placeOf: () => undefined, roomOf: () => undefined,
+    sleeping: () => false, passingNear: () => [], nameOf: id => id, log: () => {},
+  };
+  let prompt = "";
+  const cognition = createCognitionBridge({
+    mind, agents: [spec], homes: ["flat"], seed, view: { minute: 540, time: "09:00", places: [], where: () => ({ moving: false }) },
+    world: () => world, track: work => work, mindConfig: { overrides: { coalaMemory: false } },
+    askS2: () => async (_, text) => { prompt = text; return '{"thought":"I should check the bag."}'; },
+  });
+  for (const text of ["old action", "walks to shop with Sam", "gets milk", "pays $140", "goes home", "hands over bag", "washes hands"]) {
+    cognition.remember("a", text);
+  }
+  cognition.onBlocked("a", "door shut");
+  await cognition.prepareWake(spec, { sleepText: "", healthText: "", situation: "", presentNames: [], heardLines: [] });
+  expect(prompt).toContain("walks to shop with Sam");
+  expect(prompt).toContain("washes hands");
+  expect(prompt).not.toContain("old action");
+});

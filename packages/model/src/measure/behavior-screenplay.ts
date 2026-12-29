@@ -14,10 +14,12 @@ export interface StateEvent {
   withAgent?: string; where?: string; relation?: string; reason?: string;
   /** Where a `go` set out from, when known. */
   from?: string;
+  /** Where or how the run found the agent, not something they did. */
+  initial?: boolean;
 }
 
 export interface SenseEvent {
-  t: number; clock: string; agent: string; place: string; room: string;
+  t: number; seq?: number; clock: string; agent: string; place: string; room: string;
   seenPeopleCount: number; sameRoomAwake: number; sleepersPresent: number;
   seenThingsCount: number; hasRecall: boolean; recalledText: string; hasHeard: boolean; text: string;
 }
@@ -26,6 +28,8 @@ export interface ActionEvent {
   t: number; seq?: number; clock: string; agent: string; verb: string; place: string; room: string; spot: string;
   ok: boolean; result: string; item: string; section: string; to: string; amount: number;
   inspectedBeforePick: boolean;
+  /** What a `wait` is for, in the agent's words. */
+  reason?: string;
 }
 
 export interface MindEvent {
@@ -49,6 +53,8 @@ export interface MindEvent {
 export interface SpeechEvent {
   t: number; seq?: number; clock: string; agent: string; kind: "say" | "phone" | "post";
   place: string; room: string; spot: string; volume: string; text: string; words: number;
+  /** Spoken aloud at normal volume with nobody awake there to hear it: the one solo/cross-wall rule evals and floor plans share. */
+  isSolo: boolean;
   sameRoomAwake: number; sleepersPresent: number; heardClear: number; heardPartial: number; heardGist: number;
   replyLagSec: number; sinceFirstWakeSec: number;
   isConflict: boolean; isRobotic: boolean; isSeedDump: boolean; hasThoughtLeak: boolean;
@@ -58,6 +64,9 @@ export interface BehaviorTrace {
   durationSec: number;
   startClock: string;
   endClock: string;
+  simSecondsPerTick?: number;
+  /** Agents the record shows asleep before their first sign of activity. */
+  asleepAtStart?: string[];
   state: StateEvent[];
   sense: SenseEvent[];
   action: ActionEvent[];
@@ -95,6 +104,68 @@ const clipText = (text: string, max: number): string => {
   return sentences.length >= max * 0.55 ? sentences : text.slice(0, max).replace(/\s+\S*$/, "") + "…";
 };
 
+const STILL_SEC = 360;
+/** The verbs that ask something of the world, so it can refuse them. */
+export const ATTEMPT_VERBS: ReadonlySet<string> = new Set(["take", "hand", "use", "go", "say"]);
+export interface IdleGap { agent: string; place: string; clock: string; fromSec: number; seconds: number }
+
+/** The longest stretch each awake agent did nothing at all, longest first. Sleep and walks do not count; silent agents
+ * the record never shows awake are left out. */
+export function awakeIdleGaps(trace: BehaviorTrace): IdleGap[] {
+  const byAgent = new Map<string, { t: number; kind: string; place: string; clock: string; initial?: boolean }[]>();
+  const add = (row: { t: number; agent: string; place: string; clock: string; initial?: boolean }, kind: string): void => {
+    const list = byAgent.get(row.agent) ?? [];
+    list.push({ t: row.t, kind, place: row.place, clock: row.clock, ...(row.initial && { initial: true }) });
+    byAgent.set(row.agent, list);
+  };
+  for (const row of trace.state) if (row.kind !== "dwell") add(row, row.kind);
+  for (const row of trace.sense) add(row, "act");
+  for (const row of trace.action) add(row, "act");
+  for (const row of trace.speech) add(row, "act");
+  const start = Math.min(...[...byAgent.values()].flat().map((row) => row.t)), end = start + trace.durationSec;
+  const worst: IdleGap[] = [];
+  for (const [agent, rows] of byAgent) {
+    if (rows.every((row) => row.kind === "arrive" || row.kind === "sleep")) continue;
+    rows.sort((a, b) => a.t - b.t);
+    let asleep = trace.asleepAtStart?.includes(agent) ?? false, sleptAt = start, moving = false;
+    let since = { t: start, place: rows[0]?.place ?? "", clock: rows[0]?.clock ?? "" };
+    const best: { gap?: IdleGap } = {};
+    const close = (t: number): void => {
+      if (!asleep && !moving && t > since.t && t - since.t > (best.gap?.seconds ?? 0)) best.gap = { agent, place: since.place, clock: since.clock, fromSec: since.t, seconds: t - since.t };
+    };
+    for (const row of rows) {
+      close(row.t);
+      if (row.kind === "sleep") { asleep = true; sleptAt = row.t; }
+      // The verb that put them to bed is logged at the same moment; anything later means they are up.
+      else if (row.kind === "wake-up" || (row.kind === "act" && row.t > sleptAt)) asleep = false;
+      if (row.kind === "go") moving = true;
+      else if (row.kind === "arrive") moving = false;
+      since = row;
+    }
+    close(end);
+    if (best.gap) worst.push(best.gap);
+  }
+  return worst.sort((a, b) => b.seconds - a.seconds || a.agent.localeCompare(b.agent));
+}
+
+/** One line on how much of the whole run had anything in it, so quiet stretches cannot read as a busy scene. */
+function coverageHeader(trace: BehaviorTrace): string {
+  const step = trace.simSecondsPerTick ?? 60;
+  const rows = [...trace.state.filter((row) => row.kind !== "dwell"), ...trace.sense, ...trace.action, ...trace.speech];
+  const ticks = new Set(rows.map((row) => Math.floor(row.t / step))).size;
+  const share = Math.min(100, Math.round((ticks / (Math.floor(trace.durationSec / step) + 1)) * 100));
+  const verbs = trace.action.filter((a) => ATTEMPT_VERBS.has(a.verb));
+  const still = awakeIdleGaps(trace).filter((gap) => gap.seconds >= STILL_SEC).map((gap) => `${gap.agent} (${Math.floor(gap.seconds / 60)}m)`);
+  return `=== Run ${trace.startClock} to ${trace.endClock} (${Math.round(trace.durationSec / 60)}m) | active ${trace.simSecondsPerTick ? "ticks" : "minutes"} ${share}% | `
+    + `failed verbs ${verbs.filter((a) => !a.ok).length}/${verbs.length} | Idle awake >=6m: ${still.join(", ") || "none"} ===`;
+}
+
+/** "elena tries kettle (failed: There is no kettle here.)" */
+const failedAttempt = (a: ActionEvent): string => {
+  const target = a.verb === "use" ? a.item || "use" : [a.verb, a.verb === "go" ? a.to : a.item].filter(Boolean).join(" ");
+  return `${a.agent} tries ${target} (failed: ${clipText(a.result.split("\n")[0] || "no reason given", 120)})`;
+};
+
 /** Renders a Big-Brother-style stage-directed screenplay combining movement, encounters, shelf picks, cognition, silences, and speech. */
 export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = {}): string {
   const fromSec = slice.fromMinute !== undefined ? slice.fromMinute * 60 : -Infinity;
@@ -111,7 +182,8 @@ export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = 
     const origin = s.kind === "go" ? s.from || s.place : s.place;
     if (s.kind === "dwell" || !(inWindow(s.t, origin) || inWindow(s.t, s.place))) continue;
     const order = s.seq ?? 0;
-    if (s.kind === "spot") lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/${s.spot}] *${s.agent} walks to ${s.spot}*` });
+    if (s.initial) lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}${s.room ? "/" + s.room : ""}] *${s.agent} is ${s.kind === "sleep" ? "asleep" : "here"} as the run starts*` });
+    else if (s.kind === "spot") lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/${s.spot}] *${s.agent} walks to ${s.spot}*` });
     else if (s.kind === "arrive" && s.t !== startT) lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}] *${s.agent} arrives*` });
     else if (s.kind === "go") lines.push({ t: s.t, seq: order, place: origin, text: `${s.clock} [${origin}] *${s.agent} leaves for ${s.place}*` });
     else if (s.kind === "encounter") {
@@ -133,11 +205,12 @@ export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = 
       else picksBySlot.set(slot, { t: a.t, seq: order, place: a.place, section: a.section, agent: a.agent, item: a.item, reserved, qty: 1, total: a.amount });
     }
     else if (a.verb === "bank") lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}/${a.spot || "checkout"}] *${a.agent} pays $${a.amount} (${a.item || a.result})*` });
-    else if (a.verb === "use" && a.ok && a.item) {
+    else if (!a.ok) lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}${a.room ? "/" + a.room : ""}] *${failedAttempt(a)}*` });
+    else if (a.verb === "use" && a.item) {
       const direction = useDirection(a);
       if (direction) lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}${a.room ? "/" + a.room : ""}] *${direction}*` });
     }
-    else if (a.verb === "wait" && a.ok) lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}${a.room ? "/" + a.room : ""}] *${a.agent} stays quiet*` });
+    else if (a.verb === "wait") lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}${a.room ? "/" + a.room : ""}] *${a.agent} ${a.reason ? `waits (${clipText(a.reason, 120)})` : "stays quiet"}*` });
   }
   for (const p of picksBySlot.values()) {
     const qty = p.qty > 1 ? `${p.qty}x ` : "";
@@ -175,8 +248,9 @@ export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = 
   }
 
   lines.sort((a, b) => a.t - b.t || a.seq - b.seq);
-  const capped = lines.slice(0, slice.maxLines ?? 140);
-  const out: string[] = [];
+  if (!lines.length) return "";
+  const capped = lines.slice(0, slice.maxLines ?? 400);
+  const out: string[] = [coverageHeader(trace)];
   let prevT: number | undefined;
   for (const row of capped) {
     if (prevT !== undefined && row.t - prevT >= 120) {
@@ -185,5 +259,6 @@ export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = 
     out.push(row.text);
     prevT = row.t;
   }
+  if (capped.length < lines.length) out.push(`--- ${lines.length - capped.length} later lines cut at ${capped.at(-1)?.text.slice(0, 8) ?? "the start"} ---`);
   return out.join("\n");
 }
