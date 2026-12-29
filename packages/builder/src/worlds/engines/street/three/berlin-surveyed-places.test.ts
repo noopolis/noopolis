@@ -137,4 +137,11 @@ describe("the tower of the Sophienkirche", () => {
     expect(wide(68.9, 69.1)).toBeGreaterThan(0);
     expect(wide(69.2, 200)).toBe(0);
   });
+
+  it("stands before a nave in the red tiles of the Nikolaikirche, as the aerial photo has both", async () => {
+    const { buildings } = withRealRoofs(cityMap("berlin"), await loadCityRoofFaces("berlin"));
+    const nave = buildings.find((b) => b.index === 8645)!, tiles = buildings[church.index]!.roofModel!.pieces.map((piece) => piece.paint);
+    expect(buildings[nave.partOf!]!.name).toBe("Sophienkirche");
+    expect(tiles).toContainEqual(nave.cover);
+  });
 });
