@@ -13,6 +13,7 @@ import { landmarkSheds } from "../layout/city-map-landmarks.ts";
 import { ribStations, shedColumns, shedFrames, shedLamps, vaultPoint, type ShedFrame } from "../layout/city-map-sheds.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
+import { amsterdamHall, amsterdamHallFittings, amsterdamHallShed, HALL_GLASS_ALPHA } from "./amsterdam-train-hall.ts";
 import { birHakeimHall } from "./station-place-paris.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
@@ -128,9 +129,12 @@ export function* trainShedBodiesInSteps(map: CityMap): WorkSteps<TrafficItem[]> 
   const origin: Corner = [x, 0, z], frame = cityMesh(), pane = cityMesh();
   const butterfly = cityStreetscape(map.city)?.shedStyle === "butterfly";
   const baked = birHakeimHall(map) ? "Bir-Hakeim" : undefined; // drawn by station-place-glb.ts
+  const own = amsterdamHall(map);
+  if (own) amsterdamHallFittings(frame, map, origin);
   for (const shed of frames) {
     if (baked && shed.building.name === baked) continue;
-    if (butterfly) {
+    if (own) amsterdamHallShed(frame, pane, map, shed, origin);
+    else if (butterfly) {
       butterflyCanopy(frame, map, shed, origin);
     } else {
       steel(frame, map, shed, origin);
@@ -147,7 +151,7 @@ export function* trainShedBodiesInSteps(map: CityMap): WorkSteps<TrafficItem[]> 
     return { mesh, at: [x, 0, z], scale: 1, turn: [1, 0], step: 0, ink: [1, 1, 1], ...(alpha < 1 && { alpha }) };
   };
   if (!pane.faces.length) return [body(frame, 1)];
-  return frame.faces.length ? [body(frame, 1), body(pane, GLASS_ALPHA)] : [body(pane, GLASS_ALPHA)];
+  return frame.faces.length ? [body(frame, 1), body(pane, own ? HALL_GLASS_ALPHA : GLASS_ALPHA)] : [body(pane, GLASS_ALPHA)];
 }
 
 /** The map's train sheds as two bodies, steel and glass, about the middle of all of them; none when it has no sheds. */
