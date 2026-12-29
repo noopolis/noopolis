@@ -46,6 +46,8 @@ const SLOPE = .24, SQUEEZE = .25, STRETCH = .4;
 const TURN = 1.5, ROUND = 1.2, EVEN = 6, ROWS = [4, 2, 1.2], ROOMY = 4;
 /** How many nodes a hairpin spans at most, and how much of its length it gets ahead. */
 const HAIRPIN = 18, TIGHT = .4;
+/** How far from an edge people keep, in samples, where the way is wider than `NARROW`. */
+const KERB = Math.round(.3 * METRE / SAMPLE), NARROW = Math.round(1.2 * METRE / SAMPLE);
 /** How close to a longer walk's line a walk carries nobody. */
 const YIELD = 1.05 * METRE;
 /** The most that two walks draw nearer to each other than their lines run. */
@@ -232,7 +234,12 @@ function finish({ nodes, free, inside, count, step, from: begin, to: end }: Work
       for (let k = 0, from = -1; k <= ACROSS; k++) {
         const ok = k < ACROSS && clear(k, wide);
         if (ok && from < 0) from = k;
-        if (!ok && from >= 0) { here.push([from, k - 1]); from = -1; }
+        if (!ok && from >= 0) {
+          // Nobody balances on the kerb where there is room beside it.
+          const off = Math.max(0, Math.min(KERB, Math.floor((k - 1 - from - NARROW) / 2)));
+          here.push([from + off, k - 1 - off]);
+          from = -1;
+        }
       }
       if (here.some(([l, h]) => h - l >= (wide ? ROOMY : 0))) break;
     }
