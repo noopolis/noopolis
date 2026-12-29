@@ -121,7 +121,8 @@ export function drawStands<S extends StandsSeat>(stands: Stands<S>, camera: Scen
   return { poses, items };
 }
 
-function lookOf<S extends StandsSeat>(seat: S, idOf: (seat: S) => string): CrowdLook {
+/** What the person on a seat wears; made once, which takes some time for thousands. */
+export function lookOf<S extends StandsSeat>(seat: S, idOf: (seat: S) => string): CrowdLook {
   let look = looks.get(seat);
   if (!look) { const id = idOf(seat); looks.set(seat, (look = crowdLook(id, periodCrowdOutfit(id)))); }
   return look;

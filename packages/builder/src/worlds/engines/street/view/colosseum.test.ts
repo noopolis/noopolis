@@ -41,7 +41,7 @@ describe("the awning", () => {
 describe("the body in the scene", () => {
   const map = cityMapFor("rome"), b = map.buildings.find(({ name }) => name === "Amphitheatrum Flavium")!, [l, r, n, f] = b.box;
   const pane = Object.assign(new EventTarget(), { dataset: {} as Record<string, string> }) as unknown as HTMLElement;
-  const camera = eyeCamera([(l + r) / 2, 60, (n + f) / 2 + 90], 0, .5, 60, 1280, 800, 4000);
+  const camera = eyeCamera([(l + r) / 2, 32, (n + f) / 2 + 30], 0, .82, 60, 1280, 800, 4000), far = eyeCamera([(l + r) / 2, 80, (n + f) / 2 + 120], 0, .58, 60, 1280, 800, 4000);
   const scene = (more: Partial<ColosseumScene> = {}) => (): ColosseumScene => ({ camera, pane, open: undefined, ghosts: undefined, minute: 720, weather: clear, sun, id: "arena", place: { shell: { first: 30, end: 90 } }, again: () => {}, ...more });
   it("is not there in the other looks and other cities, whose scene stays as it is", async () => {
     const asked = vi.fn(scene());
@@ -73,12 +73,22 @@ describe("the body in the scene", () => {
     // Under the cloth nobody is drawn for an eye above it; the cut away seats have no cloth.
     pane.dispatchEvent(new Event("noopolis:awning")); colosseumDraw(map, scene({ minute: 800 }));
     const covered = colosseumPeople(map, 720, camera)!.items.length;
-    expect(covered).toBeLessThan(people / 2);
+    expect(covered).toBeGreaterThan(0); expect(covered).toBeLessThan(people * .6);
     colosseumDraw(map, scene({ minute: 800, open: { id: "arena", amount: 1, inside: { index: 1 } } })); expect(colosseumPeople(map, 720, camera)!.items.length).toBeGreaterThanOrEqual(4000);
     expect(colosseumDraw(map, scene({ open: { id: "arena", amount: .2 } }))).toBeUndefined();
     expect(colosseumStands("rome")).toBe(true); expect(colosseumPeople(map, 720, camera)).toBeUndefined();
     expect(colosseumDraw(map, scene({ ghosts: [[0, 200]] }))).toBeUndefined();
     expect(colosseumDraw(map, scene({ open: { id: "other", amount: 1 } }))).toBeDefined();
+  });
+  it("shows a full house as one model from afar, and each person alone near by or while they come", async () => {
+    pinLook("detailed");
+    await loadColosseum(map);
+    let shown = colosseumDraw(map, scene({ camera: far }));
+    const apart = shown!.standIns.length;
+    for (let i = 0; i < 4000 && shown!.standIns.length === apart; i++) shown = colosseumDraw(map, scene({ camera: far }));
+    expect(shown!.standIns).toHaveLength(apart + 1); expect(colosseumPeople(map, 720, far)).toEqual({ poses: [], items: [] });
+    colosseumDraw(map, scene()); expect(colosseumPeople(map, 720, camera)!.items.length).toBeGreaterThan(0);
+    expect(colosseumDraw(map, scene({ camera: far, minute: 480 }))!.standIns).toHaveLength(apart); expect(colosseumPeople(map, 480, far)!.items.length).toBeGreaterThan(0);
   });
   it("leaves the inside out for an eye in the street", async () => {
     pinLook("detailed");
