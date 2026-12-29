@@ -268,6 +268,7 @@ export interface SceneFrame {
   base: LayerDraw | null;
   districts: DistrictDraw | null;
   traffic: readonly BodyBatch[];
+  crashCars?: readonly import("./street-car-catalog.ts").StreetCarPlacement[];
   dots?: DotDraw | null | undefined;
   // People drawn from the library (library/crowd.ts), and the clock of their small movements in seconds.
   people?: { readonly library: Library; readonly figures: readonly Figure[]; readonly seconds: number; moving?: boolean } | undefined;

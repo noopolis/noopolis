@@ -2,8 +2,10 @@
 // corner goes where its sheet goes, and a fold keeps a hard edge. Wheels and lamps are pushed as a whole, and what broke
 // is gone: side glass falls out, a windscreen cracks and stays, lamps lose their lens. Worked out once a car and level, on
 // the processor; while the dent grows, only the corners move between before and after.
-import { BufferAttribute, BufferGeometry } from "three";
-import { CarFolds, type CarBody, type CarPanel, type CarWreck } from "../layout/index.ts";
+import { CITY_UNIT } from "@noopolis/model";
+import { CrashPieces } from "./street-car-pieces.ts";
+import { BufferAttribute, BufferGeometry, type Object3D } from "three";
+import { crashPieces, crashStains, CarFolds, type CarBody, type CarPanel, type CarWreck } from "../layout/index.ts";
 import type { StreetCarPlacement } from "./street-car-catalog.ts";
 import type { CarModel } from "./street-car-models.ts";
 import * as closeCar from "./street-car-close.ts";
@@ -202,6 +204,7 @@ const BENT_MOST = 12;
 
 /** The bent models of the crashed cars. `gone` hears the key of each that is given up. */
 export class BentCars {
+  private readonly debris = new Map<object, CrashPieces>();
   private readonly cars = new Map<string, BentCar>();
   private readonly wrecks = new WeakMap<object, number>();
   private count = 0;
@@ -224,7 +227,30 @@ export class BentCars {
     return share ? [own, car, car.lost] : [key, model]; // Until the blow it is only made ready.
   }
 
+  fragments(cars: readonly StreetCarPlacement[], depth: { value: number[] }, list: Object3D[]): void {
+    for (const [crash, pieces] of this.debris) if (!cars.some(c => c.debris?.crash === crash)) {
+      pieces.dispose();
+      this.debris.delete(crash);
+    }
+    for (const { debris, at } of cars) if (debris) {
+      const { crash, bodies, time } = debris;
+      let pieces = this.debris.get(crash);
+      if (!pieces) {
+        pieces = new CrashPieces(crashPieces(crash, bodies), CITY_UNIT, depth, crashStains(crash, bodies));
+        this.debris.set(crash, pieces);
+        for (const part of [pieces.mesh, ...pieces.pools]) {
+          part.position.x += debris.at[0]; part.position.y += at[1] + .003; part.position.z += debris.at[1];
+          part.updateMatrixWorld();
+        }
+      }
+      pieces.at(time);
+      list.push(pieces.mesh, ...pieces.pools.filter(m => m.visible));
+    }
+  }
+
   dispose(): void {
+    for (const pieces of this.debris.values()) pieces.dispose();
+    this.debris.clear();
     for (const { body, glass } of this.cars.values()) { body.dispose(); glass?.dispose(); }
     this.cars.clear();
   }

@@ -22,6 +22,7 @@ export interface MeshLayer {
 
 // A body the shared robot and traffic code places: its model, place, size, heading, stride and paint.
 export interface TrafficItem {
+  damage?: import("../layout/index.ts").CrashAppearance;
   cabin?: boolean;
   mesh: SceneMesh;
   at: Point;

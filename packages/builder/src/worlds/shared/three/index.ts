@@ -25,6 +25,7 @@ export * from "./interior-kit-files.ts";
 export * from "./amsterdam-street-assets.ts";
 export { STOEP_M } from "./quay-prop-models.ts";
 export * from "./street-car-catalog.ts";
+export { detailedCrash } from "./street-car-traffic.ts";
 export { StreetCarLayer } from "./street-car-layer.ts";
 export { CrashPieces } from "./street-car-pieces.ts";
 export * from "./car-riders.ts";

@@ -139,7 +139,7 @@ export function yieldToPatrols(base: readonly TrafficPose[], units: readonly Tra
     let dodge = 0, hold = 0;
     for (let i=0; i<result.length; i++) {
       const car = result[i]!;
-      if (!car.at || !modes.has(car.mode ?? "") || car.parked || car.offstage || car.response?.siren) continue;
+      if (car.damage || !car.at || !modes.has(car.mode ?? "") || car.parked || car.offstage || car.response?.siren) continue;
       const dx = (car.at[0]!-x!)/unit, dz = (car.at[2]!-z!)/unit;
       if (Math.abs(dx)>30 || Math.abs(dz)>30 || Math.abs(car.at[1]!-responder.at![1]!)>1.5*unit) continue;
       const along = c*dx+s*dz, across = c*dz-s*dx, align = Math.cos((car.heading ?? 0)-h);

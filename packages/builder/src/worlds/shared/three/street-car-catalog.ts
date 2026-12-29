@@ -88,6 +88,7 @@ export interface StreetCarPlacement {
   /** After a crash: its dents, how much of them is there yet (0 to 1), and whether its hazard lights are lit just now. */
   readonly wreck?: { readonly dents: CarWreck; readonly body: CarBody; readonly share: number; readonly blink: boolean };
   /** How far its nose dips and its body leans on the springs (radians). */
+  readonly debris?: import("../layout/index.ts").CrashAppearance["debris"];
   readonly tilt?: readonly [dip: number, lean: number];
   /** Has a plain car in its tile's props, which stands there wherever this one is not drawn. */
   readonly plain?: boolean;

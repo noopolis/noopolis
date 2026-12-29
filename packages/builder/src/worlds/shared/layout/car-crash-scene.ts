@@ -102,3 +102,12 @@ export function crashDistance(crash: Crash, bodies: readonly CarBody[], x: numbe
 }
 /** Of these places, those people may stand or walk on: nobody comes nearer than `room` metres to a crash at any time. */
 export const clearOfCrash = <T extends readonly [number, number]>(crash: Crash, bodies: readonly CarBody[], places: readonly T[], room = 3): T[] => places.filter(([x, z]) => crashDistance(crash, bodies, x, z) >= room);
+
+/** What the detailed look needs to pose a vehicle, its occupants and the fragments of one collision. */
+export interface CrashAppearance {
+  readonly pose: CrashPose;
+  readonly body: CarBody;
+  readonly dents: Crash["cars"][number]["wreck"];
+  readonly right: boolean;
+  readonly debris?: { crash: Crash; bodies: readonly CarBody[]; at: readonly [number, number]; time: number };
+}
