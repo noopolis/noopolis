@@ -61,6 +61,19 @@ test("a plant is light: leaf planes over a closed core, at most 110 triangles ne
   }
 });
 
+test("a tall shrub is uneven, with leaves down to the ground, and at most 150 triangles", () => {
+  const mesh = yardPlantModel("bush-3", true), reach = new Map<number, number>();
+  expect(mesh.length / 18).toBeLessThanOrEqual(150);
+  let low = 1;
+  for (let i = 0; i < mesh.length; i += 6) {
+    const [x, y, z] = [mesh[i]!, mesh[i + 1]!, mesh[i + 2]!], side = Math.floor((Math.atan2(z, x) / Math.PI + 1) * 4);
+    low = Math.min(low, y);
+    reach.set(side, Math.max(reach.get(side) ?? 0, Math.hypot(x, z)));
+  }
+  expect(low).toBeLessThan(0.02);
+  expect(Math.max(...reach.values()) / Math.min(...reach.values())).toBeGreaterThan(1.1);
+});
+
 test("a leaf keeps its size whatever the size of the bush, from 3 to 7 cm, and to 10 cm on a tall shrub", () => {
   for (const [model, metres] of [["bush-0", 0.75], ["bush-1", 1.15], ["bush-2", 1.8], ["bush-3", 3]] as const) {
     const mesh = yardPlantModel(model, true);

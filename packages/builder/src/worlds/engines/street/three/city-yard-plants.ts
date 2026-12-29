@@ -21,7 +21,8 @@ const HEDGE_LONG = 0.65, HEDGE_DEEP = 0.34;
 // The leaf in metres. A model has as many leaves as a plant of its size needs: a hedge of 2.2 m, a bush up to 0.9 m, 1.4 m
 // and 2.4 m wide, and a tall shrub, whose leaves are larger.
 const LEAF = 0.05, HEDGE_M = 2.2, BUSH_M = [0.75, 1.15, 1.8, 3] as const;
-const CELL = 24, OWN = [34, 5] as const;
+// Pixels a unit must span for the near models and for any: a bush is smaller than a hedge.
+const CELL = 24, OWN = [34, 5] as const, OWN_BUSH = [34, 9] as const;
 const CORE = 0.32;
 // Evergreen leaves are old and dark in winter.
 const WINTER = 0.5;
@@ -75,15 +76,19 @@ function hedge(s: Leaves, near: boolean): void {
   if (near) for (const m of [1, -1]) for (const y of [0.25, 0.7]) s.plane([x * m, y, 0], [m, 0, 0], HEDGE_DEEP, 0.55, 0.3);
 }
 
-function bush(s: Leaves, near: boolean, seed: number): void {
+/** `tall`: a shrub of several stems, uneven and with leaves down to the ground. */
+function bush(s: Leaves, near: boolean, seed: number, tall: boolean): void {
+  const lobe = (u: number, y: number): number => tall ? 0.86 + 0.2 * Math.sin(3 * u + seed + 2.5 * y) + 0.12 * Math.sin(2 * u - 5 * y) : 1;
   const sides = near ? 8 : 6, on = (i: number, j: number): Point => {
-    const v = i / 3 * Math.PI * 0.8, u = j / sides * 2 * Math.PI, r = 0.35;
+    const v = i / 3 * Math.PI * 0.8, u = j / sides * 2 * Math.PI, r = 0.35 * lobe(u, Math.cos(v)) * (tall ? 0.8 : 1);
     return [Math.sin(v) * Math.cos(u) * r, 0.44 + Math.cos(v) * 0.36, Math.sin(v) * Math.sin(u) * r];
   };
   for (let i = 0; i < 3; i++) for (let j = 0; j < sides; j++) s.face(on(i, j), on(i, j + 1), on(i + 1, j + 1), ...(i ? [on(i + 1, j)] : []));
-  const n = near ? 30 : 11, size = near ? 0.42 : 0.66, r = seeded(seed);
+  const n = (near ? 30 : 11) + (tall ? near ? 24 : 5 : 0), size = (near ? 0.42 : 0.66) * (tall ? 0.85 : 1), down = tall ? 2.02 : 1.75, r = seeded(seed);
   for (let i = 0; i < n; i++) {
-    const y = 1 - 1.75 * (i + 0.5) / n, u = i * 2.39996 + r() * 0.4, flat = Math.sqrt(1 - y * y), out = 0.78 + r() * 0.28;
+    const y = Math.max(-0.98, 1 - down * (i + 0.5) / n), u = i * 2.39996 + r() * 0.4, out = 0.78 + r() * 0.28;
+    // A tall shrub stands as wide at its foot as in its middle.
+    const flat = Math.sqrt(1 - y * y * (tall && y < 0 ? 0.3 : 1)) * lobe(u, y);
     s.plane([Math.cos(u) * flat * 0.42 * out, 0.47 + y * 0.42 * out, Math.sin(u) * flat * 0.42 * out], [Math.cos(u) * flat, y + 0.15, Math.sin(u) * flat], size, size, near ? 1 : 0.3, 0.55 + 1.6 * (out - 0.78));
   }
 }
@@ -96,7 +101,7 @@ export function yardPlantModel(model: Model, near: boolean): Float32Array {
   if (!mesh) {
     const s = new Leaves(model === "hedge" ? HEDGE_M : BUSH_M[Number(model.at(-1)) as 0 | 1 | 2 | 3], seeded(model.length * 7 + 5));
     if (model === "hedge") hedge(s, near);
-    else bush(s, near, model.length);
+    else bush(s, near, model.length, model.endsWith("3"));
     built.set(key, (mesh = Float32Array.from(s.out)));
   }
   return mesh;
@@ -158,21 +163,21 @@ const bushesOf = (shrubs: readonly YardShrub[]): Plant[] => shrubs.map(({ at: [x
 /** The hedges and bushes of the city's file as a field beside the trees, or null where it has none. */
 export const cityYardPlants = (map: CityMap): TreeSource | null => plantField(map, plantsOf(map));
 
-/** The bushes of a street tile: their places are known to stand free. */
-export const yardBushes = (map: CityMap, shrubs: readonly YardShrub[]): TreeSource | null => plantField(map, bushesOf(shrubs));
+/** The bushes of the street tile at `corner`: their places are known to stand free. */
+export const yardBushes = (map: CityMap, shrubs: readonly YardShrub[], corner: Point2): TreeSource | null => plantField(map, bushesOf(shrubs), OWN_BUSH, corner);
 
-function plantField(map: CityMap, plants: readonly Plant[]): TreeSource | null {
+function plantField(map: CityMap, plants: readonly Plant[], own: TreeCell["own"] = OWN, [left, near]: Point2 = [0, 0]): TreeSource | null {
   if (!plants.length) return null;
   const byCell = new Map<string, number[]>();
   plants.forEach(({ x, z }, i) => {
-    const key = Math.floor(x / CELL) + "," + Math.floor(z / CELL), list = byCell.get(key);
+    const key = Math.floor((x - left) / CELL) + "," + Math.floor((z - near) / CELL), list = byCell.get(key);
     if (list) list.push(i);
     else byCell.set(key, [i]);
   });
   const ground = (p: Plant): number => GROUND_Y + (map.hasTerrain ? map.groundOffset(p.x, p.z) : 0);
   const cells = [...byCell.values()].map((trees): TreeCell => {
     const some = trees.map((i) => plants[i]!), reach = 1.2, xs = some.map((p) => p.x), zs = some.map((p) => p.z);
-    return { box: [Math.min(...xs) - reach, Math.max(...xs) + reach, Math.min(...zs) - reach, Math.max(...zs) + reach], trees, own: OWN,
+    return { box: [Math.min(...xs) - reach, Math.max(...xs) + reach, Math.min(...zs) - reach, Math.max(...zs) + reach], trees, own,
       floor: Math.min(...some.map(ground)), ceiling: Math.max(...some.map((p) => ground(p) + p.height * 1.1)) };
   });
   let day = NaN, instances: Float32Array;

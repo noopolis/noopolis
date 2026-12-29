@@ -106,15 +106,16 @@ function plantYardTrees(map: CityMap, trees: readonly YardTree[]): PlantedTree[]
   });
 }
 
-/** Instanced TreeSource for a city's private backyard trees, or for `trees` of them, or null when none are baked. */
-export function cityYardTreeField(map: CityMap, trees = yardsOf(map)?.trees ?? []): TreeSource | null {
+/** Instanced TreeSource for a city's private backyard trees, or for `trees` of them, or null when none are baked.
+ *  They are culled in squares of `side` units. */
+export function cityYardTreeField(map: CityMap, trees = yardsOf(map)?.trees ?? [], side = TREE_CELL): TreeSource | null {
   const planted = plantYardTrees(map, trees);
   if (!planted.length) return null;
   const count = planted.length;
   const cells: TreeCell[] = [];
   const byCell = new Map<string, number[]>();
   planted.forEach((tree, i) => {
-    const key = Math.floor(tree.x / TREE_CELL) + "," + Math.floor(tree.z / TREE_CELL);
+    const key = Math.floor(tree.x / side) + "," + Math.floor(tree.z / side);
     const list = byCell.get(key);
     if (list) list.push(i);
     else byCell.set(key, [i]);

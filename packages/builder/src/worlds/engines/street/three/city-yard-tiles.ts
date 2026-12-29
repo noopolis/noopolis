@@ -1,3 +1,4 @@
+import type { Point2 } from "../../../shared/layout/index.ts";
 // The trees and bushes that the street tiles bring to the yards (city-yard-codes.ts). They join the city's own trees when
 // their tile is in, behind them in the list, so that every tree before keeps its number and its instance floats.
 import type { CityMap } from "../layout/city-map-data.ts";
@@ -45,14 +46,15 @@ export function withTileYards(map: CityMap, base: TreeSource): TreeSource {
       if (!yard || seen.has(key) || !key.startsWith(map.city + ":")) continue;
       seen.add(key);
       const [column = 0, row = 0] = key.slice(map.city.length + 1).split("_").map(Number), { origin, tileSize } = index;
-      const { trees, shrubs } = decodeYardPlants(yard, origin[0] + column * tileSize, origin[1] + row * tileSize);
-      add(cityYardTreeField(map, trees.filter((tree) => tree.heightM >= SHRUB)));
-      add(yardBushes(map, [...shrubs, ...trees.filter((tree) => tree.heightM < SHRUB).map(asShrub)]));
+      const corner: Point2 = [origin[0] + column * tileSize, origin[1] + row * tileSize];
+      const { trees, shrubs } = decodeYardPlants(yard, ...corner);
+      add(cityYardTreeField(map, trees.filter((tree) => tree.heightM >= SHRUB), Infinity));
+      add(yardBushes(map, [...shrubs, ...trees.filter((tree) => tree.heightM < SHRUB).map(asShrub)], corner));
     }
   };
   // Asked once a frame (pickTrees), so only this looks for new tiles: the look and the city's data behind it are slow to ask.
   return {
-    stride, cells, limitFromAbove: 192,
+    stride, cells, limitFromAbove: 256,
     get count() { return count; },
     places() { sync(); return count; },
     model(tree, lod, on) {
