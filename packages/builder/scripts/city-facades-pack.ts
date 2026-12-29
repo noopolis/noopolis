@@ -16,7 +16,7 @@ import { landmarkOwner } from "../src/worlds/engines/street/three/city-backdrop-
 import { BackdropIndex, HOUSE_TILE } from "../src/worlds/engines/street/three/city-backdrop-index.ts";
 import { inFootprint } from "../src/worlds/shared/layout/index.ts";
 import type { PhotoFacadeAtlasEntry, PhotoFacadeEdge, PhotoFacadesManifest } from "../src/worlds/shared/three/photo-facade-types.ts";
-import { loadRestoredPilotFacade, type PilotMetaEntry } from "./city-facades-pilot.ts";
+import { GABLE_POINTS, loadRestoredPilotFacade, type PilotMetaEntry } from "./city-facades-pilot.ts";
 import type { FacadePanoMeta, RectifiedFacade } from "./city-facades-rectify.ts";
 import { collectUnifiedFronts, type PanoSightPoint, type UnifiedFrontTarget } from "./city-facades-unify.ts";
 
@@ -80,7 +80,9 @@ function frontTargets(map: CityMap, wanted: ReadonlySet<number>, sight: readonly
   const byHouse = new Map<number, UnifiedFrontTarget[]>();
   for (const t of collectUnifiedFronts(drawn, party, sight, sees)) byHouse.set(t.buildingIndex, [...(byHouse.get(t.buildingIndex) ?? []), t]);
   return (meta) => {
-    const best = (byHouse.get(meta.b) ?? []).map((target) => {
+    // Only the wall the photo was taken of: a corner house has one as wide on its other street.
+    const faces = ({ outNormal: [x, z] }: UnifiedFrontTarget): boolean => !meta.outNormal || x * meta.outNormal[0] + z * meta.outNormal[1] > 0.9;
+    const best = (byHouse.get(meta.b) ?? []).filter(faces).map((target) => {
       const members = target.members.filter((m) => !m.isJog && !closed(meta.b, m.edgeIndex, m.flip));
       return { target, members, open: members.reduce((sum, m) => sum + (m.uFrac1 - m.uFrac0) * target.widthM, 0), off: Math.abs(target.widthM - meta.widthM) / Math.max(1, meta.widthM) };
     }).filter((x) => x.members.length > 0 && x.open >= meta.widthM * 0.65).sort((a, b) => a.off - b.off)[0];
@@ -175,8 +177,8 @@ function saveSheet(rgba: Buffer, w: number, h: number, file: string, quality: nu
 
 function gablePart(gable: readonly number[], from: number, to: number): number[] {
   const n = gable.length - 1;
-  return Array.from({ length: 9 }, (_, i) => {
-    const f = Math.max(0, Math.min(n, (from + (to - from) * i / 8) * n)), k = Math.min(n - 1, Math.floor(f));
+  return Array.from({ length: GABLE_POINTS }, (_, i) => {
+    const f = Math.max(0, Math.min(n, (from + (to - from) * i / (GABLE_POINTS - 1)) * n)), k = Math.min(n - 1, Math.floor(f));
     return r1(gable[k]! * (1 - (f - k)) + gable[k + 1]! * (f - k));
   });
 }

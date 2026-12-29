@@ -11,7 +11,12 @@ import { moveToFoot, neutralizePaleTrim, scrubSkyKeyPixels, validateRestoredText
 import type { RectifiedFacade } from "./city-facades-rectify.ts";
 import type { UnifiedFrontTarget } from "./city-facades-unify.ts";
 
+/** Points of the outline a front carries along its width. */
+export const GABLE_POINTS = 33;
+
 export interface PilotMetaEntry {
+  /** The way the photographed wall faces. */
+  readonly outNormal?: readonly [number, number];
   readonly id: string;
   readonly cam: string;
   readonly b: number;
@@ -202,7 +207,8 @@ export function loadRestoredPilotFacade(
     return null;
   }
 
-  const gableCol = new Float32Array(w);
+  // The painted top of each column, and for the windows the surveyed roof where that stands higher.
+  const gableCol = new Float32Array(w), paintedTop = new Float32Array(w);
   const rV: number[] = [], gV: number[] = [], bV: number[] = [];
   const tR: number[] = [], tG: number[] = [], tB: number[] = [];
   for (let x = 0; x < w; x++) {
@@ -212,7 +218,8 @@ export function loadRestoredPilotFacade(
       if (rgba[o + 3]! >= 128 && firstSolid === h - 1) firstSolid = y;
     }
     const bagTop = Math.min(maxHM - 0.1, target.roofM((x + 0.5) / w));
-    gableCol[x] = Math.max(bagTop + 0.04, maxHM * (1 - firstSolid / h));
+    paintedTop[x] = Math.min(maxHM, maxHM * (1 - firstSolid / h));
+    gableCol[x] = Math.max(bagTop + 0.04, paintedTop[x]!);
   }
   for (let y = Math.floor(h * 0.18); y < Math.floor(h * 0.84); y += 2) {
     for (let x = Math.floor(w * 0.05); x < Math.floor(w * 0.95); x += 2) {
@@ -241,11 +248,11 @@ export function loadRestoredPilotFacade(
 
   fillEnds({ rgba, w, h, pxPerM });
 
-  const gableTopM: number[] = [];
-  for (let i = 0; i < 9; i++) {
-    const gx = Math.min(w - 1, Math.round((0.03 + (i / 8) * 0.94) * (w - 1)));
-    gableTopM.push(Math.round(gableCol[gx]! * 10) / 10);
-  }
+  // Each point of the outline holds the highest paint around it, so nothing painted is cut away and no cap floats over it.
+  const gableTopM = Array.from({ length: GABLE_POINTS }, (_, i) => {
+    const at = i / (GABLE_POINTS - 1) * (w - 1), half = (w - 1) / (GABLE_POINTS - 1) / 2;
+    return Math.round(Math.max(...paintedTop.subarray(Math.max(0, Math.floor(at - half)), Math.min(w, Math.ceil(at + half) + 1))) * 10) / 10;
+  });
   // Mild 1px unsharp mask on the bottom 8 m (64 px/m) masonry band so 3 m close-up brickwork & mortar read crisp
   const sharpStartY = Math.max(1, h - Math.round(h * Math.min(1, 8.2 / maxHM)));
   const srcCopy = new Uint8Array(rgba);

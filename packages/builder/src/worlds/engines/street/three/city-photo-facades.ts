@@ -17,6 +17,7 @@ import { dressedShells, drawBuildingsInSteps, shellOf } from "./city-backdrop-bu
 import { HOUSE_TILE, type BackdropIndex } from "./city-backdrop-index.ts";
 import { BackdropSink, FacadeSink, hashOf } from "./city-backdrop-sink.ts";
 import { emitFlushWindows, emitRecessedOpenings, emitSideRearWalls, hasRecessedOpenings, vAtHeight, WALL_PUSH_RECESSED } from "./city-photo-recess.ts";
+import { closeRoofBehind } from "./city-photo-roof.ts";
 import {
   ensurePhotoFacadesManifest, hasPhotoFacades, isPhotoFacadeLoading,
   photoFacadeGeneration, photoFacadeRestoredEdges, photoFacadeSpec, photoFrontHouse, photoHouseRings, setPhotoFacadesManifest,
@@ -60,6 +61,18 @@ class PhotoSink {
   }
 }
 
+/** The runs of a gable between its points, cut where it crosses the height at which the picture changes its scale: a run
+ *  across it would stretch the windows below. */
+export function gableRuns(gable: readonly number[], splitM: number): [from: number, to: number, fromM: number, toM: number][] {
+  const n = gable.length - 1;
+  return gable.slice(1).flatMap((to, i): [number, number, number, number][] => {
+    const from = gable[i]!, t0 = i / n, t1 = (i + 1) / n;
+    if ((from - splitM) * (to - splitM) >= 0 || !Number.isFinite(splitM)) return [[t0, t1, from, to]];
+    const at = t0 + (t1 - t0) * (splitM - from) / (to - from);
+    return [[t0, at, from, splitM], [at, t1, splitM, to]];
+  });
+}
+
 function emitPhotoFront(sink: PhotoSink, building: MapBuilding, edge: PhotoFacadeEdge): void {
   const ring = building.rings[0] ?? [];
   if (edge.e >= ring.length) return;
@@ -74,23 +87,20 @@ function emitPhotoFront(sink: PhotoSink, building: MapBuilding, edge: PhotoFacad
   const nx = -tz, nz = tx;
   const [u0, vBot, u1] = edge.uv;
   const gable = edge.gable.length >= 2 ? edge.gable : [edge.h, edge.h];
-  const segs = gable.length - 1;
   const seed = hashOf(building.index + 17) & 511;
   const recessed = hasRecessedOpenings(edge);
   const wallPush = recessed ? WALL_PUSH_RECESSED : WALL_PUSH;
 
-  // Front photo wall split into `segs` vertical strips following the exact real gable silhouette
+  // Front photo wall split into vertical strips following the exact real gable silhouette
   // (split horizontally at edge.splitH when hybrid 64 px/m below 8 m + 34 px/m above 8 m is active)
   const splitM = edge.splitH ? edge.splitH[0] : Infinity;
-  for (let i = 0; i < segs; i++) {
-    const t0 = i / segs, t1 = (i + 1) / segs;
-    const h0M = Math.min(edge.h, gable[i]!), h1M = Math.min(edge.h, gable[i + 1]!);
+  for (const [t0, t1, h0M, h1M] of gableRuns(gable.map((m) => Math.min(edge.h, m)), splitM)) {
     const y0 = GROUND_Y, yTop0 = GROUND_Y + h0M / CITY_UNIT, yTop1 = GROUND_Y + h1M / CITY_UNIT;
     const x0 = left[0] + dx * t0 + nx * wallPush, z0 = left[1] + dz * t0 + nz * wallPush;
     const x1 = left[0] + dx * t1 + nx * wallPush, z1 = left[1] + dz * t1 + nz * wallPush;
     const su0 = u0 + (u1 - u0) * t0, su1 = u0 + (u1 - u0) * t1;
     const xm0 = widthM * t0, xm1 = widthM * t1;
-    if (splitM < Math.min(h0M, h1M) - 0.1) {
+    if (splitM < Math.max(h0M, h1M)) {
       const yMid = GROUND_Y + splitM / CITY_UNIT, vMid = vAtHeight(edge, splitM);
       sink.quad(
         [x0, y0, z0], [x1, y0, z1], [x1, yMid, z1], [x0, yMid, z0], [nx, 0, nz],
@@ -295,7 +305,10 @@ export function photoFacadeLevels(map: CityMap, index: BackdropIndex, fromScale:
     const trim = roofTrimmer([...owned, ...around].filter((b) => (b.rings[0]?.length ?? 0) >= 3).map((b) => shellOf(b, index.outlineOf(b), map.city)));
     const sink = new BackdropSink(1 << 14, map.city), facades = new FacadeSink(1 << 14), spans = new Map<number, TileSpan>();
     yield* drawBuildingsInSteps(sink, { facades, red: index.red, screens: index.screens, spans }, owned, around, index.outlineOf,
-      { photoEdges, ringsBeside, finish: (to, shell) => trim(to, shell, photoEdges.get(shell.building.index)) }, map);
+      { photoEdges, ringsBeside, finish: (to, shell) => {
+        trim(to, shell, photoEdges.get(shell.building.index));
+        closeRoofBehind(to, shell, edgesByBuilding.get(shell.building.index) ?? []);
+      } }, map);
     yield;
     const { drawn, party } = dressedShells(owned, around, index.outlineOf, map, { ringsBeside });
     const shellsByIdx = new Map(drawn.map((s) => [s.building.index, s]));
