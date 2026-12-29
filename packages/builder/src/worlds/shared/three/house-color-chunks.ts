@@ -1,4 +1,4 @@
-// GLSL3 chunks for per-house measured wall and trim colours in Amsterdam Detailed look (house-colors.ts).
+// GLSL3 chunks for per-house measured wall and trim colours in the Detailed look (house-colors.ts).
 // Plain strings only: no three.js import.
 
 export const houseColorUniforms = `uniform sampler2D houseWallMap;
@@ -17,8 +17,9 @@ vec4 sampleHouseMap(sampler2D mapTex,vec3 N,vec3 p,float inward){
 
 export const houseColorFacadeChunk = `${houseColorUniforms}
 vec3 applyHouseWall(vec3 base,vec3 N,vec3 p,float style){
-  if(houseColorOn<.5||style>3.5)return base;
+  if(houseColorOn<.5||(style>3.5&&!frontKnown))return base;
   vec4 hw=sampleHouseMap(houseWallMap,N,p,.55);
+  houseWallKnown=hw.a>.5||frontKnown;
   return hw.a>.5?hw.rgb:base;
 }
 vec3 applyHouseTrim(vec3 base,vec3 N,vec3 p,float style){
@@ -47,11 +48,13 @@ vec3 plainBrick(vec3 ink,vec3 N,vec3 p,float footprint){
 vec3 applyHouseGableWall(vec3 ink,vec3 N,vec3 p,float cover,float traffic,float lamp,float indoor){
   float footprint=length(fwidth(p));
   if(houseColorOn<.5||cover>.5||traffic>.5||lamp>.5||indoor>.5||abs(N.y)>.28)return ink;
-  // Fired red paint of a model: less red than it was mixed, as the brick in our street photos.
-  bool fired=ink.r>.34&&ink.r-ink.g>.06&&ink.g>ink.r*.38&&ink.g<ink.r*.70&&ink.b>ink.g*.74;
+  // Fired red paint of a model: less red than it was mixed, as the brick in our street photos. Amsterdam only (1), not Berlin (2).
+  bool dutch=houseColorOn<1.5,fired=dutch&&ink.r>.34&&ink.r-ink.g>.06&&ink.g>ink.r*.38&&ink.g<ink.r*.70&&ink.b>ink.g*.74;
   vec3 plain=fired?plainBrick(mix(vec3(dot(ink,vec3(.3,.59,.11))),ink,.72)*.88,N,p,footprint):ink;
   if(p.y<1.8)return plain;
   if(min(ink.r,min(ink.g,ink.b))>.56||max(ink.r,max(ink.g,ink.b))<.15)return plain;
+  if(!dutch&&ink.g>ink.r&&ink.g>ink.b&&ink.g<.34&&ink.g-ink.r<.04)return ink; // An iron balcony rail.
   vec4 hw=sampleHouseMap(houseWallMap,N,p,.50);
-  return hw.a>.5?plainBrick(hw.rgb,N,p,footprint):plain;
+  if(hw.a<.5)return plain;
+  return dutch?plainBrick(hw.rgb,N,p,footprint):hw.rgb;
 }`;

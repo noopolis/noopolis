@@ -1,4 +1,5 @@
 // shared/three/'s public surface for the other worlds folders.
+export { AxisCamera } from "./axis-camera.ts";
 export * from "./building-mesh.ts";
 export * from "./city-cutaway.ts";
 export * from "./cutaway-forget.ts";

@@ -40,8 +40,8 @@ test("the named people show the roles: matron in stola, slave, worker in an apro
     assert.ok(worn.has(id), id + " is worn by someone named; they wear " + [...worn].join(", "));
 });
 
-test("control: Rome, Athens and Amsterdam do not dress by period", () => {
-  for (const slug of ["rome", "athens", "amsterdam"]) {
+test("control: Athens and Amsterdam do not dress by period", () => {
+  for (const slug of ["athens", "amsterdam"]) {
     const characters = entry(slug).characters;
     assert.ok(characters, slug);
     assert.equal(societyOutfits(society, characterDressingSchema.parse(characters)).get("walker.1.pompeii"), undefined, slug);

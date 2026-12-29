@@ -84,6 +84,8 @@ export const romeHouseholds: readonly RomanHousehold[] = [
     { id: "balneator-12", name: "Tiberius Claudius Balneator", stratum: "M", role: "Bath Superintendent", place: "rome-thermae", mode: "Walk", trait: "Sociable", civicRole: "civis", shift: ["09:30", "19:00"] },
     { name: "Claudia Crispina", stratum: "M", role: "Perfumer & Oil Seller", place: "rome-thermae", mode: "Walk", trait: "Inventive", civicRole: "civis", shift: ["10:00", "19:00"] },
     { name: "Onesimus (Freedman)", stratum: "F", role: "Aqueduct Inspector", place: "rome-thermae", mode: "Walk", trait: "Observant", civicRole: "civis", fountain: "colosseum-plaza" },
+    { name: "Vitalis Frondator", stratum: "M", role: "Tree Dresser of the Campus Esquilinus", place: "eq-campus-esquilinus", mode: "Walk", trait: "Methodical", civicRole: "civis", shift: ["06:30", "17:00"] },
+    { name: "Daphne Hortulana", stratum: "M", role: "Lawn Keeper of the Campus Esquilinus", place: "eq-campus-esquilinus", mode: "Walk", trait: "Inventive", civicRole: "civis", shift: ["07:00", "17:30"] },
   ] },
   { id: "insula-ludi", name: "Insula Ludi Magni", district: "colosseum-oppian", address: "Caput Africae 27", kind: "insula", members: [
     { id: "lanista-11", name: "Gaius Cassius Lanista", stratum: "M", role: "Games Master", place: "rome-amphitheater", mode: "Walk", trait: "Practical", civicRole: "civis", baths: true },
@@ -134,6 +136,8 @@ export const romeHouseholds: readonly RomanHousehold[] = [
     { name: "Caecilia Faustina", stratum: "M", role: "Library Copyist", place: "cm-porticus-octaviae", mode: "Walk", trait: "Patient", civicRole: "civis", fountain: "cm-circus-flaminius" },
     { name: "Publius Decimius", stratum: "M", role: "Theatre Stage Machinist", place: "cm-theatre-pompei", mode: "Walk", trait: "Playful", civicRole: "civis", shift: ["10:00", "18:30"] },
     { name: "Gnaeus Domitius Architectus", stratum: "S", role: "Curator of Public Halls", place: "cm-basilica-neptuni", mode: "Walk", trait: "Methodical", civicRole: "aedile", baths: true },
+    { name: "Silvanus Arborator", stratum: "M", role: "Woodman of the Groves of Augustus", place: "cm-nemus-augusti", mode: "Walk", trait: "Patient", civicRole: "civis", shift: ["06:30", "17:00"] },
+    { name: "Chloe Coronaria", stratum: "M", role: "Garland Maker of the Groves of Augustus", place: "cm-nemus-augusti", mode: "Walk", trait: "Sociable", civicRole: "civis", shift: ["07:00", "17:30"] },
   ] },
   { id: "vicus-caprarius", name: "Vicus Caprarius Insula", district: "campus-martius", address: "Vicus Caprarius 7", kind: "insula", members: [
     { name: "Aulus Didius Aquarius", stratum: "M", role: "Aqua Virgo Cistern Engineer", place: "cm-thermae-alexandrinae", mode: "Walk", trait: "Observant", civicRole: "civis", shift: ["08:30", "17:30"] },
@@ -161,6 +165,8 @@ export const romeHouseholds: readonly RomanHousehold[] = [
     { name: "Titus Vibius Molitor", stratum: "M", role: "Janiculum Master Miller", place: "tr-janiculum-watermills", mode: "Walk", trait: "Inventive", civicRole: "civis", shift: ["05:00", "14:30"], baths: true },
     { name: "Vibia Tertia", stratum: "V", role: "Cohort VII Night Watch", place: "tr-excubitorium", mode: "Walk", trait: "Observant", civicRole: "vigil" },
     { name: "Barates (Syrian Carter)", stratum: "N", role: "Night Flour & Wine Carter", place: "tr-janiculum-watermills", mode: "Cart", trait: "Practical", civicRole: "civis" },
+    { name: "Hilarus Olitor", stratum: "M", role: "Bed Gardener of the Horti Caesaris", place: "tr-horti-caesaris", mode: "Walk", trait: "Practical", civicRole: "civis", shift: ["06:30", "17:00"] },
+    { name: "Phyllis Rosaria", stratum: "M", role: "Rose Grower of the Horti Caesaris", place: "tr-horti-caesaris", mode: "Walk", trait: "Observant", civicRole: "civis", shift: ["07:00", "17:30"] },
   ] },
 
   // --- Regiones XII-XIII Aventine, Emporium & Piscina Publica ---
@@ -235,6 +241,8 @@ export const romeHouseholds: readonly RomanHousehold[] = [
     { name: "Petronia Isiaca", stratum: "P", role: "Priestess of Isis", place: "eq-iseum", mode: "Walk", trait: "Observant", civicRole: "civis", baths: true },
     { name: "Eutychus Structor", stratum: "F", role: "Table Steward of the Horti Liciniani", place: "eq-minerva-medica", mode: "Walk", trait: "Sociable", civicRole: "civis" },
     { name: "Isidorus Cantor", stratum: "P", role: "Hymn Singer of Serapis", place: "eq-iseum", mode: "Walk", trait: "Curious", civicRole: "civis", baths: true },
+    { name: "Hyacinthus Viridarius", stratum: "M", role: "Head Gardener of the Horti Maecenatis", place: "eq-horti-maecenatis", mode: "Walk", trait: "Patient", civicRole: "civis", shift: ["06:30", "17:00"] },
+    { name: "Florus Aquator", stratum: "M", role: "Water Carrier of the Horti Maecenatis", place: "eq-horti-maecenatis", mode: "Walk", trait: "Practical", civicRole: "civis", shift: ["07:00", "17:30"] },
   ] },
   { id: "insula-fori-esquilini", name: "Insula Fori Esquilini", district: "esquiline", address: "Forum Esquilinum 11", kind: "insula", members: [
     { name: "Gaius Livius Macellarius", stratum: "M", role: "Fishmonger at the Macellum Liviae", place: "eq-macellum-liviae", mode: "Walk", trait: "Sociable", civicRole: "civis", patronHome: "domus-cispia" },

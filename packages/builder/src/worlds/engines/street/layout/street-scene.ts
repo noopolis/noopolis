@@ -245,6 +245,9 @@ export type StreetScene<M extends CitySolids = CitySolids> = {
   mapArea?: MapArea;
   mapSkip?: ReadonlySet<number>;
   mapInteriors?: ReadonlyMap<string, number>;
+  // The churches and public buildings among its places (by map building), each with where the mesh holds it: a map with
+  // surveyed roofs draws them itself.
+  mapMonuments?: ReadonlyMap<string, { index: number; first: number }>;
   // The credit a real map's data asks for, shown over the view.
   attribution?: string;
   // Vehicles that only decorate the map (trains through a station), moved by the clock alone.

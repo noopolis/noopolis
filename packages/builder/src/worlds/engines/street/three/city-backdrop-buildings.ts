@@ -27,8 +27,10 @@ import { drawPortenoBuildingDetails, hasPortenoDressing, paintedFronts } from ".
 import { typologyOf } from "../layout/city-map-homes.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { zincRise } from "../layout/city-roof-style.ts";
+import { frontStyle } from "../layout/facade-bays.ts";
+import { frontSeed, type FrontGrid } from "../layout/surveyed-fronts.ts";
 import { seedAt } from "./city-detail-parts.ts";
-import { drawRidges, gableOf, ridgesOf, type Gable } from "./city-backdrop-ridges.ts";
+import { drawRidges, gableOf, ridgesOf, spireOf, type Gable, type Spire } from "./city-backdrop-ridges.ts";
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
 import { layRedRooms } from "./red-room-boxes.ts";
 import {
@@ -44,19 +46,17 @@ export { heightAt, splitAtRidge } from "./city-backdrop-roof-line.ts";
 import { roofRange, type RoofModel } from "../layout/city-map-roof-model.ts";
 import { overLow, ownedByPhoto, piece, plotOf, raisedSide, STOREY, type Face } from "./city-backdrop-wall-pieces.ts";
 import { drawHull } from "./city-houseboat-hull.ts";
-import { domeOf, drawDome, type Dome } from "./city-backdrop-domes.ts";
+import { domeOf, drawDome, TOWER_STONE, type Dome } from "./city-backdrop-domes.ts";
 import { laidAs, plainCovers, roofCovers, type RoofCovers } from "./city-roof-covers.ts";
 import { FacadeStyle, LEDGE, type FacadeStyleId, type TileSpan } from "../../../shared/three/index.ts";
 
-// A pyramid roof (a spire or a turret): its apex over (x, z), its eave and rise.
-interface Spire { x: number; z: number; eave: number; rise: number }
 export interface Shell {
   building: MapBuilding; floor: number; top: number; capped?: boolean; gable?: Gable; spire?: Spire; dome?: Dome; platform?: PlatformRoof; wall: Rgb; roof: Rgb; band: number;
   // Its real roof (from the city's 3D building model) and what each of its planes is laid with; it then has no gable.
   model?: RoofModel; covers?: RoofCovers; wallFinish?: AncientFinish;
   // A large building's walls under a stepped real roof: each run between two steps a plot of its own, in this colour.
   plots?: (seed: number) => Rgb;
-  style: FacadeStyleId; seed: number; area: number; porteno?: boolean;
+  style: FacadeStyleId; seed: number; area: number; porteno?: boolean; front?: number; grid?: FrontGrid | undefined;
   // The mapped building whose parts overlap this one, or -1.
   group: number;
 }
@@ -122,14 +122,6 @@ function wallColor(building: MapBuilding, seed: number, city = "amsterdam", size
   return year >= 1820 && year < 1920 && seed % 7 === 0 ? pick(PLASTER, seed >>> 3) : pick(BRICKS, seed >>> 3);
 }
 
-// A spire over a part's footprint: the apex over the middle of its corners, as steep as a tower's.
-function spireOf(outer: readonly Point2[], top: number, floor: number, size: number): Spire | undefined {
-  let x = 0, z = 0;
-  for (const p of outer) [x, z] = [x + p[0] / outer.length, z + p[1] / outer.length];
-  const rise = Math.min((top - floor) * 0.45, 6 * Math.sqrt(size / Math.PI));
-  return rise > 0.2 ? { x, z, eave: top - rise, rise } : undefined;
-}
-
 // A building's shell; a part (`outline` given) wears its outline's colours and windows and its own mapped roof, and a
 // building with a real roof wears that instead of the guessed one, in today's roof colours.
 export function shellOf(building: MapBuilding, outline: MapBuilding = building, city = "amsterdam", maxTop?: number): Shell {
@@ -139,6 +131,8 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
   const shell = shellFor(building, outline, city, maxTop);
   const facing = buildingFinishes(city, outline)?.parts?.facing;
   if (facing) { shell.wallFinish = facing.finish; shell.wall = rgb(facing.hex); }
+  if (outline.paint) shell.wall = outline.paint;
+  if (outline.front) Object.assign(shell, { front: outline.front, grid: outline.grid, style: frontStyle(outline.front), seed: frontSeed(shell.seed, outline.front) });
   shells.set(building, { outline, city, maxTop, shell });
   return shell;
 }
@@ -150,12 +144,12 @@ function shellFor(building: MapBuilding, outline: MapBuilding, city: string, max
   if (laid) shell.roof = laid.color;
   if (laid && shell.platform) shell.platform = { ...shell.platform, deck: laid.color };
   if (!model) return laid && building.roof === "dome"
-    ? { ...shell, dome: domeOf(building.rings[0] ?? [], shell.top, shell.floor), covers: plainCovers(laid.color, laid.color, laid.cover) } : shell;
+    ? { ...shell, dome: domeOf(building.rings[0] ?? [], shell.top, shell.floor, building.tower), ...(building.tower && { wall: TOWER_STONE }), covers: plainCovers(laid.color, laid.color, laid.cover) } : shell;
   const real: Shell = { ...shell }, plain = city === "amsterdam";
   delete real.gable;
   delete real.spire;
   delete real.platform;
-  const size = shell.area, plots = plain && size >= PLOT_AREA ? (seed: number): Rgb => wallColor(outline, seed, city, size) : undefined;
+  const size = shell.area, plots = plain && !outline.front && size >= PLOT_AREA ? (seed: number): Rgb => wallColor(outline, seed, city, size) : undefined;
   return { ...real, model, ...(plots && { plots }), top: GROUND_Y + roofRange(model, building.rings)[1],
     roof: plain ? pick(SLATES, shell.seed >>> 5) : shell.roof, covers: plain ? roofCovers(building) : plainCovers(shell.roof, shell.roof, laid?.cover) };
 }
@@ -276,7 +270,7 @@ export function* drawBuildingsInSteps(sink: BackdropSink, walled: WallSinks, own
     else if (s.building.use === "houseboat") drawHull(sink, s.building.rings[0]!, s.seed, city);
     yield* roof(sink, walled.facades, s, covered);
     if (classical) drawClassicalBuildingDetails(sink, s, city);
-    else if (exposed && altbau) drawAltbauFront(sink, city, s, exposed, (e) => eaveOver(s, e));
+    else if (exposed && altbau) drawAltbauFront(sink, city, s, exposed, (e) => eaveOver(s, e), walled.facades);
     else if (exposed) (porteno ? drawPortenoBuildingDetails : drawZakkyoBuildingDetails)(sink, walled.facades, city, s, exposed, walled.red.get(s.building.index));
     if (options.finish) yield* options.finish(sink, s);
     walled.spans?.set(s.building.index, [flats, sink.floats / 6, facades, walled.facades.floats / 10]);
@@ -332,9 +326,9 @@ function* walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWal
       if (ri === 0 && ownedByPhoto(skipEdges, i, ring.length, length * CITY_UNIT < 1.6)) continue;
       const shade = light * wallLight(dz / length, -dx / length);
       const style = fronts?.has(i) && shell.style <= 3 && shell.style > 0 && shell.porteno ? 2 : shell.style;
-      const open = facadeWall(style, shell.seed, length, shell.area, shade, false), columns = ri === 0 ? reds?.get(i) : undefined;
+      const open = facadeWall(style, shell.seed, length, shell.area, shade, !!shell.front, shell.grid?.bay), columns = ri === 0 ? reds?.get(i) : undefined;
       const door = columns && facadeWall(style, shell.seed, length, shell.area, shade, true);
-      const blank = blankWall(shell.seed, shade);
+      const blank = blankWall(shell.seed, shade, !!shell.front);
       const at = (wall: FacadeWall, roof?: readonly [number, number], color = shell.wall): Face => roof ? { a, wall, shade, roof, color } : { a, wall, shade, color };
       let exposed = false, covered = 0;
       for (const { from, to, neighbour, twin } of party.stretches(shell, a, b, tallest, shell.group)) {
@@ -346,7 +340,7 @@ function* walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWal
           const p = points[j]!, r = points[j + 1]!;
           const [hp, hr] = runOf(shell, p, r, true), run = shell.model ? [hp, hr] as const : undefined;
           const plot = plotOf(shell, p, r), color = plot === shell.seed || !shell.plots ? shell.wall : shell.plots(plot);
-          const front = plot === shell.seed ? open : facadeWall(style, plot, length, shell.area, shade, false);
+          const front = plot === shell.seed ? open : facadeWall(style, plot, length, shell.area, shade, !!shell.front, shell.grid?.bay);
           const face = at(door && inRedColumn(a, p, r, open.bay, columns) ? door : front, run, color);
           if (twin && covers(twin, shell, p, r)) {
             // Only what shows above the twin, and under its raised floor.

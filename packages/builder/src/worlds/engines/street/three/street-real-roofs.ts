@@ -8,7 +8,16 @@ import { loadCityRoofFaces } from "#city-maps";
 import { findCityById } from "../layout/city-registry.ts";
 
 /** A scene whose map can stand under its real roofs. */
-export interface RoofedScene { mesh: CityMesh; roofed?: ((file: RealRoofsFile) => WorkSteps<Backdrop>) | undefined }
+export interface RoofedScene {
+  mesh: CityMesh;
+  roofed?: ((file: RealRoofsFile) => WorkSteps<Backdrop>) | undefined;
+  /** The scene's own places that this backdrop draws, by the first vertex of each in the scene's mesh. */
+  monuments?: ReadonlySet<number> | undefined;
+}
+// Such a place is drawn once: by the backdrop under its real roofs, by the scene in every other look.
+const leaveOut = ({ mesh, monuments }: RoofedScene, hidden: boolean): void => {
+  for (const span of mesh.culledSpans ?? []) if (monuments?.has(span.first)) span.hidden = hidden;
+};
 
 export interface RealRoofs {
   /** Starts loading what the look needs, if anything. */
@@ -30,6 +39,7 @@ export function realRoofs(cityId: string): RealRoofs {
       file = undefined;
       if (!plain) return false;
       [scene.mesh.backdrop, plain] = [plain, undefined];
+      leaveOut(scene, false);
       return true;
     }
     if (plain || !scene.mesh.backdrop || !scene.roofed) return false;
@@ -38,6 +48,7 @@ export function realRoofs(cityId: string): RealRoofs {
     if (plain || renderLook() !== "detailed") return false;
     plain = scene.mesh.backdrop;
     scene.mesh.backdrop = roofed;
+    leaveOut(scene, true);
     return true;
   }
   return {
