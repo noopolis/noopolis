@@ -68,7 +68,9 @@ function drawCutRow(m: CitySolids, site: ColosseumSite, bay: number, door: SeatD
     const left = (r: number): number => .5 - side * edgeIn(door, bay, r, side), w0 = left(r0), w1 = left(r1);
     if (w0 <= 0 && w1 <= 0) continue;
     const from = w0 < 0 ? r0 + depth * w0 / (w0 - w1) : r0, to = w1 < 0 ? r0 + depth * w0 / (w0 - w1) : r1;
-    const inner = (r: number, h: number): Point3 => site.at(bay + side * (.5 - Math.min(1, Math.max(0, left(r)))), depthOf(r), h), edge = (r: number, h: number): Point3 => site.at(bay + side * .5, depthOf(r), h);
+    // A row is straight within its bay, and so is what is left of it: on the arc it would part from the row before it.
+    const edge = (r: number, h: number, end = side): Point3 => site.at(bay + end * .5, depthOf(r), h);
+    const inner = (r: number, h: number): Point3 => { const t = Math.min(1, Math.max(0, left(r))), a = edge(r, h), b = edge(r, h, -side); return [a[0] + (b[0] - a[0]) * t, a[1], a[2] + (b[2] - a[2]) * t]; };
     if (w0 > 0) m.face([edge(r0, height - high), inner(r0, height - high), inner(r0, height), edge(r0, height)], front, light, [.74, .74, 1, 1]);
     m.face([edge(from, height), inner(from, height), inner(to, height), edge(to, height)], seat, .97, [1.03, 1.03, .84, .84]);
   }

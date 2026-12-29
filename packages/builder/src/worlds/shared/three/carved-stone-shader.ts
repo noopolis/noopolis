@@ -122,11 +122,11 @@ vec3 paintAt(vec3 p,float pixel,out float rough,out float shine){
     rough*=.5;shine=.28;
   }else if(vKind==TRAVERTINE){
     // Travertine lies in beds, with long pores where plants once grew.
-    float bed=noise3(q*vec3(1.3,26.,1.3)),pore=noise3(q*vec3(46.,170.,46.)),many=noise3(q*vec3(2.,8.,2.)+3.);
+    float bed=noise3(q*vec3(1.3,26.,1.3)),pore=noise3(q*vec3(74.,230.,74.))*.7+noise3(q*vec3(150.,390.,150.)+5.)*.3,many=noise3(q*vec3(2.,8.,2.)+3.);
     c=vec3(.80,.755,.675)*(.90+.10*cloud+.08*bed);
     c=mix(c,vec3(.72,.63,.50),smoothstep(.55,.9,bed)*.35);
-    float hole=smoothstep(.72,.84,pore)*smoothstep(.35,.6,many)*shown(.012,pixel);
-    c*=1.-.42*hole;
+    float hole=smoothstep(.64,.80,pore)*smoothstep(.35,.65,many)*shown(.009,pixel);
+    c*=1.-.40*hole;
     rough+=-.002*hole;shine=.03;
   }else if(vKind==MARBLE){
     // White marble of the quarries by the sea of Marmara and Luna: grey veins in one direction, and a warm skin of age.

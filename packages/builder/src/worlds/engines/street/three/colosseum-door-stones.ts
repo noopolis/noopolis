@@ -9,7 +9,7 @@ import { PARAPET } from "../layout/colosseum-stones.ts";
 export type Fine = 0 | 1 | 2;
 export interface Cutting { readonly rise: number; readonly first: number; readonly deep: number }
 /** Half the width of a cutting and of the opening at its end, how high that is, and how far back the balustrade begins. */
-const HALF = .85, OPEN = .64, HEAD = 2.02, BEGIN = .9, JAMB = .22;
+const HALF = .85, OPEN = .64, HEAD = 2.02, BEGIN = .9, JAMB = .22, LAP = .05;
 const seedOf = (n: number): number => { const s = Math.sin(n * 91.7 + 1.3) * 24634.633; return s - Math.floor(s); };
 type Profile = readonly (readonly [x: number, y: number, open?: number])[];
 const quad = (...points: P3[]): P3[] => points, all = (n: P3): P3[] => [n, n, n, n];
@@ -23,6 +23,8 @@ const CORNICE: Profile = [[0, 0, .5], [.12, 0, .6], [.25, .19, .7], [.28, .34, .
 /** Slabs in rows along x between two depths, their joints staggered from row to row as masons lay them. */
 function paving(m: StoneMesh, fine: Fine, [x0, x1]: readonly [number, number], z0: number, rows: readonly number[], y: number, seed: number, light: (p: P3) => number, long = .82): void {
   let z = z0;
+  // The bed of mortar, seen as a dark line in the joints.
+  if (fine === 0) { const end = z0 - rows.reduce((sum, deep) => sum + deep, 0), bed = y - .0125; m.face([[x0, bed, end], [x1, bed, end], [x1, bed, z0], [x0, bed, z0]].reverse() as P3[], { kind: "plaster", light: (p) => light(p) * .42 }, all([0, 1, 0])); }
   rows.forEach((deep, row) => {
     const cuts = [x0]; let x = x0 - long * (.15 + .5 * seedOf(seed + row * 7.3 + (row % 2) * 3));
     while ((x += long * (.8 + .45 * seedOf(seed + row * 3.1 + x))) < x1 - .16) if (x > x0 + .16) cuts.push(x);
@@ -61,6 +63,11 @@ function cuttingWall(m: StoneMesh, fine: Fine, side: number, { rise, first, deep
   m.face(quad([inner, 0, 0], [inner, 0, -BEGIN], [inner, first, -BEGIN], [inner, first, 0]), end, all([-side, 0, 0]));
   m.face(quad([inner, 0, .004], [outer, 0, .004], [outer, first, .004], [inner, first, .004]), end, all([0, 0, 1]));
   m.face(quad([inner, first + .002, 0], [outer, first + .002, 0], [outer, first + .002, -BEGIN], [inner, first + .002, -BEGIN]), end, all([0, 1, 0]));
+  // What the post of the balustrade stands on.
+  const over = first + BEGIN * rise - .3, post = side * (PARAPET.outer + .02);
+  m.face(quad([inner, first - .02, .002 - BEGIN], [post, first - .02, .002 - BEGIN], [post, over, .002 - BEGIN], [inner, over, .002 - BEGIN]), end, all([0, 0, 1]));
+  // The core of the wall, seen as dark joints between its blocks.
+  if (fine === 0) { const back = side * (HALF + .0125); m.face(quad([back, 0, -deep], [back, 0, -BEGIN], [back, first + BEGIN * rise + .05, -BEGIN], [back, first + deep * rise + .05, -deep]), { kind: "plaster", light: (p) => light(p) * .42 }, all([-side, 0, 0])); }
   const high = (first + rise * deep + .1) / 6;
   for (let k = 0; k < 6; k++) {
     const front = -Math.max(BEGIN, (k * high - first - .2) / rise);
@@ -126,7 +133,8 @@ export function cuttingStone(cut: Cutting, fine: Fine): StoneArrays {
   const m = new StoneMesh(), { rise, first, deep } = cut, top = first + rise * deep + PARAPET.high;
   const floor = ([x, , z]: P3): number => 1 - .34 * Math.exp((Math.abs(x) - HALF) / .16) - .3 * Math.exp((-deep - z) / .45);
   if (fine === 2) m.face([[-HALF, .02, 0], [HALF, .02, 0], [HALF, .02, -deep], [-HALF, .02, -deep]], { kind: "travertine", light: .85 });
-  else paving(m, fine, [-HALF, HALF], 0, [.62, .7, .58, .72, .6, deep - 3.22], .02, 17, floor);
+  // The rows bend and the landing is straight: it laps over the row before it with a worn edge.
+  else { paving(m, fine, [-HALF, HALF], LAP, [.62 + LAP, .7, .58, .72, .6, deep - 3.22], .02, 17, floor); m.face(quad([-HALF, -.06, LAP], [HALF, -.06, LAP], [HALF, .012, LAP], [-HALF, .012, LAP]), { kind: "travertine", seed: .3, light: .7 }, all([0, 0, 1])); }
   for (const side of [-1, 1]) { cuttingWall(m, fine, side, cut); parapet(m, fine, side, cut); }
   const z = -deep, shade = ([, y]: P3): number => .55 + .35 * Math.min(1, Math.max(0, y) / 2.2);
   doorFrame(m, fine, OPEN, HEAD, z + .02, HALF - OPEN - .004, .12, .1, shade);
