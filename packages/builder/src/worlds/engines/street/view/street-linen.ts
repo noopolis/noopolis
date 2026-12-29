@@ -3,7 +3,7 @@ import { parse } from "yaml";
 import type { NormalizedLiveFrame } from "../../../core/index.ts";
 import { linenAt, linenFrame, linenPlan, LINEN_MINUTES, robotSeatHeight, type HouseRoutineSpot, type LinenPlan, type PlacedBed,
   type SceneCamera, type Sleeper, type streetLocator } from "../../../shared/layout/index.ts";
-import { modernHome, nearHome } from "./street-linen-view.ts";
+import { modernHome, nearHome } from "./street-home-range.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 

@@ -1,22 +1,10 @@
 import type { Society } from "@noopolis/model";
 import { renderLook, type NormalizedLiveFrame } from "../../../core/index.ts";
-import { MODEL_PER_METRE, type SceneCamera, type streetLocator } from "../../../shared/layout/index.ts";
-import { flatDetail } from "../../../shared/three/index.ts";
+import type { SceneCamera, streetLocator } from "../../../shared/layout/index.ts";
+import { modernHome, nearHome } from "./street-home-range.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import type { streetLinen } from "./street-linen.ts";
 import type { StreetCut } from "./street-playback-types.ts";
-
-export const modernHome = (project: Society): boolean =>
-  ["buenos-aires-almagro", "berlin", "amsterdam", "paris", "tokyo", "new-york"].includes(project.worldLayout ?? "");
-
-export function nearHome(cut: StreetCut, camera: SceneCamera, lockdown: boolean, open: boolean): boolean {
-  const eye = camera.perspective?.eye, beds = cut.inside?.beds;
-  if (!beds?.length) return false;
-  const close = (at: readonly number[], scale: number) => flatDetail((eye
-    ? Math.hypot(at[0]! - eye[0]!, at[1]! - eye[1]!, at[2]! - eye[2]!) : camera.h / camera.scale) / (scale * MODEL_PER_METRE), open);
-  return beds.some(b => close(b.at, b.scale))
-    || !!(lockdown && eye && cut.inside?.fixtures?.some(f => close(f.at, beds[0]!.scale)));
-}
 
 // Until a modern floor is close, the normal household schedule is enough.
 export function linenView(project: Society, schedule: ReturnType<typeof streetLocator>) {
