@@ -16,14 +16,14 @@ const SHOWS = 1e-3;
 // The constant of a plane written as h = gx x + gz z + c.
 const offset = (p: RoofPlane): number => p.h - p.gx * p.x - p.gz * p.z;
 
-/** The ridges of `model` over the footprint `rings`. */
-export function roofRidges(model: RoofModel, rings: readonly (readonly Point2[])[]): RoofRidge[] {
-  const out: RoofRidge[] = [], outer = rings[0] ?? [];
-  if (outer.length < 3) return out;
+/** The ridges of `model` over the footprint `rings`, piece by piece. */
+export function* roofRidges(model: RoofModel, rings: readonly (readonly Point2[])[]): Generator<RoofRidge[], void, void> {
+  const outer = rings[0] ?? [];
+  if (outer.length < 3) return;
   const xs = outer.map((p) => p[0]), zs = outer.map((p) => p[1]);
   const box = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] as const;
   for (const piece of model.pieces) {
-    const { planes } = piece;
+    const { planes } = piece, out: RoofRidge[] = [];
     for (let i = 0; i < planes.length; i++) for (let j = i + 1; j < planes.length; j++) {
       const p = planes[i]!, q = planes[j]!, a = p.gx - q.gx, b = p.gz - q.gz, n = a * a + b * b;
       if (n < 1e-6) continue;
@@ -57,8 +57,8 @@ export function roofRidges(model: RoofModel, rings: readonly (readonly Point2[])
         out.push({ a: s, b: e, planes: [p, q] });
       }
     }
+    yield out;
   }
-  return out;
 }
 
 // The stretches of the segment from a to b inside the footprint.

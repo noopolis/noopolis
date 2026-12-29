@@ -8,8 +8,8 @@ import { inRegion, lowest, piecesIn, planeAt, roofAlong, roofBreaks, type RoofMo
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 export interface RoofFaces {
-  /** A roof triangle on `plane`, wound as the footprint's triangles are. */
-  slope(a: Point3, b: Point3, c: Point3, plane: RoofPlane): void;
+  /** A roof triangle on `plane` of `piece` (none: the flat base), wound as the footprint's triangles are. */
+  slope(a: Point3, b: Point3, c: Point3, plane: RoofPlane, piece?: RoofPiece): void;
   /** An upright side from p to r, from `lo` up to `hi` at each end, along the region of the piece that stands there. */
   side(p: Point2, r: Point2, lo: readonly [number, number], hi: readonly [number, number], piece: RoofPiece): void;
 }
@@ -18,6 +18,9 @@ export interface RoofFaces {
 const flat = (h: number): RoofPlane => ({ h, x: 0, z: 0, gx: 0, gz: 0 });
 // Under this (units) one piece is not hidden by another.
 const HIDDEN = 0.02;
+// Surveyed faces meet a few centimetres apart: within this (units) their corners take the higher one's height, so the
+// roof is one skin without a sliver of wall along every ridge.
+const WELD = 0.06;
 // Only suppress coincident walls. The bake snaps regions to 0.1 units, so a real step often
 // falls less than one grid cell inside the footprint. Its cheek must still close the roof.
 export const ROOF_WALL_BAND = 0.001;
@@ -133,10 +136,12 @@ export const drawRoofModel = (model: RoofModel, rings: readonly (readonly Point2
 /** The same, in steps of about STEP_WORK pieces cut or region edges stood up, so a large roof never holds a frame long. */
 export function* drawRoofModelInSteps(model: RoofModel, rings: readonly (readonly Point2[])[], y: number, faces: RoofFaces,
   triangulateCourtyard?: (rings: readonly (readonly Point2[])[]) => [Point2, Point2, Point2][]): WorkSteps<void> {
+  // One reading of the faces for the whole draw: the upright sides look for a piece among them by itself.
+  const { pieces } = model;
   // The footprint in as few convex parts as its triangles merge into, so each is cut once.
   const facesInFootprint = triangulateCourtyard && rings.length > 1 ? triangulateCourtyard(rings) : earClip(keyhole(rings));
-  const triangles = convexParts(facesInFootprint), alone = model.pieces.length === 1 && !model.pieces[0]!.region && model.base <= 0;
-  const order = new Map(model.pieces.map((piece, i) => [piece, i]));
+  const triangles = convexParts(facesInFootprint), alone = pieces.length === 1 && !pieces[0]!.region && model.base <= 0;
+  const order = new Map(pieces.map((piece, i) => [piece, i]));
   const emit = (cell: readonly Point2[], plane: RoofPlane, piece: RoofPiece | undefined): void => {
     // A slope ends where it sinks into the base or the ground: what lies under them is hidden (a lone piece is the roof,
     // down to the ground).
@@ -146,10 +151,11 @@ export function* drawRoofModelInSteps(model: RoofModel, rings: readonly (readonl
     // A single higher convex piece must cover every vertex to hide the whole face.
     // Different pieces can hide all corners while leaving the middle exposed.
     const lift = polygon.map((p) => planeAt(plane, p[0], p[1]));
-    let parts = [polygon];
+    let parts = [polygon], beside: RoofPiece[] = [];
     if (!alone) {
       const xs = polygon.map((p) => p[0]), zs = polygon.map((p) => p[1]);
       const near = piecesIn(model, Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs));
+      if (piece?.paint) beside = near.filter((other) => other !== piece);
       if (near.some((other) => other !== piece && polygon.every(([x, z], i) =>
         (!other.region || inRegion(other.region, x, z, 0)) && lift[i]! < lowest(other.planes, x, z) - HIDDEN))) return;
       // Where an earlier piece (or the base) lies in the same plane, it has drawn the roof already: two pieces a seam's
@@ -164,14 +170,14 @@ export function* drawRoofModelInSteps(model: RoofModel, rings: readonly (readonl
       }
     }
     for (const part of parts) {
-      const at = (i: number): Point3 => [part[i]![0], y + planeAt(plane, part[i]![0], part[i]![1]), part[i]![1]];
+      const at = (i: number): Point3 => [part[i]![0], y + welded(beside, part[i]!, planeAt(plane, ...part[i]!)), part[i]![1]];
       // Clipping and merging can leave three collinear corners in the fan. A zero-area
       // triangle can flip when its coordinates round to Float32 in the backdrop.
       const a = at(0);
       for (let i = 1; i + 1 < part.length; i++) {
         const b = at(i), c = at(i + 1);
         const cross = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
-        if (Math.abs(cross) > 1e-9) faces.slope(a, b, c, plane);
+        if (Math.abs(cross) > 1e-9) faces.slope(a, b, c, plane, piece);
       }
     }
   };
@@ -205,26 +211,36 @@ export function* drawRoofModelInSteps(model: RoofModel, rings: readonly (readonl
       });
     }
   }
-  for (const piece of model.pieces) if (piece.region) {
-    sides(model, piece, piece.region, rings, y, faces);
-    if ((work += piece.region.length) >= STEP_WORK) { work = 0; yield; }
+  for (const piece of pieces) if (piece.region) {
+    work = yield* sides(model, piece, piece.region, rings, y, faces, work);
   }
 }
 // About a third of a millisecond of a large roof's work: pieces cut to the footprint's parts, or region edges stood up.
 const STEP_WORK = 64;
+// A run of an upright side, read against the roof beside it, costs as much as this many of them.
+const SIDE_WORK = 4;
+
+const welded = (beside: readonly RoofPiece[], [x, z]: Point2, own: number): number => beside.reduce((high, { region, planes }) => {
+  const h = lowest(planes, x, z);
+  return h > high && h - own < WELD && (!region || inRegion(region, x, z)) ? h : high;
+}, own);
 
 // The upright sides along a piece's region edges inside the footprint, where it stands above the roof beside it.
-function sides(model: RoofModel, piece: RoofPiece, region: readonly Point2[], rings: readonly (readonly Point2[])[], y: number,
-  faces: RoofFaces): void {
-  region.forEach((a, i) => {
+// Pauses whenever `work` reaches STEP_WORK, and hands on the rest.
+function* sides(model: RoofModel, piece: RoofPiece, region: readonly Point2[], rings: readonly (readonly Point2[])[], y: number,
+  faces: RoofFaces, work: number): Generator<void, number, void> {
+  const least = piece.paint ? WELD : HIDDEN;
+  for (const [i, a] of region.entries()) {
     const b = region[(i + 1) % region.length]!, ex = b[0] - a[0], ez = b[1] - a[1], length = Math.hypot(ex, ez);
-    if (length < 1e-3) return;
+    if (++work >= STEP_WORK) { work = 0; yield; }
+    if (length < 1e-3) continue;
     // Outward is to the right of a counter-clockwise edge.
     const nx = ez / length, nz = -ex / length;
     for (const [p, r] of withinFootprint(a, b, rings, [nx, nz])) {
       // The piece's own height along its region's edge: read off its planes, as a corner may fall just past the region.
       const inner = (q: Point2): number => lowest(piece.planes, q[0], q[1]);
       const points = sideBreaks(model, piece, p, r, nx * 2e-3, nz * 2e-3);
+      if ((work += points.length * SIDE_WORK) >= STEP_WORK) { work = 0; yield; }
       // Runs that carry straight on (both their foot and their top) draw as one side.
       let run: { s: Point2; t: Point2; lo: [number, number]; hi: [number, number] } | undefined;
       const flush = (): void => {
@@ -241,13 +257,14 @@ function sides(model: RoofModel, piece: RoofPiece, region: readonly Point2[], ri
         // A side stands on the roof beside it, never below the base or the ground, and shows only where it rises.
         const floor = (h: number, top: number): number => Math.min(Math.max(Number.isFinite(h) ? h : top, model.base, 0), top);
         const foot: [number, number] = [y + floor(lowS, hi[0]), y + floor(lowT, hi[1])], top: [number, number] = [y + hi[0], y + hi[1]];
-        if (!(top[0] > foot[0] + HIDDEN || top[1] > foot[1] + HIDDEN)) { flush(); continue; }
+        if (!(top[0] > foot[0] + least || top[1] > foot[1] + least)) { flush(); continue; }
         if (run && straightOn(run.s, s, t, run.lo, foot) && straightOn(run.s, s, t, run.hi, top)) [run.t, run.lo[1], run.hi[1]] = [t, foot[1], top[1]];
         else { flush(); run = { s, t, lo: foot, hi: top }; }
       }
       flush();
     }
-  });
+  }
+  return work;
 }
 
 // The breaks along a piece's side from p to r, in order from p: where the piece's own planes cross (or cross the

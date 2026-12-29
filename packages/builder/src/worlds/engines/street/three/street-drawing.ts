@@ -13,6 +13,8 @@ import { birHakeimHall } from "./station-place-paris.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { cityOverview, loadCityPage, workingPageKeys } from "../layout/city-paged.ts";
 import { pagedBackdrop } from "./city-paged-backdrop.ts";
+import { withRealRoofsInSteps } from "../layout/city-map-real-roofs.ts";
+import type { RoofedScene } from "./street-real-roofs.ts";
 import { hasLandmarkNightEffects, mapLandmark } from "../layout/city-map-landmarks.ts";
 import { mapVisits, type MapVisits } from "../layout/city-map-visit.ts";
 import { withPompeiiDomusVisits } from "../layout/pompeii-house-cutaway.ts";
@@ -31,6 +33,8 @@ export type DrawnStreetScene = StreetScene<CityMesh> & {
   landmarkEffects?: DrawnLandmarkEffect[];
   // Scheduled venue meshes (Pompeii's theatre awning), drawn by the clock.
   venueMeshes?: DrawnVenueMeshes;
+  // The backdrop under the map's surveyed roofs (street-real-roofs.ts).
+  roofed?: RoofedScene["roofed"];
   // Draws the map around the scene anew when an authored station hall comes or goes (a look change, a file that fails).
   refresh?: () => void;
 };
@@ -60,6 +64,11 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
       ? pagedBackdrop(base, map, { city, overview, working: workingPageKeys(city), loadPage: (key) => loadCityPage(city, key) })
       : base;
     const backdrop = cityBackdrop(map, skip, options);
+    if (!overview) drawn.roofed = function* (file) {
+      const roofed = yield* withRealRoofsInSteps(map, file);
+      yield;
+      return cityBackdrop(roofed, skip, options);
+    };
     if (backdrop.extent) drawn.panBounds = [...backdrop.extent];
     // A close opening frame sets the initial zoom. Dragging can still reach the mapped streets.
     else if (drawn.frame && !drawn.mapArea) drawn.panBounds = [...map.bounds];
