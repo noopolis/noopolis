@@ -4,7 +4,7 @@
 // draws first, layer by layer (scene-renderer.ts), so surfaces meet without fighting for depth. A ground vertex has
 // seven floats: position, colour, surface (its code plus the laying angle over pi as the fraction). No three.js here.
 
-import { ancientGroundChunk, ancientUniforms, romeGroundChunk, romeGroundState } from "./ancient-ground-chunks.ts";
+import { ancientGroundChunk, ancientUniforms, romeGroundChunk, romeGroundState } from "./ancient-ground-chunks.ts"; import { pompeiiGroundChunk } from "./pompeii-chunks.ts";
 import { brickSize, groundDetailChunk } from "./ground-detail-chunks.ts";
 import { groundGlowChunk, groundLampChunk, groundWarmChunk, lampFieldChunk } from "./lamp-field.ts";
 import { lightChunk } from "./light-chunks.ts";
@@ -140,7 +140,7 @@ float sharp(float cell,float pixel){return 1.-smoothstep(.25*cell,.9*cell,pixel)
 ${streetUniforms}
 ${ancientUniforms}${detailed ? romeGroundState : ""}
 #ifndef MODERN_ONLY
-${ancientGroundChunk}${detailed ? romeGroundChunk : ""}
+${ancientGroundChunk}${detailed ? romeGroundChunk + pompeiiGroundChunk : ""}
 #endif
 #ifndef ANCIENT_ONLY
 ${pavingChunk}
@@ -184,8 +184,8 @@ void main(){
   float waveDx=0.,waveDz=0.,shade=.5;
 ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal/lenN:vec3(0.,1.,0.);" : "  vec3 rawN=cross(dFdx(world)*512.,dFdy(world)*512.);\n  float lenN=length(rawN);\n  vec3 groundN=lenN>1e-6?(rawN.y<0.?-rawN:rawN)/lenN:vec3(0.,1.,0.);"}
 #ifndef MODERN_ONLY
-${detailed ? "  if(ancientMaterial>.5&&ancientMaterial<1.5)c=romeGround(c,code,u,p,px,groundN);\n  if(!romePaved)" : "  "}if(ancientMaterial>.5&&!(code>.5&&code<1.5)){
-    c=ancientGround(c,code,u,p,px,n,groundN);
+${detailed ? "  if(ancientMaterial>.5&&ancientMaterial<1.5)c=romeGround(c,code,u,p,px,groundN);else if(pompeiiDetailed())c=pompeiiGround(c,code,u,p,px);\n  if(!romePaved)" : "  "}if(ancientMaterial>.5&&!(code>.5&&code<1.5)){
+    c=ancientGround(c,code,u,p,px,n,groundN);${detailed ? " if(pompeiiDetailed())c=pompeiiEarth(c,code,p);" : ""}
   }else
 #endif
   if(code<.5){
