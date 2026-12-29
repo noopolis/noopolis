@@ -5,7 +5,7 @@ import type { AxisView, Vec3 } from "../layout/index.ts";
 import type { WorkSteps } from "../../core/index.ts";
 import { casterView, castsIntoView, EyeTiles, parallelDistance, viewFootprint, visibleChildren, type TileBox } from "./map-tiles-view.ts";
 import { viewMeshShare } from "./impostor-view.ts";
-import { TileFades } from "./map-tiles-fade.ts";
+import { TileFades, TileReplacements } from "./map-tiles-fade.ts";
 import { MapTile, Resident, TileBuilds, type TileData, type TileStats } from "./map-tile.ts";
 
 export { MapTile, levelSteps, type TileData, type TileSpan, type TileStats } from "./map-tile.ts";
@@ -101,7 +101,7 @@ export class MapTiles {
   private readonly building = new TileBuilds();
   // Tiles drawn from what has changed since, and the ones replaced, which the frame that built the new ones still drew.
   private readonly stale = new Set<number>();
-  private replaced: Resident[] = [];
+  private readonly replaced = new TileReplacements();
   private readonly street: EyeTiles[] = [];
   private readonly boxes = new Map<number, TileBox | null>();
   private readonly grids: { columns: number; rows: number }[];
@@ -135,7 +135,7 @@ export class MapTiles {
   get pending(): number { return this.waiting; }
   // Surveyed roofs use the same grid. Keep drawing each tile until its replacement is complete.
   refine(prepared: TileSource): void {
-    this.current = prepared;
+    this.current = prepared; this.replaced.surveyed = true;
     this.boxGeneration = NaN;
     for (const key of this.resident.keys()) this.stale.add(key);
   }
@@ -150,7 +150,6 @@ export class MapTiles {
   frame(view: AxisView, slice = this.slice, sun?: Vec3, district = true, budget = this.budget): TileFrame {
     this.budget = budget;
     const frame = ++this.frameNumber, start = this.now(), released: MapTile[] = [];
-    for (const held of this.replaced.splice(0)) held.release(released);
     this.waiting = 0;
     this.building.endSlice();
     // The first frame is a view's first paint, which has enough to do: the work every tile needs starts with the next.
@@ -274,7 +273,7 @@ export class MapTiles {
       this.typical = this.builds ? this.typical * .8 + took * .2 : took;
       this.builds++;
       made++;
-      if (old) this.replaced.push(old);
+      if (old) this.replaced.retain(key, old, drawn.get(key));
       this.stale.delete(key);
       this.resident.set(key, held);
       this.total += held.tile.vertices - (old?.tile.vertices ?? 0);
@@ -291,7 +290,7 @@ export class MapTiles {
     // Tiles built this frame draw from the next, when the tiles they stand with are known.
     this.waiting += made;
     const fades = this.fades?.frame(this.now(), { drawn, seen, levels }, tiles, use);
-    if (this.fades?.busy) this.waiting++;
+    if (this.replaced.frame(this.now(), drawn, tiles, fades, released) || this.fades?.busy) this.waiting++;
     const visible = [...tiles];
     if (fades) visible.sort((a, b) => a.level - b.level);
     return { tiles: visible, released, ...(fades && { fades }),
@@ -301,7 +300,8 @@ export class MapTiles {
   // Every tile still held, now dropped.
   clear(): MapTile[] {
     const tiles: MapTile[] = [];
-    for (const held of [...this.replaced.splice(0), ...this.resident.values()]) held.release(tiles);
+    this.replaced.clear(tiles);
+    for (const held of this.resident.values()) held.release(tiles);
     this.resident.clear();
     this.stale.clear();
     this.building.clear();

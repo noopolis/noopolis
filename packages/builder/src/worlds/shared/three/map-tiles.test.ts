@@ -310,3 +310,25 @@ it("keeps the previous roof on screen until the full replacement is ready", () =
   expect(ready.released).toContain(before);
   expect(built).toEqual(["plain:0,0", "real:0,0"]);
 });
+
+it("dissolves each finished survey tile over its own stand-in, then releases the old one", () => {
+  let now = 0;
+  const built: string[] = [], view = plan(4, 50, 50);
+  const tiles = new MapTiles(square([level("plain", 100, 0, built)]), { fade: 250, now: () => now });
+  tiles.frame(view);
+  const before = tiles.frame(view).tiles[0]!;
+  tiles.refine(square([level("survey", 100, 0, built)]));
+  tiles.frame(view);
+  const next = tiles.frame(view).tiles.find(tile => tile !== before)!;
+  now = 125;
+  const blend = tiles.frame(view);
+  expect(blend.tiles).toContain(before);
+  expect(blend.fades?.get(before)).toBe(-.5);
+  expect(blend.fades?.get(next)).toBe(.5);
+  expect(blend.released).not.toContain(before);
+  now = 250;
+  const done = tiles.frame(view);
+  expect(done.tiles).toEqual([next]);
+  expect(done.released).toContain(before);
+  expect(tiles.pending).toBe(0);
+});

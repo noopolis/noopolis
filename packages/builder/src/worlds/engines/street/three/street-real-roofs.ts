@@ -2,7 +2,7 @@
 // that look opens the scene or is switched on, the scene's backdrop is then drawn from the roofed map, and both go
 // again with the look. A city without surveyed roof faces, and every other look, loads and changes nothing.
 import { chosenLook, decodeSteps, renderLook, type Steps, type WorkSteps } from "../../../core/index.ts";
-import { zoomDetail, type Backdrop, type CityMesh } from "../../../shared/three/index.ts";
+import { phoneTier, qualityProfile, zoomDetail, type Backdrop, type CityMesh } from "../../../shared/three/index.ts";
 import type { RealRoofsFile } from "../layout/city-map-roof-parts.ts";
 import { loadCityRoofFaces } from "#city-maps";
 import { findCityById } from "../layout/city-registry.ts";
@@ -57,9 +57,17 @@ export function realRoofs(cityId: string): RealRoofs {
   return {
     load,
     approach(scene, canvas, scale, signal, draw) {
-      if (!known || asked || plain || !scene.roofed || chosenLook() || !zoomDetail(canvas, scale)) return;
+      if (!known || asked || plain || !scene.roofed || chosenLook()) return;
+      const near = zoomDetail(canvas, scale) > 0;
+      if (!near && (phoneTier() || qualityProfile().tier === "low")) return;
       asked = true;
-      void this.dress(scene).then(changed => { if (changed && !signal.aborted) draw(); });
+      const start = () => {
+        if (signal.aborted || chosenLook()) { asked = false; return; }
+        void this.dress(scene).then(changed => { if (changed && !signal.aborted) draw(); });
+      };
+      // The first callback runs before the first picture is presented. Start the download on the next one.
+      if (near) start();
+      else requestAnimationFrame(() => requestAnimationFrame(start));
     },
     dress: async (scene) => decodeSteps(put(scene, await load())),
     *dressInSteps(scene) {

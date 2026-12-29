@@ -1,3 +1,5 @@
+import type { MapTile, Resident } from "./map-tile.ts";
+
 // The crossfade between a map's levels of detail (map-tiles.ts), so a zoom never pops. A tile that leaves the drawing
 // for a level-of-detail reason (its level's zoom range ended, or a finer or coarser tile took its place in view)
 // keeps drawing while it fades out, and a tile that comes in for such a reason fades in; a tile that only enters or
@@ -81,5 +83,42 @@ export class TileFades<T> {
     this.fading.clear();
     this.last = null;
     this.time = undefined;
+  }
+}
+
+// A roof survey replaces a tile at the same level. Keep its old buffers until the two
+// complementary masks have exchanged all pixels, or until the camera leaves the tile.
+export class TileReplacements {
+  private entries: { key: number; old: Resident; previous: MapTile | undefined; start?: number }[] = [];
+  surveyed = false;
+
+  retain(key: number, old: Resident, previous: MapTile | undefined): void {
+    this.entries.push({ key, old, previous });
+  }
+
+  frame(now: number, drawn: ReadonlyMap<number, MapTile>, tiles: Set<MapTile>, fades: Map<MapTile, number> | undefined, released: MapTile[]): boolean {
+    if (!this.entries.length) return false;
+    this.entries = this.entries.filter(entry => {
+      const current = drawn.get(entry.key), old = entry.previous;
+      if (old && current === old) return true;
+      if (this.surveyed && current && old && fades && !fades.has(current)) {
+        entry.start ??= now;
+        const share = Math.round((now - entry.start) / 250 * FADE_STEPS) / FADE_STEPS;
+        if (share < 1) {
+          tiles.add(old);
+          fades.set(old, share - 1);
+          fades.set(current, share);
+          return true;
+        }
+      }
+      entry.old.release(released);
+      return false;
+    });
+    return this.entries.length > 0;
+  }
+
+  clear(released: MapTile[]): void {
+    for (const { old } of this.entries) old.release(released);
+    this.entries.length = 0;
   }
 }
