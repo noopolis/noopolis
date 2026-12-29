@@ -24,7 +24,7 @@ function resolved(shader: string, defines: readonly string[]): string {
 }
 
 const TYPE = /^(?:bool|int|uint|float|[biu]?vec[234]|mat[234]|sampler\w+)$/;
-/** The names of the street fronts and the shops that are read where no declaration reaches them. A name is declared
+/** The names of the street fronts, their stucco and the shops that are read where no declaration reaches them. A name is declared
  *  right behind its type, or behind a comma of the same declaration. */
 function undeclared(source: string): string[] {
   const scopes: Set<string>[] = [new Set()], lost = new Set<string>();
@@ -38,7 +38,7 @@ function undeclared(source: string): string[] {
     else if (/^[A-Za-z_]/.test(token)) {
       const typed = TYPE.test(before);
       if (typed) declaring = depth;
-      if (/^(?:front|shop)[A-Z]/.test(token)) {
+      if (/^(?:front|old|shop)[A-Z]/.test(token)) {
         if (typed || (before === "," && declaring === depth)) {
           if (depth) parameters.push(token);
           else scopes.at(-1)!.add(token);

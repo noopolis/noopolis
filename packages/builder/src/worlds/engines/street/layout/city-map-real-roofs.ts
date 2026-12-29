@@ -13,6 +13,7 @@ import { boxOf, pointInRing } from "./city-map-plane.ts";
 import { keepRoofRange, readRoofModel, REGION_STEP, roofRange, shoelace, type RealRoofsFile, type RoofFrame, type RoofModel, type RoofPaint } from "./city-map-roof-model.ts";
 import { RANGE_STEP, TOWER_STEP } from "./city-map-roof-parts.ts";
 import type { Point2 } from "./street-path-types.ts";
+import { Front, OLD_NEWER } from "./surveyed-fronts.ts";
 
 /** A cover and colour packed as cover, red, green and blue: 3, 6, 6 and 6 bits, the light of each colour as its root
  *  so dark roofs keep their steps. */
@@ -57,6 +58,12 @@ const ringsOf = (lattice: readonly (readonly number[])[]): Point2[][] => lattice
   const out: Point2[] = [];
   for (let i = 0, x = 0, z = 0; i + 1 < ring.length; i += 2) out.push([(x += ring[i]!) * REGION_STEP, (z += ring[i + 1]!) * REGION_STEP]);
   return out;
+});
+
+/** A ring without the corners that lie within half a metre of the line between the two beside them. */
+const straightened = (ring: readonly Point2[]): Point2[] => ring.filter(([x, z], i) => {
+  const [ax, az] = ring.at(i - 1)!, [bx, bz] = ring[(i + 1) % ring.length]!;
+  return Math.abs((bx - ax) * (z - az) - (bz - az) * (x - ax)) > 0.2 * Math.hypot(bx - ax, bz - az);
 });
 
 // A building under the roof read for it.
@@ -121,9 +128,14 @@ export function* withRealRoofsInSteps(map: CityMap, file: RealRoofsFile): WorkSt
     const known = buildings[local(floors[i]!)];
     if (known) buildings[known.index] = { ...known, base: floors[i + 1]! * REGION_STEP };
   }
-  for (let i = 0; i + 1 < (file.fronts?.length ?? 0); i += 2) {
-    const known = buildings[local(file.fronts![i]!)];
-    if (known) buildings[known.index] = { ...known, front: file.fronts![i + 1]! };
+  const { kinds, houses } = file.oldFronts ?? { kinds: [], houses: "" }, fronts = file.fronts ?? [];
+  for (let i = 0; i < houses.length; i++) {
+    const kind = kinds[houses.charCodeAt(i) - 49], known = kind === undefined ? undefined : buildings[local(i)];
+    if (known) buildings[known.index] = { ...known, ...(kind! < 0 ? { front: kind === OLD_NEWER ? Front.plain : Front.none } : { stucco: kind! }) };
+  }
+  for (let i = 0; i + 1 < fronts.length; i += 2) {
+    const known = buildings[local(fronts[i]!)];
+    if (known) buildings[known.index] = { ...known, front: fronts[i + 1]! };
   }
   for (let i = 0; i + 1 < (file.walls?.length ?? 0); i += 2) {
     const known = buildings[local(file.walls![i]!)];
@@ -132,6 +144,15 @@ export function* withRealRoofsInSteps(map: CityMap, file: RealRoofsFile): WorkSt
   for (let i = 0; i + 3 < (file.grids?.length ?? 0); i += 4) {
     const known = buildings[local(file.grids![i]!)], [bay, ground, storey] = [1, 2, 3].map((k) => file.grids![i + k]! * TOWER_STEP);
     if (known) buildings[known.index] = { ...known, grid: { bay: bay!, ground: ground!, storey: storey! } };
+  }
+  for (let i = 0; i + 9 < (file.arches?.length ?? 0); i += 10) {
+    const known = buildings[local(file.arches![i]!)], [ax, az, bx, bz, width, spring, crown, base, top] = file.arches!.slice(i + 1, i + 10).map((n) => n * TOWER_STEP);
+    if (!known) continue;
+    // Its roof is flat at the height of the photo: from the air the ground beside it blurs with it. Its windows stand in one
+    // row over the whole front.
+    const over: MapBuilding = { ...known, rings: known.rings.map(straightened), roof: "flat", base: base!, top: top!, arch: { mouths: [[ax!, az!], [bx!, bz!]], width: width!, spring: spring!, crown: crown! } };
+    delete over.roofModel;
+    buildings[known.index] = over;
   }
   for (const [index, ...stages] of file.towers ?? []) {
     const known = buildings[local(index!)], tower: TowerLevel[] = [];
@@ -150,7 +171,8 @@ export function* withRealRoofsInSteps(map: CityMap, file: RealRoofsFile): WorkSt
     if (!pointInRing(centre, map.outline)) continue;
     const like = houseBeside(map, box, centre);
     const building: MapBuilding = { index: buildings.length, rings, use: like?.use ?? "works", roof: "flat", top: 0, base: 0, year: like?.year ?? 0,
-      centre, box, ...(cover && { cover }), ...(file.extraWalls && { paint: wallPaint(file.extraWalls[i]!) }) };
+      centre, box, ...(cover && { cover }), ...(file.extraWalls && { paint: wallPaint(file.extraWalls[i]!) }),
+      ...(file.oldFronts && { front: Front.none }) };
     building.top = roofRange(putUnder(building, roof), rings)[1];
     const gate = gates.get(i), house = gate && buildings[gate[0]];
     if (gate && !house) continue;
