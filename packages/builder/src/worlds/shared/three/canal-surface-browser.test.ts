@@ -1,7 +1,8 @@
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 import { launchChrome } from "../../../../scripts/chrome-driver.ts";
-import type { pinCinematicLighting, pinQuality } from "../../core/index.ts";
+import type { pinCinematicLighting, pinLook, pinQuality } from "../../core/index.ts";
+import type { eyeCamera } from "../layout/index.ts";
 import type { MapTile } from "./map-tile.ts";
 import type { SceneFrame } from "./scene-frame.ts";
 import type { sceneRenderer } from "./scene-renderer.ts";
@@ -151,4 +152,53 @@ test("orthographic pans keep reduced-resolution canal reflections steady", {
   expect(result.error, context).toBe(0);
   expect(result.tail, context).toBeLessThanOrEqual(4);
   expect(result.peak, context).toBeLessThan(12);
+});
+
+// Red paving at street level over a canal, seen by an eye on the bank and by one in a boat below the street. The water
+// opening is lifted to the street, so from the boat it lies overhead with the paving.
+function fromBoat(make: typeof sceneRenderer, Tile: typeof MapTile, look: typeof pinLook, camera: typeof eyeCamera) {
+  look("detailed");
+  const canvas = document.createElement("canvas"), renderer = make(canvas)!, gl = canvas.getContext("webgl2")!, w = 320, h = 180;
+  const plane = (y: number, color: readonly number[], code: number) => [0, 1, 2, 0, 2, 3].flatMap((i) => [i === 1 || i === 2 ? 60 : -60, y, i < 2 ? -60 : 60, ...color, code]);
+  const ground = new Float32Array([...plane(0, [.9, .05, .05], 0), ...plane(-.53, [.16, .30, .29], 1)]);
+  const tile = new Tile(0, 0, 0, { ground, layers: [0, 6, 12], flats: new Float32Array(18) });
+  const seen = (y: number, tilt: number) => {
+    const scene: SceneFrame = {
+      view: camera([0, y, 0], 0, tilt, 52, w, h), reach: 100, ratio: 1, lighting: { gain: [1, 1, 1], glow: 0 },
+      base: null, traffic: [], layers: [], atmosphere: null, districts: null,
+      backdrop: { tiles: [{ tile, flats: [], facades: [] }], released: [], ghosts: null, sunken: { layer: 1, lift: .53 },
+        streetSurface: { waterY: -.53, waterLayer: 1, quayGreen: .2, dutchBrick: true } },
+    };
+    for (let i = 0; i < 3; i++) renderer.paint(scene);
+    const { width, height } = canvas, out = new Uint8Array(4);
+    const at = (share: number) => { gl.readPixels(width >> 1, Math.floor(height * share), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out); return [...out]; };
+    return { above: at(.95), below: at(.05) };
+  };
+  const result = { bank: seen(1, .3), boat: seen(-.2, 0), error: gl.getError() };
+  renderer.dispose();
+  look(null);
+  return result;
+}
+
+test("from a boat the water draws and the paving is no ceiling", {
+  skip: !process.env.NOOPOLIS_PLAYWRIGHT,
+}, async t => {
+  const { build } = await import("esbuild");
+  const bundle = await build({ stdin: { contents: `
+    import {sceneRenderer} from "./scene-renderer.ts";
+    import {MapTile} from "./map-tile.ts";
+    import {pinLook} from "../../core/index.ts";
+    import {eyeCamera} from "../layout/index.ts";
+    window.boat = () => (${fromBoat.toString()})(sceneRenderer, MapTile, pinLook, eyeCamera);
+  `, resolveDir: fileURLToPath(new URL(".", import.meta.url)) }, bundle: true, write: false, logLevel: "silent" });
+  const browser = await launchChrome();
+  t.onTestFinished(() => browser.close());
+  const page = await browser.newPage();
+  await page.addScriptTag({ content: bundle.outputFiles[0]!.text });
+  const { bank, boat, error } = await page.evaluate<ReturnType<typeof fromBoat>>("window.boat()"), scenario = JSON.stringify({ bank, boat });
+  expect(error, scenario).toBe(0);
+  const red = ([r = 0, g = 0]: number[]) => r - g > 60;
+  expect(red(boat.above), scenario).toBe(false);
+  expect(red(boat.below), scenario).toBe(false);
+  expect(boat.below[3], scenario).toBe(255);
 });
