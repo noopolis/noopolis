@@ -82,3 +82,15 @@ test("a clock slowed to one tick in fifteen seconds takes the crowd at its curre
   next.frame(14);
   assert.equal(next.taken(), 14);
 });
+
+test("a worker still closing the gap keeps its crowd even if replay takes most of a clock tick", () => {
+  const clock = { tick: 51, running: true, edits: [] }, next = chase(clock, 16);
+  next.frame(0, false);
+  for (const ticks of [40, 30]) {
+    const target = next.last()!.tick!;
+    for (let n = 0; n < ticks; n++) { next.step(); clock.tick++; }
+    next.frame(target);
+  }
+  assert.equal(next.missed(), 0);
+  assert.ok(!next.ended());
+});

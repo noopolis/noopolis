@@ -47,8 +47,6 @@ export interface PlayedClock {
   edits: readonly PlayedEdit[];
 }
 
-// How far the clock goes while a session steps one tick before that session, sent twice its gap ahead, falls further behind.
-const TOO_SLOW = 0.6;
 // The pace to expect of a session whose crowd has just come in: a low one, as its next leg measures it.
 const OPENED = 0.1;
 
@@ -130,8 +128,8 @@ export function useHandover(): Handover {
         const now = clock().tick, [pace, distance] = legAim(now - legClock, stepped, at - legFrom, now - at);
         // The leg its crowd came in on tells how long a crowd takes to open, not how fast this one plays.
         const opened = legFrom === 0 || (legFrom < crowdFrom && at >= crowdFrom);
-        // Its crowd is in and it is hardly faster than the clock: this machine never catches up. A later crowd does.
-        if (missed && crowdFrom && legFrom >= crowdFrom && pace > TOO_SLOW && clock().running) { stop(); return missed(); }
+        // Keep a worker that is closing the gap. Reopening its world costs seconds in a large city.
+        if (missed && crowdFrom && legFrom >= crowdFrom && pace >= 1 && clock().running) { stop(); return missed(); }
         waitsAt = null; waiting = null; legFrom = at;
         aim(at, opened ? Math.min(pace, OPENED) : pace, distance);
       };

@@ -24,8 +24,10 @@ export const playingClock = (last: PlayingClock, tick: number, running: boolean,
 export function playedRate({ tick, at, since }: PlayingClock, asked: number): number {
   return since && tick - since.tick >= 4 ? Math.min(asked, (tick - since.tick) / (at - since.at)) : asked;
 }
-export function usePreparedSession(world: Society, revision: number, clock: React.MutableRefObject<PlayingClock>): { prepared: PreparedInput | null; compiling: boolean; missed(): void; restart(): void } {
+export function usePreparedSession(world: Society, revision: number, clock: React.MutableRefObject<PlayingClock>): { prepared: PreparedInput | null; compiling: boolean; missed(): void; restart(): void; firstFrame(): void } {
   const [prepared, setPrepared] = React.useState<PreparedInput | null>(null), [compiling, setCompiling] = React.useState(true);
+  const waiting = React.useRef<(() => void) | null>(null);
+  function firstFrame(): void { waiting.current?.(); waiting.current = null; }
   const reset = React.useRef(""), played = React.useRef<string | null>(null), link = useIncomingLink(world.id);
   const [misses, setMisses] = React.useState(0), came = React.useRef({ from: 0, misses: 0 });
   React.useEffect(() => {
@@ -33,7 +35,15 @@ export function usePreparedSession(world: Society, revision: number, clock: Reac
     const done = trackLayer("session");
     setCompiling(true);
     let input = prepared?.input;
-    const early = played.current === world.id ? undefined : (first: PreparedInput): void => { input = first.input; if (open) setPrepared(first); };
+    // A small crowd can finish compiling before the first worker even opens. Give the view its first frame
+    // before replacing that worker. The clock runs as usual and an invisible view need not paint.
+    let drawn: Promise<void> | undefined;
+    const early = played.current === world.id ? undefined : (first: PreparedInput): void => {
+      if (!open) return;
+      input = first.input;
+      drawn = new Promise((resolve) => { waiting.current = resolve; });
+      setPrepared(first);
+    };
     const now = (): CrowdStart => {
       if (reset.current === world.id) return { from: 0 };
       const { tick, at, running } = clock.current, speed = Number(preference(world.id, "speed")) || defaultPlaybackSpeed(world, input);
@@ -43,7 +53,9 @@ export function usePreparedSession(world: Society, revision: number, clock: Reac
     const compile = async (): Promise<PreparedInput> => {
       const saved = early && !link ? await readCheckpoint(world.id).catch(() => undefined) : undefined;
       const start = (): CrowdStart | undefined => link ? undefined : saved ? savedCrowdStart(saved) : early || misses > came.current.misses ? now() : { from: came.current.from };
-      return compileSession(world, early, start);
+      const result = await compileSession(world, early, start);
+      if (open && !saved && !document.hidden) await drawn;
+      return result;
     };
     // A link that starts or stops while this world plays does so at the tick it shows; an edit keeps the run's spans.
     const starts = played.current === world.id;
@@ -56,7 +68,7 @@ export function usePreparedSession(world: Society, revision: number, clock: Reac
       setCompiling(false);
       done();
     });
-    return () => { open = false; done(); };
+    return () => { open = false; firstFrame(); done(); };
   }, [world, revision, link, misses]);
   // A reset during the first compile applies to the whole session as soon as it arrives.
   function restart(): void {
@@ -64,7 +76,7 @@ export function usePreparedSession(world: Society, revision: number, clock: Reac
     if (compiling) reset.current = world.id;
     if (prepared) setPrepared(restartSession(prepared));
   }
-  return { prepared, compiling, restart, missed: () => setMisses((n) => n + 1) };
+  return { prepared, compiling, restart, firstFrame, missed: () => setMisses((n) => n + 1) };
 }
 
 // The engines download once the world's own chunk is in, and a worker starts reading them while the main

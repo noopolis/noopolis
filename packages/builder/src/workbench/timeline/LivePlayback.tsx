@@ -39,8 +39,7 @@ export interface LivePlaybackProps {
 }
 type Frame = FrameReply["frame"];
 export function LivePlayback({ project, revision, target, handle, persist, activityOpen, onActivityChange, settingsOpen }: LivePlaybackProps): React.JSX.Element | null {
-  // Compile on a worker while meshes mount. The dock stays busy until the input is ready.
-  const { world, civicLines } = useCivicSession(useSteeredProject(project)), clock = React.useRef<PlayingClock>({ tick: 0, at: 0, running: false }), { prepared, compiling, missed, restart: restartCrowd } = usePreparedSession(world, revision, clock), mealLines = useMealFeed();
+  const { world, civicLines } = useCivicSession(useSteeredProject(project)), clock = React.useRef<PlayingClock>({ tick: 0, at: 0, running: false }), { prepared, compiling, missed, firstFrame, restart: restartCrowd } = usePreparedSession(world, revision, clock), mealLines = useMealFeed();
   const restored = React.useRef(false), restartProject = React.useRef("");
   const edits = React.useRef<ContinuationEdit[]>([]);
   const lawHistory = React.useRef<LawEntry[]>([]);
@@ -100,11 +99,10 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   };
   const stepMs = stepIntervalMs(prepared?.input?.minutesPerTick, speed), timing = weatherTiming(prepared?.input?.minutesPerTick, speed);
   clock.current = { ...playingClock(clock.current, frameRef.current?.tick ?? 0, running && visible), stepMs };
-  React.useEffect(() => { if (!running || !visible || stepMs > 1000) handover.pause(); }, [running, visible, stepMs]);
+
   // A seek into the past plays the recording (read-only) while the live run waits; `shown` is what the dock shows.
   const readyFrame = (data: FrameReply, input: NonNullable<PreparedInput["input"]>): Frame => withWalkLinks(enrichLiveFrame(projectRef.current,
     !data.frame.daylight && Number.isFinite(data.localMinute) ? { ...data.frame, localMinute: data.localMinute ?? 0 } : data.frame, input.settings.anchors), input.walkNodes, input.settings);
-  // One play state for both; at now the live run plays on from the frame the replay reached, settled, so nothing jumps back.
   const replay = useLiveReplay(project.id, stepMs, running && visible, (data) => prepared?.input ? { ...data, frame: readyFrame(data, prepared.input) } : data, () => { previousFrame.current = null; }, paintGate.current);
   const replayed = replay.view, shown = replayed?.output ?? output; useTransmissionBridge(project, output, prepared?.input, worker, { at: replayed?.output.frame.tick, provisional: !!prepared?.crowdLater || handover.busy });
   const meter = React.useRef(new SpeedMeter()), [runningSpeed, setRunningSpeed] = React.useState<number | undefined>();
@@ -140,11 +138,14 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     if (!frame) { publishViewFrame(project.id, null); handle.current?.setLiveFrame(null, animate); return; }
     const drawn = composeShownFrame(project.id, frame, sessionTraffic, roads.current.preview, timing, stepMs, skyEpoch.current);
     publishViewFrame(project.id, drawn, animate);
-    handle.current?.setLiveFrame(drawn, animate);
+    handle.current?.setLiveFrame(drawn, animate); firstFrame();
   }
-  // A composed run (or a sealed run opened for replay) draws the world: its frames replace the worker's, which waits.
   const composedMode = React.useSyncExternalStore(composedWorld.subscribe, () => composedWorld.get().mode);
   const composedActive = composedMode !== "idle";
+  React.useEffect(() => {
+    if (!running || !visible || stepMs > 1000) handover.pause();
+    if (!visible || !target || error || composedActive) firstFrame();
+  }, [running, visible, stepMs, target, error, composedActive, prepared?.crowdLater]);
   const minds = useProfileMinds(project, running && visible && !!output && !error && !composedActive && !replayed, !!output && restored.current, output?.frame.tick);
   const showRef = React.useRef(show);
   showRef.current = show;
@@ -384,7 +385,6 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     autoPausedByEdit.current = false;
     if (!running && output?.done && !replayed) command("restart");
     // The press renders ahead of a step sent just before it: say so in the same render, or the dock looks at rest early.
-    // Never say "at rest" here: a step's answer may be in without its tick on the screen yet, and that render says it.
     if (busy.current) setStepping(true);
     setRunning(!running);
   };
