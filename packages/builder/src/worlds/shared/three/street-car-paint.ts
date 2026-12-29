@@ -1,11 +1,11 @@
 // One material for a whole parked car: every part of a model (paint, glass, tyre, rim, lamp, plate) is a row of a small
 // table, so all cars of one model draw together. Paint and glass mirror the sky, the house row and the lit street by angle.
 import type { CityPlates } from "@noopolis/model";
-import { Color, DoubleSide, MeshPhysicalMaterial, ShaderChunk, Vector3, Vector4, type Texture } from "three";
+import { Color, CustomBlending, DoubleSide, MeshPhysicalMaterial, OneFactor, OneMinusSrcAlphaFactor, ShaderChunk, Vector3, Vector4, type Texture } from "three";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { lightChunk } from "./light-chunks.ts";
 
-interface Part {
+export interface CarPart {
   readonly color: number; readonly roughness: number; readonly metalness: number;
   readonly coat?: number; readonly mirror?: number; readonly gloss?: number;
   /** Open shells show both faces, so nobody looks through a wheel arch. */
@@ -15,7 +15,7 @@ interface Part {
 }
 
 // `mirror` is how much of the street a part gives back when seen straight on, `gloss` how strong its street is.
-const PARTS: Readonly<Record<string, Part>> = {
+const PARTS: Readonly<Record<string, CarPart>> = {
   car_paint: { color: 0xffffff, roughness: 0.32, metalness: 0.08, coat: 1, mirror: 0.13, gloss: 0.8 },
   car_glass: { color: 0x080c12, roughness: 0.06, metalness: 0.04, coat: 1, mirror: 0.09, gloss: 1.05 },
   car_tyre: { color: 0x1b1c1f, roughness: 0.9, metalness: 0.02, gloss: 0.6, open: true },
@@ -30,14 +30,26 @@ const PARTS: Readonly<Record<string, Part>> = {
   // The second blue strip, which every model carries and only some cities show (street-car-models.ts).
   car_plate_right: { color: 0x123896, roughness: 0.36, metalness: 0.06, gloss: 0.5, night: 0.1 },
 };
-const NAMES = Object.keys(PARTS), COUNT = NAMES.length;
+const NAMES = Object.keys(PARTS);
 
-/** The row of a model's material in the part table; anything unnamed is trim. */
-export const streetCarPart = (material: string): number => {
-  const at = NAMES.findIndex((name) => material.toLowerCase().includes(name));
+/** What a close file has beyond these parts, loaded with the first one (street-car-close.ts): more rows of the table, those
+ * of them one can see through, and what its shader does with them. */
+export interface CloseCarParts {
+  readonly CLOSE_PARTS: Readonly<Record<string, CarPart>>;
+  readonly CLEAR_CLOSE_PARTS: readonly string[];
+  closeCarShader(shader: { vertexShader: string; fragmentShader: string }, row: (part: string) => number, clear: boolean): void;
+}
+
+/** The row of a model's material in the part table, whose last rows are those of the close files; anything unnamed is trim. */
+export const streetCarPart = (material: string, more?: CloseCarParts): number => {
+  const name = material.toLowerCase().replace(/@.*/, ""), close = more ? Object.keys(more.CLOSE_PARTS).indexOf(name) : -1;
+  if (close >= 0) return NAMES.length + close;
+  const at = NAMES.findIndex((part) => name.includes(part));
   return at < 0 ? NAMES.indexOf("car_trim") : at;
 };
-export const GLASS_PART = NAMES.indexOf("car_glass"), STRIP_PART = NAMES.indexOf("car_plate_blue"), RIGHT_STRIP_PART = NAMES.indexOf("car_plate_right");
+/** Whether one can see through a part. */
+export const clearCarPart = (row: number, more?: CloseCarParts): boolean => row === NAMES.indexOf("car_glass") || !!more?.CLEAR_CLOSE_PARTS.some((part) => streetCarPart(part, more) === row);
+export const STRIP_PART = NAMES.indexOf("car_plate_blue"), RIGHT_STRIP_PART = NAMES.indexOf("car_plate_right");
 
 /** The fourth number of the plate uniform for the models' own yellow plates; else it is how many blue strips show. */
 export const OWN_PLATES = -1;
@@ -63,14 +75,15 @@ export interface StreetCarUniforms {
 const STREET_LAMPS = `
   if (nightGlow > 0.) { vec3 carAt = uCarEye - vViewPosition; totalEmissiveRadiance += diffuseColor.rgb * (.6 + .4 * normal.y) * (lampLight(lightAt(carAt)) + responseLight(carAt)) * nightGlow; }`;
 
-export function streetCarMaterial(env: Texture | null, uniforms: StreetCarUniforms, clearGlass: boolean): MeshPhysicalMaterial {
-  const rows = NAMES.map((name) => PARTS[name]!), color = new Color();
+export function streetCarMaterial(env: Texture | null, uniforms: StreetCarUniforms, clearGlass: boolean, close?: CloseCarParts): MeshPhysicalMaterial {
+  const rows = Object.values(close ? { ...PARTS, ...close.CLOSE_PARTS } : PARTS), COUNT = rows.length, color = new Color();
   const tint = rows.map((p, i) => { color.setHex(p.color); return new Vector4(color.r, color.g, color.b, i === 0 ? 1 : 0); });
   const surface = rows.map((p) => new Vector4(p.roughness, p.metalness, p.coat ?? 0, p.gloss ?? 1));
   const extra = rows.map((p) => new Vector3(p.mirror ?? 0.04, p.night ?? 0, p.open ? 1 : 0));
   const material = new MeshPhysicalMaterial({
     side: DoubleSide, clearcoat: 1, clearcoatRoughness: 0.1, envMap: env,
     ...(clearGlass && { transparent: true, opacity: 0.8, depthWrite: false }),
+    ...(clearGlass && close && { forceSinglePass: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor }),
   });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms.night, {
@@ -103,7 +116,8 @@ uniform vec4 uPartTint[${COUNT}]; uniform vec4 uPartSurface[${COUNT}]; uniform v
         .replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>
   material.clearcoat *= carSurface.z;
   material.specularColor = vec3(carExtra.x); material.specularColorBlended = mix(material.specularColor, diffuseColor.rgb, metalnessFactor);`);
+    close?.closeCarShader(shader, (part) => streetCarPart(part, close), clearGlass);
   };
-  material.customProgramCacheKey = () => "street-car-parts";
+  material.customProgramCacheKey = () => close ? `street-car-close${clearGlass ? "-glass" : ""}` : "street-car-parts";
   return material;
 }
