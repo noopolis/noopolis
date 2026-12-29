@@ -2,8 +2,9 @@
 // Such a wall carries the red bit in a city without red-light windows, and its parts in the high bits of its seed.
 // Plain strings only: no three.js import.
 
-/** Declares the parts, before the wall colour and surface chunks that read them. */
-export const frontKindUniforms = `bool frontKnown=false,frontShops=false,frontArches=false,frontPanels=false,frontStone=false,frontPalace=false,frontRounds=false;
+/** Declares the parts, before the wall colour and surface chunks that read them. The ancient cities leave the window chunk
+ *  out and keep the wall chunk, so what both use stands here. */
+export const frontKindUniforms = `bool frontKnown=false,frontShops=false,frontArches=false,frontPanels=false,frontStone=false,frontPalace=false,frontRounds=false,frontHood=false;
 float frontRise=1.; // How tall a unit of the wall's height is in the world.
 `;
 
@@ -22,8 +23,7 @@ export const frontArchChunk = `frontRise=clamp(fwidth(point.y)/max(fwidth(up),1e
   `;
 
 /** The openings of the ground floor, and those of a palace: tall on the main floor, low under the cornice. */
-export const frontWindowChunk = `bool frontHood=false;
-  if(frontPalace){
+export const frontWindowChunk = `if(frontPalace){
     hw=.21*bay;
     if(bay<1.4)hi=lo; // The short side of a part that stands out is a bare wall.
     else if(k<.5){hi=frontArches?1.38:1.2;lo=max(.3,hi-(frontArches?2.2:1.)/frontRise);arch=frontArches;}
