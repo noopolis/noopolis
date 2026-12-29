@@ -207,10 +207,10 @@ function lampSource(map: CityMap, splatOn: (light: Uint8Array) => Splat): LampSo
     },
     more() {
       for (const { lamps, instead } of lateLamps(map.city, seen)) {
-        const gone = instead ? own.filter(instead) : [];
-        if (!lamps.length && !gone.length) continue;
+        const gone = new Set(instead ? own.filter(instead) : []);
+        if (!lamps.length && !gone.size) continue;
         late.push(...lamps);
-        standing = [...standing.filter((lamp) => !gone.includes(lamp)), ...lamps];
+        standing = [...standing.filter((lamp) => !gone.has(lamp)), ...lamps];
         const box = boundsRound(map.bounds, [...lamps, ...gone]), [l, r, n, f] = box;
         return lampField(map, box, standing.filter(([x, z]) => x > l - LAMP_SPAN && x < r + LAMP_SPAN && z > n - LAMP_SPAN && z < f + LAMP_SPAN));
       }

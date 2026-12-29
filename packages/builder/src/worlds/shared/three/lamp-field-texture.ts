@@ -1,10 +1,10 @@
-// The lamps' field (lamp-field.ts) on the graphics card: worked out a few milliseconds a frame on the first night
+// The lamps' field (lamp-field.ts) on the graphics card: worked out a millisecond a frame from the first night
 // frame that asks for it, then uploaded once. Lamps that come in later change only the rows they light.
 import { ClampToEdgeWrapping, DataTexture, LinearFilter, RGBAFormat, UnsignedByteType } from "three";
 import { layPart, type LampField, type LightTexture } from "./lamp-field.ts";
 import type { LightMap } from "./map-tiles.ts";
 
-const STEP_MS = 3;
+const STEP_MS = 1;
 
 export class LampFieldTexture {
   private map: LightMap | null = null;
@@ -29,6 +29,7 @@ export class LampFieldTexture {
       if (this.ready) this.lay(step.value);
       else this.start(step.value);
       this.steps = map.lamps?.more() ?? null;
+      break; // Each row of a part is an upload of its own, so a frame takes one part.
     }
     return this.ready ?? undefined;
   }

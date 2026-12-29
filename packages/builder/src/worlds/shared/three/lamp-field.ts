@@ -94,7 +94,7 @@ export function layPart(whole: LampField, part: LampField): (readonly [start: nu
   return rows;
 }
 
-/** Lays the lamps of a map into a field, a few at a step. `wallsNear` gives the house walls round a lamp. */
+/** Lays the lamps of a map into a field, one at a step. `wallsNear` gives the house walls round a lamp. */
 export function* lampFieldInSteps(bounds: readonly [number, number, number, number], lamps: readonly Point2[],
   wallsNear: (lamp: Point2, reach: number) => readonly Wall[]): Generator<void, LampField> {
   const [l, r, n, f] = bounds;
@@ -102,7 +102,6 @@ export function* lampFieldInSteps(bounds: readonly [number, number, number, numb
   // Per spot: weighted way east and south, the weight, and the light.
   const sums = new Float32Array(width * height * 4);
   yield;
-  let done = 0;
   for (const lamp of lamps) {
     const cx = (lamp[0] - l) / FIELD_TEXEL, cz = (lamp[1] - n) / FIELD_TEXEL, reach = SPAN / FIELD_TEXEL;
     const walls = wallsNear(lamp, FIELD_REACH);
@@ -114,12 +113,12 @@ export function* lampFieldInSteps(bounds: readonly [number, number, number, numb
         sums[at]! += east * weight; sums[at + 1]! += south * weight; sums[at + 2]! += weight;
         if (distance < FIELD_REACH) sums[at + 3]! += lampFall(distance) * lampShare(lamp, [l + i * FIELD_TEXEL, n + j * FIELD_TEXEL], walls);
       }
-    if (++done % 4 === 0) yield;
+    yield;
   }
   const data = new Uint8Array(width * height * 4);
   for (let at = 0; at < data.length; at += 4) {
     data[at + 3] = 255;
-    if (at % 262144 === 0) yield;
+    if (at % 65536 === 0) yield;
     const weight = sums[at + 2]!;
     // Far from any lamp the way points past the reach, where a lamp gives nothing.
     if (!weight) { data[at] = data[at + 1] = 255; continue; }
@@ -156,7 +155,7 @@ float wallLamp(highp vec3 p,vec3 N){
   float rise=p.y-lightFloor-${glsl(FIELD_HEIGHT)},d2=dot(way,way);
   float front=clamp(dot(N.xz,way)/sqrt(d2+rise*rise+.04)*.8+.2,0.,1.);
   float over=max(rise,0.);
-  return s.z*lampFall(d2)*front*(1.+d2*${glsl(1 / SPREAD ** 2)})/(1.+(d2+rise*rise)*${glsl(1 / SPREAD ** 2)})*exp(-over*over*.35);
+  return s.z*inversesqrt(1.+d2*${glsl(1 / SPREAD ** 2)})*front/(1.+(d2+rise*rise)*${glsl(1 / SPREAD ** 2)})*exp(-over*over*.35);
 }
 float nightLuma(vec3 c){return dot(c,vec3(.299,.587,.114));}
 // At night the eye sees tone, hardly hue. Under the pure blue moon light red brick would swallow everything, so a wall

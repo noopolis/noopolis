@@ -179,7 +179,7 @@ export class SceneMaterials {
 
   // The sunken water itself, depth tested, only through the openings its holes marked (and never in a cutaway's).
   groundSunken(detailed = false): RawShaderMaterial {
-    return this.cached(detailed ? "ground/sunken/detailed" : "ground/sunken", () => this.flatGround(detailed, {
+    return this.cached(detailed ? "ground/sunken/detailed" + this.night(true) : "ground/sunken", () => this.flatGround(detailed, {
       depthFunc: LessEqualDepth, stencilFunc: EqualStencilFunc, stencilRef: 2, stencilFuncMask: 2, stencilWriteMask: 0,
       stencilFail: KeepStencilOp, stencilZFail: KeepStencilOp, stencilZPass: KeepStencilOp,
     }));
