@@ -56,7 +56,7 @@ export const STREET_CAR_PAINTS: readonly number[] = [
   0x6e737b, // cool steel grey
   0xe2e4e7, // white
   0x22324d, // deep steel blue
-  0x4a1216, // muted dark burgundy (~8%)
+  0x421a1c, // dull dark red, as the red cars on the canals (~8%)
 ];
 
 export const STREET_VAN_PAINTS: readonly number[] = [
@@ -116,6 +116,9 @@ export const KIND_TO_CAR_ID: Readonly<Record<string, StreetCarId>> = {
   "van-delivery-a": "van-delivery-a",
 };
 
+/** The paints a baked kind may have. */
+export const streetCarPaints = (kind: string): readonly number[] => kind.startsWith("van-") ? STREET_VAN_PAINTS : STREET_CAR_PAINTS;
+
 /** Deterministic mapping from baked street vehicle kind & position to a shared European car with >=40 m type spread. */
 export function resolveStreetCar(
   kind: string,
@@ -123,6 +126,8 @@ export function resolveStreetCar(
   z: number,
   nearby: readonly StreetCarPlacement[] = [],
   metresPerUnit = 2.4,
+  keepType = false,
+  paint?: number,
 ): { id: StreetCarId; paintHex: number } {
   const hash = Math.abs(Math.imul(Math.round(x * 37), 2654435761) ^ Math.imul(Math.round(z * 53), 2246822519)) >>> 0;
   const hash2 = Math.abs(Math.imul(Math.round(x * 97), 1597334677) ^ Math.imul(Math.round(z * 71), 3812015801)) >>> 0;
@@ -142,9 +147,10 @@ export function resolveStreetCar(
     }
     return palette[start % palette.length]!;
   };
-  const direct = KIND_TO_CAR_ID[kind];
-  if (direct && !usedIds.has(direct)) {
-    return { id: direct, paintHex: pickPaint(direct.startsWith("van-") ? STREET_VAN_PAINTS : STREET_CAR_PAINTS, hash2) };
+  const direct = KIND_TO_CAR_ID[kind], chosen = paint === undefined ? undefined : streetCarPaints(kind)[paint];
+  if (direct && keepType && chosen !== undefined) return { id: direct, paintHex: chosen };
+  if (direct && (keepType || !usedIds.has(direct))) {
+    return { id: direct, paintHex: pickPaint(streetCarPaints(direct), hash2) };
   }
   const pickFrom = (pool: readonly StreetCarId[], start: number): StreetCarId => {
     for (let i = 0; i < pool.length; i++) {

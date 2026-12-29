@@ -47,7 +47,7 @@ export interface BikeStreet {
 /** One placement as the street tile draws it. */
 export function drawnProp(map: CityMap, item: StreetPlacement, group: "bikes" | "furniture"): TileProp {
   const sink = { props: [] as TileProp[], cars: [], city: map.city } as unknown as BackdropSink;
-  drawAmsterdamStreetItems(sink, map, [], [], [], group === "bikes" ? [item] : [], group === "furniture" ? [item] : [], []);
+  drawAmsterdamStreetItems(sink, map, [], [], [], group === "bikes" ? [item] : [], group === "furniture" ? [item] : []);
   return sink.props[0]!;
 }
 

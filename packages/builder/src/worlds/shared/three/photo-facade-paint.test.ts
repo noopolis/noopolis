@@ -13,7 +13,7 @@ it("leaves an opened house out of the photo walls, their mirror image and their 
   const tile = new MapTile(4, 0, 0, { flats: new Float32Array(0), photoFacades: [{ zone: "z", spans, vertices: new Float32Array(24 * 12) }] });
   const ranges = { range: (from: number, count: number) => [from, from + count] } as unknown as VertexRanges;
   const held = new Map([[tile, [ranges, null, null, null, null, [ranges]] as unknown as TileRanges]]);
-  const materials = { configurePhotoFacades() {}, photoFacade: () => ({}), faded: () => ({}) } as unknown as SceneMaterials;
+  const materials = { configurePhotoFacades() {}, keepPhotoFacades: () => new Map(), photoFacade: () => ({}), faded: () => ({}) } as unknown as SceneMaterials;
   const view = { right: [1, 0, 0], down: [0, 0, 1], scale: 10, ox: 0, oy: 0, w: 100, h: 100 } as unknown as SceneFrame["view"];
   const drawn = (hidden?: ReadonlySet<number>): unknown[][] => {
     const lists: unknown[][] = [[], [], []];

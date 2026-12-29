@@ -254,10 +254,17 @@ trains run through the hall, so the model holds no train.
 | `berlin_friedrichstrasse_base.py` | The stone ground floor under the glazed walls. |
 | `berlin_friedrichstrasse_hall.py` | Roof lights, platforms, tracks, wires and stairs. |
 | `berlin_friedrichstrasse_fittings.py` | Signs, clock posts, lifts, seats, bins, lamps and banners. |
+| `build_berlin_alexanderplatz.py` | The entry for Berlin Alexanderplatz: materials, the bake and the export. |
+| `berlin_alexanderplatz_plan.py` | The hall's sizes as measured on pictures; reads the mapped platforms, tracks and stairs. |
+| `berlin_alexanderplatz_hall.py`, `berlin_alexanderplatz_base.py` | Ribs, boards, roof lights, glass walls and ends; the ground floor under them. |
+| `berlin_alexanderplatz_fittings.py` | Signs, posts, seats, bins, canopies and stairs of its two platforms. |
+| `station_kit.py` | Shared by the Berlin halls: the mesh bucket (one mesh for each material) and the shape helpers. |
+| `station_platforms.py`, `station_signs.py`, `station_fittings.py` | Shared: platforms with stair wells and tracks; signs; lifts, stairs, seats and bins. |
+| `station_surfaces.py` | Shared: the pictures of concrete, slabs, edges, beds and stone, and the materials made of them. |
 | `station_pbr_maps.py`, `station_iron_maps.py` | Surface maps. |
 | `station_bake_utils.py`, `station_bar_light.py` | The two light maps (sky and lamps; with `day_lamps`, day and night). Every thin bar gets its own strip of the map. |
 
-Berlin Friedrichstraße takes its shapes from the city code, so that the plain station of the tiles and the baked inside
+The Berlin halls take their mapped shapes from the city code, so that the plain station of the tiles and the baked inside
 stay the same. Export them first. Clocks, screens and trains are live, so the model holds none.
 
 ```sh
@@ -265,4 +272,8 @@ node --conditions=noopolis-source scripts/city-map-bake-friedrichstrasse.ts /tmp
 FRIEDRICHSTRASSE_SHAPES=/tmp/friedrichstrasse.json blender -b --factory-startup --python-exit-code 1 --python blender/build_berlin_friedrichstrasse.py
 node --conditions=noopolis-source scripts/pack-landmark-glb.ts /tmp/berlin_friedrichstrasse_bake/berlin-friedrichstrasse-raw.glb \
   src/worlds/shared/three/landmarks/berlin-friedrichstrasse-near.glb
+node --conditions=noopolis-source scripts/city-map-bake-alexanderplatz.ts /tmp/alexanderplatz.json
+ALEXANDERPLATZ_SHAPES=/tmp/alexanderplatz.json blender -b --factory-startup --python-exit-code 1 --python blender/build_berlin_alexanderplatz.py
+node --conditions=noopolis-source scripts/pack-landmark-glb.ts /tmp/berlin_alexanderplatz_bake/berlin-alexanderplatz-raw.glb \
+  src/worlds/shared/three/landmarks/berlin-alexanderplatz-near.glb
 ```

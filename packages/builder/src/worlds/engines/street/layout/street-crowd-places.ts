@@ -10,6 +10,12 @@ const LANE = .95 * METRE, SHORTEST = 6 * METRE, PLACE = 3 * METRE, MOST_LANES = 
 export const CLEAR = .7 * METRE;
 /** People of one group beside each other, and the row behind them. */
 export const BESIDE = .66 * METRE, BEHIND = .8 * METRE;
+/** Who walks together on a real street; the others walk alone. */
+export const COMPANY: readonly CrowdGroupBand[] = [
+  { kind: "couple", weight: .16, minSize: 2, maxSize: 2 },
+  { kind: "friends", weight: .18, minSize: 2, maxSize: 3 },
+  { kind: "family", weight: .1, minSize: 3, maxSize: 3 },
+];
 const GOLDEN = (Math.sqrt(5) - 1) / 2, UNEVEN = .12, TAU = Math.PI * 2;
 
 /** The numbers of one place, in this order; `TAKEN` is the share of places taken from which on someone is here. */

@@ -38,7 +38,7 @@ export interface StreetRawData {
   readonly roadsOpen?: readonly GeoFeature[];
 }
 
-async function fetchJson(url: string, accept = "application/geo+json"): Promise<unknown> {
+export async function fetchJson(url: string, accept = "application/geo+json"): Promise<unknown> {
   let lastErr: unknown;
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
@@ -140,15 +140,8 @@ async function fetchBgtTiles(
   return out;
 }
 
-/** Fetches and caches Amsterdam BAG ligplaatsen + BGT parking bays & street furniture. */
-export async function fetchAmsterdamStreetRaw(repoRoot: string): Promise<StreetRawData> {
-  const cacheDir = join(repoRoot, ".local/street/amsterdam");
-  await mkdir(cacheDir, { recursive: true });
-  const cacheFile = join(cacheDir, "raw_v2.json");
-  if (existsSync(cacheFile)) {
-    return JSON.parse(await readFile(cacheFile, "utf8")) as StreetRawData;
-  }
-
+/** The outline of the Amsterdam map in degrees and in metres of the national grid. */
+async function amsterdamBox(repoRoot: string) {
   const cityJson = JSON.parse(await readFile(join(repoRoot, "packages/registry/cities/amsterdam/city.json"), "utf8"));
   const mapJson = JSON.parse(await readFile(join(repoRoot, "packages/registry/cities/amsterdam/map.json"), "utf8")) as CityMapFile;
   const city = parseCityDefinition(cityJson, "amsterdam");
@@ -159,7 +152,31 @@ export async function fetchAmsterdamStreetRaw(repoRoot: string): Promise<StreetR
   const [latS, lonE] = unproject(xMax, zMax);
   const [rdW, rdS] = wgsToRd(latS, lonW);
   const [rdE, rdN] = wgsToRd(latN, lonE);
+  const rdBox: [number, number, number, number] = [Math.floor(rdW), Math.floor(rdS), Math.ceil(rdE), Math.ceil(rdN)];
+  return { lonW, latS, lonE, latN, rdBox };
+}
 
+/** Fetches and caches the steps and landings before the houses (BGT gebouwinstallatie). */
+export async function fetchDoorSteps(repoRoot: string): Promise<GeoFeature[]> {
+  const file = join(repoRoot, ".local/street/amsterdam/door-steps.json");
+  if (existsSync(file)) return JSON.parse(await readFile(file, "utf8")) as GeoFeature[];
+  const { rdBox } = await amsterdamBox(repoRoot);
+  const steps = await fetchBgtTiles("gebouwinstallatie", rdBox, 1000, (f) => ["toegangstrap", "bordes"].includes(String(f.properties?.["plus_type"])));
+  await mkdir(join(file, ".."), { recursive: true });
+  await writeFile(file, JSON.stringify(steps));
+  return steps;
+}
+
+/** Fetches and caches Amsterdam BAG ligplaatsen + BGT parking bays & street furniture. */
+export async function fetchAmsterdamStreetRaw(repoRoot: string): Promise<StreetRawData> {
+  const cacheDir = join(repoRoot, ".local/street/amsterdam");
+  await mkdir(cacheDir, { recursive: true });
+  const cacheFile = join(cacheDir, "raw_v2.json");
+  if (existsSync(cacheFile)) {
+    return JSON.parse(await readFile(cacheFile, "utf8")) as StreetRawData;
+  }
+
+  const { lonW, latS, lonE, latN, rdBox } = await amsterdamBox(repoRoot);
   const cached = async (name: string, load: () => Promise<GeoFeature[]>): Promise<GeoFeature[]> => {
     const p = join(cacheDir, name + ".json");
     if (existsSync(p)) return JSON.parse(await readFile(p, "utf8")) as GeoFeature[];
@@ -176,7 +193,6 @@ export async function fetchAmsterdamStreetRaw(repoRoot: string): Promise<StreetR
   });
 
   // Fetch BGT parkeervlak + paal + straatmeubilair across the map RD box in 1000 m tiles
-  const rdBox: [number, number, number, number] = [Math.floor(rdW), Math.floor(rdS), Math.ceil(rdE), Math.ceil(rdN)];
   console.log(`Fetching PDOK BGT parkeervlak, paal, straatmeubilair in RD [${rdBox.join(",")}]...`);
   const [parkeervlak, palen, meubilair, roadsLocal, roadsReg, roadsPed] = await Promise.all([
     cached("parkeervlak", () => fetchBgtTiles("wegdeel", rdBox, 1000, (f) => f.properties?.["functie"] === "parkeervlak", "&functie=parkeervlak")),

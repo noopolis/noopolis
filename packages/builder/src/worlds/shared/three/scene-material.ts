@@ -17,13 +17,13 @@ import {
 import type { DetailedTextures } from "./detailed-textures.ts";
 import { paintingMaterial, PaintingSurfaces, type PaintingAtlasSpec } from "./painting-surfaces.ts";
 import { PhotoFacadeSurfaces } from "./photo-facade-surfaces.ts";
+import type { PhotoFacadeTier } from "./photo-facade-plan.ts";
 import type { PhotoFacadeAtlasSpec } from "./photo-facade-types.ts";
 import { sceneFragmentShader } from "./shader-chunks.ts";
 import { vertexShader } from "./scene-vertex.ts";
 import type { LayerDraw, OpenWindows, SceneLighting, WaterFrame } from "./scene-frame.ts";
 import { OpenWindowTexture } from "./open-window-texture.ts";
-import { ROOM_LIGHTS, roomLightOf, type RoomLight } from "./room-light.ts";
-import { WAKES } from "./water-chunks.ts";
+import { ROOM_LIGHTS, roomLightOf, type RoomLight } from "./room-light.ts"; import { WAKES } from "./water-chunks.ts";
 import { ModelSurfaces, surfaceFragment } from "./model-surfaces.ts";
 import { anchorLod } from "./lod-mask.ts";
 import { FadedMaterialPool } from "./faded-material-pool.ts";
@@ -71,8 +71,7 @@ export class SceneMaterials {
   private readonly surfaces = new ModelSurfaces();
   private readonly paintingSurfaces = new PaintingSurfaces();
   private readonly photoFacadeSurfaces = new PhotoFacadeSurfaces();
-  private readonly surfaceBlends: RawShaderMaterial[] = [];
-  private usedSurfaces = 0;
+  private readonly surfaceBlends: RawShaderMaterial[] = []; private usedSurfaces = 0;
   private readonly fadedPool = new FadedMaterialPool();
   private cityDefine: "ANCIENT_ONLY" | "MODERN_ONLY" | null = null;
   groundPatch: ((source: string) => string) | undefined;
@@ -306,11 +305,10 @@ export class SceneMaterials {
     });
   }
 
-  // Backdrop walls with their windows drawn by the shader, under the same daylight and night glow: solid, or faint
-  // as a ghost.
-  facade(ghost = false, detailed = false, block = false): RawShaderMaterial {
-    return this.cached((detailed ? "facade/detailed/" : "facade/") + ghost + this.night(detailed) + (block ? "/block" : ""), () => new RawShaderMaterial({
-      defines: { ...this.defines(detailed), ...(block ? { BLOCK_ROOFS: 1 } : {}) },
+  // Backdrop walls with their windows drawn by the shader, under daylight and night glow: solid, or a faint ghost.
+  facade(ghost = false, detailed = false, block = false, mirror = false): RawShaderMaterial {
+    return this.cached((detailed ? "facade/detailed/" : "facade/") + ghost + this.night(detailed) + (block ? "/block" : "") + (mirror ? "/mirror" : ""), () => new RawShaderMaterial({
+      defines: { ...this.defines(detailed), ...(block ? { BLOCK_ROOFS: 1 } : {}), ...(mirror ? { HOUSE_MIRROR: 1 } : {}) },
       vertexShader: detailed ? facadeDetailedVertexShader : facadeVertexShader, fragmentShader: detailed ? facadeDetailedFragmentShader : facadeFragmentShader, glslVersion: GLSL3,
       uniforms: {
         daylightGain: this.gain, nightGlow: this.glow, opacity: { value: ghost ? GHOST_FILL : 1 }, lodFade: { value: 1 }, cutHeight: { value: 1e9 },
@@ -347,8 +345,9 @@ export class SceneMaterials {
   paintingsPending(): boolean { return this.paintingSurfaces.pending(); }
   painting(decal: boolean): RawShaderMaterial { return this.cached("painting/" + decal, () => paintingMaterial(decal, { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.paintingSurfaces.uniforms })); }
   configurePhotoFacades(spec: PhotoFacadeAtlasSpec | null, ready?: Set<string>): void { this.photoFacadeSurfaces.configure(spec, ready); }
+  keepPhotoFacades(at: readonly [number, number], sharp: boolean): ReadonlyMap<string, PhotoFacadeTier> { return this.photoFacadeSurfaces.keep(at, sharp); }
   photoFacadesPending(): boolean { return this.photoFacadeSurfaces.pending(); }
-  photoFacade(zone: string, plain: boolean, renderer: WebGLRenderer, wantFull: boolean): RawShaderMaterial | null { return this.photoFacadeSurfaces.materialFor(zone, plain, renderer, { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.detail }, wantFull, !!this.night(true)); }
+  photoFacade(zone: string, renderer: WebGLRenderer, wantFull: boolean): RawShaderMaterial | null { return this.photoFacadeSurfaces.materialFor(zone, renderer, { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.detail }, wantFull, !!this.night(true)); }
 
   dispose(): void {
     for (const material of [...this.fixed.values(), ...this.blends, ...this.surfaceBlends]) material.dispose();

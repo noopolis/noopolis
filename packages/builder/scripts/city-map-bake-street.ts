@@ -29,6 +29,7 @@ import { sweptByVehicles } from "./city-map-bake-street-paths.ts";
 import { createBerths } from "./city-map-bake-street-boats.ts";
 import { drawnProp, placeBikes } from "./city-map-bake-street-bikes.ts";
 import { fixedStreetProps, loadStreetModels, standingSeats, streetTiles } from "./city-map-bake-street-fixed.ts";
+import { mappedLand } from "./city-map-bake-street-land.ts";
 import {
   createBuildingIndex, createCarBoxIndex, createObstacleIndex, extractRings, fetchAmsterdamStreetRaw, hash2d, orientedRect, projectRing, rand01, samplePolyline, SpatialGrid, type GeoFeature,
 } from "./city-map-bake-street-fetch.ts";
@@ -287,10 +288,11 @@ for (const [lon = 0, lat = 0] of [[4.8881, 52.3742], [4.8842, 52.3746], [4.8926,
 
 // 4. ADDITIONAL REAL BGT LAMPS, BOLLARDS, BENCHES, BINS, BIKE RACKS
 let furnCount = 0;
+const onMap = mappedLand(map);
 function addBgtPoint(feat: GeoFeature, kind: StreetAssetKind, minSepM: number): void {
   if (feat.geometry?.type !== "Point") return;
   const [lon, lat] = feat.geometry.coordinates as [number, number], [x, z] = project(lat, lon);
-  if (!inBounds(x, z) || onWater(map, x, z) || furnGrid.near(x, z, minSepM / CITY_UNIT) || pointHitsPlacedCar(x, z, 0.55)) return;
+  if (!inBounds(x, z) || !onMap(x, z) || onWater(map, x, z) || furnGrid.near(x, z, minSepM / CITY_UNIT) || pointHitsPlacedCar(x, z, 0.55)) return;
   const { acc, xCm, zCm } = accAt(x, z), yaw = (hash2d(x, z, 701) % 628) / 100;
   if (moving.meets(placedBody(drawnProp(map, { kind, at: [x, z], yaw }, "furniture")))) return;
   acc.f.push([ki(kind), xCm, zCm, qYaw(yaw), groundMm(heightAt(x, z) ?? WALK_Y)]);

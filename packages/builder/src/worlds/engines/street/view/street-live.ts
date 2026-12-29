@@ -30,7 +30,7 @@ import { createPlatformFlows } from "./street-platform-flows.ts";
 import { mergeStationPlatformWalkers } from "./street-platform-waiters.ts";
 import { hauptbahnhofCrowdPoses } from "./berlin-hbf-crowd.ts";
 import { clearOfOpenHall, hbfLampLit, hbfOpenAir, hbfUnderStreet } from "../three/berlin-hbf-platforms.ts";
-import { trafficInstances, type TrafficInstance, type TrafficPose, streetWeatherSurface, streetWeatherSurfaceInSteps, type CityMesh } from "../../../shared/three/index.ts";
+import { libraryPeople, trafficInstances, unitOfBodies, wearsLibrary, type TrafficInstance, type TrafficPose, streetWeatherSurface, streetWeatherSurfaceInSteps, type CityMesh } from "../../../shared/three/index.ts";
 import { publicMode } from "../layout/street-transit-world.ts";
 import { drawScale, type StreetScene } from "../layout/street-scene.ts";
 import type { StreetCut } from "./street-playback-types.ts";
@@ -362,13 +362,14 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       drawnVehicles = exchange.vehicles;
       const waiting = mergeStationPlatformWalkers(city.mapCity, map, layer.frame?.crowd?.at, departureBoards.circuits(tickSec), departureBoards.vehicles(), exchange.walkers, renderTick, tickSec, scale, hallOpen(map, camera))
         .concat(hauptbahnhofCrowdPoses(city.mapCity, map, overlay?.id, floor, renderTick, tickSec, scale, undefined, stationStands));
-      const hidden = stationStands ? hbfUnderStreet(map, overlay?.id, floor) : undefined, stands = venueStands(map, layer.motion?.minute ?? layer.frame?.daylight?.minute, camera, overlay, city.buildings);
+      const hidden = stationStands ? hbfUnderStreet(map, overlay?.id, floor) : undefined, minute = layer.motion?.minute ?? layer.frame?.daylight?.minute, stands = venueStands(map, minute, camera, overlay, city.buildings);
+      const people = wearsLibrary(city.mapCity) ? { unit: unitOfBodies(scale) } : undefined, library = people && libraryPeople(canvas) && { ...people, wears: (id: string) => looks(id) === "person" && !looks.character?.(id) };
       const prepared = walkers.prepare({
-        camera, hidden, walkers: stands.poses.length ? [...waiting, ...stands.poses] : waiting,
+        camera, hidden, minute, walkers: stands.poses.length ? [...waiting, ...stands.poses] : waiting,
         vehicles: terraceTables.length ? [...exchange.vehicles, ...terraceTables] : exchange.vehicles,
         crowd: layer.frame?.crowd, walkLinks: layer.frame?.walkLinks, cycleLinks: layer.frame?.cycleLinks,
-        recordedCohortMoving, minute: layer.motion?.minute ?? layer.frame?.daylight?.minute, progress: 1 + renderTick - (layer.frame?.tick ?? renderTick), tickSeconds: layer.frame?.tickSeconds,
-        renderTick: crowdClock(renderTick, layer.frame?.tickSeconds), overlay, selectedId,
+        recordedCohortMoving, progress: 1 + renderTick - (layer.frame?.tick ?? renderTick), tickSeconds: layer.frame?.tickSeconds,
+        renderTick: crowdClock(renderTick, layer.frame?.tickSeconds), overlay, selectedId, library,
       });
       const combined = prepared.robots.length || interior.length || stationRiders.length
         ? [...prepared.robots, ...clearOfOpenHall(prepared.vehicles, hidden), ...interior, ...props, ...stationRiders]
@@ -379,7 +380,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         items: lightHalls(trafficInstances(transit.rest, architecture, city.vehicleModels, roadVehicles, looks).concat(lampLit(transit.cars)), map, layer.lighting.glow).concat(lampLit(trains),
           lightHalls(departureBoards.instances(map, renderTick, tickSec), map, layer.lighting.glow), hallBoards(cityStationScreens.instances(map, city.scenery ?? [], renderTick, layer, overlay?.id === "hauptbahnhof" ? floor : undefined), map, camera), boatsAndBirds(hbfOpenAir(map, overlay?.id, floor), renderTick * (layer.frame?.tickSeconds ?? 1), camera, prepared.robots),
           applause.instances((props) => trafficInstances(props, architecture, city.vehicleModels, roadVehicles, looks), overlay, camera)),
-        crowd: stands.items, dots: prepared.dots, drawnWalkers: prepared.drawnWalkers + extraCount, drawnDots: prepared.drawnDots, drawnRobots: prepared.drawnRobots + extraCount,
+        crowd: stands.items, dots: prepared.dots, ...(people && { people: { ...people, far: prepared.far ?? [] } }), drawnWalkers: prepared.drawnWalkers + extraCount, drawnDots: prepared.drawnDots, drawnRobots: prepared.drawnRobots + extraCount,
       };
     },
     // An agent who left this floor must also disappear from its furnished seats.

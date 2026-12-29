@@ -21,6 +21,7 @@ export { personOf } from "./look-person-traits.ts";
 export { dogBreeds, dogCoat, dogLegs } from "./look-pets.ts";
 export * from "./interior-kit-files.ts";
 export * from "./amsterdam-street-assets.ts";
+export { STOEP_M } from "./quay-prop-models.ts";
 export * from "./street-car-catalog.ts";
 export { StreetCarLayer } from "./street-car-layer.ts";
 export * from "./ground-shader.ts";
@@ -28,6 +29,7 @@ export { boundsRound, lampFieldInSteps, layPart, SPAN as LAMP_SPAN, type LampFie
 export * from "./map-tiles.ts";
 export * from "./model-portrait.ts";
 export * from "./orbit-camera.ts";
+export * from "./library/index.ts";
 export * from "./quality.ts";
 export * from "./robot-body-geometry.ts";
 export * from "./robot-body-render.ts";

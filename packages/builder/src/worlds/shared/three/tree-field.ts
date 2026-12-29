@@ -1,6 +1,7 @@
 // The map's trees share a camera-facing card. Only the closest visible trees need a GLB.
 // The same 4x4 coverage mask fades the two levels in opposite directions, including at the mesh cap.
 import { screenToPlane, type AxisView } from "../layout/index.ts";
+import { renderLook } from "../../core/index.ts";
 import { treeAssetVersion } from "./tree-assets.ts";
 import { eyeScale, eyeTileDistance, parallelDistance, type TileBox } from "./map-tiles-view.ts";
 
@@ -89,7 +90,7 @@ const firstSeen = new WeakMap<Vertices, number>();
 
 export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySet<number>, day: number, last: TreeFrame | null, now = performance.now()): TreeFrame {
   const p = view.perspective, hide = [...hidden].sort((a, b) => a - b).join(",");
-  const state = "|" + day + "|" + hide + "|" + treeAssetVersion(), places = source.places?.();
+  const state = "|" + day + "|" + hide + "|" + treeAssetVersion() + "|" + renderLook(), places = source.places?.();
   const look = [...view.right, ...view.down, ...view.front, view.scale, view.ox, view.oy, view.w, view.h,
     ...p ? [...p.eye, p.focal, p.near, p.far] : []].join(",") + state;
   const kept = last?.source === source ? picks.get(last) : undefined, prior = last && kept?.places === places && kept;

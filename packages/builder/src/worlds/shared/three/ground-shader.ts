@@ -62,8 +62,7 @@ void main(){
     wheelOffset=(fract(surface)-.5)*16.;
     grain=vec2(1.,0.);
   }
-  albedo=color;
-  world=position;${withNormals ? "\n  vNormal=normal;" : ""}
+  albedo=color; world=position;${withNormals ? "\n  vNormal=normal;" : ""}
   skyVertex(position);
   sunVertex(position);
   gl_Position=projectionMatrix*modelMatrix*vec4(position,1.); ${eyeDepth}
@@ -179,7 +178,7 @@ vec2 mirrored(vec2 p,float px,float y){
 void main(){
   vec2 p=world.xz,u=vec2(dot(p,grain),dot(p,vec2(-grain.y,grain.x)));
   float px=max(length(fwidth(p)),1e-4);
-  vec3 c=albedo;
+  vec3 c=albedo;${detailed ? " c=streetColour(c,code);" : ""}
   // Grain finer than a pixel is left out: it would only shimmer.
   float n=noise(p*1.7),fine=px<.06?mix(noise(p*23.),.5,smoothstep(.02,.06,px)):.5;
   float waveDx=0.,waveDz=0.,shade=.5;
@@ -322,10 +321,10 @@ ${detailed ? "  if(ancientMaterial>.5&&ancientMaterial<1.5)c=romeGround(c,code,u
     c*=1.-.42*joint(b.z,.016,px)*sharp(.58,px);
   }
 #endif
-  ${detailed ? `float obs=1.-smoothstep(.08,.30,px);
+  ${detailed ? `DARK_BRICKS float obs=1.-smoothstep(.08,.30,px);
   vec3 surfN=vec3(0.,1.,0.);float surfRough=.85;
   // Generic sett and brick normal maps would emboss a second, rectangular grid across the lava.
-  if(romePaved){surfN=romeN;surfRough=romeRough;}else if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough);` : ""}
+  if(romePaved){surfN=romeN;surfRough=romeRough;}else if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough); JOINT_FLOOR` : ""}
   sunSmoothGround=ancientMaterial>2.5&&px<.08; if((sunkenCanal||planarWater)&&code==1.)sunSmoothGround=true;
   float shadowVis=1.;
   vec3 lit=sunShade(c,code>.5&&code<1.5?vec3(0.,1.,0.):groundN,true,shadowVis);

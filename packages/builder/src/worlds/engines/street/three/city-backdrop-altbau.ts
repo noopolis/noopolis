@@ -6,7 +6,9 @@ import { cityById } from "../layout/city-registry.ts";
 import type { MapBuilding } from "../layout/city-map-data.ts";
 import { typologyOf } from "../layout/city-map-homes.ts";
 import { Front, frontOf, hasPart, SHADER_GRID, type FrontGrid } from "../layout/surveyed-fronts.ts";
-import { facadeStyle, facadeWall } from "./city-backdrop-facades.ts";
+import { facadeWall } from "./city-backdrop-facades.ts";
+import { at, columns, frameOf, ledge, type Frame } from "./city-backdrop-front-frame.ts";
+import { drawPalaceFront } from "./city-backdrop-palace.ts";
 import type { Point2 } from "../layout/street-path-types.ts";
 import type { DressedShell } from "./city-backdrop-porteno.ts";
 import { hashOf, rgb, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
@@ -25,30 +27,6 @@ export function frontKind(cityId: string, b: MapBuilding): FrontKind | undefined
   if (b.use !== "house" && b.use !== "shop") return undefined;
   const id = typologyOf(cityById(cityId), b)?.id ?? "";
   return id.includes("altbau") ? "altbau" : id.includes("plattenbau") ? "platte" : undefined;
-}
-
-interface Frame { a: readonly [number, number]; ux: number; uz: number; nx: number; nz: number; light: number }
-const frameOf = (e: ExposedEdge): Frame => {
-  const ux = (e.b[0] - e.a[0]) / e.length, uz = (e.b[1] - e.a[1]) / e.length;
-  return { a: e.a, ux, uz, nx: uz, nz: -ux, light: wallLight(uz, -ux) };
-};
-const at = (f: Frame, s: number, out: number, y: number): [number, number, number] =>
-  [f.a[0] + f.ux * s + f.nx * out, y, f.a[1] + f.uz * s + f.nz * out];
-
-// A box proud of the wall from s0 to s1 along it, `depth` out, from y0 to y1: top, front, underside and both ends.
-function ledge(sink: BackdropSink, f: Frame, s0: number, s1: number, depth: number, y0: number, y1: number, color: Rgb): void {
-  sink.quad(at(f, s0, 0, y1), at(f, s1, 0, y1), at(f, s1, depth, y1), at(f, s0, depth, y1), color, 1);
-  sink.quad(at(f, s0, depth, y0), at(f, s1, depth, y0), at(f, s1, depth, y1), at(f, s0, depth, y1), color, f.light);
-  sink.quad(at(f, s1, 0, y0), at(f, s0, 0, y0), at(f, s0, depth, y0), at(f, s1, depth, y0), color, .62);
-  sink.quad(at(f, s0, 0, y0), at(f, s0, depth, y0), at(f, s0, depth, y1), at(f, s0, 0, y1), color, f.light * .86);
-  sink.quad(at(f, s1, depth, y0), at(f, s1, 0, y0), at(f, s1, 0, y1), at(f, s1, depth, y1), color, f.light * .86);
-}
-
-// The window columns of a front as the shader lays them out: the bay width and how many.
-function columns(shell: DressedShell & Partial<WallShell>, e: ExposedEdge): { bay: number; count: number } {
-  const { bay } = facadeWall(facadeStyle(shell.building), shell.seed, e.length, shell.area, 1, false, shell.grid?.bay);
-  const count = Math.max(1, Math.round(e.length / bay));
-  return { bay: e.length / count, count };
 }
 
 // Balconies in the columns `cols`: a slab on two consoles and its railing, on each storey from the first to the last
@@ -100,6 +78,7 @@ function bayWindows(sink: BackdropSink, facades: FacadeSink, f: Frame, { ground,
 export function drawAltbauFront(sink: BackdropSink, cityId: string, shell: DressedShell & Partial<WallShell>, exposed: readonly ExposedEdge[], under: number | ((front: ExposedEdge) => number),
   facades?: FacadeSink): void {
   // A front a photo has shown has the parts of the photo, any other what its kind of house mostly has.
+  if (frontOf(shell.front ?? 0) === Front.palace) return drawPalaceFront(sink, shell, exposed, under);
   const seen = shell.front ?? 0, slab = frontOf(seen) === Front.slab, known = !!seen;
   const kind = known ? (slab ? "platte" : "altbau") : frontKind(cityId, shell.building);
   const front = [...exposed].filter((e) => e.length >= 2.4).sort((x, y) => y.length - x.length)[0];

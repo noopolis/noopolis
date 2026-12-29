@@ -99,6 +99,28 @@ test("bicycles and boats take their own levels, and leave the picture behind the
   draws.dispose();
 });
 
+test("a slim rigid prop takes its wider shape in the distance, and one without such a shape keeps its far model", () => {
+  const plain: TileProp = { near: new Float32Array(54), far: new Float32Array(18), at: [1, 0, 3], scale: .5, yaw: 0, rigid: true };
+  const prop: TileProp = { ...plain, distant: new Float32Array(36) };
+  const view: AxisView = { right: [1, 0, 0], down: [0, 0, 1], front: [0, -1, 0], scale: 30, ox: 0, oy: 0, w: 200, h: 200 };
+  for (const [item, scale, vertices] of [[prop, 30, 3], [prop, 20, 6], [plain, 20, 3]] as const) {
+    const draws = new TileProps(), tiles = [{ tile: new MapTile(1, 0, 0, { flats: new Float32Array(), props: [item] }), flats: [], facades: [] }];
+    assert.equal(draws.visible(tiles, { ...view, scale })[0]!.getAttribute("position").count, vertices);
+    draws.dispose();
+  }
+});
+
+test("a plant is marked for the night light of the trees and keeps the flags of a rigid prop", () => {
+  const prop: TileProp = { near: new Float32Array(54), far: new Float32Array(18), at: [1, 0, 3], scale: .5, yaw: 0, rigid: true };
+  const tiles = [{ tile: new MapTile(1, 0, 0, { flats: new Float32Array(), props: [prop, { ...prop, plant: true }] }), flats: [], facades: [] }];
+  const view: AxisView = { right: [1, 0, 0], down: [0, 0, 1], front: [0, -1, 0], scale: 50, ox: 100, oy: 100, w: 200, h: 200 };
+  const room = new TileProps().visible(tiles, view)[0]!.getAttribute("itemRoom"), [plain, plant] = [room.getX(0), room.getX(1)];
+  assert.equal(plain, 24);
+  assert.ok(plant! > 24.1 && plant! < 24.9);
+  // Halves and quarters of the number switch smooth normals, indoor light and window figures (scene-vertex.ts).
+  for (const step of [1, 2, 4]) assert.equal(Math.floor(plant! / step), Math.floor(plain! / step));
+});
+
 test("a café's tables stand near the eye in the Detailed look, and come in after closing on a winter's evening", () => {
   const model = new Float32Array(18), closes = 22 * 60, table = (at: number, last: number): TileProp =>
     ({ near: model, far: model, at: [at, 0, 0], scale: .4, yaw: 0, ink: [1, 1, 1], rigid: true, look: "detailed", closes: last });
