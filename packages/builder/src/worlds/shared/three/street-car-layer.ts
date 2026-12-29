@@ -15,6 +15,7 @@ import { CLOSE_CARS, CLOSE_REACH, STREET_CAR_SPECS, type StreetCarPlacement } fr
 import { createStreetCarEnvMap, createStreetCarNightMap } from "./street-car-env.ts";
 import type { CarLod, CarModel } from "./street-car-models.ts";
 import { OWN_PLATES, platesInto, streetCarMaterial, type StreetCarUniforms } from "./street-car-paint.ts";
+import { StreetDrivers } from "./street-car-drive.ts";
 import { CarStreet } from "./street-car-reflections.ts";
 import { carShadowMaterial } from "./street-car-shadow.ts";
 
@@ -37,6 +38,7 @@ export class StreetCarLayer {
   private readonly models = new Map<string, CarModel | null>();
   private readonly batches = new Map<string, CarBatch>();
   private readonly mirrored = new Map<string, CarBatch>();
+  readonly drivers = new StreetDrivers();
   private readonly street = new CarStreet();
   private readonly uniforms;
   private readonly body;
@@ -134,7 +136,10 @@ export class StreetCarLayer {
       batches.set(key, batch);
     }
     batch.mesh.setMatrixAt(batch.count, this.place);
-    batch.paint?.setXYZW(batch.count, this.paint.r, this.paint.g, this.paint.b, car.braking ? -1 : car.moving ? 1 : 0);
+    // The fourth channel carries the switches on this instance. Braking reverses its sign.
+    const turn = car.signal === -1 ? 8 : car.signal === 1 ? 16 : 0;
+    const lamps = turn + (car.taxi ? 4 : 0) + (car.moving || car.braking ? 1 : 0);
+    batch.paint?.setXYZW(batch.count, this.paint.r, this.paint.g, this.paint.b, car.braking ? -lamps : lamps);
     batch.count++;
   }
 
@@ -149,8 +154,16 @@ export class StreetCarLayer {
     geometry.dispose();
   }
 
+  drive(traffic: Parameters<StreetDrivers["take"]>[0], city: string, view: Parameters<StreetDrivers["take"]>[2]) {
+    return this.drivers.take(traffic, city, view, (car, dist) => {
+      if (dist >= 9) return !!this.model(car, "mid", false, true);
+      return !!(this.model(car, "near", true, true) ?? this.model(car, "mid", false, false));
+    });
+  }
+
   /** Collects the cars of `tiles` in view and appends their draws and lights to `target`. Returns how many it drew. */
   emit(tiles: readonly TileDraw[], view: AxisView, lighting: SceneLighting, target: Object3D[], plates?: CityPlates): number {
+    this.drivers.riders.length = 0;
     if (!view.perspective) { this.cabins([]); this.keep(new Set()); return 0; }
     const { eye, focal } = view.perspective, [ex = 0, ey = 0, ez = 0] = eye, { front, right, down } = view;
     const moved = Number.isFinite(this.lastEye.x) ? Math.hypot(ex - this.lastEye.x, ey - this.lastEye.y, ez - this.lastEye.z) : 0;
@@ -175,7 +188,12 @@ export class StreetCarLayer {
     }
     for (const batch of this.batches.values()) batch.count = 0;
     seen.sort((a, b) => a.dist - b.dist);
-    seen.length = Math.min(seen.length, lowTier ? 14 : 88);
+    seen.length = Math.min(seen.length, lowTier ? 14 : 88 - this.drivers.vehicles.size);
+    for (const car of this.drivers.vehicles.keys()) {
+      const dist = Math.hypot(car.at[0] - ex, car.at[1] - ey, car.at[2] - ez);
+      seen.push({ car, dist });
+    }
+    if (this.drivers.vehicles.size) seen.sort((a, b) => a.dist - b.dist);
 
     const cabins = this.cabins(lowTier ? [] : seen);
     let drawn = 0, close = 0;
@@ -191,6 +209,7 @@ export class StreetCarLayer {
       this.stand(car);
       if (model.more) {
         close++;
+        if (car.moving) this.drivers.seat(car);
         this.closeBody ??= streetCarMaterial(this.body.envMap, this.uniforms, false, model.more); this.closeGlass ??= streetCarMaterial(this.body.envMap, this.uniforms, true, model.more);
       }
       this.add(this.batches, key, model.body, lod === "close" && this.closeBody || this.body, car, 0);
@@ -200,6 +219,7 @@ export class StreetCarLayer {
       if (car.plain) plain.add(car);
       drawn++;
     }
+    this.drivers.vehicles.clear();
     this.keep(plain);
     if (drawn) { this.street.update(this.uniforms.eye.value, lighting, tiles, this.walls); this.finish(this.batches, lighting, target); }
     return drawn;

@@ -19,6 +19,11 @@ export const CAR_CABINS: Partial<Record<StreetCarId, Cabin>> = {
   "hatch-compact-a": { front: [.343, .584, -.081], rear: [.304, .59, -.904], lean: [.35, .384], wheel: [.343, .929, .347], rim: .181, tip: .384, floor: .249, pedals: .742 },
   "hatch-city": { front: [.336, .637, -.184], lean: [.35, .0], wheel: [.336, .976, .219], rim: .181, tip: .384, floor: .257, pedals: .614 },
   "van-delivery-a": { front: [.444, 1.037, 1.039], lean: [.35, .0], wheel: [.444, 1.329, 1.404], rim: .181, tip: .384, floor: .507, pedals: 1.799 },
+  "saloon-mid": { front: [.397, .603, .057], rear: [.34, .621, -.897], lean: [.35, .367], wheel: [.397, .946, .481], rim: .181, tip: .384, floor: .248, pedals: .876 },
+  "box-city": { front: [.319, .706, .1], rear: [.296, .74, -.781], lean: [.35, .332], wheel: [.319, 1.033, .409], rim: .181, tip: .384, floor: .253, pedals: .804 },
+  "hatch-classic": { front: [.344, .569, -.023], rear: [.305, .577, -.828], lean: [.35, .384], wheel: [.344, .885, .39], rim: .181, tip: .384, floor: .228, pedals: .785 },
+  "suv-large": { front: [.445, .844, .171], rear: [.382, .859, -.882], lean: [.35, .384], wheel: [.445, 1.188, .587], rim: .181, tip: .384, floor: .433, pedals: .982 },
+  "pickup-crew": { front: [.444, .869, .48], rear: [.367, .871, -.528], lean: [.35, .314], wheel: [.444, 1.207, .898], rim: .181, tip: .384, floor: .432, pedals: 1.293 },
 };
 export type CarSpot = "driver" | "passenger" | "rear-left" | "rear-right";
 

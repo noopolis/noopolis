@@ -51,6 +51,7 @@ export interface SceneRenderer {
   upload(vertices: Vertices, terrain?: boolean): void;
   uploadFloor(vertices: Vertices): boolean;
   warmAncient(): void;
+  readonly cars?: StreetCarView | null;
   // Whether the backdrop's night light is still going up to the GPU, a band of rows a frame: draw again while it is.
   uploading(): boolean;
   // GPU geometries and textures still held; zero after dispose.
@@ -60,7 +61,6 @@ export interface SceneRenderer {
   landmarkReady?(id: string): boolean;
   dispose(): void;
 }
-
 const GHOST_LIFT = 0.02;
 
 // Whether the eye stands in a closed hall, whose people its daylight reaches only dimly.
@@ -68,7 +68,6 @@ const insideHall = ({ view, landmarkModels }: SceneFrame): boolean => {
   const eye = view.perspective?.eye;
   return !!eye && !!landmarkModels?.some((lm) => lm.hall && Math.hypot((eye[0] ?? 0) - lm.at[0], (eye[2] ?? 0) - lm.at[2]) < 26 && (eye[1] ?? 0) < lm.at[1] + 2.8);
 };
-
 // Null when the browser gives no WebGL context.
 export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const surface = createSurface(canvas);
@@ -236,6 +235,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   }
 
   return {
+    get cars() { return streetCars; },
     paint(frame, disableOcclusion = false) {
       if (!surface.resize(frame.view.w, frame.view.h, frame.ratio)) return;
       noteFrame();
@@ -321,7 +321,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         if (ghosts.lines?.length && lineAlpha > 0.01) emit(whole(ghosts.lines), materials.ghost(true, lineAlpha), true, lifted);
       }
       surfaceCount = list.length; // Pick through weather and sky.
-      if (frame.backdrop && (isAmsDetail || detailedLook && frame.backdrop.tiles.some(({ tile }) => tile.cars.length))) { (streetCars ??= new StreetCarView(visibility, renderer, camera.eyeDepth, materials.cityUniforms())).emit(frame.backdrop.tiles, frame.view, frame.lighting, list, frame.backdrop.plates); if (canal.reflectsBanks) streetCars.mirror(frame.backdrop.tiles, frame.view, frame.lighting, reflections); } else if (streetCars) { streetCars.dispose(); streetCars = null; }
+      if (frame.backdrop && (isAmsDetail || detailedLook && (frame.backdrop.streetSurface?.city || frame.backdrop.tiles.some(({ tile }) => tile.cars.length)))) (streetCars ??= new StreetCarView(visibility, renderer, camera.eyeDepth, materials.cityUniforms())).draw(frame, list, canal.reflectsBanks ? reflections : null, moving); else if (streetCars) { streetCars.dispose(); streetCars = null; }
       people.emit(list, frame.lighting, insideHall(frame) ? 0.42 : 1);
       landmarks.emit(list, frame.landmarkModels, frame.lighting, true, people.drawn() > 0);
       if (frame.backdrop) light.link(materials, frame.backdrop, (list) => { const probes = new Scene(); for (const material of list) probes.add(fresh(new Mesh(empty, material))); return renderer.compileAsync(probes, camera); },

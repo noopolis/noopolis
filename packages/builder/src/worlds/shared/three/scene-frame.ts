@@ -206,6 +206,7 @@ export interface ShopFrontSpec {
 
 // Modern street finishes and the plane reflecting the mapped facades.
 export interface StreetSurface {
+  readonly city?: string;
   readonly waterY: number;
   readonly waterLayer: number;
   readonly quayGreen: number;

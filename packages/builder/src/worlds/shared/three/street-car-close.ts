@@ -155,7 +155,7 @@ export function closeCarShader(shader: Shader, row: (part: string) => number, cl
   if (!clear) f = put(f, "#include <opaque_fragment>", `if (vCarPart == ${row("car_trim")} || vCarPart == ${row("car_tyre")}) outgoingLight = pow(outgoingLight, vec3(.7));
   if (vCarPart == ${row("car_gap")}) {
     float fade = smoothstep(5., ${CLOSE_REACH.toFixed(2)}, length(vViewPosition));
-    outgoingLight = mix(vec3(.009) + .043 * vCarPaint.rgb, vCarPaint.rgb, fade);
+    outgoingLight = mix(vec3(.009) + .043 * vCarPaint.rgb, .55 * vCarPaint.rgb, fade);
   }
   if (vCarPart >= ${row("car_cloth")}) {
     // Folds, footwells and what lies under the dash keep little of the light that goes round in the cabin.

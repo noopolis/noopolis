@@ -226,7 +226,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     ...(map.hasTerrain && { hasTerrain: true }),
     ...(sunken && { sunken }),
     ...(city && city.definition.era !== "ancient" && { streetSurface: {
-      waterY: map.hasTerrain ? WATER_Y : water, waterLayer: Layer.water,
+      city: map.city, waterY: map.hasTerrain ? WATER_Y : water, waterLayer: Layer.water,
       quayGreen: palette.quayShadow.color[1], dutchBrick: palette === AMSTERDAM_GROUND || palette === AMSTERDAM_CANAL_GROUND,
       ...(map.city === "amsterdam" && { planarWater: true }),
     } }),

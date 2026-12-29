@@ -141,7 +141,7 @@ uniform vec4 uPartTint[${COUNT}]; uniform vec4 uPartSurface[${COUNT}]; uniform v
   vec3 darkPane = vec3(.006, .009, .013) + carReflection * (.12 + .52 * carGlance);
   if (vCarPart == ${NAMES.indexOf("car_glass")}) { outgoingLight = darkPane; diffuseColor.a = .96; }
   if (vCarPart == ${NAMES.indexOf("car_taillight")} && vBrake < .5 && vCarPaint.a < 8.)
-    outgoingLight *= mix(1., .48, smoothstep(4., 6., length(vViewPosition)) * (1.-uCarLight.w));
+    outgoingLight *= mix(1., .79, smoothstep(4., 6., length(vViewPosition)) * (1.-uCarLight.w));
 #include <opaque_fragment>`)
         .replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>
   material.clearcoat *= carSurface.z;
