@@ -169,7 +169,7 @@ test("deleted or renamed source files trigger builder build, and unknown code fi
 });
 
 test("registry society, team and city data inputs trigger every affected long city scenario", () => {
-  const whatIf = "packages/builder/src/simulation/scenarios/whatif-branch.test.ts";
+  const whatIf = ["branch", "market"].map(name => `packages/builder/src/simulation/scenarios/whatif-${name}.test.ts`);
   const seek = "packages/builder/src/simulation/scenarios/world-link-seek.test.ts";
   const passing = "packages/builder/scripts/branch-arm-passing.test.ts";
   const fork = "packages/builder/scripts/branch-arm-fork.test.ts";
@@ -177,19 +177,19 @@ test("registry society, team and city data inputs trigger every affected long ci
 
   const almagroEntry = planFor(["packages/registry/societies/buenos-aires-almagro/entry.json"]);
   assert.equal(almagroEntry.mode, "broad");
-  assert.deepEqual(almagroEntry.files, [whatIf]);
+  assert.deepEqual(almagroEntry.files, whatIf);
 
   const almagroMap = planFor(["packages/registry/cities/buenos-aires-almagro/map.json"]);
-  assert.deepEqual(almagroMap.files, [whatIf]);
+  assert.deepEqual(almagroMap.files, whatIf);
 
   const brewedTeam = planFor(["packages/registry/teams/brewed-awakening/entry.json"]);
-  assert.deepEqual(brewedTeam.files, [fork, passing, sales, whatIf]);
+  assert.deepEqual(brewedTeam.files, [fork, passing, sales, ...whatIf]);
 
   const berlinMap = planFor(["packages/registry/cities/berlin/map.json"]);
-  assert.deepEqual(berlinMap.files, [fork, passing, sales, whatIf, seek]);
+  assert.deepEqual(berlinMap.files, [fork, passing, sales, ...whatIf, seek]);
 
   const amsterdamMap = planFor(["packages/registry/cities/amsterdam/map.json"]);
-  assert.deepEqual(amsterdamMap.files, [whatIf, seek]);
+  assert.deepEqual(amsterdamMap.files, [...whatIf, seek]);
 
   const parisMap = planFor(["packages/registry/cities/paris/map.json"]);
   assert.deepEqual(parisMap.files, []);
