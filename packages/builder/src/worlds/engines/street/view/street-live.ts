@@ -363,7 +363,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const waiting = mergeStationPlatformWalkers(city.mapCity, map, layer.frame?.crowd?.at, departureBoards.circuits(tickSec), departureBoards.vehicles(), exchange.walkers, renderTick, tickSec, scale, hallOpen(map, camera))
         .concat(hauptbahnhofCrowdPoses(city.mapCity, map, overlay?.id, floor, renderTick, tickSec, scale, undefined, stationStands));
       const hidden = stationStands ? hbfUnderStreet(map, overlay?.id, floor) : undefined, minute = layer.motion?.minute ?? layer.frame?.daylight?.minute, stands = venueStands(map, minute, camera, overlay, city.buildings);
-      const people = wearsLibrary(city.mapCity) ? { unit: unitOfBodies(scale) } : undefined, library = people && libraryPeople(canvas) && { ...people, wears: (id: string) => looks(id) === "person" && !looks.character?.(id) };
+      const people = wearsLibrary(city.mapCity, canvas, camera.scale) ? { unit: unitOfBodies(scale) } : undefined, library = people && libraryPeople(canvas) && { ...people, wears: (id: string) => looks(id) === "person" && !looks.character?.(id) };
       const prepared = walkers.prepare({
         camera, hidden, minute, walkers: stands.poses.length ? [...waiting, ...stands.poses] : waiting,
         vehicles: terraceTables.length ? [...exchange.vehicles, ...terraceTables] : exchange.vehicles,

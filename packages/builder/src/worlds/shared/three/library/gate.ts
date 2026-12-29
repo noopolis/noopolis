@@ -1,13 +1,15 @@
 // Where the library people are worn, and their file: the Detailed look of the cities listed here. The file is asked for
 // after the first picture of such a city; until it is in, everybody stays as they were.
 import { renderLook } from "../../../core/index.ts";
+import { zoomDetail } from "../quality.ts";
 import { holding, type Library } from "./frame.ts";
 
 const cities: ReadonlySet<string> = new Set(["berlin", "paris", "amsterdam", "tokyo", "florence"]);
 let asked: Promise<void> | undefined, library: Library | undefined, waiting = false;
 
 /** Whether a city wears the library people in the look drawn now. */
-export const wearsLibrary = (city: string | undefined): boolean => city !== undefined && cities.has(city) && renderLook() === "detailed";
+export const wearsLibrary = (city: string | undefined, canvas?: HTMLCanvasElement, scale = 0): boolean =>
+  city !== undefined && cities.has(city) && renderLook() === "detailed" && (!canvas || zoomDetail(canvas, scale) === 2);
 
 /** Everybody of the library, once the card of a canvas holds them (crowd.ts): from then on the crowd on it wears them. */
 export const libraryPeople = (canvas: HTMLCanvasElement): Library | undefined => holding.has(canvas) ? library : undefined;

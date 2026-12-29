@@ -82,7 +82,6 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const landmarks = new LandmarkGlbLayer({ prepare: (object, lights) => renderer.compileAsync(object, camera, lights), renderer, sunUniforms: sun.uniforms, eyeDepth: camera.eyeDepth, cityUniforms: () => materials.cityUniforms() });
   let streetCars: StreetCarLayer | null = null, library: PeopleDraws | null = null;
   const materials = new SceneMaterials({ eyeDepth: camera.eyeDepth, ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
-  // People who wear authored characters draw as them once each is in (person-glb-layer.ts).
   const people = new PersonLayer({ load: loadCharacterFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights) }, materials.cityUniforms());
   const far = new FarField(renderer, materials), dots = new DotDraws(camera.eyeDepth, materials.cityUniforms()), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeLayer(materials.model(true, "solid"));
   const floors = new FloorBuffers(), models = new ModelRanges(modelLayout), groundBatches = new GroundBatches(renderer.getContext());
@@ -304,6 +303,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       if (frame.districts) districts(frame.districts, overlay);
       landmarks.emit(list, frame.landmarkModels, frame.lighting, false); // Before the vehicles, whose windows blend over it.
       if (frame.people) frame.people.moving = (library ??= new frame.people.library.Crowd(frame.people.library.data, materials.cityUniforms(), renderer, camera)).emit(frame.people.figures, frame.view, frame.people.seconds, list, castTraffic ? casters : null);
+      else if (library) { library.dispose(); library = null; }
       for (const batch of frame.traffic) moving(batch.alpha, batch.bodies);
       const dotMesh = frame.dots && frame.dots.count > 0 ? dots.prepare(frame.dots, frame.view, frame.reach, frame.lighting, cel ? null : visibility.active) : null;
       if (dotMesh) overlay.push(dotMesh);

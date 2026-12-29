@@ -273,3 +273,25 @@ describe("MapTiles", () => {
     for (const parent of coarseDrawn) expect(fineParents.has(parent)).toBe(false);
   });
 });
+
+it("keeps the ground while district detail loads, reuses it on a turn and frees it under pressure", () => {
+  const built: string[] = [];
+  let loading = true;
+  const tiles = new MapTiles(square([level("base", 100, 0, built), level("near", 100, .3, built, 150,
+    { district: true, pending: () => loading })]));
+  const view = plan(3, 50, 50);
+  const draw = (district: boolean, budget = 1000) => tiles.frame(view, 100, undefined, district, budget);
+  draw(false);
+  expect(draw(false).tiles.map(t => t.level)).toEqual([0]);
+  expect(tiles.pending).toBe(0);
+  expect(draw(true).tiles.map(t => t.level)).toEqual([0]);
+  expect(tiles.pending).toBe(1);
+  loading = false;
+  draw(true);
+  expect(draw(true).tiles.map(t => t.level)).toEqual([0, 1]);
+  draw(false);
+  draw(true);
+  expect(built).toEqual(["base:0,0", "near:0,0"]);
+  expect(draw(false, 120).released.map(t => t.level)).toEqual([1]);
+  expect(draw(false).tiles.map(t => t.level)).toEqual([0]);
+});

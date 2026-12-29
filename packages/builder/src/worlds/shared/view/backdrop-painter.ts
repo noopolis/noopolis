@@ -8,7 +8,7 @@
 import { frameWork, renderLook } from "../../core/index.ts";
 import type { AxisView, Vec3 } from "../layout/index.ts";
 import type { BuildingSection, Backdrop, BackdropFocus, BackdropDraw, Span, TileDraw } from "../three/index.ts";
-import { isSoftwareWebGl, MapTiles, pickTrees, treeAssetsPending, type MapTile, type TileStats, type TreeFrame, type TreeSource } from "../three/index.ts";
+import { zoomDetail, zoomVertices, isSoftwareWebGl, MapTiles, pickTrees, treeAssetsPending, type MapTile, type TileStats, type TreeFrame, type TreeSource } from "../three/index.ts";
 
 // The day of the year a frame shows when it names none: mid-April, the climate's default (DEFAULT_CLIMATE_DAY + 1).
 const DEFAULT_DAY = 106;
@@ -71,8 +71,9 @@ export function backdropPainter(): BackdropPainter {
         lines = null;
       }
       shown = show;
-      const stream = tiles, drawn = stream && show
-        ? frameWork("tiles", ms => stream.frame(view, ms, sun))
+      const stream = tiles, district = !stream || zoomDetail(stream, view.scale) >= 1;
+      const drawn = stream && show
+        ? frameWork("tiles", ms => stream.frame(view, ms, sun, district, zoomVertices()))
         : null, gone = [...released, ...drawn?.released ?? []];
       if (idle !== undefined) { cancelIdleCallback(idle); idle = undefined; }
       if (show && stream?.pending && typeof requestIdleCallback === "function") {
@@ -142,7 +143,7 @@ export function backdropPainter(): BackdropPainter {
         ghostKey = key;
         lines = ghosts.size && backdrop.ghostLines ? backdrop.ghostLines([...ghosts]) : null;
       }
-      const photoFacades = backdrop.photoFacades?.();
+      const photoFacades = district ? backdrop.photoFacades?.() : undefined;
       return {
         ...(drawn.shadowTiles && { shadowTiles: drawn.shadowTiles.map(tile => ({ tile, ...spansIn(tile, leftOut(tile)) })) }),
         tiles: draws, released: gone, ghosts: faint.length || lines ? { tiles: faint, lines } : null,

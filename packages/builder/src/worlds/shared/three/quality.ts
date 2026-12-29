@@ -4,7 +4,7 @@
 // animates and scales the pixel ratio down when they run long, and back up when there is headroom. Looks
 // only: nothing here reaches the simulation. DOM and WebGL are reached through globalThis at call time.
 import {
-  qualityChoice, qualityProfiles, setSoftwareFrameBudget, type QualityProfile, type QualityTier,
+  chosenLook, detailLimits, detailPressure, DetailRange, qualityChoice, qualityProfiles, setSoftwareFrameBudget, type QualityProfile, type QualityTier,
 } from "../../core/index.ts";
 
 interface DeviceHints { hardwareConcurrency?: number; deviceMemory?: number; webdriver?: boolean; connection?: { saveData?: boolean } }
@@ -58,6 +58,10 @@ export function qualityProfile(): QualityProfile {
   const choice = qualityChoice();
   if (choice !== "auto") return qualityProfiles[choice];
   const hints: DeviceHints = globalThis.navigator ?? {};
+  if (!software && compactScreen() && !chosenLook()) {
+    detected ??= detectTier();
+    return qualityProfiles[detected === "high" ? "medium" : detected];
+  }
   if (hints.webdriver) {
     return software ? softwareWebdriverProfile : qualityProfiles.high;
   }
@@ -122,6 +126,23 @@ function scaledRatio(profile: QualityProfile, scale: number): number {
   return Math.max(1, Math.floor(native * scale));
 }
 
+const compactScreen = (): boolean => globalThis.innerWidth <= 640 && (globalThis.navigator?.maxTouchPoints ?? 0) > 0;
+const ranges = new WeakMap<object, DetailRange>();
+
+/** One range per view. Explicit looks retain their original selection and cache. */
+export function zoomDetail(owner: object, scale: number): number {
+  if (chosenLook()) return 2;
+  let range = ranges.get(owner);
+  if (!range) ranges.set(owner, range = new DetailRange());
+  const base = compactScreen() ? "low" : qualityProfile().tier;
+  return range.update(scale, detailPressure.tier(base));
+}
+
+export function zoomVertices(): number {
+  const base = compactScreen() ? "low" : qualityProfile().tier;
+  return chosenLook() ? detailLimits.high.vertices : detailLimits[detailPressure.tier(base)].vertices;
+}
+
 const governor = resolutionGovernor(() => minimumScale(qualityProfile()), 2000);
 
 let sampledFrame: number | undefined;
@@ -130,7 +151,11 @@ let sampledFrame: number | undefined;
 export function noteFrame(stamp = globalThis.document?.timeline?.currentTime): void {
   if (typeof stamp !== "number" || stamp === sampledFrame || typeof requestAnimationFrame !== "function" || qualityChoice() !== "auto") return;
   sampledFrame = stamp;
-  requestAnimationFrame(next => governor.note(next, next - stamp));
+  requestAnimationFrame(next => {
+    governor.note(next, next - stamp);
+    const heap = (performance as Performance & { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }).memory;
+    detailPressure.note(next, next - stamp, heap?.jsHeapSizeLimit ? heap.usedJSHeapSize / heap.jsHeapSizeLimit : 0);
+  });
 }
 
 /** The pixel ratio to draw at: the device's, capped by the tier, times the dynamic resolution scale. */

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
-import { pinQuality, qualityProfiles } from "../../core/index.ts";
-import { detectTier, noteFrame, renderRatio, resolutionGovernor, resolutionScale, streetPixelRatio } from "./quality.ts";
+import { pinLook, pinQuality, qualityProfiles } from "../../core/index.ts";
+import { zoomDetail, zoomVertices, detectTier, noteFrame, renderRatio, resolutionGovernor, resolutionScale, streetPixelRatio } from "./quality.ts";
 
 const gpu = { maxTexture: 16384, software: false };
 
@@ -131,4 +131,19 @@ test("street paints stay legible through slow frames, then repaint once at nativ
     vi.advanceTimersByTime(500);
     assert.equal(repaint.mock.calls.length, 1, "no delayed paint after disposal");
   } finally { pinQuality(null); vi.useRealTimers(); vi.unstubAllGlobals(); }
+});
+
+test("the automatic phone profile limits the shadow map and defers the near pack without changing saved styles", (t) => {
+  vi.stubGlobal("navigator", { webdriver: true, maxTouchPoints: 5, hardwareConcurrency: 8, deviceMemory: 8 });
+  vi.stubGlobal("innerWidth", 390);
+  t.onTestFinished(() => { vi.unstubAllGlobals(); pinLook(null); });
+  const canvas = {};
+  assert.equal(zoomDetail(canvas, 8), 0);
+  assert.equal(zoomDetail(canvas, 12), 1);
+  assert.equal(zoomDetail(canvas, 17), 2);
+  assert.equal(zoomVertices(), 1_500_000);
+  pinLook("detailed");
+  assert.equal(zoomDetail(canvas, 1), 2);
+  pinLook("pixel");
+  assert.equal(zoomVertices(), 3_500_000);
 });

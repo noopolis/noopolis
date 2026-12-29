@@ -13,6 +13,7 @@ export type { TileBox } from "./map-tiles-view.ts";
 export type { LightMap } from "./light-map.ts";
 
 export interface TileLevel {
+  readonly district?: boolean;
   // Offscreen buildings can still block the sun.
   readonly shadowTop?: ((column: number, row: number) => number) | undefined;
   // A tile's edge in units.
@@ -91,7 +92,7 @@ const FOOTPRINT_TILES = 4096;
 
 export class MapTiles {
   readonly source: TileSource;
-  private readonly budget: number;
+  private budget: number;
   private readonly slice: number;
   private readonly idle: number;
   private readonly drainIdle: boolean;
@@ -144,7 +145,8 @@ export class MapTiles {
   resumeBuild(spent: () => boolean): void { this.building.resume(spent); }
 
   // The tiles to draw in a view, building a few more.
-  frame(view: AxisView, slice = this.slice, sun?: Vec3): TileFrame {
+  frame(view: AxisView, slice = this.slice, sun?: Vec3, district = true, budget = this.budget): TileFrame {
+    this.budget = budget;
     const frame = ++this.frameNumber, start = this.now(), released: MapTile[] = [];
     for (const held of this.replaced.splice(0)) held.release(released);
     this.waiting = 0;
@@ -176,6 +178,7 @@ export class MapTiles {
     // without submitting off-camera geometry to the GPU or displacing a visible stand-in.
     const warm: number[] = [];
     this.source.levels.forEach((level, index) => {
+      if (level.district && !district) return;
       if (eye?.walkingTo && level.until === undefined) {
         const [x, , z] = eye.walkingTo, pad = 15, { columns, rows } = this.grids[index]!;
         const col = (dx: number): number => Math.floor((x + dx - this.source.left) / level.size);
