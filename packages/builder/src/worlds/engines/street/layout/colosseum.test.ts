@@ -109,7 +109,7 @@ it("the awning goes in only as far as its shadow falls on seats, and follows the
 });
 
 it("the awning hides the seats below it from an eye above, and nothing from an eye in the arena", () => {
-  const above = [-150, 120, 150] as const, seats = [[-45, 0, 14], [0, 45, 16], [-55, 20, 16], [40, 45, 25]] as const;
+  const above = [-150, 120, 150] as const, seats = [[0, -62, 30], [45, -50, 30], [-30, -55, 30], [0, 45, 16]] as const;
   for (const seat of seats) {
     expect(awningHides(SPREAD, above, seat), `${seat}`).toBe(true); expect(awningHides(FURLED, above, seat)).toBe(false);
     expect(awningHides(SPREAD, [0, 0, 1], seat)).toBe(false);
