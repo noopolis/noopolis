@@ -61,9 +61,9 @@ vec3 sampleWallSurface(
 // Only the distant merged blocks have a plain roof in the facade stream.
 export const blockRoofChunk = `#ifdef BLOCK_ROOFS
   if(style<0.){
-    vec3 roofLight=sunShade(albedo,N,false,shadowVis);
-    if(materialPass>0.) roofLight=blockRoofMaterialResponse(roofLight,albedo,point,N,shadowVis);
-    if(nightGlow>0.) roofLight+=albedo*(lampLight(lightAt(point))+responseLight(point))*nightGlow;
+    vec3 tiles=cityRoof(albedo),roofLight=sunShade(tiles,N,false,shadowVis);
+    if(materialPass>0.) roofLight=blockRoofMaterialResponse(roofLight,tiles,point,N,shadowVis);
+    if(nightGlow>0.) roofLight+=tiles*(lampLight(lightAt(point))+responseLight(point))*nightGlow;
     fragColor=vec4(skyTint(roofLight),opacity);
     return;
   }
