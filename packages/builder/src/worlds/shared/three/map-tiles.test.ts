@@ -292,7 +292,7 @@ it("keeps the ground while district detail loads, reuses it on a turn and frees 
   draw(false);
   draw(true);
   expect(built).toEqual(["base:0,0", "near:0,0"]);
-  expect(draw(false, 120).released.map(t => t.level)).toEqual([1]);
+  expect(draw(false, 120, true).released.map(t => t.level)).toEqual([1]);
   expect(draw(false).tiles.map(t => t.level)).toEqual([0]);
 });
 
@@ -331,4 +331,13 @@ it("dissolves each finished survey tile over its own stand-in, then releases the
   expect(done.tiles).toEqual([next]);
   expect(done.released).toContain(before);
   expect(tiles.pending).toBe(0);
+});
+
+it("a zoom cache limit never leaves holes in the base map while a survey arrives", () => {
+  const built: string[] = [], view = plan(2, 50, 50);
+  const tiles = new MapTiles(square([level("ground", 50, 0, built), level("block", 50, 0, built)]));
+  for (let frame = 0; frame < 5; frame++) tiles.frame(view, 100, undefined, false, 120, true);
+  expect(tiles.frame(view, 100, undefined, false, 120, true).tiles.length).toBe(8);
+  tiles.refine(square([level("ground", 50, 0, built), level("roof", 50, 0, built)]));
+  for (let frame = 0; frame < 5; frame++) expect(tiles.frame(view, 100, undefined, false, 120, true).tiles.length).toBe(8);
 });

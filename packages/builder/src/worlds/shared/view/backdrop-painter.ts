@@ -5,7 +5,7 @@
 // (tree-field.ts), leaving out those its buildings' spans would hide, on the day of the year the frame shows. They are
 // planted once its tiles in view are built, and count as pending until then. A house with a photo front stands in two
 // tiles, as built and as photographed: the built one draws until the picture is on the graphics card.
-import { frameWork, renderLook } from "../../core/index.ts";
+import { chosenLook, frameWork, renderLook } from "../../core/index.ts";
 import type { AxisView, Vec3 } from "../layout/index.ts";
 import type { BuildingSection, Backdrop, BackdropFocus, BackdropDraw, Span, TileDraw } from "../three/index.ts";
 import { zoomDetail, zoomVertices, isSoftwareWebGl, MapTiles, pickTrees, treeAssetsPending, type MapTile, type TileStats, type TreeFrame, type TreeSource } from "../three/index.ts";
@@ -76,7 +76,7 @@ export function backdropPainter(): BackdropPainter {
       shown = show;
       const stream = tiles, district = !stream || zoomDetail(stream, view) >= 1;
       const drawn = stream && show
-        ? frameWork("tiles", ms => stream.frame(view, ms, sun, district, zoomVertices()))
+        ? frameWork("tiles", ms => stream.frame(view, ms, sun, district, zoomVertices(), !chosenLook()))
         : null, gone = [...released, ...drawn?.released ?? []];
       if (idle !== undefined) { cancelIdleCallback(idle); idle = undefined; }
       if (show && stream?.pending && typeof requestIdleCallback === "function") {

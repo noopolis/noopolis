@@ -93,7 +93,7 @@ const FOOTPRINT_TILES = 4096;
 export class MapTiles {
   private current: TileSource;
   get source(): TileSource { return this.current; }
-  private budget: number;
+  private budget: number; private cover = false;
   private readonly slice: number; private readonly idle: number;
   private readonly drainIdle: boolean;
   private readonly now: () => number;
@@ -147,8 +147,8 @@ export class MapTiles {
   resumeBuild(spent: () => boolean): void { this.building.resume(spent); }
 
   // The tiles to draw in a view, building a few more.
-  frame(view: AxisView, slice = this.slice, sun?: Vec3, district = true, budget = this.budget): TileFrame {
-    this.budget = budget;
+  frame(view: AxisView, slice = this.slice, sun?: Vec3, district = true, budget = this.budget, cover = false): TileFrame {
+    this.budget = budget; this.cover = cover;
     const frame = ++this.frameNumber, start = this.now(), released: MapTile[] = [];
     this.waiting = 0;
     this.building.endSlice();
@@ -201,7 +201,7 @@ export class MapTiles {
           const tile = use(key);
           if (tile) draw(key, tile);
           else if (this.isPending(key)) this.waiting++;
-          else (level.first ? first : later).push(key);
+          else (level.first || (cover && level.from === 0) ? first : later).push(key);
         }
         return;
       }
@@ -259,7 +259,7 @@ export class MapTiles {
       const old = this.resident.get(key);
       if (old && !this.stale.has(key)) continue;
       if ((full && !standIns.has(key)) || spent || (made && this.now() - start + this.typical > slice)) {
-        this.waiting += full ? 0 : 1;
+        if (!full || standIns.has(key)) this.waiting++;
         continue;
       }
       const level = Math.floor(key / LEVEL), place = key % LEVEL, { columns } = this.grids[level]!;
@@ -325,7 +325,7 @@ export class MapTiles {
   // Drop idle tiles first, then least recently used tiles. Keep visible tiles and stand-ins.
   private evict(frame: number, released: MapTile[]): boolean {
     if (this.total <= this.budget && frame % 30) return false;
-    const old = [...this.resident].filter(([key, held]) => held.used < frame && !this.pinned.has(Math.floor(key / LEVEL)))
+    const old = [...this.resident].filter(([key, held]) => held.used < frame && (this.cover || !this.pinned.has(Math.floor(key / LEVEL))))
       .sort((a, b) => a[1].used - b[1].used);
     for (const [key, held] of old) {
       if (this.total <= this.budget && frame - held.used <= this.idle) break;
