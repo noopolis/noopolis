@@ -1,4 +1,5 @@
-// Reads the people files: a list in front (JSON), then its parts. Shapes and motions are whole numbers, gzipped.
+// Reads the people files: a list in front (JSON), then its parts. Shapes and motions are whole numbers, gzipped as the
+// list of the persons is.
 
 export type Triple = readonly [number, number, number];
 /** The first frame, how many, the seconds between two, the way walked in a second (metres, 0 standing) and what it holds. */
@@ -11,7 +12,7 @@ export type Range = readonly [first: number, count: number];
 export interface LibraryPerson {
   readonly id: string;
   readonly sex: "m" | "f";
-  /** o older, w work clothes, b business. */
+  /** o older, w work clothes, b business, c a child (child.ts). */
   readonly kind: string;
   readonly levels: readonly [Range, Range, Range, Range];
   readonly clips: Readonly<Record<string, Clip>>;
@@ -20,6 +21,8 @@ export interface LibraryPerson {
 }
 
 export interface PeopleData {
+  /** The bones by name, and how many corners the shape holds. */
+  readonly joints: readonly string[]; readonly corners: number;
   readonly persons: readonly LibraryPerson[];
   readonly things: readonly Range[];
   /** Where the whole-number places start, and how far they reach, metres. */
@@ -56,14 +59,15 @@ export async function unzip(bytes: Uint8Array): Promise<ArrayBuffer> {
 /** Texture rows are filled whole. */
 const rows = (texels: number, width: number): number => Math.ceil(texels / width) * width;
 
-/** Motions are stored one number of one bone after the other, each as its change from frame to frame in steps of `step`:
- *  first the low bytes of all, then the high ones. */
+/** Motions are stored one number of one bone after the other, each as its change from frame to frame in steps of `step`,
+ *  its sign in the lowest bit: first the low bytes of all, then the high ones. */
 export function layMotion(packed: Uint8Array, frames: number, step: number): Int16Array {
   const high = packed.length / 2, out = new Int16Array(Math.ceil(frames / FRAMES_ACROSS) * MOTION_WIDTH * 4);
   for (let bone = 0, at = 0; bone < BONES; bone++) for (let part = 0; part < 7; part++) {
     const slot = bone * 8 + (part < 3 ? 4 + part : part - 3);
     for (let frame = 0, value = 0; frame < frames; frame++) {
-      value += (packed[at]! | packed[high + at++]! << 8) << 16 >> 16;
+      const change = packed[at]! | packed[high + at++]! << 8;
+      value += change >> 1 ^ -(change & 1);
       out[Math.floor(frame / FRAMES_ACROSS) * MOTION_WIDTH * 4 + (frame % FRAMES_ACROSS) * BONES * 8 + slot] = value * step;
     }
   }
@@ -79,9 +83,10 @@ export function layShape(packed: Uint32Array, corners: number): Uint32Array {
 
 export async function readPeople(bytes: Uint8Array): Promise<PeopleData> {
   const { list, part } = openPack(bytes);
-  const [motion, shape] = await Promise.all([unzip(part("motion")), unzip(part("shape"))]);
+  const [motion, shape, persons] = await Promise.all([unzip(part("motion")), unzip(part("shape")), unzip(part("persons"))]);
   return {
-    persons: list["persons"] as LibraryPerson[], things: list["things"] as Range[], span: list["span"] as [number, number],
+    joints: list["joints"] as string[], corners: list["corners"] as number,
+    persons: JSON.parse(new TextDecoder().decode(persons)) as LibraryPerson[], things: list["things"] as Range[], span: list["span"] as [number, number],
     motion: layMotion(new Uint8Array(motion), list["frames"] as number, list["step"] as number),
     shape: layShape(new Uint32Array(shape), list["corners"] as number),
     picture: part("picture"), zones: part("zones"),

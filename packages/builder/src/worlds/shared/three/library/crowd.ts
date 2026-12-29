@@ -6,7 +6,7 @@ import type { AxisView } from "../axis-camera.ts";
 import { makeDepthMaterial, type ShadowCaster } from "../sun-shadow-pass.ts";
 import { Cast } from "./cast.ts";
 import type { Choice } from "./choice.ts";
-import { clipOf, Motions, showClip, type Shown } from "./figure.ts";
+import { clipOf, Motions, onRide, showClip, type Shown } from "./figure.ts";
 import { holding, type Figure } from "./frame.ts";
 import { NearPeople } from "./near.ts";
 import { BACK, HAND, type Held, type PeopleData } from "./pack.ts";
@@ -86,14 +86,14 @@ export class LibraryCrowd {
       uniforms: { eyeDepth: city["eyeDepth"]!, motionMap: own.motionMap, spotFoot: { value: foot } }, depthWrite: false, depthFunc: LessEqualDepth,
       polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor }));
     this.spots = this.spotMaterials.map((m, foot) => { const mesh = new Mesh(foot === 2 ? this.marks : this.under.geometry, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; return mesh; });
-    this.near = new NearPeople(own.motionMap, city, build, reader);
+    this.near = new NearPeople(own.motionMap, city, build, reader, data.joints);
     const all = new Group();
     all.add(this.sizes[0]!.mesh.clone(), new Mesh(this.under.geometry, this.shade), ...this.spots.map((m) => m.clone()));
     void build(all).then(() => { this.built = true; }, () => { this.built = true; });
   }
 
   /** The person an id is, the same all day. */
-  who(f: Pick<Figure, "id" | "profile">): Choice { return this.cast.who(f); }
+  who(f: Pick<Figure, "id" | "profile" | "child">): Choice { return this.cast.who(f); }
 
   /** Puts everybody of a frame on `list` and, where bodies cast shadows, on `casters`. `seconds` is the city's clock of
    *  small movements. Tells whether somebody near enough to see breathe was drawn. */
@@ -119,7 +119,7 @@ export class LibraryCrowd {
     large.forEach(({ f, px }, place) => {
       if (place >= MOST_LIGHT) return this.smallest(f, px, above, seconds);
       const c = this.who(f), { now, before, left } = this.motions.show(f, c, seconds, clock), size = c.size * grown(px, above);
-      this.under.add(f, c, size, now, before, left, 0, 0);
+      if (!onRide(f.act)) this.under.add(f, c, size, now, before, left, 0, 0); // no foot on the ground
       for (const [bone, held] of [[HAND, now.hand], [BACK, now.back]] as readonly [number, Held | undefined][])
         if (held) this.things.add(f, c, size, now, before, 0, ...things[held[0]]!, bone, held[2]);
       if (px * kept(f.id, 2) >= NEAR_PX && this.near.add(f, c, size, now, before, left)) { has.set(f.id, 2); return; }
@@ -152,10 +152,10 @@ export class LibraryCrowd {
   private smallest(f: Figure, px: number, above: number, seconds: number): void {
     const c = this.who(f), level = px >= SMALL_PX ? 2 : 3, { shown } = this, [first, corners] = c.person.levels[level];
     if (level === 2) showClip(clipOf(c, f.act), c, seconds, f.stride / (f.unit * c.size), shown);
-    else shown.a = shown.b = c.person.clips["stand"]![0]; // Legs of one block do not walk.
+    else shown.a = shown.b = (onRide(f.act) ? clipOf(c, f.act) : c.person.clips["stand"]!)[0]; // Legs of one block do not walk.
     if (px !== this.lastPx) this.lastGrown = grown(this.lastPx = px, above);
     const size = c.size * this.lastGrown;
-    if (level === 2) this.under.add(f, c, size, shown, shown, 0, 0, 0);
+    if (level === 2 && !onRide(f.act)) this.under.add(f, c, size, shown, shown, 0, 0, 0);
     this.sizes[level]!.add(f, c, size, shown, shown, 0, first, corners);
   }
 

@@ -23,7 +23,7 @@ export function requestLibrary(): void {
   asked = (async () => {
     const bytes = await (await import("#library-people")).loadPeopleFile("people");
     if (!bytes) return;
-    const [{ readPeople }, { LibraryCrowd: Crowd }, { figureCrown: crown }] = await Promise.all([import("./pack.ts"), import("./crowd.ts"), import("./crown.ts")]);
-    library = { data: await readPeople(bytes), Crowd, crown };
+    const [{ readPeople }, { LibraryCrowd: Crowd }, { figureCrown: crown }, { withChildren }] = await Promise.all([import("./pack.ts"), import("./crowd.ts"), import("./crown.ts"), import("./child.ts")]);
+    library = { data: withChildren(await readPeople(bytes)), Crowd, crown };
   })().catch(() => {}).finally(() => { waiting = false; });
 }

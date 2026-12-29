@@ -4,6 +4,7 @@ import { BufferAttribute, CustomBlending, DoubleSide, GLSL3, IntType, LessEqualD
 import { loadPeopleFile } from "#library-people";
 import type { AxisView } from "../axis-camera.ts";
 import { makeDepthMaterial, type ShadowCaster } from "../sun-shadow-pass.ts";
+import { fileOf, nearChild } from "./child.ts";
 import type { Choice } from "./choice.ts";
 import type { Shown } from "./figure.ts";
 import type { Figure } from "./frame.ts";
@@ -51,13 +52,13 @@ export class NearPeople {
   readonly bodies = new Map<string, Body | null>();
   private readonly uniforms: Record<string, IUniform>;
   private readonly build: (object: Object3D) => Promise<unknown>;
-  private readonly reader: PictureReader;
+  private readonly reader: PictureReader; private readonly joints: readonly string[];
   private readonly pixel = { value: .001 };
   private readonly asked = new Set<string>();
   private loading = false; private gone = false; private drawn = 0;
 
-  constructor(motionMap: IUniform, city: Readonly<Record<string, IUniform>>, build: (object: Object3D) => Promise<unknown>, reader: PictureReader) {
-    this.uniforms = { ...city, motionMap, strandPixel: this.pixel }; this.build = build; this.reader = reader;
+  constructor(motionMap: IUniform, city: Readonly<Record<string, IUniform>>, build: (object: Object3D) => Promise<unknown>, reader: PictureReader, joints: readonly string[]) {
+    this.joints = joints; this.uniforms = { ...city, motionMap, strandPixel: this.pixel }; this.build = build; this.reader = reader;
   }
 
   begin(view: AxisView): void {
@@ -92,7 +93,7 @@ export class NearPeople {
   private async load(id: string): Promise<void> {
     this.loading = true;
     try {
-      const bytes = await loadPeopleFile(id), body = bytes && await readNear(bytes);
+      const bytes = await loadPeopleFile(fileOf(id)), body = bytes && nearChild(id, await readNear(bytes), this.joints);
       if (this.gone) return;
       for (const old of this.bodies.keys()) if (this.bodies.size >= HELD && !this.asked.has(old)) this.drop(old);
       const made = body ? new Body(body, this.uniforms, this.reader) : null;
