@@ -3,6 +3,7 @@
 // raster of half metres, in metres from the map's north-west corner.
 import { signedArea } from "../src/worlds/engines/street/layout/city-map-clip.ts";
 import { lineIndex } from "../src/worlds/engines/street/layout/city-map-plane.ts";
+import type { SurveyMaterial } from "../src/worlds/engines/street/layout/city-map-survey.ts";
 import type { Point2 } from "../src/worlds/shared/layout/index.ts";
 import { boxOf, type Rings } from "./city-map-bake-survey-geometry.ts";
 
@@ -27,10 +28,14 @@ export interface GapWorld {
   kerbs: readonly (readonly Point2[])[];
   /** The map's carriageways: their middle, half their width and how wide a pavement each side has. */
   lanes: readonly { line: readonly Point2[]; half: number; walk: number }[];
+  /** What stretches of these are paved with (city-map-bake-survey-surfaces.ts). */
+  paved?: readonly { line: readonly Point2[]; half: number; material: SurveyMaterial }[];
 }
 export interface Gaps {
   road: Rings[];
   walk: Rings[];
+  /** The parts of the road that are not asphalt, to lie over it. */
+  paved: { rings: Rings; material: SurveyMaterial }[];
   /** The new kerbs, the pavement at their positive normal. */
   kerbs: Point2[][];
   /** Whether a point lies this deep (m) in the carriageway, surveyed or filled in. */
@@ -147,7 +152,7 @@ export function fillGaps(world: GapWorld): Gaps {
   const across = Math.ceil(world.width / CELL), down = Math.ceil(world.depth / CELL), cells = new Uint8Array(across * down);
   const lay = (rings: Rings, bit: number): void => fillCells(rings, across, down, (cell) => { cells[cell]! |= bit; });
   // A line as wide as given: every cell nearer than that to it.
-  const draw = (line: readonly Point2[], reach: number, bit: number): void => {
+  const sweep = (line: readonly Point2[], reach: number, each: (cell: number) => void): void => {
     for (let i = 0; i + 1 < line.length; i++) {
       const a = line[i]!, b = line[i + 1]!, [l, r, n, f] = boxOf([a, b]), dx = b[0] - a[0], dz = b[1] - a[1], square = dx * dx + dz * dz || 1;
       for (let row = clamp(Math.floor((n - reach) / CELL), down); row < down && row * CELL < f + reach; row++)
@@ -155,10 +160,11 @@ export function fillGaps(world: GapWorld): Gaps {
           const x = (c + .5) * CELL, z = (row + .5) * CELL, along = ((x - a[0]) * dx + (z - a[1]) * dz) / square, t = clamp(along, 1);
           // The ends stay straight.
           if ((i === 0 && along < 0) || (i + 2 === line.length && along > 1)) continue;
-          if (Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz) < reach) cells[row * across + c]! |= bit;
+          if (Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz) < reach) each(row * across + c);
         }
     }
   };
+  const draw = (line: readonly Point2[], reach: number, bit: number): void => sweep(line, reach, (cell) => { cells[cell]! |= bit; });
   for (const [all, bit] of [[world.driven, DRIVEN], [world.raised, RAISED], [world.houses, HOUSE], [world.water, WATER]] as const) for (const rings of all) lay(rings, bit);
   for (const { line, half, walk } of world.lanes) {
     if (walk) draw(line, half + walk, WALK);
@@ -192,9 +198,9 @@ export function fillGaps(world: GapWorld): Gaps {
     if (before && !piece.some((i) => planted.has(i))) for (const i of piece) cells[i]! ^= WALK_FILL | ROAD_FILL;
   }
   // Each piece reaches a little under what lies over it, so no slit shows.
-  const spread = (fill: number, over: number): Rings[] => {
-    const near = distances(cells, across, (cell) => !!(cell & fill));
-    return outlines((c, r) => { const i = r * across + c, cell = cells[i]!; return !!(cell & fill) || !!(cell & over) && !(cell & WATER) && near[i]! <= UNDER * 3; }, across, down);
+  const spread = (fill: number, over: number, of = cells): Rings[] => {
+    const near = distances(of, across, (cell) => !!(cell & fill));
+    return outlines((c, r) => { const i = r * across + c, cell = cells[i]!; return !!(of[i]! & fill) || !!(cell & over) && !(cell & WATER) && near[i]! <= UNDER * 3; }, across, down);
   };
   const road = spread(ROAD_FILL, SURVEYED | HOUSE), walk = spread(WALK_FILL, SURVEYED | HOUSE | ROAD_FILL), kerbs: Point2[][] = [];
   for (const rings of road) for (const ring of rings) {
@@ -212,8 +218,16 @@ export function fillGaps(world: GapWorld): Gaps {
     }
     end();
   }
+  // Setts and pavers reach to the kerb beside their lane, and end where an asphalt lane crosses.
+  const stretches = world.paved ?? [], paved = [...new Set(stretches.map(({ material }) => material))].flatMap((material) => {
+    if (material === "asphalt") return [];
+    const stone = new Uint8Array(cells.length);
+    for (const lane of stretches) if (lane.material === material) sweep(lane.line, lane.half + CLOSE, (cell) => { if (cells[cell]! & ROAD_FILL) stone[cell] = 1; });
+    for (const lane of stretches) if (lane.material === "asphalt") sweep(lane.line, lane.half, (cell) => { stone[cell] = 0; });
+    return spread(1, SURVEYED | HOUSE, stone).map((rings) => ({ rings, material }));
+  });
   const toEdge = distances(cells, across, (cell) => !(cell & ROAD_FILL) && !(cell & DRIVEN && !(cell & RAISED)));
-  return { road, walk, kerbs, inRoad: ([x, z], deep) => {
+  return { road, walk, paved, kerbs, inRoad: ([x, z], deep) => {
     const c = Math.floor(x / CELL), r = Math.floor(z / CELL);
     return c >= 0 && r >= 0 && c < across && r < down && toEdge[r * across + c]! > deep * third;
   } };
