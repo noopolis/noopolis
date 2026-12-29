@@ -1,4 +1,4 @@
-// Visual look for the 3D world view: current (default), detailed, or pixel. Looks are browser-scoped
+// Visual look for the 3D world view: current, detailed (automatic by default), or pixel. Looks are browser-scoped
 // presentation choices orthogonal to skins and cities; nothing in the simulation reads or depends on them.
 // A ?look= address parameter or pinLook() overrides the saved browser choice for deterministic tests and captures.
 // Cel shading is an on/off filter over the current and pixel looks (ink outlines, flat light bands), saved the same way;
@@ -12,8 +12,8 @@ export interface LookOption {
 }
 
 export const lookChoices: readonly LookOption[] = [
-  { id: "current", label: "Current", detail: "The standard clean architectural look." },
-  { id: "detailed", label: "Detailed", detail: "Tactile facade and ground surfaces, room interiors behind lit windows, soft corner shading, and film tone." },
+  { id: "current", label: "Current", detail: "Clean architectural shapes without close-up detail." },
+  { id: "detailed", label: "Detailed", detail: "Realistic surfaces, rooms and people as you zoom closer." },
   { id: "pixel", label: "Pixel", detail: "Low-resolution ordered-dithered palette render with crisp upscaling and sharp labels on top." },
 ];
 
@@ -42,17 +42,21 @@ export function pinnedLook(): RenderLook | null {
   return isRenderLook(value) ? value : null;
 }
 
-/** The active look: pinned or address parameter first, then saved browser preference, else "current". */
-export function renderLook(): RenderLook {
+/** An explicit choice, including Current. No preference lets the camera control detail. */
+export function chosenLook(): RenderLook | null {
   const fixed = pinnedLook();
   if (fixed) return fixed;
   if (memoryFallback) return memoryFallback;
   try {
     const saved = globalThis.localStorage?.getItem(LOOK_STORAGE_KEY);
-    return isRenderLook(saved) ? saved : "current";
+    return isRenderLook(saved) ? saved : null;
   } catch {
-    return "current";
+    return null;
   }
+}
+
+export function renderLook(): RenderLook {
+  return chosenLook() ?? "detailed";
 }
 
 function notify(look: RenderLook): void {
@@ -107,8 +111,7 @@ export function setRenderLook(look: RenderLook): void {
     if (!storage) {
       memoryFallback = look;
     } else {
-      if (look === "current") storage.removeItem(LOOK_STORAGE_KEY);
-      else storage.setItem(LOOK_STORAGE_KEY, look);
+      storage.setItem(LOOK_STORAGE_KEY, look);
       memoryFallback = null;
     }
   } catch {

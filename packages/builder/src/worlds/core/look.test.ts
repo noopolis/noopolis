@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import {
-  CEL_STORAGE_KEY, celShading, celShadingFor, isRenderLook, LOOK_STORAGE_KEY, lookChoices, pinCelShading, pinLook, pinnedLook, renderLook,
+  CEL_STORAGE_KEY, celShading, celShadingFor, chosenLook, isRenderLook, LOOK_STORAGE_KEY, lookChoices, pinCelShading, pinLook, pinnedLook, renderLook,
   setCelShading, setRenderLook,
 } from "./look.ts";
 
-test("look defaults to current and exposes current, detailed, and pixel choices", (t) => {
+test("look defaults to detailed and exposes current, detailed, and pixel choices", (t) => {
   t.onTestFinished(() => pinLook(null));
   pinLook(null);
-  assert.equal(renderLook(), "current");
+  assert.equal(renderLook(), "detailed");
   assert.equal(pinnedLook(), null);
   assert.deepEqual(lookChoices.map((c) => c.id), ["current", "detailed", "pixel"]);
   assert.equal(isRenderLook("current"), true);
@@ -52,4 +52,28 @@ test("cel shading is off by default, saved per browser, pinned for tests and onl
   setCelShading(false);
   assert.equal(celShading(), false);
   assert.equal(CEL_STORAGE_KEY, "noopolis.cel");
+});
+
+test("choosing Current writes a durable preference and explicit looks override the automatic one", (t) => {
+  const values = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+    removeItem: (key: string) => values.delete(key),
+  });
+  t.onTestFinished(() => vi.unstubAllGlobals());
+  for (const look of ["pixel", "detailed", "current"] as const) {
+    setRenderLook(look);
+    assert.equal(values.get(LOOK_STORAGE_KEY), look);
+    assert.equal(chosenLook(), look);
+    assert.equal(renderLook(), look);
+  }
+  vi.stubGlobal("location", { search: "?look=pixel" });
+  assert.equal(renderLook(), "pixel");
+  vi.stubGlobal("location", { search: "" });
+  assert.equal(renderLook(), "current");
+  values.clear();
+  assert.equal(renderLook(), "detailed");
+  assert.equal(values.size, 0);
+  assert.equal(chosenLook(), null);
 });
