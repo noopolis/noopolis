@@ -1,4 +1,4 @@
-// Finish the two surveyed paths on the measured map after baking. Coordinates are tenths of a map unit.
+// Finish the surveyed paths on the measured map after baking. Coordinates are tenths of a map unit.
 import { readFileSync, writeFileSync } from "node:fs";
 
 const file = new URL("../../registry/cities/doral-detailed/map.json", import.meta.url);
@@ -6,13 +6,17 @@ const map = JSON.parse(readFileSync(file, "utf8")) as { ways: Record<"points" | 
 const { points, kind, flags, layer, name, width, lanes } = map.ways;
 
 // Round the west corner of Lodge 1 instead of cutting the corner of its wall.
-const bend = [14, -46, 33, -6];
+const bend = [20, -45, 27, -22, -62, -44];
 let found = false;
 for (let i = 0; i < points.length; i += 1 + 2 * points[i]!) {
+  // End the pool drive walk on the apron outside the north-east door.
+  if (points[i + 1] === -1838 && points[i + 2] === 226 && points[i] === 5 && points[i + 9] === 3 && points[i + 10] === 82) {
+    points.splice(i + 9, 2, 9, 67);
+  }
   if (points[i + 1] !== -1715 || points[i + 2] !== 944) continue;
   const j = i + 9;
   if (points[j] === 47 && points[j + 1] === -52) {
-    points.splice(j, 2, ...bend);
+    points.splice(j, 4, ...bend);
     points[i] = points[i]! + 1;
   }
   found = bend.every((v, k) => points[j + k] === v);

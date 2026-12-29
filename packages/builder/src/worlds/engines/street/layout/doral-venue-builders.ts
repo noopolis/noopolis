@@ -90,8 +90,8 @@ const DORAL_MAIN_CLUBHOUSE: MapLandmark = {
 
 const DORAL_BALLROOM: MapLandmark = {
   draw: drawDoralBallroom,
-  // Pin the curb before the threshold so the queue approaches the north doors in one direction.
-  entry: () => [-171.5, 92.8],
+  // The west walk faces the glazed side door of the foyer, clear of the north terrace wall.
+  entry: () => [-171.5, 90.6],
   noRoofName: true,
   plan(_map, b, own) {
     const { u } = orientedBox(b.rings[0] ?? []);
