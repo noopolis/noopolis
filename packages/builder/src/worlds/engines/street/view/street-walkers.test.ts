@@ -220,3 +220,25 @@ describe("street walkers LOD and crowd assembly", () => {
     assert.equal(res.drawnWalkers, 0);
   });
 });
+
+it("leaves space between the visitors at midday in Amsterdam", async () => {
+  const { loadEngine } = await import("../../../../simulation/world/world-test-support.ts");
+  const project = validateSociety(amsterdamSociety());
+  const noon = { ...project, liveSession: { ...project.liveSession, startMinute: 780 } };
+  const { createSession } = await loadEngine(), session = createSession(sessionInput(compileProject(noon, liveSessionFiles)));
+  const city = cityMapScene(noon, false, true), walkers = createStreetWalkers(city, noon);
+  const camera = sceneCamera(city.frame ?? city.bounds, city.height, { ...cityHome, zoom: 1, yaw: -.56, tilt: .56, orbitPan: { x: 0, y: 0 } }, 1440, 900);
+  session.step();
+  session.step();
+  const { frame } = session.step();
+  const { far = [] } = walkers.prepare({ camera, walkers: [], library: { unit: 1 / 2.4, wears: () => true }, crowd: frame.crowd,
+    walkLinks: frame.walkLinks, cycleLinks: frame.cycleLinks, tickSeconds: frame.tickSeconds, minute: 780,
+    recordedCohortMoving: 0, renderTick: frame.tick, overlay: undefined, selectedId: null });
+  const cells = new Map<string, number>();
+  for (const { x, z } of far) {
+    const key = [x, z].map((v) => Math.floor(v * 2.4 / 10)).join();
+    cells.set(key, (cells.get(key) ?? 0) + 1);
+  }
+  assert.ok(far.length > 1_000);
+  assert.ok(Math.max(...cells.values()) <= 24);
+}, 60_000);

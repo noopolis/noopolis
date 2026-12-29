@@ -1,6 +1,8 @@
 // People who stay on a square choose their places on their own, and those who cross it walk straight: two could end up
 // inside each other. Whoever comes too close makes room, more the closer they are, so nobody jumps.
 import { CITY_UNIT } from "@noopolis/model";
+import { pointInRing } from "./city-map-plane.ts";
+import type { CrowdPlaceArea } from "./street-crowd-index.ts";
 
 interface Pose { readonly id: string; readonly x: number; readonly y: number; readonly z: number; readonly activity: string; readonly heading: number; readonly moving: boolean }
 const APART = .56 / CITY_UNIT, FLOOR = .5, ROUNDS = 6;
@@ -45,4 +47,24 @@ export function keepApart<T extends Pose>(poses: readonly T[], fixed: (id: strin
     }
   }
   return moved ? poses.map((pose, i) => at[i * 2] === pose.x && at[i * 2 + 1] === pose.z ? pose : { ...pose, x: at[i * 2]!, z: at[i * 2 + 1]! }) : [...poses];
+}
+
+/** The last step of a group or the line between two groups can reach an obstacle even when both centres are clear. */
+export function clearObstacles<T extends Pose>(poses: T[], area: CrowdPlaceArea, blocked?: (x: number, z: number) => boolean): T[] {
+  const { obstructed, ring } = area;
+  if (!obstructed || !ring) return poses;
+  for (const [i, pose] of poses.entries()) {
+    if (pose.activity === "sitting" || !obstructed(pose.x, pose.z)) continue;
+    // A small step clears a chair. Widen the search quickly across a garden or a pond.
+    search: for (let radius = APART / 2; radius <= 2 * Math.hypot(area.halfW, area.halfD); radius *= 1.5) {
+      for (let j = 0; j < 8; j++) {
+        const angle = j * Math.PI / 4, x = pose.x + radius * Math.cos(angle), z = pose.z + radius * Math.sin(angle);
+        if (!pointInRing([x, z], ring) || blocked?.(x, z) || obstructed(x, z)) continue;
+        if (poses.some((p) => p !== pose && (p.x - x) ** 2 + (p.z - z) ** 2 < APART ** 2)) continue;
+        poses[i] = { ...pose, x, z, y: area.y + (area.rise?.(x, z) ?? 0) };
+        break search;
+      }
+    }
+  }
+  return poses;
 }

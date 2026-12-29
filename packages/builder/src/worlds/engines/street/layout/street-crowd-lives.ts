@@ -153,13 +153,15 @@ class Neighbours {
       const other = this.points[n]!;
       const u = other.x - x, v = other.z - z, d2 = u * u + v * v;
       if (d2 < CLEARANCE * CLEARANCE) { this.lastContact[cell] = n; return GAP; }
-      if (braking || d2 >= REACH * REACH) continue;
+      if (d2 >= REACH * REACH) continue;
       const ahead = u * dx + v * dz, d = Math.sqrt(d2);
       // Keep breathing room between unrelated walkers in the same stream. A pair
       // can stay abreast, and everyone still has to pass the hard contact check.
       if (other !== partner && other.heading !== undefined && dx * Math.cos(other.heading) + dz * Math.sin(other.heading) > 0.86) {
-        force += ahead / d * (REACH - d);
-      } else if (ahead > 0) force += 0.04 * ahead / d * Math.exp((CLEARANCE - d) / 0.09);
+        // A queue needs a step of headway even after the first correction. Keep the adjacent lane open.
+        if (braking && ahead > 0 && ahead < 1 / CITY_UNIT && Math.abs(u * dz - v * dx) < CLEARANCE) return GAP;
+        if (!braking) force += ahead / d * (REACH - d);
+      } else if (!braking && ahead > 0) force += 0.04 * ahead / d * Math.exp((CLEARANCE - d) / 0.09);
     }
     return Math.max(-0.9 * GAP, Math.min(force, 0.9 * GAP));
   }
@@ -332,7 +334,7 @@ function ringCandidates(area: CrowdPlaceArea, seed: string, park: boolean, block
     const jx = (seededDraw(seed, `${area.id}:jx:${slot}`) - 0.5) * pitch * 0.7;
     const jz = (seededDraw(seed, `${area.id}:jz:${slot}`) - 0.5) * pitch * 0.7;
     const x = area.x + ((slot % cols) - (cols - 1) / 2) * pitch + jx, z = area.z + (Math.floor(slot / cols) - (rows - 1) / 2) * pitch + jz;
-    if (!pointInRing([x, z], ring) || (park && blocked?.(x, z)) || wallBlocked?.(x, z)) continue;
+    if (!pointInRing([x, z], ring) || area.obstructed?.(x, z) || (park && blocked?.(x, z)) || wallBlocked?.(x, z)) continue;
     raw.push({ x, z, rank: seededDraw(seed, `${area.id}:rank:${slot}`) });
   }
   raw.sort((a, b) => a.rank - b.rank);
@@ -360,7 +362,7 @@ function placePeople(space: Neighbours, day: PopulationDay, amount: number, boun
     const park = day.clock?.uses[area.id] === "park";
     const minute = (day.clock?.minute ?? 0) + Math.min(progress * tickSeconds, Math.max(0, tickSeconds - 5)) / 60;
     if (area.ring) {
-      // Scatter open ancient plaza occupants organically across the cached walkable ring instead of a row-0 wall.
+      // Scatter open plaza occupants organically across the cached walkable ring instead of a row-0 wall.
       const seed = day.clock?.seed ?? "";
       const candidates = ringCandidates(area, seed, park, blocked, wallBlocked);
       const ids = occupants(day, area.id, candidates.length);

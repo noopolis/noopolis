@@ -6,7 +6,7 @@ import { liveNoise } from "../../../core/index.ts";
 export { carriagewayBlock } from "./street-carriageway.ts";
 import { pointInRing, ringArea } from "./city-map-plane.ts";
 import type { CrowdPlaceArea } from "./street-crowd-index.ts";
-import { keepApart } from "./street-square-apart.ts";
+import { clearObstacles, keepApart } from "./street-square-apart.ts";
 import { unitsPerCrowdStep } from "./street-walk-pace.ts";
 
 // What a person on the square visibly does. The robot body animates each one (robot-body-motion.ts).
@@ -76,7 +76,7 @@ function squareSlots(area: CrowdPlaceArea, seed: string, scale: number, blocked?
       const jx = (liveNoise(seed, area.id, "slot-x", r, c) - 0.5) * 0.35, jz = (liveNoise(seed, area.id, "slot-z", r, c) - 0.5) * 0.35;
       const x = area.x + (nx + jx / cols) * 2 * w;
       const z = area.z + (nz + jz / rows) * 2 * d;
-      if (area.ring && !pointInRing([x, z], area.ring) || area.closed?.(x, z) || blocked?.(x, z)) continue;
+      if (area.ring && !pointInRing([x, z], area.ring) || area.closed?.(x, z) || area.obstructed?.(x, z) || blocked?.(x, z)) continue;
       slots.push({ x, z, angle: liveNoise(seed, area.id, "slot-angle", r, c) * TAU });
     }
   }
@@ -394,6 +394,6 @@ export function squareOccupants<P extends { readonly id: string; readonly [detai
       continue;
     }
     const poses = keepApart(squareLife(area, ids, seed, renderTick, scale, memory, blocked), (id) => byId.has(id));
-    for (const pose of poses) emit(pose, byId.get(pose.id));
+    for (const pose of clearObstacles(poses, area, blocked)) emit(pose, byId.get(pose.id));
   }
 }

@@ -1,12 +1,14 @@
 import { expect, test } from "vitest";
 import { inFootprint } from "../../../shared/layout/index.ts";
 import { trafficInstances } from "../../../shared/three/index.ts";
-import { romeSociety } from "../../../../simulation/cities/index.ts";
+import { amsterdamSociety, berlinSociety, florenceSociety, parisSociety, romeSociety, tokyoSociety } from "../../../../simulation/cities/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
+import { SidewalkObstacles } from "../layout/city-map-sidewalk-obstacles.ts";
 import { WALK_Y } from "../layout/city-map-levels.ts";
 import { nearestOnRing, pointInRing } from "../layout/city-map-plane.ts";
 import { cityMapScene } from "../layout/city-map-scene.ts";
-import { squareLife, squareOccupants, type SquarePose } from "../layout/street-square-life.ts";
+import { carriagewayBlock, squareLife, squareOccupants, type SquarePose } from "../layout/street-square-life.ts";
+import { populationVisuals } from "./street-walker-visuals.ts";
 import { outdoorAreas, parkDog, withoutShowSeats } from "./park-activity.ts";
 
 test("the two bench users stay seated, a dog stays by one and the crowd count stays fixed", () => {
@@ -42,5 +44,32 @@ test("the many visitors of a square in Rome stand all over it, on its slope, and
     // Nobody stands in a house, nor on the steps round the foot of the Colosseum, three units wide.
     expect(people.filter(({ x, z, moving }) => !moving && map.buildingsNear(x, z, 3).some((b) => !b.outline && !b.hidden && !!b.rings[0]
       && (inFootprint([x, z], b.rings) || b.name === "Amphitheatrum Flavium" && nearestOnRing([x, z], b.rings[0]).distance < 3))), name).toHaveLength(0);
+  }
+});
+
+for (const [society, places] of [
+  [amsterdamSociety, ["karthuizer-hofje", "hortus-botanicus", "dam-square"]],
+  [berlinSociety, ["pariser-platz", "gendarmenmarkt", "lustgarten", "marx-engels-forum", "monbijoupark"]],
+  [florenceSociety, ["piazza-pitti", "piazza-smn", "piazza-duomo", "piazza-signoria"]],
+  [parisSociety, ["jardin-palais-royal", "place-des-vosges", "champ-de-mars", "square-vert-galant"]],
+  [tokyoSociety, ["kokyo-gaien", "hibiya-park"]],
+] as const) test("the crowd spreads over the open ground at " + places.join(", "), () => {
+  const project = society(), city = cityMapScene(project, false, false, undefined, false), areas = outdoorAreas(city);
+  const blocked = carriagewayBlock(city.carriageways?.length ? city.carriageways : city.streetPaths?.roads ?? []);
+  const map = cityMap(city.mapCity!), obstacles = new SidewalkObstacles([], map);
+  const benches = map.furniture.filter(({ kind }) => kind === "bench"), beds = map.cover.filter(({ kind }) => kind === "flowerbed");
+  for (const id of places) for (const tick of [2, 100, 196]) {
+    const area = areas.find((q) => q.id === id)!, people: SquarePose[] = [], cells = new Map<string, number>();
+    squareOccupants([area], [], { [id]: 15_000 }, populationVisuals(project).seed, tick, city.residentScale ?? 1, [-1e4, 1e4, -1e4, 1e4], (p) => people.push(p), undefined, blocked);
+    expect(people.length, id).toBeGreaterThan(10);
+    for (const { x, z } of people) {
+      const cell = [x, z].map((v) => Math.floor(v * 2.4 / 10)).join();
+      cells.set(cell, (cells.get(cell) ?? 0) + 1);
+    }
+    expect(Math.max(...cells.values()), id).toBeLessThanOrEqual(24);
+    expect(area.ring, id).toBeDefined();
+    expect(people.filter(({ x, z }) => obstacles.inBuilding(x, z) || obstacles.inWater(x, z)), id + " walls and water").toHaveLength(0);
+    expect(people.filter(({ x, z }) => beds.some((bed) => inFootprint([x, z], bed.rings))), id + " flower beds").toHaveLength(0);
+    expect(people.filter(({ x, z }) => benches.some(({ at }) => Math.hypot(x - at[0], z - at[1]) < 1.08 / 2.4)), id + " benches").toHaveLength(0);
   }
 });
