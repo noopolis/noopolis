@@ -370,7 +370,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const view = visibleGroundEdges(camera, groundY, 12);
         placeVisibleCrowd({
           index: idx,
-          bounds, wallBlocked, room: walkRoom(idx), view,
+          bounds, wallBlocked, room: walkRoom(idx), eye: eye?.eye, view,
           crowd: walkCrowd,
           walkLinks,
           recordedMoving: recordedCohortMoving,

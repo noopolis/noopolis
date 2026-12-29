@@ -43,9 +43,11 @@ const SLOPE = .35, SQUEEZE = .3, STRETCH = .4;
 const TURN = 1.5, ROUND = 1.2, EVEN = 3, ROWS = [4, 2, 1.2], ROOMY = 4;
 /** How close to a longer walk's line a walk carries nobody. */
 const YIELD = 1.05 * METRE;
+/** The most that two walks draw nearer to each other than their lines run. */
+const SHIFTED = 4 * METRE;
 const NODES_A_FRAME = 200;
 
-interface Work { stamp: number; nodes: Float32Array; free: Uint8Array; count: number; step: number; next: number; room?: WalkRoom; strip: WalkRoom }
+interface Work { stamp: number; nodes: Float32Array; free: Uint8Array; count: number; step: number; from: number; to: number; next: number; room?: WalkRoom; strip: WalkRoom }
 
 export class CrowdRoom {
   private readonly index: CrowdWalkIndex;
@@ -58,18 +60,18 @@ export class CrowdRoom {
   /** A new frame may work out some more of the room. */
   begin(nodes = NODES_A_FRAME): void { this.left = nodes; }
 
-  /** A walk's room; its own strip until the rest is known. */
+  /** A walk's room; until it is known its last one, or its own strip. */
   of(walk: WalkPolyline): WalkRoom {
     const stamp = this.ground.stamp(walk);
     let work = this.works.get(walk);
-    if (!work || work.stamp !== stamp) this.works.set(walk, work = this.start(walk, stamp));
+    if (!work || work.stamp !== stamp) this.works.set(walk, work = this.start(walk, stamp, work?.room ?? work?.strip));
     if (work.room) return work.room;
     while (work.next < work.count && this.left > 0) { this.look(walk, work, work.next++); this.left--; }
     if (work.next < work.count) return work.strip;
-    return work.room = finish(work, walk.halfWidth, work.strip);
+    return work.room = finish(work, walk.halfWidth);
   }
 
-  private start(walk: WalkPolyline, stamp: number): Work {
+  private start(walk: WalkPolyline, stamp: number, last?: WalkRoom): Work {
     const count = Math.max(2, Math.ceil(walk.length / NODE) + 1), step = walk.length / (count - 1);
     const nodes = new Float32Array(count * ROOM_STRIDE), a: [number, number, number] = [0, 0, 0], b: [number, number, number] = [0, 0, 0];
     for (let i = 0; i < count; i++) {
@@ -97,23 +99,33 @@ export class CrowdRoom {
       strip[i * ROOM_STRIDE + 5] = -half;
       strip[i * ROOM_STRIDE + 6] = half;
     }
-    return { stamp, nodes, count, step, next: 0, free: new Uint8Array(count * ACROSS), strip: { nodes: strip, count, step, narrow: half * 2, wide: half * 2, from, to } };
+    return { stamp, nodes, count, step, from, to, next: 0, free: new Uint8Array(count * ACROSS), strip: last ?? { nodes: strip, count, step, narrow: half * 2, wide: half * 2, from, to } };
   }
 
   private lines(): ReturnType<typeof lineIndex> {
     return this.known ??= lineIndex(this.index.polylines.map((poly) => Array.from(poly.cumLen, (_, i): Point2 => [poly.points[i * 3]!, poly.points[i * 3 + 2]!])), 12);
   }
 
+  private drawn([x, z]: Point2): Point2 {
+    const [dx, dz] = this.ground.shift(x, z);
+    return [x + dx, z + dz];
+  }
+
   // The longest part of a walk that no longer walk runs along or across.
   private own(walk: WalkPolyline, count: number, step: number): [from: number, to: number] {
     const { polylines } = this.index, self = this.place(walk), at: [number, number, number] = [0, 0, 0];
     const longer = polylines.flatMap((other, i) => (other.length > walk.length || (other.length === walk.length && i < self))
-      && other.minX < walk.maxX + 1 && other.maxX > walk.minX - 1 && other.minZ < walk.maxZ + 1 && other.maxZ > walk.minZ - 1 ? [i] : []);
+      && other.minX < walk.maxX + 2 && other.maxX > walk.minX - 2 && other.minZ < walk.maxZ + 2 && other.maxZ > walk.minZ - 2 ? [i] : []);
     let from = 0, best: [number, number] = [0, 0];
     for (let i = 0; i <= count; i++) {
       along(walk, i * step, at);
-      const p: Point2 = [at[0], at[2]];
-      if (i < count && !longer.some((line) => this.lines().near(p, YIELD, line))) continue;
+      const p: Point2 = [at[0], at[2]], [x, z] = this.drawn(p);
+      if (i < count && !longer.some((line) => {
+        const near = this.lines().near(p, YIELD + SHIFTED, line);
+        if (!near) return false;
+        const [a, b] = this.drawn(near.at);
+        return Math.hypot(a - x, b - z) < YIELD;
+      })) continue;
       if (i - 1 - from > best[1] - best[0]) best = [from, i - 1];
       from = i + 1;
     }
@@ -171,7 +183,7 @@ function along(walk: WalkPolyline, distance: number, out: [number, number, numbe
 }
 
 // Picks one passage along the whole walk, the widest that hangs together, and smooths its edges.
-function finish({ nodes, free, count, step }: Work, halfWidth: number, { from: begin, to: end }: WalkRoom): WalkRoom {
+function finish({ nodes, free, count, step, from: begin, to: end }: Work, halfWidth: number): WalkRoom {
   const spreads = [...ROWS.map((row) => Math.max(1, Math.round(row / step))), 0];
   const runs: [low: number, high: number][][] = [], best: number[][] = [], back: number[][] = [];
   for (let i = 0; i < count; i++) {

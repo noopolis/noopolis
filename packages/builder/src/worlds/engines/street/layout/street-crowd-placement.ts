@@ -39,6 +39,8 @@ export interface VisibleCrowdInput {
   readonly stroll?: StrollRoom | undefined;
   /** The free ground of a real city's walks (street-crowd-room.ts): people use all of it, each on a line of their own. */
   readonly room?: CrowdRoom | undefined;
+  /** Where the viewer stands: the ground round it is worked out first. */
+  readonly eye?: ArrayLike<number> | undefined;
   readonly maxTotal?: number | undefined;
   readonly maxPerPlace?: number | undefined;
   /**
@@ -56,6 +58,8 @@ export interface VisibleCrowdInput {
   ) => void;
 }
 
+/** How far round the viewer, in scene units, the ground is worked out before the rest. */
+const FIRST = 25;
 const DEFAULT_MAX_TOTAL = 5000;
 const DEFAULT_MAX_PER_PLACE = 240;
 const DEFAULT_GROUP_BANDS: readonly CrowdGroupBand[] = [
@@ -244,6 +248,10 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
     const density = (budget - onRoutes) / index.totalWeight;
     if (room) {
       const loads = spreadLoads(index, route.loads);
+      if (input.eye) {
+        const x = input.eye[0]!, z = input.eye[2]!;
+        for (const poly of index.polylines) if (poly.minX < x + FIRST && poly.maxX > x - FIRST && poly.minZ < z + FIRST && poly.maxZ > z - FIRST) room.of(poly);
+      }
       const lanes = { room, bounds, view, seedHash, renderTick, baseSpeed, groups, bands: STROLL_BANDS, emit };
       for (let p = 0; p < index.polylines.length && placed < maxTotal; p++) {
         const poly = index.polylines[p]!;
