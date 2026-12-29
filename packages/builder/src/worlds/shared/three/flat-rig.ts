@@ -58,6 +58,9 @@ function curlHand(dst: Int16Array, base: number, side: number, taller: boolean, 
 export function tuckedIn(draw: PersonCharacterDraw, sleep: BedMotion): PersonCharacterDraw {
   const targets = rigTargets(draw.rest, draw.pose, draw.surfaces);
   const rest = 1 - smooth(.08, .35, sleep.exit), curl = Math.abs(sleep.roll);
+  // Keep the outside thigh above the rounded edge until both heels have landed.
+  const lift = .031 * (smooth(.38, .6, sleep.exit) - smooth(.82, 1, sleep.exit));
+  targets.pelvis[1] += lift;
   const shift = (now: number, lying: number) => now + (lying - now) * rest;
   for (const arm of targets.arms) {
     arm.middle[1] = shift(arm.middle[1], Math.max(.044, Math.min(.178, arm.middle[1])));
@@ -67,6 +70,7 @@ export function tuckedIn(draw: PersonCharacterDraw, sleep: BedMotion): PersonCha
   }
   for (const leg of targets.legs) {
     if (sleep.exit < .7) delete leg.sole;
+    leg.middle[1] += lift;
     leg.middle[1] = shift(leg.middle[1], leg.middle[1] - .034 * curl);
     leg.end[1] = shift(leg.end[1], Math.min(.114, leg.end[1]));
     leg.tip[0] = shift(leg.tip[0], leg.end[0] - .079);
@@ -115,10 +119,26 @@ export function poseResident(dst: Int16Array, draw: PersonCharacterDraw, taller:
       const bend = draw.grip === "cook" ? 1 : draw.grip === "wash" ? .33 + .14 * Math.sin(draw.time * 8 + sign) : .46;
       curlHand(dst, a, sign, taller, bend, fingers, wrist, w);
     }
+    // Place a planted sole before solving the two rigid links. The seated look has
+    // different rest proportions, so copying its knee directly would stretch the shin.
+    let foot = aim(heel, heel.clone().add(joint(0, -.048, .166)), f, point(leg.tip));
+    if (targets.kind === "seated" || targets.kind === "standing" && draw.held) {
+      if (targets.kind === "seated") {
+        f.z = h.z + thigh.distanceTo(knee) + .048;
+        f.x = h.x + sign * .032;
+      }
+      f.y = (targets.kind === "seated" ? (targets.floor ?? leg.sole?.[0][1] ?? 0) / scale : 0)
+        + heel.y + (taller ? .003 : 0);
+      foot = new Quaternion();
+      const direction = f.clone().sub(h), length = direction.length();
+      direction.normalize();
+      const upperLeg = thigh.distanceTo(knee), lowerLeg = knee.distanceTo(heel);
+      const along = (upperLeg ** 2 - lowerLeg ** 2 + length ** 2) / (2 * length);
+      const bend = joint(0, 0, 1).addScaledVector(direction, -direction.z).normalize();
+      k.copy(h).addScaledVector(direction, along).addScaledVector(bend, Math.sqrt(Math.max(0, upperLeg ** 2 - along ** 2)));
+    }
     put(dst, b, b, aim(thigh, knee, h, k), thigh, h);
     put(dst, b + 1, b + 1, aim(knee, heel, k, f), knee, k);
-    const foot = aim(heel, heel.clone().add(joint(0, -.048, .166)), f, point(leg.tip));
-    if (leg.sole) f.y = Math.max(f.y, point(leg.sole[0]).y + heel.y);
     put(dst, b + 2, b + 2, foot, heel, f);
   }
   return scale;

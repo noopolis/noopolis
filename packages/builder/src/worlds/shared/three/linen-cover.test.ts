@@ -1,3 +1,4 @@
+import { setRenderLook } from "../../core/index.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { RawShaderMaterial, type Mesh, type Object3D } from "three";
@@ -106,6 +107,8 @@ test("the woven rim clears the bed frame on both sides, including the overhang b
 });
 
 test("the simple bed keeps its original sleeping and made image, folds when left and strips on wash day", () => {
+  setRenderLook("detailed");
+  try {
   const view = new FlatLayer();
   const snapshots = (["make", "wash", "leave"] as const).map(habit => {
     const read = (minute: number) => {
@@ -123,6 +126,7 @@ test("the simple bed keeps its original sleeping and made image, folds when left
   const original = [false, 0], folded = [true, 1], bare = [true, 0];
   assert.deepEqual(snapshots, [[original, folded, original, original], [original, folded, bare, original], [original, folded, folded, folded]]);
   view.dispose();
+  } finally { setRenderLook("current"); }
 });
 
 test("the bare ticking has shallow dimples and adjacent stitches stay close in the keeper's hands", () => {

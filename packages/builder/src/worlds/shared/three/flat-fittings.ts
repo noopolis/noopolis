@@ -1,5 +1,7 @@
-import { BufferGeometry, CatmullRomCurve3, Float32BufferAttribute, Mesh, PlaneGeometry, TubeGeometry, Vector3,
+import { BufferGeometry, Float32BufferAttribute, Mesh, PlaneGeometry, Vector3,
   type Object3D, type RawShaderMaterial } from "three";
+import { CatmullRomCurve3 } from "three/src/extras/curves/CatmullRomCurve3.js";
+import { TubeGeometry } from "three/src/geometries/TubeGeometry.js";
 import type { PlacedFixture } from "../layout/index.ts";
 import { dishCentre, worktop } from "./flat-hands.ts";
 import { waterMaterial } from "./flat-finish.ts";

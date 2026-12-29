@@ -1,6 +1,9 @@
 // One immutable mesh per movable object. Never build or upload the component shapes during motion.
-import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, LatheGeometry, Matrix4, Mesh, Vector2, SphereGeometry, TorusGeometry,
+import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Matrix4, Mesh, Vector2,
   type Object3D, type RawShaderMaterial } from "three";
+import { TorusGeometry } from "three/src/geometries/TorusGeometry.js";
+import { SphereGeometry } from "three/src/geometries/SphereGeometry.js";
+import { LatheGeometry } from "three/src/geometries/LatheGeometry.js";
 import type { PlacedFixture } from "../layout/index.ts";
 import { worktop, type Placement, type Utensil } from "./flat-hands.ts";
 
@@ -112,7 +115,7 @@ export function utensil(name: Utensil): Pieces {
       break;
     case "towel":
       for (let i = -12; i <= 12; i++) {
-        const x = .006 * i, lift = .004 * Math.cos(i * .6);
+        const x = .0032 * i, lift = .004 * Math.cos(i * .6);
         p.round(Math.abs(i) === 9 ? blue : cotton, x, .005 + lift, 0, .006, .01, .072 + lift);
       }
       break;
@@ -123,12 +126,20 @@ export function utensil(name: Utensil): Pieces {
 export class Tools {
   private readonly models = new Map<Utensil, Mesh>();
   private readonly material: RawShaderMaterial;
+  private wood?: RawShaderMaterial;
   constructor(material: RawShaderMaterial) { this.material = material; }
   show(list: Object3D[], f: PlacedFixture, items: readonly Placement[]): void {
     const { point, unit, c, s } = worktop(f);
     for (const { name, at, tilt, roll } of items) {
       let m = this.models.get(name);
-      if (!m) this.models.set(name, m = utensil(name).mesh(this.material));
+      if (!m) {
+        if (name === "board" && !this.wood) {
+          this.wood = this.material.clone();
+          this.wood.uniforms = this.material.uniforms;
+          this.wood.defines = { ...this.material.defines, ROOM_WOOD: 1 };
+        }
+        this.models.set(name, m = utensil(name).mesh(name === "board" ? this.wood! : this.material));
+      }
       const [x, y, z] = point(at);
       m.matrixWorld.set(-s * unit, 0, -c * unit, x, 0, unit, 0, y, c * unit, 0, -s * unit, z, 0, 0, 0, 1);
       if (tilt) m.matrixWorld.multiply(new Matrix4().makeRotationX(tilt));
@@ -136,5 +147,5 @@ export class Tools {
       list.push(m);
     }
   }
-  dispose(): void { for (const mesh of this.models.values()) mesh.geometry.dispose(); this.models.clear(); }
+  dispose(): void { for (const mesh of this.models.values()) mesh.geometry.dispose(); this.models.clear(); this.wood?.dispose(); }
 }

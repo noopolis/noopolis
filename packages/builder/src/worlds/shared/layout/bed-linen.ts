@@ -6,7 +6,9 @@ import { robotPillowOffset } from "./robot-measures.ts";
 
 export type LinenHabit = "make" | "leave" | "wash";
 export interface Sleeper { person: Pick<Person, "traits" | "id">; wake: number; bed: PlacedBed }
-export interface LinenPlan { berths: readonly PlacedBed[]; keeper: PlacedBed; habit: LinenHabit; start: number; replace: number }
+export interface LinenPlan {
+  berths: readonly PlacedBed[]; keeper: PlacedBed; habit: LinenHabit; start: number; replace: number;
+}
 export interface LinenState {
   plan: LinenPlan;
   stage: "sleep" | "mess" | "making" | "made" | "stripping" | "bare" | "fresh";
@@ -27,21 +29,27 @@ export function linenHabit(person: Sleeper["person"], seed: string, day: number)
   return (day + Math.floor(draw * interval)) % interval === 0 ? "wash" : "make";
 }
 
-export function linenPlan(sleepers: readonly Sleeper[], seed: string, day: number): LinenPlan {
+// Keep the clock with the observer. Saved plan values contain no schedule or project.
+const occupancy = new WeakMap<LinenPlan, (minute: number) => boolean>();
+export function linenPlan(sleepers: readonly Sleeper[], seed: string, day: number, occupied?: (minute: number) => boolean): LinenPlan {
   const habits = sleepers.map(({ person }) => linenHabit(person, seed, day));
   const index = Math.max(0, habits.includes("wash") ? habits.indexOf("wash") : habits.indexOf("make"));
   const start = Math.max(...sleepers.map(({ wake }) => wake)) + 2;
-  return { berths: sleepers.map(s => s.bed), keeper: sleepers[index]!.bed, habit: habits[index]!, start, replace: start + 110 };
+  const plan = { berths: sleepers.map(s => s.bed), keeper: sleepers[index]!.bed, habit: habits[index]!, start, replace: start + 110 };
+  if (occupied) occupancy.set(plan, occupied);
+  return plan;
 }
 
 export const LINEN_MINUTES = 6;
 export function linenAt(plan: LinenPlan, minute: number): LinenState {
   const { start, replace, habit } = plan;
   const m = (minute % 1440 + 1440) % 1440;
+  if (m < start - 2 || occupancy.get(plan)?.(m))
+    return { plan, stage: "sleep", straight: 0, gather: 0, basket: 0, progress: 0 };
   const work = (from: number): number => smooth(from + 1, from + LINEN_MINUTES - .25, m);
   const first = work(start), fresh = work(replace);
   const wash = habit === "wash";
-  const stage = m < start - 2 ? "sleep" : m < start || habit === "leave" ? "mess"
+  const stage = m < start || habit === "leave" ? "mess"
     : m < start + LINEN_MINUTES ? wash ? "stripping" : "making"
     : !wash ? "made" : m < replace ? "bare" : m < replace + LINEN_MINUTES ? "fresh" : "made";
   return { plan, stage, straight: habit === "leave" ? 0 : wash ? fresh : first, gather: wash ? first - fresh : 0,
@@ -63,4 +71,5 @@ export interface OpenFlat {
   fixtures: readonly import("./city-solids.ts").PlacedFixture[];
   near: boolean;
   lockdown?: boolean;
+  pyjamas?: ReadonlySet<string>;
 }

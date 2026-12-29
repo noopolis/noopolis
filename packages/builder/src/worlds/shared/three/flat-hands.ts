@@ -38,7 +38,7 @@ export function cooking(seconds: number): Hands {
   const right = move(spoon, knife, prep), left = move(handle, [-.634, .069, .172], prep);
   right[1] += arc; left[1] += arc;
   return { act: prep > .5 ? "cut" : pour > .45 ? "serve" : lift > .06 ? "lift" : "stir",
-    at: [-.19 - .38 * prep - .061 * lift, 0, .48], left, right, tools };
+    at: [-.19 - .38 * prep - .061 * lift, 0, .488], left, right, tools };
 }
 
 export function dishCentre(seconds: number): Triple {
@@ -51,17 +51,17 @@ export function washing(seconds: number, dishes: boolean): Hands {
   if (dishes) {
     const centre = dishCentre(t), [x, y] = centre;
     const sponge: Triple = [x + .024 + .042 * rub, y + .048, .03 + .03 * Math.cos(t * 6)];
-    return { act: "scrub", at: [0, 0, .455], left: [x - .093, y + .025, .073],
+    return { act: "scrub", at: [0, 0, .474], left: [x - .093, y + .025, .073],
       right: [sponge[0], sponge[1] + .022, sponge[2]], tools: [
         { name: "dish", at: centre, roll: -.25 }, { name: "sponge", at: sponge }] };
   }
   const soap = pulse(t, 0, .9, 2.45, 3.3), dry = pulse(t, 12, 13.16, 16.9, 18);
   const pressure = .016 * soap * Math.max(0, Math.sin(t * 5));
   const hand: Triple = [0, .031, -.039];
-  const left = move(move([-.004, .022, hand[2] + .012 * rub], [-.10, .043, -.053], soap), [.088, .059, .111 + .026 * rub], dry);
-  const right = move(move([.004, .041, hand[2] - .012 * rub], [-.142, .111 - pressure, -.045], soap), [.151, .087, .115], dry);
+  const left = move(move([-.004, .022, hand[2] + .012 * rub], [-.10, .043, -.053], soap), [.178, .059, .086 + .026 * rub], dry);
+  const right = move(move([.004, .041, hand[2] - .012 * rub], [-.142, .111 - pressure, -.045], soap), [.219, .087, .09], dry);
   const tools: Placement[] = [{ name: "soap", at: [-.163, .004, -.048] },
-    { name: "towel", at: [.133, .013 + .04 * dry, .111], tilt: .21 * dry * rub },
+    { name: "towel", at: [.201, .013 + .04 * dry, .086], tilt: .21 * dry * rub },
     { name: "pump", at: [-.163, .004 - pressure, -.048] }];
   return { act: soap > .4 ? "soap" : dry > .4 ? "dry" : t < 9 ? "rub" : "rinse", at: [0, 0, .35], left, right, tools };
 }

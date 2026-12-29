@@ -2,7 +2,7 @@ import { smooth } from "../../core/index.ts";
 import { linenFrame, type BedMotion, type LinenState } from "../layout/index.ts";
 import { bell, binding, lerp, white, type RGB, type Vertex } from "./linen-geometry.ts";
 
-export interface Weight { x: number; scale: number; roll: number; head: number; hips: number; fold: number; side: number }
+export interface Weight { x: number; scale: number; roll: number; head: number; hips: number; fold: number; side: number; clear?: number }
 
 export function weights(state: LinenState, people: ReadonlyMap<string, BedMotion>): Weight[] {
   return state.plan.berths.map(bed => {
@@ -10,7 +10,8 @@ export function weights(state: LinenState, people: ReadonlyMap<string, BedMotion
     const { unit } = linenFrame(bed), scale = bed.scale / unit, lane = bed.cover.offset / unit;
     const side = Math.sign(lane) || 1;
     const x = lane;
-    return { x, scale, roll, side, head: 1 - smooth(.35, .58, exit), hips: 1 - smooth(.72, .94, exit), fold: sleep?.fold ?? 1 };
+    const clear = smooth(.22, .405, exit) - smooth(.72, .96, exit);
+    return { x, scale, roll, side, clear, head: 1 - smooth(.35, .58, exit), hips: 1 - smooth(.72, .94, exit), fold: sleep?.fold ?? 1 };
   });
 }
 

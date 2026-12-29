@@ -64,7 +64,7 @@ export class FlatRoom {
     this.seconds = seconds;
     this.asleep.clear();
     for (const { body } of traffic) if (body?.id && body.bed) this.asleep.set(body.id, body.bed);
-    return this.people.update(this.tasks.update(flat, traffic, posed, seconds), this.asleep, seconds);
+    return this.people.update(this.tasks.update(flat, traffic, posed, seconds), this.asleep, seconds, flat);
   }
   emit(list: Object3D[], base: RawShaderMaterial, renderer?: WebGLRenderer): void {
     const keeper = this.flat.beds[0]!.plan.keeper;

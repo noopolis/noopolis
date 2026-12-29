@@ -4,7 +4,7 @@ import { clothes, Spectacles } from "./flat-apparel.ts";
 import { poseResident, tuckedIn } from "./flat-rig.ts";
 import type { TrafficItem } from "./scene-input.ts";
 import { smooth } from "../../core/index.ts";
-import type { BedMotion, PersonCharacterDraw } from "../layout/index.ts";
+import type { BedMotion, OpenFlat, PersonCharacterDraw } from "../layout/index.ts";
 
 interface Build { file: string; tall: boolean; day: number; night: number }
 // Bind to the assigned character, never a person's display name or their order on the floor.
@@ -71,7 +71,7 @@ export class FlatPeople {
   private readonly requested = new Map<string, Build>();
   private readonly shown = new Map<string, Object3D>();
 
-  update(items: readonly TrafficItem[], sleeping: ReadonlyMap<string, BedMotion>, seconds: number): readonly TrafficItem[] {
+  update(items: readonly TrafficItem[], sleeping: ReadonlyMap<string, BedMotion>, seconds: number, flat: OpenFlat): readonly TrafficItem[] {
     this.requested.clear(); this.shown.clear();
     return items.filter(item => {
       const draw = item.character;
@@ -83,8 +83,10 @@ export class FlatPeople {
       const sleep = sleeping.get(draw.id);
       // A person occupies their own lane, without the inward offset of the smaller fallback.
       const shift = sleep?.cover.offset ? .125 * item.scale * sleep.side * (1 - smooth(.43, .69, sleep.exit)) : 0;
+      const bed = flat.beds[0]!.plan.keeper;
+      if (draw.surfaces) draw.surfaces.floor = (bed.at[1] - bed.cover.height - item.at[1]!) / item.scale;
       const body = this.worn.get(draw.id)?.show(shift ? { ...item, at: [item.at[0]! - shift * item.turn[1]!,
-        item.at[1]!, item.at[2]! + shift * item.turn[0]!] } : item, sleep ? tuckedIn(draw, sleep) : draw, !!sleep, seconds);
+        item.at[1]!, item.at[2]! + shift * item.turn[0]!] } : item, sleep ? tuckedIn(draw, sleep) : draw, !!sleep || !!flat.pyjamas?.has(draw.id), seconds);
       if (!body) return true;
       this.shown.set(draw.id, body);
       return false;

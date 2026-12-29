@@ -38,8 +38,10 @@ export function drape(point: Vertex, width: number, state: LinenState, people: W
     const turn = lerp(left.roll, right.roll, blend);
     const shoulder = loaded ? .331 : .276;
     const reach = 1 - smooth(0, .6, Math.abs(u - edge));
-    const hem = lerp(shoulder, .97 + .215 * Math.sin(3 * u + .36) + .093 * Math.sin(8 * u + .7), rumple)
+    const loosened = lerp(shoulder, .97 + .215 * Math.sin(3 * u + .36) + .093 * Math.sin(8 * u + .7), rumple)
       + .046 * turn * (1 - fold) + .032 * Math.sin(7 * u) * (1 - straight) - .08 * reach * draw;
+    const clear = lerp(left.clear ?? 0, right.clear ?? 0, blend);
+    const hem = lerp(loosened, 1.49, clear);
     const x = u * (half + .053) + .037 * turn * (1 - fold) * (1 - across);
     const side = smooth(half - .041, half + .068, Math.abs(x)), drop = side ** 2 * .132;
     // The hem bridges the palms resting on the chest. The bent knee and the outside heel
@@ -66,6 +68,7 @@ export function drape(point: Vertex, width: number, state: LinenState, people: W
       const back = .119 * smooth(1.746, 1.865, z);
       const cuff = j === 0 ? -.013 : j < 6 ? .018 : j === 6 ? .008 : j === 7 ? -.005 : .002;
       let y = .025 + envelope + Math.max(.001, .023 * crest + foldY) + .024 * crest + cuff - Math.max(drop, back);
+      y += clear * .062 * (1 - t);
       y += (draw * .11 * (1 - t) + .126 * Math.sin(fold * Math.PI)) * (.34 + .66 * reach);
       const pulled = .035 * rumple * (1 - t) * Math.sin(13 * u + t * 6);
       const stripeRow = j === 5 || j === 10 || j === rows - 3;
@@ -98,7 +101,7 @@ export function laundry(point: Vertex, width: number, state: LinenState): void {
   }
   for (let j = 0; j <= 16; j++) for (let i = 0; i <= 28; i++) {
     const a = i * tau / 28, r = j / 16;
-    point(x + .14 * r * Math.cos(a), lerp(floor + .065, .015 - .026 * r + .02 * Math.sin(4 * a + 8 * r) * r, state.basket), z + .14 * r * Math.sin(a),
+    point(x + .119 * r * Math.cos(a), lerp(floor + .065, .015 - .026 * r + .02 * Math.sin(4 * a + 8 * r) * r, state.basket), z + .119 * r * Math.sin(a),
       state.basket ? white : cane, .84 - .09 * r);
   }
 }

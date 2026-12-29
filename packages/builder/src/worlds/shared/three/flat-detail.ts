@@ -7,7 +7,7 @@ import type { FlatRoom } from "./flat-room.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
 /** Distance to the open room in metres. Only this gate asks for its close surfaces and fittings. */
-export const flatDetail = (distanceMetres: number): boolean => renderLook() === "detailed" && distanceMetres < 9;
+export const flatDetail = (distanceMetres: number, open = false): boolean => renderLook() === "detailed" && distanceMetres < (open ? 10.5 : 9);
 
 interface Parts { traffic?: TrafficItem[]; pending: boolean }
 
@@ -22,7 +22,7 @@ export class FlatLayer {
   prepare(flat: OpenFlat | undefined, traffic: readonly BodyTraffic[] | undefined, bodies: Parts, seconds: number): FlatRoom | undefined {
     this.hidden.clear();
     if (!flat?.near) this.dispose();
-    if (!flat) return;
+    if (!flat || !flat.near && renderLook() !== "detailed") return;
     if (flat.near && !this.Room && !this.failed) {
       if (!this.waiting) {
         this.waiting = true;

@@ -13,7 +13,7 @@ export class FlatTasks {
 
   update(flat: OpenFlat, traffic: readonly BodyTraffic[], posed: readonly TrafficItem[], seconds: number): readonly TrafficItem[] {
     this.working.clear();
-    for (const item of traffic) {
+    if (flat.lockdown) for (const item of traffic) {
       const body = item.body, name = taskAt(body?.rest);
       if (!name || !body?.id) continue;
       const fixture = flat.fixtures.find(f => f.name === name &&

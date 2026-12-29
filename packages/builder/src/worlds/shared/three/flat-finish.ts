@@ -30,16 +30,15 @@ void flatFinish(inout vec3 ink,inout vec3 normal){
 #else
   float scale=1.-smoothstep(.012,.065,footprint);
   float noise=fibre(uv*115.);
-  float grain=fibre(uv*vec2(3.1,43.));
-  bool timber=ink.r-ink.b>.09&&ink.r-ink.g>.032;
-  if(timber){
+#ifdef ROOM_WOOD
+    float grain=fibre(uv*vec2(3.1,43.));
     float warp=.024*grain+.008*sin(12.*uv.x+uv.y);
     float ring=fibre(vec2(uv.x*6.,(uv.y+warp)*161.));
     float vary=fibre(vec2(floor(uv.x*.82),floor(uv.y*6.)));
     ink*=1.+.105*grain+.051*vary+scale*(.116*ring+.028*noise);
-  }else{
+#else
     ink*=1.+scale*(.042*noise+.017*fibre(uv*33.));
-  }
+#endif
   float enamel=smoothstep(.57,.84,ink.g)*(1.-smoothstep(.03,.16,abs(ink.r-ink.b)));
   float cool=smoothstep(.011,.09,ink.b-ink.r);
   float polished=max(cool,enamel*.32);
