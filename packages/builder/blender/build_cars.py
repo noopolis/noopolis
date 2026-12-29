@@ -16,6 +16,7 @@ import car_cockpit  # noqa: E402
 import car_dash  # noqa: E402
 import car_fit  # noqa: E402
 import car_outside  # noqa: E402
+import car_skin  # noqa: E402
 import car_seats  # noqa: E402
 import car_trim  # noqa: E402
 from car_mesh import Mesh, join, normals  # noqa: E402
@@ -43,6 +44,10 @@ def read_body(path):
 def parts_of(c, path):
     body, clear, wheel = car_outside.outside(c, read_body(path))
     pair, whole = cabin(c)
+    if hasattr(c, "style"):
+        skin = next(m for m in body if m.name == "body")
+        car_skin.line_inside(c, pair, skin)
+        body += car_skin.shuts(c, skin)
     return pair, whole, body, clear, wheel
 
 
@@ -115,6 +120,13 @@ def lay_out(meshes, clear=None):
         out[k] = {"p": p.round(6).ravel().tolist(), "n": n.round(4).ravel().tolist(), "i": back.ravel().tolist()}
         if clear:
             side, much = light(p, n, clear)
+            # The chrome handle may cover a corner shared by an entire door. The shade under it
+            # belongs to the recess, never to the full triangle. The same applies behind a clear lens.
+            if k in ("car_paint", "car_taillight", "car_reverse"):
+                floor = .75 if k == "car_paint" else .85
+                dark = much < floor
+                side[dark] = n[dark]
+                much[dark] = floor
             out[k]["l"] = np.c_[side, much].round(3).ravel().tolist()
     return out
 
@@ -130,6 +142,13 @@ def build(name, body_path, sight=blender_clear, meet=car_fit.blender_meet):
     for m in right:
         every.setdefault(f"right {m.name.replace('left ', '')}", []).append(m)
     cut = car_fit.clashes({name: join(own) for name, own in every.items()}, meet)
+    # The upper sheet is visible on both sides. A seat lining can meet an inner wheel tub,
+    # but must never come out through the metal above the arches.
+    skin = next(m for m in body if m.name == "body")
+    coat = car_outside.pick(skin, skin.v[skin.f, 1].min(1) > c.tyre_r * 2 + .05)
+    for m in (*pair, *right):
+        if m.name in ("rear pillar", "side panel", "middle pillar", "door card") and meet(m, coat):
+            cut.append((m.name, "outer sheet"))
     if cut:
         raise ValueError(f"Parts of {name} cut into each other: {cut}")
     clear_way = sight([*whole, *body, *pair, *right, *(w for w, _ in wheel)])
