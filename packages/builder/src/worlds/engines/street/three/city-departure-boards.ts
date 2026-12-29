@@ -9,7 +9,7 @@ import { BERLIN_SBAHN_BOARD_THEME, type DepartureBoardMount } from "./station-de
 
 export type { DepartureBoardMount };
 
-const BERLIN_TERMINI: Readonly<Record<string, readonly [forward: string, reverse: string]>> = {
+export const BERLIN_TERMINI: Readonly<Record<string, readonly [forward: string, reverse: string]>> = {
   "line-s1": ["Oranienburg", "Wannsee"],
   "line-s3": ["Spandau", "Erkner"],
   "line-s5": ["Westkreuz", "Strausberg Nord"],

@@ -6,7 +6,7 @@ import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { BIR_HAKEIM_PLAN } from "../layout/paris-bir-hakeim-plan.ts";
 import { worldToBirHakeimLocal } from "../layout/paris-bir-hakeim-track.ts";
 import { hallOpen } from "../three/station-place-glb.ts";
-import { lightFriedrichstrasse } from "../three/berlin-friedrichstrasse-model.ts";
+import { lightStations } from "../three/berlin-station-models.ts";
 import { birHakeimHall, type BirHakeimFrame } from "../three/station-place-paris.ts";
 
 export { hallOpen };
@@ -40,4 +40,4 @@ export function lightHall(items: TrafficInstance[], map: CityMap | undefined, gl
 
 /** The same for every authored hall of a city. */
 export const lightHalls = (items: TrafficInstance[], map: CityMap | undefined, glow: number): TrafficInstance[] =>
-  lightFriedrichstrasse(lightHall(items, map, glow), map, glow);
+  lightStations(lightHall(items, map, glow), map, glow);

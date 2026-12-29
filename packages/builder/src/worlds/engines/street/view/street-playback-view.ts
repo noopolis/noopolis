@@ -15,7 +15,7 @@ import { streetActorAt, streetVehicleAt } from "../three/street-vehicle-picking.
 import { activeLandmarkNightEffects } from "../three/city-landmark-effects.ts";
 import { berlinHbfGlbDraws } from "../three/berlin-hbf-glb.ts";
 import { hbfReplacedKeys } from "../three/berlin-hbf-platforms.ts";
-import { FRIEDRICHSTRASSE, friedrichstrasseGlbDraws, friedrichstrasseReplacedKeys } from "../three/berlin-friedrichstrasse-model.ts";
+import { stationGlbDraws, stationsReplacedKeys } from "../three/berlin-station-models.ts";
 import { withoutSurveyedStops } from "../three/city-survey.ts";
 import { hallOpen, stationPlaceGlbDraws } from "../three/station-place-glb.ts";
 import { hallFarBody } from "../three/station-hall-far.ts";
@@ -194,9 +194,9 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const viewer = camera.perspective?.viewer;
     live.prepare(cut, viewer);
     const cityMap = city.mapCity ? cityMapFor(city.mapCity, city.mapArea) : undefined;
-    const landmarkModels = [...berlinHbfGlbDraws(cityMap, camera, cut?.id, cut?.inside?.index), ...friedrichstrasseGlbDraws(cityMap, camera), ...stationPlaceGlbDraws(cityMap, camera)];
+    const landmarkModels = [...berlinHbfGlbDraws(cityMap, camera, cut?.id, cut?.inside?.index), ...stationGlbDraws(cityMap, camera), ...stationPlaceGlbDraws(cityMap, camera)];
     const ready = (owner: string): boolean => landmarkModels.some(m => m.owner === owner && painter.landmarkReady?.(m.id)), hbfGlbReady = ready("hauptbahnhof");
-    const replacedKeys = [...(hbfGlbReady && cityMap ? hbfReplacedKeys(cityMap) : []), ...(ready(FRIEDRICHSTRASSE) && cityMap ? friedrichstrasseReplacedKeys(cityMap) : [])];
+    const replacedKeys = [...(hbfGlbReady && cityMap ? hbfReplacedKeys(cityMap) : []), ...stationsReplacedKeys(cityMap, ready)];
     const drawn = live.traffic(cut, camera, ui.selected, hbfGlbReady);
     traffic = viewer ? drawn.items.filter(item => item.id !== viewer && item.body?.id !== viewer) : drawn.items;
     entities = trafficEntities(traffic);
