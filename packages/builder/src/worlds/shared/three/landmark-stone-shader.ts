@@ -176,14 +176,15 @@ void main(){
   sunBiasScale=1.8;
   vec3 ink=paintAt(kind,seed,own,shine);
   bool niche=(kind==PLASTER||kind==RELIEF)&&vOwn.x>16.45&&vOwn.x<17.75&&abs(abs(vOwn.z)-9.25)<.78&&vOwn.y<6.35;
-  if(niche&&kind==PLASTER)ink*=vec3(1.,.92,.80);
+  if(niche&&kind==PLASTER)ink*=vec3(1.,.94,.85);
+  if(!niche&&kind==RELIEF)ink*=.88;
   vec3 lit=sunShade(ink,N,false,shadowVis);
   // The sun comes past the building or not at all; only the light of the sky thins out behind columns and under cornices.
   float direct=sunShadowParams.x<-.5?0.:clamp(max(dot(N,sunDir),0.)*2.2,0.,1.)*shadowVis*sunGrade.x*(1.-nightGlow);
   // At the foot of a recess the last light is warm bounce. On carved faces keep the local modelling.
   float open=mix(.085,1.,smoothstep(.025,.75,vOpen));
   // The short recesses beside the east porch exchange light with the pale stone jambs.
-  if(niche)open=kind==PLASTER?.32+.45*open:.24+.46*open;
+  if(niche)open=kind==PLASTER?.415+.42*open:.265+.35*open;
   float fill=mix(open,1.,direct*.93);
   lit*=mix(vec3(1.05,.97,.88),vec3(1.),fill)*fill;
   float facing=clamp(dot(N,V),0.,1.),rim=pow(1.-facing,3.);
@@ -229,7 +230,7 @@ void main(){
     vec3 flood=FLOODLIGHT*power*nightGlow;
     if(kind==GLASS){
       float glow=.34+.66*smoothstep(.31,.67,hash(floor(vec2(along*.33,h*.19))));
-      c+=vec3(1.,.87,.64)*glow*nightGlow*(tower?.19:.82);
+      c+=vec3(1.,.87,.64)*glow*nightGlow*(tower?.255:.82);
     }else c+=ink*flood/(1.+power*.19);
   }
   fragColor=vec4(skyTint(c),1.);

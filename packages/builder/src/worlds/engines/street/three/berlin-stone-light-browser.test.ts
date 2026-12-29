@@ -51,11 +51,11 @@ test("a stone portico keeps deep shade, mirrors the sky, lights the stair and wa
         wall: nightFace("stone", 12, 0), foot: nightFace("stone", 12, 0, 0),
         back: [nightFace("plaster", -13, 0), nightFace("plaster", -13, 2.36)],
         marble: [sample("marble", .05, 1)[0]!, sample("marble", .9, 1)[0]!],
-        coast: [90, 101, 112, 123, 135].map((x) => sample("square", 0, 1, 0, x)[2]!),
+        coast: [90, 101, 112, 123, 135].map((x) => sample("square", .2, 1, 0, x)[2]!),
         porch: [23, 67].map((x) => nightFace("square", x, -86)),
         dark: sample("stone", .05), light: sample("stone", .83), sky: sample("glass", .68, 0, -.5),
-        street: sample("glass", .68, 0, .5), step: sample("step", .48, 1), pool: sample("square", 0, 1),
-        away: sample("square", 0, 1, 0, 200), day: sample("square", 0),
+        street: sample("glass", .68, 0, .5), step: sample("step", .48, 1), pool: sample("square", .2, 1),
+        unlit: sample("square", 0, 1, 0, -4), away: sample("square", .2, 1, 0, 200), day: sample("square", 0),
       };
       gl.deleteProgram(program);
       return result;
@@ -65,6 +65,7 @@ test("a stone portico keeps deep shade, mirrors the sky, lights the stair and wa
     expect(measures.step[0]!).toBeGreaterThan(30);
     expect(measures.pool[0]!).toBeGreaterThan(measures.pool[2]!);
     expect(measures.day).toEqual(measures.away);
+    expect(measures.unlit).toEqual(measures.away);
     expect(measures.frontGlass).toBeGreaterThan(35);
     expect(measures.column).toBeGreaterThan(measures.wall);
     expect(measures.foot).toBeGreaterThan(12);

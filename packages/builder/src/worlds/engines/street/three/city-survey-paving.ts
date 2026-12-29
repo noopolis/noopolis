@@ -187,7 +187,7 @@ const PATCHES: readonly (readonly [find: string, put: string])[] = [
   // The paving's own function, before the shader's body.
   ["void main(){\n  vec2 p=world.xz,", chunk + "void main(){\n  vec2 p=world.xz,"],
   ["  float px=max(length(fwidth(p)),1e-4);", "  float px=max(length(fwidth(p)),1e-4);\n  squareWide=fwidth(onSquare(p));"],
-  ["  fragColor=vec4(skyTint(lit),1.);", `  if(nightGlow>0.&&code!=1.)lit=squareSpill(lit,c,onSquare(p),nightGlow);
+  ["  fragColor=vec4(skyTint(lit),1.);", `  if(nightGlow>0.&&code!=1.)lit=squareSpill(lit,c,onSquare(p),nightGlow,lamp.x);
   fragColor=vec4(skyTint(lit),1.);`],
   // Surveyed codes skip the older patterns and their normal maps.
   ["  if(code<.5){\n    c*=.94", "  bool surveyed=code>23.5;\n  if(surveyed){\n  }else if(code<.5){\n    c*=.94"],

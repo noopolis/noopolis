@@ -14,7 +14,7 @@ export function stoneLightProbe(spill: string) {
         }`;
   const shader = stoneFragmentShader.replace("void main(){", spill + `
         void main(){
-          if(vKind.x<0){fragColor=vec4(squareSpill(vec3(.05,.07,.17),vec3(.5),vOwn.xz,nightGlow),1.);return;}
+          if(vKind.x<0){fragColor=vec4(squareSpill(vec3(.05,.07,.17),vec3(.5),vOwn.xz,nightGlow,vOpen),1.);return;}
         `);
   return { vertex, shader, names: STONE_FINISHES.map(([name]) => name) };
 }

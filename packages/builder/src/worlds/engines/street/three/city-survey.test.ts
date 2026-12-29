@@ -27,7 +27,7 @@ test("other looks and other cities ask for no survey and draw as before", () => 
 test("the surveyed paving finds every place it changes in the detailed ground shader", () => {
   const patched = surveyGround(groundDetailedFragmentShader);
   expect(patched).toContain("surveyPaving(c,u,p,px,grain,surfN,surfRough)");
-  expect(patched).toContain("if(nightGlow>0.&&code!=1.)lit=squareSpill(lit,c,onSquare(p),nightGlow);");
+  expect(patched).toContain("if(nightGlow>0.&&code!=1.)lit=squareSpill(lit,c,onSquare(p),nightGlow,lamp.x);");
   expect(() => surveyGround(patched.replace("void main", "void other"))).toThrow(/no longer holds/);
   // Surveyed codes lie past the shader's own.
   expect(Math.min(...Object.values(SurveySurface))).toBeGreaterThan(23);
