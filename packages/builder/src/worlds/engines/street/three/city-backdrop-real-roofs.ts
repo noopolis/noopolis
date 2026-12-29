@@ -56,7 +56,10 @@ export function* drawRealRoofInSteps(sink: BackdropSink, model: RoofModel, rings
       // Upright, a low step turned from the sun is a dark crack in a light roof: it leans out like the fillet that
       // carries the covering up over such a step, wherever its foot stays on the house.
       const lean = (q: Point2, high: number): Point2 => [q[0] + dz / length * high, q[1] - dx / length * high];
-      const feet = [lean(p, hi[0] - lo[0]), lean(r, hi[1] - lo[1])] as const, [fp, fr] = low && feet.every((q, i) => inFootprint(q.map((v, k) => v + 0.02 * (feet[1 - i]![k]! - v)) as unknown as Point2, rings)) ? feet : [p, r];
+      const lp = lean(p, hi[0] - lo[0]), lr = lean(r, hi[1] - lo[1]);
+      // Read a hair inside its ends, which may lie on the house's own walls.
+      const inside = ([ax, az]: Point2, [bx, bz]: Point2): boolean => inFootprint([ax + 0.02 * (bx - ax), az + 0.02 * (bz - az)], rings);
+      const [fp, fr] = low && inside(lp, lr) && inside(lr, lp) ? [lp, lr] : [p, r];
       const p0 = [fp[0], lo[0], fp[1]] as const, r0 = [fr[0], lo[1], fr[1]] as const;
       const r1 = [r[0], tallR ? hi[1] : lo[1], r[1]] as const, p1 = [p[0], tallP ? hi[0] : lo[0], p[1]] as const;
       if (tallR) sink.triangle(p0, r0, r1, color, light);
