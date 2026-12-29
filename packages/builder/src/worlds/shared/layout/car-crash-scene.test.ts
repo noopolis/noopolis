@@ -1,7 +1,7 @@
 // What stands around a crash: cars behind stop with a gap, nobody stands in the way of the cars, pieces come to lie.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { clearOfCrash, crashDistance, crashPieces, crashPose, followCar } from "./car-crash-scene.ts";
+import { clearOfCrash, crashDistance, crashPieces, crashPose, crashStains, followCar } from "./car-crash-scene.ts";
 import { crash } from "./car-crash.ts";
 import type { CarBody } from "./car-shell.ts";
 
@@ -32,4 +32,19 @@ test("the pieces fly from the car, come to lie on the road and are the same each
   assert.ok(pieces.length > 60 && pieces.length < 1200, String(pieces.length));
   assert.deepEqual(crashPieces(run, [body, body]), pieces);
   for (const { from, to, start } of pieces) assert.ok(start >= run.contact && to[1] < .05 && Math.hypot(to[0] - from[0], to[2] - from[2]) < 14);
+});
+
+test("riders are thrown into their belts for a moment and sit back again; the one that is hit from behind goes back first", () => {
+  const wall = crash({ cars: [{ body, at: [0, -8], heading: 0, speed: 13 }], things: [{ at: [0, 1], half: [4, 1], heading: 0 }], seed: 5 }), ahead = (made: typeof run, i: number, t: number): number => crashPose(made, i, made.contact + t).jerk[0];
+  const times = Array.from({ length: 60 }, (_, i) => i / 60), far = times.map((t) => ahead(wall, 0, t)), most = Math.max(...far);
+  assert.ok(most > .1 && most <= .24 && far.indexOf(most) / 60 < .2, `${most.toFixed(2)} m ahead after ${far.indexOf(most) / 60} s`);
+  assert.ok(Math.abs(ahead(wall, 0, .9)) < .02 && Math.abs(ahead(wall, 0, -.2)) < .002);
+  assert.ok(times.find((t) => ahead(run, 1, t) < -.01)! < (times.find((t) => ahead(run, 1, t) > .01) ?? 1));
+});
+
+test("a stain grows only under a front pushed in as far as the radiator", () => {
+  const into = (speed: number) => { const made = crash({ cars: [{ body, at: [0, -8], heading: 0, speed }], things: [{ at: [0, 1], half: [4, 1], heading: 0 }], seed: 5 }); return { made, stains: crashStains(made, [body]) }; };
+  const { made, stains: [stain] } = into(13), end = crashPose(made, 0, made.rest);
+  assert.ok(stain!.start > made.contact && Math.abs(stain!.at[0] - end.x) < .5 && stain!.at[1] > end.z + .6 && stain!.at[1] < end.z + body.nose);
+  assert.equal(into(5).stains.length, 0);
 });

@@ -1,6 +1,6 @@
 // The outline of a car seen from above and how its sheets give way: a ring of stations around the body, each pushed in
-// for good by what hit it (car-crash.ts), and where every point of the car goes when its ring is pushed in. Metres in the
-// car's own frame: x to its left, y up, z ahead. Pure and free of three.js: the same dents in every look and replay.
+// for good by what hit it (car-crash.ts), and how deep each face of the car is pushed in. Metres in the car's own frame:
+// x to its left, y up, z ahead. Pure and free of three.js: the same dents in every look and replay.
 
 /** A car's body from above: half its width, how far nose and tail reach, its mass (kg) and its axles. */
 export interface CarBody { readonly half: number; readonly nose: number; readonly tail: number; readonly mass: number; readonly axles: readonly [front: number, rear: number]; readonly track: number }
@@ -51,18 +51,18 @@ export function carPlaceOf(ring: Outline, x: number, z: number, out: { at: numbe
 export interface CarWreck { readonly crush: Float32Array; readonly way: Float32Array; readonly high: Float32Array; readonly broken: readonly CarBreak[]; readonly seed: number }
 export type CarBreak = "headlight-left" | "headlight-right" | "taillight-left" | "taillight-right" | "windscreen" | "rear-window" | "side-window-left" | "side-window-right" | "mirror-left" | "mirror-right";
 
-const ease = (t: number): number => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 /** A value between two stations. */
 export const crushAt = (values: ArrayLike<number>, at: number): number => {
   const k = Math.floor(at) % CAR_STATIONS, t = at - Math.floor(at);
   return values[k]! * (1 - t) + values[(k + 1) % CAR_STATIONS]! * t;
 };
 
-// A face of the car as the push sees it: how far it is pushed in along its width, and up to which height.
-interface Face { readonly surface: Float64Array; readonly push: Float64Array; readonly high: Float64Array; readonly most: number }
+/** A face of the car as the push sees it: how far it is pushed in along its width, and up to which height. */
+export interface Face { readonly surface: Float64Array; readonly push: Float64Array; readonly high: Float64Array; readonly most: number }
 const STEPS = 48;
 
-function face(ring: Outline, { crush, way, high }: CarWreck, wide: 0 | 1, sign: 1 | -1, low: number, up: number): Face {
+/** The face of a wreck seen along x (`wide` 1) or z (0) from the side of `sign`, from `low` to `up` across. */
+export function carFace(ring: Outline, { crush, way, high }: CarWreck, wide: 0 | 1, sign: 1 | -1, low: number, up: number): Face {
   const surface = new Float64Array(STEPS + 1), push = new Float64Array(STEPS + 1), top = new Float64Array(STEPS + 1), deep = 1 - wide;
   for (let i = 0; i <= STEPS; i++) {
     const u = low + (up - low) * i / STEPS;
@@ -81,40 +81,5 @@ function face(ring: Outline, { crush, way, high }: CarWreck, wide: 0 | 1, sign: 
   }
   return { surface, push, high: top, most: Math.max(...push) };
 }
-const along = (values: Float64Array, t: number): number => { const at = Math.max(0, Math.min(STEPS - 1e-6, t * STEPS)), k = Math.floor(at); return values[k]! + (values[k + 1]! - values[k]!) * (at - k); };
-/** A fold of sheet: straight flanks and a tight ridge, 1 to -1. */
-const fold = (t: number): number => { const f = Math.abs((t - Math.floor(t)) * 4 - 2) - 1; return f * (1.25 - .25 * f * f); };
-
-/** How high a bonnet stands along the dent, 0 at its lip to 1 at its hinges: two flat halves with a hard fold between them,
- * which runs a little aslant and is lower at the wings, and a second small fold behind the lip. */
-const ridge = (inner: number, side: number): number => {
-  const top = .46 + .07 * side, tent = inner < top ? inner / top : Math.max(0, 1 - (inner - top) / (.98 - top));
-  return tent * (1 - .30 * side * side) + .16 * Math.max(0, 1 - Math.abs(inner - .17 + .05 * side) / .07);
-};
-
-/** Says where any point of a car goes once it is wrecked: the way it moves goes to `out`; false where nothing moves. */
-export function carDent(wreck: CarWreck, body: CarBody): (x: number, y: number, z: number, out: [number, number, number]) => boolean {
-  const ring = carOutline(body), { half, nose, tail } = body, p = wreck.seed % 97 / 97;
-  const faces = [face(ring, wreck, 0, 1, -half, half), face(ring, wreck, 0, -1, -half, half), face(ring, wreck, 1, 1, tail, nose), face(ring, wreck, 1, -1, tail, nose)] as const;
-  return (x, y, z, out) => {
-    out[0] = out[1] = out[2] = 0;
-    let any = false;
-    for (let f = 0; f < 4; f++) {
-      const { surface, push, high, most } = faces[f]!, ends = f < 2, sign = f % 2 ? -1 : 1;
-      if (most < .004) continue;
-      const u = ends ? x : z, t = ends ? (x + half) / (2 * half) : (z - tail) / (nose - tail), c = along(push, t);
-      if (c < .002) continue;
-      const deep = along(surface, t) - (ends ? z : x) * sign, zone = .32 + 1.62 * c, inner = Math.max(0, deep) / zone; // More than the dent, so that no sheet folds through another.
-      if (inner >= 1) continue;
-      any = true;
-      const under = 1 - .72 * ease((y - along(high, t) + .12) / .4), give = 1 - ease(inner), crumple = Math.min(1, c / .22) * give * ease(inner * 5 + .25), flat = ease((y - .60) / .14);
-      const across = fold(deep * 2.3 + .35 * Math.sin(u * 3.1 + p * 6) + p), slant = fold(u * 1.35 + deep * 1.1 * (u > 0 ? 1 : -1) + p * 3.7), waves = across * .55 + slant * .30 + fold(deep * 6.1 - u * 2.7 + p * 5.3) * .28;
-      const inward = c * give * under + waves * .020 * crumple * (1 - .5 * flat);
-      // The bonnet and the boot lid break upward in the middle of what is left of them; wings and doors bow outward.
-      const rise = ends ? flat * under * (c * (sign > 0 ? .42 : .2) * ridge(inner, x / half) + waves * .042 * crumple) : waves * .012 * crumple * flat;
-      out[1] += Math.max(rise, -.05);
-      if (ends) { out[2] -= sign * inward; out[0] += Math.sign(x) * ease((Math.abs(x) - half * .72) / (half * .2)) * (c * .10 * Math.sin(Math.PI * Math.min(1, inner)) + slant * .012 * crumple); } else out[0] -= sign * inward;
-    }
-    return any;
-  };
-}
+/** A value of a face at a share of its width. */
+export const acrossFace = (values: Float64Array, t: number): number => { const at = Math.max(0, Math.min(STEPS - 1e-6, t * STEPS)), k = Math.floor(at); return values[k]! + (values[k + 1]! - values[k]!) * (at - k); };

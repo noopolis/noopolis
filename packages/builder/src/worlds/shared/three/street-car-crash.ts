@@ -1,12 +1,13 @@
-// A car after its crash (layout/car-crash.ts): the parts of its model are cut fine where the sheet gives way, every
-// corner goes where the dent puts it (layout/car-shell.ts) and gets the slope of the new sheet, wheels are pushed as a
-// whole, and what broke is gone: side glass falls out, a windscreen cracks and stays, lamps lose their lens. Worked out
-// once a car and level, on the processor; while the dent grows, only the corners move between before and after.
+// A car after its crash (layout/car-crash.ts): its sheets are cut along the lines they fold on (layout/car-panels.ts), every
+// corner goes where its sheet goes, and a fold keeps a hard edge. Wheels and lamps are pushed as a whole, and what broke
+// is gone: side glass falls out, a windscreen cracks and stays, lamps lose their lens. Worked out once a car and level, on
+// the processor; while the dent grows, only the corners move between before and after.
 import { BufferAttribute, BufferGeometry } from "three";
-import { carDent, type CarBody, type CarWreck } from "../layout/index.ts";
+import { CarFolds, type CarBody, type CarPanel, type CarWreck } from "../layout/index.ts";
 import type { StreetCarPlacement } from "./street-car-catalog.ts";
 import type { CarModel } from "./street-car-models.ts";
 import * as closeCar from "./street-car-close.ts";
+import { cornersOf, cutAlong, halve, type Corners } from "./street-car-cut.ts";
 import { clearCarPart, streetCarPart } from "./street-car-paint.ts";
 
 /** A bent model, how much its nose and its tail are shorter now (m), and the call that shows it with that share of its dent, 0 to 1. */
@@ -14,120 +15,174 @@ export interface BentCar extends CarModel { readonly lost: readonly [nose: numbe
 
 const rowOf = (name: string): number => streetCarPart(name, closeCar);
 const rows = (...names: string[]): ReadonlySet<number> => new Set(names.map(rowOf));
-const WHEEL = rows("car_tyre", "car_rim", "car_disc", "car_steel", "car_red"), LENS = rowOf("car_lens"), CRACKED = rowOf("car_cracked");
-const LAMP = rows("car_headlight", "car_taillight", "car_amber", "car_reverse"), EMPTY = rowOf("car_bowl_dark"), DARK = rowOf("car_trim");
-// Longer edges than this (m) are halved where the sheet bends, so many times at most.
-const FINE = .055, HALVINGS = 5, SLIP = .004;
+const WHEEL = rows("car_tyre", "car_rim", "car_disc", "car_steel", "car_red"), LENS = rowOf("car_lens"), CRACKED = rowOf("car_cracked"), RED = rowOf("car_taillight"), PAINT = rowOf("car_paint");
+const LAMP = rows("car_headlight", "car_taillight", "car_amber", "car_reverse", "car_lens", "car_bowl", "car_bowl_amber", "car_bowl_dark", "car_bulb"), EMPTY = rowOf("car_bowl_dark"), DARK = rowOf("car_trim");
+// What is part of a sheet and folds with it: paint, the rubber in its gaps, strips and plates.
+const SHEET = rows("car_paint", "car_trim", "car_rubber", "car_chrome", "car_plate_yellow", "car_plate_blue", "car_plate_right");
+const SHEETS = ["inner", "bonnet", "wing", "door", "quarter", "hatch", "front-bumper", "front-loose", "rear-bumper", "rear-loose"] as const satisfies readonly CarPanel[];
+const LAMPS = SHEETS.length, WHEELS = LAMPS + 1, INNER = 0, QUARTER = 4, HATCH = 5;
+// Where the middle of a headlamp is, as shares of half the width and of the nose, and how high (m).
+const LAMP_AT = [.63, .615, .875] as const;
+// Edges longer than this (m) are halved where the sheet bends; slopes that differ more than this cosine make a hard edge.
+const FINE = .13, HARD = .97;
+// Where a head or the wheel hits the windscreen: beside the middle and up (m), and the way up along the pane.
+const BLOW = [.30, 1.16, .50] as const, PANE = [.438, -.899] as const;
 
-interface Corners { position: number[]; normal: number[]; part: number[]; light: number[] | null; index: number[] }
+const noise = (x: number, y: number, z: number): number => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
 
-function cornersOf(geometry: BufferGeometry): Corners {
-  const at = (name: string): number[] => Array.from(geometry.getAttribute(name).array);
-  return { position: at("position"), normal: at("normal"), part: at("carPart"), light: geometry.hasAttribute("carLight") ? at("carLight") : null, index: Array.from(geometry.getIndex()!.array) };
-}
-
-/** Halves the long edges of the triangles that `moves` names. Two sheets that share an edge halve it at the same place. */
-function refine(c: Corners, moves: (corner: number) => boolean): void {
-  for (let pass = 0; pass < HALVINGS; pass++) {
-    const halves = new Map<number, number>(), size = c.position.length / 3 + 1, out: number[] = [];
-    const long = (a: number, b: number): boolean => Math.hypot(c.position[a * 3]! - c.position[b * 3]!, c.position[a * 3 + 1]! - c.position[b * 3 + 1]!, c.position[a * 3 + 2]! - c.position[b * 3 + 2]!) > FINE && (moves(a) || moves(b));
-    const half = (a: number, b: number): number => {
-      const key = Math.min(a, b) * size * 4 + Math.max(a, b), known = halves.get(key);
-      if (known !== undefined) return known;
-      const at = c.position.length / 3;
-      for (let i = 0; i < 3; i++) c.position.push((c.position[a * 3 + i]! + c.position[b * 3 + i]!) / 2);
-      for (let i = 0; i < 4; i++) { c.normal.push((c.normal[a * 4 + i]! + c.normal[b * 4 + i]!) / 2); c.light?.push((c.light[a * 4 + i]! + c.light[b * 4 + i]!) / 2); }
-      c.part.push(c.part[a]!);
-      halves.set(key, at);
-      return at;
-    };
-    for (let i = 0; i < c.index.length; i += 3) {
-      const v = [c.index[i]!, c.index[i + 1]!, c.index[i + 2]!] as const, cut = [long(v[0], v[1]), long(v[1], v[2]), long(v[2], v[0])], many = cut.filter(Boolean).length;
-      if (!many) { out.push(...v); continue; }
-      // Turned so that the first edge is cut, and with two cuts the last one is not.
-      const turn = many === 1 ? cut.indexOf(true) : many === 2 ? (cut.indexOf(false) + 1) % 3 : 0, [a, b, d] = [v[turn]!, v[(turn + 1) % 3]!, v[(turn + 2) % 3]!], ab = half(a, b);
-      if (many === 1) { out.push(a, ab, d, ab, b, d); continue; }
-      const bd = half(b, d);
-      if (many === 2) { out.push(ab, b, bd, a, ab, bd, a, bd, d); continue; }
-      const da = half(d, a);
-      out.push(a, ab, da, ab, b, bd, da, bd, d, ab, bd, da);
-    }
-    c.index = out;
-    if (!halves.size) return;
+/** Gives every triangle its sheet. */
+function sort(c: Corners, folds: CarFolds): void {
+  const { index, position, part, normal } = c;
+  for (let i = 0; i < index.length; i += 4) {
+    const v = [index[i]!, index[i + 1]!, index[i + 2]!] as const, row = part[v[0]]!, mid = (k: number): number => (position[v[0] * 3 + k]! + position[v[1] * 3 + k]! + position[v[2] * 3 + k]!) / 3, x = mid(0), y = mid(1), z = mid(2);
+    index[i + 3] = WHEEL.has(row) && y < .62 ? WHEELS : LAMP.has(row) && z > 1.4 ? LAMPS : LAMP.has(row) && z < -1.2 ? QUARTER
+      : SHEET.has(row) && (row === PAINT || Math.abs(x) > .62 || Math.abs(z) > 1.45) ? SHEETS.indexOf(folds.panel(x, y, z)) : clearCarPart(row, closeCar) && z < -1.2 && normal[v[0] * 4 + 2]! < -30 ? HATCH : INNER;
   }
 }
 
-const noise = (x: number, y: number, z: number): number => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
+/** The dark things under a bonnet, seen where it stands open: the wall before the cabin, engine, battery and radiator. */
+function bay(c: Corners): void {
+  const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, row: number): void => {
+    if (x1 - x0 > .16) { const half = (x0 + x1) / 2; box(x0, half, y0, y1, z0, z1, row); box(half, x1, y0, y1, z0, z1, row); return; } // Short, so that it can bend.
+    for (let side = 0; side < 6; side++) {
+      const k = side >> 1, up = side & 1, at = c.part.length, p = (k + 1) % 3, q = (k + 2) % 3, low = [x0, y0, z0], high = [x1, y1, z1];
+      for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]] as const) {
+        const v = [0, 0, 0]; v[k] = up ? high[k]! : low[k]!; v[p] = a ? high[p]! : low[p]!; v[q] = b ? high[q]! : low[q]!;
+        c.position.push(...v); c.normal.push(k === 0 ? up * 254 - 127 : 0, k === 1 ? up * 254 - 127 : 0, k === 2 ? up * 254 - 127 : 0, 0); c.part.push(row); c.light?.push(128, 220, 128, 110);
+      }
+      c.index.push(...(up ? [at, at + 1, at + 2, INNER, at, at + 2, at + 3, INNER] : [at, at + 2, at + 1, INNER, at, at + 3, at + 2, INNER]));
+    }
+  };
+  const steel = c.light ? rowOf("car_steel") : DARK, black = c.light ? rowOf("car_rubber") : DARK;
+  box(-.62, .62, .28, .86, .97, 1, black); box(-.36, .22, .30, .66, 1.16, 1.52, black); box(-.30, .10, .66, .71, 1.22, 1.44, steel); box(.34, .54, .44, .68, 1.06, 1.30, black);
+  box(-.34, .30, .26, .58, 1.54, 1.58, black); box(-.60, -.40, .40, .69, 1.08, 1.40, black); box(-.62, .62, .20, .27, 1, 1.72, black);
+}
 
 /** Takes away or darkens what broke. */
 function shatter(c: Corners, { broken, seed }: CarWreck, { half }: CarBody): void {
   const gone = new Set(broken), kept: number[] = [];
-  for (let i = 0; i < c.index.length; i += 3) {
+  for (let i = 0; i < c.index.length; i += 4) {
     const v = [c.index[i]!, c.index[i + 1]!, c.index[i + 2]!], row = c.part[v[0]!]!, mid = (k: number): number => (c.position[v[0]! * 3 + k]! + c.position[v[1]! * 3 + k]! + c.position[v[2]! * 3 + k]!) / 3;
     const x = mid(0), y = mid(1), z = mid(2), side = x > 0 ? "left" : "right", nx = c.normal[v[0]! * 4]! / 127, nz = c.normal[v[0]! * 4 + 2]! / 127;
-    // Lamps break in pieces: a few stay in the frame.
-    const lamp = row === LENS || LAMP.has(row), piece = noise(Math.floor(x * 32) + seed % 91, Math.floor(y * 32), Math.floor(z * 32));
-    if (lamp && Math.abs(z) > half && gone.has(`${z > 0 ? "head" : "tail"}light-${side}`) && piece > .22) {
+    // Lamps break in large shards: some stay in the frame, and a tail lamp keeps its upper end.
+    const lamp = LAMP.has(row) && Math.abs(z) > half && gone.has(`${z > 0 ? "head" : "tail"}light-${side}`), shard = noise(Math.floor(x * 13 + y * 5) + seed % 91, Math.floor(y * 14 - x * 4), 0);
+    if (lamp && (row === LENS || row === RED || !c.light) && shard > (z > 0 ? .22 : .45) && !(z < 0 && y > 1.05)) {
       if (row === LENS) continue;
       for (const corner of v) c.part[corner] = c.light ? EMPTY : DARK;
     } else if (clearCarPart(row, closeCar) && row !== LENS) {
       if (Math.abs(nx) > .7 ? gone.has(`side-window-${side}`) : nz < 0 && gone.has("rear-window")) continue;
       if (c.light && nz > .2 && Math.abs(nx) <= .7 && gone.has("windscreen")) for (const corner of v) c.part[corner] = CRACKED;
     }
-    kept.push(...v);
+    kept.push(...v, c.index[i + 3]!);
   }
   c.index = kept;
 }
 
-function bent(source: BufferGeometry, wreck: CarWreck, body: CarBody): Pick<BentCar, "lost" | "grow"> & { geometry: BufferGeometry } {
-  const c = cornersOf(source), moved: [number, number, number] = [0, 0, 0], dent = carDent(wreck, body), put = (x: number, y: number, z: number): boolean => dent(x, y, z, moved);
-  const known: (boolean | undefined)[] = [], moves = (corner: number): boolean => known[corner] ??= !WHEEL.has(c.part[corner]!) && put(c.position[corner * 3]!, c.position[corner * 3 + 1]!, c.position[corner * 3 + 2]!);
-  refine(c, moves);
-  shatter(c, wreck, body);
-  const from = Float32Array.from(c.position), to = from.slice(), normal = Int8Array.from(c.normal), flat = normal.slice(), n = from.length / 3;
-  // Each wheel goes with its hub, toed and leaned by the push.
+type Triple = [number, number, number];
+type Turn = (x: number, y: number, z: number, out: Triple, slope?: boolean) => void;
+/** Moves a part as a whole: it leans about z, turns about y and goes along. */
+const stiff = (x: number, y: number, z: number, [dx, dy, dz]: readonly number[], turn: number, lean: number): Turn => {
+  const ct = Math.cos(turn), st = Math.sin(turn), cl = Math.cos(lean), sl = Math.sin(lean);
+  return (px, py, pz, out, slope) => {
+    const a = slope ? px : px - x, b = slope ? py : py - y, c = slope ? pz : pz - z, ax = a * cl - b * sl, ay = a * sl + b * cl;
+    out[0] = ax * ct + c * st; out[1] = ay; out[2] = c * ct - ax * st;
+    if (!slope) { out[0] += x + dx!; out[1] += y + dy!; out[2] += z + dz!; }
+  };
+};
+
+/** The wheels with their hubs, toed and leaned by the push, and the headlamps in their frames. */
+function solids(folds: CarFolds, body: CarBody, seed: number): (sheet: number, x: number, y: number, z: number) => Turn | null {
+  const moved: Triple = [0, 0, 0];
   const hubs = [0, 1, 2, 3].map((i) => {
-    const x = (i % 2 ? -1 : 1) * (body.track / 2), z = body.axles[i < 2 ? 0 : 1];
-    put(x, .5, z);
-    const push = [moved[0] * .8, moved[2] * .8] as const, hard = Math.hypot(moved[0], moved[2]);
-    return { x, z, push, toe: hard > .05 ? (i % 2 ? 1 : -1) * Math.min(.42, hard * .9) * (moved[2] < 0 ? -1 : 1) : 0, lean: hard > .05 ? (i % 2 ? 1 : -1) * Math.min(.22, hard * .5) : 0 };
+    const s = i % 2 ? -1 : 1, x = s * body.track / 2, z = body.axles[i < 2 ? 0 : 1];
+    folds.move("inner", x, .5, z, moved);
+    const hard = Math.hypot(moved[0], moved[2]);
+    return { x, z, turn: hard > .03 ? stiff(x, .3, z, [moved[0] * .8, 0, moved[2] * .8], s * Math.min(.42, hard * .9 + .08) * (moved[2] < 0 ? -1 : 1), s * Math.min(.22, hard * .5 + .04)) : null };
   });
-  for (let i = 0; i < n; i++) {
-    const o = i * 3, x = from[o]!, y = from[o + 1]!, z = from[o + 2]!, row = c.part[i]!;
-    if (WHEEL.has(row) && y < .62) {
-      const hub = hubs.find((h) => Math.hypot(z - h.z, y - .3) < .33 && Math.abs(x - h.x) < .16);
-      if (hub) {
-        const co = Math.cos(hub.toe), si = Math.sin(hub.toe), cl = Math.cos(hub.lean), sl = Math.sin(hub.lean);
-        const turn = (vx: number, vy: number, vz: number): [number, number, number] => { const ax = vx * cl - vy * sl, ay = vx * sl + vy * cl; return [ax * co + vz * si, ay, vz * co - ax * si]; };
-        const [ax, ay, az] = turn(x - hub.x, y - .02, z - hub.z), [bx, by, bz] = turn(normal[i * 4]!, normal[i * 4 + 1]!, normal[i * 4 + 2]!);
-        to[o] = hub.x + hub.push[0] + ax; to[o + 1] = ay + .02; to[o + 2] = hub.z + hub.push[1] + az;
-        normal[i * 4] = Math.round(bx); normal[i * 4 + 1] = Math.round(by); normal[i * 4 + 2] = Math.round(bz);
-        continue;
+  const lamps = [1, -1].map((s) => {
+    const [ax, y, az] = LAMP_AT, x = s * ax * body.half, z = az * body.nose, near: Triple = [0, 0, 0], far: Triple = [0, 0, 0];
+    folds.move("inner", x, y, z, moved); folds.move("inner", x - s * .14, y, z, near); folds.move("inner", x + s * .14, y, z, far);
+    const push = -moved[2];
+    return push < .01 ? null : stiff(x, y, z, [moved[0] - s * Math.min(.05, push * .25), 0, moved[2]], Math.max(-.6, Math.min(.6, Math.atan2(-(far[2] - near[2]) * s, .28))) + (noise(seed % 97, s, 1) - .5) * Math.min(.3, push), s * Math.min(.16, push * .4));
+  });
+  return (sheet, x, y, z) => sheet === LAMPS ? lamps[x > 0 ? 0 : 1]! : hubs.find((h) => Math.hypot(z - h.z, y - .3) < .36 && Math.abs(x - h.x) < .2)?.turn ?? null;
+}
+
+function bent(source: BufferGeometry, wreck: CarWreck, body: CarBody, right: boolean): Pick<BentCar, "lost" | "grow"> & { geometry: BufferGeometry } {
+  const c = cornersOf(source), folds = new CarFolds(wreck, body), solid = solids(folds, body, wreck.seed);
+  if (folds.front.most > .06 && source.getAttribute("carPart").count > 2000 && c.part.includes(PAINT)) bay(c);
+  const middle = (i: number, k: number): number => (c.position[c.index[i]! * 3 + k]! + c.position[c.index[i + 1]! * 3 + k]! + c.position[c.index[i + 2]! * 3 + k]!) / 3;
+  const those = (is: (triangle: number) => boolean): number[] => { const out: number[] = []; for (let i = 0; i < c.index.length; i += 4) if (is(i)) out.push(i); return out; };
+  const outside = those((i) => SHEET.has(c.part[c.index[i]!]!));
+  for (const { cut, near } of folds.seams()) cutAlong(c, cut, outside, (i) => near(middle(i, 0), middle(i, 1), middle(i, 2)));
+  sort(c, folds);
+  SHEETS.forEach((name, sheet) => { const cuts = folds.creases(name), own = cuts.length ? those((i) => c.index[i + 3] === sheet && (sheet !== INNER || Math.abs(middle(i, 0)) > .5 || middle(i, 2) > .95)) : []; for (const cut of cuts) cutAlong(c, cut, own); });
+  halve(c, FINE, 3, (sheet) => sheet !== INNER && sheet < LAMPS);
+  shatter(c, wreck, body);
+
+  const from: number[] = [], to: number[] = [], flat: number[] = [], normal: number[] = [], part: number[] = [], light: number[] = [], index: number[] = [], crack: number[] = [];
+  const places = new Map<number, Triple | null>(), known = new Map<number, number[]>(), sums: Triple[] = [], stays = new Int32Array(c.part.length).fill(-1);
+  /** Where a corner goes with its sheet, or null where it stays. */
+  const place = (v: number, sheet: number): Triple | null => {
+    const key = v * 16 + sheet, was = places.get(key);
+    if (was !== undefined) return was;
+    const x = c.position[v * 3]!, y = c.position[v * 3 + 1]!, z = c.position[v * 3 + 2]!, out: Triple = [x, y, z];
+    let goes = false;
+    if (sheet >= LAMPS) { const turn = solid(sheet, x, y, z); if (turn) { turn(x, y, z, out); goes = true; } }
+    else if (folds.move(SHEETS[sheet]!, x, y, z, out)) { out[0] += x; out[1] += y; out[2] += z; goes = true; }
+    const at = goes ? out : null;
+    places.set(key, at);
+    return at;
+  };
+  const corner = (v: number, sheet: number, at: Triple, slope: Triple): number => {
+    // Corners at one place share their slope up to a hard edge.
+    const key = v * 16 + sheet, all = known.get(key) ?? [];
+    for (const id of all) { const s = sums[id]!, l = Math.hypot(...s) || 1; if ((s[0] * slope[0] + s[1] * slope[1] + s[2] * slope[2]) / l > HARD) { s[0] += slope[0]; s[1] += slope[1]; s[2] += slope[2]; return id; } }
+    all.push(sums.length); known.set(key, all);
+    return add(v, at, slope);
+  };
+  const add = (v: number, at: ArrayLike<number>, slope: Triple): number => {
+    const id = sums.length;
+    sums.push([...slope]);
+    for (let k = 0; k < 3; k++) { from.push(c.position[v * 3 + k]!); to.push(at[k]!); }
+    for (let k = 0; k < 4; k++) { flat.push(c.normal[v * 4 + k]!); if (c.light) light.push(c.light[v * 4 + k]!); }
+    part.push(c.part[v]!);
+    crack.push(c.position[v * 3]! - (right ? -1 : 1) * BLOW[0], (c.position[v * 3 + 1]! - BLOW[1]) * PANE[0] + (c.position[v * 3 + 2]! - BLOW[2]) * PANE[1], 1 + wreck.seed % 61);
+    return id;
+  };
+  const u: Triple = [0, 0, 0], w: Triple = [0, 0, 0], was: Triple = [0, 0, 0], now: Triple = [0, 0, 0];
+  const cross = (a: ArrayLike<number>, b: ArrayLike<number>, d: ArrayLike<number>, out: Triple): number => {
+    for (let k = 0; k < 3; k++) { u[k] = b[k]! - a[k]!; w[k] = d[k]! - a[k]!; }
+    out[0] = u[1] * w[2] - u[2] * w[1]; out[1] = u[2] * w[0] - u[0] * w[2]; out[2] = u[0] * w[1] - u[1] * w[0];
+    const l = Math.hypot(...out); if (l > 0) { out[0] /= l; out[1] /= l; out[2] /= l; }
+    return l;
+  };
+  const start = (v: number): Triple => [c.position[v * 3]!, c.position[v * 3 + 1]!, c.position[v * 3 + 2]!], upright = (v: number): Triple => [c.normal[v * 4]! / 127, c.normal[v * 4 + 1]! / 127, c.normal[v * 4 + 2]! / 127];
+  for (let i = 0; i < c.index.length; i += 4) {
+    const sheet = c.index[i + 3]!, v = [c.index[i]!, c.index[i + 1]!, c.index[i + 2]!] as const, to3 = [place(v[0], sheet), place(v[1], sheet), place(v[2], sheet)] as const;
+    if (!to3[0] && !to3[1] && !to3[2]) { for (const q of v) { if (stays[q]! < 0) stays[q] = add(q, start(q), upright(q)); index.push(stays[q]!); } continue; }
+    const old = v.map(start), at = [to3[0] ?? old[0]!, to3[1] ?? old[1]!, to3[2] ?? old[2]!] as const, size = cross(old[0]!, old[1]!, old[2]!, was), grown = cross(at[0], at[1], at[2], now);
+    v.forEach((q, k) => {
+      const n = upright(q);
+      // The slope turns as its triangle does.
+      if (size > 1e-9 && grown > 1e-9) {
+        const ax = was[1] * now[2] - was[2] * now[1], ay = was[2] * now[0] - was[0] * now[2], az = was[0] * now[1] - was[1] * now[0], co = was[0] * now[0] + was[1] * now[1] + was[2] * now[2];
+        if (co < .999999) { const f = 1 / Math.max(.02, 1 + co), dot = (ax * n[0] + ay * n[1] + az * n[2]) * f, [x, y, z] = n; n[0] = x * co + ay * z - az * y + ax * dot; n[1] = y * co + az * x - ax * z + ay * dot; n[2] = z * co + ax * y - ay * x + az * dot; }
       }
-    }
-    if (!put(x, y, z)) continue;
-    const [mx, my, mz] = moved;
-    to[o] = x + mx; to[o + 1] = y + my; to[o + 2] = z + mz;
-    // The slope of the bent sheet, from two steps along it.
-    const nx = normal[i * 4]! / 127, ny = normal[i * 4 + 1]! / 127, nz = normal[i * 4 + 2]! / 127, up = Math.abs(ny) < .8;
-    let ax = up ? -nz : 0, ay = up ? 0 : nz, az = up ? nx : -ny;
-    const l = Math.hypot(ax, ay, az) || 1; ax /= l; ay /= l; az /= l;
-    const bx = ny * az - nz * ay, by = nz * ax - nx * az, bz = nx * ay - ny * ax;
-    put(x + ax * SLIP, y + ay * SLIP, z + az * SLIP);
-    const px = ax * SLIP + moved[0] - mx, py = ay * SLIP + moved[1] - my, pz = az * SLIP + moved[2] - mz;
-    put(x + bx * SLIP, y + by * SLIP, z + bz * SLIP);
-    const qx = bx * SLIP + moved[0] - mx, qy = by * SLIP + moved[1] - my, qz = bz * SLIP + moved[2] - mz;
-    const cx = py * qz - pz * qy, cy = pz * qx - px * qz, cz = px * qy - py * qx, m = 127 / (Math.hypot(cx, cy, cz) || 1);
-    normal[i * 4] = Math.round(cx * m); normal[i * 4 + 1] = Math.round(cy * m); normal[i * 4 + 2] = Math.round(cz * m);
+      index.push(corner(q, sheet, at[k]!, n));
+    });
   }
-  const geometry = new BufferGeometry(), position = new BufferAttribute(to.slice(), 3), slope = new BufferAttribute(normal.slice(), 4, true);
+  for (const [i, [x, y, z]] of sums.entries()) { const m = 127 / (Math.hypot(x, y, z) || 1); normal.push(Math.round(x * m), Math.round(y * m), Math.round(z * m), flat[i * 4 + 3]!); }
+
+  const geometry = new BufferGeometry(), position = new BufferAttribute(Float32Array.from(to), 3), slope = new BufferAttribute(Int8Array.from(normal), 4, true);
   geometry.setAttribute("position", position);
   geometry.setAttribute("normal", slope);
-  geometry.setAttribute("carPart", new BufferAttribute(Uint8Array.from(c.part), 1));
-  if (c.light) geometry.setAttribute("carLight", new BufferAttribute(Uint8Array.from(c.light), 4, true));
-  geometry.setIndex(new BufferAttribute(Uint32Array.from(c.index), 1));
+  geometry.setAttribute("carPart", new BufferAttribute(Uint8Array.from(part), 1));
+  if (c.light) geometry.setAttribute("carLight", new BufferAttribute(Uint8Array.from(light), 4, true));
+  if (part.includes(CRACKED)) geometry.setAttribute("carCrack", new BufferAttribute(Float32Array.from(crack), 3));
+  geometry.setIndex(new BufferAttribute(Uint32Array.from(index), 1));
   const mix = (into: Float32Array | Int8Array, a: ArrayLike<number>, b: ArrayLike<number>, share: number): void => { for (let i = 0; i < into.length; i++) into[i] = a[i]! + (b[i]! - a[i]!) * share; };
-  const ends = (at: Float32Array): [number, number] => { let nose = -Infinity, tail = Infinity; for (let i = 2; i < at.length; i += 3) { nose = Math.max(nose, at[i]!); tail = Math.min(tail, at[i]!); } return [nose, tail]; };
+  const ends = (at: number[]): [number, number] => { let nose = -Infinity, tail = Infinity; for (let i = 0; i < part.length; i++) if (part[i] === PAINT) { nose = Math.max(nose, at[i * 3 + 2]!); tail = Math.min(tail, at[i * 3 + 2]!); } return [nose, tail]; };
   const [nose, tail] = ends(from), [nose1, tail1] = ends(to);
   return { geometry, lost: [nose - nose1, tail1 - tail], grow: (share) => {
     mix(position.array as Float32Array, from, to, share); mix(slope.array as Int8Array, flat, normal, share);
@@ -135,9 +190,9 @@ function bent(source: BufferGeometry, wreck: CarWreck, body: CarBody): Pick<Bent
   } };
 }
 
-/** Bends a model of a car; the model itself stays as it is. */
-export function bendCar(model: CarModel, wreck: CarWreck, body: CarBody): BentCar {
-  const sheets = bent(model.body, wreck, body), glass = model.glass && bent(model.glass, wreck, body);
+/** Bends a model of a car, whose driver may sit on the `right`; the model itself stays as it is. */
+export function bendCar(model: CarModel, wreck: CarWreck, body: CarBody, right = false): BentCar {
+  const sheets = bent(model.body, wreck, body, right), glass = model.glass && bent(model.glass, wreck, body, right);
   let shown = 1;
   return { body: sheets.geometry, glass: glass?.geometry ?? null, lost: sheets.lost, grow: (share) => { if (share !== shown) { shown = share; sheets.grow(share); glass?.grow(share); } } };
 }
@@ -158,7 +213,7 @@ export class BentCars {
   of(key: string, model: CarModel, { dents, body, share }: NonNullable<StreetCarPlacement["wreck"]>): readonly [string, CarModel, BentCar["lost"]?] {
     let n = this.wrecks.get(dents);
     if (n === undefined) this.wrecks.set(dents, n = ++this.count);
-    const own = `${key}:crash${n}`, car = this.cars.get(own) ?? bendCar(model, dents, body);
+    const own = `${key}:crash${n}`, car = this.cars.get(own) ?? bendCar(model, dents, body, key.endsWith(":right"));
     this.cars.delete(own); this.cars.set(own, car); // The last one drawn stands last.
     if (share) car.grow(share);
     for (const [old, { body: sheet, glass }] of this.cars) {

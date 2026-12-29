@@ -1,27 +1,45 @@
-// The splinters of glass and plastic a crash throws on the road (layout/car-crash-scene.ts), in one draw. A crumb of
-// glass is a flat little stone that glints; it flies from the car to its place and stays.
-import { Color, InstancedMesh, Matrix4, MeshStandardMaterial, OctahedronGeometry, Quaternion, Vector3 } from "three";
-import type { CrashPiece } from "../layout/index.ts";
+// The splinters of glass and plastic a crash throws on the road (layout/car-crash-scene.ts), in one draw, and the wet
+// stains under the broken fronts. A crumb of glass is a flat little stone that glints; it flies to its place and stays.
+import { BufferAttribute, BufferGeometry, Color, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, OctahedronGeometry, Quaternion, Vector3 } from "three";
+import type { CrashPiece, CrashStain } from "../layout/index.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 
 const TINT: Readonly<Record<CrashPiece["kind"], number>> = { glass: 0xb9cdc9, amber: 0xd06a10, red: 0x9c1414, plastic: 0x1d1f22 };
 const UP = new Vector3(0, 1, 0);
 
+/** The outline of a stain, a metre wide: a pool with a few arms, soft at its rim. */
+function pool(): BufferGeometry {
+  const around = 48, at = [0, 0, 0], wet = [1, 1, 1, 1], index: number[] = [];
+  for (const [far, tone] of [[.62, .9], [1, 0]] as const) for (let i = 0; i < around; i++) {
+    const a = i / around * Math.PI * 2, r = .5 * far * (.78 + .13 * Math.sin(a * 3 + 1) + .09 * Math.sin(a * 5 + 2.4) + .05 * Math.sin(a * 11));
+    at.push(Math.cos(a) * r, 0, Math.sin(a) * r * .72); wet.push(1, 1, 1, tone);
+  }
+  for (let i = 0; i < around; i++) { const n = (i + 1) % around, a = 1 + i, b = 1 + n, c = a + around, d = b + around; index.push(0, b, a, a, b, c, b, d, c); }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(Float32Array.from(at), 3)); geometry.setAttribute("color", new BufferAttribute(Float32Array.from(wet), 4));
+  geometry.setIndex(index); geometry.computeVertexNormals();
+  return geometry;
+}
+
 export class CrashPieces {
   readonly mesh: InstancedMesh;
+  readonly pools: readonly Mesh[];
+  private readonly stains: readonly CrashStain[];
   private readonly place = new Matrix4();
   private readonly turn = new Quaternion();
   private readonly pieces: readonly CrashPiece[];
   private readonly unit: number;
 
   /** `unit` is how many metres a unit of the scene has. */
-  constructor(pieces: readonly CrashPiece[], unit: number, depth: { value: number[] }) {
-    this.pieces = pieces; this.unit = unit;
-    const material = new MeshStandardMaterial({ roughness: .22, metalness: 0, flatShading: true });
-    material.onBeforeCompile = (shader) => {
+  constructor(pieces: readonly CrashPiece[], unit: number, depth: { value: number[] }, stains: readonly CrashStain[] = []) {
+    this.pieces = pieces; this.unit = unit; this.stains = stains;
+    const material = new MeshStandardMaterial({ roughness: .22, metalness: 0, flatShading: true }), wet = new MeshStandardMaterial({ color: 0x08090a, roughness: .24, transparent: true, opacity: .46, vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    material.onBeforeCompile = wet.onBeforeCompile = (shader) => {
       shader.uniforms["eyeDepth"] = depth;
       shader.vertexShader = `${eyeDepthUniform}\n${shader.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>\n${eyeDepth}`)}`;
     };
+    const outline = pool();
+    this.pools = stains.map(({ at, turn }) => { const mesh = new Mesh(outline, wet); mesh.position.set(at[0] / unit, .003 / unit, at[1] / unit); mesh.rotation.y = turn; mesh.renderOrder = 1; mesh.frustumCulled = false; return mesh; });
     this.mesh = new InstancedMesh(new OctahedronGeometry(1, 0), material, Math.max(1, pieces.length));
     this.mesh.frustumCulled = false;
     const color = new Color();
@@ -30,6 +48,7 @@ export class CrashPieces {
 
   /** Puts every piece where it is `t` seconds after the start of the crash. */
   at(t: number): void {
+    this.stains.forEach(({ start, grows, size }, i) => { const f = Math.max(0, Math.min(1, (t - start) / grows)), mesh = this.pools[i]!; mesh.visible = f > 0; mesh.scale.setScalar(Math.max(1e-6, Math.sqrt(f) * size / this.unit)); mesh.updateMatrixWorld(); });
     const { pieces, unit, place, turn } = this, at = new Vector3(), size = new Vector3();
     pieces.forEach(({ from, to, start, flight, size: wide, turn: way, kind }, i) => {
       const f = Math.min(1, (t - start) / flight), shown = f > 0 ? wide / unit / 2 : 0;
@@ -41,5 +60,8 @@ export class CrashPieces {
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 
-  dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as MeshStandardMaterial).dispose(); this.mesh.dispose(); }
+  dispose(): void {
+    for (const { geometry, material } of this.pools.slice(0, 1)) { geometry.dispose(); (material as MeshStandardMaterial).dispose(); }
+    this.mesh.geometry.dispose(); (this.mesh.material as MeshStandardMaterial).dispose(); this.mesh.dispose();
+  }
 }

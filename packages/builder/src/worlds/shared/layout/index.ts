@@ -87,6 +87,7 @@ export * from "./body-skeleton.ts";
 export * from "./body-pose.ts";
 export * from "./car-crash.ts";
 export * from "./car-crash-scene.ts";
+export * from "./car-panels.ts";
 export * from "./car-shell.ts";
 export * from "./person-rig-targets.ts";
 export * from "./bed-motion.ts";
