@@ -1,10 +1,11 @@
-// Four shared 3D models for real Amsterdam roof bodies (roof-photos.ts):
+// Five shared 3D models for real Amsterdam roof bodies and trims (roof-photos.ts):
 //   0: chimney stack (brick shaft, stone coping, twin flue pots)
 //   1: framed panel (skylights & solar PV panels, pitched onto roof slope)
 //   2: roof terrace (timber/stone deck, perimeter handrail posts & rails, corner planters)
 //   3: roof box (dormers on pitched slopes & HVAC machines on flat roofs)
+//   4: beveled trim (roof ridge caps & eave gutters / parapet copings)
 // Vertices store [x, y, z, slot (1..4), shade (0..1), 0] so roof-photos.ts instantiates all
-// copies of the four models with true-size XYZ dimensions and measured roof colours into one
+// copies of the five models with true-size XYZ dimensions and measured roof colours into one
 // static BufferGeometry per tile (at most 1 main draw + 1 shadow draw = +2 draw calls total).
 
 function pushQuad(

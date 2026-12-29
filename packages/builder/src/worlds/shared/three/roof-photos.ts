@@ -1,8 +1,9 @@
 // Streamed Detailed-look aerial roof photo + batched 3D roof bodies (chimneys, dormers, terraces,
-// machines, skylights, solar panels) for Amsterdam. Asks once a frame (like city-yard-tiles.ts), loads
-// 0 bytes on phones or in Default/Pixel looks or other cities, fades smoothly by camera distance, uses
-// 0 extra draw calls for the roof photo and at most 1 main + 1 shadow draw call for all 3D bodies
-// instantiated from 4 shared models, and releases every GPU texture and buffer when the camera leaves.
+// machines, skylights, solar panels, ridges, gutters) for Amsterdam. Asks once a frame (like
+// city-yard-tiles.ts), loads 0 bytes on phones or in Default/Pixel looks or other cities, fades
+// smoothly by camera distance, uses 0 extra draw calls for the roof photo and at most 1 main +
+// 1 shadow draw call for all 3D bodies instantiated from 5 shared models, and releases every GPU
+// texture and buffer when the camera leaves.
 import {
   BufferGeometry, ClampToEdgeWrapping, InterleavedBuffer, InterleavedBufferAttribute,
   LinearFilter, LinearMipmapLinearFilter, NoColorSpace, Texture, type WebGLRenderer,

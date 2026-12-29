@@ -102,9 +102,11 @@ vec3 roofPhotoBlend(vec3 proc,vec3 base,vec3 p,float tilt,float nY,float cover,f
     float steepBoost=mix(.58,1.,smoothstep(.22,.85,tilt));
     photoCol*=mix(vec3(1.),micro,mix(.18,.68,near)*steepBoost);
   } else {
-    // Flat roofs (bitumen/gravel): fine roofing granule & felt-roll seam micro-grain centered at 1.0 (zero brightness drift).
+    // Flat roofs (bitumen/gravel): bandwidth-limited roofing granule & felt-roll seam micro-grain (crisp at 60-80 m, shimmer-free at 150 m).
+    float pxSize=max(fwidth(p.x),fwidth(p.z));
+    float nearG1=1.-smoothstep(.022,.058,pxSize), nearG2=1.-smoothstep(.010,.038,pxSize);
     float g1=roofNoise(p.xz*19.)-0.5, g2=roofNoise(p.xz*43.+vec2(3.1,7.4))-0.5;
-    float grain=1.+(g1*.14+g2*.10)*near;
+    float grain=1.+g1*.15*nearG1+g2*.11*nearG2;
     vec3 micro=clamp(proc/max(base,vec3(.06)),.86,1.14);
     photoCol*=mix(vec3(1.),micro,.35)*grain;
   }

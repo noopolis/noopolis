@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setQualityChoice } from "../../core/index.ts";
+import { roofCoverChunk } from "./roof-cover-chunks.ts";
 import type { SceneFrame } from "./scene-frame.ts";
 import { ROOF_PHOTO_MODELS } from "./roof-photo-models.ts";
 import { RoofPhotoSurface } from "./roof-photos.ts";
@@ -35,12 +36,14 @@ describe("RoofPhotoSurface", () => {
     vi.unstubAllGlobals();
   });
 
-  it("shares few template models batched into one tile geometry", () => {
+  it("shares few template models batched into one tile geometry and gates roof photos off vertical walls", () => {
     expect(ROOF_PHOTO_MODELS.length).toBeLessThanOrEqual(5);
     for (const model of ROOF_PHOTO_MODELS) {
       expect(model.length).toBeGreaterThan(0);
       expect(model.length % 18).toBe(0);
     }
+    expect(roofCoverChunk).toContain("smoothstep(.24,.44,nY)");
+    expect(roofCoverChunk).toContain("if(upMask<=.001)return proc;");
   });
 
   it("fetches zero bytes and emits zero draws in Default and Pixel looks", () => {
@@ -104,6 +107,8 @@ describe("RoofPhotoSurface", () => {
         [3, 2500, 1000, 1000, 400, 105, 300, 0, 0, 148, 118, 92, 58, 60, 64],
         [4, 3200, 1000, 1000, 140, 110, 120, 0, 0, 148, 152, 156, 70, 72, 76],
         [5, 3800, 1000, 1000, 220, 150, 160, 0, 0, 95, 98, 102, 218, 214, 206],
+        [6, 4200, 1150, 1000, 520, 22, 26, 0, 0, 96, 66, 52, 96, 66, 52],
+        [7, 4200, 920, 1300, 520, 18, 22, 0, 0, 54, 56, 58, 74, 76, 78],
       ],
     };
     const fetchSpy = vi.fn((url: string) => {
@@ -131,6 +136,14 @@ describe("RoofPhotoSurface", () => {
     expect(surface.bodyFade()).toBe(1);
     const drawCalls = surface.bodies();
     expect(drawCalls.length).toBe(1);
+    const pos = drawCalls[0]!.getAttribute("position");
+    const col = drawCalls[0]!.getAttribute("color");
+    expect(pos.count).toBeGreaterThan(300);
+    for (let i = 0; i < pos.count; i++) {
+      expect(Number.isFinite(pos.getY(i))).toBe(true);
+      expect(col.getX(i)).toBeGreaterThanOrEqual(0);
+      expect(col.getX(i)).toBeLessThanOrEqual(1.05);
+    }
 
     // Mid-far (400m): photo fades in smoothly, bodies are off
     surface.update(frameAt("amsterdam", 4.0), "detailed", renderer);
