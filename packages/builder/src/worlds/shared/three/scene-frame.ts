@@ -107,6 +107,8 @@ export interface SceneLighting {
   moon?: MoonLight | undefined;
   // The day of the year it lights (1 to 366), which the trees' leaves follow.
   day?: number | undefined;
+  // The minute after midnight it lights.
+  minute?: number | undefined;
   // The sky behind the scene and the city's air (sky-light.ts), with a real sun.
   sky?: SkyLight | undefined;
 }

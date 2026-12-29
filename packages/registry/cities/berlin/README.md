@@ -40,4 +40,9 @@ shop, a number that tells two of a kind apart, the word on its board, and the tw
 The word is the trade, such as Bäckerei. Names are never kept. A shop takes the nearest wall of its house that looks at a
 street with no house between; churches, civic buildings and stations get none. The Detailed look draws the windows.
 
+Cafés, restaurants and bars also get awnings, menu boards and, where the open map says they have seats outside, tables with
+chairs. They are objects of the street's tiles (`street/`), so the script runs again after the street survey's own. A
+table stands before a window, never before a door, and only where 1.5 m of pavement stay free for walkers. Its detail keeps
+when the place closes: from then on it is put away on evenings from November to March.
+
 `node --conditions=noopolis-source packages/builder/scripts/city-map-bake-shops.ts berlin`

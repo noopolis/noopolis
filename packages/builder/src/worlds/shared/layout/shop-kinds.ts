@@ -1,6 +1,8 @@
 // The kinds of shop a city's shops.json places along its fronts (scripts/city-map-bake-shops.ts), and how the renderer
 // writes them into its map of shops (three/shop-surface.ts).
 
+import { facadeRand } from "./window-room-kinds.ts";
+
 /** What a shop's window shows, in the file's order from 1 on. */
 export const SHOP_KINDS = ["cafe", "restaurant", "bar", "salon", "pharmacy", "clothes", "grocer", "goods", "gallery", "office", "vacant"] as const;
 export type ShopKind = (typeof SHOP_KINDS)[number];
@@ -9,7 +11,22 @@ export const SHOP_VARIANTS = 16;
 /** The side of a cell of the map of shops, in units. */
 export const SHOP_CELL = 1;
 
-/** One front of shops.json: kind and variant plus 256 times its sign (SHOP_SIGNS, from 1 on, 0 for none), then its two ends along the wall in tenths of a unit, the
+/** The cloths of the awnings, and up to which draw each is taken. */
+export const AWNING_CLOTHS = [[.42, .075, .08, .085], [.68, .66, .58, .44], [.78, .52, .36, .19], [.9, .1, .17, .13], [1, .3, .075, .065]] as const;
+/** How high on a wall an awning begins, in the units of its ground floor, and how much it falls for each unit it reaches out. */
+export const AWNING_TOP = 1.42, AWNING_FALL = .5;
+/** What is added to a draw of the shader's shopRand to have it from facadeRand. */
+const SHOP_SALT = 300;
+/** The awning the shader draws over a shop's windows (three/shop-front-chunks.ts shopCloth), or none. */
+export function shopAwning(code: number): { tone: number; striped: boolean } | undefined {
+  const kind = SHOP_KINDS[Math.floor(code / SHOP_VARIANTS) - 1], draw = (salt: number): number => facadeRand(code, 0, SHOP_SALT + salt);
+  const share = kind === "cafe" || kind === "restaurant" ? .72 : kind === "bar" || kind === "grocer" ? .42 : kind === "office" || kind === "gallery" || kind === "vacant" || !kind ? 0 : .24;
+  return draw(1) >= share ? undefined : { tone: AWNING_CLOTHS.findIndex(([upTo]) => draw(2) < upTo), striped: draw(3) < .22 };
+}
+
+/** Added to the code of a front whose awning stands on the pavement as a model of its own (scripts/city-map-bake-pavement-life.ts). */
+export const SHOP_AWNING = 2 ** 15;
+/** One front of shops.json: kind and variant plus 256 times its sign (SHOP_SIGNS, from 1 on, 0 for none) and SHOP_AWNING, then its two ends along the wall in tenths of a unit, the
  *  house to the left of the way from the first to the second. */
 export type ShopFront = readonly [code: number, x0: number, z0: number, x1: number, z1: number];
 export const shopCode = (kind: ShopKind, variant: number): number => (SHOP_KINDS.indexOf(kind) + 1) * SHOP_VARIANTS + variant;
