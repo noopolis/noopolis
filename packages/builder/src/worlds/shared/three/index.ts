@@ -15,9 +15,9 @@ export { CLAY_HUE, readRoofInk, RoofCover, roofInk, type RoofCoverId, type RoofL
 export { flockModel } from "./flock-model.ts";
 export { bodyModels, preloadBodyModels } from "./body-models.ts";
 export { readGlb } from "./body-glb.ts";
-export { crowdBody, crowdFigure, crowdLook, crowdSpeck, headBasket, type CrowdAct, type CrowdLook } from "./crowd-bodies.ts";
+export { crowdBody, crowdFigure, crowdLook, crowdSpeck, headBasket, type CrowdAct, type CrowdBody, type CrowdLook } from "./crowd-bodies.ts";
 export { lookModel, type LookModel } from "./body-look-models.ts";
-export { paletteOf } from "./look-kit.ts";
+export { ball, lookPart, paletteOf, shell, tinted } from "./look-kit.ts";
 export { personOf } from "./look-person-traits.ts";
 export { dressPeriodPerson, periodStyle } from "./look-person-period.ts";
 export { dogBreeds, dogCoat, dogLegs } from "./look-pets.ts";

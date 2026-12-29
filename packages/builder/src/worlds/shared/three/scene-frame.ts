@@ -56,6 +56,8 @@ export interface LayerDraw {
   alpha: number;
   bodies: readonly BodyInstance[];
   indoor?: boolean;
+  // Throws no sun shadow.
+  shadeless?: boolean;
   // Changes when the model is another one, so the sun's shadows are drawn again.
   version?: number;
 }
@@ -227,7 +229,10 @@ export interface SunkenWater {
 export interface GroundCut {
   cavity: Vertices;
   cap?: Vertices | null | undefined;
+  pool?: Pool | undefined;
 }
+/** Water in a hole of the ground: a sheet in the corners of a hilly ground, and how far it is moved up or down. */
+export interface Pool { readonly vertices: Vertices; readonly lift: number }
 
 // What the water shows of the moment: its clock in seconds (its ripples drift by it) and the boats on it, four floats
 // each (x, z and the way it heads, x and z), whose wakes it draws.
