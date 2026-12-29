@@ -16,11 +16,19 @@ or bicycle stands at a place is filled in. Signs show the pictures of their numb
 has a post with the names of two of its streets, where the survey measured one, else on a lamp or by the kerb. Bicycle
 stands the survey does not hold and glass containers are OpenStreetMap's. Where the survey leaves a hole (streets
 rebuilt since, building sites), the map's own carriageways and pavements lie under it with the same paving. Trees of
-the map that would stand in a real lane move to the pavement beside it.
+the map that would stand in a real lane move to the pavement beside it. Unter den Linden between Friedrichstraße and
+Charlottenstraße was rebuilt after the survey: its kerbs are read off the orthophoto (`city-map-traced.json` beside the
+scripts).
+
+The lawns, beds, paths and trees of churchyards, parks and courtyards are traced from the same orthophoto with the
+height models of the ground and of the surface, the green areas and the register of buildings (ALKIS), all from the
+Geoportal Berlin (dl-de/zero-2.0), and OpenStreetMap's paths. `street/far_*.json` hold the same ground for the map
+views from farther away.
 
 Write the files again from the repository's root:
 
 1. `node --conditions=noopolis-source packages/builder/scripts/city-map-bake-survey-fetch.ts berlin`
 2. `python packages/builder/scripts/city-map-trace-photo.py berlin`
 3. `python packages/builder/scripts/city-map-trace-marks.py berlin`
-4. `node --conditions=noopolis-source packages/builder/scripts/city-map-bake-survey.ts berlin`
+4. `python packages/builder/scripts/city-map-trace-yards.py berlin`
+5. `node --conditions=noopolis-source packages/builder/scripts/city-map-bake-survey.ts berlin`
