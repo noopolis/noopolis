@@ -24,7 +24,7 @@ export interface StreetCarSpec {
 }
 
 /** The cars that have a close file: a cabin behind clear glass, whole lamps and brakes, at their true width. */
-export const CLOSE_CARS: ReadonlySet<StreetCarId> = new Set(["hatch-compact-b"]);
+export const CLOSE_CARS: ReadonlySet<StreetCarId> = new Set(STREET_CAR_IDS);
 /** Up to here from the eye (city units) a car shows its close file. */
 export const CLOSE_REACH = 6.25;
 
@@ -79,6 +79,7 @@ export interface StreetCarPlacement {
   readonly scale: number;
   /** True only for actively driving vehicles; parked cars keep headlights and taillights dark at night. */
   readonly moving?: boolean;
+  readonly braking?: boolean;
   /** Stands at the edge of a canal, so the water mirrors it. */
   readonly quay?: boolean;
   /** Its driver sits on the right, as in a city that drives on the left. */

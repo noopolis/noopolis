@@ -6,10 +6,11 @@
 // through esbuild) still loads this module, and its bodies keep their stand-ins.
 let files: Record<string, () => Promise<string>> | undefined;
 const table = (): Record<string, () => Promise<string>> =>
-  files ??= import.meta.glob<string>(["./bodies/*.glb", "./interiors/*.glb", "./street-cars/*.glb", "./street-props/*.glb", "./trees/*.glb", "./vehicles/*.glb"], { query: "?inline", import: "default" });
+  files ??= import.meta.glob<string>(["./bodies/*.glb", "./interiors/*.glb", "./street-props/*.glb", "./trees/*.glb", "./vehicles/*.glb"], { query: "?inline", import: "default" });
 
 /** The bytes of a model file by its path under this folder without its extension ("interiors/near"). */
 export async function loadModelFile(path: string): Promise<Uint8Array> {
+  if (path.startsWith("street-cars/")) return (await import("./street-car-files.ts")).streetCarFile(path);
   const load = table()[`./${path}.glb`];
   if (!load) throw new Error("No model file " + path + ".");
   const url = await load(), text = atob(url.slice(url.indexOf(",") + 1)), bytes = new Uint8Array(text.length);

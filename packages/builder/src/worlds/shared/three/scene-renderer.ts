@@ -15,7 +15,7 @@ import { FarField } from "./far-field.ts";
 import { BodyDraws } from "./body-draws.ts";
 import { PersonLayer } from "./person-glb-layer.ts";
 import type { PeopleDraws } from "./library/frame.ts";
-import { StreetCarLayer } from "./street-car-layer.ts";
+import { StreetCarView } from "./street-car-view.ts";
 import { loadCharacterFile } from "#person-characters";
 import { LandmarkGlbLayer } from "./landmark-glb-layer.ts";
 import { DotDraws } from "./dot-draws.ts";
@@ -80,7 +80,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer, bodies.uniforms);
   const looks = new LookPipeline(renderer), canal = new CanalSurface();
   const landmarks = new LandmarkGlbLayer({ prepare: (object, lights) => renderer.compileAsync(object, camera, lights), renderer, sunUniforms: sun.uniforms, eyeDepth: camera.eyeDepth, cityUniforms: () => materials.cityUniforms() });
-  let streetCars: StreetCarLayer | null = null, library: PeopleDraws | null = null;
+  let streetCars: StreetCarView | null = null, library: PeopleDraws | null = null;
   const materials = new SceneMaterials({ eyeDepth: camera.eyeDepth, ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   // People who wear authored characters draw as them once each is in (person-glb-layer.ts).
   const people = new PersonLayer({ load: loadCharacterFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights) }, materials.cityUniforms());
@@ -321,7 +321,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         if (ghosts.lines?.length && lineAlpha > 0.01) emit(whole(ghosts.lines), materials.ghost(true, lineAlpha), true, lifted);
       }
       surfaceCount = list.length; // Pick through weather and sky.
-      if (frame.backdrop && (isAmsDetail || detailedLook && frame.backdrop.tiles.some(({ tile }) => tile.cars.length))) { (streetCars ??= new StreetCarLayer(renderer, camera.eyeDepth, materials.cityUniforms())).emit(frame.backdrop.tiles, frame.view, frame.lighting, list, frame.backdrop.plates); if (canal.reflectsBanks) streetCars.mirror(frame.backdrop.tiles, frame.view, frame.lighting, reflections); } else if (streetCars) { streetCars.dispose(); streetCars = null; }
+      if (frame.backdrop && (isAmsDetail || detailedLook && frame.backdrop.tiles.some(({ tile }) => tile.cars.length))) { (streetCars ??= new StreetCarView(visibility, renderer, camera.eyeDepth, materials.cityUniforms())).emit(frame.backdrop.tiles, frame.view, frame.lighting, list, frame.backdrop.plates); if (canal.reflectsBanks) streetCars.mirror(frame.backdrop.tiles, frame.view, frame.lighting, reflections); } else if (streetCars) { streetCars.dispose(); streetCars = null; }
       people.emit(list, frame.lighting, insideHall(frame) ? 0.42 : 1);
       landmarks.emit(list, frame.landmarkModels, frame.lighting, true, people.drawn() > 0);
       if (frame.backdrop) light.link(materials, frame.backdrop, (list) => { const probes = new Scene(); for (const material of list) probes.add(fresh(new Mesh(empty, material))); return renderer.compileAsync(probes, camera); },
@@ -383,7 +383,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     uploadFloor(vertices) { return floors.prepare(vertices, part => models.retain(part), part => this.upload(part)); },
     warmAncient() { materials.warmAncient(renderer); },
     // A band the last frame did not take up or a deferred shadow pass waits for the next frame.
-    uploading: () => light.pending() || sun.pending() || materials.paintingsPending() || canal.pending() || (detailedLook && materials.photoFacadesPending()),
+    uploading: () => !!streetCars?.loading || light.pending() || sun.pending() || materials.paintingsPending() || canal.pending() || (detailedLook && materials.photoFacadesPending()),
     memory: () => surface.memory(),
     characters: () => people.drawn(),
     landmarkReady: (id: string) => landmarks.ready(id),

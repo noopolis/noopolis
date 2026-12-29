@@ -8,12 +8,14 @@ import {
 } from "three";
 import type { CityPlates } from "@noopolis/model";
 import { phoneTier } from "./quality.ts";
+import type { TileOcclusion } from "./tile-occlusion.ts";
 import type { AxisView } from "./axis-camera.ts";
 import type { SceneLighting, TileDraw } from "./scene-frame.ts";
 import { CLOSE_CARS, CLOSE_REACH, STREET_CAR_SPECS, type StreetCarPlacement } from "./street-car-catalog.ts";
 import { createStreetCarEnvMap, createStreetCarNightMap } from "./street-car-env.ts";
 import type { CarLod, CarModel } from "./street-car-models.ts";
 import { OWN_PLATES, platesInto, streetCarMaterial, type StreetCarUniforms } from "./street-car-paint.ts";
+import { CarStreet } from "./street-car-reflections.ts";
 import { carShadowMaterial } from "./street-car-shadow.ts";
 
 interface CarBatch { mesh: InstancedMesh; paint: InstancedBufferAttribute | null; count: number }
@@ -23,14 +25,19 @@ const CAR_ROOM = 1.5;
 // The mirror of the canal shows the cars at its edge this far from the eye, the nearest first.
 const MIRROR_REACH = 25, MIRROR_CARS = 24;
 // So many cars at most show their cabin at once, the nearest first.
-const CLOSE_MOST = 8;
+const CLOSE_MOST = 8, CLOSE_KINDS = 4;
+const cabinKey = (car: StreetCarPlacement): string => car.id + (car.right ? ":close:right" : ":close");
 
 export class StreetCarLayer {
   private readonly dayMap: Texture | null;
   private readonly nightMap: Texture | null;
+  walls?: TileOcclusion;
+  private readonly fetching = new Map<string, symbol>();
+  private decoding = 0;
   private readonly models = new Map<string, CarModel | null>();
   private readonly batches = new Map<string, CarBatch>();
   private readonly mirrored = new Map<string, CarBatch>();
+  private readonly street = new CarStreet();
   private readonly uniforms;
   private readonly body;
   private readonly glass;
@@ -50,7 +57,7 @@ export class StreetCarLayer {
   private disposed = false;
 
   constructor(renderer?: WebGLRenderer, depth = { value: [1, 0, 0] }, night: StreetCarUniforms["night"] = {}) {
-    this.uniforms = { eye: { value: new Vector3() }, light: { value: new Vector4(1, 0, 0, 0) }, plate: { value: new Vector4(0, 0, 0, OWN_PLATES) }, depth, night };
+    this.uniforms = { eye: { value: new Vector3() }, light: { value: new Vector4(1, 0, 0, 0) }, plate: { value: new Vector4(0, 0, 0, OWN_PLATES) }, depth, night, street: this.street.uniforms };
     this.shadowMat = carShadowMaterial(depth);
     this.dayMap = renderer ? createStreetCarEnvMap(renderer) : null;
     this.nightMap = renderer ? createStreetCarNightMap(renderer) : null;
@@ -61,12 +68,50 @@ export class StreetCarLayer {
   private model(car: StreetCarPlacement, lod: CarLod, clearGlass: boolean, allowFetch: boolean): CarModel | null {
     const right = lod === "close" && !!car.right, key = `${car.id}:${lod}${right ? ":right" : ""}`, known = this.models.get(key);
     if (known !== undefined || !allowFetch) return known ?? null;
+    if (lod === "close") {
+      // A file that is still unpacking continues to occupy its slot, even after its car went out of sight.
+      let used = this.decoding;
+      for (const [name, model] of this.models) if (model && name.includes(":close")) used++;
+      if (used >= CLOSE_KINDS) return null;
+      this.decoding++;
+    }
+    const request = Symbol();
+    this.fetching.set(key, request);
     this.models.set(key, null);
     import("./street-car-models.ts").then(({ loadCarModel }) => loadCarModel(car.id, lod, clearGlass, right)).then((model) => {
-      if (!this.disposed) this.models.set(key, model);
+      if (!this.disposed && this.fetching.get(key) === request) {
+        this.fetching.delete(key);
+        this.models.set(key, model);
+      }
       else { model.body.dispose(); model.glass?.dispose(); }
-    }).catch((error: unknown) => { console.error("StreetCarLayer failed to load", key, error); });
+    }).catch((error: unknown) => {
+      if (this.fetching.get(key) === request) this.fetching.delete(key);
+      console.error("StreetCarLayer failed to load", key, error);
+    }).finally(() => { if (lod === "close") this.decoding--; });
     return null;
+  }
+
+  // Reserve slots before starting any request. A late reply cannot replace the next occupant of its slot.
+  private cabins(seen: readonly { car: StreetCarPlacement; dist: number }[]): Set<string> {
+    const wanted = new Set<string>();
+    let count = 0;
+    for (const { car, dist } of seen) {
+      if (dist >= CLOSE_REACH || count === CLOSE_MOST) break;
+      if (!CLOSE_CARS.has(car.id)) continue;
+      const key = cabinKey(car);
+      if (wanted.size === CLOSE_KINDS && !wanted.has(key)) continue;
+      wanted.add(key);
+      count++;
+    }
+    for (const [key, model] of this.models) if (key.includes(":close") && !wanted.has(key)) {
+      for (const name of [key, key + ":glass"]) {
+        const batch = this.batches.get(name);
+        if (batch) { this.drop(batch, true); this.batches.delete(name); }
+      }
+      model?.body.dispose(); model?.glass?.dispose();
+      this.models.delete(key); this.fetching.delete(key);
+    }
+    return wanted;
   }
 
   /** Adds one instance to the batch of `source`, which grows by doubling. */
@@ -89,22 +134,24 @@ export class StreetCarLayer {
       batches.set(key, batch);
     }
     batch.mesh.setMatrixAt(batch.count, this.place);
-    batch.paint?.setXYZW(batch.count, this.paint.r, this.paint.g, this.paint.b, car.moving ? 1 : 0);
+    batch.paint?.setXYZW(batch.count, this.paint.r, this.paint.g, this.paint.b, car.braking ? -1 : car.moving ? 1 : 0);
     batch.count++;
   }
 
-  // The attributes belong to the model, not to the batch: only what the batch made itself goes.
-  private drop({ mesh }: CarBatch): void {
+  // Growth keeps the shared buffers. On eviction dispose them on the geometry the renderer actually drew.
+  private drop({ mesh }: CarBatch, release = false): void {
     mesh.dispose();
     const { geometry } = mesh;
-    for (const name of Object.keys(geometry.attributes)) if (name !== "carPaint") geometry.deleteAttribute(name);
-    geometry.setIndex(null);
+    if (!release) {
+      for (const name of Object.keys(geometry.attributes)) if (name !== "carPaint") geometry.deleteAttribute(name);
+      geometry.setIndex(null);
+    }
     geometry.dispose();
   }
 
   /** Collects the cars of `tiles` in view and appends their draws and lights to `target`. Returns how many it drew. */
   emit(tiles: readonly TileDraw[], view: AxisView, lighting: SceneLighting, target: Object3D[], plates?: CityPlates): number {
-    if (!view.perspective) { this.keep(new Set()); return 0; }
+    if (!view.perspective) { this.cabins([]); this.keep(new Set()); return 0; }
     const { eye, focal } = view.perspective, [ex = 0, ey = 0, ez = 0] = eye, { front, right, down } = view;
     const moved = Number.isFinite(this.lastEye.x) ? Math.hypot(ex - this.lastEye.x, ey - this.lastEye.y, ez - this.lastEye.z) : 0;
     this.lastEye.set(ex, ey, ez);
@@ -130,11 +177,12 @@ export class StreetCarLayer {
     seen.sort((a, b) => a.dist - b.dist);
     seen.length = Math.min(seen.length, lowTier ? 14 : 88);
 
+    const cabins = this.cabins(lowTier ? [] : seen);
     let drawn = 0, close = 0;
     const plain = new Set<StreetCarPlacement>();
     for (const { car, dist } of seen) {
       // The cabin is fetched only where the near car already stands beside the eye.
-      const open = !lowTier && dist < CLOSE_REACH && close < CLOSE_MOST && CLOSE_CARS.has(car.id) && this.models.get(`${car.id}:near`);
+      const open = !lowTier && dist < CLOSE_REACH && close < CLOSE_MOST && cabins.has(cabinKey(car)) && this.models.get(`${car.id}:near`);
       const want: CarLod = open && this.model(car, "close", true, allowFetch) ? "close" : dist < nearDist ? "near" : dist < midDist ? "mid" : "far";
       let lod: CarLod | undefined, model: CarModel | null = null;
       for (lod of car.plain ? [want, "mid"] as const : [want, "mid", "far"] as const) if ((model = this.model(car, lod, (lod === "near" || lod === "close") && !lowTier, allowFetch))) break;
@@ -153,7 +201,7 @@ export class StreetCarLayer {
       drawn++;
     }
     this.keep(plain);
-    if (drawn) this.finish(this.batches, lighting, target);
+    if (drawn) { this.street.update(this.uniforms.eye.value, lighting, tiles, this.walls); this.finish(this.batches, lighting, target); }
     return drawn;
   }
 
@@ -232,9 +280,9 @@ export class StreetCarLayer {
 
   dispose(): void {
     this.disposed = true;
-    for (const batch of [...this.batches.values(), ...this.mirrored.values()]) this.drop(batch);
+    for (const batch of [...this.batches.values(), ...this.mirrored.values()]) this.drop(batch, true);
     for (const model of this.models.values()) { model?.body.dispose(); model?.glass?.dispose(); }
-    this.batches.clear(); this.mirrored.clear(); this.models.clear();
+    this.batches.clear(); this.mirrored.clear(); this.models.clear(); this.fetching.clear();
     for (const part of [this.dayMap, this.nightMap, this.body, this.glass, this.closeBody, this.closeGlass, this.shadowGeo, this.shadowMat]) part?.dispose();
   }
 }

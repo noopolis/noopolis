@@ -12,8 +12,18 @@ export interface CarModel { readonly body: BufferGeometry; readonly glass: Buffe
 const TO_RIGHT = .455, UP = new Vector3(0, 1, 0);
 /** The first files were measured across the mirrors, which left the sheets too narrow: half the body (m), how much it
  * grows, how far the wheels move out, and the front ones: their hub beside and ahead of the middle and how far left and right one are turned. */
-interface TrueWidth { readonly half: number; readonly grow: number; readonly out: number; readonly hub: readonly [number, number]; readonly turned: readonly [number, number] }
-const TRUE_WIDTH: Partial<Record<StreetCarId, TrueWidth>> = { "hatch-compact-b": { half: .70, grow: 1.16, out: .08, hub: [.605, 1.128], turned: [.37, .255] } };
+interface TrueWidth { readonly half: number; readonly grow: number; readonly out: number; readonly rear?: number; readonly far?: number | readonly [number, number]; readonly otherHalf?: number; readonly hub: readonly [number, number]; readonly turned: readonly [number, number] }
+const straight = (half: number, width: number, out: number): TrueWidth => ({ half, grow: width / (half * 2), out, hub: [0, 0], turned: [0, 0] });
+const TRUE_WIDTH: Partial<Record<StreetCarId, TrueWidth>> = {
+  "hatch-compact-b": { half: .70, grow: 1.16, out: .08, hub: [.605, 1.128], turned: [.37, .255] },
+  "hatch-compact-a": { half: .77, grow: .84 / .77, out: .040, hub: [.666, 1.23], turned: [.19, .19] },
+  "hatch-city": { ...straight(.686, 1.56, .100), rear: .054, far: .645 },
+  "estate-mid": { ...straight(.806, 1.8, .077), far: [.861, .823] },
+  "estate-compact": { ...straight(.86, 1.746, .016), far: .789 },
+  "suv-compact-b": { ...straight(.825, 1.88, .106), far: .732 },
+  "van-delivery-a": straight(.831, 1.97, .124),
+  "suv-compact-a": { ...straight(.814, 1.85, .101), far: [.739, .795] },
+};
 
 // The parts that keep their size in a car grown to its true width, and those that only move out.
 const rowsOf = (...names: string[]): ReadonlySet<number> => new Set(names.map((name) => streetCarPart(name)));
@@ -34,17 +44,19 @@ function rightHand(mesh: Mesh, wheelX: number): Matrix4 {
 }
 
 /** Grows the sheets to the true width; wheels only move out with them, set straight, and number plates stay as they are. */
-function widen(at: Vector3, normal: Vector3, row: number, { half, grow, out, hub, turned }: TrueWidth): void {
+function widen(at: Vector3, normal: Vector3, row: number, width: TrueWidth): void {
   if (UNGROWN_PARTS.has(row)) return;
-  const side = Math.sign(at.x);
-  if (MOVED_PARTS.has(row)) {
-    if (at.z < 0) { at.x += side * out; return; }
+  const { out, rear, hub, turned } = width, side = Math.sign(at.x);
+  if (MOVED_PARTS.has(row) && at.y < .8 && Math.abs(at.x) > .36) {
+    if (at.z < 0) { at.x += side * (rear ?? out); return; }
     const turn = turned[side > 0 ? 0 : 1], x = side * hub[0];
     at.set(at.x - x, at.y, at.z - hub[1]).applyAxisAngle(UP, turn);
     at.x += x + side * out; at.z += hub[1];
     normal.applyAxisAngle(UP, turn);
     return;
   }
+  const half = side > 0 && width.otherHalf ? width.otherHalf : width.half, grow = width.half * width.grow / half;
+  if (Math.abs(at.x) < half) { normal.x /= grow; normal.normalize(); }
   at.x = Math.abs(at.x) >= half ? at.x + side * half * (grow - 1) : at.x * grow;
 }
 
@@ -96,7 +108,15 @@ export async function loadCarModel(id: StreetCarId, lod: CarLod, clearGlass: boo
   scene.traverse((o) => { if (o instanceof Mesh) meshes.push(o); });
   const clear = (m: Mesh): boolean => clearGlass && clearCarPart(streetCarPart((m.material as Material).name, more), more);
   const wheelX = Number(scene.userData["wheelX"] ?? 0), place = (mesh: Mesh): Matrix4 => right ? rightHand(mesh, wheelX) : mesh.matrixWorld;
-  const width = lod === "close" ? undefined : TRUE_WIDTH[id], glass = meshes.filter(clear);
+  const spec = lod === "close" ? undefined : TRUE_WIDTH[id], glass = meshes.filter(clear);
+  // A coarse silhouette sometimes has a different beam after simplification. Keep the same door width.
+  let width = spec;
+  if (lod === "far" && spec) {
+    const far = spec.far ?? spec.half, [half, otherHalf] = typeof far === "number" ? [far, far] as const : far;
+    width = { ...spec, half, otherHalf, grow: spec.half * spec.grow / half };
+    if (id === "hatch-city") width = { ...width, rear: .027, out: .068 };
+    if (id === "hatch-compact-a") width = { ...width, out: .010, turned: [0, 0] };
+  }
   const model = { body: join(pieces(meshes.filter((m) => !clear(m)), place, more), width), glass: glass.length ? join(pieces(glass, place, more), width) : null, more };
   for (const { geometry, material } of meshes) { geometry.dispose(); (material as Material).dispose(); }
   return model;

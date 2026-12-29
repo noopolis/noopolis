@@ -28,7 +28,7 @@ export const CLOSE_PARTS: Readonly<Record<string, CarPart>> = {
   car_bowl_amber: { color: 0xe07818, roughness: .16, metalness: .6, open: true },
   car_bowl_dark: { color: 0x2a2d31, roughness: .4, metalness: .3, open: true },
   car_bulb: { color: 0xf0f0ea, roughness: .1, metalness: .2, open: true },
-  car_reverse: { color: 0x7e302c, roughness: .16, metalness: 0, gloss: .5, open: true },
+  car_reverse: { color: 0xae9082, roughness: .16, metalness: 0, gloss: .5, open: true },
   car_lens: { color: 0x000000, roughness: .05, metalness: 0, coat: 1, open: true },
   car_window: { color: 0x000000, roughness: .04, metalness: 0, coat: 1, open: true },
 };
@@ -103,6 +103,10 @@ export function closeCarShader(shader: Shader, row: (part: string) => number, cl
   if (f.includes("(.6 + .4 * normal.y)")) f = put(f, "(.6 + .4 * normal.y)", "(.6 + .4 * normal.y) * carShare()");
   // The dials of a driven car glow after dark.
   f = put(f, ") * vCarPaint.a * uCarLight.z;", `) * vCarPaint.a * uCarLight.z;
+  if (vCarPart == ${row("car_bulb")} || vCarPart == ${row("car_bowl")}) {
+    float bulb = vCarPart == ${row("car_bulb")} ? 2. : .19 + .43*pow(abs(dot(normal,normalize(vViewPosition))),6.);
+    totalEmissiveRadiance += vec3(1.,.89,.68)*bulb*vCarPaint.a*uCarLight.z;
+  }
   if (vCarPart == ${row("car_print")} || vCarPart == ${row("car_needle")} || vCarPart == ${row("car_screen")}) totalEmissiveRadiance += (vCarPart == ${row("car_needle")} ? vec3(1., .16, .03) : vCarPart == ${row("car_screen")} ? vec3(.06, .42, .2) : vec3(.55, .8, .5)) * .5 * vCarPaint.a * uCarLight.z;`);
   // The scene is kept in the tones of the screen. Paint has its tone from its street; the dark things in and on the car
   // get theirs here, or cloth and rubber would all be one black. By day the last step of the picture takes the lowest tones
@@ -128,7 +132,8 @@ export function closeCarShader(shader: Shader, row: (part: string) => number, cl
 #include <opaque_fragment>`);
   else f = put(f, "#include <opaque_fragment>", `// Tempered glass takes some of the light, most where one looks in from the bright street.
   float carEdge = pow(1. - saturate(abs(dot(normal, normalize(vViewPosition)))), 5.);
-  float carPane = vCarPart == ${row("car_lens")} ? .05 : gl_FrontFacing ? .44 : .12, carFar = smoothstep(${FADE_FROM.toFixed(2)}, ${CLOSE_REACH.toFixed(2)}, length(vViewPosition));
+  float tint = .34 + .16 * (1.-smoothstep(-.65,-.22,vCarAt.z));
+  float carPane = vCarPart == ${row("car_lens")} ? .05 : gl_FrontFacing ? tint : .12, carFar = smoothstep(${FADE_FROM.toFixed(2)}, ${CLOSE_REACH.toFixed(2)}, length(vViewPosition));
   carPane = 1. - (1. - carPane) * (1. - .08) * (1. - carEdge);
   outgoingLight *= gl_FrontFacing ? .65 : .12; // From inside, a pane mirrors the dark cabin.
   // What the glass mirrors comes on top of what one sees through it; far off it is the dark pane of the near model.

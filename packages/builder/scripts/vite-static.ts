@@ -100,7 +100,16 @@ async function offlineScripts(bundle: Bundle): Promise<string> {
       if (!workers.has(name)) workers.set(name, await classicWorker(read(name), name, read, engineUrl));
     code = code.replace(workerUrl, (_, name: string) => "globalThis.__noopolisWorker(" + JSON.stringify(name) + ")")
       .replace(workerCall, (_, name: string) => "globalThis.__noopolisWorker(" + name + "),{")
-      .replace(fileAssetUrl, (_, name: string) => "new URL(" + JSON.stringify("./" + path.posix.join(dir, name)) + ",location.href)");
+      .replace(fileAssetUrl, (_, name: string) => {
+        const key = path.posix.join(dir, name);
+        // Distance-loaded vehicles use binary files online. Keep their bytes in the offline page.
+        if (key.endsWith(".glb")) {
+          const bytes = bundle[key]?.source;
+          if (!bytes) throw Error("Missing offline model " + key);
+          return 'new URL("data:model/gltf-binary;base64,' + Buffer.from(bytes).toString("base64") + '")';
+        }
+        return "new URL(" + JSON.stringify("./" + key) + ",location.href)";
+      });
     for (const dep of new Set([...(chunk.imports ?? []), ...(chunk.dynamicImports ?? [])])) {
       const relative = path.posix.relative(dir, dep);
       const specifier = relative.startsWith(".") ? relative : "./" + relative;
