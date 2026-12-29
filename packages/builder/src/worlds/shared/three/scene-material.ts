@@ -83,7 +83,7 @@ export class SceneMaterials {
     roomLights: { value: new Float32Array(ROOM_LIGHTS * 4) }, roomCount: { value: 0 },
     viewEye: { value: [0, 0, 0, 0] }, waterClock: { value: 0 }, waterWakes: { value: new Float32Array(WAKES * 4) },
     ancientMaterial: { value: 0 }, ancientTile: { value: null as Texture | null }, materialPass: { value: 0 }, seasonGreen: { value: 1 }, closeLook: { value: 0 }, amsterdamWater: { value: 0 },
-    lampField: { value: null as Texture | null }, lampFrame: { value: [0, 0, 0, 0] }, lampRise: { value: 0 }, nightLamp: { value: [...lamplight] }, streetNight: { value: 0 },
+    lampField: { value: null as Texture | null }, lampFrame: { value: [0, 0, 0, 0] }, lampRise: { value: 0 }, nightLamp: { value: [...lamplight] as number[] }, streetNight: { value: 0 },
   };
   private readonly detail = {
     detailAlb: { value: null as Texture | null }, detailNrm: { value: null as Texture | null }, viewFront: { value: [0, 0.707, 0.707] },

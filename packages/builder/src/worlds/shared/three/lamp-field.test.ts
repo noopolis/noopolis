@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { facadeDetailedFragmentShader, facadeFragmentShader } from "./facade-shader.ts";
 import { groundDetailedFragmentShader, groundFragmentShader } from "./ground-shader.ts";
-import { boundsRound, FIELD_REACH, FIELD_TEXEL, lampFall, lampFieldInSteps, lampShare, layPart, type LampField } from "./lamp-field.ts";
+import { boundsRound, FIELD_REACH, FIELD_TEXEL, lampFall, lampFieldInSteps, lampShare, layPart, type LampField, type LitFront } from "./lamp-field.ts";
 import { photoFacadeFragmentShader } from "./photo-facade-shader.ts";
 import type { LightMap } from "./light-map.ts";
 import type { SceneMaterials } from "./scene-material.ts";
@@ -46,6 +46,24 @@ describe("lamp field", () => {
   it("places no light halfway between two lamps that both stand out of reach", () => {
     const field = run(lampFieldInSteps([-14, 14, -14, 14], [[-FIELD_REACH - 1.4, 0], [FIELD_REACH + 1.4, 0]], () => []));
     for (const x of [-1.4, 0, 1.4]) expect(spot(field, x, 0)[2]).toBeLessThan(2);
+  });
+
+  it("lays the light of a lit shop front on the pavement before it, and none on hills", () => {
+    const fronts: LitFront[] = [[[-2.8, 0], [2.8, 0], 0.8]];
+    const field = run(lampFieldInSteps([-14, 14, -14, 14], [], () => [], undefined, fronts));
+    const [foot, near, far] = [0, 1.4, 4.2].map((z) => spot(field, 0, z)[3]!) as [number, number, number];
+    expect(foot).toBeCloseTo(204, -1);
+    expect(near).toBeLessThan(foot);
+    expect(near).toBeGreaterThan(40);
+    expect(far).toBe(0);
+    const hills = run(lampFieldInSteps([-14, 14, -14, 14], [[0, 0]], () => [], { rise: 1, at: () => 0 }, fronts));
+    expect(spot(hills, 0, 0)[3]).toBe(0);
+  });
+
+  it("gives an old city's flames their short reach and a street lamp a long one", () => {
+    const lit = (hills?: { rise: number; at: () => number }): number => spot(run(lampFieldInSteps([-14, 14, -14, 14], [[0, 0]], () => [], hills)), 5.6, 0)[2]!;
+    expect(lit()).toBeGreaterThan(5);
+    expect(lit({ rise: 1, at: () => 0 })).toBe(0);
   });
 
   it("takes lamps that come in later as if they had been there from the start", () => {

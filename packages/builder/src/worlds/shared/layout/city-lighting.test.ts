@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { cityLighting } from "./city-lighting.ts";
 import { dayOfYear, type SunContext } from "./sun-position.ts";
 import { lunarPositionAtDate } from "./moon-position.ts";
@@ -178,5 +178,26 @@ describe("Detailed daylight shade white balance", () => {
     assert.ok(ratio >= 0.58 && ratio <= 0.75, `ground shade/sun ratio ${ratio.toFixed(2)} out of [0.58, 0.75]`);
     assert.ok(Math.abs(shdGround[2]! - shdGround[0]!) <= 8, `ground shade B-R=${(shdGround[2]! - shdGround[0]!).toFixed(1)} exceeds 8`);
     assert.ok(Math.abs(shdWall[2]! - shdWall[0]!) <= 8, `wall shade B-R=${(shdWall[2]! - shdWall[0]!).toFixed(1)} exceeds 8`);
+  });
+
+  test("lights the night of a lamp-lit city by its own grey glow in the Detailed look, and leaves the moon's blue to the others", () => {
+    const city = { ...AMSTERDAM, air: { visibilityKm: 25, glowLevel: 0.55 } }, old = { ...AMSTERDAM, air: { visibilityKm: 40, glowLevel: 0.06 } };
+    const light = (at: SunContext, minute: number, share: number, detailed: boolean) => cityLighting({ minute, light: share }, CLEAR, at, "interactive", detailed);
+    const night = light(city, 1330, 0, true);
+    // Near grey: blue may not lead red, which it did by more than half.
+    assert.ok(night.sun!.ambient[2] <= night.sun!.ambient[0] && night.sun!.ambient[2] > night.sun!.ambient[0] * 0.85);
+    // The other looks and a city without that glow keep every number, by night and moon too.
+    for (const minute of [0, 180, 1330]) {
+      assert.deepEqual(light(city, minute, 0, false).sun!.ambient, light(AMSTERDAM, minute, 0, false).sun!.ambient);
+      assert.deepEqual(light(old, minute, 0, true).sun!.ambient, light(AMSTERDAM, minute, 0, true).sun!.ambient);
+      assert.deepEqual(light(old, minute, 0, true).moon, light(AMSTERDAM, minute, 0, true).moon);
+    }
+    // The day keeps every number.
+    for (const minute of [480, 720, 960]) assert.deepEqual(light(city, minute, 1, true).sun!.ambient, light(AMSTERDAM, minute, 1, true).sun!.ambient);
+    // Dusk runs through: no five minutes change a lamp-lit city more than the dusk of every other look already does at most.
+    const ease = (t: number): number => { const x = Math.min(1, Math.max(0, (t - 1020) / 120)); return 1 - x * x * (3 - 2 * x); };
+    const steps = (at: SunContext, detailed: boolean): number[] => Array.from({ length: 36 }, (_, n) => 960 + n * 5).map((t) =>
+      Math.max(...light(at, t + 5, ease(t + 5), detailed).sun!.ambient.map((v, i) => Math.abs(v - light(at, t, ease(t), detailed).sun!.ambient[i]!))));
+    expect(Math.max(...steps(city, true))).toBeLessThanOrEqual(Math.max(...steps(city, false)));
   });
 });

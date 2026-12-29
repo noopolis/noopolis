@@ -203,7 +203,7 @@ export function cityLighting(
 
   // Ambient / shadow fill: deep night and blue hour stay untouched; in Detailed daylight, camera white balance
   // keeps clear shade and overcast light neutral grey instead of deep blue.
-  const cityGlow = detailed ? smoothstep(CITY_NIGHT.from, CITY_NIGHT.full, sunContext.air?.glowLevel ?? 0) * smoothstep(1, -5, el) : 0;
+  const cityGlow = detailed ? smoothstep(CITY_NIGHT.from, CITY_NIGHT.full, sunContext.air?.glowLevel ?? 0) * smoothstep(2, -8, el) : 0;
   const nightAmbient = mix3([0.36, 0.45, 0.66], CITY_NIGHT.ambient, cityGlow);
   const blueAmbient: Vec3 = [0.35, 0.48, 0.79];
   const goldenShadow: Vec3 = detailed
