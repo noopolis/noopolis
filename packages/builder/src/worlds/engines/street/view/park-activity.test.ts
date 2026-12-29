@@ -68,6 +68,7 @@ for (const [society, places] of [
     }
     expect(Math.max(...cells.values()), id).toBeLessThanOrEqual(24);
     expect(area.ring, id).toBeDefined();
+    expect(people.filter(({ x, z }) => blocked(x, z)), id + " carriageway").toHaveLength(0);
     expect(people.filter(({ x, z }) => obstacles.inBuilding(x, z) || obstacles.inWater(x, z)), id + " walls and water").toHaveLength(0);
     expect(people.filter(({ x, z }) => beds.some((bed) => inFootprint([x, z], bed.rings))), id + " flower beds").toHaveLength(0);
     expect(people.filter(({ x, z }) => benches.some(({ at }) => Math.hypot(x - at[0], z - at[1]) < 1.08 / 2.4)), id + " benches").toHaveLength(0);

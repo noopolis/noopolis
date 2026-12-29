@@ -6,7 +6,7 @@ import { liveNoise } from "../../../core/index.ts";
 export { carriagewayBlock } from "./street-carriageway.ts";
 import { pointInRing, ringArea } from "./city-map-plane.ts";
 import type { CrowdPlaceArea } from "./street-crowd-index.ts";
-import { clearObstacles, keepApart } from "./street-square-apart.ts";
+import { squareSteps } from "./street-square-apart.ts";
 import { unitsPerCrowdStep } from "./street-walk-pace.ts";
 
 // What a person on the square visibly does. The robot body animates each one (robot-body-motion.ts).
@@ -342,9 +342,8 @@ export function squareLife(area: CrowdPlaceArea, ids: readonly string[], seed: s
 }
 
 // Most people one square draws, as the scattered crowd drew before.
-const MAX_PER_SQUARE = 240;
 // A small square, or one with little free ground, draws no more of the counted crowd than fits its gathering spots.
-const PER_SPOT = 5;
+const MAX_PER_SQUARE = 240, PER_SPOT = 5;
 const GROUND_EACH = 2.8; // Of a square with a mapped edge, 16 square metres: closer together they are one heap from the air.
 // The counted crowd's names per square, made once rather than every frame.
 const crowdIds = new Map<string, string[]>();
@@ -383,6 +382,7 @@ export function squareOccupants<P extends { readonly id: string; readonly [detai
   const [minX, maxX, minZ, maxZ] = bounds;
   for (const area of areas) {
     const people = bySquare.get(area.id) ?? [];
+    if (!people.length && !crowdAt?.[area.id]) continue;
     const crowd = Math.max(0, Math.min(MAX_PER_SQUARE, squareSlots(area, seed, scale, blocked).length * PER_SPOT, area.ring ? Math.ceil(Math.abs(ringArea(area.ring)) / GROUND_EACH) : Infinity, Math.floor(crowdAt?.[area.id] ?? 0)));
     let memory = memories?.get(area.id);
     if (memories && !memory) memories.set(area.id, (memory = squareMemory()));
@@ -393,7 +393,7 @@ export function squareOccupants<P extends { readonly id: string; readonly [detai
       if (memory) squarePlans(area, ids, seed, renderTick, scale, memory, blocked);
       continue;
     }
-    const poses = keepApart(squareLife(area, ids, seed, renderTick, scale, memory, blocked), (id) => byId.has(id));
-    for (const pose of clearObstacles(poses, area, blocked)) emit(pose, byId.get(pose.id));
+    const poses = squareSteps(area, ids, seed, scale, renderTick, id => byId.has(id), t => squareLife(area, ids, seed, t, scale, memory, blocked), blocked, memory);
+    for (const pose of poses) emit(pose, byId.get(pose.id));
   }
 }
