@@ -1,0 +1,181 @@
+// The shader of a stone landmark (blender/build_gendarmenmarkt.py): one mesh without a single picture. Each corner tells
+// its finish, the open sky it sees and a seed; the shader lays the blocks, drums, joints and rain marks by the building's
+// own metres. It takes the city's own light (sun-chunks.ts, light-chunks.ts, lamp-field.ts), so that it stands in the
+// street as every other house does. Floodlights light its porches after dusk.
+import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
+import { lampFieldChunk, nightFrontChunk } from "./lamp-field.ts";
+import { lightChunk } from "./light-chunks.ts";
+import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
+import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
+
+/** The paint of each finish as the screen shows it in plain light, in the order of masonry_mesh.py. */
+export const STONE_FINISHES: readonly (readonly [name: string, r: number, g: number, b: number])[] = [
+  ["stone", 0.80, 0.735, 0.62], ["column", 0.775, 0.68, 0.53], ["plaster", 0.835, 0.795, 0.705], ["statue", 0.36, 0.34, 0.31],
+  ["copper", 0.17, 0.25, 0.225], ["gold", 0.86, 0.62, 0.17], ["roof", 0.31, 0.325, 0.335], ["glass", 0.10, 0.12, 0.14],
+  ["dark", 0.05, 0.05, 0.05], ["step", 0.585, 0.555, 0.505], ["bronze", 0.14, 0.15, 0.14], ["door", 0.17, 0.12, 0.085],
+  ["rib", 0.35, 0.47, 0.42], ["relief", 0.80, 0.77, 0.69],
+];
+/** Most bands of a building that floodlights reach. */
+export const FLOOD_BANDS = 4;
+
+const paints = STONE_FINISHES.map(([, ...rgb]) => `vec3(${rgb.map((c) => c.toFixed(3)).join(",")})`).join(",");
+const names = STONE_FINISHES.map(([name], i) => `const int ${name.toUpperCase()}=${i};`).join("");
+
+export const stoneVertexShader = `precision highp float;
+in vec3 position;
+in vec3 normal;
+in vec4 color;
+uniform mat4 projectionMatrix;
+uniform mat4 modelMatrix;
+${eyeDepthUniform}
+out vec3 vOwn;
+out vec3 vOwnNormal;
+out vec3 vNormal;
+out float vOpen;
+flat out ivec2 vKind;
+${skyVertexChunk(true)}
+${sunVertexChunk()}
+void main(){
+  vec4 world4=modelMatrix*vec4(position,1.);
+  vOwn=position;
+  vOwnNormal=normal;
+  vNormal=mat3(modelMatrix)*normal;
+  vOpen=color.g;
+  vKind=ivec2(color.rb*255.+.5);
+  skyVertex(world4.xyz);
+  sunVertex(world4.xyz);
+  gl_Position=projectionMatrix*world4;
+  ${eyeDepth}
+}`;
+
+export const stoneFragmentShader = `precision highp float;
+in vec3 vOwn;
+in vec3 vOwnNormal;
+in vec3 vNormal;
+in float vOpen;
+flat in ivec2 vKind;
+uniform vec3 daylightGain;
+uniform float nightGlow;
+uniform vec4 viewEye;
+uniform vec2 viewAway;
+uniform float viewTilt;
+uniform vec4 floodBands[${FLOOD_BANDS}];
+out vec4 fragColor;
+${skyFragmentChunk(true)}
+${lightChunk(true)}
+${lampFieldChunk}
+${nightFrontChunk}
+${sunFragmentChunk()}
+${names}
+const vec3 PAINT[${STONE_FINISHES.length}]=vec3[](${paints});
+const vec3 FLOODLIGHT=vec3(1.,.77,.48);
+
+float hash(vec2 p){
+  vec3 q=fract(vec3(p.xyx)*.1031);
+  q+=dot(q,q.yzx+33.33);
+  return fract((q.x+q.y)*q.z);
+}
+float noise(vec2 p){
+  vec2 i=floor(p),f=fract(p);
+  f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
+}
+// A joint at every whole number, as wide as it is or as the picture can still show, and as faint then.
+float joint(float at,float wide){
+  float soft=fwidth(at),d=abs(fract(at+.5)-.5);
+  return (1.-smoothstep(wide,wide+max(soft,.004),d))*min(1.,wide*2./max(soft,1e-4));
+}
+vec3 towardEye(vec3 p){
+  return normalize(viewEye.w>.5?viewEye.xyz-p:vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt)));
+}
+// Sandstone weathers grey and brown: in soft clouds, in runs of rain down a wall, and most on what lies level.
+vec3 weathered(vec3 c,vec2 wall,vec3 n,float much){
+  float cloud=noise(wall*.45)*.6+noise(wall*1.7)*.4;
+  float run=noise(vec2(wall.x*2.6,wall.y*.16));
+  c*=mix(1.,.80+.34*cloud,much);
+  c=mix(c,c*vec3(.70,.68,.66),much*smoothstep(.56,.95,run)*.6*(1.-abs(n.y)));
+  c=mix(c,c*vec3(.52,.52,.51),much*smoothstep(.55,.95,n.y));
+  return mix(c,c*vec3(.72,.66,.58),smoothstep(.55,.12,vOpen)*.55*much);
+}
+vec3 paintAt(int kind,float seed,vec3 n,out float shine){
+  vec3 c=PAINT[kind];
+  shine=0.;
+  bool level=abs(n.y)>.7;
+  vec2 along=normalize(vec2(-n.z,n.x)+vec2(1e-5,0.));
+  vec2 wall=level?vOwn.xz:vec2(dot(vOwn.xz,along),vOwn.y);
+  if(kind==STONE||kind==STEP){
+    const float COURSE=.62;
+    float row=floor(wall.y/COURSE),at=wall.x/1.32+.5*mod(row,2.);
+    vec2 block=vec2(floor(at)+seed*3.,row);
+    float tone=hash(block);
+    c*=.94+.12*tone;
+    c=mix(c,c*vec3(1.03,.95,.84),smoothstep(.62,1.,hash(block+7.7))*.8);
+    float cut=max(joint(at,.006),joint(wall.y/COURSE,.012));
+    c*=1.-(kind==STEP?.18:.24)*cut;
+    c=weathered(c,wall,n,kind==STEP?.5:.8);
+  }else if(kind==COLUMN){
+    // The drums of a shaft come from different beds: some honey, some pale, some patched along a half.
+    float drum=floor(vOwn.y/1.24+seed*.37),half_=step(0.,dot(n.xz,vec2(cos(drum*2.4+seed),sin(drum*2.4+seed))));
+    vec2 block=vec2(drum+seed*5.,half_*step(.55,hash(vec2(drum,seed))));
+    float tone=hash(block+3.1);
+    c=mix(c*vec3(1.05,1.08,1.16),c*vec3(.98,.88,.72),smoothstep(.15,.95,tone));
+    c*=.93+.12*hash(block+11.);
+    c*=1.-.22*joint(vOwn.y/1.24+seed*.37,.006);
+    c=weathered(c,wall,n,.7);
+  }else if(kind==PLASTER||kind==RELIEF){
+    c=weathered(c,wall,n,kind==RELIEF?.45:.4);
+  }else if(kind==STATUE){
+    float moss=noise(vOwn.xz*3.+vOwn.y*2.3+seed);
+    c=mix(c*.72,c*vec3(1.42,1.38,1.3),smoothstep(.35,.9,moss)*(.45+.55*clamp(n.y+.4,0.,1.)));
+  }else if(kind==COPPER||kind==RIB){
+    float turn=atan(vOwn.z,vOwn.x),run=noise(vec2(turn*24.,vOwn.y*.22)),patch_=noise(vec2(turn*7.,vOwn.y*.7)+4.);
+    c=kind==RIB?c*(.82+.3*run):mix(c*.62,mix(c*1.25,PAINT[RIB],.45),smoothstep(.45,1.,run*.65+patch_*.45));
+    shine=.12;
+  }else if(kind==ROOF){
+    c*=.92+.12*noise(wall*1.3);
+    c*=1.-.2*joint(wall.x/.62,.02);
+    shine=.1;
+  }else if(kind==GOLD)shine=1.;
+  else if(kind==GLASS)shine=.6;
+  else if(kind==BRONZE||kind==DOOR)shine=.08;
+  return c;
+}
+// How strongly floodlights reach a height of the building: each band tells its foot, its top, its strength and how fast
+// the light thins out upwards.
+float floodAt(float h){
+  float light=0.;
+  for(int i=0;i<${FLOOD_BANDS};i++){
+    vec4 b=floodBands[i];
+    if(b.z>0.)light+=b.z*smoothstep(b.x-.6,b.x+.4,h)*(1.-smoothstep(b.y-.3,b.y+.3,h))*exp(-max(h-b.x,0.)*b.w);
+  }
+  return light;
+}
+void main(){
+  int kind=vKind.x;
+  float seed=float(vKind.y);
+  vec3 N=normalize(vNormal),own=normalize(vOwnNormal),V=towardEye(skyWorld);
+  float shine,shadowVis=1.;
+  vec3 ink=paintAt(kind,seed,own,shine);
+  vec3 lit=sunShade(ink,N,false,shadowVis);
+  // The sun comes past the building or not at all; only the light of the sky thins out behind columns and under cornices.
+  float direct=sunShadowParams.x<-.5?0.:clamp(max(dot(N,sunDir),0.)*2.2,0.,1.)*shadowVis*sunGrade.x*(1.-nightGlow);
+  float open=mix(.24,1.,smoothstep(0.,.80,vOpen));
+  lit*=mix(open,1.,direct*.85);
+  float facing=clamp(dot(N,V),0.,1.),rim=pow(1.-facing,3.);
+  vec3 way=reflect(-V,N);
+  vec3 mirror=mix(vec3(.30,.27,.23)*daylightGain,sunSkyTint*.95+vec3(.05,.06,.07),smoothstep(-.1,.3,way.y))*mix(1.,.05,nightGlow);
+  if(kind==GLASS)lit=mix(lit,mirror*open,.30+.5*rim);
+  else if(kind==GOLD)lit=lit*.62+PAINT[GOLD]*mirror*.75;
+  else if(shine>0.)lit+=mirror*shine*(.25+.75*rim)*open;
+  if(shine>0.&&sunShadowParams.x>=-.5){
+    vec3 H=normalize(V+sunDir);
+    lit+=sunColor*(kind==GOLD?PAINT[GOLD]*1.6:vec3(.5))*pow(max(dot(N,H),0.),kind==GOLD?18.:34.)*shine*shadowVis*(1.-nightGlow);
+  }
+  vec3 c=nightFront(lit,ink*open,frontSpill(skyWorld,N)*open,.6);
+  if(nightGlow>0.){
+    float up=.62-.38*own.y,near=mix(.45,1.,smoothstep(.1,.7,vOpen));
+    vec3 flood=FLOODLIGHT*floodAt(vOwn.y)*up*near*nightGlow;
+    c+=(kind==GLASS?vec3(.10):ink)*flood/(1.+dot(flood,vec3(.299,.587,.114))*.35);
+  }
+  fragColor=vec4(skyTint(c),1.);
+}`;
