@@ -371,7 +371,7 @@ function placePeople(space: Neighbours, day: PopulationDay, amount: number, boun
         const id = ids[next++]!;
         const { activity, phase: actPhase } = memberTask(day, id, minute);
         const heading = seededDraw(seed, id + ":head") * Math.PI * 2 + (actPhase - 1.5) * 0.12;
-        const person = { id, to: area.id, x: spot.x, z: spot.z, y: area.y, heading, moving: false, activity };
+        const person = { id, to: area.id, x: spot.x, z: spot.z, y: area.y + (area.rise?.(spot.x, spot.z) ?? 0), heading, moving: false, activity };
         space.add(person);
         emit(person);
       }

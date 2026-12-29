@@ -15,4 +15,6 @@ Fixed numbers, whatever the size of the city, each with a test: 14 near bodies o
 
 `near-shader.ts` widens hair of single strands across the view and folds the cloth. `rows.ts` holds the rows of one draw call.
 
+A person writes 2 as alpha: the last pass (`detailed-post-shaders.ts`) then keeps their dark hair, shoes and cloth dark in open shade. Hair takes the one hue of its picture, packed in the fourth bytes of the colours, so hair made lighter shows no coloured specks.
+
 Every shader here carries both lines of `eye-depth.ts`. Files stay under 400 lines.

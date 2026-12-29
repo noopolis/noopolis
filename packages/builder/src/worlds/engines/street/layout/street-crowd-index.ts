@@ -55,6 +55,10 @@ export interface CrowdPlaceArea {
   readonly seats?: readonly { readonly x: number; readonly y: number; readonly z: number; readonly shell?: unknown }[];
   // Optional walkable polygon for tilted ancient squares so spots cover the full plaza instead of an axis box.
   readonly ring?: readonly Point2[];
+  /** How much higher than `y` the ground lies at a spot of a square on a slope. */
+  readonly rise?: (x: number, z: number) => number;
+  /** Where no group of a mapped square may gather: at a house. */
+  readonly closed?: (x: number, z: number) => boolean;
 }
 
 export interface CrowdWalkIndex {
