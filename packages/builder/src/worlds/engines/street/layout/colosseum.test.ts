@@ -1,11 +1,11 @@
 // The Colosseum after its measured drawings: its size and section, the gates on the axes, and the ways of its people.
 import { describe, expect, it } from "vitest";
 import { citySolids } from "../../../shared/layout/index.ts";
-import { awningForSun, FURLED, REACH, STRIPS } from "./colosseum-awning.ts";
+import { awningForSun, awningHides, FURLED, REACH, SPREAD, STRIPS } from "./colosseum-awning.ts";
 import { drawColosseumCavea } from "./colosseum-cavea.ts";
 import { colosseumPeople, colosseumSeating, LONGEST, wayIn, wayOfSeat } from "./colosseum-crowd.ts";
-import { drawColosseumOutside } from "./colosseum-outside.ts";
-import { BAYS, colosseumSite, cuttingAt, cuttingEnd, CUT_ROWS, ENTRY_BAYS, GATE, gateNumber, HALF_A, HALF_B, RANKS, SEAT_DOORS, STOREYS, TOP } from "./colosseum-plan.ts";
+import { drawColosseumFoot, drawColosseumOutside, PAVING } from "./colosseum-outside.ts";
+import { BAYS, colosseumSite, cuttingAt, cuttingEnd, CUT_ROWS, EMPEROR_SIDE, ENTRY_BAYS, GATE, gateNumber, HALF_A, HALF_B, RANKS, SEAT_DOORS, STOREYS, TOP } from "./colosseum-plan.ts";
 import { STATUE_PLACES } from "./colosseum-statues.ts";
 import { cityMapFor } from "./city-map-crop.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
@@ -38,19 +38,29 @@ describe("the measured body", () => {
     });
     for (const [r, h] of section) expect(Math.min(...south.map(([x, y]) => Math.hypot(x - r, y - h))), `${r} m out, ${h} m high`).toBeLessThan(.3);
   });
-  it("has its four gates on the axes, the emperor's in the south, and numbers on the other 76 arches", () => {
+  it("has its four gates on the axes, the emperor's in the north, and numbers on the other 76 arches", () => {
     const [cx, , cz] = site.put(0, 0, 0), side = (bay: number): readonly number[] => { const [x, , z] = site.at(bay, 0, 0); return site.along(x - cx, 0, z - cz).map((n) => Math.round(n * M * 10) / 10 + 0); };
-    expect(side(GATE.emperor)).toEqual([0, 0, HALF_B]); expect(side(GATE.giver)).toEqual([0, 0, -HALF_B]);
+    expect(side(GATE.emperor)).toEqual([0, 0, -HALF_B]); expect(side(GATE.giver)).toEqual([0, 0, HALF_B]); expect(EMPEROR_SIDE).toBe(-1);
     expect(side(GATE.dead)).toEqual([HALF_A, 0, 0]); expect(side(GATE.parade)).toEqual([-HALF_A, 0, 0]);
-    expect(site.at(GATE.emperor, 0, 0)[2]).toBeGreaterThan(cz);
+    expect(site.at(GATE.emperor, 0, 0)[2]).toBeLessThan(cz);
     const numbers = Array.from({ length: BAYS }, (_, bay) => gateNumber(bay)).filter((n) => n !== undefined);
     expect(Object.values(GATE).map(gateNumber)).toEqual([undefined, undefined, undefined, undefined]);
     expect([...numbers].sort((p, q) => p - q)).toEqual(Array.from({ length: 76 }, (_, i) => i + 1));
-    expect(gateNumber(GATE.emperor - 1)).toBe(1);
+    // The numbers that survive, 23 to 54, stand on the north side: 38 and 39 beside its gate.
+    expect([gateNumber(19), gateNumber(61), gateNumber(59)]).toEqual([1, 38, 39]);
   });
-  it("shows a figure in every upper arch but those over the gates", () => {
-    expect(STATUE_PLACES).toHaveLength(152);
-    expect(STATUE_PLACES.every(({ bay, sill }) => bay % 20 !== 0 && STOREYS.some((s) => s.sill === sill))).toBe(true);
+  it("lays its paving under the streets and on top of the ground elsewhere", () => {
+    const foot = drawn(drawColosseumFoot), edge = (bay: number): number => {
+      const [cx, , cz] = site.put(0, 0, 0), [x, y, z] = site.at(bay, -PAVING, 0), [u, , v] = site.along(x - cx, y - site.y0, z - cz);
+      return Math.max(...foot.filter((p) => Math.hypot(p[0] - u * M, p[2] - v * M) < .01).map((p) => p[1])) - site.ground(bay, -PAVING);
+    };
+    const bays = Array.from({ length: BAYS }, (_, i) => i + .25), streets = bays.filter((bay) => !site.free(bay, -PAVING));
+    expect(streets.length).toBeGreaterThan(0); expect(streets.length).toBeLessThan(BAYS / 2);
+    for (const bay of bays) if (streets.includes(bay)) expect(edge(bay)).toBeLessThan(0); else expect(edge(bay)).toBeGreaterThan(.05);
+  });
+  it("shows the 156 figures its museum counts, in all upper arches but four over the gates", () => {
+    expect(STATUE_PLACES).toHaveLength(156);
+    expect(STATUE_PLACES.every(({ bay, sill }) => STOREYS.slice(bay % 20 === 0 ? 2 : 1).some((s) => s.sill === sill))).toBe(true);
   });
 });
 
@@ -96,4 +106,14 @@ it("the awning goes in only as far as its shadow falls on seats, and follows the
   expect(awningForSun([1, 0, 0])).toEqual(FURLED);
   expect(morning).not.toEqual(noon);
   expect(sum(noon, 0, 120)).toBeGreaterThan(0);
+});
+
+it("the awning hides the seats below it from an eye above, and nothing from an eye in the arena", () => {
+  const above = [-150, 120, 150] as const, seats = [[0, -62, 30], [45, -50, 30], [-30, -55, 30], [0, 45, 16]] as const;
+  for (const seat of seats) {
+    expect(awningHides(SPREAD, above, seat), `${seat}`).toBe(true); expect(awningHides(FURLED, above, seat)).toBe(false);
+    expect(awningHides(SPREAD, [0, 0, 1], seat)).toBe(false);
+  }
+  // The middle stays open: straight down one sees the sand, and through the ring the far first rows.
+  expect(awningHides(SPREAD, [0, 0, 150], [10, 5, -1])).toBe(false); expect(awningHides(SPREAD, above, [60, 0, 14])).toBe(false);
 });

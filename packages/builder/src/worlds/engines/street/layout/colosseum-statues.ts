@@ -13,14 +13,15 @@ const FIGURES: readonly Pick<StandingStatueOptions, "pose" | "attribute" | "head
   { pose: "standing", attribute: "none" }, { pose: "draped", attribute: "globe", headgear: "diadem" }, { pose: "standing", attribute: "sceptre" }, { pose: "orator", attribute: "scroll" },
 ];
 
-/** The arches with a figure: all but the four over the gates, in both upper storeys. */
+/** The arches with a figure, 156 as the building's museum counts them: all but the four of the second storey over the gates,
+ *  where the chariots and gables of the porches stand. That these are the empty ones is inferred. */
 export const STATUE_PLACES: readonly { readonly bay: number; readonly sill: number }[] = STOREYS.slice(1)
-  .flatMap(({ sill }) => Array.from({ length: BAYS }, (_, bay) => ({ bay, sill }))).filter(({ bay }) => bay % 20 !== 0);
+  .flatMap(({ sill }) => Array.from({ length: BAYS }, (_, bay) => ({ bay, sill }))).filter(({ bay, sill }) => bay % 20 !== 0 || sill !== STOREYS[1]!.sill);
 
 /** Draws them all; `near` figures have limbs and folds, the others are the plain bodies that all far figures of the city are. */
 export function drawColosseumStatues(m: CitySolids, site: ColosseumSite, near: boolean): void {
   STATUE_PLACES.forEach(({ bay, sill }, i) => {
-    const [x, y, z] = site.at(bay, INSIDE, sill), [nx, nz] = site.outward(bay), yaw = Math.atan2(nz, nx), figure = FIGURES[(i * 3 + Math.floor(i / 76)) % FIGURES.length]!;
+    const [x, y, z] = site.at(bay, INSIDE, sill), [nx, nz] = site.outward(bay), yaw = Math.atan2(nz, nx), figure = FIGURES[(i * 3 + Math.floor(i / 78)) % FIGURES.length]!;
     const top = statuePedestal(m, [x, z], y, yaw, 1.5, 1.3, BLOCK, PLINTH);
     if (near) standingStatue(m, { at: [x, z], y: top, yaw, heightM: FIGURE, body: MARBLE, drapery: CLOTH, ...figure });
     else drawFar(m, [x, top, z], yaw);

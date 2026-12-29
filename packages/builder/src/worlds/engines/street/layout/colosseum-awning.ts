@@ -5,7 +5,7 @@
 import { ancientPaint, type CitySolids } from "../../../shared/layout/index.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { MAST_OUT, MAST_PLACES, MAST_STONE } from "./colosseum-outside.ts";
-import { BAYS, depthOf, HALF_A, HALF_B, ovalPoint, PODIUM, RANKS, TOP, type ColosseumSite } from "./colosseum-plan.ts";
+import { axes, BAYS, depthOf, HALF_A, HALF_B, ovalPoint, PODIUM, RANKS, TOP, type ColosseumSite } from "./colosseum-plan.ts";
 import type { Point3 } from "./street-path-types.ts";
 
 export const STRIPS = BAYS * MAST_PLACES.length;
@@ -57,6 +57,37 @@ export const awningBetween = (from: AwningState, to: AwningState, amount: number
     const lag = (i % 12) / 12 * .35, t = Math.max(0, Math.min(1, (amount - lag) / .65));
     return Math.round(a + ((to[i] ?? 0) - a) * t);
   });
+
+/** `ovalDepth` to a hand's breadth, from the masts to a little inside the ring: many are asked for in every frame. */
+function depthNear(u: number, v: number): number {
+  let low = -MAST_OUT - 2, high = RING_DEPTH + 4;
+  for (let i = 0; i < 9; i++) {
+    const mid = (low + high) / 2, { a, b } = axes(mid);
+    if ((u / a) ** 2 + (v / b) ** 2 < 1) low = mid; else high = mid;
+  }
+  return (low + high) / 2;
+}
+
+/** Does the cloth lie between an eye and the head of somebody on the seats? Both in metres along the axes, and up. A place
+ * at the very edge of the cloth counts as open, and so does one beside a strip that is not out: strips are
+ * spaced along the oval, and the angle finds them within three. */
+export function awningHides(state: AwningState, [eu, ev, eh]: readonly [number, number, number], [u, v, h]: readonly [number, number, number]): boolean {
+  if (eh <= RING_HEIGHT - 4 || h >= eh) return false;
+  const low = Math.max(0, (RING_HEIGHT - 4 - h) / (eh - h)), high = Math.min(1, (MAST_TOP - h) / (eh - h)), STEPS = 12, EDGE = .12, reach = RING_DEPTH + MAST_OUT;
+  let under = -1, was = 0;
+  for (let i = 0; i <= STEPS; i++) {
+    const s = low + (high - low) * i / STEPS, x = u + (eu - u) * s, z = v + (ev - v) * s, y = h + (eh - h) * s;
+    const t = (depthNear(x, z) + MAST_OUT) / reach, over = y - ropeAt(Math.min(1, t)).height;
+    if (over >= 0) {
+      // The line went through between the last place and this one.
+      const at = (was + (t - was) * under / (under - over)) * REACH, strip = Math.floor((Math.atan2(z / HALF_B, x / HALF_A) / (2 * Math.PI) + 1) % 1 * STRIPS);
+      return at > 0 && [-3, -2, -1, 0, 1, 2, 3].every((n) => (state[(strip + n + STRIPS) % STRIPS] ?? 0) >= at + EDGE);
+    }
+    if (t <= 0) return false;
+    [under, was] = [over, t];
+  }
+  return false;
+}
 
 /** Masts, ropes and the ring: what stands there in any weather. */
 export function drawAwningFrame(m: CitySolids, site: ColosseumSite): void {

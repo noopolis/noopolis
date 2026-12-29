@@ -8,6 +8,7 @@ import type { LocalStairs } from "../../../shared/layout/index.ts";
 import type { BackdropFocus, Span } from "../../../shared/three/index.ts";
 import { floorLining } from "../three/city-floor-lining.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
+import { colosseumOpened } from "./colosseum.ts";
 import type { StreetBuilding, StreetScene } from "../layout/street-scene.ts";
 import type { StreetUi } from "./street-view-types.ts";
 
@@ -206,7 +207,7 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, cut: ReturnTy
       if (labels) labels.style.opacity = "1";
       return last = null;
     }
-    if (!waiting || !last) last = opened(target, amount, agent, yaw);
+    if (!waiting || !last) last = colosseumOpened(city.mapCity ? cityMapFor(city.mapCity, city.mapArea) : undefined, opened(target, amount, agent, yaw), camera, draw);
     const inside = camera.perspective?.walkingTo && camera.perspective.eye[1]! <= last.inside.ceiling;
     outlines(camera, inside ? [] : last.walls);
     // Keep the front walls and roof around an eye inside the cutaway. Leave the floor mesh and its hidden seats intact.

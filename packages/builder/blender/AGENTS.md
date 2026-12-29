@@ -302,3 +302,12 @@ the ground a model covers, is repeated in `berlin-stone-models.ts`: change both 
 | `masonry_mesh.py` | The mesh, flat and round walls with openings, turned bodies and mouldings. |
 | `masonry_orders.py` | Columns, capitals, pilasters, cornices, gables, window frames, balusters and steps. |
 | `masonry_figures.py` | Stone and bronze figures, melted from simple solids and thinned out. |
+
+## Carved stones of the Colosseum
+
+`build_colosseum_carvings.py` makes one capital and the griffin, sphinx and horn at the ends of the balustrades, with the
+masonry files above. It writes them as text to `colosseum-carvings-data.ts` in the street engine: no GLB, no materials.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python blender/build_colosseum_carvings.py
+```

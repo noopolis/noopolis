@@ -6,7 +6,7 @@
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import {
-  AISLES, axes, BAYS, colosseumSite, CUT_HALF, CUT_ROWS, cuttingAt, cuttingEnd, depthOf, ENTRY_BAYS, GATE, PODIUM, RANKS, rowAt, SEAT_DOORS, TOP,
+  AISLES, axes, BAYS, BOX, boxSeats, colosseumSite, CUT_HALF, CUT_ROWS, cuttingAt, cuttingEnd, depthOf, ENTRY_BAYS, GATE, PODIUM, RANKS, rowAt, SEAT_DOORS, TOP,
   type ColosseumSite, type Rank, type SeatDoor,
 } from "./colosseum-plan.ts";
 import { PASSAGE } from "./colosseum-outside.ts";
@@ -90,15 +90,15 @@ function seatsOf(site: ColosseumSite): ColosseumSeat[] {
       }
     }
   }
-  for (const gate of [GATE.emperor, GATE.giver]) (gate === GATE.emperor ? [0, -2.4, 2.4, -4.2, 4.2] : [0, -1.9, 1.9]).forEach((s, k) => {
-    const [x, y, z] = site.at(gate, depthOf(PODIUM.front + 3.5), 4.3 + .5 + (k ? 0 : .3)), [nx, nz] = site.outward(gate);
+  for (const gate of [GATE.emperor, GATE.giver]) boxSeats(gate === GATE.emperor).forEach((s, k) => {
+    const [x, y, z] = site.at(gate, depthOf(PODIUM.front + BOX.seat), BOX.floor + .5 + (k ? 0 : .3)), [nx, nz] = site.outward(gate);
     seats.push({ id: `colosseum.box.${gate}.${k}`, rank: "box", row: 0, along: gate, bay: gate, at: [x - nz * s / M, y, z + nx * s / M], heading: look(gate), step: .45 / M, door: undefined, arch: gate });
   });
   return seats;
 }
 /** The two boxes stand on the lowest rows. */
 const inBox = (rank: Rank, row: number, along: number, wide: number): boolean =>
-  rowAt(rank, row).radius < 31.6 && [GATE.emperor, GATE.giver].some((gate) => apart(gate, along) * wide < 7.4);
+  rowAt(rank, row).radius < 31.6 && [GATE.emperor, GATE.giver].some((gate) => apart(gate, along) * wide < BOX.half + .9);
 
 /** The whole way of one place, from the square to the row. */
 export function wayOfSeat(site: ColosseumSite, seat: ColosseumSeat): Way {
@@ -119,7 +119,7 @@ export function wayOfSeat(site: ColosseumSite, seat: ColosseumSeat): Way {
     for (let row = last; row >= seat.row; row--) p(aisle, rowAt(rank, row).radius - .15, footAt(rank, row));
     const turn = seat.along - aisle, way = turn > BAYS / 2 ? turn - BAYS : turn < -BAYS / 2 ? turn + BAYS : turn;
     for (let i = 1, n = Math.max(1, Math.ceil(Math.abs(way) * 2)); i <= n; i++) p(aisle + way * i / n, rowAt(rank, seat.row).radius - .15, footAt(rank, seat.row));
-  } else inside.push(site.at(arch, depthOf(PODIUM.front + 6.6), 4.3), [seat.at[0], seat.at[1] - seat.step, seat.at[2]]);
+  } else inside.push(site.at(arch, depthOf(PODIUM.front + BOX.deep - .5), BOX.floor), [seat.at[0], seat.at[1] - seat.step, seat.at[2]]);
   return wayOf([leg(outside), leg([outside.at(-1)!, inside[0]!], { hidden: true }), leg(inside, { walled: true })]);
 }
 
@@ -140,12 +140,16 @@ function houseOf(map: CityMap, b: MapBuilding): House {
     for (const i of [...line].sort((p, q) => turn(p) - turn(q))) minutes[i] = last = Math.max(from + turn(i) * (to - from), last + FILE_MIN);
   };
   for (const line of lines.values()) { queue(line, ROME_SHOW.open, ROME_SHOW.full - LONGEST_MIN, come); queue(line, ROME_SHOW.leave + LONGEST_MIN, ROME_SHOW.end, go); }
-  const blocks = [...groups.values()].map((places, k): Block => ({ ...around(places.map((i) => seats[i]!.at)), places, corners: [seats[places[0]!]!.at, seats[places.at(-1)!]!.at], offset: (k * .618) % 1 }));
+  const blocks = [...groups.values()].map((places, k): Block => ({ ...around(places.map((i) => seats[i]!.at)), places, corners: cornersOf(places.map((i) => seats[i]!)), offset: (k * .618) % 1 }));
   const { frame, y0 } = site, { a, b: short } = axes(0);
   const house: House = { site, seats, come, go, blocks, square: { at: site.put(0, 0, 10), radius: (a + SQUARE) / M },
     shell: [frame.cx, frame.cz, a / M, y0 + TOP / M, frame.u[0]!, frame.u[1]!, a / short] };
   houses.set(b, house);
   return house;
+}
+/** The first and last places of the lowest and of the highest row. */
+function cornersOf(places: readonly ColosseumSeat[]): readonly Point3[] {
+  return [places[0]!.row, places.at(-1)!.row].flatMap((row) => { const own = places.filter((s) => s.row === row); return [own[0]!.at, own.at(-1)!.at]; });
 }
 function around(points: readonly Point3[]): StandsPart {
   const low = [0, 1, 2].map((k) => points.reduce((v, p) => Math.min(v, p[k]!), Infinity)), high = [0, 1, 2].map((k) => points.reduce((v, p) => Math.max(v, p[k]!), -Infinity));
