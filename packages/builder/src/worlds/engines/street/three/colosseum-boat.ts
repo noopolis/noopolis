@@ -5,7 +5,7 @@
 // Trajan's column. Metres, bow towards +X, the waterline at 0.
 import { StoneMesh, type P3, type StoneArrays, type StoneFinish, type StoneKind } from "../../../shared/three/index.ts";
 import { HULL } from "../layout/colosseum-ships-plan.ts";
-import { beamAt, benchAt, DECKS, PLANKS, PORT, SEAT, sideAt, SITS, STEER } from "./colosseum-ships-hull.ts";
+import { benchAt, DECKS, PLANKS, PORT, SEAT, sideAt, SITS, STEER } from "./colosseum-ships-hull.ts";
 
 /** How fine a boat is made: every timber, or what shows from ten metres on. */
 export type BoatFine = 0 | 1;
@@ -14,6 +14,7 @@ type Light = NonNullable<StoneFinish["light"]>;
 const seedOf = (n: number): number => { const s = Math.sin(n * 78.23 + 2.1) * 43758.5453; return s - Math.floor(s); };
 const minus = (a: P3, b: P3): P3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a: P3, b: P3): P3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (a: P3): P3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const place = ([x = 0, y = 0, z = 0]: readonly number[]): P3 => [x, y, z];
 const made = (kind: StoneKind, seed = .5, light: Light = 1): StoneFinish => ({ kind, seed, light });
 
 /** A smooth line through points, `n` pieces between two; the numbers after the place go with it. */
@@ -32,12 +33,12 @@ const BEAM: Profile = [[-.5, -.38], [-.38, -.5], [.38, -.5], [.5, -.38], [.5, .3
 /** Draws a section along a line of places, `wide` across it and `high` upright to both, and closes its ends. */
 function sweep(m: StoneMesh, line: readonly (readonly number[])[], section: Profile, finish: StoneFinish, across: P3 = [0, 0, 1]): void {
   const frames = line.map(([x = 0, y = 0, z = 0, wide = .1, high = wide], i) => {
-    const a = line[Math.max(0, i - 1)]!, b = line[Math.min(line.length - 1, i + 1)]!, way = unit([b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!]), up = unit(cross(across, way)), side = cross(way, up);
-    return (u: number, v: number): P3 => [0, 1, 2].map((k) => [x, y, z][k]! + side[k]! * u * wide + up[k]! * v * high) as unknown as P3;
+    const a = line[Math.max(0, i - 1)]!, b = line[Math.min(line.length - 1, i + 1)]!, way = unit(minus(place(b), place(a))), up = unit(cross(across, way)), side = cross(way, up);
+    return (u: number, v: number): P3 => [x + side[0] * u * wide + up[0] * v * high, y + side[1] * u * wide + up[1] * v * high, z + side[2] * u * wide + up[2] * v * high];
   });
   m.moulding(section, frames, finish, true);
   for (const [i, j] of [[0, 1], [line.length - 1, line.length - 2]] as const) {
-    const n = unit(minus(line[i] as unknown as P3, line[j] as unknown as P3)), ring = section.map(([u, v]) => frames[i]!(u, v));
+    const n = unit(minus(place(line[i]!), place(line[j]!))), ring = section.map(([u, v]) => frames[i]!(u, v));
     m.face(ring, finish, ring.map(() => n));
   }
 }
