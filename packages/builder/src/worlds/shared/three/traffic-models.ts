@@ -114,7 +114,7 @@ export interface FleetState {
 }
 
 // A traffic pose placed in the world: its shared model, size, heading, stride and paint.
-export interface TrafficInstance extends BodyTraffic { damage?: TrafficPose["damage"];
+export interface TrafficInstance extends BodyTraffic { damage?: NonNullable<TrafficPose["damage"]>;
   fleet?: FleetState;
   // The live vehicle shared by the cars and doors of an articulated train.
   consist?: TrafficPose;
