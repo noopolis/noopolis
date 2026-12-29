@@ -36,7 +36,7 @@ export class FlatLayer {
     if (flat.pending) { bodies.pending = true; return; }
     if (this.Fade) this.fade ??= new this.Fade(this.previous);
     const near = this.fade?.request(flat.near) ?? flat.near;
-    if (this.fade?.active) bodies.pending = true;
+    if (this.fade?.needsFrame) bodies.pending = true;
     const room = near && this.Room ? this.room ??= new this.Room() : undefined;
     if (!room && this.room) { this.room.dispose(); this.room = undefined; }
     const items = bodies.traffic as BodyTraffic[] | undefined;

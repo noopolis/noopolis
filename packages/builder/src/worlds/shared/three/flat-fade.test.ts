@@ -6,6 +6,9 @@ import { RoomFade } from "./flat-fade.ts";
 test("the two room crossings reveal less than eight percent per frame and release each image", () => {
   let now = 0, released = 0;
   const timer = vi.spyOn(performance, "now").mockImplementation(() => now);
+  let frame: FrameRequestCallback | undefined;
+  vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => { frame = fn; return 1; });
+  vi.stubGlobal("cancelAnimationFrame", () => { frame = undefined; });
   const steps: number[] = [];
   const renderer = {
     autoClear: true,
@@ -19,18 +22,22 @@ test("the two room crossings reveal less than eight percent per frame and releas
       const start = now;
       assert.equal(fade.request(near), !near);
       fade.paint(renderer);
+      assert.ok(fade.needsFrame);
+      fade.request(near);
+      fade.paint(renderer);
+      assert.ok(!fade.needsFrame);
       steps.length = 0;
       for (let i = 0; i < 40 && fade.active; i++) {
         now += i === 6 ? 65 : 1000 / 60;
         assert.equal(fade.request(near), near);
-        fade.paint(renderer);
+        assert.ok(frame); frame(now);
       }
       assert.equal(fade.active, false);
       assert.ok(now - start >= 500 && now - start < 570);
       assert.equal(renderer.autoClear, true);
-      steps.push(1);
+      assert.equal(steps.at(-1), 1);
       for (const [i, step] of steps.entries()) assert.ok(step - (steps[i - 1] ?? 0) < .08);
     }
-    assert.equal(released, 2);
-  } finally { timer.mockRestore(); fade.dispose(); }
+    assert.equal(released, 4);
+  } finally { timer.mockRestore(); fade.dispose(); vi.unstubAllGlobals(); }
 });
