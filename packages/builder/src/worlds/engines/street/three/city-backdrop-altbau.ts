@@ -77,10 +77,12 @@ function loggias(sink: BackdropSink, f: Frame, floor: number, eave: number, bay:
 
 /** Dresses one backdrop building's longest street front as an Altbau or a Plattenbau, under its eave (the walls' top,
  *  below a mansard); nothing for anything else. */
-export function drawAltbauFront(sink: BackdropSink, cityId: string, shell: DressedShell, exposed: readonly ExposedEdge[], eave: number): void {
+export function drawAltbauFront(sink: BackdropSink, cityId: string, shell: DressedShell, exposed: readonly ExposedEdge[], under: number | ((front: ExposedEdge) => number)): void {
   const kind = frontKind(cityId, shell.building);
   const front = [...exposed].filter((e) => e.length >= 2.4).sort((x, y) => y.length - x.length)[0];
-  if (!kind || !front || eave - shell.floor < GROUND + 2 * STOREY) return;
+  if (!kind || !front) return;
+  const eave = typeof under === "number" ? under : under(front);
+  if (eave - shell.floor < GROUND + 2 * STOREY) return;
   const f = frameOf(front), { bay, count } = columns(shell, front), h = hashOf(shell.seed + 5);
   if (kind === "altbau") {
     // The main cornice under the roof, a little proud over the stucco band the shader paints.

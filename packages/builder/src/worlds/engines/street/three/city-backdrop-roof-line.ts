@@ -8,15 +8,20 @@ import { realRoofBreaks, realRoofRun } from "./city-backdrop-real-roofs.ts";
 import { ridgeHeight, splitAtFolds, type Gable } from "./city-backdrop-ridges.ts";
 
 /** What of a backdrop building's shell its roof line is read from. */
-export interface Shell { building: { index: number }; model?: RoofModel; platform?: { eave: number }; spire?: { eave: number }; gable?: Gable; top: number }
+export interface Shell { building: { index: number }; model?: RoofModel; platform?: { eave: number }; spire?: { eave: number }; dome?: { eave: number }; gable?: Gable; top: number }
 
 /** Height of a shell's wall top (its roof line) over a point of its footprint. */
 export function heightAt(shell: Shell, x: number, z: number): number {
   if (shell.model) return GROUND_Y + roofHeight(shell.model, x, z);
   if (shell.platform) return shell.platform.eave;
+  if (shell.dome) return shell.dome.eave;
   if (shell.spire) return shell.spire.eave;
   return shell.gable ? ridgeHeight(shell.gable, x, z) : shell.top;
 }
+
+/** The walls' top over a front from a to b: under a surveyed roof the lowest it stands there. */
+export const eaveOver = (s: Shell, { a, b }: { a: Point2; b: Point2 }): number => s.model
+  ? Math.min(...[.1, .3, .5, .7, .9].map((t) => heightAt(s, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))) : s.platform?.eave ?? s.gable?.eave ?? s.top;
 
 /** An edge, split where it crosses a ridge or a valley so the wall top follows each gable. */
 export const splitAtRidge = (shell: Shell, a: Point2, b: Point2): Point2[] =>
