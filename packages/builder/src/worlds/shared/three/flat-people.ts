@@ -1,15 +1,16 @@
-import { DataTexture, NearestFilter, RGBAIntegerFormat, ShortType, type IUniform, type Object3D, type WebGLRenderer } from "three";
+import { DataTexture, NearestFilter, RGBAIntegerFormat, ShortType, type IUniform, type Object3D, type RawShaderMaterial, type WebGLRenderer } from "three";
 import { loadResidentBody } from "./library/index.ts";
-import { poseResident } from "./flat-rig.ts";
+import { clothes, Spectacles } from "./flat-apparel.ts";
+import { poseResident, tuckedIn } from "./flat-rig.ts";
 import type { TrafficItem } from "./scene-input.ts";
 import { smooth } from "../../core/index.ts";
 import type { BedMotion, PersonCharacterDraw } from "../layout/index.ts";
 
-interface Build { file: string; tall: boolean; night: number }
+interface Build { file: string; tall: boolean; day: number; night: number }
 // Bind to the assigned character, never a person's display name or their order on the floor.
 const wardrobe = new Map<string, Build>([
-  ["almagro/mara", { file: "jumper-white", tall: false, night: 0x74667c }],
-  ["almagro/julian", { file: "jumper-beige", tall: true, night: 0x897864 }],
+  ["almagro/mara", { file: "jumper-white", tall: false, day: 0x427aa4, night: 0x857186 }],
+  ["almagro/julian", { file: "jumper-beige", tall: true, day: 0x8d8174, night: 0x968577 }],
 ]);
 const still = { a: 0, b: 0, mix: 0, hand: undefined, back: undefined };
 const natural = 0x808080;
@@ -19,6 +20,10 @@ class Resident {
   private readonly motion = new DataTexture(this.data, 134, 1, RGBAIntegerFormat, ShortType);
   private body: Awaited<ReturnType<typeof loadResidentBody>>;
   private gone = false;
+  private readonly sleeping = { value: 0 };
+  private readonly glasses = new Spectacles();
+  private size = 0;
+  private wearing: TrafficItem | undefined;
   readonly build: Build;
 
   constructor(build: Build, uniforms: Record<string, IUniform>, renderer: WebGLRenderer) {
@@ -28,24 +33,34 @@ class Resident {
     const own = { ...uniforms, motionMap: { value: this.motion }, strandPixel: { value: .001 } };
     void loadResidentBody(build.file, own, renderer).then(body => {
       if (this.gone) body?.dispose();
-      else this.body = body;
+      else if (body) {
+        clothes(body.rows.mesh, this.sleeping, build.tall);
+        this.body = body;
+      }
     }, () => { /* Keep the assigned character when a page cannot load its close body. */ });
   }
 
-  show({ at, scale, turn }: TrafficItem, draw: PersonCharacterDraw, sleeping: boolean): Object3D | undefined {
+  show(item: TrafficItem, draw: PersonCharacterDraw, sleeping: boolean): Object3D | undefined {
     if (!this.body?.ready()) return;
-    const size = poseResident(this.data, draw, this.build.tall);
+    const { at, turn, scale } = item;
+    this.wearing = !this.build.tall && !sleeping ? item : undefined;
+    this.sleeping.value = Number(sleeping);
+    this.size = scale * poseResident(this.data, draw, this.build.tall);
     this.motion.needsUpdate = true;
     const { rows } = this.body;
     rows.begin();
     rows.add({ id: draw.id, act: "stand", room: 1, stride: 0, x: at[0]!, y: at[1]!, z: at[2]!,
-      ahead: turn[0]!, across: turn[1]!, unit: scale * size },
-    { inks: [natural, natural, sleeping ? this.build.night : natural, sleeping ? 0x7d7575 : natural] }, 1, still, still, 0, 0, 0);
+      ahead: turn[0]!, across: turn[1]!, unit: this.size },
+    { inks: [natural, natural, sleeping ? this.build.night : this.build.day, sleeping ? 0x7d7575 : natural] }, 1, still, still, 0, 0, 0);
     rows.send();
     return rows.mesh;
   }
 
-  dispose(): void { this.gone = true; this.motion.dispose(); this.body?.dispose(); }
+  accessories(list: Object3D[], material: RawShaderMaterial): void {
+    if (this.wearing) this.glasses.show(list, material, this.wearing, this.data, this.size);
+  }
+
+  dispose(): void { this.glasses.dispose(); this.gone = true; this.motion.dispose(); this.body?.dispose(); }
 }
 
 export class FlatPeople {
@@ -66,16 +81,17 @@ export class FlatPeople {
       // A person occupies their own lane, without the inward offset of the smaller fallback.
       const shift = sleep?.cover.offset ? .125 * item.scale * sleep.side * (1 - smooth(.43, .69, sleep.exit)) : 0;
       const body = this.worn.get(draw.id)?.show(shift ? { ...item, at: [item.at[0]! - shift * item.turn[1]!,
-        item.at[1]!, item.at[2]! + shift * item.turn[0]!] } : item, draw, !!sleep);
+        item.at[1]!, item.at[2]! + shift * item.turn[0]!] } : item, sleep ? tuckedIn(draw, sleep) : draw, !!sleep);
       if (!body) return true;
       this.shown.set(draw.id, body);
       return false;
     });
   }
 
-  emit(list: Object3D[], uniforms: Record<string, IUniform>, renderer: WebGLRenderer): void {
-    for (const [id, build] of this.requested) if (!this.worn.has(id)) this.worn.set(id, new Resident(build, uniforms, renderer));
+  emit(list: Object3D[], material: RawShaderMaterial, renderer: WebGLRenderer): void {
+    for (const [id, build] of this.requested) if (!this.worn.has(id)) this.worn.set(id, new Resident(build, material.uniforms, renderer));
     list.push(...this.shown.values());
+    for (const id of this.shown.keys()) this.worn.get(id)!.accessories(list, material);
   }
 
   dispose(): void {

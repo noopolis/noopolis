@@ -4,7 +4,7 @@ import { smooth } from "../../core/index.ts";
 import { restPose, rigTargets, skinMatrices, solvePose, type BodyPose, type PlacedFixture, type RestTag, type Triple } from "../layout/index.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
-export type Utensil = "knife" | "pan" | "spoon" | "board" | "plate" | "sponge" | "dish" | "soap" | "towel" | "suds" | "serving";
+export type Utensil = "knife" | "pan" | "spoon" | "board" | "plate" | "sponge" | "dish" | "soap" | "pump" | "towel" | "suds" | "serving";
 export interface Placement { name: Utensil; at: Triple; tilt?: number; roll?: number }
 interface Hands {
   at: Triple;
@@ -52,11 +52,12 @@ export function washing(seconds: number, dishes: boolean): Hands {
   }
   const soap = pulse(t, 0, .9, 2.45, 3.3), dry = pulse(t, 12, 13.16, 16.9, 18);
   const pressure = .016 * soap * Math.max(0, Math.sin(t * 5));
-  const hand: Triple = [0, .035, -.044];
-  const left = move(move([-.026, .019, hand[2] + .023 * rub], [-.10, .032, -.053], soap), [.074, .059, .134 + .033 * rub], dry);
-  const right = move(move([.026, .051, hand[2] - .023 * rub], [-.142, .107 - pressure, -.045], soap), [.151, .087, .13], dry);
-  const tools: Placement[] = [{ name: "soap", at: [-.163, .002 - pressure, -.048] },
-    { name: "towel", at: [.133, .008 + .045 * dry, .128], tilt: .31 * dry * rub }];
+  const hand: Triple = [0, .031, -.039];
+  const left = move(move([-.004, .022, hand[2] + .012 * rub], [-.10, .043, -.053], soap), [.074, .059, .134 + .033 * rub], dry);
+  const right = move(move([.004, .041, hand[2] - .012 * rub], [-.142, .111 - pressure, -.045], soap), [.151, .087, .13], dry);
+  const tools: Placement[] = [{ name: "soap", at: [-.163, .002, -.048] },
+    { name: "towel", at: [.133, .008 + .045 * dry, .128], tilt: .21 * dry * rub },
+    { name: "pump", at: [-.163, .002 - pressure, -.048] }];
   if (t > 3 && t < 10) tools.push({ name: "suds", at: hand });
   return { act: soap > .4 ? "soap" : dry > .4 ? "dry" : t < 9 ? "rub" : "rinse", at: [0, 0, .35], left, right, tools };
 }
@@ -86,7 +87,9 @@ export function atCounter(item: TrafficItem, fixture: PlacedFixture, hands: Hand
   pose.head[0] = -.42;
   const goals = [hands.left, hands.right].map(([x, h, z]): Triple =>
     [(front - z) * ratio, top.height / item.scale + h * ratio, (x - offset) * ratio]);
-  return withHands({ ...item, at: base, turn: [top.c, top.s] }, pose, goals);
+  const result = withHands({ ...item, at: base, turn: [top.c, top.s] }, pose, goals);
+  if (hands.act === "rub" || hands.act === "rinse") result.character!.targets!.palms = [[0, 1, 0], [0, -1, 0]];
+  return result;
 }
 
 export function withHands(item: TrafficItem, pose: BodyPose, goals: readonly Triple[]): TrafficItem {

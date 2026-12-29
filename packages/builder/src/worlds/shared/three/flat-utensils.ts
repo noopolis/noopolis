@@ -1,5 +1,5 @@
 // One immutable mesh per movable object. Never build or upload the component shapes during motion.
-import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Matrix4, Mesh, SphereGeometry, TorusGeometry,
+import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, LatheGeometry, Matrix4, Mesh, Vector2, SphereGeometry, TorusGeometry,
   type Object3D, type RawShaderMaterial } from "three";
 import type { PlacedFixture } from "../layout/index.ts";
 import { worktop, type Placement, type Utensil } from "./flat-hands.ts";
@@ -31,6 +31,10 @@ export class Pieces {
   }
   ring(tint: number, x: number, y: number, z: number, r: number, radius: number, tilt = Math.PI / 2) {
     this.add(new TorusGeometry(r, radius, 6, 28), tint, x, y, z, tilt);
+  }
+  vessel(tint: number, x: number, z: number, curve: number[][], width: number, depth: number) {
+    const shape = new LatheGeometry(curve.map(([r, h]) => new Vector2(r, h)), 48);
+    this.add(shape.scale(width, 1, depth), tint, x, 0, z);
   }
   mesh(material: RawShaderMaterial): Mesh {
     const g = new BufferGeometry();
@@ -92,14 +96,22 @@ export function utensil(name: Utensil): Pieces {
     case "soap":
       p.cylinder(0x67998c, 0, .035, 0, .022, .025, .07);
       p.cylinder(china, 0, .038, 0, .024, .025, .034);
+      break;
+    case "pump":
       p.cylinder(steel, 0, .083, 0, .008, .01, .026);
       p.box(night, .018, .098, 0, .054, .007, .01);
       break;
     case "suds":
-      for (let i = 0; i < 30; i++) p.round(china, .03 * Math.cos(i), .025 * Math.sin(i * 1.56), .036 * Math.sin(i), .008, .007, .008);
+      for (let i = 0; i < 38; i++) {
+        const r = .001 + .0028 * (i % 7) / 7;
+        p.round(0xf4f8f6, .024 * Math.cos(i), .01 * Math.sin(i * 1.56), .026 * Math.sin(i), r, r, r);
+      }
       break;
     case "towel":
-      for (let i = -4; i <= 4; i++) p.round(Math.abs(i) === 3 ? blue : cotton, .017 * i, .005 + .005 * Math.cos(i), 0, .018, .011, .082);
+      for (let i = -12; i <= 12; i++) {
+        const x = .006 * i, lift = .004 * Math.cos(i * .6);
+        p.round(Math.abs(i) === 9 ? blue : cotton, x, .005 + lift, 0, .006, .01, .072 + lift);
+      }
       break;
   }
   return p;

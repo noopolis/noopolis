@@ -1,7 +1,8 @@
 // Home poses face +X with +Z to the right. Library figures face +Z with +X to the left.
 // Bind points in metres. The two builds have different shoulder, elbow, knee and heel heights.
 import { Matrix4, Quaternion, Vector3 } from "three";
-import { rigTargets, type PartFrame, type PersonCharacterDraw, type Triple } from "../layout/index.ts";
+import { smooth } from "../../core/index.ts";
+import { rigTargets, type BedMotion, type PartFrame, type PersonCharacterDraw, type Triple } from "../layout/index.ts";
 
 const toBody = ([x, y, z]: Triple) => new Vector3(-z, y, x);
 const axes = ({ right, up, forward }: PartFrame) => new Quaternion().setFromRotationMatrix(
@@ -52,6 +53,29 @@ function curlHand(dst: Int16Array, base: number, side: number, taller: boolean, 
   put(dst, base + 21, base + 23, palm.clone().multiply(twist), thumb, pivot);
 }
 
+// The standing foot has a second constraint at the sole. In bed that plane turns
+// away from the floor. Rest the toes on their side and the upper palm against the chest.
+export function tuckedIn(draw: PersonCharacterDraw, sleep: BedMotion): PersonCharacterDraw {
+  const targets = rigTargets(draw.rest, draw.pose, draw.surfaces);
+  const rest = 1 - smooth(.08, .35, sleep.exit), curl = Math.abs(sleep.roll);
+  const shift = (now: number, lying: number) => now + (lying - now) * rest;
+  for (const arm of targets.arms) {
+    arm.middle[1] = shift(arm.middle[1], Math.max(.044, Math.min(.178, arm.middle[1])));
+    arm.end[1] = shift(arm.end[1], Math.max(.061, Math.min(.186, arm.end[1])));
+    arm.tip[1] = shift(arm.tip[1], arm.end[1] - .015);
+    arm.tip[0] = shift(arm.tip[0], arm.end[0] - .079);
+  }
+  for (const leg of targets.legs) {
+    if (sleep.exit < .7) delete leg.sole;
+    leg.middle[1] = shift(leg.middle[1], leg.middle[1] - .034 * curl);
+    leg.end[1] = shift(leg.end[1], Math.min(.114, leg.end[1]));
+    leg.tip[0] = shift(leg.tip[0], leg.end[0] - .079);
+    leg.tip[1] = shift(leg.tip[1], leg.end[1] + .072 - .066 * curl);
+    leg.tip[2] = shift(leg.tip[2], leg.end[2] + sleep.roll * .082);
+  }
+  return { ...draw, targets };
+}
+
 /** Write one pose into the library's two texels per bone. Returns the body's units per metre. */
 export function poseResident(dst: Int16Array, draw: PersonCharacterDraw, taller: boolean): number {
   const bind = taller ? tall : small;
@@ -75,6 +99,14 @@ export function poseResident(dst: Int16Array, draw: PersonCharacterDraw, taller:
     const upper = aim(shoulder, elbow, s, e), lower = aim(elbow, wrist, e, w);
     const knuckles = taller ? joint(sign * .091, -.083, .058) : joint(sign * .055, -.095, .071);
     const fingers = aim(wrist, wrist.clone().add(knuckles), w, point(arm.tip));
+    const palm = targets.palms?.[i];
+    if (palm) {
+      const axis = point(arm.tip).sub(w).normalize();
+      const plane = (n: Vector3) => n.addScaledVector(axis, -axis.dot(n)).normalize();
+      const facing = plane(joint(-sign, -.32, .14).applyQuaternion(fingers)), normal = plane(toBody(palm));
+      const twist = Math.atan2(axis.dot(facing.clone().cross(normal)), facing.dot(normal));
+      fingers.premultiply(new Quaternion().setFromAxisAngle(axis, twist));
+    }
     put(dst, a, a, chest, bind.waist, waist);
     put(dst, a + 1, a + 1, upper, shoulder, s);
     put(dst, a + 2, a + 3, lower, elbow, e);

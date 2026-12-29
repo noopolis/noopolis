@@ -36,7 +36,7 @@ export function drape(point: Vertex, width: number, state: LinenState, people: W
     const fold = lerp(left.fold, right.fold, blend);
     const rumple = fold * (1 - straight);
     const turn = lerp(left.roll, right.roll, blend);
-    const shoulder = loaded ? .304 : .276;
+    const shoulder = loaded ? .331 : .276;
     const reach = 1 - smooth(0, .6, Math.abs(u - edge));
     const hem = lerp(shoulder, .97 + .215 * Math.sin(3 * u + .36) + .093 * Math.sin(8 * u + .7), rumple)
       + .046 * turn * (1 - fold) + .032 * Math.sin(7 * u) * (1 - straight) - .08 * reach * draw;
@@ -51,13 +51,13 @@ export function drape(point: Vertex, width: number, state: LinenState, people: W
     const hands = Math.max(support(left, .032, .195 - .107 * turning, .123), support(right, .032, .195 - .107 * turning, .123));
     const knees = Math.max(support(left, .12, .105, .11), support(right, .12, .105, .11));
     const feet = Math.max(support(left, .067, .097, .097), support(right, .067, .097, .097));
-    const high = rib * (.256 + .068 * turning);
+    const high = rib * (.236 + .056 * turning);
     for (let j = 0; j <= rows; j++) {
       const t = j / rows, fine = creases[k++]!, deep = creases[k++]!, ridge = creases[k++]!;
       const z = lerp(hem, 1.852, t) + .24 * deep * (1 - straight) - (j === 6 ? .011 : 0);
-      const envelope = Math.max(high * (1 - smooth(.53, .9, z)), hands * (.366 + .061 * turning) * bell((z - .421) / .197),
-        knees * (.25 + .08 * turning) * bell((z - .775) / .31),
-        feet * (.27 + .103 * turning) * bell((z - 1.153 + .121 * turning) / .244));
+      const envelope = Math.max(high * (1 - smooth(.53, .9, z)), hands * (.256 + .068 * turning) * bell((z - .466) / .274),
+        knees * (.235 + .067 * turning) * bell((z - .775) / .358),
+        feet * (.219 - .036 * turning) * bell((z - 1.146 + .121 * turning) / .28));
       const breathing = .005 * rib * (1 - smooth(.48, .73, z));
       const crest = Math.min(1, rumple * 1.6) * (1 - smooth(.55, 1, t));
       const foldY = fine * (.27 + .86 * (1 - straight) + 1.4 * side) + (deep + ridge) * crest;

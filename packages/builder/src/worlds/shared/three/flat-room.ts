@@ -64,13 +64,13 @@ export class FlatRoom {
     return this.people.update(this.tasks.update(flat, traffic, posed, seconds), this.asleep);
   }
   emit(list: Object3D[], base: RawShaderMaterial, renderer?: WebGLRenderer): void {
-    if (renderer) this.people.emit(list, base.uniforms, renderer);
     const keeper = this.flat.beds[0]!.plan.keeper;
     if (!this.cotton) {
       this.surface = flatMaterial(base, keeper, false);
       this.cotton = flatMaterial(base, keeper, true);
       if (this.flat.lockdown) this.ornaments = keepsakes(this.flat, this.surface);
     }
+    if (renderer) this.people.emit(list, this.surface, renderer);
     list.push(...this.ornaments);
     this.tasks.emit(list, this.surface);
     for (const state of this.flat.beds) {

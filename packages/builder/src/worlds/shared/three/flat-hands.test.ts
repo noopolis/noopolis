@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { RawShaderMaterial, type Mesh, type Object3D } from "three";
-import { linenAt, restLegLength, restSkeleton, type LinenPlan, type PlacedFixture, type Triple } from "../layout/index.ts";
+import { bedMotion, sleeperMatrices, linenAt, restLegLength, restSkeleton, type LinenPlan, type PlacedFixture, type Triple } from "../layout/index.ts";
 import { atCounter, cooking, washing, worktop } from "./flat-hands.ts";
-import { poseResident } from "./flat-rig.ts";
+import { poseResident, tuckedIn } from "./flat-rig.ts";
 import { tendBed } from "./linen-hands.ts";
 import { Tools } from "./flat-utensils.ts";
 import type { TrafficItem } from "./scene-input.ts";
@@ -92,5 +92,33 @@ test("fingers bend at successive joints on the handle and loosen under running w
     assert.deepEqual(segment(open), segment(open, i + 1));
     assert.notDeepEqual(segment(cookingHand), segment(cookingHand, i + 1));
     assert.notDeepEqual(segment(cookingHand), segment(wash));
+  }
+});
+
+test("the opposing palms meet at the tap, then travel together to the towel", () => {
+  const basin = f("basin"), top = worktop(basin);
+  const flow = top.point([0, .03, -.044]);
+  for (const second of [4, 5, 6, 8, 10, 11]) {
+    const hands = washing(second, false);
+    assert.ok(distance(top.point(hands.left), flow) < .021);
+    assert.ok(distance(top.point(hands.right), flow) < .021);
+    const pose = atCounter(actor, basin, hands).character!.targets!;
+    assert.deepEqual(pose.palms, [[0, 1, 0], [0, -1, 0]]);
+  }
+  const dry = washing(15, false);
+  for (const hand of [dry.left, dry.right]) assert.ok(distance(hand, dry.tools[1]!.at) < .074);
+});
+
+test("sleep releases the standing foot constraint and the same pose plants both soles on getting up", () => {
+  const cover = { id: "sleeper", edge: -1, length: 1.81, width: 1.84, height: .31, offset: -.34 };
+  for (const exit of [0, .1, .32, .5, .82, 1]) {
+    const sleep = bedMotion(cover, cover.id, 420, exit);
+    const pose = sleeperMatrices({ rest, measures }, sleep, 1.21, 0, 1);
+    const draw = tuckedIn({ ...actor.character!, pose }, sleep);
+    for (const foot of draw.targets!.legs) {
+      assert.equal(!!foot.sole, exit >= .7);
+      if (exit === 0) assert.ok(foot.end[1] <= .115);
+    }
+    if (exit === 0) for (const arm of draw.targets!.arms) assert.ok(arm.end[1] < .19 && arm.tip[1] < arm.end[1]);
   }
 });

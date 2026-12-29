@@ -5,11 +5,15 @@ import { linenFrame, type PlacedBed } from "../layout/index.ts";
 export type RGB = readonly [number, number, number];
 export type Vertex = (x: number, y: number, z: number, rgb: RGB, shade?: number, breathing?: number) => void;
 
+type Patches = readonly (readonly [number, number, boolean?])[];
+
 export class Fabric {
   readonly geometry = new BufferGeometry();
   readonly mesh: Mesh<BufferGeometry, RawShaderMaterial>;
   private readonly positions: BufferAttribute;
   private readonly colors: BufferAttribute;
+  private readonly normals: BufferAttribute;
+  private readonly patches: Patches;
   private cursor = 0;
   private lift?: Float32Array;
   private heights?: Float32Array;
@@ -24,7 +28,8 @@ export class Fabric {
     this.colors.setXYZ(this.cursor++, rgb[0] * shade, rgb[1] * shade, rgb[2] * shade);
   };
 
-  constructor(patches: readonly (readonly [number, number, boolean?])[], bed: PlacedBed, material: RawShaderMaterial) {
+  constructor(patches: Patches, bed: PlacedBed, material: RawShaderMaterial) {
+    this.patches = patches;
     const indices = [];
     let start = 0;
     for (const [wide, high, reverse] of patches) {
@@ -38,7 +43,7 @@ export class Fabric {
     const attribute = () => new BufferAttribute(new Float32Array(start * 3), 3).setUsage(DynamicDrawUsage);
     this.geometry.setAttribute("position", this.positions = attribute());
     this.geometry.setAttribute("color", this.colors = attribute());
-    this.geometry.setAttribute("normal", attribute());
+    this.geometry.setAttribute("normal", this.normals = attribute());
     this.geometry.setIndex(indices);
     const { origin, heading, unit } = linenFrame(bed);
     const c = Math.cos(heading) * unit, s = Math.sin(heading) * unit;
@@ -51,7 +56,22 @@ export class Fabric {
     this.cursor = 0;
     draw(this.write);
     this.positions.needsUpdate = this.colors.needsUpdate = true;
-    this.geometry.computeVertexNormals();
+    // Central differences give a smooth normal in one pass over the stitches.
+    const p = this.positions.array;
+    let k = 0;
+    for (const [wide, high, reverse] of this.patches) {
+      const stride = 3 * (wide + 1), sign = reverse ? -1 : 1;
+      for (let j = 0; j <= high; j++) for (let i = 0; i <= wide; i++, k += 3) {
+        const a = i ? k - 3 : k, b = i < wide ? k + 3 : k;
+        const c = j ? k - stride : k, d = j < high ? k + stride : k;
+        const x = p[b]! - p[a]!, y = p[b + 1]! - p[a + 1]!, z = p[b + 2]! - p[a + 2]!;
+        const u = p[d]! - p[c]!, v = p[d + 1]! - p[c + 1]!, w = p[d + 2]! - p[c + 2]!;
+        const nx = v * z - w * y, ny = w * x - u * z, nz = u * y - v * x;
+        const inverse = sign / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+        this.normals.setXYZ(k / 3, nx * inverse, ny * inverse, nz * inverse);
+      }
+    }
+    this.normals.needsUpdate = true;
   }
 
   // The rib cage lifts a few millimetres. Keep the stitched folds and normals between turns.
