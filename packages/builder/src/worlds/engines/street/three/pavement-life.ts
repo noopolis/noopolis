@@ -80,14 +80,14 @@ function awning(sink: BackdropSink, striped: boolean, near: boolean): void {
   const out = AWNING_REACH, drop = out * AWNING_FALL, bands = striped ? 13 : 1, hem = .2;
   for (let i = 0; i < bands; i++) {
     const x0 = i / bands - .5, x1 = (i + 1) / bands - .5, color = i % 2 ? PALE : PAINT, under: Rgb = i % 2 ? PALE : SHADED;
-    sink.quad([x0, .03, 0], [x1, .03, 0], [x1, .03 - drop, out], [x0, .03 - drop, out], color);
-    sink.quad([x1, .015, 0], [x0, .015, 0], [x0, .015 - drop, out], [x1, .015 - drop, out], under, .75);
-    sink.quad([x0, .03 - drop - hem, out], [x1, .03 - drop - hem, out], [x1, .03 - drop, out], [x0, .03 - drop, out], color, .92);
-    sink.quad([x1, .03 - drop - hem, out - .01], [x0, .03 - drop - hem, out - .01], [x0, .03 - drop, out - .01], [x1, .03 - drop, out - .01], under, .8);
+    sink.quad([x0, -.06, 0], [x1, -.06, 0], [x1, -.06 - drop, out], [x0, -.06 - drop, out], color);
+    sink.quad([x1, -.075, 0], [x0, -.075, 0], [x0, -.075 - drop, out], [x1, -.075 - drop, out], under, .75);
+    sink.quad([x0, -.06 - drop - hem, out], [x1, -.06 - drop - hem, out], [x1, -.06 - drop, out], [x0, -.06 - drop, out], color, .92);
+    sink.quad([x1, -.06 - drop - hem, out - .01], [x0, -.06 - drop - hem, out - .01], [x0, -.06 - drop, out - .01], [x1, -.06 - drop, out - .01], under, .8);
   }
-  block(sink, 0, -.02, .06, 1, .13, .12, METAL);
-  block(sink, 0, -.01 - drop, out - .03, 1, .04, .04, METAL);
-  if (near) for (const x of [-.44, .44]) beam(sink, [x, -.35, .03], [x, -.04 - drop, out - .06], .03, METAL);
+  block(sink, 0, -.14, .06, 1, .13, .12, METAL);
+  block(sink, 0, -.1 - drop, out - .03, 1, .04, .04, METAL);
+  if (near) for (const x of [-.44, .44]) beam(sink, [x, -.4, .03], [x, -.13 - drop, out - .06], .03, METAL);
 }
 
 const models = new Map<string, readonly [near: Float32Array, far: Float32Array]>();
