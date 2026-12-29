@@ -32,6 +32,8 @@ vec3 streetColour(vec3 c,float code){
 #endif
   return c;
 }
+// In summer photos a lawn in the sun is about nine tenths as light as the road beside it, and not a pure green.
+vec3 lawnLight(float ancient){return ancient<.5?vec3(.64,.55,.68):vec3(1.);}
 uniform highp sampler2DArray detailAlb;
 uniform highp sampler2DArray detailNrm;
 uniform vec3 viewFront;
