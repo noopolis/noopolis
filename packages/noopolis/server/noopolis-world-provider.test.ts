@@ -1,15 +1,20 @@
 import assert from "node:assert/strict";
+import type { DynamicsInitializeContext, ReadonlyDynamicsJsonObject } from "simfile/dynamics";
 import { test } from "vitest";
 import { createDynamicsProvider } from "../exports/composed/world/provider.mjs";
 
-const context = (config: Record<string, unknown>, seed = "almagro-e2e") => ({
+const context = (config: ReadonlyDynamicsJsonObject, seed = "almagro-e2e"): DynamicsInitializeContext => ({
   config,
-  run_id: "test-run",
+  provenance: {
+    api_version: "simfile.dynamics-provider.v1", provider_id: "noopolis-world", provider_version: "test",
+    state_schema_version: "test", module: "world/provider.mjs", node_version: process.version, numeric_model: "ieee754-binary64",
+    provider_dependencies: {}, config_sha256: "0".repeat(64), module_sha256: "0".repeat(64),
+  },
   seed,
   sim_seconds_per_tick: 60,
 });
 
-const action = (sequence: number, actor: string, name: string, input: Record<string, unknown>) => ({
+const action = (sequence: number, actor: string, name: string, input: ReadonlyDynamicsJsonObject) => ({
   action: name,
   actor,
   input,
