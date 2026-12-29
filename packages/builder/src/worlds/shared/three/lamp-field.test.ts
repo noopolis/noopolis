@@ -3,6 +3,9 @@ import { facadeDetailedFragmentShader, facadeFragmentShader } from "./facade-sha
 import { groundDetailedFragmentShader, groundFragmentShader } from "./ground-shader.ts";
 import { boundsRound, FIELD_REACH, FIELD_TEXEL, lampFall, lampFieldInSteps, lampShare, layPart, type LampField } from "./lamp-field.ts";
 import { photoFacadeFragmentShader } from "./photo-facade-shader.ts";
+import type { LightMap } from "./light-map.ts";
+import type { SceneMaterials } from "./scene-material.ts";
+import { NightLight } from "./scene-renderer-parts.ts";
 import { sceneFragmentShader } from "./shader-chunks.ts";
 import type { Point2 } from "../layout/index.ts";
 
@@ -53,6 +56,18 @@ describe("lamp field", () => {
     expect([...field.data]).toEqual([...run(lampFieldInSteps(bounds, [...first, ...late], () => house)).data]);
     // One upload range is one row: it never runs on into the next.
     for (const [start, count] of rows) expect(Math.floor(start / 4 / field.width)).toBe(Math.floor((start + count - 1) / 4 / field.width));
+  });
+
+  it("leaves no work waiting when day comes or the look changes before the field is done", () => {
+    const night = new NightLight(), materials = { lightWith() {} } as unknown as SceneMaterials;
+    const never = function* (): Generator<void, LampField> { for (;;) yield; };
+    const map: LightMap = { width: 1, height: 1, data: new Uint8Array(4), frame: [0, 0, 1, 1], floor: 0, sources: [1, 1],
+      lamps: { all: never, more: () => undefined, later: () => [], lay: () => [] } };
+    const pending = (detailed: boolean, dark: boolean): boolean => { night.apply(materials, map, detailed, dark); return night.pending(); };
+    expect(pending(true, true)).toBe(true);
+    expect(pending(true, false)).toBe(false);
+    expect(pending(true, true)).toBe(true);
+    expect(pending(false, true)).toBe(false);
   });
 
   it("reaches only the Detailed look's night programs", () => {

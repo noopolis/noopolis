@@ -37,8 +37,10 @@ export class NightLight {
 
   pending(): boolean {
     const { light } = this;
-    return this.lamps.pending() || !!light && !light.texture.updateRanges.length
-      && (light.rows < light.map.height || light.late && light.laid < (light.map.lamps?.later().length ?? 0));
+    if (!light) return false;
+    // The lamps' field waits, half done, while a day or another look draws: only frames that ask for it count it as work.
+    const free = !light.texture.updateRanges.length;
+    return light.late && this.lamps.pending() || free && (light.rows < light.map.height || light.late && light.laid < (light.map.lamps?.later().length ?? 0));
   }
 
   dispose(): void {
