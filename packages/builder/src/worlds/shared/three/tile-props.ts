@@ -116,7 +116,7 @@ export class TileProps extends TreeDraws {
     const ax = Math.cos((turn ?? 0) * TURN_STEP), az = Math.sin((turn ?? 0) * TURN_STEP);
     let changed = !same, index = 0;
     for (const { tile } of tiles) for (const prop of tile.props) {
-      if (prop.look && !detailed || late !== null && prop.closes && late >= prop.closes || prop.building !== undefined && hidden?.has(prop.building) || prop.car && cars?.drawn.has(prop.car)) {
+      if (prop.look && (prop.look === "detailed") !== detailed || late !== null && prop.closes && late >= prop.closes || prop.building !== undefined && hidden?.has(prop.building) || prop.car && cars?.drawn.has(prop.car)) {
         if (this.selected[index] !== null) changed = true;
         this.selected[index++] = null;
         continue;

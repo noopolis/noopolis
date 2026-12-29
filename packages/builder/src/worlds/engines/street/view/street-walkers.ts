@@ -23,7 +23,7 @@ import type { StreetPose } from "../three/street-movement.ts";
 import { placeRiders } from "../layout/street-cycle-riders.ts";
 import { ROAD_Y } from "../layout/city-map-levels.ts";
 import type { StreetCut } from "./street-playback-types.ts";
-import { ancientWallBlock, outdoorAreas, parkDog } from "./park-activity.ts";
+import { ancientWallBlock, outdoorAreas, parkDog, romanStroll } from "./park-activity.ts";
 import { enamelOf, populationVisuals } from "./street-walker-visuals.ts";
 import { shellHidesFrom, venueCulled } from "./venue-shell-cull.ts";
 import { hashId, MAX_VEHICLE_DOTS, ROAD_DOT_MODES, roadDotGroup, roadVehicleLod, vehicleCabinHalfLength } from "./street-vehicle-dots.ts";
@@ -116,7 +116,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   const roads = city.carriageways?.length ? city.carriageways
     : city.streetPaths?.roads.length ? city.streetPaths.roads
     : city.streetPaths?.road.edges.map(edge => ({ points: [edge.from, edge.to], halfWidth: 2.4 })) ?? [];
-  const wallBlocked = ancientWallBlock(city);
+  const wallBlocked = ancientWallBlock(city), stroll = romanStroll(city, roads);
   let room: ReturnType<typeof pavementRoom> | undefined;
   let roadBlock: ReturnType<typeof carriagewayBlock> | undefined;
   const offCarriageway = (x: number, z: number): boolean => (roadBlock ??= carriagewayBlock(roads))(x, z);
@@ -369,7 +369,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const view = visibleGroundEdges(camera, groundY, 12);
         placeVisibleCrowd({
           index: idx,
-          bounds, wallBlocked,
+          bounds, wallBlocked, stroll: stroll(),
           view,
           crowd: walkCrowd,
           walkLinks,

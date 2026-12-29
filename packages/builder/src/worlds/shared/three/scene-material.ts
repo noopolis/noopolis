@@ -80,12 +80,12 @@ export class SceneMaterials {
   private readonly sky: SkyUniforms;
   private readonly light = {
     beacons: { value: new Float32Array(16) },
-    lightMap: { value: null as Texture | null }, lightFrame: { value: [0, 0, 0, 0] }, lightOn: { value: 0 }, lightFloor: { value: 0 },
+    lightMap: { value: null as Texture | null }, lightFrame: { value: [0, 0, 0, 0] }, lightOn: { value: 0 }, lightFloor: { value: 0 }, lightRise: { value: 0 },
     lightSources: { value: [0, 0] }, lightAccent: { value: [1, 0.07, 0.16] }, viewAway: { value: [0, -1] }, viewTilt: { value: Math.PI / 4 },
     roomLights: { value: new Float32Array(ROOM_LIGHTS * 4) }, roomCount: { value: 0 },
     viewEye: { value: [0, 0, 0, 0] }, waterClock: { value: 0 }, waterWakes: { value: new Float32Array(WAKES * 4) },
     ancientMaterial: { value: 0 }, ancientTile: { value: null as Texture | null }, materialPass: { value: 0 }, seasonGreen: { value: 1 }, closeLook: { value: 0 }, amsterdamWater: { value: 0 },
-    lampField: { value: null as Texture | null }, lampFrame: { value: [0, 0, 0, 0] }, streetNight: { value: 0 },
+    lampField: { value: null as Texture | null }, lampFrame: { value: [0, 0, 0, 0] }, lampRise: { value: 0 }, streetNight: { value: 0 },
   };
   private readonly detail = {
     detailAlb: { value: null as Texture | null }, detailNrm: { value: null as Texture | null }, viewFront: { value: [0, 0.707, 0.707] },
@@ -136,12 +136,12 @@ export class SceneMaterials {
     const { lightMap, lightFrame, lightOn, lightFloor, lightSources, lightAccent } = this.light;
     lightMap.value = light?.texture ?? null;
     lightOn.value = light && this.glow.value > 0 ? 1 : 0;
-    this.light.lampField.value = light?.lamps?.texture ?? null; this.light.streetNight.value = light?.lamps ? 1 : 0;
+    this.light.lampField.value = light?.lamps?.texture ?? null; this.light.streetNight.value = light?.lamps && !light.rise ? 1 : 0;
     if (light?.lamps) this.light.lampFrame.value = light.lamps.frame.map((n, i) => i < 2 ? n : 1 / n);
     if (!light) return;
     const [left, near, width, depth] = light.frame;
     lightFrame.value = [left, near, 1 / width, 1 / depth];
-    lightFloor.value = light.floor;
+    lightFloor.value = light.floor; this.light.lightRise.value = light.rise ?? 0; this.light.lampRise.value = light.lamps?.rise ?? 0;
     lightSources.value = [...light.sources];
     lightAccent.value = [...(light.accent ?? [1, 0.07, 0.16])];
   }
