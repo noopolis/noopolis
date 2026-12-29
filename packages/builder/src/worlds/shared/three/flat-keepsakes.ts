@@ -4,20 +4,6 @@ import { Pieces } from "./flat-utensils.ts";
 
 const pearl = 0xe9e4da, paper = 0xece1c3, steel = 0xb9c4cc, teal = 0x426b70, red = 0xb14f35;
 
-function porcelain() {
-  const p = new Pieces();
-  p.box(0xe6e4db, 0, -.006, 0, .45, .014, .362);
-  p.vessel(0xf4f5f2, 0, .009, [[1, .001], [.995, .006], [.979, .01], [.954, .012], [.91, .013],
-    [.86, .011], [.82, .008], [.76, .005], [.7, .003], [.56, .002], [.16, .002]], .154, .107);
-  p.cylinder(steel, 0, .003, .009, .021, .021, .004);
-  p.ring(0x697176, 0, .005, .009, .014, .002);
-  for (let i = 0; i < 6; i++) p.cylinder(0x41494b, Math.sin(i * 1.047) * .009, .005, .009 + Math.cos(i * 1.047) * .009, .002, .002, .001);
-  p.cylinder(steel, 0, .049, -.152, .014, .018, .096);
-  p.cylinder(steel, 0, .1, -.107, .013, .013, .097, Math.PI / 2);
-  p.ring(steel, 0, .073, -.048, .01, .003);
-  return p;
-}
-
 function breakfast() {
   const p = new Pieces();
   // A gourd, a metal straw and an enamel flask with its screw cap.
@@ -92,7 +78,6 @@ export function keepsakes(flat: OpenFlat, material: RawShaderMaterial): Mesh[] {
     mesh.matrixWorld.set(s, 0, c, f.at[0]! + Math.cos(f.heading) * forward, 0, unit, 0, f.at[1]! + height * f.scale[1]!, -c, 0, s, f.at[2]! + Math.sin(f.heading) * forward, 0, 0, 0, 1);
     room.push(mesh);
   };
-  for (const f of flat.fixtures) if (f.name === "basin") set(f, porcelain(), .86, f.scale[0]! / .75);
   const top = flat.fixtures.find(f => f.name === "base-60" && !flat.fixtures.some(other =>
     ["sink-60", "cooker-60"].includes(other.name) && Math.hypot(f.at[0]! - other.at[0]!, f.at[2]! - other.at[2]!) < f.scale[0]!));
   if (top) set(top, pantry(), .9, Math.min(top.scale[0]!, top.scale[2]!));

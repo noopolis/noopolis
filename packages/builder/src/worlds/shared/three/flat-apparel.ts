@@ -4,16 +4,27 @@ import type { TrafficItem } from "./scene-input.ts";
 
 // This body belongs to a resident. Only its two private materials receive the indoor wardrobe.
 // Dress the legs down to the ankles and soften the shoes to socks while the resident is in bed.
-export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean): void {
+export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, foam = { value: 0 }): void {
   for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
     if (!(material instanceof RawShaderMaterial)) continue;
     material.uniforms["inBed"] = sleeping;
-    material.vertexShader = material.vertexShader.replace("void main(){", "out vec4 garment; uniform float inBed;\nvoid main(){")
+    material.uniforms["lather"] = foam;
+    material.vertexShader = material.vertexShader.replace("void main(){", "out vec4 garment; out float palmArea; uniform float inBed;\nvoid main(){")
       .replace("ivec4 j=bones();", `ivec4 j=bones();
+        palmArea=(j.x>=10 && j.x<30) || (j.x>=34 && j.x<54) ? 1. : 0.;
         garment=vec4(p,j.x>=59 || (j.x==0 && p.y<${tall ? ".94" : ".87"}) ? 1. : 0.);
         if(inBed>.5 && (j.x==61 || j.x==64)) p.z*=.84;`);
-    material.fragmentShader = material.fragmentShader.replace("void main(){", "in vec4 garment; uniform float inBed;\nvoid main(){")
+    material.fragmentShader = material.fragmentShader.replace("void main(){", "in vec4 garment; in float palmArea; uniform float lather; uniform float inBed;\nvoid main(){")
       .replace("  fragColor=vec4(cityLight", `  vec3 local=garment.xyz;
+  if(lather>.001 && palmArea>.01 && vKind==0){
+    // A film in bind space stays on the moving fingers. Each cell spans 2.4 mm.
+    vec2 cell=vec2(local.x+.35*local.z,local.y+.31*local.z)*417.;
+    float seed=fract(sin(dot(floor(cell),vec2(23.9,71.3)))*4573.);
+    float ring=abs(length(fract(cell)-.5)-(.16+seed*.25));
+    float bubbles=(1.-smoothstep(.02,.116,ring))*(1.-smoothstep(.18,.9,length(fwidth(cell))));
+    float film=.34+.102*sin(local.y*241.+local.z*161.)+.06*sin(local.x*153.+local.z*93.)+.36*bubbles;
+    c=mix(c,vec3(.88,.92,.94),lather*smoothstep(.15,.83,palmArea)*film);
+  }
   if(garment.w>.5 && vKind==0){
     float knit=.92+.08*cos(local.y*720.);
     if(inBed>.5){

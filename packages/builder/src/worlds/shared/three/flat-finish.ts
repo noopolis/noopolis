@@ -46,6 +46,19 @@ void flatFinish(inout vec3 ink,inout vec3 normal){
   if(polished>.05 && flatEye.w>.5){
     vec3 V=normalize(flatEye.xyz-lightPoint);
     float edge=pow(1.-clamp(dot(normal,V),0.,1.),4.);
+#ifdef ROOM_TRIM
+    // Polished chrome reflects a dark counter, pale ceiling and a narrow strip of window.
+    if(inkBase.b-inkBase.r>.058 && inkBase.b-inkBase.r<.17 && inkBase.r>.55 && inkBase.g>.65){
+      vec3 R=reflect(-V,normal);
+      float window=1.-smoothstep(.032,.19,abs(dot(R,normalize(flatSide))-.48));
+      float sky=smoothstep(-.14,.28,R.y);
+      float stripe=1.-smoothstep(.013,.066,abs(dot(R,normalize(flatLength))+.8));
+      ink=ink*(.76+.35*sky)+(.53*window+.4*stripe+.21*edge)*vec3(.91,.97,1.);
+    }else if(inkBase.b-inkBase.r>.22 && inkBase.g>.8){
+      ink=mix(vec3(.78,.89,.92),vec3(1.),.3+.6*edge);
+      normal=normalize(normal+vec3(0.,1.4,0.));
+    }
+#endif
     vec3 reflection=vec3(0.);
     for(int i=0;i<4;i++){
       if(i>=roomCount) break;
@@ -60,15 +73,15 @@ void flatFinish(inout vec3 ink,inout vec3 normal){
 #endif
 }`;
 
-export function flatMaterial(base: RawShaderMaterial, bed: PlacedBed, cotton: boolean): RawShaderMaterial {
+export function flatMaterial(base: RawShaderMaterial, bed: PlacedBed, cotton: boolean, trim = false): RawShaderMaterial {
   const { origin, unit, heading } = linenFrame(bed), c = Math.cos(heading) / unit, s = Math.sin(heading) / unit;
   const material = new RawShaderMaterial({
     glslVersion: GLSL3, side: base.side, depthFunc: base.depthFunc, blending: base.blending,
-    defines: { ...base.defines, ...(cotton && { BED_COTTON: 1 }) },
+    defines: { ...base.defines, ...(cotton && { BED_COTTON: 1 }), ...(trim && { ROOM_TRIM: 1 }) },
     uniforms: { ...base.uniforms, flatEye: base.uniforms["skyEye"] ?? { value: new Vector4(0, 0, 0, 0) },
       flatOrigin: { value: new Vector3(...origin) }, flatSide: { value: new Vector3(-s, 0, c) },
       flatLength: { value: new Vector3(-c, 0, -s) } },
-    vertexShader: cotton ? base.vertexShader.replace("coverage=particleAlpha;", "smoothLit=1.; smoothNormal=mat3(modelMatrix)*normal; coverage=particleAlpha;") : base.vertexShader,
+    vertexShader: cotton || trim ? base.vertexShader.replace("coverage=particleAlpha;", "smoothLit=1.; smoothNormal=mat3(modelMatrix)*normal; coverage=particleAlpha;") : base.vertexShader,
     fragmentShader: base.fragmentShader.replace("void main(){", relief + "\nvoid main(){")
       .replace("  bool room=indoorLit", "  flatFinish(ink,N);\n  bool room=indoorLit"),
   });

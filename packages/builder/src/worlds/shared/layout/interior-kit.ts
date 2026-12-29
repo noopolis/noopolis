@@ -193,10 +193,20 @@ export function placeFixture(m: MeshSink, name: FixtureName, at: Point3, heading
     const y = p[i * 3 + 1]!, raised = lift ? y + lift.by * Math.min(1, Math.max(0, (y - lift.from) / (lift.to - lift.from))) : y;
     return [at[0] + x * cosine - z * sine, at[1] + height(sheet, raised, scale[1]), at[2] + x * sine + z * cosine];
   };
+  const close = options.id && (name === "basin" || name === "sink-60" || name === "cooker-60") ? options.id + "/trim" : undefined;
   let figure = options.figure;
   if (figure !== undefined) m.figure(figure);
   for (let t = 0; t + 2 < indices.length; t += 3) {
     const a = indices[t]!, b = indices[t + 1]!, c = indices[t + 2]!;
+    if (close) {
+      // The worked fixtures replace just these faces. Never stack a second glass pane or a water plane.
+      const part = mesh.parts[partOf[a]!], y = p[a * 3 + 1]!;
+      const trim = name === "basin" ? part === "porcelain" || part === "water" || part === "carcass" || part === "glass" || part === "chrome" && y > .81
+        : name === "sink-60" ? part === "chrome" || part === "carcass" && y > .84 && p[b * 3 + 1]! > .84 && p[c * 3 + 1]! > .84
+        : part === "oven-glass" || part === "handle" && y > .76;
+      const next = trim ? close : undefined;
+      if (next !== figure) { m.figure(next ?? null); figure = next; }
+    }
     if (options.bedding) {
       const part = mesh.parts[partOf[a]!];
       const layer = part === "duvet" || part === "sheet" ? "sheet" : part === "mattress" || part === "pillow" ? "pad" : undefined;

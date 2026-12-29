@@ -11,7 +11,7 @@ export class Pieces {
   private rgb: number[] = [];
   private normals: number[] = [];
   private indices: number[] = [];
-  private add(g: BufferGeometry, tint: number, x: number, y: number, z: number, tilt = 0, roll = 0) {
+  add(g: BufferGeometry, tint: number, x: number, y: number, z: number, tilt = 0, roll = 0) {
     g.rotateX(tilt).rotateZ(roll).translate(x, y, z);
     const start = this.xyz.length / 3;
     this.xyz.push(...g.getAttribute("position").array);
@@ -32,9 +32,18 @@ export class Pieces {
   ring(tint: number, x: number, y: number, z: number, r: number, radius: number, tilt = Math.PI / 2) {
     this.add(new TorusGeometry(r, radius, 6, 28), tint, x, y, z, tilt);
   }
-  vessel(tint: number, x: number, z: number, curve: number[][], width: number, depth: number) {
+  vessel(tint: number, x: number, z: number, curve: number[][], width: number, depth: number, recess = 0) {
     const shape = new LatheGeometry(curve.map(([r, h]) => new Vector2(r, h)), 48);
+    const start = this.rgb.length;
     this.add(shape.scale(width, 1, depth), tint, x, 0, z);
+    if (recess) for (let i = start; i < this.rgb.length; i += 3) {
+      const row = curve[((i - start) / 3) % curve.length]!;
+      const light = 1 - recess * Math.max(0, -row[1]!);
+      for (let k = i; k < i + 3; k++) this.rgb[k] = this.rgb[k]! * light;
+    }
+  }
+  tint(i: number, r: number, g: number, b: number): void {
+    this.rgb[i * 3] = r; this.rgb[i * 3 + 1] = g; this.rgb[i * 3 + 2] = b;
   }
   mesh(material: RawShaderMaterial): Mesh {
     const g = new BufferGeometry();
@@ -100,12 +109,6 @@ export function utensil(name: Utensil): Pieces {
     case "pump":
       p.cylinder(steel, 0, .083, 0, .008, .01, .026);
       p.box(night, .018, .098, 0, .054, .007, .01);
-      break;
-    case "suds":
-      for (let i = 0; i < 38; i++) {
-        const r = .001 + .0028 * (i % 7) / 7;
-        p.round(0xf4f8f6, .024 * Math.cos(i), .01 * Math.sin(i * 1.56), .026 * Math.sin(i), r, r, r);
-      }
       break;
     case "towel":
       for (let i = -12; i <= 12; i++) {

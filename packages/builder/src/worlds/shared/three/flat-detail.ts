@@ -45,6 +45,11 @@ export class FlatLayer {
       }
     }
     if (room) {
+      if (flat.lockdown) for (const f of flat.fixtures) {
+        if (!f.id || (f.name !== "cooker-60" && f.name !== "basin" && f.name !== "sink-60")) continue;
+        this.hidden.add(f.id + "/trim");
+        this.hidden.add(f.id + "/on");
+      }
       if (items) bodies.traffic = items.filter(item => !item.id || !kept.has(item.id));
       bodies.traffic = [...room.update(flat, traffic ?? [], bodies.traffic ?? [], seconds)];
     }

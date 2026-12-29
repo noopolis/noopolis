@@ -6,11 +6,17 @@ import { clothes, Spectacles } from "./flat-apparel.ts";
 test("sleepwear reads the same bone indices in both solid and hair-edge passes, leaving the crowd alone", () => {
   const basis = new RawShaderMaterial({ vertexShader: "void main(){ivec4 j=bones();}", fragmentShader: "void main(){  fragColor=vec4(cityLight(),1.);}" });
   const a = basis.clone(), b = basis.clone(), actor = new Mesh(undefined, [a, b]), sleeping = { value: 0 };
-  clothes(actor, sleeping, true);
+  const foam = { value: .65 };
+  clothes(actor, sleeping, true, foam);
   sleeping.value = 1;
   for (const material of actor.material) {
     assert.equal(material.uniforms["inBed"]!.value, 1);
     assert.ok(material.vertexShader.includes("garment=vec4"));
+    assert.equal(material.uniforms["lather"], foam);
+    assert.ok(material.vertexShader.includes("j.x>=10 && j.x<30"));
+    assert.ok(material.vertexShader.includes("j.x>=34 && j.x<54"));
+    assert.ok(material.fragmentShader.includes("lather*smoothstep"));
+    assert.ok(material.fragmentShader.includes("*417."));
     assert.ok(material.fragmentShader.includes("stubble"));
     material.dispose();
   }

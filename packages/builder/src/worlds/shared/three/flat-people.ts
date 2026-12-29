@@ -20,6 +20,7 @@ class Resident {
   private readonly motion = new DataTexture(this.data, 134, 1, RGBAIntegerFormat, ShortType);
   private body: Awaited<ReturnType<typeof loadResidentBody>>;
   private gone = false;
+  private readonly foam = { value: 0 };
   private readonly sleeping = { value: 0 };
   private readonly glasses = new Spectacles();
   private size = 0;
@@ -34,17 +35,19 @@ class Resident {
     void loadResidentBody(build.file, own, renderer).then(body => {
       if (this.gone) body?.dispose();
       else if (body) {
-        clothes(body.rows.mesh, this.sleeping, build.tall);
+        clothes(body.rows.mesh, this.sleeping, build.tall, this.foam);
         this.body = body;
       }
     }, () => { /* Keep the assigned character when a page cannot load its close body. */ });
   }
 
-  show(item: TrafficItem, draw: PersonCharacterDraw, sleeping: boolean): Object3D | undefined {
+  show(item: TrafficItem, draw: PersonCharacterDraw, sleeping: boolean, seconds: number): Object3D | undefined {
     if (!this.body?.ready()) return;
     const { at, turn, scale } = item;
     this.wearing = !this.build.tall && !sleeping ? item : undefined;
     this.sleeping.value = Number(sleeping);
+    const wash = seconds % 18;
+    this.foam.value = draw.targets?.palms ? smooth(3, 4, wash) - smooth(8.7, 10, wash) : 0;
     this.size = scale * poseResident(this.data, draw, this.build.tall);
     this.motion.needsUpdate = true;
     const { rows } = this.body;
@@ -68,7 +71,7 @@ export class FlatPeople {
   private readonly requested = new Map<string, Build>();
   private readonly shown = new Map<string, Object3D>();
 
-  update(items: readonly TrafficItem[], sleeping: ReadonlyMap<string, BedMotion>): readonly TrafficItem[] {
+  update(items: readonly TrafficItem[], sleeping: ReadonlyMap<string, BedMotion>, seconds: number): readonly TrafficItem[] {
     this.requested.clear(); this.shown.clear();
     return items.filter(item => {
       const draw = item.character;
@@ -81,7 +84,7 @@ export class FlatPeople {
       // A person occupies their own lane, without the inward offset of the smaller fallback.
       const shift = sleep?.cover.offset ? .125 * item.scale * sleep.side * (1 - smooth(.43, .69, sleep.exit)) : 0;
       const body = this.worn.get(draw.id)?.show(shift ? { ...item, at: [item.at[0]! - shift * item.turn[1]!,
-        item.at[1]!, item.at[2]! + shift * item.turn[0]!] } : item, sleep ? tuckedIn(draw, sleep) : draw, !!sleep);
+        item.at[1]!, item.at[2]! + shift * item.turn[0]!] } : item, sleep ? tuckedIn(draw, sleep) : draw, !!sleep, seconds);
       if (!body) return true;
       this.shown.set(draw.id, body);
       return false;

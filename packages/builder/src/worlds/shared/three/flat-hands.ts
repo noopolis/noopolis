@@ -4,7 +4,7 @@ import { smooth } from "../../core/index.ts";
 import { restPose, rigTargets, skinMatrices, solvePose, type BodyPose, type PlacedFixture, type RestTag, type Triple } from "../layout/index.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
-export type Utensil = "knife" | "pan" | "spoon" | "board" | "plate" | "sponge" | "dish" | "soap" | "pump" | "towel" | "suds" | "serving";
+export type Utensil = "knife" | "pan" | "spoon" | "board" | "plate" | "sponge" | "dish" | "soap" | "pump" | "towel" | "serving";
 export interface Placement { name: Utensil; at: Triple; tilt?: number; roll?: number }
 interface Hands {
   at: Triple;
@@ -41,24 +41,28 @@ export function cooking(seconds: number): Hands {
     at: [-.19 - .38 * prep - .061 * lift, 0, .48], left, right, tools };
 }
 
+export function dishCentre(seconds: number): Triple {
+  const phase = seconds % 18 * 2;
+  return [.031 * Math.sin(phase), .042 + .024 * Math.cos(phase), .025];
+}
+
 export function washing(seconds: number, dishes: boolean): Hands {
   const t = seconds % 18, rub = Math.sin(t * 8.5);
   if (dishes) {
-    const y = .042 + .024 * Math.cos(t * 2), x = .031 * Math.sin(t * 2);
+    const centre = dishCentre(t), [x, y] = centre;
     const sponge: Triple = [x + .024 + .042 * rub, y + .048, .03 + .03 * Math.cos(t * 6)];
     return { act: "scrub", at: [0, 0, .455], left: [x - .093, y + .025, .073],
       right: [sponge[0], sponge[1] + .022, sponge[2]], tools: [
-        { name: "dish", at: [x, y, .025], roll: -.25 }, { name: "sponge", at: sponge }] };
+        { name: "dish", at: centre, roll: -.25 }, { name: "sponge", at: sponge }] };
   }
   const soap = pulse(t, 0, .9, 2.45, 3.3), dry = pulse(t, 12, 13.16, 16.9, 18);
   const pressure = .016 * soap * Math.max(0, Math.sin(t * 5));
   const hand: Triple = [0, .031, -.039];
-  const left = move(move([-.004, .022, hand[2] + .012 * rub], [-.10, .043, -.053], soap), [.074, .059, .134 + .033 * rub], dry);
-  const right = move(move([.004, .041, hand[2] - .012 * rub], [-.142, .111 - pressure, -.045], soap), [.151, .087, .13], dry);
-  const tools: Placement[] = [{ name: "soap", at: [-.163, .002, -.048] },
-    { name: "towel", at: [.133, .008 + .045 * dry, .128], tilt: .21 * dry * rub },
-    { name: "pump", at: [-.163, .002 - pressure, -.048] }];
-  if (t > 3 && t < 10) tools.push({ name: "suds", at: hand });
+  const left = move(move([-.004, .022, hand[2] + .012 * rub], [-.10, .043, -.053], soap), [.088, .059, .111 + .026 * rub], dry);
+  const right = move(move([.004, .041, hand[2] - .012 * rub], [-.142, .111 - pressure, -.045], soap), [.151, .087, .115], dry);
+  const tools: Placement[] = [{ name: "soap", at: [-.163, .004, -.048] },
+    { name: "towel", at: [.133, .013 + .04 * dry, .111], tilt: .21 * dry * rub },
+    { name: "pump", at: [-.163, .004 - pressure, -.048] }];
   return { act: soap > .4 ? "soap" : dry > .4 ? "dry" : t < 9 ? "rub" : "rinse", at: [0, 0, .35], left, right, tools };
 }
 

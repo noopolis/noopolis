@@ -41,6 +41,10 @@ export class FlatTasks {
     }
     return items;
   }
+  using(f: PlacedFixture): boolean {
+    for (const work of this.working.values()) if (work.fixture === f && work.wearing) return true;
+    return false;
+  }
   emit(list: Object3D[], material: RawShaderMaterial): void {
     for (const { fixture, hands, wearing } of this.working.values()) {
       if (!wearing) continue;
