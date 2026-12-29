@@ -28,7 +28,7 @@ export function prepareAccidentView(count: number | undefined, guests: Promise<v
 }
 
 export interface RoadTrafficPose {
-  tow?: readonly [number, number];
+  tow?: import("../../../shared/layout/index.ts").RecoveryGear;
   damage?: import("../../../shared/layout/index.ts").CrashAppearance;
   response?: { model: string; siren: boolean; flash: "port" | "starboard" | null };
   id?: string | undefined;
@@ -342,7 +342,8 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
   interface Held { x: number; z: number; heading: number; len: number; parked: boolean }
   const held: Held[] = [];
   if (scene) for (const p of scene.poses) {
-    const x = p.at![0]!, z = p.at![2]!, heading = p.heading!, len = roadVehicleLength(p.mode, scale);
+    const x = p.at![0]!, z = p.at![2]!, heading = p.heading!;
+    const len = p.tow ? metres(p.tow.kind === "flatbed" ? 9 : .65) * scale : roadVehicleLength(p.mode, scale);
     held.push({ x, z, heading, len, parked: true });
     snapshot.drivers?.block(x, z, heading, len);
   }

@@ -48,7 +48,7 @@ interface Style {
 }
 
 export interface TrafficPose {
-  tow?: readonly [number, number]; damage?: import("../layout/index.ts").CrashAppearance;
+  tow?: import("../layout/index.ts").RecoveryGear; damage?: import("../layout/index.ts").CrashAppearance;
   streetVariant?: "bakfiets-family" | "bakfiets-freight" | "touring" | "motorcycle";
   response?: { model: string; siren: boolean; flash: "port" | "starboard" | null };
   id?: string | undefined;
@@ -114,7 +114,7 @@ export interface FleetState {
 }
 
 // A traffic pose placed in the world: its shared model, size, heading, stride and paint.
-export interface TrafficInstance extends BodyTraffic { damage?: NonNullable<TrafficPose["damage"]>;
+export interface TrafficInstance extends BodyTraffic { tow?: NonNullable<TrafficPose["tow"]>; damage?: NonNullable<TrafficPose["damage"]>;
   fleet?: FleetState;
   // The live vehicle shared by the cars and doors of an articulated train.
   consist?: TrafficPose;
@@ -375,7 +375,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       mesh: body?.look ? (saddle && body.carrierMesh ? riddenMesh(body.carrierMesh, body.look, saddle) : body.look.mid) : body?.posture === "sleeping" ? simpleSleepingRobot(hardware)
         : body?.posture === "seated" ? seatedRobotMesh(hardware)
           : template(model, mode, hardware, pose.parked, false, open, Boolean(pose.guide), roadVehicles, braking, signal) };
-    if (pose.damage) instance.damage = pose.damage;
+    if (pose.damage) instance.damage = pose.damage; if (pose.tow) instance.tow = pose.tow;
     if (body) instance.body = body;
     if (mode !== "walk" && mode !== "signal") instance.fleet = { pose, road: roadVehicles, looks, braking, signal };
     if (mode !== "walk" && !pose.parked) Object.assign(instance, trafficRig(mode, motion, pose, scale, saddle?.[1]));

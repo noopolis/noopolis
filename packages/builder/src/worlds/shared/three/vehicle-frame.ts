@@ -1,7 +1,7 @@
 import { CITY_UNIT, type CityPlates } from "@noopolis/model";
 import { MODEL_PER_METRE, robotHardware, robotEnamel, robotSeatHeight, trafficVisible, type SceneCamera } from "../layout/index.ts";
 import { lookModel, lookWhole, restingSize } from "./body-look-models.ts";
-import { cityMesh, materialRgb, type CityMesh } from "./city-mesh.ts";
+import { materialRgb, type CityMesh } from "./city-mesh.ts";
 import { fitTransitStandIn, riderSpan } from "./cabin-riders.ts";
 import { DEFAULT_ROAD_VEHICLE_STYLE } from "./city-road-vehicles.ts";
 import type { SceneLighting } from "./scene-frame.ts";
@@ -228,19 +228,12 @@ function replace(item: Draw, part: FleetPart, near: boolean, plates?: CityPlates
   return drawn;
 }
 
-// A coupling from the rear of the recovery vehicle to the axle of the car being towed.
-// The end points follow their own lane tangents on a bend.
-let drawbar: CityMesh | undefined;
-export function towBar(item: BodyTraffic, [x, z]: readonly [number, number]): BodyTraffic {
-  if (!drawbar) {
-    drawbar = cityMesh();
-    drawbar.box(.5, .12, 0, 1, .085, .11, "#daad35");
-    drawbar.box(.04, .1, 0, .08, .08, .83, "#534f4b");
-    for (const side of [-.35, .35]) drawbar.box(.04, .13, side, .27, .075, .08, "#daad35");
-  }
-  const dx = item.at[0]! - 2.79 / CITY_UNIT * item.turn[0]! - x, dz = item.at[2]! - 2.79 / CITY_UNIT * item.turn[1]! - z;
-  const length = Math.hypot(dx, dz) || .001;
-  return { mesh: drawbar, at: [x, item.at[1]!, z], turn: [dx / length, dz / length], scale: length, step: 0, ink: item.ink };
+export let incidentGraphics: typeof import("./street-car-traffic.ts").detailedCrash | undefined;
+let loading: Promise<void> | undefined;
+export function prepareIncidentGraphics(count: number | undefined, guests: Promise<void> | null) {
+  if (!count || incidentGraphics) return guests;
+  loading ??= import("./street-car-traffic.ts").then(module => { incidentGraphics = module.detailedCrash; });
+  return guests ? Promise.all([guests, loading]).then(() => {}) : loading;
 }
 
 export function vehicleFrame(traffic: readonly Draw[] | undefined, camera: SceneCamera, lighting?: SceneLighting, plates?: CityPlates): readonly BodyTraffic[] | undefined {
@@ -279,7 +272,6 @@ export function vehicleFrame(traffic: readonly Draw[] | undefined, camera: Scene
         lights.set(lens(part.name).spill,slot+4);
       }
     }
-    if (item.fleet?.pose.tow) (changed ??= traffic.slice()).push(towBar(item, item.fleet.pose.tow));
     const drawn = replace(item, part, tier !== "low" && pixels >= threshold, plates);
     if (drawn === item) continue;
     if (lighting && lighting.glow > 0 && LIT_ROOMS.has(part.name)) drawn.riders = drawn.riders?.map((rider) => ({ ...rider, roomLight: INDOORS }));

@@ -30,7 +30,7 @@ import { createPlatformFlows } from "./street-platform-flows.ts";
 import { mergeStationPlatformWalkers } from "./street-platform-waiters.ts";
 import { hauptbahnhofCrowdPoses } from "./berlin-hbf-crowd.ts";
 import { clearOfOpenHall, hbfLampLit, hbfOpenAir, hbfUnderStreet } from "../three/berlin-hbf-platforms.ts";
-import { libraryPeople, trafficInstances, unitOfBodies, wearsLibrary, type TrafficInstance, type TrafficPose, streetWeatherSurface, streetWeatherSurfaceInSteps, type CityMesh } from "../../../shared/three/index.ts";
+import { prepareIncidentGraphics, libraryPeople, trafficInstances, unitOfBodies, wearsLibrary, type TrafficInstance, type TrafficPose, streetWeatherSurface, streetWeatherSurfaceInSteps, type CityMesh } from "../../../shared/three/index.ts";
 import { publicMode } from "../layout/street-transit-world.ts";
 import { drawScale, type StreetScene } from "../layout/street-scene.ts";
 import type { StreetCut } from "./street-playback-types.ts";
@@ -266,7 +266,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       for (const item of vehicleTraffic) if (typeof item.vehicleId === "string" && (item.driver || item.service) && !item.underground) vehiclePoses.set(item.vehicleId, onSurveyedStreet(item, city.mapCity));
       const gap = poses.find(p => p["unrouted"]);
       missing = gap ? unroutedWarning(city, gap) : "";
-      return prepareAccidentView(layer.frame?.flows?.through?.road?.accidents.length, pendingGuests);
+      const count = layer.frame?.flows?.through?.road?.accidents.length; return prepareAccidentView(count, prepareIncidentGraphics(count, pendingGuests));
     },
     agentPose(id) {
       const p = byId.get(id);

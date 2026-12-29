@@ -40,7 +40,8 @@ function separation(a: RoadTrafficPose, b: RoadTrafficPose, scale: number) {
   const x = b.at![0]! - a.at![0]!, z = b.at![2]! - a.at![2]!;
   if (Math.abs(x) > 4 || Math.abs(z) > 4) return Infinity;
   const axis = (p: RoadTrafficPose) => {
-    const { length, width } = roadVehicleSize(p.mode);
+    const { length, width } = p.tow?.kind === "flatbed" ? { length: 9, width: 2.3 }
+      : p.tow ? { length: .45, width: .65 } : roadVehicleSize(p.mode);
     const unit = metres(.5) * (p.scale ?? scale);
     return { c: Math.cos(p.heading ?? 0), s: Math.sin(p.heading ?? 0), l: length * unit, w: width * unit };
   };
@@ -100,12 +101,16 @@ export function accidentScene(view: ViewRoadTraffic, road: NonNullable<ThroughFl
       const first = poses[start]!, second = poses[start + 1]!, fit = separation(first, second, scale);
       if (fit < 1) { first.scale = first.scale! * fit; second.scale = second.scale! * fit; }
     }
+    let last = stop(first, 0);
     for (const [i, car] of a.queue.entries()) {
       reserved.add(car.id);
       const away = t - RELEASE - i * 1.3, drive = queue[i]!;
       const distance = t < 0 ? approach(car) : first.distance + (drive(t) + run(away, 8)) / U;
       onLane(car.id, car.mode, first.route, distance, t < 0 || away > 0 || drive(t + .2) - drive(t) > .02);
+      last = distance;
     }
+    if (t >= 14 && t < POLICE)
+      onLane("response/triangle/" + a.seed, "signal", first.route, Math.max(0, last - 9 / U), false, { tow: { kind: "triangle" } });
     const ahead = Math.max(...a.cars.map((car, i) => {
       const p = crashPose(made, i, made.rest);
       return first.distance + (p.x * Math.sin(first.heading) + p.z * Math.cos(first.heading)) / U;
@@ -119,13 +124,31 @@ export function accidentScene(view: ViewRoadTraffic, road: NonNullable<ThroughFl
         { heading: place(first.route, d)[3] + Math.PI, response: { model: city + "-police", siren: moving, flash: t % .64 < .32 ? "port" : "starboard" } });
     }
     if (t > HOOK - 18 && t < RELEASE) {
-      const d = stop(first, 0) + (bodies[0]!.nose + 4.7 + run(HOOK - t, 5) + run(t - TOW, 4.5)) / U;
-      const wreck = t >= HOOK && poses.find(p => p.id === first.id);
-      // The recovery vehicle reverses in and couples to the front axle before pulling away.
-      const axle = bodies[0]!.axles[0] / U;
-      onLane("response/tow/" + a.seed, "van", first.route, d, t < HOOK || t > TOW, wreck ? {
-        tow: [wreck.at![0]! + Math.cos(wreck.heading!) * axle, wreck.at![2]! + Math.sin(wreck.heading!) * axle],
-      } : undefined);
+      const gap = bodies[0]!.nose + 5.2, d = stop(first, 0) + (gap + run(HOOK - t, 5) + run(t - TOW, 4.5)) / U;
+      if (d > view.routes[first.route]!.length) {
+        if (t >= TOW) {
+          const index = poses.findIndex(p => p.id === first.id);
+          if (index >= 0) poses.splice(index, 1);
+        }
+        continue;
+      }
+      const [x, y, z, h] = place(first.route, d), wreck = poses.find(p => p.id === first.id);
+      // A low pair of wheel skates lifts the car before it slides over the deck. It settles
+      // between the rails before the truck pulls away. Both then follow one rigid frame.
+      const lift = ease((t - HOOK) / 4), slide = ease((t - HOOK - 4) / 11);
+      const height = 1.06 * lift - .1 * ease((t - HOOK - 15) / 3), bed = 1.25;
+      const reach = (gap - bed) * ease((t - HOOK + 3) / 3) * (1 - slide);
+      if (wreck?.at && t >= HOOK) {
+        const [px, , pz] = wreck.at;
+        wreck.at = [px! + (x - Math.cos(h) * bed / U - px!) * slide, y + height / U,
+          pz! + (z - Math.sin(h) * bed / U - pz!) * slide];
+        wreck.heading = turn(wreck.heading!, h, slide);
+        wreck.moving = t < HOOK + 18 || t > TOW;
+        wreck.waiting = !wreck.moving;
+      }
+      onLane("response/tow/" + a.seed, "van", first.route, d, t < HOOK || t > TOW, {
+        tow: { kind: "flatbed", amber: t % .82 < .38, loaded: slide === 1, reach, height },
+      });
     }
   }
   return { poses, reserved };

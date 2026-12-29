@@ -3,21 +3,26 @@ import { CITY_UNIT } from "@noopolis/model";
 import type { TrafficItem } from "./scene-input.ts";
 import type { BodyInstance } from "./scene-frame.ts";
 import type { StreetCarPlacement } from "./street-car-catalog.ts";
+import { hazards, recoveryParts } from "./street-recovery.ts";
 import { carRider } from "./car-riders.ts";
 import { lookModel } from "./body-look-models.ts";
 
 const empty = new Float32Array();
-export function detailedCrash(traffic: readonly TrafficItem[], eye: readonly number[]) {
+export function detailedCrash(traffic: readonly TrafficItem[], eye: readonly number[] | undefined) {
   const cars: StreetCarPlacement[] = [], riders: BodyInstance[] = [];
+  const extra: TrafficItem[] = [];
   const rest = traffic.filter(item => {
+    if (item.tow) { extra.push(...recoveryParts(item)); return false; }
     const { damage, at, turn } = item;
     if (!damage) return true;
+    if (damage.pose.blink) extra.push(hazards(item, damage.body));
+    if (!eye) return true;
     const dist = Math.hypot(at[0]! - eye[0]!, at[1]! - eye[1]!, at[2]! - eye[2]!);
     if (dist > 65) return true;
     const { pose, body, dents, right, debris } = damage;
     const id = body.nose > 2.4 ? "van-delivery-a" : "hatch-compact-b", scale = 1 / CITY_UNIT;
     const pos = [at[0]!, at[1]!, at[2]!] as const, yaw = Math.atan2(turn[1]!, turn[0]!) - Math.PI / 2;
-    const paintHex = [0x931c12, 0x426184, 0xc3c6c7, 0xe7d9bb][dents.seed & 3]!;
+    const paintHex = id === "van-delivery-a" ? 0xd7dace : [0x931c12, 0x426184, 0xc3c6c7, 0xe7d9bb][dents.seed & 3]!;
     cars.push({ id, at: pos, yaw, paintHex, scale, right, moving: true, tilt: [pose.dip, pose.lean],
       wreck: { body, dents, share: pose.share, blink: pose.blink }, debris });
     if (dist < 6.25) {
@@ -29,5 +34,5 @@ export function detailedCrash(traffic: readonly TrafficItem[], eye: readonly num
     }
     return false;
   });
-  return { cars, riders, rest };
+  return { cars, riders, rest: extra.length ? rest.concat(extra) : rest };
 }

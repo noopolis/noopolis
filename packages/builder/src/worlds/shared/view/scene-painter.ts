@@ -1,7 +1,7 @@
 // Paints a street or building scene: chooses the detailed robots, the visible spans of each model and the weather
 // order, hands them to the three.js renderer as one SceneFrame, and reports whether an idle robot
 // is on screen. Without WebGL the shared software painter draws the same scene on a 2D canvas.
-import { detailedCrash, prepareStreetTexture } from "../three/index.ts";
+import { incidentGraphics, prepareStreetTexture } from "../three/index.ts";
 import type { Point, Vec3, SceneCamera, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
 import { frameWork, renderLook, type Steps } from "../../core/index.ts";
 import type {
@@ -213,8 +213,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       // A figure at the window of a building drawn as a ghost (last frame's) would float in it.
       const standing = ghosted.size ? traffic?.filter((item) => item.standsOn === undefined || !ghosted.has(item.standsOn)) : traffic;
       const lit = lightingOf(lighting);
-      const crash = c.perspective && renderLook() === "detailed" && standing?.some(item => item.damage)
-        ? detailedCrash(standing, c.perspective.eye) : undefined;
+      const crash = incidentGraphics && standing?.some(item => item.damage || item.tow)
+        ? incidentGraphics(standing, renderLook() === "detailed" ? c.perspective?.eye : undefined) : undefined;
       const all = vehicleFrame(crash?.rest ?? standing, c, lit, mesh.backdrop?.plates), loaded = people && loadedPeople(), split = people && libraryPeople(canvas) && splitFigures(all, people.unit, mesh.looks);
       const rooms = split && roomFigures(opened, mesh.looks), overlay = rooms ? rooms.overlay : opened;
       if (rooms) split.figures.push(...rooms.figures);

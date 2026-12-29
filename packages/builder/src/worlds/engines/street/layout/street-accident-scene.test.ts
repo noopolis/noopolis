@@ -36,7 +36,7 @@ test("braking drivers wait, police flash, one damaged car leaves, one goes under
   assert.ok(at(45).some(p => p.response?.flash));
   assert.ok(by(92, 1).moving && by(92, 1).damage!.pose.share > .9);
   assert.ok(!by(92, 0).moving);
-  assert.ok(at(149).some(p => p.id?.startsWith("response/tow/") && p.tow && p.tow.every(Number.isFinite)));
+  assert.ok(at(149).some(p => p.id?.startsWith("response/tow/") && p.tow?.kind === "flatbed" && p.tow.loaded));
   assert.ok(by(149, 0).moving);
   assert.ok(at(170).some(p => p.id === following.id && p.moving));
   assert.equal(at(200).length, 0);
@@ -63,6 +63,8 @@ test("approaching traffic does not back through another slot and the tow truck h
     const cars = at(t);
     for (const [index, car] of cars.entries()) for (const other of cars.slice(index + 1)) {
       if (car.damage && other.damage) continue;
+      if ((car.tow?.kind === "flatbed" && other.damage || other.tow?.kind === "flatbed" && car.damage)
+        && Math.abs(car.at![1]! - other.at![1]!) * CITY_UNIT >= .95) continue;
       const gap = Math.hypot(car.at![0]! - other.at![0]!, car.at![2]! - other.at![2]!) * CITY_UNIT;
       const length = (mode?: string) => mode === "van" ? 5.93 : 4.7;
       assert.ok(gap > (length(car.mode) + length(other.mode)) / 2, car.id + " and " + other.id + " at " + t);
@@ -87,4 +89,29 @@ test("a missed pair can use fresh traffic in the same hour, never a later one", 
   const next = again({ ...flow, from: flow.from + flow.every }, {});
   assert.equal(next.find(a => a.seed === hit.seed)?.seed, hit.seed);
   assert.ok(!later({ ...flow, from: flow.from + 2 * flow.every }, {}).some(a => a.seed === hit.seed));
+});
+
+test("a warning triangle stands behind the queue until police arrive and both damaged cars signal", () => {
+  const triangle = at(20).find(p => p.tow?.kind === "triangle")!;
+  const tail = at(20).find(p => p.id === hit.queue.at(-1)?.id)!;
+  assert.ok(Math.hypot(triangle.at![0]! - tail.at![0]!, triangle.at![2]! - tail.at![2]!) * CITY_UNIT > 8);
+  assert.ok(!at(38).some(p => p.tow?.kind === "triangle"));
+  for (const i of [0, 1]) {
+    const states = Array.from({ length: 10 }, (_, n) => by(20 + n / 10, i).damage!.pose.blink);
+    assert.ok(states.some(Boolean) && states.includes(false));
+  }
+});
+
+test("a flatbed lifts the wreck clear and carries it on its deck with its beacon flashing", () => {
+  const lights = new Set<boolean>();
+  for (const t of [143, 143.5, 144, 146, 150]) {
+    const flat = at(t).find(p => p.tow?.kind === "flatbed")!;
+    const car = by(t, 0);
+    assert.ok(flat.tow?.kind === "flatbed" && flat.tow.loaded);
+    lights.add(flat.tow.amber);
+    assert.ok(Math.abs((car.at![1]! - flat.at![1]!) * CITY_UNIT - .96) < 1e-6);
+    assert.ok(Math.abs(Math.hypot(car.at![0]! - flat.at![0]!, car.at![2]! - flat.at![2]!) * CITY_UNIT - 1.25) < 1e-6);
+    assert.equal(car.heading, flat.heading);
+  }
+  assert.equal(lights.size, 2);
 });

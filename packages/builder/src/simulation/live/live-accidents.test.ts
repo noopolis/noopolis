@@ -63,8 +63,8 @@ test("no drivers, a closed road and disabled accidents never change navigation",
 test("a downloaded accident keeps its motion and events without recording a world that refuses road edits", async () => {
   const { frames, events } = drive();
   const event = events[0]!, through = frames.get(event.payload.tick!)!;
-  const sample = { tick: 0, flows: { byProfile: {}, byCorridor: {}, through } };
-  const turn = { frame: { tick: 0 }, sample, events: [event], actions: [], messages: [], actResults: [] } as unknown as LiveStep;
+  const sample: SimSample = { tick: 0, sim_time: 0, variables: {}, occupancy: {}, transit: [], flows: { byProfile: {}, byCorridor: {}, through } };
+  const turn: LiveStep = { frame: { tick: 0, loop: 0, agents: [] }, sample, events: [event], actions: [], messages: [], actResults: [], done: true };
   const bytes: Uint8Array[] = [];
   await recordRun({ input: { ...input, settings: { ...input.settings, ticks: 1 } } }, (_, record) => {
     assert.equal(record, false);

@@ -8,6 +8,7 @@ interface Vehicle {
   readonly mode?: string | undefined;
   readonly heading?: number | undefined;
   readonly damage?: unknown;
+  readonly tow?: unknown;
   readonly response?: unknown;
   readonly waiting?: unknown;
   readonly moving?: boolean | undefined;
@@ -15,14 +16,14 @@ interface Vehicle {
 const UNIT = 1 / CITY_UNIT;
 
 export function bystanders(vehicles: readonly Vehicle[], map?: CityMap) {
-  const hazards = vehicles.filter(v => v.at && v.damage);
+  const hazards = vehicles.filter(v => v.at && (v.damage || v.tow));
   if (!hazards.length) return;
   const near = (x: number, z: number, range: number) => hazards.some(v => Math.abs(x - v.at![0]!) < range && Math.abs(z - v.at![2]!) < range);
   const local = vehicles.flatMap(v => {
     if (!v.at || !near(v.at[0]!, v.at[2]!, 36)) return [];
     const h = v.heading ?? 0;
     return [{ x: v.at[0]!, z: v.at[2]!, c: Math.cos(h), s: Math.sin(h), ahead: v.moving ? 5 * UNIT : 0,
-      half: (v.mode === "bus" ? 7 : v.mode === "van" ? 3.1 : 2.6) * UNIT }];
+      half: (v.tow ? 4.65 : v.mode === "bus" ? 7 : v.mode === "van" ? 3.1 : 2.6) * UNIT }];
   });
   const waiting: [number, number][] = [];
   const inLane = (x: number, z: number, r: number) => local.find(p => {
