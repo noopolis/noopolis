@@ -2,8 +2,12 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 const file = new URL("../../registry/cities/doral-detailed/map.json", import.meta.url);
-const map = JSON.parse(readFileSync(file, "utf8")) as { ways: Record<"points" | "kind" | "flags" | "layer" | "name" | "width" | "lanes", number[]> };
+const map = JSON.parse(readFileSync(file, "utf8")) as { names: string[]; ways: Record<"points" | "kind" | "flags" | "layer" | "name" | "width" | "lanes", number[]> };
 const { points, kind, flags, layer, name, width, lanes } = map.ways;
+
+// Keep the dealership on the map without a vehicle marque.
+const dealership = map.names.findIndex(name => name.startsWith("Go Palmetto "));
+if (dealership >= 0) map.names[dealership] = "Palmetto car dealership";
 
 // Round the west corner of Lodge 1 instead of cutting the corner of its wall.
 const bend = [20, -45, 27, -22, -62, -44];

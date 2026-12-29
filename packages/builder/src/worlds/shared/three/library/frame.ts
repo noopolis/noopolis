@@ -22,6 +22,8 @@ export interface Figure {
   profile?: ProfileLook | undefined;
   /** At a formal table: in business clothes, or as the library person named here. */
   formal?: boolean | string;
+  /** A venue may limit the available clothes or choose a particular person. */
+  among?: (persons: PeopleData["persons"], formal?: boolean | string) => PeopleData["persons"];
 }
 
 /** What draws them (crowd.ts). `casters` takes the shadows, null in a frame without them. */

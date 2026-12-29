@@ -77,6 +77,19 @@ const LOOKS: Readonly<Record<number, readonly [person: string, skin: SkinToneId,
 export interface Guest { readonly id: string; readonly place?: string | undefined; readonly moving?: boolean | undefined }
 export interface HallPeople { readonly agents: ReadonlySet<string>; readonly figures: readonly Figure[] }
 
+// Build the jacket list only for the hall and only once for a given library.
+type People = Parameters<NonNullable<Figure["among"]>>[0];
+const jackets = new WeakMap<People, People>();
+function among(people: People, formal?: boolean | string): People {
+  if (typeof formal === "string") return people.filter(p => p.id === formal);
+  let group = jackets.get(people);
+  if (!group) {
+    group = people.filter(p => p.kind.includes("b") && p.id !== "delegate-2");
+    jackets.set(people, group);
+  }
+  return group;
+}
+
 /** Everybody who sits in the hall now, for a view from inside it; undefined from anywhere else or while nobody is there. */
 export const doralHall = (spot: (view: AxisView) => readonly [number, number, number] | undefined) =>
   (view: AxisView, guests: readonly Guest[] = [], looks?: LiveLooks): HallPeople | undefined => {
@@ -94,7 +107,7 @@ export const doralHall = (spot: (view: AxisView) => readonly [number, number, nu
       const look = LOOKS[chair], id = taken.get(chair);
       if (chair < TABLE.length && !look) return [];
       return [{ id: id ?? "delegate." + chair, x: middle[0] + x * unit, y: middle[1] - (chair < TABLE.length ? .1 * unit : 0), z: middle[2] + z * unit,
-        ahead: Math.cos(facing * Math.PI / 180), across: Math.sin(facing * Math.PI / 180), unit, act: "sit", stride: 0, room: 1, formal: look?.[0] ?? true,
+        ahead: Math.cos(facing * Math.PI / 180), across: Math.sin(facing * Math.PI / 180), unit, act: "sit", stride: 0, room: 1, among, formal: look?.[0] ?? true,
         profile: look ? { years: 50, picks: { skin: look[1], hairColor: look[2], ...(look[3] && { top: look[3] }) }, key: "plate." + chair } : id ? looks?.profile?.(id) : undefined }];
     }) };
   };

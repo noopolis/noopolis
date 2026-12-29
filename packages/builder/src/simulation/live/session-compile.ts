@@ -59,9 +59,8 @@ export const prepareLoadedSession = (project: Society, crowd = true): Promise<Pr
 // The compile worker's messages: the page asks with a design and an id, the worker answers with that id; asked for
 // an `early` session of a design with a crowd, with the session without its crowd. It also lays a design's world
 // out: each part of the layout as it is done, then a reply with no part.
-export type CompileRequest = { type: "compile"; id: number; project: Society; early?: boolean | "if-needed" }
-  | { type: "lay-out"; id: number; project: Society }
-  | { type: "city-data"; detailed: boolean }
+export type CompileRequest = { type: "compile"; id: number; project: Society; detailed?: boolean; early?: boolean | "if-needed" }
+  | { type: "lay-out"; id: number; project: Society; detailed?: boolean }
   | { type: "city-map"; city: string; text: string; paged?: Record<string, string> };
 export type CompileReply = { type: "compiled"; id: number; prepared: PreparedInput } | { type: "laid-out"; id: number; part?: StreetLayoutPart };
 
@@ -88,11 +87,11 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
   const compile = (project: Society, crowd = true): Promise<PreparedInput> => loadStreetData(project).catch(() => {})
     .then(() => new Promise((next) => setTimeout(next))).then(() => laying).then(() => prepareLoadedSession(project, crowd));
   port.onmessage = ({ data }) => {
-    if (data.type === "city-data") return chooseCityData(data.detailed);
     if (data.type === "city-map") {
       provideStreetData(data);
       return;
     }
+    chooseCityData(data.detailed ?? false);
     if (data.type === "lay-out") {
       const { id, project } = data;
       const laid = loadStreetData(project).then(() => { for (const part of streetLayoutParts(project)) port.postMessage({ type: "laid-out", id, part }); })

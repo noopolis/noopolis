@@ -55,9 +55,6 @@ const covered = (id: string): boolean => id in headwear || id.startsWith("worker
 const bald = new Set(["elder-tie"]);
 const long = new Set(["berlin-w-f14", "berlin-f04", "berlin-f01", "jumper-white"]);
 
-/** Who wears business clothes: those at a formal table, all of them with a jacket. */
-export const businessOf = (persons: readonly LibraryPerson[]): readonly LibraryPerson[] => persons.filter((p) => p.kind.includes("b") && p.id !== "delegate-2");
-
 /** The most the skin of a person is made lighter or darker: past it a face loses its shape. */
 export const MOST_SKIN = 1.6;
 
@@ -118,12 +115,12 @@ export function choose(id: string, persons: readonly LibraryPerson[], profile?: 
 /** Remembers who everybody is, so the same id is worked out once. */
 export class Choices {
   private readonly held = new Map<string, Choice>();
-  of({ id, profile, formal }: Pick<Figure, "id" | "profile" | "formal">, persons: readonly LibraryPerson[]): Choice {
+  of({ id, profile, formal, among }: Pick<Figure, "id" | "profile" | "formal" | "among">, persons: readonly LibraryPerson[]): Choice {
     const key = (profile ? id + "|" + profile.key : id) + (formal ? "|" + formal : "");
     let c = this.held.get(key);
     if (!c) {
       if (this.held.size > 40_000) this.held.clear();
-      this.held.set(key, c = choose(id, persons, profile, undefined, formal));
+      this.held.set(key, c = choose(id, among?.(persons, formal) ?? persons, profile, undefined, formal));
     }
     return c;
   }

@@ -16,7 +16,6 @@ const waiting = new Map<number, Request>();
 const laying = new Map<number, (part?: StreetLayoutPart) => void>();
 
 function handOfflineMap(at: Compiler, port: Worker, project: Society): void {
-  port.postMessage({ type: "city-data", detailed: detailedCityData() } satisfies CompileRequest);
   const offline = offlineStreetData(project);
   if (!offline || at.maps.has(offline.city)) return;
   at.maps.add(offline.city);
@@ -61,7 +60,7 @@ function ask(at: Compiler, project: Society, early = false): Promise<PreparedInp
     waiting.set(id, { at, project, done });
     try {
       handOfflineMap(at, port, project);
-      port.postMessage({ type: "compile", id, project, ...(early && { early: "if-needed" as const }) } satisfies CompileRequest);
+      port.postMessage({ type: "compile", id, project, detailed: detailedCityData(), ...(early && { early: "if-needed" as const }) } satisfies CompileRequest);
     }
     catch { fallBack(at); }
   });
@@ -102,7 +101,7 @@ export function layOutWorld(project: Society): Promise<void> {
     });
     try {
       handOfflineMap(page, port, project);
-      port.postMessage({ type: "lay-out", id, project } satisfies CompileRequest);
+      port.postMessage({ type: "lay-out", id, project, detailed: detailedCityData() } satisfies CompileRequest);
     }
     catch { fallBack(page); }
   });
