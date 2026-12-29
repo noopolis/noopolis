@@ -1,7 +1,7 @@
 // Roadside equipment in metres. Only the two lamp states, the warning triangle and the
 // skates are meshes. The carrier, platform and car travel on the same road frame.
 import { CITY_UNIT } from "@noopolis/model";
-import type { CarBody, Point } from "../layout/index.ts";
+import type { Point } from "../layout/index.ts";
 import { cityMesh, selfLit, type CityMesh } from "./city-mesh.ts";
 import { chrome, glass, profile, wheel } from "./vehicle-parts.ts";
 import type { TrafficItem } from "./scene-input.ts";
@@ -100,15 +100,4 @@ export function recoveryParts(item: TrafficItem): TrafficItem[] {
     result.push(part(item, skates, -1.25 - gear.reach, Math.max(.07, gear.height)));
   }
   return result;
-}
-
-// Both front and rear indicators are visible at every level of detail, even outside the close cabin.
-export function hazards(item: TrafficItem, body: CarBody) {
-  const lamps = model("hazards/" + body.nose, m => {
-    m.radius = body.nose + .3;
-    const van = body.nose > 2.4;
-    for (const side of [-1,1]) for (const x of [body.nose, body.tail])
-      m.box(x * .95, van ? .86 : .595, side * (body.half - .094), .14, .093, .213, selfLit("#ffad05"));
-  });
-  return part(item, lamps);
 }

@@ -33,10 +33,10 @@ export function cityCarColor(style: RoadVehicleStyle | undefined, finishIndex: n
   return palette[Math.abs(finishIndex) % palette.length] ?? "#7c858f";
 }
 
-// Amber indicators at the four corners; `signal` lights the left (-1, local -z) or right (1) pair this moment.
+// Amber indicators at the four corners; `signal` lights the left (-1), right (1) or both pairs (2).
 function indicators(m: MeshSink, frontX: number, rearX: number, y: number, halfZ: number, signal: number): void {
   for (const side of [-1, 1]) {
-    const lamp: Material = signal === side ? selfLit("#ffa21f") : "#c7893f";
+    const lamp: Material = signal === 2 || signal === side ? selfLit("#ffa21f") : "#c7893f";
     m.box(frontX, y, side * halfZ, .03, .05, .07, lamp);
     m.box(rearX, y + .07, side * halfZ, .03, .045, .07, lamp);
   }

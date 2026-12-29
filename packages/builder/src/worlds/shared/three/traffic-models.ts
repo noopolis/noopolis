@@ -314,7 +314,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     const id = ride || poseId, hardware = robotHardware(String(pose.driver || poseId));
     let scale = (typeof pose.scale === "number" && pose.scale > 0 ? pose.scale : 1) * (pose.child && pose.posture !== "sleeping" && (mode === "walk" || mode === "cycle") ? .77 : 1);
     const poseArch = pose.architecture || architecture, road = mode === "drive" || mode === "van" || mode === "taxi", motion = pose.parked ? undefined : pose.motion?.();
-    const motor = road || mode === "bus", braking = motor && (motion ? motion.braking : isBrakingState(pose)), signal = motor && motion ? motion.signal : 0;
+    const motor = road || mode === "bus", braking = motor && (motion ? motion.braking : isBrakingState(pose)), signal = pose.damage?.pose.blink ? 2 : motor && motion ? motion.signal : 0;
     const model = isDrawnModel(pose.vehicleModel) ? pose.vehicleModel : drawnModel(mode, poseArch, vehicles);
     let poseAt = at, body: TrafficBody | undefined, riders: SeatedRider[] | undefined;
     const saddle = saddles[model], enclosed = !pose.underground && isEnclosedVehicle(model);

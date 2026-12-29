@@ -81,6 +81,10 @@ test("the close shader keeps every line it changes", () => {
     const shader = { uniforms: {}, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader };
     streetCarMaterial(null, uniforms, glass, closeCar).onBeforeCompile(shader as never, null as never);
     assert.match(shader.fragmentShader, /carSees\(directLight\.direction\)/);
+    assert.ok(shader.fragmentShader.includes("step(1.5, vCarPaint.a)"));
+    const plain = { uniforms: {}, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader };
+    streetCarMaterial(null, uniforms, glass).onBeforeCompile(plain as never, null as never);
+    assert.ok(plain.fragmentShader.includes("if (vCarPaint.a > 1.5"));
   }
 });
 

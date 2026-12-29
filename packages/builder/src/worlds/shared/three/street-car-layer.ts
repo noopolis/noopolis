@@ -103,7 +103,7 @@ export class StreetCarLayer {
       batches.set(key, batch);
     }
     batch.mesh.setMatrixAt(batch.count, this.place);
-    batch.paint?.setXYZW(batch.count, this.paint.r, this.paint.g, this.paint.b, (car.moving ? 1 : 0) + (car.wreck?.blink && material === this.closeBody ? 2 : 0));
+    batch.paint?.setXYZW(batch.count, this.paint.r, this.paint.g, this.paint.b, (car.moving ? 1 : 0) + (car.wreck?.blink ? 2 : 0));
     batch.count++;
   }
 

@@ -93,6 +93,8 @@ export function streetCarMaterial(env: Texture | null, uniforms: StreetCarUnifor
     shader.vertexShader = `attribute float carPart; attribute vec4 carPaint; uniform vec3 uCarEye; ${eyeDepthUniform} flat varying int vCarPart; flat varying vec4 vCarPaint;\n`
       + shader.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n" + eyeDepth).replace("vViewPosition = - mvPosition.xyz;", "vViewPosition = uCarEye - mvPosition.xyz; vCarPart = int(carPart + .5); vCarPaint = carPaint;");
     const lamps = `vCarPart == ${NAMES.indexOf("car_headlight")} ? vec3(1., .91, .66) * 3. : vCarPart == ${NAMES.indexOf("car_taillight")} ? vec3(1., .02, .01) * 2.5 : vec3(0.)`;
+    // The close cabin has separate amber bulbs. Simpler shells flash their surviving lamp faces.
+    const warning = close ? "" : `if (vCarPaint.a > 1.5 && (vCarPart == ${NAMES.indexOf("car_headlight")} || vCarPart == ${NAMES.indexOf("car_taillight")})) totalEmissiveRadiance = vec3(1.2, .3, 0.);`;
     shader.fragmentShader = `flat varying int vCarPart; flat varying vec4 vCarPaint; uniform vec4 uCarLight; uniform vec4 uCarPlate;
 uniform vec4 uPartTint[${COUNT}]; uniform vec4 uPartSurface[${COUNT}]; uniform vec3 uPartExtra[${COUNT}]; float carStreet = 1., carGround = 1.; vec3 carHue = vec3(1.);${uniforms.night["lightMap"] ? `\nuniform vec3 uCarEye;\nuniform float nightGlow;\n${lightChunk(true)}` : ""}\n`
       + shader.fragmentShader
@@ -110,7 +112,7 @@ uniform vec4 uPartTint[${COUNT}]; uniform vec4 uPartSurface[${COUNT}]; uniform v
   carGround = carSurface.w * uCarLight.x; carStreet = carGround * (1. + uCarLight.y * carDark * step(.5, carSurface.z));`)
         .replace("#include <roughnessmap_fragment>", "float roughnessFactor = carSurface.x;")
         .replace("#include <metalnessmap_fragment>", "float metalnessFactor = carSurface.y;")
-        .replace("#include <emissivemap_fragment>", `totalEmissiveRadiance = diffuseColor.rgb * carExtra.y * uCarLight.w + (${lamps}) * vCarPaint.a * uCarLight.z;${uniforms.night["lightMap"] ? STREET_LAMPS : ""}`)
+        .replace("#include <emissivemap_fragment>", `totalEmissiveRadiance = diffuseColor.rgb * carExtra.y * uCarLight.w + (${lamps}) * vCarPaint.a * uCarLight.z;${warning}${uniforms.night["lightMap"] ? STREET_LAMPS : ""}`)
         // The sun and the lamps glint in paint and glass, but never burn a white hole in them.
         .replace("#include <opaque_fragment>", "outgoingLight = min(outgoingLight * carHue, vec3(.8));\n#include <opaque_fragment>")
         .replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>

@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { CITY_UNIT } from "@noopolis/model";
 import { cityMesh } from "./city-mesh.ts";
 import { detailedCrash } from "./street-car-traffic.ts";
-import { recoveryParts, hazards } from "./street-recovery.ts";
+import { recoveryParts } from "./street-recovery.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
 const body: TrafficItem = { at: [3, .31, 0], turn: [1, 0], scale: 1, step: 0, ink: [1, 1, 1], mesh: cityMesh() };
@@ -26,7 +26,7 @@ test("a recovery truck has a clear deck, amber lamps and space for a delivery ve
   assert.ok(winch[1]!.at[0]! < 1 && winch[1]!.at[1]! > .7);
 });
 
-test("a roadside triangle replaces the signal placeholder and four hazards bracket each body", () => {
+test("a roadside triangle replaces the signal placeholder in every look", () => {
   const triangle = { ...body, tow: { kind: "triangle" } as const };
   for (const eye of [undefined, [1, 1, 1]]) {
     const { rest } = detailedCrash([truck(true), triangle], eye);
@@ -35,6 +35,4 @@ test("a roadside triangle replaces the signal placeholder and four hazards brack
     assert.ok(span(rest[1]!, 1) > .5 && span(rest[1]!, 1) < .7);
     assert.ok(rest.every(item => item.mesh !== body.mesh));
   }
-  const blink = hazards(body, { nose: 1.94, tail: -1.95, half: .8125, track: 1.37, mass: 1040, axles: [1.13, -1.38] });
-  assert.ok(span(blink, 0) > 3.7 && span(blink, 2) > 1.6);
 });

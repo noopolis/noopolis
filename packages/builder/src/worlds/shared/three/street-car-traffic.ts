@@ -3,7 +3,7 @@ import { CITY_UNIT } from "@noopolis/model";
 import type { TrafficItem } from "./scene-input.ts";
 import type { BodyInstance } from "./scene-frame.ts";
 import type { StreetCarPlacement } from "./street-car-catalog.ts";
-import { hazards, recoveryParts } from "./street-recovery.ts";
+import { recoveryParts } from "./street-recovery.ts";
 import { carRider } from "./car-riders.ts";
 import { lookModel } from "./body-look-models.ts";
 
@@ -15,7 +15,6 @@ export function detailedCrash(traffic: readonly TrafficItem[], eye: readonly num
     if (item.tow) { extra.push(...recoveryParts(item)); return false; }
     const { damage, at, turn } = item;
     if (!damage) return true;
-    if (damage.pose.blink) extra.push(hazards(item, damage.body));
     if (!eye) return true;
     const dist = Math.hypot(at[0]! - eye[0]!, at[1]! - eye[1]!, at[2]! - eye[2]!);
     if (dist > 65) return true;

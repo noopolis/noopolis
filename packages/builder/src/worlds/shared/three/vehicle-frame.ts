@@ -137,8 +137,8 @@ function finish(item: BodyTraffic, part: FleetPart, state?: FleetState): Pick<Bo
   const taxi = part.name === "taxi" || part.name === "tall-taxi";
   return {
     ink: taxi ? materialRgb(road.taxi.body) : van ? materialRgb(road.van.main) : item.ink,
-    palette: [state?.braking ? 0xff3218 : 0x932321, state?.signal === -1 ? 0xffae19 : 0x8c5621,
-      state?.signal === 1 ? 0xffae19 : 0x8c5621, colour(van ? road.van.stripe : road.taxi.stripe ?? road.taxi.body),
+    palette: [state?.braking ? 0xff3218 : 0x932321, state?.signal === 2 || state?.signal === -1 ? 0xffae19 : 0x8c5621,
+      state?.signal === 2 || state?.signal === 1 ? 0xffae19 : 0x8c5621, colour(van ? road.van.stripe : road.taxi.stripe ?? road.taxi.body),
       colour(road.taxi.sign), bar ? response?.flash === "port" ? bar.on : bar.off : 0,
       bar ? response?.flash === "starboard" ? bar.on : bar.off : 0, 0],
   };
