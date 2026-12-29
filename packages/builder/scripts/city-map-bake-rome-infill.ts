@@ -102,7 +102,9 @@ function plotWall(cx: number, cz: number, w: number, d: number, deg: number, str
 }
 
 /** Fills the open ground of `areas` round everything that stands. */
-export function buildInfill(areas: readonly (readonly P[])[], standing: readonly RawBuilding[], covers: readonly RawCover[], ways: readonly RawWay[], water: readonly P[][][]): Infill {
+export function buildInfill(areas: readonly (readonly P[])[], standing: readonly RawBuilding[], covers: readonly RawCover[], ways: readonly RawWay[], water: readonly P[][][],
+  /** The district its yards and gardens belong to. */
+  district: Pick<RawCover, "esquilineB"> = { esquilineB: true }): Infill {
   if (!areas.length) return { buildings: [], covers: [], barriers: [] };
   const all = areas.flat(), xs = all.map((p) => p[0]), zs = all.map((p) => p[1]);
   const ground = new Ground(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
@@ -128,7 +130,7 @@ export function buildInfill(areas: readonly (readonly P[])[], standing: readonly
   };
 
   const out: Infill = { buildings: [], covers: [], barriers: [] };
-  const cover = (kind: RawCover["kind"], cx: number, cz: number, w: number, d: number, deg: number): void => { out.covers.push({ kind, rings: [rectRing(cx, cz, w, d, deg)], esquilineB: true }); };
+  const cover = (kind: RawCover["kind"], cx: number, cz: number, w: number, d: number, deg: number): void => { out.covers.push({ kind, rings: [rectRing(cx, cz, w, d, deg)], ...district }); };
   const house = (rings: P[][], use: RawBuilding["use"], roof: RawBuilding["roof"], heightM: number): void => { out.buildings.push({ rings, use, roof, heightM: Math.round(heightM * 10) / 10, year: 320 }); };
   const lay = (cx: number, cz: number, w: number, d: number, deg: number): void => {
     const kind = chance(cx, cz, 1), size = chance(cx, cz, 2), street = streetAt([cx, cz]) * CITY_UNIT, a = (deg * Math.PI) / 180;

@@ -7,10 +7,18 @@ import type { Person, Society } from "../project/schema.ts";
 import { dressOf } from "../civics/civics-rules.ts";
 import { dressHash, type CharacterDressing, type OutfitId } from "./character-dressing.ts";
 
-// Given names the Pompeii data uses for women (Latin -a and Greek -e, -io and -is endings that name a woman). Inferred.
-const women = new Set(["aegle", "ascula", "asellina", "caecilia", "caesia", "caprasia", "clodia", "cornelia", "doris", "fortunata",
+// Given names the Pompeii and Rome data use for women (Latin -a and Greek -e, -io and -is endings that name a woman; Dama
+// and Geta are men). Inferred.
+const women = new Set([
+  // Pompeii.
+  "aegle", "ascula", "asellina", "caecilia", "caesia", "caprasia", "clodia", "cornelia", "doris", "fortunata",
   "iucunda", "iulia", "iunia", "livia", "meroe", "mustia", "nysa", "octavia", "optata", "philematio", "prima", "sabina", "salvia",
-  "secunda", "thalia", "tullia", "verania", "vibia", "zmyrina"]);
+  "secunda", "thalia", "tullia", "verania", "vibia", "zmyrina",
+  // Rome.
+  "anicia", "antonia", "arruntia", "atilia", "aurelia", "chloe", "claudia", "daphne", "didia", "fabia", "flavia", "gellia",
+  "helena", "helvia", "licinia", "petronia", "phyllis", "pompeia", "postumia", "sentia", "sergia", "statilia", "turrania",
+  "ulpia", "valeria", "vergilia", "vipsania",
+]);
 
 /** What the role text and household say about a person: used by periodOutfit and its tests. */
 export interface PeriodFacts { role: string; woman: boolean; child: boolean; wealthy: boolean }

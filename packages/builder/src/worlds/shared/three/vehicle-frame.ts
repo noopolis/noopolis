@@ -1,4 +1,4 @@
-import { CITY_UNIT } from "@noopolis/model";
+import { CITY_UNIT, type CityPlates } from "@noopolis/model";
 import { MODEL_PER_METRE, robotHardware, robotEnamel, robotSeatHeight, trafficVisible, type SceneCamera } from "../layout/index.ts";
 import { lookModel, lookWhole, restingSize } from "./body-look-models.ts";
 import { materialRgb, type CityMesh } from "./city-mesh.ts";
@@ -193,8 +193,8 @@ function passengers(item: BodyTraffic, state: FleetState, part: FleetPart, asset
 
 interface Draw extends BodyTraffic { fleet?: FleetState; model?: string }
 
-function replace(item: Draw, part: FleetPart, near: boolean): BodyTraffic {
-  const asset = vehicleAsset(part, near, item.fleet);
+function replace(item: Draw, part: FleetPart, near: boolean, plates?: CityPlates): BodyTraffic {
+  const asset = vehicleAsset(part, near, item.fleet, plates);
   if (!asset) return item;
   const state = item.fleet;
   const drawn: BodyTraffic = { ...item, ...finish(item, part, state), mesh: asset.body,
@@ -228,7 +228,7 @@ function replace(item: Draw, part: FleetPart, near: boolean): BodyTraffic {
   return drawn;
 }
 
-export function vehicleFrame(traffic: readonly Draw[] | undefined, camera: SceneCamera, lighting?: SceneLighting): readonly BodyTraffic[] | undefined {
+export function vehicleFrame(traffic: readonly Draw[] | undefined, camera: SceneCamera, lighting?: SceneLighting, plates?: CityPlates): readonly BodyTraffic[] | undefined {
   if (!traffic?.length) return traffic;
   const tier = qualityProfile().tier, threshold = tier === "high" ? 18 : 32;
   let first = Infinity, second = Infinity;
@@ -264,7 +264,7 @@ export function vehicleFrame(traffic: readonly Draw[] | undefined, camera: Scene
         lights.set(lens(part.name).spill,slot+4);
       }
     }
-    const drawn = replace(item, part, tier !== "low" && pixels >= threshold);
+    const drawn = replace(item, part, tier !== "low" && pixels >= threshold, plates);
     if (drawn === item) continue;
     if (lighting && lighting.glow > 0 && LIT_ROOMS.has(part.name)) drawn.riders = drawn.riders?.map((rider) => ({ ...rider, roomLight: INDOORS }));
     changed ??= traffic.slice();
