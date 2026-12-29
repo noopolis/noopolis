@@ -11,6 +11,7 @@ export const cabinDetailHeight = 100;
 const boundsCache = new WeakMap<CityMesh, readonly [number, number, number, number, number, number]>();
 export function riderBounds(mesh: CityMesh): readonly [number, number, number, number, number, number] {
   let box = boundsCache.get(mesh);
+  if (!box && mesh.joins) boundsCache.set(mesh, box = riderUnionBounds(mesh.joins));
   if (!box) {
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
     const take = (x: number, y: number, z: number): void => {
