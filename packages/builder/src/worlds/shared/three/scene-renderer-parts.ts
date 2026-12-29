@@ -7,12 +7,10 @@ import type { SceneMaterials } from "./scene-material.ts";
 import type { MapTile } from "./map-tile.ts";
 export { paintingLayout } from "./painting-shader.ts";
 export { photoFacadeLayout } from "./photo-facade-shader.ts";
-import { photoFacadeFragmentShader, photoFacadeVertexShader } from "./photo-facade-shader.ts";
 // Small pieces the scene renderer shares: the night light texture and objects drawn exactly as placed.
-import { ClampToEdgeWrapping, DataTexture, GLSL3, LinearFilter, RawShaderMaterial, RGBAFormat, UnsignedByteType, type BufferGeometry, type Camera, type Material, type Matrix4, type Object3D, Scene, type WebGLRenderer } from "three";
+import { ClampToEdgeWrapping, DataTexture, LinearFilter, RGBAFormat, UnsignedByteType, type BufferGeometry, type Camera, type Material, type Matrix4, type Object3D, Scene, type WebGLRenderer } from "three";
 import type { LightMap } from "./map-tiles.ts";
 import { LampFieldTexture } from "./lamp-field-texture.ts";
-import type { LightTexture } from "./lamp-field.ts";
 
 // Lamps that came in later laid into the night light a frame.
 const LATE_LAMPS = 4;
@@ -36,22 +34,17 @@ export function fresh<T extends Object3D>(object: T): T {
 export class NightLight {
   private readonly lamps = new LampFieldTexture();
   private light: { map: LightMap; texture: DataTexture; rows: number; laid: number; late: boolean } | null = null;
-  // The night programs of the Detailed look, and the field that waits for them.
-  private programs: "none" | "linking" | "linked" = "none";
-  private waiting: LightTexture["lamps"];
-  private photo: Material | null = null;
 
   pending(): boolean {
     const { light } = this;
     if (!light) return false;
     // The lamps' field waits, half done, while a day or another look draws: only frames that ask for it count it as work.
     const free = !light.texture.updateRanges.length;
-    return light.late && (this.lamps.pending() || this.programs === "linking") || free && (light.rows < light.map.height || light.late && light.laid < (light.map.lamps?.later().length ?? 0));
+    return light.late && this.lamps.pending() || free && (light.rows < light.map.height || light.late && light.laid < (light.map.lamps?.later().length ?? 0));
   }
 
   dispose(): void {
     this.lamps.dispose();
-    this.photo?.dispose();
     this.light?.texture.dispose();
     this.light = null;
   }
@@ -75,26 +68,6 @@ export class NightLight {
     this.light = light;
     const lamps = detailed && night && light ? this.lamps.of(light.map) : undefined;
     if (light) this.layLate(light, detailed, night);
-    this.waiting = this.programs === "none" ? lamps : undefined;
-    this.give(materials, this.programs === "linked" ? lamps : undefined);
-  }
-
-  // Links the night programs beside the frames, once the field is there: linked in the frame that first draws with them
-  // they hold it for a tenth of a second. The walls take the lamps' light when that is done. Called when the frame is laid out.
-  link(materials: SceneMaterials, compile: (list: readonly Material[]) => Promise<unknown>): void {
-    if (!this.waiting) return;
-    this.programs = "linking";
-    this.give(materials, this.waiting);
-    this.photo = new RawShaderMaterial({ vertexShader: photoFacadeVertexShader, fragmentShader: photoFacadeFragmentShader, glslVersion: GLSL3, defines: { NIGHT_LAMPS: 1 } });
-    const list = [materials.model(false, "solid"), materials.facade(false, true), materials.facade(false, true, true),
-      materials.ground(true), materials.groundSunken(true), materials.groundTerrain(true), this.photo];
-    this.give(materials, undefined);
-    const done = (): void => { this.programs = "linked"; };
-    void compile(list).then(done, done);
-  }
-
-  private give(materials: SceneMaterials, lamps: LightTexture["lamps"]): void {
-    const { light } = this;
     materials.lightWith(light && { texture: light.texture, frame: light.map.frame, floor: light.map.floor, sources: light.map.sources, lamps,
       ...(light.map.accent && { accent: light.map.accent }) });
   }
