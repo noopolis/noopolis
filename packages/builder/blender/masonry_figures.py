@@ -8,6 +8,7 @@ import bmesh
 import numpy as np
 from mathutils import Matrix, Vector
 from masonry_mesh import Masonry
+from masonry_carving import likeness, reclining, robed
 
 # Each limb: from, to, the radius at both ends; (u, v, h) with +v the figure's left.
 STANDING = {
@@ -45,6 +46,7 @@ def beast(tall: float, back: float) -> list:
 RIDER = beast(0.46, 0.92) + [((-0.04, 0, 0.52), (-0.02, 0, 0.76), 0.075, 0.07), ((-0.02, 0, 0.80), (0.0, 0, 0.86), 0.03, 0.03), ((0.01, 0, 0.92), (0.0, 0, 0.94), 0.05, 0.052),
     ((-0.02, 0.09, 0.52), (0.14, 0.15, 0.42), 0.05, 0.04), ((0.14, 0.15, 0.42), (0.10, 0.15, 0.24), 0.04, 0.03), ((-0.02, -0.09, 0.52), (0.14, -0.15, 0.42), 0.05, 0.04), ((0.14, -0.15, 0.42), (0.10, -0.15, 0.24), 0.04, 0.03),
     ((-0.02, 0.09, 0.75), (0.10, 0.17, 0.66), 0.03, 0.025), ((0.10, 0.17, 0.66), (0.22, 0.10, 0.70), 0.025, 0.02), ((-0.02, -0.09, 0.75), (0.10, -0.16, 0.66), 0.03, 0.025), ((0.10, -0.16, 0.66), (0.22, -0.05, 0.70), 0.025, 0.02)]
+CARVINGS = {"reader": robed(-1), "mantle": robed(1), "reaching": reclining(1), "resting": reclining(-1)}
 GRIFFIN = beast(0.58, 0.94) + [((0.10, way * 0.10, 0.62), (-0.18, way * 0.22, 1.0 - k * 0.12), 0.05, 0.022) for way in (-1, 1) for k in range(3)]
 
 
@@ -57,7 +59,7 @@ def limb(bm: bmesh.types.BMesh, a, b, ra: float, rb: float) -> None:
         bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=9, radius=r, matrix=Matrix.Translation(p))
 
 
-def melted(limbs, triangles: int, folds: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def melted(limbs, triangles: int, folds: float, mantle: int = 0) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """One smooth skin round the limbs with folds in its cloth, thinned to a number of triangles."""
     bm = bmesh.new()
     for a, b, ra, rb in limbs:
@@ -76,10 +78,16 @@ def melted(limbs, triangles: int, folds: float) -> tuple[np.ndarray, np.ndarray,
         obj.modifiers.clear()
         obj.data = shaped
 
-    apply("REMESH", mode="VOXEL", voxel_size=0.012)
+    apply("REMESH", mode="VOXEL", voxel_size=0.007 if mantle else 0.012)
     apply("SMOOTH", factor=0.5, iterations=6)
     for v in obj.data.vertices:
         u, w, h = v.co
+        if mantle and 0.1 < h < 0.78 and u > 0:
+            # Folds hang clear of the legs, then gather diagonally to the high shoulder.
+            fold = math.sin(104 * w - 12 * h + 1.5 * math.sin(h * 6))
+            sash = math.sin(105 * (h + 0.56 * w * mantle + 2.4 * w * w))
+            across = max(0.0, min(1.0, (h - 0.38) * 8))
+            v.co.x += 0.013 * (fold * (1 - across) + sash * across) * min(1.0, u * 14)
         if h < 0.72:
             q, r = math.atan2(w, u), math.hypot(u, w)
             if r > 1e-4:
@@ -109,8 +117,8 @@ class Figures:
 
     def body(self, kind: str, triangles: int):
         if (kind, triangles) not in self.made:
-            limbs = {"seated": SEATED, "rider": RIDER, "griffin": GRIFFIN}.get(kind) or [limb for part in STANDING.values() for limb in part] + ARMS[kind]
-            self.made[kind, triangles] = melted(limbs, triangles, {"seated": 0.010, "rider": 0.003, "griffin": 0.003}.get(kind, 0.007))
+            limbs = CARVINGS.get(kind) or {"seated": SEATED, "rider": RIDER, "griffin": GRIFFIN}.get(kind) or [limb for part in STANDING.values() for limb in part] + ARMS[kind]
+            self.made[kind, triangles] = melted(limbs, triangles, {"seated": 0.010, "rider": 0.003, "griffin": 0.003}.get(kind, 0.007), {"reader": -1, "mantle": 1}.get(kind, 0))
         return self.made[kind, triangles]
 
     def put(self, kind: str, u: float, v: float, h: float, turn: float, tall: float, finish: str = "statue", triangles: int = 340, wide: float = 1.12, deep: float | None = None) -> None:
@@ -119,6 +127,12 @@ class Figures:
         self.mesh.fresh()
         with self.mesh.at(u, v, h, turn, (tall * (deep or wide), tall * wide, tall)):
             self.mesh.add(points, tris, normals, finish)
+            if kind in ("reader", "mantle"):
+                likeness(self.mesh, kind == "reader", finish)
+            if kind == "reader":
+                for s in (-1, 1):
+                    with self.mesh.at(0.152, -0.034, 0.67, -s * 0.28):
+                        self.mesh.box(0, 0.03, min(0, s * 0.088), max(0, s * 0.088), -0.044, 0.056, finish)
 
     def relief(self, side, s0: float, s1: float, h0: float, apex: float) -> None:
         """A scene in a gable: flat figures as tall as the slope lets them."""
