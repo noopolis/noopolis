@@ -52,7 +52,7 @@ it("gives the depth the projection gives, and leaves a parallel view's alone", (
 });
 
 it("is in every shader that draws the scene from the eye", () => {
-  const draws = readdirSync(import.meta.dirname).filter((file) => /^(?!.*test).*\.ts$/.test(file)).flatMap((file) =>
+  const draws = ["", "library/"].flatMap((folder) => readdirSync(join(import.meta.dirname, folder)).map((file) => folder + file)).filter((file) => /^(?!.*test).*\.ts$/.test(file)).flatMap((file) =>
     readFileSync(join(import.meta.dirname, file), "utf8").split(/gl_Position ?= ?|gl_FragDepth=/).slice(1)
       .filter((after) => /^[^;]*(projectionMatrix|clip\.z)/.test(after)).map((after) => [file, /^[^;]*;\s*\$\{eyeDepth\}|^[^;]*eyeDepth/.test(after)] as const));
   expect(draws.filter(([, carries]) => !carries)).toEqual([["moon-disc.ts", false]]); // Behind everything: nothing to agree with.

@@ -1,0 +1,107 @@
+// The near bodies, each with its own file: asked for when somebody comes near, one at a time and the nearest first. Until
+// a file is in, and beyond the few that are held, the full far body stands there.
+import { BufferAttribute, CustomBlending, DoubleSide, GLSL3, IntType, LessEqualDepth, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, SrcAlphaFactor, type IUniform, type Object3D } from "three";
+import { loadPeopleFile } from "#library-people";
+import type { AxisView } from "../axis-camera.ts";
+import { makeDepthMaterial, type ShadowCaster } from "../sun-shadow-pass.ts";
+import type { Choice } from "./choice.ts";
+import type { Shown } from "./figure.ts";
+import type { Figure } from "./frame.ts";
+import { readNear, type NearBody } from "./pack.ts";
+import { Rows } from "./rows.ts";
+import { crowdFragment, crowdVertex, shadowVertex } from "./shader.ts";
+import { openFolds, pictureOf, textureBytes, type PictureReader } from "./textures.ts";
+
+/** How many files are held, and how many people stand near at once. */
+export const HELD = 8, MOST_NEAR = 14;
+/** How long a body nobody near wears is still held, seconds. */
+export const KEPT = 12;
+
+class Body {
+  readonly rows: Rows;
+  worn = performance.now();
+  private readonly materials: RawShaderMaterial[];
+  private readonly pictures;
+  readonly shade: RawShaderMaterial;
+
+  constructor(body: NearBody, uniforms: Record<string, IUniform>, reader: PictureReader) {
+    this.pictures = { picture: pictureOf(reader.open(body.picture), 4), folds: pictureOf(openFolds(body.folds), 2), zones: pictureOf(reader.open(body.zones)) };
+    const [r0 = 0, g0 = 0, b0 = 0, r1 = 0, g1 = 0, b1 = 0, mix = 0] = body.tone ?? [];
+    const own = { ...uniforms, ...this.pictures, nearSpan: { value: body.span }, toneRoot: { value: [r0, g0, b0] }, toneTip: { value: [r1, g1, b1] }, toneMix: { value: mix } };
+    const base = { glslVersion: GLSL3, vertexShader: crowdVertex(true), fragmentShader: crowdFragment(true), side: DoubleSide, depthFunc: LessEqualDepth } as const;
+    this.materials = [new RawShaderMaterial({ ...base, uniforms: { ...own, rim: { value: 0 } } }), new RawShaderMaterial({ ...base, uniforms: { ...own, rim: { value: 1 } },
+      transparent: true, depthWrite: false, forceSinglePass: true, blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor })];
+    this.shade = makeDepthMaterial(shadowVertex(true), { ...own, sunLightMatrix: uniforms["sunLightMatrix"]! });
+    this.rows = new Rows(body.index.length, this.materials);
+    const g = this.rows.geometry, joints = new BufferAttribute(body.joints, 4);
+    joints.gpuType = IntType;
+    g.setIndex(new BufferAttribute(body.index, 1));
+    g.setAttribute("position", new BufferAttribute(body.places, 4, true)); g.setAttribute("normal", new BufferAttribute(body.normals, 4, true));
+    g.setAttribute("uv", new BufferAttribute(body.uv, 2, true)); g.setAttribute("joints", joints);
+    g.setAttribute("weights", new BufferAttribute(body.weights, 4, true)); g.setAttribute("strand", new BufferAttribute(body.strands, 4, true));
+    g.addGroup(0, body.index.length, 0);
+    if (body.solid < body.index.length) g.addGroup(body.solid, body.index.length - body.solid, 1);
+  }
+  ready(): boolean { return Object.values(this.pictures).every((p) => p.value); }
+  bytes(): number { return Object.values(this.pictures).reduce((all, p) => all + textureBytes(p.value), this.rows.bytes()); }
+  dispose(): void { for (const part of [this.rows, ...this.materials, this.shade, ...Object.values(this.pictures)]) part.dispose(); }
+}
+
+export class NearPeople {
+  readonly bodies = new Map<string, Body | null>();
+  private readonly uniforms: Record<string, IUniform>;
+  private readonly build: (object: Object3D) => Promise<unknown>;
+  private readonly reader: PictureReader;
+  private readonly pixel = { value: .001 };
+  private readonly asked = new Set<string>();
+  private loading = false; private gone = false; private drawn = 0;
+
+  constructor(motionMap: IUniform, city: Readonly<Record<string, IUniform>>, build: (object: Object3D) => Promise<unknown>, reader: PictureReader) {
+    this.uniforms = { ...city, motionMap, strandPixel: this.pixel }; this.build = build; this.reader = reader;
+  }
+
+  begin(view: AxisView): void {
+    this.pixel.value = 1 / ((view.perspective?.focal ?? view.scale) * Math.min(2, globalThis.devicePixelRatio || 1));
+    this.asked.clear(); this.drawn = 0;
+    for (const body of this.bodies.values()) body?.rows.begin();
+  }
+
+  /** Puts somebody near on their own body; false while its file is not in. Call it for the nearest first. */
+  add(f: Figure, c: Choice, size: number, now: Shown, before: Shown, left: number): boolean {
+    const { id } = c.person;
+    if (!this.asked.has(id) && this.asked.size >= HELD || this.drawn >= MOST_NEAR) return false;
+    this.asked.add(id);
+    const body = this.bodies.get(id);
+    if (body) body.worn = performance.now();
+    if (!body?.ready()) return false;
+    body.rows.add(f, c, size, now, before, left, 0, 0);
+    this.drawn++;
+    return true;
+  }
+
+  emit(list: Object3D[], casters: ShadowCaster[] | null): void {
+    for (const body of this.bodies.values()) if (body?.rows.send()) {
+      list.push(body.rows.mesh);
+      casters?.push({ geometry: body.rows.geometry, instanced: true, material: body.shade });
+    }
+    for (const [id, body] of this.bodies) if (body && performance.now() - body.worn > KEPT * 1000) this.drop(id);
+    if (this.loading) return;
+    for (const id of this.asked) if (!this.bodies.has(id)) { void this.load(id); return; }
+  }
+
+  private async load(id: string): Promise<void> {
+    this.loading = true;
+    try {
+      const bytes = await loadPeopleFile(id), body = bytes && await readNear(bytes);
+      if (this.gone) return;
+      for (const old of this.bodies.keys()) if (this.bodies.size >= HELD && !this.asked.has(old)) this.drop(old);
+      const made = body ? new Body(body, this.uniforms, this.reader) : null;
+      if (made) await this.build(made.rows.mesh);
+      if (this.gone) made?.dispose(); else this.bodies.set(id, made);
+    } catch { this.bodies.set(id, null); } finally { this.loading = false; }
+  }
+
+  private drop(id: string): void { this.bodies.get(id)?.dispose(); this.bodies.delete(id); }
+  bytes(): number { let all = 0; for (const body of this.bodies.values()) all += body?.bytes() ?? 0; return all; }
+  dispose(): void { this.gone = true; for (const body of this.bodies.values()) body?.dispose(); this.bodies.clear(); }
+}

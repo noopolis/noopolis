@@ -1,0 +1,29 @@
+// Where the library people are worn, and their file: the Detailed look of the cities listed here. The file is asked for
+// after the first picture of such a city; until it is in, everybody stays as they were.
+import { renderLook } from "../../../core/index.ts";
+import { holding, type Library } from "./frame.ts";
+
+const cities: ReadonlySet<string> = new Set(["berlin"]);
+let asked: Promise<void> | undefined, library: Library | undefined, waiting = false;
+
+/** Whether a city wears the library people in the look drawn now. */
+export const wearsLibrary = (city: string | undefined): boolean => city !== undefined && cities.has(city) && renderLook() === "detailed";
+
+/** Everybody of the library, once the card of a canvas holds them (crowd.ts): from then on the crowd on it wears them. */
+export const libraryPeople = (canvas: HTMLCanvasElement): Library | undefined => holding.has(canvas) ? library : undefined;
+/** Their file, as soon as it is in: a picture that carries it gets them ready while everybody is still drawn as before. */
+export const loadedPeople = (): Library | undefined => library;
+/** Whether the file is on its way, so a still picture asks for another. */
+export const libraryWaiting = (): boolean => waiting;
+
+/** Asks for the file, once. A page without it keeps the people it has. */
+export function requestLibrary(): void {
+  if (asked) return;
+  waiting = true;
+  asked = (async () => {
+    const bytes = await (await import("#library-people")).loadPeopleFile("people");
+    if (!bytes) return;
+    const [{ readPeople }, { LibraryCrowd: Crowd }] = await Promise.all([import("./pack.ts"), import("./crowd.ts")]);
+    library = { data: await readPeople(bytes), Crowd };
+  })().catch(() => {}).finally(() => { waiting = false; });
+}
