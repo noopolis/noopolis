@@ -19,7 +19,7 @@ import { carHitsBridge, carHitsBuilding, carHitsWater, carOverlapsCar, postBlock
 import type { Point2 } from "../../../shared/layout/index.ts";
 import type { BackdropSink } from "./city-backdrop-sink.ts";
 
-const UNIT_SCALE = 1 / CITY_UNIT, PLANTS = new Set<StreetAssetKind>(["quay-pots", "quay-tubs", "quay-shrub"]);
+const UNIT_SCALE = 1 / CITY_UNIT, PLANTS = new Set<StreetAssetKind>(["quay-pots", "quay-tubs", "quay-shrub", "yard-hedge", "yard-bush"]);
 const TREE_TRUNK_CLEAR_M = 0.78; // 0.34 m trunk radius + >= 0.44 m air gap to car body
 const POST_CLEAR_M = 0.48; // >= 0.40 m required clearance from any bollard, lamp, or post
 const DRIVABLE_KINDS = new Set(["main", "busway", "street", "service"]);

@@ -1,6 +1,7 @@
 // Private backyard trees (from yards.json) as an instanced TreeSource reusing the shared branching GLBs,
 // distant crown cards and seasonal leaf calendar (city-tree-field.ts + tree-material.ts).
 import type { CityMap } from "../layout/city-map-data.ts";
+import { detailedYards, yardsOf } from "../layout/city-yards-detailed.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { seeded, treeId, TREE_VARIANTS, type LeafStage, type PlantedTree } from "../layout/city-tree-plan.ts";
@@ -15,9 +16,10 @@ const YARD_TREE_REPLACE_RADIUS = 2.2;
 const YARD_GRID_CELL = 4;
 const between = (r: () => number, lo: number, hi: number): number => lo + (hi - lo) * r();
 
-/** Map tree indices replaced by baked yard trees (inside a private yard or directly under a new yard crown). */
+/** Map tree indices replaced by baked yard trees: inside a private yard, or directly under a new yard crown. The Detailed
+ *  look keeps the map's tree in a yard where no yard crown stands in its place. */
 export function yardSkipMapTrees(map: CityMap): ReadonlySet<number> | undefined {
-  const yards = map.yards;
+  const yards = yardsOf(map);
   if (!yards || !yards.trees.length || !map.trees.length) return undefined;
   const grid = new Map<string, number[]>();
   for (let i = 0; i < yards.trees.length; i++) {
@@ -28,10 +30,10 @@ export function yardSkipMapTrees(map: CityMap): ReadonlySet<number> | undefined 
     else grid.set(key, [i]);
   }
   const r2 = YARD_TREE_REPLACE_RADIUS * YARD_TREE_REPLACE_RADIUS;
-  const skip = new Set<number>();
+  const skip = new Set<number>(), keep = detailedYards(map);
   for (let i = 0; i < map.trees.length; i++) {
     const [x, z] = map.trees[i]!;
-    if (yards.inPrivateYard(x, z)) {
+    if (!keep && yards.inPrivateYard(x, z)) {
       skip.add(i);
       continue;
     }
@@ -54,7 +56,7 @@ export function yardSkipMapTrees(map: CityMap): ReadonlySet<number> | undefined 
 }
 
 function plantYardTrees(map: CityMap): PlantedTree[] {
-  const yards = map.yards;
+  const yards = yardsOf(map);
   if (!yards || !yards.trees.length) return [];
   const south = map.city === "buenos-aires" || map.city === "buenos-aires-almagro";
   return yards.trees.map((entry) => {

@@ -43,6 +43,7 @@ import { cityTreeField } from "./city-tree-field.ts";
 import { cityYardTreeField, yardSkipMapTrees } from "./city-yard-trees.ts";
 import { joinedTrees } from "./city-paged-trees.ts";
 import { drawYardStructuresInSteps } from "./city-yards-draw.ts";
+import { yardExtensions } from "./city-yards-detailed-draw.ts";
 import { pompeiiGardenSkipMapTrees, pompeiiGardenTreeField } from "./pompeii-garden-trees.ts";
 import { drawBridgeStructures } from "./city-bridge-structures.ts";
 import { drawParapets } from "./city-bridge-parapets.ts";
@@ -317,6 +318,11 @@ function* houseTile(map: CityMap, index: BackdropIndex, key: number, options: Bu
   if (sheds?.length) {
     yield;
     yield* drawYardStructuresInSteps(sink, map, sheds, [], []);
+    const extensions = yardExtensions(map, sheds);
+    if (extensions.length) {
+      const around = extensions.flatMap(({ box }) => index.housesIn([box[0] - 0.1, box[1] + 0.1, box[2] - 0.1, box[3] + 0.1]));
+      yield* drawBuildingsInSteps(sink, { facades, red: index.red }, extensions, [...new Set(around)], index.outlineOf, options, map);
+    }
   }
   return { flats: sink.result(), ...(sink.props.length && { props: sink.props }), facades: facades.result(), spans, landmarks: sink.landmarks };
 }

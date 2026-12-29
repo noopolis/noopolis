@@ -65,19 +65,27 @@ class Shape {
     }
   }
 
-  /** Leaves over a dark core. Every leaf shows both its sides. */
+  /** Leaves over a dark core. */
   bush(at: Point, r: Point, seed: number, leaves: number, leaf: number, bloom?: Colour): void {
-    let state = seed * 7919 + 17;
-    const next = (): number => (state = (state * 16807) % 2147483647) / 2147483647;
     const RINGS = leaves > 40 ? 4 : 3, SIDES = leaves > 40 ? 8 : 6;
     const on = (i: number, j: number, k: number): Point => {
       const v = i / RINGS * Math.PI, u = j / SIDES * 2 * Math.PI;
       return [at[0] + Math.sin(v) * Math.cos(u) * r[0] * k, at[1] + Math.cos(v) * r[1] * k, at[2] + Math.sin(v) * Math.sin(u) * r[2] * k];
     };
     for (let i = 0; i < RINGS; i++) for (let j = 0; j < SIDES; j++) this.quad(on(i, j, 0.66), on(i, j + 1, 0.66), on(i + 1, j + 1, 0.66), on(i + 1, j, 0.66), SHADE[(i + j) % 2]!);
-    for (let i = 0; i < leaves; i++) {
-      const v = Math.acos(1 - 1.8 * next()), u = next() * 2 * Math.PI, k = 0.62 + next() * 0.4, size = leaf * (0.7 + next() * 0.6), turn = next() * 2 * Math.PI, tip = next() - 0.3;
-      const c: Point = [at[0] + Math.sin(v) * Math.cos(u) * r[0] * k, at[1] + Math.cos(v) * r[1] * k, at[2] + Math.sin(v) * Math.sin(u) * r[2] * k];
+    this.leaves(at, r, seed, leaves, leaf, (next) => {
+      const v = Math.acos(1 - 1.8 * next()), u = next() * 2 * Math.PI, k = 0.62 + next() * 0.4;
+      return [Math.sin(v) * Math.cos(u) * k, Math.cos(v) * k, Math.sin(v) * Math.sin(u) * k];
+    }, bloom);
+  }
+
+  /** Loose leaves where `place` puts them, in parts of `r` around `at`. Every leaf shows both its sides. */
+  leaves(at: Point, r: Point, seed: number, count: number, leaf: number, place: (next: () => number) => Point, bloom?: Colour): void {
+    let state = seed * 7919 + 17;
+    const next = (): number => (state = (state * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < count; i++) {
+      const p = place(next), size = leaf * (0.7 + next() * 0.6), turn = next() * 2 * Math.PI, tip = next() - 0.3;
+      const c: Point = [at[0] + p[0] * r[0], at[1] + p[1] * r[1], at[2] + p[2] * r[2]];
       const a: Point = [c[0] + Math.cos(turn) * size, c[1] + tip * size, c[2] + Math.sin(turn) * size], b: Point = [c[0] - Math.sin(turn) * size * 0.7, c[1] + size * 0.5, c[2] + Math.cos(turn) * size * 0.7];
       const colour = bloom && i % 6 === 0 ? bloom : GREENS[i % GREENS.length]!;
       this.triangle(c, a, b, colour); this.triangle(c, b, a, colour);
@@ -154,6 +162,16 @@ function shrub(s: Shape, lod: Lod): void {
   s.bush([-0.05, 1.95, 0.16], [0.32, 0.42, 0.18], 13, leaves(130), 0.11 * size, BLOOM);
 }
 
+// A metre of a garden hedge, 1 m high: leaves on all its sides over a dark core.
+function hedge(s: Shape, lod: Lod): void {
+  const [share, size] = LEAVES[lod], half: Point = [0.5, 0.5, 0.19];
+  s.box(-0.5, 0.5, 0, 0.9, -0.14, 0.14, SHADE[0]!, SHADE[1]!);
+  s.leaves([0, 0.5, 0], half, 21, Math.round(420 * share), 0.055 * size, (next) => {
+    const side = next(), u = next() * 2 - 1, v = next() * 2 - 1, out = 0.72 + next() * 0.34;
+    return side < 0.4 ? [u, v, out] : side < 0.8 ? [u, v, -out] : [u, out, v];
+  });
+}
+
 function charger(s: Shape, lod: Lod): void {
   s.box(-0.16, 0.16, 0, 1.4, -0.11, 0.11, DARK_STEEL, STEEL);
   if (lod === "far") return;
@@ -220,6 +238,8 @@ const MODELS: Readonly<Record<string, (shape: Shape, lod: Lod) => void>> = {
   ]),
   "quay-tubs": (s, lod) => planted(s, lod, [[-0.3, 0.32, 0.25, 0.46, [0.34, 0.5, 0.3], GLAZE], [0.34, 0.28, 0.2, 0.34, [0.24, 0.26, 0.22], CLAY, ROSE]]),
   "quay-shrub": shrub,
+  "yard-hedge": hedge,
+  "yard-bush": (s, lod) => s.bush([0, 0.42, 0], [0.5, 0.55, 0.5], 31, Math.round(300 * LEAVES[lod][0]), 0.075 * LEAVES[lod][1]),
   "quay-bollard": bollard,
   "quay-lantern": (s, lod) => lantern(s, lod),
   "quay-lantern-distant": (s, lod) => lantern(s, lod, 1.7),

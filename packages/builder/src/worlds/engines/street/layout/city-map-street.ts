@@ -2,6 +2,7 @@
 // (packages/registry/cities/<city>/street.json index + street/<col>_<row>.json per-tile files).
 // Tile coordinates are stored as tile-local integer centimetres (0..11520 cm inside each 48-unit tile).
 import { GROUND_Y } from "./city-map-levels.ts";
+import type { CityYardsFile } from "./city-map-yards.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export const STREET_ASSET_KINDS = [
@@ -48,6 +49,8 @@ export const STREET_ASSET_KINDS = [
   "quay-charger",
   "quay-parking-machine",
   "quay-lantern",
+  "yard-hedge",
+  "yard-bush",
 ] as const;
 
 export type StreetAssetKind = (typeof STREET_ASSET_KINDS)[number];
@@ -63,7 +66,12 @@ export interface CityStreetIndexFile {
   readonly sources: readonly string[];
   /** Run-length encoded BGT road surface code per map.ways index (a=asphalt, b=brick, t=tiles, c=concrete, .=default). */
   readonly waySurfaces?: string;
+  /** What the yards of the Detailed look have over the city's own file. */
+  readonly yards?: { readonly more: CityYardsFile; readonly houses: readonly HouseShape[] };
 }
+
+/** A house whose real outline and top differ from the map's: in units, the top over the ground. */
+export interface HouseShape { readonly index: number; readonly ring: readonly Point2[]; readonly top: number }
 
 /** Per-tile centimetre-quantized file written to packages/registry/cities/<city>/street/<col>_<row>.json. */
 export interface CityStreetTileFile {
@@ -116,6 +124,7 @@ export interface CityStreetIndex {
   readonly origin: readonly [number, number];
   readonly tiles: ReadonlySet<string>;
   readonly waySurfaces?: string;
+  readonly yards?: CityStreetIndexFile["yards"];
 }
 
 function kindOf(idx: number): StreetAssetKind {
@@ -160,6 +169,7 @@ export function decodeStreetIndex(file: CityStreetIndexFile): CityStreetIndex {
     origin: file.origin,
     tiles: new Set(file.tiles),
     ...(waySurfaces && { waySurfaces }),
+    ...(file.yards && { yards: file.yards }),
   };
 }
 

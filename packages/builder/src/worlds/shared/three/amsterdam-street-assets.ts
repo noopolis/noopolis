@@ -120,7 +120,7 @@ function baseSlugOf(slug: string): string {
 }
 
 /** The name of the model this code builds itself instead of reading it from the pack. */
-const ownModel = (slug: string): string | undefined => slug === "street-bollard" ? "quay-bollard" : slug.startsWith("quay-") ? slug : undefined;
+const ownModel = (slug: string): string | undefined => slug === "street-bollard" ? "quay-bollard" : slug.startsWith("quay-") || slug.startsWith("yard-") ? slug : undefined;
 
 /** Nominal [length, width, height] in metres recorded in the pack's extras, if loaded. */
 export function amsterdamStreetSize(slug: string): readonly [number, number, number] | undefined {
