@@ -5,8 +5,9 @@
 import { FINISH_OFFSET, STUCCO_OFFSET } from "./ancient-ink.ts";
 import { nightStuccoChunk } from "./lamp-field.ts";
 
-/** Declares the parts, before the wall colour and surface chunks that read them. */
-export const frontKindUniforms = `bool frontKnown=false,frontShops=false,frontArches=false,frontPanels=false,frontStone=false,frontPalace=false,frontRounds=false;
+/** Declares the parts, before the wall colour and surface chunks that read them. The ancient cities leave the window chunk
+ *  out and keep the wall chunk, so what both use stands here. */
+export const frontKindUniforms = `bool frontKnown=false,frontShops=false,frontArches=false,frontPanels=false,frontStone=false,frontPalace=false,frontRounds=false,frontHood=false;
 bool oldFront=false,oldKept=false,oldStone=false,oldCornice=false,oldBands=false;
 vec4 oldHoods=vec4(0.); // Over the windows of the first, the second, the third floor and those above: none, flat, triangle, round.
 float frontRise=1.; // How tall a unit of the wall's height is in the world.
@@ -33,8 +34,7 @@ export const frontArchChunk = `frontRise=clamp(fwidth(point.y)/max(fwidth(up),1e
   `;
 
 /** The openings of the ground floor, and those of a palace: tall on the main floor, low under the cornice. */
-export const frontWindowChunk = `bool frontHood=false;
-  if(oldFront&&k>.5){lo=.24;hi=oldCornice?clamp(roof-y0-.4,.75,.98):.98;} // Leaves the height of a hood, or of the brackets, over it.
+export const frontWindowChunk = `if(oldFront&&k>.5){lo=.24;hi=oldCornice?clamp(roof-y0-.4,.75,.98):.98;} // Leaves the height of a hood, or of the brackets, over it.
   if(oldFront&&k<.5&&style<1.5)door=mod(col+floor(5.*rand(seed,5.,92.)),5.)<.5; // One house door in five columns.
   if(frontPalace){
     hw=.21*bay;

@@ -212,7 +212,7 @@ export function drawBasilicaNeptuni(m: CitySolids, map: CityMap, b: MapBuilding)
   const L = ROME_MARBLE_LOOK, S = ROME_STONES;
   return ancientVaultedBasilica(m, map, b, L, {
     stucco: ancientPaint("plaster", S.stucco),
-    columnStone: ancientPaint("colouredMarble", S.gialloAntico),
+    columnStone: ancientPaint("whiteMarble", S.gialloAntico),
     frieze: ancientPaint("whiteMarble", L.marble),
     apseStatue: { body: ancientPaint("whiteMarble", L.marble), accent: ancientPaint("bronze", S.giltBronze), attribute: "trident" },
   });

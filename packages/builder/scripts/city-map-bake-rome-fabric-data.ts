@@ -115,6 +115,30 @@ export const ZONES_ESQUILINE: readonly Zone[] = [
   { id: "esquiline-labicana-insulae", bounds: [41.8891, 12.4956, 41.8906, 12.4984], bearingDeg: 10, kind: "insula" },
 ];
 
+/** Named Quirinal households laid last. */
+export const HOUSEHOLD_PARCELS_QUIRINAL: readonly HouseholdParcel[] = [
+  { name: "Insula Vici Longi", lat: 41.89935, lon: 12.4913, wM: 22, dM: 16, bearingDeg: -58, kind: "insula", heightM: 18.6 },
+  { name: "Insula Viae Salariae Veteris", lat: 41.9045, lon: 12.48625, wM: 22, dM: 16, bearingDeg: 88, kind: "insula", heightM: 18.6 },
+  { name: "Insula Portae Viminalis", lat: 41.90315, lon: 12.50275, wM: 22, dM: 16, bearingDeg: -30, kind: "insula", heightM: 18.6 },
+  { name: "Domus Altae Semitae", lat: 41.90505, lon: 12.4945, wM: 28, dM: 22, bearingDeg: -43, kind: "domus", heightM: 10.2 },
+];
+
+/** Quirinal fabric zones: insulae in the valleys and by the Via Lata, courtyard houses on the ridges, plain blocks out to the camp. */
+export const ZONES_QUIRINAL: readonly Zone[] = [
+  { id: "quirinal-longus-insulae", bounds: [41.8978, 12.4886, 41.9035, 12.4936], bearingDeg: -56, kind: "insula" },
+  { id: "quirinal-viminal-domus", bounds: [41.8984, 12.4930, 41.9014, 12.4990], bearingDeg: -36, kind: "domus" },
+  { id: "quirinal-ridge-domus", bounds: [41.8995, 12.4862, 41.9032, 12.4925], bearingDeg: -42, kind: "domus" },
+  { id: "quirinal-ridge-north-domus", bounds: [41.9032, 12.4906, 41.9072, 12.4990], bearingDeg: -42, kind: "domus" },
+  { id: "quirinal-valley-insulae", bounds: [41.9012, 12.4842, 41.9063, 12.4918], bearingDeg: 3, kind: "insula" },
+  { id: "quirinal-west-insulae", bounds: [41.8978, 12.4838, 41.9030, 12.4868], bearingDeg: 72, kind: "insula" },
+  { id: "quirinal-fortunas-domus", bounds: [41.9025, 12.4975, 41.9070, 12.5012], bearingDeg: 64, kind: "domus" },
+  { id: "quirinal-patricius-domus", bounds: [41.8984, 12.4960, 41.9027, 12.5022], bearingDeg: -30, kind: "domus" },
+  { id: "quirinal-agger-insulae", bounds: [41.8983, 12.5024, 41.9042, 12.5092], bearingDeg: 62, kind: "insula" },
+  { id: "quirinal-camp-insulae", bounds: [41.9038, 12.5042, 41.9078, 12.5072], bearingDeg: 70, kind: "insula" },
+  { id: "quirinal-nomentana-domus", bounds: [41.9072, 12.4992, 41.9090, 12.5048], bearingDeg: -24, kind: "domus" },
+  { id: "quirinal-salaria-domus", bounds: [41.9073, 12.4972, 41.9106, 12.5015], bearingDeg: 10, kind: "domus" },
+];
+
 export const HOUSEHOLD_PARCELS_ESQUILINE_B: readonly HouseholdParcel[] = [
   { name: "Insula Fori Esquilini", lat: 41.89618, lon: 12.50262, wM: 22, dM: 16, bearingDeg: 14, kind: "insula", heightM: 18.6 },
   { name: "Insula Viae Tiburtinae", lat: 41.89655, lon: 12.5066, wM: 22, dM: 16, bearingDeg: 28, kind: "insula", heightM: 18.6 },

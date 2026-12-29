@@ -1,12 +1,13 @@
 // Lazily fetches and manages per-zone WebP textures for real-photo house facades (Detailed look only).
 // Loads only the spatial zones visible near the camera, uses half-res _sm.webp on phones or mid/overview distances
-// (seamlessly upgrading to full-res desktop WebP as the camera moves close), and disposes every GPU texture cleanly.
+// (seamlessly changing size as the camera moves), and frees the sheets the camera has left behind.
 import {
-  ClampToEdgeWrapping, DataTexture, DoubleSide, GLSL3, LessEqualDepth, LinearFilter, LinearMipmapLinearFilter,
-  NoBlending, NoColorSpace, RawShaderMaterial, RGBAFormat, Texture, UnsignedByteType,
+  ClampToEdgeWrapping, DoubleSide, GLSL3, LessEqualDepth, LinearFilter, LinearMipmapLinearFilter,
+  NoBlending, NoColorSpace, RawShaderMaterial, Texture,
   type WebGLRenderer,
 } from "three";
 import { photoFacadeFragmentShader, photoFacadeVertexShader } from "./photo-facade-shader.ts";
+import { DESKTOP_FACADES, PHONE_FACADES, planPhotoFacades, type PhotoFacadeTier } from "./photo-facade-plan.ts";
 import type { PhotoFacadeAtlasSpec } from "./photo-facade-types.ts";
 import { qualityProfile } from "./quality.ts";
 
@@ -22,8 +23,10 @@ interface ZoneEntry {
   // The picture as every material of the zone reads it, and those materials: by day, and by night (NIGHT_LAMPS).
   readonly atlas: { value: Texture | null };
   readonly materials: Map<boolean, RawShaderMaterial>;
-  tier: "none" | "phone" | "full";
-  loadingTier: "none" | "phone" | "full";
+  tier: PhotoFacadeTier;
+  loadingTier: PhotoFacadeTier;
+  /** The size asked for last; a picture of another size that arrives late is thrown away. */
+  want: PhotoFacadeTier;
   failures: number;
   retryAt: number;
 }
@@ -32,17 +35,10 @@ interface ZoneEntry {
 const RETRY_AFTER = [5_000, 30_000];
 
 export class PhotoFacadeSurfaces {
-  private readonly placeholder: DataTexture;
   private readonly zones = new Map<string, ZoneEntry>();
-  private readonly plain = new Map<boolean, RawShaderMaterial>();
   private spec: PhotoFacadeAtlasSpec | null = null;
   private ready: Set<string> | null = null;
   private disposed = false;
-
-  constructor() {
-    this.placeholder = new DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1, RGBAFormat, UnsignedByteType);
-    this.placeholder.needsUpdate = true;
-  }
 
   /** Registers the active city's photo facade atlas directory; frees the textures and materials of the city before.
    *  `ready` holds, from here on, the zones whose picture is on the graphics card. */
@@ -54,26 +50,35 @@ export class PhotoFacadeSurfaces {
     for (const [zone, entry] of this.zones) if (entry.texture) ready?.add(zone);
   }
 
-  /** The shader material of a zone's photo walls (or of its `plain` ones: sides, backs, caps), or null while its picture is
-   *  not on the graphics card. Asks for the picture that suits the distance. */
+  /** The shader material of a zone's photo walls, or null while its picture is not on the graphics card. Asks for the picture that suits the distance. */
   materialFor(
     zone: string,
-    plain: boolean,
     renderer: WebGLRenderer,
     sharedUniforms: Readonly<Record<string, { value: unknown }>>,
     wantFull = true,
     night = false,
   ): RawShaderMaterial | null {
-    const targetTier: "phone" | "full" = !wantFull || qualityProfile().tier === "low" ? "phone" : "full";
+    const want = !wantFull || qualityProfile().tier === "low" ? "phone" : "full";
     let entry = this.zones.get(zone);
-    if (!entry) this.zones.set(zone, (entry = { texture: null, atlas: { value: null }, materials: new Map(), tier: "none", loadingTier: "none", failures: 0, retryAt: 0 }));
-    const wants = entry.loadingTier === "none" && (entry.tier === "none" || (targetTier === "full" && entry.tier === "phone"));
-    if (wants && entry.failures <= RETRY_AFTER.length && performance.now() >= entry.retryAt) this.startLoad(zone, entry, targetTier, renderer);
+    if (!entry) this.zones.set(zone, (entry = { texture: null, atlas: { value: null }, materials: new Map(), tier: "none", loadingTier: "none", want, failures: 0, retryAt: 0 }));
+    entry.want = want;
+    if (entry.tier !== want && entry.loadingTier === "none" && entry.failures <= RETRY_AFTER.length && performance.now() >= entry.retryAt) this.startLoad(zone, entry, want, renderer);
     if (!entry.texture) return null;
-    const held = plain ? this.plain : entry.materials;
-    let material = held.get(night);
-    if (!material) held.set(night, (material = this.makeMaterial(plain ? { value: this.placeholder } : entry.atlas, sharedUniforms, night)));
+    let material = entry.materials.get(night);
+    if (!material) entry.materials.set(night, (material = this.makeMaterial(entry.atlas, sharedUniforms, night)));
     return material;
+  }
+
+  /** Plans the sheets around a place on the map and frees those that are too far away now. */
+  keep(at: readonly [number, number], sharp: boolean): ReadonlyMap<string, PhotoFacadeTier> {
+    const limits = qualityProfile().tier === "low" ? PHONE_FACADES : DESKTOP_FACADES;
+    const plan = planPhotoFacades(this.spec?.atlases ?? new Map(), at, (zone) => this.zones.get(zone)?.want ?? "none", sharp ? limits : { ...limits, near: 0 });
+    for (const [zone, entry] of this.zones) if (plan.get(zone) === "none") {
+      this.free(entry);
+      this.zones.delete(zone);
+      this.ready?.delete(zone);
+    }
+    return plan;
   }
 
   pending(): boolean {
@@ -84,18 +89,17 @@ export class PhotoFacadeSurfaces {
   dispose(): void {
     this.disposed = true;
     this.clearZones();
-    for (const material of this.plain.values()) material.dispose();
-    this.plain.clear();
-    this.placeholder.dispose();
   }
 
   private clearZones(): void {
-    for (const e of this.zones.values()) {
-      disposeBitmapTexture(e.texture);
-      for (const material of e.materials.values()) material.dispose();
-    }
+    for (const e of this.zones.values()) this.free(e);
     this.zones.clear();
     this.ready?.clear();
+  }
+
+  private free(entry: ZoneEntry): void {
+    disposeBitmapTexture(entry.texture);
+    for (const material of entry.materials.values()) material.dispose();
   }
 
   private makeMaterial(
@@ -127,7 +131,7 @@ export class PhotoFacadeSurfaces {
     });
   }
 
-  private startLoad(zone: string, entry: ZoneEntry, tier: "phone" | "full", renderer: WebGLRenderer): void {
+  private startLoad(zone: string, entry: ZoneEntry, tier: Exclude<PhotoFacadeTier, "none">, renderer: WebGLRenderer): void {
     const info = this.spec?.atlases.get(zone);
     if (!info || !this.spec?.baseUrl || typeof fetch !== "function" || typeof createImageBitmap !== "function") {
       entry.failures = Infinity;
@@ -142,7 +146,7 @@ export class PhotoFacadeSurfaces {
       })
       .then((blob) => createImageBitmap(blob, { imageOrientation: "flipY", premultiplyAlpha: "none" }))
       .then((bitmap) => {
-        if (this.disposed || this.zones.get(zone) !== entry) {
+        if (this.disposed || this.zones.get(zone) !== entry || (entry.texture && entry.want !== tier)) {
           bitmap.close();
           return;
         }

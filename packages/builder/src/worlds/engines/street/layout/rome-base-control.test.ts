@@ -36,6 +36,9 @@ function shifted(map: CityMapFile, count: number): CityMapFile {
 
 // The stored control was written new when the streets were led clear of walls and piers: against 7c1d9dfce it differs by the
 // base houses that stood in a street (superseded in place), two wall ends of the Transtiberim, and the torches and trees that stood in a wall.
+// It was written new again for the Quirinal, the first district in the north: the base houses on its ground gave way (superseded in
+// place), its garden terraces grade the ground under and beside it, and its trees and torches joined those of the north.
+// The trees of the Quirinal left the record when the yards of the other regions were laid: every tree it still reads stood there before.
 test("Rome's base buildings, trees, furniture and terrain rows read as in the stored control", () => {
   assert.deepEqual(romeControlMismatches(romeBaseControl(file), expected), []);
 });
@@ -53,9 +56,13 @@ test("the Aventine monuments are appended after the fabric and the base monument
   assert.ok(map.buildings.length > ROME_BASE_BUILDINGS + 800, "the district fabric follows the base fabric");
 });
 
-test("a few dozen base buildings are superseded in place, only the replaced Caelian and Esquiline monuments and none drawn", () => {
+/** Regiones VI and VII east of the Via Lata: the one district that was laid over the plain houses of the base city. */
+const onQuirinal = ([x, z]: readonly number[]): boolean => x! > -205 && z! < -186;
+
+test("a few dozen base buildings outside the Quirinal are superseded in place, only the replaced Caelian and Esquiline monuments and none drawn", () => {
   const superseded = supersededBuildings(file);
-  assert.ok(superseded.length > 0 && superseded.length < 400, `${superseded.length} superseded`);
+  const rings = decodeRingGroups(file.buildings.rings), outside = superseded.filter((i) => !onQuirinal(rings[i]![0]![0]!));
+  assert.ok(outside.length > 0 && outside.length < 400, `${outside.length} superseded outside the Quirinal`);
   assert.deepEqual(superseded.filter((i) => i < 130), [14, 19, 20, 23, 25, 26, 27], "Caelian and Esquiline replace only their superseded base monument slots");
   const map = cityMap("rome");
   for (const index of superseded) assert.ok((map.buildings[index]?.rings[0]?.length ?? 0) < 3);

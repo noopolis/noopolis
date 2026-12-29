@@ -9,6 +9,7 @@ import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { hbfCurvePoint } from "./berlin-hbf-boards.ts";
 import { clearOfOpenHall, HBF_CROWD, HBF_MODEL_DECK, hbfLampLit, hbfOpenAir, hbfReplacedKeys, hbfUnderStreet } from "./berlin-hbf-platforms.ts";
+import { STATION_MODELS } from "./berlin-station-models.ts";
 import { BackdropSink, GroundSink } from "./city-backdrop-sink.ts";
 import { DetailIndex } from "./city-detail-index.ts";
 import { drawDetailFurniture } from "./city-detail-furniture.ts";
@@ -48,7 +49,7 @@ describe("Berlin Hauptbahnhof mapped tracks and platforms under the station mode
         assert.equal(leftInside(flats, spans), 0, look);
         const taken = [...spans.values()].reduce((sum, [from, to]) => sum + to - from, 0);
         assert.ok(taken < flats.length / 12, "most of the city's viaducts stay");
-        assert.ok(spans.size < hbfReplacedKeys(map).length, "keys are left over");
+        for (const keys of [hbfReplacedKeys(map), ...STATION_MODELS.map((model) => model.keys)]) assert.ok(keys.some((key) => !spans.has(key)), "keys are left over");
       }
     } finally { pinLook(null); }
   });

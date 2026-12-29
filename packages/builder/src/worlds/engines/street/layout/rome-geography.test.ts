@@ -67,7 +67,10 @@ test("gates, bridges and streets sit where the sources place them", () => {
     assert.ok(wet(mid), `${bridge} crosses water`);
   }
   // Via Tusculana is attested outside Porta Asinaria (Lanciani Tav. 37) and is mapped by the Caelian district only.
-  for (const made of ["Alta Semita", "Via Circensis", "Clivus Pullius", "Vicus Argentarius", "Via Transtiberina",
+  const semita = named("Alta Semita").flatMap((w) => w.points), ridge = at(41.90322, 12.49295);
+  assert.ok(semita.some((p, i) => i > 0 && ptSegDist(ridge, semita[i - 1]!, p) * CITY_UNIT < 40), "Alta Semita runs along the Quirinal ridge at its Pleiades point");
+  assert.ok(semita.some((p) => dist(p, at(41.90715, 12.49858)) < 20), "Alta Semita leaves the old city at Porta Collina");
+  for (const made of ["Via Circensis", "Clivus Pullius", "Vicus Argentarius", "Via Transtiberina",
     "Ripa Tiberis", "Via Triumphalis", "Via Triumphalis Flaminia", "Semita Palatina", "Ambulatio Colossei"]) {
     assert.equal(named(made).length, 0, `${made} is not an attested street on this line`);
   }
@@ -107,7 +110,7 @@ test("monuments stand on their published points, clear of each other and of the 
     "Porta Trigemina", "Porta Naevia", "Porta Ostiensis", "Porta Ardeatina", "Arco di San Lazzaro",
     "Porta Capena", "Porta Appia", "Porta Latina", "Porta Metronia", "Porta Asinaria", "Arcus Dolabellae et Silani", "Arch of Drusus", "Arcus Antoniniani",
     "Arch of Constantine", "Meta Sudans",
-    "Arch of Gallienus", "Porta Praenestina", "Porta Tiburtina", "Aqua Iulia", "Arcus Caelemontani",
+    "Arch of Gallienus", "Porta Praenestina", "Porta Tiburtina", "Aqua Iulia", "Arcus Caelemontani", "Porta Collina", "Porta Viminalis", "Porta Pinciana", "Porta Salaria", "Porta Nomentana", "Arcus Gordiani", "Aqua Virgo",
   ]);
   const gates = monuments.filter((m) => m.name?.startsWith("Porta ") && spanning.has(m.name));
   for (const w of map.ways) {

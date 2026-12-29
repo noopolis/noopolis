@@ -44,9 +44,9 @@ export const romeCampusPalette: AncientPalette = {
   [T.stone]: "greyTuff",
   [S.stucco]: "plaster",
   [S.stuccoShade]: "plaster",
-  [S.gialloAntico]: "colouredMarble",
-  [S.porphyry]: "colouredMarble",
-  [S.pavonazzetto]: "colouredMarble",
+  [S.gialloAntico]: "whiteMarble",
+  [S.porphyry]: "whiteMarble",
+  [S.pavonazzetto]: "whiteMarble",
   [S.greyGranite]: "limestone",
   [S.pinkGranite]: "limestone",
   [S.bronze]: "bronze",
@@ -211,6 +211,31 @@ record(["Castra Cohortis II Vigilum"], "latericium", "latericium", "limestone", 
 record(["Aurelian Wall Esquiline"], "latericium", "latericium", "limestone", "limestone", "latericium");
 record(["Servian Wall Esquiline"], "greyTuff", "greyTuff", "limestone", "greyTuff", "greyTuff");
 record(["Aqua Iulia", "Arcus Caelemontani"], "latericium", "latericium", "cocciopesto", "limestone", "limestone");
+
+// Quirinal, Viminal, Pincian and Via Lata material profiles (materials-quirinal.json).
+record(["Thermae Diocletiani", "Thermae Constantinianae"], "latericium", "plaster", "sectile", "colouredMarble", "colouredMarble");
+record(["Exedra Thermarum Diocletiani", "Rotunda Thermarum Occidentalis", "Rotunda Thermarum Orientalis", "Peribolus Thermarum Diocletiani"], "latericium", "latericium", "tesserae", "limestone", "plaster");
+record(["Bibliotheca Graeca Thermarum", "Bibliotheca Latina Thermarum"], "latericium", "plaster", "sectile", "limestone", "colouredMarble");
+record(["Cisterna Thermarum Diocletiani", "Piscinae Aquarum Marciae Tepulae Iuliae"], "latericium", "latericium", "cocciopesto", "limestone", "cocciopesto");
+record(["Thermae Novati", "Balneum Naeratii Cerealis"], "latericium", "latericium", "tesserae", "whiteMarble", "plaster");
+record(["Templum Serapidis", "Aedes Quirini", "Aedes Salutis", "Aedes Florae", "Aedes Fortunae Primigeniae", "Templum Gentis Flaviae", "Aedes Veneris Erycinae"], "limestone", "whiteMarble", "sectile", "whiteMarble", "colouredMarble");
+record(["Capitolium Vetus", "Aedes Semonis Sanci"], "greyTuff", "limestone", "limestone", "limestone", "plaster");
+record(["Porticus Serapidis", "Porticus Quirini", "Porticus Gentis Flaviae", "Porticus Miliariensis"], "latericium", "plaster", "tesserae", "whiteMarble", "plaster");
+record(["Scalae Serapidis"], "latericium", "latericium", "limestone", "limestone", "latericium");
+record(["Ara Incendii Neroniani"], "limestone", "limestone", "limestone", "whiteMarble", "limestone");
+record(["Templum Solis Aureliani", "Porticus Vipsania"], "latericium", "plaster", "sectile", "colouredMarble", "colouredMarble");
+record(["Castra Urbana", "Statio Cohortis I Vigilum", "Castra Praetoria", "Centuriae Praetoriae", "Horrea Castrorum Praetoriorum", "Cellae Castrorum Praetoriorum"], "latericium", "latericium", "limestone", "limestone", "plaster");
+record(["Forum Suarium"], "latericium", "plaster", "basalt", "limestone", "plaster");
+record(["Domus Fori Traiani", "Domus Betitii Perpetui", "Domus Lucinae", "Domus Fulvii Maximi", "Domus Nummiorum", "Domus Valerii Vegeti"], "latericium", "plaster", "tesserae", "limestone", "plaster");
+record(["Mithraeum Horti Barberini"], "latericium", "latericium", "cocciopesto", "limestone", "plaster");
+record(["Nymphaeum Hortorum Sallustianorum", "Aedificium Octagonum Hortorum Acilianorum"], "latericium", "plaster", "sectile", "colouredMarble", "colouredMarble");
+record(["Obeliscus Hortorum Sallustianorum"], "limestone", "limestone", "limestone", "limestone", "limestone");
+record(["Hemicyclium Hortorum Lucullanorum"], "latericium", "plaster", "limestone", "whiteMarble", "plaster");
+record(["Porta Collina", "Porta Viminalis", "Servian Wall Quirinal"], "greyTuff", "greyTuff", "limestone", "greyTuff", "greyTuff");
+record(["Porta Pinciana", "Porta Salaria", "Porta Nomentana"], "latericium", "limestone", "basalt", "limestone", "limestone");
+record(["Aurelian Wall Quirinal"], "latericium", "latericium", "limestone", "limestone", "latericium");
+record(["Arcus Gordiani"], "whiteMarble", "whiteMarble", "limestone", "colouredMarble", "whiteMarble");
+record(["Aqua Virgo"], "limestone", "limestone", "cocciopesto", "limestone", "limestone");
 
 /** Per-building material lookup for AD 320 Rome monuments, workshops and insulae. */
 export const romeBuildings: ReadonlyMap<string, RomeBuildingFinishes> = buildings;

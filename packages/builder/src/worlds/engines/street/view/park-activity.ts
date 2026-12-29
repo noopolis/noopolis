@@ -36,6 +36,10 @@ export function outdoorAreas(city: StreetScene): CrowdPlaceArea[] {
   return areas;
 }
 
+/** The same places while a closed bowl has no show: its house is shut, but open steps such as those of Times Square stay. */
+export const withoutShowSeats = (areas: readonly CrowdPlaceArea[]): CrowdPlaceArea[] =>
+  areas.map((area) => area.seats?.some((seat) => seat.shell) ? { ...area, seats: area.seats.filter((seat) => !seat.shell) } : area);
+
 // Building-wall clearance predicate for sloped ancient streets so lateral sidewalk spread never embeds a walker in a facade.
 export function ancientWallBlock(city: StreetScene): ((x: number, z: number) => boolean) | undefined {
   if (city.mapCity !== "pompeii") return undefined;

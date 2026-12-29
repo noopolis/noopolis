@@ -10,7 +10,7 @@ import { CITY_UNIT } from "../src/worlds/engines/street/layout/city-map-format.t
 import { VIADUCT_TRACK_Y } from "../src/worlds/engines/street/layout/city-map-levels.ts";
 import { cityRailElevation } from "../src/worlds/engines/street/layout/city-transit-elevation.ts";
 import { builtPlatform, stationFrame } from "../src/worlds/engines/street/three/berlin-friedrichstrasse.ts";
-import { hallPlatform } from "../src/worlds/engines/street/three/berlin-friedrichstrasse-model.ts";
+import { hallPlatform } from "../src/worlds/engines/street/three/berlin-station-models.ts";
 import { REGIONAL_ISLANDS } from "../src/worlds/engines/street/three/berlin-station-regional.ts";
 import { FRAMES, shedFrame, stationShed } from "../src/worlds/engines/street/three/berlin-station-shed.ts";
 import { analyzePlatformHole, localHolePoint } from "../src/worlds/engines/street/three/city-platform-openings.ts";
