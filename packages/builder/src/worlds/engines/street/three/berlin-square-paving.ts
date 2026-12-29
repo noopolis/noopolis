@@ -57,9 +57,9 @@ vec3 squarePaving(vec2 q,float w,float grit,float seen,float broad,float soil,ou
   vec2 f=vec2((column-west)*${f(SQUARE_GRID.step)}-.545,q.y);
   vec3 c;
   tilt=vec2(0.);
+  rough=.80;
   if(monument){
-    vec3 b=rows(f,vec2(.115,.12),.2);
-    c=vec3(.310,.310,.315)*mix(1.,.86+.28*hash(b.xy+3.),sharp(.11,w))*(1.-.35*joint(b.z,.005,max(w,.004))*sharp(.08,w));
+    c=settCourses(vec3(.310,.310,.315),q,vec2(.115),vec2(.70710678),false,w,soil,.5,grit,tilt,rough);
   }else if(slabs){
     vec3 b=rows(f,vec2(.5614,1.02),.55);b.x+=west*7.;
     float tone=hash(b.xy+5.),pale=step(.90,hash(b.xy*1.3+41.)),near=sharp(.5,w);
@@ -68,11 +68,7 @@ vec3 squarePaving(vec2 q,float w,float grit,float seen,float broad,float soil,ou
     c*=1.-.50*joint(b.z,.0045,max(w,.004))*sharp(.16,w);
     tilt=(vec2(hash(b.xy+91.),hash(b.xy+97.))-.5)*.022*near;
   }else{
-    vec3 b=rows(f,vec2(.1709,.235),.35);b.x+=west*23.;
-    float tone=hash(b.xy+5.),pale=step(.94,hash(b.xy*1.3+41.)),near=sharp(.17,w);
-    c=mix(vec3(.450,.453,.446),vec3(.565,.563,.550),pale*near)*mix(.985,.88+.20*tone,near);
-    c*=1.-.46*joint(b.z,.006,max(w,.004))*sharp(.11,w);
-    tilt=(vec2(hash(b.xy+91.),hash(b.xy+97.))-.5)*.06*near;
+    c=settCourses(vec3(.450,.453,.446),q,vec2(.1709,.235),vec2(1.,0.),column>=${f(STREET)},w,soil,.5,grit,tilt,rough);
   }
   if(!monument&&!forecourt){
     // The strips run through one another, and the setts between them run along their band.
@@ -91,7 +87,6 @@ vec3 squarePaving(vec2 q,float w,float grit,float seen,float broad,float soil,ou
   vec2 s=q*2.1,si=floor(s);
   float spot=length(fract(s)-.5-.3*(vec2(hash(si+71.),hash(si+73.))-.5));
   c*=1.-.16*(1.-smoothstep(.03,.045,spot))*step(.72,hash(si+79.))*(1.-smoothstep(.015,.05,w));
-  rough=.80;
   return c;
 }
 `;
