@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ancientFinishId, ancientPaint, citySolids, illuminated, outlook, type Point } from "../../../shared/layout/index.ts";
+import { ancientFinishId, type AncientFinish, ancientPaint, citySolids, illuminated, outlook, type Point } from "../../../shared/layout/index.ts";
 import { asMesh, finishInk, readRoofInk } from "../../../shared/three/index.ts";
 import { buildingFinishes } from "../layout/ancient-finishes.ts";
 import { POMPEII_LM as C } from "../layout/skin-pompeii-landmarks.ts";
@@ -11,7 +11,8 @@ describe("triangle finish encoding", () => {
     const m = citySolids(), sink = new FacadeSink(128);
     m.finishes = buildingFinishes("pompeii")?.palette;
     const points: Point[] = [[0, 0, 0], [1, 0, 0], [1, 1, 0]];
-    const tags = Object.keys(ancientFinishId) as (keyof typeof ancientFinishId)[];
+    // The garden finishes stay on the walls of the tiles; no solid carries them.
+    const tags = (Object.keys(ancientFinishId) as (keyof typeof ancientFinishId)[]).filter((name): name is AncientFinish => !name.startsWith("garden"));
     for (const name of tags) {
       m.face(points, ancientPaint(name, C.marble), 1, [.5, .9, 1]);
       sink.vertex(0, 0, 0, [230 / 255, 0, 0], .5, 0, 0, 0, 0, name);

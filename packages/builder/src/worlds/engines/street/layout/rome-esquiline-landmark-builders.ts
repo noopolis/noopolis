@@ -5,7 +5,7 @@ import type { MapLandmark } from "./city-landmark-types.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import { makeAventineLandmark } from "./rome-aventine-landmark-builders.ts";
 import {
-  ARCH_CONSTANTINE_TOP, drawArchOfConstantine, drawHorreaPiperataria, drawLudusMagnus, drawLudusMinor,
+  drawHorreaPiperataria, drawLudusMagnus, drawLudusMinor,
   drawMetaSudans, drawMonetaCaesaris, drawPorticusLiviae, drawRotundaRomulus, drawSetteSale, drawTempleTellus,
   drawTemplumPacis, drawThermaeTiti, HORREA_PIPERATARIA_TOP, LUDUS_MAGNUS_TOP, LUDUS_MINOR_TOP, META_SUDANS_TOP,
   MONETA_TOP, PORTICUS_LIVIAE_TOP, ROTUNDA_ROMULUS_TOP, SETTE_SALE_TOP, TEMPLE_TELLUS_TOP, TEMPLUM_PACIS_TOP,
@@ -16,6 +16,7 @@ import {
   fullonicaSuburaFixtures, horreaPiperatariaFixtures, insulaSuburanaFixtures, ludusMagnusFixtures, ludusMinorFixtures,
   monetaFixtures, pistrinumArgiletiFixtures, setteSaleFixtures, thermaeTitiFixtures,
 } from "./rome-esquiline-workshops.ts";
+import { ARCH_CONSTANTINE_TOP, drawArchOfConstantine } from "./rome-triumphal-arches.ts";
 import { ROME_BRICK_LOOK, ROME_MARBLE_LOOK, ROME_TRAVERTINE_LOOK, ROME_TUFF_LOOK } from "./skin-rome-landmarks.ts";
 
 const m2u = (metres: number): number => metres / M;

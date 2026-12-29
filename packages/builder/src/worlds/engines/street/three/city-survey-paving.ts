@@ -185,8 +185,8 @@ const PATCHES: readonly (readonly [find: string, put: string])[] = [
   ["void main(){\n  vec2 p=world.xz,", chunk + "void main(){\n  vec2 p=world.xz,"],
   // Surveyed codes skip the older patterns and their normal maps.
   ["  if(code<.5){\n    c*=.94", "  bool surveyed=code>23.5;\n  if(surveyed){\n  }else if(code<.5){\n    c*=.94"],
-  ["  if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough);",
-    "  if(surveyed)c=surveyPaving(c,u,p,px,grain,surfN,surfRough);\n  else if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough);"],
+  ["if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough);",
+    "if(surveyed)c=surveyPaving(c,u,p,px,grain,surfN,surfRough);\n  else if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough);"],
   ["if((code>22.5||", "if(((code>22.5&&!surveyed)||"],
   ["code==14.||code==17.)){\n    // Keep", "code==14.||code==17.||surveyed)){\n    // Keep"],
 ];
