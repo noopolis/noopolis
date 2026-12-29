@@ -13,7 +13,7 @@ The Detailed look draws the Flavian Amphitheatre after its measured drawings. Th
 | Seats | podium 3 rows, then 20, 19, 7 rows of stone and 11 of timber | read off Golvin's section, with Bomgardner; Platner gives about twenty rows for the first rank |
 | Paving | 17.5 m wide, with a ring of boundary stones | excavated on the east side, where five stones stand |
 
-The drawn section lies within 0.3 m of the measured one. The test `colosseum.test.ts` holds this.
+The inside lies within 0.3 m of Golvin's section. The cornices outside follow the elevation and the photo; the small section draws them 1.6 to 2.7 m lower. The test `colosseum.test.ts` holds this.
 
 ## Gates and doors
 
