@@ -1,14 +1,16 @@
 // Private backyard trees (from yards.json) as an instanced TreeSource reusing the shared branching GLBs,
 // distant crown cards and seasonal leaf calendar (city-tree-field.ts + tree-material.ts).
 import type { CityMap } from "../layout/city-map-data.ts";
-import { clearOfWalls, detailedYards, yardsOf } from "../layout/city-yards-detailed.ts";
+import { yardsOf } from "../layout/city-yards-detailed.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
+import type { YardTree } from "../layout/city-map-yards.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { seeded, treeId, TREE_VARIANTS, type LeafStage, type PlantedTree } from "../layout/city-tree-plan.ts";
 import { TREE_FORMS } from "../layout/city-tree-species.ts";
 import { TREE_FAR, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
 import { TREE_CELL, treeInstance } from "./city-tree-field.ts";
 import { treeModel } from "./city-tree-models.ts";
+import { yardLook } from "./city-yards-late.ts";
 
 const STAGES: readonly LeafStage[] = ["bare", "sparse", "full"];
 const BROADLEAF_FALLBACK = ["elm", "maple", "linden", "plane"] as const;
@@ -16,10 +18,6 @@ const YARD_TREE_REPLACE_RADIUS = 2.2;
 // The bake left out each yard tree within 3.5 m of a map tree, so nearer than this both are one tree, and farther two.
 const SAME_TREE = 3.5 / CITY_UNIT;
 const YARD_GRID_CELL = 4;
-// How far a crown may reach over a wall, and how far its trunk may step away from it, in units.
-const WALL_REACH = 0.35, WALL_STEP = 0.42;
-// A crown spreads over a wall lower than this share of the tree.
-const LOW_WALL = 0.45;
 const between = (r: () => number, lo: number, hi: number): number => lo + (hi - lo) * r();
 
 /** Map tree indices replaced by baked yard trees: inside a private yard, or directly under a new yard crown. The Detailed
@@ -35,7 +33,7 @@ export function yardSkipMapTrees(map: CityMap): ReadonlySet<number> | undefined 
     if (list) list.push(i);
     else grid.set(key, [i]);
   }
-  const skip = new Set<number>(), keep = detailedYards(map), r2 = (keep ? SAME_TREE : YARD_TREE_REPLACE_RADIUS) ** 2;
+  const skip = new Set<number>(), keep = yardLook(map), r2 = (keep ? SAME_TREE : YARD_TREE_REPLACE_RADIUS) ** 2;
   for (let i = 0; i < map.trees.length; i++) {
     const [x, z] = map.trees[i]!;
     if (!keep && yards.inPrivateYard(x, z)) {
@@ -56,17 +54,15 @@ export function yardSkipMapTrees(map: CityMap): ReadonlySet<number> | undefined 
       }
     }
     if (hit) skip.add(i);
-    else if (keep && !clearOfWalls(map, x, z)) skip.add(i);
+    else if (keep && !keep.clearOfWalls(map, x, z)) skip.add(i);
   }
   return skip.size ? skip : undefined;
 }
 
-function plantYardTrees(map: CityMap): PlantedTree[] {
-  const yards = yardsOf(map);
-  if (!yards || !yards.trees.length) return [];
+function plantYardTrees(map: CityMap, trees: readonly YardTree[]): PlantedTree[] {
   const south = map.city === "buenos-aires" || map.city === "buenos-aires-almagro";
-  const detailed = detailedYards(map);
-  return yards.trees.flatMap((entry) => {
+  const look = yardLook(map);
+  return trees.flatMap((entry) => {
     let [x, z] = entry.at;
     const id = treeId(x, z);
     const r = seeded(id ^ 0x517cc1b7);
@@ -82,16 +78,10 @@ function plantYardTrees(map: CityMap): PlantedTree[] {
     const widthBase = entry.widthRatio > 0 ? Math.max(0.55, Math.min(1.85, entry.widthRatio)) : form.width;
     const variant = Math.floor(r() * TREE_VARIANTS);
     let width = widthBase * between(r, 0.9, 1.1);
-    if (detailed) {
-      // A crown that meets a wall grows along it, not over the roof, and its trunk stands a step away from the wall.
-      if (!clearOfWalls(map, x, z)) return [];
-      const height = metres / CITY_UNIT, reach = height * width / 2, room = (px: number, pz: number) => clearOfWalls(map, px, pz, reach, height * LOW_WALL);
-      let clear = room(x, z);
-      if (clear < reach - WALL_REACH) for (let i = 0; i < 8; i++) {
-        const px = entry.at[0] + Math.cos(i * Math.PI / 4) * WALL_STEP, pz = entry.at[1] + Math.sin(i * Math.PI / 4) * WALL_STEP, there = room(px, pz);
-        if (there > clear && clearOfWalls(map, px, pz)) [x, z, clear] = [px, pz, there];
-      }
-      width = Math.min(width, Math.max(width * 0.42, 2 * (clear + WALL_REACH) / height));
+    if (look) {
+      const place = look.clearOfRoofs(map, x, z, metres / CITY_UNIT, width);
+      if (!place) return [];
+      [x, z, width] = place;
     }
     const groundH = map.hasTerrain ? map.groundOffset(x, z) : 0;
     return [{
@@ -116,9 +106,9 @@ function plantYardTrees(map: CityMap): PlantedTree[] {
   });
 }
 
-/** Instanced TreeSource for a city's private backyard trees, or null when none are baked. */
-export function cityYardTreeField(map: CityMap): TreeSource | null {
-  const planted = plantYardTrees(map);
+/** Instanced TreeSource for a city's private backyard trees, or for `trees` of them, or null when none are baked. */
+export function cityYardTreeField(map: CityMap, trees = yardsOf(map)?.trees ?? []): TreeSource | null {
+  const planted = plantYardTrees(map, trees);
   if (!planted.length) return null;
   const count = planted.length;
   const cells: TreeCell[] = [];

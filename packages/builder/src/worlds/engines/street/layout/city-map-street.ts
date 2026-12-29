@@ -64,7 +64,7 @@ export interface CityStreetIndexFile {
   readonly sources: readonly string[];
   /** Run-length encoded BGT road surface code per map.ways index (a=asphalt, b=brick, t=tiles, c=concrete, .=default). */
   readonly waySurfaces?: string;
-  /** What the yards of the Detailed look have over the city's own file. */
+  /** What the yards of the Detailed look have over the city's own file; their plants lie in the tiles. */
   readonly yards?: { readonly more: CityYardsFile; readonly houses: readonly HouseShape[] };
 }
 
@@ -85,7 +85,11 @@ export interface CityStreetTileFile {
   readonly f?: readonly (readonly number[])[];
   /** Racks, benches and bins of the map that stand in the way of a moving vehicle, so they are not drawn: [xCm, zCm] */
   readonly x?: readonly (readonly number[])[];
+  /** Trees and bushes of the yards, packed (city-yard-codes.ts) */
+  readonly y?: YardPlantCodes;
 }
+
+export type YardPlantCodes = readonly [trees: string, bushes: string];
 
 export interface StreetHouseboat {
   readonly kind: StreetAssetKind;
@@ -114,6 +118,7 @@ export interface CityStreetTile {
   readonly furniture: readonly StreetPlacement[];
   /** Where the map's own racks, benches and bins are left out. */
   readonly cleared: readonly Point2[];
+  readonly yard?: YardPlantCodes;
 }
 
 export interface CityStreetIndex {
@@ -204,6 +209,7 @@ export function decodeStreetTile(
     bikes: decodeList(file.k),
     furniture: decodeList(file.f),
     cleared: (file.x ?? []).map(([xCm = 0, zCm = 0]) => [x0 + xCm * cmToUnit, z0 + zCm * cmToUnit]),
+    ...(file.y && { yard: file.y }),
   };
 }
 

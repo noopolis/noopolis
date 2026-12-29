@@ -1,25 +1,28 @@
 // The hedges and bushes of the yards in the Detailed look, drawn among the trees with their leaves and their light: leaf
 // planes (tree-crown-chunks.ts) over a leafy core, so that no gap shows a dark inside and no leaf is larger than a leaf.
 import type { CityMap } from "../layout/city-map-data.ts";
+import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { seeded, treeColor, treeId } from "../layout/city-tree-plan.ts";
 import { projectOnSegment } from "../layout/city-map-plane.ts";
 import type { CityYards, YardShrub } from "../layout/city-map-yards.ts";
-import { clearOfWalls, detailedYards, yardsOf } from "../layout/city-yards-detailed.ts";
+import { yardsOf } from "../layout/city-yards-detailed.ts";
+import { clearOfWalls } from "../layout/city-yards-walls.ts";
 import { TREE_FAR, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
 import { treeInstance } from "./city-tree-field.ts";
 
 type Point = readonly [x: number, y: number, z: number];
 type Rgb = readonly [r: number, g: number, b: number];
-type Model = "hedge" | "bush" | "bush-2";
+type Model = "hedge" | `bush${"" | "-2"}-${0 | 1 | 2}`;
 
 // Every model is 1 high. A hedge piece is this long and deep; a bush is 1 wide.
 const HEDGE_LONG = 0.65, HEDGE_DEEP = 0.34;
-// The leaf in metres, for a hedge of 2.2 m and a bush of 1.1 m.
-const LEAF = 0.065, HEDGE_M = 2.2, BUSH_M = 1.1;
-const CELL = 16, OWN = [34, 5] as const;
-const CORE = 0.5;
+// The leaf in metres. A model has as many leaves as a plant of its size needs: a hedge of 2.2 m, a bush up to 0.9 m, 1.4 m
+// and 2.2 m wide.
+const LEAF = 0.05, HEDGE_M = 2.2, BUSH_M = [0.75, 1.15, 1.8] as const;
+const CELL = 24, OWN = [34, 5] as const;
+const CORE = 0.32;
 // Evergreen leaves are old and dark in winter.
 const WINTER = 0.5;
 // A bush stands within this of a wall, a fence or a hedge, in units, or in a group that touches.
@@ -33,12 +36,12 @@ class Leaves {
   constructor(metres: number, random: () => number) { this.metres = metres; this.random = random; }
 
   /** A plane of leaves `wide` and `high` around `at` that looks along `front`, tilted by up to `tilt`. */
-  plane(at: Point, front: Point, wide: number, high: number, tilt: number): void {
+  plane(at: Point, front: Point, wide: number, high: number, tilt: number, deep = 1): void {
     const r = this.random, [fx, fy, fz] = unit([front[0] + (r() - 0.5) * tilt, front[1] + (r() - 0.5) * tilt, front[2] + (r() - 0.5) * tilt]);
     const side = Math.abs(fy) > 0.9 ? unit([1, 0, -fx / (fz || 1e-3)]) : unit([fz, 0, -fx]);
     const up: Point = [fy * side[2] - fz * side[1], fz * side[0] - fx * side[2], fx * side[1] - fy * side[0]];
-    // The leaves near the ground stand in the shade of those above them.
-    const shade = (0.6 + 0.42 * Math.min(1, at[1] / 0.8)) * (0.82 + 0.3 * r());
+    // The leaves near the ground stand in the shade of those above them, and those further in in the shade of the outer ones.
+    const shade = (0.42 + 0.6 * Math.min(1, at[1] / 0.8)) * (0.78 + 0.34 * r()) * deep;
     const n = Math.min(15, Math.max(3, Math.round(Math.max(wide, high) * this.metres / LEAF))), seed = 16 * (1 + Math.floor(r() * 20) * 3 + (this.planes++ % 2 ? 0 : 2));
     // The shadow pass takes the planes whose number divides by three (tree-material.ts): every second one here.
     const corner = (u: number, v: number): number[] => {
@@ -81,7 +84,7 @@ function bush(s: Leaves, near: boolean, seed: number): void {
   const n = near ? 30 : 11, size = near ? 0.42 : 0.66, r = seeded(seed);
   for (let i = 0; i < n; i++) {
     const y = 1 - 1.75 * (i + 0.5) / n, u = i * 2.39996 + r() * 0.4, flat = Math.sqrt(1 - y * y), out = 0.78 + r() * 0.28;
-    s.plane([Math.cos(u) * flat * 0.42 * out, 0.47 + y * 0.42 * out, Math.sin(u) * flat * 0.42 * out], [Math.cos(u) * flat, y + 0.15, Math.sin(u) * flat], size, size, near ? 1 : 0.3);
+    s.plane([Math.cos(u) * flat * 0.42 * out, 0.47 + y * 0.42 * out, Math.sin(u) * flat * 0.42 * out], [Math.cos(u) * flat, y + 0.15, Math.sin(u) * flat], size, size, near ? 1 : 0.3, 0.55 + 1.6 * (out - 0.78));
   }
 }
 
@@ -91,7 +94,7 @@ export function yardPlantModel(model: Model, near: boolean): Float32Array {
   const key = model + near;
   let mesh = built.get(key);
   if (!mesh) {
-    const s = new Leaves(model === "hedge" ? HEDGE_M : BUSH_M, seeded(model.length * 7 + 5));
+    const s = new Leaves(model === "hedge" ? HEDGE_M : BUSH_M[Number(model.at(-1)) as 0 | 1 | 2], seeded(model.length * 7 + 5));
     if (model === "hedge") hedge(s, near);
     else bush(s, near, model.length);
     built.set(key, (mesh = Float32Array.from(s.out)));
@@ -102,7 +105,7 @@ export function yardPlantModel(model: Model, near: boolean): Float32Array {
 interface Plant { model: Model; x: number; z: number; height: number; wide: number; turn: number; summer: Rgb; winter: Rgb }
 
 // Yew, laurel, box, privet and hydrangea; and a hornbeam or beech hedge, which holds its brown leaves through the winter.
-const GREENS = ["#46622c", "#516e33", "#5c7a3a", "#38522a", "#6f8142", "#4f6a45", "#7a8b4c"].map(treeColor), HEDGE_GREEN = ["#3f5c2c", "#48662f"].map(treeColor);
+const GREENS = ["#2f4a22", "#3d5a29", "#4a6630", "#2a4024", "#5f7038", "#3b5638", "#6b7a3e"].map(treeColor), HEDGE_GREEN = ["#3f5c2c", "#48662f"].map(treeColor);
 const BEECH = ["#567334", "#5f7c38"].map(treeColor), BEECH_WINTER = treeColor("#80603f");
 const inked = (ink: Rgb, k: number): Rgb => [ink[0] * k, ink[1] * k, ink[2] * k];
 
@@ -141,19 +144,24 @@ function plantsOf(map: CityMap): Plant[] {
       plants.push({ model: "hedge", x, z, height: high, wide: Math.max(0.7, long / HEDGE_LONG / high * 1.02), turn: turn + (k++ % 2 ? Math.PI : 0), summer, winter });
     }
   }
-  for (const shrub of yards?.shrubs ?? []) {
-    const { at: [x, z], radius, height } = shrub;
-    if (!planted(map, yards!, shrub)) continue;
-    const id = treeId(x, z), r = seeded(id);
-    const high = Math.max(height, radius) * (1.05 + 0.3 * r()), summer = inked(GREENS[id % GREENS.length]!, 0.9 + r() * 0.2);
-    plants.push({ model: id % 2 ? "bush" : "bush-2", x, z, height: high, wide: Math.max(0.7, Math.min(1.7, radius * 2 / high)), turn: r() * 6.28, summer, winter: inked(summer, WINTER) });
-  }
-  return plants.filter(({ x, z }) => clearOfWalls(map, x, z) > 0);
+  return [...plants, ...bushesOf((yards?.shrubs ?? []).filter((shrub) => planted(map, yards!, shrub)))].filter(({ x, z }) => clearOfWalls(map, x, z) > 0);
 }
 
-/** The hedges and bushes as a field beside the trees, or null where the look or the city has none. */
-export function cityYardPlants(map: CityMap): TreeSource | null {
-  const plants = detailedYards(map) ? plantsOf(map) : [];
+const bushesOf = (shrubs: readonly YardShrub[]): Plant[] => shrubs.map(({ at: [x, z], radius, height }) => {
+  const id = treeId(x, z), r = seeded(id);
+  const high = Math.max(height, radius) * (1.05 + 0.3 * r()), wide = Math.max(0.7, Math.min(1.7, radius * 2 / high));
+  const metres = high * Math.max(1, wide) * CITY_UNIT, size = metres < 0.9 ? 0 : metres < 1.4 ? 1 : 2;
+  const summer = inked(GREENS[id % GREENS.length]!, 0.9 + r() * 0.2);
+  return { model: `bush${id % 2 ? "" : "-2"}-${size}`, x, z, height: high, wide, turn: r() * 6.28, summer, winter: inked(summer, WINTER) };
+});
+
+/** The hedges and bushes of the city's file as a field beside the trees, or null where it has none. */
+export const cityYardPlants = (map: CityMap): TreeSource | null => plantField(map, plantsOf(map));
+
+/** The bushes of a street tile: their places are known to stand free. */
+export const yardBushes = (map: CityMap, shrubs: readonly YardShrub[]): TreeSource | null => plantField(map, bushesOf(shrubs));
+
+function plantField(map: CityMap, plants: readonly Plant[]): TreeSource | null {
   if (!plants.length) return null;
   const byCell = new Map<string, number[]>();
   plants.forEach(({ x, z }, i) => {

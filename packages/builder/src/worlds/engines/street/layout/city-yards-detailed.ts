@@ -2,19 +2,15 @@
 // and the houses whose real outline the index knows. Every other look keeps the file and the map.
 import { renderLook } from "../../../core/index.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
-import { boxOf, projectOnSegment } from "./city-map-plane.ts";
-import { inFootprint } from "../../../shared/layout/index.ts";
+import { boxOf } from "./city-map-plane.ts";
 import { decodeYards, type CityYards } from "./city-map-yards.ts";
 import { streetIndex } from "./city-street-tiles.ts";
 import type { HouseShape } from "./city-map-street.ts";
 
-/** True where the yards take the Detailed look: leaves on the hedges, brick on the extensions, boards on the sheds. */
-export const detailedYards = (map: CityMap): boolean => renderLook() === "detailed" && !!map.yards;
-
 const joined = new WeakMap<CityYards, CityYards>();
 
 export function yardsOf(map: CityMap): CityYards | undefined {
-  const own = map.yards, more = detailedYards(map) ? streetIndex(map.city)?.yards?.more : undefined;
+  const own = map.yards, more = renderLook() === "detailed" ? streetIndex(map.city)?.yards?.more : undefined;
   if (!own || !more) return own;
   let all = joined.get(own);
   if (!all) {
@@ -45,20 +41,4 @@ export function housesOf(map: CityMap): readonly MapBuilding[] {
   for (const shape of shapes) { const b = houses[shape.index]; if (b) houses[shape.index] = reshape(b, shape); }
   reshaped.set(shapes, houses);
   return houses;
-}
-
-/** How far a point lies from the nearest wall within `reach`, in units; 0 inside a house or a shed. A `height` leaves out
- *  what a crown of that height stands over. */
-export function clearOfWalls(map: CityMap, x: number, z: number, reach = 0.2, height = 0): number {
-  const houses = housesOf(map);
-  let clear = reach;
-  const rings = [
-    ...map.buildingsNear(x, z, reach).flatMap((b) => b.hidden || houses[b.index]!.top < height ? [] : [houses[b.index]!.rings]),
-    ...(yardsOf(map)?.shedsNear(x, z, reach) ?? []).filter((shed) => shed.height >= height).map((shed) => [shed.ring]),
-  ];
-  for (const house of rings) {
-    if (inFootprint([x, z], house)) return 0;
-    for (const ring of house) ring.forEach((a, i) => { clear = Math.min(clear, projectOnSegment([x, z], a, ring[(i + 1) % ring.length]!).distance); });
-  }
-  return clear;
 }

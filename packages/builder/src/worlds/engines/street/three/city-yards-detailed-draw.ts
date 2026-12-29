@@ -4,8 +4,9 @@
 import { orientedBox, ringArea, type Point2 } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
-import type { YardDivider, YardRgb, YardShed } from "../layout/city-map-yards.ts";
-import { detailedYards, yardsOf } from "../layout/city-yards-detailed.ts";
+import type { YardDivider, YardPatch, YardRgb, YardShed, YardSurface } from "../layout/city-map-yards.ts";
+import { yardsOf } from "../layout/city-yards-detailed.ts";
+import { clearOfWalls } from "../layout/city-yards-walls.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { hashOf, rgb, wallLight, type BackdropSink } from "./city-backdrop-sink.ts";
 import { cityPalette } from "./city-palettes.ts";
@@ -18,18 +19,46 @@ const EXTENSION_INDEX = 1_000_000, EXTENSION_STEP = 40;
 const BOARD = 0.11, FENCE_BOARD = 0.13, EAVE = 0.09;
 const FRAME = rgb("#d9d6cc"), DOOR = rgb("#33443a"), PANE = rgb("#2f3b42");
 
+// How far a crown may reach over a wall, and how far its trunk may step away from it, in units.
+const WALL_REACH = 0.35, WALL_STEP = 0.42, TRUNK = 0.05;
+// A crown spreads over a wall lower than this share of the tree.
+const LOW_WALL = 0.45;
+// A surface leans to the colour it has in the sun on the air pictures: the baked one keeps the shadow of the houses,
+// which falls on it once more.
+const SUNLIT: Readonly<Partial<Record<YardSurface, YardRgb>>> = { stone: rgb("#8d897f"), gravel: rgb("#5f574a") };
+const GREEN = 0.8;
+
 const shade = ([r, g, b]: YardRgb, k: number): YardRgb => [Math.min(1, r * k), Math.min(1, g * k), Math.min(1, b * k)];
 const boardTone = (seed: number, i: number): number => 0.84 + (hashOf(seed + i * 31) % 100) / 100 * 0.3;
 
-export const isExtension = (map: CityMap, shed: YardShed): boolean => detailedYards(map) && shed.roof !== "glass"
+export const isExtension = (shed: YardShed): boolean => shed.roof !== "glass"
   && (shed.height * CITY_UNIT >= EXTENSION_HIGH || Math.abs(ringArea(shed.ring)) * CITY_UNIT ** 2 >= EXTENSION_AREA);
+
+export function sunlitPatch({ surface, color }: YardPatch): YardRgb {
+  const to = SUNLIT[surface];
+  if (to) return [color[0] * 0.35 + to[0] * 0.65, color[1] * 0.35 + to[1] * 0.65, color[2] * 0.35 + to[2] * 0.65];
+  return surface === "lawn" || surface === "bed" || surface === "woods" ? shade(color, GREEN) : color;
+}
+
+/** Where a tree stands and how wide its crown is: one that meets a wall grows along it, not over the roof, and its trunk
+ *  stands a step away from the wall. Null in a wall, a house or a shed. */
+export function clearOfRoofs(map: CityMap, x0: number, z0: number, height: number, width: number): readonly [x: number, z: number, width: number] | null {
+  if (clearOfWalls(map, x0, z0) < TRUNK) return null;
+  const reach = height * width / 2, room = (x: number, z: number): number => clearOfWalls(map, x, z, reach, height * LOW_WALL);
+  let x = x0, z = z0, clear = room(x, z);
+  if (clear < reach - WALL_REACH) for (let i = 0; i < 8; i++) {
+    const px = x0 + Math.cos(i * Math.PI / 4) * WALL_STEP, pz = z0 + Math.sin(i * Math.PI / 4) * WALL_STEP, there = room(px, pz);
+    if (there > clear && clearOfWalls(map, px, pz)) [x, z, clear] = [px, pz, there];
+  }
+  return [x, z, Math.min(width, Math.max(width * 0.42, 2 * (clear + WALL_REACH) / height))];
+}
 
 /** The extensions among a tile's sheds, as houses the house tiles draw. */
 export function yardExtensions(map: CityMap, sheds: readonly number[]): MapBuilding[] {
   const yards = yardsOf(map);
   return sheds.flatMap((index): MapBuilding[] => {
     const shed = yards?.sheds[index];
-    if (!shed || !isExtension(map, shed)) return [];
+    if (!shed || !isExtension(shed)) return [];
     const ring = ringArea(shed.ring) < 0 ? [...shed.ring].reverse() : [...shed.ring];
     const house: MapBuilding = { index: EXTENSION_INDEX + index * EXTENSION_STEP, rings: [ring], use: "house", roof: "flat", top: shed.height, base: 0, year: 1900, centre: shed.centre, box: shed.box };
     // On a low wall in the shade dark red brick turns to pure red and dark brick to black: an extension takes the next

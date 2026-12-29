@@ -1,11 +1,12 @@
-import { afterEach, expect, test } from "vitest";
+import { afterEach, beforeAll, expect, test } from "vitest";
 import { pinLook } from "../../../core/index.ts";
 import { pickTrees, TREE_CARD } from "../../../shared/three/index.ts";
 import type { AxisView } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { decodeYards, encodeYards, packRgb } from "../layout/city-map-yards.ts";
-import { cityYardPlants, yardPlantModel } from "./city-yard-plants.ts";
+import { yardPlantModel } from "./city-yard-plants.ts";
 import { yardSkipMapTrees } from "./city-yard-trees.ts";
+import { loadYardLook, yardLook } from "./city-yards-late.ts";
 
 const green = packRgb(36, 56, 30);
 const yards = decodeYards(encodeYards({
@@ -25,6 +26,7 @@ const map = {
   trees: [[10, 12], [5.8, 4], [4.8, 4], [16, 16]],
 } as unknown as CityMap;
 
+beforeAll(loadYardLook);
 afterEach(() => pinLook("current"));
 
 test("the Detailed look keeps each tree of a yard, but not twice and not in a house", () => {
@@ -36,9 +38,9 @@ test("the Detailed look keeps each tree of a yard, but not twice and not in a ho
 
 test("hedges and bushes stand among the trees in the Detailed look alone, with their own model from near and far", () => {
   pinLook("current");
-  expect(cityYardPlants(map)).toBeNull();
+  expect(yardLook(map)).toBeUndefined();
   pinLook("detailed");
-  const plants = cityYardPlants(map)!, view = (scale: number): AxisView => ({ right: [1, 0, 0], down: [0, 0, 1], front: [0, 1, 0], scale, ox: 400, oy: 400, w: 800, h: 800 });
+  const plants = yardLook(map)!.cityYardPlants(map)!, view = (scale: number): AxisView => ({ right: [1, 0, 0], down: [0, 0, 1], front: [0, 1, 0], scale, ox: 400, oy: 400, w: 800, h: 800 });
   expect(plants.count).toBeGreaterThan(10);
   for (const [scale, near] of [[40, true], [10, false]] as const) {
     const { groups } = pickTrees(plants, view(scale), new Set(), 170, null);
@@ -50,11 +52,24 @@ test("hedges and bushes stand among the trees in the Detailed look alone, with t
 });
 
 test("a plant is light: leaf planes over a closed core, at most 110 triangles near and 60 far", () => {
-  for (const model of ["hedge", "bush", "bush-2"] as const) {
+  for (const model of ["hedge", "bush-0", "bush-1", "bush-2", "bush-2-0", "bush-2-2"] as const) {
     const [near, far] = [yardPlantModel(model, true), yardPlantModel(model, false)];
     expect(near.length / 18).toBeLessThanOrEqual(110);
     expect(far.length / 18).toBeLessThanOrEqual(60);
     // A leaf spray carries its number of leaves a side; a core face is solid.
     for (let i = 5; i < near.length; i += 6) expect(near[i] === 1 || near[i]! >= 2 + 16 * 3).toBe(true);
+  }
+});
+
+test("a leaf keeps its size whatever the size of the bush, from 3 to 7 cm", () => {
+  for (const [model, metres] of [["bush-0", 0.75], ["bush-1", 1.15], ["bush-2", 1.8]] as const) {
+    const mesh = yardPlantModel(model, true);
+    for (let i = 0; i < mesh.length; i += 36) {
+      const leaves = Math.floor(mesh[i + 5]! / 16);
+      if (leaves < 3) continue;
+      const wide = Math.hypot(...[0, 1, 2].map((k) => mesh[i + 6 + k]! - mesh[i + k]!)) * metres / leaves;
+      expect(wide).toBeGreaterThan(0.03);
+      expect(wide).toBeLessThan(0.07);
+    }
   }
 });
