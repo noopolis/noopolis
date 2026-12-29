@@ -3,7 +3,7 @@
 export { bystanders } from "./street-accident-bystanders.ts";
 import { CITY_UNIT } from "@noopolis/model";
 import type { RoadAccident, ThroughFlow } from "../../../core/index.ts";
-import { crashPose, type CrashAppearance } from "../../../shared/layout/index.ts";
+import { crashPose, metres, roadVehicleSize, type CrashAppearance } from "../../../shared/layout/index.ts";
 import { readMotion } from "./street-accident-record.ts";
 import { roadCarBody } from "./street-accident-body.ts";
 import { sampleRoadRoute } from "./street-traffic-routes.ts";
@@ -34,6 +34,28 @@ function replay(a: RoadAccident) {
   return value;
 }
 
+// A bumper can touch without the two bodies sharing any space. Test the projections on both
+// cars' axes, so an oncoming car in the other lane stays visible when it passes a wreck.
+function separation(a: RoadTrafficPose, b: RoadTrafficPose, scale: number) {
+  const x = b.at![0]! - a.at![0]!, z = b.at![2]! - a.at![2]!;
+  if (Math.abs(x) > 4 || Math.abs(z) > 4) return Infinity;
+  const axis = (p: RoadTrafficPose) => {
+    const { length, width } = roadVehicleSize(p.mode);
+    const unit = metres(.5) * (p.scale ?? scale);
+    return { c: Math.cos(p.heading ?? 0), s: Math.sin(p.heading ?? 0), l: length * unit, w: width * unit };
+  };
+  const u = axis(a), v = axis(b);
+  const c = Math.abs(u.c * v.c + u.s * v.s), s = Math.abs(u.s * v.c - u.c * v.s);
+  const along = (i: typeof u, j: typeof u) => Math.max(
+    Math.abs(x * i.c + z * i.s) / (i.l + j.l * c + j.w * s),
+    Math.abs(x * i.s - z * i.c) / (i.w + j.l * s + j.w * c));
+  return Math.max(along(u, v), along(v, u));
+}
+
+export function clearOfAccident(car: RoadTrafficPose, scene: readonly RoadTrafficPose[], scale: number) {
+  return !car.at || scene.every(p => separation(car, p, scale) >= 1);
+}
+
 export interface AccidentScene { readonly poses: RoadTrafficPose[]; readonly reserved: Set<string> }
 export function accidentScene(view: ViewRoadTraffic, road: NonNullable<ThroughFlow["road"]>, tick: number, seconds: number, scale: number): AccidentScene {
   const poses: RoadTrafficPose[] = [], reserved = new Set<string>();
@@ -55,6 +77,7 @@ export function accidentScene(view: ViewRoadTraffic, road: NonNullable<ThroughFl
       const p = crashPose(made, i, made.rest), dx = p.x - car.at[0], dz = p.z - car.at[1];
       return car.distance + (dx * Math.sin(car.heading) + dz * Math.cos(car.heading)) / U;
     };
+    const start = poses.length;
     for (const [i, car] of a.cars.entries()) {
       reserved.add(car.id);
       const leave = i ? LEAVE : TOW, roll = run(t - leave, i ? 7 : 4.5);
@@ -69,7 +92,13 @@ export function accidentScene(view: ViewRoadTraffic, road: NonNullable<ThroughFl
       const x0 = a.at[0] + p.x / U, z0 = a.at[1] + p.z / U;
       const moving = t < made.rest || roll > 0;
       poses.push({ id: car.id, vehicleId: car.id, mode: car.mode, heading, at: [x0 + (x - x0) * f, y, z0 + (z - z0) * f],
-        scale, moving, waiting: !moving, damage });
+        scale: scale * (damage.body.nose - damage.body.tail) / roadVehicleSize(car.mode).length, moving, waiting: !moving, damage });
+    }
+    // The undamaged silhouettes in the other looks share the same centres. Fit them between
+    // the two bumpers as the metal gives way. The detailed meshes deform at their actual size.
+    if (poses.length === start + 2) {
+      const first = poses[start]!, second = poses[start + 1]!, fit = separation(first, second, scale);
+      if (fit < 1) { first.scale = first.scale! * fit; second.scale = second.scale! * fit; }
     }
     for (const [i, car] of a.queue.entries()) {
       reserved.add(car.id);

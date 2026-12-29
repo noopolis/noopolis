@@ -4,7 +4,7 @@ import { CITY_UNIT } from "@noopolis/model";
 import type { ThroughFlow } from "../../../core/index.ts";
 import { PEOPLE_SCALE } from "./city-map-levels.ts";
 import { streetAccidents } from "./street-accidents.ts";
-import { accidentScene } from "./street-accident-scene.ts";
+import { accidentScene, clearOfAccident } from "./street-accident-scene.ts";
 import { prepareAccidentView, appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock } from "./street-traffic-placement.ts";
 
 const points = Array.from({ length: 60 }, (_, i) => [i * 50, i % 2]);
@@ -68,4 +68,14 @@ test("approaching traffic does not back through another slot and the tow truck h
       assert.ok(gap > (length(car.mode) + length(other.mode)) / 2, car.id + " and " + other.id + " at " + t);
     }
   }
+});
+
+test("undented cars fit between bumpers, and opposing traffic stays visible in the next lane", () => {
+  for (let t = -1; t < 10; t += .03) {
+    const pair = at(t).filter(p => p.damage), a = pair[0]!, b = pair[1]!;
+    assert.ok(clearOfAccident({ ...a, scale: a.scale! * .99999 }, [b], PEOPLE_SCALE));
+  }
+  const car = { at: [2, 0, 3], heading: 0, mode: "car" };
+  assert.ok(clearOfAccident({ ...car, at: [2, 0, 4], heading: Math.PI }, [car], PEOPLE_SCALE));
+  assert.ok(!clearOfAccident({ ...car, at: [2, 0, 4], heading: Math.PI / 2 }, [car], PEOPLE_SCALE));
 });

@@ -387,7 +387,7 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
   const signals = visibleSignalPoses(view, bounds, renderTick, scale);
   if (scene) {
     const visible = scene.poses.filter(p => p.at![0]! >= bounds[0] && p.at![0]! <= bounds[1] && p.at![2]! >= bounds[2] && p.at![2]! <= bounds[3]);
-    const free = (p: RoadTrafficPose) => !p.at || !scene.poses.some(q => Math.hypot(p.at![0]! - q.at![0]!, p.at![2]! - q.at![2]!) < (roadVehicleLength(p.mode, scale) + roadVehicleLength(q.mode, scale)) / 2);
+    const free = (p: RoadTrafficPose) => accidentView!.clearOfAccident(p, scene.poses, scale);
     return [...base.filter(p => !p.mode || !ROAD_MODES.has(p.mode) || free(p)), ...visible, ...flows.filter(free), ...parked.filter(free), ...signals];
   }
   return signals.length || parked.length || flows.length ? [...base, ...flows, ...parked, ...signals] : base as (T | RoadTrafficPose)[];
