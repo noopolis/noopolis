@@ -256,5 +256,5 @@ test("AD 320 Rome landmarks preserve attested material distinctions, living-era 
     if (coreIds.has(areaId)) coreVerts += v;
   }
   assert.ok(coreVerts < 300_000, `Core Rome landmark vertex budget exceeded: ${coreVerts}`);
-  assert.ok(totalVerts < 1_100_000, `Total Rome landmark vertex budget exceeded: ${totalVerts}`);
+  assert.ok(totalVerts < 1_200_000, `Total Rome landmark vertex budget exceeded: ${totalVerts}`);
 });

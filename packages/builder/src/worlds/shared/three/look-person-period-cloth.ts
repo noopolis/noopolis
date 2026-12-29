@@ -31,24 +31,35 @@ function mixBones(pairs: readonly (readonly [number, number])[], share: Triple):
 }
 
 /** Where a ray from inside the body leaves the cloth of `parts`, `lift` off it, in the pose the parts are drawn in: the
- * outermost of its layers, or for a `limb` the first, since the next is the other arm or leg. */
-function outermost(parts: readonly DrawnPart[], [from, along]: Ray, lift: number, limb: boolean): Spot | undefined {
-  let best = limb ? Infinity : 0, spot: Spot | undefined;
-  for (const { source: { positions: p, indices }, mesh } of parts) for (let i = 0; i < indices.length; i += 3) {
-    const corner = (k: number): Triple => { const v = indices[i + k]! * 3; return [p[v]!, p[v + 1]!, p[v + 2]!]; };
-    const a = corner(0), ab = less(corner(1), a), ac = less(corner(2), a), h = cross(along, ac), det = dot(ab, h);
-    if (Math.abs(det) < 1e-10) continue;
-    const s = less(from, a), u = dot(s, h) / det, q = cross(s, ab), v = dot(along, q) / det, t = dot(ac, q) / det;
-    if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6 || t <= 0 || (limb ? t >= best : t <= best)) continue;
-    const face = mesh.faces[i / 3]!.points, share: Triple = [1 - u - v, u, v], buffer = mesh.skin!.buffer!;
-    // The way out of the cloth where it is drawn; a corner's bones sit in the buffer in face order.
-    const sign = dot(cross(ab, ac), along) < 0 ? -1 : 1;
-    const out = unit(cross(less(face[1]!, face[0]!), less(face[2]!, face[0]!))).map((v) => v * sign) as Triple;
-    const at = [0, 1, 2].map((k) => share.reduce((sum, w, c) => sum + w * face[c]![k]!, 0) + out[k]! * lift) as Triple;
-    best = t;
-    spot = { at, out, bones: mixBones([0, 1, 2].map((c) => [buffer[(i + c) * 2]!, buffer[(i + c) * 2 + 1]!] as const), share) };
+ * outermost of its layers, or for a `limb` the first, since the next is the other arm or leg. One toga sends hundreds of
+ * rays through thousands of faces while the camera turns, so the search runs on plain numbers and makes no lists. */
+function outermost(parts: readonly DrawnPart[], [[fx, fy, fz], along]: Ray, lift: number, limb: boolean): Spot | undefined {
+  const [dx, dy, dz] = along;
+  let best = limb ? Infinity : 0, hit: DrawnPart | undefined, first = 0, su = 0, sv = 0;
+  for (const part of parts) {
+    const { positions: p, indices } = part.source;
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = indices[i]! * 3, b = indices[i + 1]! * 3, c = indices[i + 2]! * 3, ax = p[a]!, ay = p[a + 1]!, az = p[a + 2]!;
+      const bx = p[b]! - ax, by = p[b + 1]! - ay, bz = p[b + 2]! - az, cx = p[c]! - ax, cy = p[c + 1]! - ay, cz = p[c + 2]! - az;
+      const hx = dy * cz - dz * cy, hy = dz * cx - dx * cz, hz = dx * cy - dy * cx, det = bx * hx + by * hy + bz * hz;
+      if (Math.abs(det) < 1e-10) continue;
+      const sx = fx - ax, sy = fy - ay, sz = fz - az, u = (sx * hx + sy * hy + sz * hz) / det;
+      if (u < -1e-6) continue;
+      const qx = sy * bz - sz * by, qy = sz * bx - sx * bz, qz = sx * by - sy * bx, v = (dx * qx + dy * qy + dz * qz) / det;
+      if (v < -1e-6 || u + v > 1 + 1e-6) continue;
+      const t = (cx * qx + cy * qy + cz * qz) / det;
+      if (t <= 0 || (limb ? t >= best : t <= best)) continue;
+      best = t; hit = part; first = i; su = u; sv = v;
+    }
   }
-  return spot;
+  if (!hit) return undefined;
+  const { source: { positions: p, indices }, mesh } = hit, face = mesh.faces[first / 3]!.points, buffer = mesh.skin!.buffer!, share: Triple = [1 - su - sv, su, sv];
+  const [a, b, c] = [0, 1, 2].map((k): Triple => { const v = indices[first + k]! * 3; return [p[v]!, p[v + 1]!, p[v + 2]!]; }) as [Triple, Triple, Triple];
+  // The way out of the cloth where it is drawn; a corner's bones sit in the buffer in face order.
+  const sign = dot(cross(less(b, a), less(c, a)), along) < 0 ? -1 : 1;
+  const out = unit(cross(less(face[1]!, face[0]!), less(face[2]!, face[0]!))).map((v) => v * sign) as Triple;
+  const at = [0, 1, 2].map((k) => share.reduce((sum, w, n) => sum + w * face[n]![k]!, 0) + out[k]! * lift) as Triple;
+  return { at, out, bones: mixBones([0, 1, 2].map((n) => [buffer[(first + n) * 2]!, buffer[(first + n) * 2 + 1]!] as const), share) };
 }
 
 const round = (y: number, angle: number, x = 0, z = 0): Ray => [[x, y, z], [Math.cos(angle), 0, Math.sin(angle)]];

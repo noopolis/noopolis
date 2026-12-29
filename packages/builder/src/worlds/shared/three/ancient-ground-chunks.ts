@@ -8,6 +8,7 @@
 //   wheel tracks, NOT stone-paved in 400 BC (ASCSA Agora XIV, Thompson & Wycherley 1972; Shear Jr.).
 // - Acropolis / Areopagus / Pnyx & Roman hill slopes: slope-aware crystalline limestone / volcanic tuff strata.
 
+export { romeGroundChunk, romeGroundState } from "./rome-ground-chunks.ts";
 /** What `ancientMaterial` is for Pompeii (3) in the detailed look. */
 export const POMPEII_DETAILED = 3.5;
 

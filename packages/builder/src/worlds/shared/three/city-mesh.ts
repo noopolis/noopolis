@@ -3,7 +3,7 @@
 import { finishInk } from "./ancient-ink.ts";
 import { citySolids, faceCorners } from "../layout/index.ts";
 import type { BodyGait, CitySolids, AxisView, MeshSkin } from "../layout/index.ts";
-import type { OutfitId } from "@noopolis/model";
+import type { CityPlates, OutfitId } from "@noopolis/model";
 import type { LiveLooks } from "../../core/index.ts";
 import type { LightMap, TileSource } from "./map-tiles.ts";
 import type { AncientMaterial, HorizonDraw, HouseColorSpec, ShopFrontSpec, StreetSurface, SunkenWater } from "./scene-frame.ts";
@@ -96,6 +96,8 @@ export interface Backdrop {
   readonly paintings?: PaintingAtlasSpec;
   // True for Amsterdam canal-ring backdrops that use seasonal yard ground and aerial canal reflections.
   readonly amsterdamSurface?: boolean;
+  // The number plates its vehicles wear in the Detailed look; without them they keep the models' yellow ones.
+  readonly plates?: CityPlates | undefined;
   // Optional real-photo house facades atlas spec (Detailed look only, loaded lazily by distance).
   photoFacades?(): PhotoFacadeAtlasSpec | undefined;
   /** What the detailed ground shader gains for this city, once its code is in. */

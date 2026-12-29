@@ -145,3 +145,23 @@ describe("the tower of the Sophienkirche", () => {
     expect(tiles).toContainEqual(nave.cover);
   });
 });
+
+describe("houses the map only has as an empty outline, or not at all", () => {
+  it("stand whole at their measured height", async () => {
+    const map = withRealRoofs(cityMap("berlin"), await loadCityRoofFaces("berlin"));
+    const metres = (x: number, z: number): number => Math.max(0, ...map.buildingsNear(x, z)
+      .filter((b) => !b.hidden && !b.outline && inFootprint([x, z], b.rings)).map((b) => (b.roofModel ? roofHeight(b.roofModel, x, z) : b.top) * CITY_UNIT));
+    // The Abgeordnetenhaus: a wing and the glass roof over its hall. The office house at Alexanderplatz: its front and its set back top.
+    expect(metres(-488.5, 500)).toBeCloseTo(24.8, 0);
+    expect(metres(-472, 492)).toBeGreaterThan(31);
+    expect(metres(297, -144)).toBeCloseTo(26, 0);
+    expect(metres(305, -148)).toBeCloseTo(30, 0);
+    // With the five and seven floors that the register gives them.
+    const floors = (index: number, eave: number): number => { const { ground, storey } = map.buildings[index]!.grid!; return 1 + (eave / CITY_UNIT - ground) / storey; };
+    expect([floors(458, 24.8), floors(5432, 26)].map(Math.round)).toEqual([5, 7]);
+    // A school, a pavilion and the glass roof of a yard that the map lacks.
+    expect(metres(224, -350)).toBeCloseTo(8.3, 0);
+    expect(metres(-690, 50)).toBeCloseTo(4.5, 0);
+    expect(metres(-116, -243)).toBeCloseTo(6.8, 0);
+  });
+});

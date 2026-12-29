@@ -70,7 +70,8 @@ function shapeOf(r0: number, y: number, h: number, order: AncientOrder, look: Co
   return { r, baseH, capH, y0, y2, rTop: r * taper(order, shaftH * unit), shaftH };
 }
 
-function fineColumn(m: CitySolids, x: number, y: number, z: number, r0: number, h: number, order: AncientOrder, look: ColumnLook,
+/** The whole column in every scope, for the few that stand free at eye height. */
+export function fineColumn(m: CitySolids, x: number, y: number, z: number, r0: number, h: number, order: AncientOrder, look: ColumnLook,
   shaft: Material, cap: Material, yaw: number, unit: number): void {
   const { r, baseH, capH, y0, y2, rTop, shaftH } = shapeOf(r0, y, h, order, look, unit);
   const coat = look.stucco ?? shaft;
