@@ -80,3 +80,13 @@ test("choosing Current writes a durable preference and explicit looks override t
   assert.equal(values.size, 0);
   assert.equal(chosenLook(), null);
 });
+
+test("many people in one view share one address lookup and see a changed address immediately", t => {
+  const query = vi.spyOn(URLSearchParams.prototype, "get");
+  t.onTestFinished(() => { query.mockRestore(); vi.unstubAllGlobals(); });
+  vi.stubGlobal("location", { search: "?look=pixel&sample=1" });
+  for (let n = 0; n < 200; n++) assert.equal(pinnedLook(), "pixel");
+  vi.stubGlobal("location", { search: "?look=detailed&sample=2" });
+  assert.equal(pinnedLook(), "detailed");
+  assert.equal(query.mock.calls.filter(([key]) => key === "look").length, 2);
+});

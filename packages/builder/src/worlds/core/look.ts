@@ -25,6 +25,7 @@ export const isRenderLook = (value: unknown): value is RenderLook =>
   value === "current" || value === "detailed" || value === "pixel";
 
 let pinned: RenderLook | null = null;
+let lastSearch = "", addressLook: RenderLook | null = null;
 let memoryFallback: RenderLook | null = null;
 let pinnedCel: boolean | null = null;
 let celFallback: boolean | null = null;
@@ -38,8 +39,12 @@ export function pinLook(look: RenderLook | null): void {
 export function pinnedLook(): RenderLook | null {
   if (pinned) return pinned;
   const search = globalThis.location?.search ?? "";
-  const value = new URLSearchParams(search).get("look");
-  return isRenderLook(value) ? value : null;
+  if (search !== lastSearch) {
+    lastSearch = search;
+    const value = new URLSearchParams(search).get("look");
+    addressLook = isRenderLook(value) ? value : null;
+  }
+  return addressLook;
 }
 
 /** An explicit choice, including Current. No preference lets the camera control detail. */

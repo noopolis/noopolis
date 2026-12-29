@@ -341,3 +341,14 @@ it("a zoom cache limit never leaves holes in the base map while a survey arrives
   tiles.refine(square([level("ground", 50, 0, built), level("roof", 50, 0, built)]));
   for (let frame = 0; frame < 5; frame++) expect(tiles.frame(view, 100, undefined, false, 120, true).tiles.length).toBe(8);
 });
+
+it("a roof survey keeps ground buffers and replaces only the changed buildings", () => {
+  const built: string[] = [], view = plan(4, 50, 50);
+  const ground = { ...level("road", 100, 0, built), keepOnRoofChange: true };
+  const tiles = new MapTiles(square([ground, level("plain", 100, 0, built)]));
+  tiles.frame(view, 100);
+  const road = tiles.frame(view, 100).tiles[0]!;
+  tiles.refine(square([ground, level("survey", 100, 0, built)]));
+  for (let frame = 0; frame < 4; frame++) expect(tiles.frame(view, 100).tiles[0]).toBe(road);
+  expect(built).toEqual(["road:0,0", "plain:0,0", "survey:0,0"]);
+});

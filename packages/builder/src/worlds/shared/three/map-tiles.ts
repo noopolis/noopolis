@@ -26,7 +26,7 @@ export interface TileLevel {
   readonly standIn?: number;
   // The lowest and highest y anything in a tile reaches, for culling.
   readonly floor: number; readonly ceiling: number;
-  readonly indoor?: boolean; readonly first?: boolean; // `first`: its tiles build before the rest, also past the budget.
+  readonly keepOnRoofChange?: boolean; readonly indoor?: boolean; readonly first?: boolean; // `first`: its tiles build before the rest, also past the budget.
   // The ground a tile's drawing covers (its square and whatever overhangs it), or null when it draws nothing.
   box(column: number, row: number): TileBox | null;
   // The same drawing for the same tile every time, and optionally the same in steps, which the frames' slices share.
@@ -105,7 +105,7 @@ export class MapTiles {
   private readonly street: EyeTiles[] = [];
   private readonly boxes = new Map<number, TileBox | null>();
   private readonly grids: { columns: number; rows: number }[];
-  // Levels another stands in for are never dropped: they are what the map falls back on.
+  // Fixed looks pin parent levels. Automatic views keep visible coverage and can evict unseen parents.
   private readonly pinned: Set<number>;
   private readonly fades: TileFades<MapTile> | null;
   private ready: boolean;
@@ -137,7 +137,7 @@ export class MapTiles {
   refine(prepared: TileSource): void {
     this.current = prepared; this.replaced.surveyed = true;
     this.boxGeneration = NaN;
-    for (const key of this.resident.keys()) this.stale.add(key);
+    for (const key of this.resident.keys()) if (!prepared.levels[Math.floor(key / LEVEL)]?.keepOnRoofChange) this.stale.add(key);
   }
 
   stats(): TileStats {
@@ -259,7 +259,7 @@ export class MapTiles {
       const old = this.resident.get(key);
       if (old && !this.stale.has(key)) continue;
       if ((full && !standIns.has(key)) || spent || (made && this.now() - start + this.typical > slice)) {
-        if (!full || standIns.has(key)) this.waiting++;
+        if (!full || (cover && standIns.has(key))) this.waiting++;
         continue;
       }
       const level = Math.floor(key / LEVEL), place = key % LEVEL, { columns } = this.grids[level]!;

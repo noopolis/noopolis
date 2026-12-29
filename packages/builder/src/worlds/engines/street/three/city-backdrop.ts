@@ -162,7 +162,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     idle: warmLandmarks(map, skip, 2.5),
     levels: [
       {
-        size: GROUND_TILE, from: 0, floor: low, ceiling: groundCeiling,
+        keepOnRoofChange: true, size: GROUND_TILE, from: 0, floor: low, ceiling: groundCeiling,
         box: (column, row) => index.groundBoxes.get(index.keyAt(GROUND_TILE, column, row)) ?? null,
         build: (column, row) => finishSteps(groundTile(map, index, index.keyAt(GROUND_TILE, column, row))),
         buildInSteps: (column, row) => groundTile(map, index, index.keyAt(GROUND_TILE, column, row)),

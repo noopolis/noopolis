@@ -19,7 +19,7 @@ import { crowdWalkIndexSteps } from "../layout/street-crowd-index.ts";
 import { applyGroupFormations } from "../layout/street-group-formation.ts";
 import { carriagewayBlock, squareOccupants, type SquareMemory } from "../layout/street-square-life.ts";
 import { drawScale, type StreetScene } from "../layout/street-scene.ts";
-import { surveyStep } from "../three/city-survey.ts";
+import { surveyChanges, surveyStep } from "../three/city-survey.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import { placeRiders } from "../layout/street-cycle-riders.ts";
 import { ROAD_Y } from "../layout/city-map-levels.ts";
@@ -373,7 +373,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const view = visibleGroundEdges(camera, groundY, 12);
         // Anonymous dots are last in the buffer. A redraw of the same instant can reuse that untouched tail.
         const start = dotCount, key = city.mapCity && !eye && !overlay && !hidden && !library && !crowdLod.robotAlpha && !namedLod.robotAlpha && !chosenLook()
-          ? JSON.stringify([cameraKey(camera), renderTick, minute, walkCrowd.travelling, recordedCohortMoving, selectedId, start, drawnWalkers, reserved]) : "";
+          ? JSON.stringify([cameraKey(camera), surveyChanges(), renderTick, minute, walkCrowd.travelling, recordedCohortMoving, selectedId, start, drawnWalkers, reserved]) : "";
         if (key && cached?.key === key && cached.links === walkLinks) { drawnWalkers += cached.count; dotCount += cached.count; }
         else placeVisibleCrowd({
           index: idx, bounds, wallBlocked, room: walkRoom(idx), others: reserved, minute, eye: eye?.eye, view,
