@@ -91,7 +91,7 @@ The inspector opens the building on two floors: the ground floor with the rooms 
 
 ## The show with ships, AD 80
 
-A visitor starts it from the place's sheet, beside the awning, while the house is full. It runs for about three and a half minutes, ends by itself and leaves the arena as it was. It shows the opening year: the rooms under the arena came later and left no place for water. Code: `layout/colosseum-ships-*.ts`, `three/colosseum-ships-*.ts` and `view/colosseum-ships.ts`, fetched when the show first starts.
+A visitor starts it from the place's sheet, beside the awning, while the house is full. It runs for about three and a half minutes, ends by itself and leaves the arena as it was. For an eye in the sky the view flies over the arena and the awning goes in until the end. It shows the opening year: the rooms under the arena came later and left no place for water. Code: `layout/colosseum-ships-*.ts`, `three/colosseum-ships-*.ts` and `view/colosseum-ships.ts`, fetched when the show first starts.
 
 What the sources say:
 
