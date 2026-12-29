@@ -1,4 +1,4 @@
-// Amsterdam's baked map, settlement, transit lines, road traffic plan, real roofs and backyards, as one module.
+// Amsterdam's baked map, settlement, transit lines, road traffic plan, real roofs and backyards.
 import map from "@noopolis/registry/cities/amsterdam/map.json" with { type: "json" };
 import settled from "@noopolis/registry/cities/amsterdam/settled.json" with { type: "json" };
 import transit from "@noopolis/registry/cities/amsterdam/transit.json" with { type: "json" };

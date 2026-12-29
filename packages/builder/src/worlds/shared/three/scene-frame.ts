@@ -2,9 +2,12 @@
 // backdrop, the base model with its seated bodies, district outlines and titles, moving bodies, the cutaway sections
 // (each at an opacity, with the robots seated in it) and the weather. The view builds it from the scene
 // meshes; the renderer only uploads and draws it.
+import type { CityPlates } from "@noopolis/model";
+import type { Figure, Library } from "./library/frame.ts";
 import type { AxisView, Vec3 } from "./axis-camera.ts";
 import type { LightMap, MapTile } from "./map-tiles.ts";
 import type { PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
+import type { PhotoFacadeAtlasSpec } from "./photo-facade-types.ts";
 import type { TreeFrame } from "./tree-field.ts";
 import type { BodyGait, Palette, PersonCharacterDraw, SkyFrame, SkyLight, MoonLight, SunLight } from "../layout/index.ts";
 
@@ -53,6 +56,8 @@ export interface LayerDraw {
   alpha: number;
   bodies: readonly BodyInstance[];
   indoor?: boolean;
+  // Changes when the model is another one, so the sun's shadows are drawn again.
+  version?: number;
 }
 
 export interface BodyBatch {
@@ -105,6 +110,8 @@ export interface SceneLighting {
   moon?: MoonLight | undefined;
   // The day of the year it lights (1 to 366), which the trees' leaves follow.
   day?: number | undefined;
+  // The minute after midnight it lights.
+  minute?: number | undefined;
   // The sky behind the scene and the city's air (sky-light.ts), with a real sun.
   sky?: SkyLight | undefined;
 }
@@ -168,7 +175,14 @@ export interface BackdropDraw {
   trees?: TreeFrame | null;
   paintings?: PaintingAtlasSpec;
   amsterdamSurface?: boolean;
+  plates?: CityPlates | undefined;
+  photoFacades?: PhotoFacadeAtlasSpec;
+  // The zones whose picture is on the graphics card: the renderer keeps it, the painter swaps built houses by it.
+  photoReady?: Set<string>;
+  // Adds a city's own paving to the detailed ground shader.
+  groundPatch?: ((source: string) => string) | undefined;
   houseColors?: HouseColorSpec;
+  shopFronts?: ShopFrontSpec;
   // Building indices hidden this frame (opened cutaway and its ghosts), so building-owned instanced props hide too.
   hidden?: ReadonlySet<number>;
 }
@@ -177,7 +191,15 @@ export interface BackdropDraw {
 export interface HouseColorSpec {
   readonly city: string;
   readonly bounds: readonly [number, number, number, number];
+  // The balconies have iron rails, which keep their own paint.
+  readonly ironRails?: boolean;
   readonly polygons: () => readonly { readonly index: number; readonly rings: readonly (readonly (readonly [number, number])[])[] }[];
+}
+
+// The shops along the fronts of a city, loaded lazily in the Detailed look (shop-surface.ts).
+export interface ShopFrontSpec {
+  readonly city: string;
+  readonly bounds: readonly [number, number, number, number];
 }
 
 // Modern street finishes and the plane reflecting the mapped facades.
@@ -214,6 +236,20 @@ export interface WaterFrame {
   readonly wakes: Float32Array;
 }
 
+/** One authored landmark GLB instance requested for this frame (landmark-glb-layer.ts). */
+export interface LandmarkGlbDraw {
+  readonly id: string;
+  readonly owner: string;
+  readonly at: readonly [number, number, number];
+  readonly yaw: number;
+  readonly scale: number;
+  /** A closed hall: drawn after the vehicles and people, which its glass covers. People stand in its dimmer light with the eye inside. */
+  readonly hall?: boolean | undefined;
+  readonly hideGroups?: readonly string[] | undefined;
+  /** Optional world-space 6-float-per-vertex stencil cavity cutting the flat city ground inside open interior wells. */
+  readonly groundCavity?: Vertices | undefined;
+}
+
 export interface SceneFrame {
   view: AxisView;
   // The L1 radius around the origin that holds everything drawn; it sets the depth range.
@@ -228,7 +264,10 @@ export interface SceneFrame {
   districts: DistrictDraw | null;
   traffic: readonly BodyBatch[];
   dots?: DotDraw | null | undefined;
+  // People drawn from the library (library/crowd.ts), and the clock of their small movements in seconds.
+  people?: { readonly library: Library; readonly figures: readonly Figure[]; readonly seconds: number; moving?: boolean } | undefined;
   layers: readonly LayerDraw[];
   atmosphere: Atmosphere | null;
   water?: WaterFrame | null | undefined;
+  landmarkModels?: readonly LandmarkGlbDraw[] | undefined;
 }

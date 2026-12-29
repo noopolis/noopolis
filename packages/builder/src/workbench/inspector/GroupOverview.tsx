@@ -5,7 +5,7 @@ import {
   COLORS, children, descendants, isHousehold, isOrganization, isPerson, placeMembers, staffHomeOf, tone, type Society, type Team,
 } from "@noopolis/model";
 import { Action, Card, Icon, InlineText, PanelBody, Row, Section } from "@noopolis/ui/react";
-import { Avatar, closeOpenInterior, editProject, hasChat, useOpenInterior } from "../shared/index.ts";
+import { Avatar, closeOpenInterior, editProject, hasChat, toggleAwning, useAwning, useOpenInterior } from "../shared/index.ts";
 import { removeGroup } from "./group-removal.ts";
 import { groupKindTitle } from "./place-kind.ts";
 import { isDistrictGroup } from "./world-edit.ts";
@@ -36,7 +36,7 @@ export function GroupOverview({ s, team, showInterior }: { s: Society; team: Tea
     && (group.id === team.parentId || !staffHomeOf(s, group)))];
   const remove = (withPeople: boolean) => (): void => editProject((society) => removeGroup(society, team.id, withPeople), { redraw: true, undo: true });
   const takesPeople = !isOrganization(team) && placeMembers(s, team).length;
-  const openInterior = useOpenInterior();
+  const openInterior = useOpenInterior(), awning = useAwning(team.id);
   const canInterior = showInterior && !isDistrictGroup(team) && team.mapSymbol !== "park";
   const interiorOpen = canInterior && openInterior === team.id;
   const chatAvailable = hasChat(s, team);
@@ -62,6 +62,9 @@ export function GroupOverview({ s, team, showInterior }: { s: Society; team: Tea
           ) : (
             <Action action="visit-place" label="Show inside" icon="open" className="button outline" id={team.id} canvas />
           )
+        )}
+        {canInterior && awning !== undefined && (
+          <button type="button" className="button outline" onClick={toggleAwning}><Icon name="layers" /><span>{awning ? "Close awning" : "Open awning"}</span></button>
         )}
         <Action action="focus" label="Focus on it" icon="fit" className="button outline" id={team.id} canvas />
         {chatAvailable && <Action action="chat" label="Chat" icon="chat" className="button outline" id={team.id} />}

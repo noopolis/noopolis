@@ -146,6 +146,13 @@ or waterline. The renderer converts to model units once. A train's car origin is
   normalized COLOR_0 fields carry local UV, roughness and metalness. Paint comes from the part or live palette.
 - `fleet_street.py` builds cars, bikes and boats. `fleet_transit.py` builds cabs, intermediate cars, sliding leaves
   and pantographs. The near files carry seat contacts and wheel axes in extras. Distant wheels stay in the model.
+- `fleet_fronts.py` builds the rounded cabs and the stepped doorways of the `-rounded` sets that the detailed Berlin
+  Hauptbahnhof draws. A regional pair holds cab and door only; its middle cars come from the plain pair.
+- `fleet_line6.py` builds the Paris line 6 train of the Detailed look. A paint that starts with `!` keeps its own colour
+  as a lamp after dusk; one that starts with `*` turns to lamplight.
+- `fleet_ns_sng.py` and `ns_sng_cab.py` build the detailed NS Sprinter. Its nose is one curved shell. `livery_patch.py`
+  cuts the paint, windows and openings into a surface along drawn outlines, so a colour ends where the line runs and
+  no part lies over another. The outlines are measured on photographs in rail metres.
 - `fleet_heritage.py` builds carts, wagons and the hull kit. The kit is small JSON because a map tile bakes its
   triangles along the exact houseboat perimeter before the tile uploads. The map still owns the cabin and cutaway.
 - `vehicle-assets.test.ts` reads the generated files. `street-transit-consists.test.ts` checks the real door,
@@ -185,3 +192,113 @@ selects one permitted colour per service.
 | Japan, Tokyo | Red | Red | [MLIT art. 153(1)](https://www.mlit.go.jp/jidosha/content/S153.pdf#page=1) |
 | US, New York City | Red | Red | [NY VTL §375(41)](https://www.nysenate.gov/legislation/laws/VAT/375) |
 | US, Doral | Red | Blue | [Florida §316.2397](https://www.leg.state.fl.us/Statutes./index.cfm?App_mode=Display_Statute&URL=0300-0399%2F0316%2FSections%2F0316.2397.html) |
+
+## Landmarks
+
+Run from `packages/builder`, then pack with `pack-landmark-glb.ts` (deduplicates textures and adds `EXT_meshopt_compression`):
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python blender/build_berlin_hbf.py -- [--render=<dir>]
+node scripts/pack-landmark-glb.ts src/worlds/shared/three/landmarks/berlin-hbf-near.glb src/worlds/shared/three/landmarks/berlin-hbf-near.glb
+node scripts/pack-landmark-glb.ts src/worlds/shared/three/landmarks/berlin-hbf-phone.glb src/worlds/shared/three/landmarks/berlin-hbf-phone.glb
+```
+
+Commit `berlin-hbf-near.glb` and `berlin-hbf-phone.glb` with the scripts. The station frame is centred on the
+Hauptbahnhof OSM centre at `GROUND_Y`, in real metres (`s` along E-W, `t` across N-S, `z` up), split into four
+top-level groups (`Hbf_UpperStadtbahn`, `Hbf_MainHall`, `Hbf_Exterior`, `Hbf_Tiefbahnhof`) for per-floor cutaways.
+No real brand logos, video frames, or baked people are included.
+
+| File | Holds |
+|---|---|
+| `hbf_graphics.py` | Pure-Python RGBA PNG generator for departure board, signs, clocks, posters, and invented shop fascias. |
+| `hbf_materials.py` | Procedural PBR granite slabs, ribbed tactile strips, concrete, architectural steel, and clear float glass. |
+| `hbf_mesh.py` | The mesh bucket (one mesh for each group and material), the station frame and the portal lines. |
+| `hbf_tracks.py` | The six tracks and three platforms, read from the table that the running trains also follow. |
+| `hbf_trains.py` | Imports finished vehicle GLBs: the parked ICE of the lower hall and the taxis of the square. |
+| `hbf_upper.py`, `hbf_platforms.py` | Curved 321 m steel-and-glass vault; tracks, platforms, clocks and boards under it. |
+| `hbf_stairs.py` | Fixed and moving stairs on every level. |
+| `hbf_hall.py`, `hbf_hall_fixtures.py`, `hbf_shops.py` | The hall: galleries, glass lifts, boards, and shop rooms with goods behind glass. |
+| `hbf_exterior.py`, `hbf_portal.py` | The cross vault with its trusses, the curtain walls, and the north glass front. |
+| `hbf_south.py`, `hbf_south_basement.py` | The south glass front, canopy, tower legs, stair tower, square and the level below it. |
+| `hbf_north.py`, `hbf_north_props.py` | The north half of the hall, its galleries, the book tower and loose furniture. |
+| `hbf_tief.py`, `hbf_tief_upper.py` | The lower platforms with lamps and tunnel mouths, and the floor between them and the hall. |
+| `hbf_lightmap.py`, `hbf_lightmap_ops.py` | The light bake: sky and lamp pictures for each group, and the two pictures that glass and floors mirror. |
+| `hbf_palette.py` | Joins every plain painted part of a group into one mesh with small swatch pictures, after the light bake. |
+| `hbf_glow.py` | Puts all glowing pictures and lamps of a group into one atlas, so that they cost one draw. A picture that repeats has no place there. |
+| `build_berlin_hbf.py` | Entry point: Cycles GPU proof renders and near/phone GLB export. |
+
+## Station halls
+
+Run from `packages/builder`, then pack. The bake needs a GPU and takes about a minute.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python blender/build_paris_bir_hakeim.py
+node --conditions=noopolis-source scripts/pack-landmark-glb.ts /tmp/paris_bh_bake_tex/paris-bir-hakeim-raw.glb \
+  src/worlds/shared/three/landmarks/paris-bir-hakeim-near.glb
+```
+
+Commit the GLB with the scripts. Metres: `s` along the hall, `t` across it, height from the platform. The rails,
+platform edges and train width must match `paris-bir-hakeim-track.ts`; `station-place-paris.test.ts` checks them. Live
+trains run through the hall, so the model holds no train.
+
+| File | Holds |
+|---|---|
+| `build_paris_bir_hakeim.py` | The entry: materials, the order of the parts, the bake and the export. |
+| `paris_bir_hakeim_plan.py` | Every size of the hall and the mesh helpers. People walk by the same sizes in `paris-bir-hakeim-plan.ts`. |
+| `paris_bir_hakeim_geo.py` | Platforms, stair wells, flights, tracks and benches. |
+| `paris_bir_hakeim_roof.py` | Ribs, trusses, girders, glass, boards, lamps and the coloured ends. |
+| `paris_bir_hakeim_ext.py`, `paris_bir_hakeim_posters.py` | Inner walls, name signs and our own posters; outer brick walls and the street girders. |
+| `paris_bir_hakeim_under.py` | Vaulted deck, columns, stone pillars, corner towers, street fence and the galleries to the street. |
+| `build_berlin_friedrichstrasse.py` | The entry for Berlin Friedrichstraße: materials, the bake and the export. |
+| `berlin_friedrichstrasse_plan.py` | Reads the exported shapes; the station frame and the mesh helpers. |
+| `berlin_friedrichstrasse_base.py` | The stone ground floor under the glazed walls. |
+| `berlin_friedrichstrasse_hall.py` | Roof lights, platforms, tracks, wires and stairs. |
+| `berlin_friedrichstrasse_fittings.py` | Signs, clock posts, lifts, seats, bins, lamps and banners. |
+| `build_berlin_alexanderplatz.py` | The entry for Berlin Alexanderplatz: materials, the bake and the export. |
+| `berlin_alexanderplatz_plan.py` | The hall's sizes as measured on pictures; reads the mapped platforms, tracks and stairs. |
+| `berlin_alexanderplatz_hall.py`, `berlin_alexanderplatz_base.py` | Ribs, boards, roof lights, glass walls and ends; the ground floor under them. |
+| `berlin_alexanderplatz_fittings.py` | Signs, posts, seats, bins, canopies and stairs of its two platforms. |
+| `station_kit.py` | Shared by the Berlin halls: the mesh bucket (one mesh for each material) and the shape helpers. |
+| `station_platforms.py`, `station_signs.py`, `station_fittings.py` | Shared: platforms with stair wells and tracks; signs; lifts, stairs, seats and bins. |
+| `station_surfaces.py` | Shared: the pictures of concrete, slabs, edges, beds and stone, and the materials made of them. |
+| `station_pbr_maps.py`, `station_iron_maps.py` | Surface maps. |
+| `station_bake_utils.py`, `station_bar_light.py` | The two light maps (sky and lamps; with `day_lamps`, day and night). Every thin bar gets its own strip of the map. |
+
+The Berlin halls take their mapped shapes from the city code, so that the plain station of the tiles and the baked inside
+stay the same. Export them first. Clocks, screens and trains are live, so the model holds none.
+
+```sh
+node --conditions=noopolis-source scripts/city-map-bake-friedrichstrasse.ts /tmp/friedrichstrasse.json
+FRIEDRICHSTRASSE_SHAPES=/tmp/friedrichstrasse.json blender -b --factory-startup --python-exit-code 1 --python blender/build_berlin_friedrichstrasse.py
+node --conditions=noopolis-source scripts/pack-landmark-glb.ts /tmp/berlin_friedrichstrasse_bake/berlin-friedrichstrasse-raw.glb \
+  src/worlds/shared/three/landmarks/berlin-friedrichstrasse-near.glb
+node --conditions=noopolis-source scripts/city-map-bake-alexanderplatz.ts /tmp/alexanderplatz.json
+ALEXANDERPLATZ_SHAPES=/tmp/alexanderplatz.json blender -b --factory-startup --python-exit-code 1 --python blender/build_berlin_alexanderplatz.py
+node --conditions=noopolis-source scripts/pack-landmark-glb.ts /tmp/berlin_alexanderplatz_bake/berlin-alexanderplatz-raw.glb \
+  src/worlds/shared/three/landmarks/berlin-alexanderplatz-near.glb
+```
+
+## Stone landmarks
+
+Buildings of cut stone in the Detailed look: one mesh each and no picture. A corner holds a finish number, the open sky it
+sees and a seed. `landmark-stone-shader.ts` draws blocks, joints and weather by the building's own metres, in the city's
+light. Run from `packages/builder`, then pack. Names after `--` build only those.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python blender/build_gendarmenmarkt.py
+for name in franzoesischer-dom deutscher-dom konzerthaus; do
+  node --conditions=noopolis-source scripts/pack-landmark-glb.ts /tmp/gendarmenmarkt/$name-raw.glb src/worlds/shared/three/landmarks/$name-near.glb
+done
+```
+
+Commit the GLBs with the scripts. The finish names must match `STONE_FINISHES` in number and order. Where people stand, and
+the ground a model covers, is repeated in `berlin-stone-models.ts`: change both together.
+
+| File | Holds |
+|---|---|
+| `build_gendarmenmarkt.py` | The entry: open sky at each corner, the export, each building's stone tone and floodlights. |
+| `gendarmenmarkt_dome.py` | The Französischer Dom and the Deutscher Dom: one design, two sets of measures. |
+| `gendarmenmarkt_theatre.py`, `gendarmenmarkt_monument.py` | The Konzerthaus with its porch and great stairs; the monument before it. |
+| `masonry_mesh.py` | The mesh, flat and round walls with openings, turned bodies and mouldings. |
+| `masonry_orders.py` | Columns, capitals, pilasters, cornices, gables, window frames, balusters and steps. |
+| `masonry_figures.py` | Stone and bronze figures, melted from simple solids and thinned out. |

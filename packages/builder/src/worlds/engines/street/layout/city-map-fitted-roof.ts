@@ -20,6 +20,18 @@ export function fittedRoof(model: RoofModel, building: MapBuilding): RoofModel {
   return roof;
 }
 
+/** A fitted roof that keeps its faces only while somebody uses them: `read` unpacks them again from the file's numbers.
+ *  Unpacked, the roofs of a whole surveyed city take a hundred megabytes. */
+export function heldRoof(read: () => RoofModel, base: number, building: MapBuilding): RoofModel {
+  const { rings } = building;
+  let held: WeakRef<RoofPiece[]> | undefined;
+  return { base, edgeSlack: FITTED_EDGE, get pieces() {
+    let pieces = held?.deref();
+    if (!pieces) held = new WeakRef(pieces = meetWalls(read(), rings).pieces);
+    return pieces;
+  } };
+}
+
 // A piece lies below each plane. A plane reaches its maximum at a corner of the box.
 function reaches(piece: RoofPiece, [l, r, n, f]: MapBox, pad: number, high: number): boolean {
   return piece.planes.every(p => planeAt(p, p.gx >= 0 ? r + pad : l - pad, p.gz >= 0 ? f + pad : n - pad) >= high);

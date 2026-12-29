@@ -3,6 +3,7 @@
 // railings, walls and kerbs along the mapped barriers; and the low stone quay edge along every canal, with
 // bollards where a street runs along it.
 import { citySolids, illuminated } from "../../../shared/layout/index.ts";
+import { ancientFinishes } from "../layout/ancient-finishes.ts";
 import type { MapFurniture } from "../layout/city-map-data.ts";
 import { GROUND_Y, WALK_Y, WATER_Y, WAY_Y } from "../layout/city-map-levels.ts";
 import { waterLevel } from "../layout/city-canal-level.ts";
@@ -13,11 +14,14 @@ import { parisLantern } from "../layout/skin-paris.ts";
 import { tokyoLampPost } from "../layout/skin-tokyo-streetscape.ts";
 import { parkedFiets } from "../layout/amsterdam-fiets.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
+import type { TileSpan } from "../../../shared/three/index.ts";
 import { onWater } from "../layout/city-bridge-arches.ts";
+import { drawHbfMarked, hbfReplacesFurniture } from "./berlin-hbf-platforms.ts";
 import { stationQuay } from "./berlin-station-quay.ts";
+import { underAmsterdamHall } from "./amsterdam-train-hall.ts";
 import { exposedBank } from "./city-quay-walls.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
-import { rgb, type BackdropSink, type GroundSink } from "./city-backdrop-sink.ts";
+import { hashOf, rgb, type BackdropSink, type GroundSink } from "./city-backdrop-sink.ts";
 import { Layer } from "./city-ground-layers.ts";
 import { cityPalette, type DetailPalette } from "./city-palettes.ts";
 import { terrainLayerLift } from "./city-backdrop-terrain.ts";
@@ -27,7 +31,10 @@ import { drawCrossing, drawSignals } from "./city-detail-crossings.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { boulevardLamp } from "./city-porteno-pavement.ts";
 import { classicalStreetProp } from "./ancient-props.ts";
+import { underBirHakeimHall } from "./station-place-paris.ts";
 import { railSpan, streetProp } from "./street-kit.ts";
+import { emitAmsterdamStreetProp, postHitsAmsterdamCar, streetItemCleared } from "./city-street-props.ts";
+import { streetDataEnabled } from "../layout/city-street-tiles.ts";
 import { caminitoLamp } from "./city-caminito.ts";
 import type { DetailIndex, Line, NearestSegment, TileItems } from "./city-detail-index.ts";
 
@@ -38,7 +45,8 @@ const BERLIN_BOLLARD = rgb("#3a4b46"), BERLIN_BOLLARD_CAP = rgb("#4e605a");
 const BIN = rgb("#34493c"), BIN_LID = rgb("#25302a"), BERLIN_BIN = rgb("#e85d1a"), BERLIN_BIN_LID = rgb("#3a3e42"), HOOP = rgb("#a3a7a6");
 const FENCE = rgb("#2b302d"), RAILING = rgb("#3e4542"), WALL = rgb("#7c4c3b"), FLORENCE_WALL = rgb("#a87e55"), PARIS_WALL = rgb("#a69684"), BERLIN_WALL = rgb("#a69c8c"), WALL_CAP = rgb("#9e988e"), KERB = rgb("#a7a39a");
 const COPING = rgb("#8f8a81"), FLORENCE_COPING = rgb("#a49784"), PARIS_COPING = rgb("#a69b8a"), BERLIN_COPING = rgb("#9e998e"), QUAY_WALL = rgb("#4b3930"), FLORENCE_QUAY_WALL = rgb("#8a755c"), PARIS_QUAY_WALL = rgb("#847a69"), BERLIN_QUAY_WALL = rgb("#7a7368");
-const COPING_Y = WALK_Y + 0.004;
+// The worn bluestone of the canal photos, for the look that has the real street.
+const QUAY_STONE = rgb("#514f4c"), COPING_Y = WALK_Y + 0.004;
 const LANTERN_SCALE = 0.56;
 
 // The nearest way of a kind to a point, and its heading.
@@ -48,6 +56,7 @@ function nearestWay(index: DetailIndex, at: Point2, reach: number, drivable: boo
 }
 
 function lantern(sink: BackdropSink, [x, z]: Point2, city: string, d: DetailPalette, y = WALK_Y): void {
+  if (city === "amsterdam" && emitAmsterdamStreetProp(sink, "street-lamp", x, y, z, 0)) return;
   if (streetProp(sink, "lamp", x, y, z, 0, LANTERN_SCALE)) return;
   if (classicalStreetProp(sink, "lamp", x, y, z, 0, city, d)) return;
   const solids = citySolids(), base: [number, number, number] = [x, y, z];
@@ -63,6 +72,7 @@ function lantern(sink: BackdropSink, [x, z]: Point2, city: string, d: DetailPale
 }
 
 function bollard(sink: BackdropSink, x: number, z: number, city: string, d: DetailPalette, y = WALK_Y): void {
+  if (city === "amsterdam" && emitAmsterdamStreetProp(sink, "street-bollard", x, y, z, 0)) return;
   if (streetProp(sink, "bollard", x, y, z, 0, .365 / .84)) return;
   if (classicalStreetProp(sink, "bollard", x, y, z, 0, city, d)) return;
   if (d.style === "tokyo") {
@@ -78,6 +88,7 @@ function bollard(sink: BackdropSink, x: number, z: number, city: string, d: Deta
 }
 
 function bench(sink: BackdropSink, [x, z]: Point2, yaw: number, city: string, d: DetailPalette, y = WALK_Y): void {
+  if (city === "amsterdam" && emitAmsterdamStreetProp(sink, "street-bench", x, y, z, yaw)) return;
   if (streetProp(sink, "bench", x, y, z, yaw + Math.PI)) return;
   if (classicalStreetProp(sink, "bench", x, y, z, yaw, city, d)) return;
   const c = Math.cos(yaw), s = Math.sin(yaw);
@@ -88,6 +99,7 @@ function bench(sink: BackdropSink, [x, z]: Point2, yaw: number, city: string, d:
 }
 
 function bin(sink: BackdropSink, [x, z]: Point2, yaw: number, city: string, d: DetailPalette, seed: number, y = WALK_Y): void {
+  if (city === "amsterdam" && emitAmsterdamStreetProp(sink, "street-bin", x, y, z, yaw)) return;
   if (streetProp(sink, "bin", x, y, z, yaw)) return;
   if (classicalStreetProp(sink, "bin", x, y, z, yaw, city, d)) return;
   if (d.style === "tokyo") {
@@ -107,19 +119,20 @@ function bin(sink: BackdropSink, [x, z]: Point2, yaw: number, city: string, d: D
 }
 
 // A row of inverted-U hoops across the street, with a few bicycles parked against them.
-function bikeRack(sink: BackdropSink, [x, z]: Point2, yaw: number, seed: number, d: DetailPalette, y = WALK_Y): void {
+function bikeRack(sink: BackdropSink, [x, z]: Point2, yaw: number, seed: number, d: DetailPalette, y = WALK_Y, city = "", hasRealBikes = false): void {
   const c = Math.cos(yaw), s = Math.sin(yaw), hoops = 3 + (seed % 3), solids = citySolids();
   const hoop = d.style === "tokyo" ? d.hoop : HOOP;
   for (let k = 0; k < hoops; k++) {
     const u = (k - (hoops - 1) / 2) * 0.36, hx = x + c * u, hz = z + s * u;
     const foot = (v: number): [number, number] => [hx - s * v, hz + c * v];
     const [ax, az] = foot(-0.16), [bx, bz] = foot(0.16), top = y + 0.32;
-    if (!streetProp(sink, "bike-rack", hx, y, hz, yaw)) {
+    if (!(city === "amsterdam" && emitAmsterdamStreetProp(sink, "street-bike-rack", hx, y, hz, yaw))
+      && !streetProp(sink, "bike-rack", hx, y, hz, yaw)) {
       beam(sink, [ax, y, az], [ax, top, az], 0.025, hoop);
       beam(sink, [bx, y, bz], [bx, top, bz], 0.025, hoop);
       beam(sink, [ax, top, az], [bx, top, bz], 0.025, hoop);
     }
-    if ((seed >>> (k + 3)) % 3 !== 0) parkedFiets(solids, hx + c * 0.1, y, hz + s * 0.1, yaw + Math.PI / 2);
+    if (!hasRealBikes && (seed >>> (k + 3)) % 3 !== 0) parkedFiets(solids, hx + c * 0.1, y, hz + s * 0.1, yaw + Math.PI / 2);
   }
   appendFaces(sink, solids.faces);
 }
@@ -130,9 +143,11 @@ function furniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, i
   switch (item.kind) {
     case "lamp":
       if (cityStreetscape(city)?.paintedStreet && caminitoLamp(sink, index, item.at)) return;
+      if (postHitsAmsterdamCar(sink, index.map, item.at[0], item.at[1])) return;
       lantern(sink, item.at, city, d, WALK_Y + dy);
       return;
     case "bollard":
+      if (postHitsAmsterdamCar(sink, index.map, item.at[0], item.at[1])) return;
       bollard(sink, item.at[0], item.at[1], city, d, WALK_Y + dy);
       return;
     case "crossing":
@@ -142,6 +157,7 @@ function furniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, i
       drawSignals(sink, ground, index, item.at, seed, d);
       return;
     default: {
+      if (streetItemCleared(index.map, item.at)) return;
       const road = nearestWay(index, item.at, 6, false), yaw = road?.yaw ?? (seed % 628) / 100;
       if (item.kind === "bench") {
         let at: Point2 = item.at;
@@ -157,7 +173,7 @@ function furniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, i
         }
         bench(sink, at, yaw, city, d, WALK_Y + dy);
       } else if (item.kind === "bin") bin(sink, item.at, yaw, city, d, seed, WALK_Y + dy);
-      else bikeRack(sink, item.at, yaw, seed, d, WALK_Y + dy);
+      else bikeRack(sink, item.at, yaw, seed, d, WALK_Y + dy, city, streetDataEnabled(city));
     }
   }
 }
@@ -173,12 +189,14 @@ function barrier(sink: BackdropSink, index: DetailIndex, n: number, segments: re
     const wallTone = themed ? d.wall
       : city === "florence" ? FLORENCE_WALL : city === "paris" ? PARIS_WALL : city === "berlin" ? BERLIN_WALL : WALL;
     const cap = themed ? d.wallCap : WALL_CAP, kerb = themed ? d.kerb : KERB;
+    const garden = kind === "wall" ? ancientFinishes(city)?.gardenWalls : undefined, finish = garden?.[hashOf(n) % garden.length];
     for (const i of segments) {
       const a = line.points[i], b = line.points[i + 1];
       const dh = terrain && a && b ? liftAt([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]) : 0;
-      const top = topBase + dh;
-      stripPiece(sink, left, right, i, 0, 1, top, kind === "wall" ? cap : kerb);
-      for (const edge of [left, right]) edgeFace(sink, edge, i, WAY_Y + dh, top, kind === "wall" ? jitter(wallTone, n, 0.05) : kerb);
+      // On a slope the foot goes down to the lower end, so no light shows under the wall.
+      const top = topBase + dh, foot = WAY_Y + (terrain && a && b ? Math.min(dh, liftAt(a), liftAt(b)) : 0);
+      stripPiece(sink, left, right, i, 0, 1, top, kind === "wall" ? cap : kerb, finish && "gardenCoping");
+      for (const edge of [left, right]) edgeFace(sink, edge, i, foot, top, kind === "wall" ? jitter(wallTone, n, 0.05) : kerb, foot, top, finish);
     }
     return;
   }
@@ -188,6 +206,7 @@ function barrier(sink: BackdropSink, index: DetailIndex, n: number, segments: re
   const every = kind === "fence" ? 1 : 0.6;
   for (const i of segments) {
     const a = line.points[i]!, b = line.points[i + 1]!;
+    if (underBirHakeimHall(index.map, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) continue;
     // Bridge rails already follow the deck outline. A barrier spanning open water (a lock or a
     // shipping channel) must not put a street-level railing across the road above it.
     if (kind === "railing" && waterLevel(city) < WATER_Y && onWater(index.map, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) continue;
@@ -206,7 +225,7 @@ function barrier(sink: BackdropSink, index: DetailIndex, n: number, segments: re
 function quay(sink: BackdropSink, index: DetailIndex, n: number, segments: readonly number[], d: DetailPalette): void {
   const line: Line = index.quayLines[n]!, water = index.quayWater[n]!, city = index.map.city;
   const florence = city === "florence", paris = city === "paris", berlin = city === "berlin", themed = d.style === "tokyo" || d.style === "classical";
-  const coping = themed ? d.coping : florence ? FLORENCE_COPING : paris ? PARIS_COPING : berlin ? BERLIN_COPING : COPING;
+  const coping = themed ? d.coping : florence ? FLORENCE_COPING : paris ? PARIS_COPING : berlin ? BERLIN_COPING : streetDataEnabled(city) ? QUAY_STONE : COPING;
   const quayWall = themed ? d.quayWall : florence ? FLORENCE_QUAY_WALL : paris ? PARIS_QUAY_WALL : berlin ? BERLIN_QUAY_WALL : QUAY_WALL;
   const [left, right] = ribbonEdges(line.points, 0.09, -water * 0.09), edge = water > 0 ? left : right;
   // Water sunk below the street has its brick wall drawn with the ground (city-quay-walls.ts): the face here only
@@ -221,17 +240,23 @@ function quay(sink: BackdropSink, index: DetailIndex, n: number, segments: reado
     edgeFace(sink, edge, i, sunken ? GROUND_Y + 0.006 : WATER_Y, topY, quayWall);
     if (berlin && stationQuay(sink, line, i, topY)) continue;
     if (!d.quayBollards) continue;
+    const inset = streetDataEnabled(city) ? 0.24 : 0.4;
     for (const [t] of spots(line.at, i, 1.7)) {
-      const [at, along] = wayFrame(line, i, t), x = at[0] + along[1] * water * 0.4, z = at[1] - along[0] * water * 0.4;
-      if (nearestWay(index, [x, z], 2.6, true)) bollard(sink, x, z, city, d, topY - 0.004);
+      const [at, along] = wayFrame(line, i, t), x = at[0] + along[1] * water * inset, z = at[1] - along[0] * water * inset;
+      if (!nearestWay(index, [x, z], 2.6, true)) continue;
+      if (postHitsAmsterdamCar(sink, index.map, x, z)) continue;
+      bollard(sink, x, z, city, d, topY - 0.004);
     }
   }
 }
 
 /** The furniture, barriers and quays of one tile. */
-export function drawDetailFurniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, items: TileItems): void {
+export function drawDetailFurniture(
+  sink: BackdropSink, ground: GroundSink, index: DetailIndex, items: TileItems, spans?: Map<number, TileSpan>,
+): void {
   const d = cityPalette(index.map.city).detail;
   for (const { line, segments } of items.quays) quay(sink, index, line, segments, d);
-  for (const { line, segments } of items.barriers) barrier(sink, index, line, segments, d);
-  for (const item of items.furniture) furniture(sink, ground, index, item, d);
+  for (const { line, segments } of items.barriers) if (!underAmsterdamHall(index.map, index.barriers[line]!.points)) barrier(sink, index, line, segments, d);
+  for (const item of items.furniture)
+    drawHbfMarked(spans, sink, hbfReplacesFurniture(index.map, item.at[0], item.at[1]), () => furniture(sink, ground, index, item, d));
 }

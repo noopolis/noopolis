@@ -20,6 +20,7 @@ const districtNames = {
   aventine: "Regiones XII-XIII Aventine, Emporium & Piscina Publica",
   caelian: "Regiones I-II Caelian & Porta Capena",
   esquiline: "Regio V Esquiliae & Sessorium",
+  quirinal: "Regiones VI-VII Alta Semita & Via Lata",
 };
 
 interface Compiled { simfile: string; warnings: string[] }
@@ -40,14 +41,14 @@ function keys(value: unknown, found = new Set<string>()): Set<string> {
   return found;
 }
 
-test("Rome AD 320 declares nine districts of Augustan regiones, 94 places, 38 households, 128 Romans and no coordinates", () => {
+test("Rome AD 320 declares ten districts of Augustan regiones, 131 places, 42 households, 174 Romans and no coordinates", () => {
   const s = validateSociety(romeSociety());
   assert.deepEqual(Object.fromEntries((s.districts ?? []).map((d) => [d.id, d.name])), districtNames);
   const homes = s.teams.filter(isHousehold), sites = s.teams.filter((t) => t.groupType === "Organization");
-  assert.equal(homes.length, 38);
-  assert.equal(sites.length, 85);
-  assert.equal((s.outdoorPlaces ?? []).length, 9);
-  assert.equal(s.people.length, 128);
+  assert.equal(homes.length, 42);
+  assert.equal(sites.length, 116);
+  assert.equal((s.outdoorPlaces ?? []).length, 15);
+  assert.equal(s.people.length, 174);
   assert.equal(new Set(s.people.map((p) => p.name)).size, s.people.length);
   for (const district of Object.keys(districtNames)) {
     assert.ok(homes.filter((h) => h.parentId === district).length >= 4, district + " homes");
@@ -80,11 +81,17 @@ test("Roman daily rhythm covers dawn salutatio, morning courts, afternoon baths,
   // Dawn salutatio visits to patron domus between 06:00 and 07:30, and all 6 domus expose the salutatio affordance.
   assert.ok(allTrips.some(({ trip }) => trip.id === "salutatio-out" && minuteOf(trip.departure) >= minuteOf("06:15") && minuteOf(trip.departure) < minuteOf("07:00")));
   const salutatioPlaces = s.teams.filter((t) => (t.affordances ?? []).some((a) => a.kind === "salutatio"));
-  assert.equal(salutatioPlaces.length, 14, "all 14 senatorial/priestly domus host morning salutatio");
+  assert.equal(salutatioPlaces.length, 15, "all 15 senatorial/priestly domus host morning salutatio");
   // Afternoon baths at Thermae Traiani between 12:30 and 17:30.
   assert.ok(allTrips.some(({ trip }) => trip.id === "afternoon-baths" && trip.to === "rome-thermae" && minuteOf(trip.departure) >= minuteOf("12:30")));
   // Daily water fetching at public lacus fountains.
   assert.ok(allTrips.some(({ trip }) => trip.id === "fountain-water" && ["subura-lacus", "colosseum-plaza", "forum-boarium"].includes(trip.to)));
+  // Four public gardens each have gardeners at work and people walking in them after midday.
+  for (const garden of ["cm-nemus-augusti", "tr-horti-caesaris", "eq-campus-esquilinus", "eq-horti-maecenatis"]) {
+    const visits = allTrips.filter(({ trip }) => trip.to === garden);
+    assert.equal(visits.filter(({ trip }) => trip.id === "morning-work").length, 2, garden + " gardeners");
+    assert.ok(visits.filter(({ trip }) => trip.id === "garden-walk").length >= 5, garden + " walkers");
+  }
   // Vigiles night watch patrols after dusk.
   assert.ok(allTrips.some(({ trip }) => trip.id === "night-patrol" && minuteOf(trip.departure) >= minuteOf("19:00")));
   // Evening cena dining visits.

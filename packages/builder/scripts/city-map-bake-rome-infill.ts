@@ -13,6 +13,8 @@ export interface Infill { buildings: RawBuilding[]; covers: RawCover[]; barriers
 /** Plot sizes in metres, the largest first, each with the free ground kept round it. */
 const PLOTS: readonly (readonly [w: number, d: number, clearM: number])[] = [[30, 23, 1.6], [23, 16, 1.5], [16, 11, 1.4], [11, 8, 1.3]];
 const CELL = 0.5;
+/** How far round the foot of a door nothing is laid (m). */
+const OPEN_M = 9;
 
 /** The free ground as a raster of half-unit cells, with each cell's distance (units) to the nearest thing. */
 export class Ground {
@@ -101,8 +103,24 @@ function plotWall(cx: number, cz: number, w: number, d: number, deg: number, str
   return [{ kind: "wall", points }];
 }
 
+/** The yards, gardens and walls laid before a later district: what it stands on gives way, a yard in its own slot. */
+export function yieldPlots(plots: Infill, newest: readonly RawBuilding[], ways: readonly RawWay[], overlap: (a: P[][], b: P[][]) => number): Infill {
+  const boxOf = (ring: readonly P[]): readonly number[] => [Math.min(...ring.map((p) => p[0])), Math.max(...ring.map((p) => p[0])), Math.min(...ring.map((p) => p[1])), Math.max(...ring.map((p) => p[1]))];
+  const houses = newest.map((b) => ({ rings: b.rings, box: boxOf(b.rings[0]!) }));
+  const gone = (points: readonly P[]): boolean => {
+    const [l, r, n, f] = boxOf(points) as [number, number, number, number];
+    return houses.some(({ rings, box }) => box[0]! < r && box[1]! > l && box[2]! < f && box[3]! > n && (overlap([[...points]], rings) > 0.0005 || points.some((p) => pointInPolygon(p, rings[0]!))))
+      || ways.some((w) => w.points.some((b, i) => i > 0 && points.some((p) => toSegment(p, w.points[i - 1]!, b) < metres((w.widthM ?? 7) / 2 + 0.3))));
+  };
+  return { ...plots, covers: plots.covers.map((c) => (gone(c.rings[0]!) ? { ...c, ghost: true } : c)), barriers: plots.barriers.filter((b) => !gone(b.points)) };
+}
+
 /** Fills the open ground of `areas` round everything that stands. */
-export function buildInfill(areas: readonly (readonly P[])[], standing: readonly RawBuilding[], covers: readonly RawCover[], ways: readonly RawWay[], water: readonly P[][][]): Infill {
+export function buildInfill(areas: readonly (readonly P[])[], standing: readonly RawBuilding[], covers: readonly RawCover[], ways: readonly RawWay[], water: readonly P[][][],
+  /** The district its yards and gardens belong to. */
+  district: Pick<RawCover, "esquilineB" | "quirinal"> = { esquilineB: true },
+  /** Spots kept open: the ground in front of a door or a city gate. */
+  open: readonly P[] = []): Infill {
   if (!areas.length) return { buildings: [], covers: [], barriers: [] };
   const all = areas.flat(), xs = all.map((p) => p[0]), zs = all.map((p) => p[1]);
   const ground = new Ground(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
@@ -110,6 +128,7 @@ export function buildInfill(areas: readonly (readonly P[])[], standing: readonly
   for (const b of standing) ground.take(b.rings[0]!);
   for (const c of covers) if (!c.ghost) ground.take(c.rings[0]!);
   for (const rings of water) ground.take(rings[0]!);
+  for (const p of open) ground.takeLine([p, p], metres(OPEN_M));
   // The verge keeps the torches beside the roadway clear of every plot.
   for (const w of ways) ground.takeLine(w.points, metres((w.widthM ?? 7) / 2 + (w.kind === "footway" ? 0.3 : 1.6)));
   const roads = ways.filter((w) => w.kind !== "footway");
@@ -128,7 +147,7 @@ export function buildInfill(areas: readonly (readonly P[])[], standing: readonly
   };
 
   const out: Infill = { buildings: [], covers: [], barriers: [] };
-  const cover = (kind: RawCover["kind"], cx: number, cz: number, w: number, d: number, deg: number): void => { out.covers.push({ kind, rings: [rectRing(cx, cz, w, d, deg)], esquilineB: true }); };
+  const cover = (kind: RawCover["kind"], cx: number, cz: number, w: number, d: number, deg: number): void => { out.covers.push({ kind, rings: [rectRing(cx, cz, w, d, deg)], ...district }); };
   const house = (rings: P[][], use: RawBuilding["use"], roof: RawBuilding["roof"], heightM: number): void => { out.buildings.push({ rings, use, roof, heightM: Math.round(heightM * 10) / 10, year: 320 }); };
   const lay = (cx: number, cz: number, w: number, d: number, deg: number): void => {
     const kind = chance(cx, cz, 1), size = chance(cx, cz, 2), street = streetAt([cx, cz]) * CITY_UNIT, a = (deg * Math.PI) / 180;

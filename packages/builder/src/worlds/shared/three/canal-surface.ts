@@ -12,6 +12,8 @@ import type { SceneFrame } from "./scene-frame.ts";
 import { streetTexture } from "./street-texture.ts";
 import { qualityProfile } from "./quality.ts";
 import { HouseColorSurface } from "./house-colors.ts";
+import { ShopSurface } from "./shop-surface.ts";
+import type { TileProps } from "./tile-props.ts";
 import { TreeDraws, type InstanceFrame } from "./tree-draws.ts";
 import { TREE_CARD, type TreeFrame } from "./tree-field.ts";
 import { waterNormalMap } from "./water-normal-map.ts";
@@ -71,6 +73,7 @@ export class CanalSurface {
   private readonly savedClear = new Color();
   private target = new WebGLRenderTarget(384, 240);
   private readonly houseColors = new HouseColorSurface();
+  private readonly shops = new ShopSurface();
   readonly uniforms = {
     streetTile: { value: null as Texture | null },
     streetFinish: { value: false },
@@ -87,6 +90,7 @@ export class CanalSurface {
     mirrorShift: { value: new Vector2() },
     mirrorStrength: { value: 0 },
     ...this.houseColors.uniforms,
+    ...this.shops.uniforms,
   };
 
   private level = 0;
@@ -155,10 +159,16 @@ export class CanalSurface {
     return this.distance({ x: positions.getX(0), z: positions.getZ(0), dx: 0, dz: 0 }) <= REFLECT_RANGE;
   }
 
+  /** The moored boats and houseboats around the eye, for the mirror. */
+  moored(props: TileProps): readonly InstancedBufferGeometry[] {
+    return this.reflectsBanks ? props.floating(this.focusX, this.focusZ, REFLECT_RANGE) : [];
+  }
+
   // The reflected camera can see walls hidden from the eye. Request their
   // original ranges before the main pass removes occluded geometry.
   begin(frame: SceneFrame, look: RenderLook, options?: BeginMirrorOptions): boolean {
     this.houseColors.update(frame, look);
+    this.shops.update(frame, look);
     const { streetTile, streetFinish, canalMirror, mirrorStrength, planarWater, waterNormal } = this.uniforms;
     const rawSurface = frame.backdrop?.streetSurface;
     const wantPlanar = look === "detailed" && !!rawSurface?.planarWater;
@@ -324,11 +334,12 @@ export class CanalSurface {
   }
 
   pending(): boolean {
-    return this.houseColors.pending();
+    return this.houseColors.pending() || this.shops.pending();
   }
 
   dispose(): void {
     this.houseColors.dispose();
+    this.shops.dispose();
     this.drawing = false;
     this.planarReady = false;
     this.lastBeginMs = 0;

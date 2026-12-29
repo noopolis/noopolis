@@ -26,8 +26,8 @@ import {
   drawColumnAntoninusPius, drawColumnMarcusAurelius, drawDivorum, drawHadrianeum,
   drawHorologiumAugusti, drawMausoleumAugusti, drawMausoleumHadriani, drawMonumentEnclosure,
   drawPonsNeronianusPiers, drawPorticusMinucia, drawPorticusSmall, drawTempleMatidia,
-  drawTempleNymphs, drawViaLataArch, HADRIANEUM_TOP, HOROLOGIUM_TOP, MAUSOLEUM_AUGUSTI_TOP,
-  MAUSOLEUM_HADRIANI_TOP, VIA_LATA_ARCH_TOP,
+  drawTempleNymphs, HADRIANEUM_TOP, HOROLOGIUM_TOP, MAUSOLEUM_AUGUSTI_TOP,
+  MAUSOLEUM_HADRIANI_TOP,
 } from "./rome-campus-north.ts";
 import {
   BASILICA_NEPTUNI_TOP, drawBasilicaNeptuni, drawIseumCampense, drawIseumObelisks,
@@ -41,6 +41,7 @@ import {
   THEATRE_POMPEI_TOP,
 } from "./rome-campus-spectacle.ts";
 import { arenaFixtures, templeFixtures } from "./rome-landmark-interiors.ts";
+import { drawViaLataArch, VIA_LATA_ARCH_TOP } from "./rome-triumphal-arches.ts";
 import { ROME_BRICK_LOOK, ROME_MARBLE_LOOK, ROME_TRAVERTINE_LOOK } from "./skin-rome-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";

@@ -22,8 +22,12 @@ export const Layer = {
   minor: 8, main: 9,
   // Cycle lanes on the carriageway, tram track, then paint and rails.
   lane: 10, track: 11, paint: 12,
+  // A surveyed street over all of the map's own: as seen from afar, then its paving, kerbs, what is set in them, paint and rails.
+  surveyFar: 13, surveyPaving: 14, surveyKerb: 15, surveySetIn: 16, surveyPaint: 17, surveyRail: 18,
+  // A raised station's track bed and platform floor, over whatever street runs beneath them.
+  raisedTrack: 19, raisedFloor: 20,
 } as const;
-export const LAYERS = 13;
+export const LAYERS = 21;
 
 export interface Look { color: Rgb; surface: SurfaceId; cartGauge?: number }
 const look = (hex: string, surface: SurfaceId): Look => ({ color: rgb(hex), surface });
@@ -53,6 +57,7 @@ export const PARK_PATH = look("#ad9f86", Surface.gravel);
 export const STEPS = look("#8f8a83", Surface.slabs);
 export const CYCLE = look("#9c4436", Surface.cycle);
 export const CLINKER = look("#7c5546", Surface.clinker);
+export const CONCRETE_PAVERS = look("#7c7a76", Surface.clinker);
 export const SERVICE = look("#735a4d", Surface.clinker);
 export const PEDESTRIAN = look("#9d8c7c", Surface.setts);
 export const ASPHALT = look("#4f4b49", Surface.asphalt);

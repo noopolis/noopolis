@@ -1,0 +1,17 @@
+# Library people
+
+The finished people of the Detailed look: 39 scanned adults, each with its own walking, waiting, talking and sitting.
+
+- `files/people.bin` holds everybody for the street and the map: four body sizes, all motions and one picture. It loads after the first picture of a city.
+- `files/<person>.bin` holds one near body. It loads when that person comes close, nearest first, and only a few are held.
+- `pack.ts` reads a file. `choice.ts` picks the person, clothes colours and things for an id; it only reads traits the simulation already gives, and changes a skin by 1.6 times at most.
+- `cast.ts` keeps who is whom. Who comes near enough to be told apart beside their double (6 m) takes the next best person, and keeps it.
+- `figure.ts` turns a walker, a waiting person or a rider into a pose. `crowd.ts` draws everybody, one draw call per body size.
+- `frame.ts` holds what a frame hands over; it imports nothing that draws.
+- `gate.ts` says in which cities and looks they are worn. Until the file is in, all people stay as they were.
+
+Fixed numbers, whatever the size of the city, each with a test: 14 near bodies out of 8 files, 48 full, 600 light, 24,000 people in all, and 80 MB on the graphics card for all of it (`crowd.ts`, `near.ts`). Who has a larger body keeps it 12 percent past the line, so nobody flips. Everybody shares their body and pictures; a person is one row of numbers.
+
+`near-shader.ts` widens hair of single strands across the view and folds the cloth. `rows.ts` holds the rows of one draw call.
+
+Every shader here carries both lines of `eye-depth.ts`. Files stay under 400 lines.

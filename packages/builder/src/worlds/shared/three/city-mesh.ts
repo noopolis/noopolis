@@ -3,11 +3,12 @@
 import { finishInk } from "./ancient-ink.ts";
 import { citySolids, faceCorners } from "../layout/index.ts";
 import type { BodyGait, CitySolids, AxisView, MeshSkin } from "../layout/index.ts";
-import type { OutfitId } from "@noopolis/model";
+import type { CityPlates, OutfitId } from "@noopolis/model";
 import type { LiveLooks } from "../../core/index.ts";
 import type { LightMap, TileSource } from "./map-tiles.ts";
-import type { AncientMaterial, HorizonDraw, HouseColorSpec, StreetSurface, SunkenWater } from "./scene-frame.ts";
+import type { AncientMaterial, HorizonDraw, HouseColorSpec, ShopFrontSpec, StreetSurface, SunkenWater } from "./scene-frame.ts";
 import type { PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
+import type { PhotoFacadeAtlasSpec } from "./photo-facade-types.ts";
 import type { TreeSource } from "./tree-field.ts";
 
 export { anchorsOnly, appendFloorMesh, illuminated, materialRgb, projectRobotBodies, selfLit } from "../layout/index.ts";
@@ -73,6 +74,8 @@ export interface Backdrop {
   readonly land: Float32Array;
   // The map buildings (by index) a view building takes, left out of the tiles while the view opens it.
   buildingsOf(id: string): readonly number[];
+  // A map building with every part it draws it by, the ones a survey added too.
+  partsOf?(building: number): readonly number[];
   // The buildings standing between the camera and an open floor, other than the `opened` ones.
   ghosts?(focus: BackdropFocus, view: AxisView, opened: readonly number[]): readonly number[];
   // Their contours as line segments in six-float vertices.
@@ -95,7 +98,14 @@ export interface Backdrop {
   readonly paintings?: PaintingAtlasSpec;
   // True for Amsterdam canal-ring backdrops that use seasonal yard ground and aerial canal reflections.
   readonly amsterdamSurface?: boolean;
+  // The number plates its vehicles wear in the Detailed look; without them they keep the models' yellow ones.
+  readonly plates?: CityPlates | undefined;
+  // Optional real-photo house facades atlas spec (Detailed look only, loaded lazily by distance).
+  photoFacades?(): PhotoFacadeAtlasSpec | undefined;
+  /** What the detailed ground shader gains for this city, once its code is in. */
+  readonly groundPatch?: () => ((source: string) => string) | undefined;
   readonly houseColors?: HouseColorSpec;
+  readonly shopFronts?: ShopFrontSpec;
 }
 // The open floor of a building in the cutaway: its footprint (x, z), the floor's height, optional sub-regions for
 // multi-hall underground cutaways, and optionally a focused agent point.
@@ -178,6 +188,20 @@ export function asMesh<T extends CitySolids>(solids: T): T & CityMesh {
 }
 
 export const cityMesh = (): CityMesh => asMesh(citySolids());
+
+/** Lets a draw leave out what these owners' faces show, as it leaves out figures: their spans join the mesh's figures. */
+export function hideableOwners(mesh: CityMesh, owners: ReadonlySet<string>): void {
+  const { figures } = mesh;
+  let at = 0;
+  for (const id of owners) figures.set(id, []);
+  for (const { points, owner } of mesh.faces) {
+    const start = at;
+    at += faceCorners(points);
+    const spans = owner && at > start && owners.has(owner) ? figures.get(owner) : undefined, last = spans?.at(-1);
+    if (last?.[1] === start) last[1] = at;
+    else spans?.push([start, at]);
+  }
+}
 
 // Vertex ranges of a mesh section that remain after the hidden figures are removed.
 export function visibleSpans(figures: ReadonlyMap<string, readonly (readonly [number, number])[]> | null | undefined,

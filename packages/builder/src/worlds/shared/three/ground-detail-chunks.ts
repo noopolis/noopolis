@@ -2,7 +2,36 @@
 // asphalt and organic grass surface depth (tangent-space normal perturbation, cavity occlusion, tonal variation
 // and subtle sun/lamp grazing sheen). Plain strings: no three.js import.
 
+/** Writes a pattern size: the detailed ground may take a small one (SMALL_BRICK below), every other ground the usual one. */
+export const brickSize = (detailed: boolean) => (small: string, usual: string): string => detailed ? `BRICK(${small},${usual})` : usual;
+
 export const groundDetailChunk = `
+// 20 x 10 cm Dutch bricks where the material defines SMALL_BRICK; every other city compiles its usual sizes.
+#ifdef SMALL_BRICK
+#define BRICK(small,usual) small
+#else
+#define BRICK(small,usual) usual
+#endif
+// Every street brick has its own tone, and one in six came much darker out of the kiln.
+#ifdef SMALL_BRICK
+#define DARK_BRICKS if(code>6.5&&code<7.5){float kiln=hash(herring(vec2(u.x+u.y,u.y-u.x)*.7071,.0417).xy*1.7+3.);c*=1.+(.3*(kiln-.5)-.24*step(kiln,.16))*sharp(.0417,px);}
+// A joint in the shade stays a joint and never turns into a black line.
+#define JOINT_FLOOR if(code>6.5&&code<12.5)c=max(c,streetColour(albedo,code)*.7);
+#else
+#define DARK_BRICKS
+#define JOINT_FLOOR
+#endif
+// The canal streets as the photos show them: warm grey brown bricks, dark grey quay paving, bare earth round the trees.
+vec3 streetColour(vec3 c,float code){
+#ifdef SMALL_BRICK
+  vec3 grey=vec3(dot(c,vec3(.299,.587,.114)));
+  if(code>6.5&&code<7.5)return mix(grey,c,.2)*vec3(.86,.835,.82);
+  if(code>9.5&&code<10.5)return mix(grey,c,.35)*.48;
+  if(code>10.5&&code<12.5)return mix(grey,c,.5)*(code<11.5?.74:.42);
+  if(code>14.5&&code<15.5)return vec3(.17,.155,.13);
+#endif
+  return c;
+}
 uniform highp sampler2DArray detailAlb;
 uniform highp sampler2DArray detailNrm;
 uniform vec3 viewFront;
@@ -28,11 +57,11 @@ vec3 sampleGroundSurface(
   } else if (code > 17.5 && code < 18.5) {
     layer = 0.0; tile = 1.35; bump = 0.48; albWeight = 0.28;
   } else if (code > 5.5 && code < 6.5) {
-    layer = 0.0; tile = 1.25; bump = 0.62; albWeight = 0.52;
+    layer = 0.0; tile = BRICK(0.65, 1.25); bump = BRICK(0.56, 0.62); albWeight = BRICK(0.46, 0.52);
   } else if ((code > 6.5 && code < 7.5) || (code > 9.5 && code < 10.5) || (code > 13.5 && code < 14.5)) {
-    layer = 4.0; tile = 1.35; bump = 0.48; albWeight = 0.44;
+    layer = 4.0; tile = BRICK(0.68, 1.35); bump = BRICK(0.44, 0.48); albWeight = BRICK(0.38, 0.44);
   } else if (code > 10.5 && code < 12.5) {
-    layer = 1.0; tile = 1.65; bump = 0.44; albWeight = 0.40;
+    layer = 1.0; tile = BRICK(1.15, 1.65); bump = BRICK(0.40, 0.44); albWeight = BRICK(0.34, 0.40);
   } else if (code > 7.5 && code < 9.5) {
     layer = 3.0; tile = 2.40; bump = 0.24; albWeight = 0.26;
   } else if (code > 1.5 && code < 4.5) {

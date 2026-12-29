@@ -8,7 +8,7 @@
 // 4) Mediterranean pines/cypresses, street fire braziers and stepping-stone crossings.
 import type { CityProjection } from "@noopolis/model";
 import { footprintOverlap } from "../src/worlds/shared/layout/footprint-overlap.ts";
-import { CITY_UNIT, WAY_BRIDGE, type FurnitureKind } from "../src/worlds/engines/street/layout/city-map-format.ts";
+import { CITY_UNIT, MAP_QUANTUM, WAY_BRIDGE, type FurnitureKind } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { pointInPolygon, type P } from "./city-map-geometry.ts";
 import { courtyardRings, metres, rectRing, type RawBuilding } from "./city-map-bake-rome-monuments.ts";
 import { HOUSEHOLD_PARCELS, ZONES_BASE, type HouseholdParcel, type Zone } from "./city-map-bake-rome-fabric-data.ts";
@@ -94,13 +94,17 @@ export interface DistrictObstacles {
   replaces?: ReadonlySet<string>;
   /** Also keeps lots off narrow paths that would pass between a lot's corners. */
   narrowPaths?: boolean;
+  /** Measures its lots on the grid the map is stored in, so two lots that touch do not overlap once they are rounded. */
+  gridded?: boolean;
+  /** Ground where the plain houses of the base city stood for a district not yet drawn: they make room for its own blocks. */
+  clears?: readonly P[];
   /** The city outline this district may build in when it reaches past the earlier one. */
   outline?: readonly P[];
 }
 
 type Placed = { rings: P[][]; box: [number, number, number, number] };
 const plazasOf = (covers: readonly RawCover[]): Placed[] =>
-  covers.filter((c) => c.kind === "square" || c.kind === "garden").map((c) => ({ rings: c.rings, box: boxOf(c.rings[0]!) }));
+  covers.filter((c) => c.kind === "square" || c.kind === "garden" || (c.kind === "grass" && c.quirinal)).map((c) => ({ rings: c.rings, box: boxOf(c.rings[0]!) }));
 
 /**
  * Generates dense street-fronting Roman insulae, aristocratic courtyard domus and anchored households.
@@ -125,6 +129,8 @@ export function buildUrbanFabric(
   let wayList: readonly RawWay[] = ways;
   let within = outline;
   let paths: readonly RawWay[] = [];
+  let gridded = false;
+  const stored = (rings: P[][]): P[][] => (gridded ? rings.map((ring) => ring.map(([x, z]): P => [Math.round(x * MAP_QUANTUM) / MAP_QUANTUM, Math.round(z * MAP_QUANTUM) / MAP_QUANTUM])) : rings);
   const out: RawBuilding[] = [];
   let stage = -1;
 
@@ -132,7 +138,7 @@ export function buildUrbanFabric(
     const [l, r, n, f] = boxOf(rings[0]!);
     for (const item of list) {
       if (l - pad > item.box[1] || r + pad < item.box[0] || n - pad > item.box[3] || f + pad < item.box[2]) continue;
-      if (footprintOverlap(rings, item.rings) > 0.0005) return true;
+      if (footprintOverlap(stored(rings), stored(item.rings)) > 0.0005) return true;
       for (const pt of rings[0]!) if (pointInPolygon(pt, item.rings[0]!)) return true;
       for (const pt of item.rings[0]!) if (pointInPolygon(pt, rings[0]!)) return true;
     }
@@ -300,7 +306,7 @@ export function buildUrbanFabric(
     out.forEach((b, i) => {
       const outer = b.rings[0]!;
       if (hitsAny(b.rings, districtMonuments, metres(1.2)) || hitsAny(b.rings, districtPlazas, 0) ||
-        nearWays(outer, district.ways, metres(1.1))) out[i] = { ...b, superseded: true };
+        nearWays(outer, district.ways, metres(1.1)) || (district.clears && !b.name && pointInPolygon(outer[0]!, district.clears))) out[i] = { ...b, superseded: true };
     });
     const superseded = new Set(out.filter((b) => b.superseded).map((b) => b.rings));
     const replaced = new Set(monuments.filter((m) => m.name && district.replaces?.has(m.name)).map((m) => m.rings));
@@ -311,6 +317,7 @@ export function buildUrbanFabric(
     plazas = [...plazas, ...districtPlazas];
     wayList = [...wayList, ...district.ways];
     paths = district.narrowPaths ? district.ways : [];
+    gridded = district.gridded ?? false;
     placeHouseholds(district.households ?? []);
     placeWayRibbons(district.ways);
     placeZoneBlocks(district.zones);
@@ -327,6 +334,8 @@ export function buildTrees(
   water: readonly P[][][],
   /** The outline the Esquiline Part B gardens grow in. */
   eastOutline: readonly P[] = outline,
+  /** The outline the Quirinal gardens grow in. */
+  northOutline: readonly P[] = eastOutline,
 ): P[] {
   const rand = rng(320_1337);
   const green = covers.filter((c) => c.kind === "garden" || c.kind === "trees");
@@ -340,7 +349,7 @@ export function buildTrees(
     for (let x = l + 2; x < r - 2; x += step) {
       for (let z = n + 2; z < f - 2; z += step) {
         const pt: P = [x + (rand() - 0.5) * 3.2, z + (rand() - 0.5) * 3.2];
-        if (!pointInPolygon(pt, area.rings[0]!) || !pointInPolygon(pt, area.esquilineB ? eastOutline : outline)) continue;
+        if (!pointInPolygon(pt, area.rings[0]!) || !pointInPolygon(pt, area.quirinal ? northOutline : area.esquilineB ? eastOutline : outline)) continue;
         if (area.ghost || inBuilding(pt) || inWater([pt], water) || nearWays([pt], ways, 1.4)) continue;
         trees.push(pt);
       }

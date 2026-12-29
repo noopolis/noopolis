@@ -1,6 +1,7 @@
 // The map's trees share a camera-facing card. Only the closest visible trees need a GLB.
 // The same 4x4 coverage mask fades the two levels in opposite directions, including at the mesh cap.
 import { screenToPlane, type AxisView } from "../layout/index.ts";
+import { renderLook } from "../../core/index.ts";
 import { treeAssetVersion } from "./tree-assets.ts";
 import { eyeScale, eyeTileDistance, parallelDistance, type TileBox } from "./map-tiles-view.ts";
 
@@ -25,6 +26,8 @@ export interface TreeSource {
   model(tree: number, lod: number, day: number): Vertices;
   // x, y, z and height lead each instance, in tree order.
   instances(day: number): Float32Array;
+  /** Changes whenever trees stand elsewhere than before. */
+  places?(): unknown;
   readonly stride: number;
 }
 
@@ -82,15 +85,15 @@ function nearest(source: TreeSource, data: Float32Array, bands: Int8Array, view:
   return candidates;
 }
 
-const picks = new WeakMap<TreeFrame, { bands: Int8Array; state: string; look: string; selection: string }>();
+const picks = new WeakMap<TreeFrame, { places: unknown; bands: Int8Array; state: string; look: string; selection: string }>();
 const firstSeen = new WeakMap<Vertices, number>();
 
 export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySet<number>, day: number, last: TreeFrame | null, now = performance.now()): TreeFrame {
   const p = view.perspective, hide = [...hidden].sort((a, b) => a - b).join(",");
-  const state = "|" + day + "|" + hide + "|" + treeAssetVersion();
+  const state = "|" + day + "|" + hide + "|" + treeAssetVersion() + "|" + renderLook(), places = source.places?.();
   const look = [...view.right, ...view.down, ...view.front, view.scale, view.ox, view.oy, view.w, view.h,
     ...p ? [...p.eye, p.focal, p.near, p.far] : []].join(",") + state;
-  const prior = last && last.source === source && picks.get(last);
+  const kept = last?.source === source ? picks.get(last) : undefined, prior = last && kept?.places === places && kept;
   if (prior && !last.fading && prior.look === look) return last;
   // Do not turn thousands of bands into a string on each pan. Compare
   // directly against the last pick and only copy if a cell changes.
@@ -153,6 +156,6 @@ export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySe
   });
   const groups = [...byModel].map(([model, group]) => ({ model, trees: Int32Array.from(group.trees), coverage: Uint8Array.from(group.shares) }));
   const frame: TreeFrame = { source, day, instances, groups, fading };
-  picks.set(frame, { bands, state, look, selection });
+  picks.set(frame, { places, bands, state, look, selection });
   return frame;
 }

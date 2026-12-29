@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "vitest";
 import {
-  characterDressingSchema, modernDressIds, periodCrowdShares, periodOutfit, romanDressIds, romanPeriodOutfits, skinEntrySchema,
+  characterDressingSchema, modernDressIds, periodCrowdOutfit, periodCrowdShares, periodOutfit, romanDressIds, romanPeriodOutfits, skinEntrySchema,
   societyOutfits, validateSociety,
 } from "@noopolis/model";
 import { pompeiiSociety } from "./pompeii-society.ts";
@@ -22,6 +22,16 @@ test("the crowd shares add up to the whole and every share is a period set", () 
   assert.ok(outfits.size >= society.people.length);
 });
 
+test("nobody unnamed walks the street in stage dress or as a gladiator; the figures of the theatre and the arena still do", () => {
+  const worn = (id: (i: number) => string): Set<string> => new Set(Array.from({ length: 3000 }, (_, i) => periodCrowdOutfit(id(i))));
+  const street = worn((i) => `crowd.12.${i}`), venue = worn((i) => `theatre.actor.1~${i}`);
+  for (const id of ["histrio", "gladiator-thraex", "gladiator-retiarius"]) {
+    assert.ok(!street.has(id), id + " in the street");
+    assert.ok(venue.has(id), id + " in a venue");
+  }
+  assert.ok(street.has("toga") && street.has("miles-sagum"));
+});
+
 test("the named people show the range: matron in stola, slaves in undyed tunics, a worker in an apron, a decurion in the toga, a gladiator", () => {
   const worn = new Set(society.people.map((p) => outfits.get(p.id)));
   for (const id of ["stola-palla", "tunica-servus", "tunica-opifex", "toga", "gladiator-thraex"])
@@ -32,11 +42,11 @@ test("the named people show the range: matron in stola, slaves in undyed tunics,
   for (const id of romanPeriodOutfits) assert.ok(romanDressIds.includes(id));
 });
 
-test("control: Rome, Athens and Amsterdam do not dress by period, so their figures keep their own outfits", () => {
-  for (const slug of ["rome", "athens", "amsterdam"]) {
+test("control: Athens and Amsterdam do not dress by period, so their figures keep their own outfits", () => {
+  for (const slug of ["athens", "amsterdam"]) {
     const characters = skin(slug).characters;
     assert.equal(characters && characterDressingSchema.parse(characters).period, undefined, slug + " has no period dressing");
   }
-  const rome = characterDressingSchema.parse(skin("rome").characters);
-  assert.equal(societyOutfits(society, rome).get("walker.1.pompeii"), undefined, "an unnamed id stays bare under a skin that is not period");
+  const athens = characterDressingSchema.parse(skin("athens").characters);
+  assert.equal(societyOutfits(society, athens).get("walker.1.pompeii"), undefined, "an unnamed id stays bare under a skin that is not period");
 });

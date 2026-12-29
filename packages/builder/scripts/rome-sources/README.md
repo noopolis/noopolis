@@ -36,7 +36,10 @@ Campus Martius (Regio IX Circus Flaminius plus western Regio VII Via Lata) is co
 | `plans-esquiline-b.json` | 15 architectural plans for Esquiline Part B (plateau, gardens, Sessorium), each labelled honestly (checked by `checkPlanHonesty`) | Same plan schema |
 | `materials-esquiline-b.json` | 17 per-building material profiles for Esquiline Part B (registered in `skin-rome-materials.ts`) | Same material schema |
 | `statues-esquiline-b.json` | 16 statues and groups of Esquiline Part B (Isis, Serapis, the Esquiline Venus group, garden gods, trophies, house gods) | Same statue schema |
-| `places-quirinal.json` | Master list of 26 Quirinal, Viminal, Pincian & eastern Via Lata places (Regiones VI-VII) | Same place schema |
+| `places-quirinal.json` | Master list of 26 Quirinal, Viminal, Pincian & eastern Via Lata places (Regiones VI-VII; all built) | Same place schema |
+| `plans-quirinal.json` | 51 plans for the sites of Regiones VI and VII, each labelled honestly (checked by `checkPlanHonesty`) | Same plan schema |
+| `materials-quirinal.json` | 56 per-building material profiles for Regiones VI and VII (registered in `skin-rome-materials.ts`) | Same material schema |
+| `statues-quirinal.json` | 78 statues of gods, emperors and heroes in Regiones VI and VII, all chosen by type | Same statue schema |
 | `places-central-core.json` | Master list of 38 Forum, Capitoline, Imperial Fora, Palatine & Circus places (Regiones VIII, X, XI) | Same place schema |
 | `plans-campus-martius.json` | Room-level and structural plans for 18 flagship Campus Martius temples, baths, theatres, porticoes, stadium, mausoleum, horrea, and insulae | `id`, `name`, `type`, `lon`, `lat`, `footprint_m`, `plan_source`, `rooms[]`, `source`, `licence`, `status` |
 | `interiors-housing-civic.json` | Floor-by-floor insula apartments, late-antique senatorial domus, basilicas, thermae, temples, theatres, libraries, and mithraea with furniture and fittings | `id`, `building_type`, `floor_level`, `attested_examples`, `rooms`, `fittings_and_furniture`, `goods_and_finishes`, `source`, `licence`, `status` |

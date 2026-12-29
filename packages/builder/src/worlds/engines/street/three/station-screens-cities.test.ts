@@ -81,6 +81,16 @@ describe("City-authentic station screens, clocks and signs", () => {
     }
   });
 
+  it("keeps the number and the clock of a platform where no train of the map ever leaves, without a screen", () => {
+    const amsterdam = cityStationScreenPlacements("amsterdam", cityMap("amsterdam")), tokyo = cityStationScreenPlacements("tokyo", cityMap("tokyo"));
+    const quiet = amsterdam.filter((p) => p.id.startsWith("ams-cta") && p.kind === "clock");
+    assert.deepEqual(quiet.map((p) => [p.id, p.departures]), [["ams-cta-p2-0", undefined], ["ams-cta-p7-2", undefined]]);
+    const [sign, board] = [buildAmsterdamNsCtaMesh("15b", undefined, 43_200), buildAmsterdamNsCtaMesh("15b", [], 43_200)];
+    assert.ok(sign.vertices.length > 0 && sign.vertices.length < board.vertices.length, "the sign is the board without its screen");
+    assert.ok(!tokyo.some((p) => p.id.startsWith("tokyo-atos-2")), "track 2 has no train screen");
+    for (const id of ["tokyo-track-2", "tokyo-clock-p0"]) assert.ok(tokyo.some((p) => p.id === id), `${id} stays`);
+  });
+
   it("places zero posts in tracks, keeps every surface screen on a mapped platform, and leaves ancient Rome empty", () => {
     const surfaceCities = ["amsterdam", "paris", "tokyo", "florence"] as const;
     for (const cityId of surfaceCities) {
@@ -92,7 +102,8 @@ describe("City-authentic station screens, clocks and signs", () => {
         assert.ok(placements.filter((p) => p.surface === "tram-stop").length >= 2, "Florence must mount >= 2 Tramvia boards");
       }
       const screens = placements.filter((p) => p.kind === "screen");
-      assert.ok(screens.length >= 2, `${cityId} must mount at least 2 live screens, got ${screens.length}`);
+      const least = cityId === "amsterdam" ? 1 : 2; // Trains of the map stop at one platform of Amsterdam Centraal only.
+      assert.ok(screens.length >= least, `${cityId} must mount at least ${least} live screens, got ${screens.length}`);
       for (const p of placements) {
         for (const post of p.postPoints) {
           const includeTram = p.surface === "tram-stop";
@@ -183,6 +194,7 @@ describe("City-authentic station screens, clocks and signs", () => {
       assert.ok(instances.length >= 2, `${c.id} should render live station instances`);
       const litScreens = instances.filter((inst) => inst.id.startsWith("station-screen/"));
       assert.ok(litScreens.length >= 1 && litScreens.every((inst) => inst.roomLight === 4), `${c.id} lit screens must carry roomLight=4 for daytime brightness`);
+      assert.ok(litScreens.every((inst) => !inst.mesh.surfaceData), `${c.id} screens are plain models, so the close vehicle shading leaves them alone`);
     }
   });
 

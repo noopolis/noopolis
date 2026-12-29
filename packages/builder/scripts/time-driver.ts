@@ -2,12 +2,36 @@
 // page gives, or, to show that nothing happens for a while, runs the page's timers on Playwright's clock.
 import type { Page } from "playwright-core";
 
+// Runs in the page: each animation frame waits until the graphics process has drawn it, as on a real screen.
+function pacedFrames(): void {
+  const own = window as Window & { framesPaced?: boolean };
+  if (own.framesPaced) return;
+  own.framesPaced = true;
+  const request = window.requestAnimationFrame.bind(window), pixel = new Uint8Array(4);
+  window.requestAnimationFrame = (callback) => request((time) => {
+    callback(time);
+    const gl = document.querySelector<HTMLCanvasElement>('.orbit-pane[data-world-layer="meshes"] canvas#orbit')?.getContext("webgl2");
+    gl?.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+  });
+}
+
+// Playwright's clock stays in the page once a test has used it, and its frames come every 16 ms however long the drawing
+// takes: on software graphics they pile up for minutes. This holds them to the drawing, also after a reload.
+const paced = new WeakSet<Page>();
+async function paceNextLoads(page: Page): Promise<void> {
+  if (paced.has(page)) return;
+  paced.add(page);
+  await page.addInitScript(pacedFrames);
+}
+
 // Stops the page clock a moment ahead of its current time. Pausing at the time the page reports would land in
 // the past by the time the call arrives on a loaded runner; the moment in between passes as usual.
 async function freeze(page: Page): Promise<void> {
   for (let lead = 1000; ; lead *= 2) {
     try {
       await page.clock.pauseAt(await page.evaluate((ms) => Date.now() + ms, lead));
+      await paceNextLoads(page);
+      await page.evaluate(pacedFrames);
       return;
     } catch (error) {
       if (lead >= 16000 || !/fast-forward to the past/i.test(String(error))) throw error;
@@ -53,24 +77,33 @@ export async function drawn(page: Page): Promise<void> {
   });
 }
 
-// Installs Playwright's clock before the page loads and keeps its animation frames at the pace of the drawing, as a real
-// screen does: each waits until the graphics process has drawn it, so frames never pile up on software graphics.
+// Installs Playwright's clock before the page loads, its frames at the pace of the drawing from the first one on.
 export async function installPacedClock(page: Page): Promise<void> {
   await page.clock.install();
-  await page.addInitScript(() => {
-    const request = window.requestAnimationFrame.bind(window), pixel = new Uint8Array(4);
-    window.requestAnimationFrame = (callback) => request((time) => {
-      callback(time);
-      const gl = document.querySelector<HTMLCanvasElement>('.orbit-pane[data-world-layer="meshes"] canvas#orbit')?.getContext("webgl2");
-      gl?.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    });
-  });
+  await paceNextLoads(page);
+}
+
+// Lets the world's canvas take every state change but draw nothing, or draw again. Everything beside the pixels goes on:
+// the engine, the frames the page announces, the labels and the panels.
+async function drawWorld(page: Page, on: boolean): Promise<void> {
+  await page.evaluate((draws) => {
+    const gl = document.querySelector<HTMLCanvasElement>('.orbit-pane[data-world-layer="meshes"] canvas#orbit')?.getContext("webgl2");
+    if (!gl) return;
+    const still = (target: object, names: readonly string[]): void => {
+      for (const name of names) if (draws) Reflect.deleteProperty(target, name); else Reflect.set(target, name, () => {});
+    };
+    still(gl, ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "drawRangeElements"]);
+    const multi = gl.getExtension("WEBGL_multi_draw");
+    if (multi) still(multi, ["multiDrawArraysWEBGL", "multiDrawElementsWEBGL", "multiDrawArraysInstancedWEBGL", "multiDrawElementsInstancedWEBGL"]);
+  }, on);
 }
 
 // Plays the live session one step at a time on the page clock until it shows `tick`, then pauses it there.
 // Waiting for a tick and clicking Pause lets a loaded runner miss the tick by a step or more. Each step waits
 // for the dock to show the next tick before the clock moves again, so no step can start in between.
-export async function playToTick(page: Page, tick: number, stepMs = 650): Promise<void> {
+// `passing: "undrawn"` leaves out the pictures of the ticks on the way, which take seconds each on software graphics;
+// `tick` itself is drawn. For tests that play many ticks and look at the world only at the end.
+export async function playToTick(page: Page, tick: number, stepMs = 650, { passing = "drawn" }: { passing?: "drawn" | "undrawn" } = {}): Promise<void> {
   const shown = async (): Promise<number> => Number(await page.locator(".live-dock").getAttribute("data-live-tick"));
   await page.locator(".live-dock[data-live-tick]").waitFor({ state: "attached" });
   // A design edit compiles its new input on a worker in real time; the clock stops only once it is in.
@@ -83,7 +116,11 @@ export async function playToTick(page: Page, tick: number, stepMs = 650): Promis
   await flushEffects(page);
   // While Playwright's fake clock is paused, window.setTimeout and requestAnimationFrame do not advance on their own,
   // so observe the dock's data-live-tick attribute directly via MutationObserver and click Pause before resuming.
+  let drawing = true;
   for (let now = await shown(); now < tick; now = await shown()) {
+    const draws = passing === "drawn" || now + 1 >= tick;
+    if (draws !== drawing) await drawWorld(page, draws);
+    drawing = draws;
     // The clock runs on until the page has asked its worker for the next tick; the answer comes in real time.
     do {
       // At once, so the page draws one frame a step and not one for every 16 ms of it.
@@ -103,6 +140,10 @@ export async function playToTick(page: Page, tick: number, stepMs = 650): Promis
     }), now);
     await flushEffects(page);
   }
+  // The next animation frame shows the tick, and comes before any step: paused sooner, the world would stay on the last one.
+  await page.clock.fastForward(16);
+  await flushEffects(page);
+  await drawn(page);
   await pause.click();
   await play.waitFor({ state: "visible" });
   await page.clock.resume();

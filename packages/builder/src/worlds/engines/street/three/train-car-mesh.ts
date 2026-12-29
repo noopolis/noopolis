@@ -34,11 +34,11 @@ function spans(x0: number, x1: number, gaps: readonly (readonly [number, number]
   return free.filter(([a, b]) => b - a > .5);
 }
 
-/** Where a car's doors stand along it: one near each end, or one at its rear. */
+/** Where a car's doors stand along it: one near each end, with a third between them, or one at its rear. */
 export function doorPositions(set: TrainSet, length: number): number[] {
   if (set.centreDoors) return [0];
   const at = length / 2 - set.doorInset;
-  return set.doors >= 2 ? [-at, at] : [-at];
+  return set.doors >= 3 ? [-at, 0, at] : set.doors === 2 ? [-at, at] : [-at];
 }
 
 // Both sides of the straight body between x0 and x1: stripe, doors, and the window rows with their pillars.
@@ -160,7 +160,7 @@ export function setCarMesh(set: TrainSet, role: CarRole, raised?: Pantograph, sh
     const length = role === "middle" ? set.middle : set.cab;
     const doors = set.leaves && !shut ? [] : doorPositions(set, length).filter(along =>
       along + set.doorWidth / 2 <= length / 2 - (role === "middle" ? .085 : set.nose));
-    mesh = bindFleetPart(build(set, role, raised, shut), { name: set.model, unit: 1, doors,
+    mesh = bindFleetPart(build(set, role, raised, shut), { name: role === "middle" ? set.middles ?? set.model : set.model, unit: 1, doors,
       section: role === "middle" ? "middle" : "cab", pantograph: raised, tail: role === "tail" });
     meshes.set(key, mesh);
   }

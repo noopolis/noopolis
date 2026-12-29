@@ -1,7 +1,8 @@
 import { openingDaylight, sceneLayout, type Society } from "@noopolis/model";
 import { placeBounds, streetNavigation } from "../../../shared/layout/index.ts";
-import { bodyCrowns, cutawayBuilder, preloadStreetKit, qualityProfile, renderRatio, robotBodyFrame, type WarmHints } from "../../../shared/three/index.ts";
-import { liveBodyLooks, type WorkSteps } from "../../../core/index.ts";
+import { bodyCrowns, cutawayBuilder, preloadAmsterdamStreetAssets, preloadStreetKit, qualityProfile, renderRatio, robotBodyFrame, type WarmHints } from "../../../shared/three/index.ts";
+import { liveBodyLooks, renderLook, type WorkSteps } from "../../../core/index.ts";
+import { loadStreetIndex } from "../layout/city-street-tiles.ts";
 import { ancientFinishes } from "../layout/ancient-finishes.ts";
 import { waterLevel } from "../layout/city-canal-level.ts";
 import { WATER_Y } from "../layout/city-map-levels.ts";
@@ -9,6 +10,7 @@ import { findCityById } from "../layout/city-registry.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { streetFamily } from "../layout/street-dressing.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
+import { realRoofs } from "../three/street-real-roofs.ts";
 import { loadSceneInSteps, scenePainter } from "../../../shared/view/index.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
 import { streetLive } from "./street-live.ts";
@@ -19,8 +21,14 @@ import { floorCamera } from "./street-view-adapters.ts";
 import type { StreetUi } from "./street-view-types.ts";
 
 // Only layouts and art sets that furnish their streets use these models.
-export const streetFurniture = (layout: string, artSet?: string): Promise<void> | undefined =>
-  streetFamily(layout) || streetFamily(artSet) ? preloadStreetKit() : undefined;
+// Amsterdam's Detailed street props and tiled index load strictly in Detailed look (0 bytes in Default look).
+export const streetFurniture = (layout: string, artSet?: string): Promise<void> | undefined => {
+  const family = streetFamily(layout) || streetFamily(artSet);
+  if (!family) return undefined;
+  return family === "amsterdam" && renderLook() === "detailed"
+    ? Promise.all([preloadStreetKit(), preloadAmsterdamStreetAssets(), loadStreetIndex("amsterdam")]).then(() => {})
+    : preloadStreetKit();
+};
 
 // Opening zoom for real-map cities on portrait viewports so buildings fill the phone screen instead of a narrow band.
 export const openingPortraitZoom = (w: number, h: number): number =>
@@ -29,7 +37,7 @@ export const openingPortraitZoom = (w: number, h: number): number =>
 // Prepare the crowd, camera obstacles and authored opening floor before touching the pane.
 // The first draw uses these same cutaway and body models, including its camera's choice of detail.
 function* openingFloor(city: DrawnStreetScene, project: Society, ui: StreetUi, space: HTMLElement) {
-  const framePeople = followFraming(city.buildings, city.mesh.backdrop, space);
+  const framePeople = followFraming(city.buildings, city.mesh, space);
   const visits = streetMapVisits(city, id => cut.forget(id)), cut = cutawayBuilder(visits.owners(city.mesh));
   const { opens, building, floor } = streetFocus(project, ui, city.buildings);
   let openingMesh;
@@ -64,20 +72,23 @@ function warmHintsFor(project: Society): WarmHints | undefined {
   const ancientProfile = ancientFinishes(skin)?.profile ?? 0;
   const classical = cityStreetscape(skin)?.buildingDressing === "classical-masonry";
   const ancient = ancientProfile > 0 && classical ? true : ancientProfile === 0 && !classical ? false : undefined;
-  return { terrain, sunken, ...(ancient !== undefined ? { ancient } : {}), portrait: liveBodyLooks(project).hasPerson ?? false };
+  return { terrain, sunken, ...(ancient !== undefined ? { ancient } : {}), portrait: liveBodyLooks(project).hasPerson ?? false, amsterdam: city.id === "amsterdam" };
 }
 
 // Link the graphics programs while building the city. Plan the residents' floors as soon as its buildings exist.
 export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElement, scene: WorkSteps<DrawnStreetScene>,
   project: Society, ui: StreetUi, layoutReady?: Promise<unknown>) {
   const painter = scenePainter(canvas);
+  const roofs = realRoofs(sceneLayout(project));
   let playback: ReturnType<typeof streetLive> | undefined, ready = false;
   try {
     yield;
     painter.prepare(space.clientWidth, space.clientHeight, renderRatio());
     const warm = painter.warm(warmHintsFor(project));
+    const faces = roofs.load();
     if (layoutReady) yield layoutReady;
     const city = yield* scene;
+    if (faces) yield* roofs.dressInSteps(city);
     const navigation = streetNavigation(city, project);
     openingDaylight(project);
     yield;
@@ -86,7 +97,7 @@ export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElem
     const floor = yield* openingFloor(city, project, ui, space);
     yield* loadSceneInSteps(painter, warm, city.mesh, floor.openingMesh);
     ready = true;
-    return { ...floor, city, navigation, playback, painter };
+    return { ...floor, city, navigation, playback, painter, roofs };
   } finally {
     if (!ready) { playback?.dispose(); painter.dispose(); }
   }

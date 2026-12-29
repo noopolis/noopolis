@@ -6,15 +6,21 @@
 // canals lie below its streets among the lamp heads.
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
+import { projectOnSegment } from "../layout/city-map-plane.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { shedFrames, shedLamps } from "../layout/city-map-sheds.ts";
-import type { LightMap } from "../../../shared/three/index.ts";
+import { boundsRound, lampFieldInSteps, LAMP_SPAN, type LampField, type LampSource, type LightMap } from "../../../shared/three/index.ts";
+import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { splatCityStreetLight } from "./city-street-light.ts";
 import { sodiumLamp } from "./city-detail-parts.ts";
 import { byCaminito } from "./city-caminito.ts";
+import { streetTilesIn } from "../layout/city-street-tiles.ts";
+import { surveyedTiles } from "./city-survey.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { quayEdges } from "./city-quay-walls.ts";
+import { ancientNight, ancientNightInSteps } from "./ancient-night.ts";
+import { hasAncientNight } from "./ancient-props.ts";
 
 // Units per texel, maximum texture side (keeps GPU lightmap uploads under ~20 MB on wide maps), and each light's reach/strength.
 export const LIGHT_TEXEL = 0.7;
@@ -30,6 +36,28 @@ const RED_SOURCE_STEP = 1.3, LAMP_SOURCE = 255, RED_SOURCE = 170, SOURCE_REACH =
 // them lit, dimmer and wider than a lamp head, where a house stands within BEHIND of the water.
 const WINDOW_STEP = 1.4, WINDOW_SOURCE = 190, WINDOW_REACH = 1.3, WINDOWS_LIT = 0.42, BEHIND = 7;
 
+type Splat = (x: number, z: number, reach: number, peak: number, channel: number) => (readonly [start: number, count: number])[];
+
+// A smooth round splat, added and held at full. Gives the rows of bytes it lies in.
+function splatter(data: Uint8Array, width: number, height: number, [l, n]: Point2, texel: number): Splat {
+  return (x, z, reach, peak, channel) => {
+    const cx = (x - l) / texel, cz = (z - n) / texel, radius = reach / texel, rows: [number, number][] = [];
+    const left = Math.max(0, Math.ceil(cx - radius)), right = Math.min(width - 1, Math.floor(cx + radius));
+    const bottom = Math.min(height - 1, Math.floor(cz + radius)), radius2 = radius * radius;
+    for (let j = Math.max(0, Math.ceil(cz - radius)); j <= bottom && left <= right; j++) {
+      const dz2 = (j - cz) ** 2;
+      rows.push([(j * width + left) * 4, (right - left + 1) * 4]);
+      for (let i = left; i <= right; i++) {
+        const d = ((i - cx) ** 2 + dz2) / radius2;
+        if (d >= 1) continue;
+        const at = (j * width + i) * 4 + channel;
+        data[at] = Math.min(255, data[at]! + Math.round(peak * (1 - d) * (1 - d)));
+      }
+    }
+    return rows;
+  };
+}
+
 /** The baked light of the map's lamps and of the red-light fronts, yielded in small chunks so large maps never stall a frame. */
 export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, ReadonlySet<number>>): Generator<void, LightMap> {
   const [l, r, n, f] = map.bounds;
@@ -40,21 +68,7 @@ export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, Readonl
   const width = Math.max(1, Math.ceil((r - l) / texel) + 1), height = Math.max(1, Math.ceil((f - n) / texel) + 1);
   const data = new Uint8Array(width * height * 4);
   yield;
-  // A smooth round splat, added and held at full.
-  const splat = (x: number, z: number, reach: number, peak: number, channel: number): void => {
-    const cx = (x - l) / texel, cz = (z - n) / texel, radius = reach / texel;
-    const left = Math.max(0, Math.ceil(cx - radius)), right = Math.min(width - 1, Math.floor(cx + radius));
-    const bottom = Math.min(height - 1, Math.floor(cz + radius)), radius2 = radius * radius;
-    for (let j = Math.max(0, Math.ceil(cz - radius)); j <= bottom; j++) {
-      const dz2 = (j - cz) ** 2;
-      for (let i = left; i <= right; i++) {
-        const d = ((i - cx) ** 2 + dz2) / radius2;
-        if (d >= 1) continue;
-        const at = (j * width + i) * 4 + channel;
-        data[at] = Math.min(255, data[at]! + Math.round(peak * (1 - d) * (1 - d)));
-      }
-    }
-  };
+  const splatOn = (light: Uint8Array): Splat => splatter(light, width, height, [l, n], texel), splat = splatOn(data);
   let ops = 0;
   const mixedLamps = cityStreetscape(map.city)?.portenoPavement;
   for (const item of map.furniture) {
@@ -156,10 +170,121 @@ export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, Readonl
       : map.city === "berlin" ? [1.0, 0.80, 0.44]
       // De Wallen's tubes are a plain deep red, not pink: the spill on the paving reads red.
       : map.city === "amsterdam" ? [0.95, 0.1, 0.09] : undefined);
+  if (hasAncientNight(map.city)) {
+    yield* ancientNightInSteps(map);
+    const light: LightMap = {
+      width, height, data, frame: [l - half, n - half, width * texel, height * texel], floor: GROUND_Y, sources: [LAMP_HEAD, RED_WINDOW],
+      lamps: ancientSource(map, () => light, [l, n], texel),
+    };
+    return light;
+  }
   return {
     width, height, data, frame: [l - half, n - half, width * texel, height * texel], floor: GROUND_Y,
     sources: [mixedLamps ? 3.035 : LAMP_HEAD, RED_WINDOW],
     ...(accent && { accent }),
+    ...(SINGLE_LAMPS.has(map.city) && { lamps: lampSource(map, splatOn) }),
+  };
+}
+
+// Cities whose night is lit by street lamps alone, each standing in the map.
+const SINGLE_LAMPS = new Set(["amsterdam", "berlin"]);
+
+interface LateLamps { readonly lamps: readonly Point2[]; readonly instead?: (lamp: Point2) => boolean }
+
+// The lamps that come with the tiles near the eye: a street tile adds its own, a surveyed one draws them in place of the map's.
+function* lateLamps(city: string, seen: Set<string>): Generator<LateLamps> {
+  for (const [key, { furniture }] of streetTilesIn(city)) {
+    if (seen.has(key)) continue;
+    seen.add(key);
+    yield { lamps: furniture.filter(({ kind }) => kind === "street-lamp").map(({ at }) => at) };
+  }
+  for (const [key, { corner: [l, n], size, objects }] of surveyedTiles(city)) {
+    if (seen.has(key)) continue;
+    seen.add(key);
+    yield { lamps: objects.filter(({ kind }) => kind.startsWith("lamp-") && kind !== "lamp-wall").map(({ at }) => at),
+      instead: ([x, z]) => x >= l && x < l + size && z >= n && z < n + size };
+  }
+}
+
+/** A map's street lamps: those it holds, and those of its tiles as they load. */
+function lampSource(map: CityMap, splatOn: (light: Uint8Array) => Splat): LampSource {
+  const own = map.furniture.flatMap((item) => item.kind === "lamp" ? [item.at] : []), seen = new Set<string>();
+  let standing = own, late: Point2[] = [];
+  return {
+    all() {
+      seen.clear(); standing = own; late = [];
+      return lampField(map, map.bounds, own);
+    },
+    more() {
+      for (const { lamps, instead } of lateLamps(map.city, seen)) {
+        const gone = new Set(instead ? own.filter(instead) : []);
+        if (!lamps.length && !gone.size) continue;
+        late.push(...lamps);
+        standing = [...standing.filter((lamp) => !gone.has(lamp)), ...lamps];
+        const box = boundsRound(map.bounds, [...lamps, ...gone]), [l, r, n, f] = box;
+        return lampField(map, box, standing.filter(([x, z]) => x > l - LAMP_SPAN && x < r + LAMP_SPAN && z > n - LAMP_SPAN && z < f + LAMP_SPAN));
+      }
+      return undefined;
+    },
+    later: () => late,
+    lay: (light, lamps) => {
+      const splat = splatOn(light);
+      return lamps.flatMap(([x, z]) => [...splat(x, z, LAMP_REACH, LAMP_PEAK, 0), ...splat(x, z, SOURCE_REACH, LAMP_SOURCE, 2)]);
+    },
+  };
+}
+
+/** The field of some street lamps, no light passing through the map's houses. */
+function lampField(map: CityMap, bounds: CityMap["bounds"], lamps: readonly Point2[], hills?: Parameters<typeof lampFieldInSteps>[3]): Generator<void, LampField> {
+  return lampFieldInSteps(bounds, lamps, ([x, z], reach) => map.buildingsNear(x, z, reach).flatMap((house) => {
+    if (house.hidden || !house.rings[0]) return [];
+    const walls = house.rings.flatMap((ring) => ring.map((a, i): readonly [Point2, Point2] => [a, ring[(i + 1) % ring.length]!]));
+    // A lamp under a roof (an arcade, a gate) shines out of the side it stands at, not through the rooms behind it.
+    const away = ([a, b]: readonly [Point2, Point2]): number => projectOnSegment([x, z], a, b).distance;
+    const open = inFootprint([x, z], house.rings) ? walls.reduce((near, wall) => away(wall) < away(near) ? wall : near) : undefined;
+    return walls.filter((wall) => wall !== open).filter(([a, b]) => Math.max(a[0], b[0]) > x - reach && Math.min(a[0], b[0]) < x + reach
+      && Math.max(a[1], b[1]) > z - reach && Math.min(a[1], b[1]) < z + reach);
+  }), hills);
+}
+
+// The light of a lit shop on the street before it: warm, wide and low.
+const SHOP_REACH = 2, SHOP_PEAK = 70, SHOP_LIGHT: readonly [number, number, number] = [1, 0.56, 0.2];
+
+/** The oil lamps, torches and fire baskets of Rome and Pompeii, with a baked light of their own that knows the hills. */
+function ancientSource(map: CityMap, plain: () => LightMap, corner: Point2, texel: number): LampSource {
+  const { lamps, shops } = ancientNight(map), hills = { rise: Math.max(1, map.maxGroundOffset), at: map.groundOffset };
+  return {
+    all: () => lampField(map, map.bounds, lamps.map(({ at }) => at), hills),
+    more: () => undefined,
+    later: () => [],
+    lay: () => [],
+    *light() {
+      const { width, height, ...rest } = plain(), data = new Uint8Array(width * height * 4);
+      yield;
+      const splat = splatter(data, width, height, corner, texel);
+      // The height of the ground goes a little past the light, so the filter never blends it with none.
+      const ground = ([x, z]: Point2, reach: number): void => {
+        const cx = (x - corner[0]) / texel, cz = (z - corner[1]) / texel, radius = Math.ceil(reach / texel) + 1;
+        for (let j = Math.max(0, Math.floor(cz) - radius); j <= Math.min(height - 1, cz + radius); j++)
+          for (let i = Math.max(0, Math.floor(cx) - radius); i <= Math.min(width - 1, cx + radius); i++) {
+            const at = (j * width + i) * 4 + 3;
+            data[at] ||= Math.round(255 / hills.rise * hills.at(corner[0] + i * texel, corner[1] + j * texel));
+          }
+      };
+      let count = 0;
+      for (const { at } of lamps) {
+        splat(...at, LAMP_REACH, LAMP_PEAK, 0);
+        splat(...at, SOURCE_REACH, LAMP_SOURCE, 2);
+        ground(at, LAMP_REACH);
+        if (++count % 8 === 0) yield;
+      }
+      for (const { at } of shops) {
+        splat(...at, SHOP_REACH, SHOP_PEAK, 1);
+        ground(at, SHOP_REACH);
+        if (++count % 8 === 0) yield;
+      }
+      return { ...rest, width, height, data, accent: SHOP_LIGHT, rise: hills.rise };
+    },
   };
 }
 

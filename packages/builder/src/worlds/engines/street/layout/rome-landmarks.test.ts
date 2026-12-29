@@ -14,14 +14,15 @@ import { cityMapScene } from "./city-map-scene.ts";
 import { cityById } from "./city-registry.ts";
 import { romeHouseholds, romeSociety } from "../../../../simulation/cities/index.ts";
 import { cityMapLayout } from "./city-map-layout.ts";
+import { GROUND_Y } from "./city-map-levels.ts";
 import { COLOSSEUM_TOP } from "./rome-landmark-arena.ts";
 import { ROME_BRICK_LOOK, ROME_STONES } from "./skin-rome-landmarks.ts";
 
-test("all 216 AD 320 Rome landmarks draw valid geometry, terrain elevation and non-duplicate interiors", () => {
+test("all 272 AD 320 Rome landmarks draw valid geometry, terrain elevation and non-duplicate interiors", () => {
   const city = cityById("rome");
   const map = cityMap("rome");
   const entries = Object.entries(city.definition.landmarks);
-  assert.equal(entries.length, 216);
+  assert.equal(entries.length, 272);
   assert.ok(Math.abs(COLOSSEUM_TOP * CITY_UNIT - 48.5) < 0.05, "Colosseum height matches published 48.5 m");
 
   for (const [areaId, builderKey] of entries) {
@@ -34,8 +35,11 @@ test("all 216 AD 320 Rome landmarks draw valid geometry, terrain elevation and n
 
     const mesh = citySolids();
     const top = builder.draw(mesh, map, building);
-    const minRise = building.use === "ruin" ? 0.5 : 2;
-    assert.ok(Number.isFinite(top) && top > building.base + minRise, `${areaId} top=${top} base=${building.base}`);
+    // The stairs of Serapis climb the hill, whose top the map gives as their base: they rise 20 m over the street at their foot.
+    const stairs = areaId === "scalae-serapidis", base = stairs ? GROUND_Y + Math.min(...building.rings[0]!.map(([x, z]) => map.groundOffset(x, z))) : building.base;
+    // The altar of the fire of Nero is no house: an open altar on its steps, 2.6 m high at least.
+    const minRise = stairs ? 20 / CITY_UNIT : areaId === "ara-incendii" ? 2.6 / CITY_UNIT : building.use === "ruin" ? 0.5 : 2;
+    assert.ok(Number.isFinite(top) && top > base + minRise, `${areaId} top=${top} base=${base}`);
     assert.ok(mesh.vertexCount > 36, `${areaId} vertexCount=${mesh.vertexCount}`);
     if (builder.plan) {
       const plan = builder.plan(map, building, [[{ name: "Hall", type: "office", people: [] }]]);
@@ -85,7 +89,7 @@ test("Rome map carries the Lazio DTM relief across the seven hills and valleys w
   assert.ok(elevated > map.buildings.length * 0.9, `expected > 90% of buildings with non-zero baseM, got ${elevated}/${map.buildings.length}`);
 });
 
-test("all 38 Roman households resolve to their exact domus or insula typology and interiors", () => {
+test("all 42 Roman households resolve to their exact domus or insula typology and interiors", () => {
   const city = cityById("rome");
   const map = cityMap("rome");
   const homes = map.buildings.filter((b) => b.use === "house" && !b.outline && !b.hidden);
@@ -102,7 +106,7 @@ test("all 38 Roman households resolve to their exact domus or insula typology an
   const project = romeSociety();
   const layout = cityMapLayout(project);
   const homeSites = layout.placed.filter((p) => p.site.place.kind === "house");
-  assert.equal(homeSites.length, 38);
+  assert.equal(homeSites.length, 42);
   const byId = new Map(homeSites.map((p) => [p.site.place.id, p]));
   for (const hh of romeHouseholds) {
     const placed = byId.get(hh.id);
@@ -256,5 +260,5 @@ test("AD 320 Rome landmarks preserve attested material distinctions, living-era 
     if (coreIds.has(areaId)) coreVerts += v;
   }
   assert.ok(coreVerts < 300_000, `Core Rome landmark vertex budget exceeded: ${coreVerts}`);
-  assert.ok(totalVerts < 1_100_000, `Total Rome landmark vertex budget exceeded: ${totalVerts}`);
+  assert.ok(totalVerts < 1_650_000, `Total Rome landmark vertex budget exceeded: ${totalVerts}`);
 });

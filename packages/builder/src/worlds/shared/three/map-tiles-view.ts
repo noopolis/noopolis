@@ -2,19 +2,39 @@
 // at all, and the ground a view can see between two heights, so a map of tens of thousands of tiles tests only those
 // under the camera. No DOM and no three.js.
 import { screenToPlane, type AxisView, type Vec3 } from "../layout/index.ts";
+import type { StreetCarPlacement } from "./street-car-catalog.ts";
 
 /** A tile's ground box: left, right, near and far. */
 export type TileBox = readonly [left: number, right: number, near: number, far: number];
 
 export interface TileProp {
   near: Float32Array;
+  mid?: Float32Array;
   far: Float32Array;
+  /** A slim rigid prop in the distance: a wider shape that never falls between two pixels. */
+  distant?: Float32Array;
   at: readonly [number, number, number];
   scale: number;
   yaw: number;
+  lengthScale?: number;
   widthScale?: number;
+  /** A rigid model in its own units, which no wind bends as it does a tree-high prop, and the paint of its vertices that
+   *  ask for one (a red below 0), so that every colour shares them. */
+  ink?: readonly [number, number, number];
+  roll?: number;
+  /** Optional rigid or floating non-uniform [lengthScale, widthScale] without tree wind sway. */
+  rigid?: boolean;
+  /** Potted plants: by night they take as little light as the crowns of the trees. */
+  plant?: boolean;
+  bob?: boolean;
+  /** The finished car that stands here near the eye (street-car-layer.ts), in place of this plain one. */
+  car?: StreetCarPlacement;
   /** Optional owning map building index; hidden when that building opens in a cutaway or ghosts. */
   building?: number;
+  /** The minute after midnight, or past it the next day, from which it is put away on a winter's evening. */
+  closes?: number;
+  /** Drawn in the Detailed look only, or in all looks but that one. */
+  look?: "detailed" | "plain";
   // Rigid masonry follows the local ground plane. Length and height scale independently.
   masonry?: { length: number; riseX: number; riseZ: number; heightScale?: number; keepFar?: boolean };
   provenance?: {

@@ -6,6 +6,7 @@ export const facadeDetailChunk = `
 uniform highp sampler2DArray detailAlb;
 uniform highp sampler2DArray detailNrm;
 uniform vec3 viewFront;
+bool houseWallKnown=false; // The colour of this wall is measured (house-color-chunks.ts).
 
 // Samples procedural masonry/stone/plaster relief near the camera; returns perturbed normal and cavity/roughness.
 vec3 sampleWallSurface(
@@ -15,7 +16,7 @@ vec3 sampleWallSurface(
   outN = N;
   outRough = 0.84;
   outCavity = 1.0;
-  if (obs <= 0.001 || style > 6.5) return baseAlbedo;
+  if (obs <= 0.001 || (style > 6.5 && !frontKnown)) return baseAlbedo;
   float pick = rand(seed, 3.0, 11.0);
   float layer = 3.0;
   float tile = 2.4;
@@ -36,6 +37,14 @@ vec3 sampleWallSurface(
     layer = pick < 0.38 ? 2.0 : (pick < 0.72 ? 3.0 : 1.0);
     tile = layer < 1.5 ? 1.85 : (layer < 2.5 ? 1.45 : 2.4);
     bump = layer < 2.5 ? 0.54 : 0.36;
+  }
+  // A Berlin front is plaster, where it is not cut stone or as red as only brick is. A church or a palace has no painted
+  // plaster, so a brown red is brick there already.
+  if (houseWallKnown && facadeMode > 1.5 && facadeMode < 2.5) {
+    bool church = style > 3.5 && style < 4.5;
+    bool brick = !frontStone && baseAlbedo.r > (church || frontPalace ? 1.15 : 1.42) * baseAlbedo.g && baseAlbedo.r < 0.75;
+    bool cut = (frontStone && !frontPalace) || (!brick && church);
+    layer = cut ? 1.0 : (brick ? 2.0 : 3.0); tile = cut ? 1.9 : (brick ? 1.45 : 2.4); bump = 0.36;
   }
   vec2 uv = vec2(along * bay / tile + seed * 0.137, up / tile + seed * 0.073);
   vec3 modAlb = texture(detailAlb, vec3(uv, layer)).rgb * 2.0;
@@ -75,7 +84,11 @@ export const blockWindowChunk = `#ifdef BLOCK_ROOFS
 ${windowFade}
   if(cell==0.&&!redLit&&openArea.w<=0.){
     vec3 base=color;
+#ifdef NIGHT_LAMPS
+    base=nightKnee(nightWall(color,wallAlbedo)+(wallAlbedo+NIGHT_SHEEN)*nightSpill(point,N));
+#else
     if(nightGlow>0.)base+=wallAlbedo*((lampLight(lightAt(point))+responseLight(point))*nightGlow);
+#endif
 ${windowMean}
     fragColor=vec4(skyTint(far),opacity);
     return;

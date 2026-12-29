@@ -1,19 +1,12 @@
 // Imperial Rome (AD 320) four Augustan regiones and twenty-five anchored places, as world-agnostic data:
 // each place names its regio, building use and multi-function Roman affordances (courts, Senate, temples,
 // public fountains/lacus, baths, spectacles, markets, vigiles watch, horrea) and never coordinates.
-import { minuteOf, type PlaceAffordance } from "@noopolis/model";
+import { offer, work, type Hours, type RomePlace } from "./rome-place-types.ts";
+import { romeQuirinalPlaces } from "./rome-quirinal-places.ts";
+
+export type { RomePlace } from "./rome-place-types.ts";
 
 export interface RomeDistrict { id: string; name: string; streets: string; description: string }
-export interface RomePlace {
-  id: string;
-  name: string;
-  district: string;
-  use: string;
-  outdoor?: true;
-  description: string;
-  affordances: PlaceAffordance[];
-}
-
 export const romeDistricts: readonly RomeDistrict[] = [
   { id: "forum-capitoline", name: "Forum Romanum & Capitoline", streets: "Via Sacra, Vicus Iugarius, Clivus Capitolinus and Via Lata",
     description: "Regio VIII: the political, legal and religious heart of the Empire, from the Senate and law courts to the Imperial Fora and Temple of Jupiter." },
@@ -33,13 +26,9 @@ export const romeDistricts: readonly RomeDistrict[] = [
     description: "Regiones I and II: Temple of Divus Claudius, Macellum Magnum, Castra Peregrina, the Lateran Basilica under construction on the razed Castra Nova, Case Romane, Baths of Severus, Porta Capena and the Aurelian Wall gates on the south-east." },
   { id: "esquiline", name: "Regio V Esquiliae & Sessorium", streets: "Clivus Suburanus, Via Labicana, Via Praenestina and Via Tiburtina",
     description: "Regio V on the Esquiline plateau: Porta Esquilina and its market, the Nymphaeum of Alexander, the imperial gardens of Maecenas, Lamia and Licinius, the Sessorian Palace with its amphitheatre and baths, and the Aurelian Wall gates on the east." },
+  { id: "quirinal", name: "Regiones VI-VII Alta Semita & Via Lata", streets: "Alta Semita, Vicus Longus, Via Salaria Vetus, Via Nomentana and Vicus Patricius",
+    description: "Regiones VI and VII on the Quirinal, the Viminal and the Pincian: the Baths of Diocletian and of Constantine, the temples of Serapis, Quirinus and the Sun, the gardens of Sallust and Lucullus, the emptied Praetorian Camp, and the walls and gates on the north." },
 ];
-
-const hours = (open: string, close: string): [number, number] => [minuteOf(open), minuteOf(close)];
-type Hours = readonly [string, string];
-const offer = (kind: string, satisfies: string[], [open, close]: Hours, apparatus?: string): PlaceAffordance =>
-  ({ kind, satisfies, hours: hours(open, close), ...(apparatus && { apparatus }) });
-const work = (open: Hours, apparatus: string): PlaceAffordance => offer("work", ["work"], open, apparatus);
 
 const morningCivic: Hours = ["06:30", "14:00"];
 const marketDay: Hours = ["06:00", "18:00"];
@@ -169,6 +158,9 @@ export const romePlaces: readonly RomePlace[] = [
   { id: "cm-circus-flaminius", name: "Circus Flaminius & Fountain", district: "campus-martius", use: "plaza", outdoor: true,
     description: "Open travertine esplanade ringed by temples and porticoes where triumphal processions muster beside the Tiber.",
     affordances: [offer("social", ["social", "leisure"], ["06:00", "21:00"]), offer("errands", ["errands", "care"], ["05:30", "21:00"])] },
+  { id: "cm-nemus-augusti", name: "Groves of the Mausoleum of Augustus", district: "campus-martius", use: "park", outdoor: true,
+    description: "Groves and walks round the Mausoleum that Augustus opened to the people, between the Via Lata and the Tiber.",
+    affordances: [offer("leisure", ["leisure", "social"], ["06:00", "20:00"]), work(["06:00", "18:00"], "economic")] },
   // Regio XIV: Transtiberim & Insula Tiberina
   { id: "tr-temple-aesculapius", name: "Temple of Aesculapius", district: "transtiberim", use: "temple",
     description: "White marble healing sanctuary on Insula Tiberina with flanking incubation porticoes, sacred well and standing cult statue.",
@@ -197,6 +189,9 @@ export const romePlaces: readonly RomePlace[] = [
   { id: "tr-campus-codetanus", name: "Campus Codetanus & Fountain", district: "transtiberim", use: "plaza", outdoor: true,
     description: "Open Transtiberim civic square and public Aqua Traiana fountain basin between Via Portuensis and the Nemus Caesarum.",
     affordances: [offer("social", ["social", "leisure"], ["06:00", "21:00"]), offer("errands", ["errands", "care"], ["05:30", "21:00"])] },
+  { id: "tr-horti-caesaris", name: "Horti Caesaris", district: "transtiberim", use: "park", outdoor: true,
+    description: "Gardens on the slope over the Via Portuensis that Julius Caesar left to the people of Rome in his will.",
+    affordances: [offer("leisure", ["leisure", "social"], ["06:00", "20:00"]), work(["06:00", "18:00"], "economic")] },
   // Regiones XII-XIII: Aventine, Emporium & Piscina Publica
   { id: "av-thermae-caracallae", name: "Baths of Caracalla", district: "aventine", use: "baths",
     description: "Severan imperial thermae along Via Nova Antoniniana with cross-vaulted frigidarium, natatio, twin palaestrae, 35 m circular domed caldarium and Farnese sculptures.",
@@ -300,6 +295,12 @@ export const romePlaces: readonly RomePlace[] = [
   { id: "eq-forum-esquilinum", name: "Forum Esquilinum & Porta Esquilina", district: "esquiline", use: "plaza", outdoor: true,
     description: "Market square outside the Arch of Gallienus, the travertine gate of the Republican wall, where the Via Labicana and the Via Tiburtina part.",
     affordances: [offer("errands", ["errands", "social"], marketDay, "economic"), offer("social", ["social", "leisure"], ["06:00", "22:00"], "ideological"), work(marketDay, "economic")] },
+  { id: "eq-campus-esquilinus", name: "Campus Esquilinus", district: "esquiline", use: "park", outdoor: true,
+    description: "Public lawns and plane walks outside the Porta Esquilina, laid out over the oldest cemetery of Rome.",
+    affordances: [offer("leisure", ["leisure", "social"], ["06:00", "20:00"]), work(["06:00", "18:00"], "economic")] },
+  { id: "eq-horti-maecenatis", name: "Horti Maecenatis", district: "esquiline", use: "park", outdoor: true,
+    description: "Terraced park on the old Servian rampart where Maecenas turned a burial ground into walks in the sun.",
+    affordances: [offer("leisure", ["leisure", "social"], ["06:00", "20:00"]), work(["06:00", "18:00"], "economic")] },
   { id: "eq-macellum-liviae", name: "Macellum Liviae", district: "esquiline", use: "market",
     description: "Porticoed provision market outside Porta Esquilina with shops down both sides and a fountain house in the middle.",
     affordances: [work(marketDay, "economic"), offer("shopping", ["errands", "social"], marketDay, "economic")] },
@@ -342,6 +343,8 @@ export const romePlaces: readonly RomePlace[] = [
   { id: "eq-domus-graziosa", name: "Domus of the Odyssey Landscapes", district: "esquiline", use: "archive",
     description: "Old house on the Cispian slope whose long room keeps a painted frieze of the travels of Odysseus.",
     affordances: [work(["07:00", "15:00"], "ideological"), offer("teach", ["teach", "leisure"], ["09:00", "14:00"], "ideological")] },
+  // Regiones VI-VII: Quirinal, Viminal & Via Lata
+  ...romeQuirinalPlaces,
 ];
 
 export function romePlace(id: string): RomePlace {

@@ -1,0 +1,211 @@
+// Who sits where in the Colosseum on a day of the games and how each gets there: from the square to the arch whose number
+// is on the token, through the passages out of sight, out of a door between the rows, down the stairs and along the row.
+// Attested: senators at the arena, citizens in togas above them, the poor higher up, women under the colonnade
+// (Suetonius, Augustus 44; Calpurnius, Eclogue 7). Inferred: which arch leads to which door, and that one place in five of
+// about fifty thousand is drawn.
+import type { CityMap, MapBuilding } from "./city-map-data.ts";
+import { CITY_UNIT as M } from "./city-map-format.ts";
+import {
+  AISLES, axes, BAYS, colosseumSite, CUT_HALF, CUT_ROWS, cuttingAt, cuttingEnd, depthOf, ENTRY_BAYS, GATE, PODIUM, RANKS, rowAt, SEAT_DOORS, TOP,
+  type ColosseumSite, type Rank, type SeatDoor,
+} from "./colosseum-plan.ts";
+import { PASSAGE } from "./colosseum-outside.ts";
+import type { Spectator, StandsPart } from "./pompeii-amphitheatre-stands.ts";
+import { alongWay, dressedId, hash01, leg, WALK_PACE_M, wayOf, type Body, type VenueShellOf, type Way } from "./pompeii-venue-crowd.ts";
+import { ROME_SHOW } from "./rome-show-hours.ts";
+import type { Point3 } from "./street-path-types.ts";
+
+type RankId = Rank["id"] | "box";
+type Outfits = Parameters<typeof dressedId>[1];
+export interface ColosseumSeat {
+  readonly id: string;
+  readonly rank: RankId;
+  readonly row: number;
+  /** Where along the ring, in bays, and the whole bay that is in. */
+  readonly along: number;
+  readonly bay: number;
+  readonly at: Point3;
+  readonly heading: number;
+  readonly step: number;
+  /** The arch of the outside wall this place is reached by, and the door to the seats. */
+  readonly arch: number;
+  readonly door: SeatDoor | undefined;
+}
+interface House {
+  readonly site: ColosseumSite; readonly seats: readonly ColosseumSeat[]; readonly shell: VenueShellOf;
+  /** The minute each sets out for the arch, and the minute each is back in the square. */
+  readonly come: Float64Array; readonly go: Float64Array;
+  readonly blocks: readonly Block[]; readonly square: StandsPart;
+}
+interface Block extends StandsPart { readonly places: readonly number[]; readonly corners: readonly Point3[]; readonly offset: number }
+
+/** Metres of bench for one place, the share of places taken by rank, and how far out in the square a way begins. */
+const PLACE = .62, SQUARE = 24;
+const TAKEN: Readonly<Record<Rank["id"], number>> = { podium: .6, first: .4, second: .34, third: .3, wood: .27 };
+/** What the people of a rank wear, each dress with its share, and whether they are men or women. */
+const WEARS: Readonly<Record<RankId, readonly [readonly (readonly [Outfits[number], number])[], Body]>> = {
+  box: [[["toga", 1]], "man"], podium: [[["toga", 1]], "man"], first: [[["toga", .65], ["tunica-citizen", .35]], "man"],
+  second: [[["toga", .35], ["tunica-citizen", .25], ["tunica-opifex", .25], ["worker-cloak", .15]], "man"],
+  third: [[["tunica-poor", .35], ["tunica-opifex", .3], ["tunica-servus", .2], ["worker-cloak", .15]], "man"], wood: [[["tunica-femina", .6], ["stola-palla", .4]], "woman"],
+};
+/** No way is longer than this, metres: who set out that long ago has arrived. */
+export const LONGEST = 115;
+/** How many files pass one arch, coming and going. */
+const FILES = 14, LONGEST_MIN = LONGEST / WALK_PACE_M, FILE_MIN = 1.05 / WALK_PACE_M;
+
+const apart = (a: number, b: number): number => { const d = Math.abs(a - b) % BAYS; return Math.min(d, BAYS - d); };
+const nearest = <T>(list: readonly T[], bay: number, of: (item: T) => number): T => list.reduce((best, item) => (apart(of(item), bay) < apart(of(best), bay) ? item : best));
+
+/** The door that serves a place, and the stairs taken from there. Rows below a cutting fill from it, those beside it and
+ * above from the walkway behind them, and nobody walks along a row across a cutting. */
+export function wayIn(rank: Rank, row: number, bay: number): { readonly door: SeatDoor; readonly aisle: number } {
+  const own = SEAT_DOORS.filter((d) => d.serves === rank.id), cuts = own.filter((d) => d.kind === "slope");
+  if (rank.id === "podium" || rank.id === "third" || rank.id === "wood") { const door = nearest(own, bay, (d) => d.bay); return { door, aisle: door.bay }; }
+  const first = cuttingAt(rank, cuts[0]!.bay)!.row;
+  if (row < first) { const door = nearest(cuts, bay, (d) => d.bay); return { door, aisle: door.bay }; }
+  const beside = row < first + CUT_ROWS, blocked = (aisle: number): boolean => beside && cuts.some((d) => apart(d.bay, aisle) + apart(d.bay, bay) <= apart(aisle, bay) + .01);
+  const aisle = nearest(AISLES[rank.id].filter((a) => !blocked(a)), bay, (a) => a);
+  return { door: nearest(own.filter((d) => d.kind === "wall"), aisle, (d) => d.bay), aisle };
+}
+
+/** Where the feet of someone on a row are, metres. */
+const footAt = (rank: Rank, row: number): number => (row ? rowAt(rank, row - 1).height : rank.height[0]);
+const seatRadius = (rank: Rank, row: number): number => rowAt(rank, row).radius + .24;
+
+function seatsOf(site: ColosseumSite): ColosseumSeat[] {
+  const seats: ColosseumSeat[] = [];
+  const look = (bay: number): number => { const [nx, nz] = site.outward(bay, depthOf(40)); return Math.atan2(-nz, -nx); };
+  for (const rank of RANKS) for (let row = 0; row < rank.rows; row++) {
+    const { height } = rowAt(rank, row), radius = seatRadius(rank, row), depth = depthOf(radius);
+    for (let bay = 0; bay < BAYS; bay++) {
+      const a = site.at(bay - .5, depth, 0), b = site.at(bay + .5, depth, 0), wide = Math.hypot(b[0] - a[0], b[2] - a[2]) * M, count = Math.floor(wide / PLACE);
+      const cut = cuttingAt(rank, bay), open = cut && row >= cut.row && row < cut.row + CUT_ROWS ? CUT_HALF + .3 : 0;
+      for (let k = 0; k < count; k++) {
+        const s = (k + .5) / count - .5, along = bay + s, id = `colosseum.${rank.id}.${row}.${bay}.${k}`;
+        // Friends and households sit together.
+        if (hash01(`${rank.id}.${row}.${bay}.${k >> 2}`, 5) * .55 + hash01(id) * .45 > .5 + (TAKEN[rank.id] - .5) * .8) continue;
+        if (Math.abs(s) * wide < open || AISLES[rank.id].some((aisle) => apart(aisle, along) * wide < .85) || inBox(rank, row, along, wide)) continue;
+        const { door } = wayIn(rank, row, along);
+        seats.push({ id, rank: rank.id, row, along, bay, at: site.at(along, depth, height), heading: look(along), step: (height - footAt(rank, row)) / M, door, arch: nearest(ENTRY_BAYS[rank.id], door.bay, (e) => e) });
+      }
+    }
+  }
+  for (const gate of [GATE.emperor, GATE.giver]) (gate === GATE.emperor ? [0, -2.4, 2.4, -4.2, 4.2] : [0, -1.9, 1.9]).forEach((s, k) => {
+    const [x, y, z] = site.at(gate, depthOf(PODIUM.front + 3.5), 4.3 + .5 + (k ? 0 : .3)), [nx, nz] = site.outward(gate);
+    seats.push({ id: `colosseum.box.${gate}.${k}`, rank: "box", row: 0, along: gate, bay: gate, at: [x - nz * s / M, y, z + nx * s / M], heading: look(gate), step: .45 / M, door: undefined, arch: gate });
+  });
+  return seats;
+}
+/** The two boxes stand on the lowest rows. */
+const inBox = (rank: Rank, row: number, along: number, wide: number): boolean =>
+  rowAt(rank, row).radius < 31.6 && [GATE.emperor, GATE.giver].some((gate) => apart(gate, along) * wide < 7.4);
+
+/** The whole way of one place, from the square to the row. */
+export function wayOfSeat(site: ColosseumSite, seat: ColosseumSeat): Way {
+  const { arch } = seat, outside: Point3[] = [], lane = (hash01(seat.id, 9) - .5) * .22;
+  for (let out = SQUARE; out > 6; out -= 3) outside.push(site.at(arch + lane, -out, site.ground(arch, -out)));
+  // Up the steps at the foot of the wall, as many as there are.
+  const low = Math.min(0, site.ground(arch, -5)), run = Math.max(.1, -low / .3 * .42);
+  outside.push(site.at(arch + lane, -(1.5 + run), low), site.at(arch + lane, -1.5, 0), site.at(arch + lane, PASSAGE, 0));
+  const inside: Point3[] = [], { door } = seat, rank = RANKS.find((r) => r.id === seat.rank);
+  if (door && rank) {
+    const { aisle } = wayIn(rank, seat.row, seat.along), wall = door.kind === "wall", p = (bay: number, radius: number, h: number): void => { inside.push(site.at(bay, depthOf(radius), h)); };
+    p(door.bay, wall ? door.radius : cuttingEnd(door), door.floor);
+    if (wall) {
+      const walk = door.radius - (rank.id === "third" ? .3 : .8), turn = aisle - door.bay, way = turn > BAYS / 2 ? turn - BAYS : turn < -BAYS / 2 ? turn + BAYS : turn;
+      for (let i = 0, n = Math.max(1, Math.ceil(Math.abs(way) * 2)); i <= n; i++) p(door.bay + way * i / n, walk, door.floor);
+    } else p(aisle, door.radius, door.floor);
+    const last = wall ? rank.rows - 1 : Math.max(seat.row, (cuttingAt(rank, door.bay)?.row ?? rank.rows) - 1);
+    for (let row = last; row >= seat.row; row--) p(aisle, rowAt(rank, row).radius - .15, footAt(rank, row));
+    const turn = seat.along - aisle, way = turn > BAYS / 2 ? turn - BAYS : turn < -BAYS / 2 ? turn + BAYS : turn;
+    for (let i = 1, n = Math.max(1, Math.ceil(Math.abs(way) * 2)); i <= n; i++) p(aisle + way * i / n, rowAt(rank, seat.row).radius - .15, footAt(rank, seat.row));
+  } else inside.push(site.at(arch, depthOf(PODIUM.front + 6.6), 4.3), [seat.at[0], seat.at[1] - seat.step, seat.at[2]]);
+  return wayOf([leg(outside), leg([outside.at(-1)!, inside[0]!], { hidden: true }), leg(inside, { walled: true })]);
+}
+
+const houses = new WeakMap<MapBuilding, House>();
+function houseOf(map: CityMap, b: MapBuilding): House {
+  const hit = houses.get(b);
+  if (hit) return hit;
+  const site = colosseumSite(map, b), seats = seatsOf(site), n = seats.length, come = new Float64Array(n), go = new Float64Array(n);
+  const lines = new Map<number, number[]>(), groups = new Map<string, number[]>(), 
+    // People come in company: at each arch a file of them, one file after another through the morning.
+    turn = (i: number): number => (Math.floor((i * .618034) % 1 * FILES) + (seats[i]!.arch * .618034) % 1) / FILES;
+  seats.forEach((s, i) => {
+    for (const [group, key] of [[lines, s.arch], [groups, `${s.rank}.${Math.floor(s.bay / 4)}`]] as [Map<unknown, number[]>, unknown][]) { const list = group.get(key); if (list) list.push(i); else group.set(key, [i]); }
+  });
+  // At one arch each has a turn, a step behind the one before.
+  const queue = (line: readonly number[], from: number, to: number, minutes: Float64Array): void => {
+    let last = -Infinity;
+    for (const i of [...line].sort((p, q) => turn(p) - turn(q))) minutes[i] = last = Math.max(from + turn(i) * (to - from), last + FILE_MIN);
+  };
+  for (const line of lines.values()) { queue(line, ROME_SHOW.open, ROME_SHOW.full - LONGEST_MIN, come); queue(line, ROME_SHOW.leave + LONGEST_MIN, ROME_SHOW.end, go); }
+  const blocks = [...groups.values()].map((places, k): Block => ({ ...around(places.map((i) => seats[i]!.at)), places, corners: [seats[places[0]!]!.at, seats[places.at(-1)!]!.at], offset: (k * .618) % 1 }));
+  const { frame, y0 } = site, { a, b: short } = axes(0);
+  const house: House = { site, seats, come, go, blocks, square: { at: site.put(0, 0, 10), radius: (a + SQUARE) / M },
+    shell: [frame.cx, frame.cz, a / M, y0 + TOP / M, frame.u[0]!, frame.u[1]!, a / short] };
+  houses.set(b, house);
+  return house;
+}
+function around(points: readonly Point3[]): StandsPart {
+  const low = [0, 1, 2].map((k) => points.reduce((v, p) => Math.min(v, p[k]!), Infinity)), high = [0, 1, 2].map((k) => points.reduce((v, p) => Math.max(v, p[k]!), -Infinity));
+  return { at: [(low[0]! + high[0]!) / 2, (low[1]! + high[1]!) / 2, (low[2]! + high[2]!) / 2], radius: Math.hypot(high[0]! - low[0]!, high[1]! - low[1]!, high[2]! - low[2]!) / 2 + 1 };
+}
+
+export const colosseumSeating = (map: CityMap, b: MapBuilding): readonly ColosseumSeat[] => houseOf(map, b).seats;
+export const colosseumShell = (map: CityMap, b: MapBuilding): VenueShellOf => houseOf(map, b).shell;
+
+const names = new WeakMap<ColosseumSeat, string>();
+/** Who sits there: an id that wears the dress of the rank. */
+export function sitterOf(seat: ColosseumSeat): string {
+  let id = names.get(seat);
+  if (!id) {
+    const [wears, body] = WEARS[seat.rank];
+    let share = hash01(seat.id, 3);
+    const [dress] = wears.find(([, part]) => (share -= part) < 0) ?? wears[0]!;
+    names.set(seat, id = dressedId(seat.id, [dress], body));
+  }
+  return id;
+}
+
+/** Between bouts many stand up for a moment, and a few do at any time. */
+const BOUT_MIN = 15, STAND_AHEAD = .3 / M;
+function standsUp(seat: ColosseumSeat, i: number, minute: number): "cheer" | "applaud" | undefined {
+  if (minute < ROME_SHOW.full || minute >= ROME_SHOW.leave || seat.rank === "box") return undefined;
+  const into = minute % BOUT_MIN, end = into > 12.6 && into < 14, spell = end ? 0 : Math.floor(minute / 1.9 + (i % 7) / 7);
+  return hash01(`${i >> 2}.${spell}.up`) * .6 + hash01(`${i}.${spell}.up`) * .4 < (end ? .4 : .13) ? (i % 3 ? "cheer" : "applaud") : undefined;
+}
+
+const seated = new WeakMap<ColosseumSeat, Spectator>(), ways = new WeakMap<ColosseumSeat, Way>();
+type Emit = (person: Spectator, seat: ColosseumSeat) => void;
+export interface HouseView { sees(part: StandsPart): boolean; seesPoint?(x: number, y: number, z: number): boolean; whole?(block: Block, moment: number, people: (emit: Emit) => void): boolean }
+
+/** Hands everybody at this minute to `emit`: on the way in, on their seat, on the way out. */
+export function colosseumPeople(map: CityMap, b: MapBuilding, minute: number, emit: Emit, view: HouseView = { sees: () => true }): void {
+  if (minute < ROME_SHOW.open || minute > ROME_SHOW.end + 1) return;
+  const { site, seats, come, go, blocks, square } = houseOf(map, b), pace = WALK_PACE_M / M;
+  if (!view.sees(square)) return;
+  const place = (i: number, to: Emit): void => {
+    const seat = seats[i]!, act = standsUp(seat, i, minute);
+    if (act) { const [x, y, z] = seat.at; to({ index: i, at: [x + Math.cos(seat.heading) * STAND_AHEAD, y - seat.step, z + Math.sin(seat.heading) * STAND_AHEAD], heading: seat.heading, activity: act, walled: true }, seat); return; }
+    let person = seated.get(seat);
+    if (!person) seated.set(seat, person = { index: i, at: seat.at, heading: seat.heading, posture: "seated", activity: "listening", step: seat.step, walled: true });
+    to(person, seat);
+  };
+  for (const block of blocks) {
+    const moment = Math.floor(minute * 8 + block.offset), steady: number[] = [], inView = view.sees(block);
+    for (const i of block.places) {
+      const since = minute - come[i]!, left = go[i]! - minute;
+      if (since < 0 || left < 0) continue;
+      const going = left < since, d = Math.min(since, left) * pace;
+      if (d >= LONGEST / M) { steady.push(i); continue; }
+      const seat = seats[i]!;
+      let way = ways.get(seat);
+      if (!way) ways.set(seat, way = wayOfSeat(site, seat));
+      if (d >= way.length) { if (inView) place(i, emit); continue; }
+      const spot = alongWay(way, going ? way.length - d : d, going, view.seesPoint);
+      if (spot) emit({ index: i, ...spot, ...(going && { stride: -d }) }, seat);
+    }
+    if (inView && steady.length && !(steady.length === block.places.length && view.whole?.(block, moment, (to) => { for (const i of steady) place(i, to); }))) for (const i of steady) place(i, emit);
+  }
+}

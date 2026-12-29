@@ -5,6 +5,7 @@
 // Walls still go through the facade shader, which draws a far wall as its windows' average colour, so the whole city
 // keeps its look and its lights after dusk when the nearer levels take over.
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
+import { shaderHeight } from "../layout/surveyed-fronts.ts";
 import { simplerRoof } from "../layout/city-map-roof-model.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
@@ -13,7 +14,7 @@ import { facadeWall } from "./city-backdrop-facades.ts";
 import { hashOf, triangulate, wallLight, type BackdropSink, type FacadeSink } from "./city-backdrop-sink.ts";
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
 import { shellOf, type OutlineOf } from "./city-backdrop-buildings.ts";
-import { drawRealRoof, realRoofBreaks, realRoofRun } from "./city-backdrop-real-roofs.ts";
+import { drawRealRoofInSteps, realRoofBreaks, realRoofRun } from "./city-backdrop-real-roofs.ts";
 import { plainCovers } from "./city-roof-covers.ts";
 
 // How far an inward-cut corner may stray from the chord between its neighbours, in units (~1 px at HOUSES_FROM),
@@ -134,9 +135,9 @@ export function* drawBlocksInSteps(sink: BackdropSink, facades: FacadeSink, buil
       for (let i = 0; i < ring.length; i++) {
         const a = ring[i]!, b = ring[(i + 1) % ring.length]!, dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
         if (length < 1e-6) continue;
-        const shade = light * wallLight(dz / length, -dx / length), { bay, code } = facadeWall(shell.style, seed, length, size, shade, false);
+        const shade = light * wallLight(dz / length, -dx / length), { bay, code } = facadeWall(shell.style, seed, length, size, shade, false, shell.grid?.bay);
         const vertex = (p: Point2, y: number, roof: number): void =>
-          facades.vertex(p[0], y, p[1], shell.wall, shade, Math.hypot(p[0] - a[0], p[1] - a[1]) / bay, y - floor, roof - floor, code, shell.wallFinish);
+          facades.vertex(p[0], y, p[1], shell.wall, shade, Math.hypot(p[0] - a[0], p[1] - a[1]) / bay, shaderHeight(shell.grid, y - floor), shaderHeight(shell.grid, roof - floor), code, shell.wallFinish);
         // Up to the real roof's line where the building has one, else to its top.
         const points = model ? realRoofBreaks(model, a, b) : [a, b];
         for (let k = 0; k + 1 < points.length; k++) {
@@ -151,7 +152,7 @@ export function* drawBlocksInSteps(sink: BackdropSink, facades: FacadeSink, buil
       }
     }
     if (map?.hasTerrain) drawBuildingPlinth(facades, rings, floor, seed, map);
-    if (model) drawRealRoof(sink, model, rings, shell.wall, shell.covers ?? plainCovers(shell.roof));
+    if (model) yield* drawRealRoofInSteps(sink, model, rings, shell.wall, shell.covers ?? plainCovers(shell.roof));
     else for (const [a, b, c] of triangulate(rings)) sink.triangle([a[0], top, a[1]], [b[0], top, b[1]], [c[0], top, c[1]], shell.roof);
     spans.set(building.index, [flats, sink.floats / 6, walls, facades.floats / 10]);
   }

@@ -24,6 +24,7 @@ import { cityPalette } from "./city-palettes.ts";
 import { surfaceOf } from "../../../shared/three/index.ts";
 import { onTramBed } from "./city-tram-beds.ts";
 import { kerbBollards, linesKerbs } from "./city-detail-kerb-bollards.ts";
+import { postHitsAmsterdamCar } from "./city-street-props.ts";
 
 export interface WayProfile {
   // Half the carriageway (or path) width, in units.
@@ -217,7 +218,7 @@ function kerbFaces(sink: BackdropSink, index: DetailIndex, n: number, profile: W
             const dh = index.map.hasTerrain ? index.map.groundOffset((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2) + lift : 0;
             drawFace(p0, p1);
             if (raised) ancientKerbs(sink, index, index.ways[n]?.name, p0, p1, side);
-            if (bollards) kerbBollards(sink, p0, p1, o, topY + dh, ...bollards, (x, z) => index.inBuilding(x, z));
+            if (bollards) kerbBollards(sink, p0, p1, o, topY + dh, ...bollards, (x, z) => index.inBuilding(x, z) || postHitsAmsterdamCar(sink, index.map, x, z));
             from = -1;
           }
         }

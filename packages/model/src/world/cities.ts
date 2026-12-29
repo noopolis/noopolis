@@ -192,6 +192,11 @@ const stretchSchema = z.union([
 ]);
 export type CityStretch = z.infer<typeof stretchSchema>;
 
+// The number plates of the city's cars: their colour, and the blue strip at the left or at both ends where they have one.
+// They never carry a number. A city without the entry has the yellow plates of the vehicle models.
+const platesSchema = z.strictObject({ color: hexColor, strip: z.enum(["left", "both"]).optional() });
+export type CityPlates = z.infer<typeof platesSchema>;
+
 const roadVehicleStyleSchema = z.strictObject({
   carForm: z.enum(["kei", "hatchback", "compact-hatchback", "sedan"]),
   carPalette: z.array(hexColor).min(1),
@@ -295,6 +300,8 @@ export const cityDefinitionSchema = z.strictObject({
     // A 3D building model whose LoD2.2 roofs replace the guessed ones (scripts/city-roofs-fetch.ts, city-map-bake-roofs.ts):
     // the 3D BAG's tile index (its WFS), the OpenStreetMap tag naming each building's id in it, and the credit its licence asks for.
     roofModel: z.strictObject({ source: z.literal("3dbag"), tiles: z.url(), idTag: z.string().min(1), attribution: z.string().min(1) }).optional(),
+    // The city's surveyed roof faces (cities/<id>/roof-faces.json), drawn in the Detailed look only.
+    roofFaces: z.literal(true).optional(),
     // A city too large for one file bakes into square pages of `size` units on a grid from the extent's near left
     // corner, each under `maxBytes`, with a whole-city overview under `overviewBytes` (docs/cities.md, "Paged cities").
     pages: z.strictObject({
@@ -312,6 +319,7 @@ export const cityDefinitionSchema = z.strictObject({
   typologies: z.array(typologySchema),
   roofs: roofsSchema.optional(),
   streetscape: streetscapeSchema.optional(),
+  plates: platesSchema.optional(),
   terrain: cityTerrainSchema.optional(),
   // Canals cut below the street: how far, in metres, the water lies under the quay's top.
   canals: z.strictObject({ quayDropM: z.number().min(0).max(5) }).optional(),

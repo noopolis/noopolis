@@ -360,7 +360,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     const stride = pose.stride;
     if (body?.look?.look === "person" && !body.idle && mode === "walk")
       body.passing = pose.passing ?? (typeof stride === "number" ? Math.cos(walkPhaseFromDistance(stride, scale)) : 0);
-    const distance = pose.groundDistance ?? stride, look = body?.look;
+    const distance = pose.groundDistance ?? stride, look = body?.look; if (body && distance !== undefined) body.stride = distance;
     const gaitStep = distance !== undefined && (look?.look === "horse" || look?.look === "dog" || look?.look === "cat")
       ? animalStep(distance, scale, look.mid.idleFrame?.[3] ?? .3, look.mid.gait?.[1])
       : typeof pose.step === "number" && Number.isFinite(pose.step) ? pose.step

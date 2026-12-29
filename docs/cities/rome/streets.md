@@ -121,6 +121,29 @@ The Circus north road now meets the Circus at its north-east bend, between the S
 5. Aventine, Emporium, Testaccio and Piscina Publica streets, plazas, monuments and the southern Aurelian Wall circuit (Porta Ostiensis and Porta Ardeatina) are now built in `city-map-bake-rome-aventine-{streets,monuments}.ts` (see [aventine.md](aventine.md)).
 6. Caelian, Lateran and Porta Capena streets, monuments and the Aurelian Wall reach with Porta Metronia, Porta Asinaria, Porta Latina and Porta Appia are built in `city-map-bake-rome-caelian-{data,streets,monuments}.ts` (see [caelian.md](caelian.md)).
 7. Esquiline Part A (Colosseum valley, Velia, Oppian and Subura) monuments, streets, Via Labicana and Vicus Capitis Africae are built in `city-map-bake-rome-esquiline-{data,streets,monuments}.ts` (see [esquiline.md](esquiline.md)); Part B (Esquiline plateau, gardens and Sessorium) is built in `city-map-bake-rome-esquiline-b-{data,streets,monuments}.ts`.
+8. Quirinal, Viminal, Pincian and Via Lata (Regiones VI and VII) monuments, streets and walls are built in `city-map-bake-rome-quirinal-{data,streets,monuments}.ts` (see [quirinal.md](quirinal.md)).
 
 Society text no longer names removed streets: homes use Via Aurelia, Caput Africae (a Regio II locality near the
 Ludus Magnus, Platner) or a plain description, and the night windows drop Via Triumphalis.
+
+## The arches
+
+`rome-triumphal-arches.ts` draws the Arch of Constantine after the monument that stands (25.7 by 7.4 m, 21 m high; bays of
+6.5 and 3.4 m; four free Corinthian columns of giallo antico on each face; Hadrian's roundels on porphyry; the frieze of
+AD 312; eight Dacians; eight panels of Marcus Aurelius; the dedication *CIL* VI 1139, shortened). The Arcus Novus and the
+Arch of Claudius are known from carved pieces, a drawing and the inscription *CIL* VI 920: their single bay, paired columns
+and panels are a reconstruction with the same parts.
+
+## Open ground
+
+`city-map-bake-rome-infill.ts` parcels out the ground the streets and blocks leave open: houses near a street, workshops with
+yards, walled kitchen gardens and paved yards. The plots are typical, not attested, and carry no name. The Forum valley and
+the Palatine are left out (`INFILL_OTHER_AREAS`): their open ground belongs to monuments still to be built.
+
+## People
+
+The city inside the wall holds 500,000 statistical inhabitants (`packages/registry/populations/imperial-rome`, the lower
+figure of the usual range). Market, midday meal, errands, baths and dinners spread over the day, so between 07:30 and 18:00 at
+least 3% are always under way (`live-rhythm.test.ts`). Four public gardens are places of their own: the groves round the
+Mausoleum of Augustus (Suetonius, *Augustus* 100), the Horti Caesaris (left to the people by Caesar, Suetonius, *Julius*
+83), the Horti Maecenatis and the Campus Esquilinus (Horace, *Satires* 1.8.14).

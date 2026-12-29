@@ -98,6 +98,16 @@ describe("MapTiles", () => {
     expect(draw(45).tiles.map(tile => tile.column)).toEqual([4]);
   });
 
+  it("builds the tiles of a level that goes first before the rest and past a full budget", () => {
+    const seen = (first: boolean): string[] => {
+      const log: string[] = [], tiles = new MapTiles(square([level("detail", 10, 0, log, 100), level("photo", 100, 0, log, 10, { first })]), { budget: 150, slice: 1e9 });
+      settle(tiles, plan(10, 55, 55));
+      return log;
+    };
+    expect(seen(false)).not.toContain("photo:0,0");
+    expect(seen(true)[0]).toBe("photo:0,0");
+  });
+
   it("builds the walking destination on approach and keeps detail behind the eye for a turn", () => {
     const log: string[] = [], tiles = new MapTiles(square([level("detail", 10, 20, log)]), { slice: 1e9, idle: 0 });
     const eye: AxisView = { ...plan(1, 0, 0), perspective: { eye: [55, 80, 55], focal: 100, near: .1, far: 90, walkingTo: [55, 1, 55] } };

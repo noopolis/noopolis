@@ -4,8 +4,9 @@
 // draws first, layer by layer (scene-renderer.ts), so surfaces meet without fighting for depth. A ground vertex has
 // seven floats: position, colour, surface (its code plus the laying angle over pi as the fraction). No three.js here.
 
-import { ancientGroundChunk, ancientUniforms } from "./ancient-ground-chunks.ts";
-import { groundDetailChunk } from "./ground-detail-chunks.ts";
+import { ancientGroundChunk, ancientUniforms, romeGroundChunk, romeGroundState } from "./ancient-ground-chunks.ts";
+import { brickSize, groundDetailChunk } from "./ground-detail-chunks.ts";
+import { groundGlowChunk, groundLampChunk, groundWarmChunk, lampFieldChunk } from "./lamp-field.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
@@ -41,8 +42,7 @@ const buildGroundVertex = (withNormals: boolean): string => `precision highp flo
 in vec3 position;
 in vec3 color;
 in float surface;${withNormals ? "\nin vec3 normal;" : ""}
-uniform mat4 projectionMatrix; ${eyeDepthUniform}
-uniform mat4 modelMatrix;
+uniform mat4 projectionMatrix; uniform mat4 modelMatrix; ${eyeDepthUniform}
 out vec3 albedo;
 out vec3 world;${withNormals ? "\nout vec3 vNormal;\nout float waterCoverage;" : ""}
 out float wheelOffset;
@@ -62,8 +62,7 @@ void main(){
     wheelOffset=(fract(surface)-.5)*16.;
     grain=vec2(1.,0.);
   }
-  albedo=color;
-  world=position;${withNormals ? "\n  vNormal=normal;" : ""}
+  albedo=color; world=position;${withNormals ? "\n  vNormal=normal;" : ""}
   skyVertex(position);
   sunVertex(position);
   gl_Position=projectionMatrix*modelMatrix*vec4(position,1.); ${eyeDepth}
@@ -75,6 +74,7 @@ export const groundTerrainVertexShader = buildGroundVertex(true);
 // Sizes in units (2.4 m), drawn somewhat over life size so they read from the street view: clinker 40 x 20 cm,
 // sidewalk tiles 43 cm, setts 26 cm, kerb stones a metre.
 function buildGroundFragmentShader(withNormals: boolean, detailed: boolean): string {
+  const brick = brickSize(detailed);
   return `precision highp float;
 in vec3 albedo;
 in vec3 world;${withNormals ? "\nin vec3 vNormal;\nin float waterCoverage;" : ""}
@@ -87,7 +87,7 @@ uniform vec2 viewAway;
 uniform float viewTilt;
 out vec4 fragColor;
 ${skyFragmentChunk(true)}
-${lightChunk(true)}
+${lightChunk(true)}${detailed ? "\n" + lampFieldChunk : ""}
 ${sunFragmentChunk()}
 ${detailed ? groundDetailChunk : ""}
 float hash(vec2 p){
@@ -138,9 +138,9 @@ vec3 basoli(vec2 p,float s){
 // How a pattern of cells this big fades into its average as the pixel grows.
 float sharp(float cell,float pixel){return 1.-smoothstep(.25*cell,.9*cell,pixel);}
 ${streetUniforms}
-${ancientUniforms}
+${ancientUniforms}${detailed ? romeGroundState : ""}
 #ifndef MODERN_ONLY
-${ancientGroundChunk}
+${ancientGroundChunk}${detailed ? romeGroundChunk : ""}
 #endif
 #ifndef ANCIENT_ONLY
 ${pavingChunk}
@@ -178,13 +178,13 @@ vec2 mirrored(vec2 p,float px,float y){
 void main(){
   vec2 p=world.xz,u=vec2(dot(p,grain),dot(p,vec2(-grain.y,grain.x)));
   float px=max(length(fwidth(p)),1e-4);
-  vec3 c=albedo;
+  vec3 c=albedo;${detailed ? " c=streetColour(c,code);" : ""}
   // Grain finer than a pixel is left out: it would only shimmer.
   float n=noise(p*1.7),fine=px<.06?mix(noise(p*23.),.5,smoothstep(.02,.06,px)):.5;
   float waveDx=0.,waveDz=0.,shade=.5;
 ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal/lenN:vec3(0.,1.,0.);" : "  vec3 rawN=cross(dFdx(world)*512.,dFdy(world)*512.);\n  float lenN=length(rawN);\n  vec3 groundN=lenN>1e-6?(rawN.y<0.?-rawN:rawN)/lenN:vec3(0.,1.,0.);"}
 #ifndef MODERN_ONLY
-  if(ancientMaterial>.5&&!(code>.5&&code<1.5)){
+${detailed ? "  if(ancientMaterial>.5&&ancientMaterial<1.5)c=romeGround(c,code,u,p,px,groundN);\n  if(!romePaved)" : "  "}if(ancientMaterial>.5&&!(code>.5&&code<1.5)){
     c=ancientGround(c,code,u,p,px,n,groundN);
   }else
 #endif
@@ -242,25 +242,25 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
   }else if(streetFinish&&(code<12.5||abs(code-14.)<.5||abs(code-17.)<.5)){
     c=paving(c,u,p,px,n);
   }else if(code<6.5){
-    vec3 b=bond(u,.11,1.2);
+    vec3 b=bond(u,${brick(".055", ".11")},1.2);
     float tone=hash(b.xy+7.);
-    c*=.84+.26*tone*sharp(.11,px)+.06*n;
-    c*=1.-.45*joint(b.z,.008,px)*sharp(.09,px);
+    c*=.84+.26*tone*sharp(${brick(".055", ".11")},px)+.06*n;
+    c*=1.-.45*joint(b.z,${brick(".0038", ".008")},px)*sharp(${brick(".045", ".09")},px);
   }else if(code<7.5){
-    vec3 b=herring(vec2(u.x+u.y,u.y-u.x)*.7071,.085);
+    vec3 b=herring(vec2(u.x+u.y,u.y-u.x)*.7071,${brick(".0417", ".085")});
     float tone=hash(b.xy*1.7+3.);
-    c*=.86+.24*tone*sharp(.085,px)+.05*n;
-    c*=1.-.5*joint(b.z,.007,px)*sharp(.07,px);
+    c*=.86+.24*tone*sharp(${brick(".0417", ".085")},px)+.05*n;
+    c*=1.-.5*joint(b.z,${brick(".0028", ".007")},px)*sharp(${brick(".034", ".07")},px);
   }else if(code<9.5){
     float repair=smoothstep(.55,.75,noise(p*.6));
     c*=.95+.05*n+.07*(fine-.5)-.05*repair;
     c*=1.+(.12*hash(p*60.)-.06)*sharp(.02,px);
   }else if(code<10.5){
-    vec2 q=u/.18,f=fract(q);
+    vec2 q=u/${brick(".125", ".18")},f=fract(q);
     float tone=hash(floor(q)+19.);
-    c*=.91+.12*tone*sharp(.18,px)+.04*n;
-    vec2 e=min(f,1.-f)*.18;
-    c*=1.-.4*joint(min(e.x,e.y),.006,px)*sharp(.14,px);
+    c*=.91+.12*tone*sharp(${brick(".125", ".18")},px)+.04*n;
+    vec2 e=min(f,1.-f)*${brick(".125", ".18")};
+    c*=1.-.4*joint(min(e.x,e.y),${brick(".0032", ".006")},px)*sharp(${brick(".0975", ".14")},px);
   }else if(code<11.5){
     float q=u.x/.42,e=min(fract(q),1.-fract(q))*.42;
     c*=.95+.08*hash(vec2(floor(q),3.))+.04*fine;
@@ -321,10 +321,10 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     c*=1.-.42*joint(b.z,.016,px)*sharp(.58,px);
   }
 #endif
-  ${detailed ? `float obs=1.-smoothstep(.08,.30,px);
+  ${detailed ? `DARK_BRICKS float obs=1.-smoothstep(.08,.30,px);
   vec3 surfN=vec3(0.,1.,0.);float surfRough=.85;
   // Generic sett and brick normal maps would emboss a second, rectangular grid across the lava.
-  if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough);` : ""}
+  if(romePaved){surfN=romeN;surfRough=romeRough;}else if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough); JOINT_FLOOR` : ""}
   sunSmoothGround=ancientMaterial>2.5&&px<.08; if((sunkenCanal||planarWater)&&code==1.)sunSmoothGround=true;
   float shadowVis=1.;
   vec3 lit=sunShade(c,code>.5&&code<1.5?vec3(0.,1.,0.):groundN,true,shadowVis);
@@ -332,7 +332,7 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     float relief=1.+dot(surfN-vec3(0.,1.,0.),sunDir)*1.15*shadowVis*(1.-nightGlow);
     lit*=clamp(relief,.72,1.28);
   }` : ""}
-  vec2 lamp=lightAt(world);
+  vec2 lamp=lightAt(world);${detailed ? groundLampChunk : ""}
   if(code>.5&&code<1.5${withNormals ? "||waterCoverage>0." : ""}){${withNormals ? `
     // Preserve the actual ground lighting under partial reflections. A
     // replacement colour would disagree with the adjacent dry triangle.
@@ -361,7 +361,7 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     }${withNormals ? `
     if(code!=1.) lit=mix(dry,lit,waterCoverage);` : ""}
   }
-  lit+=c*(lampLight(lamp)+responseLight(world))*nightGlow;
+  lit+=c*(lampLight(lamp)+responseLight(world))*nightGlow;${detailed ? groundGlowChunk : ""}
   if((code>22.5||(code>19.5&&code<20.5&&world.y>2.5))&&nightGlow>0.)lit+=c*vec3(.84,.68,.36)*(.80+.20*cos(u.x*2.154)*(.65+.35*cos(u.y*1.45)))*nightGlow;
   // Roll off strong glints and lamplight after lighting, retaining the colour of the stone.
   if(streetFinish&&(code==1.||(code>=6.&&code<=12.)||code==14.||code==17.)){
@@ -369,7 +369,7 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     // cooled with the lamps it would vanish from the paving.
     vec3 accent=code!=1.?c*accentLight(lamp)*nightGlow:vec3(0.);
     lit-=accent;
-    if(code!=1.)lit*=mix(vec3(1.),vec3(.56,.68,.82),clamp(nightGlow,0.,1.));
+    if(code!=1.)lit*=mix(vec3(1.),vec3(.56,.68,.82),clamp(nightGlow,0.,1.));${detailed ? groundWarmChunk : ""}
     float peak=max(lit.r,max(lit.g,lit.b));
     // Night bloom adds the lamp halo later. Leave it room on lit paving.
     float knee=code==1.?.76:mix(.76,.48,nightGlow);

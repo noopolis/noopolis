@@ -5,15 +5,15 @@ import { prepareStreetTexture } from "../three/index.ts";
 import type { Vec3, SceneCamera, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
 import { frameWork, renderLook, type Steps } from "../../core/index.ts";
 import type {
-  BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, HorizonDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, OpenWindows, Overlay, SceneMesh, TrafficItem, WarmHints,
+  BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, Figure, DotDraw, HorizonDraw, LandmarkGlbDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, OpenWindows, Overlay, SceneMesh, TrafficItem, WarmHints,
 } from "../three/index.ts";
 import {
-  largeFloorFaces, visibleSpans, type BackdropFocus, drawTrafficOpacity, bodyBuildBudget, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, terrainGroundFloats, vehicleFrame,
+  idleTime, landmarkState, largeFloorFaces, libraryPeople, libraryWaiting, loadedPeople, motionTick, requestLibrary, splitFigures, visibleSpans, type BackdropFocus, drawTrafficOpacity, bodyBuildBudget, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, terrainGroundFloats, vehicleFrame,
 } from "../three/index.ts";
 import { atmosphereOrder, bakeBones, packRig, trafficVisible } from "../layout/index.ts";
 import { citySoftwarePainter } from "./city-software-painter.ts";
 import { backdropPainter } from "./backdrop-painter.ts";
-import { cullBaseSpans, intersectSpans } from "./base-cull.ts";
+import { cullBaseSpans, intersectSpans, skylineReach } from "./base-cull.ts";
 import { waterFrame } from "./water-frame.ts";
 
 export type { DistrictScene, DistrictTitle, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/index.ts";
@@ -37,6 +37,15 @@ export interface PaintInput {
   openWindows?: OpenWindows | null | undefined;
   // Figures of the scene mesh left out this frame: the glass of a home's window standing open.
   shut?: ReadonlySet<string> | undefined;
+  // Lazily loaded authored landmark GLBs and any coarse base-mesh spans they replace once ready.
+  landmarkModels?: readonly LandmarkGlbDraw[] | undefined;
+  // Where the library people are worn: world units a metre, and the crowd too small for bodies (library/crowd.ts).
+  people?: { readonly unit: number; readonly far: readonly Figure[] } | undefined;
+  replacedSpans?: readonly Span[] | undefined;
+  // Keys of the backdrop tile spans those landmark GLBs replace.
+  replacedKeys?: readonly number[] | undefined;
+  // Models that stand where those spans were; the version is another one for each model.
+  standIns?: readonly { readonly mesh: SceneMesh; readonly version: number }[] | undefined;
 }
 export interface ScenePainter {
   // Draws and returns whether an idle (breathing or working) robot is on screen.
@@ -61,6 +70,8 @@ export interface ScenePainter {
   memory(): GpuMemory | null;
   // People the last paint drew as their authored characters; none without WebGL.
   characters(): number;
+  // Whether a lazily loaded authored landmark GLB is ready on the GPU.
+  landmarkReady?(id: string): boolean;
   // What each body posed at home was drawn doing in the last paint, by body id.
   posed(): ReadonlyMap<string, PosedBody>;
   dispose(): void;
@@ -121,6 +132,7 @@ function lightingOf(value: unknown): SceneLighting {
   const sun = "sun" in value && isSunLight(value.sun) ? value.sun : undefined;
   const moon = "moon" in value && isMoonLight(value.moon) ? value.moon : undefined;
   const day = "day" in value && typeof value.day === "number" ? value.day : undefined;
+  const minute = "minute" in value && typeof value.minute === "number" ? value.minute : undefined;
   const sky = "sky" in value && isSkyLight(value.sky) ? value.sky : undefined;
   return {
     gain: [Number(gain[0]), Number(gain[1]), Number(gain[2])],
@@ -128,6 +140,7 @@ function lightingOf(value: unknown): SceneLighting {
     ...(sun ? { sun } : {}),
     ...(moon ? { moon } : {}),
     ...(day !== undefined ? { day } : {}),
+    ...(minute !== undefined ? { minute } : {}),
     ...(sky ? { sky } : {}),
   };
 }
@@ -186,7 +199,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       ? spansOf(mesh.figures, hidden, first, end).map(([from = 0, to = 0]): Span => [from, to]) : [[first, end]];
 
   return {
-    paint({ camera: c, ratio, mesh, overlay, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut }) {
+    paint({ camera: c, ratio, mesh, overlay, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys, standIns, people }) {
+      if (c.perspective) c.perspective.skyline = renderLook() === "detailed" ? skylineReach(mesh, c.perspective) : undefined;
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
       const weather = order.prepare(quality.weather ? atmosphere : null, c);
@@ -195,7 +209,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       // A figure at the window of a building drawn as a ghost (last frame's) would float in it.
       const standing = ghosted.size ? traffic?.filter((item) => item.standsOn === undefined || !ghosted.has(item.standsOn)) : traffic;
       const lit = lightingOf(lighting);
-      const fleet = vehicleFrame(standing, c, lit), cap = Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots);
+      const all = vehicleFrame(standing, c, lit, mesh.backdrop?.plates), loaded = people && loadedPeople(), split = people && libraryPeople(canvas) && splitFigures(all, people.unit);
+      const fleet = split ? split.rest as TrafficItem[] : all, cap = Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots);
       const bodies = frameWork("bodies", ms => bodyFrame(c, mesh, overlay, fleet, cap, selected, motion, Math.min(ms, bodyBuildBudget)));
       posed = bodies.acts;
       let far = extent(mesh);
@@ -217,6 +232,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         const holes: Span[] = cuts.map(cut => cut.span);
         if (overlay && (overlay.end ?? count) > (overlay.first ?? 0)) holes.push([overlay.first ?? 0, overlay.end ?? count]);
         if (fadedSpans?.length) holes.push(...fadedSpans);
+        if (replacedSpans?.length) holes.push(...replacedSpans);
         const rawSpans = spans(mesh, baseHidden, 0, count);
         const culled = cullBaseSpans(mesh, c, count, shadowSun);
         const kept = subtractSpans(intersectSpans(rawSpans, culled.visible), holes);
@@ -231,6 +247,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const layers: LayerDraw[] = [];
       if (!overlay?.replaceAll) for (const { span, height } of cuts)
         layers.push({ vertices: vertices(mesh), spans: spans(mesh, baseHidden, ...span), alpha: 1, bodies: [], cutHeight: height });
+      if (!overlay?.replaceAll) for (const { mesh: model, version } of standIns ?? [])
+        layers.push({ vertices: vertices(model), spans: [[0, model.vertexCount]], alpha: 1, bodies: [], version });
       for (const part of overlay?.layers ?? []) {
         const { mesh: model, alpha, first = 0, end = model.vertexCount } = part;
         if (alpha <= 0 || end <= first) continue;
@@ -257,16 +275,20 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const frame: SceneFrame = {
         view: c, reach: Math.max(far, districts?.extent ?? 0) + 2, ratio, lighting: lit,
         backdrop: backdrop.frame(mesh.backdrop ?? null, c, !overlay?.replaceAll, overlay?.id,
-          focus === undefined ? overlay?.focus : focus, sections, lit.day, lit.glow, shadowSun),
+          focus === undefined ? overlay?.focus : focus, sections, lit.day, lit.glow, shadowSun, replacedKeys),
         ...(groundCut && { groundCut }), base, districts: titled,
         traffic: moving, ...(dots && dots.count > 0 && { dots }), layers,
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
         water: waterFrame(traffic, motion, c),
+        ...(landmarkModels?.length && { landmarkModels }),
+        ...(loaded && { people: { library: loaded, figures: split ? split.figures.concat(people!.far) : [], seconds: idleTime(motion, motionTick(motion)) ?? 0 } }),
       };
       if (frame.backdrop && openWindows) frame.backdrop.openWindows = openWindows;
       renderer.paint(frame);
-      // Bodies still waiting for their detailed parts ask for another frame, as idle ones do.
-      return bodies.idleVisible || bodies.pending;
+      if (people && !loaded) requestLibrary();
+      const landmarksPending = !!landmarkModels?.some((m) => !renderer.landmarkReady?.(m.id) && landmarkState(m.id) !== "failed");
+      // Bodies or landmark GLBs still waiting to finish loading ask for another frame.
+      return bodies.idleVisible || bodies.pending || landmarksPending || !!frame.people?.moving || !!people && libraryWaiting();
     },
     surfaceAt: renderer.surfaceAt,
     prepare: renderer.prepare,
@@ -295,6 +317,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     },
     memory: renderer.memory,
     characters: renderer.characters,
+    ...(renderer.landmarkReady && { landmarkReady: renderer.landmarkReady }),
     posed: () => posed,
     dispose() {
       backdrop.clear();

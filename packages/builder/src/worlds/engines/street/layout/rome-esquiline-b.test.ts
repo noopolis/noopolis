@@ -51,7 +51,7 @@ const probes = (ring: readonly Point2[]): Point2[] => {
 
 test("Esquiline Part B is laid after Part A and moves no earlier building", () => {
   const map = cityMap("rome"), names = map.buildings.map((b) => b.name);
-  assert.deepEqual(map.districts, ["esquiline", "esquiline-b"]);
+  assert.deepEqual(map.districts?.slice(0, 2), ["esquiline", "esquiline-b"]);
   assert.equal(names.indexOf(SITES[0][0]), BASE_BUILDINGS_ESQUILINE_A);
   SITES.forEach(([name], i) => assert.equal(names[BASE_BUILDINGS_ESQUILINE_A + i], name));
   const staged = cityById("rome").areas.filter((a) => a.stage === "esquiline-b");
@@ -115,6 +115,8 @@ test("no Part B building stands inside another building, and none on a street", 
       if (o === b || (joined(b.name) && joined(o.name))) continue;
       const ring = o.rings[0]!;
       if (Math.hypot(ring[0]![0] - pts[0]![0], ring[0]![1] - pts[0]![1]) > 90) continue;
+      // A temple stands in the open court of its portico: the portico has it in its hole, not the other way round.
+      if (b.rings.slice(1).some((hole) => o.rings[0]!.every((p) => inside(p, hole)))) continue;
       if (pts.some((p) => inside(p, ring) && !o.rings.slice(1).some((hole) => inside(p, hole)))) hits.push(`${b.name ?? b.index} in ${o.name ?? o.index}`);
     }
   }

@@ -7,6 +7,8 @@ import type { Tray } from "./worn-look.ts";
 export interface RobotBody {
   waiting?: boolean | undefined;
   passing?: number | undefined;
+  /** The way walked so far, world units (library/figure.ts). */
+  stride?: number | undefined;
   id?: string | undefined;
   hardware: RobotHardware;
   posture: Posture;
@@ -37,6 +39,7 @@ export interface SeatedRider extends RobotBody {
   scale: number;
   ink: readonly number[];
   fallbackMesh: CityMesh;
+  roomLight?: number | undefined;
 }
 
 // A translucent glass/roof shell drawn over an open-cabin vehicle after its seated riders.

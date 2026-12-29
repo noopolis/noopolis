@@ -70,3 +70,67 @@ test("building-owned props hide when their building opens and keepFar masonry st
   assert.equal(draws.visible(tiles, view, new Set([99])).length, 1, "unrelated hidden buildings keep props visible");
   draws.dispose();
 });
+
+test("a rigid painted prop shares its model with other paints and keeps still in the wind", () => {
+  const model = new Float32Array(18), prop = (ink: readonly [number, number, number]): TileProp => ({ far: model, near: model, at: [1, 2, 3], scale: .5, yaw: 0, ink });
+  const tiles = [{ tile: new MapTile(1, 0, 0, { flats: new Float32Array(), props: [prop([.25, .5, .75]), prop([1, 0, 0])] }), flats: [], facades: [] }];
+  const view: AxisView = { right: [1, 0, 0], down: [0, 0, 1], front: [0, -1, 0], scale: 12, ox: 0, oy: 0, w: 200, h: 200 };
+  const draws = new TileProps(), made = draws.visible(tiles, view);
+  assert.equal(made.length, 1);
+  assert.equal(made[0]!.instanceCount, 2);
+  assert.equal(made[0]!.getAttribute("itemRoom").getX(0), 0, "only a room of 8 takes the tree path");
+  assert.deepEqual([0, 1].map((i) => made[0]!.getAttribute("itemInk").getX(i)), [.25, 1]);
+  draws.dispose();
+});
+
+test("bicycles and boats take their own levels, and leave the picture behind the camera", () => {
+  const model = (corners: number): Float32Array => new Float32Array(corners * 6);
+  const at = (x: number, more: Partial<TileProp>): TileProp => ({ near: model(9), mid: model(6), far: model(3), at: [x, 0, 0], scale: 1, yaw: 0, ...more });
+  const draws = new TileProps(), focal = 840;
+  const seen = (props: TileProp[], forward: number): number[] => draws.visible(
+    [{ tile: new MapTile(1, 0, 0, { flats: new Float32Array(), props }), flats: [], facades: [] }],
+    { right: [0, 0, forward], down: [0, -1, 0], front: [-forward, 0, 0], scale: 1, ox: 0, oy: 0, w: 1440, h: 900, perspective: { eye: [0, 0, 0], focal, near: .1, far: 1000 } },
+  ).map((g) => g.getAttribute("position").count);
+  assert.deepEqual([3, 10, 40, 100].map((x) => seen([at(x, { rigid: true })], 1)[0]), [9, 6, 3, undefined]);
+  assert.deepEqual([8, 25, 100].map((x) => seen([at(x, { bob: true })], 1)[0]), [9, 6, 3]);
+  assert.deepEqual([20, 50, 100].map((x) => seen([at(x, { bob: true, lengthScale: 1 })], 1)[0]), [9, 6, 3], "a houseboat stays whole farther out");
+  assert.deepEqual(seen([at(20, { rigid: true })], -1), [], "nothing behind the camera");
+  assert.equal(seen([at(3, { rigid: true })], -1).length, 1, "but what stands close may still throw a shadow into view");
+  draws.dispose();
+});
+
+test("a slim rigid prop takes its wider shape in the distance, and one without such a shape keeps its far model", () => {
+  const plain: TileProp = { near: new Float32Array(54), far: new Float32Array(18), at: [1, 0, 3], scale: .5, yaw: 0, rigid: true };
+  const prop: TileProp = { ...plain, distant: new Float32Array(36) };
+  const view: AxisView = { right: [1, 0, 0], down: [0, 0, 1], front: [0, -1, 0], scale: 30, ox: 0, oy: 0, w: 200, h: 200 };
+  for (const [item, scale, vertices] of [[prop, 30, 3], [prop, 20, 6], [plain, 20, 3]] as const) {
+    const draws = new TileProps(), tiles = [{ tile: new MapTile(1, 0, 0, { flats: new Float32Array(), props: [item] }), flats: [], facades: [] }];
+    assert.equal(draws.visible(tiles, { ...view, scale })[0]!.getAttribute("position").count, vertices);
+    draws.dispose();
+  }
+});
+
+test("a plant is marked for the night light of the trees and keeps the flags of a rigid prop", () => {
+  const prop: TileProp = { near: new Float32Array(54), far: new Float32Array(18), at: [1, 0, 3], scale: .5, yaw: 0, rigid: true };
+  const tiles = [{ tile: new MapTile(1, 0, 0, { flats: new Float32Array(), props: [prop, { ...prop, plant: true }] }), flats: [], facades: [] }];
+  const view: AxisView = { right: [1, 0, 0], down: [0, 0, 1], front: [0, -1, 0], scale: 50, ox: 100, oy: 100, w: 200, h: 200 };
+  const room = new TileProps().visible(tiles, view)[0]!.getAttribute("itemRoom"), [plain, plant] = [room.getX(0), room.getX(1)];
+  assert.equal(plain, 24);
+  assert.ok(plant! > 24.1 && plant! < 24.9);
+  // Halves and quarters of the number switch smooth normals, indoor light and window figures (scene-vertex.ts).
+  for (const step of [1, 2, 4]) assert.equal(Math.floor(plant! / step), Math.floor(plain! / step));
+});
+
+test("a café's tables stand near the eye in the Detailed look, and come in after closing on a winter's evening", () => {
+  const model = new Float32Array(18), closes = 22 * 60, table = (at: number, last: number): TileProp =>
+    ({ near: model, far: model, at: [at, 0, 0], scale: .4, yaw: 0, ink: [1, 1, 1], rigid: true, look: "detailed", closes: last });
+  const tiles = [{ tile: new MapTile(1, 0, 0, { flats: new Float32Array(), props: [table(0, closes), table(1, 0)] }), flats: [], facades: [] }];
+  const view: AxisView = { right: [1, 0, 0], down: [0, 0, 1], front: [0, -1, 0], scale: 70, ox: 0, oy: 0, w: 200, h: 200 }, draws = new TileProps();
+  const drawn = (scale: number, detailed: boolean, day?: number, minute?: number): number =>
+    draws.visible(tiles, { ...view, scale }, undefined, null, detailed, { day, minute }).reduce((sum, { instanceCount }) => sum + instanceCount, 0);
+  assert.deepEqual([drawn(70, true), drawn(70, false), drawn(12, true)], [2, 0, 0]);
+  const winter = 350, summer = 180;
+  assert.deepEqual([drawn(70, true, winter, closes - 5), drawn(70, true, winter, closes + 5), drawn(70, true, winter, 60), drawn(70, true, winter, 600)], [2, 1, 1, 2]);
+  assert.equal(drawn(70, true, summer, closes + 5), 2);
+  draws.dispose();
+});

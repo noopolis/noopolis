@@ -2,8 +2,8 @@
 // earcut, the ten-float facade vertices of its walls and the seven-float ground vertices (ground-shader.ts) in
 // layers. Colours are 0 to 1, multiplied by a light factor the way city solids shade their faces.
 import { ShapeUtils, Vector2 } from "three";
-import { finishInk, roofInk, type RoofLay, type TileProp } from "../../../shared/three/index.ts";
-import type { AncientFinish, Point2 } from "../../../shared/layout/index.ts";
+import { finishInk, roofInk, type RoofLay, type StreetCarPlacement, type TileProp } from "../../../shared/three/index.ts";
+import type { AncientFinish, GardenFinish, Point2 } from "../../../shared/layout/index.ts";
 
 export type Rgb = readonly [number, number, number];
 export type Point3 = readonly [number, number, number];
@@ -12,6 +12,9 @@ export const rgb = (hex: string): Rgb => {
   const n = parseInt(hex.slice(1), 16);
   return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 };
+
+/** The colour as hex. */
+export const hex = (color: Rgb): string => "#" + color.map((c) => Math.round(c * 255).toString(16).padStart(2, "0")).join("");
 
 // A stable pseudo-random integer from a number, for variation without Math.random.
 export const hashOf = (n: number): number => {
@@ -63,7 +66,7 @@ class Floats {
 
 // Ten-float facade vertices (facade-shader.ts): position, shaded colour, then along (bays), up, roof line and code.
 export class FacadeSink extends Floats {
-  vertex(x: number, y: number, z: number, [r, g, b]: Rgb, light: number, along: number, up: number, roof: number, code: number, finish?: AncientFinish): void {
+  vertex(x: number, y: number, z: number, [r, g, b]: Rgb, light: number, along: number, up: number, roof: number, code: number, finish?: AncientFinish | GardenFinish | number): void {
     const i = this.reserve(10), d = this.data;
     d[i] = x;
     d[i + 1] = y;
@@ -175,9 +178,13 @@ export class GroundSink {
   }
 }
 
+/** What a face is made of: a roof's cover, or the finish of a wall. */
+export type FaceLay = RoofLay | AncientFinish | GardenFinish;
+
 export class BackdropSink extends Floats {
   readonly landmarks: { start: number; model: Float32Array }[] = [];
   readonly props: TileProp[] = [];
+  readonly cars: StreetCarPlacement[] = [];
   readonly city: string;
 
   constructor(capacity?: number, city = "") {
@@ -185,13 +192,14 @@ export class BackdropSink extends Floats {
     this.city = city;
   }
 
-  // A roof's vertex carries its cover and the way its plane lies (roof-cover-chunks.ts) in its colour.
-  vertex(x: number, y: number, z: number, [r, g, b]: Rgb, light: number, lay?: RoofLay): void {
+  // A roof's vertex carries its cover and the way its plane lies (roof-cover-chunks.ts) in its colour, a wall's its finish.
+  vertex(x: number, y: number, z: number, [r, g, b]: Rgb, light: number, lay?: FaceLay): void {
     const i = this.reserve(6), d = this.data;
     d[i] = x;
     d[i + 1] = y;
     d[i + 2] = z;
-    if (lay?.cover) [d[i + 3], d[i + 4], d[i + 5]] = roofInk([r * light, g * light, b * light], lay);
+    if (typeof lay === "string") [d[i + 3], d[i + 4], d[i + 5]] = [finishInk(Math.min(1, r * light), lay), Math.min(1, g * light), Math.min(1, b * light)];
+    else if (lay?.cover) [d[i + 3], d[i + 4], d[i + 5]] = roofInk([r * light, g * light, b * light], lay);
     else [d[i + 3], d[i + 4], d[i + 5]] = [Math.min(1, r * light), Math.min(1, g * light), Math.min(1, b * light)];
   }
 
@@ -201,7 +209,7 @@ export class BackdropSink extends Floats {
     d.set(vertices, i);
   }
 
-  triangle(a: Point3, b: Point3, c: Point3, color: Rgb, light = 1, lay?: RoofLay): void {
+  triangle(a: Point3, b: Point3, c: Point3, color: Rgb, light = 1, lay?: FaceLay): void {
     this.vertex(a[0], a[1], a[2], color, light, lay);
     this.vertex(b[0], b[1], b[2], color, light, lay);
     this.vertex(c[0], c[1], c[2], color, light, lay);
@@ -209,14 +217,14 @@ export class BackdropSink extends Floats {
 
   // A non-vertical face. Clipping can repeat a corner and earcut can leave a narrow
   // ear that rounds to a line in the uploaded buffer. Neither has a footprint.
-  slope(a: Point3, b: Point3, c: Point3, color: Rgb, light = 1, lay?: RoofLay): void {
+  slope(a: Point3, b: Point3, c: Point3, color: Rgb, light = 1, lay?: FaceLay): void {
     const x = Math.fround(a[0]), z = Math.fround(a[2]);
     const area = (Math.fround(b[0]) - x) * (Math.fround(c[2]) - z) - (Math.fround(c[0]) - x) * (Math.fround(b[2]) - z);
     if (Math.abs(area) > 1e-8) this.triangle(a, b, c, color, light, lay);
   }
 
   // Four corners in order around the quad.
-  quad(a: Point3, b: Point3, c: Point3, d: Point3, color: Rgb, light = 1, lay?: RoofLay): void {
+  quad(a: Point3, b: Point3, c: Point3, d: Point3, color: Rgb, light = 1, lay?: FaceLay): void {
     this.triangle(a, b, c, color, light, lay);
     this.triangle(a, c, d, color, light, lay);
   }
