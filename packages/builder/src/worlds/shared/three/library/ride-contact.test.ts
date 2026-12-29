@@ -153,6 +153,9 @@ it("replaces both fixed arms with opposite turning arms and two level pedals", a
       const rider: Figure = { id: "guest", unit, act, stride: unit * 4.6 * (8 + step / 12), x: unit * x, y: 0, z: 0, ahead: 1, across: 0, room: 0 };
       const bike: BodyTraffic = { at: [0, 0, 0], mesh, scale: 1, turn: [1, 0], ink: [], step: 0 }, parts: BodyTraffic[] = [];
       pedals(bike, rider, parts);
+      expect(bike.mesh.vertices?.length, name).toBe(mesh.vertices.length);
+      expect(bike.mesh.vertices, name).not.toBe(mesh.vertices);
+      expect(bike.mesh.surfaceData).toBe(mesh.surfaceData);
       expect(bike.mesh.triangleIndices!.length, name).toBe(mesh.triangleIndices!.length - 40 * 3);
       expect(vehicleParts(bike.mesh)?.wheels).toBe(vehicleParts(mesh)?.wheels);
       expect(parts).toHaveLength(3);

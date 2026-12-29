@@ -31,7 +31,13 @@ function withoutArms(mesh: CityMesh): CityMesh {
     const a = indices[i]!, b = indices[i + 1]!, c = indices[i + 2]!;
     if (!arm(a) || !arm(b) || !arm(c)) kept.push(a, b, c);
   }
-  const frame = { ...mesh, triangleIndices: Uint16Array.from(kept) };
+  // Vertices are supplied by a getter. A separate buffer also keeps the two index lists
+  // apart when a rider and an unoccupied bike share the same paint in a frame.
+  const frame = cityMesh();
+  frame.vertices.push(...v);
+  frame.radius = mesh.radius ?? 1;
+  frame.surfaceData = mesh.surfaceData;
+  frame.triangleIndices = Uint16Array.from(kept);
   attachVehicleWheels(frame, wheels);
   frames.set(mesh, frame);
   return frame;
