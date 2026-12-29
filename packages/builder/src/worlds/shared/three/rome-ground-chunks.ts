@@ -119,7 +119,7 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
     block*=1.-.16*smoothstep(.62,.8,near.g+.3*grit)*sharp(.1,px)*dome;
     // Two bands polished by wheels, a cart's gauge apart, run with the street.
     float track=abs(fract(u.y/1.45+.06*broad.r)-.5)*1.45,rut=exp(-pow((track-.3)/.07,2.))*sharp(.3,px);
-    block*=1.-.24*rut;
+    block*=1.-.16*rut;
     float seam=joint(edge,.0012+.0036*noise(p*7.),px)*lines,shoulder=joint(edge,.011,px)*lines;
     vec3 fill=vec3(.195,.17,.137)*(.80+.60*near.g),sand=vec3(.345,.322,.285)*(.76+.44*near.g);
     c=mix(block*(1.-.20*(shoulder-seam)),fill,seam*.55);
@@ -132,6 +132,8 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
     float buried=smoothstep(0.,.10,lie*1.45-.88-.34*dome*(.55+.45*tone))*seen;
     c=mix(c,sand*.92*(.86+.5*(texture(ancientTile,p*2.1).g-.3)),buried*.86);
     c=mix(c,vec3(.185,.205,.125)*(.7+.6*near.g),smoothstep(.58,.78,noise(p*.9+31.))*max(seam,shoulder*.6)*.6*(1.-rut));
+    // In the shade of a street the darkest blocks still show their grain.
+    c=max(c,vec3(.186,.180,.168)*(.9+.3*near.g));
     romeN=normalize(vec3(way.x*worn*.20*lines+(tone-.5)*.07*seen,1.,way.y*worn*.20*lines+(warm-.5)*.07*seen));
     romeRough=mix(.66,.88,dust)-.10*rut;
     return c;

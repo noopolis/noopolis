@@ -119,7 +119,7 @@ vec3 romeWall(vec3 paint, vec2 p, vec2 foot, float seed, float style, float top,
   if (finishKind > .5) return mix(paint, faceFinish(paint, finishKind, p, fp), near);
   float luma = dot(paint, vec3(.299, .587, .114)), sat = max(paint.r, max(paint.g, paint.b)) - min(paint.r, min(paint.g, paint.b));
   float pick = rand(seed, 5., 13.), age = rand(seed, 8., 29.);
-  vec3 red = vec3(.52, .23, .16) * (.7 + .5 * luma), wall;
+  vec3 red = vec3(.47, .235, .175) * (.7 + .5 * luma), wall;
   if (under) {
     float light = .55 + .5 * luma, stain = texture(ancientTile, vec2(p.x * .5, p.y * .06)).g, patchy = texture(ancientTile, p * .1).g;
     wall = pick < .5 ? romeDry(faceFinish(vec3(.56, .49, .38), ${id.yellowTuff}., p * .55, fp * .55)) * .86 : pick < .8 ? romeBrick(vec3(.72, .47, .35), p, seed, fp) : ancientRubble(p, texture(ancientTile, p).rg - .5, seed, true, fp) * .9;
@@ -187,7 +187,7 @@ vec3 romeModel(vec3 c, vec3 p, vec3 N) {
   if (N.y < -.3 && fp < .34 && luma > .30 && c.r > c.g * 1.24 && c.r > c.b * 1.5) return romeBrick(c, vec2(romeAcross(p, N), abs(N.z) > abs(N.x) * 1.07 ? p.z : p.x), 7., fp) * .9;
   if (romeKerb(c)) {
     float along = dot(p.xz, abs(N.x) > abs(N.z) ? vec2(0., 1.) : vec2(1., 0.)), stone = floor(along / .38);
-    return c * vec3(.50, .50, .515) * (.86 + .18 * hash(vec2(stone, 7.)) + .30 * texture(ancientTile, p.xz * .24 + p.y).g - .15);
+    return c * vec3(.51, .50, .495) * (.86 + .18 * hash(vec2(stone, 7.)) + .30 * texture(ancientTile, p.xz * .24 + p.y).g - .15);
   }
   if (abs(N.y) > .3 || fp > .34 || luma < .30 || c.r < c.g * 1.24 || c.r < c.b * 1.5) return ancientModelSurface(c, p, N);
   vec2 uv = vec2(romeAcross(p, N), p.y);
