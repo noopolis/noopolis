@@ -11,7 +11,7 @@ import { shopAwningChunk, shopBarsChunk, shopBoardChunk, shopFrontChunk, shopLit
 import { houseColorFacadeChunk } from "./house-color-chunks.ts";
 import { facadeMaterialChunk } from "./material-pass-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
-import { lampFieldChunk, nightFacadeChunk, nightStuccoChunk } from "./lamp-field.ts";
+import { lampFieldChunk, nightBlankChunk, nightFacadeChunk, nightStuccoChunk } from "./lamp-field.ts";
 import { redRoomChunk, redTrimChunk, redTubeChunk } from "./red-door-chunks.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
@@ -174,7 +174,7 @@ ${blockRoofChunk}
 #endif
   vec3 color=sunShade(wallAlbedo,N,false,shadowVis);`}
   if(style<.5){
-    vec3 outColor=red?mix(mix(vec3(dot(color,vec3(.3,.59,.11))),color,.45),wallAlbedo*1.45,nightGlow):color+wallAlbedo*(lampLight(lightAt(point))+responseLight(point))*nightGlow;
+    vec3 outColor=red?mix(mix(vec3(dot(color,vec3(.3,.59,.11))),color,.45),wallAlbedo*1.45,nightGlow):color+wallAlbedo*(lampLight(lightAt(point))+responseLight(point))*nightGlow;${detailed ? nightBlankChunk : ""}
     fragColor=vec4(skyTint(outColor),opacity);return;
   }
   bool classical=facadeMode>.5&&facadeMode<1.5;

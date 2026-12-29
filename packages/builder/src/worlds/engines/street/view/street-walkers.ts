@@ -25,7 +25,7 @@ import { ROAD_Y } from "../layout/city-map-levels.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 import { ancientWallBlock, outdoorAreas, parkDog } from "./park-activity.ts";
 import { enamelOf, populationVisuals } from "./street-walker-visuals.ts";
-import { venueCulled } from "./venue-shell-cull.ts";
+import { shellHidesFrom, venueCulled } from "./venue-shell-cull.ts";
 import { hashId, MAX_VEHICLE_DOTS, ROAD_DOT_MODES, roadDotGroup, roadVehicleLod, vehicleCabinHalfLength } from "./street-vehicle-dots.ts";
 
 interface WalkerCounts {
@@ -253,10 +253,11 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         pushWalker(spot(square.x, square.y, square.z, square.heading, square.stride), group, square.id, !square.id.includes("."), square.moving, pose,
           square.groupSize, false, false, square.activity, square.dog);
       }, squareMemories, offCarriageway);
-      const bowl = city.bleachers;
+      // The closed wall round a bowl hides its house from outside, unless a building stands open.
+      const bowl = city.bleachers, closed = !overlay?.amount;
       if (bowl && !crowd?.detail) for (let i = 0; i < bowl.length; i++) {
         const seat = bowl[i]!, sitting = seat.kind === "seat";
-        if (seat.kind !== "seat" && seat.kind !== "stair" && seat.kind !== "gate") continue;
+        if (seat.kind !== "seat" && seat.kind !== "stair" && seat.kind !== "gate" || closed && seat.shell && shellHidesFrom(seat.shell, camera, seat.x, seat.y, seat.z)) continue;
         pushWalker(spot(seat.x, seat.y, seat.z, seat.heading ?? 0, sitting ? 0 : 0.55), groupCycle[i % groupCycle.length] ?? "coral", `bowl.${i}`, false, !sitting, undefined, 1, false, false, sitting ? "sitting" : "walking");
       }
       for (const pose of formedWalkers) {
