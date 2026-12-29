@@ -39,6 +39,9 @@ export function surveyed(city: string, column: number, row: number, far = false)
   return tile && drawing && { drawing, tile };
 }
 
+/** Every tile of a city whose survey is in, by its key. */
+export const surveyedTiles = (city: string): Iterable<readonly [string, CitySurveyTile]> => wanted(city) && drawing && tiles ? tiles.surveyTilesIn(city) : [];
+
 const step: [number, number] = [0, 0];
 /** How far beside a simulated point its walker, tram or car draws; read it before the next call. */
 export function surveyStep(city: string, field: ShiftField, x: number, z: number): readonly [number, number] {

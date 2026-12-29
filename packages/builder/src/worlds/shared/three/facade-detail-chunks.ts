@@ -78,7 +78,11 @@ export const blockWindowChunk = `#ifdef BLOCK_ROOFS
 ${windowFade}
   if(cell==0.&&!redLit&&openArea.w<=0.){
     vec3 base=color;
+#ifdef NIGHT_LAMPS
+    base=nightKnee(nightWall(color,wallAlbedo)+(wallAlbedo+NIGHT_SHEEN)*nightSpill(point,N));
+#else
     if(nightGlow>0.)base+=wallAlbedo*((lampLight(lightAt(point))+responseLight(point))*nightGlow);
+#endif
 ${windowMean}
     fragColor=vec4(skyTint(far),opacity);
     return;
