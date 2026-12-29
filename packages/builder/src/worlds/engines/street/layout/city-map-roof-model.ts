@@ -46,8 +46,9 @@ const boxesOf = new WeakMap<RoofModel, Float64Array>();
 function pieceBoxes(model: RoofModel): Float64Array {
   let boxes = boxesOf.get(model);
   if (boxes) return boxes;
-  boxes = new Float64Array(model.pieces.length * 4);
-  model.pieces.forEach(({ region }, i) => {
+  const { pieces } = model;
+  boxes = new Float64Array(pieces.length * 4);
+  pieces.forEach(({ region }, i) => {
     const xs = region?.map((p) => p[0]) ?? [], zs = region?.map((p) => p[1]) ?? [];
     boxes!.set(region ? [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] : [-Infinity, Infinity, -Infinity, Infinity], i * 4);
   });
@@ -83,9 +84,9 @@ function pieceGrid(model: RoofModel): PieceGrid {
 const NONE: readonly number[] = [];
 // Each piece that may stand over (x, z), as an index into the model's pieces.
 function forPiecesAt(model: RoofModel, x: number, z: number, each: (i: number) => void, slack = EDGE): void {
-  if (model.pieces.length <= GRIDDED) {
-    const boxes = pieceBoxes(model);
-    for (let i = 0; i < model.pieces.length; i++) if (meets(boxes, i, x - slack, x + slack, z - slack, z + slack)) each(i);
+  const boxes = pieceBoxes(model), count = boxes.length / 4;
+  if (count <= GRIDDED) {
+    for (let i = 0; i < count; i++) if (meets(boxes, i, x - slack, x + slack, z - slack, z + slack)) each(i);
     return;
   }
   const { cells, whole } = pieceGrid(model);
@@ -94,10 +95,12 @@ function forPiecesAt(model: RoofModel, x: number, z: number, each: (i: number) =
 }
 
 /** The pieces whose boxes meet the box from l to r and n to f, in order: on a large roof, only those in its grid's cells. */
-export const piecesIn = (model: RoofModel, l: number, r: number, n: number, f: number): RoofPiece[] =>
-  indicesIn(model, l, r, n, f).map((i) => model.pieces[i]!);
+export const piecesIn = (model: RoofModel, l: number, r: number, n: number, f: number): RoofPiece[] => {
+  const { pieces } = model;
+  return indicesIn(model, l, r, n, f).map((i) => pieces[i]!);
+};
 function indicesIn(model: RoofModel, l: number, r: number, n: number, f: number): number[] {
-  const boxes = pieceBoxes(model), count = model.pieces.length, out: number[] = [];
+  const boxes = pieceBoxes(model), count = boxes.length / 4, out: number[] = [];
   if (count <= GRIDDED || (r - l) * (f - n) > CELL * CELL * count) {
     for (let i = 0; i < count; i++) if (meets(boxes, i, l, r, n, f)) out.push(i);
     return out;
@@ -111,8 +114,8 @@ function indicesIn(model: RoofModel, l: number, r: number, n: number, f: number)
 /** The roof over (x, z), in units above the building's ground. */
 export function roofHeight(model: RoofModel, x: number, z: number): number {
   let h = model.base > 0 ? model.base : -Infinity;
-  const slack = model.edgeSlack ?? EDGE;
-  forPiecesAt(model, x, z, (i) => { h = Math.max(h, pieceAt(model.pieces[i]!, x, z, slack)); }, slack);
+  const slack = model.edgeSlack ?? EDGE, { pieces } = model;
+  forPiecesAt(model, x, z, (i) => { h = Math.max(h, pieceAt(pieces[i]!, x, z, slack)); }, slack);
   // A slope fitted over part of a footprint may carry on below the ground at a far corner: the roof stops there.
   return Number.isFinite(h) ? Math.max(h, 0) : model.base;
 }
@@ -121,8 +124,9 @@ export function roofHeight(model: RoofModel, x: number, z: number): number {
  *  ends, so a piece that meets the run only at an end does not lift it. The base where none holds it. */
 export function roofAlong(model: RoofModel, skip: RoofPiece, m: Point2, s: Point2, t: Point2): [number, number] {
   let hs = model.base > 0 ? model.base : -Infinity, ht = hs;
+  const { pieces } = model;
   forPiecesAt(model, m[0], m[1], (i) => {
-    const other = model.pieces[i]!;
+    const other = pieces[i]!;
     if (other === skip || (other.region && !inRegion(other.region, m[0], m[1], 0))) return;
     hs = Math.max(hs, lowest(other.planes, s[0], s[1]));
     ht = Math.max(ht, lowest(other.planes, t[0], t[1]));
@@ -133,8 +137,9 @@ export function roofAlong(model: RoofModel, skip: RoofPiece, m: Point2, s: Point
 /** The piece whose roof stands highest over (x, z), or -1 where only the flat base does. */
 export function pieceOver(model: RoofModel, x: number, z: number): number {
   let best = -1, h = model.base > 0 ? model.base : -Infinity;
+  const { pieces } = model;
   forPiecesAt(model, x, z, (i) => {
-    const here = pieceAt(model.pieces[i]!, x, z);
+    const here = pieceAt(pieces[i]!, x, z);
     if (here > h + 1e-3) [best, h] = [i, here];
   });
   return best;
@@ -232,9 +237,9 @@ export function shoelace(ring: readonly Point2[]): number {
 export function roofBreaks(model: RoofModel, a: Point2, b: Point2, side = false): Point2[] {
   const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz) || 1, cuts: number[] = [];
   // Only the pieces near the segment can fold or step the roof over it.
-  const boxes = pieceBoxes(model), l = Math.min(a[0], b[0]) - EDGE, r = Math.max(a[0], b[0]) + EDGE;
+  const { pieces } = model, boxes = pieceBoxes(model), l = Math.min(a[0], b[0]) - EDGE, r = Math.max(a[0], b[0]) + EDGE;
   const n = Math.min(a[1], b[1]) - EDGE, f = Math.max(a[1], b[1]) + EDGE;
-  const nearby = indicesIn(model, l, r, n, f), near = nearby.map((i) => model.pieces[i]!);
+  const nearby = indicesIn(model, l, r, n, f), near = nearby.map((i) => pieces[i]!);
   const planes = near.flatMap((piece) => piece.planes.map((plane) => [plane, piece] as const));
   // Where two planes cross over it, if both stand there: each in its own piece's region.
   const holds = (piece: RoofPiece, t: number): boolean => !piece.region || inRegion(piece.region, a[0] + dx * t, a[1] + dz * t, 0.02);
@@ -255,7 +260,7 @@ export function roofBreaks(model: RoofModel, a: Point2, b: Point2, side = false)
   // on a grazing edge can reach well beyond the box and start a run on the wrong roof.
   const margin = side ? 0 : model.edgeSlack ?? EDGE;
   for (const k of nearby) {
-    const { region } = model.pieces[k]!;
+    const { region } = pieces[k]!;
     if (!region) continue;
     let from = 0, to = 1;
     const clip = (d: number, change: number): void => {
@@ -279,9 +284,9 @@ export function roofBreaks(model: RoofModel, a: Point2, b: Point2, side = false)
   for (const t of cuts) if (t > 1e-4 && t < 1 - 1e-4 && t - ts[ts.length - 1]! >= 1e-4) ts.push(t);
   ts.push(1);
   // A lone piece of one or two planes over the whole footprint folds at every crossing.
-  const [only] = model.pieces;
+  const [only] = pieces;
   // An upright side needs the folds of the lower roof too, even where the upper roof stays straight.
-  if (side || (model.pieces.length === 1 && !only!.region && only!.planes.length <= 2 && model.base <= 0)) return ts.map((t) => [a[0] + dx * t, a[1] + dz * t]);
+  if (side || (pieces.length === 1 && !only!.region && only!.planes.length <= 2 && model.base <= 0)) return ts.map((t) => [a[0] + dx * t, a[1] + dz * t]);
   // Keep only the breaks where the roof line really folds or steps: most crossings are of planes hidden there. Each
   // run is read a hair inside its ends, as runHeights reads it, and the run before is carried on to compare.
   const height = (t: number): number => roofHeight(model, a[0] + dx * t, a[1] + dz * t), nudge = 3 * EDGE / length;
