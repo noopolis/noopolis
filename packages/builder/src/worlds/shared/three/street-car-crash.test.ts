@@ -39,6 +39,25 @@ test("the nose is as short as the dent after a wall, at every level, and the sam
   }
 });
 
+test("the sheet breaks along hard edges, nothing is drawn out like dough, and the bay under the open bonnet is not empty", () => {
+  const [close] = models, { wreck } = into({ at: [0, 1], half: [4, 1], heading: 0 }), bent = bendCar(close!, wreck, body), index = bent.body.getIndex()!, now = bent.body.getAttribute("position").array.slice(), slope = bent.body.getAttribute("normal");
+  bent.grow(0);
+  const was = bent.body.getAttribute("position").array, paint = streetCarPart("car_paint", closeCar), row = bent.body.getAttribute("carPart"), far = (p: ArrayLike<number>, a: number, b: number): number => Math.hypot(p[a * 3]! - p[b * 3]!, p[a * 3 + 1]! - p[b * 3 + 1]!, p[a * 3 + 2]! - p[b * 3 + 2]!);
+  let long = 0, all = 0;
+  const slopes = new Map<string, number[][]>();
+  for (let i = 0; i < index.count; i++) {
+    const a = index.getX(i), b = index.getX(i % 3 === 2 ? i - 2 : i + 1);
+    if (row.getX(a) !== paint) continue;
+    if (far(was, a, b) > .02) { all++; if (far(now, a, b) > far(was, a, b) * 1.5) long++; }
+    const at = [0, 1, 2].map((k) => now[a * 3 + k]!.toFixed(3)).join();
+    if (now[a * 3 + 1]! > .85 && now[a * 3 + 2]! > 1) (slopes.get(at) ?? slopes.set(at, []).get(at)!).push([slope.getX(a), slope.getY(a), slope.getZ(a)]);
+  }
+  assert.ok(long / all < .015, `${long} of ${all} edges grew by half`);
+  const hard = [...slopes.values()].filter((list) => list.some((a) => list.some((b) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]! < .82))).length;
+  assert.ok(hard > 12, `${hard} corners on a hard edge of the bonnet`);
+  assert.ok(drawn(bent.body, "car_steel") > drawn(close!.body, "car_steel"));
+});
+
 test("lamps and panes that broke are gone, the others stay", () => {
   const [close] = models, { wreck } = into({ at: [0, 0], radius: .09 }, .5), bent = bendCar(close!, wreck, body);
   assert.ok(wreck.broken.includes("headlight-right") && !wreck.broken.includes("headlight-left"), wreck.broken.join());

@@ -3,17 +3,17 @@
 import { carOutline, crushAt, carPlaceOf, CAR_STATIONS, type CarBody, type CarBreak } from "./car-shell.ts";
 import type { Crash } from "./car-crash.ts";
 
-/** A car of a crash at a moment: place (m), heading, dip and lean (radians), its share of the dent and its hazard lights. */
-export interface CrashPose { readonly x: number; readonly z: number; readonly heading: number; readonly dip: number; readonly lean: number; readonly share: number; readonly blink: boolean }
+/** A car of a crash at a moment: place (m), heading, dip and lean (radians), its share of the dent, its hazard lights and how far its riders are thrown (m). */
+export interface CrashPose { readonly x: number; readonly z: number; readonly heading: number; readonly dip: number; readonly lean: number; readonly share: number; readonly blink: boolean; readonly jerk: readonly [ahead: number, left: number] }
 
 /** The car `i` of a crash `t` seconds after its start, held at both ends. */
 export function crashPose(crash: Crash, i: number, t: number): CrashPose {
-  const { track, hit, hazards, growth } = crash.cars[i]!, at = Math.max(0, Math.min(crash.samples - 1, t / crash.step)), k = Math.min(crash.samples - 2, Math.floor(at)), f = at - k;
+  const { track, hit, hazards, growth, jerk } = crash.cars[i]!, at = Math.max(0, Math.min(crash.samples - 1, t / crash.step)), k = Math.min(crash.samples - 2, Math.floor(at)), f = at - k;
   const value = (n: number): number => track[k * 5 + n]! + (track[k * 5 + 5 + n]! - track[k * 5 + n]!) * f;
   // The dent grows from the first touch on; the first sample after it has the first of `growth`.
   const since = t / crash.step - Math.floor(hit / crash.step) - 1, n = Math.floor(since), dent = (j: number): number => j < 0 ? 0 : growth[Math.min(growth.length - 1, j)] ?? 0;
   const share = t <= hit ? 0 : dent(n) + (dent(n + 1) - dent(n)) * (since - n);
-  return { x: value(0), z: value(1), heading: value(2), dip: value(3), lean: value(4), share, blink: t > hazards && (t - hazards) % .72 < .40 };
+  return { x: value(0), z: value(1), heading: value(2), dip: value(3), lean: value(4), share, blink: t > hazards && (t - hazards) % .72 < .40, jerk: [jerk[k * 2]! * (1 - f) + jerk[k * 2 + 2]! * f, jerk[k * 2 + 1]! * (1 - f) + jerk[k * 2 + 3]! * f] };
 }
 
 /** A piece on the road: where it broke off, where it comes to lie (x, y, z in metres), when (s), its size (m) and turn. */
@@ -21,7 +21,7 @@ export interface CrashPiece { readonly from: readonly [number, number, number]; 
 
 // Where a part sits (shares of half the width and of nose or tail, height in metres), how many pieces it makes and of what.
 const SOURCES: Readonly<Record<CarBreak, readonly [x: number, z: number, y: number, pieces: number, kind: CrashPiece["kind"]]>> = {
-  "headlight-left": [.72, .95, .62, 46, "glass"], "headlight-right": [-.72, .95, .62, 46, "glass"], "taillight-left": [.88, -.95, .9, 34, "red"], "taillight-right": [-.88, -.95, .9, 34, "red"],
+  "headlight-left": [.72, .95, .62, 70, "glass"], "headlight-right": [-.72, .95, .62, 70, "glass"], "taillight-left": [.88, -.95, .9, 60, "red"], "taillight-right": [-.88, -.95, .9, 60, "red"],
   windscreen: [0, .35, 1.1, 26, "glass"], "rear-window": [0, -.85, 1.1, 150, "glass"], "side-window-left": [.95, .02, 1.05, 130, "glass"], "side-window-right": [-.95, .02, 1.05, 130, "glass"],
   "mirror-left": [1.05, .28, .95, 14, "plastic"], "mirror-right": [-1.05, .28, .95, 14, "plastic"],
 };
@@ -31,29 +31,43 @@ export function crashPieces(crash: Crash, bodies: readonly CarBody[]): CrashPiec
   const out: CrashPiece[] = [];
   crash.cars.forEach(({ hit, wreck }, i) => {
     if (hit === Infinity) return;
-    const body = bodies[i]!, was = crashPose(crash, i, hit - crash.step), now = crashPose(crash, i, hit), vx = (now.x - was.x) / crash.step, vz = (now.z - was.z) / crash.step, c = Math.cos(now.heading), s = Math.sin(now.heading);
+    const body = bodies[i]!, now = crashPose(crash, i, hit), was = crashPose(crash, i, hit + .05), then = crashPose(crash, i, hit + .08), vx = (then.x - was.x) / .03, vz = (then.z - was.z) / .03, c = Math.cos(now.heading), s = Math.sin(now.heading);
     let n = wreck.seed;
     const random = (): number => { n = n + 0x6d2b79f5 >>> 0; let t = Math.imul(n ^ n >>> 15, 1 | n); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
     const throwOff = (x: number, y: number, z: number, count: number, kind: CrashPiece["kind"], big: number): void => {
       for (let k = 0; k < count; k++) {
-        const wx = now.x + x * c + z * s, wz = now.z - x * s + z * c, flight = Math.sqrt(2 * y / 9.81) * (.8 + random() * .5), angle = random() * Math.PI * 2, wild = random() ** 2 * 2.6, slide = flight * (.35 + random() * .75);
+        const wx = now.x + x * c + z * s, wz = now.z - x * s + z * c, flight = Math.sqrt(2 * y / 9.81) * (.8 + random() * .5), angle = random() * Math.PI * 2, wild = random() ** 1.6 * 2.2, slide = flight * (.35 + random() * .75);
         out.push({ from: [wx, y, wz], to: [wx + vx * slide + Math.cos(angle) * wild, .004, wz + vz * slide + Math.sin(angle) * wild], start: hit + .015 + random() * .05, flight, size: big * (.4 + random() ** 3 * 1.6), turn: random() * Math.PI * 2, kind });
       }
     };
     for (const part of wreck.broken) {
       const [x, z, y, count, kind] = SOURCES[part];
-      throwOff(x * body.half, y, z * (z > 0 ? body.nose : -body.tail), count, kind, kind === "plastic" ? .05 : .014);
-      if (part.startsWith("headlight")) throwOff(x * body.half * 1.05, .62, body.nose * .9, 9, "amber", .016);
+      throwOff(x * body.half, y, z * (z > 0 ? body.nose : -body.tail), count, kind, kind === "plastic" ? .05 : part.endsWith("t") && part.includes("light") ? .030 : .014);
+      if (part.startsWith("headlight")) throwOff(x * body.half * 1.05, .62, body.nose * .9, 14, "amber", .026);
     }
     // Bumpers splinter where they are pushed in far.
     const ring = carOutline(body), spot = { at: 0, deep: 0 };
     for (const z of [body.nose, body.tail]) for (const x of [-.6, 0, .6]) {
       carPlaceOf(ring, x * body.half, z, spot);
       const crush = crushAt(wreck.crush, spot.at % CAR_STATIONS);
-      if (crush > .1) throwOff(x * body.half, .45, z * .97, Math.round(4 + crush * 16), "plastic", .05);
+      if (crush > .1) throwOff(x * body.half, .45, z * .97, Math.round(10 + crush * 60), "plastic", .085);
     }
   });
   return out;
+}
+
+/** A wet stain that grows under a broken front: its middle (m), when it starts, how long it grows (s), how wide it gets (m) and its turn. */
+export interface CrashStain { readonly at: readonly [number, number]; readonly start: number; readonly grows: number; readonly size: number; readonly turn: number }
+/** Water and oil run out under every nose pushed in as far as its radiator. */
+export function crashStains(crash: Crash, bodies: readonly CarBody[]): CrashStain[] {
+  return crash.cars.flatMap(({ hit, wreck }, i) => {
+    const body = bodies[i]!, spot = { at: 0, deep: 0 };
+    carPlaceOf(carOutline(body), 0, body.nose, spot);
+    const deep = Math.max(...[-10, -5, 0, 5, 10].map((k) => crushAt(wreck.crush, (spot.at + k + CAR_STATIONS) % CAR_STATIONS)));
+    if (deep < .3) return [];
+    const { x, z, heading } = crashPose(crash, i, crash.rest), ahead = body.nose - deep - .25, chance = wreck.seed % 101 / 101;
+    return [{ at: [x + Math.sin(heading) * ahead, z + Math.cos(heading) * ahead], start: Math.max(hit + .5, crash.rest - .3), grows: 9, size: .8 + deep * .9 + chance * .3, turn: chance * 6 }];
+  });
 }
 
 /** A car that drives behind: how far it is along its lane (m), its speed (m/s) and its length ahead of that place. */

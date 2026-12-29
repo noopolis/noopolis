@@ -12,13 +12,16 @@ export interface CrashInput { readonly cars: readonly CrashCar[]; readonly thing
 
 /** Five numbers a sample: x, z (m), heading, how far the nose dips and the body leans (radians). */
 export interface CrashTrack { readonly track: Float32Array; readonly wreck: CarWreck; /** When it was first hit and when its hazard lights come on (s), or Infinity. */ readonly hit: number; readonly hazards: number;
-  /** How much of the dent is there at each sample from the first after `hit` on, up to 1. */ readonly growth: readonly number[] }
+  /** How much of the dent is there at each sample from the first after `hit` on, up to 1. */ readonly growth: readonly number[];
+  /** How far a belted rider's chest is thrown out of the seat at each sample: ahead and to the car's left (m). */ readonly jerk: Float32Array }
 export interface Crash { readonly step: number; readonly samples: number; readonly contact: number; readonly rest: number; readonly cars: readonly CrashTrack[] }
 
 const DT = 1 / 960, EVERY = 16, LONGEST = 12, G = 9.81;
 export const CRASH_STEP = DT * EVERY;
 // Sheet that has not given yet moves this far (m) before it does, and gives back so much of the push on the way out.
-const SPRING = .012, BACK = .35, SLOPE = 1.15;
+const SPRING = .014, BACK = .42, SLOPE = 1.15;
+// A car that was hit rolls with its stalled engine and rubbing sheet: this share of its weight holds it.
+const DRAG = .09;
 // How hard sheet rubs along what it slides on, as a share of the push, and how much more where both are bent deep.
 const RUB = .45, HOOK = 1.1;
 // The push (N a metre of width) at which a face gives way, and how fast it grows with the dent: nose, tail, side.
@@ -35,14 +38,14 @@ class Body {
   /** The way in (in the car's frame) of each post that stands in this car's sheet. */
   readonly pockets = new Map<CrashThing, readonly [number, number]>();
   readonly ring: Outline; readonly crush = new Float64Array(CAR_STATIONS); readonly high = new Float64Array(CAR_STATIONS); readonly way = new Float64Array(CAR_STATIONS * 2); readonly car: CrashCar; readonly brakes: number; /** How long the driver takes to brake once hit (s). */ readonly shock: number;
-  readonly middle: number; readonly spin: number; readonly track: number[] = []; readonly grown: Float64Array[] = []; changed = false;
+  /** No car is as stiff on its left as on its right. */ readonly uneven: number; readonly middle: number; readonly spin: number; readonly track: number[] = []; readonly grown: Float64Array[] = []; changed = false;
   constructor(car: CrashCar, vary: () => number) {
     const { body, heading } = car, [front, rear] = body.axles, speed = car.speed * (1 + (vary() - .5) * .02);
     this.car = car; this.ring = carOutline(body); this.heading = heading; this.c = Math.cos(heading); this.s = Math.sin(heading);
     this.middle = rear + (front - rear) * .6; // The weight lies a little ahead of the middle, over the engine.
     this.x = car.at[0] + this.s * this.middle; this.z = car.at[1] + this.c * this.middle;
     this.vx = this.s * speed; this.vz = this.c * speed;
-    this.spin = body.mass * .235 * (front - rear) ** 2; this.brakes = (car.brakes ?? Infinity) + (vary() - .5) * .04; this.shock = .5 + vary() * .6;
+    this.spin = body.mass * .235 * (front - rear) ** 2; this.brakes = (car.brakes ?? Infinity) + (vary() - .5) * .04; this.shock = .5 + vary() * .6; this.uneven = .93 + vary() * .14;
   }
   /** A place in the car's frame out in the world, and back. */
   out(x: number, z: number): [number, number] { const a = z - this.middle; return [this.x + x * this.c + a * this.s, this.z - x * this.s + a * this.c]; }
@@ -55,7 +58,7 @@ class Body {
     const inZ = between5(this.ring, at, 3), share = inZ * inZ, [a, b] = inZ < 0 ? NOSE : TAIL;
     // Behind the crumple zone sit the engine and the cage of the cabin.
     const stiff = 1 + 2.2 * Math.max(0, deep - .48) / .3 + 9 * Math.max(0, deep - (share > .5 ? .85 : .42)) / .3;
-    return ((a + b * deep) * share + (SIDE[0] + SIDE[1] * deep) * (1 - share)) * stiff;
+    return ((a + b * deep) * share + (SIDE[0] + SIDE[1] * deep) * (1 - share)) * stiff * (between5(this.ring, at, 0) > 0 ? this.uneven : 2 - this.uneven);
   }
   /** Pushes the outline in to `deep` at `at` over `flat` metres to each side, pushed the way (nx, nz) of the world; the sheet beside is pulled along. */
   give(at: number, deep: number, flat: number, high: number, nx: number, nz: number): void {
@@ -74,7 +77,7 @@ class Body {
       if (stopped) { const k = most / Math.max(speed, .12); fa = -along * k; fs = -across * k; } else {
         // A rolling tyre holds the car sideways and hardly ahead; a car that was hit drags its stalled engine along.
         fs = -most * Math.max(-1, Math.min(1, across / (.09 * Math.abs(along) + .12)));
-        fa = -Math.max(-1, Math.min(1, along / .12)) * load * (this.hit < t ? .16 : .012);
+        fa = -Math.max(-1, Math.min(1, along / .12)) * load * (this.hit < t ? DRAG : .012);
       }
       this.push(wx, wz, fa * this.s + fs * this.c, fa * this.c - fs * this.s);
     }
@@ -186,6 +189,23 @@ function growth({ grown, crush }: Body): number[] {
   return shares.slice(0, shares.findIndex((share) => share >= 1) + 1);
 }
 
+// The belt holds a chest like a spring once it is taut, the back of the seat harder: how fast each swings (1/s), and the
+// farthest it lets one go: ahead, back into the seat, and to the side (m).
+const BELT = 27, SEAT = 50, DAMP = .32, THROWN = [.24, .05, .13] as const;
+function thrown(track: readonly number[]): Float32Array {
+  const n = track.length / 5, out = new Float32Array(n * 2), at = (i: number, k: number): number => track[Math.max(0, Math.min(n - 1, i)) * 5 + k]!, state = [0, 0, 0, 0], fine = 8, dt = CRASH_STEP / fine;
+  const pull = (i: number, k: number): number => (at(i + 1, k) - 2 * at(i, k) + at(i - 1, k)) / CRASH_STEP ** 2;
+  for (let i = 0; i < n - 1; i++) {
+    const c = Math.cos(at(i, 2)), s = Math.sin(at(i, 2)), ax = pull(i, 0), az = pull(i, 1), felt = i ? [-(ax * s + az * c), -(ax * c - az * s)] : [0, 0];
+    for (let q = 0; q < fine; q++) for (const k of [0, 1]) {
+      const x = state[k]!, v = state[k + 2]!, w = k || x > 0 ? BELT : SEAT, most = k ? THROWN[2] : x > 0 ? THROWN[0] : THROWN[1], next = v + (felt[k]! - w * w * x - 2 * DAMP * w * v) * dt, to = x + next * dt;
+      state[k] = Math.max(-most, Math.min(most, to)); state[k + 2] = Math.abs(to) > most ? 0 : next;
+    }
+    out[i * 2 + 2] = state[0]!; out[i * 2 + 3] = state[1]!;
+  }
+  return out;
+}
+
 /** Works a crash out to its end. */
 export function crash({ cars, things = [], seed, wet = false }: CrashInput): Crash {
   const vary = random(seed), bodies = cars.map((car) => new Body(car, vary)), grip = (wet ? .48 : .74) * (.97 + vary() * .06), after = bodies.map(() => .9 + vary() * 1.4), shake = bodies.map(() => Math.floor(vary() * 1e6));
@@ -217,10 +237,10 @@ export function crash({ cars, things = [], seed, wet = false }: CrashInput): Cra
         const { axles: [front, rear], nose, tail, half } = b.car.body, ahead = i < 2 ? nose - front : rear - tail;
         if (crushAt(b.crush, spot.at) > .16) b.locked[i] = true;
         carPlaceOf(b.ring, (i % 2 ? -1 : 1) * half * .75, i < 2 ? nose : tail, spot);
-        if (crushAt(b.crush, spot.at) > ahead - .42) b.locked[i] = true;
+        if (crushAt(b.crush, spot.at) > (ahead - .30) * (i % 2 ? b.uneven : 2 - b.uneven)) b.locked[i] = true;
       }
     }
   }
-  return { step: CRASH_STEP, samples, contact: contactAt, rest, cars: bodies.map((b, i) => ({ track: Float32Array.from(b.track), hit: b.hit, hazards: b.hit + after[i]!, growth: growth(b),
+  return { step: CRASH_STEP, samples, contact: contactAt, rest, cars: bodies.map((b, i) => ({ track: Float32Array.from(b.track), hit: b.hit, hazards: b.hit + after[i]!, growth: growth(b), jerk: thrown(b.track),
     wreck: { crush: Float32Array.from(b.crush), way: Float32Array.from(b.way), high: Float32Array.from(b.high), broken: broken(b), seed: shake[i]! } })) };
 }
