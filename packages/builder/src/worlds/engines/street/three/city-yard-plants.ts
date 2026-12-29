@@ -17,7 +17,7 @@ const HEDGE_LONG = 0.65, HEDGE_DEEP = 0.34;
 // The leaf in metres, for a hedge of 2.2 m and a bush of 1.1 m.
 const LEAF = 0.065, HEDGE_M = 2.2, BUSH_M = 1.1;
 const CELL = 16, OWN = [34, 5] as const;
-const CORE = 0.8;
+const CORE = 0.5;
 // Green leaves are a little darker in winter.
 const WINTER = 0.82;
 
@@ -33,12 +33,14 @@ class Leaves {
     const r = this.random, [fx, fy, fz] = unit([front[0] + (r() - 0.5) * tilt, front[1] + (r() - 0.5) * tilt, front[2] + (r() - 0.5) * tilt]);
     const side = Math.abs(fy) > 0.9 ? unit([1, 0, -fx / (fz || 1e-3)]) : unit([fz, 0, -fx]);
     const up: Point = [fy * side[2] - fz * side[1], fz * side[0] - fx * side[2], fx * side[1] - fy * side[0]];
+    // The leaves near the ground stand in the shade of those above them.
+    const shade = (0.6 + 0.42 * Math.min(1, at[1] / 0.8)) * (0.82 + 0.3 * r());
     const n = Math.min(15, Math.max(3, Math.round(Math.max(wide, high) * this.metres / LEAF))), seed = 16 * (1 + Math.floor(r() * 20) * 3 + (this.planes++ % 2 ? 0 : 2));
     // The shadow pass takes the planes whose number divides by three (tree-material.ts): every second one here.
     const corner = (u: number, v: number): number[] => {
       const a = (u - 0.5) * wide, b = (v - 0.5) * high;
       return [at[0] + side[0] * a + up[0] * b, at[1] + side[1] * a + up[1] * b, at[2] + side[2] * a + up[2] * b,
-        -(0.86 + 0.14 * Math.min(1, at[1])), seed + n * Math.min(0.999, Math.max(0.001, u)), 2 + 16 * n + n * Math.min(0.999, v)];
+        -shade, seed + n * Math.min(0.999, Math.max(0.001, u)), 2 + 16 * n + n * Math.min(0.999, v)];
     };
     const [a, b, c, d] = [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)];
     this.out.push(...a, ...b, ...c, ...a, ...c, ...d);
@@ -96,7 +98,7 @@ export function yardPlantModel(model: Model, near: boolean): Float32Array {
 interface Plant { model: Model; x: number; z: number; height: number; wide: number; turn: number; summer: Rgb; winter: Rgb }
 
 // Yew, laurel, box, privet and hydrangea; and a hornbeam or beech hedge, which holds its brown leaves through the winter.
-const GREENS = ["#46622c", "#516e33", "#5c7a3a", "#3f5a2b", "#69853f"].map(treeColor), HEDGE_GREEN = ["#3f5c2c", "#48662f"].map(treeColor);
+const GREENS = ["#46622c", "#516e33", "#5c7a3a", "#38522a", "#6f8142", "#4f6a45", "#7a8b4c"].map(treeColor), HEDGE_GREEN = ["#3f5c2c", "#48662f"].map(treeColor);
 const BEECH = ["#567334", "#5f7c38"].map(treeColor), BEECH_WINTER = treeColor("#80603f");
 const inked = (ink: Rgb, k: number): Rgb => [ink[0] * k, ink[1] * k, ink[2] * k];
 

@@ -17,7 +17,7 @@ vec2 crownLight(vec3 q,vec3 at,vec3 span){
   float through=(-b+sqrt(max(0.,b*b-a*c)))/a*span.z;
   float bough=crownBough(at);
   // A bush or a hedge is one bough: no tree is this low.
-  if(span.z<2.35) bough=.55+.35*bough;
+  if(span.z<2.35) bough=.42+.5*bough;
   return vec2(exp(-.12*through)*mix(.2,1.7,bough),mix(.55,1.05,bough)*mix(.52,1.,exp(-.55*max(0.,1.-r)*span.x*span.z))*(.8+.2*q.y));
 }`;
 

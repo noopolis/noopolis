@@ -14,7 +14,7 @@ import { block } from "./city-detail-parts.ts";
 // A yard's building from this height or ground area on, in metres, is an extension of its house.
 const EXTENSION_HIGH = 2.9, EXTENSION_AREA = 16;
 // Extensions take numbers past every house of the map.
-const EXTENSION_INDEX = 1_000_000, EXTENSION_STEP = 12;
+const EXTENSION_INDEX = 1_000_000, EXTENSION_STEP = 40;
 const BOARD = 0.11, FENCE_BOARD = 0.13, EAVE = 0.09;
 const FRAME = rgb("#d9d6cc"), DOOR = rgb("#33443a"), PANE = rgb("#2f3b42");
 
@@ -31,11 +31,12 @@ export function yardExtensions(map: CityMap, sheds: readonly number[]): MapBuild
     const shed = yards?.sheds[index];
     if (!shed || !isExtension(map, shed)) return [];
     const ring = ringArea(shed.ring) < 0 ? [...shed.ring].reverse() : [...shed.ring];
-    const house: MapBuilding = { index: EXTENSION_INDEX + index * EXTENSION_STEP, rings: [ring], use: "house", roof: "flat", top: shed.height, base: 0, year: 1930, centre: shed.centre, box: shed.box };
-    // A small wall of the dark red brick reads as paint: an extension takes the next number with a brown one.
+    const house: MapBuilding = { index: EXTENSION_INDEX + index * EXTENSION_STEP, rings: [ring], use: "house", roof: "flat", top: shed.height, base: 0, year: 1900, centre: shed.centre, box: shed.box };
+    // On a low wall in the shade dark red brick turns to pure red and dark brick to black: an extension takes the next
+    // number with a brown or plastered wall.
     for (let i = 0; i < EXTENSION_STEP; i++) {
       const [r, g] = cityPalette(map.city).wallColor({ ...house, index: house.index + i }, hashOf(house.index + i));
-      if (r < g * 1.75) return [{ ...house, index: house.index + i }];
+      if (r < g * 1.45 && r > 0.27) return [{ ...house, index: house.index + i }];
     }
     return [house];
   });

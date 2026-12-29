@@ -16,8 +16,8 @@ const YARD_TREE_REPLACE_RADIUS = 2.2;
 // The bake left out each yard tree within 3.5 m of a map tree, so nearer than this both are one tree, and farther two.
 const SAME_TREE = 3.5 / CITY_UNIT;
 const YARD_GRID_CELL = 4;
-// How far a crown may reach over a wall, in units.
-const WALL_REACH = 0.5;
+// How far a crown may reach over a wall, and how far its trunk may step away from it, in units.
+const WALL_REACH = 0.35, WALL_STEP = 0.42;
 // A crown spreads over a wall lower than this share of the tree.
 const LOW_WALL = 0.45;
 const between = (r: () => number, lo: number, hi: number): number => lo + (hi - lo) * r();
@@ -67,7 +67,7 @@ function plantYardTrees(map: CityMap): PlantedTree[] {
   const south = map.city === "buenos-aires" || map.city === "buenos-aires-almagro";
   const detailed = detailedYards(map);
   return yards.trees.flatMap((entry) => {
-    const [x, z] = entry.at;
+    let [x, z] = entry.at;
     const id = treeId(x, z);
     const r = seeded(id ^ 0x517cc1b7);
     // Broad courtyard crowns tagged conifer (winter turf/ivy underneath) or bright waterside willows remap to natural courtyard broadleaves.
@@ -83,9 +83,14 @@ function plantYardTrees(map: CityMap): PlantedTree[] {
     const variant = Math.floor(r() * TREE_VARIANTS);
     let width = widthBase * between(r, 0.9, 1.1);
     if (detailed) {
-      // A crown that meets a wall grows along it, not over the roof.
+      // A crown that meets a wall grows along it, not over the roof, and its trunk stands a step away from the wall.
       if (!clearOfWalls(map, x, z)) return [];
-      const height = metres / CITY_UNIT, clear = clearOfWalls(map, x, z, height * width / 2, height * LOW_WALL);
+      const height = metres / CITY_UNIT, reach = height * width / 2, room = (px: number, pz: number) => clearOfWalls(map, px, pz, reach, height * LOW_WALL);
+      let clear = room(x, z);
+      if (clear < reach - WALL_REACH) for (let i = 0; i < 8; i++) {
+        const px = entry.at[0] + Math.cos(i * Math.PI / 4) * WALL_STEP, pz = entry.at[1] + Math.sin(i * Math.PI / 4) * WALL_STEP, there = room(px, pz);
+        if (there > clear && clearOfWalls(map, px, pz)) [x, z, clear] = [px, pz, there];
+      }
       width = Math.min(width, Math.max(width * 0.42, 2 * (clear + WALL_REACH) / height));
     }
     const groundH = map.hasTerrain ? map.groundOffset(x, z) : 0;
