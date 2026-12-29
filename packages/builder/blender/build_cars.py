@@ -33,6 +33,8 @@ def cabin(c):
     single, pair = car_trim.lining(c)
     bench = car_seats.bench(c) if getattr(c, "rear", True) else []
     dash = car_cockpit.dashboard(c) if hasattr(c, "style") else car_dash.dashboard(c)
+    if not hasattr(c, "style"):
+        dash += car_cockpit.outlets(c.stack[0][0] - .03, c.stack[0][1] + .057, .033)
     return [*car_seats.front_seat(c, 1), *pair], [*bench, *dash, *car_dash.steering(c), *car_dash.console(c), *single]
 
 

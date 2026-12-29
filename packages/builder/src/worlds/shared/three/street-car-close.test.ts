@@ -89,6 +89,19 @@ test("with the wheel on the right the cabin turns over, but dials and pedals kee
   }
 });
 
+test("two recessed round outlets meet the centre pad above the radio on every dashboard", () => {
+  for (const id of CLOSE_CARS) {
+    const { body } = models.get(id)!, part = body.getAttribute("carPart"), p = body.getAttribute("position");
+    const rings = [new Set<number>(), new Set<number>()];
+    for (let i = 0; i < p.count; i++) {
+      if (part.getX(i) !== rowOf("car_steel") || p.getZ(i) < .35 || p.getY(i) < .88) continue;
+      const x = p.getX(i);
+      if (Math.abs(Math.abs(x) - .073) < .04) rings[Number(x > 0)]!.add(Math.round(p.getX(i) * 1000));
+    }
+    assert.ok(rings.every(r => r.size >= 16), id + " has two curved vent rims");
+  }
+});
+
 test("the same lit cabin parts can have pale leather or charcoal seat trim", () => {
   const finishes = new Set<string>();
   for (const id of CLOSE_CARS) {
