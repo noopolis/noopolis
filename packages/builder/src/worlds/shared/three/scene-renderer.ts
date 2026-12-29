@@ -182,7 +182,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const shadow = !ghost && (tile.level < 3 || tile.photoFacades.length) ? casters : null;
       paintTile(draw, plain, flats, flat, "flat", visibility, shadow, emit, ghost ? lifted : null, far, undefined, shadow && canal.reflectsBanks ? tileReflect : undefined);
       if (walls) paintTile(draw, walls, facades, wall, "wall", visibility, shadow, emit, ghost ? lifted : null, undefined, order.active ? order : undefined,
-        tileReflect && canal.planarActive ? (g) => tileReflect(g, materials.facade(false, false, tile.mergedBlock)) : tileReflect);
+        tileReflect && canal.planarActive ? (g) => tileReflect(g, materials.facade(false, false, tile.mergedBlock, true)) : tileReflect);
     }
   }
   // The hovered district's wash blends over the ground, its line and every title draw solid.

@@ -36,6 +36,18 @@ export const STREET_ASSET_KINDS = [
   "bike-omafiets-red",
   "bike-vintage-blue",
   "bike-road-cream",
+  "quay-stoep",
+  "quay-steps-left",
+  "quay-steps-right",
+  "quay-steps-front",
+  "quay-bench",
+  "quay-bench-teak",
+  "quay-pots",
+  "quay-tubs",
+  "quay-shrub",
+  "quay-charger",
+  "quay-parking-machine",
+  "quay-lantern",
 ] as const;
 
 export type StreetAssetKind = (typeof STREET_ASSET_KINDS)[number];
@@ -59,7 +71,7 @@ export interface CityStreetTileFile {
   readonly h?: readonly (readonly number[])[];
   /** Moored boats: [kindIdx, xCm, zCm, yawMrad] */
   readonly b?: readonly (readonly number[])[];
-  /** Parked cars/vans: [kindIdx, xCm, zCm, yawMrad, groundMm] */
+  /** Parked cars/vans: [kindIdx, xCm, zCm, yawMrad, groundMm, paintIdx?] */
   readonly c?: readonly (readonly number[])[];
   /** Bicycles: [kindIdx, xCm, zCm, yawMrad, groundMm] */
   readonly k?: readonly (readonly number[])[];
@@ -84,6 +96,8 @@ export interface StreetPlacement {
   readonly yaw: number;
   /** The height of the drawn ground it stands on, where the bake measured it. */
   readonly y?: number;
+  /** Which of its kind's paints a car has, where the bake chose it. */
+  readonly paint?: number;
 }
 
 export interface CityStreetTile {
@@ -162,11 +176,11 @@ export function decodeStreetTile(
   const x0 = origin[0] + col * tileSize;
   const z0 = origin[1] + row * tileSize;
   const decodeList = (rows?: readonly (readonly number[])[]): StreetPlacement[] =>
-    (rows ?? []).map(([k = 0, xCm = 0, zCm = 0, yaw = 0, groundMm]) => ({
+    (rows ?? []).map(([k = 0, xCm = 0, zCm = 0, yaw = 0, groundMm, paint]) => ({
       kind: kindOf(k),
       at: [x0 + xCm * cmToUnit, z0 + zCm * cmToUnit],
       yaw: yaw / 1000,
-      ...(groundMm !== undefined && { y: GROUND_Y + groundMm * cmToUnit / 10 }),
+      ...(groundMm !== undefined && { y: GROUND_Y + groundMm * cmToUnit / 10 }), ...(paint !== undefined && { paint }),
     }));
   return {
     houseboats: (file.h ?? []).map(([k = 0, xCm = 0, zCm = 0, yaw = 0, lenCm = 1600, widCm = 420, lit = 0]) => ({

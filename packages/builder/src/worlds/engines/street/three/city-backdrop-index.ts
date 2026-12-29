@@ -78,7 +78,6 @@ export class BackdropIndex {
   readonly yardShrubs = new Map<number, number[]>();
   readonly yardProps = new Map<number, number[]>();
   readonly yardDetailBoxes = new Map<number, Box>();
-  readonly streetTreePits = new Map<number, number[]>();
   readonly trees = new Map<number, number[]>();
   readonly groundBoxes = new Map<number, Box>();
   readonly blockBoxes = new Map<number, Box>();
@@ -326,11 +325,6 @@ export class BackdropIndex {
           const x0 = this.left + col * DETAIL_TILE, z0 = this.near + row * DETAIL_TILE;
           grow(this.yardDetailBoxes, this.keyAt(DETAIL_TILE, col, row), [x0 - 4.5, x0 + DETAIL_TILE + 4.5, z0 - 4.5, z0 + DETAIL_TILE + 4.5]);
         }
-      }
-      for (let i = 0; i < map.trees.length; i++) {
-        const at = map.trees[i]!, key = this.key(DETAIL_TILE, at);
-        push(this.streetTreePits, key, i);
-        grow(this.yardDetailBoxes, key, boxOf([at], 0.6));
       }
     }
     yield;
