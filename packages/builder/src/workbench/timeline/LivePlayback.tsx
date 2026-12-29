@@ -47,7 +47,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const [stepping, setStepping] = React.useState(false), [seekingLabel, setSeekingLabel] = React.useState(""), [seeking, setSeeking] = React.useState(false);
   const seekTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null), pendingSeek = React.useRef<number | null>(null), seekTargetText = React.useRef("");
   // The minute being jumped to (a session taking over mid-jump runs it again); the worker told to reset, until its next frame.
-  const seekingTo = React.useRef<number | null>(null), resetOn = React.useRef<Worker | null>(null);
+  const seekingTo = React.useRef<number | null>(null), resetOn = React.useRef<Worker | null>(null), storedDay = React.useRef<Worker | null>(null);
   const clearSeekTimer = (): void => { if (seekTimer.current) { clearTimeout(seekTimer.current); seekTimer.current = null; } };
   const pending = (on: boolean): void => { busy.current = on; setStepping(on); };
   const dispatchSeek = (w: Worker, cur: NonNullable<PreparedInput["input"]>, tick: number, curMin: number, targetMin: number): void => {
@@ -179,8 +179,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     if (!upgrade) pending(true);
     const engines = upgrade ? () => {} : trackLayer("simulation");
     const start = (opened: Worker, handed?: MessageEvent, checkpoint?: SessionCheckpoint): void => {
-      engine = opened;
-      worker.current = opened;
+      engine = worker.current = opened;
       const receive = (event: MessageEvent, handedOver = false): void => {
         const data = replyOf(event);
         if (data.type === "applied-acts") return;
@@ -272,7 +271,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
           }).finally(() => { if (open) { opened.onmessage = receive; receive(event, true); } }).catch(() => {});
         }, (message) => { pending(false); setError(message); });
       } else replay.connect(opened, restart, recording);
-      opened.postMessage({ type: "open", input });
+      opened.postMessage(storedDay.current === opened ? { type: "restart" } : { type: "open", input }); storedDay.current = null;
     };
     if (upgrade) {
       // The new session takes over once caught up, the same state as if it had played from the start.
@@ -311,6 +310,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     // A reset outranks a running jump or step: the worker drops the jump, and no queued or carried one runs after it.
     if (type === "restart") { pendingSeek.current = seekingTo.current = null; resetOn.current = worker.current; clearSeekTimer(); setSeekingLabel(""); setSeeking(false); }
     if (type === "restart" && (prepared?.crowdLater || prepared?.input?.laterDays || handover.busy)) {
+      storedDay.current = prepared?.input?.laterDays && !handover.busy ? worker.current : null;
       restartProject.current = project.id; restartCrowd(); if (!prepared?.crowdLater) reset(); return;
     }
     if (type === "step" && handover.step(frameRef.current?.tick ?? 0)) return;

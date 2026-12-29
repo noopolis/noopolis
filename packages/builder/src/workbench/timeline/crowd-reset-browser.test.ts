@@ -16,6 +16,11 @@ test("reset while paused has the whole crowd at tick zero, also on reload", { sk
     const gate = await page.addInitScript(() => {
       const Native = window.Worker;
       window.Worker = class extends Native {
+        override postMessage(message: unknown, transfer: Transferable[] | StructuredSerializeOptions = []): void {
+          if ((message as { type?: string })?.type === "restart") document.documentElement.dataset["restarted"] = "true";
+          if (Array.isArray(transfer)) super.postMessage(message, transfer);
+          else super.postMessage(message, transfer);
+        }
         override set onmessage(handler: Worker["onmessage"]) {
           super.onmessage = handler && ((event: MessageEvent) => {
             const { type, prepared } = event.data;
@@ -50,6 +55,7 @@ test("reset while paused has the whole crowd at tick zero, also on reload", { sk
     await page.locator('.orbit-pane[data-live-tick="0"]').waitFor();
     await settled();
     assert.equal(await pane.getAttribute("data-crowd-total"), total);
+    assert.equal(await page.locator("html").getAttribute("data-restarted"), "true", "restart the day already in the worker");
     await gate.dispose();
     await page.reload();
     await settled();

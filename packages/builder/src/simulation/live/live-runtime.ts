@@ -10,7 +10,7 @@ import { populationDay, shiftBoundary } from "./live-population-day.ts";
 import { openingRiders } from "./opening-riders.ts";
 import { sceneCapture, sendScene } from "./live-scene.ts";
 import { recordRun } from "./live-record.ts";
-import { openPasses, passOpening, passStart } from "./live-passes.ts";
+import { openPasses, passOpening, passStart, wholeDay } from "./live-passes.ts";
 import { decisionStops, decisionTicks } from "./live-seek-decisions.ts";
 import { isTransmissionEvent, openTransmissions } from "./live-transmissions.ts";
 export { recordedTick } from "./live-recorded-tick.ts";
@@ -384,8 +384,8 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
         runChunk();
         return;
       } else if (data.type === "restart" || data.type === "loop") {
-        seekId++;
-        seekingCoarse = false; lastSeekResult = null;
+        seekId++; seekingCoarse = false; lastSeekResult = null;
+        if (data.type === "restart" && input?.laterDays) { input = wholeDay(input); nextPass = null; }
         earlier = []; session = nextPass ?? fresh(input, edits);
         nextPass = null;
         loop = data.type === "loop" ? loop + 1 : 0;
