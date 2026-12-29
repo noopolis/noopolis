@@ -117,7 +117,7 @@ export class HouseColorSurface {
       this.uniforms.houseColorFrame.value = [minX, minZ, 1 / Math.max(1e-3, maxX - minX), 1 / Math.max(1e-3, maxZ - minZ)];
       this.uniforms.houseWallMap.value = this.wallTex;
       this.uniforms.houseTrimMap.value = this.trimTex;
-      this.uniforms.houseColorOn.value = 1;
+      this.uniforms.houseColorOn.value = spec.ironRails ? 2 : 1;
       return;
     }
     this.uniforms.houseColorOn.value = 0;
@@ -164,7 +164,7 @@ export class HouseColorSurface {
         this.uniforms.houseColorFrame.value = [minX, minZ, 1 / Math.max(1e-3, maxX - minX), 1 / Math.max(1e-3, maxZ - minZ)];
         this.uniforms.houseWallMap.value = this.wallTex;
         this.uniforms.houseTrimMap.value = this.trimTex;
-        this.uniforms.houseColorOn.value = 1;
+        this.uniforms.houseColorOn.value = spec.ironRails ? 2 : 1;
       })
       .catch(() => {
         if (this.city !== targetCity) return;

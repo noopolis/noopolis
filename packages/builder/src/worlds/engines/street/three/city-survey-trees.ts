@@ -1,18 +1,41 @@
 // The trees of a surveyed city's yards and parks that its map does not have (city-map-bake-survey-yards.ts): they join
 // the map's own trees as soon as the survey is in. Every other look and city keeps its own.
+import { inFootprint } from "../../../shared/layout/index.ts";
 import type { TreeSource } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
+import type { CitySurveyIndex } from "../layout/city-map-survey.ts";
 import { joinedTrees } from "./city-paged-trees.ts";
 import { isSurveyed, surveyedYardTrees } from "./city-survey.ts";
 import { cityTreeField } from "./city-tree-field.ts";
+
+type YardTrees = CitySurveyIndex["yardTrees"];
+const CELL = 8;
+
+/** The trees that stand free: the survey of the yards does not know the houses that only the surveyed roofs bring. */
+export function treesClearOfHouses({ buildings }: Pick<CityMap, "buildings">, trees: YardTrees): YardTrees {
+  const cells = new Map<string, number[]>(), built = new Set<number>(), cellOf = (v: number): number => Math.floor(v / CELL);
+  trees.forEach(({ at: [x, z] }, i) => {
+    const key = `${cellOf(x)},${cellOf(z)}`, cell = cells.get(key);
+    if (cell) cell.push(i); else cells.set(key, [i]);
+  });
+  for (const { roofModel, hidden, base, box: [l, r, n, f], rings } of buildings) {
+    if (!roofModel || hidden || base) continue;
+    for (let x = cellOf(l); x <= cellOf(r); x++) for (let z = cellOf(n); z <= cellOf(f); z++) {
+      for (const i of cells.get(`${x},${z}`) ?? []) if (inFootprint(trees[i]!.at, rings)) built.add(i);
+    }
+  }
+  return built.size ? trees.filter((_tree, i) => !built.has(i)) : trees;
+}
 
 export function withYardTrees(map: CityMap, own: TreeSource | null): TreeSource | null {
   if (!own || !isSurveyed(map.city)) return own;
   let joined: TreeSource | undefined;
   const now = (): TreeSource => {
-    const yards = surveyedYardTrees(map.city);
-    if (!yards?.length) return own;
-    return joined ??= joinedTrees([own, cityTreeField({ ...map, trees: yards.map(({ at }) => at), treeKinds: yards.map(() => "unknown"), treeHeights: yards.map(({ height }) => height) })!])!;
+    const surveyed = surveyedYardTrees(map.city);
+    if (!surveyed?.length) return own;
+    if (joined) return joined;
+    const yards = treesClearOfHouses(map, surveyed);
+    return joined = joinedTrees([own, cityTreeField({ ...map, trees: yards.map(({ at }) => at), treeKinds: yards.map(() => "unknown"), treeHeights: yards.map(({ height }) => height) })!])!;
   };
   return {
     stride: own.stride,

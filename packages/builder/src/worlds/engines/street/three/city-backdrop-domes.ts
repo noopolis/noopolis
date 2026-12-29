@@ -1,18 +1,27 @@
 // A dome in the round over a part of a surveyed building: from the part's own footprint at its eave to a true circle
 // a little higher, up to its crown, in facets too small to read as edges.
-import type { Point2 } from "../../../shared/layout/index.ts";
+import { orientedBox, type Point2 } from "../../../shared/layout/index.ts";
 import { RoofCover, type RoofCoverId } from "../../../shared/three/index.ts";
 import { wallLight, type BackdropSink, type Point3 } from "./city-backdrop-sink.ts";
 import type { Laid } from "./city-roof-covers.ts";
+import type { TowerLevel } from "../layout/city-map-buildings.ts";
+import { GROUND_Y } from "../layout/city-map-levels.ts";
+import { drawTowerTop } from "./city-tower-top.ts";
 
-/** A dome over (x, z): the footprint it springs from, its eave and rise. */
-export interface Dome { x: number; z: number; ring: readonly Point2[]; eave: number; rise: number }
+export { TOWER_STONE } from "./city-tower-top.ts";
+
+/** A dome over (x, z): the footprint it springs from, its eave and rise; or the stages of a tower's top in its place. */
+export interface Dome { x: number; z: number; ring: readonly Point2[]; eave: number; rise: number; tower?: readonly TowerLevel[] }
 
 // Facets round a dome and up it.
 const ROUND = 48, UP = 12;
 
 /** The dome over a footprint: as tall as it is wide to either side, within its building's upper part. */
-export function domeOf(ring: readonly Point2[], top: number, floor: number): Dome {
+export function domeOf(ring: readonly Point2[], top: number, floor: number, tower?: readonly TowerLevel[]): Dome {
+  if (tower?.length) {
+    const { u, v, lo, hi } = orientedBox(ring), a = (lo[0] + hi[0]) / 2, b = (lo[1] + hi[1]) / 2, eave = GROUND_Y + tower[0]!.height;
+    return { x: a * u[0] + b * v[0], z: a * u[1] + b * v[1], ring, eave, rise: top - eave, tower };
+  }
   let [x, z] = [0, 0];
   for (const p of ring) [x, z] = [x + p[0] / ring.length, z + p[1] / ring.length];
   const reach = ring.reduce((sum, p) => sum + Math.hypot(p[0] - x, p[1] - z), 0) / ring.length;
@@ -33,6 +42,7 @@ function reachAt({ x, z, ring }: Dome, dx: number, dz: number): number {
 }
 
 export function drawDome(sink: BackdropSink, dome: Dome, { color, cover }: Laid): void {
+  if (dome.tower) return drawTowerTop(sink, dome.x, dome.z, orientedBox(dome.ring).u, dome.tower);
   const { x, z, eave, rise } = dome, spokes: { dx: number; dz: number; reach: number }[] = [];
   for (let i = 0; i < ROUND; i++) {
     const turn = i / ROUND * 2 * Math.PI, dx = Math.cos(turn), dz = Math.sin(turn);

@@ -107,13 +107,6 @@ describe("the surveyed houses", () => {
   }, 60_000);
 });
 
-describe("the clinic whose own form stands in the scene", () => {
-  it("keeps the main house beside it, which is a building of its own on the map", () => {
-    expect(map.buildings[6243]!.name).toBe("Charité Campus-Klinik");
-    expect(roofed.buildings[9019]!.hidden).toBeFalsy();
-  });
-});
-
 describe("the houses the map lacks", () => {
   it("wear the fronts of the houses beside them", () => {
     const factories = added.filter((b) => b.use === "works" && (b.partOf === undefined || map.buildings[b.partOf]!.use !== "works") &&

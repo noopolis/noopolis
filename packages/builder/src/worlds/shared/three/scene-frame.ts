@@ -183,6 +183,8 @@ export interface BackdropDraw {
 export interface HouseColorSpec {
   readonly city: string;
   readonly bounds: readonly [number, number, number, number];
+  // The balconies have iron rails, which keep their own paint.
+  readonly ironRails?: boolean;
   readonly polygons: () => readonly { readonly index: number; readonly rings: readonly (readonly (readonly [number, number])[])[] }[];
 }
 
