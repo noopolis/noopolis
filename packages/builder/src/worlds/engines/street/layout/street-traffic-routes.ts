@@ -3,7 +3,7 @@
 // session's road links, places only the unrecorded count (`flows.byProfile[mode] - recorded[mode]`),
 // offsets into the city's driving lane, and queues smoothly at live red signals with zero jump.
 import { ROAD_Y } from "./city-map-levels.ts";
-import type { SessionTrafficRoadMeta } from "./city-traffic-lower.ts";
+import type { SessionTrafficRoadMeta } from "./city-traffic-codec.ts";
 import { flowSlot, routeEndFade } from "./street-flow-slots.ts";
 import { buildSmoothedLaneCurve, sampleSmoothedLaneCurve } from "./street-road-curves.ts";
 import { queuedDistance, redAhead, type RoadSignalTiming, type RouteSignalStop } from "./street-signal-queue.ts";

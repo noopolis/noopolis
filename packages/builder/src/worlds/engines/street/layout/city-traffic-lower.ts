@@ -19,19 +19,13 @@ import { bendClippingWalkLinks } from "./city-traffic-rail-bend.ts";
 import { rethreadWalkGates, type WalkChains } from "./city-traffic-walk-chains.ts";
 import { bindTramRoadCrossings } from "./city-traffic-tram.ts";
 import { ferryPiers, modelSize, walkReach } from "../../../shared/layout/index.ts";
-import { packSessionTrafficRoad } from "./city-traffic-codec.ts";
+import { packSessionTrafficRoad, type SessionTrafficRoadMeta } from "./city-traffic-codec.ts";
+export type { SessionTrafficRoadMeta } from "./city-traffic-codec.ts";
 import { tagBoundaryWalkLinks } from "./city-traffic-walk-tags.ts";
 import { buildRoadRoutes } from "./street-traffic-routes.ts";
 import { vehiclesByHour } from "./through-traffic.ts";
 import type { Point2 } from "./street-path-types.ts";
 
-export interface SessionTrafficRoadMeta {
-  readonly nodes: string; readonly links: string; readonly offsets?: string | undefined;
-  readonly kerbRadiusU?: number | undefined; readonly mergeTaperRatio?: number | undefined;
-  readonly signalNodes?: Readonly<Record<number, number>> | undefined;
-  /** "1" for each link of a side street, and how much through traffic one takes beside a main street. */
-  readonly sides?: string | undefined; readonly sideShare?: number | undefined;
-}
 export interface SessionTrafficPlaceMeta {
   readonly id: string; readonly label: string; readonly kind: TrafficPlace["kind"];
   readonly at: [number, number, number]; readonly capacity: number; readonly spots: readonly [number, number, number, number][];
