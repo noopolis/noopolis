@@ -38,7 +38,7 @@ const NODE = .6, SAMPLE = .15, SIDE = Math.floor(REACH / SAMPLE), ACROSS = 2 * S
 /** How far to each side of its line people cross a street. */
 const CROSSING = 1.5 * METRE;
 /** How fast the room may narrow per unit walked, and how much a bend may squeeze its inner side. */
-const SLOPE = .35, SQUEEZE = .25, STRETCH = .4;
+const SLOPE = .24, SQUEEZE = .25, STRETCH = .4;
 /** How far before and after a corner its bend is spread, and how far along a walk people keep to one side of a row of things. */
 const TURN = 1.5, ROUND = 1.2, EVEN = 6, ROWS = [4, 2, 1.2], ROOMY = 4;
 /** How many nodes a hairpin spans at most, and how much of its length it gets ahead. */

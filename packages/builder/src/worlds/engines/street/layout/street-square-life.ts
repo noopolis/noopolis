@@ -6,6 +6,7 @@ import { liveNoise } from "../../../core/index.ts";
 export { carriagewayBlock } from "./street-carriageway.ts";
 import { pointInRing } from "./city-map-plane.ts";
 import type { CrowdPlaceArea } from "./street-crowd-index.ts";
+import { keepApart } from "./street-square-apart.ts";
 import { unitsPerCrowdStep } from "./street-walk-pace.ts";
 
 // What a person on the square visibly does. The robot body animates each one (robot-body-motion.ts).
@@ -389,7 +390,7 @@ export function squareOccupants<P extends { readonly id: string; readonly [detai
       if (memory) squarePlans(area, ids, seed, renderTick, scale, memory, blocked);
       continue;
     }
-    const poses = squareLife(area, ids, seed, renderTick, scale, memory, blocked);
+    const poses = keepApart(squareLife(area, ids, seed, renderTick, scale, memory, blocked), (id) => byId.has(id));
     for (const pose of poses) emit(pose, byId.get(pose.id));
   }
 }

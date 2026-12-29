@@ -1,44 +1,64 @@
-// Room for the people a crowd meets: named agents, and those who stay on a square or wait at a stop. A walker of the
-// crowd bends round them over several steps; they themselves keep their places.
-import { METRE } from "./street-crowd-room.ts";
+// Room for the people a crowd meets: named agents, and those who stay on a square or wait at a stop. The lanes of a
+// walk bend round them over several steps and draw together beside them; they themselves keep their places.
+import type { WalkPolyline } from "./street-crowd-index.ts";
+import { METRE, ROOM_STRIDE, type WalkRoom } from "./street-crowd-room.ts";
 
 export interface Standing { readonly x: number; readonly y?: number | undefined; readonly z: number }
-/** How far a walker gives way, from how far ahead, and how far to the side someone still matters. */
-const WAY = .72 * METRE, AHEAD = 4.5 * METRE, ASIDE = 3 * METRE, FLOOR = 1, SEEN = AHEAD * AHEAD + ASIDE * ASIDE;
-const CELL = AHEAD, CELLS = 16384, cellOf = (i: number, j: number): number => (Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) & (CELLS - 1);
+/** How far a walker keeps away, and from how far ahead a lane bends; how far over the edge people step where there is no room. */
+const WAY = .68 * METRE, AHEAD = 7 * METRE, SPILL = .3 * METRE, FLOOR = 1, COARSE = 4;
 
-const same = (other: Standing, i: number, j: number): boolean => Math.floor(other.x / CELL) === i && Math.floor(other.z / CELL) === j;
+/** Those met along a walk: how far along it and how far across each one is, in turn. */
+export type Met = Float64Array;
+/** Finds everyone met along a walk. */
+export type Others = (walk: WalkPolyline, room: WalkRoom) => Met | undefined;
 
-/** Moves `at` (x, y, z, heading) to the side of everyone near it. */
-export type GiveWay = (at: Float64Array) => void;
-
-export function giveWay(others: readonly Standing[]): GiveWay | undefined {
+export function othersAlong(others: readonly Standing[]): Others | undefined {
   if (!others.length) return undefined;
-  // Chains of everyone in a cell, and a mark on each cell with someone in it or beside it: most walkers read one mark.
-  const first = new Int32Array(CELLS).fill(-1), next = new Int32Array(others.length), near = new Uint8Array(CELLS);
-  for (let n = 0; n < others.length; n++) {
-    const i = Math.floor(others[n]!.x / CELL), j = Math.floor(others[n]!.z / CELL), cell = cellOf(i, j);
-    if (first[cell]! < 0 || !same(others[first[cell]!]!, i, j)) for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) near[cellOf(a, b)] = 1;
-    next[n] = first[cell]!;
-    first[cell] = n;
-  }
-  return (at) => {
-    const x = at[0]!, y = at[1]!, z = at[2]!, i = Math.floor(x / CELL), j = Math.floor(z / CELL);
-    if (!near[cellOf(i, j)]) return;
-    let cos = 0, sin = 0, left = 0, right = 0;
-    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (let n = first[cellOf(a, b)]!; n >= 0; n = next[n]!) {
-      const other = others[n]!, dx = x - other.x, dz = z - other.z;
-      if (dx * dx + dz * dz >= SEEN) continue;
-      if (!cos && !sin) { cos = Math.cos(at[3]!); sin = Math.sin(at[3]!); }
-      const ahead = Math.abs(dx * cos + dz * sin), aside = dz * cos - dx * sin;
-      if (ahead >= AHEAD || Math.abs(aside) >= ASIDE || Math.abs((other.y ?? y) - y) > FLOOR) continue;
-      const close = 1 - ahead / AHEAD, way = WAY * close * close * (3 - 2 * close) * (1 - Math.abs(aside) / ASIDE);
-      if (aside < 0) left = Math.max(left, way);
-      else right = Math.max(right, way);
+  const sorted = [...others].sort((a, b) => a.x - b.x);
+  return (walk, room) => {
+    const { nodes, count, step } = room, from = walk.minX - AHEAD, to = walk.maxX + AHEAD, top = walk.minZ - AHEAD, bottom = walk.maxZ + AHEAD;
+    let low = 0, high = sorted.length, met: number[] | undefined;
+    while (low < high) { const mid = (low + high) >> 1; if (sorted[mid]!.x < from) low = mid + 1; else high = mid; }
+    for (; low < sorted.length && sorted[low]!.x <= to; low++) {
+      const { x, y, z } = sorted[low]!;
+      if (z < top || z > bottom) continue;
+      let best = Infinity, at = 0;
+      const look = (i: number): void => {
+        const p = i * ROOM_STRIDE, dx = x - nodes[p]!, dz = z - nodes[p + 2]!, far = dx * dx + dz * dz;
+        if (far < best) { best = far; at = i; }
+      };
+      for (let i = 0; i < count; i += COARSE) look(i);
+      for (let i = Math.max(0, at - COARSE), last = Math.min(count - 1, at + COARSE); i <= last; i++) look(i);
+      const p = at * ROOM_STRIDE, nx = nodes[p + 3]!, nz = nodes[p + 4]!, dx = x - nodes[p]!, dz = z - nodes[p + 2]!;
+      const across = dx * nx + dz * nz, along = dx * nz - dz * nx;
+      if (y !== undefined && Math.abs(y - nodes[p + 1]!) > FLOOR || Math.abs(along) > AHEAD) continue;
+      if (across < nodes[p + 5]! - WAY || across > nodes[p + 6]! + WAY) continue;
+      (met ??= []).push(at * step + along, across);
     }
-    const step = right - left;
-    if (!step) return;
-    at[0] = x - sin * step;
-    at[2] = z + cos * step;
+    return met && Float64Array.from(met);
   };
+}
+
+/** Where someone `across` a walk whose way is free from `low` to `high` goes, past everyone met; `home` is their own line, which settles on which side they pass. */
+export function pass(met: Met, s: number, across: number, home: number, low: number, high: number): number {
+  let from = low, to = high, left = low, right = high;
+  for (let i = 0; i < met.length; i += 2) {
+    const ahead = Math.abs(met[i]! - s);
+    if (ahead >= AHEAD) continue;
+    const c = met[i + 1]!, t = 1 - ahead / AHEAD, near = t * t * (3 - 2 * t), under = c - WAY - low, over = high - c - WAY;
+    const up = under < -SPILL || over < -SPILL ? over > under : home > c;
+    if (up) {
+      left = Math.max(left, Math.min(high + SPILL, c + WAY) * near + low * (1 - near));
+      if (home > c) from = Math.max(from, low + (c - low) * near);
+    } else {
+      right = Math.min(right, Math.max(low - SPILL, c - WAY) * near + high * (1 - near));
+      if (home <= c) to = Math.min(to, high - (high - c) * near);
+    }
+  }
+  if (left === low && right === high) return across;
+  if (left > low) right = Math.max(right, Math.min(high + SPILL, left + SPILL * 2));
+  else left = Math.min(left, Math.max(low - SPILL, right - SPILL * 2));
+  if (left > right) left = right = (left + right) / 2;
+  const share = to > from ? (across - from) / (to - from) : .5;
+  return left + (right - left) * (share < 0 ? 0 : share > 1 ? 1 : share);
 }

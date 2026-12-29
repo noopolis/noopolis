@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { StreetEdge } from "../../../shared/layout/index.ts";
-import { giveWay } from "./street-crowd-others.ts";
 import { buildCrowdWalkIndex, placeVisibleCrowd } from "./street-crowd-placement.ts";
 import { CrowdRoom } from "./street-crowd-room.ts";
 import { busyAt } from "./street-walk-pace.ts";
@@ -35,9 +34,7 @@ describe("a crowd among others", () => {
   });
 
   it("leaves everyone on another level alone", () => {
-    const at = new Float64Array([30, .33, 0, 0, 0]);
-    giveWay([{ x: 30.2, y: 4, z: .1 }])!(at);
-    expect([...at]).toEqual([30, .33, 0, 0, 0]);
+    expect(people(40, 3000, 480, [{ x: 30, y: 4, z: 0 }])).toEqual(people(40, 3000));
   });
 
   it("shares a street's people between its two pavements", () => {
