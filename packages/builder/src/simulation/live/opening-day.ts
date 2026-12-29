@@ -28,9 +28,10 @@ const clock = (value: unknown): number => {
   const [hours = 0, mins = 0] = String(value).split(":").map(Number);
   return hours * 60 + mins;
 };
-/** What `goal` needs so that nobody sets off for it before the crowd comes in, `wait` minutes after the session's start. */
+/** What `goal` needs so that nobody sets off for it before the crowd comes in, `wait` minutes after the session's start.
+ *  One without a time of its own comes after the goal before it. */
 const notBefore = (goal: Goal, wait: number): Goal =>
-  wait && goal["not_before"] === undefined && (windowOf(goal["by"])?.[0] ?? 0) < wait + LONGEST ? { ...goal, not_before: written(wait) } : goal;
+  wait && goal["not_before"] === undefined && (windowOf(goal["by"])?.[0] ?? DAY) < wait + LONGEST ? { ...goal, not_before: written(wait) } : goal;
 /** A goal that is over for today: it comes again tomorrow, also when its time falls before the crowd comes in. */
 function tomorrow(goal: Goal): Goal {
   const { every, on } = (goal["days"] ?? { every: 7, on: [0, 1, 2, 3, 4, 5, 6] }) as { every: number; on: number[] };
@@ -157,7 +158,7 @@ export function openDay(world: LiveWorld, startMinute: number, secondsPerTick: n
       from.set(name, id);
       for (const packet of part) carry(packet, name);
     }
-    for (const packet of folded) if (packet.ride) carry(packet, id);
+    for (const packet of folded) if (packet.ride || packet.rides?.length) carry(packet, id);
   }
   function walk(place: string, from: number, until: number, people: number, riding = false): void {
     // Its own walkers take the place of the ones on foot here, a few more each minute.
@@ -171,7 +172,7 @@ export function openDay(world: LiveWorld, startMinute: number, secondsPerTick: n
     const own = byCohort.get(cohort.id)!, { place } = own[n % own.length]!; // Where the people of the cohort are by now.
     for (const [leaves, until] of out!.spans) walk(place, leaves - nowTick, until - nowTick, people, out!.rides.length > 0 || ride !== undefined);
     if (ride) sit(ride, people, cohort.id);
-    for (const { at, ...later } of out!.rides) sit(later, people, cohort.id, Math.max(0, Math.round((at - nowTick) / 4) * 4));
+    for (const later of out!.rides) waitFor(later, people, cohort.id);
   }
   if (outings.length) world.navigation!.outings = laterOutings(world.navigation!.outings!, now, lead * perTick, wait);
   // The engine reads an outing between the place a cohort starts from and its next one. Once most people are out for the
@@ -179,14 +180,19 @@ export function openDay(world: LiveWorld, startMinute: number, secondsPerTick: n
   let away = 0;
   for (const own of byCohort.values()) for (const packet of own) away += (packet.at === packet.cohort.start ? -1 : 1) * packet.people;
   if (away > 0 && world.navigation?.outings) world.navigation.outings = world.navigation.outings.map(({ from, ...outing }) => ({ ...outing, ...(from !== "away" && { from: "away" as const }) }));
-  function carry({ until, ride, place, people }: Packet, cohort: string): void {
+  function carry({ until, ride, rides, place, people }: Packet, cohort: string): void {
     if (until === undefined || until <= nowTick) return;
-    walk(place, 0, until - nowTick, people, ride !== undefined);
+    walk(place, 0, until - nowTick, people, ride !== undefined || !!rides?.length);
     if (ride) sit(ride, people, cohort);
+    for (const [n, later] of (rides ?? []).entries()) waitFor(later, people, cohort, n ? undefined : { place, until: tickOf(until) });
   }
-  function sit({ line, board, alight }: NonNullable<Packet["ride"]>, people: number, cohort: string, at?: number): void {
-    const key = [cohort, line, board, alight, at].join("|"), kept = rides.get(key);
-    if (kept) kept.people += people; else rides.set(key, { cohort, line, board, alight, people, ...(at !== undefined && { at }) });
+  function tickOf(tick: number): number { return Math.max(0, Math.round((tick - nowTick) / 4) * 4); }
+  function waitFor({ at, ...ride }: NonNullable<Packet["rides"]>[number], people: number, cohort: string, due?: { place: string; until: number }): void {
+    sit(ride, people, cohort, { at: tickOf(at), ...(due && { due }) });
+  }
+  function sit({ line, board, alight }: NonNullable<Packet["ride"]>, people: number, cohort: string, later: Pick<UnderWay["rides"][number], "at" | "due"> = {}): void {
+    const key = [cohort, line, board, alight, later.at, later.due?.place, later.due?.until].join("|"), kept = rides.get(key);
+    if (kept) kept.people += people; else rides.set(key, { cohort, line, board, alight, people, ...later });
   }
   world.cohorts = Object.fromEntries(Object.entries(cohorts).sort(([a], [b]) => a < b ? -1 : 1));
   if (!Object.keys(walks).length) return { from };

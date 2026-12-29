@@ -9,7 +9,7 @@ export interface CrowdClock { tick: number; at: number; rate: number; slower?: n
 export type CrowdStart = CrowdClock | { from: number };
 
 // Opening a session against compiling it, on the same machine: the world itself, and more for every million people.
-const OPENING = 2, PER_MILLION = 3.2;
+const OPENING = 1.7, PER_MILLION = 1.5;
 
 /** Asked just before the day opens, by when the compile has shown how fast this machine is: the tick to come in at. */
 export function crowdStart(start: CrowdStart, now: () => number = Date.now): (world: LiveWorld) => number {
