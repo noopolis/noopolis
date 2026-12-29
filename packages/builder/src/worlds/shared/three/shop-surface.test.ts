@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { SHOP_CELL, SHOP_KINDS, SHOP_VARIANTS, shopCode } from "../layout/index.ts";
+import { SHOP_CELL, SHOP_KINDS, SHOP_SIGNS, SHOP_VARIANTS, shopCode } from "../layout/index.ts";
 import { facadeDetailedFragmentShader, facadeDetailedVertexShader, facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
 import type { SceneFrame } from "./scene-frame.ts";
 import { shopCells, ShopSurface } from "./shop-surface.ts";
@@ -13,7 +13,7 @@ const rows = Array.from({ length: fronts.length / 5 }, (_, i) => fronts.slice(i 
 test("a shop is found half a unit behind its wall and nowhere before it", () => {
   const code = shopCode("cafe", 3), bounds = [0, 40, 0, 40] as const;
   // From west to east with the house to the north, which is left of the way.
-  const { data, width } = shopCells([code, 100, 200, 160, 200], bounds), at = (x: number, z: number): number => data[Math.floor(z / SHOP_CELL) * width + Math.floor(x / SHOP_CELL)]!;
+  const { data, width } = shopCells([code, 100, 200, 160, 200], bounds), at = (x: number, z: number): number => data[(Math.floor(z / SHOP_CELL) * width + Math.floor(x / SHOP_CELL)) * 4]!;
   for (const x of [10.5, 13, 15.5]) {
     assert.equal(at(x, 19.45), code);
     assert.equal(at(x, 20.5), 0);
@@ -26,15 +26,15 @@ test("Berlin's shops are of known kinds, and no two next to each other look the 
   assert.ok(rows.length > 3000);
   let run = 0, changes = 0;
   rows.forEach(([code, x0, z0, x1, z1], i) => {
-    const kind = Math.floor(code / SHOP_VARIANTS), last = rows[i - 1];
-    assert.ok(kind >= 1 && kind <= SHOP_KINDS.length && code < 256);
+    const kind = Math.floor((code & 255) / SHOP_VARIANTS), last = rows[i - 1];
+    assert.ok(kind >= 1 && kind <= SHOP_KINDS.length && code >> 8 <= SHOP_SIGNS.length);
     // The pieces of one shop, along a wall with bends, follow each other. Two alike side by side would be wider than any shop.
     run = last?.[0] === code ? run + Math.hypot(x1 - x0, z1 - z0) : Math.hypot(x1 - x0, z1 - z0);
     assert.ok(run <= 70, `front ${i} is ${run / 10} units wide`);
     if (last && last[0] !== code) changes++;
   });
   assert.ok(changes > 2500);
-  assert.equal(new Set(rows.map(([code]) => Math.floor(code / SHOP_VARIANTS))).size, SHOP_KINDS.length);
+  assert.equal(new Set(rows.map(([code]) => Math.floor((code & 255) / SHOP_VARIANTS))).size, SHOP_KINDS.length);
 });
 
 test("only the Detailed look knows shops", () => {

@@ -1,33 +1,48 @@
-// The map of a city's shops for the facade shader in the Detailed look (shop-front-chunks.ts): one byte a cell of the
-// ground along the fronts, the kind and variant of the shop there. Made from shops.json once, freed when the city or the
+// The map of a city's shops for the facade shader in the Detailed look (shop-front-chunks.ts): four bytes a cell of
+// the ground along the fronts: the kind and variant of the shop there, its sign, and where the middle of its front lies. Made from shops.json once, freed when the city or the
 // look goes. The other looks and cities without the file load nothing.
-import { DataTexture, NearestFilter, RedFormat, UnsignedByteType, type Texture } from "three";
+import { DataTexture, NearestFilter, RGBAFormat, UnsignedByteType, type Texture } from "three";
 import type { RenderLook } from "../../core/index.ts";
 import { SHOP_CELL } from "../layout/index.ts";
 import { cityFileUrl } from "./house-colors.ts";
 import type { SceneFrame, ShopFrontSpec } from "./scene-frame.ts";
+import { shopSignPicture } from "./shop-signs.ts";
 
 /** How far a front reaches into its house, in units: the shader reads half a unit behind the wall. */
 const DEEP = 1.3;
+/** The middle of a front is written from its cell in these parts of a unit, 128 for none. */
+export const SHOP_MIDDLE = 8;
+/** A front too narrow for words, in units. */
+const NARROW = 1.6;
 
-/** The cells of all fronts: five numbers each, code and two ends in tenths of a unit. */
+/** The cells of all fronts: five numbers each, code with sign and two ends in tenths of a unit. */
 export function shopCells(fronts: readonly number[], [minX, maxX, minZ, maxZ]: ShopFrontSpec["bounds"]): { data: Uint8Array; width: number; depth: number } {
-  const width = Math.ceil((maxX - minX) / SHOP_CELL), depth = Math.ceil((maxZ - minZ) / SHOP_CELL), data = new Uint8Array(width * depth);
+  const width = Math.ceil((maxX - minX) / SHOP_CELL), depth = Math.ceil((maxZ - minZ) / SHOP_CELL), data = new Uint8Array(width * depth * 4);
+  const longOf = (i: number): number => Math.hypot(fronts[i + 3]! - fronts[i + 1]!, fronts[i + 4]! - fronts[i + 2]!) / 10;
+  let middle: readonly [number, number] = [0, 0], room = 0;
   for (let i = 0; i + 4 < fronts.length; i += 5) {
     const x0 = fronts[i + 1]! / 10, z0 = fronts[i + 2]! / 10, dx = fronts[i + 3]! / 10 - x0, dz = fronts[i + 4]! / 10 - z0, long = Math.hypot(dx, dz);
     if (!long) continue;
+    if (fronts[i] !== fronts[i - 5]) {
+      // The words stand on the longest piece of a front that goes round a bend.
+      let best = i;
+      for (let j = i + 5; fronts[j] === fronts[i]; j += 5) if (longOf(j) > longOf(best)) best = j;
+      middle = [(fronts[best + 1]! + fronts[best + 3]!) / 20 - minX, (fronts[best + 2]! + fronts[best + 4]!) / 20 - minZ];
+      room = longOf(best);
+    }
+    const sign = room < NARROW ? 0 : fronts[i]! >> 8;
     const across = Math.ceil(long / .3);
     for (let a = 0; a <= across; a++) for (let d = .1; d <= DEEP; d += .3) {
       // The house lies to the left of the way, seen from above with z to the south.
       const column = Math.floor((x0 + dx * a / across + dz / long * d - minX) / SHOP_CELL), row = Math.floor((z0 + dz * a / across - dx / long * d - minZ) / SHOP_CELL);
-      if (column >= 0 && row >= 0 && column < width && row < depth) data[row * width + column] = fronts[i]!;
+      if (column >= 0 && row >= 0 && column < width && row < depth) data.set([fronts[i]! & 255, sign, ...[middle[0] - column * SHOP_CELL, middle[1] - row * SHOP_CELL].map((v) => Math.max(0, Math.min(255, Math.round(v * SHOP_MIDDLE) + 128)))], (row * width + column) * 4);
     }
   }
   return { data, width, depth };
 }
 
 export class ShopSurface {
-  readonly uniforms = { shopMap: { value: null as Texture | null }, shopFrame: { value: [0, 0, 0, 0] }, shopOn: { value: 0 } };
+  readonly uniforms = { shopMap: { value: null as Texture | null }, shopSigns: { value: null as Texture | null }, shopFrame: { value: [0, 0, 0, 0] }, shopOn: { value: 0 } };
   private city = "";
   private loading = false;
 
@@ -45,6 +60,8 @@ export class ShopSurface {
     this.loading = false;
     this.uniforms.shopMap.value?.dispose();
     this.uniforms.shopMap.value = null;
+    this.uniforms.shopSigns.value?.dispose();
+    this.uniforms.shopSigns.value = null;
     this.uniforms.shopOn.value = 0;
   }
 
@@ -55,11 +72,11 @@ export class ShopSurface {
     this.loading = true;
     fetch(url).then((res) => res.ok ? res.json() as Promise<{ fronts: number[] }> : Promise.reject(Error("HTTP " + res.status))).then(({ fronts }) => {
       if (this.city !== city) return;
-      const { data, width, depth } = shopCells(fronts, bounds), map = new DataTexture(data, width, depth, RedFormat, UnsignedByteType);
+      const { data, width, depth } = shopCells(fronts, bounds), map = new DataTexture(data, width, depth, RGBAFormat, UnsignedByteType);
       map.minFilter = map.magFilter = NearestFilter;
-      map.unpackAlignment = 1;
       map.needsUpdate = true;
       this.uniforms.shopMap.value = map;
+      this.uniforms.shopSigns.value = shopSignPicture();
       this.uniforms.shopFrame.value = [bounds[0], bounds[2], width, depth];
       this.uniforms.shopOn.value = 1;
     }).catch(() => undefined).finally(() => { if (this.city === city) this.loading = false; });

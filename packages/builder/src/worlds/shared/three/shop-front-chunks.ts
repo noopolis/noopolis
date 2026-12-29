@@ -4,20 +4,25 @@
 // (tables, dressed figures, plants, lamps) standing at their depth, met by the same view ray as the rooms of
 // facade-interior-chunks.ts. Heights and widths are in units of 2.4 m. Plain strings only: no three.js import.
 import { SHOP_CELL, SHOP_KINDS, SHOP_VARIANTS, type ShopKind } from "../layout/index.ts";
+import { SIGN_COLUMNS, SIGN_ROWS } from "./shop-signs.ts";
+import { SHOP_MIDDLE } from "./shop-surface.ts";
 
 const kindIs = (...kinds: ShopKind[]): string => kinds.map((kind) => `kind==${SHOP_KINDS.indexOf(kind) + 1}`).join("||");
 
 export const shopFrontChunk = `flat in vec3 wallCorner;
 uniform sampler2D shopMap;
+uniform sampler2D shopSigns;
 uniform vec4 shopFrame;
 uniform float shopOn;
 float shopRand(float code,float cell,float salt){return rand(code,cell,salt+300.);}
-/** The shop behind a point of a wall: its kind from 1 on times ${SHOP_VARIANTS}, plus its variant; 0 for none. */
-float shopAt(vec3 p,vec3 N){
+/** The shop behind a point of a wall: its kind from 1 on times ${SHOP_VARIANTS} plus its variant, 0 for none; its sign; the middle of its front. */
+vec4 shopFind(vec3 p,vec3 N){
   vec2 cell=(p.xz-N.xz*.55-shopFrame.xy)/${SHOP_CELL.toFixed(2)};
-  if(min(cell.x,cell.y)<0.||cell.x>=shopFrame.z||cell.y>=shopFrame.w)return 0.;
-  return floor(texelFetch(shopMap,ivec2(cell),0).r*255.+.5);
+  if(min(cell.x,cell.y)<0.||cell.x>=shopFrame.z||cell.y>=shopFrame.w)return vec4(0.);
+  vec4 found=floor(texelFetch(shopMap,ivec2(cell),0)*255.+.5);
+  return vec4(found.xy,shopFrame.xy+floor(cell)*${SHOP_CELL.toFixed(2)}+(found.zw-128.)/${SHOP_MIDDLE.toFixed(1)});
 }
+float shopAt(vec3 p,vec3 N){return shopFind(p,N).x;}
 /** The cloth of a shop's awning; a negative red for none. */
 vec3 shopCloth(float code){
   int kind=int(code/${SHOP_VARIANTS}.);
@@ -258,15 +263,16 @@ export const shopPickChunk = `
       vec3 T=vec3(shopN.z,0.,-shopN.x);shopWall=mat3(dot(T,wFrame[0])<0.?-T:T,vec3(0.,1.,0.),shopN);
     }
   }
-  float shopCode=0.;
+  float shopCode=0.;vec4 shopHere=vec4(0.);
   if(shopOn>.5&&k<.5&&(style<3.5||curtain)){
-    shopCode=shopAt(point+shopWall[0]*((col+.5-along)*bay),shopN);
+    shopHere=shopFind(point+shopWall[0]*((col+.5-along)*bay),shopN);shopCode=shopHere.x;
     if(shopCode<.5&&(style>1.5&&style<2.5||frontShops))shopCode=${SHOP_VARIANTS}.*(rand(seed,floor(col/3.),140.)<.7?${SHOP_KINDS.indexOf("office") + 1}.:${SHOP_KINDS.indexOf("vacant") + 1}.)+floor(rand(seed,floor(col/3.),141.)*${SHOP_VARIANTS}.);
   }
-  bool shopFront=shopCode>.5,shopDoor=shopFront&&mod(col+floor(shopRand(shopCode,0.,6.)*3.),3.)<.5;`;
+  // The door of a house stays where a shop takes the windows beside it; only the board runs on over it.
+  bool shopBoard=shopCode>.5,shopFront=shopBoard&&!(style<1.5&&!frontShops&&rand(seed,col,91.)<.28),shopDoor=shopFront&&mod(col+floor(shopRand(shopCode,0.,6.)*3.),3.)<.5;`;
 
 export const shopOpeningChunk = `
-  if(shopFront&&!frontArches){door=false;if(!curtain){hw=.45*bay;hi=1.36;lo=shopDoor?.02:.08+.16*step(.5,shopRand(shopCode,0.,7.));}}`;
+  if(shopFront&&!frontArches){door=false;if(!curtain){hw=.45*bay;hi=1.34;lo=shopDoor?.02:.08+.16*step(.5,shopRand(shopCode,0.,7.));}}`;
 
 /** The shop's own light at night, before the glass is mixed. */
 export const shopLitChunk = `
@@ -285,11 +291,26 @@ export const shopBarsChunk = `
 
 /** The board over the windows. */
 export const shopBoardChunk = `
-  if(shopFront&&!frontArches){
-    float board=span(y,1.4,1.6,wy)*fine;
+  vec3 letterGlow=vec3(0.);
+  if(shopBoard&&!frontArches){
+    float board=span(y,1.38,1.6,wy)*fine;
     vec3 paint=shopPaint(shopCode);
+    float sign=shopHere.y;
+    if(sign>.5&&board>0.&&abs(dot(point.xz-shopHere.zw,shopN.xz))<.5){
+      // Its words stand at the middle of the shop's front, read from the pavement.
+      float wide=.88*frontRise,off=dot(point.xz-shopHere.zw,vec2(shopN.z,-shopN.x))/wide+.5;
+      if(off>0.&&off<1.){
+        vec2 field=vec2(mod(sign-1.,${SIGN_COLUMNS}.),floor((sign-1.)/${SIGN_COLUMNS}.)),size=vec2(${SIGN_COLUMNS}.,${SIGN_ROWS}.);
+        float ink=textureLod(shopSigns,(field+vec2(off,clamp((1.6-y)/.22,.02,.98)))/size,log2(max(max(wx/wide*256.,wy/.22*64.),1.))).r;
+        float hue=shopRand(shopCode,0.,8.);
+        vec3 letters=paint.g>.45?vec3(.09,.10,.11):hue<.4?vec3(.80,.77,.68):hue<.62?vec3(.72,.52,.22):hue<.76?vec3(.85):hue<.88?vec3(.60,.72,.56):vec3(.74,.30,.22);
+        letterGlow=letters*shopTone(shopCode)*(shopLight(shopCode)>.9?.85:0.)*ink*nightGlow*board;
+        paint=mix(paint,letters,ink);
+      }
+    }
     detail=mix(detail,sunShadeWith(paint,sunFace,shadowVis)+paint*spill/(1.+4.*spill),board);
-    detail*=1.-.4*span(y,1.375,1.4,wy)*fine;
+    detail*=1.-.4*span(y,1.355,1.38,wy)*fine;
+    detail+=letterGlow;
   }`;
 
 /** The awning stands out from the wall: the ray to the eye meets its cloth on the way. */
@@ -297,8 +318,8 @@ export const shopAwningChunk = `
   if(shopOn>.5&&up<2.3&&fine>.01&&(style<3.5||curtain)){
     vec3 toEye=viewEye.w>.5?normalize(viewEye.xyz-point):viewFront;
     vec3 way=vec3(dot(toEye,shopWall[0]),toEye.y/frontRise,max(dot(toEye,shopN),.02));
-    const float OUT=.5,TOP=1.47,FALL=.5;
-    if(shopFront&&!frontArches&&shopCloth(shopCode).r>0.)detail*=mix(1.,.62,span(y,.1,TOP,wy)*(1.-nightGlow));
+    const float OUT=.5,TOP=1.42,FALL=.5;
+    if(shopBoard&&!frontArches&&shopCloth(shopCode).r>0.)detail*=mix(1.,.62,span(y,.1,TOP,wy)*(1.-nightGlow));
     float reach=OUT/way.z,hem=up+way.y*reach,slope=(TOP-up)/(way.y+FALL*way.z);
     bool skirt=hem<TOP-OUT*FALL&&hem>TOP-OUT*FALL-.1;
     float hit=skirt?reach:(slope>0.&&slope*way.z<OUT?slope:-1.);
