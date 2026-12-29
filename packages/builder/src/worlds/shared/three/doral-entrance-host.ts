@@ -82,13 +82,13 @@ export class DoralSceneHost {
       });
   }
 
-  private ensureAerial(): void {
+  private ensureAerial(phone: boolean): void {
     if (this.aerial || this.loadingAerial || this.disposed) return;
     this.loadingAerial = true;
     void import("./doral-aerial-layer.ts")
       .then(({ DoralAerialLayer: Aerial }) => {
         if (this.disposed) return;
-        this.aerial = new Aerial(this.renderer);
+        this.aerial = new Aerial(this.renderer, phone);
         this.readyDirty = true;
       })
       .catch((err) => {
@@ -150,8 +150,8 @@ export class DoralSceneHost {
     if (!active || this.disposed || this.indoors) return;
     // On the ground they come after the first view of the entrance, so they never hold it up.
     if (!opened && (this.aerial || aerialInView(view) || !entranceInView(view) || this.layer?.ready())) {
-      this.ensureAerial();
-      this.aerial?.render(view, reach, lighting, opened, finishedCars);
+      this.ensureAerial(view.w < 640);
+      this.aerial?.render(view, reach, lighting, opened, finishedCars, clock);
     }
     // From 60 m up the air picture shows the entrance itself.
     if (!entranceInView(view, opened) || this.aerial?.hiddenIds(view).size) return;
@@ -169,14 +169,15 @@ export class DoralSceneHost {
     return cars.length ? [...tiles, { tile: { cars } }] : tiles;
   }
 
+  /** A query for progress must never consume the last repaint of a paused visit. */
   pending(): boolean {
-    if (this.readyDirty) {
-      this.readyDirty = false;
-      return true;
-    }
-    const ent = this.layer?.consumeDirty() ?? false;
-    const aer = this.aerial?.consumeDirty() ?? false;
-    return ent || aer;
+    return this.loading || this.loadingAerial || this.readyDirty || !!this.layer?.pending() || !!this.aerial?.pending();
+  }
+
+  begin(): void {
+    this.readyDirty = false;
+    this.layer?.begin();
+    this.aerial?.begin();
   }
 
   dispose(): void {

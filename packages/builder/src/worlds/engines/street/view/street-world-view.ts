@@ -290,7 +290,6 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     if (focusOnMap && document.activeElement === document.body) space.focus({ preventScroll: true });
     return true;
   }
-
   const openPlace = (id: string, roomKey?: string, inPlace = false): boolean =>
     openStreetPlace(id, roomKey, { city, projectId: project.id, ui, visitBuilding: visits.get, floorIndex, showLandmark, go }, inPlace);
   function open(id: string, roomKey?: string, inPlace = false): void {

@@ -21,7 +21,10 @@ export class DoralScene implements VenueScene {
     this.venues = new VenueGlbLayer(renderer);
   }
 
+  hold(view: AxisView): boolean { return this.venues.hold(view); }
+
   begin(frame: SceneFrame): PlainRest {
+    this.host.begin();
     const { view, base } = frame, backdrop = frame.backdrop!, court = this.venues.hiddenIds();
     return {
       tiles: this.host.maskTiles(backdrop.tiles, true, view, backdrop.venue?.opened, court),

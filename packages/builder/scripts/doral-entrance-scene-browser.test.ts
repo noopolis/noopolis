@@ -116,13 +116,12 @@ test("Doral 3D entrance stays under 12 MB, keeps live app features working, and 
     }
   });
   await openWorldForCapture(heroPage, site.origin, doral, { capture: "landing", waitLiveTick: false, waitRenderFrames: 8, look: "detailed" });
-  for (let i = 0; i < 40; i++) {
-    await heroPage.evaluate((pose) => window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail: pose })), ENTRANCE_POSE);
-    await waitFrames(heroPage, 4);
-    const st = await heroPage.evaluate(() => (window as unknown as Record<string, { loaded: number; totalFirstView: number } | undefined>)["__doralSceneStats"]);
-    if (st && st.totalFirstView > 0 && st.loaded >= Math.min(14, st.totalFirstView)) break;
-    await new Promise((r) => setTimeout(r, 150));
-  }
+  // One camera change. A stationary, paused visit must finish without pointer or lighting events.
+  await heroPage.evaluate((pose) => window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail: pose })), ENTRANCE_POSE);
+  await heroPage.waitForFunction(() => {
+    const stats = (window as unknown as Record<string, { loaded: number; totalFirstView: number } | undefined>)["__doralSceneStats"];
+    return stats && stats.totalFirstView >= 16 && stats.loaded >= stats.totalFirstView;
+  }, null, { timeout: 22_000 });
   await paintCaptureLighting(heroPage, 615);
   await waitFrames(heroPage, 8);
   await paintCaptureLighting(heroPage, 1110); // Evening transition

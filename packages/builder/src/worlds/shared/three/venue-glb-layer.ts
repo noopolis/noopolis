@@ -10,13 +10,15 @@ import { loadVenueModel } from "#venue-models";
 import { renderLook } from "../../core/index.ts";
 import type { AxisView } from "./axis-camera.ts";
 import type { SceneLighting } from "./scene-frame.ts";
+import { limitCourt } from "./doral-textures.ts";
+import { hallExits } from "./doral-exits.ts";
 import { joinSmall } from "./doral-part-pieces.ts";
 import {
   applyFilmicPbr, buildClubhouseGlassTex, buildGlassReflectionEnv, buildInteriorPmrem, buildMiamiPmrem,
   buildSunlitSkyDome, buildWovenCarpetBump, calibrateFountainMaterial,
   calibrateLettersMaterial, type VenueShaderUniforms,
 } from "./venue-glb-env.ts";
-import { COURT_BUILDINGS, COURT_SEEN, HALL_OUTSIDE, VENUE_ZONES, type AssetSpec, type VenueZoneId, type VenueZoneSpec } from "./venue-zones.ts";
+import { hallSpot, COURT_BUILDINGS, COURT_SEEN, HALL_OUTSIDE, VENUE_ZONES, type AssetSpec, type VenueZoneId, type VenueZoneSpec } from "./venue-zones.ts";
 
 const METERS_TO_UNITS = 1 / 2.4;
 const DAY_GAIN = 1.15; // light of the city on a clear day
@@ -33,6 +35,7 @@ interface ZoneRuntime {
   readonly lights: (DirectionalLight | HemisphereLight | PointLight)[];
   requested: boolean;
   readyCount: number;
+  failed?: boolean;
 }
 
 export class VenueGlbLayer {
@@ -50,6 +53,7 @@ export class VenueGlbLayer {
   private clubhouseGlassTex: Texture | null = null;
   private ktx2: KTX2Loader | null = null;
   private loadingCount = 0;
+  private changed = false;
   private disposed = false;
 
   constructor(renderer: WebGLRenderer) {
@@ -126,7 +130,15 @@ export class VenueGlbLayer {
     return { spec, root, lights, requested: false, readyCount: 0 };
   }
 
-  pending(): boolean { return this.courtChanged || this.loadingCount > 0; }
+  pending(): boolean { return this.changed || this.courtChanged || this.loadingCount > 0; }
+
+  /** Do not clear the canvas between the first indoor frame and the arrival of the last chair. */
+  hold(view: AxisView): boolean {
+    if (!hallSpot(view)) return false;
+    const hall = this.zones.get("plenary")!;
+    this.ensureZoneLoaded(hall, view.w < 640);
+    return !hall.failed && hall.readyCount < hall.spec.assets.length;
+  }
 
   /** The plenary hall is drawn round the eye. */
   indoors = false;
@@ -136,6 +148,7 @@ export class VenueGlbLayer {
   hiddenIds(): ReadonlySet<number> { return this.courtDrawn ? COURT_BUILDINGS : NONE; }
 
   emit(list: Object3D[], lighting: SceneLighting, view: AxisView, opened: boolean): void {
+    this.changed = false;
     const before = this.courtDrawn;
     this.courtDrawn = this.indoors = false;
     this.emitZone(list, lighting, view, opened);
@@ -148,12 +161,12 @@ export class VenueGlbLayer {
     const eye = view.perspective?.eye;
     if (!eye || (eye[1] ?? 0) * 2.4 >= 60) return;
     const near = (zone: ZoneRuntime): number => Math.hypot((eye[0] ?? 0) - zone.spec.origin[0], (eye[2] ?? 0) - zone.spec.origin[2]);
-    const inside = (zone: ZoneRuntime): boolean => near(zone) < zone.spec.radius && (eye[1] ?? 0) < zone.spec.maxEyeY;
+    const inside = (zone: ZoneRuntime): boolean => zone.spec.id === "plenary" ? !!hallSpot(view) : near(zone) < zone.spec.radius && (eye[1] ?? 0) < zone.spec.maxEyeY;
     const court = this.zones.get("welcome")!;
     const zone = [...this.zones.values()].find((z) => z !== court && inside(z)) ?? (near(court) < COURT_SEEN ? court : undefined);
     if (!zone) return;
     this.ensureZoneLoaded(zone, view.w < 640);
-    if (zone.readyCount < (zone === court ? zone.spec.assets.length : 1)) return;
+    if (zone.readyCount < zone.spec.assets.length) return;
     if (zone.spec.env === "miami" && !this.renderer.shadowMap.enabled) {
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = PCFSoftShadowMap;
@@ -202,12 +215,18 @@ export class VenueGlbLayer {
         import("three/examples/jsm/libs/meshopt_decoder.module.js"),
         import("three/examples/jsm/loaders/KTX2Loader.js"),
       ]);
-      if (!bytes || this.disposed) return;
+      if (this.disposed) return;
+      if (!bytes) throw Error("Missing venue part");
       await MeshoptDecoder.ready;
       this.ktx2 ??= new Ktx2().setWorkerLimit(2).detectSupport(this.renderer);
       const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(this.ktx2);
       const gltf = await loader.parseAsync(bytes.slice().buffer, "");
       if (this.disposed) return;
+
+      if (zone.spec.id === "welcome" && file === asset.phone) {
+        await limitCourt(gltf.scene, asset.key === "welcome-front" ? 1024 : 512);
+        if (this.disposed) return;
+      }
 
       // Extract embedded Cycles GI lightmap (__VenueLmGi) & courtyard glass reflection probe (__VenueGlassEnv)!
       let lmTex: Texture | null = null;
@@ -247,7 +266,7 @@ export class VenueGlbLayer {
           if (!(node instanceof Mesh) || !node.visible) return;
           if (isFountain && /basin|poolwater/i.test(node.name)) { node.visible = false; return; }
           node.geometry.computeBoundingSphere();
-          node.frustumCulled = zone.spec.id === "welcome";
+          node.frustumCulled = true;
           node.castShadow = !noShadow && !isFountain;
           node.receiveShadow = !noShadow;
           const hasUv0 = Boolean(node.geometry.getAttribute("uv"));
@@ -255,6 +274,7 @@ export class VenueGlbLayer {
           const mats = Array.isArray(node.material) ? node.material : [node.material];
           for (let mi = 0; mi < mats.length; mi++) {
             let m = mats[mi]!;
+            m.forceSinglePass = true;
             if (m instanceof MeshStandardMaterial) {
               if (isFountain) {
                 m = calibrateFountainMaterial(m, hasUv0);
@@ -314,12 +334,21 @@ export class VenueGlbLayer {
           joinSmall(inst);
           inst.traverse((node) => { if (node instanceof Mesh && !Array.isArray(node.material) && (node.material as Material).name === "Welcome_Card_Plants") this.flowers.push(node); });
         }
+        if (asset.key === "plenary") inst.add(hallExits());
+        if (asset.key === HALL_OUTSIDE) {
+          // The north foyer is outside the finished chamber, inside the outer shell.
+          const floor = new Mesh(new BoxGeometry(61.6, .08, 29.8), new MeshStandardMaterial({ color: 0xb9a893 }));
+          floor.position.set(60.8, .006, 185.35);
+          inst.add(floor);
+        }
         targetRoot.add(inst);
       }
       zone.readyCount++;
     } catch (error) {
+      zone.failed = true;
       console.warn(`Venue asset ${file} skipped:`, error);
     } finally {
+      this.changed = true;
       this.loadingCount--;
     }
   }

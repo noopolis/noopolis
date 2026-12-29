@@ -36,7 +36,6 @@ import { celShadingFor, cinematicLighting, renderLook } from "../../core/index.t
 import { LookPipeline } from "./look-pipeline.ts";
 import { MoonDisc } from "./moon-disc.ts";
 import { isSoftwareWebGl, noteFrame } from "./quality.ts";
-
 export interface WarmHints { readonly terrain?: boolean; readonly sunken?: boolean; readonly ancient?: boolean; readonly portrait?: boolean; readonly amsterdam?: boolean }
 export interface SceneRenderer {
   paint(frame: SceneFrame, disableOcclusion?: boolean): void;
@@ -230,9 +229,11 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       if (castTraffic) for (const part of instanced) if (!part.userData["cabin"]) casters.push({ geometry: part, instanced: true });
     }
   }
-
   return {
     paint(frame, disableOcclusion = false) {
+      const venue = frame.backdrop?.venue ? venues ??= frame.backdrop.venue.open(renderer) : null;
+      if (frame.backdrop) for (const tile of frame.backdrop.released) dropTile(tile);
+      if (venue?.hold(frame.view)) return;
       if (!surface.resize(frame.view.w, frame.view.h, frame.ratio)) return;
       noteFrame();
       const look = renderLook(), isPixel = look === "pixel", cel = celShadingFor(look), overlay = isPixel || cel ? sharp : list;
@@ -275,12 +276,11 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       materials.setAncientMaterial(frame.backdrop?.ancientMaterial ?? 0, detailedLook);
       materials.groundPatch = frame.backdrop?.groundPatch;
       materials.setAmsterdamSurface(!!frame.backdrop?.amsterdamSurface, frame.lighting.day);
-      const venue = frame.backdrop?.venue ? venues ??= frame.backdrop.venue.open(renderer) : null, rest = venue?.begin(frame);
+      const rest = venue?.begin(frame);
       if (frame.backdrop) {
         const mapTiles = rest?.tiles ?? frame.backdrop.tiles;
         for (const draw of frame.backdrop.shadowTiles ?? []) collect(draw, true);
         materials.setFacadeMode(frame.backdrop.facadeMode ?? 0, frame.backdrop.openWindows);
-        for (const tile of frame.backdrop.released) dropTile(tile);
         backdropGround(mapTiles, !!frame.backdrop.hasTerrain, frame.backdrop.sunken,
           (frame.backdrop.streetSurface?.waterY ?? -Infinity) + (frame.backdrop.sunken?.lift ?? 0), frame.view.perspective?.eye[1]);
         order.begin(frame.view, frame.reach, disableOcclusion || isPixel);

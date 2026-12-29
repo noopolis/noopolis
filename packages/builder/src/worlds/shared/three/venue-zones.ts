@@ -101,6 +101,8 @@ export const VENUE_ZONES: readonly VenueZoneSpec[] = [
 
 /** The middle of the plenary hall when this view stands in it at eye height, else undefined. */
 export function hallSpot(view: AxisView): readonly [number, number, number] | undefined {
-  const eye = view.perspective?.eye, { origin, maxEyeY, radius } = VENUE_ZONES.find((z) => z.id === "plenary")!;
-  return eye && (eye[1] ?? 0) < maxEyeY && Math.hypot((eye[0] ?? 0) - origin[0], (eye[2] ?? 0) - origin[2]) < radius ? origin : undefined;
+  const eye = view.perspective?.eye, { origin, maxEyeY } = VENUE_ZONES.find((z) => z.id === "plenary")!;
+  if (!eye || (eye[1] ?? 0) >= maxEyeY) return;
+  const x = ((eye[0] ?? 0) - origin[0]) * 2.4, z = ((eye[2] ?? 0) - origin[2]) * 2.4;
+  return Math.abs(x) < 11.1 && Math.abs(z) < 6.9 ? origin : undefined;
 }

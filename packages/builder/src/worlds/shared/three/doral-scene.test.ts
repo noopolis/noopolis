@@ -1,0 +1,64 @@
+import { expect, test } from "vitest";
+import { Texture, Vector3, type TextureLoader, type WebGLRenderer } from "three";
+import { DoralAerialGround } from "./doral-aerial-ground.ts";
+import { DoralSceneHost } from "./doral-entrance-host.ts";
+import { hallExits } from "./doral-exits.ts";
+import { VenueGlbLayer } from "./venue-glb-layer.ts";
+import { hallSpot } from "./venue-zones.ts";
+import type { AxisView } from "./axis-camera.ts";
+
+const view: AxisView = {
+  w: 960, h: 600, scale: 1, ox: 0, oy: 0, right: [1, 0, 0], down: [0, 1, 0], front: [0, 0, 1],
+  perspective: { eye: [-156.6333, 1, 102.0583], focal: 500, near: .05, far: 80 },
+};
+
+test("the deck, coping and water stay visible below the aerial fade", async () => {
+  const loader = { loadAsync: async () => new Texture() } as unknown as TextureLoader;
+  const ground = await DoralAerialGround.load(loader, "", 1, m => m);
+  ground.sync(0, 1, view.perspective);
+  const pool = ground.meshes.find(m => m.visible && m.geometry.hasAttribute("basin"))!;
+  const surface = pool.geometry.getAttribute("basin"), pos = pool.geometry.getAttribute("position");
+  const levels = new Map<number, number>();
+  for (let i = 0; i < pos.count; i++) levels.set(surface.getX(i), Math.max(levels.get(surface.getX(i)) ?? 0, pos.getY(i)));
+  expect(levels.size).toBe(3);
+  expect(levels.get(0)).toEqual(levels.get(1));
+  expect(levels.get(2)).toBeLessThan(levels.get(0)!);
+  ground.dispose();
+});
+
+test("a view in the hall holds its previous picture until the chairs and the room are both present", () => {
+  const layer = new VenueGlbLayer({} as WebGLRenderer);
+  const hall = layer["zones"].get("plenary")!;
+  hall.requested = true;
+  expect(layer.hold(view)).toBe(true);
+  hall.readyCount++;
+  expect(layer.hold(view)).toBe(true);
+  hall.readyCount++;
+  expect(layer.hold(view)).toBe(false);
+  expect(hallSpot({ ...view, perspective: { ...view.perspective!, eye: [-156.6333, 1, 95] } })).toBeUndefined();
+  layer.dispose();
+});
+
+test("both doorways have leaves on each side and a light box above the opening", () => {
+  const doors = hallExits(), pos = doors.geometry.getAttribute("position");
+  const points = Array.from({ length: pos.count }, (_, i) => new Vector3().fromBufferAttribute(pos, i));
+  for (const west of [true, false]) {
+    const end = points.filter(p => west ? p.x < -10 : p.z > 6);
+    expect(end.some(p => p.y > (west ? 2.3 : 2.55))).toBe(true);
+    for (const side of [-1, 1]) expect(end.some(p => p.y < .05 && (west ? p.z : p.x) * side > .6)).toBe(true);
+  }
+  doors.geometry.dispose();
+});
+
+test("progress queries cannot consume the last entrance repaint while the clock is paused", () => {
+  const host = new DoralSceneHost({} as WebGLRenderer);
+  host["loading"] = true;
+  expect(host.pending()).toBe(true);
+  host["loading"] = false;
+  host["readyDirty"] = true;
+  expect(host.pending()).toBe(true);
+  expect(host.pending()).toBe(true);
+  host.begin();
+  expect(host.pending()).toBe(false);
+  host.dispose();
+});
