@@ -219,7 +219,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     const yard = cityYardTreeField(map);
     const look = yardLook(map), sources = [street, yard, look?.cityYardPlants(map) ?? null].filter((s): s is NonNullable<typeof s> => s !== null);
     const joined = sources.length > 1 ? joinedTrees(sources) : sources[0] ?? null;
-    return (trees = look && joined ? look.withTileYards(map, joined) : joined);
+    return (trees = look && joined ? look.withTileYards(map, joined, cityYardTreeField) : joined);
   };
   return {
     tiles,

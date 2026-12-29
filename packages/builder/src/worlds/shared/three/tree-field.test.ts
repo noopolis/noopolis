@@ -3,7 +3,7 @@ import { test } from "vitest";
 import type { AxisView } from "../layout/index.ts";
 import { loadTreeAsset, treeAssetsPending, treeAssetVersion } from "./tree-assets.ts";
 import { TreeDraws } from "./tree-draws.ts";
-import { pickTrees, TREE_CARD, TREE_LIMIT, type TreeSource } from "./tree-field.ts";
+import { cellBand, pickTrees, TREE_CARD, TREE_LIMIT, type TreeSource } from "./tree-field.ts";
 import { trafficInstanceFloats } from "./shader-chunks.ts";
 
 const view = (scale: number): AxisView => ({ right: [1, 0, 0], down: [0, 0, 1], front: [0, 1, 0], scale, ox: 100, oy: 100, w: 200, h: 200 });
@@ -69,6 +69,14 @@ test("a field of gardens keeps more meshes, and only from above", () => {
   };
   assert.ok(meshes(view(15)) > TREE_LIMIT && meshes(view(15)) <= 192);
   assert.ok(meshes(low) <= TREE_LIMIT);
+});
+
+test("plants under crowns are left out from high above alone", () => {
+  const cell = { box: [0, 10, 0, 10], floor: 0, ceiling: 1, trees: [0], own: [52, 5], underCrowns: true } as const;
+  assert.equal(cellBand(view(12), cell), -1);
+  assert.ok(cellBand(view(12), { ...cell, underCrowns: false }) >= 0);
+  assert.ok(cellBand(view(20), cell) >= 0);
+  assert.ok(cellBand({ ...view(12), front: [0, .5, Math.sqrt(.75)], down: [0, -Math.sqrt(.75), .5] }, cell) >= 0);
 });
 
 test("a loaded species fades in even with a stationary camera, and both instance streams update on zoom", async () => {

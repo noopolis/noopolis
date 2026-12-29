@@ -7,7 +7,6 @@ import { streetIndex, streetTileCount, streetTilesIn } from "../layout/city-stre
 import { decodeYardPlants } from "../layout/city-yard-codes.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import type { TreeCell, TreeSource } from "../../../shared/three/index.ts";
-import { cityYardTreeField } from "./city-yard-trees.ts";
 import { yardBushes } from "./city-yard-plants.ts";
 
 // A tree of a yard lower than this, in metres, is a shrub with leaves down to the ground: lilac, laurel, hazel.
@@ -15,7 +14,8 @@ const SHRUB = 4;
 const asShrub = ({ at, heightM, widthRatio }: YardTree): YardShrub =>
   ({ at, radius: heightM * Math.min(0.9, widthRatio) / 2 / CITY_UNIT, height: heightM / CITY_UNIT, evergreen: false, color: [0, 0, 0] });
 
-export function withTileYards(map: CityMap, base: TreeSource): TreeSource {
+/** `treeField` comes from the caller: the trees of a yard ask for the late look themselves. */
+export function withTileYards(map: CityMap, base: TreeSource, treeField: (map: CityMap, trees: readonly YardTree[], side: number) => TreeSource | null): TreeSource {
   const { stride } = base, seen = new Set<string>(), sources = [base], starts = [0], owner: number[] = [];
   const cells: TreeCell[] = [...base.cells];
   let count = base.count, tiles = 0, day = NaN, data = new Float32Array(0);
@@ -48,8 +48,10 @@ export function withTileYards(map: CityMap, base: TreeSource): TreeSource {
       const [column = 0, row = 0] = key.slice(map.city.length + 1).split("_").map(Number), { origin, tileSize } = index;
       const corner: Point2 = [origin[0] + column * tileSize, origin[1] + row * tileSize];
       const { trees, shrubs } = decodeYardPlants(yard, ...corner);
-      add(cityYardTreeField(map, trees.filter((tree) => tree.heightM >= SHRUB), Infinity));
-      add(yardBushes(map, [...shrubs, ...trees.filter((tree) => tree.heightM < SHRUB).map(asShrub)], corner));
+      const tall = trees.filter((tree) => tree.heightM >= SHRUB), low = trees.filter((tree) => tree.heightM < SHRUB);
+      const under = ([x, z]: Point2): boolean => tall.some(({ at, heightM, widthRatio }) => Math.hypot(at[0] - x, at[1] - z) < heightM * widthRatio * 0.45 / CITY_UNIT);
+      add(treeField(map, tall, Infinity));
+      add(yardBushes(map, [...shrubs, ...low.map(asShrub)], corner, under));
     }
   };
   // Asked once a frame (pickTrees), so only this looks for new tiles: the look and the city's data behind it are slow to ask.

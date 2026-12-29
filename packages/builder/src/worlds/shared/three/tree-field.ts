@@ -15,11 +15,13 @@ export interface TreeCell {
   /** What the cell holds has no card (a hedge, a bush): its own models stand at every distance. Pixels a unit must span
    *  for the near ones, and for any at all. */
   readonly own?: readonly [near: number, far: number];
+  /** Low plants under crowns: nobody sees them from high above. */
+  readonly underCrowns?: boolean;
 }
 
 export const TREE_NEAR = 0, TREE_FAR = 1, TREE_LIMIT = 128;
-// Canvas pixels per world unit. Start loading a little ahead of the transition.
-const CROWD_START = 100, FROM_ABOVE = .7, LOAD_SCALE = 6, FADE_START = 7, FADE_END = 12, FAR_SCALE = .55;
+// Canvas pixels per world unit, and HIGH in units: 120 m. Start loading a little ahead of the transition.
+const CROWD_START = 100, FROM_ABOVE = .7, HIGH = 50, HIGH_SCALE = 14, LOAD_SCALE = 6, FADE_START = 7, FADE_END = 12, FAR_SCALE = .55;
 export const TREE_CARD = new Float32Array([-.5, 0, 0, 0, 0, -1, .5, 0, 0, 0, 0, -1, .5, 1, 0, 0, 0, -1,
   -.5, 0, 0, 0, 0, -1, .5, 1, 0, 0, 0, -1, -.5, 1, 0, 0, 0, -1]);
 
@@ -54,6 +56,7 @@ export interface TreeFrame {
 export function cellBand(view: AxisView, cell: TreeCell): number {
   let scale: number;
   const [near, far] = cell.own ?? [LOAD_SCALE, FAR_SCALE];
+  if (cell.underCrowns && view.front[1] > FROM_ABOVE && (view.perspective ? view.perspective.eye[1]! - cell.floor > HIGH : view.scale < HIGH_SCALE)) return -1;
   if (view.perspective) {
     const distance = eyeTileDistance(view, cell.box, cell.floor, cell.ceiling);
     if (distance === undefined) return -1;

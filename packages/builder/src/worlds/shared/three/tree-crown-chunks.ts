@@ -58,7 +58,13 @@ vec2 crownSpray(vec2 at,float layer){
   float blur=min(3.,max(0.,log2(64.*max(grown.x,grown.y)/step_)));
   // The shadow pass takes one layer of somewhat larger leaves.
   for(int i=0;i<SPRAYS;i++){
-    vec2 g=local/step_+(i==0 ? vec2(0.) : vec2(.5,.37)), cell=floor(g), id=cell+vec2(seed*7.,seed*3.+float(i)*31.);
+    vec2 g=local/step_+(i==0 ? vec2(0.) : vec2(.5,.37));
+    // A bush is seen from a step away: its planes have a sixteen below nought, and their leaves stand in no straight row.
+    if(seed<0.){
+      g+=.3*sin(g.yx*vec2(1.9,2.3)+seed*1.7);
+      g.x+=crownHash(vec2(floor(g.y),seed));
+    }
+    vec2 cell=floor(g), id=cell+vec2(seed*7.,seed*3.+float(i)*31.);
     vec2 mid=(cell+.5-(i==0 ? vec2(0.) : vec2(.5,.37)))*step_/n-.5;
     float r=crownHash(id), a=6.2832*crownHash(id+3.7);
     if(step_<n && length(mid)>.2+.36*r || r>SPRAY_LEFT) continue;

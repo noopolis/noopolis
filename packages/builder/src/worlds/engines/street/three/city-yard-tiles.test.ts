@@ -5,6 +5,7 @@ import type { CityMap } from "../layout/city-map-data.ts";
 import { decodeYards, encodeYards, type YardShrub, type YardTree } from "../layout/city-map-yards.ts";
 import { provideStreetIndex, provideStreetTile, resetStreetTiles } from "../layout/city-street-tiles.ts";
 import { decodeYardPlants, encodeYardPlants } from "../layout/city-yard-codes.ts";
+import { cityYardTreeField } from "./city-yard-trees.ts";
 import { loadYardLook, yardLook } from "./city-yards-late.ts";
 
 const trees: YardTree[] = [{ at: [-90, 30.1], kind: "conifer", heightM: 28, widthRatio: 1.8 }, { at: [-60.3, 12.7], kind: "elm", heightM: 2, widthRatio: 0.6 }, { at: [-55, 8], kind: "elm", heightM: 4, widthRatio: 0.7 }];
@@ -34,7 +35,7 @@ test("a tile's trees and bushes keep their place and size, in characters that JS
 });
 
 test("the plants of a tile join the trees when it arrives, behind them and in the same array", () => {
-  const field = yardLook(map)!.withTileYards(map, base), before = field.places!();
+  const field = yardLook(map)!.withTileYards(map, base, cityYardTreeField), before = field.places!();
   provideStreetTile("amsterdam", 0, 0, { y: encodeYardPlants({ trees, shrubs }, -100, 0) });
   expect(field.places!()).not.toBe(before);
   expect(field.count).toBe(6);
@@ -49,9 +50,16 @@ test("the plants of a tile join the trees when it arrives, behind them and in th
 });
 
 test("a low tree is a shrub that needs no card, and only the question for the places looks for tiles", () => {
-  const field = yardLook(map)!.withTileYards(map, base);
+  const field = yardLook(map)!.withTileYards(map, base, cityYardTreeField);
   provideStreetTile("amsterdam", 0, 0, { y: encodeYardPlants({ trees, shrubs: [] }, -100, 0) });
   expect([field.count, field.cells.length]).toEqual([2, 0]);
   field.places!();
   expect(field.cells.filter((cell) => cell.own).flatMap((cell) => [...cell.trees])).toEqual([4]);
+});
+
+test("a bush under a crown has a cell of its own, which a view from high above leaves out", () => {
+  const field = yardLook(map)!.withTileYards(map, base, cityYardTreeField), low = (x: number): YardShrub => ({ ...shrubs[0]!, at: [x, 30] });
+  provideStreetTile("amsterdam", 0, 0, { y: encodeYardPlants({ trees: [trees[0]!], shrubs: [low(-89), low(-60)] }, -100, 0) });
+  field.places!();
+  expect(field.cells.filter((cell) => cell.own).map((cell) => [cell.underCrowns ?? false, ...cell.trees])).toEqual([[true, 3], [false, 4]]);
 });

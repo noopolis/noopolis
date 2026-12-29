@@ -51,36 +51,55 @@ test("hedges and bushes stand among the trees in the Detailed look alone, with t
   expect(pickTrees(plants, view(3), new Set(), 170, null).groups).toHaveLength(0);
 });
 
-test("a plant is light: leaf planes over a closed core, at most 110 triangles near and 60 far", () => {
-  for (const model of ["hedge", "bush-0", "bush-1", "bush-2", "bush-2-0", "bush-2-2"] as const) {
+const BUSHES = ["bush-0", "bush-1", "bush-2", "bush-3", "bush-2-1", "bush-2-2"] as const;
+const corners = (mesh: Float32Array): number[][] => Array.from({ length: mesh.length / 6 }, (_, i) => [...mesh.subarray(i * 6, i * 6 + 6)]);
+
+test("a plant is light: leaf planes, a closed core and stems, at most 220 triangles near and 90 far", () => {
+  for (const model of ["hedge", ...BUSHES] as const) {
     const [near, far] = [yardPlantModel(model, true), yardPlantModel(model, false)];
-    expect(near.length / 18).toBeLessThanOrEqual(110);
-    expect(far.length / 18).toBeLessThanOrEqual(60);
-    // A leaf spray carries its number of leaves a side; a core face is solid.
-    for (let i = 5; i < near.length; i += 6) expect(near[i] === 1 || near[i]! >= 2 + 16 * 3).toBe(true);
+    expect(near.length / 18).toBeLessThanOrEqual(model === "hedge" ? 110 : 220);
+    expect(far.length / 18).toBeLessThanOrEqual(90);
+    // A leaf spray carries its number of leaves a side; a core face is solid, and a stem is wood.
+    for (const [, , , , , kind] of corners(near)) expect(kind! <= 1 || kind! >= 2 + 16 * 3).toBe(true);
   }
 });
 
-test("a tall shrub is uneven, with leaves down to the ground, and at most 150 triangles", () => {
-  const mesh = yardPlantModel("bush-3", true), reach = new Map<number, number>();
-  expect(mesh.length / 18).toBeLessThanOrEqual(150);
-  let low = 1;
-  for (let i = 0; i < mesh.length; i += 6) {
-    const [x, y, z] = [mesh[i]!, mesh[i + 1]!, mesh[i + 2]!], side = Math.floor((Math.atan2(z, x) / Math.PI + 1) * 4);
-    low = Math.min(low, y);
-    reach.set(side, Math.max(reach.get(side) ?? 0, Math.hypot(x, z)));
+test("a bush stands in the grass: leaves and core reach the ground on every side", () => {
+  for (const model of BUSHES) for (const near of [true, false]) {
+    const low = new Array<number>(8).fill(1);
+    for (const [x = 0, y = 0, z = 0, , , kind = 0] of corners(yardPlantModel(model, near))) {
+      // The litter on the ground and the stems do not count.
+      if (kind === 0 || y === 0.012) continue;
+      const side = Math.min(7, Math.floor((Math.atan2(z, x) / Math.PI + 1) * 4));
+      low[side] = Math.min(low[side]!, y);
+    }
+    for (const y of low) expect(y, model).toBeLessThan(0.016);
   }
-  expect(low).toBeLessThan(0.02);
-  expect(Math.max(...reach.values()) / Math.min(...reach.values())).toBeGreaterThan(1.1);
+});
+
+test("the outline of a bush is uneven: the best ellipse leaves it by more than 6 percent", () => {
+  for (const model of BUSHES) for (const turn of [0, 0.8, 1.6, 2.4]) {
+    const points = corners(yardPlantModel(model, true)).map(([x = 0, y = 0, z = 0]) => [x * Math.cos(turn) + z * Math.sin(turn), y - 0.3] as const);
+    // The outline from the side, as seen from its middle: how far the leaves reach in each direction.
+    const reach = Array.from({ length: 32 }, (_, i) => {
+      const u = (i + 0.5) / 32 * Math.PI, [c, s] = [Math.cos(u), Math.sin(u)];
+      return { c, s, far: Math.max(...points.map(([x, y]) => Math.abs(-x * s + y * c) < 0.06 ? x * c + y * s : 0)) };
+    });
+    let best = Infinity;
+    for (let a = 0.3; a < 0.9; a += 0.02) for (let b = 0.3; b < 0.9; b += 0.02) for (let x = -0.12; x <= 0.12; x += 0.04)
+      best = Math.min(best, Math.max(...reach.map(({ c, s, far }) => Math.abs(Math.hypot((far * c - x) / a, far * s / b) - 1))));
+    expect(best, model).toBeGreaterThan(0.06);
+  }
 });
 
 test("a leaf keeps its size whatever the size of the bush, from 3 to 7 cm, and to 10 cm on a tall shrub", () => {
   for (const [model, metres] of [["bush-0", 0.75], ["bush-1", 1.15], ["bush-2", 1.8], ["bush-3", 3]] as const) {
     const mesh = yardPlantModel(model, true);
-    for (let i = 0; i < mesh.length; i += 36) {
+    for (let i = 0; i < mesh.length; i += 18) {
       const leaves = Math.floor(mesh[i + 5]! / 16);
       if (leaves < 3) continue;
-      const wide = Math.hypot(...[0, 1, 2].map((k) => mesh[i + 6 + k]! - mesh[i + k]!)) * metres / leaves;
+      i += 18;
+      const wide = Math.hypot(...[0, 1, 2].map((k) => mesh[i - 12 + k]! - mesh[i - 18 + k]!)) * metres / leaves;
       expect(wide).toBeGreaterThan(0.03);
       expect(wide).toBeLessThan(metres > 2.4 ? 0.1 : 0.07);
     }
