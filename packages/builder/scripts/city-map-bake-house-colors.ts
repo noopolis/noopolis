@@ -8,18 +8,21 @@ import path from "node:path";
 import { amsterdamSociety, berlinSociety } from "../src/simulation/cities/index.ts";
 import { loadStreetData } from "../src/worlds/contract/index.ts";
 import { cityMap, type MapBuilding } from "../src/worlds/engines/street/layout/city-map-data.ts";
+import { mapLandmark } from "../src/worlds/engines/street/layout/city-map-landmarks.ts";
 
 type Rgb = readonly [number, number, number];
 interface MeasuredColor { readonly wall: Rgb; readonly trim: Rgb }
 
 const SOCIETIES = { amsterdam: amsterdamSociety, berlin: berlinSociety } as const;
 const SKIP_USES = new Set(["houseboat", "church", "station", "ruin", "civic"]);
+const UNPAINTED_USES = new Set(["houseboat", "church", "ruin"]);
 const DEFAULT_TRIM: Rgb = [214, 209, 196];
 // The Detailed look adapts its exposure like an eye, so a wall in the picture is brighter than its table entry, and a
 // dark wall gains most: seen = LIT_SCALE * entry ^ LIT_POWER, fitted on walls under an even sky. The table holds the
 // entry that brings the colour of the photo to the picture. The hue does not change.
 const LIT_SCALE = 7.57, LIT_POWER = 0.625;
 const MAX_WALL_SAT = 0.38; // 95 percent of the measured walls stay below it.
+const MAX_BRICK_SAT = 0.52; // Berlin's red and yellow brick is stronger than any Amsterdam wall under white frames.
 // Below 72 a wall in the shade of a clear sky falls into the black end of the tone curve and turns into a black slab.
 const WALL_LUM: readonly [number, number] = [72, 226];
 const MAX_TRIM_SAT = 0.14;
@@ -45,10 +48,10 @@ function capSaturation([r, g, b]: Rgb, maxSat: number): Rgb {
   ];
 }
 
-function cleanWall(rgb: Rgb): Rgb {
+function cleanWall(rgb: Rgb, maxSat: number): Rgb {
   // A pale wall that measures blue is a white wall under a blue sky. Dark blue-black paint is real and stays.
   const pale = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2] > 130 && rgb[2] > rgb[0];
-  const wall = capSaturation(pale ? [rgb[1], rgb[1], Math.round(rgb[1] * 0.96)] : rgb, MAX_WALL_SAT);
+  const wall = capSaturation(pale ? [rgb[1], rgb[1], Math.round(rgb[1] * 0.96)] : rgb, maxSat);
   const l = 0.299 * wall[0] + 0.587 * wall[1] + 0.114 * wall[2];
   const scale = Math.min(Math.max(l, WALL_LUM[0]), WALL_LUM[1]) / Math.max(l, 1);
   return [clampByte(wall[0] * scale), clampByte(wall[1] * scale), clampByte(wall[2] * scale)];
@@ -93,7 +96,7 @@ function distSqToSegment(px: number, pz: number, ax: number, az: number, bx: num
   return dx * dx + dz * dz;
 }
 
-function loadMeasured(paths: readonly string[], trimSat: number): Map<number, MeasuredColor> {
+function loadMeasured(paths: readonly string[], trimSat: number, wallSat = MAX_WALL_SAT): Map<number, MeasuredColor> {
   const out = new Map<number, MeasuredColor>();
   for (const file of paths) {
     const raw = JSON.parse(readFileSync(file, "utf8")) as {
@@ -104,7 +107,7 @@ function loadMeasured(paths: readonly string[], trimSat: number): Map<number, Me
     for (const e of raw.edges ?? []) {
       if (e.trim && e.trim.length >= 3) trims.set(e.b, cleanTrim([e.trim[0]!, e.trim[1]!, e.trim[2]!], trimSat));
       if (e.rgb && e.rgb.length >= 3) {
-        const wall = cleanWall([e.rgb[0]!, e.rgb[1]!, e.rgb[2]!]);
+        const wall = cleanWall([e.rgb[0]!, e.rgb[1]!, e.rgb[2]!], wallSat);
         const trim = trims.get(e.b) ?? out.get(e.b)?.trim ?? DEFAULT_TRIM;
         out.set(e.b, { wall, trim });
       }
@@ -112,7 +115,7 @@ function loadMeasured(paths: readonly string[], trimSat: number): Map<number, Me
     for (const [k, rgb] of Object.entries(raw.colors ?? {})) {
       if (rgb.length < 3) continue;
       const id = Number(k);
-      const wall = cleanWall([rgb[0]!, rgb[1]!, rgb[2]!]);
+      const wall = cleanWall([rgb[0]!, rgb[1]!, rgb[2]!], wallSat);
       const trim = trims.get(id) ?? out.get(id)?.trim ?? DEFAULT_TRIM;
       out.set(id, { wall, trim });
     }
@@ -125,9 +128,10 @@ function jitterColor([r, g, b]: Rgb, seed: number, range: number): Rgb {
   return [clampByte(r + d), clampByte(g + d), clampByte(b + Math.round(d * 0.85))];
 }
 
-function shouldPaint(b: MapBuilding): boolean {
+function shouldPaint(b: MapBuilding, city: string): boolean {
   if (b.outline || b.hidden || b.shed) return false;
-  return !SKIP_USES.has(b.use);
+  // Berlin's stations, schools and offices without a measurement take the colours of their street too.
+  return !(city === "amsterdam" ? SKIP_USES : UNPAINTED_USES).has(b.use);
 }
 
 async function main(): Promise<void> {
@@ -144,7 +148,7 @@ async function main(): Promise<void> {
   const measuredOnly = args.includes("--measured-only");
   await loadStreetData(SOCIETIES[city]());
   const map = cityMap(city);
-  const measured = loadMeasured(sources, city === "amsterdam" ? MAX_TRIM_SAT : MAX_WALL_SAT);
+  const measured = loadMeasured(sources, city === "amsterdam" ? MAX_TRIM_SAT : MAX_WALL_SAT, city === "amsterdam" ? MAX_WALL_SAT : MAX_BRICK_SAT);
 
   // Spatial grid of street way segments for fast nearest-street lookup per building.
   const CELL = 24;
@@ -206,8 +210,12 @@ async function main(): Promise<void> {
 
   for (const b of map.buildings) {
     // A house whose own colour is known wears it also where the surveyed roofs draw it whole, or as a public building.
-    if (!shouldPaint(b) && !(measuredOnly && measured.has(b.index))) continue;
-    let chosen = measured.get(b.index);
+    // Outside Amsterdam a part wears the colour of its building.
+    const id = city === "amsterdam" ? b.index : b.partOf ?? b.index;
+    // A landmark draws as its own model with its own paint: domes, copper and gilt too.
+    if (city !== "amsterdam" && mapLandmark(map, map.buildings[id]!)) continue;
+    if (!shouldPaint(b, city) && !((measuredOnly || city !== "amsterdam") && measured.has(id))) continue;
+    let chosen = measured.get(id);
     if (chosen) {
       directMeasured++;
     } else if (measuredOnly) {
@@ -216,8 +224,8 @@ async function main(): Promise<void> {
       const sk = nearestStreetKey(b.centre[0], b.centre[1]);
       const sp = streetPools.get(sk);
       if (sp && sp.length >= MIN_STREET_SAMPLES) {
-        const pick = sp[hashInt(b.index * 31 + 7) % sp.length]!;
-        chosen = { wall: jitterColor(pick.wall, b.index * 17 + 3, 5), trim: pick.trim };
+        const pick = sp[hashInt(id * 31 + 7) % sp.length]!;
+        chosen = { wall: jitterColor(pick.wall, id * 17 + 3, 5), trim: pick.trim };
         fromStreet++;
       } else {
         const near: MeasuredColor[] = [];
@@ -227,8 +235,8 @@ async function main(): Promise<void> {
           if (dx * dx + dz * dz <= r2) near.push(pt.color);
         }
         const pool = near.length >= MIN_STREET_SAMPLES ? near : globalPool;
-        const pick = pool[hashInt(b.index * 37 + 13) % pool.length]!;
-        chosen = { wall: jitterColor(pick.wall, b.index * 19 + 5, 5), trim: pick.trim };
+        const pick = pool[hashInt(id * 37 + 13) % pool.length]!;
+        chosen = { wall: jitterColor(pick.wall, id * 19 + 5, 5), trim: pick.trim };
         if (pool === near) fromNearby++;
         else fromGlobal++;
       }
@@ -246,7 +254,8 @@ async function main(): Promise<void> {
     version: 1,
     count,
     wall: Buffer.from(wallBuf).toString("base64"),
-    trim: Buffer.from(trimBuf).toString("base64"),
+    // Berlin's frames take the colour of their wall (house-color-chunks.ts).
+    trim: city === "berlin" ? "" : Buffer.from(trimBuf).toString("base64"),
   };
   const json = JSON.stringify(payload);
   writeFileSync(outPath, json);

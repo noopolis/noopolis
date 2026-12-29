@@ -28,7 +28,7 @@ import { typologyOf } from "../layout/city-map-homes.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { zincRise } from "../layout/city-roof-style.ts";
 import { frontStyle } from "../layout/facade-bays.ts";
-import { frontSeed, type FrontGrid } from "../layout/surveyed-fronts.ts";
+import { frontSeed, partFront, type FrontGrid } from "../layout/surveyed-fronts.ts";
 import { seedAt } from "./city-detail-parts.ts";
 import { drawRidges, gableOf, ridgesOf, spireOf, type Gable, type Spire } from "./city-backdrop-ridges.ts";
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
@@ -131,8 +131,10 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
   const shell = shellFor(building, outline, city, maxTop);
   const facing = buildingFinishes(city, outline)?.parts?.facing;
   if (facing) { shell.wallFinish = facing.finish; shell.wall = rgb(facing.hex); }
-  if (outline.paint) shell.wall = outline.paint;
-  if (outline.front) Object.assign(shell, { front: outline.front, grid: outline.grid, style: frontStyle(outline.front), seed: frontSeed(shell.seed, outline.front) });
+  const paint = outline.paint ?? building.paint;
+  if (paint) shell.wall = paint;
+  const worn = partFront(outline, building);
+  if (worn) Object.assign(shell, { ...worn, style: frontStyle(worn.front), seed: frontSeed(shell.seed, worn.front) });
   shells.set(building, { outline, city, maxTop, shell });
   return shell;
 }
