@@ -4,7 +4,7 @@
 // the camera, the actor's kind of mind and earlier frames never change it, and nothing here reaches the run.
 import { liveNoise } from "../../../core/index.ts";
 export { carriagewayBlock } from "./street-carriageway.ts";
-import { pointInRing } from "./city-map-plane.ts";
+import { pointInRing, ringArea } from "./city-map-plane.ts";
 import type { CrowdPlaceArea } from "./street-crowd-index.ts";
 import { keepApart } from "./street-square-apart.ts";
 import { unitsPerCrowdStep } from "./street-walk-pace.ts";
@@ -76,8 +76,7 @@ function squareSlots(area: CrowdPlaceArea, seed: string, scale: number, blocked?
       const jx = (liveNoise(seed, area.id, "slot-x", r, c) - 0.5) * 0.35, jz = (liveNoise(seed, area.id, "slot-z", r, c) - 0.5) * 0.35;
       const x = area.x + (nx + jx / cols) * 2 * w;
       const z = area.z + (nz + jz / rows) * 2 * d;
-      if (area.ring && !pointInRing([x, z], area.ring)) continue;
-      if (blocked?.(x, z)) continue;
+      if (area.ring && !pointInRing([x, z], area.ring) || area.closed?.(x, z) || blocked?.(x, z)) continue;
       slots.push({ x, z, angle: liveNoise(seed, area.id, "slot-angle", r, c) * TAU });
     }
   }
@@ -90,7 +89,7 @@ function squareSlots(area: CrowdPlaceArea, seed: string, scale: number, blocked?
   return ranked;
 }
 
-// One spot per patch, center patches first, then the leftovers. The old farthest-point pass was quadratic and
+// One spot per patch, center patches first (any order in a mapped edge), then the leftovers. The old farthest-point pass was quadratic and
 // froze a large square the first time it was drawn.
 function spreadSlots(slots: readonly Slot[], area: CrowdPlaceArea): Slot[] {
   if (slots.length < 2) return [...slots];
@@ -103,7 +102,8 @@ function spreadSlots(slots: readonly Slot[], area: CrowdPlaceArea): Slot[] {
     if (found) found.list.push(slot);
     else buckets.set(key, { gx, gz, list: [slot] });
   }
-  const cells = [...buckets.values()].sort((a, b) => a.gx * a.gx + a.gz * a.gz - (b.gx * b.gx + b.gz * b.gz) || a.gx - b.gx || a.gz - b.gz);
+  const rank = ({ gx, gz }: { gx: number; gz: number }): number => area.ring ? liveNoise(area.id, "patch", gx, gz) : gx * gx + gz * gz;
+  const cells = [...buckets.values()].sort((a, b) => rank(a) - rank(b) || a.gx - b.gx || a.gz - b.gz);
   for (const patch of cells) patch.list.sort((a, b) => a.x - b.x || a.z - b.z);
   const out: Slot[] = [];
   const rounds = Math.max(...cells.map(patch => patch.list.length));
@@ -288,7 +288,7 @@ export function squareLife(area: CrowdPlaceArea, ids: readonly string[], seed: s
   }
   const tread = (x: number, z: number): number => {
     const step = area.step;
-    if (!step) return area.y;
+    if (!step) return area.y + (area.rise?.(x, z) ?? 0);
     const along = (x - area.x) * step.x + (z - area.z) * step.z;
     return area.y + (along > 0 ? Math.min(step.height, (along / Math.max(area.halfW, area.halfD)) * step.height) : 0);
   };
@@ -345,6 +345,7 @@ export function squareLife(area: CrowdPlaceArea, ids: readonly string[], seed: s
 const MAX_PER_SQUARE = 240;
 // A small square, or one with little free ground, draws no more of the counted crowd than fits its gathering spots.
 const PER_SPOT = 5;
+const GROUND_EACH = 2.8; // Of a square with a mapped edge, 16 square metres: closer together they are one heap from the air.
 // The counted crowd's names per square, made once rather than every frame.
 const crowdIds = new Map<string, string[]>();
 const crowdId = (square: string, n: number): string => {
@@ -382,7 +383,7 @@ export function squareOccupants<P extends { readonly id: string; readonly [detai
   const [minX, maxX, minZ, maxZ] = bounds;
   for (const area of areas) {
     const people = bySquare.get(area.id) ?? [];
-    const crowd = Math.max(0, Math.min(MAX_PER_SQUARE, squareSlots(area, seed, scale, blocked).length * PER_SPOT, Math.floor(crowdAt?.[area.id] ?? 0)));
+    const crowd = Math.max(0, Math.min(MAX_PER_SQUARE, squareSlots(area, seed, scale, blocked).length * PER_SPOT, area.ring ? Math.ceil(Math.abs(ringArea(area.ring)) / GROUND_EACH) : Infinity, Math.floor(crowdAt?.[area.id] ?? 0)));
     let memory = memories?.get(area.id);
     if (memories && !memory) memories.set(area.id, (memory = squareMemory()));
     const byId = new Map(people.map(person => [person.id, person]));
