@@ -34,7 +34,7 @@ describe("city-facades-pilot", () => {
       // The scale stays: the wall still ends 7 m above its foot.
       assert.equal(at(6.9)[3], 255);
       assert.equal(at(7.1)[3], 0);
-      assert.equal(fac.gableTopM[4], 7);
+      assert.equal(fac.gableTopM[16], 7);
     } finally {
       rmSync(dir, { recursive: true });
     }

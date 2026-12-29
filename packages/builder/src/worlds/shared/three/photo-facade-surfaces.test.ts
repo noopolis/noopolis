@@ -16,20 +16,20 @@ describe("photo-facade-surfaces", () => {
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-  it("draws nothing of a zone, sides and caps included, until its picture is on the graphics card", async () => {
+  it("draws nothing of a zone until its picture is on the graphics card", async () => {
     let arrive = (): void => {};
     answer = () => new Promise((done) => { arrive = () => done(new Response("picture")); });
-    const surfaces = new PhotoFacadeSurfaces(), ready = new Set<string>(), ask = (plain: boolean) => surfaces.materialFor("z", plain, card as never, {}, false);
+    const surfaces = new PhotoFacadeSurfaces(), ready = new Set<string>(), ask = () => surfaces.materialFor("z", card as never, {}, false);
     surfaces.configure(spec, ready);
-    for (const plain of [false, true]) assert.equal(ask(plain), null);
+    assert.equal(ask(), null);
     await vi.advanceTimersByTimeAsync(12_000);
-    assert.equal(ask(false), null);
+    assert.equal(ask(), null);
     assert.deepEqual([...ready], []);
     arrive();
     await vi.advanceTimersByTimeAsync(0);
     assert.equal(card.initTexture.mock.calls.length, 1);
     assert.deepEqual([...ready], ["z"]);
-    for (const plain of [false, true]) assert.ok(ask(plain));
+    assert.ok(ask());
     assert.deepEqual(asked, ["/z_sm.webp"]);
     const other = new Set<string>();
     surfaces.configure(spec, other);
@@ -41,7 +41,7 @@ describe("photo-facade-surfaces", () => {
 
   it("draws the night with materials of its own that read the same picture", async () => {
     answer = async () => new Response("picture");
-    const surfaces = new PhotoFacadeSurfaces(), ask = (night: boolean) => surfaces.materialFor("z", false, card as never, {}, false, night);
+    const surfaces = new PhotoFacadeSurfaces(), ask = (night: boolean) => surfaces.materialFor("z", card as never, {}, false, night);
     surfaces.configure(spec);
     ask(false);
     await vi.advanceTimersByTimeAsync(0);
@@ -57,13 +57,25 @@ describe("photo-facade-surfaces", () => {
     const surfaces = new PhotoFacadeSurfaces(), ready = new Set<string>(), times: number[] = [];
     surfaces.configure(spec, ready);
     for (let second = 0, before = 0; second < 120; second++) {
-      assert.equal(surfaces.materialFor("z", false, card as never, {}, true), null);
+      assert.equal(surfaces.materialFor("z", card as never, {}, true), null);
       if (asked.length > before) { times.push(second); before = asked.length; }
       await vi.advanceTimersByTimeAsync(1_000);
     }
     assert.deepEqual(times, [0, 5, 35]);
     assert.equal(ready.size, 0);
     assert.equal(surfaces.pending(), false);
+    surfaces.dispose();
+  });
+
+  it("gives the house back to its built walls when its picture leaves the memory", async () => {
+    answer = async () => new Response("picture");
+    const surfaces = new PhotoFacadeSurfaces(), ready = new Set<string>();
+    surfaces.configure(spec, ready);
+    surfaces.materialFor("z", card as never, {}, false);
+    await vi.advanceTimersByTimeAsync(0);
+    assert.deepEqual([...ready], ["z"]);
+    assert.equal(surfaces.keep([5_000, 5_000], true).get("z"), "none");
+    assert.deepEqual([...ready], []);
     surfaces.dispose();
   });
 });

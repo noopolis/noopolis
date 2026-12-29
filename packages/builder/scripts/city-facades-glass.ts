@@ -177,9 +177,9 @@ function ornate(glass: Uint8Array, { rgba, w, pxPerM }: GlassInput, [x0, x1, y0,
 type Win = [x0: number, x1: number, y0: number, y1: number, flags: number];
 
 /** Writes the glass into the alpha of a front, and gives its openings: the ones cut into the wall, as found before, and
- *  a flush pane for every other window. */
-export function stampGlass(input: GlassInput, openings: readonly Win[]): Win[] {
-  const { rgba, w, h, pxPerM } = input, { glass, boxes } = glassWindows(input), around = [-1, 1, -2, 2, -w, w, -w - 1, -w + 1, w - 1, w + 1, -2 * w, 2 * w, -3 * w, 3 * w];
+ *  a flush pane for every other window. `known` is the glass the restoration already marked. */
+export function stampGlass(input: GlassInput, openings: readonly Win[], known?: GlassWindows): Win[] {
+  const { rgba, w, h, pxPerM } = input, { glass, boxes } = known ?? glassWindows(input), around = [-1, 1, -2, 2, -w, w, -w - 1, -w + 1, w - 1, w + 1, -2 * w, 2 * w, -3 * w, 3 * w];
   // The soft outline of the roof is wall, whatever its alpha says.
   for (let o = 3; o < rgba.length; o += 4) if (rgba[o]! > 128) rgba[o] = 255;
   const wallRgb = rimWallColor(input);
