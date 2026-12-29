@@ -9,7 +9,7 @@ import { BAYS, GATE, STOREYS, TOP, type ColosseumSite, type Storey } from "./col
 import type { Point3 } from "./street-path-types.ts";
 
 /** Travertine kept in repair: the ashlar, dressed mouldings, and the stone in the shade of the passages. */
-export const TRAVERTINE = ancientPaint("limestone", "#d0c5b5"), DRESSED = ancientPaint("limestone", "#ddd3c4"), SHADED = ancientPaint("limestone", "#b5a999");
+export const TRAVERTINE = ancientPaint("limestone", "#d3c3ab"), DRESSED = ancientPaint("limestone", "#e0d1ba"), SHADED = ancientPaint("limestone", "#b8a791");
 const PAVED = ancientPaint("limestone", "#c4b9a9"), PLASTER = ancientPaint("plaster", "#d2c7b7"), DARK = "#2b241d", GILT = ancientPaint("plaster", "#bf9340"), MARBLE = ancientPaint("whiteMarble", "#e0d9cc"), PORPHYRY = ancientPaint("plaster", "#743c38");
 /** Thickness of the wall, and where the next wall stands behind the passage. */
 export const WALL = 2.7, PASSAGE = 8.5;

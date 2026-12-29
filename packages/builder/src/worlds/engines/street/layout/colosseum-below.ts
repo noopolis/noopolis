@@ -79,19 +79,19 @@ function drawRows(w: Masonry, at: (u: number, v: number) => Spot): void {
   for (const u of [7.7, 10.6]) wallOf(u, outer, u, 14.2 * Math.sqrt(1 - (u / 30.4) ** 2), .3, BRICK);
 }
 
-// Under the gate at one end: walls that open out from the arena, posts along two passages, stairs up, and rooms before the
-// tunnel. The east one leads on to the school of the gladiators.
+// Under the gate at one end: walls that open out from the arena, posts along two passages, and stairs up. In the east,
+// rooms and a tunnel lead on to the school of the gladiators.
 function drawHall(w: Masonry, s: 1 | -1): void {
   const at = (u: number, v: number): Spot => [u * s, v], TOP = -.95, HALL: Spot[] = [at(35, -5), at(58.5, -15.2), at(61.6, -6.5), at(61.6, 6.5), at(58.5, 15.2), at(35, 5)];
   w.flat(HALL, BELOW + .01, EARTH, .85);
-  w.flat([at(61.6, -5.2), at(75, -5.2), at(75, 5.2), at(61.6, 5.2)], BELOW + .01, EARTH, .85);
+  if (s === 1) w.flat([at(61.6, -5.2), at(75, -5.2), at(75, 5.2), at(61.6, 5.2)], BELOW + .01, EARTH, .85);
   for (const k of [-1, 1]) {
     const wall = (u0: number, v0: number, u1: number, v1: number, thick: number): void => { w.wall(at(u0, v0 * k), at(u1, v1 * k), thick, BELOW, TOP, TUFA, CUT); };
     wall(35.4, 5.9, 58.6, 16.1, 1.8); wall(59.6, 14.8, 62.4, 6.5, 2.2); wall(62.4, 6.6, 62.4, 1.9, 1.7);
     wall(37.4, 2.3, 42.3, 3.6, 1.1); wall(46.8, 6, 51.6, 8, 1.6); wall(51.7, 2.2, 51.7, 7.4, 1.1); wall(56.6, 1.9, 56.6, 8.6, 1.7);
     for (const [u, v] of [[38.5, 4.6], [43.9, 6.5], [48.5, 8], [51.3, 9], [53.9, 10], [56.2, 10.7]] as const) w.post(at(u, v * k), [1, 0], .6, .6, BELOW, TOP, TREAD);
     w.flight(at(43.4, 3.3 * k), at(48.6, 3.3 * k), 2.2, BELOW, -1.4, TREAD, BRICK);
-    wall(62.6, 6, 75, 6, 1.6); wall(67.3, 1.8, 67.3, 5.4, 1.4); wall(74.3, 1.8, 74.3, 5.4, 1.5); wall(75, 2.7, 96, 2.7, 1.1);
+    if (s === 1) { wall(62.6, 6, 75, 6, 1.6); wall(67.3, 1.8, 67.3, 5.4, 1.4); wall(74.3, 1.8, 74.3, 5.4, 1.5); wall(75, 2.7, 96, 2.7, 1.1); }
   }
 }
 
