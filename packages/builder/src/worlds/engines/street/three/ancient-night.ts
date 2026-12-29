@@ -29,7 +29,7 @@ export interface LitShop {
   /** The middle of its opening, just before the wall, and the way out of it. */
   readonly at: Point2;
   readonly out: Point2;
-  /** Whether it opens at the level of the street. On a slope others lie higher, and only their light comes down. */
+  /** Whether it opens beside a street and at its level. On a slope others lie higher, and only their light comes down. */
   readonly level: boolean;
 }
 export interface AncientNight {
@@ -39,8 +39,12 @@ export interface AncientNight {
 
 // A lamp hangs this far before its wall. Lamps keep a distance, or the field of the lamps (lamp-field.ts) runs together.
 const ARM = 0.2, APART = 5.2;
-// A street lies at most two cells from a wall that faces it.
-const CELL = 2.4;
+// A street lies at most two cells from a wall that faces it, with a wide pavement or a square between them.
+const CELL = 5.6;
+// Shops hang their lamps out to a street this near.
+const LAMP_NEAR = 6;
+// Fire baskets burn along the sides of great buildings that lie this near to a street, this far apart.
+const BASKET_NEAR = 6.5, BASKET_STEP = 8;
 const HOUSE_NEAR = 6, LANDMARK_NEAR = 8;
 const nights = new WeakMap<CityMap, AncientNight>();
 
@@ -50,7 +54,7 @@ function litShop(seed: number, col: number, style: number, pompeii: boolean): bo
   return (pompeii ? style === FacadeStyle.shop && facadeRand(s, col, 31) >= .28 : openShop(seed, col, style)) && facadeRand(s, col, 0) < .72;
 }
 
-/** Gives how far the next street is from a point, or Infinity past two cells. */
+/** Gives how far the next street is from a point, or Infinity past some cells. */
 function streetDistance(map: CityMap): (at: Point2) => number {
   const cells = new Map<string, Point2[]>(), key = (x: number, z: number): string => Math.floor(x / CELL) + "," + Math.floor(z / CELL);
   for (const { points } of map.ways) for (let i = 0; i + 1 < points.length; i++) {
@@ -103,6 +107,14 @@ export function* ancientNightInSteps(map: CityMap): Generator<void, AncientNight
       const at: Point2 = [best.at[0] + best.along[0] * best.half * side, best.at[1] + best.along[1] * best.half * side];
       if (!covered(map, at) && street(at) > 1.4) hang({ at, kind: "fire-basket", yaw: 0 }, 1.2);
     }
+    ring.forEach((a, i) => {
+      const c = ring[(i + 1) % ring.length]!, length = Math.hypot(c[0] - a[0], c[1] - a[1]), count = Math.floor(length / BASKET_STEP);
+      const n = outwardNormal(a, c, length, b.rings);
+      for (let k = 0; k < count; k++) {
+        const t = (k + .5) / count, at: Point2 = [a[0] + (c[0] - a[0]) * t + n[0] * .9, a[1] + (c[1] - a[1]) * t + n[1] * .9], distance = street(at);
+        if (distance > 1.4 && distance < BASKET_NEAR && !covered(map, at)) hang({ at, kind: "fire-basket", yaw: 0 });
+      }
+    });
   }
   yield;
   // The posts of the map mark the lit places. By a temple or another great building a fire basket stands there.
@@ -140,11 +152,11 @@ export function* ancientNightInSteps(map: CityMap): Generator<void, AncientNight
       for (let col = 0; (col + 1) * bay < length + .01; col++) {
         if (!litShop(shell.seed, col, shell.style, pompeii)) continue;
         const middle = at((col + .5) * bay, .4);
-        const over = shell.floor - GROUND_Y - map.groundOffset(...middle);
-        if (over < -.3 || over > 1.6 || street(middle) === Infinity || covered(map, at((col + .5) * bay, .8))) continue;
-        shops.push({ at: middle, out: n, level: over < .3 });
+        const beside = street(middle), over = shell.floor - GROUND_Y - map.groundOffset(...middle);
+        if (over < -.3 || over > 1.6 || beside === Infinity || covered(map, at((col + .5) * bay, .8))) continue;
+        shops.push({ at: middle, out: n, level: over < .3 && beside < LAMP_NEAR });
         const pier = Math.min(length - .12, (col + 1) * bay);
-        if (!covered(map, at(pier, ARM * 2))) hang({ at: at(pier, ARM), kind: "oil-lamp", yaw: outwardYaw(n), building: b.index });
+        if (beside < LAMP_NEAR && !covered(map, at(pier, ARM * 2))) hang({ at: at(pier, ARM), kind: "oil-lamp", yaw: outwardYaw(n), building: b.index });
       }
     }
   }

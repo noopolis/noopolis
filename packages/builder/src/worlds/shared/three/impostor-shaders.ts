@@ -134,6 +134,6 @@ void main(){
   float vis=1.;
   vec3 c=sunShade(ink,normalize(n),false,vis);
   if(tag==2||tag==3)c=mix(c,tag==3?min(vec3(1.),ink*1.15):vec3(${lamplight.join(",")}),nightGlow);
-  else if(nightGlow>0.)c+=ink*(lampLight(lightAt(p))+responseLight(p))*nightGlow;
+  else if(nightGlow>0.)c=oldLampKnee(oldNight(c,ink,nightGlow)+ink*(lampLight(lightAt(p))+responseLight(p))*nightGlow,nightGlow);
   fragColor=vec4(skyTint(c),opacity);
 }`;

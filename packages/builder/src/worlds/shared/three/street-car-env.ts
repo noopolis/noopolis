@@ -77,19 +77,19 @@ export function createStreetCarNightMap(renderer: WebGLRenderer): Texture | null
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
   const sky = ctx.createLinearGradient(0, 0, 0, h * 0.5);
-  sky.addColorStop(0, "#2b3754");
-  sky.addColorStop(1, "#44557c");
+  sky.addColorStop(0, "#343945");
+  sky.addColorStop(1, "#4d5361");
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, h * 0.5);
   const ground = ctx.createLinearGradient(0, h * 0.5, 0, h);
-  ground.addColorStop(0, "#525c72");
-  ground.addColorStop(1, "#282d3a");
+  ground.addColorStop(0, "#595a5c");
+  ground.addColorStop(1, "#2d2e30");
   ctx.fillStyle = ground;
   ctx.fillRect(0, h * 0.5, w, h * 0.5);
   ctx.filter = "blur(2px)";
   for (let x = 0; x < w; x += 32) {
     const seed = (x * 73 + 19) % 101, top = h * 0.5 - 30 - (seed % 16);
-    ctx.fillStyle = "#2b3040";
+    ctx.fillStyle = "#303136";
     ctx.fillRect(x, top, 32, h * 0.5 - top);
     for (let row = 0; row < 3; row++) for (let i = 0; i < 2; i++) {
       if ((seed + row * 7 + i * 5) % 5 > 1) continue;

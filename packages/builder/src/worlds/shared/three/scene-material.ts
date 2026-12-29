@@ -85,7 +85,7 @@ export class SceneMaterials {
     roomLights: { value: new Float32Array(ROOM_LIGHTS * 4) }, roomCount: { value: 0 },
     viewEye: { value: [0, 0, 0, 0] }, waterClock: { value: 0 }, waterWakes: { value: new Float32Array(WAKES * 4) },
     ancientMaterial: { value: 0 }, ancientTile: { value: null as Texture | null }, materialPass: { value: 0 }, seasonGreen: { value: 1 }, closeLook: { value: 0 }, amsterdamWater: { value: 0 },
-    lampField: { value: null as Texture | null }, lampFrame: { value: [0, 0, 0, 0] }, lampRise: { value: 0 },
+    lampField: { value: null as Texture | null }, lampFrame: { value: [0, 0, 0, 0] }, lampRise: { value: 0 }, streetNight: { value: 0 },
   };
   private readonly detail = {
     detailAlb: { value: null as Texture | null }, detailNrm: { value: null as Texture | null }, viewFront: { value: [0, 0.707, 0.707] },
@@ -136,7 +136,7 @@ export class SceneMaterials {
     const { lightMap, lightFrame, lightOn, lightFloor, lightSources, lightAccent } = this.light;
     lightMap.value = light?.texture ?? null;
     lightOn.value = light && this.glow.value > 0 ? 1 : 0;
-    this.light.lampField.value = light?.lamps?.texture ?? null;
+    this.light.lampField.value = light?.lamps?.texture ?? null; this.light.streetNight.value = light?.lamps && !light.rise ? 1 : 0;
     if (light?.lamps) this.light.lampFrame.value = light.lamps.frame.map((n, i) => i < 2 ? n : 1 / n);
     if (!light) return;
     const [left, near, width, depth] = light.frame;

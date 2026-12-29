@@ -177,6 +177,12 @@ export const nightFacadeChunk = `
   if(door)glass=nightKnee(nightWall(glass,DOOR_PAINT)+DOOR_PAINT*spill);
 #endif`;
 
+/** A wall without windows (a party wall, a gable end) takes the same night as the fronts beside it. */
+export const nightBlankChunk = `
+#ifdef NIGHT_LAMPS
+    if(!red)outColor=nightKnee(nightWall(color,wallAlbedo)+(wallAlbedo+NIGHT_SHEEN)*nightSpill(point,N));
+#endif`;
+
 /** The plaster frames of a stucco front, lit as its window frames are. */
 export const nightStuccoChunk = `
 #ifdef NIGHT_LAMPS
@@ -212,6 +218,27 @@ export const nightModelChunk = `
 export const nightModelLitChunk = `
 #if defined(NIGHT_LAMPS)&&defined(STATIC_EXTERIOR)
   if(nightModel)c=nightKnee(c)*(lampRise>0.?1.5:1.);
+#endif`;
+
+/** What stands in the street as a body of its own (a parked car, a bicycle, a cabinet) loses the blue of the moon once
+ * the lamps light the walls round it, by a uniform and not by a program of its own: one more program would hold the first
+ * dusk. Leaves, people, boats and rooms keep their light. */
+export const streetNightUniform = `
+#ifndef STATIC_EXTERIOR
+uniform float streetNight;
+#endif`;
+export const streetNightChunk = `
+#ifndef STATIC_EXTERIOR
+  bool streetBody=streetNight>0. && isTraffic<1.5 && smoothLit<.5 && abs(indoorLit)<.5 && roomLampDir.y<.1 && (abs(lampFlag)<.5 || lampFlag>3.5);
+  if(streetBody){
+    float moon=dot(c,vec3(.299,.587,.114)),paint=dot(ink,vec3(.299,.587,.114));
+    vec3 lit=mix(vec3(moon),c,.35)*.62+mix(vec3(paint),ink,.75)*vec3(.2,.185,.172)+vec3(.012);
+    c=mix(c,lit,streetNight*nightGlow);
+  }
+#endif`;
+export const streetNightLitChunk = `
+#ifndef STATIC_EXTERIOR
+  if(streetBody)c/=1.+dot(c,vec3(.299,.587,.114))*2.2*nightGlow;
 #endif`;
 
 /** The photo fronts take the night of the walls beside them. Without the field they keep a dimmed moonlight (`dim`). */
