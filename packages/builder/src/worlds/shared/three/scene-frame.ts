@@ -55,6 +55,8 @@ export interface LayerDraw {
   alpha: number;
   bodies: readonly BodyInstance[];
   indoor?: boolean;
+  // Changes when the model is another one, so the sun's shadows are drawn again.
+  version?: number;
 }
 
 export interface BodyBatch {

@@ -270,6 +270,9 @@ export function layerSpanSig(spans: readonly Span[] | undefined, shadowSpans: re
   return h;
 }
 
+/** The layers as the shadow maps know them: how many, and which models stand in them. */
+export const layersSig = (layers: readonly LayerDraw[]): string => layers.reduce((sig, { version }) => (version === undefined ? sig : `${sig}.${version}`), String(layers.length));
+
 // A building tile outside the camera needs only the solid spans in the depth pass.
 export function castTile(draw: TileDraw, [plain, walls]: TileRanges,
   visibility: TileOcclusion, casters: ShadowCaster[]): void {

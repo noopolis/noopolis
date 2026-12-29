@@ -42,6 +42,8 @@ export interface PaintInput {
   replacedSpans?: readonly Span[] | undefined;
   // Keys of the backdrop tile spans those landmark GLBs replace.
   replacedKeys?: readonly number[] | undefined;
+  // Models that stand where those spans were; the version is another one for each model.
+  standIns?: readonly { readonly mesh: SceneMesh; readonly version: number }[] | undefined;
 }
 export interface ScenePainter {
   // Draws and returns whether an idle (breathing or working) robot is on screen.
@@ -195,7 +197,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       ? spansOf(mesh.figures, hidden, first, end).map(([from = 0, to = 0]): Span => [from, to]) : [[first, end]];
 
   return {
-    paint({ camera: c, ratio, mesh, overlay, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys }) {
+    paint({ camera: c, ratio, mesh, overlay, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys, standIns }) {
       if (c.perspective) c.perspective.skyline = renderLook() === "detailed" ? skylineReach(mesh, c.perspective) : undefined;
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
@@ -242,6 +244,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const layers: LayerDraw[] = [];
       if (!overlay?.replaceAll) for (const { span, height } of cuts)
         layers.push({ vertices: vertices(mesh), spans: spans(mesh, baseHidden, ...span), alpha: 1, bodies: [], cutHeight: height });
+      if (!overlay?.replaceAll) for (const { mesh: model, version } of standIns ?? [])
+        layers.push({ vertices: vertices(model), spans: [[0, model.vertexCount]], alpha: 1, bodies: [], version });
       for (const part of overlay?.layers ?? []) {
         const { mesh: model, alpha, first = 0, end = model.vertexCount } = part;
         if (alpha <= 0 || end <= first) continue;
