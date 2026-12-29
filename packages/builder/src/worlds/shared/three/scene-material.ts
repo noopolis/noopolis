@@ -71,8 +71,7 @@ export class SceneMaterials {
   private readonly surfaces = new ModelSurfaces();
   private readonly paintingSurfaces = new PaintingSurfaces();
   private readonly photoFacadeSurfaces = new PhotoFacadeSurfaces();
-  private readonly surfaceBlends: RawShaderMaterial[] = [];
-  private usedSurfaces = 0;
+  private readonly surfaceBlends: RawShaderMaterial[] = []; private usedSurfaces = 0;
   private readonly fadedPool = new FadedMaterialPool();
   private cityDefine: "ANCIENT_ONLY" | "MODERN_ONLY" | null = null;
   groundPatch: ((source: string) => string) | undefined;
@@ -306,8 +305,7 @@ export class SceneMaterials {
     });
   }
 
-  // Backdrop walls with their windows drawn by the shader, under the same daylight and night glow: solid, or faint
-  // as a ghost.
+  // Backdrop walls with their windows drawn by the shader, under daylight and night glow: solid, or a faint ghost.
   facade(ghost = false, detailed = false, block = false, mirror = false): RawShaderMaterial {
     return this.cached((detailed ? "facade/detailed/" : "facade/") + ghost + this.night(detailed) + (block ? "/block" : "") + (mirror ? "/mirror" : ""), () => new RawShaderMaterial({
       defines: { ...this.defines(detailed), ...(block ? { BLOCK_ROOFS: 1 } : {}), ...(mirror ? { HOUSE_MIRROR: 1 } : {}) },
