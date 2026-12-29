@@ -8,7 +8,7 @@ import type { CoverKind, WayKind } from "../src/worlds/engines/street/layout/cit
 import type { P } from "./city-map-geometry.ts";
 import { rectRing } from "./city-map-bake-rome-monuments.ts";
 
-interface QuirinalCover { kind: CoverKind; name?: string; ghost?: true; rings: P[][]; quirinal: true }
+interface QuirinalCover { kind: CoverKind; name?: string; ghost?: true; bare?: true; rings: P[][]; quirinal: true }
 interface QuirinalWay { kind: WayKind; name?: string; widthM?: number; fabric?: "insula" | "domus"; points: P[]; quirinal: true }
 type Ring = readonly (readonly [lat: number, lon: number])[];
 
@@ -33,7 +33,7 @@ export function buildQuirinalCovers(proj: CityProjection): QuirinalCover[] {
     sq(41.90295, 12.48128, 125, 85, 73, "square"),
     sq(41.90255, 12.4827, 73, 45, 73, "square"),
     // The open ground of the Praetorian camp, its city wall torn down by Constantine (Tav. 11).
-    area([[41.90449, 12.50722], [41.90505, 12.5094], [41.90535, 12.50985], [41.90705, 12.50897], [41.90889, 12.50808], [41.90833, 12.5058], [41.90803, 12.50475], [41.9075, 12.50465], [41.90448, 12.5061]], "square", "Campus Castrorum Praetoriorum"),
+    { ...area([[41.90449, 12.50722], [41.90505, 12.5094], [41.90535, 12.50985], [41.90705, 12.50897], [41.90889, 12.50808], [41.90833, 12.5058], [41.90803, 12.50475], [41.9075, 12.50465], [41.90448, 12.5061]], "square", "Campus Castrorum Praetoriorum"), bare: true },
     // Campus Agrippae behind the Porticus Vipsania (Tav. 15).
     sq(41.90103, 12.48205, 128, 74, 72.5, "garden", "Campus Agrippae"),
     // The horti of Sallust: the terrace of the obelisk, the valley floor with its water, the north terrace and the south slope (Tav. 3, 9, 10).

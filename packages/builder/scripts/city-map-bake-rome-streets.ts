@@ -29,6 +29,8 @@ export interface RawCover {
   quirinal?: true;
   /** Drawn nowhere: it keeps its slot in the tree stream so the trees of every later cover stay where they were. */
   ghost?: boolean;
+  /** Kept free of houses but not paved: the plain earth of the hill shows. */
+  bare?: true;
 }
 
 export interface RawWay {

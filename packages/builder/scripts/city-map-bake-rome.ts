@@ -264,10 +264,10 @@ for (const rings of water) {
   for (const ring of rings) encodeRun(ring, file.water.rings);
 }
 for (const c of groundCovers) {
-  // A ghost keeps its cover slot as a one-point ring, so every later cover keeps its index (seeds, tints, tiles).
-  const rings = c.ghost ? [[c.rings[0]![0]!]] : c.rings;
+  // A ghost, or ground left bare, keeps its cover slot as a one-point ring, so every later cover keeps its index (seeds, tints, tiles).
+  const unseen = c.ghost || "bare" in c, rings = unseen ? [[c.rings[0]![0]!]] : c.rings;
   file.cover.kind.push(COVER_KINDS.indexOf(c.kind));
-  file.cover.name.push(nameOf(c.ghost ? undefined : c.name));
+  file.cover.name.push(nameOf(unseen ? undefined : c.name));
   file.cover.rings.push(rings.length);
   for (const ring of rings) encodeRun(ring, file.cover.rings);
 }
