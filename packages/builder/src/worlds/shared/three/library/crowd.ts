@@ -1,6 +1,7 @@
 // Draws everybody the library dresses: one draw call for each body size, one for what they carry and one for the dark
 // spots under them. How tall somebody stands on the canvas picks their body. Seen from above, the smallest are drawn
 // larger than life so the crowd still reads, and come down to their own size smoothly as the view comes near.
+import { pedalAngle } from "./pedals.ts";
 import { CustomBlending, DoubleSide, Float32BufferAttribute, GLSL3, Group, InstancedBufferGeometry, LessEqualDepth, Mesh, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, SrcAlphaFactor, type Camera, type IUniform, type Object3D, type WebGLRenderer } from "three";
 import type { AxisView } from "../axis-camera.ts";
 import { makeDepthMaterial, type ShadowCaster } from "../sun-shadow-pass.ts";
@@ -151,7 +152,7 @@ export class LibraryCrowd {
   /** Somebody too small to see a change of motion: nothing about them is kept. */
   private smallest(f: Figure, px: number, above: number, seconds: number): void {
     const c = this.who(f), level = px >= SMALL_PX ? 2 : 3, { shown } = this, [first, corners] = c.person.levels[level];
-    if (level === 2) showClip(clipOf(c, f.act), c, seconds, f.stride / (f.unit * c.size), shown);
+    if (level === 2) showClip(clipOf(c, f.act), c, seconds, f.stride / (f.unit * c.size), shown, pedalAngle(f));
     else shown.a = shown.b = (onRide(f.act) ? clipOf(c, f.act) : c.person.clips["stand"]!)[0]; // Legs of one block do not walk.
     if (px !== this.lastPx) this.lastGrown = grown(this.lastPx = px, above);
     const size = c.size * this.lastGrown;

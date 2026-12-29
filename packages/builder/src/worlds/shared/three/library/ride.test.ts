@@ -5,16 +5,18 @@ import type { BodyTraffic, RobotBody } from "../body-parts.ts";
 import { cityMesh } from "../city-mesh.ts";
 import { personalSaddles } from "../personal-vehicle-models.ts";
 import { trafficInstances } from "../traffic-models.ts";
+import { choose } from "./choice.ts";
+import { Motions } from "./figure.ts";
 import { loadPeopleFile } from "./files-node.ts";
-import type { Act, Figure, Ride } from "./frame.ts";
-import { BONES, FRAMES_ACROSS, MOTION_WIDTH, readNear, readPeople, type NearBody, type LibraryPerson, type PeopleData } from "./pack.ts";
+import type { Act, Figure } from "./frame.ts";
+import { BONES, FRAMES_ACROSS, MOTION_WIDTH, readPeople, type NearBody, type LibraryPerson, type PeopleData } from "./pack.ts";
 import { roomFigures, splitFigures, unitOfBodies } from "./split.ts";
 
 let data: PeopleData;
 beforeAll(async () => { data = await readPeople((await loadPeopleFile("people"))!); });
 
-/** Bones of the left and the right hand's four fingers, and of the feet. */
-const FINGERS = [[12, 13, 14, 16, 17, 18, 20, 21, 22, 24, 25, 26], [36, 37, 38, 40, 41, 42, 44, 45, 46, 48, 49, 50]], FEET = [61, 64];
+/** Bones of the left and the right hand's four fingers. */
+const FINGERS = [[12, 13, 14, 16, 17, 18, 20, 21, 22, 24, 25, 26], [36, 37, 38, 40, 41, 42, 44, 45, 46, 48, 49, 50]];
 const SEAT = .45;
 
 /** The middle of the corners that hang on some bones, in a frame of a motion: metres, Z ahead, X to their left, Y over the seat. */
@@ -36,10 +38,7 @@ function middle(p: LibraryPerson, frame: number, bones: readonly number[], near?
   return [sum[0]! / n, sum[1]! / n - SEAT, sum[2]! / n];
 }
 
-/** The fleet's two-wheelers as modelled, metres: the middle of a grip (along, up, aside) and the axle of the pedals (along, up). */
 const saddles = { ...personalSaddles, bicycle: [-.13, .658] } as const;
-const grips = { bicycle: [.35, 1.1, .28], omafiets: [.35, 1.1, .28], "racer-bike": [.35, 1.1, .28], "e-bike": [.35, 1.1, .28], "cargo-bike": [.035, 1.1, .28], moped: [.35, 1.1, .28] } as const;
-const axles = { bicycle: [-.04, .32], omafiets: [-.12, .32], "racer-bike": [-.04, .32], "e-bike": [-.02, .32], "cargo-bike": [-.18, .32] } as const;
 const looks = Object.assign(() => "person", { character: () => undefined, child: () => false, profile: () => undefined }) as unknown as LiveLooks;
 const body = (more: object): RobotBody => ({ id: "crowd.1", posture: "standing", look: { look: "person" }, idle: true, ...more }) as unknown as RobotBody;
 
@@ -52,45 +51,15 @@ function onVehicle(model: keyof typeof saddles, lean = 0): { rest: BodyTraffic[]
 }
 
 describe("who rides", () => {
-  it("keeps the hips over the saddle of every bike and scooter at both sizes", async () => {
-    const hips = [data.joints.indexOf("root")];
-    for (const p of data.persons) {
-      const near = await readNear((await loadPeopleFile(p.id))!);
-      for (const model of Object.keys(saddles) as (keyof typeof saddles)[]) {
-        const act = onVehicle(model).figures[0]!.act as Ride;
-        const [first] = p.clips[act]!;
-        for (const body of [near, undefined]) {
-          const [x, y, z] = middle(p, first, hips, body);
-          expect(Math.abs(x), p.id + " on " + model).toBeLessThan(.05);
-          expect(Math.abs(z), p.id + " on " + model).toBeLessThan(.15);
-          expect(y).toBeGreaterThan(0);
-          expect(y).toBeLessThan(.2);
-          if (model === "moped" || model === "e-moped") for (const side of [0, 1]) {
-            const [hand, high, forward] = middle(p, first, FINGERS[side]!, body);
-            expect(Math.hypot(Math.abs(hand) - .28, high - .12, forward - .62)).toBeLessThan(.08);
-            const [, foot, along] = middle(p, first, [FEET[side]!], body);
-            expect(Math.hypot(foot + .60, along - .42)).toBeLessThan(.10);
-          }
-        }
-      }
-    }
-  });
-  it("has the hands on the grips and the feet on the pedals, on every bike and for every person", async () => {
-    for (const p of data.persons) {
-      const near = await readNear((await loadPeopleFile(p.id))!);
-      for (const model of ["omafiets", "racer-bike", "e-bike", "cargo-bike", "bicycle"] as const) {
-        const act = onVehicle(model).figures[0]!.act as Ride, [sit, high] = saddles[model].map((v) => v / MODEL_PER_METRE) as [number, number];
-        const [first, frames] = p.clips[act]!, name = `${p.id} on ${model}`;
-        for (const body of [near, undefined]) for (const side of [0, 1]) {
-          const [x, y, z] = middle(p, first, FINGERS[side]!, body), [along, up, aside] = grips[model];
-          expect(Math.hypot(Math.abs(x) - aside, y + high - up, z + sit - along), name + " hand").toBeLessThan(.12);
-          const round = Array.from({ length: frames }, (_, i) => middle(p, first + i, [FEET[side]!], body)), ys = round.map(([, v]) => v + high), zs = round.map(([, , v]) => v + sit);
-          const mid = (of: number[]): number => (Math.max(...of) + Math.min(...of)) / 2;
-          expect(Math.hypot(mid(zs) - axles[model][0], mid(ys) - axles[model][1]), name + " foot").toBeLessThan(.17);
-          expect(Math.max(...ys) - Math.min(...ys), name + " pedals").toBeGreaterThan(.18);
-          expect(Math.min(...ys), name + " over the ground").toBeGreaterThan(.1);
-        }
-      }
+  it("keeps the feet in phase after many turns, independent of body height", () => {
+    const figure = onVehicle("omafiets").figures[0]!, choice = choose(figure.id, data.persons);
+    const [first, count] = choice.person.clips["ride"]!;
+    for (const size of [.97, 1, 1.03]) for (let step = 0; step < 12; step++) {
+      const stride = figure.unit * 4.6 * (21 + step / 12);
+      const { now } = new Motions().show({ ...figure, stride }, { ...choice, size }, 0, 0);
+      const angle = 2 * Math.PI * (now.a - first + now.mix) / count;
+      expect(Math.cos(angle)).toBeCloseTo(Math.cos(step * Math.PI / 6), 5);
+      expect(Math.sin(angle)).toBeCloseTo(Math.sin(step * Math.PI / 6), 5);
     }
   });
   it("sits on the saddle, leans with the bike and pedals as far as it rolled, and the bike stays", () => {

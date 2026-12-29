@@ -7,6 +7,7 @@ import type { BodyTraffic, RobotBody } from "../body-parts.ts";
 import type { SeatedRider } from "../robot-body-render.ts";
 import type { CityMesh, SeatedBody } from "../city-mesh.ts";
 import type { LiveLooks } from "../../../core/index.ts";
+import { loadedPeople } from "./gate.ts";
 import type { Act, Figure, Ride } from "./frame.ts";
 
 /** The seat of the library's sitting motion, metres over its floor. */
@@ -15,7 +16,8 @@ const SEAT = .45;
 const DESK = .27, REACH = .05;
 const INDOORS = 4;
 /** How somebody sits on each two-wheeler of the fleet (vehicles/*.glb): where its bar and pedals are from its saddle. */
-const rides: Readonly<Record<string, Ride>> = { omafiets: "ride", "racer-bike": "ride", bicycle: "ridelow", "e-bike": "ridelow", "cargo-bike": "ridebox", moped: "scooter", "e-moped": "scooter" };
+const rides: Readonly<Record<string, Ride>> = { omafiets: "ride", "racer-bike": "ride", bicycle: "ridelow", "e-bike": "ridelow", "cargo-bike": "ridebox",
+  "bakfiets-family": "ridebox", "bakfiets-freight": "ridebox", motorcycle: "scooter", moped: "scooter", "e-moped": "scooter" };
 
 /** World units a metre where bodies draw at `scale`. */
 export const unitOfBodies = (scale: number): number => scale * MODEL_PER_METRE;
@@ -88,15 +90,18 @@ export function splitFigures(traffic: readonly (BodyTraffic & { readonly model?:
     }
     const sitting = (r: SeatedRider): boolean => r.posture === "seated" || r.posture === "riding" && !!ride;
     if (!riders?.some((r) => dresses(r, r.id, looks) && sitting(r))) { rest.push(item); continue; }
+    let cyclist: Figure | undefined;
     const kept = riders.filter((r) => {
       if (!dresses(r, r.id, looks) || !sitting(r)) return true;
-      if (r.posture === "riding") { figures.push(named(rider(item, r, ride!), looks)); return false; }
+      if (r.posture === "riding") { figures.push(cyclist = named(rider(item, r, ride!), looks)); return false; }
       const [x = 0, y = 0, z = 0] = r.at, heading = r.heading ?? item.heading ?? 0;
       figures.push(named({ id: r.id, x, y: y + robotSeatHeight * bare(r, r.scale) - SEAT * unit, z, ahead: Math.cos(heading), across: Math.sin(heading), unit,
         act: "sit", stride: 0, room: ((r.roomLight ?? item.roomLight ?? 0) & INDOORS) ? 1 : 0 }, looks));
       return false;
     });
-    rest.push({ ...item, riders: kept });
+    const vehicle = { ...item, riders: kept };
+    rest.push(vehicle);
+    if (cyclist) loadedPeople()?.pedals(vehicle, cyclist, rest);
   }
   return { rest, figures };
 }

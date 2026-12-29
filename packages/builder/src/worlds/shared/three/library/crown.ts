@@ -1,4 +1,5 @@
 // Where the name of somebody the library draws stands: over the top of their head as the motion shows it now.
+import { pedalAngle } from "./pedals.ts";
 import type { Point, SceneCamera } from "../../layout/index.ts";
 import { Choices } from "./choice.ts";
 import { clipOf, showClip, type Shown } from "./figure.ts";
@@ -46,7 +47,7 @@ const shown: Shown = { a: 0, b: 0, mix: 0, hand: undefined, back: undefined };
 /** The top of a figure's head in the world at `seconds`, moved up the screen by what shows of it over that. */
 export function figureCrown(f: Figure, data: PeopleData, seconds: number, camera: Pick<SceneCamera, "down">): Point {
   const choice = choices.of(f, data.persons), { person, size } = choice, k = f.unit * size;
-  showClip(clipOf(choice, f.act), choice, seconds, f.stride / k, shown);
+  showClip(clipOf(choice, f.act), choice, seconds, f.stride / k, shown, pedalAngle(f));
   const { at, bone } = topOf(person, data), p = posed(data, shown.a, bone, at), q = posed(data, shown.b, bone, at);
   const [x, y, z] = [0, 1, 2].map((i) => (p[i]! + (q[i]! - p[i]!) * shown.mix) * k) as [number, number, number];
   const [dx, dy, dz] = camera.down, lift = BEHIND * k * Math.min(1, Math.hypot(dx, dz));
