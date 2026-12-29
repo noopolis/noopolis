@@ -13,7 +13,9 @@ import type { WallShell } from "./city-backdrop-wall-pieces.ts";
 import type { ExposedEdge } from "./city-backdrop-zakkyo.ts";
 
 const m = (metres: number): number => metres / CITY_UNIT;
-const RAIL = rgb("#829caa"), RAIL_TOP = rgb("#5c686e"), SLAB = rgb("#cfccc4");
+// An upright solid part takes the colour of its house, unless it is very light or very dark
+// (shared/three/house-color-chunks.ts applyHouseGableWall): the glass is light enough and its bar dark enough.
+const RAIL = rgb("#94b5c6"), RAIL_TOP = rgb("#222526"), SLAB = rgb("#cfccc4");
 const REVEAL = m(0.3), LOGGIA = m(1.4), RAIL_HEIGHT = m(1.05), BOW = m(0.9), BOW_STEPS = 6;
 
 /** An opening of a window column: its two sides as shares of the column, and how far its foot and head stand from the
@@ -72,8 +74,8 @@ function opening({ sink, facades, shell, f, wall }: Tools, { s0, s1, y0, y1 }: H
   if (kind) wall([s0, back, y0], [door, back, y0], [door, back, y1], [s0, back, y1], light * 0.6);
   pane(facades, shell, f, { s0: door, s1, y0, y1 }, back, column);
   if (kind === "straight") {
-    sink.quad(at(f, s0, -0.03, y0), at(f, s1, -0.03, y0), at(f, s1, -0.03, y0 + RAIL_HEIGHT), at(f, s0, -0.03, y0 + RAIL_HEIGHT), RAIL, f.light);
-    sink.quad(at(f, s0, -0.03, y0 + RAIL_HEIGHT), at(f, s1, -0.03, y0 + RAIL_HEIGHT), at(f, s1, -0.03, y0 + RAIL_HEIGHT + 0.02), at(f, s0, -0.03, y0 + RAIL_HEIGHT + 0.02), RAIL_TOP, f.light);
+    sink.quad(at(f, s0, -0.03, y0), at(f, s1, -0.03, y0), at(f, s1, -0.03, y0 + RAIL_HEIGHT), at(f, s0, -0.03, y0 + RAIL_HEIGHT), RAIL, 1);
+    sink.quad(at(f, s0, -0.03, y0 + RAIL_HEIGHT), at(f, s1, -0.03, y0 + RAIL_HEIGHT), at(f, s1, -0.03, y0 + RAIL_HEIGHT + 0.02), at(f, s0, -0.03, y0 + RAIL_HEIGHT + 0.02), RAIL_TOP, 0.95);
   } else if (kind) bow(sink, f, s0, s1, y0);
 }
 
@@ -86,8 +88,8 @@ function bow(sink: BackdropSink, f: Frame, s0: number, s1: number, y: number): v
     sink.quad(at(f, p, 0, y), at(f, r, 0, y), at(f, r, ro, y), at(f, p, po, y), SLAB, 1);
     sink.quad(at(f, r, 0, y - m(0.2)), at(f, p, 0, y - m(0.2)), at(f, p, po, y - m(0.2)), at(f, r, ro, y - m(0.2)), SLAB, 0.6);
     sink.quad(at(f, p, po, y - m(0.2)), at(f, r, ro, y - m(0.2)), at(f, r, ro, y), at(f, p, po, y), SLAB, light);
-    sink.quad(at(f, p, po, y), at(f, r, ro, y), at(f, r, ro, y + RAIL_HEIGHT), at(f, p, po, y + RAIL_HEIGHT), RAIL, light);
-    sink.quad(at(f, r, ro, y), at(f, p, po, y), at(f, p, po, y + RAIL_HEIGHT), at(f, r, ro, y + RAIL_HEIGHT), RAIL, light * 0.8);
+    sink.quad(at(f, p, po, y), at(f, r, ro, y), at(f, r, ro, y + RAIL_HEIGHT), at(f, p, po, y + RAIL_HEIGHT), RAIL, 1);
+    sink.quad(at(f, r, ro, y), at(f, p, po, y), at(f, p, po, y + RAIL_HEIGHT), at(f, r, ro, y + RAIL_HEIGHT), RAIL, 1);
   }
 }
 

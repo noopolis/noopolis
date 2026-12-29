@@ -71,6 +71,17 @@ describe("the new houses beside the Friedrichswerder church", () => {
     expect(Math.fround(2 * (128 + wallShade(1)) + 0.5)).toBe(2 * (128 + wallShade(1)) + 0.5);
   });
 
+  it("have rails of glass, not of the colour the shader gives to the solid parts of a house", () => {
+    // Over 0.56 in each channel a part keeps its own colour (shared/three/house-colors.test.ts).
+    for (const i of [BOXES, BOWS, ROWS]) {
+      const flat = new BackdropSink();
+      drawBuildings(flat, { facades: new FacadeSink(), red: new Map() }, [roofed.buildings[i]!], [], (b) => b, {}, roofed);
+      const v = [...flat.result()], blue = Array.from({ length: v.length / 6 }, (_, k) => v.slice(k * 6 + 3, k * 6 + 6)).filter(([r, , b]) => b! - r! > 0.1);
+      expect(blue.length, String(i)).toBeGreaterThan(20);
+      for (const ink of blue) expect(Math.min(...ink), String(i)).toBeGreaterThan(0.56);
+    }
+  });
+
   it("have nothing over their eave, and nothing in the street", () => {
     for (const i of [BOXES, BOWS, ROWS]) {
       const house = roofed.buildings[i]!;
