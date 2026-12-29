@@ -11,8 +11,9 @@ test("the incident planner keeps the full drive clear of trunks, poles and groun
   const links = points.slice(1).flatMap((_, i) => [i, i + 1]);
   const road = { nodes: points.flat().join(","), links: links.join(",") };
   const { routes } = buildRoadRoutes(road);
-  const house = { ...town.buildings[0]!, base: 0, hidden: false, outline: false,
+  const house = { ...town.buildings[0]!, base: 0,
     rings: [[[86, -2], [92, -2], [92, 3], [86, 3]]] as [number, number][][] };
+  delete house.hidden; delete house.outline;
   const blocked = roadsideObstacles(routes, { ...town, ways: [], water: [], rails: [], cover: [],
     trees: [[10, .8], [14, 8]], furniture: [{ at: [35, 1.3], kind: "lamp" }], buildingsNear: () => [house] });
   assert.ok(blocked[0]?.includes(10));

@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { strFromU8, unzipSync } from "fflate";
+import { recordRun, RUN_PLAYBACK } from "./live-record.ts";
+import type { LiveSession, LiveStep } from "./live-types.ts";
 import type { RoadChange } from "@noopolis/model";
 import { liveAccidents } from "./live-accidents.ts";
 import { throughStreets } from "./live-through-traffic.ts";
@@ -55,4 +58,22 @@ test("no drivers, a closed road and disabled accidents never change navigation",
   const settings = { ...input.settings };
   delete settings.accidents;
   assert.equal(liveAccidents({ ...input, settings }, meta, () => assert.fail()), undefined);
+});
+
+test("a downloaded accident keeps its motion and events without recording a world that refuses road edits", async () => {
+  const { frames, events } = drive();
+  const event = events[0]!, through = frames.get(event.payload.tick!)!;
+  const sample = { tick: 0, flows: { byProfile: {}, byCorridor: {}, through } };
+  const turn = { frame: { tick: 0 }, sample, events: [event], actions: [], messages: [], actResults: [] } as unknown as LiveStep;
+  const bytes: Uint8Array[] = [];
+  await recordRun({ input: { ...input, settings: { ...input.settings, ticks: 1 } } }, (_, record) => {
+    assert.equal(record, false);
+    return { step: () => turn } as LiveSession;
+  }, message => {
+    if ("bytes" in message && message.bytes instanceof Uint8Array) bytes.push(message.bytes);
+  });
+  const files = unzipSync(Buffer.concat(bytes));
+  const result = JSON.parse(strFromU8(files[RUN_PLAYBACK]!));
+  assert.deepEqual(result.sample.flows.through, through);
+  assert.deepEqual(result.events, [event]);
 });
