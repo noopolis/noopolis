@@ -15,8 +15,8 @@ import type { Point3 } from "./street-path-types.ts";
 
 const MARBLE = ancientPaint("whiteMarble", "#e0d9cc"), MARBLE_SHADE = ancientPaint("whiteMarble", "#cbc3b5"), STONE = ancientPaint("limestone", "#cfc4b4");
 const STONE_SHADE = ancientPaint("limestone", "#b7ac9c"), WOOD = ancientPaint("timber", "#8d6a48"), WOOD_SHADE = ancientPaint("timber", "#6d4f35");
-const PAINTED = ancientPaint("plaster", "#a3503c"), CREAM = ancientPaint("plaster", "#ddd0b8"), OCHRE = ancientPaint("plaster", "#c69a55"), ROOF = ancientPaint("terracotta", "#b88c6c");
-const GRANITE = ancientPaint("plaster", "#9d9389"), PURPLE = "#6b2f58", GOLD = ancientPaint("plaster", "#c79a40"), DARK = "#2b241d";
+const CREAM = ancientPaint("plaster", "#ddd0b8"), ROOF = ancientPaint("terracotta", "#b88c6c");
+const GRANITE = ancientPaint("plaster", "#9d9389"), DARK = "#2b241d";
 /** The seats of each rank: white marble on all the stone rows, and planks under the colonnade. */
 const SEATS: Readonly<Record<Rank["id"], readonly [Material, Material]>> = {
   podium: [MARBLE, MARBLE_SHADE], first: [MARBLE, MARBLE_SHADE], second: [MARBLE, MARBLE_SHADE], third: [MARBLE, MARBLE_SHADE], wood: [WOOD, WOOD_SHADE],
