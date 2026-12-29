@@ -168,8 +168,8 @@ export function releaseTileRanges(held: TileRanges | null | undefined): void {
   for (const ranges of held[5] ?? []) ranges.release();
 }
 
-/** Draws the photo walls whose picture is there, without those of hidden houses (opened, or before an open floor), and asks for pictures by camera distance (near: full WebP, mid/overview: phone _sm WebP,
- *  far: none). The built houses stand until then (view/backdrop-painter.ts). */
+/** Draws the photo walls whose picture is there, without those of hidden houses (opened, or before an open floor), and asks for
+ *  pictures by camera distance (near: full size, mid/overview: half size, far: freed). The built houses stand until then (view/backdrop-painter.ts). */
 export function paintTilePhotoFacades(
   renderer: WebGLRenderer,
   view: SceneFrame["view"],
@@ -186,8 +186,6 @@ export function paintTilePhotoFacades(
   }
   materials.configurePhotoFacades(backdrop.photoFacades, backdrop.photoReady);
   const eye = view.perspective?.eye;
-  const nearDist = 20; // ~48 m: sharp full-res desktop WebP for nearest ~12 fronts around camera
-  const maxDist = 115; // ~276 m: mid distance uses 4.5x lighter _sm.webp; beyond skips until closer
   let refX = eye?.[0] ?? 0, refZ = eye?.[2] ?? 0, hasRef = !!eye;
   const eyeY = eye?.[1] ?? 0;
   if (!eye) {
@@ -201,36 +199,17 @@ export function paintTilePhotoFacades(
       hasRef = true;
     }
   }
-  // Rank visible textured zones by camera distance and cap full-res desktop WebPs to the nearest 12 atlases (keeps first view <= 5 MB!)
-  const zoneDist = new Map<string, number>();
-  if (hasRef) {
-    for (const { tile, fade = 1 } of backdrop.tiles) {
-      if (!fade || !tile.photoFacades.length) continue;
-      for (const { zone } of tile.photoFacades) {
-        if (zoneDist.has(zone)) continue;
-        const atlas = backdrop.photoFacades.atlases.get(zone);
-        if (!atlas) continue;
-        const [l, r, n, f] = atlas.box;
-        const dx = refX < l ? l - refX : refX > r ? refX - r : 0;
-        const dz = refZ < n ? n - refZ : refZ > f ? refZ - f : 0;
-        zoneDist.set(zone, Math.hypot(dx, dz));
-      }
-    }
-  }
-  const allowFull = new Set(
-    [...zoneDist.entries()]
-      .filter(([, d]) => (eye ? (d <= nearDist && eyeY < 45) : (view.scale >= 28 && d <= nearDist)))
-      .sort((a, b) => a[1] - b[1])
-      .slice(0, 12)
-      .map(([z]) => z),
-  );
+  // Sharp sheets need a camera near the ground (or a close map view); far sheets leave the memory.
+  const sharp = eye ? eyeY < 45 : view.scale >= 28;
+  const plan = hasRef ? materials.keepPhotoFacades([refX, refZ], sharp) : null;
   for (const { tile, fade = 1 } of backdrop.tiles) {
     if (!fade || !tile.photoFacades.length) continue;
     const chunks = tiles.get(tile)?.[5];
     if (!chunks) continue;
-    for (const [i, { zone, count, spans, plain = false }] of tile.photoFacades.entries()) {
-      if (eye && (zoneDist.get(zone) ?? 0) > maxDist && !backdrop.photoReady?.has(zone)) continue;
-      const base = materials.photoFacade(zone, plain, renderer, allowFull.has(zone));
+    for (const [i, { zone, count, spans }] of tile.photoFacades.entries()) {
+      const tier = plan?.get(zone) ?? "phone";
+      if (tier === "none") continue;
+      const base = materials.photoFacade(zone, renderer, tier === "full");
       if (!base) continue;
       const mat = materials.faded(base, fade), out = [...spans].flatMap(([building, span]) => backdrop.hidden?.has(building) ? [span] : []);
       for (const geo of around(chunks[i]!, count, out)) {

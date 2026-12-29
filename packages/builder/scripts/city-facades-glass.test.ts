@@ -26,6 +26,15 @@ describe("city-facades-glass", () => {
     for (const [x, y] of [[40, 100], [102, 100], [66, 100], [155, 100], [100, 100]] as const) assert.equal(alphaAt(rgba, x, y), 255);
   });
 
+  it("lights the panes the restoration marked, also bright ones it would not find by itself", () => {
+    const rgba = front([64, 140, 60, 160, FRAME], [70, 134, 66, 154, [190, 200, 205]]), glass = new Uint8Array(W * H);
+    assert.equal(stampGlass({ rgba: rgba.slice(), w: W, h: H, pxPerM: PX }, []).length, 0);
+    for (let y = 66; y < 154; y++) glass.fill(1, y * W + 70, y * W + 134);
+    assert.equal(stampGlass({ rgba, w: W, h: H, pxPerM: PX }, [], { glass, boxes: [[64, 139, 60, 159]] }).length, 1);
+    assert.equal(alphaAt(rgba, 100, 100), GLASS_MASK_ALPHA);
+    assert.equal(alphaAt(rgba, 66, 100), 255);
+  });
+
   it("keeps a painted panel in a cut opening dark and leaves doors alone", () => {
     const rgba = front([60, 130, 60, 160, FRAME], [66, 124, 66, 110, GLASS, 128], [66, 124, 114, 154, NAVY, 128], [180, 220, 100, 240, NAVY, 128]);
     stampGlass({ rgba, w: W, h: H, pxPerM: PX }, [[1.03, 1.94, 1.59, 2.97, RECESS_FLAG], [2.8, 3.45, 0.2, 2.45, 1 | RECESS_FLAG]]);

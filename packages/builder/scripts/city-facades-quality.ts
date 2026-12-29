@@ -117,8 +117,9 @@ export function measureTrimNeutrality(rgba: Uint8Array): TrimMetrics {
 /**
  * Neutralizes yellow/green/blue colour casts on white/cream trim and pale limestone bases while leaving
  * brick, red shutters, and dark wood intact. Guarantees B - R in [-12, +4] and |greenCast| <= 4.
+ * `none` is the saturation from which a colour stays: a front that has its photo's colours gives a low one, for pale brick and sandstone.
  */
-export function neutralizePaleTrim(rgba: Uint8Array): TrimMetrics {
+export function neutralizePaleTrim(rgba: Uint8Array, none = 0.48): TrimMetrics {
   const before = measureTrimNeutrality(rgba);
   if (before.sampleCount < 20) return before;
   // Smoothly pull pale low-saturation surfaces (white trim, cornices, cream frames, pale stone plinths)
@@ -131,7 +132,7 @@ export function neutralizePaleTrim(rgba: Uint8Array): TrimMetrics {
     const sat = (maxC - minC) / Math.max(1, maxC);
     // Weight is 1.0 on pale cream/white trim & limestone (lum >= 166, sat <= 0.28); fades smoothly to 0 on warm brick/red shutters
     const wLum = Math.max(0, Math.min(1, (lum - 122) / 36));
-    const wSat = Math.max(0, Math.min(1, (0.48 - sat) / 0.14));
+    const wSat = Math.max(0, Math.min(1, (none - sat) / (none * 0.14 / 0.48)));
     const w = wLum * wSat;
     if (w <= 0.01) continue;
     const targetR = Math.min(242, Math.max(0, lum + 2));
