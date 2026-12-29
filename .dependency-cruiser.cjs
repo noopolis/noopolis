@@ -30,6 +30,7 @@ const ENTRY_POINTS = [
   `${SRC}worlds/engines/street/layout/city-maps-browser\\.ts$`, // #city-maps under the browser condition
   `${SRC}worlds/shared/three/body-files-browser\\.ts$`, // #body-models under the browser condition
   `${SRC}worlds/shared/three/person-files-browser\\.ts$`, // #person-characters under the browser condition
+  `${SRC}worlds/shared/three/library/files-browser\\.ts$`, // #library-people under the browser condition
   `${SRC}worlds/shared/three/landmark-files-browser\\.ts$`, // #landmark-models under the browser condition
   `${SRC}.+/[a-z0-9-]+-test-support\\.ts$`, // helpers and fixtures the tests of one folder share
   "^packages/noopolis/exports/", // copied into exported projects as text

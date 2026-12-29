@@ -29,6 +29,7 @@ export { boundsRound, lampFieldInSteps, layPart, SPAN as LAMP_SPAN, type LampFie
 export * from "./map-tiles.ts";
 export * from "./model-portrait.ts";
 export * from "./orbit-camera.ts";
+export * from "./library/index.ts";
 export * from "./quality.ts";
 export * from "./robot-body-geometry.ts";
 export * from "./robot-body-render.ts";

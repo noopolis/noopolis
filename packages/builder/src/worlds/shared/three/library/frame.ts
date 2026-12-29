@@ -1,0 +1,35 @@
+// What a frame of the city hands to the library people: who stands where, and what draws them once their file is in.
+import type { BufferGeometry, Camera, IUniform, Material, Object3D, WebGLRenderer } from "three";
+import type { AxisView } from "../../layout/index.ts";
+import type { PeopleData } from "./pack.ts";
+
+export type Act = "stand" | "walk" | "talk" | "listen" | "phone" | "sit";
+
+export interface Figure {
+  id: string;
+  x: number; y: number; z: number;
+  /** The way they face on the ground. */
+  ahead: number; across: number;
+  /** World units a metre. */
+  unit: number;
+  act: Act;
+  /** The way walked so far, world units. */
+  stride: number;
+  /** Lit as a body in a room (1) instead of the street (0). */
+  room: number;
+}
+
+/** What draws them (crowd.ts). `casters` takes the shadows, null in a frame without them. */
+export interface PeopleDraws {
+  emit(figures: readonly Figure[], view: AxisView, seconds: number, list: Object3D[], casters: { geometry: BufferGeometry; instanced: boolean; material?: Material }[] | null): boolean;
+  dispose(): void;
+}
+
+/** Everybody, and what draws them: both come with the file, so no other look or city loads them. */
+export interface Library {
+  readonly data: PeopleData;
+  readonly Crowd: new (data: PeopleData, city: Readonly<Record<string, IUniform>>, renderer: WebGLRenderer, camera: Camera) => PeopleDraws;
+}
+
+/** The canvases whose card holds the people: set by what draws them, read before the crowd wears them (gate.ts). */
+export const holding = new WeakSet<object>();

@@ -4,7 +4,7 @@
 import {
   BasicDepthPacking, Camera, ClampToEdgeWrapping, DataTexture, DepthTexture, DoubleSide, GLSL3, LessEqualDepth, Matrix4, Mesh,
   MeshDepthMaterial, NearestFilter, NoBlending, RawShaderMaterial, RGBAFormat, Scene, UnsignedByteType, UnsignedIntType,
-  WebGLRenderTarget, type BufferGeometry, type Material, type Object3D, type Texture, type WebGLRenderer,
+  WebGLRenderTarget, type BufferGeometry, type IUniform, type Material, type Object3D, type Texture, type WebGLRenderer,
 } from "three";
 import { cinematicLighting, type ShadowQuality } from "../../core/index.ts";
 import {
@@ -62,7 +62,7 @@ function shadowSize(tier: ShadowQuality, cinematic = false, maxTex = 2048): numb
   return tier === "medium" ? 1024 : 0;
 }
 
-function makeDepthMaterial(vertexShader: string, uniforms: { sunLightMatrix: { value: Matrix4 }; bodyPoses?: { value: Texture }; treeClock?: { value: number } }): RawShaderMaterial {
+export function makeDepthMaterial(vertexShader: string, uniforms: Record<string, IUniform>): RawShaderMaterial {
   return new RawShaderMaterial({
     vertexShader,
     fragmentShader: shadowFragment,
