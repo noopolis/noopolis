@@ -32,8 +32,10 @@ test("a stone portico keeps deep shade, mirrors the sky, lights the stair and wa
       gl.uniform3f(u("daylightGain"), 1, 1, 1);
       gl.uniform3f(u("stoneTint"), 1, 1, 1);
       gl.uniform3f(u("sunSkyTint"), .7, .8, .91);
-      const sample = (name: string, open: number, night = 0, eye = 0, x = 33) => {
-        gl.uniform3f(u("at"), x, 1.03, 2.36);
+      gl.uniform4f(u("floodBands[0]"), 0, 26.4, 1.4, .048);
+      gl.uniform4f(u("floodBands[1]"), 26.4, 41.5, 1.89, .034);
+      const sample = (name: string, open: number, night = 0, eye = 0, x = 33, z = 2.36, height = 1.03) => {
+        gl.uniform3f(u("at"), x, height, z);
         gl.uniform1i(u("finish"), names.indexOf(name));
         gl.uniform1f(u("nightGlow"), night);
         gl.uniform1f(u("openness"), open);
@@ -43,7 +45,14 @@ test("a stone portico keeps deep shade, mirrors the sky, lights the stair and wa
         gl.readPixels(4, 4, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
         return [...pixel];
       };
+      const nightFace = (name: string, x: number, z: number, height = 2) => sample(name, .68, 1, 0, x, z, height)[0]!;
       const result = {
+        frontGlass: nightFace("glass", 12, 0), column: nightFace("column", 12, 0),
+        wall: nightFace("stone", 12, 0), foot: nightFace("stone", 12, 0, 0),
+        back: [nightFace("plaster", -13, 0), nightFace("plaster", -13, 2.36)],
+        marble: [sample("marble", .05, 1)[0]!, sample("marble", .9, 1)[0]!],
+        coast: [90, 101, 112, 123, 135].map((x) => sample("square", 0, 1, 0, x)[2]!),
+        porch: [23, 67].map((x) => nightFace("square", x, -86)),
         dark: sample("stone", .05), light: sample("stone", .83), sky: sample("glass", .68, 0, -.5),
         street: sample("glass", .68, 0, .5), step: sample("step", .48, 1), pool: sample("square", 0, 1),
         away: sample("square", 0, 1, 0, 200), day: sample("square", 0),
@@ -56,6 +65,14 @@ test("a stone portico keeps deep shade, mirrors the sky, lights the stair and wa
     expect(measures.step[0]!).toBeGreaterThan(30);
     expect(measures.pool[0]!).toBeGreaterThan(measures.pool[2]!);
     expect(measures.day).toEqual(measures.away);
+    expect(measures.frontGlass).toBeGreaterThan(35);
+    expect(measures.column).toBeGreaterThan(measures.wall);
+    expect(measures.foot).toBeGreaterThan(12);
+    expect(Math.abs(measures.back[0]! - measures.back[1]!)).toBeLessThan(8);
+    expect(measures.marble[1]!).toBeGreaterThan(measures.marble[0]! * 1.6);
+    expect(measures.porch[1]!).toBeGreaterThan(measures.porch[0]! + 8);
+    expect(new Set(measures.coast).size).toBe(5);
+    expect(measures.coast).toEqual([...measures.coast].sort((a, b) => a - b));
   } finally {
     await browser.close();
   }

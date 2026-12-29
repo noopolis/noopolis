@@ -51,7 +51,10 @@ describe("the stone landmarks", () => {
       const bands = extras!.flood!;
       const strength = (h: number) => bands.reduce((sum, [bottom, top, power, fall]) =>
         sum + (bottom! <= h && h < top! ? power! * Math.exp(-(h - bottom!) * fall!) : 0), 0);
+      expect(strength(0)).toBeGreaterThan(.5);
       if (id.includes("dom")) {
+        expect(strength(24)).toBeGreaterThan(.3);
+        expect(strength(27)).toBeLessThan(1.95);
         expect(strength(32)).toBeGreaterThan(1.5);
         expect(strength(50)).toBeLessThan(strength(32) * .1);
       } else {
@@ -79,10 +82,30 @@ describe("the stone landmarks", () => {
     const niche = (side: number) => samples("relief", (x, y, z) => x > 16 && x < 18 && y < 6 && Math.abs(z - side * 9.25) < 1);
     const book = niche(1), cloak = niche(-1);
     for (const figure of [book, cloak]) {
+      expect(Math.min(...figure.map(({ x }) => x))).toBeGreaterThanOrEqual(16.54);
       expect(figure.length).toBeGreaterThan(950);
       expect(figure.filter(({ y }) => y > 5.25).length).toBeGreaterThan(200);
       expect(Math.min(...figure.map(({ y }) => y))).toBeCloseTo(2.75, 2);
     }
+    // Separate seeds identify the seven reliefs. Coincident face corners share an edge even with different normals.
+    const feet = new Map<number, number>(), sides = new Map<string, number>();
+    const indices = mesh.geometry.index!, relief = STONE_FINISHES.findIndex(([name]) => name === "relief");
+    const corner = (i: number) => [position.getX(i), position.getY(i), position.getZ(i)].join(",");
+    for (let k = 0; k < indices.count; k += 3) {
+      const i = indices.getX(k), x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+      if (Math.round(color.getX(i) * 255) !== relief) continue;
+      const gable = x > 19.3 && y > 15.5 && y < 20;
+      if (!gable && !(x > 16 && y > 2.5 && y < 6.5 && Math.abs(z) < 10.3)) continue;
+      for (let j = 0; j < 3; j++) {
+        const a = indices.getX(k + j), b = indices.getX(k + (j + 1) % 3), seed = color.getZ(a);
+        if (gable) feet.set(seed, Math.min(feet.get(seed) ?? Infinity, position.getY(a)));
+        const edge = [corner(a), corner(b)].sort().join("/");
+        sides.set(edge, (sides.get(edge) ?? 0) + 1);
+      }
+    }
+    expect(feet.size).toBe(7);
+    for (const foot of feet.values()) expect(foot).toBeCloseTo(15.75, 3);
+    expect([...sides.values()].filter((count) => count === 1)).toHaveLength(0);
     const reach = (points: typeof book) => Math.max(...points.map(({ x }) => x));
     expect(reach(book)).toBeGreaterThan(reach(cloak) + .025);
     const top = (near: boolean) => Math.max(...samples("relief", (x, y, z) =>
@@ -94,6 +117,12 @@ describe("the stone landmarks", () => {
     const back = samples("stone", (x, y, z) => Math.abs(x - 11.6) < .1 && y > 10 && y < 14 && Math.abs(z) < 5.5);
     expect(median(back)).toBeLessThan(.21);
     expect(median(field)).toBeGreaterThan(median(back) * 2.5);
+  });
+
+  it("loads the stone shader only when dressing a stone model", () => {
+    const source = readFileSync(new URL("./landmark-stone.ts", import.meta.url), "utf8");
+    expect(source).toMatch(/async function dressStone[^}]*?\{[^;]*await import\("\.\/landmark-stone-shader\.ts"\)/);
+    expect(source).not.toContain('from "./landmark-stone-shader.ts"');
   });
 
   it("number their finishes as the model scripts do", () => {

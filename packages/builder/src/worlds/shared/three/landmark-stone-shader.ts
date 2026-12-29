@@ -13,7 +13,7 @@ export const STONE_FINISHES: readonly (readonly [name: string, r: number, g: num
   ["stone", 0.80, 0.735, 0.62], ["column", 0.775, 0.68, 0.53], ["plaster", 0.835, 0.795, 0.705], ["statue", 0.36, 0.34, 0.31],
   ["copper", 0.145, 0.19, 0.175], ["gold", 0.84, 0.56, 0.15], ["roof", 0.31, 0.325, 0.335], ["glass", 0.10, 0.12, 0.14],
   ["dark", 0.05, 0.05, 0.05], ["step", 0.585, 0.555, 0.505], ["bronze", 0.14, 0.15, 0.14], ["door", 0.17, 0.12, 0.085],
-  ["rib", 0.31, 0.40, 0.365], ["relief", 0.80, 0.77, 0.69], ["verdigris", 0.30, 0.47, 0.42],
+  ["rib", 0.31, 0.40, 0.365], ["relief", 0.79, 0.70, 0.56], ["verdigris", 0.30, 0.47, 0.42],
   ["marble", 0.86, 0.85, 0.82],
 ];
 /** Most bands of a building that floodlights reach. */
@@ -134,7 +134,7 @@ vec3 paintAt(int kind,float seed,vec3 n,out float shine){
     c*=1.-.22*joint(vOwn.y/1.24+seed*.37,.006);
     c=weathered(c,wall,n,.45);
   }else if(kind==PLASTER||kind==RELIEF||kind==MARBLE){
-    c=weathered(c,wall,n,kind==PLASTER?.4:.25);
+    c=weathered(c,wall,n,kind==MARBLE?.25:.4);
   }else if(kind==STATUE){
     float moss=noise(vOwn.xz*3.+vOwn.y*2.3+seed);
     c=mix(c*.72,c*vec3(1.42,1.38,1.3),smoothstep(.35,.9,moss)*(.45+.55*clamp(n.y+.4,0.,1.)));
@@ -161,7 +161,10 @@ float floodAt(float h){
   float light=0.;
   for(int i=0;i<${FLOOD_BANDS};i++){
     vec4 b=floodBands[i];
-    if(b.z>0.)light+=b.z*smoothstep(b.x-.6,b.x+.4,h)*(1.-smoothstep(b.y-.3,b.y+.3,h))*exp(-max(h-b.x,0.)*b.w);
+    if(b.z<=0.)continue;
+    float start=b.x==0.?.62+.38*smoothstep(0.,3.5,h):smoothstep(b.x-3.6,b.x+3.6,h);
+    float end=1.-smoothstep(b.y-3.6,b.y+3.6,h);
+    light+=b.z*start*end*exp(-max(h-b.x,0.)*b.w);
   }
   return light;
 }
@@ -172,11 +175,15 @@ void main(){
   float shine,shadowVis=1.;
   sunBiasScale=1.8;
   vec3 ink=paintAt(kind,seed,own,shine);
+  bool niche=(kind==PLASTER||kind==RELIEF)&&vOwn.x>16.45&&vOwn.x<17.75&&abs(abs(vOwn.z)-9.25)<.78&&vOwn.y<6.35;
+  if(niche&&kind==PLASTER)ink*=vec3(1.,.92,.80);
   vec3 lit=sunShade(ink,N,false,shadowVis);
   // The sun comes past the building or not at all; only the light of the sky thins out behind columns and under cornices.
   float direct=sunShadowParams.x<-.5?0.:clamp(max(dot(N,sunDir),0.)*2.2,0.,1.)*shadowVis*sunGrade.x*(1.-nightGlow);
   // At the foot of a recess the last light is warm bounce. On carved faces keep the local modelling.
   float open=mix(.085,1.,smoothstep(.025,.75,vOpen));
+  // The short recesses beside the east porch exchange light with the pale stone jambs.
+  if(niche)open=kind==PLASTER?.32+.45*open:.24+.46*open;
   float fill=mix(open,1.,direct*.93);
   lit*=mix(vec3(1.05,.97,.88),vec3(1.),fill)*fill;
   float facing=clamp(dot(N,V),0.,1.),rim=pow(1.-facing,3.);
@@ -207,11 +214,18 @@ void main(){
     float beam=1.-smoothstep(.22,1.15+h*.07,bay);
     // Uplights at the bases of the columns, then a brighter ring round the drum. Keep copper in silhouette.
     float up=.83-.44*own.y,near=.42+.58*sqrt(open);
-    float pool=kind==COLUMN?1.32:mix(.51,1.20,beam);
-    if(tower&&h>26.)pool=.86+.25*cos(12.*atan(vOwn.z,vOwn.x));
+    float porch=smoothstep(-12.,-8.,vOwn.x);
+    float pool=kind==COLUMN?1.26:mix(.52,.46+.67*beam,porch);
+    if(tower&&h>21.){
+      float ring=.40+.105*cos(12.*atan(vOwn.z,vOwn.x));
+      pool=mix(pool,ring,smoothstep(21.,26.,h));
+    }
     float power=floodAt(h)*up*near*pool;
     if(kind==STEP)power=.15+.22*beam;
-    if(kind==MARBLE)power=.84;
+    if(kind==MARBLE){
+      float side=max(0.,dot(own,vec3(.69,-.38,.615)));
+      power=(.075+.46*side)*(.23+.77*open);
+    }
     vec3 flood=FLOODLIGHT*power*nightGlow;
     if(kind==GLASS){
       float glow=.34+.66*smoothstep(.31,.67,hash(floor(vec2(along*.33,h*.19))));

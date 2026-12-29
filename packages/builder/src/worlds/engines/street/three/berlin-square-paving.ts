@@ -30,12 +30,18 @@ const vec2 squareTurn=${pair([Math.cos(TURN), Math.sin(TURN)])};
 vec2 onSquare(vec2 p){vec2 q=(p-${pair(THEATRE.at)})*${f(CITY_UNIT)};return vec2(q.x*squareTurn.x-q.y*squareTurn.y,q.x*squareTurn.y+q.y*squareTurn.x);}
 // Warm spill from the porticos fades over the square. Outside it the city keeps its own lamplight.
 vec3 squareSpill(vec3 lit,vec3 stone,vec2 q,float dusk){
-  vec2 edge=abs(q-vec2(49.,.35));
-  float reach=(1.-smoothstep(35.,46.,edge.x))*(1.-smoothstep(119.,137.,edge.y));
+  // Diffuse night light extends beyond the street fronts. The corners follow the same falloff as the sides.
+  vec2 edge=max(abs(q-vec2(34.,.35))-vec2(57.,123.),vec2(0.));
+  float reach=1.-smoothstep(0.,44.,length(edge));
   if(reach<=0.)return lit;
-  float dome=length(vec2(q.x-40.,abs(q.y)-92.));
-  float steps=length(vec2(q.x-36.,max(0.,abs(q.y)-10.)));
-  float spill=.17*(1.-smoothstep(18.,37.,dome))+.16*(1.-smoothstep(0.,20.,steps));
+  // Direct light falls only in front of a porch. The two towers have no west porch.
+  vec2 centre=q.y<0.?${pair(onSquare(...STONE_MODELS.find(({ owner }) => owner === "franzoesischer-dom")!.at))}:${pair(onSquare(...STONE_MODELS.find(({ owner }) => owner === "deutscher-dom")!.at))};
+  vec2 church=abs(q-centre);
+  float east=smoothstep(17.,21.,q.x-centre.x)*(1.-smoothstep(5.,19.,church.y));
+  float flank=smoothstep(17.,21.,church.y)*(1.-smoothstep(5.,19.,church.x));
+  float dome=max(east,flank)*(1.-smoothstep(22.,42.,length(church)));
+  float steps=length(vec2(q.x-37.,max(0.,abs(q.y)-10.)));
+  float spill=.17*dome+.16*smoothstep(28.,38.,q.x)*(1.-smoothstep(0.,20.,steps));
   float value=dot(lit,vec3(.299,.587,.114));
   vec3 warm=mix(lit,vec3(value),.83)*vec3(1.12,1.,.79)+stone*vec3(1.,.83,.55)*(.048+spill);
   return mix(lit,warm,reach*dusk);
