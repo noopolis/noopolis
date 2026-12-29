@@ -220,12 +220,18 @@ export interface WaterFrame {
   readonly wakes: Float32Array;
 }
 
+/** One authored landmark GLB instance requested for this frame (landmark-glb-layer.ts). */
 export interface LandmarkGlbDraw {
   readonly id: string;
   readonly owner: string;
   readonly at: readonly [number, number, number];
   readonly yaw: number;
   readonly scale: number;
+  /** A closed hall: drawn after the vehicles and people, which its glass covers. People stand in its dimmer light with the eye inside. */
+  readonly hall?: boolean | undefined;
+  readonly hideGroups?: readonly string[] | undefined;
+  /** Optional world-space 6-float-per-vertex stencil cavity cutting the flat city ground inside open interior wells. */
+  readonly groundCavity?: Vertices | undefined;
 }
 
 export interface SceneFrame {
