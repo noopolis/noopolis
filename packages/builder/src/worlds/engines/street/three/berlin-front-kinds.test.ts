@@ -12,7 +12,7 @@ import { frontStyle } from "../layout/facade-bays.ts";
 import { Front, frontOf, frontSeed, hasPart, shaderHeight } from "../layout/surveyed-fronts.ts";
 import { drawAltbauFront } from "./city-backdrop-altbau.ts";
 import { pilasterRuns } from "./city-backdrop-palace.ts";
-import { shellOf } from "./city-backdrop-buildings.ts";
+import { heightAt, shellOf } from "./city-backdrop-buildings.ts";
 import { facadeWall } from "./city-backdrop-facades.ts";
 import type { BackdropSink, FacadeSink } from "./city-backdrop-sink.ts";
 import { piece } from "./city-backdrop-wall-pieces.ts";
@@ -46,6 +46,32 @@ describe("Berlin fronts a street photo has shown", () => {
     expect(frontOf(slab.front!)).toBe(Front.slab);
     expect(map.buildings.some((b) => b.front !== undefined)).toBe(false);
     expect(shellOf(old, old, "berlin").style).toBe(frontStyle(old.front!));
+  });
+
+  it("meets the surveyed cornices and storeys on the four sides of the Gendarmenmarkt", () => {
+    // At the nearest corner of each street wall, in metres above the pavement. Rear additions keep their own roofs.
+    const sides = [
+      { normal: [1, -.105], houses: [[3230, 21.3, 6], [3254, 21.1, 6], [3256, 21, 6], [3259, 20.6, 5], [3294, 18.8, 3], [3307, 19.5, 5]] },
+      { normal: [-1, .105], houses: [[3654, 21, 6], [3655, 19.3, 5], [3659, 20.8, 6]] },
+      { normal: [-.105, -1], houses: [[3271, 20, 5], [3273, 20.7, 5], [3276, 20.5, 5], [3280, 22.1, 6]] },
+      { normal: [.105, 1], houses: [[3652, 20.7, 6]] },
+    ] as const;
+    for (const { normal: [u, v], houses } of sides) for (const [index, eave, floors] of houses) {
+      const house = roofed.buildings[index]!, shell = shellOf(house, house, "berlin");
+      const depth = ([x, z]: Point2) => x * u + z * v;
+      const front = house.rings[0]!.filter((p) => heightAt(shell, ...p) > shell.floor + 5);
+      const nearest = front.reduce((a, b) => depth(a) < depth(b) ? a : b);
+      const height = (heightAt(shell, ...nearest) - shell.floor) * CITY_UNIT;
+      expect(Math.abs(height - eave), String(index)).toBeLessThan(.45);
+      // Three west and south houses already have a roof across one or two courts.
+      const covered = index === 3655 ? 1 : index === 3652 || index === 3654 ? 2 : 0;
+      expect(house.rings).toEqual(map.buildings[index]!.rings.filter((_, i) => i === 0 || i > covered));
+      expect(map.buildings[index]!.grid).toBeUndefined();
+      expect(shell.grid).toEqual(house.grid);
+      const { ground, storey } = shell.grid!;
+      expect(Math.abs((ground + (floors - 1) * storey) * CITY_UNIT - eave), String(index)).toBeLessThan(.16);
+    }
+    expect(frontOf(roofed.buildings[3294]!.front!)).toBe(Front.palace);
   });
 
   it("draws no balconies where the photo shows none", () => {
