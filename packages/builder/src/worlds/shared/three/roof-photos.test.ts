@@ -1,0 +1,145 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { setQualityChoice } from "../../core/index.ts";
+import type { SceneFrame } from "./scene-frame.ts";
+import { ROOF_PHOTO_MODELS } from "./roof-photo-models.ts";
+import { RoofPhotoSurface } from "./roof-photos.ts";
+
+function frameAt(city: string, scale: number, x = -140, z = -180): SceneFrame {
+  return {
+    view: {
+      w: 1280,
+      h: 720,
+      scale,
+      ox: 640 - x * scale,
+      oy: 360 - z * scale,
+      right: [1, 0, 0],
+      down: [0, 0, 1],
+      front: [0, -1, 0],
+    },
+    backdrop: { roofPhotos: { city } },
+  } as unknown as SceneFrame;
+}
+
+function stubStorage(): void {
+  const store = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+    removeItem: (k: string) => void store.delete(k),
+  });
+}
+
+describe("RoofPhotoSurface", () => {
+  afterEach(() => {
+    setQualityChoice("auto");
+    vi.unstubAllGlobals();
+  });
+
+  it("shares at most 4 instanced models for all roof body classes", () => {
+    expect(ROOF_PHOTO_MODELS.length).toBeLessThanOrEqual(4);
+    for (const model of ROOF_PHOTO_MODELS) {
+      expect(model.length).toBeGreaterThan(0);
+      expect(model.length % 18).toBe(0);
+    }
+  });
+
+  it("fetches zero bytes and emits zero draws in Default and Pixel looks", () => {
+    stubStorage();
+    setQualityChoice("high");
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    vi.stubGlobal("createImageBitmap", vi.fn());
+    const surface = new RoofPhotoSurface();
+    const renderer = { capabilities: { getMaxAnisotropy: () => 4 }, initTexture: vi.fn() } as never;
+
+    surface.update(frameAt("amsterdam", 20), "current", renderer);
+    surface.update(frameAt("amsterdam", 20), "pixel", renderer);
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(surface.uniforms.roofPhotoFade.value).toBe(0);
+    expect(surface.bodyFade()).toBe(0);
+    expect(surface.bodies()).toHaveLength(0);
+    surface.dispose();
+  });
+
+  it("fetches zero bytes and emits zero draws on phones (low tier or narrow viewport)", () => {
+    stubStorage();
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    vi.stubGlobal("createImageBitmap", vi.fn());
+    setQualityChoice("low");
+    const surface = new RoofPhotoSurface();
+    const renderer = { capabilities: { getMaxAnisotropy: () => 4 }, initTexture: vi.fn() } as never;
+
+    surface.update(frameAt("amsterdam", 20), "detailed", renderer);
+    setQualityChoice("high");
+    vi.stubGlobal("innerWidth", 390);
+    surface.update(frameAt("amsterdam", 20), "detailed", renderer);
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(surface.uniforms.roofPhotoFade.value).toBe(0);
+    expect(surface.bodies()).toHaveLength(0);
+    surface.dispose();
+  });
+
+  it("fetches index in Detailed look on desktop, fades by distance, and releases GPU memory when leaving", async () => {
+    stubStorage();
+    setQualityChoice("high");
+    vi.stubGlobal("innerWidth", 1280);
+    const closeSpy = vi.fn();
+    const indexJson = {
+      version: 1,
+      unit: 2.4,
+      tiles: [{ id: "120800_487600", box: [-225.6, -57.6, -265.6, -97.6], photo: "120800_487600.webp", bodies: "120800_487600.json" }],
+    };
+    const bodiesJson = {
+      version: 1,
+      box: [-225.6, -57.6, -265.6, -97.6],
+      bodies: [
+        [0, 1000, 1000, 1000, 80, 120, 80, 0, 0, 120, 90, 80, 150, 145, 140],
+        [1, 1500, 1000, 1000, 120, 20, 120, 0, 0, 210, 210, 215, 65, 85, 110],
+        [2, 2000, 1000, 1000, 160, 10, 100, 0, 240, 185, 190, 198, 24, 34, 54],
+        [3, 2500, 1000, 1000, 400, 105, 300, 0, 0, 148, 118, 92, 58, 60, 64],
+        [4, 3200, 1000, 1000, 140, 110, 120, 0, 0, 148, 152, 156, 70, 72, 76],
+        [5, 3800, 1000, 1000, 220, 150, 160, 0, 0, 95, 98, 102, 218, 214, 206],
+      ],
+    };
+    const fetchSpy = vi.fn((url: string) => {
+      if (url.endsWith("roof-photos.json")) return Promise.resolve({ ok: true, json: () => Promise.resolve(indexJson) });
+      if (url.endsWith(".json")) return Promise.resolve({ ok: true, json: () => Promise.resolve(bodiesJson) });
+      return Promise.resolve({ ok: true, blob: () => Promise.resolve(new Blob()) });
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+    vi.stubGlobal("createImageBitmap", vi.fn(() => Promise.resolve({ width: 2048, height: 2048, close: closeSpy })));
+    setQualityChoice("high");
+    const renderer = { capabilities: { getMaxAnisotropy: () => 4 }, initTexture: vi.fn() } as never;
+    const surface = new RoofPhotoSurface();
+
+    // Load index, then photo + bodies when close
+    surface.update(frameAt("amsterdam", 20), "detailed", renderer);
+    await new Promise((r) => setTimeout(r, 15));
+    surface.update(frameAt("amsterdam", 20), "detailed", renderer);
+    await new Promise((r) => setTimeout(r, 200));
+    surface.update(frameAt("amsterdam", 20), "detailed", renderer);
+
+    expect(surface.uniforms.roofPhotoMap.value).not.toBeNull();
+    expect(surface.uniforms.roofPhotoFade.value).toBe(1);
+    expect(surface.pending()).toBe(false);
+    expect(surface.bodyFade()).toBe(1);
+    const drawCalls = surface.bodies();
+    expect(drawCalls.length).toBe(4);
+
+    // Mid-far (400m): photo fades in smoothly, bodies are off
+    surface.update(frameAt("amsterdam", 4.0), "detailed", renderer);
+    expect(surface.bodyFade()).toBe(0);
+    expect(surface.bodies()).toHaveLength(0);
+
+    // Moving far away releases the GPU texture and instanced buffers
+    surface.update(frameAt("amsterdam", 20, 400, 400), "detailed", renderer);
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+    expect(surface.uniforms.roofPhotoMap.value).toBeNull();
+    expect(surface.uniforms.roofPhotoFade.value).toBe(0);
+    expect(surface.bodies()).toHaveLength(0);
+    surface.dispose();
+  });
+});

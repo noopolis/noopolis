@@ -108,6 +108,7 @@ export interface Backdrop {
   readonly groundPatch?: () => ((source: string) => string) | undefined;
   readonly houseColors?: HouseColorSpec;
   readonly shopFronts?: ShopFrontSpec;
+  readonly roofPhotos?: RoofPhotoSpec;
 }
 // The open floor of a building in the cutaway: its footprint (x, z), the floor's height, optional sub-regions for
 // multi-hall underground cutaways, and optionally a focused agent point.
