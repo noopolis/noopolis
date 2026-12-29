@@ -165,7 +165,7 @@ export function roadDrivers(): RoadDrivers {
 
   const interpPose: DrivenCar = { dist: 0, travel: 0, speed: 0, accel: 0, swerve: 0, x: 0, z: 0, heading: 0, hidden: false };
   const readCar = (car: Seen, length: number, open: boolean, at: (dist: number) => RoadSpot): DrivenCar => {
-    if (car.hidden || (car.prevHidden && alpha < 1)) {
+    if (car.hidden || (car.prevHidden && alpha < 1 - 1e-6)) {
       interpPose.hidden = true; interpPose.dist = car.dist; return interpPose;
     }
     let dd = car.dist - car.prevDist;

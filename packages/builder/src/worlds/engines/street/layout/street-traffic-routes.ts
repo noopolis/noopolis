@@ -40,7 +40,7 @@ export interface FlowVehiclePose {
   readonly motion: () => VehicleMotion;
 }
 
-const AMBER_TICKS = 1, WARMUP_TICKS = 32, DRIVER_MARGIN = 12;
+const AMBER_TICKS = 1, WARMUP_TICKS = 40, DRIVER_MARGIN = 12;
 const ROAD_FLOW_MODES = ["car", "van", "taxi"] as const;
 const wrap = (value: number, mod: number): number => ((value % mod) + mod) % mod;
 
