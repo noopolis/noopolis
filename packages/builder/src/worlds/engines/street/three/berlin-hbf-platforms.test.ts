@@ -36,16 +36,21 @@ describe("Berlin Hauptbahnhof mapped tracks and platforms under the station mode
     assert.deepEqual(hbfReplacedKeys(cityMap("amsterdam")), []);
   });
 
-  it("keeps every viaduct and platform piece inside the model in spans the view can leave out", () => {
-    const sink = new BackdropSink(1 << 16, map.city), spans = new Map<number, TileSpan>();
+  it("keeps every viaduct and platform piece inside the model in spans the view can leave out, in every look", () => {
     const covers = map.cover.flatMap((cover, i) => (cover.kind === "platform" ? [i] : []));
-    drawRailViaducts(sink, map, map.rails.map((_, i) => i), covers, index, spans);
-    const flats = sink.result();
-    assert.ok(leftInside(flats, new Map()) > 0, "the map draws there without the model");
-    assert.equal(leftInside(flats, spans), 0);
-    const taken = [...spans.values()].reduce((sum, [from, to]) => sum + to - from, 0);
-    assert.ok(taken < flats.length / 12, "most of the city's viaducts stay");
-    assert.ok(spans.size < hbfReplacedKeys(map).length, "keys are left over");
+    try {
+      for (const look of ["current", "detailed"] as const) {
+        pinLook(look);
+        const sink = new BackdropSink(1 << 16, map.city), spans = new Map<number, TileSpan>();
+        drawRailViaducts(sink, map, map.rails.map((_, i) => i), covers, index, spans);
+        const flats = sink.result();
+        assert.ok(leftInside(flats, new Map()) > 0, "the map draws there without the model");
+        assert.equal(leftInside(flats, spans), 0, look);
+        const taken = [...spans.values()].reduce((sum, [from, to]) => sum + to - from, 0);
+        assert.ok(taken < flats.length / 12, "most of the city's viaducts stay");
+        assert.ok(spans.size < hbfReplacedKeys(map).length, "keys are left over");
+      }
+    } finally { pinLook(null); }
   });
 
   it("leaves no gap where the map draws neither its own deck nor the model's", () => {
