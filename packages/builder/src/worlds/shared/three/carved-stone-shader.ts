@@ -89,12 +89,15 @@ float hash3(vec3 p){
   p+=dot(p,p.zyx+31.32);
   return fract((p.x+p.y)*p.z);
 }
+// hash3 at the eight corners of a cell, blended: the corners share what depends on one axis alone.
 float noise3(vec3 p){
-  vec3 i=floor(p),f=fract(p);
+  vec3 i=floor(p),f=fract(p),a=fract(i*.1031),b=fract((i+1.)*.1031);
   f=f*f*(3.-2.*f);
-  vec2 e=vec2(0.,1.);
-  return mix(mix(mix(hash3(i),hash3(i+e.yxx),f.x),mix(hash3(i+e.xyx),hash3(i+e.yyx),f.x),f.y),
-    mix(mix(hash3(i+e.xxy),hash3(i+e.yxy),f.x),mix(hash3(i+e.xyy),hash3(i+e.yyy),f.x),f.y),f.z);
+  vec4 x=vec4(a.x,b.x,a.x,b.x),y=vec4(a.y,a.y,b.y,b.y),own=y*(y+31.32)+31.32*x;
+  vec4 near=2.*a.z*x+own+31.32*a.z,far=2.*b.z*x+own+31.32*b.z;
+  vec4 v=mix(fract((x+y+2.*near)*(a.z+near)),fract((x+y+2.*far)*(b.z+far)),f.z);
+  vec2 w=mix(v.xy,v.zw,f.y);
+  return mix(w.x,w.y,f.x);
 }
 // How much of a grain of a size in metres the picture can still show.
 float shown(float size,float pixel){return clamp(size/pixel*.5-.5,0.,1.);}
@@ -103,15 +106,18 @@ vec3 towardEye(vec3 p){
 }
 vec3 paintAt(vec3 p,float pixel,out float rough,out float shine){
   vec3 q=p+vSeed*vec3(3.1,5.7,2.3);
-  float cloud=noise3(q*1.7)*.6+noise3(q*5.3)*.4,fine=noise3(q*150.)*shown(.007,pixel),one=hash3(vec3(vSeed*7.7,vSeed*3.3,1.7));
-  rough=noise3(q*31.)*.0011*shown(.03,pixel)+noise3(q*95.)*.0005*shown(.01,pixel);
+  float cloud=noise3(q*1.7)*.6+noise3(q*5.3)*.4,grain=shown(.007,pixel),fine=grain>0.?noise3(q*150.)*grain:0.,one=hash3(vec3(vSeed*7.7,vSeed*3.3,1.7));
+  float coarse=shown(.03,pixel),small=shown(.01,pixel);
+  rough=(coarse>0.?noise3(q*31.)*.0011*coarse:0.)+(small>0.?noise3(q*95.)*.0005*small:0.);
   vec3 c;
   if(vKind==GRANITE){
     // Grey granite: feldspar, quartz and dark mica, a few millimetres each.
-    float a=noise3(q*210.),b=noise3(q*140.+9.),see=shown(.006,pixel);
+    float see=shown(.006,pixel);
     c=vec3(.565,.535,.49)*(.93+.13*cloud);
-    c=mix(c,vec3(.75,.70,.65),smoothstep(.60,.72,b)*.75*see);
-    c=mix(c,vec3(.205,.195,.185),smoothstep(.66,.75,a)*.8*see);
+    if(see>0.){
+      c=mix(c,vec3(.75,.70,.65),smoothstep(.60,.72,noise3(q*140.+9.))*.75*see);
+      c=mix(c,vec3(.205,.195,.185),smoothstep(.66,.75,noise3(q*210.))*.8*see);
+    }
     rough*=.5;shine=.34;
   }else if(vKind==CIPOLLINO){
     // Cipollino: pale green and grey layers with thin dark ones between, folded as those of an onion.
@@ -123,10 +129,10 @@ vec3 paintAt(vec3 p,float pixel,out float rough,out float shine){
     rough*=.5;shine=.28;
   }else if(vKind==TRAVERTINE){
     // Travertine lies in beds, with long pores where plants once grew.
-    float bed=noise3(q*vec3(1.3,26.,1.3)),pore=noise3(q*vec3(74.,230.,74.))*.7+noise3(q*vec3(150.,390.,150.)+5.)*.3,many=noise3(q*vec3(2.,8.,2.)+3.);
+    float bed=noise3(q*vec3(1.3,26.,1.3)),seen=shown(.009,pixel),hole=0.;
     c=vec3(.80,.755,.675)*(.90+.10*cloud+.08*bed);
     c=mix(c,vec3(.72,.63,.50),smoothstep(.55,.9,bed)*.35);
-    float hole=smoothstep(.64,.80,pore)*smoothstep(.35,.65,many)*shown(.009,pixel);
+    if(seen>0.)hole=smoothstep(.64,.80,noise3(q*vec3(74.,230.,74.))*.7+noise3(q*vec3(150.,390.,150.)+5.)*.3)*smoothstep(.35,.65,noise3(q*vec3(2.,8.,2.)+3.))*seen;
     c*=1.-.40*hole;
     rough+=-.002*hole;shine=.03;
   }else if(vKind==MARBLE){
