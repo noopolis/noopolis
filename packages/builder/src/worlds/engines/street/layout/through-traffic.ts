@@ -10,13 +10,22 @@ export const STREETS_BY_HOUR: readonly number[] = [
 ];
 /** What drives there, as shares of all of it. */
 const SHARES = { car: .84, van: .1, taxi: .06 } as const;
-/** Vehicles on each kilometre of lane in the fullest hour: as many as the residents of a city bring in its morning peak
- * (the mean from 8 to 9 h of a session that opens at 5:30); any other city takes that of Berlin. */
-const PEAK_PER_KM: Readonly<Record<string, number>> = { berlin: 2.7, paris: 27, amsterdam: 2.3, tokyo: .85, "new-york": 1, florence: 5.9, "buenos-aires-almagro": 1.6 };
+/** Vehicles on each kilometre of lane in the fullest hour, on main streets and on side streets (docs/cities.md, "Traffic"). */
+interface Peak { readonly main: number; readonly side: number }
+const evenly = (perKm: number): Peak => ({ main: perKm, side: perKm });
+const PEAK_PER_KM: Readonly<Record<string, Peak>> = {
+  berlin: { main: 12, side: 3 }, tokyo: { main: 12, side: 3 }, "new-york": { main: 44, side: 4 }, "buenos-aires-almagro": { main: 12, side: 3 }, amsterdam: { main: 11, side: 3 },
+  paris: evenly(27), florence: evenly(5.9),
+};
+const peakOf = (cityId: string): Peak => PEAK_PER_KM[cityId] ?? evenly(2.7);
 
-/** The vehicles that drive on `km` of a city's lanes in each hour of the day, residents and through traffic together. */
+/** How full a city's side streets are beside its main streets. */
+export const sideStreetShare = (cityId: string): number => peakOf(cityId).side / peakOf(cityId).main;
+
+/** The vehicles that drive in a city in each hour of the day, residents and through traffic together. `km` are its
+ * kilometres of lane, those of side streets counted by their share (`busy` of a road route). */
 export function vehiclesByHour(cityId: string, km: number): Record<keyof typeof SHARES, number[]> {
-  const hours = (share: number): number[] => STREETS_BY_HOUR.map((full) => Math.round(km * (PEAK_PER_KM[cityId] ?? PEAK_PER_KM["berlin"]!) * full * share * 10) / 10);
+  const hours = (share: number): number[] => STREETS_BY_HOUR.map((full) => Math.round(km * peakOf(cityId).main * full * share * 10) / 10);
   return { car: hours(SHARES.car), van: hours(SHARES.van), taxi: hours(SHARES.taxi) };
 }
 

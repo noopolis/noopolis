@@ -23,6 +23,8 @@ export interface ViewRoadRoute {
   readonly cumLen: Float32Array;
   readonly headings?: Float32Array | undefined;
   readonly length: number;
+  // Its length as through traffic takes it: a side street counts by its share.
+  readonly busy: number;
   readonly minX: number;
   readonly maxX: number;
   readonly minZ: number;
@@ -132,6 +134,12 @@ export function buildRoadRoutes(
     const offsets = edgeSeq.map((e) => edgeOff[e]!);
     const curve = buildSmoothedLaneCurve(coords, offsets, driveSide, kerbRadiusU, mergeTaperRatio);
     if (!curve || curve.length < 4) return;
+    let way = 0, busy = 0;
+    for (let i = 0; i < edgeSeq.length; i++) {
+      const [a, b] = [coords[i]!, coords[i + 1]!], piece = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      way += piece;
+      busy += piece * (road.sides?.[edgeSeq[i]!] === "1" ? road.sideShare ?? 1 : 1);
+    }
     const stops: RouteSignalStop[] = [];
     for (let i = 0; i < nodeSeq.length; i++) {
       const sigIdx = road.signalNodes?.[nodeSeq[i]!];
@@ -144,6 +152,7 @@ export function buildRoadRoutes(
       cumLen: curve.cumLen,
       headings: curve.headings,
       length: curve.length,
+      busy: curve.length * busy / Math.max(1e-6, way),
       minX: curve.minX,
       maxX: curve.maxX,
       minZ: curve.minZ,
@@ -245,18 +254,18 @@ export function sampleRoadRoute(
 // The last split of a count over each route list, so a frame only works one out when the count changes.
 const lastCounts = new WeakMap<readonly ViewRoadRoute[], Map<string, Int32Array>>();
 
-// Splits `count` vehicles over the routes in proportion to their length, by largest remainder.
-function routeCounts(routes: readonly ViewRoadRoute[], totalLength: number, count: number): Int32Array {
+// Splits `count` vehicles over the routes in proportion to their length, or to how busy they are, by largest remainder.
+function routeCounts(routes: readonly ViewRoadRoute[], totalLength: number, count: number, by: "length" | "busy" = "length"): Int32Array {
   let known = lastCounts.get(routes);
   if (!known) lastCounts.set(routes, (known = new Map()));
-  const key = `${totalLength}|${count}`;
+  const key = `${by}|${totalLength}|${count}`;
   const cached = known.get(key);
   if (cached) return cached;
   const counts = new Int32Array(routes.length);
   const remainders: { idx: number; frac: number }[] = [];
   let assigned = 0;
   for (let r = 0; r < routes.length; r++) {
-    const expected = (count * routes[r]!.length) / totalLength;
+    const expected = (count * routes[r]![by]) / totalLength;
     const whole = Math.floor(expected);
     counts[r] = whole;
     assigned += whole;
@@ -314,7 +323,8 @@ export function visibleFlowVehicles(
     const unrecorded = Math.max(0, Math.round(flowsByProfile?.[mode] ?? 0) - (recordedByMode[mode] ?? 0));
     return unrecorded > 0 ? routeCounts(routes, totalLength, unrecorded) : null;
   });
-  const passing = ROAD_FLOW_MODES.map((mode) => through && throughRoads(through.flow, mode, (count) => routeCounts(routes, totalLength, count)));
+  const busy = through ? routes.reduce((sum, route) => sum + route.busy, 0) : 0;
+  const passing = ROAD_FLOW_MODES.map((mode) => through && throughRoads(through.flow, mode, (count) => routeCounts(routes, busy, count, "busy")));
   const passingNow = passing.map((roads) => roads?.since(Infinity));
   const metre = worldUnitsPerMeter(scale);
 

@@ -7,7 +7,7 @@ import { cityMapFor } from "./city-map-crop.ts";
 import { ROAD_Y } from "./city-map-levels.ts";
 import { buildCityRoadTrafficPlan, mainRoadComponent, type TrafficPlace } from "./city-map-traffic.ts";
 import { cityOfProject } from "./city-registry.ts";
-import { cityRoadNorms, resolveCityTrafficProfile } from "./city-traffic-config.ts";
+import { cityRoadNorms } from "./city-traffic-config.ts";
 import { installTrafficDemand } from "./city-traffic-demand.ts";
 import { installCityCycling, SHARED_DOCK_SIZE, type SessionTrafficCycleMeta } from "./city-cycle-lower.ts";
 import { carDemand, cityPersonalVehicles } from "./city-personal-transport.ts";
@@ -29,6 +29,8 @@ export interface SessionTrafficRoadMeta {
   readonly nodes: string; readonly links: string; readonly offsets?: string | undefined;
   readonly kerbRadiusU?: number | undefined; readonly mergeTaperRatio?: number | undefined;
   readonly signalNodes?: Readonly<Record<number, number>> | undefined;
+  /** "1" for each link of a side street, and how much through traffic one takes beside a main street. */
+  readonly sides?: string | undefined; readonly sideShare?: number | undefined;
 }
 export interface SessionTrafficPlaceMeta {
   readonly id: string; readonly label: string; readonly kind: TrafficPlace["kind"];
@@ -230,9 +232,9 @@ export function installCityRoadTraffic(
   const { kerbRadiusU, mergeTaperRatio } = cityRoadNorms(city.id);
   session.trafficRoad = packSessionTrafficRoad(plan, residentScale, kerbRadiusU, mergeTaperRatio);
   session.trafficDriveSide = plan.profile.driveSide;
-  // A society that drives less than its city does has fewer cars on the streets all day.
-  const usual = resolveCityTrafficProfile(city.id)?.carShare, less = usual ? Math.min(1, plan.profile.carShare / usual) : 1;
-  session.vehiclesByHour = vehiclesByHour(city.id, buildRoadRoutes(session.trafficRoad).totalLength * CITY_UNIT / 1000 * less);
+  // Through traffic does not follow what the residents choose, but a city without cars has none.
+  const busy = buildRoadRoutes(session.trafficRoad).routes.reduce((sum, route) => sum + route.busy, 0);
+  if (plan.profile.carShare > 0) session.vehiclesByHour = vehiclesByHour(city.id, busy * CITY_UNIT / 1000);
   bindTramRoadCrossings(
     world, linked, roadOffset, roadEnd,
     (ax, az, bx, bz) => sweptLaneClear(map, stopObstacles, ax, az, bx, bz, plan.profile.driveSide, residentScale, 0.5, true),

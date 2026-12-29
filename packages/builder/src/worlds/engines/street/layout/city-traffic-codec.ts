@@ -9,6 +9,7 @@ import {
 import type { TrafficPlace, TrafficPlaceKind } from "./city-traffic-places.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 import { roadLaneOffset } from "./street-road-curves.ts";
+import { sideStreetShare } from "./through-traffic.ts";
 
 export interface TrafficRoadNode { readonly index: number; readonly at: Point3; readonly heading: number }
 export interface TrafficRoadLink {
@@ -237,6 +238,8 @@ export function packSessionTrafficRoad(
   offsets: string;
   kerbRadiusU: number;
   mergeTaperRatio: number;
+  sides: string;
+  sideShare: number;
   signalNodes?: Record<number, number>;
 } {
   const round2 = (n: number): number => Math.round(n * 100) / 100;
@@ -255,6 +258,8 @@ export function packSessionTrafficRoad(
     offsets: flatOffsets.join(","),
     kerbRadiusU: round2(kerbRadiusU),
     mergeTaperRatio: round2(mergeTaperRatio),
+    sides: plan.links.map((link) => (link.section.startsWith("rm/") ? 0 : 1)).join(""),
+    sideShare: round2(sideStreetShare(plan.cityId)),
     ...(Object.keys(signalNodes).length ? { signalNodes } : {}),
   };
 }

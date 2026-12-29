@@ -24,7 +24,7 @@ const flowAt = (tick: number, day: (quarter: number) => number): ThroughFlow => 
 };
 
 it("a modern city has vehicles at every hour, about as many as counted", () => {
-  const { car, van, taxi } = vehiclesByHour("berlin", 57.5), all = car.map((n, hour) => n + van[hour]! + taxi[hour]!), most = Math.max(...all);
+  const { car, van, taxi } = vehiclesByHour("berlin", 12), all = car.map((n, hour) => n + van[hour]! + taxi[hour]!), most = Math.max(...all);
   assert.ok(most > 140 && most < 170, `${most} in the fullest hour`);
   assert.ok(all[12]! > most * .7 && all[3]! > 5 && all[3]! < most * .3);
   assert.equal(STREETS_BY_HOUR.length, 24);
@@ -41,6 +41,13 @@ it("through vehicles come and go only at the ends of a road, however their numbe
     before = now;
   }
   assert.ok(changes > 10, `${changes} came`);
+});
+
+it("side streets stay quiet: through traffic takes the main streets", () => {
+  const quiet = buildSessionRoadTraffic({ signals: [] as never, road: { nodes: nodes.join(","), links: links.join(","), sides: "0".repeat(10) + "1".repeat(10), sideShare: .25 } })!;
+  const cars = appendRoadTrafficPoses(quiet, [], { flowsByProfile: {}, seed: "town", tickSeconds: 15, through: { flow: flowAt(0, () => 50), tick: 0, pace: 1 } }, everywhere, 0, scale, "city").filter(({ id }) => id?.startsWith("flow/"));
+  const [main, side] = [0, 1].map((street) => cars.filter(({ at }) => Math.round(at![2]! / 200) === street).length);
+  assert.ok(main! >= 36 && side! >= 7 && side! <= 10, `${main} and ${side}`);
 });
 
 it("a recording without through traffic has none, and the residents drive as they did", () => {
