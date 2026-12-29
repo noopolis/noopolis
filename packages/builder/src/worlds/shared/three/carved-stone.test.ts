@@ -3,7 +3,7 @@ import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { StoneMesh, type StoneArrays } from "./carved-stone-mesh.ts";
 import { openStonePack } from "./carved-stone-pack.ts";
-import { levelOf } from "./carved-stone.ts";
+import { CarvedStones, levelOf, type OwnStage } from "./carved-stone.ts";
 
 /** Six times the volume a closed body holds; positive when all its triangles look outward. */
 const volume = ({ position: p, index }: StoneArrays): number => {
@@ -53,4 +53,23 @@ it("a file of stones comes back with its copies turned and mirrored", async () =
 
 it("a stone keeps its size a little past the line where others change", () => {
   expect(levelOf(300, [200, 50, 0], 3)).toBe(0); expect(levelOf(190, [200, 50, 0], 3)).toBe(1); expect(levelOf(190, [200, 50, 0], 0)).toBe(0); expect(levelOf(10, [200, 50, 0], 1)).toBe(2);
+});
+
+it("sends the places of its stones again only when a look around changes who is drawn", async () => {
+  const box = new StoneMesh(), front = [0, 1] as const;
+  box.box([-.5, 0, -.5], [.5, 1, .5], { kind: "marble" });
+  const stones = new CarvedStones([{ model: { levels: [{ arrays: box.arrays(), down: 0 }] }, places: [-4, 0, 4].map((x) => ({ at: [x, 0, 0] as const, front, size: 1, deep: 1, seed: 0 })) }]);
+  const list: { geometry: { instanceCount: number; attributes: Record<string, { version: number; array: Float32Array }> } }[] = [];
+  const look = (turn: number): { count: number; sent: number; at: number[] } => {
+    list.length = 0;
+    const [s, c] = [Math.sin(turn), Math.cos(turn)], view = { perspective: { eye: [0, .5, 10], focal: 800 }, front: [s, 0, c], right: [c, 0, -s], down: [0, -1, 0], w: 1000, h: 800 };
+    stones.emit({ list, casters: [], view, city: () => ({ sunLightMatrix: { value: null } }), renderer: { compileAsync: () => Promise.resolve() }, camera: {} } as unknown as OwnStage);
+    const g = list[0]?.geometry, a = g?.attributes["stoneAt"];
+    return { count: g?.instanceCount ?? 0, sent: a?.version ?? 0, at: g && a ? Array.from({ length: g.instanceCount }, (_, i) => a.array[i * 4]!) : [] };
+  };
+  look(0); await Promise.resolve(); await Promise.resolve();
+  const first = look(0), again = look(.02), aside = look(.6), back = look(0);
+  expect(first.at).toEqual([-4, 0, 4]); expect(again).toEqual(first);
+  expect(aside.count).toBeLessThan(3); expect(back.at).toEqual([-4, 0, 4]);
+  stones.dispose();
 });

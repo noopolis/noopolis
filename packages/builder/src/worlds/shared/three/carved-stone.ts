@@ -29,7 +29,8 @@ export interface OwnDraw { emit(stage: OwnStage): void; /** Frees what it holds 
 
 /** Who is drawn finer keeps it a little past the line, so that no stone flips back and forth. */
 const KEEP = 1.15;
-interface Batch { readonly mesh: Mesh; readonly rows: Float32Array[]; count: number }
+/** One size of a stone: the places it is drawn at, by their number, and how many of them. */
+interface Batch { readonly mesh: Mesh; readonly rows: Float32Array[]; readonly held: Int32Array; count: number }
 interface Kind { readonly places: readonly CarvedPlace[]; readonly middle: readonly [number, number, number]; readonly radius: number; readonly downs: readonly number[]; readonly batches: readonly Batch[]; readonly all: Batch; readonly had: Uint8Array }
 
 const ATTRIBUTES = [["stoneAt", 4], ["stoneTurn", 4], ["stoneLean", 1]] as const;
@@ -43,15 +44,15 @@ function batchOf(a: StoneArrays, room: number, material: RawShaderMaterial): Bat
   ATTRIBUTES.forEach(([name, n], i) => g.setAttribute(name, new InstancedBufferAttribute(rows[i]!, n)));
   const mesh = new Mesh(g, material);
   mesh.frustumCulled = false; mesh.matrixAutoUpdate = false;
-  return { mesh, rows, count: 0 };
+  return { mesh, rows, held: new Int32Array(room).fill(-1), count: 0 };
 }
 function put({ rows: [at, turn, lean] }: Batch, i: number, p: CarvedPlace): void {
   at!.set([...p.at, p.size], i * 4); turn!.set([...p.front, p.deep, p.seed], i * 4); lean![i] = p.lean ?? 0;
 }
-function send(batch: Batch, count: number): void {
+function send(batch: Batch, count: number, fresh: boolean): void {
   const g = batch.mesh.geometry as InstancedBufferGeometry;
   batch.count = g.instanceCount = count;
-  for (const [name] of ATTRIBUTES) g.attributes[name]!.needsUpdate = true;
+  if (fresh) for (const [name] of ATTRIBUTES) g.attributes[name]!.needsUpdate = true;
 }
 
 export class CarvedStones implements OwnDraw {
@@ -71,7 +72,7 @@ export class CarvedStones implements OwnDraw {
       const cut = map ? this.material(this.texture(map.picture), map.depth) : plain, batches = levels.map(({ arrays }, i) => batchOf(arrays, places.length, i ? plain : cut));
       const all = batchOf(levels[levels.length - 1]!.arrays, places.length, plain);
       places.forEach((p, i) => { put(all, i, p); });
-      send(all, places.length);
+      send(all, places.length, true);
       return { places, middle: low.map((v, k) => (v + high[k]!) / 2) as [number, number, number], radius: Math.hypot(...low.map((v, k) => high[k]! - v)) / 2, downs: levels.map(({ down }) => down), batches, all, had: new Uint8Array(places.length).fill(levels.length) };
     });
   }
@@ -127,7 +128,7 @@ export class CarvedStones implements OwnDraw {
 
 /** Gives every place of a kind the size it needs for this eye, or none. */
 function sort(kind: Kind, view: AxisView): void {
-  const { places, middle: [mx, my, mz], radius, downs, batches, had } = kind, eye = view.perspective, { front, right, down, w, h } = view, counts = batches.map(() => 0);
+  const { places, middle: [mx, my, mz], radius, downs, batches, had } = kind, eye = view.perspective, { front, right, down, w, h } = view, counts = batches.map(() => 0), fresh = batches.map(() => false);
   places.forEach((p, i) => {
     const [fx, fz] = p.front, z = mz * p.deep, x0 = p.at[0] + (fz * mx + fx * z) * p.size, y0 = p.at[1] + (my - mz * (p.lean ?? 0)) * p.size, z0 = p.at[2] + (fz * z - fx * mx) * p.size, r = radius * p.size * Math.max(1, p.deep);
     let level = -1;
@@ -139,9 +140,11 @@ function sort(kind: Kind, view: AxisView): void {
     } else level = levelOf(2 * r * view.scale, downs, had[i]!);
     if (level < 0) return;
     had[i] = level;
-    put(batches[level]!, counts[level]!++, p);
+    // Most looks around change no list: only a row that holds another place now is written and sent again.
+    const batch = batches[level]!, row = counts[level]!++;
+    if (batch.held[row] !== i) { batch.held[row] = i; put(batch, row, p); fresh[level] = true; }
   });
-  batches.forEach((batch, i) => { if (counts[i] || batch.count) send(batch, counts[i]!); });
+  batches.forEach((batch, i) => { send(batch, counts[i]!, fresh[i]!); });
 }
 /** The size a stone of so many pixels is drawn in: the one it had stays a little past its line. */
 export function levelOf(pixels: number, downs: readonly number[], had: number): number {
