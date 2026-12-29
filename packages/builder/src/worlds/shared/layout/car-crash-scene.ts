@@ -50,7 +50,7 @@ export function crashPieces(crash: Crash, bodies: readonly CarBody[]): CrashPiec
     for (const z of [body.nose, body.tail]) for (const x of [-.6, 0, .6]) {
       carPlaceOf(ring, x * body.half, z, spot);
       const crush = crushAt(wreck.crush, spot.at % CAR_STATIONS);
-      if (crush > .1) throwOff(x * body.half, .45, z * .97, Math.round(10 + crush * 60), "plastic", .085);
+      if (crush > .1) throwOff(x * body.half, .45, z * .97, Math.round(10 + crush * 60), "plastic", .062);
     }
   });
   return out;
@@ -65,8 +65,8 @@ export function crashStains(crash: Crash, bodies: readonly CarBody[]): CrashStai
     carPlaceOf(carOutline(body), 0, body.nose, spot);
     const deep = Math.max(...[-10, -5, 0, 5, 10].map((k) => crushAt(wreck.crush, (spot.at + k + CAR_STATIONS) % CAR_STATIONS)));
     if (deep < .3) return [];
-    const { x, z, heading } = crashPose(crash, i, crash.rest), ahead = body.nose - deep - .25, chance = wreck.seed % 101 / 101;
-    return [{ at: [x + Math.sin(heading) * ahead, z + Math.cos(heading) * ahead], start: Math.max(hit + .5, crash.rest - .3), grows: 9, size: .8 + deep * .9 + chance * .3, turn: chance * 6 }];
+    const { x, z, heading } = crashPose(crash, i, crash.rest), ahead = body.nose - deep * .6, chance = wreck.seed % 101 / 101;
+    return [{ at: [x + Math.sin(heading) * ahead, z + Math.cos(heading) * ahead], start: Math.max(hit + .5, crash.rest - .3), grows: 9, size: 1.3 + deep * 1.2 + chance * .4, turn: chance * 6 }];
   });
 }
 

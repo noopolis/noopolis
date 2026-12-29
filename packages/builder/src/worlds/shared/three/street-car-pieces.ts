@@ -4,13 +4,20 @@ import { BufferAttribute, BufferGeometry, Color, InstancedMesh, Matrix4, Mesh, M
 import type { CrashPiece, CrashStain } from "../layout/index.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 
-const TINT: Readonly<Record<CrashPiece["kind"], number>> = { glass: 0xb9cdc9, amber: 0xd06a10, red: 0x9c1414, plastic: 0x1d1f22 };
+const TINT: Readonly<Record<CrashPiece["kind"], number>> = { glass: 0xb9cdc9, amber: 0xd06a10, red: 0x9c1414, plastic: 0x26282b };
 const UP = new Vector3(0, 1, 0);
+
+/** A splinter: a stone of eight faces with no two sides alike. */
+function splinter(): BufferGeometry {
+  const shape = new OctahedronGeometry(1, 0), at = shape.getAttribute("position");
+  for (let i = 0; i < at.count; i++) { const x = at.getX(i), z = at.getZ(i); at.setXYZ(i, x > .5 ? .95 : x < -.5 ? -.8 : z * -.38, at.getY(i), z > .5 ? .9 : z < -.5 ? -.6 : x * .34); }
+  return shape;
+}
 
 /** The outline of a stain, a metre wide: a pool with a few arms, soft at its rim. */
 function pool(): BufferGeometry {
   const around = 48, at = [0, 0, 0], wet = [1, 1, 1, 1], index: number[] = [];
-  for (const [far, tone] of [[.62, .9], [1, 0]] as const) for (let i = 0; i < around; i++) {
+  for (const [far, tone] of [[.88, .95], [1, 0]] as const) for (let i = 0; i < around; i++) {
     const a = i / around * Math.PI * 2, r = .5 * far * (.78 + .13 * Math.sin(a * 3 + 1) + .09 * Math.sin(a * 5 + 2.4) + .05 * Math.sin(a * 11));
     at.push(Math.cos(a) * r, 0, Math.sin(a) * r * .72); wet.push(1, 1, 1, tone);
   }
@@ -33,14 +40,14 @@ export class CrashPieces {
   /** `unit` is how many metres a unit of the scene has. */
   constructor(pieces: readonly CrashPiece[], unit: number, depth: { value: number[] }, stains: readonly CrashStain[] = []) {
     this.pieces = pieces; this.unit = unit; this.stains = stains;
-    const material = new MeshStandardMaterial({ roughness: .22, metalness: 0, flatShading: true }), wet = new MeshStandardMaterial({ color: 0x08090a, roughness: .24, transparent: true, opacity: .46, vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const material = new MeshStandardMaterial({ roughness: .22, metalness: 0, flatShading: true }), wet = new MeshStandardMaterial({ color: 0x08090a, roughness: .24, transparent: true, opacity: .44, vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     material.onBeforeCompile = wet.onBeforeCompile = (shader) => {
       shader.uniforms["eyeDepth"] = depth;
       shader.vertexShader = `${eyeDepthUniform}\n${shader.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>\n${eyeDepth}`)}`;
     };
     const outline = pool();
     this.pools = stains.map(({ at, turn }) => { const mesh = new Mesh(outline, wet); mesh.position.set(at[0] / unit, .003 / unit, at[1] / unit); mesh.rotation.y = turn; mesh.renderOrder = 1; mesh.frustumCulled = false; return mesh; });
-    this.mesh = new InstancedMesh(new OctahedronGeometry(1, 0), material, Math.max(1, pieces.length));
+    this.mesh = new InstancedMesh(splinter(), material, Math.max(1, pieces.length));
     this.mesh.frustumCulled = false;
     const color = new Color();
     pieces.forEach(({ kind }, i) => { this.mesh.setColorAt(i, color.setHex(TINT[kind])); });
