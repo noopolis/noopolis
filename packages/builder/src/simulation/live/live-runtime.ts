@@ -376,8 +376,7 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
               setTimeout(runChunk, 0);
             }
           } catch (error) {
-            seekingCoarse = false;
-            lastSeekResult = null;
+            seekingCoarse = false; lastSeekResult = null;
             port.postMessage({ type: "error", message: error instanceof Error ? error.message : String(error) });
           }
         };
@@ -386,8 +385,7 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
       } else if (data.type === "restart" || data.type === "loop") {
         seekId++;
         seekingCoarse = false; lastSeekResult = null;
-        earlier = []; session = nextPass ?? fresh(input, edits);
-        nextPass = null;
+        earlier = []; session = nextPass ?? fresh(input, edits); nextPass = null;
         loop = data.type === "loop" ? loop + 1 : 0;
       } else if (data.type !== "step") throw Error("Unknown live simulation command.");
       const live = current();
