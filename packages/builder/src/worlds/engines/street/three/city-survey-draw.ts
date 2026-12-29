@@ -16,6 +16,7 @@ import { SIDEWALK_Y } from "./city-detail-streets.ts";
 import { HALF_GAUGE, TRAM_WIRE } from "./city-detail-rails.ts";
 import { Layer } from "./city-ground-layers.ts";
 import { SurveySurface, surveyGround } from "./city-survey-paving.ts";
+import { drawCycleField } from "./city-survey-fields.ts";
 import { drawSurveyObjects } from "./city-survey-objects.ts";
 import { loadParkedVehicles } from "./city-survey-vehicles.ts";
 import { drawTramWires, trackRuns } from "./city-survey-wires.ts";
@@ -24,7 +25,7 @@ export { loadParkedVehicles, surveyGround };
 
 const metres = (m: number): number => m / CITY_UNIT;
 // The survey's layers lie over all of the map's, so its ground covers theirs whatever their heights.
-const { surveyPaving: PAVING, surveyKerb: KERB, surveySetIn: SET_IN, surveyPaint: PAINT, surveyRail: RAIL } = Layer;
+const { surveyFar: FROM_AFAR, surveyPaving: PAVING, surveyKerb: KERB, surveySetIn: SET_IN, surveyPaint: PAINT, surveyRail: RAIL } = Layer;
 
 const ROAD_LEVEL = WAY_Y + .0066, KERB_WIDTH = metres(.3), GUTTER = metres(.38);
 interface Finish { color: Rgb; surface: number }
@@ -35,7 +36,7 @@ const FINISH: Record<SurveyMaterial, Finish> = {
   "small-sett": finish("#64615c", SurveySurface.smallSett), "large-sett": finish("#5e5b58", SurveySurface.largeSett),
   pavers: finish("#64615c", SurveySurface.pavers), slabs: finish("#6f6c65", SurveySurface.slabs), "stone-slabs": finish("#6a6661", SurveySurface.stoneSlabs),
   "granite-slabs": finish("#6a6661", SurveySurface.stoneSlabs), "large-slabs": finish("#6e6b65", SurveySurface.concrete),
-  gravel: finish("#a3987f", 5), sand: finish("#9a8c70", 5), green: finish("#5d7f46", 2), mixed: finish("#6d6a65", SurveySurface.smallSett),
+  gravel: finish("#a3987f", 5), sand: finish("#9a8c70", 5), green: finish("#5d7f46", 2), mixed: finish("#6d6a65", SurveySurface.smallSett), soil: finish("#5b4c3b", 15),
 };
 // Pavement asphalt is finer and paler than the road's, and tram tracks lie in a darker strip of it.
 const WALK_ASPHALT = finish("#504e4b", SurveySurface.asphalt), TRACK_ASPHALT = finish("#3f3e3c", SurveySurface.asphalt);
@@ -63,11 +64,11 @@ const lookOf = ({ material, use }: SurveyArea): Finish => material !== "asphalt"
   : use === "tram" ? TRACK_ASPHALT : use === "road" || use === "parking" || use === "cycle" ? FINISH.asphalt : WALK_ASPHALT;
 const driven = ({ use }: SurveyArea): boolean => use === "road" || use === "parking" || use === "tram";
 
-/** Finds the surveyed area under a point of the tile. */
+/** Finds the surveyed area under a point of the tile: the uppermost, as a later one lies over those before it. */
 export function coverOf(tile: CitySurveyTile): (x: number, z: number) => SurveyArea | undefined {
   const boxes = tile.areas.map(({ rings: [outer = []] }): MapBox => [Math.min(...outer.map((p) => p[0])), Math.max(...outer.map((p) => p[0])),
     Math.min(...outer.map((p) => p[1])), Math.max(...outer.map((p) => p[1]))]);
-  return (x, z) => tile.areas.find(({ rings }, i) => {
+  return (x, z) => tile.areas.findLast(({ rings }, i) => {
     const [l, r, n, f] = boxes[i]!;
     return x >= l && x <= r && z >= n && z <= f && pointInRing([x, z], rings[0]!) && !rings.slice(1).some((hole) => pointInRing([x, z], hole));
   });
@@ -138,20 +139,39 @@ function rails(ground: GroundSink, index: DetailIndex, items: TileItems, tile: C
   }
 }
 
+function pave(ground: GroundSink, layer: number, area: SurveyArea): void {
+  const { color, surface } = lookOf(area), y = driven(area) ? ROAD_LEVEL : SIDEWALK_Y, code = paved(surface, area.angle);
+  for (const [a, b, c] of triangulate(area.rings)) ground.triangle(layer, [a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], color, code);
+}
+
+// Lines come after the coats they lie on: of one layer's pieces the later wins.
+function coats(ground: GroundSink, layer: number, tile: CitySurveyTile): void {
+  for (const { green, ring } of tile.coats) ground.polygon(layer, [ring], ROAD_LEVEL + .001, COATS[green ? "green" : "red"].color, paved(SurveySurface.paint, 0));
+}
+function marks(ground: GroundSink, layer: number, tile: CitySurveyTile): void {
+  for (const ring of tile.marks) ground.polygon(layer, [ring], ROAD_LEVEL + .001, WHITE.color, paved(WHITE.surface, 0));
+}
+
+/** Draws a far tile's paving and widest paint, all in one layer under the detail tiles' own. */
+export function drawSurveyFar(ground: GroundSink, tile: CitySurveyTile): void {
+  for (const area of tile.areas) pave(ground, FROM_AFAR, area);
+  coats(ground, FROM_AFAR, tile);
+  marks(ground, FROM_AFAR, tile);
+}
+
 /** Draws a tile's survey. */
 export function* drawSurvey(sink: BackdropSink, ground: GroundSink, index: DetailIndex, items: TileItems, tile: CitySurveyTile): Generator<void> {
   let done = 0;
   for (const area of tile.areas) {
-    const { color, surface } = lookOf(area), y = driven(area) ? ROAD_LEVEL : SIDEWALK_Y, code = paved(surface, area.angle);
-    for (const [a, b, c] of triangulate(area.rings)) ground.triangle(PAVING, [a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], color, code);
+    pave(ground, PAVING, area);
     if (++done % 40 === 0) yield;
   }
   yield;
   kerbs(sink, ground, tile);
   pits(ground, tile);
-  // Lines come after the coats they lie on: of one layer's pieces the later wins.
-  for (const { green, ring } of tile.coats) ground.polygon(PAINT, [ring], ROAD_LEVEL + .001, COATS[green ? "green" : "red"].color, paved(SurveySurface.paint, 0));
-  for (const ring of tile.marks) ground.polygon(PAINT, [ring], ROAD_LEVEL + .001, WHITE.color, paved(WHITE.surface, 0));
+  coats(ground, PAINT, tile);
+  for (const object of tile.objects) if (object.kind === "cycle-field") drawCycleField(ground, PAINT, ROAD_LEVEL + .001, object);
+  marks(ground, PAINT, tile);
   rails(ground, index, items, tile);
   yield;
   drawTramWires(sink, index, items, tile, WAY_Y + TRAM_WIRE);
