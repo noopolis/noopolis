@@ -9,8 +9,8 @@ import {
 } from "./colosseum-plan.ts";
 import type { Point3 } from "./street-path-types.ts";
 
-const MARBLE = ancientPaint("whiteMarble", "#d8ccb8"), MARBLE_SHADE = ancientPaint("whiteMarble", "#c4b8a3"), STONE = ancientPaint("limestone", "#cfbda7");
-const STONE_SHADE = ancientPaint("limestone", "#b7a68f"), WOOD = ancientPaint("timber", "#8d6a48"), WOOD_SHADE = ancientPaint("timber", "#6d4f35");
+const MARBLE = ancientPaint("whiteMarble", "#d8cebf"), MARBLE_SHADE = ancientPaint("whiteMarble", "#c4baaa"), STONE = ancientPaint("limestone", "#cfc4b4");
+const STONE_SHADE = ancientPaint("limestone", "#b7ac9c"), WOOD = ancientPaint("timber", "#8d6a48"), WOOD_SHADE = ancientPaint("timber", "#6d4f35");
 const PAINTED = ancientPaint("plaster", "#a3503c"), CREAM = ancientPaint("plaster", "#ddd0b8"), ROOF = ancientPaint("terracotta", "#b88c6c");
 const GRANITE = ancientPaint("plaster", "#9d9389"), PURPLE = "#6b2f58", GOLD = ancientPaint("plaster", "#c79a40"), DARK = "#2b241d";
 /** The seats of each rank: marble below, then stone, and planks under the colonnade. */

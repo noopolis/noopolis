@@ -9,8 +9,8 @@ import { BAYS, GATE, STOREYS, TOP, type ColosseumSite, type Storey } from "./col
 import type { Point3 } from "./street-path-types.ts";
 
 /** Travertine kept in repair: the ashlar, dressed mouldings, and the stone in the shade of the passages. */
-export const TRAVERTINE = ancientPaint("limestone", "#cfbda7"), DRESSED = ancientPaint("limestone", "#dbcab4"), SHADED = ancientPaint("limestone", "#b5a38c");
-const PAVED = ancientPaint("limestone", "#c3b29c"), PLASTER = ancientPaint("plaster", "#d2c2ab"), DARK = "#2b241d", GILT = ancientPaint("plaster", "#bf9340"), PORPHYRY = ancientPaint("plaster", "#743c38");
+export const TRAVERTINE = ancientPaint("limestone", "#d0c5b5"), DRESSED = ancientPaint("limestone", "#ddd3c4"), SHADED = ancientPaint("limestone", "#b5a999");
+const PAVED = ancientPaint("limestone", "#c4b9a9"), PLASTER = ancientPaint("plaster", "#d2c7b7"), DARK = "#2b241d", GILT = ancientPaint("plaster", "#bf9340"), PORPHYRY = ancientPaint("plaster", "#743c38");
 /** Thickness of the wall, and where the next wall stands behind the passage. */
 export const WALL = 2.7, PASSAGE = 8.5;
 /** The paving round the building, and the stones that end it, metres from the wall. */
@@ -37,13 +37,13 @@ function bayOf(site: ColosseumSite, i: number): Bay {
 }
 
 /** Rain darkens the stone just under a cornice and dust its foot: the light at a height of a storey. */
-const worn = (h: number, from: number, top: number): number => 1 - .16 * Math.max(0, 1 - (top - h) / 1.2) - (from === 0 ? .2 * Math.max(0, 1 - h / 1.6) : .06 * Math.max(0, 1 - (h - from) / .8));
+const worn = (h: number, from: number, top: number): number => 1 - .3 * Math.max(0, 1 - (top - h) / 1.8) - (from === 0 ? .3 * Math.max(0, 1 - h / 1.8) : .1 * Math.max(0, 1 - (h - from) / .9));
 
 /** Rain that runs off a cornice leaves dark lines on the wall below it, which fade out downwards. */
 function drawStreaks(m: CitySolids, bay: Bay, i: number, top: number, long: number): void {
-  for (let j = 0; j < 3; j++) {
-    const n = (i * 31 + j * 47 + Math.round(top) * 13) % 97 / 97, side = (j + i) % 2 ? 1 : -1, s = side * (.7 + .2 * n), w = (.1 + .16 * n) / bay.half, low = top - long * (.45 + .55 * ((n * 7) % 1));
-    m.face([bay.at(s - w * .5, .035, low), bay.at(s + w * .5, .035, low), bay.at(s + w, .035, top), bay.at(s - w, .035, top)], TRAVERTINE, bay.light, [1, 1, .7, .7]);
+  for (let j = 0; j < 5; j++) {
+    const n = (i * 31 + j * 47 + Math.round(top) * 13) % 97 / 97, side = (j + i) % 2 ? 1 : -1, s = side * (.62 + .3 * n), w = (.08 + .18 * n) / bay.half, low = top - long * (.45 + .55 * ((n * 7) % 1));
+    m.face([bay.at(s - w * .5, .035, low), bay.at(s + w * .5, .035, low), bay.at(s + w, .035, top), bay.at(s - w, .035, top)], TRAVERTINE, bay.light, [1, 1, .56, .56]);
   }
 }
 
@@ -85,7 +85,7 @@ function drawArch(m: CitySolids, bay: Bay, t: Storey, tone: number): void {
   for (let j = 0; j < ARCH_STEPS; j++) {
     const p = Math.PI * (1 - j / ARCH_STEPS), q = Math.PI * (1 - (j + 1) / ARCH_STEPS);
     const s0 = w * Math.cos(p), s1 = w * Math.cos(q), h0 = spring + half * Math.sin(p), h1 = spring + half * Math.sin(q);
-    m.face([bay.at(s0, 0, h0), bay.at(s1, 0, h1), bay.at(s1, 0, top), bay.at(s0, 0, top)], TRAVERTINE, light, [1, 1, .88, .88]);
+    m.face([bay.at(s0, 0, h0), bay.at(s1, 0, h1), bay.at(s1, 0, top), bay.at(s0, 0, top)], TRAVERTINE, light, [1, 1, .74, .74]);
     m.face([bay.at(s0, 0, h0), bay.at(s0, -WALL, h0), bay.at(s1, -WALL, h1), bay.at(s1, 0, h1)], TRAVERTINE, light * .8, [.86, .55, .55, .86]);
     m.face([bay.at(s0, .09, h0), bay.at(s1, .09, h1), bay.at(wr * Math.cos(q), .09, spring + rim * Math.sin(q)), bay.at(wr * Math.cos(p), .09, spring + rim * Math.sin(p))], DRESSED, light * 1.02);
   }
@@ -106,7 +106,7 @@ function drawColumn(m: CitySolids, site: ColosseumSite, i: number, bay: Bay, t: 
   const from = lo + .42, to = hi - cap;
   for (let j = 0; j < 4; j++) {
     const a = Math.PI * j / 4, b = Math.PI * (j + 1) / 4, thin = r * .88, x = (q: number, radius: number): number => k - Math.cos(q) * radius * 2 * wide;
-    const shade = [.82, 1, 1, .86][j]!;
+    const shade = [.68, 1, 1.06, .74][j]!;
     m.face([site.at(x(a, r), -r * Math.sin(a), from), site.at(x(b, r), -r * Math.sin(b), from), site.at(x(b, thin), -thin * Math.sin(b), to), site.at(x(a, thin), -thin * Math.sin(a), to)],
       DRESSED, bay.light * shade, t.from === 0 ? [.84, .84, 1, 1] : undefined);
   }
