@@ -3,6 +3,8 @@ import { landmarkState, type LandmarkGlbDraw } from "../../../shared/three/index
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import type { CityMap, MapCover } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
+import { RAILWAY_PLATFORM_Y } from "../layout/city-map-levels.ts";
+import { drawAmsterdamStationPlatform } from "./amsterdam-station-platform.ts";
 import type { BackdropSink } from "./city-backdrop-sink.ts";
 import {
   BIR_HAKEIM_HALL, birHakeimHall, birHakeimRailLine, drawParisBirHakeimStation, isParisBirHakeimPlatform, type BirHakeimFrame,
@@ -30,6 +32,7 @@ export function hallOpen(map: CityMap | undefined, camera: Eye): boolean {
 export function drawStationPlacePlatform(
   sink: BackdropSink, map: CityMap, cover: MapCover, elevPlatY: number | undefined,
 ): boolean {
+  if (elevPlatY === undefined && drawAmsterdamStationPlatform(sink, map, cover, RAILWAY_PLATFORM_Y)) return true;
   if (elevPlatY !== undefined && isParisBirHakeimPlatform(map, cover)) { drawParisBirHakeimStation(sink, map, cover); return true; }
   return false;
 }
