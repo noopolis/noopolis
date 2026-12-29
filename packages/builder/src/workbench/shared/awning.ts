@@ -29,7 +29,7 @@ export function useShipShow(id: string): "ready" | "on" | "wait" | undefined {
 }
 /** What the button of the show says, with its year, for in the city's own year the rooms under the arena leave no place for water; and what is known of it. */
 export const SHIP_SHOW = {
-  label: { ready: "Ship battle, year 80", on: "Ship battle, year 80: on now", wait: "Ship battle, from 8:45 to 15:15" },
+  label: { ready: "Ship battle, year 80", on: "Ship battle: on now", wait: "Ships, 8:45 to 15:15" },
   known: "Year 80, before the rooms under the arena were built. Cassius Dio tells of the battle; its depth, ships and course are our reading.",
 } as const;
 /** Starts the show; it ends by itself. */
