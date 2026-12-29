@@ -15,7 +15,7 @@ interface Arena { readonly b: MapBuilding; id?: string; live?: LiveColosseum; lo
 
 const arenas = new WeakMap<CityMap, Arena | null>(), told = new WeakSet<HTMLElement>();
 /** Whether the house of the new body is in the picture, and whether the new body or its opened ground floor hides the plain one's seats. */
-let standing = false, instead = false;
+let standing = false, instead = false, bare = false;
 const arenaOf = (map: CityMap | undefined): Arena | null => {
   if (map?.city !== "rome" || renderLook() !== "detailed") return null;
   let arena = arenas.get(map);
@@ -49,7 +49,7 @@ export function colosseumDraw(map: CityMap | undefined, scene: (b: MapBuilding) 
   const arena = arenaOf(map);
   if (!map || !arena) return undefined;
   const { camera, pane, open, ghosts, minute, weather, sun, id, place, again } = scene(arena.b), { first = 0, end = 0 } = place?.shell ?? {};
-  standing = instead = false;
+  standing = instead = bare = false;
   arena.id = id;
   if (!arena.live) { fetchFor(map, arena, again); return undefined; }
   const { live } = arena;
@@ -60,7 +60,7 @@ export function colosseumDraw(map: CityMap | undefined, scene: (b: MapBuilding) 
   if (pane.dataset["awning"] !== word) pane.dataset["awning"] = word;
   const opened = (open?.amount ?? 0) > 0 && open?.id === id;
   // The upper floor of the opened building is the seats, with everyone in them.
-  if (opened) { instead = !!models; standing = instead && (open?.inside?.index ?? 0) > 0; }
+  if (opened) { bare = true; instead = !!models; standing = instead && (open?.inside?.index ?? 0) > 0; }
   if (!models || end <= first || opened || ghosts?.some(([a, b]) => a < end && b > first)) return undefined;
   standing = instead = true;
   return { replacedSpans: [[first, end]], standIns: models };
@@ -87,5 +87,5 @@ export const colosseumStands = (city: string | undefined): boolean => city === "
 /** The people of the new body: in their seats, and on their way in and out. */
 export function colosseumPeople(map: CityMap | undefined, minute: number, camera: SceneCamera): DrawnStands | undefined {
   const arena = arenaOf(map);
-  return standing && arena?.live ? arena.live.people(camera, minute) : undefined;
+  return standing && arena?.live ? arena.live.people(camera, minute, bare) : undefined;
 }

@@ -57,6 +57,12 @@ describe("the body in the scene", () => {
     for (let i = 0; i < 9 && !draw; i++) draw = colosseumDraw(map, scene());
     expect(draw?.replacedSpans).toEqual([[30, 90]]); expect(draw?.standIns).toHaveLength(7);
     expect(pane.dataset["awning"]).toBe("out arena");
+    const before = draw!.standIns.map(({ version }) => version);
+    pane.dispatchEvent(new Event("noopolis:awning"));
+    draw = colosseumDraw(map, scene());
+    expect(pane.dataset["awning"]).toBe("in arena");
+    draw = colosseumDraw(map, scene({ minute: 760 }));
+    expect(draw!.standIns.map(({ version }) => version)).not.toEqual(before);
     // Clothes are made a few a frame, so the house fills over the first frames.
     let people = 0;
     for (let i = 0; i < 4000 && people < 4000; i++) people = colosseumPeople(map, 720, camera)!.items.length;
@@ -64,12 +70,11 @@ describe("the body in the scene", () => {
     // Those of a few pixels cost few triangles; from the arena they have hands and feet again.
     const faces = (at: typeof camera): number[] => colosseumPeople(map, 720, at)!.items.map(({ mesh }) => mesh.faces.reduce((n, { points }) => n + points.length - 2, 0));
     expect(Math.max(...faces(camera))).toBeLessThan(50); expect(Math.min(...faces(eyeCamera([(l + r) / 2, 23, (n + f) / 2], 0, 0, 60, 1280, 800, 4000)))).toBeGreaterThan(100);
-    const before = draw!.standIns.map(({ version }) => version);
-    pane.dispatchEvent(new Event("noopolis:awning"));
-    draw = colosseumDraw(map, scene());
-    expect(pane.dataset["awning"]).toBe("in arena");
-    draw = colosseumDraw(map, scene({ minute: 760 }));
-    expect(draw!.standIns.map(({ version }) => version)).not.toEqual(before);
+    // Under the cloth nobody is drawn for an eye above it; the cut away seats have no cloth.
+    pane.dispatchEvent(new Event("noopolis:awning")); colosseumDraw(map, scene({ minute: 800 }));
+    const covered = colosseumPeople(map, 720, camera)!.items.length;
+    expect(covered).toBeLessThan(people / 2);
+    colosseumDraw(map, scene({ minute: 800, open: { id: "arena", amount: 1, inside: { index: 1 } } })); expect(colosseumPeople(map, 720, camera)!.items.length).toBeGreaterThanOrEqual(4000);
     expect(colosseumDraw(map, scene({ open: { id: "arena", amount: .2 } }))).toBeUndefined();
     expect(colosseumStands("rome")).toBe(true); expect(colosseumPeople(map, 720, camera)).toBeUndefined();
     expect(colosseumDraw(map, scene({ ghosts: [[0, 200]] }))).toBeUndefined();

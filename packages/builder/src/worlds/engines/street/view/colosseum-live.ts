@@ -3,6 +3,7 @@ import { citySolids, type SceneCamera } from "../../../shared/layout/index.ts";
 import { asMesh, type CityMesh } from "../../../shared/three/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
+import { awningHides, FURLED } from "../layout/colosseum-awning.ts";
 import { colosseumPeople, colosseumShell, sitterOf } from "../layout/colosseum-crowd.ts";
 import { FLOOR_HOLES } from "../layout/colosseum-ground.ts";
 import { ARENA_A, ARENA_B, EMPEROR_SIDE, HALF_A, HALF_B, SAND, TOP } from "../layout/colosseum-plan.ts";
@@ -15,11 +16,14 @@ import { shellHides } from "./venue-shell-cull.ts";
 /** How far a long shadow of the wall reaches past it; from where on the figures in the arches have limbs, and the marble its
  * carving, metres. */
 const SHADOW = 150, FIGURES = 260, CARVING = 25;
+/** How far a head is above the place somebody sits or stands, world units. */
+const HEAD = .5;
 
 export interface LiveColosseum {
   /** The models for this camera and moment, once all are made; the awning is out or in; more frames are wanted. */
   draw(camera: SceneCamera, moment: AwningMoment): { readonly models: readonly { readonly mesh: CityMesh; readonly version: number }[] | undefined; readonly out: boolean; readonly moving: boolean };
-  people(camera: SceneCamera, minute: number): DrawnStands;
+  /** Its people for this camera; those under the cloth are left out unless the building lies `open`, which has none. */
+  people(camera: SceneCamera, minute: number, open: boolean): DrawnStands;
   toggle(): void;
   /** What stands in place of an opened floor, or undefined while models are still made. */
   opened(floor: number, amount: number, camera: SceneCamera, bodies: CityMesh["robotBodies"]): OpenedColosseum | undefined;
@@ -37,7 +41,7 @@ export interface OpenedColosseum {
 
 export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
   const body = colosseumBody(map, b), crew = awningCrew(), versions = new WeakMap<CityMesh, number>();
-  let count = 0, cavity: CityMesh | undefined;
+  let cloth = FURLED, count = 0, cavity: CityMesh | undefined;
   const model = (mesh: CityMesh): { mesh: CityMesh; version: number } => {
     let version = versions.get(mesh);
     if (version === undefined) versions.set(mesh, version = ++count);
@@ -56,14 +60,17 @@ export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
     },
     draw(camera, moment) {
       const sun = moment.sun && body.site.along(...moment.sun), awning = crew.at({ ...moment, sun }, performance.now());
+      cloth = awning.state;
       if (!body.step()) return { models: undefined, out: awning.out, moving: true };
       const away = distance(body, camera), close = away < FIGURES, meshes = near(body, camera) ? [body.part("outside")!, ...(overRim(body, camera) ? [body.part("cavea")!, ...marbleAt(away).map((name) => body.part(name)!)] : []), body.part("masts")!, body.cloth(awning.state),
         body.part(close ? "figures" : "farFigures")!] : [];
       return { models: meshes.map(model), out: awning.out, moving: awning.moving };
     },
-    people: (camera, minute) => {
-      const eye = camera.perspective?.eye, shell = colosseumShell(map, b);
-      return drawStands({ venue: "colosseum", specks: true, idOf: sitterOf, people: (emit, view) => { colosseumPeople(map, b, minute, emit, view); } }, camera, (x, y, z) => !!eye && shellHides(shell, eye, x, y, z));
+    people: (camera, minute, open) => {
+      const eye = camera.perspective?.eye, shell = colosseumShell(map, b), [cx, , cz] = body.site.put(0, 0, 0);
+      const metres = (x: number, y: number, z: number): readonly [number, number, number] => { const [u, h, v] = body.site.along(x - cx, y - body.site.y0, z - cz); return [u * CITY_UNIT, v * CITY_UNIT, h * CITY_UNIT]; };
+      const from = eye && !open && cloth.some((n) => n) ? metres(eye[0]!, eye[1]!, eye[2]!) : undefined;
+      return drawStands({ venue: "colosseum", specks: true, idOf: sitterOf, people: (emit, view) => { colosseumPeople(map, b, minute, emit, view); } }, camera, (x, y, z) => !!eye && (shellHides(shell, eye, x, y, z) || !!from && awningHides(cloth, from, metres(x, y + HEAD, z))));
     },
   };
 }

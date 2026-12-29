@@ -1,7 +1,7 @@
 // The Colosseum after its measured drawings: its size and section, the gates on the axes, and the ways of its people.
 import { describe, expect, it } from "vitest";
 import { citySolids } from "../../../shared/layout/index.ts";
-import { awningForSun, FURLED, REACH, STRIPS } from "./colosseum-awning.ts";
+import { awningForSun, awningHides, FURLED, REACH, SPREAD, STRIPS } from "./colosseum-awning.ts";
 import { drawColosseumCavea } from "./colosseum-cavea.ts";
 import { colosseumPeople, colosseumSeating, LONGEST, wayIn, wayOfSeat } from "./colosseum-crowd.ts";
 import { drawColosseumFoot, drawColosseumOutside, PAVING } from "./colosseum-outside.ts";
@@ -106,4 +106,14 @@ it("the awning goes in only as far as its shadow falls on seats, and follows the
   expect(awningForSun([1, 0, 0])).toEqual(FURLED);
   expect(morning).not.toEqual(noon);
   expect(sum(noon, 0, 120)).toBeGreaterThan(0);
+});
+
+it("the awning hides the seats below it from an eye above, and nothing from an eye in the arena", () => {
+  const above = [-150, 120, 150] as const, seats = [[-60, 0, 14], [0, 45, 16], [-55, 20, 16], [40, 45, 25]] as const;
+  for (const seat of seats) {
+    expect(awningHides(SPREAD, above, seat), `${seat}`).toBe(true); expect(awningHides(FURLED, above, seat)).toBe(false);
+    expect(awningHides(SPREAD, [0, 0, 1], seat)).toBe(false);
+  }
+  // The middle stays open: straight down one sees the sand, and through the ring the far first rows.
+  expect(awningHides(SPREAD, [0, 0, 150], [10, 5, -1])).toBe(false); expect(awningHides(SPREAD, above, [60, 0, 14])).toBe(false);
 });

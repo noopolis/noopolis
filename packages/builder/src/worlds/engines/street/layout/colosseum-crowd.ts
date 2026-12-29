@@ -140,12 +140,16 @@ function houseOf(map: CityMap, b: MapBuilding): House {
     for (const i of [...line].sort((p, q) => turn(p) - turn(q))) minutes[i] = last = Math.max(from + turn(i) * (to - from), last + FILE_MIN);
   };
   for (const line of lines.values()) { queue(line, ROME_SHOW.open, ROME_SHOW.full - LONGEST_MIN, come); queue(line, ROME_SHOW.leave + LONGEST_MIN, ROME_SHOW.end, go); }
-  const blocks = [...groups.values()].map((places, k): Block => ({ ...around(places.map((i) => seats[i]!.at)), places, corners: [seats[places[0]!]!.at, seats[places.at(-1)!]!.at], offset: (k * .618) % 1 }));
+  const blocks = [...groups.values()].map((places, k): Block => ({ ...around(places.map((i) => seats[i]!.at)), places, corners: cornersOf(places.map((i) => seats[i]!)), offset: (k * .618) % 1 }));
   const { frame, y0 } = site, { a, b: short } = axes(0);
   const house: House = { site, seats, come, go, blocks, square: { at: site.put(0, 0, 10), radius: (a + SQUARE) / M },
     shell: [frame.cx, frame.cz, a / M, y0 + TOP / M, frame.u[0]!, frame.u[1]!, a / short] };
   houses.set(b, house);
   return house;
+}
+/** The first and last places of the lowest and of the highest row. */
+function cornersOf(places: readonly ColosseumSeat[]): readonly Point3[] {
+  return [places[0]!.row, places.at(-1)!.row].flatMap((row) => { const own = places.filter((s) => s.row === row); return [own[0]!.at, own.at(-1)!.at]; });
 }
 function around(points: readonly Point3[]): StandsPart {
   const low = [0, 1, 2].map((k) => points.reduce((v, p) => Math.min(v, p[k]!), Infinity)), high = [0, 1, 2].map((k) => points.reduce((v, p) => Math.max(v, p[k]!), -Infinity));
