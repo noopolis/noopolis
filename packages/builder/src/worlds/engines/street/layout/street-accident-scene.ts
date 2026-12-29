@@ -3,7 +3,7 @@
 export { bystanders } from "./street-accident-bystanders.ts";
 import { CITY_UNIT } from "@noopolis/model";
 import type { RoadAccident, ThroughFlow } from "../../../core/index.ts";
-import { crashPose, metres, roadVehicleSize, type CrashAppearance } from "../../../shared/layout/index.ts";
+import { crashPose, metres, roadVehicleSize, VEHICLE_SIZES, type CrashAppearance } from "../../../shared/layout/index.ts";
 import { readMotion } from "./street-accident-record.ts";
 import { roadCarBody } from "./street-accident-body.ts";
 import { sampleRoadRoute } from "./street-traffic-routes.ts";
@@ -38,10 +38,11 @@ function replay(a: RoadAccident) {
 // cars' axes, so an oncoming car in the other lane stays visible when it passes a wreck.
 function separation(a: RoadTrafficPose, b: RoadTrafficPose, scale: number) {
   const x = b.at![0]! - a.at![0]!, z = b.at![2]! - a.at![2]!;
-  if (Math.abs(x) > 4 || Math.abs(z) > 4) return Infinity;
+  if (Math.abs(x) > 14 || Math.abs(z) > 14 || Math.abs(a.at![1]! - b.at![1]!) > 1.6) return Infinity;
   const axis = (p: RoadTrafficPose) => {
     const { length, width } = p.tow?.kind === "flatbed" ? { length: 9, width: 2.3 }
-      : p.tow ? { length: .45, width: .65 } : roadVehicleSize(p.mode);
+      : p.tow ? { length: .45, width: .65 }
+      : p.mode === "bus" || p.mode === "tram" ? VEHICLE_SIZES[p.mode] : roadVehicleSize(p.mode);
     const unit = metres(.5) * (p.scale ?? scale);
     return { c: Math.cos(p.heading ?? 0), s: Math.sin(p.heading ?? 0), l: length * unit, w: width * unit };
   };
@@ -55,6 +56,25 @@ function separation(a: RoadTrafficPose, b: RoadTrafficPose, scale: number) {
 
 export function clearOfAccident(car: RoadTrafficPose, scene: readonly RoadTrafficPose[], scale: number) {
   return !car.at || scene.every(p => separation(car, p, scale) >= 1);
+}
+
+/** On a bend two neighbouring roads can project onto the same ground. Admit only clear
+ * slots beside an incident. Reserve the recorded movements first, regardless of camera order. */
+export function passingTraffic(scene: readonly RoadTrafficPose[], scale: number) {
+  const cells = new Map<number, RoadTrafficPose[]>();
+  const key = (x: number, z: number) => x * 65536 + z;
+  return (car: RoadTrafficPose) => {
+    if (!car.at || car.offstage) return true;
+    if (!clearOfAccident(car, scene, scale)) return false;
+    const x = Math.floor(car.at[0]! / 14), z = Math.floor(car.at[2]! / 14);
+    for (let i = x - 1; i <= x + 1; i++) for (let j = z - 1; j <= z + 1; j++) {
+      const row = cells.get(key(i, j));
+      if (row && !clearOfAccident(car, row, scale)) return false;
+    }
+    const k = key(x, z), row = cells.get(k);
+    if (row) row.push(car); else cells.set(k, [car]);
+    return true;
+  };
 }
 
 export interface AccidentScene { readonly poses: RoadTrafficPose[]; readonly reserved: Set<string> }

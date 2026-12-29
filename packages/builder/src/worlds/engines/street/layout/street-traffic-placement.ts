@@ -345,8 +345,10 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
   const signals = visibleSignalPoses(view, bounds, renderTick, scale);
   if (scene) {
     const visible = scene.poses.filter(p => p.at![0]! >= bounds[0] && p.at![0]! <= bounds[1] && p.at![2]! >= bounds[2] && p.at![2]! <= bounds[3]);
-    const free = (p: RoadTrafficPose) => accidentView!.clearOfAccident(p, scene.poses, scale);
-    return [...base.filter(p => !p.mode || !ROAD_MODES.has(p.mode) || free(p)), ...visible, ...flows.filter(free), ...parked.filter(free), ...signals];
+    const free = accidentView!.passingTraffic(scene.poses, scale);
+    const recorded = base.filter(p => !p.mode || !(ROAD_MODES.has(p.mode) || p.mode === "bus" || p.mode === "tram") || free(p));
+    const spaces = parked.filter(free);
+    return [...recorded, ...visible, ...flows.filter(free), ...spaces, ...signals];
   }
   return signals.length || parked.length || flows.length ? [...base, ...flows, ...parked, ...signals] : base as (T | RoadTrafficPose)[];
 }

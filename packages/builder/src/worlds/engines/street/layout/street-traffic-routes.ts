@@ -12,7 +12,7 @@ import type { Drive, RoadDrivers } from "./street-car-following.ts";
 import { throughRoads } from "./through-traffic.ts";
 import { worldUnitsPerMeter } from "@noopolis/model";
 import type { ThroughFlow } from "../../../core/index.ts";
-import { routeMotion, VEHICLE_SIZES, type VehicleMotion } from "../../../shared/layout/index.ts";
+import { metres, routeMotion, VEHICLE_SIZES, type VehicleMotion } from "../../../shared/layout/index.ts";
 
 export type RoadDriveSide = "left" | "right";
 export type RoadSignalPhase = "green" | "amber" | "red";
@@ -327,7 +327,7 @@ export function visibleFlowVehicles(
   const busy = through ? routes.reduce((sum, route) => sum + route.busy, 0) : 0;
   const passing = ROAD_FLOW_MODES.map((mode) => through && throughRoads(through.flow, mode, (count) => routeCounts(routes, busy, count, "busy")));
   const passingNow = passing.map((roads) => roads?.since(Infinity));
-  const metre = worldUnitsPerMeter(scale), lengths = ROAD_FLOW_MODES.map((mode) => VEHICLE_SIZES[mode === "car" ? "sedan" : mode].length * metre);
+  const metre = through?.flow.road ? metres(1) * scale : worldUnitsPerMeter(scale), lengths = ROAD_FLOW_MODES.map((mode) => VEHICLE_SIZES[mode === "car" ? "sedan" : mode].length * metre);
 
   for (let mIdx = 0; mIdx < ROAD_FLOW_MODES.length; mIdx++) {
     const mode = ROAD_FLOW_MODES[mIdx]!;

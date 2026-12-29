@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { CITY_UNIT } from "@noopolis/model";
 import type { ThroughFlow } from "../../../core/index.ts";
+import { visibleFlowVehicles } from "./street-traffic-routes.ts";
+import { roadDrivers } from "./street-car-following.ts";
 import { PEOPLE_SCALE } from "./city-map-levels.ts";
 import { streetAccidents } from "./street-accidents.ts";
-import { accidentScene, clearOfAccident } from "./street-accident-scene.ts";
+import { accidentScene, clearOfAccident, passingTraffic } from "./street-accident-scene.ts";
 import { prepareAccidentView, appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock } from "./street-traffic-placement.ts";
 
 const points = Array.from({ length: 60 }, (_, i) => [i * 50, i % 2]);
@@ -114,4 +116,28 @@ test("a flatbed lifts the wreck clear and carries it on its deck with its beacon
     assert.equal(car.heading, flat.heading);
   }
   assert.equal(lights.size, 2);
+});
+
+test("a driver behind a wreck measures the full drawn body, not the shorter travel scale", () => {
+  const drivers = roadDrivers(), lengths: Record<string, number> = {};
+  const enter = drivers.enter;
+  drivers.enter = (car, dist, hidden) => {
+    lengths[car.id.split("/")[1]!] = car.long * CITY_UNIT;
+    return enter(car, dist, hidden);
+  };
+  const through = { flow: { ...flow, road }, tick: hit.tick, pace: 18.75 };
+  visibleFlowVehicles(view.routes, view.totalRouteLength, view.signals, view.driveSide,
+    { car: 8, van: 8 }, {}, [-30, 4000, -30, 30], 0, PEOPLE_SCALE, "city", "town", undefined, .8, through, drivers);
+  assert.ok(Math.abs(lengths["car"]! - 4.7) < 1e-6);
+  assert.ok(Math.abs(lengths["van"]! - 5.93) < 1e-6);
+});
+
+test("opposing lanes cannot share a slot beside an accident, including at a cell edge", () => {
+  const car = { at: [13.9, .316, 0], heading: 0, mode: "car" };
+  const free = passingTraffic([car], PEOPLE_SCALE);
+  assert.ok(!free({ ...car, at: [16.4, .316, 0], mode: "bus" }));
+  assert.ok(free({ ...car, at: [13.9, .316, 1.2] }));
+  assert.ok(!free({ ...car, at: [14.1, .316, 1.9], heading: Math.PI }));
+  assert.ok(free({ ...car, at: [14.1, .316, 2.2], heading: Math.PI }));
+  assert.ok(free({ ...car, at: [14.1, -3, 0], mode: "tram" }));
 });
