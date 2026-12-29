@@ -59,6 +59,7 @@ export interface WalkerFrameInput {
   readonly progress?: number;
   readonly tickSeconds?: number | undefined;
   readonly recordedCohortMoving: number;
+  readonly minute?: number | undefined;
   readonly renderTick: number;
   readonly overlay: StreetCut | undefined;
   readonly selectedId: string | null | undefined;
@@ -165,7 +166,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       if (!crowdIndex && city.mapCity && (project.population || project.populationSettings))
         crowdIndex = yield* sceneCrowdIndex(city, outdoor, groupCycle, groupBands);
     },
-    prepare({ camera, walkers, vehicles, crowd, progress = 1, tickSeconds, walkLinks, cycleLinks, recordedCohortMoving, renderTick, overlay, selectedId, hidden }) {
+    prepare({ camera, walkers, vehicles, crowd, progress = 1, tickSeconds, walkLinks, cycleLinks, recordedCohortMoving, minute, renderTick, overlay, selectedId, hidden }) {
       // How tall a body or a car stands on the canvas picks how it draws. A parallel view sees everything at one size; a
       // real eye sees each at its own depth, so near bodies keep their detail while the far end of the street is dots.
       const eye = camera.perspective, robotPx = 1.2 * scale * camera.scale;
@@ -238,14 +239,14 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         : undefined;
       const formedWalkers = applyGroupFormations(walkers, street, corridorLookup);
       const staying = new Map<string, StreetPose>();
-      const reserved: { x: number; z: number }[] = [];
+      const reserved: { x: number; y?: number; z: number }[] = [];
       for (const pose of formedWalkers) {
         if (!pose.moving && !pose.inside && typeof pose["siteId"] === "string" && outdoorIds.has(pose["siteId"])) staying.set(pose.id, pose);
       }
       const squareBounds = visibleGroundBounds(camera, outdoor[0]?.y ?? 0.33, 12);
       squareOccupants(outdoor, staying.values(), crowd?.detail ? undefined : crowd?.at, seed, renderTick, street, squareBounds, (square, existing) => {
+        reserved.push(square);
         if (crowd?.detail) {
-          reserved.push(square);
           if (!speakers.has(square.id) && (square.activity === "talking" || square.activity === "listening")) square = { ...square, activity: "browsing" };
         }
         const group = existing ? walkerGroupColor(square.id, namedGroups) : (groupCycle[hashId(square.id) % groupCycle.length] ?? "blue");
@@ -267,7 +268,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         if (!at || at.length < 3) continue;
         const x = at[0]!, y = at[1]!, z = at[2]!;
         if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
-        if (crowd?.detail && !pose.inside) reserved.push({ x, z });
+        if (!pose.inside) reserved.push({ x, y, z });
         const named = !pose.id.includes(".");
         const group = walkerGroupColor(pose.id, namedGroups);
         pushWalker(spot(x, y, z, pose.heading ?? 0, pose.stride ?? 0), group, pose.id, named, Boolean(pose.moving), pose,
@@ -370,7 +371,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const view = visibleGroundEdges(camera, groundY, 12);
         placeVisibleCrowd({
           index: idx,
-          bounds, wallBlocked, room: walkRoom(idx), eye: eye?.eye, view,
+          bounds, wallBlocked, room: walkRoom(idx), others: reserved, minute, eye: eye?.eye, view,
           crowd: walkCrowd,
           walkLinks,
           recordedMoving: recordedCohortMoving,

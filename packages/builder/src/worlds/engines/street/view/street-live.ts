@@ -367,7 +367,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         camera, hidden, walkers: stands.poses.length ? [...waiting, ...stands.poses] : waiting,
         vehicles: terraceTables.length ? [...exchange.vehicles, ...terraceTables] : exchange.vehicles,
         crowd: layer.frame?.crowd, walkLinks: layer.frame?.walkLinks, cycleLinks: layer.frame?.cycleLinks,
-        recordedCohortMoving, progress: 1 + renderTick - (layer.frame?.tick ?? renderTick), tickSeconds: layer.frame?.tickSeconds,
+        recordedCohortMoving, minute: layer.motion?.minute ?? layer.frame?.daylight?.minute, progress: 1 + renderTick - (layer.frame?.tick ?? renderTick), tickSeconds: layer.frame?.tickSeconds,
         renderTick: crowdClock(renderTick, layer.frame?.tickSeconds), overlay, selectedId,
       });
       const combined = prepared.robots.length || interior.length || stationRiders.length

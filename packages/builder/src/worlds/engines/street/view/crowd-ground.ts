@@ -21,6 +21,8 @@ const OBJECTS: Partial<Record<SurveyObjectKind, number>> = {
 const FURNITURE = { lamp: .15, bench: .8, bollard: .15, "bike-rack": .95, bin: .35, crossing: 0, signals: .15 } as const;
 const WALKED: ReadonlySet<SurveyUse> = new Set(["walk", "square", "island", "driveway"]);
 const CLOSED: ReadonlySet<string> = new Set(["grass", "garden", "trees", "flowerbed", "parking", "construction", "playground", "pitch"]);
+/** The ancient cities, whose people walk in the street itself. */
+const ON_STREET: ReadonlySet<string> = new Set(["rome", "pompeii"]);
 const CELL = 4, EDGE = metres(.35);
 
 type Thing = readonly [x: number, z: number, reach: number];
@@ -67,7 +69,7 @@ function groundOf(city: string, map: CityMap): CrowdGround {
         const top = pavedOf(tile).areas(x, z).findLast((area) => ringsHold(area.rings, x, z));
         return (top ? !top.walked : !strip) || obstacles.inBuilding(x, z);
       }
-      return wall(x, z) || !!obstacles.roadHit(x, z, -1, strip ? 0 : EDGE)
+      return wall(x, z) || (!ON_STREET.has(city) && !!obstacles.roadHit(x, z, -1, strip ? 0 : EDGE))
         || (!strip && closed(x, z).some((cover) => ringsHold(cover.rings, x, z)));
     },
     thing(x, z) {

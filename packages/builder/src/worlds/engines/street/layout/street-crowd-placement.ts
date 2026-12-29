@@ -10,9 +10,10 @@ import {
 import { polylineLinkLoads } from "./street-crowd-links.ts";
 import { groupFormationOffset } from "./street-group-formation.ts";
 import { CROWD_REACH, placeLanes, spreadLoads, type CrowdTour } from "./street-crowd-lanes.ts";
+import { giveWay, type Standing } from "./street-crowd-others.ts";
 import { crowdId, draw, hashString, increment, mixSeed } from "./street-crowd-random.ts";
 import type { CrowdRoom } from "./street-crowd-room.ts";
-import { unitsPerCrowdStep } from "./street-walk-pace.ts";
+import { busyAt, unitsPerCrowdStep } from "./street-walk-pace.ts";
 
 export { buildCrowdWalkIndex, crowdHalfWidth, nearestWalkCorridor };
 export type { CorridorBounds, CrowdDistrict, CrowdGroupBand, CrowdPlaceArea, CrowdSnapshot, CrowdWalkIndex, WalkPolyline };
@@ -39,6 +40,10 @@ export interface VisibleCrowdInput {
   readonly stroll?: StrollRoom | undefined;
   /** The free ground of a real city's walks (street-crowd-room.ts): people use all of it, each on a line of their own. */
   readonly room?: CrowdRoom | undefined;
+  /** Everyone else in the street: the crowd gives them room. */
+  readonly others?: readonly Standing[] | undefined;
+  /** The minute of the day: a busy street is not equally full at every hour. */
+  readonly minute?: number | undefined;
   /** Where the viewer stands: the ground round it is worked out first. */
   readonly eye?: ArrayLike<number> | undefined;
   readonly maxTotal?: number | undefined;
@@ -252,7 +257,7 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
         const x = input.eye[0]!, z = input.eye[2]!;
         for (const poly of index.polylines) if (poly.minX < x + FIRST && poly.maxX > x - FIRST && poly.minZ < z + FIRST && poly.maxZ > z - FIRST) room.of(poly);
       }
-      const lanes = { room, bounds, view, seedHash, renderTick, baseSpeed, groups, bands: STROLL_BANDS, emit };
+      const lanes = { room, busy: busyAt(input.minute), around: giveWay(input.others ?? []), bounds, view, seedHash, renderTick, baseSpeed, groups, bands: STROLL_BANDS, emit };
       for (let p = 0; p < index.polylines.length && placed < maxTotal; p++) {
         const poly = index.polylines[p]!;
         if (poly.maxX < minX - CROWD_REACH || poly.minX > maxX + CROWD_REACH || poly.maxZ < minZ - CROWD_REACH || poly.minZ > maxZ + CROWD_REACH) continue;

@@ -38,9 +38,11 @@ const NODE = .6, SAMPLE = .15, SIDE = Math.floor(REACH / SAMPLE), ACROSS = 2 * S
 /** How far to each side of its line people cross a street. */
 const CROSSING = 1.5 * METRE;
 /** How fast the room may narrow per unit walked, and how much a bend may squeeze its inner side. */
-const SLOPE = .35, SQUEEZE = .3, STRETCH = .4;
+const SLOPE = .35, SQUEEZE = .25, STRETCH = .4;
 /** How far before and after a corner its bend is spread, and how far along a walk people keep to one side of a row of things. */
-const TURN = 1.5, ROUND = 1.2, EVEN = 3, ROWS = [4, 2, 1.2], ROOMY = 4;
+const TURN = 1.5, ROUND = 1.2, EVEN = 6, ROWS = [4, 2, 1.2], ROOMY = 4;
+/** How many nodes a hairpin spans at most, and how much of its length it gets ahead. */
+const HAIRPIN = 18, TIGHT = .4;
 /** How close to a longer walk's line a walk carries nobody. */
 const YIELD = 1.05 * METRE;
 /** The most that two walks draw nearer to each other than their lines run. */
@@ -71,7 +73,8 @@ export class CrowdRoom {
     return work.room = finish(work, walk.halfWidth);
   }
 
-  private start(walk: WalkPolyline, stamp: number, last?: WalkRoom): Work {
+  private start(crooked: WalkPolyline, stamp: number, last?: WalkRoom): Work {
+    const walk = untangled(crooked);
     const count = Math.max(2, Math.ceil(walk.length / NODE) + 1), step = walk.length / (count - 1);
     const nodes = new Float32Array(count * ROOM_STRIDE), a: [number, number, number] = [0, 0, 0], b: [number, number, number] = [0, 0, 0];
     for (let i = 0; i < count; i++) {
@@ -94,7 +97,7 @@ export class CrowdRoom {
       for (let j = -EVEN; j <= EVEN; j++) sum += steps[Math.max(0, Math.min(count - 1, i + j))]![k]!;
       nodes[i * ROOM_STRIDE + k * 2] = nodes[i * ROOM_STRIDE + k * 2]! + sum / (2 * EVEN + 1);
     }
-    const [from, to] = this.own(walk, count, step), strip = nodes.slice(), half = Math.max(APART / 2, walk.halfWidth);
+    const [from, to] = this.own(crooked, walk, count, step), strip = nodes.slice(), half = Math.max(APART / 2, walk.halfWidth);
     for (let i = 0; i < count; i++) {
       strip[i * ROOM_STRIDE + 5] = -half;
       strip[i * ROOM_STRIDE + 6] = half;
@@ -112,9 +115,9 @@ export class CrowdRoom {
   }
 
   // The longest part of a walk that no longer walk runs along or across.
-  private own(walk: WalkPolyline, count: number, step: number): [from: number, to: number] {
-    const { polylines } = this.index, self = this.place(walk), at: [number, number, number] = [0, 0, 0];
-    const longer = polylines.flatMap((other, i) => (other.length > walk.length || (other.length === walk.length && i < self))
+  private own(crooked: WalkPolyline, walk: WalkPolyline, count: number, step: number): [from: number, to: number] {
+    const { polylines } = this.index, self = this.place(crooked), at: [number, number, number] = [0, 0, 0];
+    const longer = polylines.flatMap((other, i) => i !== self && (other.length > crooked.length || (other.length === crooked.length && i < self))
       && other.minX < walk.maxX + 2 && other.maxX > walk.minX - 2 && other.minZ < walk.maxZ + 2 && other.maxZ > walk.minZ - 2 ? [i] : []);
     let from = 0, best: [number, number] = [0, 0];
     for (let i = 0; i <= count; i++) {
@@ -182,13 +185,40 @@ function along(walk: WalkPolyline, distance: number, out: [number, number, numbe
   for (let k = 0; k < 3; k++) out[k] = points[lo * 3 + k]! + (points[lo * 3 + 3 + k]! - points[lo * 3 + k]!) * t;
 }
 
+// A walk without the hairpins that some mapped paths make in a few steps: nobody turns round on the spot and back.
+function untangled(walk: WalkPolyline): WalkPolyline {
+  const count = Math.max(2, Math.ceil(walk.length / NODE) + 1), spots = Array.from({ length: count }, (_, i) => {
+    const at: [number, number, number] = [0, 0, 0];
+    along(walk, i * walk.length / (count - 1), at);
+    return at;
+  });
+  const kept: (readonly [number, number, number])[] = [];
+  for (let i = 0; i < count;) {
+    kept.push(spots[i]!);
+    let next = i + 1;
+    for (let j = i + 4; j < Math.min(count, i + HAIRPIN); j++)
+      if (Math.hypot(spots[j]![0] - spots[i]![0], spots[j]![2] - spots[i]![2]) < TIGHT * (j - i) * NODE) next = j;
+    i = next;
+  }
+  if (kept.length === count) return walk;
+  const cumLen = new Float32Array(kept.length);
+  for (let i = 1; i < kept.length; i++) cumLen[i] = cumLen[i - 1]! + Math.hypot(...kept[i]!.map((v, k) => v - kept[i - 1]![k]!));
+  return { ...walk, points: Float32Array.from(kept.flat()), cumLen, length: cumLen[kept.length - 1]! };
+}
+
 // Picks one passage along the whole walk, the widest that hangs together, and smooths its edges.
 function finish({ nodes, free, count, step, from: begin, to: end }: Work, halfWidth: number): WalkRoom {
   const spreads = [...ROWS.map((row) => Math.max(1, Math.round(row / step))), 0];
   const runs: [low: number, high: number][][] = [], best: number[][] = [], back: number[][] = [];
   for (let i = 0; i < count; i++) {
+    // The inner side of a bend is short and its outer side long: keep people off both.
+    const p = Math.max(0, i - 1) * ROOM_STRIDE, q = Math.min(count - 1, i + 1) * ROOM_STRIDE;
+    const turn = (nodes[p + 3]! * nodes[q + 4]! - nodes[p + 4]! * nodes[q + 3]!) / Math.max(.1, Math.hypot(nodes[q]! - nodes[p]!, nodes[q + 2]! - nodes[p + 2]!));
+    const inner = Math.max(SAMPLE, SQUEEZE / Math.max(1e-3, Math.abs(turn))), outer = Math.max(SAMPLE, STRETCH / Math.max(1e-3, Math.abs(turn)));
+    const least = -(turn < 0 ? inner : outer), most = turn < 0 ? outer : inner;
     const clear = (k: number, wide: number): boolean => {
-      if (!free[i * ACROSS + k]) return false;
+      const o = (k - SIDE) * SAMPLE;
+      if (!free[i * ACROSS + k] || o < least - 1e-6 || o > most + 1e-6) return false;
       for (let j = Math.max(0, i - wide); j <= Math.min(count - 1, i + wide); j++) if (free[j * ACROSS + k] === 2) return false;
       return true;
     };
@@ -221,13 +251,6 @@ function finish({ nodes, free, count, step, from: begin, to: end }: Work, halfWi
     low[i] = (runs[i]![r]![0] - SIDE) * SAMPLE;
     high[i] = (runs[i]![r]![1] - SIDE) * SAMPLE;
     r = back[i]![r]!;
-  }
-  for (let i = 1; i + 1 < count; i++) {
-    // The inner side of a bend is short and its outer side long: keep people off both.
-    const p = (i - 1) * ROOM_STRIDE, q = (i + 1) * ROOM_STRIDE;
-    const turn = (nodes[p + 3]! * nodes[q + 4]! - nodes[p + 4]! * nodes[q + 3]!) / (2 * step);
-    if (turn > 1e-3) { high[i] = Math.min(high[i]!, SQUEEZE / turn); low[i] = Math.max(low[i]!, -STRETCH / turn); }
-    if (turn < -1e-3) { low[i] = Math.max(low[i]!, SQUEEZE / turn); high[i] = Math.min(high[i]!, -STRETCH / turn); }
   }
   const limit = (edge: Float32Array, sign: number): Float32Array => {
     for (let i = 1; i < count; i++) edge[i] = sign * Math.min(sign * edge[i]!, sign * edge[i - 1]! + SLOPE * step);
