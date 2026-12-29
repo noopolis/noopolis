@@ -1,7 +1,7 @@
 // Facades drawn by the shader: storeys, window columns, frames, sills and cornice over a plain wall quad.
 // Each vertex has ten floats: position, colour, and facade coordinates (along in bays, height, roof, packed code).
 import { lamplight, RED_DOOR, RED_DOOR_HALF } from "../layout/index.ts";
-import { ancientFacadeChunk, classicalOpeningsChunk, romeOpeningsChunk, romeTrimChunk, romeWallChunk } from "./ancient-facade-chunks.ts";
+import { ancientFacadeChunk, classicalOpeningsChunk, romeFrontChunk, romeOpeningsChunk, romeTrimChunk, romeWallChunk } from "./ancient-facade-chunks.ts";
 import { FINISH_OFFSET } from "./ancient-ink.ts";
 import { ancientUniforms } from "./ancient-ground-chunks.ts";
 import { blockRoofChunk, blockWindowChunk, facadeDetailChunk, windowFade, windowMean } from "./facade-detail-chunks.ts";
@@ -279,7 +279,7 @@ ${windowFade}
   // The street lamps and accent windows below light the wall's foot.
   vec3 spill=(lampLight(lightAt(point))+responseLight(point))*nightGlow;
   vec3 base=color*facadeContactFactor(up,roof,style,seed)+wallAlbedo*spill;${detailed ? nightFacadeChunk : ""}
-  if(classical&&!pompeii){
+  if(classical&&!pompeii${detailed ? "&&ancientMaterial>1.5" : ""}){
     // Subtle masonry course texture + travertine marcapiano stringcourses and rustic domus plinth.
     float brickBand=sin(up*18.+seed*3.1)*.022;
     base*=1.+brickBand*fine;
@@ -296,7 +296,7 @@ ${windowFade}
     base*=mix(1.,contact,obs);
   }` : ""}
   // Near the eye, the room behind the pane (facade-interior-chunks.ts).
-  if(obs>.01&&shows&&!door&&pane>.01&&!(pompeii&&shutterClosed)){
+  if(obs>.01&&shows&&!door&&pane>.01&&!(pompeii&&shutterClosed)${detailed ? "&&!(classical&&ancientMaterial<1.5&&shutterClosed)" : ""}){
     glass=${detailed ? "shopFront?shopWindow(base,dayGlass,shopN,shopWall,shopCode,vec2(along*bay,y*frontRise),h,frontRise,shadowVis,obs):" : ""}interiorWindow(base,dayGlass,warm,N,wFrame,seed,col,k,bay,h,style,x,y,lo,hi,hw,f,lit,redLit,classical,tint,shadowVis,obs);
   }
   vec3 detail=base;
@@ -369,8 +369,8 @@ ${windowFade}
     }
   }
 #endif
-  ${detailed ? frontWallChunk + shopBoardChunk : ""}
-  if(house)detail=mix(detail,pompeii?wood:trim,span(up,roof-(pompeii?.055:.14),roof+1.,wy)*fine);
+  ${detailed ? frontWallChunk + shopBoardChunk + romeFrontChunk : ""}
+  if(house)detail=mix(detail,pompeii${detailed ? "||classical&&ancientMaterial<1.5" : ""}?wood:trim,span(up,roof-(pompeii?.055:.14),roof+1.,wy)*fine);
   detail=mix(detail,wood,shutterSide*fine);
   detail=mix(detail,trim,max(sill,outer)*fine);
   detail=mix(detail,glass,mix(window,pane,fine));${detailed ? shopAwningChunk : ""}
