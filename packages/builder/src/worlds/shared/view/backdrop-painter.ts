@@ -155,6 +155,7 @@ export function backdropPainter(): BackdropPainter {
         ...(backdrop.horizon && { horizon: backdrop.horizon() }),
         ...(backdrop.paintings && { paintings: backdrop.paintings }),
         ...(backdrop.amsterdamSurface && { amsterdamSurface: true }),
+        ...(backdrop.plates && { plates: backdrop.plates }),
         ...(photoFacades && { photoFacades, photoReady }),
         groundPatch: backdrop.groundPatch?.(),
         ...(backdrop.houseColors && { houseColors: backdrop.houseColors }),

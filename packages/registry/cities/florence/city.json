@@ -97,6 +97,7 @@
     }
   ],
   "air": {"visibilityKm": 16, "angstrom": 1.3, "albedo": 0.88, "mixingM": 900, "glow": "#e0a060", "glowLevel": 0.5},
+  "plates": {"color": "#eceeec", "strip": "both"},
   "landmarks": {
     "duomo": "florence/duomo",
     "campanile": "florence/campanile",

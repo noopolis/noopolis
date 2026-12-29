@@ -115,6 +115,7 @@
     }
   ],
   "air": {"visibilityKm": 18, "angstrom": 1.4, "albedo": 0.88, "mixingM": 1100, "glow": "#d79c64", "glowLevel": 0.65},
+  "plates": {"color": "#eceeec", "strip": "both"},
   "landmarks": {
     "notre-dame": "paris/notre-dame",
     "sainte-chapelle": "paris/sainte-chapelle",

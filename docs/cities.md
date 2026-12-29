@@ -120,6 +120,9 @@ Shortened from Amsterdam's (`packages/registry/cities/amsterdam/city.json`):
   pavement either side of the street over each mapped metro station. `monuments` places what the map holds as no
   building (Berlin's Neptunbrunnen) by `id`, `at` (latitude, longitude) and `builder` (`layout/city-monument-builders.ts`),
   drawn on the street detail tiles.
+- `plates` (optional): the number plates of the city's vehicles in the Detailed look, always without a number: their
+  `color`, and `strip` for a blue strip on the `left` (Germany) or on `both` ends (France, Italy). Without it the
+  vehicles keep the yellow plates of their models.
 - `canals.quayDropM`: how far, in metres, the canal water lies below the street (Amsterdam: 2). The view sinks the
   water by it behind brick quay walls with a stone coping, lifts the bridges on arches over it, floats the houseboats
   on it and sails boats along the canals. Omitted, the water lies flush with the street.
