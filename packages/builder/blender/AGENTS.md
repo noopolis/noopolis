@@ -146,6 +146,8 @@ or waterline. The renderer converts to model units once. A train's car origin is
   normalized COLOR_0 fields carry local UV, roughness and metalness. Paint comes from the part or live palette.
 - `fleet_street.py` builds cars, bikes and boats. `fleet_transit.py` builds cabs, intermediate cars, sliding leaves
   and pantographs. The near files carry seat contacts and wheel axes in extras. Distant wheels stay in the model.
+- `fleet_fronts.py` builds the rounded cabs and the stepped doorways of the `-rounded` sets that the detailed Berlin
+  Hauptbahnhof draws. A regional pair holds cab and door only; its middle cars come from the plain pair.
 - `fleet_line6.py` builds the Paris line 6 train of the Detailed look. A paint that starts with `!` keeps its own colour
   as a lamp after dusk; one that starts with `*` turns to lamplight.
 - `fleet_ns_sng.py` and `ns_sng_cab.py` build the detailed NS Sprinter. Its nose is one curved shell. `livery_patch.py`
@@ -190,6 +192,40 @@ selects one permitted colour per service.
 | Japan, Tokyo | Red | Red | [MLIT art. 153(1)](https://www.mlit.go.jp/jidosha/content/S153.pdf#page=1) |
 | US, New York City | Red | Red | [NY VTL §375(41)](https://www.nysenate.gov/legislation/laws/VAT/375) |
 | US, Doral | Red | Blue | [Florida §316.2397](https://www.leg.state.fl.us/Statutes./index.cfm?App_mode=Display_Statute&URL=0300-0399%2F0316%2FSections%2F0316.2397.html) |
+
+## Landmarks
+
+Run from `packages/builder`, then pack with `pack-landmark-glb.ts` (deduplicates textures and adds `EXT_meshopt_compression`):
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python blender/build_berlin_hbf.py -- [--render=<dir>]
+node scripts/pack-landmark-glb.ts src/worlds/shared/three/landmarks/berlin-hbf-near.glb src/worlds/shared/three/landmarks/berlin-hbf-near.glb
+node scripts/pack-landmark-glb.ts src/worlds/shared/three/landmarks/berlin-hbf-phone.glb src/worlds/shared/three/landmarks/berlin-hbf-phone.glb
+```
+
+Commit `berlin-hbf-near.glb` and `berlin-hbf-phone.glb` with the scripts. The station frame is centred on the
+Hauptbahnhof OSM centre at `GROUND_Y`, in real metres (`s` along E-W, `t` across N-S, `z` up), split into four
+top-level groups (`Hbf_UpperStadtbahn`, `Hbf_MainHall`, `Hbf_Exterior`, `Hbf_Tiefbahnhof`) for per-floor cutaways.
+No real brand logos, video frames, or baked people are included.
+
+| File | Holds |
+|---|---|
+| `hbf_graphics.py` | Pure-Python RGBA PNG generator for departure board, signs, clocks, posters, and invented shop fascias. |
+| `hbf_materials.py` | Procedural PBR granite slabs, ribbed tactile strips, concrete, architectural steel, and clear float glass. |
+| `hbf_mesh.py` | The mesh bucket (one mesh for each group and material), the station frame and the portal lines. |
+| `hbf_tracks.py` | The six tracks and three platforms, read from the table that the running trains also follow. |
+| `hbf_trains.py` | Imports finished vehicle GLBs: the parked ICE of the lower hall and the taxis of the square. |
+| `hbf_upper.py`, `hbf_platforms.py` | Curved 321 m steel-and-glass vault; tracks, platforms, clocks and boards under it. |
+| `hbf_stairs.py` | Fixed and moving stairs on every level. |
+| `hbf_hall.py`, `hbf_hall_fixtures.py`, `hbf_shops.py` | The hall: galleries, glass lifts, boards, and shop rooms with goods behind glass. |
+| `hbf_exterior.py`, `hbf_portal.py` | The cross vault with its trusses, the curtain walls, and the north glass front. |
+| `hbf_south.py`, `hbf_south_basement.py` | The south glass front, canopy, tower legs, stair tower, square and the level below it. |
+| `hbf_north.py`, `hbf_north_props.py` | The north half of the hall, its galleries, the book tower and loose furniture. |
+| `hbf_tief.py`, `hbf_tief_upper.py` | The lower platforms with lamps and tunnel mouths, and the floor between them and the hall. |
+| `hbf_lightmap.py`, `hbf_lightmap_ops.py` | The light bake: sky and lamp pictures for each group, and the two pictures that glass and floors mirror. |
+| `hbf_palette.py` | Joins every plain painted part of a group into one mesh with small swatch pictures, after the light bake. |
+| `hbf_glow.py` | Puts all glowing pictures and lamps of a group into one atlas, so that they cost one draw. A picture that repeats has no place there. |
+| `build_berlin_hbf.py` | Entry point: Cycles GPU proof renders and near/phone GLB export. |
 
 ## Station halls
 
