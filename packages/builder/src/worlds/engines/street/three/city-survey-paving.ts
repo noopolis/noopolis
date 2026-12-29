@@ -202,8 +202,7 @@ const PATCHES: readonly (readonly [find: string, put: string])[] = [
   // The street granite is nearly neutral, including in the shade. Keep the lamp colour on lit stones.
   ["  fragColor=vec4(skyTint(lit),1.);", `  if(code==${SettRoad.across}.||code>=${SettRoad.short}.){
     float value=dot(lit,vec3(.299,.587,.114));
-    float warm=nightGlow*smoothstep(.0,.08,lit.r-lit.b);
-    lit=mix(value*mix(vec3(1.014,1.,.992),vec3(1.08,1.,.88),nightGlow),lit,.06+.57*warm);
+    lit=mix(lit,value*vec3(1.014,1.,.992),.94*(1.-nightGlow));
   }
   fragColor=vec4(skyTint(lit),1.);`],
   ["if((code>22.5||", "if(((code>22.5&&!surveyed)||"],

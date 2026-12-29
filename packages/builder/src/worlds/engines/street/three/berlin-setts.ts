@@ -20,17 +20,20 @@ const COURSES: readonly [Point2, Point2, number, number][] = [
   [[-1174.03, -325.64], [-960.74, -434.99], 4, SettRoad.cube], // Seydlitzstraße, including the parking strip
 ];
 
-export function roadBond({ material, rings, angle }: SurveyArea): number {
-  if (material === "small-sett") return SettRoad.diagonal;
+export function roadBond({ material, rings, angle }: SurveyArea): { bond: number; angle: number } {
+  if (material === "small-sett") return { bond: SettRoad.diagonal, angle };
   for (const [[x, z], [u, v], width, bond] of COURSES) {
     const dx = u - x, dz = v - z, reach = width * Math.hypot(dx, dz);
     if (Math.abs(Math.sin(angle - Math.atan2(dz, dx))) > .25) continue;
     if (rings[0]?.some(([a, b]) => {
       const t = ((a - x) * dx + (b - z) * dz) / (dx * dx + dz * dz);
       return t >= 0 && t <= 1 && Math.abs((a - x) * dz - (b - z) * dx) < reach;
-    })) return bond;
+    })) {
+      // Split carriageways share one frame for the world-space rows on both sides of the centre line.
+      return { bond, angle: bond === SettRoad.long ? Math.atan2(dz, dx) : angle };
+    }
   }
-  return SettRoad.across;
+  return { bond: SettRoad.across, angle };
 }
 
 export const settChunk = `

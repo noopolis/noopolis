@@ -72,11 +72,12 @@ const ROAD_STONE: Record<number, Finish> = {
   [SettRoad.arch]: finish("#696965", SettRoad.arch),
 };
 
-function lookOf(area: SurveyArea): Finish {
+function lookOf(area: SurveyArea): Finish & { angle?: number } {
   const { material, use } = area;
   if (material === "asphalt") return use === "tram" ? TRACK_ASPHALT : use === "road" || use === "parking" || use === "cycle" ? FINISH.asphalt : WALK_ASPHALT;
   if ((use === "road" || use === "parking") && (material === "large-sett" || material === "small-sett")) {
-    return ROAD_STONE[roadBond(area)]!;
+    const { bond, angle } = roadBond(area);
+    return { ...ROAD_STONE[bond]!, angle };
   }
   return use === "square" && SQUARES[material] || FINISH[material];
 }
@@ -115,7 +116,7 @@ function gutter(ground: GroundSink, cover: (x: number, z: number) => SurveyArea 
   for (let i = 0; i + 1 < inner.length; i++) {
     const a = inner[i]!, b = inner[i + 1]!, c = outer[i + 1]!, d = outer[i]!, [x, z] = lerp2(c, d, .5), area = cover(x, z);
     if (!area || !driven(area)) continue;
-    const { color, surface } = lookOf(area), code = paved(surface, area.angle), dark: Rgb = [color[0] * .8 + .055, color[1] * .8 + .034, color[2] * .8 + .006];
+    const { color, surface, angle = area.angle } = lookOf(area), code = paved(surface, angle), dark: Rgb = [color[0] * .8 + .055, color[1] * .8 + .034, color[2] * .8 + .006];
     const at = (p: Point2, tone: Rgb): void => ground.vertex(KERB, p[0], ROAD_LEVEL, p[1], tone, code);
     at(a, dark); at(b, dark); at(c, color);
     at(a, dark); at(c, color); at(d, color);
@@ -158,7 +159,7 @@ function rails(ground: GroundSink, index: DetailIndex, items: TileItems, tile: C
 }
 
 function pave(ground: GroundSink, layer: number, area: SurveyArea): void {
-  const { color, surface } = lookOf(area), y = driven(area) ? ROAD_LEVEL : SIDEWALK_Y, code = paved(surface, area.angle);
+  const { color, surface, angle = area.angle } = lookOf(area), y = driven(area) ? ROAD_LEVEL : SIDEWALK_Y, code = paved(surface, angle);
   for (const [a, b, c] of triangulate(area.rings)) ground.triangle(layer, [a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], color, code);
 }
 
