@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { BoxGeometry, BufferAttribute, Group, Mesh, MeshStandardMaterial, RawShaderMaterial } from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { describe, expect, it } from "vitest";
 import { loadLandmarkFile } from "#landmark-models";
 import type { CityUniforms } from "./person-glb-light.ts";
@@ -43,6 +45,57 @@ describe("the stone landmarks", () => {
     expect(triangles).toBeLessThan(206_828);
   });
 
+  it("lights the drum more than its copper cap and keeps the upper hall lit", async () => {
+    for (const id of FILES) {
+      const { doc } = await read(id), { extras } = doc.nodes.find(({ name }) => name.startsWith("Stone_"))!;
+      const bands = extras!.flood!;
+      const strength = (h: number) => bands.reduce((sum, [bottom, top, power, fall]) =>
+        sum + (bottom! <= h && h < top! ? power! * Math.exp(-(h - bottom!) * fall!) : 0), 0);
+      if (id.includes("dom")) {
+        expect(strength(32)).toBeGreaterThan(1.5);
+        expect(strength(50)).toBeLessThan(strength(32) * .1);
+      } else {
+        expect(strength(25)).toBeGreaterThan(1.2);
+        expect(strength(2)).toBeLessThan(strength(8) * .3);
+      }
+    }
+  });
+
+  it("carves two different figures and a low scene around the tall centre, sampling the shade behind them", async () => {
+    const data = (await loadLandmarkFile("franzoesischer-dom-near"))!;
+    await MeshoptDecoder.ready;
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const { scene } = await loader.parseAsync(Uint8Array.from(data).buffer, "");
+    const mesh = scene.getObjectByProperty("isMesh", true) as Mesh;
+    const position = mesh.geometry.getAttribute("position"), color = mesh.geometry.getAttribute("color");
+    const samples = (material: string, test: (x: number, y: number, z: number) => boolean) => {
+      const result = [], kind = STONE_FINISHES.findIndex(([name]) => name === material);
+      for (let i = 0; i < position.count; i++) {
+        const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+        if (Math.round(color.getX(i) * 255) === kind && test(x, y, z)) result.push({ x, y, z, sky: color.getY(i) });
+      }
+      return result;
+    };
+    const niche = (side: number) => samples("relief", (x, y, z) => x > 16 && x < 18 && y < 6 && Math.abs(z - side * 9.25) < 1);
+    const book = niche(1), cloak = niche(-1);
+    for (const figure of [book, cloak]) {
+      expect(figure.length).toBeGreaterThan(950);
+      expect(figure.filter(({ y }) => y > 5.25).length).toBeGreaterThan(200);
+      expect(Math.min(...figure.map(({ y }) => y))).toBeCloseTo(2.75, 2);
+    }
+    const reach = (points: typeof book) => Math.max(...points.map(({ x }) => x));
+    expect(reach(book)).toBeGreaterThan(reach(cloak) + .025);
+    const top = (near: boolean) => Math.max(...samples("relief", (x, y, z) =>
+      x > 19.6 && y > 15.8 && y < 21 && (near ? Math.abs(z) < 1.6 : Math.abs(z) > 4.4)).map(({ y }) => y));
+    expect(top(true) - top(false)).toBeGreaterThan(1.1);
+    const field = samples("plaster", (x, y) => x > 19.6 && y > 15.8 && y < 21);
+    expect(field.length).toBeGreaterThan(40);
+    const median = (points: typeof field) => points.sort((a, b) => a.sky - b.sky)[Math.floor(points.length / 2)]!.sky;
+    const back = samples("stone", (x, y, z) => Math.abs(x - 11.6) < .1 && y > 10 && y < 14 && Math.abs(z) < 5.5);
+    expect(median(back)).toBeLessThan(.21);
+    expect(median(field)).toBeGreaterThan(median(back) * 2.5);
+  });
+
   it("number their finishes as the model scripts do", () => {
     const script = readFileSync(new URL("../../../../blender/masonry_mesh.py", import.meta.url), "utf8");
     const names = /enumerate\(\(([^)]*)\)\)/.exec(script)![1]!.match(/\w+/g);
@@ -50,10 +103,10 @@ describe("the stone landmarks", () => {
     expect(stoneFragmentShader).toContain(`PAINT[${STONE_FINISHES.length}]`);
   });
 
-  it("change to their night program once the field of the street lamps is there", () => {
+  it("change to their night program once the field of the street lamps is there", async () => {
     const city = { lampField: { value: null } } as unknown as CityUniforms, scene = model({ flood: [[1, 2, 3, 4]], tint: [.8, .7, .6] });
     expect(isStoneModel(scene)).toBe(true);
-    const dressing = dressStone(scene, city), mesh = scene.children[0]!.children[0] as Mesh, day = mesh.material as RawShaderMaterial;
+    const dressing = await dressStone(scene, city), mesh = scene.children[0]!.children[0] as Mesh, day = mesh.material as RawShaderMaterial;
     dressing.sync({} as SceneLighting, 0);
     expect(mesh.material).toBe(day);
     expect(day.defines["NIGHT_LAMPS"]).toBeUndefined();

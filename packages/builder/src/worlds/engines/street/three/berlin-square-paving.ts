@@ -28,6 +28,18 @@ export const squareChunk = `
 vec2 squareWide=vec2(.01);
 const vec2 squareTurn=${pair([Math.cos(TURN), Math.sin(TURN)])};
 vec2 onSquare(vec2 p){vec2 q=(p-${pair(THEATRE.at)})*${f(CITY_UNIT)};return vec2(q.x*squareTurn.x-q.y*squareTurn.y,q.x*squareTurn.y+q.y*squareTurn.x);}
+// Warm spill from the porticos fades over the square. Outside it the city keeps its own lamplight.
+vec3 squareSpill(vec3 lit,vec3 stone,vec2 q,float dusk){
+  vec2 edge=abs(q-vec2(49.,.35));
+  float reach=(1.-smoothstep(35.,46.,edge.x))*(1.-smoothstep(119.,137.,edge.y));
+  if(reach<=0.)return lit;
+  float dome=length(vec2(q.x-40.,abs(q.y)-92.));
+  float steps=length(vec2(q.x-36.,max(0.,abs(q.y)-10.)));
+  float spill=.17*(1.-smoothstep(18.,37.,dome))+.16*(1.-smoothstep(0.,20.,steps));
+  float value=dot(lit,vec3(.299,.587,.114));
+  vec3 warm=mix(lit,vec3(value),.83)*vec3(1.12,1.,.79)+stone*vec3(1.,.83,.55)*(.048+spill);
+  return mix(lit,warm,reach*dusk);
+}
 // The band nearest a place, by its number to the east and its way from the axis, and how far the place lies from its middle.
 vec4 squareBand(vec2 q){
   float across=q.y-${f(SQUARE_GRID.axis)},t=abs(across),k=floor((q.x-${f(SQUARE_GRID.first)})/${f(SQUARE_GRID.step)}+.5);
