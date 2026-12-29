@@ -15,17 +15,20 @@ interface Streets { city: string; sections: string[]; names: Record<string, stri
 function roadUnder(meta: SessionTrafficInput, streets: Streets) {
   const links = meta.road!.links.split(",").map(Number), points = meta.road!.nodes.split(",").map(Number);
   return (x: number, z: number, heading: number) => {
-    let best = Infinity, at = -1;
+    let best = Infinity, at = -1, nearby = 250 / CITY_UNIT, landmark = "";
     for (let k = 0; k < links.length; k += 2) {
       const a = links[k]! * 2, b = links[k + 1]! * 2;
       const dx = points[b]! - points[a]!, dz = points[b + 1]! - points[a + 1]!, len = Math.hypot(dx, dz);
-      if (!len || dx * Math.cos(heading) + dz * Math.sin(heading) < 0) continue;
+      if (!len) continue;
       const px = x - points[a]!, pz = z - points[a + 1]!, t = Math.max(0, Math.min(1, (px * dx + pz * dz) / (len * len)));
       const gap = Math.hypot(px - t * dx, pz - t * dz);
-      if (gap < best) { best = gap; at = k / 2; }
+      const street = streets.names[streets.sections[k / 2]!];
+      if (street && gap < nearby) { nearby = gap; landmark = street; }
+      if (gap < best && dx * Math.cos(heading) + dz * Math.sin(heading) >= 0) { best = gap; at = k / 2; }
     }
     const key = streets.sections[at];
-    return key && best < 4 ? { section: "road/" + key, street: streets.names[key] ?? "Street " + key.split("/")[1] } : undefined;
+    const unnamed = "an unnamed road" + (landmark ? " near " + landmark : "");
+    return key && best < 4 ? { section: "road/" + key, street: streets.names[key] ?? unnamed } : undefined;
   };
 }
 

@@ -127,7 +127,7 @@ test("a driver behind a wreck measures the full drawn body, not the shorter trav
   };
   const through = { flow: { ...flow, road }, tick: hit.tick, pace: 18.75 };
   visibleFlowVehicles(view.routes, view.totalRouteLength, view.signals, view.driveSide,
-    { car: 8, van: 8 }, {}, [-30, 4000, -30, 30], 0, PEOPLE_SCALE, "city", "town", undefined, .8, through, drivers);
+    { car: 8, van: 8 }, {}, [-30, 4000, -30, 30], 0, PEOPLE_SCALE, "city", "town", undefined, .8, through, drivers, new Set(hit.cars.map(c => c.id)));
   assert.ok(Math.abs(lengths["car"]! - 4.7) < 1e-6);
   assert.ok(Math.abs(lengths["van"]! - 5.93) < 1e-6);
 });
@@ -140,4 +140,46 @@ test("opposing lanes cannot share a slot beside an accident, including at a cell
   assert.ok(!free({ ...car, at: [14.1, .316, 1.9], heading: Math.PI }));
   assert.ok(free({ ...car, at: [14.1, .316, 2.2], heading: Math.PI }));
   assert.ok(free({ ...car, at: [14.1, -3, 0], mode: "tram" }));
+});
+
+test("an unnamed link uses a nearby street for directions and keeps its own closure", () => {
+  const links = points.map((_, n) => n % 2 ? "bridge" : "bank");
+  const plan = (names: Record<string, string>) => streetAccidents(meta, { ...streets, sections: links, names }, "town", 0, 15)!(flow, {})[0]!;
+  const street = plan({});
+  const other = street.section === "road/bank" ? "bridge" : "bank";
+  const signed = plan({ [other]: "River Street" });
+  assert.equal(street.street, "an unnamed road");
+  assert.equal(signed.street, "an unnamed road near River Street");
+  assert.equal(signed.section, street.section);
+});
+
+test("a rewind restores the same cars, place, riders and queue from a saved frame", async () => {
+  await prepareAccidentView(1, null);
+  const clock = roadClock(), saved = JSON.stringify({ ...flow, road }), [x, z] = hit.impact;
+  function show(when: number, speed: number, radius: number) {
+    const through: ThroughFlow = JSON.parse(saved);
+    const moment = clock({ renderTick: when, tickSeconds: 15, playbackSecondsPerTick: speed,
+      flows: { byProfile: {}, byCorridor: {}, through } });
+    const cars = appendRoadTrafficPoses(view, [], { seed: "another viewer", ...moment }, [x - radius, x + radius, z - radius, z + radius],
+      moment.tick, PEOPLE_SCALE, "city");
+    return cars.filter(p => p.damage || hit.queue.some(c => c.id === p.id));
+  }
+  const time = hit.contact + .01;
+  show(time - .05, 15, 150);
+  const first = show(time, 15, 150);
+  assert.deepEqual(first.map(p => p.id), [...hit.cars, ...hit.queue].map(c => c.id));
+  assert.ok(first[0]?.damage?.pose.share);
+  show(time + 4, .25, 30);
+  show(hit.clear + 1, .05, 4000);
+  assert.deepEqual(show(time, .5, 4000), first);
+  show(hit.tick - 1, 15, 90);
+  assert.deepEqual(show(time, 15, 150), first);
+});
+
+test("traffic leaves room for the damaged body even with a narrower stand-in", () => {
+  const car = by(4, 0), width = car.damage!.body.half + .915;
+  const passing = (gap: number) => ({ mode: "car", heading: 0, at: [0, .316, (width + gap) / CITY_UNIT] });
+  const scene = [{ ...car, at: [0, .316, 0], heading: 0, scale: PEOPLE_SCALE * .75 }];
+  assert.ok(!clearOfAccident(passing(-.005), scene, PEOPLE_SCALE));
+  assert.ok(clearOfAccident(passing(.01), scene, PEOPLE_SCALE));
 });

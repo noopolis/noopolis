@@ -327,7 +327,7 @@ export function visibleFlowVehicles(
   const busy = through ? routes.reduce((sum, route) => sum + route.busy, 0) : 0;
   const passing = ROAD_FLOW_MODES.map((mode) => through && throughRoads(through.flow, mode, (count) => routeCounts(routes, busy, count, "busy")));
   const passingNow = passing.map((roads) => roads?.since(Infinity));
-  const metre = through?.flow.road ? metres(1) * scale : worldUnitsPerMeter(scale), lengths = ROAD_FLOW_MODES.map((mode) => VEHICLE_SIZES[mode === "car" ? "sedan" : mode].length * metre);
+  const metre = reserved ? metres(1) * scale : worldUnitsPerMeter(scale), lengths = ROAD_FLOW_MODES.map((mode) => VEHICLE_SIZES[mode === "car" ? "sedan" : mode].length * metre);
 
   for (let mIdx = 0; mIdx < ROAD_FLOW_MODES.length; mIdx++) {
     const mode = ROAD_FLOW_MODES[mIdx]!;

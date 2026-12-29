@@ -43,8 +43,12 @@ function separation(a: RoadTrafficPose, b: RoadTrafficPose, scale: number) {
     const { length, width } = p.tow?.kind === "flatbed" ? { length: 9, width: 2.3 }
       : p.tow ? { length: .45, width: .65 }
       : p.mode === "bus" || p.mode === "tram" ? VEHICLE_SIZES[p.mode] : roadVehicleSize(p.mode);
-    const unit = metres(.5) * (p.scale ?? scale);
-    return { c: Math.cos(p.heading ?? 0), s: Math.sin(p.heading ?? 0), l: length * unit, w: width * unit };
+    const unit = metres(.5) * (p.scale ?? scale), body = p.damage?.body;
+    // The undented stand-in can be narrower than the deformed body. Keep passing cars clear of both.
+    const real = body && !(a.damage && b.damage);
+    const l = real ? Math.max(length * unit, Math.max(body.nose, -body.tail) / U) : length * unit;
+    const w = real ? Math.max(width * unit, body.half / U) : width * unit;
+    return { c: Math.cos(p.heading ?? 0), s: Math.sin(p.heading ?? 0), l, w };
   };
   const u = axis(a), v = axis(b);
   const c = Math.abs(u.c * v.c + u.s * v.s), s = Math.abs(u.s * v.c - u.c * v.s);
