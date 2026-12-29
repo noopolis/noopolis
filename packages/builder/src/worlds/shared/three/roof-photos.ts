@@ -108,13 +108,13 @@ function buildRoofBodiesGeometry(file: RoofPhotoBodiesFile, unit: number): Buffe
     let s4r = 0.72, s4g = 0.70, s4b = 0.67;
     if (kind === 0) { s3r = 0.45; s3g = 0.31; s3b = 0.26; }
     else if (kind === 1) {
-      // Preserve measured bright sunlit skylight domes on flat roofs; keep pitched Velux glass darker.
+      // Preserve neutral-warm sunlit skylight domes on flat roofs; keep pitched Velux glass muted charcoal (never bright blue).
       const brightDome = r1 > 155;
-      s1r = c01(r1 * 0.92); s1g = c01(g1 * 0.92); s1b = c01(b1 * 0.90);
-      s2r = brightDome ? c01(r2 * 0.98) : 0.20; s2g = brightDome ? c01(g2 * 0.98) : 0.25; s2b = brightDome ? c01(b2 * 0.97) : 0.30;
-      s3r = s1r * 0.85; s3g = s1g * 0.85; s3b = s1b * 0.85;
+      s1r = c01(r1 * 0.92); s1g = c01(g1 * 0.92); s1b = c01(b1 * 0.88);
+      s2r = brightDome ? c01(r2 * 0.96) : 0.14; s2g = brightDome ? c01(g2 * 0.95) : 0.145; s2b = brightDome ? c01(b2 * 0.90) : 0.155;
+      s3r = brightDome ? s1r * 0.84 : 0.20; s3g = brightDome ? s1g * 0.84 : 0.205; s3b = brightDome ? s1b * 0.82 : 0.21;
     }
-    else if (kind === 2) { s1r = 0.50; s1g = 0.52; s1b = 0.54; s2r = 0.08; s2g = 0.11; s2b = 0.17; s3r = 0.38; s3g = 0.40; s3b = 0.44; }
+    else if (kind === 2) { s1r = 0.22; s1g = 0.225; s1b = 0.23; s2r = 0.065; s2g = 0.072; s2b = 0.082; s3r = 0.14; s3g = 0.145; s3b = 0.155; }
     else if (kind === 3) { s3r = 0.24; s3g = 0.35; s3b = 0.20; s4r = s1r * 0.72; s4g = s1g * 0.70; s4b = s1b * 0.68; }
     else if (kind === 4) { s3r = 0.20; s3g = 0.22; s3b = 0.24; s4r = Math.min(0.85, s1r + 0.06); s4g = Math.min(0.85, s1g + 0.06); s4b = Math.min(0.85, s1b + 0.06); }
     else if (kind === 5) { s2r = s1r * 0.82; s2g = s1g * 0.84; s2b = s1b * 0.86; s3r = 0.16; s3g = 0.20; s3b = 0.26; s4r = c01(r2 * 0.88); s4g = c01(g2 * 0.88); s4b = c01(b2 * 0.86); }

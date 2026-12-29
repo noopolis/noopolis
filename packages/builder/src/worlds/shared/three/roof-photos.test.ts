@@ -43,7 +43,8 @@ describe("RoofPhotoSurface", () => {
       expect(model.length % 18).toBe(0);
     }
     expect(roofCoverChunk).toContain("smoothstep(.24,.44,nY)");
-    expect(roofCoverChunk).toContain("if(upMask<=.001)return proc;");
+    expect(roofCoverChunk).toContain("if(tileW<=.001)return proc;");
+    expect(roofCoverChunk).toContain("vec3 roofPhotoShade(");
   });
 
   it("fetches zero bytes and emits zero draws in Default and Pixel looks", () => {
