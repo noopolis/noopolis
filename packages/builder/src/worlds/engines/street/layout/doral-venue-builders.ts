@@ -90,6 +90,8 @@ const DORAL_MAIN_CLUBHOUSE: MapLandmark = {
 
 const DORAL_BALLROOM: MapLandmark = {
   draw: drawDoralBallroom,
+  // Pin the curb before the threshold so the queue approaches the north doors in one direction.
+  entry: () => [-171.5, 92.8],
   noRoofName: true,
   plan(_map, b, own) {
     const { u } = orientedBox(b.rings[0] ?? []);
@@ -99,7 +101,8 @@ const DORAL_BALLROOM: MapLandmark = {
       storeys: 2,
       eave: 5.6,
       axis: u,
-      hall: { width: 16.2, through: b.centre },
+      // Use the aisle behind the seating oval for through traffic.
+      hall: { width: 16.2, through: [-156.6, 107] },
       finish: DORAL_RESORT_LOOK.interior,
       what: "Legends Ballroom conference building holding the 24,079 sq ft Donald J. Trump Grand Ballroom",
       fixtures: (frame) => doralBallroomFixtures(frame),

@@ -1,0 +1,33 @@
+// Finish the two surveyed paths on the measured map after baking. Coordinates are tenths of a map unit.
+import { readFileSync, writeFileSync } from "node:fs";
+
+const file = new URL("../../registry/cities/doral-detailed/map.json", import.meta.url);
+const map = JSON.parse(readFileSync(file, "utf8")) as { ways: Record<"points" | "kind" | "flags" | "layer" | "name" | "width" | "lanes", number[]> };
+const { points, kind, flags, layer, name, width, lanes } = map.ways;
+
+// Round the west corner of Lodge 1 instead of cutting the corner of its wall.
+const bend = [14, -46, 33, -6];
+let found = false;
+for (let i = 0; i < points.length; i += 1 + 2 * points[i]!) {
+  if (points[i + 1] !== -1715 || points[i + 2] !== 944) continue;
+  const j = i + 9;
+  if (points[j] === 47 && points[j + 1] === -52) {
+    points.splice(j, 2, ...bend);
+    points[i] = points[i]! + 1;
+  }
+  found = bend.every((v, k) => points[j + k] === v);
+}
+if (!found) throw Error("The west walk has changed");
+
+// Join the ends of the passage and the pool drive across the paved court.
+const crossing = [2, -1645, 396, 64, -11];
+if (!crossing.every((v, k) => points[points.length - crossing.length + k] === v)) {
+  points.push(...crossing);
+  kind.push(4);
+  flags.push(16);
+  layer.push(0);
+  name.push(-1);
+  width.push(32);
+  lanes.push(0);
+}
+writeFileSync(file, JSON.stringify(map));
