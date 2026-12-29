@@ -76,6 +76,18 @@ ${sunFragmentChunk()}
 ${lodFadeChunk}
 const vec3 LAMP=vec3(${lamplight.map(glsl).join(",")});
 const float SHADE_LIFT=${glsl(PHOTO_FACADE_SHADE_LIFT)};
+// White paint in the packed pictures (dayTone, scripts/city-facades-pack.ts).
+const float WHITE_PAINT=.80;
+
+// The day's light lifts dark paint more than white, in the shade most. Walls go down by as much here, so that brick
+// stands to its white frames as on the photo. White paint and pale stone stay.
+vec3 wallPaint(vec3 c,float sun){
+  if(sunShadowParams.x<-.5)return c;
+  float toWhite=dot(c,vec3(.299,.587,.114))/WHITE_PAINT;
+  float lift=mix(.45,.24,smoothstep(0.,.35,sun))*(1.-smoothstep(.5,1.,toWhite))*(1.-nightGlow);
+  // Under .125 the light draws plain black: the joints of dark brick stay above it.
+  return c*max(pow(clamp(toWhite,.33,1.),lift),min(1.,.125/max(toWhite,.01)));
+}
 
 float h21(vec2 p){
   vec3 p3=fract(vec3(p.xyx)*0.1031);
@@ -259,7 +271,7 @@ void main(){
   if(mode>1.5&&mode<2.5){
     // Mode 2: 3D architectural relief (reveals, parapet caps)
     // Apply the same warm-neutral SHADE_LIFT as Mode 0 so shaded reveals keep their frame/wall colour (never sky blue!)
-    vec3 colRgb=vec3(vUv.x,vUv.y,vMeta.z);
+    vec3 colRgb=wallPaint(vec3(vUv.x,vUv.y,vMeta.z),ndl*shadowVis);
     float rShade=1.0-clamp(ndl*shadowVis,0.0,1.0);
     vec3 sunLit=sunShade(colRgb,N,false,shadowVis)*1.18;
     vec3 skyBounce=colRgb*daylightGain*1.14+vec3(0.044,0.043,0.039);
@@ -277,7 +289,7 @@ void main(){
     float bInt=floor(vMeta.z);
     float trimLum=fract(vMeta.z);
     if(trimLum<0.05) trimLum=0.78;
-    vec3 baseRgb=vec3(vUv.x,vUv.y,bInt/255.0);
+    vec3 baseRgb=wallPaint(vec3(vUv.x,vUv.y,bInt/255.0),ndl*shadowVis);
     vec3 surfN=N;
     vec3 alb=baseRgb;
     if(obs>.01){
@@ -337,7 +349,7 @@ void main(){
   float isMasonry=inBrickLum*inBrickSat*notRedPaint*step(photoRgb.b,photoRgb.r+0.02);
 
   vec3 surfN=N;
-  vec3 alb=photoRgb;
+  vec3 alb=wallPaint(photoRgb,ndl*shadowVis);
   if(obs>.01 && isMasonry>.05){
     vec2 mUv=wallM/2.6;
     vec4 nrm=texture(detailNrm,vec3(mUv,2.0));
