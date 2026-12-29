@@ -3,7 +3,7 @@
 // The floor is one space over all windows of the shop: a back wall, a ceiling and a floor, a counter, and flat cut-outs
 // (tables, dressed figures, plants, lamps) standing at their depth, met by the same view ray as the rooms of
 // facade-interior-chunks.ts. Heights and widths are in units of 2.4 m. Plain strings only: no three.js import.
-import { SHOP_CELL, SHOP_KINDS, SHOP_VARIANTS, type ShopKind } from "../layout/index.ts";
+import { AWNING_CLOTHS, AWNING_FALL, AWNING_TOP, SHOP_CELL, SHOP_KINDS, SHOP_VARIANTS, type ShopKind } from "../layout/index.ts";
 import { SIGN_COLUMNS, SIGN_ROWS } from "./shop-signs.ts";
 import { SHOP_MIDDLE } from "./shop-surface.ts";
 
@@ -29,7 +29,7 @@ vec3 shopCloth(float code){
   float share=${kindIs("cafe", "restaurant")}?.72:${kindIs("bar", "grocer")}?.42:${kindIs("office", "gallery", "vacant")}?.0:.24;
   if(shopRand(code,0.,1.)>=share)return vec3(-1.);
   float tone=shopRand(code,0.,2.);
-  return tone<.42?vec3(.075,.08,.085):tone<.68?vec3(.66,.58,.44):tone<.78?vec3(.52,.36,.19):tone<.90?vec3(.10,.17,.13):vec3(.30,.075,.065);
+  return ${AWNING_CLOTHS.map(([upTo, ...rgb], i) => (i + 1 < AWNING_CLOTHS.length ? `tone<${upTo}?` : "") + `vec3(${rgb.map((v) => v.toFixed(3)).join(",")})`).join(":")};
 }
 vec3 shopPaint(float code){
   float tone=shopRand(code,0.,4.);
@@ -295,7 +295,7 @@ export const shopBoardChunk = `
   if(shopBoard&&!frontArches){
     float board=span(y,1.38,1.6,wy)*fine;
     vec3 paint=shopPaint(shopCode);
-    float sign=shopHere.y;
+    float sign=mod(shopHere.y,128.);
     if(sign>.5&&board>0.&&abs(dot(point.xz-shopHere.zw,shopN.xz))<.5){
       // Its words stand at the middle of the shop's front, read from the pavement.
       float wide=.88*frontRise,off=dot(point.xz-shopHere.zw,vec2(shopN.z,-shopN.x))/wide+.5;
@@ -313,19 +313,22 @@ export const shopBoardChunk = `
     detail+=letterGlow;
   }`;
 
+/** How near the eye, in units, a front's own model of its awning takes the place of the drawn one. */
+const AWNING_NEAR = 28;
 /** The awning stands out from the wall: the ray to the eye meets its cloth on the way. */
 export const shopAwningChunk = `
   if(shopOn>.5&&up<2.3&&fine>.01&&(style<3.5||curtain)){
     vec3 toEye=viewEye.w>.5?normalize(viewEye.xyz-point):viewFront;
     vec3 way=vec3(dot(toEye,shopWall[0]),toEye.y/frontRise,max(dot(toEye,shopN),.02));
-    const float OUT=.5,TOP=1.42,FALL=.5;
+    const float OUT=.5,TOP=${AWNING_TOP},FALL=${AWNING_FALL};
     if(shopBoard&&!frontArches&&shopCloth(shopCode).r>0.)detail*=mix(1.,.62,span(y,.1,TOP,wy)*(1.-nightGlow));
     float reach=OUT/way.z,hem=up+way.y*reach,slope=(TOP-up)/(way.y+FALL*way.z);
     bool skirt=hem<TOP-OUT*FALL&&hem>TOP-OUT*FALL-.1;
     float hit=skirt?reach:(slope>0.&&slope*way.z<OUT?slope:-1.);
     if(hit>0.){
       float there=along+way.x*hit/bay,post=floor(there);
-      float code=shopAt(point+shopWall[0]*((post+.5-along)*bay),shopN);
+      vec4 shop=shopFind(point+shopWall[0]*((post+.5-along)*bay),shopN);float code=shop.x;
+      if(shop.y>127.5&&viewEye.w>.5&&distance(viewEye.xyz,point)<${AWNING_NEAR}.)code=0.;
       vec3 cloth=code>.5?shopCloth(code):vec3(-1.);
       if(cloth.r>0.){
         if(shopRand(code,0.,3.)<.22)cloth=mix(cloth,vec3(.72,.70,.64),step(.5,fract(there*bay/.22)));

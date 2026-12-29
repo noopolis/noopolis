@@ -11,6 +11,7 @@ import { BackdropSink, rgb, type GroundSink, type Rgb } from "./city-backdrop-si
 import { appendFaces, beam, block, seedAt } from "./city-detail-parts.ts";
 import { namePlate, signPlates } from "./city-survey-signs.ts";
 import { SurveySurface } from "./city-survey-paving.ts";
+import { drawPavementLife } from "./pavement-life.ts";
 import { drawParkedCar, drawRackBikes } from "./city-survey-vehicles.ts";
 import { streetProp } from "./street-kit.ts";
 
@@ -234,6 +235,7 @@ export function drawSurveyObjects(sink: BackdropSink, ground: GroundSink, layer:
     if (kind === "sign") { drawSign(sink, object); continue; }
     if (kind === "name") { drawName(sink, object); continue; }
     if (kind === "car") { drawParkedCar(sink, object); continue; }
+    if (kind === "table" || kind === "menu" || kind === "awning") { drawPavementLife(sink, object); continue; }
     if (kind === "rack") drawRackBikes(sink, object);
     if (kind === "bench" && streetProp(sink, "bench", x, WALK_Y, z, yaw + Math.PI)) continue;
     const seed = seedAt(x, z, 11), variant = kind === "column" ? seed % 4 : kind === "signal" ? +(Math.abs(Math.sin(yaw)) > .7) : 0;
