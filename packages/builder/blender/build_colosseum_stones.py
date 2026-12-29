@@ -59,15 +59,13 @@ def capital():
     return build("capital", parts, 1024, .012)
 
 
-def animal(name, sculpt, budgets, size, voxel=.0027, care=None):
+def animal(name, sculpt, budgets, size, voxel=.0027):
     """A piece whose two sides are alike: a solid in a field of cells, thinned, and one half of it kept."""
     field = sculpt(voxel)
     points, quads = kit.skin(field.d, np.array([field.x[0], field.f[0], field.z[0]], float), voxel)
     points[:, 1] *= -1
     high = kit.solid(name, points, quads[:, ::-1])
-    if care:
-        kit.weigh(high, care(points))
-    near = kit.thin(high, budgets[0], name + "-0", calm=2, care=.8 if care else 0)
+    near = kit.thin(high, budgets[0], name + "-0", calm=2)
     levels = [near] + [kit.thin(near, b, f"{name}-{k + 1}") for k, b in enumerate(budgets[1:])]
     parts = [(name, high, [0.], True, 1.0, [kit.half(o) for o in levels])]
     look(name, parts, (((2.6, -1.9, 1.0), (0, 0, .55), 50), ((.9, -1.2, 1.1), (0, -.15, .8), 50)))
@@ -76,18 +74,17 @@ def animal(name, sculpt, budgets, size, voxel=.0027, care=None):
 
 def griffin():
     from colosseum_griffin import griffin as sculpt
-    head = lambda p: .25 + .75 * ((p[:, 1] < -.15) & (p[:, 2] > .80))
-    return animal("griffin", sculpt, (4000, 1200, 330, 90), 1024, care=head)
+    return animal("griffin", sculpt, (3400, 1100, 330, 90), 1024)
 
 
 def dolphin():
     from colosseum_ends import dolphin as sculpt
-    return animal("dolphin", sculpt, (2300, 700, 220, 70), 1024)
+    return animal("dolphin", sculpt, (1950, 650, 220, 70), 1024)
 
 
 def scroll():
     from colosseum_ends import scroll as sculpt
-    return animal("scroll", sculpt, (1700, 560, 180, 60), 1024)
+    return animal("scroll", sculpt, (1500, 520, 180, 60), 1024)
 
 
 def panel():
@@ -99,7 +96,7 @@ def panel():
     i, j = np.meshgrid(np.arange(n - 1), np.arange(m - 1), indexing="ij")
     a = (i * m + j).reshape(-1)
     high = kit.solid("panel", points, np.stack([a, a + 1, a + m + 1, a + m], 1))
-    near = kit.thin(high, 1900, "panel-0", calm=1)
+    near = kit.thin(high, 1650, "panel-0", calm=1)
     parts = [("panel", high, [0.], False, 1.0, [near] + [kit.thin(near, b, f"panel-{k}") for k, b in enumerate((420, 60, 2))])]
     look("panel", parts, (((1.6, 0, .21), (0, 0, .21), 50), ((.5, -.5, .35), (0, -.2, .2), 50)))
     return build("panel", parts, 1024, .008)

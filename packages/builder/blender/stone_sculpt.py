@@ -88,13 +88,6 @@ def largest_piece(o, keep):
     bm.free()
 
 
-def weigh(o, weight, group="care"):
-    """Where the weight is high, thinning keeps more triangles."""
-    g, steps = o.vertex_groups.new(name=group), np.round(np.clip(weight, 0, 1) * 20).astype(int)
-    for k in np.unique(steps):
-        g.add(np.nonzero(steps == k)[0].tolist(), k / 20, "REPLACE")
-
-
 def modify(o, kind, **settings):
     m = o.modifiers.new("step", kind)
     for key, value in settings.items():
@@ -103,7 +96,7 @@ def modify(o, kind, **settings):
     bpy.ops.object.modifier_apply(modifier="step")
 
 
-def thin(high, triangles, name, calm=0, care=0.0):
+def thin(high, triangles, name, calm=0):
     """A copy with about so many triangles. `calm` smooths what the map of fine cuts carries."""
     o = twin(high, name)
     if calm:
@@ -111,8 +104,7 @@ def thin(high, triangles, name, calm=0, care=0.0):
     o.data.calc_loop_triangles()
     ratio = triangles / len(o.data.loop_triangles)
     if ratio < 1:
-        held = dict(vertex_group="care", vertex_group_factor=care, invert_vertex_group=True) if care and "care" in o.vertex_groups else {}
-        modify(o, "DECIMATE", ratio=ratio, use_collapse_triangulate=True, **held)
+        modify(o, "DECIMATE", ratio=ratio, use_collapse_triangulate=True)
     bm = bmesh.new()
     bm.from_mesh(o.data)
     bmesh.ops.triangulate(bm, faces=bm.faces)
@@ -295,7 +287,7 @@ def in_order(triangles, count):
 
 
 # Whole numbers to a metre, to a normal's length, to full light and across the map: no finer than eyes and pictures can tell.
-UNITS = (4096, 42, 63, 8191)
+UNITS = (2048, 42, 63, 4095)
 
 
 def packed(points, normals, uv, light, triangles, with_map):
