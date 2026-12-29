@@ -55,7 +55,7 @@ function bay(c: Corners): void {
   };
   const steel = c.light ? rowOf("car_steel") : DARK, black = c.light ? rowOf("car_rubber") : DARK;
   box(-.62, .62, .28, .86, .97, 1, black); box(-.36, .22, .30, .66, 1.16, 1.52, black); box(-.30, .10, .66, .71, 1.22, 1.44, steel); box(.34, .54, .44, .68, 1.06, 1.30, black);
-  box(-.34, .30, .26, .58, 1.54, 1.58, black); box(-.60, -.40, .40, .69, 1.08, 1.40, black); box(-.62, .62, .20, .27, 1, 1.72, black);
+  box(-.34, .30, .26, .58, 1.54, 1.58, black); box(-.62, .62, .40, .51, 1.66, 1.70, steel); box(-.60, -.40, .40, .69, 1.08, 1.40, black); box(-.62, .62, .20, .27, 1, 1.72, black);
 }
 
 /** Takes away or darkens what broke. */
@@ -110,12 +110,12 @@ function solids(folds: CarFolds, body: CarBody, seed: number): (sheet: number, x
 
 function bent(source: BufferGeometry, wreck: CarWreck, body: CarBody, right: boolean): Pick<BentCar, "lost" | "grow"> & { geometry: BufferGeometry } {
   const c = cornersOf(source), folds = new CarFolds(wreck, body), solid = solids(folds, body, wreck.seed);
-  if (folds.front.most > .06 && source.getAttribute("carPart").count > 2000 && c.part.includes(PAINT)) bay(c);
   const middle = (i: number, k: number): number => (c.position[c.index[i]! * 3 + k]! + c.position[c.index[i + 1]! * 3 + k]! + c.position[c.index[i + 2]! * 3 + k]!) / 3;
   const those = (is: (triangle: number) => boolean): number[] => { const out: number[] = []; for (let i = 0; i < c.index.length; i += 4) if (is(i)) out.push(i); return out; };
   const outside = those((i) => SHEET.has(c.part[c.index[i]!]!));
   for (const { cut, near } of folds.seams()) cutAlong(c, cut, outside, (i) => near(middle(i, 0), middle(i, 1), middle(i, 2)));
   sort(c, folds);
+  if (folds.front.most > .06 && source.getAttribute("carPart").count > 2000 && c.part.includes(PAINT)) bay(c);
   SHEETS.forEach((name, sheet) => { const cuts = folds.creases(name), own = cuts.length ? those((i) => c.index[i + 3] === sheet && (sheet !== INNER || Math.abs(middle(i, 0)) > .5 || middle(i, 2) > .95)) : []; for (const cut of cuts) cutAlong(c, cut, own); });
   halve(c, FINE, 3, (sheet) => sheet !== INNER && sheet < LAMPS);
   shatter(c, wreck, body);

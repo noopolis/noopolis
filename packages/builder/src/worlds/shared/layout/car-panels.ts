@@ -17,8 +17,9 @@ const BUMPER = { top: .566, arm: 1.28, rearTop: .62, rearArm: -1.45 }, ROOF = 1.
 const TAKES = .68, SOFT = .5, KNOTS = 8;
 // The creases of a wing lean back by so much of their height.
 const LEAN = .22;
-// Between the great folds a sheet has small slanted ones: how far apart (m) and how deep (m).
-const SMALL = .46, SHALLOW = .016;
+// Between the great folds a sheet has small slanted ones: how far apart (m), and how deep as a share of that. Before the
+// lip of a bonnet, where it met something, they lie much closer.
+const SMALL = .46, CLOSE = .17, SHALLOW = .017;
 
 type Line = readonly (readonly [number, number])[];
 const on = (line: Line, t: number): number => {
@@ -111,21 +112,24 @@ export class CarFolds {
     // The lining of a door bends with it, and the tray under an engine with the nose.
     if (panel === "inner") { this.beams.forEach((line, i) => { if (this.sides[i]!.most > .04) for (const [z] of line) out.push([0, 0, 1, z]); }); if (front.most > .04) for (const [x] of front.push) out.push([1, 0, 0, x]); }
     const own = this.crumple(panel);
-    if (own) for (const [a, b, c, d] of own) for (let k = -12; k <= 12; k++) out.push([a, b, c, k * SMALL / 2 - d]);
+    if (own) for (const [a, b, c, d, size] of own) for (let k = Math.ceil((d - 2.2) * 2 / size); k * size / 2 - d < 2.2; k++) out.push([a, b, c, k * size / 2 - d]);
     return out;
   }
-  /** The two families of small folds of a sheet, as planes. */
-  private crumple(panel: CarPanel): readonly CarCut[] | null {
+  /** The families of small folds of a sheet, as planes and how far apart they are. */
+  private crumple(panel: CarPanel): readonly (readonly [...CarCut, size: number])[] | null {
     const [p, q] = [this.chance[1]! * SMALL, this.chance[2]! * SMALL];
-    if (panel === "bonnet" && this.front.most > .12) return [[.86, 0, .51, p], [-.94, 0, .34, q]];
-    if (panel === "hatch" && this.rear.most > .08) return [[.80, .60, 0, p], [-.71, .71, 0, q]];
-    if (panel === "door" && Math.max(...this.sides.map(({ most }) => most)) > .08) return [[0, .82, .57, p], [0, -.64, .77, q]];
+    if (panel === "bonnet" && this.front.most > .12) return [[.86, 0, .51, p, SMALL], [-.94, 0, .34, q, SMALL], [.62, 0, .78, q, CLOSE], [-.80, 0, .60, p, CLOSE]];
+    if (panel === "hatch" && this.rear.most > .08) return [[.80, .60, 0, p, SMALL], [-.71, .71, 0, q, SMALL]];
+    if (panel === "door" && Math.max(...this.sides.map(({ most }) => most)) > .08) return [[0, .82, .57, p, SMALL], [0, -.64, .77, q, SMALL]];
     return null;
   }
   private small(panel: CarPanel, x: number, y: number, z: number): number {
     let sum = 0;
-    for (const [a, b, c, d] of this.crumple(panel) ?? []) { const t = (a * x + b * y + c * z + d) / SMALL; sum += Math.abs((t - Math.floor(t)) * 4 - 2) - 1; }
-    return sum * SHALLOW / 2;
+    for (const [a, b, c, d, size] of this.crumple(panel) ?? []) {
+      const t = (a * x + b * y + c * z + d) / size, near = size === CLOSE ? 2.6 * Math.max(0, Math.min(1, ((z * this.kz - HINGE) / (LIP - HINGE) - .62) / .22)) : 1;
+      sum += (Math.abs((t - Math.floor(t)) * 4 - 2) - 1) * size * near;
+    }
+    return sum * SHALLOW;
   }
 
   private ridge(): { slant: number; high: number; local: number } {
@@ -155,7 +159,11 @@ export class CarFolds {
         const back = Math.max(0, own - TAKES * Math.max(0, from - z * sign)) * up, fold = on(PLEATS, t) * Math.min(1, own / .30) * up;
         out[2] -= sign * back; out[0] += side * .08 * fold; out[1] += .035 * fold * Math.max(0, Math.min(1, (y - .6) / .2));
       } else if (panel === "hatch") out[2] -= sign * (c * up + this.small(panel, x, y, z) * Math.min(1, c / .15) * up);
-      else if (panel.endsWith("bumper")) { out[2] -= sign * Math.max(0, c - SOFT * deep); out[0] += side * .05 * Math.min(1, c / .3) * Math.max(0, Math.min(1, deep / .3)); }
+      else if (panel.endsWith("bumper")) {
+        // What is left of a cracked bumper sags where the other end broke off.
+        if (end.loose) out[1] -= .10 * Math.min(1, end.most / .45) * Math.max(0, .5 + x * end.loose / (2 * half));
+        out[2] -= sign * Math.max(0, c - SOFT * deep); out[0] += side * .05 * Math.min(1, c / .3) * Math.max(0, Math.min(1, deep / .3));
+      }
       else out[2] -= sign * Math.max(0, c - TAKES * deep) * up;
     }
     const s = x < 0 ? 1 : 0, beam = this.sides[s]!;
