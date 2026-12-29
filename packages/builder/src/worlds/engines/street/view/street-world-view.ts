@@ -1,5 +1,5 @@
 import { CITY_UNIT, cityHome, dressedArchitecture, sceneLayout } from "@noopolis/model";
-import { onLookChange, word, type MountSteps, type WorldDebug, type WorldMount, type WorldPoint, type WorldView } from "../../../core/index.ts";
+import { measuringZoom, onLookChange, word, type MountSteps, type WorldDebug, type WorldMount, type WorldPoint, type WorldView } from "../../../core/index.ts";
 import { cameraKey, lensKey, sceneCamera as cityCamera, type Point, type SceneCamera, placeBounds, metropolisFloor, type NavigatedDistrict, type NavRoom, zoomReadout, type Bounds4 } from "../../../shared/layout/index.ts";
 import { cameraFlight, collectHudObstacles, framingPose, panKeeper, placeAt, roomLocator, streetToolbar, streetWorldLabels, onNamesChange, watchHudLayout } from "../../../shared/view/index.ts";
 import type { StreetBuilding, StreetDistrict, StreetSite } from "../layout/street-scene.ts";
@@ -289,7 +289,6 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     if (focusOnMap && document.activeElement === document.body) space.focus({ preventScroll: true });
     return true;
   }
-
   const openPlace = (id: string, roomKey?: string, inPlace = false): boolean =>
     openStreetPlace(id, roomKey, { city, projectId: project.id, ui, visitBuilding: visits.get, floorIndex, showLandmark, go }, inPlace);
   function open(id: string, roomKey?: string, inPlace = false): void {
@@ -352,20 +351,21 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     zoomFloor: () => target && camera ? placeZoomFloor(target, floors.cameraFloor(target, floorIndex()), camera, ui) : undefined, getSite: () => site, getDistrict: () => district, getLandmark: () => landmark, getTour: () => tour, touring: () => !!director?.active, shots,
     floorIndex, setScope, go, open, closeInterior, deselect, onManualPan, up, fit, draw, inspectDriver,
   });
-
   const initial = resolve(ui.focus).site || (ui.focus === project.id && project.rootGroupId ? places.get(project.rootGroupId) : undefined);
   const previous = actions.previousOwner ? places.get(actions.previousOwner) : undefined;
   if (initial && ui.cityFloorPlace !== initial.building.id) { ui.cityFloorPlace = initial.building.id; ui.cityFloor = resolve(ui.focus, ui.buildingRoom ?? undefined).room?.floor ?? metropolisFloor(initial, ui.selected); }
   setScope(ui.focus === project.id && initial ? initial.id : ui.focus);
   if (city.mapCity && !target && !district && !landmark && ui.zoom === 1 && !ui.orbitPan.x && !ui.orbitPan.y && !ui.cityAnchor && !ui.cityPlan) ui.zoom = ui.cityOpeningZoom = openingPortraitZoom(space.clientWidth, space.clientHeight);
   function dispose(): void { abort.abort(); minimap?.dispose(); finder.dispose(); live.dispose(); painter.dispose(); }
-  let drawn = false;
-  try { draw(); if (settleZoom()) draw(); drawn = true; } finally { if (!drawn) dispose(); }
+  let drawn = false; try { draw(); if (settleZoom()) draw(); drawn = true; } finally { if (!drawn) dispose(); }
+  if (measuringZoom()) {
+    const first = performance.now();
+    void import("./zoom-stats.ts").then(m => m.zoomStats(pane, project.people, buildings, agentPose, painter.memory, first, signal));
+  }
   if (previous && camera && previous !== initial) {
     const from = cityCamera(placeBounds(previous.building), previous.building.shell.height, ui, camera.w, camera.h);
     flight.flyTo(ui, from, camera, camera.fit, draw, { minScale: worldFit });
   }
-
   return {
     draw, resize: draw, select: updateSelection, fit, zoom,
     // The place, district or traveller under a point in canvas pixels.

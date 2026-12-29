@@ -1,10 +1,11 @@
 // One WebGL renderer on an engine's canvas: sized to the pane at the device pixel ratio (at most 2),
 // transparent so the pane's sky shows through, and torn down so no GPU resource outlives the view.
 import { Color, Line, Mesh, type Material, type Object3D, type WebGLRenderer } from "three";
+import { measuringZoom } from "../../core/index.ts";
 import { qualityProfile, renderRatio } from "./quality.ts";
 import { webglRenderer } from "./webgl-renderer.ts";
 
-export interface GpuMemory { geometries: number; textures: number }
+export interface GpuMemory { geometries: number; textures: number; calls?: number; triangles?: number }
 
 export interface Surface {
   readonly renderer: WebGLRenderer;
@@ -71,8 +72,12 @@ export function createSurface(canvas: HTMLCanvasElement): Surface | null {
   }
   renderer.setClearColor(0x000000, 0);
   renderer.autoClear = false;
+  if (measuringZoom()) renderer.info.autoReset = false;
   let size = "", released: GpuMemory | null = null;
-  const held = (): GpuMemory => ({ geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures });
+  const held = (): GpuMemory => ({
+    geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,
+    ...(!renderer.info.autoReset && { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
+  });
   return {
     renderer,
     resize(width, height, ratio = renderRatio()) {

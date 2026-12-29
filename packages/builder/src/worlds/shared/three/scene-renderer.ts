@@ -233,10 +233,10 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       if (castTraffic) for (const part of instanced) if (!part.userData["cabin"]) casters.push({ geometry: part, instanced: true });
     }
   }
-
   return {
     paint(frame, disableOcclusion = false) {
       if (!surface.resize(frame.view.w, frame.view.h, frame.ratio)) return;
+      if (!renderer.info.autoReset) renderer.info.reset();
       noteFrame();
       const look = renderLook(), isPixel = look === "pixel", cel = celShadingFor(look), overlay = isPixel || cel ? sharp : list;
       detailedLook = look === "detailed";

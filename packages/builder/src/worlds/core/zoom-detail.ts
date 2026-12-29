@@ -55,3 +55,7 @@ export function roomDetail(distanceMetres: number, tier: QualityTier = "high"): 
   const look = chosenLook();
   return look !== null ? look === "detailed" : distanceMetres <= detailLimits[detailPressure.tier(tier)].room;
 }
+
+export function measuringZoom(search = globalThis.location?.search): boolean {
+  return new URLSearchParams(search).get("zoomStats") === "1";
+}
