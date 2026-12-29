@@ -333,6 +333,7 @@ const FERNSEHTURM_LIFTS: readonly VerticalLink[] = [
 export const FERNSEHTURM: MapLandmark = {
   top: 368 / CITY_UNIT + 2,
   noRoofName: true,
+  seenFar: true,
   draw: drawFernsehturm,
   plan(_map, b, own, name) {
     const { u } = orientedBox(b.rings[0] ?? []);

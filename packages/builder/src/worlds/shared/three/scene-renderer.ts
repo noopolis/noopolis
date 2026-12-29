@@ -288,7 +288,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         else materials.configurePhotoFacades(null);
         order.flush();
         trees.emit(renderer, frame.backdrop.trees, emit, casters, look);
-        for (const geometry of props.visible(frame.backdrop.tiles, frame.view, frame.backdrop.hidden, streetCars)) {
+        for (const geometry of props.visible(frame.backdrop.tiles, frame.view, frame.backdrop.hidden, streetCars, detailedLook)) {
           const material = materials.model(true, "solid");
           if (instances.visible(geometry)) { if (instances.active) emit(geometry, material); else far.draw(geometry, material, emit); }
           casters.push({ geometry, instanced: true, still: true });

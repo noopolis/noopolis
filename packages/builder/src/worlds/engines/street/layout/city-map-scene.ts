@@ -37,7 +37,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
   const ancientCity = findCityById(map.city)?.definition.era === "ancient";
   const mesh = citySolids(), buildings = new Map<string, StreetBuilding>(), siteOf = new Map<string, StreetSite>();
   const culledSpans: SolidSpan[] = [];
-  const interiors = new Map<string, number>();
+  const interiors = new Map<string, number>(), monuments = new Map<string, { index: number; first: number }>();
   const memberships = new Map<string, StreetSite[]>();
   for (const [index, { site, flats = [], centre, face, entrance, stay, rest = [], plan, footprint, finish }] of placed.entries()) {
     if (index % PLACES_PER_STEP === PLACES_PER_STEP - 1) yield;
@@ -62,6 +62,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
         noRoofName = ancientCity || !!landmark.noRoofName;
       } else if (buildMesh) top = drawPlaceBuilding(mesh, map, site.building, place.id, footprint?.levels, face.at, place.kind === "house", diaFront ? face.normal : undefined);
       else top = Math.max(top, GROUND_Y + site.building.top);
+      if (!landmark && !diaFront && place.kind !== "house" && (site.building.use === "church" || site.building.use === "civic")) monuments.set(place.id, { index: site.building.index, first });
       const house = map.city === "pompeii" ? pompeiiHouse(site.building) : undefined;
       const drewDia = diaFront && buildMesh && drawDiaStorefront(mesh, map, site.building, footprint?.levels, face.at, face.normal);
       if (house && (!landmark || house.special === "faun" || house.special === "placidus" || house.special === "modestus" || house.id === "r1-i6-p7")) {
@@ -115,7 +116,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
         culledSpans.push({
           box: [minX - pad, maxX + pad, minZ - pad, maxZ + pad],
           floor: minY - pad, ceiling: maxY + pad, first, end: building.shell.end,
-          ...(place.district && { district: place.district }),
+          ...(place.district && { district: place.district }), ...(site.building && mapLandmark(map, site.building)?.seenFar && { skyline: true }),
         });
       }
     }
@@ -171,7 +172,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
     districts: streetDistricts, streetPaths, carriageways: map.ways.filter((way) => DRIVABLE_WAYS.has(way.kind) && !(way.flags & WAY_TUNNEL) && way.points.length > 1).map((way) => ({
       points: way.points.map((p) => [p[0], 0, p[1]]), halfWidth: wayHalfWidth(way),
     })), bleachers: map.buildings.flatMap((b) => mapLandmark(map, b)?.seats?.(b) ?? []), mapCity: map.city, ...(project.mapArea?.crop && { mapArea: project.mapArea }), mapSkip: skip, waterPolygons: map.water.map((rings) => rings[0] ?? []),
-    ...(interiors.size && { mapInteriors:interiors }),
+    ...(interiors.size && { mapInteriors:interiors }), ...(monuments.size && { mapMonuments: monuments }),
     ...(map.hasTerrain && { terrainHeight: (x: number, z: number) => GROUND_Y + map.groundOffset(x, z) }),
     publicTransport: project.liveSession?.publicTransport, authoredServices: authoredPublicServices(project),
   };
