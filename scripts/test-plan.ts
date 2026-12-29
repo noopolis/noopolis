@@ -29,7 +29,7 @@ export const smoke: [RegExp, string][] = [
   [/^packages\/noopolis\//, "packages/noopolis/scripts/cli-graph.test.ts"],
   [/^packages\/builder\/styles\//, builder + "styles/stylesheets.test.ts"],
   [/\/world-link(?:-seek)?(?:\.test)?\.ts$/, live + "live-seek-rules.test.ts"],
-  [/\/whatif-branch\.test\.ts$/, src + "simulation/scenarios/whatif-plan.test.ts"],
+  [/\/whatif-(?:branch|market)\.test\.ts$/, src + "simulation/scenarios/whatif-plan.test.ts"],
   [/\/branch-arm-passing\.test\.ts$/, live + "branch-passing.test.ts"],
   [/\/branch-(?:arm-(?:fork|sales)|live-money)(?:\.test)?\.ts$/, live + "branch-sales.test.ts"],
   [/live-wasm|browser-engine-payload|session-compile/, src + "simulation/scenarios/live-wasm-smoke.test.ts"],

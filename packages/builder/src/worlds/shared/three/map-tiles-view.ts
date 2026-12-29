@@ -27,8 +27,8 @@ export interface TileProp {
   car?: StreetCarPlacement;
   /** Optional owning map building index; hidden when that building opens in a cutaway or ghosts. */
   building?: number;
-  /** Drawn in this look only. */
-  look?: "detailed";
+  /** Drawn in the Detailed look only, or in all looks but that one. */
+  look?: "detailed" | "plain";
   // Rigid masonry follows the local ground plane. Length and height scale independently.
   masonry?: { length: number; riseX: number; riseZ: number; heightScale?: number; keepFar?: boolean };
   provenance?: {

@@ -57,6 +57,13 @@ describe("roof fitting", () => {
     expect(fit.model.base).toBeCloseTo(0.1, 5);
   });
 
+  it("stops a slope that would climb past its own faces at their highest corner", () => {
+    // A lean-to over the front half, from 5 units up to 7 at z = 2: carried on to the back wall it would climb to 9.
+    const fit = fitRoof([[[0, 0, 5], [10, 0, 5], [10, 2, 7], [0, 2, 7]]], house, [0, 0])!;
+    expect(roofHeight(fit.model, 5, 1)).toBeCloseTo(6, 1);
+    expect(roofHeight(fit.model, 5, 4)).toBeCloseTo(7, 1);
+  });
+
   it("carries a fitted region on to the walls the survey's faces stop just short of", () => {
     // Two flat roofs, each a fifth of a unit in from the outer walls: the higher one still meets them.
     const face = (x0: number, x1: number, h: number): Face => [[x0, 0.2, h], [x1, 0.2, h], [x1, 3.8, h], [x0, 3.8, h]];

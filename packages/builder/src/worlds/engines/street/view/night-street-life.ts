@@ -8,6 +8,7 @@ import { windowRooms } from "../layout/city-map-window-rooms.ts";
 import { AMPHITHEATRE, venueBuilding } from "../layout/pompeii-venue-schedule.ts";
 import type { NightPose } from "../layout/red-window-figures.ts";
 import type { DrawnStands } from "../three/pompeii-stands.ts";
+import { shopLife } from "./ancient-shop-life.ts";
 import { shellHides } from "./venue-shell-cull.ts";
 
 interface Spot { x: number; z: number; heading: number }
@@ -55,6 +56,7 @@ const venuePeople = (): typeof venues => { if (!venues) void loadVenuePeople(); 
 const noStands: DrawnStands = { poses: [], items: [] };
 /** The thousands of spectators of a Pompeian show, drawn for this camera; none while their building stands open. */
 export function venueStands(map: CityMap | undefined, minute: number | undefined, camera: SceneCamera, open: { id?: string | null | undefined; amount?: number | undefined } | undefined, places: OpenedAs): DrawnStands {
+  if (map?.city === "rome" && minute !== undefined) return { poses: shopLife(map, minute % 1440, camera), items: [] };
   if (map?.city !== "pompeii" || minute === undefined || minute < 0) return noStands;
   const people = venuePeople();
   if (!people) return noStands;
