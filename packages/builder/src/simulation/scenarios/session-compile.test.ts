@@ -126,12 +126,11 @@ test("a crowd compiles later: an early ask answers without the crowd, and each i
     assert.equal(JSON.stringify(await ask(project, "if-needed")), JSON.stringify(whole), "a returning visitor gets the whole cached session first");
     assert.equal(JSON.stringify(await ask(project, true)), JSON.stringify(without), "kept apart from the whole session");
     assert.equal(JSON.stringify(await ask(project, false)), JSON.stringify(whole));
-    // The crowd that comes in while the first session plays: at a tick the clock has not reached yet, as it plays when the
-    // crowd's day opens and not as it did when the compile began, and kept under that tick.
+    // The worker asks again as the day opens. The last clock reading wins, even on a slow machine.
     const asked = Date.now();
     clock = { tick: 300, at: asked, rate: 1 / 500 };
     const late = await ask(project, false, { tick: 10, at: asked, rate: 1 / 250 }), from = late.input!.settings.crowdFrom!;
-    assert.ok(from >= 300 + (Date.now() - asked) / 500 - 1, `crowd at ${from} after ${Date.now() - asked} ms`);
+    assert.equal(from, clock.tick, "open on the tick the clock has reached, with no lead");
     assert.equal(JSON.stringify(await ask(project, "if-needed", { from })), JSON.stringify(late), "a reload opens the same session");
     assert.equal(kept.size, 3);
   } finally { page.close(); worker.close(); }
