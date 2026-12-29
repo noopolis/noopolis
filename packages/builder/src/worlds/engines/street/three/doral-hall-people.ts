@@ -1,5 +1,6 @@
 // The people of the plenary hall: whoever the simulation has in the ballroom sits at the table in the Detailed look, drawn
 // from the people library. Delegates without an agent of their own fill the other chairs and the row behind while the summit meets.
+import type { ClothesColorId, HairColorId, SkinToneId } from "@noopolis/model";
 import type { LiveLooks } from "../../../core/index.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import type { AxisView } from "../../../shared/layout/index.ts";
@@ -24,13 +25,53 @@ const BEHIND: readonly Chair[] = [
   [5.47, -3.94, 114], [4.5, -4.31, 113], [3.52, -4.56, 97],
 ];
 const HALL = "legends-ballroom";
-/** The chairs behind the plates of these delegations; everybody else takes the next free one. */
+/** The chairs behind the plates of these delegations; everybody else sits in the row behind. */
 const PLATES: Readonly<Record<string, number>> = {
   "donald-trump": 0, "xi-jinping": 1, "andy-burnham": 2, "evariste-ndayishimiye": 3, "javier-milei": 4, "anthony-albanese": 5,
   "luiz-inacio-lula-da-silva": 6, "mark-carney": 7, "ursula-von-der-leyen": 8, "emmanuel-macron": 9, "friedrich-merz": 10,
   "narendra-modi": 11, "prabowo-subianto": 12, "giorgia-meloni": 13, "sanae-takaichi": 14, "claudia-sheinbaum-pardo": 15,
-  "vladimir-putin": 16, "mohammed-bin-salman": 17, "lee-jae-myung": 18, "mahmoud-ali-youssouf": 36, "antonio-costa": 37,
-  "recep-tayyip-erdogan": 38,
+  "vladimir-putin": 16, "mohammed-bin-salman": 17, "lee-jae-myung": 18, "recep-tayyip-erdogan": 38,
+};
+/** Who sits behind each plate, whether the leader has an agent or not: the library person nearest to them, with their skin,
+ *  hair and, where the scan wears no jacket, a dark top. A plate without one has an empty chair. */
+const LOOKS: Readonly<Record<number, readonly [person: string, skin: SkinToneId, hair: HairColorId, top?: ClothesColorId]>> = {
+  1: ["delegate-4", "light", "black"], // China
+  2: ["jacket-dark", "fair", "dark brown"], // United Kingdom
+  3: ["security-1", "deep", "black"], // African Union
+  4: ["delegate-1", "light", "dark brown"], // Argentina
+  5: ["berlin-m14", "fair", "dark brown", "charcoal"], // Australia
+  6: ["berlin-w-m03", "olive", "white", "charcoal"], // Brazil
+  7: ["jacket-dark", "fair", "grey"], // Canada
+  8: ["short-grey", "fair", "blonde"], // European Union
+  9: ["delegate-1", "fair", "brown"], // France
+  10: ["elder-tie", "fair", "grey"], // Germany
+  11: ["berlin-w-m03", "light brown", "white", "cream"], // India
+  12: ["berlin-m14", "tan", "black", "navy"], // Indonesia
+  13: ["security-4", "light", "blonde"], // Italy
+  14: ["blazer-jeans", "light", "dark brown"], // Japan
+  15: ["press-2", "light olive", "brown"], // Mexico
+  16: ["elder-tie", "fair", "light brown"], // Russia
+  17: ["security-1", "olive", "black"], // Saudi Arabia
+  18: ["delegate-4", "light", "black"], // South Korea
+  19: ["berlin-m14", "light", "dark brown", "charcoal"], // Armenia
+  20: ["jacket-dark", "light olive", "grey"], // Azerbaijan
+  21: ["elder-tie", "olive", "grey"], // Egypt
+  22: ["delegate-1", "fair", "light brown"], // Finland
+  23: ["berlin-m14", "fair", "dark brown", "navy"], // Ireland
+  24: ["delegate-4", "light", "black"], // Kazakhstan
+  25: ["security-1", "deep", "black"], // Kenya
+  26: ["jacket-dark", "fair", "brown"], // Netherlands
+  28: ["delegate-1", "fair", "grey"], // Norway
+  29: ["press-1", "fair", "brown"], // Poland
+  30: ["security-1", "olive", "black"], // Qatar
+  31: ["delegate-4", "light", "black"], // Singapore
+  32: ["delegate-1", "light olive", "dark brown"], // Spain
+  33: ["elder-tie", "fair", "white"], // Switzerland
+  34: ["security-1", "olive", "black"], // United Arab Emirates
+  35: ["berlin-m14", "light olive", "dark brown", "charcoal"], // Uzbekistan
+  36: ["delegate-4", "light", "black"], // Vietnam
+  37: ["elder-tie", "fair", "white"], // United Nations
+  38: ["jacket-dark", "light olive", "grey"], // Türkiye
 };
 
 export interface Guest { readonly id: string; readonly place?: string | undefined; readonly moving?: boolean | undefined }
@@ -43,14 +84,17 @@ export const doralHall = (spot: (view: AxisView) => readonly [number, number, nu
     if (!middle || !present.length) return undefined;
     const taken = new Map<number, string>();
     for (const { id } of present) if (id in PLATES) taken.set(PLATES[id]!, id);
-    let next = 0;
+    let next = TABLE.length;
     for (const { id } of present) if (!(id in PLATES)) {
       while (taken.has(next)) next++;
       taken.set(next, id);
     }
     const unit = 1 / CITY_UNIT;
-    return { agents: new Set(present.map((g) => g.id)), figures: [...TABLE, ...BEHIND].map(([x, z, facing], chair): Figure => ({
-      id: taken.get(chair) ?? "delegate." + chair, x: middle[0] + x * unit, y: middle[1] - (chair < TABLE.length ? .1 * unit : 0), z: middle[2] + z * unit,
-      ahead: Math.cos(facing * Math.PI / 180), across: Math.sin(facing * Math.PI / 180), unit, act: "sit", stride: 0, room: 1, formal: true,
-      profile: taken.has(chair) ? looks?.profile?.(taken.get(chair)!) : undefined })) };
+    return { agents: new Set(present.map((g) => g.id)), figures: [...TABLE, ...BEHIND].flatMap(([x, z, facing], chair): Figure[] => {
+      const look = LOOKS[chair], id = taken.get(chair);
+      if (chair < TABLE.length && !look) return [];
+      return [{ id: id ?? "delegate." + chair, x: middle[0] + x * unit, y: middle[1] - (chair < TABLE.length ? .1 * unit : 0), z: middle[2] + z * unit,
+        ahead: Math.cos(facing * Math.PI / 180), across: Math.sin(facing * Math.PI / 180), unit, act: "sit", stride: 0, room: 1, formal: look?.[0] ?? true,
+        profile: look ? { years: 50, picks: { skin: look[1], hairColor: look[2], ...(look[3] && { top: look[3] }) }, key: "plate." + chair } : id ? looks?.profile?.(id) : undefined }];
+    }) };
   };

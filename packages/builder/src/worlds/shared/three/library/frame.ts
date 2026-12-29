@@ -20,8 +20,8 @@ export interface Figure {
   room: number;
   /** What the profile of a named agent gives their look; none for the crowd. */
   profile?: ProfileLook | undefined;
-  /** At a formal table: in business clothes. */
-  formal?: boolean;
+  /** At a formal table: in business clothes, or as the library person named here. */
+  formal?: boolean | string;
 }
 
 /** What draws them (crowd.ts). `casters` takes the shadows, null in a frame without them. */
