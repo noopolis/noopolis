@@ -78,7 +78,10 @@ const PULL = 1.4, BRAKE = 2.4, GAP = 2.2, HEADWAY = 1.3, HARDEST = 8.5, TICK = 1
 /** Drives a car up behind something at `end(t)` along its lane (m) that moves with `pace(t)`; its place every 60th of a second. */
 export function followCar({ at, speed, nose }: CarBehind, end: (t: number) => number, pace: (t: number) => number, seconds: number): Float32Array {
   const out = new Float32Array(Math.ceil(seconds / TICK) + 1), free = Math.max(speed, 1);
-  let x = at, v = speed;
+  // The slot speed can exceed the speed possible at the back of a stopped queue.
+  // Such a driver has already started braking before the incident.
+  const room = Math.max(0, end(0) - at - nose - GAP);
+  let x = at, v = Math.min(speed, Math.sqrt(Math.max(0, pace(0)) ** 2 + 2 * HARDEST * room));
   for (let i = 0; i < out.length; i++) {
     out[i] = x;
     const t = i * TICK, gap = Math.max(.05, end(t) - x - nose), wish = GAP + Math.max(0, v * HEADWAY + v * (v - pace(t)) / (2 * Math.sqrt(PULL * BRAKE)));

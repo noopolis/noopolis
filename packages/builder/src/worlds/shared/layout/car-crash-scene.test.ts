@@ -48,3 +48,8 @@ test("a stain grows only under a front pushed in as far as the radiator", () => 
   assert.ok(stain!.start > made.contact && Math.abs(stain!.at[0] - end.x) < .5 && stain!.at[1] > end.z + .6 && stain!.at[1] < end.z + body.nose);
   assert.equal(into(5).stains.length, 0);
 });
+
+test("a fast slot reaching a stopped van brakes before the short remaining gap", () => {
+  const follow = followCar({ at: -11, speed: 13.75, nose: 2.35 }, () => -2.965, () => 0, 40);
+  assert.ok(follow.every((x, i) => (i === 0 || x >= follow[i - 1]!) && x + 2.35 + 1.8 < -2.965));
+});

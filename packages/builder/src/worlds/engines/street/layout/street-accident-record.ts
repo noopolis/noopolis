@@ -1,7 +1,7 @@
 // Keep the fixed-step simulation samples in the visit. A seek can land at impact without running any physics in the view.
 import { CITY_UNIT } from "@noopolis/model";
 import type { RoadAccident } from "../../../core/index.ts";
-import { crashPose, followCar, type Crash, type CarBreak } from "../../../shared/layout/index.ts";
+import { crashPose, followCar, roadVehicleSize, type Crash, type CarBreak } from "../../../shared/layout/index.ts";
 import { roadCarBody } from "./street-accident-body.ts";
 
 type Drivers = Pick<RoadAccident, "cars" | "queue">;
@@ -27,7 +27,7 @@ export function recordMotion(made: Crash, { cars, queue }: Drivers): string {
     return p.x * Math.sin(h) + p.z * Math.cos(h) + roadCarBody(first.mode).tail;
   };
   const follows = queue.map(car => {
-    const nose = roadCarBody(car.mode).nose, before = end;
+    const nose = roadVehicleSize(car.mode).length / 2, before = end;
     const track = followCar({ at: (car.distance - first.distance) * CITY_UNIT, speed: car.speed, nose }, before, s => (before(s + .05) - before(s)) * 20, 40);
     end = s => track[Math.min(track.length - 1, Math.round(s * 60))]! - nose;
     // A tenth of a second between points resolves even hard braking to a centimetre.
