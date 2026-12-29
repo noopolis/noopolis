@@ -32,11 +32,11 @@ export class StoneMesh {
     for (let i = 1; i + 1 < ids.length; i++) this.corners.push(ids[0]!, ids[turned ? i + 1 : i]!, ids[turned ? i : i + 1]!);
   }
 
-  /** A slab with rubbed edges: `at` places a point of its face, `w` wide, `h` high, `out` in front of what it lies on. */
+  /** A slab with rubbed edges, on which dust lies: `at` places a point of its face, `w` wide, `h` high, `out` in front of what it lies on. */
   slab(at: (x: number, y: number, out: number) => P3, x0: number, y0: number, x1: number, y1: number, finish: StoneFinish, rub = .003, sunk = .003): void {
     const outer: P3[] = [at(x0, y0, -sunk), at(x1, y0, -sunk), at(x1, y1, -sunk), at(x0, y1, -sunk)], inner: P3[] = [at(x0 + rub, y0 + rub, 0), at(x1 - rub, y0 + rub, 0), at(x1 - rub, y1 - rub, 0), at(x0 + rub, y1 - rub, 0)];
     this.face(inner, finish);
-    const dim: StoneFinish = { ...finish, light: (p) => (outer.includes(p) ? .75 : 1) * (typeof finish.light === "function" ? finish.light(p) : finish.light ?? 1) };
+    const dim: StoneFinish = { ...finish, kind: "plaster", light: (p) => (outer.includes(p) ? .68 : .9) * (typeof finish.light === "function" ? finish.light(p) : finish.light ?? 1) };
     for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; this.face([outer[i]!, outer[j]!, inner[j]!, inner[i]!], dim); }
   }
 

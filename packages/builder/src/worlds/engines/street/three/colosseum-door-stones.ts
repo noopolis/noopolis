@@ -10,15 +10,15 @@ export type Fine = 0 | 1 | 2;
 export interface Cutting { readonly rise: number; readonly first: number; readonly deep: number }
 /** Half the width of a cutting and of the opening at its end, how high that is, and how far back the balustrade begins. */
 const HALF = .85, OPEN = .64, HEAD = 2.02, BEGIN = .9, JAMB = .22, LAP = .05;
-/** A joint of well cut stones: 7 mm from edge to edge with the rubbed corners, half of the gap between, how deep the dust lies and the light on it. */
-const JOINT = { half: .0005, bed: .006, light: .8 } as const;
+/** What lies under a joint of well cut stones, which touch at the foot of their rubbed corners: how deep, and the light on it. */
+const JOINT = { bed: .006, light: .8 } as const;
 const seedOf = (n: number): number => { const s = Math.sin(n * 91.7 + 1.3) * 24634.633; return s - Math.floor(s); };
 type Profile = readonly (readonly [x: number, y: number, open?: number])[];
 const quad = (...points: P3[]): P3[] => points, all = (n: P3): P3[] => [n, n, n, n];
 /** A marble frame from its outer edge to the opening: a leaf moulding, a bead and three bands, each deeper than the last;
  * across, out of the wall, and the light that the cut lets in. */
 const frameOf = (wide: number, out: number): Profile =>
-  ([[1, 0, .6], [1, 1], [.93, 1], [.925, .93, .55], [.9, .92, .8], [.86, .81, .8], [.8, .71, .7], [.775, .68, .5], [.775, .56, .4], [.755, .58, .8], [.735, .56, .7], [.72, .5, .4], [.7, .5, .9], [.5, .5], [.49, .34, .45], [.46, .34, .9], [.27, .34], [.26, .19, .45], [.23, .19, .9], [.03, .19], [0, .15], [0, -.2, .6]] as const).map(([x, y, open]) => [x * wide, y * out, open ?? 1]);
+  ([[1, 0, .6], [1, 1], [.93, 1], [.925, .93, .55], [.9, .92, .8], [.86, .81, .8], [.8, .71, .7], [.775, .68, .65], [.775, .56, .6], [.755, .58, .85], [.735, .56, .8], [.72, .5, .6], [.68, .5], [.5, .5], [.49, .34, .62], [.44, .34], [.27, .34], [.26, .19, .62], [.21, .19], [.03, .19], [0, .15], [0, -.2, .6]] as const).map(([x, y, open]) => [x * wide, y * out, open ?? 1]);
 /** The cornice over a door, out of the wall and up, in shares of its height. */
 const CORNICE: Profile = [[0, 0, .5], [.12, 0, .6], [.25, .19, .7], [.28, .34, .5], [.62, .37, .6], [.62, .69], [.72, .78, .7], [.81, .9], [.81, 1], [0, 1]];
 
@@ -35,9 +35,9 @@ function paving(m: StoneMesh, fine: Fine, [x0, x1]: readonly [number, number], z
     while ((x += long * (.8 + .45 * seedOf(seed + row * 3.1 + x))) < x1 - .16) if (x > x0 + .16) cuts.push(x);
     cuts.push(x1);
     for (let i = 0; i + 1 < cuts.length; i++) {
-      const s = seedOf(seed + row * 11 + i * 1.7), [tilt, roll] = [(s - .5) * .004, (seedOf(s * 99) - .5) * .004], back = z - deep, gap = JOINT.half;
+      const s = seedOf(seed + row * 11 + i * 1.7), [tilt, roll] = [(s - .5) * .004, (seedOf(s * 99) - .5) * .004], back = z - deep;
       const at = (a: number, b: number, out: number): P3 => [a, y + out + (a - cuts[i]!) * tilt + (b - back) * roll, z + back - b];
-      if (fine === 0) m.slab((a, b, out) => at(a, b, out), cuts[i]! + gap, back + gap, cuts[i + 1]! - gap, z - gap, { kind: "travertine", seed: s, light });
+      if (fine === 0) m.slab((a, b, out) => at(a, b, out), cuts[i]!, back, cuts[i + 1]!, z, { kind: "travertine", seed: s, light });
       else m.face([at(cuts[i]!, back, 0), at(cuts[i + 1]!, back, 0), at(cuts[i + 1]!, z, 0), at(cuts[i]!, z, 0)], { kind: "travertine", seed: s, light });
     }
     z -= deep;
@@ -60,14 +60,14 @@ function cuttingWall(m: StoneMesh, fine: Fine, side: number, { rise, first, deep
   const block = (z0: number, z1: number, y0: number, y1: number, s: number, kind: StoneFinish["kind"]): void => { // z0 < z1, both negative
     const [a, b] = side > 0 ? [z0, z1] : [-z1, -z0], finish: StoneFinish = { kind, seed: s, light }, edge = (z: number): number => Math.min(y1, first - (side > 0 ? z : -z) * rise + (z0 > -BEGIN - .01 ? 9 : .1));
     // A block at the edge is cut slantwise under the balustrade.
-    if (fine === 0 && edge(a) === y1 && edge(b) === y1) m.slab(at, a + JOINT.half, y0 + JOINT.half, b - JOINT.half, y1 - JOINT.half, finish);
+    if (fine === 0 && edge(a) === y1 && edge(b) === y1) m.slab(at, a, y0, b, y1, finish);
     else if (Math.max(edge(a), edge(b)) > y0) m.face(cutAt([[a, y0], [b, y0], [b, y1], [a, y1]], ([z, y]) => y - (first - (side > 0 ? z : -z) * rise + .1), y1 > first - .01 && z0 < -BEGIN - .01).map(([z, y]) => at(z, y, 0)), finish);
   };
   // The end of the row stands open on three sides, and closes against the seat beside it.
   const end: StoneFinish = { kind: "marble", seed: .37, light: ([, y]) => .5 + .5 * Math.min(1, y / .3) }, inner = side * HALF, outer = side * (HALF + .04);
-  m.face(quad([inner, 0, 0], [inner, 0, -BEGIN], [inner, first, -BEGIN], [inner, first, 0]), end, all([-side, 0, 0]));
-  m.face(quad([inner, 0, .004], [outer, 0, .004], [outer, first, .004], [inner, first, .004]), end, all([0, 0, 1]));
-  m.face(quad([inner, first + .002, 0], [outer, first + .002, 0], [outer, first + .002, -BEGIN], [inner, first + .002, -BEGIN]), end, all([0, 1, 0]));
+  m.face(quad([inner, 0, .004], [inner, 0, -BEGIN], [inner, first + .002, -BEGIN], [inner, first + .002, .004]), end, all([-side, 0, 0]));
+  m.face(quad([inner, 0, .004], [outer, 0, .004], [outer, first + .002, .004], [inner, first + .002, .004]), end, all([0, 0, 1]));
+  m.face(quad([inner, first + .002, .004], [outer, first + .002, .004], [outer, first + .002, -BEGIN], [inner, first + .002, -BEGIN]), end, all([0, 1, 0]));
   // What the post of the balustrade stands on.
   const over = first + BEGIN * rise - .3, post = side * (PARAPET.outer + .02);
   m.face(quad([inner, first - .02, .002 - BEGIN], [post, first - .02, .002 - BEGIN], [post, over, .002 - BEGIN], [inner, over, .002 - BEGIN]), end, all([0, 0, 1]));
@@ -88,8 +88,8 @@ function cuttingWall(m: StoneMesh, fine: Fine, side: number, { rise, first, deep
 /** The balustrade beside a cutting: one slab that climbs with the seats, a foot, a sunk field on both sides and a coping. */
 function parapet(m: StoneMesh, fine: Fine, side: number, { rise, first, deep }: Cutting): void {
   const mid = (PARAPET.inner + PARAPET.outer) / 2 - .01, half = (PARAPET.outer - PARAPET.inner) / 2 + .01, y = (z: number): number => first - z * rise;
-  const right: Profile = fine === 2 ? [[half, -.34], [half, .82]] : [[half, -.34], [half, .06], [half - .012, .085, .8], [half - .03, .10, .5], [half - .03, .15], [half - .042, .16, .7], [half - .05, .175, .45], [half - .05, .60, .55], [half - .035, .615, .8], [half - .035, .65], [half - .015, .66, .5], [half + .004, .68, .7], [half + .012, .70], [half + .012, .765], [half + .004, .778], [half - .012, .80], [half - .03, .815]];
-  const profile: Profile = [...right, ...right.map(([a, b, open]) => [-a, b, open] as const).reverse()], ends = [-BEGIN, -deep], light = ([, h, z]: P3): number => .74 + .26 * Math.min(1, Math.max(0, (h - y(z) + .1) / .8));
+  const right: Profile = fine === 2 ? [[half, -.34], [half, .82]] : [[half, -.34], [half, .06], [half - .012, .085, .92], [half - .03, .10, .8], [half - .03, .15], [half - .042, .16, .88], [half - .05, .175, .78], [half - .05, .60, .82], [half - .035, .615, .92], [half - .035, .65], [half - .015, .66, .8], [half + .004, .68, .88], [half + .012, .70], [half + .012, .765], [half + .004, .778], [half - .012, .80], [half - .03, .815]];
+  const profile: Profile = [...right, ...right.map(([a, b, open]) => [-a, b, open] as const).reverse()], ends = [-BEGIN, -deep], light = ([, h, z]: P3): number => .84 + .16 * Math.min(1, Math.max(0, (h - y(z) + .1) / .8));
   const finish: StoneFinish = { kind: "marble", seed: .5 + side * .3, light }, put = (z: number) => (a: number, b: number): P3 => [side * mid + a, y(z) + b, z];
   m.moulding(profile, ends.map(put), finish, true);
   const cap = put(-BEGIN), inside: P3 = cap(0, .3), n: P3 = [0, 0, 1];
