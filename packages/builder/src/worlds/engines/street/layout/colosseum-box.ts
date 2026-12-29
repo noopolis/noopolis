@@ -9,8 +9,8 @@ import { CITY_UNIT } from "./city-map-format.ts";
 import { BOX, boxSeats, depthOf, GATE, PODIUM, SAND, type ColosseumSite } from "./colosseum-plan.ts";
 import type { Point3 } from "./street-path-types.ts";
 
-const MARBLE = ancientPaint("whiteMarble", "#eae4d9"), SHADE = ancientPaint("whiteMarble", "#cfc7b9"), YELLOW = ancientPaint("colouredMarble", "#c99a52"), PORPHYRY = ancientPaint("colouredMarble", "#6f3a40");
-const GREEN = ancientPaint("colouredMarble", "#5d7363"), GILT = ancientPaint("bronze", "#d0a044"), IVORY = ancientPaint("whiteMarble", "#efe4c8"), DARK = "#2b241d", GRATE = ancientPaint("bronze", "#6d5a3a");
+const MARBLE = ancientPaint("whiteMarble", "#eae4d9"), SHADE = ancientPaint("whiteMarble", "#cfc7b9"), YELLOW = ancientPaint("whiteMarble", "#c99a52"), PORPHYRY = ancientPaint("whiteMarble", "#6f3a40");
+const GREEN = ancientPaint("whiteMarble", "#5d7363"), GILT = ancientPaint("plaster", "#c99a3c"), IVORY = ancientPaint("whiteMarble", "#efe4c8"), DARK = "#2b241d", GRATE = ancientPaint("plaster", "#6d5a3a");
 /** The cloth, its border, and the colour of the columns, for the emperor and for the giver of the games. */
 const DRESS = { emperor: ["#6a2450", "#c79a40", PORPHYRY], giver: ["#a8443a", "#dcc9a0", YELLOW] } as const;
 const FLOOR = BOX.floor, HEAD = FLOOR + 3.5, EAVE = HEAD + .75, RIDGE = EAVE + 1.35, POST = BOX.half - .28, COLUMN = 1.75;

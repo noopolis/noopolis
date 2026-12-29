@@ -9,8 +9,8 @@ import { BAYS, boxAt, depthOf, PODIUM, RANKS, SAND, type ColosseumSite } from ".
 import type { Point3 } from "./street-path-types.ts";
 
 const SLAB = ancientPaint("whiteMarble", "#e9e3d8"), STRIP = ancientPaint("whiteMarble", "#d9d1c4"), COPING = ancientPaint("whiteMarble", "#efe9de"), UNDER = ancientPaint("whiteMarble", "#bdb4a6");
-const FOOT = ancientPaint("colouredMarble", "#7f8288"), YELLOW = ancientPaint("colouredMarble", "#c99a52"), PURPLE_VEINED = ancientPaint("colouredMarble", "#94676b"), JOINT = "#8d857a";
-const IVORY = ancientPaint("whiteMarble", "#efe4c8"), IVORY_SHADE = ancientPaint("whiteMarble", "#c9b98f"), GILT = ancientPaint("bronze", "#d0a044");
+const FOOT = ancientPaint("whiteMarble", "#7f8288"), YELLOW = ancientPaint("whiteMarble", "#c99a52"), PURPLE_VEINED = ancientPaint("whiteMarble", "#94676b"), JOINT = "#8d857a";
+const IVORY = ancientPaint("whiteMarble", "#efe4c8"), IVORY_SHADE = ancientPaint("whiteMarble", "#c9b98f"), GILT = ancientPaint("plaster", "#c99a3c");
 const FLOOR = ancientPaint("whiteMarble", "#cdc6ba");
 
 /** Where a bay's slab ends, as parts of the bay: half a strip, the frame, the slab, and the same again. */

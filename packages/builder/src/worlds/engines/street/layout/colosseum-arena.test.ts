@@ -21,7 +21,7 @@ describe("the wall round the arena", () => {
   it("is faced with marble from the sand to its coping", () => {
     const face = wall.filter(({ at }) => at.every(([u, v, h]) => Math.abs(over(u, v)) < .12 && h > SAND + .5 && h < PODIUM.parapet - .4));
     expect(face.length).toBeGreaterThan(BAYS * 10);
-    expect(new Set(face.map(({ paint }) => paint.finish))).toEqual(new Set(["whiteMarble", "colouredMarble", undefined]));
+    expect(new Set(face.map(({ paint }) => paint.finish))).toEqual(new Set(["whiteMarble", undefined]));
     expect(face.some(({ paint }) => paint.finish === "plaster")).toBe(false);
   });
   it("has nets that lean over the sand and leave the view of the front row free", () => {

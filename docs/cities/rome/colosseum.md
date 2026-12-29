@@ -18,11 +18,30 @@ The inside lies within 0.3 m of Golvin's section. The cornices outside follow th
 ## Gates and doors
 
 - Eighty arches. The four on the axes have no number; the other 76 are numbered (numbers XXIII to LIIII survive).
-- **South: the emperor. North: the giver of the games.** Reason: a tunnel of its own leads from the south box out of the building, and the numbers over the arches begin beside the south gate.
-- **Doubt:** Platner and Ashby (1929) put the emperor in the north. The question is open. Change `GATE` in `colosseum-plan.ts` to swap them.
+- **North: the emperor. South: the giver of the games.** See "Which side was the emperor's" below.
 - West: the gate of the parade. East: the gate through which the dead left.
 - 124 doors lead to the seats: in cuttings through the rows, in the walls behind the walkways, and at the top. Which arch leads to which door is inferred.
 - 14 small doors open on the arena, two of them under the boxes (Golvin's plan).
+
+## The two boxes
+
+- Found: a vault carried a platform of about 10.5 x 4.1 m, higher than the senators, with marble on all its walls (Beste and Rea 2022). Fea saw in 1813 a porch of three bays with two small columns, marble beams and a finely carved gable, and the same in the opposite box.
+- After the study's drawing: a parapet, a hipped or gabled roof, and in the arena wall below a door between two grated openings.
+- Attested elsewhere: curtains, for Nero (Suetonius, Nero 12).
+- Inferred: all colours, the folds and borders of the cloth, the high seat and the folding chairs, the plants in the gable, and the height of the platform, 4.1 m over the arcade floor. The study's section draws it about 0.5 m lower.
+
+## Which side was the emperor's
+
+The sources disagree. The model follows the first view. `EMPEROR` in `colosseum-plan.ts` moves the box, the gate, the seats and the signs together.
+
+| View | Who | Reason |
+|---|---|---|
+| North | Beste and Rea 2022 (the excavators), Elkins 2004, 2014 and 2019, Platner and Ashby 1929 | Only at the north end of the short axis does the inner wall of the podium stop, for about 11 m. Something other than the steps of the senators stood there |
+| South | Colagrossi 1913, Golvin 1988, Richardson 1992, Jacopi 2001 | The covered passage ends beside the south box |
+
+- **The covered passage** is a vaulted corridor under the ground floor. It runs from beside the south box out to the south-east. It was added under Domitian, after the building had opened. It is called after Commodus, because a man attacked him in a dark entrance of the amphitheatre (Cassius Dio 73.4).
+- It was an entrance of the emperor. It does not decide the question: it opens on the gallery of the staff behind the arena wall, and that gallery runs round the whole arena. From there both boxes can be reached.
+- The numbers over the arches begin beside the south gate. That says where the count began, not who sat there.
 
 ## Opened view
 
@@ -36,7 +55,7 @@ The inspector opens the building on two floors: the ground floor with the rooms 
 | Rooms under the arena | 76 x 44 m, 15 corridors, walls 6 m high | Golvin's plan, Beste's survey |
 | Lifts at the edge | 32 niches | Golvin's plan; older texts speak of 28 |
 | Ramps for scenery | 20 in rows | Golvin's plan, Beste |
-| Tunnels | from the hall under the east gate to the gladiators' school; from beside the south box out to the south-east | plan and excavation |
+| Tunnels | from the hall under the east gate to the gladiators' school; the covered passage from beside the south box out to the south-east | plan and excavation |
 
 - The plan's print is stretched by 4.5 percent in one direction. Along the ring a wall can therefore differ from it by up to 1.7 m; depths agree within 0.5 m.
 - Inferred: how high each flight climbs, which stair leads to which door, and all wood, ropes and cages.
@@ -53,12 +72,19 @@ The inspector opens the building on two floors: the ground floor with the rooms 
 - The outside is travertine. Marble was inside: the seats (the building's museum: white marble for the cavea), the linings of the gates and their passages, and the carved parts.
 - Capitals of the top colonnade: Corinthian, 1.35 m high (the museum's pieces measure 0.9 to 1.5 m). One in eight carries a head, after the piece with a Medusa.
 - Balustrades at the 44 doors of the cuttings, with griffins, winged sphinxes or horns of plenty at their ends, after the museum's pieces. Which stood at which door is not known.
-- The smooth wall round the arena: no source found proves marble on its face. It is painted plaster between a marble foot and a marble coping. Inferred.
+- Capitals, griffins, sphinxes and horns have a carved version for eyes within 25 m or inside, and one in blocks beyond. `blender/build_colosseum_carvings.py` makes them.
+
+## The wall round the arena
+
+- **Proven: marble.** A groove about 30 cm wide for the slabs runs along two blocks of the wall in the south-west, clamp holes sit in the walls behind it, and pieces of its cornice lie in the stores (Beste and Rea 2022). The wall was 3.2 to 3.6 m high. Half-columns or pilasters on it cannot be excluded.
+- **Inferred from a text: rollers and nets.** Calpurnius Siculus (Eclogue 7, 48 to 56) saw a marble wall beside the sand, rollers of ivory on a smooth axle that shake off climbing beasts, and nets of gold wire on whole tusks of equal length that lean out over the arena. He describes Nero's amphitheatre of timber (AD 57), not this one. The pieces of cornice found here show no fixing for a fence.
+- Inferred: the coloured frames, how wide the slabs are, and the shape of the nets.
+- The sand reflects about 40 percent of the light, like dry quarry sand.
 
 ## Figures, people and stone
 
 - 156 figures stand in the arches of the second and third storey, the number the museum gives for the 160 arches. Inferred: the four empty ones are those of the second storey over the gates. Which gods and heroes the figures were is not known.
-- A bronze four-horse chariot stands over the porch of the south and of the north gate. Coins of Titus show one over the gate they picture; that both gates had one is inferred.
+- A bronze four-horse chariot stands over the porch of the south and of the north gate. Coins of Titus and the relief of the Haterii show one over the gate they picture; that both gates had one is inferred.
 - Round shields hang in every second bay of the top storey (Chronographer of 354 and the coins).
 - Rank decides the place: senators at the arena, women under the colonnade (Suetonius, Augustus 44). About one place in six is drawn.
 - The building was in use and in repair in 320: warm travertine with joints, streaks under the cornices and a darker foot.

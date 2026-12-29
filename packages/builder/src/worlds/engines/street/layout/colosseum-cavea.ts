@@ -155,7 +155,7 @@ function drawArena(m: CitySolids, site: ColosseumSite): void {
   for (const [u, v] of fourfold(NICHES)) hatch(u, v, .55, .55);
   for (const [u, v] of fourfold(RAMPS)) hatch(u, v, 1.55, 1);
   for (const bay of [...ARENA_DOORS, GATE.dead, GATE.parade]) {
-    const gate = bay === GATE.dead || bay === GATE.parade, half = gate ? 1.5 : .55, high = gate ? 3.4 : 2, face = PODIUM.front - (gate ? .18 : bay % 20 === 0 ? .3 : .12);
+    const gate = bay === GATE.dead || bay === GATE.parade, half = gate ? 1.5 : .55, high = gate ? 3.4 : 2, face = PODIUM.front - (gate ? .18 : bay % 20 === 0 ? .53 : .12);
     const p = (s: number, h: number, out = 0): Point3 => across(site, bay, s, face - out, SAND + h);
     m.face([p(-half - .25, 0), p(half + .25, 0), p(half + .25, high + .3), p(-half - .25, high + .3)], MARBLE_SHADE, 1);
     m.face([p(-half, 0, .04), p(half, 0, .04), p(half, high, .04), p(-half, high, .04)], gate ? DARK : WOOD_SHADE, .8);

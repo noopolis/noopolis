@@ -31,10 +31,10 @@ for way in SIDES:
 GRIFFIN = SEATED_BEAST + [((0.19, 0, 0.86), (0.27, 0, 0.88), 0.095, 0.08), ((0.30, 0, 0.88), (0.42, 0, 0.82), 0.06, 0.018)] + [((0.17, way * 0.05, 0.94), (0.11, way * 0.075, 1.06), 0.032, 0.012) for way in SIDES]
 # The sphinx has a woman's head: a knot behind, and long hair on both sides of the neck.
 SPHINX = SEATED_BEAST + [((0.20, 0, 0.88), (0.21, 0, 0.95), 0.085, 0.095), ((0.08, 0, 0.95), (0.05, 0, 0.93), 0.06, 0.05)] + [((0.17, way * 0.085, 0.92), (0.15, way * 0.10, 0.66), 0.045, 0.035) for way in SIDES]
-# The horn curls up from its tip, and fruit lies in its mouth.
-HORN = [((0.34, 0, 0.05), (0.12, 0, 0.05), 0.03, 0.06), ((0.12, 0, 0.05), (-0.06, 0, 0.18), 0.06, 0.09), ((-0.06, 0, 0.18), (-0.08, 0, 0.42), 0.09, 0.13),
-        ((-0.08, 0, 0.42), (0.06, 0, 0.68), 0.13, 0.18), ((0.06, 0, 0.68), (0.12, 0, 0.76), 0.21, 0.21)] + [
-        ((u, v, h), (u, v, h + 0.01), r, r) for u, v, h, r in ((0.10, 0.08, 0.92, 0.09), (0.22, -0.05, 0.88, 0.08), (0.06, -0.09, 0.90, 0.08), (0.14, 0.0, 1.0, 0.07), (0.24, 0.10, 0.84, 0.06))]
+# The horn curls up from its tip behind to its mouth in front, where fruit is heaped.
+HORN = [((-0.40, 0, 0.20), (-0.32, 0, 0.07), 0.02, 0.05), ((-0.32, 0, 0.07), (-0.14, 0, 0.09), 0.05, 0.085), ((-0.14, 0, 0.09), (0.04, 0, 0.24), 0.085, 0.115),
+        ((0.04, 0, 0.24), (0.12, 0, 0.46), 0.115, 0.145), ((0.12, 0, 0.46), (0.15, 0, 0.60), 0.145, 0.175), ((0.15, -0.1, 0.63), (0.15, 0.1, 0.63), 0.115, 0.115), ((0.05, 0, 0.63), (0.26, 0, 0.63), 0.115, 0.115)] + [
+        ((u, v, h), (u, v, h + 0.01), r, r) for u, v, h, r in ((0.27, 0.07, 0.76, 0.085), (0.26, -0.09, 0.75, 0.08), (0.13, 0.12, 0.77, 0.08), (0.10, -0.11, 0.78, 0.085), (0.18, 0.0, 0.86, 0.09), (0.05, 0.02, 0.84, 0.075), (0.31, -0.01, 0.70, 0.06))]
 
 
 def welded(points: np.ndarray, triangles: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -56,7 +56,7 @@ order = Masonry()
 capital(order, 0.42, 1.35)
 points, _, _, _, triangles = order.arrays()
 parts = [text("capital", points, triangles)]
-for name, limbs, count in (("griffin", GRIFFIN, 640), ("sphinx", SPHINX, 640), ("horn", HORN, 360)):
+for name, limbs, count in (("griffin", GRIFFIN, 640), ("sphinx", SPHINX, 640), ("horn", HORN, 560)):
     points, _, triangles = melted(limbs, count, 0.0)
     parts.append(text(name, points, triangles))
 OUT.write_text("// Written by blender/build_colosseum_carvings.py: corners as whole numbers (u, v, height; 4096 to a metre) and triangles.\n"
