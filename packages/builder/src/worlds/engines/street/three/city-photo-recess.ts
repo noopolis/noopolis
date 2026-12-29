@@ -42,7 +42,6 @@ export function vAtHeight(edge: PhotoFacadeEdge, yM: number): number {
 /** Emits real 3D 10 cm window/door reveals (jambs, lintel soffit, recessed glass/doors). */
 export function emitRecessedOpenings(
   sink: RecessSink,
-  relief: RecessSink,
   buildingIndex: number,
   edge: PhotoFacadeEdge,
   left: Point2,
@@ -90,21 +89,21 @@ export function emitRecessedOpenings(
     const ly = Math.max(GROUND_Y, wy0 - under), hy = wy1 + under;
     const at = (t: number, side: number, push: number): Point2 => [left[0] + dx * t + tx * side + nx * push, left[1] + dz * t + tz * side + nz * push];
     const [f0, f1, b0, b1] = [at(t0, -under, front), at(t1, under, front), at(t0, -under, glassPush), at(t1, under, glassPush)];
-    relief.quad(
+    sink.quad(
       [f0[0], ly, f0[1]], [b0[0], ly, b0[1]], [b0[0], hy, b0[1]], [f0[0], hy, f0[1]],
       [tx, 0, tz], jUv, jUv, jUv, jUv, jMeta, jMeta, jMeta, jMeta,
     );
-    relief.quad(
+    sink.quad(
       [b1[0], ly, b1[1]], [f1[0], ly, f1[1]], [f1[0], hy, f1[1]], [b1[0], hy, b1[1]],
       [-tx, 0, -tz], jUv, jUv, jUv, jUv, jMeta, jMeta, jMeta, jMeta,
     );
     if (!isArched) {
-      relief.quad(
+      sink.quad(
         [f0[0], hy, f0[1]], [b0[0], hy, b0[1]], [b1[0], hy, b1[1]], [f1[0], hy, f1[1]],
         [0, -1, 0], jUv, jUv, jUv, jUv, jMeta, jMeta, jMeta, jMeta,
       );
     }
-    relief.quad(
+    sink.quad(
       [b0[0], ly, b0[1]], [b1[0], ly, b1[1]], [f1[0], ly, f1[1]], [f0[0], ly, f0[1]],
       [0, 1, 0], sUv, sUv, sUv, sUv, sMeta, sMeta, sMeta, sMeta,
     );

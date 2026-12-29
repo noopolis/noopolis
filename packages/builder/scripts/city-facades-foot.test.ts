@@ -30,7 +30,7 @@ describe("city-facades-foot", () => {
     const folder = path.resolve(import.meta.dirname, "../../registry/cities/amsterdam/facades");
     const { atlases, edges } = JSON.parse(readFileSync(path.join(folder, "manifest.json"), "utf8")) as PhotoFacadesManifest;
     // Looked at one by one: plain plinths and a blank wall down to the pavement, with doors of the same colour or none.
-    const plain = new Set([8010, 8501, 10743]), found: string[] = [];
+    const plain = new Set([8010, 8501, 10743, 7538, 7624, 7727, 9216, 10217, 10476, 10486, 10719, 11879, 7940, 12060]), found: string[] = [];
     for (const { id, file, width, height } of atlases) {
       const rgba = execFileSync("ffmpeg", ["-v", "error", "-i", path.join(folder, file), "-f", "rawvideo", "-pix_fmt", "rgba", "-"], { maxBuffer: 1 << 26 });
       for (const b of new Set(edges.filter((e) => e.z === id).map((e) => e.b))) {

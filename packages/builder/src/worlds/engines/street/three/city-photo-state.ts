@@ -72,6 +72,15 @@ export function photoFacadeRestoredEdges(city: string): ReadonlyMap<number, Read
   return byB;
 }
 
+/** A tile's houses with the photographed ones last, in the order of the list, where those of one picture stand together: what
+ *  is left out of the built walls is one piece then, not one a house. */
+export function photoHousesLast(city: string, houses: readonly MapBuilding[]): readonly MapBuilding[] {
+  const photos = photoFacadeRestoredEdges(city);
+  if (!photos || !houses.some((b) => photos.has(b.index))) return houses;
+  const here = new Map(houses.map((b) => [b.index, b]));
+  return [...houses.filter((b) => !photos.has(b.index)), ...[...photos.keys()].flatMap((id) => here.get(id) ?? [])];
+}
+
 // A mapped front steps in or out at most this far (a stoop, a bay window), and a corner beside it this far, in metres.
 const FRONT_STEP = 1.6, CORNER_STEP = 0.4;
 
