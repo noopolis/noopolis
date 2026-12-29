@@ -78,11 +78,12 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
     const serviceStops = service && staffStop
       ? { stand: [service.stand[0], stayY, service.stand[1]] as Point3, staff: [staffStop[0], stayY, staffStop[1]] as Point3 }
       : undefined;
-    const openRing = !site.building && place.kind === "park" && ancientCity
+    // A park in a house occupies its courtyard, the same ring used for its resting places.
+    const openRing = place.kind === "park" && (!site.building || !ancientCity)
       ? (place.id === "forum-pompeii"
         // Open travertine civic piazza between Capitolium steps (v = -16) and south forecourt/pedestals (v = 28..66.5).
         ? [forumPoint(-14.5, -16), forumPoint(9.5, -16), forumPoint(9.5, 28), forumPoint(-14.5, 28)]
-        : ring)
+        : site.building ? site.building.rings[1] : ring)
       : undefined;
     const building: StreetBuilding = {
       id: place.id, name: place.name, kind: place.kind, use: place.use, members: place.members,

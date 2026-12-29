@@ -6,25 +6,9 @@ import { liveNoise } from "../../../core/index.ts";
 export { carriagewayBlock } from "./street-carriageway.ts";
 import { pointInRing, ringArea } from "./city-map-plane.ts";
 import type { CrowdPlaceArea } from "./street-crowd-index.ts";
-import { keepApart } from "./street-square-apart.ts";
+import { squareSteps, type SquarePose } from "./street-square-apart.ts";
+export type { SquarePose, SquareActivity } from "./street-square-apart.ts";
 import { unitsPerCrowdStep } from "./street-walk-pace.ts";
-
-// What a person on the square visibly does. The robot body animates each one (robot-body-motion.ts).
-export type SquareActivity = "talking" | "listening" | "browsing" | "walking" | "sitting" | "smoking";
-
-export interface SquarePose {
-  readonly id: string;
-  readonly x: number;
-  readonly y: number;
-  readonly z: number;
-  readonly heading: number;
-  readonly dog?: boolean;
-  readonly moving: boolean;
-  readonly stride: number;
-  readonly activity: SquareActivity;
-  // People in the gathering this person stands in (1 when alone or walking).
-  readonly groupSize: number;
-}
 
 const TAU = Math.PI * 2;
 // Lengths are in resident-scale units, as the crowd's group formations are.
@@ -76,7 +60,7 @@ function squareSlots(area: CrowdPlaceArea, seed: string, scale: number, blocked?
       const jx = (liveNoise(seed, area.id, "slot-x", r, c) - 0.5) * 0.35, jz = (liveNoise(seed, area.id, "slot-z", r, c) - 0.5) * 0.35;
       const x = area.x + (nx + jx / cols) * 2 * w;
       const z = area.z + (nz + jz / rows) * 2 * d;
-      if (area.ring && !pointInRing([x, z], area.ring) || area.closed?.(x, z) || blocked?.(x, z)) continue;
+      if (area.ring && !pointInRing([x, z], area.ring) || area.closed?.(x, z) || area.obstructed?.(x, z) || blocked?.(x, z)) continue;
       slots.push({ x, z, angle: liveNoise(seed, area.id, "slot-angle", r, c) * TAU });
     }
   }
@@ -342,9 +326,8 @@ export function squareLife(area: CrowdPlaceArea, ids: readonly string[], seed: s
 }
 
 // Most people one square draws, as the scattered crowd drew before.
-const MAX_PER_SQUARE = 240;
 // A small square, or one with little free ground, draws no more of the counted crowd than fits its gathering spots.
-const PER_SPOT = 5;
+const MAX_PER_SQUARE = 240, PER_SPOT = 5;
 const GROUND_EACH = 2.8; // Of a square with a mapped edge, 16 square metres: closer together they are one heap from the air.
 // The counted crowd's names per square, made once rather than every frame.
 const crowdIds = new Map<string, string[]>();
@@ -383,6 +366,7 @@ export function squareOccupants<P extends { readonly id: string; readonly [detai
   const [minX, maxX, minZ, maxZ] = bounds;
   for (const area of areas) {
     const people = bySquare.get(area.id) ?? [];
+    if (!people.length && !crowdAt?.[area.id]) continue;
     const crowd = Math.max(0, Math.min(MAX_PER_SQUARE, squareSlots(area, seed, scale, blocked).length * PER_SPOT, area.ring ? Math.ceil(Math.abs(ringArea(area.ring)) / GROUND_EACH) : Infinity, Math.floor(crowdAt?.[area.id] ?? 0)));
     let memory = memories?.get(area.id);
     if (memories && !memory) memories.set(area.id, (memory = squareMemory()));
@@ -393,7 +377,7 @@ export function squareOccupants<P extends { readonly id: string; readonly [detai
       if (memory) squarePlans(area, ids, seed, renderTick, scale, memory, blocked);
       continue;
     }
-    const poses = keepApart(squareLife(area, ids, seed, renderTick, scale, memory, blocked), (id) => byId.has(id));
+    const poses = squareSteps(area, ids, seed, scale, renderTick, id => byId.has(id), t => squareLife(area, ids, seed, t, scale, memory, blocked), blocked, memory);
     for (const pose of poses) emit(pose, byId.get(pose.id));
   }
 }
