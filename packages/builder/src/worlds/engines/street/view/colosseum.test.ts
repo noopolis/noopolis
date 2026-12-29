@@ -89,7 +89,7 @@ describe("the body in the scene", () => {
     const ground = open(arena) as typeof arena & { groundCut?: unknown };
     expect(ground.layers).toHaveLength(1); expect(ground.layers[0]!.mesh).not.toBe(mesh); expect(ground.stairs.index).toBe(0); expect(ground.stairs.at).not.toEqual(at); expect(ground.walls).toEqual([]); expect(ground.groundCut).toBeDefined();
     const names = ground.inside.labels.map(({ name }) => name);
-    expect(names).toContain("Spoliarium"); expect(names).toContain("Emperor's tunnel"); expect(names).not.toContain("Arena Floor");
+    expect(names).toContain("Spoliarium"); expect(names).toContain("Covered passage of Commodus"); expect(names).not.toContain("Arena Floor");
     const seats = open(floor("arena", 1)) as typeof ground;
     expect(seats.groundCut).toBeUndefined(); expect(seats.layers.length).toBeGreaterThan(1);
     colosseumDraw(map, scene({ open: { id: "arena", amount: 1, inside: { index: 0 } } })); expect(colosseumStands("rome")).toBe(true); expect(colosseumPeople(map, 720, camera)).toBeUndefined();

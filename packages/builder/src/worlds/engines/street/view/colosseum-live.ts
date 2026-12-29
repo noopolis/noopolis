@@ -5,7 +5,7 @@ import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { colosseumPeople, colosseumShell, sitterOf } from "../layout/colosseum-crowd.ts";
 import { FLOOR_HOLES } from "../layout/colosseum-ground.ts";
-import { ARENA_A, ARENA_B, HALF_A, HALF_B, SAND, TOP } from "../layout/colosseum-plan.ts";
+import { ARENA_A, ARENA_B, EMPEROR_SIDE, HALF_A, HALF_B, SAND, TOP } from "../layout/colosseum-plan.ts";
 import type { Point3 } from "../layout/street-path-types.ts";
 import { colosseumBody, type ColosseumBody } from "../three/colosseum-body.ts";
 import { drawStands, type DrawnStands } from "../three/pompeii-stands.ts";
@@ -71,13 +71,13 @@ type Sign = readonly [name: string, u: number, v: number, h: number];
 /** The names on the two opened floors, and where the rooms of the plan lie in the building. */
 const SIGNS: Readonly<Record<"ground" | "seats", readonly Sign[]>> = {
   ground: [
-    ["Emperor's gate", 0, 74, 7], ["Emperor's tunnel", 24.5, 40, 1], ["Gate of the giver of the games", 0, -74, 7], ["Gate of the parade", -90, 0, 7], ["Gate of the dead", 90, 0, 7],
+    ["Emperor's gate", 0, 74 * EMPEROR_SIDE, 7], ["Covered passage of Commodus", 24.5, 40, 1], ["Gate of the giver of the games", 0, -74 * EMPEROR_SIDE, 7], ["Gate of the parade", -90, 0, 7], ["Gate of the dead", 90, 0, 7],
     ["Great stairs: 36", -38, 52, 13], ["Stairs to the first rank", -15, 38, 7], ["Lifts for animals and people: 32", 27, -14, 0], ["Ramps for scenery: 20", 10, 9, 0],
     ["Tunnel to the gladiators' school", 60, 0, 0],
   ],
-  seats: [["Box of the giver of the games", 0, -27, 10], ["Senators", -36, 14, 6], ["First rank", 50, -24, 11], ["Second rank", 62, 32, 22], ["Women, under the colonnade", -70, -38, 46]],
+  seats: [["Box of the giver of the games", 0, -27 * EMPEROR_SIDE, 10], ["Senators", -36, 14, 6], ["First rank", 50, -24, 11], ["Second rank", 62, 32, 22], ["Women, under the colonnade", -70, -38, 46]],
 };
-const ROOMS: typeof SIGNS = { ground: [["Spoliarium", 47, 0, 1]], seats: [["Imperial Pulvinar", 0, 30, 7], ["Media Cavea", -56, 30, 20], ["Summa Cavea Porticus", 40, -62, 46]] };
+const ROOMS: typeof SIGNS = { ground: [["Spoliarium", 47, 0, 1]], seats: [["Imperial Pulvinar", 0, 27 * EMPEROR_SIDE, 10], ["Media Cavea", -56, 30, 20], ["Summa Cavea Porticus", 40, -62, 46]] };
 
 /** The outline of the arena and of the holes in the ground floor: there the ground of the city gives way. */
 function holeOf({ site }: ColosseumBody): CityMesh {

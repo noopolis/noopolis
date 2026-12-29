@@ -2,7 +2,7 @@
 // stairs, the stairs to the first rank and to the podium, the ring corridors, and the arena wall. The view cuts the walls
 // low near the arena and high near the outside. Places follow Golvin's plan; how high each flight climbs is inferred.
 import { ancientPaint, type CitySolids } from "../../../shared/layout/index.ts";
-import { drawEastHoles, EMPEROR_TRENCH, EAST_HOLES } from "./colosseum-below.ts";
+import { drawEastHoles, PASSAGE_TRENCH, EAST_HOLES } from "./colosseum-below.ts";
 import { inside, masonry, without, type Masonry, type Spot } from "./colosseum-masonry.ts";
 import { ARENA_DOORS, axes, BAYS, depthOf, GATE, ovalDepth, ovalPoint, PODIUM, SAND, type ColosseumSite } from "./colosseum-plan.ts";
 
@@ -46,7 +46,7 @@ export function radial({ axis, way }: Quarter, edge: number, depth: number): Spo
 export const cutAt = (depth: number): number => 2.2 + 4.2 * Math.min(1, Math.max(0, (RING_CORRIDOR - depth) / (RING_CORRIDOR - STAIR_END)));
 
 /** The holes in the floor that show what lies below it. */
-export const FLOOR_HOLES: readonly (readonly Spot[])[] = [...EAST_HOLES, ...EMPEROR_TRENCH];
+export const FLOOR_HOLES: readonly (readonly Spot[])[] = [...EAST_HOLES, ...PASSAGE_TRENCH];
 const open = (p: Spot): boolean => FLOOR_HOLES.some((hole) => inside(p, hole));
 
 export function drawColosseumGround(m: CitySolids, site: ColosseumSite): void {

@@ -16,13 +16,19 @@ export const BAYS = 80;
 export const TOP = 48.5, SAND = -1.3;
 
 /** Bays count from the east gate over the south: the four gates stand on the axes. */
-export const GATE = { dead: 0, emperor: 20, parade: 40, giver: 60 } as const;
+const SOUTH = 20, NORTH = 60;
+/** The side of the emperor is disputed. This constant alone moves his box, gate, seats and signs, and with them those of
+ * the giver of the games to the other side; the reasons are in docs/cities/rome/colosseum.md. */
+const EMPEROR: number = NORTH;
+export const GATE = { dead: 0, emperor: EMPEROR, parade: 40, giver: SOUTH + NORTH - EMPEROR };
+/** Which way the emperor's side lies on the short axis: 1 south, -1 north. */
+export const EMPEROR_SIDE = GATE.emperor === SOUTH ? 1 : -1;
 
-/** The number over a gate: they begin just east of the emperor's gate and run anticlockwise; the four gates have none. */
+/** The number over a gate: they begin just east of the south gate and run anticlockwise; the four gates have none. */
 export function gateNumber(bay: number): number | undefined {
   const i = ((bay % BAYS) + BAYS) % BAYS;
   if (i % 20 === 0) return undefined;
-  const steps = (GATE.emperor - i + BAYS) % BAYS;
+  const steps = (SOUTH - i + BAYS) % BAYS;
   return steps - Math.floor(steps / 20);
 }
 

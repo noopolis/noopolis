@@ -20,14 +20,14 @@ export const QUARTER_SIGNS: readonly Spot[] = [[1, 1], [-1, 1], [-1, -1], [1, -1
 /** All places of a list for one quarter, in the four quarters. */
 export const fourfold = (places: readonly Spot[]): readonly Spot[] => QUARTER_SIGNS.flatMap(([su, sv]) => places.map(([u, v]): Spot => [u * su, v * sv]));
 
-/** Holes in the ground floor over the hall and the rooms at the east end, and along the emperor's tunnel. */
+/** Holes in the ground floor over the hall and the rooms at the east end, and along the covered passage. */
 export const EAST_HOLES: readonly (readonly Spot[])[] = [
   [[42.6, -6.6], [58.3, -11], [61.2, -6.5], [61.2, 6.5], [58.3, 11], [42.6, 6.6]],
   [[61.2, -5], [74.6, -5], [74.6, 5], [61.2, 5]],
 ];
-/** The emperor's tunnel: a stair beside his box, then a passage south-east out of the building. */
-export const EMPEROR_STAIR: readonly [Spot, Spot] = [[8.7, 26.7], [19.6, 25.1]], EMPEROR_TUNNEL: readonly [Spot, Spot] = [[20, 24.9], [29.4, 57]];
-export const EMPEROR_TRENCH: readonly (readonly Spot[])[] = [[[8.4, 25.7], [19.6, 24.05], [20.9, 26], [8.7, 27.8]], [[19.2, 25.2], [20.9, 24.7], [26.5, 43.7], [24.8, 44.2]]];
+/** The covered passage in the south, called after Commodus: a stair beside the box, then south-east out of the building. */
+export const PASSAGE_STAIR: readonly [Spot, Spot] = [[8.7, 26.7], [19.6, 25.1]], COVERED_PASSAGE: readonly [Spot, Spot] = [[20, 24.9], [29.4, 57]];
+export const PASSAGE_TRENCH: readonly (readonly Spot[])[] = [[[8.4, 25.7], [19.6, 24.05], [20.9, 26], [8.7, 27.8]], [[19.2, 25.2], [20.9, 24.7], [26.5, 43.7], [24.8, 44.2]]];
 
 /** How far west the sand still lies on its boards; east of it the view is open. */
 export const DECK = -13;
@@ -95,12 +95,12 @@ function drawHall(w: Masonry, s: 1 | -1): void {
   }
 }
 
-/** The walls of the emperor's tunnel and the light that falls into the open part of it. */
+/** The walls of the covered passage and the light that falls into the open part of it. */
 function drawTunnel(w: Masonry): void {
-  const [a, b] = EMPEROR_TUNNEL, l = Math.hypot(b[0] - a[0], b[1] - a[1]), nu = (b[1] - a[1]) / l * 1.05, nv = -(b[0] - a[0]) / l * 1.05, FLOOR = -3.9;
+  const [a, b] = COVERED_PASSAGE, l = Math.hypot(b[0] - a[0], b[1] - a[1]), nu = (b[1] - a[1]) / l * 1.05, nv = -(b[0] - a[0]) / l * 1.05, FLOOR = -3.9;
   for (const k of [-1, 1]) w.wall([a[0] + nu * k, a[1] + nv * k], [b[0] + nu * k, b[1] + nv * k], .5, FLOOR, -.02, TUFA);
   w.flat([[a[0] - nu, a[1] - nv], [a[0] + nu, a[1] + nv], [b[0] + nu, b[1] + nv], [b[0] - nu, b[1] - nv]], FLOOR, TREAD, .9);
-  const [top, foot] = EMPEROR_STAIR;
+  const [top, foot] = PASSAGE_STAIR;
   w.flight([foot[0] - 1, foot[1] + .15], [top[0] + .8, top[1] - .1], 1.8, FLOOR, 0, TREAD, BRICK);
   for (const k of [-1, 1]) w.wall([top[0], top[1] + k * 1.15], [foot[0] + 1, foot[1] + k * 1.15], .4, FLOOR, -.02, TUFA);
 }
@@ -138,5 +138,5 @@ function drawDeck(w: Masonry): void {
 
 /** The edges of the holes in the ground floor: the thickness of its paving. */
 export function drawEastHoles(w: Masonry): void {
-  for (const hole of [...EAST_HOLES, ...EMPEROR_TRENCH]) hole.forEach((a, i) => { w.wall(a, hole[(i + 1) % hole.length]!, .06, -.9, 0, TREAD); });
+  for (const hole of [...EAST_HOLES, ...PASSAGE_TRENCH]) hole.forEach((a, i) => { w.wall(a, hole[(i + 1) % hole.length]!, .06, -.9, 0, TREAD); });
 }
