@@ -24,7 +24,8 @@ import type { StreetPose } from "../three/street-movement.ts";
 import { placeRiders } from "../layout/street-cycle-riders.ts";
 import { ROAD_Y } from "../layout/city-map-levels.ts";
 import type { StreetCut } from "./street-playback-types.ts";
-import { ancientWallBlock, outdoorAreas, parkDog, romanStroll, withoutShowSeats } from "./park-activity.ts";
+import { crowdRoom } from "./crowd-ground.ts";
+import { ancientWallBlock, outdoorAreas, parkDog, withoutShowSeats } from "./park-activity.ts";
 import { cutawayArea, enamelOf, populationVisuals } from "./street-walker-visuals.ts";
 import { bowlSpectators, colosseumStands } from "./bowl-spectators.ts";
 import { venueCulled } from "./venue-shell-cull.ts";
@@ -63,7 +64,7 @@ export interface WalkerFrameInput {
   readonly cycleLinks?: ArrayLike<number> | undefined;
   readonly progress?: number;
   readonly tickSeconds?: number | undefined;
-  /** Minute of the day, for the hours of a show. */
+  /** Minute of the day, for the hours of a show and how full the streets are. */
   readonly minute?: number | undefined;
   readonly recordedCohortMoving: number;
   readonly renderTick: number;
@@ -113,7 +114,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   const roads = city.carriageways?.length ? city.carriageways
     : city.streetPaths?.roads.length ? city.streetPaths.roads
     : city.streetPaths?.road.edges.map(edge => ({ points: [edge.from, edge.to], halfWidth: 2.4 })) ?? [];
-  const wallBlocked = ancientWallBlock(city), stroll = romanStroll(city, roads);
+  const wallBlocked = ancientWallBlock(city), walkRoom = crowdRoom(city);
   let room: ReturnType<typeof pavementRoom> | undefined;
   let roadBlock: ReturnType<typeof carriagewayBlock> | undefined;
   const offCarriageway = (x: number, z: number): boolean => (roadBlock ??= carriagewayBlock(roads))(x, z);
@@ -237,14 +238,14 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         : undefined;
       const formedWalkers = applyGroupFormations(walkers, street, corridorLookup);
       const staying = new Map<string, StreetPose>();
-      const reserved: { x: number; z: number }[] = [];
+      const reserved: { x: number; y?: number; z: number }[] = [], spots = new Set<number>();
       for (const pose of formedWalkers) {
         if (!pose.moving && !pose.inside && typeof pose["siteId"] === "string" && outdoorIds.has(pose["siteId"])) staying.set(pose.id, pose);
       }
       const squareBounds = visibleGroundBounds(camera, outdoor[0]?.y ?? 0.33, 12);
       squareOccupants(!colosseumStands(city.mapCity) && (minute === undefined || showIsOn(minute)) ? outdoor : noShow, staying.values(), crowd?.detail ? undefined : crowd?.at, seed, renderTick, street, squareBounds, (square, existing) => {
+        reserved.push(square);
         if (crowd?.detail) {
-          reserved.push(square);
           if (!speakers.has(square.id) && (square.activity === "talking" || square.activity === "listening")) square = { ...square, activity: "browsing" };
         }
         const group = existing ? walkerGroupColor(square.id, namedGroups) : (groupCycle[hashId(square.id) % groupCycle.length] ?? "blue");
@@ -261,8 +262,10 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         if (!at || at.length < 3) continue;
         const x = at[0]!, y = at[1]!, z = at[2]!;
         if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
-        if (crowd?.detail && !pose.inside) reserved.push({ x, z });
-        const named = !pose.id.includes(".");
+        const named = !pose.id.includes("."), here = Math.round(x * 20) * 1e6 + Math.round(z * 20);
+        // Of several unnamed people the run puts on one spot of a real street, one is drawn.
+        if (city.mapCity && !named && !pose.inside && spots.has(here)) continue;
+        if (!pose.inside && pose["mode"] !== "cycle" && !hidden?.(pose.id, x, z)) { reserved.push({ x, y, z }); spots.add(here); }
         const group = walkerGroupColor(pose.id, namedGroups);
         pushWalker(spot(x, y, z, pose.heading ?? 0, pose.stride ?? 0), group, pose.id, named, Boolean(pose.moving), pose,
           pose.groupSize ?? 1, Boolean(pose.guide), Boolean(pose.child));
@@ -365,8 +368,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const view = visibleGroundEdges(camera, groundY, 12);
         placeVisibleCrowd({
           index: idx,
-          bounds, wallBlocked, stroll: stroll(),
-          view,
+          bounds, wallBlocked, room: walkRoom(idx), others: reserved, minute, eye: eye?.eye, view,
           crowd: walkCrowd,
           walkLinks,
           recordedMoving: recordedCohortMoving,
@@ -375,11 +377,8 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           residentScale: street,
           openCutaway: openArea,
           maxTotal: Math.max(0, MAX_CROWD_DRAW - drawnWalkers),
-          emit: (at, group, id, moving, groupSize, guide, child) => {
-            const [dx, dz] = id.startsWith("crowd-at.") ? [0, 0] : surveyStep(city.mapCity ?? "", "walkShift", at[0]!, at[2]!);
-            pushWalker(spot(at[0]! + dx, at[1]!, at[2]! + dz, at[3]!, at[4]!), group, id, false, moving, undefined, groupSize ?? 1, Boolean(guide), Boolean(child),
-              moving ? undefined : (groupSize ?? 1) > 1 ? "talking" : "browsing");
-          },
+          emit: (at, group, id, moving, groupSize, guide, child) => pushWalker(at, group, id, false, moving, undefined, groupSize ?? 1, Boolean(guide),
+            Boolean(child), moving ? undefined : (groupSize ?? 1) > 1 ? "talking" : "browsing"),
         });
       }
 

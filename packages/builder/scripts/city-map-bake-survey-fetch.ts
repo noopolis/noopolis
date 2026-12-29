@@ -11,6 +11,7 @@ import { decodeCityMap } from "../src/worlds/engines/street/layout/city-map-data
 import { CITY_UNIT, type CityMapFile } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import type { SettledMap } from "../src/worlds/engines/street/layout/city-map-settled.ts";
 import { fetchYards } from "./city-map-bake-survey-fetch-yards.ts";
+import { surfaceFeatures, SURFACE_QUERY, type OpenWay } from "./city-map-bake-survey-surfaces.ts";
 import { DRIVABLE_WAYS, wayHalfWidth } from "../src/worlds/engines/street/layout/city-map-way-width.ts";
 
 const SERVICE = "https://gdi.berlin.de/services/wfs/";
@@ -60,7 +61,7 @@ async function page(layer: string, bbox: string, start: number): Promise<Page> {
   }
 }
 
-interface Found { tags: Record<string, string>; lat?: number; lon?: number; center?: { lat: number; lon: number }; geometry?: { lat: number; lon: number }[] }
+interface Found extends OpenWay { tags: Record<string, string>; lat?: number; lon?: number; center?: { lat: number; lon: number }; geometry?: { lat: number; lon: number }[] }
 async function ask(bbox: string, query: string): Promise<Found[]> {
   const data = `[out:json][timeout:120][bbox:${bbox}];${query}`;
   for (const url of OPEN_MAP) {
@@ -101,6 +102,11 @@ if (process.argv[1]?.endsWith("city-map-bake-survey-fetch.ts")) {
     const features = await openMap(bbox);
     await writeFile(join(folder, "map_extras.json"), JSON.stringify({ type: "FeatureCollection", features }));
     console.log("map_extras", features.length);
+  }
+  if (!existsSync(join(folder, "map_surfaces.json"))) {
+    const features = surfaceFeatures(await ask(bbox, SURFACE_QUERY));
+    await writeFile(join(folder, "map_surfaces.json"), JSON.stringify({ type: "FeatureCollection", features }));
+    console.log("map_surfaces", features.length);
   }
   // The map's own roads as a layer of the same folder: city-map-trace-photo.py looks at them where the survey has none.
   const plane = cityProjection(city.map.origin), read = async (name: string): Promise<unknown> => JSON.parse(await readFile(join("packages/registry/cities", id, name), "utf8"));
