@@ -84,18 +84,24 @@ export function tuckedIn(draw: PersonCharacterDraw, sleep: BedMotion): PersonCha
 export function poseResident(dst: Int16Array, draw: PersonCharacterDraw, taller: boolean): number {
   const bind = taller ? tall : small;
   const targets = draw.targets ?? rigTargets(draw.rest, draw.pose, draw.surfaces);
-  const scale = draw.legs / (bind.hip.y - bind.heel.y), point = (p: Triple) => toBody(p).divideScalar(scale);
+  // The fallback chair pose is scaled to its bounds. The resident keeps two
+  // rigid links. A deep sofa needs enough calf length to reach the floor.
+  const cushion = targets.sofa !== undefined || targets.front !== undefined;
+  const mattress = !cushion && (targets.floor ?? 0) > 0;
+  const scale = targets.kind === "seated" ? (cushion && !taller ? .9 : 1 / 1.2) : draw.legs / (bind.hip.y - bind.heel.y);
+  const point = (p: Triple) => toBody(p).divideScalar(scale);
   const hips = point(targets.pelvis), pelvis = axes(targets.pelvisFrame), chest = axes(targets.chestFrame), head = axes(targets.headFrame);
   const root = joint(0, bind.hip.y, bind.hip.z);
   const leaving = targets.kind === "seated" ? 1 - smooth(.02, .98, targets.settled ?? 1) : 0;
   const seated = hips.clone();
   const turn = new Quaternion();
   if (targets.kind === "seated") {
-    const cushion = targets.sofa !== undefined || targets.front !== undefined;
-    hips.y = (targets.seat ?? 0) / scale + (cushion ? .176 : .154);
-    // Sit towards the front edge so the calf can drop past the cushion.
-    hips.z = cushion ? (targets.front ?? targets.sofa!.front) / scale + .035
-      : (targets.floor ?? 0) > 0 ? .266 : .175;
+    // Heights from the hip joint to the underside of the bent thigh. The
+    // support plane is offset from the old seated skeleton on each fixture.
+    const support = cushion ? (taller ? .143 : .115) : mattress ? (taller ? .102 : .075) : (taller ? .116 : .079);
+    hips.y = (targets.seat ?? 0) / scale + support;
+    const front = (targets.front ?? targets.sofa?.front ?? 0) / scale;
+    hips.z = cushion ? front - (taller ? .30 : .286) : mattress ? -.025 : -.118;
     if (targets.stand && targets.facing) {
       const at = point(targets.stand);
       at.y = (targets.floor ?? 0) / scale + bind.hip.y;
@@ -149,7 +155,7 @@ export function poseResident(dst: Int16Array, draw: PersonCharacterDraw, taller:
     let foot = aim(heel, heel.clone().add(joint(0, -.048, .166)), f, point(leg.tip));
     if (targets.kind === "seated" || targets.kind === "standing" && draw.held) {
       if (targets.kind === "seated") {
-        f.z = h.z + thigh.distanceTo(knee) - .032;
+        f.z = h.z + thigh.distanceTo(knee) + (mattress ? .045 : cushion ? -.046 : .006);
         f.x = h.x + sign * .032;
         if (leaving) f.lerp(joint(sign * .047, 0, .023).applyQuaternion(turn).add(h), leaving);
       }

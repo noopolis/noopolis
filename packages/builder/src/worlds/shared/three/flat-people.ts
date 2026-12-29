@@ -1,3 +1,4 @@
+import type { BodyTraffic } from "./body-parts.ts";
 import { DataTexture, NearestFilter, RGBAIntegerFormat, ShortType, type IUniform, type Object3D, type RawShaderMaterial, type WebGLRenderer } from "three";
 import { loadResidentBody } from "./library/index.ts";
 import { clothes, Spectacles } from "./flat-apparel.ts";
@@ -77,7 +78,9 @@ export class FlatPeople {
     this.requested.clear(); this.shown.clear();
     return items.filter(item => {
       const draw = item.character;
-      if (!draw || !((item.roomLight ?? 0) & 4)) return true;
+      if (!((item.roomLight ?? 0) & 4)) return true;
+      // Props share the fallback skin and its grip, not the resident's joints.
+      if (!draw) return !this.shown.has((item as BodyTraffic).id ?? "");
       if (this.shown.has(draw.id)) return false;
       const build = wardrobe.get(draw.character);
       if (!build) return true;

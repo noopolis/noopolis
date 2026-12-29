@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { RawShaderMaterial, type Mesh, type Object3D } from "three";
+import { Quaternion, RawShaderMaterial, Vector3, type Mesh, type Object3D } from "three";
 import { bedMotion, sleeperMatrices, linenAt, restLegLength, restSkeleton, type LinenPlan, type PlacedFixture, type Triple } from "../layout/index.ts";
 import { atCounter, cooking, washing, worktop } from "./flat-hands.ts";
 import { poseResident, tuckedIn } from "./flat-rig.ts";
@@ -133,6 +133,33 @@ test("seated soles stay parallel to the floor at both chair and sofa heights", (
       assert.deepEqual([...data.slice(first, first + 4)], [0, 0, 0, 32767]);
       const sole = (data[first + 5]! * 4 / 32767 - (tall ? .003 : 0)) * scale;
       assert.ok(Math.abs(sole - floor) < .0002);
+    }
+  }
+});
+
+test("both hips stay over the seat and both thighs reach a bent knee", () => {
+  const rest = restSkeleton("seated", measures);
+  for (const tall of [false, true]) for (const [floor, lip, depth] of [
+    [.035, .246, .52], [-.011667, .09, .42], [-.028333, .231, .47],
+  ] as const) {
+    const data = new Int16Array(67 * 8);
+    const surfaces = { floor, seat: .305, ...(lip === .231 && { front: .23 / 1.2, back: .2 }) };
+    const scale = poseResident(data, { ...actor.character!, rest, surfaces }, tall) * 1.2;
+    const posed = (bone: number, x: number, y: number, z: number) => {
+      const row = (i: number) => data[bone * 8 + i]! / 32767;
+      const rotation = new Quaternion(row(0), row(1), row(2), row(3)).normalize();
+      return new Vector3(x, y, z).applyQuaternion(rotation)
+        .add(new Vector3(row(4), row(5), row(6)).multiplyScalar(4)).multiplyScalar(scale);
+    };
+    for (const sign of [-1, 1]) {
+      const b = sign > 0 ? 59 : 62;
+      const hip = tall ? posed(b, sign * .109, .92, -.033) : posed(b, sign * .1, .85, -.008);
+      const knee = tall ? posed(b + 1, sign * .151, .501, .001) : posed(b + 1, sign * .125, .463, .027);
+      const ankle = tall ? posed(b + 2, sign * .195, .071, -.01) : posed(b + 2, sign * .168, .07, .005);
+      assert.ok(lip - hip.z > .1 && lip - hip.z < depth - .1);
+      const thigh = hip.sub(knee), calf = ankle.sub(knee);
+      assert.ok(Math.abs(Math.asin(thigh.y / thigh.length())) < Math.PI / 12);
+      assert.ok(Math.abs(thigh.angleTo(calf) - Math.PI / 2) < Math.PI / 12);
     }
   }
 });
