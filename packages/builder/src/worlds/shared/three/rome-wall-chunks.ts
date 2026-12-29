@@ -33,7 +33,7 @@ vec3 romeWeather(vec3 c, vec2 p, float seed, float top, float fp) {
   return mix(c, vec3(.40, .36, .30), .55 * (1. - smoothstep(.0, .10 + .25 * wet, p.y)));
 }
 // Kiln red is quieter on a weathered wall than in the palette.
-vec3 romeClay(vec3 paint) { return mix(paint, dot(paint, vec3(.299, .587, .114)) * vec3(1.17, .985, .80), .70) * 1.62; }
+vec3 romeClay(vec3 paint) { return mix(paint, dot(paint, vec3(.299, .587, .114)) * vec3(1.17, .985, .80), .70) * 1.48; }
 // Old tufa in the open air turns from yellow to a greyish brown.
 vec3 romeDry(vec3 c) { return mix(c, dot(c, vec3(.299, .587, .114)) * vec3(1.10, 1., .84), .6); }
 // Facing bricks about 26 cm long in courses under 6 cm, sunk dirty joints. From twenty metres the courses are gone and what
@@ -44,9 +44,9 @@ vec3 romeBrick(vec3 paint, vec2 p, float seed, float fp) {
   float big = texture(ancientTile, p * vec2(.055, .047) + o).g, part = texture(ancientTile, p * vec2(.16, .21) + o.yx).g, small = texture(ancientTile, p * .62 + o).g;
   // A repair in other bricks, with a ragged edge.
   float mend = smoothstep(.56, .62, big * .6 + part * .4 + .10 * (small - .5));
-  vec3 wall = mix(clay, clay * vec3(.93, .90, .87), mend) * max(1. + 1.05 * (big - .49) + .70 * (part - .49) + .45 * (small - .49), .4);
+  vec3 wall = mix(clay, clay * vec3(.93, .90, .87), mend) * max(1. + .72 * (big - .49) + .50 * (part - .49) + .40 * (small - .49), .5);
   // Rain and soot ran down it for a hundred years.
-  wall *= 1. - .30 * smoothstep(.50, .68, texture(ancientTile, vec2(p.x * .43 + o.y, p.y * .035)).g) * (.5 + part);
+  wall *= 1. - .17 * smoothstep(.50, .72, texture(ancientTile, vec2(p.x * .43 + o.y, p.y * .035)).g) * (.5 + part);
   wall = mix(wall, dot(wall, vec3(.333)) * vec3(1.10, 1.0, .88), .60 * smoothstep(.50, .66, part));
   float band = mod(p.y, .42);
   // One brick wall in eight has bands of small tufa blocks (opus vittatum mixtum).
@@ -142,16 +142,19 @@ bool romeKerb(vec3 c) {
   vec2 hue = c.rb / max(c.g, .001);
   return all(lessThan(abs(hue - vec2(${ROME_KERB_HUES[0].join(", ")})), vec2(.002))) || all(lessThan(abs(hue - vec2(${ROME_KERB_HUES[1].join(", ")})), vec2(.002)));
 }
+// Lawns and beds that stand on the models: dark at the end of summer, dry in patches, as on the ground.
+bool romeGreen(vec3 c) { return c.g > max(c.r, c.b) * 1.08; }
+vec3 romeLawn(vec3 p) { return mix(vec3(.225, .29, .12), vec3(.40, .38, .215), .75 * smoothstep(.44, .70, texture(ancientTile, p.xz * .065).g)) * (.62 + .76 * texture(ancientTile, p.xz * .24).g); }
 vec3 romeModel(vec3 c, vec3 p, vec3 N) {
   float fp = length(fwidth(p)), luma = dot(c, vec3(.299, .587, .114));
   bool clayRed = c.r > c.g * 1.12 && c.r > c.b * 1.25;
   if (N.y > .3 && clayRed) return romeTop(c, p, N, fp);
   // From below one sees the boards that carry the tiles.
   if (N.y < -.3 && clayRed) return vec3(.23, .165, .115) * (.75 + .5 * texture(ancientTile, p.xz * vec2(1.7, .9)).g);
-  if (N.y > .6 && c.g > max(c.r, c.b) * 1.08) return mix(vec3(.225, .29, .12), vec3(.40, .38, .215), .75 * smoothstep(.44, .70, texture(ancientTile, p.xz * .065).g)) * (.62 + .76 * texture(ancientTile, p.xz * .24).g);
+  if (N.y > .6 && romeGreen(c)) return romeLawn(p);
   if (romeKerb(c)) {
     float along = dot(p.xz, abs(N.x) > abs(N.z) ? vec2(0., 1.) : vec2(1., 0.)), stone = floor(along / .38);
-    return c * vec3(.565, .565, .58) * (.80 + .30 * hash(vec2(stone, 7.)) + .30 * texture(ancientTile, p.xz * .24 + p.y).g - .15);
+    return c * vec3(.565, .565, .58) * (.86 + .18 * hash(vec2(stone, 7.)) + .30 * texture(ancientTile, p.xz * .24 + p.y).g - .15);
   }
   if (abs(N.y) > .3 || fp > .34 || luma < .30 || c.r < c.g * 1.24 || c.r < c.b * 1.5) return ancientModelSurface(c, p, N);
   vec2 uv = vec2(romeAcross(p, N), p.y);

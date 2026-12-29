@@ -34,16 +34,19 @@ All textures are procedurally synthesized in `packages/builder/src/worlds/shared
 
 #### Rome in the detailed look
 
-Sizes and tones were measured on photographs of the Via Appia, the Via Sacra, the streets of Ostia and standing garden walls
-(sRGB, in open shade or thin sun). The other looks keep the table above.
+Sizes and tones were measured on 52 photographs of standing Roman remains and of rebuilt Roman roofs and gardens. One
+fit over all of them takes the light of each day out, so the tones below (sRGB) are those of one common light. Lightness
+of two surfaces is compared inside one picture. The other looks keep the table above.
 
-| Part | Measured | Drawn (`rome-ground-chunks.ts`, `rome-wall-chunks.ts`) |
+| Part | Measured | Drawn (`rome-roofs.ts`, `rome-roof-chunks.ts`, `rome-ground-chunks.ts`, `rome-wall-chunks.ts`) |
 |---|---|---|
-| Basalt street | Blocks of 45 to 65 cm, joints of 2 to 3 cm filled with dust, mean tone about 110, 103, 91 | One rounded polygon a block, slightly domed and worn, dark dusty joints, two pale wheel tracks, wet shine only in rain |
-| Kerbs and walks | Travertine and trodden earth, about 143, 135, 121 | Kerb blocks of 0.6 to 1.1 m, slabs with wide joints |
-| Open ground | Trodden pozzolana, about 172, 164, 148 | Paths, cart tracks, stones, damp and grass at wall feet; no single flat tone |
+| Roofs | Flat tiles of 46 by 60 cm under round cover tiles, mean tone 184, 140, 108, each tile another ochre, red or brown | A house the map gives no pitch gets a tiled roof of 21 degrees: hipped, or round a court two slopes with the larger one into the court. One in ten stays a terrace of lime and crushed tile. The rows lie as the vertex colour says, so they do not shake |
+| Basalt street | Blocks of 45 to 65 cm, joints of 2 to 3 cm, mean tone 121, 120, 117 | One rounded polygon a block, domed and worn, no two alike. Earth fills the joints first, then buries the low blocks. Two pale wheel tracks, wet shine only in rain |
+| Kerbs and walks | Old travertine, 116, 112, 105: 0.3 to 1.2 times as light as the basalt beside it | Kerb blocks of 0.9 m, slabs with wide joints, earth over parts of them, moss in the joints |
+| Open ground | Trodden earth, 135, 126, 113: 0.5 to 1.2 times as light as basalt | Paths, stones with their own small shade, damp, and dry grass only where nobody walks |
+| Brick | 168, 139, 113; courses under 6 cm that go at about 20 m; stains and repairs of 1 to 5 m carry the picture | Courses with sunk dark joints near by, repairs, rain runs, soot under the eaves and dirt at the foot. No white band in every storey |
 | Garden walls | Plaster over brick and tufa under a tile coping | One of three builds a wall (plaster, tufa net work, brick) with a socle, stains and places where the plaster fell |
-| Plain house fronts | Brick, tufa and brick bands, or plaster with a red socle | Open shops or doors in long blank walls, slit windows, frames of brick, timber or stone |
+| Plain house fronts | Doors stand 40 to 60 cm deep in the wall, frames of stone, a small window over the shop door, arches of upright brick | Shops with a straight lintel and that window in two houses of three, arches in the rest. Doors and boards stand back in the shade of the opening |
 
 Awnings, jars, benches and boards before the shops are instanced (`rome-street-dressing.ts`) and stand where the front
 shader opens a shop (`openShop` mirrors it).

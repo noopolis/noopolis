@@ -86,7 +86,7 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
     // Earth lies thick in some places and hides whole joints; a little moss grows where nothing rolls.
     float lie=noise(p*.42+11.)*.65+noise(p*1.7+3.)*.35+.10*(texture(ancientTile,p*2.9).r-.5)-.14*rut;
     // It fills the joints first, then the low stones, and the high ones stand out of it.
-    float buried=smoothstep(0.,.10,lie*1.45-.62-.34*dome*(.55+.45*tone))*seen;
+    float buried=smoothstep(0.,.10,lie*1.45-.74-.34*dome*(.55+.45*tone))*seen;
     c=mix(c,sand*.92*(.86+.5*(texture(ancientTile,p*2.1).g-.3)),buried*.86);
     c=mix(c,vec3(.185,.205,.125)*(.7+.6*near.g),smoothstep(.58,.78,noise(p*.9+31.))*max(seam,shoulder*.6)*.6*(1.-rut));
     romeN=normalize(vec3(way.x*worn*.20*lines+(tone-.5)*.07*seen,1.,way.y*worn*.20*lines+(warm-.5)*.07*seen));
@@ -112,7 +112,7 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
   // Trodden earth: pale where people walk, darker and stony beside it, dry grass where nobody does.
   float slope=clamp(1.-up.y,0.,1.),close=sharp(.16,px);
   // Paths and yards are the same soil, only trodden paler.
-  c=mix(c,vec3(dot(c,vec3(.299,.587,.114)))*vec3(1.045,.995,.945),.80)*mix(1.,.57/max(grey,.57),.8)*.515;
+  c=mix(c,vec3(dot(c,vec3(.299,.587,.114)))*vec3(1.055,.995,.925),.80)*mix(1.,.57/max(grey,.57),.8)*.67;
   float a=noise(p*.085)+.35*noise(p*.31),trail=1.-smoothstep(.035,.10,abs(a-.68)),wide=noise(p*.043+7.);
   vec3 soil=c*mix(vec3(.73,.70,.655),vec3(.93,.91,.88),smoothstep(.28,.74,wide+.4*mottle));
   soil*=1.+.24*mottle+.26*grit;
@@ -123,7 +123,7 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
   float tuft=noise(p*2.1)*.55+noise(p*6.3)*.45,meadow=smoothstep(.62,.84,noise(p*.13+3.)+.25*(wide-.5)-.45*trail);
   float grass=meadow*mix(.55,smoothstep(.40,.62,tuft),sharp(.5,px))*(code<.5?1.:.6)*(1.-smoothstep(.16,.36,slope));
   float blade=texture(ancientTile,p*vec2(3.1,2.6)).g;
-  vec3 green=mix(vec3(.27,.30,.145),vec3(.40,.375,.235),noise(p*.6))*(.72+.55*mix(.5,blade,close));
+  vec3 green=mix(vec3(.25,.262,.15),vec3(.37,.345,.235),noise(p*.6))*(.72+.55*mix(.5,blade,close));
   // Stones and grit of the street, single ones from near.
   soil*=1.+.30*(texture(ancientTile,p*3.3).r-.5)*close;
   c=mix(soil,green,grass*.82);
