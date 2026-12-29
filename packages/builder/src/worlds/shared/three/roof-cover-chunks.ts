@@ -67,9 +67,14 @@ vec3 cityRoof(vec3 base){
 
 export const roofCoverChunk = `flat in float roofCover;
 flat in vec2 roofLay;
-uniform sampler2D roofPhotoMap;
-uniform vec4 roofPhotoFrame;
-uniform float roofPhotoFade;
+uniform sampler2D roofPhotoMap0;
+uniform sampler2D roofPhotoMap1;
+uniform sampler2D roofPhotoMap2;
+uniform sampler2D roofPhotoMap3;
+uniform sampler2D roofPhotoMap4;
+uniform sampler2D roofPhotoMap5;
+uniform vec4 roofPhotoFrames[6];
+uniform float roofPhotoFades[6];
 ${cityRoofChunk}
 float roofHash(vec2 c){
   vec3 h=fract(vec3(c.xyx)*vec3(.1031,.1030,.0973));
@@ -81,23 +86,29 @@ float roofNoise(vec2 q){
   vec2 i=floor(q),f=fract(q),w=f*f*(3.-2.*f);
   return mix(mix(roofHash(i),roofHash(i+vec2(1.,0.)),w.x),mix(roofHash(i+vec2(0.,1.)),roofHash(i+1.),w.x),w.y);
 }
-// Blends orthorectified, de-lit roof photo detail onto real roof planes in Detailed look (0 effect when roofPhotoFade == 0).
-// Strictly gated off vertical walls (nY <= 0.24 or steep cheek tilt) so roof picture colour never runs down any wall.
+// Samples up to 6 whole-house roof photo tiles (each house belongs to exactly one tile inside its padded box,
+// so no tile border ever cuts through a roof). Strictly gated off vertical walls (nY <= 0.24).
+vec4 sampleRoofPhoto(vec3 p,float nY){
+  if(nY<=.24)return vec4(0.);
+  vec4 best=vec4(0.);
+  vec2 ruv; vec4 s; float a;
+  if(roofPhotoFades[0]>.001){ruv=(p.xz-roofPhotoFrames[0].xy)*roofPhotoFrames[0].zw;if(ruv.x>.001&&ruv.x<.999&&ruv.y>.001&&ruv.y<.999){s=texture(roofPhotoMap0,ruv);a=s.a*roofPhotoFades[0];if(a>best.a)best=vec4(s.rgb,a);}}
+  if(roofPhotoFades[1]>.001){ruv=(p.xz-roofPhotoFrames[1].xy)*roofPhotoFrames[1].zw;if(ruv.x>.001&&ruv.x<.999&&ruv.y>.001&&ruv.y<.999){s=texture(roofPhotoMap1,ruv);a=s.a*roofPhotoFades[1];if(a>best.a)best=vec4(s.rgb,a);}}
+  if(roofPhotoFades[2]>.001){ruv=(p.xz-roofPhotoFrames[2].xy)*roofPhotoFrames[2].zw;if(ruv.x>.001&&ruv.x<.999&&ruv.y>.001&&ruv.y<.999){s=texture(roofPhotoMap2,ruv);a=s.a*roofPhotoFades[2];if(a>best.a)best=vec4(s.rgb,a);}}
+  if(roofPhotoFades[3]>.001){ruv=(p.xz-roofPhotoFrames[3].xy)*roofPhotoFrames[3].zw;if(ruv.x>.001&&ruv.x<.999&&ruv.y>.001&&ruv.y<.999){s=texture(roofPhotoMap3,ruv);a=s.a*roofPhotoFades[3];if(a>best.a)best=vec4(s.rgb,a);}}
+  if(roofPhotoFades[4]>.001){ruv=(p.xz-roofPhotoFrames[4].xy)*roofPhotoFrames[4].zw;if(ruv.x>.001&&ruv.x<.999&&ruv.y>.001&&ruv.y<.999){s=texture(roofPhotoMap4,ruv);a=s.a*roofPhotoFades[4];if(a>best.a)best=vec4(s.rgb,a);}}
+  if(roofPhotoFades[5]>.001){ruv=(p.xz-roofPhotoFrames[5].xy)*roofPhotoFrames[5].zw;if(ruv.x>.001&&ruv.x<.999&&ruv.y>.001&&ruv.y<.999){s=texture(roofPhotoMap5,ruv);a=s.a*roofPhotoFades[5];if(a>best.a)best=vec4(s.rgb,a);}}
+  best.a*=smoothstep(.24,.44,nY);
+  return best;
+}
+// Blends orthorectified, de-lit roof photo detail onto real roof planes in Detailed look (0 effect when inactive).
 // At close range (60-80 m), mixes zero-mean slope-aligned tile courses, slate joints, zinc seams, and flat granule grain
 // so steep slopes show clear rows of tiles and flat roofs show crisp matte texture without enlarging the 2048 texture.
-float roofPhotoTileMask(vec3 p,float nY){
-  if(roofPhotoFade<=.001||nY<=.24)return 0.;
-  vec2 ruv=(p.xz-roofPhotoFrame.xy)*roofPhotoFrame.zw;
-  if(ruv.x<=.001||ruv.x>=.999||ruv.y<=.001||ruv.y>=.999)return 0.;
-  float edge=smoothstep(0.,.018,min(min(ruv.x,1.-ruv.x),min(ruv.y,1.-ruv.y)));
-  return roofPhotoFade*edge*smoothstep(.24,.44,nY);
-}
 vec3 roofPhotoBlend(vec3 proc,vec3 base,vec3 p,float tilt,float nY,float cover,float near,float s,float t,float fs,float ft){
-  float tileW=roofPhotoTileMask(p,nY)*(1.-smoothstep(2.6,3.6,tilt));
-  if(tileW<=.001)return proc;
-  vec2 ruv=(p.xz-roofPhotoFrame.xy)*roofPhotoFrame.zw;
-  vec4 rp=texture(roofPhotoMap,ruv);
-  float w=tileW*rp.a;
+  float slopeGate=1.-smoothstep(2.6,3.6,tilt);
+  if(slopeGate<=.001||nY<=.24)return proc;
+  vec4 rp=sampleRoofPhoto(p,nY);
+  float w=rp.a*slopeGate;
   if(w<=.001)return proc;
   vec3 photoCol=rp.rgb;
   if(cover<4.5){
@@ -132,10 +143,7 @@ vec3 roofPhotoBlend(vec3 proc,vec3 base,vec3 p,float tilt,float nY,float cover,f
 // zinc (cover 4) and glass skylights (cover 5, low chroma) above 0.76, never on clay tiles.
 vec3 roofPhotoShade(vec3 baseShaded,vec3 matShaded,vec3 ink,vec3 p,float nY,float cover,float shadowVis){
   if(cover<.5||cover>5.5)return matShaded;
-  float rpw=roofPhotoTileMask(p,nY);
-  if(rpw<=.001)return matShaded;
-  vec2 ruv=(p.xz-roofPhotoFrame.xy)*roofPhotoFrame.zw;
-  float w=rpw*texture(roofPhotoMap,ruv).a;
+  float w=sampleRoofPhoto(p,nY).a;
   if(w<=.001)return matShaded;
   vec3 outCol=mix(matShaded,baseShaded,w);
   if(cover>3.5){

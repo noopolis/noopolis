@@ -45,8 +45,8 @@ function pushBox(
 
 function buildStackModel(): Float32Array {
   const out: number[] = [];
-  // Brick/plaster shaft extending slightly below y=0 so chimneys seat cleanly into sloped roofs.
-  pushBox(out, -0.46, 0.46, -0.18, 0.82, -0.46, 0.46, 1, 1.0);
+  // Brick/plaster shaft seated directly onto y=0 (stage3 seats y_m flush on drawn roof triangles).
+  pushBox(out, -0.46, 0.46, 0.0, 0.82, -0.46, 0.46, 1, 1.0);
   // Overhanging coping cap.
   pushBox(out, -0.52, 0.52, 0.80, 0.90, -0.52, 0.52, 2, 1.0);
   // Twin flue pots on top.
@@ -99,8 +99,8 @@ function buildTerraceModel(): Float32Array {
 
 function buildBoxModel(): Float32Array {
   const out: number[] = [];
-  // Main enclosure / dormer cheeks (extends -0.20 below y=0 so dormers seat cleanly into pitched slopes).
-  pushBox(out, -0.47, 0.47, -0.20, 0.88, -0.47, 0.47, 1, 1.0);
+  // Main enclosure / dormer cheeks seated directly onto y=0.
+  pushBox(out, -0.47, 0.47, 0.0, 0.88, -0.47, 0.47, 1, 1.0);
   // Overhanging top cap / dormer flat roof (slot 2).
   pushBox(out, -0.52, 0.52, 0.86, 1.00, -0.51, 0.54, 2, 1.0);
   // Top recessed vent / cap detail (slot 3).
@@ -123,6 +123,29 @@ function buildTrimModel(): Float32Array {
   pushQuad(out, [0.5, 0.0, 0.50], [0.5, 0.0, -0.50], [0.5, 1.0, -0.32], [0.5, 1.0, 0.32], 1, 0.90);
   pushQuad(out, [-0.5, 0.0, -0.50], [-0.5, 0.0, 0.50], [-0.5, 1.0, 0.32], [-0.5, 1.0, -0.32], 1, 0.90);
   return new Float32Array(out);
+}
+
+export const ROOF_PHOTO_SLOTS = 6;
+
+export interface RoofPhotoUniforms<T = unknown> {
+  readonly roofPhotoMap0: { value: T | null };
+  readonly roofPhotoMap1: { value: T | null };
+  readonly roofPhotoMap2: { value: T | null };
+  readonly roofPhotoMap3: { value: T | null };
+  readonly roofPhotoMap4: { value: T | null };
+  readonly roofPhotoMap5: { value: T | null };
+  readonly roofPhotoFrames: { value: Float32Array };
+  readonly roofPhotoFades: { value: Float32Array };
+}
+
+export function createRoofPhotoUniforms<T = unknown>(): RoofPhotoUniforms<T> {
+  const frames = new Float32Array(ROOF_PHOTO_SLOTS * 4);
+  for (let i = 0; i < ROOF_PHOTO_SLOTS; i++) { frames[i * 4 + 2] = 1; frames[i * 4 + 3] = 1; }
+  return {
+    roofPhotoMap0: { value: null }, roofPhotoMap1: { value: null }, roofPhotoMap2: { value: null },
+    roofPhotoMap3: { value: null }, roofPhotoMap4: { value: null }, roofPhotoMap5: { value: null },
+    roofPhotoFrames: { value: frames }, roofPhotoFades: { value: new Float32Array(ROOF_PHOTO_SLOTS) },
+  };
 }
 
 /** Shared roof body model templates (5 models covering all 6 body classes plus ridge caps and eave gutters). */

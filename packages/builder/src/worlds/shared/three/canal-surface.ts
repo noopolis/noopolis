@@ -12,6 +12,7 @@ import type { SceneFrame } from "./scene-frame.ts";
 import { streetTexture } from "./street-texture.ts";
 import { phoneTier, qualityProfile } from "./quality.ts";
 import { HouseColorSurface } from "./house-colors.ts";
+import { createRoofPhotoUniforms } from "./roof-photo-models.ts";
 import type { RoofPhotoSurface, RoofPhotoUniforms } from "./roof-photos.ts";
 import { ShopSurface } from "./shop-surface.ts";
 import type { TileProps } from "./tile-props.ts";
@@ -69,9 +70,10 @@ function viewFocusXZ(view: AxisView): readonly [number, number] {
 const EMPTY_BODIES: readonly BufferGeometry[] = [];
 
 class LazyRoofPhotos {
-  readonly uniforms: RoofPhotoUniforms = { roofPhotoMap: { value: null }, roofPhotoFrame: { value: [0, 0, 1, 1] }, roofPhotoFade: { value: 0 } };
+  readonly uniforms: RoofPhotoUniforms = createRoofPhotoUniforms<Texture>();
   private surface: RoofPhotoSurface | null = null;
   private loading = false;
+  private failed = false;
   private disposed = false;
 
   get generation(): number { return this.surface?.generation ?? 0; }
@@ -81,7 +83,7 @@ class LazyRoofPhotos {
 
   update(frame: SceneFrame, look: RenderLook, renderer: WebGLRenderer): void {
     if (this.surface) { this.surface.update(frame, look, renderer); return; }
-    if (this.loading || this.disposed || look !== "detailed" || phoneTier() || qualityProfile().tier === "low" || !frame.backdrop?.roofPhotos) return;
+    if (this.loading || this.failed || this.disposed || look !== "detailed" || phoneTier() || qualityProfile().tier === "low" || !frame.backdrop?.roofPhotos) return;
     this.loading = true;
     void import("./roof-photos.ts")
       .then(({ RoofPhotoSurface }) => {
@@ -89,6 +91,7 @@ class LazyRoofPhotos {
         this.surface = new RoofPhotoSurface(this.uniforms);
         this.surface.update(frame, look, renderer);
       })
+      .catch(() => { this.failed = true; })
       .finally(() => { this.loading = false; });
   }
 

@@ -1,9 +1,10 @@
-// Streamed Detailed-look aerial roof photo + batched 3D roof bodies (chimneys, dormers, terraces,
+// Streamed Detailed-look aerial roof photos + batched 3D roof bodies (chimneys, dormers, terraces,
 // machines, skylights, solar panels, ridges, gutters) for Amsterdam. Asks once a frame (like
-// city-yard-tiles.ts), loads 0 bytes on phones or in Default/Pixel looks or other cities, fades
-// smoothly by camera distance, uses 0 extra draw calls for the roof photo and at most 1 main +
-// 1 shadow draw call for all 3D bodies instantiated from 5 shared models, and releases every GPU
-// texture and buffer when the camera leaves.
+// city-yard-tiles.ts), loads 0 bytes on phones or in Default/Pixel looks or other cities, binds up
+// to 6 whole-house tiles simultaneously with 2-tier LOD (2048 near on at most 2 closest tiles +
+// 512 far on remaining visible tiles and at 400 m) so GPU memory stays strictly under 60 MB at
+// every height, uses 0 extra draw calls for roof photos and at most 2 main + 2 shadow draws for
+// bodies, and releases every GPU texture and buffer when the camera leaves.
 import {
   BufferGeometry, ClampToEdgeWrapping, InterleavedBuffer, InterleavedBufferAttribute,
   LinearFilter, LinearMipmapLinearFilter, NoColorSpace, Texture, type WebGLRenderer,
@@ -12,38 +13,49 @@ import type { RenderLook } from "../../core/index.ts";
 import type { AxisView } from "./axis-camera.ts";
 import { cityFileUrl } from "./house-colors.ts";
 import { phoneTier, qualityProfile } from "./quality.ts";
-import { ROOF_PHOTO_MODELS } from "./roof-photo-models.ts";
+import {
+  createRoofPhotoUniforms, ROOF_PHOTO_MODELS, ROOF_PHOTO_SLOTS, type RoofPhotoUniforms as GenericUniforms,
+} from "./roof-photo-models.ts";
 import type { RoofPhotoSpec, SceneFrame } from "./scene-frame.ts";
+
+export type RoofPhotoUniforms = GenericUniforms<Texture>;
 
 interface RoofPhotoTileIndex {
   readonly id: string;
   readonly box: readonly [number, number, number, number];
   readonly photo: string;
+  readonly far?: string;
   readonly bodies: string;
 }
 interface RoofPhotoIndexFile { readonly version: number; readonly unit: number; readonly tiles: readonly RoofPhotoTileIndex[] }
 // [kind, xCm, yCm, zCm, wCm, hCm, dCm, yawMrad, pitchMrad, r1, g1, b1, r2, g2, b2]
-// kind: 0=chimney, 1=skylight, 2=solar, 3=terrace, 4=machine, 5=dormer
 interface RoofPhotoBodiesFile { readonly version: number; readonly box: readonly [number, number, number, number]; readonly bodies: readonly (readonly number[])[] }
+type PhotoTier = "near" | "far";
 interface LoadedTile {
   readonly meta: RoofPhotoTileIndex;
-  texture: Texture | null; photoLoading: boolean; photoFailed: boolean; loadedAt: number;
-  bodiesLoading: boolean; bodiesFailed: boolean; bodyGeo: BufferGeometry | null;
+  texture: Texture | null;
+  tier: PhotoTier | null;
+  texBytes: number;
+  loadingTier: PhotoTier | null;
+  nearFailed: boolean;
+  farFailed: boolean;
+  loadedAt: number;
+  bodiesLoading: boolean;
+  bodiesFailed: boolean;
+  bodyGeo: BufferGeometry | null;
+  bodyBytes: number;
 }
 
-export interface RoofPhotoUniforms {
-  readonly roofPhotoMap: { value: Texture | null };
-  readonly roofPhotoFrame: { value: number[] };
-  readonly roofPhotoFade: { value: number };
-}
-
-const CITY_UNIT = 2.4, GROUND_Y = 0.3;
+const CITY_UNIT = 2.4, GROUND_Y = 0.3, MAX_NEAR = 2;
 // Distance ladder (effective screen pixels per scene unit):
-// Far (<2.4): procedural roofs, nothing loaded. Near (2.4..5.2): photo fades 0->1. Nearest (7.5..13.5): 3D bodies fade 0->1.
+// Far (<2.4): procedural roofs, nothing loaded. Mid (2.4..6.5, e.g. 400 m): 512 far textures only (<=8 MB VRAM).
+// Near (>=6.5, 60-150 m): at most 2 closest tiles upgrade to 2048 + 3D bodies; remaining visible tiles stay 512.
 const PHOTO_LOAD_SCALE = 2.2, PHOTO_UNLOAD_SCALE = 1.5, PHOTO_FADE_MIN = 2.4, PHOTO_FADE_MAX = 5.2;
+const NEAR_LOAD_SCALE = 6.5, NEAR_UNLOAD_SCALE = 5.2;
 const BODY_LOAD_SCALE = 6.5, BODY_FADE_MIN = 7.5, BODY_FADE_MAX = 13.5;
-const LOAD_DIST_UNITS = 140, UNLOAD_DIST_UNITS = 210, ARRIVE_FADE_MS = 160;
+const LOAD_MARGIN_U = 55, UNLOAD_MARGIN_U = 110, ARRIVE_FADE_MS = 160;
 const EMPTY_GEOS: readonly BufferGeometry[] = [];
+const MAP_KEYS = ["roofPhotoMap0", "roofPhotoMap1", "roofPhotoMap2", "roofPhotoMap3", "roofPhotoMap4", "roofPhotoMap5"] as const;
 
 const smoothstep = (e0: number, e1: number, x: number): number => {
   const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
@@ -57,21 +69,39 @@ function disposeBitmapTexture(texture: Texture | null): void {
   texture.dispose();
 }
 
-function viewFocusAndScale(view: AxisView, box: readonly [number, number, number, number]): { fx: number; fz: number; scale: number } {
+function viewRectAndScale(view: AxisView): { fx: number; fz: number; rx: number; rz: number; scale: number; eye?: readonly [number, number, number]; focal?: number } {
   if (view.perspective) {
     const [ex = 0, ey = 0, ez = 0] = view.perspective.eye;
-    const cx = Math.max(box[0], Math.min(box[1], ex)), cz = Math.max(box[2], Math.min(box[3], ez));
-    const dist = Math.hypot(ex - cx, Math.max(0, ey - (GROUND_Y + 5)), ez - cz);
-    return { fx: ex, fz: ez, scale: view.perspective.focal / Math.max(4, dist) };
+    const lx = -(view.front[0] ?? 0), ly = -(view.front[1] ?? 0), lz = -(view.front[2] ?? 0);
+    const reach = ly < -0.05 ? Math.min(140, Math.max(0, (ey - (GROUND_Y + 5)) / -ly)) : 45;
+    const fx = ex + lx * reach, fz = ez + lz * reach;
+    const dist = Math.max(4, Math.hypot(fx - ex, Math.max(0, ey - (GROUND_Y + 5)), fz - ez));
+    return { fx, fz, rx: 160, rz: 160, scale: view.perspective.focal / dist, eye: [ex, ey, ez], focal: view.perspective.focal };
   }
   const { right: r, down: d, scale, ox, oy, w, h } = view;
-  const u = (w * 0.5 - ox) / Math.max(1e-5, scale), v = (h * 0.5 - oy) / Math.max(1e-5, scale);
+  const s = Math.max(1e-5, scale);
+  const u = (w * 0.5 - ox) / s, v = (h * 0.5 - oy) / s;
   const det = r[0]! * d[2]! - r[2]! * d[0]!;
-  return Math.abs(det) < 1e-6 ? { fx: 0, fz: 0, scale } : { fx: (u * d[2]! - v * r[2]!) / det, fz: (r[0]! * v - d[0]! * u) / det, scale };
+  const fx = Math.abs(det) < 1e-6 ? 0 : (u * d[2]! - v * r[2]!) / det;
+  const fz = Math.abs(det) < 1e-6 ? 0 : (r[0]! * v - d[0]! * u) / det;
+  const hw = w * 0.5 / s, hh = h * 0.5 / s;
+  const rx = Math.abs(r[0]!) * hw + Math.abs(d[0]!) * hh;
+  const rz = Math.abs(r[2]!) * hw + Math.abs(d[2]!) * hh;
+  return { fx, fz, rx: Math.max(60, rx), rz: Math.max(60, rz), scale };
+}
+
+function tileScale(info: ReturnType<typeof viewRectAndScale>, box: readonly [number, number, number, number]): number {
+  if (!info.eye || !info.focal) return info.scale;
+  const [ex, ey, ez] = info.eye;
+  const cx = Math.max(box[0], Math.min(box[1], ex)), cz = Math.max(box[2], Math.min(box[3], ez));
+  return info.focal / Math.max(4, Math.hypot(ex - cx, Math.max(0, ey - (GROUND_Y + 5)), ez - cz));
 }
 
 const boxDistance = (fx: number, fz: number, [x0, x1, z0, z1]: readonly [number, number, number, number]): number =>
   Math.hypot(Math.max(0, x0 - fx, fx - x1), Math.max(0, z0 - fz, fz - z1));
+
+const boxOverlaps = (fx: number, fz: number, rx: number, rz: number, [x0, x1, z0, z1]: readonly [number, number, number, number]): boolean =>
+  x1 >= fx - rx && x0 <= fx + rx && z1 >= fz - rz && z0 <= fz + rz;
 
 const modelIndexForKind = (kind: number): number => (kind === 0 ? 0 : kind <= 2 ? 1 : kind === 3 ? 2 : kind <= 5 ? 3 : 4);
 
@@ -101,14 +131,12 @@ function buildRoofBodiesGeometry(file: RoofPhotoBodiesFile, unit: number): Buffe
 
     const r1 = row[9] ?? 120, g1 = row[10] ?? 120, b1 = row[11] ?? 120;
     const r2 = row[12] ?? 90, g2 = row[13] ?? 90, b2 = row[14] ?? 90;
-    // Four per-instance RGB palette slots (0..1), tuned to match real aerial roof photos without neon sky glare.
     let s1r = c01(r1), s1g = c01(g1), s1b = c01(b1);
     let s2r = c01(r2), s2g = c01(g2), s2b = c01(b2);
     let s3r = 0.28, s3g = 0.30, s3b = 0.34;
     let s4r = 0.72, s4g = 0.70, s4b = 0.67;
     if (kind === 0) { s3r = 0.45; s3g = 0.31; s3b = 0.26; }
     else if (kind === 1) {
-      // Preserve neutral-warm sunlit skylight domes on flat roofs; keep pitched Velux glass muted charcoal (never bright blue).
       const brightDome = r1 > 155;
       s1r = c01(r1 * 0.92); s1g = c01(g1 * 0.92); s1b = c01(b1 * 0.88);
       s2r = brightDome ? c01(r2 * 0.96) : 0.14; s2g = brightDome ? c01(g2 * 0.95) : 0.145; s2b = brightDome ? c01(b2 * 0.90) : 0.155;
@@ -149,100 +177,164 @@ export class RoofPhotoSurface {
   private index: RoofPhotoIndexFile | null = null;
   private indexLoading = false;
   private indexFailed = false;
-  private active: LoadedTile | null = null;
+  private readonly loaded = new Map<string, LoadedTile>();
+  private activeGeos: readonly BufferGeometry[] = EMPTY_GEOS;
   private currentBodyFade = 0;
   private arriving = false;
   private disposed = false;
   private bodyGen = 0;
 
   constructor(uniforms?: RoofPhotoUniforms) {
-    this.uniforms = uniforms ?? { roofPhotoMap: { value: null }, roofPhotoFrame: { value: [0, 0, 1, 1] }, roofPhotoFade: { value: 0 } };
+    this.uniforms = uniforms ?? createRoofPhotoUniforms<Texture>();
   }
 
   get generation(): number { return this.bodyGen; }
 
-  /** Updates active roof photo tile & 3D bodies once a frame. Strictly off in Default/Pixel/phone/other cities. */
+  /** Total GPU memory (textures with mipmaps + body VBOs) currently held, in bytes. */
+  vramBytes(): number {
+    let total = 0;
+    for (const tile of this.loaded.values()) total += tile.texBytes + tile.bodyBytes;
+    return total;
+  }
+
+  /** Updates active roof photo tiles & 3D bodies once a frame. Strictly off in Default/Pixel/phone/other cities. */
   update(frame: SceneFrame, look: RenderLook, renderer: WebGLRenderer): void {
     const spec: RoofPhotoSpec | undefined =
       look === "detailed" && !phoneTier() && qualityProfile().tier !== "low" ? frame.backdrop?.roofPhotos : undefined;
     if (!spec || typeof fetch !== "function" || typeof createImageBitmap !== "function") {
-      if (this.city || this.active) this.clear();
+      if (this.city || this.loaded.size) this.clear();
       return;
     }
     if (spec.city !== this.city) { this.clear(); this.city = spec.city; }
     if (!this.index) {
-      this.uniforms.roofPhotoFade.value = 0;
-      this.currentBodyFade = 0;
-      this.arriving = false;
+      this.resetSlots();
       if (!this.indexLoading && !this.indexFailed) this.loadIndex(spec.city);
       return;
     }
-    let bestMeta: RoofPhotoTileIndex | null = null, bestDist = Infinity, bestScale = 0;
+
+    const info = viewRectAndScale(frame.view);
+    const ranked: { meta: RoofPhotoTileIndex; dist: number; scale: number }[] = [];
     for (const meta of this.index.tiles) {
-      const { fx, fz, scale } = viewFocusAndScale(frame.view, meta.box);
-      const dist = boxDistance(fx, fz, meta.box);
-      if (dist < bestDist) { bestDist = dist; bestMeta = meta; bestScale = scale; }
+      if (!boxOverlaps(info.fx, info.fz, info.rx + LOAD_MARGIN_U, info.rz + LOAD_MARGIN_U, meta.box)) continue;
+      ranked.push({ meta, dist: boxDistance(info.fx, info.fz, meta.box), scale: tileScale(info, meta.box) });
     }
-    if (this.active && (!bestMeta || this.active.meta.id !== bestMeta.id || bestDist > UNLOAD_DIST_UNITS || bestScale < PHOTO_UNLOAD_SCALE)) {
-      this.releaseActive();
+    ranked.sort((a, b) => a.dist - b.dist);
+    const visible = ranked.slice(0, ROOF_PHOTO_SLOTS);
+    const maxScale = visible.reduce((m, c) => Math.max(m, c.scale), 0);
+
+    // Release any tile far outside the viewport or when zoomed far out past unload hysteresis
+    const wantIds = new Set(maxScale >= PHOTO_UNLOAD_SCALE ? visible.map((v) => v.meta.id) : []);
+    for (const [id, tile] of [...this.loaded]) {
+      const keep = maxScale >= PHOTO_UNLOAD_SCALE && (wantIds.has(id) ||
+        boxOverlaps(info.fx, info.fz, info.rx + UNLOAD_MARGIN_U, info.rz + UNLOAD_MARGIN_U, tile.meta.box));
+      if (!keep) this.releaseTile(id);
     }
-    if (!bestMeta || bestDist > LOAD_DIST_UNITS || bestScale < PHOTO_LOAD_SCALE) {
-      this.uniforms.roofPhotoFade.value = 0;
-      this.currentBodyFade = 0;
-      this.arriving = false;
+
+    if (!visible.length || maxScale < PHOTO_LOAD_SCALE) {
+      this.resetSlots();
       return;
     }
-    if (!this.active || this.active.meta.id !== bestMeta.id) {
-      this.active = { meta: bestMeta, texture: null, photoLoading: false, photoFailed: false, loadedAt: 0, bodiesLoading: false, bodiesFailed: false, bodyGeo: null };
-    }
-    const tile = this.active;
-    if (!tile.texture && !tile.photoLoading && !tile.photoFailed) this.loadPhoto(this.city, tile, renderer);
-    if (bestScale >= BODY_LOAD_SCALE && !tile.bodyGeo && !tile.bodiesLoading && !tile.bodiesFailed) this.loadBodies(this.city, tile);
 
-    if (tile.texture) {
-      const [x0, x1, z0, z1] = tile.meta.box;
-      const now = typeof performance !== "undefined" ? performance.now() : tile.loadedAt + ARRIVE_FADE_MS;
-      const arrive = Math.min(1, Math.max(0, (now - tile.loadedAt) / ARRIVE_FADE_MS));
-      this.arriving = arrive < 1;
-      this.uniforms.roofPhotoMap.value = tile.texture;
-      this.uniforms.roofPhotoFrame.value = [x0, z0, 1 / Math.max(1e-3, x1 - x0), 1 / Math.max(1e-3, z1 - z0)];
-      this.uniforms.roofPhotoFade.value = smoothstep(PHOTO_FADE_MIN, PHOTO_FADE_MAX, bestScale) * arrive;
-    } else {
-      this.uniforms.roofPhotoMap.value = null;
-      this.uniforms.roofPhotoFade.value = 0;
-      this.arriving = false;
+    // Decide desired LOD tier per visible tile: <=2 closest tiles get 2048 near + bodies when close;
+    // all remaining visible tiles (and ALL tiles at 400 m) use 512 far textures so VRAM stays strictly < 60 MB.
+    const nearIds = new Set<string>();
+    for (let i = 0; i < visible.length && nearIds.size < MAX_NEAR; i++) {
+      const entry = visible[i]!;
+      const existing = this.loaded.get(entry.meta.id);
+      const keepNear = existing?.tier === "near" && entry.scale >= NEAR_UNLOAD_SCALE;
+      if (entry.scale >= NEAR_LOAD_SCALE || keepNear) nearIds.add(entry.meta.id);
     }
-    this.currentBodyFade = tile.bodyGeo ? smoothstep(BODY_FADE_MIN, BODY_FADE_MAX, bestScale) : 0;
+
+    // Release excess near textures/bodies first so VRAM never spikes above 2 near tiles simultaneously
+    for (const tile of this.loaded.values()) {
+      if (!nearIds.has(tile.meta.id)) {
+        if (tile.bodyGeo) { tile.bodyGeo.dispose(); tile.bodyGeo = null; tile.bodyBytes = 0; this.bodyGen++; }
+        if (tile.tier === "near" && tile.meta.far) {
+          disposeBitmapTexture(tile.texture);
+          tile.texture = null; tile.tier = null; tile.texBytes = 0;
+        }
+      }
+    }
+
+    const now = typeof performance !== "undefined" ? performance.now() : ARRIVE_FADE_MS;
+    const frames = this.uniforms.roofPhotoFrames.value, fades = this.uniforms.roofPhotoFades.value;
+    const bodyGeos: BufferGeometry[] = [];
+    let slot = 0, anyArriving = false, maxBodyScale = 0;
+
+    for (const entry of visible) {
+      let tile = this.loaded.get(entry.meta.id);
+      if (!tile) {
+        tile = {
+          meta: entry.meta, texture: null, tier: null, texBytes: 0, loadingTier: null,
+          nearFailed: false, farFailed: false, loadedAt: 0,
+          bodiesLoading: false, bodiesFailed: false, bodyGeo: null, bodyBytes: 0,
+        };
+        this.loaded.set(entry.meta.id, tile);
+      }
+      const wantNear = nearIds.has(tile.meta.id);
+      const wantTier: PhotoTier = wantNear || !tile.meta.far ? "near" : "far";
+      const failed = wantTier === "near" ? tile.nearFailed : tile.farFailed;
+      if (tile.tier !== wantTier && tile.loadingTier !== wantTier && !failed) {
+        this.loadPhoto(this.city, tile, wantTier, renderer);
+      }
+      if (wantNear && entry.scale >= BODY_LOAD_SCALE && !tile.bodyGeo && !tile.bodiesLoading && !tile.bodiesFailed) {
+        this.loadBodies(this.city, tile);
+      }
+      if (tile.texture && slot < ROOF_PHOTO_SLOTS) {
+        const [x0, x1, z0, z1] = tile.meta.box;
+        const arrive = Math.min(1, Math.max(0, (now - tile.loadedAt) / ARRIVE_FADE_MS));
+        if (arrive < 1) anyArriving = true;
+        this.uniforms[MAP_KEYS[slot]!].value = tile.texture;
+        frames[slot * 4] = x0; frames[slot * 4 + 1] = z0;
+        frames[slot * 4 + 2] = 1 / Math.max(1e-3, x1 - x0); frames[slot * 4 + 3] = 1 / Math.max(1e-3, z1 - z0);
+        fades[slot] = smoothstep(PHOTO_FADE_MIN, PHOTO_FADE_MAX, entry.scale) * arrive;
+        slot++;
+      }
+      if (wantNear && tile.bodyGeo) {
+        bodyGeos.push(tile.bodyGeo);
+        if (entry.scale > maxBodyScale) maxBodyScale = entry.scale;
+      }
+    }
+
+    for (let i = slot; i < ROOF_PHOTO_SLOTS; i++) {
+      this.uniforms[MAP_KEYS[i]!].value = null;
+      fades[i] = 0;
+    }
+    this.arriving = anyArriving;
+    this.currentBodyFade = bodyGeos.length ? smoothstep(BODY_FADE_MIN, BODY_FADE_MAX, maxBodyScale) : 0;
+    this.activeGeos = this.currentBodyFade > 0.01 ? bodyGeos : EMPTY_GEOS;
   }
 
   bodyFade(): number { return this.currentBodyFade; }
-
-  bodies(): readonly BufferGeometry[] {
-    return this.currentBodyFade > 0.01 && this.active?.bodyGeo ? [this.active.bodyGeo] : EMPTY_GEOS;
-  }
+  bodies(): readonly BufferGeometry[] { return this.activeGeos; }
 
   pending(): boolean {
-    return this.indexLoading || !!this.active?.photoLoading || !!this.active?.bodiesLoading || this.arriving;
+    if (this.indexLoading || this.arriving) return true;
+    for (const tile of this.loaded.values()) if (tile.loadingTier !== null || tile.bodiesLoading) return true;
+    return false;
   }
 
   dispose(): void { this.disposed = true; this.clear(); }
 
-  private clear(): void {
-    this.city = ""; this.index = null; this.indexLoading = false; this.indexFailed = false;
-    this.releaseActive();
+  private resetSlots(): void {
+    const fades = this.uniforms.roofPhotoFades.value;
+    for (let i = 0; i < ROOF_PHOTO_SLOTS; i++) { this.uniforms[MAP_KEYS[i]!].value = null; fades[i] = 0; }
+    this.currentBodyFade = 0; this.activeGeos = EMPTY_GEOS; this.arriving = false;
   }
 
-  private releaseActive(): void {
-    if (this.active) {
-      disposeBitmapTexture(this.active.texture);
-      this.active.bodyGeo?.dispose();
-      this.active.texture = null; this.active.bodyGeo = null; this.active = null;
-      this.bodyGen++;
-    }
-    this.uniforms.roofPhotoMap.value = null;
-    this.uniforms.roofPhotoFade.value = 0;
-    this.currentBodyFade = 0;
-    this.arriving = false;
+  private clear(): void {
+    this.city = ""; this.index = null; this.indexLoading = false; this.indexFailed = false;
+    for (const id of [...this.loaded.keys()]) this.releaseTile(id);
+    this.resetSlots();
+  }
+
+  private releaseTile(id: string): void {
+    const tile = this.loaded.get(id);
+    if (!tile) return;
+    disposeBitmapTexture(tile.texture);
+    if (tile.bodyGeo) { tile.bodyGeo.dispose(); this.bodyGen++; }
+    tile.texture = null; tile.tier = null; tile.texBytes = 0; tile.bodyGeo = null; tile.bodyBytes = 0;
+    this.loaded.delete(id);
   }
 
   private loadIndex(targetCity: string): void {
@@ -256,15 +348,16 @@ export class RoofPhotoSurface {
       .finally(() => { if (this.city === targetCity) this.indexLoading = false; });
   }
 
-  private loadPhoto(targetCity: string, tile: LoadedTile, renderer: WebGLRenderer): void {
-    const url = cityFileUrl(targetCity, `roof-photos/${tile.meta.photo}`);
-    if (!url) { tile.photoFailed = true; return; }
-    tile.photoLoading = true;
+  private loadPhoto(targetCity: string, tile: LoadedTile, tier: PhotoTier, renderer: WebGLRenderer): void {
+    const file = tier === "far" && tile.meta.far ? tile.meta.far : tile.meta.photo;
+    const url = cityFileUrl(targetCity, `roof-photos/${file}`);
+    if (!url) { if (tier === "near") tile.nearFailed = true; else tile.farFailed = true; return; }
+    tile.loadingTier = tier;
     void fetch(url)
       .then((res) => (res.ok ? res.blob() : Promise.reject(Error("HTTP " + res.status))))
       .then((blob) => createImageBitmap(blob, { imageOrientation: "none", premultiplyAlpha: "none" }))
       .then((bitmap) => {
-        if (this.disposed || this.city !== targetCity || this.active !== tile) { bitmap.close(); return; }
+        if (this.disposed || this.city !== targetCity || this.loaded.get(tile.meta.id) !== tile) { bitmap.close(); return; }
         const tex = new Texture(bitmap);
         tex.flipY = false; tex.colorSpace = NoColorSpace;
         tex.wrapS = ClampToEdgeWrapping; tex.wrapT = ClampToEdgeWrapping;
@@ -274,10 +367,12 @@ export class RoofPhotoSurface {
         renderer.initTexture(tex);
         disposeBitmapTexture(tile.texture);
         tile.texture = tex;
-        tile.loadedAt = typeof performance !== "undefined" ? performance.now() : 0;
+        tile.tier = tier;
+        tile.texBytes = Math.round((bitmap.width || 512) * (bitmap.height || 512) * 4 * (4 / 3));
+        tile.loadedAt = tile.loadedAt || (typeof performance !== "undefined" ? performance.now() : 0);
       })
-      .catch(() => { tile.photoFailed = true; })
-      .finally(() => { tile.photoLoading = false; });
+      .catch(() => { if (tier === "near") tile.nearFailed = true; else tile.farFailed = true; })
+      .finally(() => { if (tile.loadingTier === tier) tile.loadingTier = null; });
   }
 
   private loadBodies(targetCity: string, tile: LoadedTile): void {
@@ -287,9 +382,11 @@ export class RoofPhotoSurface {
     void fetch(url)
       .then((res) => (res.ok ? res.json() as Promise<RoofPhotoBodiesFile> : Promise.reject(Error("HTTP " + res.status))))
       .then((data) => {
-        if (this.disposed || this.city !== targetCity || this.active !== tile) return;
+        if (this.disposed || this.city !== targetCity || this.loaded.get(tile.meta.id) !== tile) return;
         tile.bodyGeo?.dispose();
-        tile.bodyGeo = buildRoofBodiesGeometry(data, this.unit);
+        const geo = buildRoofBodiesGeometry(data, this.unit);
+        tile.bodyGeo = geo;
+        tile.bodyBytes = geo ? ((geo.getAttribute("position")?.count ?? 0) * 6 * 4) : 0;
         this.bodyGen++;
       })
       .catch(() => { tile.bodiesFailed = true; })
