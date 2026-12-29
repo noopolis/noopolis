@@ -1,13 +1,17 @@
 // What a real city's ground says to its crowd: where the pavement ends, and what stands on it. Where a survey of the
 // streets is drawn it answers, elsewhere the map.
 import { boxCells, ringsHold, type Point2 } from "../../../shared/layout/index.ts";
+import { BERLIN_RAIL_BRIDGES } from "../layout/berlin-rail-bridges.ts";
 import { CITY_UNIT, WAY_BRIDGE } from "../layout/city-map-format.ts";
 import { cityMap, type CityMap } from "../layout/city-map-data.ts";
-import { boxOf } from "../layout/city-map-plane.ts";
+import { boxOf, lineIndex, pointInRing } from "../layout/city-map-plane.ts";
 import { SidewalkObstacles } from "../layout/city-map-sidewalk-obstacles.ts";
 import type { CitySurveyTile, SurveyObjectKind, SurveyUse } from "../layout/city-map-survey.ts";
 import type { CrowdWalkIndex, WalkPolyline } from "../layout/street-crowd-index.ts";
 import { CrowdRoom, type CrowdGround } from "../layout/street-crowd-room.ts";
+import { cityRailElevation } from "../layout/city-transit-elevation.ts";
+import { berlinBridgeSites } from "../three/berlin-viaduct-runs.ts";
+import { RAIL_VIADUCT_DECK_HALF } from "../three/city-rail-viaduct.ts";
 import { surveyChanges, surveyedTrees, surveyedYardTrees, surveyGround } from "../three/city-survey.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
@@ -32,6 +36,14 @@ const hits = (things: readonly Thing[], x: number, z: number): boolean => {
   return false;
 };
 
+/** What holds a railway bridge up: its steel columns, and its stone piers as a row of round things. The quay beside a
+ *  pier may be narrow: people pass close to the stone. */
+const STONE = BERLIN_RAIL_BRIDGES.flatMap(({ piers = [] }) => piers.flatMap(([a, b]) => {
+  const parts = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / metres(.4));
+  return Array.from({ length: parts + 1 }, (_, i): Thing => [a[0] + (b[0] - a[0]) * i / parts, a[1] + (b[1] - a[1]) * i / parts, metres(1)]);
+}));
+const SUPPORTS = [...STONE, ...BERLIN_RAIL_BRIDGES.flatMap(({ columns = [] }) => columns.flat().map(([x, z]): Thing => [x, z, metres(.4 + BODY)]))];
+
 interface Paved { areas: (x: number, z: number) => readonly { rings: readonly (readonly Point2[])[]; walked: boolean }[]; things: (x: number, z: number) => readonly Thing[] }
 const paved = new WeakMap<CitySurveyTile, Paved>();
 function pavedOf(tile: CitySurveyTile): Paved {
@@ -43,6 +55,19 @@ function pavedOf(tile: CitySurveyTile): Paved {
   return known;
 }
 
+/** Where Berlin's elevated railway stands on its brick arches: everywhere but at its bridges and its low ends. */
+function brickOf(map: CityMap): (x: number, z: number) => boolean {
+  const elev = cityRailElevation(map), sites = berlinBridgeSites(map, RAIL_VIADUCT_DECK_HALF);
+  const tracks = map.rails.flatMap((rail, i) => rail.kind !== "metro" && elev.isElevatedRail(i) ? [i] : []);
+  const lines = lineIndex(tracks.map((i) => map.rails[i]!.points)), reach = RAIL_VIADUCT_DECK_HALF + metres(BODY);
+  return (x, z) => {
+    const near = lines.near([x, z], reach);
+    return !!near && elev.railYAt(tracks[near.line]!, x, z) > HEADROOM && !sites.some(({ box: [l, r, n, f], ring }) =>
+      x >= l && x <= r && z >= n && z <= f && pointInRing([x, z], ring as Point2[]));
+  };
+}
+
+const stone = thingCells(STONE);
 const step: [number, number] = [0, 0], HEADROOM = metres(2.4);
 
 function groundOf(city: string, map: CityMap): CrowdGround {
@@ -51,7 +76,7 @@ function groundOf(city: string, map: CityMap): CrowdGround {
   const furniture = map.furniture.flatMap((f): Thing[] => FURNITURE[f.kind] ? [[f.at[0], f.at[1], metres(FURNITURE[f.kind] + BODY)]] : []);
   const trees = (): ((x: number, z: number) => readonly Thing[]) => {
     const moved = surveyedTrees(city), at = (p: readonly number[]): Thing => [p[0]!, p[1]!, metres(.3 + BODY)];
-    return thingCells([...furniture, ...map.trees.flatMap((tree, i) => {
+    return thingCells([...furniture, ...(city === "berlin" ? SUPPORTS : []), ...map.trees.flatMap((tree, i) => {
       const place = moved?.has(i) ? moved.get(i) : tree;
       return place ? [at(place)] : [];
     }), ...(surveyedYardTrees(city) ?? []).map((tree) => at(tree.at))]);
@@ -64,11 +89,12 @@ function groundOf(city: string, map: CityMap): CrowdGround {
     const over = map.buildingsNear(x, z, .5).filter((b) => !b.outline && !b.hidden && ringsHold(b.rings, x, z));
     return over.length > 0 && over.every((b) => b.base - (map.hasTerrain ? map.groundOffset(b.centre[0], b.centre[1]) : 0) >= HEADROOM);
   };
-  const house = (x: number, z: number): boolean => obstacles.inBuilding(x, z) && !under(x, z);
+  const brick = city === "berlin" ? brickOf(map) : (): boolean => false;
+  const house = (x: number, z: number): boolean => (obstacles.inBuilding(x, z) && !under(x, z)) || brick(x, z);
   const wall = (x: number, z: number): boolean => house(x, z) || obstacles.inWater(x, z) || obstacles.inRail(x, z);
   return {
     wall,
-    house,
+    house: (x, z) => house(x, z) || (city === "berlin" && hits(stone(x, z), x, z)),
     blocked(x, z, strip) {
       const tile = surveyGround(city, x, z);
       if (tile?.areas.length) {

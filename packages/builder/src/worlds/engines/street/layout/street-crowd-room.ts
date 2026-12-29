@@ -12,7 +12,7 @@ export interface CrowdGround {
   wall(x: number, z: number): boolean;
   /** Something stands here that people walk round. */
   thing(x: number, z: number): boolean;
-  /** Whether a house stands here. */
+  /** Whether a house or a stone pier stands here, in which nobody is seen. */
   house(x: number, z: number): boolean;
   /** How far beside its line a walk is drawn, read before the next call. */
   shift(x: number, z: number): readonly [number, number];
@@ -75,7 +75,13 @@ export class CrowdRoom {
     if (work.room) return work.room;
     while (work.next < work.count && this.left > 0) { this.look(walk, work, work.next++); this.left--; }
     if (work.next < work.count) return work.strip;
-    return work.room = finish(work, walk.halfWidth);
+    work.room = finish(work, walk.halfWidth);
+    // Where the way does not fit between a house and what stands beside it, nobody is seen in the wall.
+    for (let at = 0; at < work.nodes.length; at += ROOM_STRIDE) {
+      const n = work.nodes, middle = (n[at + 5]! + n[at + 6]!) / 2;
+      if (this.ground.house(n[at]! + n[at + 3]! * middle, n[at + 2]! + n[at + 4]! * middle)) n[at + 9] = 1;
+    }
+    return work.room;
   }
 
   private start(crooked: WalkPolyline, stamp: number, last?: WalkRoom): Work {
