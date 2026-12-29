@@ -47,6 +47,10 @@ export function accidentScene(view: ViewRoadTraffic, road: NonNullable<ThroughFl
       const [x, y, z, heading] = place(route, distance);
       poses.push({ id, vehicleId: id, mode, at: [x, y, z], heading, scale, moving, waiting: !moving, ...extra });
     };
+    // Approach speeds converge into the last second of braking. Faster trailing traffic cannot
+    // be extrapolated backwards through the car ahead, even when the approach spans a long tick.
+    const approach = (car: { distance: number; speed: number }) =>
+      car.distance + (first.speed * t + (car.speed - first.speed) * Math.max(-.25, t)) / U;
     const stop = (car: Car, i: number) => {
       const p = crashPose(made, i, made.rest), dx = p.x - car.at[0], dz = p.z - car.at[1];
       return car.distance + (dx * Math.sin(car.heading) + dz * Math.cos(car.heading)) / U;
@@ -57,7 +61,7 @@ export function accidentScene(view: ViewRoadTraffic, road: NonNullable<ThroughFl
       const p = crashPose(made, i, t);
       const damage: CrashAppearance = { pose: p, body: bodies[i]!, dents: made.cars[i]!.wreck, right: view.driveSide === "left",
         ...(!i && t >= made.contact && t < TOW && { debris: { crash: made, bodies, at: a.at, time: t } }) };
-      const distance = t < 0 ? car.distance + t * car.speed / U : stop(car, i) + roll / U;
+      const distance = t < 0 ? approach(car) : stop(car, i) + roll / U;
       if (distance < 0 || distance > view.routes[car.route]!.length || t > RELEASE) continue;
       const [x, y, z, h] = place(car.route, distance);
       const f = t < 0 ? 1 : ease(roll / 6), from = Math.PI / 2 - p.heading;
@@ -70,7 +74,7 @@ export function accidentScene(view: ViewRoadTraffic, road: NonNullable<ThroughFl
     for (const [i, car] of a.queue.entries()) {
       reserved.add(car.id);
       const away = t - RELEASE - i * 1.3, drive = queue[i]!;
-      const distance = t < 0 ? car.distance + t * car.speed / U : first.distance + (drive(t) + run(away, 8)) / U;
+      const distance = t < 0 ? approach(car) : first.distance + (drive(t) + run(away, 8)) / U;
       onLane(car.id, car.mode, first.route, distance, t < 0 || away > 0 || drive(t + .2) - drive(t) > .02);
     }
     const ahead = Math.max(...a.cars.map((car, i) => {
@@ -86,7 +90,7 @@ export function accidentScene(view: ViewRoadTraffic, road: NonNullable<ThroughFl
         { heading: place(first.route, d)[3] + Math.PI, response: { model: city + "-police", siren: moving, flash: t % .64 < .32 ? "port" : "starboard" } });
     }
     if (t > HOOK - 18 && t < RELEASE) {
-      const d = stop(first, 0) + (6 + run(HOOK - t, 5) + run(t - TOW, 4.5)) / U;
+      const d = stop(first, 0) + (bodies[0]!.nose + 4.7 + run(HOOK - t, 5) + run(t - TOW, 4.5)) / U;
       const wreck = t >= HOOK && poses.find(p => p.id === first.id);
       // The recovery vehicle reverses in and couples to the front axle before pulling away.
       const axle = bodies[0]!.axles[0] / U;

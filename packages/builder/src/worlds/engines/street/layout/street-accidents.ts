@@ -9,7 +9,7 @@ import { flowCars } from "./street-flow-cars.ts";
 import { TOWN } from "./street-road-clock.ts";
 import { buildSessionRoadTraffic, type SessionTrafficInput } from "./street-traffic-placement.ts";
 
-interface Streets { city: string; sections: string[]; names: Record<string, string> }
+interface Streets { city: string; sections: string[]; names: Record<string, string>; obstacles?: Record<number, number[]> }
 
 /** The directed street under the driver at contact. Parallel carriageways can have different names. */
 function roadUnder(meta: SessionTrafficInput, streets: Streets) {
@@ -46,13 +46,14 @@ export function streetAccidents(meta: SessionTrafficInput, streets: Streets, see
       day = today;
       wishes = accidentWishes(perDay, seed, day).map(w => ({ ...w, second: day * 86400 + (w.second - startMinute * 60 + 86400) % 86400 }));
     }
-    const roads: AccidentStreets = { view, rates, seed, scale: PEOPLE_SCALE, tickSeconds: 1 / TOWN,
-      out: () => residents, through: { flow, tick: flow.from, pace } };
+    const last = (day + 1) * 86400 - CLEAR_SECONDS - seconds;
+    const window = [from + 3 * seconds, Math.min(end, last)] as const;
+    const roads: AccidentStreets = { view, rates, seed, window, scale: PEOPLE_SCALE, tickSeconds: 1 / TOWN,
+      obstacles: streets.obstacles, out: () => residents, through: { flow, tick: flow.from, pace } };
     for (const wish of wishes) {
       if (wish.second < from || wish.second >= end) continue;
       // Leave time to approach from the road and to finish before the pass ends.
-      const last = (day + 1) * 86400 - CLEAR_SECONDS - seconds;
-      const second = Math.min(last, Math.max(from + 3 * seconds, wish.second));
+      const second = Math.min(window[1] - .01, Math.max(window[0], wish.second));
       const kind = wish.kind === "single" || wish.kind === "parked" ? "rear" : wish.kind;
       const made = planMeeting(roads, { ...wish, second, kind }, 0, taken)
         ?? (kind !== "rear" && planMeeting(roads, { ...wish, second, kind: "rear" }, 0, taken));

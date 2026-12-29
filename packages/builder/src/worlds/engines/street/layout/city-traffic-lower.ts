@@ -22,6 +22,7 @@ import { ferryPiers, modelSize, walkReach } from "../../../shared/layout/index.t
 import { accidentSections, packSessionTrafficRoad, type SessionTrafficRoadMeta } from "./city-traffic-codec.ts";
 export type { SessionTrafficRoadMeta } from "./city-traffic-codec.ts";
 import { tagBoundaryWalkLinks } from "./city-traffic-walk-tags.ts";
+import { roadsideObstacles } from "./street-accident-obstacles.ts";
 import { buildRoadRoutes } from "./street-traffic-routes.ts";
 import { vehiclesByHour } from "./through-traffic.ts";
 import type { Point2 } from "./street-path-types.ts";
@@ -227,9 +228,13 @@ export function installCityRoadTraffic(
   session.trafficRoad = packSessionTrafficRoad(plan, residentScale, kerbRadiusU, mergeTaperRatio);
   session.trafficDriveSide = plan.profile.driveSide;
   // Through traffic does not follow what the residents choose, but a city without cars has none.
-  const busy = buildRoadRoutes(session.trafficRoad).routes.reduce((sum, route) => sum + route.busy, 0);
+  const { routes } = buildRoadRoutes(session.trafficRoad);
+  const busy = routes.reduce((sum, route) => sum + route.busy, 0);
   if (plan.profile.carShare > 0) session.vehiclesByHour = vehiclesByHour(city.id, busy * CITY_UNIT / 1000);
-  if (session.vehiclesByHour && project.liveSession?.accidents) session["accidents"] = accidentSections(plan, map);
+  if (session.vehiclesByHour && project.liveSession?.accidents) {
+    const lanes = plan.profile.driveSide === "left" ? buildRoadRoutes(session.trafficRoad, "left").routes : routes;
+    session["accidents"] = { ...accidentSections(plan, map), obstacles: roadsideObstacles(lanes, map) };
+  }
   bindTramRoadCrossings(
     world, linked, roadOffset, roadEnd,
     (ax, az, bx, bz) => sweptLaneClear(map, stopObstacles, ax, az, bx, bz, plan.profile.driveSide, residentScale, 0.5, true),

@@ -3,12 +3,12 @@
 // together, and works out the crash itself (car-crash.ts). Moving cars follow the clock alone, so it can look ahead, and
 // the same seed always gives the same accidents. Where no cars fit there is none: nothing is ever placed by hand.
 import { CITY_UNIT } from "@noopolis/model";
-import { crash, type Crash, type CrashInput } from "../../../shared/layout/index.ts";
+import { crash, crashPose, type Crash, type CrashInput } from "../../../shared/layout/index.ts";
 import { accidentDice, accidentsPerDay, accidentWishes, type AccidentKind, type AccidentRates, type AccidentWish } from "./city-accidents.ts";
 import { roadCarBody } from "./street-accident-body.ts";
 export { roadCarBody } from "./street-accident-body.ts";
 import { flowCars, flowPlace, type FlowCar, type FlowPlace } from "./street-flow-cars.ts";
-import type { ThroughDrive } from "./street-traffic-routes.ts";
+import { sampleRoadRoute, type ThroughDrive } from "./street-traffic-routes.ts";
 import { visibleParkedPoses, type RoadTrafficSnapshot, type ViewRoadTraffic } from "./street-traffic-placement.ts";
 
 export type AccidentMistake = "looked away" | "braked late" | "misjudged the gap" | "failed to yield" | "missed the car beside" | "lost the line";
@@ -25,6 +25,9 @@ export interface PlannedAccident {
 }
 export interface AccidentStreets {
   readonly through?: ThroughDrive;
+  /** First and last possible movement of the two cars before fresh traffic is counted. */
+  readonly window?: readonly [number, number];
+  readonly obstacles?: Record<number, number[]> | undefined;
   readonly view: ViewRoadTraffic; readonly rates: AccidentRates; readonly seed: string; readonly scale: number; readonly tickSeconds: number;
   /** How many vehicles of each kind are out at a tick, and which stand parked. */
   readonly out: (tick: number) => Readonly<Record<string, number>>; readonly parked?: (tick: number) => RoadTrafficSnapshot["parkedAt"];
@@ -110,11 +113,15 @@ export function planMeeting(streets: AccidentStreets, { second, kind, seed }: Ac
   const attempts = streets.through ? (kind === "rear" ? Math.min(360, 12 + Math.floor(4000 / cars.length)) : 5) : SEARCH * 2;
   for (let n = 0; n < attempts; n++) {
     // The moment itself first, then a second later, a second earlier and so on.
-    const tick = due + (n % 2 ? n + 1 : -n) / 2 / tickSeconds;
-    if (tick < 0) continue;
+    const range = streets.window;
+    const tick = range && n >= 8 ? (range[0] + dice() * (range[1] - range[0])) / tickSeconds
+      : due + (n % 2 ? n + 1 : -n) / 2 / tickSeconds;
+    if (tick < 0 || (range && (tick * tickSeconds < range[0] || tick * tickSeconds >= range[1]))) continue;
     const moving = cars.flatMap((car): Car[] => {
       if (car.present && !car.present(tick)) return [];
       const a = flowPlace(car, tick, view, scale), b = car.travel(tick + dt) - a.travel;
+      // Keep the approach, the whole queue, the police and both departures on clear pavement.
+      if (streets.obstacles?.[car.route.index]?.some(d => d > a.travel - 115 && d < a.travel + 244)) return [];
       // A car that starts its route again is not on the road at that moment.
       return b < 0 || b > 1.6 || a.travel < 8 || a.travel > car.route.length - 8 ? [] : [{ ...a, x: a.x * CITY_UNIT, z: a.z * CITY_UNIT, id: car.id, mode: car.mode, route: car.route.index, speed: b * CITY_UNIT / .25 }];
     });
@@ -124,10 +131,29 @@ export function planMeeting(streets: AccidentStreets, { second, kind, seed }: Ac
     const first = found.cars[0]!, at = [first.x, first.z] as const, input = setup(found, at, seed), made = crash(input);
     // A slot catching up after a signal can jump several metres. Never turn a jump into impact energy.
     if (!(made.contact > 0 && made.contact < 3) || made.cars.some(c => Math.max(...c.wreck.crush) >= 1)) continue;
+    if (streets.through && !canLeave(streets, found, made)) continue;
     const starts = found.cars.map(({ mode, route, travel }) => ({ mode, route, travel }));
     return { kind, starts, mistake: found.mistake, tick, contact: tick + made.contact / tickSeconds, cars: found.cars.map((car) => car.id), at: [at[0] / CITY_UNIT, at[1] / CITY_UNIT], input, crash: made };
   }
   return undefined;
+}
+
+// Only accept a collision when the cars can roll back onto the same lanes on which they arrived.
+// A skid through a sharp bend would otherwise cut across the queue or through a roadside building.
+function canLeave({ view, scale }: AccidentStreets, { cars }: Meeting, made: Crash): boolean {
+  const first = cars[0]!;
+  return cars.every((car, i) => {
+    const route = view.routes[car.route]!;
+    for (let t = made.rest; t > 0; t -= .2) {
+      const p = crashPose(made, i, t), x = first.x + p.x, z = first.z + p.z;
+      const along = (x - car.x) * Math.cos(car.heading) + (z - car.z) * Math.sin(car.heading);
+      const distance = car.travel + along / CITY_UNIT;
+      if (distance > route.length - 4) return false;
+      const [u, , v, h] = sampleRoadRoute(route, distance, view.driveSide, scale);
+      if (Math.hypot(u * CITY_UNIT - x, v * CITY_UNIT - z) > .62 || Math.sin(p.heading + h) < .93) return false;
+    }
+    return true;
+  });
 }
 
 /** The accidents of a day (0 is the first) in the order they happen. */

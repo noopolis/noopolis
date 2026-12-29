@@ -57,3 +57,15 @@ test("saved traffic shows the same impact once at every playback speed and viewi
   assert.deepEqual(draw(.25, 20), full);
   assert.deepEqual(draw(.05, 20), full);
 });
+
+test("approaching traffic does not back through another slot and the tow truck has room on bends", () => {
+  for (let t = -10; t <= 164; t += .25) {
+    const cars = at(t);
+    for (const [index, car] of cars.entries()) for (const other of cars.slice(index + 1)) {
+      if (car.damage && other.damage) continue;
+      const gap = Math.hypot(car.at![0]! - other.at![0]!, car.at![2]! - other.at![2]!) * CITY_UNIT;
+      const length = (mode?: string) => mode === "van" ? 5.93 : 4.7;
+      assert.ok(gap > (length(car.mode) + length(other.mode)) / 2, car.id + " and " + other.id + " at " + t);
+    }
+  }
+});
