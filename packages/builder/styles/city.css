@@ -73,6 +73,8 @@
   position: absolute; left: 0; top: 0; margin: 0; max-width: min(185px, 44%);
   line-height: 1.1; white-space: nowrap; transform-origin: 50% 100%;
 }
+/* The plate of a room or a district is as wide as its name; only a name wider than the whole pane breaks. */
+.city-pane .orbit-nodes > :is(.city-room, .city-district) { max-width: calc(100% - 4px); white-space: normal; }
 .city-pane .orbit-nodes button { pointer-events: auto; cursor: pointer; }
 .city-pane [hidden], .map-stage:has(.city-pane) [hidden] { display: none !important; }
 .city-district, .city-building, .city-room {

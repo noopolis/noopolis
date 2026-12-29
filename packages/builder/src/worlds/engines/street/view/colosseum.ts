@@ -6,7 +6,7 @@ import type { Point, SceneCamera } from "../../../shared/layout/index.ts";
 import type { CityMesh, Span } from "../../../shared/three/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import type { DrawnStands } from "../three/pompeii-stands.ts";
-import type { LiveColosseum } from "./colosseum-live.ts";
+import type { ArenaView, LiveColosseum, LiveGround, LiveModels } from "./colosseum-live.ts";
 
 const NAME = "Amphitheatrum Flavium";
 interface Place { readonly shell?: { readonly first?: number | undefined; readonly end?: number | undefined } | undefined }
@@ -40,30 +40,33 @@ export interface ColosseumScene {
   readonly minute: number | undefined; readonly weather: { sun?: number; rain?: number; wind?: number } | undefined; readonly sun: readonly number[] | undefined;
   /** The id its place opens by, and its body in the scene. */
   readonly id: string; readonly place: Place | undefined;
+  /** The square round it. A plain sheet for the pointer lies under its paving, also under the arena. */
+  readonly square?: Place | undefined;
   again(): void;
 }
-export interface ColosseumDraw { readonly replacedSpans: readonly Span[]; readonly standIns: readonly { readonly mesh: CityMesh; readonly version: number }[] }
+export interface ColosseumDraw { readonly replacedSpans: readonly Span[]; readonly standIns: LiveModels; readonly groundCut?: LiveGround }
 
 /** What to draw for the building this frame, or undefined where the plain body stays. Tells the pane how the awning is. */
 export function colosseumDraw(map: CityMap | undefined, scene: (b: MapBuilding) => ColosseumScene): ColosseumDraw | undefined {
   const arena = arenaOf(map);
   if (!map || !arena) return undefined;
-  const { camera, pane, open, ghosts, minute, weather, sun, id, place, again } = scene(arena.b), { first = 0, end = 0 } = place?.shell ?? {};
+  const { camera, pane, open, ghosts, minute, weather, sun, id, place, square, again } = scene(arena.b), spanOf = (of: Place | undefined): Span => [of?.shell?.first ?? 0, of?.shell?.end ?? 0], [first, end] = spanOf(place);
   standing = instead = bare = false;
   arena.id = id;
   if (!arena.live) { fetchFor(map, arena, again); return undefined; }
   const { live } = arena;
-  if (!told.has(pane)) { told.add(pane); pane.addEventListener("noopolis:awning", () => { arena.live?.toggle(); again(); }); }
-  const { models, out, moving } = live.draw(camera, { minute: (minute ?? 0) % 1440, weather, sun: sun && [sun[0] ?? 0, sun[1] ?? 0, sun[2] ?? 0] });
-  if (moving) setTimeout(again, 60);
+  if (!told.has(pane)) { told.add(pane); for (const [name, order] of [["awning", "toggle"], ["ships", "ships"]] as const) pane.addEventListener("noopolis:" + name, () => { arena.live?.[order](again); again(); }); }
+  const { models, out, moving, ships, groundCut } = live.draw(camera, { minute: (minute ?? 0) % 1440, weather, sun: sun && [sun[0] ?? 0, sun[1] ?? 0, sun[2] ?? 0] });
+  if (moving) setTimeout(again, ships === "on" ? 16 : 60);
   const word = `${out ? "out" : "in"} ${id}`;
   if (pane.dataset["awning"] !== word) pane.dataset["awning"] = word;
-  const opened = (open?.amount ?? 0) > 0 && open?.id === id;
+  const opened = (open?.amount ?? 0) > 0 && open?.id === id, show = `${opened ? "shut" : ships} ${id}`;
+  if (pane.dataset["ships"] !== show) pane.dataset["ships"] = show;
   // The upper floor of the opened building is the seats, with everyone in them.
   if (opened) { bare = true; instead = !!models; standing = instead && (open?.inside?.index ?? 0) > 0; }
   if (!models || end <= first || opened || ghosts?.some(([a, b]) => a < end && b > first)) return undefined;
   standing = instead = true;
-  return { replacedSpans: [[first, end]], standIns: models };
+  return { replacedSpans: [[first, end], ...(groundCut ? [spanOf(square)] : [])], standIns: models, ...(groundCut && { groundCut }) };
 }
 
 interface OpenFloor {
@@ -80,6 +83,9 @@ export function colosseumOpened<T extends OpenFloor>(map: CityMap | undefined, f
   const rooms = labels.flatMap((label) => { const at = open.rooms.get(label.name); return at ? [{ ...label, at }] : []; });
   return { ...floor, layers: open.layers, walls: [], stairs: floor.stairs && { ...floor.stairs, at: open.stair }, inside: { ...floor.inside, labels: [...rooms, ...open.labels] }, groundCut: open.cavity && { cavity: open.cavity } };
 }
+
+/** From where a visitor in the sky sees the show that begins now; the awning goes in for it. */
+export const colosseumView = (map: CityMap | undefined): ArenaView | undefined => arenaOf(map)?.live?.over();
 
 /** Does the new body stand or lie open in this city now? Then the seats of the plain one are not there. */
 export const colosseumStands = (city: string | undefined): boolean => city === "rome" && instead && renderLook() === "detailed";

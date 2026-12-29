@@ -21,7 +21,7 @@ import { LandmarkGlbLayer } from "./landmark-glb-layer.ts";
 import { DotDraws } from "./dot-draws.ts";
 import { TreeLayer } from "./tree-material.ts";
 import { TileProps } from "./tile-props.ts";
-import type { BodyInstance, DistrictDraw, LayerDraw, SceneFrame, SunkenWater, TileDraw, Vertices } from "./scene-frame.ts";
+import type { BodyInstance, DistrictDraw, LayerDraw, Pool, SceneFrame, SunkenWater, TileDraw, Vertices } from "./scene-frame.ts";
 import { InstanceOcclusion } from "./instance-occlusion.ts";
 import { TileOrder } from "./tile-order.ts";
 import { TileOcclusion } from "./tile-occlusion.ts";
@@ -209,11 +209,12 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       return;
     }
     if (base && canal.reflectsBanks && draw.alpha >= 1) for (const p of parts) mirror(p, materials.model(false, "solid"));
-    opacity(draw.alpha, parts, bodies.draw(people.others(draw.bodies)), draw.indoor);
+    opacity(draw.alpha, parts, bodies.draw(people.others(draw.bodies)), draw.indoor, draw.shadeless);
     if (draw.alpha >= 1 && draw.shadowSpans?.length) castLayerSpans(floors.ranges(draw.vertices, draw.shadowSpans, part), casters);
   }
+  const pool = (cavity: Vertices, { vertices, lift, clear = 0 }: Pool, steep: number): void => { emit(whole(cavity), materials.stencilMask(0)); emit(models.get(vertices, terrainGroundLayout).range(0, vertices.length / terrainGroundFloats), materials.pool(detailedLook, clear * Math.min(1, Math.max(0, steep * 1.5 - .15))), false, street.makeTranslation(0, lift, 0)); };
   function moving(alpha: number, items: readonly BodyInstance[]): void { if (alpha > 0 && items.length) opacity(alpha, [], bodies.draw(people.others(items))); }
-  function opacity(alpha: number, parts: readonly BufferGeometry[], instanced: readonly BufferGeometry[], indoor = false): void {
+  function opacity(alpha: number, parts: readonly BufferGeometry[], instanced: readonly BufferGeometry[], indoor = false, shadeless = false): void {
     const passes: readonly ModelPass[] = alpha >= 1 ? ["solid"] : ["depth", "blend"];
     for (const pass of passes) {
       if (parts.length) {
@@ -228,7 +229,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         else for (const part of instanced) emit(part, material(part));
       }
     }
-    if (alpha >= 1) {
+    if (alpha >= 1 && !shadeless) {
       for (const part of parts) casters.push({ geometry: part, instanced: false });
       if (castTraffic) for (const part of instanced) if (!part.userData["cabin"]) casters.push({ geometry: part, instanced: true });
     }
@@ -307,6 +308,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const dotMesh = frame.dots && frame.dots.count > 0 ? dots.prepare(frame.dots, frame.view, frame.reach, frame.lighting, cel ? null : visibility.active) : null;
       if (dotMesh) overlay.push(dotMesh);
       for (const section of frame.layers) layer(section);
+      if (frame.groundCut?.pool) pool(frame.groundCut.cavity, frame.groundCut.pool, fy);
       const casterSig = `${tileSig}:${casters.length}:${layerSpanSig(frame.base?.spans, frame.base?.shadowSpans)}:${layersSig(frame.layers)}:${trees.generation}:${props.generation}`;
       const deferShadow = uploadedTiles || (!!frame.backdrop && frame.backdrop.tiles.length === 0);
       const extraShadows = [...(cinematicLighting() ? people.prepare() : []), ...landmarks.shadowObjects(frame.landmarkModels)];
