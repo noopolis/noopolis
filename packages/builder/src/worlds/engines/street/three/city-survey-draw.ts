@@ -15,6 +15,7 @@ import { edgeFace, jitter, lerp2, seedAt } from "./city-detail-parts.ts";
 import { SIDEWALK_Y } from "./city-detail-streets.ts";
 import { HALF_GAUGE, TRAM_WIRE } from "./city-detail-rails.ts";
 import { Layer } from "./city-ground-layers.ts";
+import { underStone } from "./berlin-stone-models.ts";
 import { SurveySurface, surveyGround } from "./city-survey-paving.ts";
 import { drawCycleField } from "./city-survey-fields.ts";
 import { drawSurveyObjects } from "./city-survey-objects.ts";
@@ -77,10 +78,10 @@ export function coverOf(tile: CitySurveyTile): (x: number, z: number) => SurveyA
 /** The map's parts of a tile the survey does not draw itself. */
 export function restOf(index: DetailIndex, items: TileItems, tile: CitySurveyTile): TileItems {
   const cover = coverOf(tile), clear = (owned: readonly Owned[], lines: readonly { points: readonly Point2[] }[], drawn: (line: number) => boolean): Owned[] =>
-    owned.map(({ line, segments }) => ({ line, segments: drawn(line) ? segments.filter((i) => {
-      const { points } = lines[line]!, [x, z] = lerp2(points[i]!, points[i + 1]!, .5);
-      return !cover(x, z);
-    }) : segments })).filter(({ segments }) => segments.length);
+    owned.map(({ line, segments }) => ({ line, segments: segments.filter((i) => {
+      const { points } = lines[line]!, at = lerp2(points[i]!, points[i + 1]!, .5);
+      return !(drawn(line) ? cover(...at) : underStone(index.map.city, at));
+    }) })).filter(({ segments }) => segments.length);
   return { ...items, ways: clear(items.ways, index.wayLines, () => true), barriers: clear(items.barriers, index.barrierLines, (n) => index.barriers[n]!.kind === "kerb"), furniture: [],
     rails: items.rails.filter(({ line }) => !isTramTrack(index.rails[line]!)) };
 }
