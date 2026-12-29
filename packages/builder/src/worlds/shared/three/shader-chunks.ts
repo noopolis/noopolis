@@ -4,6 +4,7 @@ import { FINISH_OFFSET } from "./ancient-ink.ts";
 import { ancientFinishChunk } from "./ancient-finish-chunks.ts";
 import { ancientUniforms } from "./ancient-ground-chunks.ts";
 import { ancientSurfaceChunk, GARDEN_TAG, romeModelChunk } from "./ancient-surface-chunks.ts";
+import { pompeiiModelChunk } from "./pompeii-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { lampFieldChunk, nightModelChunk, nightModelLitChunk, streetNightChunk, streetNightLitChunk, streetNightUniform } from "./lamp-field.ts";
 import { personLightChunk } from "./person-light-chunks.ts";
@@ -195,7 +196,7 @@ ${roofCoverChunk}${roofMaterialChunk}${houseColorGableChunk}
 ${ancientUniforms}
 ${ancientSurfaceChunk}
 float hash(vec2 p){return roofHash(p);}
-${ancientFinishChunk}${romeModelChunk}
+${ancientFinishChunk}${romeModelChunk}${pompeiiModelChunk}
 #endif
 #endif
 void main(){
@@ -234,6 +235,7 @@ void main(){
     if(finish==${ancientFinishId.terracotta}. && closeLook>.5 && ancientMaterial<1.5 && indoorLit<.5 && N.y>.3) ink=romeGreen(inkBase) ? romeLawn(lightPoint) : romeTop(inkBase,lightPoint,N,length(fwidth(lightPoint)));
   }
   if(ancientMaterial>.5 && isTraffic<.5 && lampFlag<.5 && indoorLit<.5 && cover<.5) ink=closeLook<.5||ancientMaterial>1.5 ? ancientModelSurface(ink,lightPoint,N) : garden>-.5 ? romeGarden(ink,lightPoint,N,garden) : romeModel(ink,lightPoint,N);
+  if(closeLook>.5 && pompeiiDetailed() && isTraffic<.5 && lampFlag<.5 && indoorLit<.5 && (cover<.5 || finish>.5)) { vec3 n=abs(N); ink=pompeiiFace(ink,inkBase,cover<.5?0.:finish,n.y>max(n.x,n.z)?lightPoint.xz:vec2(n.x>n.z?lightPoint.z:lightPoint.x,lightPoint.y),lightPoint,N); }
 #endif
 #else
   vec3 ink=inkBase;
