@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { citySolids, inFootprint, type Point2 } from "../../../shared/layout/index.ts";
-import { asMesh, CLOTH_SLACK, FINISH_OFFSET, readRoofInk, ROME_CLOTH_HUES, ROME_KERB_HUES, RoofCover } from "../../../shared/three/index.ts";
+import { asMesh, CLAY_RED, CLOTH_SLACK, FINISH_OFFSET, readRoofInk, ROME_CLOTH_HUES, ROME_KERB_HUES, RoofCover } from "../../../shared/three/index.ts";
 import { setRenderLook } from "../../../core/index.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { cityMap, type MapBuilding } from "../layout/city-map-data.ts";
 import { drawAwningCloth, SPREAD } from "../layout/colosseum-awning.ts";
 import { colosseumSite } from "../layout/colosseum-plan.ts";
-import { ROME_BRICK_LOOK, ROME_MARBLE_LOOK, ROME_TRAVERTINE_LOOK, ROME_TUFF_LOOK } from "../layout/skin-rome-landmarks.ts";
+import { ROME_BRICK_LOOK, ROME_MARBLE_LOOK, ROME_STONES, ROME_TRAVERTINE_LOOK, ROME_TUFF_LOOK } from "../layout/skin-rome-landmarks.ts";
 import { heightAt, shellOf } from "./city-backdrop-buildings.ts";
 import { BackdropSink, rgb, type Point3 } from "./city-backdrop-sink.ts";
 import { detailedRome, drawRomanRoof, keepsTerrace, laySlopes, MOST_RISE, romanRoof } from "./rome-roofs.ts";
@@ -86,11 +86,19 @@ describe("the roofs of Rome in the Detailed look", () => {
     drawAwningCloth(sail, colosseumSite(map, map.buildings.find((b) => b.name === "Amphitheatrum Flavium")!), SPREAD);
     const { vertices } = asMesh(sail);
     for (let i = 0; i < vertices.length; i += 6) cloth.push([...vertices.slice(i + 3, i + 6)]);
-    const red = cloth.filter(([r, g, b]) => r! > g! * 1.12 && r! > b! * 1.25);
+    const red = cloth.filter(([r, g]) => r! > g! * CLAY_RED);
     const known = ([r, g, b]: number[]): boolean => ROME_CLOTH_HUES.some(([x, z]) => Math.abs(r! / g! - x) < CLOTH_SLACK && Math.abs(b! / g! - z) < CLOTH_SLACK);
     expect(red.length).toBeGreaterThan(100);
     expect(red.filter((c) => !known(c))).toEqual([]);
     for (const look of [ROME_TRAVERTINE_LOOK, ROME_MARBLE_LOOK, ROME_BRICK_LOOK, ROME_TUFF_LOOK]) expect(known([...rgb(look.roof)])).toBe(false);
+  });
+
+  it("lays tiles on clay alone, not on gilded roofs, sand or timber", () => {
+    const clay = ([r, g]: readonly number[]): boolean => r! > g! * CLAY_RED;
+    for (const look of [ROME_TRAVERTINE_LOOK, ROME_MARBLE_LOOK, ROME_BRICK_LOOK, ROME_TUFF_LOOK])
+      expect([look.roof, look.roofRib, look.gold, look.sand, look.timber].map((hex) => clay(rgb(hex)))).toEqual([true, true, false, false, false]);
+    expect([ROME_STONES.giltBronze, ROME_STONES.gialloAntico, ROME_STONES.pinkGranite].map((hex) => clay(rgb(hex)))).toEqual([false, false, false]);
+    for (const b of map.buildings.slice(0, 400)) for (const pitched of [true, false]) expect(clay(cityPalette("rome").roofColor(b, 7, pitched))).toBe(true);
   });
 
   it("belongs to Rome in the Detailed look alone", () => {

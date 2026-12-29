@@ -7,10 +7,12 @@ import { romeRoofChunk } from "./rome-roof-chunks.ts";
 
 /** Red and blue over green of the kerb stones of Rome, top and face, as the palette of its streets paints them. */
 export const ROME_KERB_HUES = [[1.04545, .90909], [1.07527, .85484]] as const;
-/** The same of the dyed linen over shops and over the seats of the Colosseum, which is as red or yellow as tiles are. Shaded
+/** How much more red than green a roof's clay has at least. Sand, gilded bronze, timber and skin stay under it. */
+export const CLAY_RED = 1.7;
+/** The hues of the red linen over shops and over the seats of the Colosseum, which is as red as tiles are. Shaded
  * models round their colours to whole steps, so a cloth may be this far off. */
 export const CLOTH_SLACK = .018;
-export const ROME_CLOTH_HUES = [[1.33951, 0.46914], [2.06897, 0.72414], [1.30519, 0.59091], [1.96512, 0.69767]] as const;
+export const ROME_CLOTH_HUES = [[2.06897, .72414], [1.96512, .69767]] as const;
 const hueOf = (hues: readonly (readonly [number, number])[], slack: number): string => hues.map((hue) => `all(lessThan(abs(hue - vec2(${hue.map((v) => v.toFixed(5)).join(", ")})), vec2(${slack.toFixed(3)})))`).join(" || ");
 
 /** Whether a tag names a garden wall, and which: 0 plaster, 1 tufa, 2 brick, 3 the coping on top. */
@@ -157,7 +159,7 @@ vec3 romeLawn(vec3 p) { return mix(vec3(.225, .29, .12), vec3(.40, .38, .215), .
 vec3 romeModel(vec3 c, vec3 p, vec3 N) {
   float fp = length(fwidth(p)), luma = dot(c, vec3(.299, .587, .114));
   if (romeCloth(c)) return c * (.90 + .20 * texture(ancientTile, p.xz * .41).g);
-  bool clayRed = c.r > c.g * 1.12 && c.r > c.b * 1.25;
+  bool clayRed = c.r > c.g * ${CLAY_RED};
   if (N.y > .3 && clayRed) return romeTop(c, p, N, fp);
   // From below one sees the boards that carry the tiles.
   if (N.y < -.3 && clayRed) return vec3(.23, .165, .115) * (.75 + .5 * texture(ancientTile, p.xz * vec2(1.7, .9)).g);
