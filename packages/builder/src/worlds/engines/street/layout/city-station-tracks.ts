@@ -4,6 +4,8 @@ import type { DecodedTransitStop } from "./city-transit-format.ts";
 import { cityMap, type CityMap } from "./city-map-data.ts";
 import { RESIDENT_SCALE } from "./city-map-levels.ts";
 import { projectOnSegment } from "./city-map-plane.ts";
+import { trackFollower, type RailFollower } from "./city-rail-follow.ts";
+import { cityTransit } from "./city-transit-data.ts";
 import { sliceLineSegments } from "./city-transit-hubs.ts";
 import type { Point2 } from "./street-path-types.ts";
 
@@ -32,6 +34,8 @@ export interface StationTracks {
   readonly back: readonly (readonly Point2[])[];
   /** Where the trains stand on the way back, in the order of the line's stops. */
   readonly stops: readonly Point2[];
+  /** The rails themselves, each in the order its trains run: where these change tracks, all cars of a train follow. */
+  readonly rails: { readonly out: readonly Point2[]; readonly back: readonly Point2[] };
 }
 
 interface TrackLine { readonly id: string; readonly mode: string; readonly points: readonly Point2[]; readonly stops: readonly DecodedTransitStop[] }
@@ -62,6 +66,24 @@ export function stationTracks(cityId: string, line: TrackLine): StationTracks | 
   let track = traced.get(line);
   if (track === undefined) traced.set(line, track = trace(cityMap(cityId), line, known) ?? null);
   return track ?? undefined;
+}
+
+const followers = new WeakMap<StationTracks, { out: RailFollower; back: RailFollower; way: readonly Station[] }>();
+
+/** Follows the track a train of a service runs on, by the way it heads; undefined where the mapped rails alone tell it. */
+export function serviceTrack(cityId: string, service: unknown, x: number, z: number, heading: number): RailFollower | undefined {
+  const id = typeof service === "string" ? service.replace(/^line-/, "") : undefined;
+  if (!id || !KNOWN[cityId]?.[id]) return undefined;
+  const line = cityTransit(cityId)?.lines.find((other) => other.id === id), tracks = line && !line.underground ? stationTracks(cityId, line) : undefined;
+  if (!tracks) return undefined;
+  let known = followers.get(tracks);
+  if (!known) followers.set(tracks, known = { out: trackFollower(tracks.rails.out), back: trackFollower(tracks.rails.back), way: stationsAlong(tracks.rails.out) });
+  let best = Infinity, along = 0;
+  for (const { at, u } of known.way) {
+    const away = Math.hypot(at[0] - x, at[1] - z);
+    if (away < best) { best = away; along = u[0] * Math.cos(heading) + u[1] * Math.sin(heading); }
+  }
+  return best > REACH ? undefined : along < 0 ? known.back : known.out;
 }
 
 function stationsAlong(points: readonly Point2[]): Station[] {
@@ -131,7 +153,8 @@ function trace(map: CityMap, line: TrackLine, { at: known, here }: Known): Stati
     return own(away.indexOf(Math.min(...away))) > 0;
   };
   const stops = [...line.stops].reverse().map((stop) => ownStop(stop) ? { ...stop, at: nearestOn(back, stop.at) } : stop);
-  return { out: sliceLineSegments(out, line.stops, 0.1), back: sliceLineSegments(back, stops, 0.1), stops: stops.map((stop) => stop.at).reverse() };
+  return { out: sliceLineSegments(out, line.stops, 0.1), back: sliceLineSegments(back, stops, 0.1), stops: stops.map((stop) => stop.at).reverse(),
+    rails: { out: course(() => 0, 0), back: course((i) => right[i]!, 0).reverse() } };
 }
 
 function nearestOn(points: readonly Point2[], at: Point2): Point2 {

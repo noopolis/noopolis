@@ -2,6 +2,7 @@
 // step goes on along the heading, then settles back onto the nearest rail running that way. Pure geometry.
 import type { CityMap } from "./city-map-data.ts";
 import type { RailKind } from "./city-map-format.ts";
+import type { Point2 } from "./street-path-types.ts";
 
 /** A point on a rail and the way the rail runs there, as a unit vector. */
 export interface RailPoint { x: number; z: number; dx: number; dz: number }
@@ -29,7 +30,10 @@ export function railFollower(map: CityMap, kind: RailKind): RailFollower {
   return follower;
 }
 
-function buildFollower(map: CityMap, kind: RailKind): RailFollower {
+/** The follower of one track alone, for a train that changes tracks: it never settles on the rail beside. */
+export const trackFollower = (points: readonly Point2[]): RailFollower => buildFollower({ rails: [{ kind: "rail", points }] }, "rail");
+
+function buildFollower(map: { readonly rails: readonly { readonly kind: RailKind; readonly points: readonly Point2[] }[] }, kind: RailKind): RailFollower {
   // Segments as flat numbers: ax, az, bx, bz, tx, tz, length.
   const segs: number[] = [], cells = new Map<number, number[]>();
   for (const rail of map.rails) {
