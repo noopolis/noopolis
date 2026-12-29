@@ -70,7 +70,9 @@ export function inputForPass(input: SessionInput, pass: number, ticks: number, b
   const { laterDays, ...first } = input;
   if (laterDays) {
     // Only the first day has a crowd that comes in later.
-    const { crowdFrom: _, underWay: __, ...settings } = input.settings;
+    const settings = { ...input.settings };
+    delete settings.crowdFrom;
+    delete settings.underWay;
     input = pass > 0 ? { ...first, ...laterDays, settings: { ...settings, ...laterDays.settings } } : first;
   }
   const offset = pass * (input.settings.passTicks ?? ticks) * (input.minutesPerTick ?? 1 / 60);

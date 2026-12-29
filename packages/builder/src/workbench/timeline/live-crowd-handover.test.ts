@@ -7,15 +7,26 @@ import type { SessionInput } from "../../simulation/live/index.ts";
 import { useHandover, type Handover, type PlayedClock } from "./live-handover.ts";
 
 type Command = { type: string; tick?: number; id?: string };
+
+/** A worker that only notes what it is asked. */
+class QuietWorker extends EventTarget implements Worker {
+  onmessage: Worker["onmessage"] = null;
+  onmessageerror: Worker["onmessageerror"] = null;
+  onerror: Worker["onerror"] = null;
+  commands: Command[] = [];
+  ended = false;
+  postMessage(command: Command): void { this.commands.push(command); }
+  terminate(): void { this.ended = true; }
+}
+
 function chase(clock: PlayedClock, crowdFrom?: number) {
-  let handover: Handover | undefined, taken: number | undefined, missed = 0, ended = false;
+  let handover: Handover | undefined, taken: number | undefined, missed = 0;
   renderToStaticMarkup(createElement(() => { handover = useHandover(); return null; }));
-  const commands: Command[] = [];
-  const worker = { onmessage: null, onerror: null, postMessage: (command: Command) => void commands.push(command), terminate: () => { ended = true; } } as unknown as Worker;
+  const worker = new QuietWorker(), { commands } = worker;
   const input = { settings: { passTicks: 5760, ...(crowdFrom && { crowdFrom }) } } as SessionInput;
   handover!.open(input, () => clock, (_, event) => { taken = (event.data as { frame: { tick: number } }).frame.tick; }, worker, () => { missed++; });
   const frame = (tick: number, sought = true): void => worker.onmessage?.(new MessageEvent("message", { data: { type: "frame", frame: { tick }, sought } }));
-  return { commands, frame, last: () => commands.at(-1), step: () => handover!.step(clock.tick), taken: () => taken, missed: () => missed, ended: () => ended };
+  return { commands, frame, last: () => commands.at(-1), step: () => handover!.step(clock.tick), taken: () => taken, missed: () => missed, ended: () => worker.ended };
 }
 
 test("the session waits at the tick its crowd comes in, and the clock plays on to it", () => {

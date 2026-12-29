@@ -13,7 +13,9 @@ export type OpeningRiders = (sample: SimSample, events?: SimEvent[]) => SimSampl
 /** A sample from before the crowd came in, as the visitor saw it: without anybody or anything of the crowd. */
 function withoutCrowd(sample: SimSample, crowd: ReadonlySet<string>): SimSample {
   const others = (id: string): boolean => !crowd.has(id.slice(0, id.indexOf(".")));
-  const { crowd: _, flows: __, ...rest } = sample;
+  const rest = { ...sample };
+  delete rest.crowd;
+  delete rest.flows;
   return { ...rest, occupancy: Object.fromEntries(Object.entries(sample.occupancy).map(([place, ids]) => [place, ids.filter(others)])),
     transit: sample.transit.filter((trip) => others(trip.agent)),
     ...(sample.bodies && { bodies: sample.bodies.map((body) => body.passengers ? { ...body, passengers: body.passengers.filter(others) } : body) }) };

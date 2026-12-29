@@ -3,7 +3,7 @@
 // that takes over from the one playing catches up in live-handover.ts.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
-import { compileSession, loadEngine, openWorldWorker, recordedInput, type CrowdStart, type LiveFrame } from "../../simulation/live/index.ts";
+import { compileSession, loadEngine, openWorldWorker, recordedInput, type CrowdStart } from "../../simulation/live/index.ts";
 import { afterLayers, mindRunFiles, offerRunDownload, trackLayer, useIncomingLink, withIncomingLink, worldsSettled } from "../shared/index.ts";
 import { captureMode } from "./capture-lighting.ts";
 import { hasSession, startSessionRecording, type PreparedInput } from "./live-log.ts";
@@ -11,8 +11,6 @@ import { defaultPlaybackSpeed, stepIntervalMs } from "./live-speed.ts";
 import { readCheckpoint, savedCrowdStart } from "./session-resume.ts";
 
 /** Whether a frame from a composed run is one the world draws. */
-export const isLiveFrame = (frame: object): frame is LiveFrame => typeof (frame as { tick?: unknown }).tick === "number";
-export const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // The session input compiles on a worker once the world's layout is in. The last input stays until the new one
 // is ready, so an edit with the same input keeps the session playing. A design opening with a crowd plays first

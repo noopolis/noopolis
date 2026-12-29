@@ -4,7 +4,7 @@ import { crowdStart } from "./crowd-start.ts";
 import type { LiveWorld } from "./live-routines.ts";
 import { crowdTicks } from "./opening-day.ts";
 
-const world = (count: number): LiveWorld => ({ cohorts: { crowd: { count } } }) as unknown as LiveWorld;
+const world = (count: number): LiveWorld => ({ cohorts: { crowd: { count } } }) as Partial<LiveWorld> as LiveWorld;
 
 test("the crowd comes in once its session can be open, by the speed the compile has shown", () => {
   const choose = (compile: number, count: number, rate = .004, slower?: number): number => {
