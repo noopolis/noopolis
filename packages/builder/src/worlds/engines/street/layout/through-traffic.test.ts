@@ -6,8 +6,10 @@ import type { ThroughFlow } from "../../../core/index.ts";
 import { PEOPLE_SCALE, RESIDENT_SCALE, ROAD_Y } from "./city-map-levels.ts";
 import { packSessionTrafficRoad, type CityRoadTrafficPlan } from "./city-traffic-codec.ts";
 import { installCityRoadTraffic } from "./city-traffic-lower.ts";
-import { boxOverlap } from "./street-car-following.ts";
+import { boxOverlap, roadDrivers } from "./street-car-following.ts";
+import { placeRiders } from "./street-cycle-riders.ts";
 import { appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock, type RoadTrafficPose } from "./street-traffic-placement.ts";
+import { crowdClock } from "./street-walk-pace.ts";
 import { STREETS_BY_HOUR, vehiclesByHour } from "./through-traffic.ts";
 import { streetLive } from "../view/street-live.ts";
 
@@ -202,27 +204,27 @@ it("streetLive emits through traffic at the road clock's pace and leaves legacy 
   }
 });
 
-it("keeps legacy recordings identical, makes jumps repeatable, obeys red on entry, and avoids parked/transit/cycle obstacles", () => {
-  // Goal A: legacy frame without flows.through bypasses roadClock/drivers completely.
+it("keeps legacy recordings identical, makes jumps repeatable, and warms up paused camera moves", () => {
+  // Legacy frame without flows.through bypasses roadClock and drivers completely.
   const legacyClock = roadClock();
   const legacyRoad = legacyClock({ renderTick: 12.5, tickSeconds: 15, playbackSecondsPerTick: 15, flows: { byProfile: { car: 8 }, byCorridor: {} } });
   assert.equal(legacyRoad.drivers, undefined);
   assert.equal(legacyRoad.tick, 12.5);
   assert.equal(legacyRoad.through, undefined);
 
-  // Goal B: two jumps to the same tick match to 0 m and agree with continuous play.
-  const flow = flowAt(0, () => 24);
-  const stepTo = (clock: ReturnType<typeof roadClock>, from: number, to: number) => {
+  // Two jumps to the same tick match to 0 m and warm up to match continuous 1x play.
+  const flow = flowAt(0, () => 40);
+  const stepTo = (clock: ReturnType<typeof roadClock>, from: number, to: number, step = 1 / 15) => {
     let out = new Map<string, RoadTrafficPose>();
-    for (let t = from; t <= to + 1e-9; t += .25) {
-      const r = clock({ renderTick: t, tickSeconds: 15, playbackSecondsPerTick: .25, flows: { byProfile: {}, byCorridor: {}, through: flow } });
+    for (let t = from; t <= to + 1e-9; t += step) {
+      const r = clock({ renderTick: t, tickSeconds: 15, playbackSecondsPerTick: 15, flows: { byProfile: {}, byCorridor: {}, through: flow } });
       out = draw(t, flow, r as never);
     }
     return out;
   };
-  const contClock = roadClock(), atCont = stepTo(contClock, 0, 20);
-  stepTo(contClock, 20.25, 35);
-  const backJump = stepTo(contClock, 20, 20), freshJump = stepTo(roadClock(), 20, 20);
+  const contClock = roadClock(), atCont = stepTo(contClock, 0, 2);
+  stepTo(contClock, 2 + 1 / 15, 3);
+  const backJump = stepTo(contClock, 2, 2, 1), freshJump = stepTo(roadClock(), 2, 2, 1);
   assert.equal(backJump.size, freshJump.size);
   for (const [id, p] of backJump) assert.equal(metres(p, freshJump.get(id)!), 0);
   let within1m = 0, maxDiff = 0;
@@ -232,26 +234,74 @@ it("keeps legacy recordings identical, makes jumps repeatable, obeys red on entr
   }
   assert.ok(within1m / atCont.size >= .95 && maxDiff <= 10, `${within1m}/${atCont.size}, max ${maxDiff} m`);
 
-  // Goal C & D: appearing near a red light stays behind stop line, and cars avoid parked cars, buses and bikes.
+  // Moving the camera while paused (at tick 0 and tick 2) fills newly visible roads identically to opening there.
+  const boxA = [0, 140, -40, 40] as const, boxB = [320, 500, 160, 240] as const;
+  for (const pausedTick of [0, 2]) {
+    const freshC = roadClock(), freshR = freshC({ renderTick: pausedTick, tickSeconds: 15, playbackSecondsPerTick: 15, flows: { byProfile: {}, byCorridor: {}, through: flow } });
+    const freshB = appendRoadTrafficPoses(view, [], { seed: "town", ...freshR }, boxB, freshR.tick, scale, "city").filter((p) => p.id?.startsWith("flow/"));
+    assert.ok(freshB.length >= 4, `expected cars in boxB at tick ${pausedTick}, got ${freshB.length}`);
+    const panC = roadClock();
+    const r1 = panC({ renderTick: pausedTick, tickSeconds: 15, playbackSecondsPerTick: 15, flows: { byProfile: {}, byCorridor: {}, through: flow } });
+    appendRoadTrafficPoses(view, [], { seed: "town", ...r1 }, boxA, r1.tick, scale, "city");
+    const r2 = panC({ renderTick: pausedTick, tickSeconds: 15, playbackSecondsPerTick: 15, flows: { byProfile: {}, byCorridor: {}, through: flow } });
+    const pannedB = appendRoadTrafficPoses(view, [], { seed: "town", ...r2 }, boxB, r2.tick, scale, "city").filter((p) => p.id?.startsWith("flow/"));
+    assert.equal(pannedB.length, freshB.length, `paused pan at tick ${pausedTick} lost cars: ${pannedB.length} vs ${freshB.length}`);
+    for (let i = 0; i < freshB.length; i++) assert.equal(metres(pannedB[i]!, freshB[i]!), 0);
+  }
+});
+
+it("avoids parked cars, buses and cyclists without vanishing mid-street or running entry red lights", () => {
+  const laneZ = 0.56 * scale, dm = 1 / CITY_UNIT, flow = flowAt(0, () => 36);
   const obsView = buildSessionRoadTraffic({
     signals: [light("a", 5, 0)] as never,
-    places: { p0: { id: "p0", label: "p0", kind: "street", at: [150, ROAD_Y, .4], capacity: 1, spots: [[150, ROAD_Y, .4, 0]] } },
+    places: { p0: { id: "p0", label: "p0", kind: "street", at: [140, ROAD_Y, laneZ], capacity: 1, spots: [[140, ROAD_Y, laneZ, 0]] } },
     road: { nodes: nodes.slice(0, 22).join(","), links: links.slice(0, 20).join(","), signalNodes: { 5: 0 } },
   })!;
-  const bus: RoadTrafficPose = { id: "bus/0", mode: "bus", at: [320, ROAD_Y, .4], heading: 0, scale };
-  const c = roadClock(), dm = 1 / CITY_UNIT;
-  // Cycle link directly along the road lane.
-  const cycleLinks = [80, .4, 220, .4, 4, 0, 0, 0, 0];
-  for (let frame = 0; frame < 60; frame++) {
-    const t = frame * (1 / 30 / 15);
+  const bus: RoadTrafficPose = { id: "bus/0", mode: "bus", at: [340, ROAD_Y, laneZ], heading: 0, scale };
+  // Dense cyclists riding directly along the driving lane between x=180 and x=300.
+  const cycleLinks = [180, laneZ, 300, laneZ, 18, 0, 0, 0, 0];
+  const c = roadClock(), inner = [60, 440, -35, 35] as const;
+  let passedParked = false, passedBus = false, passedBike = false;
+  let prev = new Map<string, RoadTrafficPose>();
+  for (let frame = 0; frame < 300; frame++) {
+    const t = frame * (1 / 30 / 15), cClock = crowdClock(t, 15);
     const road = c({ renderTick: t, tickSeconds: 15, playbackSecondsPerTick: 15, flows: { byProfile: {}, byCorridor: {}, through: flow }, cycleLinks });
-    const poses = appendRoadTrafficPoses(obsView, [bus], { parkedAt: { p0: { car: 1 } }, seed: "town", ...road }, everywhere, road.tick, scale, "city");
+    const poses = appendRoadTrafficPoses(obsView, [bus], { parkedAt: { p0: { car: 1 } }, cycleClock: cClock, residentScale: RESIDENT_SCALE, seed: "town", ...road }, everywhere, road.tick, scale, "city");
     const cars = poses.filter((p) => p.id?.startsWith("flow/") && ((p as { alpha?: number }).alpha ?? 1) === 1);
     const parked = poses.find((p) => p.parked)!;
-    for (const car of cars) {
-      const ch = car.heading ?? 0, cx = car.at![0]!, cz = car.at![2]!;
-      assert.equal(boxOverlap(cx, cz, Math.cos(ch), Math.sin(ch), 4.5 * dm / 2, 1.88 * dm / 2, parked.at![0]!, parked.at![2]!, 1, 0, 4.5 * dm / 2, 1.88 * dm / 2, 0), 0);
-      assert.equal(boxOverlap(cx, cz, Math.cos(ch), Math.sin(ch), 4.5 * dm / 2, 1.88 * dm / 2, bus.at![0]!, bus.at![2]!, 1, 0, 12 * dm / 2, 2.55 * dm / 2, 0), 0);
+    const riders: [number, number, number][] = [];
+    placeRiders({ rows: cycleLinks, bounds: everywhere, clock: cClock, residentScale: RESIDENT_SCALE, y: ROAD_Y, maxTotal: 20000 }, (at) => riders.push([at[0]!, at[2]!, at[3]!]));
+    const now = new Map(cars.map((car) => [car.id!, car]));
+    for (const [id, was] of prev) {
+      const wx = was.at![0]!, wz = was.at![2]!;
+      if (wx > inner[0] + 20 && wx < inner[1] - 20 && Math.abs(wz) < 15) {
+        assert.ok(now.has(id), `${id} vanished mid-street at frame ${frame} (${wx.toFixed(1)}, ${wz.toFixed(1)})`);
+      }
     }
+    for (const car of cars) {
+      const ch = car.heading ?? 0, cx = car.at![0]!, cz = car.at![2]!, cc = Math.cos(ch), cs = Math.sin(ch);
+      if (Math.abs(cx - 140) < 2) passedParked = true;
+      if (Math.abs(cx - 340) < 4) passedBus = true;
+      assert.equal(boxOverlap(cx, cz, cc, cs, 4.5 * dm / 2, 1.88 * dm / 2, parked.at![0]!, parked.at![2]!, 1, 0, 4.5 * dm / 2, 1.88 * dm / 2, 0), 0, `car ${car.id} hit parked at frame ${frame}`);
+      assert.equal(boxOverlap(cx, cz, cc, cs, 4.5 * dm / 2, 1.88 * dm / 2, bus.at![0]!, bus.at![2]!, 1, 0, 12 * dm / 2, 2.55 * dm / 2, 0), 0, `car ${car.id} hit bus at frame ${frame}`);
+      for (const [rx, rz, rh] of riders) {
+        if (Math.abs(cx - rx) < 2) passedBike = true;
+        assert.equal(boxOverlap(cx, cz, cc, cs, 4.5 * dm / 2, 1.88 * dm / 2, rx, rz, Math.cos(rh), Math.sin(rh), 1.75 * dm / 2, .56 * dm / 2, 0), 0, `car ${car.id} hit cyclist at frame ${frame}`);
+      }
+    }
+    prev = now;
   }
+  assert.ok(passedParked && passedBus && passedBike, `must exercise parked=${passedParked} bus=${passedBus} bike=${passedBike}`);
+});
+
+it("never hides an already visible car mid-street when a sudden obstacle encloses its spot", () => {
+  const d = roadDrivers(), at = (dist: number) => [dist, ROAD_Y, 0, 0] as const;
+  const spec = { id: "flow/car/0/10000", place: 50, length: 500, pace: 3, long: 1.9, wide: 0.8, metre: 0.42, tickSeconds: 0.8, open: true, at, red: () => Infinity };
+  d.begin(0); d.enter(spec, 50, false); d.interp(0);
+  assert.equal(d.read(spec.id, 500, true, at)?.hidden, false);
+  // Sudden obstacle wall covering all reachable lateral shifts on the next physics step.
+  d.begin(.5);
+  for (let z = -3; z <= 3; z += 1.2) d.block(50, z, 0, 6, 1.5, true);
+  const next = d.drive({ ...spec, place: 51.5 });
+  assert.equal(next?.hidden, false, "visible car must not vanish mid-street when enclosed");
 });
