@@ -146,7 +146,7 @@ bool lodHidden(){return lodHidden(lodFade);}`;
 // Indoors (an opened floor, a body in a room): the daylight through the windows, soft, warm and even from wall to wall,
 // a little stronger on what faces the sun's side; after dusk the room's lamps. Never the sky's cold shadow, which the
 // storeys above would cast over the whole room. Needs the sun and daylight uniforms.
-const indoorChunk = `vec3 indoorLight(vec3 N,bool ancient){
+export const indoorChunk = `vec3 indoorLight(vec3 N,bool ancient){
   vec3 outdoor=sunShadowParams.x<-0.5 ? daylightGain : sunAmbient+sunColor*clamp(sunDir.y*2.5,0.,1.)*.6;
   float day=clamp(dot(outdoor,vec3(.3,.59,.11))*1.3,0.,1.);
   vec3 window=normalize(vec3(sunDir.x,0.,sunDir.z)+vec3(0.,.45,0.));

@@ -4,7 +4,7 @@ import { BufferAttribute, Mesh, RawShaderMaterial, type Object3D } from "three";
 import { clothes, Spectacles } from "./flat-apparel.ts";
 
 test("sleepwear reads the same bone indices in both solid and hair-edge passes, leaving the crowd alone", () => {
-  const basis = new RawShaderMaterial({ vertexShader: "void main(){ivec4 j=bones();}", fragmentShader: "void main(){  fragColor=vec4(cityLight(),1.);}" });
+  const basis = new RawShaderMaterial({ vertexShader: "void main(){ivec4 j=bones();}", fragmentShader: "void main(){  fragColor=vec4(cityLight(toScreen(c),N,vRoom),1.);}" });
   const a = basis.clone(), b = basis.clone(), actor = new Mesh(undefined, [a, b]), sleeping = { value: 0 };
   const foam = { value: .65 };
   const eyelids = { value: 1 };
@@ -16,6 +16,8 @@ test("sleepwear reads the same bone indices in both solid and hair-edge passes, 
     assert.equal(material.uniforms["lather"], foam);
     assert.equal(material.uniforms["eyelids"], eyelids);
     assert.ok(material.fragmentShader.includes("eyelids>.5"));
+    assert.ok(material.fragmentShader.includes("roomLight(skyWorld,N) : indoorLight(N,false)"));
+    assert.ok(!material.fragmentShader.includes("cityLight(toScreen(c)"));
     assert.ok(material.vertexShader.includes("j.x>=10 && j.x<30"));
     assert.ok(material.vertexShader.includes("j.x>=34 && j.x<54"));
     assert.ok(material.fragmentShader.includes("lather*smoothstep"));

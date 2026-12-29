@@ -1,4 +1,6 @@
 import { BufferAttribute, Matrix4, Quaternion, RawShaderMaterial, Vector3, type Mesh, type Object3D } from "three";
+import { indoorChunk } from "./shader-chunks.ts";
+import { roomLightChunk } from "./room-light-chunks.ts";
 import { Pieces } from "./flat-utensils.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
@@ -45,7 +47,11 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
         palmArea=(j.x>=10 && j.x<30) || (j.x>=34 && j.x<54) ? foam : 0.;
         garment=vec4(p,j.x>=59 || (j.x==0 && p.y<${tall ? ".94" : ".87"}) ? 1. : 0.);
         if(inBed>.5 && (j.x==61 || j.x==64)) p.z*=.84;`);
-    material.fragmentShader = material.fragmentShader.replace("void main(){", "in vec4 garment; in float palmArea; uniform float lather; uniform float eyelids; uniform float inBed;\nvoid main(){")
+    // These residents are inside the cutaway. Use the same light as the
+    // adjacent plaster, even when the missing wall faces the rising sun.
+    material.fragmentShader = material.fragmentShader
+      .replace("void main(){", indoorChunk + roomLightChunk + "void main(){")
+      .replace("void main(){", "in vec4 garment; in float palmArea; uniform float lather; uniform float eyelids; uniform float inBed;\nvoid main(){")
       .replace("  fragColor=vec4(cityLight", `  vec3 local=garment.xyz;
   if(eyelids>.5 && local.z>.056 && vKind!=3){
     vec2 eye=vec2(abs(local.x)-.032,local.y-${tall ? "1.638" : "1.548"});
@@ -80,7 +86,8 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
     float stubble=fract(sin(dot(floor(local.xy*760.),vec2(23.9,71.3)))*4573.);
     c*=1.-jaw*(.51+stubble*.27)*(1.-lip*(1.-smoothstep(.017,.029,abs(local.x))));
   }` : ""}
-  fragColor=vec4(cityLight`);
+  fragColor=vec4(cityLight`)
+      .replace("cityLight(toScreen(c),N,vRoom)", "skyTint(toScreen(c)*(roomCount>0 ? roomLight(skyWorld,N) : indoorLight(N,false)))");
   }
 }
 
