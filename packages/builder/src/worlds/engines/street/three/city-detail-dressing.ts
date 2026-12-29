@@ -81,8 +81,7 @@ export function detailDressing(map: CityMap, index: BackdropIndex, floor: number
       }
       if (streetDataEnabled(map.city)) {
         const st = streetTile(map.city, column, row);
-        const pits = index.streetTreePits.get(yardKey) ?? [];
-        if (st || pits.length) {
+        if (st) {
           drawAmsterdamStreetItems(
             sink,
             map,
@@ -91,7 +90,6 @@ export function detailDressing(map: CityMap, index: BackdropIndex, floor: number
             st?.cars ?? [],
             st?.bikes ?? [],
             st?.furniture ?? [],
-            pits,
           );
           yield;
         }

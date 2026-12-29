@@ -23,8 +23,7 @@ import { sceneFragmentShader } from "./shader-chunks.ts";
 import { vertexShader } from "./scene-vertex.ts";
 import type { LayerDraw, OpenWindows, SceneLighting, WaterFrame } from "./scene-frame.ts";
 import { OpenWindowTexture } from "./open-window-texture.ts";
-import { ROOM_LIGHTS, roomLightOf, type RoomLight } from "./room-light.ts";
-import { WAKES } from "./water-chunks.ts";
+import { ROOM_LIGHTS, roomLightOf, type RoomLight } from "./room-light.ts"; import { WAKES } from "./water-chunks.ts";
 import { ModelSurfaces, surfaceFragment } from "./model-surfaces.ts";
 import { anchorLod } from "./lod-mask.ts";
 import { FadedMaterialPool } from "./faded-material-pool.ts";
@@ -72,8 +71,7 @@ export class SceneMaterials {
   private readonly surfaces = new ModelSurfaces();
   private readonly paintingSurfaces = new PaintingSurfaces();
   private readonly photoFacadeSurfaces = new PhotoFacadeSurfaces();
-  private readonly surfaceBlends: RawShaderMaterial[] = [];
-  private usedSurfaces = 0;
+  private readonly surfaceBlends: RawShaderMaterial[] = []; private usedSurfaces = 0;
   private readonly fadedPool = new FadedMaterialPool();
   private cityDefine: "ANCIENT_ONLY" | "MODERN_ONLY" | null = null;
   groundPatch: ((source: string) => string) | undefined;
@@ -307,11 +305,10 @@ export class SceneMaterials {
     });
   }
 
-  // Backdrop walls with their windows drawn by the shader, under the same daylight and night glow: solid, or faint
-  // as a ghost.
-  facade(ghost = false, detailed = false, block = false): RawShaderMaterial {
-    return this.cached((detailed ? "facade/detailed/" : "facade/") + ghost + this.night(detailed) + (block ? "/block" : ""), () => new RawShaderMaterial({
-      defines: { ...this.defines(detailed), ...(block ? { BLOCK_ROOFS: 1 } : {}) },
+  // Backdrop walls with their windows drawn by the shader, under daylight and night glow: solid, or a faint ghost.
+  facade(ghost = false, detailed = false, block = false, mirror = false): RawShaderMaterial {
+    return this.cached((detailed ? "facade/detailed/" : "facade/") + ghost + this.night(detailed) + (block ? "/block" : "") + (mirror ? "/mirror" : ""), () => new RawShaderMaterial({
+      defines: { ...this.defines(detailed), ...(block ? { BLOCK_ROOFS: 1 } : {}), ...(mirror ? { HOUSE_MIRROR: 1 } : {}) },
       vertexShader: detailed ? facadeDetailedVertexShader : facadeVertexShader, fragmentShader: detailed ? facadeDetailedFragmentShader : facadeFragmentShader, glslVersion: GLSL3,
       uniforms: {
         daylightGain: this.gain, nightGlow: this.glow, opacity: { value: ghost ? GHOST_FILL : 1 }, lodFade: { value: 1 }, cutHeight: { value: 1e9 },

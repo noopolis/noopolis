@@ -264,6 +264,8 @@ void main(){
     c=mix(c,skyR*mix(.92,.85,gl),mix(.08+.46*fr,.26+.58*fr,gl)*(1.-.65*nightGlow))+sunColor*sp*mix(.60,.90,gl);
   }
   if(indoorLit<-0.5 && lampFlag<0.5) c*=mix(vec3(1.),vec3(.48,.42,.36),clamp(nightGlow,0.,1.));${nightModelChunk}${streetNightChunk}
+  // Plants by night, as the crowns of the trees: no green, and white blossom takes little of the sky.
+  if(isTraffic>1.1 && isTraffic<1.5) c=mix(c,dot(c,vec3(.299,.587,.114))*vec3(.56,.65,.76)*(1.-.7*smoothstep(.1,.5,dot(ink,vec3(.2126,.7152,.0722)))),nightGlow);
 #ifndef STATIC_EXTERIOR
   bool oldStreet=lightRise>0.&&nightGlow>0.&&abs(lampFlag)<.5&&abs(indoorLit)<.5;
   if(oldStreet)c=oldNight(c,ink,nightGlow);

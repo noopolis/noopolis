@@ -15,15 +15,16 @@ vec4 sampleHouseMap(sampler2D mapTex,vec3 N,vec3 p,float inward){
   return texture(mapTex,uv2);
 }`;
 
-export const houseColorFacadeChunk = `${houseColorUniforms}
+/** `fronts`: the wall also knows the fronts a photo has shown (front-kind-chunks.ts). */
+const facadeColours = (fronts: boolean): string => `${houseColorUniforms}
 vec3 houseWallSeen=vec3(.8);
 vec3 applyHouseWall(vec3 base,vec3 N,vec3 p,float style){
   // Berlin's table (2) holds churches, works and glass fronts too; elsewhere they keep the colour of the look.
-  if(houseColorOn<.5||(style>3.5&&houseColorOn<1.5&&!frontKnown))return base;
+  if(houseColorOn<.5||(style>3.5&&houseColorOn<1.5${fronts ? "&&!frontKnown" : ""}))return base;
   vec4 hw=sampleHouseMap(houseWallMap,N,p,.55);
-  // Berlin's table holds every house: a corner too thin for the map is still of the plaster beside it.
+${fronts ? `  // Berlin's table holds every house: a corner too thin for the map is still of the plaster beside it.
   houseWallKnown=hw.a>.5||frontKnown||houseColorOn>1.5;
-  houseWallSeen=hw.a>.5?hw.rgb:base;
+` : ""}  houseWallSeen=hw.a>.5?hw.rgb:base;
   return houseWallSeen;
 }
 vec3 applyHouseTrim(vec3 base,vec3 N,vec3 p,float style){
@@ -32,6 +33,20 @@ vec3 applyHouseTrim(vec3 base,vec3 N,vec3 p,float style){
   vec4 ht=sampleHouseMap(houseTrimMap,N,p,.55);
   return ht.a>.5?ht.rgb:base;
 }`;
+export const houseColorFacadeChunk = facadeColours(true);
+
+// The canal's mirror draws every wall with the plain facade program. HOUSE_MIRROR gives it the houses' measured colours;
+// without it the program stays as it is.
+export const houseColorMirrorChunk = `
+#ifdef HOUSE_MIRROR
+${facadeColours(false)}
+#define HOUSE_WALL(c) applyHouseWall(c,N,point,style)
+#define HOUSE_TRIM(c) applyHouseTrim(c,N,point,style)
+#else
+#define HOUSE_WALL(c) c
+#define HOUSE_TRIM(c) c
+#endif
+`;
 
 // Needs roofHash and roofNoise (roof-cover-chunks.ts).
 export const houseColorGableChunk = `${houseColorUniforms}

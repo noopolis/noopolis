@@ -11,6 +11,8 @@ export interface TileProp {
   near: Float32Array;
   mid?: Float32Array;
   far: Float32Array;
+  /** A slim rigid prop in the distance: a wider shape that never falls between two pixels. */
+  distant?: Float32Array;
   at: readonly [number, number, number];
   scale: number;
   yaw: number;
@@ -22,6 +24,8 @@ export interface TileProp {
   roll?: number;
   /** Optional rigid or floating non-uniform [lengthScale, widthScale] without tree wind sway. */
   rigid?: boolean;
+  /** Potted plants: by night they take as little light as the crowns of the trees. */
+  plant?: boolean;
   bob?: boolean;
   /** The finished car that stands here near the eye (street-car-layer.ts), in place of this plain one. */
   car?: StreetCarPlacement;
