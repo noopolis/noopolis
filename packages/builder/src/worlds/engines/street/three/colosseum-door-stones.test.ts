@@ -25,6 +25,8 @@ for (const fine of [0, 1, 2] as const satisfies readonly Fine[]) it(`shows no ga
     const side = i % 2 ? 1 : -1, back = -.95 - t * (cut.deep - 1.05), y = .04 + s * (cut.first - back * cut.rise + .5);
     if (seen([0, y, back], [side, 0, 0]) > .95) holes.push(`wall ${side} ${y.toFixed(3)} ${back.toFixed(3)}`);
   }
+  // From the arena: the ends of the row reach over the seats beside the cutting, down to the row before it.
+  for (const side of [-1, 1]) for (let x = .86; x < .94; x += .015) for (let y = -.05; y < cut.first; y += .06) if (seen([side * x, y, 1], [0, 0, -1]) > 1.01) holes.push(`end ${side} ${x.toFixed(3)} ${y.toFixed(3)}`);
   expect(holes).toEqual([]);
 });
 

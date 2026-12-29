@@ -66,7 +66,10 @@ function cuttingWall(m: StoneMesh, fine: Fine, side: number, { rise, first, deep
   // The end of the row stands open on three sides, and closes against the seat beside it.
   const end: StoneFinish = { kind: "marble", seed: .37, light: ([, y]) => .5 + .5 * Math.min(1, y / .3) }, inner = side * HALF, outer = side * (HALF + .04);
   m.face(quad([inner, 0, .004], [inner, 0, -BEGIN], [inner, first + .002, -BEGIN], [inner, first + .002, .004]), end, all([-side, 0, 0]));
-  m.face(quad([inner, 0, .004], [outer, 0, .004], [outer, first + .002, .004], [inner, first + .002, .004]), end, all([0, 0, 1]));
+  // The row bends away behind it: the end is wide enough to cover where they meet, from the row before it up.
+  const cover = side * (HALF + .1);
+  m.face(quad([inner, -.06, .004], [cover, -.06, .004], [cover, first + .002, .004], [inner, first + .002, .004]), end, all([0, 0, 1]));
+  m.face(quad([cover, -.06, .004], [cover, -.06, -.08], [cover, first + .002, -.08], [cover, first + .002, .004]), end, all([side, 0, 0]));
   m.face(quad([inner, first + .002, .004], [outer, first + .002, .004], [outer, first + .002, -BEGIN], [inner, first + .002, -BEGIN]), end, all([0, 1, 0]));
   // What the post of the balustrade stands on.
   const over = first + BEGIN * rise - .3, post = side * (PARAPET.outer + .02);
@@ -124,7 +127,7 @@ function doorFrame(m: StoneMesh, fine: Fine, half: number, head: number, z: numb
  * takes its light from one side. `head`: how high the opening is, up to where a wall closes the corners over the vault. */
 function passage(m: StoneMesh, fine: Fine, half: number, spring: number, head: number, z: number, seed: number, steps: number, flat = 1.05): void {
   const RISE = .19, TREAD = .31, down = steps * RISE, runs = [0, flat, flat + steps * TREAD, flat + steps * TREAD + 1.5], drop = (d: number): number => -down * Math.min(1, Math.max(0, (d - flat) / Math.max(.01, steps * TREAD)));
-  const deepest = runs[3]!, dark = ([x, y, zz]: P3): number => { const d = z - zz; return .36 + .36 * Math.exp(-d / 1.9) * (.7 + .3 * Math.min(1, Math.max(0, 1 - (y + .6) / 3))) + .42 * Math.exp(-(((d - deepest) / 1.25) ** 2)) * (.6 + .4 * x / half); };
+  const deepest = runs[3]!, dark = ([x, y, zz]: P3): number => { const d = z - zz; return .44 + .32 * Math.exp(-d / 1.9) * (.7 + .3 * Math.min(1, Math.max(0, 1 - (y + .6) / 3))) + .42 * Math.exp(-(((d - deepest) / 1.25) ** 2)) * (.6 + .4 * x / half); };
   const n = fine === 0 ? 10 : 4, arch = Array.from({ length: n + 1 }, (_, i) => [half * Math.cos(i * Math.PI / n), spring + half * .62 * Math.sin(i * Math.PI / n)] as const), ledge = (s: number): Profile => [[s * half, spring - .13], [s * (half - .05), spring - .1, .7], [s * (half - .05), spring - .02], [s * half, spring, .8]], walls: Profile = [[half, -.3], ...ledge(1), ...arch.slice(1, -1), ...ledge(-1).reverse(), [-half, -.3]];
   const inside: StoneFinish = { kind: "plaster", seed, light: dark }, floor: StoneFinish = { kind: "travertine", seed, light: dark }, last = z - deepest, up = all([0, 1, 0]);
   m.moulding([...walls].reverse(), runs.map((d) => (x: number, y: number): P3 => [x, y + drop(d), z - d]), inside);

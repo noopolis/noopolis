@@ -157,7 +157,7 @@ vec3 paintAt(vec3 p,float pixel,out float rough,out float shine){
   c*=mix(vec3(1.),vec3(${JOINT.dust.join()}),dust);
   // Dust and soot stay where rain and hands do not reach, and darken what is worked deep.
   float kept=smoothstep(.72,.12,vOpen);
-  return mix(c,c*vec3(.66,.565,.455),kept*(.40+.45*cloud));
+  return mix(c,c*vec3(.66,.565,.455),kept*(.26+.36*cloud));
 }
 void main(){
   vec3 N=normalize(vNormal),dx=dFdx(skyWorld),dy=dFdy(skyWorld),V=towardEye(skyWorld);
@@ -183,7 +183,7 @@ void main(){
   float direct=sunShadowParams.x<-.5?0.:clamp(max(dot(N,sunDir),0.)*2.2,0.,1.)*shadowVis*sunGrade.x*(1.-nightGlow);
   // Stone throws a warm light back into its own hollows: by day no shade between two walls is black.
   float sky=mix(.10,1.,smoothstep(0.,.92,open));
-  lit*=mix(max(vec3(sky),vec3(.34,.295,.24)*(1.-nightGlow)),vec3(1.),direct*.8);
+  lit*=mix(max(vec3(sky),vec3(.42,.37,.31)*(1.-nightGlow)),vec3(1.),direct*.8);
   float rim=pow(1.-clamp(dot(N,V),0.,1.),4.);
   vec3 way=reflect(-V,N),mirror=mix(vec3(.30,.27,.23)*daylightGain,sunSkyTint*.95+vec3(.05,.06,.07),smoothstep(-.1,.4,way.y))*mix(1.,.05,nightGlow);
   lit=mix(lit,mirror*sky,shine*(.08+.5*rim)*sky);
