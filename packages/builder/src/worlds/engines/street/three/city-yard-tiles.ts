@@ -1,4 +1,3 @@
-import type { Point2 } from "../../../shared/layout/index.ts";
 // The trees and bushes that the street tiles bring to the yards (city-yard-codes.ts). They join the city's own trees when
 // their tile is in, behind them in the list, so that every tree before keeps its number and its instance floats.
 import type { CityMap } from "../layout/city-map-data.ts";
@@ -6,6 +5,7 @@ import { CITY_UNIT } from "../layout/city-map-format.ts";
 import type { YardShrub, YardTree } from "../layout/city-map-yards.ts";
 import { streetIndex, streetTileCount, streetTilesIn } from "../layout/city-street-tiles.ts";
 import { decodeYardPlants } from "../layout/city-yard-codes.ts";
+import type { Point2 } from "../../../shared/layout/index.ts";
 import type { TreeCell, TreeSource } from "../../../shared/three/index.ts";
 import { cityYardTreeField } from "./city-yard-trees.ts";
 import { yardBushes } from "./city-yard-plants.ts";
