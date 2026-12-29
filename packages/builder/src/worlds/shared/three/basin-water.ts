@@ -138,7 +138,8 @@ vec4 hullAlong(int i,vec2 p,vec2 way,float rise,float blur,vec2 sun){
   // Men on their benches: heads and shoulders over the side.
   float seat=abs(fract((x-2.12)/.95+.5)-.5)*.95,on=smoothstep(3.6,3.,abs(x+.2)),body=smoothstep(.24+soft_,.17,seat+.12*smoothstep(rail+.35,rail+.5,high))*smoothstep(rail+.78+soft_,rail+.70-soft_,high)*on;
   vec3 man=mix(vec3(.62,.55,.44),vec3(.42,.27,.185),smoothstep(rail+.36,rail+.46,high));
-  float there=mix(1.,body,smoothstep(rail-soft_,rail+soft_,high));
+  // The round of the hull turns away at its outline, and small waves blur it.
+  float there=mix(1.,body,smoothstep(rail-soft_,rail+soft_,high))*smoothstep(0.,.10+blur,D/k);
   ink=mix(ink,man,smoothstep(rail,rail+.05,high));
   vec2 n=normalize((A+B*t)/half_+1e-6),N=vec2(n.x*h.z-n.y*h.w,n.x*h.w+n.y*h.z);
   return vec4(sunShadeWithN(ink,max(dot(N,sun),0.),.85,vec3(0.,.4,0.)),there);
@@ -190,13 +191,13 @@ void main(){
   vec3 seen=houseAlong(p,way,rise,blur,sun);
   for(int i=0;i<${HULLS};i++){vec4 hull=hullAlong(i,p,way,rise,blur,sun);seen=mix(seen,hull.rgb,hull.a);}
   // The water itself: brown with the mortar's dust, its bed a guess of paler shapes where it is shallow or the eye looks down.
-  float shadowVis=1.,through=exp(-basinDeep*(1.1+.9*(1.-facing)));
-  vec3 bed=vec3(.40,.315,.245)*(.8+.3*noise2(p*.7)),ink=mix(vec3(.094,.098,.070)*(.92+.16*noise2(p*.16+c*.01)),bed,through);
+  float shadowVis=1.,through=exp(-basinDeep*(.75+.7*(1.-facing)));
+  vec3 bed=vec3(.47,.40,.32)*(.8+.3*noise2(p*.7)),ink=mix(vec3(.17,.205,.175)*(.92+.16*noise2(p*.16+c*.01)),bed,through);
   sunBiasScale=1.4;
   vec3 body=sunShade(ink,vec3(0.,1.,0.),false,shadowVis);
   body*=mix(.55,1.,smoothstep(0.,.7,near_));
   float f=.022+.978*pow(1.-facing,5.);
-  vec3 lit=mix(body,seen,clamp(f*1.06,0.,.93));
+  vec3 lit=mix(body,seen,clamp(f*1.2,0.,.93));
   // The sun's own glitter, on the slopes that face it.
   if(sunShadowParams.x>=-.5)lit+=sunColor*pow(max(dot(N,normalize(V+sunDir)),0.),900.)*1.5*shadowVis*(1.-nightGlow)*(1.-basinCover*.8);
   lit=mix(lit,sunShadeWith(vec3(.70,.69,.63),max(sunDir.y,0.),shadowVis),clamp(foam,0.,.7));
