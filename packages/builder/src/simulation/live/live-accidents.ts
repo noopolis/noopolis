@@ -1,6 +1,6 @@
 // Only the session decides which drivers hit, when the road closes and what other residents learn.
 import { streetAccidents, type RoadAccident } from "../../worlds/contract/index.ts";
-import type { RoadChange } from "@noopolis/model";
+import { mergeRoadChanges, type RoadChange } from "@noopolis/model";
 import type { ThroughFlow, SessionInput, SessionTrafficMeta, SimEvent, SimSample } from "./live-types.ts";
 
 export function liveAccidents(input: SessionInput, meta: SessionTrafficMeta | undefined, schedule: (changes: RoadChange[]) => void) {
@@ -11,7 +11,17 @@ export function liveAccidents(input: SessionInput, meta: SessionTrafficMeta | un
   const sections = new Set(input.roadSections);
   let last: ThroughFlow | undefined;
   let from = -1, active: RoadAccident[] = [];
-  return (sample: SimSample, events: SimEvent[]) => {
+  let edits = mergeRoadChanges(input.roadChanges);
+  // A road can have both a user closure and a police cordon. Restore only what the latter changed.
+  const restore = ({ section, clear }: RoadAccident): RoadChange[] => clear < settings.ticks
+    ? [{ tick: clear, section, closed: edits.findLast(e => e.section === section && e.tick <= clear)?.closed ?? false }] : [];
+  function roads(changes: RoadChange[]) {
+    edits = mergeRoadChanges(edits, changes);
+    const result = changes.map(change => active.some(a => change.section === a.section && change.tick >= Math.ceil(a.contact) && change.tick < a.clear)
+      ? { ...change, closed: true } : change);
+    return mergeRoadChanges(result, active.flatMap(a => changes.some(c => c.section === a.section && c.tick <= a.clear) ? restore(a) : []));
+  }
+  function observe(sample: SimSample, events: SimEvent[]) {
     const flow = sample.flows?.through;
     if (!flow) return;
     if (flow.from !== from) {
@@ -21,9 +31,10 @@ export function liveAccidents(input: SessionInput, meta: SessionTrafficMeta | un
         const { section, contact, clear } = accident, tick = Math.ceil(contact);
         if (!sections.has(section) || tick <= sample.tick || sample.closedSections?.includes(section)
           || active.some(a => a.section === section && a.clear >= tick)) continue;
-        const changes = [{ tick, section, closed: true }];
-        if (clear < settings.ticks) changes.push({ tick: clear, section, closed: false });
-        schedule(changes);
+        if (tick < settings.ticks) {
+          const covered = edits.filter(e => e.section === section && e.tick > tick && e.tick < clear);
+          schedule([{ tick, section, closed: true }, ...covered.map(e => ({ ...e, closed: true })), ...restore(accident)]);
+        }
         active.push(accident);
       }
     }
@@ -36,5 +47,6 @@ export function liveAccidents(input: SessionInput, meta: SessionTrafficMeta | un
       const minute = (settings.startMinute + a.contact * minutesPerTick) % 1440;
       events.push({ kind: "road.accident", event_id: "accident/" + a.seed, payload: { tick: sample.tick, content, value: { at: a.impact, minute } } });
     }
-  };
+  }
+  return Object.assign(observe, { roads });
 }

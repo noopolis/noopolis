@@ -213,7 +213,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
     warnings: [...settings.warnings, ...world.warnings], organization,
     get wasmCoreActive() { return world.wasmCoreActive ?? false; },
     get tick() { return world.tick; }, get done() { return world.done; },
-    scheduleNavigation: changes => world.scheduleNavigation(changes), act: acts.add, appliedActs: () => applied, transmit: list => tx.schedule(list, world.tick),
+    scheduleNavigation: changes => world.scheduleNavigation(accidents?.roads(changes) ?? changes), act: acts.add, appliedActs: () => applied, transmit: list => tx.schedule(list, world.tick),
     ...(scene && { sceneRecord: scene.files }),
     runRecord: () => world.recordParts?.(options) ?? [] };
 }

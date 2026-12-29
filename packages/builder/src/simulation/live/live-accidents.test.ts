@@ -77,3 +77,22 @@ test("a downloaded accident keeps its motion and events without recording a worl
   assert.deepEqual(result.sample.flows.through, through);
   assert.deepEqual(result.events, [event]);
 });
+
+test("an accident cannot reopen a road shut by its owner or schedule past the end of a download", () => {
+  const { frames, events } = drive();
+  const event = events[0]!, tick = event.payload.tick!, hit = frames.get(tick)!.road!.accidents[0]!;
+  const from = Math.floor(tick / 60) * 60, changes: RoadChange[] = [];
+  const short = liveAccidents({ ...input, settings: { ...input.settings, ticks: tick } }, meta, () => assert.fail())!;
+  const visit = liveAccidents(input, meta, batch => changes.push(...batch))!;
+  const sample: SimSample = { tick: from, sim_time: from * 15, occupancy: {}, transit: [], variables: {},
+    flows: { byProfile: {}, byCorridor: {} } };
+  throughStreets(input)!.add(sample);
+  short(sample, []);
+  visit(sample, []);
+  assert.ok(changes.some(e => !e.closed && e.tick === hit.clear));
+  const owner = visit.roads([{ section: hit.section, tick: tick + 1, closed: true }]);
+  assert.ok(owner.some(e => e.tick === hit.clear && e.closed));
+  const opened = visit.roads([{ section: hit.section, tick: tick + 2, closed: false }]);
+  assert.ok(opened.some(e => e.tick === tick + 2 && e.closed));
+  assert.ok(opened.some(e => e.tick === hit.clear && !e.closed));
+});
