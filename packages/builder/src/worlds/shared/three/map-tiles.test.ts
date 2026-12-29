@@ -292,7 +292,7 @@ it("keeps the ground while district detail loads, reuses it on a turn and frees 
   draw(false);
   draw(true);
   expect(built).toEqual(["base:0,0", "near:0,0"]);
-  expect(draw(false, 120, true).released.map(t => t.level)).toEqual([1]);
+  expect(draw(false, 120).released.map(t => t.level)).toEqual([1]);
   expect(draw(false).tiles.map(t => t.level)).toEqual([0]);
 });
 
