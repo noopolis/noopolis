@@ -29,10 +29,10 @@ export function mattress(point: Vertex, width: number, people: Weight[], bare: n
         const dx = (x - p.x) / (.21 * p.scale);
         dent += p.hips * bell(dx) * (.038 * bell((z - .48) / .32) + .022 * bell((z - .86) / .36));
       }
-      const stripe = bare > .45 && (i + 1) % 4 === 0;
-      const shade = (stripe ? .86 : 1) - dent * 3 - (edge === 2 ? .18 : edge ? .09 : 0);
+      const tuft = edge ? 0 : bare * (.5 + .5 * Math.cos(x * 23 + z * 19) * Math.cos(z * 21 - x * 18));
+      const shade = 1 - .014 * tuft - dent * 3 - (edge === 2 ? .18 : edge ? .09 : 0);
       const round = .035 / Math.max(1, Math.hypot(u, v));
-      point(x + Math.sign(x) * u * round, -.006 - drop - dent - bare * .013,
+      point(x + Math.sign(x) * u * round, -.006 - drop - dent - bare * .013 - .0025 * tuft,
         z + Math.sign(z - .7) * v * round, bare > .45 ? tick : white, shade);
     }
   }

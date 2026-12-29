@@ -72,13 +72,14 @@ export function drape(point: Vertex, width: number, state: LinenState, people: W
       if (scrunch === 0) { point(x + pulled, y + breath * breathing, z, color, shade, breathing); continue; }
       // Gather at the keeper's hands, then lower the bundle into the open basket. Fresh linen comes from the hands.
       const rise = .155 + .102 * Math.sin(Math.PI * gather);
-      const bundle = .068 * Math.sin(t * Math.PI) + .036 * Math.cos(u * 4 + t * tau) + ridge;
+      const arc = Math.sin(t * Math.PI), wrap = Math.cos(u * 1.49);
+      const bundle = .067 * arc * wrap + .011 * Math.cos(u * 7 + t * tau) + .006 * Math.sin(t * 15 + u * 4);
       const into = tuck ? 0 : release;
       const tx = lerp(edge ? edge * (half - .104) : bx, bx, into);
       const tz = lerp(edge ? .72 : 1.72, bz, into);
-      point(lerp(x, tx + .104 * u + ridge, scrunch),
+      point(lerp(x, tx + .108 * u * (.68 + .32 * arc) + .006 * Math.sin(t * 9 + u), scrunch),
         lerp(y, lerp(rise, -.014, into) + bundle, scrunch),
-        lerp(z, tz + .187 * (t - .5) + .27 * deep, scrunch), color, shade * (.9 + deep));
+        lerp(z, tz + .207 * (t - .5) * (.8 + .2 * wrap), scrunch), color, lerp(shade, .947 + .35 * bundle, scrunch));
     }
   }
 }

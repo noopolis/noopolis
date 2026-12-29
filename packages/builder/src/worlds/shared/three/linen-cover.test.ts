@@ -124,3 +124,19 @@ test("the simple bed keeps its original sleeping and made image, folds when left
   assert.deepEqual(snapshots, [[original, folded, original, original], [original, folded, bare, original], [original, folded, folded, folded]]);
   view.dispose();
 });
+
+test("the bare ticking has shallow dimples and adjacent stitches stay close in the keeper's hands", () => {
+  const state = { ...linenAt({ ...plan, habit: "wash" }, 455), gather: .81 };
+  const loads = weights(state, new Map()), shades: number[] = [];
+  mattress((x, _y, z, _color, shade) => {
+    if (Math.abs(x) < .7 && z > 0 && z < 1.5) shades.push(shade!);
+  }, 1.86, loads, 1);
+  assert.ok(Math.max(...shades) - Math.min(...shades) < .02);
+  const sheet: number[][] = [], stride = coverPatches[0][0] + 1;
+  drape((x, y, z) => sheet.push([x, y, z]), 1.86, state, loads, 0);
+  for (const [i, p] of sheet.entries()) {
+    for (const j of [i % stride === 0 ? i : i - 1, i - stride]) {
+      if (j >= 0) assert.ok(Math.hypot(...p.map((v, k) => v - sheet[j]![k]!)) < .011);
+    }
+  }
+});
