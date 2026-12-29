@@ -6,7 +6,12 @@ export const romeGroundState = `
 // Whether this pixel was drawn here, the slope of its surface and how rough it is.
 bool romePaved=false;vec3 romeN=vec3(0.,1.,0.);float romeRough=.9;`;
 
-export const romeGroundChunk = `
+/** Middle and half axes of the outer edge of the travertine round the Colosseum, the box of the square of
+ * Trajan's Forum, and the corners of the ground where one paved square lay beside the other. */
+const PLACES = `const vec4 ROUND=vec4(238.44,106.44,46.6,40.),TRAJAN=vec4(-24.,37.,-140.,-83.);
+const vec2 FORA[7]=vec2[7](vec2(-60.,-165.),vec2(15.,-145.),vec2(66.,-82.),vec2(70.,20.),vec2(45.,40.),vec2(-36.,4.),vec2(-62.,-110.));`;
+
+export const romeGroundChunk = `${PLACES}
 // Hand-fitted polygonal blocks: the block's id, the distance to its true edge and the way to that edge.
 vec2 romeSeat(vec2 cell){return .5+.36*(vec2(hash(cell*1.37+4.1),hash(cell*2.23+9.7))*2.-1.);}
 vec2 romeBlocks(vec2 p,float s,out vec2 id,out float edge){
@@ -46,6 +51,27 @@ vec3 romeGravel(vec3 c,vec2 p,float px,float much){
   }
   return c;
 }
+// Slabs of stone on a square, large and close fitted, worn soft by feet and grey where many of them pass.
+vec3 romeSlabs(vec3 c,vec2 u,vec2 p,float px,vec2 size,float rough){
+  vec3 b=bond(u,size.x,size.y);
+  float seen=sharp(size.x,px),tone=hash(b.xy+29.),warm=hash(b.xy*1.7+11.),vein=texture(ancientTile,vec2(u.x*.33+tone*3.,u.y*1.3+tone*5.)).g;
+  float worn=texture(ancientTile,p*.071).g*.55+texture(ancientTile,p*.27).g*.45,pit=texture(ancientTile,p*2.1).r;
+  romePaved=true;
+  c*=(.86+.22*mix(.5,tone,seen))*mix(vec3(1.),mix(vec3(.985,1.,1.02),vec3(1.02,1.,.965),warm),seen)*(1.-.17*smoothstep(.50,.68,vein)*sharp(.2,px))*(.70+.60*worn)*(1.-.10*smoothstep(.58,.75,pit)*sharp(.1,px));
+  // Dust gathers in low corners between the slabs.
+  float lie=smoothstep(.52,.80,noise(p*.55+3.)*.7+noise(p*2.1)*.3+.25*(pit-.5));
+  c=mix(c,vec3(.40,.365,.305),.38*lie);
+  c=mix(c,vec3(.33,.295,.24),joint(b.z,.0052,px)*seen*.8);
+  romeN=normalize(vec3((tone-.5)*.014*seen,1.,(warm-.5)*.014*seen));romeRough=rough;
+  return c;
+}
+// How far inside the paved ground of the old Forum and the fora of the emperors a place lies; below zero outside.
+float romeFora(vec2 p){
+  if(p.x<-64.||p.x>72.||p.y<-168.||p.y>42.)return -9.;
+  float deep=99.;
+  for(int i=0;i<7;i++){vec2 a=FORA[i],e=FORA[(i+1)%7]-a,d=p-a;deep=min(deep,(e.x*d.y-e.y*d.x)/length(e));}
+  return deep;
+}
 vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
   if(code==2.||code==4.){
     // Lawns and beds at the end of summer: dark, dry in patches.
@@ -54,8 +80,20 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
     return mix(vec3(.225,.29,.12),vec3(.40,.38,.215),dry*.75)*(.62+.45*a.g+.32*b.g*sharp(.2,px)+.16*(1.-sharp(.2,px)));
   }
   bool stone=code==18.,walk=code==11.||code==14.,earth=code<.5||code==5.;
+  if(earth){
+    // Outside the boundary stones of the Colosseum a street of large basalt blocks runs round it; five stones and a piece of it still lie there.
+    vec2 away=p-ROUND.xy;
+    float ring=(length(away/ROUND.zw)-1.)*43.+.30*(noise(p*1.1)-.5);
+    float square=earth?romeFora(p)+3.*(noise(p*.21)-.5):0.;
+    if(square>0.&&up.y>.978)return romeSlabs(vec3(.615,.582,.527),vec2(p.x*.857+p.y*.515,p.y*.857-p.x*.515),p,px,vec2(.42,1.7),.8);
+    if(ring>0.&&ring<4.6){stone=true;earth=false;c=vec3(.485);u=vec2(atan(away.y,away.x)*46.,ring-2.3);}
+  }
   // Open squares of travertine are no whiter than the buildings of it.
-  if(code==19.||code==12.)c*=vec3(.74,.715,.69);
+  if(code==12.)c*=vec3(.74,.715,.69);
+  if(code==19.){
+    if(p.x>TRAJAN.x&&p.x<TRAJAN.y&&p.y>TRAJAN.z&&p.y<TRAJAN.w)return romeSlabs(vec3(.735,.715,.67),u,p,px,vec2(.62,1.9),.55);
+    return romeSlabs(c*vec3(.70,.70,.715),u,p,px,vec2(.42,1.7),.8);
+  }
   if(!stone&&!walk&&!earth)return c;
   romePaved=true;
   vec4 near=texture(ancientTile,p*.95),mid=texture(ancientTile,p*.24),broad=texture(ancientTile,p*.065);
@@ -68,25 +106,25 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
     vec2 way=romeBlocks(p,.225,id,edge);
     float seen=sharp(.24,px),lines=sharp(.12,px),tone=hash(id+13.),warm=hash(id*1.9+31.);
     // Leucitite: grey, some blocks paler from wear, a few dark ones.
-    vec3 block=.43*grey*mix(vec3(1.),mix(vec3(.96,.99,1.02),vec3(1.05,1.,.93),warm),.8*seen)*vec3(1.01,1.,.975);
-    block*=mix(.97,.72+.50*tone,seen)+.26*mottle+.20*grit;
+    vec3 block=.43*grey*mix(vec3(1.),mix(vec3(.96,.99,1.02),vec3(1.05,1.,.93),warm),.8*seen)*vec3(1.035,1.,.95);
+    block*=mix(.97,.80+.34*tone,seen)+.26*mottle+.20*grit;
     float dome=smoothstep(0.,.07,edge),worn=1.-smoothstep(.004,.06,edge);
     block*=mix(1.,.86+.17*dome,seen);
     // Small gas holes of the lava.
     block*=1.-.16*smoothstep(.62,.8,near.g+.3*grit)*sharp(.1,px)*dome;
     // Two bands polished by wheels, a cart's gauge apart, run with the street.
     float track=abs(fract(u.y/1.45+.06*broad.r)-.5)*1.45,rut=exp(-pow((track-.3)/.07,2.))*sharp(.3,px);
-    block*=1.-.11*rut;
+    block*=1.-.17*rut;
     float seam=joint(edge,.0012+.0036*noise(p*7.),px)*lines,shoulder=joint(edge,.011,px)*lines;
     vec3 fill=vec3(.195,.17,.137)*(.80+.60*near.g),sand=vec3(.345,.322,.285)*(.76+.44*near.g);
-    c=mix(block*(1.-.20*(shoulder-seam)),fill,seam*.9);
+    c=mix(block*(1.-.20*(shoulder-seam)),fill,seam*.76);
     // Seen from afar the joints and their dust only warm the grey.
     c=mix(c,mix(c,sand,.24),1.-lines);
     c=mix(c,sand*.9,dust*(.10+.30*worn*lines)*(1.-.5*rut));
-    // Earth lies thick in some places and hides whole joints; a little moss grows where nothing rolls.
+    // The streets are swept: earth lies thick in few places and hides whole joints there; a little moss grows where nothing rolls.
     float lie=noise(p*.42+11.)*.65+noise(p*1.7+3.)*.35+.10*(texture(ancientTile,p*2.9).r-.5)-.14*rut;
     // It fills the joints first, then the low stones, and the high ones stand out of it.
-    float buried=smoothstep(0.,.10,lie*1.45-.74-.34*dome*(.55+.45*tone))*seen;
+    float buried=smoothstep(0.,.10,lie*1.45-.88-.34*dome*(.55+.45*tone))*seen;
     c=mix(c,sand*.92*(.86+.5*(texture(ancientTile,p*2.1).g-.3)),buried*.86);
     c=mix(c,vec3(.185,.205,.125)*(.7+.6*near.g),smoothstep(.58,.78,noise(p*.9+31.))*max(seam,shoulder*.6)*.6*(1.-rut));
     romeN=normalize(vec3(way.x*worn*.20*lines+(tone-.5)*.07*seen,1.,way.y*worn*.20*lines+(warm-.5)*.07*seen));
