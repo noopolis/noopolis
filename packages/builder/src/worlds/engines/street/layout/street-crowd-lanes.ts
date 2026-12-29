@@ -54,7 +54,7 @@ function stand({ room, met }: Way, s: number, from: number, to: number, share: n
   const part = (o - low) / width, k = (nodes[p + 7]! * u + nodes[q + 7]! * t) * (1 - part) + (nodes[p + 8]! * u + nodes[q + 8]! * t) * part;
   at[3] = Math.atan2(dir * (k * nz - nx), dir * (k * nx + nz));
   // What a narrow lane does not give beside, it gives behind.
-  at[4] = beside ? Math.sqrt(Math.max(0, BESIDE * BESIDE - across * across)) : 0;
+  at[4] = beside ? (BESIDE - across) * 1.2 : 0;
 }
 
 const wrap = (s: number, length: number): number => s - length * Math.floor(s / length);
@@ -103,7 +103,7 @@ export function placeLanes(crowd: LaneCrowd, walk: WalkPolyline, expected: numbe
         if (m === 1 && at[4]! > 1e-6) stand(way, end + within(first - dir * (behind = at[4]!), length), from, to, share, home, beside, dir);
         // The inner side of a bend brings a party together: the one behind falls back.
         for (let again = 0; m && again < 3; again++) {
-          const dx = at[0]! - lastX, dz = at[2]! - lastZ, close = BESIDE * .95 - Math.sqrt(dx * dx + dz * dz);
+          const dx = at[0]! - lastX, dz = at[2]! - lastZ, close = BESIDE * .85 - Math.sqrt(dx * dx + dz * dz);
           if (close <= 0) break;
           stand(way, end + within(first - dir * (behind += close * 1.2), length), from, to, share, home, beside, dir);
         }
@@ -130,7 +130,7 @@ export function placeLanes(crowd: LaneCrowd, walk: WalkPolyline, expected: numbe
     if (late) put(back + late);
     // The inner side of a bend brings them together: from there on all fall back.
     for (let again = 0; m && again < 3; again++) {
-      const close = BESIDE * .9 - Math.hypot(at[0]! - lastX, at[2]! - lastZ);
+      const close = BESIDE * .85 - Math.hypot(at[0]! - lastX, at[2]! - lastZ);
       if (close <= 0) break;
       put((back += close * 1.2) + late);
     }
