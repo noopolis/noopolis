@@ -47,13 +47,21 @@ export function roadDrivers(): RoadDrivers & { begin(road: number): void; clear(
     if (list) list.push(car); else grid.set(k, [car]);
   };
   const stand = (car: Seen, [x, , z, heading]: RoadSpot): void => { car.x = x; car.z = z; car.cos = Math.cos(heading); car.sin = Math.sin(heading); };
-  const near = function* (x: number, z: number): Iterable<Seen> {
-    for (let i = cell(x) - 1; i <= cell(x) + 1; i++) for (let j = cell(z) - 1; j <= cell(z) + 1; j++) yield* grid.get(key(i, j)) ?? [];
+  // The cars within half a cell of a place and some more, in one list that is used again each time.
+  const found: Seen[] = [];
+  const near = (x: number, z: number): readonly Seen[] => {
+    found.length = 0;
+    const cx = cell(x - CELL / 2), cz = cell(z - CELL / 2);
+    for (let i = cx; i <= cx + 1; i++) for (let j = cz; j <= cz + 1; j++) {
+      const list = grid.get(key(i, j));
+      if (list) for (let n = 0; n < list.length; n++) found.push(list[n]!);
+    }
+    return found;
   };
   /** The way between the nose of a car and another one in its lane, if it has that before it. */
   const gapTo = (car: Seen, other: Seen, side: number): number => {
     const dx = other.x - car.x, dz = other.z - car.z, along = dx * car.cos + dz * car.sin;
-    if (along <= 0) return Infinity;
+    if (along <= 0 || Math.abs(dz * car.cos - dx * car.sin) > car.wide + other.long + side) return Infinity;
     const cos = Math.abs(car.cos * other.cos + car.sin * other.sin), sin = Math.sqrt(Math.max(0, 1 - cos * cos));
     if (Math.abs(dz * car.cos - dx * car.sin) > car.wide + other.long * sin + other.wide * cos + side) return Infinity;
     return along - car.long - other.long * cos - other.wide * sin;
@@ -87,7 +95,7 @@ export function roadDrivers(): RoadDrivers & { begin(road: number): void; clear(
       const moved = place - car.place - Math.round((place - car.place) / length) * length;
       car.at = road; car.place = place;
       // How far its place is before it: up to a whole round, or a little behind it.
-      const off = ((place - car.dist + AHEAD) % length + length) % length - AHEAD;
+      const lead = place - car.dist + AHEAD, off = lead - Math.floor(lead / length) * length - AHEAD;
       if (car.hidden) {
         if (place > length / 5 || !roomAt(at(0), car.long)) return car;
         Object.assign(car, { hidden: false, dist: 0, speed: pace, accel: 0 });
@@ -98,7 +106,7 @@ export function roadDrivers(): RoadDrivers & { begin(road: number): void; clear(
       let speed = Math.max(0, Math.min(CATCH_UP * pace, moved / step + FOLLOW * off, car.speed + PULL_AWAY_MPS2 * perTick * step)), most = Infinity, held = false;
       const light = red(car.dist);
       if (car.speed < .4 * pace ? light < Infinity : light > car.speed * car.speed / (2 * brake) * .7) { speed = Math.min(speed, Math.sqrt(2 * brake * light)); most = light; held = light < 2 * metre; }
-      for (const other of near(car.x, car.z)) {
+      for (const other of near(car.x + car.cos * CELL / 2, car.z + car.sin * CELL / 2)) {
         if (other === car || other.hidden) continue;
         const facing = car.cos * other.cos + car.sin * other.sin;
         if (facing < -.7) continue;

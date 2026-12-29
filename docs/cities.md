@@ -265,6 +265,32 @@ falls inside keeps its building; everything else takes the nearest free building
 houses, worship in churches, schools and halls in civic buildings, shops in shops) and holds its rooms, around its
 district's share of the area. The result is deterministic: the same society, city and area give the same world.
 
+## Traffic
+
+Cars, vans and taxis drive in a modern city at every hour. The trips of the residents come first; through traffic fills
+the streets up to a measured day (`layout/through-traffic.ts`). The world worker counts the drivers every quarter of an
+hour and writes the through traffic into the flows, so a recording holds it. An older recording has none.
+
+- **The day** is that of Paris: how full its streets are by the hour, from 15.3 million counts of November 2025 to
+  December 2026 (opendata.paris.fr, "Comptage routier"). Noon has 87 percent of the fullest hour (18 h), 3 h has 24.
+- **The number** is vehicles per kilometre of lane in the fullest hour: vehicles an hour on a lane, divided by their speed.
+
+| City | Main streets | Side streets | From |
+|---|---|---|---|
+| Berlin | 12 | 3 | Leipziger Strasse: four counters, workdays of September 2024, 519 to 1,285 vehicles in the fullest hour on 2 or 3 lanes at 26 to 44 km/h, so 7 to 16, 11 on average (Digitale Plattform Stadtverkehr Berlin, "Verkehrsdetektion") |
+| New York | 44 | 4 | Sixth, Seventh and Eighth Avenue in Midtown: about 2,000 vehicles in the fullest hour of 2017 (NYC Open Data, "Automated Traffic Volume Counts") on 4 lanes at 7.1 mph, the mean speed south of 60th Street that year (NYC DOT, Mobility Report 2018) |
+| Tokyo, Buenos Aires | 12 | 3 | as Berlin |
+| Amsterdam | 11 | 3 | 5 over all its lanes: few cars in the centre, many bicycles |
+| Paris | 27 | 27 | what its residents bring in the morning |
+| Florence | 5.9 | 5.9 | what its residents bring in the morning; its centre is a limited traffic zone |
+| any other | 2.7 | 2.7 | what the residents of Berlin bring in the morning |
+
+- **The pace.** A session steps 5 to 20 seconds of its day at a time, and a car covers about nine metres in a step. Played
+  in real time the road runs on its own clock (`layout/street-road-clock.ts`): 41 km/h on average. Played at about 15 times
+  or faster, the road and the session go together.
+- **In view** a car keeps its distance to the one before it and stops at a red light (`layout/street-car-following.ts`).
+  Buses and trams keep the session's clock, and cars do not see them.
+
 ## Adding a city
 
 1. Make the folder: `city.json`, `areas.geo.json` (extent, districts, landmarks).

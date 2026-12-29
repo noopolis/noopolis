@@ -10,7 +10,7 @@ export const STREETS_BY_HOUR: readonly number[] = [
 ];
 /** What drives there, as shares of all of it. */
 const SHARES = { car: .84, van: .1, taxi: .06 } as const;
-/** Vehicles on each kilometre of lane in the fullest hour, on main streets and on side streets (docs/cities.md, "Traffic"). */
+/** Vehicles on each kilometre of lane in the fullest hour, on main streets and on side streets, each with its source in docs/cities.md, "Traffic". */
 interface Peak { readonly main: number; readonly side: number }
 const evenly = (perKm: number): Peak => ({ main: perKm, side: perKm });
 const PEAK_PER_KM: Readonly<Record<string, Peak>> = {
