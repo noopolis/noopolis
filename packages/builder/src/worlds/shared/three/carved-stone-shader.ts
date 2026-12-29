@@ -1,0 +1,176 @@
+// The shader of carved stones that near eyes look at (carved-stone.ts): each corner tells what it is cut from, how much open
+// sky it sees and a number for its own veins. Veins, pores, crystals and wear are laid in the stone's own metres, so they
+// turn with it. It takes the city's own light, as every house does (sun-chunks.ts, light-chunks.ts, lamp-field.ts).
+import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
+import { lampFieldChunk, nightFrontChunk } from "./lamp-field.ts";
+import { lightChunk } from "./light-chunks.ts";
+import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
+import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
+
+// A place of a stone: where its foot stands and its size in world units a metre; the level way its front looks, how much
+// deeper than its model it reaches back, and its seed. `stoneLean` slants it: metres up for each metre back.
+const placeChunk = `in vec3 position;
+in vec4 stoneAt;
+in vec4 stoneTurn;
+in float stoneLean;
+vec3 stonePoint(){
+  vec3 p=position;
+  p.y-=p.z*stoneLean;
+  if(p.z<0.)p.z*=stoneTurn.z;
+  p*=stoneAt.w;
+  return stoneAt.xyz+vec3(stoneTurn.y*p.x+stoneTurn.x*p.z,p.y,stoneTurn.y*p.z-stoneTurn.x*p.x);
+}`;
+
+export const carvedStoneShadowVertex = `precision highp float;
+${placeChunk}
+uniform mat4 sunLightMatrix;
+void main(){gl_Position=sunLightMatrix*vec4(stonePoint(),1.);}`;
+
+export const carvedStoneVertex = `precision highp float;
+${placeChunk}
+in vec4 normal;
+in vec4 look;
+#ifdef CUT_MAP
+in vec2 uv;
+out vec2 vUv;
+#endif
+uniform mat4 projectionMatrix;
+${eyeDepthUniform}
+out vec3 vOwn;
+out vec3 vNormal;
+out float vOpen;
+flat out int vKind;
+flat out float vSeed;
+${skyVertexChunk(true)}
+${sunVertexChunk()}
+void main(){
+  vec3 world=stonePoint(),n=normal.xyz;
+  n.z+=n.y*stoneLean;
+  vNormal=normalize(vec3(stoneTurn.y*n.x+stoneTurn.x*n.z,n.y,stoneTurn.y*n.z-stoneTurn.x*n.x));
+  vOwn=position;
+  vOpen=look.y;
+  vKind=int(look.x*255.+.5);
+  vSeed=look.z*17.+stoneTurn.w*61.;
+#ifdef CUT_MAP
+  vUv=uv;
+#endif
+  skyVertex(world);
+  sunVertex(world+vNormal*.012);
+  gl_Position=projectionMatrix*vec4(world,1.);
+  ${eyeDepth}
+}`;
+
+export const carvedStoneFragment = `precision highp float;
+in vec3 vOwn;
+in vec3 vNormal;
+in float vOpen;
+flat in int vKind;
+flat in float vSeed;
+#ifdef CUT_MAP
+in vec2 vUv;
+uniform sampler2D cutMap;
+uniform float cutDepth;
+#endif
+uniform vec3 daylightGain;
+uniform float nightGlow;
+uniform vec4 viewEye;
+uniform vec2 viewAway;
+uniform float viewTilt;
+out vec4 fragColor;
+${skyFragmentChunk(true)}
+${lightChunk(true)}
+${lampFieldChunk}
+${nightFrontChunk}
+${sunFragmentChunk()}
+const int MARBLE=0,TRAVERTINE=1,GRANITE=2,CIPOLLINO=3;
+
+float hash3(vec3 p){
+  p=fract(p*.1031);
+  p+=dot(p,p.zyx+31.32);
+  return fract((p.x+p.y)*p.z);
+}
+float noise3(vec3 p){
+  vec3 i=floor(p),f=fract(p);
+  f=f*f*(3.-2.*f);
+  vec2 e=vec2(0.,1.);
+  return mix(mix(mix(hash3(i),hash3(i+e.yxx),f.x),mix(hash3(i+e.xyx),hash3(i+e.yyx),f.x),f.y),
+    mix(mix(hash3(i+e.xxy),hash3(i+e.yxy),f.x),mix(hash3(i+e.xyy),hash3(i+e.yyy),f.x),f.y),f.z);
+}
+// How much of a grain of a size in metres the picture can still show.
+float shown(float size,float pixel){return clamp(size/pixel*.5-.5,0.,1.);}
+vec3 towardEye(vec3 p){
+  return normalize(viewEye.w>.5?viewEye.xyz-p:vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt)));
+}
+vec3 paintAt(vec3 p,float pixel,out float rough,out float shine){
+  vec3 q=p+vSeed*vec3(3.1,5.7,2.3);
+  float cloud=noise3(q*1.7)*.6+noise3(q*5.3)*.4,fine=noise3(q*150.)*shown(.007,pixel),one=hash3(vec3(vSeed*7.7,vSeed*3.3,1.7));
+  rough=noise3(q*31.)*.0011*shown(.03,pixel)+noise3(q*95.)*.0005*shown(.01,pixel);
+  vec3 c;
+  if(vKind==GRANITE){
+    // Grey granite: feldspar, quartz and dark mica, a few millimetres each.
+    float a=noise3(q*210.),b=noise3(q*140.+9.),see=shown(.006,pixel);
+    c=vec3(.555,.535,.52)*(.93+.13*cloud);
+    c=mix(c,vec3(.74,.70,.68),smoothstep(.60,.72,b)*.75*see);
+    c=mix(c,vec3(.20,.195,.20),smoothstep(.66,.75,a)*.8*see);
+    rough*=.5;shine=.34;
+  }else if(vKind==CIPOLLINO){
+    // Cipollino: pale, with green and grey bands that wave as the layers of an onion.
+    vec3 w=q+vec3(noise3(q*1.3),noise3(q*1.1+4.),noise3(q*1.5+8.))*.5;
+    float band=noise3(w*vec3(9.,1.1,3.)),thin=noise3(w*vec3(34.,2.4,9.));
+    c=mix(vec3(.80,.80,.735),vec3(.47,.535,.475),smoothstep(.38,.74,band)*.75);
+    c=mix(c,c*vec3(.72,.80,.74),smoothstep(.55,.85,thin)*.55);
+    rough*=.5;shine=.28;
+  }else if(vKind==TRAVERTINE){
+    // Travertine lies in beds, with long pores where plants once grew.
+    float bed=noise3(q*vec3(1.3,26.,1.3)),pore=noise3(q*vec3(46.,170.,46.)),many=noise3(q*vec3(2.,8.,2.)+3.);
+    c=vec3(.80,.755,.675)*(.90+.10*cloud+.08*bed);
+    c=mix(c,vec3(.72,.63,.50),smoothstep(.55,.9,bed)*.35);
+    float hole=smoothstep(.72,.84,pore)*smoothstep(.35,.6,many)*shown(.012,pixel);
+    c*=1.-.42*hole;
+    rough+=-.002*hole;shine=.03;
+  }else if(vKind==MARBLE){
+    // White marble of the quarries by the sea of Marmara and Luna: grey veins in one direction, and a warm skin of age.
+    vec3 w=q*1.7+vec3(noise3(q*3.4),noise3(q*2.9+5.),noise3(q*3.8+9.))*.5;
+    float vein=1.-abs(2.*noise3(w*vec3(1.1,3.4,1.6))-1.),thin=1.-abs(2.*noise3(w*vec3(4.,9.,3.)+3.)-1.);
+    c=vec3(.93,.875,.785)*(.955+.07*cloud);
+    c=mix(c,vec3(.62,.60,.57),pow(vein,16.)*.22*(.35+one)+pow(thin,18.)*.10);
+    c=mix(c,c*vec3(.97,.905,.79),smoothstep(.35,.85,noise3(q*.9+20.))*.55);
+    c*=.985+.04*fine;shine=.12;
+  }else{
+    c=vec3(.70,.635,.54)*(.86+.2*cloud);shine=0.;
+  }
+  c*=.965+.075*one;
+  // Dust and soot stay where rain and hands do not reach, and darken what is worked deep.
+  float kept=smoothstep(.72,.12,vOpen);
+  return mix(c,c*vec3(.66,.565,.455),kept*(.40+.45*cloud));
+}
+void main(){
+  vec3 N=normalize(vNormal),dx=dFdx(skyWorld),dy=dFdy(skyWorld),V=towardEye(skyWorld);
+  float pixel=max(length(dFdx(vOwn)),length(dFdy(vOwn))),rough,shine,shadowVis=1.,open=vOpen;
+  vec3 ink=paintAt(vOwn,pixel,rough,shine);
+#ifdef CUT_MAP
+  // The map holds the fine cuts as slopes along the two ways of the picture, side by side in grey.
+  vec2 half_=vec2(vUv.x*.5,vUv.y),slope=(vec2(texture(cutMap,half_).g,texture(cutMap,half_+vec2(.5,0.)).g)*255.-128.)/127.*cutDepth;
+  vec2 du=dFdx(vUv),dv=dFdy(vUv);
+  vec3 px=cross(dy,N),py=cross(N,dx),T=px*du.x+py*dv.x,B=px*du.y+py*dv.y;
+  float longest=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));
+  vec3 cut=normalize(N+(T*slope.x+B*slope.y)*longest);
+  open*=1.-.35*clamp(length(slope)-.25,0.,1.);
+  N=cut;
+#endif
+  // Tool marks and pores: their height in metres turns the light a little.
+  vec2 rise=vec2(dFdx(rough),dFdy(rough))*.4167;
+  vec3 r1=cross(dy,N),r2=cross(N,dx);
+  float area=dot(dx,r1);
+  N=normalize(abs(area)*N-sign(area)*(rise.x*r1+rise.y*r2)+N*1e-12);
+  sunBiasScale=1.4;
+  vec3 lit=sunShade(ink,N,false,shadowVis);
+  float direct=sunShadowParams.x<-.5?0.:clamp(max(dot(N,sunDir),0.)*2.2,0.,1.)*shadowVis*sunGrade.x*(1.-nightGlow);
+  float sky=mix(.10,1.,smoothstep(0.,.92,open));
+  lit*=mix(sky,1.,direct*.8);
+  float rim=pow(1.-clamp(dot(N,V),0.,1.),4.);
+  vec3 way=reflect(-V,N),mirror=mix(vec3(.30,.27,.23)*daylightGain,sunSkyTint*.95+vec3(.05,.06,.07),smoothstep(-.1,.4,way.y))*mix(1.,.05,nightGlow);
+  lit=mix(lit,mirror*sky,shine*(.08+.5*rim)*sky);
+  if(sunShadowParams.x>=-.5)lit+=sunColor*pow(max(dot(N,normalize(V+sunDir)),0.),30.)*shine*.6*shadowVis*sky*(1.-nightGlow);
+  fragColor=vec4(skyTint(nightFront(lit,ink*sky,frontSpill(skyWorld,N)*sky,.6)),1.);
+}`;
