@@ -21,17 +21,17 @@ export function shutGateStone(fine: Fine): StoneArrays {
   for (const s of [-1, 1]) m.face(quad([s * half, 0, FRONT], [s * half, 0, LEAF], [s * half, head, LEAF], [s * half, head, FRONT]), marble, all([-s, 0, 0]));
   m.face(quad([-half, head, LEAF], [half, head, LEAF], [half, head, FRONT], [-half, head, FRONT]), { ...marble, light: .5 }, all([0, -1, 0]));
   m.face(quad([-half, .02, FRONT], [half, .02, FRONT], [half, .02, LEAF], [-half, .02, LEAF]), { ...marble, seed: .6 }, all([0, 1, 0]));
-  m.face(quad([-half, .02, LEAF], [half, .02, LEAF], [half, head, LEAF], [-half, head, LEAF]), { kind: "oak", seed: .2, light: (p) => deep(p) * (fine === 2 ? .9 : .25) }, all([0, 0, 1]));
+  m.face(quad([-half, .02, LEAF], [half, .02, LEAF], [half, head, LEAF], [-half, head, LEAF]), { kind: "oakY", seed: .2, light: (p) => deep(p) * (fine === 2 ? .9 : .25) }, all([0, 0, 1]));
   if (fine === 2) return m.arrays();
   const wide = half / BOARDS, face = LEAF + .018;
   for (const side of [-1, 1]) {
     for (let i = 0; i < BOARDS; i++) {
       const a = side * (i * wide + GAP / 2), b = side * ((i + 1) * wide - GAP / 2);
-      raised(m, [Math.min(a, b), .03, Math.max(a, b), head - .008], LEAF, face, fine ? 0 : .007, { kind: "oak", seed: .13 + .29 * i + (side > 0 ? .11 : 0), light: deep });
+      raised(m, [Math.min(a, b), .03, Math.max(a, b), head - .008], LEAF, face, fine ? 0 : .007, { kind: "oakY", seed: .13 + .29 * i + (side > 0 ? .11 : 0), light: deep });
     }
     const [x0, x1] = side > 0 ? [.03, half - .025] : [.025 - half, -.03] as [number, number];
     BARS.forEach((y, k) => {
-      raised(m, [x0, y - BAR.half, x1, y + BAR.half], face, face + BAR.out, fine ? 0 : .008, { kind: "oakAcross", seed: .2 * k + (side > 0 ? .5 : .07), light: deep });
+      raised(m, [x0, y - BAR.half, x1, y + BAR.half], face, face + BAR.out, fine ? 0 : .008, { kind: "oakX", seed: .2 * k + (side > 0 ? .5 : .07), light: deep });
       // Two nails of iron hold each board.
       if (fine === 0) for (let i = 0; i < BOARDS; i++) for (const up of [-.026, .026]) knob(m, side * (i + .5) * wide, y + up, face + BAR.out, .012);
     });
