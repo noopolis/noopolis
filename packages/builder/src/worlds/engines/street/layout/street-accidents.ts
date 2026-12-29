@@ -40,18 +40,23 @@ export function streetAccidents(meta: SessionTrafficInput, streets: Streets, see
   if (!view?.routes.length || !rates || !meta.road) return;
   const perDay = accidentsPerDay(rates, streetsKm2(view)), name = roadUnder(meta, streets), pace = TOWN * seconds;
   const taken = new Set<string>(), waiting = new Set<number>();
+  // The truck and waiting cars travel beyond the section closed by the police. Keep two
+  // recoveries on the same route apart, including the approach and the last partial tick.
+  const routes = new Map<number, number[]>();
+  const span = (CLEAR_SECONDS + seconds + Math.max(60, 3 * seconds)) * TOWN;
+  const occupied = (route: number, tick: number) => routes.get(route)?.some(t => Math.abs(tick - t) < span) ?? false;
   let day = -1, wishes: AccidentWish[] = [];
   return (flow: ThroughFlow, residents: Record<string, number>): RoadAccident[] => {
     const from = flow.from * seconds, end = from + flow.every * seconds, result: RoadAccident[] = [];
     const today = Math.floor(from / 86400);
     if (day !== today) {
-      taken.clear(); waiting.clear();
+      taken.clear(); waiting.clear(); routes.clear();
       day = today;
       wishes = accidentWishes(perDay, seed, day).map(w => ({ ...w, second: day * 86400 + (w.second - startMinute * 60 + 86400) % 86400 }));
     }
     const last = (day + 1) * 86400 - CLEAR_SECONDS - seconds;
     const window = [from + 3 * seconds, Math.min(end, last)] as const;
-    const roads: AccidentStreets = { view, rates, seed, window, scale: PEOPLE_SCALE, tickSeconds: 1 / TOWN,
+    const roads: AccidentStreets = { view, rates, seed, window, occupied, scale: PEOPLE_SCALE, tickSeconds: 1 / TOWN,
       obstacles: streets.obstacles, out: () => residents, through: { flow, tick: flow.from, pace } };
     for (const wish of wishes) {
       // Traffic is counted afresh each quarter. Only a later count in the same local hour
@@ -74,6 +79,8 @@ export function streetAccidents(meta: SessionTrafficInput, streets: Streets, see
       const cars = made.input.cars.map(({ at, speed, heading, brakes }, i) => {
         const { mode, route, travel } = made.starts[i]!, id = made.cars[i]!;
         taken.add(id);
+        const visits = routes.get(route);
+        if (!visits) routes.set(route, [made.tick]); else if (visits.at(-1) !== made.tick) visits.push(made.tick);
         return { id, mode, route, distance: travel, at, speed, heading, ...(brakes !== undefined && { brakes }) };
       });
       const tick = made.tick / pace, contact = made.contact / pace;

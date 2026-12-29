@@ -183,3 +183,12 @@ test("traffic leaves room for the damaged body even with a narrower stand-in", (
   assert.ok(!clearOfAccident(passing(-.005), scene, PEOPLE_SCALE));
   assert.ok(clearOfAccident(passing(.01), scene, PEOPLE_SCALE));
 });
+
+test("two requests on different sections of one route leave time for recovery and the next approach", () => {
+  const links = points.map((_, n) => "river/" + n);
+  const plan = streetAccidents(meta, { ...streets, sections: links }, "recovery346", 0, 15)!;
+  const found = plan({ ...flow, from: 4560 }, {}).sort((a, b) => a.tick - b.tick);
+  assert.equal(found.length, 2);
+  assert.equal(found[0]!.cars[0]!.route, found[1]!.cars[0]!.route);
+  assert.ok(found[0]!.clear <= found[1]!.tick - 4);
+});

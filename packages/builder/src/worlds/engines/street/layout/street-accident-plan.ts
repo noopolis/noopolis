@@ -25,6 +25,7 @@ export interface PlannedAccident {
 }
 export interface AccidentStreets {
   readonly through?: ThroughDrive;
+  readonly occupied?: (route: number, tick: number) => boolean;
   /** First and last possible movement of the two cars before fresh traffic is counted. */
   readonly window?: readonly [number, number];
   readonly obstacles?: Record<number, number[]> | undefined;
@@ -118,7 +119,7 @@ export function planMeeting(streets: AccidentStreets, { second, kind, seed }: Ac
       : due + (n % 2 ? n + 1 : -n) / 2 / tickSeconds;
     if (tick < 0 || (range && (tick * tickSeconds < range[0] || tick * tickSeconds >= range[1]))) continue;
     const moving = cars.flatMap((car): Car[] => {
-      if (car.present && !car.present(tick)) return [];
+      if (streets.occupied?.(car.route.index, tick) || (car.present && !car.present(tick))) return [];
       const a = flowPlace(car, tick, view, scale), b = car.travel(tick + dt) - a.travel;
       // Keep the approach, the whole queue, the police and both departures on clear pavement.
       if (streets.obstacles?.[car.route.index]?.some(d => d > a.travel - 115 && d < a.travel + 244)) return [];
