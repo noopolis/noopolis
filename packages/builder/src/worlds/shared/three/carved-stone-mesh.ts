@@ -13,31 +13,34 @@ const minus = (a: P3, b: P3): P3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a: P3, b: P3): P3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (a: P3): P3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
+/** Two blocks meet in a line of dust, which the shader draws (carved-stone-shader.ts) as wide as it is, however few pixels that
+ * may be: metres of the rim round a block whose corners tell how near the edge is, how wide the dust lies, and its shade. */
+export const JOINT = { rim: .03, wide: .006, dust: [.74, .70, .64] } as const;
+
 export class StoneMesh {
   private readonly at: number[] = []; private readonly normals: number[] = []; private readonly looks: number[] = []; private readonly corners: number[] = [];
 
-  private corner(p: P3, n: P3, finish: StoneFinish, open = 1): number {
+  private corner(p: P3, n: P3, finish: StoneFinish, open = 1, edge = 0): number {
     const light = open * (typeof finish.light === "function" ? finish.light(p) : finish.light ?? 1), i = this.at.length / 3;
     this.at.push(...p);
     this.normals.push(...n.map((v) => Math.round(v * 127)), 0);
-    this.looks.push(KINDS.indexOf(finish.kind), Math.round(Math.min(1, Math.max(0, light)) * 255), Math.round((finish.seed ?? 0) * 255), 0);
+    this.looks.push(KINDS.indexOf(finish.kind), Math.round(Math.min(1, Math.max(0, light)) * 255), Math.round((finish.seed ?? 0) * 255), edge * 255);
     return i;
   }
 
   /** A flat face with its corners against the clock, seen from its front; or with a normal of its own at each corner, which then
-   * tells the front. `open`: the share of the light that reaches each corner. */
-  face(points: readonly P3[], finish: StoneFinish, normals?: readonly P3[], open?: readonly number[]): void {
-    const flat = unit(cross(minus(points[1]!, points[0]!), minus(points[2]!, points[0]!))), ids = points.map((p, i) => this.corner(p, normals?.[i] ?? flat, finish, open?.[i]));
+   * tells the front. `open`: the share of the light that reaches each corner; `edge`: 1 at a joint, 0 the width of the rim away. */
+  face(points: readonly P3[], finish: StoneFinish, normals?: readonly P3[], open?: readonly number[], edge?: readonly number[]): void {
+    const flat = unit(cross(minus(points[1]!, points[0]!), minus(points[2]!, points[0]!))), ids = points.map((p, i) => this.corner(p, normals?.[i] ?? flat, finish, open?.[i], edge?.[i]));
     const turned = !!normals && flat[0] * normals[0]![0] + flat[1] * normals[0]![1] + flat[2] * normals[0]![2] < 0;
     for (let i = 1; i + 1 < ids.length; i++) this.corners.push(ids[0]!, ids[turned ? i + 1 : i]!, ids[turned ? i : i + 1]!);
   }
 
-  /** A slab with rubbed edges, on which dust lies: `at` places a point of its face, `w` wide, `h` high, `out` in front of what it lies on. */
-  slab(at: (x: number, y: number, out: number) => P3, x0: number, y0: number, x1: number, y1: number, finish: StoneFinish, rub = .003, sunk = .003): void {
-    const outer: P3[] = [at(x0, y0, -sunk), at(x1, y0, -sunk), at(x1, y1, -sunk), at(x0, y1, -sunk)], inner: P3[] = [at(x0 + rub, y0 + rub, 0), at(x1 - rub, y0 + rub, 0), at(x1 - rub, y1 - rub, 0), at(x0 + rub, y1 - rub, 0)];
+  /** A block with a joint round it: `at` places a point of its face, `w` wide, `h` high, `out` in front of what it lies on. */
+  slab(at: (x: number, y: number, out: number) => P3, x0: number, y0: number, x1: number, y1: number, finish: StoneFinish): void {
+    const r = JOINT.rim, outer: P3[] = [at(x0, y0, 0), at(x1, y0, 0), at(x1, y1, 0), at(x0, y1, 0)], inner: P3[] = [at(x0 + r, y0 + r, 0), at(x1 - r, y0 + r, 0), at(x1 - r, y1 - r, 0), at(x0 + r, y1 - r, 0)];
     this.face(inner, finish);
-    const dim: StoneFinish = { ...finish, kind: "plaster", light: (p) => (outer.includes(p) ? .68 : .9) * (typeof finish.light === "function" ? finish.light(p) : finish.light ?? 1) };
-    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; this.face([outer[i]!, outer[j]!, inner[j]!, inner[i]!], dim); }
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; this.face([outer[i]!, outer[j]!, inner[j]!, inner[i]!], finish, undefined, undefined, [1, 1, 0, 0]); }
   }
 
   /** Draws a profile along a line of frames, which place its points. The stone lies on the left of the profile's way; a corner

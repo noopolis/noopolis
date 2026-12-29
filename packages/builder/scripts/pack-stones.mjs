@@ -15,10 +15,40 @@ const STEEP = 1.6, parts = [], stones = {};
 let offset = 0, units = [];
 /** @param {Buffer} part */
 const lay = (part) => { const at = [offset, part.length]; parts.push(part); offset += part.length; return at; };
+/** Thinning a shape draws the shade of a small hollow over the large faces that remain. Gives every level the light of the
+ * finest: its shade grows thinner in one measure until both see as much of the sky.
+ * @param {Buffer} raw @param {any[][]} levels @param {number} full the number that stands for open sky */
+function evenLight(raw, levels, full) {
+  const read = (/** @type {number} */ at, /** @type {number} */ count, /** @type {number} */ i) => ((raw[at + i] ?? 0) | (raw[at + count + i] ?? 0) << 8) << 16 >> 16;
+  const parts = levels.map((level) => level.map(([offset, count, triangles, turns, both, has]) => {
+    const cells = count * (has ? 9 : 7), column = (/** @type {number} */ c) => { let sum = 0; return Array.from({ length: count }, (_, i) => (sum += read(offset, cells, c * count + i))); };
+    const [x, y, z] = [0, 1, 2].map(column), light = column(6), tops = offset + cells * 2;
+    let high = 0, area = 0, shade = 0;
+    const own = Array.from({ length: triangles * 3 }, (_, i) => { const k = high - read(tops, triangles * 3, i); high = Math.max(high, k + 1); return k; });
+    for (let i = 0; i < own.length; i += 3) {
+      const [a, b, c] = own.slice(i, i + 3), [ux, uy, uz, vx, vy, vz] = [b, c].flatMap((k) => [x[k] - x[a], y[k] - y[a], z[k] - z[a]]);
+      const size = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) * turns.length * (1 + both);
+      area += size; shade += size * (1 - (light[a] + light[b] + light[c]) / 3 / full);
+    }
+    return { offset, count, cells, light, area, shade };
+  }));
+  const shades = parts.map((level) => level.reduce((n, p) => n + p.shade, 0) / (level.reduce((n, p) => n + p.area, 0) || 1));
+  parts.forEach((level, k) => {
+    const share = Math.min(1, (shades[0] ?? 0) / (shades[k] || 1));
+    if (share < 1) for (const { offset, count, cells, light } of level) light.reduce((before, v, i) => {
+      const now = Math.round(full - (full - v) * share), step = now - before, at = offset + 6 * count + i;
+      raw[at] = step & 255; raw[at + cells] = step >> 8 & 255;
+      return now;
+    }, 0);
+  });
+  return shades;
+}
 for (const [name, { down, wide }] of Object.entries(STONES)) {
   const file = join(folder, name + ".png");
   if (!existsSync(join(folder, name + ".raw"))) { console.log("no", name); continue; }
-  const table = JSON.parse(readFileSync(join(folder, name + ".json"), "utf8")), shapes = gzipSync(readFileSync(join(folder, name + ".raw")), { level: 9 });
+  const table = JSON.parse(readFileSync(join(folder, name + ".json"), "utf8")), raw = readFileSync(join(folder, name + ".raw"));
+  console.log(name, "shade of its levels before", evenLight(raw, table.levels, table.units[2]).map((v) => v.toFixed(2)).join(" "));
+  const shapes = gzipSync(raw, { level: 9 });
   units = table.units;
   stones[name] = { down, shapes: lay(shapes), levels: table.levels };
   if (!existsSync(file)) { console.log(name, shapes.length); continue; }

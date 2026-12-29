@@ -10,15 +10,15 @@ export type Fine = 0 | 1 | 2;
 export interface Cutting { readonly rise: number; readonly first: number; readonly deep: number }
 /** Half the width of a cutting and of the opening at its end, how high that is, and how far back the balustrade begins. */
 const HALF = .85, OPEN = .64, HEAD = 2.02, BEGIN = .9, JAMB = .22, LAP = .05;
-/** What lies under a joint of well cut stones, which touch at the foot of their rubbed corners: how deep, and the light on it. */
-const JOINT = { bed: .006, light: .8 } as const;
+/** What lies under the blocks, seen where one stands a hair higher than the next: how deep, and the light on it. */
+const BED = { deep: .006, light: .8 } as const;
 const seedOf = (n: number): number => { const s = Math.sin(n * 91.7 + 1.3) * 24634.633; return s - Math.floor(s); };
 type Profile = readonly (readonly [x: number, y: number, open?: number])[];
 const quad = (...points: P3[]): P3[] => points, all = (n: P3): P3[] => [n, n, n, n];
 /** A marble frame from its outer edge to the opening: a leaf moulding, a bead and three bands, each deeper than the last;
  * across, out of the wall, and the light that the cut lets in. */
 const frameOf = (wide: number, out: number): Profile =>
-  ([[1, 0, .6], [1, 1], [.93, 1], [.925, .93, .55], [.9, .92, .8], [.86, .81, .8], [.8, .71, .7], [.775, .68, .65], [.775, .56, .6], [.755, .58, .85], [.735, .56, .8], [.72, .5, .6], [.68, .5], [.5, .5], [.49, .34, .62], [.44, .34], [.27, .34], [.26, .19, .62], [.21, .19], [.03, .19], [0, .15], [0, -.2, .6]] as const).map(([x, y, open]) => [x * wide, y * out, open ?? 1]);
+  ([[1, 0, .6], [1, 1], [.94, 1], [.91, .92, .75], [.86, .82, .9], [.80, .71, .85], [.76, .57, .75], [.70, .51, .9], [.67, .5], [.5, .5], [.44, .34, .75], [.40, .34], [.27, .34], [.21, .19, .75], [.17, .19], [.03, .19], [0, .15], [0, -.2, .6]] as const).map(([x, y, open]) => [x * wide, y * out, open ?? 1]);
 /** The cornice over a door, out of the wall and up, in shares of its height. */
 const CORNICE: Profile = [[0, 0, .5], [.12, 0, .6], [.25, .19, .7], [.28, .34, .5], [.62, .37, .6], [.62, .69], [.72, .78, .7], [.81, .9], [.81, 1], [0, 1]];
 
@@ -28,8 +28,8 @@ const CAP: Profile = [[-.01, 0, .6], [.008, 0, .6], [.012, .016], [.03, .034, .6
 /** Slabs in rows along x between two depths, their joints staggered from row to row as masons lay them. */
 function paving(m: StoneMesh, fine: Fine, [x0, x1]: readonly [number, number], z0: number, rows: readonly number[], y: number, seed: number, light: (p: P3) => number, long = .82): void {
   let z = z0;
-  // The bed of mortar, seen as a thin line of dust in the joints.
-  if (fine === 0) { const end = z0 - rows.reduce((sum, deep) => sum + deep, 0), bed = y - JOINT.bed; m.face([[x0, bed, end], [x1, bed, end], [x1, bed, z0], [x0, bed, z0]].reverse() as P3[], { kind: "plaster", light: ([, up, zz]) => light([(x0 + x1) / 2, up, zz]) * JOINT.light }, all([0, 1, 0])); }
+  // The bed of mortar.
+  if (fine === 0) { const end = z0 - rows.reduce((sum, deep) => sum + deep, 0), bed = y - BED.deep; m.face([[x0, bed, end], [x1, bed, end], [x1, bed, z0], [x0, bed, z0]].reverse() as P3[], { kind: "plaster", light: ([, up, zz]) => light([(x0 + x1) / 2, up, zz]) * BED.light }, all([0, 1, 0])); }
   rows.forEach((deep, row) => {
     const cuts = [x0]; let x = x0 - long * (.15 + .5 * seedOf(seed + row * 7.3 + (row % 2) * 3));
     while ((x += long * (.8 + .45 * seedOf(seed + row * 3.1 + x))) < x1 - .16) if (x > x0 + .16) cuts.push(x);
@@ -37,7 +37,7 @@ function paving(m: StoneMesh, fine: Fine, [x0, x1]: readonly [number, number], z
     for (let i = 0; i + 1 < cuts.length; i++) {
       const s = seedOf(seed + row * 11 + i * 1.7), [tilt, roll] = [(s - .5) * .004, (seedOf(s * 99) - .5) * .004], back = z - deep;
       const at = (a: number, b: number, out: number): P3 => [a, y + out + (a - cuts[i]!) * tilt + (b - back) * roll, z + back - b];
-      if (fine === 0) m.slab((a, b, out) => at(a, b, out), cuts[i]!, back, cuts[i + 1]!, z, { kind: "travertine", seed: s, light });
+      if (fine < 2) m.slab((a, b, out) => at(a, b, out), cuts[i]!, back, cuts[i + 1]!, z, { kind: "travertine", seed: s, light });
       else m.face([at(cuts[i]!, back, 0), at(cuts[i + 1]!, back, 0), at(cuts[i + 1]!, z, 0), at(cuts[i]!, z, 0)], { kind: "travertine", seed: s, light });
     }
     z -= deep;
@@ -60,7 +60,7 @@ function cuttingWall(m: StoneMesh, fine: Fine, side: number, { rise, first, deep
   const block = (z0: number, z1: number, y0: number, y1: number, s: number, kind: StoneFinish["kind"]): void => { // z0 < z1, both negative
     const [a, b] = side > 0 ? [z0, z1] : [-z1, -z0], finish: StoneFinish = { kind, seed: s, light }, edge = (z: number): number => Math.min(y1, first - (side > 0 ? z : -z) * rise + (z0 > -BEGIN - .01 ? 9 : .1));
     // A block at the edge is cut slantwise under the balustrade.
-    if (fine === 0 && edge(a) === y1 && edge(b) === y1) m.slab(at, a, y0, b, y1, finish);
+    if (fine < 2 && edge(a) === y1 && edge(b) === y1) m.slab(at, a, y0, b, y1, finish);
     else if (Math.max(edge(a), edge(b)) > y0) m.face(cutAt([[a, y0], [b, y0], [b, y1], [a, y1]], ([z, y]) => y - (first - (side > 0 ? z : -z) * rise + .1), y1 > first - .01 && z0 < -BEGIN - .01).map(([z, y]) => at(z, y, 0)), finish);
   };
   // The end of the row stands open on three sides, and closes against the seat beside it.
@@ -71,8 +71,8 @@ function cuttingWall(m: StoneMesh, fine: Fine, side: number, { rise, first, deep
   // What the post of the balustrade stands on.
   const over = first + BEGIN * rise - .3, post = side * (PARAPET.outer + .02);
   m.face(quad([inner, first - .02, .002 - BEGIN], [post, first - .02, .002 - BEGIN], [post, over, .002 - BEGIN], [inner, over, .002 - BEGIN]), end, all([0, 0, 1]));
-  // The core of the wall, seen as thin joints between its blocks.
-  if (fine === 0) { const back = side * (HALF + JOINT.bed); m.face(quad([back, 0, -deep], [back, 0, -BEGIN], [back, first + BEGIN * rise + .05, -BEGIN], [back, first + deep * rise + .05, -deep]), { kind: "plaster", light: (p) => light(p) * JOINT.light }, all([-side, 0, 0])); }
+  // The core of the wall.
+  if (fine === 0) { const back = side * (HALF + BED.deep); m.face(quad([back, 0, -deep], [back, 0, -BEGIN], [back, first + BEGIN * rise + .05, -BEGIN], [back, first + deep * rise + .05, -deep]), { kind: "plaster", light: (p) => light(p) * BED.light }, all([-side, 0, 0])); }
   const high = (first + rise * deep + .1) / 6;
   for (let k = 0; k < 6; k++) {
     const front = -Math.max(BEGIN, (k * high - first - .2) / rise);
@@ -147,7 +147,7 @@ export function cuttingStone(cut: Cutting, fine: Fine): StoneArrays {
   const floor = ([x, , z]: P3): number => 1 - .16 * Math.exp((Math.abs(x) - HALF) / .12) - .16 * Math.exp((-deep - z) / .45);
   if (fine === 2) m.face([[-HALF, .02, 0], [HALF, .02, 0], [HALF, .02, -deep], [-HALF, .02, -deep]], { kind: "travertine", light: .85 });
   // The rows bend and the landing is straight: it laps over the row before it with a worn edge.
-  else { paving(m, fine, [-HALF, HALF], LAP, [.62 + LAP, .7, .58, .72, .6, deep - 3.22], .02, 17, floor); m.face(quad([-HALF, -.06, LAP], [HALF, -.06, LAP], [HALF, .012, LAP], [-HALF, .012, LAP]), { kind: "travertine", seed: .3, light: .7 }, all([0, 0, 1])); }
+  else { paving(m, fine, [-HALF, HALF], LAP, [.62 + LAP, .7, .58, .72, .6, deep - 3.22], .02, 17, floor); m.face(quad([-HALF, -.06, LAP], [HALF, -.06, LAP], [HALF, .021, LAP], [-HALF, .021, LAP]), { kind: "travertine", seed: .3, light: .7 }, all([0, 0, 1])); }
   for (const side of [-1, 1]) { cuttingWall(m, fine, side, cut); parapet(m, fine, side, cut); }
   const z = -deep, shade = ([, y]: P3): number => .55 + .35 * Math.min(1, Math.max(0, y) / 2.2);
   doorFrame(m, fine, OPEN, HEAD, z + .02, HALF - OPEN - .004, .12, .1, shade);

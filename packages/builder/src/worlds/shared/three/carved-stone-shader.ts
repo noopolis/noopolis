@@ -1,6 +1,7 @@
 // The shader of carved stones that near eyes look at (carved-stone.ts): each corner tells what it is cut from, how much open
 // sky it sees and a number for its own veins. Veins, pores, crystals and wear are laid in the stone's own metres, so they
 // turn with it. It takes the city's own light, as every house does (sun-chunks.ts, light-chunks.ts, lamp-field.ts).
+import { JOINT } from "./carved-stone-mesh.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { lampFieldChunk, nightFrontChunk } from "./lamp-field.ts";
 import { lightChunk } from "./light-chunks.ts";
@@ -39,6 +40,7 @@ ${eyeDepthUniform}
 out vec3 vOwn;
 out vec3 vNormal;
 out float vOpen;
+out float vEdge;
 flat out int vKind;
 flat out float vSeed;
 ${skyVertexChunk(true)}
@@ -49,6 +51,7 @@ void main(){
   vNormal=normalize(vec3(stoneTurn.y*n.x+stoneTurn.x*n.z,n.y,stoneTurn.y*n.z-stoneTurn.x*n.x));
   vOwn=position;
   vOpen=look.y;
+  vEdge=look.w;
   vKind=int(look.x*255.+.5);
   vSeed=look.z*17.+stoneTurn.w*61.;
 #ifdef CUT_MAP
@@ -64,6 +67,7 @@ export const carvedStoneFragment = `precision highp float;
 in vec3 vOwn;
 in vec3 vNormal;
 in float vOpen;
+in float vEdge;
 flat in int vKind;
 flat in float vSeed;
 #ifdef CUT_MAP
@@ -105,6 +109,7 @@ vec3 towardEye(vec3 p){
   return normalize(viewEye.w>.5?viewEye.xyz-p:vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt)));
 }
 vec3 paintAt(vec3 p,float pixel,out float rough,out float shine){
+  float edge=(1.-vEdge)*${JOINT.rim},wide=max(fwidth(edge),1e-5);
   vec3 q=p+vSeed*vec3(3.1,5.7,2.3);
   float cloud=noise3(q*1.7)*.6+noise3(q*5.3)*.4,grain=shown(.007,pixel),fine=grain>0.?noise3(q*150.)*grain:0.,one=hash3(vec3(vSeed*7.7,vSeed*3.3,1.7));
   float coarse=shown(.03,pixel),small=shown(.01,pixel);
@@ -147,6 +152,9 @@ vec3 paintAt(vec3 p,float pixel,out float rough,out float shine){
     c=vec3(.70,.635,.54)*(.86+.2*cloud);shine=0.;
   }
   c*=.965+.075*one;
+  // The dust in the joint with the next block: as much of it as lies in this pixel, so that a thin line never breaks.
+  float dust=clamp(min(edge+.5*wide,${JOINT.wide / 2})-max(edge-.5*wide,-${JOINT.wide / 2}),0.,wide)/wide;
+  c*=mix(vec3(1.),vec3(${JOINT.dust.join()}),dust);
   // Dust and soot stay where rain and hands do not reach, and darken what is worked deep.
   float kept=smoothstep(.72,.12,vOpen);
   return mix(c,c*vec3(.66,.565,.455),kept*(.40+.45*cloud));

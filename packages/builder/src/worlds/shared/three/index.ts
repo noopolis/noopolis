@@ -33,7 +33,7 @@ export * from "./map-tiles.ts";
 export * from "./model-portrait.ts";
 export * from "./orbit-camera.ts";
 export { CarvedStones, type CarvedModel, type CarvedPlace, type OwnDraw, type OwnStage } from "./carved-stone.ts";
-export { StoneMesh, type P3, type StoneArrays, type StoneFinish, type StoneKind } from "./carved-stone-mesh.ts";
+export { JOINT, StoneMesh, type P3, type StoneArrays, type StoneFinish, type StoneKind } from "./carved-stone-mesh.ts";
 export { openStonePack } from "./carved-stone-pack.ts";
 export * from "./library/index.ts";
 export * from "./quality.ts";
