@@ -12,6 +12,7 @@ import type { AxisView } from "./axis-camera.ts";
 import type { SceneLighting, TileDraw } from "./scene-frame.ts";
 import { CLOSE_CARS, CLOSE_REACH, STREET_CAR_SPECS, type StreetCarPlacement } from "./street-car-catalog.ts";
 import { createStreetCarEnvMap, createStreetCarNightMap } from "./street-car-env.ts";
+import type { BentCars } from "./street-car-crash.ts";
 import type { CarLod, CarModel } from "./street-car-models.ts";
 import { OWN_PLATES, platesInto, streetCarMaterial, type StreetCarUniforms } from "./street-car-paint.ts";
 import { carShadowMaterial } from "./street-car-shadow.ts";
@@ -29,6 +30,8 @@ export class StreetCarLayer {
   private readonly dayMap: Texture | null;
   private readonly nightMap: Texture | null;
   private readonly models = new Map<string, CarModel | null>();
+  private bents: BentCars | null = null;
+  private bentsAsked = false;
   private readonly batches = new Map<string, CarBatch>();
   private readonly mirrored = new Map<string, CarBatch>();
   private readonly uniforms;
@@ -69,6 +72,17 @@ export class StreetCarLayer {
     return null;
   }
 
+  /** The model of a crashed car. The code that bends it comes with the first one; until then it stands there whole. */
+  private bent(key: string, model: CarModel, wreck: NonNullable<StreetCarPlacement["wreck"]>): ReturnType<BentCars["of"]> {
+    if (this.bents) return this.bents.of(key, model, wreck);
+    if (this.bentsAsked) return [key, model];
+    this.bentsAsked = true;
+    import("./street-car-crash.ts").then(({ BentCars }) => {
+      if (!this.disposed) this.bents = new BentCars((gone) => { for (const part of [gone, `${gone}:glass`]) { const batch = this.batches.get(part); if (batch) this.drop(batch); this.batches.delete(part); } });
+    }).catch((error: unknown) => { console.error("StreetCarLayer failed to load the crash code", error); });
+    return [key, model];
+  }
+
   /** Adds one instance to the batch of `source`, which grows by doubling. */
   private add(batches: Map<string, CarBatch>, key: string, source: BufferGeometry, material: Material, car: StreetCarPlacement, order: number): void {
     let batch = batches.get(key);
@@ -89,7 +103,7 @@ export class StreetCarLayer {
       batches.set(key, batch);
     }
     batch.mesh.setMatrixAt(batch.count, this.place);
-    batch.paint?.setXYZW(batch.count, this.paint.r, this.paint.g, this.paint.b, car.moving ? 1 : 0);
+    batch.paint?.setXYZW(batch.count, this.paint.r, this.paint.g, this.paint.b, (car.moving ? 1 : 0) + (car.wreck?.blink && material === this.closeBody ? 2 : 0));
     batch.count++;
   }
 
@@ -139,15 +153,18 @@ export class StreetCarLayer {
       let lod: CarLod | undefined, model: CarModel | null = null;
       for (lod of car.plain ? [want, "mid"] as const : [want, "mid", "far"] as const) if ((model = this.model(car, lod, (lod === "near" || lod === "close") && !lowTier, allowFetch))) break;
       if (!model) continue;
-      const { widthM, lengthM } = STREET_CAR_SPECS[car.id], key = `${car.id}:${lod}${lod === "close" && car.right ? ":right" : ""}`;
+      const { widthM, lengthM } = STREET_CAR_SPECS[car.id]; let key = `${car.id}:${lod}${lod === "close" && car.right ? ":right" : ""}`;
       this.stand(car);
       if (model.more) {
         close++;
         this.closeBody ??= streetCarMaterial(this.body.envMap, this.uniforms, false, model.more); this.closeGlass ??= streetCarMaterial(this.body.envMap, this.uniforms, true, model.more);
       }
+      let nose = 0, tail = 0;
+      if (car.wreck) [key, model, [nose, tail] = [0, 0]] = this.bent(key, model, car.wreck);
       this.add(this.batches, key, model.body, lod === "close" && this.closeBody || this.body, car, 0);
       if (model.glass) this.add(this.batches, `${key}:glass`, model.glass, lod === "close" && this.closeGlass || this.glass, car, 2);
-      this.place.makeRotationY(-car.yaw).scale(new Vector3(widthM * car.scale * 1.18, 1, lengthM * car.scale * 1.1)).setPosition(car.at[0], car.at[1] + 0.006, car.at[2]);
+      this.place.makeRotationY(-car.yaw).scale(new Vector3(widthM * car.scale * 1.18, 1, (lengthM - nose - tail) * car.scale * 1.1)).setPosition(car.at[0], car.at[1] + 0.006, car.at[2]);
+      if (nose || tail) this.place.multiply(new Matrix4().makeTranslation(0, 0, (tail - nose) / 2 / ((lengthM - nose - tail) * 1.1)));
       this.add(this.batches, "shadow", this.shadowGeo, this.shadowMat, car, 1);
       if (car.plain) plain.add(car);
       drawn++;
@@ -190,6 +207,9 @@ export class StreetCarLayer {
   private stand(car: StreetCarPlacement): void {
     this.paint.setHex(car.paintHex);
     this.place.makeRotationY(-car.yaw).scale(new Vector3(car.scale, car.scale, car.scale)).setPosition(car.at[0], car.at[1] - 0.002, car.at[2]);
+    if (!car.tilt) return;
+    const [dip, lean] = car.tilt; // It turns over the axle that is pressed down.
+    this.place.multiply(new Matrix4().makeTranslation(0, Math.abs(dip) * 1.2, 0)).multiply(new Matrix4().makeRotationX(dip)).multiply(new Matrix4().makeRotationZ(lean));
   }
 
   private finish(batches: Map<string, CarBatch>, lighting: SceneLighting, target: Object3D[]): void {
@@ -234,6 +254,7 @@ export class StreetCarLayer {
     this.disposed = true;
     for (const batch of [...this.batches.values(), ...this.mirrored.values()]) this.drop(batch);
     for (const model of this.models.values()) { model?.body.dispose(); model?.glass?.dispose(); }
+    this.bents?.dispose();
     this.batches.clear(); this.mirrored.clear(); this.models.clear();
     for (const part of [this.dayMap, this.nightMap, this.body, this.glass, this.closeBody, this.closeGlass, this.shadowGeo, this.shadowMat]) part?.dispose();
   }

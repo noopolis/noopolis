@@ -2,6 +2,8 @@
 // Every model ships 3 LODs (near <= 400 KB & <= 22.1k tris, mid <= 3.8k, far <= 650) with named PBR
 // material slots, zero brand signs, blank yellow EU plates, and welded weighted normals.
 
+import type { CarBody, CarWreck } from "../layout/index.ts";
+
 export const STREET_CAR_IDS = [
   "hatch-compact-a",
   "hatch-compact-b",
@@ -83,6 +85,10 @@ export interface StreetCarPlacement {
   readonly quay?: boolean;
   /** Its driver sits on the right, as in a city that drives on the left. */
   readonly right?: boolean;
+  /** After a crash: its dents, how much of them is there yet (0 to 1), and whether its hazard lights are lit just now. */
+  readonly wreck?: { readonly dents: CarWreck; readonly body: CarBody; readonly share: number; readonly blink: boolean };
+  /** How far its nose dips and its body leans on the springs (radians). */
+  readonly tilt?: readonly [dip: number, lean: number];
   /** Has a plain car in its tile's props, which stands there wherever this one is not drawn. */
   readonly plain?: boolean;
 }

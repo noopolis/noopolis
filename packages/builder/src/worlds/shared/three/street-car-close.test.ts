@@ -33,7 +33,7 @@ test("a close file is at most 700 KB and holds a lit cabin, brakes and clear gla
   for (const id of CLOSE_CARS) {
     assert.ok(STREET_CAR_IDS.includes(id) && size(id, "close") <= 700 * 1024, `${id} ${Math.round(size(id, "close") / 1024)} KB`);
     const { body, glass } = models.get(id)!, light = body.getAttribute("carLight"), part = body.getAttribute("carPart");
-    for (const name of Object.keys(closeCar.CLOSE_PARTS)) assert.ok(box(clearCarPart(rowOf(name), closeCar) ? glass! : body, name).count > 0, `${id} has ${name}`);
+    for (const name of Object.keys(closeCar.CLOSE_PARTS)) if (name !== "car_cracked") assert.ok(box(clearCarPart(rowOf(name), closeCar) ? glass! : body, name).count > 0, `${id} has ${name}`);
     let inside = 0, out = 0, seats = 0, paint = 0;
     for (let i = 0; i < part.count; i++) {
       if (part.getX(i) === rowOf("car_carpet")) { inside += light.getW(i) ** 2; seats++; }
