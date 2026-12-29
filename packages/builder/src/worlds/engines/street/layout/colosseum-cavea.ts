@@ -147,6 +147,8 @@ function drawDoor(m: CitySolids, site: ColosseumSite, door: SeatDoor): void {
 }
 
 // The sand over its boards, the trapdoors of the lifts in it, and the doors in the wall round it.
+/** The sand and its trapdoors are the first corners of the model: a show with ships leaves them out. */
+export const SAND_CORNERS = 3 * BAYS + 6 * (fourfold(NICHES).length + fourfold(RAMPS).length);
 function drawArena(m: CitySolids, site: ColosseumSite): void {
   const rim = Array.from({ length: BAYS }, (_, i): Point3 => site.at(i, depthOf(PODIUM.front), SAND)), middle = site.put(0, 0, SAND);
   for (let i = 0; i < BAYS; i++) m.face([middle, rim[i]!, rim[(i + 1) % BAYS]!], SAND_PAINT, .98, [1, .93, .93]);

@@ -173,9 +173,13 @@ export function sitterOf(seat: ColosseumSeat): string {
 }
 
 /** Between bouts many stand up for a moment, and a few do at any time. */
+/** What happens in the arena stirs the house: how much, from 0 to 1, and a count that goes on every few seconds. */
+export interface Stir { readonly level: number; readonly beat: number }
+const CALM: Stir = { level: 0, beat: 0 };
 const BOUT_MIN = 15, STAND_AHEAD = .3 / M;
-function standsUp(seat: ColosseumSeat, i: number, minute: number): "cheer" | "applaud" | undefined {
+function standsUp(seat: ColosseumSeat, i: number, minute: number, { level, beat }: Stir): "cheer" | "applaud" | undefined {
   if (minute < ROME_SHOW.full || minute >= ROME_SHOW.leave || seat.rank === "box") return undefined;
+  if (level > 0) return hash01(`${i >> 2}.${beat}.up`) * .5 + hash01(`${i}.${beat}.up`) * .5 < .12 + level * .5 ? (i % 3 ? "cheer" : "applaud") : undefined;
   const into = minute % BOUT_MIN, end = into > 12.6 && into < 14, spell = end ? 0 : Math.floor(minute / 1.9 + (i % 7) / 7);
   return hash01(`${i >> 2}.${spell}.up`) * .6 + hash01(`${i}.${spell}.up`) * .4 < (end ? .4 : .13) ? (i % 3 ? "cheer" : "applaud") : undefined;
 }
@@ -185,19 +189,19 @@ type Emit = (person: Spectator, seat: ColosseumSeat) => void;
 export interface HouseView { sees(part: StandsPart): boolean; seesPoint?(x: number, y: number, z: number): boolean; whole?(block: Block, moment: number, people: (emit: Emit) => void): boolean }
 
 /** Hands everybody at this minute to `emit`: on the way in, on their seat, on the way out. */
-export function colosseumPeople(map: CityMap, b: MapBuilding, minute: number, emit: Emit, view: HouseView = { sees: () => true }): void {
+export function colosseumPeople(map: CityMap, b: MapBuilding, minute: number, emit: Emit, view: HouseView = { sees: () => true }, stir: Stir = CALM): void {
   if (minute < ROME_SHOW.open || minute > ROME_SHOW.end + 1) return;
   const { site, seats, come, go, blocks, square } = houseOf(map, b), pace = WALK_PACE_M / M;
   if (!view.sees(square)) return;
   const place = (i: number, to: Emit): void => {
-    const seat = seats[i]!, act = standsUp(seat, i, minute);
+    const seat = seats[i]!, act = standsUp(seat, i, minute, stir);
     if (act) { const [x, y, z] = seat.at; to({ index: i, at: [x + Math.cos(seat.heading) * STAND_AHEAD, y - seat.step, z + Math.sin(seat.heading) * STAND_AHEAD], heading: seat.heading, activity: act, walled: true }, seat); return; }
     let person = seated.get(seat);
     if (!person) seated.set(seat, person = { index: i, at: seat.at, heading: seat.heading, posture: "seated", activity: "listening", step: seat.step, walled: true });
     to(person, seat);
   };
   for (const block of blocks) {
-    const moment = Math.floor(minute * 8 + block.offset), steady: number[] = [], inView = view.sees(block);
+    const moment = stir.level ? -1 - stir.beat : Math.floor(minute * 8 + block.offset), steady: number[] = [], inView = view.sees(block);
     for (const i of block.places) {
       const since = minute - come[i]!, left = go[i]! - minute;
       if (since < 0 || left < 0) continue;

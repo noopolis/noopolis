@@ -5,6 +5,7 @@ import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { awningHides, FURLED } from "../layout/colosseum-awning.ts";
 import { colosseumPeople, colosseumSeating, colosseumShell, sitterOf } from "../layout/colosseum-crowd.ts";
+import { SAND_CORNERS } from "../layout/colosseum-cavea.ts";
 import { FLOOR_HOLES } from "../layout/colosseum-ground.ts";
 import { ARENA_A, ARENA_B, EMPEROR_SIDE, HALF_A, HALF_B, SAND, TOP } from "../layout/colosseum-plan.ts";
 import { showIsOn } from "../layout/rome-show-hours.ts";
@@ -13,6 +14,7 @@ import { colosseumBody, type ColosseumBody } from "../three/colosseum-body.ts";
 import { drawColosseumHouse } from "../three/colosseum-house.ts";
 import { drawStands, lookOf, type DrawnStands } from "../three/pompeii-stands.ts";
 import { awningCrew, type AwningMoment } from "./colosseum-awning-crew.ts";
+import type { ShipsScene, ShipsShow } from "./colosseum-ships.ts";
 import { shellHides } from "./venue-shell-cull.ts";
 
 /** How far a long shadow of the wall reaches past it; from where on the figures in the arches have limbs, the balustrades
@@ -22,13 +24,19 @@ const SHADOW = 150, FIGURES = 260, MARBLE = 120, CARVING = 25;
 const HOUSE_PX = 6, HOUSE_MS = 3;
 /** How far a head is above the place somebody sits or stands, world units. */
 const HEAD = .5;
+/** A rope of a hand's width 45 m up throws no shadow that anybody sees, and water would show it as a line. */
+const ROPES = { shadeless: true } as const;
 
+export type LiveModels = readonly { readonly mesh: CityMesh; readonly version: number; readonly first?: number; readonly shadeless?: boolean }[];
+export type LiveGround = NonNullable<ShipsScene["groundCut"]>;
 export interface LiveColosseum {
   /** The models for this camera and moment, once all are made; the awning is out or in; more frames are wanted. */
-  draw(camera: SceneCamera, moment: AwningMoment): { readonly models: readonly { readonly mesh: CityMesh; readonly version: number }[] | undefined; readonly out: boolean; readonly moving: boolean };
+  draw(camera: SceneCamera, moment: AwningMoment): { readonly models: LiveModels | undefined; readonly out: boolean; readonly moving: boolean; readonly ships: "ready" | "on" | "wait"; readonly groundCut?: LiveGround | undefined };
   /** Its people for this camera; those under the cloth are left out unless the building lies `open`, which has none. */
   people(camera: SceneCamera, minute: number, open: boolean): DrawnStands;
   toggle(): void;
+  /** Starts the show with ships of the year 80 while the house is full; `again` draws once its code is in. It ends by itself. */
+  ships(again: () => void): void;
   /** What stands in place of an opened floor, or undefined while models are still made. */
   opened(floor: number, amount: number, camera: SceneCamera, bodies: CityMesh["robotBodies"]): OpenedColosseum | undefined;
 }
@@ -45,6 +53,13 @@ export interface OpenedColosseum {
 
 export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
   const body = colosseumBody(map, b), crew = awningCrew(), versions = new WeakMap<CityMesh, number>();
+  let ships: { readonly show: ShipsShow; readonly long: number } | undefined, began: number | undefined, wanted = false;
+  /** The second of the show, or undefined while there is none. */
+  const second = (): number | undefined => {
+    const t = ships && began !== undefined ? (performance.now() - began) / 1000 : undefined;
+    if (t !== undefined && ships && t >= ships.long) began = undefined;
+    return began === undefined ? undefined : t;
+  };
   let cloth = FURLED, minute = 0, dressed = 0, house: CityMesh | undefined, count = 0, cavity: CityMesh | undefined;
   const model = (mesh: CityMesh): { mesh: CityMesh; version: number } => {
     let version = versions.get(mesh);
@@ -60,6 +75,11 @@ export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
   };
   return {
     toggle: () => { crew.toggle(); },
+    ships(again) {
+      if (began !== undefined || wanted || !showIsOn(minute)) return;
+      wanted = true;
+      void import("./colosseum-ships.ts").then(({ shipsShow, SHOW_LONG }) => { ships ??= { show: shipsShow(body.site), long: SHOW_LONG }; began = performance.now(); }).finally(() => { wanted = false; again(); });
+    },
     opened(floor, amount, camera, bodies) {
       if (!body.step()) return undefined;
       const shell = Math.min(1, 2 * (1 - amount)), sign = ([name, u, v, h]: Sign) => ({ name, at: body.site.put(u, v, h) });
@@ -73,18 +93,21 @@ export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
     draw(camera, moment) {
       const sun = moment.sun && body.site.along(...moment.sun), awning = crew.at({ ...moment, sun }, performance.now());
       cloth = awning.state; minute = moment.minute;
-      if (!body.step()) return { models: undefined, out: awning.out, moving: true };
-      const away = distance(body, camera), close = away < FIGURES, seen = near(body, camera), over = seen && overRim(body, camera), full = over && farHouse(camera);
-      const meshes = seen ? [body.part("outside")!, ...(over ? [body.part("cavea")!, ...marbleAt(away).map((name) => body.part(name)!), ...(full ? [full] : [])] : []), body.part("masts")!, body.cloth(awning.state),
+      const t = second(), word = t !== undefined || wanted ? "on" : showIsOn(minute) ? "ready" : "wait";
+      if (!body.step()) return { models: undefined, out: awning.out, moving: true, ships: word };
+      const away = distance(body, camera), close = away < FIGURES, seen = near(body, camera), over = seen && overRim(body, camera), full = over && farHouse(camera), scene = over && t !== undefined ? ships?.show.at(t) : undefined, wet = !!scene?.groundCut;
+      const meshes = seen ? [body.part("outside")!, ...(over ? [body.part("cavea")!, ...marbleAt(away).map((name) => body.part(name)!), ...(full ? [full] : []), ...(scene?.meshes ?? [])] : []), body.part("masts")!, body.cloth(awning.state),
         body.part(close ? "figures" : "farFigures")!] : [];
-      return { models: meshes.map(model), out: awning.out, moving: awning.moving };
+      return { models: meshes.map((mesh) => ({ ...model(mesh), ...(wet && (mesh === body.part("cavea") ? { first: SAND_CORNERS } : mesh === body.part("masts") && ROPES)) })), out: awning.out, moving: awning.moving || t !== undefined, ships: word, groundCut: scene?.groundCut };
     },
     people: (camera, now, open) => {
-      if (house && farHouse(camera)) return { poses: [], items: [] };
+      const t = open ? undefined : second(), inShow = ships && t !== undefined ? ships.show.people(camera, t) : [], stir = ships && t !== undefined ? { level: ships.show.thrill(t), beat: Math.floor(t / 1.7) } : undefined;
+      if (house && farHouse(camera)) return { poses: [], items: inShow };
       const eye = camera.perspective?.eye, shell = colosseumShell(map, b), [cx, , cz] = body.site.put(0, 0, 0);
       const metres = (x: number, y: number, z: number): readonly [number, number, number] => { const [u, h, v] = body.site.along(x - cx, y - body.site.y0, z - cz); return [u * CITY_UNIT, v * CITY_UNIT, h * CITY_UNIT]; };
       const from = eye && !open && cloth.some((n) => n) ? metres(eye[0]!, eye[1]!, eye[2]!) : undefined;
-      return drawStands({ venue: "colosseum", specks: true, idOf: sitterOf, people: (emit, view) => { colosseumPeople(map, b, now, emit, view); } }, camera, (x, y, z) => !!eye && (shellHides(shell, eye, x, y, z) || !!from && awningHides(cloth, from, metres(x, y + HEAD, z))));
+      const stands = drawStands({ venue: "colosseum", specks: true, idOf: sitterOf, people: (emit, view) => { colosseumPeople(map, b, now, emit, view, stir); } }, camera, (x, y, z) => !!eye && (shellHides(shell, eye, x, y, z) || !!from && awningHides(cloth, from, metres(x, y + HEAD, z))));
+      return inShow.length ? { poses: stands.poses, items: [...stands.items, ...inShow] } : stands;
     },
   };
 }

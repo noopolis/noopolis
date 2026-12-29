@@ -6,7 +6,7 @@ import type { Point, SceneCamera } from "../../../shared/layout/index.ts";
 import type { CityMesh, Span } from "../../../shared/three/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import type { DrawnStands } from "../three/pompeii-stands.ts";
-import type { LiveColosseum } from "./colosseum-live.ts";
+import type { LiveColosseum, LiveGround, LiveModels } from "./colosseum-live.ts";
 
 const NAME = "Amphitheatrum Flavium";
 interface Place { readonly shell?: { readonly first?: number | undefined; readonly end?: number | undefined } | undefined }
@@ -42,7 +42,7 @@ export interface ColosseumScene {
   readonly id: string; readonly place: Place | undefined;
   again(): void;
 }
-export interface ColosseumDraw { readonly replacedSpans: readonly Span[]; readonly standIns: readonly { readonly mesh: CityMesh; readonly version: number }[] }
+export interface ColosseumDraw { readonly replacedSpans: readonly Span[]; readonly standIns: LiveModels; readonly groundCut?: LiveGround }
 
 /** What to draw for the building this frame, or undefined where the plain body stays. Tells the pane how the awning is. */
 export function colosseumDraw(map: CityMap | undefined, scene: (b: MapBuilding) => ColosseumScene): ColosseumDraw | undefined {
@@ -53,17 +53,18 @@ export function colosseumDraw(map: CityMap | undefined, scene: (b: MapBuilding) 
   arena.id = id;
   if (!arena.live) { fetchFor(map, arena, again); return undefined; }
   const { live } = arena;
-  if (!told.has(pane)) { told.add(pane); pane.addEventListener("noopolis:awning", () => { arena.live?.toggle(); again(); }); }
-  const { models, out, moving } = live.draw(camera, { minute: (minute ?? 0) % 1440, weather, sun: sun && [sun[0] ?? 0, sun[1] ?? 0, sun[2] ?? 0] });
-  if (moving) setTimeout(again, 60);
+  if (!told.has(pane)) { told.add(pane); for (const [name, order] of [["awning", "toggle"], ["ships", "ships"]] as const) pane.addEventListener("noopolis:" + name, () => { arena.live?.[order](again); again(); }); }
+  const { models, out, moving, ships, groundCut } = live.draw(camera, { minute: (minute ?? 0) % 1440, weather, sun: sun && [sun[0] ?? 0, sun[1] ?? 0, sun[2] ?? 0] });
+  if (moving) setTimeout(again, ships === "on" ? 16 : 60);
   const word = `${out ? "out" : "in"} ${id}`;
   if (pane.dataset["awning"] !== word) pane.dataset["awning"] = word;
-  const opened = (open?.amount ?? 0) > 0 && open?.id === id;
+  const opened = (open?.amount ?? 0) > 0 && open?.id === id, show = `${opened ? "shut" : ships} ${id}`;
+  if (pane.dataset["ships"] !== show) pane.dataset["ships"] = show;
   // The upper floor of the opened building is the seats, with everyone in them.
   if (opened) { bare = true; instead = !!models; standing = instead && (open?.inside?.index ?? 0) > 0; }
   if (!models || end <= first || opened || ghosts?.some(([a, b]) => a < end && b > first)) return undefined;
   standing = instead = true;
-  return { replacedSpans: [[first, end]], standIns: models };
+  return { replacedSpans: [[first, end]], standIns: models, ...(groundCut && { groundCut }) };
 }
 
 interface OpenFloor {

@@ -7,7 +7,7 @@ const read = (): string => paneOf()?.dataset["awning"] ?? "";
 
 function watch(changed: () => void): () => void {
   const watcher = new MutationObserver(changed);
-  watcher.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-awning"], childList: true });
+  watcher.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-awning", "data-ships"], childList: true });
   return () => watcher.disconnect();
 }
 
@@ -20,4 +20,19 @@ export function useAwning(id: string): boolean | undefined {
 /** Orders the awning out when it is in, and in when it is out. */
 export function toggleAwning(): void {
   paneOf()?.dispatchEvent(new CustomEvent("noopolis:awning"));
+}
+
+/** The show with ships at this place: it can start, it is on, or it has to wait for a full house. Undefined where there is none, or while the building lies open. */
+export function useShipShow(id: string): "ready" | "on" | "wait" | undefined {
+  const word = React.useSyncExternalStore(watch, () => paneOf()?.dataset["ships"] ?? "", () => ""), cut = word.indexOf(" "), state = word.slice(0, cut);
+  return word.slice(cut + 1) === id && (state === "ready" || state === "on" || state === "wait") ? state : undefined;
+}
+/** What the button of the show says: the year, for in the city's own year the rooms under the arena leave no place for water. */
+export const SHIP_SHOW = {
+  label: { ready: "Sea fight of the year 80", on: "Sea fight of the year 80 is on", wait: "Sea fight of the year 80, from 8:45 to 15:15" },
+  hint: "Before the rooms under the arena were built, the arena was filled with water for ships",
+} as const;
+/** Starts the show; it ends by itself. */
+export function startShipShow(): void {
+  paneOf()?.dispatchEvent(new CustomEvent("noopolis:ships"));
 }
