@@ -81,3 +81,25 @@ it("no car jumps when the playback speed changes", () => {
     before = now;
   }
 });
+
+it("in real time every car keeps its distance and stops at a red light", () => {
+  const clock = roadClock(), flow: ThroughFlow = { ...flowAt(0, () => 14), counts: { car: Array(16).fill(14), van: Array(16).fill(6), taxi: Array(16).fill(6) } };
+  let tick = 0, inside = 0, stood = 0, before: Map<string, RoadTrafficPose> | undefined;
+  for (let frame = 0; frame < 3600; frame++) {
+    tick += 1 / 30 / 15;
+    const road = clock({ renderTick: tick, tickSeconds: 15, playbackSecondsPerTick: 15, flows: { byProfile: {}, byCorridor: {}, through: flow } }), now = draw(tick, flow, road as never), cars = [...now.values()].filter((car) => ((car as { alpha?: number }).alpha ?? 1) === 1);
+    for (const [i, a] of cars.entries()) for (const b of cars.slice(i + 1)) if (metres(a, b) < 4.5) inside++;
+    for (const [node, z] of [[5, 0], [16, 200]] as const) {
+      const red = (((Math.floor(road.tick) - node) % 16) + 16) % 16 >= 8;
+      for (const [id, pose] of now) {
+        const was = before?.get(id);
+        if (!was || Math.abs(pose.at![2]! - z) > 3) continue;
+        if (red && was.at![0]! < 249.2 && pose.at![0]! >= 249.2 && pose.at![0]! < 252) assert.ok((((road.tick - node) % 16) + 16) % 16 < 9.5, `${id} runs the red light`);
+        if (red && metres(was, pose) < .01) stood++;
+      }
+    }
+    before = now;
+  }
+  assert.equal(inside, 0);
+  assert.ok(stood > 200, `${stood} moments of standing at a red light`);
+});

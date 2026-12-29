@@ -6,13 +6,13 @@ import { ROAD_Y } from "./city-map-levels.ts";
 import type { SessionTrafficRoadMeta } from "./city-traffic-lower.ts";
 import { flowSlot, routeEndFade } from "./street-flow-slots.ts";
 import { buildSmoothedLaneCurve, sampleSmoothedLaneCurve } from "./street-road-curves.ts";
-import { queuedDistance, type RoadSignalTiming, type RouteSignalStop } from "./street-signal-queue.ts";
+import { queuedDistance, redAhead, type RoadSignalTiming, type RouteSignalStop } from "./street-signal-queue.ts";
 export type { RoadSignalTiming, RouteSignalStop } from "./street-signal-queue.ts";
-import type { Settle } from "./street-road-clock.ts";
+import type { Drive, RoadDrivers } from "./street-car-following.ts";
 import { throughRoads } from "./through-traffic.ts";
 import { worldUnitsPerMeter } from "@noopolis/model";
 import type { ThroughFlow } from "../../../core/index.ts";
-import { routeMotion, type VehicleMotion } from "../../../shared/layout/index.ts";
+import { routeMotion, VEHICLE_SIZES, type VehicleMotion } from "../../../shared/layout/index.ts";
 
 export type RoadDriveSide = "left" | "right";
 export type RoadSignalPhase = "green" | "amber" | "red";
@@ -312,7 +312,7 @@ export function visibleFlowVehicles(
   accept?: (x: number, z: number, heading: number, mode: "car" | "van" | "taxi") => boolean,
   tickSeconds = 1,
   through?: ThroughDrive,
-  settle?: Settle,
+  drivers?: RoadDrivers,
 ): FlowVehiclePose[] {
   if (!(flowsByProfile || through) || !routes.length || totalLength <= 0) return [];
   const [minX, maxX, minZ, maxZ] = bounds;
@@ -326,7 +326,7 @@ export function visibleFlowVehicles(
   const busy = through ? routes.reduce((sum, route) => sum + route.busy, 0) : 0;
   const passing = ROAD_FLOW_MODES.map((mode) => through && throughRoads(through.flow, mode, (count) => routeCounts(routes, busy, count, "busy")));
   const passingNow = passing.map((roads) => roads?.since(Infinity));
-  const metre = worldUnitsPerMeter(scale);
+  const metre = worldUnitsPerMeter(scale), lengths = ROAD_FLOW_MODES.map((mode) => VEHICLE_SIZES[mode === "car" ? "sedan" : mode].length * metre);
 
   for (let mIdx = 0; mIdx < ROAD_FLOW_MODES.length; mIdx++) {
     const mode = ROAD_FLOW_MODES[mIdx]!;
@@ -349,24 +349,31 @@ export function visibleFlowVehicles(
         // slots nearly evenly, so a vehicle joining or leaving the flow never moves the others along the road.
         const baseRaw = flowSlot(basePhase, k) * route.length + renderTick * speed;
         const { dist: baseDist, waiting } = signalControlledDistance(baseRaw, route, signals, renderTick, speed, scale, density, tickSeconds);
+        const id = `flow/${mode}/${route.index}/${k}`, at = (d: number) => sampleRoadRoute(route, d, driveSide, scale);
+        const drive: Drive | undefined = drivers && { id, place: baseDist, length: route.length, pace: speed, long: lengths[mIdx]!, metre, tickSeconds, at, red: (d) => redAhead(route, signals, d, renderTick, scale) };
+        let car = drive && drivers!.drive(drive);
         if (passer >= 0) {
-          // The way it has come on its road, held at a signal over the start of the next round or not.
-          const slotAt = wrap(baseRaw, route.length), come = slotAt + (baseDist > slotAt + 1e-3 ? route.length : 0);
+          // The way it has come on its road, held at a signal over the start of the next round or not, or a round behind its place.
+          const slotAt = wrap(baseRaw, route.length), come = slotAt + (baseDist > slotAt + 1e-3 || (car && !car.hidden && car.dist > baseDist + route.length / 10) ? route.length : 0);
           if (passer >= passers!.since(through!.tick - come / speed / through!.pace)[r]!) continue;
         }
-        const maxAttempts = accept ? 16 : 1;
-        for (let attempt = 0; attempt < maxAttempts; attempt++) {
-          let dist = attempt === 0 ? baseDist : wrap(baseDist - attempt * 3.6 * scale, route.length);
-          let [x, y, z, heading] = sampleRoadRoute(route, dist, driveSide, scale);
+        const attempts = accept && !car ? 16 : 1;
+        for (let attempt = 0; attempt < attempts; attempt++) {
+          const dist = car ? car.dist : attempt === 0 ? baseDist : wrap(baseDist - attempt * 3.6 * scale, route.length);
+          const [x, y, z, heading] = at(dist);
           if (x < minX || x > maxX || z < minZ || z > maxZ) { if (attempt === 0) break; continue; }
-          if (accept && !accept(x, z, heading, mode)) continue;
-          const id = `flow/${mode}/${route.index}/${k}`, stands = settle?.(id, dist, route.length, speed) ?? dist;
-          if (stands !== dist) [x, y, z, heading] = sampleRoadRoute(route, dist = stands, driveSide, scale);
-          const alpha = routeEndFade(route, dist, speed);
+          if (!car && ((drivers && !drivers.free(x, z, lengths[mIdx]!)) || (accept && !accept(x, z, heading, mode)))) {
+            if (drive && attempt === attempts - 1) drivers!.enter(drive, 0, true); // no room: it comes with its next round
+            continue;
+          }
+          car ??= drive && drivers!.enter(drive, dist, false);
+          if (car?.hidden) break;
+          const stands = car ? car.speed < .05 * speed : waiting, alpha = routeEndFade(route, dist, speed);
           if (alpha <= 0) break;
-          const back = wrap(baseDist - dist + route.length / 2, route.length) - route.length / 2, slot = flowSlot(basePhase, k) * route.length;
+          const driven = car && { ...car }, back = wrap(baseDist - dist + route.length / 2, route.length) - route.length / 2, slot = flowSlot(basePhase, k) * route.length;
           // Its distance rolled at any tick, unwrapped so the wheels never jump where a closed route starts again.
           const travelAt = (tick: number): number => {
+            if (driven) { const ago = tick - renderTick; return driven.travel + driven.speed * ago + driven.accel * ago * Math.max(0, ago) / 2; }
             const raw = slot + tick * speed, held = signalControlledDistance(raw, route, signals, tick, speed, scale, density, tickSeconds).dist;
             return raw - (wrap(raw - held + route.length / 2, route.length) - route.length / 2) - back;
           };
@@ -378,11 +385,11 @@ export function visibleFlowVehicles(
             at: [x, y, z],
             heading,
             scale,
-            moving: !waiting,
-            waiting,
+            moving: !stands,
+            waiting: stands,
             architecture,
             ...(alpha < 1 && { alpha }),
-            motion: () => routeMotion(travelAt, headingAt, { tick: renderTick, tickSeconds, metre }, waiting),
+            motion: () => routeMotion(travelAt, headingAt, { tick: renderTick, tickSeconds, metre }, stands),
           });
           break;
         }

@@ -98,3 +98,16 @@ export function queuedDistance(rawDist: number, route: QueueRoute, signals: read
   }
   return { dist: wrap(raw - lag, len), waiting };
 }
+
+/** The way from `dist` to the next stop line of a route whose signal is amber or red. */
+export function redAhead(route: QueueRoute, signals: readonly RoadSignalTiming[], dist: number, renderTick: number, scale: number): number {
+  let way = Infinity;
+  for (const stop of route.signals) {
+    const signal = signals[stop.signalIdx], left = stop.dist - 1.45 * scale - dist;
+    // A car that stands on the line is held by it.
+    if (!signal || left < -.2 || left >= way) continue;
+    const cycle = Math.max(2, signal.cycleTicks);
+    if (wrap(renderTick - signal.offsetTicks, cycle) >= Math.max(1, signal.openTicks - AMBER_TICKS)) way = Math.max(0, left);
+  }
+  return way;
+}
