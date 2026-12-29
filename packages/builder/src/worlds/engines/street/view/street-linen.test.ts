@@ -36,8 +36,18 @@ test("the couple share one clock, keeper and basket across visits, observers and
     assert.equal(visit(4, 580).stage, "made");
     assert.deepEqual(visit(4, 470, true), stripped);
     assert.deepEqual(visit(0, 455, true), making);
+    const sofa = fixtures.findLast(f => f.name === "sofa-arm")!;
+    const [x, y, z] = sofa.at;
+    const frame = { localMinute: 720, tickSeconds: 5, renderTick: 3600 } as NormalizedLiveFrame;
+    const nearSeat = eyeCamera([x! + .62, y! + 2 / 3, z!], 0, .35, 54, 640, 480);
+    observer.open(cut, nearSeat, frame);
+    assert.equal(cut.flat?.near, true);
+    observer.open(cut, eyeCamera([x!, y! + 8, z!], 0, .35, 54, 640, 480), frame);
+    assert.equal(cut.flat?.near, false);
     for (const look of ["current", "pixel"] as const) {
       setRenderLook(look);
+      observer.open(cut, nearSeat, frame);
+      assert.equal(cut.flat?.near, false);
       assert.deepEqual(visit(4, 470), stripped);
       assert.equal(cut.flat?.near, false);
       assert.equal(visit(0, 470).stage, "made");

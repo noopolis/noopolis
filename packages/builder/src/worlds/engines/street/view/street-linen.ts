@@ -53,10 +53,13 @@ export function streetLinen(project: Society, schedule: Schedule) {
     if (previous !== beds || day !== previousDay) planFloor(beds, day);
     if (!plans.length) { delete cut.flat; return; }
     const eye = camera.perspective?.eye;
-    const near = plans.some(({ keeper: { at, scale } }) => flatDetail((eye
-      ? Math.hypot(at[0] - eye[0]!, at[1] - eye[1]!, at[2] - eye[2]!) : camera.h / camera.scale) / (scale * MODEL_PER_METRE)));
-    cut.flat = { beds: plans.map(plan => linenAt(plan, minute)), fixtures: cut.inside?.fixtures ?? [], near,
-      lockdown: project.id === "society-scene-covid-couple" };
+    const fixtures = cut.inside?.fixtures ?? [], lockdown = project.id === "society-scene-covid-couple";
+    // The eye can be beside the sofa or worktop even when the bed is across the flat.
+    const distance = (at: readonly number[]) => eye
+      ? Math.hypot(at[0]! - eye[0]!, at[1]! - eye[1]!, at[2]! - eye[2]!) : camera.h / camera.scale;
+    const near = plans.some(({ keeper: b }) => flatDetail(distance(b.at) / (b.scale * MODEL_PER_METRE)))
+      || !!(lockdown && eye && fixtures.some(f => flatDetail(distance(f.at) / (plans[0]!.keeper.scale * MODEL_PER_METRE))));
+    cut.flat = { beds: plans.map(plan => linenAt(plan, minute)), fixtures, near, lockdown };
     if (near) for (const plan of plans) if (plan.habit !== "leave") hands.set(plan.keeper.id, plan);
   }
 
