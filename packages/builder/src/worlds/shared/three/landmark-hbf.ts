@@ -22,6 +22,8 @@ export interface LandmarkDressing {
   /** Pictures that no material holds. */
   readonly textures?: readonly Texture[];
   readonly envs?: readonly WebGLRenderTarget[];
+  /** Its shader takes the city's own light and needs no lamps of this layer. */
+  readonly ownLight?: boolean;
 }
 
 export interface LandmarkEnvs {
