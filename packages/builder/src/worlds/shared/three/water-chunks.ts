@@ -148,16 +148,17 @@ vec3 planarCanalWater(vec3 water,vec2 p,vec2 waves,float px,float shadowVis){
       nightStreak=(acc/max(wSum,.001))*nightGlow*ripBand*1.45*activeMirror;
     }
   }
-  // Deep turbid Amsterdam canal water (~rgb 40-48, 39-46, 29-36 after post-tonemap), dark green-brown.
+  // Deep Amsterdam canal water. An air photo of these canals shows it nearly black with a little of the blue sky; from a
+  // quay it is dark brown. After dark it keeps the tone the night was set with.
   vec3 dayScatter=mix(vec3(.84,.88,.82),clamp(sunAmbient*1.08+sunColor*.40,vec3(.82),vec3(1.14)),.55);
   vec3 lightMod=mix(vec3(.24,.28,.33),dayScatter,day);
-  vec3 deepBody=vec3(.198,.196,.150)*lightMod*(.96+.08*n1.x);
-  // Direct sunlight scatters warm olive-amber inside turbid canal water; shaded canals stay deep green-brown.
-  deepBody*=mix(vec3(.95),vec3(1.42,1.34,1.14),shadowVis*day);
+  vec3 deepBody=mix(vec3(.198,.196,.150),vec3(.112,.116,.114),day)*lightMod*(.96+.08*n1.x);
+  // Direct sunlight brightens the turbid water a little; shaded canals stay deep.
+  deepBody*=mix(vec3(.95),vec3(1.24,1.20,1.12),shadowVis*day);
   deepBody+=sky*.13*(1.-day); // After dark the turbid water holds the glow of the whole sky, from every angle.
   float ndv=clamp(dot(normal,eye),0.,1.);
   // Bright sky reflects mainly at flat grazing angles; Fresnel mixes mirrored banks into darker water by view angle.
-  float skyFresnel=clamp(.03+.88*pow(1.-ndv,4.6),.03,.86);
+  float skyFresnel=clamp(mix(.03,.09,day)+mix(.88,.85,day)*pow(1.-ndv,4.6),.03,.86);
   float objFresnel=clamp(.22+.62*pow(1.-ndv,2.5),.22,.82);
   float reflMix=mix(skyFresnel,objFresnel,reflAlpha);
   vec3 result=mix(deepBody,reflection,reflMix)+nightStreak;

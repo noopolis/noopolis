@@ -178,7 +178,7 @@ vec2 mirrored(vec2 p,float px,float y){
 void main(){
   vec2 p=world.xz,u=vec2(dot(p,grain),dot(p,vec2(-grain.y,grain.x)));
   float px=max(length(fwidth(p)),1e-4);
-  vec3 c=${detailed ? "streetColour(albedo,code)" : "albedo"};
+  vec3 c=albedo;${detailed ? " c=streetColour(c,code);" : ""}
   // Grain finer than a pixel is left out: it would only shimmer.
   float n=noise(p*1.7),fine=px<.06?mix(noise(p*23.),.5,smoothstep(.02,.06,px)):.5;
   float waveDx=0.,waveDz=0.,shade=.5;

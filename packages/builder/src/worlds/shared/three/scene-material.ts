@@ -176,10 +176,10 @@ export class SceneMaterials {
     }));
   }
 
-  // The sunken water itself, depth tested, only through the openings its holes marked (and never in a cutaway's).
-  groundSunken(detailed = false): RawShaderMaterial {
-    return this.cached(detailed ? "ground/sunken/detailed" + this.night(true) : "ground/sunken", () => this.flatGround(detailed, {
-      depthFunc: LessEqualDepth, stencilFunc: EqualStencilFunc, stencilRef: 2, stencilFuncMask: 2, stencilWriteMask: 0,
+  // The sunken water itself, depth tested, only through the openings its holes marked (and never in a cutaway's), or `open` to an eye below the street.
+  groundSunken(detailed = false, open = false): RawShaderMaterial {
+    return this.cached((detailed ? "ground/sunken/detailed" + this.night(true) : "ground/sunken") + (open ? "/open" : ""), () => this.flatGround(detailed, {
+      depthFunc: LessEqualDepth, stencilFunc: open ? NotEqualStencilFunc : EqualStencilFunc, stencilRef: open ? 1 : 2, stencilFuncMask: open ? 1 : 2, stencilWriteMask: 0,
       stencilFail: KeepStencilOp, stencilZFail: KeepStencilOp, stencilZPass: KeepStencilOp,
     }));
   }

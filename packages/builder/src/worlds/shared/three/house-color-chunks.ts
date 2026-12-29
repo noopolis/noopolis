@@ -42,11 +42,33 @@ ${houseColorFacadeChunk}
 #endif
 `;
 
+// Needs roofHash and roofNoise (roof-cover-chunks.ts).
 export const houseColorGableChunk = `${houseColorUniforms}
+// A plain upright face of brick (a house wall over its neighbour, a tram ramp, a parapet): courses near the eye, and at
+// any distance the stains and the damp foot that keep it from being one flat colour.
+vec3 plainBrick(vec3 ink,vec3 N,vec3 p,float footprint){
+  // Along the wall by the axis it lies closest to: a normal from derivatives trembles too much to turn p with.
+  vec2 q=vec2(abs(N.x)>abs(N.z)*1.07?p.z:p.x,p.y),cell=vec2(q.x/.082,q.y/.031);
+  float row=floor(cell.y);
+  cell.x+=.5*mod(row,2.);
+  vec2 f=fract(cell);
+  float near=1.-smoothstep(.35,.95,footprint/.031);
+  float joint=smoothstep(0.,.08,f.x)*(1.-smoothstep(.92,1.,f.x))*smoothstep(0.,.16,f.y)*(1.-smoothstep(.84,1.,f.y));
+  vec3 fired=ink*mix(vec3(.80,.78,.77),vec3(1.20,1.15,1.12),roofHash(vec2(floor(cell.x),row)));
+  vec3 wall=mix(ink,mix(mix(ink*.82,vec3(.47,.45,.41),.4),fired,joint),near);
+  float stain=roofNoise(q*vec2(.16,.5)+9.2)*.35+roofNoise(q*vec2(.55,.9)+3.7)*.4+roofNoise(q*vec2(2.1,.7))*.25;
+  return wall*(.74+.52*stain)*mix(.78,1.,smoothstep(-.02,.24+.3*stain,p.y));
+}
 vec3 applyHouseGableWall(vec3 ink,vec3 N,vec3 p,float cover,float traffic,float lamp,float indoor){
-  if(houseColorOn<.5||cover>.5||traffic>.5||lamp>.5||indoor>.5||abs(N.y)>.28||p.y<1.8)return ink;
-  if(min(ink.r,min(ink.g,ink.b))>.56||max(ink.r,max(ink.g,ink.b))<.15)return ink;
-  if(houseColorOn>1.5&&ink.g>ink.r&&ink.g>ink.b&&ink.g<.34&&ink.g-ink.r<.04)return ink; // An iron balcony rail.
+  float footprint=length(fwidth(p));
+  if(houseColorOn<.5||cover>.5||traffic>.5||lamp>.5||indoor>.5||abs(N.y)>.28)return ink;
+  // Fired red paint of a model: less red than it was mixed, as the brick in our street photos. Amsterdam only (1), not Berlin (2).
+  bool dutch=houseColorOn<1.5,fired=dutch&&ink.r>.34&&ink.r-ink.g>.06&&ink.g>ink.r*.38&&ink.g<ink.r*.70&&ink.b>ink.g*.74;
+  vec3 plain=fired?plainBrick(mix(vec3(dot(ink,vec3(.3,.59,.11))),ink,.72)*.88,N,p,footprint):ink;
+  if(p.y<1.8)return plain;
+  if(min(ink.r,min(ink.g,ink.b))>.56||max(ink.r,max(ink.g,ink.b))<.15)return plain;
+  if(!dutch&&ink.g>ink.r&&ink.g>ink.b&&ink.g<.34&&ink.g-ink.r<.04)return ink; // An iron balcony rail.
   vec4 hw=sampleHouseMap(houseWallMap,N,p,.50);
-  return hw.a>.5?hw.rgb:ink;
+  if(hw.a<.5)return plain;
+  return dutch?plainBrick(hw.rgb,N,p,footprint):hw.rgb;
 }`;
