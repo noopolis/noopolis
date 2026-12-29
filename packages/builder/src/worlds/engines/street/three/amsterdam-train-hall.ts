@@ -65,7 +65,8 @@ function bar(m: MeshSink, a: Point, b: Point, size: number, color: string): void
   const flat = Math.hypot(...side);
   side = flat < 1e-6 ? [1, 0, 0] : [side[0] / flat, 0, side[2] / flat];
   const up: P3 = [(d[1] * side[2] - d[2] * side[1]) / length, (d[2] * side[0] - d[0] * side[2]) / length, (d[0] * side[1] - d[1] * side[0]) / length];
-  const corner = (p: Point, i: number, j: number): Point => [0, 1, 2].map((k) => p[k]! + (side[k]! * i + up[k]! * j) * size / 2) as unknown as Point;
+  const shift = (p: Point, i: number, j: number, k: 0 | 1 | 2): number => p[k]! + (side[k] * i + up[k] * j) * size / 2;
+  const corner = (p: Point, i: number, j: number): Point => [shift(p, i, j, 0), shift(p, i, j, 1), shift(p, i, j, 2)];
   const ring = [[1, 1], [-1, 1], [-1, -1], [1, -1]] as const;
   ring.forEach(([i, j], k) => {
     const [n, o] = ring[(k + 1) % 4]!;
