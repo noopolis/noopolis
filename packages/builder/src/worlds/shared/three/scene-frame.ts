@@ -177,6 +177,7 @@ export interface BackdropDraw {
   // Adds a city's own paving to the detailed ground shader.
   groundPatch?: ((source: string) => string) | undefined;
   houseColors?: HouseColorSpec;
+  shopFronts?: ShopFrontSpec;
   // Building indices hidden this frame (opened cutaway and its ghosts), so building-owned instanced props hide too.
   hidden?: ReadonlySet<number>;
 }
@@ -188,6 +189,12 @@ export interface HouseColorSpec {
   // The balconies have iron rails, which keep their own paint.
   readonly ironRails?: boolean;
   readonly polygons: () => readonly { readonly index: number; readonly rings: readonly (readonly (readonly [number, number])[])[] }[];
+}
+
+// The shops along the fronts of a city, loaded lazily in the Detailed look (shop-surface.ts).
+export interface ShopFrontSpec {
+  readonly city: string;
+  readonly bounds: readonly [number, number, number, number];
 }
 
 // Modern street finishes and the plane reflecting the mapped facades.

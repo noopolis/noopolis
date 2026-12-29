@@ -32,3 +32,12 @@ Write the files again from the repository's root:
 3. `python packages/builder/scripts/city-map-trace-marks.py berlin`
 4. `python packages/builder/scripts/city-map-trace-yards.py berlin`
 5. `node --conditions=noopolis-source packages/builder/scripts/city-map-bake-survey.ts berlin`
+
+## Shops
+
+`shops.json` holds where the shops of the open map (OpenStreetMap contributors, ODbL) have their windows: the kind of the
+shop, a number that tells two of a kind apart, the word on its board, and the two ends of its front in tenths of a unit.
+The word is the trade, such as Bäckerei. Names are never kept. A shop takes the nearest wall of its house that looks at a
+street with no house between; churches, civic buildings and stations get none. The Detailed look draws the windows.
+
+`node --conditions=noopolis-source packages/builder/scripts/city-map-bake-shops.ts berlin`
