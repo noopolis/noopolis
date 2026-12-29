@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { launchChrome } from "../../../../../scripts/chrome-driver.ts";
-import { STONE_FINISHES, stoneFragmentShader } from "../../../shared/three/landmark-stone-shader.ts";
+import { stoneLightProbe } from "../../../shared/three/landmark-stone-test-support.ts";
 import { squareChunk } from "./berlin-square-paving.ts";
 
 // Read the real shader under uniform light, away from the render clock, moving sky and automatic exposure.
@@ -10,7 +10,7 @@ test("a stone portico keeps deep shade, mirrors the sky, lights the stair and wa
   const browser = await launchChrome();
   try {
     const page = await browser.newPage();
-    const measures = await page.evaluate(({ shader, spill, names }) => {
+    const measures = await page.evaluate(({ shader, vertex, names }) => {
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = 8;
       const gl = canvas.getContext("webgl2")!, program = gl.createProgram()!;
@@ -22,20 +22,8 @@ test("a stone portico keeps deep shade, mirrors the sky, lights the stair and wa
         gl.attachShader(program, part);
         gl.deleteShader(part);
       };
-      attach(gl.VERTEX_SHADER, `
-        uniform float openness; uniform int finish; uniform vec3 at;
-        out vec3 vOwn,vOwnNormal,vNormal,skyWorld;
-        out vec4 skyCoord,sunShadowCoord;
-        flat out ivec2 vKind; out float vOpen;
-        void main(){
-          gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);
-          vOwn=at; skyWorld=vec3(0.); vNormal=vOwnNormal=vec3(1.,0.,0.);
-          vOpen=openness; vKind=ivec2(finish,7); skyCoord=sunShadowCoord=vec4(0.);
-        }`);
-      attach(gl.FRAGMENT_SHADER, shader.replace("void main(){", spill + `
-        void main(){
-          if(vKind.x<0){fragColor=vec4(squareSpill(vec3(.05,.07,.17),vec3(.5),vOwn.xz,nightGlow),1.);return;}
-        `));
+      attach(gl.VERTEX_SHADER, vertex);
+      attach(gl.FRAGMENT_SHADER, shader);
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program) ?? "link");
       gl.useProgram(program);
@@ -62,10 +50,7 @@ test("a stone portico keeps deep shade, mirrors the sky, lights the stair and wa
       };
       gl.deleteProgram(program);
       return result;
-    }, {
-      shader: stoneFragmentShader, names: STONE_FINISHES.map(([name]) => name),
-      spill: squareChunk.slice(squareChunk.indexOf("vec3 squareSpill"), squareChunk.indexOf("vec4 squareBand")),
-    });
+    }, stoneLightProbe(squareChunk.slice(squareChunk.indexOf("vec3 squareSpill"), squareChunk.indexOf("vec4 squareBand"))));
     expect(measures.dark[0]!).toBeLessThan(measures.light[0]! * .15);
     expect(measures.sky[2]!).toBeGreaterThan(measures.street[2]! * 3);
     expect(measures.step[0]!).toBeGreaterThan(30);
