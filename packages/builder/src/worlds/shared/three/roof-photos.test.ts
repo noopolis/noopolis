@@ -35,8 +35,8 @@ describe("RoofPhotoSurface", () => {
     vi.unstubAllGlobals();
   });
 
-  it("shares at most 4 instanced models for all roof body classes", () => {
-    expect(ROOF_PHOTO_MODELS.length).toBeLessThanOrEqual(4);
+  it("shares few template models batched into one tile geometry", () => {
+    expect(ROOF_PHOTO_MODELS.length).toBeLessThanOrEqual(5);
     for (const model of ROOF_PHOTO_MODELS) {
       expect(model.length).toBeGreaterThan(0);
       expect(model.length % 18).toBe(0);
@@ -49,7 +49,8 @@ describe("RoofPhotoSurface", () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
     vi.stubGlobal("createImageBitmap", vi.fn());
-    const surface = new RoofPhotoSurface();
+    const shared = { roofPhotoMap: { value: null }, roofPhotoFrame: { value: [0, 0, 1, 1] }, roofPhotoFade: { value: 0 } };
+    const surface = new RoofPhotoSurface(shared);
     const renderer = { capabilities: { getMaxAnisotropy: () => 4 }, initTexture: vi.fn() } as never;
 
     surface.update(frameAt("amsterdam", 20), "current", renderer);
@@ -68,7 +69,8 @@ describe("RoofPhotoSurface", () => {
     vi.stubGlobal("fetch", fetchSpy);
     vi.stubGlobal("createImageBitmap", vi.fn());
     setQualityChoice("low");
-    const surface = new RoofPhotoSurface();
+    const shared = { roofPhotoMap: { value: null }, roofPhotoFrame: { value: [0, 0, 1, 1] }, roofPhotoFade: { value: 0 } };
+    const surface = new RoofPhotoSurface(shared);
     const renderer = { capabilities: { getMaxAnisotropy: () => 4 }, initTexture: vi.fn() } as never;
 
     surface.update(frameAt("amsterdam", 20), "detailed", renderer);
@@ -113,7 +115,8 @@ describe("RoofPhotoSurface", () => {
     vi.stubGlobal("createImageBitmap", vi.fn(() => Promise.resolve({ width: 2048, height: 2048, close: closeSpy })));
     setQualityChoice("high");
     const renderer = { capabilities: { getMaxAnisotropy: () => 4 }, initTexture: vi.fn() } as never;
-    const surface = new RoofPhotoSurface();
+    const shared = { roofPhotoMap: { value: null }, roofPhotoFrame: { value: [0, 0, 1, 1] }, roofPhotoFade: { value: 0 } };
+    const surface = new RoofPhotoSurface(shared);
 
     // Load index, then photo + bodies when close
     surface.update(frameAt("amsterdam", 20), "detailed", renderer);
@@ -127,7 +130,7 @@ describe("RoofPhotoSurface", () => {
     expect(surface.pending()).toBe(false);
     expect(surface.bodyFade()).toBe(1);
     const drawCalls = surface.bodies();
-    expect(drawCalls.length).toBe(4);
+    expect(drawCalls.length).toBe(1);
 
     // Mid-far (400m): photo fades in smoothly, bodies are off
     surface.update(frameAt("amsterdam", 4.0), "detailed", renderer);
@@ -140,6 +143,22 @@ describe("RoofPhotoSurface", () => {
     expect(surface.uniforms.roofPhotoMap.value).toBeNull();
     expect(surface.uniforms.roofPhotoFade.value).toBe(0);
     expect(surface.bodies()).toHaveLength(0);
+
+    // Perspective oblique view (e.g. Westerkerk tower looking across the tile) activates both photo and bodies
+    const obliqueFrame = {
+      view: {
+        w: 1280, h: 866, scale: 1, ox: 640, oy: 433,
+        right: [1, 0, 0], down: [0, 0, 1], front: [0, -1, 0],
+        perspective: { eye: [-262.6, 17.5, -67.1], focal: 1514 },
+      },
+      backdrop: { roofPhotos: { city: "amsterdam" } },
+    } as unknown as SceneFrame;
+    surface.update(obliqueFrame, "detailed", renderer);
+    await new Promise((r) => setTimeout(r, 200));
+    surface.update(obliqueFrame, "detailed", renderer);
+    expect(surface.uniforms.roofPhotoFade.value).toBe(1);
+    expect(surface.bodyFade()).toBe(1);
+    expect(surface.bodies().length).toBe(1);
     surface.dispose();
   });
 });

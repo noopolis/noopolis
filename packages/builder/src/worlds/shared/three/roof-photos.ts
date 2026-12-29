@@ -1,11 +1,11 @@
-// Streamed Detailed-look aerial roof photo + instanced 3D roof bodies (chimneys, dormers, terraces,
+// Streamed Detailed-look aerial roof photo + batched 3D roof bodies (chimneys, dormers, terraces,
 // machines, skylights, solar panels) for Amsterdam. Asks once a frame (like city-yard-tiles.ts), loads
 // 0 bytes on phones or in Default/Pixel looks or other cities, fades smoothly by camera distance, uses
-// 0 extra draw calls for the roof photo and at most 4 instanced draw calls for all 3D bodies, and
-// releases every GPU texture and buffer when the camera leaves the tile or switches city/look.
+// 0 extra draw calls for the roof photo and at most 1 main + 1 shadow draw call for all 3D bodies
+// instantiated from 4 shared models, and releases every GPU texture and buffer when the camera leaves.
 import {
-  ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, Texture,
-  type InstancedBufferGeometry, type WebGLRenderer,
+  BufferGeometry, ClampToEdgeWrapping, InterleavedBuffer, InterleavedBufferAttribute,
+  LinearFilter, LinearMipmapLinearFilter, NoColorSpace, Texture, type WebGLRenderer,
 } from "three";
 import type { RenderLook } from "../../core/index.ts";
 import type { AxisView } from "./axis-camera.ts";
@@ -13,9 +13,6 @@ import { cityFileUrl } from "./house-colors.ts";
 import { phoneTier, qualityProfile } from "./quality.ts";
 import { ROOF_PHOTO_MODELS } from "./roof-photo-models.ts";
 import type { RoofPhotoSpec, SceneFrame } from "./scene-frame.ts";
-import { trafficInstanceFloats } from "./shader-chunks.ts";
-import { TreeDraws, type InstanceFrame } from "./tree-draws.ts";
-import type { TreeGroup } from "./tree-field.ts";
 
 interface RoofPhotoTileIndex {
   readonly id: string;
@@ -30,7 +27,13 @@ interface RoofPhotoBodiesFile { readonly version: number; readonly box: readonly
 interface LoadedTile {
   readonly meta: RoofPhotoTileIndex;
   texture: Texture | null; photoLoading: boolean; photoFailed: boolean; loadedAt: number;
-  bodiesLoading: boolean; bodiesFailed: boolean; bodyFrame: InstanceFrame | null;
+  bodiesLoading: boolean; bodiesFailed: boolean; bodyGeo: BufferGeometry | null;
+}
+
+export interface RoofPhotoUniforms {
+  readonly roofPhotoMap: { value: Texture | null };
+  readonly roofPhotoFrame: { value: number[] };
+  readonly roofPhotoFade: { value: number };
 }
 
 const CITY_UNIT = 2.4, GROUND_Y = 0.3;
@@ -39,16 +42,13 @@ const CITY_UNIT = 2.4, GROUND_Y = 0.3;
 const PHOTO_LOAD_SCALE = 2.2, PHOTO_UNLOAD_SCALE = 1.5, PHOTO_FADE_MIN = 2.4, PHOTO_FADE_MAX = 5.2;
 const BODY_LOAD_SCALE = 6.5, BODY_FADE_MIN = 7.5, BODY_FADE_MAX = 13.5;
 const LOAD_DIST_UNITS = 140, UNLOAD_DIST_UNITS = 210, ARRIVE_FADE_MS = 160;
-const SOURCE = { stride: trafficInstanceFloats };
+const EMPTY_GEOS: readonly BufferGeometry[] = [];
 
 const smoothstep = (e0: number, e1: number, x: number): number => {
   const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
   return t * t * (3 - 2 * t);
 };
-const packRgb = (r: number, g: number, b: number): number =>
-  ((Math.max(0, Math.min(255, Math.round(r))) << 16)
-    | (Math.max(0, Math.min(255, Math.round(g))) << 8)
-    | Math.max(0, Math.min(255, Math.round(b))));
+const c01 = (v: number): number => Math.max(0, Math.min(1, v / 255));
 
 function disposeBitmapTexture(texture: Texture | null): void {
   if (!texture) return;
@@ -72,60 +72,77 @@ function viewFocusAndScale(view: AxisView, box: readonly [number, number, number
 const boxDistance = (fx: number, fz: number, [x0, x1, z0, z1]: readonly [number, number, number, number]): number =>
   Math.hypot(Math.max(0, x0 - fx, fx - x1), Math.max(0, z0 - fz, fz - z1));
 
-const modelIndexForKind = (kind: number): number => (kind === 0 ? 0 : kind <= 2 ? 1 : kind === 3 ? 2 : 3);
+const modelIndexForKind = (kind: number): number => (kind === 0 ? 0 : kind <= 2 ? 1 : kind === 3 ? 2 : kind <= 5 ? 3 : 4);
 
-function buildBodyInstanceFrame(file: RoofPhotoBodiesFile, unit: number): InstanceFrame | null {
+function buildRoofBodiesGeometry(file: RoofPhotoBodiesFile, unit: number): BufferGeometry | null {
   const rows = file.bodies;
   if (!rows.length) return null;
+  let totalFloats = 0;
+  for (let i = 0; i < rows.length; i++) totalFloats += ROOF_PHOTO_MODELS[modelIndexForKind(rows[i]![0] ?? 0)]!.length;
+  if (!totalFloats) return null;
+
   const [x0, , z0] = file.box, cmToUnit = 1 / (unit * 100);
-  const instances = new Float32Array(rows.length * trafficInstanceFloats);
-  const buckets: number[][] = [[], [], [], []];
+  const out = new Float32Array(totalFloats);
+  let at = 0;
 
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]!, kind = row[0] ?? 0;
+    const model = ROOF_PHOTO_MODELS[modelIndexForKind(kind)]!;
+    const cx = x0 + (row[1] ?? 0) * cmToUnit;
+    const cy = GROUND_Y + (row[2] ?? 0) * cmToUnit;
+    const cz = z0 + (row[3] ?? 0) * cmToUnit;
+    const sx = Math.max(0.05, (row[4] ?? 50) * cmToUnit);
+    const sy = Math.max(0.02, (row[5] ?? 50) * cmToUnit);
+    const sz = Math.max(0.05, (row[6] ?? 50) * cmToUnit);
     const yaw = (row[7] ?? 0) / 1000, pitch = (row[8] ?? 0) / 1000;
-    const r1 = row[9] ?? 128, g1 = row[10] ?? 128, b1 = row[11] ?? 128;
-    const r2 = row[12] ?? 96, g2 = row[13] ?? 96, b2 = row[14] ?? 96;
-    const p1 = packRgb(r1, g1, b1);
-    let p2 = packRgb(r2, g2, b2), p3 = packRgb(64, 72, 82), p4 = packRgb(205, 202, 196);
-    if (kind === 0) p3 = packRgb(128, 88, 72);
-    else if (kind === 1) p3 = packRgb(r1 * 0.85, g1 * 0.85, b1 * 0.88);
-    else if (kind === 2) p3 = packRgb(135, 145, 160);
-    else if (kind === 3) { p3 = packRgb(68, 96, 56); p4 = packRgb(r1 * 0.72, g1 * 0.70, b1 * 0.68); }
-    else if (kind === 4) { p3 = packRgb(52, 56, 60); p4 = packRgb(Math.min(230, r1 + 16), Math.min(230, g1 + 16), Math.min(230, b1 + 18)); }
-    else if (kind === 5) { p2 = packRgb(r1 * 0.82, g1 * 0.84, b1 * 0.88); p3 = packRgb(42, 56, 72); p4 = packRgb(r2, g2, b2); }
+    const cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
+    const hasPitch = Math.abs(pitch) > 0.001, cp = hasPitch ? Math.cos(pitch) : 1, sp = hasPitch ? Math.sin(pitch) : 0;
 
-    const o = i * trafficInstanceFloats;
-    instances[o] = x0 + (row[1] ?? 0) * cmToUnit;
-    instances[o + 1] = GROUND_Y + (row[2] ?? 0) * cmToUnit;
-    instances[o + 2] = z0 + (row[3] ?? 0) * cmToUnit;
-    instances[o + 3] = 1;
-    instances[o + 4] = Math.cos(yaw);
-    instances[o + 5] = Math.sin(yaw);
-    instances[o + 10] = 24;
-    instances[o + 11] = Math.max(0.05, (row[4] ?? 50) * cmToUnit);
-    instances[o + 12] = Math.max(0.02, (row[5] ?? 50) * cmToUnit);
-    instances[o + 13] = Math.max(0.05, (row[6] ?? 50) * cmToUnit);
-    instances[o + 14] = pitch;
-    instances[o + 16] = p1; instances[o + 17] = p2; instances[o + 18] = p3; instances[o + 19] = p4;
-    buckets[modelIndexForKind(kind)]!.push(i);
+    const r1 = row[9] ?? 120, g1 = row[10] ?? 120, b1 = row[11] ?? 120;
+    const r2 = row[12] ?? 90, g2 = row[13] ?? 90, b2 = row[14] ?? 90;
+    // Four per-instance RGB palette slots (0..1), tuned to match real aerial roof photos without neon sky glare.
+    let s1r = c01(r1), s1g = c01(g1), s1b = c01(b1);
+    let s2r = c01(r2), s2g = c01(g2), s2b = c01(b2);
+    let s3r = 0.28, s3g = 0.30, s3b = 0.34;
+    let s4r = 0.72, s4g = 0.70, s4b = 0.67;
+    if (kind === 0) { s3r = 0.45; s3g = 0.31; s3b = 0.26; }
+    else if (kind === 1) {
+      // Preserve measured bright sunlit skylight domes on flat roofs; keep pitched Velux glass darker.
+      const brightDome = r1 > 155;
+      s1r = c01(r1 * 0.92); s1g = c01(g1 * 0.92); s1b = c01(b1 * 0.90);
+      s2r = brightDome ? c01(r2 * 0.98) : 0.20; s2g = brightDome ? c01(g2 * 0.98) : 0.25; s2b = brightDome ? c01(b2 * 0.97) : 0.30;
+      s3r = s1r * 0.85; s3g = s1g * 0.85; s3b = s1b * 0.85;
+    }
+    else if (kind === 2) { s1r = 0.50; s1g = 0.52; s1b = 0.54; s2r = 0.08; s2g = 0.11; s2b = 0.17; s3r = 0.38; s3g = 0.40; s3b = 0.44; }
+    else if (kind === 3) { s3r = 0.24; s3g = 0.35; s3b = 0.20; s4r = s1r * 0.72; s4g = s1g * 0.70; s4b = s1b * 0.68; }
+    else if (kind === 4) { s3r = 0.20; s3g = 0.22; s3b = 0.24; s4r = Math.min(0.85, s1r + 0.06); s4g = Math.min(0.85, s1g + 0.06); s4b = Math.min(0.85, s1b + 0.06); }
+    else if (kind === 5) { s2r = s1r * 0.82; s2g = s1g * 0.84; s2b = s1b * 0.86; s3r = 0.16; s3g = 0.20; s3b = 0.26; s4r = c01(r2 * 0.88); s4g = c01(g2 * 0.88); s4b = c01(b2 * 0.86); }
+    else { s1r = c01(r1); s1g = c01(g1); s1b = c01(b1); s2r = c01(r2); s2g = c01(g2); s2b = c01(b2); }
+
+    for (let v = 0; v < model.length; v += 6) {
+      const px = model[v]! * sx;
+      let py = model[v + 1]! * sy, pz = model[v + 2]! * sz;
+      if (hasPitch) { const ny = py * cp - pz * sp, nz = py * sp + pz * cp; py = ny; pz = nz; }
+      out[at++] = cx + (cyaw * px - syaw * pz);
+      out[at++] = cy + py;
+      out[at++] = cz + (syaw * px + cyaw * pz);
+      const slot = model[v + 3]!, shade = model[v + 4]!;
+      if (slot < 1.5) { out[at++] = s1r * shade; out[at++] = s1g * shade; out[at++] = s1b * shade; }
+      else if (slot < 2.5) { out[at++] = s2r * shade; out[at++] = s2g * shade; out[at++] = s2b * shade; }
+      else if (slot < 3.5) { out[at++] = s3r * shade; out[at++] = s3g * shade; out[at++] = s3b * shade; }
+      else { out[at++] = s4r * shade; out[at++] = s4g * shade; out[at++] = s4b * shade; }
+    }
   }
-  const groups: TreeGroup[] = [];
-  for (let m = 0; m < ROOF_PHOTO_MODELS.length; m++) {
-    const ids = buckets[m]!;
-    if (ids.length) groups.push({ model: ROOF_PHOTO_MODELS[m]!, trees: Int32Array.from(ids) });
-  }
-  return groups.length ? { instances, source: SOURCE, groups } : null;
+
+  const geometry = new BufferGeometry();
+  const buf = new InterleavedBuffer(out, 6);
+  geometry.setAttribute("position", new InterleavedBufferAttribute(buf, 3, 0));
+  geometry.setAttribute("color", new InterleavedBufferAttribute(buf, 3, 3));
+  return geometry;
 }
 
 export class RoofPhotoSurface {
-  readonly uniforms = {
-    roofPhotoMap: { value: null as Texture | null },
-    roofPhotoFrame: { value: [0, 0, 1, 1] },
-    roofPhotoFade: { value: 0 },
-  };
-
-  private readonly draws = new TreeDraws();
+  readonly uniforms: RoofPhotoUniforms;
   private city = "";
   private unit = CITY_UNIT;
   private index: RoofPhotoIndexFile | null = null;
@@ -135,8 +152,13 @@ export class RoofPhotoSurface {
   private currentBodyFade = 0;
   private arriving = false;
   private disposed = false;
+  private bodyGen = 0;
 
-  get generation(): number { return this.draws.generation; }
+  constructor(uniforms?: RoofPhotoUniforms) {
+    this.uniforms = uniforms ?? { roofPhotoMap: { value: null }, roofPhotoFrame: { value: [0, 0, 1, 1] }, roofPhotoFade: { value: 0 } };
+  }
+
+  get generation(): number { return this.bodyGen; }
 
   /** Updates active roof photo tile & 3D bodies once a frame. Strictly off in Default/Pixel/phone/other cities. */
   update(frame: SceneFrame, look: RenderLook, renderer: WebGLRenderer): void {
@@ -170,11 +192,11 @@ export class RoofPhotoSurface {
       return;
     }
     if (!this.active || this.active.meta.id !== bestMeta.id) {
-      this.active = { meta: bestMeta, texture: null, photoLoading: false, photoFailed: false, loadedAt: 0, bodiesLoading: false, bodiesFailed: false, bodyFrame: null };
+      this.active = { meta: bestMeta, texture: null, photoLoading: false, photoFailed: false, loadedAt: 0, bodiesLoading: false, bodiesFailed: false, bodyGeo: null };
     }
     const tile = this.active;
     if (!tile.texture && !tile.photoLoading && !tile.photoFailed) this.loadPhoto(this.city, tile, renderer);
-    if (bestScale >= BODY_LOAD_SCALE && !tile.bodyFrame && !tile.bodiesLoading && !tile.bodiesFailed) this.loadBodies(this.city, tile);
+    if (bestScale >= BODY_LOAD_SCALE && !tile.bodyGeo && !tile.bodiesLoading && !tile.bodiesFailed) this.loadBodies(this.city, tile);
 
     if (tile.texture) {
       const [x0, x1, z0, z1] = tile.meta.box;
@@ -189,14 +211,13 @@ export class RoofPhotoSurface {
       this.uniforms.roofPhotoFade.value = 0;
       this.arriving = false;
     }
-    this.currentBodyFade = tile.bodyFrame ? smoothstep(BODY_FADE_MIN, BODY_FADE_MAX, bestScale) : 0;
+    this.currentBodyFade = tile.bodyGeo ? smoothstep(BODY_FADE_MIN, BODY_FADE_MAX, bestScale) : 0;
   }
 
   bodyFade(): number { return this.currentBodyFade; }
 
-  bodies(): readonly InstancedBufferGeometry[] {
-    if (this.currentBodyFade <= 0.01 || !this.active?.bodyFrame) return this.draws.draw(null);
-    return this.draws.draw(this.active.bodyFrame);
+  bodies(): readonly BufferGeometry[] {
+    return this.currentBodyFade > 0.01 && this.active?.bodyGeo ? [this.active.bodyGeo] : EMPTY_GEOS;
   }
 
   pending(): boolean {
@@ -213,9 +234,10 @@ export class RoofPhotoSurface {
   private releaseActive(): void {
     if (this.active) {
       disposeBitmapTexture(this.active.texture);
-      this.active.texture = null; this.active.bodyFrame = null; this.active = null;
+      this.active.bodyGeo?.dispose();
+      this.active.texture = null; this.active.bodyGeo = null; this.active = null;
+      this.bodyGen++;
     }
-    this.draws.dispose();
     this.uniforms.roofPhotoMap.value = null;
     this.uniforms.roofPhotoFade.value = 0;
     this.currentBodyFade = 0;
@@ -263,7 +285,12 @@ export class RoofPhotoSurface {
     tile.bodiesLoading = true;
     void fetch(url)
       .then((res) => (res.ok ? res.json() as Promise<RoofPhotoBodiesFile> : Promise.reject(Error("HTTP " + res.status))))
-      .then((data) => { if (!this.disposed && this.city === targetCity && this.active === tile) tile.bodyFrame = buildBodyInstanceFrame(data, this.unit); })
+      .then((data) => {
+        if (this.disposed || this.city !== targetCity || this.active !== tile) return;
+        tile.bodyGeo?.dispose();
+        tile.bodyGeo = buildRoofBodiesGeometry(data, this.unit);
+        this.bodyGen++;
+      })
       .catch(() => { tile.bodiesFailed = true; })
       .finally(() => { tile.bodiesLoading = false; });
   }

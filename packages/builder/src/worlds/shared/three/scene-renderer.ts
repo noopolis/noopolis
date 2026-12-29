@@ -295,7 +295,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
           if (instances.visible(geometry)) { if (instances.active) emit(geometry, material); else far.draw(geometry, material, emit); }
           casters.push({ geometry, instanced: true, still: true });
         }
-        for (const g of canal.roofPhotos.bodies()) { const rf = canal.roofPhotos.bodyFade(); emit(g, materials.faded(materials.model(true, "solid"), rf)); if (rf >= 0.5) casters.push({ geometry: g, instanced: true, still: true }); }
+        for (const g of canal.roofPhotos.bodies()) { const rf = canal.roofPhotos.bodyFade(); emit(g, materials.faded(materials.model(false, "solid"), rf)); if (rf >= 0.5) casters.push({ geometry: g, instanced: false, still: true }); }
       }
       for (const part of canal.treeCards(canal.reflectsBanks ? frame.backdrop?.trees : null)) mirror(part, trees.colour); for (const hulls of canal.moored(props)) mirror(hulls, materials.model(true, "solid"));
       if (frame.base) layer(frame.base, true);

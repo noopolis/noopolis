@@ -82,22 +82,37 @@ float roofNoise(vec2 q){
   return mix(mix(roofHash(i),roofHash(i+vec2(1.,0.)),w.x),mix(roofHash(i+vec2(0.,1.)),roofHash(i+1.),w.x),w.y);
 }
 // Blends orthorectified, de-lit roof photo detail onto real roof planes in Detailed look (0 effect when roofPhotoFade == 0).
-vec3 roofPhotoBlend(vec3 proc,vec3 base,vec3 p){
+// Strictly gated off vertical walls (nY <= 0.24 or steep cheek tilt) so roof picture colour never runs down any wall.
+// At close range (60-80 m), mixes zero-mean slope-aligned procedural material grain (tiles, slate, seams, gravel) so
+// edges and steep slopes stay crisp without increasing texture size.
+vec3 roofPhotoBlend(vec3 proc,vec3 base,vec3 p,float tilt,float nY,float cover,float near){
   if(roofPhotoFade<=.001)return proc;
+  float upMask=smoothstep(.24,.44,nY)*(1.-smoothstep(2.6,3.6,tilt));
+  if(upMask<=.001)return proc;
   vec2 ruv=(p.xz-roofPhotoFrame.xy)*roofPhotoFrame.zw;
   if(ruv.x<=.001||ruv.x>=.999||ruv.y<=.001||ruv.y>=.999)return proc;
   vec4 rp=texture(roofPhotoMap,ruv);
   float edge=smoothstep(0.,.018,min(min(ruv.x,1.-ruv.x),min(ruv.y,1.-ruv.y)));
-  float w=roofPhotoFade*rp.a*edge;
+  float w=roofPhotoFade*rp.a*edge*upMask;
   if(w<=.001)return proc;
-  // Preserve subtle high-frequency procedural course/grain relief when very close without shifting real roof colour.
-  vec3 micro=clamp(proc/max(base,vec3(.06)),.84,1.16);
-  vec3 photoCol=rp.rgb*mix(vec3(1.),micro,.24);
+  vec3 photoCol=rp.rgb;
+  if(cover<4.5){
+    // Steep pitched roofs (pantile, glazed, slate, zinc): blend zero-mean course/joint/seam relief as camera nears.
+    vec3 micro=clamp(proc/max(base,vec3(.06)),.74,1.26);
+    float steepBoost=mix(.58,1.,smoothstep(.22,.85,tilt));
+    photoCol*=mix(vec3(1.),micro,mix(.18,.68,near)*steepBoost);
+  } else {
+    // Flat roofs (bitumen/gravel): fine roofing granule & felt-roll seam micro-grain centered at 1.0 (zero brightness drift).
+    float g1=roofNoise(p.xz*19.)-0.5, g2=roofNoise(p.xz*43.+vec2(3.1,7.4))-0.5;
+    float grain=1.+(g1*.14+g2*.10)*near;
+    vec3 micro=clamp(proc/max(base,vec3(.06)),.86,1.14);
+    photoCol*=mix(vec3(1.),micro,.35)*grain;
+  }
   photoCol*=mix(1.,.55,clamp(nightGlow,0.,1.));
   return mix(proc,photoCol,w);
 }
 // A roof's colour at p: courses up the slope (s, along it) and tiles across it (t).
-vec3 roofSurface(vec3 base,vec3 p,float cover){
+vec3 roofSurface(vec3 base,vec3 p,float cover,float nY){
   float tilt=length(roofLay);
   vec2 up=tilt>.01?roofLay/tilt:vec2(0.,1.), across=vec2(-up.y,up.x);
   float s=dot(p.xz,up)*sqrt(1.+tilt*tilt), t=dot(p.xz,across);
@@ -117,7 +132,7 @@ vec3 roofSurface(vec3 base,vec3 p,float cover){
       base*=.88+.24*roofNoise(p.xz*1.3);
       tone=mix(.64,1.,lap)*(.93+.12*roll)*(.86+.28*vary)/.93;
     }
-    return roofPhotoBlend(base*mix(1.,tone,near),base,p);
+    return roofPhotoBlend(base*mix(1.,tone,near),base,p,tilt,nY,cover,near);
   }
   if(cover<3.5){
     float rows=s/${g(SLATE[0]!)}, row=floor(rows), cols=t/${g(SLATE[1]!)}+.5*mod(row,2.), f=fract(rows), u=fract(cols);
@@ -125,14 +140,14 @@ vec3 roofSurface(vec3 base,vec3 p,float cover){
     float joint=min(smoothstep(0.,.08,u)*(1.-smoothstep(.92,1.,u)),smoothstep(0.,.12,f));
     float vary=roofHash(vec2(floor(cols),row));
     float tone=mix(.7,1.,joint)*(.9+.2*vary)/.96;
-    return roofPhotoBlend(mix(base,base*tone+vec3(0.,.004,.012)*vary,near),base,p);
+    return roofPhotoBlend(mix(base,base*tone+vec3(0.,.004,.012)*vary,near),base,p,tilt,nY,cover,near);
   }
   if(cover<4.5){
     float panes=t/${g(SEAM)}, u=fract(panes);
     float near=1.-smoothstep(.2,.55,ft/${g(SEAM)});
     float seam=1.+.28*(1.-smoothstep(0.,.05,u))-.16*smoothstep(.93,1.,u);
     float vary=.95+.1*roofHash(vec2(floor(panes),3.));
-    return roofPhotoBlend(base*mix(1.,seam*vary,near),base,p);
+    return roofPhotoBlend(base*mix(1.,seam*vary,near),base,p,tilt,nY,cover,near);
   }
   if(cover>5.5){
     // Weathered Dutch brick quay wall with lime mortar courses, vertical damp streaks, patchy green moss near
@@ -174,5 +189,5 @@ vec3 roofSurface(vec3 base,vec3 p,float cover){
   float strips=p.x/${g(STRIP)}, v=fract(strips);
   float near=1.-smoothstep(.2,.55,fwidth(strips));
   float blot=.95+.1*roofNoise(p.xz/.9)+.04*roofNoise(p.xz*9.)*near, seam=1.-.1*(1.-smoothstep(0.,.03,v));
-  return roofPhotoBlend(base*mix(1.,blot*seam,near),base,p);
+  return roofPhotoBlend(base*mix(1.,blot*seam,near),base,p,tilt,nY,cover,near);
 }`;

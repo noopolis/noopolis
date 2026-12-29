@@ -10,9 +10,9 @@ import type { Bounds3, Occlusion } from "./occlusion.ts";
 import { renderList } from "./scene-renderer-parts.ts";
 import type { SceneFrame } from "./scene-frame.ts";
 import { streetTexture } from "./street-texture.ts";
-import { qualityProfile } from "./quality.ts";
+import { phoneTier, qualityProfile } from "./quality.ts";
 import { HouseColorSurface } from "./house-colors.ts";
-import { RoofPhotoSurface } from "./roof-photos.ts";
+import type { RoofPhotoSurface, RoofPhotoUniforms } from "./roof-photos.ts";
 import { ShopSurface } from "./shop-surface.ts";
 import type { TileProps } from "./tile-props.ts";
 import { TreeDraws, type InstanceFrame } from "./tree-draws.ts";
@@ -66,6 +66,35 @@ function viewFocusXZ(view: AxisView): readonly [number, number] {
   return [(u * d[2] - v * r[2]) / det, (r[0] * v - d[0] * u) / det];
 }
 
+const EMPTY_BODIES: readonly BufferGeometry[] = [];
+
+class LazyRoofPhotos {
+  readonly uniforms: RoofPhotoUniforms = { roofPhotoMap: { value: null }, roofPhotoFrame: { value: [0, 0, 1, 1] }, roofPhotoFade: { value: 0 } };
+  private surface: RoofPhotoSurface | null = null;
+  private loading = false;
+  private disposed = false;
+
+  get generation(): number { return this.surface?.generation ?? 0; }
+  bodyFade(): number { return this.surface?.bodyFade() ?? 0; }
+  bodies(): readonly BufferGeometry[] { return this.surface?.bodies() ?? EMPTY_BODIES; }
+  pending(): boolean { return this.loading || !!this.surface?.pending(); }
+
+  update(frame: SceneFrame, look: RenderLook, renderer: WebGLRenderer): void {
+    if (this.surface) { this.surface.update(frame, look, renderer); return; }
+    if (this.loading || this.disposed || look !== "detailed" || phoneTier() || qualityProfile().tier === "low" || !frame.backdrop?.roofPhotos) return;
+    this.loading = true;
+    void import("./roof-photos.ts")
+      .then(({ RoofPhotoSurface }) => {
+        if (this.disposed) return;
+        this.surface = new RoofPhotoSurface(this.uniforms);
+        this.surface.update(frame, look, renderer);
+      })
+      .finally(() => { this.loading = false; });
+  }
+
+  dispose(): void { this.disposed = true; this.surface?.dispose(); this.surface = null; }
+}
+
 export class CanalSurface {
   private readonly trees = new TreeDraws();
   readonly water = new WaterSeen();
@@ -76,7 +105,7 @@ export class CanalSurface {
   private target = new WebGLRenderTarget(384, 240);
   private readonly houseColors = new HouseColorSurface();
   private readonly shops = new ShopSurface();
-  readonly roofPhotos = new RoofPhotoSurface();
+  readonly roofPhotos = new LazyRoofPhotos();
   readonly uniforms = {
     streetTile: { value: null as Texture | null },
     streetFinish: { value: false },
