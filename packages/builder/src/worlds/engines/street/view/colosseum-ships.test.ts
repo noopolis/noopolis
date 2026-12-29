@@ -18,6 +18,7 @@ describe("the show with ships", () => {
     expect(show.at(SHOW.fill - 1).meshes).toHaveLength(1);
     const half = show.at(SHOW.fill + 12).groundCut!.pool!, full = show.at(SHOW.fight).groundCut!.pool!;
     expect(full.lift).toBeGreaterThan(half.lift);
+    expect(full.clear, "the bed shows less through deeper water").toBeLessThan(half.clear);
     expect(full.vertices).toBe(half.vertices);
     expect(show.at(SHOW.close).groundCut?.pool).toBeUndefined();
   });

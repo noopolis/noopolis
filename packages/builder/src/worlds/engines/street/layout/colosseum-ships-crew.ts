@@ -46,7 +46,7 @@ export function onBoard(s: ShipAt, [x, y, z]: readonly [number, number, number],
 export function handAt(hand: Hand, t: number): HandAt | undefined {
   if (hand.job === "staff") return staffAt(hand, t);
   const ship = SHIPS[hand.ship]!, s = shipAt(ship, t), since = t - SHOW.fight - ship.late;
-  if (jumps(hand) && since > STRIKE + 2.5 + hand.n * .55 + (hand.job === "fight" ? .3 : 0)) return overboard(hand, ship, t);
+  if (jumps(hand) && t > leaves(hand, ship)) return overboard(hand, ship, t);
   if (!s) return undefined;
   if (hand.job === "row") {
     const side = hand.n < HULL.oars ? -1 : 1;
@@ -78,17 +78,35 @@ function fighterAt({ n }: Hand, ship: Ship, t: number): HandAt {
 
 const clamp = (x: number): number => Math.min(1, Math.max(0, x));
 
+/** Seconds of the leap and of the climb through a door, and between two men at one door. */
+const LEAP = 1.1, CLIMB = 2.4, APART = 2.8;
+interface Swim { readonly begin: number; readonly from: readonly [number, number, number]; readonly into: readonly [number, number, number]; readonly bay: number; readonly door: readonly [u: number, v: number]; readonly long: number; due: number }
+const swims = new Map<number, ReadonlyMap<Hand, Swim>>();
+/** The way of everybody who leaves this ship: they come to a door one after the other, who is behind swims slower. */
+function swimsOf(ship: Ship): ReadonlyMap<Hand, Swim> {
+  const known = swims.get(ship.id);
+  if (known) return known;
+  const all = new Map(HANDS.filter((hand) => hand.ship === ship.id && jumps(hand)).map((hand): [Hand, Swim] => {
+    // From the bench over the side, a fighter from where he stands.
+    const begin = leaves(hand, ship), from = hand.job === "row" ? [2.12 - hand.n * .95, 1.1, -1.2] as const : BOW[hand.n]!, s = shipAt(ship, begin)!, into = onBoard({ ...s, list: 0, sunk: 0 }, [from[0] + (hand.n % 2) * .5, 0, -3.4], 0);
+    const bay = OPEN_DOORS[(ship.fleet ? 0 : 2) + (hand.n + (hand.job === "fight" ? 1 : 0)) % 2]!, [u, v] = ovalPoint(bay, depthOf(PODIUM.front - .5)), long = Math.hypot(u - into[0], v - into[1]);
+    return [hand, { begin, from: onBoard(s, from, 0), into, bay, door: [u, v], long, due: begin + LEAP + long / SWIM }];
+  }));
+  for (const bay of OPEN_DOORS) [...all.values()].filter((swim) => swim.bay === bay).sort((a, b) => a.due - b.due).forEach((swim, k, line) => { if (k) swim.due = Math.max(swim.due, line[k - 1]!.due + APART); });
+  swims.set(ship.id, all);
+  return all;
+}
+/** The second at which a man leaves a struck ship. */
+const leaves = (hand: Hand, ship: Ship): number => SHOW.fight + ship.late + STRIKE + 2.5 + hand.n * .55 + (hand.job === "fight" ? .3 : 0);
+
 /** Off the high side with a jump, a swim to an open door, and out of the water there. */
 function overboard(hand: Hand, ship: Ship, t: number): HandAt | undefined {
-  const begin = SHOW.fight + ship.late + STRIKE + 2.5 + hand.n * .55 + (hand.job === "fight" ? .3 : 0), since = t - begin, water = waterAt(t);
+  const { begin, from: p, into: q, bay, door, long, due } = swimsOf(ship).get(hand)!, since = t - begin, water = waterAt(t);
   if (water === undefined) return undefined;
-  // From the bench over the side, a fighter from where he stands.
-  const from = hand.job === "row" ? [2.12 - hand.n * .95, 1.1, -1.2] as const : BOW[hand.n]!, [x] = from, s = shipAt(ship, begin)!, p = onBoard(s, from, water), q = onBoard({ ...s, list: 0, sunk: 0 }, [x + (hand.n % 2) * .5, 0, -3.4], water);
-  const heading = Math.atan2(q[1] - p[1], q[0] - p[0]), LEAP = 1.1;
-  if (since < LEAP) { const k = since / LEAP; return { doing: "jump", at: [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (water - .5 - p[2]) * k + k * (1 - k) * 2.6], heading }; }
-  const pair = ship.fleet ? 0 : 2, bay = OPEN_DOORS[pair + (hand.n + (hand.job === "fight" ? 1 : 0)) % 2]!, door = ovalPoint(bay, depthOf(PODIUM.front - .5)), way = [door[0] - q[0], door[1] - q[1]] as const, long = Math.hypot(...way), gone = (since - LEAP) * SWIM, to = Math.atan2(way[1], way[0]);
-  if (gone < long) return { doing: "swim", at: [q[0] + way[0] * gone / long, q[1] + way[1] * gone / long, water], heading: to, gone };
-  const k = (gone - long) / SWIM / 2.4;
+  if (since < LEAP) { const k = since / LEAP; return { doing: "jump", at: [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, water + p[2] + (-.5 - p[2]) * k + k * (1 - k) * 2.6], heading: Math.atan2(q[1] - p[1], q[0] - p[0]) }; }
+  const way = [door[0] - q[0], door[1] - q[1]] as const, share = (since - LEAP) / (due - begin - LEAP), to = Math.atan2(way[1], way[0]);
+  if (share < 1) return { doing: "swim", at: [q[0] + way[0] * share, q[1] + way[1] * share, water], heading: to, gone: share * long };
+  const k = (t - due) / CLIMB;
   if (k >= 1) return undefined;
   const end = ovalPoint(bay, depthOf(PODIUM.front + .9)), up = eased(clamp(k * 1.6)), into = clamp(k * 2 - 1);
   return { doing: "climb", at: [door[0] + (end[0] - door[0]) * into, door[1] + (end[1] - door[1]) * into, water - 1.05 + (SAND - water + 1.05) * up], heading: to, gone: into };

@@ -69,6 +69,12 @@ describe("the men", () => {
   it("leave the sand before the first board goes", () => {
     for (const hand of HANDS.filter(({ job }) => job === "staff")) { expect(handAt(hand, .1)).toBeDefined(); expect(handAt(hand, SHOW.open)).toBeUndefined(); }
   });
+  it("stand and swim apart from each other", () => {
+    for (const t of times) {
+      const all = HANDS.flatMap((hand) => { const at = handAt(hand, t); return at && hand.job !== "row" || at?.at ? [{ hand, p: place(at!, t) }] : []; });
+      all.forEach(({ hand, p }, i) => { for (const { hand: other, p: q } of all.slice(0, i)) expect(Math.hypot(p[0] - q[0], p[1] - q[1]), `${hand.id} and ${other.id} at ${t}`).toBeGreaterThan(.38); });
+    }
+  });
   it("are never lost: each comes out of a dock and goes back into one, or climbs out at an open door", () => {
     const doors = OPEN_DOORS.map((bay) => ovalPoint(bay, depthOf(PODIUM.front)));
     for (const hand of HANDS.filter(({ job }) => job !== "staff")) {
