@@ -20,8 +20,8 @@ const HEDGE_LONG = 0.65, HEDGE_DEEP = 0.34;
 const LEAF = 0.065, HEDGE_M = 2.2, BUSH_M = 1.1;
 const CELL = 16, OWN = [34, 5] as const;
 const CORE = 0.5;
-// Green leaves are a little darker in winter.
-const WINTER = 0.82;
+// Evergreen leaves are old and dark in winter.
+const WINTER = 0.5;
 // A bush stands within this of a wall, a fence or a hedge, in units, or in a group that touches.
 const BORDER = 0.4, GROUP = 3;
 
