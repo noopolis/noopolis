@@ -6,7 +6,7 @@ import { decodeSurveyIndex, decodeSurveyTile, type CitySurveyIndexFile, type Cit
 import type { Point2 } from "../src/worlds/shared/layout/index.ts";
 import { fillGaps } from "./city-map-bake-survey-gaps.ts";
 import { boxOf, pointInArea, type Rings } from "./city-map-bake-survey-geometry.ts";
-import { openMaterial, pavedLanes, repaved, surfaceFeatures, type PavedLine } from "./city-map-bake-survey-surfaces.ts";
+import { openMaterial, pavedLanes, repaved, surfaceFeatures, SURFACE_QUERY, type PavedLine } from "./city-map-bake-survey-surfaces.ts";
 
 const box = (l: number, r: number, n: number, f: number): Point2[] => [[l, n], [r, n], [r, f], [l, f]];
 const way = (id: number, tags: Record<string, string>, line: [number, number][] = [[0, 0], [1, 0], [1, 1], [0, 0]]) => ({ id, tags, geometry: line.map(([lon, lat]) => ({ lat, lon })) });
@@ -25,6 +25,13 @@ test("a square is an outline and a street a line", () => {
   expect(square).toMatchObject({ properties: { material: "small-sett" }, geometry: { type: "Polygon" } });
   expect(street).toMatchObject({ properties: { material: "large-sett" }, geometry: { type: "LineString" } });
   expect(rest).toHaveLength(0);
+});
+
+test("service paving stays separate from a neighbouring main road", () => {
+  expect(SURFACE_QUERY).toContain('["highway"="service"]');
+  const [yard, street] = surfaceFeatures([way(1, { highway: "service", surface: "sett" }), way(2, { highway: "residential", surface: "sett" })]);
+  expect(yard?.properties).toMatchObject({ material: "large-sett", service: true });
+  expect(street?.properties.service).toBeUndefined();
 });
 
 test("a hole in a street with setts is paved with setts from kerb to kerb, and an asphalt street crosses it", () => {
@@ -57,6 +64,9 @@ test("the passage of the Oberwallstraße and the new part of the Bebelplatz have
     const { areas } = decodeSurveyTile(await read(`street/${column}_${row}.json`) as CitySurveyTileFile, index, column, row);
     return areas.findLast(({ rings }) => pointInArea(at, rings))?.material;
   };
+  // A service street off Seydlitzstraße and the asphalt approach to the Oberwallstraße passage.
+  expect(await ground(52.52824815, 13.36309155)).toBe("large-sett");
+  expect(await ground(52.51587, 13.39660)).toBe("asphalt");
   expect(await ground(52.51638, 13.3965)).toBe("large-sett");
   expect(await ground(52.5166213, 13.3941569)).toBe("small-sett");
   expect(await ground(52.5166473, 13.3941592)).toBe("stone-slabs");

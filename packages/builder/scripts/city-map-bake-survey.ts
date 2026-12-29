@@ -89,10 +89,10 @@ const tileAt = (column: number, row: number): Tile => {
 };
 
 // What the open map says streets and squares are paved with, and squares read off the orthophoto by eye.
-const streetLines: PavedLine[] = [], squares: Square[] = [];
+const streetLines: PavedLine[] = [], serviceStreets: PavedLine[] = [], squares: Square[] = [];
 for (const feature of await features("map_surfaces")) {
   const material = String(feature.properties.material) as SurveyMaterial;
-  if (feature.geometry.type === "LineString") streetLines.push({ line: ringOf(feature.geometry.coordinates as number[][]), material });
+  if (feature.geometry.type === "LineString") (feature.properties.service ? serviceStreets : streetLines).push({ line: ringOf(feature.geometry.coordinates as number[][]), material });
   else for (const rings of polygonsOf(feature)) squares.push({ rings, material });
 }
 for (const { material, outlines } of (rebuilt["squares"] ?? []) as { material: SurveyMaterial; outlines: number[][][] }[])
@@ -146,9 +146,11 @@ for (const [rise, lines] of byRise) for (const line of joinLines(lines)) {
 const inMetres = (all: readonly Point2[][][]): Rings[] => all.map((rings) => rings.map((ring) => ring.map(metres)));
 const built = inMetres(map.buildings.filter(({ hidden, outline }) => !hidden && !outline).map(({ rings }) => rings));
 const carriageways = map.ways.filter((way) => DRIVABLE_WAYS.has(way.kind) && isCarriageway(way)).map((way) => ({
-  line: drawnPoints(map.ways, way).map(metres), half: wayHalfWidth(way) * CITY_UNIT, walk: waySidewalkKerbs(way).some(Boolean) ? SIDEWALK_WIDTH * CITY_UNIT : 0 }));
+  service: way.kind === "service", line: drawnPoints(map.ways, way).map(metres), half: wayHalfWidth(way) * CITY_UNIT, walk: waySidewalkKerbs(way).some(Boolean) ? SIDEWALK_WIDTH * CITY_UNIT : 0 }));
 const gaps = fillGaps({ ...grid, houses: built, water: inMetres(map.water), trees: map.trees.map(metres), kerbs,
-  driven: surveyed.filter(({ use }) => DRIVEN.has(use)).map(({ rings }) => rings), raised: [...surveyed.filter(({ use }) => !DRIVEN.has(use)), ...squares].map(({ rings }) => rings), lanes: carriageways, paved: pavedLanes(carriageways, streetLines) });
+  driven: surveyed.filter(({ use }) => DRIVEN.has(use)).map(({ rings }) => rings), raised: [...surveyed.filter(({ use }) => !DRIVEN.has(use)), ...squares].map(({ rings }) => rings), lanes: carriageways,
+  // A yard entrance can run beside a main road. Only the service lane itself takes the yard's stones.
+  paved: [...pavedLanes(carriageways, streetLines), ...pavedLanes(carriageways.filter((lane) => lane.service), serviceStreets)] });
 
 // The simulated walk and tram lines beside the real pavement and rails: how far the detailed look moves what it draws.
 const moved = (samples: readonly Sample[], drawn: (sample: Sample) => boolean = () => true): Point2[][] => samples.flatMap((s, i) => s.near.filter((k) => k > i && drawn(s) && drawn(samples[k]!))

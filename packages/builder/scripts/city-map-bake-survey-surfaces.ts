@@ -6,7 +6,7 @@ import type { Point2 } from "../src/worlds/shared/layout/index.ts";
 import type { Rings } from "./city-map-bake-survey-geometry.ts";
 
 /** What the fetch asks the open map for. */
-export const SURFACE_QUERY = `(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)(_link)?$"]["surface"];way["area"="yes"]["surface"="sett"];way["place"="square"]["surface"="sett"];);out tags geom;`;
+export const SURFACE_QUERY = `(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)(_link)?$"]["surface"];way["highway"="service"]["area"!="yes"]["surface"~"^(sett|cobblestone|unhewn_cobblestone)$"];way["area"="yes"]["surface"="sett"];way["place"="square"]["surface"="sett"];);out tags geom;`;
 export interface OpenWay { id: number; tags?: Record<string, string>; geometry?: { lat: number; lon: number }[] }
 
 // Pieces with setts in the open map that are asphalt on photos of 2017 to 2024, that cross a wide asphalt street to a
@@ -28,12 +28,12 @@ export function openMaterial({ id, tags = {} }: OpenWay, square: boolean): Surve
 }
 
 /** The ways as map features: streets as lines and squares as outlines, with their material or none. */
-export function surfaceFeatures(ways: readonly OpenWay[]): { type: "Feature"; properties: { material: string; square: boolean }; geometry: { type: string; coordinates: unknown } }[] {
+export function surfaceFeatures(ways: readonly OpenWay[]): { type: "Feature"; properties: { material: string; square: boolean; service?: boolean }; geometry: { type: string; coordinates: unknown } }[] {
   return ways.flatMap((way) => {
     const line = (way.geometry ?? []).map(({ lat, lon }) => [lon, lat]), square = way.tags?.["area"] === "yes" || way.tags?.["place"] === "square";
     const material = openMaterial(way, square) ?? "asphalt";
     if (line.length < (square ? 4 : 2) || square && !material.endsWith("sett")) return [];
-    return [{ type: "Feature" as const, properties: { material, square }, geometry: square ? { type: "Polygon", coordinates: [line] } : { type: "LineString", coordinates: line } }];
+    return [{ type: "Feature" as const, properties: { material, square, ...(way.tags?.["highway"] === "service" && !square && { service: true }) }, geometry: square ? { type: "Polygon", coordinates: [line] } : { type: "LineString", coordinates: line } }];
   });
 }
 
