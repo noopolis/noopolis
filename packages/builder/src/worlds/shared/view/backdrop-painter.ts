@@ -74,7 +74,7 @@ export function backdropPainter(): BackdropPainter {
         lines = null;
       }
       shown = show;
-      const stream = tiles, district = !stream || zoomDetail(stream, view.scale) >= 1;
+      const stream = tiles, district = !stream || zoomDetail(stream, view) >= 1;
       const drawn = stream && show
         ? frameWork("tiles", ms => stream.frame(view, ms, sun, district, zoomVertices()))
         : null, gone = [...released, ...drawn?.released ?? []];

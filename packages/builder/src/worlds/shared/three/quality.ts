@@ -7,6 +7,8 @@ import {
   chosenLook, detailLimits, detailPressure, DetailRange, qualityChoice, qualityProfiles, setSoftwareFrameBudget, type QualityProfile, type QualityTier,
 } from "../../core/index.ts";
 
+import type { AxisView } from "../layout/index.ts";
+
 interface DeviceHints { hardwareConcurrency?: number; deviceMemory?: number; webdriver?: boolean; connection?: { saveData?: boolean } }
 
 function probeGl(): { maxTexture: number; software: boolean } | null {
@@ -129,13 +131,19 @@ function scaledRatio(profile: QualityProfile, scale: number): number {
 const compactScreen = (): boolean => globalThis.innerWidth <= 640 && (globalThis.navigator?.maxTouchPoints ?? 0) > 0;
 const ranges = new WeakMap<object, DetailRange>();
 
+export type ZoomView = number | Pick<AxisView, "perspective" | "scale">;
+
 /** One range per view. Explicit looks retain their original selection and cache. */
-export function zoomDetail(owner: object, scale: number): number {
+export function zoomDetail(owner: object, view: ZoomView): number {
   if (chosenLook()) return 2;
   let range = ranges.get(owner);
   if (!range) ranges.set(owner, range = new DetailRange());
   const base = compactScreen() && qualityChoice() === "auto" ? "low" : qualityProfile().tier;
-  return range.update(scale, detailPressure.tier(base));
+  // An eye camera has a fixed reference scale. At altitude the ground covers fewer pixels.
+  const eye = typeof view === "number" ? undefined : view.perspective;
+  const scale = typeof view === "number" ? view : view.scale;
+  const height = eye && (eye.eye[1] ?? 0) - (eye.groundY ?? 0);
+  return range.update(eye && height && height > 0 ? Math.min(scale, eye.focal / height) : scale, detailPressure.tier(base));
 }
 
 export function zoomVertices(): number {

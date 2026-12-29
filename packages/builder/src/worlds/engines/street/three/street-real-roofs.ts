@@ -2,7 +2,7 @@
 // that look opens the scene or is switched on, the scene's backdrop is then drawn from the roofed map, and both go
 // again with the look. A city without surveyed roof faces, and every other look, loads and changes nothing.
 import { chosenLook, decodeSteps, renderLook, type Steps, type WorkSteps } from "../../../core/index.ts";
-import { phoneTier, qualityProfile, zoomDetail, type Backdrop, type CityMesh } from "../../../shared/three/index.ts";
+import { phoneTier, qualityProfile, zoomDetail, type Backdrop, type CityMesh, type ZoomView } from "../../../shared/three/index.ts";
 import type { RealRoofsFile } from "../layout/city-map-roof-parts.ts";
 import { loadCityRoofFaces } from "#city-maps";
 import { findCityById } from "../layout/city-registry.ts";
@@ -22,7 +22,7 @@ const leaveOut = ({ mesh, monuments }: RoofedScene, hidden: boolean): void => {
 export interface RealRoofs {
   /** Starts loading what the look needs, if anything. */
   load(): Promise<unknown> | undefined;
-  approach(scene: RoofedScene, canvas: HTMLCanvasElement, scale: number, signal: AbortSignal, draw: () => void): void;
+  approach(scene: RoofedScene, canvas: HTMLCanvasElement, view: ZoomView, signal: AbortSignal, draw: () => void): void;
   /** Gives the scene the backdrop its look draws, a little each frame; true when that changed it. */
   dress(scene: RoofedScene): Promise<boolean>;
   /** The same as a part of the scene's opening. */
@@ -56,9 +56,9 @@ export function realRoofs(cityId: string): RealRoofs {
   }
   return {
     load,
-    approach(scene, canvas, scale, signal, draw) {
+    approach(scene, canvas, view, signal, draw) {
       if (!known || asked || plain || !scene.roofed || chosenLook()) return;
-      const near = zoomDetail(canvas, scale) > 0;
+      const near = zoomDetail(canvas, view) > 0;
       if (!near && (phoneTier() || qualityProfile().tier === "low")) return;
       asked = true;
       const start = () => {

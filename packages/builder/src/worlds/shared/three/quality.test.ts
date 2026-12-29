@@ -147,3 +147,14 @@ test("the automatic phone profile limits the shadow map and defers the near pack
   pinLook("pixel");
   assert.equal(zoomVertices(), 3_500_000);
 });
+
+test("perspective flights use altitude above local ground, even with a fixed focal length", t => {
+  pinQuality("high");
+  t.onTestFinished(() => pinQuality(null));
+  const canvas = {};
+  const view = (y: number) => ({ scale: 50, perspective: { eye: [0, y, 0], groundY: 10, focal: 900, near: .08, far: 500 } });
+  assert.equal(zoomDetail(canvas, view(310)), 0);
+  assert.equal(zoomDetail(canvas, view(160)), 1);
+  assert.equal(zoomDetail(canvas, view(120)), 2);
+  assert.equal(zoomDetail(canvas, view(12)), 2);
+});

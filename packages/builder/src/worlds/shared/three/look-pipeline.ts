@@ -12,7 +12,7 @@ import { CelPostPass } from "./cel-post.ts";
 import { CinematicPostPass } from "./cinematic-post.ts";
 import { DetailedPostPass } from "./detailed-post.ts";
 import type { DetailedTextures } from "./detailed-textures.ts";
-import { zoomDetail } from "./quality.ts";
+import { zoomDetail, type ZoomView } from "./quality.ts";
 import { glowStrength, NightGlowPass } from "./night-glow.ts";
 import { PixelPostPass, type SnappedPixelView } from "./pixel-post.ts";
 import type { SceneMaterials } from "./scene-material.ts";
@@ -90,10 +90,10 @@ export class LookPipeline {
   }
 
   /** Keep the film tone and base colours while the complete albedo and normal pair arrives. */
-  texturesFor(look: RenderLook, scale: number): DetailedTextures | null {
+  texturesFor(look: RenderLook, view: ZoomView): DetailedTextures | null {
     if (look !== "detailed") { this.amount = 1; return null; }
     if (!this.textures) {
-      if (!this.loading && !this.failed && zoomDetail(this.renderer.domElement, scale)) void this.warmTextures(look, !chosenLook());
+      if (!this.loading && !this.failed && zoomDetail(this.renderer.domElement, view)) void this.warmTextures(look, !chosenLook());
       this.amount = 0;
       return null;
     }
