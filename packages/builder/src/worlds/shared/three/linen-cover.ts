@@ -51,11 +51,13 @@ export function drape(point: Vertex, width: number, state: LinenState, people: W
     const hands = Math.max(support(left, .032, .195 - .107 * turning, .123), support(right, .032, .195 - .107 * turning, .123));
     const knees = Math.max(support(left, .12, .105, .11), support(right, .12, .105, .11));
     const feet = Math.max(support(left, .067, .097, .097), support(right, .067, .097, .097));
+    const elbows = Math.max(support(left, 0, .216, .15), support(right, 0, .216, .15));
     const high = rib * (.236 + .056 * turning);
     for (let j = 0; j <= rows; j++) {
       const t = j / rows, fine = creases[k++]!, deep = creases[k++]!, ridge = creases[k++]!;
       const z = lerp(hem, 1.852, t) + .24 * deep * (1 - straight) - (j === 6 ? .011 : 0);
       const envelope = Math.max(high * (1 - smooth(.53, .9, z)), hands * (.256 + .068 * turning) * bell((z - .466) / .274),
+        elbows * (.244 + .01 * turning) * bell((z - .375) / .162),
         knees * (.235 + .067 * turning) * bell((z - .775) / .358),
         feet * (.219 - .036 * turning) * bell((z - 1.146 + .121 * turning) / .28));
       const breathing = .005 * rib * (1 - smooth(.48, .73, z));

@@ -140,3 +140,13 @@ test("the bare ticking has shallow dimples and adjacent stitches stay close in t
     }
   }
 });
+
+test("the hem spans both elbows as they move outwards halfway through a turn", () => {
+  for (const roll of [-.5, 0, .5]) {
+    const { sheet } = sample(0, roll, 5);
+    for (const edge of [-1, 1]) {
+      const row = sheet.filter(p => Math.abs(p[0]! - .606 * edge) < .02 && p[2]! >= .38 && p[2]! <= .41);
+      assert.ok(row.length > 0 && row.every(p => p[1]! >= .23), edge + " at " + roll);
+    }
+  }
+});
