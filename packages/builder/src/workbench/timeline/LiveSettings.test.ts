@@ -12,7 +12,7 @@ function switches(project: Society) {
   const html = renderToStaticMarkup(createElement(LiveSettings, {
     project, input, section: "transit", onSave: async () => {}, close: () => {},
   }));
-  const switches = [...html.matchAll(/Accidents\s*<select name="accidents">(.+?)<\/select>/g)];
+  const switches = [...html.matchAll(/Accidents\s*<select name="accidents" aria-label="Accidents">(.+?)<\/select>/g)];
   if (switches.length) assert.ok(hasTransitSettings(project, input));
   return switches.map(match => match[1]!.match(/<option value="(on|off)" selected/)?.[1]);
 }

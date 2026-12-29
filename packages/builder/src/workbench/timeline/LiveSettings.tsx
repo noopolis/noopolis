@@ -167,7 +167,7 @@ export function LiveSettings({ project, input, section, onSave, close }: LiveSet
           {[...new Set([...TRAVEL_MODES, selected.trip.mode])].map(m => <option key={m}>{m}</option>)}
         </select></label></div></details>}</>}
     {shows("transit") && input.settings.vehiclesByHour && <label>Accidents
-      <select name="accidents" defaultValue={project.liveSession?.accidents ? "on" : "off"}><option value="on">On</option><option value="off">Off</option></select>
+      <select name="accidents" aria-label="Accidents" defaultValue={project.liveSession?.accidents ? "on" : "off"}><option value="on">On</option><option value="off">Off</option></select>
     </label>}
     {shows("transit") && traffic && <details><summary>Legacy rail animation</summary>
       {traffic === "source" ? <p>Automated rail service is set in {source}.</p> : <label>Automated rail service
