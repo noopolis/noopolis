@@ -58,8 +58,23 @@ vec3 settCourses(vec3 c,vec2 m,vec2 size,vec2 axis,bool road,float w,float soil,
   rough=.80-.22*wear;
   tilt=vec2(0.);
   c*=(.91+.14*weather+.10*(soil-.5)-.14*sink-.075*wear);
-  if(near<=0.)return c*.88;
   vec2 q=vec2(dot(m,axis),dot(m,vec2(-axis.y,axis.x)));
+  // At grazing angles a pixel may cover several stones in depth, yet resolve a diagonal joint.
+  // Fade each frequency of the half bond at its own projected width. Average colour along the longer axis.
+  vec2 cell=q/size;
+  vec3 courses=vec3(cell.x,cell.y+.5*cell.x,cell.y-.5*cell.x);
+  vec3 footprint=fwidth(courses);
+  vec2 dx=dFdx(cell),dy=dFdy(cell);
+  vec3 distant=c*.88;
+  if(size.x<.14&&near<1.&&w<.46){
+    vec2 step_=(dot(dx,dx)>dot(dy,dy)?dx:dy)*.28;
+    float stones=noise(cell-step_)+noise(cell+step_)-1.;
+    vec3 clear=1.-smoothstep(vec3(.25),vec3(.64),footprint);
+    vec3 joint=cos(6.2831853*(courses+.35*stones));
+    float head=.41*stones-dot(clear*joint,vec3(.155,.21,.21));
+    distant*=1.+head*(1.-smoothstep(.12,.46,w));
+  }
+  if(near<=0.)return distant;
   // A run wanders a few centimetres as the bed settles. A reset patch follows its own joint lines.
   vec2 drift=vec2(noise(q*.41+17.),noise(q*.46+37.))-.5;
   vec2 jointDrift=vec2(noise(q*3.1+11.),noise(q*3.6+7.))-.5;
@@ -74,7 +89,10 @@ vec3 settCourses(vec3 c,vec2 m,vec2 size,vec2 axis,bool road,float w,float soil,
   float shift=.5*mod(row.x,2.)+.18*(hash(vec2(row.x,57.))-.5);
   vec3 stone=settSpan(q.y+shift,row.x,size.y<.14?.49:.36);
   vec2 id=vec2(row.x,stone.x),halfSize=.5*size*vec2(row.z,stone.z);
-  float lift=hash(id+41.)-.5,turn=(hash(id+23.)-.5)*.16;
+  float lift=hash(id+41.)-.5,turn=(hash(id+23.)-.5)*.20;
+  // A loose stone tips into its bed. The lower shoulder picks up more dirt and loses its highlight.
+  float loose=1.-smoothstep(-.48,-.30,lift);
+  vec2 lean=vec2(hash(id+29.),hash(id+31.))-.5;
   vec2 at=vec2(row.y,stone.y)*size;
   at+=turn*vec2(at.y,-at.x);
   // A chipped round shoulder with sand and dark grit at a different depth in each joint.
@@ -86,17 +104,16 @@ vec3 settCourses(vec3 c,vec2 m,vec2 size,vec2 axis,bool road,float w,float soil,
   float width=max(w,.002);
   float seam=clamp((gap+.5*width-d)/width,0.,min(1.,2.*gap/width));
   float bevel=1.-smoothstep(gap,gap+size.x*.19+width*.35,d);
-  float tone=.91+.205*hash(id+11.)+.115*lift+.10*repair;
+  float tone=.89+.28*hash(id+11.)+.155*lift+.10*repair-.19*loose;
   vec3 granite=mix(vec3(.984,.997,1.016),vec3(1.02,1.,.98),hash(id+7.));
   vec3 face=c*granite*tone*(1.+.25*(fine-.5)+.39*(grit-.5)+.29*grain);
-  face*=1.08-bevel*(.34-.13*lift);
+  face*=1.08-bevel*(.34-.13*lift+.18*loose)+loose*.22*dot(lean,at/halfSize);
   vec3 sand=c*vec3(.30,.29,.26)*(.55+.55*soil+.28*grit);
   if(!road)sand+=c*(.18+.16*soil);
   // Lean the whole stone, then round the crown into the shoulder. A sunken head loses its glint.
-  vec2 lean=vec2(hash(id+29.),hash(id+31.))-.5;
-  vec2 slope=lean*.12+at/halfSize*.13+sign(at)*corner/max(length(corner),.001)*bevel*(.68+.26*lift);
+  vec2 slope=lean*(.17+.32*loose)+at/halfSize*.13+sign(at)*corner/max(length(corner),.001)*bevel*(.68+.26*lift);
   tilt=-vec2(dot(slope,vec2(axis.x,-axis.y)),dot(slope,axis.yx))*near*(1.-.3*wear);
-  rough+=near*(.15*seam-.18*lift-.13*(1.-bevel));
-  return mix(c*.88,mix(face,sand,seam),near);
+  rough+=near*(.14*seam-.18*lift-.13*(1.-bevel)+.07*loose);
+  return mix(distant,mix(face,sand,seam),near);
 }
 `;

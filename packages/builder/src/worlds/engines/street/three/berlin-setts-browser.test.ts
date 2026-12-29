@@ -32,7 +32,7 @@ test("Berlin granite has broken joints, a half bond or diagonal courses, and los
         out vec4 rgba;
         void main(){
           vec2 tilt;float rough;
-          vec2 p=gl_FragCoord.xy*.004+vec2(shift,0.);
+          vec2 p=gl_FragCoord.xy*vec2(.004,diagonal&&pixel>.1?pixel:.004)+vec2(shift,0.);
           vec3 c=settCourses(vec3(.4),p,diagonal?vec2(.105,.113):vec2(.235,.29),diagonal?vec2(.70710678):vec2(1.,0.),false,pixel,.5,.5,.5,tilt,rough);
           rgba=vec4(c.r,tilt*.5+.5,rough);
         }`);
@@ -65,13 +65,25 @@ test("Berlin granite has broken joints, a half bond or diagonal courses, and los
         const next = draw(false, metres, .004);
         repeat = Math.max(repeat, big.filter((value, i) => i % 4 === 0 && value === next[i]).length / (n * n));
       }
+      // At a shallow angle one pixel spans 18 cm along the street but just 4 mm across it.
+      // Keep broad courses. A 1 mm camera move must not make their edges flash.
+      const mid = draw(true, 0, .18), moved = draw(true, .001, .18), horizon = draw(true, 0, .90);
+      // At 14 cm one of the oblique frequencies is still below the pixel limit. Its pitch stays the same.
+      const oblique = draw(true, 0, .14), cross = Math.SQRT1_2 / .113;
+      const pitch = power(oblique, -cross - .5 * d, (cross - .5 * d) * .14 / .004);
+      let flicker = 0;
+      for (let i = 0; i < mid.length; i += 4) flicker = Math.max(flicker, Math.abs(mid[i]! - moved[i]!));
       gl.deleteProgram(program);
       return {
+        flicker, pitch, midTones: colors(mid, 0), horizonTones: colors(horizon, 0),
         course: power(big, u, 0), stagger: power(big, u / 2, v), straight: power(big, 0, v),
         diagonal: power(small, d, d), grid: power(small, 0, 1 / .105),
         repeat, tones: colors(big, 0), slopes: colors(big, 1), roughness: colors(big, 3), farSlopes: colors(far, 1), farJoint: power(far, u, 0),
       };
     }, hash + settChunk);
+    expect(result.pitch).toBeGreaterThan(.5);
+    expect(result.midTones).toBeGreaterThan(result.horizonTones + 10);
+    expect(result.flicker).toBeLessThan(4);
     expect(result.stagger).toBeGreaterThan(result.straight * 2);
     expect(result.diagonal).toBeGreaterThan(result.grid * 2);
     expect(result.course).toBeGreaterThan(1);

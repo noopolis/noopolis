@@ -91,9 +91,9 @@ vec3 surveyPaving(vec3 c,vec2 u,vec2 p,float px,vec2 along,out vec3 N,out float 
     c=settCourses(c,m,size,axis,code>36.5,w,soil,fine,grit,tilt,rough);
     // Fine pale dust fills the joints of the sheltered passage, thinning where the track is polished.
     if(arch){
-      float dust=.51+.20*soil-.12*max(0.,.68-rough);
+      float dust=.67+.16*soil-.09*max(0.,.68-rough);
       c=mix(c,vec3(.359,.351,.342)*(.91+.12*broad+.06*fine),dust);
-      tilt*=1.-dust*.7;
+      tilt*=1.-dust*.86;
     }
   }else if(code<29.5){
     // Concrete slabs of 35 cm laid corner to corner.
