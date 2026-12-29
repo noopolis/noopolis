@@ -28,6 +28,30 @@ const put = (dst: Int16Array, start: number, end: number, q: Quaternion, origin:
   for (let k = start + 1; k <= end; k++) dst.copyWithin(k * 8, i, i + 8);
 };
 
+// Four knuckles from index to little finger, and their direction towards the fingertip.
+// Flex each phalanx about its own joint so the fingers wrap around the handle.
+function curlHand(dst: Int16Array, base: number, side: number, taller: boolean, grip: number,
+  palm: Quaternion, wrist: Vector3, at: Vector3): void {
+  const spread = taller ? [.068, -.043, .065] : [.036, -.05, .072];
+  const axis = joint(0, .315, .949);
+  for (let digit = 0; digit < 4; digit++) {
+    const start = base + 6 + digit * 4;
+    const root = joint(side * (spread[0]! + Math.sin(digit) * .012), spread[1]! - .007 * digit, spread[2]! - .021 * digit).add(wrist);
+    const segment = joint(side * .005, -.021, .012).multiplyScalar(digit === 3 ? .8 : 1);
+    let pivot = root.clone().sub(wrist).applyQuaternion(palm).add(at);
+    for (let link = 0; link < 3; link++) {
+      const turn = palm.clone().multiply(new Quaternion().setFromAxisAngle(axis, -side * grip * (.62 + .79 * link)));
+      put(dst, start + link, start + link, turn, root, pivot);
+      pivot = pivot.add(segment.clone().applyQuaternion(turn));
+      root.add(segment);
+    }
+  }
+  const thumb = wrist.clone().add(joint(side * .009, -.018, .035));
+  const pivot = thumb.clone().sub(wrist).applyQuaternion(palm).add(at);
+  const twist = new Quaternion().setFromAxisAngle(joint(0, 1, 0), side * .53 * grip);
+  put(dst, base + 21, base + 23, palm.clone().multiply(twist), thumb, pivot);
+}
+
 /** Write one pose into the library's two texels per bone. Returns the body's units per metre. */
 export function poseResident(dst: Int16Array, draw: PersonCharacterDraw, taller: boolean): number {
   const bind = taller ? tall : small;
@@ -49,11 +73,16 @@ export function poseResident(dst: Int16Array, draw: PersonCharacterDraw, taller:
     const s = place(shoulder, bind.waist, chest, waist), h = place(thigh, root, pelvis, hips);
     const e = point(arm.middle), w = point(arm.end), k = point(leg.middle), f = point(leg.end);
     const upper = aim(shoulder, elbow, s, e), lower = aim(elbow, wrist, e, w);
-    const fingers = aim(wrist, wrist.clone().add(joint(sign * .04, -.11, .049)), w, point(arm.tip));
+    const knuckles = taller ? joint(sign * .091, -.083, .058) : joint(sign * .055, -.095, .071);
+    const fingers = aim(wrist, wrist.clone().add(knuckles), w, point(arm.tip));
     put(dst, a, a, chest, bind.waist, waist);
     put(dst, a + 1, a + 1, upper, shoulder, s);
     put(dst, a + 2, a + 3, lower, elbow, e);
     put(dst, a + 4, a + 23, fingers, wrist, w);
+    if (draw.grip || draw.held?.[i]) {
+      const bend = draw.grip === "cook" ? 1 : draw.grip === "wash" ? .33 + .14 * Math.sin(draw.time * 8 + sign) : .46;
+      curlHand(dst, a, sign, taller, bend, fingers, wrist, w);
+    }
     put(dst, b, b, aim(thigh, knee, h, k), thigh, h);
     put(dst, b + 1, b + 1, aim(knee, heel, k, f), knee, k);
     const foot = aim(heel, heel.clone().add(joint(0, -.048, .166)), f, point(leg.tip));

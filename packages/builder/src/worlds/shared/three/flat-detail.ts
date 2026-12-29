@@ -1,13 +1,13 @@
 import { renderLook } from "../../core/index.ts";
 
-/** Distance to the open room in metres. Only this gate asks for its close surfaces and fittings. */
-export const flatDetail = (distanceMetres: number): boolean => renderLook() === "detailed" && distanceMetres < 9;
-
 import type { OpenFlat } from "../layout/index.ts";
 import type { BodyTraffic } from "./body-parts.ts";
 import { leftCover } from "./bed-cover.ts";
 import type { FlatRoom } from "./flat-room.ts";
 import type { TrafficItem } from "./scene-input.ts";
+
+/** Distance to the open room in metres. Only this gate asks for its close surfaces and fittings. */
+export const flatDetail = (distanceMetres: number): boolean => renderLook() === "detailed" && distanceMetres < 9;
 
 interface Parts { traffic?: TrafficItem[]; pending: boolean }
 

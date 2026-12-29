@@ -5,7 +5,7 @@ import { bell, binding, lerp, white, type RGB, type Vertex } from "./linen-geome
 import type { Weight } from "./linen-pad.ts";
 
 const cols = 68, rows = 46;
-export const coverPatches = [[cols, rows]] as const;
+export const coverPatches = [[rows, cols, true]] as const;
 const flax: RGB = [.804, .782, .724], selvedge: RGB = [.57, .55, .52], stripe: RGB = [.59, .66, .694];
 const tau = Math.PI * 2;
 const creases = new Float32Array((cols + 1) * (rows + 1) * 3);
@@ -24,7 +24,7 @@ export function hamper(state: LinenState, half: number): [number, number] {
 }
 
 export function drape(point: Vertex, width: number, state: LinenState, people: Weight[], seconds: number): void {
-  const { straight, gather, basket } = state, half = width * .5;
+  const { straight, gather } = state, half = width * .5;
   const left = people[0]!, right = people[1] ?? left, edge = state.plan.keeper.cover.edge;
   const [bx, bz] = hamper(state, half);
   const scrunch = smooth(.05, .61, gather), release = smooth(.7, .97, gather);
@@ -36,22 +36,29 @@ export function drape(point: Vertex, width: number, state: LinenState, people: W
     const fold = lerp(left.fold, right.fold, blend);
     const rumple = fold * (1 - straight);
     const turn = lerp(left.roll, right.roll, blend);
-    const shoulder = loaded ? .395 : .276;
+    const shoulder = loaded ? .304 : .276;
     const reach = 1 - smooth(0, .6, Math.abs(u - edge));
     const hem = lerp(shoulder, .97 + .215 * Math.sin(3 * u + .36) + .093 * Math.sin(8 * u + .7), rumple)
       + .046 * turn * (1 - fold) + .032 * Math.sin(7 * u) * (1 - straight) - .08 * reach * draw;
     const x = u * (half + .053) + .037 * turn * (1 - fold) * (1 - across);
     const side = smooth(half - .041, half + .068, Math.abs(x)), drop = side ** 2 * .132;
-    const body = (p: Weight, shift: number, spread: number) => bell((x - p.x - p.roll * shift) / (p.scale * spread)) * (1 - p.fold);
-    const a = body(left, -.015, .225), b = body(right, -.015, .225);
-    const knees = Math.max(body(left, .083, .21), body(right, .083, .21));
-    const feet = Math.max(body(left, .045, .18), body(right, .045, .18));
-    const high = Math.max(a, b) * (.265 + .071 * Math.abs(turn) + .005 * breath);
+    // The hem bridges the palms resting on the chest. The bent knee and the outside heel
+    // have separate supports: the cloth falls between them when someone rolls over.
+    const support = (p: Weight, shift: number, flat: number, fall: number) =>
+      bell(Math.max(0, Math.abs(x - p.x - p.roll * shift) / p.scale - flat) / fall) * (1 - p.fold);
+    const turning = Math.abs(turn);
+    const rib = Math.max(support(left, .012, .132, .144), support(right, .012, .132, .144));
+    const hands = Math.max(support(left, .032, .195 - .107 * turning, .123), support(right, .032, .195 - .107 * turning, .123));
+    const knees = Math.max(support(left, .12, .105, .11), support(right, .12, .105, .11));
+    const feet = Math.max(support(left, .067, .097, .097), support(right, .067, .097, .097));
+    const high = rib * (.256 + .068 * turning);
     for (let j = 0; j <= rows; j++) {
       const t = j / rows, fine = creases[k++]!, deep = creases[k++]!, ridge = creases[k++]!;
       const z = lerp(hem, 1.852, t) + .24 * deep * (1 - straight) - (j === 6 ? .011 : 0);
-      const envelope = Math.max(high * (1 - smooth(.52, .845, z)), knees * .32 * bell((z - .782) / .245),
-        feet * .204 * bell((z - 1.09) / .24));
+      const envelope = Math.max(high * (1 - smooth(.53, .9, z)), hands * (.366 + .061 * turning) * bell((z - .421) / .197),
+        knees * (.25 + .08 * turning) * bell((z - .775) / .31),
+        feet * (.27 + .103 * turning) * bell((z - 1.153 + .121 * turning) / .244));
+      const breathing = .005 * rib * (1 - smooth(.48, .73, z));
       const crest = Math.min(1, rumple * 1.6) * (1 - smooth(.55, 1, t));
       const foldY = fine * (.27 + .86 * (1 - straight) + 1.4 * side) + (deep + ridge) * crest;
       const back = .119 * smooth(1.746, 1.865, z);
@@ -62,7 +69,7 @@ export function drape(point: Vertex, width: number, state: LinenState, people: W
       const stripeRow = j === 5 || j === 10 || j === rows - 3;
       const color = j === 0 || j === 6 || i === 0 || i === cols ? binding : stripeRow ? stripe : j < 7 ? white : j === 8 ? selvedge : flax;
       const shade = .956 + fine * 2.2 + Math.min(0, foldY * 2) - side * .058 - (j === 7 ? .145 : 0);
-      if (scrunch === 0) { point(x + pulled, y, z, color, shade); continue; }
+      if (scrunch === 0) { point(x + pulled, y + breath * breathing, z, color, shade, breathing); continue; }
       // Gather at the keeper's hands, then lower the bundle into the open basket. Fresh linen comes from the hands.
       const rise = .155 + .102 * Math.sin(Math.PI * gather);
       const bundle = .068 * Math.sin(t * Math.PI) + .036 * Math.cos(u * 4 + t * tau) + ridge;

@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { RawShaderMaterial, type Mesh, type Object3D } from "three";
-import { restLegLength, restSkeleton, type PlacedFixture, type Triple } from "../layout/index.ts";
+import { linenAt, restLegLength, restSkeleton, type LinenPlan, type PlacedFixture, type Triple } from "../layout/index.ts";
 import { atCounter, cooking, washing, worktop } from "./flat-hands.ts";
 import { poseResident } from "./flat-rig.ts";
+import { tendBed } from "./linen-hands.ts";
 import { Tools } from "./flat-utensils.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
@@ -14,7 +15,7 @@ const actor = { scale: 1, character: { measures, rest, legs: restLegLength(rest)
 const distance = (a: Triple, b: Triple) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 test("at every counter both wrists stay within a palm of their targets and the soles stay on the floor", () => {
-  for (const scale of [.95, 1, 1.05]) for (const name of ["cooker-60", "sink-60", "basin"]) {
+  for (const scale of [.95, 1, 1.05, 1.215]) for (const name of ["cooker-60", "sink-60", "basin"]) {
     const fixture = f(name), top = worktop(fixture);
     const acts = new Set<string>();
     for (let frame = 0; frame < 28 * 12; frame++) {
@@ -64,4 +65,32 @@ test("a counter shares geometry across the cycle and releases every tool", () =>
   tools.dispose();
   assert.equal(freed, meshes.size);
   material.dispose();
+});
+
+test("the keeper turns to the basket after lifting the linen and returns to a different reach for the pillows", () => {
+  const bed: LinenPlan["keeper"] = { id: "resident", at: [0, .31, -.34], heading: 0, scale: 1,
+    cover: { id: "resident", edge: -1, length: 1.81, width: 1.84, height: .31, offset: -.34 } };
+  const plan: LinenPlan = { keeper: bed, berths: [bed], start: 452, replace: 562, habit: "wash" };
+  const draw = (t: number) => tendBed({ ...actor, at: [-.38, 0, -1.09], scale: 1.21 }, linenAt(plan, t), t);
+  const gather = draw(455.5), drop = draw(457.1), upright = draw(565);
+  assert.ok(gather.turn[0]! < .1 && drop.turn[0]! > .8);
+  assert.notDeepEqual(gather.pose, drop.pose);
+  assert.notDeepEqual(upright.pose, drop.pose);
+  assert.ok(drop.pose!.every(Number.isFinite));
+});
+
+test("fingers bend at successive joints on the handle and loosen under running water", () => {
+  const character = atCounter(actor, f("cooker-60"), cooking(9)).character!;
+  const pose = (grip: "cook" | "wash" | undefined) => {
+    const data = new Int16Array(67 * 8);
+    poseResident(data, { ...character, time: .4, grip, held: undefined }, true);
+    return data;
+  };
+  const open = pose(undefined), cookingHand = pose("cook"), wash = pose("wash");
+  for (const i of [12, 16, 20, 24, 36, 40, 44, 48]) {
+    const segment = (pose: Int16Array, j = i) => pose.slice(j * 8, j * 8 + 4);
+    assert.deepEqual(segment(open), segment(open, i + 1));
+    assert.notDeepEqual(segment(cookingHand), segment(cookingHand, i + 1));
+    assert.notDeepEqual(segment(cookingHand), segment(wash));
+  }
 });

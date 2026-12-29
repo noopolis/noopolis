@@ -51,11 +51,12 @@ export function streetLinen(project: Society, schedule: Schedule) {
     const elapsed = frame.renderTick * (frame.tickSeconds ?? 60) / 60;
     const day = Math.round(((project.liveSession?.startMinute ?? 0) + elapsed - minute) / 1440);
     if (previous !== beds || day !== previousDay) planFloor(beds, day);
-    if (!plans.length) return;
+    if (!plans.length) { delete cut.flat; return; }
     const eye = camera.perspective?.eye;
     const near = plans.some(({ keeper: { at, scale } }) => flatDetail((eye
       ? Math.hypot(at[0] - eye[0]!, at[1] - eye[1]!, at[2] - eye[2]!) : camera.h / camera.scale) / (scale * MODEL_PER_METRE)));
-    cut.flat = { beds: plans.map(plan => linenAt(plan, minute)), fixtures: cut.inside?.fixtures ?? [], near };
+    cut.flat = { beds: plans.map(plan => linenAt(plan, minute)), fixtures: cut.inside?.fixtures ?? [], near,
+      lockdown: project.id === "society-scene-covid-couple" };
     if (near) for (const plan of plans) if (plan.habit !== "leave") hands.set(plan.keeper.id, plan);
   }
 

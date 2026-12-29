@@ -1,7 +1,7 @@
 // Worktop coordinates are the kit's: right, up from the counter, towards the cook.
 // The same positions drive the utensils and the two arm chains.
 import { smooth } from "../../core/index.ts";
-import { restPose, rigTargets, skinMatrices, solvePose, type PlacedFixture, type RestTag, type Triple } from "../layout/index.ts";
+import { restPose, rigTargets, skinMatrices, solvePose, type BodyPose, type PlacedFixture, type RestTag, type Triple } from "../layout/index.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
 export type Utensil = "knife" | "pan" | "spoon" | "board" | "plate" | "sponge" | "dish" | "soap" | "towel" | "suds" | "serving";
@@ -86,6 +86,11 @@ export function atCounter(item: TrafficItem, fixture: PlacedFixture, hands: Hand
   pose.head[0] = -.42;
   const goals = [hands.left, hands.right].map(([x, h, z]): Triple =>
     [(front - z) * ratio, top.height / item.scale + h * ratio, (x - offset) * ratio]);
+  return withHands({ ...item, at: base, turn: [top.c, top.s] }, pose, goals);
+}
+
+export function withHands(item: TrafficItem, pose: BodyPose, goals: readonly Triple[]): TrafficItem {
+  const draw = item.character!;
   for (const i of [0, 1] as const) {
     const side = i ? 1 : -1, [x, y, z] = goals[i]!;
     pose.hands[i] = { at: [x - .058, y + .039, z + .025 * side], pole: [-.45, -.85, side * .9] };
@@ -95,5 +100,5 @@ export function atCounter(item: TrafficItem, fixture: PlacedFixture, hands: Hand
     const arm = targets.arms[i], goal = goals[i]!;
     arm.tip = move(arm.end, goal, 1.37);
   }
-  return { ...item, at: base, turn: [top.c, top.s], pose: skin, character: { ...draw, pose: skin, targets, held: [true, true] } };
+  return { ...item, pose: skin, character: { ...draw, pose: skin, targets, held: [true, true] } };
 }

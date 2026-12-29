@@ -1,13 +1,19 @@
-import { GLSL3, RawShaderMaterial, Vector3 } from "three";
+import { GLSL3, RawShaderMaterial, Vector3, Vector4 } from "three";
 import { linenFrame, type PlacedBed } from "../layout/index.ts";
 
 // Work in the room's own coordinates. Derivatives fade the grain and threads before they alias.
 // Both variants keep the city's room lamps, window light, depth and dusk.
 const relief = `
 uniform vec3 flatOrigin,flatSide,flatLength;
+uniform vec4 flatEye;
+float weave(vec2 p){
+  vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+  q+=dot(q,q.yzx+33.33);
+  return fract((q.x+q.y)*q.z);
+}
 float fibre(vec2 p){
   vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);
-  return mix(mix(hash(i),hash(i+vec2(1.,0.)),u.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.)),u.x),u.y)-.5;
+  return mix(mix(weave(i),weave(i+vec2(1.,0.)),u.x),mix(weave(i+vec2(0.,1.)),weave(i+vec2(1.)),u.x),u.y)-.5;
 }
 void flatFinish(inout vec3 ink,inout vec3 normal){
   vec3 d=lightPoint-flatOrigin;
@@ -35,8 +41,22 @@ void flatFinish(inout vec3 ink,inout vec3 normal){
     ink*=1.+scale*(.042*noise+.017*fibre(uv*33.));
   }
   float enamel=smoothstep(.57,.84,ink.g)*(1.-smoothstep(.03,.16,abs(ink.r-ink.b)));
-  float sheen=pow(max(0.,dot(normal,normalize(vec3(.48,.79,.38)))),18.);
-  ink+=enamel*sheen*.047;
+  float cool=smoothstep(.011,.09,ink.b-ink.r);
+  float polished=max(cool,enamel*.32);
+  if(polished>.05 && flatEye.w>.5){
+    vec3 V=normalize(flatEye.xyz-lightPoint);
+    float edge=pow(1.-clamp(dot(normal,V),0.,1.),4.);
+    vec3 reflection=vec3(0.);
+    for(int i=0;i<4;i++){
+      if(i>=roomCount) break;
+      vec4 source=roomLights[i];
+      vec3 reach=source.xyz-lightPoint;
+      float gleam=max(0.,dot(normal,normalize(V+normalize(reach))));
+      vec3 light=source.w<0. ? outdoorLight() : vec3(.92,.73,.53);
+      reflection+=light*pow(gleam,mix(18.,76.,cool))/(1.+dot(reach,reach));
+    }
+    ink+=polished*(.36*reflection+edge*vec3(.09,.11,.14));
+  }
 #endif
 }`;
 
@@ -45,7 +65,8 @@ export function flatMaterial(base: RawShaderMaterial, bed: PlacedBed, cotton: bo
   const material = new RawShaderMaterial({
     glslVersion: GLSL3, side: base.side, depthFunc: base.depthFunc, blending: base.blending,
     defines: { ...base.defines, ...(cotton && { BED_COTTON: 1 }) },
-    uniforms: { ...base.uniforms, flatOrigin: { value: new Vector3(...origin) }, flatSide: { value: new Vector3(-s, 0, c) },
+    uniforms: { ...base.uniforms, flatEye: base.uniforms["skyEye"] ?? { value: new Vector4(0, 0, 0, 0) },
+      flatOrigin: { value: new Vector3(...origin) }, flatSide: { value: new Vector3(-s, 0, c) },
       flatLength: { value: new Vector3(-c, 0, -s) } },
     vertexShader: cotton ? base.vertexShader.replace("coverage=particleAlpha;", "smoothLit=1.; smoothNormal=mat3(modelMatrix)*normal; coverage=particleAlpha;") : base.vertexShader,
     fragmentShader: base.fragmentShader.replace("void main(){", relief + "\nvoid main(){")

@@ -333,8 +333,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       return undergroundStationRiders(underground, poses, vehicleTraffic, scale, layer.frame?.renderTick ?? 0, maxDepthMetres).length;
     },
     traffic(overlay, camera, selectedId, stationStands = true) {
-      const floor = overlay?.inside?.index; linen.open(overlay, camera, layer.frame);
-      const openUnderground = overlay && (overlay.amount ?? 0) > .35 ? overlay.underground : undefined;
+      linen.open(overlay, camera, layer.frame);
+      const floor = overlay?.inside?.index, openUnderground = overlay && (overlay.amount ?? 0) > .35 ? overlay.underground : undefined;
       const maxDepthMetres = openUnderground && overlay?.inside?.base !== undefined
         ? (openUnderground.surfaceY - overlay.inside.base) * CITY_UNIT + 0.8
         : undefined;

@@ -2,6 +2,7 @@ import type { Object3D, RawShaderMaterial, WebGLRenderer } from "three";
 import { linenFrame, type BedMotion, type LinenState, type OpenFlat } from "../layout/index.ts";
 import type { BodyTraffic } from "./body-parts.ts";
 import type { TrafficItem } from "./scene-input.ts";
+import { keepsakes } from "./flat-keepsakes.ts";
 import { FlatTasks } from "./flat-tasks.ts";
 import { FlatPeople } from "./flat-people.ts";
 import { flatMaterial } from "./flat-finish.ts";
@@ -14,7 +15,6 @@ class Bed {
   readonly sheet: Fabric;
   readonly basket: Fabric;
   private rest = "";
-  private still = false;
   private readonly width: number;
 
   constructor(state: LinenState, material: RawShaderMaterial) {
@@ -26,7 +26,7 @@ class Bed {
   }
   emit(list: Object3D[], state: LinenState, people: ReadonlyMap<string, BedMotion>, seconds: number): void {
     const loads = weights(state, people), width = this.width;
-    const rest = [state.straight, state.gather, ...loads.flatMap(p => [p.head, p.hips, p.roll])].join(",");
+    const rest = [state.straight, state.gather, ...loads.flatMap(p => [p.head, p.hips, p.roll, p.fold])].join(",");
     const changed = rest !== this.rest;
     if (changed) {
       this.rest = rest;
@@ -35,8 +35,8 @@ class Bed {
     }
     const still = loads.every(p => p.fold === 1);
     const covered = state.stage !== "bare" && (state.stage !== "stripping" || state.gather < .96);
-    if (covered && (changed || !still || !this.still)) this.sheet.update(point => drape(point, width, state, loads, seconds));
-    this.still = still && covered;
+    if (covered && changed) this.sheet.update(point => drape(point, width, state, loads, 0));
+    if (covered && !still) this.sheet.breathe(seconds);
     list.push(this.pad.mesh);
     if (covered) list.push(this.sheet.mesh);
     if (state.plan.habit === "wash") list.push(this.basket.mesh);
@@ -49,6 +49,7 @@ export class FlatRoom {
   private cotton?: RawShaderMaterial;
   readonly tasks = new FlatTasks();
   readonly people = new FlatPeople();
+  private ornaments: ReturnType<typeof keepsakes> = [];
   private readonly beds = new Map<string, Bed>();
   private readonly asleep = new Map<string, BedMotion>();
   private flat!: OpenFlat;
@@ -68,7 +69,9 @@ export class FlatRoom {
     if (!this.cotton) {
       this.surface = flatMaterial(base, keeper, false);
       this.cotton = flatMaterial(base, keeper, true);
+      if (this.flat.lockdown) this.ornaments = keepsakes(this.flat, this.surface);
     }
+    list.push(...this.ornaments);
     this.tasks.emit(list, this.surface);
     for (const state of this.flat.beds) {
       const id = state.plan.keeper.cover.id;
@@ -79,6 +82,8 @@ export class FlatRoom {
   }
   dispose(): void {
     for (const bed of this.beds.values()) bed.dispose();
+    for (const mesh of this.ornaments) mesh.geometry.dispose();
+    this.ornaments = [];
     this.beds.clear(); this.people.dispose(); this.tasks.dispose();
     this.surface?.dispose(); this.cotton?.dispose(); delete this.cotton;
   }

@@ -62,7 +62,6 @@ export interface SceneRenderer {
 }
 
 const GHOST_LIFT = 0.02;
-
 // Whether the eye stands in a closed hall, whose people its daylight reaches only dimly.
 const insideHall = ({ view, landmarkModels }: SceneFrame): boolean => {
   const eye = view.perspective?.eye;
@@ -307,7 +306,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       for (const batch of frame.traffic) moving(batch.alpha, batch.bodies);
       const dotMesh = frame.dots && frame.dots.count > 0 ? dots.prepare(frame.dots, frame.view, frame.reach, frame.lighting, cel ? null : visibility.active) : null;
       if (dotMesh) overlay.push(dotMesh);
-      (room = frame.flat)?.emit(list, materials.model(false, "solid", 1, true), renderer); for (const section of frame.layers) layer(section);
+      (room = frame.flat)?.emit(list, materials.model(false, "solid", 1, true), renderer);
+      for (const section of frame.layers) layer(section);
       if (frame.groundCut?.pool) pool(frame.groundCut.cavity, frame.groundCut.pool, fy);
       const casterSig = `${tileSig}:${casters.length}:${layerSpanSig(frame.base?.spans, frame.base?.shadowSpans)}:${layersSig(frame.layers)}:${trees.generation}:${props.generation}`;
       const deferShadow = uploadedTiles || (!!frame.backdrop && frame.backdrop.tiles.length === 0);

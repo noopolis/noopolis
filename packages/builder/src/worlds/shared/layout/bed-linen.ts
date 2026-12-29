@@ -62,4 +62,5 @@ export interface OpenFlat {
   beds: LinenState[];
   fixtures: readonly import("./city-solids.ts").PlacedFixture[];
   near: boolean;
+  lockdown?: boolean;
 }

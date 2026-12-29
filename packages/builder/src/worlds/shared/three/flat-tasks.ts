@@ -2,6 +2,7 @@ import type { Object3D, RawShaderMaterial } from "three";
 import type { OpenFlat, PlacedFixture } from "../layout/index.ts";
 import type { BodyTraffic } from "./body-parts.ts";
 import { atCounter, cooking, taskAt, washing } from "./flat-hands.ts";
+import { tendBed } from "./linen-hands.ts";
 import { Tools } from "./flat-utensils.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
@@ -21,11 +22,18 @@ export class FlatTasks {
       const hands = name === "cooker-60" ? cooking(seconds) : washing(seconds, name === "sink-60");
       this.working.set(body.id, { fixture, hands });
     }
-    if (!this.working.size) return posed;
+    const linen = flat.beds.filter(state => ["making", "stripping", "fresh"].includes(state.stage));
+    if (!this.working.size && !linen.length) return posed;
+    const tending = new Map<string, TrafficItem>();
     const items: TrafficItem[] = [];
     for (const item of posed as readonly (TrafficItem & { id?: string })[]) {
       const id = item.character?.id ?? item.id, work = id && this.working.get(id);
-      if (!work) items.push(item);
+      const state = item.character && linen.find(b => b.plan.keeper.id === id);
+      if (state && id && traffic.some(t => t.body?.id === id && t.body.rest?.act === "linen")) {
+        const first = tending.get(id) ?? tendBed(item, state, seconds);
+        tending.set(id, first);
+        items.push({ ...item, turn: first.turn, pose: first.pose, character: first.character });
+      } else if (!work) items.push(item);
       else if (item.character) {
         const { pose, character, at, turn } = work.wearing ??= atCounter(item, work.fixture, work.hands);
         items.push({ ...item, pose, character, at, turn });

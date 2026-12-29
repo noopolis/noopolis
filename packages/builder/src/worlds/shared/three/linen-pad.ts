@@ -9,7 +9,7 @@ export function weights(state: LinenState, people: ReadonlyMap<string, BedMotion
     const sleep = people.get(bed.id), exit = sleep?.exit ?? 1, roll = sleep?.roll ?? 0;
     const { unit } = linenFrame(bed), scale = bed.scale / unit, lane = bed.cover.offset / unit;
     const side = Math.sign(lane) || 1;
-    const x = lane - (lane ? side * .125 * scale : 0);
+    const x = lane;
     return { x, scale, roll, side, head: 1 - smooth(.35, .58, exit), hips: 1 - smooth(.72, .94, exit), fold: sleep?.fold ?? 1 };
   });
 }

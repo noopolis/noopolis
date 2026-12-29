@@ -3,7 +3,7 @@ import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Matrix4, Mesh, type 
 import { linenFrame, type PlacedBed } from "../layout/index.ts";
 
 export type RGB = readonly [number, number, number];
-export type Vertex = (x: number, y: number, z: number, rgb: RGB, shade?: number) => void;
+export type Vertex = (x: number, y: number, z: number, rgb: RGB, shade?: number, breathing?: number) => void;
 
 export class Fabric {
   readonly geometry = new BufferGeometry();
@@ -11,18 +11,27 @@ export class Fabric {
   private readonly positions: BufferAttribute;
   private readonly colors: BufferAttribute;
   private cursor = 0;
-  private readonly write: Vertex = (x, y, z, rgb, shade = 1) => {
+  private lift?: Float32Array;
+  private heights?: Float32Array;
+  private readonly write: Vertex = (x, y, z, rgb, shade = 1, breathing = 0) => {
+    if (breathing || this.lift) {
+      this.lift ??= new Float32Array(this.positions.count);
+      this.heights ??= new Float32Array(this.positions.count);
+      this.lift[this.cursor] = breathing;
+      this.heights[this.cursor] = y;
+    }
     this.positions.setXYZ(this.cursor, x, y, z);
     this.colors.setXYZ(this.cursor++, rgb[0] * shade, rgb[1] * shade, rgb[2] * shade);
   };
 
-  constructor(patches: readonly (readonly [number, number])[], bed: PlacedBed, material: RawShaderMaterial) {
+  constructor(patches: readonly (readonly [number, number, boolean?])[], bed: PlacedBed, material: RawShaderMaterial) {
     const indices = [];
     let start = 0;
-    for (const [wide, high] of patches) {
+    for (const [wide, high, reverse] of patches) {
       for (let j = 0; j < high; j++) for (let i = 0; i < wide; i++) {
         const a = start + j * (wide + 1) + i, b = a + wide + 1;
-        indices.push(a, b, a + 1, a + 1, b, b + 1);
+        if (reverse) indices.push(a, a + 1, b, a + 1, b + 1, b);
+        else indices.push(a, b, a + 1, a + 1, b, b + 1);
       }
       start += (wide + 1) * (high + 1);
     }
@@ -43,6 +52,17 @@ export class Fabric {
     draw(this.write);
     this.positions.needsUpdate = this.colors.needsUpdate = true;
     this.geometry.computeVertexNormals();
+  }
+
+  // The rib cage lifts a few millimetres. Keep the stitched folds and normals between turns.
+  breathe(seconds: number): void {
+    if (!this.lift || !this.heights) return;
+    const amplitude = Math.sin(seconds * .92);
+    for (let i = 0; i < this.lift.length; i++) {
+      const dy = this.lift[i]!;
+      if (dy) this.positions.setY(i, this.heights[i]! + dy * amplitude);
+    }
+    this.positions.needsUpdate = true;
   }
 
   dispose(): void { this.geometry.dispose(); }
