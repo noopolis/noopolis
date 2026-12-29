@@ -19,6 +19,8 @@ export interface RiderPlacementInput {
   readonly residentScale: number;
   readonly y: number;
   readonly maxTotal: number;
+  /** In the Detailed street, give riders space for handlebars and front boxes. */
+  readonly library?: boolean;
 }
 
 /**
@@ -51,6 +53,43 @@ export function placeRiders(input: RiderPlacementInput, emit: RiderEmit): number
     // Each vehicle on a link starts its riders at its own place along it.
     const linkSeed = Math.round(ax * 7 + az * 13 + bx * 17 + bz * 19) + slot * 101;
     const stopAt = Math.max(0, length - Math.min(length * 0.35, 3.2 * metre));
+    if (input.library) {
+      // The simulation writes consecutive rows per vehicle type on the same lane. Give them one queue.
+      const first = i, seed = linkSeed - slot * 101;
+      let requested = riders;
+      while (i + 2 * CYCLE_ROW_STRIDE <= rows.length) {
+        const next = i + CYCLE_ROW_STRIDE;
+        if (rows[next] !== ax || rows[next + 1] !== az || rows[next + 2] !== bx || rows[next + 3] !== bz || rows[next + 5] !== offset) break;
+        i = next;
+        requested += rows[i + 4]!;
+        total += rows[i + 4]!;
+      }
+      const clear = 3.15 * metre, room = held ? 1 + Math.max(0, Math.floor((stopAt - .45 * metre) / clear)) : Math.max(1, Math.floor(length / clear));
+      let left = Math.min(MAX_RIDERS_PER_LINK, 2 * room, Math.round(requested), maxTotal - drawn);
+      if (left <= 0) continue;
+      // About half the riders have company. On a full lane, let more share without closing the gaps.
+      let groups = Math.min(room, left - Math.floor(left * .26 + hash(seed, .25) * .5));
+      const pitch = held ? Math.min(4.5 * metre, (stopAt - .45 * metre) / Math.max(1, groups - 1)) : length / groups;
+      const slack = Math.max(0, pitch - clear), start = hash(seed, .5) * length + clock * step;
+      let row = first, k = 0;
+      for (let j = 0; groups > 0; j++, groups--) {
+        const pair = hash(seed, j + .3) * groups < left - groups;
+        const distance = j * pitch + (j ? hash(seed, j) * slack : 0);
+        const firstSide = hash(seed, j + .1) < .5 ? 1 : -1;
+        for (let n = 0; n < (pair ? 2 : 1); n++) {
+          if (k >= rows[row + 4]!) { row += CYCLE_ROW_STRIDE; k = 0; }
+          const type = rows[row + 8]!, stagger = n * (.12 + .3 * hash(seed, j + .6)) * metre;
+          const rolled = held ? 0 : start + distance + stagger;
+          const along = held ? Math.max(0, stopAt - distance - stagger) : fraction(rolled / length) * length;
+          const side = offset + metre * (pair ? (n ? -1 : 1) * firstSide * .42 : .36 * (hash(seed, j + .2) - .5));
+          placed[0] = ax + ux * along + nx * side; placed[1] = y; placed[2] = az + uz * along + nz * side;
+          placed[3] = heading; placed[4] = rolled;
+          emit(placed, !held, `cycle.${seed + type * 101}.${k++}`, type);
+          drawn++; left--;
+        }
+      }
+      continue;
+    }
     // A link shows the riders that fit on it without overlapping: three abreast rolling, two abreast queued.
     const room = held ? 2 * (Math.floor(stopAt / gap) + 1) : 3 * Math.max(1, Math.floor(length / gap));
     const count = Math.max(0, Math.min(MAX_RIDERS_PER_LINK, room, Math.round(riders), maxTotal - drawn));

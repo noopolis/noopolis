@@ -42,3 +42,49 @@ describe("placeRiders", () => {
     expect(run(rows, 15).out).toHaveLength(15);
   });
 });
+
+describe("cycle lanes beside the library people", () => {
+  const metre = worldUnitsPerMeter(.7);
+  function riders(held: boolean, clock: number, length = 116) {
+    const rows = [11, 6, 3].flatMap((n, slot) => [0, 0, length * metre, 0, n, .5, +held, 0, slot]);
+    const bikes: { id: string; slot: number; x: number; z: number; travel: number }[] = [];
+    const total = placeRiders({ rows, bounds, clock, residentScale: .7, y: 0, maxTotal: 100, library: true }, (pose, moving, id, slot) => {
+      expect(moving).toBe(!held);
+      bikes.push({ id, slot, x: pose[0]! / metre, z: (pose[2]! - .5) / metre, travel: pose[4]! / metre });
+    });
+    expect(total).toBe(20);
+    return bikes;
+  }
+
+  it.each([true, false])("shares the link across vehicle types, with singles and staggered pairs (held %s)", (held) => {
+    const bikes = riders(held, 17), later = riders(held, 17.01);
+    expect(bikes.map((b) => b.id)).toEqual(later.map((b) => b.id));
+    expect(new Set(bikes.map((b) => b.id)).size).toBe(20);
+    expect([0, 1, 2].map((s) => bikes.filter((b) => b.slot === s).length)).toEqual([11, 6, 3]);
+    const sorted = bikes.map((b) => b.x).sort((a, b) => a - b);
+    const gaps = sorted.slice(1).map((x, i) => x - sorted[i]!);
+    expect(gaps.some((x) => x < .55)).toBe(true);
+    expect(gaps.filter((x) => x > 2.6).length).toBeGreaterThan(10);
+    expect(new Set(gaps.map((x) => Math.round(x * 10))).size).toBeGreaterThan(5);
+    for (const [i, b] of bikes.entries()) {
+      expect(b.x).toBeGreaterThanOrEqual(0);
+      expect(b.x).toBeLessThanOrEqual(held ? 112.8 : 116);
+      expect(Math.abs(b.z)).toBeLessThan(.5);
+      if (held) expect(b.travel).toBe(0);
+      else expect(later[i]!.travel - b.travel).toBeGreaterThan(0);
+    }
+  });
+
+  it("keeps room for bars and front boxes through a lap and on short links", () => {
+    for (const length of [2, 12, 27, 109]) for (const held of [true, false]) for (const clock of [0, 14, 109]) {
+      const bikes = riders(held, clock, length);
+      expect(bikes.length).toBeGreaterThan(0);
+      for (const a of bikes) {
+        expect(a.x).toBeGreaterThanOrEqual(0);
+        const beside = bikes.filter((b) => a !== b && Math.abs(a.x - b.x) < 2.6);
+        expect(beside.length).toBeLessThanOrEqual(1);
+        for (const b of beside) expect(Math.abs(a.z - b.z)).toBeGreaterThan(.75);
+      }
+    }
+  });
+});
