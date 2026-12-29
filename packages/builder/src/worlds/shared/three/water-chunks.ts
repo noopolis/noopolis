@@ -155,6 +155,7 @@ vec3 planarCanalWater(vec3 water,vec2 p,vec2 waves,float px,float shadowVis){
   vec3 deepBody=mix(vec3(.198,.196,.150),vec3(.112,.116,.114),day)*lightMod*(.96+.08*n1.x);
   // Direct sunlight brightens the turbid water a little; shaded canals stay deep.
   deepBody*=mix(vec3(.95),vec3(1.24,1.20,1.12),shadowVis*day);
+  deepBody*=1.+1.3*smoothstep(.5,.95,eye.y)*day; // Straight from above one sees the light the turbid water gives back.
   deepBody+=sky*.13*(1.-day); // After dark the turbid water holds the glow of the whole sky, from every angle.
   float ndv=clamp(dot(normal,eye),0.,1.);
   // Bright sky reflects mainly at flat grazing angles; Fresnel mixes mirrored banks into darker water by view angle.

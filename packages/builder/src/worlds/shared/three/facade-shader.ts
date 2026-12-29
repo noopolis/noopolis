@@ -12,6 +12,7 @@ import { houseColorFacadeChunk, houseColorMirrorChunk } from "./house-color-chun
 import { facadeMaterialChunk } from "./material-pass-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { lampFieldChunk, nightBlankChunk, nightFacadeChunk, nightStuccoChunk } from "./lamp-field.ts";
+import { cityRoofChunk } from "./roof-cover-chunks.ts";
 import { redRoomChunk, redTrimChunk, redTubeChunk } from "./red-door-chunks.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
@@ -131,6 +132,9 @@ ${detailed ? lampFieldChunk + "\n" : houseColorMirrorChunk}${facadeInteriorChunk
 // How much of a pixel w wide around x the interval [lo, hi] covers.
 float span(float x,float lo,float hi,float w){return clamp((min(hi,x+.5*w)-max(lo,x-.5*w))/w,0.,1.);}
 ${lodFadeChunk}
+#ifdef BLOCK_ROOFS
+${cityRoofChunk}
+#endif
 void main(){
   if (point.y > cutHeight) discard;
   if(lodHidden()) discard;

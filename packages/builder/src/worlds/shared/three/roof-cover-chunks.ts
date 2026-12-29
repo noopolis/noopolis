@@ -48,9 +48,26 @@ const g = (n: number): string => n.toFixed(4);
 export const CLAY_HUE = [0.492, 0.512] as const;
 const PANTILE = [0.125, 0.09], SLATE = [0.08, 0.105], SEAM = 0.2, STRIP = 0.42;
 
+/** Amsterdam's roofs in the Detailed look (planarWater) as light as an air photo shows them. The palette of
+ *  city-roof-covers.ts was half as bright: old bitumen lies grey and dusty and slate pales in the weather. The far blocks
+ *  have no cover left (map-tile.ts), so the colour alone tells what a roof is. After dark a roof keeps its palette colour. */
+export const cityRoofChunk = `uniform bool planarWater;
+vec3 cityRoof(vec3 base){
+  if(!planarWater)return base;
+  float light=dot(base,vec3(.2126,.7152,.0722)), hue=base.g/max(base.r,.001);
+  vec3 aired;
+  // Few red roofs, and those pale and brown; most old clay has weathered. The palest red of the four stays clay.
+  if(hue<.7)aired=mix(vec3(.385,.350,.328),vec3(.530,.360,.290),smoothstep(${CLAY_HUE.join(",")},hue))*light/.29;
+  // Bitumen, from nearly new to old and grey, each house its own.
+  else if(base.r>=base.b)aired=mix(base,vec3(light),.5)*(1.55+.4*abs(fract(dot(base,vec3(913.7,411.3,677.9)))*2.-1.));
+  // Glazed tiles, slate and zinc, from dark to light.
+  else aired=mix(base,vec3(light),.45)*mix(mix(2.4,1.8,smoothstep(.17,.25,light)),1.12,smoothstep(.3,.42,light));
+  return mix(aired,base,clamp(nightGlow,0.,1.));
+}`;
+
 export const roofCoverChunk = `flat in float roofCover;
 flat in vec2 roofLay;
-uniform bool planarWater;
+${cityRoofChunk}
 float roofHash(vec2 c){
   vec3 h=fract(vec3(c.xyx)*vec3(.1031,.1030,.0973));
   h+=dot(h,h.yzx+33.33);
@@ -67,6 +84,7 @@ vec3 roofSurface(vec3 base,vec3 p,float cover){
   vec2 up=tilt>.01?roofLay/tilt:vec2(0.,1.), across=vec2(-up.y,up.x);
   float s=dot(p.xz,up)*sqrt(1.+tilt*tilt), t=dot(p.xz,across);
   float fs=fwidth(s)+1e-5, ft=fwidth(t)+1e-5;
+  if(cover<5.5)base=cityRoof(base);
   if(cover<2.5){
     float cols=t/${g(PANTILE[1]!)}, u=fract(cols), roll=.5+.5*sin(6.2832*u);
     // Amsterdam's own clay (the Detailed look): the lower edge of each course waves with its tiles.
@@ -78,10 +96,6 @@ vec3 roofSurface(vec3 base,vec3 p,float cover){
     float tone=mix(.78,1.,lap)*(.86+.22*roll)*(.93+.14*vary)/.95;
     if(cover>1.5) tone+=.18*pow(roll,8.)*lap-.03;
     if(dutchClay){
-      // Air photos show few red roofs, and those pale and brown; most old clay has weathered nearly black. The palest
-      // red of the four (city-roof-covers.ts), whatever light it is in, stays clay.
-      float light=dot(base,vec3(.2126,.7152,.0722))/.29, clay=smoothstep(${CLAY_HUE.join(",")},base.g/max(base.r,.001));
-      base=mix(vec3(.262,.222,.202),vec3(.505,.340,.272),clay)*light;
       base*=.88+.24*roofNoise(p.xz*1.3);
       tone=mix(.64,1.,lap)*(.93+.12*roll)*(.86+.28*vary)/.93;
     }
