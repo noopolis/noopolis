@@ -84,6 +84,14 @@ describe("who somebody is", () => {
     for (const [r, g, b] of hair) expect(Math.max(r, g) - b, `${r} ${g} ${b}`).toBeLessThan(.25 * r);
     expect(hair.filter(([, g]) => g > .15).length / old.length).toBeGreaterThan(.9);
   });
+  it("gives hair one hue, that of its picture, and leaves a hat its own colours", () => {
+    for (const id of ids) {
+      const { person, inks } = choose(id, data.persons), hue = [inks[0], inks[2], inks[3]].map((ink) => 4 * ((ink >>> 24) / 255) ** 2), light = [.2126, .7152, .0722];
+      if (inks[1] === packInk([1, 1, 1])) { expect(hue, id).toEqual([0, 0, 0]); continue; }
+      const made = person.hair.reduce((all, v, i) => all + v * light[i]!, 0);
+      hue.forEach((v, i) => { expect(Math.abs(v - Math.min(4, person.hair[i]! / made)), id).toBeLessThan(.03); });
+    }
+  });
   it("changes a skin no more than its picture bears", () => {
     for (const id of ids) for (let i = 0, ink = choose(id, data.persons).inks[0]; i < 3; i++, ink >>= 8) {
       const by = 4 * ((ink & 255) / 255) ** 2;
