@@ -4,7 +4,7 @@ import { loadCityRoofFaces } from "#city-maps";
 import { berlinSociety } from "../../../../simulation/cities/index.ts";
 import { finishSteps, pinLook } from "../../../core/index.ts";
 import { eyeCamera, inFootprint } from "../../../shared/layout/index.ts";
-import { AxisCamera } from "../../../shared/three/axis-camera.ts";
+import { AxisCamera } from "../../../shared/three/index.ts";
 import { cullBaseSpans, skylineReach } from "../../../shared/view/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";

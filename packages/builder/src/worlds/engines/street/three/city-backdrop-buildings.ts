@@ -27,7 +27,8 @@ import { drawPortenoBuildingDetails, hasPortenoDressing, paintedFronts } from ".
 import { typologyOf } from "../layout/city-map-homes.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { zincRise } from "../layout/city-roof-style.ts";
-import { frontSeed, frontStyle, type FrontGrid } from "../layout/surveyed-fronts.ts";
+import { frontStyle } from "../layout/facade-bays.ts";
+import { frontSeed, type FrontGrid } from "../layout/surveyed-fronts.ts";
 import { seedAt } from "./city-detail-parts.ts";
 import { drawRidges, gableOf, ridgesOf, spireOf, type Gable, type Spire } from "./city-backdrop-ridges.ts";
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
