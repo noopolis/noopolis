@@ -58,6 +58,9 @@ describe("HouseColorSurface", () => {
     expect(mirror.defines["HOUSE_MIRROR"]).toBe(1);
     expect(plain.defines["HOUSE_MIRROR"]).toBeUndefined();
     expect(mirror.fragmentShader).toBe(plain.fragmentShader);
+    // The plain program lacks what the detailed one declares elsewhere.
+    for (const name of ["frontKnown", "houseWallKnown"]) expect(houseColorMirrorChunk.indexOf(`${name}=false`)).toBeLessThan(houseColorMirrorChunk.indexOf("vec3 applyHouseWall"));
+    expect(houseColorMirrorChunk).toContain("bool frontKnown=false,houseWallKnown=false;");
     expect(plain.fragmentShader).toContain("wallAlbedo=HOUSE_WALL(wallAlbedo)");
     expect(houseColorMirrorChunk).toMatch(/#else\n#define HOUSE_WALL\(c\) c\n#define HOUSE_TRIM\(c\) c\n#endif/);
     materials.dispose();

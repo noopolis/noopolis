@@ -32,6 +32,7 @@ vec3 applyHouseTrim(vec3 base,vec3 N,vec3 p,float style){
 // without it the program stays as it is.
 export const houseColorMirrorChunk = `
 #ifdef HOUSE_MIRROR
+bool frontKnown=false,houseWallKnown=false; // The wall colour names both, and the plain program has neither.
 ${houseColorFacadeChunk}
 #define HOUSE_WALL(c) applyHouseWall(c,N,point,style)
 #define HOUSE_TRIM(c) applyHouseTrim(c,N,point,style)
