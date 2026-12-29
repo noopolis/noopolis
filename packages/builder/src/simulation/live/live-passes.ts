@@ -67,6 +67,12 @@ function passSeed(input: SessionInput, pass: number): string {
 }
 
 export function inputForPass(input: SessionInput, pass: number, ticks: number, before: readonly string[] = []): SessionInput {
+  const { laterDays, ...first } = input;
+  if (laterDays) {
+    // Only the first day has a crowd that comes in later.
+    const { crowdFrom: _, underWay: __, ...settings } = input.settings;
+    input = pass > 0 ? { ...first, ...laterDays, settings: { ...settings, ...laterDays.settings } } : first;
+  }
   const offset = pass * (input.settings.passTicks ?? ticks) * (input.minutesPerTick ?? 1 / 60);
   const day = input.settings.populationDay;
   const transmissions = input.settings.transmissions && passTransmissions(input.settings.transmissions, pass * (input.settings.passTicks ?? ticks), ticks);

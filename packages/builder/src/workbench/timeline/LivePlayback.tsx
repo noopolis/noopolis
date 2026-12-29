@@ -19,12 +19,12 @@ import { useMindBridge, useSteeredProject } from "./mind-bridge.ts";
 import { useTransmissionBridge } from "./transmission-bridge.ts";
 import { useCivicSession } from "./civic-feed.ts";
 import { useMealFeed } from "./meal-feed.ts";
-import { playsOnOpen, reducedMotion, startsSky, useRememberedRunning, useRunDownload, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useTourSeek, useWarmWorker } from "./live-playback-hooks.ts";
+import { playsOnOpen, reducedMotion, startsSky, useRememberedRunning, useRunDownload, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useTourSeek, useWarmWorker, type PlayingClock } from "./live-playback-hooks.ts";
 import { useHandover } from "./live-handover.ts";
 import { useLiveReplay } from "./live-replay.ts";
 import { composeShownFrame, createPaintGate, useComposedWorldSink, usePlaybackPaint, type Playback, type LiveView } from "./playback-paint.ts";
 import { useDebugSeek } from "./debug-seek.ts";
-import { checkpointFrame, checkpointSource, readCheckpoint, resumeWorld, saveCheckpoint, type SessionCheckpoint } from "./session-resume.ts";
+import { checkpointFrame, checkpointSource, readCheckpoint, resumeWorld, saveCheckpoint, type PlayedEdit, type SessionCheckpoint } from "./session-resume.ts";
 import { ReplayBanner } from "./ReplayBanner.tsx";
 export type { LiveView } from "./playback-paint.ts";
 export interface LivePlaybackProps {
@@ -40,7 +40,7 @@ export interface LivePlaybackProps {
 type Frame = FrameReply["frame"];
 export function LivePlayback({ project, revision, target, handle, persist, activityOpen, onActivityChange, settingsOpen }: LivePlaybackProps): React.JSX.Element | null {
   // Compile on a worker while meshes mount. The dock stays busy until the input is ready.
-  const { world, civicLines } = useCivicSession(useSteeredProject(project)), { prepared, compiling } = usePreparedSession(world, revision), mealLines = useMealFeed();
+  const { world, civicLines } = useCivicSession(useSteeredProject(project)), clock = React.useRef<PlayingClock>({ tick: 0, at: 0, running: false }), { prepared, compiling, missed } = usePreparedSession(world, revision, clock), mealLines = useMealFeed();
   const restored = React.useRef(false), restartProject = React.useRef("");
   const edits = React.useRef<ContinuationEdit[]>([]);
   const lawHistory = React.useRef<LawEntry[]>([]);
@@ -74,7 +74,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const [recording, setRecording] = React.useState(false);
   const frameRef = React.useRef<Frame | null>(null), previousFrame = React.useRef<Frame | null>(null), stepSentAt = React.useRef(0), skyEpoch = React.useRef(0);
   const playback = React.useRef<Playback>({}), paintGate = React.useRef(createPaintGate()), sessionOf = React.useRef("");
-  const roads = React.useRef<{ edits: FrameRoadEdits; preview: { closedRoads: string[]; roadsNextPass: boolean } | null }>({ edits: [], preview: null });
+  const roads = React.useRef<{ edits: FrameRoadEdits; played: PlayedEdit[]; preview: { closedRoads: string[]; roadsNextPass: boolean } | null }>({ edits: [], played: [], preview: null });
   const panelRef = React.useRef<HTMLElement | null>(null), [output, setOutput] = React.useState<FrameReply | null>(null), [error, setError] = React.useState("");
   const handover = useHandover();
   // A prepared input can arrive before the engine download. Warm the spare once the first worker has produced a frame.
@@ -86,6 +86,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const commandRef = React.useRef<(type: "step" | "loop" | "restart") => void>(() => {});
   usePlaybackEvents(runningRef, autoPausedByEdit, setRunning, worker, busy, commandRef);
   const visible = usePageVisible(), [speed, setSpeed] = usePlaybackSpeed(project, prepared?.input);
+  clock.current = { tick: frameRef.current?.tick ?? 0, at: Date.now(), running: running && visible };
   React.useEffect(() => { if (!running || !visible) handover.pause(); }, [running, visible]);
   const [panel, setPanel] = React.useState<"" | Exclude<ClockView, "activity">>(() => (settingsOpen ? "settings" : ""));
   const [timelineOpen, setTimelineOpen] = React.useState(false), [localActivity, setLocalActivity] = React.useState(false);
@@ -169,7 +170,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
       timelineHistory.current.reset(prepared?.input?.settings.startMinute ?? 0);
       setTimelineSnap(timelineHistory.current.snapshot());
     }
-    setError(""); roads.current = { edits: [], preview: null };
+    setError(""); roads.current = upgrade ? { ...roads.current, preview: null } : { edits: [], played: [], preview: null };
     setSeeking(false);
     if (!prepared) return;
     const { input } = prepared;
@@ -195,6 +196,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         }
         if (data.type === "road-changed") {
           roads.current.edits = mergeRoadChanges(roads.current.edits, [data.change]);
+          roads.current.played.push({ at: frameRef.current?.tick ?? 0, road: { id: data.change.section, closed: data.change.closed } });
           roads.current.preview = { closedRoads: data.closedRoads, roadsNextPass: data.nextPass };
           show(playback.current.shown || frameRef.current);
           const design = projectRef.current;
@@ -247,8 +249,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         setEntries(keepFeed(replay.log()));
         setLaws(lawHistory.current);
         if (!checkpoint) recordLiveFrame(data, design, input);
-        edits.current = checkpoint?.edits ?? continuationEdits(resetLog || handedOver ? [] : edits.current, handedOver ? undefined : data.continuation, tick, input.settings.passTicks);
-        if (!checkpoint) void saveCheckpoint(design.id, { tick, recording, loop: data.frame.loop, edits: edits.current, timeline, laws: lawHistory.current, log: replay.log() }, prevTick, lines, source)
+        edits.current = checkpoint?.edits ?? continuationEdits(resetLog ? [] : handedOver ? edits.current.filter((edit) => "acts" in edit) : edits.current, handedOver ? undefined : data.continuation, tick, input.settings.passTicks);
+        if (!checkpoint) void saveCheckpoint(design.id, { tick, recording, loop: data.frame.loop, edits: edits.current, timeline, laws: lawHistory.current, log: replay.log(), crowdFrom: input.settings.crowdFrom, crowdLater: prepared.crowdLater }, prevTick, lines, source)
           .catch(() => setSeekingLabel("Session could not be saved in this browser."));
         checkpoint = undefined;
         setOutput(data);
@@ -277,8 +279,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     if (upgrade) {
       // The new session takes over once caught up, the same state as if it had played from the start.
       engine = worker.current = upgrade;
-      next = handover.open(input, () => ({ tick: frameRef.current?.tick ?? 0, running: runningRef.current && !document.hidden }),
-        (opened, frame) => { upgrade.terminate(); next = null; pendingSeek.current ??= seekingTo.current; start(opened, frame); }, warm.current);
+      next = handover.open(input, () => ({ tick: frameRef.current?.tick ?? 0, running: runningRef.current && !document.hidden, edits: [...edits.current.filter((edit) => "acts" in edit), ...roads.current.played].sort((a, b) => a.at - b.at) }),
+        (opened, frame) => { upgrade.terminate(); next = null; pendingSeek.current ??= seekingTo.current; start(opened, frame); }, warm.current, missed);
       warm.current = null;
     } else Promise.all([loadEngine(), restart ? undefined : readCheckpoint(project.id).catch(() => undefined)]).then(([, checkpoint]) => {
       if (!open) return;
@@ -368,7 +370,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   // Skins from before clocks read the hour off a sundial; the dial is looks only.
   const face = skins.resolve(project).artSet === "roman" ? "sundial" : "dial";
   async function save(next: Society): Promise<void> {
-    const { input: checked, error: invalid, key } = await inputFor(next);
+    const { input: checked, error: invalid, key } = await inputFor(next, true, prepared?.input && { from: prepared.input.settings.crowdFrom ?? 0 });
     if (invalid) throw Error(invalid);
     if (!checked) throw Error("This design has nothing to simulate.");
     await checkWorldInput(checked);

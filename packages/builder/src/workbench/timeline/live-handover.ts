@@ -6,6 +6,7 @@
 import * as React from "react";
 import { openWorldWorker, passStart } from "../../simulation/live/index.ts";
 import { replyOf, type PreparedInput } from "./live-log.ts";
+import { editLeg, type PlayedEdit } from "./session-resume.ts";
 
 /** What the live clock does as it steps from `live` while the session catching up waits at `ready` (null while it
  * still steps): step on its own world, take over the one caught up, or send it further ahead when it fell behind. */
@@ -32,6 +33,22 @@ export function legAim(moved: number, stepped: number, replayed: number, distanc
   return moved > stepped ? [0, 0] : [moved / Math.max(1, replayed), distance];
 }
 
+/** Where a session whose crowd comes in at `crowdFrom` waits for the clock: there, so the slow first ticks of that crowd
+ * are played before the clock needs them, unless the clock comes later or stands still. */
+export const crowdTarget = (target: number, running: boolean, crowdFrom = 0): number => running ? Math.max(target, crowdFrom) : target;
+
+/** What the session catching up on needs from the one playing. */
+export interface PlayedClock {
+  tick: number;
+  running: boolean;
+  /** What was done to the world playing, for the session catching up to do at the same ticks. Jumps are left out: it
+   * steps every tick. */
+  edits: readonly PlayedEdit[];
+}
+
+// How far the clock goes while a session steps one tick before that session, sent twice its gap ahead, falls further behind.
+const TOO_SLOW = 0.6;
+
 export interface Handover {
   /** Whether a session is catching up to take over. */
   busy: boolean;
@@ -41,9 +58,9 @@ export interface Handover {
   /** Keeps the worker playing for the next prepared session to take over, ending it when none does by the next task. */
   keep(engine: Worker): void;
   /** Opens `input` on its own worker and catches it up behind the clock; `ready` gets that worker and its first frame,
-   * and ends the one it takes over from. */
-  open(input: NonNullable<PreparedInput["input"]>, clock: () => { tick: number; running: boolean }, ready: (worker: Worker, frame: MessageEvent) => void,
-    spare?: Worker | null): Worker;
+   * and ends the one it takes over from. `missed` is told when the crowd's tick does not fit the clock any more. */
+  open(input: NonNullable<PreparedInput["input"]>, clock: () => PlayedClock, ready: (worker: Worker, frame: MessageEvent) => void,
+    spare?: Worker | null, missed?: () => void): Worker;
   /** At a step of the clock from `tick`: whether the session caught up took over instead of the step. */
   step(tick: number): boolean;
 }
@@ -68,14 +85,36 @@ export function useHandover(): Handover {
       kept.current = engine;
       setTimeout(() => { if (kept.current === engine) { engine.terminate(); kept.current = null; } });
     },
-    open(input, clock, ready, spare) {
-      const next = spare ?? openWorldWorker();
+    open(input, clock, ready, spare, missed) {
+      const next = spare ?? openWorldWorker(), { crowdFrom = 0 } = input.settings;
       // The frame it waits with and its tick; where its last leg set off, and where the clock stood then.
       let waiting: MessageEvent | null = null, waitsAt: number | null = null, legClock = 0, legFrom = 0, stepped = 0;
-      const aim = (pace: number, distance: number): void => {
+      // The tick this leg goes to, how many of the edits it has done, and the last frame it landed on.
+      let goal = 0, done = 0, landed: MessageEvent | null = null;
+      const stop = (): void => { next.terminate(); chase.current = null; rewind.current = null; setBusy(false); };
+      const reopen = (): void => {
+        waitsAt = null; waiting = null; done = 0;
+        next.postMessage({ type: "open", input });
+      };
+      // Whether something was done to the world playing at a tick this one is already past: it starts over, and does it there.
+      const overtook = (at: number): boolean => {
+        const { edits } = clock(), from = passStart(goal, input.settings);
+        return done > edits.length || edits.slice(done).some((edit) => edit.at < at && edit.at >= from);
+      };
+      const advance = (at: number): void => {
+        if (overtook(at)) return reopen();
+        const leg = editLeg(clock().edits, done, at, goal, passStart(goal, input.settings));
+        done = leg.done;
+        for (const message of leg.send) next.postMessage(message);
+        if (at === goal) settle(at);
+      };
+      const aim = (at: number, pace: number, distance: number): void => {
         const { tick, running } = clock();
+        // Paused before its crowd comes in: that crowd would only come with Play. One for this very tick comes at once.
+        if (missed && !running && tick < crowdFrom) { stop(); return missed(); }
         legClock = tick; stepped = 0;
-        next.postMessage({ type: "seek", tick: chaseTarget(tick, running, pace, distance), fidelity: "full" });
+        goal = crowdTarget(chaseTarget(tick, running, pace, distance), running, crowdFrom);
+        advance(at);
       };
       const handOver = (event: MessageEvent): void => {
         chase.current = null;
@@ -85,29 +124,38 @@ export function useHandover(): Handover {
       };
       const behind = (at: number): void => {
         const now = clock().tick, [pace, distance] = legAim(now - legClock, stepped, at - legFrom, now - at);
+        // Its crowd is in and it is hardly faster than the clock: this machine never catches up. A later crowd does.
+        if (missed && crowdFrom && legFrom >= crowdFrom && pace > TOO_SLOW) { stop(); return missed(); }
         waitsAt = null; waiting = null; legFrom = at;
-        aim(pace, distance);
+        aim(at, pace, distance);
+      };
+      const settle = (at: number): void => {
+        const now = clock().tick;
+        // Caught up with a clock that stands still: it shows this tick in place of its own.
+        if (at === now) handOver(landed!);
+        else if (at < now) behind(at);
+        else { waitsAt = at; waiting = landed; if (!clock().running) rewind.current?.(); }
       };
       next.onmessage = (event: MessageEvent) => {
         const data = replyOf(event);
-        if (data.type === "error") { next.terminate(); chase.current = null; setBusy(false); return; }
+        if (data.type === "error") return stop();
         if (data.type !== "frame") return;
+        const at = data.frame.tick;
+        landed = event;
         // Opening a whole city takes seconds. Pick the first target only when it opens, so the pace
         // measures replay alone. A clock paused at zero already has its frame (a seek would step it).
         if (!data.sought && (clock().tick !== 0 || clock().running)) {
           legFrom = passStart(clock().tick, input.settings);
-          aim(0, 0);
-          return;
+          return aim(at, 0, 0);
         }
-        const at = data.frame.tick, now = clock().tick;
-        // Caught up with a clock that stands still: it shows this tick in place of its own.
-        if (at === now) handOver(event);
-        else if (at < now) behind(at);
-        else { waitsAt = at; waiting = event; if (!clock().running) rewind.current?.(); }
+        // Stopped on the way for something done to the world playing.
+        if (data.sought && at < goal) return advance(at);
+        settle(at);
       };
-      next.onerror = (event) => { event.preventDefault(); next.terminate(); chase.current = null; setBusy(false); };
+      next.onerror = (event) => { event.preventDefault(); stop(); };
       chase.current = (tick) => {
         stepped++;
+        if (waitsAt !== null && overtook(waitsAt)) { reopen(); return false; }
         const move = chaseMove(tick, waitsAt);
         if (move === "behind") behind(waitsAt ?? tick);
         if (move !== "take" || !waiting) return false;
@@ -115,11 +163,7 @@ export function useHandover(): Handover {
         handOver(new MessageEvent("message", { data: { ...replyOf(waiting), sought: false } }));
         return true;
       };
-      rewind.current = () => {
-        if (waitsAt === null) return;
-        waitsAt = null; waiting = null;
-        next.postMessage({ type: "open", input });
-      };
+      rewind.current = () => { if (waitsAt !== null) reopen(); };
       setBusy(true);
       next.postMessage({ type: "open", input });
       return next;

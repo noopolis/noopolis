@@ -90,4 +90,7 @@ export interface UnderWay {
   rides: { cohort: string; line: string; board: string; alight: string; people: number; at?: number }[];
   lines: Record<string, OpeningLine>;
   counts: Record<string, number>;
+  /** A crowd that comes in after the session's start: the tick its day opens on, the tick it is first seen at and its
+   *  cohorts, which no frame shows before. */
+  late?: { opens: number; shown: number; cohorts: string[] };
 }

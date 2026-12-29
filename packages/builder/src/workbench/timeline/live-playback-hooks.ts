@@ -3,11 +3,12 @@
 // that takes over from the one playing catches up in live-handover.ts.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
-import { compileSession, loadEngine, openWorldWorker, recordedInput, type LiveFrame } from "../../simulation/live/index.ts";
+import { compileSession, loadEngine, openWorldWorker, recordedInput, type CrowdStart, type LiveFrame } from "../../simulation/live/index.ts";
 import { afterLayers, mindRunFiles, offerRunDownload, trackLayer, useIncomingLink, withIncomingLink, worldsSettled } from "../shared/index.ts";
 import { captureMode } from "./capture-lighting.ts";
 import { hasSession, startSessionRecording, type PreparedInput } from "./live-log.ts";
-import { defaultPlaybackSpeed } from "./live-speed.ts";
+import { defaultPlaybackSpeed, stepIntervalMs } from "./live-speed.ts";
+import { readCheckpoint, savedCrowdStart } from "./session-resume.ts";
 
 /** Whether a frame from a composed run is one the world draws. */
 export const isLiveFrame = (frame: object): frame is LiveFrame => typeof (frame as { tick?: unknown }).tick === "number";
@@ -17,26 +18,42 @@ export const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion:
 // is ready, so an edit with the same input keeps the session playing. A design opening with a crowd plays first
 // without it (`crowdLater`) and reads as compiling until the whole session is in. A world that receives another's
 // weather takes it in before it plays (`withIncomingLink`), and starts again when its link changes.
-export function usePreparedSession(world: Society, revision: number): { prepared: PreparedInput | null; compiling: boolean } {
+// A crowd that comes in while the session plays does so at a tick chosen from `clock`. Every later compile of that
+// session keeps it, and so does a reload; `missed` asks for another when the session could not make it.
+export interface PlayingClock { tick: number; at: number; running: boolean }
+export function usePreparedSession(world: Society, revision: number, clock: React.MutableRefObject<PlayingClock>): { prepared: PreparedInput | null; compiling: boolean; missed(): void } {
   const [prepared, setPrepared] = React.useState<PreparedInput | null>(null), [compiling, setCompiling] = React.useState(true);
   const played = React.useRef<string | null>(null), link = useIncomingLink(world.id);
+  const [misses, setMisses] = React.useState(0), came = React.useRef({ from: 0, misses: 0 });
   React.useEffect(() => {
     let open = true;
     const done = trackLayer("session");
     setCompiling(true);
-    const early = played.current === world.id ? undefined : (input: PreparedInput): void => { if (open) setPrepared(input); };
+    let input = prepared?.input;
+    const early = played.current === world.id ? undefined : (first: PreparedInput): void => { input = first.input; if (open) setPrepared(first); };
+    const now = (): CrowdStart => {
+      const { tick, at, running } = clock.current, speed = Number(preference(world.id, "speed")) || defaultPlaybackSpeed(world, input);
+      return { tick, at: tick ? at : Date.now(), rate: running ? 1 / stepIntervalMs(input?.minutesPerTick, speed) : 0, slower: 1.5 ** misses };
+    };
+    // A linked world's weather is laid over one crowd's whole run, so that crowd is there from the start.
+    const compile = async (): Promise<PreparedInput> => {
+      const saved = early && !link ? await readCheckpoint(world.id).catch(() => undefined) : undefined;
+      const start = (): CrowdStart | undefined => link ? undefined : saved ? savedCrowdStart(saved) : early || misses > came.current.misses ? now() : { from: came.current.from };
+      return compileSession(world, early, start);
+    };
     // A link that starts or stops while this world plays does so at the tick it shows; an edit keeps the run's spans.
     const starts = played.current === world.id;
-    void afterLayers(["layout"]).then(() => compileSession(world, early)).then((input) => withIncomingLink(world, input, () => open, starts)).then((input) => {
+    void afterLayers(["layout"]).then(compile).then((input) => withIncomingLink(world, input, () => open, starts)).then((input) => {
       if (!open) return;
       played.current = world.id;
+      came.current = { from: input.input?.settings.crowdFrom ?? 0, misses };
       setPrepared(input);
       setCompiling(false);
       done();
     });
     return () => { open = false; done(); };
-  }, [world, revision, link]);
-  return { prepared, compiling };
+  }, [world, revision, link, misses]);
+  return { prepared, compiling, missed: () => setMisses((n) => n + 1) };
 }
 
 // The engines download once the world's own chunk is in, and a worker starts reading them while the main

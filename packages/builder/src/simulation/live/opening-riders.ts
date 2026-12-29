@@ -10,9 +10,19 @@ interface Rider { id: string; alight: string }
 interface Waiting { at: number; people: number; cohort: string; alight: string }
 export type OpeningRiders = (sample: SimSample, events?: SimEvent[]) => SimSample;
 
-export function openingRiders({ walks, rides, lines, counts }: UnderWay): OpeningRiders {
+/** A sample from before the crowd came in, as the visitor saw it: without anybody or anything of the crowd. */
+function withoutCrowd(sample: SimSample, crowd: ReadonlySet<string>): SimSample {
+  const others = (id: string): boolean => !crowd.has(id.slice(0, id.indexOf(".")));
+  const { crowd: _, flows: __, ...rest } = sample;
+  return { ...rest, occupancy: Object.fromEntries(Object.entries(sample.occupancy).map(([place, ids]) => [place, ids.filter(others)])),
+    transit: sample.transit.filter((trip) => others(trip.agent)),
+    ...(sample.bodies && { bodies: sample.bodies.map((body) => body.passengers ? { ...body, passengers: body.passengers.filter(others) } : body) }) };
+}
+
+export function openingRiders({ walks, rides, lines, counts, late }: UnderWay): OpeningRiders {
+  const opens = late?.opens ?? 0, unseen = new Set(late?.cohorts);
   const cars = new Map<string, Rider[]>(), next = new Map<string, number>();
-  const last = Math.max(...Object.values(walks).map((list) => list.at(-1)![1]));
+  const last = Math.max(0, ...Object.values(walks).map((list) => list.at(-1)![1]));
   // Who comes to a stop later, by line and stop, in the order they come.
   const stops = new Map<string, Waiting[]>();
   for (const { at, line, board, people, cohort, alight } of rides) if (at !== undefined) {
@@ -55,9 +65,9 @@ export function openingRiders({ walks, rides, lines, counts }: UnderWay): Openin
   }
 
   /** Who gets off and on where a vehicle stands. */
-  function call(body: SimBody, tick: number, events: SimEvent[]): void {
+  function call(body: SimBody, tick: number, now: number, events: SimEvent[]): void {
     const riders = cars.get(body.id) ?? [], staying = riders.filter((rider) => rider.alight !== body.stop), waiting = stops.get(body.service + "|" + body.stop) ?? [];
-    const event = (kind: string, actor: string): void => void events.push({ kind, actor, payload: { tick, body: body.id, stop: body.stop!, service: body.service } });
+    const event = (kind: string, actor: string): void => void events.push({ kind, actor, payload: { tick: now, body: body.id, stop: body.stop!, service: body.service } });
     for (const rider of riders) if (rider.alight === body.stop) event("service.alighted", rider.id);
     let room = (lines[body.service!]?.capacity ?? Infinity) - (body.passengers?.length ?? 0) - staying.length, came = 0;
     for (; came < waiting.length && waiting[came]!.at <= tick; came++) {
@@ -73,12 +83,12 @@ export function openingRiders({ walks, rides, lines, counts }: UnderWay): Openin
   }
 
   /** The sample with these people in it. On a step, their getting off and on joins its `events`. */
-  return (sample, events) => {
-    const { tick } = sample;
+  const carry: OpeningRiders = (sample, events) => {
+    const tick = sample.tick - opens;
     if (!seated) seat(sample.bodies ?? []);
     if (tick > last && !cars.size) return sample;
     const bodies = (sample.bodies ?? []).map((body) => {
-      if (events && body.stop !== undefined && body.service) call(body, tick, events);
+      if (events && body.stop !== undefined && body.service) call(body, tick, sample.tick, events);
       const riders = cars.get(body.id);
       return body.passengers && riders ? { ...body, passengers: [...body.passengers, ...riders.map((rider) => rider.id)].sort() } : body;
     });
@@ -93,5 +103,11 @@ export function openingRiders({ walks, rides, lines, counts }: UnderWay): Openin
       travelling += moved;
     }
     return { ...sample, bodies, crowd: { ...sample.crowd, at, travelling } };
+  };
+  return (sample, events) => {
+    const seen = sample.tick < opens ? sample : carry(sample, events);
+    if (!late || sample.tick >= late.shown) return seen;
+    if (events) for (let i = events.length - 1; i >= 0; i--) if (unseen.has(events[i]!.actor?.split(".")[0] ?? "")) events.splice(i, 1);
+    return withoutCrowd(seen, unseen);
   };
 }
