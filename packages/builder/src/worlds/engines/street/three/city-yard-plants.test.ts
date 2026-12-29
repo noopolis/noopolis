@@ -61,15 +61,15 @@ test("a plant is light: leaf planes over a closed core, at most 110 triangles ne
   }
 });
 
-test("a leaf keeps its size whatever the size of the bush, from 3 to 7 cm", () => {
-  for (const [model, metres] of [["bush-0", 0.75], ["bush-1", 1.15], ["bush-2", 1.8]] as const) {
+test("a leaf keeps its size whatever the size of the bush, from 3 to 7 cm, and to 10 cm on a tall shrub", () => {
+  for (const [model, metres] of [["bush-0", 0.75], ["bush-1", 1.15], ["bush-2", 1.8], ["bush-3", 3]] as const) {
     const mesh = yardPlantModel(model, true);
     for (let i = 0; i < mesh.length; i += 36) {
       const leaves = Math.floor(mesh[i + 5]! / 16);
       if (leaves < 3) continue;
       const wide = Math.hypot(...[0, 1, 2].map((k) => mesh[i + 6 + k]! - mesh[i + k]!)) * metres / leaves;
       expect(wide).toBeGreaterThan(0.03);
-      expect(wide).toBeLessThan(0.07);
+      expect(wide).toBeLessThan(metres > 2.4 ? 0.1 : 0.07);
     }
   }
 });

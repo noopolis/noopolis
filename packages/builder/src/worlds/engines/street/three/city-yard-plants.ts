@@ -14,13 +14,13 @@ import { treeInstance } from "./city-tree-field.ts";
 
 type Point = readonly [x: number, y: number, z: number];
 type Rgb = readonly [r: number, g: number, b: number];
-type Model = "hedge" | `bush${"" | "-2"}-${0 | 1 | 2}`;
+type Model = "hedge" | `bush${"" | "-2"}-${0 | 1 | 2 | 3}`;
 
 // Every model is 1 high. A hedge piece is this long and deep; a bush is 1 wide.
 const HEDGE_LONG = 0.65, HEDGE_DEEP = 0.34;
 // The leaf in metres. A model has as many leaves as a plant of its size needs: a hedge of 2.2 m, a bush up to 0.9 m, 1.4 m
-// and 2.2 m wide.
-const LEAF = 0.05, HEDGE_M = 2.2, BUSH_M = [0.75, 1.15, 1.8] as const;
+// and 2.4 m wide, and a tall shrub, whose leaves are larger.
+const LEAF = 0.05, HEDGE_M = 2.2, BUSH_M = [0.75, 1.15, 1.8, 3] as const;
 const CELL = 24, OWN = [34, 5] as const;
 const CORE = 0.32;
 // Evergreen leaves are old and dark in winter.
@@ -94,7 +94,7 @@ export function yardPlantModel(model: Model, near: boolean): Float32Array {
   const key = model + near;
   let mesh = built.get(key);
   if (!mesh) {
-    const s = new Leaves(model === "hedge" ? HEDGE_M : BUSH_M[Number(model.at(-1)) as 0 | 1 | 2], seeded(model.length * 7 + 5));
+    const s = new Leaves(model === "hedge" ? HEDGE_M : BUSH_M[Number(model.at(-1)) as 0 | 1 | 2 | 3], seeded(model.length * 7 + 5));
     if (model === "hedge") hedge(s, near);
     else bush(s, near, model.length);
     built.set(key, (mesh = Float32Array.from(s.out)));
@@ -150,7 +150,7 @@ function plantsOf(map: CityMap): Plant[] {
 const bushesOf = (shrubs: readonly YardShrub[]): Plant[] => shrubs.map(({ at: [x, z], radius, height }) => {
   const id = treeId(x, z), r = seeded(id);
   const high = Math.max(height, radius) * (1.05 + 0.3 * r()), wide = Math.max(0.7, Math.min(1.7, radius * 2 / high));
-  const metres = high * Math.max(1, wide) * CITY_UNIT, size = metres < 0.9 ? 0 : metres < 1.4 ? 1 : 2;
+  const metres = high * Math.max(1, wide) * CITY_UNIT, size = metres < 0.9 ? 0 : metres < 1.4 ? 1 : metres < 2.4 ? 2 : 3;
   const summer = inked(GREENS[id % GREENS.length]!, 0.9 + r() * 0.2);
   return { model: `bush${id % 2 ? "" : "-2"}-${size}`, x, z, height: high, wide, turn: r() * 6.28, summer, winter: inked(summer, WINTER) };
 });

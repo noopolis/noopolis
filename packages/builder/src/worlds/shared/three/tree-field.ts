@@ -19,7 +19,7 @@ export interface TreeCell {
 
 export const TREE_NEAR = 0, TREE_FAR = 1, TREE_LIMIT = 128;
 // Canvas pixels per world unit. Start loading a little ahead of the transition.
-const CROWD_START = 100, LOAD_SCALE = 6, FADE_START = 7, FADE_END = 12, FAR_SCALE = .55;
+const CROWD_START = 100, FROM_ABOVE = .7, LOAD_SCALE = 6, FADE_START = 7, FADE_END = 12, FAR_SCALE = .55;
 export const TREE_CARD = new Float32Array([-.5, 0, 0, 0, 0, -1, .5, 0, 0, 0, 0, -1, .5, 1, 0, 0, 0, -1,
   -.5, 0, 0, 0, 0, -1, .5, 1, 0, 0, 0, -1, -.5, 1, 0, 0, 0, -1]);
 
@@ -31,6 +31,8 @@ export interface TreeSource {
   instances(day: number): Float32Array;
   /** Changes whenever trees stand elsewhere than before. */
   places?(): unknown;
+  /** More meshes than TREE_LIMIT where the view looks down on gardens: a card seen from above is a flat blot there. */
+  readonly limitFromAbove?: number;
   readonly stride: number;
 }
 
@@ -113,12 +115,13 @@ export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySe
   const close = nearest(source, instances, bands, view, hidden);
   // Ease the outer ring back in as a crowded view empties. Dropping the 129th tree
   // must not switch every tree at the edge from card to full mesh in the same frame.
-  const crowd = Math.min(1, Math.max(0, (close.length - CROWD_START) / (TREE_LIMIT - CROWD_START)));
+  const limit = view.front[1] > FROM_ABOVE ? source.limitFromAbove ?? TREE_LIMIT : TREE_LIMIT, start = limit - TREE_LIMIT + CROWD_START;
+  const crowd = Math.min(1, Math.max(0, (close.length - start) / (limit - start)));
   let radius = Infinity;
   if (crowd) {
     close.sort((a, b) => a.distance - b.distance);
-    radius = Math.max(.001, (close[TREE_LIMIT] ?? close.at(-1)!).distance);
-    close.length = Math.min(close.length, TREE_LIMIT);
+    radius = Math.max(.001, (close[limit] ?? close.at(-1)!).distance);
+    close.length = Math.min(close.length, limit);
     // Keep the frame key independent of distance order when the same trees stay in view.
     close.sort((a, b) => a.tree - b.tree);
   }

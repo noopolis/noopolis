@@ -1,11 +1,18 @@
 // The trees and bushes that the street tiles bring to the yards (city-yard-codes.ts). They join the city's own trees when
 // their tile is in, behind them in the list, so that every tree before keeps its number and its instance floats.
 import type { CityMap } from "../layout/city-map-data.ts";
+import { CITY_UNIT } from "../layout/city-map-format.ts";
+import type { YardShrub, YardTree } from "../layout/city-map-yards.ts";
 import { streetIndex, streetTileCount, streetTilesIn } from "../layout/city-street-tiles.ts";
 import { decodeYardPlants } from "../layout/city-yard-codes.ts";
 import type { TreeCell, TreeSource } from "../../../shared/three/index.ts";
 import { cityYardTreeField } from "./city-yard-trees.ts";
 import { yardBushes } from "./city-yard-plants.ts";
+
+// A tree of a yard lower than this, in metres, is a shrub with leaves down to the ground: lilac, laurel, hazel.
+const SHRUB = 4;
+const asShrub = ({ at, heightM, widthRatio }: YardTree): YardShrub =>
+  ({ at, radius: heightM * Math.min(0.9, widthRatio) / 2 / CITY_UNIT, height: heightM / CITY_UNIT, evergreen: false, color: [0, 0, 0] });
 
 export function withTileYards(map: CityMap, base: TreeSource): TreeSource {
   const { stride } = base, seen = new Set<string>(), sources = [base], starts = [0], owner: number[] = [];
@@ -39,21 +46,20 @@ export function withTileYards(map: CityMap, base: TreeSource): TreeSource {
       seen.add(key);
       const [column = 0, row = 0] = key.slice(map.city.length + 1).split("_").map(Number), { origin, tileSize } = index;
       const { trees, shrubs } = decodeYardPlants(yard, origin[0] + column * tileSize, origin[1] + row * tileSize);
-      add(cityYardTreeField(map, trees));
-      add(yardBushes(map, shrubs));
+      add(cityYardTreeField(map, trees.filter((tree) => tree.heightM >= SHRUB)));
+      add(yardBushes(map, [...shrubs, ...trees.filter((tree) => tree.heightM < SHRUB).map(asShrub)]));
     }
   };
+  // Asked once a frame (pickTrees), so only this looks for new tiles: the look and the city's data behind it are slow to ask.
   return {
-    stride,
-    get cells() { sync(); return cells; },
-    get count() { sync(); return count; },
+    stride, cells, limitFromAbove: 192,
+    get count() { return count; },
     places() { sync(); return count; },
     model(tree, lod, on) {
       const k = tree < base.count ? 0 : owner[tree - base.count]!;
       return sources[k]!.model(tree - starts[k]!, lod, on);
     },
     instances(on) {
-      sync();
       if (on !== day) {
         day = on;
         data = new Float32Array(0);

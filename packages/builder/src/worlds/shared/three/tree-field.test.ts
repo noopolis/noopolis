@@ -61,6 +61,16 @@ test("only the nearest 128 visible trees get meshes even when a dense cell is in
   assert.equal(pickTrees(source, view(15), hidden, 200, ready, 320), ready);
 });
 
+test("a field of gardens keeps more meshes, and only from above", () => {
+  const source = { ...field(256), limitFromAbove: 192 }, low: AxisView = { ...view(15), front: [0, .5, Math.sqrt(.75)], down: [0, -Math.sqrt(.75), .5] };
+  const meshes = (from: AxisView): number => {
+    const first = pickTrees(source, from, new Set(), 200, null, 0), ready = pickTrees(source, from, new Set(), 200, first, 300);
+    return ready.groups.find(g => g.model !== TREE_CARD)!.trees.length;
+  };
+  assert.ok(meshes(view(15)) > TREE_LIMIT && meshes(view(15)) <= 192);
+  assert.ok(meshes(low) <= TREE_LIMIT);
+});
+
 test("a loaded species fades in even with a stationary camera, and both instance streams update on zoom", async () => {
   const revision = treeAssetVersion(), base = field();
   const source = { ...base, model: () => treeAssetVersion() === revision ? TREE_CARD : base.model(0, 0, 0) };

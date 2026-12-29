@@ -7,7 +7,7 @@ import { provideStreetIndex, provideStreetTile, resetStreetTiles } from "../layo
 import { decodeYardPlants, encodeYardPlants } from "../layout/city-yard-codes.ts";
 import { loadYardLook, yardLook } from "./city-yards-late.ts";
 
-const trees: YardTree[] = [{ at: [-90, 30.1], kind: "conifer", heightM: 28, widthRatio: 1.8 }, { at: [-60.3, 12.7], kind: "elm", heightM: 2, widthRatio: 0.6 }];
+const trees: YardTree[] = [{ at: [-90, 30.1], kind: "conifer", heightM: 28, widthRatio: 1.8 }, { at: [-60.3, 12.7], kind: "elm", heightM: 2, widthRatio: 0.6 }, { at: [-55, 8], kind: "elm", heightM: 4, widthRatio: 0.7 }];
 const shrubs: YardShrub[] = [{ at: [-70.2, 40], radius: 0.9 / 2.4, height: 2 / 2.4, evergreen: true, color: [0, 0, 0] }];
 const yards = decodeYards(encodeYards({ attribution: "", patches: [], dividers: [], sheds: [], trees: [], shrubs: [], props: [] }));
 const map = { city: "amsterdam", buildings: [], yards, trees: [], hasTerrain: false, groundOffset: () => 0, buildingsNear: () => [] } as unknown as CityMap;
@@ -23,7 +23,7 @@ afterEach(() => { resetStreetTiles(); pinLook("current"); });
 test("a tile's trees and bushes keep their place and size, in characters that JSON does not escape", () => {
   const codes = encodeYardPlants({ trees, shrubs }, -100, 0), back = decodeYardPlants(codes, -100, 0);
   expect(JSON.stringify(codes)).toHaveLength(codes.join("").length + 7);
-  expect(codes.map((text) => text.length)).toEqual([10, 4]);
+  expect(codes.map((text) => text.length)).toEqual([15, 4]);
   for (const [i, tree] of trees.entries()) {
     const { at, ...size } = back.trees[i]!;
     expect(size).toEqual({ kind: tree.kind, heightM: tree.heightM, widthRatio: tree.widthRatio });
@@ -37,12 +37,21 @@ test("the plants of a tile join the trees when it arrives, behind them and in th
   const field = yardLook(map)!.withTileYards(map, base), before = field.places!();
   provideStreetTile("amsterdam", 0, 0, { y: encodeYardPlants({ trees, shrubs }, -100, 0) });
   expect(field.places!()).not.toBe(before);
-  expect(field.count).toBe(5);
+  expect(field.count).toBe(6);
   const data = field.instances(170);
   expect(data[trafficInstanceFloats]).toBe(170);
   expect(data[4 * trafficInstanceFloats]).toBeCloseTo(-70.2, 4);
   provideStreetTile("amsterdam", 1, 0, { y: encodeYardPlants({ trees: [], shrubs }, -52, 0) });
-  expect(field.count).toBe(6);
+  field.places!();
+  expect(field.count).toBe(7);
   expect(field.instances(170)[4 * trafficInstanceFloats]).toBeCloseTo(-70.2, 4);
-  expect(field.cells.flatMap((cell) => [...cell.trees]).sort()).toEqual([2, 3, 4, 5]);
+  expect(field.cells.flatMap((cell) => [...cell.trees]).sort()).toEqual([2, 3, 4, 5, 6]);
+});
+
+test("a low tree is a shrub that needs no card, and only the question for the places looks for tiles", () => {
+  const field = yardLook(map)!.withTileYards(map, base);
+  provideStreetTile("amsterdam", 0, 0, { y: encodeYardPlants({ trees, shrubs: [] }, -100, 0) });
+  expect([field.count, field.cells.length]).toEqual([2, 0]);
+  field.places!();
+  expect(field.cells.filter((cell) => cell.own).flatMap((cell) => [...cell.trees])).toEqual([4]);
 });
