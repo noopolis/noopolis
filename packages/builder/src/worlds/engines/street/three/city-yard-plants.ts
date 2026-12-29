@@ -22,7 +22,7 @@ const HEDGE_LONG = 0.65, HEDGE_DEEP = 0.34;
 // and 2.4 m wide, and a tall shrub, whose leaves are larger.
 const LEAF = 0.05, HEDGE_M = 2.2, BUSH_M = [0.75, 1.15, 1.8, 3] as const;
 // Pixels a unit must span for the near models and for any: a bush is smaller than a hedge.
-const CELL = 24, OWN = [34, 5] as const, OWN_BUSH = [34, 9] as const;
+const CELL = 24, OWN = [34, 5] as const, OWN_BUSH = [52, 9] as const;
 const CORE = 0.32;
 // Evergreen leaves are old and dark in winter.
 const WINTER = 0.5;
@@ -55,8 +55,10 @@ class Leaves {
   }
 
   /** A closed face of the core. */
-  face(...corners: readonly Point[]): void {
-    for (let i = 1; i + 1 < corners.length; i++) for (const p of [corners[0]!, corners[i]!, corners[i + 1]!]) this.out.push(...p, -CORE, 0, 1);
+  face(...corners: readonly Point[]): void { this.shaded(CORE, corners); }
+
+  shaded(light: number, corners: readonly Point[]): void {
+    for (let i = 1; i + 1 < corners.length; i++) for (const p of [corners[0]!, corners[i]!, corners[i + 1]!]) this.out.push(...p, -light, 0, 1);
   }
 }
 
@@ -81,9 +83,9 @@ function bush(s: Leaves, near: boolean, seed: number, tall: boolean): void {
   const lobe = (u: number, y: number): number => tall ? 0.86 + 0.2 * Math.sin(3 * u + seed + 2.5 * y) + 0.12 * Math.sin(2 * u - 5 * y) : 1;
   const sides = near ? 8 : 6, on = (i: number, j: number): Point => {
     const v = i / 3 * Math.PI * 0.8, u = j / sides * 2 * Math.PI, r = 0.35 * lobe(u, Math.cos(v)) * (tall ? 0.8 : 1);
-    return [Math.sin(v) * Math.cos(u) * r, 0.44 + Math.cos(v) * 0.36, Math.sin(v) * Math.sin(u) * r];
+    return [Math.sin(v) * Math.cos(u) * r, (tall ? 0.42 : 0.44) + Math.cos(v) * (tall ? 0.44 : 0.36), Math.sin(v) * Math.sin(u) * r];
   };
-  for (let i = 0; i < 3; i++) for (let j = 0; j < sides; j++) s.face(on(i, j), on(i, j + 1), on(i + 1, j + 1), ...(i ? [on(i + 1, j)] : []));
+  for (let i = 0; i < 3; i++) for (let j = 0; j < sides; j++) s.shaded(tall ? 0.46 : CORE, [on(i, j), on(i, j + 1), on(i + 1, j + 1), ...(i ? [on(i + 1, j)] : [])]);
   const n = (near ? 30 : 11) + (tall ? near ? 24 : 5 : 0), size = (near ? 0.42 : 0.66) * (tall ? 0.85 : 1), down = tall ? 2.02 : 1.75, r = seeded(seed);
   for (let i = 0; i < n; i++) {
     const y = Math.max(-0.98, 1 - down * (i + 0.5) / n), u = i * 2.39996 + r() * 0.4, out = 0.78 + r() * 0.28;
@@ -112,6 +114,8 @@ interface Plant { model: Model; x: number; z: number; height: number; wide: numb
 // Yew, laurel, box, privet and hydrangea; and a hornbeam or beech hedge, which holds its brown leaves through the winter.
 const GREENS = ["#2f4a22", "#3d5a29", "#4a6630", "#2a4024", "#5f7038", "#3b5638", "#6b7a3e"].map(treeColor), HEDGE_GREEN = ["#3f5c2c", "#48662f"].map(treeColor);
 const BEECH = ["#567334", "#5f7c38"].map(treeColor), BEECH_WINTER = treeColor("#80603f");
+// Lilac, hazel and elder are a lighter, warmer green than the clipped evergreens.
+const TALL_GREENS = ["#4a6630", "#5f7038", "#6b7a3e", "#567334"].map(treeColor);
 const inked = (ink: Rgb, k: number): Rgb => [ink[0] * k, ink[1] * k, ink[2] * k];
 
 function* along(points: readonly Point2[], piece: number): Generator<{ x: number; z: number; turn: number; long: number }> {
@@ -156,8 +160,8 @@ const bushesOf = (shrubs: readonly YardShrub[]): Plant[] => shrubs.map(({ at: [x
   const id = treeId(x, z), r = seeded(id);
   const high = Math.max(height, radius) * (1.05 + 0.3 * r()), wide = Math.max(0.7, Math.min(1.7, radius * 2 / high));
   const metres = high * Math.max(1, wide) * CITY_UNIT, size = metres < 0.9 ? 0 : metres < 1.4 ? 1 : metres < 2.4 ? 2 : 3;
-  const summer = inked(GREENS[id % GREENS.length]!, 0.9 + r() * 0.2);
-  return { model: `bush${id % 2 ? "" : "-2"}-${size}`, x, z, height: high, wide, turn: r() * 6.28, summer, winter: inked(summer, WINTER) };
+  const greens = size === 3 ? TALL_GREENS : GREENS, summer = inked(greens[id % greens.length]!, 0.9 + r() * 0.2);
+  return { model: `bush${id % 2 || size === 0 || size === 3 ? "" : "-2"}-${size}`, x, z, height: high, wide, turn: r() * 6.28, summer, winter: inked(summer, WINTER) };
 });
 
 /** The hedges and bushes of the city's file as a field beside the trees, or null where it has none. */
@@ -183,7 +187,11 @@ function plantField(map: CityMap, plants: readonly Plant[], own: TreeCell["own"]
   let day = NaN, instances: Float32Array;
   return {
     cells, count: plants.length, stride: trafficInstanceFloats,
-    model: (plant, lod) => yardPlantModel(plants[plant]!.model, lod !== TREE_FAR),
+    model: (plant, lod) => {
+      const { model } = plants[plant]!, near = lod !== TREE_FAR;
+      // Far off a leaf is under a pixel: two bushes do for all sizes, and each model less is a draw less in each pass.
+      return yardPlantModel(near || model === "hedge" ? model : model.endsWith("3") ? "bush-3" : "bush-1", near);
+    },
     instances(on) {
       if (on === day) return instances;
       day = on;
