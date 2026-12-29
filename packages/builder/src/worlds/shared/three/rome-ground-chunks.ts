@@ -6,10 +6,15 @@ export const romeGroundState = `
 // Whether this pixel was drawn here, the slope of its surface and how rough it is.
 bool romePaved=false;vec3 romeN=vec3(0.,1.,0.);float romeRough=.9;`;
 
-/** Middle and half axes of the outer edge of the travertine round the Colosseum, the box of the square of
- * Trajan's Forum, and the corners of the ground where one paved square lay beside the other. */
-const PLACES = `const vec4 ROUND=vec4(238.44,106.44,46.6,40.),TRAJAN=vec4(-24.,37.,-140.,-83.);
-const vec2 FORA[7]=vec2[7](vec2(-60.,-165.),vec2(15.,-145.),vec2(66.,-82.),vec2(70.,20.),vec2(45.,40.),vec2(-36.,4.),vec2(-62.,-110.));`;
+/** Middle and half axes of the outer edge of the travertine round the Colosseum, and the way of the long one. A street of basalt runs round outside it. */
+export const COLOSSEUM_ROUND = [238.45, 106.45, 46.28, 39.71] as const, COLOSSEUM_AXIS = [.95854, .28495] as const;
+/** The box of the marble square of Trajan's Forum: x from and to, z from and to. */
+export const TRAJAN_SQUARE = [-24, 37.5, -140, -82] as const;
+/** The corners of the ground where the squares of the old Forum and of the emperors lay side by side, all of it paved. */
+export const FORA = [[-60, -165], [15, -145], [66, -82], [70, 20], [45, 40], [-36, 4], [-62, -110]] as const;
+const vec = (of: readonly number[]): string => `vec${of.length}(${of.map((v) => v.toFixed(5)).join(",")})`;
+const PLACES = `const vec4 ROUND=${vec(COLOSSEUM_ROUND)},TRAJAN=${vec(TRAJAN_SQUARE)};const vec2 AXIS=${vec(COLOSSEUM_AXIS)};
+const vec2 FORA[${FORA.length}]=vec2[${FORA.length}](${FORA.map(vec).join(",")});`;
 
 export const romeGroundChunk = `${PLACES}
 // Hand-fitted polygonal blocks: the block's id, the distance to its true edge and the way to that edge.
@@ -69,7 +74,7 @@ vec3 romeSlabs(vec3 c,vec2 u,vec2 p,float px,vec2 size,float rough){
 float romeFora(vec2 p){
   if(p.x<-64.||p.x>72.||p.y<-168.||p.y>42.)return -9.;
   float deep=99.;
-  for(int i=0;i<7;i++){vec2 a=FORA[i],e=FORA[(i+1)%7]-a,d=p-a;deep=min(deep,(e.x*d.y-e.y*d.x)/length(e));}
+  for(int i=0;i<${FORA.length};i++){vec2 a=FORA[i],e=FORA[(i+1)%${FORA.length}]-a,d=p-a;deep=min(deep,(e.x*d.y-e.y*d.x)/length(e));}
   return deep;
 }
 vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
@@ -82,7 +87,7 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
   bool stone=code==18.,walk=code==11.||code==14.,earth=code<.5||code==5.;
   if(earth){
     // Outside the boundary stones of the Colosseum a street of large basalt blocks runs round it; five stones and a piece of it still lie there.
-    vec2 away=p-ROUND.xy;
+    vec2 away=p-ROUND.xy;away=vec2(dot(away,AXIS),dot(away,vec2(-AXIS.y,AXIS.x)));
     float ring=(length(away/ROUND.zw)-1.)*43.+.30*(noise(p*1.1)-.5);
     float square=earth?romeFora(p)+3.*(noise(p*.21)-.5):0.;
     if(square>0.&&up.y>.978)return romeSlabs(vec3(.615,.582,.527),vec2(p.x*.857+p.y*.515,p.y*.857-p.x*.515),p,px,vec2(.42,1.7),.8);
@@ -114,10 +119,10 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
     block*=1.-.16*smoothstep(.62,.8,near.g+.3*grit)*sharp(.1,px)*dome;
     // Two bands polished by wheels, a cart's gauge apart, run with the street.
     float track=abs(fract(u.y/1.45+.06*broad.r)-.5)*1.45,rut=exp(-pow((track-.3)/.07,2.))*sharp(.3,px);
-    block*=1.-.17*rut;
+    block*=1.-.24*rut;
     float seam=joint(edge,.0012+.0036*noise(p*7.),px)*lines,shoulder=joint(edge,.011,px)*lines;
     vec3 fill=vec3(.195,.17,.137)*(.80+.60*near.g),sand=vec3(.345,.322,.285)*(.76+.44*near.g);
-    c=mix(block*(1.-.20*(shoulder-seam)),fill,seam*.76);
+    c=mix(block*(1.-.20*(shoulder-seam)),fill,seam*.55);
     // Seen from afar the joints and their dust only warm the grey.
     c=mix(c,mix(c,sand,.24),1.-lines);
     c=mix(c,sand*.9,dust*(.10+.30*worn*lines)*(1.-.5*rut));

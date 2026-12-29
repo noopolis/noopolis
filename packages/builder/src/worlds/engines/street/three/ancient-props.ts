@@ -11,8 +11,8 @@ import { cityPalette, type DetailPalette } from "./city-palettes.ts";
 
 interface ModelPair { readonly near: Float32Array; readonly far: Float32Array }
 
-const TIMBER = rgb("#6e4b30");
-const SHUTTER = rgb("#563822");
+/** The paint of balconies and hoods: beams, then rails and leaves. The Detailed look of Rome knows wood by it. */
+export const TIMBER = rgb("#6e4b30"), SHUTTER = rgb("#563822");
 const MARBLE = rgb("#ebe3d3");
 const TRAVERTINE = rgb("#d9ceb8");
 const STONE = rgb("#b9ae98");
@@ -132,8 +132,8 @@ export function classicalMaenianum(
   sink.props.push(prop);
 }
 
-/** Rail posts of a balcony by its length (units), 1.2 to 1.6 m apart. Every number is a model of its own, so there are few. */
-const RAIL_POSTS = [[5.7, 9], [7.3, 11], [12, 14], [Infinity, 36]] as const;
+/** Rail posts of a balcony by its length (units), mostly 1.2 to 1.9 m apart. Every number is a model of its own, so there are few. */
+const RAIL_POSTS = [[7.3, 10], [12, 14], [Infinity, 36]] as const;
 /** How far the brick vaults under a balcony come down at its brackets, and how far they rise again between two. */
 const VAULT_DROP = 0.21, VAULT_RISE = 0.17;
 // Low brick vaults from bracket to bracket, as on the corner house at Ostia and in the Via Biberatica: the arch in front, its underside.
@@ -160,8 +160,8 @@ function balconyVaults(s: BackdropSink, d: number, spans: number): void {
 export function romanBalconyParts(
   sink: BackdropSink, cx: number, y: number, cz: number, width: number, yaw: number, building: number, vaults = false,
 ): void {
-  const d = 0.36, posts = RAIL_POSTS.find(([upTo]) => width < upTo)![1];
-  const pair = cachedSingle(`roman-balcony-${posts}${vaults ? "-vaults" : ""}`, (s) => {
+  const d = 0.36, posts = RAIL_POSTS.find(([upTo]) => width < upTo)![1], arched = vaults && posts === RAIL_POSTS[0][1];
+  const pair = cachedSingle(`roman-balcony-${posts}${arched ? "-vaults" : ""}`, (s) => {
     const thin = 0.032 / (posts - 1), bracket = 0.03;
     for (let k = 0; k < posts; k++) {
       const x = -0.5 + thin + (1 - 2 * thin) * k / (posts - 1);
@@ -173,7 +173,7 @@ export function romanBalconyParts(
       s.quad([x, 0.28, 0], [x, 0.28, d], [x, 0.36, d], [x, 0.36, 0], SHUTTER, 0.74);
     }
     s.quad([-0.5, 0, 0], [0.5, 0, 0], [0.5, 0, d], [-0.5, 0, d], TIMBER, 0.52);
-    if (vaults) balconyVaults(s, d, Math.round((posts - 1) / 2.6));
+    if (arched) balconyVaults(s, d, 3);
     else for (const at of [-0.42, 0, 0.42]) for (const side of [-bracket, bracket]) {
       const x = at + side;
       s.quad([x, -0.14, 0], [x, 0, d * 0.78], [x, 0, d * 0.39], [x, 0, 0], TRAVERTINE, 0.74);

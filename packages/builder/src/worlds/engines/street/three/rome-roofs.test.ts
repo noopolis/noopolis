@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { citySolids, inFootprint, type Point2 } from "../../../shared/layout/index.ts";
-import { asMesh, CLAY_RED, CLOTH_SLACK, FINISH_OFFSET, readRoofInk, ROME_CLOTH_HUES, ROME_KERB_HUES, RoofCover } from "../../../shared/three/index.ts";
+import { asMesh, CLAY_RED, CLOTH_SLACK, FINISH_OFFSET, readRoofInk, ROME_CLOTH_HUES, ROME_KERB_HUES, ROME_TIMBER_HUES, RoofCover } from "../../../shared/three/index.ts";
 import { setRenderLook } from "../../../core/index.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { cityMap, type MapBuilding } from "../layout/city-map-data.ts";
 import { drawAwningCloth, SPREAD } from "../layout/colosseum-awning.ts";
 import { colosseumSite } from "../layout/colosseum-plan.ts";
 import { ROME_BRICK_LOOK, ROME_MARBLE_LOOK, ROME_STONES, ROME_TRAVERTINE_LOOK, ROME_TUFF_LOOK } from "../layout/skin-rome-landmarks.ts";
+import { SHUTTER, TIMBER } from "./ancient-props.ts";
 import { heightAt, shellOf } from "./city-backdrop-buildings.ts";
 import { BackdropSink, rgb, type Point3 } from "./city-backdrop-sink.ts";
 import { detailedRome, drawRomanRoof, keepsTerrace, laySlopes, MOST_RISE, romanRoof } from "./rome-roofs.ts";
@@ -78,6 +79,13 @@ describe("the roofs of Rome in the Detailed look", () => {
     for (const [i, [r, g, b]] of [kerb, kerbFace].entries()) {
       expect(r / g).toBeCloseTo(ROME_KERB_HUES[i]![0], 4);
       expect(b / g).toBeCloseTo(ROME_KERB_HUES[i]![1], 4);
+    }
+  });
+
+  it("knows the wood of balconies and hoods by its hue", () => {
+    for (const [i, [r, g, b]] of [TIMBER, SHUTTER].entries()) {
+      expect(r / g).toBeCloseTo(ROME_TIMBER_HUES[i]![0], 4);
+      expect(b / g).toBeCloseTo(ROME_TIMBER_HUES[i]![1], 4);
     }
   });
 

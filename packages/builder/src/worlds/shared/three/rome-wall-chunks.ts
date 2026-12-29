@@ -183,6 +183,8 @@ vec3 romeModel(vec3 c, vec3 p, vec3 N) {
     return beam < .03 ? wood * 1.35 : wood * (.75 + .25 * smoothstep(.03, .10, beam));
   }
   if (N.y > .6 && romeGreen(c)) return romeLawn(p);
+  // The underside of a brick vault.
+  if (N.y < -.3 && fp < .34 && luma > .30 && c.r > c.g * 1.24 && c.r > c.b * 1.5) return romeBrick(c, vec2(romeAcross(p, N), abs(N.z) > abs(N.x) * 1.07 ? p.z : p.x), 7., fp) * .9;
   if (romeKerb(c)) {
     float along = dot(p.xz, abs(N.x) > abs(N.z) ? vec2(0., 1.) : vec2(1., 0.)), stone = floor(along / .38);
     return c * vec3(.50, .50, .515) * (.86 + .18 * hash(vec2(stone, 7.)) + .30 * texture(ancientTile, p.xz * .24 + p.y).g - .15);
