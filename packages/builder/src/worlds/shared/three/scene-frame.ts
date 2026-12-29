@@ -231,8 +231,8 @@ export interface GroundCut {
   cap?: Vertices | null | undefined;
   pool?: Pool | undefined;
 }
-/** Water in a hole of the ground: a sheet in the corners of a hilly ground, and how far it is moved up or down. */
-export interface Pool { readonly vertices: Vertices; readonly lift: number }
+/** Water in a hole of the ground: a sheet in the corners of a hilly ground, how far it is moved up or down, and how much of its bed an eye straight above sees (0 to 1). */
+export interface Pool { readonly vertices: Vertices; readonly lift: number; readonly clear?: number }
 
 // What the water shows of the moment: its clock in seconds (its ripples drift by it) and the boats on it, four floats
 // each (x, z and the way it heads, x and z), whose wakes it draws.

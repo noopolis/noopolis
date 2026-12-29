@@ -4,8 +4,8 @@
 // (ground-shader.ts). Every lit surface reads the map's baked night light (light-chunks.ts). Draw order is
 // the frame's order, so every material is opaque to three.js and blends through CustomBlending.
 import {
-  AlwaysDepth, AlwaysStencilFunc, CustomBlending, DoubleSide, EqualDepth, EqualStencilFunc, FrontSide, GLSL3, KeepStencilOp, LessEqualDepth,
-  NoBlending, NotEqualStencilFunc, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, ReplaceStencilOp, SrcAlphaFactor,
+  AlwaysDepth, AlwaysStencilFunc, ConstantAlphaFactor, CustomBlending, DoubleSide, EqualDepth, EqualStencilFunc, FrontSide, GLSL3, KeepStencilOp, LessEqualDepth,
+  NoBlending, NotEqualStencilFunc, OneFactor, OneMinusConstantAlphaFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, ReplaceStencilOp, SrcAlphaFactor, ZeroFactor,
   type BufferGeometry, type ShaderMaterialParameters, type Texture, type WebGLRenderer,
 } from "three";
 import { ancientTexture } from "./ancient-texture.ts"; import { POMPEII_DETAILED } from "./ancient-ground-chunks.ts";
@@ -25,8 +25,7 @@ import type { LayerDraw, OpenWindows, SceneLighting, WaterFrame } from "./scene-
 import { OpenWindowTexture } from "./open-window-texture.ts";
 import { ROOM_LIGHTS, roomLightOf, type RoomLight } from "./room-light.ts"; import { WAKES } from "./water-chunks.ts";
 import { ModelSurfaces, surfaceFragment } from "./model-surfaces.ts";
-import { anchorLod } from "./lod-mask.ts";
-import { FadedMaterialPool } from "./faded-material-pool.ts";
+import { anchorLod } from "./lod-mask.ts"; import { FadedMaterialPool } from "./faded-material-pool.ts";
 import { qualityProfile } from "./quality.ts";
 import type { LightTexture } from "./lamp-field.ts";
 import { cinematicLighting } from "../../core/index.ts";
@@ -192,8 +191,10 @@ export class SceneMaterials {
       side: DoubleSide, transparent: false, blending: NoBlending, stencilWrite: true, ...state,
     });
   }
-  groundTerrain(detailed = false): RawShaderMaterial {
-    return this.cached(detailed ? "ground-terrain/detailed" + this.night(true) : "ground-terrain", () => new RawShaderMaterial({
+  /** Water of a pool: the ground's own, with `seen` (0 to 1) of what was drawn under it left to see. */
+  pool(detailed: boolean, seen: number): RawShaderMaterial { return Object.assign(this.groundTerrain(detailed, "/pool"), { blending: CustomBlending, blendSrc: ConstantAlphaFactor, blendDst: OneMinusConstantAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor, blendAlpha: 1 - seen }); }
+  groundTerrain(detailed = false, use = ""): RawShaderMaterial {
+    return this.cached((detailed ? "ground-terrain/detailed" + this.night(true) : "ground-terrain") + use, () => new RawShaderMaterial({
       vertexShader: groundTerrainVertexShader,
       fragmentShader: detailed ? groundTerrainDetailedFragmentShader : groundTerrainFragmentShader,
       glslVersion: GLSL3, defines: this.defines(detailed),

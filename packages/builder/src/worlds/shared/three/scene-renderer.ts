@@ -212,7 +212,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     opacity(draw.alpha, parts, bodies.draw(people.others(draw.bodies)), draw.indoor, draw.shadeless);
     if (draw.alpha >= 1 && draw.shadowSpans?.length) castLayerSpans(floors.ranges(draw.vertices, draw.shadowSpans, part), casters);
   }
-  const pool = (cavity: Vertices, { vertices, lift }: Pool): void => { emit(whole(cavity), materials.stencilMask(0)); emit(models.get(vertices, terrainGroundLayout).range(0, vertices.length / terrainGroundFloats), materials.groundTerrain(detailedLook), false, street.makeTranslation(0, lift, 0)); };
+  const pool = (cavity: Vertices, { vertices, lift, clear = 0 }: Pool, steep: number): void => { emit(whole(cavity), materials.stencilMask(0)); emit(models.get(vertices, terrainGroundLayout).range(0, vertices.length / terrainGroundFloats), materials.pool(detailedLook, clear * Math.min(1, Math.max(0, steep * 1.5 - .15))), false, street.makeTranslation(0, lift, 0)); };
   function moving(alpha: number, items: readonly BodyInstance[]): void { if (alpha > 0 && items.length) opacity(alpha, [], bodies.draw(people.others(items))); }
   function opacity(alpha: number, parts: readonly BufferGeometry[], instanced: readonly BufferGeometry[], indoor = false, shadeless = false): void {
     const passes: readonly ModelPass[] = alpha >= 1 ? ["solid"] : ["depth", "blend"];
@@ -308,7 +308,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const dotMesh = frame.dots && frame.dots.count > 0 ? dots.prepare(frame.dots, frame.view, frame.reach, frame.lighting, cel ? null : visibility.active) : null;
       if (dotMesh) overlay.push(dotMesh);
       for (const section of frame.layers) layer(section);
-      if (frame.groundCut?.pool) pool(frame.groundCut.cavity, frame.groundCut.pool);
+      if (frame.groundCut?.pool) pool(frame.groundCut.cavity, frame.groundCut.pool, fy);
       const casterSig = `${tileSig}:${casters.length}:${layerSpanSig(frame.base?.spans, frame.base?.shadowSpans)}:${layersSig(frame.layers)}:${trees.generation}:${props.generation}`;
       const deferShadow = uploadedTiles || (!!frame.backdrop && frame.backdrop.tiles.length === 0);
       const extraShadows = [...(cinematicLighting() ? people.prepare() : []), ...landmarks.shadowObjects(frame.landmarkModels)];
