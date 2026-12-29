@@ -6,7 +6,7 @@ import { lineIndex } from "../src/worlds/engines/street/layout/city-map-plane.ts
 import type { Point2 } from "../src/worlds/shared/layout/index.ts";
 import { boxOf, type Rings } from "./city-map-bake-survey-geometry.ts";
 
-const CELL = .5;
+export const CELL = .5;
 /** Holes and corners between carriageways up to twice this wide are road too (m). */
 const CLOSE = 3;
 /** How far a piece reaches under the survey's areas and the houses beside it (cells), and its smallest size (cells). */
@@ -52,7 +52,7 @@ function distances(cells: Uint8Array, across: number, from: (cell: number) => bo
   return out;
 }
 
-const smooth = (ring: Point2[]): Point2[] => {
+const smooth = (ring: Point2[], off: number): Point2[] => {
   let points = ring.map((a, i): Point2 => { const b = ring[(i + 1) % ring.length]!; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; });
   for (let pass = 0; pass < 4; pass++) points = points.map((p, i): Point2 => {
     const a = points.at(i - 1)!, b = points[(i + 1) % points.length]!;
@@ -63,10 +63,10 @@ const smooth = (ring: Point2[]): Point2[] => {
     const a = points[from]!, b = points[to % points.length]!, length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     let far = 0, at = -1;
     for (let i = from + 1; i < to; i++) {
-      const p = points[i]!, off = length > .01 ? Math.abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / length : Math.hypot(p[0] - a[0], p[1] - a[1]);
-      if (off > far) [far, at] = [off, i];
+      const p = points[i]!, gap = length > .01 ? Math.abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / length : Math.hypot(p[0] - a[0], p[1] - a[1]);
+      if (gap > far) [far, at] = [gap, i];
     }
-    return far > .27 ? [...simple(from, at), ...simple(at, to)] : [a];
+    return far > off ? [...simple(from, at), ...simple(at, to)] : [a];
   };
   return [...simple(0, half), ...simple(half, points.length)];
 };
@@ -92,11 +92,11 @@ function* piecesOf(inside: Inside, across: number, down: number): Generator<{ ce
   }
 }
 
-/** The outlines of a mask's pieces, each with its holes, smoothed; the smallest pieces go. */
-function outlines(inside: Inside, across: number, down: number): Rings[] {
+/** The outlines of a mask's pieces in metres, each with its holes, smoothed to within `off`; pieces of fewer cells than `least` go. */
+export function outlines(inside: Inside, across: number, down: number, off = .27, least = LEAST): Rings[] {
   const found: Rings[] = [];
   for (const { cells, sides } of piecesOf(inside, across, down)) {
-    if (cells.length < LEAST) continue;
+    if (cells.length < least) continue;
     // The sides as edges with the piece on their right, by the corner they start from.
     const edges = new Map<number, number>();
     for (const [c, r, side] of sides) {
@@ -117,7 +117,7 @@ function outlines(inside: Inside, across: number, down: number): Rings[] {
         ring.push([key % (across + 1) * CELL, Math.floor(key / (across + 1)) * CELL]);
         key += [1, across + 1, -1, -across - 1][side]!;
       } while (key !== start);
-      const soft = smooth(ring);
+      const soft = smooth(ring, off);
       if (soft.length > 2) rings.push(soft);
     }
     rings.sort((a, b) => Math.abs(signedArea(b)) - Math.abs(signedArea(a)));
@@ -126,22 +126,26 @@ function outlines(inside: Inside, across: number, down: number): Rings[] {
   return found;
 }
 
+const clamp = (v: number, most: number): number => Math.max(0, Math.min(most, v));
+
+/** Calls `each` for every cell of a raster whose middle lies in an area. */
+export function fillCells(rings: Rings, across: number, down: number, each: (cell: number) => void): void {
+  const [, , near, far] = boxOf(rings[0]!);
+  for (let row = clamp(Math.ceil(near / CELL - .5), down); row < down && (row + .5) * CELL <= far; row++) {
+    const z = (row + .5) * CELL, cuts: number[] = [];
+    for (const ring of rings) ring.forEach((a, i) => {
+      const b = ring[(i + 1) % ring.length]!;
+      if (a[1] > z !== b[1] > z) cuts.push(a[0] + (z - a[1]) / (b[1] - a[1]) * (b[0] - a[0]));
+    });
+    cuts.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < cuts.length; k += 2)
+      for (let c = clamp(Math.ceil(cuts[k]! / CELL - .5), across), end = clamp(Math.ceil(cuts[k + 1]! / CELL - .5), across); c < end; c++) each(row * across + c);
+  }
+}
+
 export function fillGaps(world: GapWorld): Gaps {
   const across = Math.ceil(world.width / CELL), down = Math.ceil(world.depth / CELL), cells = new Uint8Array(across * down);
-  const clamp = (v: number, most: number): number => Math.max(0, Math.min(most, v));
-  const lay = (rings: Rings, bit: number): void => {
-    const [, , near, far] = boxOf(rings[0]!);
-    for (let row = clamp(Math.ceil(near / CELL - .5), down); row < down && (row + .5) * CELL <= far; row++) {
-      const z = (row + .5) * CELL, cuts: number[] = [];
-      for (const ring of rings) ring.forEach((a, i) => {
-        const b = ring[(i + 1) % ring.length]!;
-        if (a[1] > z !== b[1] > z) cuts.push(a[0] + (z - a[1]) / (b[1] - a[1]) * (b[0] - a[0]));
-      });
-      cuts.sort((a, b) => a - b);
-      for (let k = 0; k + 1 < cuts.length; k += 2)
-        for (let c = clamp(Math.ceil(cuts[k]! / CELL - .5), across), end = clamp(Math.ceil(cuts[k + 1]! / CELL - .5), across); c < end; c++) cells[row * across + c]! |= bit;
-    }
-  };
+  const lay = (rings: Rings, bit: number): void => fillCells(rings, across, down, (cell) => { cells[cell]! |= bit; });
   // A line as wide as given: every cell nearer than that to it.
   const draw = (line: readonly Point2[], reach: number, bit: number): void => {
     for (let i = 0; i + 1 < line.length; i++) {
