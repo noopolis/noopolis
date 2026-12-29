@@ -1,7 +1,7 @@
 import { openingDaylight, sceneLayout, type Society } from "@noopolis/model";
 import { placeBounds, streetNavigation } from "../../../shared/layout/index.ts";
 import { bodyCrowns, cutawayBuilder, preloadAmsterdamStreetAssets, preloadStreetKit, qualityProfile, renderRatio, robotBodyFrame, type WarmHints } from "../../../shared/three/index.ts";
-import { liveBodyLooks, renderLook, type WorkSteps } from "../../../core/index.ts";
+import { chosenLook, liveBodyLooks, type WorkSteps } from "../../../core/index.ts";
 import { loadStreetIndex } from "../layout/city-street-tiles.ts";
 import { ancientFinishes } from "../layout/ancient-finishes.ts";
 import { waterLevel } from "../layout/city-canal-level.ts";
@@ -25,7 +25,7 @@ import type { StreetUi } from "./street-view-types.ts";
 export const streetFurniture = (layout: string, artSet?: string): Promise<void> | undefined => {
   const family = streetFamily(layout) || streetFamily(artSet);
   if (!family) return undefined;
-  return family === "amsterdam" && renderLook() === "detailed"
+  return family === "amsterdam" && chosenLook() === "detailed"
     ? Promise.all([preloadStreetKit(), preloadAmsterdamStreetAssets(), loadStreetIndex("amsterdam")]).then(() => {})
     : preloadStreetKit();
 };
@@ -85,7 +85,7 @@ export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElem
     yield;
     painter.prepare(space.clientWidth, space.clientHeight, renderRatio());
     const warm = painter.warm(warmHintsFor(project));
-    const faces = roofs.load();
+    const faces = chosenLook() ? roofs.load() : undefined;
     if (layoutReady) yield layoutReady;
     const city = yield* scene;
     if (faces) yield* roofs.dressInSteps(city);

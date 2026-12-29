@@ -1,8 +1,8 @@
 // A real-map scene's surveyed roofs (layout/city-map-real-roofs.ts), kept to the Detailed look: their file loads when
 // that look opens the scene or is switched on, the scene's backdrop is then drawn from the roofed map, and both go
 // again with the look. A city without surveyed roof faces, and every other look, loads and changes nothing.
-import { decodeSteps, renderLook, type Steps, type WorkSteps } from "../../../core/index.ts";
-import type { Backdrop, CityMesh } from "../../../shared/three/index.ts";
+import { chosenLook, decodeSteps, renderLook, type Steps, type WorkSteps } from "../../../core/index.ts";
+import { zoomDetail, type Backdrop, type CityMesh } from "../../../shared/three/index.ts";
 import type { RealRoofsFile } from "../layout/city-map-roof-parts.ts";
 import { loadCityRoofFaces } from "#city-maps";
 import { findCityById } from "../layout/city-registry.ts";
@@ -22,6 +22,7 @@ const leaveOut = ({ mesh, monuments }: RoofedScene, hidden: boolean): void => {
 export interface RealRoofs {
   /** Starts loading what the look needs, if anything. */
   load(): Promise<unknown> | undefined;
+  approach(scene: RoofedScene, canvas: HTMLCanvasElement, scale: number, signal: AbortSignal, draw: () => void): void;
   /** Gives the scene the backdrop its look draws, a little each frame; true when that changed it. */
   dress(scene: RoofedScene): Promise<boolean>;
   /** The same as a part of the scene's opening. */
@@ -30,13 +31,13 @@ export interface RealRoofs {
 
 export function realRoofs(cityId: string): RealRoofs {
   const known = !!findCityById(cityId)?.definition.map.roofFaces;
-  let file: Promise<RealRoofsFile | undefined> | undefined, plain: Backdrop | undefined;
+  let file: Promise<RealRoofsFile | undefined> | undefined, plain: Backdrop | undefined, asked = false;
   const load = (): Promise<RealRoofsFile | undefined> | undefined =>
     // Without its file (offline, a lost connection) the scene keeps the roofs of the other looks.
     known && renderLook() === "detailed" ? file ??= loadCityRoofFaces(cityId).catch(() => undefined) : undefined;
   function* put(scene: RoofedScene, faces: RealRoofsFile | undefined): WorkSteps<boolean> {
     if (!faces || renderLook() !== "detailed") {
-      file = undefined;
+      file = undefined; asked = false;
       if (!plain) return false;
       [scene.mesh.backdrop, plain] = [plain, undefined];
       leaveOut(scene, false);
@@ -44,15 +45,22 @@ export function realRoofs(cityId: string): RealRoofs {
     }
     if (plain || !scene.mesh.backdrop || !scene.roofed) return false;
     const roofed = yield* scene.roofed(faces);
+    const stream = !chosenLook();
+    if (stream) while (roofed.tiles.prepare && !roofed.tiles.prepare()) yield;
     // The look may have changed on the way, or another call may have put the roofs on.
     if (plain || renderLook() !== "detailed") return false;
     plain = scene.mesh.backdrop;
-    scene.mesh.backdrop = roofed;
+    scene.mesh.backdrop = stream ? { ...roofed, refines: plain.tiles } : roofed;
     leaveOut(scene, true);
     return true;
   }
   return {
     load,
+    approach(scene, canvas, scale, signal, draw) {
+      if (!known || asked || plain || !scene.roofed || chosenLook() || !zoomDetail(canvas, scale)) return;
+      asked = true;
+      void this.dress(scene).then(changed => { if (changed && !signal.aborted) draw(); });
+    },
     dress: async (scene) => decodeSteps(put(scene, await load())),
     *dressInSteps(scene) {
       const loading = load();

@@ -295,3 +295,18 @@ it("keeps the ground while district detail loads, reuses it on a turn and frees 
   expect(draw(false, 120).released.map(t => t.level)).toEqual([1]);
   expect(draw(false).tiles.map(t => t.level)).toEqual([0]);
 });
+
+it("keeps the previous roof on screen until the full replacement is ready", () => {
+  const built: string[] = [], view = plan(4, 50, 50);
+  const old = level("plain", 100, 0, built), next = level("real", 100, 0, built);
+  const tiles = new MapTiles(square([old]));
+  tiles.frame(view);
+  const before = tiles.frame(view).tiles[0]!;
+  tiles.refine(square([next]));
+  expect(tiles.frame(view).tiles[0]).toBe(before);
+  const ready = tiles.frame(view);
+  expect(ready.tiles).toHaveLength(1);
+  expect(ready.tiles[0]).not.toBe(before);
+  expect(ready.released).toContain(before);
+  expect(built).toEqual(["plain:0,0", "real:0,0"]);
+});

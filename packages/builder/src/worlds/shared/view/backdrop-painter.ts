@@ -64,9 +64,12 @@ export function backdropPainter(): BackdropPainter {
         photoReady = new Set();
         trees = picked = null;
         plant = backdrop?.trees ? backdrop : null;
-        if (tiles) released.push(...tiles.clear());
+        if (tiles && backdrop?.refines === tiles.source) tiles.refine(backdrop.tiles);
+        else {
+          if (tiles) released.push(...tiles.clear());
+          tiles = backdrop && new MapTiles(backdrop.tiles, { fade: isSoftwareWebGl() ? 0 : LOD_FADE, drainIdle: isSoftwareWebGl() });
+        }
         source = backdrop;
-        tiles = backdrop && new MapTiles(backdrop.tiles, { fade: isSoftwareWebGl() ? 0 : LOD_FADE, drainIdle: isSoftwareWebGl() });
         ghostKey = askedKey = "";
         lines = null;
       }

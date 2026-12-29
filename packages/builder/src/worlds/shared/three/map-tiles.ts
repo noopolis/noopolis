@@ -91,10 +91,10 @@ const LEVEL = 1 << 22;
 const FOOTPRINT_TILES = 4096;
 
 export class MapTiles {
-  readonly source: TileSource;
+  private current: TileSource;
+  get source(): TileSource { return this.current; }
   private budget: number;
-  private readonly slice: number;
-  private readonly idle: number;
+  private readonly slice: number; private readonly idle: number;
   private readonly drainIdle: boolean;
   private readonly now: () => number;
   private readonly resident = new Map<number, Resident>();
@@ -113,14 +113,12 @@ export class MapTiles {
   private yielded = false;
   private boxGeneration = 0;
   private frameNumber = 0;
-  private total = 0;
-  private waiting = 0;
-  private builds = 0;
+  private total = 0; private waiting = 0; private builds = 0;
   // The longest and the typical (running average) tile build, in milliseconds.
   private worst = 0; private typical = 0;
 
   constructor(source: TileSource, { budget = 3_500_000, slice = 4, idle = 300, fade = 0, drainIdle = false, now = () => globalThis.performance.now() }: TileOptions = {}) {
-    this.source = source;
+    this.current = source;
     this.budget = budget;
     this.slice = slice;
     this.idle = idle;
@@ -134,8 +132,12 @@ export class MapTiles {
     this.fades = fade > 0 ? new TileFades<MapTile>(fade, (key) => Math.floor(key / LEVEL), source.levels) : null;
   }
 
-  get pending(): number {
-    return this.waiting;
+  get pending(): number { return this.waiting; }
+  // Surveyed roofs use the same grid. Keep drawing each tile until its replacement is complete.
+  refine(prepared: TileSource): void {
+    this.current = prepared;
+    this.boxGeneration = NaN;
+    for (const key of this.resident.keys()) this.stale.add(key);
   }
 
   stats(): TileStats {
@@ -227,7 +229,7 @@ export class MapTiles {
       }
     });
     // Before the rest: what stands beside a tile that came with the change must fit it.
-    first.unshift(...[...this.stale].filter((key) => drawn.has(key)));
+    first.unshift(...[...drawn.keys()].filter((key) => this.stale.has(key)));
     // Camera tiles and their stand-ins take priority. Extra casters share the cache and build
     // budget, but never participate in camera LOD, crossfades, reflections or occlusion.
     if (sun && this.total > this.budget && (first.length || later.length)) this.evict(frame, released);
@@ -320,9 +322,7 @@ export class MapTiles {
     return this.ready;
   }
 
-  // Drops the tiles left undrawn too long, then the least recently drawn ones not in this frame until the set fits;
-  // true when it still does not, and then the frame builds no more (the tiles in view overrun the budget by at most
-  // the last one built). Tiles of a level that stands in for another are kept.
+  // Drop idle tiles first, then least recently used tiles. Keep visible tiles and stand-ins.
   private evict(frame: number, released: MapTile[]): boolean {
     if (this.total <= this.budget && frame % 30) return false;
     const old = [...this.resident].filter(([key, held]) => held.used < frame && !this.pinned.has(Math.floor(key / LEVEL)))
