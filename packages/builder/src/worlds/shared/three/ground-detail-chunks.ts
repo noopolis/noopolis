@@ -35,6 +35,7 @@ vec3 streetColour(vec3 c,float code){
 }
 // In summer photos a lawn in the sun is about nine tenths as light as the road beside it, and not a pure green.
 vec3 lawnLight(float ancient){return ancient<.5?vec3(.64,.55,.68):vec3(1.);}
+uniform float detailAmount;
 uniform highp sampler2DArray detailAlb;
 uniform highp sampler2DArray detailNrm;
 uniform vec3 viewFront;
@@ -46,6 +47,7 @@ vec3 sampleGroundSurface(
 ) {
   outN = vec3(0.0, 1.0, 0.0);
   outRough = 0.85;
+  obs *= detailAmount;
   if (obs <= 0.001 || (code > 0.5 && code < 1.5) || (code > 15.5 && code < 17.5)) return baseColor;
   float layer = -1.0;
   float tile = 1.6;
@@ -80,7 +82,7 @@ vec3 sampleGroundSurface(
   // Rotate local laying-frame normal back to world XZ.
   vec2 wxz = vec2(nxy.x * grain.x - nxy.y * grain.y, nxy.x * grain.y + nxy.y * grain.x);
   outN = normalize(vec3(wxz.x, 1.0, wxz.y));
-  outRough = nrm.z;
+  outRough = mix(outRough, nrm.z, detailAmount);
   float cavity = mix(1.0, nrm.w, 0.50 * obs);
   return baseColor * mix(vec3(1.0), modAlb, albWeight * obs) * cavity;
 }

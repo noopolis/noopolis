@@ -241,7 +241,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const look = renderLook(), isPixel = look === "pixel", cel = celShadingFor(look), overlay = isPixel || cel ? sharp : list;
       detailedLook = look === "detailed";
       const isAmsDetail = detailedLook && Boolean(frame.backdrop?.amsterdamSurface);
-      materials.detailWith(looks.texturesFor(look));
+      materials.detailWith(looks.texturesFor(look, frame.view.scale), looks.surfaceAmount, detailedLook);
       camera.set(frame.view, frame.reach);
       const [fx, fy, fz] = frame.view.front, flat = Math.hypot(fx, fz) || 1;
       materials.begin(frame.lighting, [-fx / flat, -fz / flat], Math.atan2(fy, Math.hypot(fx, fz)), frame.view.front, frame.view.perspective?.eye);
@@ -383,7 +383,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     uploadFloor(vertices) { return floors.prepare(vertices, part => models.retain(part), part => this.upload(part)); },
     warmAncient() { materials.warmAncient(renderer); },
     // A band the last frame did not take up or a deferred shadow pass waits for the next frame.
-    uploading: () => light.pending() || sun.pending() || materials.paintingsPending() || canal.pending() || (detailedLook && materials.photoFacadesPending()),
+    uploading: () => looks.streaming || light.pending() || sun.pending() || materials.paintingsPending() || canal.pending() || (detailedLook && materials.photoFacadesPending()),
     memory: () => surface.memory(),
     characters: () => people.drawn(),
     landmarkReady: (id: string) => landmarks.ready(id),

@@ -5,13 +5,14 @@
 // draws the scene into its own target and lays it on the canvas in one pass (cel-post.ts); over the pixel look it
 // switches the pixel quantize pass to its cel variant. With cel shading off neither runs nor allocates anything.
 import { Vector2, type Material, type Matrix4, type WebGLRenderer } from "three";
-import { celShadingFor, cinematicLighting, type RenderLook } from "../../core/index.ts";
+import { celShadingFor, chosenLook, cinematicLighting, type RenderLook } from "../../core/index.ts";
 import type { AxisView } from "./axis-camera.ts";
 import type { ExposureContext } from "./auto-exposure.ts";
 import { CelPostPass } from "./cel-post.ts";
 import { CinematicPostPass } from "./cinematic-post.ts";
 import { DetailedPostPass } from "./detailed-post.ts";
 import { generateDetailedTextures, type DetailedTextures } from "./detailed-textures.ts";
+import { zoomDetail } from "./quality.ts";
 import { glowStrength, NightGlowPass } from "./night-glow.ts";
 import { PixelPostPass, type SnappedPixelView } from "./pixel-post.ts";
 import type { SceneMaterials } from "./scene-material.ts";
@@ -28,6 +29,11 @@ export class LookPipeline {
   private readonly renderer: WebGLRenderer;
   private disposed = false;
   private textures: DetailedTextures | null = null;
+  private loading = false;
+  private arrived = -Infinity;
+  private amount = 0;
+  get surfaceAmount(): number { return this.amount; }
+  get streaming(): boolean { return this.loading || (this.textures !== null && this.amount < 1); }
   private detailed: DetailedPostPass | null = null;
   private pixel: PixelPostPass | null = null;
   private glow: NightGlowPass | null = null;
@@ -61,22 +67,33 @@ export class LookPipeline {
     return base;
   }
 
-  async warmTextures(look: RenderLook): Promise<void> {
-    if (look !== "detailed" || this.textures || this.disposed) return;
+  async warmTextures(look: RenderLook, stream = false): Promise<void> {
+    if (look !== "detailed" || this.loading || this.textures || this.disposed || (!stream && !chosenLook())) return;
+    this.loading = true;
     try {
       const { loadDetails } = await import("./basis-details.ts");
       const maps = await loadDetails(this.renderer);
       if (this.disposed || this.textures) maps.dispose();
       else this.textures = maps;
     } catch {
-      // Synchronous paints and unavailable workers can still synthesize these maps on the GPU.
+      // Blocked workers use the existing procedural fallback when the maps are needed.
+      if (stream && !this.disposed && !this.textures) this.textures = generateDetailedTextures(this.renderer);
+    } finally {
+      this.loading = false;
+      if (stream) this.arrived = performance.now();
     }
   }
 
-  /** Texture arrays are needed only when the detailed look is active. */
-  texturesFor(look: RenderLook): DetailedTextures | null {
-    if (look !== "detailed") return null;
+  /** Keep the film tone and base colours while the complete albedo and normal pair arrives. */
+  texturesFor(look: RenderLook, scale: number): DetailedTextures | null {
+    if (look !== "detailed") { this.amount = 1; return null; }
+    if (!this.textures && !chosenLook()) {
+      if (!this.loading && zoomDetail(this.renderer.domElement, scale)) void this.warmTextures(look, true);
+      this.amount = 0;
+      return null;
+    }
     this.textures ??= generateDetailedTextures(this.renderer);
+    this.amount = Math.min(1, (performance.now() - this.arrived) / 220);
     return this.textures;
   }
 
