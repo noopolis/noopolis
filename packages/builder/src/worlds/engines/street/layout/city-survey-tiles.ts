@@ -66,6 +66,11 @@ export function surveyTile(city: string, column: number, row: number, far = fals
   return kept.tile.areas.length ? kept.tile : undefined;
 }
 
+/** The city's tiles that are in and draw a survey. */
+export function* surveyTilesIn(city: string): Generator<readonly [string, CitySurveyTile]> {
+  for (const [key, { tile }] of tiles) if (tile.areas.length && key.startsWith(city + ":")) yield [key, tile];
+}
+
 /** The simulation's stops the city's tiles draw in their own place, once its index is in. */
 export const surveyStops = (city: string): ReadonlySet<string> | undefined => indexes.get(city)?.stops;
 
