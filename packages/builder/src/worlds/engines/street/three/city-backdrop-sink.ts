@@ -13,6 +13,9 @@ export const rgb = (hex: string): Rgb => {
   return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 };
 
+/** The colour as hex. */
+export const hex = (color: Rgb): string => "#" + color.map((c) => Math.round(c * 255).toString(16).padStart(2, "0")).join("");
+
 // A stable pseudo-random integer from a number, for variation without Math.random.
 export const hashOf = (n: number): number => {
   let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b);

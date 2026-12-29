@@ -7,11 +7,14 @@ import { liveBodyLooks, skins, finishSteps, type WorkSteps } from "../../../core
 import { cityBackdrop, shellPaint } from "./city-backdrop.ts";
 import { collectLandmarkNightEffectsInSteps, type DrawnLandmarkEffect } from "./city-landmark-effects.ts";
 import { collectVenueMeshes, type DrawnVenueMeshes } from "./pompeii-venue-meshes.ts";
+import { amsterdamHall } from "./amsterdam-train-hall.ts";
 import { trainShedBodies, trainShedBodiesInSteps } from "./city-train-sheds.ts";
 import { birHakeimHall } from "./station-place-paris.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { cityOverview, loadCityPage, workingPageKeys } from "../layout/city-paged.ts";
 import { pagedBackdrop } from "./city-paged-backdrop.ts";
+import { withRealRoofsInSteps } from "../layout/city-map-real-roofs.ts";
+import type { RoofedScene } from "./street-real-roofs.ts";
 import { hasLandmarkNightEffects, mapLandmark } from "../layout/city-map-landmarks.ts";
 import { mapVisits, type MapVisits } from "../layout/city-map-visit.ts";
 import { withPompeiiDomusVisits } from "../layout/pompeii-house-cutaway.ts";
@@ -30,6 +33,9 @@ export type DrawnStreetScene = StreetScene<CityMesh> & {
   landmarkEffects?: DrawnLandmarkEffect[];
   // Scheduled venue meshes (Pompeii's theatre awning), drawn by the clock.
   venueMeshes?: DrawnVenueMeshes;
+  // The backdrop under the map's surveyed roofs (street-real-roofs.ts).
+  roofed?: RoofedScene["roofed"];
+  monuments?: RoofedScene["monuments"];
   // Draws the map around the scene anew when an authored station hall comes or goes (a look change, a file that fails).
   refresh?: () => void;
 };
@@ -59,6 +65,16 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
       ? pagedBackdrop(base, map, { city, overview, working: workingPageKeys(city), loadPage: (key) => loadCityPage(city, key) })
       : base;
     const backdrop = cityBackdrop(map, skip, options);
+    if (!overview) drawn.roofed = function* (file) {
+      const roofed = yield* withRealRoofsInSteps(map, file);
+      yield;
+      // The churches and public buildings of the scene stand in their surveyed form too: the map draws them.
+      const own = [...drawn.mapMonuments ?? []].filter(([, { index }]) => roofed.buildings[index]?.roofModel);
+      drawn.monuments = new Set(own.map(([, { first }]) => first));
+      const surveyed = new Set(own.flatMap(([, { index }]) => [index, ...roofed.buildings[index]!.parts ?? []]));
+      return cityBackdrop(roofed, new Set([...skip].filter((index) => !surveyed.has(index))),
+        { ...options, interiors: new Map([...drawn.mapInteriors ?? [], ...own.map(([id, { index }]) => [id, index] as const)]) });
+    };
     if (backdrop.extent) drawn.panBounds = [...backdrop.extent];
     // A close opening frame sets the initial zoom. Dragging can still reach the mapped streets.
     else if (drawn.frame && !drawn.mapArea) drawn.panBounds = [...map.bounds];
@@ -69,6 +85,15 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
         const stands = !!birHakeimHall(map);
         if (stands === hall) return;
         hall = stands;
+        drawn.mesh.backdrop = around(cityBackdrop(map, skip, options));
+        drawn.sheds = trainShedBodies(map);
+      };
+    }
+    if (city === "amsterdam") {
+      let own = amsterdamHall(map);
+      drawn.refresh = () => {
+        if (own === amsterdamHall(map)) return;
+        own = !own;
         drawn.mesh.backdrop = around(cityBackdrop(map, skip, options));
         drawn.sheds = trainShedBodies(map);
       };

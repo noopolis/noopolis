@@ -274,3 +274,15 @@ vec3 interiorWindow(
 }
 
 export const facadeInteriorChunk = facadeInteriorChunkFor(false);
+
+/** Cuts the pane of an opened window out of its wall. */
+export const openWindowChunk = `  // A window someone has opened, its leaves drawn swung out: the lit room drawn behind it shows through, bars and all.
+  if(openArea.w>0.&&k>.5&&k<32.5&&clear>.6){
+    vec2 g=(point.xz-openArea.xy)/openArea.z;
+    if(min(g.x,g.y)>=0.&&max(g.x,g.y)<openArea.w){
+      vec4 b=floor(texelFetch(openGrid,ivec2(g),0)*255.+.5);
+      float s=k-1.,c=floor(s/8.),v=c<.5?b.x:c<1.5?b.y:c<2.5?b.z:b.w;
+      if(mod(floor(v/exp2(mod(s,8.))),2.)>.5) discard;
+    }
+  }
+`;

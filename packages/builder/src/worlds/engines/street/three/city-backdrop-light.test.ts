@@ -1,7 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { pinLook } from "../../../core/index.ts";
 import { cityMap, type CityMap, type MapBuilding } from "../layout/city-map-data.ts";
-import type { LightMap } from "../../../shared/three/index.ts";
+import { provideStreetIndex, provideStreetTile, resetStreetTiles } from "../layout/city-street-tiles.ts";
+import { STREET_ASSET_KINDS } from "../layout/city-map-street.ts";
+import type { CitySurveyTile } from "../layout/city-map-survey.ts";
+import { layPart, type LampField, type LightMap } from "../../../shared/three/index.ts";
 import { LAMP_HEAD, RED_WINDOW, bakeLight } from "./city-backdrop-light.ts";
+
+const survey = vi.hoisted(() => ({ tiles: [] as [string, unknown][] }));
+vi.mock("./city-survey.ts", async (original) => ({ ...await original<object>(), surveyedTiles: () => survey.tiles as [string, CitySurveyTile][] }));
 
 const real = cityMap("amsterdam");
 // A house whose outline runs counter-clockwise, its front edge (0) facing -z.
@@ -99,5 +106,61 @@ describe("the lit windows the canals mirror", () => {
     expect(along(bakeLight(canal, new Map()), -10).every((v) => v === 0)).toBe(true);
     const hilly = { ...canal, hasTerrain: true };
     expect(along(bakeLight(hilly, new Map()), -2).every((v) => v === 0)).toBe(true);
+  });
+});
+
+describe("the lamps of the street tiles", () => {
+  afterEach(() => { resetStreetTiles(); pinLook(null); survey.tiles = []; });
+  const run = (steps: Generator<void, LampField>): LampField => {
+    for (;;) { const step = steps.next(); if (step.done) return step.value; }
+  };
+  const lightAt = ({ frame: [l, n, w, d], data, width, height }: LampField, x: number, z: number): number =>
+    data[(Math.floor((z - n) / d * height) * width + Math.floor((x - l) / w * width)) * 4 + 2]!;
+
+  it("shine out of a gate on its own side only", () => {
+    const deep: CityMap = { ...map, buildings: [{ ...house, rings: [[[0, 0], [3, 0], [3, 3], [0, 3]]], centre: [1.5, 1.5], box: [0, 3, 0, 3] }], furniture: [{ kind: "lamp", at: [1.5, 0.3] }] };
+    const field = run(bakeLight(deep, new Map()).lamps!.all());
+    expect(lightAt(field, 1.5, -1.5)).toBeGreaterThan(60);
+    expect(lightAt(field, 1.5, 5.6)).toBe(0);
+  });
+
+  it("get a pool each once their tile has loaded, and only in the Detailed look", () => {
+    const load = (): void => {
+      provideStreetIndex("amsterdam", { version: 2, unit: 2.4, tileSize: 20, origin: [-20, -20], tiles: ["0_0", "1_1"], sources: [] });
+      const lamp = STREET_ASSET_KINDS.indexOf("street-lamp"), bench = STREET_ASSET_KINDS.indexOf("street-bench");
+      provideStreetTile("amsterdam", 0, 0, { f: [[bench, 240, 240, 0]] });
+      provideStreetTile("amsterdam", 1, 1, { f: [[lamp, 2400, 2400, 0]] });
+    };
+    pinLook("detailed");
+    const { lamps: source, data } = bakeLight(map, new Map()), lamps = source!;
+    expect(lightAt(run(lamps.all()), 10, 10)).toBe(0);
+    expect(lamps.more()).toBeUndefined();
+    load();
+    expect(lightAt(run(lamps.more()!), 10, 10)).toBeGreaterThan(90);
+    // The baked light every model in the street reads takes the same lamp, in a copy: the other looks keep their own.
+    const copy = data.slice(), rows = lamps.lay(copy, lamps.later());
+    expect(lamps.later()).toEqual([[10, 10]]);
+    const changed = [...copy.keys()].filter((at) => copy[at] !== data[at]);
+    expect(changed.length).toBeGreaterThan(50);
+    expect(changed.every((at) => rows.some(([start, count]) => at >= start && at < start + count))).toBe(true);
+    expect(lamps.more()).toBeUndefined();
+    // Laid out anew, for another view or after the graphics card lost it, the field asks for them again.
+    lamps.all();
+    expect(lamps.more()).toBeDefined();
+    pinLook("current");
+    lamps.all();
+    expect(lamps.more()).toBeUndefined();
+  });
+  it("move to where a survey draws them, off the places the map alone had", () => {
+    const lamps = bakeLight(map, new Map()).lamps!, whole = run(lamps.all());
+    expect(lightAt(whole, -10, -10)).toBeGreaterThan(90);
+    survey.tiles = [["amsterdam:0_0", { corner: [-20, -20], size: 20, objects: [
+      { kind: "lamp-arm", at: [-16, -3], yaw: 0, detail: 0 }, { kind: "lamp-wall", at: [-3, -16], yaw: 0, detail: 0 },
+    ] }]];
+    layPart(whole, run(lamps.more()!));
+    expect(lightAt(whole, -10, -10)).toBe(0);
+    expect(lightAt(whole, -3, -16)).toBe(0);
+    expect(lightAt(whole, -16, -3)).toBeGreaterThan(90);
+    expect(lamps.more()).toBeUndefined();
   });
 });

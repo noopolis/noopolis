@@ -1,4 +1,5 @@
 // shared/three/'s public surface for the other worlds folders.
+export { AxisCamera } from "./axis-camera.ts";
 export * from "./building-mesh.ts";
 export * from "./city-cutaway.ts";
 export * from "./cutaway-forget.ts";
@@ -23,6 +24,7 @@ export * from "./amsterdam-street-assets.ts";
 export * from "./street-car-catalog.ts";
 export { StreetCarLayer } from "./street-car-layer.ts";
 export * from "./ground-shader.ts";
+export { boundsRound, lampFieldInSteps, layPart, SPAN as LAMP_SPAN, type LampField, type LampSource } from "./lamp-field.ts";
 export * from "./map-tiles.ts";
 export * from "./model-portrait.ts";
 export * from "./orbit-camera.ts";
@@ -60,6 +62,9 @@ export { prepareStreetTexture } from "./street-texture.ts";
 export { PaintingSurfaces } from "./painting-surfaces.ts";
 export { paintingFloats, paintingLayout, packPaintingMode } from "./painting-shader.ts";
 export type { InscriptionAtlasEntry, PaintingAtlasSpec, PaintingCreditEntry } from "./ancient-inscriptions-atlas.ts";
+export { PhotoFacadeSurfaces } from "./photo-facade-surfaces.ts";
+export { photoFacadeFloats, photoFacadeFragmentShader, photoFacadeLayout, photoFacadeVertexShader } from "./photo-facade-shader.ts";
+export type { PhotoFacadeAtlasEntry, PhotoFacadeAtlasSpec, PhotoFacadeChunk, PhotoFacadeEdge, PhotoFacadesManifest } from "./photo-facade-types.ts";
 export { drawCharacterPortrait, type PortraitFrame } from "./character-portrait.ts";
 export { LandmarkGlbLayer, landmarkState, noteLandmark, type LandmarkSource } from "./landmark-glb-layer.ts";
 export { applyDualLightmapShader, createGiUniforms, makeInteriorEnv, makeSkyEnv, syncGiUniforms, type GiUniforms } from "./landmark-gi-lightmap.ts";

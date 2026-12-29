@@ -27,17 +27,20 @@ export const loadSurveyDrawing = (): Promise<void> =>
   });
 
 /** True while a detail tile's survey, or the code drawing it, is on its way. */
-export function surveyPending(city: string, column: number, row: number): boolean {
+export function surveyPending(city: string, column: number, row: number, far = false): boolean {
   if (!wanted(city) || lost) return false;
   if (!tiles) { void loadSurveyDrawing(); return true; }
-  return tiles.requestSurveyTile(city, column, row);
+  return tiles.requestSurveyTile(city, column, row, far);
 }
 
 /** A detail tile's survey and the code drawing it, once both are in. */
-export function surveyed(city: string, column: number, row: number): { drawing: Drawing; tile: CitySurveyTile } | undefined {
-  const tile = wanted(city) ? tiles?.surveyTile(city, column, row) : undefined;
+export function surveyed(city: string, column: number, row: number, far = false): { drawing: Drawing; tile: CitySurveyTile } | undefined {
+  const tile = wanted(city) ? tiles?.surveyTile(city, column, row, far) : undefined;
   return tile && drawing && { drawing, tile };
 }
+
+/** Every tile of a city whose survey is in, by its key. */
+export const surveyedTiles = (city: string): Iterable<readonly [string, CitySurveyTile]> => wanted(city) && drawing && tiles ? tiles.surveyTilesIn(city) : [];
 
 const step: [number, number] = [0, 0];
 /** How far beside a simulated point its walker, tram or car draws; read it before the next call. */
@@ -49,6 +52,10 @@ export function surveyStep(city: string, field: ShiftField, x: number, z: number
 
 /** Where the trees stand that the map alone has in a real lane, once the survey is in; null for one left out. */
 export const surveyedTrees = (city: string): CitySurveyIndex["trees"] | undefined => wanted(city) ? tiles?.surveyTrees(city) : undefined;
+
+/** The trees of yards and parks the map does not have, once the survey is in. */
+export const surveyedYardTrees = (city: string): CitySurveyIndex["yardTrees"] | undefined => wanted(city) ? tiles?.surveyYardTrees(city) : undefined;
+export const isSurveyed = (city: string): boolean => SURVEYED.has(city);
 
 /** What the ground's shader adds for surveyed paving, once a survey draws. */
 export const surveyGroundPatch = (city: string): ((source: string) => string) | undefined => wanted(city) ? drawing?.surveyGround : undefined;

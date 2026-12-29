@@ -18,6 +18,7 @@ packages/registry/cities/<id>/
   settled.json      what settling the map's overlapping buildings changes, written by the bake
   transit.json      optional baked real public transport lines and ordered stops, written by the transit bake
   roofs.json        optional baked roof shapes from the city's 3D building model, written by the bake (map.roofModel)
+  roof-faces.json   optional surveyed roof faces with their colours, loaded and drawn in the Detailed look only (map.roofFaces)
   README.md         optional: the city's sources and the credits their licences ask for
 ```
 
@@ -119,6 +120,9 @@ Shortened from Amsterdam's (`packages/registry/cities/amsterdam/city.json`):
   pavement either side of the street over each mapped metro station. `monuments` places what the map holds as no
   building (Berlin's Neptunbrunnen) by `id`, `at` (latitude, longitude) and `builder` (`layout/city-monument-builders.ts`),
   drawn on the street detail tiles.
+- `plates` (optional): the number plates of the city's vehicles in the Detailed look, always without a number: their
+  `color`, and `strip` for a blue strip on the `left` (Germany) or on `both` ends (France, Italy). Without it the
+  vehicles keep the yellow plates of their models.
 - `canals.quayDropM`: how far, in metres, the canal water lies below the street (Amsterdam: 2). The view sinks the
   water by it behind brick quay walls with a stone coping, lifts the bridges on arches over it, floats the houseboats
   on it and sails boats along the canals. Omitted, the water lies flush with the street.

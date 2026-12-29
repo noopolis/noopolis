@@ -16,7 +16,7 @@ import { files as amsterdamNdsm } from "./city-map-files-amsterdam-ndsm.ts";
 import { files as buenosAiresAlmagro } from "./city-map-files-buenos-aires-almagro.ts";
 import type { CityMapFiles } from "./city-map-settled.ts";
 
-export { loadCityOverviewFile, loadCityPageFiles, pagedText, providePagedText } from "./city-page-files-node.ts";
+export { loadCityOverviewFile, loadCityPageFiles, loadCityRoofFaces, pagedText, providePagedText } from "./city-page-files-node.ts";
 
 const files: Record<string, CityMapFiles> = {
   amsterdam, florence, paris, berlin, tokyo, rome, athens, pompeii, evian, doral,

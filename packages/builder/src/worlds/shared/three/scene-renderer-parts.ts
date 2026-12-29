@@ -1,15 +1,27 @@
-import type { BackdropDraw, TileDraw, Span } from "./scene-frame.ts";
+import type { BackdropDraw, SceneFrame, Span, TileDraw } from "./scene-frame.ts";
 import type { ShadowCaster } from "./sun-shadow-pass.ts";
 import type { TileOrder } from "./tile-order.ts";
 import type { TileOcclusion } from "./tile-occlusion.ts";
-import { around, type VertexRanges } from "./vertex-ranges.ts";
+import { around, VertexRanges, type VertexLayout } from "./vertex-ranges.ts";
 import type { SceneMaterials } from "./scene-material.ts";
 import type { MapTile } from "./map-tile.ts";
 export { paintingLayout } from "./painting-shader.ts";
+export { photoFacadeLayout } from "./photo-facade-shader.ts";
+import { photoFacadeFragmentShader, photoFacadeLayout, photoFacadeVertexShader } from "./photo-facade-shader.ts";
 // Small pieces the scene renderer shares: the night light texture and objects drawn exactly as placed.
-import { ClampToEdgeWrapping, DataTexture, LinearFilter, RGBAFormat, UnsignedByteType, type BufferGeometry, type Camera, type Material, type Matrix4, type Object3D, Scene, type WebGLRenderer } from "three";
+import { ClampToEdgeWrapping, DataTexture, GLSL3, LinearFilter, RawShaderMaterial, RGBAFormat, UnsignedByteType, type BufferGeometry, type Camera, type Material, type Matrix4, type Object3D, Scene, type WebGLRenderer } from "three";
 import type { LightMap } from "./map-tiles.ts";
+import { LampFieldTexture } from "./lamp-field-texture.ts";
+import type { LightTexture } from "./lamp-field.ts";
+import { facadeLayout } from "./facade-shader.ts";
+import { groundLayout, terrainGroundLayout } from "./ground-shader.ts";
 
+export const modelLayout: VertexLayout = [["position", 3], ["color", 3]];
+
+// Lamps that came in later laid into the night light a frame.
+const LATE_LAMPS = 4;
+// Frames between the first draws of two night programs, each of which holds the card for 0.2 to 0.5 s.
+const WARM_GAP = 20;
 // Texels of the night light uploaded a frame (about 1 MB).
 export const LIGHT_BAND = 1 << 18;
 
@@ -28,25 +40,39 @@ export function fresh<T extends Object3D>(object: T): T {
 }
 
 export class NightLight {
-  private light: { map: LightMap; texture: DataTexture; rows: number } | null = null;
+  private readonly lamps = new LampFieldTexture();
+  private light: { map: LightMap; texture: DataTexture; rows: number; laid: number; late: boolean } | null = null;
+  // The night programs of the Detailed look, and the field that waits for them.
+  private programs: "none" | "linking" | "warming" | "linked" = "none";
+  private readonly probes: { material: Material; ranges: VertexRanges; drawn: boolean }[] = [];
+  private wait = 0;
+  private waiting: LightTexture["lamps"];
+  private photo: Material | null = null;
 
   pending(): boolean {
     const { light } = this;
-    return !!light && light.rows < light.map.height && !light.texture.updateRanges.length;
+    if (!light) return false;
+    // The lamps' field waits, half done, while a day or another look draws: only frames that ask for it count it as work.
+    const free = !light.texture.updateRanges.length;
+    return light.late && (this.lamps.pending() || this.programs === "linking" || this.programs === "warming") || free && (light.rows < light.map.height || light.late && light.laid < (light.map.lamps?.later().length ?? 0));
   }
 
   dispose(): void {
+    this.lamps.dispose();
+    this.photo?.dispose();
+    for (const { ranges } of this.probes) ranges.release();
     this.light?.texture.dispose();
     this.light = null;
   }
 
   // The baked night light, uploaded once per map, a band of rows a frame: the whole map (some 16 MB) in one upload is
   // a long task. A band goes up once the one before it has (the texture is only uploaded in frames that sample it).
-  apply(materials: SceneMaterials, map: LightMap | null | undefined): void {
+  // The Detailed look lights its walls by the field of single lamps too, and by lamps that only it has.
+  apply(materials: SceneMaterials, map: LightMap | null | undefined, detailed = false, night = false): void {
     let light = this.light;
     if (light?.map !== map) {
       light?.texture.dispose();
-      light = map ? { map, texture: lightTexture(map), rows: 0 } : null;
+      light = map ? { map, texture: lightTexture(map), rows: 0, laid: 0, late: false } : null;
     }
     if (light && light.rows < light.map.height && !light.texture.updateRanges.length) {
       const { width, height } = light.map, end = Math.min(height, light.rows + Math.max(1, Math.floor(LIGHT_BAND / width)));
@@ -56,12 +82,164 @@ export class NightLight {
       light.texture.needsUpdate = true;
     }
     this.light = light;
-    materials.lightWith(light && { texture: light.texture, frame: light.map.frame, floor: light.map.floor, sources: light.map.sources,
+    const lamps = detailed && night && light ? this.lamps.of(light.map) : undefined;
+    if (light) this.layLate(light, detailed, night);
+    this.waiting = this.programs === "none" ? lamps : undefined;
+    this.give(materials, this.programs === "linked" ? lamps : undefined);
+  }
+
+  // Links the night programs beside the frames, once the field is there. Then each draws one triangle without a size, with
+  // frames between them: the card builds the second part of a program at its first draw, for that vertex layout and target.
+  // The walls take the lamps' light only after the last of them. Called when the frame is laid out.
+  link(materials: SceneMaterials, backdrop: Pick<BackdropDraw, "hasTerrain" | "horizon" | "sunken" | "photoFacades">, compile: (list: readonly Material[]) => Promise<unknown>, draw: (geometry: BufferGeometry, material: Material) => void): void {
+    if (this.programs === "warming" && this.light?.late && --this.wait < 0) {
+      const probe = this.probes.find(({ drawn }) => !drawn);
+      if (probe) {
+        draw(probe.ranges.range(0, 3), probe.material);
+        probe.drawn = true;
+        this.wait = WARM_GAP;
+      } else {
+        for (const { ranges } of this.probes.splice(0)) ranges.release();
+        this.programs = "linked";
+      }
+    }
+    if (!this.waiting) return;
+    this.programs = "linking";
+    this.give(materials, this.waiting);
+    const add = (layout: VertexLayout, ...list: readonly Material[]): void => {
+      for (const material of list) {
+        const ranges = new VertexRanges(layout);
+        ranges.load(new Float32Array(3 * layout.reduce((sum, [, size]) => sum + size, 0)));
+        this.probes.push({ material, ranges, drawn: false });
+      }
+    };
+    add(modelLayout, materials.model(false, "solid"));
+    add(facadeLayout, materials.facade(false, true), materials.facade(false, true, true));
+    if (!backdrop.hasTerrain) add(groundLayout, materials.ground(true), ...(backdrop.sunken ? [materials.groundSunken(true)] : []));
+    if (backdrop.hasTerrain || backdrop.horizon) add(terrainGroundLayout, materials.groundTerrain(true));
+    if (backdrop.photoFacades) add(photoFacadeLayout, this.photo = new RawShaderMaterial({
+      vertexShader: photoFacadeVertexShader, fragmentShader: photoFacadeFragmentShader, glslVersion: GLSL3, defines: { NIGHT_LAMPS: 1 },
+    }));
+    this.give(materials, undefined);
+    const done = (): void => { this.programs = "warming"; };
+    void compile(this.probes.map(({ material }) => material)).then(done, done);
+  }
+
+  private give(materials: SceneMaterials, lamps: LightTexture["lamps"]): void {
+    const { light } = this;
+    materials.lightWith(light && { texture: light.texture, frame: light.map.frame, floor: light.map.floor, sources: light.map.sources, lamps,
       ...(light.map.accent && { accent: light.map.accent }) });
+  }
+
+  // The pools of the lamps that came in later go into a copy of the baked light, which the other looks never see.
+  private layLate(light: NonNullable<NightLight["light"]>, detailed: boolean, night: boolean): void {
+    const { map, texture } = light;
+    if (light.laid && !detailed) {
+      texture.image.data = map.data;
+      texture.clearUpdateRanges();
+      texture.needsUpdate = true;
+      light.laid = 0;
+    }
+    light.late = detailed && night;
+    const lamps = light.late && !this.lamps.pending() ? map.lamps?.later().slice(light.laid, light.laid + LATE_LAMPS) : undefined;
+    if (!lamps?.length || light.rows < map.height || texture.updateRanges.length) return;
+    if (!light.laid) texture.image.data = map.data.slice();
+    for (const [start, count] of map.lamps!.lay(texture.image.data as Uint8Array, lamps)) texture.addUpdateRange(start, count);
+    texture.needsUpdate = true;
+    light.laid += lamps.length;
   }
 }
 
-export type TileRanges = [VertexRanges, VertexRanges | null, VertexRanges | null, VertexRanges | null, VertexRanges | null];
+export type TileRanges = [
+  VertexRanges, VertexRanges | null, VertexRanges | null, VertexRanges | null, VertexRanges | null,
+  // The photo walls, in the order of the tile's `photoFacades`.
+  readonly VertexRanges[] | null,
+];
+
+export function beginTileRanges(held: TileRanges): void {
+  for (let i = 0; i < 5; i++) (held[i] as VertexRanges | null)?.begin();
+  for (const ranges of held[5] ?? []) ranges.begin();
+}
+
+export function releaseTileRanges(held: TileRanges | null | undefined): void {
+  if (!held) return;
+  for (let i = 0; i < 5; i++) (held[i] as VertexRanges | null)?.release();
+  for (const ranges of held[5] ?? []) ranges.release();
+}
+
+/** Draws the photo walls whose picture is there, without those of hidden houses (opened, or before an open floor), and asks for pictures by camera distance (near: full WebP, mid/overview: phone _sm WebP,
+ *  far: none). The built houses stand until then (view/backdrop-painter.ts). */
+export function paintTilePhotoFacades(
+  renderer: WebGLRenderer,
+  view: SceneFrame["view"],
+  backdrop: BackdropDraw,
+  tiles: ReadonlyMap<MapTile, TileRanges | null>,
+  materials: SceneMaterials,
+  emit: (geometry: BufferGeometry, material: Material) => void,
+  reflect?: (geometry: BufferGeometry, material: Material) => void,
+  casters?: ShadowCaster[],
+): void {
+  if (!backdrop.photoFacades) {
+    materials.configurePhotoFacades(null);
+    return;
+  }
+  materials.configurePhotoFacades(backdrop.photoFacades, backdrop.photoReady);
+  const eye = view.perspective?.eye;
+  const nearDist = 20; // ~48 m: sharp full-res desktop WebP for nearest ~12 fronts around camera
+  const maxDist = 115; // ~276 m: mid distance uses 4.5x lighter _sm.webp; beyond skips until closer
+  let refX = eye?.[0] ?? 0, refZ = eye?.[2] ?? 0, hasRef = !!eye;
+  const eyeY = eye?.[1] ?? 0;
+  if (!eye) {
+    const { right: r, down: d, scale, ox, oy, w, h } = view;
+    const r0 = r[0] ?? 0, r2 = r[2] ?? 0, d0 = d[0] ?? 0, d2 = d[2] ?? 0;
+    const det = r0 * d2 - r2 * d0;
+    if (Math.abs(det) > 1e-5 && scale > 0) {
+      const rx = (w * 0.5 - ox) / scale, dy = (h * 0.5 - oy) / scale;
+      refX = (rx * d2 - dy * r2) / det;
+      refZ = (r0 * dy - d0 * rx) / det;
+      hasRef = true;
+    }
+  }
+  // Rank visible textured zones by camera distance and cap full-res desktop WebPs to the nearest 12 atlases (keeps first view <= 5 MB!)
+  const zoneDist = new Map<string, number>();
+  if (hasRef) {
+    for (const { tile, fade = 1 } of backdrop.tiles) {
+      if (!fade || !tile.photoFacades.length) continue;
+      for (const { zone } of tile.photoFacades) {
+        if (zoneDist.has(zone)) continue;
+        const atlas = backdrop.photoFacades.atlases.get(zone);
+        if (!atlas) continue;
+        const [l, r, n, f] = atlas.box;
+        const dx = refX < l ? l - refX : refX > r ? refX - r : 0;
+        const dz = refZ < n ? n - refZ : refZ > f ? refZ - f : 0;
+        zoneDist.set(zone, Math.hypot(dx, dz));
+      }
+    }
+  }
+  const allowFull = new Set(
+    [...zoneDist.entries()]
+      .filter(([, d]) => (eye ? (d <= nearDist && eyeY < 45) : (view.scale >= 28 && d <= nearDist)))
+      .sort((a, b) => a[1] - b[1])
+      .slice(0, 12)
+      .map(([z]) => z),
+  );
+  for (const { tile, fade = 1 } of backdrop.tiles) {
+    if (!fade || !tile.photoFacades.length) continue;
+    const chunks = tiles.get(tile)?.[5];
+    if (!chunks) continue;
+    for (const [i, { zone, count, spans, plain = false }] of tile.photoFacades.entries()) {
+      if (eye && (zoneDist.get(zone) ?? 0) > maxDist && !backdrop.photoReady?.has(zone)) continue;
+      const base = materials.photoFacade(zone, plain, renderer, allowFull.has(zone));
+      if (!base) continue;
+      const mat = materials.faded(base, fade), out = [...spans].flatMap(([building, span]) => backdrop.hidden?.has(building) ? [span] : []);
+      for (const geo of around(chunks[i]!, count, out)) {
+        emit(geo, mat);
+        reflect?.(geo, mat);
+        if (casters && fade >= 1) casters.push({ geometry: geo, instanced: false });
+      }
+    }
+  }
+}
 
 /** Lazily prepares painting atlases and emits opaque fresco/mosaic and alpha-blended inscription passes for visible tiles. */
 export function paintTilePaintings(
