@@ -2,6 +2,7 @@
 // backdrop, the base model with its seated bodies, district outlines and titles, moving bodies, the cutaway sections
 // (each at an opacity, with the robots seated in it) and the weather. The view builds it from the scene
 // meshes; the renderer only uploads and draws it.
+import type { CityPlates } from "@noopolis/model";
 import type { AxisView, Vec3 } from "./axis-camera.ts";
 import type { LightMap, MapTile } from "./map-tiles.ts";
 import type { PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
@@ -169,6 +170,7 @@ export interface BackdropDraw {
   trees?: TreeFrame | null;
   paintings?: PaintingAtlasSpec;
   amsterdamSurface?: boolean;
+  plates?: CityPlates | undefined;
   photoFacades?: PhotoFacadeAtlasSpec;
   // The zones whose picture is on the graphics card: the renderer keeps it, the painter swaps built houses by it.
   photoReady?: Set<string>;
@@ -183,6 +185,8 @@ export interface BackdropDraw {
 export interface HouseColorSpec {
   readonly city: string;
   readonly bounds: readonly [number, number, number, number];
+  // The balconies have iron rails, which keep their own paint.
+  readonly ironRails?: boolean;
   readonly polygons: () => readonly { readonly index: number; readonly rings: readonly (readonly (readonly [number, number])[])[] }[];
 }
 
@@ -220,12 +224,18 @@ export interface WaterFrame {
   readonly wakes: Float32Array;
 }
 
+/** One authored landmark GLB instance requested for this frame (landmark-glb-layer.ts). */
 export interface LandmarkGlbDraw {
   readonly id: string;
   readonly owner: string;
   readonly at: readonly [number, number, number];
   readonly yaw: number;
   readonly scale: number;
+  /** A closed hall: drawn after the vehicles and people, which its glass covers. People stand in its dimmer light with the eye inside. */
+  readonly hall?: boolean | undefined;
+  readonly hideGroups?: readonly string[] | undefined;
+  /** Optional world-space 6-float-per-vertex stencil cavity cutting the flat city ground inside open interior wells. */
+  readonly groundCavity?: Vertices | undefined;
 }
 
 export interface SceneFrame {

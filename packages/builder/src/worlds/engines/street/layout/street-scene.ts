@@ -185,6 +185,10 @@ export interface StreetTransit {
 
 // What every street skin returns. Each skin fills the fields of its own layout. The view's scenes carry a
 // drawn mesh (three/street-drawing.ts); the live session's carry solids alone.
+/** The closed oval wall round a bowl of seats (view/venue-shell-cull.ts): its centre, long radius, top, the way of the long axis and how much longer that is. */
+export type BowlShell = readonly [x: number, z: number, radius: number, top: number, ux: number, uz: number, stretch: number];
+export interface BleacherSeat { readonly x: number; readonly y: number; readonly z: number; readonly heading?: number; readonly kind?: string; readonly shell?: BowlShell }
+
 export type StreetScene<M extends CitySolids = CitySolids> = {
   // The empire map has no id of its own, no block grid and no resident scale.
   id?: string;
@@ -207,7 +211,7 @@ export type StreetScene<M extends CitySolids = CitySolids> = {
   // Painted carriageways in scene units, for keeping standing people off the road. Walk routing does not use these.
   carriageways?: readonly { points: readonly (readonly number[])[]; halfWidth: number }[];
   // Treads people may stand on, in scene units. Drawing only.
-  bleachers?: readonly { x: number; y: number; z: number; heading?: number; kind?: string }[];
+  bleachers?: readonly BleacherSeat[];
   districtFootprints?: Map<string, DistrictFootprint>;
   blocks?: MetropolisBlock[];
   publicTransport?: PublicTransport | undefined;
@@ -245,6 +249,9 @@ export type StreetScene<M extends CitySolids = CitySolids> = {
   mapArea?: MapArea;
   mapSkip?: ReadonlySet<number>;
   mapInteriors?: ReadonlyMap<string, number>;
+  // The churches and public buildings among its places (by map building), each with where the mesh holds it: a map with
+  // surveyed roofs draws them itself.
+  mapMonuments?: ReadonlyMap<string, { index: number; first: number }>;
   // The credit a real map's data asks for, shown over the view.
   attribution?: string;
   // Vehicles that only decorate the map (trains through a station), moved by the clock alone.

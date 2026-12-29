@@ -4,8 +4,9 @@
 // draws first, layer by layer (scene-renderer.ts), so surfaces meet without fighting for depth. A ground vertex has
 // seven floats: position, colour, surface (its code plus the laying angle over pi as the fraction). No three.js here.
 
-import { ancientGroundChunk, ancientUniforms } from "./ancient-ground-chunks.ts";
+import { ancientGroundChunk, ancientUniforms, romeGroundChunk, romeGroundState } from "./ancient-ground-chunks.ts";
 import { brickSize, groundDetailChunk } from "./ground-detail-chunks.ts";
+import { groundGlowChunk, groundLampChunk, groundWarmChunk, lampFieldChunk } from "./lamp-field.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
@@ -61,8 +62,7 @@ void main(){
     wheelOffset=(fract(surface)-.5)*16.;
     grain=vec2(1.,0.);
   }
-  albedo=color;
-  world=position;${withNormals ? "\n  vNormal=normal;" : ""}
+  albedo=color; world=position;${withNormals ? "\n  vNormal=normal;" : ""}
   skyVertex(position);
   sunVertex(position);
   gl_Position=projectionMatrix*modelMatrix*vec4(position,1.); ${eyeDepth}
@@ -87,7 +87,7 @@ uniform vec2 viewAway;
 uniform float viewTilt;
 out vec4 fragColor;
 ${skyFragmentChunk(true)}
-${lightChunk(true)}
+${lightChunk(true)}${detailed ? "\n" + lampFieldChunk : ""}
 ${sunFragmentChunk()}
 ${detailed ? groundDetailChunk : ""}
 float hash(vec2 p){
@@ -138,9 +138,9 @@ vec3 basoli(vec2 p,float s){
 // How a pattern of cells this big fades into its average as the pixel grows.
 float sharp(float cell,float pixel){return 1.-smoothstep(.25*cell,.9*cell,pixel);}
 ${streetUniforms}
-${ancientUniforms}
+${ancientUniforms}${detailed ? romeGroundState : ""}
 #ifndef MODERN_ONLY
-${ancientGroundChunk}
+${ancientGroundChunk}${detailed ? romeGroundChunk : ""}
 #endif
 #ifndef ANCIENT_ONLY
 ${pavingChunk}
@@ -184,7 +184,7 @@ void main(){
   float waveDx=0.,waveDz=0.,shade=.5;
 ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal/lenN:vec3(0.,1.,0.);" : "  vec3 rawN=cross(dFdx(world)*512.,dFdy(world)*512.);\n  float lenN=length(rawN);\n  vec3 groundN=lenN>1e-6?(rawN.y<0.?-rawN:rawN)/lenN:vec3(0.,1.,0.);"}
 #ifndef MODERN_ONLY
-  if(ancientMaterial>.5&&!(code>.5&&code<1.5)){
+${detailed ? "  if(ancientMaterial>.5&&ancientMaterial<1.5)c=romeGround(c,code,u,p,px,groundN);\n  if(!romePaved)" : "  "}if(ancientMaterial>.5&&!(code>.5&&code<1.5)){
     c=ancientGround(c,code,u,p,px,n,groundN);
   }else
 #endif
@@ -324,7 +324,7 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
   ${detailed ? `DARK_BRICKS float obs=1.-smoothstep(.08,.30,px);
   vec3 surfN=vec3(0.,1.,0.);float surfRough=.85;
   // Generic sett and brick normal maps would emboss a second, rectangular grid across the lava.
-  if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough); JOINT_FLOOR` : ""}
+  if(romePaved){surfN=romeN;surfRough=romeRough;}else if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough); JOINT_FLOOR` : ""}
   sunSmoothGround=ancientMaterial>2.5&&px<.08; if((sunkenCanal||planarWater)&&code==1.)sunSmoothGround=true;
   float shadowVis=1.;
   vec3 lit=sunShade(c,code>.5&&code<1.5?vec3(0.,1.,0.):groundN,true,shadowVis);
@@ -332,7 +332,7 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     float relief=1.+dot(surfN-vec3(0.,1.,0.),sunDir)*1.15*shadowVis*(1.-nightGlow);
     lit*=clamp(relief,.72,1.28);
   }` : ""}
-  vec2 lamp=lightAt(world);
+  vec2 lamp=lightAt(world);${detailed ? groundLampChunk : ""}
   if(code>.5&&code<1.5${withNormals ? "||waterCoverage>0." : ""}){${withNormals ? `
     // Preserve the actual ground lighting under partial reflections. A
     // replacement colour would disagree with the adjacent dry triangle.
@@ -361,7 +361,7 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     }${withNormals ? `
     if(code!=1.) lit=mix(dry,lit,waterCoverage);` : ""}
   }
-  lit+=c*(lampLight(lamp)+responseLight(world))*nightGlow;
+  lit+=c*(lampLight(lamp)+responseLight(world))*nightGlow;${detailed ? groundGlowChunk : ""}
   if((code>22.5||(code>19.5&&code<20.5&&world.y>2.5))&&nightGlow>0.)lit+=c*vec3(.84,.68,.36)*(.80+.20*cos(u.x*2.154)*(.65+.35*cos(u.y*1.45)))*nightGlow;
   // Roll off strong glints and lamplight after lighting, retaining the colour of the stone.
   if(streetFinish&&(code==1.||(code>=6.&&code<=12.)||code==14.||code==17.)){
@@ -369,7 +369,7 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     // cooled with the lamps it would vanish from the paving.
     vec3 accent=code!=1.?c*accentLight(lamp)*nightGlow:vec3(0.);
     lit-=accent;
-    if(code!=1.)lit*=mix(vec3(1.),vec3(.56,.68,.82),clamp(nightGlow,0.,1.));
+    if(code!=1.)lit*=mix(vec3(1.),vec3(.56,.68,.82),clamp(nightGlow,0.,1.));${detailed ? groundWarmChunk : ""}
     float peak=max(lit.r,max(lit.g,lit.b));
     // Night bloom adds the lamp halo later. Leave it room on lit paving.
     float knee=code==1.?.76:mix(.76,.48,nightGlow);

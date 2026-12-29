@@ -3,6 +3,7 @@
 // railings, walls and kerbs along the mapped barriers; and the low stone quay edge along every canal, with
 // bollards where a street runs along it.
 import { citySolids, illuminated } from "../../../shared/layout/index.ts";
+import { ancientFinishes } from "../layout/ancient-finishes.ts";
 import type { MapFurniture } from "../layout/city-map-data.ts";
 import { GROUND_Y, WALK_Y, WATER_Y, WAY_Y } from "../layout/city-map-levels.ts";
 import { waterLevel } from "../layout/city-canal-level.ts";
@@ -13,11 +14,14 @@ import { parisLantern } from "../layout/skin-paris.ts";
 import { tokyoLampPost } from "../layout/skin-tokyo-streetscape.ts";
 import { parkedFiets } from "../layout/amsterdam-fiets.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
+import type { TileSpan } from "../../../shared/three/index.ts";
 import { onWater } from "../layout/city-bridge-arches.ts";
+import { drawHbfMarked, hbfReplacesFurniture } from "./berlin-hbf-platforms.ts";
 import { stationQuay } from "./berlin-station-quay.ts";
+import { underAmsterdamHall } from "./amsterdam-train-hall.ts";
 import { exposedBank } from "./city-quay-walls.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
-import { rgb, type BackdropSink, type GroundSink } from "./city-backdrop-sink.ts";
+import { hashOf, rgb, type BackdropSink, type GroundSink } from "./city-backdrop-sink.ts";
 import { Layer } from "./city-ground-layers.ts";
 import { cityPalette, type DetailPalette } from "./city-palettes.ts";
 import { terrainLayerLift } from "./city-backdrop-terrain.ts";
@@ -185,12 +189,14 @@ function barrier(sink: BackdropSink, index: DetailIndex, n: number, segments: re
     const wallTone = themed ? d.wall
       : city === "florence" ? FLORENCE_WALL : city === "paris" ? PARIS_WALL : city === "berlin" ? BERLIN_WALL : WALL;
     const cap = themed ? d.wallCap : WALL_CAP, kerb = themed ? d.kerb : KERB;
+    const garden = kind === "wall" ? ancientFinishes(city)?.gardenWalls : undefined, finish = garden?.[hashOf(n) % garden.length];
     for (const i of segments) {
       const a = line.points[i], b = line.points[i + 1];
       const dh = terrain && a && b ? liftAt([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]) : 0;
-      const top = topBase + dh;
-      stripPiece(sink, left, right, i, 0, 1, top, kind === "wall" ? cap : kerb);
-      for (const edge of [left, right]) edgeFace(sink, edge, i, WAY_Y + dh, top, kind === "wall" ? jitter(wallTone, n, 0.05) : kerb);
+      // On a slope the foot goes down to the lower end, so no light shows under the wall.
+      const top = topBase + dh, foot = WAY_Y + (terrain && a && b ? Math.min(dh, liftAt(a), liftAt(b)) : 0);
+      stripPiece(sink, left, right, i, 0, 1, top, kind === "wall" ? cap : kerb, finish && "gardenCoping");
+      for (const edge of [left, right]) edgeFace(sink, edge, i, foot, top, kind === "wall" ? jitter(wallTone, n, 0.05) : kerb, foot, top, finish);
     }
     return;
   }
@@ -245,9 +251,12 @@ function quay(sink: BackdropSink, index: DetailIndex, n: number, segments: reado
 }
 
 /** The furniture, barriers and quays of one tile. */
-export function drawDetailFurniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, items: TileItems): void {
+export function drawDetailFurniture(
+  sink: BackdropSink, ground: GroundSink, index: DetailIndex, items: TileItems, spans?: Map<number, TileSpan>,
+): void {
   const d = cityPalette(index.map.city).detail;
   for (const { line, segments } of items.quays) quay(sink, index, line, segments, d);
-  for (const { line, segments } of items.barriers) barrier(sink, index, line, segments, d);
-  for (const item of items.furniture) furniture(sink, ground, index, item, d);
+  for (const { line, segments } of items.barriers) if (!underAmsterdamHall(index.map, index.barriers[line]!.points)) barrier(sink, index, line, segments, d);
+  for (const item of items.furniture)
+    drawHbfMarked(spans, sink, hbfReplacesFurniture(index.map, item.at[0], item.at[1]), () => furniture(sink, ground, index, item, d));
 }

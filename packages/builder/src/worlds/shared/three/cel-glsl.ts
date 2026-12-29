@@ -1,5 +1,6 @@
 // Shader pieces the screen passes share: HSV conversion, and cel shading's light bands and depth ink, which the full
 // resolution cel pass (cel-post.ts) and the pixel look's cel variant (pixel-post.ts) both run, so the two agree.
+import { drawnFar } from "../layout/index.ts";
 import type { AxisView } from "./axis-camera.ts";
 
 export const HSV_GLSL = `
@@ -96,7 +97,7 @@ export interface CelLens {
 /** The camera numbers celScale needs for `view`, with `texelCss` CSS pixels per texel of the depth it reads. */
 export function celLens(view: AxisView, reach: number, texelCss: number): CelLens {
   const eye = view.perspective;
-  if (eye) return { lens: [1, eye.near, eye.far], range: 0, texel: texelCss / eye.focal };
+  if (eye) return { lens: [1, eye.near, drawnFar(eye)], range: 0, texel: texelCss / eye.focal };
   return { lens: [0, 0, 0], range: 2 * Math.max(reach, 1), texel: texelCss / view.scale };
 }
 

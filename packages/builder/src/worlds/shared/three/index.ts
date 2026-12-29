@@ -1,4 +1,5 @@
 // shared/three/'s public surface for the other worlds folders.
+export { AxisCamera } from "./axis-camera.ts";
 export * from "./building-mesh.ts";
 export * from "./city-cutaway.ts";
 export * from "./cutaway-forget.ts";
@@ -24,6 +25,7 @@ export { STOEP_M } from "./quay-prop-models.ts";
 export * from "./street-car-catalog.ts";
 export { StreetCarLayer } from "./street-car-layer.ts";
 export * from "./ground-shader.ts";
+export { boundsRound, lampFieldInSteps, layPart, SPAN as LAMP_SPAN, type LampField, type LampSource } from "./lamp-field.ts";
 export * from "./map-tiles.ts";
 export * from "./model-portrait.ts";
 export * from "./orbit-camera.ts";

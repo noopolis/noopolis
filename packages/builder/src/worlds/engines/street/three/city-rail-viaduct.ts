@@ -7,6 +7,9 @@ import { GROUND_Y, PLATFORM_OVER_TRACK, TRACK_Y, VIADUCT_DECK_DROP, VIADUCT_DECK
 import { pointInRing } from "../layout/city-map-plane.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
+import type { TileSpan } from "../../../shared/three/index.ts";
+import { drawHbfMarked, hbfReplacesPlatform, hbfReplacesTrack, markHbfReplaced } from "./berlin-hbf-platforms.ts";
+import { berlinViaduct, drawBerlinBridgeSupports, drawBerlinTrackSides } from "./berlin-viaduct.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { rgb, triangulate, wallLight, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
 import type { DetailIndex } from "./city-detail-index.ts";
@@ -262,10 +265,13 @@ export function drawRailViaducts(
   railIndices: readonly number[],
   coverIndices: readonly number[],
   detail: DetailIndex,
+  spans?: Map<number, TileSpan>,
 ): void {
   const elev = cityRailElevation(map);
   if (!elev.hasElevated) return;
 
+  const berlin = berlinViaduct(map, DECK_HALF);
+  const berlinSides: ((replaced: boolean) => void)[] = [];
   const waters = waterEntries(map);
   for (const ri of railIndices) {
     if (!elev.isElevatedRail(ri)) continue;
@@ -277,11 +283,23 @@ export function drawRailViaducts(
     if (pts.length < 2) continue;
     const nearWater = railWaterOverlap(waters, pts);
     const [left, right] = ribbonEdges(pts, DECK_HALF, 0, false, DECK_CAP);
+    const ownSides = berlin && rail.kind !== "metro";
+    if (ownSides) {
+      const tops = pts.map(([x, z], i) => elev.railYAtArc(ri, arcs[i]!, x, z) - DECK_DROP);
+      berlinSides.push((replaced) => drawBerlinTrackSides(sink, map, berlin, pts, [left, right], tops,
+        ([x, z], [ox, oz]) => !elev.hasOtherElevatedRail(x + ox * (2.5 - DECK_HALF), z + oz * (2.5 - DECK_HALF), 1.5, ri) &&
+          !elev.hasOtherElevatedRail(x, z, metres(2.3), ri),
+        ([x, z], top) => top > TRACK_Y + 0.02 - DECK_DROP && !elev.inLandmarkDeck(x, z) && hbfReplacesTrack(map, x, z) === replaced));
+    }
+    let replacedFrom = -1;
+    const endReplaced = (): void => { if (replacedFrom >= 0) markHbfReplaced(spans, sink, replacedFrom); replacedFrom = -1; };
     for (let i = 0; i + 1 < pts.length; i++) {
+      endReplaced();
       if (outside && !outside.has(i)) continue;
       const a = pts[i]!, b = pts[i + 1]!;
       const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
       if (elev.inLandmarkDeck(mx, mz)) continue;
+      if (hbfReplacesTrack(map, mx, mz)) replacedFrom = sink.floats;
       const ya = elev.railYAtArc(ri, arcs[i]!, a[0], a[1]);
       const yb = elev.railYAtArc(ri, arcs[i + 1]!, b[0], b[1]);
       if (ya <= TRACK_Y + 0.02 && yb <= TRACK_Y + 0.02) continue;
@@ -296,6 +314,7 @@ export function drawRailViaducts(
         quad(sink, [r0[0], botA, r0[1]], [r1[0], botB, r1[1]], [l1[0], botB, l1[1]], [l0[0], botA, l0[1]], DECK_SOFFIT, 0.62);
       }
 
+      if (ownSides) continue;
       // Outer-edge masonry arch wall or steel bridge girder (skip interior walls between parallel tracks).
       const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
       if (len < 0.2) continue;
@@ -323,7 +342,13 @@ export function drawRailViaducts(
         }
       }
     }
+    endReplaced();
   }
+  // What the station model stands in for comes last and in one piece, so it hides as one.
+  if (berlin) for (const replaced of [false, true]) drawHbfMarked(spans, sink, replaced, () => {
+    drawBerlinBridgeSupports(sink, map, berlin, new Set(railIndices), ([x, z]) => hbfReplacesTrack(map, x, z) === replaced);
+    for (const side of berlinSides) side(replaced);
+  });
 
   for (const ci of coverIndices) {
     const cover = map.cover[ci];
@@ -333,6 +358,8 @@ export function drawRailViaducts(
     const cx = (cover.box[0] + cover.box[1]) / 2, cz = (cover.box[2] + cover.box[3]) / 2;
     if (elev.inLandmarkDeck(cx, cz)) continue;
     if (isParisBirHakeimPlatform(map, cover)) continue;
+    const from = sink.floats;
     drawElevatedPlatform(sink, map, cover, platY);
+    if (hbfReplacesPlatform(map, cover)) markHbfReplaced(spans, sink, from);
   }
 }

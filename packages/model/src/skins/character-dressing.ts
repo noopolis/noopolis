@@ -38,7 +38,7 @@ export const characterDressingSchema = z.strictObject({
   variety: z.array(z.enum(outfitIds)).optional(),
   // Dress a whole city of one period: every person by role, wealth and age, the unnamed crowd by a stable share
   // (roman-period-dress.ts). Unset keeps the plain role, place and variety rules above.
-  period: z.literal("roman-ad79").optional(),
+  period: z.enum(["roman-ad79", "roman-ad320"]).optional(),
 });
 export type CharacterDressing = z.infer<typeof characterDressingSchema>;
 

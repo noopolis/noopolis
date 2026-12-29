@@ -16,6 +16,7 @@ import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { nightWindowFrontsInSteps } from "../layout/city-map-night-windows.ts";
 import { screenFrontsInSteps, type ScreenFront } from "../layout/city-map-screens.ts";
 import { DetailIndex, TILE as DETAIL_TILE } from "./city-detail-index.ts";
+import { inAmsterdamHall } from "./amsterdam-train-hall.ts";
 import { skippedBuilding } from "./city-backdrop-buildings.ts";
 import { isParisBirHakeimViaductBlocker } from "./station-place-paris.ts";
 import { blockRings } from "./city-backdrop-blocks.ts";
@@ -135,11 +136,11 @@ export class BackdropIndex {
 
   // Whether the house tiles draw a building, and the block tiles.
   drawsHouse(building: MapBuilding): boolean {
-    return !skippedBuilding(building, this.skip) && !isParisBirHakeimViaductBlocker(this.map, building) && (building.rings[0]?.length ?? 0) >= 3;
+    return !skippedBuilding(building, this.skip) && !isParisBirHakeimViaductBlocker(this.map, building) && !inAmsterdamHall(this.map, building) && (building.rings[0]?.length ?? 0) >= 3;
   }
 
   drawsBlock(building: MapBuilding): boolean {
-    return !skippedBuilding(building, this.blockSkip) && !isParisBirHakeimViaductBlocker(this.map, building) && (building.rings[0]?.length ?? 0) >= 3;
+    return !skippedBuilding(building, this.blockSkip) && !isParisBirHakeimViaductBlocker(this.map, building) && !inAmsterdamHall(this.map, building) && (building.rings[0]?.length ?? 0) >= 3;
   }
 
   // The buildings the house tiles draw whose box meets `box`.

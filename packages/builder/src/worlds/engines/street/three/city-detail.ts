@@ -12,6 +12,8 @@ import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { BackdropSink, FacadeSink, GroundSink } from "./city-backdrop-sink.ts";
 import { LAYERS } from "./city-ground-layers.ts";
 import { TILE, type DetailIndex } from "./city-detail-index.ts";
+import { RAILWAY_PLATFORM_Y } from "../layout/city-map-levels.ts";
+import { amsterdamStationPaving } from "./amsterdam-station-platform.ts";
 import { islandBallast } from "./berlin-station-track.ts";
 import { isFriedrichstrasse, islandTrack } from "./berlin-friedrichstrasse.ts";
 import { islandPaving } from "./berlin-platform-paving.ts";
@@ -46,24 +48,25 @@ function* buildDetailTile(index: () => DetailIndex, extra: DetailExtra | undefin
   // Surveyed streets draw themselves, and the map only what the survey leaves over.
   const items = survey ? survey.drawing.restOf(detail, all, survey.tile) : all;
   // The paint joins the ground's layers, so on a hilly map it carries the ground's normals too (10 floats).
-  const ground = new GroundSink(survey?.drawing.SURVEY_LAYERS ?? LAYERS, 1 << 14, detail.map.hasTerrain ? detail.map.groundNormal : undefined);
-  drawDetailRails(sink, detail, items);
+  const ground = new GroundSink(LAYERS, 1 << 14, detail.map.hasTerrain ? detail.map.groundNormal : undefined);
+  const spans = new Map<number, TileSpan>();
+  drawDetailRails(sink, detail, items, spans);
   yield;
   drawDetailWays(sink, ground, detail, survey ? { ...items, square: NOWHERE } : items);
   yield;
   if (survey) yield* survey.drawing.drawSurvey(sink, ground, detail, all, survey.tile);
-  drawDetailFurniture(sink, ground, detail, items);
+  drawDetailFurniture(sink, ground, detail, items, spans);
   if (detail.map.city === "berlin") {
     for (const { line, segments } of items.rails) {
       if (islandTrack(detail.rails[line]!)) islandBallast(ground, detail.railLines[line]!, segments);
     }
     for (const cover of items.platforms) if (isFriedrichstrasse(detail.map.city, cover)) islandPaving(ground, cover);
   }
+  for (const cover of items.platforms) amsterdamStationPaving(ground, detail.map, cover, RAILWAY_PLATFORM_Y);
   drawAncientSites(sink, detail, items);
   if (mapsWindowRooms(detail.map)) drawRedRoomFurniture(sink, detail.map, items.square);
   yield;
-  const spans = extra ? new Map<number, TileSpan>() : undefined;
-  if (extra && spans) {
+  if (extra) {
     if (extra.drawInSteps) yield* extra.drawInSteps(sink, column, row, spans);
     else extra.draw(sink, column, row, spans);
   }
@@ -73,9 +76,9 @@ function* buildDetailTile(index: () => DetailIndex, extra: DetailExtra | undefin
     yield;
     const facades = new FacadeSink(1 << 14);
     drawStreetscapeDetail(sink, facades, detail, items);
-    return { flats: sink.result(), ...props, ...cars, facades: facades.result(), ...ground.result(), ...(spans?.size && { spans }) };
+    return { flats: sink.result(), ...props, ...cars, facades: facades.result(), ...ground.result(), ...(spans.size && { spans }) };
   }
-  return { flats: sink.result(), ...props, ...cars, ...ground.result(), ...(spans?.size && { spans }) };
+  return { flats: sink.result(), ...props, ...cars, ...ground.result(), ...(spans.size && { spans }) };
 }
 
 /** The detail level over an index of the map, which `index` hands over once built. */

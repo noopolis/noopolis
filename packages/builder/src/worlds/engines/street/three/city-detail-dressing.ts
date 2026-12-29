@@ -6,7 +6,7 @@
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { canalDrop } from "../layout/city-canal-level.ts";
 import { couldTop } from "../layout/city-map-fitted-roof.ts";
-import { roofRange } from "../layout/city-map-roof-model.ts";
+import { roofRange, roofRangeKept } from "../layout/city-map-roof-model.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import type { TileSpan } from "../../../shared/three/index.ts";
 import { shellOf, type Shell } from "./city-backdrop-buildings.ts";
@@ -16,6 +16,7 @@ import { dressable, drawCanalHouse, GABLE_REACH, GABLE_RISE } from "./city-canal
 import type { DetailExtra } from "./city-detail.ts";
 import { TILE } from "./city-detail-index.ts";
 import { drawHullDetail, HULL_REACH } from "./city-houseboat-hull.ts";
+import { drawChimneys } from "./city-roof-chimneys.ts";
 import { roofTrimmer } from "./city-roof-trim.ts";
 import { drawYardStructuresInSteps } from "./city-yards-draw.ts";
 import { drawYardProps } from "./city-yards-props.ts";
@@ -32,7 +33,7 @@ function highestRoof(buildings: readonly MapBuilding[]): number {
   if (!tallest?.roofModel) return -Infinity;
   let high = roofRange(tallest.roofModel, tallest.rings)[1];
   for (const b of buildings) {
-    if (b !== tallest && !b.hidden && b.roofModel && couldTop(b.roofModel, b.box, high))
+    if (b !== tallest && !b.hidden && b.roofModel && (roofRangeKept(b.roofModel) || couldTop(b.roofModel, b.box, high)))
       high = Math.max(high, roofRange(b.roofModel, b.rings)[1]);
   }
   return high;
@@ -103,8 +104,9 @@ export function detailDressing(map: CityMap, index: BackdropIndex, floor: number
         const start = sink.floats / 6, own = shell(building);
         if (building.use === "houseboat") drawHullDetail(sink, building.rings[0]!, own.seed, map.city);
         else if (own.model) {
-          if (detail && dressable(building)) drawCanalHouse(sink, detail, building, own.model, own.wall, own.seed);
-          trim(sink, own);
+          if (detail && map.city === "amsterdam" && dressable(building)) drawCanalHouse(sink, detail, building, own.model, own.wall, own.seed);
+          yield* trim(sink, own);
+          if (building.cover) drawChimneys(sink, building, own.model);
         }
         if (start < sink.floats / 6) spans.set(building.index, [start, sink.floats / 6, 0, 0]);
         if (++built % 16 === 0) yield;

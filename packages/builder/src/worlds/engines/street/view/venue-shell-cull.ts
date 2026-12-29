@@ -3,6 +3,8 @@
 // wall's top, sees the figure; a street eye does not. Plain geometry, no allocation, so a few hundred figures a frame cost nothing.
 // An oval wall adds its long axis (a unit vector) and how much longer that axis is; `radius` is then the long one.
 // A walled court is a box: the same seven numbers, its half length and half width for the radii, and 1 after them.
+import type { SceneCamera } from "../../../shared/layout/index.ts";
+
 export type VenueShell = readonly [x: number, z: number, radius: number, top: number, ux?: number, uz?: number, stretch?: number, box?: number];
 
 /** The figure's head height above its feet, world units: the ray runs to the head so a body half over the rim still shows. */
@@ -26,6 +28,19 @@ export function shellHides(shell: VenueShell, eye: ArrayLike<number>, fx: number
   if (a < 1e-9 || c > 0) return false;
   const b = 2 * (px * dx + pz * dz), t = (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a);
   return t < 1 && fy + HEAD + t * (ey - fy - HEAD) < top;
+}
+
+// Further than any wall is wide, in world units: where a parallel view's line to a figure starts.
+const AFAR = 1e4;
+const from = [0, 0, 0];
+
+/** `shellHides` for any view: a real eye looks from its place, a parallel view from afar along its one direction. */
+export function shellHidesFrom(shell: VenueShell, camera: Pick<SceneCamera, "perspective" | "front">, x: number, y: number, z: number): boolean {
+  const eye = camera.perspective?.eye;
+  if (eye) return shellHides(shell, eye, x, y, z);
+  const [fx, fy, fz] = camera.front;
+  from[0] = x + fx * AFAR; from[1] = y + fy * AFAR; from[2] = z + fz * AFAR;
+  return shellHides(shell, from, x, y, z);
 }
 
 function isVenueShell(value: unknown): value is VenueShell {

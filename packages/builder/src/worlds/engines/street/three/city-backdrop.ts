@@ -28,6 +28,7 @@ import { drawBuildingsInSteps, shellOf, type BuildingOptions } from "./city-back
 import { ancientFinishes } from "../layout/ancient-finishes.ts";
 import { houseInteriors } from "./city-house-interiors.ts";
 import { landmarkColumnLevel } from "./city-landmark-columns.ts";
+import { drawRomanFronts } from "./rome-street-dressing.ts";
 import { drawClassicalNearDetails } from "./city-backdrop-ancient.ts";
 import { landmarkOwner, warmLandmarks } from "./city-backdrop-landmarks.ts";
 import { drawPortenoBuildingDetails, paintedFronts, streetFronts } from "./city-backdrop-porteno.ts";
@@ -58,6 +59,8 @@ import { hasPhotoFacades, isPhotoFacadeLoading, photoFacadeGeneration, photoFaca
 import { photoFacadeRestoredEdges, photoHouseRings } from "./city-photo-state.ts";
 import { drawRailViaducts } from "./city-rail-viaduct.ts";
 import { surveyedTrees, surveyGroundPatch } from "./city-survey.ts";
+import { surveyFarLevels } from "./city-survey-far.ts";
+import { withYardTrees } from "./city-survey-trees.ts";
 
 export { shellPaint, skippedBuilding } from "./city-backdrop-buildings.ts";
 
@@ -110,7 +113,11 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       const tileBuildings = index.housesIn([x0, x1, z0, z1]).filter(
         (b) => b.centre[0] >= x0 && b.centre[0] < x1 && b.centre[1] >= z0 && b.centre[1] < z1,
       );
-      if (classical) return drawClassicalNearDetails(sink, map, tileBuildings, spans);
+      if (classical) {
+        drawClassicalNearDetails(sink, map, tileBuildings, spans);
+        if (ancientMaterial === 1 && index.detail) drawRomanFronts(sink, map, index.detail, tileBuildings);
+        return;
+      }
       if (!index.detail) return;
       for (const building of tileBuildings) {
         const outline = index.outlineOf(building);
@@ -179,6 +186,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
         if (!index.detail) throw new Error("The backdrop's index is still being built");
         return index.detail;
       }, effectiveDetailCeiling, detailDressing(map, index, low, nearDetails)),
+      ...surveyFarLevels(map),
       ...(map.city === "pompeii" ? [houseInteriors(index, options.interiors), landmarkColumnLevel(map, index.left, index.near, DETAIL_TILE, GROUND_Y + top)] : []),
       ...ancientPaintingLevels(map, index),
       ...photoFacadeLevels(map, index, HOUSES_FROM),
@@ -198,7 +206,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       const sources = [street, garden].filter((s): s is NonNullable<typeof s> => s !== null);
       return (trees = joinedTrees(sources));
     }
-    const street = cityTreeField(map, yardSkipMapTrees(map), () => surveyedTrees(map.city));
+    const street = withYardTrees(map, cityTreeField(map, yardSkipMapTrees(map), () => surveyedTrees(map.city)));
     const yard = cityYardTreeField(map);
     const sources = [street, yard].filter((s): s is NonNullable<typeof s> => s !== null);
     return (trees = sources.length > 1 ? joinedTrees(sources) : sources[0] ?? null);
@@ -215,10 +223,11 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       ...(map.city === "amsterdam" && { planarWater: true }),
     } }),
     groundPatch: () => surveyGroundPatch(map.city),
-    ...(map.city === "amsterdam" && {
-      amsterdamSurface: true,
-      houseColors: { city: map.city, bounds: map.bounds, polygons: () => map.buildings },
+    ...(map.city === "amsterdam" && { amsterdamSurface: true }),
+    ...((map.city === "amsterdam" || map.city === "berlin") && {
+      houseColors: { city: map.city, bounds: map.bounds, polygons: () => map.buildings, ...(facadeMode === 2 && { ironRails: true }) },
     }),
+    ...(city?.definition.plates && { plates: city.definition.plates }),
     ...(facadeMode && { facadeMode }),
     ...(ancientMaterial && { ancientMaterial }),
     ...(paintings && { paintings }),
@@ -238,7 +247,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     }),
     buildingsOf(id) {
       const interior = options.interiors?.get(id);
-      if (interior !== undefined) return [interior];
+      if (interior !== undefined) return [interior, ...index.building(interior)?.parts ?? []];
       if (id.startsWith(UNDERGROUND_PREFIX)) {
         const station = findUndergroundStation(map.city, { stationId: id });
         if (!station) return [];
@@ -270,13 +279,14 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
 function* groundTile(map: CityMap, index: BackdropIndex, key: number): WorkSteps<TileData> {
   const items = index.ground.get(key), sink = new BackdropSink(items?.rails.length ? 1 << 14 : 1 << 12, map.city);
   if (!items || !index.detail) return { flats: sink.result() };
+  const spans = new Map<number, TileSpan>();
   drawParapets(sink, items.ways.map((i) => map.ways[i]!), map.city, map, items.cover.map((i) => map.cover[i]!));
-  drawRailViaducts(sink, map, items.rails, items.cover, index.detail);
+  drawRailViaducts(sink, map, items.rails, items.cover, index.detail, spans);
   drawQuayWalls(sink, map, items.water.map((i) => map.water[i]!));
   drawBridgeArches(sink, map, items.ways);
   drawBridgeStructures(sink, map, items.ways);
   yield;
-  return { flats: sink.result(), props: sink.props, ...(yield* drawGroundInSteps(map, index.detail, items, index.coverAt)) };
+  return { flats: sink.result(), props: sink.props, ...(spans.size && { spans }), ...(yield* drawGroundInSteps(map, index.detail, items, index.coverAt)) };
 }
 
 function* blockTile(map: CityMap, index: BackdropIndex, key: number): WorkSteps<TileData> {

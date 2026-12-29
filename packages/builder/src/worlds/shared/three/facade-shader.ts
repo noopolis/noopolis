@@ -1,14 +1,16 @@
 // Facades drawn by the shader: storeys, window columns, frames, sills and cornice over a plain wall quad.
 // Each vertex has ten floats: position, colour, and facade coordinates (along in bays, height, roof, packed code).
 import { lamplight, RED_DOOR, RED_DOOR_HALF } from "../layout/index.ts";
-import { ancientFacadeChunk, classicalOpeningsChunk } from "./ancient-facade-chunks.ts";
+import { ancientFacadeChunk, classicalOpeningsChunk, romeOpeningsChunk, romeTrimChunk, romeWallChunk } from "./ancient-facade-chunks.ts";
 import { FINISH_OFFSET } from "./ancient-ink.ts";
 import { ancientUniforms } from "./ancient-ground-chunks.ts";
 import { blockRoofChunk, blockWindowChunk, facadeDetailChunk, windowFade, windowMean } from "./facade-detail-chunks.ts";
-import { facadeInteriorChunkFor } from "./facade-interior-chunks.ts";
+import { facadeInteriorChunkFor, openWindowChunk } from "./facade-interior-chunks.ts";
+import { frontArchChunk, frontKindChunk, frontKindUniforms, frontWallChunk, frontWindowChunk } from "./front-kind-chunks.ts";
 import { houseColorFacadeChunk, houseColorMirrorChunk } from "./house-color-chunks.ts";
 import { facadeMaterialChunk } from "./material-pass-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
+import { lampFieldChunk, nightBlankChunk, nightFacadeChunk, nightStuccoChunk } from "./lamp-field.ts";
 import { redRoomChunk, redTrimChunk, redTubeChunk } from "./red-door-chunks.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
@@ -122,9 +124,9 @@ ${streetUniforms}${ancientUniforms}
 ${masonryChunk}
 #endif
 #ifndef MODERN_ONLY
-${ancientFacadeChunk}
+${ancientFacadeChunk}${detailed ? romeWallChunk : ""}
 #endif
-${facadeInteriorChunkFor(detailed)}${facadeMaterialChunk}${detailed ? facadeDetailChunk + houseColorFacadeChunk : houseColorMirrorChunk}
+${detailed ? lampFieldChunk + "\n" : ""}${facadeInteriorChunkFor(detailed)}${facadeMaterialChunk}${detailed ? frontKindUniforms + facadeDetailChunk + houseColorFacadeChunk : houseColorMirrorChunk}
 // How much of a pixel w wide around x the interval [lo, hi] covers.
 float span(float x,float lo,float hi,float w){return clamp((min(hi,x+.5*w)-max(lo,x-.5*w))/w,0.,1.);}
 ${lodFadeChunk}
@@ -137,7 +139,7 @@ void main(){
   bool localFront=facadeMode>2.5&&style>.5&&style<3.5;
   bool zinc=localFront&&seed>=256.;
   bool stucco=localFront?(seed>=128.&&seed<256.):(facadeMode>1.5&&facadeMode<2.5&&style>.5&&style<2.5);
-  bool red=kind.z>.5;
+  bool red=kind.z>.5;${detailed ? frontKindChunk : ""}
   float along=max(face.x,0.),up=face.y,roof=face.z;
   vec3 rawN=cross(dFdx(point)*512.,dFdy(point)*512.);
   float lenN=length(rawN); vec3 N=lenN>1e-6?rawN/lenN:vec3(0.,1.,0.);
@@ -151,7 +153,7 @@ ${blockRoofChunk}
   vec3 baseAlbedo=ancientMaterial>2.5?albedo:applyHouseWall(albedo,N,point,style);
   vec3 wallAlbedo=ancientMaterial>2.5?albedo:sampleWallSurface(baseAlbedo,N,wFrame,style,seed,along,bay,up,obs,surfN,surfRough,surfCav);
 #ifndef MODERN_ONLY
-  if(ancientMaterial>.5&&style<6.5)wallAlbedo=ancientWallSurface(wallAlbedo,vec2(along*bay,up),vec2(wx,wy),seed,style,up,roof);
+  if(ancientMaterial>.5&&ancientMaterial<1.5&&style<6.5){surfN=N;wallAlbedo=romeWall(albedo,vec2(along*bay,up),vec2(wx,wy),seed,style,roof,wFrame,surfN);}else if(ancientMaterial>.5&&style<6.5)wallAlbedo=ancientWallSurface(wallAlbedo,vec2(along*bay,up),vec2(wx,wy),seed,style,up,roof);
 #endif
   vec3 color=sunShade(wallAlbedo,surfN,false,shadowVis);
   if(obs>.001&&sunShadowParams.x>=-0.5&&shadowVis>.05&&style<6.5){
@@ -168,7 +170,7 @@ ${blockRoofChunk}
 #endif
   wallAlbedo=HOUSE_WALL(wallAlbedo);vec3 color=sunShade(wallAlbedo,N,false,shadowVis);`}
   if(style<.5){
-    vec3 outColor=red?mix(mix(vec3(dot(color,vec3(.3,.59,.11))),color,.45),wallAlbedo*1.45,nightGlow):color+wallAlbedo*(lampLight(lightAt(point))+responseLight(point))*nightGlow;
+    vec3 outColor=red?mix(mix(vec3(dot(color,vec3(.3,.59,.11))),color,.45),wallAlbedo*1.45,nightGlow):color+wallAlbedo*(lampLight(lightAt(point))+responseLight(point))*nightGlow;${detailed ? nightBlankChunk : ""}
     fragColor=vec4(skyTint(outColor),opacity);return;
   }
   bool classical=facadeMode>.5&&facadeMode<1.5;
@@ -182,11 +184,11 @@ ${blockRoofChunk}
     y0=k<.5?0.:ground+(k-1.)*storey;
     h=k<.5?ground:storey;
   }
-  float col=floor(along),x=(fract(along)-.5)*bay,y=up-y0;
+  ${detailed ? frontArchChunk : ""}float col=floor(along),x=(fract(along)-.5)*bay,y=up-y0;
   float hw=min(.29,.34*bay),lo=.3,hi=1.12;
   bool door=false,arch=false,taberna=false,shutterClosed=false,shutterOpen=false;
 #ifndef MODERN_ONLY
-${classicalOpeningsChunk}  }
+${classicalOpeningsChunk}${detailed ? romeOpeningsChunk : ""}  }
 #ifndef ANCIENT_ONLY
   else
 #endif
@@ -201,7 +203,7 @@ ${classicalOpeningsChunk}  }
   else if(style<5.5){hw=min(.17,.3*bay);lo=roof-.5;hi=roof-.22;}
   else if(style<6.5){hw=min(.6,.36*bay);lo=.55;hi=1.15;}
   else{hw=.44*bay;lo=k<.5?.12:.22;hi=k<.5?1.46:1.06;}
-  if(stucco&&k>.5){hw=min(.25,.3*bay);lo=localFront?.12:.26;hi=1.1;}
+  if(stucco&&k>.5){hw=min(.25,.3*bay);lo=localFront?.12:.26;hi=1.1;}${detailed ? frontWindowChunk : ""}
   if(zinc){door=k<.5&&mod(col+seed,3.)<.5;hw=min(.23,.29*bay);lo=k<.5?.23:.12;hi=.91;}
 #endif
   // A red-light window door: a glass door from a step over the pavement, its room drawn behind it as geometry.
@@ -241,7 +243,7 @@ ${blockWindowChunk}
 ${redTrimChunk}
 #endif
   vec3 wood=sunShadeWith((taberna?vec3(.38,.24,.15):vec3(.42,.27,.17))*(.88+.2*rand(seed,col,k+73.))*shade,sunFace,shadowVis);
-  if(door)glass=sunShadeWith((classical?vec3(.28,.19,.12):vec3(.16,.2,.15))*shade,sunFace,shadowVis);
+  if(door)glass=sunShadeWith((classical?vec3(.28,.19,.12):vec3(.16,.2,.15))*shade,sunFace,shadowVis);${detailed ? romeTrimChunk : ""}
   if(pompeii){
     // Dark lintel, narrow jambs and boards slid across the opening, without projecting shutter leaves.
     trim = mix(trim, wood, taberna ? step(hi - .065, y) : .90);
@@ -252,7 +254,7 @@ ${redTrimChunk}
   float outer=0.,pane=0.,clear=0.,sill=0.,shutterSide=0.; // clear: the pane without its glazing bars, all of which opens
   if(shows){
     if(arch){
-      float r=length(vec2(x,max(y-(hi-hw),0.)));
+      float r=length(vec2(x,${detailed ? "frontRise*max(y-(hi-hw/frontRise),0.)" : "max(y-(hi-hw),0.)"}));
       outer=span(y,lo,1e3,wy)*clamp((hw-r)/wx+.5,0.,1.);
       pane=span(y,lo+f,1e3,wy)*clamp((hw-f-r)/wx+.5,0.,1.);
     }else{outer=span(x,-hw,hw,wx)*span(y,lo,hi,wy);pane=span(x,-hw+f,hw-f,wx)*span(y,lo+f,hi-f,wy);}
@@ -275,7 +277,7 @@ ${windowFade}
   float window=shows?(arch?outer:span(x,-hw,hw,wx)*span(y,lo,hi,wy)):0.;
   // The street lamps and accent windows below light the wall's foot.
   vec3 spill=(lampLight(lightAt(point))+responseLight(point))*nightGlow;
-  vec3 base=color*facadeContactFactor(up,roof,style,seed)+wallAlbedo*spill;
+  vec3 base=color*facadeContactFactor(up,roof,style,seed)+wallAlbedo*spill;${detailed ? nightFacadeChunk : ""}
   if(classical&&!pompeii){
     // Subtle masonry course texture + travertine marcapiano stringcourses and rustic domus plinth.
     float brickBand=sin(up*18.+seed*3.1)*.022;
@@ -349,7 +351,7 @@ ${windowFade}
     }
   }
   if(stucco){
-    vec3 orn=sunShadeWith(mix(wallAlbedo,vec3(.94,.91,.85),.5)*shade,sunFace,shadowVis);
+    vec3 orn=sunShadeWith(mix(wallAlbedo,vec3(.94,.91,.85),.5)*shade,sunFace,shadowVis);${detailed ? nightStuccoChunk : ""}
     float framed=shows&&!door?1.:0.,upper=k>.5?1.:0.;
     float o=framed*span(x,-hw-.075,hw+.075,wx)*span(y,lo-.03,hi+.05,wy);
     o=max(o,framed*upper*span(x,-hw-.11,hw+.11,wx)*span(y,hi+.07,hi+.15,wy));
@@ -366,6 +368,7 @@ ${windowFade}
     }
   }
 #endif
+  ${detailed ? frontWallChunk : ""}
   if(house)detail=mix(detail,pompeii?wood:trim,span(up,roof-(pompeii?.055:.14),roof+1.,wy)*fine);
   detail=mix(detail,wood,shutterSide*fine);
   detail=mix(detail,trim,max(sill,outer)*fine);
@@ -379,16 +382,7 @@ ${windowMean}
   // The pane opens onto the red room drawn behind it. The frame and the distant red read stay.
   if(redLit&&nightGlow>.4&&pane>.6&&max(tube,blackLight)*fine<.5) discard;
 #endif
-  // A window someone has opened, its leaves drawn swung out: the lit room drawn behind it shows through, bars and all.
-  if(openArea.w>0.&&k>.5&&k<32.5&&clear>.6){
-    vec2 g=(point.xz-openArea.xy)/openArea.z;
-    if(min(g.x,g.y)>=0.&&max(g.x,g.y)<openArea.w){
-      vec4 b=floor(texelFetch(openGrid,ivec2(g),0)*255.+.5);
-      float s=k-1.,c=floor(s/8.),v=c<.5?b.x:c<1.5?b.y:c<2.5?b.z:b.w;
-      if(mod(floor(v/exp2(mod(s,8.))),2.)>.5) discard;
-    }
-  }
-  fragColor=vec4(skyTint(colour),opacity);
+${openWindowChunk}  fragColor=vec4(skyTint(colour),opacity);
 }`;
 }
 

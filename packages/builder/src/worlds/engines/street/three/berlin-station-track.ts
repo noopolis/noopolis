@@ -35,7 +35,7 @@ export function islandBallast(ground: GroundSink, line: Line, segments: readonly
         const p1 = lerp2(edges[0][i]!, edges[0][i + 1]!, t1);
         const p2 = lerp2(edges[1][i]!, edges[1][i + 1]!, t1);
         const p3 = lerp2(edges[1][i]!, edges[1][i + 1]!, t0);
-        ground.quad(Layer.track, [p0[0], y, p0[1]], [p1[0], y, p1[1]], [p2[0], y, p2[1]], [p3[0], y, p3[1]],
+        ground.quad(Layer.raisedTrack, [p0[0], y, p0[1]], [p1[0], y, p1[1]], [p2[0], y, p2[1]], [p3[0], y, p3[1]],
           jitter(color, hashOf(i * 53 + k * 17 + s * 7), 0.065), surface);
       }
     }
