@@ -109,9 +109,9 @@ vec3 paintAt(vec3 p,float pixel,out float rough,out float shine){
   if(vKind==GRANITE){
     // Grey granite: feldspar, quartz and dark mica, a few millimetres each.
     float a=noise3(q*210.),b=noise3(q*140.+9.),see=shown(.006,pixel);
-    c=vec3(.555,.535,.52)*(.93+.13*cloud);
-    c=mix(c,vec3(.74,.70,.68),smoothstep(.60,.72,b)*.75*see);
-    c=mix(c,vec3(.20,.195,.20),smoothstep(.66,.75,a)*.8*see);
+    c=vec3(.565,.535,.49)*(.93+.13*cloud);
+    c=mix(c,vec3(.75,.70,.65),smoothstep(.60,.72,b)*.75*see);
+    c=mix(c,vec3(.205,.195,.185),smoothstep(.66,.75,a)*.8*see);
     rough*=.5;shine=.34;
   }else if(vKind==CIPOLLINO){
     // Cipollino: pale, with green and grey bands that wave as the layers of an onion.

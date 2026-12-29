@@ -111,7 +111,7 @@ function doorFrame(m: StoneMesh, fine: Fine, half: number, head: number, z: numb
  * takes its light from one side. `head`: how high the opening is, up to where a wall closes the corners over the vault. */
 function passage(m: StoneMesh, fine: Fine, half: number, spring: number, head: number, z: number, seed: number, steps: number, flat = 1.05): void {
   const RISE = .19, TREAD = .31, down = steps * RISE, runs = [0, flat, flat + steps * TREAD, flat + steps * TREAD + 1.5], drop = (d: number): number => -down * Math.min(1, Math.max(0, (d - flat) / Math.max(.01, steps * TREAD)));
-  const deepest = runs[3]!, dark = ([x, y, zz]: P3): number => { const d = z - zz; return .16 + .42 * Math.exp(-d / 1.1) * (.6 + .4 * Math.min(1, Math.max(0, 1 - (y + .6) / 3))) + .30 * Math.exp(-(((d - deepest) / 1.1) ** 2)) * (.55 + .45 * x / half); };
+  const deepest = runs[3]!, dark = ([x, y, zz]: P3): number => { const d = z - zz; return .16 + .42 * Math.exp(-d / 1.1) * (.6 + .4 * Math.min(1, Math.max(0, 1 - (y + .6) / 3))) + .58 * Math.exp(-(((d - deepest) / 1.25) ** 2)) * (.6 + .4 * x / half); };
   const n = fine === 0 ? 10 : 4, arch = Array.from({ length: n + 1 }, (_, i) => [half * Math.cos(i * Math.PI / n), spring + half * .62 * Math.sin(i * Math.PI / n)] as const), walls: Profile = [[half, -.3], ...arch, [-half, -.3]];
   const inside: StoneFinish = { kind: "plaster", seed, light: dark }, floor: StoneFinish = { kind: "travertine", seed, light: dark }, last = z - deepest, up = all([0, 1, 0]);
   m.moulding([...walls].reverse(), runs.map((d) => (x: number, y: number): P3 => [x, y + drop(d), z - d]), inside);
