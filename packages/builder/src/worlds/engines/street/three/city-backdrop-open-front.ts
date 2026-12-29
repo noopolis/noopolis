@@ -2,7 +2,7 @@
 // stone and loggias, open boxes with a glass rail, over a ground floor of narrow tall windows. The facade shader would
 // draw one window a column, so this front is built: the wall round each opening, its sides, and the pane behind.
 import { CITY_UNIT } from "@noopolis/model";
-import { FacadeStyle } from "../../../shared/three/index.ts";
+import { FacadeStyle, wallShade } from "../../../shared/three/index.ts";
 import { NARROWEST } from "../layout/facade-bays.ts";
 import { Front, frontOf, hasPart, SHADER_GRID } from "../layout/surveyed-fronts.ts";
 import { quads, type Spot } from "./city-backdrop-arch.ts";
@@ -13,7 +13,7 @@ import type { WallShell } from "./city-backdrop-wall-pieces.ts";
 import type { ExposedEdge } from "./city-backdrop-zakkyo.ts";
 
 const m = (metres: number): number => metres / CITY_UNIT;
-const RAIL = rgb("#a9bcc4"), RAIL_TOP = rgb("#8a979c"), SLAB = rgb("#cfccc4");
+const RAIL = rgb("#829caa"), RAIL_TOP = rgb("#5c686e"), SLAB = rgb("#cfccc4");
 const REVEAL = m(0.3), LOGGIA = m(1.4), RAIL_HEIGHT = m(1.05), BOW = m(0.9), BOW_STEPS = 6;
 
 /** An opening of a window column: its two sides as shares of the column, and how far its foot and head stand from the
@@ -37,7 +37,7 @@ export function drawOpenFront(sink: BackdropSink, facades: FacadeSink, shell: Wa
   for (const e of exposed) {
     const pattern = patternOf(shell.front ?? 0, e.length);
     const f = frameOf(e), eave = typeof under === "number" ? under : under(e), count = Math.round(e.length / target), bay = e.length / Math.max(1, count);
-    const wall = quads(facades, shell, f), rows = Math.max(0, Math.floor((eave - shell.floor - ground - m(0.3)) / storey));
+    const wall = (a: Spot, b: Spot, c: Spot, d: Spot, light: number): void => quads(facades, shell, f, wallShade(light / f.light))(a, b, c, d, f.light), rows = Math.max(0, Math.floor((eave - shell.floor - ground - m(0.3)) / storey));
     const strip = (s0: number, s1: number, y0: number, y1: number, light = f.light): void => {
       if (s1 - s0 > 1e-3 && y1 - y0 > 1e-3) wall([s0, 0, y0], [s1, 0, y0], [s1, 0, y1], [s0, 0, y1], light);
     };
@@ -65,11 +65,11 @@ interface Tools { sink: BackdropSink; facades: FacadeSink; shell: WallShell; f: 
 interface Hole { s0: number; s1: number; y0: number; y1: number }
 
 function opening({ sink, facades, shell, f, wall }: Tools, { s0, s1, y0, y1 }: Hole, kind: Opening["box"], light: number, column: number): void {
-  const back = kind ? -LOGGIA : -REVEAL, side = kind ? 0.72 : 0.82, door = kind ? s0 + (s1 - s0) * 0.42 : s0;
+  const back = kind ? -LOGGIA : -REVEAL, side = kind ? 0.62 : 0.82, door = kind ? s0 + (s1 - s0) * 0.42 : s0;
   for (const s of [s0, s1]) wall([s, 0, y0], [s, back, y0], [s, back, y1], [s, 0, y1], light * side);
-  wall([s0, 0, y1], [s1, 0, y1], [s1, back, y1], [s0, back, y1], light * 0.62);
-  wall([s0, 0, y0], [s1, 0, y0], [s1, back, y0], [s0, back, y0], light * 0.95);
-  if (kind) wall([s0, back, y0], [door, back, y0], [door, back, y1], [s0, back, y1], light * 0.7);
+  wall([s0, 0, y1], [s1, 0, y1], [s1, back, y1], [s0, back, y1], light * (kind ? 0.5 : 0.62));
+  wall([s0, 0, y0], [s1, 0, y0], [s1, back, y0], [s0, back, y0], light * (kind ? 0.72 : 0.95));
+  if (kind) wall([s0, back, y0], [door, back, y0], [door, back, y1], [s0, back, y1], light * 0.6);
   pane(facades, shell, f, { s0: door, s1, y0, y1 }, back, column);
   if (kind === "straight") {
     sink.quad(at(f, s0, -0.03, y0), at(f, s1, -0.03, y0), at(f, s1, -0.03, y0 + RAIL_HEIGHT), at(f, s0, -0.03, y0 + RAIL_HEIGHT), RAIL, f.light);

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { CITY_UNIT } from "@noopolis/model";
 import { loadCityRoofFaces } from "#city-maps";
-import { CUT, facadeDetailedFragmentShader, facadeFragmentShader } from "../../../shared/three/index.ts";
+import { CUT, wallShade, facadeDetailedFragmentShader, facadeFragmentShader } from "../../../shared/three/index.ts";
 import { cityMap, type CityMap, type MapBuilding } from "../layout/city-map-data.ts";
 import { withRealRoofs } from "../layout/city-map-real-roofs.ts";
 import { Front, frontOf, Stucco } from "../layout/surveyed-fronts.ts";
@@ -58,6 +58,17 @@ describe("the new houses beside the Friedrichswerder church", () => {
     for (const i of [BOXES, BOWS, ROWS]) expect(deepest(i), String(i)).toBeGreaterThan(1);
     const { solids } = drawn(roofed.buildings[BOWS]!), floor = shellOf(roofed.buildings[BOWS]!, roofed.buildings[BOWS]!, "berlin").floor;
     expect(solids.filter((p) => p[1] > floor + 2 && behind(roofed.buildings[BOWS]!, p) > 0.7).length).toBeGreaterThan(100);
+  });
+
+  it("have loggias in the shade: the shader reads it beside the colour, which is the house's own everywhere", () => {
+    for (const i of [BOXES, BOWS, ROWS]) {
+      const house = roofed.buildings[i]!, deep = drawn(house).walls.filter((t) => t.style === 0 && t.tag >= 128 && t.points.every((p) => behind(house, p) > 0.9));
+      expect(deep.length, String(i)).toBeGreaterThan(4);
+      for (const t of deep) expect(t.tag, String(i)).toBeLessThan(128 + wallShade(0.8));
+    }
+    expect(facadeDetailedFragmentShader).toContain("wallAlbedo*=(finishKind-");
+    // Every number the wall's vertices carry in this way is still exact in a 32 bit float beside the red of its colour.
+    expect(Math.fround(2 * (128 + wallShade(1)) + 0.5)).toBe(2 * (128 + wallShade(1)) + 0.5);
   });
 
   it("have nothing over their eave, and nothing in the street", () => {

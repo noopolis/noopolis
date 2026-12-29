@@ -54,6 +54,9 @@ describe("the stucco of Berlin's old houses", () => {
       // Its storeys are as high as a storey, and end under the eave.
       if (!roofed.buildings[b.index]!.grid && grid && !b.arch) expect(grid.ground + grid.storey + floor, String(b.index)).toBeLessThan(b.top + 1);
     }
+    // A house with a shop keeps its shop, unless its photo shows none.
+    const shops = old.filter((b) => b.use === "shop");
+    expect(shops.filter((b) => hasPart(b.stucco!, Stucco.shops)).length / shops.length).toBeGreaterThan(0.9);
     // The first house of brick stands over a white ground floor.
     expect(old.filter((b) => hasPart(b.stucco!, Stucco.base)).map((b) => b.index)).toEqual([1283]);
   });

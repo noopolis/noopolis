@@ -13,15 +13,20 @@ vec4 oldHoods=vec4(0.); // Over the windows of the first, the second, the third 
 float frontRise=1.; // How tall a unit of the wall's height is in the world.
 `;
 
+/** The colour of a wall comes from the table of the houses, whatever its vertices say: a bare piece in the shade of a loggia
+ *  carries how light it is where another carries its stucco. */
+const SHADE_FROM = 8192, SHADE_PARTS = 64;
+export const wallShade = (light: number): number => SHADE_FROM + Math.round(Math.min(1, light) * SHADE_PARTS);
 /** The bare wall of a passage of cut stone, in units: the height of its foot of large rough stones, and the height and
  *  width of a stone over it. */
 export const CUT = { foot: 0.5, high: 0.1375, wide: 0.42 } as const;
-export const frontCutChunk = `if(style<.5&&facadeMode>1.5&&facadeMode<2.5&&finishKind>${STUCCO_OFFSET - FINISH_OFFSET + 4096}.-.5){
+export const frontCutChunk = `if(style<.5&&facadeMode>1.5&&facadeMode<2.5&&finishKind>${STUCCO_OFFSET - FINISH_OFFSET + SHADE_FROM}.-.5)wallAlbedo*=(finishKind-${STUCCO_OFFSET - FINISH_OFFSET + SHADE_FROM}.)/${SHADE_PARTS}.;
+  else if(style<.5&&facadeMode>1.5&&facadeMode<2.5&&finishKind>${STUCCO_OFFSET - FINISH_OFFSET + 4096}.-.5){
     bool rough=up<${CUT.foot};
     float high=rough?${CUT.foot / 2}:${CUT.high},wide=rough?.7:${CUT.wide},course=(rough?up:up-${CUT.foot})/high;
     float row=floor(course),stone=along*bay/wide+.5*mod(row,2.);
     float joint=max(span(fract(course),0.,.09,wy/high),.8*span(fract(stone),0.,.03,wx/wide));
-    wallAlbedo=baseAlbedo*(rough?vec3(.75,.68,.59):vec3(.92,.87,.82))*(1.-.27*joint)*(.97+.05*rand(seed,row,floor(stone)));
+    wallAlbedo=baseAlbedo*(rough?vec3(.75,.68,.59):vec3(.915,.88,.84))*(1.-.27*joint)*(.97+.05*rand(seed,row,floor(stone)));
     surfN=N;
   }
   `;
