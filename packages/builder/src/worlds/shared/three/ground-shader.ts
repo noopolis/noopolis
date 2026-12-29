@@ -178,7 +178,9 @@ vec2 mirrored(vec2 p,float px,float y){
 void main(){
   vec2 p=world.xz,u=vec2(dot(p,grain),dot(p,vec2(-grain.y,grain.x)));
   float px=max(length(fwidth(p)),1e-4);
-  vec3 c=albedo;${detailed ? " c=streetColour(c,code);" : ""}
+  vec3 c=albedo;${detailed ? ` c=streetColour(c,code);
+  // In summer photos a lawn in the sun is about nine tenths as light as the road beside it, and not a pure green.
+  vec3 lawn=ancientMaterial<.5?vec3(.64,.55,.68):vec3(1.); if(code>1.5&&code<2.5)c*=lawn;` : ""}
   // Grain finer than a pixel is left out: it would only shimmer.
   float n=noise(p*1.7),fine=px<.06?mix(noise(p*23.),.5,smoothstep(.02,.06,px)):.5;
   float waveDx=0.,waveDz=0.,shade=.5;
@@ -230,7 +232,7 @@ ${detailed ? "  if(ancientMaterial>.5&&ancientMaterial<1.5)c=romeGround(c,code,u
     if(seasonGreen<.999){float gl=dot(c,vec3(.299,.587,.114));c=mix(vec3(gl*.92+.014,gl*.87+.008,gl*.74),c,seasonGreen);}
   }else if(code<3.5){
     float plants=smoothstep(.45,.62,noise(p*5.)+.25*fine);
-    vec3 bedP=seasonGreen<.999?mix(vec3(.23,.21,.17),vec3(.22,.33,.15),seasonGreen):vec3(.28,.4,.19);
+    vec3 bedP=seasonGreen<.999?mix(vec3(.23,.21,.17),vec3(.22,.33,.15),seasonGreen):vec3(.28,.4,.19);${detailed ? " bedP*=mix(vec3(1.),lawn,seasonGreen);" : ""}
     c=mix(c*(.8+.25*fine),bedP*(.75+.45*noise(p*11.)),plants*(seasonGreen<.999?mix(.42,1.,seasonGreen):1.));
   }else if(code<4.5){
     c*=.78+.25*n+.12*noise(p*9.);
