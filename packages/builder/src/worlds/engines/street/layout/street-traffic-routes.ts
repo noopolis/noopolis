@@ -285,7 +285,7 @@ export function routeCounts(routes: readonly ViewRoadRoute[], totalLength: numbe
 /** The through traffic of a moment: the session's tick, and how many ticks of the road's clock (street-road-clock.ts) go by in one of it. */
 export interface ThroughDrive { readonly flow: ThroughFlow; readonly tick: number; readonly pace: number }
 /** Through vehicles take their slots on a road from this one on, clear of those of the residents. */
-const THROUGH_SLOTS = 10_000;
+export const THROUGH_SLOTS = 10_000;
 
 const MODE_SPEED_FACTOR: Readonly<Record<"car" | "van" | "taxi", number>> = {
   car: 5.2,
@@ -299,10 +299,7 @@ export function flowPace(seed: string, route: ViewRoadRoute, mode: (typeof ROAD_
   return { basePhase, speed: MODE_SPEED_FACTOR[mode] * scale * (0.9 + rand() * 0.2) };
 }
 
-/**
- * Places unrecorded moving cohort road vehicles strictly from the session's `flows.byProfile` counts
- * minus already-recorded moving vehicles, along the session's directed road routes with live signal queuing.
- */
+// Places unrecorded residents and through traffic on the same roads, with live signal queues.
 export function visibleFlowVehicles(
   routes: readonly ViewRoadRoute[],
   totalLength: number,
@@ -318,12 +315,11 @@ export function visibleFlowVehicles(
   accept?: (x: number, z: number, heading: number, mode: "car" | "van" | "taxi") => boolean,
   tickSeconds = 1,
   through?: ThroughDrive,
-  drivers?: RoadDrivers,
+  drivers?: RoadDrivers, reserved?: ReadonlySet<string>,
 ): FlowVehiclePose[] {
   if (!(flowsByProfile || through) || !routes.length || totalLength <= 0) return [];
   const [minX, maxX, minZ, maxZ] = bounds;
   const out: FlowVehiclePose[] = [];
-  // How tightly a queue packs follows how many flow vehicles of every kind share the route.
   const modeCounts = ROAD_FLOW_MODES.map((mode) => {
     const unrecorded = Math.max(0, Math.round(flowsByProfile?.[mode] ?? 0) - (recordedByMode[mode] ?? 0));
     return unrecorded > 0 ? routeCounts(routes, totalLength, unrecorded) : null;
@@ -349,9 +345,10 @@ export function visibleFlowVehicles(
         const passer = n - residents, k = passer < 0 ? n : THROUGH_SLOTS + passer;
         // Each vehicle keeps its own slot whatever the count: the golden-ratio sequence spreads any number of
         // slots nearly evenly, so a vehicle joining or leaving the flow never moves the others along the road.
+        const id = `flow/${mode}/${route.index}/${k}`; if (reserved?.has(id)) continue;
         const baseRaw = flowSlot(basePhase, k) * route.length + renderTick * speed;
         const { dist: baseDist, waiting } = signalControlledDistance(baseRaw, route, signals, renderTick, speed, scale, density, tickSeconds);
-        const id = `flow/${mode}/${route.index}/${k}`, at = (d: number) => sampleRoadRoute(route, d, driveSide, scale);
+        const at = (d: number) => sampleRoadRoute(route, d, driveSide, scale);
         const drive: Drive | undefined = drivers && { id, place: baseDist, length: route.length, pace: speed, long: lengths[mIdx]!, metre, tickSeconds, at, red: (d) => redAhead(route, signals, d, renderTick, scale) };
         let car = drive && drivers!.drive(drive);
         if (passer >= 0) {

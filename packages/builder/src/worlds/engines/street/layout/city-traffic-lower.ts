@@ -19,7 +19,7 @@ import { bendClippingWalkLinks } from "./city-traffic-rail-bend.ts";
 import { rethreadWalkGates, type WalkChains } from "./city-traffic-walk-chains.ts";
 import { bindTramRoadCrossings } from "./city-traffic-tram.ts";
 import { ferryPiers, modelSize, walkReach } from "../../../shared/layout/index.ts";
-import { packSessionTrafficRoad, type SessionTrafficRoadMeta } from "./city-traffic-codec.ts";
+import { accidentSections, packSessionTrafficRoad, type SessionTrafficRoadMeta } from "./city-traffic-codec.ts";
 export type { SessionTrafficRoadMeta } from "./city-traffic-codec.ts";
 import { tagBoundaryWalkLinks } from "./city-traffic-walk-tags.ts";
 import { buildRoadRoutes } from "./street-traffic-routes.ts";
@@ -229,6 +229,7 @@ export function installCityRoadTraffic(
   // Through traffic does not follow what the residents choose, but a city without cars has none.
   const busy = buildRoadRoutes(session.trafficRoad).routes.reduce((sum, route) => sum + route.busy, 0);
   if (plan.profile.carShare > 0) session.vehiclesByHour = vehiclesByHour(city.id, busy * CITY_UNIT / 1000);
+  if (session.vehiclesByHour && project.liveSession?.accidents) session["accidents"] = accidentSections(plan, map);
   bindTramRoadCrossings(
     world, linked, roadOffset, roadEnd,
     (ax, az, bx, bz) => sweptLaneClear(map, stopObstacles, ax, az, bx, bz, plan.profile.driveSide, residentScale, 0.5, true),

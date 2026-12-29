@@ -29,12 +29,26 @@ export interface FlowSample {
 
 /** Vehicles that only drive through the city, by profile: how many are sent out since tick `from`, then in each stretch
  * of `every` ticks before it. */
-export interface ThroughFlow { from: number; every: number; counts: Record<string, number[]> }
+/** Replay data for a collision decided by the simulation. Distances along lanes are world units, local offsets metres. */
+export interface RoadAccident {
+  readonly seed: number; readonly tick: number; readonly contact: number; readonly clear: number;
+  readonly at: readonly [number, number]; readonly section: string; readonly street: string; readonly mistake: string;
+  readonly queue: readonly { id: string; mode: "car" | "van" | "taxi"; distance: number; speed: number }[];
+  readonly cars: readonly {
+    readonly id: string; readonly mode: "car" | "van" | "taxi"; readonly route: number; readonly distance: number;
+    readonly at: readonly [number, number]; readonly heading: number; readonly speed: number; readonly brakes?: number;
+  }[];
+}
+export interface ThroughFlow {
+  from: number; every: number; counts: Record<string, number[]>;
+  /** In sessions with accidents all road clocks start together, also on a replay. */
+  road?: { seed: string; start: number; city: string; accidents: readonly RoadAccident[] };
+}
 
 function normalizeThrough(raw: unknown): ThroughFlow | undefined {
-  const { from, every, counts } = (raw ?? {}) as Partial<ThroughFlow>;
+  const { from, every, counts, road } = (raw ?? {}) as Partial<ThroughFlow>;
   if (!num(from) || !num(every) || every <= 0 || !counts || typeof counts !== "object") return undefined;
-  return { from, every, counts: Object.fromEntries(Object.entries(counts).filter(([, list]) => Array.isArray(list) && list.every(num))) };
+  return { from, every, ...(road && text(road.seed) && num(road.start) && Array.isArray(road.accidents) && { road }), counts: Object.fromEntries(Object.entries(counts).filter(([, list]) => Array.isArray(list) && list.every(num))) };
 }
 
 export interface LiveSeekState {

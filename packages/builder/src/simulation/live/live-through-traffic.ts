@@ -42,4 +42,4 @@ export function throughStreets({ settings, minutesPerTick = 1 / 60 }: Pick<Sessi
 
 /** The through traffic of a pass that began at tick `base`, on the count of its session. */
 export const shiftThrough = <T extends { through?: ThroughFlow | undefined }>(flows: T, base: number): T =>
-  flows.through ? { ...flows, through: { ...flows.through, from: flows.through.from + base } } : flows;
+  flows.through ? { ...flows, through: { ...flows.through, from: flows.through.from + base, ...(flows.through.road && { road: { ...flows.through.road, start: flows.through.road.start + base } }) } } : flows;

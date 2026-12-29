@@ -1,4 +1,5 @@
 // Packs and unpacks baked real-city road traffic plans (traffic.json) with fast stop-obstacle validation.
+import { simplifiedWays } from "./city-map-simplify.ts";
 import type { CityMap } from "./city-map-data.ts";
 import type { CityTrafficProfile } from "./city-traffic-config.ts";
 import { mainRoadComponent } from "./city-traffic-clearance.ts";
@@ -262,4 +263,15 @@ export function packSessionTrafficRoad(
     sideShare: round2(sideStreetShare(plan.cityId)),
     ...(Object.keys(signalNodes).length ? { signalNodes } : {}),
   };
+}
+
+/** The navigation section and street name of each directed link, in the order of the packed roads. */
+export function accidentSections(plan: CityRoadTrafficPlan, map: CityMap) {
+  const ways = simplifiedWays(map, .22), names: Record<string, string> = {};
+  const sections = plan.links.map(({ section }) => {
+    const name = ways[Number(section.split("/")[1])]?.name;
+    if (name) names[section] = name;
+    return section;
+  });
+  return { city: map.city, sections, names };
 }

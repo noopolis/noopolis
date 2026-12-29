@@ -276,6 +276,7 @@ export interface SessionSettings {
   trafficCycle?: SessionTrafficCycleMeta;
   trafficDriveSide?: "left" | "right";
   /** The vehicles of each profile that drive in each hour of the day, residents and through traffic together. */
+  accidents?: { city: string; sections: string[]; names: Record<string, string> };
   vehiclesByHour?: Record<string, number[]>;
   [key: string]: unknown;
 }

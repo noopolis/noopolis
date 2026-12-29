@@ -34,6 +34,13 @@ const simfileEngine = engineIdentity();
 const packages = [simfile, spawnfile];
 const result = await build({
   absWorkingDir: root,
+  // The world worker only needs the street planner. Leave the other engines, map loaders and UI out of its bundle.
+  plugins: [{ name: "street-planner", setup(builder) {
+    builder.onResolve({ filter: /worlds\/contract\/index\.ts$/ }, args => args.importer.endsWith("/live-accidents.ts")
+      ? { path: path.join(root, "src/worlds/engines/street/layout/street-accidents.ts") } : undefined);
+    builder.onResolve({ filter: /^\..*\.ts$/ }, args => args.importer.includes("/src/worlds/")
+      ? { path: path.resolve(args.resolveDir, args.path), sideEffects: false } : undefined);
+  } }],
   stdin: { contents: [
     // The exported module runs in Node, and the offline editor runs the same code in a worker.
     // Register the embedded binary for synchronous startup in both environments.

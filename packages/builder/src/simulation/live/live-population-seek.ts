@@ -20,11 +20,11 @@ export function populationSteps(advance: (loop: number, summary: boolean) => Liv
       if (sample) onSample(last);
       onEvents?.(last.events);
       if (collectEvents) for (const event of last.events) events.push(event);
-      else for (const event of last.events) if (isTransmissionEvent(event)) sent.push(event);
+      else for (const event of last.events) if (isTransmissionEvent(event) || event.kind === "road.accident") sent.push(event);
       for (const message of last.messages) messages.push(message);
     }
     last ??= initial(loop);
-    return { ...last, messages, events: collectEvents ? events : [...last.events.filter((e) => !isTransmissionEvent(e)), ...sent] };
+    return { ...last, messages, events: collectEvents ? events : [...last.events.filter((e) => !isTransmissionEvent(e) && e.kind !== "road.accident"), ...sent] };
   };
   return { step, seekCoarse };
 }
