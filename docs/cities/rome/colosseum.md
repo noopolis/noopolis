@@ -88,3 +88,38 @@ The inspector opens the building on two floors: the ground floor with the rooms 
 - Round shields hang in every second bay of the top storey (Chronographer of 354 and the coins).
 - Rank decides the place: senators at the arena, women under the colonnade (Suetonius, Augustus 44). About one place in six is drawn. From afar a full house is one model, in which nobody stands up.
 - The building was in use and in repair in 320: warm travertine with joints, streaks under the cornices and a darker foot.
+
+## The show with ships, AD 80
+
+A visitor starts it from the place's sheet, beside the awning, while the house is full. It runs for about three and a half minutes, ends by itself and leaves the arena as it was. It shows the opening year: the rooms under the arena came later and left no place for water. Code: `layout/colosseum-ships-*.ts`, `three/colosseum-ships-*.ts` and `view/colosseum-ships.ts`, fetched when the show first starts.
+
+What the sources say:
+
+| Source | Says |
+|---|---|
+| Cassius Dio 66.25 | Titus "suddenly filled this same theatre with water", brought in horses and bulls that had been taught to move in it, and people on ships who fought as Corcyreans and Corinthians. A second fight, with three thousand men, was outside the city in the basin of Augustus |
+| Suetonius, Titus 7 | Knows only a sea fight "in the old naumachia". **He and Dio disagree** |
+| Suetonius, Domitian 4 | Domitian gave a naval battle in the amphitheatre |
+| Martial, Spectacles 24 to 28 | "Here was land a moment ago. Wait a little: here was sea a moment ago." A swimmer as Leander, a chorus of Nereids, chariots in the water. He does not name the building |
+
+What the building says:
+
+- **Proven:** drains under the four main passages, and galleries that converge at both ends of the long axis. The excavators read those galleries as docks for the ships (Parco archeologico del Colosseo). The first floor of the arena stood on timber uprights that could be taken away; the masonry rooms are Domitian's and later.
+- **Not found:** any pipe or channel that brings so much water in. Crapper (2007) works out that four pipes of 30 cm from the Caelian hill could bring 1.03 cubic metres a second, and assumes water 1.5 m deep.
+- **Inferred:** the water stands 1.5 m deep and 0.5 m under the edge of the arena, about 4,700 cubic metres, so the pipes need some 76 minutes. The show takes 24 seconds.
+
+The ships follow from the arena (83 x 48 m) and the depth:
+
+| | Ours | After |
+|---|---|---|
+| Hull | 13.3 x 2.68 m, draught 0.45 m | the ship San Rossore C at Pisa ("Alkedo", first century), built like a small warship: 13.3 m over all, 2.68 m wide, 1.58 m high amidships. The draught is worked out from the weight |
+| Oars | 12, each 3.55 m long with one man | its benches and the reconstruction |
+| Ram | sheathed in bronze | Pisa has a ram of timber; the small warship of Phanagoria (first century BC, about 19 x 2.8 m) had a bronze casing |
+| Paint | white with a broad red band; a blue-green band for the other fleet | red and white traces at Pisa; the second colour is inferred |
+| Eye, curled stem, fan at the stern | drawn | ships on Trajan's column and on Pompeian wall paintings |
+| Crew | 18: twelve rowers, helmsman, trumpeter, four fighters | twelve places at Pisa; Martial's "naval trumpet"; the rest is inferred |
+| Speed | up to 3.5 m/s, 7 knots | the rebuilt trireme Olympias passed 9 knots in her trials and turned within two and a half lengths |
+
+- Ships of the line were far too large: a trireme like Olympias is 36.9 m long, 5.5 m wide and draws 1.25 m. The lake ships of Nemi were over 70 m long. Neither could turn here.
+- Inferred: four ships a side, the course of the fight, the boards that go from the middle to both ends, and the lining of the basin. No source says who won in the theatre, so nobody wins.
+- Eighteen men sail in each ship. Those who jump swim to an open door in the arena wall and climb out. Nobody is hurt.
