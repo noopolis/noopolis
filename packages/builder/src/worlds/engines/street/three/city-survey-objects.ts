@@ -8,6 +8,7 @@ import { drawBerlinHaltestelle } from "../layout/skin-berlin.ts";
 import { HUNG, NAME_STEP, type CitySurveyTile, type SurveyObject } from "../layout/city-map-survey.ts";
 import { citySolids, type Point2 } from "../../../shared/layout/index.ts";
 import { BackdropSink, rgb, type GroundSink, type Rgb } from "./city-backdrop-sink.ts";
+import { underStone } from "./berlin-stone-models.ts";
 import { appendFaces, beam, block, seedAt } from "./city-detail-parts.ts";
 import { namePlate, signPlates } from "./city-survey-signs.ts";
 import { SurveySurface } from "./city-survey-paving.ts";
@@ -230,6 +231,7 @@ function setIn(ground: GroundSink, layer: number, { kind, at: [x, z], yaw }: Sur
 export function drawSurveyObjects(sink: BackdropSink, ground: GroundSink, layer: number, tile: CitySurveyTile): void {
   for (const object of tile.objects) {
     const { kind, at: [x, z], yaw } = object;
+    if (underStone("berlin", object.at, .4)) continue;
     if (kind === "manhole" || kind === "gully") { setIn(ground, layer, object); continue; }
     if (kind === "lamp-wall" || kind === "cycle-field") continue;
     if (kind === "sign") { drawSign(sink, object); continue; }

@@ -251,6 +251,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       prisms.set(b, prism);
       return prism;
     }),
+    partsOf: (building) => [building, ...index.building(building)?.parts ?? []],
     buildingsOf(id) {
       const interior = options.interiors?.get(id);
       if (interior !== undefined) return [interior, ...index.building(interior)?.parts ?? []];

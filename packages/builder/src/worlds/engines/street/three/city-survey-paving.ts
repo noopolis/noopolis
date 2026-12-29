@@ -1,13 +1,14 @@
 // The paving of surveyed streets at its true size, added to the detailed ground shader (ground-shader.ts) only where a
 // city draws its survey: asphalt with trench repairs, sealed cracks and wheel wear, mosaic, small and large setts,
 // concrete slabs laid corner to corner, granite slabs, kerb stones, cast iron and worn paint. Sizes are in metres.
+import { squareChunk } from "./berlin-square-paving.ts";
 
 /** Surface codes past the shader's own (Surface in ground-shader.ts). */
 export const SurveySurface = {
   asphalt: 24, concrete: 25, mosaic: 26, smallSett: 27, largeSett: 28, slabs: 29, stoneSlabs: 30, pavers: 31, kerb: 32, iron: 33, grate: 34, paint: 35, rail: 36,
 } as const;
 
-const chunk = `
+const chunk = squareChunk + `
 // A stone's rounded shoulder: how far it falls away at a point l (-.5 to .5) of a cell this big, rounded over r metres.
 vec2 shoulder(vec2 l,vec2 size,float r){
   vec2 e=(.5-abs(l))*size;
@@ -18,7 +19,11 @@ vec3 surveyPaving(vec3 c,vec2 u,vec2 p,float px,vec2 along,out vec3 N,out float 
   float w=px*2.4,seen=1.-smoothstep(.004,.03,w),grit=mix(.5,hash(floor(g*260.)),1.-smoothstep(.002,.008,w));
   float broad=noise(g*.11)*.6+noise(g*.43)*.4,soil=noise(g*1.7),fine=mix(.5,noise(g*14.),1.-smoothstep(.03,.12,w));
   rough=.9;
-  if(code<24.5){
+  vec2 square=onSquare(p);
+  if(code>24.9&&code<32.&&inSquare(square)){
+    c=squarePaving(square,w,grit,seen,broad,soil,tilt,rough);
+    along=vec2(squareTurn.x,-squareTurn.y);
+  }else if(code<24.5){
     // Rolled asphalt: worn stone chips, wheel tracks, repairs with ragged edges and a few cracks, some sealed.
     float dust=smoothstep(.018,.055,c.r-c.b),lane=noise(vec2(m.x*.05,m.y*.9)),stain=noise(g*.55+17.);
     c*=.90+.16*broad+.05*(soil-.5)+.10*(lane-.5)+.04*(fine-.5);
@@ -183,6 +188,7 @@ const PATCHES: readonly (readonly [find: string, put: string])[] = [
   ["  vec3 c=albedo;", "  vec3 c=albedo;" + unsurveyed],
   // The paving's own function, before the shader's body.
   ["void main(){\n  vec2 p=world.xz,", chunk + "void main(){\n  vec2 p=world.xz,"],
+  ["  float px=max(length(fwidth(p)),1e-4);", "  float px=max(length(fwidth(p)),1e-4);\n  squareWide=fwidth(onSquare(p));"],
   // Surveyed codes skip the older patterns and their normal maps.
   ["  if(code<.5){\n    c*=.94", "  bool surveyed=code>23.5;\n  if(surveyed){\n  }else if(code<.5){\n    c*=.94"],
   ["if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough);",

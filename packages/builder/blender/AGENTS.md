@@ -277,3 +277,28 @@ ALEXANDERPLATZ_SHAPES=/tmp/alexanderplatz.json blender -b --factory-startup --py
 node --conditions=noopolis-source scripts/pack-landmark-glb.ts /tmp/berlin_alexanderplatz_bake/berlin-alexanderplatz-raw.glb \
   src/worlds/shared/three/landmarks/berlin-alexanderplatz-near.glb
 ```
+
+## Stone landmarks
+
+Buildings of cut stone in the Detailed look: one mesh each and no picture. A corner holds a finish number, the open sky it
+sees and a seed. `landmark-stone-shader.ts` draws blocks, joints and weather by the building's own metres, in the city's
+light. Run from `packages/builder`, then pack. Names after `--` build only those.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python blender/build_gendarmenmarkt.py
+for name in franzoesischer-dom deutscher-dom konzerthaus; do
+  node --conditions=noopolis-source scripts/pack-landmark-glb.ts /tmp/gendarmenmarkt/$name-raw.glb src/worlds/shared/three/landmarks/$name-near.glb
+done
+```
+
+Commit the GLBs with the scripts. The finish names must match `STONE_FINISHES` in number and order. Where people stand, and
+the ground a model covers, is repeated in `berlin-stone-models.ts`: change both together.
+
+| File | Holds |
+|---|---|
+| `build_gendarmenmarkt.py` | The entry: open sky at each corner, the export, each building's stone tone and floodlights. |
+| `gendarmenmarkt_dome.py` | The Französischer Dom and the Deutscher Dom: one design, two sets of measures. |
+| `gendarmenmarkt_theatre.py`, `gendarmenmarkt_monument.py` | The Konzerthaus with its porch and great stairs; the monument before it. |
+| `masonry_mesh.py` | The mesh, flat and round walls with openings, turned bodies and mouldings. |
+| `masonry_orders.py` | Columns, capitals, pilasters, cornices, gables, window frames, balusters and steps. |
+| `masonry_figures.py` | Stone and bronze figures, melted from simple solids and thinned out. |
