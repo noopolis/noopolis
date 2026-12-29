@@ -2,6 +2,7 @@
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import { atTheShow } from "../layout/rome-show-hours.ts";
 import type { BleacherSeat } from "../layout/street-scene.ts";
+export { colosseumStands } from "./colosseum.ts";
 import { shellHidesFrom } from "./venue-shell-cull.ts";
 
 /** Hands out each spectator in view. `closed`: the wall round the bowl hides its house from outside. Without a minute the house is full. */

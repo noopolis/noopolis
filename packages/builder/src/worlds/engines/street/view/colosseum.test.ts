@@ -49,7 +49,7 @@ describe("the body in the scene", () => {
     for (const look of ["current", "pixel"] as const) { pinLook(look); await loadColosseum(map); expect(colosseumDraw(map, asked)).toBeUndefined(); expect(colosseumPeople(map, 720, camera)).toBeUndefined(); }
     pinLook("detailed");
     expect(colosseumDraw(undefined, asked)).toBeUndefined();
-    expect(asked).not.toHaveBeenCalled(); expect(colosseumStands(map)).toBe(false);
+    expect(asked).not.toHaveBeenCalled(); expect(colosseumStands("rome")).toBe(false);
   });
   it("takes the place of the plain body in the Detailed look, and leaves it while its own inside is open", async () => {
     pinLook("detailed");
@@ -69,7 +69,7 @@ describe("the body in the scene", () => {
     draw = colosseumDraw(map, scene({ minute: 760 }));
     expect(layersSig(draw!.standIns.map(({ version }) => ({ vertices: new Float32Array(), spans: [], alpha: 1, bodies: [], version })))).not.toBe(before);
     expect(colosseumDraw(map, scene({ open: { id: "arena", amount: .2 } }))).toBeUndefined();
-    expect(colosseumStands(map)).toBe(false);
+    expect(colosseumStands("rome")).toBe(false);
     expect(colosseumDraw(map, scene({ ghosts: [[0, 200]] }))).toBeUndefined();
     expect(colosseumDraw(map, scene({ open: { id: "other", amount: 1 } }))).toBeDefined();
   });

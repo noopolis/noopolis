@@ -1,4 +1,4 @@
-import type { BackdropDraw, SceneFrame, Span, TileDraw } from "./scene-frame.ts";
+import type { BackdropDraw, LayerDraw, SceneFrame, Span, TileDraw } from "./scene-frame.ts";
 import type { ShadowCaster } from "./sun-shadow-pass.ts";
 import type { TileOrder } from "./tile-order.ts";
 import type { TileOcclusion } from "./tile-occlusion.ts";

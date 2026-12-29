@@ -11,9 +11,10 @@ import type { LiveColosseum } from "./colosseum-live.ts";
 const NAME = "Amphitheatrum Flavium";
 interface Place { readonly shell?: { readonly first?: number | undefined; readonly end?: number | undefined } | undefined }
 interface Opened { readonly id?: string | null | undefined; readonly amount?: number | undefined }
-interface Arena { readonly b: MapBuilding; live?: LiveColosseum; loading?: boolean; stands?: boolean }
+interface Arena { readonly b: MapBuilding; live?: LiveColosseum; loading?: boolean }
 
 const arenas = new WeakMap<CityMap, Arena | null>(), told = new WeakSet<HTMLElement>();
+let standing = false;
 const arenaOf = (map: CityMap | undefined): Arena | null => {
   if (map?.city !== "rome" || renderLook() !== "detailed") return null;
   let arena = arenas.get(map);
@@ -43,7 +44,7 @@ export function colosseumDraw(map: CityMap | undefined, scene: (b: MapBuilding) 
   const arena = arenaOf(map);
   if (!map || !arena) return undefined;
   const { camera, pane, open, ghosts, minute, weather, sun, id, place, again } = scene(arena.b), { first = 0, end = 0 } = place?.shell ?? {};
-  arena.stands = false;
+  standing = false;
   if (!arena.live) {
     if (!arena.loading) { arena.loading = true; void loadColosseum(map).then(again); }
     return undefined;
@@ -55,15 +56,15 @@ export function colosseumDraw(map: CityMap | undefined, scene: (b: MapBuilding) 
   const word = `${out ? "out" : "in"} ${id}`;
   if (pane.dataset["awning"] !== word) pane.dataset["awning"] = word;
   if (!models || end <= first || (open?.amount ?? 0) > 0 && open?.id === id || ghosts?.some(([a, b]) => a < end && b > first)) return undefined;
-  arena.stands = true;
+  standing = true;
   return { replacedSpans: [[first, end]], standIns: models };
 }
 
-/** Does the new body stand now? Then the seats of the plain one are not there. */
-export const colosseumStands = (map: CityMap | undefined): boolean => !!arenaOf(map)?.stands;
+/** Does the new body stand in this city now? Then the seats of the plain one are not there. */
+export const colosseumStands = (city: string | undefined): boolean => city === "rome" && standing && renderLook() === "detailed";
 
 /** The people of the new body: in their seats, and on their way in and out. */
 export function colosseumPeople(map: CityMap | undefined, minute: number, camera: SceneCamera): DrawnStands | undefined {
   const arena = arenaOf(map);
-  return arena?.stands && arena.live ? arena.live.people(camera, minute) : undefined;
+  return standing && arena?.live ? arena.live.people(camera, minute) : undefined;
 }
