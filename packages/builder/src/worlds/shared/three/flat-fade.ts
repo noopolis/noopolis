@@ -43,9 +43,11 @@ export class RoomFade {
     }
     if (!this.incoming) {
       this.previous = performance.now();
+      // Each pixel must change only once. A repaint during the dissolve
+      // would otherwise replace every pixel that has already appeared.
       this.incoming = new FramebufferTexture(size.x, size.y);
+      renderer.copyFramebufferToTexture(this.incoming);
     }
-    renderer.copyFramebufferToTexture(this.incoming);
     this.draw(renderer);
   }
 

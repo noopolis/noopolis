@@ -31,6 +31,8 @@ test("the two room crossings reveal less than eight percent per frame and releas
         now += i === 6 ? 65 : 1000 / 60;
         assert.equal(fade.request(near), near);
         assert.ok(frame); frame(now);
+        // An extra paint at the same camera must reuse the two captures.
+        if (i === 6) fade.paint(renderer);
       }
       assert.equal(fade.active, false);
       assert.ok(now - start >= 500 && now - start < 570);
