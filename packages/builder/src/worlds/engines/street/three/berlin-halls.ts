@@ -1,5 +1,6 @@
 // The train halls of Alexanderplatz and Hackescher Markt in the detailed look: an iron vault on two glazed walls over
-// the mapped outline, open at both ends above the trains. Heights are metres over the rails, from the city's height survey.
+// the mapped outline, open at both ends above the trains. Heights are metres over the rails, from the city's height survey;
+// Alexanderplatz has the sizes of its near model.
 import { renderLook } from "../../../core/index.ts";
 import type { CityMap, MapCover } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
@@ -29,9 +30,9 @@ interface Hall {
 }
 
 export const BERLIN_HALLS: readonly Hall[] = [
-  { platform: "Alexanderplatz", near: [365, -140], bays: 16, ridge: 0.86, metal: [rgb("#5e6e6d"), rgb("#787d73")],
-    walls: [[[350.5, -164.5], [371.3, -142.7], [392, -120.6]], [[338.3, -153], [358.9, -131.4], [380.5, -109.7]]],
-    vault: [[0, 11.6], [0.1, 13.4], [0.26, 15.6], [0.45, 17.4], [0.68, 18.9], [0.86, 19.6], [1, 19.9]] },
+  { platform: "Alexanderplatz", near: [365, -140], bays: 19, ridge: 0.82, metal: [rgb("#5e6e6d"), rgb("#787d73")],
+    walls: [[[350, -164.4], [373.9, -139.8], [397.8, -115.3]], [[338.4, -153.1], [362.3, -128.6], [386.2, -104.1]]],
+    vault: [[0, 10.1], [0.12, 10.1], [0.2, 12.7], [0.3, 14.8], [0.45, 16.9], [0.65, 18.6], [0.82, 19.5], [1, 19.7]] },
   { platform: "Hackescher Markt", near: [105, -187], bays: 11, across: [0.24, 0.94], metal: [rgb("#707873"), rgb("#828a83")],
     walls: [[[94.3, -185.9], [108.6, -190.3], [122.5, -195.1], [134.8, -200]], [[96.1, -178.5], [111, -183], [125.5, -188.4], [137.8, -193.2]]],
     vault: [[0, 5.2], [0.14, 6.2], [0.32, 7.1], [0.55, 7.9], [0.78, 8.4], [1, 8.6]] },

@@ -9,7 +9,8 @@ import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import type { TileSpan } from "../../../shared/three/index.ts";
 import { builtPlatform } from "./berlin-friedrichstrasse.ts";
-import { drawUnlessModel, hallParts, inBase } from "./berlin-friedrichstrasse-model.ts";
+import type { StationModel } from "./berlin-station-model.ts";
+import { drawUnlessModel, hallParts, inBase, STATION_MODELS } from "./berlin-station-models.ts";
 import { drawHbfMarked, hbfReplacesPlatform, hbfReplacesTrack, markHbfReplaced } from "./berlin-hbf-platforms.ts";
 import { berlinViaduct, drawBerlinBridgeSupports, drawBerlinTrackSides } from "./berlin-viaduct.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
@@ -273,9 +274,9 @@ export function drawRailViaducts(
   if (!elev.hasElevated) return;
 
   const berlin = berlinViaduct(map, DECK_HALF);
-  const berlinSides: ((replaced: boolean, inside: boolean) => void)[] = [];
-  // What the model of Friedrichstraße stands in for: the decks and walls between its own ground floor walls.
-  const inside: (() => void)[] = [];
+  const berlinSides: ((replaced: boolean, own?: StationModel) => void)[] = [];
+  // What a station model stands in for: the decks and walls between its own ground floor walls.
+  const inside: { model: StationModel; deck: () => void }[] = [];
   const waters = waterEntries(map);
   for (const ri of railIndices) {
     if (!elev.isElevatedRail(ri)) continue;
@@ -319,8 +320,9 @@ export function drawRailViaducts(
           quad(sink, [r0[0], botA, r0[1]], [r1[0], botB, r1[1]], [l1[0], botB, l1[1]], [l0[0], botA, l0[1]], DECK_SOFFIT, 0.62);
         }
       };
-      if (inBase(map.city, a) && inBase(map.city, b)) {
-        inside.push(deck);
+      const model = inBase(map.city, a);
+      if (model && inBase(map.city, b) === model) {
+        inside.push({ model, deck });
         continue;
       }
       deck();
@@ -358,9 +360,12 @@ export function drawRailViaducts(
   // What the station model stands in for comes last and in one piece, so it hides as one.
   if (berlin) for (const replaced of [false, true]) drawHbfMarked(spans, sink, replaced, () => {
     drawBerlinBridgeSupports(sink, map, berlin, new Set(railIndices), ([x, z]) => hbfReplacesTrack(map, x, z) === replaced);
-    for (const side of berlinSides) side(replaced, false);
+    for (const side of berlinSides) side(replaced);
   });
-  if (berlin) drawUnlessModel(spans, sink, true, () => { for (const draw of inside) draw(); for (const side of berlinSides) side(false, true); });
+  if (berlin) for (const model of STATION_MODELS) drawUnlessModel(spans, sink, model, () => {
+    for (const own of inside) if (own.model === model) own.deck();
+    for (const side of berlinSides) side(false, model);
+  });
 
   for (const ci of coverIndices) {
     const cover = map.cover[ci];
