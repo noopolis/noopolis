@@ -52,6 +52,22 @@ def column(mesh: Masonry, h0: float, h1: float, r: float, cap: float, sides: int
         capital(mesh, r * 0.86, cap, finish)
 
 
+def ionic(mesh: Masonry, h0: float, h1: float, r: float, finish: str = "column") -> None:
+    """An Ionic column whose two scrolls look along u, from its foot to the top of its slab."""
+    mesh.fresh()
+    p, low, neck = 1.36 * r, h0 + 0.92 * r, h1 - 1.05 * r
+    mesh.box(-p, p, -p, p, h0, h0 + 0.26 * r, finish)
+    mesh.lathe([(1.34 * r, h0 + 0.26 * r), (1.38 * r, h0 + 0.40 * r), (1.28 * r, h0 + 0.54 * r), (1.12 * r, h0 + 0.62 * r), (1.20 * r, h0 + 0.80 * r), (1.04 * r, low)], 16, finish, crease=1.0)
+    mesh.lathe([(1.04 * r, low), (r, low + 0.2), (0.985 * r, low + (neck - low) * 0.4), (0.93 * r, low + (neck - low) * 0.72), (0.86 * r, neck)], 16, finish)
+    mesh.lathe([(0.90 * r, neck), (0.90 * r, neck + 0.08), (0.86 * r, neck + 0.1), (0.86 * r, neck + 0.45 * r), (1.12 * r, neck + 0.72 * r)], 16, finish)
+    mesh.box(-1.0 * r, 1.0 * r, -1.06 * r, 1.06 * r, neck + 0.62 * r, neck + 0.90 * r, finish, bottom=True)
+    face = Side(mesh, (0, 0), (0, 1))
+    for s in (-1.12 * r, 1.12 * r):
+        face.ring(s, neck + 0.48 * r, 0.42 * r, 0.0, 0.98 * r, finish, 10)
+        face.ring(s, neck + 0.48 * r, 0.20 * r, 0.0, 1.05 * r, finish, 8)
+    mesh.box(-1.12 * r, 1.12 * r, -1.2 * r, 1.2 * r, neck + 0.90 * r, h1, finish, bottom=True)
+
+
 def pilaster(side: Side, s: float, h0: float, h1: float, w: float, out: float, cap: float, finish: str = "stone") -> None:
     """A flat column on a wall, with a flat capital."""
     side.mesh.fresh()
@@ -72,7 +88,8 @@ def pilaster(side: Side, s: float, h0: float, h1: float, w: float, out: float, c
 def entablature(h0: float, h1: float, reach: float) -> list[tuple[float, float]]:
     """The profile over columns: three bands, the frieze, the cornice standing out by `reach`."""
     t = h1 - h0
-    return [(0, h0), (0, h0 + 0.10 * t), (0.04, h0 + 0.10 * t), (0.04, h0 + 0.22 * t), (0.08, h0 + 0.22 * t), (0.08, h0 + 0.30 * t), (0.16, h0 + 0.33 * t),
+    # The bands step out over a small slope: a level ledge as thin as a finger breaks into dashes from across a street.
+    return [(0, h0), (0, h0 + 0.10 * t), (0.04, h0 + 0.10 * t + 0.05), (0.04, h0 + 0.22 * t), (0.08, h0 + 0.22 * t + 0.05), (0.08, h0 + 0.30 * t), (0.16, h0 + 0.33 * t),
             (0.02, h0 + 0.33 * t), (0.02, h0 + 0.62 * t), (0.12, h0 + 0.66 * t), (0.12, h0 + 0.71 * t), (0.22, h0 + 0.74 * t),
             (reach * 0.86, h0 + 0.80 * t), (reach * 0.86, h0 + 0.90 * t), (reach, h1), (0, h1 + 0.06)]
 

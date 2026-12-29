@@ -9,7 +9,7 @@ import numpy as np
 
 # The finishes by the number the shader knows them by (landmark-stone-shader.ts).
 FINISH = {name: i for i, name in enumerate((
-    "stone", "column", "plaster", "statue", "copper", "gold", "roof", "glass", "dark", "step", "bronze", "door", "rib", "relief"))}
+    "stone", "column", "plaster", "statue", "copper", "gold", "roof", "glass", "dark", "step", "bronze", "door", "rib", "relief", "verdigris", "marble"))}
 
 
 class Masonry:
@@ -190,6 +190,19 @@ class Side:
                 edge = a if (s2 + s3) / 2 < s else b
                 mesh.face([p(s2, h2), p(s3, h3), p(edge, h + t)], finish)
             mesh.face([p(a, h, -depth), p(b, h, -depth)] + [p(q, k, -depth) for q, k in reversed(arc)], back)
+
+    def ring(self, s, h, outer, inner, thick, finish="stone", sides: int = 12) -> None:
+        """An upright ring, seen from both sides: a wheel's rim, the scroll of a capital."""
+        turns = [k * math.tau / sides for k in range(sides)]
+        at = lambda r, o: [self.point(s + r * math.cos(t), h + r * math.sin(t), o) for t in turns]
+        a, b, c, d = at(outer, thick), at(inner, thick), at(outer, -thick), at(inner, -thick)
+        for k in range(sides):
+            j = (k + 1) % sides
+            self.mesh.face([a[k], a[j], b[j], b[k]], finish)
+            self.mesh.face([c[j], c[k], d[k], d[j]], finish)
+            self.mesh.face([c[k], c[j], a[j], a[k]], finish)
+            if inner > 0:
+                self.mesh.face([b[k], b[j], d[j], d[k]], finish)
 
     def bars(self, s0, s1, h0, h1, o, pane=0.52, wide=0.045) -> None:
         """The bars of a window, one face each."""

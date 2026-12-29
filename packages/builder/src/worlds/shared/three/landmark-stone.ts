@@ -13,18 +13,18 @@ export type FloodBands = readonly (readonly [foot: number, top: number, strength
 /** Whether a file holds a stone landmark. */
 export const isStoneModel = (scene: Object3D): boolean => scene.children.some(({ name }) => name.startsWith(STONE));
 
-/** The floodlights a file asks for in the extras of its first group. */
-function floodsOf(scene: Object3D): FloodBands {
-  const bands: unknown = scene.children.find(({ name }) => name.startsWith(STONE))?.userData["flood"];
-  return Array.isArray(bands) ? (bands as FloodBands).slice(0, FLOOD_BANDS) : [];
+/** What a file says of itself in the extras of its first group: its floodlights and the tone of its stone. */
+function toldBy(scene: Object3D): { flood: FloodBands; tint: readonly number[] } {
+  const told = scene.children.find(({ name }) => name.startsWith(STONE))?.userData ?? {}, bands: unknown = told["flood"], tint: unknown = told["tint"];
+  return { flood: Array.isArray(bands) ? (bands as FloodBands).slice(0, FLOOD_BANDS) : [], tint: Array.isArray(tint) ? (tint as number[]) : [1, 1, 1] };
 }
 
 export function dressStone(scene: Object3D, city: CityUniforms): LandmarkDressing {
-  const flood = new Float32Array(FLOOD_BANDS * 4);
-  floodsOf(scene).forEach((band, i) => flood.set(band, i * 4));
+  const flood = new Float32Array(FLOOD_BANDS * 4), told = toldBy(scene);
+  told.flood.forEach((band, i) => flood.set(band, i * 4));
   const make = (night: boolean): RawShaderMaterial => new RawShaderMaterial({
     name: night ? "StoneNight" : "Stone", vertexShader: stoneVertexShader, fragmentShader: stoneFragmentShader, glslVersion: GLSL3,
-    ...(night && { defines: { NIGHT_LAMPS: 1 } }), uniforms: { ...city, floodBands: { value: flood } }, side: FrontSide, blending: NoBlending,
+    ...(night && { defines: { NIGHT_LAMPS: 1 } }), uniforms: { ...city, floodBands: { value: flood }, stoneTint: { value: told.tint } }, side: FrontSide, blending: NoBlending,
   });
   const day = make(false), night = make(true), meshes: Mesh[] = [];
   scene.traverse((node) => { if (node instanceof Mesh) meshes.push(node); });

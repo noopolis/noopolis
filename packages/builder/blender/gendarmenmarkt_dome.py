@@ -210,7 +210,7 @@ def drum(m: Masonry, figures: Figures, lift: float) -> None:
     for q in TWELVE:
         with m.at(8.3 * math.cos(q), 8.3 * math.sin(q), 0, q):
             column(m, foot, spring, 0.55, 1.3)
-    m.lathe([(6.75, spring + 0.4), (7.8, spring + 0.4), (7.8, spring), (8.82, spring)][::-1], 60, crease=0.1)
+    m.lathe([(6.75, spring + 0.4), (7.8, spring + 0.4), (7.8, spring), (8.82, spring)], 60, crease=0.1)
     frieze = 8.82
     m.lathe([(frieze + o, h) for o, h in entablature(spring, eave, 1.0)][:-1] + [(8.0, eave + 0.05)], 60, crease=0.1)
     ring = Round(m, frieze, 0.0, 9.0)

@@ -34,6 +34,19 @@ SEATED = [
     ((0.06, 0.33, 0.03), (0.06, 0.32, 0.34), 0.085, 0.065), ((0.07, 0.31, 0.42), (0.07, 0.31, 0.44), 0.055, 0.055),
 ]
 
+# Beasts of bronze; one unit is their height with what they carry. The rider sits on a great cat that paces along +u.
+def beast(tall: float, back: float) -> list:
+    """The body, four legs, tail and head of a cat with its shoulders at `tall`."""
+    legs = [((u, v, tall * 0.8), (u + lean, v, 0.03), 0.055, 0.035) for u, v, lean in ((0.26, 0.09, 0.12), (0.26, -0.09, -0.04), (-0.28, 0.09, -0.10), (-0.28, -0.09, 0.08))]
+    return legs + [((u, v, 0.02), (u + 0.05, v, 0.02), 0.04, 0.035) for u, v in ((0.38, 0.09), (0.22, -0.09), (-0.38, 0.09), (-0.20, -0.09))] + [
+        ((0.26, 0, tall), (-0.02, 0, tall * back), 0.125, 0.10), ((-0.02, 0, tall * back), (-0.30, 0, tall * 0.98), 0.10, 0.11),
+        ((0.30, 0, tall * 1.05), (0.46, 0, tall * 1.38), 0.12, 0.10), ((0.48, 0, tall * 1.42), (0.62, 0, tall * 1.36), 0.10, 0.055),
+        ((-0.38, 0, tall * 0.95), (-0.52, 0, tall * 0.45), 0.03, 0.025), ((-0.52, 0, tall * 0.45), (-0.60, 0, tall * 0.55), 0.025, 0.03)]
+RIDER = beast(0.46, 0.92) + [((-0.04, 0, 0.52), (-0.02, 0, 0.76), 0.075, 0.07), ((-0.02, 0, 0.80), (0.0, 0, 0.86), 0.03, 0.03), ((0.01, 0, 0.92), (0.0, 0, 0.94), 0.05, 0.052),
+    ((-0.02, 0.09, 0.52), (0.14, 0.15, 0.42), 0.05, 0.04), ((0.14, 0.15, 0.42), (0.10, 0.15, 0.24), 0.04, 0.03), ((-0.02, -0.09, 0.52), (0.14, -0.15, 0.42), 0.05, 0.04), ((0.14, -0.15, 0.42), (0.10, -0.15, 0.24), 0.04, 0.03),
+    ((-0.02, 0.09, 0.75), (0.10, 0.17, 0.66), 0.03, 0.025), ((0.10, 0.17, 0.66), (0.22, 0.10, 0.70), 0.025, 0.02), ((-0.02, -0.09, 0.75), (0.10, -0.16, 0.66), 0.03, 0.025), ((0.10, -0.16, 0.66), (0.22, -0.05, 0.70), 0.025, 0.02)]
+GRIFFIN = beast(0.58, 0.94) + [((0.10, way * 0.10, 0.62), (-0.18, way * 0.22, 1.0 - k * 0.12), 0.05, 0.022) for way in (-1, 1) for k in range(3)]
+
 
 def limb(bm: bmesh.types.BMesh, a, b, ra: float, rb: float) -> None:
     a, b = Vector(a), Vector(b)
@@ -96,8 +109,8 @@ class Figures:
 
     def body(self, kind: str, triangles: int):
         if (kind, triangles) not in self.made:
-            limbs = SEATED if kind == "seated" else [limb for part in STANDING.values() for limb in part] + ARMS[kind]
-            self.made[kind, triangles] = melted(limbs, triangles, 0.010 if kind == "seated" else 0.007)
+            limbs = {"seated": SEATED, "rider": RIDER, "griffin": GRIFFIN}.get(kind) or [limb for part in STANDING.values() for limb in part] + ARMS[kind]
+            self.made[kind, triangles] = melted(limbs, triangles, {"seated": 0.010, "rider": 0.003, "griffin": 0.003}.get(kind, 0.007))
         return self.made[kind, triangles]
 
     def put(self, kind: str, u: float, v: float, h: float, turn: float, tall: float, finish: str = "statue", triangles: int = 340, wide: float = 1.12, deep: float | None = None) -> None:

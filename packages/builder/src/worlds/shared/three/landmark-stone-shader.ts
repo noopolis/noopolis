@@ -11,9 +11,10 @@ import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
 /** The paint of each finish as the screen shows it in plain light, in the order of masonry_mesh.py. */
 export const STONE_FINISHES: readonly (readonly [name: string, r: number, g: number, b: number])[] = [
   ["stone", 0.80, 0.735, 0.62], ["column", 0.775, 0.68, 0.53], ["plaster", 0.835, 0.795, 0.705], ["statue", 0.36, 0.34, 0.31],
-  ["copper", 0.17, 0.25, 0.225], ["gold", 0.86, 0.62, 0.17], ["roof", 0.31, 0.325, 0.335], ["glass", 0.10, 0.12, 0.14],
+  ["copper", 0.145, 0.19, 0.175], ["gold", 0.84, 0.56, 0.15], ["roof", 0.31, 0.325, 0.335], ["glass", 0.10, 0.12, 0.14],
   ["dark", 0.05, 0.05, 0.05], ["step", 0.585, 0.555, 0.505], ["bronze", 0.14, 0.15, 0.14], ["door", 0.17, 0.12, 0.085],
-  ["rib", 0.35, 0.47, 0.42], ["relief", 0.80, 0.77, 0.69],
+  ["rib", 0.31, 0.40, 0.365], ["relief", 0.80, 0.77, 0.69], ["verdigris", 0.30, 0.47, 0.42],
+  ["marble", 0.86, 0.85, 0.82],
 ];
 /** Most bands of a building that floodlights reach. */
 export const FLOOD_BANDS = 4;
@@ -43,7 +44,8 @@ void main(){
   vOpen=color.g;
   vKind=ivec2(color.rb*255.+.5);
   skyVertex(world4.xyz);
-  sunVertex(world4.xyz);
+  // The shadow is looked up a hand before the wall, so that a wall the sun grazes does not shade itself in stripes.
+  sunVertex(world4.xyz+vNormal*.06);
   gl_Position=projectionMatrix*world4;
   ${eyeDepth}
 }`;
@@ -60,6 +62,7 @@ uniform vec4 viewEye;
 uniform vec2 viewAway;
 uniform float viewTilt;
 uniform vec4 floodBands[${FLOOD_BANDS}];
+uniform vec3 stoneTint;
 out vec4 fragColor;
 ${skyFragmentChunk(true)}
 ${lightChunk(true)}
@@ -100,6 +103,7 @@ vec3 weathered(vec3 c,vec2 wall,vec3 n,float much){
 vec3 paintAt(int kind,float seed,vec3 n,out float shine){
   vec3 c=PAINT[kind];
   shine=0.;
+  if(kind==STONE||kind==COLUMN||kind==PLASTER||kind==RELIEF)c*=stoneTint;
   bool level=abs(n.y)>.7;
   vec2 along=normalize(vec2(-n.z,n.x)+vec2(1e-5,0.));
   vec2 wall=level?vOwn.xz:vec2(dot(vOwn.xz,along),vOwn.y);
@@ -108,22 +112,23 @@ vec3 paintAt(int kind,float seed,vec3 n,out float shine){
     float row=floor(wall.y/COURSE),at=wall.x/1.32+.5*mod(row,2.);
     vec2 block=vec2(floor(at)+seed*3.,row);
     float tone=hash(block);
-    c*=.94+.12*tone;
-    c=mix(c,c*vec3(1.03,.95,.84),smoothstep(.62,1.,hash(block+7.7))*.8);
+    c*=.96+.08*tone;
+    c=mix(c,c*vec3(1.02,.96,.88),smoothstep(.62,1.,hash(block+7.7))*.8);
     float cut=max(joint(at,.006),joint(wall.y/COURSE,.012));
     c*=1.-(kind==STEP?.18:.24)*cut;
     c=weathered(c,wall,n,kind==STEP?.5:.8);
   }else if(kind==COLUMN){
     // The drums of a shaft come from different beds: some honey, some pale, some patched along a half.
+    if(!level)wall.x=atan(n.z,n.x)*.6+seed;
     float drum=floor(vOwn.y/1.24+seed*.37),half_=step(0.,dot(n.xz,vec2(cos(drum*2.4+seed),sin(drum*2.4+seed))));
     vec2 block=vec2(drum+seed*5.,half_*step(.55,hash(vec2(drum,seed))));
     float tone=hash(block+3.1);
-    c=mix(c*vec3(1.05,1.08,1.16),c*vec3(.98,.88,.72),smoothstep(.15,.95,tone));
-    c*=.93+.12*hash(block+11.);
+    c=mix(c*vec3(1.02,1.03,1.06),c*vec3(1.,.97,.915),smoothstep(.15,.95,tone));
+    c*=.97+.05*hash(block+11.);
     c*=1.-.22*joint(vOwn.y/1.24+seed*.37,.006);
-    c=weathered(c,wall,n,.7);
-  }else if(kind==PLASTER||kind==RELIEF){
-    c=weathered(c,wall,n,kind==RELIEF?.45:.4);
+    c=weathered(c,wall,n,.45);
+  }else if(kind==PLASTER||kind==RELIEF||kind==MARBLE){
+    c=weathered(c,wall,n,kind==PLASTER?.4:.25);
   }else if(kind==STATUE){
     float moss=noise(vOwn.xz*3.+vOwn.y*2.3+seed);
     c=mix(c*.72,c*vec3(1.42,1.38,1.3),smoothstep(.35,.9,moss)*(.45+.55*clamp(n.y+.4,0.,1.)));
@@ -131,6 +136,10 @@ vec3 paintAt(int kind,float seed,vec3 n,out float shine){
     float turn=atan(vOwn.z,vOwn.x),run=noise(vec2(turn*24.,vOwn.y*.22)),patch_=noise(vec2(turn*7.,vOwn.y*.7)+4.);
     c=kind==RIB?c*(.82+.3*run):mix(c*.62,mix(c*1.25,PAINT[RIB],.45),smoothstep(.45,1.,run*.65+patch_*.45));
     shine=.12;
+  }else if(kind==VERDIGRIS){
+    float worn=noise(vOwn.xz*2.4+vOwn.y*3.1);
+    c=mix(c*.55,c*1.12,smoothstep(.25,.75,worn));
+    shine=.1;
   }else if(kind==ROOF){
     c*=.92+.12*noise(wall*1.3);
     c*=1.-.2*joint(wall.x/.62,.02);
@@ -155,6 +164,7 @@ void main(){
   float seed=float(vKind.y);
   vec3 N=normalize(vNormal),own=normalize(vOwnNormal),V=towardEye(skyWorld);
   float shine,shadowVis=1.;
+  sunBiasScale=1.8;
   vec3 ink=paintAt(kind,seed,own,shine);
   vec3 lit=sunShade(ink,N,false,shadowVis);
   // The sun comes past the building or not at all; only the light of the sky thins out behind columns and under cornices.
@@ -174,7 +184,7 @@ void main(){
   vec3 c=nightFront(lit,ink*open,frontSpill(skyWorld,N)*open,.6);
   if(nightGlow>0.){
     float up=.62-.38*own.y,near=mix(.45,1.,smoothstep(.1,.7,vOpen));
-    vec3 flood=FLOODLIGHT*floodAt(vOwn.y)*up*near*nightGlow;
+    vec3 flood=FLOODLIGHT*(kind==MARBLE?.3:floodAt(vOwn.y))*up*near*nightGlow;
     c+=(kind==GLASS?vec3(.10):ink)*flood/(1.+dot(flood,vec3(.299,.587,.114))*.35);
   }
   fragColor=vec4(skyTint(c),1.);
