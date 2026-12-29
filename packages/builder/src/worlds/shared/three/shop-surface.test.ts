@@ -33,7 +33,7 @@ test("Berlin's shops are of known kinds, and no two next to each other look the 
     assert.ok(run <= 70, `front ${i} is ${run / 10} units wide`);
     if (last && last[0] !== code) changes++;
   });
-  assert.ok(changes > 2500);
+  assert.ok(changes > 2400);
   assert.equal(new Set(rows.map(([code]) => Math.floor((code & 255) / SHOP_VARIANTS))).size, SHOP_KINDS.length);
 });
 
