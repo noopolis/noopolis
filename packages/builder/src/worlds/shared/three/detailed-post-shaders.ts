@@ -84,7 +84,7 @@ in vec2 vUv;
 out vec4 fragColor;
 vec3 sampleBright(vec2 o) {
   vec4 raw = texture(tSrc, vUv + o * uTx);
-  vec3 c = min(max(raw.rgb, vec3(0.0)), vec3(6.0)) * raw.a;
+  vec3 c = min(max(raw.rgb, vec3(0.0)), vec3(6.0)) * min(raw.a, 1.0);
   float l = max(c.r, max(c.g, c.b));
   return c * smoothstep(uLo, uHi, l);
 }
@@ -192,6 +192,9 @@ vec3 sampleFXAA(vec2 uv, out float alpha) {
 void main() {
   float alpha = 0.0;
   vec3 raw = sampleFXAA(vUv, alpha);
+  // Library people write more than 1 (library/shader.ts): in open shade their dark hair, shoes and cloth keep their tones.
+  float person = clamp(alpha - 1.0, 0.0, 1.0);
+  alpha = min(alpha, 1.0);
   vec3 bloom = texture(tBloom, vUv).rgb * uBloom;
   float adaptedStops = uAutoExposure > 0.5 ? (texelFetch(tAdapt, ivec2(0, 0), 0).r * 4.0 - 2.0) : 0.0;
   float adaptGain = exp2(adaptedStops);
@@ -222,18 +225,19 @@ void main() {
     float localLum = exp2(-10.0 + texture(tLocal, vUv).r * 14.0);
     float brightCue = max(baseLum, localLum * 0.80);
     float sunProtect = smoothstep(0.04, 0.52, brightCue);
-    localStops = adaptedStops * mix((1.0 - sunProtect) * blackAnchor, 0.45, isSky);
+    localStops = adaptedStops * mix((1.0 - sunProtect) * max(blackAnchor, person), 0.45, isSky);
   }
   float localGain = exp2(localStops);
   float shadeAdapt = clamp(localStops / 1.4, 0.0, 1.0) * uDay * (1.0 - isSky);
   // Deep-shade mid-tone lift (0 on true blacks, sunlit ground, mid-tones, aerial, night).
-  float shadowLift = 1.0 + 1.25 * shadeAdapt * blackAnchor * (1.0 - smoothstep(0.008, 0.052, baseLum));
+  float shadowLift = 1.0 + 1.25 * shadeAdapt * blackAnchor * (1.0 - person) * (1.0 - smoothstep(0.008, 0.052, baseLum));
   vec3 exposed = baseExposed * (localGain * shadowLift) + toLinear(bloom) * (uExposure * bloomGain / 0.6);
   vec3 aces = clamp(ACES_OUT * acesFit(ACES_IN * exposed), 0.0, 1.0);
   // Soft toe preserve keeps dark brick readable in deep daytime shade while anchoring true blacks to ACES.
   vec3 softToe = exposed / (exposed + vec3(0.85));
   float toeEnd = mix(0.065, 0.14, shadeAdapt);
-  float acesWeight = mix(0.78, 0.24, uDay * blackAnchor * (1.0 - smoothstep(0.008, toeEnd, baseLum)));
+  float toeAnchor = mix(blackAnchor, smoothstep(0.0, 0.05, baseLum), shadeAdapt * person);
+  float acesWeight = mix(0.78, 0.24, uDay * toeAnchor * (1.0 - smoothstep(0.008, toeEnd, baseLum)));
   vec3 mapped = mix(softToe, aces, acesWeight);
   vec2 q = vUv - 0.5;
   mapped *= 1.0 - uVig * smoothstep(0.32, 0.90, length(q * vec2(1.0, 0.82)));

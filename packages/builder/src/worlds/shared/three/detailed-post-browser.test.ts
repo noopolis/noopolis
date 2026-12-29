@@ -1,0 +1,51 @@
+import { expect, test } from "vitest";
+import { driver, launchChrome } from "../../../../scripts/chrome-driver.ts";
+import { TONE_FRAGMENT_SHADER } from "./detailed-post-shaders.ts";
+
+const STEPS = [.001, .003, .005, .008, .011, .015, .02, .03, .04, .052, .08, .12, .3];
+
+// The last picture pass over one row of greys in open shade, as houses (alpha 1) and as people (alpha 2).
+function tones([fragment, steps, stops]: readonly [string, readonly number[], number]) {
+  const canvas = document.createElement("canvas"), w = canvas.width = steps.length * 5, gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: false })!;
+  canvas.height = 1; gl.viewport(0, 0, w, 1); gl.getExtension("OES_texture_float_linear");
+  const program = gl.createProgram()!;
+  for (const [kind, text] of [[gl.VERTEX_SHADER, "out vec2 vUv;void main(){vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*2.;vUv=p;gl_Position=vec4(p*2.-1.,0.,1.);}"], [gl.FRAGMENT_SHADER, fragment]] as const) {
+    const shader = gl.createShader(kind)!;
+    gl.shaderSource(shader, "#version 300 es\n" + text); gl.compileShader(shader); gl.attachShader(program, shader);
+  }
+  gl.linkProgram(program); gl.useProgram(program);
+  const at = (name: string) => gl.getUniformLocation(program, name), grey = (v: number, a: number) => [v, v, v, a];
+  const texture = (unit: number, name: string, wide: number, data: number[]) => {
+    gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, wide, 1, 0, gl.RGBA, gl.FLOAT, new Float32Array(data));
+    for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
+    for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
+    gl.uniform1i(at(name), unit);
+  };
+  for (const [name, v] of Object.entries({ uAO: 0, uBloom: 0, uExposure: .6, uAutoExposure: 1, uVig: 0, uDay: 1 })) gl.uniform1f(at(name), v);
+  gl.uniform2f(at("uSrcTx"), 1 / w, 1);
+  texture(1, "tAO", 1, grey(1, 1)); texture(2, "tBloom", 1, grey(0, 1)); texture(3, "tAdapt", 1, grey((stops + 2) / 4, 1));
+  texture(4, "tLocal", 1, grey((Math.log2(.03) + 10) / 14, 1)); texture(5, "tDepth", 1, grey(.5, 1));
+  const row = (alpha: number): number[] => {
+    texture(0, "tScene", w, steps.flatMap((v) => Array.from({ length: 5 }, () => grey(v ** (1 / 2.2), alpha)).flat()));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const out = new Uint8Array(4 * w); gl.readPixels(0, 0, w, 1, gl.RGBA, gl.UNSIGNED_BYTE, out);
+    return steps.map((_, i) => out[(i * 5 + 2) * 4 + 1]!);
+  };
+  return { house: row(1), person: row(2), error: gl.getError() };
+}
+
+test("open shade leaves the dark hair, shoes and cloth of people dark, on one even slope", { skip: !driver }, async (t) => {
+  const browser = await launchChrome();
+  t.onTestFinished(() => browser.close());
+  const page = await browser.newPage(), shade = await page.evaluate(tones, [TONE_FRAGMENT_SHADER, STEPS, 1.6] as const), sun = await page.evaluate(tones, [TONE_FRAGMENT_SHADER, STEPS, 0] as const);
+  const context = JSON.stringify({ shade, sun });
+  expect(shade.error, context).toBe(0);
+  expect(sun.person, context).toEqual(sun.house);
+  expect(shade.person[STEPS.indexOf(.011)], context).toBeLessThan(45); // Without the mark it is 73, beside 12 for .005: grey spots.
+  for (let i = 1; i < STEPS.length; i++) {
+    const climb = Math.log((shade.person[i]! + 1) / (shade.person[i - 1]! + 1)) / Math.log(STEPS[i]! / STEPS[i - 1]!);
+    expect(climb, STEPS[i] + " " + context).toBeGreaterThan(.1); expect(climb, STEPS[i] + " " + context).toBeLessThan(1.25);
+  }
+  expect(Math.abs(shade.person.at(-1)! - shade.house.at(-1)!), context).toBeLessThanOrEqual(1);
+});
