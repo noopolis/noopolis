@@ -84,6 +84,7 @@ export function validateSociety(input: unknown): Society {
     readLocalTravelModes(s);
     if (!session || typeof session !== "object" || Array.isArray(session) ||
         (session.mode !== undefined && !["scripted", "weighted"].includes(String(session.mode))) ||
+        (session.accidents !== undefined && typeof session.accidents !== "boolean") ||
         (session.streetTraffic !== undefined && typeof session.streetTraffic !== "boolean") ||
         (session.weather !== undefined && typeof session.weather !== "boolean") ||
         (session.daylight !== undefined && typeof session.daylight !== "boolean") ||

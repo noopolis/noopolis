@@ -243,6 +243,7 @@ export const publicTransportSchema = z.looseObject({
 export const liveSessionSchema = z.looseObject({
   mode: z.string().optional(),
   streetTraffic: z.boolean().optional(),
+  accidents: z.boolean().optional(),
   weather: z.boolean().optional(),
   daylight: z.boolean().optional(),
   roadChanges: z.array(roadChangeSchema).optional(),

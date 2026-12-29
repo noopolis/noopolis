@@ -25,7 +25,7 @@ const placeName = (place: unknown, id: string): string =>
 export function hasTransitSettings(project: Society, input: SessionInput): boolean {
   const world = parseDocument(simulationSource(project)).toJS() as SimWorld;
   const services = readWorldTransport(project, { capacity: true });
-  return services.buses.available || services.rail.available || services.buses.enabled || !!services.rail.mode
+  return !!input.settings.vehiclesByHour || services.buses.available || services.rail.available || services.buses.enabled || !!services.rail.mode
     || (project.liveSession?.publicTransport === undefined && !!streetTrafficSetting(project, world, input));
 }
 
@@ -104,6 +104,7 @@ export function LiveSettings({ project, input, section, onSave, close }: LiveSet
       if (shows("transit")) next = applyWorldTransport(next, serviceChanges);
       if (shows("transit") && (traffic === "on" || traffic === "off") && val("streetTraffic") !== traffic)
         (next.liveSession ??= {}).streetTraffic = val("streetTraffic") === "on";
+      if (shows("transit") && input.settings.vehiclesByHour) (next.liveSession ??= {}).accidents = val("accidents") === "on";
       let forecast: Forecast | null = weather === "off" || weather === "native" ? null :
         weather === "climate" ? { mode: weather, preset: val("climate"), day: technical ? Number(val("climateDay")) : dayOfYear(Number(val("climateMonth")), Number(val("climateDate"))) } : { mode: weather,
           pattern: weather === "scripted" ? val("pattern").split(",").map(s => s.trim().toLowerCase()) : config.pattern ?? defaultForecast.pattern,
@@ -165,6 +166,9 @@ export function LiveSettings({ project, input, section, onSave, close }: LiveSet
         <label>Transport<select name="transport" defaultValue={selected.trip.mode}>
           {[...new Set([...TRAVEL_MODES, selected.trip.mode])].map(m => <option key={m}>{m}</option>)}
         </select></label></div></details>}</>}
+    {shows("transit") && input.settings.vehiclesByHour && <label>Accidents
+      <select name="accidents" defaultValue={project.liveSession?.accidents ? "on" : "off"}><option value="on">On</option><option value="off">Off</option></select>
+    </label>}
     {shows("transit") && traffic && <details><summary>Legacy rail animation</summary>
       {traffic === "source" ? <p>Automated rail service is set in {source}.</p> : <label>Automated rail service
         <select name="streetTraffic" defaultValue={traffic}><option value="on">On</option><option value="off">Off</option></select>
