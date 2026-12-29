@@ -48,6 +48,8 @@ async function inspect(page: Page, name: string) {
   assert.match(minds, /paid a wage of 60/);
   const follow = panel.getByRole("button", { name: "Follow Stefan Becker", exact: true }).first();
   await follow.click();
+  // Wait for the flight to Stefan to finish before operating the restored sheet.
+  await page.locator('.orbit-pane[data-following="stefan-becker"][data-follow-at]:not([data-camera-transition])').waitFor();
   const inspector = page.locator('#inspector[data-entity="stefan-becker"]');
   await inspector.locator('button[data-action="tab"][data-id="live"]').first().click();
   const holding = inspector.getByLabel("Holding now", { exact: true });
