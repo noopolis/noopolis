@@ -12,6 +12,7 @@ import { finalizeGroupProfiles } from "./live-group-guards.ts";
 import { bindAllPlaceWalkNodes, scriptedClimb, installResidentGoals, prepareGoalWorld } from "./live-goals.ts";
 import { addNarrowPassages } from "./live-passages.ts";
 import { installPopulationCohorts } from "./live-population.ts";
+import { openCrowdDay } from "./opening-day.ts";
 import { addRoutines, decisionChoices, restoreParking } from "./live-routines.ts";
 import { installSteeredAgents, steeredStarts, withoutSteeredTrips } from "./live-steered.ts";
 import { civicDay, withCivicRoutines } from "./live-civic.ts";
@@ -193,9 +194,11 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
   // A steered resident walks the network to wherever its mind sends it, so every place stands on a walk node.
   if (steered) bindAllPlaceWalkNodes(world, session, getStreets());
   const gatewayAliases = authored || !crowd ? undefined : installPopulationCohorts(project, world, session, getStreets);
+  const crowdIds = gatewayAliases && Object.keys(world.cohorts ?? {});
   const hasRoadTraffic = !authored && !worldOnly && installCityTraffic(
     project, world, session, behavior, getStreets()?.city.residentScale ?? 1, getStreets(), gatewayAliases,
   );
+  if (crowdIds) openCrowdDay(world, session, crowdIds, tickMinutes(world.clock) * 60);
   // Crowd streams take narrow passages in turns instead of meeting head on inside them.
   if (world.navigation) addNarrowPassages(world.navigation);
   finalizeGroupProfiles(world);

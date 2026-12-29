@@ -60,7 +60,7 @@ test("Rome AD 320 declares ten districts of Augustan regiones, 131 places, 42 ho
   assert.equal(s.worldLayout, "rome");
   assert.equal(s.sceneRenderer, "rome");
   assert.equal(s.behavior, "behavior/historical-rome");
-  assert.equal(s.liveSession?.startMinute, 375);
+  assert.equal(s.liveSession?.startMinute, 630);
   assert.deepEqual(s.liveWeather, { mode: "climate", preset: "rome" });
   const districts = s.teams.filter((t) => !t.parentId);
   assert.ok(districts.every((d) => d.localRoomServers === true && (d.networks?.[0]?.rooms?.length ?? 0) >= 8), "each regio declares Moltnet rooms");

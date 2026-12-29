@@ -25,7 +25,8 @@ const { createSession } = (await import(pathToFileURL(path.join(dir, "engine.mjs
 
 test("cities declare their own outings; Rome's keep to the hours of light and early evening", () => {
   const outings = (files: Record<string, unknown>) => parseProjectWorld(files, "preview/Simfile").world.navigation?.outings ?? [];
-  const rome = outings(compileProject(validateSociety(romeSociety()), liveSessionFiles)).map((outing) => outing.id);
+  // A later opening writes an outing that is under way as two.
+  const rome = outings(compileProject(validateSociety({ ...romeSociety(), liveSession: { simSecondsPerTick: 30, startMinute: 300 } }), liveSessionFiles)).map((outing) => outing.id);
   assert.deepEqual(rome, ["salutatio", "market", "prandium", "errands", "cena", "taverns"]);
   const amsterdam = outings(compileProject(validateSociety(amsterdamSociety()), liveSessionFiles)).map((outing) => outing.id);
   assert.ok(amsterdam.includes("nightlife") && amsterdam.includes("lunch"), `Amsterdam keeps its own rhythm (${amsterdam.join(", ")})`);
