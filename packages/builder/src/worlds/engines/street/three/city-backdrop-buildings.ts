@@ -382,11 +382,10 @@ function* walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWal
 }
 
 function* roof(sink: BackdropSink, facades: FacadeSink, shell: Shell, coveredOuter?: Uint8Array): WorkSteps<void> {
-  const { model, dome } = shell;
+  const { model, dome, spire } = shell;
   if (dome) return drawDome(sink, dome, shell.covers!.pitched);
   if (model) return yield* drawRealRoofInSteps(sink, model, shell.building.rings, shell.wall, shell.covers ?? plainCovers(shell.roof), raisedSide(facades, shell, model));
   if (shell.platform) return drawPlatformRoof(sink, shell, coveredOuter);
-  const spire = shell.spire;
   if (spire) {
     const apex = [spire.x, spire.eave + spire.rise, spire.z] as const, outer = shell.building.rings[0] ?? [];
     for (let i = 0; i < outer.length; i++) {
