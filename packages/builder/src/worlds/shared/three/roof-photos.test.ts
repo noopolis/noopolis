@@ -45,6 +45,8 @@ describe("RoofPhotoSurface", () => {
     expect(roofCoverChunk).toContain("smoothstep(.24,.44,nY)");
     expect(roofCoverChunk).toContain("if(tileW<=.001)return proc;");
     expect(roofCoverChunk).toContain("vec3 roofPhotoShade(");
+    expect(roofCoverChunk).toContain("if(cover>3.5){");
+    expect(roofCoverChunk).toContain("if(lo>.76&&(hiC-lo)<.14)");
   });
 
   it("fetches zero bytes and emits zero draws in Default and Pixel looks", () => {
@@ -172,6 +174,18 @@ describe("RoofPhotoSurface", () => {
     surface.update(obliqueFrame, "detailed", renderer);
     expect(surface.uniforms.roofPhotoFade.value).toBe(1);
     expect(surface.bodyFade()).toBe(1);
+    expect(surface.bodies().length).toBe(1);
+
+    // 80 m angled owner view likewise submits at most 1 batched body geometry (+1 main, +1 shadow = <= +2 draw calls)
+    const angle80Frame = {
+      view: {
+        w: 1280, h: 720, scale: 1, ox: 640, oy: 360,
+        right: [1, 0, 0], down: [0, 0, 1], front: [0, -1, 0],
+        perspective: { eye: [-180.0, 33.6, -142.0], focal: 890 },
+      },
+      backdrop: { roofPhotos: { city: "amsterdam" } },
+    } as unknown as SceneFrame;
+    surface.update(angle80Frame, "detailed", renderer);
     expect(surface.bodies().length).toBe(1);
     surface.dispose();
   });

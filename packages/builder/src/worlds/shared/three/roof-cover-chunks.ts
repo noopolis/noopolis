@@ -128,7 +128,8 @@ vec3 roofPhotoBlend(vec3 proc,vec3 base,vec3 p,float tilt,float nY,float cover,f
   return mix(proc,photoCol,w);
 }
 // Suppresses wet-glass broad specular/Fresnel smears from roofMaterialResponse on photo-textured roofs (preserving crisp
-// matte tiles and flat surfaces at oblique 80 m angles) and restores sunlit glass/skylight reflectance above 0.76.
+// matte clay/slate tiles and flat surfaces at oblique 80 m angles) and restores sunlit reflectance strictly on neutral
+// zinc (cover 4) and glass skylights (cover 5, low chroma) above 0.76, never on clay tiles.
 vec3 roofPhotoShade(vec3 baseShaded,vec3 matShaded,vec3 ink,vec3 p,float nY,float cover,float shadowVis){
   if(cover<.5||cover>5.5)return matShaded;
   float rpw=roofPhotoTileMask(p,nY);
@@ -137,8 +138,10 @@ vec3 roofPhotoShade(vec3 baseShaded,vec3 matShaded,vec3 ink,vec3 p,float nY,floa
   float w=rpw*texture(roofPhotoMap,ruv).a;
   if(w<=.001)return matShaded;
   vec3 outCol=mix(matShaded,baseShaded,w);
-  vec3 hi=max(ink-vec3(.76),vec3(0.));
-  if(max(hi.r,max(hi.g,hi.b))>.001) outCol+=hi*4.2*(.20+.80*shadowVis)*(1.-clamp(nightGlow,0.,1.))*w;
+  if(cover>3.5){
+    float lo=min(ink.r,min(ink.g,ink.b)), hiC=max(ink.r,max(ink.g,ink.b));
+    if(lo>.76&&(hiC-lo)<.14) outCol+=max(ink-vec3(.76),vec3(0.))*4.2*(.20+.80*shadowVis)*(1.-clamp(nightGlow,0.,1.))*w;
+  }
   return outCol;
 }
 // A roof's colour at p: courses up the slope (s, along it) and tiles across it (t).
