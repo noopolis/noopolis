@@ -1,5 +1,7 @@
 // Decode the session's accident at a particular instant. All times are seconds since the driver made the mistake.
 // No camera, frame counter or playback rate enters the tracks, the queue or the clearing operation.
+import { driversOnFoot } from "./street-accident-bystanders.ts";
+import type { CityMap } from "./city-map-data.ts";
 export { bystanders } from "./street-accident-bystanders.ts";
 import { CITY_UNIT } from "@noopolis/model";
 import type { RoadAccident, ThroughFlow } from "../../../core/index.ts";
@@ -40,6 +42,7 @@ function separation(a: RoadTrafficPose, b: RoadTrafficPose, scale: number) {
   const x = b.at![0]! - a.at![0]!, z = b.at![2]! - a.at![2]!;
   if (Math.abs(x) > 14 || Math.abs(z) > 14 || Math.abs(a.at![1]! - b.at![1]!) > 1.6) return Infinity;
   const axis = (p: RoadTrafficPose) => {
+    if (p.mode === "walk") return { c: 1, s: 0, l: .64 / U, w: .64 / U };
     const { length, width } = p.tow?.kind === "flatbed" ? { length: 9, width: 2.3 }
       : p.tow ? { length: .45, width: .65 }
       : p.mode === "bus" || p.mode === "tram" ? VEHICLE_SIZES[p.mode] : roadVehicleSize(p.mode);
@@ -64,12 +67,13 @@ export function clearOfAccident(car: RoadTrafficPose, scene: readonly RoadTraffi
 
 /** On a bend two neighbouring roads can project onto the same ground. Admit only clear
  * slots beside an incident. Reserve the recorded movements first, regardless of camera order. */
-export function passingTraffic(scene: readonly RoadTrafficPose[], scale: number) {
+export function passingTraffic(scene: readonly RoadTrafficPose[], scale: number, map?: CityMap) {
+  const drivers = driversOnFoot(scene, map);
   const cells = new Map<number, RoadTrafficPose[]>();
   const key = (x: number, z: number) => x * 65536 + z;
   return (car: RoadTrafficPose) => {
     if (!car.at || car.offstage) return true;
-    if (!clearOfAccident(car, scene, scale)) return false;
+    if (!clearOfAccident(car, scene, scale) || !clearOfAccident(car, drivers, scale)) return false;
     const x = Math.floor(car.at[0]! / 14), z = Math.floor(car.at[2]! / 14);
     for (let i = x - 1; i <= x + 1; i++) for (let j = z - 1; j <= z + 1; j++) {
       const row = cells.get(key(i, j));

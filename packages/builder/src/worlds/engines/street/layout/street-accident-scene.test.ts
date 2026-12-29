@@ -208,3 +208,12 @@ test("both drivers wait at the kerb during the police visit and only the rolling
   assert.equal(by(90, 1).damage!.driver, undefined);
   assert.deepEqual(people(42), waiting);
 });
+
+test("a passing car leaves room for a driver on foot without moving the driver", () => {
+  const car = { ...by(41, 0), at: [0, .316, 0], heading: 0 };
+  const person = bystanders([car])!.drivers[0]!;
+  const passing = { mode: "car", heading: 0, at: [0, .316, person.at[2]!] };
+  assert.ok(clearOfAccident(passing, [car], PEOPLE_SCALE));
+  assert.ok(!passingTraffic([car], PEOPLE_SCALE)(passing));
+  assert.ok(passingTraffic([car], PEOPLE_SCALE)({ ...passing, at: [0, .316, -person.at[2]!] }));
+});

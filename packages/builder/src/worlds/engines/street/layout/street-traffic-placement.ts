@@ -31,6 +31,7 @@ import type { RoadTrafficPose, ViewParkedPlace, ViewRoadTraffic, ViewSignalSpec 
 export type { RoadTrafficPose, ViewParkedPlace, ViewRoadTraffic, ViewSignalSpec } from "./street-traffic-types.ts";
 
 export interface RoadTrafficSnapshot {
+  readonly map?: import("./city-map-data.ts").CityMap | undefined;
   readonly crowdAt?: Readonly<Record<string, number>> | undefined;
   readonly parkedAt?: Readonly<Record<string, Readonly<Record<string, number>>>> | undefined;
   readonly flowsByProfile?: Readonly<Record<string, number>> | undefined;
@@ -345,7 +346,7 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
   const signals = visibleSignalPoses(view, bounds, renderTick, scale);
   if (scene) {
     const visible = scene.poses.filter(p => p.at![0]! >= bounds[0] && p.at![0]! <= bounds[1] && p.at![2]! >= bounds[2] && p.at![2]! <= bounds[3]);
-    const free = accidentView!.passingTraffic(scene.poses, scale);
+    const free = accidentView!.passingTraffic(scene.poses, scale, snapshot.map);
     const recorded = base.filter(p => !p.mode || !(ROAD_MODES.has(p.mode) || p.mode === "bus" || p.mode === "tram") || free(p));
     const spaces = parked.filter(free);
     return [...recorded, ...visible, ...flows.filter(free), ...spaces, ...signals];

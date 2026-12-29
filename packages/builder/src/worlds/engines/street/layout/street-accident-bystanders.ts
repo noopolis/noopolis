@@ -71,6 +71,8 @@ function stepOut(car: Vehicle, map?: CityMap) {
     moving, stride: moving ? distance : 0, scale: PEOPLE_SCALE }];
 }
 
+export const driversOnFoot = (vehicles: readonly Vehicle[], map?: CityMap) => vehicles.flatMap(v => stepOut(v, map));
+
 export function bystanders(vehicles: readonly Vehicle[], map?: CityMap) {
   const hazards = vehicles.filter(v => v.at && (v.damage || v.tow));
   if (!hazards.length) return;
@@ -82,15 +84,18 @@ export function bystanders(vehicles: readonly Vehicle[], map?: CityMap) {
       half: (v.tow ? 4.65 : v.mode === "bus" ? 7 : v.mode === "van" ? 3.1 : 2.6) * UNIT }];
   });
   const waiting: [number, number][] = [];
-  const inLane = (x: number, z: number, r: number) => local.find(p => {
+  const inLane = (x: number, z: number, r: number, anticipate = true) => local.find(p => {
     const dx = x - p.x, dz = z - p.z, along = dx * p.c + dz * p.s;
-    return along > -p.half - r && along < p.half + r + p.ahead && Math.abs(dx * p.s - dz * p.c) < 1.15 * UNIT + r;
+    return along > -p.half - r && along < p.half + r + (anticipate ? p.ahead : 0) && Math.abs(dx * p.s - dz * p.c) < 1.15 * UNIT + r;
   });
-  const drivers = hazards.flatMap(v => stepOut(v, map));
+  const drivers = driversOnFoot(hazards, map);
   const avoid = (at: ArrayLike<number>, cycle: boolean): number[] | undefined => {
     const x = at[0]!, y = at[1]!, z = at[2]!;
     if (Math.abs(y - .32) > .6 || !near(x, z, 28)) return;
-    const r = (cycle ? 1.12 : .46) * UNIT, car = inLane(x, z, r);
+    // Passing traffic has already given way to these drivers. Do not push them
+    // across the street for a car approaching a different lane.
+    const driver = drivers.some(w => w.at[0] === x && w.at[2] === z);
+    const r = (cycle ? 1.12 : .46) * UNIT, car = inLane(x, z, r, !driver);
     if (!car) return;
     const side = Math.sign((z - car.z) * car.c - (x - car.x) * car.s) || 1;
     const ground = map && stopClearanceIndex(map);

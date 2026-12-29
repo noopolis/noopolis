@@ -344,15 +344,15 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const props = interior.length ? cafeProps.filter(p => insideOf(p).id === overlay?.id && insideOf(p).floor === floor) : [];
       const renderTick = layer.frame?.renderTick ?? 0, tickSec = layer.frame?.tickSeconds ?? 5, road = layer.frame && roadMoment(layer.frame);
       if (layer.frame?.traffic) syncRoadView(layer.frame.traffic);
+      const map = city.mapCity && cityMapLoaded(city.mapCity) ? cityMapFor(city.mapCity, city.mapArea) : undefined;
       const roadBodies = roadView && road && layer.frame
         ? appendRoadTrafficPoses(roadView, vehicleTraffic, {
           crowdAt: layer.frame.crowd?.at,
           parkedAt: layer.frame.parkedAt,
           flowsByProfile: layer.frame.flows?.byProfile ?? layer.frame.crowd?.byProfile,
-          seed: project.id, cycleClock: crowdClock(renderTick, layer.frame.tickSeconds), residentScale: street, ...road,
+          seed: project.id, map, ...road,
         }, visibleGroundBounds(camera, ROAD_Y, 16), road.tick, scale, architecture)
         : vehicleTraffic;
-      const map = city.mapCity && cityMapLoaded(city.mapCity) ? cityMapFor(city.mapCity, city.mapArea) : undefined;
       const baseVehicles = stationHallTrains(responses(roadBodies, canHaveRoadTraffic ? map : undefined, layer.frame), map);
       const stationRiders = openUnderground ? undergroundStationRiders(openUnderground, poses, vehicleTraffic, scale, renderTick, maxDepthMetres) : [];
       const frameVehicles = openUnderground
