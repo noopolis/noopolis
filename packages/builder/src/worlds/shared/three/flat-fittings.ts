@@ -2,6 +2,7 @@ import { BufferGeometry, CatmullRomCurve3, Float32BufferAttribute, Mesh, PlaneGe
   type Object3D, type RawShaderMaterial } from "three";
 import type { PlacedFixture } from "../layout/index.ts";
 import { dishCentre, worktop } from "./flat-hands.ts";
+import { waterMaterial } from "./flat-finish.ts";
 import { Pieces } from "./flat-utensils.ts";
 
 const ceramic = 0xf3f1ea, steel = 0xb5c4d2, dark = 0x38414a;
@@ -54,15 +55,11 @@ export function washstand(): Pieces {
 
 export function runningWater() {
   const p = new Pieces();
-  p.cylinder(0x9fe0e5, 0, .058, tap, .005, .004, .03);
-  p.cylinder(0xc0fbff, .003, .058, tap + .002, .0012, .0007, .03);
-  // Water splits at the palms and falls from the fingers towards the drain.
-  for (const side of [-1, 1]) {
-    const x = .016 * side;
-    const run = new CatmullRomCurve3([new Vector3(x, .023, -.032), new Vector3(1.13 * x, -.004, -.026),
-      new Vector3(1.22 * x, -.044, -.023), new Vector3(1.28 * x, -.086, -.021)]);
-    p.add(new TubeGeometry(run, 12, .0019, 8, false), side > 0 ? 0x95d4da : 0xb5f5f6, 0, 0, 0);
-  }
+  // One narrowing column touches the upper palm. The water leaves the lower fingers as
+  // a shallow ribbon, with a pinched waist and only a few loose drops at the lip.
+  p.vessel(0xfafcff, 0, tap, [[.0037, .024], [.004, .041], [.0046, .062], [.0053, .073]], 1, 1);
+  p.vessel(0xfafcff, 0, -.028, [[.013, -.087], [.008, -.068], [.005, -.046],
+    [.006, -.029], [.009, -.012], [.014, .009], [.012, .023]], 1, .105);
   return p;
 }
 
@@ -92,7 +89,6 @@ function kitchenTap(): Pieces {
 function jet(radius: number): Pieces {
   const p = new Pieces();
   p.cylinder(0x9fe0e5, 0, -.5, 0, radius, radius * .85, 1);
-  p.cylinder(0xaff7ff, radius * .73, -.5, 0, radius * .24, radius * .18, 1);
   return p;
 }
 
@@ -130,35 +126,42 @@ export function ovenPane(f: PlacedFixture, on: boolean): Pieces {
 }
 
 export class Fittings {
+  private water: RawShaderMaterial | undefined;
   private readonly models = new Map<string, Mesh>();
 
   emit(list: Object3D[], f: PlacedFixture, on: boolean, t: number, material: RawShaderMaterial): void {
     const { point, unit, c, s } = worktop(f);
-    const add = (name: string, draw: () => Pieces, rise = 0, length = 1, right = 0, front = 0) => {
+    const add = (name: string, draw: () => Pieces, rise = 0, length = 1, right = 0, front = 0, wet = false) => {
       const id = f.id + "/" + name;
       let m = this.models.get(id);
-      if (!m) this.models.set(id, m = draw().mesh(material));
+      if (!m) this.models.set(id, m = draw().mesh(wet ? this.water ??= waterMaterial(material) : material));
       const [x, y, z] = point([right, rise, front]);
       m.matrixWorld.set(-s * unit, 0, -c * unit, x, 0, length * unit, 0, y, c * unit, 0, -s * unit, z, 0, 0, 0, 1);
       list.push(m);
     };
+    const flow = (name: string, draw: () => Pieces, rise = 0, length = 1, right = 0, front = 0) =>
+      add(name, draw, rise, length, right, front, true);
     if (f.name === "basin") {
       add("sink", washstand);
       if (on && t % 18 > 3 && t % 18 < 12.5) {
-        add("water", runningWater);
-        add("drops", drops, -.018 - .066 * ((t * 6) % 1) ** 2);
+        flow("water", runningWater);
+        flow("drops", drops, -.018 - .066 * ((t * 6) % 1) ** 2);
       }
     } else if (f.name === "sink-60") {
       add("mixer", kitchenTap);
       if (on) {
         const [x, y, z] = dishCentre(t), rim = y + .017 - .102 * Math.sin(.25);
-        add("jet", () => jet(.0045), .157, .157 - y - .016 - x * Math.tan(.25), 0, -.042);
-        add("runoff", () => jet(.0024), rim, rim + .191 * f.scale[1]! / unit, x + .103, z);
+        flow("jet", () => jet(.0045), .157, .157 - y - .016 - x * Math.tan(.25), 0, -.042);
+        flow("runoff", () => jet(.0024), rim, rim + .191 * f.scale[1]! / unit, x + .103, z);
       }
     } else if (f.name === "cooker-60") {
       add("pane/" + on, () => ovenPane(f, on));
       add("knobs/" + on, () => stoveControls(on));
     }
   }
-  dispose(): void { for (const m of this.models.values()) m.geometry.dispose(); this.models.clear(); }
+  dispose(): void {
+    for (const m of this.models.values()) m.geometry.dispose();
+    this.models.clear();
+    this.water?.dispose(); this.water = undefined;
+  }
 }

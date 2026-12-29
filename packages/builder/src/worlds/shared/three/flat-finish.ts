@@ -54,9 +54,6 @@ void flatFinish(inout vec3 ink,inout vec3 normal){
       float sky=smoothstep(-.14,.28,R.y);
       float stripe=1.-smoothstep(.013,.066,abs(dot(R,normalize(flatLength))+.8));
       ink=ink*(.76+.35*sky)+(.53*window+.4*stripe+.21*edge)*vec3(.91,.97,1.);
-    }else if(inkBase.b-inkBase.r>.22 && inkBase.g>.8){
-      ink=mix(vec3(.78,.89,.92),vec3(1.),.3+.6*edge);
-      normal=normalize(normal+vec3(0.,1.4,0.));
     }
 #endif
     vec3 reflection=vec3(0.);
@@ -87,4 +84,27 @@ export function flatMaterial(base: RawShaderMaterial, bed: PlacedBed, cotton: bo
   });
   Object.assign(material.defaultAttributeValues, { particleAlpha: [1] });
   return material;
+}
+
+
+// The background remains visible through the falling water. Reflect a thin line of light on
+// the rim, without opaque shadows or a second bright cylinder running down the middle.
+export function waterMaterial(base: RawShaderMaterial): RawShaderMaterial {
+  return new RawShaderMaterial({
+    glslVersion: GLSL3, defines: base.defines, uniforms: base.uniforms,
+    vertexShader: base.vertexShader, transparent: true, depthWrite: false, depthFunc: base.depthFunc,
+    fragmentShader: `precision highp float;
+in vec3 lightPoint, smoothNormal;
+uniform vec4 flatEye;
+out vec4 fragColor;
+void main(){
+  vec3 V=flatEye.w>.5 ? normalize(flatEye.xyz-lightPoint) : normalize(vec3(1.,.55,1.));
+  vec3 N=normalize(smoothNormal);
+  float edge=pow(1.-clamp(abs(dot(N,V)),0.,1.),1.8);
+  vec3 side=normalize(vec3(V.z,0.,-V.x)+vec3(.00001,0.,0.));
+  float glint=1.-smoothstep(.015,.21,abs(dot(N,side)-.62));
+  float alpha=.075+.61*edge+.51*glint;
+  fragColor=vec4(mix(vec3(.79,.91,.96),vec3(1.),glint),clamp(alpha,.075,.82));
+}`,
+  });
 }

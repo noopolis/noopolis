@@ -1,17 +1,47 @@
-import { Matrix4, Quaternion, RawShaderMaterial, Vector3, type Mesh, type Object3D } from "three";
+import { BufferAttribute, Matrix4, Quaternion, RawShaderMaterial, Vector3, type Mesh, type Object3D } from "three";
 import { Pieces } from "./flat-utensils.ts";
 import type { TrafficItem } from "./scene-input.ts";
+
+// Paint in bind space once. A narrow, broken band along the knuckles joins small pockets in the
+// finger webs. Most of the palm and the back of the hand stay clear, as do the fingertips.
+export function foamPatch(x: number, y: number, z: number, tall: boolean): number {
+  const u = Math.abs(x) - (tall ? .483 : .438), v = (tall ? 1.065 : 1.013) - y, w = z - (tall ? .177 : .139);
+  const band = (d: number, r: number) => Math.max(0, 1 - d * d / (r * r));
+  const across = w - .42 * (v - .062);
+  const joints = band(v + .32 * (w - .04) - (tall ? .06 : .068), .018);
+  const gap = Math.min(...[.018, .039, .06].map(p => Math.abs(across - p)));
+  const webs = band(gap, .009) * band(v - .073, .027);
+  const cuff = band(v - .012, .009) * band(w - .013, .024);
+  const thumb = band(u, .018) * band(v - .029, .014) * band(w - .06, .021);
+  const broken = .78 + .31 * Math.sin(230 * across + x * 96) + .21 * Math.cos(168 * v - x * 87);
+  return Math.min(1, Math.max(cuff, thumb, webs, joints) * broken);
+}
+
+function paintHands(mesh: Mesh, tall: boolean, material: RawShaderMaterial): void {
+  const g = mesh.geometry, span = material.uniforms["nearSpan"]?.value as ArrayLike<number> | undefined;
+  const p = g.getAttribute("position"), joints = g.getAttribute("joints");
+  if (!span || !p || !joints || g.hasAttribute("foam")) return;
+  const mask = new Uint8Array(p.count), coord = (v: number) => v * span[1]! + span[0]!;
+  for (let i = 0; i < p.count; i++) {
+    const j = joints.getX(i) & 127;
+    if ((j >= 10 && j < 30) || (j >= 34 && j < 54)) {
+      mask[i] = Math.round(255 * foamPatch(coord(p.getX(i)), coord(p.getY(i)), coord(p.getZ(i)), tall));
+    }
+  }
+  g.setAttribute("foam", new BufferAttribute(mask, 1, true));
+}
 
 // This body belongs to a resident. Only its two private materials receive the indoor wardrobe.
 // Dress the legs down to the ankles and soften the shoes to socks while the resident is in bed.
 export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, foam = { value: 0 }): void {
   for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
     if (!(material instanceof RawShaderMaterial)) continue;
+    paintHands(mesh, tall, material);
     material.uniforms["inBed"] = sleeping;
     material.uniforms["lather"] = foam;
-    material.vertexShader = material.vertexShader.replace("void main(){", "out vec4 garment; out float palmArea; uniform float inBed;\nvoid main(){")
+    material.vertexShader = material.vertexShader.replace("void main(){", "in float foam; out vec4 garment; out float palmArea; uniform float inBed;\nvoid main(){")
       .replace("ivec4 j=bones();", `ivec4 j=bones();
-        palmArea=(j.x>=10 && j.x<30) || (j.x>=34 && j.x<54) ? 1. : 0.;
+        palmArea=(j.x>=10 && j.x<30) || (j.x>=34 && j.x<54) ? foam : 0.;
         garment=vec4(p,j.x>=59 || (j.x==0 && p.y<${tall ? ".94" : ".87"}) ? 1. : 0.);
         if(inBed>.5 && (j.x==61 || j.x==64)) p.z*=.84;`);
     material.fragmentShader = material.fragmentShader.replace("void main(){", "in vec4 garment; in float palmArea; uniform float lather; uniform float inBed;\nvoid main(){")
@@ -22,8 +52,9 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
     float seed=fract(sin(dot(floor(cell),vec2(23.9,71.3)))*4573.);
     float ring=abs(length(fract(cell)-.5)-(.16+seed*.25));
     float bubbles=(1.-smoothstep(.02,.116,ring))*(1.-smoothstep(.18,.9,length(fwidth(cell))));
-    float film=.34+.102*sin(local.y*241.+local.z*161.)+.06*sin(local.x*153.+local.z*93.)+.36*bubbles;
-    c=mix(c,vec3(.88,.92,.94),lather*smoothstep(.15,.83,palmArea)*film);
+    float broken=.095*sin(local.y*531.+local.z*363.)+.067*sin(local.x*339.+local.z*203.);
+    float film=.54+.35*bubbles;
+    c=mix(c,vec3(.88,.92,.94),lather*smoothstep(.2,.52,palmArea+broken)*film);
   }
   if(garment.w>.5 && vKind==0){
     float knit=.92+.08*cos(local.y*720.);

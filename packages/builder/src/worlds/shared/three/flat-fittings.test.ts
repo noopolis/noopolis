@@ -81,6 +81,14 @@ test("the tap runs only under the palms, drops fall, and repeated use frees ever
   assert.equal(draw(basin, true, 1).length, 1);
   const wet = draw(basin, true, 6);
   assert.equal(wet.length, 3);
+  const water = (wet[1] as Mesh).material as RawShaderMaterial;
+  assert.equal(water, (wet[2] as Mesh).material);
+  assert.notEqual(water, material);
+  assert.equal(water.transparent, true);
+  assert.equal(water.depthWrite, false);
+  assert.ok(water.fragmentShader.includes("glint"));
+  let released = 0;
+  water.addEventListener("dispose", () => released++);
   const initial = wet[2]!.matrixWorld.elements[13]!;
   assert.ok(draw(basin, true, 6.1)[2]!.matrixWorld.elements[13]! < initial);
   assert.equal(draw(basin, true, 15).length, 1);
@@ -90,6 +98,7 @@ test("the tap runs only under the palms, drops fall, and repeated use frees ever
   for (const mesh of meshes) mesh.geometry.addEventListener("dispose", () => disposed++);
   kit.dispose(); material.dispose();
   assert.equal(disposed, meshes.size);
+  assert.equal(released, 1);
 });
 
 test("the open room replaces both old lights, the old window, porcelain and water, leaving the doors", async () => {
@@ -154,4 +163,14 @@ test("washing up uncaps the steel kitchen bowl and keeps the water on the moving
     assert.ok(Math.abs(outgoing[12]! - 3 - x - .103) < .0001);
   }
   taps.dispose(); material.dispose();
+});
+
+test("one column narrows into the hands and a film under three millimetres thick drains away", () => {
+  const flow = points(runningWater());
+  const outlet = flow.filter(p => p.y > .07);
+  assert.ok(outlet.length > 20);
+  assert.ok(outlet.every(p => Math.abs(Math.hypot(p.x, p.z + .048) - .0053) < .0001));
+  const below = flow.filter(p => p.y < 0);
+  assert.ok(below.length > 30 && below.some(p => Math.abs(p.x) < .0001));
+  assert.ok(Math.max(...below.map(p => p.z)) - Math.min(...below.map(p => p.z)) < .003);
 });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { Mesh, RawShaderMaterial, type Object3D } from "three";
+import { BufferAttribute, Mesh, RawShaderMaterial, type Object3D } from "three";
 import { clothes, Spectacles } from "./flat-apparel.ts";
 
 test("sleepwear reads the same bone indices in both solid and hair-edge passes, leaving the crowd alone", () => {
@@ -40,4 +40,25 @@ test("reading glasses move with the head joint, reuse one mesh and release it", 
   glasses.dispose();
   assert.ok(freed);
   material.dispose();
+});
+
+test("foam breaks into knuckle, web and wrist patches with clear skin between them", () => {
+  const material = new RawShaderMaterial({ uniforms: { nearSpan: { value: [0, 1] } } });
+  const actor = new Mesh(undefined, material), geometry = actor.geometry;
+  const samples = [
+    [.438, 1.001, .152, 10], [.48, .949, .221, 12], [.486, .94, .182, 16],
+    [.46, .988, .157, 10], [.49, .91, .245, 14], [.438, 1.001, .152, 8],
+  ];
+  for (const sign of [-1, 1]) {
+    const xyz = samples.flatMap(([x, y, z]) => [sign * x!, y!, z!, 1]);
+    const joints = samples.flatMap(([, , , j]) => [j! + (sign < 0 ? 24 : 0), 0, 0, 0]);
+    geometry.setAttribute("position", new BufferAttribute(new Float32Array(xyz), 4));
+    geometry.setAttribute("joints", new BufferAttribute(new Uint8Array(joints), 4));
+    clothes(actor, { value: 0 }, false);
+    const mask = geometry.getAttribute("foam");
+    for (const i of [0, 1, 2]) assert.ok(mask.getX(i) > .25, "missing patch " + i);
+    for (const i of [3, 4, 5]) assert.equal(mask.getX(i), 0);
+    geometry.deleteAttribute("foam");
+  }
+  geometry.dispose(); material.dispose();
 });
