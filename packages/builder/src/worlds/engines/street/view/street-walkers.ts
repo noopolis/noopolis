@@ -27,7 +27,7 @@ import type { StreetCut } from "./street-playback-types.ts";
 import { crowdRoom } from "./crowd-ground.ts";
 import { ancientWallBlock, outdoorAreas, parkDog, withoutShowSeats } from "./park-activity.ts";
 import { cutawayArea, enamelOf, populationVisuals } from "./street-walker-visuals.ts";
-import { bowlSpectators } from "./bowl-spectators.ts";
+import { bowlSpectators, colosseumStands } from "./bowl-spectators.ts";
 import { venueCulled } from "./venue-shell-cull.ts";
 import { hashId, MAX_VEHICLE_DOTS, ROAD_DOT_MODES, roadDotGroup, roadVehicleLod, vehicleCabinHalfLength } from "./street-vehicle-dots.ts";
 
@@ -243,7 +243,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         if (!pose.moving && !pose.inside && typeof pose["siteId"] === "string" && outdoorIds.has(pose["siteId"])) staying.set(pose.id, pose);
       }
       const squareBounds = visibleGroundBounds(camera, outdoor[0]?.y ?? 0.33, 12);
-      squareOccupants(minute === undefined || showIsOn(minute) ? outdoor : noShow, staying.values(), crowd?.detail ? undefined : crowd?.at, seed, renderTick, street, squareBounds, (square, existing) => {
+      squareOccupants(!colosseumStands(city.mapCity) && (minute === undefined || showIsOn(minute)) ? outdoor : noShow, staying.values(), crowd?.detail ? undefined : crowd?.at, seed, renderTick, street, squareBounds, (square, existing) => {
         reserved.push(square);
         if (crowd?.detail) {
           if (!speakers.has(square.id) && (square.activity === "talking" || square.activity === "listening")) square = { ...square, activity: "browsing" };
@@ -254,7 +254,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         pushWalker(spot(square.x, square.y, square.z, square.heading, square.stride), group, square.id, !square.id.includes("."), square.moving, pose,
           square.groupSize, false, false, square.activity, square.dog);
       }, squareMemories, offCarriageway);
-      if (city.bleachers && !crowd?.detail) bowlSpectators(city.bleachers, camera, !overlay?.amount, minute, (seat, i, sitting) =>
+      if (city.bleachers && !crowd?.detail && !colosseumStands(city.mapCity)) bowlSpectators(city.bleachers, camera, !overlay?.amount, minute, (seat, i, sitting) =>
         pushWalker(spot(seat.x, seat.y, seat.z, seat.heading ?? 0, sitting ? 0 : 0.55), groupCycle[i % groupCycle.length] ?? "coral", `bowl.${i}`, false, !sitting, undefined, 1, false, false, sitting ? "sitting" : "walking"));
       for (const pose of formedWalkers) {
         if (staying.has(pose.id)) continue;

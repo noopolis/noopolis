@@ -74,6 +74,8 @@ export interface Backdrop {
   readonly land: Float32Array;
   // The map buildings (by index) a view building takes, left out of the tiles while the view opens it.
   buildingsOf(id: string): readonly number[];
+  // A map building with every part it draws it by, the ones a survey added too.
+  partsOf?(building: number): readonly number[];
   // The buildings standing between the camera and an open floor, other than the `opened` ones.
   ghosts?(focus: BackdropFocus, view: AxisView, opened: readonly number[]): readonly number[];
   // Their contours as line segments in six-float vertices.

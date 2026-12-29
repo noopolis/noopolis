@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { setRenderLook } from "../../../core/index.ts";
 import type { StreetEdge } from "../../../shared/layout/index.ts";
 import { BERLIN_RAIL_BRIDGES } from "../layout/berlin-rail-bridges.ts";
 import { projectOnSegment } from "../layout/city-map-plane.ts";
 import { buildCrowdWalkIndex } from "../layout/street-crowd-placement.ts";
 import { METRE, ROOM_STRIDE, type WalkRoom } from "../layout/street-crowd-room.ts";
+import { underStone } from "../three/berlin-stone-models.ts";
 import { crowdRoom } from "./crowd-ground.ts";
 
 // The room of one pavement that runs straight between two points of Berlin.
@@ -36,5 +38,18 @@ describe("the crowd under Berlin's elevated railway", () => {
     };
     expect(seen([-873, -285], [-867, -262])).toContain(1);
     expect(seen([-278, -88], [-278, -52])).not.toContain(1);
+  });
+});
+
+describe("the crowd beside a measured landmark", () => {
+  afterEach(() => { setRenderLook("current"); });
+
+  it("walks round its porch in the detailed look, where the map only has a smaller house", () => {
+    setRenderLook("detailed");
+    const { nodes, count } = roomOf([-156.6, 178], [-153.6, 206]);
+    for (let i = 0; i < count; i++) {
+      const [x, , z, nx, nz, low, high, , , hidden] = nodes.subarray(i * ROOM_STRIDE), o = (low! + high!) / 2;
+      if (!hidden) expect(underStone("berlin", [x! + nx! * o, z! + nz! * o]), `node ${i}`).toBe(false);
+    }
   });
 });

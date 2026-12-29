@@ -48,6 +48,8 @@ describe("HouseColorSurface", () => {
   });
 
   it("exports valid GLSL facade and gable colour lookup helpers", () => {
+    // Light glass and dark iron on a front stay as they are drawn (three/city-backdrop-open-front.ts).
+    expect(houseColorGableChunk).toContain("if(min(ink.r,min(ink.g,ink.b))>.56||max(ink.r,max(ink.g,ink.b))<.15)return plain;");
     expect(houseColorFacadeChunk).toContain("applyHouseWall");
     expect(houseColorFacadeChunk).toContain("applyHouseTrim");
     // Berlin (2) knows every wall, so that no thin corner turns to brick between plaster.

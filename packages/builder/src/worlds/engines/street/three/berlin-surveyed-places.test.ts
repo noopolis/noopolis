@@ -12,6 +12,7 @@ import { withRealRoofs } from "../layout/city-map-real-roofs.ts";
 import { roofHeight } from "../layout/city-map-roof-model.ts";
 import { shellOf } from "./city-backdrop-buildings.ts";
 import { drawDome } from "./city-backdrop-domes.ts";
+import { stoneReplacedKeys, stoneReplacedSpans, underStone } from "./berlin-stone-models.ts";
 import { heightAt } from "./city-backdrop-roof-line.ts";
 import { BackdropSink } from "./city-backdrop-sink.ts";
 import { drawnStreetModel, type DrawnStreetScene } from "./street-drawing.ts";
@@ -55,6 +56,22 @@ describe("the places of Berlin that have a surveyed roof", () => {
     pinLook("current");
     expect(await roofs.dress(scene)).toBe(true);
     expect([drawn(), !!span().hidden]).toEqual([0, false]);
+  }, 120_000);
+
+  it("clears the ground of the stone landmarks: the houses, what the roofs added to them and the society's own concert hall", async () => {
+    pinLook("detailed");
+    expect(await roofs.dress(scene)).toBe(true);
+    const map = cityMap("berlin"), roofed = withRealRoofs(map, await loadCityRoofFaces("berlin"));
+    const keys = new Set(stoneReplacedKeys(map, () => true, scene.mesh.backdrop!.partsOf));
+    const left = roofed.buildings.filter(({ index, hidden, outline, rings }) => !hidden && !outline && !keys.has(index) &&
+      rings.flat().filter((p) => underStone("berlin", p, -.3)).length > 1);
+    expect(left.map(({ index }) => index)).toEqual([]);
+    const { shell } = scene.buildings.get("konzerthaus")!;
+    expect(stoneReplacedSpans("berlin", scene.buildings, () => true)).toEqual([[shell.first, shell.end]]);
+    expect(stoneReplacedSpans("berlin", scene.buildings, () => false)).toEqual([]);
+    pinLook("current");
+    expect(stoneReplacedSpans("berlin", scene.buildings, () => true)).toEqual([]);
+    await roofs.dress(scene);
   }, 120_000);
 
   it("gives the Nikolaikirche a level ridge, one eave all round and a half round of tiles over the choir", async () => {

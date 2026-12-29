@@ -66,7 +66,7 @@ class Floats {
 
 // Ten-float facade vertices (facade-shader.ts): position, shaded colour, then along (bays), up, roof line and code.
 export class FacadeSink extends Floats {
-  vertex(x: number, y: number, z: number, [r, g, b]: Rgb, light: number, along: number, up: number, roof: number, code: number, finish?: AncientFinish | GardenFinish): void {
+  vertex(x: number, y: number, z: number, [r, g, b]: Rgb, light: number, along: number, up: number, roof: number, code: number, finish?: AncientFinish | GardenFinish | number): void {
     const i = this.reserve(10), d = this.data;
     d[i] = x;
     d[i + 1] = y;

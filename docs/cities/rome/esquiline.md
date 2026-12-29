@@ -4,7 +4,7 @@ Part A of the Esquiline district covers Regiones III (Isis et Serapis) and IV (T
 
 ## AD 320 State
 
-- **Flavian Amphitheatre (Colosseum)**: Dedicated AD 80, restored after AD 217, intact in AD 320. Four-storey travertine facade (188 x 156 m, 48.5 m high), 80 arcade bays, 240 velarium corbels and masts, linen velarium awning, stepped cavea seated by rank (senatorial podium and Imperial Pulvinar, media cavea, summa cavea porticus), and walkable 2-floor hypogeum + cavea cutaway interior.
+- **Flavian Amphitheatre (Colosseum)** (sizes, gates and awning of the Detailed look: [colosseum.md](colosseum.md)): Dedicated AD 80, restored after AD 217, intact in AD 320. Four-storey travertine facade (188 x 156 m, 48.5 m high), 80 arcade bays, 240 velarium corbels and masts, linen velarium awning, stepped cavea seated by rank (senatorial podium and Imperial Pulvinar, media cavea, summa cavea porticus), and walkable 2-floor hypogeum + cavea cutaway interior.
 - **Basilica of Maxentius and Constantine (Basilica Nova)**: Begun AD 308 by Maxentius and completed AD 312-315 by Constantine. Newly finished in AD 320 with the Constantinian red porphyry south porch, Urban Prefect north tribunal apse, and the 12 m acrolithic Colossal Constantine I in the west apse (Musei Capitolini MC 757).
 - **Arch of Constantine**: Dedicated AD 315; gleaming new triple-bay white marble triumphal arch (25.7 x 7.4 m, 21 m high) with giallo antico columns, porphyry roundels, and Trajanic Dacian captives.
 - **Colossus of Sol**: Moved beside the Colosseum by Hadrian and rededicated to Sol; 31.5 m bronze radiate sun god on its excavated 16.4 x 13.7 m marble-clad brick pedestal (statue pose reconstructed from Pliny NH 34.45 and coinage).

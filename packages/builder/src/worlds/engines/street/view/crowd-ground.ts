@@ -10,6 +10,7 @@ import type { CitySurveyTile, SurveyObjectKind, SurveyUse } from "../layout/city
 import type { CrowdWalkIndex, WalkPolyline } from "../layout/street-crowd-index.ts";
 import { CrowdRoom, type CrowdGround } from "../layout/street-crowd-room.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
+import { underStone } from "../three/berlin-stone-models.ts";
 import { berlinBridgeSites } from "../three/berlin-viaduct-runs.ts";
 import { RAIL_VIADUCT_DECK_HALF } from "../three/city-rail-viaduct.ts";
 import { surveyChanges, surveyedTrees, surveyedYardTrees, surveyGround } from "../three/city-survey.ts";
@@ -90,7 +91,7 @@ function groundOf(city: string, map: CityMap): CrowdGround {
     return over.length > 0 && over.every((b) => b.base - (map.hasTerrain ? map.groundOffset(b.centre[0], b.centre[1]) : 0) >= HEADROOM);
   };
   const brick = city === "berlin" ? brickOf(map) : (): boolean => false;
-  const house = (x: number, z: number): boolean => (obstacles.inBuilding(x, z) && !under(x, z)) || brick(x, z);
+  const house = (x: number, z: number): boolean => (obstacles.inBuilding(x, z) && !under(x, z)) || brick(x, z) || underStone(city, [x, z], BODY);
   const wall = (x: number, z: number): boolean => house(x, z) || obstacles.inWater(x, z) || obstacles.inRail(x, z);
   return {
     wall,

@@ -12,6 +12,8 @@ import {
 import { takeEyeDepth } from "./landmark-eye.ts";
 import { dressHbf, isHbfModel, type LandmarkDressing, type LandmarkEnvs } from "./landmark-hbf.ts";
 import type { LandmarkShadow } from "./landmark-shadow.ts";
+import { dressStone, isStoneModel } from "./landmark-stone.ts";
+import type { CityUniforms } from "./person-glb-light.ts";
 import { loadLandmarkFile } from "#landmark-models";
 import type { LandmarkGlbDraw, SceneLighting } from "./scene-frame.ts";
 
@@ -22,6 +24,8 @@ export interface LandmarkSource {
   sunUniforms?: SunShadowUniforms | undefined;
   /** Depth of the eye (eye-depth.ts), as every other shader of the scene takes it. */
   eyeDepth?: { value: number[] };
+  /** The light of the city's own shaders, for stone landmarks. */
+  cityUniforms?: () => CityUniforms;
 }
 
 interface EnvTarget {
@@ -96,7 +100,7 @@ export function takeLightmaps(scene: Object3D): { readonly sky: Texture | null; 
   return { sky, lamp, nightLamps };
 }
 
-async function parseLandmarkGlb(bytes: Uint8Array, envs: LandmarkEnvs, eyeDepth: { value: number[] } = { value: [1, 0, 0] }): Promise<LoadedLandmark> {
+async function parseLandmarkGlb(bytes: Uint8Array, envs: LandmarkEnvs, eyeDepth: { value: number[] } = { value: [1, 0, 0] }, city: CityUniforms = {}): Promise<LoadedLandmark> {
   const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
     import("three/examples/jsm/loaders/GLTFLoader.js"),
     import("three/examples/jsm/libs/meshopt_decoder.module.js"),
@@ -108,8 +112,8 @@ async function parseLandmarkGlb(bytes: Uint8Array, envs: LandmarkEnvs, eyeDepth:
   const gltf = await loader.parseAsync(buffer, "");
   const root = new Group();
   root.add(gltf.scene);
-  const dressing = isHbfModel(gltf.scene) ? dressHbf(gltf.scene, envs) : dressStation(gltf.scene, envs);
-  for (const mat of dressing.materials) takeEyeDepth(mat, eyeDepth);
+  const dressing = isStoneModel(gltf.scene) ? dressStone(gltf.scene, city) : isHbfModel(gltf.scene) ? dressHbf(gltf.scene, envs) : dressStation(gltf.scene, envs);
+  if (!dressing.ownLight) for (const mat of dressing.materials) takeEyeDepth(mat, eyeDepth);
   return { ...dressing, root };
 }
 
@@ -265,7 +269,7 @@ export class LandmarkGlbLayer {
       entry.root.scale.setScalar(draw.scale);
       entry.root.updateMatrixWorld(true);
       target.push(entry.root);
-      drewAny = true;
+      drewAny ||= !entry.ownLight;
     }
     if (drewAny && !litByPeople) {
       syncLights(this.sky, this.sun, lighting, underground);
@@ -300,8 +304,8 @@ export class LandmarkGlbLayer {
       if (!bytes) { noteLandmark(id, "failed"); return true; }
       this.skyEnvRt ??= makeSkyEnv(this.source.renderer);
       this.interiorEnvRt ??= makeInteriorEnv(this.source.renderer);
-      const { renderer, sunUniforms, eyeDepth } = this.source;
-      const parsed = await parseLandmarkGlb(bytes, { renderer, sky: this.skyEnvRt.texture, interior: this.interiorEnvRt.texture, sunUniforms }, eyeDepth);
+      const { renderer, sunUniforms, eyeDepth, cityUniforms } = this.source;
+      const parsed = await parseLandmarkGlb(bytes, { renderer, sky: this.skyEnvRt.texture, interior: this.interiorEnvRt.texture, sunUniforms }, eyeDepth, cityUniforms?.());
       if (this.disposed) {
         disposeLandmark(parsed);
         return true;

@@ -16,11 +16,14 @@ import { activeLandmarkNightEffects } from "../three/city-landmark-effects.ts";
 import { berlinHbfGlbDraws } from "../three/berlin-hbf-glb.ts";
 import { hbfReplacedKeys } from "../three/berlin-hbf-platforms.ts";
 import { stationGlbDraws, stationsReplacedKeys } from "../three/berlin-station-models.ts";
+import { stoneGlbDraws, stoneReplacedKeys, stoneReplacedSpans } from "../three/berlin-stone-models.ts";
 import { withoutSurveyedStops } from "../three/city-survey.ts";
 import { hallOpen, stationPlaceGlbDraws } from "../three/station-place-glb.ts";
 import { hallFarBody } from "../three/station-hall-far.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { clearStationScreenCaches } from "../three/station-screens-kit.ts";
+import { colosseumDraw } from "./colosseum.ts";
+import { opensAs } from "./night-street-life.ts";
 import { activeVenueItems } from "../three/pompeii-venue-meshes.ts";
 import { streetRoadControls } from "./street-road-controls.ts";
 import { streetDistrictControls } from "./street-district-controls.ts";
@@ -194,9 +197,9 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const viewer = camera.perspective?.viewer;
     live.prepare(cut, viewer);
     const cityMap = city.mapCity ? cityMapFor(city.mapCity, city.mapArea) : undefined;
-    const landmarkModels = [...berlinHbfGlbDraws(cityMap, camera, cut?.id, cut?.inside?.index), ...stationGlbDraws(cityMap, camera), ...stationPlaceGlbDraws(cityMap, camera)];
+    const landmarkModels = [...berlinHbfGlbDraws(cityMap, camera, cut?.id, cut?.inside?.index), ...stationGlbDraws(cityMap, camera), ...stoneGlbDraws(cityMap, camera, cut?.id === undefined ? undefined : city.places.get(cut.id)?.building ?? city.buildings.get(cut.id)), ...stationPlaceGlbDraws(cityMap, camera)];
     const ready = (owner: string): boolean => landmarkModels.some(m => m.owner === owner && painter.landmarkReady?.(m.id)), hbfGlbReady = ready("hauptbahnhof");
-    const replacedKeys = [...(hbfGlbReady && cityMap ? hbfReplacedKeys(cityMap) : []), ...stationsReplacedKeys(cityMap, ready)];
+    const replacedKeys = [...(hbfGlbReady && cityMap ? hbfReplacedKeys(cityMap) : []), ...stationsReplacedKeys(cityMap, ready), ...stoneReplacedKeys(cityMap, ready, city.mesh.backdrop?.partsOf)];
     const drawn = live.traffic(cut, camera, ui.selected, hbfGlbReady);
     traffic = viewer ? drawn.items.filter(item => item.id !== viewer && item.body?.id !== viewer) : drawn.items;
     entities = trafficEntities(traffic);
@@ -253,8 +256,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const visible = hiddenCaptureActors ? surfaceTraffic.filter(item => !hiddenCaptureActors?.has(item.consist?.id ?? item.id)) : surfaceTraffic;
     const figures = ui.showWalkways ? pedestrianFlow(visible) : visible;
     const hbfShell = hbfGlbReady ? city.buildings.get("hauptbahnhof")?.shell : undefined;
-    const hbfSpan: Span | undefined = hbfShell && hbfShell.end !== undefined && hbfShell.first !== undefined && hbfShell.end > hbfShell.first
-      ? [hbfShell.first, hbfShell.end] : undefined;
+    const replacedSpans: readonly Span[] = [...stoneReplacedSpans(city.mapCity, city.buildings, ready),
+      ...(hbfShell && hbfShell.end !== undefined && hbfShell.first !== undefined && hbfShell.end > hbfShell.first ? [[hbfShell.first, hbfShell.end] as const] : [])];
     const farHall = hallOpen(cityMap, camera) ? [] : hallFarBody(cityMap);
     // The train sheds' glass goes over the trains and platforms under it: drawn with the traffic, after the solid bodies.
     // While a building stands open or an authored GLB replaces it, the placeholder shed glass steps aside.
@@ -264,7 +267,10 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       : [];
     const venueFx = !(cut?.amount ?? 0) ? activeVenueItems(city.venueMeshes, live.motion?.minute ?? 0, live.frame?.weather ?? undefined, camera) : [];
     const extras = sheds || nightFx.length || venueFx.length || farHall.length || drawn.crowd.length ? [...figures, ...farHall, ...(sheds ?? []), ...nightFx, ...venueFx, ...drawn.crowd] : figures;
-    const ratio = pixelRatio();
+    const ratio = pixelRatio(), arena = colosseumDraw(cityMap, (b) => {
+      const id = opensAs(cityMap!, b.index, city.buildings);
+      return { camera: view, pane, open: cut, ghosts: activeGhostSpans, id, place: city.buildings.get(id), minute: live.motion?.minute, weather: live.frame?.weather ?? undefined, sun: live.lighting.sun?.shadowDirection, again: queue };
+    });
     // When the authored underground Tiefbahnhof GLB is active on Floor 0, suppress the coarse cutaway boxes/block train.
     const paintOverlay = overlay && hbfGlbReady && cut?.id === "hauptbahnhof" && cut?.inside?.index === 0
       ? { ...overlay, layers: [] }
@@ -275,7 +281,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       atmosphere: live.atmosphere(camera, !!ui.cityTourPlaying), districts: names, selected: ui.selected, motion: live.motion,
       openWindows: live.applause?.open, shut: withoutSurveyedStops(city.mapCity, city.mesh, live.shut),
       ...(landmarkModels.length ? { landmarkModels } : {}),
-      ...(hbfSpan ? { replacedSpans: [hbfSpan] } : {}),
+      ...(replacedSpans.length ? { replacedSpans } : {}), ...arena,
       ...(replacedKeys.length ? { replacedKeys } : {}) });
     pane.toggleAttribute("data-idle-actors", idle);
     activity.update(painter.posed());
