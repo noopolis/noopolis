@@ -132,7 +132,8 @@ vec4 lampsNear(highp vec2 p){
   highp vec4 s=texture(lampField,uv);
   return vec4((s.rg*2.-1.)*${glsl(SPAN)},s.b*${glsl(SHARE)},s.a*lampRise);
 }
-float lampFall(float d2){return pow(1.+d2*${glsl(1 / SPREAD ** 2)},-1.5);}
+// An oil lamp or a torch of an old city (lampRise) is weak: its light is gone after a few steps.
+float lampFall(float d2){return pow(1.+d2*(lampRise>0.?${glsl(2.6 / SPREAD ** 2)}:${glsl(1 / SPREAD ** 2)}),-1.5);}
 float groundLamp(highp vec2 p){vec4 s=lampsNear(p);return s.z*lampFall(dot(s.xy,s.xy));}
 // The lamps' light on a wall: strongest at the height of the light, turned by the wall's side to it, and held back
 // above it, where a lantern's hood shades it.
@@ -142,7 +143,7 @@ float wallLamp(highp vec3 p,vec3 N){
   float rise=p.y-lightFloor-s.w-${glsl(FIELD_HEIGHT)},d2=dot(way,way);
   float front=clamp(dot(N.xz,way)/sqrt(d2+rise*rise+.04)*.8+.2,0.,1.);
   float over=max(rise,0.);
-  return s.z*inversesqrt(1.+d2*${glsl(1 / SPREAD ** 2)})*front/(1.+(d2+rise*rise)*${glsl(1 / SPREAD ** 2)})*exp(-over*over*.35);
+  return s.z*inversesqrt(1.+d2*${glsl(1 / SPREAD ** 2)})*front/(1.+(d2+rise*rise)*(lampRise>0.?${glsl(2 / SPREAD ** 2)}:${glsl(1 / SPREAD ** 2)}))*exp(-over*over*.35);
 }
 float nightLuma(vec3 c){return dot(c,vec3(.299,.587,.114));}
 // At night the eye sees tone, hardly hue. Under the pure blue moon light red brick would swallow everything, so a wall
