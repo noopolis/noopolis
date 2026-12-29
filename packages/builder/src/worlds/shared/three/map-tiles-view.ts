@@ -27,6 +27,8 @@ export interface TileProp {
   car?: StreetCarPlacement;
   /** Optional owning map building index; hidden when that building opens in a cutaway or ghosts. */
   building?: number;
+  /** The minute after midnight, or past it the next day, from which it is put away on a winter's evening. */
+  closes?: number;
   /** Drawn in the Detailed look only, or in all looks but that one. */
   look?: "detailed" | "plain";
   // Rigid masonry follows the local ground plane. Length and height scale independently.

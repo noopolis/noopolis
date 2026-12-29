@@ -8,7 +8,9 @@ import { cityProjection, parseCityDefinition } from "@noopolis/model";
 import { berlinSociety } from "../src/simulation/cities/index.ts";
 import { loadStreetData } from "../src/worlds/contract/index.ts";
 import { cityMap } from "../src/worlds/engines/street/layout/city-map-data.ts";
-import { inFootprint, SHOP_SIGNS, SHOP_VARIANTS, shopCode, type Point2, type ShopKind } from "../src/worlds/shared/layout/index.ts";
+import { cityMapScene } from "../src/worlds/engines/street/layout/city-map-scene.ts";
+import { bakePavementLife, type ShopWall } from "./city-map-bake-pavement-life.ts";
+import { inFootprint, SHOP_AWNING, SHOP_SIGNS, SHOP_VARIANTS, shopCode, type Point2, type ShopKind } from "../src/worlds/shared/layout/index.ts";
 
 const KINDS: Readonly<Record<ShopKind, string>> = {
   cafe: "cafe bakery ice_cream confectionery pastry coffee tea chocolate deli cheese",
@@ -135,14 +137,15 @@ for (const { tags, lat, lon, center } of found) {
   tally[kind] = (tally[kind] ?? 0) + 1;
 }
 
-const fronts: number[] = [];
-let last = "";
+const fronts: number[] = [], walls: ShopWall[] = [];
+let last = "", shop = 0;
 for (const [r, list] of [...placed].sort(([a], [b]) => a - b)) {
   const { points, ends } = rings[r]!, round = ends.at(-1)!;
   list.sort((a, b) => a.at - b.at || a.kind.localeCompare(b.kind));
   // Shops one over the other in the map stand side by side.
   for (let i = 1; i < list.length; i++) list[i]!.at = Math.max(list[i]!.at, list[i - 1]!.at + 1.5);
   list.forEach(({ kind, at, tags }, i) => {
+    shop++;
     const half = HALF[kind] ?? 2.1, before = i ? (at - list[i - 1]!.at) / 2 : half, after = i + 1 < list.length ? (list[i + 1]!.at - at) / 2 : half;
     let variant = (r * 7 + i * 5 + Math.round(at)) % SHOP_VARIANTS;
     if (last === kind + variant) variant = (variant + 1) % SHOP_VARIANTS;
@@ -159,10 +162,15 @@ for (const [r, list] of [...placed].sort(([a], [b]) => a - b)) {
       const p = (d: number): Point2 => [ax + (bx - ax) * (d - ends[e]!) / long, az + (bz - az) * (d - ends[e]!) / long];
       // The house lies to the left of the way.
       const [first, second] = (bz - az) * out[0] - (bx - ax) * out[1] < 0 ? [p(s), p(t)] : [p(t), p(s)];
+      walls.push({ shop, code: shopCode(kind, variant), tags, from: first, to: second, out, first: e === own });
       fronts.push(shopCode(kind, variant) + 256 * sign, ...[...first, ...second].map((v) => Math.round(v * 10)));
     }
   });
 }
+const { awnings, tally: life } = bakePavementLife(home, map, walls, (cityMapScene(berlinSociety()).streetPaths?.walk.edges ?? []).map(({ from: a, to: b, surface }) =>
+  ({ from: [a[0]!, a[2]!], to: [b[0]!, b[2]!], kind: surface ?? "" })));
+walls.forEach(({ shop: own }, i) => { if (awnings.has(own)) fronts[i * 5]! += SHOP_AWNING; });
 const file = path.join(home, "shops.json");
 writeFileSync(file, JSON.stringify({ version: 1, source: "OpenStreetMap contributors (ODbL)", fronts }) + "\n");
 console.log(tally, fronts.length / 5, "fronts", (readFileSync(file).length / 1024).toFixed(0), "KB");
+console.log(life);
