@@ -45,7 +45,9 @@ export interface PaintInput {
   // Keys of the backdrop tile spans those landmark GLBs replace.
   replacedKeys?: readonly number[] | undefined;
   // Models that stand where those spans were; the version is another one for each model.
-  standIns?: readonly { readonly mesh: SceneMesh; readonly version: number }[] | undefined;
+  standIns?: readonly { readonly mesh: SceneMesh; readonly version: number; /** Corners left out at the start of the model. */ readonly first?: number; readonly shadeless?: boolean }[] | undefined;
+  /** A hole in the ground with no building open over it. */
+  groundCut?: Overlay["groundCut"];
 }
 export interface ScenePainter {
   // Draws and returns whether an idle (breathing or working) robot is on screen.
@@ -201,7 +203,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       ? spansOf(mesh.figures, hidden, first, end).map(([from = 0, to = 0]): Span => [from, to]) : [[first, end]];
 
   return {
-    paint({ camera: c, ratio, mesh, overlay: opened, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys, standIns, people }) {
+    paint({ camera: c, ratio, mesh, overlay: opened, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys, standIns, groundCut: openGround, people }) {
       if (c.perspective) c.perspective.skyline = renderLook() === "detailed" ? skylineReach(mesh, c.perspective) : undefined;
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
@@ -251,8 +253,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const layers: LayerDraw[] = [];
       if (!overlay?.replaceAll) for (const { span, height } of cuts)
         layers.push({ vertices: vertices(mesh), spans: spans(mesh, baseHidden, ...span), alpha: 1, bodies: [], cutHeight: height });
-      if (!overlay?.replaceAll) for (const { mesh: model, version } of standIns ?? [])
-        layers.push({ vertices: vertices(model), spans: [[0, model.vertexCount]], alpha: 1, bodies: [], version });
+      if (!overlay?.replaceAll) for (const { mesh: model, version, first = 0, shadeless } of standIns ?? [])
+        layers.push({ vertices: vertices(model), spans: [[first, model.vertexCount]], alpha: 1, bodies: [], version, ...(shadeless && { shadeless }) });
       for (const part of overlay?.layers ?? []) {
         const { mesh: model, alpha, first = 0, end = model.vertexCount } = part;
         if (alpha <= 0 || end <= first) continue;
@@ -270,10 +272,10 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         titles: districts.titles.map((title) => ({ letters: vertices(title.mesh), matrix: title.matrix, alpha: title.alpha,
           accent: title === districts.highlight?.title ? vertices(title.accent) : null })),
       } : null;
-      const groundCut = overlay?.groundCut
+      const hole = overlay?.groundCut ?? openGround, groundCut = hole
         ? {
-          cavity: vertices(overlay.groundCut.cavity),
-          ...(overlay.groundCut.cap?.vertices.length ? { cap: vertices(overlay.groundCut.cap) } : {}),
+          cavity: vertices(hole.cavity),
+          ...(hole.cap?.vertices.length ? { cap: vertices(hole.cap) } : {}), ...(hole.pool && { pool: hole.pool }),
         }
         : null;
       const frame: SceneFrame = {

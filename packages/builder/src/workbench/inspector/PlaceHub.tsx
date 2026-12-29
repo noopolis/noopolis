@@ -6,7 +6,7 @@
 import * as React from "react";
 import { children, isHousehold, isPerson, placeWindows, type Society, type Team } from "@noopolis/model";
 import { Action, Icon, PanelBody } from "@noopolis/ui/react";
-import { closeOpenInterior, hasChat, timeText, toggleAwning, useAwning, useOpenInterior } from "../shared/index.ts";
+import { closeOpenInterior, hasChat, SHIP_SHOW, startShipShow, timeText, toggleAwning, useAwning, useShipShow, useOpenInterior } from "../shared/index.ts";
 import { groupKindTitle } from "./place-kind.ts";
 import { PlaceVisitsView } from "./PlaceVisits.tsx";
 import { PlaceBranch } from "./PlaceBranch.tsx";
@@ -50,7 +50,7 @@ function Row({ nav, icon, title, hint, onClick }: { nav: string; icon: "settings
 }
 
 export function PlaceHub({ s, team, view, onView, showInterior, openSections }: PlaceHubProps): React.JSX.Element {
-  const openInterior = useOpenInterior(), awning = useAwning(team.id);
+  const openInterior = useOpenInterior(), awning = useAwning(team.id), ships = useShipShow(team.id);
   if (view === "visits") return <PlaceVisitsView s={s} team={team} />;
   if (view === "whatif") return <PlaceBranch s={s} team={team} />;
   const kind = groupKindTitle(team), home = isHousehold(team);
@@ -66,7 +66,10 @@ export function PlaceHub({ s, team, view, onView, showInterior, openSections }: 
           : <Action action="visit-place" label="Show inside" icon="open" className="v33-place-inside" id={team.id} canvas />)}
         {canInterior && awning !== undefined
           && <button type="button" className="v33-place-inside v33-place-awning" onClick={toggleAwning}><Icon name="layers" /><span>{awning ? "Close awning" : "Open awning"}</span></button>}
+        {canInterior && ships
+          && <button type="button" className="v33-place-inside v33-place-ships" disabled={ships !== "ready"} onClick={startShipShow}><Icon name="ticket" /><span>{SHIP_SHOW.label[ships]}</span></button>}
       </div>
+      {canInterior && ships && <p className="v33-place-known">{SHIP_SHOW.known}</p>}
       {chatAvailable && (
         <button type="button" className="v33-row" data-action="chat" data-id={team.id} data-v33-place-nav="chat">
           <i><Icon name="chat" /></i>

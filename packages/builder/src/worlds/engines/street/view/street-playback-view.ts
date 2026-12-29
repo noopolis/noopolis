@@ -269,7 +269,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const extras = sheds || nightFx.length || venueFx.length || farHall.length || drawn.crowd.length ? [...figures, ...farHall, ...(sheds ?? []), ...nightFx, ...venueFx, ...drawn.crowd] : figures;
     const ratio = pixelRatio(), arena = colosseumDraw(cityMap, (b) => {
       const id = opensAs(cityMap!, b.index, city.buildings);
-      return { camera: view, pane, open: cut, ghosts: activeGhostSpans, id, place: city.buildings.get(id), minute: live.motion?.minute, weather: live.frame?.weather ?? undefined, sun: live.lighting.sun?.shadowDirection, again: queue };
+      return { camera: view, pane, open: cut, ghosts: activeGhostSpans, id, place: city.buildings.get(id), square: city.buildings.get("colosseum-plaza"), minute: live.motion?.minute, weather: live.frame?.weather ?? undefined, sun: live.lighting.sun?.shadowDirection, again: queue };
     });
     // When the authored underground Tiefbahnhof GLB is active on Floor 0, suppress the coarse cutaway boxes/block train.
     const paintOverlay = overlay && hbfGlbReady && cut?.id === "hauptbahnhof" && cut?.inside?.index === 0
