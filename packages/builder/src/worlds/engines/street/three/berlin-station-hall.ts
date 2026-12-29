@@ -24,7 +24,7 @@ const LAMP: Rgb = [0.96, 0.97, -1.85];
 const profile = [[0, 7.65], [0.07, 8.86], [0.18, 9.84], [0.32, 10.51],
   [0.4, 10.78], [0.78, 11.72], [1, 12.27]] as const;
 
-function archHeight(f: number, regional: boolean): number {
+export function archHeight(f: number, regional: boolean): number {
   const af = Math.max(0, Math.min(1, f));
   for (let i = 1; i < profile.length; i++) {
     const [f0, h0] = profile[i - 1]!, [f1, h1] = profile[i]!;
@@ -111,7 +111,7 @@ function roof(sink: BackdropSink, u: number, v: number, centre: number, next: nu
   }
 }
 
-function windowBay(sink: BackdropSink, u: number, v: number, next: number, regional: boolean): void {
+export function windowBay(sink: BackdropSink, u: number, v: number, next: number, regional: boolean): void {
   const out = regional ? 0.03 : -0.03;
   const pt = (t: number, h: number, dv = 0) => at(u + BAY * t, v + (next - v) * t + dv, h);
   // Darker weathered lower spandrel apron with rust drip along ledge (10 mm inside), plus eaves fascia girder.
@@ -185,7 +185,7 @@ function gable(sink: BackdropSink, u: number, left: number, right: number, regio
   }
 }
 
-function pier(sink: BackdropSink, u: number, v: number, divider: boolean): void {
+export function pier(sink: BackdropSink, u: number, v: number, divider: boolean): void {
   const [x, y, z] = at(u, v, -0.22);
   block(sink, x, y, z, metres(0.84), metres(1.02), metres(0.84), STONE, stationYaw);
   // Single column core with darker soot-weathered lower flange cladding and warm rust collars at base & arch joints.
