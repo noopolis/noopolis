@@ -56,6 +56,7 @@ export interface TrafficPose {
   heading?: number | undefined;
   scale?: number | undefined;
   child?: boolean | undefined;
+  distant?: boolean | undefined;
   guide?: boolean | undefined; companionDog?: boolean;
   posture?: string | undefined;
   // What a body at home rests on (home-place.ts RestTag).
@@ -325,6 +326,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       const rest = restTagOf(pose.rest), walker: TrafficBody = { id: poseId, hardware, posture,
         idle: posture !== "standing" || (!pose.moving && !pose.stride) || pose.stage === "waiting" || pose.footFlow === "waiting" };
       if (pose.guide) walker.guide = true;
+      if (pose.distant) walker.distant = true;
       if (pose.stage === "waiting") walker.waiting = true;
       if (look) walker.look = look;
       if (pose.bed) walker.bed = pose.bed;

@@ -14,7 +14,7 @@ import {
 import { showIsOn } from "../layout/rome-show-hours.ts";
 import { crowdDistricts } from "../layout/street-crowd-districts.ts";
 import { pavementRoom, resolvePeople } from "../layout/street-crowd-lives.ts";
-import { finishSteps, type LiveLooks, type WorkSteps } from "../../../core/index.ts";
+import { finishSteps, renderLook, type LiveLooks, type WorkSteps } from "../../../core/index.ts";
 import { crowdWalkIndexSteps } from "../layout/street-crowd-index.ts";
 import { applyGroupFormations } from "../layout/street-group-formation.ts";
 import { carriagewayBlock, squareOccupants, type SquareMemory } from "../layout/street-square-life.ts";
@@ -169,8 +169,8 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const eye = camera.perspective, robotPx = 1.2 * scale * camera.scale;
       const pixelsAt = (size: number, depth: number): number =>
         eye && Number.isFinite(depth) ? size * scale * eye.focal / Math.max(eye.near, -depth) : size * scale * camera.scale;
-      const namedLod = walkerLod(robotPx);
-      const crowdLod = walkerLod(robotPx, true);
+      const namedLod = walkerLod(robotPx), crowdLod = walkerLod(robotPx, true);
+      const groupFades = eye && city.mapCity === "rome" && renderLook() === "detailed";
       const viewVehicleLod = roadVehicleLod(2.3 * scale * camera.scale);
       const margin = Math.max(8, robotPx * 1.4);
       const dotLift = 0.55 * scale;
@@ -199,7 +199,9 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const marked = named || guide || id === selectedId, small = library && !marked && (!child || moving && !existing?.inside) && tall < SMALL_PX && library.wears(id);
         if (small) return void far.push({ id, x, y, z, ahead: Math.cos(at[3]!), across: Math.sin(at[3]!), unit: library.unit, child, stride: at[4]!, room: existing?.windowLit ? 1 : 0,
             act: actOf(moving, activity, existing?.posture === "seated" || existing?.["mode"] === "cycle") });
-        const { dotAlpha, robotAlpha } = library && !marked ? BODY : perspective ? walkerLod(tall, !named, lod, existing?.unfading === true) : named ? namedLod : crowdLod;
+        let { dotAlpha, robotAlpha } = library && !marked ? BODY : perspective ? walkerLod(tall, !named, lod, existing?.unfading === true) : named ? namedLod : crowdLod;
+        const distant = groupFades && !marked && robotAlpha > 0 && dotAlpha > 0;
+        if (distant) { robotAlpha = (Math.floor(robotAlpha * 32) + .5) / 32; dotAlpha = 1 - robotAlpha; }
         if (dotAlpha > 0) {
           ensureDotCapacity(dotCount + 1);
           const at = dotCount * DOT_INSTANCE_FLOATS;
@@ -215,7 +217,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           if (dog) robots.push(parkDog(id, at, scale, robotAlpha));
           if (existing) {
             const baseAlpha = typeof existing.alpha === "number" ? existing.alpha : 1;
-            robots.push(robotAlpha < 1 ? { ...existing, alpha: baseAlpha * robotAlpha } : existing);
+            robots.push(robotAlpha < 1 ? { ...existing, alpha: baseAlpha * robotAlpha, distant } : existing);
           } else {
             robots.push({
               id,
@@ -229,7 +231,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
               ...(guide && { guide: true }),
               ...(activity && { activity }),
               ...(activity === "sitting" && { posture: "seated" }),
-              ...(robotAlpha < 1 && { alpha: robotAlpha }),
+              ...(robotAlpha < 1 && { alpha: robotAlpha, distant }),
             });
           }
         }
