@@ -12,21 +12,33 @@ import { rowed, SHIPS, shipAt, STRIKE, type Ship, type ShipAt } from "../layout/
 import { HANDS, handAt, type Hand, type HandAt } from "../layout/colosseum-ships-crew.ts";
 import { eased, HULL, SHOW, waterAt } from "../layout/colosseum-ships-plan.ts";
 import { dressedId } from "../layout/pompeii-venue-crowd.ts";
-import { aboard, alongOar, benchAt, galley, galleyPose, HELM_GRIP, SEAT, SITS, PLANKS, type OarAt } from "./colosseum-ships-hull.ts";
+import { aboard, alongOar, benchAt, galley, galleyPose, HELM_GRIP, PORT, SEAT, SITS, PLANKS, type OarAt } from "./colosseum-ships-hull.ts";
 
 /** The colour of each fleet's paint, crests and shields: red as traces on the ship of Pisa, and a blue-green for the other. */
 const FLEETS: readonly (readonly number[])[] = [[.42, .13, .09], [.12, .26, .28]];
-/** Metres a ship makes with one stroke; pixels to a metre where a man has limbs, where he is there at all, and how many have limbs. */
-const STROKE = 6, JOINED_PX = 22, SEEN_PX = 2, JOINED_MAX = 76;
+/** Metres a ship makes with one stroke; how far outside its port an oar ends; pixels to a metre where a man has limbs, where he is there at all, and how many have limbs. */
+const STROKE = 6, BLADE = HULL.oar - PORT.inside - .15, JOINED_PX = 22, SEEN_PX = 2, JOINED_MAX = 48;
+/** Pixels to a metre from where on a ship throws a shadow: one that moves has the shadows of the whole view drawn again. The men on board throw none. */
+const SHIP_SHADE_PX = 8;
 const TREAD = (SEAT - PLANKS) / M, HIPS = robotSeatHeight * PEOPLE_SCALE * M;
 
+/** A tunic soaked with water, whatever colour it had. */
+const WET: readonly number[] = [.13, .12, .1];
 const wears = new Map<string, CrowdLook>();
-function lookOf({ id, job }: Hand): CrowdLook {
-  let look = wears.get(id);
-  if (!look) { const dress = job === "fight" ? "miles-sagum" : "tunica-opifex", who = dressedId(id, [dress], "man"); wears.set(id, look = crowdLook(who, dress)); }
+/** What a man wears: a fighter his cloak until he goes overboard, everybody in the water one dark wet tunic. */
+function lookOf({ id, job }: Hand, wet: boolean): CrowdLook {
+  const key = wet ? `${id}/wet` : id;
+  let look = wears.get(key);
+  if (!look) { const dress = job === "fight" && !wet ? "miles-sagum" : "tunica-opifex", worn = crowdLook(dressedId(id, [dress], "man"), dress); wears.set(key, look = wet ? { ...worn, ink: WET } : worn); }
   return look;
 }
 
+/** How far an oar that nobody holds dips, so that its blade floats however the ship lies. */
+function afloat(i: number, ahead: number, { list, sunk }: ShipAt): number {
+  let up = -.5, down = 1.2;
+  for (let n = 0; n < 10; n++) { const dip = (up + down) / 2; if (aboard(alongOar(i % HULL.oars, i < HULL.oars ? -1 : 1, { ahead, dip }, BLADE), list, sunk)[1] > -.04) up = dip; else down = dip; }
+  return up;
+}
 /** The oars of a ship: how far each is in its stroke, or drawn along the side where there is no room or no one rows. */
 export function oarsOf(ship: Ship, s: ShipAt, t: number): readonly OarAt[] {
   const strokes = rowed(ship, t) / STROKE, since = t - SHOW.fight - ship.late, tight = eased(Math.min(1, Math.max(0, (Math.abs(s.u) - 28.5) / 5)));
@@ -36,7 +48,8 @@ export function oarsOf(ship: Ship, s: ShipAt, t: number): readonly OarAt[] {
     const ahead = pull ? .42 - .7 * eased(k) : -.28 + .7 * eased(k), dip = pull ? .38 : .38 - .17 * Math.sin(k * Math.PI);
     // Trailing astern along the side: in the gate, beside a bound ship on the left, and where nobody holds them.
     const off = Math.max(tight, i < HULL.oars ? beside : 0, limp * (i < HULL.oars ? 1 : .8)), way = -1.38;
-    return { ahead: ahead + (way - ahead) * off, dip: dip + ((limp ? .3 : .16) - dip) * off };
+    const at = ahead + (way - ahead) * off;
+    return { ahead: at, dip: dip + ((limp ? afloat(i, at, s) : .16) - dip) * off };
   });
 }
 
@@ -56,7 +69,7 @@ function poseOf(rest: RestSkeleton, hand: Hand, doing: HandAt["doing"], t: numbe
   } else if (doing === "swim") {
     // Flat in the water, face ahead: one arm over and one under, the legs beating.
     const pelvis = j[bone.pelvis]!, k = gone * 2.6;
-    pose.root = [-pelvis[0] - .1, -pelvis[1] - .1, -pelvis[2]]; pose.pelvis = [-1.34, Math.sin(k) * .22, 0]; pose.chest = [.2, 0, 0]; pose.head = [.85, 0, 0];
+    pose.root = [-pelvis[0] - .1, -pelvis[1] - .035, -pelvis[2]]; pose.pelvis = [-1.46, Math.sin(k) * .14, 0]; pose.chest = [.1, 0, 0]; pose.head = [.85, 0, 0];
     for (const side of [0, 1] as const) {
       const a = k + side * Math.PI;
       pose.hands[side] = { at: [.36 + Math.cos(a) * arm * .8, .02 + Math.sin(a) * arm * .55, (side ? 1 : -1) * .13], pole: [-.2, 1, side ? .6 : -.6] };
@@ -142,7 +155,7 @@ export function drawFleets(site: ColosseumSite, camera: SceneCamera, t: number):
     const calm = s.sunk ? .25 : 1, bob = calm * Math.sin(t * 1.3 + ship.id * 1.7) * .02, at = { s: { ...s, list: s.list + calm * Math.sin(t * .9 + ship.id) * .012, sunk: s.sunk - bob }, oars: oarsOf(ship, s, t), bob };
     ships.set(ship.id, at);
     const moves = s.speed > .5;
-    items.push({ mesh: galley(), at: site.put(s.u, s.v, water), scale: 1 / M, turn: turnOf(s.heading), step: 0, ink: FLEETS[ship.fleet]!, pose: galleyPose(at.s.list, at.s.sunk, calm * Math.sin(t * 1.1 + ship.id * 2.3) * .008, at.oars, Math.sin(t * .5 + ship.id) * .5, bufferOf(`ship.${ship.id}`)), ...(moves && { mode: "boat" }) } as TrafficItem);
+    items.push({ mesh: galley(), at: site.put(s.u, s.v, water), scale: 1 / M, turn: turnOf(s.heading), step: 0, cabin: seen(s.u, s.v, water, 8) < SHIP_SHADE_PX, ink: FLEETS[ship.fleet]!, pose: galleyPose(at.s.list, at.s.sunk, calm * Math.sin(t * 1.1 + ship.id * 2.3) * .008, at.oars, Math.sin(t * .5 + ship.id) * .5, bufferOf(`ship.${ship.id}`)), ...(moves && { mode: "boat" }) } as TrafficItem);
   }
   const people: { readonly hand: Hand; readonly at: HandAt; readonly foot: readonly [number, number, number]; readonly heading: number; readonly px: number }[] = [];
   for (const hand of HANDS) {
@@ -159,7 +172,7 @@ export function drawFleets(site: ColosseumSite, camera: SceneCamera, t: number):
     if (px >= SEEN_PX) people.push({ hand, at, foot, heading, px });
   }
   people.sort((a, b) => b.px - a.px).forEach(({ hand, at, foot, heading, px }, i) => {
-    const look = lookOf(hand), seated = hand.job === "row" && !!at.aboard, on = at.aboard && ships.get(at.aboard.ship), ink = hand.job === "fight" ? FLEETS[SHIPS[hand.ship]!.fleet]! : look.ink, place = { at: site.put(foot[0], foot[1], foot[2]), turn: turnOf(heading) };
+    const look = lookOf(hand, at.doing === "jump" || at.doing === "swim" || at.doing === "climb"), seated = hand.job === "row" && !!at.aboard, on = at.aboard && ships.get(at.aboard.ship), ink = hand.job === "fight" ? FLEETS[SHIPS[hand.ship]!.fleet]! : look.ink, place = { at: site.put(foot[0], foot[1], foot[2]), turn: turnOf(heading), cabin: ships.size > 0 };
     const body = px >= JOINED_PX && i < JOINED_MAX ? crowdBody(look, seated ? "seated" : "standing", hand.n * 7 + hand.ship, seated ? TREAD : 0, () => true) : undefined;
     if (!body) {
       const low = at.doing === "swim" ? .95 : 0;
