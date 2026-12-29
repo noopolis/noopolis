@@ -5,14 +5,14 @@ import { inGroundView, type GroupColorKey } from "../../../shared/layout/index.t
 import type { CrowdGroupBand, CrowdWalkIndex, WalkPolyline } from "./street-crowd-index.ts";
 import type { GiveWay } from "./street-crowd-others.ts";
 import { APART, METRE, REACH, ROOM_STRIDE, type CrowdRoom, type WalkRoom } from "./street-crowd-room.ts";
-import { crowdId, draw, increment, mixSeed } from "./street-crowd-random.ts";
+import { BEHIND, BESIDE, CLEAR, depthOf, DRIFT, DRIFTED, DRIFTS, FAMILY, GROUP, laneDir, lanePlaces, PLACE_STRIDE, restLane, runLane, SHIFT, SIDE, SIZE, SWAY,
+  SWAYED, SWING, TAKEN } from "./street-crowd-places.ts";
+import { crowdId, draw, mixSeed } from "./street-crowd-random.ts";
 
 /** The most people a pavement of a busy street carries for each unit of its length, and for each unit of its width as well. */
 const FULL = .5 / METRE, FULL_ACROSS = .2 / (METRE * METRE);
-/** A lane's width, a place's length and the space between the people of two places. */
-const LANE = .95 * METRE, SHORTEST = 6 * METRE, PLACE = 3 * METRE, CLEAR = .7 * METRE, MOST_LANES = 8, MOST_FILL = .7;
-/** People of one group beside each other, and the row behind them. */
-const BESIDE = .66 * METRE, BEHIND = .8 * METRE, ROW = 1.4 * METRE;
+/** The most of a walk's places that are taken, and from one row of a tour to the next. */
+const MOST_FILL = .7, ROW = 1.4 * METRE;
 /** How far along the streets a crowd too large for one walk spreads. */
 const NEAR = 60 * METRE;
 export const CROWD_REACH = REACH;
@@ -33,87 +33,74 @@ export interface LaneCrowd {
   readonly emit: (pose: Float64Array, group: GroupColorKey, id: string, moving: boolean, groupSize?: number, guide?: boolean, child?: boolean) => void;
 }
 
-const GOLDEN = (Math.sqrt(5) - 1) / 2, UNEVEN = .12;
-const at = new Float64Array(5), TAU = Math.PI * 2;
+const at = new Float64Array(5), within = (s: number, length: number): number => s < 0 ? 0 : s > length ? length : s;
 
 // Where someone stands `s` along a walk and `share` across the room of the lanes from `from` to `to` (0 to 1), `beside` further on.
 function stand(room: WalkRoom, s: number, from: number, to: number, share: number, beside: number, dir: number): void {
   const { nodes, count, step } = room, node = Math.min(count - 2, Math.floor(s / step)), t = s / step - node;
-  const p = node * ROOM_STRIDE, q = p + ROOM_STRIDE, mix = (k: number): number => nodes[p + k]! + (nodes[q + k]! - nodes[p + k]!) * t;
-  const low = mix(5) - APART / 2, width = mix(6) + APART / 2 - low;
+  const p = node * ROOM_STRIDE, q = p + ROOM_STRIDE, u = 1 - t;
+  const low = (nodes[p + 5]! * u + nodes[q + 5]! * t) - APART / 2, width = (nodes[p + 6]! * u + nodes[q + 6]! * t) + APART / 2 - low;
   const left = low + width * from + APART / 2, span = Math.max(0, width * (to - from) - APART);
   const across = Math.min(span, Math.abs(beside)), o = left + (span - across) * share + (beside < 0 ? 0 : across);
-  const nx = mix(3), nz = mix(4);
-  at[0] = mix(0) + nx * o;
-  at[1] = mix(1);
-  at[2] = mix(2) + nz * o;
+  const nx = (nodes[p + 3]! * u + nodes[q + 3]! * t), nz = (nodes[p + 4]! * u + nodes[q + 4]! * t);
+  at[0] = (nodes[p + 0]! * u + nodes[q + 0]! * t) + nx * o;
+  at[1] = (nodes[p + 1]! * u + nodes[q + 1]! * t);
+  at[2] = (nodes[p + 2]! * u + nodes[q + 2]! * t) + nz * o;
   at[3] = Math.atan2(-dir * nx, dir * nz);
   // What a narrow lane does not give beside, it gives behind.
   at[4] = beside ? Math.sqrt(Math.max(0, BESIDE * BESIDE - across * across)) : 0;
 }
 
-/** The `k`th random number of a place. */
-const pick = (own: number, k: number): number => draw((own + k * increment) >>> 0);
-const wrap = (s: number, length: number): number => ((s % length) + length) % length;
+const wrap = (s: number, length: number): number => s - length * Math.floor(s / length);
+/** A sine of `turns` whole turns, close to a thousandth and much cheaper than the exact one. */
+const wave = (turns: number): number => {
+  const t = turns - Math.floor(turns) - .5, y = t * (Math.abs(t) * 16 - 8);
+  return y * (.225 * Math.abs(y) + .775);
+};
 
 /** Draws `expected` people, or as many as the walk really carries, and its tour. Returns how many are in view. */
 export function placeLanes(crowd: LaneCrowd, walk: WalkPolyline, expected: number, tour: CrowdTour | undefined, most: number): number {
-  const { view, seedHash, renderTick, baseSpeed, groups, bands, emit } = crowd, [minX, maxX, minZ, maxZ] = crowd.bounds;
+  const { view, seedHash, renderTick, baseSpeed, groups, bands, emit, around } = crowd, [minX, maxX, minZ, maxZ] = crowd.bounds;
   const room = crowd.room.of(walk), seed = mixSeed(seedHash, walk.seed ?? walk.index, 5);
-  const lanes = Math.max(2, Math.min(MOST_LANES, Math.floor((room.narrow + APART) / LANE)));
-  // Nobody stands on the very end, where the next walk begins, nor on a link of a few steps.
-  const end = room.from + APART * .7, length = room.to - APART * .7 - end;
-  if (length < SHORTEST) return 0;
-  const places = Math.max(1, Math.floor(length / PLACE)), place = length / places;
-  const heads = 1 + bands.reduce((sum, band) => sum + band.weight * (Math.min(3, (band.minSize + band.maxSize) / 2) - 1), 0);
+  const known = lanePlaces(walk, room, seed, tour?.dir ?? 0, groups, bands);
+  if (!known) return 0;
+  const { lanes, places, place, end, length, values, order } = known, key = walk.key ?? walk.index;
   const people = Math.min(expected, length * crowd.busy * Math.min(FULL, FULL_ACROSS * (room.wide + APART)));
-  const fill = Math.min(MOST_FILL, people / (lanes * places * heads));
+  const fill = Math.min(MOST_FILL, people / (lanes * places * known.heads));
   const tourLength = tour ? Math.ceil(tour.size / 2) * ROW : 0;
   let placed = 0;
-  const show = (group: GroupColorKey, id: string, size: number, guide: boolean, child: boolean, moving = true): void => {
-    crowd.around?.(at);
+  // Gives way to the others near and says whether anybody sees them.
+  const seen = (): boolean => {
+    around?.(at);
     const x = at[0]!, z = at[2]!;
-    if (placed >= most || x < minX || x > maxX || z < minZ || z > maxZ || (view && !inGroundView(view, x, z))) return;
-    emit(at, group, id, moving, size, guide, child);
-    placed++;
+    return placed < most && x >= minX && x <= maxX && z >= minZ && z <= maxZ && (!view || inGroundView(view, x, z));
   };
   for (let lane = 0; lane < lanes; lane++) {
     // Keep to the right: the way across points to the right of someone walking along the line.
-    const dir = lane * 2 >= lanes ? 1 : -1, guided = tour?.dir === dir, from = lane / lanes, to = (lane + 1) / lanes;
+    const dir = laneDir(lanes, lane), guided = tour?.dir === dir, from = lane / lanes, to = (lane + 1) / lanes;
     // Where there is room, some stand and talk along one edge, and on a broad path some run along its middle.
-    const rest = !guided && lanes > 4 && lane === lanes - 1, run = !guided && lanes > 3 && walk.halfWidth >= 1 && lane === (lanes >> 1) - 1;
+    const rest = restLane(lanes, lane, guided), run = runLane(lanes, lane, guided, walk), taken = rest || run ? fill / 3 : fill;
     const pace = baseSpeed * (rest ? 0 : run ? 1.7 : guided ? .86 : .9 + .2 * draw(mixSeed(seed, lane, 11))), travel = renderTick * pace;
-    const offset = draw(mixSeed(seed, lane, 19)), start = guided ? 0 : draw(mixSeed(seed, lane, 13)) * place;
-    for (let i = 0; i < places; i++) {
-      const own = mixSeed(seed, lane * 4096 + i, 17);
-      // Steps of the golden ratio leave gaps of much the same size, whatever the share of places taken.
-      if ((i * GOLDEN + offset + pick(own, 0) * UNEVEN) % 1 >= (rest || run ? fill / 3 : fill)) continue;
+    const start = guided ? 0 : draw(mixSeed(seed, lane, 13)) * place;
+    for (let o = lane * places, last = o + places; o < last; o++) {
+      const i = order[o]!, slot = lane * places + i, v = slot * PLACE_STRIDE;
+      if (values[v + TAKEN]! >= taken) break;
       if (guided && Math.abs(wrap((i + .5) * place - tour!.phase * length + length / 2, length) - length / 2) < (tourLength + place) / 2 + CLEAR) continue;
-      let roll = pick(own, 1), chosen: CrowdGroupBand | undefined;
-      for (let b = 0; b < bands.length && !chosen; b++) {
-        if (roll < bands[b]!.weight) chosen = bands[b];
-        roll -= bands[b]!.weight;
-      }
-      const size = chosen && !run ? Math.min(3, chosen.minSize + Math.floor(pick(own, 2) * (chosen.maxSize - chosen.minSize + 1))) : 1;
-      const depth = size > 2 ? BESIDE + BEHIND : size > 1 ? BESIDE : 0, spare = Math.max(0, place - depth - CLEAR) / 2;
-      const swing = spare * (.3 + .4 * pick(own, 3)), shift = (spare - swing) * (pick(own, 4) * 2 - 1);
-      const sway = Math.sin(travel / (METRE * (9 + 8 * pick(own, 5))) + TAU * pick(own, 6)) * swing, walked = travel + sway;
-      const drift = Math.sin(travel / (METRE * (12 + 14 * pick(own, 7))) + TAU * pick(own, 8));
-      const side = run ? .5 : pick(own, 9), share = side + (run ? 0 : drift * Math.min(side, 1 - side, .2));
-      const front = start + dir * walked + (i + .5) * place + dir * (shift + depth / 2);
-      const group = groups[Math.floor(pick(own, 10) * groups.length)] ?? "coral", key = walk.key ?? walk.index;
-      const first = wrap(front, length);
+      const size = values[v + SIZE]!, walked = travel + wave(travel * values[v + SWAY]! + values[v + SWAYED]!) * values[v + SWING]!;
+      const share = values[v + SIDE]! + wave(travel * values[v + DRIFT]! + values[v + DRIFTED]!) * values[v + DRIFTS]!;
+      const first = wrap(start + dir * walked + (i + .5) * place + dir * (values[v + SHIFT]! + depthOf(size) / 2), length);
+      const group = groups[values[v + GROUP]!] ?? "coral";
       let lastX = 0, lastZ = 0;
       for (let m = 0; m < size; m++) {
-        const beside = size < 2 ? 0 : m === 1 ? BESIDE : -BESIDE, along = (behind: number): number => Math.max(0, Math.min(length, first - dir * behind));
+        const beside = size < 2 ? 0 : m === 1 ? BESIDE : -BESIDE;
         let behind = m === 2 ? BESIDE + BEHIND : 0;
-        stand(room, end + along(behind), from, to, share, beside, dir);
-        if (m === 1 && at[4]! > 1e-6) stand(room, end + along(behind = at[4]!), from, to, share, beside, dir);
+        stand(room, end + within(first - dir * behind, length), from, to, share, beside, dir);
+        if (m === 1 && at[4]! > 1e-6) stand(room, end + within(first - dir * (behind = at[4]!), length), from, to, share, beside, dir);
         // The inner side of a bend brings a party together: the one behind falls back.
         for (let again = 0; m && again < 3; again++) {
-          const close = BESIDE * .95 - Math.hypot(at[0]! - lastX, at[2]! - lastZ);
+          const dx = at[0]! - lastX, dz = at[2]! - lastZ, close = BESIDE * .95 - Math.sqrt(dx * dx + dz * dz);
           if (close <= 0) break;
-          stand(room, end + along(behind += close * 1.2), from, to, share, beside, dir);
+          stand(room, end + within(first - dir * (behind += close * 1.2), length), from, to, share, beside, dir);
         }
         lastX = at[0]!;
         lastZ = at[2]!;
@@ -122,18 +109,32 @@ export function placeLanes(crowd: LaneCrowd, walk: WalkPolyline, expected: numbe
         at[4] = walked;
         // Two who talk turn to each other, someone alone looks across the street.
         if (rest) at[3] = at[3]! + (size > 1 && m !== 1 ? Math.PI / 2 : -Math.PI / 2);
-        show(group, crowdId(key, (lane * places + i) * 3 + m), size, false, chosen?.kind === "family" && size > 2 && m === 2, !rest);
+        if (!seen()) continue;
+        emit(at, group, crowdId(key, slot * 3 + m), !rest, size, false, m === 2 && !!values[v + FAMILY]);
+        placed++;
       }
     }
   }
-  if (tour) for (let m = 0, travel = renderTick * baseSpeed * .86; m < tour.size; m++) {
+  if (tour) for (let m = 0, travel = renderTick * baseSpeed * .86, lastX = 0, lastZ = 0, back = 0; m < tour.size; m++) {
     // The guide goes first, the others two by two behind.
     const row = Math.ceil(m / 2), beside = !m ? 0 : m % 2 ? -BESIDE : BESIDE, half = tour.dir > 0 ? .5 : 0;
-    const s = tour.phase * length + tour.dir * (travel + tourLength / 2 - row * ROW);
-    stand(room, end + wrap(s, length), half, half + .5, .5, beside, tour.dir);
-    if (beside > 0 && at[4]! > 1e-6) stand(room, end + wrap(s - tour.dir * ROW / 2, length), half, half + .5, .5, beside, tour.dir);
+    const s = tour.phase * length + tour.dir * (travel + tourLength / 2 - row * ROW), put = (behind: number): void =>
+      stand(room, end + wrap(s - tour.dir * behind, length), half, half + .5, .5, beside, tour.dir);
+    put(back);
+    const late = beside > 0 && at[4]! > 1e-6 ? ROW / 2 : 0;
+    if (late) put(back + late);
+    // The inner side of a bend brings them together: from there on all fall back.
+    for (let again = 0; m && again < 3; again++) {
+      const close = BESIDE * .9 - Math.hypot(at[0]! - lastX, at[2]! - lastZ);
+      if (close <= 0) break;
+      put((back += close * 1.2) + late);
+    }
+    lastX = at[0]!;
+    lastZ = at[2]!;
     at[4] = travel;
-    show("blue", `crowd-tour.${tour.number}.${m}`, tour.size, m === 0, false);
+    if (!seen()) continue;
+    emit(at, "blue", `crowd-tour.${tour.number}.${m}`, true, tour.size, m === 0, false);
+    placed++;
   }
   return placed;
 }

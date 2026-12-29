@@ -19,7 +19,7 @@ export function unitsPerCrowdStep(residentScale: number, pace = WALK_MPS): numbe
 
 // How full a busy street is through the day, by the hour: to work, at noon, home again, and a quiet night.
 const HOURS: readonly (readonly [hour: number, share: number])[] = [
-  [0, .15], [5, .1], [7, .6], [8, 1], [9, .9], [10.5, .5], [12.5, .55], [14.5, .5], [16, .8], [17, 1], [18.5, .95], [20, .55], [22, .25], [24, .15],
+  [0, .15], [5, .1], [7, .6], [8, 1], [9, .9], [10.5, .4], [12.5, .45], [14.5, .45], [16, .8], [17, 1], [18.5, .95], [20, .55], [22, .25], [24, .15],
 ];
 /** The share of the most people a street carries at a minute of the day; all of it where the time is not known. */
 export function busyAt(minute: number | undefined): number {
