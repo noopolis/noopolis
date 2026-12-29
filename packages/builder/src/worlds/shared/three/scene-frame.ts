@@ -3,6 +3,7 @@
 // (each at an opacity, with the robots seated in it) and the weather. The view builds it from the scene
 // meshes; the renderer only uploads and draws it.
 import type { CityPlates } from "@noopolis/model";
+import type { Figure, Library } from "./library/frame.ts";
 import type { AxisView, Vec3 } from "./axis-camera.ts";
 import type { LightMap, MapTile } from "./map-tiles.ts";
 import type { PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
@@ -55,6 +56,8 @@ export interface LayerDraw {
   alpha: number;
   bodies: readonly BodyInstance[];
   indoor?: boolean;
+  // Changes when the model is another one, so the sun's shadows are drawn again.
+  version?: number;
 }
 
 export interface BodyBatch {
@@ -261,6 +264,8 @@ export interface SceneFrame {
   districts: DistrictDraw | null;
   traffic: readonly BodyBatch[];
   dots?: DotDraw | null | undefined;
+  // People drawn from the library (library/crowd.ts), and the clock of their small movements in seconds.
+  people?: { readonly library: Library; readonly figures: readonly Figure[]; readonly seconds: number; moving?: boolean } | undefined;
   layers: readonly LayerDraw[];
   atmosphere: Atmosphere | null;
   water?: WaterFrame | null | undefined;

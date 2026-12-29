@@ -5,10 +5,10 @@ import { prepareStreetTexture } from "../three/index.ts";
 import type { Vec3, SceneCamera, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
 import { frameWork, renderLook, type Steps } from "../../core/index.ts";
 import type {
-  BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, HorizonDraw, LandmarkGlbDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, OpenWindows, Overlay, SceneMesh, TrafficItem, WarmHints,
+  BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, Figure, DotDraw, HorizonDraw, LandmarkGlbDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, OpenWindows, Overlay, SceneMesh, TrafficItem, WarmHints,
 } from "../three/index.ts";
 import {
-  landmarkState, largeFloorFaces, visibleSpans, type BackdropFocus, drawTrafficOpacity, bodyBuildBudget, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, terrainGroundFloats, vehicleFrame,
+  idleTime, landmarkState, largeFloorFaces, libraryPeople, libraryWaiting, loadedPeople, motionTick, requestLibrary, splitFigures, visibleSpans, type BackdropFocus, drawTrafficOpacity, bodyBuildBudget, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, terrainGroundFloats, vehicleFrame,
 } from "../three/index.ts";
 import { atmosphereOrder, bakeBones, packRig, trafficVisible } from "../layout/index.ts";
 import { citySoftwarePainter } from "./city-software-painter.ts";
@@ -39,9 +39,13 @@ export interface PaintInput {
   shut?: ReadonlySet<string> | undefined;
   // Lazily loaded authored landmark GLBs and any coarse base-mesh spans they replace once ready.
   landmarkModels?: readonly LandmarkGlbDraw[] | undefined;
+  // Where the library people are worn: world units a metre, and the crowd too small for bodies (library/crowd.ts).
+  people?: { readonly unit: number; readonly far: readonly Figure[] } | undefined;
   replacedSpans?: readonly Span[] | undefined;
   // Keys of the backdrop tile spans those landmark GLBs replace.
   replacedKeys?: readonly number[] | undefined;
+  // Models that stand where those spans were; the version is another one for each model.
+  standIns?: readonly { readonly mesh: SceneMesh; readonly version: number }[] | undefined;
 }
 export interface ScenePainter {
   // Draws and returns whether an idle (breathing or working) robot is on screen.
@@ -195,7 +199,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       ? spansOf(mesh.figures, hidden, first, end).map(([from = 0, to = 0]): Span => [from, to]) : [[first, end]];
 
   return {
-    paint({ camera: c, ratio, mesh, overlay, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys }) {
+    paint({ camera: c, ratio, mesh, overlay, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys, standIns, people }) {
       if (c.perspective) c.perspective.skyline = renderLook() === "detailed" ? skylineReach(mesh, c.perspective) : undefined;
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
@@ -205,7 +209,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       // A figure at the window of a building drawn as a ghost (last frame's) would float in it.
       const standing = ghosted.size ? traffic?.filter((item) => item.standsOn === undefined || !ghosted.has(item.standsOn)) : traffic;
       const lit = lightingOf(lighting);
-      const fleet = vehicleFrame(standing, c, lit, mesh.backdrop?.plates), cap = Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots);
+      const all = vehicleFrame(standing, c, lit, mesh.backdrop?.plates), loaded = people && loadedPeople(), split = people && libraryPeople(canvas) && splitFigures(all, people.unit);
+      const fleet = split ? split.rest as TrafficItem[] : all, cap = Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots);
       const bodies = frameWork("bodies", ms => bodyFrame(c, mesh, overlay, fleet, cap, selected, motion, Math.min(ms, bodyBuildBudget)));
       posed = bodies.acts;
       let far = extent(mesh);
@@ -242,6 +247,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const layers: LayerDraw[] = [];
       if (!overlay?.replaceAll) for (const { span, height } of cuts)
         layers.push({ vertices: vertices(mesh), spans: spans(mesh, baseHidden, ...span), alpha: 1, bodies: [], cutHeight: height });
+      if (!overlay?.replaceAll) for (const { mesh: model, version } of standIns ?? [])
+        layers.push({ vertices: vertices(model), spans: [[0, model.vertexCount]], alpha: 1, bodies: [], version });
       for (const part of overlay?.layers ?? []) {
         const { mesh: model, alpha, first = 0, end = model.vertexCount } = part;
         if (alpha <= 0 || end <= first) continue;
@@ -274,12 +281,14 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
         water: waterFrame(traffic, motion, c),
         ...(landmarkModels?.length && { landmarkModels }),
+        ...(loaded && { people: { library: loaded, figures: split ? split.figures.concat(people!.far) : [], seconds: idleTime(motion, motionTick(motion)) ?? 0 } }),
       };
       if (frame.backdrop && openWindows) frame.backdrop.openWindows = openWindows;
       renderer.paint(frame);
+      if (people && !loaded) requestLibrary();
       const landmarksPending = !!landmarkModels?.some((m) => !renderer.landmarkReady?.(m.id) && landmarkState(m.id) !== "failed");
       // Bodies or landmark GLBs still waiting to finish loading ask for another frame.
-      return bodies.idleVisible || bodies.pending || landmarksPending;
+      return bodies.idleVisible || bodies.pending || landmarksPending || !!frame.people?.moving || !!people && libraryWaiting();
     },
     surfaceAt: renderer.surfaceAt,
     prepare: renderer.prepare,

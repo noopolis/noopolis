@@ -2,7 +2,7 @@
 // depth buffer. Ground layers draw top first. Fading covers lay down depth before blending so their
 // trim cannot show through a wall. A tile gives up its arrays after upload and its buffers on release.
 import { BufferGeometry, LineSegments, Matrix4, Mesh, Scene, type Material, type Object3D } from "three";
-import { beginTileRanges, castLayerSpans, castTile, fresh, layerSpanSig, modelLayout, NightLight, paintTile, paintTilePaintings, paintTilePhotoFacades, paintingLayout, photoFacadeLayout, prepareObject, releaseTileRanges, renderList, type TileRanges } from "./scene-renderer-parts.ts";
+import { beginTileRanges, castLayerSpans, castTile, fresh, layerSpanSig, layersSig, modelLayout, NightLight, paintTile, paintTilePaintings, paintTilePhotoFacades, paintingLayout, photoFacadeLayout, prepareObject, releaseTileRanges, renderList, type TileRanges } from "./scene-renderer-parts.ts";
 import { CanalSurface } from "./canal-surface.ts";
 import { FloorBuffers } from "./floor-buffers.ts";
 import { sceneSurfacePoint } from "./scene-surface-point.ts";
@@ -14,6 +14,7 @@ import { SunShadowPass, type ShadowCaster } from "./sun-shadow-pass.ts";
 import { FarField } from "./far-field.ts";
 import { BodyDraws } from "./body-draws.ts";
 import { PersonLayer } from "./person-glb-layer.ts";
+import type { PeopleDraws } from "./library/frame.ts";
 import { StreetCarLayer } from "./street-car-layer.ts";
 import { loadCharacterFile } from "#person-characters";
 import { LandmarkGlbLayer } from "./landmark-glb-layer.ts";
@@ -79,7 +80,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer, bodies.uniforms);
   const looks = new LookPipeline(renderer), canal = new CanalSurface();
   const landmarks = new LandmarkGlbLayer({ prepare: (object, lights) => renderer.compileAsync(object, camera, lights), renderer, sunUniforms: sun.uniforms, eyeDepth: camera.eyeDepth });
-  let streetCars: StreetCarLayer | null = null;
+  let streetCars: StreetCarLayer | null = null, library: PeopleDraws | null = null;
   const materials = new SceneMaterials({ eyeDepth: camera.eyeDepth, ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   // People who wear authored characters draw as them once each is in (person-glb-layer.ts).
   const people = new PersonLayer({ load: loadCharacterFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights) }, materials.cityUniforms());
@@ -302,11 +303,12 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       if (frame.backdrop) paintTilePaintings(renderer, frame.backdrop, tiles, materials, emit);
       if (frame.districts) districts(frame.districts, overlay);
       landmarks.emit(list, frame.landmarkModels, frame.lighting, false); // Before the vehicles, whose windows blend over it.
+      if (frame.people) frame.people.moving = (library ??= new frame.people.library.Crowd(frame.people.library.data, materials.cityUniforms(), renderer, camera)).emit(frame.people.figures, frame.view, frame.people.seconds, list, castTraffic ? casters : null);
       for (const batch of frame.traffic) moving(batch.alpha, batch.bodies);
       const dotMesh = frame.dots && frame.dots.count > 0 ? dots.prepare(frame.dots, frame.view, frame.reach, frame.lighting, cel ? null : visibility.active) : null;
       if (dotMesh) overlay.push(dotMesh);
       for (const section of frame.layers) layer(section);
-      const casterSig = `${tileSig}:${casters.length}:${layerSpanSig(frame.base?.spans, frame.base?.shadowSpans)}:${frame.layers.length}:${trees.generation}:${props.generation}`;
+      const casterSig = `${tileSig}:${casters.length}:${layerSpanSig(frame.base?.spans, frame.base?.shadowSpans)}:${layersSig(frame.layers)}:${trees.generation}:${props.generation}`;
       const deferShadow = uploadedTiles || (!!frame.backdrop && frame.backdrop.tiles.length === 0);
       const extraShadows = [...(cinematicLighting() ? people.prepare() : []), ...landmarks.shadowObjects(frame.landmarkModels)];
       sun.render(frame.lighting.sun, frame.view, frame.reach, casters, casterSig, deferShadow, isPixel, frame.lighting.moon, extraShadows.length ? extraShadows : undefined);
@@ -389,7 +391,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       for (const tile of [...tiles.keys()]) dropTile(tile);
       light.dispose();
       for (const part of [far, bodies, people, landmarks, dots, weather, sky, sun, moon, looks, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();
-      streetCars?.dispose(); streetCars = null;
+      streetCars?.dispose(); streetCars = null; library?.dispose(); library = null;
       programs.clear(); pendingUse.length = 0; surface.dispose(scene);
     },
   };

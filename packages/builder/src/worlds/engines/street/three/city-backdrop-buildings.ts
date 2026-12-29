@@ -27,10 +27,11 @@ import { drawPortenoBuildingDetails, hasPortenoDressing, paintedFronts } from ".
 import { typologyOf } from "../layout/city-map-homes.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { zincRise } from "../layout/city-roof-style.ts";
-import { frontStyle } from "../layout/facade-bays.ts";
-import { frontSeed, partFront, type FrontGrid } from "../layout/surveyed-fronts.ts";
+import type { FrontGrid } from "../layout/surveyed-fronts.ts";
 import { seedAt } from "./city-detail-parts.ts";
 import { drawRidges, gableOf, ridgesOf, spireOf, type Gable, type Spire } from "./city-backdrop-ridges.ts";
+import { isOpenFront } from "./city-backdrop-open-front.ts";
+import { wearFront } from "./city-backdrop-worn-front.ts";
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
 import { layRedRooms } from "./red-room-boxes.ts";
 import {
@@ -133,8 +134,7 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
   if (facing) { shell.wallFinish = facing.finish; shell.wall = rgb(facing.hex); }
   const paint = outline.paint ?? building.paint;
   if (paint) shell.wall = paint;
-  const worn = partFront(outline, building);
-  if (worn) Object.assign(shell, { ...worn, style: frontStyle(worn.front), seed: frontSeed(shell.seed, worn.front) });
+  wearFront(shell, outline, building);
   shells.set(building, { outline, city, maxTop, shell });
   return shell;
 }
@@ -355,7 +355,9 @@ function* walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWal
           if (!neighbour) {
             exposed = true;
             const wall = onLedge(shell, p, r, Math.max(hp, hr)) ? { ...face.wall, code: face.wall.code + LEDGE } : face.wall;
-            piece(sink, shell, { ...face, wall }, p, r, shell.floor, shell.floor, hp, hr);
+            // Under its eave an open front is built (city-backdrop-open-front.ts).
+            const foot = ri === 0 && exposedEdges && isOpenFront(shell) ? eaveOver(shell, { a, b }) : shell.floor;
+            piece(sink, shell, { ...face, wall }, p, r, Math.min(foot, hp), Math.min(foot, hr), hp, hr);
             continue;
           }
           // What the neighbour does not cover: under its raised floor, and above its roof line.

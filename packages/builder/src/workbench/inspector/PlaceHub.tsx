@@ -6,7 +6,7 @@
 import * as React from "react";
 import { children, isHousehold, isPerson, placeWindows, type Society, type Team } from "@noopolis/model";
 import { Action, Icon, PanelBody } from "@noopolis/ui/react";
-import { closeOpenInterior, hasChat, timeText, useOpenInterior } from "../shared/index.ts";
+import { closeOpenInterior, hasChat, timeText, toggleAwning, useAwning, useOpenInterior } from "../shared/index.ts";
 import { groupKindTitle } from "./place-kind.ts";
 import { PlaceVisitsView } from "./PlaceVisits.tsx";
 import { PlaceBranch } from "./PlaceBranch.tsx";
@@ -50,7 +50,7 @@ function Row({ nav, icon, title, hint, onClick }: { nav: string; icon: "settings
 }
 
 export function PlaceHub({ s, team, view, onView, showInterior, openSections }: PlaceHubProps): React.JSX.Element {
-  const openInterior = useOpenInterior();
+  const openInterior = useOpenInterior(), awning = useAwning(team.id);
   if (view === "visits") return <PlaceVisitsView s={s} team={team} />;
   if (view === "whatif") return <PlaceBranch s={s} team={team} />;
   const kind = groupKindTitle(team), home = isHousehold(team);
@@ -64,6 +64,8 @@ export function PlaceHub({ s, team, view, onView, showInterior, openSections }: 
         {canInterior && (openInterior === team.id
           ? <button type="button" className="v33-place-inside" onClick={closeOpenInterior}><Icon name="x" /><span>Close interior</span></button>
           : <Action action="visit-place" label="Show inside" icon="open" className="v33-place-inside" id={team.id} canvas />)}
+        {canInterior && awning !== undefined
+          && <button type="button" className="v33-place-inside v33-place-awning" onClick={toggleAwning}><Icon name="layers" /><span>{awning ? "Close awning" : "Open awning"}</span></button>}
       </div>
       {chatAvailable && (
         <button type="button" className="v33-row" data-action="chat" data-id={team.id} data-v33-place-nav="chat">

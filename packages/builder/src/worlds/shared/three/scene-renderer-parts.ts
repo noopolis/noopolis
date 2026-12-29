@@ -1,4 +1,4 @@
-import type { BackdropDraw, SceneFrame, Span, TileDraw } from "./scene-frame.ts";
+import type { BackdropDraw, LayerDraw, SceneFrame, Span, TileDraw } from "./scene-frame.ts";
 import type { ShadowCaster } from "./sun-shadow-pass.ts";
 import type { TileOrder } from "./tile-order.ts";
 import type { TileOcclusion } from "./tile-occlusion.ts";
@@ -269,6 +269,9 @@ export function layerSpanSig(spans: readonly Span[] | undefined, shadowSpans: re
   for (const [a, b] of shadowSpans ?? []) h = (((h * 31 + a) | 0) * 31 + b) | 0;
   return h;
 }
+
+/** The layers as the shadow maps know them: how many, and which models stand in them. */
+export const layersSig = (layers: readonly LayerDraw[]): string => layers.reduce((sig, { version }) => (version === undefined ? sig : `${sig}.${version}`), String(layers.length));
 
 // A building tile outside the camera needs only the solid spans in the depth pass.
 export function castTile(draw: TileDraw, [plain, walls]: TileRanges,
