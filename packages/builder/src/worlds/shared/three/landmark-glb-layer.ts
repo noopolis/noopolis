@@ -79,21 +79,21 @@ function syncLights(sky: HemisphereLight, sun: DirectionalLight, lighting: Scene
 }
 
 /** Takes the lightmaps off the meshes that only carry them, and those out of the scene: compiled with it, they would leave a program behind. */
-export function takeLightmaps(scene: Object3D): { readonly sky: Texture | null; readonly lamp: Texture | null } {
-  let sky: Texture | null = null, lamp: Texture | null = null;
+export function takeLightmaps(scene: Object3D): { readonly sky: Texture | null; readonly lamp: Texture | null; readonly nightLamps: boolean } {
+  let sky: Texture | null = null, lamp: Texture | null = null, nightLamps = false;
   const carriers: Mesh[] = [];
   scene.traverse((obj) => {
     if (!(obj instanceof Mesh)) return;
     const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
     if (!(mat instanceof MeshStandardMaterial) || !mat.map) return;
     if (mat.name.includes("__LmSky")) sky = mat.map;
-    else if (mat.name.includes("__LmLamp")) lamp = mat.map;
+    else if (mat.name.includes("__LmLamp")) { lamp = mat.map; nightLamps = mat.name.includes("__LmLampNight"); }
     else return;
     mat.dispose();
     carriers.push(obj);
   });
   for (const carrier of carriers) { carrier.removeFromParent(); carrier.geometry.dispose(); }
-  return { sky, lamp };
+  return { sky, lamp, nightLamps };
 }
 
 async function parseLandmarkGlb(bytes: Uint8Array, envs: LandmarkEnvs, eyeDepth: { value: number[] } = { value: [1, 0, 0] }): Promise<LoadedLandmark> {
@@ -115,7 +115,7 @@ async function parseLandmarkGlb(bytes: Uint8Array, envs: LandmarkEnvs, eyeDepth:
 
 /** Readies the materials of a loaded station for its light by day and night. */
 export function dressStation(scene: Object3D, { sky: skyEnv, interior: interiorEnv, sunUniforms }: Omit<LandmarkEnvs, "renderer">): LandmarkDressing {
-  const { sky: lmSkyTex, lamp: lmLampTex } = takeLightmaps(scene);
+  const { sky: lmSkyTex, lamp: lmLampTex, nightLamps } = takeLightmaps(scene);
   const giUniforms = lmSkyTex && lmLampTex ? createGiUniforms(lmSkyTex, lmLampTex, sunUniforms) : null;
 
   const materials = new Set<Material>();
@@ -177,7 +177,7 @@ export function dressStation(scene: Object3D, { sky: skyEnv, interior: interiorE
   }
   const sync = (lighting: SceneLighting): void => {
     const night = lighting.glow, envScale = 1.0 - night * 0.62;
-    if (giUniforms) syncGiUniforms(giUniforms, lighting);
+    if (giUniforms) syncGiUniforms(giUniforms, lighting, nightLamps);
     for (const item of envTargets) {
       item.mat.envMapIntensity = item.baseIntensity * (item.isGlass ? 1 - night * 0.94 : item.isInterior ? 0.85 + 0.15 * (1 - night) : envScale);
       if (item.night) { item.mat.emissiveIntensity = (1 - night) * 1.4; item.night.value = night; }
