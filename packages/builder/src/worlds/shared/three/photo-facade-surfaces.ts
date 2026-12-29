@@ -19,7 +19,9 @@ function disposeBitmapTexture(texture: Texture | null): void {
 
 interface ZoneEntry {
   texture: Texture | null;
-  material: RawShaderMaterial | null;
+  // The picture as every material of the zone reads it, and those materials: by day, and by night (NIGHT_LAMPS).
+  readonly atlas: { value: Texture | null };
+  readonly materials: Map<boolean, RawShaderMaterial>;
   tier: "none" | "phone" | "full";
   loadingTier: "none" | "phone" | "full";
   failures: number;
@@ -32,7 +34,7 @@ const RETRY_AFTER = [5_000, 30_000];
 export class PhotoFacadeSurfaces {
   private readonly placeholder: DataTexture;
   private readonly zones = new Map<string, ZoneEntry>();
-  private untexturedMat: RawShaderMaterial | null = null;
+  private readonly plain = new Map<boolean, RawShaderMaterial>();
   private spec: PhotoFacadeAtlasSpec | null = null;
   private ready: Set<string> | null = null;
   private disposed = false;
@@ -60,15 +62,18 @@ export class PhotoFacadeSurfaces {
     renderer: WebGLRenderer,
     sharedUniforms: Readonly<Record<string, { value: unknown }>>,
     wantFull = true,
+    night = false,
   ): RawShaderMaterial | null {
     const targetTier: "phone" | "full" = !wantFull || qualityProfile().tier === "low" ? "phone" : "full";
     let entry = this.zones.get(zone);
-    if (!entry) this.zones.set(zone, (entry = { texture: null, material: null, tier: "none", loadingTier: "none", failures: 0, retryAt: 0 }));
+    if (!entry) this.zones.set(zone, (entry = { texture: null, atlas: { value: null }, materials: new Map(), tier: "none", loadingTier: "none", failures: 0, retryAt: 0 }));
     const wants = entry.loadingTier === "none" && (entry.tier === "none" || (targetTier === "full" && entry.tier === "phone"));
     if (wants && entry.failures <= RETRY_AFTER.length && performance.now() >= entry.retryAt) this.startLoad(zone, entry, targetTier, renderer);
     if (!entry.texture) return null;
-    if (plain) return (this.untexturedMat ??= this.makeMaterial(this.placeholder, sharedUniforms));
-    return (entry.material ??= this.makeMaterial(entry.texture, sharedUniforms));
+    const held = plain ? this.plain : entry.materials;
+    let material = held.get(night);
+    if (!material) held.set(night, (material = this.makeMaterial(plain ? { value: this.placeholder } : entry.atlas, sharedUniforms, night)));
+    return material;
   }
 
   pending(): boolean {
@@ -79,31 +84,33 @@ export class PhotoFacadeSurfaces {
   dispose(): void {
     this.disposed = true;
     this.clearZones();
-    this.untexturedMat?.dispose();
-    this.untexturedMat = null;
+    for (const material of this.plain.values()) material.dispose();
+    this.plain.clear();
     this.placeholder.dispose();
   }
 
   private clearZones(): void {
     for (const e of this.zones.values()) {
       disposeBitmapTexture(e.texture);
-      e.material?.dispose();
+      for (const material of e.materials.values()) material.dispose();
     }
     this.zones.clear();
     this.ready?.clear();
   }
 
   private makeMaterial(
-    texture: Texture,
+    photoAtlas: { value: Texture | null },
     sharedUniforms: Readonly<Record<string, { value: unknown }>>,
+    night: boolean,
   ): RawShaderMaterial {
     return new RawShaderMaterial({
       vertexShader: photoFacadeVertexShader,
       fragmentShader: photoFacadeFragmentShader,
       glslVersion: GLSL3,
+      ...(night && { defines: { NIGHT_LAMPS: 1 } }),
       uniforms: {
         ...sharedUniforms,
-        photoAtlas: { value: texture },
+        photoAtlas,
         opacity: { value: 1 },
         lodFade: { value: 1 },
         cutHeight: { value: 1e9 },
@@ -150,9 +157,8 @@ export class PhotoFacadeSurfaces {
         tex.needsUpdate = true;
         renderer.initTexture(tex);
         disposeBitmapTexture(entry.texture);
-        entry.texture = tex;
+        entry.texture = entry.atlas.value = tex;
         entry.tier = tier;
-        if (entry.material) entry.material.uniforms["photoAtlas"]!.value = tex;
         this.ready?.add(zone);
       })
       .catch(() => {

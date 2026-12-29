@@ -28,6 +28,9 @@ export const streetIndex = (city: string): CityStreetIndex | undefined =>
 export const streetTile = (city: string, col: number, row: number): CityStreetTile | undefined =>
   streetDataEnabled(city) ? tileCache.get(tileKey(city, col, row)) : undefined;
 
+/** The tiles that are in, by city and place, when the city's Detailed look is on. */
+export const streetTilesIn = (city: string): Iterable<readonly [string, CityStreetTile]> => streetDataEnabled(city) ? tileCache : [];
+
 /** Loads the tiny street.json index on demand in Detailed look. Does nothing (0 bytes) in Default look. */
 export function loadStreetIndex(city: string): Promise<CityStreetIndex | undefined> {
   if (!streetDataEnabled(city)) return Promise.resolve(undefined);
