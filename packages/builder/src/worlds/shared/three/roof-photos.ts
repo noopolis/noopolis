@@ -33,7 +33,7 @@ interface LoadedTile {
   bodiesLoading: boolean; bodiesFailed: boolean; bodyFrame: InstanceFrame | null;
 }
 
-const CITY_UNIT = 2.4, GROUND_Y = 0.33;
+const CITY_UNIT = 2.4, GROUND_Y = 0.3;
 // Distance ladder (effective screen pixels per scene unit):
 // Far (<2.4): procedural roofs, nothing loaded. Near (2.4..5.2): photo fades 0->1. Nearest (7.5..13.5): 3D bodies fade 0->1.
 const PHOTO_LOAD_SCALE = 2.2, PHOTO_UNLOAD_SCALE = 1.5, PHOTO_FADE_MIN = 2.4, PHOTO_FADE_MAX = 5.2;
