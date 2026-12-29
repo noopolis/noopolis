@@ -218,9 +218,9 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       ...(map.city === "amsterdam" && { planarWater: true }),
     } }),
     groundPatch: () => surveyGroundPatch(map.city),
-    ...(map.city === "amsterdam" && {
-      amsterdamSurface: true,
-      houseColors: { city: map.city, bounds: map.bounds, polygons: () => map.buildings },
+    ...(map.city === "amsterdam" && { amsterdamSurface: true }),
+    ...((map.city === "amsterdam" || map.city === "berlin") && {
+      houseColors: { city: map.city, bounds: map.bounds, polygons: () => map.buildings, ...(facadeMode === 2 && { ironRails: true }) },
     }),
     ...(facadeMode && { facadeMode }),
     ...(ancientMaterial && { ancientMaterial }),
@@ -241,7 +241,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     }),
     buildingsOf(id) {
       const interior = options.interiors?.get(id);
-      if (interior !== undefined) return [interior];
+      if (interior !== undefined) return [interior, ...index.building(interior)?.parts ?? []];
       if (id.startsWith(UNDERGROUND_PREFIX)) {
         const station = findUndergroundStation(map.city, { stationId: id });
         if (!station) return [];

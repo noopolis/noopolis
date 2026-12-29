@@ -44,11 +44,21 @@ export interface RealRoofsFile extends CityRoofsFile {
   /** Those of them that stand over a path or a track through a mapped house: which one, the house, and the height the
    *  gate leaves open (in REGION_STEPs), three by three. */
   gates?: number[];
+  /** Church towers whose top photos show, each with its building and then, stage by stage, the height it starts at, half
+   *  its width (both in TOWER_STEPs) and what it is made of (TOWER_MADE). */
+  towers?: number[][];
+  /** What street photos show of the fronts (surveyed-fronts.ts): building and front, pair by pair. */
+  fronts?: number[];
+  /** The colour of their walls: building and colour (0xRRGGBB), pair by pair. */
+  walls?: number[];
+  /** Where the windows of such fronts stand: building, width of a window column, height of the ground floor and of the
+   *  storeys over it (in TOWER_STEPs), four by four. */
+  grids?: number[];
   /** How low and how high each roof reaches over its walls, in RANGE_STEPs, pair by pair in the order of the roofs: it
    *  takes seconds to work out for a whole city. */
   ranges?: number[];
 }
-export const RANGE_STEP = 0.001;
+export const RANGE_STEP = 0.001, TOWER_STEP = 0.01;
 
 export const planeAt = (p: RoofPlane, x: number, z: number): number => p.h + p.gx * (x - p.x) + p.gz * (z - p.z);
 
