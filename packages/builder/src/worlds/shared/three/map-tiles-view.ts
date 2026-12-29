@@ -33,8 +33,8 @@ export interface TileProp {
   building?: number;
   /** The minute after midnight, or past it the next day, from which it is put away on a winter's evening. */
   closes?: number;
-  /** Drawn in this look only. */
-  look?: "detailed";
+  /** Drawn in the Detailed look only, or in all looks but that one. */
+  look?: "detailed" | "plain";
   // Rigid masonry follows the local ground plane. Length and height scale independently.
   masonry?: { length: number; riseX: number; riseZ: number; heightScale?: number; keepFar?: boolean };
   provenance?: {
