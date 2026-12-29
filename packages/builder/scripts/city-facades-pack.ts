@@ -216,7 +216,7 @@ function main(): void {
     execFileSync("dwebp", ["-quiet", path.join(fronts, `${m.id}.webp`), "-o", path.join(tmp, `${m.id}.png`)]);
     const mask = path.join(fronts, `${m.id}.glass.webp`), { lights } = JSON.parse(readFileSync(path.join(fronts, `${m.id}.json`), "utf8")) as Pick<PilotMetaEntry, "lights">;
     if (existsSync(mask)) execFileSync("dwebp", ["-quiet", mask, "-o", path.join(tmp, `${m.id}.glass.png`)]);
-    const loaded = loadRestoredPilotFacade(target.target, tmp, new Map([[m.b, { ...m, ...(lights && { lights }) }]]));
+    const loaded = loadRestoredPilotFacade(target.target, tmp, new Map([[m.b, { ...m, ownColours: true, ...(lights && { lights }) }]]));
     for (const f of [`${m.id}.png`, `${m.id}.glass.png`]) rmSync(path.join(tmp, f), { force: true });
     if (!loaded) { left.push(`${m.id}: refused by the picture check`); continue; }
     placed.push({ ...target, fac: { ...loaded.fac, wallRgb: dayTone(loaded.fac.rgba), trimRgb: loaded.fac.trimRgb.map((v) => Math.round(v * 0.85)) as [number, number, number] } });

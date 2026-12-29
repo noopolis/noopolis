@@ -38,6 +38,15 @@ describe("city-facades-quality", () => {
     assert.ok(fixed.trim.bMinusR >= -12 && fixed.trim.bMinusR <= 4);
   });
 
+  it("leaves pale brick and sandstone alone on a front with its photo's own colours, and still cleans white paint", () => {
+    const rgba = new Uint8Array(40 * 4);
+    for (let i = 0; i < 40; i++) rgba.set(i < 20 ? [190, 150, 115, 255] : i < 30 ? [196, 178, 146, 255] : [232, 230, 214, 255], i * 4);
+    neutralizePaleTrim(rgba, 0.18);
+    assert.deepEqual([...rgba.slice(0, 3)], [190, 150, 115]);
+    assert.deepEqual([...rgba.slice(80, 83)], [196, 178, 146]);
+    assert.ok(rgba[120]! - rgba[122]! < 10);
+  });
+
   it("rejects restored facades with wrong floor or window counts", () => {
     const raw: [number, number, number, number, number][] = [
       [1, 2, 3.0, 4.8, 0], [3, 4, 3.0, 4.8, 0],

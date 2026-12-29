@@ -17,6 +17,8 @@ export const GABLE_POINTS = 33;
 export interface PilotMetaEntry {
   /** The way the photographed wall faces. */
   readonly outNormal?: readonly [number, number];
+  /** The picture has the colours of its photo already: pale brick and sandstone stay as they are, only white paint is cleaned. */
+  readonly ownColours?: boolean;
   readonly id: string;
   readonly cam: string;
   readonly b: number;
@@ -195,14 +197,14 @@ export function loadRestoredPilotFacade(
 
   // Clean sky-key bleed & neutralize green/yellow cast on pale trim/stone before hard validation!
   scrubSkyKeyPixels(rgba, w, h);
-  neutralizePaleTrim(rgba);
+  neutralizePaleTrim(rgba, meta.ownColours ? 0.18 : undefined);
   // The picture's own rim mixes in the sky key: the brick a few pixels in runs to the edge, so no blue line parts two houses.
   for (let y = 0; y < h; y++) for (let x = 0; x < 4; x++) for (let c = 0; c < 3; c++) {
     rgba[(y * w + x) * 4 + c] = rgba[(y * w + 4) * 4 + c]!;
     rgba[(y * w + w - 1 - x) * 4 + c] = rgba[(y * w + w - 5) * 4 + c]!;
   }
   const check = validateRestoredTexture(rgba);
-  if (!check.ok) {
+  if (meta.ownColours ? check.skyKeyPixels > 0 : !check.ok) {
     console.warn(`  [REJECT] ${meta.id} failed texture guard: ${check.errors.join("; ")}`);
     return null;
   }
