@@ -1,6 +1,6 @@
 // The same cloth from the sleeping pose to the laundry. The two sides share every vertex on their centre seam.
 import { smooth } from "../../core/index.ts";
-import type { LinenState } from "../layout/index.ts";
+import { linenFrame, type LinenState } from "../layout/index.ts";
 import { bell, binding, lerp, white, type RGB, type Vertex } from "./linen-geometry.ts";
 import type { Weight } from "./linen-pad.ts";
 
@@ -20,7 +20,7 @@ for (let i = 0, k = 0; i <= cols; i++) for (let j = 0; j <= rows; j++) {
 
 export function hamper(state: LinenState, half: number): [number, number] {
   const bed = state.plan.keeper;
-  return bed.cover.edge ? [bed.cover.edge * (half + .187), .274] : [Math.sign(bed.cover.offset || 1) * (half - .14), 2.04];
+  return bed.cover.edge ? [bed.cover.edge * (half + .254), .274] : [Math.sign(bed.cover.offset || 1) * (half - .14), 2.09];
 }
 
 export function drape(point: Vertex, width: number, state: LinenState, people: Weight[], seconds: number): void {
@@ -87,14 +87,15 @@ const cane: RGB = [.68, .51, .345], reed: RGB = [.76, .602, .435];
 export const basketPatches = [[72, 22], [28, 16]] as const;
 export function laundry(point: Vertex, width: number, state: LinenState): void {
   const [x, z] = hamper(state, width / 2);
+  const bed = state.plan.keeper, floor = -bed.cover.height / linenFrame(bed).unit;
   for (let j = 0; j <= 22; j++) for (let i = 0; i <= 72; i++) {
     const a = i * tau / 72;
     const r = .127 + .017 * j / 22 + (j > 19 || j < 2 ? .009 : .004 * Math.cos(a * 18 + j * Math.PI));
-    point(x + r * Math.cos(a), -.309 + .318 * j / 22, z + r * Math.sin(a), (i + j) % 4 < 2 ? cane : reed, .77 + j * .01);
+    point(x + r * Math.cos(a), floor + (.009 - floor) * j / 22, z + r * Math.sin(a), (i + j) % 4 < 2 ? cane : reed, .77 + j * .01);
   }
   for (let j = 0; j <= 16; j++) for (let i = 0; i <= 28; i++) {
     const a = i * tau / 28, r = j / 16;
-    point(x + .14 * r * Math.cos(a), -.245 + state.basket * (.26 - .026 * r + .02 * Math.sin(4 * a + 8 * r) * r), z + .14 * r * Math.sin(a),
+    point(x + .14 * r * Math.cos(a), lerp(floor + .065, .015 - .026 * r + .02 * Math.sin(4 * a + 8 * r) * r, state.basket), z + .14 * r * Math.sin(a),
       state.basket ? white : cane, .84 - .09 * r);
   }
 }

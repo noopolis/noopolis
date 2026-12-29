@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { RawShaderMaterial, type Mesh, type Object3D } from "three";
 import { setRenderLook } from "../../core/index.ts";
-import { bedMotion, linenAt, type LinenPlan, type PlacedBed } from "../layout/index.ts";
-import { flatDetail } from "./flat-detail.ts";
+import { bedMotion, linenAt, linenFrame, type LinenPlan, type PlacedBed } from "../layout/index.ts";
+import { flatDetail, FlatLayer } from "./flat-detail.ts";
 import { FlatRoom } from "./flat-room.ts";
 import { Fabric } from "./linen-geometry.ts";
-import { coverPatches, drape } from "./linen-cover.ts";
+import { coverPatches, drape, hamper } from "./linen-cover.ts";
 import { mattress, pillows, weights } from "./linen-pad.ts";
 import { trafficInstances } from "./traffic-models.ts";
 
@@ -94,4 +94,33 @@ test("all edges of the sheet connect neighbouring stitches with the top face up"
   }
   assert.ok(up > index.count * .27);
   fabric.dispose(); material.dispose();
+});
+
+test("the woven rim clears the bed frame on both sides, including the overhang beyond the mattress", () => {
+  for (const keeper of berths) {
+    const { width } = linenFrame(keeper);
+    const [basket] = hamper(linenAt({ ...plan, keeper, habit: "wash" }, 480), width / 2);
+    const frame = width / 2 + .066;
+    assert.ok(keeper.cover.edge * basket - .153 >= frame + .018);
+  }
+});
+
+test("the simple bed keeps its original sleeping and made image, folds when left and strips on wash day", () => {
+  const view = new FlatLayer();
+  const snapshots = (["make", "wash", "leave"] as const).map(habit => {
+    const read = (minute: number) => {
+      const state = linenAt({ ...plan, habit }, minute), bodies = { traffic: [], pending: false };
+      const room = view.prepare({ beds: [state], fixtures: [], near: false }, [], bodies, 0);
+      assert.equal(room, undefined);
+      assert.equal(bodies.pending, false);
+      assert.equal(view.visible(null, false), null);
+      const hidden = view.visible(null, true);
+      assert.ok(!hidden?.has("bedding/-1/pad"));
+      return [!!hidden?.has("bedding/-1/sheet"), bodies.traffic.length];
+    };
+    return [read(420), read(451), read(475), read(600)];
+  });
+  const original = [false, 0], folded = [true, 1], bare = [true, 0];
+  assert.deepEqual(snapshots, [[original, folded, original, original], [original, folded, bare, original], [original, folded, folded, folded]]);
+  view.dispose();
 });
