@@ -33,7 +33,8 @@ void main(){
   bool single=singleView.x>=0.;
   local=(position-sphere.xyz)/sphere.w;
   vec3 p=local*axes(single?singleView:cell);
-  paint=color;
+  // The channels of a tagged paint also carry its finish or its roof cover (roof-cover-chunks.ts). A card keeps the colour.
+  paint=color.r<1.5?color:color-2.*floor(color*.5);
   gl_Position=vec4(single?p.xy:(2.*cell+1.+p.xy)/size-1.,-p.z,1.);
 }`;
 
