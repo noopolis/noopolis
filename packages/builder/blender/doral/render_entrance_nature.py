@@ -124,9 +124,9 @@ def main() -> None:
     import_glb(os.path.join(p, "venue-porte-cochere", "venue-porte-cochere-near.glb"))
     import_glb(os.path.join(p, "lion-fountain", "lion-fountain-near.glb"))
     for vkey, folder, fname in (
-        ("the-beast", "the-beast", "the-beast-near.glb"),
-        ("suburban-1", "suburban-escort", "suburban-escort-near.glb"),
-        ("suburban-2", "suburban-escort", "suburban-escort-near.glb"),
+        ("limousine", "limousine", "limousine-near.glb"),
+        ("escort-1", "escort-suv", "escort-suv-near.glb"),
+        ("escort-2", "escort-suv", "escort-suv-near.glb"),
         ("police-moto-1", "police-motorcycle", "police-motorcycle-near.glb"),
         ("police-moto-2", "police-motorcycle", "police-motorcycle-near.glb"),
     ):
