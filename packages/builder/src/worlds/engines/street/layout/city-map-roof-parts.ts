@@ -51,6 +51,8 @@ export interface RealRoofsFile extends CityRoofsFile {
   fronts?: number[];
   /** The colour of their walls: building and colour (0xRRGGBB), pair by pair. */
   walls?: number[];
+  /** The colour of the walls of each building in `extra`, in its order. */
+  extraWalls?: number[];
   /** Where the windows of such fronts stand: building, width of a window column, height of the ground floor and of the
    *  storeys over it (in TOWER_STEPs), four by four. */
   grids?: number[];
