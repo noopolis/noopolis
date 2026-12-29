@@ -158,11 +158,11 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     return () => { delete panelEl.dataset["composedMode"]; delete panelEl.dataset["composedTick"]; };
   }, [composedMode, target]);
   React.useEffect(() => {
-    // An edit to the same project, or its crowd coming in, hands the run over at its tick: the world playing keeps
-    // playing, its frame, log and timeline in view, while the new session catches up on its own worker.
+    // A reset can reopen the full day on the idle worker. An edit or a late crowd catches up alongside it.
     const restart = restartProject.current === project.id && !!prepared?.input;
     if (restart) { restartProject.current = ""; restored.current = false; edits.current = []; lawHistory.current = []; }
-    const upgrade = handover.take(!restart && sessionOf.current === project.id && !!prepared?.input && frameRef.current !== null);
+    const kept = handover.take((!restart || !busy.current) && sessionOf.current === project.id && !!prepared?.input && frameRef.current !== null);
+    const upgrade = restart ? null : kept;
     sessionOf.current = project.id;
     if (!upgrade) {
       setOutput(null); setEntries([]); setLaws([]); previousFrame.current = null; frameRef.current = null; playback.current = {}; replay.reset();
@@ -271,7 +271,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
             await resumeProfiles(projectRef.current, event.data, input);
           }).finally(() => { if (open) { opened.onmessage = receive; receive(event, true); } }).catch(() => {});
         }, (message) => { pending(false); setError(message); });
-      } else replay.connect(opened, false, recording);
+      } else replay.connect(opened, restart, recording);
       opened.postMessage({ type: "open", input });
     };
     if (upgrade) {
@@ -280,7 +280,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
       next = handover.open(input, () => ({ tick: frameRef.current?.tick ?? 0, running: runningRef.current && !document.hidden, stepMs: clock.current.stepMs, edits: [...edits.current.filter((edit) => "acts" in edit), ...roads.current.played].sort((a, b) => a.at - b.at) }),
         (opened, frame) => { upgrade.terminate(); next = null; pendingSeek.current ??= seekingTo.current; start(opened, frame); }, warm.current, missed);
       warm.current = null;
-    } else Promise.all([loadEngine(), restart ? undefined : readCheckpoint(project.id).catch(() => undefined)]).then(([, checkpoint]) => {
+    } else if (kept) start(kept);
+    else Promise.all([loadEngine(), restart ? undefined : readCheckpoint(project.id).catch(() => undefined)]).then(([, checkpoint]) => {
       if (!open) return;
       try {
         if (checkpoint && prepared.crowdLater) return;
@@ -338,7 +339,6 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
       const stop = setTimeout(() => setRunning(false), stepMs);
       return () => clearTimeout(stop);
     }
-    // On opening or restart, step tick 1 right away so smooth tick 0 -> tick 1 interpolation begins immediately.
     const previous = previousFrame.current;
     const immediate = !reducedMotion() && (!previous || previous.loop !== output.frame.loop || (previous.tick !== output.frame.tick && previous.tick + 1 !== output.frame.tick));
     const delay = immediate ? 0 : Math.max(0, stepMs - (stepSentAt.current ? performance.now() - stepSentAt.current : 0));
