@@ -21,6 +21,8 @@ import { hallOpen, stationPlaceGlbDraws } from "../three/station-place-glb.ts";
 import { hallFarBody } from "../three/station-hall-far.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { clearStationScreenCaches } from "../three/station-screens-kit.ts";
+import { colosseumDraw } from "./colosseum.ts";
+import { opensAs } from "./night-street-life.ts";
 import { activeVenueItems } from "../three/pompeii-venue-meshes.ts";
 import { streetRoadControls } from "./street-road-controls.ts";
 import { streetDistrictControls } from "./street-district-controls.ts";
@@ -264,7 +266,10 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       : [];
     const venueFx = !(cut?.amount ?? 0) ? activeVenueItems(city.venueMeshes, live.motion?.minute ?? 0, live.frame?.weather ?? undefined, camera) : [];
     const extras = sheds || nightFx.length || venueFx.length || farHall.length || drawn.crowd.length ? [...figures, ...farHall, ...(sheds ?? []), ...nightFx, ...venueFx, ...drawn.crowd] : figures;
-    const ratio = pixelRatio();
+    const ratio = pixelRatio(), arena = colosseumDraw(cityMap, (b) => {
+      const id = opensAs(cityMap!, b.index, city.buildings);
+      return { camera: view, pane, open: cut, ghosts: activeGhostSpans, id, place: city.buildings.get(id), minute: live.motion?.minute, weather: live.frame?.weather ?? undefined, sun: live.lighting.sun?.shadowDirection, again: queue };
+    });
     // When the authored underground Tiefbahnhof GLB is active on Floor 0, suppress the coarse cutaway boxes/block train.
     const paintOverlay = overlay && hbfGlbReady && cut?.id === "hauptbahnhof" && cut?.inside?.index === 0
       ? { ...overlay, layers: [] }
@@ -275,7 +280,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       atmosphere: live.atmosphere(camera, !!ui.cityTourPlaying), districts: names, selected: ui.selected, motion: live.motion,
       openWindows: live.applause?.open, shut: withoutSurveyedStops(city.mapCity, city.mesh, live.shut),
       ...(landmarkModels.length ? { landmarkModels } : {}),
-      ...(hbfSpan ? { replacedSpans: [hbfSpan] } : {}),
+      ...(hbfSpan ? { replacedSpans: [hbfSpan] } : {}), ...arena,
       ...(replacedKeys.length ? { replacedKeys } : {}) });
     pane.toggleAttribute("data-idle-actors", idle);
     activity.update(painter.posed());
