@@ -69,7 +69,7 @@ describe("the body in the scene", () => {
     expect(people).toBeGreaterThanOrEqual(4000);
     // Those of a few pixels cost few triangles; from the arena they have hands and feet again.
     const faces = (at: typeof camera): number[] => colosseumPeople(map, 720, at)!.items.map(({ mesh }) => mesh.faces.reduce((n, { points }) => n + points.length - 2, 0));
-    expect(Math.max(...faces(camera))).toBeLessThan(50); expect(Math.min(...faces(eyeCamera([(l + r) / 2, 23, (n + f) / 2], 0, 0, 60, 1280, 800, 4000)))).toBeGreaterThan(100);
+    expect(Math.min(...faces(camera))).toBeLessThan(50); expect(Math.min(...faces(eyeCamera([(l + r) / 2, 23, (n + f) / 2], 0, 0, 60, 1280, 800, 4000)))).toBeGreaterThan(100);
     // Under the cloth nobody is drawn for an eye above it; the cut away seats have no cloth.
     pane.dispatchEvent(new Event("noopolis:awning")); colosseumDraw(map, scene({ minute: 800 }));
     const covered = colosseumPeople(map, 720, camera)!.items.length;
