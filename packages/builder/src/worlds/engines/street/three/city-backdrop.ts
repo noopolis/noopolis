@@ -29,6 +29,8 @@ import { ancientFinishes } from "../layout/ancient-finishes.ts";
 import { houseInteriors } from "./city-house-interiors.ts";
 import { landmarkColumnLevel } from "./city-landmark-columns.ts";
 import { drawRomanFronts } from "./rome-street-dressing.ts";
+import { drawAncientLamps } from "./ancient-night.ts";
+import { hasAncientNight } from "./ancient-props.ts";
 import { drawClassicalNearDetails } from "./city-backdrop-ancient.ts";
 import { landmarkOwner, warmLandmarks } from "./city-backdrop-landmarks.ts";
 import { drawPortenoBuildingDetails, paintedFronts, streetFronts } from "./city-backdrop-porteno.ts";
@@ -115,6 +117,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       );
       if (classical) {
         drawClassicalNearDetails(sink, map, tileBuildings, spans);
+        if (hasAncientNight(map.city)) drawAncientLamps(sink, map, [x0, x1, z0, z1]);
         if (ancientMaterial === 1 && index.detail) drawRomanFronts(sink, map, index.detail, tileBuildings);
         return;
       }
