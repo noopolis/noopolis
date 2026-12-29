@@ -70,6 +70,31 @@ describe("lamp field", () => {
     expect(pending(false, true)).toBe(false);
   });
 
+  it("lights no wall before the night programs are linked beside the frames", async () => {
+    const given: unknown[] = [], made = (): object => ({});
+    const materials = { lightWith: (light: { lamps?: unknown } | null) => given.push(light?.lamps), model: made, facade: made, ground: made, groundSunken: made, groundTerrain: made } as unknown as SceneMaterials;
+    const map: LightMap = { width: 1, height: 1, data: new Uint8Array(4), frame: [0, 0, 1, 1], floor: 0, sources: [1, 1],
+      lamps: { all: () => lampFieldInSteps([-3, 3, -3, 3], [[0, 0]], () => []), more: () => undefined, later: () => [], lay: () => [] } };
+    const night = new NightLight();
+    let linked = (): void => {}, asked = 0;
+    const frame = (): unknown => {
+      night.apply(materials, map, true, true);
+      const lamps = given.at(-1);
+      night.link(materials, () => { asked++; return new Promise<void>((done) => { linked = done; }); });
+      return lamps;
+    };
+    for (let i = 0; i < 200 && !asked; i++) expect(frame()).toBeUndefined();
+    expect(frame()).toBeUndefined();
+    expect(given.at(-1)).toBeUndefined();
+    expect(night.pending()).toBe(true);
+    linked();
+    await Promise.resolve();
+    expect(frame()).toBeDefined();
+    expect(asked).toBe(1);
+    expect(night.pending()).toBe(false);
+    night.dispose();
+  });
+
   it("reaches only the Detailed look's night programs", () => {
     // The define is set by night alone (scene-material.ts). Without it no program holds any of this.
     const without = (shader: string): string => shader.replace(/#if(def NIGHT_LAMPS| defined\(NIGHT_LAMPS\))[\s\S]*?#(else|endif)/g, "");
