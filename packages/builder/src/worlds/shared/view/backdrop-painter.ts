@@ -158,6 +158,7 @@ export function backdropPainter(): BackdropPainter {
         ...(photoFacades && { photoFacades, photoReady }),
         groundPatch: backdrop.groundPatch?.(),
         ...(backdrop.houseColors && { houseColors: backdrop.houseColors }),
+        ...(backdrop.shopFronts && { shopFronts: backdrop.shopFronts }),
         ...(hidden.size && { hidden }),
         ...(picked && { trees: picked }),
       };

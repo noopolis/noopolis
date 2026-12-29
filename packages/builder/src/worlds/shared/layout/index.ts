@@ -107,6 +107,7 @@ export * from "./vehicle-motion.ts";
 export * from "./vehicle-sizes.ts";
 export { FLOOR } from "./furniture.ts";
 export * from "./window-room-kinds.ts";
+export * from "./shop-kinds.ts";
 export * from "./red-door.ts";
 export * from "./barista-motion.ts";
 export { croissant } from "./cafe-pastries.ts";
