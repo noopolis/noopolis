@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
-import { FINISH_OFFSET, readRoofInk, RoofCover } from "../../../shared/three/index.ts";
+import { FINISH_OFFSET, readRoofInk, ROME_KERB_HUES, RoofCover } from "../../../shared/three/index.ts";
 import { setRenderLook } from "../../../core/index.ts";
+import { cityPalette } from "./city-palettes.ts";
 import { cityMap, type MapBuilding } from "../layout/city-map-data.ts";
 import { heightAt, shellOf } from "./city-backdrop-buildings.ts";
 import { BackdropSink, type Point3 } from "./city-backdrop-sink.ts";
@@ -66,6 +67,14 @@ describe("the roofs of Rome in the Detailed look", () => {
     for (const kept of [tri(0, clay), tri(5, clay), tri(.4, [.6, .58, .5]), tri(.4, [2 * FINISH_OFFSET + 2.7, .4, .3]), tri(.4, [-.7, .4, .3])])
       expect([...laySlopes(new Float32Array(kept))]).toEqual([...new Float32Array(kept)]);
     expect([...laySlopes(new Float32Array(tri(.4, clay)))]).not.toEqual([...new Float32Array(tri(.4, clay))]);
+  });
+
+  it("knows the kerbs by the hues their palette gives them", () => {
+    const { kerb, kerbFace } = cityPalette("rome").detail;
+    for (const [i, [r, g, b]] of [kerb, kerbFace].entries()) {
+      expect(r / g).toBeCloseTo(ROME_KERB_HUES[i]![0], 4);
+      expect(b / g).toBeCloseTo(ROME_KERB_HUES[i]![1], 4);
+    }
   });
 
   it("belongs to Rome in the Detailed look alone", () => {

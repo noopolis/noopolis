@@ -92,13 +92,13 @@ vec3 interiorWindow(
   float recess=rome?.21:classical?.14:(style>6.5?.025:.095);
   vec2 pin=q-(vt.xy/vt.z)*recess;
   // The jamb, sill and lintel of the reveal.
-  if(abs(pin.x)>hf.x||abs(pin.y)>hf.y)return wallBase*(rome?(pin.y<-hf.y?.88:pin.y>hf.y?.30:pin.x*dot(sunDir,frame[0])>0.?.44:.70):pin.y<-hf.y?1.06:(pin.y>hf.y?.54:.72));
+  if(abs(pin.x)>hf.x||abs(pin.y)>hf.y)return wallBase*(rome?(pin.y<-hf.y?.92:pin.y>hf.y?.42:pin.x*dot(sunDir,frame[0])>0.?.52:.76):pin.y<-hf.y?1.06:(pin.y>hf.y?.54:.72));
   if (ancientMaterial > 2.5${detailed ? " || (ancientMaterial > .5 && ancientMaterial < 1.5)" : ""}) {
     vec3 rd = -vt;
     rd.x = abs(rd.x)<1e-4 ? 1e-4 : rd.x;
     rd.y = abs(rd.y)<1e-4 ? 1e-4 : rd.y;
     bool shop = k<.5 && style>1.5 && style<2.5;
-    return pompeianInterior(vec3(pin.x,pin.y+(hi+lo)*.5,0.),rd,max(bay*.48,hf.x+.04),h,shop,lit,warm)*(rome?mix(.62,1.,nightGlow):1.);
+    return pompeianInterior(vec3(pin.x,pin.y+(hi+lo)*.5,0.),rd,max(bay*.48,hf.x+.04),h,shop,lit,warm)*(rome?mix(.86,1.,nightGlow):1.);
   }
   float h2=rand(seed,col,k+19.),h3=rand(seed,col,k+43.),h4=rand(seed,col,k+67.);
   float kind=redLit?0.:roomKind(seed,col,k,style);

@@ -19,9 +19,9 @@ vec3 romeRoofTone(vec3 base,vec3 p,vec2 up,float fp){
   c=mix(c,vec3(.55,.53,.43)*(.8+.4*part),lichen*.42);
   return c*(1.-.20*smoothstep(.50,.72,run));
 }
-vec3 romeRoof(vec3 base,vec3 p){
-  float tilt=length(roofLay);
-  vec2 up=tilt>.01?roofLay/tilt:vec2(0.,1.),across=vec2(-up.y,up.x);
+vec3 romeTiles(vec3 base,vec3 p,vec2 lay){
+  float tilt=length(lay);
+  vec2 up=tilt>.01?lay/tilt:vec2(0.,1.),across=vec2(-up.y,up.x);
   float s=-dot(p.xz,up)*sqrt(1.+tilt*tilt),t=dot(p.xz,across),fs=fwidth(s)+1e-5,ft=fwidth(t)+1e-5;
   vec3 far=romeRoofTone(base,p,up,max(fs,ft));
   float near=1.-smoothstep(.30,.85,max(ft/.19,fs/.25));
@@ -45,10 +45,16 @@ vec3 romeRoof(vec3 base,vec3 p){
   relief*=mix(.52,1.,smoothstep(0.,.16,v))*(1.+.10*smoothstep(.86,.97,v));
   return mix(far,c*relief*1.10*(1.+.16*grit),near);
 }
+vec3 romeRoof(vec3 base,vec3 p){return romeTiles(base,p,roofLay);}
 // A clay top without rows of its own: the plain blocks seen from far away, and from near a terrace of lime and crushed tile.
 vec3 romeTop(vec3 base,vec3 p,vec3 N,float fp){
+  if(N.y>.6&&N.y<.992){
+    // The roofs of the great buildings: the way they fall, in whole steps, so it does not shake.
+    float way=floor(atan(-N.z,-N.x)*20.3718+.5)/20.3718;
+    return romeTiles(base,p,floor(length(N.xz)/N.y*32.+.5)/32.*vec2(cos(way),sin(way)));
+  }
   vec3 far=romeRoofTone(base,p,vec2(.2588,.9659),fp);
-  float terrace=smoothstep(.985,.995,N.y)*(1.-smoothstep(.35,.62,fp));
+  float terrace=smoothstep(.985,.992,N.y)*(1.-smoothstep(.35,.62,fp));
   if(terrace<=0.)return far;
   float a=texture(ancientTile,p.xz*.17).g,b=texture(ancientTile,p.xz*.9).r;
   vec3 floorTone=vec3(.60,.49,.40)*(.74+.42*a+.16*b)*(1.-.22*smoothstep(.55,.72,texture(ancientTile,p.xz*.06).g));

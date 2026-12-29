@@ -31,6 +31,21 @@ vec2 romeBlocks(vec2 p,float s,out vec2 id,out float edge){
   edge=-log(sum)/22.*s;
   return way/sum;
 }
+// Single stones and sherds in trodden earth, each with its small shade.
+vec3 romeGravel(vec3 c,vec2 p,float px,float much){
+  for(int i=0;i<2;i++){
+    float s=i<1?.115:.31,shown=sharp(s*.30,px);
+    if(shown<=0.)continue;
+    vec2 q=p/s+float(i)*17.3,g=floor(q);
+    float pick=hash(g+3.),size=(.10+.16*hash(g+19.));
+    vec2 to=q-g-.5-.44*(vec2(hash(g+7.),hash(g+13.))-.5);
+    to*=vec2(1.,1.+.8*hash(g+29.));
+    float have=step(pick,(i<1?.34:.17)*much)*shown;
+    c*=1.-.34*have*(1.-smoothstep(size*.8,size*1.5,length(to+sunDir.xz*size*.55)));
+    c=mix(c,mix(vec3(.40,.375,.335),vec3(.56,.44,.34),step(.8,hash(g+41.)))*(.75+.6*hash(g+53.)),have*(1.-smoothstep(size*.72,size,length(to))));
+  }
+  return c;
+}
 vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
   if(code==2.||code==4.){
     // Lawns and beds at the end of summer: dark, dry in patches.
@@ -39,6 +54,8 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
     return mix(vec3(.225,.29,.12),vec3(.40,.38,.215),dry*.75)*(.62+.45*a.g+.32*b.g*sharp(.2,px)+.16*(1.-sharp(.2,px)));
   }
   bool stone=code==18.,walk=code==11.||code==14.,earth=code<.5||code==5.;
+  // Open squares of travertine are no whiter than the buildings of it.
+  if(code==19.||code==12.)c*=vec3(.74,.715,.69);
   if(!stone&&!walk&&!earth)return c;
   romePaved=true;
   vec4 near=texture(ancientTile,p*.95),mid=texture(ancientTile,p*.24),broad=texture(ancientTile,p*.065);
@@ -52,7 +69,7 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
     float seen=sharp(.24,px),lines=sharp(.12,px),tone=hash(id+13.),warm=hash(id*1.9+31.);
     // Leucitite: grey, some blocks paler from wear, a few dark ones.
     vec3 block=.43*grey*mix(vec3(1.),mix(vec3(.96,.99,1.02),vec3(1.05,1.,.93),warm),.8*seen)*vec3(1.01,1.,.975);
-    block*=mix(.95,.60+.66*tone,seen)+.20*mottle+.20*grit;
+    block*=mix(.97,.72+.50*tone,seen)+.26*mottle+.20*grit;
     float dome=smoothstep(0.,.07,edge),worn=1.-smoothstep(.004,.06,edge);
     block*=mix(1.,.86+.17*dome,seen);
     // Small gas holes of the lava.
@@ -67,10 +84,12 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
     c=mix(c,mix(c,sand,.05),1.-lines);
     c=mix(c,sand*.9,dust*(.10+.30*worn*lines)*(1.-.5*rut));
     // Earth lies thick in some places and hides whole joints; a little moss grows where nothing rolls.
-    float lie=smoothstep(.56,.80,noise(p*.55+11.)+.30*(near.g-.5)-.22*rut);
-    c=mix(c,sand*.80,lie*(.45+.40*worn)*seen);
-    c=mix(c,vec3(.20,.235,.115)*(.7+.6*near.g),smoothstep(.60,.82,noise(p*.9+31.))*worn*.45*lines*(1.-rut));
-    romeN=normalize(vec3(way.x*worn*.34*lines+(tone-.5)*.09*seen,1.,way.y*worn*.34*lines+(warm-.5)*.09*seen));
+    float lie=noise(p*.42+11.)*.65+noise(p*1.7+3.)*.35+.10*(texture(ancientTile,p*2.9).r-.5)-.14*rut;
+    // It fills the joints first, then the low stones, and the high ones stand out of it.
+    float buried=smoothstep(0.,.10,lie*1.45-.62-.34*dome*(.55+.45*tone))*seen;
+    c=mix(c,sand*.92*(.86+.5*(texture(ancientTile,p*2.1).g-.3)),buried*.86);
+    c=mix(c,vec3(.185,.205,.125)*(.7+.6*near.g),smoothstep(.58,.78,noise(p*.9+31.))*max(seam,shoulder*.6)*.6*(1.-rut));
+    romeN=normalize(vec3(way.x*worn*.20*lines+(tone-.5)*.07*seen,1.,way.y*worn*.20*lines+(warm-.5)*.07*seen));
     romeRough=mix(.66,.88,dust)-.10*rut;
     return c;
   }
@@ -80,12 +99,12 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
     float seen=sharp(.3,px),tone=hash(b.xy+5.),seam=joint(b.z,.0052,px)*seen,lip=joint(b.z,.017,px)*seen-seam;
     float bed=texture(ancientTile,vec2(u.x*.32+tone,u.y*1.45)).g-.5;
     // Old travertine under feet: as dark as the basalt beside it, on average, and no two stones alike.
-    c*=vec3(.585,.585,.595)*(.70+.52*mix(.5,tone,seen)+.24*bed*sharp(.12,px)+.40*mottle+.22*grit);
+    c*=vec3(.565,.565,.58)*(.83+.30*mix(.5,tone,seen)+.24*bed*sharp(.12,px)+.55*mottle+.22*grit);
     c*=1.-.10*lip;
     c=mix(c,vec3(.235,.205,.165),seam*.85);
-    float lie=smoothstep(.50,.74,noise(p*.62+5.)+.34*(near.g-.5));
-    c=mix(c,vec3(.36,.325,.27)*(.76+.44*near.g),lie*(kerb?.45:.72));
-    c=mix(c,vec3(.25,.28,.14)*(.7+.6*near.g),smoothstep(.62,.80,noise(p*1.3+17.))*(.35+.5*lip+.5*seam));
+    float lie=smoothstep(.40,.74,noise(p*.62+5.)*.7+noise(p*2.3)*.3+.45*(near.g-.5));
+    c=mix(c,vec3(.31,.28,.235)*(.76+.44*near.g),lie*(kerb?.40:.66));
+    c=mix(c,vec3(.185,.205,.125)*(.7+.6*near.g),smoothstep(.55,.75,noise(p*1.3+17.))*(.75*seam+.35*lip));
     romeN=normalize(vec3((tone-.5)*.05*seen,1.,(hash(b.yx+9.)-.5)*.05*seen));
     romeRough=.8;
     return c;
@@ -93,13 +112,14 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
   // Trodden earth: pale where people walk, darker and stony beside it, dry grass where nobody does.
   float slope=clamp(1.-up.y,0.,1.),close=sharp(.16,px);
   // Paths and yards are the same soil, only trodden paler.
-  c=mix(c,vec3(dot(c,vec3(.299,.587,.114)))*vec3(1.06,.995,.90),.72)*mix(1.,.57/max(grey,.57),.8)*.80;
+  c=mix(c,vec3(dot(c,vec3(.299,.587,.114)))*vec3(1.045,.995,.945),.80)*mix(1.,.57/max(grey,.57),.8)*.515;
   float a=noise(p*.085)+.35*noise(p*.31),trail=1.-smoothstep(.035,.10,abs(a-.68)),wide=noise(p*.043+7.);
   vec3 soil=c*mix(vec3(.73,.70,.655),vec3(.93,.91,.88),smoothstep(.28,.74,wide+.4*mottle));
   soil*=1.+.24*mottle+.26*grit;
   soil=mix(soil,c*vec3(.97,.945,.91)*(1.+.14*grit),trail*.7);
   float pebble=smoothstep(.66,.80,texture(ancientTile,p*2.3).r)*close*(1.-.7*trail);
-  soil=mix(soil,vec3(.54,.51,.455),pebble*.5);
+  soil=mix(soil,vec3(.46,.435,.39),pebble*.4);
+  soil=romeGravel(soil,p,px,1.-.6*trail);
   float tuft=noise(p*2.1)*.55+noise(p*6.3)*.45,meadow=smoothstep(.62,.84,noise(p*.13+3.)+.25*(wide-.5)-.45*trail);
   float grass=meadow*mix(.55,smoothstep(.40,.62,tuft),sharp(.5,px))*(code<.5?1.:.6)*(1.-smoothstep(.16,.36,slope));
   float blade=texture(ancientTile,p*vec2(3.1,2.6)).g;

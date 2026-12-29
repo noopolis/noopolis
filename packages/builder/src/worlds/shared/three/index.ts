@@ -43,7 +43,6 @@ export * from "./robot-body.ts";
 export * from "./scene-frame.ts";
 export * from "./scene-input.ts";
 export * from "./scene-renderer.ts";
-export { SMALL_LEAF_LAYER } from "./tree-material.ts";
 export * from "./strokes.ts";
 export * from "./surface.ts";
 export * from "./traffic-models.ts";
@@ -74,3 +73,4 @@ export type { PhotoFacadeAtlasEntry, PhotoFacadeAtlasSpec, PhotoFacadeChunk, Pho
 export { drawCharacterPortrait, type PortraitFrame } from "./character-portrait.ts";
 export { LandmarkGlbLayer, landmarkState, noteLandmark, type LandmarkSource } from "./landmark-glb-layer.ts";
 export { applyDualLightmapShader, createGiUniforms, makeInteriorEnv, makeSkyEnv, syncGiUniforms, type GiUniforms } from "./landmark-gi-lightmap.ts";
+export { ROME_KERB_HUES } from "./rome-wall-chunks.ts";

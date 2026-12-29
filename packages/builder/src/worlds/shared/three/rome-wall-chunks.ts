@@ -5,6 +5,9 @@ import { ancientFinishId as id } from "../layout/index.ts";
 import { FINISH_OFFSET } from "./ancient-ink.ts";
 import { romeRoofChunk } from "./rome-roof-chunks.ts";
 
+/** Red and blue over green of the kerb stones of Rome, top and face, as the palette of its streets paints them. */
+export const ROME_KERB_HUES = [[1.04545, .90909], [1.07527, .85484]] as const;
+
 /** Whether a tag names a garden wall, and which: 0 plaster, 1 tufa, 2 brick, 3 the coping on top. */
 export const GARDEN_TAG = FINISH_OFFSET + id.gardenPlaster;
 
@@ -30,7 +33,7 @@ vec3 romeWeather(vec3 c, vec2 p, float seed, float top, float fp) {
   return mix(c, vec3(.40, .36, .30), .55 * (1. - smoothstep(.0, .10 + .25 * wet, p.y)));
 }
 // Kiln red is quieter on a weathered wall than in the palette.
-vec3 romeClay(vec3 paint) { return mix(paint, dot(paint, vec3(.299, .587, .114)) * vec3(1.20, .98, .78), .66) * 1.10; }
+vec3 romeClay(vec3 paint) { return mix(paint, dot(paint, vec3(.299, .587, .114)) * vec3(1.17, .985, .80), .70) * 1.62; }
 // Old tufa in the open air turns from yellow to a greyish brown.
 vec3 romeDry(vec3 c) { return mix(c, dot(c, vec3(.299, .587, .114)) * vec3(1.10, 1., .84), .6); }
 // Facing bricks about 26 cm long in courses under 6 cm, sunk dirty joints. From twenty metres the courses are gone and what
@@ -40,9 +43,11 @@ vec3 romeBrick(vec3 paint, vec2 p, float seed, float fp) {
   vec2 o = fract(seed * vec2(.37, .59));
   float big = texture(ancientTile, p * vec2(.055, .047) + o).g, part = texture(ancientTile, p * vec2(.16, .21) + o.yx).g, small = texture(ancientTile, p * .62 + o).g;
   // A repair in other bricks, with a ragged edge.
-  float mend = smoothstep(.58, .61, big * .6 + part * .4 + .05 * (small - .5));
-  vec3 wall = mix(clay, clay * vec3(.90, .84, .80), mend) * (.60 + .42 * big + .30 * part + .16 * small);
-  wall = mix(wall, dot(wall, vec3(.333)) * vec3(1.13, 1.0, .85), .55 * smoothstep(.50, .72, part));
+  float mend = smoothstep(.56, .62, big * .6 + part * .4 + .10 * (small - .5));
+  vec3 wall = mix(clay, clay * vec3(.93, .90, .87), mend) * max(1. + 1.05 * (big - .49) + .70 * (part - .49) + .45 * (small - .49), .4);
+  // Rain and soot ran down it for a hundred years.
+  wall *= 1. - .30 * smoothstep(.50, .68, texture(ancientTile, vec2(p.x * .43 + o.y, p.y * .035)).g) * (.5 + part);
+  wall = mix(wall, dot(wall, vec3(.333)) * vec3(1.10, 1.0, .88), .60 * smoothstep(.50, .66, part));
   float band = mod(p.y, .42);
   // One brick wall in eight has bands of small tufa blocks (opus vittatum mixtum).
   if (hash(vec2(seed + 7., 19.)) < .12 && band > .25 && fp < .09) {
@@ -51,7 +56,7 @@ vec3 romeBrick(vec3 paint, vec2 p, float seed, float fp) {
     vec3 tufa = vec3(.60, .54, .44) * (.70 + .30 * hash(floor(q) + floor(p.y / .42) * 7.) + .30 * part);
     return mix(wall, mix(tufa, vec3(.42, .37, .30), (1. - smoothstep(.002, .008 + fp * .4, e)) * .7), 1. - smoothstep(.03, .09, fp));
   }
-  float seen = 1. - smoothstep(.007, .021, fp);
+  float seen = 1. - smoothstep(.009, .026, fp);
   if (seen > 0.) {
     float rows = p.y / .0245, row = floor(rows), v = fract(rows);
     vec2 cols = vec2(p.x / (.085 + .05 * hash(vec2(row, 3.))) + hash(vec2(row, 41.)) * 7.);
@@ -59,8 +64,8 @@ vec3 romeBrick(vec3 paint, vec2 p, float seed, float fp) {
     vec3 brick = wall * mix(vec3(.90, .96, 1.02), vec3(1.13, 1.03, .92), warm) * (.76 + .44 * id);
     float bed = 1. - smoothstep(.10, .24 + fp * 9., min(v, 1. - v)), head = 1. - smoothstep(.03, .09 + fp * 6., min(u, 1. - u));
     // Mortar is pale, but it lies back from the bricks: the upper brick shades it.
-    vec3 joint = mix(wall * .52, vec3(.56, .51, .42) * (.7 + .5 * small), .45 + .4 * mend);
-    wall = mix(wall, mix(brick, joint, clamp(max(bed, head * .8), 0., 1.) * .85) * 1.06, seen);
+    vec3 joint = mix(wall * .40, vec3(.56, .51, .42) * (.7 + .5 * small), .16 + .5 * mend);
+    wall = mix(wall, mix(brick, joint, clamp(max(bed, head * .7), 0., 1.) * .85) * 1.12, seen);
     romeSlope += vec2(0., (v - .5) * .30) * seen;
   }
   return wall;
@@ -74,7 +79,7 @@ vec3 romePlaster(vec3 paint, vec2 p, float seed, float age, bool bricks, float d
   float painted = 1. - smoothstep(dado - fp, dado + fp, p.y + (b.g - .5) * .01);
   // The dado is rubbed pale where shoulders and carts pass.
   coat = mix(coat, dadoPaint, max(painted, line * .7) * (1. - .55 * smoothstep(.50, .72, a.g)) * step(.01, dado));
-  coat *= 1. + .52 * broad + .30 * trowel + .26 * (a.g - .5) + .16 * (b.r - .5) * (1. - smoothstep(.02, .09, fp));
+  coat *= 1. + .90 * broad + .45 * trowel + .40 * (a.g - .5) + .16 * (b.r - .5) * (1. - smoothstep(.02, .09, fp));
   // Grey dirt lies on it in clouds, and hair cracks run through it from near.
   coat = mix(coat, dot(coat, vec3(.333)) * vec3(1.02, .97, .88) * .82, .62 * smoothstep(.47, .68, a.g * .6 + texture(ancientTile, p * .11 + o).g * .4));
   coat *= 1. - .30 * (1. - smoothstep(.0, .012 + fp, abs(b.g - .5 + .4 * (a.r - .5)))) * (1. - smoothstep(.006, .02, fp)) * smoothstep(.5, .6, a.g);
@@ -132,9 +137,22 @@ vec3 romeWall(vec3 paint, vec2 p, vec2 foot, float seed, float style, float top,
 
 // For the models and the low walls of the tiles: only what is brick red and upright, and the tagged garden walls.
 export const romeModelChunk = `uniform float closeLook;${romeMasonryChunk}${romeRoofChunk}
+// The kerbs of the streets by the hue of their paint (engines/street/three/city-palettes.ts), the top and the face.
+bool romeKerb(vec3 c) {
+  vec2 hue = c.rb / max(c.g, .001);
+  return all(lessThan(abs(hue - vec2(${ROME_KERB_HUES[0].join(", ")})), vec2(.002))) || all(lessThan(abs(hue - vec2(${ROME_KERB_HUES[1].join(", ")})), vec2(.002)));
+}
 vec3 romeModel(vec3 c, vec3 p, vec3 N) {
   float fp = length(fwidth(p)), luma = dot(c, vec3(.299, .587, .114));
-  if (N.y > .3 && c.r > c.g * 1.12 && c.r > c.b * 1.25) return romeTop(c, p, N, fp);
+  bool clayRed = c.r > c.g * 1.12 && c.r > c.b * 1.25;
+  if (N.y > .3 && clayRed) return romeTop(c, p, N, fp);
+  // From below one sees the boards that carry the tiles.
+  if (N.y < -.3 && clayRed) return vec3(.23, .165, .115) * (.75 + .5 * texture(ancientTile, p.xz * vec2(1.7, .9)).g);
+  if (N.y > .6 && c.g > max(c.r, c.b) * 1.08) return mix(vec3(.225, .29, .12), vec3(.40, .38, .215), .75 * smoothstep(.44, .70, texture(ancientTile, p.xz * .065).g)) * (.62 + .76 * texture(ancientTile, p.xz * .24).g);
+  if (romeKerb(c)) {
+    float along = dot(p.xz, abs(N.x) > abs(N.z) ? vec2(0., 1.) : vec2(1., 0.)), stone = floor(along / .38);
+    return c * vec3(.565, .565, .58) * (.80 + .30 * hash(vec2(stone, 7.)) + .30 * texture(ancientTile, p.xz * .24 + p.y).g - .15);
+  }
   if (abs(N.y) > .3 || fp > .34 || luma < .30 || c.r < c.g * 1.24 || c.r < c.b * 1.5) return ancientModelSurface(c, p, N);
   vec2 uv = vec2(romeAcross(p, N), p.y);
   return mix(c, romeBrick(c, uv, floor(dot(abs(N.xz), vec2(9., 5.))), fp), 1. - smoothstep(.12, .34, fp));
