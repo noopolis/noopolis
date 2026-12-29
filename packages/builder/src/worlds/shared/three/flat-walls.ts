@@ -52,11 +52,11 @@ function trim(p: Pieces, lo: number, hi: number, wall: Wall, height: number) {
   const x = (lo + hi) / 2, width = hi - lo;
   if (width <= 0) return;
   const z = wall.outer ? .103 : 0;
-  p.box(plaster, x, (height + wall.base) / 2, z, width, height - wall.base, wall.outer ? .166 : .124);
+  p.box(plaster, x, (height - .01) / 2, z, width, height + .01, wall.outer ? .166 : .134);
   for (const s of wall.outer ? [1] : [-1, 1]) {
     const front = wall.outer ? .186 : .062;
-    if (wall.outer) p.box(0xdac5a5, x, .052, front + .011, width, .122, .022);
-    p.box(paint, x, .123, s * (front + .014), width, .025, .036);
+    p.box(0xdac5a5, x, .052, s * (front + .014), width, .122, .034);
+    p.box(paint, x, .123, s * (front + .018), width, .025, .035);
     p.box(0xe0d4c3, x, height - .064, s * (front + .019), width, .09, .038);
     p.box(paint, x, height - .034, s * (front + .039), width, .057, .045);
   }

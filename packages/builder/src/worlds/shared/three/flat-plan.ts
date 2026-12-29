@@ -1,4 +1,4 @@
-import { MODEL_PER_METRE, toPlan, wallEdges, windowWalls, type OpenFlat, type PlaceFrame } from "../layout/index.ts";
+import { fixtureSheet, type FixtureName, MODEL_PER_METRE, toPlan, wallEdges, windowWalls, type OpenFlat, type PlaceFrame } from "../layout/index.ts";
 
 export type Pair = readonly [number, number];
 export interface Wall {
@@ -17,6 +17,7 @@ export interface Plan {
   height: number;
   walls: Wall[];
   zones: Zone[];
+  shade: { x: number; z: number; cos: number; sin: number; w: number; d: number; alpha: number }[];
 }
 
 export function local(plan: Pick<Plan, "frame" | "unit">, point: readonly number[]): Pair {
@@ -42,7 +43,15 @@ export function roomPlan(flat: OpenFlat): Plan | undefined {
   const unit = bed.scale * MODEL_PER_METRE, floor = bed.at[1] - bed.cover.height, height = (ceiling - floor) / unit;
   if (height < 1.95 || height > 6) return;
   const walls: Wall[] = [], zones: Zone[] = [];
-  const plan = { frame, unit, floor, height, walls, zones };
+  const plan: Plan = { frame, unit, floor, height, walls, zones, shade: [] };
+  for (const f of flat.fixtures) {
+    if (f.name === "rug" || Math.abs(f.at[1]! - floor) > unit * .12) continue;
+    const sheet = fixtureSheet(f.name as FixtureName);
+    if (!sheet) continue;
+    const [x, z] = local(plan, f.at), a = f.heading - frame.yaw;
+    const w = sheet.size[0]! * f.scale[0]! / (2 * unit), d = sheet.size[2]! * f.scale[2]! / (2 * unit);
+    plan.shade.push({ x, z, cos: Math.cos(a), sin: Math.sin(a), w, d, alpha: f.name.includes("table") || f.name.includes("chair") ? .21 : .54 });
+  }
   for (const { bounds } of passages) {
     const box = bounds.map((n, i) => (n - (i < 2 ? frame.x : frame.z)) / unit);
     const zone = { box, wet: false, kitchen: false };
@@ -88,4 +97,16 @@ export function crossing(w: Wall, a: Pair, b: Pair): number {
   if (t <= 0 || t >= 1) return -1;
   const d = (v * dx - u * dz) / det;
   return d >= 0 && d <= w.length ? d : -1;
+}
+
+// Opening a wall for somebody in another room only makes sense if the eye is looking at them.
+// Test the centre ray against a standing or seated body's vertical extent, allowing for its reach.
+export function inSight({ eye, front }: OpenFlat, at: readonly number[], unit: number): boolean {
+  if (!eye || !front) return false;
+  const dx = (eye[0]! - at[0]!) / unit, dz = (eye[2]! - at[2]!) / unit;
+  const [x = 0, y = 0, z = 0] = front, length = Math.hypot(x, z);
+  if (length < .01) return false;
+  const along = (dx * x + dz * z) / length;
+  const level = (eye[1]! - at[1]!) / unit - along * y / length;
+  return along > 0 && Math.abs(dx * z - dz * x) < .85 * length && level > -.15 && level < 2;
 }

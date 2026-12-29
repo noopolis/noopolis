@@ -1,4 +1,4 @@
-import { DataTexture, LinearFilter, Vector3, Vector4, type IUniform } from "three";
+import { DataTexture, LinearFilter, RedFormat, Vector3, Vector4, type IUniform } from "three";
 import { crossing, wallAt, type Pair, type Plan } from "./flat-plan.ts";
 
 export const sill = .82;
@@ -48,7 +48,25 @@ export function lightField(plan: Plan) {
   const field = new DataTexture(data, size, size);
   field.minFilter = field.magFilter = LinearFilter;
   field.needsUpdate = true;
-  return { field, bounds: new Vector4(left, back, 1 / width, 1 / depth), windows };
+  // Project low furniture to the floor. Raised tables get a much lighter footprint.
+  const side = 192, pixels = new Uint8Array(side * side).fill(255);
+  for (const f of plan.shade) {
+    const radius = Math.hypot(f.w, f.d) + .47;
+    const bounds = (value: number, span: number) => Math.min(side, Math.max(0, Math.round(side * value / span)));
+    const lo = bounds(f.x - radius - left, width), hi = bounds(f.x + radius - left, width);
+    const top = bounds(f.z - radius - back, depth), bottom = bounds(f.z + radius - back, depth);
+    for (let j = top; j < bottom; j++) for (let i = lo; i < hi; i++) {
+      const dx = left + width * (i + .5) / side - f.x, dz = back + depth * (j + .5) / side - f.z;
+      const x = Math.max(0, Math.abs(dx * f.sin - dz * f.cos) - f.w + .03);
+      const z = Math.max(0, Math.abs(dx * f.cos + dz * f.sin) - f.d + .03);
+      const k = j * side + i;
+      pixels[k] = Math.min(pixels[k]!, 255 * (1 - f.alpha / (1 + 80 * (x * x + z * z))));
+    }
+  }
+  const shade = new DataTexture(pixels, side, side, RedFormat);
+  shade.minFilter = shade.magFilter = LinearFilter;
+  shade.needsUpdate = true;
+  return { field, shade, bounds: new Vector4(left, back, 1 / width, 1 / depth), windows };
 }
 
 export class FlatLight {
@@ -63,7 +81,7 @@ export class FlatLight {
     this.map = lightField(plan);
     this.axis = new Vector3(Math.cos(frame.yaw), Math.sin(frame.yaw), 1 / unit);
     this.uniforms = {
-      homeField: { value: this.map.field }, homeBounds: { value: this.map.bounds },
+      homeShade: { value: this.map.shade }, homeField: { value: this.map.field }, homeBounds: { value: this.map.bounds },
       homeBase: { value: new Vector3(frame.x, floor, frame.z) }, homeAxis: { value: this.axis },
       homeGlass: { value: this.panes },
     };
@@ -90,7 +108,7 @@ export class FlatLight {
     }
   }
 
-  dispose(): void { this.map.field.dispose(); }
+  dispose(): void { this.map.field.dispose(); this.map.shade.dispose(); }
 }
 
 export const homeLight = `
@@ -123,10 +141,10 @@ vec3 homeLightAt(vec3 point,vec3 N){
   vec2 n=homeXZ(N.xz);
   float day=1.-clamp(nightGlow,0.,1.);
   float key=clamp(.65+.37*dot(n,field.xy*2.-1.)+.18*N.y,.18,1.);
-  vec3 bounce=vec3(.50,.455,.395)*(.88+.12*N.y);
-  vec3 sky=vec3(.89,.99,1.12)*key*(.16+.86*field.z);
+  vec3 bounce=vec3(.448,.415,.38)*(.88+.12*N.y);
+  vec3 sky=vec3(.89,.99,1.12)*key*(.154+.97*field.z);
   float direct=patchAt(p,N)*smoothstep(.035,.22,field.z);
   vec3 beam=vec3(.94,.775,.535)*direct*clamp(sunGrade.x,0.,1.);
   vec3 lamp=vec3(1.,.674,.37)*field.w*(.82+.18*N.y);
-  return mix(vec3(.115,.12,.17)+lamp*1.38,bounce+sky+beam+.12*lamp,day);
+  return mix(vec3(.139,.138,.178)+lamp*1.16,bounce+sky+beam+.12*lamp,day);
 }`;

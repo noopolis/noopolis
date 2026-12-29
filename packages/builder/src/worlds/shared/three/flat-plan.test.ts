@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { RawShaderMaterial, Vector3 } from "three";
 import { type OpenFlat, type PlacedBed, type PlaceFrame, type PlacedFixture, MODEL_PER_METRE, linenAt } from "../layout/index.ts";
 import { lightField, FlatLight } from "./flat-light.ts";
-import { crossing, local, roomPlan, type Wall } from "./flat-plan.ts";
+import { crossing, inSight, local, roomPlan, type Wall } from "./flat-plan.ts";
 import { FlatWalls, doors } from "./flat-walls.ts";
 import { fridgeDoor } from "./flat-kitchen.ts";
 import { boardWidth, tileWidth } from "./flat-surfaces.ts";
@@ -59,13 +59,13 @@ test("a wall opens only on the line to a resident, including intersections in re
 });
 
 test("the window lights its side, a lamp lights its pool, the sun selects only facing panes", () => {
-  const plan = roomPlan(example())!, { field } = lightField(plan);
+  const plan = roomPlan(example())!, { field, shade } = lightField(plan);
   const { data, width } = field.image;
   assert.ok(data);
   const at = (row: number, col: number, channel: number) => data[(row * width + col) * 4 + channel]!;
   assert.ok(at(4, 48, 2) > 3 * at(86, 48, 2));
   assert.ok(at(24, 48, 3) > 3 * at(24, 2, 3));
-  field.dispose();
+  field.dispose(); shade.dispose();
   const light = new FlatLight(plan);
   light.update([0, 0], [1, .6, 0]);
   assert.ok(light.panes[0]!.w > .9);
@@ -87,4 +87,23 @@ test("the drawing follows the fridge hinge while the door is in use", () => {
   assert.ok(new Vector3().applyMatrix4(closed).equals(new Vector3().applyMatrix4(door.mesh.matrixWorld)));
   assert.ok(new Vector3(-.5, 0, 0).applyMatrix4(door.mesh.matrixWorld).z > 2.7);
   door.mesh.geometry.dispose(); material.dispose();
+});
+
+test("someone behind the camera or well to one side leaves the wall intact", () => {
+  const view = { ...example(), eye: [1, 1.6, 2], front: [0, 0, 1] };
+  assert.ok(inSight(view, [1, 0, -1], 1));
+  assert.ok(!inSight(view, [1, 0, 4], 1));
+  assert.ok(!inSight(view, [3, 0, -1], 1));
+  assert.ok(!inSight(view, [1, 3, -1], 1));
+});
+
+test("low furniture darkens the boards only under and around its footprint", () => {
+  const plan = roomPlan(example())!;
+  plan.shade.push({ x: 0, z: 0, cos: 1, sin: 0, w: 1, d: .75, alpha: .54 });
+  const { field, shade } = lightField(plan);
+  const { data, width } = shade.image;
+  assert.ok(data);
+  assert.ok(data[96 * width + 96]! < 140);
+  assert.equal(data[96 * width + 5], 255);
+  field.dispose(); shade.dispose();
 });

@@ -108,13 +108,13 @@ export function household(flat: OpenFlat, plan: Plan, material: RawShaderMateria
 export function chargedPhone(p: Pieces): void {
   p.box(0x313336, -.186, .008, -.111, .067, .014, .124);
   p.box(0x42494e, -.186, .015, -.111, .063, .001, .107);
-  p.box(0xb7bdbe, -.101, .011, -.124, .053, .022, .095);
+  p.box(0xb7bdbe, -.101, .011, .018, .053, .022, .095);
   p.add(new TubeGeometry(new CatmullRomCurve3([
     new Vector3(-.186, .008, -.05), new Vector3(-.181, .007, -.027),
-    new Vector3(-.138, .003, -.011), new Vector3(-.106, .006, -.04), new Vector3(-.101, .01, -.077),
+    new Vector3(-.138, .003, -.011), new Vector3(-.123, .006, -.007), new Vector3(-.101, .01, -.029),
   ]), 16, .0022, 6), ceramic, 0, 0, 0);
-  p.cylinder(0x8db6a9, .044, .051, -.104, .03, .03, .102);
-  p.cylinder(ceramic, .044, .052, -.104, .031, .031, .045);
-  p.cylinder(teal, .044, .115, -.104, .012, .012, .027);
-  p.box(ceramic, .056, .132, -.104, .045, .008, .013);
+  p.cylinder(0x8db6a9, .113, .051, -.161, .03, .03, .102);
+  p.cylinder(ceramic, .113, .052, -.161, .031, .031, .045);
+  p.cylinder(teal, .113, .115, -.161, .012, .012, .027);
+  p.box(ceramic, .125, .132, -.161, .045, .008, .013);
 }

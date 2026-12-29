@@ -8,6 +8,8 @@ export const boardWidth = .104, tileWidth = .18;
 // Distances here are in metres, independent of the width and direction of the bed.
 const surfaces = `
 uniform vec4 tiledRooms[4];
+uniform int baths;
+uniform sampler2D homeShade;
 float joint(vec2 q,vec2 size,float width){
   vec2 edge=abs(fract(q/size+.5)-.5)*size;
   vec2 pixel=max(fwidth(q),vec2(.0001));
@@ -23,7 +25,7 @@ vec3 parquet(vec2 uv){
   float line=uv.y+r+.008*drift+.002*sin(uv.x*9.+r*34.);
   float grain=fibre(vec2(uv.x*3.,line*86.));
   float fine=fibre(vec2(uv.x*7.,line*325.))*(1.-smoothstep(.002,.012,fwidth(uv.y)));
-  vec3 oak=mix(vec3(.57,.348,.191),vec3(.833,.626,.405),.17+.74*r);
+  vec3 oak=mix(vec3(.55,.36,.225),vec3(.792,.589,.395),.22+.61*r);
   return oak*(1.+.097*grain+.119*fine+.058*drift-.32*joint(uv,size,.00085));
 }
 vec3 ceramic(vec2 q,vec3 normal,bool floorTile){
@@ -47,6 +49,7 @@ void roomSurface(inout vec3 ink,vec3 N){
       if(p.x>b.x && p.x<b.y && p.z>b.z && p.z<b.w) wet=true;
     }
     ink=wet?ceramic(p.xz,N,true):parquet(p.xz);
+    ink*=texture(homeShade,(p.xz-homeBounds.xy)*homeBounds.zw).r;
     return;
   }
   if(distance(inkBase,vec3(.784,.843,.808))<.007){
@@ -57,14 +60,24 @@ void roomSurface(inout vec3 ink,vec3 N){
   if(abs(N.y)<.2 && distance(inkBase,vec3(.941,.906,.839))<.009){
     vec2 side=homeXZ(N.xz);
     vec2 uv=vec2(dot(vec2(-side.y,side.x),p.xz),p.y);
-    ink*=1.+.027*fibre(uv*65.)+.021*fibre(uv*3.);
+    ink=inkBase*(1.+.033*fibre(uv*66.)+.032*fibre(uv*3.));
+    for(int i=0;i<4;i++){
+      if(i>=baths) break;
+      vec4 b=tiledRooms[i];
+      if(p.x>b.x-.10 && p.x<b.y+.10 && p.z>b.z-.10 && p.z<b.w+.10 && p.y<1.98){
+        ink=ceramic(uv,N,false);
+        if(p.y>1.79) ink*=vec3(.60,.76,.76);
+      }
+    }
     ink*=.77+.23*smoothstep(0.,.39,p.y);
   }
 }`;
 
 export function finishRoom(material: RawShaderMaterial, plan: Plan, light: FlatLight, floor: boolean): void {
   Object.assign(material.uniforms, light.uniforms);
-  const wet = plan.zones.filter(z => z.wet || z.kitchen);
+  const baths = plan.zones.filter(z => z.wet);
+  const wet = [...baths, ...plan.zones.filter(z => z.kitchen && !z.wet)];
+  material.uniforms["baths"] = { value: baths.length };
   material.uniforms["tiledRooms"] = {
     value: Array.from({ length: 4 }, (_, i) => wet[i] ? new Vector4().fromArray(wet[i]!.box) : new Vector4()),
   };

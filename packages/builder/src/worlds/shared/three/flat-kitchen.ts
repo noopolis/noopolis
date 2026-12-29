@@ -1,5 +1,5 @@
 import { Matrix4, Vector3, type Mesh, type RawShaderMaterial } from "three";
-import { FRIDGE_OPEN, type PlacedFixture } from "../layout/index.ts";
+import { FRIDGE_OPEN, MODEL_PER_METRE, type PlacedFixture } from "../layout/index.ts";
 import { Pieces } from "./flat-utensils.ts";
 
 const bone = 0xf2eddd, sage = 0x829e92, seam = 0x4c4940, nickel = 0xb9c6c8, bronze = 0x937145;
@@ -32,8 +32,8 @@ function cupboard(p: Pieces, x: number, y: number, z: number, w: number, h: numb
 // The fitted splashback and overhead units use the run depth and the kit's own metre.
 export function kitchenModule(f: PlacedFixture, unit: number): Pieces {
   const p = new Pieces(), sink = f.name === "sink-60", hob = f.name === "cooker-60";
-  const ratio = unit / f.scale[2]!, back = -.31, upper = back + .21 * ratio;
-  p.box(0xf0e7d6, 0, 1.52, back - .045, .6, 1.64, .089);
+  const ratio = unit / f.scale[2]!, back = -.31, upper = back + (.17 / MODEL_PER_METRE + .04) * ratio;
+  p.box(0xf0e7d6, 0, 1.67, back - .045, .6, 1.94, .089);
   p.box(0xc8d7ce, 0, 1.226, back + .042, .6, .652, .012);
   if (hob) return p;
   cupboard(p, 0, 1.8, upper, .596, .695, bone);
