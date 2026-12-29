@@ -95,7 +95,7 @@ test("the wheels are round and all four stand on the ground", () => {
 });
 
 test("a parked car takes its depth from the line every shader of the scene shares, so walls and trees hide it rightly", () => {
-  const depth = { value: [0, 1, -2] }, uniforms = { eye: { value: new Vector3() }, light: { value: new Vector4() }, plate: { value: new Vector4() }, depth };
+  const depth = { value: [0, 1, -2] }, uniforms = { eye: { value: new Vector3() }, light: { value: new Vector4() }, plate: { value: new Vector4() }, depth, night: {} };
   const shader = { uniforms: {} as Record<string, unknown>, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader };
   streetCarMaterial(null, uniforms, false).onBeforeCompile(shader as never, null as never);
   assert.ok(shader.vertexShader.includes(`#include <project_vertex>\n${eyeDepth}`));
@@ -125,4 +125,12 @@ test("a plate's second strip lies on the plate at the end away from the first, a
   assert.equal(plate.w, 1);
   platesInto(plate, { color: "#eceeec" });
   assert.equal(plate.w, 0);
+});
+
+test("a parked car takes the light of the street lamps beside it", () => {
+  const lightMap = { value: null }, uniforms = { eye: { value: new Vector3() }, light: { value: new Vector4() }, plate: { value: new Vector4() }, depth: { value: [0, 1, -2] }, night: { lightMap } };
+  const shader = { uniforms: {} as Record<string, unknown>, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader };
+  streetCarMaterial(null, uniforms, false).onBeforeCompile(shader as never, null as never);
+  assert.match(shader.fragmentShader, /totalEmissiveRadiance \+= .*lampLight\(lightAt\(carAt\)\)/);
+  assert.equal(shader.uniforms["lightMap"], lightMap);
 });
