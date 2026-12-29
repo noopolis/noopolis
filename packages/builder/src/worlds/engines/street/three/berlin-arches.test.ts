@@ -5,6 +5,7 @@ import type { Point2 } from "../../../shared/layout/index.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { cityMap, type CityMap } from "../layout/city-map-data.ts";
 import { withRealRoofs } from "../layout/city-map-real-roofs.ts";
+import { SHADER_GRID, shaderHeight } from "../layout/surveyed-fronts.ts";
 import { drawPassageArches, mouthOf } from "./city-backdrop-arch.ts";
 import { shellOf } from "./city-backdrop-buildings.ts";
 import type { FacadeSink } from "./city-backdrop-sink.ts";
@@ -15,17 +16,20 @@ beforeAll(async () => {
   roofed = withRealRoofs(map, await loadCityRoofFaces("berlin"));
 });
 
-describe("the passages over Oberwallstrasse", () => {
+describe("the passages over Oberwallstrasse and the bridge over Französische Strasse", () => {
   it("have the arches of the photos: a round one in the north, a wide flat one in the south", () => {
     const [north, south] = [5033, 5039].map((i) => roofed.buildings[i]!.arch!), m = (n: number): number => Math.round(n * CITY_UNIT * 10) / 10;
     expect([m(north!.width), m(north!.crown), m(south!.width), m(south!.crown)]).toEqual([5, 4.8, 6.6, 5.4]);
     expect(north!.crown - north!.spring).toBeCloseTo(north!.width / 2, 1);
     expect(south!.crown - south!.spring).toBeLessThan(south!.width / 4);
+    // The bridge is a stone arch over the whole street with a gallery on it, not a slab.
+    const bridge = roofed.buildings[369]!;
+    expect([m(bridge.arch!.width), m(bridge.arch!.crown), m(bridge.base), m(bridge.top)]).toEqual([19.2, 11.6, 12.2, 17.7]);
     expect(map.buildings.some((b) => b.arch)).toBe(false);
   });
 
   it("close both mouths of the passage beside the arch, and nothing in the opening", () => {
-    for (const i of [5033, 5039]) {
+    for (const i of [369, 5033, 5039]) {
       const house = roofed.buildings[i]!, arch = house.arch!, shell = shellOf(house, house, "berlin"), points: [number, number, number][] = [];
       drawPassageArches({ vertex: (x: number, y: number, z: number) => points.push([x, y, z]) } as unknown as FacadeSink, shell, arch);
       for (const mouth of arch.mouths) {
@@ -41,6 +45,15 @@ describe("the passages over Oberwallstrasse", () => {
         expect(Math.max(...face.map(([, y]) => y))).toBeCloseTo(shell.floor, 5);
       }
       expect(house.base).toBeGreaterThan(arch.crown);
+    }
+  });
+
+  it("carry only upper floors under a flat roof: no door opens in the air", () => {
+    for (const i of [369, 5033, 5039]) {
+      const house = roofed.buildings[i]!, { floor, grid } = shellOf(house, house, "berlin");
+      expect([house.roof, house.roofModel, grid?.ground], String(i)).toEqual(["flat", undefined, 0]);
+      expect(floor).toBeCloseTo(GROUND_Y + house.base, 5);
+      expect(shaderHeight(grid, 0)).toBe(SHADER_GRID.ground);
     }
   });
 

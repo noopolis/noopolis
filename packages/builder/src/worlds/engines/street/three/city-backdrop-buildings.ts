@@ -28,7 +28,7 @@ import { typologyOf } from "../layout/city-map-homes.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { zincRise } from "../layout/city-roof-style.ts";
 import { frontStyle } from "../layout/facade-bays.ts";
-import { frontSeed, partFront, type FrontGrid } from "../layout/surveyed-fronts.ts";
+import { frontSeed, partFront, SHADER_GRID, type FrontGrid } from "../layout/surveyed-fronts.ts";
 import { seedAt } from "./city-detail-parts.ts";
 import { drawRidges, gableOf, ridgesOf, spireOf, type Gable, type Spire } from "./city-backdrop-ridges.ts";
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
@@ -135,6 +135,8 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
   if (paint) shell.wall = paint;
   const worn = partFront(outline, building);
   if (worn) Object.assign(shell, worn, worn.front && { style: frontStyle(worn.front), seed: frontSeed(shell.seed, worn.front) });
+  // Over a street the windows start with the first floor: no door opens in the air.
+  if (building.arch) shell.grid = { bay: 1.2, storey: SHADER_GRID.storey, ...building.grid, ground: 0 };
   shells.set(building, { outline, city, maxTop, shell });
   return shell;
 }

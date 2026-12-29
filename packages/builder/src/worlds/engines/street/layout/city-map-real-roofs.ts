@@ -133,9 +133,13 @@ export function* withRealRoofsInSteps(map: CityMap, file: RealRoofsFile): WorkSt
     const known = buildings[local(file.grids![i]!)], [bay, ground, storey] = [1, 2, 3].map((k) => file.grids![i + k]! * TOWER_STEP);
     if (known) buildings[known.index] = { ...known, grid: { bay: bay!, ground: ground!, storey: storey! } };
   }
-  for (let i = 0; i + 7 < (file.arches?.length ?? 0); i += 8) {
-    const known = buildings[local(file.arches![i]!)], [ax, az, bx, bz, width, spring, crown] = file.arches!.slice(i + 1, i + 8).map((n) => n * TOWER_STEP);
-    if (known) buildings[known.index] = { ...known, arch: { mouths: [[ax!, az!], [bx!, bz!]], width: width!, spring: spring!, crown: crown! } };
+  for (let i = 0; i + 9 < (file.arches?.length ?? 0); i += 10) {
+    const known = buildings[local(file.arches![i]!)], [ax, az, bx, bz, width, spring, crown, base, top] = file.arches!.slice(i + 1, i + 10).map((n) => n * TOWER_STEP);
+    if (!known) continue;
+    // Its roof is flat at the height of the photo: from the air the ground beside it blurs with it.
+    const over: MapBuilding = { ...known, roof: "flat", base: base!, top: top!, arch: { mouths: [[ax!, az!], [bx!, bz!]], width: width!, spring: spring!, crown: crown! } };
+    delete over.roofModel;
+    buildings[known.index] = over;
   }
   for (const [index, ...stages] of file.towers ?? []) {
     const known = buildings[local(index!)], tower: TowerLevel[] = [];
