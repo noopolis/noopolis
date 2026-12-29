@@ -4,7 +4,8 @@ import { facadeDetailedFragmentShader, facadeFragmentShader, finishInk } from ".
 import { cityMap, type CityMap, type MapBuilding } from "../layout/city-map-data.ts";
 import { mapLandmark } from "../layout/city-map-landmarks.ts";
 import { withRealRoofs } from "../layout/city-map-real-roofs.ts";
-import { hasPart, partFront, Stucco, stuccoOf } from "../layout/surveyed-fronts.ts";
+import { Front, frontOf, hasPart, oldGrid, partFront, Stucco, stuccoOf } from "../layout/surveyed-fronts.ts";
+import { frontKind } from "./city-backdrop-altbau.ts";
 import { drawBuildings, shellOf } from "./city-backdrop-buildings.ts";
 import { BackdropSink, FacadeSink } from "./city-backdrop-sink.ts";
 
@@ -32,12 +33,49 @@ function drawn(house: MapBuilding): { solids: number; walls: number[][] } {
 
 describe("the stucco of Berlin's old houses", () => {
   it("is what the photo shows, and only with the surveyed file", () => {
-    expect(roofed.buildings.filter((b) => b.stucco !== undefined).map((b) => b.index).sort()).toEqual([...STREET].sort());
+    for (const i of STREET) expect(roofed.buildings[i]!.stucco, String(i)).toBeDefined();
     expect(map.buildings.some((b) => b.stucco !== undefined)).toBe(false);
     expect(STREET.filter((i) => !hasPart(roofed.buildings[i]!.stucco!, Stucco.kept))).toEqual([1864, 1368]);
     // Flat hoods on the first floor, triangles on the second, round ones on the third.
     expect(roofed.buildings[1819]!.stucco).toBe(stuccoOf(Stucco.kept | Stucco.cornice | Stucco.bands, "flat", "triangle", "round"));
     for (const i of STREET) expect(mapLandmark(map, map.buildings[i]!), String(i)).toBeFalsy();
+  });
+
+  it("is known for every old house, as often as the photos show it, and on no landmark", () => {
+    const old = roofed.buildings.filter((b) => b.stucco !== undefined && b.stucco !== Stucco.ashlar), kept = old.filter((b) => hasPart(b.stucco!, Stucco.kept));
+    expect(old.length).toBeGreaterThan(2000);
+    // Of the old houses with a photo, 99 of 165 have their stucco.
+    expect(kept.length / old.length).toBeGreaterThan(0.55);
+    expect(kept.length / old.length).toBeLessThan(0.65);
+    for (const b of old) {
+      expect(mapLandmark(map, map.buildings[b.index]!), String(b.index)).toBeFalsy();
+      expect(b.outline || b.hidden, String(b.index)).toBeFalsy();
+      const { grid, floor } = shellOf(b, b, "berlin");
+      // Its storeys are as high as a storey, and end under the eave.
+      if (!roofed.buildings[b.index]!.grid && grid && !b.arch) expect(grid.ground + grid.storey + floor, String(b.index)).toBeLessThan(b.top + 1);
+    }
+    // The first house of brick stands over a white ground floor.
+    expect(old.filter((b) => hasPart(b.stucco!, Stucco.base)).map((b) => b.index)).toEqual([1283]);
+  });
+
+  it("puts no balcony on an old front that no photo has shown", () => {
+    const seen = (b: MapBuilding): boolean => hasPart(b.front ?? 0, Front.balconies) || hasPart(b.front ?? 0, Front.bays) || frontOf(b.front ?? 0) === Front.slab;
+    const guessed = roofed.buildings.filter((b) => frontKind("berlin", b) === "altbau" && !b.outline && !b.hidden && b.rings[0]!.length > 2 && b.front === undefined && b.stucco === undefined);
+    expect(guessed.map((b) => b.index)).toEqual([]);
+    const bareOnes = roofed.buildings.filter((b) => b.front === Front.none);
+    expect(bareOnes.length).toBeGreaterThan(400);
+    for (const b of bareOnes.slice(0, 60)) expect(drawn(b).solids, String(b.index)).toBeLessThanOrEqual(drawn({ ...b, stucco: 0 }).solids);
+    expect(roofed.buildings.filter((b) => b.stucco !== undefined && seen(b)).length).toBeGreaterThan(15);
+  });
+
+  it("fits storeys of a common height under any eave", () => {
+    for (const metres of [9, 12.5, 16, 19.2, 24]) {
+      const grid = oldGrid(metres / 2.4)!, storeys = (metres / 2.4 - 0.9 / 2.4 - grid.ground) / grid.storey;
+      expect(storeys).toBeCloseTo(Math.round(storeys));
+      expect(grid.storey * 2.4).toBeGreaterThan(2.3);
+      expect(grid.storey * 2.4).toBeLessThan(5.2);
+    }
+    expect(oldGrid(4 / 2.4)).toBeUndefined();
   });
 
   it("travels beside the colour of the wall, so the curtains and lit windows of the house stay its own", () => {
