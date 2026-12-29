@@ -113,7 +113,8 @@ async function parseLandmarkGlb(bytes: Uint8Array, envs: LandmarkEnvs, eyeDepth:
   return { ...dressing, root };
 }
 
-function dressStation(scene: Object3D, { sky: skyEnv, interior: interiorEnv, sunUniforms }: LandmarkEnvs): LandmarkDressing {
+/** Readies the materials of a loaded station for its light by day and night. */
+export function dressStation(scene: Object3D, { sky: skyEnv, interior: interiorEnv, sunUniforms }: Omit<LandmarkEnvs, "renderer">): LandmarkDressing {
   const { sky: lmSkyTex, lamp: lmLampTex } = takeLightmaps(scene);
   const giUniforms = lmSkyTex && lmLampTex ? createGiUniforms(lmSkyTex, lmLampTex, sunUniforms) : null;
 
@@ -161,7 +162,7 @@ function dressStation(scene: Object3D, { sky: skyEnv, interior: interiorEnv, sun
           }
           if (mat.transparent) {
             mat.depthWrite = mat.opacity > 0.8; // Dense glass is a surface to the exposure pass, not a piece of sky.
-            mat.side = DoubleSide;
+            if (!low.includes("oneway")) mat.side = DoubleSide; // A one-way pane shows only from its own side.
           }
           mat.needsUpdate = true;
         }
