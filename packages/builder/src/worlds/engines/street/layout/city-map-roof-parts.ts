@@ -49,8 +49,9 @@ export interface RealRoofsFile extends CityRoofsFile {
   towers?: number[][];
   /** What street photos show of the fronts (surveyed-fronts.ts): building and front, pair by pair. */
   fronts?: number[];
-  /** What is left of the stucco of its old houses (surveyed-fronts.ts Stucco): building and parts, pair by pair. */
-  stucco?: number[];
+  /** Its old houses: one character a building, `0` for one that is no old house, else the place of its kind in `kinds`.
+   *  A kind is what is left of the stucco (surveyed-fronts.ts Stucco), or OLD_NEWER or OLD_UNSEEN. */
+  oldFronts?: { kinds: number[]; houses: string };
   /** The colour of their walls: building and colour (0xRRGGBB), pair by pair. */
   walls?: number[];
   /** The colour of the walls of each building in `extra`, in its order. */

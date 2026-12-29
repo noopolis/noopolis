@@ -8,10 +8,23 @@ import { nightStuccoChunk } from "./lamp-field.ts";
 /** Declares the parts, before the wall colour and surface chunks that read them. The ancient cities leave the window chunk
  *  out and keep the wall chunk, so what both use stands here. */
 export const frontKindUniforms = `bool frontKnown=false,frontShops=false,frontArches=false,frontPanels=false,frontStone=false,frontPalace=false,frontRounds=false,frontHood=false;
-bool oldFront=false,oldKept=false,oldStone=false,oldCornice=false,oldBands=false;
+bool oldFront=false,oldKept=false,oldStone=false,oldCornice=false,oldBands=false,oldBase=false;
 vec4 oldHoods=vec4(0.); // Over the windows of the first, the second, the third floor and those above: none, flat, triangle, round.
 float frontRise=1.; // How tall a unit of the wall's height is in the world.
 `;
+
+/** The bare wall of a passage of cut stone, in units: the height of its foot of large rough stones, and the height and
+ *  width of a stone over it. */
+export const CUT = { foot: 0.5, high: 0.1375, wide: 0.42 } as const;
+export const frontCutChunk = `if(style<.5&&facadeMode>1.5&&facadeMode<2.5&&finishKind>${STUCCO_OFFSET - FINISH_OFFSET + 4096}.-.5){
+    bool rough=up<${CUT.foot};
+    float high=rough?${CUT.foot / 2}:${CUT.high},wide=rough?.7:${CUT.wide},course=(rough?up:up-${CUT.foot})/high;
+    float row=floor(course),stone=along*bay/wide+.5*mod(row,2.);
+    float joint=max(span(fract(course),0.,.09,wy/high),.8*span(fract(stone),0.,.03,wx/wide));
+    wallAlbedo=baseAlbedo*(rough?vec3(.75,.68,.59):vec3(.92,.87,.82))*(1.-.27*joint)*(.97+.05*rand(seed,row,floor(stone)));
+    surfN=N;
+  }
+  `;
 
 /** Reads them from the wall's code. */
 export const frontKindChunk = `if(red&&facadeMode>1.5&&facadeMode<2.5){
@@ -25,7 +38,7 @@ export const frontKindChunk = `if(red&&facadeMode>1.5&&facadeMode<2.5){
     float left=finishKind-${STUCCO_OFFSET - FINISH_OFFSET}.,hoods=floor(left/32.);
     oldFront=true;oldKept=mod(left,2.)>.5;oldStone=mod(floor(left/2.),2.)>.5;
     oldCornice=mod(floor(left/8.),2.)>.5;oldBands=mod(floor(left/16.),2.)>.5;
-    oldHoods=vec4(mod(hoods,4.),mod(floor(hoods/4.),4.),floor(hoods/16.),hoods>.5?1.:0.);
+    oldHoods=vec4(mod(hoods,4.),mod(floor(hoods/4.),4.),mod(floor(hoods/16.),4.),mod(hoods,64.)>.5?1.:0.);oldBase=left>2047.5;
   }`;
 
 /** Wide arches take two window columns each, and stay round over a ground floor of any height. */
@@ -92,6 +105,7 @@ export const frontStuccoChunk = `if(oldFront){
     float under=span(up,ground-.15/frontRise,ground-.09/frontRise,wy);
     if(oldBands&&k>.5&&y0+h+.3<roof)under=max(under,span(y,h-.05/frontRise,h,wy));
     detail*=1.-.3*under*fine;
+    if(oldBase&&k<.5)detail=orn;
     if(oldStone&&k<.5){
       float course=up*frontRise/.2,row=floor(course),stone=along*bay/.46+.5*mod(row,2.);
       float joint=max(span(fract(course),0.,.13,wh/.2),.7*span(fract(stone),0.,.05,wx/.46));

@@ -13,6 +13,7 @@ import { boxOf, pointInRing } from "./city-map-plane.ts";
 import { keepRoofRange, readRoofModel, REGION_STEP, roofRange, shoelace, type RealRoofsFile, type RoofFrame, type RoofModel, type RoofPaint } from "./city-map-roof-model.ts";
 import { RANGE_STEP, TOWER_STEP } from "./city-map-roof-parts.ts";
 import type { Point2 } from "./street-path-types.ts";
+import { Front, OLD_NEWER } from "./surveyed-fronts.ts";
 
 /** A cover and colour packed as cover, red, green and blue: 3, 6, 6 and 6 bits, the light of each colour as its root
  *  so dark roofs keep their steps. */
@@ -127,9 +128,14 @@ export function* withRealRoofsInSteps(map: CityMap, file: RealRoofsFile): WorkSt
     const known = buildings[local(floors[i]!)];
     if (known) buildings[known.index] = { ...known, base: floors[i + 1]! * REGION_STEP };
   }
-  for (const [part, pairs] of [["front", file.fronts ?? []], ["stucco", file.stucco ?? []]] as const) for (let i = 0; i + 1 < pairs.length; i += 2) {
-    const known = buildings[local(pairs[i]!)];
-    if (known) buildings[known.index] = { ...known, [part]: pairs[i + 1]! };
+  const { kinds, houses } = file.oldFronts ?? { kinds: [], houses: "" }, fronts = file.fronts ?? [];
+  for (let i = 0; i < houses.length; i++) {
+    const kind = kinds[houses.charCodeAt(i) - 49], known = kind === undefined ? undefined : buildings[local(i)];
+    if (known) buildings[known.index] = { ...known, ...(kind! < 0 ? { front: kind === OLD_NEWER ? Front.plain : Front.none } : { stucco: kind! }) };
+  }
+  for (let i = 0; i + 1 < fronts.length; i += 2) {
+    const known = buildings[local(fronts[i]!)];
+    if (known) buildings[known.index] = { ...known, front: fronts[i + 1]! };
   }
   for (let i = 0; i + 1 < (file.walls?.length ?? 0); i += 2) {
     const known = buildings[local(file.walls![i]!)];
@@ -165,7 +171,8 @@ export function* withRealRoofsInSteps(map: CityMap, file: RealRoofsFile): WorkSt
     if (!pointInRing(centre, map.outline)) continue;
     const like = houseBeside(map, box, centre);
     const building: MapBuilding = { index: buildings.length, rings, use: like?.use ?? "works", roof: "flat", top: 0, base: 0, year: like?.year ?? 0,
-      centre, box, ...(cover && { cover }), ...(file.extraWalls && { paint: wallPaint(file.extraWalls[i]!) }) };
+      centre, box, ...(cover && { cover }), ...(file.extraWalls && { paint: wallPaint(file.extraWalls[i]!) }),
+      ...(file.oldFronts && { front: Front.none }) };
     building.top = roofRange(putUnder(building, roof), rings)[1];
     const gate = gates.get(i), house = gate && buildings[gate[0]];
     if (gate && !house) continue;

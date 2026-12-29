@@ -9,6 +9,7 @@ import { Front, frontOf, hasPart, SHADER_GRID, Stucco, type FrontGrid } from "..
 import { drawPassageArches } from "./city-backdrop-arch.ts";
 import { facadeWall } from "./city-backdrop-facades.ts";
 import { at, columns, frameOf, ledge, type Frame } from "./city-backdrop-front-frame.ts";
+import { drawOpenFront, isOpenFront } from "./city-backdrop-open-front.ts";
 import { drawPalaceFront } from "./city-backdrop-palace.ts";
 import type { Point2 } from "../layout/street-path-types.ts";
 import type { DressedShell } from "./city-backdrop-porteno.ts";
@@ -78,10 +79,11 @@ function bayWindows(sink: BackdropSink, facades: FacadeSink, f: Frame, { ground,
  *  below a mansard); nothing for anything else. */
 export function drawAltbauFront(sink: BackdropSink, cityId: string, shell: DressedShell & Partial<WallShell>, exposed: readonly ExposedEdge[], under: number | ((front: ExposedEdge) => number),
   facades?: FacadeSink): void {
-  if (facades && shell.building.arch) drawPassageArches(facades, shell as WallShell, shell.building.arch);
+  if (facades && shell.building.arch) drawPassageArches(facades, shell as WallShell, shell.building.arch, shell.building.stucco);
+  if (facades && isOpenFront(shell)) return drawOpenFront(sink, facades, shell as WallShell, exposed, under);
   // A front a photo has shown has the parts of the photo, any other what its kind of house mostly has.
   if (frontOf(shell.front ?? 0) === Front.palace) return drawPalaceFront(sink, shell, exposed, under);
-  const seen = shell.front ?? 0, { stucco } = shell, slab = frontOf(seen) === Front.slab, known = !!seen || stucco !== undefined;
+  const seen = shell.front ?? 0, { stucco } = shell, slab = frontOf(seen) === Front.slab, known = !!seen || stucco !== undefined || shell.building.front === Front.none;
   const old = stucco === undefined ? !known || frontOf(seen) === Front.old : hasPart(stucco, Stucco.cornice);
   const kind = known ? (slab ? "platte" : "altbau") : frontKind(cityId, shell.building);
   const front = [...exposed].filter((e) => e.length >= 2.4).sort((x, y) => y.length - x.length)[0];
