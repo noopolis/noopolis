@@ -60,7 +60,7 @@ export function colosseumDraw(map: CityMap | undefined, scene: (b: MapBuilding) 
   if (moving) setTimeout(again, ships === "on" ? 16 : 60);
   const word = `${out ? "out" : "in"} ${id}`;
   if (pane.dataset["awning"] !== word) pane.dataset["awning"] = word;
-  const opened = (open?.amount ?? 0) > 0 && open?.id === id, show = `${opened ? "shut" : ships} ${id}`;
+  const opened = (open?.amount ?? 0) > 0 && open?.id === id, show = `${ships} ${id}`;
   if (pane.dataset["ships"] !== show) pane.dataset["ships"] = show;
   // The upper floor of the opened building is the seats, with everyone in them.
   if (opened) { bare = true; instead = !!models; standing = instead && (open?.inside?.index ?? 0) > 0; }

@@ -76,6 +76,7 @@ describe("the body in the scene", () => {
     expect(covered).toBeGreaterThan(0); expect(covered).toBeLessThan(people * .6);
     colosseumDraw(map, scene({ minute: 800, open: { id: "arena", amount: 1, inside: { index: 1 } } })); expect(colosseumPeople(map, 720, camera)!.items.length).toBeGreaterThanOrEqual(4000);
     expect(colosseumDraw(map, scene({ open: { id: "arena", amount: .2 } }))).toBeUndefined();
+    expect(pane.dataset["ships"], "who opens the building can still start the show").toBe("ready arena");
     expect(colosseumStands("rome")).toBe(true); expect(colosseumPeople(map, 720, camera)).toBeUndefined();
     expect(colosseumDraw(map, scene({ ghosts: [[0, 200]] }))).toBeUndefined();
     expect(colosseumDraw(map, scene({ open: { id: "other", amount: 1 } }))).toBeDefined();
