@@ -13,6 +13,7 @@ import { recordRun } from "./live-record.ts";
 import { openPasses, passOpening, passStart } from "./live-passes.ts";
 import { decisionStops, decisionTicks } from "./live-seek-decisions.ts";
 import { isTransmissionEvent, openTransmissions } from "./live-transmissions.ts";
+import { throughStreets } from "./live-through-traffic.ts";
 export { recordedTick } from "./live-recorded-tick.ts";
 import type { AppliedActs, BrowserEngines, EventPayload, FrameAgent, FrameVehicle, LiveFidelity, LiveFrame, LiveSession, LiveStep,
   RecordSink, SessionInput, SessionSettings, SessionTrafficMeta, SimEvent, SimSample, WorkerPort } from "./live-types.ts";
@@ -22,8 +23,7 @@ export function trafficForSession(settings: SessionSettings | undefined): Sessio
   return { driveSide: settings.trafficDriveSide ?? "right", signals: settings.trafficSignals ?? [],
     places: settings.trafficPlaces ?? {}, ...(settings.trafficRoad && { road: settings.trafficRoad }) };
 }
-/** The session the dock plays: open-ended in passes when the design sets no length, from the pass holding `from`, else
- * its `ticks`. */
+/** The session the dock plays: open-ended in passes from the one holding `from`, or the `ticks` the design sets. */
 export function playLiveSession(input: SessionInput, engines: BrowserEngines, from = 0): LiveSession {
   const passTicks = input.settings.passTicks;
   return passTicks ? openPasses(input, passTicks, (pass) => openLiveSession(pass, engines), from) : openLiveSession(input, engines);
@@ -52,11 +52,11 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
   const missing = new Set(settings.unmapped || []);
   const plan = input.privateVehicles === undefined ? vehicleDeclarations(parse(source) as FleetWorld) : input.privateVehicles;
   const fleet = trackPrivateVehicles(plan, actors, anchor, missing, settings.parking), stopFlows = stopFlowTracker(settings.flowDetail === "v1", input.stopDwells, id => actors.has(id));
-  const parkedByPlace = new Map<string, Map<string, number>>(), sessionTraffic = trafficForSession(settings), underWay = settings.underWay && openingRiders(settings.underWay);
+  const parkedByPlace = new Map<string, Map<string, number>>(), sessionTraffic = trafficForSession(settings), through = throughStreets(input), underWay = settings.underWay && openingRiders(settings.underWay);
   let observed: Record<string, number | undefined> = {}, stopped: ReadonlySet<string> = new Set();
   function buildStep(sample: SimSample, events: SimEvent[],
     actions: unknown[], messages: unknown[], actResults: unknown[], loop: number): LiveStep {
-    populationDay(input, sample, events);
+    populationDay(input, sample, events); through?.add(sample);
     const agents: FrameAgent[] = [];
     const departing = new Set(events.filter(event => event.kind === "presence.left").map(event => event.actor));
     const arrivals = new Map<string | undefined, EventPayload>(), transfers = new Map<string | undefined, EventPayload>();
@@ -163,7 +163,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
     if (hearing) actions.push(...hearing.before(tick));
     const bodyActs = replayed ? replayed.get(tick) ?? [] : acts.drain(tick, stopped);
     const submitted = [...actions, ...bodyActs];
-    const { sample: stepped, events, actResults } = world.step(submitted, !hearing && summary && !shiftBoundary(input, world.tick) && !tx.due(world.tick) ? "summary" : "full"), sample = underWay?.(stepped, events) ?? stepped;
+    const { sample: stepped, events, actResults } = world.step(submitted, !hearing && summary && !shiftBoundary(input, world.tick) && !tx.due(world.tick) && !through?.due(world.tick) ? "summary" : "full"), sample = underWay?.(stepped, events) ?? stepped;
     hearing?.after(sample, events);
     events.push(...tx.observe(sample, events, messages));
     if (!replayed && bodyActs.length) applied.push({ tick, acts: bodyActs });

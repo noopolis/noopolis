@@ -71,7 +71,7 @@ export { populations } from "../core/index.ts";
 export { blueprints, layouts } from "../core/index.ts";
 export {
   CYCLE_ROW_STRIDE, normalizeCountsMap, normalizeCrowdSample, normalizeCycleLinks, normalizeFidelity, normalizeFlows, normalizeLinkLoads,
-  normalizeSeekState, normalizeWalkLinks, type FlowSample, type LinkLoadSample, type LiveCrowdSample, type LiveFidelity, type LiveSeekState,
+  normalizeSeekState, normalizeWalkLinks, type FlowSample, type LinkLoadSample, type LiveCrowdSample, type LiveFidelity, type LiveSeekState, type ThroughFlow,
 } from "../core/index.ts";
 export {
   crowdCounts, liveCounts, liveNoise, liveSummary, mix, normalizeLiveFrame, liveWorn, routePoint, routeWaypoint, smooth, type CrowdCounts, type LiveAgent,

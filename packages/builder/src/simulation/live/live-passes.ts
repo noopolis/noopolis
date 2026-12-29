@@ -5,6 +5,7 @@
 import { mergeRoadChanges, type RoadChange } from "@noopolis/model";
 import { parse } from "yaml";
 import type { AppliedActs, FrameVehicle, Journey, LiveSession, LiveStep, NetworkPost, SessionInput, SessionSettings, SimEvent } from "./live-types.ts";
+import { shiftThrough } from "./live-through-traffic.ts";
 import { passTransmissions, transmissionReach } from "./live-transmission-schedule.ts";
 
 /** The most ticks one Simfile browser world runs. */
@@ -50,9 +51,10 @@ export function shiftStep(step: LiveStep, base: number, tickSeconds: number): Li
   const { frame, sample } = step;
   return {
     ...step,
-    sample: { ...sample, tick: sample.tick + base, sim_time: sample.sim_time + seconds },
+    sample: { ...sample, tick: sample.tick + base, sim_time: sample.sim_time + seconds, ...(sample.flows && { flows: shiftThrough(sample.flows, base) }) },
     frame: {
       ...frame, tick: frame.tick + base, agents: frame.agents.map(journey),
+      ...(frame.flows && { flows: shiftThrough(frame.flows, base) }),
       ...(frame.simTime !== undefined && { simTime: frame.simTime + seconds }),
       ...(frame.vehicles && { vehicles: frame.vehicles.map(vehicle) }),
     },

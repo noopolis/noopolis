@@ -8,10 +8,12 @@ import type { SessionTrafficPlaceMeta, SessionTrafficRoadMeta, SessionTrafficSig
 import { buildLaneOffsetLookup } from "./street-road-trail.ts";
 import {
   buildRoadRoutes, laneOffsetXZ, signalControlledDistance, signalPhaseAt, visibleFlowVehicles,
-  type RoadSignalPhase, type ViewRoadRoute,
+  type RoadSignalPhase, type ThroughDrive, type ViewRoadRoute,
 } from "./street-traffic-routes.ts";
 
 export { laneOffsetXZ, signalControlledDistance, signalPhaseAt };
+export { roadClock } from "./street-road-clock.ts";
+import type { Settle } from "./street-road-clock.ts";
 export type SignalPhase = RoadSignalPhase;
 export type { ViewRoadRoute };
 
@@ -37,8 +39,10 @@ export interface RoadTrafficSnapshot {
   readonly parkedAt?: Readonly<Record<string, Readonly<Record<string, number>>>> | undefined;
   readonly flowsByProfile?: Readonly<Record<string, number>> | undefined;
   readonly seed?: string | undefined;
-  /** The clock's seconds per tick, which the flow vehicles' braking and launching are timed in. */
+  /** The road clock's seconds per tick, which the flow vehicles' braking and launching are timed in. */
   readonly tickSeconds?: number | undefined;
+  readonly through?: ThroughDrive | undefined;
+  readonly settle?: Settle | undefined;
 }
 
 export interface SessionTrafficInput {
@@ -358,7 +362,7 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
   const flows = visibleFlowVehicles(
     view.routes, view.totalRouteLength, view.signals, view.driveSide,
     snapshot.flowsByProfile, recordedByMode, bounds, renderTick, scale, architecture, snapshot.seed ?? "noopolis",
-    acceptFlow, snapshot.tickSeconds,
+    acceptFlow, snapshot.tickSeconds, snapshot.through, snapshot.settle,
   );
   const signals = visibleSignalPoses(view, bounds, renderTick, scale);
   return signals.length || parked.length || flows.length ? [...base, ...flows, ...parked, ...signals] : base as (T | RoadTrafficPose)[];

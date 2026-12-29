@@ -8,7 +8,10 @@ import { flowSlot, routeEndFade } from "./street-flow-slots.ts";
 import { buildSmoothedLaneCurve, sampleSmoothedLaneCurve } from "./street-road-curves.ts";
 import { queuedDistance, type RoadSignalTiming, type RouteSignalStop } from "./street-signal-queue.ts";
 export type { RoadSignalTiming, RouteSignalStop } from "./street-signal-queue.ts";
+import type { Settle } from "./street-road-clock.ts";
+import { throughRoads } from "./through-traffic.ts";
 import { worldUnitsPerMeter } from "@noopolis/model";
+import type { ThroughFlow } from "../../../core/index.ts";
 import { routeMotion, type VehicleMotion } from "../../../shared/layout/index.ts";
 
 export type RoadDriveSide = "left" | "right";
@@ -264,11 +267,16 @@ function routeCounts(routes: readonly ViewRoadRoute[], totalLength: number, coun
     remainders.sort((a, b) => b.frac - a.frac || a.idx - b.idx);
     for (let i = 0; i < left && i < remainders.length; i++) counts[remainders[i]!.idx]!++;
   }
-  // Three modes each keep their current split and a few recent ones.
-  if (known.size >= 12) known.delete(known.keys().next().value!);
+  // Three modes each keep their current split, those of the through traffic lately and a few recent ones.
+  if (known.size >= 96) known.delete(known.keys().next().value!);
   known.set(key, counts);
   return counts;
 }
+
+/** The through traffic of a moment: the session's tick, and how many ticks of the road's clock (street-road-clock.ts) go by in one of it. */
+export interface ThroughDrive { readonly flow: ThroughFlow; readonly tick: number; readonly pace: number }
+/** Through vehicles take their slots on a road from this one on, clear of those of the residents. */
+const THROUGH_SLOTS = 10_000;
 
 const MODE_SPEED_FACTOR: Readonly<Record<"car" | "van" | "taxi", number>> = {
   car: 5.2,
@@ -294,51 +302,59 @@ export function visibleFlowVehicles(
   seed: string,
   accept?: (x: number, z: number, heading: number, mode: "car" | "van" | "taxi") => boolean,
   tickSeconds = 1,
+  through?: ThroughDrive,
+  settle?: Settle,
 ): FlowVehiclePose[] {
-  if (!flowsByProfile || !routes.length || totalLength <= 0) return [];
+  if (!(flowsByProfile || through) || !routes.length || totalLength <= 0) return [];
   const [minX, maxX, minZ, maxZ] = bounds;
   const seedHash = hashString(seed || "noopolis");
   const out: FlowVehiclePose[] = [];
   // How tightly a queue packs follows how many flow vehicles of every kind share the route.
   const modeCounts = ROAD_FLOW_MODES.map((mode) => {
-    const unrecorded = Math.max(0, Math.round(flowsByProfile[mode] ?? 0) - (recordedByMode[mode] ?? 0));
+    const unrecorded = Math.max(0, Math.round(flowsByProfile?.[mode] ?? 0) - (recordedByMode[mode] ?? 0));
     return unrecorded > 0 ? routeCounts(routes, totalLength, unrecorded) : null;
   });
+  const passing = ROAD_FLOW_MODES.map((mode) => through && throughRoads(through.flow, mode, (count) => routeCounts(routes, totalLength, count)));
+  const passingNow = passing.map((roads) => roads?.since(Infinity));
   const metre = worldUnitsPerMeter(scale);
 
   for (let mIdx = 0; mIdx < ROAD_FLOW_MODES.length; mIdx++) {
     const mode = ROAD_FLOW_MODES[mIdx]!;
-    const total = Math.max(0, Math.round(flowsByProfile[mode] ?? 0));
-    const recorded = recordedByMode[mode] ?? 0;
-    const unrecorded = Math.max(0, total - recorded);
-    if (unrecorded <= 0) continue;
-
-    const counts = modeCounts[mIdx]!;
+    const counts = modeCounts[mIdx], passers = passing[mIdx];
+    if (!counts && !passers) continue;
 
     const baseSpeed = MODE_SPEED_FACTOR[mode] * scale;
     for (let r = 0; r < routes.length; r++) {
-      const count = counts[r]!;
+      const residents = counts?.[r] ?? 0, count = residents + (passers?.most[r] ?? 0);
       if (count <= 0) continue;
       const route = routes[r]!;
       if (route.maxX < minX - 6 || route.minX > maxX + 6 || route.maxZ < minZ - 6 || route.minZ > maxZ + 6) continue;
       const rand = seededRng(mixSeed(seedHash, route.index, mIdx + 11));
       const basePhase = rand();
       const speed = baseSpeed * (0.9 + rand() * 0.2);
-      const density = modeCounts.reduce((n, c) => n + (c?.[r] ?? 0), 0) / route.length;
-      for (let k = 0; k < count; k++) {
+      const density = modeCounts.reduce((n, c, m) => n + (c?.[r] ?? 0) + (passingNow[m]?.[r] ?? 0), 0) / route.length;
+      for (let n = 0; n < count; n++) {
+        const passer = n - residents, k = passer < 0 ? n : THROUGH_SLOTS + passer;
         // Each vehicle keeps its own slot whatever the count: the golden-ratio sequence spreads any number of
         // slots nearly evenly, so a vehicle joining or leaving the flow never moves the others along the road.
         const baseRaw = flowSlot(basePhase, k) * route.length + renderTick * speed;
         const { dist: baseDist, waiting } = signalControlledDistance(baseRaw, route, signals, renderTick, speed, scale, density, tickSeconds);
+        if (passer >= 0) {
+          // The way it has come on its road, held at a signal over the start of the next round or not.
+          const slotAt = wrap(baseRaw, route.length), come = slotAt + (baseDist > slotAt + 1e-3 ? route.length : 0);
+          if (passer >= passers!.since(through!.tick - come / speed / through!.pace)[r]!) continue;
+        }
         const maxAttempts = accept ? 16 : 1;
         for (let attempt = 0; attempt < maxAttempts; attempt++) {
-          const dist = attempt === 0 ? baseDist : wrap(baseDist - attempt * 3.6 * scale, route.length);
-          const [x, y, z, heading] = sampleRoadRoute(route, dist, driveSide, scale);
+          let dist = attempt === 0 ? baseDist : wrap(baseDist - attempt * 3.6 * scale, route.length);
+          let [x, y, z, heading] = sampleRoadRoute(route, dist, driveSide, scale);
           if (x < minX || x > maxX || z < minZ || z > maxZ) { if (attempt === 0) break; continue; }
           if (accept && !accept(x, z, heading, mode)) continue;
+          const id = `flow/${mode}/${route.index}/${k}`, stands = settle?.(id, dist, route.length, speed) ?? dist;
+          if (stands !== dist) [x, y, z, heading] = sampleRoadRoute(route, dist = stands, driveSide, scale);
           const alpha = routeEndFade(route, dist, speed);
           if (alpha <= 0) break;
-          const id = `flow/${mode}/${route.index}/${k}`, back = attempt * 3.6 * scale, slot = flowSlot(basePhase, k) * route.length;
+          const back = wrap(baseDist - dist + route.length / 2, route.length) - route.length / 2, slot = flowSlot(basePhase, k) * route.length;
           // Its distance rolled at any tick, unwrapped so the wheels never jump where a closed route starts again.
           const travelAt = (tick: number): number => {
             const raw = slot + tick * speed, held = signalControlledDistance(raw, route, signals, tick, speed, scale, density, tickSeconds).dist;

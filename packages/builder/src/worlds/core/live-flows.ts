@@ -24,6 +24,17 @@ export interface FlowSample {
   byLink?: Record<string, LinkLoadSample> | undefined;
   /** Trips finished this tick, by main mode (worlds with flow groups). */
   trips?: Record<string, number> | undefined;
+  through?: ThroughFlow | undefined;
+}
+
+/** Vehicles that only drive through the city, by profile: how many are sent out since tick `from`, then in each stretch
+ * of `every` ticks before it. */
+export interface ThroughFlow { from: number; every: number; counts: Record<string, number[]> }
+
+function normalizeThrough(raw: unknown): ThroughFlow | undefined {
+  const { from, every, counts } = (raw ?? {}) as Partial<ThroughFlow>;
+  if (!num(from) || !num(every) || every <= 0 || !counts || typeof counts !== "object") return undefined;
+  return { from, every, counts: Object.fromEntries(Object.entries(counts).filter(([, list]) => Array.isArray(list) && list.every(num))) };
 }
 
 export interface LiveSeekState {
@@ -93,8 +104,9 @@ export function normalizeFlows(raw: unknown): FlowSample | undefined {
   const byProfile = normalizeCountsMap(rec["byProfile"]) ?? {};
   const byCorridor = normalizeCountsMap(rec["byCorridor"]) ?? {};
   const byLink = normalizeLinkLoads(rec["byLink"]);
-  const hasAny = Object.keys(byProfile).length > 0 || Object.keys(byCorridor).length > 0 || byLink !== undefined;
-  const result: FlowSample | undefined = hasAny ? { byProfile, byCorridor, ...(byLink ? { byLink } : {}) } : undefined;
+  const through = normalizeThrough(rec["through"]);
+  const hasAny = Object.keys(byProfile).length > 0 || Object.keys(byCorridor).length > 0 || byLink !== undefined || !!through;
+  const result: FlowSample | undefined = hasAny ? { byProfile, byCorridor, ...(byLink ? { byLink } : {}), ...(through && { through }) } : undefined;
   normalizedFlowsCache.set(raw, result);
   return result;
 }

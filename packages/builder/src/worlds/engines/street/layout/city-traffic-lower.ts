@@ -1,13 +1,13 @@
 // Lowers a real city's road network, OSM signals, pedestrian crossings, parking places (rest_capacity),
 // delivery depots, taxi ranks, Simfile 0.2 movement_profiles (walk, car, van, taxi, tram, bike) and the cycle network onto the world.
 import {
-  openThrough, placeWindows, worldUnitsPerMeter, type BehaviorSettings, type SimCohort, type SimMovementProfile, type SimOpening, type Society,
+  CITY_UNIT, openThrough, placeWindows, worldUnitsPerMeter, type BehaviorSettings, type SimCohort, type SimMovementProfile, type SimOpening, type Society,
 } from "@noopolis/model";
 import { cityMapFor } from "./city-map-crop.ts";
 import { ROAD_Y } from "./city-map-levels.ts";
 import { buildCityRoadTrafficPlan, mainRoadComponent, type TrafficPlace } from "./city-map-traffic.ts";
 import { cityOfProject } from "./city-registry.ts";
-import { cityRoadNorms } from "./city-traffic-config.ts";
+import { cityRoadNorms, resolveCityTrafficProfile } from "./city-traffic-config.ts";
 import { installTrafficDemand } from "./city-traffic-demand.ts";
 import { installCityCycling, SHARED_DOCK_SIZE, type SessionTrafficCycleMeta } from "./city-cycle-lower.ts";
 import { carDemand, cityPersonalVehicles } from "./city-personal-transport.ts";
@@ -21,6 +21,8 @@ import { bindTramRoadCrossings } from "./city-traffic-tram.ts";
 import { ferryPiers, modelSize, walkReach } from "../../../shared/layout/index.ts";
 import { packSessionTrafficRoad } from "./city-traffic-codec.ts";
 import { tagBoundaryWalkLinks } from "./city-traffic-walk-tags.ts";
+import { buildRoadRoutes } from "./street-traffic-routes.ts";
+import { vehiclesByHour } from "./through-traffic.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export interface SessionTrafficRoadMeta {
@@ -63,7 +65,7 @@ interface LowerTrafficWorld {
 interface LowerTrafficSession {
   startMinute: number; anchors?: Record<string, string>;
   trafficPlaces?: Record<string, SessionTrafficPlaceMeta>; trafficSignals?: SessionTrafficSignalMeta[];
-  trafficRoad?: SessionTrafficRoadMeta; trafficDriveSide?: "left" | "right"; trafficCycle?: SessionTrafficCycleMeta; [key: string]: unknown;
+  trafficRoad?: SessionTrafficRoadMeta; trafficDriveSide?: "left" | "right"; trafficCycle?: SessionTrafficCycleMeta; vehiclesByHour?: Record<string, number[]>; [key: string]: unknown;
 }
 
 interface TrafficLocate {
@@ -228,6 +230,9 @@ export function installCityRoadTraffic(
   const { kerbRadiusU, mergeTaperRatio } = cityRoadNorms(city.id);
   session.trafficRoad = packSessionTrafficRoad(plan, residentScale, kerbRadiusU, mergeTaperRatio);
   session.trafficDriveSide = plan.profile.driveSide;
+  // A society that drives less than its city does has fewer cars on the streets all day.
+  const usual = resolveCityTrafficProfile(city.id)?.carShare, less = usual ? Math.min(1, plan.profile.carShare / usual) : 1;
+  session.vehiclesByHour = vehiclesByHour(city.id, buildRoadRoutes(session.trafficRoad).totalLength * CITY_UNIT / 1000 * less);
   bindTramRoadCrossings(
     world, linked, roadOffset, roadEnd,
     (ax, az, bx, bz) => sweptLaneClear(map, stopObstacles, ax, az, bx, bz, plan.profile.driveSide, residentScale, 0.5, true),
