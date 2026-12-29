@@ -2,9 +2,11 @@
 from types import SimpleNamespace
 
 from car_fleet import FLEET
+from car_sections import SECTIONS
 
 CABINS = {
     **FLEET,
+    **SECTIONS,
     "hatch-compact-b": SimpleNamespace(
         # How much wider than its file the body is: the file was once squeezed, mirrors and all, into the car's box.
         widen=1.16, body_half=.70,

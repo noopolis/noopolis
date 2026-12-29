@@ -63,14 +63,16 @@ test("an offline chunk names its file assets from the page, since a blob module'
   await hook(plugin, "generateBundle").call(context, {}, {
     "index.html": { fileName: "index.html", source: '<head><link rel="stylesheet" href="./assets/app.css"></head><body><div id="app"></div></body>' },
     "assets/app.js": { fileName: "assets/app.js", type: "chunk", isEntry: true, dynamicImports: ["assets/scene.js"], code: 'import("./scene.js")' },
+    "assets/saloon-mid-close-abc.glb": { fileName: "assets/saloon-mid-close-abc.glb", source: new Uint8Array([0, 1, 2]) },
     "assets/scene.js": { fileName: "assets/scene.js", type: "chunk",
-      code: `export const hero=""+new URL("hero-abc.glb",import.meta.url).href,tile=${data}.href` },
+      code: `export const car=new URL("saloon-mid-close-abc.glb",import.meta.url).href,hero=""+new URL("hero-abc.glb",import.meta.url).href,tile=${data}.href` },
     "assets/app.css": { fileName: "assets/app.css", source: "" },
   });
   const scene = outputs.get("offline.html")?.match(/id="noopolis-module-scene\.js">([^<]*)<\/script>/)?.[1] ?? "";
   // Evaluated from a blob, new URL("hero-abc.glb", import.meta.url) throws and takes the whole chunk with it.
   assert.throws(() => new URL("hero-abc.glb", "blob:file:///6f0dd3c7"), TypeError);
   assert.ok(scene.includes('new URL("./assets/hero-abc.glb",location.href)'), scene);
+  assert.ok(scene.includes('new URL("data:model/gltf-binary;base64,AAEC")'), "a distance file is carried by the offline page");
   assert.ok(scene.includes(data), "a data URL needs no base and stays as it was");
   assert.equal(new URL("./assets/hero-abc.glb", "file:///app/offline.html?page=canvas").href, "file:///app/assets/hero-abc.glb");
 });

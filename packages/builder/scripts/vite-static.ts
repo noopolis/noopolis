@@ -103,7 +103,7 @@ async function offlineScripts(bundle: Bundle): Promise<string> {
       .replace(fileAssetUrl, (_, name: string) => {
         const key = path.posix.join(dir, name);
         // Distance-loaded vehicles use binary files online. Keep their bytes in the offline page.
-        if (key.endsWith(".glb")) {
+        if (/-(?:close|near|mid|far)-[\w-]+\.glb$/.test(key)) {
           const bytes = bundle[key]?.source;
           if (!bytes) throw Error("Missing offline model " + key);
           return 'new URL("data:model/gltf-binary;base64,' + Buffer.from(bytes).toString("base64") + '")';

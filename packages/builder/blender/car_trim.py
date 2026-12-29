@@ -127,6 +127,8 @@ def shelf(c):
     m = m if np.cross(m.v[m.f[0][1]] - m.v[m.f[0][0]], m.v[m.f[0][2]] - m.v[m.f[0][0]])[1] > 0 else m.flip()
     front = box((1.22, .022, .014), .005, "car_carpet", 2).at(0, c.shelf_y - .010, z1 + .004)
     out = [m.called("shelf", True), front.called("shelf")]
+    if abs(z1 - z0) < .22:
+        return out
     for s in (1, -1):
         out += [g.turn("x", -90).at(s * .47, c.shelf_y + .010, (z0 + z1) / 2 + .05).called("shelf speaker") for g in grille(.062)]
     return out
@@ -195,7 +197,7 @@ def kick(c):
     """Closes the side beside the feet, ahead of the door."""
     clear = c.wall + .004 - (c.hub_front[0] - c.tyre_w / 2 - .016)        # room for the front wheel
     start, span = (c.hub_front[1] - c.tyre_r - .15, .09) if hasattr(c, "style") else (c.pedal_z + .07, .05)
-    rows = [[(c.wall + .004 - clear * ease((z - start) / span), y, z) for y in np.linspace(.90, c.floor - .01, 9)] for z in np.linspace(c.door[1] - .03, c.pedal_z + .17, 13)]
+    rows = [[(c.wall + .004 - clear * ease((z - start) / span), y, z) for y in np.linspace(min(.90, c.belt[-1][1] - .02), c.floor - .01, 9)] for z in np.linspace(c.door[1] - .03, c.pedal_z + .17, 13)]
     return grid(rows, "car_carpet").flip().called("kick panel", True)
 
 

@@ -114,7 +114,7 @@ def rear_lights(c, tail, cut, pick):
     return tail.called("tail lamp", True), face.called("tail lamp", True)
 
 
-def wipers(windows):
+def wipers(windows, rise=0):
     """Trace each blade just off the screen, including the curve near the posts."""
     screens = [m for m in windows if m.v[:, 0].min() < -.20 and m.v[:, 0].max() > .20 and m.v[:, 2].mean() > 0]
     if not screens:
@@ -125,10 +125,10 @@ def wipers(windows):
     cross = lambda x, y: x[:, 0] * y[:, 1] - x[:, 1] * y[:, 0]
     area = cross(u, v)
     width = screen.v[:, 0].max()
-    low = screen.v[:, 1].min()
+    base = screen.v[:, 1].min() + rise
 
     def on_glass(x, rise, off):
-        y = low + rise
+        y = base + rise
         w = (x, y, 0) - a
         inv = np.divide(1., area, where=abs(area) > 1e-8, out=np.zeros_like(area))
         p, q = cross(w, v) * inv, cross(u, w) * inv
@@ -156,7 +156,7 @@ def finish(c, parts, tools):
     windows, lenses, trim = glazing(c, parts, pieces, pick)
     out += trim + [seams(parts["car_paint"])]
     if c.style not in ("touring", "round"):
-        out += wipers(windows)
+        out += wipers(windows, .034 if hasattr(c, "bonnet") else 0)
     for lens in lenses:
         out += lamps(c, lens)
     tail, face = rear_lights(c, parts["car_taillight"], cut, pick)

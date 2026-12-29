@@ -124,7 +124,7 @@ def front_seat(c, side):
     bar = tube([(x - .13, y - .165, z + .36), (x - .13, y - .165, z + .49), (x + .13, y - .165, z + .49), (x + .13, y - .165, z + .36)], .006, "car_steel", 8)
     buckle = [box((.018, .075, .034), .006, "car_plastic", 2).turn("x", -20).at(x - side * .292, y - .005, z + .02), box((.012, .006, .022), .002, "car_red", 1).turn("x", -20).at(x - side * .292, y + .033, z + .006),
               box((.010, .075, .018), .003, "car_plastic", 1).turn("x", -20).at(x - side * .292, y - .072, z + .044)]
-    if getattr(c, "style", "") == "city":
+    if getattr(c, "style", "") in ("city", "box"):
         knob.at(-.021 * side, 0, 0)
     named = [(pan, "seat frame"), *((m, "seat cover") for m in covers), *((m, "seat hinge") for m in hinges), (knob, "seat knob"), *((m, "seat runner") for m in runners), *((m, "seat leg") for m in legs), (bar, "seat bar"), *((m, "buckle") for m in buckle)]
     out = parts + out + [m.called(n) for m, n in named]

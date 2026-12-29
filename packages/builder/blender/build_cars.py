@@ -100,7 +100,7 @@ def blender_clear(meshes):
     return clear
 
 
-def lay_out(meshes, clear):
+def lay_out(meshes, clear=None):
     """All corners of the parts by material: places, normals, light and triangles."""
     by = {}
     for m in meshes:
@@ -112,8 +112,10 @@ def lay_out(meshes, clear):
         p, n = np.vstack([a for a, _ in by[k]]), np.vstack([b for _, b in by[k]])
         _, first, back = np.unique(np.c_[np.round(p * 50000), np.round(n * 60)].astype(np.int64), axis=0, return_index=True, return_inverse=True)
         p, n = p[first], n[first]
-        side, much = light(p, n, clear)
-        out[k] = {"p": p.round(6).ravel().tolist(), "n": n.round(4).ravel().tolist(), "l": np.c_[side, much].round(3).ravel().tolist(), "i": back.ravel().tolist()}
+        out[k] = {"p": p.round(6).ravel().tolist(), "n": n.round(4).ravel().tolist(), "i": back.ravel().tolist()}
+        if clear:
+            side, much = light(p, n, clear)
+            out[k]["l"] = np.c_[side, much].round(3).ravel().tolist()
     return out
 
 
