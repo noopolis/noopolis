@@ -81,7 +81,7 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
     vec3 fill=vec3(.195,.17,.137)*(.80+.60*near.g),sand=vec3(.345,.322,.285)*(.76+.44*near.g);
     c=mix(block*(1.-.20*(shoulder-seam)),fill,seam*.9);
     // Seen from afar the joints and their dust only warm the grey.
-    c=mix(c,mix(c,sand,.05),1.-lines);
+    c=mix(c,mix(c,sand,.24),1.-lines);
     c=mix(c,sand*.9,dust*(.10+.30*worn*lines)*(1.-.5*rut));
     // Earth lies thick in some places and hides whole joints; a little moss grows where nothing rolls.
     float lie=noise(p*.42+11.)*.65+noise(p*1.7+3.)*.35+.10*(texture(ancientTile,p*2.9).r-.5)-.14*rut;
@@ -99,7 +99,7 @@ vec3 romeGround(vec3 c,float code,vec2 u,vec2 p,float px,vec3 up){
     float seen=sharp(.3,px),tone=hash(b.xy+5.),seam=joint(b.z,.0052,px)*seen,lip=joint(b.z,.017,px)*seen-seam;
     float bed=texture(ancientTile,vec2(u.x*.32+tone,u.y*1.45)).g-.5;
     // Old travertine under feet: as dark as the basalt beside it, on average, and no two stones alike.
-    c*=vec3(.47,.47,.485)*(.83+.30*mix(.5,tone,seen)+.24*bed*sharp(.12,px)+.55*mottle+.22*grit);
+    c*=vec3(.43,.43,.445)*(.83+.30*mix(.5,tone,seen)+.24*bed*sharp(.12,px)+.55*mottle+.22*grit);
     c*=1.-.10*lip;
     c=mix(c,vec3(.235,.205,.165),seam*.85);
     float lie=smoothstep(.40,.74,noise(p*.62+5.)*.7+noise(p*2.3)*.3+.45*(near.g-.5));
