@@ -230,8 +230,7 @@ export const roadChangeSchema = z.object({ tick: z.number(), section: z.string()
 export const forecastSchema = z.looseObject({
   mode: z.string().optional(),
   pattern: z.array(z.string()).optional(),
-  interval: z.number().optional(),
-  chance: z.number().optional(),
+  interval: z.number().optional(), chance: z.number().optional(),
 });
 
 export const publicTransportSchema = z.looseObject({
@@ -242,13 +241,10 @@ export const publicTransportSchema = z.looseObject({
 
 export const liveSessionSchema = z.looseObject({
   mode: z.string().optional(),
-  streetTraffic: z.boolean().optional(),
-  accidents: z.boolean().optional(),
-  weather: z.boolean().optional(),
-  daylight: z.boolean().optional(),
+  streetTraffic: z.boolean().optional(), accidents: z.boolean().optional(),
+  weather: z.boolean().optional(), daylight: z.boolean().optional(),
   roadChanges: z.array(roadChangeSchema).optional(),
-  chance: z.number().optional(),
-  ticks: z.number().optional(),
+  chance: z.number().optional(), ticks: z.number().optional(),
   simSecondsPerTick: z.number().int().positive().optional(),
   speed: z.number().positive().optional(),
   startMinute: z.number().optional(),

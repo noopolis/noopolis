@@ -4,6 +4,7 @@ import type { RoadAccident, ThroughFlow } from "../../../core/index.ts";
 import { accidentsPerDay, accidentWishes, cityAccidentRates, type AccidentWish } from "./city-accidents.ts";
 import { PEOPLE_SCALE } from "./city-map-levels.ts";
 import { planMeeting, streetsKm2, type AccidentStreets } from "./street-accident-plan.ts";
+import { recordMotion } from "./street-accident-record.ts";
 import { flowCars } from "./street-flow-cars.ts";
 import { TOWN } from "./street-road-clock.ts";
 import { buildSessionRoadTraffic, type SessionTrafficInput } from "./street-traffic-placement.ts";
@@ -57,7 +58,8 @@ export function streetAccidents(meta: SessionTrafficInput, streets: Streets, see
         ?? (kind !== "rear" && planMeeting(roads, { ...wish, second, kind: "rear" }, 0, taken));
       if (!made || made.tick / pace < flow.from + 1 || made.tick / TOWN > last) continue;
       const impact = made.crash.cars[0]!.track, k = Math.round(made.crash.contact / made.crash.step) * 5;
-      const street = name(made.at[0] + impact[k]! / CITY_UNIT, made.at[1] + impact[k + 1]! / CITY_UNIT, Math.PI / 2 - impact[k + 2]!);
+      const point = [made.at[0] + impact[k]! / CITY_UNIT, made.at[1] + impact[k + 1]! / CITY_UNIT] as const;
+      const street = name(point[0], point[1], Math.PI / 2 - impact[k + 2]!);
       if (!street) continue;
       const cars = made.input.cars.map(({ at, speed, heading, brakes }, i) => {
         const { mode, route, travel } = made.starts[i]!, id = made.cars[i]!;
@@ -77,7 +79,8 @@ export function streetAccidents(meta: SessionTrafficInput, streets: Streets, see
       for (const car of behind) if ((queue.at(-1) ?? first).distance - car.distance > 3) {
         queue.push(car); taken.add(car.id);
       }
-      result.push({ ...street, cars, queue, tick, contact, seed: wish.seed, at: made.at, mistake: made.mistake, clear: Math.ceil(tick + CLEAR_SECONDS / seconds) });
+      const motion = recordMotion(made.crash, { cars, queue });
+      result.push({ ...street, motion, impact: point, cars, queue, tick, contact, seed: wish.seed, at: made.at, mistake: made.mistake, clear: Math.ceil(tick + CLEAR_SECONDS / seconds) });
     }
     return result;
   };

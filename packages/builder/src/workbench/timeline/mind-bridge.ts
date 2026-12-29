@@ -53,7 +53,7 @@ export function useMindBridge(worker: React.RefObject<Worker | null>, project: S
     if (sky) window.dispatchEvent(new CustomEvent(LIVE_SKY_EVENT, { detail: liveSky(projectId, output.frame.tick, input.settings.startMinute, input.minutesPerTick, sky, light) }));
     const tick = output.frame.tick, time = frameTime(output, input) ?? "";
     const road = output.frame.flows?.through?.road;
-    const incidents = road?.accidents.flatMap(({ contact, clear, at, street }) =>
+    const incidents = road?.accidents.flatMap(({ contact, clear, impact: at, street }) =>
       contact <= tick - road.start && tick - road.start < clear
         ? [{ at, street, time: timeText(minute - (tick - road.start - contact) * (tickMinutes ?? 1 / 60)) }] : []);
     const send = (): void => { window.dispatchEvent(new CustomEvent("noopolis-live-frame", { detail: { projectId, tick, time, agents, transit, moment,

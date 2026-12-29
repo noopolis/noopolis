@@ -27,18 +27,19 @@ export interface FlowSample {
   through?: ThroughFlow | undefined;
 }
 
-/** Vehicles that only drive through the city, by profile: how many are sent out since tick `from`, then in each stretch
- * of `every` ticks before it. */
 /** Replay data for a collision decided by the simulation. Distances along lanes are world units, local offsets metres. */
 export interface RoadAccident {
   readonly seed: number; readonly tick: number; readonly contact: number; readonly clear: number;
-  readonly at: readonly [number, number]; readonly section: string; readonly street: string; readonly mistake: string;
+  readonly at: readonly [number, number]; readonly impact: readonly [number, number]; readonly section: string; readonly street: string; readonly mistake: string;
+  /** Fixed-step positions, dents, rider motion and the following drivers from the simulation. */
+  readonly motion: string;
   readonly queue: readonly { id: string; mode: "car" | "van" | "taxi"; distance: number; speed: number }[];
   readonly cars: readonly {
     readonly id: string; readonly mode: "car" | "van" | "taxi"; readonly route: number; readonly distance: number;
     readonly at: readonly [number, number]; readonly heading: number; readonly speed: number; readonly brakes?: number;
   }[];
 }
+/** Vehicles sent through the city since tick `from`, then in each stretch of `every` ticks before it. */
 export interface ThroughFlow {
   from: number; every: number; counts: Record<string, number[]>;
   /** In sessions with accidents all road clocks start together, also on a replay. */

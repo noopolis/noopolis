@@ -2,11 +2,11 @@
 // No camera, frame counter or playback rate enters the tracks, the queue or the clearing operation.
 import { CITY_UNIT } from "@noopolis/model";
 import type { RoadAccident, ThroughFlow } from "../../../core/index.ts";
-import { crash, crashPose, followCar, type CrashAppearance } from "../../../shared/layout/index.ts";
+import { crashPose, type CrashAppearance } from "../../../shared/layout/index.ts";
+import { readMotion } from "./street-accident-record.ts";
 import { roadCarBody } from "./street-accident-body.ts";
 import { sampleRoadRoute } from "./street-traffic-routes.ts";
 import type { RoadTrafficPose, ViewRoadTraffic } from "./street-traffic-placement.ts";
-import { ROAD_Y } from "./city-map-levels.ts";
 
 const POLICE = 36, LEAVE = 88, HOOK = 123, TOW = 144, RELEASE = 166;
 const U = CITY_UNIT;
@@ -17,27 +17,13 @@ const turn = (a: number, b: number, f: number) => a + Math.atan2(Math.sin(b - a)
 type Car = RoadAccident["cars"][number];
 
 function tracks(a: RoadAccident) {
-  const bodies = a.cars.map(car => roadCarBody(car.mode));
-  const made = crash({ seed: a.seed, cars: a.cars.map((car, i) => ({ ...car, body: bodies[i]! })) });
-  const first = a.cars[0]!, h = first.heading, rear = (s: number) => {
-    const p = crashPose(made, 0, s);
-    return p.x * Math.sin(h) + p.z * Math.cos(h) + bodies[0]!.tail;
-  };
-  let end = rear;
-  const queue = a.queue.map(car => {
-    const nose = roadCarBody(car.mode).nose, before = end;
-    const track = followCar({ at: (car.distance - first.distance) * U, speed: car.speed, nose }, before, s => (before(s + .05) - before(s)) * 20, 40);
-    const travelled = (s: number) => track[Math.min(track.length - 1, Math.max(0, Math.round(s * 60)))]!;
-    end = s => travelled(s) - nose;
-    return travelled;
-  });
-  return { made, bodies, queue };
+  return { ...readMotion(a.motion), bodies: a.cars.map(car => roadCarBody(car.mode)) };
 }
 
 // The same accident travels with many contiguous frames, including a seek through the recording.
 const recent = new Map<string, ReturnType<typeof tracks>>();
 function replay(a: RoadAccident) {
-  const key = JSON.stringify([a.seed, a.cars, a.queue]);
+  const key = a.motion;
   let value = recent.get(key);
   if (!value) {
     value = tracks(a);

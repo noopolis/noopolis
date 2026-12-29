@@ -217,7 +217,7 @@ export class BentCars {
     let n = this.wrecks.get(dents);
     if (n === undefined) this.wrecks.set(dents, n = ++this.count);
     const own = `${key}:crash${n}`, car = this.cars.get(own) ?? bendCar(model, dents, body, key.endsWith(":right"));
-    this.cars.delete(own); this.cars.set(own, car); // The last one drawn stands last.
+    this.cars.set(own, car); // Keep insertion order even when an older wreck comes back into view.
     if (share) car.grow(share);
     for (const [old, { body: sheet, glass }] of this.cars) {
       if (this.cars.size <= BENT_MOST) break;

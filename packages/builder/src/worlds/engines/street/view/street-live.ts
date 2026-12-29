@@ -16,7 +16,7 @@ import { onSurveyedStreet, prepareTransitCars, stationHallTrains, transitConsist
 import { cityMapLoaded } from "../layout/city-map-data.ts";
 import { groundStreetPoses } from "./street-ground-poses.ts";
 import { GROUND_Y, ROAD_Y } from "../layout/city-map-levels.ts";
-import { appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock, type SessionTrafficInput, type ViewRoadTraffic } from "../layout/street-traffic-placement.ts";
+import { prepareAccidentView, appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock, type SessionTrafficInput, type ViewRoadTraffic } from "../layout/street-traffic-placement.ts";
 import { ancientStreetTraffic } from "../three/ancient-street-traffic.ts";
 import { parseLiftService } from "../layout/street-lift-service.ts";
 import { crowdClock } from "../layout/street-walk-pace.ts";
@@ -266,7 +266,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       for (const item of vehicleTraffic) if (typeof item.vehicleId === "string" && (item.driver || item.service) && !item.underground) vehiclePoses.set(item.vehicleId, onSurveyedStreet(item, city.mapCity));
       const gap = poses.find(p => p["unrouted"]);
       missing = gap ? unroutedWarning(city, gap) : "";
-      return pendingGuests;
+      return prepareAccidentView(layer.frame?.flows?.through?.road?.accidents.length, pendingGuests);
     },
     agentPose(id) {
       const p = byId.get(id);

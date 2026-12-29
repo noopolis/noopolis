@@ -16,13 +16,11 @@ import { isTransmissionEvent, openTransmissions } from "./live-transmissions.ts"
 import { liveAccidents } from "./live-accidents.ts";
 import { throughStreets } from "./live-through-traffic.ts";
 export { recordedTick } from "./live-recorded-tick.ts";
-import type { AppliedActs, BrowserEngines, EventPayload, FrameAgent, FrameVehicle, LiveFidelity, LiveFrame, LiveSession, LiveStep,
-  RecordSink, SessionInput, SessionSettings, SessionTrafficMeta, SimEvent, SimSample, WorkerPort } from "./live-types.ts";
+import type { AppliedActs, BrowserEngines, EventPayload, FrameAgent, FrameVehicle, LiveFidelity, LiveFrame, LiveSession, LiveStep, RecordSink, SessionInput, SessionSettings, SessionTrafficMeta, SimEvent, SimSample, WorkerPort } from "./live-types.ts";
 export type { LiveSession, LiveStep, WorkerCommand, WorkerPort } from "./live-types.ts";
 export function trafficForSession(settings: SessionSettings | undefined): SessionTrafficMeta | undefined {
   if (!settings || !(settings.trafficSignals?.length || settings.trafficRoad || Object.keys(settings.trafficPlaces ?? {}).length)) return;
-  return { driveSide: settings.trafficDriveSide ?? "right", signals: settings.trafficSignals ?? [],
-    places: settings.trafficPlaces ?? {}, ...(settings.trafficRoad && { road: settings.trafficRoad }) };
+  return { driveSide: settings.trafficDriveSide ?? "right", signals: settings.trafficSignals ?? [], places: settings.trafficPlaces ?? {}, ...(settings.trafficRoad && { road: settings.trafficRoad }) };
 }
 /** The session the dock plays: open-ended in passes from the one holding `from`, or the `ticks` the design sets. */
 export function playLiveSession(input: SessionInput, engines: BrowserEngines, from = 0): LiveSession {

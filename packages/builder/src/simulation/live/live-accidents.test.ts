@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import type { RoadChange } from "@noopolis/model";
+import { liveAccidents } from "./live-accidents.ts";
+import { throughStreets } from "./live-through-traffic.ts";
+import type { SessionInput, SessionTrafficMeta, SimEvent, SimSample, ThroughFlow } from "./live-types.ts";
+
+const points = Array.from({ length: 60 }, (_, i) => [i * 50, i % 2]);
+const links = points.slice(1).flatMap((_, i) => [i, i + 1]);
+const meta: SessionTrafficMeta = { driveSide: "right", signals: [], places: {}, road: { nodes: points.flat().join(","), links: links.join(",") } };
+const input: SessionInput = {
+  world: "", manifests: {}, seed: "town", organizationRoot: "", publicVariables: [], places: {}, minutesPerTick: .25,
+  roadSections: ["road/river"], settings: { version: 1, warnings: [], ticks: 5760, startMinute: 0, world: "Simfile",
+    vehiclesByHour: { car: Array(24).fill(320), taxi: Array(24).fill(80) },
+    accidents: { city: "paris", sections: points.map(() => "river"), names: { river: "River Street" } },
+  },
+};
+
+function drive(vehicles = true, closed = false) {
+  const changes: RoadChange[] = [], events: SimEvent[] = [], frames = new Map<number, ThroughFlow>();
+  const traffic = throughStreets(input)!;
+  const observe = liveAccidents(input, meta, batch => changes.push(...batch))!;
+  for (let tick = 0; tick < input.settings.ticks; tick++) {
+    const sample: SimSample = { tick, sim_time: tick * 15, occupancy: {}, transit: [], variables: {},
+      ...(closed && { closedSections: ["road/river"] }), flows: { byProfile: {}, byCorridor: {} } };
+    traffic.add(sample);
+    if (!vehicles) sample.flows!.through!.counts = {};
+    observe(sample, events);
+    const flow = sample.flows!.through!;
+    if (flow.road?.accidents.length) frames.set(tick, flow);
+  }
+  return { changes, events, frames };
+}
+
+test("a real pair closes its section once, appears in the visit and clears the road", () => {
+  const { changes, events, frames } = drive();
+  assert.ok(events.length > 0);
+  assert.equal(changes.length, events.length * 2);
+  for (const event of events) {
+    const tick = event.payload.tick!, at = frames.get(tick)?.road?.accidents.find(a => Math.ceil(a.contact) === tick);
+    assert.ok(at && at.cars.length === 2);
+    assert.equal(event.kind, "road.accident");
+    assert.equal(event.payload.content, "Traffic accident on River Street");
+    assert.ok(changes.some(c => c.section === at.section && c.tick === tick && c.closed));
+    assert.ok(changes.some(c => c.section === at.section && c.tick === at.clear && !c.closed));
+    assert.ok(at.cars.every(car => car.id.startsWith("flow/")));
+    assert.equal(frames.get(at.clear + 1)?.road?.accidents.find(a => a.seed === at.seed), undefined);
+  }
+  assert.deepEqual(drive(), { changes, events, frames });
+});
+
+test("no drivers, a closed road and disabled accidents never change navigation", () => {
+  assert.deepEqual(drive(false).changes, []);
+  assert.deepEqual(drive(true, true).changes, []);
+  const settings = { ...input.settings };
+  delete settings.accidents;
+  assert.equal(liveAccidents({ ...input, settings }, meta, () => assert.fail()), undefined);
+});

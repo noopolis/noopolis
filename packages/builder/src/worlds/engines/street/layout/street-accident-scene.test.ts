@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { CITY_UNIT } from "@noopolis/model";
+import type { ThroughFlow } from "../../../core/index.ts";
+import { PEOPLE_SCALE } from "./city-map-levels.ts";
+import { streetAccidents } from "./street-accidents.ts";
+import { accidentScene } from "./street-accident-scene.ts";
+import { prepareAccidentView, appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock } from "./street-traffic-placement.ts";
+
+const points = Array.from({ length: 60 }, (_, i) => [i * 50, i % 2]);
+const links = points.slice(1).flatMap((_, i) => [i, i + 1]);
+const meta = { road: { nodes: points.flat().join(","), links: links.join(",") } };
+const streets = { city: "paris", sections: points.map(() => "river"), names: { river: "River Street" } };
+const view = buildSessionRoadTraffic(meta)!;
+const flow: ThroughFlow = { from: 2760, every: 60, counts: { car: Array(16).fill(320), taxi: Array(16).fill(80) } };
+const accidents = streetAccidents(meta, streets, "town", 0, 15)!(flow, {});
+const road = { city: "paris", start: 0, seed: "town", accidents };
+const hit = accidents[0]!;
+const at = (seconds: number) => accidentScene(view, road, hit.tick + seconds / 15, 15, PEOPLE_SCALE).poses;
+const by = (s: number, i: number) => at(s).find(p => p.id === hit.cars[i]!.id)!;
+
+test("the two moving cars keep their ids and places as they leave traffic", () => {
+  for (const i of [0, 1]) {
+    const before = by(-.0001, i), after = by(.0001, i);
+    assert.ok(before.damage && after.damage);
+    assert.ok(Math.hypot(before.at![0]! - after.at![0]!, before.at![2]! - after.at![2]!) * CITY_UNIT < .01);
+    assert.ok(Math.abs(before.heading! - after.heading!) < .01);
+  }
+  assert.equal(by(0, 0).damage!.pose.share, 0);
+  assert.ok(by(8, 0).damage!.pose.share > .9);
+});
+
+test("braking drivers wait, police flash, one damaged car leaves, one goes under tow, the lane clears", () => {
+  const following = hit.queue[0]!;
+  assert.ok(at(45).some(p => p.id === following.id && p.waiting));
+  assert.ok(at(45).some(p => p.response?.flash));
+  assert.ok(by(92, 1).moving && by(92, 1).damage!.pose.share > .9);
+  assert.ok(!by(92, 0).moving);
+  assert.ok(at(149).some(p => p.id?.startsWith("response/tow/")));
+  assert.ok(by(149, 0).moving);
+  assert.ok(at(170).some(p => p.id === following.id && p.moving));
+  assert.equal(at(200).length, 0);
+});
+
+test("saved traffic shows the same impact once at every playback speed and viewing distance", async () => {
+  await prepareAccidentView(1, null);
+  const draw = (pace: number, radius: number) => {
+    const through: ThroughFlow = JSON.parse(JSON.stringify({ ...flow, road }));
+    const clock = roadClock()({ renderTick: hit.contact + .01, tickSeconds: 15, playbackSecondsPerTick: pace,
+      flows: { byProfile: {}, byCorridor: {}, through } });
+    const [x, z] = hit.impact;
+    return appendRoadTrafficPoses(view, [], { seed: "different camera", ...clock }, [x - radius, x + radius, z - radius, z + radius],
+      clock.tick, PEOPLE_SCALE, "city").filter(p => hit.cars.some(car => car.id === p.id));
+  };
+  const full = draw(15, 10000);
+  assert.equal(full.length, 2);
+  assert.deepEqual(draw(.25, 20), full);
+  assert.deepEqual(draw(.05, 20), full);
+});

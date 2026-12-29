@@ -2,7 +2,6 @@
 // road-route tables directly from the live session's metadata (1:1 IDs, positions, and phases),
 // draws unrecorded cohort drivers strictly from `flows.byProfile`, emits real parked vehicles only
 // when the session reports them, and enforces non-overlapping spacing on both moving and parked poses.
-import { accidentScene } from "./street-accident-scene.ts";
 import { ROAD_Y } from "./city-map-levels.ts";
 import { metres, roadVehicleSize } from "../../../shared/layout/index.ts";
 import type { SessionTrafficPlaceMeta, SessionTrafficRoadMeta, SessionTrafficSignalMeta } from "./city-traffic-lower.ts";
@@ -17,6 +16,16 @@ export { roadClock } from "./street-road-clock.ts";
 import type { RoadDrivers } from "./street-car-following.ts";
 export type SignalPhase = RoadSignalPhase;
 export type { ViewRoadRoute };
+
+let replay: typeof import("./street-accident-scene.ts") | undefined;
+let loading: Promise<void> | undefined;
+
+/** Request the playback code during the approach. A paused view also redraws when it arrives. */
+export function prepareAccidentView(count: number | undefined, guests: Promise<void> | null): Promise<void> | null {
+  if (!count || replay) return guests;
+  loading ??= import("./street-accident-scene.ts").then(module => { replay = module; });
+  return guests ? Promise.all([guests, loading]).then(() => {}) : loading;
+}
 
 export interface RoadTrafficPose {
   damage?: import("../../../shared/layout/index.ts").CrashAppearance;
@@ -304,7 +313,7 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
     if (key in recordedByMode) recordedByMode[key]!++;
   }
   const drive = snapshot.through, road = drive?.flow.road;
-  const scene = drive && road?.accidents.length ? accidentScene(view, road, drive.tick, drive.pace * (snapshot.tickSeconds ?? 1), scale) : undefined;
+  const scene = drive && road?.accidents.length ? replay?.accidentScene(view, road, drive.tick, drive.pace * (snapshot.tickSeconds ?? 1), scale) : undefined;
   const parked = visibleParkedPoses(view, snapshot, bounds, scale, architecture);
   // Keep recorded moving vehicles at their exact simulated poses (never pushed backwards into buildings),
   // and place each unrecorded flow vehicle at the first non-overlapping slot along its road route.
