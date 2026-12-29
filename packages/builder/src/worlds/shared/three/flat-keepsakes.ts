@@ -2,6 +2,7 @@ import { roomMetre } from "./flat-furniture.ts";
 import type { Mesh, RawShaderMaterial } from "three";
 import type { OpenFlat, PlacedFixture } from "../layout/index.ts";
 
+import { chargedPhone } from "./flat-household.ts";
 import { Pieces } from "./flat-utensils.ts";
 
 const pearl = 0xe9e4da, paper = 0xece1c3, steel = 0xb9c4cc, teal = 0x426b70, red = 0xb14f35;
@@ -46,8 +47,7 @@ function hallway() {
   p.ring(steel, .147, .003, -.081, .016, .002);
   p.box(steel, .154, .004, -.048, .009, .004, .051);
   p.box(0x343233, .146, .009, -.064, .023, .009, .02);
-  p.box(0x272326, -.186, .008, -.111, .067, .014, .124);
-  p.box(0x42494e, -.186, .015, -.111, .063, .001, .107);
+  chargedPhone(p);
   return p;
 }
 

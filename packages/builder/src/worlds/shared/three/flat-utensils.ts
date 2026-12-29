@@ -48,6 +48,21 @@ export class Pieces {
   tint(i: number, r: number, g: number, b: number): void {
     this.rgb[i * 3] = r; this.rgb[i * 3 + 1] = g; this.rgb[i * 3 + 2] = b;
   }
+  get count(): number { return this.indices.length; }
+
+  // Pack fixed groups into one indexed draw. Each group can keep its own placement frame.
+  append(part: Pieces, matrix: Matrix4): void {
+    const start = this.xyz.length / 3, v = new Vector3();
+    for (let i = 0; i < part.xyz.length; i += 3) {
+      v.fromArray(part.xyz, i).applyMatrix4(matrix);
+      this.xyz.push(v.x, v.y, v.z);
+      v.fromArray(part.normals, i).transformDirection(matrix);
+      this.normals.push(v.x, v.y, v.z);
+      this.rgb.push(part.rgb[i]!, part.rgb[i + 1]!, part.rgb[i + 2]!);
+    }
+    for (const index of part.indices) this.indices.push(start + index);
+  }
+
   mesh(material: RawShaderMaterial): Mesh {
     const g = new BufferGeometry();
     g.setIndex(this.indices);

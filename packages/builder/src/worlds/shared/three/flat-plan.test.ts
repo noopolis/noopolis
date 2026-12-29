@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { RawShaderMaterial, Vector3 } from "three";
+import { type OpenFlat, type PlacedBed, type PlaceFrame, type PlacedFixture, MODEL_PER_METRE, linenAt } from "../layout/index.ts";
+import { lightField, FlatLight } from "./flat-light.ts";
+import { crossing, local, roomPlan, type Wall } from "./flat-plan.ts";
+import { FlatWalls, doors } from "./flat-walls.ts";
+import { fridgeDoor } from "./flat-kitchen.ts";
+import { boardWidth, tileWidth } from "./flat-surfaces.ts";
+
+const frame: PlaceFrame = {
+  layout: { scale: 1, room: [6, 3], rows: 2, hall: [-1, 1], hallRun: [-3, 3], stairX: -2 },
+  x: 1, z: 2, yaw: Math.PI / 2, levels: [0, 3], rings: [[[-3, -3], [3, -3], [3, 3], [-3, 3]]],
+  windows: [[0, -3], [0, 3]], party: [[[-3, 3], [3, 3]]],
+};
+const keeper: PlacedBed = { id: "one", at: [1, .6, 2], scale: 1 / MODEL_PER_METRE, heading: 0,
+  cover: { id: "one", width: 1.6, height: .6, length: 1.81, edge: 0, offset: 0 } };
+const floor = { frame, ceiling: 2.7, partitions: [
+  [[1, .75, -1], [1, .75, 1.5]], [[1, .75, 2.5], [1, .75, 5]],
+], passages: [{ bounds: [-2, 4, -1, 2], door: [1, 0, 2] }] } as const;
+function example(): OpenFlat {
+  return {
+    beds: [linenAt({ keeper, berths: [keeper], start: 475, replace: 600, habit: "make" }, 600)],
+    near: true, fixtures: [], floor: { frame, ceiling: floor.ceiling,
+      partitions: floor.partitions.map(([a, b]) => [[...a], [...b]]),
+      passages: floor.passages.map(p => ({ bounds: [...p.bounds], door: [...p.door] })) },
+  };
+}
+
+test("true widths and window locations survive the turn into a building plan", () => {
+  const plan = roomPlan(example())!;
+  assert.ok(boardWidth >= .07 && boardWidth <= .14);
+  assert.ok(tileWidth >= .15 && tileWidth <= .2);
+  assert.deepEqual(local(plan, [1, 0, 3]).map(v => Math.round(v * 100)), [100, 0]);
+  assert.equal(plan.walls.flatMap(w => w.windows).length, 1);
+  assert.equal(doors(plan.walls).length, 1);
+  assert.ok(Math.abs(doors(plan.walls)[0]!.length - 1) < .001);
+  assert.equal(roomPlan({ ...example(), floor: undefined }), undefined);
+});
+
+test("a wall opens only on the line to a resident, including intersections in reverse", () => {
+  const w: Wall = { start: [1, -3], along: [0, 1], length: 6, outer: false, windows: [], base: .73 };
+  assert.equal(crossing(w, [0, 0], [2, 2]), 4);
+  assert.equal(crossing(w, [2, 2], [0, 0]), 4);
+  assert.equal(crossing(w, [0, 0], [.8, 2]), -1);
+  assert.equal(crossing(w, [0, 4], [3, 4]), -1);
+  const plan = roomPlan(example())!, material = new RawShaderMaterial(), walls = new FlatWalls(plan, material);
+  const g = walls.mesh.geometry;
+  const overhead = g.drawRange.count;
+  walls.reveal([-2, 1], 1.6, [[-2, 2]]);
+  const full = g.drawRange.count;
+  assert.ok(full > overhead);
+  walls.reveal([-2, 1], 1.6, [[-2, -2]]);
+  assert.ok(g.drawRange.count < full);
+  walls.reveal([-2, 1], 1.6, [[-2, 2]]);
+  assert.equal(g.drawRange.count, full);
+  assert.ok(g.getAttribute("position").array.every(Number.isFinite));
+  g.dispose(); material.dispose();
+});
+
+test("the window lights its side, a lamp lights its pool, the sun selects only facing panes", () => {
+  const plan = roomPlan(example())!, { field } = lightField(plan);
+  const { data, width } = field.image;
+  assert.ok(data);
+  const at = (row: number, col: number, channel: number) => data[(row * width + col) * 4 + channel]!;
+  assert.ok(at(4, 48, 2) > 3 * at(86, 48, 2));
+  assert.ok(at(24, 48, 3) > 3 * at(24, 2, 3));
+  field.dispose();
+  const light = new FlatLight(plan);
+  light.update([0, 0], [1, .6, 0]);
+  assert.ok(light.panes[0]!.w > .9);
+  light.update([0, 0], [-1, .6, 0]);
+  assert.equal(light.panes[0]!.w, 0);
+  let releases = 0;
+  light.map.field.addEventListener("dispose", () => releases++);
+  light.dispose();
+  assert.equal(releases, 1);
+});
+
+test("the drawing follows the fridge hinge while the door is in use", () => {
+  const f: PlacedFixture = { name: "fridge", id: "k", at: [1, 0, 2], heading: Math.PI / 2, scale: [1, 1, 1] };
+  const material = new RawShaderMaterial(), door = fridgeDoor(f, material);
+  door.place();
+  const closed = door.mesh.matrixWorld.clone();
+  door.place(new Set(["k/off"]));
+  assert.ok(!closed.equals(door.mesh.matrixWorld));
+  assert.ok(new Vector3().applyMatrix4(closed).equals(new Vector3().applyMatrix4(door.mesh.matrixWorld)));
+  assert.ok(new Vector3(-.5, 0, 0).applyMatrix4(door.mesh.matrixWorld).z > 2.7);
+  door.mesh.geometry.dispose(); material.dispose();
+});
