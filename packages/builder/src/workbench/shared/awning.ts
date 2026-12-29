@@ -27,10 +27,10 @@ export function useShipShow(id: string): "ready" | "on" | "wait" | undefined {
   const word = React.useSyncExternalStore(watch, () => paneOf()?.dataset["ships"] ?? "", () => ""), cut = word.indexOf(" "), state = word.slice(0, cut);
   return word.slice(cut + 1) === id && (state === "ready" || state === "on" || state === "wait") ? state : undefined;
 }
-/** What the button of the show says: the year, for in the city's own year the rooms under the arena leave no place for water. */
+/** What the button of the show says, with its year, for in the city's own year the rooms under the arena leave no place for water; and what is known of it. */
 export const SHIP_SHOW = {
-  label: { ready: "Sea fight of the year 80", on: "Year 80, before the rooms under the arena", wait: "Sea fight of the year 80, from 8:45 to 15:15" },
-  hint: "Before the rooms under the arena were built, the arena was filled with water for ships",
+  label: { ready: "Ship battle, year 80", on: "Ship battle, year 80: on now", wait: "Ship battle, from 8:45 to 15:15" },
+  known: "Cassius Dio tells of ships that fought on water in this arena in the year 80, before the rooms under it were built. Suetonius puts the fight elsewhere. The depth, the ships and the course of the fight are our reading.",
 } as const;
 /** Starts the show; it ends by itself. */
 export function startShipShow(): void {

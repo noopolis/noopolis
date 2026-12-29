@@ -67,8 +67,9 @@ export function PlaceHub({ s, team, view, onView, showInterior, openSections }: 
         {canInterior && awning !== undefined
           && <button type="button" className="v33-place-inside v33-place-awning" onClick={toggleAwning}><Icon name="layers" /><span>{awning ? "Close awning" : "Open awning"}</span></button>}
         {canInterior && ships
-          && <button type="button" className="v33-place-inside v33-place-ships" disabled={ships !== "ready"} title={SHIP_SHOW.hint} onClick={startShipShow}><Icon name="ticket" /><span>{SHIP_SHOW.label[ships]}</span></button>}
+          && <button type="button" className="v33-place-inside v33-place-ships" disabled={ships !== "ready"} onClick={startShipShow}><Icon name="ticket" /><span>{SHIP_SHOW.label[ships]}</span></button>}
       </div>
+      {canInterior && ships && <p className="v33-place-known">{SHIP_SHOW.known}</p>}
       {chatAvailable && (
         <button type="button" className="v33-row" data-action="chat" data-id={team.id} data-v33-place-nav="chat">
           <i><Icon name="chat" /></i>

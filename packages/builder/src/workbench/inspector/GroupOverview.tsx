@@ -67,7 +67,7 @@ export function GroupOverview({ s, team, showInterior }: { s: Society; team: Tea
           <button type="button" className="button outline" onClick={toggleAwning}><Icon name="layers" /><span>{awning ? "Close awning" : "Open awning"}</span></button>
         )}
         {canInterior && ships && (
-          <button type="button" className="button outline" disabled={ships !== "ready"} title={SHIP_SHOW.hint} onClick={startShipShow}><Icon name="ticket" /><span>{SHIP_SHOW.label[ships]}</span></button>
+          <button type="button" className="button outline" disabled={ships !== "ready"} title={SHIP_SHOW.known} onClick={startShipShow}><Icon name="ticket" /><span>{SHIP_SHOW.label[ships]}</span></button>
         )}
         <Action action="focus" label="Focus on it" icon="fit" className="button outline" id={team.id} canvas />
         {chatAvailable && <Action action="chat" label="Chat" icon="chat" className="button outline" id={team.id} />}
