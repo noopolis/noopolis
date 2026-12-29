@@ -1,8 +1,10 @@
 // Near variants share the register palette, one instance stream per mesh. A single cutout
 // card covers all species and both distant bands, including while a near GLB is loading.
+import { renderLook } from "../../../core/index.ts";
 import type { LeafStage } from "../layout/city-tree-plan.ts";
 import { TREE_FORMS, type TreeKind } from "../layout/city-tree-species.ts";
 import { treeAsset, TREE_CARD } from "../../../shared/three/index.ts";
+import { leafSprays } from "./city-tree-sprays.ts";
 
 export type TreeLod = "near" | "far";
 export type DrawnKind = Exclude<TreeKind, "unknown">;
@@ -41,15 +43,19 @@ function branches(kind: DrawnKind, mesh: Mesh, stage: LeafStage, slim: boolean):
     out[at++] = slot ? -shade : u;
     out[at++] = bark ? 0 : u ? 2 + mesh.fields[i * 4 + 3]! : 1;
   }
-  return out.subarray(0, at);
+  return out.slice(0, at);
 }
 
 const cache = new Map<string, Float32Array>();
 export function treeModel(kind: DrawnKind, stage: LeafStage, lod: TreeLod, variant: number, slim = false): Float32Array {
   const asset = lod === "near" && treeAsset(kind, variant);
   if (!asset) return TREE_CARD;
-  const key = kind + "/" + stage + "/" + variant + (slim ? "/slim" : "");
+  const detailed = renderLook() === "detailed", key = kind + "/" + stage + "/" + variant + (slim ? "/slim" : "") + (detailed ? "/sprays" : "");
   let model = cache.get(key);
-  if (!model) cache.set(key, model = branches(kind, asset, stage, slim));
+  if (!model) {
+    model = branches(kind, asset, stage, slim);
+    if (detailed && stage !== "bare") leafSprays(kind, model);
+    cache.set(key, model);
+  }
   return model;
 }

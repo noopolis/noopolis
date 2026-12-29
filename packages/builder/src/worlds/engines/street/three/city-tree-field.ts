@@ -18,6 +18,8 @@ const STAGES: readonly LeafStage[] = ["bare", "sparse", "full"];
 // city-map-bake-tree-models.ts writes two views per variant followed by the species leaf mask.
 const kinds = TREE_KINDS.filter(kind => kind !== "unknown");
 const layers = TREE_VARIANTS * 2 + 1;
+// Only these kinds have a leaf of their own in the atlas. The sprays of the others take the elm's.
+const OWN_LEAF: ReadonlySet<string> = new Set(["elm", "plane", "linden", "maple", "blossom"]);
 
 const packed = ([r, g, b]: readonly number[]): number =>
   Math.round(Math.max(0, Math.min(1, r!)) * 255) * 65536 + Math.round(Math.max(0, Math.min(1, g!)) * 255) * 256 + Math.round(Math.max(0, Math.min(1, b!)) * 255);
@@ -32,7 +34,7 @@ export function treeInstance(tree: PlantedTree, day: number, out: Float32Array, 
   out.set([tree.x, tree.y, tree.z, tree.height, tree.turn[0], tree.turn[1], tree.width, leaf[0]!, leaf[1]!, leaf[2]!, TREE_ROOM,
     tree.width / form.width, tree.trunk / form.trunk, form.trunk, tree.lean[0], tree.lean[1],
     packed(treeColor(form.bark[0]).map((c, i) => c * tree.tint[i]! * .96)), packed(treeColor(form.bark[1])), blossom ? packed(blossom) : leafColor,
-    packed(TWIG.map((c, i) => c * (.9 + .1 * tree.tint[i]!))), leafColor, base + layers - 1, 0, 0,
+    packed(TWIG.map((c, i) => c * (.9 + .1 * tree.tint[i]!))), leafColor, (OWN_LEAF.has(tree.kind) ? base : 0) + layers - 1, 0, 0,
     tree.density, base + tree.variant * 2, STAGES.indexOf(state.stage), 0], at);
   return state.stage;
 }
