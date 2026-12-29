@@ -12,7 +12,10 @@ export function stoneLightProbe(spill: string) {
           vOwn=at; skyWorld=vec3(0.); vNormal=vOwnNormal=vec3(1.,0.,0.);
           vOpen=openness; vKind=ivec2(finish,7); skyCoord=sunShadowCoord=vec4(0.);
         }`;
-  const shader = stoneFragmentShader.replace("void main(){", spill + `
+  // Compare the beam itself on plaster, without confusing rain streaks on the wall for a light stripe.
+  const shader = stoneFragmentShader.replace("vec3 flood=FLOODLIGHT", `
+    if(kind==PLASTER){fragColor=vec4(vec3(power),1.);return;}
+    vec3 flood=FLOODLIGHT`).replace("void main(){", spill + `
         void main(){
           if(vKind.x<0){fragColor=vec4(squareSpill(vec3(.05,.07,.17),vec3(.5),vOwn.xz,nightGlow,vOpen),1.);return;}
         `);
