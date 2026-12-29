@@ -44,7 +44,7 @@ export interface FlowVehiclePose {
 }
 
 const AMBER_TICKS = 1;
-const ROAD_FLOW_MODES = ["car", "van", "taxi"] as const;
+export const ROAD_FLOW_MODES = ["car", "van", "taxi"] as const;
 
 const wrap = (value: number, mod: number): number => ((value % mod) + mod) % mod;
 
@@ -243,7 +243,7 @@ export function sampleRoadRoute(
 const lastCounts = new WeakMap<readonly ViewRoadRoute[], Map<string, Int32Array>>();
 
 // Splits `count` vehicles over the routes in proportion to their length, by largest remainder.
-function routeCounts(routes: readonly ViewRoadRoute[], totalLength: number, count: number): Int32Array {
+export function routeCounts(routes: readonly ViewRoadRoute[], totalLength: number, count: number): Int32Array {
   let known = lastCounts.get(routes);
   if (!known) lastCounts.set(routes, (known = new Map()));
   const key = `${totalLength}|${count}`;
@@ -276,6 +276,12 @@ const MODE_SPEED_FACTOR: Readonly<Record<"car" | "van" | "taxi", number>> = {
   taxi: 5.5,
 };
 
+/** Where the first slot of a route's flow vehicles of one kind lies (0 to 1) and the pace they share, units a tick. */
+export function flowPace(seed: string, route: ViewRoadRoute, mode: (typeof ROAD_FLOW_MODES)[number], scale: number): { basePhase: number; speed: number } {
+  const rand = seededRng(mixSeed(hashString(seed || "noopolis"), route.index, ROAD_FLOW_MODES.indexOf(mode) + 11)), basePhase = rand();
+  return { basePhase, speed: MODE_SPEED_FACTOR[mode] * scale * (0.9 + rand() * 0.2) };
+}
+
 /**
  * Places unrecorded moving cohort road vehicles strictly from the session's `flows.byProfile` counts
  * minus already-recorded moving vehicles, along the session's directed road routes with live signal queuing.
@@ -297,7 +303,6 @@ export function visibleFlowVehicles(
 ): FlowVehiclePose[] {
   if (!flowsByProfile || !routes.length || totalLength <= 0) return [];
   const [minX, maxX, minZ, maxZ] = bounds;
-  const seedHash = hashString(seed || "noopolis");
   const out: FlowVehiclePose[] = [];
   // How tightly a queue packs follows how many flow vehicles of every kind share the route.
   const modeCounts = ROAD_FLOW_MODES.map((mode) => {
@@ -315,15 +320,12 @@ export function visibleFlowVehicles(
 
     const counts = modeCounts[mIdx]!;
 
-    const baseSpeed = MODE_SPEED_FACTOR[mode] * scale;
     for (let r = 0; r < routes.length; r++) {
       const count = counts[r]!;
       if (count <= 0) continue;
       const route = routes[r]!;
       if (route.maxX < minX - 6 || route.minX > maxX + 6 || route.maxZ < minZ - 6 || route.minZ > maxZ + 6) continue;
-      const rand = seededRng(mixSeed(seedHash, route.index, mIdx + 11));
-      const basePhase = rand();
-      const speed = baseSpeed * (0.9 + rand() * 0.2);
+      const { basePhase, speed } = flowPace(seed, route, mode, scale);
       const density = modeCounts.reduce((n, c) => n + (c?.[r] ?? 0), 0) / route.length;
       for (let k = 0; k < count; k++) {
         // Each vehicle keeps its own slot whatever the count: the golden-ratio sequence spreads any number of

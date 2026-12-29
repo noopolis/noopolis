@@ -6,6 +6,7 @@ import { project } from "./vitest.shared.ts";
 // them nightly. CI also targets edited Node suites and affected city scenarios.
 export const nightlyOnly = [
   ...cityScenarios,
+  "packages/builder/src/worlds/engines/street/layout/street-accident-plan-cities.test.ts",
   "packages/builder/src/worlds/engines/street/view/city-moments-session.test.ts",
   "packages/builder/src/worlds/engines/street/view/station-board-trains.test.ts",
   "packages/builder/scripts/city-verify.test.ts",
