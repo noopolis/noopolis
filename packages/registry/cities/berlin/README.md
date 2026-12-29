@@ -15,10 +15,12 @@ found there by their shape and drawn as clean standard ones; what is neither a s
 or bicycle stands at a place is filled in. Signs show the pictures of their number in the traffic code. Every crossing
 has a post with the names of two of its streets, where the survey measured one, else on a lamp or by the kerb. Bicycle
 stands the survey does not hold and glass containers are OpenStreetMap's. Where the survey leaves a hole (streets
-rebuilt since, building sites), the map's own carriageways and pavements lie under it with the same paving. Trees of
-the map that would stand in a real lane move to the pavement beside it. Unter den Linden between Friedrichstraße and
-Charlottenstraße was rebuilt after the survey: its kerbs are read off the orthophoto (`city-map-traced.json` beside the
-scripts).
+rebuilt since, building sites), the map's own carriageways and pavements lie under it, paved as OpenStreetMap says.
+Streets the survey saw as asphalt have setts where OpenStreetMap has them today, and so have its squares; the few
+pieces that photos show as asphalt are listed in `city-map-bake-survey-surfaces.ts`. The slabs of the Bebelplatz and
+the ground round the opera are read off the orthophoto. Trees of the map that would stand in a real lane move to the
+pavement beside it. Unter den Linden between Friedrichstraße and Charlottenstraße was rebuilt after the survey: its
+kerbs are read off the orthophoto too (`city-map-traced.json` beside the scripts).
 
 The lawns, beds, paths and trees of churchyards, parks and courtyards are traced from the same orthophoto with the
 height models of the ground and of the surface, the green areas and the register of buildings (ALKIS), all from the
