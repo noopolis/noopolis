@@ -11,7 +11,7 @@ import { renderLook } from "../../core/index.ts";
 import type { AxisView } from "./axis-camera.ts";
 import type { SceneLighting } from "./scene-frame.ts";
 import { limitCourt } from "./doral-textures.ts";
-import { hallExits } from "./doral-exits.ts";
+import { foyerFloor, hallExits } from "./doral-exits.ts";
 import { joinSmall } from "./doral-part-pieces.ts";
 import {
   applyFilmicPbr, buildClubhouseGlassTex, buildGlassReflectionEnv, buildInteriorPmrem, buildMiamiPmrem,
@@ -335,12 +335,7 @@ export class VenueGlbLayer {
           inst.traverse((node) => { if (node instanceof Mesh && !Array.isArray(node.material) && (node.material as Material).name === "Welcome_Card_Plants") this.flowers.push(node); });
         }
         if (asset.key === "plenary") inst.add(hallExits());
-        if (asset.key === HALL_OUTSIDE) {
-          // The north foyer is outside the finished chamber, inside the outer shell.
-          const floor = new Mesh(new BoxGeometry(61.6, .08, 29.8), new MeshStandardMaterial({ color: 0xb9a893 }));
-          floor.position.set(60.8, .006, 185.35);
-          inst.add(floor);
-        }
+        if (asset.key === HALL_OUTSIDE) inst.add(foyerFloor());
         targetRoot.add(inst);
       }
       zone.readyCount++;

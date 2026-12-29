@@ -46,3 +46,21 @@ export function hallExits(): Mesh {
   doors.name = "Plenary double doors and exit signs";
   return doors;
 }
+
+/** Tile the entire floor visible through the glazed foyer, up to the rear wall of the ballroom. */
+export function foyerFloor(): Mesh {
+  const tiles: BoxGeometry[] = [];
+  for (const [left, right, start, end] of [[29.5, 93.6, 170.4, 181.9], [29.8, 91.7, 181.9, 188.2],
+    [11, 103.8, 188.2, 253.8], [91.7, 109.7, 185.3, 188.2], [103.8, 109.7, 188.2, 240]] as const) {
+    for (let x = left; x < right; x += 2.4) {
+      const w = Math.min(2.4, right - x);
+      const tile = new BoxGeometry(w, .08, end - start).translate(x + w / 2, .006, (start + end) / 2);
+      const ink = new Color(Math.round((x - left) / 2.4) % 2 ? 0xb9a893 : 0xb4a38e);
+      const colors = new Float32BufferAttribute(new Float32Array(tile.getAttribute("position").count * 3), 3);
+      for (let i = 0; i < colors.count; i++) colors.setXYZ(i, ink.r, ink.g, ink.b);
+      tile.setAttribute("color", colors);
+      tiles.push(tile);
+    }
+  }
+  return new Mesh(joined(tiles), new MeshBasicMaterial({ vertexColors: true }));
+}

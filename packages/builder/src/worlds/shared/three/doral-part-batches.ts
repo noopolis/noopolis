@@ -103,7 +103,6 @@ export class DoralPartBatches {
       this.lit.subVectors(sun.position, sun.target.position); this.litAt.copy(sun.target.position);
       for (const [key, { casts }] of this.batches) {
         fill(casts, this.stands.filter((stand) => stand.shown && this.caster(stand) === key));
-        for (const { mesh } of casts) if (mesh instanceof InstancedMesh && mesh.count) mesh.computeBoundingSphere();
       }
       this.group.updateWorldMatrix(true, false);
       this.group.matrixWorld.decompose(this.castGroup.position, this.castGroup.quaternion, this.castGroup.scale);

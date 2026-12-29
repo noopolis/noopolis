@@ -141,15 +141,15 @@ export class DoralSceneHost {
   }
 
   renderSky(active: boolean | undefined, view: AxisView, reach: number, lighting: SceneLighting, opened?: string | null, wet = 0): void {
-    if (!active || this.disposed || !entranceInView(view, opened)) return;
+    if (!active || this.disposed || this.indoors || !entranceInView(view, opened)) return;
     this.ensure(view);
     this.layer?.renderSky(view, reach, lighting, opened, wet);
   }
 
   render(active: boolean | undefined, view: AxisView, reach: number, lighting: SceneLighting, clock: number, opened?: string | null, wet = 0, finishedCars?: ReadonlySet<StreetCarPlacement>): void {
     if (!active || this.disposed || this.indoors) return;
-    // On the ground they come after the first view of the entrance, so they never hold it up.
-    if (!opened && (this.aerial || aerialInView(view) || !entranceInView(view) || this.layer?.ready())) {
+    // A first visit away from the gate may cull some of its parts. Do not wait for those to load the pool.
+    if (!opened && (this.aerial || aerialInView(view) || !entranceInView(view) || this.layer && (this.layer.ready() || !this.layer.pending()))) {
       this.ensureAerial(view.w < 640);
       this.aerial?.render(view, reach, lighting, opened, finishedCars, clock);
     }

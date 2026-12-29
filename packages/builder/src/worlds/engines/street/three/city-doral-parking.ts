@@ -10,11 +10,10 @@ export function drawDoralCarParks(
   sq: readonly [number, number, number, number],
 ): void {
   const yPaint = GROUND_Y + 0.024;
-  // Subtle darker worn asphalt wheel-track bands along the main parking aisles & NW 87th Ave travel lanes.
+  // Subtle darker worn asphalt wheel-track bands along NW 87th Ave travel lanes.
   // Clipped cleanly north of the small retention lake (z <= 25.0, lake starts at z=32.4) so nothing crosses water!
   const wearCol = rgb("#7e7d78");
   const wearBands: readonly (readonly [number, number, number, number])[] = [
-    [-108.5, -106.5, -12, 25], [-99.8, -97.8, -12, 26], [-91.0, -89.0, -12, 28],
     [-82.4, -81.0, -40, 128], [-78.8, -77.4, -40, 128],
   ];
   for (const [wx0, wx1, wz0, wz1] of wearBands) {

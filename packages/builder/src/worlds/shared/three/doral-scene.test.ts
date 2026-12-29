@@ -1,8 +1,11 @@
-import { expect, test } from "vitest";
-import { Texture, Vector3, type TextureLoader, type WebGLRenderer } from "three";
+import { readFileSync } from "node:fs";
+import { expect, test, vi } from "vitest";
+import { Raycaster, Texture, Vector3, type TextureLoader, type WebGLRenderer } from "three";
 import { DoralAerialGround } from "./doral-aerial-ground.ts";
+import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
+import { DoralEntranceLayer } from "./doral-entrance-layer.ts";
 import { DoralSceneHost } from "./doral-entrance-host.ts";
-import { hallExits } from "./doral-exits.ts";
+import { foyerFloor, hallExits } from "./doral-exits.ts";
 import { VenueGlbLayer } from "./venue-glb-layer.ts";
 import { hallSpot } from "./venue-zones.ts";
 import type { AxisView } from "./axis-camera.ts";
@@ -61,4 +64,30 @@ test("progress queries cannot consume the last entrance repaint while the clock 
   host.begin();
   expect(host.pending()).toBe(false);
   host.dispose();
+});
+
+test("the sightline from the foyer to the rear wall has continuous indoor flooring", () => {
+  const floor = foyerFloor(), down = new Vector3(0, -1, 0);
+  for (let z = 171; z < 254; z++) {
+    const ray = new Raycaster(new Vector3(60.88, 1.6, z), down);
+    expect(ray.intersectObject(floor).length).toBeGreaterThan(0);
+  }
+  floor.geometry.dispose();
+});
+
+test("a stationary entrance shares one level per part across stands and shadows", () => {
+  const support = vi.spyOn(KTX2Loader.prototype, "detectSupport").mockReturnThis();
+  try {
+    const layer = new DoralEntranceLayer({} as WebGLRenderer, 800);
+    try {
+      layer["manifest"] = JSON.parse(readFileSync(new URL("../../../../public/doral-scene/manifest.json", import.meta.url), "utf8"));
+      layer["activeLoads"] = 3; // Keep the queue on the page without starting requests.
+      layer["eyeMetres"].set(25.5, 1.75, 1.8);
+      for (let frame = 0; frame < 3; frame++) layer["updateLods"](Math.hypot(25.5, 1.8));
+      const requests = layer["pendingQueue"].map(({ part }) => part);
+      expect(requests.length).toBeGreaterThanOrEqual(16);
+      expect(requests.length).toBe(new Set(requests).size);
+      expect(layer.pending()).toBe(true);
+    } finally { layer.dispose(); }
+  } finally { support.mockRestore(); }
 });

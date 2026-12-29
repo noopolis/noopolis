@@ -18,7 +18,7 @@ import {
 import { DoralLightingRig, syncPbrCamera } from "./doral-entrance-lighting.ts";
 import { extractDoralGiCarrier, syncDoralGiUniforms } from "./doral-gi-lightmap.ts";
 import { softenLeafEdges } from "./doral-palm-crowns.ts";
-import { DoralPartBatches, castLods, type Stand } from "./doral-part-batches.ts";
+import { DoralPartBatches, type Stand } from "./doral-part-batches.ts";
 import { doralPart } from "./doral-part-pieces.ts";
 import { DoralSitePalms } from "./doral-site-palms.ts";
 import { addLawnBlades, showLawnBlades } from "./doral-lawn-blades.ts";
@@ -296,10 +296,13 @@ export class DoralEntranceLayer {
     const info = this.manifest?.parts[spec.part];
     if (!info) return null;
     const prev = state.currentLod;
-    let want: DoralLod = effective <= spec.nearDist + (prev === "near" ? HYSTERESIS_M : 0) ? "near"
-      : effective <= spec.midDist + (prev === "mid" ? HYSTERESIS_M : 0) ? "mid" : "far";
+    const palm = spec.part.includes("palm"), vehicle = VEHICLE_PART.test(spec.part);
+    // Keep fine carving for a close look. A whole row shares its nearest tree's level.
+    const near = palm ? 4 : spec.part === "doral-arrival-houses" ? 36 : 17;
+    const mid = palm ? 12 : vehicle ? 18 : spec.part === "doral-hedge" ? 28 : 74;
+    let want: DoralLod = effective <= Math.min(spec.nearDist, near) + (prev === "near" ? HYSTERESIS_M : 0) ? "near"
+      : effective <= Math.min(spec.midDist, mid) + (prev === "mid" ? HYSTERESIS_M : 0) ? "mid" : "far";
     if (this.isPhone && spec.phoneMaxLod && LOD_RANK[want] > LOD_RANK[spec.phoneMaxLod]) want = spec.phoneMaxLod;
-    if (effective > 95 && info.lods.far && spec.part.includes("palm")) return "far";
     if (info.lods[want]) return want;
     if (want === "near") return info.lods.mid ? "mid" : info.lods.far ? "far" : null;
     if (want === "mid") return info.lods.near ? "near" : info.lods.far ? "far" : null;
@@ -307,16 +310,16 @@ export class DoralEntranceLayer {
   }
 
   private updateLods(centerDistM: number): void {
-    // Complete one small copy of each entrance part before refining any one of them.
-    const first = centerDistM < 100 && !this.ready();
+    // Choose once across all copies, including the shadow. A paused visit never needs a second file per part.
+    const levels = new Map<string, DoralLod>();
     for (const state of this.placements) {
-      const { part } = state.spec;
-      const want = first ? this.manifest!.parts[part]?.firstView : this.desiredLod(state, centerDistM);
-      // The painted horizon ring is for eyes near the ground: from 18 m up the air picture shows the land itself.
-      if (!want || (state.spec.key === "horizon" && this.eyeMetres.y > 18)) { this.batches.set(state, state.batch, false); continue; }
-      this.batches.set(state, state.batch, true);
-      const caster = !first && state.spec.shadowCaster && castLods(state.spec.part).find((lod) => this.manifest!.parts[state.spec.part]!.lods[lod]);
-      if (caster) this.enqueue(state.spec.part, caster, 40 + this.distOf(state.spec));
+      const part = state.spec.part, requested = this.desiredLod(state, centerDistM), prev = levels.get(part);
+      this.batches.set(state, state.batch, !!requested && (state.spec.key !== "horizon" || this.eyeMetres.y <= 18));
+      if (state.shown && requested && (!prev || LOD_RANK[requested] > LOD_RANK[prev])) levels.set(part, requested);
+    }
+    for (const state of this.placements) {
+      const part = state.spec.part, want = levels.get(part);
+      if (!want || !state.shown) continue;
       if (state.currentLod === want) continue;
       const cacheKey = `${state.spec.part}:${want}`;
       if (this.batches.has(cacheKey)) { this.mount(state, want); continue; }
@@ -326,7 +329,10 @@ export class DoralEntranceLayer {
       }
       if (!this.inFlight.has(cacheKey)) this.enqueue(state.spec.part, want, this.distOf(state.spec));
     }
-    if (!first) this.sitePalms.sync((part) => this.batches.pieces(`${part}:mid`) ?? void this.enqueue(part, "mid", 30));
+    this.sitePalms.sync((part) => {
+      const lod = levels.get(part) ?? "far";
+      return this.batches.pieces(`${part}:${lod}`) ?? void this.enqueue(part, lod, 30);
+    });
     this.pumpQueue();
   }
 
@@ -370,21 +376,12 @@ export class DoralEntranceLayer {
       if (this.disposed) return;
       const sample = this.placements.find((p) => p.spec.part === part)?.spec;
       const giPair = extractDoralGiCarrier(gltf.scene);
-      if (part === "doral-arrival-details" && (lod === "near" || this.isPhone)) addLawnBlades(gltf.scene);
+      if (part === "doral-arrival-details") addLawnBlades(gltf.scene);
       refineDoralPartMaterials(gltf.scene, part, sample?.shadowCaster ?? true, sample?.shadowReceiver ?? true, this.matCtx, giPair);
       if (/palm/.test(part) && lod !== "far") softenLeafEdges(gltf.scene);
       const drawn = this.batches.add(key, part, doralPart(gltf.scene, VEHICLE_PART.test(part)));
-      const prevShadow = this.renderer.shadowMap.enabled;
-      const prevType = this.renderer.shadowMap.type;
-      this.renderer.shadowMap.enabled = true;
-      this.renderer.shadowMap.type = PCFShadowMap;
-      const compileP = this.renderer.compileAsync(drawn.home, this.pbrCamera, this.scene).catch(() => {});
-      this.renderer.shadowMap.enabled = prevShadow;
-      this.renderer.shadowMap.type = prevType;
-      await compileP;
-      if (this.disposed) return;
       drawn.ready();
-      if (this.manifest?.parts[part]?.firstView) this.loaded.add(part);
+      if (this.manifest?.parts[part]?.firstView && sample) this.loaded.add(part);
       // It fills empty places only: the next frame gives every other stand the level of its distance.
       for (const state of this.placements) if (state.spec.part === part && !state.batch) this.mount(state, lod);
       this.needsRepaint = true;
