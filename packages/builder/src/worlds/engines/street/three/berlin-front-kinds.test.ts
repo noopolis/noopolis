@@ -50,19 +50,24 @@ describe("Berlin fronts a street photo has shown", () => {
 
   it("meets the surveyed cornices and storeys on the four sides of the Gendarmenmarkt", () => {
     // At the nearest corner of each street wall, in metres above the pavement. Rear additions keep their own roofs.
-    const sides = [
-      { normal: [1, -.105], houses: [[3230, 21.3, 6], [3254, 21.1, 6], [3256, 21, 6], [3259, 20.6, 5], [3294, 18.8, 3], [3307, 19.5, 5]] },
-      { normal: [-1, .105], houses: [[3654, 21, 6], [3655, 19.3, 5], [3659, 20.8, 6]] },
-      { normal: [-.105, -1], houses: [[3271, 20, 5], [3273, 20.7, 5], [3276, 20.5, 5], [3280, 22.1, 6]] },
-      { normal: [.105, 1], houses: [[3652, 20.7, 6]] },
+    // Ring edges along the street. Measure recessed fronts too, not just the nearest corner.
+    const fronts = [
+      [3230, 21.3, 6, [6, 7]], [3254, 21.1, 6, [2]], [3256, 21.05, 6, [1, 2]],
+      [3259, 20.55, 5, [7, 10, 11, 13, 14, 15]], [3294, 18.8, 5, [14]], [3307, 19.5, 5, [5, 6, 7]],
+      [3654, 21.05, 6, [20, 29]], [3655, 19.3, 5, [0, 1, 2, 3]], [3659, 20.7, 6, [1, 2, 3, 4]],
+      [3271, 20, 6, [0]], [3273, 20.7, 5, [2]], [3276, 20.45, 5, [2, 4]], [3280, 22.1, 6, [18, 19]],
+      [3652, 20.7, 6, [20]],
     ] as const;
-    for (const { normal: [u, v], houses } of sides) for (const [index, eave, floors] of houses) {
-      const house = roofed.buildings[index]!, shell = shellOf(house, house, "berlin");
-      const depth = ([x, z]: Point2) => x * u + z * v;
-      const front = house.rings[0]!.filter((p) => heightAt(shell, ...p) > shell.floor + 5);
-      const nearest = front.reduce((a, b) => depth(a) < depth(b) ? a : b);
-      const height = (heightAt(shell, ...nearest) - shell.floor) * CITY_UNIT;
-      expect(Math.abs(height - eave), String(index)).toBeLessThan(.45);
+    for (const [index, eave, floors, edges] of fronts) {
+      const house = roofed.buildings[index]!, shell = shellOf(house, house, "berlin"), ring = house.rings[0]!;
+      for (const j of edges) {
+        const [x, z] = ring[j]!, [u, v] = ring[(j + 1) % ring.length]!;
+        const steps = Math.ceil(Math.hypot(u - x, v - z) * CITY_UNIT);
+        for (let k = 0; k <= steps; k++) {
+          const height = (heightAt(shell, x + (u - x) * k / steps, z + (v - z) * k / steps) - shell.floor) * CITY_UNIT;
+          expect(Math.abs(height - eave), `${index} edge ${j} at ${k}/${steps}`).toBeLessThan(.3);
+        }
+      }
       // Three west and south houses already have a roof across one or two courts.
       const covered = index === 3655 ? 1 : index === 3652 || index === 3654 ? 2 : 0;
       expect(house.rings).toEqual(map.buildings[index]!.rings.filter((_, i) => i === 0 || i > covered));
