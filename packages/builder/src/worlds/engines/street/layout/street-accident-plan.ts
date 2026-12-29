@@ -1,0 +1,137 @@
+// Which cars of the real traffic have an accident on a day: the table of the city says how many are due, when and of
+// which kind (city-accidents.ts). Near that moment the planner looks for two cars that one mistake of one driver brings
+// together, and works out the crash itself (car-crash.ts). Moving cars follow the clock alone, so it can look ahead, and
+// the same seed always gives the same accidents. Where no cars fit there is none: nothing is ever placed by hand.
+import { CITY_UNIT } from "@noopolis/model";
+import { crash, roadVehicleSize, type CarBody, type Crash, type CrashInput } from "../../../shared/layout/index.ts";
+import { accidentDice, accidentsPerDay, accidentWishes, type AccidentKind, type AccidentRates, type AccidentWish } from "./city-accidents.ts";
+import { flowCars, flowPlace, type FlowCar, type FlowPlace } from "./street-flow-cars.ts";
+import { visibleParkedPoses, type RoadTrafficSnapshot, type ViewRoadTraffic } from "./street-traffic-placement.ts";
+
+export type AccidentMistake = "looked away" | "braked late" | "misjudged the gap" | "failed to yield" | "missed the car beside" | "lost the line";
+export interface PlannedAccident {
+  readonly kind: AccidentKind;
+  readonly mistake: AccidentMistake;
+  /** The tick at which the first car leaves its usual way, and at which it hits. */
+  readonly tick: number; readonly contact: number;
+  /** Who drives into whom: ids of flow or parked vehicles, the one that made the mistake first. */
+  readonly cars: readonly string[];
+  /** What the crash is worked out from, in metres around `at` (world units), x east and z south; time 0 is `tick`. */
+  readonly at: readonly [x: number, z: number]; readonly input: CrashInput; readonly crash: Crash;
+}
+export interface AccidentStreets {
+  readonly view: ViewRoadTraffic; readonly rates: AccidentRates; readonly seed: string; readonly scale: number; readonly tickSeconds: number;
+  /** How many vehicles of each kind are out at a tick, and which stand parked. */
+  readonly out: (tick: number) => Readonly<Record<string, number>>; readonly parked?: (tick: number) => RoadTrafficSnapshot["parkedAt"];
+}
+
+const NEAR = 60, SEARCH = 900, SLOW = 3;
+const WORLD = [-Infinity, Infinity, -Infinity, Infinity] as const;
+const MASS = { car: 1350, taxi: 1500, van: 2300 } as const;
+const bodies = new Map<string, CarBody>();
+/** The body of a road vehicle in a crash, the same in every look. */
+export function roadCarBody(mode: "car" | "van" | "taxi"): CarBody {
+  const { length, width } = roadVehicleSize(mode), known = bodies.get(mode) ?? { half: width / 2, nose: length / 2, tail: -length / 2, mass: MASS[mode], axles: [length * .29, length * -.31] as const, track: width * .84 };
+  bodies.set(mode, known);
+  return known;
+}
+
+/** The ground (km2) the streets of a view cover: every square of 100 m with a road in it. */
+export function streetsKm2(view: ViewRoadTraffic): number {
+  const cell = 100 / CITY_UNIT, cells = new Set<string>();
+  for (const { points } of view.routes) for (let i = 0; i < points.length; i += 2) cells.add(`${Math.floor(points[i]! / cell)},${Math.floor(points[i + 1]! / cell)}`);
+  return cells.size * .01;
+}
+
+/** A vehicle at one moment, metres: `h` its heading from x towards z, `speed` metres a second. */
+interface Car extends FlowPlace { readonly id: string; readonly mode: FlowCar["mode"]; readonly route: number; readonly speed: number }
+/** Cars that one mistake brings together: the one that makes it first, how far it turns off its line and how fast it goes. */
+interface Meeting { readonly cars: readonly Car[]; readonly post?: readonly [number, number]; readonly mistake: AccidentMistake; readonly turn?: number; readonly brakes?: number; readonly pace?: number }
+
+/** Where a place lies from a car: ahead and to its right (x east, z south), metres. */
+const from = (car: Car, x: number, z: number): [ahead: number, right: number] => {
+  const c = Math.cos(car.heading), s = Math.sin(car.heading), dx = x - car.x, dz = z - car.z;
+  return [dx * c + dz * s, dz * c - dx * s];
+};
+const long = (car: Car): number => roadCarBody(car.mode).nose, wide = (car: Car): number => roadCarBody(car.mode).half;
+
+/** Turned a little off its line, does the car meet a place `ahead` and `right` of it? By how much it turns, or nothing. */
+const drift = (ahead: number, right: number): number | undefined => { const turn = Math.atan2(right, ahead); return Math.abs(turn) > .03 && Math.abs(turn) < .24 ? turn : undefined; };
+
+/** The first meeting of a kind among the cars of a moment. */
+function meeting(kind: AccidentKind, moving: readonly Car[], parked: readonly Car[], posts: ViewRoadTraffic["signals"], dice: () => number): Meeting | undefined {
+  const start = Math.floor(dice() * moving.length);
+  for (let n = 0; n < moving.length; n++) {
+    const car = moving[(start + n) % moving.length]!;
+    if (car.speed < SLOW) continue;
+    if (kind === "single") {
+      for (const { poleAt: [px, , pz] } of posts) {
+        const [ahead, right] = from(car, px * CITY_UNIT, pz * CITY_UNIT), gap = ahead - long(car);
+        if (gap < 3 || gap > car.speed * 2.5) continue;
+        const turn = drift(ahead, right);
+        if (turn !== undefined) return { cars: [car], post: [px * CITY_UNIT, pz * CITY_UNIT], mistake: "lost the line", turn, brakes: gap / car.speed - dice() * .5 };
+      }
+      continue;
+    }
+    for (const other of kind === "parked" ? parked : moving) {
+      if (other === car || Math.abs(other.x - car.x) > NEAR || Math.abs(other.z - car.z) > NEAR) continue;
+      const [ahead, right] = from(car, other.x, other.z), way = Math.cos(other.heading - car.heading), gap = ahead - long(car) - long(other), late = gap / car.speed;
+      if (kind === "rear") {
+        // The car ahead stands or crawls, and the driver behind looks up too late.
+        if (way > .96 && Math.abs(right) < wide(car) && other.speed < car.speed * .5 && late > .3 && late < 2.5) return { cars: [car, other], mistake: dice() < .6 ? "looked away" : "braked late", brakes: gap / (car.speed - other.speed) - dice() * .35 };
+      } else if (kind === "parked") {
+        if (late < .3 || late > 2.5 || Math.abs(right) < 1) continue;
+        const turn = drift(ahead, right - Math.sign(right) * wide(other) * .8);
+        if (turn !== undefined) return { cars: [car, other], mistake: dice() < .5 ? "looked away" : "misjudged the gap", turn, brakes: late };
+      } else if (kind === "side") {
+        const apart = Math.abs(right) - wide(car) - wide(other);
+        if (way > .97 && other.speed > SLOW && Math.abs(ahead) < 4 && apart > .3 && apart < 2.6) return { cars: [car, other], mistake: "missed the car beside", turn: Math.sign(right) * .12 };
+      } else if (kind === "crossing" && Math.abs(way) < .75 && other.speed > SLOW) {
+        // Both reach the place where their ways cross at almost the same moment: the one who should wait does not.
+        const sin = Math.sin(other.heading - car.heading), mine = ahead - right * way / sin, theirs = -right / sin;
+        const a = (mine - long(car)) / car.speed, b = theirs / other.speed;
+        if (a > .3 && b > .3 && a < 2.5 && b < 2.5 && Math.abs(a - b) < .8) return { cars: [car, other], mistake: "failed to yield", pace: Math.max(.75, Math.min(1.3, a / b)) };
+      }
+    }
+  }
+  return undefined;
+}
+
+/** What the crash is worked out from. A crash counts its headings from z towards x. */
+function setup({ cars, post, turn = 0, brakes, pace = 1 }: Meeting, [x, z]: readonly [number, number], seed: number): CrashInput {
+  return { seed, cars: cars.map((car, i) => ({ body: roadCarBody(car.mode), at: [car.x - x, car.z - z] as const, heading: Math.PI / 2 - car.heading - (i ? 0 : turn), speed: car.speed * (i ? 1 : pace), ...(!i && brakes !== undefined && { brakes: Math.max(0, brakes) }) })),
+    ...(post && { things: [{ at: [post[0] - x, post[1] - z] as const, radius: .09 }] }) };
+}
+
+function plan(streets: AccidentStreets, { second, kind, seed }: AccidentWish, day: number, taken: ReadonlySet<string>): PlannedAccident | undefined {
+  const { view, scale, tickSeconds } = streets, due = (day * 86400 + second) / tickSeconds, dice = accidentDice(seed), snapshot = { parkedAt: streets.parked?.(due) };
+  const cars = flowCars(view, streets.out(due), streets.seed, scale, tickSeconds).filter((car) => !taken.has(car.id)), dt = .25 / tickSeconds;
+  const parked = kind !== "parked" ? [] : visibleParkedPoses(view, snapshot, WORLD, scale, "").flatMap((p): Car[] => p.id && !taken.has(p.id) ? [{ id: p.id, mode: p.mode as Car["mode"], route: -1, speed: 0, travel: 0, x: p.at![0]! * CITY_UNIT, z: p.at![2]! * CITY_UNIT, heading: p.heading ?? 0 }] : []);
+  for (let n = 0; n < SEARCH * 2; n++) {
+    // The moment itself first, then a second later, a second earlier and so on.
+    const tick = due + (n % 2 ? n + 1 : -n) / 2 / tickSeconds;
+    if (tick < 0) continue;
+    const moving = cars.flatMap((car): Car[] => {
+      const a = flowPlace(car, tick, view, scale), b = car.travel(tick + dt) - a.travel;
+      // A car that starts its route again is not on the road at that moment.
+      return b < 0 || a.travel < 8 || a.travel > car.route.length - 8 ? [] : [{ ...a, x: a.x * CITY_UNIT, z: a.z * CITY_UNIT, id: car.id, mode: car.mode, route: car.route.index, speed: b * CITY_UNIT / .25 }];
+    });
+    const found = meeting(kind, moving, parked, view.signals, dice);
+    if (!found) continue;
+    const first = found.cars[0]!, at = [first.x, first.z] as const, input = setup(found, at, seed), made = crash(input);
+    if (!(made.contact < 3)) continue;
+    return { kind, mistake: found.mistake, tick, contact: tick + made.contact / tickSeconds, cars: found.cars.map((car) => car.id), at: [at[0] / CITY_UNIT, at[1] / CITY_UNIT], input, crash: made };
+  }
+  return undefined;
+}
+
+/** The accidents of a day (0 is the first) in the order they happen. */
+export function planAccidents(streets: AccidentStreets, day: number): PlannedAccident[] {
+  const taken = new Set<string>(), found: PlannedAccident[] = [];
+  for (const wish of accidentWishes(accidentsPerDay(streets.rates, streetsKm2(streets.view)), streets.seed, day)) {
+    // A kind that these streets cannot have (no lanes side by side, no parked cars) gives way to the most common one.
+    const made = plan(streets, wish, day, taken) ?? (wish.kind === "rear" ? undefined : plan(streets, { ...wish, kind: "rear" }, day, taken));
+    if (made) { found.push(made); for (const id of made.cars) taken.add(id); }
+  }
+  return found.sort((a, b) => a.tick - b.tick);
+}
