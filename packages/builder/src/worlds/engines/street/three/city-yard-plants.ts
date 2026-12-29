@@ -200,23 +200,21 @@ const bushesOf = (shrubs: readonly YardShrub[]): Plant[] => shrubs.map(({ at: [x
 /** The hedges and bushes of the city's file as a field beside the trees, or null where it has none. */
 export const cityYardPlants = (map: CityMap): TreeSource | null => plantField(map, plantsOf(map));
 
-/** The bushes of the street tile at `corner`: their places are known to stand free. Those that stand `under` a crown have
- *  their own cells, which a view from high above leaves out. */
-export const yardBushes = (map: CityMap, shrubs: readonly YardShrub[], corner: Point2, under: (at: Point2) => boolean): TreeSource | null =>
-  plantField(map, bushesOf(shrubs), OWN_BUSH, corner, ({ x, z }) => under([x, z]));
+/** The bushes of the street tile at `corner`: their places are known to stand free. */
+export const yardBushes = (map: CityMap, shrubs: readonly YardShrub[], corner: Point2): TreeSource | null => plantField(map, bushesOf(shrubs), OWN_BUSH, corner);
 
-function plantField(map: CityMap, plants: readonly Plant[], own: TreeCell["own"] = OWN, [left, near]: Point2 = [0, 0], under: (p: Plant) => boolean = () => false): TreeSource | null {
+function plantField(map: CityMap, plants: readonly Plant[], own: TreeCell["own"] = OWN, [left, near]: Point2 = [0, 0]): TreeSource | null {
   if (!plants.length) return null;
   const byCell = new Map<string, number[]>();
-  plants.forEach((plant, i) => {
-    const key = Math.floor((plant.x - left) / CELL) + "," + Math.floor((plant.z - near) / CELL) + (under(plant) ? "u" : ""), list = byCell.get(key);
+  plants.forEach(({ x, z }, i) => {
+    const key = Math.floor((x - left) / CELL) + "," + Math.floor((z - near) / CELL), list = byCell.get(key);
     if (list) list.push(i);
     else byCell.set(key, [i]);
   });
   const ground = (p: Plant): number => GROUND_Y + (map.hasTerrain ? map.groundOffset(p.x, p.z) : 0);
-  const cells = [...byCell].map(([key, trees]): TreeCell => {
+  const cells = [...byCell.values()].map((trees): TreeCell => {
     const some = trees.map((i) => plants[i]!), reach = 1.2, xs = some.map((p) => p.x), zs = some.map((p) => p.z);
-    return { box: [Math.min(...xs) - reach, Math.max(...xs) + reach, Math.min(...zs) - reach, Math.max(...zs) + reach], trees, own, ...(key.endsWith("u") && { underCrowns: true }),
+    return { box: [Math.min(...xs) - reach, Math.max(...xs) + reach, Math.min(...zs) - reach, Math.max(...zs) + reach], trees, own,
       floor: Math.min(...some.map(ground)), ceiling: Math.max(...some.map((p) => ground(p) + p.height * 1.1)) };
   });
   let day = NaN, instances: Float32Array;

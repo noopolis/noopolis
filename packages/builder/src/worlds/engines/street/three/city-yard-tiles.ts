@@ -7,6 +7,7 @@ import { streetIndex, streetTileCount, streetTilesIn } from "../layout/city-stre
 import { decodeYardPlants } from "../layout/city-yard-codes.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import type { TreeCell, TreeSource } from "../../../shared/three/index.ts";
+import { CrownCover } from "./city-yard-crowns.ts";
 import { yardBushes } from "./city-yard-plants.ts";
 
 // A tree of a yard lower than this, in metres, is a shrub with leaves down to the ground: lilac, laurel, hazel.
@@ -17,12 +18,15 @@ const asShrub = ({ at, heightM, widthRatio }: YardTree): YardShrub =>
 /** `treeField` comes from the caller: the trees of a yard ask for the late look themselves. */
 export function withTileYards(map: CityMap, base: TreeSource, treeField: (map: CityMap, trees: readonly YardTree[], side: number) => TreeSource | null): TreeSource {
   const { stride } = base, seen = new Set<string>(), sources = [base], starts = [0], owner: number[] = [];
-  const cells: TreeCell[] = [...base.cells];
+  const cells: TreeCell[] = [...base.cells], crowns = new CrownCover();
   let count = base.count, tiles = 0, day = NaN, data = new Float32Array(0);
+  // The day on the screen where it is known: then nothing is laid out twice.
+  const shown = (): number => Number.isNaN(day) ? 170 : day;
   const add = (source: TreeSource | null): void => {
     if (!source) return;
-    const start = count;
-    for (const cell of source.cells) cells.push({ ...cell, trees: cell.trees.map((i) => i + start) });
+    const start = count, places = source.instances(shown());
+    crowns.add(source.cells, places, stride);
+    for (const cell of crowns.split(source, places)) cells.push({ ...cell, trees: cell.trees.map((i) => i + start) });
     for (let i = 0; i < source.count; i++) owner.push(sources.length);
     sources.push(source);
     starts.push(start);
@@ -41,6 +45,11 @@ export function withTileYards(map: CityMap, base: TreeSource, treeField: (map: C
   const sync = (): void => {
     const index = streetIndex(map.city), now = streetTileCount(map.city);
     if (!index || now === tiles) return;
+    if (!tiles) {
+      const places = base.instances(shown());
+      crowns.add(base.cells, places, stride);
+      cells.splice(0, cells.length, ...crowns.split(base, places));
+    }
     tiles = now;
     for (const [key, { yard }] of streetTilesIn(map.city)) {
       if (!yard || seen.has(key) || !key.startsWith(map.city + ":")) continue;
@@ -49,9 +58,8 @@ export function withTileYards(map: CityMap, base: TreeSource, treeField: (map: C
       const corner: Point2 = [origin[0] + column * tileSize, origin[1] + row * tileSize];
       const { trees, shrubs } = decodeYardPlants(yard, ...corner);
       const tall = trees.filter((tree) => tree.heightM >= SHRUB), low = trees.filter((tree) => tree.heightM < SHRUB);
-      const under = ([x, z]: Point2): boolean => tall.some(({ at, heightM, widthRatio }) => Math.hypot(at[0] - x, at[1] - z) < heightM * widthRatio * 0.45 / CITY_UNIT);
       add(treeField(map, tall, Infinity));
-      add(yardBushes(map, [...shrubs, ...low.map(asShrub)], corner, under));
+      add(yardBushes(map, [...shrubs, ...low.map(asShrub)], corner));
     }
   };
   // Asked once a frame (pickTrees), so only this looks for new tiles: the look and the city's data behind it are slow to ask.

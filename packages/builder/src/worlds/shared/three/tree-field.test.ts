@@ -75,8 +75,8 @@ test("plants under crowns are left out from high above alone", () => {
   const cell = { box: [0, 10, 0, 10], floor: 0, ceiling: 1, trees: [0], own: [52, 5], underCrowns: true } as const;
   assert.equal(cellBand(view(12), cell), -1);
   assert.ok(cellBand(view(12), { ...cell, underCrowns: false }) >= 0);
-  assert.equal(cellBand({ ...view(24), h: 780 }, cell), -1);
-  assert.ok(cellBand({ ...view(70), h: 780 }, cell) >= 0);
+  assert.equal(cellBand({ ...view(100), h: 780 }, cell), -1);
+  assert.ok(cellBand({ ...view(140), h: 780 }, cell) >= 0);
   assert.ok(cellBand({ ...view(12), front: [0, .5, Math.sqrt(.75)], down: [0, -Math.sqrt(.75), .5] }, cell) >= 0);
 });
 

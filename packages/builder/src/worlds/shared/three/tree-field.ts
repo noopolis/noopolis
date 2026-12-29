@@ -20,9 +20,9 @@ export interface TreeCell {
 }
 
 export const TREE_NEAR = 0, TREE_FAR = 1, TREE_LIMIT = 128;
-// Canvas pixels per world unit: start loading a little ahead of the transition. And HIGH in units: 120 m. A parallel view stands as high
+// Canvas pixels per world unit: start loading a little ahead of the transition. And HIGH in units: 60 m. A parallel view stands as high
 // as the lens of 14 degrees that takes its place (street-camera-modes.ts): SKY_REACH picture heights.
-const CROWD_START = 100, FROM_ABOVE = .7, HIGH = 50, SKY_REACH = 4.07, LOAD_SCALE = 6, FADE_START = 7, FADE_END = 12, FAR_SCALE = .55;
+const CROWD_START = 100, FROM_ABOVE = .7, HIGH = 25, SKY_REACH = 4.07, LOAD_SCALE = 6, FADE_START = 7, FADE_END = 12, FAR_SCALE = .55;
 export const TREE_CARD = new Float32Array([-.5, 0, 0, 0, 0, -1, .5, 0, 0, 0, 0, -1, .5, 1, 0, 0, 0, -1,
   -.5, 0, 0, 0, 0, -1, .5, 1, 0, 0, 0, -1, -.5, 1, 0, 0, 0, -1]);
 
