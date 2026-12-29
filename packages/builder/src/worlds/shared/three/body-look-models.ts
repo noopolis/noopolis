@@ -219,20 +219,65 @@ const idOf = (mesh: CityMesh): number => {
   if (id === undefined) ids.set(mesh, id = nextId++);
   return id;
 };
-const merged = new Map<string, CityMesh>();
+interface Whole { mesh: CityMesh; asked: boolean }
+const wholes = new Map<string, Whole>();
+// What the merged models hold, in triangle corners (24 bytes each when packed), a model not drawn yet as a few of them.
+// Past the limit the ones nobody asked for since the last sweep go. The limit then doubles what stayed, so a full
+// street never sweeps and builds the same bodies over and over.
+const wholeCap = 1_200_000;
+const wholeRecord = 200;
+let held = 0, sweepAt = wholeCap;
+function hold(corners: number): void {
+  held += corners;
+  if (held <= sweepAt) return;
+  held = 0;
+  for (const [key, whole] of wholes) {
+    if (!whole.asked) { wholes.delete(key); continue; }
+    whole.asked = false;
+    held += wholeRecord + heldCorners(whole.mesh);
+  }
+  sweepAt = Math.max(wholeCap, held * 2);
+}
 
-/** A look's plain parts as one model (scaled by `size`, then offset along x and y), for riders seated in vehicles and on saddles. */
+const packs = new WeakMap<CityMesh, Float32Array>();
+const heldCorners = (mesh: CityMesh): number => (packs.get(mesh)?.length ?? 0) / 6;
+/** A look's plain parts as one model (scaled by `size`, then offset along x and y), for riders seated in vehicles and on
+ * saddles. Every rider of a city asks for one each frame and few are on screen, so it is merged when it is first drawn,
+ * and keeps only what the painters upload: its faces are merged again for the rare reader of them. */
 export function lookWhole(model: LookModel, under?: CityMesh, dx = 0, dy = 0, size = 1): CityMesh {
   const meshes = [model.mid, ...model.parts], key = (under ? idOf(under) + "+" : "") + meshes.map(idOf).join(",") + "@" + dx + "," + dy + "x" + size;
-  let mesh = merged.get(key);
-  if (!mesh) {
-    const sink = cityMesh();
-    for (const face of under?.faces ?? []) sink.surface(face.points, face.paint, null, null);
-    for (const part of meshes) for (const face of part.faces) sink.surface(face.points.map(([x = 0, y = 0, z = 0]) => [x * size + dx, y * size + dy, z * size]), face.paint, null, null);
-    mesh = finishLookMesh(sink, model.mid.gait ?? [g.person, 1], (under?.radius ?? model.mid.radius ?? 1) + (under ? .2 : 0));
-    if (merged.size > 4000) merged.clear();
-    merged.set(key, mesh);
+  let whole = wholes.get(key);
+  if (!whole) {
+    const gait = model.mid.gait ?? [g.person, 1], radius = (under?.radius ?? model.mid.radius ?? 1) + (under ? .2 : 0);
+    const mesh = drawnLater(() => {
+      const sink = cityMesh();
+      for (const face of under?.faces ?? []) sink.surface(face.points, face.paint, null, null);
+      for (const part of meshes) for (const face of part.faces) sink.surface(face.points.map(([x = 0, y = 0, z = 0]) => [x * size + dx, y * size + dy, z * size]), face.paint, null, null);
+      return finishLookMesh(sink, gait, radius);
+    }, { gait: { value: gait }, radius: { value: radius }, ...(!under && !dx && !dy && size === 1 && { joins: { value: meshes } }) });
+    wholes.set(key, whole = { mesh, asked: true });
+    hold(wholeRecord);
   }
+  whole.asked = true;
+  return whole.mesh;
+}
+
+const unbuilt = cityMesh();
+function drawnLater(build: () => CityMesh, known: PropertyDescriptorMap): CityMesh {
+  let last: WeakRef<CityMesh> | undefined;
+  const built = (): CityMesh => {
+    let mesh = last?.deref();
+    if (!mesh) last = new WeakRef(mesh = build());
+    return mesh;
+  };
+  const mesh = Object.create(unbuilt, { ...known,
+    faces: { get: () => built().faces }, vertices: { get: () => built().vertices }, vertexCount: { get: () => built().vertexCount },
+    packedVertices: { get: () => {
+      let packed = packs.get(mesh);
+      if (!packed) { packs.set(mesh, packed = new Float32Array((last?.deref() ?? build()).vertices)); hold(packed.length / 6); }
+      return packed;
+    } },
+  }) as CityMesh;
   return mesh;
 }
 
