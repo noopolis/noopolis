@@ -342,6 +342,12 @@ function solve(rig: PersonRig, targets: RigTargets, scale: number, standing?: So
         set("twist." + upper.slice(-1), axialRoll(handTurn));
         return handTurn;
       }
+      const palm = arm ? targets.palms?.[sideIndex] : undefined;
+      if (palm) {
+        const handTurn = aim(endAhead, rig.handPalm[sideIndex]!, tipWay.clone().normalize(), toCharacter(palm).normalize());
+        set("twist." + upper.slice(-1), axialRoll(handTurn));
+        return handTurn;
+      }
       const endNow = endAhead.clone().applyQuaternion(lowerTurn).normalize();
       if (tipWay.lengthSq() <= 1e-12) return lowerTurn;
       let targetWay = tipWay.clone().normalize();

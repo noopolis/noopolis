@@ -11,7 +11,7 @@ type Vec3 = Triple;
 /** A body part's turn as three unit axes: its right, its up and the way it faces. */
 export interface PartFrame { right: Vec3; up: Vec3; forward: Vec3 }
 /** Procedural hand grip pose applied to MPFB2 finger phalanges. */
-export type HandGrip = "wash" | "brush" | "cook";
+export type HandGrip = "wash" | "brush" | "cook" | "wheel";
 
 /** One arm or leg: where it leaves the torso, bends and ends, and the tip past its end (hand or toes). A leg whose
  * look stands or sits also carries its sole: the floor under its heel and under its toes, posed with the foot. */
@@ -48,6 +48,8 @@ export interface RigTargets {
   grip?: HandGrip | undefined;
   // Hands holding or operating a prop (left, right): keep the prop pose and never force onto the lap.
   held?: readonly [boolean, boolean] | undefined;
+  /** Which way the palms of holding hands face; else a hand turns only with its arm. */
+  palms?: readonly [Triple, Triple] | undefined;
 }
 
 const sub = (a: readonly number[], b: readonly number[]): Vec3 => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
@@ -147,4 +149,6 @@ export interface PersonCharacterDraw {
   talk: number;
   grip?: HandGrip | undefined;
   held?: readonly [boolean, boolean] | undefined;
+  // What its body does when no look poses it: a rider in a car (three/car-riders.ts), in units of its own scale.
+  targets?: RigTargets | undefined;
 }
