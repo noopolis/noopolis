@@ -62,7 +62,7 @@ vec2 crownLight(vec3 q,vec3 at){
 }
 // Summer leaves are less pure than their paint; yellow and red ones keep theirs.
 vec3 crownInk(vec3 ink){
-  float green=clamp((ink.g-max(.9*ink.r,ink.b))*12.,0.,1.);
+  float green=clamp((ink.g-max(.95*ink.r,ink.b))*10.,0.,1.);
   ink.r=mix(ink.r,min(ink.r,.74*ink.g),green);
   float grey=dot(ink,vec3(.299,.587,.114));
   return mix(ink,mix(vec3(grey)*vec3(.96,1.,.9),ink,.66)*1.1,green);

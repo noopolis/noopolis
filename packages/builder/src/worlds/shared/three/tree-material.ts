@@ -78,7 +78,12 @@ void main(){
   vec2 lean=vec2(turn.x*itemGait.x-turn.y*itemGait.y,turn.y*itemGait.x+turn.x*itemGait.y);
   if(detailed) crownVertex(p,lean,facing);
   world=itemAtScale.xyz+itemAtScale.w*p;
-  sunVertex(world);
+  vec3 lit=world;
+#ifndef TREE_DEPTH
+  // A card stands in the middle of its own shadow. Its crown shades itself (crownLight), so only what stands before the crown counts.
+  if(card && detailed) lit+=sunDir*.6*itemTurnStep.z*itemIdle.x*itemAtScale.w;
+#endif
+  sunVertex(lit);
 #ifdef TREE_DEPTH
   gl_Position=sunShadowCoord;
 #else
@@ -167,7 +172,7 @@ void main(){
     if(card) q+=crownFront*sqrt(max(0.,1.-dot(q,q)))*.9;
     vec2 reach=mix(crownLight(q,world),vec2(1.),nightGlow);
     base=mix(crownInk(ink),ink,nightGlow)*reach.y;
-    light=(card ? .62 : .3+.6*abs(ndl))*reach.x/reach.y;
+    light=(card ? .8 : .3+.6*abs(ndl))*reach.x/reach.y;
     sunShadowSoft=.2;
   }
   vec3 c=sunShadeWithN(base,light,sunShadowAt(light),normal);
