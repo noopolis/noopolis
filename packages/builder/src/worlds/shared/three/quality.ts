@@ -134,13 +134,13 @@ export function zoomDetail(owner: object, scale: number): number {
   if (chosenLook()) return 2;
   let range = ranges.get(owner);
   if (!range) ranges.set(owner, range = new DetailRange());
-  const base = compactScreen() ? "low" : qualityProfile().tier;
+  const base = compactScreen() && qualityChoice() === "auto" ? "low" : qualityProfile().tier;
   return range.update(scale, detailPressure.tier(base));
 }
 
 export function zoomVertices(): number {
-  const base = compactScreen() ? "low" : qualityProfile().tier;
-  return chosenLook() ? detailLimits.high.vertices : detailLimits[detailPressure.tier(base)].vertices;
+  const base = compactScreen() && qualityChoice() === "auto" ? "low" : qualityProfile().tier;
+  return chosenLook() ? detailLimits.high.vertices : detailPressure.vertices(base);
 }
 
 const governor = resolutionGovernor(() => minimumScale(qualityProfile()), 2000);
@@ -153,8 +153,9 @@ export function noteFrame(stamp = globalThis.document?.timeline?.currentTime): v
   sampledFrame = stamp;
   requestAnimationFrame(next => {
     governor.note(next, next - stamp);
+    if (!globalThis.location || chosenLook()) return;
     const heap = (performance as Performance & { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }).memory;
-    detailPressure.note(next, next - stamp, heap?.jsHeapSizeLimit ? heap.usedJSHeapSize / heap.jsHeapSizeLimit : 0);
+    detailPressure.note(next, next - stamp, heap?.jsHeapSizeLimit ? heap.usedJSHeapSize / heap.jsHeapSizeLimit : 0, compactScreen());
   });
 }
 

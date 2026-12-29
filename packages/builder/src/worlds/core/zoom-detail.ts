@@ -27,10 +27,10 @@ export class DetailPressure {
   private slow = 0;
   private fast = 0;
 
-  note(now: number, gap: number, heap: number): void {
+  note(now: number, gap: number, heap: number, phone = false): void {
     if (gap <= 0 || gap > 500) return;
-    if (gap > 23) this.slow++;
-    if (gap < 18) this.fast++;
+    if (gap > (phone ? 36 : 23)) this.slow++;
+    if (gap < (phone ? 34 : 18)) this.fast++;
     if (++this.samples < 45) return;
     if ((this.slow >= 9 || heap > .82) && (now - this.since >= 4000 || (heap > .82 && !this.step))) {
       this.step = Math.min(2, this.step + 1);
@@ -40,6 +40,11 @@ export class DetailPressure {
       this.since = now;
     }
     this.samples = this.slow = this.fast = 0;
+  }
+
+  vertices(base: QualityTier): number {
+    // At the minimum tier cache fewer off-camera tiles. A visible stand-in always has priority.
+    return base === "low" ? detailLimits.low.vertices - this.step * 300_000 : detailLimits[this.tier(base)].vertices;
   }
 
   tier(base: QualityTier): QualityTier {

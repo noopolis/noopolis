@@ -49,3 +49,18 @@ test("a saved or pinned style wins, and an automatic room is close range only", 
   pinLook("detailed");
   assert.equal(roomDetail(4), true);
 });
+
+test("the smallest screen can still shed two layers of cached geometry and recover at 30 Hz", () => {
+  const load = new DetailPressure();
+  let time = 0;
+  const draw = (count: number, gap: number, heap = 0) => {
+    for (let i = 0; i < count; i++) load.note(time += gap, gap, heap, true);
+    return load.vertices("low");
+  };
+  assert.equal(draw(45, 33.3), 1_500_000);
+  assert.equal(draw(45, 50), 1_200_000);
+  assert.equal(draw(90, 50), 900_000);
+  assert.equal(draw(270, 33.3, .8), 900_000);
+  assert.equal(draw(45, 33.3), 1_200_000);
+  assert.equal(draw(270, 33.3), 1_500_000);
+});
