@@ -2,7 +2,7 @@
 // tile's file when the tile is first wanted. Only the detailed look asks, so the other looks request nothing. The
 // tiles used last are kept, and with them where walkers and trams draw (city-survey-shift.ts).
 import {
-  decodeSurveyIndex, decodeSurveyTile, EMPTY_SURVEY_TILE,
+  decodeSurveyIndex, decodeSurveyTile, EMPTY_SURVEY_TILE, FAR, FAR_TILES,
   type CitySurveyIndex, type CitySurveyIndexFile, type CitySurveyTile, type CitySurveyTileFile,
 } from "./city-map-survey.ts";
 import { shiftIn, type ShiftField } from "./city-survey-shift.ts";
@@ -13,7 +13,10 @@ interface Kept { tile: CitySurveyTile; since: number; used: number; drawn: boole
 /** How many tiles stay, how long an unused one does, and how long a shift takes to come in (ms). */
 const KEEP = 140, IDLE = 20_000, EASE = 1200;
 const indexes = new Map<string, CitySurveyIndex | null>(), tiles = new Map<string, Kept>(), loading = new Set<string>();
-const tileKey = (city: string, column: number, row: number): string => city + ":" + column + "_" + row;
+const tileName = (column: number, row: number, far = false): string => (far ? FAR : "") + column + "_" + row;
+const tileKey = (city: string, column: number, row: number, far = false): string => city + ":" + tileName(column, row, far);
+const decode = (file: CitySurveyTileFile, index: CitySurveyIndex, column: number, row: number, far = false): CitySurveyTile =>
+  decodeSurveyTile(file, far ? { ...index, tileSize: index.tileSize * FAR_TILES } : index, column, row);
 
 async function read<T>(relative: string): Promise<T | undefined> {
   const url = cityAssetUrl(relative);
@@ -35,8 +38,8 @@ function start(key: string, load: () => Promise<void>, failed: () => void): void
   void load().catch(load).catch(failed).finally(() => loading.delete(key));
 }
 
-/** Asks for a tile's survey: true while its file (or the city's index) is still on its way. */
-export function requestSurveyTile(city: string, column: number, row: number): boolean {
+/** Asks for a tile's survey, or a far tile's: true while its file (or the city's index) is still on its way. */
+export function requestSurveyTile(city: string, column: number, row: number, far = false): boolean {
   const index = indexes.get(city);
   if (index === undefined) {
     start(city, async () => {
@@ -45,18 +48,18 @@ export function requestSurveyTile(city: string, column: number, row: number): bo
     }, () => indexes.set(city, null));
     return true;
   }
-  const key = tileKey(city, column, row);
-  if (!index?.tiles.has(column + "_" + row) || tiles.has(key)) return false;
+  const key = tileKey(city, column, row, far), name = tileName(column, row, far);
+  if (!index?.tiles.has(name) || tiles.has(key)) return false;
   start(key, async () => {
-    const file = await read<CitySurveyTileFile>("cities/" + city + "/street/" + column + "_" + row + ".json");
-    keep(key, file ? decodeSurveyTile(file, index, column, row) : EMPTY_SURVEY_TILE);
+    const file = await read<CitySurveyTileFile>("cities/" + city + "/street/" + name + ".json");
+    keep(key, file ? decode(file, index, column, row, far) : EMPTY_SURVEY_TILE);
   }, () => keep(key, EMPTY_SURVEY_TILE));
   return true;
 }
 
 /** A tile's survey once it is in, or undefined where the city has none. */
-export function surveyTile(city: string, column: number, row: number): CitySurveyTile | undefined {
-  const kept = tiles.get(tileKey(city, column, row));
+export function surveyTile(city: string, column: number, row: number, far = false): CitySurveyTile | undefined {
+  const kept = tiles.get(tileKey(city, column, row, far));
   if (!kept) return undefined;
   kept.drawn = true;
   kept.used = performance.now();
@@ -73,6 +76,8 @@ export const surveyStops = (city: string): ReadonlySet<string> | undefined => in
 
 /** Where the city's trees stand that the map alone has in a lane, once its index is in. */
 export const surveyTrees = (city: string): CitySurveyIndex["trees"] | undefined => indexes.get(city)?.trees;
+/** The trees of yards and parks the map does not have, once the city's index is in. */
+export const surveyYardTrees = (city: string): CitySurveyIndex["yardTrees"] | undefined => indexes.get(city)?.yardTrees;
 
 const read2: [number, number] = [0, 0];
 /**
@@ -110,8 +115,8 @@ export function provideSurvey(city: string, file: CitySurveyIndexFile, parts: Re
   const index = decodeSurveyIndex(file);
   indexes.set(city, index);
   for (const [name, part] of Object.entries(parts)) {
-    const [column = 0, row = 0] = name.split("_").map(Number);
-    keep(tileKey(city, column, row), decodeSurveyTile(part, index, column, row));
+    const far = name.startsWith(FAR), [column = 0, row = 0] = name.slice(far ? FAR.length : 0).split("_").map(Number);
+    keep(tileKey(city, column, row, far), decode(part, index, column, row, far));
   }
 }
 

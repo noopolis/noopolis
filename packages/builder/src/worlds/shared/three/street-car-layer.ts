@@ -38,6 +38,9 @@ export class StreetCarLayer {
   private readonly lastEye = new Vector3(NaN, NaN, NaN);
   private readonly place = new Matrix4();
   private readonly paint = new Color();
+  /** The cars the last frame drew that have a plain car in their place, and a number that grows when they change. */
+  drawn: ReadonlySet<StreetCarPlacement> = new Set();
+  change = 0;
   private disposed = false;
 
   constructor(renderer?: WebGLRenderer, depth = { value: [1, 0, 0] }, night: StreetCarUniforms["night"] = {}) {
@@ -95,7 +98,7 @@ export class StreetCarLayer {
 
   /** Collects the cars of `tiles` in view and appends their draws and lights to `target`. Returns how many it drew. */
   emit(tiles: readonly TileDraw[], view: AxisView, lighting: SceneLighting, target: Object3D[]): number {
-    if (!view.perspective) return 0;
+    if (!view.perspective) { this.keep(new Set()); return 0; }
     const { eye, focal } = view.perspective, [ex = 0, ey = 0, ez = 0] = eye, { front, right, down } = view;
     const moved = Number.isFinite(this.lastEye.x) ? Math.hypot(ex - this.lastEye.x, ey - this.lastEye.y, ez - this.lastEye.z) : 0;
     this.lastEye.set(ex, ey, ez);
@@ -110,7 +113,7 @@ export class StreetCarLayer {
     const seen: { car: StreetCarPlacement; dist: number }[] = [];
     for (const { tile } of tiles) for (const car of tile.cars ?? []) {
       const dx = car.at[0] - ex, dy = car.at[1] - ey, dz = car.at[2] - ez, dist = Math.hypot(dx, dy, dz);
-      if (dist > maxDrawDist) continue;
+      if (dist > (car.plain ? midDist : maxDrawDist)) continue;
       const ahead = -(dx * front[0] + dy * front[1] + dz * front[2]);
       if (ahead < -CAR_ROOM || Math.abs(dx * right[0] + dy * right[1] + dz * right[2]) > ahead * view.w / 2 / focal + sideRoom
         || Math.abs(dx * down[0] + dy * down[1] + dz * down[2]) > ahead * view.h / 2 / focal + highRoom) continue;
@@ -121,10 +124,11 @@ export class StreetCarLayer {
     seen.length = Math.min(seen.length, lowTier ? 14 : 88);
 
     let drawn = 0;
+    const plain = new Set<StreetCarPlacement>();
     for (const { car, dist } of seen) {
       const want: CarLod = dist < nearDist ? "near" : dist < midDist ? "mid" : "far";
       let lod: CarLod | undefined, model: CarModel | null = null;
-      for (lod of [want, "mid", "far"] as const) if ((model = this.model(car, lod, lod === "near" && !lowTier, allowFetch))) break;
+      for (lod of car.plain ? [want, "mid"] as const : [want, "mid", "far"] as const) if ((model = this.model(car, lod, lod === "near" && !lowTier, allowFetch))) break;
       if (!model) continue;
       const { widthM, lengthM } = STREET_CAR_SPECS[car.id], key = `${car.id}:${lod}`;
       this.stand(car);
@@ -132,10 +136,17 @@ export class StreetCarLayer {
       if (model.glass) this.add(this.batches, `${key}:glass`, model.glass, this.glass, car, 2);
       this.place.makeRotationY(-car.yaw).scale(new Vector3(widthM * car.scale * 1.18, 1, lengthM * car.scale * 1.1)).setPosition(car.at[0], car.at[1] + 0.006, car.at[2]);
       this.add(this.batches, "shadow", this.shadowGeo, this.shadowMat, car, 1);
+      if (car.plain) plain.add(car);
       drawn++;
     }
+    this.keep(plain);
     if (drawn) this.finish(this.batches, lighting, target);
     return drawn;
+  }
+
+  private keep(plain: ReadonlySet<StreetCarPlacement>): void {
+    if (plain.size !== this.drawn.size || [...plain].some((car) => !this.drawn.has(car))) this.change++;
+    this.drawn = plain;
   }
 
   /** Adds the cars the canal mirrors to `target`, one draw a model, also those above the picture. Returns how many. */
