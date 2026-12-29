@@ -19,6 +19,7 @@ export { crowdBody, crowdFigure, crowdLook, crowdSpeck, headBasket, type CrowdAc
 export { lookModel, type LookModel } from "./body-look-models.ts";
 export { paletteOf } from "./look-kit.ts";
 export { personOf } from "./look-person-traits.ts";
+export { dressPeriodPerson, periodStyle } from "./look-person-period.ts";
 export { dogBreeds, dogCoat, dogLegs } from "./look-pets.ts";
 export * from "./interior-kit-files.ts";
 export * from "./amsterdam-street-assets.ts";
