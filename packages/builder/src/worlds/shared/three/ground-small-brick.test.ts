@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { groundDetailedFragmentShader, groundFragmentShader } from "./ground-shader.ts";
 import { SceneMaterials } from "./scene-material.ts";
+import { facadeDetailChunk } from "./facade-detail-chunks.ts";
 import { sceneFragmentShader } from "./shader-chunks.ts";
 
 /** What the preprocessor leaves of a detailed ground program that does not define SMALL_BRICK. */
@@ -30,6 +31,18 @@ describe("the small bricks of Amsterdam", () => {
     expect(materials.ground().defines?.["SMALL_BRICK"]).toBeUndefined();
     materials.setAmsterdamSurface(false);
     expect(small()).toBeUndefined();
+  });
+
+  it("show one grid of joints on the slabs, never a second pattern over it", () => {
+    const amsterdam = /#ifdef SMALL_BRICK\n  \} else if \(code > 9\.5 && code < 10\.5\) \{[^}]*?layer = ([\d.]+)/.exec(groundDetailedFragmentShader);
+    expect(amsterdam?.[1]).toBe("3.0"); // The grain of plaster has no joints.
+  });
+
+  it("build the houses of Amsterdam on every side, where another city keeps its cut stone", () => {
+    const rule = /if \(DUTCH_WALL && [^\n]*\{\n([\s\S]*?)\n  \}/.exec(facadeDetailChunk)![1]!;
+    expect(rule).toMatch(/if \(!pale\) \{ layer = 2\.0; tile = 0\.75;/);
+    expect(rule).not.toMatch(/layer = 1\.0/);
+    expect(facadeDetailChunk).toContain("#define DUTCH_WALL planarWater");
   });
 
   it("keep the window glass of houseboats off the lamps of every other moving thing", () => {
