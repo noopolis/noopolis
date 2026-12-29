@@ -63,7 +63,7 @@ export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
     },
     people: (camera, minute) => {
       const eye = camera.perspective?.eye, shell = colosseumShell(map, b);
-      return drawStands({ venue: "colosseum", idOf: sitterOf, people: (emit, view) => { colosseumPeople(map, b, minute, emit, view); } }, camera, (x, y, z) => !!eye && shellHides(shell, eye, x, y, z));
+      return drawStands({ venue: "colosseum", specks: true, idOf: sitterOf, people: (emit, view) => { colosseumPeople(map, b, minute, emit, view); } }, camera, (x, y, z) => !!eye && shellHides(shell, eye, x, y, z));
     },
   };
 }

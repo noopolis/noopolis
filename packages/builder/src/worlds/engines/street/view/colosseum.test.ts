@@ -61,6 +61,9 @@ describe("the body in the scene", () => {
     let people = 0;
     for (let i = 0; i < 4000 && people < 4000; i++) people = colosseumPeople(map, 720, camera)!.items.length;
     expect(people).toBeGreaterThanOrEqual(4000);
+    // Those of a few pixels cost few triangles; from the arena they have hands and feet again.
+    const faces = (at: typeof camera): number[] => colosseumPeople(map, 720, at)!.items.map(({ mesh }) => mesh.faces.reduce((n, { points }) => n + points.length - 2, 0));
+    expect(Math.max(...faces(camera))).toBeLessThan(50); expect(Math.min(...faces(eyeCamera([(l + r) / 2, 23, (n + f) / 2], 0, 0, 60, 1280, 800, 4000)))).toBeGreaterThan(100);
     const before = draw!.standIns.map(({ version }) => version);
     pane.dispatchEvent(new Event("noopolis:awning"));
     draw = colosseumDraw(map, scene());
