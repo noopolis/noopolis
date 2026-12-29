@@ -112,14 +112,14 @@ The ships follow from the arena (83 x 48 m) and the depth:
 
 | | Ours | After |
 |---|---|---|
-| Hull | 13.3 x 2.68 m, draught 0.45 m | the ship San Rossore C at Pisa ("Alkedo", first century), built like a small warship: 13.3 m over all, 2.68 m wide, 1.58 m high amidships. The draught is worked out from the weight |
+| Hull | 13.3 x 2.68 m, draught 0.45 m | the ship San Rossore C at Pisa ("Alkedo", first century), built like a small warship. The study of its reconstruction has 13.3 m over all, 2.68 m wide and 1.58 m high amidships; the museum says about 12 m. The draught is worked out from the weight |
 | Oars | 12, each 3.55 m long with one man | its benches and the reconstruction |
-| Ram | sheathed in bronze | Pisa has a ram of timber; the small warship of Phanagoria (first century BC, about 19 x 2.8 m) had a bronze casing |
+| Ram | sheathed in bronze | Pisa ends in a pointed forefoot of oak, and the museum calls it a ship without a ram; the small warship of Phanagoria (first century BC, about 19 x 2.8 m) had a bronze casing |
 | Paint | white with a broad red band; a blue-green band for the other fleet | red and white traces at Pisa; the second colour is inferred |
 | Eye, curled stem, fan at the stern | drawn | ships on Trajan's column and on Pompeian wall paintings |
 | Crew | 18: twelve rowers, helmsman, trumpeter, four fighters | twelve places at Pisa; Martial's "naval trumpet"; the rest is inferred |
 | Speed | up to 3.5 m/s, 7 knots | the rebuilt trireme Olympias passed 9 knots in her trials and turned within two and a half lengths |
 
 - Ships of the line were far too large: a trireme like Olympias is 36.9 m long, 5.5 m wide and draws 1.25 m. The lake ships of Nemi were over 70 m long. Neither could turn here.
-- Inferred: four ships a side, the course of the fight, the boards that go from the middle to both ends, and the lining of the basin. No source says who won in the theatre, so nobody wins.
+- Inferred: four ships a side, the course of the fight, the boards that go from the middle to both ends, and the lining of the basin. No source says who won in the theatre, so nobody wins. That ships in the show carried rams is inferred too.
 - Eighteen men sail in each ship. Those who jump swim to an open door in the arena wall and climb out. Nobody is hurt.
