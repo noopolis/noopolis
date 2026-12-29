@@ -25,7 +25,8 @@ export const groundDetailChunk = `
 vec3 streetColour(vec3 c,float code){
 #ifdef SMALL_BRICK
   vec3 grey=vec3(dot(c,vec3(.299,.587,.114)));
-  if(code>6.5&&code<7.5)return mix(grey,c,.2)*vec3(.86,.835,.82);
+  if(code>6.5&&code<7.5)return mix(grey,c,.2)*vec3(.80,.78,.765);
+  if(code>7.5&&code<8.5)return c*1.4;
   if(code>9.5&&code<10.5)return mix(grey,c,.35)*.48;
   if(code>10.5&&code<12.5)return mix(grey,c,.5)*(code<11.5?.74:.42);
   if(code>14.5&&code<15.5)return vec3(.17,.155,.13);
