@@ -4,14 +4,21 @@ import { pointInRing } from "../layout/city-map-plane.ts";
 import { decodeSurveyIndex, decodeSurveyTile, type CitySurveyIndexFile, type CitySurveyTileFile, type SurveyArea } from "../layout/city-map-survey.ts";
 import { groundDetailedFragmentShader } from "../../../shared/three/index.ts";
 import { roadBond, SettRoad } from "./berlin-setts.ts";
+import { drawSurveyFar } from "./city-survey-draw.ts";
+import { GroundSink } from "./city-backdrop-sink.ts";
 import { surveyGround } from "./city-survey-paving.ts";
 
 test("the actual survey draws diagonal cubes at the two passages and across Seydlitzstraße, rectangular courses on Metzer Straße", async () => {
   const root = new URL("../../../../../../registry/cities/berlin/", import.meta.url);
   const read = async (file: string): Promise<unknown> => JSON.parse(await readFile(new URL(file + ".json", root), "utf8"));
   const index = decodeSurveyIndex(await read("street") as CitySurveyIndexFile);
+  const drawn = new Set<number>();
+  const ground = new GroundSink(1);
+  ground.triangle = (_layer, _a, _b, _c, _color, surface) => { drawn.add(Math.floor(surface)); };
   for (const [x, z, bond] of [
     [-47.43, 109.96, SettRoad.arch], [-84.70, 76.45, SettRoad.diagonal], [-83.85, 81.1, SettRoad.diagonal],
+    [423.09, -502.61, SettRoad.long], [335.04, -524.2, SettRoad.long],
+    [-318.17, -586.66, SettRoad.short], [-568.92, -466.13, SettRoad.short],
     [-981.7, -425.04, SettRoad.cube], [546.4, -582.45, SettRoad.across],
   ] as const) {
     const col = Math.floor((x - index.origin[0]) / index.tileSize), row = Math.floor((z - index.origin[1]) / index.tileSize);
@@ -19,6 +26,9 @@ test("the actual survey draws diagonal cubes at the two passages and across Seyd
     const area = tile.areas.findLast(({ rings }) => pointInRing([x, z], rings[0]!) && !rings.slice(1).some((ring) => pointInRing([x, z], ring)));
     expect(area?.material).toMatch(/-sett$/);
     expect(roadBond(area!), String([x, z])).toBe(bond);
+    drawn.clear();
+    drawSurveyFar(ground, { ...tile, areas: [area!], coats: [], marks: [] });
+    expect([...drawn], String([x, z])).toEqual([bond]);
   }
 });
 
@@ -36,4 +46,13 @@ test("the Berlin pass covers mapped squares, survey stones, the opera pavement a
   expect(source).toContain("vec2(.235,.29):cube?vec2(.205,.228)");
   expect(source.match(/=settCourses\(/g)).toHaveLength(3);
   expect(groundDetailedFragmentShader).not.toContain("settCourses");
+});
+
+test("repairs follow whole setts and a grazing reflection fades at dusk without dyeing road granite", () => {
+  const source = surveyGround(groundDetailedFragmentShader);
+  expect(source).toContain("noise(id*size");
+  expect(source).not.toContain("fract(q/4.)");
+  expect(source).toContain("lit+=c*shine*glance*polish*obs*(1.-nightGlow)");
+  expect(source).toContain("code==37.||code>=41.)?vec3(.075)");
+  expect(source).toContain("lit=mix(value*mix(");
 });

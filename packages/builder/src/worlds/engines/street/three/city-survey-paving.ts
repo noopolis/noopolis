@@ -85,8 +85,12 @@ vec3 surveyPaving(vec3 c,vec2 u,vec2 p,float px,vec2 along,out vec3 N,out float 
     tilt=to*.34*near;
   }else if(code<28.5||code>36.5){
     // Row directions relative to a line across the street. The two steep diagonals run in opposite directions.
-    bool across=code==28.||code==${SettRoad.across}.,arch=code==${SettRoad.arch}.,cube=code==${SettRoad.cube}.;
+    bool across=code==28.||code==${SettRoad.across}.||code>=${SettRoad.short}.,arch=code==${SettRoad.arch}.,cube=code==${SettRoad.cube}.;
     vec2 size=code==28.?vec2(.172,.205):across?vec2(.235,.29):cube?vec2(.205,.228):arch?vec2(.105,.117):vec2(.105,.113);
+    // The median of the five measured runs is 29 cm. Other streets vary slightly with their bearing.
+    if(code==${SettRoad.short}.)size=vec2(.146,.179);
+    else if(code==${SettRoad.long}.)size=vec2(.289,.397);
+    else if(code==${SettRoad.across}.)size*=1.+.06*(along.x*along.x-.75);
     vec2 axis=across?vec2(1.,0.):arch?vec2(.891007,.453990):cube?vec2(.601815,.798636):vec2(.70710678);
     c=settCourses(c,m,size,axis,code>36.5,w,soil,fine,grit,tilt,rough);
     // Fine pale dust fills the joints of the sheltered passage, thinning where the track is polished.
@@ -191,9 +195,17 @@ const PATCHES: readonly (readonly [find: string, put: string])[] = [
   ["  vec2 lamp=lightAt(world);", `  if(code>36.5&&viewEye.w>.5){
     float glance=1.-smoothstep(.10,.64,normalize(viewEye.xyz-world).y);
     float polish=1.-smoothstep(.48,.82,surfRough);
-    lit+=c*vec3(.11,.18,.27)*glance*polish*obs*(1.-nightGlow);
+    vec3 shine=(code==${SettRoad.across}.||code>=${SettRoad.short}.)?vec3(.075):vec3(.11,.18,.27);
+    lit+=c*shine*glance*polish*obs*(1.-nightGlow);
   }
   vec2 lamp=lightAt(world);`],
+  // The street granite is nearly neutral, including in the shade. Keep the lamp colour on lit stones.
+  ["  fragColor=vec4(skyTint(lit),1.);", `  if(code==${SettRoad.across}.||code>=${SettRoad.short}.){
+    float value=dot(lit,vec3(.299,.587,.114));
+    float warm=nightGlow*smoothstep(.0,.08,lit.r-lit.b);
+    lit=mix(value*mix(vec3(1.014,1.,.992),vec3(1.08,1.,.88),nightGlow),lit,.06+.57*warm);
+  }
+  fragColor=vec4(skyTint(lit),1.);`],
   ["if((code>22.5||", "if(((code>22.5&&!surveyed)||"],
   ["code==14.||code==17.)){\n    // Keep", "code==14.||code==17.||surveyed)){\n    // Keep"],
 ];

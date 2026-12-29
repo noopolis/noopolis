@@ -64,7 +64,9 @@ const paved = (surface: number, angle: number): number => {
 };
 // Granite under open sky: pale and worn in the passage, dark on the two diagonal carriageways.
 const ROAD_STONE: Record<number, Finish> = {
-  [SettRoad.across]: finish("#697079", SettRoad.across),
+  [SettRoad.across]: finish("#555350", SettRoad.across),
+  [SettRoad.long]: finish("#555350", SettRoad.long),
+  [SettRoad.short]: finish("#555350", SettRoad.short),
   [SettRoad.diagonal]: finish("#3b3836", SettRoad.diagonal),
   [SettRoad.cube]: finish("#2b2d2d", SettRoad.cube),
   [SettRoad.arch]: finish("#696965", SettRoad.arch),
