@@ -48,7 +48,7 @@ vec3 cityLight(vec3 ink,vec3 N,vec3 gloss){
   float shadowVis=1.;
   sunBiasScale=4.; sunShadowSoft=.6;
   vec3 c=sunShade(ink,N,false,shadowVis);
-  if(nightGlow>0.) c+=ink*(lampLight(lightAt(skyWorld))+responseLight(skyWorld))*nightGlow;
+  if(nightGlow>0.) c=oldLampKnee(oldNight(c,ink,nightGlow)+ink*(lampLight(lightAt(skyWorld))+responseLight(skyWorld))*nightGlow,nightGlow);
   float night=clamp(nightGlow,0.,1.),facing=max(dot(N,normalize(towardEye(skyWorld))),0.);
   if(sunShadowParams.x<-.5) c+=ink*daylightGain*.3*.95*facing;
   else {

@@ -4,6 +4,7 @@ import type { MapCover, MapRail } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { VIADUCT_TRACK_Y } from "../layout/city-map-levels.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
+import { renderLook } from "../../../core/index.ts";
 import type { Point3 } from "./city-backdrop-sink.ts";
 
 export const stationYaw = Math.atan2(9.3, 26.7);
@@ -19,6 +20,26 @@ export function stationFrame([x, z]: Point2): Point2 {
 
 export const isFriedrichstrasse = (city: string, cover: MapCover): boolean =>
   city === "berlin" && cover.name === "Friedrichstraße" && cover.box[0] < -308.7 && cover.box[1] > -308.7;
+
+// The middle stair of platforms 4 and 3 reaches 6.8 m further east than its mapped opening and is a metre and a half
+// narrower, as the station's own pictures show. Only the detailed look takes it. The end
+// with the most points is where people step onto the stair.
+const STAIR: readonly Point2[] = [[-25, 25.35], [-25, 28.4], [-8.6, 28.5], [-8.6, 27], [-8.6, 25.45]];
+const longer = new WeakMap<MapCover, MapCover>();
+
+/** A platform with its openings as they are built: the mapped one, but for the one stair that the map draws too short. */
+export function builtPlatform(cover: MapCover): MapCover {
+  if (cover.name !== "Berlin Friedrichstraße" || renderLook() !== "detailed") return cover;
+  let built = longer.get(cover);
+  if (!built) {
+    const rings = cover.rings.map((ring, i) => {
+      const us = ring.map((p) => stationFrame(p)), [u0, v0] = us[0]!;
+      return i && Math.abs(u0 + 25) < 1 && Math.abs(v0 - 24.5) < 1 ? STAIR.map(([u, v]): Point2 => { const [x, , z] = stationPoint(u, v, 0); return [x, z]; }) : ring;
+    });
+    longer.set(cover, built = rings.some((ring, i) => ring !== cover.rings[i]) ? { ...cover, rings } : cover);
+  }
+  return built;
+}
 
 // The baked map has no electrification tag. These four junctions identify the
 // two through ways and their continuations to the Spree and Friedrichstraße.

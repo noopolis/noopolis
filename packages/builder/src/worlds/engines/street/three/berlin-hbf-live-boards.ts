@@ -110,16 +110,18 @@ function buildMasterBoardMesh(board: MasterBoard, departures: readonly HbfDepart
 // across a hall. Its layers stand this many times further out, and the rim this many times further back.
 const CLOCK_LAYER_STRETCH = 8, CLOCK_RIM_STRETCH = 20;
 
-function buildLiveClockMesh(radius: number, simSecondsOfDay: number): CityMesh {
+/** A clock with two faces that shows the simulation's time: in a square case, or in a round one with a `dial` of its own colour. */
+export function buildLiveClockMesh(radius: number, simSecondsOfDay: number, dial?: string): CityMesh {
   const sec = Math.floor(((simSecondsOfDay % 86400) + 86400) % 86400);
   const rKey = Math.round(radius * 100);
-  return clockCache.getOrBuild(`hbf-clk::${rKey}::${sec}`, () => {
+  return clockCache.getOrBuild(`hbf-clk::${rKey}::${sec}::${dial ?? ""}`, () => {
     const mesh = cityMesh();
     const d = 0.24;
-    mesh.box(0, -radius, 0, radius * 2.02, radius * 2.02, d - 0.08, "#1f242b");
+    if (dial) roundCase(mesh, radius * 1.06, d / 2 - 0.02);
+    else mesh.box(0, -radius, 0, radius * 2.02, radius * 2.02, d - 0.08, "#1f242b");
     for (const dir of [1, -1] as const) {
       const first = mesh.vertices.length, face = dir * (d / 2);
-      drawAnalogClockFace(mesh, 0, 0, face, radius, simSecondsOfDay, "ns", dir);
+      drawAnalogClockFace(mesh, 0, 0, face, radius, simSecondsOfDay, dial ? "jr" : "ns", dir, dial);
       for (let i = first + 2; i < mesh.vertices.length; i += 6) {
         const out = mesh.vertices[i]! - face;
         mesh.vertices[i] = face + out * (out * dir < 0 ? CLOCK_RIM_STRETCH : CLOCK_LAYER_STRETCH);
@@ -127,6 +129,11 @@ function buildLiveClockMesh(radius: number, simSecondsOfDay: number): CityMesh {
     }
     return calibrateBoardMesh(mesh, radius * 1.4, 1.15, 1.32);
   });
+}
+
+function roundCase(mesh: CityMesh, r: number, half: number): void {
+  const at = (i: number, z: number): [number, number, number] => [Math.cos(i * Math.PI / 14) * r, Math.sin(i * Math.PI / 14) * r, z];
+  for (let i = 0; i < 28; i++) mesh.face([at(i, half), at(i, -half), at(i + 1, -half), at(i + 1, half)], "#2b3036", 0.8 + 0.2 * Math.sin((i + 0.5) * Math.PI / 14));
 }
 
 /** Builds all live Berlin Hauptbahnhof screens, master hall boards, and live Bahnhofsuhr clocks (Detailed look only). */

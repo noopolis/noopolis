@@ -37,6 +37,9 @@ function cachedSingle(key: string, build: (sink: BackdropSink) => void): ModelPa
   return pair;
 }
 
+/** Whether a city lights its streets with the lamps of ancient-night.ts in the Detailed look, and has no lamp posts there. */
+export const hasAncientNight = (city: string): boolean => city === "rome" || city === "pompeii";
+
 /** Outward yaw aligning local +Z to outward normal n and local +X along the wall edge. */
 export const outwardYaw = (n: Point2): number => Math.atan2(-n[0], n[1]);
 
@@ -77,7 +80,7 @@ export function classicalStreetProp(
   if (kind === "lamp") {
     const pair = buildClassicalLamp(city);
     sink.props.push({
-      ...pair, at: [x, y, z], scale: 1, yaw: 0,
+      ...pair, at: [x, y, z], scale: 1, yaw: 0, ...(hasAncientNight(city) && { look: "plain" as const }),
       masonry: { length: 1, riseX: 0, riseZ: 0, heightScale: 1, keepFar: true },
     });
     return true;

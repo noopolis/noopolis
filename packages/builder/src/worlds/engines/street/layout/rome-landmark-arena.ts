@@ -13,6 +13,7 @@ import { GROUND_Y } from "./city-map-levels.ts";
 import { ROME_MARBLE_LOOK, ROME_STONES, ROME_TRAVERTINE_LOOK } from "./skin-rome-landmarks.ts";
 import { bowlHouse, drawBowl, FLAVIAN_BOWL, poseOnFrame } from "./stadium-bowl.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
+import type { BleacherSeat } from "./street-scene.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 const TAU = Math.PI * 2;
@@ -54,13 +55,15 @@ function ovalRiser(m: CitySolids, ring: readonly Point2[], y0: number, y1: numbe
  *  deployed linen velarium awning slung from 240 masts, and Platner 86 x 54 m closed sand arena. */
 
 /** Every drawn spectator: packed seats, stair climbers and people in the arches. Counts stay in bowlFrame. */
-export function colosseumSeats(b: MapBuilding): { x: number; y: number; z: number; heading: number; kind: string }[] {
+export function colosseumSeats(b: MapBuilding): Required<BleacherSeat>[] {
   const f = landmarkFrame(b.rings[0] ?? []);
   const y0 = GROUND_Y + b.base;
+  // The drum of 80 closed bays round them all, measured at the middle of a bay.
+  const shell = [f.cx, f.cz, f.halfU * Math.cos(Math.PI / 80), y0 + COLOSSEUM_TOP, f.u[0]!, f.u[1]!, f.halfU / f.halfV] as const;
   return bowlHouse(FLAVIAN_BOWL).map((pose) => {
     const at = poseOnFrame(f, y0, FLAVIAN_BOWL, pose);
     const kind = pose.tier === "stair" ? "stair" : pose.tier === "vomitorium" ? "gate" : "seat";
-    return { x: at.x, y: at.y, z: at.z, heading: at.heading, kind };
+    return { x: at.x, y: at.y, z: at.z, heading: at.heading, kind, shell };
   });
 }
 

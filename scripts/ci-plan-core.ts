@@ -1,5 +1,5 @@
 // Pure CI plan classifier (Node-only, zero external dependencies).
-import { affectedScenarios, cityScenarios } from "./city-scenarios.ts";
+import { affectedScenarios, cityScenarios, longTestSeconds } from "./city-scenarios.ts";
 
 export type CiPlanMode = "docs-only" | "targeted-fast" | "targeted-extended" | "broad";
 
@@ -129,6 +129,25 @@ export function docsOnlyPlan(): CiPlanResult {
     lintFiles: [],
     note: "",
   };
+}
+
+const LONG_MACHINE_SECONDS = 360;
+
+/** In broad mode the extended files leave the gate and run beside the shards, one group per machine.
+ * Files that need FFmpeg or a built package stay in the gate, where those are prepared. */
+export function splitLongFiles(plan: CiPlanResult): { gate: readonly string[]; long: readonly (readonly string[])[] } {
+  if (plan.mode !== "broad") return { gate: plan.files, long: [] };
+  const inGate = (file: string) => [FFMPEG_TEST_FILES, BUILDER_DIST_TEST_FILES, CLI_DIST_TEST_FILES].some((set) => set.has(file));
+  const seconds = (file: string) => longTestSeconds[file] ?? 120;
+  const machines: { files: string[]; seconds: number }[] = [];
+  for (const file of plan.files.filter((f) => !inGate(f)).sort((a, b) => seconds(b) - seconds(a))) {
+    const free = machines.find((machine) => machine.seconds + seconds(file) <= LONG_MACHINE_SECONDS);
+    if (free) {
+      free.files.push(file);
+      free.seconds += seconds(file);
+    } else machines.push({ files: [file], seconds: seconds(file) });
+  }
+  return { gate: plan.files.filter(inGate), long: machines.map(({ files }) => files) };
 }
 
 function buildCoverageNote(browserFiles: readonly string[], optInFiles: readonly string[]): string {

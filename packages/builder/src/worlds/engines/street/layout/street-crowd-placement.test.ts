@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { StrollRoom } from "./street-stroll.ts";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "vitest";
 import { eyeCamera, projectEye, visibleGroundBounds, visibleGroundEdges, type StreetEdge } from "../../../shared/layout/index.ts";
@@ -9,6 +10,25 @@ function edge(ax: number, az: number, bx: number, bz: number): StreetEdge {
 }
 
 describe("view-only crowd placement", () => {
+  it("lets a strolling crowd spread over the walk in company, where some stop, and keeps it out of walls and the street", () => {
+    const index = buildCrowdWalkIndex([edge(0, 0, 100, 0)], []);
+    const collect = (stroll: boolean) => {
+      const out: { z: number; moving: boolean; size: number }[] = [];
+      placeVisibleCrowd({
+        index, bounds: [-10, 110, -20, 20], crowd: { at: {}, travelling: 200 }, recordedMoving: 0, seed: "rome", renderTick: 10,
+        residentScale: 0.7, stroll: stroll ? new StrollRoom((_x, z) => z > 0.5) : undefined, emit: (at, _g, _id, moving, size) => out.push({ z: at[2]!, moving, size: size ?? 1 }),
+      });
+      return out;
+    };
+    const row = collect(false), free = collect(true), share = (all: typeof row): number => all.filter(({ size }) => size > 1).length / all.length;
+    assert.equal(free.length, row.length, "nobody comes or goes");
+    assert.ok(row.every(({ z, moving }) => Math.abs(z) <= 0.21 && moving));
+    assert.ok(free.some(({ z }) => z < -0.6) && free.every(({ z }) => z <= 0.5 && z >= -0.81));
+    assert.ok(share(free) > share(row), "more of them in company");
+    const still = free.filter(({ moving }) => !moving).length / free.length;
+    assert.ok(still > 0.1 && still < 0.45, `${still} stand still`);
+  });
+
   it("places only crowd members in view, deterministically from the seed, and moves them with renderTick", () => {
     const index = buildCrowdWalkIndex(
       [edge(0, 0, 50, 0), edge(50, 0, 100, 0), edge(400, 0, 500, 0)],

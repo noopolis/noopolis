@@ -15,8 +15,9 @@ interface HouseColorsPayload {
 const WALL_SIZE = 2048;
 const TRIM_SIZE = 1024;
 
-function houseColorUrl(city: string): string | null {
-  const relative = `cities/${city}/house-colors.json`;
+/** Where a file of a city is served, or null where the renderer runs without files. */
+export function cityFileUrl(city: string, file: string): string | null {
+  const relative = `cities/${city}/${file}`;
   if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) return "/" + relative;
   if (import.meta.url.startsWith("blob:")) return null;
   return new URL("../" + relative, import.meta.url).href;
@@ -146,7 +147,7 @@ export class HouseColorSurface {
   }
 
   private load(spec: HouseColorSpec): void {
-    const url = houseColorUrl(spec.city);
+    const url = cityFileUrl(spec.city, "house-colors.json");
     if (!url || typeof fetch !== "function") { this.failed = true; return; }
     const targetCity = spec.city;
     this.loading = true;

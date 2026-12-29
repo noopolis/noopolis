@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "vitest";
 import {
-  characterDressingSchema, modernDressIds, periodCrowdShares, periodOutfit, romanDressIds, romanPeriodOutfits, skinEntrySchema,
+  characterDressingSchema, modernDressIds, periodCrowdOutfit, periodCrowdShares, periodOutfit, romanDressIds, romanPeriodOutfits, skinEntrySchema,
   societyOutfits, validateSociety,
 } from "@noopolis/model";
 import { pompeiiSociety } from "./pompeii-society.ts";
@@ -20,6 +20,16 @@ test("the crowd shares add up to the whole and every share is a period set", () 
   for (const [id] of periodCrowdShares) assert.ok(romanDressIds.includes(id) && !modernDressIds.includes(id), id);
   assert.ok(society.people.length > 90);
   assert.ok(outfits.size >= society.people.length);
+});
+
+test("nobody unnamed walks the street in stage dress or as a gladiator; the figures of the theatre and the arena still do", () => {
+  const worn = (id: (i: number) => string): Set<string> => new Set(Array.from({ length: 3000 }, (_, i) => periodCrowdOutfit(id(i))));
+  const street = worn((i) => `crowd.12.${i}`), venue = worn((i) => `theatre.actor.1~${i}`);
+  for (const id of ["histrio", "gladiator-thraex", "gladiator-retiarius"]) {
+    assert.ok(!street.has(id), id + " in the street");
+    assert.ok(venue.has(id), id + " in a venue");
+  }
+  assert.ok(street.has("toga") && street.has("miles-sagum"));
 });
 
 test("the named people show the range: matron in stola, slaves in undyed tunics, a worker in an apron, a decurion in the toga, a gladiator", () => {

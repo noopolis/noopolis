@@ -14,11 +14,21 @@ const MASONRY_SCALE = 9.6;
 // Street furniture, bicycles (rigid) and boats (bob) are small and many: pixels a unit must span for their near and
 // middle models and to be drawn at all. A houseboat is a house and keeps its shape much farther. A phone keeps the
 // light ones up to a nearer point and leaves out boats of a few pixels.
-const RIGID_SCALES = [210, 62, 9.6] as const, BOB_SCALES = [85, 27, 0] as const, PHONE_BOAT_SCALE = 10, HOUSEBOAT_SCALES = [34, 14, 0] as const, LOW_TIER = 2;
+const RIGID_SCALES = [210, 62, 9.6] as const, BOB_SCALES = [85, 27, 0] as const, PHONE_BOAT_SCALE = 10, HOUSEBOAT_SCALES = [34, 14, 0] as const, SEAT_SCALES = [62, 62, 24] as const, LOW_TIER = 2;
 // They leave the picture by steps of a sixteenth turn, with room for a step and for shadows that fall into view.
 const TURN_STEP = Math.PI / 8, BESIDE = 6;
 // In the canal's mirror, in units from the eye: where a hull takes its far model, and where a small boat is left out.
 const MIRROR_MID = 14, MIRROR_BOAT = 25;
+/** When a frame shows its city: the day of the year and the minute after midnight. */
+export interface Evening { readonly day?: number | undefined; readonly minute?: number | undefined }
+// Tables come in on an evening from the first of November to the end of March. A new day begins at five, and a step is
+// a quarter of an hour, so that the props are not looked through each minute.
+const WINTER = [90, 305] as const, DAWN = 300, STEP = 15;
+function lateMinute({ day, minute }: Evening): number | null {
+  if (day === undefined || minute === undefined || day > WINTER[0] && day < WINTER[1]) return null;
+  const now = Math.floor(minute / STEP) * STEP;
+  return now < DAWN ? now + 1440 : now;
+}
 const source = { stride: trafficInstanceFloats };
 
 // Each tile's props as instance floats, worked out once: the set of tiles in view changes as the camera moves, the
@@ -39,7 +49,12 @@ function tileTransforms(tile: TileDraw["tile"]): Float32Array {
       instances!.set([16, length, riseX, riseZ, prop.masonry.heightScale ?? 1], offset + 10);
       return;
     }
-    if (prop.ink) return instances!.set(prop.ink, offset + 7);
+    if (prop.ink) {
+      instances!.set(prop.ink, offset + 7);
+      // One model of an awning is as wide as each shop.
+      if (prop.rigid && prop.widthScale) instances!.set([24, prop.widthScale, 1, 1], offset + 10);
+      return;
+    }
     if (prop.bob) {
       // Floating boat/houseboat: itemRoom 32 applies gentle water bobbing and independent length/width fit.
       instances![offset + 10] = 32;
@@ -77,12 +92,13 @@ export class TileProps extends TreeDraws {
   private mirrorAt = "";
   private mirrorBatch: InstanceFrame | null = null;
 
-  visible(tiles: readonly TileDraw[], view: AxisView, hidden?: ReadonlySet<number>, cars?: { readonly drawn: ReadonlySet<StreetCarPlacement>; readonly change: number } | null, detailed = false) {
+  visible(tiles: readonly TileDraw[], view: AxisView, hidden?: ReadonlySet<number>, cars?: { readonly drawn: ReadonlySet<StreetCarPlacement>; readonly change: number } | null, detailed = false, evening: Evening = {}) {
     const perspective = view.perspective, near = view.scale >= NEAR_SCALE, mid = view.scale >= MID_SCALE;
     const hideKey = (hidden?.size ? "|" + [...hidden].join(",") : "") + (cars?.change ? "c" + String(cars.change) : "");
+    const late = detailed ? lateMinute(evening) : null;
     const [fx, fy, fz] = view.front, turn = perspective && Math.abs(fy) < 0.7 ? Math.round(Math.atan2(-fz, -fx) / TURN_STEP) : null;
     const low = phoneTier() ? LOW_TIER : 1;
-    const eye = (detailed ? "detailed|" : "") + (perspective ? [...perspective.eye, perspective.focal, turn, low].join(",") : String(near) + "/" + String(mid) + "/" + String(view.scale >= MASONRY_SCALE) + "/" + [...RIGID_SCALES, ...BOB_SCALES, ...HOUSEBOAT_SCALES].filter((s) => view.scale >= s * low).length) + hideKey;
+    const eye = (detailed ? "detailed|" + (late === null ? "" : late + "|") : "") + (perspective ? [...perspective.eye, perspective.focal, turn, low].join(",") : String(near) + "/" + String(mid) + "/" + String(view.scale >= MASONRY_SCALE) + "/" + [...RIGID_SCALES, ...BOB_SCALES, ...HOUSEBOAT_SCALES].filter((s) => view.scale >= s * low).length) + hideKey;
     const same = tiles.length === this.prior.length && tiles.every(({ tile }, i) => tile === this.prior[i]!.tile);
     if (same && eye === this.eye) return this.draw(this.batch);
     this.eye = eye;
@@ -100,13 +116,13 @@ export class TileProps extends TreeDraws {
     const ax = Math.cos((turn ?? 0) * TURN_STEP), az = Math.sin((turn ?? 0) * TURN_STEP);
     let changed = !same, index = 0;
     for (const { tile } of tiles) for (const prop of tile.props) {
-      if (prop.look && !detailed || prop.building !== undefined && hidden?.has(prop.building) || prop.car && cars?.drawn.has(prop.car)) {
+      if (prop.look && (prop.look === "detailed") !== detailed || late !== null && prop.closes && late >= prop.closes || prop.building !== undefined && hidden?.has(prop.building) || prop.car && cars?.drawn.has(prop.car)) {
         if (this.selected[index] !== null) changed = true;
         this.selected[index++] = null;
         continue;
       }
       if (prop.rigid || prop.bob) {
-        const [nearAt, midAt, last] = prop.lengthScale !== undefined ? HOUSEBOAT_SCALES : prop.bob ? BOB_SCALES : RIGID_SCALES;
+        const [nearAt, midAt, last] = prop.lengthScale !== undefined ? HOUSEBOAT_SCALES : prop.bob ? BOB_SCALES : prop.closes !== undefined ? SEAT_SCALES : RIGID_SCALES;
         let scale = view.scale, beside = false;
         if (perspective) {
           const [ex = 0, ey = 0, ez = 0] = perspective.eye, x = prop.at[0] - ex, z = prop.at[2] - ez, flat = Math.hypot(x, z);

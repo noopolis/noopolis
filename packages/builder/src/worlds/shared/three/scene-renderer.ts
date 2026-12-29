@@ -136,9 +136,10 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   // The ground of every tile in view, a layer at a time: flat maps use stencil top-layer-first, while hilly terrain
   // maps use depth testing so hills properly occlude valleys and streets behind them. Sunken water takes its pixels
   // at street level as an opening (lifted to the street), then draws at its own depth through it.
-  function backdropGround(draws: readonly TileDraw[], hasTerrain = false, sunken?: SunkenWater): void {
+  // An eye below the street (in a boat) has the paving over it like a ceiling: only the water draws there.
+  function backdropGround(draws: readonly TileDraw[], hasTerrain = false, sunken?: SunkenWater, streetY = -Infinity, eyeY = Infinity): void {
     const material = hasTerrain ? materials.groundTerrain(detailedLook) : materials.ground(detailedLook);
-    const sink = hasTerrain ? undefined : sunken;
+    const sink = hasTerrain ? undefined : sunken, open = detailedLook && !!sink && eyeY < streetY;
     draws = draws.filter(({ tile }) => tile.ground && (!visibility.active || !visibility.groundHidden(tile, sink?.lift ?? 0)));
     const layers = Math.max(0, ...draws.map(({ tile }) => tile.layers.length - 1));
     groundBatches.begin();
@@ -153,10 +154,10 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
           emit(ground.range(from, count), pass, false, lift ? street : identity);
       }
     };
-    for (let layer = layers - 1; layer >= 0; layer--)
+    for (let layer = layers - 1; layer >= 0 && !open; layer--)
       if (layer === sink?.layer) layerDraw(layer, materials.groundHole(), sink.lift);
       else layerDraw(layer, material);
-    if (sink) canal.water.hold(list, () => layerDraw(sink.layer, materials.groundSunken(detailedLook)));
+    if (sink) canal.water.hold(list, () => layerDraw(sink.layer, materials.groundSunken(detailedLook, open)));
   }
   // Backdrop tiles around their holes, solid, or (`ghost`) only the spans given, faint.
   function backdropTiles(draws: readonly TileDraw[], ghost = false, reflect?: typeof mirror): void {
@@ -281,14 +282,15 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         for (const draw of frame.backdrop.shadowTiles ?? []) collect(draw, true);
         materials.setFacadeMode(frame.backdrop.facadeMode ?? 0, frame.backdrop.openWindows);
         for (const tile of frame.backdrop.released) dropTile(tile);
-        backdropGround(frame.backdrop.tiles, !!frame.backdrop.hasTerrain, frame.backdrop.sunken);
+        backdropGround(frame.backdrop.tiles, !!frame.backdrop.hasTerrain, frame.backdrop.sunken,
+          (frame.backdrop.streetSurface?.waterY ?? -Infinity) + (frame.backdrop.sunken?.lift ?? 0), frame.view.perspective?.eye[1]);
         order.begin(frame.view, frame.reach, disableOcclusion || isPixel);
         backdropTiles(frame.backdrop.tiles, false, reflecting ? mirror : undefined);
         if (detailedLook) paintTilePhotoFacades(renderer, frame.view, frame.backdrop, tiles, materials, emit, reflecting ? mirror : undefined, casters);
         else materials.configurePhotoFacades(null);
         order.flush();
         trees.emit(renderer, frame.backdrop.trees, emit, casters, look);
-        for (const geometry of props.visible(frame.backdrop.tiles, frame.view, frame.backdrop.hidden, streetCars, detailedLook)) {
+        for (const geometry of props.visible(frame.backdrop.tiles, frame.view, frame.backdrop.hidden, streetCars, detailedLook, frame.lighting)) {
           const material = materials.model(true, "solid");
           if (instances.visible(geometry)) { if (instances.active) emit(geometry, material); else far.draw(geometry, material, emit); }
           casters.push({ geometry, instanced: true, still: true });

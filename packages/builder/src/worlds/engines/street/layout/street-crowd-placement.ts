@@ -1,6 +1,7 @@
 // Pure, view-only, deterministic crowd placement for drawing unrecorded Simfile cohort members
 // inside the current camera frustum. Never imports simulation, runtime, ledger, DOM or three.js,
 // so camera moves can never influence simulation outcomes or session digests.
+import { STROLL_BANDS, STROLL_SPREAD, type StrollRoom } from "./street-stroll.ts";
 import { inGroundView, outOfGroundView, type GroupColorKey } from "../../../shared/layout/index.ts";
 import {
   buildCrowdWalkIndex, crowdHalfWidth, nearestWalkCorridor,
@@ -31,6 +32,8 @@ export interface VisibleCrowdInput {
   readonly openCutaway?: CrowdPlaceArea | undefined;
   /** Where a building stands: nobody spreads over a square, or across a path, into its walls. */
   readonly wallBlocked?: ((x: number, z: number) => boolean) | undefined;
+  /** The crowd of a city where people stroll, with the room its walks leave (street-stroll.ts). */
+  readonly stroll?: StrollRoom | undefined;
   readonly maxTotal?: number | undefined;
   readonly maxPerPlace?: number | undefined;
   /**
@@ -177,7 +180,8 @@ function pathSquares(index: CrowdWalkIndex): (readonly CrowdPlaceArea[])[] {
  * from the run seed and immutable crowd counts. Returns the number of emitted walkers.
  */
 export function placeVisibleCrowd(input: VisibleCrowdInput): number {
-  const { index, bounds, view, crowd, recordedMoving, seed, renderTick, residentScale, openCutaway, wallBlocked, emit } = input;
+  const { index, bounds, view, crowd, recordedMoving, seed, renderTick, residentScale, openCutaway, wallBlocked, stroll: strolling, emit } = input;
+  strolling?.begin();
   const maxTotal = input.maxTotal ?? DEFAULT_MAX_TOTAL;
   const maxPerPlace = input.maxPerPlace ?? DEFAULT_MAX_PER_PLACE;
   if (maxTotal <= 0) return 0;
@@ -194,7 +198,7 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
   if (unrecorded > 0 && index.totalWeight > 0) {
     const bands = index.groupBands?.length ? index.groupBands : DEFAULT_GROUP_BANDS;
     const tourBands = bands.filter((b) => b.kind === "tour" && b.weight > 0);
-    const smallBands = bands.filter((b) => b.kind !== "tour" && b.weight > 0);
+    const smallBands = strolling ? STROLL_BANDS : bands.filter((b) => b.kind !== "tour" && b.weight > 0);
     const baseSpeed = unitsPerCrowdStep(residentScale);
 
     let tourBudget = 0;
@@ -285,8 +289,8 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
         const cluster = chosen && count - i >= 2 ? Math.min(3, count - i, size) : 1;
         // Stop together on broad pedestrian paths. Integrate moving time instead of
         // multiplying the clock by a changing speed, so a pause never skips distance.
-        const broad = poly.halfWidth >= 1 && len >= 6;
-        const jog = broad && cluster === 1 && phase < .12;
+        const broad = (!!strolling || poly.halfWidth >= 1) && len >= 6;
+        const jog = !strolling && broad && cluster === 1 && phase < .12;
         const stroll = broad && phase >= .25;
         const cycle = renderTick + phase * 24;
         const lap = Math.floor(cycle / 24), part = cycle - lap * 24;
@@ -294,16 +298,17 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
         const travel = stroll ? (lap * 16 + Math.min(16, part)) * speed * .74 : renderTick * speed * (jog ? 1.85 : 1);
         const body = Math.max(0.32, 0.42 * residentScale);
         // As many walk abreast as the path is wide; the rest follow behind.
-        const perRow = Math.max(1, Math.min(cluster, Math.floor((poly.halfWidth * 2) / body) + 1));
-        const abreast = (perRow - 1) * body;
-        const center = (stream[next++]! - 0.5) * 2 * Math.max(0, poly.halfWidth * 0.92 - abreast / 2);
+        const perRow = Math.max(1, Math.min(cluster, Math.floor((poly.halfWidth * 2 + (strolling ? STROLL_SPREAD : 0)) / body) + 1));
+        const abreast = (perRow - 1) * body, reach = strolling ? poly.halfWidth + STROLL_SPREAD : poly.halfWidth;
+        const center = (stream[next++]! - 0.5) * 2 * Math.max(0, reach * 0.92 - abreast / 2);
         for (let m = 0; m < cluster; m++) {
           const row = Math.floor(m / perRow), col = m % perRow;
           const rowSize = Math.min(perRow, cluster - row * perRow);
           const along = (col - (rowSize - 1) / 2) * 0.15 - row * (body / residentScale);
           const slot = Math.floor(phase * Math.max(1, len / gap)) + i;
           const dist = ((slot * gap + dir * (travel + along * residentScale)) % len + len) % len;
-          const lat = Math.max(-poly.halfWidth, Math.min(poly.halfWidth, center + (col - (rowSize - 1) / 2) * body));
+          let lat = Math.max(-reach, Math.min(reach, center + (col - (rowSize - 1) / 2) * body));
+          if (strolling) lat = strolling.clamp(poly, flat, dist, lat, samplePolyline);
           const at = samplePolyline(poly, flat, dist, dir, 0);
           const cx = at[0]!, y = at[1]!, cz = at[2]!, heading = at[3]!;
           let area: CrowdPlaceArea | undefined;

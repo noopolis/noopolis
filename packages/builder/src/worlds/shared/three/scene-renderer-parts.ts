@@ -68,7 +68,8 @@ export class NightLight {
   // The baked night light, uploaded once per map, a band of rows a frame: the whole map (some 16 MB) in one upload is
   // a long task. A band goes up once the one before it has (the texture is only uploaded in frames that sample it).
   // The Detailed look lights its walls by the field of single lamps too, and by lamps that only it has.
-  apply(materials: SceneMaterials, map: LightMap | null | undefined, detailed = false, night = false): void {
+  apply(materials: SceneMaterials, source: LightMap | null | undefined, detailed = false, night = false): void {
+    const map = source && detailed && night ? this.lamps.light(source) : source;
     let light = this.light;
     if (light?.map !== map) {
       light?.texture.dispose();
@@ -82,7 +83,7 @@ export class NightLight {
       light.texture.needsUpdate = true;
     }
     this.light = light;
-    const lamps = detailed && night && light ? this.lamps.of(light.map) : undefined;
+    const lamps = detailed && night && source ? this.lamps.of(source) : undefined;
     if (light) this.layLate(light, detailed, night);
     this.waiting = this.programs === "none" ? lamps : undefined;
     this.give(materials, this.programs === "linked" ? lamps : undefined);
@@ -128,7 +129,7 @@ export class NightLight {
   private give(materials: SceneMaterials, lamps: LightTexture["lamps"]): void {
     const { light } = this;
     materials.lightWith(light && { texture: light.texture, frame: light.map.frame, floor: light.map.floor, sources: light.map.sources, lamps,
-      ...(light.map.accent && { accent: light.map.accent }) });
+      ...(light.map.accent && { accent: light.map.accent }), ...(light.map.rise && { rise: light.map.rise }) });
   }
 
   // The pools of the lamps that came in later go into a copy of the baked light, which the other looks never see.

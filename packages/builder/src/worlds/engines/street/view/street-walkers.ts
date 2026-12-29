@@ -23,9 +23,9 @@ import type { StreetPose } from "../three/street-movement.ts";
 import { placeRiders } from "../layout/street-cycle-riders.ts";
 import { ROAD_Y } from "../layout/city-map-levels.ts";
 import type { StreetCut } from "./street-playback-types.ts";
-import { ancientWallBlock, outdoorAreas, parkDog } from "./park-activity.ts";
+import { ancientWallBlock, outdoorAreas, parkDog, romanStroll } from "./park-activity.ts";
 import { enamelOf, populationVisuals } from "./street-walker-visuals.ts";
-import { venueCulled } from "./venue-shell-cull.ts";
+import { shellHidesFrom, venueCulled } from "./venue-shell-cull.ts";
 import { hashId, MAX_VEHICLE_DOTS, ROAD_DOT_MODES, roadDotGroup, roadVehicleLod, vehicleCabinHalfLength } from "./street-vehicle-dots.ts";
 
 interface WalkerCounts {
@@ -116,7 +116,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   const roads = city.carriageways?.length ? city.carriageways
     : city.streetPaths?.roads.length ? city.streetPaths.roads
     : city.streetPaths?.road.edges.map(edge => ({ points: [edge.from, edge.to], halfWidth: 2.4 })) ?? [];
-  const wallBlocked = ancientWallBlock(city);
+  const wallBlocked = ancientWallBlock(city), stroll = romanStroll(city, roads);
   let room: ReturnType<typeof pavementRoom> | undefined;
   let roadBlock: ReturnType<typeof carriagewayBlock> | undefined;
   const offCarriageway = (x: number, z: number): boolean => (roadBlock ??= carriagewayBlock(roads))(x, z);
@@ -253,10 +253,11 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         pushWalker(spot(square.x, square.y, square.z, square.heading, square.stride), group, square.id, !square.id.includes("."), square.moving, pose,
           square.groupSize, false, false, square.activity, square.dog);
       }, squareMemories, offCarriageway);
-      const bowl = city.bleachers;
+      // The closed wall round a bowl hides its house from outside, unless a building stands open.
+      const bowl = city.bleachers, closed = !overlay?.amount;
       if (bowl && !crowd?.detail) for (let i = 0; i < bowl.length; i++) {
         const seat = bowl[i]!, sitting = seat.kind === "seat";
-        if (seat.kind !== "seat" && seat.kind !== "stair" && seat.kind !== "gate") continue;
+        if (seat.kind !== "seat" && seat.kind !== "stair" && seat.kind !== "gate" || closed && seat.shell && shellHidesFrom(seat.shell, camera, seat.x, seat.y, seat.z)) continue;
         pushWalker(spot(seat.x, seat.y, seat.z, seat.heading ?? 0, sitting ? 0 : 0.55), groupCycle[i % groupCycle.length] ?? "coral", `bowl.${i}`, false, !sitting, undefined, 1, false, false, sitting ? "sitting" : "walking");
       }
       for (const pose of formedWalkers) {
@@ -368,7 +369,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const view = visibleGroundEdges(camera, groundY, 12);
         placeVisibleCrowd({
           index: idx,
-          bounds, wallBlocked,
+          bounds, wallBlocked, stroll: stroll(),
           view,
           crowd: walkCrowd,
           walkLinks,
