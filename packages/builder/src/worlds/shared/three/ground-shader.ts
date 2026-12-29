@@ -331,6 +331,7 @@ ${detailed ? "  if(ancientMaterial>.5&&ancientMaterial<1.5)c=romeGround(c,code,u
   ${detailed ? `if(obs>.001&&!(code>.5&&code<1.5)&&sunShadowParams.x>=-0.5){
     float relief=1.+dot(surfN-vec3(0.,1.,0.),sunDir)*1.15*shadowVis*(1.-nightGlow);
     lit*=clamp(relief,.72,1.28);
+    lit*=mix(1.,romeSky,(1.-shadowVis)*(1.-nightGlow)*obs);
   }` : ""}
   vec2 lamp=lightAt(world);${detailed ? groundLampChunk : ""}
   if(code>.5&&code<1.5${withNormals ? "||waterCoverage>0." : ""}){${withNormals ? `

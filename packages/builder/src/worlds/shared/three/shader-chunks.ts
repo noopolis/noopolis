@@ -229,7 +229,7 @@ void main(){
   if(ancientMaterial>.5 && finish>.5) {
     vec3 n=abs(N);
     vec2 uv=n.y>max(n.x,n.z)?lightPoint.xz:vec2(n.x>n.z?lightPoint.z:lightPoint.x,lightPoint.y);
-    ink=faceFinish(ink,finish,uv,length(fwidth(uv))); if(closeLook>.5 && ancientMaterial<1.5 && indoorLit<.5 && finish==${ancientFinishId.latericium}.) ink=romeBrick(inkBase,uv,3.,length(fwidth(uv))); if(closeLook>.5 && ancientMaterial<1.5 && indoorLit<.5) ink=romeStone(ink,inkBase,finish,clamp(nightGlow,0.,1.));
+    ink=faceFinish(ink,finish,uv,length(fwidth(uv))); if(closeLook>.5 && ancientMaterial<1.5 && indoorLit<.5 && finish==${ancientFinishId.latericium}.) ink=romeBrick(inkBase,uv,3.,length(fwidth(uv))); if(closeLook>.5 && ancientMaterial<1.5 && indoorLit<.5) ink=romeRound(romeStone(ink,inkBase,finish,clamp(nightGlow,0.,1.)),lightPoint,N);
     if(finish==${ancientFinishId.terracotta}.) ink=ancientRoofTiles(ink,lightPoint,N);
     if(finish==${ancientFinishId.terracotta}. && closeLook>.5 && ancientMaterial<1.5 && indoorLit<.5 && N.y>.3) ink=romeGreen(inkBase) ? romeLawn(lightPoint) : romeTop(inkBase,lightPoint,N,length(fwidth(lightPoint)));
   }

@@ -11,8 +11,8 @@ import { cityPalette, type DetailPalette } from "./city-palettes.ts";
 
 interface ModelPair { readonly near: Float32Array; readonly far: Float32Array }
 
-const TIMBER = rgb("#6e4b30");
-const SHUTTER = rgb("#563822");
+/** The paint of balconies and hoods: beams, then rails and leaves. The Detailed look of Rome knows wood by it. */
+export const TIMBER = rgb("#6e4b30"), SHUTTER = rgb("#563822");
 const MARBLE = rgb("#ebe3d3");
 const TRAVERTINE = rgb("#d9ceb8");
 const STONE = rgb("#b9ae98");
@@ -20,6 +20,7 @@ const SOCLE = rgb("#aba08b");
 const DARK_HOLE = rgb("#2b231c");
 const BRONZE = rgb("#5d5847");
 const FLAME: Rgb = [0.98, 0.72, -1 - 0.32];
+const VAULT_BRICK = rgb("#a8714c");
 const HOOD_TILE = rgb("#a8583c");
 const LANTERN_SCALE = 0.56;
 
@@ -131,15 +132,36 @@ export function classicalMaenianum(
   sink.props.push(prop);
 }
 
-/** Rail posts of a balcony by its length (units), 1.2 to 1.6 m apart. Every number is a model of its own, so there are few. */
-const RAIL_POSTS = [[5.7, 9], [7.3, 11], [12, 14], [Infinity, 36]] as const;
+/** Rail posts of a balcony by its length (units), mostly 1.2 to 1.9 m apart. Every number is a model of its own, so there are few. */
+const RAIL_POSTS = [[7.3, 10], [12, 14], [Infinity, 36]] as const;
+/** How far the brick vaults under a balcony come down at its brackets, and how far they rise again between two. */
+const VAULT_DROP = 0.21, VAULT_RISE = 0.17;
+// Low brick vaults from bracket to bracket, as on the corner house at Ostia and in the Via Biberatica: the arch in front, its underside.
+function balconyVaults(s: BackdropSink, d: number, spans: number): void {
+  const pier = 0.10 / spans, steps = 6, out = d - 0.02;
+  for (let k = 0; k <= spans; k++) {
+    const x = Math.max(-0.5 + pier / 2, Math.min(0.5 - pier / 2, -0.5 + k / spans)), l = x - pier / 2, r = x + pier / 2;
+    s.quad([l, -VAULT_DROP, out], [r, -VAULT_DROP, out], [r, 0, out], [l, 0, out], TRAVERTINE, 0.92);
+    s.quad([l, -VAULT_DROP - 0.09, 0], [r, -VAULT_DROP - 0.09, 0], [r, -VAULT_DROP, out], [l, -VAULT_DROP, out], TRAVERTINE, 0.6);
+    for (const side of [l, r]) s.quad([side, -VAULT_DROP - 0.09, 0], [side, -VAULT_DROP, out], [side, 0, out], [side, 0, 0], TRAVERTINE, 0.72);
+    if (k === spans) break;
+    const from = r, to = Math.min(0.5 - pier / 2, -0.5 + (k + 1) / spans) - pier / 2;
+    const at = (i: number): [number, number] => [from + (to - from) * i / steps, -VAULT_DROP + VAULT_RISE * Math.sqrt(1 - (2 * i / steps - 1) ** 2)];
+    for (let i = 0; i < steps; i++) {
+      const [x0, y0] = at(i), [x1, y1] = at(i + 1);
+      s.quad([x0, y0, out], [x1, y1, out], [x1, 0, out], [x0, 0, out], VAULT_BRICK, 0.94);
+      s.quad([x0, y0 - 0.09, 0], [x1, y1 - 0.09, 0], [x1, y1, out], [x0, y0, out], VAULT_BRICK, 0.62);
+    }
+  }
+}
 
-/** What the plain balcony leaves out and the Detailed look of Rome shows: rail posts, closed ends, whole stone brackets. */
+/** What the plain balcony leaves out and the Detailed look of Rome shows: rail posts, closed ends, whole stone brackets, on
+ *  some houses brick vaults in place of the brackets. */
 export function romanBalconyParts(
-  sink: BackdropSink, cx: number, y: number, cz: number, width: number, yaw: number, building: number,
+  sink: BackdropSink, cx: number, y: number, cz: number, width: number, yaw: number, building: number, vaults = false,
 ): void {
-  const d = 0.36, posts = RAIL_POSTS.find(([upTo]) => width < upTo)![1];
-  const pair = cachedSingle(`roman-balcony-${posts}`, (s) => {
+  const d = 0.36, posts = RAIL_POSTS.find(([upTo]) => width < upTo)![1], arched = vaults && posts === RAIL_POSTS[0][1];
+  const pair = cachedSingle(`roman-balcony-${posts}${arched ? "-vaults" : ""}`, (s) => {
     const thin = 0.032 / (posts - 1), bracket = 0.03;
     for (let k = 0; k < posts; k++) {
       const x = -0.5 + thin + (1 - 2 * thin) * k / (posts - 1);
@@ -151,7 +173,8 @@ export function romanBalconyParts(
       s.quad([x, 0.28, 0], [x, 0.28, d], [x, 0.36, d], [x, 0.36, 0], SHUTTER, 0.74);
     }
     s.quad([-0.5, 0, 0], [0.5, 0, 0], [0.5, 0, d], [-0.5, 0, d], TIMBER, 0.52);
-    for (const at of [-0.42, 0, 0.42]) for (const side of [-bracket, bracket]) {
+    if (arched) balconyVaults(s, d, 3);
+    else for (const at of [-0.42, 0, 0.42]) for (const side of [-bracket, bracket]) {
       const x = at + side;
       s.quad([x, -0.14, 0], [x, 0, d * 0.78], [x, 0, d * 0.39], [x, 0, 0], TRAVERTINE, 0.74);
     }

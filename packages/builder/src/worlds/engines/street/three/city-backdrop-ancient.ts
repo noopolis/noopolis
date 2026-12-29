@@ -319,7 +319,7 @@ export function drawClassicalNearDetails(
           for (const rise of [(h >>> 4) % 10 < 6 && 1.58, height > 6.4 && (h >>> 8) % 10 < 4 && 2.76]) {
             if (!rise) continue;
             classicalMaenianum(sink, cx, floorY + rise, cz, maenW, yaw, b.index);
-            if (map.city === "rome") romanBalconyParts(sink, cx, floorY + rise, cz, maenW, yaw, b.index);
+            if (map.city === "rome") romanBalconyParts(sink, cx, floorY + rise, cz, maenW, yaw, b.index, h % 10 > 6 && rise < 2);
           }
         }
       }
