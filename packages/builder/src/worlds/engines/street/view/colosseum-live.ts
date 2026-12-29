@@ -12,8 +12,9 @@ import { drawStands, type DrawnStands } from "../three/pompeii-stands.ts";
 import { awningCrew, type AwningMoment } from "./colosseum-awning-crew.ts";
 import { shellHides } from "./venue-shell-cull.ts";
 
-/** How far a long shadow of the wall reaches past it, and from where on the figures in the arches have limbs, metres. */
-const SHADOW = 150, FIGURES = 260;
+/** How far a long shadow of the wall reaches past it; from where on the figures in the arches have limbs, and the marble its
+ * carving, metres. */
+const SHADOW = 150, FIGURES = 260, CARVING = 25;
 
 export interface LiveColosseum {
   /** The models for this camera and moment, once all are made; the awning is out or in; more frames are wanted. */
@@ -48,7 +49,7 @@ export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
       if (!body.step()) return undefined;
       const shell = Math.min(1, 2 * (1 - amount)), sign = ([name, u, v, h]: Sign) => ({ name, at: body.site.put(u, v, h) });
       const signs = { stair: body.site.put(38, 50, floor === 0 ? 13 : TOP), labels: SIGNS[floor === 0 ? "ground" : "seats"].map(sign), rooms: new Map(ROOMS[floor === 0 ? "ground" : "seats"].map(sign).map(({ name, at }) => [name, at])) };
-      if (floor !== 0) return { layers: [...["outside", "cavea", "farFigures"] as const, ...(distance(body, camera) < FIGURES ? ["marble"] as const : [])].map((name) => ({ mesh: body.part(name)!, alpha: 1 })), cavity: undefined, ...signs };
+      if (floor !== 0) return { layers: [...["outside", "cavea", "farFigures"] as const, ...marbleAt(distance(body, camera))].map((name) => ({ mesh: body.part(name)!, alpha: 1 })), cavity: undefined, ...signs };
       const ground = body.opened();
       ground.robotBodies.splice(0, Infinity, ...bodies);
       return { layers: [{ mesh: ground, alpha: 1, floor }, ...(shell > 0 ? (["outside", "cavea"] as const).map((name) => ({ mesh: body.part(name)!, alpha: shell })) : [])], cavity: cavity ??= holeOf(body), ...signs };
@@ -56,7 +57,7 @@ export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
     draw(camera, moment) {
       const sun = moment.sun && body.site.along(...moment.sun), awning = crew.at({ ...moment, sun }, performance.now());
       if (!body.step()) return { models: undefined, out: awning.out, moving: true };
-      const close = distance(body, camera) < FIGURES, meshes = near(body, camera) ? [body.part("outside")!, ...(overRim(body, camera) ? [body.part("cavea")!, ...(close ? [body.part("marble")!] : [])] : []), body.part("masts")!, body.cloth(awning.state),
+      const away = distance(body, camera), close = away < FIGURES, meshes = near(body, camera) ? [body.part("outside")!, ...(overRim(body, camera) ? [body.part("cavea")!, ...marbleAt(away).map((name) => body.part(name)!)] : []), body.part("masts")!, body.cloth(awning.state),
         body.part(close ? "figures" : "farFigures")!] : [];
       return { models: meshes.map(model), out: awning.out, moving: awning.moving };
     },
@@ -66,6 +67,9 @@ export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
     },
   };
 }
+
+/** The parts of the marble an eye at this distance sees. */
+const marbleAt = (away: number): readonly ("marble" | "carved" | "blocks")[] => away > FIGURES ? [] : ["marble", away < CARVING ? "carved" : "blocks"];
 
 type Sign = readonly [name: string, u: number, v: number, h: number];
 /** The names on the two opened floors, and where the rooms of the plan lie in the building. */

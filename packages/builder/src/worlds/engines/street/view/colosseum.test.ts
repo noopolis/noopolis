@@ -54,8 +54,8 @@ describe("the body in the scene", () => {
     pinLook("detailed");
     await loadColosseum(map);
     let draw = colosseumDraw(map, scene());
-    for (let i = 0; i < 6 && !draw; i++) draw = colosseumDraw(map, scene());
-    expect(draw?.replacedSpans).toEqual([[30, 90]]); expect(draw?.standIns).toHaveLength(6);
+    for (let i = 0; i < 9 && !draw; i++) draw = colosseumDraw(map, scene());
+    expect(draw?.replacedSpans).toEqual([[30, 90]]); expect(draw?.standIns).toHaveLength(7);
     expect(pane.dataset["awning"]).toBe("out arena");
     // Clothes are made a few a frame, so the house fills over the first frames.
     let people = 0;
@@ -82,7 +82,7 @@ describe("the body in the scene", () => {
     const floor = (id: string, index: number) => ({ id, amount: 1, layers: [{ mesh, alpha: 1 }], walls: [{}] as readonly object[], stairs: { index, at }, inside: { index, labels: [{ name: "Spoliarium", at }, { name: "Arena Floor", at }] } });
     const arena = floor("arena", 0), other = floor("other", 0), open = (f: typeof arena) => colosseumOpened(map, f, camera, () => {});
     pinLook("detailed"); await loadColosseum(map);
-    for (let i = 0; i < 8; i++) colosseumDraw(map, scene());
+    for (let i = 0; i < 10; i++) colosseumDraw(map, scene());
     expect(open(other)).toBe(other); expect(colosseumOpened(undefined, arena, camera, () => {})).toBe(arena);
     for (const look of ["current", "pixel"] as const) { pinLook(look); expect(open(arena)).toBe(arena); }
     pinLook("detailed");

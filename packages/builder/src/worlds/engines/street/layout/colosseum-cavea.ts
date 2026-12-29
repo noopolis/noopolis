@@ -4,6 +4,9 @@ import { ancientPaint, type CitySolids, type Material } from "../../../shared/la
 import { facing } from "./city-landmark-kit.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { fourfold, NICHES, RAMPS } from "./colosseum-below.ts";
+import { drawBoxes } from "./colosseum-box.ts";
+import { across, ringOf, type Ring } from "./colosseum-place.ts";
+import { drawArenaWall } from "./colosseum-podium.ts";
 import {
   AISLES, ARENA_DOORS, axes, BAYS, COLONNADE, CUT_HALF, CUT_ROWS, cuttingAt, cuttingEnd, depthOf, GATE, HIGH_WALL, PODIUM, RANKS, rowAt, SAND, SEAT_DOORS, TOP, WALKWAY,
   type ColosseumSite, type Rank, type SeatDoor,
@@ -18,31 +21,21 @@ const GRANITE = ancientPaint("plaster", "#9d9389"), PURPLE = "#6b2f58", GOLD = a
 const SEATS: Readonly<Record<Rank["id"], readonly [Material, Material]>> = {
   podium: [MARBLE, MARBLE_SHADE], first: [MARBLE, MARBLE_SHADE], second: [MARBLE, MARBLE_SHADE], third: [MARBLE, MARBLE_SHADE], wood: [WOOD, WOOD_SHADE],
 };
-const SAND_PAINT = "#d8bf90", BOARD = ancientPaint("timber", "#a98a5c");
+const SAND_PAINT = "#bca67d", BOARD = ancientPaint("timber", "#a98a5c");
 
 export function drawColosseumCavea(m: CitySolids, site: ColosseumSite): void {
   drawArena(m, site);
   for (let i = 0; i < BAYS; i++) {
     const ring = ringOf(m, site, i);
     for (const rank of RANKS) drawRows(m, site, i, ring, rank);
+    drawArenaWall(m, site, i);
     drawWalks(ring);
     drawWindow(m, site, i);
     drawColonnade(m, site, i, ring);
   }
   for (const rank of RANKS) for (const bay of AISLES[rank.id]) drawAisle(m, site, rank, bay);
   for (const door of SEAT_DOORS) drawDoor(m, site, door);
-  drawBox(m, site, GATE.emperor);
-  drawBox(m, site, GATE.giver);
-}
-
-/** A strip of one bay between two rings, given by radius on the short axis and height; `light` as it faces. */
-type Ring = (r0: number, h0: number, r1: number, h1: number, paint: Material, light?: number, shade?: readonly number[]) => void;
-function ringOf(m: CitySolids, site: ColosseumSite, i: number): Ring {
-  const [nx, nz] = site.outward(i), inward = facing([-nx, -nz]);
-  return (r0, h0, r1, h1, paint, light = r0 === r1 ? inward : 1, shade) => {
-    const d0 = depthOf(r0), d1 = depthOf(r1);
-    m.face([site.at(i - .5, d0, h0), site.at(i + .5, d0, h0), site.at(i + .5, d1, h1), site.at(i - .5, d1, h1)], paint, light, shade);
-  };
+  drawBoxes(m, site);
 }
 
 function drawRows(m: CitySolids, site: ColosseumSite, i: number, ring: Ring, rank: Rank): void {
@@ -71,16 +64,6 @@ function drawCutRow(m: CitySolids, site: ColosseumSite, i: number, rank: Rank, r
 
 function drawWalks(ring: Ring): void {
   const first = RANKS[1]!, second = RANKS[2]!, third = RANKS[3]!;
-  // The wall round the arena: smooth and painted, between a foot and a coping of marble, for nothing shows that slabs of
-  // marble covered it. Behind its parapet lies the platform of the senators.
-  ring(PODIUM.front, SAND, PODIUM.front, SAND + .5, MARBLE, undefined, [.7, .7, .9, .9]);
-  ring(PODIUM.front, SAND + .5, PODIUM.front, SAND + .75, OCHRE);
-  ring(PODIUM.front, SAND + .75, PODIUM.front, PODIUM.parapet - .75, PAINTED, undefined, [.86, .86, 1, 1]);
-  ring(PODIUM.front, PODIUM.parapet - .75, PODIUM.front, PODIUM.parapet - .5, OCHRE);
-  ring(PODIUM.front, PODIUM.parapet - .5, PODIUM.front, PODIUM.parapet, MARBLE);
-  ring(PODIUM.front, PODIUM.parapet, PODIUM.front + .35, PODIUM.parapet, MARBLE);
-  ring(PODIUM.front + .35, PODIUM.floor, PODIUM.front + .35, PODIUM.parapet, MARBLE_SHADE, .7);
-  ring(PODIUM.front + .35, PODIUM.floor, RANKS[0]!.radius[0], PODIUM.floor, GRANITE);
   // Two walkways with the walls behind them.
   ring(first.radius[1], WALKWAY.floor, WALKWAY.to, WALKWAY.floor, STONE_SHADE);
   ring(WALKWAY.to, WALKWAY.floor, WALKWAY.to, WALKWAY.top, MARBLE, undefined, [.76, .76, 1, 1]);
@@ -151,12 +134,6 @@ function drawAisle(m: CitySolids, site: ColosseumSite, rank: Rank, bay: number):
   }
 }
 
-/** A place `side` metres along the ring from the middle of a bay. */
-export function across(site: ColosseumSite, bay: number, side: number, radius: number, h: number): Point3 {
-  const [x, y, z] = site.at(bay, depthOf(radius), h), [nx, nz] = site.outward(bay, depthOf(radius));
-  return [x - nz * side / CITY_UNIT, y, z + nx * side / CITY_UNIT];
-}
-
 // A dark opening in its frame of marble: in a wall, or where a cutting ends under the rows.
 function drawDoor(m: CitySolids, site: ColosseumSite, door: SeatDoor): void {
   const wall = door.kind === "wall", high = wall ? 2 : 2.05, half = wall ? .8 : CUT_HALF - .2, h = door.floor, r = wall ? door.radius : cuttingEnd(door);
@@ -178,50 +155,10 @@ function drawArena(m: CitySolids, site: ColosseumSite): void {
   for (const [u, v] of fourfold(NICHES)) hatch(u, v, .55, .55);
   for (const [u, v] of fourfold(RAMPS)) hatch(u, v, 1.55, 1);
   for (const bay of [...ARENA_DOORS, GATE.dead, GATE.parade]) {
-    const gate = bay === GATE.dead || bay === GATE.parade, half = gate ? 1.5 : .55, high = gate ? 3.4 : 2, face = PODIUM.front - (bay % 20 === 0 && !gate ? .3 : .05);
+    const gate = bay === GATE.dead || bay === GATE.parade, half = gate ? 1.5 : .55, high = gate ? 3.4 : 2, face = PODIUM.front - (gate ? .18 : bay % 20 === 0 ? .3 : .12);
     const p = (s: number, h: number, out = 0): Point3 => across(site, bay, s, face - out, SAND + h);
     m.face([p(-half - .25, 0), p(half + .25, 0), p(half + .25, high + .3), p(-half - .25, high + .3)], MARBLE_SHADE, 1);
     m.face([p(-half, 0, .04), p(half, 0, .04), p(half, high, .04), p(-half, high, .04)], gate ? DARK : WOOD_SHADE, .8);
-  }
-}
-
-// A box on the short axis, on a platform before the first rank: the emperor's with a purple canopy on four columns, and
-// opposite it the plainer one of the giver of the games.
-function drawBox(m: CitySolids, site: ColosseumSite, bay: number): void {
-  const own = bay === GATE.emperor, half = own ? 6.5 : 5, r0 = PODIUM.front, r1 = r0 + 7, h = 4.3, [nx, nz] = site.outward(bay);
-  const p = (s: number, r: number, height: number): Point3 => {
-    const [x, y, z] = site.at(bay, depthOf(r0), height), out = (r - r0) / CITY_UNIT, side = s / CITY_UNIT;
-    return [x + nx * out - nz * side, y, z + nz * out + nx * side];
-  };
-  const light = facing([-nx, -nz]), yaw = Math.atan2(nz, nx), u = CITY_UNIT;
-  const slab = (s0: number, s1: number, a: number, b: number, h0: number, h1: number, paint: Material): void => {
-    m.face([p(s0, a, h1), p(s1, a, h1), p(s1, b, h1), p(s0, b, h1)], paint, 1);
-    m.face([p(s0, a, h0), p(s1, a, h0), p(s1, a, h1), p(s0, a, h1)], paint, light);
-    for (const s of [s0, s1]) m.face([p(s, a, h0), p(s, b, h0), p(s, b, h1), p(s, a, h1)], paint, light * .86);
-  };
-  slab(-half, half, r0 - .25, r1, SAND, h, own ? ancientPaint("plaster", "#8c4a44") : MARBLE);
-  slab(-half, half, r0 - .3, r0 + .05, h, h + .85, MARBLE);
-  for (const side of [-1, 1]) slab(side * half, side * (half - .3), r0, r1, h, h + .85, MARBLE);
-  slab(-half, half, r1 - .2, r1, h, h + (own ? 3.4 : 1.2), own ? PAINTED : MARBLE);
-  for (const [s, r] of [[-half + .6, r0 + .7], [half - .6, r0 + .7], [-half + .6, r1 - .8], [half - .6, r1 - .8]] as const) {
-    const [x, y, z] = p(s, r, h);
-    m.box(x, y, z, .7 / u, .3 / u, .7 / u, MARBLE, yaw);
-    m.box(x, y + .3 / u, z, .42 / u, (own ? 4.4 : 3.6) / u, .42 / u, own ? GOLD : MARBLE, yaw);
-    m.box(x, y + (own ? 4.7 : 3.9) / u, z, .75 / u, .4 / u, .75 / u, own ? GOLD : MARBLE, yaw);
-  }
-  // The cloth hangs a little between its poles and falls in a border at the front.
-  const cloth = own ? PURPLE : "#d9c7a0", low = h + (own ? 5.1 : 4.3), top = h + (own ? 6.1 : 4.8), mid = (r0 + r1) / 2;
-  m.face([p(-half, r0, low), p(half, r0, low), p(half, mid, top), p(-half, mid, top)], cloth, 1);
-  m.face([p(-half, mid, top), p(half, mid, top), p(half, r1, low), p(-half, r1, low)], cloth, .86);
-  for (const side of [-1, 1]) m.face([p(side * half, r0, low), p(side * half, r1, low), p(side * half, mid, top)], cloth, .8);
-  m.face([p(-half, r0 - .03, low - .32), p(half, r0 - .03, low - .32), p(half, r0 - .03, low), p(-half, r0 - .03, low)], own ? GOLD : cloth, light);
-  // The high seat and those beside it.
-  for (const s of own ? [0, -2.4, 2.4, -4.2, 4.2] : [0, -1.9, 1.9]) {
-    const first = s === 0, [x, y, z] = p(s, r0 + 3.6, h), w = first ? 1.1 : .75, paint = first && own ? GOLD : MARBLE;
-    if (first) m.box(x, y, z, 2.2 / u, .3 / u, 2.2 / u, MARBLE, yaw);
-    const base = first ? y + .3 / u : y, [bx, , bz] = p(s, r0 + 4.05, h);
-    m.box(x, base, z, .8 / u, .5 / u, w / u, paint, yaw);
-    m.box(bx, base, bz, .14 / u, (first ? 1.7 : 1.1) / u, w / u, paint, yaw);
   }
 }
 

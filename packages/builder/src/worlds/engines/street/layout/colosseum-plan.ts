@@ -62,6 +62,13 @@ export const WALKWAY = { from: 43.6, to: 46.9, floor: 12.9, top: 15 } as const;
 export const HIGH_WALL = { radius: 63, from: 24.5, top: 31.5 } as const;
 export const COLONNADE = { wall: 69.6, columns: 70.4, floor: 37, capital: 47.2, roof: 48.2, back: 77.2 } as const;
 
+/** The two boxes on the short axis: half their width, how deep and how high their platform is, and how far in the seats stand. */
+export const BOX = { half: 5.25, deep: 4.1, floor: 4.1, seat: 2.3 } as const;
+/** Is this bay of the arena wall behind the front of a box? */
+export const boxAt = (bay: number): boolean => [GATE.emperor, GATE.giver].some((gate) => Math.abs(((bay - gate) % BAYS + BAYS * 1.5) % BAYS - BAYS / 2) <= 2);
+/** The seats of a box, metres along its front: the first is the high one in the middle. */
+export const boxSeats = (emperor: boolean): readonly number[] => emperor ? [0, -1.15, 1.15, -3.35, 3.35] : [0, -1.15, 1.15];
+
 /** How far a row of a rank lies out and how high its seat is: the first row is 0. */
 export function rowAt(rank: Rank, row: number): { readonly radius: number; readonly height: number; readonly depth: number } {
   const deep = (rank.radius[1] - rank.radius[0]) / rank.rows, high = (rank.height[1] - rank.height[0]) / rank.rows;

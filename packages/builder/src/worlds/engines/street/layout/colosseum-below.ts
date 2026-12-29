@@ -6,7 +6,7 @@ import { masonry, type Masonry, type Spot } from "./colosseum-masonry.ts";
 import { ARENA_A, ARENA_B, SAND, type ColosseumSite } from "./colosseum-plan.ts";
 
 const TUFA = ancientPaint("limestone", "#a18d6e"), BRICK = ancientPaint("latericium", "#b0785c"), CUT = ancientPaint("plaster", "#7c5c4d"), EARTH = ancientPaint("plaster", "#8a7a64");
-const TREAD = ancientPaint("limestone", "#cfc4b4"), WOOD = ancientPaint("timber", "#8d6a48"), PALE = ancientPaint("timber", "#a98a5c"), IRON = "#3c3833", SAND_PAINT = "#d8bf90";
+const TREAD = ancientPaint("limestone", "#cfc4b4"), WOOD = ancientPaint("timber", "#8d6a48"), PALE = ancientPaint("timber", "#a98a5c"), IRON = "#3c3833", SAND_PAINT = "#bca67d";
 
 /** The floor below, the top of its walls, and the half axes of the space the wall round it leaves. */
 export const BELOW = SAND - 6.3, WALL_TOP = SAND - .45, HALF_U = 38.06, HALF_V = 22.03;
