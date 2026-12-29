@@ -113,6 +113,16 @@ vec3 roofPhotoBlend(vec3 proc,vec3 base,vec3 p,float tilt,float nY,float cover,f
   photoCol*=mix(1.,.55,clamp(nightGlow,0.,1.));
   return mix(proc,photoCol,w);
 }
+// Restores sunlit glass/skylight reflectance above sunToneGrade's 0.988 matte ceiling inside the active roof-photo tile.
+vec3 roofPhotoHighlight(vec3 shaded,vec3 ink,vec3 p,float nY,float shadowVis){
+  if(roofPhotoFade<=.001||nY<=.24)return shaded;
+  vec2 ruv=(p.xz-roofPhotoFrame.xy)*roofPhotoFrame.zw;
+  if(ruv.x<=.001||ruv.x>=.999||ruv.y<=.001||ruv.y>=.999)return shaded;
+  vec3 hi=max(ink-vec3(.76),vec3(0.));
+  if(max(hi.r,max(hi.g,hi.b))<=.001)return shaded;
+  float edge=smoothstep(0.,.018,min(min(ruv.x,1.-ruv.x),min(ruv.y,1.-ruv.y)));
+  return shaded+hi*4.2*(.20+.80*shadowVis)*(1.-clamp(nightGlow,0.,1.))*roofPhotoFade*edge;
+}
 // A roof's colour at p: courses up the slope (s, along it) and tiles across it (t).
 vec3 roofSurface(vec3 base,vec3 p,float cover,float nY){
   float tilt=length(roofLay);
