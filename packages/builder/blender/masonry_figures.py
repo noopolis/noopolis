@@ -132,7 +132,7 @@ class Figures:
             if kind == "reader":
                 for s in (-1, 1):
                     with self.mesh.at(0.152, -0.034, 0.67, -s * 0.28):
-                        self.mesh.box(0, 0.03, min(0, s * 0.088), max(0, s * 0.088), -0.044, 0.056, finish)
+                        self.mesh.box(0, 0.03, min(0, s * 0.088), max(0, s * 0.088), -0.044, 0.056, finish, bottom=True)
 
     def relief(self, side, s0: float, s1: float, h0: float, apex: float) -> None:
         """A scene in a gable: flat figures as tall as the slope lets them."""

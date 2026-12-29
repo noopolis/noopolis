@@ -60,7 +60,7 @@ def course(side: Side, s0: float, s1: float) -> None:
 def niche(side: Side, figures: Figures, s: float, figure: str = "book") -> tuple:
     """A niche with a standing figure; returns its opening."""
     crowned(side, s, 2.75, 1.5, 3.45)
-    u, v, _ = side.point(s, 0, -0.42)
+    u, v, _ = side.point(s, 0, -0.335 if figure in ("reader", "mantle") else -0.42)
     figures.put(figure, u, v, 2.75, math.atan2(side.out[1], side.out[0]), 2.86, "relief", 280 if figure == "book" else 2130)
     return (s, 2.75, 1.5, 3.45, 0.85, "plaster", True)
 

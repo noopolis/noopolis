@@ -23,7 +23,7 @@ def likeness(mesh, reader: bool, finish: str) -> None:
             c, s = math.cos(a), math.sin(a)
             x = deep * c + nose * max(0, 1 - abs(s) * 4.1) - hollow * math.exp(-((abs(a) - .42) * 5) ** 2)
             y = width * s
-            if z > 954 or c < .44 or z < 875:
+            if width > 10 and (z > 954 or c < .44 or z < 875):
                 x += 4 * math.cos(a * 12 + z * .07)
                 y += 3 * math.sin(a * 11 + z * .04)
             h = z - 915
@@ -33,8 +33,13 @@ def likeness(mesh, reader: bool, finish: str) -> None:
             if start:
                 i, j = start + k, start + (k + 1) % len(angles)
                 faces.extend(((i - len(angles), j - len(angles), j), (i - len(angles), j, i)))
-    for k in range(1, len(angles) - 1):
-        faces.extend(((0, k + 1, k), (start, start + k, start + k + 1)))
+    # Join the crown and chin at their centres. A fan from a rim vertex loses narrow faces when packed.
+    for rim in (0, start):
+        centre = len(points)
+        points.append(np.mean(points[rim:rim + len(angles)], axis=0))
+        for k in range(len(angles)):
+            i, j = rim + k, rim + (k + 1) % len(angles)
+            faces.append((centre, i, j) if rim else (centre, j, i))
     vertices, triangles = np.array(points), np.array(faces)
     p, q, r = vertices[triangles].transpose(1, 0, 2)
     normals = np.zeros_like(vertices)
@@ -111,4 +116,5 @@ def east_scene(figures, side, base: float) -> None:
     ):
         # The seated shoulder leans back. Bring it out of the field but leave the plinth embedded.
         u, v, _ = side.point(mid + at, 0, 0.195 if kind == "seated" else 0.076)
-        figures.put(kind, u, v, base + 0.1, turn, height, "relief", count, width, 0.53)
+        foot = figures.body(kind, count)[0][:, 2].min()
+        figures.put(kind, u, v, base - height * foot, turn, height, "relief", count, width, 0.53)
