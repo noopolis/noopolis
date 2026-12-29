@@ -40,7 +40,7 @@ export interface LivePlaybackProps {
 type Frame = FrameReply["frame"];
 export function LivePlayback({ project, revision, target, handle, persist, activityOpen, onActivityChange, settingsOpen }: LivePlaybackProps): React.JSX.Element | null {
   const { world, civicLines } = useCivicSession(useSteeredProject(project)), clock = React.useRef<PlayingClock>({ tick: 0, at: 0, running: false }), { prepared, compiling, missed, firstFrame, restart: restartCrowd } = usePreparedSession(world, revision, clock), mealLines = useMealFeed();
-  const restored = React.useRef(false), restartProject = React.useRef("");
+  const restored = React.useRef(false), restartProject = React.useRef<{ id: string; minute?: number } | null>(null);
   const edits = React.useRef<ContinuationEdit[]>([]);
   const lawHistory = React.useRef<LawEntry[]>([]);
   const worker = React.useRef<Worker | null>(null), busy = React.useRef(false);
@@ -159,8 +159,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   }, [composedMode, target]);
   React.useEffect(() => {
     // A reset can reopen the full day on the idle worker. An edit or a late crowd catches up alongside it.
-    const restart = restartProject.current === project.id && !!prepared?.input;
-    if (restart) { restartProject.current = ""; restored.current = false; edits.current = []; lawHistory.current = []; }
+    const restart = restartProject.current?.id === project.id && !!prepared?.input;
+    if (restart) { pendingSeek.current = restartProject.current?.minute ?? null; restartProject.current = null; restored.current = false; edits.current = []; lawHistory.current = []; }
     const kept = handover.take((!restart || !busy.current) && sessionOf.current === project.id && !!prepared?.input && frameRef.current !== null);
     const upgrade = restart ? null : kept;
     sessionOf.current = project.id;
@@ -311,7 +311,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     if (type === "restart") { pendingSeek.current = seekingTo.current = null; resetOn.current = worker.current; clearSeekTimer(); setSeekingLabel(""); setSeeking(false); }
     if (type === "restart" && (prepared?.crowdLater || prepared?.input?.laterDays || handover.busy)) {
       storedDay.current = prepared?.input?.laterDays && !handover.busy ? worker.current : null;
-      restartProject.current = project.id; restartCrowd(); if (!prepared?.crowdLater) reset(); return;
+      restartProject.current = { id: project.id }; restartCrowd(); if (!prepared?.crowdLater) reset(); return;
     }
     if (type === "step" && handover.step(frameRef.current?.tick ?? 0)) return;
     pending(true);
@@ -319,12 +319,12 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     worker.current.postMessage({ type });
   }
   commandRef.current = command;
-  const seekRef = React.useRef(seekToMinute);
-  seekRef.current = seekToMinute;
+  const seekRef = React.useRef(seekToMinute); seekRef.current = seekToMinute;
   useTourSeek(seekRef);
   // `ahead` jumps the live clock forward to that minute even when it has already passed today.
   function seekToMinute(targetMinute: number, ahead = false): void {
     if (!worker.current || !prepared?.input || !output) return;
+    if (prepared.crowdLater && restartProject.current?.id === project.id) { restartProject.current.minute = targetMinute; return; }
     const liveMinute = output.localMinute ?? prepared.input.settings.startMinute + output.simTime / 60;
     if (!ahead && replay.seekPast(targetMinute, output.frame.tick, liveMinute, prepared.input.minutesPerTick)) return;
     replay.backToLive();
@@ -376,7 +376,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     if (!checked) throw Error("This design has nothing to simulate.");
     await checkWorldInput(checked);
     if (key === prepared?.key) command("restart");
-    else restartProject.current = project.id;
+    else restartProject.current = { id: project.id };
     persist(applySessionEdits(project, next));
     setRunning(true);
   }

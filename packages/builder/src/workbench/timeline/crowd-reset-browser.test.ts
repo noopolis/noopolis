@@ -6,6 +6,43 @@ import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { serveDist } from "../../../scripts/static-site-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 
+test("a jump after Reset while the crowd loads lands at 10:00 the next day", { skip: !driver, timeout: 180_000 }, async () => {
+  const project = validateSociety(registryDocument("society/amsterdam-ndsm"));
+  project.liveSession = { ...project.liveSession, startMinute: 630 };
+  const browser = await launchChrome(), site = await serveDist();
+  try {
+    const page = await browser.newPage({ reducedMotion: "reduce" });
+    // Keep the first session on screen through both clicks, even on a fast machine.
+    await page.addInitScript(() => {
+      const Native = window.Worker;
+      window.Worker = class extends Native {
+        override set onmessage(handler: Worker["onmessage"]) {
+          super.onmessage = handler && ((event: MessageEvent) => {
+            if (event.data.type === "compiled" && !event.data.prepared.crowdLater) {
+              document.documentElement.dataset["crowdReady"] = "true";
+              window.addEventListener("release-crowd", () => handler.call(this, event), { once: true });
+            } else handler.call(this, event);
+          });
+        }
+        override get onmessage(): Worker["onmessage"] { return super.onmessage; }
+      };
+    });
+    await openWithWorkspace(page, site.origin + "canvas/?project=" + project.id + "#world", { ...emptyWorkspace(), active: project.id, societies: [project] });
+    await page.locator("html[data-crowd-ready] .orbit-pane[data-live-tick]").waitFor({ timeout: 90_000 });
+    const dock = page.locator(".live-dock");
+    assert.match(await dock.locator(".live-time").innerText(), /10:30/);
+    await page.getByRole("button", { name: "Show session activity" }).click();
+    await page.getByRole("button", { name: "Reset session", exact: true }).click();
+    await page.getByRole("dialog", { name: "Reset session?" }).getByRole("button", { name: "Reset session" }).click();
+    await page.locator(".activity-time-chip").click();
+    await page.getByRole("button", { name: "Jump to 10:00" }).first().click();
+    await page.evaluate(() => window.dispatchEvent(new Event("release-crowd")));
+    await page.locator('.orbit-pane[data-crowd-total="1100"]').waitFor({ timeout: 90_000 });
+    await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 90_000 });
+    assert.match(await dock.locator(".live-time").innerText(), /10:00/);
+  } finally { await browser.close(); await site.close(); }
+});
+
 test("reset while paused has the whole crowd at tick zero, also on reload", { skip: !driver, timeout: 120_000 }, async () => {
   const project = validateSociety(registryDocument("society/amsterdam-ndsm"));
   project.liveSession = { ...project.liveSession, speed: 60 };
