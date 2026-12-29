@@ -5,13 +5,14 @@ import {
   BufferGeometry, Color, DirectionalLight, HemisphereLight, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry,
   Vector3, Vector4, type Material, type Object3D, type Texture, type WebGLRenderer,
 } from "three";
+import type { CityPlates } from "@noopolis/model";
 import { phoneTier } from "./quality.ts";
 import type { AxisView } from "./axis-camera.ts";
 import type { SceneLighting, TileDraw } from "./scene-frame.ts";
 import { STREET_CAR_SPECS, type StreetCarPlacement } from "./street-car-catalog.ts";
 import { createStreetCarEnvMap, createStreetCarNightMap } from "./street-car-env.ts";
 import { loadCarModel, type CarLod, type CarModel } from "./street-car-models.ts";
-import { streetCarMaterial, type StreetCarUniforms } from "./street-car-paint.ts";
+import { OWN_PLATES, platesInto, streetCarMaterial, type StreetCarUniforms } from "./street-car-paint.ts";
 import { carShadowMaterial } from "./street-car-shadow.ts";
 
 interface CarBatch { mesh: InstancedMesh; paint: InstancedBufferAttribute | null; count: number }
@@ -44,7 +45,7 @@ export class StreetCarLayer {
   private disposed = false;
 
   constructor(renderer?: WebGLRenderer, depth = { value: [1, 0, 0] }, night: StreetCarUniforms["night"] = {}) {
-    this.uniforms = { eye: { value: new Vector3() }, light: { value: new Vector4(1, 0, 0, 0) }, depth, night };
+    this.uniforms = { eye: { value: new Vector3() }, light: { value: new Vector4(1, 0, 0, 0) }, plate: { value: new Vector4(0, 0, 0, OWN_PLATES) }, depth, night };
     this.shadowMat = carShadowMaterial(depth);
     this.dayMap = renderer ? createStreetCarEnvMap(renderer) : null;
     this.nightMap = renderer ? createStreetCarNightMap(renderer) : null;
@@ -97,12 +98,13 @@ export class StreetCarLayer {
   }
 
   /** Collects the cars of `tiles` in view and appends their draws and lights to `target`. Returns how many it drew. */
-  emit(tiles: readonly TileDraw[], view: AxisView, lighting: SceneLighting, target: Object3D[]): number {
+  emit(tiles: readonly TileDraw[], view: AxisView, lighting: SceneLighting, target: Object3D[], plates?: CityPlates): number {
     if (!view.perspective) { this.keep(new Set()); return 0; }
     const { eye, focal } = view.perspective, [ex = 0, ey = 0, ez = 0] = eye, { front, right, down } = view;
     const moved = Number.isFinite(this.lastEye.x) ? Math.hypot(ex - this.lastEye.x, ey - this.lastEye.y, ez - this.lastEye.z) : 0;
     this.lastEye.set(ex, ey, ez);
     this.uniforms.eye.value.set(ex, ey, ez);
+    platesInto(this.uniforms.plate.value, plates);
 
     const lowTier = phoneTier();
     const nearDist = lowTier ? 3.5 : 9, midDist = lowTier ? 12 : 26, maxDrawDist = lowTier ? 30 : 75;

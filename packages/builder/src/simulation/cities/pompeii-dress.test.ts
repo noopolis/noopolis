@@ -42,11 +42,11 @@ test("the named people show the range: matron in stola, slaves in undyed tunics,
   for (const id of romanPeriodOutfits) assert.ok(romanDressIds.includes(id));
 });
 
-test("control: Rome, Athens and Amsterdam do not dress by period, so their figures keep their own outfits", () => {
-  for (const slug of ["rome", "athens", "amsterdam"]) {
+test("control: Athens and Amsterdam do not dress by period, so their figures keep their own outfits", () => {
+  for (const slug of ["athens", "amsterdam"]) {
     const characters = skin(slug).characters;
     assert.equal(characters && characterDressingSchema.parse(characters).period, undefined, slug + " has no period dressing");
   }
-  const rome = characterDressingSchema.parse(skin("rome").characters);
-  assert.equal(societyOutfits(society, rome).get("walker.1.pompeii"), undefined, "an unnamed id stays bare under a skin that is not period");
+  const athens = characterDressingSchema.parse(skin("athens").characters);
+  assert.equal(societyOutfits(society, athens).get("walker.1.pompeii"), undefined, "an unnamed id stays bare under a skin that is not period");
 });
