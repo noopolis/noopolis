@@ -106,6 +106,13 @@ describe("lamp field", () => {
     night.dispose();
   });
 
+  it("lights a wall without windows as the fronts beside it", () => {
+    // That wall leaves the shader early (style 0): what comes before its colour is all the night it gets.
+    const blank = (shader: string): string => /if\(style<\.5\)\{([\s\S]*?)return;/.exec(shader)![1]!;
+    expect(blank(facadeDetailedFragmentShader)).toContain("nightKnee(nightWall(color,wallAlbedo)");
+    expect(blank(facadeFragmentShader)).not.toContain("nightWall");
+  });
+
   it("reaches only the Detailed look's night programs", () => {
     // The define is set by night alone (scene-material.ts). Without it no program holds any of this.
     const without = (shader: string): string => shader.replace(/#if(def NIGHT_LAMPS| defined\(NIGHT_LAMPS\))[\s\S]*?#(else|endif)/g, "");
