@@ -26,13 +26,12 @@ sits in front of the shell, and no full-screen loading state exists.
    reading them.
 7. **Crowd.** A design with a population and nothing kept from an earlier visit plays first without its crowd:
    the page's compile worker compiles the same session with no crowd placed (`crowdLater`), so the city, its transit
-   and its agents play within a second or two. A second worker compiles the whole session and picks the tick the
-   crowd comes in at (`crowdStart`: the clock's tick and real pace, plus the time this computer still needs). The crowd's
-   day has run until then, riders included; `settings.crowdFrom` stores the tick and the crowd stays hidden before it,
-   so named people, edits and accidents run as they did. A spare worker plays to that tick off screen and takes over
-   there. The clock never waits: if it gets there first, the session compiles again for a later tick. A saved visit
-   keeps the tick; a record without one has its crowd from the start. The dock reads as busy
-   (`aria-busy`) until the swap, and a second visit plays the kept whole session at once.
+   and its agents play first. On a fresh visit a second worker compiles the full session in parallel.
+   It opens the crowd's day at the clock's tick, or from the start if the first whole minute and two ticks
+   have not passed. A spare worker replays the remaining ticks off screen. The clock keeps playing.
+   If replay loses ground, another attempt can aim ahead. A paused or slow clock takes the current tick.
+   A saved visit keeps the opening tick (`settings.crowdFrom`). Older records, resets and later days have
+   the crowd from tick zero. A reset during loading uses the full session when ready. The dock stays busy until then.
 
 The dock's loading line shows the first unfinished layer and how many started layers are done.
 
