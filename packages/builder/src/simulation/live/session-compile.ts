@@ -99,7 +99,7 @@ export type CompileRequest = { type: "compile"; id: number; project: Society; ea
   | { type: "clock"; id: number; start?: CrowdStart | undefined }
   | { type: "lay-out"; id: number; project: Society }
   | { type: "city-map"; city: string; text: string; paged?: Record<string, string> };
-export type CompileReply = { type: "compiled"; id: number; prepared: PreparedInput } | { type: "clock"; id: number } | { type: "laid-out"; id: number; part?: StreetLayoutPart };
+export type CompileReply = { type: "compiled"; id: number; prepared: PreparedInput } | { type: "clock"; id: number } | { type: "uncached"; id: number } | { type: "laid-out"; id: number; part?: StreetLayoutPart };
 
 export interface CompilePort {
   onmessage: ((event: { data: CompileRequest }) => void) | null;
@@ -154,6 +154,7 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
         const ready = await cache?.get(whole).catch(() => null);
         if (ready) return reply(ready);
       }
+      if (!crowd && data.early === "if-needed") port.postMessage({ type: "uncached", id });
       const kept = key && await cache?.get(key).catch(() => null);
       if (kept) return reply(kept);
       const prepared = await compile(id, project, crowd, start);

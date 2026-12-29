@@ -11,7 +11,7 @@ import registry from "@noopolis/registry/registry.json" with { type: "json" };
 import { registryDocument } from "../catalog/index.ts";
 import { amsterdamSociety } from "../cities/index.ts";
 import type { CrowdStart } from "../live/crowd-start.ts";
-import { attachCompileWorker, prepareLoadedSession, prepareSession, type CompileCache, type CompileReply, type CompileRequest, type PreparedInput } from "../live/session-compile.ts";
+import { attachCompileWorker, prepareLoadedSession, prepareSession, restartSession, type CompileCache, type CompileReply, type CompileRequest, type PreparedInput } from "../live/session-compile.ts";
 
 const projects = parseRegistryIndex(registry).entries.filter((entry) => entry.kind !== "behavior" && entry.kind !== "layout" && entry.kind !== "blueprint" && entry.kind !== "population").map((entry) => entryRef(entry));
 
@@ -99,10 +99,11 @@ test("a crowd compiles later: an early ask answers without the crowd, and each i
   const port = { onmessage: null as ((event: { data: CompileRequest }) => void) | null, postMessage: (message: CompileReply) => worker.postMessage(message) };
   worker.on("message", (data: CompileRequest) => port.onmessage?.({ data }));
   attachCompileWorker(port, cache);
-  let id = 0, clock: CrowdStart | undefined;
+  let id = 0, clock: CrowdStart | undefined, misses = 0;
   const ask = (project: Society, early: boolean | "if-needed", start?: CrowdStart): Promise<PreparedInput> => new Promise((done) => {
     const asked = ++id;
     const take = (data: CompileReply): void => {
+      if (data.type === "uncached") misses++;
       if (data.type === "clock") page.postMessage({ type: "clock", id: data.id, start: clock } satisfies CompileRequest);
       if (data.type === "compiled" && data.id === asked) { page.off("message", take); done(data.prepared); }
     };
@@ -120,6 +121,8 @@ test("a crowd compiles later: an early ask answers without the crowd, and each i
     for (const id of ["city-taxis", "delivery-vans"]) assert.ok(cohorts.includes(id));
     for (const id of ["ferry-commuters", "wharf-visitors"]) assert.ok(cohorts.some(name => name === id || name.startsWith(id + "-")), id);
     assert.equal(without.crowdLater, true);
+    assert.equal((await ask(project, "if-needed")).crowdLater, true);
+    assert.equal(misses, 1, "allow the second worker to start only after checking for a saved session");
     assert.equal(JSON.stringify(await ask(project, true)), JSON.stringify(without), "the session without its crowd");
     assert.equal(JSON.stringify(await ask(project, false)), JSON.stringify(whole));
     assert.equal(kept.size, 2);
@@ -133,6 +136,8 @@ test("a crowd compiles later: an early ask answers without the crowd, and each i
     assert.equal(from, clock.tick, "open on the tick the clock has reached, with no lead");
     assert.equal(JSON.stringify(await ask(project, "if-needed", { from })), JSON.stringify(late), "a reload opens the same session");
     assert.equal(kept.size, 3);
+    assert.equal(misses, 1, "a returning visit starts no second compile");
+    assert.ok(restartSession(late).key === whole.key, "reset opens the original full day");
   } finally { page.close(); worker.close(); }
 }, 120_000);
 

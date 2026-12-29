@@ -32,9 +32,9 @@ export function usePreparedSession(world: Society, revision: number, clock: Reac
     if (!waiting.current) return;
     // The stand-in graph stores a frame, but only the mounted world can draw it.
     const pane = target?.closest(".map-panel")?.querySelector<HTMLElement>(".orbit-pane");
-    if (pane && pane.dataset["worldLayer"] !== "meshes") {
+    if (pane && pane.dataset["liveTick"] === undefined) {
       mounting.current ??= new MutationObserver(() => firstFrame(target));
-      mounting.current.observe(pane, { attributes: true, attributeFilter: ["data-world-layer"] });
+      mounting.current.observe(pane, { attributes: true, attributeFilter: ["data-live-tick"] });
       return;
     }
     mounting.current?.disconnect(); mounting.current = null;

@@ -8,7 +8,7 @@ import { crowdCompilesLater, prepareLoadedSession, type CompileReply, type Compi
 import type { CrowdStart } from "./crowd-start.ts";
 
 interface Compiler { name: string; worker?: Worker | null; maps: Set<string> }
-interface Request { at: Compiler; project: Society; start?: (() => CrowdStart | undefined) | undefined; done(prepared: PreparedInput): void }
+interface Request { at: Compiler; uncached?: (() => void) | undefined; project: Society; start?: (() => CrowdStart | undefined) | undefined; done(prepared: PreparedInput): void }
 
 const page: Compiler = { name: "Noopolis session compiler", maps: new Set() };
 const crowd: Compiler = { name: "Noopolis crowd compiler", maps: new Set() };
@@ -43,6 +43,7 @@ function compiler(at: Compiler): Worker | null {
     started.onmessage = ({ data }: MessageEvent<CompileReply>) => {
       if (data.type === "laid-out") return laying.get(data.id)?.(data.part);
       const request = waiting.get(data.id);
+      if (data.type === "uncached") return request?.uncached?.();
       if (data.type === "clock") return started.postMessage({ type: "clock", id: data.id, start: request?.start?.() } satisfies CompileRequest);
       waiting.delete(data.id);
       request?.done(data.prepared);
@@ -54,12 +55,12 @@ function compiler(at: Compiler): Worker | null {
   }
 }
 
-function ask(at: Compiler, project: Society, early = false, start?: () => CrowdStart | undefined): Promise<PreparedInput> {
+function ask(at: Compiler, project: Society, early = false, start?: () => CrowdStart | undefined, uncached?: () => void): Promise<PreparedInput> {
   const port = compiler(at);
   if (!port) return prepareLoadedSession(project, true, start?.());
   return new Promise((done) => {
     const id = ++next;
-    waiting.set(id, { at, project, start, done });
+    waiting.set(id, { at, project, start, uncached, done });
     try {
       handOfflineMap(at, port, project);
       port.postMessage({ type: "compile", id, project, start: start?.(), ...(early && { early: "if-needed" as const }) } satisfies CompileRequest);
@@ -75,9 +76,13 @@ function ask(at: Compiler, project: Society, early = false, start?: () => CrowdS
 export async function compileSession(project: Society, early?: (prepared: PreparedInput) => void, start?: () => CrowdStart | undefined): Promise<PreparedInput> {
   if (!crowdCompilesLater(project)) return ask(page, project);
   if (!early || !compiler(page)) return ask(page, project, false, start);
-  const opening = start?.();
-  const whole = opening && "tick" in opening && compiler(crowd) ? ask(crowd, project, false, start) : undefined;
-  const first = await ask(page, project, true, start);
+  // Check for a returning visit first. Otherwise a fast second worker can fill the cache
+  // before the first worker reads it, making a new visit look like a returning one.
+  let whole: Promise<PreparedInput> | undefined;
+  const first = await ask(page, project, true, start, () => {
+    const opening = start?.();
+    if (opening && "tick" in opening && compiler(crowd)) whole = ask(crowd, project, false, start);
+  });
   if (!first.crowdLater) return first;
   if (first.input) early(first);
   return whole ?? ask(crowd, project, false, start);
