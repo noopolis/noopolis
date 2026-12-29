@@ -8,7 +8,7 @@ interface Raw { readonly p: number[]; readonly n: number[]; readonly l: number[]
 type Group = Readonly<Record<string, Raw>>;
 
 // How far a thinned part may leave its shape (m). The measured body and flat print stay as they are.
-const LOOSE: Readonly<Record<string, number>> = { car_cloth: .0009, car_fabric: .0010, car_plastic: .0006, car_dash: .0007, car_steel: .0006, car_lining: .0008, car_carpet: .0012, car_tyre: .0007, car_rim: .0006, car_webbing: .0008, car_piping: .0008, car_rubber: .0006, car_disc: .0008, car_bowl: .0008, car_trim: .0004 };
+const LOOSE: Readonly<Record<string, number>> = { car_cloth: .0011, car_fabric: .0013, car_plastic: .0009, car_dash: .0007, car_steel: .0006, car_lining: .0012, car_carpet: .0018, car_tyre: .0007, car_rim: .0006, car_webbing: .0008, car_piping: .0008, car_rubber: .0006, car_disc: .0008, car_bowl: .0008, car_trim: .0004 };
 // The step in which corners are placed (m): finer ones show nowhere and pack worse.
 const STEP = .0002;
 const EXTENSION = "EXT_meshopt_compression";

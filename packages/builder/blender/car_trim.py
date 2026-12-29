@@ -45,20 +45,32 @@ def grille(r):
 def door(c):
     """The left door from inside."""
     z0, z1 = c.door
+    fitted = hasattr(c, "style")
     lift = c.floor - .24
-    arm = lambda z, y: .058 * bump(z, y, (z0 + .16, z1 - .46, .655, .700), .035) + .030 * bump(z, y, (z0 + .12, z1 - .40, .56, .70), .10)
-    reach = min(1., (c.wall - c.seat_x - .274) / .082) if hasattr(c, "style") else 1.
-    depth = lambda z, y: .012 + reach * arm(z, y - lift) + .034 * bump(z, y, (.02, z1 - .20, .33, .455), .030) + .006 * bump(z, y, (z0 + .05, z1 - .14, .50, .83), .02) - .014 * ease((z - z1 + .20) / .03)
+    # The arm pad sits just below the stitched insert, in line with the front seat cushion.
+    pad = min(c.seat_y + .143, np.interp(z1 - .34, *zip(*c.belt)) - .176) if fitted else .70
+    reach = np.clip((c.wall - c.seat_x - .274) / .082, .32, 1.) if fitted else 1.
+    arm = lambda z, y: .050 * bump(z, y, (z0 + .14, z1 - .40, pad - .054, pad), .027) + .023 * bump(z, y, (z0 + .10, z1 - .34, pad - .135, pad), .065)
+    depth = lambda z, y: .012 + reach * arm(z, y) + min(.034, .047 * reach) * bump(z, y, (.02, z1 - .20, c.floor + .09, c.floor + .215), .030) + .006 * bump(z, y, (z0 + .05, z1 - .14, pad - .20, pad + .13), .02) - .014 * ease((z - z1 + .20) / .03)
     out = [panel(c, z0, z1, c.floor + .055, depth, (z0 + .07, z1 - .36, .095, .195), "door card")]
-    wall = Stand((c.wall, 0, 0), (-1, 0, 0))                                   # x of the stand is the car's -z ahead of a left door
+    wall = Stand((c.wall, 0, 0), (-1, 0, 0))
     at = lambda z: -z * np.sign(wall.axes[2, 0] * -1)
-    out += wall.put(grille(.072), "door speaker", x=at(z1 - .115), y=.42 + lift, z=.004)
-    cup = [ring_plate(round_rect(.110, .052, .016), round_rect(.094, .038, .012), .010, "car_plastic"), plate(round_rect(.096, .040, .012), .001, "car_dial").at(0, 0, .002), box((.070, .016, .006), .003, "car_steel", 2).at(.006, 0, .007)]
-    out += wall.put(cup, "door opener", x=at(z1 - .27), y=.775 + lift, z=.012)
+    # Position the trim relative to the moulded card, not the flat datum behind it.
+    def place(meshes, name, z, y, offset=0):
+        out.extend(wall.put(meshes, name, x=at(z), y=y, z=depth(z, y) + offset))
+    place(grille(.070), "door speaker", z1 - .119, c.floor + .165, .004)
+    cup = [ring_plate(round_rect(.130, .056, .016), round_rect(.114, .042, .012), .011, "car_plastic"), plate(round_rect(.116, .044, .012), .002, "car_dial").at(0, 0, .003), box((.084, .016, .008), .003, "car_steel", 2).at(.006, 0, .009)]
+    place(cup, "door opener", z1 - .285, pad + .092, .002)
     crank = [lathe([(0, 0), (.022, 0), (.021, .010), (.014, .014), (0, .014)], "car_plastic", 16).turn("x", 90), box((.020, .115, .010), .005, "car_plastic", 1).at(0, -.050, .016), tube([(0, -.098, .018), (0, -.098, .046)], np.array([.010, .012]), "car_plastic", 9)]
-    if hasattr(c, "style"):
-        controls = [box((.007, .026, .016), .002, "car_dial", 1).at(0, 0, q) for q in (-.023, .023)]
-        out += wall.put(controls, "window switch", x=at(z1 - .54), y=.70 + lift, z=.076)
+    if fitted:
+        start, end = z0 + .16, z1 - .405
+        span = end - start
+        # The pull is part of the armrest. The small inset below its lip stays dark.
+        armrest = [box((span, .042, .058 * reach), .011, "car_fabric", 2),
+                   box((span * .56, .010, .025 * reach), .004, "car_dial", 1).at(.03, .020, .001)]
+        place(armrest, "door card", (start + end) / 2, pad - .011, -.016 * reach)
+        controls = [box((.019, .008, .015), .002, "car_dial", 1).at(q, .003, 0) for q in (-.014, .014)]
+        out += wall.put(controls, "window switch", x=at(end - .052), y=pad + .010, z=.018 + .052 * reach)
     else:
         out += wall.put([m.turn("z", -38) for m in crank], "window crank", x=at(z1 - .40), y=.585, z=.034)
     out += wall.put(tube([(0, 0, 0), (0, .020, 0)], .005, "car_plastic", 8), "lock knob", x=at(z0 + .06), y=float(curve(c.belt)(z0 + .06)) + .006, z=.020)

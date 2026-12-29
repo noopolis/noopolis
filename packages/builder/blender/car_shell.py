@@ -16,6 +16,14 @@ def shell(c, parts, pieces, pick):
             rows = kinds == k
             p = m.v[m.f[rows]].reshape(-1, 3)
             x, y, z = p.T
+            # The pulls sit over the two pressed finger bowls. Their feet turn back into the door skin.
+            if c.style == "crossover" and key == "car_chrome" and .20 < np.ptp(z) < .30 and y.min() > .91 and y.max() < 1.10:
+                at = np.unique(m.f[rows])
+                centre = (p.min(0) + p.max(0)) * .5
+                q = (m.v[at] - centre) * [.79, .79, .69]
+                q[:, 0] -= np.sign(centre[0]) * (-.001 + .010 * (q[:, 2] / .095) ** 4)
+                m.v[at] = q + centre
+                m.part[rows] = "car_paint"
             # Loose inserts, down to bolts. The wheel arches themselves extend outside this cylinder.
             if any(np.abs(x).min() > hub - .22 and np.hypot(y - c.tyre_r, z - at).max() < c.tyre_r + .018 for hub, at in (c.hub_front, c.hub_rear)):
                 keep[rows] = False

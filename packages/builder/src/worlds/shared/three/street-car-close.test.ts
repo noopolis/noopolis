@@ -33,7 +33,11 @@ test("a close file is at most 700 KB and holds a lit cabin, brakes and clear gla
   for (const id of CLOSE_CARS) {
     assert.ok(STREET_CAR_IDS.includes(id) && size(id, "close") <= 700 * 1024, `${id} ${Math.round(size(id, "close") / 1024)} KB`);
     const { body, glass } = models.get(id)!, light = body.getAttribute("carLight"), part = body.getAttribute("carPart");
-    for (const name of Object.keys(closeCar.CLOSE_PARTS)) assert.ok(box(clearCarPart(rowOf(name), closeCar) ? glass! : body, name).count > 0, `${id} has ${name}`);
+    for (const part of Object.keys(closeCar.CLOSE_PARTS)) {
+      if (["car_stone", "car_hide", "car_suede", "car_welt"].includes(part)) continue;
+      const name = closeCar.upholstery(id, part);
+      assert.ok(box(clearCarPart(rowOf(name), closeCar) ? glass! : body, name).count > 0, `${id} has ${name}`);
+    }
     let inside = 0, out = 0, seats = 0, paint = 0;
     for (let i = 0; i < part.count; i++) {
       if (part.getX(i) === rowOf("car_carpet")) { inside += light.getW(i) ** 2; seats++; }
@@ -44,15 +48,16 @@ test("a close file is at most 700 KB and holds a lit cabin, brakes and clear gla
 });
 
 test("a car has its true width at every level, its wheels stay round and its plates 52 cm wide", async () => {
-  const measurements: Partial<Record<(typeof STREET_CAR_IDS)[number], number>> = { "hatch-compact-b": 1.625, "estate-mid": 1.8, "suv-compact-a": 1.85,
-    "hatch-compact-a": 1.68, "hatch-city": 1.56, "estate-compact": 1.746, "suv-compact-b": 1.88, "van-delivery-a": 1.97 };
+  const measurements: Record<(typeof STREET_CAR_IDS)[number], number> = { "hatch-compact-b": 1.625, "estate-mid": 1.8, "suv-compact-a": 1.85,
+    "hatch-compact-a": 1.68, "hatch-city": 1.56, "estate-compact": 1.746, "suv-compact-b": 1.88, "van-delivery-a": 1.97,
+    "saloon-mid": 1.82, "box-city": 1.475, "pickup-crew": 2.03, "suv-large": 2.03, "hatch-classic": 1.65 };
   for (const id of CLOSE_CARS) for (const lod of ["close", "near", "mid", "far"] as const) {
     const { body } = await loadCarModel(id, lod, false), sheet = box(body, "car_paint"), tyre = box(body, "car_tyre");
     // The door skins, below the mirrors: the widest sheet by the middle of the car.
     const position = body.getAttribute("position"), part = body.getAttribute("carPart");
     let door = 0;
     for (let i = 0; i < position.count; i++) if (part.getX(i) === rowOf("car_paint") && Math.abs(position.getZ(i)) < 1.2 && position.getY(i) < .8) door = Math.max(door, Math.abs(position.getX(i)));
-    assert.ok(Math.abs(door * 2 / measurements[id]! - 1) < (lod === "far" ? .045 : .025), `${id} ${lod} ${(door * 2).toFixed(3)} m`);
+    assert.ok(Math.abs(door * 2 / measurements[id] - 1) < (lod === "far" ? .045 : .025), `${id} ${lod} ${(door * 2).toFixed(3)} m`);
     assert.ok(Math.abs(sheet.high.x + sheet.low.x) < .06, `${id} ${lod} symmetric body`);
     for (const sign of [-1, 1]) {
       let left = Infinity, right = -Infinity;
@@ -61,7 +66,7 @@ test("a car has its true width at every level, its wheels stay round and its pla
       }
       assert.ok(Math.abs(right - left - .52) < .01, `${id} ${lod} plate at ${sign}`);
     }
-    assert.ok(tyre.high.x - tyre.low.x < measurements[id]! - .005, `${id} ${lod} wheels straight under the sheet, ${(tyre.high.x - tyre.low.x).toFixed(3)} m`);
+    assert.ok(tyre.high.x - tyre.low.x < measurements[id] - .005, `${id} ${lod} wheels straight under the sheet, ${(tyre.high.x - tyre.low.x).toFixed(3)} m`);
   }
 });
 
@@ -84,12 +89,25 @@ test("with the wheel on the right the cabin turns over, but dials and pedals kee
   }
 });
 
+test("the same lit cabin parts can have pale leather or charcoal seat trim", () => {
+  const finishes = new Set<string>();
+  for (const id of CLOSE_CARS) {
+    for (const part of ["car_cloth", "car_fabric"]) finishes.add(closeCar.upholstery(id, part));
+  }
+  assert.equal(closeCar.upholstery("estate-mid", "car_cloth"), "car_stone");
+  assert.equal(closeCar.upholstery("suv-compact-a", "car_cloth"), "car_cloth");
+  assert.equal(finishes.size, 6);
+  for (const finish of finishes) assert.ok(closeCar.CLOSE_PARTS[finish]);
+});
+
 test("the close shader keeps every line it changes", () => {
   const uniforms = { eye: { value: new Vector3() }, light: { value: new Vector4() }, plate: { value: new Vector4() }, depth: { value: [0, 1, -2] }, night: { lightMap: { value: null } } };
   for (const glass of [false, true]) {
     const shader = { uniforms: {}, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader };
     streetCarMaterial(null, uniforms, glass, closeCar).onBeforeCompile(shader as never, null as never);
     assert.match(shader.fragmentShader, /carSees\(directLight\.direction\)/);
+    if (glass) assert.match(shader.fragmentShader, /mix\(tint, \.93, carEdge\)/);
+    else assert.match(shader.vertexShader, /side \* clamp/);
   }
 });
 

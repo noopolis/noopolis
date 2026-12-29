@@ -1,5 +1,6 @@
 // Loads the street vehicle models and joins the parts of each into one body, with clear glass apart where it is near.
-import { BufferAttribute, BufferGeometry, Matrix4, Mesh, Vector3, type Material } from "three";
+import { distanceWheels } from "./street-car-wheels.ts";
+import { BoxGeometry, BufferAttribute, BufferGeometry, Matrix4, Mesh, Vector3, type Material } from "three";
 import { loadModelFile } from "#body-models";
 import type { StreetCarId } from "./street-car-catalog.ts";
 import { clearCarPart, type CloseCarParts, RIGHT_STRIP_PART, STRIP_PART, streetCarPart } from "./street-car-paint.ts";
@@ -79,7 +80,8 @@ function join(meshes: readonly Piece[], width?: TrueWidth): BufferGeometry {
       v.copy(side).multiplyScalar(127);
       normal.set([Math.round(v.x), Math.round(v.y), Math.round(v.z)], at * 4);
       part[at] = row;
-      if (light) {
+      if (light && !c) light.set([128, 255, 128, 255], at * 4);
+      else if (light) {
         v.fromBufferAttribute(c, k).multiplyScalar(255 / 127).addScalar(-128 / 127).transformDirection(matrixWorld).multiplyScalar(127).addScalar(128);
         light.set([Math.round(v.x), Math.round(v.y), Math.round(v.z), Math.round(c.getW(k) * 255)], at * 4);
       }
@@ -117,7 +119,22 @@ export async function loadCarModel(id: StreetCarId, lod: CarLod, clearGlass: boo
     if (id === "hatch-city") width = { ...width, rear: .027, out: .068 };
     if (id === "hatch-compact-a") width = { ...width, out: .010, turned: [0, 0] };
   }
-  const model = { body: join(pieces(meshes.filter((m) => !clear(m)), place, more), width), glass: glass.length ? join(pieces(glass, place, more), width) : null, more };
+  const body = pieces(meshes.filter((m) => !clear(m)), place, more);
+  if (more) {
+    for (const name of ["car_cloth", "car_fabric"]) {
+      const row = streetCarPart(name, more), finish = streetCarPart(more.upholstery(id, name), more);
+      if (row !== finish) for (const [i, part] of body.entries()) if (part.row === row) body[i] = { ...part, row: finish };
+    }
+  }
+  // One saloon file serves taxis and private cars. Only a taxi lights the blank roof sign.
+  if (id === "saloon-mid") {
+    const sign = new BoxGeometry(.44, .127, .155), p = sign.getAttribute("position");
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setXYZ(i, p.getX(i) * .81, p.getY(i), p.getZ(i) * .64);
+    sign.computeVertexNormals();
+    body.push({ geometry: sign, matrixWorld: new Matrix4().makeTranslation(0, 1.503, -.23), row: streetCarPart("car_taxi") });
+  }
+  const model = { body: join(body, width), glass: glass.length ? join(pieces(glass, place, more), width) : null, more };
+  if (lod !== "close") distanceWheels(model.body, id, lod);
   for (const { geometry, material } of meshes) { geometry.dispose(); (material as Material).dispose(); }
   return model;
 }

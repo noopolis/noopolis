@@ -1,21 +1,41 @@
-# Shared Street Cars (`street-cars/`)
+# Shared street cars
 
-Street vehicles with three distance levels (`<id>-{near,mid,far}.glb`) shared across cities.
-Each GLB uses `KHR_mesh_quantization` and `EXT_meshopt_compression`, with neutral semantic materials
-(`car_paint`, `car_glass`, `car_tyre`, `car_rim`, `car_chrome`, `car_trim`, `car_interior`,
-`car_headlight`, `car_taillight`, `car_plate_yellow`, `car_plate_blue`), blank yellow plates,
-and neutral internal node/mesh names. Loaded on demand only in the Detailed look by `street-car-layer.ts`.
+The Detailed look loads `<id>-far.glb`, `<id>-mid.glb` and `<id>-near.glb` by distance.
+Each file uses neutral part names, blank plates and the same dimensions in metres.
+The origin is on the road below the centre of the car. Positive x points left and positive z points forward.
+Keep materials, body tags and neutral names covered by the street car tests.
 
-Each car in `street-car-catalog.ts` also has a `<id>-close.glb` file with a cabin,
-lamps behind lenses, brakes and see-through glass. It takes the near file's place within 15 m of the eye, eight cars at
-most. The nearest four kinds share those eight places. Each file loads on demand and leaves memory after its last use. Its other materials are the rows of `street-car-close.ts`. A name may end in `@hand`
-(mirrored for a driver on the right) or `@shift` (moved across, not mirrored: dials and pedals). `COLOR_0` is no colour:
-rgb is the side its light comes from, alpha the root of how much of it arrives. The files are never edited by hand:
+Each `<id>-close.glb` adds a cabin, lamps behind lenses, brakes and clear windows.
+It takes the place of the near file within 15 m of the eye. Eight cars can show four close kinds at once.
+The loader keeps only URLs in the module cache. Releasing a kind also releases its instance and geometry buffers.
+All distance files use `KHR_mesh_quantization` and `EXT_meshopt_compression`.
+
+The part tables live in `street-car-paint.ts` and `street-car-close.ts`.
+Names ending in `@hand` mirror for a driver on the right. Parts ending in `@shift` move across and keep their order.
+For example, the pedals and dials keep the same layout. In a close file the RGB channels of `COLOR_0` store
+the light direction. Alpha stores the square root of the visible share.
+On unlit door and tailgate seams the direction points across the strip to keep it visible at a distance.
+
+## Rebuild
+
+Run from the builder package in a shell with the build dependencies installed.
+Set the id to any body in `blender/car_sections.py` to rebuild all four levels.
+For earlier cars, keep the original three distance files and rebuild only the close level.
+The build checks contacts in `car_fit.py` before it bakes the lighting.
 
 ```sh
-node scripts/street-car-glb.ts open src/worlds/shared/three/street-cars/<id>-near.glb open.json
-blender -b --factory-startup --python-exit-code 1 --python blender/build_cars.py -- --car=<id> --body=open.json --out=raw.json
-node scripts/street-car-glb.ts close raw.json src/worlds/shared/three/street-cars/<id>-close.glb
+set -eu
+id=saloon-mid
+out=src/worlds/shared/three/street-cars
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+if grep -q "\"$id\"" blender/car_sections.py; then
+  blender -b --factory-startup --python-exit-code 1 --python blender/build_car_panels.py -- --car="$id" --out="$scratch"
+  for level in far mid near; do
+    node scripts/street-car-glb.ts distance "$scratch/$id-$level.json" "$out/$id-$level.glb"
+  done
+fi
+node scripts/street-car-glb.ts open "$out/$id-near.glb" "$scratch/open.json"
+blender -b --factory-startup --python-exit-code 1 --python blender/build_cars.py -- --car="$id" --body="$scratch/open.json" --out="$scratch/raw.json"
+node scripts/street-car-glb.ts close "$scratch/raw.json" "$out/$id-close.glb"
 ```
-
-Measures are in `blender/car_specs.py` and `blender/car_fleet.py`. The build stops when a part cuts into another that does not hold it (`car_fit.py`).

@@ -87,14 +87,17 @@ vec3 carMirror(vec3 p, vec3 ray, float day){
     edge=smoothstep(0.,.04,min(u,1.-u))*smoothstep(0.,.08,level);
   }
   vec3 sky=mix(carHorizon,carSky.rgb,smoothstep(.03,.85,ray.y));
-  vec3 road=mix(vec3(.022,.021,.024),vec3(.20,.18,.16),day);
-  vec3 result=mix(road,sky,smoothstep(-.095,.055,ray.y));
+  vec3 road=mix(vec3(.008,.008,.01),vec3(.16,.15,.145),day);
+  // A low dark skyline separates the bright sky from the road reflected below the waist.
+  vec3 horizon=mix(vec3(.004,.006,.009),vec3(.028,.033,.036),day);
+  vec3 result=mix(road,horizon,smoothstep(-.28,-.055,ray.y));
+  result=mix(result,sky,smoothstep(.035,.11,ray.y));
   if(range<22.){
     vec2 gap=abs(fract(vec2(bay,level))-.5);
     float pane=(1.-smoothstep(.15,.26,gap.x))*(1.-smoothstep(.21,.32,gap.y));
-    vec3 house=mix(vec3(.021,.022,.03),vec3(.34,.28,.22),day);
+    vec3 house=mix(vec3(.021,.022,.03),vec3(.16,.13,.115),day);
     float lit=step(.73,fract(sin(dot(floor(vec2(bay,level)),vec2(23.12,3.54)))*897.2));
-    vec3 window=mix(vec3(.019,.024,.038)+lit*vec3(.68,.37,.11),sky*.34,day);
+    vec3 window=mix(vec3(.019,.024,.038)+lit*vec3(.68,.37,.11),sky*.08,day);
     result=mix(result,mix(house,window,pane),edge*(1.-smoothstep(16.,22.,range)));
   }
   if(lightOn>0. && day<.9 && ray.y>.04){
@@ -115,12 +118,20 @@ void main() {`)
   ${shade}
   reflectedLight.directDiffuse*=shade; reflectedLight.directSpecular*=shade; clearcoatSpecularDirect*=shade;
   if(carSurface.z>.5 && gl_FrontFacing){
-    float local=1.-smoothstep(9.,19.,length(vViewPosition));
+    float local=1.-smoothstep(16.,26.,length(vViewPosition));
     if(local>0.){
       vec3 v=normalize(vViewPosition), reflected=carMirror(uCarEye-vViewPosition,reflect(-v,normal),1.-uCarLight.w);
+      carReflection=mix(carReflection,reflected,local);
       float rim=pow(1.-saturate(dot(normal,v)),4.);
-      float coat=mix(.13,.25,carSky.w)+.37*rim;
-      reflectedLight.indirectSpecular*=1.-.55*local;
+      float coat=mix(.14,.20,carSky.w)+.48*rim;
+      // This is the single probe shared by every car on the street. Sky and paving reflect
+      // at the top surface of clear lacquer, independently of the pigment underneath.
+      if(carTint.a>.5){
+        float base=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+        coat*=1.15+.42*smoothstep(.03,.45,base);
+        reflectedLight.indirectDiffuse*=mix(1.,.98,local);
+      }
+      reflectedLight.indirectSpecular*=1.-.50*local;
       clearcoatSpecularIndirect=mix(clearcoatSpecularIndirect,reflected*coat,local);
     }
   }`);

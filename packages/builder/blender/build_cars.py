@@ -44,10 +44,10 @@ def read_body(path):
 def parts_of(c, path):
     body, clear, wheel = car_outside.outside(c, read_body(path))
     pair, whole = cabin(c)
+    skin = next(m for m in body if m.name == "body")
     if hasattr(c, "style"):
-        skin = next(m for m in body if m.name == "body")
         car_skin.line_inside(c, pair, skin)
-        body += car_skin.shuts(c, skin)
+    body += car_skin.shuts(c, skin, [*body, *clear])
     return pair, whole, body, clear, wheel
 
 
@@ -118,7 +118,10 @@ def lay_out(meshes, clear=None):
         _, first, back = np.unique(np.c_[np.round(p * 50000), np.round(n * 60)].astype(np.int64), axis=0, return_index=True, return_inverse=True)
         p, n = p[first], n[first]
         out[k] = {"p": p.round(6).ravel().tolist(), "n": n.round(4).ravel().tolist(), "i": back.ravel().tolist()}
-        if clear:
+        if k == "car_gap":
+            side = car_skin.across_gap(p, back.reshape(-1, 3))
+            out[k]["l"] = np.c_[side, np.ones(len(side))].round(3).ravel().tolist()
+        elif clear:
             side, much = light(p, n, clear)
             # The chrome handle may cover a corner shared by an entire door. The shade under it
             # belongs to the recess, never to the full triangle. The same applies behind a clear lens.
