@@ -72,3 +72,13 @@ test("a session that cannot catch up, or a clock paused before the crowd, asks f
   still.frame(48);
   assert.equal(still.taken(), 48, "a crowd for the very tick the clock stands at comes at once");
 });
+
+test("a clock slowed to one tick in fifteen seconds takes the crowd at its current tick", () => {
+  const clock = { tick: 14, running: true, edits: [], stepMs: 250 };
+  const next = chase(clock, 8);
+  clock.stepMs = 15_000;
+  next.frame(0, false);
+  assert.equal(next.last()!.tick, 14);
+  next.frame(14);
+  assert.equal(next.taken(), 14);
+});

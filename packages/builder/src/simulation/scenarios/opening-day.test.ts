@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { validateSociety } from "@noopolis/model";
 import { gridSociety } from "../cities/index.ts";
 import { projectFiles } from "../export/index.ts";
-import { prepareSession, sessionInput } from "../live/index.ts";
+import { prepareSession, restartSession, sessionInput } from "../live/index.ts";
 import { inputForPass } from "../live/live-passes.ts";
 import { loadEngine } from "../world/world-test-support.ts";
 
@@ -63,3 +63,15 @@ test("the days after a late crowd's first have it from their start, and a sessio
   assert.equal(inputForPass(late, 0, day).laterDays, undefined);
   assert.equal(inputForPass(late, 0, day).settings.crowdFrom, 45);
 });
+
+test("reset opens the original crowd on tick zero even if the first visit began without it", () => {
+  const project = society(8 * 60 + 30);
+  const late = prepareSession(project, true, { from: 45 }), whole = prepareSession(project);
+  const reset = restartSession(late);
+  assert.ok(reset.key === whole.key);
+  assert.deepEqual(reset.input, whole.input);
+  const first = createSession(reset.input!).step();
+  assert.equal(first.frame.tick, 0);
+  assert.ok(first.sample.crowd!.travelling > 100);
+  assert.equal(late.input!.settings.crowdFrom, 45, "the visit keeps its own start");
+}, 120_000);

@@ -70,15 +70,17 @@ function ask(at: Compiler, project: Society, early = false, start?: () => CrowdS
 
 /** A design's session input, compiled on a worker (or in place where there is none; both keep what they compile
  *  between visits). With `early`, a design with a crowd hands `early` its session without the crowd first, and
- *  resolves with the whole session once the second worker has it; that starts then, so the page's first map and
- *  frame have the machine to themselves. `start` says when that crowd comes in, asked again as the compile goes on. */
+ *  resolves with the whole session once the second worker has it. On a first visit the two compiles can overlap.
+ *  `start` says when that crowd comes in, asked again as the compile goes on. */
 export async function compileSession(project: Society, early?: (prepared: PreparedInput) => void, start?: () => CrowdStart | undefined): Promise<PreparedInput> {
   if (!crowdCompilesLater(project)) return ask(page, project);
   if (!early || !compiler(page)) return ask(page, project, false, start);
+  const opening = start?.();
+  const whole = opening && "tick" in opening && compiler(crowd) ? ask(crowd, project, false, start) : undefined;
   const first = await ask(page, project, true, start);
   if (!first.crowdLater) return first;
   if (first.input) early(first);
-  return ask(crowd, project, false, start);
+  return whole ?? ask(crowd, project, false, start);
 }
 
 /** Start loading the map and its compiler while the project editor loads. The pane uses both when it mounts. */

@@ -212,7 +212,9 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
   if (comesLate) {
     late.people = Object.values(world.cohorts ?? {}).reduce((sum, cohort) => sum + (cohort.count ?? 0), 0);
     late.open = (earliest) => {
-      const from = crowdTicks(earliest, clock.minutesPerTick).shown;
+      // If even the first whole minute and its two opening ticks are still ahead, use the day already prepared.
+      const from = Math.ceil(earliest);
+      if (crowdTicks(from, clock.minutesPerTick).shown > from) return undefined;
       return from ? finish(world, { ...session, crowdFrom: from }) : undefined;
     };
   }

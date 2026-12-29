@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { crowdStart } from "./crowd-start.ts";
+import { crowdStart, openingTick } from "./crowd-start.ts";
 import { crowdTicks } from "./opening-day.ts";
 
 test("the crowd comes in once its session can be open, by the speed the compile has shown", () => {
@@ -22,4 +22,10 @@ test("a crowd's day opens on a whole minute, two ticks or more before it is seen
     assert.ok(Number.isInteger(opens * minutes) && opens > 0 && shown >= earliest && shown >= opens + 2);
     assert.deepEqual(crowdTicks(shown, minutes), { opens, shown });
   }
+});
+
+test("Amsterdam never reserves a future tick while its crowd opens", () => {
+  const clock = { tick: 9, rate: .004, at: 1000 };
+  assert.equal(openingTick(clock, 230_000, 2400), 9);
+  assert.equal(openingTick({ ...clock, rate: 0 }, 230_000, 2400), 9);
 });

@@ -6,7 +6,8 @@ import { cityEnvironment, compileBrowserSession, type ProjectFiles, type Society
 import { parse } from "yaml";
 import { loadStreetData, provideStreetData, streetLayoutParts, type StreetLayoutPart } from "../../worlds/contract/index.ts";
 import { liveSessionFiles, type LateCrowd } from "./live-design.ts";
-import { crowdStart, type CrowdStart } from "./crowd-start.ts";
+import { openingTick, type CrowdStart } from "./crowd-start.ts";
+import { wholeDay } from "./live-passes.ts";
 import { sessionInput } from "./live-input.ts";
 import type { SessionInput } from "./live-types.ts";
 
@@ -43,6 +44,13 @@ export function sessionKey(input: SessionInput): string {
   return JSON.stringify({ ...input, walkHeights: undefined, manifests, settings: { ...input.settings, transmissions: undefined } });
 }
 
+/** A reset starts the original session. Its key identifies that same opening on a reload. */
+export function restartSession(prepared: PreparedInput): PreparedInput {
+  if (!prepared.input?.laterDays) return prepared;
+  const input = wholeDay(prepared.input);
+  return { input, key: sessionKey(input) };
+}
+
 /** The fields of `value` that differ from `base`. */
 const differing = <T extends object>(value: T, base: T): Partial<T> =>
   Object.fromEntries(Object.entries(value).filter(([key, field]) => JSON.stringify(field) !== JSON.stringify(base[key as keyof T]))) as Partial<T>;
@@ -63,12 +71,12 @@ function* preparing(project: Society, crowd: boolean, start?: CrowdStart): Gener
     let input = sessionInput(files);
     if (start && late?.open) {
       const spent = Date.now() - began;
-      const opened = late.open(crowdStart("from" in start ? start : (yield) ?? start, late.people ?? 0, spent));
+      const opened = late.open(openingTick("from" in start ? start : (yield) ?? start, late.people ?? 0, spent));
       if (opened) {
         const always = input;
         input = sessionInput({ ...files, ...opened });
-        // An open-ended session starts each day on a fresh world, and only its first day has a crowd that comes in later.
-        if (input.settings.passTicks) input.laterDays = { ...differing(always, input), settings: differing(always.settings, input.settings) };
+        // Reset and later days use the original opening, even for a fixed-length session.
+        input.laterDays = { ...differing(always, input), settings: differing(always.settings, input.settings) };
       }
     }
     return { key: sessionKey(input), input, ...(!crowd && { crowdLater: true }) };
@@ -150,7 +158,7 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
       if (kept) return reply(kept);
       const prepared = await compile(id, project, crowd, start);
       reply(prepared);
-      const keep = key ?? (design && from(prepared.input?.settings.crowdFrom));
+      const keep = crowd ? design && from(prepared.input?.settings.crowdFrom) : key;
       if (keep) await cache?.put(keep, prepared).catch(() => {});
     })();
   };

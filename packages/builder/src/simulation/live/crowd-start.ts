@@ -17,3 +17,10 @@ export function crowdStart(start: CrowdStart, people: number, spent: number, now
   const opening = spent * (OPENING + PER_MILLION * people / 1e6) * (start.slower ?? 1);
   return start.tick + (now + opening - start.at) * start.rate;
 }
+
+/** Start on a tick the clock has already reached. Only a worker that lost ground in replay
+ *  needs a head start, and only while the clock is advancing at least once a second. */
+export function openingTick(start: CrowdStart, people: number, spent: number): number {
+  if ("from" in start) return start.from;
+  return start.rate >= .001 && (start.slower ?? 1) > 1 ? crowdStart(start, people, spent) : start.tick;
+}

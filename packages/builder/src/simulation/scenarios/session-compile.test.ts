@@ -136,3 +136,22 @@ test("a crowd compiles later: an early ask answers without the crowd, and each i
     assert.equal(kept.size, 3);
   } finally { page.close(); worker.close(); }
 }, 120_000);
+
+test("a clock stopped before the first full minute can take its crowd without playing", () => {
+  const project = validateSociety(registryDocument("society/amsterdam-ndsm"));
+  for (const tick of [1, 4, 5]) {
+    const { input } = prepareSession(project, true, { tick, rate: 0, at: Date.now() });
+    assert.ok(input && (input.settings.crowdFrom ?? 0) <= tick);
+  }
+});
+
+test.each(["scene-brewed-awakening", "scene-clank-and-slop", "amsterdam-ndsm"])(
+  "%s at real time plays the same whole session as a visit with its crowd from the start", (id) => {
+    const project = validateSociety(registryDocument("society/" + id));
+    const whole = prepareSession(project);
+    assert.ok(whole.input);
+    const rate = 1 / (whole.input.minutesPerTick! * 60_000);
+    const playing = prepareSession(project, true, { tick: 1, rate, at: Date.now() });
+    assert.equal(playing.input?.settings.crowdFrom, undefined);
+    assert.ok(playing.key === whole.key);
+  });

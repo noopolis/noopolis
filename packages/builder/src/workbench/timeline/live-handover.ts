@@ -41,6 +41,7 @@ export const crowdTarget = (target: number, running: boolean, crowdFrom = 0): nu
 export interface PlayedClock {
   tick: number;
   running: boolean;
+  stepMs?: number | undefined;
   /** What was done to the world playing, for the session catching up to do at the same ticks. Jumps are left out: it
    * steps every tick. */
   edits: readonly PlayedEdit[];
@@ -111,11 +112,12 @@ export function useHandover(): Handover {
         if (at === goal) settle(at);
       };
       const aim = (at: number, pace: number, distance: number): void => {
-        const { tick, running } = clock();
+        const { tick, running, stepMs = 0 } = clock();
+        const advancing = running && stepMs <= 1000;
         // Paused before its crowd comes in: that crowd would only come with Play. One for this very tick comes at once.
-        if (missed && !running && tick < crowdFrom) { stop(); return missed(); }
+        if (missed && !advancing && tick < crowdFrom) { stop(); return missed(); }
         legClock = tick; stepped = 0;
-        goal = crowdTarget(chaseTarget(tick, running, pace, distance), running, crowdFrom);
+        goal = crowdTarget(chaseTarget(tick, advancing, pace, distance), advancing, crowdFrom);
         advance(at);
       };
       const handOver = (event: MessageEvent): void => {
@@ -127,9 +129,9 @@ export function useHandover(): Handover {
       const behind = (at: number): void => {
         const now = clock().tick, [pace, distance] = legAim(now - legClock, stepped, at - legFrom, now - at);
         // The leg its crowd came in on tells how long a crowd takes to open, not how fast this one plays.
-        const opened = legFrom < crowdFrom && at >= crowdFrom;
+        const opened = legFrom === 0 || (legFrom < crowdFrom && at >= crowdFrom);
         // Its crowd is in and it is hardly faster than the clock: this machine never catches up. A later crowd does.
-        if (missed && crowdFrom && legFrom >= crowdFrom && pace > TOO_SLOW) { stop(); return missed(); }
+        if (missed && crowdFrom && legFrom >= crowdFrom && pace > TOO_SLOW && clock().running) { stop(); return missed(); }
         waitsAt = null; waiting = null; legFrom = at;
         aim(at, opened ? Math.min(pace, OPENED) : pace, distance);
       };
@@ -138,7 +140,7 @@ export function useHandover(): Handover {
         // Caught up with a clock that stands still: it shows this tick in place of its own.
         if (at === now) handOver(landed!);
         else if (at < now) behind(at);
-        else { waitsAt = at; waiting = landed; if (!clock().running) rewind.current?.(); }
+        else { waitsAt = at; waiting = landed; if (!clock().running || (clock().stepMs ?? 0) > 1000) rewind.current?.(); }
       };
       next.onmessage = (event: MessageEvent) => {
         const data = replyOf(event);
