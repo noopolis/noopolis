@@ -63,6 +63,8 @@ vec3 oak(vec3 g,float pixel,out float relief){
   return c*(1.-.16*(fibre-.5)*near)*(1.-.5*crack);
 }
 vec3 paintAt(vec3 p,float pixel,out float rough,out float shine){
+  // Boards along the ship bend with its side: there their grain runs on, however far the side turns in.
+  if(vKind!=OAK_Y&&vKind!=OAK_Z&&vKind<BRONZE)p.z*=mix(.05,1.,smoothstep(.5,.8,abs(vNormal.y)));
   vec3 g=(vKind==OAK_Y?p.yxz:vKind==OAK_Z?p.zyx:p)+vSeed*vec3(3.1,5.7,2.3);
   float relief,one=hash3(vec3(vSeed*7.7,vSeed*3.3,1.7)),cloud=noise3(g*vec3(1.1,4.,4.));
   vec3 wood=oak(g,pixel,relief)*(.86+.24*one),c;
@@ -86,7 +88,9 @@ vec3 paintAt(vec3 p,float pixel,out float rough,out float shine){
     // Paint in wax: blotched by the sun, streaked by the rain, gone where oars, ropes and hulls rub.
     vec3 ink=vKind==WHITE?vec3(.80,.745,.635):vKind==FLEET?vTone:vKind==RED?vec3(.40,.118,.080):vec3(.075,.068,.062);
     float streak=noise3(vec3(p.x*24.,p.y*1.6,vSeed)),low=smoothstep(.55,.0,vHigh);
-    c=ink*(.84+.24*cloud)*(.93+.12*one);
+    // Earth colours in wax lose their depth in a summer.
+    ink=mix(ink,vec3(dot(ink,vec3(.3,.5,.2)))*1.25,.16);
+    c=ink*(.80+.24*cloud)*(.93+.12*one);
     c=mix(c,c*vec3(.66,.60,.53),smoothstep(.52,.86,streak)*(.30+.45*low));
     c=mix(c,c*.35+vec3(.38,.355,.32),(1.-smoothstep(.1,.5,cloud))*.22);
     float worn=noise3(p*vec3(3.2,11.,11.)+vSeed)*.55+noise3(p*vec3(15.,62.,62.)+vSeed)*.45,line_=.77-.16*(1.-smoothstep(.0,.02,edge))*boards-.06*low;

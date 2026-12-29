@@ -1,8 +1,10 @@
 // The boats for near eyes: as long as the ship of Pisa, light from afar, and their oars where the rowers' hands are.
 import { expect, it } from "vitest";
 import { HULL } from "../layout/colosseum-ships-plan.ts";
+import { cityMapFor } from "../layout/city-map-crop.ts";
+import { colosseumSite } from "../layout/colosseum-plan.ts";
 import { boatHull, boatOar } from "./colosseum-boat.ts";
-import { fleetParts } from "./colosseum-fleet.ts";
+import { fleetParts, waterSheet } from "./colosseum-fleet.ts";
 import { aboard, alongOar, galleyPose, PORT, sideAt } from "./colosseum-ships-hull.ts";
 
 const M = 2.4, oars = Array.from({ length: HULL.oars * 2 }, (_, i) => ({ ahead: .3 - i * .04, dip: .2 + i * .01 }));
@@ -35,4 +37,9 @@ it("turns no face of the planks away from who looks at them", () => {
     if (area > 1e-6) expect(flat.reduce((s, x, k) => s + x * own[k]!, 0) / area, `face ${i / 3}`).toBeGreaterThan(-.35);
   }
   expect(sideAt(0, 1, 1)[2]).toBeGreaterThan(0);
+});
+
+it("lays the water with its face up", () => {
+  const map = cityMapFor("rome")!, p = waterSheet(colosseumSite(map, map.buildings.find(({ name }) => name === "Amphitheatrum Flavium")!));
+  for (let i = 0; i < p.length; i += 9) expect((p[i + 5]! - p[i + 2]!) * (p[i + 6]! - p[i]!) - (p[i + 3]! - p[i]!) * (p[i + 8]! - p[i + 2]!), `triangle ${i / 9}`).toBeGreaterThan(0);
 });

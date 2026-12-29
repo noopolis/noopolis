@@ -89,8 +89,8 @@ vec3 houseAlong(vec2 p,vec2 way,float rise,float blur,vec2 sun){
       if(s.z<.5){ink=vec3(.60,.47,.385);open=.8;}
       else if(s.z<1.5){
         // Slabs of marble in frames, a moulding under and over them.
-        float bay=abs(fract(along/3.4)-.5)*3.4,frame=smoothstep(1.62-blur,1.55-blur,bay);
-        ink=mix(vec3(.68,.63,.545),vec3(.80,.755,.665),frame);
+        float bay=abs(fract(along/3.1)-.5)*3.1,frame=smoothstep(.10+blur,.03,abs(bay-1.25))*smoothstep(s.y-.45,s.y-.7,at)*smoothstep(1.1,1.35,at);
+        ink=mix(vec3(.78,.735,.65),mix(vec3(.50,.19,.20),vec3(.70,.50,.19),step(.5,hash2(vec2(floor(along/3.1),3.)))),frame*.75);
         ink*=mix(1.,.72,smoothstep(.12+blur,.0,abs(at-(s.y-.35))));open=.9;
       }else if(s.z<2.5){
         // People on their rows, in the pale and the coloured wool of a Roman crowd, with stone between them.

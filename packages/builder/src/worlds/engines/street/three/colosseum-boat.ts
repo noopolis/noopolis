@@ -150,11 +150,11 @@ function drawBow(m: StoneMesh, fine: BoatFine): void {
   for (const side of [-1, 1]) if (!fine) for (const [x, y] of [[5.2, .2], [5.2, .02], [5.2, -.16], [5.62, .24], [5.98, .32]] as const) loop(m, [x, y, side * (within(x, y, 0) + .035 + .05 * (x - 5.12))], [.25, -.1, side], .012, .018, made("bronze", .2), 6);
   // The eye, with its lid drawn out to a point behind.
   for (const side of [-1, 1]) {
-    const lid = (wide: number, high: number, cx: number, cy: number, out: number, kind: StoneKind): void => {
-      const parts = fine ? 10 : 24, ring = Array.from({ length: parts }, (_, i): P3 => { const a = i / parts * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); return sideAt(cx + c * wide * (c < 0 ? 1.18 : 1), cy + s * high * (1 - .42 * c * c * (c < 0 ? 1.3 : .8)), side, out); });
+    const lid = (wide: number, high: number, cx: number, cy: number, out: number, kind: StoneKind, drawn = 1): void => {
+      const parts = fine ? 10 : 28, ring = Array.from({ length: parts }, (_, i): P3 => { const a = i / parts * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); return sideAt(cx + c * wide * (c < 0 ? 1 + .18 * drawn : 1), cy + s * high * (1 - .42 * drawn * c * c * (c < 0 ? 1.3 : .8)), side, out); });
       m.face(ring, made(kind, .5), ring.map(() => unit([.24, 0, side])));
     };
-    lid(.42, .094, 4.85, .81, .012, "red"); lid(.37, .078, 4.85, .81, .017, "black"); lid(.335, .064, 4.85, .81, .022, "white"); lid(.125, .062, 4.9, .812, .027, "fleet"); lid(.068, .034, 4.91, .812, .032, "black");
+    lid(.42, .094, 4.85, .81, .012, "red"); lid(.37, .078, 4.85, .81, .017, "black"); lid(.335, .064, 4.85, .81, .022, "white"); lid(.118, .061, 4.9, .812, .027, "fleet", 0); lid(.062, .032, 4.91, .812, .032, "black", 0);
   }
 }
 

@@ -44,6 +44,12 @@ const HOUSE = ((): (readonly [number, number, 0 | 1 | 2 | 3])[] => {
   ];
 })();
 
+/** The sheet of the water: its triangles look up. */
+export function waterSheet(site: ColosseumSite): Float32Array {
+  const middle = site.put(0, 0, 0), rim = (i: number): readonly number[] => site.at(i, depthOf(PODIUM.front), 0);
+  return Float32Array.from(Array.from({ length: BAYS }, (_, i) => [...middle, ...rim(i + 1), ...rim(i)]).flat());
+}
+
 export class DrawnFleet implements OwnDraw {
   private readonly boats = new MovingParts([
     { levels: [boatHull(0), boatHull(1)], room: SHIPS },
@@ -53,10 +59,10 @@ export class DrawnFleet implements OwnDraw {
   private readonly water: BasinWater; private readonly foot: number;
 
   constructor(site: ColosseumSite) {
-    const middle = site.put(0, 0, 0), east = site.put(M, 0, 0), rim = (i: number): readonly number[] => site.at(i, depthOf(PODIUM.front), 0);
+    const middle = site.put(0, 0, 0), east = site.put(M, 0, 0);
     this.foot = middle[1];
     this.water = new BasinWater({
-      sheet: Float32Array.from(Array.from({ length: BAYS }, (_, i) => [...middle, ...rim(i), ...rim(i + 1)]).flat()), middle, along: [east[0] - middle[0], east[2] - middle[2]], unit: M, half: [ARENA_A, ARENA_B], steps: HOUSE,
+      sheet: waterSheet(site), middle, along: [east[0] - middle[0], east[2] - middle[2]], unit: M, half: [ARENA_A, ARENA_B], steps: HOUSE,
     });
   }
 
