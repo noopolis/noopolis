@@ -8,6 +8,8 @@ import { pointInRing } from "../layout/city-map-plane.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import type { TileSpan } from "../../../shared/three/index.ts";
+import { builtPlatform } from "./berlin-friedrichstrasse.ts";
+import { drawUnlessModel, hallParts, inBase } from "./berlin-friedrichstrasse-model.ts";
 import { drawHbfMarked, hbfReplacesPlatform, hbfReplacesTrack, markHbfReplaced } from "./berlin-hbf-platforms.ts";
 import { berlinViaduct, drawBerlinBridgeSupports, drawBerlinTrackSides } from "./berlin-viaduct.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
@@ -271,7 +273,9 @@ export function drawRailViaducts(
   if (!elev.hasElevated) return;
 
   const berlin = berlinViaduct(map, DECK_HALF);
-  const berlinSides: ((replaced: boolean) => void)[] = [];
+  const berlinSides: ((replaced: boolean, inside: boolean) => void)[] = [];
+  // What the model of Friedrichstraße stands in for: the decks and walls between its own ground floor walls.
+  const inside: (() => void)[] = [];
   const waters = waterEntries(map);
   for (const ri of railIndices) {
     if (!elev.isElevatedRail(ri)) continue;
@@ -286,10 +290,10 @@ export function drawRailViaducts(
     const ownSides = berlin && rail.kind !== "metro";
     if (ownSides) {
       const tops = pts.map(([x, z], i) => elev.railYAtArc(ri, arcs[i]!, x, z) - DECK_DROP);
-      berlinSides.push((replaced) => drawBerlinTrackSides(sink, map, berlin, pts, [left, right], tops,
+      berlinSides.push((replaced, own) => drawBerlinTrackSides(sink, map, berlin, pts, [left, right], tops,
         ([x, z], [ox, oz]) => !elev.hasOtherElevatedRail(x + ox * (2.5 - DECK_HALF), z + oz * (2.5 - DECK_HALF), 1.5, ri) &&
           !elev.hasOtherElevatedRail(x, z, metres(2.3), ri),
-        ([x, z], top) => top > TRACK_Y + 0.02 - DECK_DROP && !elev.inLandmarkDeck(x, z) && hbfReplacesTrack(map, x, z) === replaced));
+        ([x, z], top) => top > TRACK_Y + 0.02 - DECK_DROP && !elev.inLandmarkDeck(x, z) && hbfReplacesTrack(map, x, z) === replaced && inBase(map.city, [x, z]) === own));
     }
     let replacedFrom = -1;
     const endReplaced = (): void => { if (replacedFrom >= 0) markHbfReplaced(spans, sink, replacedFrom); replacedFrom = -1; };
@@ -309,10 +313,17 @@ export function drawRailViaducts(
       const l0 = left[i]!, l1 = left[i + 1]!, r1 = right[i + 1]!, r0 = right[i]!;
 
       // Trackbed deck top and underside soffit (omit soffit once a ramp touches ground).
-      quad(sink, [l0[0], topA, l0[1]], [l1[0], topB, l1[1]], [r1[0], topB, r1[1]], [r0[0], topA, r0[1]], DECK_BALLAST, 0.96);
-      if (botA > GROUND_Y + 0.02 || botB > GROUND_Y + 0.02) {
-        quad(sink, [r0[0], botA, r0[1]], [r1[0], botB, r1[1]], [l1[0], botB, l1[1]], [l0[0], botA, l0[1]], DECK_SOFFIT, 0.62);
+      const deck = (): void => {
+        quad(sink, [l0[0], topA, l0[1]], [l1[0], topB, l1[1]], [r1[0], topB, r1[1]], [r0[0], topA, r0[1]], DECK_BALLAST, 0.96);
+        if (botA > GROUND_Y + 0.02 || botB > GROUND_Y + 0.02) {
+          quad(sink, [r0[0], botA, r0[1]], [r1[0], botB, r1[1]], [l1[0], botB, l1[1]], [l0[0], botA, l0[1]], DECK_SOFFIT, 0.62);
+        }
+      };
+      if (inBase(map.city, a) && inBase(map.city, b)) {
+        inside.push(deck);
+        continue;
       }
+      deck();
 
       if (ownSides) continue;
       // Outer-edge masonry arch wall or steel bridge girder (skip interior walls between parallel tracks).
@@ -347,8 +358,9 @@ export function drawRailViaducts(
   // What the station model stands in for comes last and in one piece, so it hides as one.
   if (berlin) for (const replaced of [false, true]) drawHbfMarked(spans, sink, replaced, () => {
     drawBerlinBridgeSupports(sink, map, berlin, new Set(railIndices), ([x, z]) => hbfReplacesTrack(map, x, z) === replaced);
-    for (const side of berlinSides) side(replaced);
+    for (const side of berlinSides) side(replaced, false);
   });
+  if (berlin) drawUnlessModel(spans, sink, true, () => { for (const draw of inside) draw(); for (const side of berlinSides) side(false, true); });
 
   for (const ci of coverIndices) {
     const cover = map.cover[ci];
@@ -359,7 +371,7 @@ export function drawRailViaducts(
     if (elev.inLandmarkDeck(cx, cz)) continue;
     if (isParisBirHakeimPlatform(map, cover)) continue;
     const from = sink.floats;
-    drawElevatedPlatform(sink, map, cover, platY);
+    for (const part of hallParts(map.city, builtPlatform(cover))) drawUnlessModel(spans, sink, part.inside, () => drawElevatedPlatform(sink, map, part.cover, platY));
     if (hbfReplacesPlatform(map, cover)) markHbfReplaced(spans, sink, from);
   }
 }

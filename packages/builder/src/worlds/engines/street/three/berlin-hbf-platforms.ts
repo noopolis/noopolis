@@ -9,6 +9,7 @@ import type { CityMap, MapCover } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
+import { builtPlatform } from "./berlin-friedrichstrasse.ts";
 import { hbfCurvePoint } from "./berlin-hbf-boards.ts";
 import { HBF_LOWER_HALL } from "./berlin-hbf-glb.ts";
 import type { BackdropSink } from "./city-backdrop-sink.ts";
@@ -45,7 +46,7 @@ export function stationRails(map: CityMap, look: RenderLook = map.city === "berl
 
 /** The platforms people get on and off at: the station model's own where it stands in for the mapped ones. */
 export function stationPlatforms(map: CityMap): readonly MapCover[] {
-  const mapped = map.cover.filter((c) => c.kind === "platform");
+  const mapped = map.cover.filter((c) => c.kind === "platform").map(builtPlatform);
   return stationRails(map) ? [...mapped.filter((c) => !hbfReplacesPlatform(map, c)), ...hbfPlatformCovers(map)] : mapped;
 }
 
@@ -102,10 +103,10 @@ export function hbfReplacesFurniture(map: CityMap, x: number, z: number): boolea
 }
 
 /** Notes the vertices a tile took since float `from` as replaced by the station model. */
-export function markHbfReplaced(spans: Map<number, TileSpan> | undefined, sink: BackdropSink, from: number): void {
+export function markHbfReplaced(spans: Map<number, TileSpan> | undefined, sink: BackdropSink, from: number, keys: readonly number[] = KEYS): void {
   if (!spans || sink.floats <= from) return;
   let last: number | undefined;
-  for (const key of KEYS) {
+  for (const key of keys) {
     if (spans.has(key)) { last = key; continue; }
     const before = last === undefined ? undefined : spans.get(last)!;
     if (before && before[1] === from / 6) spans.set(last!, [before[0], sink.floats / 6, 0, 0]);
@@ -115,12 +116,12 @@ export function markHbfReplaced(spans: Map<number, TileSpan> | undefined, sink: 
 }
 
 /** Draws a piece of a tile, noted as replaced by the station model when `replaced`. */
-export function drawHbfMarked(spans: Map<number, TileSpan> | undefined, sink: BackdropSink, replaced: boolean, draw: () => void): void {
+export function drawHbfMarked(spans: Map<number, TileSpan> | undefined, sink: BackdropSink, replaced: boolean, draw: () => void, keys: readonly number[] = KEYS): void {
   const from = sink.floats, props = sink.props.length;
   draw();
   if (!replaced) return;
-  markHbfReplaced(spans, sink, from);
-  for (const prop of sink.props.slice(props)) prop.building = KEYS[0]!;
+  markHbfReplaced(spans, sink, from, keys);
+  for (const prop of sink.props.slice(props)) prop.building = keys[0]!;
 }
 
 /** The segments of rail line `n`, the ones the station model replaces apart from the rest. */

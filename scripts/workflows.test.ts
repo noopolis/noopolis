@@ -23,7 +23,7 @@ interface WorkflowJob {
   permissions?: Record<string, unknown>;
   environment?: { name?: string; url?: string };
   env?: Record<string, unknown>;
-  strategy?: { "fail-fast"?: boolean; "max-parallel"?: number; matrix?: { shard?: string[] } };
+  strategy?: { "fail-fast"?: boolean; "max-parallel"?: number; matrix?: { shard?: string[]; files?: string } };
   steps?: WorkflowStep[];
 }
 
@@ -52,7 +52,7 @@ for (const file of files) {
     const workflow = parseWorkflow(file);
     assert.deepEqual(workflow.permissions, { contents: "read" });
     if (file === "ci.yml") {
-      assert.deepEqual(Object.keys(workflow.jobs).sort(), ["ci-status", "gate", "test"]);
+      assert.deepEqual(Object.keys(workflow.jobs).sort(), ["ci-status", "gate", "long", "test"]);
       assert.equal("merge_group" in (workflow.on ?? {}), true, "ci.yml must run on merge_group");
       const prTypes = workflow.on?.pull_request && typeof workflow.on.pull_request === "object"
         ? workflow.on.pull_request.types ?? []
@@ -96,6 +96,13 @@ for (const file of files) {
       assert.equal(ffmpegRun, "node scripts/ci-ffmpeg.ts");
       assert.doesNotMatch(ffmpegRun, /apt-get/);
 
+      const longJob = workflow.jobs.long;
+      assert.equal(longJob?.needs, "gate", "long tests start with the shards, not after them");
+      assert.equal(longJob.if, "needs.gate.outputs.mode == 'broad' && needs.gate.outputs.long_count != '0'");
+      assert.equal(longJob.strategy?.matrix?.files, "${{ fromJSON(needs.gate.outputs.long_groups) }}");
+      assert.equal(longJob.steps?.at(-1)?.env?.LONG_FILES, "${{ matrix.files }}");
+      assert.match(longJob.steps?.at(-1)?.run ?? "", /^node scripts\/ci-plan\.ts --run-targeted$/m);
+
       const otherJobs = Object.keys(workflow.jobs).filter(name => name !== "ci-status").sort();
       const statusNeeds = Array.isArray(ciStatus.needs) ? [...ciStatus.needs].sort() : [ciStatus.needs];
       assert.deepEqual(statusNeeds, otherJobs, "ci-status must wait for every other job in ci.yml");
@@ -105,6 +112,8 @@ for (const file of files) {
       assert.equal(statusStep.env?.GATE_RESULT, "${{ needs.gate.result }}");
       assert.equal(statusStep.env?.GATE_MODE, "${{ needs.gate.outputs.mode }}");
       assert.equal(statusStep.env?.TEST_RESULT, "${{ needs.test.result }}");
+      assert.equal(statusStep.env?.LONG_RESULT, "${{ needs.long.result }}");
+      assert.equal(statusStep.env?.LONG_COUNT, "${{ needs.gate.outputs.long_count }}");
 
       for (const job of Object.values(workflow.jobs)) {
         for (const step of job.steps ?? []) {
@@ -246,13 +255,15 @@ test("ci-status fails on any failed, cancelled, or wrongly skipped upstream job"
   const workflow = parseWorkflow("ci.yml");
   const script = workflow.jobs["ci-status"]?.steps?.find(s => typeof s.run === "string")?.run;
   assert.ok(script, "ci-status script must exist");
-  const runCase = (env: { GATE_RESULT: string; GATE_MODE: string; TEST_RESULT: string }) =>
+  const runCase = (env: { GATE_RESULT: string; GATE_MODE: string; TEST_RESULT: string; LONG_RESULT?: string; LONG_COUNT?: string }) =>
     spawnSync("bash", ["-euo", "pipefail", "-c", script], {
-      env: { PATH: process.env.PATH ?? "", ...env },
+      env: { PATH: process.env.PATH ?? "", LONG_RESULT: "skipped", LONG_COUNT: "0", ...env },
       encoding: "utf8",
     });
 
+  const broad = { GATE_RESULT: "success", GATE_MODE: "broad", TEST_RESULT: "success" };
   const passingCases = [
+    { ...broad, LONG_RESULT: "success", LONG_COUNT: "3" },
     { GATE_RESULT: "success", GATE_MODE: "broad", TEST_RESULT: "success" },
     { GATE_RESULT: "success", GATE_MODE: "docs-only", TEST_RESULT: "skipped" },
     { GATE_RESULT: "success", GATE_MODE: "targeted-fast", TEST_RESULT: "skipped" },
@@ -264,6 +275,9 @@ test("ci-status fails on any failed, cancelled, or wrongly skipped upstream job"
   }
 
   const failingCases = [
+    ...["failure", "cancelled", "skipped", ""].map(LONG_RESULT => ({ ...broad, LONG_RESULT, LONG_COUNT: "3" })),
+    ...["failure", "cancelled", ""].map(LONG_RESULT => ({ ...broad, LONG_RESULT, LONG_COUNT: "0" })),
+    { ...broad, LONG_RESULT: "skipped", LONG_COUNT: "" },
     { GATE_RESULT: "", GATE_MODE: "broad", TEST_RESULT: "success" },
     { GATE_RESULT: "", GATE_MODE: "targeted-fast", TEST_RESULT: "skipped" },
     { GATE_RESULT: "failure", GATE_MODE: "broad", TEST_RESULT: "skipped" },

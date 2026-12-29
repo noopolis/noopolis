@@ -14,6 +14,8 @@ jobs:
     timeout-minutes: 30
     outputs:
       mode: ${{ steps.preplan.outputs.docs_only == 'true' && 'docs-only' || steps.plan.outputs.mode }}
+      long_groups: ${{ steps.plan.outputs.long_groups }}
+      long_count: ${{ steps.plan.outputs.long_count }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
@@ -99,8 +101,37 @@ jobs:
       - name: Ensure FFmpeg is installed
         run: node scripts/ci-ffmpeg.ts
       - run: pnpm test:fast --shard=${{ matrix.shard }}
+  long:
+    needs: gate
+    if: needs.gate.outputs.mode == 'broad' && needs.gate.outputs.long_count != '0'
+    name: long (${{ strategy.job-index }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: true
+      matrix:
+        files: ${{ fromJSON(needs.gate.outputs.long_groups) }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      # Corepack installs the pnpm version pinned in package.json's packageManager field.
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @noopolis/model build
+      - name: Run long tests
+        env:
+          TARGETED_CONFIG: vitest.config.ts
+          FILES_PATH: ${{ runner.temp }}/ci-long-files.txt
+          LONG_FILES: ${{ matrix.files }}
+        run: |
+          printf '%s\n' "$LONG_FILES" > "$FILES_PATH"
+          node scripts/ci-plan.ts --run-targeted
   ci-status:
-    needs: [gate, test]
+    needs: [gate, test, long]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -110,8 +141,10 @@ jobs:
           GATE_RESULT: ${{ needs.gate.result }}
           GATE_MODE: ${{ needs.gate.outputs.mode }}
           TEST_RESULT: ${{ needs.test.result }}
+          LONG_RESULT: ${{ needs.long.result }}
+          LONG_COUNT: ${{ needs.gate.outputs.long_count }}
         run: |
-          echo "gate=${GATE_RESULT} mode=${GATE_MODE} test=${TEST_RESULT}"
+          echo "gate=${GATE_RESULT} mode=${GATE_MODE} test=${TEST_RESULT} long=${LONG_RESULT} count=${LONG_COUNT}"
           if [ "$GATE_RESULT" != "success" ]; then
             echo "CI failed: gate result was '${GATE_RESULT}'" >&2
             exit 1
@@ -120,6 +153,11 @@ jobs:
             broad)
               if [ "$TEST_RESULT" != "success" ]; then
                 echo "CI failed: broad mode requires test=success, got '${TEST_RESULT}'" >&2
+                exit 1
+              fi
+              # Only an explicit count of 0 allows the long job to be skipped.
+              if [ "$LONG_RESULT" != "success" ] && { [ "$LONG_COUNT" != "0" ] || [ "$LONG_RESULT" != "skipped" ]; }; then
+                echo "CI failed: broad mode with '${LONG_COUNT}' long groups got long='${LONG_RESULT}'" >&2
                 exit 1
               fi
               ;;

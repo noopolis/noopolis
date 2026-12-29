@@ -2,22 +2,28 @@
 // DIN 32984 tactile stair-entry attention fields, flush stone paving relief, and DB station nameboards.
 import type { CityMap, MapCover } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
+import { signedArea } from "../layout/city-map-clip.ts";
 import { pointInRing } from "../layout/city-map-plane.ts";
 import { renderLook } from "../../../core/index.ts";
-import { cityMesh, drawSignLine } from "../../../shared/three/index.ts";
+import { cityMesh, drawSignLine, type TileSpan } from "../../../shared/three/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
-import { rgb, type BackdropSink, type Point3 } from "./city-backdrop-sink.ts";
+import { ribbonEdges } from "./city-backdrop-lines.ts";
+import { rgb, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
 import { isFriedrichstrasse } from "./berlin-friedrichstrasse.ts";
+import { atHallEnds, drawUnlessModel, hallParts, hallPlatform, inHall } from "./berlin-friedrichstrasse-model.ts";
 import { drawFriedrichstrasseFurniture } from "./berlin-platform-furniture.ts";
 import { drawBerlinHall } from "./berlin-halls.ts";
 import { stationHall } from "./berlin-station-hall.ts";
-import { stationRoof } from "./berlin-station-roof.ts";
+import { REGIONAL_ISLANDS, hasNameBoard, regionalIsland } from "./berlin-station-regional.ts";
+import { stationShed } from "./berlin-station-shed.ts";
+import { outerGlass, stationRoof } from "./berlin-station-roof.ts";
 import { islandDrains } from "./berlin-platform-paving.ts";
-import { beam, block } from "./city-detail-parts.ts";
+import { beam, block, lerp2, stripPiece } from "./city-detail-parts.ts";
 import { analyzePlatformHole, localHolePoint, type PlatformHoleFrame } from "./city-platform-openings.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 
+const EDGE_WHITE = rgb("#ecebe4");
 const KERB_STONE = rgb("#beb9b0");
 const STEEL = rgb("#adb4ba");
 const STEEL_DARK = rgb("#4b535c");
@@ -159,6 +165,22 @@ function drawStationNameboard(sink: BackdropSink, frame: PlatformHoleFrame, plat
   }
 }
 
+/** The white line along a platform's edge, and the `tactile` one behind it on platforms wide enough for one. */
+export function drawPlatformEdgeLines(sink: BackdropSink, map: CityMap, mapped: readonly Point2[], y: number, tactile: Rgb | undefined, spans?: Map<number, TileSpan>): void {
+  const ring = atHallEnds(map.city, mapped), closed = [...ring, ring[0]!];
+  const inward = signedArea(ring) > 0 ? 1 : -1, stripes: [Rgb, number, number][] = [[EDGE_WHITE, 0.06, 0.04]];
+  // Twice the area over the perimeter is about the width.
+  let perimeter = 0;
+  for (let i = 0; i + 1 < closed.length; i++) perimeter += Math.hypot(closed[i + 1]![0] - closed[i]![0], closed[i + 1]![1] - closed[i]![1]);
+  if (tactile && (2 * Math.abs(signedArea(ring))) / perimeter > 1.5) stripes.push([tactile, 0.34, 0.06]);
+  for (const [color, offset, width] of stripes) {
+    const [left, right] = ribbonEdges(ring, width / 2, inward * offset, true);
+    for (let i = 0; i + 1 < left.length; i++) {
+      drawUnlessModel(spans, sink, inHall(map.city, lerp2(closed[i]!, closed[i + 1]!, 0.5)), () => stripPiece(sink, left, right, i, 0, 1, y + 0.0008, color));
+    }
+  }
+}
+
 function drawPlatformPavingRelief(sink: BackdropSink, cover: MapCover, platY: number): void {
   const outer = cover.rings[0];
   if (!outer || outer.length < 4) return;
@@ -207,23 +229,36 @@ function drawPlatformPavingRelief(sink: BackdropSink, cover: MapCover, platY: nu
   }
 }
 
+// One of Friedrichstraße's two halls; the detailed look has the shed as it was measured, with its platforms' furniture.
+function station(sink: BackdropSink, regional: boolean, spans?: Map<number, TileSpan>): void {
+  if (renderLook() !== "detailed") return stationHall(sink, regional);
+  stationRoof(sink, regional);
+  drawUnlessModel(spans, sink, true, () => {
+    outerGlass(sink, regional);
+    stationShed(sink, regional);
+    if (regional) for (const island of REGIONAL_ISLANDS) regionalIsland(sink, island);
+  });
+}
+
 /** Draws close-up Berlin elevated platform guards, tactile attention fields, paving relief and station signage. */
-export function drawBerlinPlatformDetail(sink: BackdropSink, map: CityMap, cover: MapCover, platY: number): void {
+export function drawBerlinPlatformDetail(sink: BackdropSink, map: CityMap, cover: MapCover, platY: number, spans?: Map<number, TileSpan>): void {
   if (map.city !== "berlin") return;
   if (isFriedrichstrasse(map.city, cover)) {
-    islandDrains(sink, cover, platY);
-    stationHall(sink, false);
-    if (renderLook() === "detailed") stationRoof(sink, false);
-    drawFriedrichstrasseFurniture(sink, cover, platY);
+    drawUnlessModel(spans, sink, true, () => islandDrains(sink, cover, platY));
+    station(sink, false, spans);
+    drawUnlessModel(spans, sink, true, () => drawFriedrichstrasseFurniture(sink, cover, platY));
   } else {
     if (cover.name === "Berlin Friedrichstraße" && cover.box[1] < -280) {
-      stationHall(sink, true);
-      if (renderLook() === "detailed") stationRoof(sink, true);
+      station(sink, true, spans);
     }
     drawBerlinHall(sink, map, cover);
-    drawPlatformPavingRelief(sink, cover, platY);
+    for (const part of hallParts(map.city, cover)) drawUnlessModel(spans, sink, part.inside, () => drawPlatformPavingRelief(sink, part.cover, platY));
   }
   if (cover.rings.length < 2) return;
+  drawUnlessModel(spans, sink, hallPlatform(map.city, cover), () => stairSurrounds(sink, map, cover, platY));
+}
+
+function stairSurrounds(sink: BackdropSink, map: CityMap, cover: MapCover, platY: number): void {
   const label = stationSignText(map, cover);
   for (let i = 1; i < cover.rings.length; i++) {
     const ring = cover.rings[i];
@@ -231,7 +266,7 @@ export function drawBerlinPlatformDetail(sink: BackdropSink, map: CityMap, cover
     const frame = analyzePlatformHole(ring);
     if (!frame || frame.kind !== "stair") continue;
     drawStairGuardsAndAttention(sink, frame, platY);
-    if (label && frame.length >= metres(8) && frame.width >= metres(3)) {
+    if (label && frame.length >= metres(8) && frame.width >= metres(3) && !(renderLook() === "detailed" && hasNameBoard(frame.center))) {
       drawStationNameboard(sink, frame, platY, label, isFriedrichstrasse(map.city, cover));
     }
   }

@@ -23,7 +23,7 @@ import { findUndergroundStation, UNDERGROUND_PREFIX } from "../layout/city-map-u
 import { inFootprint } from "../../../shared/layout/index.ts";
 import type { Backdrop, BuildingPrism, HorizonDraw, TileData, TileSpan, TileSource } from "../../../shared/three/index.ts";
 import { terrainGroundFloats } from "../../../shared/three/index.ts";
-import { finishSteps, type WorkSteps } from "../../../core/index.ts";
+import { finishSteps, renderLook, type WorkSteps } from "../../../core/index.ts";
 import { drawBuildingsInSteps, shellOf, type BuildingOptions } from "./city-backdrop-buildings.ts";
 import { ancientFinishes } from "../layout/ancient-finishes.ts";
 import { houseInteriors } from "./city-house-interiors.ts";
@@ -71,7 +71,9 @@ const CROWN = 6.5;
 /** How high street detail reaches: the catenary masts, or an elevated viaduct deck where a rail bridge or viaduct shops stand. */
 export function streetDetailCeiling(map: CityMap): number {
   const elevated = map.rails.some((rail) => rail.kind === "rail" && (rail.flags & WAY_BRIDGE)) || !!cityStreetscape(map.city)?.viaductShops?.length;
-  return Math.max(elevated ? Math.max(GROUND_Y + 3.6, VIADUCT_TRACK_Y + 5.5) : GROUND_Y + 3.6, GROUND_Y + cityMonumentTop(map.city)) +
+  // Berlin's station halls stand on the viaduct: Friedrichstraße's roof ends 16.7 m above its rails.
+  const overTracks = map.city === "berlin" && renderLook() === "detailed" ? 7.1 : 5.5;
+  return Math.max(elevated ? Math.max(GROUND_Y + 3.6, VIADUCT_TRACK_Y + overTracks) : GROUND_Y + 3.6, GROUND_Y + cityMonumentTop(map.city)) +
     map.maxGroundOffset;
 }
 
