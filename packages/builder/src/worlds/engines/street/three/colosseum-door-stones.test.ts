@@ -26,3 +26,26 @@ for (const fine of [0, 1, 2] as const satisfies readonly Fine[]) it(`shows no ga
   }
   expect(holes).toEqual([]);
 });
+
+it("lays the floor with thin joints of dust: 3 to 8 mm wide and at most 35 percent darker than the slabs", () => {
+  const cut = slopeBeside(CUTTINGS[0]!), { position: p, look, index } = cuttingStone(cut, 0), at = (i: number): V => [p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!];
+  // The faces that lie under the line x = .11 of the landing, seen from above.
+  const X = .11, faces = Array.from({ length: index.length / 3 }, (_, i) => [index[i * 3]!, index[i * 3 + 1]!, index[i * 3 + 2]!].map((k) => ({ p: at(k), light: look[k * 4 + 1]! / 255 }))).filter((f) => f.every((c) => Math.abs(c.p[1]) < .06 && c.p[2] < .06));
+  const above = (z: number): { y: number; light: number } => faces.reduce((top, [a, b, c]) => {
+    const [ux, uz, vx, vz, x, dz] = [b!.p[0] - a!.p[0], b!.p[2] - a!.p[2], c!.p[0] - a!.p[0], c!.p[2] - a!.p[2], X - a!.p[0], z - a!.p[2]], det = ux * vz - uz * vx;
+    if (Math.abs(det) < 1e-9) return top;
+    const s = (x * vz - dz * vx) / det, t = (ux * dz - uz * x) / det, y = a!.p[1] + s * (b!.p[1] - a!.p[1]) + t * (c!.p[1] - a!.p[1]);
+    return s < 0 || t < 0 || s + t > 1 || y <= top.y ? top : { y, light: a!.light + s * (b!.light - a!.light) + t * (c!.light - a!.light) };
+  }, { y: -9, light: 0 });
+  const STEP = .00025, line = Array.from({ length: Math.floor((cut.deep - .2) / STEP) }, (_, i) => above(-.1 - i * STEP)), joints: { wide: number; dark: number }[] = [];
+  for (let i = 40; i + 40 < line.length; i++) {
+    const near = (line[i - 40]!.light + line[i + 40]!.light) / 2, dip = (k: number): boolean => line[k]!.light < near * .97;
+    if (!dip(i)) continue;
+    let end = i, least = 1;
+    while (end < line.length && dip(end)) least = Math.min(least, line[end++]!.light);
+    joints.push({ wide: (end - i) * STEP, dark: 1 - least / near });
+    i = end + 40;
+  }
+  expect(joints.length).toBeGreaterThanOrEqual(4);
+  for (const { wide, dark } of joints) { expect(wide).toBeGreaterThanOrEqual(.003); expect(wide).toBeLessThanOrEqual(.008); expect(dark).toBeLessThanOrEqual(.35); }
+});
