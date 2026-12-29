@@ -375,16 +375,21 @@ export function visibleFlowVehicles(
   };
 
   if (drivers) {
-    const target = renderTick <= 0 ? 0 : Math.ceil(renderTick / SIM_STEP - 1e-9) * SIM_STEP, sim = drivers.atTick();
-    const fresh = warm?.jumped || sim === undefined || target < sim - 1e-9 || target - sim > 3;
-    if (fresh || target > sim! + 1e-9) {
-      const start = fresh ? (target <= 0 ? 0 : Math.max(0, target - WARMUP_TICKS)) : sim! + SIM_STEP;
+    const target = renderTick <= 0 ? 0 : Math.ceil(renderTick / SIM_STEP - 1e-9) * SIM_STEP, sim = drivers.atTick(), cov = drivers.bounds();
+    const outside = !cov || minX < cov[0] - 1e-6 || maxX > cov[1] + 1e-6 || minZ < cov[2] - 1e-6 || maxZ > cov[3] + 1e-6;
+    const disjoint = Boolean(cov && (maxX < cov[0] || minX > cov[1] || maxZ < cov[2] || minZ > cov[3]));
+    const paused = sim !== undefined && Math.abs(target - sim) <= 1e-9;
+    const fresh = warm?.jumped || sim === undefined || target < sim - 1e-9 || target - sim > 3 || disjoint || (outside && target <= 0);
+    if (fresh && sim !== undefined) drivers.clear();
+    if (fresh || target > sim! + 1e-9 || (paused && outside)) {
+      const start = fresh ? (target <= 0 ? 0 : Math.max(0, target - WARMUP_TICKS)) : paused ? target : sim! + SIM_STEP;
       for (let t = start; t <= target + 1e-9; t += SIM_STEP) {
         const atTick = Math.round(t * 1000) / 1000, first = t === start;
-        drivers.begin(atTick, !first);
+        drivers.begin(atTick, !first, fresh);
         warm?.block?.(first, !fresh || atTick >= target - 4 - 1e-9, atTick);
         stepAt(atTick, false);
       }
+      drivers.cover(bounds, !fresh && paused);
     }
     drivers.interp(renderTick);
     emitDriven();
