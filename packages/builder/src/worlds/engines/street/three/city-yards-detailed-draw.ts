@@ -35,7 +35,7 @@ export function yardExtensions(map: CityMap, sheds: readonly number[]): MapBuild
     // A small wall of the dark red brick reads as paint: an extension takes the next number with a brown one.
     for (let i = 0; i < EXTENSION_STEP; i++) {
       const [r, g] = cityPalette(map.city).wallColor({ ...house, index: house.index + i }, hashOf(house.index + i));
-      if (r < g * 1.9) return [{ ...house, index: house.index + i }];
+      if (r < g * 1.75) return [{ ...house, index: house.index + i }];
     }
     return [house];
   });

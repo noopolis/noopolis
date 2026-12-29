@@ -4,7 +4,7 @@ import type { CityMap } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { seeded, treeColor, treeId } from "../layout/city-tree-plan.ts";
-import { detailedYards, yardsOf } from "../layout/city-yards-detailed.ts";
+import { clearOfWalls, detailedYards, yardsOf } from "../layout/city-yards-detailed.ts";
 import { TREE_FAR, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
 import { treeInstance } from "./city-tree-field.ts";
 
@@ -17,7 +17,7 @@ const HEDGE_LONG = 0.65, HEDGE_DEEP = 0.34;
 // The leaf in metres, for a hedge of 2.2 m and a bush of 1.1 m.
 const LEAF = 0.065, HEDGE_M = 2.2, BUSH_M = 1.1;
 const CELL = 16, OWN = [34, 5] as const;
-const CORE = 0.62;
+const CORE = 0.8;
 // Green leaves are a little darker in winter.
 const WINTER = 0.82;
 
@@ -131,7 +131,7 @@ function plantsOf(map: CityMap): Plant[] {
     const high = Math.max(height, radius) * (1.05 + 0.3 * r()), summer = inked(GREENS[id % GREENS.length]!, 0.9 + r() * 0.2);
     plants.push({ model: id % 2 ? "bush" : "bush-2", x, z, height: high, wide: Math.max(0.7, Math.min(1.7, radius * 2 / high)), turn: r() * 6.28, summer, winter: inked(summer, WINTER) });
   }
-  return plants;
+  return plants.filter(({ x, z }) => clearOfWalls(map, x, z) > 0);
 }
 
 /** The hedges and bushes as a field beside the trees, or null where the look or the city has none. */

@@ -26,7 +26,7 @@ const YARD_SURFACE_ID: Readonly<Record<YardSurface, SurfaceId>> = {
 
 // In the Detailed look a surface leans to the colour it has in the sun on the air pictures: the baked one keeps the
 // shadow of the houses, which falls on it once more.
-const SUNLIT: Readonly<Partial<Record<YardSurface, YardRgb>>> = { stone: rgb("#8d897f"), gravel: rgb("#7d7262") };
+const SUNLIT: Readonly<Partial<Record<YardSurface, YardRgb>>> = { stone: rgb("#8d897f"), gravel: rgb("#5f574a") };
 const GREEN = 0.8;
 const sunlit = ({ surface, color }: YardPatch): YardRgb => {
   const to = SUNLIT[surface];

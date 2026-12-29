@@ -56,7 +56,7 @@ export function yardSkipMapTrees(map: CityMap): ReadonlySet<number> | undefined 
       }
     }
     if (hit) skip.add(i);
-    else if (keep && yards.inPrivateYard(x, z) && !clearOfWalls(map, x, z)) skip.add(i);
+    else if (keep && !clearOfWalls(map, x, z)) skip.add(i);
   }
   return skip.size ? skip : undefined;
 }
