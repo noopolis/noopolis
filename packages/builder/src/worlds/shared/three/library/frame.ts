@@ -36,7 +36,6 @@ export interface PeopleDraws {
 
 /** Everybody, and what draws them: both come with the file, so no other look or city loads them. */
 export interface Library {
-  readonly pedals: typeof import("./pedals.ts").pedals;
   readonly data: PeopleData;
   readonly Crowd: new (data: PeopleData, city: Readonly<Record<string, IUniform>>, renderer: WebGLRenderer, camera: Camera) => PeopleDraws;
   /** The top of a figure's head in the world at `seconds` (crown.ts). */

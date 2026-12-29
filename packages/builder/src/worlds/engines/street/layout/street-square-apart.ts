@@ -3,10 +3,26 @@
 import { CITY_UNIT } from "@noopolis/model";
 import { CROWD_CLOCK_SECONDS } from "./street-walk-pace.ts";
 import { pointInRing } from "./city-map-plane.ts";
-import type { SquareMemory, SquarePose } from "./street-square-life.ts";
 import type { CrowdPlaceArea } from "./street-crowd-index.ts";
 
-interface Pose { readonly id: string; readonly x: number; readonly y: number; readonly z: number; readonly activity: string; readonly heading: number; readonly moving: boolean }
+// What a person on the square visibly does. The robot body animates each one (robot-body-motion.ts).
+export type SquareActivity = "talking" | "listening" | "browsing" | "walking" | "sitting" | "smoking";
+
+export interface SquarePose {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly heading: number;
+  readonly dog?: boolean;
+  readonly moving: boolean;
+  readonly stride: number;
+  readonly activity: SquareActivity;
+  // People in the gathering this person stands in (1 when alone or walking).
+  readonly groupSize: number;
+}
+
+type Pose = Pick<SquarePose, "id" | "x" | "y" | "z" | "heading" | "moving"> & { readonly activity: string };
 const APART = .56 / CITY_UNIT, FLOOR = .5, ROUNDS = 6;
 /** From how far ahead somebody who walks begins to go round another. */
 const AHEAD = 1.4 / CITY_UNIT;
@@ -56,14 +72,14 @@ interface Walk {
   area: CrowdPlaceArea; road: Block | undefined; seed: string; scale: number; tick: number;
   from: SquarePose[]; to: SquarePose[];
 }
-const paths = new WeakMap<SquareMemory, Walk>();
+const paths = new WeakMap<object, Walk>();
 // One second of the crowd clock. Between two choices only the feet and the turn advance.
 const STEP = 1 / CROWD_CLOCK_SECONDS;
 
 /** Keep the free places and the next step of each walk until somebody arrives or the plan changes.
  *  Recheck the intervening ground on a walk: two clear ends can be on opposite sides of a kerb. */
 export function squareSteps(area: CrowdPlaceArea, ids: readonly string[], seed: string, scale: number, time: number,
-  fixed: (id: string) => boolean, at: (tick: number) => SquarePose[], road?: Block, memory?: SquareMemory): SquarePose[] {
+  fixed: (id: string) => boolean, at: (tick: number) => SquarePose[], road?: Block, memory?: object): SquarePose[] {
   const plan = (tick: number): SquarePose[] => clearObstacles(keepApart(at(tick), fixed), area, road);
   if (!area.obstructed || !memory) return plan(time);
   const tick = Math.floor(time / STEP);

@@ -6,25 +6,9 @@ import { liveNoise } from "../../../core/index.ts";
 export { carriagewayBlock } from "./street-carriageway.ts";
 import { pointInRing, ringArea } from "./city-map-plane.ts";
 import type { CrowdPlaceArea } from "./street-crowd-index.ts";
-import { squareSteps } from "./street-square-apart.ts";
+import { squareSteps, type SquarePose } from "./street-square-apart.ts";
+export type { SquarePose, SquareActivity } from "./street-square-apart.ts";
 import { unitsPerCrowdStep } from "./street-walk-pace.ts";
-
-// What a person on the square visibly does. The robot body animates each one (robot-body-motion.ts).
-export type SquareActivity = "talking" | "listening" | "browsing" | "walking" | "sitting" | "smoking";
-
-export interface SquarePose {
-  readonly id: string;
-  readonly x: number;
-  readonly y: number;
-  readonly z: number;
-  readonly heading: number;
-  readonly dog?: boolean;
-  readonly moving: boolean;
-  readonly stride: number;
-  readonly activity: SquareActivity;
-  // People in the gathering this person stands in (1 when alone or walking).
-  readonly groupSize: number;
-}
 
 const TAU = Math.PI * 2;
 // Lengths are in resident-scale units, as the crowd's group formations are.

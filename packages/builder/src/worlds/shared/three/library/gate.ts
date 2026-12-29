@@ -4,7 +4,8 @@ import { renderLook } from "../../../core/index.ts";
 import { holding, type Library } from "./frame.ts";
 
 const cities: ReadonlySet<string> = new Set(["berlin", "paris", "amsterdam", "tokyo", "florence"]);
-let asked: Promise<void> | undefined, library: Library | undefined, waiting = false;
+type Loaded = Library & { readonly pedals: typeof import("./pedals.ts").pedals };
+let asked: Promise<void> | undefined, library: Loaded | undefined, waiting = false;
 
 /** Whether a city wears the library people in the look drawn now. */
 export const wearsLibrary = (city: string | undefined): boolean => city !== undefined && cities.has(city) && renderLook() === "detailed";
@@ -12,7 +13,7 @@ export const wearsLibrary = (city: string | undefined): boolean => city !== unde
 /** Everybody of the library, once the card of a canvas holds them (crowd.ts): from then on the crowd on it wears them. */
 export const libraryPeople = (canvas: HTMLCanvasElement): Library | undefined => holding.has(canvas) ? library : undefined;
 /** Their file, as soon as it is in: a picture that carries it gets them ready while everybody is still drawn as before. */
-export const loadedPeople = (): Library | undefined => library;
+export const loadedPeople = (): Loaded | undefined => library;
 /** Whether the file is on its way, so a still picture asks for another. */
 export const libraryWaiting = (): boolean => waiting;
 
