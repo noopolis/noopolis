@@ -2,13 +2,13 @@
 // order, hands them to the three.js renderer as one SceneFrame, and reports whether an idle robot
 // is on screen. Without WebGL the shared software painter draws the same scene on a 2D canvas.
 import { prepareStreetTexture } from "../three/index.ts";
-import type { Vec3, SceneCamera, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
+import type { Point, Vec3, SceneCamera, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
 import { frameWork, renderLook, type Steps } from "../../core/index.ts";
 import type {
   BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, Figure, DotDraw, HorizonDraw, LandmarkGlbDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, OpenWindows, Overlay, SceneMesh, TrafficItem, WarmHints,
 } from "../three/index.ts";
 import {
-  idleTime, landmarkState, largeFloorFaces, libraryPeople, libraryWaiting, loadedPeople, motionTick, requestLibrary, splitFigures, visibleSpans, type BackdropFocus, drawTrafficOpacity, bodyBuildBudget, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, terrainGroundFloats, vehicleFrame,
+  idleTime, landmarkState, largeFloorFaces, libraryPeople, libraryWaiting, loadedPeople, motionTick, requestLibrary, roomFigures, splitFigures, visibleSpans, type BackdropFocus, drawTrafficOpacity, bodyBuildBudget, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, terrainGroundFloats, vehicleFrame,
 } from "../three/index.ts";
 import { atmosphereOrder, bakeBones, packRig, trafficVisible } from "../layout/index.ts";
 import { citySoftwarePainter } from "./city-software-painter.ts";
@@ -74,6 +74,8 @@ export interface ScenePainter {
   landmarkReady?(id: string): boolean;
   // What each body posed at home was drawn doing in the last paint, by body id.
   posed(): ReadonlyMap<string, PosedBody>;
+  // The top of the head of somebody the last paint drew from the people library; undefined for everybody else.
+  crown(id: string): Point | undefined;
   dispose(): void;
 }
 
@@ -153,7 +155,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     atmosphereOrder();
   const floats = new WeakMap<SceneMesh, Float32Array>(), extents = new WeakMap<SceneMesh, number>(), skins = new WeakMap<SceneMesh, Float32Array>();
   const backdrop = backdropPainter();
-  let posed: ReadonlyMap<string, PosedBody> = new Map();
+  let posed: ReadonlyMap<string, PosedBody> = new Map(), crown: ScenePainter["crown"] = () => undefined;
   const vertices = (mesh: SceneMesh): Float32Array => {
     let array = floats.get(mesh);
     if (!array) floats.set(mesh, (array = mesh.packedVertices ?? new Float32Array(mesh.vertices)));
@@ -199,7 +201,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       ? spansOf(mesh.figures, hidden, first, end).map(([from = 0, to = 0]): Span => [from, to]) : [[first, end]];
 
   return {
-    paint({ camera: c, ratio, mesh, overlay, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys, standIns, people }) {
+    paint({ camera: c, ratio, mesh, overlay: opened, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys, standIns, people }) {
       if (c.perspective) c.perspective.skyline = renderLook() === "detailed" ? skylineReach(mesh, c.perspective) : undefined;
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
@@ -209,7 +211,9 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       // A figure at the window of a building drawn as a ghost (last frame's) would float in it.
       const standing = ghosted.size ? traffic?.filter((item) => item.standsOn === undefined || !ghosted.has(item.standsOn)) : traffic;
       const lit = lightingOf(lighting);
-      const all = vehicleFrame(standing, c, lit, mesh.backdrop?.plates), loaded = people && loadedPeople(), split = people && libraryPeople(canvas) && splitFigures(all, people.unit);
+      const all = vehicleFrame(standing, c, lit, mesh.backdrop?.plates), loaded = people && loadedPeople(), split = people && libraryPeople(canvas) && splitFigures(all, people.unit, mesh.looks);
+      const rooms = split && roomFigures(opened, mesh.looks), overlay = rooms ? rooms.overlay : opened;
+      if (rooms) split.figures.push(...rooms.figures);
       const fleet = split ? split.rest as TrafficItem[] : all, cap = Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots);
       const bodies = frameWork("bodies", ms => bodyFrame(c, mesh, overlay, fleet, cap, selected, motion, Math.min(ms, bodyBuildBudget)));
       posed = bodies.acts;
@@ -284,6 +288,11 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         ...(loaded && { people: { library: loaded, figures: split ? split.figures.concat(people!.far) : [], seconds: idleTime(motion, motionTick(motion)) ?? 0 } }),
       };
       if (frame.backdrop && openWindows) frame.backdrop.openWindows = openWindows;
+      const worn = split && frame.people;
+      crown = (id) => {
+        const f = worn && split.figures.find((figure) => figure.id === id);
+        return f && worn.library.crown(f, worn.library.data, worn.seconds, c);
+      };
       renderer.paint(frame);
       if (people && !loaded) requestLibrary();
       const landmarksPending = !!landmarkModels?.some((m) => !renderer.landmarkReady?.(m.id) && landmarkState(m.id) !== "failed");
@@ -319,6 +328,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     characters: renderer.characters,
     ...(renderer.landmarkReady && { landmarkReady: renderer.landmarkReady }),
     posed: () => posed,
+    crown: (id) => crown(id),
     dispose() {
       backdrop.clear();
       order.clear();
@@ -373,6 +383,7 @@ function softwarePainter(canvas: HTMLCanvasElement): ScenePainter {
     memory: () => null,
     characters: () => 0,
     posed: () => new Map(),
+    crown: () => undefined,
     dispose: () => painter?.dispose(),
   };
 }

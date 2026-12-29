@@ -1,7 +1,9 @@
 // The crowd's colours and travel-group bands for a society's population, as the street walkers draw them.
 import { projectPopulation, resolvePopulationGroups, type Society } from "@noopolis/model";
-import { populations } from "../../../core/index.ts";
+import { populations, renderLook, type LiveLooks } from "../../../core/index.ts";
 import { materialRgb, robotEnamel, robotHardware, type GroupColorKey } from "../../../shared/layout/index.ts";
+import { dressPeriodPerson, periodStyle, personOf } from "../../../shared/three/index.ts";
+import { ancientFinishes } from "../layout/ancient-finishes.ts";
 import type { CrowdGroupBand, CrowdPlaceArea } from "../layout/street-crowd-placement.ts";
 import type { StreetScene } from "../layout/street-scene.ts";
 import type { StreetCut } from "./street-playback-types.ts";
@@ -54,6 +56,34 @@ export const enamelOf = (id: string): readonly [number, number, number] => {
   enamelById.set(id, rgb = paint);
   return rgb;
 };
+
+/** How much of somebody seen from above is hair, and what their folds and their own shadow leave of the light: with the dark
+ *  rim of a mark this gives the mean colour of the bodies it stands for, 130 105 75 in Rome at one in the afternoon. */
+const HAIR_SEEN = .22, SHADE = .85;
+type Rgb = readonly [number, number, number];
+/** The colour of somebody in clothes, and the same with their shade in it: a mark on the map has none of its own. */
+export interface WornColour { readonly lit: Rgb; readonly shaded: Rgb }
+const worn = new Map<string, WornColour>();
+
+/** What somebody of an old city wears, as one colour: their cloth and hair from above. For their dots in the Detailed look;
+ *  undefined in every other look and city. */
+export function wornColours(city: string | undefined, looks: LiveLooks): ((id: string) => WornColour | undefined) | undefined {
+  if (!city || !ancientFinishes(city) || renderLook() !== "detailed") return undefined;
+  return (id) => {
+    if (looks(id) !== "person") return undefined;
+    const outfit = looks.periodOutfit?.(id), key = outfit ? id + "|" + outfit : id;
+    let colour = worn.get(key);
+    if (!colour) {
+      const own = personOf(id, false), person = outfit ? dressPeriodPerson(own, outfit) : own, style = outfit && periodStyle(outfit);
+      const cloth = materialRgb((style && (style.toga ?? style.mantle)) ?? person.shirt), hair = person.palette[1]!;
+      const seen = (i: 0 | 1 | 2): number => cloth[i] * (1 - HAIR_SEEN) + (hair >> 16 - 8 * i & 255) / 255 * HAIR_SEEN;
+      const lit: Rgb = [seen(0), seen(1), seen(2)];
+      if (worn.size > 60_000) worn.clear();
+      worn.set(key, colour = { lit, shaded: [lit[0] * SHADE, lit[1] * SHADE, lit[2] * SHADE] });
+    }
+    return colour;
+  };
+}
 
 /** The floor of an opened building that shows its crowd. */
 export function cutawayArea(city: StreetScene, overlay: StreetCut | undefined): CrowdPlaceArea | undefined {

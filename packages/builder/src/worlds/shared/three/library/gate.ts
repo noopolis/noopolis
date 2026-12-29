@@ -3,7 +3,7 @@
 import { renderLook } from "../../../core/index.ts";
 import { holding, type Library } from "./frame.ts";
 
-const cities: ReadonlySet<string> = new Set(["berlin"]);
+const cities: ReadonlySet<string> = new Set(["berlin", "paris", "amsterdam", "tokyo", "florence"]);
 let asked: Promise<void> | undefined, library: Library | undefined, waiting = false;
 
 /** Whether a city wears the library people in the look drawn now. */
@@ -23,7 +23,7 @@ export function requestLibrary(): void {
   asked = (async () => {
     const bytes = await (await import("#library-people")).loadPeopleFile("people");
     if (!bytes) return;
-    const [{ readPeople }, { LibraryCrowd: Crowd }] = await Promise.all([import("./pack.ts"), import("./crowd.ts")]);
-    library = { data: await readPeople(bytes), Crowd };
+    const [{ readPeople }, { LibraryCrowd: Crowd }, { figureCrown: crown }] = await Promise.all([import("./pack.ts"), import("./crowd.ts"), import("./crown.ts")]);
+    library = { data: await readPeople(bytes), Crowd, crown };
   })().catch(() => {}).finally(() => { waiting = false; });
 }

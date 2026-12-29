@@ -14,7 +14,7 @@ import {
 import { showIsOn } from "../layout/rome-show-hours.ts";
 import { crowdDistricts } from "../layout/street-crowd-districts.ts";
 import { pavementRoom, resolvePeople } from "../layout/street-crowd-lives.ts";
-import { finishSteps, type WorkSteps } from "../../../core/index.ts";
+import { finishSteps, type LiveLooks, type WorkSteps } from "../../../core/index.ts";
 import { crowdWalkIndexSteps } from "../layout/street-crowd-index.ts";
 import { applyGroupFormations } from "../layout/street-group-formation.ts";
 import { carriagewayBlock, squareOccupants, type SquareMemory } from "../layout/street-square-life.ts";
@@ -26,7 +26,7 @@ import { ROAD_Y } from "../layout/city-map-levels.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 import { crowdRoom } from "./crowd-ground.ts";
 import { ancientWallBlock, outdoorAreas, parkDog, withoutShowSeats } from "./park-activity.ts";
-import { cutawayArea, enamelOf, populationVisuals } from "./street-walker-visuals.ts";
+import { cutawayArea, enamelOf, populationVisuals, wornColours } from "./street-walker-visuals.ts";
 import { bowlSpectators, colosseumStands } from "./bowl-spectators.ts";
 import { venueCulled } from "./venue-shell-cull.ts";
 import { hashId, MAX_VEHICLE_DOTS, ROAD_DOT_MODES, roadDotGroup, roadVehicleLod, vehicleCabinHalfLength } from "./street-vehicle-dots.ts";
@@ -72,6 +72,7 @@ export interface WalkerFrameInput {
   readonly selectedId: string | null | undefined;
   /** Where the library dresses the crowd: world units a metre and whom it dresses. */
   readonly library?: { readonly unit: number; wears(id: string): boolean } | undefined;
+  readonly looks?: LiveLooks | undefined; // What the crowd of an old city wears gives their dots a colour.
   readonly hidden?: ((id: string, x: number, z: number) => boolean) | undefined;
 }
 
@@ -162,7 +163,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       if (!crowdIndex && city.mapCity && (project.population || project.populationSettings))
         crowdIndex = yield* sceneCrowdIndex(city, outdoor, groupCycle, groupBands);
     },
-    prepare({ camera, walkers, vehicles, crowd, progress = 1, tickSeconds, walkLinks, cycleLinks, recordedCohortMoving, renderTick, overlay, selectedId, library, hidden, minute }) {
+    prepare({ camera, walkers, vehicles, crowd, progress = 1, tickSeconds, walkLinks, cycleLinks, recordedCohortMoving, renderTick, overlay, selectedId, library, looks, hidden, minute }) {
       // How tall a body or a car stands on the canvas picks how it draws. A parallel view sees everything at one size; a
       // real eye sees each at its own depth, so near bodies keep their detail while the far end of the street is dots.
       const eye = camera.perspective, robotPx = 1.2 * scale * camera.scale;
@@ -173,8 +174,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const viewVehicleLod = roadVehicleLod(2.3 * scale * camera.scale);
       const margin = Math.max(8, robotPx * 1.4);
       const dotLift = 0.55 * scale;
-      const robots: TrafficPose[] = [], far: Figure[] = [];
-      const keptVehicles: TrafficPose[] = [];
+      const robots: TrafficPose[] = [], keptVehicles: TrafficPose[] = [], far: Figure[] = [], worn = looks && wornColours(city.mapCity, looks);
       let dotCount = 0;
       let drawnWalkers = 0;
       const [rx, ry, rz] = camera.right, [dx, dy, dz] = camera.down;
@@ -205,8 +205,10 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           const at = dotCount * DOT_INSTANCE_FLOATS;
           // Seen by a real eye, someone in the crowd too small for a body is a figure of its body's size and colour, so the
           // crowd shrinks down the street as the bodies it stands in for do; the people a map marks keep their marks.
-          if (perspective && !marked) writeFigureInstance(dotBuffer, at, x, y + dotLift, z, enamelOf(id), dotAlpha, tall);
+          const wears = marked ? undefined : worn?.(id);
+          if (perspective && !marked) writeFigureInstance(dotBuffer, at, x, y + dotLift, z, wears?.lit ?? enamelOf(id), dotAlpha, tall);
           else writeDotInstance(dotBuffer, at, x, y + dotLift, z, group, dotAlpha, named, id === selectedId, groupSize, guide, true);
+          if (wears && !perspective) dotBuffer.set(wears.shaded, at + 4);
           dotCount++;
         }
         if (robotAlpha > 0) {

@@ -1,7 +1,9 @@
 // The body each walker wears, following the design while the world stays mounted. A body is looks only, so
 // changing an agent's body shows on the next frames instead of drawing the whole world again.
-import { bodyLook, bodyLookResolver, customLook, societyOutfits, type BodyLookOf, type CustomLook, type OutfitId, type Society } from "@noopolis/model";
+import { ageGroup, bodyLook, bodyLookResolver, customLook, societyOutfits, type BodyLookOf, type CustomLook, type OutfitId, type Society } from "@noopolis/model";
+import { presentationByName } from "./given-names.ts";
 import { profileLooks, type ProfileLook } from "./live-presentation.ts";
+import { renderLook } from "./look.ts";
 import { skins } from "./skins.ts";
 
 type LookedSociety = Pick<Society, "id" | "people" | "bodyLooks"> & Partial<Pick<Society, "teams" | "civics" | "sceneRenderer">>;
@@ -11,6 +13,8 @@ export type LiveLooks = BodyLookOf & {
   profile?: (id: string) => ProfileLook | undefined;
   // The authored character a person wears over its person look (person.character), by agent id.
   character?: (id: string) => string | undefined;
+  // Whether an agent is a child, by their age or place in the household.
+  child?: (id: string) => boolean;
   // The look a person on a customizable base wears (person.appearance through customLook), by agent id.
   custom?: (id: string) => CustomLook | undefined;
   // When the project's skin sets `characters.period`, the Roman period outfit for any named or anonymous id.
@@ -25,7 +29,7 @@ const LOOKUPS_PER_CHECK = 64;
 /** A look resolver that notices body and profile edits (checked a few times a second while it is asked); robots
  * wherever none is chosen. */
 export function liveBodyLooks(project: LookedSociety, now: () => number = () => performance.now()): LiveLooks {
-  let key: string | undefined, resolve: BodyLookOf | undefined, shown: ReadonlyMap<string, ProfileLook> = new Map(), checked = -Infinity;
+  let key: string | undefined, resolve: BodyLookOf | undefined, shown: ReadonlyMap<string, ProfileLook> = new Map(), called = shown, children: ReadonlySet<string> = new Set(), checked = -Infinity;
   let worn: ReadonlyMap<string, string> = new Map(), custom: ReadonlyMap<string, CustomLook> = new Map();
   let lookups = 0;
   const skinChars = project.sceneRenderer ? skins.get(project.sceneRenderer)?.characters : undefined;
@@ -34,7 +38,7 @@ export function liveBodyLooks(project: LookedSociety, now: () => number = () => 
     || (project.bodyLooks?.mix?.some((entry) => (entry.look === "person" || entry.look === "people") && entry.share > 0) ?? false)
     || project.people.some((person) => person.bodyLook === "person");
   const stamp = (): string => JSON.stringify(project.bodyLooks?.mix ?? []) + "|" +
-    project.people.map((p) => (p.bodyLook ?? "") + ":" + p.story.length + ":" + (p.goal ?? "").length + ":" + (p.instructions ?? "").length + ":" + (p.age ?? "") + ":" +
+    project.people.map((p) => (p.bodyLook ?? "") + ":" + p.name + ":" + p.story.length + ":" + (p.goal ?? "").length + ":" + (p.instructions ?? "").length + ":" + (p.age ?? "") + ":" + (p.householdRole ?? "") + ":" +
       (p.appearance ? JSON.stringify(p.appearance) : "") + ":" + (p.character ?? "")).join(",");
   const fresh = (): void => {
     if (key !== undefined && ++lookups < LOOKUPS_PER_CHECK) return;
@@ -45,6 +49,9 @@ export function liveBodyLooks(project: LookedSociety, now: () => number = () => 
     const next = stamp();
     if (next !== key) {
       key = next; resolve = bodyLookResolver(project); shown = profileLooks(project.people);
+      // The Detailed look also goes by their name, so an agent is the same person in the street, at home and at the wheel.
+      called = profileLooks(project.people, (person) => presentationByName(project.sceneRenderer, person.name));
+      children = new Set(project.people.flatMap((p) => ageGroup(p) === "child" ? [p.id] : []));
       worn = new Map(project.people.flatMap((p) => (p.character ? [[p.id, p.character] as const] : [])));
       custom = new Map(project.people.flatMap((p) => { const look = customLook(p); return look ? [[p.id, look] as const] : []; }));
     }
@@ -56,11 +63,15 @@ export function liveBodyLooks(project: LookedSociety, now: () => number = () => 
   };
   looks.profile = (id) => {
     fresh();
-    return shown.get(id);
+    return (renderLook() === "detailed" ? called : shown).get(id);
   };
   looks.character = (id) => {
     fresh();
     return worn.get(id);
+  };
+  looks.child = (id) => {
+    fresh();
+    return children.has(id);
   };
   looks.custom = (id) => {
     fresh();
