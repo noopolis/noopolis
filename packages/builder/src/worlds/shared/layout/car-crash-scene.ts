@@ -1,0 +1,90 @@
+// What stands around a crash (car-crash.ts): where its cars are at any moment, the pieces that lie on the road after it,
+// the cars behind that brake and wait with a gap, and the places from which people may look on. Pure and seeded.
+import { carOutline, crushAt, carPlaceOf, CAR_STATIONS, type CarBody, type CarBreak } from "./car-shell.ts";
+import type { Crash } from "./car-crash.ts";
+
+/** A car of a crash at a moment: place (m), heading, dip and lean (radians), its share of the dent and its hazard lights. */
+export interface CrashPose { readonly x: number; readonly z: number; readonly heading: number; readonly dip: number; readonly lean: number; readonly share: number; readonly blink: boolean }
+
+/** The car `i` of a crash `t` seconds after its start, held at both ends. */
+export function crashPose(crash: Crash, i: number, t: number): CrashPose {
+  const { track, hit, hazards, growth } = crash.cars[i]!, at = Math.max(0, Math.min(crash.samples - 1, t / crash.step)), k = Math.min(crash.samples - 2, Math.floor(at)), f = at - k;
+  const value = (n: number): number => track[k * 5 + n]! + (track[k * 5 + 5 + n]! - track[k * 5 + n]!) * f;
+  // The dent grows from the first touch on; the first sample after it has the first of `growth`.
+  const since = t / crash.step - Math.floor(hit / crash.step) - 1, n = Math.floor(since), dent = (j: number): number => j < 0 ? 0 : growth[Math.min(growth.length - 1, j)] ?? 0;
+  const share = t <= hit ? 0 : dent(n) + (dent(n + 1) - dent(n)) * (since - n);
+  return { x: value(0), z: value(1), heading: value(2), dip: value(3), lean: value(4), share, blink: t > hazards && (t - hazards) % .72 < .40 };
+}
+
+/** A piece on the road: where it broke off, where it comes to lie (x, y, z in metres), when (s), its size (m) and turn. */
+export interface CrashPiece { readonly from: readonly [number, number, number]; readonly to: readonly [number, number, number]; readonly start: number; readonly flight: number; readonly size: number; readonly turn: number; readonly kind: "glass" | "amber" | "red" | "plastic" }
+
+// Where a part sits (shares of half the width and of nose or tail, height in metres), how many pieces it makes and of what.
+const SOURCES: Readonly<Record<CarBreak, readonly [x: number, z: number, y: number, pieces: number, kind: CrashPiece["kind"]]>> = {
+  "headlight-left": [.72, .95, .62, 46, "glass"], "headlight-right": [-.72, .95, .62, 46, "glass"], "taillight-left": [.88, -.95, .9, 34, "red"], "taillight-right": [-.88, -.95, .9, 34, "red"],
+  windscreen: [0, .35, 1.1, 26, "glass"], "rear-window": [0, -.85, 1.1, 150, "glass"], "side-window-left": [.95, .02, 1.05, 130, "glass"], "side-window-right": [-.95, .02, 1.05, 130, "glass"],
+  "mirror-left": [1.05, .28, .95, 14, "plastic"], "mirror-right": [-1.05, .28, .95, 14, "plastic"],
+};
+
+/** The pieces of all cars of a crash. */
+export function crashPieces(crash: Crash, bodies: readonly CarBody[]): CrashPiece[] {
+  const out: CrashPiece[] = [];
+  crash.cars.forEach(({ hit, wreck }, i) => {
+    if (hit === Infinity) return;
+    const body = bodies[i]!, was = crashPose(crash, i, hit - crash.step), now = crashPose(crash, i, hit), vx = (now.x - was.x) / crash.step, vz = (now.z - was.z) / crash.step, c = Math.cos(now.heading), s = Math.sin(now.heading);
+    let n = wreck.seed;
+    const random = (): number => { n = n + 0x6d2b79f5 >>> 0; let t = Math.imul(n ^ n >>> 15, 1 | n); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    const throwOff = (x: number, y: number, z: number, count: number, kind: CrashPiece["kind"], big: number): void => {
+      for (let k = 0; k < count; k++) {
+        const wx = now.x + x * c + z * s, wz = now.z - x * s + z * c, flight = Math.sqrt(2 * y / 9.81) * (.8 + random() * .5), angle = random() * Math.PI * 2, wild = random() ** 2 * 2.6, slide = flight * (.35 + random() * .75);
+        out.push({ from: [wx, y, wz], to: [wx + vx * slide + Math.cos(angle) * wild, .004, wz + vz * slide + Math.sin(angle) * wild], start: hit + .015 + random() * .05, flight, size: big * (.4 + random() ** 3 * 1.6), turn: random() * Math.PI * 2, kind });
+      }
+    };
+    for (const part of wreck.broken) {
+      const [x, z, y, count, kind] = SOURCES[part];
+      throwOff(x * body.half, y, z * (z > 0 ? body.nose : -body.tail), count, kind, kind === "plastic" ? .05 : .014);
+      if (part.startsWith("headlight")) throwOff(x * body.half * 1.05, .62, body.nose * .9, 9, "amber", .016);
+    }
+    // Bumpers splinter where they are pushed in far.
+    const ring = carOutline(body), spot = { at: 0, deep: 0 };
+    for (const z of [body.nose, body.tail]) for (const x of [-.6, 0, .6]) {
+      carPlaceOf(ring, x * body.half, z, spot);
+      const crush = crushAt(wreck.crush, spot.at % CAR_STATIONS);
+      if (crush > .1) throwOff(x * body.half, .45, z * .97, Math.round(4 + crush * 16), "plastic", .05);
+    }
+  });
+  return out;
+}
+
+/** A car that drives behind: how far it is along its lane (m), its speed (m/s) and its length ahead of that place. */
+export interface CarBehind { readonly at: number; readonly speed: number; readonly nose: number }
+// The intelligent driver model of car following: pull away and brake at ease (m/s2), hold this gap (m) and time (s).
+const PULL = 1.4, BRAKE = 2.4, GAP = 2.2, HEADWAY = 1.3, HARDEST = 8.5, TICK = 1 / 60;
+
+/** Drives a car up behind something at `end(t)` along its lane (m) that moves with `pace(t)`; its place every 60th of a second. */
+export function followCar({ at, speed, nose }: CarBehind, end: (t: number) => number, pace: (t: number) => number, seconds: number): Float32Array {
+  const out = new Float32Array(Math.ceil(seconds / TICK) + 1), free = Math.max(speed, 1);
+  let x = at, v = speed;
+  for (let i = 0; i < out.length; i++) {
+    out[i] = x;
+    const t = i * TICK, gap = Math.max(.05, end(t) - x - nose), wish = GAP + Math.max(0, v * HEADWAY + v * (v - pace(t)) / (2 * Math.sqrt(PULL * BRAKE)));
+    v = Math.max(0, v + Math.max(-HARDEST, PULL * (1 - (v / free) ** 4 - (wish / gap) ** 2)) * TICK);
+    x += v * TICK;
+  }
+  return out;
+}
+
+/** How near any car of a crash ever comes to a place, from the moment `from` on (m, 0 inside a car). */
+export function crashDistance(crash: Crash, bodies: readonly CarBody[], x: number, z: number, from = 0): number {
+  let least = Infinity;
+  for (const [i, { track }] of crash.cars.entries()) {
+    const { half, nose, tail } = bodies[i]!;
+    for (let k = Math.max(0, Math.floor(from / crash.step)); k < crash.samples; k += 3) {
+      const dx = x - track[k * 5]!, dz = z - track[k * 5 + 1]!, h = track[k * 5 + 2]!, c = Math.cos(h), s = Math.sin(h), px = dx * c - dz * s, pz = dx * s + dz * c;
+      least = Math.min(least, Math.hypot(Math.max(0, Math.abs(px) - half), Math.max(0, pz - nose, tail - pz)));
+    }
+  }
+  return least;
+}
+/** Of these places, those people may stand or walk on: nobody comes nearer than `room` metres to a crash at any time. */
+export const clearOfCrash = <T extends readonly [number, number]>(crash: Crash, bodies: readonly CarBody[], places: readonly T[], room = 3): T[] => places.filter(([x, z]) => crashDistance(crash, bodies, x, z) >= room);

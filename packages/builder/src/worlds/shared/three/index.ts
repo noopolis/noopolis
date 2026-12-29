@@ -26,6 +26,7 @@ export * from "./amsterdam-street-assets.ts";
 export { STOEP_M } from "./quay-prop-models.ts";
 export * from "./street-car-catalog.ts";
 export { StreetCarLayer } from "./street-car-layer.ts";
+export { CrashPieces } from "./street-car-pieces.ts";
 export * from "./car-riders.ts";
 export * from "./ground-shader.ts";
 export { boundsRound, lampFieldInSteps, layPart, SPAN as LAMP_SPAN, type LampField, type LampSource } from "./lamp-field.ts";

@@ -19,3 +19,8 @@ node scripts/street-car-glb.ts close raw.json src/worlds/shared/three/street-car
 ```
 
 Measures are in `blender/car_specs.py`. The build stops when a part cuts into another that does not hold it (`car_fit.py`).
+
+A crash (`layout/car-crash.ts`) takes cars, posts, walls and a seed and gives each car's track, its dents and what broke, the
+same every time. A placement with a `wreck` is drawn bent by `street-car-crash.ts`, which loads with the first one; give it
+the wreck with share 0 a moment before the blow, so that it is ready. `layout/car-crash-scene.ts` has what stands around:
+the pose at any moment, the pieces on the road, the cars that wait behind and where people may stand.
