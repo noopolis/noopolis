@@ -9,7 +9,7 @@ export * from "./city-signs.ts";
 export * from "./city-weather-surface.ts";
 export * from "./facade-shader.ts";
 export { finishInk } from "./ancient-ink.ts";
-export { readRoofInk, RoofCover, roofInk, type RoofCoverId, type RoofLay } from "./roof-cover-chunks.ts";
+export { CLAY_HUE, readRoofInk, RoofCover, roofInk, type RoofCoverId, type RoofLay } from "./roof-cover-chunks.ts";
 export { flockModel } from "./flock-model.ts";
 export { bodyModels, preloadBodyModels } from "./body-models.ts";
 export { readGlb } from "./body-glb.ts";

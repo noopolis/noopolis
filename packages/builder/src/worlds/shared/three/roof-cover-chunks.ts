@@ -44,6 +44,8 @@ float roofInk(inout vec3 c){
 
 // Sizes in units (2.4 m): a course's height up the slope and a tile's width along it.
 const g = (n: number): string => n.toFixed(4);
+/** Green over red of a red pantile: over the second it stays clay in the Detailed look, under the first it has weathered. */
+export const CLAY_HUE = [0.492, 0.512] as const;
 const PANTILE = [0.125, 0.09], SLATE = [0.08, 0.105], SEAM = 0.2, STRIP = 0.42;
 
 export const roofCoverChunk = `flat in float roofCover;
@@ -66,12 +68,23 @@ vec3 roofSurface(vec3 base,vec3 p,float cover){
   float s=dot(p.xz,up)*sqrt(1.+tilt*tilt), t=dot(p.xz,across);
   float fs=fwidth(s)+1e-5, ft=fwidth(t)+1e-5;
   if(cover<2.5){
-    float rows=s/${g(PANTILE[0]!)}, cols=t/${g(PANTILE[1]!)}, row=floor(rows), f=fract(rows), u=fract(cols);
+    float cols=t/${g(PANTILE[1]!)}, u=fract(cols), roll=.5+.5*sin(6.2832*u);
+    // Amsterdam's own clay (the Detailed look): the lower edge of each course waves with its tiles.
+    bool dutchClay=planarWater&&cover<1.5;
+    float rows=s/${g(PANTILE[0]!)}+(dutchClay?.22*roll:0.), row=floor(rows), f=fract(rows);
     float near=1.-smoothstep(.22,.6,max(fs/${g(PANTILE[0]!)},ft/${g(PANTILE[1]!)}));
-    float roll=.5+.5*sin(6.2832*u), lap=smoothstep(0.,.2,f);
+    float lap=smoothstep(0.,.2,f);
     float vary=roofHash(vec2(floor(cols),row));
     float tone=mix(.78,1.,lap)*(.86+.22*roll)*(.93+.14*vary)/.95;
     if(cover>1.5) tone+=.18*pow(roll,8.)*lap-.03;
+    if(dutchClay){
+      // Air photos show few red roofs, and those pale and brown; most old clay has weathered nearly black. The palest
+      // red of the four (city-roof-covers.ts), whatever light it is in, stays clay.
+      float light=dot(base,vec3(.2126,.7152,.0722))/.29, clay=smoothstep(${CLAY_HUE.join(",")},base.g/max(base.r,.001));
+      base=mix(vec3(.262,.222,.202),vec3(.505,.340,.272),clay)*light;
+      base*=.88+.24*roofNoise(p.xz*1.3);
+      tone=mix(.64,1.,lap)*(.93+.12*roll)*(.86+.28*vary)/.93;
+    }
     return base*mix(1.,tone,near);
   }
   if(cover<3.5){
