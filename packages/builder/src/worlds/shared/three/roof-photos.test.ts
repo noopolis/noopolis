@@ -69,12 +69,15 @@ describe("roof photos", () => {
       "return mix(proc,photoCol,w);", "return mix(matShaded,baseShaded,w);",
       "bool isClayPhoto=photoCol.r>photoCol.g*1.24&&photoCol.r>photoCol.b*1.38;",
       "float headLap=smoothstep(0.,.17,f);", "float sideGap=smoothstep(0.,.07,u)*(1.-smoothstep(.93,1.,u));",
-      "float ribDark=1.-smoothstep(0.,.065,u);", "float lapDark=1.-smoothstep(0.,.055,sv);",
-      "float gravelW=smoothstep(.10,.21,lum);", "float nearSeam=1.-smoothstep(.016,.064,pxSize);",
+      "float ribDark=1.-smoothstep(0.,.065,u);", "float lapDark=(1.-smoothstep(0.,lapW,sv))*clamp(.052/lapW,.35,1.);",
+      "float gravelW=smoothstep(.39,.48,meanLum);", "float cloudCalm=1.-smoothstep(.018,.072,pxSize);",
+      "sampleRoofPhotoFlatMean(p,nY,photoCol)",
     ]) expect(roofCoverChunk).toContain(clause);
-    // Photo-textured roofs stay strictly matte: no HDR flat/zinc white-spot boost and no glossy procedural proc/base streaks.
+    // Photo-textured roofs stay strictly matte with organic fine gravel (no HDR boost, no glossy streaks, no square block grid).
     expect(roofCoverChunk).not.toContain("*4.2*");
     expect(roofCoverChunk).not.toContain("proc/max(base");
+    expect(roofCoverChunk).not.toContain("floor(fp*32");
+    expect(roofCoverChunk).not.toContain("floor(fp*68");
     expect(sceneFragmentShader).toContain("shaded=roofPhotoShade(shaded,roofMaterialResponse(shaded,ink,lightPoint,N,cover,shadowVis),ink,lightPoint,N.y,cover,shadowVis);");
   });
 
@@ -144,6 +147,57 @@ describe("roof photos", () => {
     expect(surface.uniforms.roofPhotoMap0.value).toBeNull();
     expect(surface.uniforms.roofPhotoFades.value[0]).toBe(0);
     surface.dispose();
+  });
+
+  it("enforces a hard cap of 6 retained textures (<=2 near, <=6 far) and evicts oldest while travelling across 64 tiles", async () => {
+    stubStorage();
+    setQualityChoice("high");
+    vi.stubGlobal("innerWidth", 1440);
+    const tiles: { id: string; box: readonly [number, number, number, number]; photo: string; far: string; bodies: string }[] = [];
+    for (let gx = 0; gx < 8; gx++)
+      for (let gz = 0; gz < 8; gz++) {
+        const id = `g_${gx}_${gz}`, x0 = -350 + gx * 165, z0 = -350 + gz * 165;
+        tiles.push({ id, box: [x0, x0 + 186, z0, z0 + 186] as const, photo: `${id}.webp`, far: `${id}_far.webp`, bodies: `${id}.json` });
+      }
+    let open = 0, peakFar = 0, peakNear = 0, peakBytes = 0;
+    const evicted: string[] = [];
+    vi.stubGlobal("fetch", vi.fn((url: string) => {
+      if (url.endsWith("roof-photos.json")) return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 1, unit: 2.4, tiles }) });
+      if (url.endsWith(".json")) return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: 1, box: [0, 186, 0, 186], bodies: [[0, 1000, 1000, 1000, 80, 120, 80, 0, 0, 120, 90, 80, 150, 145, 140]] }) });
+      const size = url.includes("_far.webp") ? 512 : 2048;
+      return Promise.resolve({ ok: true, blob: () => Promise.resolve({ size, id: url }) });
+    }));
+    vi.stubGlobal("createImageBitmap", vi.fn((b: { size: number; id: string }) => {
+      open++;
+      return Promise.resolve({ width: b.size, height: b.size, close: () => { open--; evicted.push(b.id); } });
+    }));
+    const renderer = { capabilities: { getMaxAnisotropy: () => 4 }, initTexture: vi.fn() } as never;
+    const surf = new RoofPhotoSurface();
+    const tick = async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); };
+    // Sweep at 400 m (far only): must NEVER retain >6 textures or >8 MiB
+    for (let i = 0; i < 18; i++) {
+      const f = frameAt("amsterdam", 4.8, -280 + i * 75, -280 + (i % 3) * 140);
+      surf.update(f, "detailed", renderer); await tick();
+      surf.update(f, "detailed", renderer); await tick();
+      peakFar = Math.max(peakFar, open);
+      expect(open).toBeLessThanOrEqual(6);
+      expect(surf.vramBytes()).toBeLessThanOrEqual(8.05 * 1024 * 1024);
+    }
+    expect(evicted.length).toBeGreaterThan(0);
+    // Sweep near (scale 12): must NEVER retain >6 textures or >54 MiB
+    for (let i = 0; i < 14; i++) {
+      const f = frameAt("amsterdam", 12, -260 + i * 90, -240 + (i % 2) * 150);
+      surf.update(f, "detailed", renderer); await tick();
+      surf.update(f, "detailed", renderer); await tick();
+      peakNear = Math.max(peakNear, open);
+      peakBytes = Math.max(peakBytes, surf.vramBytes());
+      expect(open).toBeLessThanOrEqual(6);
+    }
+    expect(peakFar).toBeLessThanOrEqual(6);
+    expect(peakNear).toBeLessThanOrEqual(6);
+    expect(peakBytes).toBeLessThanOrEqual(54 * 1024 * 1024);
+    surf.dispose();
+    expect(open).toBe(0);
   });
 
   it("blocks Default/Pixel/phone in both RoofPhotoSurface and CanalSurface, and updates/disposes through CanalSurface", async () => {
