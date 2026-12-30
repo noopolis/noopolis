@@ -70,7 +70,9 @@ export function createWorld(options: WorldOptions) {
   const propContext = (id: string) => {
     const place = placeOf(id);
     const context = place?.kind === "home" ? [...place.setup.spots.map((s) => s.name), ...place.setup.signs.map((s) => s.text)].join(" ") : undefined;
-    return { occupied: workInSight(id).exclusive, hasGoods: of(id).items.some(isGroceryItem), kettleNote: homeProps.kettleNote(place?.id ?? "", homeMinute()), context };
+    return { occupied: workInSight(id).exclusive, hasGoods: of(id).items.some(isGroceryItem),
+      scissors: of(id).items.some(i => i.kind === "tool" && /\bscissors\b/i.test(i.label) && i.count > 0),
+      kettleNote: homeProps.kettleNote(place?.id ?? "", homeMinute()), context };
   };
   const shopFloors = new Map<string, ShopFloor>();
   const encounterAt = new Map<string, number>();
@@ -342,7 +344,7 @@ export function createWorld(options: WorldOptions) {
   return {
     sleeping: (id: string) => isSleeping(id),
     walkingTo: (id: string): string | undefined => (view.where(id).moving ? view.where(id).to : undefined),
-    activeTasks, workInSight, state, handles, record, places, log, of, nameOf, placeOf, roomOf, earshot, homeProps, homeMinute, shopFloor: shopFloorOf, passingNear, linesAt, nextTo, refusal,
+    activeTasks, workInSight, propContext, state, handles, record, places, log, of, nameOf, placeOf, roomOf, earshot, homeProps, homeMinute, shopFloor: shopFloorOf, passingNear, linesAt, nextTo, refusal,
     stopNow: (id: string): string | undefined => { const r = view.where(id).riding, s = leavableStop(r); return r && s ? stopNameOf(transit(), r.line, s) : undefined; },
     onLine: (id: string): boolean => { const b = of(id).boarding; return view.where(id).riding !== undefined || (b !== undefined && view.minute - b < 10); },
     clock: (tick: number): void => {

@@ -385,3 +385,14 @@ it("hears a conversational partner while boiling water without losing the task",
   expect(autonomy.selectWakes(1, new Set()).map(p => p.id)).toContain("diego");
   expect(autonomy.tasks.current("diego")?.action).toBe("make coffee");
 });
+
+it("can notice a third person joining a meal without interrupting a reader or ending the meal", () => {
+  const { view, autonomy } = setup();
+  view.simTimeSec = 20;
+  autonomy.startTask("diego", "eat", 180);
+  autonomy.startTask("lucia", "read", 180);
+  for (const id of ["diego", "lucia"]) autonomy.wake(id, "entered room");
+  view.simTimeSec = 36;
+  expect(autonomy.selectWakes(1, new Set()).map(a => a.id)).toEqual(["diego"]);
+  expect(autonomy.tasks.current("diego")?.action).toBe("eat");
+});

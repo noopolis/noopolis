@@ -64,6 +64,8 @@ export function createTasks(world: World, notify?: TaskObserver) {
       if (world.sleeping(id)) interrupt(id, "fell asleep");
       else if (task.place && world.placeOf(id)?.id !== task.place) interrupt(id, "left the place");
       else if (task.room && world.roomOf(id) !== task.room) interrupt(id, "left the room");
+      else if (task.action === "cut cardboard" && !world.propContext(id).scissors) interrupt(id, "no longer holding scissors");
+      else if ((task.action === "wipe groceries" || task.action === "unpack groceries") && !world.propContext(id).hasGoods) interrupt(id, "no longer holding groceries");
       else if (now >= task.startedSec + task.durationSec) {
         end(id, "completed", "finished");
         done.push(id);

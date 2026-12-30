@@ -7,7 +7,7 @@ import {
 } from "@noopolis/model";
 import { hash, type AgentMindSpec } from "./society-bodies.ts";
 import { finishKettle } from "./society-tasks.ts";
-import { isGroceryItem, matchHomeProp } from "./society-home-rooms.ts";
+import { matchHomeProp } from "./society-home-rooms.ts";
 import { collectHold, payBasketAtTill, releaseHoldTo, reserveItemFor } from "./society-shop-browse.ts";
 import type { World, WorldPlace } from "./society-world.ts";
 
@@ -87,15 +87,13 @@ export function useThing(world: World, agentId: string, thingName: string, said:
   }
   if (place && found) return act(world, agentId, found, said, acted, true);
   if (place?.kind === "home") {
-    const context = [...place.setup.spots.map((s) => s.name), ...place.setup.signs.map((s) => s.text)].join(" ");
-    const kettleNote = world.homeProps.kettleNote(place.id, world.homeMinute());
-    const prop = matchHomeProp(world.roomOf(agentId), thingName, said, { hasGoods: me.items.some(isGroceryItem), context, kettleNote });
+    const context = world.propContext(agentId);
+    const prop = matchHomeProp(world.roomOf(agentId), thingName, said, context);
     if (prop) {
       if (!prop.ok) return prop.text;
       const blocked = hooks?.checkHomeAction?.(agentId, place.id, prop.prop, prop.action);
       if (blocked) return blocked;
       if (prop.action === "pour cup") {
-        if (!kettleNote) return "The kettle has no hot drink ready. Make a drink first.";
         const drink = world.homeProps.drink(place.id);
         const requested = /\b(mate|coffee|tea)\b/i.exec(said + " " + thingName)?.[1]?.toLowerCase();
         if (requested && drink && requested !== drink) return "The kettle has " + drink + ", not " + requested + ".";

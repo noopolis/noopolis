@@ -186,7 +186,7 @@ describe("the eight verbs in a cafe", () => {
     };
     const view: WorldView = { time: "07:20", minute: 440, places: [{ id: "home", name: "Flat", kind: "home" }], where: (id) => where[id] ?? { moving: false } };
     const agents = [agent("mara", "Mara"), agent("julian", "Julián")];
-    const places = [worldPlace({ id: "home", name: "Flat", kind: "home" })];
+    const places = [worldPlace({ id: "home", name: "Flat", kind: "home", bundles: [{ bundle: "room-with-rules", params: { spots: ["dining table"] } }] })];
     const spots: string[] = [], wakes: string[] = [];
     const stale: { reason?: string } = {};
     const world = createWorld({ seed: "home-go", agents, places, view, wake: (id, why) => wakes.push(id + ":" + why) });
@@ -208,6 +208,11 @@ describe("the eight verbs in a cafe", () => {
     expect(await call("mara", "go", { to: "kitchen" })).toBe("You walk into the kitchen. Here: Julián.");
     expect(spots).toEqual(["mara@home:kitchen"]);
     expect(wakes).toContain("julian:entered room");
+    world.of("julian").spot = "kitchen";
+    expect(await call("julian", "go", { to: "dining table" })).toBe("You are at the dining table.");
+    expect(world.roomOf("julian")).toBe("kitchen");
+    expect(await call("julian", "go", { to: "dining table" })).toBe("You are already at the dining table.");
+    expect(await call("julian", "go", { to: "kitchen" })).toBe("You are already in the kitchen.");
     // Stale speech guard drops delayed aloud speech after fast-forward.
     stale.reason = "The moment passed.";
     expect(await call("mara", "say", { text: "Morning" })).toBe("The moment passed.");

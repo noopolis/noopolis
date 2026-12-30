@@ -41,7 +41,7 @@ export function decisionTargetsOf(input: TargetsInput): DecisionTargets {
   const cash = agent.items.find((item) => item.kind === "money");
   const handable = [...agent.items.filter((item) => item.kind !== "money").map((item) => item.label), ...(cash ? Array.from({ length: Math.min(cash.count, 20) }, (_, i) => cash.label + " " + (i + 1)) : [])];
   const takable = [
-    ...offers.filter((offer) => offer.to === id).map((offer) => (offer.item.kind === "money" ? offer.item.label + " " + offer.item.count : offer.item.label)),
+    ...offers.filter((offer) => offer.to === id && nextTo(offer.from, id)).map((offer) => (offer.item.kind === "money" ? offer.item.label + " " + offer.item.count : offer.item.label)),
     ...left.filter(entry => withinReach(entry, place?.id, agent.spot, input.room)).map((entry) => entry.item.label),
   ];
   const none = (values: string[]): string[] => (values.length ? [...new Set(values)] : ["none"]);

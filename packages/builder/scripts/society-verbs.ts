@@ -222,7 +222,9 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         return "You walk to " + section.name + ". " + view.text + (present.length ? " Here: " + present.map(world.nameOf).join(", ") + "." : "");
       }
       const homeRoom = place?.kind === "home" && !followed ? resolveHomeRoom(to) : undefined;
-      if (place && homeRoom) {
+      const sameRoomSpot = homeRoom && homeRoom === world.roomOf(agentId)
+        ? place?.setup.spots.find(s => !s.outside && s.name.toLowerCase() === to.trim().toLowerCase() && homeRoomOf("home", s.name) === homeRoom) : undefined;
+      if (place && homeRoom && !sameRoomSpot) {
         const agent = me();
         if (world.roomOf(agentId) === homeRoom && !agent.outside && agent.spot !== "doorway") return "You are already in the " + homeRoom + ".";
         if (walking()) return "You are still walking to the " + agent.spot + ".";
@@ -242,9 +244,10 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         const here = present.map((other) => world.nameOf(other) + (world.sleeping(other) ? " (asleep)" : ""));
         return "You walk into the " + homeRoom + "." + (here.length ? " Here: " + here.join(", ") + "." : " Nobody else is in here.");
       }
-      const spot = place && !followed && world.find(place.setup.spots.map((entry) => entry.name), to);
+      const spot = sameRoomSpot?.name ?? (place && !followed && world.find(place.setup.spots.map((entry) => entry.name), to));
       if (place && spot) {
         const agent = me();
+        if (sameRoomSpot && walking()) return "You are still walking to the " + agent.spot + ".";
         if (agent.spot === spot && !agent.outside) return "You are already at the " + spot + ".";
         const room = homeRoomOf(place.kind, spot);
         if (room && room !== world.roomOf(agentId)) {

@@ -1432,6 +1432,12 @@
             "count": 1
           },
           {
+            "id": "vale-scissors",
+            "kind": "tool",
+            "label": "scissors",
+            "count": 1
+          },
+          {
             "id": "vale-book",
             "kind": "tool",
             "label": "book",

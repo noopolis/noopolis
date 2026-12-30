@@ -75,7 +75,7 @@ const HOME_ROOM_PROPS: Readonly<Record<HomeRoom, readonly HomePropSpec[]>> = {
     { label: "kettle", aliases: ["kettle", "mate", "thermos", "coffee maker", "coffee", "tea"], actions: ["boil water", "make mate", "make coffee", "make tea", "pour cup"], caffeine: true },
     { label: "stove", aliases: ["stove", "burner", "oven"], actions: ["cook", "heat food"] },
     { label: "fridge", aliases: ["fridge", "refrigerator"], actions: ["check fridge", "get snack"] },
-    { label: "table", aliases: ["table", "kitchen table", "dining table", "counter"], actions: ["eat", "unpack groceries"] },
+    { label: "table", aliases: ["table", "kitchen table", "dining table", "counter"], actions: ["eat", "unpack groceries", "wipe groceries", "write list", "cut cardboard"] },
   ],
   bathroom: [
     { label: "sink", aliases: ["sink", "washbasin", "faucet", "tap", "bathroom sink"], actions: ["wash hands", "brush teeth", "wash face"] },
@@ -129,7 +129,7 @@ export function createHomePropMemory() {
   };
 }
 
-interface PropContext { occupied?: ReadonlySet<string>; hasGoods?: boolean; kettleNote?: string | undefined; context?: string | undefined }
+interface PropContext { occupied?: ReadonlySet<string>; hasGoods?: boolean; scissors?: boolean; kettleNote?: string | undefined; context?: string | undefined }
 
 function propAvailable(label: string, context: string | undefined): boolean {
   if (label === "cello case") return /\bcello\b/i.test(context ?? "");
@@ -144,10 +144,22 @@ export function homeRoomThings(room: string | undefined, opts?: PropContext): st
     label + (label === "kettle" && opts?.kettleNote ? " (" + opts.kettleNote + ")" : "") + ": " + actions.join(", "));
 }
 
+function unavailable(action: string, opts?: PropContext) {
+  if (action === "wipe groceries" && !opts?.hasGoods) return "You aren't carrying any groceries to wipe.";
+  if (action === "unpack groceries" && !opts?.hasGoods) return "You aren't carrying any groceries to unpack.";
+  if (action === "write list" && !/\b(?:shopping|grocery) list\b/i.test(opts?.context ?? "")) return "There is no shopping list here.";
+  if (action === "cut cardboard") {
+    if (!/\bcardboard\b/i.test(opts?.context ?? "")) return "There is no cardboard here.";
+    if (!opts?.scissors) return "You need the scissors to cut cardboard.";
+  }
+  if (action === "pour cup" && !opts?.kettleNote) return "The kettle has no hot drink ready. Make a drink first.";
+  return undefined;
+}
+
 export function homeRoomPropTargets(room: string | undefined, opts?: PropContext): Record<string, string[]> {
   if (!room || !(room in HOME_ROOM_PROPS)) return {};
   return Object.fromEntries(HOME_ROOM_PROPS[room as HomeRoom].filter((prop) => !opts?.occupied?.has(prop.label) && propAvailable(prop.label, opts?.context)).map((prop) => {
-    const actions = prop.actions.filter(a => (a !== "unpack groceries" || opts?.hasGoods === true) && (a !== "pour cup" || !!opts?.kettleNote));
+    const actions = prop.actions.filter(action => !unavailable(action, opts));
     if (prop.label === "kettle" && opts?.kettleNote) return [prop.label, ["pour cup", ...actions.filter((a) => a !== "pour cup" && a !== "boil water")]];
     return [prop.label, actions];
   }));
@@ -156,7 +168,7 @@ export function homeRoomPropTargets(room: string | undefined, opts?: PropContext
 const durationSeconds: Record<string, number> = {
   "wash hands": 30, "wash face": 35, "brush teeth": 90, "take shower": 240,
   "boil water": 90, "make mate": 75, "make coffee": 75, "make tea": 75, "pour cup": 20,
-  cook: 180, "heat food": 90, "check fridge": 20, "get snack": 45, eat: 180, "unpack groceries": 45,
+  cook: 180, "heat food": 90, "check fridge": 20, "get snack": 45, eat: 180, "unpack groceries": 45, "wipe groceries": 60, "write list": 45, "cut cardboard": 90,
   "get up": 15, "lie down": 120, rest: 120, read: 180, "sew mask": 180, hem: 180,
   tune: 60, practice: 300, play: 180, open: 5, close: 5, "look outside": 30, draw: 180, sketch: 180, "use laptop": 180, write: 180, watch: 240, "turn off": 5,
 };
@@ -184,7 +196,8 @@ export function matchHomeProp(room: string | undefined, thingName: string, said:
     ?? foundSpec.actions.find(a => wantAct.startsWith(a + " ") || (wantAct.length > 1 && a.startsWith(wantAct + " ")))
     ?? (foundSpec.sleep && /\b(?:go to sleep|bed|asleep|rest)\b/.test(wantAct) ? "sleep" : undefined)
     ?? (foundSpec.caffeine && /^(mate|coffee|tea)$/.test(wantAct) ? "make " + wantAct : undefined);
-  if (action === "unpack groceries" && opts?.hasGoods === false) return { ok: false, text: "You aren't carrying any groceries to unpack." };
+  const missing = action && unavailable(action, opts);
+  if (missing) return { ok: false, text: missing };
   if (!action) {
     return { ok: false, text: "The " + foundSpec.label + " can: " + (homeRoomPropTargets(foundRoom, opts)[foundSpec.label] ?? []).join(", ") + "." };
   }

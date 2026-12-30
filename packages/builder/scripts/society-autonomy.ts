@@ -98,8 +98,10 @@ export function createAutonomy(options: AutonomyOptions) {
   const wake = (id: string, reason: string, atBeat = 0): void => {
     const greeting = /\bwoke up\b/i.test(reason);
     const task = tasks.current(id);
-    const conversation = task && reason === "heard" && !QUIET_ACT.has(task.action)
-      && world.of(id).heard.at(-1)?.band === "clear" && peersIn(view.where(id).place, id).length === 1;
+    // A newcomer is visible during everyday work. Attention does not cancel the task or require a greeting.
+    const conversation = task && !QUIET_ACT.has(task.action) && task.room !== "bathroom"
+      && (reason === "entered room" || (reason === "heard" && world.of(id).heard.at(-1)?.band === "clear"
+        && (task.action === "eat" || peersIn(view.where(id).place, id).length === 1)));
     const interrupt = conversation || /^it is /i.test(reason) || (world.of(id).waitingFor && /^(heard|entered room|neighbor arrived)/i.test(reason));
     const priority = interrupt || greeting || (task && /^(?:heard\?|arrived\b)/i.test(reason)) ? 3 : reason === "heard?" ? 2 : priorityOf(reason);
     if (task && priority < 3) return;

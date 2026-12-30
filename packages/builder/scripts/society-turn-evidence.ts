@@ -39,7 +39,11 @@ export function groundedSituation(parts: WakeParts, world: World, spec: AgentMin
   const hasPhone = world.of(id).items.some(item => /phone/i.test(item.label));
   const contacts = hasPhone ? [...world.handles].filter(([agent]) => agent !== id && spec.knows?.includes(agent)).map(([, handle]) => "@" + handle) : [];
   const past = recentExperience(world, id, view.minute);
-  const context = [physicalContext(world, id, view), visitPlan(world, spec, view).cue, ...world.workInSight(id).notes, past ? "Earlier today, from your own actions and words: " + past : ""].filter(Boolean);
+  const atHome = world.placeOf(id)?.kind === "home";
+  const reachable = atHome ? world.targets(id).fields["take.item"]?.filter(item => item !== "none") : [];
+  const pickups = atHome ? (reachable?.length ? "Within reach to take now: " + reachable.join(", ") + "."
+    : "Nothing is laid out or held out for you to take.") : "";
+  const context = [physicalContext(world, id, view), pickups, hasPhone ? "" : "You have no phone with you.", visitPlan(world, spec, view).cue, ...world.workInSight(id).notes, past ? "Recent actions and words, including what others told you: " + past : ""].filter(Boolean);
   parts.news.push(...context);
   return [parts.where, ...context, parts.people.length ? "Visible: " + parts.people.join(", ") + "." : "",
     parts.things.length ? "Available here: " + parts.things.join(", ") + "." : "",

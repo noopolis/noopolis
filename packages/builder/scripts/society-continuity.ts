@@ -19,7 +19,13 @@ function episodicNote(world: World, e: WorldEntry): string {
       const pending = world.offers.some(o => o.transferId && o.transferId === e.transferId);
       return "offered " + String(e.item) + " to " + receiver + (pending ? " (still held out)" : " (not taken)");
     }
-    case "verb": return e.ok === false && typeof e.result === "string" ? "unsuccessful " + String(e.verb) + " — " + e.result.slice(0, 90) : "";
+    case "verb": {
+      if (e.ok !== false || typeof e.result !== "string") return "";
+      const params = e.params && typeof e.params === "object" ? e.params as Record<string, unknown> : {};
+      const what = String(params.item ?? params.thing ?? params.to ?? "").slice(0, 45);
+      if (e.verb === "take" && what) return "couldn't get " + what + at + ". " + e.result.slice(0, 90);
+      return "unsuccessful " + String(e.verb) + " " + what + " — " + e.result.slice(0, 90);
+    }
     case "bank": return /pay basket/i.test(String(e.action)) ? "paid for " + String(e.item || "shopping") + at : "";
     case "phone": return typeof e.to === "string" ? "texted " + world.nameOf(e.to) + " “" + String(e.text).slice(0, 120) + "”" : "";
     case "arrive": return e.tick > 0 ? "arrived" + at : "";
@@ -43,7 +49,17 @@ export function recentExperience(world: World, id: string, minute: number) {
       remarks.push(e.time + " you said “" + e.text.slice(0, 145) + "”");
     }
   }
-  return [...physical.reverse(), ...remarks.reverse()].join(" | ");
+  // Retain replies as attributed speech. A refusal, later reversal or suggestion is never an executed action.
+  const heard = world.of(id).heard.filter(entry => {
+    const age = ago(minute, entry.minute);
+    return entry.read && entry.called && entry.band === "clear" && age > 0 && age <= 60
+      && (agreement.test(entry.text) || /\b(?:no|don['’]t|won['’]t|instead|anyway|still|already|please|remember|forget)\b/i.test(entry.text));
+  }).slice(-2).map(e => clockTime(e.minute) + " " + (e.speaker ?? e.who) + " said to you “" + e.text.slice(0, 145) + "”");
+  const passing = world.of(id).heard.findLast(e => e.read && e.band === "clear" && e.place.startsWith("passing:")
+    && ago(minute, e.minute) <= 5 && world.placeOf(id));
+  const encounter = passing ? [clockTime(passing.minute) + " you heard " + (passing.speaker ?? passing.who) + " on the "
+    + passing.place.slice(8) + " say “" + passing.text.slice(0, 120) + "”"] : [];
+  return [...physical.reverse(), ...remarks.reverse(), ...heard, ...encounter].join(" | ");
 }
 
 /** Estimates an ordinary conversational range from visible geometry. It reveals no listener's private hearing data. */
