@@ -313,20 +313,21 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
             drivers.block(p.at![0]! + Math.cos(h) * lead * .5, p.at![2]! + Math.sin(h) * lead * .5, h, z.length * dm + lead, z.width * dm, true, true, spd);
           }
         }
-        transit.step(roadTick, fresh, includeMoving, drivers);
-        if (includeMoving && snapshot.cycleLinks) {
+        if ((includeMoving || includeStatic) && snapshot.cycleLinks) {
           const stepClock = (SIM_STEP / pace) * clockScale;
           const clock = baseClock - ((renderTick - roadTick) / pace) * clockScale;
           const half = Math.min(18, 4.2 * CROWD_CLOCK_SECONDS * Math.abs(stepClock)) * worldUnitsPerMeter(cycleScale) * .6;
           const bnds: [number, number, number, number] = [bx0 - 16, bx1 + 16, bz0 - 16, bz1 + 16];
-          const samples = Math.abs(stepClock) > .2 ? [[clock, -1], [clock - stepClock * .5, 0], [clock - stepClock, 1]] as const : [[clock, -1], [clock - stepClock, 1]] as const;
+          const samples = !includeMoving ? [[clock, 0]] as const : Math.abs(stepClock) > .2 ? [[clock, -1], [clock - stepClock * .5, 0], [clock - stepClock, 1]] as const : [[clock, -1], [clock - stepClock, 1]] as const;
           for (const [atClock, dir] of samples) {
             placeRiders({ rows: snapshot.cycleLinks, bounds: bnds, clock: atClock, residentScale: cycleScale, y: ROAD_Y, library, maxTotal: 20000 }, (at, moving) => {
+              if (!includeMoving && moving) return;
               const h = at[3]!, ex = moving ? half : 0;
-              drivers.block(at[0]! + Math.cos(h) * ex * .5 * dir, at[2]! + Math.sin(h) * ex * .5 * dir, h, 2.05 * dm + ex, 1.0 * dm, true);
+              drivers.block(at[0]! + Math.cos(h) * ex * .5 * dir, at[2]! + Math.sin(h) * ex * .5 * dir, h, 2.05 * dm + ex, 1.0 * dm, true, !includeMoving);
             });
           }
         }
+        transit.step(roadTick, fresh, includeMoving, drivers);
       },
     };
     flows = visibleFlowVehicles(
