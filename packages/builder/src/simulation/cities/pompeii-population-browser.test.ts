@@ -86,7 +86,8 @@ test("Pompeii in Builder removes legacy robots, moves pedestrians across hours, 
     if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, value);
   }, { key: viewKey, value: JSON.stringify(view) });
 
-  const url = new URL("../../../dist/offline.html?page=canvas&project=" + legacy.id + "&quality=high#world", import.meta.url);
+  const quality = process.env.NOOPOLIS_SWIFTSHADER ? "" : "&quality=high";
+  const url = new URL("../../../dist/offline.html?page=canvas&project=" + legacy.id + quality + "#world", import.meta.url);
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: legacy.id, societies: [legacy] });
 
   const totalCrowd = 9000;

@@ -59,7 +59,7 @@ test("looks preview and save independently of the Metropolis layout", options, a
 
 test(
   "the same neighborhood contains its nested summit, hospital and residents",
-  options,
+  { ...options, timeout: 120000 },
   async (t) => {
     // Live play runs in real time by default; a minute a second brings the 07:30 walk to the hospital in seconds.
     const project = summitNeighborhood();

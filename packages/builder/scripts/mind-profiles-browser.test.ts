@@ -95,6 +95,14 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await page.getByRole("button", { name: "Pause live simulation" }).click();
   await page.locator('.live-dock[aria-busy="false"]').getByRole("button", { name: "Play live simulation" }).waitFor();
 
+  // Reset the session to tick 0 before waking the thinker, so Nora Lin is still at home-1 to hear the message.
+  await page.getByRole("button", { name: "Show session activity" }).click();
+  await page.getByRole("button", { name: "Reset session", exact: true }).click();
+  await page.getByRole("dialog", { name: "Reset session?" }).getByRole("button", { name: "Reset session" }).click();
+  await page.locator('.orbit-pane[data-live-tick="0"]').waitFor({ timeout: 30000 });
+  await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
+  await page.getByRole("button", { name: "Close session panel" }).click();
+
   await profile(page, thinker.id, thinker.name);
   await page.locator(".mind-profile[data-mind-body='llm']").waitFor();
   await page.locator("#mind-model").selectOption("faux/faux-1");
