@@ -13,7 +13,7 @@ import {
 import { atmosphereOrder, bakeBones, packRig, trafficVisible } from "../layout/index.ts";
 import { citySoftwarePainter } from "./city-software-painter.ts";
 import { backdropPainter } from "./backdrop-painter.ts";
-import { cullBaseSpans, intersectSpans, skylineReach } from "./base-cull.ts";
+import { cullBaseSpans, intersectSpans, skylineReach, subtractSpans } from "./base-cull.ts";
 import { waterFrame } from "./water-frame.ts";
 
 export type { DistrictScene, DistrictTitle, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/index.ts";
@@ -97,26 +97,6 @@ const byOpacity: (traffic: readonly TrafficItem[] | undefined, draw: (items: Tra
 const spansOf: (figures: SceneMesh["figures"], hidden: ReadonlySet<string>, first: number, end: number) => (readonly number[])[] = visibleSpans;
 const onScreen: (item: TrafficItem, camera: SceneCamera) => boolean = trafficVisible;
 const neutral: SceneLighting = { gain: [1, 1, 1], glow: 0 };
-
-
-// Subtracts excluded vertex ranges (holes) from a list of visible spans.
-function subtractSpans(ranges: readonly Span[], holes: readonly Span[]): Span[] {
-  if (!holes.length || !ranges.length) return [...ranges];
-  const sorted = [...holes].filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0]);
-  if (!sorted.length) return [...ranges];
-  const out: Span[] = [];
-  for (const [start, end] of ranges) {
-    let at = start;
-    for (const [from, to] of sorted) {
-      if (to <= at) continue;
-      if (from >= end) break;
-      if (from > at) out.push([at, from]);
-      at = Math.max(at, to);
-    }
-    if (at < end) out.push([at, end]);
-  }
-  return out;
-}
 
 function isSunLight(value: unknown): value is SunLight {
   return !!value && typeof value === "object" && "direction" in value && "shadowDirection" in value && "color" in value && "ambient" in value;
