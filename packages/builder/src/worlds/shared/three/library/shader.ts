@@ -173,7 +173,7 @@ ${near ? `  if(vKind==3){ vec4 s=strandInk(); c=s.rgb; edge=s.a; w=vec3(1.,0.,0.
   else {
     vec4 s=texture(picture,vUv);
     if(vKind==0){
-      skin=clamp(s.a*2.-1.,0.,1.); w=texture(zones,vUv).rgb; w.yz=woven(w.yz); N=folded(N,skyWorld,vUv);
+      skin=clamp(s.a*2.-1.,0.,1.); w=texture(zones,vUv).rgb; w.yz=mix(w.yz,woven(w.yz),seam); N=folded(N,skyWorld,vUv);
       c=toLinear(clothColour(s.rgb,max(w.y,w.z)*(1.-skin)));
     } else if(vKind==4){
       // The lids shade the sclera even when the cheek is in direct sun.

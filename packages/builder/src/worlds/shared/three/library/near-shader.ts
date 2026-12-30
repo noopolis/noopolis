@@ -41,7 +41,7 @@ export const nearShadowChunk = `vec3 strandShade(vec3 p,ivec4 j,vec3 P,mat4 ligh
 }`;
 
 /** The colour and the edge of a card or a strand, and the folds of cloth and skin. */
-export const nearFragmentChunk = `uniform sampler2D folds; uniform vec3 toneRoot; uniform vec3 toneTip; uniform float toneMix; uniform float rim;
+export const nearFragmentChunk = `uniform sampler2D folds; uniform float seam; uniform vec3 toneRoot; uniform vec3 toneTip; uniform float toneMix; uniform float rim;
 flat in int vKind; in vec4 vStrand; in vec4 vWide;
 vec3 folded(vec3 N,vec3 P,vec2 uv){
   vec2 e=vec2(texture(folds,vec2(uv.x*.5,uv.y)).r,texture(folds,vec2(uv.x*.5+.5,uv.y)).r)*2.-1.;

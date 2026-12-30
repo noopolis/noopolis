@@ -145,6 +145,8 @@ export interface NearBody {
   readonly span: readonly [number, number];
   /** Where each corner is at rest while they sit, and the way out there: long clothes fall over the lap and do not bend with the legs. */
   readonly seat?: { readonly places: Uint16Array; readonly span: readonly [number, number] };
+  /** Its two cloths meet in one clean line, however coarse the picture is; a printed hem has a drawing instead. */
+  readonly woven: boolean;
   /** Strands: the colour at the root and at the tip (linear) and how far light and dark ones differ. */
   readonly tone: readonly number[] | undefined;
   readonly picture: Uint8Array; readonly folds: Uint8Array; readonly zones: Uint8Array;
@@ -189,5 +191,5 @@ export async function readNear(bytes: Uint8Array): Promise<NearBody> {
   }
   const seat = list["seat"] ? { places: await readSeat(part("seat"), corners), span: list["seated"] as [number, number] } : undefined;
   return { places, normals, uv, joints, weights, ...(seat && { seat }), strands: four(new Uint8Array(corners * 4), !!list["tone"]), index, solid: list["body"] as number,
-    span: list["span"] as [number, number], tone: list["tone"] as number[] | undefined, picture: part("picture"), folds: part("folds"), zones: part("zones") };
+    span: list["span"] as [number, number], tone: list["tone"] as number[] | undefined, woven: !!list["woven"], picture: part("picture"), folds: part("folds"), zones: part("zones") };
 }
