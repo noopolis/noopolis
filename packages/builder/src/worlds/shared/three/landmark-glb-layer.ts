@@ -10,9 +10,8 @@ import {
   type SunShadowUniforms,
 } from "./landmark-gi-lightmap.ts";
 import { takeEyeDepth } from "./landmark-eye.ts";
-import { dressHbf, isHbfModel, type LandmarkDressing, type LandmarkEnvs } from "./landmark-hbf.ts";
+import type { LandmarkDressing, LandmarkEnvs } from "./landmark-hbf.ts";
 import type { LandmarkShadow } from "./landmark-shadow.ts";
-import { dressStone, isStoneModel } from "./landmark-stone.ts";
 import type { CityUniforms } from "./person-glb-light.ts";
 import { loadLandmarkFile } from "#landmark-models";
 import type { LandmarkGlbDraw, SceneLighting } from "./scene-frame.ts";
@@ -101,9 +100,11 @@ export function takeLightmaps(scene: Object3D): { readonly sky: Texture | null; 
 }
 
 async function parseLandmarkGlb(bytes: Uint8Array, envs: LandmarkEnvs, eyeDepth: { value: number[] } = { value: [1, 0, 0] }, city: CityUniforms = {}): Promise<LoadedLandmark> {
-  const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
+  const [{ GLTFLoader }, { MeshoptDecoder }, hbf, stone] = await Promise.all([
     import("three/examples/jsm/loaders/GLTFLoader.js"),
     import("three/examples/jsm/libs/meshopt_decoder.module.js"),
+    import("./landmark-hbf.ts"),
+    import("./landmark-stone.ts"),
   ]);
   await MeshoptDecoder.ready;
   const loader = new GLTFLoader();
@@ -112,7 +113,7 @@ async function parseLandmarkGlb(bytes: Uint8Array, envs: LandmarkEnvs, eyeDepth:
   const gltf = await loader.parseAsync(buffer, "");
   const root = new Group();
   root.add(gltf.scene);
-  const dressing = isStoneModel(gltf.scene) ? dressStone(gltf.scene, city) : isHbfModel(gltf.scene) ? dressHbf(gltf.scene, envs) : dressStation(gltf.scene, envs);
+  const dressing = stone.isStoneModel(gltf.scene) ? stone.dressStone(gltf.scene, city) : hbf.isHbfModel(gltf.scene) ? hbf.dressHbf(gltf.scene, envs) : dressStation(gltf.scene, envs);
   if (!dressing.ownLight) for (const mat of dressing.materials) takeEyeDepth(mat, eyeDepth);
   return { ...dressing, root };
 }
