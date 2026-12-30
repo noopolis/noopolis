@@ -54,7 +54,7 @@ export interface DrawnTraffic extends WalkerCounts {
 }
 
 export interface WalkerFrameInput {
-  readonly camera: SceneCamera; readonly avoid?: (((at: ArrayLike<number>, cycle: boolean) => number[] | undefined) & { drivers?: StreetPose[] }) | undefined;
+  readonly camera: SceneCamera; readonly avoid?: (((at: ArrayLike<number>, cycle: boolean) => number[] | undefined) & { drivers?: StreetPose[]; near?: (x: number, z: number) => boolean }) | undefined;
   readonly walkers: readonly StreetPose[];
   readonly vehicles?: readonly TrafficPose[] | undefined;
   readonly crowd: CrowdSnapshot | undefined;
@@ -221,10 +221,11 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           dotCount++;
         }
         if (robotAlpha > 0) {
+          const calm = Boolean(aside) || Boolean(!existing?.inside && avoid?.near?.(x, z));
           if (dog) robots.push(parkDog(id, at, scale, robotAlpha));
           if (existing) {
             const baseAlpha = typeof existing.alpha === "number" ? existing.alpha : 1;
-            robots.push(robotAlpha < 1 ? { ...existing, alpha: baseAlpha * robotAlpha, distant } : existing);
+            robots.push(robotAlpha < 1 || calm ? { ...existing, ...(robotAlpha < 1 && { alpha: baseAlpha * robotAlpha, distant }), ...(calm && { calm: true }) } : existing);
           } else {
             robots.push({
               id,
@@ -238,6 +239,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
               ...(guide && { guide: true }),
               ...(activity && { activity }),
               ...(activity === "sitting" && { posture: "seated" }),
+              ...(calm && { calm: true }),
               ...(robotAlpha < 1 && { alpha: robotAlpha, distant }),
             });
           }

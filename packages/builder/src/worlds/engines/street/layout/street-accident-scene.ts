@@ -2,7 +2,7 @@
 // No camera, frame counter or playback rate enters the tracks, the queue or the clearing operation.
 import { CITY_UNIT } from "@noopolis/model";
 import type { RoadAccident, ThroughFlow } from "../../../core/index.ts";
-import { crashPose, metres, roadVehicleSize, VEHICLE_SIZES, type CrashAppearance } from "../../../shared/layout/index.ts";
+import { crashPose, debrisSweepPlan, metres, roadVehicleSize, VEHICLE_SIZES, type CrashAppearance } from "../../../shared/layout/index.ts";
 import type { CityMap } from "./city-map-data.ts";
 import { driversOnFoot } from "./street-accident-bystanders.ts";
 export { bystanders } from "./street-accident-bystanders.ts";
@@ -176,6 +176,7 @@ export function accidentScene(
       const p = crashPose(made, i, t);
       const dents = made.cars[i]!.wreck, elapsed = t - made.rest - 4 - i * 1.2;
       const debrisY = terrainDebrisY(map, a.at[0], a.at[1]);
+      const sweep = !i && t >= HOOK && t < TOW ? debrisSweepPlan(made, bodies, thLoad, kerbSign, HOOK + 7, HOOK + 12.5, (txLoad - a.at[0]) * U - Math.cos(thLoad) * 5, (tzLoad - a.at[1]) * U - Math.sin(thLoad) * 5) : undefined;
       const damage: CrashAppearance = {
         crashId: a.seed, pose: p, body: bodies[i]!, dents, right: view.driveSide === "left",
         ...(i && elapsed >= 0 && t < LEAVE - 2 && { driver: { id: "driver/" + dents.seed, elapsed, returningIn: LEAVE - 2 - t } }),
@@ -183,7 +184,7 @@ export function accidentScene(
           driver: { id: driver0Id, elapsed, ...(t >= HOOK + 10 && { board: { at: cabDoor, in: TOW - 0.8 - t } }) },
         }),
         ...(!i && car0Boarded && { driver: "gone" as const }),
-        ...(!i && t >= made.contact && t < TOW && { debris: { crash: made, bodies, at: a.at, y: debrisY, time: t } }),
+        ...(!i && t >= made.contact && t < TOW && { debris: { crash: made, bodies, at: a.at, y: debrisY, time: t, ...(sweep && { sweep }) } }),
       };
       if (i === 1 && t >= LEAVE && drivers) {
         const restPose = { ...crashPose(made, 1, made.rest), blink: false };
@@ -278,7 +279,7 @@ export function accidentScene(
     }
 
     const towId = "response/tow/" + a.seed;
-    const towGearBase = { kind: "flatbed" as const, right: view.driveSide === "left", ...(car0Boarded && { passenger: driver0Id }) };
+    const towGearBase = { kind: "flatbed" as const, right: view.driveSide === "left", ...(car0Boarded && { passenger: driver0Id }), ...(t >= HOOK + .5 && t < HOOK + 19 && { sweeping: true }) };
     if (t >= TOW_IN && dLoad <= route.length) {
       if (t >= TOW && drivers) {
         const car0Size = roadVehicleSize(first.mode);

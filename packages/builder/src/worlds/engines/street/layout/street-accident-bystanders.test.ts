@@ -153,6 +153,8 @@ test("drivers and pushed-aside bystanders avoid simulated and surveyed parked ca
     assert.ok(moved.length >= 3);
     const inSim = Math.abs(moved[0]! - 4.8) * CITY_UNIT < 4.7 / 2 + 0.15 && Math.abs(moved[2]! - 5.1) * CITY_UNIT < 1.85 / 2 + 0.15;
     assert.equal(inSim, false, "bystander must not be pushed into a parked car");
+    assert.equal(avoid.near(4.8, 5.5), true, "standing bystander near accident is marked calm");
+    assert.equal(avoid.near(40, 40), false, "distant walker is unaffected");
   } finally {
     resetSurvey();
     setRenderLook("current");

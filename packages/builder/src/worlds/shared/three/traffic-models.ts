@@ -84,6 +84,7 @@ export interface TrafficPose {
   from?: unknown;
   to?: unknown;
   waiting?: unknown;
+  calm?: boolean | undefined;
   service?: unknown;
   passengers?: unknown[] | undefined;
   walkingPassengers?: readonly string[] | undefined;
@@ -254,6 +255,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       if (pose.guide) walker.guide = true;
       if (pose.distant) walker.distant = true;
       if (pose.stage === "waiting") walker.waiting = true;
+      if (pose.calm) walker.calm = true;
       if (look) walker.look = look;
       if (pose.bed) walker.bed = pose.bed;
       if (pose.sit) walker.sit = pose.sit;

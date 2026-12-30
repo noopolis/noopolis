@@ -107,10 +107,18 @@ export function crashDistance(crash: Crash, bodies: readonly CarBody[], x: numbe
 export const clearOfCrash = <T extends readonly [number, number]>(crash: Crash, bodies: readonly CarBody[], places: readonly T[], room = 3): T[] => places.filter(([x, z]) => crashDistance(crash, bodies, x, z) >= room);
 
 export type RecoveryGear = { kind: "triangle" } | {
-  kind: "flatbed"; amber: boolean; loaded: boolean; right?: boolean; passenger?: string;
+  kind: "flatbed"; amber: boolean; loaded: boolean; right?: boolean; passenger?: string; sweeping?: boolean;
   /** The skates that lift a damaged vehicle and draw it onto the bed, in metres from the cab. */
   reach: number; height: number;
 };
+/** Where the tow operator sweeps debris (debris-local metres) and when the sweep crosses it (s). */
+export interface DebrisSweep {
+  readonly from: readonly [number, number];
+  readonly to: readonly [number, number];
+  readonly side: readonly [number, number];
+  readonly start: number;
+  readonly end: number;
+}
 /** A vehicle, its occupants and the fragments of one collision. */
 export interface CrashAppearance {
   readonly crashId?: number | undefined;
@@ -120,5 +128,41 @@ export interface CrashAppearance {
   readonly right: boolean;
   /** Seconds since stepping down, and until the driver gets back in or boards recovery. */
   readonly driver?: { id: string; elapsed: number; returningIn?: number; board?: { at: readonly [number, number]; in: number } } | "gone";
-  readonly debris?: { crash: Crash; bodies: readonly CarBody[]; at: readonly [number, number]; y?: number; time: number };
+  readonly debris?: { crash: Crash; bodies: readonly CarBody[]; at: readonly [number, number]; y?: number; time: number; sweep?: DebrisSweep };
+}
+
+const SWEEP_FADE_S = 1.6;
+const pieceCache = new WeakMap<Crash, readonly (readonly [number, number])[]>();
+/** Computes a sweep walk across the crash debris toward the kerb, kept behind `(limitX, limitZ)` in local metres. */
+export function debrisSweepPlan(
+  crash: Crash, bodies: readonly CarBody[], heading: number, kerbSign: number,
+  start: number, end: number, limitX: number, limitZ: number,
+): DebrisSweep {
+  let pts = pieceCache.get(crash);
+  if (!pts) { pts = crashPieces(crash, bodies).map(p => [p.to[0], p.to[2]] as const); pieceCache.set(crash, pts); }
+  const fx = Math.cos(heading), fz = Math.sin(heading), sx = -fz * kerbSign, sz = fx * kerbSign;
+  let minA = Infinity, maxA = -Infinity, minS = Infinity, maxS = -Infinity;
+  for (const [px, pz] of pts) {
+    const a = px * fx + pz * fz, s = px * sx + pz * sz;
+    if (a < minA) minA = a; if (a > maxA) maxA = a;
+    if (s < minS) minS = s; if (s > maxS) maxS = s;
+  }
+  if (!Number.isFinite(minA)) { const p = crashPose(crash, 0, crash.rest); minA = maxA = p.x * fx + p.z * fz; minS = maxS = p.x * sx + p.z * sz; }
+  const endA = Math.min(maxA, limitX * fx + limitZ * fz), startA = Math.min(minA, endA - 2);
+  const midS = (minS + maxS) * .5, startS = midS - .3, endS = Math.min(maxS, midS + .5);
+  return {
+    from: [fx * startA + sx * startS, fz * startA + sz * startS],
+    to: [fx * endA + sx * endS, fz * endA + sz * endS],
+    side: [sx, sz], start, end,
+  };
+}
+
+/** Visibility (`keep` in 0..1) and kerbward push (m) of one piece at local `(x, z)` and crash time `t`. */
+export function pieceSweepState(x: number, z: number, t: number, sweep?: DebrisSweep): { keep: number; dx: number; dz: number } {
+  if (!sweep || t <= sweep.start) return { keep: 1, dx: 0, dz: 0 };
+  const vx = sweep.to[0] - sweep.from[0], vz = sweep.to[1] - sweep.from[1], len2 = vx * vx + vz * vz;
+  const u = len2 > 1e-6 ? Math.min(1, Math.max(0, ((x - sweep.from[0]) * vx + (z - sweep.from[1]) * vz) / len2)) : 0;
+  const hit = sweep.start + u * (sweep.end - sweep.start);
+  const p = Math.min(1, Math.max(0, (t - hit) / SWEEP_FADE_S)), e = p * p * (3 - 2 * p);
+  return { keep: 1 - e, dx: sweep.side[0] * .55 * e, dz: sweep.side[1] * .55 * e };
 }

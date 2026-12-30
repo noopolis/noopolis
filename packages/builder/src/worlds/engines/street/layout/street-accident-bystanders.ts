@@ -18,8 +18,8 @@ interface Vehicle {
   readonly mode?: string | undefined;
   readonly heading?: number | undefined;
   readonly parked?: boolean | undefined;
-  readonly damage?: Partial<Pick<CrashAppearance, "driver" | "right" | "dents" | "pose" | "debris">> | undefined;
-  readonly tow?: unknown;
+  readonly damage?: Partial<Pick<CrashAppearance, "crashId" | "driver" | "right" | "dents" | "pose" | "debris">> | undefined;
+  readonly tow?: { readonly kind?: string; readonly right?: boolean; readonly sweeping?: boolean } | undefined;
   readonly response?: unknown;
   readonly waiting?: unknown;
   readonly moving?: boolean | undefined;
@@ -30,6 +30,7 @@ interface CarBox { readonly x: number; readonly z: number; readonly fx: number; 
 interface CircleObs { readonly x: number; readonly z: number; readonly r: number }
 interface Exit { readonly path: readonly Spot[]; readonly length: number }
 interface CachedWalk { sig: string; exit: Exit; boardKey?: string; board?: Exit }
+interface CachedSweep { sig: string; legs: readonly [Exit, Exit, Exit] }
 
 const UNIT = 1 / CITY_UNIT;
 const BODY_M = .28, BODY = BODY_M * UNIT;
@@ -42,7 +43,7 @@ const STREET_FURN_M: Readonly<Record<string, number>> = {
   "street-lamp": .15, "street-bollard": .15, "street-bench": .8, "street-bin": .35, "street-bike-rack": .95,
   "quay-bench": .8, "quay-bench-teak": .8, "quay-charger": .35, "quay-parking-machine": .35, "quay-lantern": .15,
 };
-const destinations = new WeakMap<object, CachedWalk>();
+const destinations = new WeakMap<object, CachedWalk>(), sweeps = new WeakMap<object, CachedSweep>();
 
 const streetCarDims = (kind: string): readonly [number, number] => kind.startsWith("van-") ? [5.30, 2.02] : [4.85, 1.92];
 const vehicleDims = (mode?: string): readonly [number, number] =>
@@ -111,25 +112,21 @@ function walkSignature(x: number, z: number, map: CityMap | undefined, vehicles:
   return parts;
 }
 
-function localField(x: number, z: number, map: CityMap | undefined, vehicles: readonly Vehicle[]): WalkField {
-  const ground = map && stopClearanceIndex(map);
-  const barriers: BarrierIndex | undefined = map && barrierIndex(map);
-  const cars: CarBox[] = [], poles: CircleObs[] = [];
-  const y0 = terrainWalkY(map, x, z);
+function localField(x: number, z: number, map: CityMap | undefined, vehicles: readonly Vehicle[], extraCars?: readonly CarBox[]): WalkField {
+  const ground = map && stopClearanceIndex(map), barriers: BarrierIndex | undefined = map && barrierIndex(map);
+  const cars: CarBox[] = extraCars ? [...extraCars] : [], poles: CircleObs[] = [], y0 = terrainWalkY(map, x, z);
 
   if (ground) for (const t of ground.localObstacles([x, z], 14).trees) poles.push({ x: t[0]!, z: t[1]!, r: (.30 + BODY_M) * UNIT });
   if (map) {
-    for (const { kind, at } of map.furniture) {
-      if (kind !== "crossing" && Math.abs(at[0] - x) < 14 && Math.abs(at[1] - z) < 14) poles.push({ x: at[0], z: at[1], r: ((FURNITURE_M[kind] ?? .20) + BODY_M) * UNIT });
-    }
+    for (const { kind, at } of map.furniture) if (kind !== "crossing" && Math.abs(at[0] - x) < 14 && Math.abs(at[1] - z) < 14)
+      poles.push({ x: at[0], z: at[1], r: ((FURNITURE_M[kind] ?? .20) + BODY_M) * UNIT });
     const idx = streetIndex(map.city);
     if (idx) {
       const col = Math.floor((x - idx.origin[0]) / idx.tileSize), row = Math.floor((z - idx.origin[1]) / idx.tileSize);
       for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
         const tile = streetTile(map.city, col + dc, row + dr);
         if (!tile) continue;
-        for (const c of tile.cars) {
-          if (Math.abs(c.at[0] - x) > 18 || Math.abs(c.at[1] - z) > 18) continue;
+        for (const c of tile.cars) if (Math.abs(c.at[0] - x) <= 18 && Math.abs(c.at[1] - z) <= 18) {
           const { fx, fz } = carAxes(c.yaw), [l, w] = streetCarDims(c.kind);
           cars.push({ x: c.at[0], z: c.at[1], fx, fz, hl: l * .5 * UNIT, hw: w * .5 * UNIT });
         }
@@ -145,8 +142,7 @@ function localField(x: number, z: number, map: CityMap | undefined, vehicles: re
         const tile = surveyAt(map.city, x + ox, z + oz);
         if (!tile || seen.has(tile)) continue;
         seen.add(tile);
-        for (const o of tile.objects) {
-          if (Math.abs(o.at[0] - x) > 18 || Math.abs(o.at[1] - z) > 18) continue;
+        for (const o of tile.objects) if (Math.abs(o.at[0] - x) <= 18 && Math.abs(o.at[1] - z) <= 18) {
           if (o.kind === "car") {
             const spec = PARKED_CARS[o.detail % 8] ?? PARKED_CARS[0];
             cars.push({ x: o.at[0], z: o.at[1], fx: Math.cos(o.yaw), fz: Math.sin(o.yaw), hl: spec.length * .5 * UNIT, hw: (spec.model === "van" ? 2.04 : 1.90) * .5 * UNIT });
@@ -163,27 +159,19 @@ function localField(x: number, z: number, map: CityMap | undefined, vehicles: re
   }
   const bridge = Boolean(ground?.inWater(x, z, .2));
   const pointBlocked = (p: Spot, ignoreCars?: ReadonlySet<CarBox>, ignorePoles?: ReadonlySet<CircleObs>): boolean =>
-    Boolean(ground?.inGroundBuilding(p[0], p[1]))
-    || (!bridge && Boolean(ground?.inWater(p[0], p[1], .15)))
-    || Boolean(barriers?.pointBlocked(p[0], p[1]))
-    || cars.some(c => !ignoreCars?.has(c) && pointHitsCar(p, c, BODY))
-    || poles.some(o => !ignorePoles?.has(o) && (p[0] - o.x) ** 2 + (p[1] - o.z) ** 2 < o.r * o.r);
+    Boolean(ground?.inGroundBuilding(p[0], p[1])) || (!bridge && Boolean(ground?.inWater(p[0], p[1], .15))) || Boolean(barriers?.pointBlocked(p[0], p[1]))
+    || cars.some(c => !ignoreCars?.has(c) && pointHitsCar(p, c, BODY)) || poles.some(o => !ignorePoles?.has(o) && (p[0] - o.x) ** 2 + (p[1] - o.z) ** 2 < o.r * o.r);
   const segBlocked = (a: Spot, b: Spot, ignoreCars?: ReadonlySet<CarBox>, ignorePoles?: ReadonlySet<CircleObs>): boolean =>
-    Boolean(ground?.segmentHitsBuilding(a, b))
-    || Boolean(barriers?.segmentBlocked(a, b))
-    || cars.some(c => !ignoreCars?.has(c) && segHitsCar(a, b, c, BODY))
-    || poles.some(o => !ignorePoles?.has(o) && projectOnSegment([o.x, o.z], a, b).distance < o.r);
+    Boolean(ground?.segmentHitsBuilding(a, b)) || Boolean(barriers?.segmentBlocked(a, b))
+    || cars.some(c => !ignoreCars?.has(c) && segHitsCar(a, b, c, BODY)) || poles.some(o => !ignorePoles?.has(o) && projectOnSegment([o.x, o.z], a, b).distance < o.r);
   return { ground, barriers, cars, poles, bridge, pointBlocked, segBlocked };
 }
 
 function clearTarget(to: Spot, c: number, s: number, field: WalkField): Spot {
   if (!field.pointBlocked(to)) return to;
-  for (const rM of [.4, .8, 1.3, 1.9, 2.6]) {
-    const r = rM * UNIT;
-    for (const [al, ac] of [[0, -1], [0, 1], [1, 0], [-1, 0], [1, -1], [-1, -1], [1, 1], [-1, 1]] as const) {
-      const cand: Spot = [to[0] + (c * al - s * ac) * r, to[1] + (s * al + c * ac) * r];
-      if (!field.pointBlocked(cand)) return cand;
-    }
+  for (const rM of [.4, .8, 1.3, 1.9, 2.6]) for (const [al, ac] of [[0, -1], [0, 1], [1, 0], [-1, 0], [1, -1], [-1, -1], [1, 1], [-1, 1]] as const) {
+    const cand: Spot = [to[0] + (c * al - s * ac) * rM * UNIT, to[1] + (s * al + c * ac) * rM * UNIT];
+    if (!field.pointBlocked(cand)) return cand;
   }
   return to;
 }
@@ -194,22 +182,15 @@ function routeAround(from: Spot, rawTo: Spot, c: number, s: number, field: WalkF
   if (field.pointBlocked(to)) return undefined;
   const ignoreFromCars = new Set(field.cars.filter(b => pointHitsCar(from, b, BODY)));
   const ignoreFromPoles = new Set(field.poles.filter(o => (from[0] - o.x) ** 2 + (from[1] - o.z) ** 2 < o.r * o.r));
-  const ic = ignoreFromCars.size ? ignoreFromCars : undefined;
-  const ip = ignoreFromPoles.size ? ignoreFromPoles : undefined;
+  const ic = ignoreFromCars.size ? ignoreFromCars : undefined, ip = ignoreFromPoles.size ? ignoreFromPoles : undefined;
   if (!field.segBlocked(from, to, ic, ip)) return [from, to];
-
   const minX = Math.min(from[0], to[0]) - 6 * UNIT, maxX = Math.max(from[0], to[0]) + 6 * UNIT;
   const minZ = Math.min(from[1], to[1]) - 6 * UNIT, maxZ = Math.max(from[1], to[1]) + 6 * UNIT;
-  const nodes: Spot[] = [from, to];
-  const push = (p: Spot) => { if (!field.pointBlocked(p)) nodes.push(p); };
-  const pad = BODY + .08 * UNIT;
+  const nodes: Spot[] = [from, to], push = (p: Spot) => { if (!field.pointBlocked(p)) nodes.push(p); }, pad = BODY + .08 * UNIT;
   for (const b of field.cars) {
     if (b.x < minX - 4 || b.x > maxX + 4 || b.z < minZ - 4 || b.z > maxZ + 4) continue;
     const pl = b.hl + pad, pw = b.hw + pad, rx = -b.fz, rz = b.fx;
-    for (const sl of [-1, 0, 1]) for (const sw of [-1, 0, 1]) {
-      if (!sl && !sw) continue;
-      push([b.x + b.fx * sl * pl + rx * sw * pw, b.z + b.fz * sl * pl + rz * sw * pw]);
-    }
+    for (const sl of [-1, 0, 1]) for (const sw of [-1, 0, 1]) if (sl || sw) push([b.x + b.fx * sl * pl + rx * sw * pw, b.z + b.fz * sl * pl + rz * sw * pw]);
   }
   for (const o of field.poles) {
     if (o.x < minX || o.x > maxX || o.z < minZ || o.z > maxZ) continue;
@@ -217,9 +198,7 @@ function routeAround(from: Spot, rawTo: Spot, c: number, s: number, field: WalkF
     push([o.x + r, o.z]); push([o.x - r, o.z]); push([o.x, o.z + r]); push([o.x, o.z - r]);
   }
   const dx = to[0] - from[0], dz = to[1] - from[1], along = dx * c + dz * s, across = -dx * s + dz * c;
-  push([from[0] + c * along, from[1] + s * along]);
-  push([from[0] - s * across, from[1] + c * across]);
-
+  push([from[0] + c * along, from[1] + s * along]); push([from[0] - s * across, from[1] + c * across]);
   const n = nodes.length, dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), done = new Uint8Array(n);
   dist[0] = 0;
   for (let step = 0; step < n; step++) {
@@ -231,10 +210,8 @@ function routeAround(from: Spot, rawTo: Spot, c: number, s: number, field: WalkF
     for (let v = 0; v < n; v++) {
       if (done[v]) continue;
       const pv = nodes[v]!, edge = Math.hypot(pv[0] - pu[0], pv[1] - pu[1]);
-      if (dist[u]! + edge >= dist[v]! || edge > 30 * UNIT) continue;
-      if (field.segBlocked(pu, pv, u === 0 ? ic : undefined, u === 0 ? ip : undefined)) continue;
-      dist[v] = dist[u]! + edge;
-      prev[v] = u;
+      if (dist[u]! + edge >= dist[v]! || edge > 30 * UNIT || field.segBlocked(pu, pv, u === 0 ? ic : undefined, u === 0 ? ip : undefined)) continue;
+      dist[v] = dist[u]! + edge; prev[v] = u;
     }
   }
   if (prev[1]! < 0) return undefined;
@@ -343,7 +320,36 @@ function stepOut(car: Vehicle, map: CityMap | undefined, vehicles: readonly Vehi
     heading, moving, stride: moving ? (goingBack ? exit.length - dist : dist) : 0, scale: PEOPLE_SCALE }];
 }
 
-export const driversOnFoot = (vehicles: readonly Vehicle[], map?: CityMap) => vehicles.flatMap(v => stepOut(v, map, vehicles));
+function sweeperWalk(car: Vehicle, map: CityMap | undefined, vehicles: readonly Vehicle[]) {
+  const deb = car.damage?.debris, sweep = deb?.sweep;
+  if (!deb || !sweep || deb.time < sweep.start - 6.5 || deb.time >= sweep.end + 6.5) return [];
+  const tow = vehicles.find(v => v.at && v.tow?.kind === "flatbed" && v.tow.sweeping && (car.damage?.crashId === undefined || v.id === "response/tow/" + car.damage.crashId));
+  if (!tow?.at) return [];
+  const tx = tow.at[0]!, tz = tow.at[2]!, h = tow.heading ?? 0, c = Math.cos(h), s = Math.sin(h), side = tow.tow!.right ? -1 : 1;
+  const key = car.damage?.dents, sig = walkSignature(tx, tz, map, vehicles);
+  let entry = key ? sweeps.get(key) : undefined;
+  if (!entry || entry.sig !== sig) {
+    const sf = localField(tx, tz, map, vehicles, [{ x: tx, z: tz, fx: c, fz: s, hl: 4.55 * UNIT, hw: 1.12 * UNIT }]);
+    const cab = clearTarget([tx + c * 2.95 * UNIT - s * side * 1.45 * UNIT, tz + s * 2.95 * UNIT + c * side * 1.45 * UNIT], c, s, sf);
+    const rear = clearTarget([tx - c * 5 * UNIT - s * side * 1.55 * UNIT, tz - s * 5 * UNIT + c * side * 1.55 * UNIT], c, s, sf);
+    const from = clearTarget([deb.at[0] + sweep.from[0] * UNIT, deb.at[1] + sweep.from[1] * UNIT], c, s, sf);
+    const to = clearTarget([deb.at[0] + sweep.to[0] * UNIT, deb.at[1] + sweep.to[1] * UNIT], c, s, sf);
+    const leg = (a: Spot, b: Spot) => routeAround(a, b, c, s, sf, true) ?? [a, b];
+    const mk = (pts: Spot[]): Exit => ({ path: pts, length: pathLength(pts) });
+    const l1 = [...leg(cab, rear), ...leg(rear, from).slice(1)], l2 = leg(from, to), l3 = [...leg(to, rear), ...leg(rear, cab).slice(1)];
+    entry = { sig, legs: [mk(l1), mk(l2), mk(l3)] };
+    if (map && key) sweeps.set(key, entry);
+  }
+  const [l1, l2, l3] = entry.legs, t = deb.time;
+  const [ex, frac, base] = t < sweep.start ? [l1, (t - (sweep.start - 6.5)) / 6.5, 0]
+    : t < sweep.end ? [l2, (t - sweep.start) / Math.max(.1, sweep.end - sweep.start), l1.length]
+    : [l3, (t - sweep.end) / 6.5, l1.length + l2.length];
+  const dist = Math.max(0, Math.min(1, frac)) * ex.length, sample = samplePath(ex.path, dist);
+  return [{ id: (tow.id ?? "response/tow") + "/driver", mode: "walk", at: [sample.at[0], terrainWalkY(map, sample.at[0], sample.at[1]), sample.at[1]],
+    heading: sample.heading, moving: true, stride: base + dist, scale: PEOPLE_SCALE }];
+}
+
+export const driversOnFoot = (vehicles: readonly Vehicle[], map?: CityMap) => vehicles.flatMap(v => [...stepOut(v, map, vehicles), ...sweeperWalk(v, map, vehicles)]);
 
 export function bystanders(vehicles: readonly Vehicle[], map?: CityMap) {
   const hazards = vehicles.filter(v => v.at && (v.damage || v.tow));
@@ -383,5 +389,5 @@ export function bystanders(vehicles: readonly Vehicle[], map?: CityMap) {
     }
     return [];
   };
-  return Object.assign(avoid, { drivers });
+  return Object.assign(avoid, { drivers, near: (x: number, z: number) => near(x, z, 12) });
 }

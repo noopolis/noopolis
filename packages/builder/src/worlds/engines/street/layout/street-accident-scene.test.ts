@@ -5,6 +5,7 @@ import type { ThroughFlow } from "../../../core/index.ts";
 import { visibleFlowVehicles } from "./street-traffic-routes.ts";
 import { roadDrivers } from "./street-car-following.ts";
 import { isCrashTouch } from "./street-box-overlap.ts";
+import { crashPieces, pieceSweepState } from "../../../shared/layout/index.ts";
 import { PEOPLE_SCALE } from "./city-map-levels.ts";
 import { bystanders } from "./street-accident-bystanders.ts";
 import { readMotion, recordMotion } from "./street-accident-record.ts";
@@ -340,4 +341,37 @@ test("when barriers block both sides of the lane, the tow truck approaches from 
     }
   }
   assert.ok(accidentScene(view, road, hit.tick + 135 / 15, 15, PEOPLE_SCALE, walled).poses.some(p => p.tow?.kind === "flatbed"));
+});
+
+test("tow operator sweeps broken pieces smoothly to the side during hooking so none remain before departure", () => {
+  const during = at(132);
+  const tow = during.find(p => p.tow?.kind === "flatbed");
+  assert.ok(tow && tow.tow?.kind === "flatbed" && tow.tow.sweeping, "tow operator steps out to sweep during hooking");
+  const walkers = bystanders(during)!.drivers;
+  assert.ok(walkers.some(w => w.id.startsWith("response/tow/") && w.moving), "sweeper walks across debris during hooking");
+  const deb = during.find(p => p.damage?.debris)?.damage?.debris;
+  assert.ok(deb?.sweep, "debris carries a sweep schedule during hooking");
+  const pieces = crashPieces(deb.crash, deb.bodies);
+  assert.ok(pieces.length > 0);
+  // Intact before sweep starts, progressive behind walker mid-sweep, never popping in one 0.2 s step, 100% gone by t=138 & t=143.9.
+  assert.ok(pieces.every(p => pieceSweepState(p.to[0], p.to[2], 125, deb.sweep).keep === 1));
+  let sweptMid = 0, stillMid = 0, movedSide = 0;
+  for (const p of pieces) {
+    const mid = pieceSweepState(p.to[0], p.to[2], 133, deb.sweep);
+    if (mid.keep < .5) sweptMid++; else stillMid++;
+    if (mid.dx * deb.sweep.side[0] + mid.dz * deb.sweep.side[1] > .05) movedSide++;
+    let prev = 1;
+    for (let t = 129; t <= 139; t += .2) {
+      const k = pieceSweepState(p.to[0], p.to[2], t, deb.sweep).keep;
+      assert.ok(Math.abs(prev - k) < .25, `piece popped between frames at t=${t.toFixed(1)}`);
+      prev = k;
+    }
+    assert.equal(pieceSweepState(p.to[0], p.to[2], 138, deb.sweep).keep, 0, "all pieces gone by tow-truck moment");
+    assert.equal(pieceSweepState(p.to[0], p.to[2], 143.9, deb.sweep).keep, 0, "all pieces gone before tow truck leaves");
+  }
+  assert.ok(sweptMid > 0 && stillMid > 0 && movedSide > 0, `expected progressive sideward sweep (${sweptMid}/${stillMid}/${movedSide})`);
+  const after = at(143);
+  const towAfter = after.find(p => p.tow?.kind === "flatbed");
+  assert.ok(towAfter && towAfter.tow?.kind === "flatbed" && !towAfter.tow.sweeping, "tow operator returns to cab before departure");
+  assert.ok(!bystanders(after)?.drivers.some(w => w.id.startsWith("response/tow/")), "sweeper is back in the cab before tow leaves");
 });

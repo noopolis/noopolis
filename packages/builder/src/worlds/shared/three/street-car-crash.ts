@@ -243,7 +243,7 @@ export class BentCars {
           part.updateMatrixWorld();
         }
       }
-      pieces.at(time);
+      pieces.at(time, debris.sweep);
       list.push(pieces.mesh, ...pieces.pools.filter(m => m.visible));
     }
   }

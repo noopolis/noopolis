@@ -118,12 +118,12 @@ function triangle() {
 const unit = 1 / CITY_UNIT;
 type RecoveryItem = TrafficItem & { id?: string; heading?: number; fleet?: FleetState };
 
-function cabRiders(item: RecoveryItem, right: boolean, passenger?: string): SeatedRider[] {
+function cabRiders(item: RecoveryItem, right: boolean, passenger?: string, sweeping?: boolean): SeatedRider[] {
   const turn: readonly [number, number] = [item.turn[0] ?? 1, item.turn[1] ?? 0];
   const heading = item.heading ?? Math.atan2(turn[1], turn[0]);
   const looks = item.fleet?.looks, size = 1 / MODEL_PER_METRE;
   const driverId = (item.id ?? "response/tow") + "/driver";
-  const seats: [string, number][] = [[driverId, right ? .48 : -.48]];
+  const seats: [string, number][] = sweeping ? [] : [[driverId, right ? .48 : -.48]];
   if (passenger) seats.push([passenger, right ? -.48 : .48]);
   return seats.map(([id, z]): SeatedRider => {
     const hardware = robotHardware(id), look = lookModel(looks?.(id) ?? "person", id, "seated", false, undefined, looks?.profile?.(id));
@@ -149,7 +149,7 @@ export function recoveryParts(item: RecoveryItem): TrafficItem[] {
   const right = !!gear.right;
   const result = [part(item, truck(gear.amber, right), 0, 0, {
     canopy: { mesh: truckGlass(), alpha: .30 },
-    riders: cabRiders(item, right, gear.passenger),
+    riders: cabRiders(item, right, gear.passenger, gear.sweeping),
   })];
   if (gear.reach > 0) {
     const skates = model("skates", m => {

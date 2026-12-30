@@ -111,7 +111,7 @@ export interface CrownTraffic extends TrafficPlacement {
   driver?: string | undefined;
   heading?: number | undefined;
   body?: { id?: string | undefined; look?: LookModel | undefined; carrierMesh?: CityMesh | undefined; idle?: boolean | undefined;
-    posture?: string | undefined } | undefined;
+    posture?: string | undefined; calm?: boolean | undefined } | undefined;
   riders?: readonly { id: string; at: Point; scale: number; heading?: number | undefined; fallbackMesh: CityMesh }[] | undefined;
 }
 
@@ -124,8 +124,8 @@ export function bodyCrowns(traffic: readonly CrownTraffic[], floors: readonly Ci
   camera?: Projects & Pick<SceneCamera, "scale" | "perspective">): (id: string) => Vec3 | undefined {
   const idleAt = idleTime(motion, motionTick(motion));
   // A look's idle bend (breathing, a slump, a glance), shared by all its parts, as bodyParts gives it.
-  const bend = (look: LookModel, id: string, idle: boolean): Pick<TrafficPlacement, "deformation"> =>
-    idleAt !== undefined && Number.isFinite(idleAt) ? { deformation: packIdle(bodyIdle(look.look, id, look.pose, idleAt, !idle)) } : {};
+  const bend = (look: LookModel, id: string, idle: boolean, calm?: boolean): Pick<TrafficPlacement, "deformation"> =>
+    idleAt !== undefined && Number.isFinite(idleAt) ? { deformation: packIdle(bodyIdle(look.look, id, look.pose, idleAt, !idle, calm)) } : {};
   // A look draws its near model close by (robot-body-render.ts), whose head is truer to life than the plain one's.
   const shape = (look: LookModel, at: Point, scale: number): readonly CityMesh[] =>
     camera && drawnNear(camera, at, scale) ? look.near : [look.mid, ...look.parts];
@@ -149,7 +149,7 @@ export function bodyCrowns(traffic: readonly CrownTraffic[], floors: readonly Ci
     const look = item.body?.look, carried = !!item.body?.carrierMesh || item.mode !== "walk";
     const idle = !!item.body?.idle || item.body?.posture === "sleeping";
     return look && !carried
-      ? placedCrown(modelCrown(shape(look, item.at, item.scale)), { ...item, ...bend(look, own, idle) }, camera)
+      ? placedCrown(modelCrown(shape(look, item.at, item.scale)), { ...item, ...bend(look, own, idle, item.body?.calm) }, camera)
       : placedCrown(modelCrown([item.mesh], carried ? "up" : "auto"), item, camera);
   };
   // A figure seated or asleep at its place, drawn as its look fitted to the furniture or as today's robot.

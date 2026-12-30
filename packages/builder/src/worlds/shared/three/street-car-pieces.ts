@@ -1,7 +1,7 @@
 // The splinters of glass and plastic a crash throws on the road (layout/car-crash-scene.ts), in one draw, and the wet
 // stains under the broken fronts. A crumb of glass is a flat little stone that glints; it flies to its place and stays.
 import { BufferAttribute, BufferGeometry, Color, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, OctahedronGeometry, Quaternion, Vector3 } from "three";
-import type { CrashPiece, CrashStain } from "../layout/index.ts";
+import { pieceSweepState, type CrashPiece, type CrashStain, type DebrisSweep } from "../layout/index.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 
 const TINT: Readonly<Record<CrashPiece["kind"], number>> = { glass: 0xb9cdc9, amber: 0xd06a10, red: 0x9c1414, plastic: 0x26282b };
@@ -60,13 +60,18 @@ export class CrashPieces {
     pieces.forEach(({ kind }, i) => { this.mesh.setColorAt(i, color.setHex(TINT[kind])); });
   }
 
-  /** Puts every piece where it is `t` seconds after the start of the crash. */
-  at(t: number): void {
-    this.stains.forEach(({ start, grows, size }, i) => { const f = Math.max(0, Math.min(1, (t - start) / grows)), mesh = this.pools[i]!; mesh.visible = f > 0; mesh.scale.setScalar(Math.max(1e-6, Math.sqrt(f) * size / this.unit)); mesh.updateMatrixWorld(); });
+  /** Puts every piece where it is `t` seconds after the start of the crash, fading swept pieces behind the crew. */
+  at(t: number, sweep?: DebrisSweep): void {
+    this.stains.forEach(({ at: sa, start, grows, size }, i) => {
+      const f = Math.max(0, Math.min(1, (t - start) / grows)), sw = pieceSweepState(sa[0], sa[1], t, sweep), mesh = this.pools[i]!;
+      mesh.visible = f > 0 && sw.keep > 1e-3;
+      mesh.scale.setScalar(Math.max(1e-6, Math.sqrt(f) * sw.keep * size / this.unit));
+      mesh.updateMatrixWorld();
+    });
     const { pieces, unit, place, turn } = this, at = new Vector3(), size = new Vector3();
     pieces.forEach(({ from, to, start, flight, size: wide, turn: way, kind }, i) => {
-      const f = Math.min(1, (t - start) / flight), shown = f > 0 ? wide / unit / 2 : 0;
-      at.set(from[0] + (to[0] - from[0]) * f, f < 1 ? from[1] * (1 - f * f) : to[1], from[2] + (to[2] - from[2]) * f).divideScalar(unit);
+      const f = Math.min(1, (t - start) / flight), sw = pieceSweepState(to[0], to[2], t, sweep), shown = f > 0 ? wide / unit / 2 * sw.keep : 0;
+      at.set(from[0] + (to[0] - from[0]) * f + sw.dx, f < 1 ? from[1] * (1 - f * f) : to[1], from[2] + (to[2] - from[2]) * f + sw.dz).divideScalar(unit);
       size.set(shown, shown * (f < 1 ? .8 : kind === "plastic" ? .22 : .5), shown * (kind === "plastic" ? .45 : .8));
       this.mesh.setMatrixAt(i, place.compose(at, turn.setFromAxisAngle(UP, way + (1 - Math.max(0, f)) * 9), size));
     });

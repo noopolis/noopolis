@@ -144,3 +144,23 @@ test("the idle clock runs at real time, and no faster than four idle seconds a s
   assert.equal(idleSeconds(10), 10 * idleTickSeconds, "with no frame timing the clock counts ticks");
   assert.equal(idleSeconds(42, 30, 1), idleSeconds(42, 30, 1), "the same tick is the same moment");
 });
+
+test("drivers, police, tow crew, and bystanders at an accident never stretch", () => {
+  const roles = [
+    ["driver/891747", false],
+    ["response/police/1/officer", false],
+    ["response/tow/1/driver", false],
+    ["crowd.42", true],
+  ] as const;
+  for (const [id, calm] of roles) {
+    let maxStretch = 0, maxSip = 0, maxLook = 0;
+    for (let t = 0; t <= 300; t += .5) {
+      const sig = bodyIdle("person", id, "standing", t, false, calm);
+      maxStretch = Math.max(maxStretch, Math.abs(sig[idleChannels.stretch]!));
+      maxSip = Math.max(maxSip, Math.abs(sig[idleChannels.sip]!));
+      maxLook = Math.max(maxLook, Math.abs(sig[idleChannels.pitch]!), Math.abs(sig[idleChannels.yaw]!));
+    }
+    assert.equal(maxStretch, 0, `${id} stretched at an accident`);
+    assert.ok(maxSip > .8 && maxLook > .5, `${id} still looks around or uses phone`);
+  }
+});
