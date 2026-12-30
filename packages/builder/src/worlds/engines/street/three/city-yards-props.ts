@@ -7,6 +7,7 @@ import { WALK_Y } from "../layout/city-map-levels.ts";
 import type { YardProp, YardRgb } from "../layout/city-map-yards.ts";
 import { hashOf, rgb, type BackdropSink } from "./city-backdrop-sink.ts";
 import { beam, block } from "./city-detail-parts.ts";
+import { yardLook } from "./city-yards-late.ts";
 
 const WOOD_TABLE = rgb("#7d5e42");
 const WOOD_DARK = rgb("#523e2d");
@@ -114,11 +115,13 @@ export function drawYardProps(
 ): void {
   const yards = yardsOf(map);
   if (!yards || !propIndices.length || low) return;
+  const look = yardLook(map);
   for (const idx of propIndices) {
     const prop = yards.props[idx];
     if (!prop) continue;
     const [x, z] = prop.at;
     const lift = map.hasTerrain ? map.groundOffset(x, z) : 0;
-    drawYardProp(sink, prop, WALK_Y + lift, idx * 41 + 19);
+    if (look && prop.kind === "planter") look.drawPlanter(sink, map, prop, WALK_Y + lift, idx);
+    else drawYardProp(sink, prop, WALK_Y + lift, idx * 41 + 19);
   }
 }

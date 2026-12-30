@@ -1,5 +1,5 @@
-// The hedges and bushes of the yards in the Detailed look, drawn among the trees with their leaves and their light: leaf
-// planes (tree-crown-chunks.ts) over a leafy core, so that no gap shows a dark inside and no leaf is larger than a leaf.
+// The hedges and bushes of the yards in the Detailed look, drawn among the trees with their leaves and their light: twigs of
+// scanned leaves (city-grown-trees.ts) around a dark inside of leaves in the shade (tree-crown-chunks.ts).
 import type { CityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
@@ -11,10 +11,13 @@ import { yardsOf } from "../layout/city-yards-detailed.ts";
 import { clearOfWalls } from "../layout/city-yards-walls.ts";
 import { TREE_FAR, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
 import { treeInstance } from "./city-tree-field.ts";
+import { PLANTER_TOP, planterStands } from "./city-yards-planter.ts";
 
 type Point = readonly [x: number, y: number, z: number];
 type Rgb = readonly [r: number, g: number, b: number];
 type Model = "hedge" | `bush${"" | "-2"}-${0 | 1 | 2 | 3}`;
+/** Bare: a bush that lost its leaves shows twigs alone. */
+export type PlantStage = "leaves" | "bare";
 
 // Every model is 1 high. A hedge piece is this long and deep; a bush is 1 wide.
 const HEDGE_LONG = 0.65, HEDGE_DEEP = 0.34;
@@ -23,7 +26,10 @@ const HEDGE_LONG = 0.65, HEDGE_DEEP = 0.34;
 const LEAF = 0.05, HEDGE_M = 2.2, BUSH_M = [0.75, 1.15, 1.8, 3] as const;
 // Pixels a unit must span for the near models and for any: a bush is smaller than a hedge.
 const CELL = 24, OWN = [34, 5] as const, OWN_BUSH = [64, 9] as const;
-const CORE = 0.72;
+// The inside gets little light, and more than none: black holes would show in the shade.
+const CORE = 0.3, INSIDE = 0.42;
+// Pictures of trees/grown/foliage.ktx2: the small leaves of the elm, the round ones of the lime, bare twigs.
+const SMALL = 0, ROUND = 4, TWIGS = 1;
 // Evergreen leaves are old and dark in winter.
 const WINTER = 0.56;
 // A bush stands within this of a wall, a fence or a hedge, in units, or in a group that touches.
@@ -34,10 +40,11 @@ class Leaves {
   private planes = 0;
   private readonly metres: number;
   private readonly random: () => number;
-  constructor(metres: number, random: () => number) { this.metres = metres; this.random = random; }
+  private readonly picture: number;
+  constructor(metres: number, random: () => number, picture: number) { this.metres = metres; this.random = random; this.picture = picture; }
 
   /** A plane of leaves `wide` and `high` around `at` that looks along `front`, tilted by up to `tilt`. */
-  plane(at: Point, front: Point, wide: number, high: number, tilt: number, deep = 1): void {
+  plane(at: Point, front: Point, wide: number, high: number, tilt: number, deep: number): void {
     const r = this.random, [fx, fy, fz] = unit([front[0] + (r() - 0.5) * tilt, front[1] + (r() - 0.5) * tilt, front[2] + (r() - 0.5) * tilt]);
     const side = Math.abs(fy) > 0.9 ? unit([1, 0, -fx / (fz || 1e-3)]) : unit([fz, 0, -fx]);
     const up: Point = [fy * side[2] - fz * side[1], fz * side[0] - fx * side[2], fx * side[1] - fy * side[0]];
@@ -52,6 +59,21 @@ class Leaves {
     };
     const [a, b, c, d] = [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)];
     this.out.push(...a, ...b, ...c, ...a, ...c, ...d);
+  }
+
+  /** A twig of scanned leaves around `at` on a plane that looks along `front`: its tip points away from the ground, more or
+   *  less. `sky`: its share of the sky. */
+  twig(at: Point, front: Point, size: number, tilt: number, sky: number): void {
+    const r = this.random, [fx, fy, fz] = unit([front[0] + (r() - 0.5) * tilt, front[1] + (r() - 0.5) * tilt, front[2] + (r() - 0.5) * tilt]);
+    const side = Math.abs(fy) > 0.9 ? unit([1, 0, -fx / (fz || 1e-3)]) : unit([fz, 0, -fx]);
+    const up: Point = [fy * side[2] - fz * side[1], fz * side[0] - fx * side[2], fx * side[1] - fy * side[0]];
+    const turn = (r() - 0.5) * 2.4, c = Math.cos(turn) * size, n = Math.sin(turn) * size, cell = Math.floor(r() * 4), light = -sky * (0.88 + 0.24 * r());
+    const corner = (u: number, v: number): number[] => {
+      const a = (u - 0.5) * c - (v - 0.5) * n, b = (u - 0.5) * n + (v - 0.5) * c;
+      return [...[0, 1, 2].map((k) => at[k]! + side[k]! * a + up[k]! * b), light, ((cell % 2) + 0.008 + 0.984 * u) / 2, 512 + 2 * this.picture + ((cell >> 1) + 0.008 + 0.984 * (1 - v)) / 2];
+    };
+    const [a, b, d, e] = [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)];
+    this.out.push(...a, ...b, ...d, ...a, ...d, ...e);
   }
 
   /** A closed face of the core. */
@@ -80,13 +102,15 @@ function hedge(s: Leaves, near: boolean): void {
     s.face([x * m, 0, z], [x * m, 0, -z], [x * m, top, -z], [x * m, top, z]);
   }
   s.face([-x, top, z], [x, top, z], [x, top, -z], [-x, top, -z]);
-  const [across, rows, wide, high] = near ? [3, 4, 0.33, 0.36] : [1, 2, 0.78, 0.6];
-  for (const m of [1, -1]) for (let j = 0; j < rows; j++) for (let i = 0; i < across; i++)
-    s.plane([((i + 0.5) / across - 0.5) * HEDGE_LONG, 0.02 + high / 2 + j / Math.max(1, rows - 1) * (0.95 - high), deep * m * (near && (i + j) % 2 ? 0.86 : 1)], [0, 0.12, m], wide, high, near ? 0.45 : 0);
-  // The top is a low ridge of leaves: a flat sheet would draw its leaves out into stripes for an eye beside the hedge.
+  const [across, rows, size] = near ? [4, 5, 0.27] : [2, 2, 0.52];
+  for (const m of [1, -1]) for (let j = 0; j < rows; j++) for (let i = 0; i < across; i++) {
+    const y = size * 0.36 + j / (rows - 1) * (0.94 - size * 0.8);
+    s.twig([((i + (j % 2 ? 0.7 : 0.3)) / across - 0.5) * HEDGE_LONG, y, deep * m * (near && (i + j) % 2 ? 0.84 : 1)], [0, 0.25, m], size, near ? 0.7 : 0.2, 0.3 + 0.5 * y);
+  }
+  // The top is a low ridge of twigs: a flat sheet would draw its leaves out into stripes for an eye beside the hedge.
   for (const m of [1, -1]) for (let i = 0; i < across; i++)
-    s.plane([((i + 0.5) / across - 0.5) * HEDGE_LONG, 0.94, deep * m * 0.42], [0, 1, m * 1.1], near ? 0.34 : 0.78, HEDGE_DEEP * 0.78, near ? 0.3 : 0);
-  if (near) for (const m of [1, -1]) for (const y of [0.25, 0.7]) s.plane([x * m, y, 0], [m, 0, 0], HEDGE_DEEP, 0.55, 0.3);
+    s.twig([((i + 0.5) / across - 0.5) * HEDGE_LONG, 0.93, deep * m * 0.42], [0, 1, m * 1.1], near ? 0.27 : 0.42, near ? 0.3 : 0, 0.95);
+  if (near) for (const m of [1, -1]) for (const y of [0.2, 0.5, 0.8]) s.twig([x * m, y, 0], [m, 0.1, 0], 0.3, 0.3, 0.3 + 0.5 * y);
 }
 
 /** One bulge of a bush: its middle, its half width and its half height, all in heights of the plant. */
@@ -94,29 +118,29 @@ type Bulge = readonly [x: number, y: number, z: number, wide: number, high: numb
 
 /** A bush is four or five uneven bulges that stand in the grass, widest below its half, as rhododendron, laurel and
  *  hydrangea grow. Its stems leave the soil at one spot, and old leaves and shade darken the ground around them. */
-function bush(s: Leaves, near: boolean, seed: number, tall: boolean): void {
+function bush(s: Leaves, near: boolean, seed: number, tall: boolean, bare: boolean): void {
   const r = seeded(seed), start = r() * 6.28, count = tall ? 5 : 4, bulges: Bulge[] = [[0.03, tall ? 0.62 : 0.56, -0.02, 0.27, tall ? 0.36 : 0.42]];
   for (let i = 1; i < count; i++) {
     const u = start + (i + 0.35 * r()) / (count - 1) * 6.28, wide = 0.2 + 0.09 * r(), high = 0.24 + 0.17 * ((i * 2) % 3) / 2 + 0.05 * r(), out = 0.27 + 0.07 * r();
     bulges.push([Math.cos(u) * out, high * 0.72, Math.sin(u) * out, wide, high]);
   }
-  // The dark inside is leaves too, in the shade: sheets that cross in each bulge, from the ground up. A solid core would show.
+  // The dark inside is leaves in the shade: sheets that cross in each bulge, from the ground up. A solid core would show.
   const turns = near ? 3 : 2, levels = near ? 2 : 1;
-  for (const [x, y, z, wide, high] of bulges) for (let i = 0; i < turns * levels; i++) {
+  if (!bare) for (const [x, y, z, wide, high] of bulges) for (let i = 0; i < turns * levels; i++) {
     const u = start + x * 9 + i * Math.PI / turns, tip = y + high * 0.78, side = i % 2 ? 0.05 : -0.05, part = tip / levels;
-    s.plane([x + Math.cos(u) * side, part * (Math.floor(i / turns) + 0.5), z + Math.sin(u) * side], [Math.cos(u), 0.1, Math.sin(u)], wide * 1.72, part * (near ? 1.35 : 1.12), 0.2, 0.94);
+    s.plane([x + Math.cos(u) * side, part * (Math.floor(i / turns) + 0.5), z + Math.sin(u) * side], [Math.cos(u), 0.1, Math.sin(u)], wide * 1.4, part * (near ? 1.2 : 1), 0.2, INSIDE);
   }
   const within = ([x, y, z]: Point, but: Bulge): boolean => bulges.some((b) => b !== but && Math.hypot((x - b[0]) / b[3], (y - b[1]) / b[4], (z - b[2]) / b[3]) < 0.72);
-  const each = near ? tall ? 11 : 9 : 3, size = near ? tall ? 0.3 : 0.36 : 0.56;
+  const each = near ? tall ? 13 : 11 : 4, size = near ? tall ? 0.3 : 0.37 : 0.58;
   for (const bulge of bulges) {
     const [x, y, z, wide, high] = bulge;
     for (let i = 0; i < each; i++) {
       const up = 0.98 - 1.85 * (i + 0.5) / each, u = i * 2.39996 + r() * 0.7 + x * 7, flat = Math.sqrt(1 - up * up), out = 0.68 + r() * 0.3;
       const at: Point = [x + Math.cos(u) * flat * wide * out, Math.max(size * 0.3, y + up * high * out), z + Math.sin(u) * flat * wide * out];
       if (!within(at, bulge)) {
-        // Two planes lie along the bulge and the third stands out of it: shoots that break the edge.
+        // Two twigs lie along the bulge and the third stands out of it: shoots that break the edge.
         const shoot = i % 3 === 1, front: Point = shoot ? [-Math.sin(u), 0.3, Math.cos(u)] : [Math.cos(u) * flat, up * 0.8 + 0.25, Math.sin(u) * flat];
-        s.plane(at, front, size * (0.95 + 0.3 * r()), size * 1.05, near ? 0.9 : 0.4, 0.94 + 0.35 * (out - 0.68));
+        s.twig(at, front, size * (0.95 + 0.3 * r()), near ? 0.9 : 0.4, Math.min(1, 0.22 + 0.75 * at[1] + 0.6 * (out - 0.68)));
       }
     }
   }
@@ -124,7 +148,7 @@ function bush(s: Leaves, near: boolean, seed: number, tall: boolean): void {
   const low = near ? 7 : 3;
   for (let i = 0; i < low; i++) {
     const u = start + i / low * 6.2832, reach = Math.max(...bulges.map(([x, , z, wide]) => x * Math.cos(u) + z * Math.sin(u) + wide * 0.86));
-    s.plane([Math.cos(u) * reach, size * 0.36, Math.sin(u) * reach], [Math.cos(u), 0.35, Math.sin(u)], size * (near ? 1.15 : 1.5), size, near ? 0.35 : 0, 0.96);
+    s.twig([Math.cos(u) * reach, size * 0.36, Math.sin(u) * reach], [Math.cos(u), 0.35, Math.sin(u)], size * (near ? 1.1 : 1.3), near ? 0.35 : 0, 0.34);
   }
   if (near) s.litter();
   if (near) for (const [x, y, z] of bulges) s.stem([x * 0.12, -0.02, z * 0.12], [x * 1.1, y, z * 1.1], tall ? 0.016 : 0.012);
@@ -132,25 +156,39 @@ function bush(s: Leaves, near: boolean, seed: number, tall: boolean): void {
 
 const built = new Map<string, Float32Array>();
 /** A plant 1 high, six floats a corner like a near tree (city-tree-models.ts). */
-export function yardPlantModel(model: Model, near: boolean): Float32Array {
-  const key = model + near;
+export function yardPlantModel(model: Model, near: boolean, stage: PlantStage = "leaves"): Float32Array {
+  const bare = stage === "bare", key = model + near + stage;
   let mesh = built.get(key);
   if (!mesh) {
-    const s = new Leaves(model === "hedge" ? HEDGE_M : BUSH_M[Number(model.at(-1)) as 0 | 1 | 2 | 3], seeded(model.length * 7 + 5));
+    const s = new Leaves(model === "hedge" ? HEDGE_M : BUSH_M[Number(model.at(-1)) as 0 | 1 | 2 | 3], seeded(model.length * 7 + 5),
+      bare ? TWIGS : model.startsWith("bush-2-") ? ROUND : SMALL);
     if (model === "hedge") hedge(s, near);
-    else bush(s, near, model.length, model.endsWith("3"));
+    else bush(s, near, model.length, model.endsWith("3"), bare);
     built.set(key, (mesh = Float32Array.from(s.out)));
   }
   return mesh;
 }
 
-interface Plant { model: Model; x: number; z: number; height: number; wide: number; turn: number; summer: Rgb; winter: Rgb }
+/** `lift`: how far above the ground it stands (in a planter). `keeps`: whether its leaves stay on in winter. */
+interface Plant { model: Model; x: number; z: number; lift?: number; height: number; wide: number; turn: number; summer: Rgb; autumn: Rgb; winter: Rgb; keeps: boolean }
 
 // Yew, laurel, box, privet and hydrangea; and a hornbeam or beech hedge, which holds its brown leaves through the winter.
 const GREENS = ["#3f5d2e", "#466632", "#4f6e36", "#3d5932", "#5f7038", "#466341", "#6b7a3e"].map(treeColor), HEDGE_GREEN = ["#456432", "#4d6d35"].map(treeColor);
 const BEECH = ["#567334", "#5f7c38"].map(treeColor), BEECH_WINTER = treeColor("#80603f");
 // Lilac, hazel and elder are a lighter, warmer green than the clipped evergreens.
 const TALL_GREENS = ["#557439", "#62783e", "#6b7c40", "#5b7a3b"].map(treeColor);
+// Hazel, dogwood, spindle and hydrangea in October; and the first leaves of all of them in April.
+const AUTUMN = ["#b88a34", "#a4562c", "#c39d3a", "#9a6a33"].map(treeColor), HEDGE_AUTUMN = treeColor("#a9772f"), FRESH = treeColor("#87a048");
+// Days of the year: the first leaves, full leaves, the turn, all turned, the fall.
+const OUT = 92, FULL = 135, TURN = 275, TURNED = 300, FALL = 325;
+const mixed = (a: Rgb, b: Rgb, t: number): Rgb => { const k = Math.min(1, Math.max(0, t)), at = (i: 0 | 1 | 2): number => a[i] + (b[i] - a[i]) * k; return [at(0), at(1), at(2)]; };
+const inWinter = (day: number): boolean => day < OUT || day >= FALL;
+/** The colour of a plant's leaves on a day. */
+function leafOf({ summer, autumn, winter, keeps }: Plant, day: number): Rgb {
+  if (inWinter(day)) return winter;
+  if (keeps && autumn === summer) return summer;
+  return day < FULL ? mixed(FRESH, summer, (day - OUT) / (FULL - OUT)) : mixed(summer, autumn, (day - TURN) / (TURNED - TURN));
+}
 const inked = (ink: Rgb, k: number): Rgb => [ink[0] * k, ink[1] * k, ink[2] * k];
 
 function* along(points: readonly Point2[], piece: number): Generator<{ x: number; z: number; turn: number; long: number }> {
@@ -185,18 +223,23 @@ function plantsOf(map: CityMap): Plant[] {
     let k = 0;
     for (const { x, z, turn, long } of along(points, HEDGE_LONG * height)) {
       const high = height * (0.95 + 0.05 * Math.sin(k * 2.1));
-      plants.push({ model: "hedge", x, z, height: high, wide: Math.max(0.7, long / HEDGE_LONG / high * 1.02), turn: turn + (k++ % 2 ? Math.PI : 0), summer, winter });
+      plants.push({ model: "hedge", x, z, height: high, wide: Math.max(0.7, long / HEDGE_LONG / high * 1.02), turn: turn + (k++ % 2 ? Math.PI : 0), summer, autumn: green ? summer : inked(HEDGE_AUTUMN, tint), winter, keeps: true });
     }
+  }
+  // The plants of the planters (city-yards-planter.ts).
+  for (const { at: [x, z], yaw } of (yards?.props ?? []).filter((prop) => planterStands(map, prop))) {
+    const r = seeded(treeId(x, z)), summer = inked(GREENS[treeId(x, z) % GREENS.length]!, 0.95 + r() * 0.2);
+    plants.push({ model: "bush-0", x, z, lift: PLANTER_TOP, height: 0.2 + 0.1 * r(), wide: 1.35, turn: yaw, summer, autumn: summer, winter: inked(summer, WINTER), keeps: true });
   }
   return [...plants, ...bushesOf((yards?.shrubs ?? []).filter((shrub) => planted(map, yards!, shrub)))].filter(({ x, z }) => clearOfWalls(map, x, z) > 0);
 }
 
-const bushesOf = (shrubs: readonly YardShrub[]): Plant[] => shrubs.map(({ at: [x, z], radius, height }) => {
+const bushesOf = (shrubs: readonly YardShrub[]): Plant[] => shrubs.map(({ at: [x, z], radius, height, evergreen }) => {
   const id = treeId(x, z), r = seeded(id);
   const high = Math.max(height, radius) * (1.05 + 0.3 * r()), wide = Math.max(0.7, Math.min(1.7, radius * 2 / high));
   const metres = high * Math.max(1, wide) * CITY_UNIT, size = metres < 0.9 ? 0 : metres < 1.4 ? 1 : metres < 2.4 ? 2 : 3;
   const greens = size === 3 ? TALL_GREENS : GREENS, summer = inked(greens[id % greens.length]!, 0.9 + r() * 0.2);
-  return { model: `bush${id % 2 || size === 0 || size === 3 ? "" : "-2"}-${size}`, x, z, height: high, wide, turn: r() * 6.28, summer, winter: inked(summer, WINTER) };
+  return { model: `bush${id % 2 || size === 0 || size === 3 ? "" : "-2"}-${size}`, x, z, height: high, wide, turn: r() * 6.28, summer, autumn: evergreen ? summer : inked(AUTUMN[id % AUTUMN.length]!, 0.9 + r() * 0.2), winter: inked(summer, WINTER), keeps: evergreen };
 });
 
 /** The hedges and bushes of the city's file as a field beside the trees, or null where it has none. */
@@ -213,7 +256,7 @@ function plantField(map: CityMap, plants: readonly Plant[], own: TreeCell["own"]
     if (list) list.push(i);
     else byCell.set(key, [i]);
   });
-  const ground = (p: Plant): number => GROUND_Y + (map.hasTerrain ? map.groundOffset(p.x, p.z) : 0);
+  const ground = (p: Plant): number => GROUND_Y + (p.lift ?? 0) + (map.hasTerrain ? map.groundOffset(p.x, p.z) : 0);
   const cells = [...byCell.values()].map((trees): TreeCell => {
     const some = trees.map((i) => plants[i]!), reach = 1.2, xs = some.map((p) => p.x), zs = some.map((p) => p.z);
     return { box: [Math.min(...xs) - reach, Math.max(...xs) + reach, Math.min(...zs) - reach, Math.max(...zs) + reach], trees, own,
@@ -222,22 +265,24 @@ function plantField(map: CityMap, plants: readonly Plant[], own: TreeCell["own"]
   let day = NaN, instances: Float32Array;
   return {
     cells, count: plants.length, stride: trafficInstanceFloats,
-    model: (plant, lod) => {
-      const { model } = plants[plant]!, near = lod !== TREE_FAR;
+    model: (plant, lod, on) => {
+      const { model, keeps } = plants[plant]!, near = lod !== TREE_FAR;
       // Far off a leaf is under a pixel: two bushes do for all sizes, and each model less is a draw less in each pass.
-      return yardPlantModel(near || model === "hedge" ? model : model.endsWith("3") ? "bush-3" : "bush-1", near);
+      return yardPlantModel(near || model === "hedge" ? model : model.endsWith("3") ? "bush-3" : "bush-1", near, !keeps && inWinter(on) ? "bare" : "leaves");
     },
     instances(on) {
       if (on === day) return instances;
       day = on;
       instances = new Float32Array(plants.length * trafficInstanceFloats);
       plants.forEach((p, i) => {
-        const at = i * trafficInstanceFloats, leaf = on < 80 || on > 330 ? p.winter : p.summer;
+        const at = i * trafficInstanceFloats, leaf = leafOf(p, on);
         // The leaf and the light of a tree (city-tree-field.ts), as wide as it is and without a bare trunk.
         treeInstance({ id: 0, kind: "elm", variant: 0, x: p.x, y: ground(p), z: p.z, height: p.height, width: p.wide * (p.model === "hedge" ? HEDGE_DEEP * 1.6 : 1), trunk: 0.1,
           turn: [Math.cos(p.turn), Math.sin(p.turn)], lean: [0, 0], tint: [1, 1, 1], phase: 0, tone: 0, density: 1, south: false }, on, instances, at);
         instances.set([...leaf, instances[at + 10]!, p.wide, 1, 0], at + 7);
         instances[at + 24] = 1;
+        // Bare twigs wear bark (tree-foliage-chunks.ts), leaves the colour above.
+        instances[at + 26] = !p.keeps && inWinter(on) ? 0 : 2;
       });
       return instances;
     },
