@@ -6,7 +6,7 @@ import { FINISH_OFFSET } from "./ancient-ink.ts";
 import { ancientUniforms } from "./ancient-ground-chunks.ts";
 import { blockRoofChunk, blockWindowChunk, facadeDetailChunk, windowFade, windowMean } from "./facade-detail-chunks.ts";
 import { facadeInteriorChunkFor, openWindowChunk } from "./facade-interior-chunks.ts";
-import { frontArchChunk, frontCutChunk, frontKindChunk, frontKindUniforms, frontStuccoChunk, frontWallChunk, frontWindowChunk } from "./front-kind-chunks.ts";
+import { frontArchChunk, frontBarsChunk, frontCutChunk, frontFrameChunk, frontKindChunk, frontKindUniforms, frontStuccoChunk, frontWallChunk, frontWindowChunk } from "./front-kind-chunks.ts";
 import { shopAwningChunk, shopBarsChunk, shopBoardChunk, shopFrontChunk, shopLitChunk, shopOpeningChunk, shopPickChunk, shopTrimChunk, shopVertexOut, shopVertexSet } from "./shop-front-chunks.ts";
 import { houseColorFacadeChunk, houseColorMirrorChunk } from "./house-color-chunks.ts";
 import { facadeMaterialChunk } from "./material-pass-chunks.ts";
@@ -247,7 +247,7 @@ ${blockWindowChunk}
 #ifndef ANCIENT_ONLY
 ${redTrimChunk}
 #endif
-${detailed ? shopTrimChunk + "\n" : ""}  vec3 wood=sunShadeWith((taberna?vec3(.38,.24,.15):vec3(.42,.27,.17))*(.88+.2*rand(seed,col,k+73.))*shade,sunFace,shadowVis);
+${detailed ? frontFrameChunk + shopTrimChunk + "\n" : ""}  vec3 wood=sunShadeWith((taberna?vec3(.38,.24,.15):vec3(.42,.27,.17))*(.88+.2*rand(seed,col,k+73.))*shade,sunFace,shadowVis);
   if(door)glass=sunShadeWith((classical?vec3(.28,.19,.12):vec3(.16,.2,.15))*shade,sunFace,shadowVis);${detailed ? romeTrimChunk : ""}
   if(pompeii){
     // Dark lintel, narrow jambs and boards slid across the opening, without projecting shutter leaves.
@@ -264,7 +264,7 @@ ${detailed ? shopTrimChunk + "\n" : ""}  vec3 wood=sunShadeWith((taberna?vec3(.3
       pane=span(y,lo+f,1e3,wy)*clamp((hw-f-r)/wx+.5,0.,1.);
     }else{outer=span(x,-hw,hw,wx)*span(y,lo,hi,wy);pane=span(x,-hw+f,hw-f,wx)*span(y,lo+f,hi-f,wy);}
     clear=pane;if(house&&!door&&!classical){
-      float bars=(1.-span(x,-.022,.022,wx))*(1.-span(y,lo+(hi-lo)*.6-.022,lo+(hi-lo)*.6+.022,wy));
+      float bars=(1.-span(x,-.022,.022,wx))*(1.-span(y,lo+(hi-lo)*.6-.022,lo+(hi-lo)*.6+.022,wy));${detailed ? frontBarsChunk : ""}
       pane*=(k<.5&&style>1.5)||redLit${detailed ? "||shopFront" : ""}?1.:bars;
       sill=span(x,-hw-.05,hw+.05,wx)*span(y,lo-.07,lo,wy);
     }
@@ -276,7 +276,7 @@ ${detailed ? shopTrimChunk + "\n" : ""}  vec3 wood=sunShadeWith((taberna?vec3(.3
         shutterSide=max(span(x,-hw-sw-.01,-hw-.01,wx),span(x,hw+.01,hw+sw+.01,wx))*span(y,lo+.01,hi-.01,wy);
       }
     }
-    if(arch&&!classical)pane*=1.-span(x,-.018,.018,wx);${detailed ? shopBarsChunk : ""}
+    if(arch&&!classical${detailed ? "&&frontPanes<.5" : ""})pane*=1.-span(x,-.018,.018,wx);${detailed ? shopBarsChunk : ""}
   }
 ${windowFade}
   float window=shows?(arch?outer:span(x,-hw,hw,wx)*span(y,lo,hi,wy)):0.;

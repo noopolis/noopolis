@@ -63,6 +63,8 @@ export interface RealRoofsFile extends CityRoofsFile {
   /** Where the windows of such fronts stand: building, width of a window column, height of the ground floor and of the
    *  storeys over it (in TOWER_STEPs), four by four. */
   grids?: number[];
+  /** Where balconies hang on them: building, edge, window columns and floors as bits (MapBuilding), four by four. */
+  balconies?: number[];
   /** How low and how high each roof reaches over its walls, in RANGE_STEPs, pair by pair in the order of the roofs: it
    *  takes seconds to work out for a whole city. */
   ranges?: number[];

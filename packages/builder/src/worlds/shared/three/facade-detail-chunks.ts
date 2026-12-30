@@ -48,7 +48,7 @@ vec3 sampleWallSurface(
   // plaster, so a brown red is brick there already.
   if (houseWallKnown && facadeMode > 1.5 && facadeMode < 2.5) {
     bool church = style > 3.5 && style < 4.5;
-    bool brick = !frontStone && baseAlbedo.r > (church || frontPalace ? 1.15 : 1.42) * baseAlbedo.g && baseAlbedo.r < 0.75;
+    bool brick = frontSeen ? frontBrick : !frontStone && baseAlbedo.r > (church || frontPalace ? 1.15 : 1.42) * baseAlbedo.g && baseAlbedo.r < 0.75;
     bool cut = (frontStone && !frontPalace) || (!brick && church);
     layer = cut ? 1.0 : (brick ? 2.0 : 3.0); tile = cut ? 1.9 : (brick ? 1.45 : 2.4); bump = 0.36;
   }
