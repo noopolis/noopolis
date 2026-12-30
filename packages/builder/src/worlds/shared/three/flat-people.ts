@@ -54,7 +54,7 @@ class Resident {
 
   ready(): boolean {
     if (this.body?.ready() && this.warmState === "primed") return true;
-    if (performance.now() - this.requested > 15000) this.failed = true;
+    if (!this.body && performance.now() - this.requested > 15000) this.failed = true;
     return false;
   }
 
