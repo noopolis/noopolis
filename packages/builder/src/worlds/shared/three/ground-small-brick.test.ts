@@ -50,8 +50,10 @@ describe("the small bricks of Amsterdam", () => {
   });
 
   it("dull Dutch red cycle lanes in the detailed look only, leaving other looks and cities unchanged", () => {
-    expect(groundDetailedFragmentShader).toContain("if(dutch&&code>8.5&&code<9.5)return mix(grey,c,.34)*.68;");
-    expect(groundDetailedFragmentShader).toContain("WORN_CYCLE");
+    const smallBrickBlock = /vec3 streetColour\(vec3 c,float code\)\{\n#ifdef SMALL_BRICK([\s\S]*?)#endif/.exec(groundDetailedFragmentShader)?.[1] ?? "";
+    expect(smallBrickBlock).toContain("if(code>8.5&&code<9.5)return mix(grey,c,.34)*.68;");
+    expect(groundDetailedFragmentShader).toContain("#define WORN_CYCLE if(code>8.5&&code<9.5)");
+    expect(groundDetailedFragmentShader).not.toContain("dutch&&code>8.5");
     expect(groundFragmentShader).not.toContain("streetColour");
     expect(groundFragmentShader).not.toContain("WORN_CYCLE");
   });
