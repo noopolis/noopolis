@@ -92,11 +92,13 @@ function stageRows(input: BehaviorTrace, slice: ScreenplaySlice, follow?: readon
   if (slice.observableOnly && trace.body && trace.simSecondsPerTick) {
     const start = traceStart(trace), step = trace.simSecondsPerTick;
     const underway = indoorApproaches(trace).flatMap(r => r.windows);
+    const arrivals = trace.state.filter(e => e.kind === "arrive" && e.spot === "doorway");
     const last = new Map<string, BodySpan>();
     const show = (span: BodySpan, t: number, detail: string) => {
       const place = span.place || (span.activity === "walking" ? "en route" : "unknown");
       if (!inWindow(t, place)) return;
-      const at = [place, area(span.room, span.zone)].filter(Boolean).join("/");
+      const doorway = arrivals.some(e => e.agent === span.agent && e.place === place && e.t === t);
+      const at = [place, area(span.room, span.zone)].filter(Boolean).join("/") + (doorway ? " · arrival spot doorway" : "");
       const crossing = underway.some(w => w.agent === span.agent && w.t <= t && t < w.until);
       const state = crossing ? "destination shown during indoor travel" : span.sleeping ? "asleep" : span.activity || "no activity shown";
       const status = span.activity === "walking" && span.stationary ? ", no measured movement" + (span.navigation ? " (" + span.navigation + ")" : "") : "";
@@ -125,7 +127,7 @@ function stageRows(input: BehaviorTrace, slice: ScreenplaySlice, follow?: readon
     const order = s.seq ?? 0;
     if (s.initial) lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}${s.room ? "/" + area(s.room, s.spot) : ""}] *${s.agent} is ${s.kind === "sleep" ? "asleep" : "here"} as the run starts*` });
     else if (s.kind === "spot") lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/${s.room === "open room" && slice.observableOnly ? area(s.room, s.spot) : s.spot}] *${s.agent} walks to ${s.spot}${slice.observableOnly && s.travelSec ? " (" + s.travelSec + "s planned)" : ""}*` });
-    else if (s.kind === "arrive" && s.t !== startT) lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}] *${s.agent} arrives*` });
+    else if (s.kind === "arrive" && s.t !== startT) lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}] *${s.agent} arrives${slice.observableOnly && s.spot === "doorway" ? " at the doorway" : ""}*` });
     else if (s.kind === "go") lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: origin, text: `${s.clock} [${origin}] *${s.agent} leaves for ${s.place}*` });
     else if (s.kind === "encounter") {
       const verb = s.relation === "together" ? "walks alongside" : s.relation === "ahead" ? "walks just behind" : s.relation === "behind" ? "walks just ahead of" : s.relation === "passing" ? "passes" : "bumps into";
@@ -260,7 +262,9 @@ function stageRows(input: BehaviorTrace, slice: ScreenplaySlice, follow?: readon
     }).join(", ");
     const audience = sp.kind === "say" && sp.line ? "heard: " + (heard || "none recorded") : "";
     const meta = [tag, audience, sp.to ? `to ${sp.to}` : "", sp.sleepersPresent > 0 ? `${sp.sleepersPresent} asleep` : ""].filter(Boolean).join(", ");
-    rows.push({ ...(sp.kind === "say" && sp.line && { spokenId: sp.line }), participants: sp.kind === "phone" ? [sp.agent] : [sp.agent, sp.to ?? "", ...Object.keys(sp.heardBy ?? {})], t: sp.t, seq: sp.seq ?? 0, place: sp.place, text: `${sp.clock} [${sp.place}${sp.room ? "/" + area(sp.room, sp.zone) : ""}] ${sp.agent}${meta ? ` (${meta})` : ""}: "${sp.text}"` });
+    const location = slice.observableOnly && sp.kind === "say" && sp.spot === "doorway" && sp.room !== "doorway"
+      ? [sp.room, sp.spot].filter(Boolean).join(" · ") : area(sp.room, sp.zone);
+    rows.push({ ...(sp.kind === "say" && sp.line && { spokenId: sp.line }), participants: sp.kind === "phone" ? [sp.agent] : [sp.agent, sp.to ?? "", ...Object.keys(sp.heardBy ?? {})], t: sp.t, seq: sp.seq ?? 0, place: sp.place, text: `${sp.clock} [${sp.place}${location ? "/" + location : ""}] ${sp.agent}${meta ? ` (${meta})` : ""}: "${sp.text}"` });
   }
 
   return rows.sort((a, b) => a.t - b.t || a.seq - b.seq);

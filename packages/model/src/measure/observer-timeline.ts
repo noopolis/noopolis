@@ -208,6 +208,9 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
       r.agent + " · " + r.kind + " at " + r.place + " · " + r.reason
       + (r.expected && r.source !== "unknown" ? " · " + (r.partner || "event") + " " + r.expected : "")
       + (r.observed && r.source !== "unknown" ? " · frame " + r.observed : ""))),
+    ...review.homeArrivals.filter(r => r.residents !== "present" || r.interior).map(r => pair(r,
+      r.agent + " visited " + r.place + " · arrived at " + (r.spot ?? "unknown spot") + " · residents " + r.residents
+      + (r.interior ? " · moved toward " + r.interior.spot + " (residents " + r.interior.residents + ")" : " · no interior move recorded"))),
     ...review.visitorPauses.rows.filter(r => r.status === "observed" || r.status === "cutoff").map(r => pair(r,
       r.agent + " spoke at the door in " + r.place + " · " + r.seconds + "s to "
       + (r.next ? "next prompt (" + r.source + ")" : "recording end")
