@@ -128,3 +128,36 @@ it("resets the minute at a room or coverage change and excludes ambiguous double
   ] } });
   expect(auditBehavior({ ...run, households }).review.householdPairs[0]?.afterQuietMinute.map(w => w.t)).toEqual([106]);
 });
+
+function atDecision(events: Record<string, unknown>[], before = true, working = false) {
+  const prompt = { kind: "wake", agent: "p", text: "Choose.", visibleTasks: ["new", "old"] };
+  const run = buildBehaviorTrace({ simSecondsPerTick: 1, durationSec: 61, worldEvents: [
+    { tick: 0, kind: "arrive", agent: "p", place: "flat" },
+    ...(before ? [...events, prompt] : [prompt, ...events]).map(e => ({ tick: 60, ...e })),
+  ], body: { frames: 61, spans: [
+    span("p", 0, 61), { ...span("q", 0, 60, "flat", "bedroom", working ? "read book" : ""), taskId: working ? "old" : "" },
+    span("q", 60, 61, "flat", "dining"),
+  ] } });
+  return auditBehavior({ ...run, households }).review.householdPairs[0]?.afterQuietMinute;
+}
+
+it("checks whether a partner left or fell asleep before the decision within the same tick", () => {
+  for (const event of [
+    { agent: "q", kind: "spot", room: "dining", place: "flat" },
+    { agent: "q", kind: "go", place: "shop" }, { agent: "q", kind: "sleep" },
+    { agent: "p", kind: "spot", room: "dining", place: "flat" },
+  ]) {
+    expect(atDecision([event])).toEqual([]);
+    expect(atDecision([event], false)).toHaveLength(1);
+  }
+  expect(atDecision([{ agent: "q", kind: "spot", room: "bedroom", spot: "desk", place: "flat" }])).toHaveLength(1);
+});
+
+it("attributes only the partner's current work at the moment of the prompt", () => {
+  const end = { agent: "q", kind: "task_end", taskId: "old", status: "completed" };
+  const start = { agent: "q", kind: "used", durationSec: 10, taskId: "new", action: "write", prop: "poem" };
+  expect(atDecision([end], true, true)).toMatchObject([{ otherActivity: "", otherTaskShown: null }]);
+  expect(atDecision([end], false, true)).toMatchObject([{ otherActivity: "read book", otherTaskShown: true }]);
+  expect(atDecision([end, start], true, true)).toMatchObject([{ otherActivity: "write poem", otherTaskShown: true }]);
+  expect(atDecision([start, end], true, true)).toMatchObject([{ otherActivity: "write poem", otherTaskShown: true }]);
+});

@@ -1,5 +1,5 @@
 import { traceStart } from "./activity-evidence.ts";
-import type { BehaviorTrace, BodySpan } from "./behavior-types.ts";
+import type { BehaviorTrace, BodySpan, SenseEvent } from "./behavior-types.ts";
 import { formatClock } from "./trace-clock.ts";
 
 function location(span: BodySpan | undefined, home: string) {
@@ -85,6 +85,30 @@ function add(list: Visit[], from: number, until: number, room: string, active: b
   } else list.push({ from, until, room, withActivitySec: seconds });
 }
 
+/** Keep the previous position up to the observation, then apply earlier
+ * events in this tick. The final frame can already contain the response. */
+function atPrompt(trace: BehaviorTrace, w: SenseEvent, body: BodySpan | undefined) {
+  if (!body) return;
+  for (const e of trace.state) {
+    if (e.t !== w.t || e.agent !== body.agent || e.kind === "dwell") continue;
+    if (w.seq !== undefined && e.seq !== undefined && e.seq >= w.seq) continue;
+    if (e.kind !== "spot" || (e.place && e.place !== body.place) || e.room !== body.room) return;
+  }
+  let { taskId, activity } = body;
+  for (const task of trace.tasks ?? []) {
+    if (task.agent !== body.agent || task.t !== w.t) continue;
+    if (w.seq === undefined) return;
+    if (task.seq >= w.seq) continue;
+    if (task.kind === "start") {
+      taskId = task.taskId;
+      activity = task.label;
+    } else if (task.taskId === taskId) {
+      taskId = activity = "";
+    }
+  }
+  return { agent: body.agent, taskId, activity };
+}
+
 /** Decision prompts after at least a minute together in one room since
  * either person last started speaking. Previous frames describe the position
  * before this decision, even when it immediately ends the visit. Two people
@@ -110,14 +134,15 @@ function afterQuietMinute(trace: BehaviorTrace, first: string, second: string, v
     const earlier = Math.max(start + visit.from, latest?.t ?? start);
     if (w.t - earlier < 60) return [];
     const before = (id: string) => spans.find(b => b.agent === id && b.begin * step < offset && b.end * step >= offset);
-    const own = before(w.agent), other = before(w.agent === first ? second : first);
+    const own = atPrompt(trace, w, before(w.agent)), other = atPrompt(trace, w, before(w.agent === first ? second : first));
+    if (!own || !other) return [];
     const ownLine = spoken.find(e => e.t === w.t && e.agent === w.agent);
     const commands = trace.action.filter(e => e.t === w.t && e.agent === w.agent && e.ok && e.outcomeSource);
     return [{ earlier, t: w.t, clock: w.clock, agent: w.agent, room: visit.room, seconds: w.t - earlier,
-      activity: own?.activity ?? "", otherActivity: other?.activity ?? "",
-      otherTaskShown: w.promptRecorded && w.visibleTasks && other?.taskId ? w.visibleTasks.includes(other.taskId) : null,
+      activity: own.activity, otherActivity: other.activity,
+      otherTaskShown: w.promptRecorded && w.visibleTasks && other.taskId ? w.visibleTasks.includes(other.taskId) : null,
       heardLineCount: w.promptRecorded ? w.heardLines?.length ?? null : null, source: w.timing?.source ?? "unknown",
-      waited: commands.some(e => e.verb === "wait"), spoke: !!ownLine, addressedPartner: !!other && ownLine?.to === other.agent,
+      waited: commands.some(e => e.verb === "wait"), spoke: !!ownLine, addressedPartner: ownLine?.to === other.agent,
       simultaneous: !!ownLine && spoken.some(e => e.t === w.t && e.agent !== w.agent) }];
   });
 }
