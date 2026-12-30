@@ -3,6 +3,21 @@ import type { DynamicsInitializeContext, ReadonlyDynamicsJsonObject } from "simf
 import { test } from "vitest";
 import { createDynamicsProvider } from "../exports/composed/world/provider.mjs";
 
+// The composed host supplies these optional fields. simfile 0.0.3 predates their
+// declaration. Keep the base provider contract from the package for every other field.
+declare module "simfile/dynamics" {
+  interface DynamicsStepInput {
+    readonly world_context?: {
+      occupancy: Record<string, string[]>;
+      variables: Record<string, number>;
+      sim_time: number;
+    };
+  }
+  interface DynamicsProviderStepResult {
+    variable_updates?: Record<string, number>;
+  }
+}
+
 const context = (config: ReadonlyDynamicsJsonObject, seed = "almagro-e2e"): DynamicsInitializeContext => ({
   config,
   provenance: {
