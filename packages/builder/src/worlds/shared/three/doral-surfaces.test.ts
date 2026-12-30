@@ -83,3 +83,14 @@ test("the shaded lawn and fronds retain indirect daylight as exposure changes", 
     mat.dispose();
   }
 });
+
+test("the bed and cut blades lose direct sun together at dusk", () => {
+  for (const name of ["Arrival_BermudaLawn", "Arrival_BermudaLawnBlades"]) {
+    const mat = surface("doral-arrival-details", name);
+    const shader = { uniforms: {}, vertexShader: "", fragmentShader: "#include <dithering_fragment>" };
+    mat.onBeforeCompile(shader as Parameters<typeof mat.onBeforeCompile>[0], {} as Parameters<typeof mat.onBeforeCompile>[1]);
+    expect(shader.fragmentShader).toContain("smoothstep(.30, .92, uDoralSunStrength)");
+    expect(shader.fragmentShader).toContain("mowing");
+    mat.dispose();
+  }
+});
