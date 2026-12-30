@@ -1,3 +1,4 @@
+import { shelfSequence } from "./shelf-sequence.ts";
 import { passingHearing } from "./passing-hearing.ts";
 import { shoppingVariants } from "./shopping-variants.ts";
 import { beforeCheckout, shoppingFollowup } from "./shopping-followup.ts";
@@ -289,6 +290,7 @@ export function auditBehavior(input: BehaviorTrace) {
     review: { ...reviewOpportunities(trace), repeatShopping: repeatShopping(trace, itemHistory), afterMeals: afterMeals(trace, tasks, conversation.directed), indoorWalks: {
       ...indoorWalks(trace, conversation.directed), approaches, offers: offersDuringApproach(approaches, context) },
       lookups: turns.flatMap(r => r.reads ? [{ agent: r.agent, t: r.t, clock: r.clock, outcome: r.outcome, ...r.reads }] : []), decisionPauses: pauses, visitorPauses: visitorPauses(trace), mediaReferences: mediaReferences(trace, texts),
+      shelfSequence: shelfSequence(trace, conversation.prompts),
       shoppingVariants: shoppingVariants(trace, conversation.answerContext.verifiedReplies, available, checkout),
       beforeCheckout: beforeCheckout(available, checkout), shoppingFollowup: shoppingFollowup(trace, conversation.answerContext.verifiedReplies, available, checkout),
       outgoingMedia: outgoingMedia(trace, texts), shoppingRequests: shoppingRequests(trace, itemHistory, available),
