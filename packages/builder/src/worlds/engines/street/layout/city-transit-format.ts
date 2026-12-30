@@ -152,11 +152,7 @@ export type BakedPlacedStopEntry = readonly (string | number)[];
 export interface BakedPlacedStops {
   scale: number;
   cacheKey: string;
-  buildings: number;
-  ways: number;
-  rails: number;
-  trees: number;
-  outline: number;
+  fingerprint: string;
   stops: readonly (BakedPlacedStopEntry | null)[];
   entrances?: Readonly<Record<string, readonly number[]>> | undefined;
 }

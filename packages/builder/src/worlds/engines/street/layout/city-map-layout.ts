@@ -29,7 +29,7 @@ import { mapSites, stopGroups, type MapSite } from "./city-map-sites.ts";
 import { tramLine } from "./city-map-trams.ts";
 import { stopClearanceIndex, type PlacedStopBox } from "./city-stop-clearance.ts";
 import { placeStopOnMap, type PlacedStop } from "./city-stop-placement.ts";
-import { adoptRealTransitStops, packRealTransitStops, resolveRealTransitStops, type RealTransitPlacement, type RealTransitPlacementData } from "./city-stop-real.ts";
+import { adoptRealTransitStops, isOldStopsProject, packRealTransitStops, resolveRealTransitStops, type RealTransitPlacement, type RealTransitPlacementData } from "./city-stop-real.ts";
 import { cityTransit } from "./city-transit-data.ts";
 import { resolveCityTransit, routedHubIds } from "./city-transit-hubs.ts";
 import { cityOfProject, type City } from "./city-registry.ts";
@@ -86,14 +86,11 @@ export interface MapLayoutData {
 // What a worker hands the page: the layout, then each building's planned floors by place.
 export type MapLayoutPart = { layout: MapLayoutData } | { floors: Record<string, FootprintPlan> };
 
-// One layout per design on each thread: the layout preview, the drawn view and anything else on the page share it,
-// and with it each building's floors, planned once. The data it was assembled from stays as it was worked out.
 let kept: { key: string; data: MapLayoutData; layout: MapLayout } | undefined;
-// Nothing in a layout reads how a design's people run, so the session's seating (every body on the browser runtime)
-// keeps the layout the page laid out.
-const keyOf = (project: Society): string => JSON.stringify(project, (key, value: unknown) => key === "runtime" ? undefined : value);
-const keptFor = (project: Society): typeof kept =>
-  kept?.key === keyOf(project) && kept.layout.map === projectMap(project).map ? kept : undefined;
+const keyOf = (project: Society, oldStops = isOldStopsProject(project.id)): string =>
+  (oldStops ? "old:" : "") + JSON.stringify(project, (key, value: unknown) => key === "runtime" ? undefined : value);
+const keptFor = (project: Society, oldStops = isOldStopsProject(project.id)): typeof kept =>
+  kept?.key === keyOf(project, oldStops) && kept.layout.map === projectMap(project).map ? kept : undefined;
 
 /** The city a design runs on and its decoded map; throws for a design that is not on a real map. */
 export function projectMap(project: Society): { city: City; map: CityMap } {
@@ -101,17 +98,17 @@ export function projectMap(project: Society): { city: City; map: CityMap } {
   if (!city) throw Error(project.id + " is not laid out on a real city.");
   return { city, map: cityMapFor(city.id, project.mapArea) };
 }
-function laidOut(project: Society): NonNullable<typeof kept> {
-  const known = keptFor(project);
+function laidOut(project: Society, oldStops = isOldStopsProject(project.id)): NonNullable<typeof kept> {
+  const known = keptFor(project, oldStops);
   if (known) return known;
-  const { city, map } = projectMap(project), data = layOutMap(project, city, map);
-  return kept = { key: keyOf(project), data, layout: assemble(project, city, map, structuredClone(data)) };
+  const { city, map } = projectMap(project), data = layOutMap(project, city, map, oldStops);
+  return kept = { key: keyOf(project, oldStops), data, layout: assemble(project, city, map, structuredClone(data)) };
 }
 
 /** A design's layout: the one kept for it, or worked out here. */
-export const cityMapLayout = (project: Society): MapLayout => laidOut(project).layout;
+export const cityMapLayout = (project: Society, oldStops = isOldStopsProject(project.id)): MapLayout => laidOut(project, oldStops).layout;
 /** Whether this thread holds a design's layout, so building its scene lays nothing out. */
-export const cityMapLaidOut = (project: Society): boolean => !!keptFor(project);
+export const cityMapLaidOut = (project: Society, oldStops = isOldStopsProject(project.id)): boolean => !!keptFor(project, oldStops);
 const laidOutListeners = new Set<() => void>();
 /** Calls `listener` each time a worker's layout arrives; returns what stops it. */
 export function onMapLaidOut(listener: () => void): () => void {
@@ -120,31 +117,30 @@ export function onMapLaidOut(listener: () => void): () => void {
 }
 
 /** The parts of a design's layout as a worker hands them over: the layout, then the floors it takes longer to plan. */
-export function* cityMapLayoutParts(project: Society): Generator<MapLayoutPart> {
-  const { data, layout } = laidOut(project);
+export function* cityMapLayoutParts(project: Society, oldStops = isOldStopsProject(project.id)): Generator<MapLayoutPart> {
+  const { data, layout } = laidOut(project, oldStops);
   yield { layout: data };
   yield { floors: Object.fromEntries(layout.placed.flatMap(({ site, footprint }) => footprint ? [[site.place.id, footprint.plan()]] : [])) };
 }
 
 /** Keeps a part a worker worked out for a design: the layout, or its floors where nothing has planned them yet. */
-export function adoptMapLayoutPart(project: Society, part: MapLayoutPart): void {
+export function adoptMapLayoutPart(project: Society, part: MapLayoutPart, oldStops = isOldStopsProject(project.id)): void {
   if ("layout" in part) {
-    if (keptFor(project)) return;
-    // Its floors follow from the same worker: nothing plans them here meanwhile unless it must (opening a building),
-    // or they are long in coming.
+    if (keptFor(project, oldStops)) return;
     let arrived = (): void => {};
     const coming = new Promise<void>((done) => { arrived = done; setTimeout(done, FLOORS_WAIT); });
-    floorsComing = { key: keyOf(project), coming, arrived };
+    const k = keyOf(project, oldStops);
+    floorsComing = { key: k, coming, arrived };
     const { city, map } = projectMap(project);
-    kept = { key: keyOf(project), data: part.layout, layout: assemble(project, city, map, part.layout) };
+    kept = { key: k, data: part.layout, layout: assemble(project, city, map, part.layout) };
     for (const listener of laidOutListeners) listener();
     return;
   }
-  for (const { site, footprint } of keptFor(project)?.layout.placed ?? []) {
+  for (const { site, footprint } of keptFor(project, oldStops)?.layout.placed ?? []) {
     const plan = part.floors[site.place.id];
     if (plan) footprint?.adopt(plan);
   }
-  if (floorsComing?.key === keyOf(project)) {
+  if (floorsComing?.key === keyOf(project, oldStops)) {
     floorsComing.arrived();
     floorsComing = undefined;
   }
@@ -220,8 +216,7 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
 const greatHall = (room: StreetRoom, ancient = false): StreetRoom =>
   room.people.length && (room.type === undefined || room.type === "office") ? { ...room, type: "council", name: ancient ? "Curia Hall" : "Burgerzaal", share: 3 } : room;
 
-// The heavy part: sites, doors and networks, worked out from the map.
-function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
+function layOutMap(project: Society, city: City, map: CityMap, oldStops = false): MapLayoutData {
   const { places, flats } = mapHouseholds(project, city);
   const sites = mapSites(city, map, places.values(), (place) => place.group?.description ?? "", project.mapArea,
     (place) => place.group?.mapBuilding, (place) => place.group?.mapAt);
@@ -310,8 +305,8 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
     for (const hub of realTransit.hubs) if (activeHubs.has(hub.id)) pinWalk(hub.at);
     // A ferry pier is a walk terminal of its own: on a shore with no other door the pruned network still reaches it.
     for (const seed of ferrySeeds) { const pier = pinWalk(seed); if (pier) piers.push(pier.at); }
-    // Solve stop furniture and sidewalk waiting poses once here (on the worker) and pass them to the page.
-    realStops = packRealTransitStops(realTransit, RESIDENT_SCALE, resolveRealTransitStops(map, realTransit, RESIDENT_SCALE));
+    const placeDoors: Point2[] = placed.map((p) => [p.entrance[0], p.entrance[2]]);
+    realStops = packRealTransitStops(realTransit, RESIDENT_SCALE, resolveRealTransitStops(map, realTransit, RESIDENT_SCALE, oldStops, false, oldStops ? [] : placeDoors), oldStops);
   } else {
     trams = transport.tram ? tramLine(map, [...sites.values()], walks, walkPins) : null;
     const buses = transport.bus ? busStops(map, rideWays, [...sites.values()], walks, busDrives, walkPins, roadPins) : [];

@@ -85,6 +85,7 @@ function chooseWaitingSpot(
   form: StopForm,
   scale: number,
   canConnect?: (walkAt: Point2) => boolean,
+  strict = true,
 ): Point2 | undefined {
   const [cx, cz] = center, [nx, nz] = facing;
   const tx = nz, tz = -nx;
@@ -110,7 +111,7 @@ function chooseWaitingSpot(
           center,
         ];
   for (const p of candidates) {
-    if (!localPointBlocked(local, p[0], p[1], 0) && (!canConnect || canConnect(p))) return p;
+    if (!localPointBlocked(local, p[0], p[1], 0, 0, strict) && (!canConnect || canConnect(p))) return p;
   }
   return canConnect ? undefined : center;
 }
@@ -149,6 +150,7 @@ function searchForm(
   const startD = form === "entrance" ? 0 : req.mode === "subway" ? 0.35 : Math.max(0.65 + fp.frontV, baseMin - 0.45);
   const maxReach = STOP_MAX_BOARDING_REACH - 0.35;
 
+  const strict = !req.old;
   let best: Candidate | undefined;
   for (const sideIdx of [0, 1] as const) {
     const sign = sideIdx === 0 ? 1 : -1;
@@ -165,12 +167,12 @@ function searchForm(
         if (best && dist + sidePenalty - 0.6 >= best.score) break;
         const center: Point2 = [req.ride[0] + tx * u + ox * d, req.ride[1] + tz * u + oz * d];
         const box: PlacedStopBox = { id: req.id, center, facing, ...fp };
-        if (!localFootprintClear(local, box, placed)) continue;
-        const walkAt = chooseWaitingSpot(local, center, facing, form, req.scale, req.canConnect);
+        if (!localFootprintClear(local, box, placed, 0.02, 0.02, strict)) continue;
+        const walkAt = chooseWaitingSpot(local, center, facing, form, req.scale, req.canConnect, strict);
         if (!walkAt) continue;
 
         const treePen = localTreePenalty(local, center[0], center[1]);
-        const cycle = localOnCycleway(local, center[0], center[1]);
+        const cycle = !strict && localOnCycleway(local, center[0], center[1]);
         const crosses = localCrossesCorridor(local, center, req.ride, req.mode);
         let score = dist + sidePenalty + treePen;
         if (req.preferredWalk) score += Math.hypot(center[0] - req.preferredWalk[0], center[1] - req.preferredWalk[1]) * 0.6;
@@ -193,6 +195,7 @@ function searchRadialPole(
 ): Candidate | undefined {
   const fp = stopFootprint(req.mode, "pole", req.scale);
   const maxReach = STOP_MAX_BOARDING_REACH - 0.35;
+  const strict = !req.old;
   let best: Candidate | undefined;
   for (let r = 0.9; r <= maxReach; r += 0.4) {
     if (best && r >= best.score) break;
@@ -202,11 +205,11 @@ function searchRadialPole(
       const center: Point2 = [req.ride[0] + ox * r, req.ride[1] + oz * r];
       const facing: Point2 = [-ox, -oz];
       const box: PlacedStopBox = { id: req.id, center, facing, ...fp };
-      if (!localFootprintClear(local, box, placed)) continue;
-      const walkAt = chooseWaitingSpot(local, center, facing, "pole", req.scale, req.canConnect);
+      if (!localFootprintClear(local, box, placed, 0.02, 0.02, strict)) continue;
+      const walkAt = chooseWaitingSpot(local, center, facing, "pole", req.scale, req.canConnect, strict);
       if (!walkAt) continue;
       let score = r + localTreePenalty(local, center[0], center[1]);
-      if (localOnCycleway(local, center[0], center[1])) score += 0.8;
+      if (!strict && localOnCycleway(local, center[0], center[1])) score += 0.8;
       if (!best || score < best.score) best = { center, facing, walkAt, box, score, dist: r };
     }
   }
@@ -294,6 +297,7 @@ function hangOnWall(local: LocalObstacles, req: StopPlacementRequest, chosen: Ca
       if ((rx - center[0]) * facing[0] + (rz - center[1]) * facing[1] < dist * 0.4) continue;
       if (dist > Math.min(HANG_REACH, (best?.dist ?? Infinity) - 1e-6)) continue;
       const corners = [-fp.halfU, 0, fp.halfU].map((u): Point2 => [center[0] + tx * u + facing[0] * fp.frontV, center[1] + tz * u + facing[1] * fp.frontV]);
+      if (local.doors.some((d) => Math.hypot(center[0] - d[0], center[1] - d[1]) < 0.55)) continue;
       if (local.vehicles.some((vehicle) => corners.some(([x, z]) => inTheWay(vehicle, x, z, HANG_BESIDE)))) continue;
       // In sight of the stop: no other house between them.
       if ([0.1, 0.3, 0.5, 0.7, 0.9].some((t) => localInBuilding(local, corners[1]![0] + (rx - corners[1]![0]) * t, corners[1]![1] + (rz - corners[1]![1]) * t))) continue;

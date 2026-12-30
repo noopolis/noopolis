@@ -92,7 +92,7 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
   const warnings: string[] = [];
   const decisions: LiveDecision[] = structuredClone(project.liveDecisions || []);
   const behavior = projectBehavior(project, behaviors.preset);
-  const getStreets = liveStreets(project);
+  const getStreets = liveStreets(project, legacyOpening);
   const realTransit = !authored && hasCityTransitLines(project);
   let timing = { startMinute: world.variables?.local_minute?.initial ?? 0, ticks: 30 };
   if (worldOnly) {

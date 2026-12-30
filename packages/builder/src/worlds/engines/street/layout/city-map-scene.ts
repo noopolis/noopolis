@@ -6,6 +6,7 @@ import type { Society } from "@noopolis/model";
 import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { citySolids, type PlaceFrame, type SolidSpan } from "../../../shared/layout/index.ts";
 import { cityMapLayout } from "./city-map-layout.ts";
+import { isOldStopsProject } from "./city-stop-real.ts";
 import { homeSite } from "./city-map-home-shape.ts";
 import { withBuildingFinishes } from "./ancient-finishes.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
@@ -26,14 +27,14 @@ import type { Point2, Point3 } from "./street-path-types.ts";
 import type { StreetBounds, StreetBuilding, StreetDistrict, StreetScene, StreetSite } from "./street-scene.ts";
 import { furnishTransitInSteps } from "./street-transit-world.ts";
 
-export function cityMapScene(project: Society, furniture = true, includeDistricts = furniture, dressing?: StreetDressing, buildMesh = true): StreetScene {
-  return finishSteps(cityMapSceneInSteps(project, furniture, includeDistricts, dressing, buildMesh));
+export function cityMapScene(project: Society, furniture = true, includeDistricts = furniture, dressing?: StreetDressing, buildMesh = true, oldStops = isOldStopsProject(project.id)): StreetScene {
+  return finishSteps(cityMapSceneInSteps(project, furniture, includeDistricts, dressing, buildMesh, oldStops));
 }
 
 // The same scene in steps of a few places each, then the districts, then the transit furniture.
-export function* cityMapSceneInSteps(project: Society, furniture = true, includeDistricts = furniture, dressing?: StreetDressing, buildMesh = true):
+export function* cityMapSceneInSteps(project: Society, furniture = true, includeDistricts = furniture, dressing?: StreetDressing, buildMesh = true, oldStops = isOldStopsProject(project.id)):
   WorkSteps<StreetScene> {
-  const { map, districts, sites, placed, streetPaths, skip, landmarks, realStops, legacyStops } = cityMapLayout(project);
+  const { map, districts, sites, placed, streetPaths, skip, landmarks, realStops, legacyStops } = cityMapLayout(project, oldStops);
   const ancientCity = findCityById(map.city)?.definition.era === "ancient";
   const mesh = citySolids(), buildings = new Map<string, StreetBuilding>(), siteOf = new Map<string, StreetSite>();
   const culledSpans: SolidSpan[] = [];
@@ -180,7 +181,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
   if (includeDistricts) city.districtFootprints = footprints;
   if (!furniture) return city;
   yield;
-  return yield* furnishTransitInSteps(city, project, dressing, realStops, legacyStops);
+  return yield* furnishTransitInSteps(city, project, dressing, realStops, legacyStops, oldStops);
 }
 
 // A place up inside a landmark (a café in a tower's sphere) is named where it is: at the middle of its guests' floor.

@@ -3,11 +3,12 @@
 import { pointInRing, projectOnSegment } from "./city-map-plane.ts";
 import { RAIL_BALLAST_HALF, TRAM_BED_HALF } from "./city-map-way-width.ts";
 import {
-  STOP_BUILDING_CLEARANCE, STOP_CELL, STOP_CROSSING_CLEARANCE, STOP_MUTUAL_CLEARANCE, STOP_RAIL_CLEARANCE,
+  STOP_BARRIER_CLEARANCE, STOP_BUILDING_CLEARANCE, STOP_CELL, STOP_CROSSING_CLEARANCE, STOP_CYCLEWAY_CLEARANCE,
+  STOP_DOOR_CLEARANCE, STOP_MUTUAL_CLEARANCE, STOP_PARKED_CAR_CLEARANCE, STOP_RAIL_CLEARANCE,
   STOP_ROAD_CLEARANCE, STOP_TRAM_CLEARANCE, STOP_TREE_CLEARANCE, STOP_WATER_CLEARANCE, stopCellKey,
   type LocalObstacles, type PlacedStopBox,
 } from "./city-stop-clearance.ts";
-import { inTheWay } from "./city-stop-vehicle.ts";
+import { inTheWay, STOP_VEHICLE_CLEARANCE, type PassingVehicle } from "./city-stop-vehicle.ts";
 import type { MapRings } from "./city-map-data.ts";
 import type { Point2 } from "./street-path-types.ts";
 
@@ -30,13 +31,33 @@ function distToRing(x: number, z: number, ring: readonly Point2[]): number {
 /** True if `(x, z)` lies inside a building in `local`. */
 export const localInBuilding = (local: LocalObstacles, x: number, z: number): boolean => local.buildings.some(({ rings }) => inRings(rings, x, z));
 
-/** True if `(x, z)` violates any clearance in `local`; `beside` is the extra margin to buildings and passing vehicles. */
-export function localPointBlocked(local: LocalObstacles, x: number, z: number, extraMargin = 0, beside = extraMargin): boolean {
+/** True if `(x, z)` violates any clearance in `local`; `beside` is the extra margin to buildings and passing vehicles; `strict` blocks cycleways, barriers, doors and parked cars. */
+export function localPointBlocked(local: LocalObstacles, x: number, z: number, extraMargin = 0, beside = extraMargin, strict = true): boolean {
   const rClear = STOP_ROAD_CLEARANCE + extraMargin;
   for (const seg of local.roads) {
     const lim = seg.half + rClear;
     if (x < seg.minX - lim || x > seg.maxX + lim || z < seg.minZ - lim || z > seg.maxZ + lim) continue;
     if (projectOnSegment([x, z], seg.a, seg.b).distance < lim) return true;
+  }
+  if (strict) {
+    const cyClear = STOP_CYCLEWAY_CLEARANCE + extraMargin;
+    for (const seg of local.cycleways) {
+      const lim = seg.half + cyClear;
+      if (x < seg.minX - lim || x > seg.maxX + lim || z < seg.minZ - lim || z > seg.maxZ + lim) continue;
+      if (projectOnSegment([x, z], seg.a, seg.b).distance < lim) return true;
+    }
+    const barLim = STOP_BARRIER_CLEARANCE + extraMargin;
+    for (const seg of local.barriers) {
+      if (x < seg.minX - barLim || x > seg.maxX + barLim || z < seg.minZ - barLim || z > seg.maxZ + barLim) continue;
+      if (projectOnSegment([x, z], seg.a, seg.b).distance < barLim) return true;
+    }
+    const doorClear = STOP_DOOR_CLEARANCE + extraMargin, doorClear2 = doorClear * doorClear;
+    for (const d of local.doors) {
+      const dx = x - d[0], dz = z - d[1];
+      if (dx * dx + dz * dz < doorClear2) return true;
+    }
+    const carExtra = STOP_PARKED_CAR_CLEARANCE - STOP_VEHICLE_CLEARANCE + extraMargin;
+    if (local.parkedCars.some((c) => inTheWay(c, x, z, carExtra))) return true;
   }
   const tLim = TRAM_BED_HALF + STOP_TRAM_CLEARANCE + extraMargin;
   const hLim = RAIL_BALLAST_HALF + STOP_RAIL_CLEARANCE + extraMargin;
@@ -86,11 +107,23 @@ export function touchesPlacedStop(x: number, z: number, placed: readonly PlacedS
   return false;
 }
 
+/** Whether the upright box around a stop, which the traffic keeps its lanes away from (`sweptLaneClear`), lies beside the car lanes. */
+function boxClearOfLanes(lanes: readonly PassingVehicle[], { center: [cx, cz], facing: [nx, nz], halfU, frontV, backV }: PlacedStopBox): boolean {
+  const mid = (frontV - backV) / 2, deep = (frontV + backV) / 2, x = cx + nx * mid, z = cz + nz * mid;
+  const halfX = Math.abs(nz) * halfU + Math.abs(nx) * deep, halfZ = Math.abs(nx) * halfU + Math.abs(nz) * deep, steps = Math.ceil(Math.max(halfX, halfZ) / 0.2);
+  for (let i = -steps; i <= steps; i++) {
+    const u = halfX * i / steps, v = halfZ * i / steps;
+    for (const [px, pz] of [[x + u, z - halfZ], [x + u, z + halfZ], [x - halfX, z + v], [x + halfX, z + v]] as const)
+      if (lanes.some((lane) => inTheWay(lane, px, pz, 0.1 - STOP_VEHICLE_CLEARANCE))) return false;
+  }
+  return true;
+}
+
 /** Fast local OBB clearance check (allocation-free center and 4 corners first for immediate rejection). */
-export function localFootprintClear(local: LocalObstacles, box: PlacedStopBox, placed: readonly PlacedStopBox[], extraMargin = 0.02, beside = extraMargin): boolean {
+export function localFootprintClear(local: LocalObstacles, box: PlacedStopBox, placed: readonly PlacedStopBox[], extraMargin = 0.02, beside = extraMargin, strict = true): boolean {
   const [cx, cz] = box.center, [nx, nz] = box.facing;
   const blocked = (x: number, z: number): boolean =>
-    touchesPlacedStop(x, z, placed, STOP_MUTUAL_CLEARANCE) || localPointBlocked(local, x, z, extraMargin, beside);
+    touchesPlacedStop(x, z, placed, STOP_MUTUAL_CLEARANCE) || localPointBlocked(local, x, z, extraMargin, beside, strict);
   if (blocked(cx, cz)) return false;
   const fx = nx * box.frontV, fz = nz * box.frontV, bx = -nx * box.backV, bz = -nz * box.backV;
   const ux = nz * box.halfU, uz = -nx * box.halfU;
@@ -106,12 +139,12 @@ export function localFootprintClear(local: LocalObstacles, box: PlacedStopBox, p
     const v = -box.backV + ((box.backV + box.frontV) * iv) / vSteps, svx = nx * v, svz = nz * v;
     if (blocked(cx + svx - ux, cz + svz - uz) || blocked(cx + svx + ux, cz + svz + uz)) return false;
   }
-  return true;
+  return !strict || !local.lanes?.length || boxClearOfLanes(local.lanes, box);
 }
 
 export function localOnCycleway(local: LocalObstacles, x: number, z: number): boolean {
   for (const seg of local.cycleways) {
-    const lim = seg.half + 0.08;
+    const lim = seg.half + STOP_CYCLEWAY_CLEARANCE;
     if (x < seg.minX - lim || x > seg.maxX + lim || z < seg.minZ - lim || z > seg.maxZ + lim) continue;
     if (projectOnSegment([x, z], seg.a, seg.b).distance < lim) return true;
   }

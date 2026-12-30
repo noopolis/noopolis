@@ -93,19 +93,37 @@ export const provideStreetData = ({ city, text, paged }: OfflineStreetData): voi
   else provideCityMapFiles(city, text);
 };
 
+import { cityMapFor } from "./city-map-crop.ts";
+import { RESIDENT_SCALE } from "./city-map-levels.ts";
+import { isOldStopsProject, OLD_STOPS_EVENT, recordedPosesUseOldStops, setOldStopsProject } from "./city-stop-real.ts";
+import { resolveCityTransit } from "./city-transit-hubs.ts";
+export { isOldStopsProject, OLD_STOPS_EVENT, setOldStopsProject };
+
+/** True when recorded `transitStopPoses` from a saved session match the pre-clearance stop coordinates of older builds. */
+export function sessionUsesOldStops(
+  project: Society,
+  recordedPoses: Readonly<Record<string, Readonly<Record<string, readonly number[]>>>> | undefined,
+): boolean {
+  const network = resolveCityTransit(project);
+  if (!network || !recordedPoses) return false;
+  const city = mapped(project);
+  if (!city || !cityMapLoaded(city)) return false;
+  return recordedPosesUseOldStops(cityMapFor(city, project.mapArea), network, RESIDENT_SCALE, recordedPoses);
+}
+
 // A real-map layout takes a few hundred milliseconds to work out, so a page has a worker work it out in parts and
 // keeps them: `streetLayoutParts` on the worker (after loadStreetData), `adoptStreetLayoutPart` on the page with each.
 export type StreetLayoutPart = MapLayoutPart;
 /** Whether the design's layout is worth working out on a worker: a real-map world this thread has not laid out. */
-export const streetLayoutHeavy = (project: Society): boolean => {
+export const streetLayoutHeavy = (project: Society, oldStops = isOldStopsProject(project.id)): boolean => {
   const city = mapped(project);
-  return !!city && !(cityMapLoaded(city) && cityMapLaidOut(project));
+  return !!city && !(cityMapLoaded(city) && cityMapLaidOut(project, oldStops));
 };
-export const streetLayoutParts = (project: Society): Iterable<StreetLayoutPart> => mapped(project) ? cityMapLayoutParts(project) : [];
-export const adoptStreetLayoutPart = (project: Society, part: StreetLayoutPart): void => adoptMapLayoutPart(project, part);
+export const streetLayoutParts = (project: Society, oldStops = isOldStopsProject(project.id)): Iterable<StreetLayoutPart> => mapped(project) ? cityMapLayoutParts(project, oldStops) : [];
+export const adoptStreetLayoutPart = (project: Society, part: StreetLayoutPart, oldStops = isOldStopsProject(project.id)): void => adoptMapLayoutPart(project, part, oldStops);
 
 // One compilation sees one immutable placement of doors, curbs, bays and roads.
-export function streetContext(project: Society): StreetContextReader {
+export function streetContext(project: Society, oldStops = isOldStopsProject(project.id)): StreetContextReader {
   let map: StreetContext | null | undefined;
   return () => {
     if (map !== undefined) return map;
@@ -114,7 +132,7 @@ export function streetContext(project: Society): StreetContextReader {
     const build = streetSceneModel(sceneLayout(project));
     map = null;
     if (build) {
-      const city = cityOfLayout(sceneLayout(project)) ? cityMapScene(project, true, false, undefined, false) : build(project, true, false);
+      const city = cityOfLayout(sceneLayout(project)) ? cityMapScene(project, true, false, undefined, false, oldStops) : build(project, true, false);
       map = { city, router: crowdRouter(city.streetRouter || createStreetRouter(city)),
         locate: streetLocator(city, project, streetNavigation(city, project).resolve) };
     }
