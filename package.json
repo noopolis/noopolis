@@ -32,6 +32,7 @@
     "eval:meals": "node packages/model/scripts/interaction-controls/meals.ts",
     "eval:requests": "node packages/model/scripts/interaction-controls/requests.ts",
     "eval:reuse": "node packages/model/scripts/interaction-controls/reuse.ts",
+    "eval:rhythm": "node packages/model/scripts/interaction-controls/rhythm.ts",
     "eval:turns": "node packages/model/scripts/interaction-controls/turns.ts",
     "eval:controls": "node packages/model/scripts/interaction-controls.ts",
     "test:focus": "node scripts/test-focus.ts",

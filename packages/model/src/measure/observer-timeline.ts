@@ -92,6 +92,9 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
   });
   const review = audit.review;
   const pairs = [
+    ...c.rhythm.dense.map(r => pair(r, r.room + " · five starts in " + (r.t - r.earlier) + "s · " + r.speakers + " speakers"
+      + (r.measuredOverlap ? " · recorded overlap" : r.measuredOverlap === null && r.estimatedOverlap ? " · estimated overlap" : ""))),
+    ...c.rhythm.regular.map(r => pair(r, r.room + " · four equal intervals of " + (r.t - r.earlier) / 4 + "s between starts")),
     ...audit.embodiment.stalls.flatMap(r => r.hold ? [pair({ earlier: r.hold.from, t: r.hold.from + r.hold.seconds - (step ?? 1) },
       r.agent + " stopped " + r.hold.seconds + "s toward " + r.destination + " · " + (r.hold.reason || "reason unknown"))] : []),
     ...audit.checkout.attempts.flatMap(r => r.firstPick === null ? [] : [pair({ earlier: r.firstPick, t: r.t },

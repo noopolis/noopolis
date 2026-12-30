@@ -1,3 +1,4 @@
+import { speechRhythm } from "./speech-rhythm.ts";
 import { groceryMentions, receivedCosts } from "./errand-evidence.ts";
 import { mediaReferences } from "./media-references.ts";
 import { questionWindows } from "./question-windows.ts";
@@ -136,6 +137,7 @@ export function conversationEvidence(trace: BehaviorTrace) {
   const segments = timed.map(s => ({
     ...(s.line && { id: s.line }),
     room: [s.place, s.room || s.spot].join("/"), speaker: s.agent, start: s.t, words: s.words,
+    ...(s.estimatedSpeechSec !== undefined && { estimatedSpeechSec: s.estimatedSpeechSec }),
     ...(s.endSec !== undefined && { end: s.endSec }),
   }));
   const prompts = promptEvidence(trace);
@@ -152,7 +154,7 @@ export function conversationEvidence(trace: BehaviorTrace) {
   const directed = addressedDelivery(trace, prompts);
   const signed = switches.flatMap(s => s.gap === undefined ? [] : [s.gap]);
   return {
-    prompts, duringTasks: taskConversation(trace, prompts),
+    prompts, rhythm: speechRhythm(segments, trace.simSecondsPerTick ?? null), duringTasks: taskConversation(trace, prompts),
     lengthProfiles: compareTurnLengths(segments.filter(s => s.words > 0), step),
     ...speechContinuity(trace), reciprocal: reciprocalTurns(trace),
     utterances: spoken.length, missingLocation: spoken.length - timed.length,
