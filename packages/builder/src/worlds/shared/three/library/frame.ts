@@ -5,7 +5,7 @@ import type { ProfileLook } from "../../../core/index.ts";
 import type { PeopleData } from "./pack.ts";
 
 /** On a bike whose saddle is high or low, behind the box of a cargo bike, or on a scooter. */
-export type Ride = "ride" | "ridelow" | "ridebox" | "scooter";
+export type Ride = "ride" | "ridelow" | "upright" | "uprightlow" | "ridebox" | "scooter";
 export type Act = "stand" | "walk" | "talk" | "listen" | "phone" | "sit" | "type" | Ride;
 
 export interface Figure {
