@@ -24,6 +24,7 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     ...(decisions.reconsidered ? [`  Decisions prompted to reconsider speech after an action failed: ${decisions.reconsidered}`] : []),
     `  Body frames ${activity.frames ?? "unknown"}/${activity.expectedFrames ?? "unknown"} | tasks ${JSON.stringify(activity.outcomes)} | refusals ${actions.refused.length} (${actions.inferred} inferred outcomes)`,
     ...(activity.timing.choice || activity.timing.remaining ? [`  Activity durations ${JSON.stringify(activity.timing)}`] : []),
+    ...activity.meals.opportunities.map(r => `  ${r.clock} ${r.agent} idle near ${r.firstEater} eating for ${r.observedSec}s · ${r.status} · ${r.visibleTaskSec !== null ? "shown in " + r.visibleTaskSec + "s" : r.firstPromptSec !== null ? "next prompt in " + r.firstPromptSec + "s" : r.sameTickPrompt ? "same-tick prompt" : "no prompt"}`),
     ...(activity.meals.intervals.length ? [`  Shared eating ${activity.meals.sharedSec}s in the same room, ${activity.meals.allPresentEatingSec}s with everyone present eating`] : []),
     ...(actions.recovery.eligible ? [
       `  Over ${actions.recovery.thresholdSec}s without a new prompt after refusal ${actions.recovery.delayed.length}/${actions.recovery.evaluable} evaluable | ${actions.recovery.unknownAtThreshold} cut off before threshold`,

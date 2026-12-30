@@ -13,7 +13,65 @@ it("counts exact simultaneous eating without summing people, bridging a gap or a
   const meals = sharedMeals(t);
   expect(meals.sharedSec).toBe(50);
   expect(meals.allPresentEatingSec).toBe(40);
+  expect(meals.pairs).toEqual([
+    { place: "flat", room: "kitchen", first: "a", second: "b", seconds: 45 },
+    { place: "flat", room: "kitchen", first: "a", second: "c", seconds: 10 },
+    { place: "flat", room: "kitchen", first: "b", second: "c", seconds: 5 },
+  ]);
   expect(meals.intervals.find(i => i.eaters.length === 3)?.seconds).toBe(5);
   expect(meals.intervals.every(i => !i.eaters.includes("visitor"))).toBe(true);
   expect(sharedMeals({ ...t, body: { frames: 0, spans: [] } }).intervals).toEqual([]);
+});
+
+const span = (agent: string, begin: number, end: number, activity = "", rest?: Partial<BodySpan>): BodySpan =>
+  ({ agent, begin, end, place: "flat", room: "kitchen", activity, sleeping: false, taskId: activity ? agent : "", ...rest });
+const event = (tick: number, kind: string, more: Record<string, unknown> = {}) =>
+  ({ tick, kind, agent: "guest", place: "flat", room: "kitchen", ...more });
+const meal = (spans: BodySpan[], worldEvents: ReturnType<typeof event>[] = [], durationSec = 100) => {
+  const t = buildBehaviorTrace({ worldEvents: [event(0, "arrive"), ...worldEvents], durationSec, simSecondsPerTick: 5 });
+  t.body = { frames: Math.ceil(durationSec / 5), spans };
+  return sharedMeals(t);
+};
+const household = [span("a", 0, 4), span("a", 4, 12, "eat table"), span("a", 12, 20),
+  span("b", 0, 6, "cook"), span("b", 6, 13, "eat table"), span("b", 13, 20)];
+const line = event(3, "say", { agent: "a", text: "It's ready!", line: "L", estimatedSpeechSec: 5 });
+const heard = event(4, "heard", { line: "L", band: "clear" });
+
+it("distinguishes a missed opportunity from a choice to eat later, with heard speech and actual presentation separate", () => {
+  const guests = [...household, span("guest", 0, 7), span("guest", 7, 14), span("guest", 14, 20, "eat")];
+  const admitted = [event(2, "verb", { verb: "wait", ok: true }), line, heard];
+  const late = event(14, "wake", { heardLines: ["L"], text: "That was earlier." });
+  const result = meal(guests, [...admitted, late]).opportunities;
+  expect(result[0]).toMatchObject({ t: 20, observedSec: 45, beganEatingSec: 50, firstPromptSec: null,
+    status: "meal-ended", wait: true, lastEatingSecAgo: null, heard: [{ line: "L", presented: false }] });
+  expect(result.filter(r => r.agent === "guest")).toHaveLength(1);
+  expect(result.find(r => r.agent === "a")?.lastEatingSecAgo).toBe(10);
+  const seen = event(5, "wake", { visibleTasks: ["a"], heardLines: ["L"], text: "A is using the table to eat. A said: “It's ready!”" });
+  expect(meal(guests, [...admitted, seen]).opportunities[0]).toMatchObject({ status: "meal-ended",
+    firstPromptSec: 5, visibleTaskSec: 5, visibilityRecorded: true, heard: [{ line: "L", presented: true }] });
+  expect(meal(guests, [event(4, "wake", { visibleTasks: [], text: "Quiet." })]).opportunities[0])
+    .toMatchObject({ firstPromptSec: null, sameTickPrompt: true, visibilityRecorded: true, visibleTaskSec: null });
+  const wrong = event(5, "wake", { visibleTasks: ["b"], text: "Different task" });
+  expect(meal(guests, [wrong]).opportunities[0]).toMatchObject({ firstPromptSec: 5, visibleTaskSec: null });
+});
+
+it("does not manufacture opportunities while asleep, working, across areas, on entry or on missing onset", () => {
+  const others = [span("s", 0, 20, "", { sleeping: true }), span("r", 0, 20, "read book"),
+    span("busy", 0, 20, "", { taskId: "job" }), span("elsewhere", 0, 20, "", { zone: "bedroom" }),
+    span("new", 4, 20), span("unknown", 0, 3), span("unknown", 4, 20)];
+  expect(meal([...household, ...others]).opportunities).toEqual([]);
+  expect(meal([span("a", 0, 12, "eat"), span("guest", 0, 20)]).opportunities).toEqual([]);
+  expect(meal([span("a", 0, 1), span("a", 4, 12, "eat"), span("guest", 0, 20)]).opportunities).toEqual([]);
+});
+
+it("clips partial frames, gaps and departures and can see the prompt on the tick that led to joining", () => {
+  const guest = span("guest", 0, 6);
+  const wake = event(6, "wake", { text: "A is using the table to eat.", visibleTasks: ["a"] });
+  const trial = (s: BodySpan, sec = 100) => meal([...household, guest, s], [wake], sec).opportunities[0];
+  expect(trial(span("guest", 6, 20, "eat"))).toMatchObject({ firstPromptSec: 10, visibleTaskSec: 10, status: "joined" });
+  expect(trial(span("guest", 7, 20, "eat"))).toMatchObject({ firstPromptSec: null, beganEatingSec: null, status: "gap" });
+  expect(trial(span("guest", 6, 20, "", { room: "bathroom" }))).toMatchObject({ observedSec: 10, status: "left" });
+  expect(trial(span("guest", 6, 20, "read book"))).toMatchObject({ observedSec: 10, status: "occupied" });
+  expect(trial(span("guest", 6, 20), 37)).toMatchObject({ observedSec: 17, status: "recording-ended" });
+  expect(meal(household, [], 37).sharedSec).toBe(7);
 });

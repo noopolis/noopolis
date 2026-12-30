@@ -17,14 +17,14 @@ export const EXCLUSIVE = new Set(["kettle", "stove", "shower", "sewing table", "
 /** An observer can see occupied equipment in the same room, without seeing another person's plan. */
 export function visibleWork(active: ReadonlyMap<string, HomeTask>, id: string, place: string | undefined, room: string | undefined,
   nameOf: (who: string) => string, now: number) {
-  const exclusive = new Set<string>(), notes: string[] = [];
+  const exclusive = new Set<string>(), entries: { taskId: string; text: string }[] = [];
   for (const task of active.values()) {
     if (!room || !place || task.room !== room || task.place !== place || task.agent === id) continue;
     const busy = EXCLUSIVE.has(task.prop);
     if (busy) exclusive.add(task.prop);
     const remaining = Math.max(1, Math.ceil((task.startedSec + task.durationSec - now) / 10)) * 10;
-    notes.push(`${nameOf(task.agent)} is using the ${task.prop} to ${task.action}.`
-      + (busy ? ` It is occupied for about ${remaining}s. You can wait for the ${task.prop}.` : ""));
+    entries.push({ taskId: task.taskId, text: `${nameOf(task.agent)} is using the ${task.prop} to ${task.action}.`
+      + (busy ? ` It is occupied for about ${remaining}s. You can wait for the ${task.prop}.` : "") });
   }
-  return { exclusive, notes };
+  return { exclusive, entries, notes: entries.map(e => e.text) };
 }

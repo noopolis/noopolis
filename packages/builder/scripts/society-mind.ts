@@ -21,7 +21,7 @@ import { createSleepBridge } from "./society-sleep-bridge.ts";
 import { createAutonomy } from "./society-autonomy.ts";
 import { clockSec, createCompanionSync, holdNote, resolveFollowTarget } from "./society-companions.ts";
 import { observeTaskEnd, type HomeActionEvent } from "./society-tasks.ts";
-import { sensedSituation, turnOutcome } from "./society-turn-evidence.ts";
+import { logWake, sensedSituation, turnOutcome } from "./society-turn-evidence.ts";
 import { hasPhone, type TextObserver } from "./society-phone.ts";
 import { verbTools, type SaidManner } from "./society-verbs.ts";
 import { atNames, createWorld, worldPlace } from "./society-world.ts";
@@ -269,7 +269,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       });
       const presented = await autonomy.enrichWake(spec, parts, cast(spec.id), healthText, componentLines, coalaMemories, news.phoneLines);
       const ask = autonomy.formatDeltaWake(spec, parts, healthText, options.models[spec.id]?.source === "endpoint");
-      world.log("wake", { agent: spec.id, beat: at, text: ask, heardLines: presented.map(e => e.line) });
+      logWake(world, spec.id, at, ask, presented);
       decided.delete(spec.id);
       wakeSnap.set(spec.id, { place: here.place, simSec: view.simTimeSec });
       const beforeRecord = world.record.length;

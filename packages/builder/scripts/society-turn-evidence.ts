@@ -5,6 +5,12 @@ import { hasPhone } from "./society-phone.ts";
 import type { HeardLine } from "./society-world-types.ts";
 import type { World, WorldEntry } from "./society-world.ts";
 
+/** A sight line is not a receipt. Only count a task cue actually included in this decision. */
+export function logWake(world: World, agent: string, beat: number, text: string, presented: readonly HeardLine[]) {
+  const visibleTasks = world.workInSight(agent).entries.filter(e => text.includes(e.text)).map(e => e.taskId);
+  world.log("wake", { agent, beat, text, heardLines: presented.map(e => e.line), visibleTasks });
+}
+
 export const REVIEW_SPEECH = "Nothing said or sent yet. An earlier action in this request failed. Check its result and decide again.";
 
 export const VERBS = ["read", "say", "go", "leave", "wait", "use", "hand", "take"] as const;

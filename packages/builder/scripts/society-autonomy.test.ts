@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { wakeParts } from "@noopolis/model";
 import { createSleepBridge } from "./society-sleep-bridge.ts";
+import { logWake } from "./society-turn-evidence.ts";
 import { useThing } from "./society-use.ts";
 import { physicalContext, recentExperience } from "./society-continuity.ts";
 import { mind, setup } from "./society-autonomy-fixture.ts";
@@ -340,4 +341,16 @@ it("can notice a third person joining a meal without interrupting a reader or en
   view.simTimeSec = 36;
   expect(autonomy.selectWakes(1, new Set()).map(a => a.id)).toEqual(["diego"]);
   expect(autonomy.tasks.current("diego")?.action).toBe("eat");
+});
+
+it("only records a bystander's visual task cue if rendered for them", () => {
+  const { autonomy, world } = setup();
+  for (const id of ["alma", "lucia"]) world.of(id).spot = "kitchen";
+  autonomy.startTask("alma", "eat", 180, 0, { taskId: "breakfast", prop: "table", place: "flat", room: "kitchen" });
+  const cue = world.workInSight("lucia").notes.join(" ");
+  expect(cue).toContain("table to eat");
+  logWake(world, "lucia", 1, cue, []);
+  logWake(world, "lucia", 2, "Only a name", []);
+  logWake(world, "nico", 3, cue, []);
+  expect(world.record.filter(e => e.kind === "wake").map(e => e.visibleTasks)).toEqual([["breakfast"], [], []]);
 });

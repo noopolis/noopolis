@@ -278,6 +278,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       sense.push({
         t: seconds, seq, clock, agent, place: evPlace, room: parsedRoom,
         ...(typeof ev.text === "string" && { promptRecorded: true }),
+        ...(Array.isArray(ev.visibleTasks) && { visibleTasks: ev.visibleTasks.map(str).filter(Boolean) }),
         ...(Array.isArray(ev.heardLines) && { heardLines: ev.heardLines.map(str).filter(Boolean) }),
         ...(finite(ev.beat) && { beat: ev.beat }),
         seenPeopleCount: parsedPeople.total, sameRoomAwake: parsedPeople.sameRoomAwake, sleepersPresent: parsedPeople.sleepers,
