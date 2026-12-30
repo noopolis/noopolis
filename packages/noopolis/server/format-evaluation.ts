@@ -122,6 +122,8 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
       p.agent + " " + (p.finished ? "finished " + p.finished + ", next prompt " + (p.prompt ?? "unseen") + ", next speech " + (p.spoken ?? "unseen") : p.status)).join(" · ")}`),
     ...review.taskMentions.slice(0, 5).map(r => `    ${r.clock} ${r.agent} mentioned ${r.activity} — ${r.attempts.map(a => a.start + " " + a.status + " " + (a.terminal ?? "")).join(", ") || "no related task in " + r.observedAfterSec + "s"}`),
     ...review.repeatedPreparation.slice(0, 3).map(r => `    ${r.clock} ${r.agent} completed ${r.label} again after ${r.priorAt}${r.interveningPurchaseOrReceipt ? " with new items" : ""}`),
+    ...review.returnedItems.pairs.flatMap(r => r.later.filter(l => l.start).map(l =>
+      `    ${l.clock} ${r.agent} mentions starting after returning ${r.item} to ${r.to} at ${r.clock}${r.itemId ? "" : " (label only)"}${l.correction ? " · possible correction at " + l.response?.clock : ""}`)),
     ...review.speechAfterRefusal.slice(0, 5).map(r => `    ${r.clock} ${r.agent} spoke after failed ${r.verb} ${r.item}${r.to ? " to " + r.to : ""} in the same turn — ${r.text.slice(0, 120)}`),
     ...review.pickupHistory.slice(0, 3).map(r => `    ${r.clock} ${r.place} — ${r.attempts} failed pickups in ${r.durationSec}s across labels [${r.names.join(", ")}] · ${r.next ? r.next.clock + " " + r.next.agent + " " + r.next.kind + " " + r.next.item : "no later handling seen within 30m or cutoff"}`),
     ...review.taskRepetition.routines.flatMap(r => r.next ? [

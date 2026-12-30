@@ -167,6 +167,9 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
     ...audit.transfers.handling.groups.map(r => pair(r, r.agent + " · " + r.moves.length + " pickups or deposits at one recorded time"
       + (r.surfaces.length > 1 ? " · " + r.surfaces.length + " named surfaces" : "")
       + (r.sameObject ? " · same object picked up and put down" : ""))),
+    ...review.returnedItems.pairs.flatMap(r => r.later.map(l => pair({ earlier: r.t, t: l.response?.t ?? l.t },
+      r.agent + " spoke to " + r.to + " after handing back " + r.item + (r.itemId ? "" : " (same label)")
+      + (l.correction ? " · possible correction about starting" : "") + (l.both === true ? " · prior words in prompt" : "")))),
     ...audit.transfers.portable.choices.map(r => pair(r, r.agent + " at " + r.at + " took " + r.item + " from "
       + r.selected + " · also available on " + r.alternatives.join(", "))),
     ...audit.texts.timing.pendingSpeech.map(r => pair(r, r.agent + " spoke while composing a text to " + r.to

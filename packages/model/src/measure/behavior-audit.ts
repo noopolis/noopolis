@@ -1,3 +1,4 @@
+import { returnedItems } from "./returned-items.ts";
 import { homeArrivals } from "./home-arrivals.ts";
 import { speechSegments } from "./middle-sensitivity.ts";
 import { indoorApproaches, offersDuringApproach } from "./indoor-approaches.ts";
@@ -285,7 +286,7 @@ export function auditBehavior(input: BehaviorTrace) {
       counterReceipts: counterReceipts(trace), checkoutWindows: checkoutWindows(trace, checkout), groceryMentions: groceryMentions(trace, itemHistory, transfers, available),
       homeArrivals: homeArrivals(trace), households: householdPresence(trace), householdPairs: householdPairs(trace, approaches), rooms: roomCrossings(trace), publicSound: publicSound(trace, tasks),
       doorstepAccounts: doorstepAccounts(trace, transfers), receivedCosts: receivedCosts(trace, itemHistory, transfers, checkout),
-      handoffContext: context, fixtures: fixtureOverlap(trace, tasks),
+      handoffContext: context, returnedItems: returnedItems(trace, transfers, conversation.prompts), fixtures: fixtureOverlap(trace, tasks),
       itemRequests: itemRequests(trace, transfers, conversation.directed) },
     texts, checkout,
     transfers, storage: storageEvidence(trace), portions: portionEvidence(trace), itemHistory,
