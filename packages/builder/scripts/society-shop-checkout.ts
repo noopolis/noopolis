@@ -1,5 +1,5 @@
 import { CASH, CREDIT_CARD, DEBIT_CARD, findItem, moveMoney, nextPaymentNumber, openAccount, paymentId, tillOf, type Item } from "@noopolis/model";
-import type { ShopWorldLike, ShopPlaceLike, ShopFloor, ShopActed } from "./society-shop-browse.ts";
+import type { ShopWorldLike, ShopPlaceLike, ShopFloor, ShopActed } from "./society-shop-types.ts";
 
 export const shopName = (text: string): string => text.trim().toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/^the\s+/, "").replace(/\s+/g, " ");
 

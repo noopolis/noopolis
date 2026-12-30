@@ -1,17 +1,17 @@
 import type { AgentState } from "./society-world-types.ts";
-import type { WorldPlace } from "./society-world.ts";
+import type { MindPlace } from "./society-bodies.ts";
 
 const wantsDoor = (goal: string) => /^(?:the )?(?:bathroom|toilet|baño)(?: door)?(?: to (?:be |become )?(?:open|free|available))?$/iu.test(goal.trim());
 
 /** Register an interest only after a real refusal and a deliberate wait. A
  * conversation, departure, sleep or change of goal can supersede that wait. */
 export function bathroomAccess(
-  state: ReadonlyMap<string, AgentState>, placeOf: (id: string) => WorldPlace | undefined,
+  state: ReadonlyMap<string, AgentState>, placeOf: (id: string) => MindPlace | undefined,
   roomOf: (id: string) => string | undefined, sleeping: (id: string) => boolean,
   wake: (id: string, why: string) => void, seconds: () => number,
 ) {
-  const visitors = new Map<string, { home: WorldPlace; at: number; waiting: boolean }>();
-  const occupied = (home: WorldPlace, id: string) => {
+  const visitors = new Map<string, { home: MindPlace; at: number; waiting: boolean }>();
+  const occupied = (home: MindPlace, id: string) => {
     for (const other of state.keys()) {
       if (other !== id && placeOf(other) === home && roomOf(other) === "bathroom" && !sleeping(other)) return true;
     }

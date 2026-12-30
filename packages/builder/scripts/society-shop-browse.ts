@@ -1,43 +1,10 @@
 // Decoupled supermarket & grocery floor state: epistemic fog-of-war (shoppers only see the section they walk to),
 // multiple brands/prices/stock/limits per aisle, moved-shelf discovery, baskets, and till settlement.
-import type { Account, Item, ItemSpec, PlaceSetup } from "@noopolis/model";
 import { basketTotal, shopName as norm } from "./society-shop-checkout.ts";
 export { basketTotal, basketHoldingText, payBasketAtTill } from "./society-shop-checkout.ts";
 import type { DecisionTargets } from "./chat-decision.ts";
-import type { PlaceKind } from "./society-bodies.ts";
-import type { AgentState } from "./society-world-types.ts";
-
-export interface ShopPlaceLike { id: string; name: string; kind: PlaceKind; label: string; setup: PlaceSetup }
-export interface ShopWorldLike {
-  inSight?(id: string, other: string): boolean;
-  sleeping?(id: string): boolean;
-  pruneOffers?(): void;
-  state?: ReadonlyMap<string, unknown>;
-  of(id: string): AgentState;
-  nameOf(id: string): string;
-  accounts: Map<string, Account>;
-  record: readonly ({ kind: string } & Record<string, unknown>)[];
-  newId(label: string): string;
-  madeItem(spec: ItemSpec, id: string): Item;
-  addItem(id: string, item: Item): void;
-  log(kind: string, fields: Record<string, unknown>): void;
-  notify(id: string, text: string): void;
-}
-export type ShopActed = (agent: string, text: string) => void;
-
-export interface ShelfItem {
-  id: string; category: string; brand: string; label: string; price: number; stock: number;
-  limit?: number; movedFrom?: string; availableFromMinute?: number; note?: string;
-}
-
-export interface ShopSection { id: string; name: string; aliases: readonly string[]; xy: readonly [number, number]; items: ShelfItem[] }
-
-export interface ShopHold { id: string; forName: string; item: ShelfItem; note?: string; collected?: boolean }
-export interface BasketItem { sectionId: string; item: ShelfItem; qty: number; reserved?: boolean; hold?: ShopHold }
-
-export interface ShopFloor { placeId: string; sections: ShopSection[]; holds: ShopHold[]; baskets: Map<string, BasketItem[]> }
-
-
+import type { BasketItem, ShelfItem, ShopFloor, ShopHold, ShopPlaceLike, ShopSection } from "./society-shop-types.ts";
+export type { BasketItem, ShelfItem, ShopActed, ShopFloor, ShopHold, ShopPlaceLike, ShopSection, ShopWorldLike } from "./society-shop-types.ts";
 
 /** True for grocery/supermarket shops that support aisle-by-aisle browsing (leaves cafés/counters unchanged). */
 export function isBrowseableShop(place: ShopPlaceLike | undefined): boolean {
