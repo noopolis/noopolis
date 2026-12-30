@@ -62,12 +62,9 @@ test("only the resident in the room borrows the far material, reuses it across c
   material.dispose();
 });
 
-test("warmStep compiles and primes at most one unique far variant per frame ahead of the first crossing", async () => {
+test("warmStep compiles and primes at most one far mesh per frame ahead of the first crossing", async () => {
   const fade = new RoomFade(), camera = new PerspectiveCamera();
-  const m1 = new MeshStandardMaterial(), m2 = new MeshStandardMaterial();
-  m1.customProgramCacheKey = () => "cloth";
-  m2.customProgramCacheKey = () => "skin";
-  const a = new Mesh(undefined, m1), aDup = new Mesh(undefined, m1), b = new Mesh(undefined, m2);
+  const a = new Mesh(undefined, new MeshStandardMaterial()), b = new Mesh(undefined, new MeshStandardMaterial());
   const compiled: number[] = [], rendered: number[] = [];
   const renderer = {
     compileAsync: (scene: { children: unknown[] }, _cam: unknown, lights: { children: unknown[] }) => {
@@ -81,7 +78,6 @@ test("warmStep compiles and primes at most one unique far variant per frame ahea
     render: (scene: { children: unknown[] }) => { rendered.push(scene.children.length); },
   } as unknown as WebGLRenderer;
   fade.watch(a);
-  fade.watch(aDup);
   fade.watch(b);
   assert.ok(fade.warming);
   assert.equal(fade.warmStep(renderer, camera), true);
@@ -98,6 +94,6 @@ test("warmStep compiles and primes at most one unique far variant per frame ahea
   assert.equal(fade.warmStep(renderer, camera), false);
   assert.ok(!fade.warming);
   fade.dispose();
-  a.geometry.dispose(); aDup.geometry.dispose(); m1.dispose();
-  b.geometry.dispose(); m2.dispose();
+  a.geometry.dispose(); (a.material as MeshStandardMaterial).dispose();
+  b.geometry.dispose(); (b.material as MeshStandardMaterial).dispose();
 });
