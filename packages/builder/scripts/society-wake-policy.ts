@@ -1,3 +1,22 @@
+import { spokenWords } from "@noopolis/model";
+import { hash } from "./society-bodies.ts";
+
+/** An estimated speaking interval, never a recorded end. Keep it separate from actual clock observations.
+ * One deterministic pace per voice plus modest variation per phrase, centered on the development recordings. */
+export function speechTiming(seed: string, speaker: string, text: string, nowSec: number) {
+  const pace = 2.85 + (hash(seed + "/voice/" + speaker) % 90) / 100 + (hash(text) % 41 - 20) / 100;
+  const estimatedSpeechSec = Math.max(1, Math.round(spokenWords(text) / pace));
+  return { estimatedSpeechSec, untilSec: nowSec + estimatedSpeechSec };
+}
+
+/** Hearing the end of a sentence costs time. A brief acknowledgement can come on the next beat. */
+export function speechAttention(reason: string, heard: { text: string; untilSec?: number } | undefined, now: number, h: number) {
+  if (heard?.untilSec === undefined || !/^(?:heard|called)/.test(reason)) return undefined;
+  const greeting = /^(?:good (?:morning|evening)|morning|hello|hi|hey)\b/i.test(heard.text);
+  const pause = reason === "heard" ? h % 4 : h % 5 === 0 ? 1 : 0;
+  return Math.max(greeting ? 3 : 1, heard.untilSec - now + pause);
+}
+
 export function reactionSeconds(reason: string, priority: number, greeting: boolean, h: number): number {
     const [minSec, maxSec] = greeting ? [2, 6] : /^(?:bumped into |walking with |.+ is (?:heading (?:out|downstairs)|waiting downstairs) to )/i.test(reason)
       ? [2, 5]

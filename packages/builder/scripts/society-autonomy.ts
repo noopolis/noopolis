@@ -1,6 +1,6 @@
 import { audibleFor } from "./society-turn-evidence.ts";
 import { createTasks, type HomeTask, type TaskObserver } from "./society-tasks.ts";
-import { reactionSeconds } from "./society-wake-policy.ts";
+import { reactionSeconds, speechAttention } from "./society-wake-policy.ts";
 // Pure decoupled sensory perception, organic wake rhythm, and associative memory for autonomous LLM bodies.
 // Zero turn orchestration or topic scripting: agents wake on physical stimuli (hearing, arrivals, phone calls,
 // health, schedule legs, or their own staggered rhythm) and freely choose to act, speak, or stay quiet (`wait`).
@@ -103,7 +103,7 @@ export function createAutonomy(options: AutonomyOptions) {
     if (priority <= 1 && (view.simRate ?? 1) >= FAST_FORWARD_RATE) return;
     const now = nowSec(atBeat);
     const h = hash(seed + "/lag/" + id + "/" + atBeat + "/" + reason);
-    const targetSec = reactionSeconds(reason, priority, greeting, h);
+    const targetSec = speechAttention(reason, world.of(id).heard.at(-1), now, h) ?? reactionSeconds(reason, priority, greeting, h);
     const next: WakeSignal = { priority, reason, readySec: now + targetSec };
     const prev = signals.get(id);
     if (!prev || next.priority > prev.priority || (next.priority === prev.priority && next.readySec < prev.readySec)) {
@@ -163,6 +163,9 @@ export function createAutonomy(options: AutonomyOptions) {
       const here = view.where(spec.id);
       if (world.sleeping(spec.id)) { nextOrganicSec.delete(spec.id); continue; }
       if (busy.has(spec.id)) continue;
+      const me = world.of(spec.id);
+      // An earlier alarm can be ready during a sentence. Keep physical tasks running independently.
+      if ((me.said.at(-1)?.untilSec ?? 0) > now || me.heard.some(e => !e.read && e.band !== "gist" && (e.untilSec ?? 0) > now)) continue;
       const walked = world.seconds() - (world.roomWalks.get(spec.id) ?? -Infinity);
       if (walked >= 0 && walked <= 10) continue;
       checkScheduleLegs(spec, at);
@@ -239,9 +242,9 @@ export function createAutonomy(options: AutonomyOptions) {
     const compactCast = parts.people.length ? castText.replace(/\s*With you at [\s\S]*$/, "").trim() : castText;
     parts.where = [parts.where, compactCast, doing, healthText].filter(Boolean).join(" ");
 
-    const { unread, selected } = audibleFor(world, spec.id, view.minute);
+    const { selected } = audibleFor(world, spec.id, view.minute);
     const heardLines = selected.map((entry) =>
-      (entry.speaker ?? entry.who) + (entry.band === "partial" ? " (partly heard)" : "") + " said: “" + entry.text + "”");
+      ((view.minute - entry.minute + 1440) % 1440 > 1 || entry.place !== here.place ? "Earlier, " : "") + (entry.speaker ?? entry.who) + (entry.band === "partial" ? " (partly heard)" : "") + " said: “" + entry.text + "”");
     // 2. Direct incoming text messages: deliver unread texts sent before this tick (preventing 0s same-tick reply races).
     const phoneLines: string[] = [];
     const currentTick = view.tick ?? 0;
@@ -326,7 +329,7 @@ export function createAutonomy(options: AutonomyOptions) {
 
     const existing = parts.news.filter((item) =>
       !/\b(?:line(?:s)? heard|notice(?:s)?|post(?:s)? on |message(?:s)? to your phone)\b/i.test(item)
-      && !heardLines.some((line) => item.includes(line)));
+      && !selected.some(entry => item.includes("said: “" + entry.text + "”")));
     const remainingRead = me.heard.some(e => !e.read && e.band === "gist");
     const extraRead = remainingRead ? ["You heard faint talk nearby. Use read."] : [];
     const sleepBlock = typeof sleepOrLines === "string" ? (sleepOrLines ? [sleepOrLines] : []) : [...sleepOrLines].filter(Boolean);
@@ -335,7 +338,7 @@ export function createAutonomy(options: AutonomyOptions) {
     const memBlock = allMems.length ? ["Comes to mind: " + allMems.join(" | ")] : [];
     const actHint = !heardLines.length && !phoneLines.length && spec.body !== "llm" && here.activity ? ["Activity: " + activityPhrase(here.activity) + "."] : [];
     parts.news = [tasks.description(spec.id, nowSec(0)), ...sleepBlock, ...presenceNotes, ...heardLines, ...phoneLines, ...postLines, ...signLines, ...existing, ...extraRead, ...memBlock, ...actHint].filter(Boolean);
-    for (const entry of unread) entry.read = true;
+    for (const entry of selected) entry.read = true;
     return selected;
   };
 

@@ -147,7 +147,7 @@ export function isTerminalRound(messages: readonly ChatMessage[]): boolean {
     if (name === "leave" && /^You (?:step out|get off)/.test(text)) return true;
     if (name === "go" && /^(?:On the way to |You ride on|You walk to |You walk into )/.test(text)) return true;
     if (name === "use" && /^(?:Paid \$|You (?:start to |boil|make|cook|heat|check|get|wash|brush|take|sleep|nap|lie|read|watch|turn|rest|use|write|sew|hem|draw|sketch|eat|unpack|drink|sit|pour|put reserved|set aside))/i.test(text)) return true;
-    if (name === "take" && /^You (?:put |take )/i.test(text)) return true;
+    if (name === "take" && /^You (?:put |start to pour |pour cup )/i.test(text)) return true;
   }
   return false;
 }
@@ -167,6 +167,7 @@ export function serializeTurnCalls<T extends { name: string; arguments: Record<s
       break;
     }
     if (call.name === "say") {
+      if (spoke) continue;
       out.push(call);
       spoke = true;
       continue;
@@ -243,14 +244,7 @@ export function endpointComplete(baseUrl: string, key: string, model: string, se
     if (calls.length) return { text, calls: fastClose ? serializeTurnCalls(calls) : calls, ...usage };
     // On the closing turn no tool runs, but a model that still writes a call block must not speak it as its line.
     const parsed = parseToolCalls(text, request.tools.map((tool) => tool.function.name), turn);
-    if (fastClose && rounds === 0 && !parsed.calls.length && tools.some((t) => t.function.name === "say")) {
-      const lastUser = [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
-      const hasPeer = /^People:\s*(?!none\b)/mi.test(lastUser) || /\b(?:passing on|passing in|said:\s*[“"])/i.test(lastUser);
-      const quoted = /["“]([^"”\n]{2,240})["”]/.exec(parsed.text)?.[1]?.trim();
-      if (hasPeer && quoted) {
-        return { text: "", calls: [{ id: "call-" + turn + "-say", name: "say", arguments: { text: quoted } }], ...usage };
-      }
-    }
+    // Free-form text can contain private deliberation and quotations. Only a requested tool can speak aloud.
     const finalCalls = fastClose ? serializeTurnCalls(parsed.calls) : parsed.calls;
     return { ...(tools.length ? { text: parsed.text, calls: finalCalls } : { text: parsed.text, calls: [] }), ...usage };
   };

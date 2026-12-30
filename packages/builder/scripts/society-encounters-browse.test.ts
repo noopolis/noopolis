@@ -262,11 +262,20 @@ describe("shared kitchen", () => {
     const things = world.wakeInput("nico", extra).things.join();
     expect(things).toContain("kettle (hot — Lucía Vega made mate 2m ago): pour cup");
     expect(things).not.toContain("boil water");
-    for (const action of ["pour", "pour cup", "pour mate", "pour coffee", "pour tea"]) {
+    for (const action of ["pour", "pour cup", "pour mate"]) {
       expect(await call("nico", "use", { thing: "kettle", action })).toBe("You pour cup at the kettle.");
+    }
+    for (const action of ["pour coffee", "pour tea"]) {
+      expect(await call("nico", "use", { thing: "kettle", action })).toContain("The kettle has mate");
     }
     expect(world.homeProps.kettleNote("home-vega", clock.minute + 13)).toContain("15m ago");
     expect(world.homeProps.kettleNote("home-vega", clock.minute + 14)).toBeUndefined();
+    expect(await call("lucia", "take", { item: "mate" })).toContain("pour cup");
+    expect(world.of("lucia").items.some(i => i.label === "cup of mate" && i.use === "drink")).toBe(true);
+    expect(await call("lucia", "use", { thing: "kettle", action: "pour cup" })).toContain("no hot drink");
+    expect(await call("lucia", "hand", { item: "mate", to: "@nico" })).toContain("hold out");
+    expect(await call("nico", "take", { item: "mate" })).toContain("from Lucía");
+    expect(world.record.filter(e => e.kind === "take").at(-1)?.transferId).toBe(world.record.find(e => e.kind === "hand")?.transferId);
   });
 
   it("gates unpacking on carried goods in perception, grammar and execution", async () => {
@@ -353,4 +362,26 @@ it("keeps companions in earshot on a shared route without live proximity samples
   where["lucia"] = { moving: true, to: "dia-market", nearby: [] };
   world.walkWith("lucia", "dia-market", ["rosa"]);
   expect(await call("lucia", "say", { text: "Ready?" })).toContain("Rosa");
+});
+
+it("lets the resident see and collect an exact doorway deposit from the same room, once", async () => {
+  const { world, where, call } = shopFixture();
+  where["lucia"] = { place: "home-rosa", moving: false };
+  where["rosa"] = { place: "home-rosa", moving: false };
+  world.of("lucia").spot = "doorway";
+  world.of("rosa").spot = "bedroom";
+  const milk = { id: "test", kind: "goods" as const, count: 1, label: "Whole milk" };
+  world.addItem("lucia", milk);
+  expect(await call("lucia", "hand", { item: "milk", to: "door" })).toContain("at the doorway");
+  expect(world.targets("rosa").fields["take.item"]).not.toContain("Whole milk");
+  expect(await call("rosa", "take", { item: "milk" })).toContain("Nothing like");
+  world.of("rosa").spot = "living room";
+  expect(world.wakeInput("rosa", { reach: [], posts: [], messages: 0 }).things.join(" ")).toContain("Whole milk at the doorway");
+  expect(world.targets("rosa").fields["take.item"]).toContain("Whole milk");
+  expect(await call("rosa", "take", { item: "milk" })).toContain("You take the Whole milk");
+  const deposit = world.record.find(e => e.kind === "leave-item");
+  expect(deposit?.transferId).toBeTruthy();
+  expect(world.record.find(e => e.kind === "take")?.transferId).toBe(deposit?.transferId);
+  expect(await call("rosa", "take", { item: "milk" })).toContain("Nothing like");
+  expect(world.of("rosa").items.filter(item => item.label === milk.label)).toHaveLength(1);
 });

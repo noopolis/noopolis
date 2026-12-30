@@ -106,7 +106,6 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
   const pendingBlocked = new Map<string, string>();
   const pendingNightmare = new Set<string>();
   const pendingTexts = new Map<string, string[]>();
-
   const actions = new Map<string, string[]>(), dialog = new Map<string, string[]>();
   const remember = (id: string, text: string): void => {
     actions.set(id, [...(actions.get(id) ?? []), view.time + " " + text.slice(0, 140)].slice(-6));
@@ -143,8 +142,8 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
     const homeId = place?.kind === "home" ? place.id : undefined;
     const text = (thing + " " + action).toLowerCase();
     if (cfg.interoception) {
-      if (/\b(?:eat|snack)\b/.test(action)) intero.noteEat(agentId, /\bsnack\b/.test(text) ? 0.45 : 0.75);
-      if (/\b(?:drink|pour cup)\b/.test(action)) intero.noteDrink(agentId, /\b(?:mate|coffee|tea)\b/.test(text));
+      if (action === "eat") intero.noteEat(agentId, /\bsnack\b/.test(text) ? 0.45 : 0.75);
+      if (action === "drink") intero.noteDrink(agentId, /\b(?:mate|coffee|tea)\b/.test(text));
     }
     if (homeId && /unpack/i.test(action)) {
       const me = w.of(agentId);
@@ -153,7 +152,7 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
         if (cfg.pantry) pantry.restock(homeId, goods.map((g) => ({ label: g.label, count: g.count })));
         me.items = me.items.filter((i) => !isGroceryItem(i));
       }
-    } else if (cfg.pantry && homeId) pantry.consume(homeId, text);
+    }
   };
 
   const onArrive = (agentId: string, placeId: string, placeName: string): void => {
@@ -390,7 +389,8 @@ export function createCognitionBridge(options: CognitionBridgeOptions) {
   };
 
   return {
-    featuresOf,
+    featuresOf, finishPantry: pantry.settle,
+    reservePantry: (id: string, home: string, action: string, task: string) => featuresOf(id).pantry ? pantry.reserve(home, action, task) : undefined,
     systemHint: (spec: AgentMindSpec): string => getPsychePlugin(featuresOf(spec.id).psyche).systemHint(spec, styleOf(spec.id)),
     dreamFraming: (spec: AgentMindSpec): string => getPsychePlugin(featuresOf(spec.id).psyche).dreamFraming(spec),
     inspectPantry: (id: string, home: string) => featuresOf(id).pantry ? pantry.contents(home) : "",

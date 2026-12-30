@@ -57,5 +57,5 @@ export {
 export { activityEvidence, awakeIdleGaps, bodyRecorder } from "./activity-evidence.ts";
 export type { BodyRecord, BodySpan, TaskEvent } from "./behavior-types.ts";
 export { compareOnsets } from "./onset-comparison.ts";
-export { speakerSwitches, summarizeTiming, timingDistance, type SpeechInterval, type SpeakerSwitch } from "./conversation-timing.ts";
+export { speakerSwitches, spokenWords, summarizeTiming, timingDistance, type SpeechInterval, type SpeakerSwitch } from "./conversation-timing.ts";
 export { auditBehavior, conversationEvidence, decisionEvidence, questionDelivery, type BehaviorAudit } from "./behavior-audit.ts";

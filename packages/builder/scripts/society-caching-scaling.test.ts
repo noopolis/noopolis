@@ -7,7 +7,7 @@ import { councilSystem, deliberate, HELD_BACK, HELD_BACK_TEACHER } from "./socie
 import { COUNCIL_CADENCE, shouldConveneCouncil } from "./society-council-gate.ts";
 import { lineRecords } from "./society-lines.ts";
 import { modelCallFields } from "./society-model-calls.ts";
-import { compactTools, endpointComplete, parseEndpointUsage } from "./society-models.ts";
+import { compactTools, endpointComplete, parseEndpointUsage, serializeTurnCalls } from "./society-models.ts";
 import { societyModule } from "./society-payload.ts";
 import { createTalkBridge, inFlight } from "./society-talk-bridge.ts";
 import { roomTalk } from "./society-talk.ts";
@@ -321,4 +321,18 @@ describe("prompt prefix caching, cache telemetry, selective councils, and 24h sc
     expect(dreamSystems[0]).toBe(dreamSystems[2]);
     expect(dreamSystems[1]).toBe(dreamSystems[3]);
   });
+});
+
+it("never promotes unstructured quotes to speech and sends only one line per model turn", async () => {
+  const content = 'I could tell her "I dislike this" but I decide to say nothing.';
+  const send = async () => new Response(JSON.stringify({ choices: [{ message: { content } }] }));
+  const complete = endpointComplete("https://example.invalid", "", "fixture", send, { fastClose: true });
+  const response = await complete({
+    messages: [{ role: "user", content: "People: a neighbor." }],
+    tools: [{ type: "function", function: { name: "say", description: "Speak", parameters: {} } }],
+  });
+  expect(response.calls).toEqual([]);
+  const spoken = { name: "say", arguments: { text: "Hello." } };
+  const move = { name: "go", arguments: { to: "kitchen" } };
+  expect(serializeTurnCalls([spoken, { name: "say", arguments: { text: "Bye." } }, move])).toEqual([spoken, move]);
 });

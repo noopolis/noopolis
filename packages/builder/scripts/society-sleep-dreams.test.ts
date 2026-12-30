@@ -182,7 +182,11 @@ describe("circadian sleep physiology, arousal, habits, and Jungian dreaming", ()
 
     const wakeKitchen = wakeParts(world.wakeInput("mara", { reach: [], posts: [], messages: 0 }));
     expect(wakeKitchen.things.some((t) => t.startsWith("kettle:"))).toBe(true);
+    const initialCaffeine = sleep.stateOf("mara")!.caffeineUntilMin;
     expect(await call("use", { thing: "kettle", action: "make mate" })).toContain("make mate");
+    expect(await call("use", { thing: "kettle", action: "pour cup" })).toContain("pour cup");
+    expect(sleep.stateOf("mara")!.caffeineUntilMin).toBe(initialCaffeine);
+    expect(await call("use", { thing: "cup of mate", action: "drink" })).toContain("drink");
     expect(sleep.stateOf("mara")!.caffeineUntilMin).toBeGreaterThan(23 * 60 + 10);
 
     await call("go", { to: "bedroom" });

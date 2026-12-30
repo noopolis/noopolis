@@ -17,7 +17,7 @@ const ACT_ROOM: Readonly<Record<string, HomeRoom>> = {
 export function resolveHomeRoom(input: string): HomeRoom | undefined {
   const clean = input.trim().toLowerCase().replace(/^the\s+/, "").replace(/\s+/g, " ");
   if (clean === "kitchen" || clean === "cocina" || clean === "kitchen table" || clean === "dining table") return "kitchen";
-  if (["balcony", "balcony door", "window", "sewing table", "sewing machine"].includes(clean)) return "living room";
+  if (["balcony", "balcony door", "window", "sewing table", "sewing machine", "door", "doorway", "front door", "doormat", "entrance"].includes(clean)) return "living room";
   if (clean === "living room" || clean === "living" || clean === "sofa") return "living room";
   if (clean === "bedroom" || clean === "bed" || clean === "dormitorio") return "bedroom";
   if (clean === "bathroom" || clean === "bath" || clean === "toilet" || clean === "baño") return "bathroom";
@@ -37,6 +37,16 @@ export function homeRoomOf(placeKind: PlaceKind | undefined, spot?: string, acti
     if (/kitchen|cocina|dining|table|stove|fridge|sink/.test(s)) return "kitchen";
   }
   return activity ? ACT_ROOM[activity] : undefined;
+}
+
+/** At home, the doorway and the sofa are locations within the same room. Shops still require an exact spot. */
+export function withinReach(
+  entry: { place: string; spot?: string | undefined }, placeId: string | undefined,
+  spot: string | undefined, room: string | undefined,
+) {
+  if (entry.place !== placeId) return false;
+  if (entry.spot && room) return homeRoomOf("home", entry.spot) === room || entry.spot === spot;
+  return (entry.spot ?? "") === (spot ?? "");
 }
 
 /** Other rooms inside a home that an agent can walk into using `go`. */
@@ -94,14 +104,22 @@ export const isGroceryItem = (item: { kind: string; label: string; use?: string 
   item.kind === "goods" && !item.use && GROCERY_RE.test(item.label);
 
 export function createHomePropMemory() {
-  const kettles = new Map<string, { action: string; by: string; minute: number }>();
+  const kettles = new Map<string, { action: string; by: string; minute: number; cups: number }>();
   return {
     record(placeId: string, prop: string, action: string, by: string, minute: number) {
-      if (prop === "kettle" && action !== "pour cup") kettles.set(placeId, { action, by, minute });
+      if (prop === "kettle" && action !== "pour cup") kettles.set(placeId, { action, by, minute, cups: 4 });
+    },
+    drink(placeId: string) {
+      const last = kettles.get(placeId);
+      return last?.cups ? last.action.replace(/^make /, "").replace("boil water", "hot water") : undefined;
+    },
+    pour(placeId: string) {
+      const last = kettles.get(placeId);
+      if (last && last.cups > 0) last.cups--;
     },
     kettleNote(placeId: string, nowMinute: number): string | undefined {
       const last = kettles.get(placeId);
-      if (!last) return undefined;
+      if (!last?.cups) return undefined;
       const age = nowMinute - last.minute;
       if (age < 0 || age > 15) return undefined;
       const action = last.action.replace(/^make /, "made ").replace(/^boil /, "boiled ");
@@ -127,7 +145,7 @@ export function homeRoomThings(room: string | undefined, opts?: PropContext): st
 export function homeRoomPropTargets(room: string | undefined, opts?: PropContext): Record<string, string[]> {
   if (!room || !(room in HOME_ROOM_PROPS)) return {};
   return Object.fromEntries(HOME_ROOM_PROPS[room as HomeRoom].filter((prop) => propAvailable(prop.label, opts?.context)).map((prop) => {
-    const actions = prop.actions.filter((a) => a !== "unpack groceries" || opts?.hasGoods === true);
+    const actions = prop.actions.filter(a => (a !== "unpack groceries" || opts?.hasGoods === true) && (a !== "pour cup" || !!opts?.kettleNote));
     if (prop.label === "kettle" && opts?.kettleNote) return [prop.label, ["pour cup", ...actions.filter((a) => a !== "pour cup" && a !== "boil water")]];
     return [prop.label, actions];
   }));
@@ -166,7 +184,7 @@ export function matchHomeProp(room: string | undefined, thingName: string, said:
     ?? (foundSpec.caffeine && /^(mate|coffee|tea)$/.test(wantAct) ? "make " + wantAct : undefined);
   if (action === "unpack groceries" && opts?.hasGoods === false) return { ok: false, text: "You aren't carrying any groceries to unpack." };
   if (!action) {
-    return { ok: false, text: "The " + foundSpec.label + " can: " + homeRoomPropTargets(foundRoom, opts)[foundSpec.label]!.join(", ") + "." };
+    return { ok: false, text: "The " + foundSpec.label + " can: " + (homeRoomPropTargets(foundRoom, opts)[foundSpec.label] ?? []).join(", ") + "." };
   }
   const sleep = foundSpec.sleep && (action === "sleep" || action === "nap") ? action : undefined;
   const verbText = action === "sleep" ? "gets into bed to sleep"

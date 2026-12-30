@@ -1,5 +1,6 @@
 import { findItem, readItemRef, removeItem, type Item } from "@noopolis/model";
 import { collectHold, holdsForAgent, pickShelfItem, resolveShopSection, returnBasketItem } from "./society-shop-browse.ts";
+import { withinReach } from "./society-home-rooms.ts";
 import type { World } from "./society-world.ts";
 
 interface HandoffOptions {
@@ -19,11 +20,12 @@ export function carriedItem(items: readonly Item[], label: string): Item | undef
   return matches.length === 1 ? matches[0] : undefined;
 }
 
-export function handoffTools(options: HandoffOptions, agentId: string, str: (params: object, key: string) => string) {
+export function handoffTools(options: HandoffOptions, agentId: string, str: (params: object, key: string) => string, pour?: () => string) {
   const { world } = options, who = world.who, me = () => world.of(agentId);
   type Handler = (params: Record<string, string>) => string;
   const hand: Handler = (params) => {
       const toRaw = str(params, "to");
+      const transferId = "transfer-" + (world.record.length + 1);
       const place = world.placeOf(agentId);
       const shop = world.shopFloor(place);
       if (shop && /^(?:shelf|back|rack|aisle)$/i.test(toRaw)) {
@@ -37,15 +39,19 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       const ref = readItemRef(str(params, "item"));
       const held = carriedItem(me().items, ref.label);
       if (ref.count < 1 || !held || held.count < ref.count) return "You do not hold " + str(params, "item") + ".";
-      if (place && (!toRaw || /^(?:here|door|doormat|mat|floor|table|counter|landing|outside)$/i.test(toRaw))) {
+      if (place && (!toRaw || /^(?:here|door|doorway|front door|doormat|mat|floor|table|counter|landing|outside)$/i.test(toRaw))) {
+        const door = place.kind === "home" && /^(?:door|doorway|front door|doormat|mat|landing|outside)$/i.test(toRaw);
+        const room = world.roomOf(agentId);
+        if (door && room && room !== "living room") return "Go to the living room to reach the front door first.";
         const item = { ...held, count: ref.count };
         me().items = removeItem(me().items, held.label, ref.count).items;
-        const dropSpot = place.kind === "home" && /^(?:door|doormat|mat|landing|outside)$/i.test(toRaw) ? "doorway" : me().spot;
-        world.left = [...world.left, { place: place.id, spot: dropSpot, item }];
+        const dropSpot = door ? "doorway" : me().spot ?? room;
+        const deposit = { place: place.id, spot: dropSpot, item, transferId };
+        world.left = [...world.left, deposit];
         const shown = held.kind === "money" ? held.label + " " + ref.count : held.label;
-        world.log("leave-item", { agent: agentId, place: place.id, ...(dropSpot && { spot: dropSpot }), item: shown });
+        world.log("leave-item", { transferId, agent: agentId, place: place.id, ...(dropSpot && { spot: dropSpot }), item: shown });
         options.acted(agentId, "leaves " + shown + (dropSpot === "doorway" ? " at the doorway of " : " at ") + place.name);
-        for (const other of world.state.keys()) if (other !== agentId && world.placeOf(other) === place) options.wake(other, "offered " + shown);
+        for (const other of world.state.keys()) if (other !== agentId && !world.sleeping(other) && withinReach(deposit, world.placeOf(other)?.id, world.of(other).spot, world.roomOf(other))) options.wake(other, "offered " + shown);
         return dropSpot === "doorway" ? "You leave " + shown + " at the doorway." : "You leave " + shown + " here.";
       }
       const near = [...world.state.keys()].filter((other) => other !== agentId && world.nextTo(agentId, other));
@@ -54,9 +60,9 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       if (!to || !near.includes(to)) return (to ? world.nameOf(to) : "Nobody called " + toRaw) + " is not close enough to hand that to. Next to you: " + near.map(world.nameOf).join(", ") + ".";
       const item = { ...held, count: ref.count };
       world.offers = [...world.offers.filter((offer) => !(offer.from === agentId && offer.to === to && offer.item.label === held.label)),
-        { from: agentId, to, item, minute: world.minute(), place: place?.id ?? "", spot: me().spot }];
+        { transferId, from: agentId, to, item, minute: world.minute(), place: place?.id ?? "", spot: me().spot }];
       const shown = held.kind === "money" ? held.label + " " + ref.count : held.label;
-      world.log("hand", { agent: agentId, to, item: shown });
+      world.log("hand", { transferId, agent: agentId, to, item: shown });
       options.acted(agentId, "holds out " + shown + " to " + world.nameOf(to));
       options.wake(to, "offered " + shown);
       options.handed?.(agentId, to, held.label);
@@ -75,7 +81,8 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
         world.addItem(agentId, offer.item);
         world.offers = world.offers.filter((entry) => entry !== offer);
         const shown = offer.item.kind === "money" ? offer.item.label + " " + offer.item.count : offer.item.label;
-        world.log("take", { agent: agentId, from: offer.from, item: shown });
+        world.log("take", { transferId: offer.transferId, agent: agentId, from: offer.from, item: shown });
+        giver.notes.push(world.nameOf(agentId) + " took " + shown + " from you.");
         options.acted(agentId, "takes " + shown + " from " + world.nameOf(offer.from));
         return "You take " + shown + " from " + world.nameOf(offer.from) + ".";
       }
@@ -95,11 +102,17 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
         }
         return picked.text;
       }
-      const lying = world.left.find((entry) => entry.place === place?.id && (entry.spot ?? "") === (me().spot ?? "") && carriedItem([entry.item], want));
+      const lying = world.left.find(entry => withinReach(entry, place?.id, me().spot, world.roomOf(agentId)) && carriedItem([entry.item], want));
+      if (!lying && place?.kind === "home" && world.roomOf(agentId) === "kitchen" && pour) {
+        const drink = world.homeProps.drink(place.id);
+        if (drink && world.homeProps.kettleNote(place.id, world.homeMinute())
+            && [drink, "cup of " + drink, "cup"].includes(want.toLowerCase().replace(/^the /, ""))) return pour();
+      }
       if (!lying) return "Nothing like that is held out to you or left where you stand.";
       world.left = world.left.filter((entry) => entry !== lying);
       world.addItem(agentId, lying.item);
-      world.log("take", { agent: agentId, item: lying.item.label, place: lying.place, spot: lying.spot });
+      const shown = lying.item.kind === "money" ? lying.item.label + " " + lying.item.count : lying.item.label;
+      world.log("take", { transferId: lying.transferId, agent: agentId, item: shown, place: lying.place, spot: lying.spot });
       options.acted(agentId, "takes the " + lying.item.label + (lying.spot ? " from the " + lying.spot : ""));
       return "You take the " + lying.item.label + ".";
     };

@@ -6,9 +6,10 @@ import {
 import { clothingWake, dressAgent, type Dress } from "./society-clothing.ts";
 import type { DecisionTargets } from "./chat-decision.ts";
 import { closedHours, type AgentMindSpec, type MindPlace, type WorldView } from "./society-bodies.ts";
+import { speechTiming } from "./society-wake-policy.ts";
 import { clockSec, walkingParty } from "./society-walking-party.ts";
 import { passingPeople, settleEncounters, speakPassing, type NearbyEncounter } from "./society-encounters.ts";
-import { createHomePropMemory, homeRoomExits, homeRoomOf, homeRoomPropTargets, homeRoomThings, homeSignVisible, isGroceryItem, sleepArousalStrength } from "./society-home-rooms.ts";
+import { createHomePropMemory, homeRoomExits, homeRoomOf, homeRoomPropTargets, homeRoomThings, homeSignVisible, isGroceryItem, sleepArousalStrength, withinReach } from "./society-home-rooms.ts";
 import { abandonBasket, shopTargets, basketHoldingText, createShopFloor, isBrowseableShop, shopSectionCoords, shopSectionNames, shopVisibleThings, type ShopFloor } from "./society-shop-browse.ts";
 import { aboard, leavableStop, lineNameOf, NO_TRANSIT, stopNameOf, vehicleId, type Riding } from "./society-transit.ts";
 import { decisionTargetsOf } from "./society-world-targets.ts";
@@ -72,11 +73,11 @@ export function createWorld(options: WorldOptions) {
   const voices: { speaker: string; place: string; at: Earshot; minute: number }[] = [];
   const cursors = new Map<string, number>();
   const roomWalks = new Map<string, number>();
-  const homeProps = createHomePropMemory();
+  const homeProps = createHomePropMemory(), homeMinute = () => (view.day ?? 0) * 1440 + view.minute;
   const propContext = (id: string) => {
     const place = placeOf(id);
     const context = place?.kind === "home" ? [...place.setup.spots.map((s) => s.name), ...place.setup.signs.map((s) => s.text)].join(" ") : undefined;
-    return { hasGoods: of(id).items.some(isGroceryItem), kettleNote: homeProps.kettleNote(place?.id ?? "", view.minute), context };
+    return { hasGoods: of(id).items.some(isGroceryItem), kettleNote: homeProps.kettleNote(place?.id ?? "", homeMinute()), context };
   };
   const shopFloors = new Map<string, ShopFloor>();
   const encounterAt = new Map<string, number>();
@@ -196,7 +197,6 @@ export function createWorld(options: WorldOptions) {
     }
     passingMap = settleEncounters(options.agents, view, encounterAt, nameOf, options.wake, log);
   }
-
   /** Says a line aloud where the speaker stands (or while passing someone on stairs/street). */
   function speak(speaker: string, text: string, volume: Volume, to?: string): { heardBy: string[]; heardDetails: HeardDetail[]; passingWhere?: string } {
     if (isSleeping(speaker)) return { heardBy: [], heardDetails: [] };
@@ -208,12 +208,12 @@ export function createWorld(options: WorldOptions) {
       return { heardBy: res.heardBy, heardDetails: res.heardDetails, passingWhere: res.whereLabel };
     }
     const id = "line-" + (lineCount += 1);
-    const at = earshot(speaker);
+    const at = earshot(speaker), { estimatedSpeechSec, untilSec } = speechTiming(seed, speaker, text, clockSec(view));
     while (voices[0] && voices[0].minute < view.minute - 2) voices.shift();
     voices.push({ speaker, place: place.id, at, minute: view.minute });
-    log("say", { agent: speaker, line: id, place: place.id, spot: at.spot, ...(at.room && { room: at.room }), volume, text, ...(to && { to }) });
+    log("say", { agent: speaker, estimatedSpeechSec, line: id, place: place.id, spot: at.spot, ...(at.room && { room: at.room }), volume, text, ...(to && { to }) });
     const own = of(speaker).said;
-    own.push({ line: id, minute: view.minute, place: place.id, text });
+    own.push({ untilSec, line: id, minute: view.minute, place: place.id, text });
     if (own.length > 120) own.splice(0, own.length - 120);
     const heardBy: string[] = [], heardDetails: HeardDetail[] = [], ambientWakes: [string, string][] = [];
     let someoneCalled = false;
@@ -247,7 +247,7 @@ export function createWorld(options: WorldOptions) {
       const named = (place.kind === "home" && (specs.get(speaker)?.age ?? 25) < 18 && (spec?.age ?? 25) >= 18 && /\b(?:mom|mama|dad|papa)\b/i.test(normText))
         || Boolean(first.length >= 2 && new RegExp("\\b" + first + "\\b", "i").test(normText));
       const called = got.band !== "gist" && (to ? to === listenerId : new RegExp("@" + handle + "\\b", "i").test(got.text) || named);
-      listener.heard.push({ ...got, line: id, minute: view.minute, place: place.id, called, read: false, ...(at.spot && { spot: at.spot }) });
+      listener.heard.push({ ...got, untilSec, line: id, minute: view.minute, place: place.id, called, read: false, ...(at.spot && { spot: at.spot }) });
       if (listener.heard.length > 120) listener.heard.splice(0, listener.heard.length - 120);
       log("heard", { agent: listenerId, line: id, band: got.band, text: got.text, called });
       heardBy.push(listenerId);
@@ -317,11 +317,11 @@ export function createWorld(options: WorldOptions) {
     const unread = agent.heard.filter((line) => !line.read);
     const called = [...unread].reverse().find((line) => line.called);
     const signs = signsInSight(id).filter((text) => !agent.seenSigns.has(text));
-    const left0 = place ? left.filter((entry) => entry.place === place.id && (entry.spot ?? "") === (agent.spot ?? "")) : [];
+    const left0 = place ? left.filter(entry => withinReach(entry, place.id, agent.spot, roomOf(id))) : [];
     const targets = goTargets(id);
     const shop = shopFloorOf(place);
     const roomThings = place?.kind === "home" ? homeRoomThings(roomOf(id), propContext(id)) : [];
-    const rawThings = [...(place?.setup.things.map((thing) => thingEntry(thing, isStaff(id, place))) ?? []), ...roomThings, ...left0.map((entry) => heldEntry(entry.item) + " left here (take)")];
+    const rawThings = [...(place?.setup.things.map((thing) => thingEntry(thing, isStaff(id, place))) ?? []), ...roomThings, ...left0.map((entry) => heldEntry(entry.item) + (entry.spot === "doorway" ? " at the doorway (take)" : " left here (take)"))];
     const basket = shop && basketHoldingText(shop, id);
     return {
       time: view.time, place: place && { name: place.name, kind: place.label },
@@ -342,14 +342,14 @@ export function createWorld(options: WorldOptions) {
     };
   }
   const targets = (id: string): DecisionTargets => shopTargets(shopFloorOf(placeOf(id)), id, of(id).spot, nameOf(id), !!placeOf(id)?.setup.staff.includes(id), decisionTargetsOf({
-    id, place: placeOf(id), agent: of(id), go: goTargets(id), agents: options.agents, handles, isStaff, heldThings, nextTo, offers, left,
+    id, place: placeOf(id), agent: of(id), room: roomOf(id), go: goTargets(id), agents: options.agents, handles, isStaff, heldThings, nextTo, offers, left,
     homeProps: placeOf(id)?.kind === "home" ? homeRoomPropTargets(roomOf(id), propContext(id)) : undefined,
   }));
 
   return {
     sleeping: (id: string) => isSleeping(id),
     walkingTo: (id: string): string | undefined => (view.where(id).moving ? view.where(id).to : undefined),
-    state, handles, record, places, log, of, nameOf, placeOf, roomOf, homeProps, shopFloor: shopFloorOf, passingNear, linesAt, nextTo, refusal,
+    state, handles, record, places, log, of, nameOf, placeOf, roomOf, earshot, homeProps, homeMinute, shopFloor: shopFloorOf, passingNear, linesAt, nextTo, refusal,
     stopNow: (id: string): string | undefined => { const r = view.where(id).riding, s = leavableStop(r); return r && s ? stopNameOf(transit(), r.line, s) : undefined; },
     onLine: (id: string): boolean => { const b = of(id).boarding; return view.where(id).riding !== undefined || (b !== undefined && view.minute - b < 10); },
     clock: (tick: number): void => {

@@ -1,5 +1,6 @@
 import type { WakeParts } from "@noopolis/model";
 import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
+import { physicalContext, recentExperience } from "./society-continuity.ts";
 import type { World, WorldEntry } from "./society-world.ts";
 
 export const VERBS = ["read", "say", "go", "leave", "wait", "use", "hand", "take"] as const;
@@ -8,7 +9,7 @@ export type Verb = (typeof VERBS)[number];
 const EFFECTS: Record<Verb, readonly string[]> = {
   say: ["say", "phone", "post"], use: ["used", "bank", "balance", "dress", "pick"],
   go: ["spot", "go", "leave", "board", "wait"], leave: ["leave"], wait: ["wait"],
-  hand: ["hand", "return-item", "leave-item"], take: ["take", "pick"], read: [],
+  hand: ["hand", "return-item", "leave-item"], take: ["take", "pick", "used"], read: [],
 };
 
 /** Context logs (health, cognition, notifications) are never proof that a tool succeeded. */
@@ -29,7 +30,7 @@ export function audibleFor(world: World, id: string, minute: number) {
   const directed = unread.filter(e => e.called || /[?¿？]/u.test(e.text));
   const fresh = unread.filter(e => !directed.includes(e) && (minute - e.minute + 1440) % 1440 <= 2);
   const chosen = new Set([...directed, ...fresh.slice(-4)]);
-  return { unread, selected: unread.filter(e => chosen.has(e)) };
+  return { selected: unread.filter(e => chosen.has(e)) };
 }
 
 /** The deliberator gets the same physical affordances as the decision. No off-site inventory. */
@@ -37,7 +38,10 @@ export function groundedSituation(parts: WakeParts, world: World, spec: AgentMin
   const { id } = spec;
   const hasPhone = world.of(id).items.some(item => /phone/i.test(item.label));
   const contacts = hasPhone ? [...world.handles].filter(([agent]) => agent !== id && spec.knows?.includes(agent)).map(([, handle]) => "@" + handle) : [];
-  return [parts.where, parts.people.length ? "Visible: " + parts.people.join(", ") + "." : "",
+  const past = recentExperience(world, id, view.minute);
+  const context = [physicalContext(world, id, view), past ? "Earlier today, from your own actions and words: " + past : ""].filter(Boolean);
+  parts.news.push(...context);
+  return [parts.where, ...context, parts.people.length ? "Visible: " + parts.people.join(", ") + "." : "",
     parts.things.length ? "Available here: " + parts.things.join(", ") + "." : "",
     parts.exits.length ? "Exits: " + parts.exits.join(", ") + "." : "",
     contacts.length ? "Phone contacts: " + contacts.join(", ") + "." : "",

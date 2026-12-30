@@ -118,7 +118,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   });
   const world = createWorld({ seed: options.seed, agents, places: options.places.map((place) => worldPlace(place, packages)), view, packages, wake: (id, why) => { wakeAgent(id, why); }, clothing: options.clothing, isAsleep: sleepBridge.isAsleep, onArouse: sleepBridge.arouse });
   const autonomy = createAutonomy({ mind, world, view, transport, networks, agents, seed: options.seed, startDate: options.startDate, track: flight.track,
-    onTaskEnd: observeTaskEnd(world, post, onCognition, cognition.onUse, sleepBridge.noteCaffeine) });
+    onTaskEnd: observeTaskEnd(world, post, onCognition, cognition.onUse, cognition.finishPantry, cognition.inspectPantry) });
   autonomyRef.current = autonomy;
   const watch = modelCalls((kind, fields) => records.model({ minute: view.minute, time: view.time, tick: view.tick ?? 0, kind, ...fields }), () => view.tick ?? 0);
   const capture = runCapture(mind, options.seed, keys);
@@ -166,7 +166,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       phoned: (from, to, text) => { cognition.rememberDialog(from, 'texted ' + world.nameOf(to) + ': "' + text + '"'); cognition.rememberDialog(to, world.nameOf(from) + ' texted: "' + text + '"'); bridge.onPhone(from, to); cognition.onPhone(to, text); },
       handed: (from, to, item) => bridge.onHand(from, to, item),
       onSpot,
-      onMoved: autonomy.tasks.interrupt, checkHomeAction: autonomy.tasks.occupied, inspectPantry: cognition.inspectPantry,
+      onMoved: autonomy.tasks.interrupt, checkHomeAction: autonomy.tasks.occupied, reservePantry: cognition.reservePantry, inspectPantry: cognition.inspectPantry,
       onHomeAction: (agent, place, room, prop, action, durationSec, taskId) => {
         if (stopped || spec.body !== "llm") return;
         autonomy.startTask(agent, action, durationSec, Math.max(0, beat - 1), { place, room, prop, taskId });
@@ -271,7 +271,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       });
       const presented = await autonomy.enrichWake(spec, parts, cast(spec.id), healthText, componentLines, coalaMemories);
       const ask = autonomy.formatDeltaWake(spec, parts, healthText, options.models[spec.id]?.source === "endpoint");
-      world.log("wake", { agent: spec.id, beat: at, text: ask, heardLines: presented.filter(e => ask.includes(e.text)).map(e => e.line) });
+      world.log("wake", { agent: spec.id, beat: at, text: ask, heardLines: presented.map(e => e.line) });
       decided.delete(spec.id);
       wakeSnap.set(spec.id, { place: here.place, simSec: view.simTimeSec });
       const beforeRecord = world.record.length;

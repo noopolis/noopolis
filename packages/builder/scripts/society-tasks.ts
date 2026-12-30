@@ -68,13 +68,17 @@ export function observeTaskEnd(
   world: World, post: (event: HomeActionEvent) => void,
   onCognition: (id: string, event: CognitionFeedEntry) => void,
   onUse: (agent: string, thing: string, action: string) => void,
-  onCaffeine: (agent: string) => void,
+  finishPantry: (taskId: string, completed: boolean) => void, inspectPantry: (id: string, home: string) => string,
 ): TaskObserver {
   return (task, status, reason) => {
     const { agent, taskId, place, room, prop, action } = task;
+    finishPantry(taskId, status === "completed");
     if (status === "completed") {
-      if (prop === "kettle") world.homeProps.record(place, prop, action, world.nameOf(agent), world.minute());
-      if (action === "pour cup") onCaffeine(agent);
+      if (prop === "kettle") finishKettle(world, agent, place, action);
+      if (action === "check fridge") {
+        const contents = inspectPantry(agent, place);
+        if (contents) world.of(agent).notes.push(contents);
+      }
       onUse(agent, prop, action);
     }
     const note = status === "completed" ? "Finished" : "Stopped (" + reason + ")";
@@ -82,4 +86,14 @@ export function observeTaskEnd(
     post({ kind: "home-action", agent, taskId, place, room, prop, action, durationSec: 0 });
     onCognition(agent, { kind: "task", taskStatus: status, title: prop, text: note + " — " + action });
   };
+}
+
+export function finishKettle(world: World, agent: string, place: string, action: string) {
+  if (action !== "pour cup") return world.homeProps.record(place, "kettle", action, world.nameOf(agent), world.homeMinute());
+  const drink = world.homeProps.drink(place);
+  if (!drink) return;
+  world.homeProps.pour(place);
+  const label = "cup of " + drink;
+  world.addItem(agent, { id: "cup-" + world.record.length, kind: "goods", label, use: "drink", count: 1 });
+  world.log("poured", { agent, place, item: label });
 }

@@ -5,6 +5,7 @@ import { societyModule, type MoltnetMessage } from "./society-payload.ts";
 import type { AgentMindSpec, Whereabouts, WorldView } from "./society-bodies.ts";
 import { createSleepBridge } from "./society-sleep-bridge.ts";
 import { useThing } from "./society-use.ts";
+import { physicalContext, recentExperience } from "./society-continuity.ts";
 import { createAutonomy } from "./society-autonomy.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
 
@@ -320,4 +321,35 @@ it("preserves an addressed question before a burst of unrelated speech while rea
   expect(delivered.map(s => s.text)).toContain("Mom, can you see this?");
   expect(parts.news.join(" ")).toContain("Underway: read");
   expect(autonomy.tasks.current("lucia")?.action).toBe("read");
+});
+
+it("paces speech by the line being heard and never cancels the concurrent physical task", () => {
+  const { world, autonomy, view } = setup();
+  view.simTimeSec = 300;
+  autonomy.startTask("diego", "wash hands", 30);
+  world.speak("lucia", "Could you please let me know if we still have the blue bag I used the other day for the shopping?", "normal", "diego");
+  const end = world.of("diego").heard.at(-1)?.untilSec ?? 0;
+  expect(end - 300).toBeGreaterThanOrEqual(5);
+  view.simTimeSec = end - 1;
+  expect(autonomy.selectWakes(1, new Set()).some(a => a.id === "diego")).toBe(false);
+  view.simTimeSec = end + 1;
+  expect(autonomy.selectWakes(2, new Set()).some(a => a.id === "diego")).toBe(true);
+  expect(autonomy.tasks.current("diego")?.action).toBe("wash hands");
+  world.speak("diego", "Yes.", "normal", "lucia");
+  expect(world.of("diego").said.at(-1)?.untilSec).toBe(view.simTimeSec + 1);
+});
+
+it("retains a person's own decisions across a room change without sharing someone else's private history", () => {
+  const { world, view, where } = setup();
+  world.speak("diego", "I'll stay in with her.", "normal", "lucia");
+  world.log("leave-item", { agent: "lucia", place: "flat", item: "milk", spot: "doorway" });
+  world.log("deliberation", { agent: "diego", thought: "private worry" });
+  world.log("phone", { agent: "lucia", to: "nico", text: "quiet favor" });
+  where["diego"] = { moving: true, to: "shop" };
+  const own = recentExperience(world, "diego", view.minute + 18);
+  expect(own).toContain("I'll stay in with her.");
+  expect(own).not.toMatch(/private worry|quiet favor|milk/);
+  expect(recentExperience(world, "lucia", view.minute + 18)).toContain("left milk");
+  expect(recentExperience(world, "diego", view.minute + 61)).toBe("");
+  expect(physicalContext(world, "diego", view)).toContain("Already walking");
 });

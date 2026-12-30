@@ -302,3 +302,29 @@ test("adaptive reflection sees only the last six actions, including who walked a
   expect(prompt).toContain("washes hands");
   expect(prompt).not.toContain("old action");
 });
+
+test("kitchen portions are reserved once, released on interruption and consumed only on completion", () => {
+  const pantry = createPantrySystem({ homes: ["home"], seed });
+  const coffee = pantry.stockOf("home")?.coffee;
+  while (pantry.consume("home", "tea")) { /* exhaust the tea */ }
+  expect(pantry.stockOf("home")?.coffee).toBe(coffee);
+  expect(pantry.reserve("home", "make tea", "missing")).toContain("No free portion");
+  pantry.restock("home", ["tea"]);
+  expect(pantry.reserve("home", "make tea", "first")).toBeUndefined();
+  expect(pantry.reserve("home", "make tea", "another")).toContain("No free portion");
+  expect(pantry.stockOf("home")?.tea).toBe(1);
+  pantry.settle("first", false);
+  expect(pantry.reserve("home", "make tea", "second")).toBeUndefined();
+  pantry.settle("second", true);
+  pantry.settle("second", true);
+  expect(pantry.stockOf("home")?.tea).toBe(0);
+  expect(pantry.reserve("home", "cook", "cooking")).toBeUndefined();
+  expect(pantry.contents("home")).toContain("prepared 0");
+  pantry.settle("cooking", true);
+  expect(pantry.contents("home")).toContain("prepared 1");
+  const before = pantry.stockOf("home");
+  expect(pantry.reserve("home", "eat", "meal")).toBeUndefined();
+  pantry.settle("meal", true);
+  expect(pantry.contents("home")).toContain("prepared 0");
+  expect(pantry.stockOf("home")).toEqual(before);
+});

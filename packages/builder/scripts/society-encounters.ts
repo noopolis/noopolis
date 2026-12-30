@@ -2,6 +2,8 @@
 // Works both with live 3D coordinates (browser) and route-progress fallbacks (headless runs).
 import { bodyHearing, hear, type Earshot, type Volume, type WakePerson } from "@noopolis/model";
 import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
+import { clockSec } from "./society-walking-party.ts";
+import { speechTiming } from "./society-wake-policy.ts";
 import type { AgentState } from "./society-world-types.ts";
 
 /** Where the other body is, seen by the walker: at its side, a step ahead or behind on the same way, or going past. */
@@ -171,9 +173,10 @@ export function speakPassing(args: {
   const { speaker, text, volume, to, lineId, nearby, view, seed, specs, state, handles, nameOf, wake, log } = args;
   const whereLabel = nearby[0]?.where ?? "street";
   const placeKey = "passing:" + whereLabel;
-  log("say", { agent: speaker, line: lineId, place: placeKey, volume, text, ...(to && { to }) });
+  const { estimatedSpeechSec, untilSec } = speechTiming(seed, speaker, text, clockSec(view));
+  log("say", { agent: speaker, estimatedSpeechSec, line: lineId, place: placeKey, volume, text, ...(to && { to }) });
   const own = state.get(speaker)?.said;
-  if (own) { own.push({ line: lineId, minute: view.minute, place: placeKey, text }); if (own.length > 120) own.splice(0, own.length - 120); }
+  if (own) { own.push({ untilSec, line: lineId, minute: view.minute, place: placeKey, text }); if (own.length > 120) own.splice(0, own.length - 120); }
   const heardBy: string[] = [];
   const heardDetails: { agent: string; band: string; text: string; speaker?: string | undefined; who: string }[] = [];
   for (const entry of nearby) {
@@ -192,12 +195,12 @@ export function speakPassing(args: {
     if (!got) continue;
     const handle = handles.get(entry.id) ?? "";
     const called = walksWith(entry) || to === entry.id || new RegExp("@" + handle + "\\b", "i").test(got.text) || nearby.length === 1;
-    listener.heard.push({ ...got, line: lineId, minute: view.minute, place: placeKey, called, read: false, spot: whereLabel });
+    listener.heard.push({ ...got, untilSec, line: lineId, minute: view.minute, place: placeKey, called, read: false, spot: whereLabel });
     if (listener.heard.length > 120) listener.heard.splice(0, listener.heard.length - 120);
-    log("heard", { agent: entry.id, line: lineId, band: got.band, text: got.text });
+    log("heard", { agent: entry.id, line: lineId, band: got.band, text: got.text, called });
     heardBy.push(entry.id);
     heardDetails.push({ agent: entry.id, ...got, speaker: got.speaker ?? undefined });
-    wake(entry.id, got.text.includes("?") ? "called?" : "called");
+    if (got.band !== "gist") wake(entry.id, got.text.includes("?") ? "called?" : "called");
   }
   return { heardBy, heardDetails, whereLabel };
 }

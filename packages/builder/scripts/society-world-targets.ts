@@ -2,6 +2,7 @@
 import { actionChoices, type ActionSetup, type PlaceSetup } from "@noopolis/model";
 import type { DecisionTargets } from "./chat-decision.ts";
 import type { AgentMindSpec } from "./society-bodies.ts";
+import { withinReach } from "./society-home-rooms.ts";
 import type { AgentState, HeldThing, Left, Offer } from "./society-world-types.ts";
 
 export interface TargetPlace { id: string; setup: PlaceSetup }
@@ -10,6 +11,7 @@ export interface TargetsInput {
   id: string;
   place: TargetPlace | undefined;
   agent: AgentState;
+  room?: string | undefined;
   go: { spots: string[]; places: string[]; lines: string[] };
   agents: readonly AgentMindSpec[];
   handles: ReadonlyMap<string, string>;
@@ -40,7 +42,7 @@ export function decisionTargetsOf(input: TargetsInput): DecisionTargets {
   const handable = [...agent.items.filter((item) => item.kind !== "money").map((item) => item.label), ...(cash ? Array.from({ length: Math.min(cash.count, 20) }, (_, i) => cash.label + " " + (i + 1)) : [])];
   const takable = [
     ...offers.filter((offer) => offer.to === id).map((offer) => (offer.item.kind === "money" ? offer.item.label + " " + offer.item.count : offer.item.label)),
-    ...left.filter((entry) => entry.place === place?.id && (entry.spot ?? "") === (agent.spot ?? "")).map((entry) => entry.item.label),
+    ...left.filter(entry => withinReach(entry, place?.id, agent.spot, input.room)).map((entry) => entry.item.label),
   ];
   const none = (values: string[]): string[] => (values.length ? [...new Set(values)] : ["none"]);
   return {

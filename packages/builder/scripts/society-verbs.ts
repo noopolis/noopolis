@@ -303,7 +303,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       return until ? "You wait for " + until + "." : "You wait.";
     };
 
-  const use: Handler = (params) => {
+  const use = (params: Record<string, string>): string => {
     const thing = str(params, "thing"), action = str(params, "action");
     const start = world.record.length;
     const out = useThing(world, agentId, thing, action, options.acted, options);
@@ -317,19 +317,27 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
     return out;
   };
 
-  const { hand, take } = handoffTools(options, agentId, str);
+  const { hand, take } = handoffTools(options, agentId, str, () => use({ thing: "kettle", action: "pour cup" }));
   const handlers: Record<Verb, Handler> = { read, say, go, leave, wait, use, hand, take };
-  const port = {
-    async act(call: { verb: Verb } & Record<string, string>): Promise<{ text: string }> {
+  // Model providers may dispatch one batch in parallel. Keep each result bound to its own effects.
+  const act = async (call: { verb: Verb } & Record<string, string>): Promise<{ text: string }> => {
       const { verb, ...params } = call;
+      const place = world.placeOf(agentId)?.id, room = world.roomOf(agentId), spot = me().spot;
       const start = world.record.length;
       const result = await handlers[verb](params);
       const effects = world.record.slice(start).filter(e => e.agent === agentId);
       const ok = outcomeOf(verb, effects);
       if (effects.some(e => ["spot", "go", "board", "leave", "sleep"].includes(e.kind))) options.onMoved?.(agentId, "moved or went to sleep");
       if (!ok && !/^You are already|^You wait/.test(result)) options.onBlocked?.(agentId, verb + ": " + result);
-      world.log("verb", { agent: agentId, verb, params, result, ok });
+      world.log("verb", { agent: agentId, verb, params, result, ok, place, room, spot });
       return { text: result };
+  };
+  let tail = Promise.resolve();
+  const port = {
+    act(call: { verb: Verb } & Record<string, string>) {
+      const result = tail.then(() => act(call));
+      tail = result.then(() => undefined, () => undefined);
+      return result;
     },
   };
   return options.mind.createWorldVerbSpecs({ port }).map((spec) => ({
