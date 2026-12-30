@@ -69,9 +69,7 @@ test("approaching traffic does not back through another slot and the tow truck h
       if (car.damage && other.damage) continue;
       if ((car.tow?.kind === "flatbed" && other.damage || other.tow?.kind === "flatbed" && car.damage)
         && Math.abs(car.at![1]! - other.at![1]!) * CITY_UNIT >= .95) continue;
-      const gap = Math.hypot(car.at![0]! - other.at![0]!, car.at![2]! - other.at![2]!) * CITY_UNIT;
-      const length = (mode?: string) => mode === "van" ? 5.93 : 4.7;
-      assert.ok(gap > (length(car.mode) + length(other.mode)) / 2, car.id + " and " + other.id + " at " + t);
+      assert.ok(clearOfAccident(car, [other], PEOPLE_SCALE), car.id + " and " + other.id + " at " + t);
     }
   }
 });
@@ -195,18 +193,24 @@ test("two requests on different sections of one route leave time for recovery an
   assert.ok(found[0]!.clear <= found[1]!.tick - 4);
 });
 
-test("both drivers wait at the kerb during the police visit and only the rolling car gets its driver back", () => {
+test("both drivers wait at the kerb during the police visit, car 1 drives away and car 0 boards the tow truck", () => {
   const people = (seconds: number) => bystanders(at(seconds))?.drivers;
   assert.deepEqual(people(3), []);
   const waiting = people(42)!;
+  const driver0Id = "driver/" + by(42, 0).damage!.dents.seed;
   assert.deepEqual(waiting.map(w => w.id), [0, 1].map(i => "driver/" + by(42, i).damage!.dents.seed));
   assert.notEqual(waiting[0]!.id, waiting[1]!.id);
   assert.ok(waiting.every(w => !w.moving));
   assert.deepEqual(people(73), waiting);
   assert.ok(people(85.9)![1]!.moving);
-  assert.deepEqual(people(90), []);
-  assert.equal(by(90, 0).damage!.driver, "gone");
+  // Car 0's driver remains on the pavement after car 1 leaves, then walks to the tow truck cab and boards.
+  assert.deepEqual(people(90)!.map(w => w.id), [driver0Id]);
   assert.equal(by(90, 1).damage!.driver, undefined);
+  assert.ok(people(142.2)!.some(w => w.id === driver0Id && w.moving));
+  assert.deepEqual(people(144), []);
+  assert.equal(by(144, 0).damage!.driver, "gone");
+  const flat = at(144).find(p => p.tow?.kind === "flatbed")!;
+  assert.equal(flat.tow?.kind === "flatbed" && flat.tow.passenger, driver0Id);
   assert.deepEqual(people(42), waiting);
 });
 
@@ -245,4 +249,59 @@ test("a driver waiting by a diagonal lane keeps the same room at a passing car's
   const car = { mode: "car", heading: h, scale: PEOPLE_SCALE,
     at: [(3.02 - 1.57) * Math.cos(h) * u, .316, (3.02 + 1.57) * Math.sin(h) * u] };
   assert.ok(!clearOfAccident(car, [person], PEOPLE_SCALE));
+});
+
+test("police and tow drive forward with seated officers, tow reverses at most 10 m for loading, and queue hands off with zero jump", async () => {
+  await prepareAccidentView(1, null);
+  const clock = roadClock(), bounds: [number, number, number, number] = [-100, 4000, -100, 100];
+  let policeRev = 0, towRev = 0, maxQueueStepM = 0;
+  const prev = new Map<string, [number, number]>();
+  let sawOfficers = false;
+  for (let s = 14; s <= 210; s += 0.1) {
+    const rt = hit.tick + s / 15;
+    const moment = clock({ renderTick: rt, tickSeconds: 15, playbackSecondsPerTick: 15, flows: { byProfile: {}, byCorridor: {}, through: { ...flow, road } } });
+    const poses = appendRoadTrafficPoses(view, [], { seed: "town", ...moment }, bounds, moment.tick, PEOPLE_SCALE, "city");
+    for (const p of poses) {
+      if (!p.at || !p.id) continue;
+      if (p.id.startsWith("response/police/")) {
+        if (p.riderCount === 2 && p.railSeats?.[0] && p.railSeats?.[2]) sawOfficers = true;
+        const before = prev.get(p.id);
+        if (before) {
+          const fwd = ((p.at[0]! - before[0]) * Math.cos(p.heading!) + (p.at[2]! - before[1]) * Math.sin(p.heading!)) * CITY_UNIT;
+          if (fwd < -0.02) policeRev += -fwd;
+        }
+        prev.set(p.id, [p.at[0]!, p.at[2]!]);
+      } else if (p.id.startsWith("response/tow/")) {
+        const before = prev.get(p.id);
+        if (before) {
+          const fwd = ((p.at[0]! - before[0]) * Math.cos(p.heading!) + (p.at[2]! - before[1]) * Math.sin(p.heading!)) * CITY_UNIT;
+          if (fwd < -0.02) towRev += -fwd;
+        }
+        prev.set(p.id, [p.at[0]!, p.at[2]!]);
+      } else if (hit.queue.some(q => q.id === p.id)) {
+        const before = prev.get(p.id);
+        if (before) {
+          const ds = Math.hypot(p.at[0]! - before[0], p.at[2]! - before[1]) * CITY_UNIT;
+          if (ds > maxQueueStepM) maxQueueStepM = ds;
+        }
+        prev.set(p.id, [p.at[0]!, p.at[2]!]);
+      }
+    }
+  }
+  assert.ok(sawOfficers);
+  assert.equal(policeRev, 0);
+  assert.ok(towRev > 0 && towRev <= 10, `expected 0 < towRev <= 10 m, got ${towRev}`);
+  assert.ok(maxQueueStepM < 1.5, `expected smooth queue handoff without jump, max 0.1s step ${maxQueueStepM} m`);
+});
+
+test("hilly terrain lifts accident vehicles, police, tow truck, triangle and debris onto the ground", () => {
+  const hilly = {
+    city: "evian", hasTerrain: true, groundOffset: () => 17.2,
+    ways: [], rails: [], water: [], cover: [], trees: [], furniture: [], barriers: [], buildingsNear: () => [],
+  } as unknown as import("./city-map-data.ts").CityMap;
+  const poses = accidentScene(view, road, hit.tick + 42 / 15, 15, PEOPLE_SCALE, hilly).poses;
+  assert.ok(poses.length >= 3);
+  for (const p of poses) assert.ok(Math.abs(p.at![1]! - (0.316 + 0.092 + 17.2)) < 0.02, `${p.id} y=${p.at![1]}`);
+  const car0 = poses.find(p => p.id === hit.cars[0]!.id)!;
+  assert.ok(Math.abs(car0.damage!.debris!.y! - (0.316 + 0.102 + 17.2)) < 0.02);
 });

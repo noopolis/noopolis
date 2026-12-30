@@ -37,7 +37,7 @@ test("SessionSystemsTab shows Road traffic as its own Services row with On/Off s
   const renderServices = (project: Society) => {
     const input = prepareSession(project).input!;
     return renderToStaticMarkup(createElement(SessionSystemsTab, {
-      project, input, output: { tick: 0, done: false, frame: { tick: 0, agents: [], vehicles: [] } },
+      project, input, output: { type: "frame", done: false, simTime: 0, localMinute: undefined, events: [], messages: [], actResults: [], warnings: [], frame: { tick: 0, loop: 0, agents: [], vehicles: [] } },
       running: false, speed: 1, weather: undefined, recording: false,
       onSaveSettings: async () => {}, onDownload: () => {},
       saved: { current: { systemsPage: "services" } },

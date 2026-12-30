@@ -17,8 +17,9 @@ import {
 
 export { laneOffsetXZ, signalControlledDistance, signalPhaseAt };
 export { roadClock } from "./street-road-clock.ts";
-export type SignalPhase = RoadSignalPhase;
-export type { ViewRoadRoute };
+export type { RoadSignalPhase as SignalPhase, ViewRoadRoute };
+export type { RoadTrafficPose, ViewParkedPlace, ViewRoadTraffic, ViewSignalSpec } from "./street-traffic-types.ts";
+import type { RoadTrafficPose, ViewParkedPlace, ViewRoadTraffic, ViewSignalSpec } from "./street-traffic-types.ts";
 
 export let accidentView: typeof import("./street-accident-scene.ts") | undefined;
 let loading: Promise<void> | undefined;
@@ -29,9 +30,6 @@ export function prepareAccidentView(count: number | undefined, guests: Promise<v
   loading ??= import("./street-accident-scene.ts").then(module => { accidentView = module; });
   return guests ? Promise.all([guests, loading]).then(() => {}) : loading;
 }
-
-import type { RoadTrafficPose, ViewParkedPlace, ViewRoadTraffic, ViewSignalSpec } from "./street-traffic-types.ts";
-export type { RoadTrafficPose, ViewParkedPlace, ViewRoadTraffic, ViewSignalSpec } from "./street-traffic-types.ts";
 
 export interface RoadTrafficSnapshot {
   readonly map?: import("./city-map-data.ts").CityMap | undefined;
@@ -277,8 +275,10 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
   }
   const parked = visibleParkedPoses(view, snapshot, bounds, scale, architecture);
   const drive = snapshot.through, road = drive?.flow.road;
-  const scene = drive && road?.accidents.length ? accidentView?.accidentScene(view, road, drive.tick,
-    drive.seconds ?? drive.pace * (snapshot.tickSeconds ?? 1), scale) : undefined;
+  const targetTick = renderTick <= 0 ? 0 : Math.ceil(renderTick / SIM_STEP - 1e-9) * SIM_STEP;
+  const acc = accidentView && (road?.accidents.length || (snapshot.drivers && accidentView.hasActiveDepart(snapshot.drivers)) || (road && snapshot.map?.hasTerrain))
+    ? accidentView.prepareAccidents(view, road, drive, renderTick, snapshot.tickSeconds ?? 1, scale, snapshot.map, snapshot.drivers, snapshot.jumped, targetTick)
+    : undefined;
   let flows: ReturnType<typeof visibleFlowVehicles>;
   if (snapshot.drivers) {
     const drivers = snapshot.drivers, dm = metres(1) * scale, [bx0, bx1, bz0, bz1] = bounds;
@@ -300,11 +300,10 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
       motion.set(id, { x, z, tick: renderTick, vx, vz });
       transitSpeed.set(p, Math.max(0, Math.min(8, vx * Math.cos(h) + vz * Math.sin(h))));
     }
-    const targetTick = renderTick <= 0 ? 0 : Math.ceil(renderTick / SIM_STEP - 1e-9) * SIM_STEP;
     const warm: FlowWarmUp = {
-      jumped: snapshot.jumped, reserved: scene?.reserved,
+      jumped: snapshot.jumped, reserved: acc?.reserved,
       block: (includeStatic, includeMoving, roadTick) => {
-        if (scene) accidentView!.blockAccident(drivers, scene.poses, scale);
+        acc?.step(roadTick, includeStatic);
         if (includeStatic) {
           for (let i = 0; i < parked.length; i++) {
             const pk = parked[i]!; if (!pk.at) continue;
@@ -383,13 +382,14 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
     flows = visibleFlowVehicles(
       view.routes, view.totalRouteLength, view.signals, view.driveSide,
       snapshot.flowsByProfile, recordedByMode, bounds, renderTick, scale, architecture, road?.seed ?? snapshot.seed ?? "noopolis",
-      acceptFlow, snapshot.tickSeconds, snapshot.through, undefined, { reserved: scene?.reserved },
+      acceptFlow, snapshot.tickSeconds, snapshot.through, undefined, { reserved: acc?.initialReserved },
     );
   }
   const signals = visibleSignalPoses(view, bounds, renderTick, scale);
-  if (scene?.reserved.size) {
-    const visible = scene.poses.filter(p => p.at![0]! >= bounds[0] && p.at![0]! <= bounds[1] && p.at![2]! >= bounds[2] && p.at![2]! <= bounds[3]);
-    const free = accidentView!.passingTraffic(scene.poses, scale, snapshot.map);
+  const done = acc?.finish(bounds, flows);
+  if (done?.active) {
+    const visible = done.all.filter(p => p.at![0]! >= bounds[0] && p.at![0]! <= bounds[1] && p.at![2]! >= bounds[2] && p.at![2]! <= bounds[3]);
+    const free = accidentView!.passingTraffic(done.all, scale, snapshot.map);
     const recorded = base.filter(p => !p.mode || !TRANSIT_MODES.has(p.mode) || free(p));
     const spaces = parked.filter(free);
     return [...recorded, ...visible, ...flows.filter(free), ...spaces, ...signals];

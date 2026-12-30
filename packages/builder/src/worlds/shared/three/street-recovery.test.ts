@@ -37,7 +37,7 @@ test("a recovery truck has a clear deck, amber lamps, translucent glass cab and 
 
 test("crashTilt keeps all four wheels within 2 cm of the road even on hard impacts", () => {
   for (const [rawDip, rawLean] of [[.12, .08], [-.12, -.08], [.25, .2]]) {
-    const [dip, lean, lift] = crashTilt(rawDip, rawLean);
+    const [dip, lean, lift] = crashTilt(rawDip!, rawLean!);
     for (const az of [1.65, -1.65]) for (const ax of [-.85, .85]) {
       const wy = lift - Math.sin(dip) * az + Math.sin(lean) * ax;
       assert.ok(Math.abs(wy) <= .02, `wheel at (${ax}, ${az}) moved ${wy.toFixed(4)} m`);

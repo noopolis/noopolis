@@ -7,6 +7,10 @@ export interface RoadTrafficPose {
   response?: { model: string; siren: boolean; flash: "port" | "starboard" | null };
   id?: string | undefined;
   vehicleId?: unknown;
+  driver?: string | undefined;
+  riderCount?: number | undefined;
+  railSeats?: readonly (string | null)[] | undefined;
+  alpha?: number | undefined;
   mode?: string | undefined;
   vehicleModel?: string | undefined;
   at?: readonly number[] | undefined;
