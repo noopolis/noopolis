@@ -6,7 +6,7 @@ export interface DrivenCar {
 }
 interface Body {
   x: number; z: number; prevX: number; prevZ: number; cos: number; sin: number; prevCos: number; prevSin: number;
-  long: number; wide: number; speed: number; hidden: boolean; turn: number; passable: boolean; incident?: boolean; mark: number; at: number;
+  long: number; wide: number; speed: number; hidden: boolean; turn: number; passable: boolean; incident?: boolean; delayed?: boolean; mark: number; at: number;
   cellMinX: number; cellMaxX: number; cellMinZ: number; cellMaxZ: number;
 }
 interface Seen extends DrivenCar, Body {
@@ -25,10 +25,10 @@ export interface RoadDrivers {
   cover(b: readonly [number, number, number, number]): void;
   begin(road: number, keepStatic?: boolean, warmup?: boolean): void; interp(road: number): void; clear(): void;
   block(x: number, z: number, heading: number, length: number, width?: number, passable?: boolean, isStatic?: boolean, speed?: number, incident?: boolean): void;
-  drive(car: Drive): DrivenCar | undefined; has(id: string): boolean;
+  drive(car: Drive): DrivenCar | undefined; has(id: string): boolean; drop(id: string): void;
   read(id: string, length: number, open: boolean, at: (dist: number) => RoadSpot): DrivenCar | undefined;
   free(x: number, z: number, heading: number, long: number, wide: number, pad?: number): boolean;
-  enter(car: Drive, dist: number, hidden: boolean): DrivenCar;
+  enter(car: Drive, dist: number, hidden: boolean, speed?: number, delayed?: boolean): DrivenCar;
 }
 
 /** Exact 2D SAT overlap depth (world units) between two oriented boxes with half-extents (al, aw) and (bl, bw). */
@@ -199,20 +199,21 @@ export function roadDrivers(): RoadDrivers {
       });
     },
     has: (id) => seen.has(id),
+    drop(id) { const c = seen.get(id); if (c) { if (c.cellMinX <= c.cellMaxX) removeFromGrid(c); seen.delete(id); } },
     free: (x, z, heading, long, wide, pad = .08) => !hitsAny(null, x, z, Math.cos(heading), Math.sin(heading), long / 2, wide / 2, pad),
     read(id, length, open, at) {
       const car = seen.get(id);
       return car && !stepping ? readCar(car, length, open, at) : undefined;
     },
-    enter({ id, place, long, wide, metre, pace, tickSeconds, at, red }, dist, hidden) {
+    enter({ id, place, long, wide, metre, pace, tickSeconds, at, red }, dist, hidden, initialSpeed, delayed = false) {
       const perTick = metre * tickSeconds * tickSeconds, brake = BRAKE_MPS2 * perTick;
       const light = hidden ? Infinity : red(dist, pace);
-      const speed = light < Infinity ? Math.min(pace, Math.sqrt(2 * brake * Math.max(0, light))) : pace;
+      const speed = initialSpeed !== undefined ? initialSpeed : light < Infinity ? Math.min(pace, Math.sqrt(2 * brake * Math.max(0, light))) : pace;
       const [x, z, cos, sin, heading] = poseAt(at(dist), 0);
       const car: Seen = {
         dist, travel: dist, speed, accel: 0, swerve: 0, x, z, prevX: x, prevZ: z, cos, sin, prevCos: cos, prevSin: sin, heading, hidden,
         at: road ?? 0, place, prevDist: dist, prevTravel: dist, prevSwerve: 0, prevHidden: hidden,
-        long: long / 2, wide: wide / 2, turn: hashId(id), stuck: 0, avoid: 0, passable: false, mark: 0,
+        long: long / 2, wide: wide / 2, turn: hashId(id), stuck: 0, avoid: 0, passable: false, delayed, mark: 0,
         cellMinX: 1, cellMaxX: 0, cellMinZ: 1, cellMaxZ: 0,
       };
       seen.set(id, car);
@@ -244,8 +245,8 @@ export function roadDrivers(): RoadDrivers {
       }
       const perTick = metre * tickSeconds * tickSeconds, brake = BRAKE_MPS2 * perTick, gapLeft = GAP_M * metre;
       // A long closure can put the old slot more than half a lap ahead. Never chase it backwards.
-      const wanted = car.incident && off < 0 ? pace : moved / step + FOLLOW * off;
-      if (car.incident && off >= 0) car.incident = false;
+      const wanted = car.delayed && off < 0 ? pace : moved / step + FOLLOW * off;
+      if (car.delayed && off >= 0 && off < 6 * metre) car.delayed = false;
       let speed = Math.max(0, Math.min(CATCH_UP * pace, wanted, car.speed + PULL_AWAY_MPS2 * perTick * step));
       let most = Infinity, held = false;
       const light = red(car.dist, car.speed);
@@ -308,7 +309,7 @@ export function roadDrivers(): RoadDrivers {
               if (otherGap < CELL && (gap < otherGap - .3 * metre || (Math.abs(gap - otherGap) <= .3 * metre && car.turn < other.turn))) continue;
             }
           }
-          if (other.incident) car.incident = true;
+          if (other.incident || (other.delayed && other.speed < .3 * pace)) car.delayed = true;
           const room = Math.max(0, gap - gapLeft), theirs = Math.max(0, other.speed * facing);
           speed = Math.min(speed, Math.sqrt(theirs * theirs + 2 * brake * room));
           most = Math.min(most, Math.max(0, gap - gapLeft / 2));
