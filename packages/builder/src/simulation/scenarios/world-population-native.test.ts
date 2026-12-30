@@ -53,7 +53,12 @@ test("new inhabitants of Imperial Rome join local houses and workplaces in the r
   }
   const files = projectFiles(placed), input = sessionInput(files), run = createSession(input);
   const frame = run.step().frame;
-  for (const p of additions) assert.ok(frame.agents.some(observed => observed.id === p.id && observed.place === p.teamIds[0]));
+  // At the 10:30 opening (#126) both morning trips have ended. Check home before departure too.
+  assert.equal(input.settings.startMinute, 630);
+  for (const p of additions) assert.ok(frame.agents.some(observed => observed.id === p.id && observed.place === p.teamIds[1]));
+  const early = { ...placed, liveSession: { ...placed.liveSession, startMinute: 375 } };
+  const morning = createSession(sessionInput(projectFiles(early))).step().frame;
+  for (const p of additions) assert.ok(morning.agents.some(observed => observed.id === p.id && observed.place === p.teamIds[0]));
 });
 
 test("a real-city grid can grow its houses and residents and still open in the bundled browser engine", () => {

@@ -21,6 +21,7 @@ export * from "./live-walk-links.ts";
 export type { CrowdClock, CrowdStart } from "./crowd-start.ts";
 export * from "./session-compile.ts";
 export * from "./session-compiler.ts";
+export { findCachedSessionBySource } from "./session-cache.ts";
 export * from "./street-clearance.ts";
 export * from "./world-population-presence.ts";
 export * from "./session-recorder.ts";
