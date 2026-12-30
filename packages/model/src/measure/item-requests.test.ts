@@ -50,3 +50,45 @@ it("skips vague, unaddressed, negated, metaphorical or unrelated questions", () 
   expect(audit({ ...ask, text: "Could you please bring the blue book, please?" })[0]?.item).toBe("blue book");
   expect(audit({ ...ask, text: "Could you please bring the blue book?" }, offer, receipt)[0]?.receipt).toBeNull();
 });
+
+it.each([
+  ["Will you pass me the salt", "salt", "question"],
+  ["Could you get me my red pencils.", "red pencils", "question"],
+  ["Dad, hand me that glass, please.", "glass", "imperative"],
+  ["Please pass the bread.", "bread", "imperative"],
+  ["Bring me those pens!", "pens", "imperative"],
+  ["Can I borrow a blue pen?", "blue pen", "first-person"],
+  ["Hey. Can I have the salt please", "salt", "first-person"],
+  ["The napkins, please.", "napkins", "fragment"],
+])("recognizes an addressed request in %s without depending on a question mark", (text, item, form) => {
+  expect(audit({ ...ask, text })).toMatchObject([{ item, form, receipt: null }]);
+});
+
+it("keeps action, metaphor, conversation about requests and a mere preference out of the object screen", () => {
+  for (const text of ["Can I get some sleep?", "I could use a napkin.", "Can you get the phone?",
+    "Please don't pass me the salt.", "Does he ever pass me the salt?", "I said, can you give me a pen?",
+    "If I forget, can you get me a pen?", "I can hand you my glass.", "Can you pass the salt to her?",
+    "Can you get me a cup of tea?", "Can I have a word?", "Can you pass the salt and pepper?", "Tea?"]) {
+    expect(audit({ ...ask, text }), text).toEqual([]);
+  }
+});
+
+it("handles irregular plurals in custody, while distinct names stay separate", () => {
+  const borrow = (text: string, item: string) => audit({ ...ask, text }, { ...offer, item }, { ...receipt, item })[0];
+  expect(borrow("Pass me a glass.", "glasses")?.receipt?.t).toBe(12);
+  expect(borrow("Hand me a knife.", "knives")?.receipt?.t).toBe(12);
+  expect(borrow("Hand me a knife.", "forks")?.receipt).toBeNull();
+  expect(borrow("Pass me the butter.", "peanut butter")?.receipt).toBeNull();
+});
+
+it("retains a later correction and excludes a different household's handling", () => {
+  const question = { ...ask, text: "Can I get a bag?" };
+  const promise = { ...row(7, "say"), agent: "b", to: "a", text: "Sure, I'll find one." };
+  const unrelated = row(9, "leave-item", { agent: "z", item: "bag", place: "other" });
+  const failed = row(11, "verb", { agent: "z", verb: "take", place: "other", params: { item: "bag" }, ok: false });
+  const correction = { ...promise, tick: 155, text: "Sorry, I couldn't find a bag." };
+  expect(audit(question, promise, unrelated, failed, { ...correction, tick: 140, to: "z" }, correction)).toMatchObject([{
+    firstAddressBack: { text: promise.text }, laterMentions: [{ text: correction.text, t: 155 }], deposit: null,
+    unsuccessfulAttempts: 0, status: "no-recorded-receipt",
+  }]);
+});

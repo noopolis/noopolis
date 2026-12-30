@@ -52,7 +52,11 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     ...review.shoppingRequests.slice(0, 6).map(r => `    ${r.clock} ${r.agent} bought ${r.item} for ${r.name} · ${r.latest?.stance ?? "unknown"} at purchase · ${r.outcome}${r.storedAt ? " at " + r.storedAt : ""}${r.later ? " · later " + r.later.clock + " " + r.later.stance : ""}`),
     ...review.outsidePlans.slice(0, 6).map(r => `    ${r.clock} ${r.agent} planned to wait outside · ${r.outsideSec}s there in ${r.observedSec}s to ${r.stop}`),
     ...review.conversationAfterMove.filter(r => r.stillSec >= 30).slice(0, 6).map(r => `    ${r.clock} ${r.agent} spoke soon after reaching ${r.spot} · ${r.stillSec}s idle · ${r.censored ? "recording ends" : r.nextPromptSec + "s to next prompt"}`),
-    ...review.itemRequests.slice(0, 5).map(r => `    ${r.clock} ${r.agent} asked ${r.to} for ${r.item} · ${r.delivery} · ${r.status} ${r.receipt ? r.receipt.clock : r.observedAfterSec + "s to " + r.stop}`),
+    ...review.itemRequests.slice(0, 5).map(r => `    ${r.clock} ${r.agent} · ${r.form} to ${r.to} for ${r.item} · ${r.delivery} · ${r.status} ${r.receipt ? r.receipt.clock : r.observedAfterSec + "s to " + r.stop}`),
+    ...review.itemRequests.filter(r => r.laterMentions.length).slice(0, 4).map(r => {
+      const last = r.laterMentions.at(-1);
+      return `    ${r.item} requested at ${r.clock} · ${r.firstAddressBack?.clock} ${r.firstAddressBack?.agent} “${r.firstAddressBack?.text.slice(0, 100)}” · ${last?.clock} ${last?.agent} “${last?.text.slice(0, 130)}”`;
+    }),
     ...review.taskMentions.slice(0, 5).map(r => `    ${r.clock} ${r.agent} mentioned ${r.activity} — ${r.attempts.map(a => a.start + " " + a.status + " " + (a.terminal ?? "")).join(", ") || "no related task in " + r.observedAfterSec + "s"}`),
     ...review.repeatedPreparation.slice(0, 3).map(r => `    ${r.clock} ${r.agent} completed ${r.label} again after ${r.priorAt}${r.interveningPurchaseOrReceipt ? " with new items" : ""}`),
     ...review.speechAfterRefusal.slice(0, 5).map(r => `    ${r.clock} ${r.agent} spoke after failed ${r.verb} ${r.item}${r.to ? " to " + r.to : ""} in the same turn — ${r.text.slice(0, 120)}`),

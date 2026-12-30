@@ -141,10 +141,11 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
       r.agent + " reached " + r.spot + " then spoke · " + r.stillSec + "s observed idle · "
         + (r.censored ? "recording ends" : r.nextPromptSec + "s to next prompt"))),
     ...review.itemRequests.flatMap(r => [
-      ...(r.firstAddressBack ? [pair({ earlier: r.t, t: r.firstAddressBack.t }, r.agent + " asked " + r.to + " for " + r.item
+      ...r.laterMentions.map(e => pair({ earlier: r.t, t: e.t }, e.agent + " mentioned " + r.item + " again to " + r.agent + " · heard " + (e.heard ?? "unknown"))),
+      ...(r.firstAddressBack ? [pair({ earlier: r.t, t: r.firstAddressBack.t }, r.agent + " · " + r.form + " to " + r.to + " for " + r.item
         + " · " + r.firstAddressBack.agent + " addressed " + r.agent + " after " + (r.firstAddressBack.t - r.t) + "s")] : []),
       pair({ earlier: r.t, t: r.receipt?.t ?? r.t + Math.max(0, r.observedAfterSec - (step ?? 1)) },
-        r.agent + " asked " + r.to + " for " + r.item + " · " + r.status + (r.receipt
+        r.agent + " · " + r.form + " to " + r.to + " for " + r.item + " · " + r.status + (r.receipt
           ? " in " + (r.receipt.t - r.t) + "s" + (r.receipt.from ? " via " + r.receipt.from : "")
           : " · " + r.observedAfterSec + "s to " + r.stop)),
     ]),
