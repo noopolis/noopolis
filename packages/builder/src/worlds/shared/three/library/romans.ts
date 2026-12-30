@@ -1,13 +1,17 @@
 // The dressed Romans of the Colosseum: finished bodies in the dress of a rank, each with several heads. The building hands
-// over its house; until their file is in, everybody there keeps the old figure. Only the building's own chunk loads this.
+// over its house; until their file is in, everybody there keeps the old figure. The streets of its city wear them too.
+import type { OutfitId } from "@noopolis/model";
+import { LAYER_RETRY_MS, nowMs } from "../../../core/index.ts";
+import { unitOf } from "../look-kit.ts";
+import { personOf } from "../look-person-traits.ts";
 import { packInk } from "./choice.ts";
-import type { Choice, Library } from "./frame.ts";
+import { guest, type Choice, type Figure, type Library } from "./frame.ts";
 import type { LibraryPerson, Triple } from "./pack.ts";
-import { guest } from "./gate.ts";
 import { framesOf, type HouseFrame } from "./house-frame.ts";
+import type { Puppet } from "./puppet.ts";
 
 /** Wool as it grows and the dyes of the time, linear: never pure white. */
-const WOOL = { undyed: [.37, .30, .205], pale: [.53, .475, .375], cream: [.47, .405, .295], ochre: [.33, .19, .065], brown: [.13, .078, .045], umber: [.075, .048, .032], grey: [.085, .08, .075], madder: [.21, .05, .033], woad: [.075, .105, .15], purple: [.085, .012, .05] } as const satisfies Record<string, Triple>;
+const WOOL = { undyed: [.37, .30, .205], pale: [.53, .475, .375], cream: [.47, .405, .295], ochre: [.33, .19, .065], brown: [.13, .078, .045], umber: [.075, .048, .032], grey: [.085, .08, .075], madder: [.21, .05, .033], woad: [.075, .105, .15], purple: [.085, .012, .05], crimson: [.135, .024, .018], teal: [.022, .068, .088], wet: [.05, .042, .032] } as const satisfies Record<string, Triple>;
 type Wool = keyof typeof WOOL;
 /** The body, the main cloth and the second one: stripe, trim or mantle. */
 interface Look { readonly body: string; readonly upper: readonly Wool[]; readonly lower?: readonly Wool[] }
@@ -22,19 +26,38 @@ export const ROMANS = {
   matron: { body: "palla", upper: ["cream"], lower: ["umber", "undyed"] },
   dyed: { body: "palla", upper: ["pale", "undyed"], lower: ["madder", "woad", "ochre"] },
   dress: { body: "dress", upper: ["undyed", "cream", "ochre"], lower: ["woad", "madder"] },
+  rower: { body: "work", upper: ["undyed", "brown", "undyed", "umber", "ochre"] },
+  mate: { body: "belted", upper: ["undyed", "cream", "brown"], lower: ["umber"] },
+  corinthian: { body: "belted", upper: ["crimson"], lower: ["umber"] },
+  corcyrean: { body: "belted", upper: ["teal"], lower: ["umber"] },
+  soaked: { body: "belted", upper: ["wet"], lower: ["wet"] },
+  soakedrower: { body: "work", upper: ["wet"] },
 } as const satisfies Record<string, Look>;
 export type RomanLook = keyof typeof ROMANS;
 /** Black, brown, chestnut and gone grey; and how much lighter or darker the skin is than the head was made. */
-const HAIR: readonly Triple[] = [[.020, .013, .009], [.045, .026, .015], [.095, .050, .022], [.21, .19, .165]], SKIN = [.84, 1, 1.18];
+const HAIR: readonly Triple[] = [[.020, .013, .009], [.045, .026, .015], [.072, .038, .018], [.21, .19, .165]], SKIN = [.84, 1, 1.18];
+/** The red of the skin below which somebody is dark, linear. */
+const DARK = .12;
 export const TINTS = HAIR.length * SKIN.length;
 
-let library: Library | undefined, asked = false, holds = false;
+/** Poses a scene can show at once: the men of eight ships, and the arms of a third of them. */
+const LIVE = 210;
+/** What fighters of the two fleets bear, one near body each (files/roman-arms-<n>.bin). */
+export const armsOf = (fleet: number): Choice => ({ person: { id: `roman-arms-${fleet + 1}` } as LibraryPerson, carry: "none", size: 1, offset: 0, inks: PLAIN });
+
+let library: Library | undefined, puppets: ((person: LibraryPerson) => Puppet | undefined) | undefined, asked = false, holds = false, retryAt = 0;
 /** The heads of a body, once the file is in. */
 const headsOf = (body: string): readonly LibraryPerson[] => library!.data.persons.filter(({ id }) => id.startsWith(`roman-${body}-`));
 
+/** The body of a person for a scene to pose, once the file is in; none for bodies without joints. */
+export const puppetOf = (person: LibraryPerson): Puppet | undefined => puppets?.(person);
+
 /** Asks for the file; whether it is in. `again` draws once it is. */
 export function romansIn(again: () => void): boolean {
-  if (!asked) { asked = true; void load().then(again); }
+  if (!asked && nowMs() >= retryAt) {
+    asked = guest.waiting = true;
+    void load().catch(() => { asked = false; retryAt = nowMs() + LAYER_RETRY_MS; }).then(() => { guest.waiting = false; again(); });
+  }
   return !!library;
 }
 /** The heads that go with a dress, and the body they share. */
@@ -44,24 +67,51 @@ const times = ([r, g, b]: Triple, k: number): Triple => [r * k, g * k, b * k], r
 const ink = (goal: Triple, made: Triple): number => packInk([ratio(goal[0], made[0]), ratio(goal[1], made[1]), ratio(goal[2], made[2])]);
 const pick = <T>(list: readonly T[], roll: number): T => list[Math.min(list.length - 1, Math.floor(roll * list.length))]!;
 
+const PLAIN = [packInk([1, 1, 1]), packInk([1, 1, 1]), packInk([1, 1, 1]), packInk([1, 1, 1])] as const;
+
 /** Somebody of a dress, a head and its colours. `rolls`: main cloth, second cloth, size and time, 0 to 1. */
 export function romanOf(look: RomanLook, head: number, tint: number, [cloth, trim, size, time]: readonly [number, number, number, number]): Choice {
   const l: Look = ROMANS[look], person = headsOf(l.body)[head]!, tone = SKIN[tint % SKIN.length]!;
-  // The old stay grey, whatever the colour.
-  const old = person.kind.includes("o"), hair = old ? HAIR[3]! : HAIR[Math.floor(tint / SKIN.length)]!, shade = old ? .6 + .16 * Math.floor(tint / SKIN.length) : 1, wool = WOOL[pick(l.upper, cloth)], worn = .9 + .2 * ((cloth * 7.3) % 1);
+  // The old stay grey, whatever the colour; who is dark of skin has black or dark brown hair.
+  const old = person.kind.includes("o"), own = Math.floor(tint / SKIN.length), hair = old ? HAIR[3]! : HAIR[person.skin[0] < DARK ? own % 2 : own]!, shade = old ? .6 + .16 * own : 1, wool = WOOL[pick(l.upper, cloth)], worn = .9 + .2 * ((cloth * 7.3) % 1);
   return { person, carry: "none", size: .955 + .08 * size, offset: time * 40, inks: [packInk([tone, tone * (tone > 1 ? .985 : 1), tone * (tone > 1 ? .96 : 1)]), ink(times(hair, shade), person.hair),
     ink(times(wool, worn), person.upper), l.lower ? ink(WOOL[pick(l.lower, trim)], person.lower) : packInk([1, 1, 1])] };
 }
 
+/** The dress of an outfit of the period, one of them for each person. Players and gladiators have none here, and children no body. */
+const STREET: Partial<Record<OutfitId, readonly RomanLook[]>> = {
+  "tunica-poor": ["poor", "poor", "poor", "elder"], "tunica-citizen": ["belted", "belted", "belted", "elder"], tunic: ["belted"], "tunica-servus": ["worker", "poor"], "tunica-opifex": ["worker", "worker", "belted"], "worker-cloak": ["elder", "worker"],
+  toga: ["citizen", "citizen", "knight"], "toga-praetexta": ["senator"], "magistrate-toga": ["senator"], "tunica-femina": ["dress", "dress", "dyed"], "stola-palla": ["matron", "dyed"], "miles-sagum": ["corinthian"], "sacerdos-linen": ["knight"],
+};
+/** How many of a hundred have which hair, up to and with it: black, brown, chestnut, grey. */
+const HAIRED = [42, 84, 96, 100];
+const street = new Map<string, Choice>();
+/** Somebody of the streets: the same person in the same dress all day. */
+function dress(id: string, outfit: OutfitId | undefined): Choice | undefined {
+  // A grown figure in a child's tunic is a woman or a man of small means.
+  const looks = outfit && STREET[outfit === "tunica-puer" ? personOf(id, false).presents === "woman" ? "tunica-femina" : "tunica-citizen" : outfit], key = outfit + "|" + id;
+  if (!looks) return undefined;
+  let one = street.get(key);
+  if (!one) {
+    const roll = (salt: number): number => unitOf(id, salt), look = pick(looks, roll(91));
+    if (street.size > 40_000) street.clear();
+    street.set(key, one = romanOf(look, Math.floor(roll(92) * headsFor(look).count), HAIRED.findIndex((upTo) => roll(93) * 100 < upTo) * SKIN.length + Math.floor(roll(98) * SKIN.length), [roll(94), roll(95), roll(96), roll(97)]));
+  }
+  return one;
+}
+
 /** Hands over the house as this frame shows it; whether it is drawn, so nobody else has to stand in. */
 export function seatRomans(house: HouseFrame): boolean {
-  if (library) { framesOf.set(house.walkers, house); guest.now = { library, figures: house.walkers }; }
+  if (library) { framesOf.set(house.walkers, house); guest.now = { library, figures: house.walkers as Figure[] }; }
   return holds;
 }
 
 async function load(): Promise<void> {
-  const bytes = await (await import("#library-people")).loadPeopleFile("romans");
-  if (!bytes) return;
-  const [{ readPeople }, { houseCrowd }, { figureCrown: crown }] = await Promise.all([import("./pack.ts"), import("./house-crowd.ts"), import("./crown.ts")]);
-  library = { data: await readPeople(bytes), Crowd: houseCrowd((now) => { holds = now; }), crown };
+  const { loadPeopleFile } = await import("#library-people"), [bytes, bones] = await Promise.all([loadPeopleFile("romans"), loadPeopleFile("roman-joints")]);
+  if (!bytes || !bones) return;
+  const [{ readPeople }, { houseCrowd }, { figureCrown: crown }, { withLive }, { Puppet, readJoints }] = await Promise.all([import("./pack.ts"), import("./house-crowd.ts"), import("./crown.ts"), import("./live.ts"), import("./puppet.ts")]);
+  const data = withLive(await readPeople(bytes), LIVE), joints = await readJoints(bones), made = new Map<string, Puppet>();
+  puppets = (person) => { let one = made.get(person.id); const rest = joints.get(person.id); if (!one && rest) made.set(person.id, one = new Puppet(person, data, rest)); return one; };
+  library = { data, Crowd: houseCrowd((now) => { holds = now; }), crown, dress };
+  guest.library = library;
 }

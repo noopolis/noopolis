@@ -66,3 +66,22 @@ export function intersectSpans(a: readonly Span[], b: readonly Span[]): Span[] {
   }
   return out;
 }
+
+// Subtracts excluded vertex ranges (holes) from a list of visible spans.
+export function subtractSpans(ranges: readonly Span[], holes: readonly Span[]): Span[] {
+  if (!holes.length || !ranges.length) return [...ranges];
+  const sorted = [...holes].filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0]);
+  if (!sorted.length) return [...ranges];
+  const out: Span[] = [];
+  for (const [start, end] of ranges) {
+    let at = start;
+    for (const [from, to] of sorted) {
+      if (to <= at) continue;
+      if (from >= end) break;
+      if (from > at) out.push([at, from]);
+      at = Math.max(at, to);
+    }
+    if (at < end) out.push([at, end]);
+  }
+  return out;
+}

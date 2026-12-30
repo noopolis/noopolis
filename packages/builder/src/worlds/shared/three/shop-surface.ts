@@ -41,6 +41,18 @@ export function shopCells(fronts: readonly number[], [minX, maxX, minZ, maxZ]: S
   return { data, width, depth };
 }
 
+let asked: { readonly city: string; readonly fronts: Promise<readonly number[]> } | undefined;
+/** The fronts of a city's shops.json, five numbers each. The walls and the night's lamps share one request. */
+export function shopFrontsOf(city: string): Promise<readonly number[]> | undefined {
+  if (asked?.city === city) return asked.fronts;
+  const url = cityFileUrl(city, "shops.json");
+  if (!url || url.startsWith("file:") || typeof fetch !== "function") return undefined;
+  const fronts = fetch(url).then((res) => res.ok ? res.json() as Promise<{ fronts: number[] }> : Promise.reject(Error("HTTP " + res.status))).then((file) => file.fronts);
+  const request = asked = { city, fronts };
+  fronts.catch(() => { if (asked === request) asked = undefined; });
+  return fronts;
+}
+
 export class ShopSurface {
   readonly uniforms = { shopMap: { value: null as Texture | null }, shopSigns: { value: null as Texture | null }, shopFrame: { value: [0, 0, 0, 0] }, shopOn: { value: 0 } };
   private city = "";
@@ -70,10 +82,10 @@ export class ShopSurface {
 
   private load({ city, bounds }: ShopFrontSpec): void {
     this.city = city;
-    const url = cityFileUrl(city, "shops.json");
-    if (!url || typeof fetch !== "function") return;
+    const asked = shopFrontsOf(city);
+    if (!asked) return;
     this.loading = true;
-    fetch(url).then((res) => res.ok ? res.json() as Promise<{ fronts: number[] }> : Promise.reject(Error("HTTP " + res.status))).then(({ fronts }) => {
+    asked.then((fronts) => {
       if (this.city !== city) return;
       const { data, width, depth } = shopCells(fronts, bounds), map = new DataTexture(data, width, depth, RGBAFormat, UnsignedByteType);
       map.minFilter = map.magFilter = NearestFilter;

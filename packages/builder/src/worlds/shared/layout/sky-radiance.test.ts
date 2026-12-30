@@ -56,3 +56,19 @@ test("weather greys the sky: haze pales it and a low deck closes it", () => {
   assert.ok(low.deck && chroma(low.deck) < 0.03, "a low deck is grey: " + low.deck?.join());
   assert.ok(chroma(low.zenith) < 0.03, "and fills the sky");
 });
+
+test("over a lamp-lit street the night sky falls to two thirds and greys, stays above black without a moon, and without it no byte changes", () => {
+  const night = { cloud: 0 }, plain = skyLight(-8.5, 200, 0, night, BERLIN), lit = skyLight(-8.5, 200, 0, night, BERLIN, 1);
+  assert.notEqual(plain.key, lit.key);
+  const linear = (c: readonly number[]): number => 0.2126 * c[0]! ** 2.2 + 0.7152 * c[1]! ** 2.2 + 0.0722 * c[2]! ** 2.2;
+  const blue = (c: readonly number[]): number => (c[2]! - c[0]!) / (c[0]! + c[1]! + c[2]!);
+  const share = linear(lit.tones.zenith) / linear(plain.tones.zenith);
+  assert.ok(share > 0.55 && share < 0.75, `the zenith keeps ${share.toFixed(2)} of its light`);
+  assert.ok(blue(lit.tones.zenith) > 0 && blue(lit.tones.zenith) < blue(plain.tones.zenith) * 0.7);
+  // The picture curve presses anything under this to black; a moon adds less over the lamps than over a dark place.
+  assert.ok(linear(lit.tones.zenith) > 0.004, `the moonless zenith holds ${linear(lit.tones.zenith).toFixed(4)}`);
+  const moonlit = (lamps: number): number => linear(skyLight(-30, 200, 0.25, night, BERLIN, lamps).tones.zenith) / linear(skyLight(-30, 200, 0, night, BERLIN, lamps).tones.zenith);
+  assert.ok(moonlit(1) < 1 + (moonlit(0) - 1) * 0.6);
+  assert.deepEqual(skyTable(plain.setup), skyTable({ sun: plain.setup.sun, moon: 0, air: plain.setup.air }));
+  assert.equal("lamps" in plain.setup, false);
+});

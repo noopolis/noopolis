@@ -92,7 +92,12 @@ def write(path: str, name: str, mesh: Masonry, light: dict) -> None:
     triangles = triangles[np.linalg.norm(np.cross(q - p, r - p), axis=1) > 1e-6]
     share = open_sky(points, normals, triangles)
     share = np.maximum(share, 0.72 * thin_faces(points, triangles, share))
-    colour = np.column_stack((finish, np.round(share * 255), seed, np.full(len(seed), 255))).astype(np.uint8)
+    # Alpha holds the index into the list of poses. A plain block is never replaced.
+    pose = np.full(len(seed), 255, np.uint8)
+    for k, (start, stop, _, _) in enumerate(mesh.casts):
+        pose[start:stop] = k
+    light = {**light, "casts": [[name, *matrix] for _, _, name, matrix in mesh.casts]}
+    colour = np.column_stack((finish, np.round(share * 255), seed, pose)).astype(np.uint8)
     # Corners that are the same in all they hold are one.
     data = np.column_stack((np.round(points * 2048), np.round(normals * 127), colour)).astype(np.int64)
     _, first, back = np.unique(data, axis=0, return_index=True, return_inverse=True)
@@ -131,7 +136,7 @@ def write(path: str, name: str, mesh: Masonry, light: dict) -> None:
 # Each building, the tone of its stone and the bands its floodlights reach after dusk: foot, top, strength, how fast the
 # light thins out.
 TOWER = {"tint": [0.94, 0.99, 1.075], "flood": [[0.0, 26.4, 1.40, 0.048], [26.4, 41.5, 1.89, 0.034], [41.6, 48.5, 1.11, 0.10], [49.0, 67.0, 0.12, 0.05]]}
-THEATRE = {"tint": [0.61, 0.605, 0.64], "flood": [[4.5, 22.9, 2.24, 0.026], [23.0, 32.6, 1.94, 0.026], [0.0, 4.5, 0.57, 0.095]]}
+THEATRE = {"tint": [0.87, 0.846, 0.83], "flood": [[4.5, 22.9, 2.24, 0.026], [23.0, 32.6, 1.94, 0.026], [0.0, 4.5, 0.57, 0.095]]}
 BUILDINGS = {
     "franzoesischer-dom": (lambda m, f: build_tower(m, f, FRENCH), TOWER),
     "deutscher-dom": (lambda m, f: build_tower(m, f, GERMAN), TOWER),

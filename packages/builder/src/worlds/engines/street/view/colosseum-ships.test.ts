@@ -24,7 +24,7 @@ describe("the show with ships", () => {
   });
   it("stays within 15 percent of the triangles of the full arena, however near the eye is", () => {
     for (let t = SHOW.enter; t < SHOW.drain; t += 13) {
-      const triangles = show.people(near, t, false).reduce((sum, { mesh }) => sum + mesh.vertexCount / 3, 0);
+      const triangles = show.people(near, t, false, false).items.reduce((sum, { mesh }) => sum + mesh.vertexCount / 3, 0);
       expect(triangles, `at ${t}`).toBeLessThan(200_000);
     }
   });

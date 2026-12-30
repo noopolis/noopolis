@@ -11,7 +11,7 @@ import type { Choice, Figure } from "./frame.ts";
 import { readNear, type NearBody } from "./pack.ts";
 import { Rows } from "./rows.ts";
 import { crowdFragment, crowdVertex, shadowVertex } from "./shader.ts";
-import { openFolds, pictureOf, textureBytes, type PictureReader } from "./textures.ts";
+import { openFolds, pictureOf, pictureReader, textureBytes, type PictureReader } from "./textures.ts";
 
 /** How many files are held, and how many people stand near at once. */
 export const HELD = 8, MOST_NEAR = 14;
@@ -111,4 +111,22 @@ export class NearPeople {
   waiting(): boolean { return this.loading || [...this.asked].some((id) => { const body = this.bodies.get(id); return (body === undefined && (this.retryAt.get(id) ?? 0) <= nowMs()) || body?.ready() === false; }); }
   bytes(): number { let all = 0; for (const body of this.bodies.values()) all += body?.bytes() ?? 0; return all; }
   dispose(): void { this.gone = true; for (const body of this.bodies.values()) body?.dispose(); this.bodies.clear(); }
+}
+
+const readers = new WeakMap<import("three").WebGLRenderer, { reader: PictureReader; refs: number }>();
+
+// A named person at home already has a skeleton pose. Only their individual file is needed.
+export async function residentBody(id: string, uniforms: Record<string, IUniform>, renderer: import("three").WebGLRenderer) {
+  const bytes = await loadPeopleFile(id);
+  if (!bytes) return;
+  const data = await readNear(bytes);
+  let shared = readers.get(renderer);
+  if (!shared) readers.set(renderer, shared = { reader: pictureReader(renderer), refs: 0 });
+  shared.refs++;
+  const body = new Body(data, uniforms, shared.reader);
+  return { rows: body.rows, ready: () => body.ready(), bytes: () => body.bytes(),
+    dispose() {
+      body.dispose();
+      if (!--shared.refs) { shared.reader.dispose(); readers.delete(renderer); }
+    } };
 }
