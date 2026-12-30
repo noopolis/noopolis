@@ -32,12 +32,25 @@ export function useThing(world: World, agentId: string, thingName: string, said:
     ? findItem(me.items, "cup of " + thingName) : undefined);
   if (held?.use) {
     if (said.toLowerCase() !== held.use) return "You can " + held.use + " the " + held.label + ", nothing else.";
+    const drinking = held.use === "drink";
+    const current = world.activeTasks.get(agentId);
+    if (drinking && current?.action === "drink") return "You are already taking a drink.";
+    const place = world.placeOf(agentId), room = world.roomOf(agentId), zone = world.zoneOf(agentId);
+    // One unit is a serving. Commit it at the first sip, including when interrupted.
+    // A drink alongside an ongoing task must never replace that task or invent a second body.
+    const timed = drinking && !current && hooks?.onHomeAction && room && zone && zone !== "outside" && place?.kind === "home"
+      ? { place: place.id, room, ...(room !== zone && { zone }), prop: held.label,
+        durationSec: 4 + hash(agentId + "/" + held.label + "/" + world.seconds()) % 4, taskId: "task-" + (world.record.length + 1) }
+      : undefined;
     me.items = removeItem(me.items, packageLabel(held), 1).items;
     world.pruneOffers();
-    world.log("used", { agent: agentId, item: held.label, action: held.use });
-    if (held.use === "drink" && /\b(mate|coffee|tea)\b/i.test(held.label)) hooks?.onCaffeine?.(agentId);
-    acted(agentId, (held.use === "drink" ? "drinks" : "eats") + " the " + held.label);
-    return "You " + held.use + " the " + held.label + ".";
+    world.log("used", { agent: agentId, item: held.label, action: held.use, ...timed });
+    if (drinking && /\b(mate|coffee|tea)\b/i.test(held.label)) hooks?.onCaffeine?.(agentId);
+    if (timed) hooks?.onHomeAction?.(agentId, timed.place, timed.zone ?? timed.room, held.label, held.use, timed.durationSec, timed.taskId);
+    const from = drinking && /\bthermos\b/i.test(held.label);
+    const words = timed || from ? "a drink from the " + held.label : "the " + held.label;
+    acted(agentId, (timed || from ? "takes " : drinking ? "drinks " : "eats ") + words);
+    return "You " + (timed || from ? "take" : held.use) + " " + words + (timed ? " (" + timed.durationSec + "s)" : "") + ".";
   }
   const carried = world.heldThings(agentId).find((thing) => thing.item === held);
   if (carried) return act(world, agentId, { id: "held/" + carried.label, label: carried.label, actions: carried.actions }, said, acted, false);

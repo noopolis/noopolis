@@ -326,7 +326,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
     const start = world.record.length;
     const out = useThing(world, agentId, thing, action, options.acted, options);
     const used = world.record.slice(start).find(e => e.kind === "used" && e.agent === agentId);
-    if (used && !used.taskId) {
+    if (used && (!used.taskId || used.action === "drink")) {
       options.onUse?.(agentId, String(used.thing ?? used.item ?? thing), String(used.action ?? action));
       if (!options.onHomeAction && /^You (?:wash|brush|take shower)/i.test(out)) options.wake(agentId, "finished task");
 

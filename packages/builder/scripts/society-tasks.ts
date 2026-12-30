@@ -99,10 +99,11 @@ export function observeTaskEnd(
         const contents = inspectPantry(agent, place);
         if (contents) world.of(agent).notes.push(contents);
       }
-      if (!eating) onUse(agent, prop, action, taskId);
+      // A serving of drink takes effect at the first sip. The ending releases attention only.
+      if (!eating && action !== "drink") onUse(agent, prop, action, taskId);
     }
     const note = status === "completed" ? "Finished" : "Stopped (" + reason + ")";
-    world.of(agent).notes.push(`${note}: ${action} at the ${prop}.`);
+    world.of(agent).notes.push(`${note}: ${action} ${action === "drink" ? "from" : "at"} the ${prop}.`);
     post({ kind: "home-action", agent, taskId, place, room: task.zone ?? room, prop, action, durationSec: 0 });
     onCognition(agent, { kind: "task", taskStatus: status, title: prop, text: note + " — " + action });
   };
