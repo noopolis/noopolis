@@ -10,6 +10,7 @@ import { cityMapFor } from "../layout/city-map-crop.ts";
 import { cityMapLoaded } from "../layout/city-map-data.ts";
 import type { StreetOverlay } from "./city-floor-view.ts";
 import { insideCutaway } from "./city-floor-view.ts";
+import { realDoral } from "../three/doral-look.ts";
 import { pivotForOrbit } from "./street-pivot.ts";
 import { buildingFarFromView } from "./street-explore-camera.ts";
 import type { StreetCamera } from "./street-camera-modes.ts";
@@ -260,11 +261,11 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): {
     } else if (pose.cityAnchor !== undefined) {
       ui.orbitPan = { ...still };
     }
-    if (typeof pose.captureFov === "number" && pose.captureFov >= 25 && pose.captureFov <= 85 &&
+    if (typeof pose.captureFov === "number" && pose.captureFov >= (realDoral(city.mapCity) ? 8 : 25) && pose.captureFov <= 85 &&
       new URLSearchParams(location.search).get("capture") === "landing") {
       ui.captureFov = pose.captureFov;
       if (typeof pose.tilt === "number" && Number.isFinite(pose.tilt)) {
-        const maxTilt = 0.92;
+        const maxTilt = pose.captureFov <= 16 ? 1.57 : 0.92; // a long lens looks straight down
         ui.tilt = Math.max(-0.3, Math.min(maxTilt, pose.tilt));
       }
     } else {

@@ -2,15 +2,14 @@
 // motion they show. The way walked sets the walk, so feet stay where they are put; a change of motion runs over a third
 // of a second. Nothing here moves anybody.
 import { pedalAngle } from "./pedals.ts";
-import type { Carry, Choice } from "./choice.ts";
-import type { Act, Figure, Ride } from "./frame.ts";
+import type { Act, Carry, Choice, Figure, Ride } from "./frame.ts";
 import type { Clip, Held } from "./pack.ts";
 
 /** What a motion shows now: two frames and the way between them, and what is held. */
 export interface Shown { a: number; b: number; mix: number; hand: Held | undefined; back: Held | undefined }
 
 const phoneIn = .22;
-const rides: ReadonlySet<string> = new Set<Ride>(["ride", "ridelow", "ridebox", "scooter"]);
+const rides: ReadonlySet<string> = new Set<Ride>(["ride", "ridelow", "upright", "uprightlow", "ridebox", "scooter"]);
 export const onRide = (act: Act): boolean => rides.has(act);
 
 /** The motion of an act for what somebody carries: a bag stays in the hand whatever they do. */
@@ -24,7 +23,7 @@ export function clipName(act: Act, carry: Carry, offset: number): string {
 
 export function clipOf(choice: Choice, act: Act): Clip {
   const clips = choice.person.clips;
-  return clips[clipName(act, choice.carry, choice.offset)] ?? clips[act] ?? clips["stand"]!;
+  return clips[clipName(act, choice.carry, choice.offset)] ?? clips[act] ?? clips[act === "type" ? "sit" : "stand"]!;
 }
 
 /** The frames of a motion at a time (seconds) or, walking, at a way (metres). */

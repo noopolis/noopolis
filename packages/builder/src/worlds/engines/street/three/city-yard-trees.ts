@@ -8,8 +8,8 @@ import type { YardTree } from "../layout/city-map-yards.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { seeded, treeId, TREE_VARIANTS, type LeafStage, type PlantedTree } from "../layout/city-tree-plan.ts";
 import { TREE_FORMS } from "../layout/city-tree-species.ts";
-import { TREE_FAR, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
-import { TREE_CELL, treeInstance } from "./city-tree-field.ts";
+import { TREE_CLOSE, TREE_FAR, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
+import { inBlossom, TREE_CELL, treeInstance } from "./city-tree-field.ts";
 import { treeModel } from "./city-tree-models.ts";
 import { yardLook } from "./city-yards-late.ts";
 
@@ -153,7 +153,7 @@ export function cityYardTreeField(map: CityMap, trees: readonly YardTree[] = yar
     model(tree, lod, on) {
       settle(on);
       const t = planted[tree]!;
-      return treeModel(t.kind, STAGES[stages[tree]!]!, lod === TREE_FAR ? "far" : "near", t.variant);
+      return treeModel(t.kind, STAGES[stages[tree]!]!, lod === TREE_FAR ? "far" : lod === TREE_CLOSE ? "close" : "near", t.variant, inBlossom(instances, tree));
     },
     instances(on) {
       settle(on);

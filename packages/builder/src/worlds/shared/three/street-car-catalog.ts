@@ -1,10 +1,10 @@
-// Shared 8-vehicle European street catalog reusable across every city (parked now, driving later).
+// Street vehicles at their actual size. Only a city with the right space uses the longer bodies.
 // Every model ships 3 LODs (near <= 400 KB & <= 22.1k tris, mid <= 3.8k, far <= 650) with named PBR
-// material slots, zero brand signs, blank yellow EU plates, and welded weighted normals.
+// material slots, zero brand signs, blank plates in local colours, and welded weighted normals.
 
 import type { CarBody, CarWreck } from "../layout/index.ts";
 
-export const STREET_CAR_IDS = [
+const EUROPEAN_CARS = [
   "hatch-compact-a",
   "hatch-compact-b",
   "hatch-city",
@@ -13,20 +13,22 @@ export const STREET_CAR_IDS = [
   "suv-compact-a",
   "suv-compact-b",
   "van-delivery-a",
+  "saloon-mid",
 ] as const;
+export const STREET_CAR_IDS = [...EUROPEAN_CARS, "box-city", "pickup-crew", "suv-large", "hatch-classic"] as const;
 
 export type StreetCarId = (typeof STREET_CAR_IDS)[number];
 
 export interface StreetCarSpec {
   readonly id: StreetCarId;
-  readonly category: "hatchback" | "estate" | "suv" | "saloon" | "van";
+  readonly category: "hatchback" | "estate" | "suv" | "saloon" | "van" | "pickup";
   readonly lengthM: number;
   readonly widthM: number;
   readonly heightM: number;
 }
 
 /** The cars that have a close file: a cabin behind clear glass, whole lamps and brakes, at their true width. */
-export const CLOSE_CARS: ReadonlySet<StreetCarId> = new Set(["hatch-compact-b"]);
+export const CLOSE_CARS: ReadonlySet<StreetCarId> = new Set(STREET_CAR_IDS);
 /** Up to here from the eye (city units) a car shows its close file. */
 export const CLOSE_REACH = 6.25;
 
@@ -38,6 +40,11 @@ export const STREET_CAR_SPECS: Readonly<Record<StreetCarId, StreetCarSpec>> = {
   "estate-compact": { id: "estate-compact", category: "estate", lengthM: 4.58, widthM: 1.78, heightM: 1.44 },
   "suv-compact-a": { id: "suv-compact-a", category: "suv", lengthM: 4.48, widthM: 1.85, heightM: 1.64 },
   "suv-compact-b": { id: "suv-compact-b", category: "suv", lengthM: 4.62, widthM: 1.88, heightM: 1.64 },
+  "saloon-mid": { id: "saloon-mid", category: "saloon", lengthM: 4.68, widthM: 1.82, heightM: 1.46 },
+  "box-city": { id: "box-city", category: "hatchback", lengthM: 3.395, widthM: 1.475, heightM: 1.79 },
+  "pickup-crew": { id: "pickup-crew", category: "pickup", lengthM: 5.79, widthM: 2.03, heightM: 1.93 },
+  "suv-large": { id: "suv-large", category: "suv", lengthM: 5.18, widthM: 2.03, heightM: 1.91 },
+  "hatch-classic": { id: "hatch-classic", category: "hatchback", lengthM: 3.81, widthM: 1.65, heightM: 1.407 },
   "van-delivery-a": { id: "van-delivery-a", category: "van", lengthM: 5.20, widthM: 1.98, heightM: 2.36 },
 };
 
@@ -49,6 +56,27 @@ const CANAL_CAR_MIX: readonly StreetCarId[] = [
   "suv-compact-b", "hatch-compact-a", "estate-mid", "hatch-compact-b",
   "hatch-city", "estate-compact", "suv-compact-a", "van-delivery-a",
 ];
+
+// Berlin's registered cars by paint, in percent (KBA): black 27, grey and silver 28, white 19, blue 11, red 6, others 9.
+const SHARES: readonly (readonly [paint: string, percent: number])[] = [
+  ["#1b1d1f", 14], ["#212325", 13], ["#3b3f43", 9], ["#5f6467", 9], ["#84898b", 10], ["#bcbdb9", 19], ["#16233a", 7], ["#24446a", 4], ["#561417", 4], ["#6f1a17", 2],
+  ["#26352b", 3], ["#5d4f3f", 3], ["#8a6a1f", 2], ["#6b3315", 1],
+];
+/** The paint a number of 0 up to 1 draws, each as often as its share. */
+export function paintOf(chance: number): string {
+  let left = chance * 100;
+  return SHARES.find(([, percent]) => (left -= percent) < 0)?.[0] ?? SHARES[0]![0];
+}
+
+// Dutch passenger registrations, 2025, cumulative per thousand (RDW). The first group ranges from charcoal
+// to silver. Shade keeps the distinct colours assigned to two nearby bays when both draw the same colour family.
+export function registeredPaint(draw: number, shade: number): number {
+  const tone = draw < 107 ? 0x383a3e : draw < 220 ? 0x73767a : draw < 332 ? 0xa2a6a8
+    : draw < 583 ? 0x1a1b20 : draw < 734 ? 0xcacbc9 : draw < 856 ? 0x18233b
+    : draw < 931 ? 0x1b302c : draw < 969 ? 0x5d1529 : draw < 981 ? 0xb99138
+    : draw < 992 ? 0x554539 : draw < 998 ? 0x994b24 : 0x493846;
+  return tone + ((shade % 12) - 5) * 0x010101;
+}
 
 // Muted real European street paints: greys, black, white, dark blue, and subtle rare burgundy.
 export const STREET_CAR_PAINTS: readonly number[] = [
@@ -81,6 +109,9 @@ export interface StreetCarPlacement {
   readonly scale: number;
   /** True only for actively driving vehicles; parked cars keep headlights and taillights dark at night. */
   readonly moving?: boolean;
+  readonly braking?: boolean;
+  readonly signal?: number;
+  readonly taxi?: boolean;
   /** Stands at the edge of a canal, so the water mirrors it. */
   readonly quay?: boolean;
   /** Its driver sits on the right, as in a city that drives on the left. */
@@ -117,7 +148,7 @@ export function carBodyClearanceM(
 const SAME_TYPE_RADIUS_M = 40;
 const SAME_PAINT_RADIUS_M = 16;
 
-// Direct mapping from baked StreetAssetKind vehicle slots to the shared 8-car fleet IDs.
+// Direct mapping from baked StreetAssetKind vehicle slots to the original fleet IDs.
 // Preserves global cross-tile >= 40 m type spacing computed during city baking.
 export const KIND_TO_CAR_ID: Readonly<Record<string, StreetCarId>> = {
   "car-hatch-a": "hatch-compact-a",
@@ -156,13 +187,16 @@ export function resolveStreetCar(
   }
   const pickPaint = (palette: readonly number[], start: number): number => {
     for (let i = 0; i < palette.length; i++) {
-      const p = palette[(start + i) % palette.length]!;
+      const p = palette === STREET_CAR_PAINTS ? registeredPaint(start % 1000, (start >>> 16) + i) : palette[(start + i) % palette.length]!;
       if (!usedPaints.has(p)) return p;
     }
-    return palette[start % palette.length]!;
+    return palette === STREET_CAR_PAINTS ? registeredPaint(start % 1000, start >>> 16) : palette[start % palette.length]!;
   };
-  const direct = KIND_TO_CAR_ID[kind], chosen = paint === undefined ? undefined : streetCarPaints(kind)[paint];
-  if (direct && keepType && chosen !== undefined) return { id: direct, paintHex: chosen };
+  const direct = kind === "car-saloon-a" && hash % 3 === 0 ? "saloon-mid" : KIND_TO_CAR_ID[kind], chosen = paint === undefined ? undefined : streetCarPaints(kind)[paint];
+  if (direct && keepType && chosen !== undefined) {
+    const paintHex = kind.startsWith("van-") ? chosen : registeredPaint(hash2 % 1000, paint!);
+    return { id: direct, paintHex };
+  }
   if (direct && (keepType || !usedIds.has(direct))) {
     return { id: direct, paintHex: pickPaint(streetCarPaints(direct), hash2) };
   }
@@ -171,8 +205,8 @@ export function resolveStreetCar(
       const cand = pool[(start + i) % pool.length]!;
       if (!usedIds.has(cand)) return cand;
     }
-    for (let i = 0; i < STREET_CAR_IDS.length; i++) {
-      const cand = STREET_CAR_IDS[(start + i) % STREET_CAR_IDS.length]!;
+    for (let i = 0; i < EUROPEAN_CARS.length; i++) {
+      const cand = EUROPEAN_CARS[(start + i) % EUROPEAN_CARS.length]!;
       if (!usedIds.has(cand)) return cand;
     }
     return pool[start % pool.length]!;

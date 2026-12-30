@@ -6,7 +6,7 @@ import { ancientUniforms } from "./ancient-ground-chunks.ts";
 import { ancientSurfaceChunk, GARDEN_TAG, romeModelChunk } from "./ancient-surface-chunks.ts";
 import { pompeiiModelChunk } from "./pompeii-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
-import { lampFieldChunk, nightModelChunk, nightModelLitChunk, streetNightChunk, streetNightLitChunk, streetNightUniform } from "./lamp-field.ts";
+import { lampFieldChunk, leafNightChunk, nightModelChunk, nightModelLitChunk, streetNightChunk, streetNightLitChunk, streetNightUniform } from "./lamp-field.ts";
 import { personLightChunk } from "./person-light-chunks.ts";
 import { sunFragmentChunk } from "./sun-chunks.ts";
 import { roomLightChunk } from "./room-light-chunks.ts";
@@ -39,12 +39,10 @@ vec3 robotMotionPoint(vec3 p, vec3 motion) {
   p.xy += vec2(lift * .28 + .35 * stroke, lift + stroke);
   return p;
 }`;
-
 // Model-space motion of any body (idle look signals or robot breath/gestures) before its walk.
 export const bodyMotionShader = `${robotMotionShader}
 ${bodyIdleShader}
 vec3 bodyMotionPoint(vec3 p, vec3 d, vec2 g, vec4 f){ return d.x<-.5 ? bodyIdlePoint(p,d,g,f) : robotMotionPoint(p,d); }`;
-
 // A tree (itemRoom 8): unit-tall model widened by d.x, trunk stretched by d.y from fork d.z, leaning by gait.
 export const treePointShader = `uniform float treeClock;
 vec3 treePoint(vec3 p,vec3 d,vec2 lean){
@@ -59,7 +57,6 @@ vec3 treePoint(vec3 p,vec3 d,vec2 lean){
   p.xz+=vec2(turn.x+.38*turn.y,.38*turn.x-turn.y)*wave*p.y*p.y;
   return p;
 }`;
-
 // Transform from an item's model space to world space, shared by scene and sun shadow passes.
 export const trafficWorldPointShader = `${bodyMotionShader}
 #ifndef UNSKINNED
@@ -146,7 +143,7 @@ bool lodHidden(){return lodHidden(lodFade);}`;
 // Indoors (an opened floor, a body in a room): the daylight through the windows, soft, warm and even from wall to wall,
 // a little stronger on what faces the sun's side; after dusk the room's lamps. Never the sky's cold shadow, which the
 // storeys above would cast over the whole room. Needs the sun and daylight uniforms.
-const indoorChunk = `vec3 indoorLight(vec3 N,bool ancient){
+export const indoorChunk = `vec3 indoorLight(vec3 N,bool ancient){
   vec3 outdoor=sunShadowParams.x<-0.5 ? daylightGain : sunAmbient+sunColor*clamp(sunDir.y*2.5,0.,1.)*.6;
   float day=clamp(dot(outdoor,vec3(.3,.59,.11))*1.3,0.,1.);
   vec3 window=normalize(vec3(sunDir.x,0.,sunDir.z)+vec3(0.,.45,0.));
@@ -183,7 +180,7 @@ uniform float nightGlow;
 uniform float sunReceive;
 ${skyFragmentChunk(true)}
 ${lightChunk(true)}
-${lampFieldChunk}${streetNightUniform}
+${streetNightUniform + leafNightChunk + "\n" + lampFieldChunk}
 ${sunFragmentChunk()}
 uniform float opacity;
 out vec4 fragColor;
@@ -230,7 +227,7 @@ void main(){
   if(ancientMaterial>.5 && finish>.5) {
     vec3 n=abs(N);
     vec2 uv=n.y>max(n.x,n.z)?lightPoint.xz:vec2(n.x>n.z?lightPoint.z:lightPoint.x,lightPoint.y);
-    ink=faceFinish(ink,finish,uv,length(fwidth(uv))); if(closeLook>.5 && ancientMaterial<1.5 && indoorLit<.5 && finish==${ancientFinishId.latericium}.) ink=romeBrick(inkBase,uv,3.,length(fwidth(uv))); if(closeLook>.5 && ancientMaterial<1.5 && indoorLit<.5) ink=romeRound(romeStone(ink,inkBase,finish,clamp(nightGlow,0.,1.)),lightPoint,N);
+    if(dot(roofLay,roofLay)>0.){ vec2 way=normalize(roofLay); uv=vec2(n.y>max(n.x,n.z)?dot(lightPoint.xz,vec2(-way.y,way.x)):lightPoint.y,dot(lightPoint.xz,way)); } ink=faceFinish(ink,finish,uv,length(fwidth(uv))); if(closeLook>.5 && ancientMaterial<1.5 && indoorLit<.5 && finish==${ancientFinishId.latericium}.) ink=romeBrick(inkBase,uv,3.,length(fwidth(uv))); if(closeLook>.5 && ancientMaterial<1.5 && indoorLit<.5) ink=romeRound(romeStone(ink,inkBase,finish,clamp(nightGlow,0.,1.)),lightPoint,N);
     if(finish==${ancientFinishId.terracotta}.) ink=ancientRoofTiles(ink,lightPoint,N);
     if(finish==${ancientFinishId.terracotta}. && closeLook>.5 && ancientMaterial<1.5 && indoorLit<.5 && N.y>.3) ink=romeGreen(inkBase) ? romeLawn(lightPoint) : romeTop(inkBase,lightPoint,N,length(fwidth(lightPoint)));
   }
@@ -269,10 +266,13 @@ void main(){
   }
   if(indoorLit<-0.5 && lampFlag<0.5) c*=mix(vec3(1.),vec3(.48,.42,.36),clamp(nightGlow,0.,1.));${nightModelChunk}${streetNightChunk}
   // Plants by night, as the crowns of the trees: no green, and white blossom takes little of the sky.
-  if(isTraffic>1.1 && isTraffic<1.5) c=mix(c,dot(c,vec3(.299,.587,.114))*vec3(.56,.65,.76)*(1.-.7*smoothstep(.1,.5,dot(ink,vec3(.2126,.7152,.0722)))),nightGlow);
+  if(isTraffic>1.1 && isTraffic<1.5) c=mix(c,leafNight(c)*(1.-.7*smoothstep(.1,.5,dot(ink,vec3(.2126,.7152,.0722)))),nightGlow);
 #ifndef STATIC_EXTERIOR
   bool oldStreet=lightRise>0.&&nightGlow>0.&&abs(lampFlag)<.5&&abs(indoorLit)<.5;
   if(oldStreet)c=oldNight(c,ink,nightGlow);
+#endif
+#ifdef RESORT_GROUNDS
+  if(lampFlag<0.5 || lampFlag>3.5) c*=mix(vec3(1.),vec3(.24,.21,.17),smoothstep(.2,1.,nightGlow));
 #endif
   if((lampFlag<0.5 || lampFlag>3.5) && indoorLit<0.5 && nightGlow>0.)
     c+=ink*(lampLight(lightAt(lightPoint))+responseLight(lightPoint))*nightGlow;${nightModelLitChunk}${streetNightLitChunk}

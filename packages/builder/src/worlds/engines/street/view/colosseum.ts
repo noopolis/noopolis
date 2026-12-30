@@ -56,7 +56,7 @@ export function colosseumDraw(map: CityMap | undefined, scene: (b: MapBuilding) 
   if (!arena.live) { fetchFor(map, arena, again); return undefined; }
   const { live } = arena;
   if (!told.has(pane)) { told.add(pane); for (const [name, order] of [["awning", "toggle"], ["ships", "ships"]] as const) pane.addEventListener("noopolis:" + name, () => { arena.live?.[order](again); again(); }); }
-  const { models, out, moving, ships, groundCut } = live.draw(camera, { minute: (minute ?? 0) % 1440, weather, sun: sun && [sun[0] ?? 0, sun[1] ?? 0, sun[2] ?? 0] });
+  const { models, out, moving, ships, groundCut } = live.draw(camera, { minute: (minute ?? 0) % 1440, weather, sun: sun && [sun[0] ?? 0, sun[1] ?? 0, sun[2] ?? 0] }, again);
   if (moving) setTimeout(again, ships === "on" ? 16 : 60);
   const word = `${out ? "out" : "in"} ${id}`;
   if (pane.dataset["awning"] !== word) pane.dataset["awning"] = word;
@@ -64,11 +64,11 @@ export function colosseumDraw(map: CityMap | undefined, scene: (b: MapBuilding) 
   if (pane.dataset["ships"] !== show) pane.dataset["ships"] = show;
   // The upper floor of the opened building is the seats, with everyone in them.
   if (opened) { bare = true; instead = !!models; standing = instead && (open?.inside?.index ?? 0) > 0; }
-  const own = models && live.stones(camera), stones = own && { own };
-  if (opened) return instead && (open?.inside?.index ?? 0) > 0 ? stones : undefined;
+  const own = models && live.own(camera), near = own && { own };
+  if (opened) return instead && (open?.inside?.index ?? 0) > 0 ? near : undefined;
   if (!models || end <= first || ghosts?.some(([a, b]) => a < end && b > first)) return undefined;
   standing = instead = true;
-  return { ...stones, replacedSpans: [[first, end], ...(groundCut ? [spanOf(square)] : [])], standIns: models, ...(groundCut && { groundCut }) };
+  return { ...near, replacedSpans: [[first, end], ...(groundCut ? [spanOf(square)] : [])], standIns: models, ...(groundCut && { groundCut }) };
 }
 
 interface OpenFloor {

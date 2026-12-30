@@ -65,6 +65,8 @@ import { drawRailViaducts } from "./city-rail-viaduct.ts";
 import { surveyedTrees, surveyGroundPatch } from "./city-survey.ts";
 import { surveyFarLevels } from "./city-survey-far.ts";
 import { withYardTrees } from "./city-survey-trees.ts";
+import { realDoral } from "./doral-look.ts";
+import { doralDrawing } from "./doral-parts.ts";
 
 export { shellPaint, skippedBuilding } from "./city-backdrop-buildings.ts";
 
@@ -108,7 +110,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   const groundCeiling = (hasBridgeRail ? Math.max(BRIDGE_Y + 0.4, VIADUCT_TRACK_Y + 2.5) : BRIDGE_Y + 0.4) + maxTerrain + (map.hasTerrain ? 1.2 : 0);
   const detailCeiling = streetDetailCeiling(map);
   const streetscape = cityStreetscape(map.city), classical = streetscape?.buildingDressing === "classical-masonry";
-  const facadeMode = classical ? 1 : streetscape?.altbauFronts ? 2 : streetscape?.balconies ? 3 : 0;
+  const facadeMode = realDoral(map.city) ? -1 : classical ? 1 : streetscape?.altbauFronts ? 2 : streetscape?.balconies ? 3 : 0;
   const ancientMaterial = ancientFinishes(map.city)?.profile;
   const buildingDetail = classical || streetscape?.portenoPavement;
   const effectiveDetailCeiling = buildingDetail ? GROUND_Y + top : detailCeiling;
@@ -144,6 +146,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   const horizonSource = map.horizon ?? (extent && plainHorizon(extent));
   let horizonWork = horizonSource && buildHorizonDrawInSteps(map, horizonSource);
   let horizon: HorizonDraw | null = null;
+  const doral = doralDrawing(map.city);
   const paintings = ancientPaintingSpec(map);
   const usesPhotoFacades = hasPhotoFacades(map.city);
   const tiles: TileSource = {
@@ -194,7 +197,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       cityDetail(() => {
         if (!index.detail) throw new Error("The backdrop's index is still being built");
         return index.detail;
-      }, effectiveDetailCeiling, detailDressing(map, index, low, nearDetails)),
+      }, effectiveDetailCeiling, detailDressing(map, index, low, nearDetails), doral?.detailFrom),
       ...surveyFarLevels(map),
       ...(map.city === "pompeii" ? [houseInteriors(index, options.interiors), landmarkColumnLevel(map, index.left, index.near, DETAIL_TILE, GROUND_Y + top)] : []),
       ...ancientPaintingLevels(map, index),
@@ -209,6 +212,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   let trees: ReturnType<typeof cityTreeField> | undefined;
   const buildTrees = (): ReturnType<typeof cityTreeField> => {
     if (trees !== undefined) return trees;
+    if (realDoral(map.city)) return (trees = null); // Its scene draws the measured trees (doral-aerial-layer.ts).
     if (map.city === "pompeii") {
       const street = cityTreeField(map, pompeiiGardenSkipMapTrees(map));
       const garden = pompeiiGardenTreeField(map);
@@ -227,12 +231,12 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     reach: Math.max(-l, r) + Math.max(-n, f) + GROUND_Y + top + maxTerrain,
     ...(map.hasTerrain && { hasTerrain: true }),
     ...(sunken && { sunken }),
-    ...(city && city.definition.era !== "ancient" && { streetSurface: {
+    ...(city && city.definition.era !== "ancient" && { trafficCity: map.city, streetSurface: {
       waterY: map.hasTerrain ? WATER_Y : water, waterLayer: Layer.water,
       quayGreen: palette.quayShadow.color[1], dutchBrick: palette === AMSTERDAM_GROUND || palette === AMSTERDAM_CANAL_GROUND,
       ...(map.city === "amsterdam" && { planarWater: true }),
     } }),
-    groundPatch: () => surveyGroundPatch(map.city),
+    groundPatch: () => doral ? doral.lawns : surveyGroundPatch(map.city),
     ...(map.city === "amsterdam" && { amsterdamSurface: true }),
     ...((map.city === "amsterdam" || map.city === "berlin") && {
       houseColors: { city: map.city, bounds: map.bounds, polygons: () => map.buildings, ...(facadeMode === 2 && { ironRails: true }) },
@@ -243,6 +247,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     ...(facadeMode && { facadeMode }),
     ...(ancientMaterial && { ancientMaterial }),
     ...(paintings && { paintings }),
+    ...(doral && { venue: { open: doral.scene } }),
     ...(usesPhotoFacades && { photoFacades: () => photoFacadeSpec(map.city) }),
     ...(extent && { extent }),
     ...(horizonSource && { horizon: () => (horizon = horizonInLook(horizon)) }),

@@ -3,8 +3,9 @@
 // that reaches it, what it is made of, and a number that sets its veins apart from the next stone's.
 
 export type P3 = readonly [x: number, y: number, z: number];
-/** What a stone is made of, in the order of the shader (carved-stone-shader.ts). */
-export const KINDS = ["marble", "travertine", "granite", "cipollino", "plaster", "oak", "oakAcross", "iron"] as const;
+/** What a stone is made of, in the order of the shader (carved-stone-shader.ts), and what a boat is (carved-boat-shader.ts): oak by
+ * the way its grain runs, pitch, paint in the colour of the fleet or its own, bronze, rope and leather; and iron. */
+export const KINDS = ["marble", "travertine", "granite", "cipollino", "plaster", "oakX", "oakY", "oakZ", "pitch", "white", "fleet", "red", "black", "bronze", "rope", "leather", "iron"] as const;
 export type StoneKind = (typeof KINDS)[number];
 export interface StoneArrays { readonly position: Float32Array; readonly normal: Int8Array; readonly look: Uint8Array; readonly uv: Uint16Array | undefined; readonly index: Uint16Array | Uint32Array }
 export interface StoneFinish { readonly kind: StoneKind; readonly seed?: number; readonly light?: number | ((p: P3) => number) }
@@ -20,18 +21,19 @@ export const JOINT = { rim: .03, wide: .006, dust: [.74, .70, .64] } as const;
 export class StoneMesh {
   private readonly at: number[] = []; private readonly normals: number[] = []; private readonly looks: number[] = []; private readonly corners: number[] = [];
 
-  private corner(p: P3, n: P3, finish: StoneFinish, open = 1, edge = 0): number {
+  private corner(p: P3, n: P3, finish: StoneFinish, open = 1, across = 0): number {
     const light = open * (typeof finish.light === "function" ? finish.light(p) : finish.light ?? 1), i = this.at.length / 3;
     this.at.push(...p);
     this.normals.push(...n.map((v) => Math.round(v * 127)), 0);
-    this.looks.push(KINDS.indexOf(finish.kind), Math.round(Math.min(1, Math.max(0, light)) * 255), Math.round((finish.seed ?? 0) * 255), edge * 255);
+    this.looks.push(KINDS.indexOf(finish.kind), Math.round(Math.min(1, Math.max(0, light)) * 255), Math.round((finish.seed ?? 0) * 255), Math.round(across * 255));
     return i;
   }
 
   /** A flat face with its corners against the clock, seen from its front; or with a normal of its own at each corner, which then
-   * tells the front. `open`: the share of the light that reaches each corner; `edge`: 1 at a joint, 0 the width of the rim away. */
-  face(points: readonly P3[], finish: StoneFinish, normals?: readonly P3[], open?: readonly number[], edge?: readonly number[]): void {
-    const flat = unit(cross(minus(points[1]!, points[0]!), minus(points[2]!, points[0]!))), ids = points.map((p, i) => this.corner(p, normals?.[i] ?? flat, finish, open?.[i], edge?.[i]));
+   * tells the front. `open`: the share of the light that reaches each corner; `across`: 1 at the joint
+   * of a block and 0 the width of its rim away; on a boat, where the corner lies across its plank, 0 to 1. */
+  face(points: readonly P3[], finish: StoneFinish, normals?: readonly P3[], open?: readonly number[], across?: readonly number[]): void {
+    const flat = unit(cross(minus(points[1]!, points[0]!), minus(points[2]!, points[0]!))), ids = points.map((p, i) => this.corner(p, normals?.[i] ?? flat, finish, open?.[i], across?.[i]));
     const turned = !!normals && flat[0] * normals[0]![0] + flat[1] * normals[0]![1] + flat[2] * normals[0]![2] < 0;
     for (let i = 1; i + 1 < ids.length; i++) this.corners.push(ids[0]!, ids[turned ? i + 1 : i]!, ids[turned ? i : i + 1]!);
   }

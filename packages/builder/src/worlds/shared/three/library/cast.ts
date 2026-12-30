@@ -1,13 +1,13 @@
 // Who plays whom: the person an id is, the same all day. Only when somebody comes near enough to be told apart, and the
 // same person stands beside them already, do they take the next best one, and keep it.
 import { unitOf } from "../look-kit.ts";
-import { choose, Choices, type Choice } from "./choice.ts";
-import type { Figure } from "./frame.ts";
+import { choose, Choices } from "./choice.ts";
+import type { Choice, Figure } from "./frame.ts";
 import type { LibraryPerson } from "./pack.ts";
 
 /** So near nobody comes into view beside their double, metres, and how many others they try. */
 export const APART = 6, TRIES = 5;
-type Who = Pick<Figure, "id" | "profile" | "child">;
+type Who = Pick<Figure, "id" | "profile" | "child" | "formal" | "among">;
 /** A named agent is always the same person, whoever stands beside them. */
 const named = ({ id }: Who): boolean => !id.includes(".");
 
@@ -34,7 +34,7 @@ export class Cast {
       let best = this.who(f), far = room(best);
       const tried = new Set([best.person]);
       for (let i = 0; i < TRIES && far < APART; i++) {
-        const next = choose(f.id, this.persons, undefined, tried, f.child);
+        const next = choose(f.id, f.among?.(this.persons, f.formal) ?? this.persons, undefined, tried, f.child, f.formal);
         if (!next) break;
         tried.add(next.person);
         const now = room(next);

@@ -6,7 +6,7 @@ import {
   DOT_INSTANCE_FLOATS, projectEye, projectWalkerGroups, visibleGroundBounds, visibleGroundEdges, walkerGroupColor, walkerLod,
   writeDotInstance, writeFigureInstance, type GroupColorKey, type SceneCamera,
 } from "../../../shared/layout/index.ts";
-import { actOf, type DotDraw, type Figure, type TrafficInstance, type TrafficItem, type TrafficPose } from "../../../shared/three/index.ts";
+import { actOf, type Choice, type DotDraw, type Figure, type TrafficInstance, type TrafficItem, type TrafficPose } from "../../../shared/three/index.ts";
 import {
   nearestWalkCorridor, placeVisibleCrowd,
   type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex,
@@ -71,7 +71,7 @@ export interface WalkerFrameInput {
   readonly overlay: StreetCut | undefined;
   readonly selectedId: string | null | undefined;
   /** Where the library dresses the crowd: world units a metre and whom it dresses. */
-  readonly library?: { readonly unit: number; wears(id: string): boolean } | undefined;
+  readonly library?: { readonly unit: number; wears(id: string): boolean; readonly dress?: ((id: string) => Choice | undefined) | undefined } | undefined;
   readonly looks?: LiveLooks | undefined; // What the crowd of an old city wears gives their dots a colour.
   readonly hidden?: ((id: string, x: number, z: number) => boolean) | undefined;
 }
@@ -197,15 +197,16 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const screenX = perspective ? perspective.x : ox + (x * rx + y * ry + z * rz) * pixelsPerUnit;
         // At arm's length the feet can leave the screen while the face still fills it.
         const tall = perspective ? pixelsAt(1.2, perspective.depth) : robotPx;
-        const pad = eye?.walkingTo ? Math.max(margin, tall) : margin;
+        const pad = eye?.walkingTo ? Math.max(margin, tall) : library && existing?.mode === "cycle" ? Math.max(margin, tall * 1.2) : margin;
         if (screenX < -pad || screenX > w + pad) return;
         const screenY = perspective ? perspective.y : oy + (x * dx + y * dy + z * dz) * pixelsPerUnit;
         if (screenY < -pad || screenY > h + pad || venueCulled(existing, tall, eye?.eye, x, y, z, overlay)) return;
         drawnWalkers++;
-        const marked = named || guide || id === selectedId, small = library && !marked && (!child || moving && !existing?.inside) && tall < SMALL_PX && library.wears(id);
-        if (small) return void far.push({ id, x, y, z, ahead: Math.cos(at[3]!), across: Math.sin(at[3]!), unit: library.unit, child, stride: at[4]!, room: existing?.windowLit ? 1 : 0,
+        // In a city of one period, who has no finished dress keeps their mark and figure.
+        const marked = named || guide || id === selectedId, wears = library?.dress?.(id), dresses = library && (!library.dress || wears && !child), small = dresses && !marked && (!child || moving && !existing?.inside) && tall < SMALL_PX && library.wears(id);
+        if (small) return void far.push({ id, x, y, z, ahead: Math.cos(at[3]!), across: Math.sin(at[3]!), unit: library.unit, child, wears, stride: at[4]!, room: existing?.windowLit ? 1 : 0,
             act: actOf(moving, activity, existing?.posture === "seated" || existing?.["mode"] === "cycle") });
-        let { dotAlpha, robotAlpha } = library && !marked ? BODY : perspective ? walkerLod(tall, !named, lod, existing?.unfading === true) : named ? namedLod : crowdLod;
+        let { dotAlpha, robotAlpha } = dresses && !marked ? BODY : perspective ? walkerLod(tall, !named, lod, existing?.unfading === true) : named ? namedLod : crowdLod;
         const distant = groupFades && !marked && robotAlpha > 0 && dotAlpha > 0;
         if (distant) { robotAlpha = (Math.floor(robotAlpha * 32) + .5) / 32; dotAlpha = 1 - robotAlpha; }
         if (dotAlpha > 0) {
@@ -213,10 +214,10 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           const at = dotCount * DOT_INSTANCE_FLOATS;
           // Seen by a real eye, someone in the crowd too small for a body is a figure of its body's size and colour, so the
           // crowd shrinks down the street as the bodies it stands in for do; the people a map marks keep their marks.
-          const wears = marked ? undefined : worn?.(id);
-          if (perspective && !marked) writeFigureInstance(dotBuffer, at, x, y + dotLift, z, wears?.lit ?? enamelOf(id), dotAlpha, tall);
+          const colour = marked ? undefined : worn?.(id);
+          if (perspective && !marked) writeFigureInstance(dotBuffer, at, x, y + dotLift, z, colour?.lit ?? enamelOf(id), dotAlpha, tall);
           else writeDotInstance(dotBuffer, at, x, y + dotLift, z, group, dotAlpha, named, id === selectedId, groupSize, guide, true);
-          if (wears && !perspective) dotBuffer.set(wears.shaded, at + 4);
+          if (colour && !perspective) dotBuffer.set(colour.shaded, at + 4);
           dotCount++;
         }
         if (robotAlpha > 0) {
@@ -328,7 +329,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const byProfile = crowd && "byProfile" in crowd ? (crowd as { byProfile?: Readonly<Record<string, number>> }).byProfile : undefined;
       // Riders draw along their cycle links as people on bikes, and leave the walking crowd.
       const riders = cycleLinks ? placeRiders({ rows: cycleLinks, bounds: visibleGroundBounds(camera, ROAD_Y, 12), clock: renderTick, residentScale: street,
-        y: ROAD_Y, maxTotal: MAX_CROWD_DRAW - drawnWalkers }, (at, moving, id, slot) => pushWalker(at, "green", id, false, moving,
+        y: ROAD_Y, library: !!library, maxTotal: MAX_CROWD_DRAW - drawnWalkers }, (at, moving, id, slot) => pushWalker(at, "green", id, false, moving,
         // The ridden bike only draws close up; a far rider is a dot and needs no pose.
         eye || crowdLod.robotAlpha > 0 ? { id, mode: "cycle", at: [at[0]!, at[1]!, at[2]!], heading: at[3]!, stride: at[4]!, scale, moving, driver: id, ...cycleAppearance(id, slot, models[slot], local) } : undefined)) : 0;
       const drivingCrowd = (byProfile?.["car"] ?? 0) + (byProfile?.["van"] ?? 0) + (byProfile?.["taxi"] ?? 0) + riders;

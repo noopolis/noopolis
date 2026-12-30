@@ -34,7 +34,7 @@ function minDistToBodySurface(platePts: readonly Vector3[], bodyTris: readonly T
   return Math.sqrt(best);
 }
 
-test("all 8 shared street car GLBs have named materials (0 default white), neutral names, and every plate <= 3 cm from car body", async () => {
+test("all 13 shared street car GLBs have named materials (0 default white), neutral names, and every plate <= 3 cm from car body", async () => {
   await MeshoptDecoder.ready;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   let totalBytes = 0;

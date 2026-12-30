@@ -2,6 +2,7 @@
 // backdrop, the base model with its seated bodies, district outlines and titles, moving bodies, the cutaway sections
 // (each at an opacity, with the robots seated in it) and the weather. The view builds it from the scene
 // meshes; the renderer only uploads and draws it.
+import type { Camera, Object3D, RawShaderMaterial, WebGLRenderer } from "three";
 import type { CityPlates } from "@noopolis/model";
 import type { Figure, Library } from "./library/frame.ts";
 import type { AxisView, Vec3 } from "./axis-camera.ts";
@@ -10,6 +11,7 @@ import type { LightMap, MapTile } from "./map-tiles.ts";
 import type { PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
 import type { PhotoFacadeAtlasSpec } from "./photo-facade-types.ts";
 import type { TreeFrame } from "./tree-field.ts";
+import type { StreetCarPlacement } from "./street-car-catalog.ts";
 import type { BodyGait, Palette, PersonCharacterDraw, SkyFrame, SkyLight, MoonLight, SunLight } from "../layout/index.ts";
 
 // Six floats per vertex: x, y, z, then r, g, b. A negative blue marks a lamp, a negative red asks
@@ -57,6 +59,7 @@ export interface LayerDraw {
   alpha: number;
   bodies: readonly BodyInstance[];
   indoor?: boolean;
+  fade?: number;
   // Throws no sun shadow.
   shadeless?: boolean;
   // Changes when the model is another one, so the sun's shadows are drawn again.
@@ -67,6 +70,7 @@ export interface BodyBatch {
   alpha: number;
   bodies: readonly BodyInstance[];
   indoor?: boolean;
+  fade?: number;
 }
 
 // Flat packed far-walker dot instances (DOT_INSTANCE_FLOATS per dot) drawn in one instanced call.
@@ -171,6 +175,7 @@ export interface BackdropDraw {
   facadeMode?: number;
   ancientMaterial?: AncientMaterial;
   streetSurface?: StreetSurface;
+  readonly trafficCity?: string;
   // The windows standing open this frame, whose panes the facade shader leaves out.
   openWindows?: OpenWindows | null;
   horizon?: HorizonDraw | null;
@@ -186,10 +191,34 @@ export interface BackdropDraw {
   groundPatch?: ((source: string) => string) | undefined;
   houseColors?: HouseColorSpec;
   shopFronts?: ShopFrontSpec;
+  // The finished models of its venues, and the building that stands open.
+  venue?: VenueSpec & { readonly opened: string | null };
   roofPhotos?: RoofPhotoSpec;
   // Building indices hidden this frame (opened cutaway and its ghosts), so building-owned instanced props hide too.
   hidden?: ReadonlySet<number>;
 }
+
+/** The finished models of a city's venues: opened once per renderer. `spans` holds the vertices of each plain venue in the
+ *  scene's own mesh by its map building, for the models that take its place. */
+export interface VenueSpec {
+  readonly open: (renderer: WebGLRenderer) => VenueScene;
+  spans?: ReadonlyMap<number, Span> | undefined;
+}
+/** What a frame still draws of the plain city where the finished models stand. `bare`: none of its trees and street things. */
+export interface PlainRest { readonly tiles: readonly TileDraw[]; readonly base: LayerDraw | null | undefined; readonly bare: boolean }
+/** Draws the finished models (doral-scene.ts), loaded with their city only. */
+export interface VenueScene {
+  hold(view: AxisView): boolean;
+  begin(frame: SceneFrame): PlainRest;
+  /** Adds the models lit by the scene; answers with everything that holds street cars. */
+  emit(frame: SceneFrame, list: Object3D[]): readonly CarHolder[];
+  drawSky(frame: SceneFrame, view: AxisView): void;
+  draw(frame: SceneFrame, view: AxisView, cars: ReadonlySet<StreetCarPlacement> | undefined): void;
+  pending(): boolean;
+  dispose(): void;
+}
+/** Anything that holds street cars: a map tile, or a venue that places its own. */
+export interface CarHolder { readonly tile: { readonly cars?: readonly StreetCarPlacement[] } }
 
 // Per-house measured wall and trim colours loaded lazily in Detailed look (house-colors.ts).
 export interface HouseColorSpec {
@@ -263,6 +292,11 @@ export interface LandmarkGlbDraw {
 }
 
 export interface SceneFrame {
+  flat?: {
+    mask(id: string, holder: Object3D): void;
+    emit(list: Object3D[], base: RawShaderMaterial, renderer: WebGLRenderer): void;
+    prime?(renderer: WebGLRenderer, camera: Camera): void;
+  } | undefined;
   view: AxisView;
   // The L1 radius around the origin that holds everything drawn; it sets the depth range.
   reach: number;

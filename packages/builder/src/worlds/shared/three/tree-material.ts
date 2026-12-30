@@ -3,12 +3,14 @@
 import { DoubleSide, GLSL3, NoBlending, RawShaderMaterial, type BufferGeometry, type Material, type Texture, type WebGLRenderer } from "three";
 import type { RenderLook } from "../../core/index.ts";
 import { anchorLod } from "./lod-mask.ts";
+import { leafNightChunk } from "./lamp-field.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk, treePointShader } from "./shader-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
 import { trackTreeLoad } from "./tree-assets.ts";
 import { crownFragmentChunk, crownLightChunk, crownVertexChunk } from "./tree-crown-chunks.ts";
+import { foliageCutChunk, foliageLightChunk, foliageVertexChunk } from "./tree-foliage-chunks.ts";
 import { TreeDraws } from "./tree-draws.ts";
 import type { TreeFrame } from "./tree-field.ts";
 import type { ShadowCaster } from "./sun-shadow-pass.ts";
@@ -34,6 +36,8 @@ out vec2 uv;
 flat out vec3 bark;
 flat out vec4 mask;
 flat out float top;
+flat out float farPicture;
+out vec4 farAt;
 ${treePointShader}
 ${crownVertexChunk}
 ${skyVertexChunk(true)}
@@ -41,16 +45,20 @@ ${sunVertexChunk()}
 vec3 unpackInk(float v){
   return vec3(floor(v/65536.),mod(floor(v/256.),256.),mod(v,256.))/255.;
 }
+${foliageVertexChunk}
 void main(){
-  // mask: surface (card, bark, solid leaf, cutout), atlas layer, stage, mesh share.
+  // mask: surface (card, bark, solid leaf, cutout, grown leaf, grown bark), atlas layer, stage, mesh share.
   bool card=color.b<0.;
   float kind=card ? -1. : min(2.,floor(color.b));
   mask=vec4(kind,card ? itemIdle.y : itemPaletteB.y,itemIdle.z,itemIdle.w);
   vec2 turn=itemTurnStep.xy;
   bark=unpackInk(itemPaletteA.x);
   paint=itemInk;
+  bool foliage_=!card && foliageVertex(mask,uv,paint);
   vec3 p;
   top=0.;
+  farPicture=card && detailed ? itemPaletteB.z : 0.;
+  farAt=vec4(0.);
   if(card){
 #ifdef TREE_DEPTH
     vec3 front=sunDir;
@@ -61,22 +69,28 @@ void main(){
 #endif
     vec3 right=vec3(face.y,0.,-face.x), up=cross(front,right);
     top=smoothstep(.55,.9,front.y);
-    float width=1.06*itemTurnStep.z*itemIdle.x;
+    float width=1.06*(farPicture>.5 ? itemDeformation.x : itemTurnStep.z)*itemIdle.x;
     float h=mix(position.y,.65,top);
     vec3 axis=treePoint(vec3(0.,h,0.),itemDeformation,itemGait);
     p=vec3(turn.x*axis.x-turn.y*axis.z,axis.y,turn.y*axis.x+turn.x*axis.z);
     p+=width*(position.x*right+top*(position.y-.5)*up);
     uv=position.xy+vec2(.5,0.);
+    vec3 petals=unpackInk(itemPaletteA.z);
+    if(farPicture>.5 && petals.b>petals.g+.004) paint=petals;
+    if(farPicture>.5) farAt=farCells(face,position.x*right+(position.y-.5)*up,turn);
   }else{
     vec3 point=treePoint(position,itemDeformation,itemGait);
     p=vec3(turn.x*point.x-turn.y*point.z,point.y,turn.y*point.x+turn.x*point.z);
+    if(!foliage_){
     uv=vec2(color.g,color.b-2.);
     paint=color.r<0. ? -color.r*itemInk : (color.g>0. ? 2.*fract(color.r) : -color.g)*unpackInk(itemPaletteA[int(color.r)-1]);
+    }
   }
   vec2 lean=vec2(turn.x*itemGait.x-turn.y*itemGait.y,turn.y*itemGait.x+turn.x*itemGait.y);
   world=itemAtScale.xyz+itemAtScale.w*p;
 #ifndef TREE_DEPTH
   if(detailed) crownVertex(p,lean,world,card);
+  if(foliage_) foliageLight(turn);
 #endif
   vec3 lit=world;
 #ifndef TREE_DEPTH
@@ -87,7 +101,8 @@ void main(){
 #ifdef TREE_DEPTH
   gl_Position=sunShadowCoord;
   // About ten planes lie behind each other toward the sun: one in three (each has its own sixteen of u) gives the same shade.
-  if(detailed && mask.x>1.5 && mod(floor(uv.x/16.),3.)>.5) gl_Position=vec4(2.,2.,2.,1.);
+  if(detailed && mask.x>1.5 && mask.x<2.5 && mod(floor(uv.x/16.),3.)>.5) gl_Position=vec4(2.,2.,2.,1.);
+  if(mask.x>2.5 && mask.x<3.5 && uv.x>.5) gl_Position=vec4(2.,2.,2.,1.);
 #else
   skyVertex(world);
   gl_Position=projectionMatrix*vec4(world,1.);
@@ -95,7 +110,7 @@ void main(){
 #endif
 }`;
 
-const fragment = `precision highp float;
+export const treeFragmentShader = `precision highp float;
 uniform highp sampler2DArray crowns;
 uniform bool baked;
 in vec3 world;
@@ -104,24 +119,65 @@ in vec2 uv;
 flat in vec3 bark;
 flat in vec4 mask;
 flat in float top;
+flat in float farPicture;
+in vec4 farAt;
 out vec4 fragColor;
 ${lodFadeChunk}
 ${crownFragmentChunk}
+${foliageCutChunk}
 #ifndef TREE_DEPTH
 uniform vec3 daylightGain;
 uniform float nightGlow;
+uniform float streetNight;${leafNightChunk}
 ${sunFragmentChunk()}
 ${skyFragmentChunk(true)}
 ${lightChunk(true)}
 ${crownLightChunk}
+${foliageLightChunk}
+// More than 1: the picture pass keeps the dark tones between the leaves as they are (detailed-post-shaders.ts).
+#define LEAF_TONES 1.8
 #endif
 void main(){
   bool card=mask.x<0.;
+  // Read before any point is cut out: beside a cut point some graphics cards know no slope, and leaf edges would be black.
+  vec3 raw=cross(dFdx(world)*512.,dFdy(world)*512.), face=raw/max(length(raw),1.e-9);
   if(mask.w<1. && mask.w>0.){
     if(card==(lodOrder()<mask.w)) discard;
   }
+  if(mask.x>2.5){
+    vec4 picture=foliageAt(uv,mask);
+#ifdef TREE_DEPTH
+    fragColor=vec4(0.);
+#else
+    vec3 c=foliageColour(picture,paint,bark,mask,face);
+    if(nightGlow>0.){
+      c=mix(c,mask.x<3.5 && mask.z>.5 ? leafNight(c) : woodNight(c),nightGlow);
+      c+=paint*picture.b*(lampLight(lightAt(world))+responseLight(world))*nightGlow;
+    }
+    // Without this the picture pass lifts pale bark in the shade to one grey, and its relief is gone.
+    fragColor=vec4(skyTint(c),mask.x<3.5 ? LEAF_TONES : 1.+(LEAF_TONES-1.)*paleBark(paint));
+#endif
+    return;
+  }
   vec3 ink=paint;
   bool leaf=mask.x>.5;
+  if(card && farPicture>.5){
+    vec4 picture=farPictureAt();
+    leaf=mask.z>.5 && picture.a>(mask.z<1.5 && petal(paint)<.5 ? .7 : .42);
+    float wood=mask.z<.5 ? picture.r : picture.g;
+    if(!leaf && wood<.17) discard;
+#ifdef TREE_DEPTH
+    fragColor=vec4(0.);
+#else
+    vec3 c=farColour(leaf,leaf ? picture.b*2. : wood,paint,bark);
+    if(nightGlow>0.){
+      c=mix(c,leaf ? leafNight(c) : woodNight(c),nightGlow);
+      c+=(leaf ? paint*picture.b : bark*wood)*(lampLight(lightAt(world))+responseLight(world))*nightGlow;
+    }
+    fragColor=vec4(skyTint(c),leaf ? LEAF_TONES : 1.);
+#endif
+    return;
+  }
   if(card){
     // Individual masks leave the underlying wood intact even in winter. Box-filtered mips
     // retain small sprays with a lower coverage threshold in the distance.
@@ -146,8 +202,7 @@ void main(){
 #ifdef TREE_DEPTH
   fragColor=vec4(0.);
 #else
-  vec3 raw=cross(dFdx(world)*512.,dFdy(world)*512.);
-  vec3 normal=raw/max(length(raw),1.e-9);
+  vec3 normal=face;
   if(!card && !leaf && detailed){
     // Grey-brown ridged elm bark on 3D street tree trunks (vertical furrows + flaky grain + ridge normal relief).
     float ang=atan(normal.z,normal.x);
@@ -179,8 +234,8 @@ void main(){
   }
   vec3 c=sunShadeWithN(base,light,sunShadowAt(light),normal);
   // By night the leaves shade each other and their wood, so little of the sky gets into a crown, and the eye sees no
-  // green in it. Lamps still light the leaves next to them.
-  if(detailed && nightGlow>0.) c=mix(c,leaf ? dot(c,vec3(.299,.587,.114))*vec3(.56,.65,.76) : c*.6,nightGlow);
+  // green in it (leafNight). Lamps still light the leaves next to them.
+  if(detailed && nightGlow>0.) c=mix(c,leaf ? leafNight(c) : woodNight(c),nightGlow);
   if(nightGlow>0.) c+=ink*(lampLight(lightAt(world))+responseLight(world))*nightGlow;
   fragColor=vec4(skyTint(c),1.);
 #endif
@@ -190,6 +245,9 @@ export class TreeLayer extends TreeDraws {
   private readonly atlas = { value: null as Texture | null };
   private readonly baked = { value: false };
   private readonly detailed = { value: false };
+  private readonly foliage = { value: null as Texture | null };
+  private readonly grown = { value: false };
+  private growing = false;
   private started = false;
   private disposed = false;
   readonly colour: RawShaderMaterial;
@@ -198,8 +256,8 @@ export class TreeLayer extends TreeDraws {
   constructor(scene: RawShaderMaterial) {
     super();
     const common = {
-      vertexShader: vertex, fragmentShader: fragment, glslVersion: GLSL3, side: DoubleSide, blending: NoBlending,
-      uniforms: { ...scene.uniforms, crowns: this.atlas, baked: this.baked, detailed: this.detailed },
+      vertexShader: vertex, fragmentShader: treeFragmentShader, glslVersion: GLSL3, side: DoubleSide, blending: NoBlending,
+      uniforms: { ...scene.uniforms, crowns: this.atlas, baked: this.baked, detailed: this.detailed, foliage: this.foliage, grown: this.grown },
     };
     this.colour = new RawShaderMaterial(common);
     this.depth = new RawShaderMaterial({ ...common, uniforms: { ...common.uniforms }, defines: { TREE_DEPTH: 1 }, colorWrite: false,
@@ -211,6 +269,7 @@ export class TreeLayer extends TreeDraws {
   emit(renderer: WebGLRenderer, frame: TreeFrame | null | undefined, emit: (g: BufferGeometry, m: Material) => void, casters: ShadowCaster[], look: RenderLook = "current"): void {
     this.detailed.value = look === "detailed";
     if (frame) this.prepare(renderer);
+    if (frame && look === "detailed") this.prepareGrown(renderer);
     for (const geometry of this.draw(frame ?? null)) {
       if (!this.visibility || this.visibility.visible(geometry)) emit(geometry, this.colour);
       casters.push({ geometry, instanced: true, still: true, material: this.depth });
@@ -228,10 +287,22 @@ export class TreeLayer extends TreeDraws {
     }, (error: unknown) => console.error("Tree atlas failed to load", error));
   }
 
+  private prepareGrown(renderer: WebGLRenderer): void {
+    if (this.growing) return;
+    this.growing = true;
+    void trackTreeLoad(import("./tree-atlas.ts").then(module => module.loadFoliage(renderer))).then(texture => {
+      if (this.disposed) return texture.dispose();
+      this.foliage.value = texture;
+      this.grown.value = true;
+      this.generation++;
+    }, (error: unknown) => console.error("Leaf pictures failed to load", error));
+  }
+
   override dispose(): void {
     super.dispose();
     this.disposed = true;
     this.atlas.value?.dispose();
+    this.foliage.value?.dispose();
     this.colour.dispose();
     this.depth.dispose();
   }

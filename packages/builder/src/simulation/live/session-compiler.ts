@@ -3,7 +3,7 @@
 // second worker compiles the whole session. Each starts with its first request. Where workers are missing (plain
 // Node) or a worker fails, the design compiles (and lays out) in place with the same functions.
 import type { Society } from "@noopolis/model";
-import { adoptStreetLayoutPart, loadStreetData, offlineStreetData, streetLayoutHeavy, type StreetLayoutPart } from "../../worlds/contract/index.ts";
+import { adoptStreetLayoutPart, detailedCityData, loadStreetData, offlineStreetData, streetLayoutHeavy, type StreetLayoutPart } from "../../worlds/contract/index.ts";
 import { crowdCompilesLater, prepareLoadedSession, type CompileReply, type CompileRequest, type PreparedInput } from "./session-compile.ts";
 import type { CrowdStart } from "./crowd-start.ts";
 
@@ -63,7 +63,7 @@ function ask(at: Compiler, project: Society, early = false, start?: () => CrowdS
     waiting.set(id, { at, project, start, uncached, legacyOpening, done });
     try {
       handOfflineMap(at, port, project);
-      port.postMessage({ type: "compile", id, project, start: start?.(), ...(early && { early: "if-needed" as const }), ...(legacyOpening && { legacyOpening: true }) } satisfies CompileRequest);
+      port.postMessage({ type: "compile", id, project, detailed: detailedCityData(), start: start?.(), ...(early && { early: "if-needed" as const }), ...(legacyOpening && { legacyOpening: true }) } satisfies CompileRequest);
     }
     catch { fallBack(at); }
   });
@@ -112,7 +112,7 @@ export function layOutWorld(project: Society): Promise<void> {
     });
     try {
       handOfflineMap(page, port, project);
-      port.postMessage({ type: "lay-out", id, project } satisfies CompileRequest);
+      port.postMessage({ type: "lay-out", id, project, detailed: detailedCityData() } satisfies CompileRequest);
     }
     catch { fallBack(page); }
   });

@@ -197,7 +197,8 @@ selects one permitted colour per service.
 
 - `build_cars.py` makes the close file of a street car: the measured body of its near file at its true width, with a cabin
   (`car_seats.py`, `car_dash.py`, `car_trim.py`), lamps behind lenses and wheels with brakes (`car_outside.py`). All
-  measures stand in `car_specs.py`, in metres in the car's own frame: x to its left, y up, z ahead.
+  measures live in `car_specs.py` and `car_fleet.py`, in metres along the left, up and forward axes.
+  `car_cockpit.py` fits the dash to the screen and seat tracks. `car_shell.py` separates the glass, lamps and body skin.
 - Light is worked out for each corner by rays against the whole car and saved with the corner. The build stops when a part
   cuts into another that does not hold it: name every part and list what may meet it in `car_fit.py`.
 - The commands are in `src/worlds/shared/three/street-cars/AGENTS.md`.
@@ -290,11 +291,14 @@ node --conditions=noopolis-source scripts/pack-landmark-glb.ts /tmp/berlin_alexa
 ## Stone landmarks
 
 Buildings of cut stone in the Detailed look: one mesh each and no picture. A corner holds a finish number, the open sky it
-sees and a seed. `landmark-stone-shader.ts` draws blocks, joints and weather by the building's own metres, in the city's
+sees, a seed and an optional index into a list of posed figures. `landmark-stone-shader.ts` draws blocks, joints and weather by the building's own metres, in the city's
 light. Run from `packages/builder`, then pack. Names after `--` build only those.
 
 ```sh
-blender -b --factory-startup --python-exit-code 1 --python blender/build_gendarmenmarkt.py
+blender -b --factory-startup --threads 2 --python-exit-code 1 --python blender/stone_cast.py
+node --conditions=noopolis-source scripts/pack-landmark-glb.ts /tmp/stone-casts/stone-casts-raw.glb src/worlds/shared/three/landmarks/stone-casts-near.glb
+node --conditions=noopolis-source scripts/pack-landmark-glb.ts /tmp/stone-casts/stone-casts-mobile.glb src/worlds/shared/three/landmarks/stone-casts-phone.glb
+blender -b --factory-startup --threads 2 --python-exit-code 1 --python blender/build_gendarmenmarkt.py
 for name in franzoesischer-dom deutscher-dom konzerthaus; do
   node --conditions=noopolis-source scripts/pack-landmark-glb.ts /tmp/gendarmenmarkt/$name-raw.glb src/worlds/shared/three/landmarks/$name-near.glb
 done
@@ -310,7 +314,10 @@ the ground a model covers, is repeated in `berlin-stone-models.ts`: change both 
 | `gendarmenmarkt_theatre.py`, `gendarmenmarkt_monument.py` | The Konzerthaus with its porch and great stairs; the monument before it. |
 | `masonry_mesh.py` | The mesh, flat and round walls with openings, turned bodies and mouldings. |
 | `masonry_orders.py` | Columns, capitals, pilasters, cornices, gables, window frames, balusters and steps. |
-| `masonry_figures.py` | Stone and bronze figures, melted from simple solids and thinned out. |
+| `../scripts/stone-people.ts`, `stone_hair.npz`, `stone_pose.py` | Read the people library and pose the hands, heads and bodies. The hair file holds the adult oval head’s long and curly waves and full beard, with split corners. |
+| `stone_drapery.py`, `stone_cast.py`, `stone_library.py` | Fit the robes, bake the normals and pack the desktop and phone versions. Only the matching file loads near a figure. |
+| `stone_poet.py`, `stone_beasts.py` | Fit the poet, seated figures, riders and chariot to the square. |
+| `masonry_figures.py` | Fit the reduced shadows and record the scale and location of each full casting. |
 | `masonry_carving.py` | Carved faces, robes and reclining figures in the east porch of the French tower. |
 
 ## Carved stones of the Colosseum

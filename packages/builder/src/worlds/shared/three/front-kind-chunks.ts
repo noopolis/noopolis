@@ -5,11 +5,18 @@
 import { FINISH_OFFSET, STUCCO_OFFSET } from "./ancient-ink.ts";
 import { nightStuccoChunk } from "./lamp-field.ts";
 
+/** A photographed window's share of its column and of the storey, by the number a front carries (surveyed-fronts.ts Pane):
+ *  0 is the window of any front. */
+const PANE_WIDE = [0, 0.27, 0.36, 0.45, 0.54, 0.64, 0.76, 0.92], PANE_HIGH = [0, 0.42, 0.55, 0.7];
+const floats = (values: readonly number[]): string => values.map((v) => v.toFixed(2)).join(",");
+
 /** Declares the parts, before the wall colour and surface chunks that read them. The ancient cities leave the window chunk
  *  out and keep the wall chunk, so what both use stands here. */
 export const frontKindUniforms = `bool frontKnown=false,frontShops=false,frontArches=false,frontPanels=false,frontStone=false,frontPalace=false,frontRounds=false,frontHood=false;
 bool oldFront=false,oldKept=false,oldStone=false,oldCornice=false,oldBands=false,oldBase=false;
 vec4 oldHoods=vec4(0.); // Over the windows of the first, the second, the third floor and those above: none, flat, triangle, round.
+float frontWide=0.,frontHigh=0.,frontPanes=0.; // The photo's window: its share of the column and of the storey, how its glass is divided.
+bool frontRound=false,frontDark=false,frontBands=false,frontBrick=false,frontSeen=false; // Seen: a photo has shown what its wall is made of.
 float frontRise=1.; // How tall a unit of the wall's height is in the world.
 `;
 
@@ -21,7 +28,7 @@ export const wallShade = (light: number): number => SHADE_FROM + Math.round(Math
  *  width of a stone over it. */
 export const CUT = { foot: 0.5, high: 0.1375, wide: 0.42 } as const;
 export const frontCutChunk = `if(style<.5&&facadeMode>1.5&&facadeMode<2.5&&finishKind>${STUCCO_OFFSET - FINISH_OFFSET + SHADE_FROM}.-.5)wallAlbedo*=(finishKind-${STUCCO_OFFSET - FINISH_OFFSET + SHADE_FROM}.)/${SHADE_PARTS}.;
-  else if(style<.5&&facadeMode>1.5&&facadeMode<2.5&&finishKind>${STUCCO_OFFSET - FINISH_OFFSET + 4096}.-.5){
+  else if(style<.5&&!frontKnown&&facadeMode>1.5&&facadeMode<2.5&&finishKind>${STUCCO_OFFSET - FINISH_OFFSET + 4096}.-.5){
     bool rough=up<${CUT.foot};
     float high=rough?${CUT.foot / 2}:${CUT.high},wide=rough?.7:${CUT.wide},course=(rough?up:up-${CUT.foot})/high;
     float row=floor(course),stone=along*bay/wide+.5*mod(row,2.);
@@ -37,6 +44,12 @@ export const frontKindChunk = `if(red&&facadeMode>1.5&&facadeMode<2.5){
     frontShops=mod(parts,2.)>.5;frontArches=mod(floor(parts*.5),2.)>.5;frontPanels=mod(floor(parts*.25),2.)>.5;frontStone=parts>7.5;
     // Shops and arches together: a palace, whose base has the round windows.
     frontPalace=frontShops&&frontArches;
+    float pane=frontPalace?0.:max(0.,finishKind-${STUCCO_OFFSET - FINISH_OFFSET}.);
+    if(pane>.5){
+      frontSeen=true;
+      frontWide=float[8](${floats(PANE_WIDE)})[int(mod(pane,8.))];frontHigh=float[4](${floats(PANE_HIGH)})[int(mod(floor(pane/8.),4.))];
+      frontPanes=mod(floor(pane/32.),8.);frontRound=mod(floor(pane/256.),2.)>.5;frontDark=mod(floor(pane/512.),2.)>.5;frontBands=mod(floor(pane/1024.),2.)>.5;frontBrick=mod(floor(pane/4096.),2.)>.5;
+    }
     if(frontPalace){frontRounds=mod(floor(seed/16.),2.)>.5;frontArches=frontPanels;frontShops=frontPanels=false;}
   }
   if(stucco&&finishKind>${STUCCO_OFFSET - FINISH_OFFSET}.-.5){
@@ -64,12 +77,29 @@ export const frontWindowChunk = `if(oldFront&&k>.5){lo=.24;hi=oldCornice?clamp(r
     if(frontShops){lo=.14;hi=1.4;hw=.43*bay;door=false;}
     if(frontArches){lo=frontStone?.02:.3;hi=1.52;hw=(frontStone?.42:.3)*bay;arch=true;door=false;}
     if(curtain){lo=.04;hi=1.56;hw=.4*bay;}
+  }else if(frontKnown){
+    if(frontWide>0.)hw=.5*frontWide*bay;
+    if(frontHigh>0.){hi=min(1.06,.62+.5*frontHigh*storey);lo=hi-frontHigh*storey;}
+    arch=frontRound;
   }`;
+
+/** How the glass of a photographed window is divided: whole, by a middle post, by two posts and a crossbar, or by a crossbar alone. */
+export const frontBarsChunk = `if(frontPanes>.5&&k>.5){
+        float bar=lo+(hi-lo)*.67,cross=1.-span(y,bar-.022,bar+.022,wy),post=1.-span(x,-.022,.022,wx),posts=(1.-span(x,-hw/3.-.02,-hw/3.+.02,wx))*(1.-span(x,hw/3.-.02,hw/3.+.02,wx));
+        bars=frontPanes<1.5?1.:frontPanes<2.5?post:frontPanes<3.5?posts*cross:cross;
+      }`;
+/** Frames of dark metal or dark paint. */
+export const frontFrameChunk = `if(frontDark&&k>.5)trim*=.26;
+  `;
 
 /** The joints between the large panels of a slab: one at each floor, one every two window columns. */
 export const frontWallChunk = `if(frontPanels){
     float joint=max(span(y,-.018,.018,wy)+span(y,h-.018,h+.018,wy),span(abs(fract(along*.5)-.5)*2.*bay,bay-.018,bay+.018,wx));
     detail*=1.-.34*min(joint,1.)*fine;
+  }
+  if(frontBands&&k>.5){
+    float under=span(y,-.13/frontRise,-.05/frontRise,wy)+span(y,h-.13/frontRise,h-.05/frontRise,wy),band=span(y,-.05/frontRise,.06/frontRise,wy)+span(y,h-.05/frontRise,h,wy);
+    detail=mix(detail*(1.-.32*min(under,1.)*fine),color*1.1+wallAlbedo*spill,min(band,1.)*fine*(1.-window));
   }
   if(frontPalace){
     // Frames and mouldings are of the wall's own stone, and of light stone on a red wall.

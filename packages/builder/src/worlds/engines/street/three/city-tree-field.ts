@@ -1,12 +1,15 @@
 // A real map's trees as an instanced field (shared/three/tree-field.ts), including unsurveyed streets:
 // each tree planted once (city-tree-plan.ts) into square cells, its model by distance and its leaves' stage on a day
 // (city-tree-models.ts), and its 28 instance floats: place and height, turn, leaf colour, the tree flag, width, trunk
-// stretch and fork, lean, and its palette (bark, mottle, blossom, twigs).
+// stretch and fork, lean, and its palette (bark, mottle, blossom, twigs, the sheet and row of its far pictures).
+import { renderLook } from "../../../core/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { leafState, plantTrees, treeColor, TREE_VARIANTS, type LeafStage, type PlantedTree } from "../layout/city-tree-plan.ts";
 import { TREE_FORMS, TREE_KINDS } from "../layout/city-tree-species.ts";
-import { TREE_FAR, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
+import { TREE_CLOSE, TREE_FAR, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
+import type { TreeKind } from "../layout/city-tree-species.ts";
+import { GROWN_KINDS } from "./city-grown-trees.ts";
 import { treeModel } from "./city-tree-models.ts";
 import { birHakeimCrownWidth, insideParisBirHakeimCanopy } from "./station-place-paris.ts";
 
@@ -24,6 +27,11 @@ const packed = ([r, g, b]: readonly number[]): number =>
   Math.round(Math.max(0, Math.min(1, r!)) * 255) * 65536 + Math.round(Math.max(0, Math.min(1, g!)) * 255) * 256 + Math.round(Math.max(0, Math.min(1, b!)) * 255);
 const TWIG = treeColor("#5e544c");
 
+/** The picture of a grown tree in the distance, counted from 1; 0: none. */
+const farPicture = (kind: TreeKind, blossom: boolean): number => { const look = GROWN_KINDS[kind]; return look ? (blossom && look.farFlowers || look.far) + 1 : 0; };
+/** Whether the instance of this tree wears a blossom colour of its own beside its leaves. */
+export const inBlossom = (instances: Float32Array, tree: number): boolean => instances[tree * trafficInstanceFloats + 18] !== instances[tree * trafficInstanceFloats + 20];
+
 /** The tree's 28 instance floats on a day, written at `at`; its leaf stage returned. */
 export function treeInstance(tree: PlantedTree, day: number, out: Float32Array, at: number): LeafStage {
   const form = TREE_FORMS[tree.kind], state = leafState(tree, day);
@@ -33,7 +41,7 @@ export function treeInstance(tree: PlantedTree, day: number, out: Float32Array, 
   out.set([tree.x, tree.y, tree.z, tree.height, tree.turn[0], tree.turn[1], tree.width, leaf[0]!, leaf[1]!, leaf[2]!, TREE_ROOM,
     tree.width / form.width, tree.trunk / form.trunk, form.trunk, tree.lean[0], tree.lean[1],
     packed(treeColor(form.bark[0]).map((c, i) => c * tree.tint[i]! * .96)), packed(treeColor(form.bark[1])), blossom ? packed(blossom) : leafColor,
-    packed(TWIG.map((c, i) => c * (.9 + .1 * tree.tint[i]!))), leafColor, (OWN_LEAF.has(tree.kind) ? base : 0) + layers - 1, 0, 0,
+    packed(TWIG.map((c, i) => c * (.9 + .1 * tree.tint[i]!))), leafColor, (OWN_LEAF.has(tree.kind) ? base : 0) + layers - 1, farPicture(tree.kind, !!blossom), tree.variant,
     tree.density, base + tree.variant * 2, STAGES.indexOf(state.stage), 0], at);
   return state.stage;
 }
@@ -79,8 +87,9 @@ export function cityTreeField(map: CityMap, skip?: ReadonlySet<number>, replante
     model(tree, lod, on) {
       settle(on);
       const t = planted[tree]!;
-      return treeModel(t.kind, STAGES[stages[tree]!]!, lod === TREE_FAR ? "far" : "near", t.variant);
+      return treeModel(t.kind, STAGES[stages[tree]!]!, lod === TREE_FAR ? "far" : lod === TREE_CLOSE ? "close" : "near", t.variant, inBlossom(instances, tree));
     },
+    ...(planted.some(tree => GROWN_KINDS[tree.kind]) && { pictured: tree => renderLook() === "detailed" && !!GROWN_KINDS[planted[tree]!.kind] }),
     ...(replanted && { places: replanted }),
     instances(on) {
       settle(on);

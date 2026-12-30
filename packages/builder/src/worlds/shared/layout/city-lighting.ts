@@ -49,6 +49,8 @@ export interface MoonLight {
   shadowStrength: number;
   illuminated: number;
   brightLimb: number;
+  /** Toward the sky's north pole, which the moon's own north stays near. */
+  north?: Vec3;
   visible: boolean;
 }
 
@@ -101,6 +103,10 @@ export const DAYLIGHT_SHADE = {
   dayAoStrength: 0.40,
   dayShadowToeBlend: 0.18,
 } as const;
+
+/** The night of a lamp-lit city in the Detailed look: its own light, thrown back by the air and the walls, is near grey,
+ * and the moon hardly adds to it. A city whose air holds no such glow (city.json `air.glowLevel`) keeps the moon's blue. */
+export const CITY_NIGHT = { ambient: [0.43, 0.42, 0.41] as Vec3, blueHour: [0.36, 0.495, 0.62] as Vec3, moon: 0.15, from: 0.1, full: 0.3 } as const;
 const luma = (c: Vec3): number => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 const scaled = (c: Vec3, k: number): Vec3 => [c[0] * k, c[1] * k, c[2] * k];
 
@@ -199,8 +205,11 @@ export function cityLighting(
 
   // Ambient / shadow fill: deep night and blue hour stay untouched; in Detailed daylight, camera white balance
   // keeps clear shade and overcast light neutral grey instead of deep blue.
-  const nightAmbient: Vec3 = [0.36, 0.45, 0.66];
-  const blueAmbient: Vec3 = [0.35, 0.48, 0.79];
+  const lampLit = detailed ? smoothstep(CITY_NIGHT.from, CITY_NIGHT.full, sunContext.air?.glowLevel ?? 0) : 0;
+  // The street turns grey through the whole dusk. The sky over it darkens last, when its own fall has slowed down.
+  const cityGlow = lampLit * smoothstep(2, -8, el), skyGlow = lampLit * smoothstep(-5.5, -8.5, el);
+  const nightAmbient = mix3([0.36, 0.45, 0.66], CITY_NIGHT.ambient, cityGlow);
+  const blueAmbient = mix3([0.35, 0.48, 0.79], CITY_NIGHT.blueHour, lampLit);
   const goldenShadow: Vec3 = detailed
     ? (cinematic ? DAYLIGHT_SHADE.goldenShadowCinematic : DAYLIGHT_SHADE.goldenShadowInteractive)
     : (cinematic ? [0.31, 0.39, 0.57] : [0.37, 0.43, 0.60]);
@@ -277,14 +286,14 @@ export function cityLighting(
   const moonVisible = moonUp > 0.04 && moonLit > 0.04;
   const moonPower = nightSky * moonUp * moonLit * clearness;
   const moonHue: Vec3 = [0.52, 0.58, 0.78];
-  const moonAltBoost = mix(0.35, 1.0, smoothstep(4.0, 35.0, moonPos.elevation));
+  const moonAltBoost = mix(0.35, 1.0, smoothstep(4.0, 35.0, moonPos.elevation)) * mix(1, CITY_NIGHT.moon, cityGlow);
   const moonColor: Vec3 = [
     moonHue[0] * moonPower * moonAltBoost * 0.22,
     moonHue[1] * moonPower * moonAltBoost * 0.22,
     moonHue[2] * moonPower * moonAltBoost * 0.22,
   ];
   const moonShadowStrength = moonVisible ? moonPower * 0.4 * smoothstep(6.0, 28.0, moonPos.elevation) : 0;
-  const sky = skyLight(el, pos.azimuth, moonPower, weather, sunContext.air), { mirror, high } = sky.tones;
+  const sky = skyLight(el, pos.azimuth, moonPower, weather, sunContext.air, skyGlow), { mirror, high } = sky.tones;
   sun.skyTint = [mirror[0], mirror[1], mirror[2]];
   const byte = (c: Vec3): Vec3 => [c[0] * 255, c[1] * 255, c[2] * 255];
   const moonAmbientLift: Vec3 = [
@@ -312,6 +321,7 @@ export function cityLighting(
     shadowStrength: moonShadowStrength,
     illuminated: moonLit,
     brightLimb: moonPos.brightLimb,
+    north: [0, Math.sin(sunContext.lat * Math.PI / 180), -Math.cos(sunContext.lat * Math.PI / 180)],
     visible: true,
   } : undefined;
 
