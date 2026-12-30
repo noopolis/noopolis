@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { facadeDetailedFragmentShader, facadeFragmentShader } from "./facade-shader.ts";
 import { groundDetailedFragmentShader, groundFragmentShader, Surface } from "./ground-shader.ts";
 import { LampFieldTexture } from "./lamp-field-texture.ts";
-import { boundsRound, FIELD_REACH, FIELD_TEXEL, groundGlowChunk, groundLampChunk, lampFall, lampFieldChunk, lampFieldInSteps, lampShare, layPart, type LampField, type LitFront } from "./lamp-field.ts";
+import { boundsRound, FIELD_REACH, FIELD_TEXEL, groundGlowChunk, groundLampChunk, lampFall, lampFieldChunk, lampFieldInSteps, lampShare, layPart, leafNightChunk, type LampField, type LitFront } from "./lamp-field.ts";
 import { photoFacadeFragmentShader } from "./photo-facade-shader.ts";
 import type { LightMap } from "./light-map.ts";
 import type { SceneMaterials } from "./scene-material.ts";
@@ -270,9 +270,19 @@ describe("lamp field", () => {
     }
   });
 
-  it("crowns over a lamp-lit street lose the moon's blue, the others keep it to the last digit", () => {
-    const tint = /mix\(vec3\(\.56,\.65,\.76\),vec3\(([\d.,]+)\),streetNight\)/.exec(new TreeLayer(new RawShaderMaterial()).colour.fragmentShader)?.[1]?.split(",").map(Number) ?? [];
-    expect(tint).toHaveLength(3);
-    expect(tint[2]!).toBeLessThan(tint[0]!);
+  it("every kind of leaf over a lamp-lit street loses the moon's blue, and elsewhere keeps it to the last digit", () => {
+    const [moon = [], street = []] = [...(/vec3 leafNight\(.*\n/.exec(leafNightChunk)?.[0] ?? "").matchAll(/vec3\((\.5[\d.,]+|\.6[\d.,]+)\)/g)].map(m => m[1]!.split(",").map(Number));
+    expect(moon).toEqual([0.56, 0.65, 0.76]);
+    expect(street[2]!).toBeLessThan(street[0]!);
+    expect(leafNightChunk).toContain("mix(vec3(.56,.65,.76),vec3(.62,.63,.56),streetNight)");
+    const trees = new TreeLayer(new RawShaderMaterial()).colour.fragmentShader;
+    const nights = (shader: string): string[] => [...shader.matchAll(/c=mix\(c,.*,nightGlow\);/g)].map(m => m[0]).filter(line => /leaf|mask\.x|isTraffic/.test(line));
+    // Grown twigs and their bark, the picture of a far tree, the crowns: three statements. Bushes and flowers in the street: one.
+    const crowns = nights(trees), plants = nights(sceneFragmentShader);
+    expect(crowns).toHaveLength(3);
+    expect(plants).toHaveLength(1);
+    for (const line of [...crowns, ...plants]) expect(line).toContain("leafNight(c)");
+    for (const line of crowns) expect(line).toContain("woodNight(c)");
+    for (const shader of [trees, sceneFragmentShader]) expect(shader.replace(leafNightChunk, "")).not.toContain("vec3(.56,.65,.76)");
   });
 });

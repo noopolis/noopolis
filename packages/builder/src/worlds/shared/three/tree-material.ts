@@ -3,6 +3,7 @@
 import { DoubleSide, GLSL3, NoBlending, RawShaderMaterial, type BufferGeometry, type Material, type Texture, type WebGLRenderer } from "three";
 import type { RenderLook } from "../../core/index.ts";
 import { anchorLod } from "./lod-mask.ts";
+import { leafNightChunk } from "./lamp-field.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk, treePointShader } from "./shader-chunks.ts";
@@ -127,7 +128,7 @@ ${foliageCutChunk}
 #ifndef TREE_DEPTH
 uniform vec3 daylightGain;
 uniform float nightGlow;
-uniform float streetNight;
+uniform float streetNight;${leafNightChunk}
 ${sunFragmentChunk()}
 ${skyFragmentChunk(true)}
 ${lightChunk(true)}
@@ -150,7 +151,7 @@ void main(){
 #else
     vec3 c=foliageColour(picture,paint,bark,mask,face);
     if(nightGlow>0.){
-      c=mix(c,mask.x<3.5 && mask.z>.5 ? dot(c,vec3(.299,.587,.114))*vec3(.56,.65,.76) : c*.6,nightGlow);
+      c=mix(c,mask.x<3.5 && mask.z>.5 ? leafNight(c) : woodNight(c),nightGlow);
       c+=paint*picture.b*(lampLight(lightAt(world))+responseLight(world))*nightGlow;
     }
     // Without this the picture pass lifts pale bark in the shade to one grey, and its relief is gone.
@@ -170,7 +171,7 @@ void main(){
 #else
     vec3 c=farColour(leaf,leaf ? picture.b*2. : wood,paint,bark);
     if(nightGlow>0.){
-      c=mix(c,leaf ? dot(c,vec3(.299,.587,.114))*vec3(.56,.65,.76) : c*.6,nightGlow);
+      c=mix(c,leaf ? leafNight(c) : woodNight(c),nightGlow);
       c+=(leaf ? paint*picture.b : bark*wood)*(lampLight(lightAt(world))+responseLight(world))*nightGlow;
     }
     fragColor=vec4(skyTint(c),leaf ? LEAF_TONES : 1.);
@@ -233,8 +234,8 @@ void main(){
   }
   vec3 c=sunShadeWithN(base,light,sunShadowAt(light),normal);
   // By night the leaves shade each other and their wood, so little of the sky gets into a crown, and the eye sees no
-  // green in it; over a lamp-lit street (streetNight) it is grey and not the moon's blue. Lamps still light the leaves next to them.
-  if(detailed && nightGlow>0.) c=mix(c,leaf ? dot(c,vec3(.299,.587,.114))*mix(vec3(.56,.65,.76),vec3(.62,.63,.56),streetNight) : c*.6,nightGlow);
+  // green in it (leafNight). Lamps still light the leaves next to them.
+  if(detailed && nightGlow>0.) c=mix(c,leaf ? leafNight(c) : woodNight(c),nightGlow);
   if(nightGlow>0.) c+=ink*(lampLight(lightAt(world))+responseLight(world))*nightGlow;
   fragColor=vec4(skyTint(c),1.);
 #endif

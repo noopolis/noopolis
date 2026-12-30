@@ -6,7 +6,7 @@ import { ancientUniforms } from "./ancient-ground-chunks.ts";
 import { ancientSurfaceChunk, GARDEN_TAG, romeModelChunk } from "./ancient-surface-chunks.ts";
 import { pompeiiModelChunk } from "./pompeii-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
-import { lampFieldChunk, nightModelChunk, nightModelLitChunk, streetNightChunk, streetNightLitChunk, streetNightUniform } from "./lamp-field.ts";
+import { lampFieldChunk, leafNightChunk, nightModelChunk, nightModelLitChunk, streetNightChunk, streetNightLitChunk, streetNightUniform } from "./lamp-field.ts";
 import { personLightChunk } from "./person-light-chunks.ts";
 import { sunFragmentChunk } from "./sun-chunks.ts";
 import { roomLightChunk } from "./room-light-chunks.ts";
@@ -180,7 +180,7 @@ uniform float nightGlow;
 uniform float sunReceive;
 ${skyFragmentChunk(true)}
 ${lightChunk(true)}
-${streetNightUniform + "\n" + lampFieldChunk}
+${streetNightUniform + leafNightChunk + "\n" + lampFieldChunk}
 ${sunFragmentChunk()}
 uniform float opacity;
 out vec4 fragColor;
@@ -266,7 +266,7 @@ void main(){
   }
   if(indoorLit<-0.5 && lampFlag<0.5) c*=mix(vec3(1.),vec3(.48,.42,.36),clamp(nightGlow,0.,1.));${nightModelChunk}${streetNightChunk}
   // Plants by night, as the crowns of the trees: no green, and white blossom takes little of the sky.
-  if(isTraffic>1.1 && isTraffic<1.5) c=mix(c,dot(c,vec3(.299,.587,.114))*vec3(.56,.65,.76)*(1.-.7*smoothstep(.1,.5,dot(ink,vec3(.2126,.7152,.0722)))),nightGlow);
+  if(isTraffic>1.1 && isTraffic<1.5) c=mix(c,leafNight(c)*(1.-.7*smoothstep(.1,.5,dot(ink,vec3(.2126,.7152,.0722)))),nightGlow);
 #ifndef STATIC_EXTERIOR
   bool oldStreet=lightRise>0.&&nightGlow>0.&&abs(lampFlag)<.5&&abs(indoorLit)<.5;
   if(oldStreet)c=oldNight(c,ink,nightGlow);
