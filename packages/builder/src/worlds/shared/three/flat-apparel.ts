@@ -2,6 +2,7 @@ import { BufferAttribute, Matrix4, Quaternion, RawShaderMaterial, Vector3, type 
 import { indoorChunk, lodFadeChunk } from "./shader-chunks.ts";
 import { roomLightChunk } from "./room-light-chunks.ts";
 import { homeLight } from "./flat-light.ts";
+import { lidDeclare, lidFragment, lidVertex, measureLids } from "./flat-lids.ts";
 import { Pieces } from "./flat-utensils.ts";
 import type { ResidentMetrics } from "./library/near.ts";
 import type { TrafficItem } from "./scene-input.ts";
@@ -49,16 +50,10 @@ function paintHands(mesh: Mesh, tall: boolean, material: RawShaderMaterial): voi
 
 // This body belongs to a resident. Only its two private materials receive the indoor wardrobe.
 // Dress the legs down to the ankles and soften the shoes to socks while the resident is in bed.
-export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, foam = { value: 0 }, eyelids = { value: 0 }, style?: ApparelStyle): void {
+export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, foam = { value: 0 }, eyelids = { value: 0 }, style?: ApparelStyle, face = style?.metrics): void {
   const m = style?.metrics, ratio = m?.ratio ?? 1;
   const hipY = num((tall ? .94 : .87) * ratio), ankleX = num(m?.ankleX ?? (tall ? .195 : .168));
-  const eyeX = num(m?.eyeX ?? .032), eyeY = num(m ? m.eyeY - .0015 * ratio : (tall ? 1.638 : 1.548));
-  const eyeZMin = num(m ? m.eyeZ - .048 : .034);
-  const eyeRx = num(m ? m.eyeRx * 1.02 : .027), eyeRy = num(m ? m.eyeRy * .92 : .018);
-  const lashW = num(.012 * (m ? m.eyeRx / .027 : 1)), lashOut = num(.020 * (m ? m.eyeRx / .027 : 1));
   const lidBase = style ? `(${vec3(style.skin)}*vInk[0])` : "";
-  const lidDark = style ? `(${lidBase}*.98)` : "vec3(.496,.251,.169)";
-  const lidLight = style ? `(${lidBase}*1.18)` : "vec3(.616,.344,.227)";
   const neckY = m?.neckY ?? (tall ? 1.495 : 1.429);
   const chinSafe = m ? m.eyeY - (tall ? .138 : .122) * ratio : neckY;
   const colCap = m ? Math.min(neckY, chinSafe) - .016 * ratio : neckY - .016;
@@ -139,6 +134,8 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
     float throat=smoothstep(1.488,1.53,local.y+.23*abs(local.x)+.011*stubble);
     c*=1.-throat*jaw*(.51+stubble*.27)*(1.-lip*(1.-smoothstep(.017,.029,abs(local.x))));
   }`;
+  const span = [mesh.material].flat().map((each) => (each as RawShaderMaterial).uniforms?.["nearSpan"]?.value as ArrayLike<number> | undefined)[0];
+  const shut = face && span && measureLids(mesh.geometry, span, face);
   for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
     if (!(material instanceof RawShaderMaterial)) continue;
     paintHands(mesh, tall, material);
@@ -146,7 +143,7 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
     material.uniforms["inBed"] = sleeping;
     material.uniforms["eyelids"] = eyelids;
     material.uniforms["lather"] = foam;
-    material.vertexShader = material.vertexShader.replace("void main(){", "in float foam; out vec4 garment; out float palmArea; uniform float inBed;\nvoid main(){")
+    material.vertexShader = material.vertexShader.replace("void main(){", `in float foam; out vec4 garment; out float palmArea; uniform float inBed;\n${shut ? lidVertex(shut) : ""}void main(){`)
       .replace("ivec4 j=bones();", `ivec4 j=bones();
         palmArea=(j.x>=10 && j.x<30) || (j.x>=34 && j.x<54) ? foam : 0.;
         garment=vec4(p,j.x>=59 || (j.x==0 && p.y<${hipY}) ? 1. : 0.);
@@ -159,25 +156,17 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
       p.x=mix(ankle,p.x,.86-.19*toe);
       p.z*=.67;
       p.y=p.y*(1.-.28*toe)+.011*toe;
-    }`);
+    }${shut ? "vec3 lidN=unfold(normal.xy); shutLid(j.x,p,lidN);" : ""}`);
+    if (shut) material.vertexShader = material.vertexShader.replace("body(p,unfold(normal.xy),j", "body(p,lidN,j")
+      .replace("nearBody(p,j,P,N);", "nearBody(p,j,P,N); if(vKind==0 || vKind==4) vStrand=lid;");
     // These residents are inside the cutaway. Use the same light as the
     // adjacent plaster, even when the missing wall faces the rising sun.
     const home = !!material.uniforms["homeField"];
     material.fragmentShader = material.fragmentShader
       .replace("void main(){", indoorChunk + roomLightChunk + lodFadeChunk + (home ? homeLight : "") + "void main(){ if(lodHidden()) discard;")
-      .replace("void main(){", "in vec4 garment; in float palmArea; uniform float lather; uniform float eyelids; uniform float inBed;\nvoid main(){")
+      .replace("void main(){", "in vec4 garment; in float palmArea; uniform float lather; uniform float eyelids; uniform float inBed;\n" + (shut ? lidDeclare(shut) : "") + "\nvoid main(){")
       .replace("  fragColor=vec4(cityLight", `  vec3 local=garment.xyz;
-  if(eyelids>.5 && ${style ? `(vKind==4 || (vKind==0 && local.z>${eyeZMin}))` : `local.z>${eyeZMin} && vKind!=3`}){
-    vec2 eye=vec2(abs(local.x)-${eyeX},local.y-${eyeY});
-    float cover=${style ? `vKind==4 ? 1. : 1.-smoothstep(.48,1.,length(eye/vec2(${eyeRx},${eyeRy})))` : `1.-smoothstep(.67,1.,length((eye-vec2(0.,.002))/vec2(${eyeRx},${eyeRy})))`};
-    float crease=eye.y+${num(style ? .0035 * ratio : .002)}-${num(style ? 6.2 / ratio : 7)}*eye.x*eye.x;
-    float blur=max(.00065,fwidth(crease));
-    float lash=(1.-smoothstep(.00025,.00095+blur,abs(crease)))*(1.-smoothstep(${lashW},${lashOut},abs(eye.x)));
-    vec3 lid=mix(${lidDark},${lidLight},smoothstep(${num(style ? -.010 * ratio : -.012)},${num(style ? .008 * ratio : .003)},eye.y));
-    lid*=1.-.06*smoothstep(${lashW},${num(.026 * (m ? m.eyeRx / .027 : 1))},abs(eye.x));
-    ${style ? "N=normalize(mix(N,normalize(vNormal),cover));" : ""}
-    c=mix(c,lid*(1.-${style ? ".68" : ".62"}*lash),cover);
-  }
+${shut ? lidFragment(shut) : ""}
   ${hatFrag}
   if(lather>.001 && palmArea>.01 && vKind==0){
     // A film in bind space stays on the moving fingers. Each cell spans 2.4 mm.

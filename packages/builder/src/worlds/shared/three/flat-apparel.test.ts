@@ -15,7 +15,6 @@ test("sleepwear reads the same bone indices in both solid and hair-edge passes, 
     assert.ok(material.vertexShader.includes("garment=vec4"));
     assert.equal(material.uniforms["lather"], foam);
     assert.equal(material.uniforms["eyelids"], eyelids);
-    assert.ok(material.fragmentShader.includes("eyelids>.5"));
     assert.ok(material.fragmentShader.includes("roomLight(skyWorld,N) : indoorLight(N,false)"));
     assert.ok(!material.fragmentShader.includes("cityLight(toScreen(c)"));
     assert.ok(material.vertexShader.includes("j.x>=10 && j.x<30"));
@@ -102,8 +101,6 @@ test("Berlin resident style keeps exact street clothes awake, puts plain cotton 
     for (const { material } of [hatted, child]) {
       assert.ok(material.vertexShader.includes("if(inBed>.5 && (j.x==61 || j.x==64)){"), "awake shoes untouched");
       assert.ok(material.vertexShader.includes("float colCap=") && material.vertexShader.includes("float minZ="), "in-bed collar/tie/backpack flattening");
-      assert.ok(material.fragmentShader.includes("vKind==4 ? 1."), "closed eyeballs 100% covered with no dots");
-      assert.ok(material.fragmentShader.includes("*vInk[0]"), "closed lids use face skin tint");
       assert.ok(material.fragmentShader.includes("if(inBed>.5){"), "awake trousers/skirt untouched");
       assert.ok(!material.fragmentShader.includes("c.b>c.r*1.12"), "no Almagro Mara jeans override");
       assert.ok(!material.fragmentShader.includes("stubble"), "no Almagro Julian stubble override");

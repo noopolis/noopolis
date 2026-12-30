@@ -75,7 +75,7 @@ class Resident {
           const [shirt, pant] = nightPair(build.home.id);
           style = { metrics: body.metrics, skin: build.home.skin, hair: build.home.hair, shirt, pant };
         }
-        clothes(body.rows.mesh, this.sleeping, build.tall, this.foam, this.eyelids, style);
+        clothes(body.rows.mesh, this.sleeping, build.tall, this.foam, this.eyelids, style, body.metrics);
         this.body = body;
         this.warmState = this.canCompile ? "loaded" : "primed";
       } else this.failed = true;
