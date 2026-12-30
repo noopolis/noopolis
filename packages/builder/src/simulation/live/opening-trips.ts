@@ -23,14 +23,18 @@ export interface Packet {
   /** Under way to `place`, on foot or in a vehicle, until this tick. */
   until?: number | undefined;
   ride?: { line: string; board: string; alight: string } | undefined;
+  /** The vehicles the rest of that way takes, and from which tick on they wait for each. */
+  rides?: LaterRide[] | undefined;
   /** An outing not over at the opening: when its people are due out there, how long before that they leave, when they
    *  are still under way, and the vehicles they will take from which tick on. */
-  out?: { due: number; lead: number; spans: Window[]; rides: (NonNullable<Packet["ride"]> & { at: number })[] } | undefined;
+  out?: { due: number; lead: number; spans: Window[]; rides: LaterRide[] } | undefined;
 }
+
+type LaterRide = NonNullable<Packet["ride"]> & { at: number };
 
 /** The hour a day starts from, when nearly everybody is at home. */
 export const DAY_START = 4 * 60;
-const PACKETS = 4000, FEWEST = 12, MOST = 160;
+const PACKETS = 12000, FEWEST = 36, MOST = 480;
 const STEP = 20; // Room in the vehicles is counted in steps of this many ticks.
 const PATIENCE = 1800; // Seconds: people who have waited this long look for another way.
 
@@ -154,7 +158,7 @@ export function followDay(world: LiveWorld, cohorts: readonly DayCohort[], now: 
       walker.time += step.gap * spread(walker.n, walker.draws + 2 * at + 6);
       if (walker.time > now) return;
     }
-    const { seated, boards } = room(line.line, line.board, line.alight, walker.time, walker.people);
+    const { seated, boards, stands } = room(line.line, line.board, line.alight, walker.time, walker.people);
     if (seated < walker.people) {
       const rest: Walker = { ...walker, people: walker.people - seated, done: [...walker.done], goals: walker.goals.map((goal) => ({ ...goal })), trip: { ...walker.trip! },
         time: (Math.floor(walker.time / STEP) + 1) * STEP };
@@ -168,11 +172,11 @@ export function followDay(world: LiveWorld, cohorts: readonly DayCohort[], now: 
       if (seated <= 0) return;
     }
     walker.people = seated;
-    if (boards >= now) return; // Still at the stop when the session opens.
+    if (boards - stands >= now) return; // Still at the stop when the session opens.
     const out = boards + step.travel, exit = out + step.exit;
     walker.since = undefined;
     walker.trip!.ride++;
-    if (exit < now) return onwards(walker, exit);
+    if (exit < now && boards < now) return onwards(walker, exit);
     // In the vehicle, or on the way out of the stop: the trip goes on from the place it leads to.
     const last = at + 1 === way.rides.length;
     walker.place = last ? walker.goals[walker.trip!.goal]!.to : step.to;
@@ -192,6 +196,15 @@ export function followDay(world: LiveWorld, cohorts: readonly DayCohort[], now: 
     if (cohort.outing) return { cohort, people, place, at, done, ...(way && { until }), ride, out: outing(walker) };
     // Who is on the last stretch counts as there: only the count of people under way still knows.
     const there = trip && way && place === walker.goals[trip.goal]!.to;
+    // Everybody else on the way does the rest of it from here: walking on, or waiting at a stop since before.
+    if (trip && !there && (way || walker.since !== undefined)) {
+      const rides: LaterRide[] = [], [, ends] = follow(walker, trip.way, way ? until : now, rides, trip.ride, !way);
+      finish(walker, trip.goal, ends);
+      walker.place = walker.goals[trip.goal]!.to;
+      agenda(Object.assign(walker, { time: ends }), undefined);
+      const goal = walker.goals.findIndex((one, i) => !walker.done[i] && one.opens !== undefined);
+      return { cohort, people, place: walker.place, at: walker.at, done, until: ends, ride, rides, next: goal < 0 ? undefined : upcoming(walker, goal) };
+    }
     if (there) { finish(walker, trip.goal, until); agenda(Object.assign(walker, { time: until }), undefined); }
     if (there || !trip && !next) {
       const goal = walker.goals.findIndex((one, i) => !walker.done[i] && one.opens !== undefined);
@@ -201,20 +214,24 @@ export function followDay(world: LiveWorld, cohorts: readonly DayCohort[], now: 
     return { cohort, people, place, at: trip ? { [place]: 1 } : at, done, ...(way && { until, ride }), next: { ...next!, leaves: from } };
   });
 
+  /** Follows a way, or one already begun on from ride `first` (`waiting` at its stop, or walking there), adds what it
+   *  rides to `rides` and gives when it starts and ends. */
+  function follow(walker: Walker, way: Way, from: number, rides: LaterRide[], first?: number, waiting = false): Window {
+    let tick = from;
+    for (const [n, ride] of way.rides.slice(first ?? 0).entries()) {
+      let part = spread(walker.n, walker.draws + 5), line = ride.lines[0]!;
+      for (line of ride.lines) if ((part -= line.share) < 0) break;
+      rides.push({ line: line.line, board: line.board, alight: line.alight, at: tick += waiting && !n ? 0 : ride.walk + ride.access });
+      tick += ride.gap / 2 + ride.travel + ride.exit;
+    }
+    return [from, Math.max(from, tick + (first === undefined || first < way.rides.length ? way.walk : 0))];
+  }
   function outing(walker: Walker): Packet["out"] {
     const { cohort, home, goals: [out], done, trip, until = now, next } = walker, stay = cohort.goals[0]!.stay[0], due = out!.by!;
     const there = cohort.way(home, out!.to), returns = cohort.way(out!.to, home), spans: Window[] = [], rides: NonNullable<Packet["out"]>["rides"] = [];
     if (!there || !returns || done[1] && until <= now) return undefined;
-    /** Follows a way, or one already begun on from ride `first`, and gives the tick it ends. */
     const go = (way: Way, from: number, first?: number): number => {
-      let tick = from;
-      for (const ride of way.rides.slice(first ?? 0)) {
-        let part = spread(walker.n, walker.draws + 5), line = ride.lines[0]!;
-        for (line of ride.lines) if ((part -= line.share) < 0) break;
-        rides.push({ line: line.line, board: line.board, alight: line.alight, at: tick += ride.walk + ride.access });
-        tick += ride.gap / 2 + ride.travel + ride.exit;
-      }
-      spans.push([from, Math.max(from, tick + (first === undefined || first < way.rides.length ? way.walk : 0))]);
+      spans.push(follow(walker, way, from, rides, first));
       return spans.at(-1)![1];
     };
     if (trip) {
@@ -237,8 +254,9 @@ export function followDay(world: LiveWorld, cohorts: readonly DayCohort[], now: 
 }
 
 /** Seats at every stop in time: the vehicles that pass in one step have so many places, and whoever rides on keeps
- *  one at every stop up to their own. Gives how many of `people` board in the step of `tick`, and when. */
-function seats(world: LiveWorld, now: number): (line: string, board: string, alight: string, tick: number, people: number) => { seated: number; boards: number } {
+ *  one at every stop up to their own. Gives how many of `people` board in the step of `tick`, when
+ *  their vehicle leaves and how long it stands there with them in it. */
+function seats(world: LiveWorld, now: number): (line: string, board: string, alight: string, tick: number, people: number) => { seated: number; boards: number; stands: number } {
   const services = linesOf(world), running = linesRunning(world);
   const steps = Math.ceil(now / STEP) + 1;
   const lines = new Map(Object.entries(services).map(([id, line]) => {
@@ -250,12 +268,13 @@ function seats(world: LiveWorld, now: number): (line: string, board: string, ali
   return (id, board, alight, tick, people) => {
     const line = lines.get(id)!, from = line.index.get(board)!, to = line.index.get(alight)!, aboard = line.aboard, step = Math.floor(tick / STEP);
     const taken = aboard[from]![step]!, some = Math.min(people, Math.max(0, line.places - taken));
-    if (some < .5) return { seated: 0, boards: tick };
+    const stands = services[id]!.stops[from]!.dwell_ticks ?? 0;
+    if (some < .5) return { seated: 0, boards: tick, stands };
     for (let stop = from; stop !== to; stop = (stop + 1) % aboard.length) {
       const passes = step + Math.floor(((line.at[stop]! - line.at[from]! + line.loop) % line.loop) / STEP);
       if (passes <= steps) aboard[stop]![passes]! += some;
     }
-    return { seated: some, boards: Math.max(tick, STEP * (step + (taken + some / 2) / line.places)) };
+    return { seated: some, stands, boards: Math.max(tick, STEP * (step + (taken + some / 2) / line.places)) };
   };
 }
 

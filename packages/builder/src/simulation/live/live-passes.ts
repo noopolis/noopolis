@@ -66,7 +66,21 @@ function passSeed(input: SessionInput, pass: number): string {
   return seed + "#" + pass;
 }
 
+/** The original day, including its crowd from tick zero, for a reset or any later pass. */
+export function wholeDay(input: SessionInput): SessionInput {
+  const { laterDays, ...first } = input;
+  if (!laterDays) return input;
+  const settings = { ...input.settings, ...laterDays.settings };
+  delete settings.crowdFrom;
+  if (!laterDays.settings?.underWay) delete settings.underWay;
+  return { ...first, ...laterDays, settings };
+}
+
 export function inputForPass(input: SessionInput, pass: number, ticks: number, before: readonly string[] = []): SessionInput {
+  if (input.laterDays) {
+    if (pass > 0) input = wholeDay(input);
+    else { input = { ...input }; delete input.laterDays; }
+  }
   const offset = pass * (input.settings.passTicks ?? ticks) * (input.minutesPerTick ?? 1 / 60);
   const day = input.settings.populationDay;
   const transmissions = input.settings.transmissions && passTransmissions(input.settings.transmissions, pass * (input.settings.passTicks ?? ticks), ticks);

@@ -1,5 +1,5 @@
 // The last settled UI state. The recorder keeps the heavy world frames separately on its worker.
-import { sessionDisk, type ContinuationEdit } from "../../simulation/live/index.ts";
+import { sessionDisk, type ContinuationEdit, type CrowdStart } from "../../simulation/live/index.ts";
 import type { LawEntry } from "./LawPanel.tsx";
 import type { FrameReply, LogLine } from "./live-log.ts";
 import { replyOfRecord, type RecordedTick } from "./live-replay.ts";
@@ -21,7 +21,15 @@ export interface SessionCheckpoint {
   log: LogLine[];
   laws: LawEntry[];
   timeline: TimelineSnapshot;
+  /** The tick the session's crowd came in at, while it already played: a reload opens the same session. */
+  crowdFrom?: number | undefined;
+  /** Saved while the session still played without its crowd. */
+  crowdLater?: boolean | undefined;
 }
+/** When the crowd of a session saved here comes in as it opens again: where it came in, or at the saved tick if it had
+ *  not yet. A session saved before crowds came in late has it from the start. */
+export const savedCrowdStart = (saved: Pick<SessionCheckpoint, "tick" | "crowdFrom" | "crowdLater">): CrowdStart =>
+  ({ from: saved.crowdFrom ?? (saved.crowdLater ? saved.tick : 0) });
 /** Show the saved observation while the world worker rebuilds the simulation behind it. */
 export async function checkpointFrame(checkpoint: Pick<SessionCheckpoint, "source" | "recording" | "tick">, source: Promise<string | undefined>, read: (tick: number) => Promise<RecordedTick | null>,
   preview: (frame: FrameReply) => void): Promise<RecordedTick | null> {
@@ -61,6 +69,27 @@ export async function saveCheckpoint(project: string, { log, ...head }: SessionC
   });
 }
 
+/** What a visitor did to a playing world after its frame `at`: a checkpoint's edits, or a road opened or closed (which
+ *  the design keeps, so only a session compiled before it needs it). */
+export type PlayedEdit = ContinuationEdit | { at: number; road: { id: string; closed: boolean } };
+
+/** The messages that take a world showing `at` on towards `target`, with the `edits` from number `done` on done at
+ *  their own ticks: up to the first jump, or none once it is there. An edit before `from` (an earlier day's) comes at once. */
+export function editLeg(edits: readonly PlayedEdit[], done: number, at: number, target: number, from = 0): { done: number; send: object[] } {
+  const send: object[] = [];
+  for (; done < edits.length; done++) {
+    const edit = edits[done]!;
+    if (at < edit.at && edit.at >= from) {
+      if (edit.at >= target) break;
+      return { done, send: [...send, { type: "seek", tick: edit.at, fidelity: "full" }] };
+    }
+    if ("acts" in edit) send.push({ type: "act", acts: edit.acts });
+    else if ("road" in edit) send.push({ type: "road", ...edit.road });
+    else if (edit.until > at) return { done: done + 1, send: [...send, { type: "seek", tick: edit.until, fidelity: "coarse" }] };
+  }
+  return { done, send: at === target ? send : [...send, { type: "seek", tick: target, fidelity: "full" }] };
+}
+
 /** Rebuild the worker behind a closed session. Its opening and progress frames must never reach the dock or recorder. */
 export function resumeWorld(worker: Pick<Worker, "onmessage" | "postMessage">, checkpoint: Pick<SessionCheckpoint, "tick" | "edits">, ready: (event: MessageEvent<FrameReply>) => void, fail: (message: string) => void): void {
   let index = 0;
@@ -68,21 +97,9 @@ export function resumeWorld(worker: Pick<Worker, "onmessage" | "postMessage">, c
   worker.onmessage = (event: MessageEvent<FrameReply | { type: "error"; message: string }>) => {
     if (event.data.type === "error") return fail(event.data.message);
     if (event.data.type !== "frame") return;
-    const at = event.data.frame.tick;
-    while (index < edits.length) {
-      const edit = edits[index]!;
-      if (at < edit.at) {
-        worker.postMessage({ type: "seek", tick: edit.at, fidelity: "full" });
-        return;
-      }
-      index++;
-      if ("acts" in edit) worker.postMessage({ type: "act", acts: edit.acts });
-      else if (edit.until > at) {
-        worker.postMessage({ type: "seek", tick: edit.until, fidelity: "coarse" });
-        return;
-      }
-    }
-    if (at === tick || event.data.done) ready(new MessageEvent("message", { data: event.data }));
-    else worker.postMessage({ type: "seek", tick, fidelity: "full" });
+    const leg = event.data.done ? undefined : editLeg(edits, index, event.data.frame.tick, tick);
+    index = leg?.done ?? index;
+    for (const message of leg?.send ?? []) worker.postMessage(message);
+    if (event.data.done || event.data.frame.tick === tick) ready(new MessageEvent("message", { data: event.data }));
   };
 }
