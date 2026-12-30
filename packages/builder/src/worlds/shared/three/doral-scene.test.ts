@@ -81,6 +81,19 @@ test("the sightline from the foyer to the rear wall has continuous indoor floori
   floor.geometry.dispose();
 });
 
+test("the entrance asks once under the configured site base even when the manifest is missing", async () => {
+  const support = vi.spyOn(KTX2Loader.prototype, "detectSupport").mockReturnThis();
+  const request = vi.fn(async () => ({ ok: false }));
+  vi.stubGlobal("location", new URL("https://example.org/canvas/"));
+  vi.stubGlobal("fetch", request);
+  const layer = new DoralEntranceLayer({} as WebGLRenderer, 390);
+  try {
+    await layer["boot"]();
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledWith(`${import.meta.env.BASE_URL}doral-scene/manifest.json`);
+  } finally { layer.dispose(); support.mockRestore(); vi.unstubAllGlobals(); }
+});
+
 test("a stationary entrance shares one level per part across stands and shadows", () => {
   const support = vi.spyOn(KTX2Loader.prototype, "detectSupport").mockReturnThis();
   try {
@@ -165,6 +178,11 @@ test("the fitted city defers the air maps and the hall loads its seated figures 
   const flat = { ...view };
   delete flat.perspective;
   expect(groundsInView(flat)).toBe(false);
+  for (const h of [740, 844]) {
+    const phone = { ...flat, w: 390, h, scale: 2.16487 };
+    expect(groundsInView(phone)).toBe(false);
+    expect(groundsInView({ ...phone, scale: 4 })).toBe(true);
+  }
   expect(groundsInView({ ...flat, scale: 6 })).toBe(true);
   const libraryLoad = vi.spyOn(library, "requestLibrary").mockImplementation(() => {});
   const layer = new VenueGlbLayer({} as WebGLRenderer);

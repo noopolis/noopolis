@@ -71,7 +71,7 @@ export class DoralEntranceLayer {
   readonly sitePalms = new DoralSitePalms();
 
   private manifest: DoralManifest | null = null;
-  private baseUrl = "";
+  private readonly baseUrl = `${import.meta.env?.BASE_URL || "/"}doral-scene/`;
   private activeLoads = 0;
   private disposed = false;
   private started = false;
@@ -238,24 +238,12 @@ export class DoralEntranceLayer {
 
   private async boot(): Promise<void> {
     if (typeof globalThis.location === "undefined" || globalThis.location.protocol === "file:") return;
-    // Resolve /doral-scene/ relative to site root (works at /, /canvas/, and Vite dev server).
-    const originBase = new URL("../doral-scene/", new URL(globalThis.location.pathname.endsWith("/") ? "." : "./", globalThis.location.href));
-    const candidates = [
-      new URL("/doral-scene/", globalThis.location.origin).href,
-      originBase.href,
-      new URL("./doral-scene/", globalThis.location.href).href,
-    ];
-    for (const url of candidates) {
-      try {
-        const res = await fetch(url + "manifest.json");
-        if (!res.ok) continue;
-        this.manifest = (await res.json()) as DoralManifest;
-        this.baseUrl = url;
-        break;
-      } catch { /* try the next address */ }
-    }
-    if (!this.manifest || this.disposed) return;
-
+    try {
+      const res = await fetch(this.baseUrl + "manifest.json");
+      if (!res.ok || this.disposed) return;
+      this.manifest = await res.json() as DoralManifest;
+    } catch { return; }
+    if (this.disposed) return;
     this.totalFirstViewParts = Object.entries(this.manifest.parts).filter(([part, p]) => p.firstView && this.placements.some(({ spec }) => spec.part === part)).length;
 
     this.needsRepaint = true;
