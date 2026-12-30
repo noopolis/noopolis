@@ -131,6 +131,7 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
     ...review.drinks.flatMap(r => r.nextSec === null ? [] : [pair({ earlier: r.earlier, t: r.earlier + r.nextSec },
       r.agent + " · drink " + (r.timed ? r.status + " " + (r.elapsedSec ?? "?") + "s" : "instant") + " · next decision after "
       + r.nextSec + "s (" + r.source + ")" + (r.nextTaskSec === null ? "" : " · next task after " + r.nextTaskSec + "s"))]),
+    ...audit.activity.handling.map(r => pair(r, r.agent + " · " + r.kind + " " + r.item + " during " + r.label + " · both hands in use")),
     ...audit.activity.typing.map(r => pair({ earlier: r.earlier, t: r.from },
       r.agent + " typing while another task runs · " + r.label + " · " + r.seconds + "s" + (r.exclusive ? " · conflicting work" : " · review"))),
     ...review.rooms.visibility.flatMap(r => r.question ? [pair({ earlier: r.t, t: r.question.t },

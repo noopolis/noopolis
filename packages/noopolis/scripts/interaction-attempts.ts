@@ -86,6 +86,16 @@ export const attempts: Edit[] = [
       via: "read", text: "Here.", clock: formatClock(t.startSec) });
     return true;
   } },
+  { name: "put something down during two-handed work", gate: "task-boundaries", change(t) {
+    const task = t.tasks?.find(e => e.kind === "start" && e.taskId && e.durationSec && requiresBothHands(e.prop ?? "", e.action ?? "")
+      && !t.tasks?.some(q => q.taskId === e.taskId && q.kind !== "start" && q.t === e.t));
+    if (!task) return false;
+    const { agent, clock, t: at, place, room, seq } = task;
+    (t.transfers ??= []).push({ agent, clock, t: at, place, seq: seq + 0.5, kind: "leave-item", spot: room,
+      item: "cup", count: 1, transferId: "during-work", from: "", to: "" });
+    t.transfers.sort((a, b) => a.t - b.t || a.seq - b.seq);
+    return true;
+  } },
   { name: "start typing during two-handed work", gate: "task-boundaries", change(t) {
     // Start and cancel in the very same tick. No duration padding or other missing event can explain the violation.
     const task = t.tasks?.find(e => e.kind === "start" && e.durationSec && requiresBothHands(e.prop ?? "", e.action ?? "")

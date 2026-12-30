@@ -134,6 +134,34 @@ export function activityEvidence(trace: BehaviorTrace) {
     if (held && held.agent !== task.agent && held.until > task.t) error(task, "overlapping use of exclusive " + task.prop);
     if (!held || held.until <= until) equipment.set(key, { agent: task.agent, until });
   }
+  // A task can end and a transfer can succeed on the same tick. Compare
+  // their order, not just the clock. A phone notification or failed
+  // attempt is never evidence that an object changed hands.
+  const handling = [];
+  const contacts = (trace.transfers ?? []).flatMap(r => {
+    const actor = { agent: r.agent, t: r.t, seq: r.seq, kind: r.kind, item: r.item, clock: r.clock };
+    const source = r.kind === "take" && r.from && r.transferId && trace.transfers?.find(o => o.kind === "hand"
+      && o.transferId === r.transferId && o.agent === r.from && o.to === r.agent && o.seq < r.seq
+      && o.item === r.item && o.itemId === r.itemId && o.place === r.place && (o.count ?? 1) === (r.count ?? 1));
+    return source ? [actor, { ...actor, agent: source.agent, kind: "release" }] : [actor];
+  });
+  for (const a of trace.action) {
+    const kind = a.requestedAction?.trim().toLowerCase();
+    if (a.ok && a.outcomeSource === "explicit" && a.verb === "use" && a.seq !== undefined && (kind === "drink" || kind === "eat"))
+      contacts.push({ agent: a.agent, t: a.t, seq: a.seq, kind, item: a.item, clock: a.clock });
+  }
+  for (const task of origins.values()) {
+    if (!requiresBothHands(task.prop ?? "", task.action ?? "")) continue;
+    const stop = finishes.get(task.taskId);
+    if (!stop && !task.durationSec) continue;
+    const due = task.t + (task.durationSec ?? Infinity);
+    for (const point of contacts) {
+      if (point.agent !== task.agent || point.t >= end || point.t < task.t || point.t >= due || point.seq <= task.seq ||
+          (stop && (point.t > stop.t || point.seq >= stop.seq))) continue;
+      handling.push({ ...point, earlier: task.t, taskId: task.taskId, label: task.label });
+      error({ ...task, seq: point.seq, t: point.t, clock: point.clock }, "two-handed work overlaps " + point.kind);
+    }
+  }
   // Typing ends when entry finishes, even if sending takes longer. Do not
   // extrapolate an old text without a draft or a task without boundaries.
   const typing = [];
@@ -216,7 +244,7 @@ export function activityEvidence(trace: BehaviorTrace) {
       agent: task.agent, clock: task.clock, label: task.label, status, depictedSec, taskId: task.taskId,
       expectedSec: Math.max(0, expectedEnd - task.t), declaredSec: task.durationSec ?? null, elapsedSec: finish ? finish.t - task.t : null };
   });
-  return { records, busy, errors, typing, orphanTaskIds: [...orphanTaskIds] };
+  return { records, busy, errors, typing, handling, orphanTaskIds: [...orphanTaskIds] };
 }
 
 /** Longest awake span without observed movement, speech, action or a supported task.
