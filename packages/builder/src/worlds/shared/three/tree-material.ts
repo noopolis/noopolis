@@ -143,7 +143,7 @@ void main(){
 #ifdef TREE_DEPTH
     fragColor=vec4(0.);
 #else
-    vec3 face=cross(dFdx(world)*512.,dFdy(world)*512.), c=foliageColour(picture,paint,mask,face/max(length(face),1.e-9));
+    vec3 face=cross(dFdx(world)*512.,dFdy(world)*512.), c=foliageColour(picture,paint,bark,mask,face/max(length(face),1.e-9));
     if(nightGlow>0.){
       c=mix(c,mask.x<3.5 && mask.z>.5 ? dot(c,vec3(.299,.587,.114))*vec3(.56,.65,.76) : c*.6,nightGlow);
       c+=paint*picture.b*(lampLight(lightAt(world))+responseLight(world))*nightGlow;

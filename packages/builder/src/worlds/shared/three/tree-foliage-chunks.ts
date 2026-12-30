@@ -11,6 +11,7 @@ bool foliageVertex(inout vec4 mask,inout vec2 uv,inout vec3 paint){
   mask.x=wood ? 4. : 3.;
   mask.y=picture;
   uv=vec2(color.g,v-unit*picture);
+  bark=unpackInk(itemPaletteA.y);
   paint=wood || mask.z<.5 ? unpackInk(itemPaletteA.x) : itemInk;
   return true;
 }
@@ -79,16 +80,17 @@ float leafShadow(){
   if(min(min(at.x,at.y),min(1.-at.x,1.-at.y))<=.002 || at.z<=0. || at.z>=1.) return 1.;
   return step(at.z-sunShadowParams.w*sunBiasScale*.87,texture(sunShadowMap,at.xy).r);
 }
-vec3 foliageColour(vec4 picture,vec3 paint,vec4 mask,vec3 flat_){
+vec3 foliageColour(vec4 picture,vec3 paint,vec3 fresh,vec4 mask,vec3 flat_){
   vec2 lean=picture.rg*2.-1.;
   float tone=picture.b*2.;
   bool wood=mask.x>3.5;
+  if(wood) paint=mix(fresh,paint,picture.a);
   vec3 n=wood ? normalize(crown) : flat_;
   vec3 side=normalize(cross(wood ? vec3(.02,1.,.01) : vec3(.31,.9,.2),n)), up=cross(n,side);
   n=normalize(n+(wood ? 1. : 1.25)*(lean.x*side+lean.y*up));
   float d=dot(n,sunDir), sky=wood ? .62 : mask.z<.5 ? .8 : (.36+1.55*crown.y*crown.y+.75*crown.y)*(.78+.34*n.y), left=wood ? 1. : crown.x;
   bool twig=mask.z<.5;
-  vec3 ink=wood || twig ? mix(dot(paint,vec3(.3,.59,.11))*vec3(.98,1.,.9),paint,.3)*(wood ? .95*tone : .75) : leafInk(paint)*tone;
+  vec3 ink=wood || twig ? mix(dot(paint,vec3(.3,.59,.11))*vec3(.98,1.,.9),paint,.5)*(wood ? .95*tone : .75) : leafInk(paint)*tone;
   if(!wood && !twig) ink*=1.+vec3(.1,.03,-.06)*lean.x+.1*lean.y;
   if(nightGlow>.5) return sunShadeWithN(ink*sky,max(d,0.)*left,1.,n);
   // The sky's light in a crown has passed other leaves: it is green by then.
