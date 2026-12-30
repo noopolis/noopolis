@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 
+import car_shell
 from car_mesh import Mesh, box, circle, grid, join, lathe, loft, plate, ring_plate, solid, tube
 from car_trim import carpet_line
 
@@ -107,10 +108,11 @@ def wheel(c):
     barrel = lathe([(r + .001, lip), (r - .006, lip + .003), (r - .012, lip - .004), (r - .016, lip - .022), (r - .022, lip - .05), (r - .024, -lip + .02), (r - .008, -lip), (r + .001, -lip), (r - .002, 0)], "car_rim", 48, closed=True)
     parts = [tyre, barrel]
     face = lip - .012
-    for k in range(5):
+    spokes = getattr(c, "spokes", 5)
+    for k in range(spokes):
         for d in (-8.5, 8.5):
-            a = math.radians(90 + 72 * k + d)
-            foot = math.radians(90 + 72 * k + d * 1.35)
+            a = math.radians(90 + 360 / spokes * k + d)
+            foot = math.radians(90 + 360 / spokes * k + d * 1.35)
             rings = []
             for t in np.linspace(0, 1, 7):
                 q, b = .036 + (r - .050) * t, foot + (a - foot) * t
@@ -174,11 +176,22 @@ def lamps(c, lens):
         n = np.arange(len(rim)) * 4
         sides = Mesh(wall, np.vstack([np.c_[n, n + 1, n + 2], np.c_[n, n + 2, n + 3]]), "car_bowl_dark")
         out += [back.called("lamp box", True), sides.called("lamp box", True)]
-        for x, r, part in c.lamp_bowls:
+        for i, spec in enumerate(c.lamp_bowls):
+            x, r = spec[:2]
+            part = spec[2] if isinstance(spec[2], str) else "car_bowl_amber" if i == len(c.lamp_bowls) - 1 else "car_bowl"
             near = glass.v[np.argsort(np.abs(glass.v[:, 0] - side * x))[:14]]
             low, high = near[:, 1].min(), near[:, 1].max()
             z = near[:, 2].min() - .012
-            out += [m.at(side * x, (low + high) / 2 + .002, z).called("lamp bowl") for m in bowl(r, .045, part)]
+            y = (low + high) / 2 + .002
+            if hasattr(c, "style"):
+                # The lens sweeps around the wing. Each bowl sits under the patch in front of it.
+                q = glass.v[np.argsort(abs(glass.v[:, 0] - side * x))[:6]]
+                y = spec[2]
+                z = q[:, 2].mean() - .044
+                if c.style in ("round", "city"):
+                    z = (1.615, 1.576, 1.561)[i] if c.style == "round" else (1.151, 1.143, 1.063)[i]
+                    r *= .81
+            out += [m.at(side * x, y, z).called("lamp bowl") for m in bowl(r, .045, part)]
     return out
 
 
@@ -189,6 +202,9 @@ def outside(c, body):
     for name, m in body.items():
         m.v = widen(c, m.v, name)
         parts[name] = m
+    if hasattr(c, "style"):
+        out, clear = car_shell.finish(c, parts, (pieces, pick, seams, cut, lamps))
+        return out, clear, wheels(c)
     trim = parts["car_trim"]
     kinds, keep = pieces(trim), np.ones(len(trim.f), bool)
     for k in np.unique(kinds):

@@ -3,6 +3,7 @@
 import type { CityPlates } from "@noopolis/model";
 import { Color, CustomBlending, DoubleSide, MeshPhysicalMaterial, OneFactor, OneMinusSrcAlphaFactor, ShaderChunk, Vector3, Vector4, type Texture } from "three";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
+import { reflectStreet, type CarStreet } from "./street-car-reflections.ts";
 import { lightChunk } from "./light-chunks.ts";
 
 export interface CarPart {
@@ -27,6 +28,8 @@ const PARTS: Readonly<Record<string, CarPart>> = {
   car_plate_blue: { color: 0x123896, roughness: 0.36, metalness: 0.06, gloss: 0.5, night: 0.1 },
   car_interior: { color: 0x26282c, roughness: 0.85, metalness: 0, gloss: 0.6, open: true },
   car_trim: { color: 0x1c1e22, roughness: 0.52, metalness: 0.1, gloss: 0.7, open: true },
+  car_gap: { color: 0x12141a, roughness: .8, metalness: 0, open: true },
+  car_taxi: { color: 0xffc742, roughness: .34, metalness: 0, night: 1.6 },
   // The second blue strip, which every model carries and only some cities show (street-car-models.ts).
   car_plate_right: { color: 0x123896, roughness: 0.36, metalness: 0.06, gloss: 0.5, night: 0.1 },
 };
@@ -68,6 +71,7 @@ export interface StreetCarUniforms {
   /** The depth line every shader of the scene shares (eye-depth.ts). */
   depth: { value: number[] };
   /** The night light of the map (light-chunks.ts), or nothing: then no lamp lights a car. */
+  street?: CarStreet["uniforms"];
   night: Readonly<Record<string, { value: unknown }>>;
 }
 
@@ -86,38 +90,65 @@ export function streetCarMaterial(env: Texture | null, uniforms: StreetCarUnifor
     ...(clearGlass && close && { forceSinglePass: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor }),
   });
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms.night, {
+    Object.assign(shader.uniforms, uniforms.night, uniforms.street, {
       uCarEye: uniforms.eye, eyeDepth: uniforms.depth, uCarLight: uniforms.light, uCarPlate: uniforms.plate, uPartTint: { value: tint }, uPartSurface: { value: surface }, uPartExtra: { value: extra },
     });
     // The axis camera folds its view into the projection, so the true eye comes in as a uniform.
-    shader.vertexShader = `attribute float carPart; attribute vec4 carPaint; uniform vec3 uCarEye; ${eyeDepthUniform} flat varying int vCarPart; flat varying vec4 vCarPaint;\n`
-      + shader.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n" + eyeDepth).replace("vViewPosition = - mvPosition.xyz;", "vViewPosition = uCarEye - mvPosition.xyz; vCarPart = int(carPart + .5); vCarPaint = carPaint;");
-    const lamps = `vCarPart == ${NAMES.indexOf("car_headlight")} ? vec3(1., .91, .66) * 3. : vCarPart == ${NAMES.indexOf("car_taillight")} ? vec3(1., .02, .01) * 2.5 : vec3(0.)`;
-    shader.fragmentShader = `flat varying int vCarPart; flat varying vec4 vCarPaint; uniform vec4 uCarLight; uniform vec4 uCarPlate;
-uniform vec4 uPartTint[${COUNT}]; uniform vec4 uPartSurface[${COUNT}]; uniform vec3 uPartExtra[${COUNT}]; float carStreet = 1., carGround = 1.; vec3 carHue = vec3(1.);${uniforms.night["lightMap"] ? `\nuniform vec3 uCarEye;\nuniform float nightGlow;\n${lightChunk(true)}` : ""}\n`
+    shader.vertexShader = `attribute float carPart; attribute vec4 carPaint; uniform vec3 uCarEye; ${eyeDepthUniform} flat varying int vCarPart; flat varying vec4 vCarPaint; flat varying float vBrake; varying vec3 vCarPoint;\n`
+      + shader.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n" + eyeDepth).replace("vViewPosition = - mvPosition.xyz;", "vViewPosition = uCarEye - mvPosition.xyz; vCarPart = int(carPart + .5); vCarPaint = carPaint; vCarPoint = position; vBrake = float(carPaint.a < 0.); vCarPaint.a = abs(carPaint.a);");
+    const lamps = `vCarPart == ${NAMES.indexOf("car_headlight")} ? vec3(1., .91, .66) * 3. : vCarPart == ${NAMES.indexOf("car_taillight")} ? vec3(.29, .004, .001) : vec3(0.)`;
+    shader.fragmentShader = `flat varying int vCarPart; flat varying vec4 vCarPaint; flat varying float vBrake; varying vec3 vCarPoint; uniform vec4 uCarLight; uniform vec4 uCarPlate;
+uniform vec4 uPartTint[${COUNT}]; uniform vec4 uPartSurface[${COUNT}]; uniform vec3 uPartExtra[${COUNT}]; float carStreet = 1., carGround = 1.; vec3 carHue = vec3(1.), carReflection = vec3(.048,.062,.084);${uniforms.night["lightMap"] ? `\nuniform vec3 uCarEye;\nuniform float nightGlow;\n${lightChunk(true)}` : ""}\n`
       + shader.fragmentShader
         .replace("#include <envmap_physical_pars_fragment>", ShaderChunk.envmap_physical_pars_fragment.replace("envMapIntensity", "carGround").replaceAll("envMapIntensity", "carStreet"))
         .replace("#include <color_fragment>", `vec4 carTint = uPartTint[vCarPart], carSurface = uPartSurface[vCarPart]; vec3 carExtra = uPartExtra[vCarPart];
+  if (vCarPart == ${NAMES.indexOf("car_taxi")} && mod(vCarPaint.a,8.) < 4.) discard;
   if (!gl_FrontFacing && carExtra.z < .5 || vCarPart == ${RIGHT_STRIP_PART} && uCarPlate.w < 1.5) discard;
   if (uCarPlate.w > -.5 && (vCarPart == ${NAMES.indexOf("car_plate_yellow")} || vCarPart == ${STRIP_PART} && uCarPlate.w < .5)) carTint.rgb = uCarPlate.rgb;
-  diffuseColor.rgb = mix(carTint.rgb, vCarPaint.rgb + .011, carTint.a);
+  diffuseColor.rgb = mix(carTint.rgb, .96 * vCarPaint.rgb + .011, carTint.a);
+  // Fine road spray settles low on the doors and wheel faces. Its coarse film dulls the lacquer at the sills.
+  if (carTint.a > .5 || vCarPart == ${NAMES.indexOf("car_rim")} || vCarPart == ${NAMES.indexOf("car_tyre")}) {
+    float soil = (1.-smoothstep(.2,.62,vCarPoint.y)) * (.65 + .22*sin(vCarPoint.z * 15. + vCarPoint.y * 41.) + .13*sin(vCarPoint.z * 79.));
+    diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.086,.069,.055),.16*soil);
+    carSurface.x += .13*soil;
+  }
   float carDark = 1. - smoothstep(.0, .2, dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)));
   // A dark colour stays that colour under the mirrored street: a wine red car is no grey one.
-  carHue = mix(vec3(1.), min(diffuseColor.rgb / max(dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)), .001), vec3(2.6)), .5 * carDark * carTint.a)
+  carHue = mix(vec3(1.), min(diffuseColor.rgb / max(dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)), .001), vec3(2.6)), .34 * carDark * carTint.a)
     * (1. - .38 * carDark * carTint.a * smoothstep(.5, .9, 1. - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)) / max(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), .001)));
   // The street in its paint would turn a dark red car bright red in the sun.
   carHue *= 1. - .42 * (1. - uCarLight.w) * carTint.a * smoothstep(.01, .03, diffuseColor.r - max(diffuseColor.g, diffuseColor.b));
   carGround = carSurface.w * uCarLight.x; carStreet = carGround * (1. + uCarLight.y * carDark * step(.5, carSurface.z));`)
         .replace("#include <roughnessmap_fragment>", "float roughnessFactor = carSurface.x;")
         .replace("#include <metalnessmap_fragment>", "float metalnessFactor = carSurface.y;")
-        .replace("#include <emissivemap_fragment>", `totalEmissiveRadiance = diffuseColor.rgb * carExtra.y * uCarLight.w + (${lamps}) * vCarPaint.a * uCarLight.z;${uniforms.night["lightMap"] ? STREET_LAMPS : ""}`)
+        .replace("#include <emissivemap_fragment>", `totalEmissiveRadiance = diffuseColor.rgb * carExtra.y * uCarLight.w + (${lamps}) * mod(vCarPaint.a,4.) * uCarLight.z;${uniforms.night["lightMap"] ? STREET_LAMPS : ""}
+  if (vCarPart == ${NAMES.indexOf("car_taillight")}) {
+    vec2 cell = vec2(abs(vCarPoint.x) + abs(vCarPoint.z) * .32, vCarPoint.y) / vec2(.023,.018);
+    float ribs = 1.-smoothstep(.12,.48,length(fract(cell)-.5));
+    float face = mix(.5,ribs,1.-smoothstep(.26,.8,max(fwidth(cell.x),fwidth(cell.y))));
+    float brake = vBrake * (.5 + .5*face);
+    totalEmissiveRadiance += vec3(1.,.017,.005)*(brake + mod(vCarPaint.a,4.)*uCarLight.z*face*.35);
+    totalEmissiveRadiance += vec3(.07,.001,.001)*(.5+face)*(1.-uCarLight.w);
+  }
+  if(vCarPaint.a>=8. && ((vCarPaint.a<16.)==(vCarPoint.x>0.)) &&
+     (vCarPart==${NAMES.indexOf("car_taillight")} || vCarPart==${NAMES.indexOf("car_headlight")} || vCarPart==${close ? streetCarPart("car_lens", close) : -1})){
+    totalEmissiveRadiance=mix(totalEmissiveRadiance,vec3(1.7,.34,.005),smoothstep(.48,.63,abs(vCarPoint.x)));
+  }`)
         // The sun and the lamps glint in paint and glass, but never burn a white hole in them.
-        .replace("#include <opaque_fragment>", "outgoingLight = min(outgoingLight * carHue, vec3(.8));\n#include <opaque_fragment>")
+        .replace("#include <opaque_fragment>", `outgoingLight = min(outgoingLight * carHue, vec3(.8));
+  // The pane seen at the end of the cabin fade is the same one drawn on the simpler shell.
+  float carGlance = pow(1. - saturate(abs(dot(normal, normalize(vViewPosition)))), 4.);
+  vec3 darkPane = vec3(.006, .009, .013) + carReflection * (.12 + .52 * carGlance);
+  if (vCarPart == ${NAMES.indexOf("car_glass")}) { outgoingLight = darkPane; diffuseColor.a = .96; }
+  if (vCarPart == ${NAMES.indexOf("car_taillight")} && vBrake < .5 && vCarPaint.a < 8.)
+    outgoingLight *= mix(1., .79, smoothstep(4., 6., length(vViewPosition)) * (1.-uCarLight.w));
+#include <opaque_fragment>`)
         .replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>
   material.clearcoat *= carSurface.z;
   material.specularColor = vec3(carExtra.x); material.specularColorBlended = mix(material.specularColor, diffuseColor.rgb, metalnessFactor);`);
+    if (uniforms.street && uniforms.night["lightMap"]) reflectStreet(shader, !!uniforms.night["sunShadowMap"]);
     close?.closeCarShader(shader, (part) => streetCarPart(part, close), clearGlass);
   };
-  material.customProgramCacheKey = () => close ? `street-car-close${clearGlass ? "-glass" : ""}` : "street-car-parts";
+  material.customProgramCacheKey = () => `street-car-${close ? "close" : "parts"}-${clearGlass ? "glass" : "body"}-${!!uniforms.night["sunShadowMap"]}`;
   return material;
 }

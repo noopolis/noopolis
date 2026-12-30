@@ -92,6 +92,7 @@ export interface Backdrop {
   readonly facadeMode?: number;
   readonly ancientMaterial?: AncientMaterial;
   readonly streetSurface?: StreetSurface;
+  readonly trafficCity?: string;
   // Optional far regional horizon terrain drawn before the city in its own depth pass.
   horizon?(): HorizonDraw | null;
   // Its trees as instances, when it draws them so rather than in its tiles (tree-field.ts); built on first ask.
