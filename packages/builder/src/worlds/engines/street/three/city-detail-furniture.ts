@@ -15,6 +15,7 @@ import { parisLantern } from "../layout/skin-paris.ts";
 import { tokyoLampPost } from "../layout/skin-tokyo-streetscape.ts";
 import { parkedFiets } from "../layout/amsterdam-fiets.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
+import { renderLook } from "../../../core/index.ts";
 import type { TileSpan } from "../../../shared/three/index.ts";
 import { onWater } from "../layout/city-bridge-arches.ts";
 import { drawHbfMarked, hbfReplacesFurniture } from "./berlin-hbf-platforms.ts";
@@ -119,6 +120,16 @@ function bin(sink: BackdropSink, [x, z]: Point2, yaw: number, city: string, d: D
   block(sink, x, y + 0.36, z, 0.22, 0.03, 0.22, berlin ? BERLIN_BIN_LID : BIN_LID, yaw);
 }
 
+// Racks of Tokyo stand on the pavement: one that the map puts on the carriageway moves out to its kerb. Elsewhere
+// racks also stand in the parking lane.
+export function rackSpot(index: DetailIndex, at: Point2, d: DetailPalette): Point2 {
+  const road = d.style === "tokyo" && renderLook() === "detailed" ? nearestWay(index, at, 6, true) : null;
+  const out = road ? index.groundHalf(road.line, at[0], at[1]) + 0.24 : 0;
+  if (!road || road.distance >= out) return at;
+  const [dx, dz] = [at[0] - road.foot[0], at[1] - road.foot[1]], [nx, nz] = road.distance > 1e-3 ? [dx / road.distance, dz / road.distance] : [-road.along[1], road.along[0]];
+  return [road.foot[0] + nx * out, road.foot[1] + nz * out];
+}
+
 // A row of inverted-U hoops across the street, with a few bicycles parked against them.
 function bikeRack(sink: BackdropSink, [x, z]: Point2, yaw: number, seed: number, d: DetailPalette, y = WALK_Y, city = "", hasRealBikes = false): void {
   const c = Math.cos(yaw), s = Math.sin(yaw), hoops = 3 + (seed % 3), solids = citySolids();
@@ -174,7 +185,7 @@ function furniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, i
         }
         bench(sink, at, yaw, city, d, WALK_Y + dy);
       } else if (item.kind === "bin") bin(sink, item.at, yaw, city, d, seed, WALK_Y + dy);
-      else bikeRack(sink, item.at, yaw, seed, d, WALK_Y + dy, city, streetDataEnabled(city));
+      else bikeRack(sink, rackSpot(index, item.at, d), yaw, seed, d, WALK_Y + dy, city, streetDataEnabled(city));
     }
   }
 }
