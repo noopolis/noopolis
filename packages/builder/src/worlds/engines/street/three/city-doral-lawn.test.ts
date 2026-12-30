@@ -11,3 +11,12 @@ it("puts Doral's lawns into the detailed ground shader and says so when the shad
   expect(patched).toContain("if(!turf&&!courtPaint&&!sandBed&&ancientMaterial<2.5)c=sampleGroundSurface(");
   expect(() => doralLawnGround(patched.replace("void main", "void other"))).toThrow(/no longer holds/);
 });
+
+it("filters the grain on the court and keeps both line paint and broad reflections out of it", () => {
+  const patched = doralLawnGround(groundDetailedFragmentShader);
+  const surface = patched.slice(patched.indexOf("vec3 courtFinish"), patched.indexOf("vec3 bunkerFinish"));
+  expect(surface).toContain("smoothstep(.004,.016,footprint)");
+  expect(surface).toContain("if(paint.r>.47)return paint");
+  expect(surface).not.toContain("scuff");
+  expect(patched).toContain("if(!courtPaint&&obs>.001");
+});

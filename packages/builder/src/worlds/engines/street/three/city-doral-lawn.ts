@@ -4,11 +4,11 @@
 const chunk = `
 vec3 courtFinish(vec3 paint,vec2 p){
   vec2 m=(p-vec2(-217.1,66.45))*2.4;
-  float cells=noise(m*.29),wear=noise(m*9.1);
-  float traffic=1.-smoothstep(.15,2.1,abs(abs(m.y)-7.35));
-  float scuff=smoothstep(.35,.8,wear)*traffic;
-  if(paint.r>.65)paint=mix(paint,vec3(.22,.35,.40),.26*scuff+.18*wear);
-  return paint*(.72+.115*cells+.07*wear+.08*scuff);
+  float footprint=max(length(dFdx(m)),length(dFdy(m)));
+  float fine=(noise(m*114.)-.5)*(1.-smoothstep(.004,.016,footprint));
+  float sand=(noise(m*31.)-.5)*(1.-smoothstep(.016,.064,footprint));
+  if(paint.r>.47)return paint*.92;
+  return paint*(.83+.06*fine+.038*sand);
 }
 vec3 bunkerFinish(vec3 sand,vec2 m){
   float along=dot(m,vec2(.8,.6))+.17*sin(m.y*.79)+.035*noise(m*.9);
@@ -53,6 +53,7 @@ const PATCHES: readonly (readonly [find: string, put: string])[] = [
   ["void main(){\n  vec2 p=world.xz,", chunk + "void main(){\n  vec2 p=world.xz,"],
   ["  if(code<.5){\n    c*=.94", "  bool turf=(code>1.5&&code<2.5)||(code>3.5&&code<4.5);\n  bool courtPaint=code==16.&&all(lessThan(abs(p-vec2(-217.1,66.45)),vec2(8.9,16.3)));\n  bool sandBed=code==5.&&world.y>.3105&&albedo.r>albedo.b+.14;\n  if(courtPaint){\n    c=courtFinish(albedo,p);\n  }else if(sandBed){\n    c=bunkerFinish(albedo,p*2.4);\n  }else if(turf){\n    c=doralLawn(albedo,p);\n  }else if(code<.5){\n    c*=.94"],
   ["if(ancientMaterial<2.5)c=sampleGroundSurface(", "if(!turf&&!courtPaint&&!sandBed&&ancientMaterial<2.5)c=sampleGroundSurface("],
+  ["if(obs>.001&&!(code>.5&&code<1.5))lit+=groundSheen(", "if(!courtPaint&&obs>.001&&!(code>.5&&code<1.5))lit+=groundSheen("],
   // Grass keeps its green in the gold of the evening and in the blue of the shade, pale paving does not turn pink and the asphalt of a clear noon stays grey.
   ["vec3 lit=sunShade(c,code>.5&&code<1.5?vec3(0.,1.,0.):groundN,true,shadowVis);",
     "vec3 lit=sunShade(c,code>.5&&code<1.5?vec3(0.,1.,0.):groundN,true,shadowVis);\n"
