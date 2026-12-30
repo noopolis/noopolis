@@ -79,11 +79,9 @@ vec3 paintAt(vec3 p,float pixel,out float rough,out float shine){
   rough=relief;shine=.03;
   if(vKind>=OAK_X&&vKind<=OAK_Z)c=mix(wood,wood*.55,dot_);
   else if(vKind==PITCH){
-    // Pitch goes on hot with a brush, and hangs in drops.
-    float brush=noise3(g*vec3(3.,42.,42.)),blot=noise3(g*vec3(9.,9.,9.));
-    c=mix(vec3(.105,.082,.066),vec3(.185,.145,.115),smoothstep(.45,.85,brush*.6+blot*.4));
-    c=mix(c,wood*.6,smoothstep(.70,.80,noise3(g*vec3(2.,14.,14.)+11.)*.7+noise3(g*vec3(9.,50.,50.))*.3)*.6);
-    rough=brush*.0016*shown(.02,pixel);shine=.22;
+    // Pitch goes on hot and thick: it hides the grain and the pegs, and only the planks still tell, each a little apart in tone.
+    c=mix(vec3(.128,.101,.082),vec3(.172,.138,.112),.65*one+.35*cloud);
+    rough=noise3(g*vec3(2.,9.,9.))*.0008*shown(.05,pixel);shine=.12;
   }else if(vKind==WHITE||vKind==FLEET||vKind==RED||vKind==BLACK){
     // Paint in wax: blotched by the sun, streaked by the rain, gone where oars, ropes and hulls rub.
     vec3 ink=vKind==WHITE?vec3(.80,.745,.635):vKind==FLEET?vTone:vKind==RED?vec3(.40,.118,.080):vec3(.075,.068,.062);
