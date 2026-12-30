@@ -340,10 +340,10 @@ export function placeStopOnMap(
   const nearPlaced = placed.filter((b) =>
     Math.hypot(b.center[0] - req.ride[0], b.center[1] - req.ride[1]) <= STOP_MAX_BOARDING_REACH + 6);
 
-  const find = (around: LocalObstacles) => (req.old ? undefined : choose(around, { ...req, open: true }, tangent, roadHalf, nearPlaced)) ?? choose(around, req, tangent, roadHalf, nearPlaced);
+  const find = (around: LocalObstacles) => (req.old || req.mode === "subway" ? undefined : choose(around, { ...req, open: true }, tangent, roadHalf, nearPlaced)) ?? choose(around, req, tangent, roadHalf, nearPlaced);
   const free = find({ ...local, vehicles: [], vehicleGrid: undefined });
   let chosen = free;
-  const hidden = (at: Candidate) => localBehindHouse(local, at.walkAt, req.ride);
+  const hidden = (at: Candidate) => req.mode !== "subway" && localBehindHouse(local, at.walkAt, req.ride);
   if (free && !req.old && (hidden(free.cand) || !localFootprintClear(local, free.cand.box, nearPlaced) || localPointBlocked(local, free.cand.walkAt[0], free.cand.walkAt[1]))) {
     // A bus or a tram comes through there. It stands further back, or smaller, but not far from its stop.
     chosen = find(local);
