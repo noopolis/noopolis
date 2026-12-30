@@ -337,11 +337,11 @@ test("full-area Amsterdam street geometry audit: 0 cars over water, 0 cutting bu
   assert.equal(overlaps, 0, "moored canal boats stay clear of moving canal boat routes");
 });
 
-test("all 8 shared street cars have named materials (0 default white), <= 400 KB near, <= 5 MB total, and >= 40 m spacing", async () => {
+test("all 13 shared street cars have named materials (0 default white), <= 400 KB near, <= 5 MB total, and >= 40 m spacing", async () => {
   pinLook("detailed");
   try {
     await preloadAmsterdamStreetAssets();
-    assert.equal(STREET_CAR_IDS.length, 8, "8 clean shared European street vehicle models");
+    assert.equal(STREET_CAR_IDS.length, 13, "13 clean shared street vehicle models");
     const carsDir = fileURLToPath(new URL("../../../shared/three/street-cars/", import.meta.url));
     const neutralNodeRe = /^(car_mesh(\.\d+)?|street_car|root|Scene)?$/;
     const validMats = new Set(["car_paint", "car_glass", "car_tyre", "car_rim", "car_chrome", "car_trim", "car_interior", "car_headlight", "car_taillight", "car_plate_yellow", "car_plate_blue"]);
