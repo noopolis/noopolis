@@ -96,7 +96,8 @@ float leafShadow(vec2 lean){
   if(sunShadowParams.x<.5) return 1.;
   highp vec3 at=sunShadowCoord.xyz*.5+.5;
   // Each leaf looks beside its place: the points of the picture would show as strips across a whole twig.
-  at.xy+=sunShadowParams.y*(2.6*lean+1.3*(vec2(crownHash(floor(world.xy*17.)),crownHash(floor(world.zy*17.)+5.))*2.-1.));
+  float own=crownHash(floor(world.xy*17.)+floor(world.z*17.)*vec2(5.,9.));
+  at.xy+=sunShadowParams.y*(2.6*lean+1.3*(vec2(own,fract(own*61.7))*2.-1.));
   if(min(min(at.x,at.y),min(1.-at.x,1.-at.y))<=.002 || at.z<=0. || at.z>=1.) return 1.;
   return step(at.z-sunShadowParams.w*sunBiasScale*.87,texture(sunShadowMap,at.xy).r);
 }
@@ -123,7 +124,8 @@ vec3 foliageColour(vec4 picture,vec3 paint,vec3 fresh,vec4 mask,vec3 flat_){
   vec3 c=sunShadeWithN(ink*sky*(wood || twig || petal(paint)>.5 ? vec3(1.) : mix(vec3(.98,1.,.76),vec3(.97,1.03,.83),leafGreen(paint))),0.,1.,n);
   if(sunShadowParams.x<-.5) return c;
   sunShadowSoft=0.;
-  float lit=mix(1.,(wood ? sunShadowAt(max(d,0.)) : leafShadow(lean)),sunGrade.x)*left;
+  // Deep in the crown next to no sun is left: whether a shadow falls there too does not show.
+  float lit=mix(1.,(wood ? sunShadowAt(max(d,0.)) : left<.05 ? 0. : leafShadow(lean)),sunGrade.x)*left;
   // A leaf lit from behind glows yellow-green: the light has passed through it.
   vec3 through=wood || twig ? vec3(0.) : ink*(petal(paint)>.5 ? vec3(1.35) : mix(vec3(1.62,1.3,.8),vec3(1.4,1.5,1.),leafGreen(paint)))*max(-d,0.);
   return c+sunToneGrade(sunColor*sunGrade.w*lit*(ink*max(d,0.)+through));
