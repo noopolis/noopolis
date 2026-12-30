@@ -93,7 +93,7 @@ export class LibraryCrowd {
   }
 
   /** The person an id is, the same all day. */
-  who(f: Pick<Figure, "id" | "profile" | "child" | "wears">): Choice { return f.wears ?? this.cast.who(f); }
+  who(f: Pick<Figure, "id" | "profile" | "child" | "wears" | "formal" | "among">): Choice { return f.wears ?? this.cast.who(f); }
 
   /** Puts everybody of a frame on `list` and, where bodies cast shadows, on `casters`. `seconds` is the city's clock of
    *  small movements. Tells whether somebody near enough to see breathe was drawn. */

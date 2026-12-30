@@ -6,7 +6,7 @@ import type { BodyGait, CitySolids, AxisView, MeshSkin } from "../layout/index.t
 import type { CityPlates, OutfitId } from "@noopolis/model";
 import type { LiveLooks } from "../../core/index.ts";
 import type { LightMap, TileSource } from "./map-tiles.ts";
-import type { AncientMaterial, HorizonDraw, HouseColorSpec, RoofPhotoSpec, ShopFrontSpec, StreetSurface, SunkenWater } from "./scene-frame.ts";
+import type { AncientMaterial, HorizonDraw, HouseColorSpec, RoofPhotoSpec, ShopFrontSpec, StreetSurface, SunkenWater, VenueSpec } from "./scene-frame.ts";
 import type { PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
 import type { PhotoFacadeAtlasSpec } from "./photo-facade-types.ts";
 import type { TreeSource } from "./tree-field.ts";
@@ -100,6 +100,8 @@ export interface Backdrop {
   readonly paintings?: PaintingAtlasSpec;
   // True for Amsterdam canal-ring backdrops that use seasonal yard ground and aerial canal reflections.
   readonly amsterdamSurface?: boolean;
+  // The finished models that stand in it and what draws them, in a city that has such a scene (Doral).
+  readonly venue?: VenueSpec;
   // The number plates its vehicles wear in the Detailed look; without them they keep the models' yellow ones.
   readonly plates?: CityPlates | undefined;
   // Optional real-photo house facades atlas spec (Detailed look only, loaded lazily by distance).
@@ -145,11 +147,13 @@ export function asMesh<T extends CitySolids>(solids: T): T & CityMesh {
         figures.set(figure, spans);
       }
       if (!faceCorners(points)) continue;
-      const [red, g, b] = face.paint.rgb, r = finishInk(red, face.paint.finish);
+      const [red, g, b] = face.paint.rgb, { way } = face.paint, r = finishInk(red, face.paint.finish);
+      // The way of a grain goes with green and blue as the lay of a roof does (roof-cover-chunks.ts).
+      const round = way === undefined ? 0 : 2 * way, lies = way === undefined ? 0 : 2;
       // A negative blue carries the lamp flag in the existing six-float vertex (-1 - b warm lamp, -3 - b self-coloured glow).
-      const blue = face.paint.emissive ? (face.paint.selfLit ? -3 - b : -1 - b) : b;
+      const blue = face.paint.emissive ? (face.paint.selfLit ? -3 - b : -1 - b) : b + lies;
       // A negative green marks a window's view out (an outlook), lit by the daylight outside.
-      const green = face.paint.outlook ? -1 - g : g;
+      const green = face.paint.outlook ? -1 - g : g + round;
       const first = points[0];
       if (!first) continue;
       // A fan of triangles from the first corner, written straight in without per-face closures.
@@ -160,11 +164,11 @@ export function asMesh<T extends CitySolids>(solids: T): T & CityMesh {
         for (let i = 1; i + 1 < points.length; i++) {
           const p1 = points[i]!, p2 = points[i + 1]!, s1 = shade[i] ?? 1, s2 = shade[i + 1] ?? 1;
           target[offset++] = fx; target[offset++] = fy; target[offset++] = fz;
-          target[offset++] = finishInk(red * s0, face.paint.finish); target[offset++] = g * s0; target[offset++] = blue * s0;
+          target[offset++] = finishInk(red * s0, face.paint.finish); target[offset++] = g * s0 + round; target[offset++] = b * s0 + lies;
           target[offset++] = p1[0] ?? 0; target[offset++] = p1[1] ?? 0; target[offset++] = p1[2] ?? 0;
-          target[offset++] = finishInk(red * s1, face.paint.finish); target[offset++] = g * s1; target[offset++] = blue * s1;
+          target[offset++] = finishInk(red * s1, face.paint.finish); target[offset++] = g * s1 + round; target[offset++] = b * s1 + lies;
           target[offset++] = p2[0] ?? 0; target[offset++] = p2[1] ?? 0; target[offset++] = p2[2] ?? 0;
-          target[offset++] = finishInk(red * s2, face.paint.finish); target[offset++] = g * s2; target[offset++] = blue * s2;
+          target[offset++] = finishInk(red * s2, face.paint.finish); target[offset++] = g * s2 + round; target[offset++] = b * s2 + lies;
         }
         continue;
       }

@@ -24,6 +24,7 @@ import { cityPalette } from "./city-palettes.ts";
 import { surfaceOf } from "../../../shared/three/index.ts";
 import { onTramBed } from "./city-tram-beds.ts";
 import { kerbBollards, linesKerbs } from "./city-detail-kerb-bollards.ts";
+import { doralDrawing } from "./doral-parts.ts";
 import { postHitsAmsterdamCar } from "./city-street-props.ts";
 
 export interface WayProfile {
@@ -58,7 +59,7 @@ export function wayProfile(way: MapWay, city?: string): WayProfile {
   const { kind, flags } = way, bridge = !!(flags & WAY_BRIDGE), oneway = !!(flags & WAY_ONEWAY), drivable = DRIVABLE.has(kind);
   const lanes = way.lanes ?? (kind === "main" ? 2 : kind === "busway" && !oneway ? 2 : 1);
   const cycle = drivable && flags & WAY_CYCLE_LANE ? CYCLE_LANE_WIDTH : 0;
-  const half = wayHalfWidth(way), width = half * 2;
+  const half = doralDrawing(city)?.halfWidth(way) ?? wayHalfWidth(way), width = half * 2;
   const sides = flags & (WAY_SIDEWALK_LEFT | WAY_SIDEWALK_RIGHT), base = bridge ? BRIDGE_Y : WAY_Y;
   const footStreet = city && !bridge && kind === "pedestrian" && way.name && ancientFinishes(city)?.lavaFootStreets?.includes(way.name);
   const kerbs = footStreet ? [true, true] as const : waySidewalkKerbs(way);
@@ -138,6 +139,9 @@ function markings(sink: GroundSink, index: DetailIndex, wayIndex: number, way: M
   elev?: (x: number, z: number) => number): void {
   const { half, cycle, paint, lanes, oneway } = profile;
   if (cycle) for (const side of [1, -1]) paintLine(sink, index, wayIndex, half, line, segments, side * (half - cycle), paint, look, 0.5, elev);
+  const doral = doralDrawing(index.map.city);
+  if (doral) return doral.markings(way, profile, (offset, colour, dash) =>
+    paintLine(sink, index, wayIndex, half, line, segments, offset, paint, colour ? { color: colour, surface: PAINT.surface } : look, dash, elev));
   if (way.kind !== "main" && way.kind !== "busway") return;
   if (half > 1 && !cycle) for (const side of [1, -1]) paintLine(sink, index, wayIndex, half, line, segments, side * (half - 0.12), paint, look, 0, elev);
   const inner = half - cycle;

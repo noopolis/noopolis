@@ -21,6 +21,7 @@ import { withPompeiiDomusVisits } from "../layout/pompeii-house-cutaway.ts";
 import { streetMesh } from "../layout/city-blocks.ts";
 import { metropolisScene, neighborhoodScene } from "../layout/street-models.ts";
 import { streetFamily, type StreetDressing } from "../layout/street-dressing.ts";
+import { doralDrawing } from "./doral-parts.ts";
 import { streetSceneModelInSteps } from "../layout/street-paths-context.ts";
 import type { NeighborhoodLayout, StreetScene } from "../layout/street-scene.ts";
 
@@ -65,6 +66,7 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
       ? pagedBackdrop(base, map, { city, overview, working: workingPageKeys(city), loadPage: (key) => loadCityPage(city, key) })
       : base;
     const backdrop = cityBackdrop(map, skip, options);
+    if (backdrop.venue) backdrop.venue.spans = doralDrawing(city)?.venueSpans(drawn.buildings, [...skip].map((index) => map.buildings[index]!));
     if (!overview) drawn.roofed = function* (file) {
       const roofed = yield* withRealRoofsInSteps(map, file);
       yield;
