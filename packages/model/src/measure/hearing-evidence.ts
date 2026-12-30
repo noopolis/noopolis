@@ -1,4 +1,4 @@
-import type { BehaviorTrace, SpeechEvent } from "./behavior-types.ts";
+import type { BehaviorTrace, SenseEvent, SpeechEvent } from "./behavior-types.ts";
 
 type Raw = Record<string, unknown>;
 const chars = (s: unknown) => typeof s === "string" ? s : "";
@@ -50,7 +50,8 @@ export function indexHearing(events: readonly Raw[], step?: number) {
       if (e.called === true) called.push(person);
       heardBy.set(person, band);
       receipts.set(person, { ...(band === "partial" && caught && { words: caught }),
-        ...(typeof e.receivedSeq === "number" && { receivedSeq: e.receivedSeq }),
+        ...(typeof e.receivedSeq === "number" && { receivedSeq: e.receivedSeq,
+          ...(step && tick !== undefined && typeof e.tick === "number" && e.tick >= tick && { receivedAfterSec: (e.tick - tick) * step }) }),
         ...(early && band === "partial" && { interruptedAfterSec: cut }),
         ...(chars(e.as) && { as: chars(e.as) }), ...(masked && { masked }), ...(invalid && { invalid }) });
     }
@@ -71,6 +72,41 @@ export const availableTo = (s: SpeechEvent, agent: string) => {
 const heardWords = (s: SpeechEvent, person: string) =>
   s.heardBy?.[person] === "clear" ? s.text : s.receipts?.[person]?.words;
 
+export function beforeReceipt(w: Pick<SenseEvent, "agent" | "seq">, s: SpeechEvent) {
+  const receipt = s.receipts?.[w.agent]?.receivedSeq;
+  return w.seq !== undefined && receipt !== undefined && w.seq <= receipt;
+}
+
+/** An omitted ID can hide an early quotation. Check only unambiguous,
+ * attributed cues in the wake format. A prior use of the same words, a quote
+ * nested inside other text, or a legacy wake without cue IDs is inconclusive. */
+function earlyQuotes(lines: Iterable<SpeechEvent>) {
+  const byListener = new Map<string, { s: SpeechEvent; text: string }[]>();
+  const first = new Set<string>();
+  for (const s of lines) {
+    if (!s.line || !s.text) continue;
+    const key = JSON.stringify([s.agent, s.text]);
+    if (first.has(key)) continue;
+    first.add(key);
+    for (const [agent, r] of Object.entries(s.receipts ?? {})) {
+      if (!r.as) continue;
+      const list = byListener.get(agent) ?? [];
+      const full = r.as + " said: “" + s.text + "”";
+      list.push({ s, text: full });
+      if (r.words) list.push({ s, text: r.as + " (partly heard) said: “" + r.words + "”" });
+      byListener.set(agent, list);
+    }
+  }
+  return (w: SenseEvent) => {
+    if (!w.heardLines || !w.text.includes("said: “")) return [];
+    const rows = w.text.split("\n").map(row => row.replace(/^(?:New: )?(?:Earlier, )?/u, ""));
+    return (byListener.get(w.agent) ?? []).filter(({ s, text }) =>
+      s.line && !w.heardLines?.includes(s.line) && s.t <= w.t
+      && (w.t < availableTo(s, w.agent) || beforeReceipt(w, s))
+      && rows.some(row => row === text || row.startsWith(text + " ")));
+  };
+}
+
 /** A line id identifies the intended delivery. Verify the actual rendered cue, in order,
  * allowing repeated words only when the corresponding quote occurs again. No prompt text leaves here. */
 export function promptEvidence(trace: BehaviorTrace) {
@@ -85,7 +121,10 @@ export function promptEvidence(trace: BehaviorTrace) {
       errors.push({ clock: s.clock, place: s.place, agent: person, summary: "words incompatible with " + s.line });
     }
   }
+  const unlisted = earlyQuotes(lines.values());
   for (const w of trace.sense) {
+    for (const { s } of unlisted(w)) errors.push({ clock: w.clock, place: w.place, agent: w.agent,
+      summary: s.line + " unlisted spoken cue before receipt" });
     let after = 0;
     const seen = new Set<string>();
     for (const id of w.heardLines ?? []) {
@@ -95,8 +134,7 @@ export function promptEvidence(trace: BehaviorTrace) {
       const quote = prefix + "“" + words + "”";
       let offset = words ? w.text.indexOf(quote, after) : -1;
       while (offset > 0 && as && /[\p{L}\p{N}]/u.test(w.text[offset - 1] ?? "")) offset = w.text.indexOf(quote, offset + 1);
-      const receipt = s?.receipts?.[w.agent]?.receivedSeq;
-      const outOfOrder = w.seq !== undefined && receipt !== undefined && w.seq <= receipt;
+      const outOfOrder = s && beforeReceipt(w, s);
       const status = outOfOrder || !s || !band || band === "gist" || band === "pending" || seen.has(id) ? "unsupported"
         : !words || (!w.text && !w.promptRecorded) ? "unknown" : offset < 0 ? "mismatch" : "verified";
       if (status === "verified") after = offset + quote.length;

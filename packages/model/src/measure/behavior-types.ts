@@ -120,7 +120,7 @@ export interface SpeechEvent {
   line?: string;
   to?: string;
   hearingUnknown?: boolean;
-  receipts?: Record<string, { words?: string; as?: string; invalid?: boolean; masked?: boolean; interruptedAfterSec?: number; receivedSeq?: number }>;
+  receipts?: Record<string, { words?: string; as?: string; invalid?: boolean; masked?: boolean; interruptedAfterSec?: number; receivedSeq?: number; receivedAfterSec?: number }>;
   heardBy?: Record<string, string>;
   called?: string[];
   endSec?: number;

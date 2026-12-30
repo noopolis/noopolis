@@ -3,8 +3,9 @@ import { randomInt } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { replyControl, replyHistory, replyPairs, wordReuse } from "@noopolis/model";
+import { replyControl, replyHistory, wordReuse } from "@noopolis/model";
 import { readBehaviorRun } from "../server/headless-eval.ts";
+import { replyAccess } from "./reply-access.ts";
 import { physicalHistory, physicalLines } from "./reply-physical.ts";
 import { scoreChoices } from "./reply-votes.ts";
 
@@ -25,23 +26,23 @@ async function prepare(out: string, sources: string[]) {
   const probes = [], controls = [];
   for (const source of sources) {
     const { trace } = await readBehaviorRun(source);
-    const lines = trace.speech.filter(s => s.kind === "say" && s.place && (s.room || s.spot))
-      .map(s => ({ speaker: s.agent, room: s.place + "/" + (s.room || s.spot), text: s.text, start: s.t,
-        clock: s.clock, to: s.to, heard: s.heardBy }));
-    const sample = replyPairs(lines, (a, b) => b.to === a.speaker && a.heard?.[b.speaker] === "clear");
-    controls.push({ run: basename(source), ...replyControl(sample) });
+    const { lines, sample, audible, known } = replyAccess(trace);
+    controls.push({ run: basename(source), audible, ...replyControl(sample) });
     const choices = new Set(sample.pairs.flatMap(p => [p.first.after, p.second.after]));
     for (const { first, second } of sample.pairs) {
       const [actual, other] = randomInt(2) ? [first, second] : [second, first];
       const { before, after } = actual;
       const reuse = wordReuse(before.text, after.text, other.after.text);
-      const context = replyHistory(lines, actual, choices, (line, speaker) => line.heard?.[speaker] === "clear");
+      const context = replyHistory(lines, actual, choices, (line) => known(line, after));
       const physical = physicalLines(after.speaker, physicalHistory(trace, after.speaker, before.start));
       probes.push({ context, physical, prompt: before.text, original: after.text, alternative: other.after.text, who: before.speaker, next: after.speaker,
         key: { run: basename(source), room: before.room, contextLines: context.length, physicalLines: physical.length, prompt: before.clock, actual: after.clock, other: other.after.clock, reuse } });
     }
   }
-  if (!probes.length) throw Error("No matched replies in the supplied runs.");
+  if (!probes.length) {
+    process.stdout.write(JSON.stringify({ message: "No matched replies with verified access in both turns.", controls }) + "\n");
+    return;
+  }
   shuffle(probes);
   const offset = randomInt(2);
   const positions = shuffle(probes.map((_, i) => (i + offset) % 2 === 0));

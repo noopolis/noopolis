@@ -11,7 +11,7 @@ import { mediaReferences } from "./media-references.ts";
 import { questionWindows } from "./question-windows.ts";
 import { checkoutEvidence } from "./checkout-evidence.ts";
 // Evidence and counters stay visible independently of rule weights or a judge's opinion.
-import { availableTo, promptEvidence } from "./hearing-evidence.ts";
+import { availableTo, beforeReceipt, promptEvidence } from "./hearing-evidence.ts";
 import { textEvidence } from "./text-evidence.ts";
 import { portionEvidence } from "./portion-evidence.ts";
 import { storageEvidence } from "./storage-evidence.ts";
@@ -56,7 +56,7 @@ export function addressedDelivery(trace: BehaviorTrace, content = promptEvidence
       const id = line.line, band = line.heardBy?.[person];
       const turns = wakes.get(person) ?? [];
       const available = availableTo(line, person);
-      const next = turns.find(t => later(t, line) && t.t >= available);
+      const next = turns.find(t => later(t, line) && t.t >= available && !beforeReceipt(t, line));
       const delivered = id ? turns.find(t => later(t, line) && t.heardLines?.includes(id)) : undefined;
       const words = delivered && receipts.get(JSON.stringify([person, delivered.seq, delivered.t, id]));
       const status = band === "pending" ? "no-later-wake" : !id || band === "unknown" || words === "unknown" ? "unknown" : !band || band === "gist" ? "not-intelligible"
@@ -71,7 +71,9 @@ export function addressedDelivery(trace: BehaviorTrace, content = promptEvidence
       const spoken = during[0], back = during.find(s => s.to === line.agent);
       const followUpSec = end - line.t;
       const step = trace.simSecondsPerTick ?? 1;
-      const censored = status === "no-later-wake" && followUpSec <= Math.max(1, Math.ceil((available - line.t) / step)) * step;
+      const firstTick = line.t + Math.max(1, Math.ceil((available - line.t) / step)) * step;
+      const received = line.receipts?.[person]?.receivedAfterSec;
+      const censored = status === "no-later-wake" && (end <= firstTick || received !== undefined && end <= line.t + received + step);
       const completion = verified && trace.tasks?.some(t => t.agent === person && t.t === verified.t && t.kind === "completed");
       return { agent: line.agent, to: person, question: /[?¿？]/u.test(line.text), via: line.to ? "explicit" : "called", clock: line.clock, place: line.place,
         line: id ?? "", heard: band ?? null, content: words ?? null, status, firstPrompt: verified ? verified === next : null,

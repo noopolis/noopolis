@@ -93,6 +93,35 @@ describe("speech spans and recording boundaries", () => {
     expect(auditBehavior(view(6, wake)).conversation.prompts.errors).toHaveLength(1);
   });
 
+  it("does not count a decision before the same-tick receipt as an opportunity for presentation", () => {
+    const before = { ...wake, tick: 7, heardLines: [], text: "Still speaking." };
+    const ready = { ...heard, tick: 7 };
+    expect(auditBehavior(view(8, ready)).conversation.directed[0]?.censored).toBe(true);
+    const cutoff = view(8, before, ready);
+    expect(auditBehavior(cutoff).conversation.directed[0]).toMatchObject({ status: "no-later-wake", censored: true });
+    expect(evaluateBehaviorPack(pack, cutoff).failedGates).not.toContain("delivery");
+    const valid = view(12, before, ready, { ...wake, tick: 8 });
+    expect(auditBehavior(valid).conversation.directed[0]).toMatchObject({ status: "presented", firstPrompt: true });
+    expect(evaluateBehaviorPack(pack, view(12, ready, before)).failedGates).toContain("delivery");
+    expect(auditBehavior(view(12, before, ready)).conversation.directed[0]).toMatchObject({ status: "no-later-wake", censored: false });
+  });
+
+  it("catches an undeclared exact quote in an early prompt even if properly delivered later", () => {
+    const early = { ...wake, tick: 3, heardLines: [] };
+    const ready = { ...heard, tick: 7 }, shown = { ...wake, tick: 7 };
+    const hidden = view(10, early, ready, shown);
+    expect(evaluateBehaviorPack(pack, hidden).failedGates).toContain("delivery");
+    expect(auditBehavior(hidden).conversation.prompts.errors[0]?.summary).toContain("unlisted");
+    for (const text of ["Memory of last week: " + cue, "Basil said: “" + utterance + "”", "Someone is speaking."]) {
+      expect(evaluateBehaviorPack(pack, view(10, { ...early, text }, ready, shown)).failedGates).not.toContain("delivery");
+    }
+    // A previous presentation can still be remembered. Identical lines are ambiguous.
+    const old = { ...said, line: "old", tick: 0 };
+    const repeated = buildBehaviorTrace({ worldEvents: [old, { ...heard, tick: 0, line: "old" }, long, listening, early, ready, shown],
+      durationSec: 10, simSecondsPerTick: 1 });
+    expect(auditBehavior(repeated).conversation.prompts.errors).toEqual([]);
+  });
+
   it("admits a departing listener's prefix only after the recorded cut, never the rest of the line", () => {
     const cut = { ...heard, tick: 3, band: "partial", interrupted: true, text: "The keys ..." };
     const shown = { ...wake, text: "Anita (partly heard) said: “The keys ...”" };
