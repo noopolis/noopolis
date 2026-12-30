@@ -2,7 +2,10 @@
 // the map's own trees as soon as the survey is in. Every other look and city keeps its own.
 import { inFootprint } from "../../../shared/layout/index.ts";
 import type { TreeSource } from "../../../shared/three/index.ts";
+import { pointInBox } from "../layout/city-map-clip.ts";
+import { croppedMapInfo } from "../layout/city-map-crop.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
+import { pointInRing } from "../layout/city-map-plane.ts";
 import type { CitySurveyIndex } from "../layout/city-map-survey.ts";
 import { underStone } from "./berlin-stone-models.ts";
 import { joinedTrees } from "./city-paged-trees.ts";
@@ -40,8 +43,12 @@ export function withYardTrees(map: CityMap, own: TreeSource | null): TreeSource 
     const surveyed = surveyedYardTrees(map.city);
     if (!surveyed?.length) return own;
     if (joined) return joined;
-    const yards = clearYardTrees(map, surveyed);
-    return joined = joinedTrees([own, cityTreeField({ ...map, trees: yards.map(({ at }) => at), treeKinds: yards.map(() => "unknown"), treeHeights: yards.map(({ height }) => height) })!])!;
+    const crop = croppedMapInfo(map);
+    const scoped = crop ? surveyed.filter(({ at }) => pointInBox(at, map.bounds) && pointInRing(at, crop.outline)) : surveyed;
+    const yards = clearYardTrees(map, scoped);
+    if (!yards.length) return joined = own;
+    const extra = cityTreeField({ ...map, trees: yards.map(({ at }) => at), treeKinds: yards.map(() => "unknown"), treeHeights: yards.map(({ height }) => height) });
+    return joined = extra ? joinedTrees([own, extra]) ?? own : own;
   };
   return {
     stride: own.stride,
