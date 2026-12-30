@@ -15,7 +15,7 @@ const gates = vi.hoisted(() => ({
 }));
 
 vi.mock("#body-models", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("#body-models")>();
+  const actual = await importOriginal<{ loadModelFile: (name: string) => Promise<Uint8Array> }>();
   return {
     ...actual,
     async loadModelFile(name: string) {
