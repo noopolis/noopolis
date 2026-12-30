@@ -10,13 +10,15 @@ import type { HeardLine } from "./society-world-types.ts";
 import type { World, WorldEntry } from "./society-world.ts";
 
 /** A sight line is not a receipt. Only count a task cue actually included in this decision. */
-export function logWake(world: World, agent: string, beat: number, text: string, presented: readonly HeardLine[], view?: WorldView, timing?: WakeTiming) {
+export function logWake(world: World, agent: string, beat: number, text: string, presented: readonly HeardLine[], view?: WorldView, timing?: WakeTiming,
+  sales: { payment: string; notice: string }[] = []) {
+  const tillNotices = sales.filter(s => text.includes(s.notice)).map(s => s.payment);
   const visibleTasks = world.workInSight(agent).entries.filter(e => text.includes(e.text)).map(e => e.taskId);
   const speakingLines = text.includes(SPEECH_UNDERWAY) ? world.speech.inProgress(agent) : [];
   const sound = view && applauseInRange(view, world, agent) && text.includes(APPLAUSE_CUE)
     ? { heardApplause: (view.day ?? 0) + "/" + view.applause } : {};
   const sightIds = briefEntries(world, agent).filter(e => text.includes(e.note)).map(e => e.id);
-  world.log("wake", { agent, beat, text, ...(timing && { timing }), ...clockReceipt(world.of(agent)), ...sound, sightIds, speakingLines, heardLines: presented.map(e => e.line), visibleTasks });
+  world.log("wake", { agent, beat, text, ...(tillNotices.length && { tillNotices }), ...(timing && { timing }), ...clockReceipt(world.of(agent)), ...sound, sightIds, speakingLines, heardLines: presented.map(e => e.line), visibleTasks });
 }
 
 export const REVIEW_SPEECH = "Nothing said or sent yet. An earlier action in this request failed. Check its result and decide again.";

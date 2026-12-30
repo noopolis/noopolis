@@ -1,3 +1,4 @@
+import { counterReceipts } from "./counter-receipts.ts";
 import { renewedQuestions, textRevisits } from "./renewed-questions.ts";
 import { namedListeners } from "./named-listeners.ts";
 import { decisionPauses } from "./decision-pauses.ts";
@@ -261,7 +262,7 @@ export function auditBehavior(trace: BehaviorTrace) {
       namedListeners: namedListeners(trace, conversation.prompts), roomSpeech: roomSpeech(trace, conversation.prompts), overheard: overheardAddress(trace, conversation.prompts),
       renewedQuestions: renewedQuestions(trace, conversation.prompts, texts), textRevisits: textRevisits(trace, texts), repeatedExchanges: exchangeEvidence(trace, conversation.prompts),
       repeatedDetails: repeatedDetails(trace, conversation.prompts), waitClocks: waitClocks(trace),
-      checkoutWindows: checkoutWindows(trace, checkout), groceryMentions: groceryMentions(trace, itemHistory, transfers, available),
+      counterReceipts: counterReceipts(trace), checkoutWindows: checkoutWindows(trace, checkout), groceryMentions: groceryMentions(trace, itemHistory, transfers, available),
       households: householdPresence(trace), householdPairs: householdPairs(trace), rooms: roomCrossings(trace), publicSound: publicSound(trace, tasks),
       receivedCosts: receivedCosts(trace, itemHistory, transfers, checkout),
       itemRequests: itemRequests(trace, transfers, conversation.directed) },

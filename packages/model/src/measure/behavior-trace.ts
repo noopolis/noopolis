@@ -1,8 +1,7 @@
 import { observedTiming } from "./decision-pauses.ts";
+import { counterNotice } from "../bundles/counter-notice.ts";
 import { entrySight } from "./room-crossings.ts";
 import { readDeliveryStock } from "./delivery-evidence.ts";
-// Normalizes any Noopolis world/council/memory trace into 5 typed behavioral streams (`state`, `sense`, `action`,
-// `mind`, `speech`) and re-exports the stage-directed screenplay renderer for declarative evaluation.
 import { formatClock } from "./trace-clock.ts";
 import { spokenWords } from "./conversation-timing.ts";
 import { indexHearing } from "./hearing-evidence.ts";
@@ -283,6 +282,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
         ...(typeof ev.text === "string" && { promptRecorded: true }),
         ...(typeof ev.waitClock === "string" && { waitClock: ev.waitClock }),
         ...(str(ev.heardApplause) && { heardApplause: str(ev.heardApplause) }),
+        ...(Array.isArray(ev.tillNotices) && { tillNotices: ev.tillNotices.map(str).filter(Boolean) }),
         ...(Array.isArray(ev.sightIds) && { sightIds: ev.sightIds.map(str).filter(Boolean) }), ...(Array.isArray(ev.speakingLines) && { speakingLines: ev.speakingLines.map(str).filter(Boolean) }),
         ...(Array.isArray(ev.visibleTasks) && { visibleTasks: ev.visibleTasks.map(str).filter(Boolean) }),
         ...(Array.isArray(ev.heardLines) && { heardLines: ev.heardLines.map(str).filter(Boolean) }),
@@ -325,7 +325,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       const inspected = (inspectedSections.get(agent)?.size ?? 0) > 0;
       action.push({
         t: seconds, seq, clock, agent, verb: "bank", place: evPlace, room: evRoom, spot: evSpot,
-        ...(/^pay basket\b/i.test(actName) && { checkout: { id: str(ev.payment), method: str(ev.from), party: str(ev.party),
+        ...(/^pay basket\b/i.test(actName) && { checkout: { ...counterNotice(ev.counter), id: str(ev.payment), method: str(ev.from), party: str(ev.party),
           structured: Array.isArray(ev.goods), priced: ev.basketVersion === 1 || ev.basketVersion === 2, marks: ev.basketVersion === 2 } }),
         ok: true, result: actName, item: str(ev.item), section: evSpot, to: str(ev.to),
         amount: finite(ev.sum) ? ev.sum : 0, inspectedBeforePick: inspected,

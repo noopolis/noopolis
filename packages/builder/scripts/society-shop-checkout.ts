@@ -69,15 +69,24 @@ export function payBasketAtTill(
   floor.baskets.delete(agentId);
   const cashLeft = findItem(me.items, CASH)?.count ?? 0;
   const how = method === "cash" ? "in cash" : "by " + method + " card";
+  const notice = world.nameOf(agentId) + " paid $" + total + " " + how + " for " + bought.join(", ");
+  const staffHere = place.setup.staff.filter(id => id !== agentId && world.inSight?.(id, agentId)
+    && !world.sleeping?.(id) && shopName(world.of(id).spot ?? "") === "checkout");
+  const payment = paymentId(nextPaymentNumber(world.record));
+  for (const id of staffHere) {
+    const clerk = world.of(id);
+    clerk.tillNotices = [...clerk.tillNotices ?? [], { payment, notice }].slice(-12);
+  }
   world.log("bank", {
+    ...(staffHere.length && { counter: { staff: staffHere, customer: world.nameOf(agentId), notice } }),
     agent: agentId, from: method, to: "place", sum: total, party, thing: "checkout till", action: "pay basket " + how,
-    payment: paymentId(nextPaymentNumber(world.record)), place: place.id, item: bought.join(", "),
+    payment, place: place.id, item: bought.join(", "),
     basketVersion: 2, goods: marked.map(({ entry: e, delivery }) => ({ ...(delivery && { forAgent: delivery.agent }), label: e.item.label, count: e.qty, unitPrice: e.item.price,
       reserved: !!e.reserved, ...(e.hold?.note && { note: e.hold.note }) })),
     sellerBalance: world.accounts.get(party)?.balance ?? total,
     buyerBalance: method === "cash" ? cashLeft : done.account?.balance ?? 0,
   });
   acted(agentId, "pays " + total + " " + how + " for " + bought.join(", ") + " at " + place.name + " (till " + (world.accounts.get(party)?.balance ?? total) + ")");
-  for (const staff of place.setup.staff) if (staff !== agentId) world.notify(staff, world.nameOf(agentId) + " paid $" + total + " " + how + " for " + bought.join(", "));
+  for (const staff of place.setup.staff) if (staff !== agentId) world.notify(staff, notice);
   return "Paid $" + total + " " + how + ". You now hold: " + bought.join(", ") + ".";
 }

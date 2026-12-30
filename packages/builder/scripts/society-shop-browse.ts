@@ -9,6 +9,8 @@ import type { AgentState } from "./society-world-types.ts";
 
 export interface ShopPlaceLike { id: string; name: string; kind: PlaceKind; label: string; setup: PlaceSetup }
 export interface ShopWorldLike {
+  inSight?(id: string, other: string): boolean;
+  sleeping?(id: string): boolean;
   pruneOffers?(): void;
   state?: ReadonlyMap<string, unknown>;
   of(id: string): AgentState;

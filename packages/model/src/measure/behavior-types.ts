@@ -1,3 +1,4 @@
+import type { CounterNotice } from "../bundles/counter-notice.ts";
 import type { MeasureCouncilSummary, MeasureWorldEvent } from "./measure-types.ts";
 
 export interface BodySpan {
@@ -70,6 +71,7 @@ export interface SenseEvent {
   timing?: WakeTiming;
   promptRecorded?: boolean;
   waitClock?: string;
+  tillNotices?: string[];
   heardLines?: string[];
   visibleTasks?: string[];
   speakingLines?: string[];
@@ -84,7 +86,7 @@ export interface SenseEvent {
 export interface ActionEvent {
   reservation?: { note: string; forAgent: string };
   reserved?: boolean;
-  checkout?: { marks?: boolean; id: string; method: string; party: string; structured: boolean; priced: boolean };
+  checkout?: { counter?: CounterNotice; marks?: boolean; id: string; method: string; party: string; structured: boolean; priced: boolean };
   /** Recorded position before a pickup. The source of the object may be elsewhere. */
   pickupPosition?: string;
   requestedAction?: string;

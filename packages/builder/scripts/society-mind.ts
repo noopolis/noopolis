@@ -1,3 +1,4 @@
+import { tillNotices } from "./society-counter-memory.ts";
 import { observedView, type WorldObservation } from "./society-observation.ts";
 import { staleSpeech } from "./society-walking-party.ts";
 import { networkName, paymentsSince, phoneRoom as roomOf, placeRoom, reachableNetworks, tillOf, wakeParts, type ApplausePlace, type AttachedBundle, type Clothes, type ContagionConfig, type DressRules, type Holding, type LiveEdit, type NetworkSpec } from "@noopolis/model";
@@ -60,8 +61,7 @@ export interface SocietyOptions {
   post: (event: SocietyEvent) => void;
 }
 export const WORLD_RECORD = "organization/raw/noopolis/world.jsonl";
-export type { AgentHistory, BodyGo, Decision, HistoryMessage };
-export type { WorldObservation };
+export type { AgentHistory, BodyGo, Decision, HistoryMessage, WorldObservation };
 
 export async function startSociety(mind: SocietyModule, options: SocietyOptions) {
   const { agents, post } = options;
@@ -259,7 +259,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       const news = await unreadNews(transport, world, spec.id, reach, sawText);
       const healthText = bridge.health(spec.id);
       companions.onTurnStart(spec.id);
-      const typing = writing.status(spec.id);
+      const typing = writing.status(spec.id), sales = tillNotices(me);
       if (typing) me.notes.push(typing);
       const parts = wakeParts(world.wakeInput(spec.id, { reach: reach.map((n) => networkName(n) + (n.how === "item" ? " (" + (n.item ?? "phone") + ")" : "")), ...news }));
       me.notes = [];
@@ -268,7 +268,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       });
       const presented = await autonomy.enrichWake(spec, parts, cast(spec.id), healthText, componentLines, coalaMemories, news.phoneLines);
       const ask = autonomy.formatDeltaWake(spec, parts, healthText, options.models[spec.id]?.source === "endpoint");
-      logWake(world, spec.id, at, ask, presented, view, autonomy.wakeTiming(spec.id, at));
+      logWake(world, spec.id, at, ask, presented, view, autonomy.wakeTiming(spec.id, at), sales);
       decided.delete(spec.id);
       wakeSnap.set(spec.id, { place: here.place, simSec: view.simTimeSec });
       const beforeRecord = world.record.length;

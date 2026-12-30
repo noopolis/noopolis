@@ -26,6 +26,7 @@ export interface AgentState {
   said: SaidLine[];
   /** What happened to its money since it last woke ("Brewed paid your wage of 60."), for its next wake. */
   notes: string[];
+  tillNotices?: { payment: string; notice: string }[];
   seenSigns: Set<string>;
   waitingFor?: string | undefined;
   clockWait?: { time: string; signaled: boolean } & (
