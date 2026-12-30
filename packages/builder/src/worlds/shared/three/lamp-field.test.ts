@@ -1,3 +1,5 @@
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { RawShaderMaterial, type Texture } from "three";
 import { describe, expect, it } from "vitest";
 import { facadeDetailedFragmentShader, facadeFragmentShader } from "./facade-shader.ts";
@@ -129,6 +131,19 @@ describe("lamp field", () => {
       for (let i = 0; i < 50 && !again; i++) again = field.of(map);
       expect(again!.texture === texture).toBe(!fixed);
     }
+  });
+
+  it("holds no copy of a field the card has", async () => {
+    setFlagsFromString("--expose-gc");
+    const gc = runInNewContext("gc") as () => void, field = new LampFieldTexture();
+    let data: WeakRef<Uint8Array> | undefined;
+    const map = { width: 1, height: 1, data: new Uint8Array(4), frame: [0, 0, 1, 1], floor: 0, sources: [1, 1], lamps: { more: () => undefined, fixed: () => true, later: () => [], lay: () => [],
+      *all(): Generator<void, LampField> { const made = yield* lampFieldInSteps([-3, 3, -3, 3], [[0, 0]], () => []); data = new WeakRef(made.data); return made; } } } as LightMap;
+    const texture = ((): Texture => { for (;;) { const ready = field.of(map); if (ready) return ready.texture; } })();
+    texture.onUpdate?.(texture);
+    for (let i = 0; i < 20 && data!.deref(); i++) { await new Promise((next) => setImmediate(next)); gc(); }
+    expect(data!.deref()).toBeUndefined();
+    expect(field.of(map)?.texture).toBe(texture);
   });
 
   it("takes lamps that come in later as if they had been there from the start", () => {

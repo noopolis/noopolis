@@ -223,6 +223,6 @@ describe("Detailed daylight shade white balance", () => {
         most[k * 2 + 1] = Math.max(most[k * 2 + 1]!, Math.hypot(...a.map((v, i) => b[i]! - v - brighter)));
       });
     }
-    most.forEach((step, k) => expect(step).toBeLessThanOrEqual(before[k]! + 0.0001));
+    most.forEach((step, k) => expect(step).toBeLessThanOrEqual(Number(before[k]) + 0.0001));
   });
 });

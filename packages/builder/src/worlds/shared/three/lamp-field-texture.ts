@@ -56,15 +56,17 @@ export class LampFieldTexture {
   private start(field: LampField): void {
     const ready = { texture: textureOf(field), frame: field.frame, field, sent: false, ...(field.rise && { rise: field.rise }) };
     const { texture } = ready, fixed = this.map?.lamps?.fixed?.() ?? false;
+    // Without the data: what the callback below names stays in memory as long as the texture.
+    const bare: LampField = { ...field, data: NONE };
     texture.onUpdate = () => {
       // A context that was lost and is back asks for the field again: it is worked out once more.
       if (!ready.field.data.length) { if (this.ready === ready) this.map = null; return; }
       ready.sent = true;
       if (!fixed) return;
       // Paris holds 12 MB here. The card has it now, and no lamp comes in later.
-      texture.image = { data: NONE, width: field.width, height: field.height };
+      texture.image = { data: NONE, width: bare.width, height: bare.height };
       texture.source.dataReady = false;
-      ready.field = { ...field, data: NONE };
+      ready.field = bare;
     };
     this.ready = ready;
   }
