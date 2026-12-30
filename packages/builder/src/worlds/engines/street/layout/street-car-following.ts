@@ -1,6 +1,6 @@
 // How the cars in view drive to their places on a fixed road-tick grid (SIM_STEP), with linear interpolation between
 // steps so continuous playback and post-jump warm-up share identical physics at every frame rate and playback speed.
-import { besideLane, boxOverlap, gapTo, hashId, isCyclist, poseAt, standing, type Claim, type GridBody } from "./street-box-overlap.ts";
+import { besideLane, boxOverlap, gapTo, hashId, isCyclist, poseAt, roomToBend, standing, type Claim, type GridBody } from "./street-box-overlap.ts";
 import type { Drive, DrivenCar, RoadSpot } from "./street-drive.ts";
 export type { GridBody };
 export type { Drive, DrivenCar, RoadSpot, RouteHop } from "./street-drive.ts";
@@ -277,7 +277,8 @@ export function roadDrivers(): RoadDrivers {
         if (gap < 0 || gap > CELL || gap < car.speed * car.speed / (2 * brake)) continue;
         speed = Math.min(speed, Math.sqrt(2 * brake * gap)); most = Math.min(most, gap); mostCars = Math.min(mostCars, gap);
       }
-
+      const bend = hasOthers && free ? roomToBend(ahead, car, nearby, metre, BIKE_M * metre) : Infinity;
+      speed = Math.min(speed, Math.sqrt(2 * brake * bend)); most = Math.min(most, bend); mostCars = Math.min(mostCars, bend);
       let way = Math.max(0, Math.min(most, speed * step));
       // Where its street runs into another one a car waits short of the lane it joins until that is free, and from there on
       // it asks who comes behind to let it in, so nobody has to stop for its nose.

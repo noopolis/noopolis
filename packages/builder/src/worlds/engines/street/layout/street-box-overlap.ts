@@ -59,3 +59,17 @@ export const besideLane = (ahead: (way: number) => RoadSpot, car: Pick<GridBody,
   }
   return true;
 };
+
+/** How far a vehicle may go before a bend while cyclists come round it on the vehicle's own line, Infinity when none do or it is in the bend already. */
+export const roomToBend = (ahead: (way: number) => RoadSpot, car: Pick<GridBody, "long" | "wide">, near: readonly GridBody[], metre: number, closer: number): number => {
+  const from = ahead(0)[3], turned = (way: number): boolean => Math.cos(ahead(way)[3] - from) < .97;
+  let bend = 1;
+  while (bend < 12 && !turned(bend * metre)) bend++;
+  if (bend === 1 || bend === 12) return Infinity;
+  for (let on = bend; on < bend + 14; on += 2) {
+    const [x, z, c, s] = poseAt(ahead(on * metre), 0);
+    if (near.some((o) => isCyclist(o) && c * o.cos + s * o.sin < -.7
+      && boxOverlap(x, z, c, s, car.long, car.wide, o.x, o.z, o.cos, o.sin, o.long, o.wide, -closer) > 0)) return Math.max(0, bend - 4) * metre;
+  }
+  return Infinity;
+};

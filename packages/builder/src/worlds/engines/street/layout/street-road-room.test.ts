@@ -13,11 +13,11 @@ const twoWay = { nodes: nodes.join(","), links: [...there, ...back].join(","), h
 const oneWay = { nodes: nodes.join(","), links: there.join(","), halves: halves.repeat(10) };
 
 it("a vehicle may move to the kerb and to the centre line, and into the other half only to pass something parked", () => {
-  const room = buildRoadRoom(twoWay, "right")!, wide = .38, z = .6;
+  const room = buildRoadRoom(twoWay, "right")!, wide = .38, z = .6, over = .1 / CITY_UNIT;
   const [left, right, farLeft, farRight] = room(120, z, 0, 1, wide);
-  assert.ok(Math.abs(right - (width - z - wide)) < 1e-6 && Math.abs(farRight - right) < 1e-6);
+  assert.ok(Math.abs(right - (width + over - z - wide)) < 1e-6 && Math.abs(farRight - right) < 1e-6);
   assert.ok(z + left - wide >= -.3 / CITY_UNIT, `${left} crosses the centre`);
-  assert.ok(Math.abs(farLeft - (wide - width - z)) < 1e-6);
+  assert.ok(Math.abs(farLeft - (wide - width - over - z)) < 1e-6);
   const across = buildRoadRoom(oneWay, "right")!(120, 0, 0, 1, wide);
   assert.ok(Math.abs(across[0] + across[1]) < 1e-6 && across[0] < -.9, "a one-way street is free to both kerbs");
   assert.equal(buildRoadRoom({ nodes: oneWay.nodes, links: oneWay.links }, "right"), undefined, "an old recording knows no widths");

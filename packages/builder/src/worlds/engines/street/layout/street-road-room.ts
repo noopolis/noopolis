@@ -10,7 +10,8 @@ export type Room = readonly [left: number, right: number, farLeft: number, farRi
 /** The room of a vehicle of these half extents on its line at a spot. No street is known there: no room. */
 export type RoadRoom = (x: number, z: number, heading: number, long: number, wide: number) => Room;
 
-const CELL = 16, OVER_CENTRE = .25 / CITY_UNIT, KERB = 0;
+/** The body may hang a hand over the kerb to make room for cyclists: the wheels stand further in and stay on the road. */
+const CELL = 16, OVER_CENTRE = .25 / CITY_UNIT, OVER_KERB = .1 / CITY_UNIT;
 
 export function buildRoadRoom(road: SessionTrafficRoadMeta | undefined, driveSide: "left" | "right"): RoadRoom | undefined {
   if (!road?.nodes || !road.links || !road.halves) return undefined;
@@ -41,7 +42,7 @@ export function buildRoadRoom(road: SessionTrafficRoadMeta | undefined, driveSid
       const away = Math.hypot(rx - ux * on, rz - uz * on), half = segs[o + 5]!;
       if (away >= near || away > half) continue;
       const lat = (rz * ux - rx * uz) * Math.sign(along);
-      near = away; left = farLeft = -half - lat + KERB; right = farRight = half - lat - KERB;
+      near = away; left = farLeft = -half - lat - OVER_KERB; right = farRight = half - lat + OVER_KERB;
       if (both[e]) { if (driveSide === "left") right = Math.min(right, OVER_CENTRE - lat); else left = Math.max(left, -OVER_CENTRE - lat); }
     }
     out[0] = Math.max(out[0], Math.min(0, left + wide)); out[1] = Math.min(out[1], Math.max(0, right - wide));
