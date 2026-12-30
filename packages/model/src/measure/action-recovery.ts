@@ -49,6 +49,9 @@ export function actionRecovery(trace: BehaviorTrace) {
   });
   // A review threshold, not a physical limit. Do not impute a next prompt at the end of a run.
   const eligible = rows.filter(r => r.status === "prompted" || r.status === "censored");
+  const thresholdSec = Math.max(30, trace.simSecondsPerTick ?? 0);
+  const evaluable = eligible.filter(r => r.status === "prompted" || r.observedSec > thresholdSec);
   return { rows, eligible: eligible.length, censored: eligible.filter(r => r.status === "censored").length,
-    delayed: eligible.filter(r => r.observedSec > 30 && r.observedSec > (trace.simSecondsPerTick ?? 0)) };
+    thresholdSec, evaluable: evaluable.length, unknownAtThreshold: eligible.length - evaluable.length,
+    delayed: evaluable.filter(r => r.observedSec > thresholdSec) };
 }

@@ -19,7 +19,7 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     `  Body frames ${activity.frames ?? "unknown"}/${activity.expectedFrames ?? "unknown"} | tasks ${JSON.stringify(activity.outcomes)} | refusals ${actions.refused.length} (${actions.inferred} inferred outcomes)`,
     ...(activity.meals.intervals.length ? [`  Shared eating ${activity.meals.sharedSec}s in the same room, ${activity.meals.allPresentEatingSec}s with everyone present eating`] : []),
     ...(actions.recovery.eligible ? [
-      `  Over 30s without a new prompt after refusal ${actions.recovery.delayed.length}/${actions.recovery.eligible} | ${actions.recovery.censored} cut off`,
+      `  Over ${actions.recovery.thresholdSec}s without a new prompt after refusal ${actions.recovery.delayed.length}/${actions.recovery.evaluable} evaluable | ${actions.recovery.unknownAtThreshold} cut off before threshold`,
       ...actions.recovery.delayed.slice(0, 3).map(r => `    ${r.clock} ${r.agent} ${r.verb} ${r.item} — ${r.nextPromptSec === null ? "at least " : ""}${r.observedSec}s${r.recipientOutcome?.afterSec != null ? ", recipient " + r.recipientOutcome.kind + " at +" + r.recipientOutcome.afterSec + "s" : ""}`),
     ] : []),
     `  Longest awake gaps without observed activity ${activity.longestUnobserved.slice(0, 3).map(g => g.agent + " " + g.seconds + "s").join(", ") || "none recorded"}`,

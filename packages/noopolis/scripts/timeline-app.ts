@@ -25,7 +25,7 @@ export function timelineApp() {
       values: (s: Summary) => [s.lengthProfiles[1]?.counts[0] ?? 0, s.lengthProfiles[1]?.samples ?? 0] },
     { title: "Rapid exchanges", note: "Adjacent mutual turns within 30s that would need over 240 words per minute to finish before the next onset. Possible overlap.",
       values: (s: Summary) => [s.fast, s.reciprocal] },
-    { title: "Delayed reconsideration", note: "Over 30s without a new prompt after a refusal. The person may have changed plans or somebody else may have helped.",
+    { title: "Delayed reconsideration", note: "Over 30s and more than one tick without another prompt after a refusal. Recordings ending too soon are excluded. Another person may have helped.",
       values: (s: Summary) => [s.delayed, s.recoveryOpportunities] },
     { title: "Purchases paid", note: "Payment attempts matched to the ledger. A dash means this recording supplied no opportunities.",
       values: (s: Summary) => [s.paid, s.attempts] },

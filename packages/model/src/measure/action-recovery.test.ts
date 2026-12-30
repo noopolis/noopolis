@@ -19,7 +19,10 @@ describe("decision opportunities after a refusal", () => {
   });
 
   it("reports right censoring and missing evidence, without silently treating either as quick recovery", () => {
-    expect(run([wake, fail, done], 10)).toMatchObject({ eligible: 1, censored: 1, delayed: [] });
+    expect(run([wake, fail, done], 10)).toMatchObject({ eligible: 1, censored: 1, evaluable: 0, unknownAtThreshold: 1, delayed: [] });
+    expect(run([wake, fail, done], 31).evaluable).toBe(0);
+    expect(run([wake, fail, done], 32)).toMatchObject({ evaluable: 1, censored: 1, unknownAtThreshold: 0 });
+    expect(run([wake, fail, done, at(4, "wake")])).toMatchObject({ evaluable: 1, censored: 0, delayed: [] });
     expect(run([wake, fail, done]).delayed).toMatchObject([{ status: "censored", nextPromptSec: null }]);
     expect(run([wake, fail, at(60, "wake")]).rows).toMatchObject([{ status: "unverified" }]);
     expect(run([fail, done]).eligible).toBe(0);

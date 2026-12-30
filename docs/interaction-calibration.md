@@ -9,6 +9,8 @@ Use Node 26, the installed workspace, curl and tar. The commands read public ann
 ```sh
 pnpm --silent eval:controls > /tmp/noopolis-dev.json
 pnpm --silent eval:controls --reserved > /tmp/noopolis-validation.json
+pnpm --silent eval:turns > /tmp/noopolis-length-dev.json
+pnpm --silent eval:turns --reserved > /tmp/noopolis-length-check.json
 node --conditions=noopolis-source packages/noopolis/bin/noopolis.ts eval RUN_DIR \
   --pack packages/registry/evals/cognitive-realism.eval.yaml --screenplay --out /tmp/noopolis-eval.json
 ```
@@ -66,19 +68,41 @@ One development clip missed fourfold compression at both resolutions. The five-s
 
 The English CHiME-6 development sessions allow a separate check conditioned on the earlier line's word count. For segments of at least eight words, S02 and S09 had median annotated rates of 3.06 and 3.47 words/s, with 95th percentiles of 4.68 and 5.13. On the one-second grid their median switch onsets were 1, 1, 2 and 3 seconds after segments of 1–3, 4–7, 8–15 and 16+ words respectively. Concurrent conversations, backchannels and different segmentation conventions are common. Dividing a word count by time to the next speaker does not measure articulation. No phrase or audio samples are stored.
 
+## How much people say at once
+
+The [length control](../packages/model/scripts/interaction-controls/turns.ts) uses 16 additional CHiME-6 parties, separate from the four timing sessions. They lack location labels. They can help evaluate how much someone says in a single contribution. They cannot establish a same-room response time.
+
+Development used S03, S05, S07, S12, S16, S18, S20 and S23. The check used S04, S06, S08, S13, S17, S19, S22 and S24. The reference pools word counts from development in four bins of 1–3, 4–7, 8–15 and 16 or more. All word counts exclude bracketed annotations. The comparison uses total variation distance across those bins. Each development comparison omits that particular recording from its reference.
+
+| Treatment | Development contributions | Share with 1–3 words by party | Reserved contributions | Share with 1–3 words by party |
+|---|---:|---:|---:|---:|
+| Transcript boundaries | 34,601 | 32.0–44.8% | 36,409 | 33.2–45.6% |
+| Join nearby fragments | 28,873 | 28.0–40.4% | 29,403 | 29.6–40.6% |
+
+For the second reading, floor start times to a one-second grid. Join consecutive fragments by one speaker when each onset is at most six seconds after the previous one and nobody intervenes in that channel. This checks sensitivity to transcription boundaries. It cannot recreate pauses or gestures.
+
+For both readings, each of the eight development and eight reserved originals was closer to the reference than either extreme alteration. One alteration imposed a minimum of eight words per segment and one capped every segment at three words. These deliberately large distortions test sensitivity at the extremes. A closer distribution can still describe banal, nonsensical or badly timed talk. A household with an errand to complete may differ from a dinner party. Do not enforce a word limit, give a credit for brevity or turn distance into a realism score.
+
 ## Testing a change against a recording
 
 ```sh
 pnpm --silent eval:mutations RUN_MORNING RUN_ERRAND
+pnpm --silent eval:timeline RUN_A RUN_B --out /tmp/recordings.html --summary > /tmp/recordings.jsonl
 pnpm --silent eval:blind RUN_A RUN_B --out /tmp/blind-review \
   --scene packages/registry/societies/scene-covid-couple/project.json
 ```
 
-The mutation command works on independent copies of normalized recordings. It reports a hit only when a previously passing check fails for the intended reason. No opportunity and pre-existing failures are separate from misses. The controls cover dropped statements and questions, premature access to an utterance, missing or embellished decisions, a lost task ending, sleeping through a task, a wrong arrival and a swapped object.
+The mutation command works on independent copies of normalized recordings. It reports a hit only when a previously passing check fails for the intended reason. No opportunity and pre-existing failures are separate from misses. The fifteen alterations cover dropped statements and questions, early access to speech or a text, a missing or embellished decision, lost task boundaries, sleep during a task, absent travel, a wrong destination or arrival, a lost payment and inconsistent transfers. A missing evidence check must make the recording incomplete. A consistency check must fail the intended gate.
 
 Reviewers get only the two randomized observer files. Keep the adjacent answer key hidden until they submit their preference, confidence, examples and objections. Compare the same people, starting clock, tick length and observation window. Ask reviewers to distinguish an action from an attempt, and to identify each interrupted activity and whether it resumed. Check the full timeline, including quiet stretches, before revealing any scores.
 
 The optional `--scene` argument to `eval` or `eval:blind` supplies household membership, environmental signs and tentative trip times from a matching design. Use the design that generated the recording. A matching project ID cannot verify the revision. The scene does not prove anyone read a sign or carried out a plan. A planned visit after the recording ends is unresolved. An automatic judge receives this background along with the rubric slice when both options are used.
+
+## Following the people
+
+The standalone HTML report opens offline. The CLI takes one or more run directories, reads each sealed recording and recomputes the checks. The optional summary is one line of aggregate JSON per recording. The HTML includes observed dialogue, phone messages, names, activity and locations. Keep it with the run. Use the aggregate summary for comparisons where the details should stay private.
+
+Select a run or a comparison bar. A dash indicates no applicable observations. The map includes every elapsed minute, including the partial final one. Select a cell for a person and minute, use the left and right arrow keys to move, or choose a related pair and switch between its timestamps. One color per minute gives priority to a refusal, a missing interval, speech, walking, activity, sleep and then quiet. The detail line shows overlapping counts. A person filter includes participants recorded on that event. A text shown to someone has its own event. Mentioning a person in a quote does not put them in the room.
 
 ## Reading a run
 
@@ -90,6 +114,10 @@ The optional `--scene` argument to `eval` or `eval:blind` supplies household mem
 - `audit.questions` distinguishes audible questions presented to a recipient, omitted prompts, missing evidence, and no later opportunity. An answer is optional. Both explicit addressees and listeners marked as called are included. Speech or an address back is reported only within the receiving decision and never labeled a reply.
 - `audit.activity` records frame counts, longest stretches without observed activity, schedule contradictions, task boundaries and evidence of depiction. Unobserved time can be normal rest or missing behavior.
 - `audit.transfers` distinguishes offers, deposits, actual receipts, unresolved handoffs, renewals of still-open offers and repeated deposits. A missing receipt can mean a deliberate choice or a truncated window. Ambiguous legacy deposits remain unpaired.
+- `audit.texts` separates sent, shown, inconsistent and untracked messages. An identified presentation needs matching people and words and a later simulated tick. A prompt presentation must be present in the prompt itself. A message with no later presentation can still be waiting for a device or for the person to wake up. A presentation cannot establish understanding.
+- `audit.itemHistory` follows labelled batches through payment, deposit, receipt and unpacking, and filled cups through receipt and consumption. A printed basket has weaker provenance than a structured ledger. Identical items can be pooled. An intended recipient in a note describes a plan. Check the receiving event separately.
+- `audit.review` links repeated failed pickups, possible references to controls after a refusal, questions about a recently heard person, later texts, related questions with the hearing quality of the intervening response, and repeated completed preparations. These are leads for review. Different recipients, a second batch or a muffled reply can justify repetition.
+- `audit.actions.recovery` follows a refusal through the remainder of that decision. A successful physical alternative, an explicit wait and a task already in progress are separate cases. For the rest, measure the time until that same actor gets a new prompt. A delay means strictly over 30 seconds and over one tick. If the observation ends sooner, exclude it from the rate. Report the intended recipient obtaining a matching item within 90 seconds separately.
 - `audit.actions` distinguishes explicit tool outcomes from legacy text inference. A refused attempt can be justified. Check whether the person adapts.
 - `audit.decisions` reports explicit waits, unresolved turns and deliberations. There is no required proportion of private reflection.
 - `--judge-model` with `--endpoint` sends the selected rubric view to the configured judge. Both shipped packs exclude private thought, plans, and wait reasons. Custom packs control the view. Each rated category in the shipped packs needs support at two distinct times, with a verbatim piece of speech or action and a reason. A rating below 3 in any category blocks a pass in these packs. Verification tests the text and time of the quotation. A reviewer must still check the inference.

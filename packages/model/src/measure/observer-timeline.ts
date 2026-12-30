@@ -69,7 +69,8 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     addressed: audit.directed, questions: audit.questions, decisions: audit.decisions.outcomes,
     sharedEatingSec: audit.activity.meals.sharedSec, tasks: audit.activity.outcomes, trips: audit.embodiment.trips.length,
     bodyErrors: audit.embodiment.errors.length, refusals: audit.actions.refused.length, delayed: audit.actions.recovery.delayed.length,
-    recoveryOpportunities: audit.actions.recovery.eligible, receipts: audit.transfers.records.filter(e => e.receivedBy).length,
+    recoveryOpportunities: audit.actions.recovery.evaluable, recoveryCutShort: audit.actions.recovery.unknownAtThreshold,
+    receipts: audit.transfers.records.filter(e => e.receivedBy).length,
     transfers: audit.transfers.records.length, paid: audit.checkout.attempts.filter(a => a.amount !== null).length,
     attempts: audit.checkout.attempts.length, itemHistory: audit.itemHistory,
   };
@@ -80,11 +81,11 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
   const review = audit.review;
   const pairs = [
     ...review.repeatedPreparation.map(r => pair(r, r.agent + " completed " + r.label + " twice" + (r.interveningPurchaseOrReceipt ? " with new items" : ""))),
-    ...review.textsAfterContact.map(r => pair(r, r.agent + " texted " + r.to + " after speaking in person")),
+    ...review.textsAfterContact.map(r => pair(r, r.agent + " texted " + r.to + " after clear in-person speech")),
     ...review.recurringQuestions.map(r => pair(r, r.agent + " asked about “" + r.shared.join(", ") + "” twice · hearing " + r.replyHeard)),
     ...review.pickupRetries.map(r => pair(r, r.attempts + " failed pickups of " + r.item)),
     ...review.interfaceSpeech.map(r => pair(r, r.agent + " mentioned a control after a refusal")),
-    ...review.whereabouts.map(r => pair(r, r.agent + " asked about " + r.other + " after speaking")),
+    ...review.whereabouts.map(r => pair(r, r.agent + " asked about " + r.other + " after clear speech")),
   ].filter(r => minutes[r.first.index] && minutes[r.last.index]).sort((a, b) => a.last.index - b.last.index);
   return { summary, cast, minutes, pairs };
 }
