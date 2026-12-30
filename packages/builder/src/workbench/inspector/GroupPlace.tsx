@@ -45,7 +45,7 @@ export function ChosenBuilding({ s, team, want }: { s: Society; team: Team; want
   React.useEffect(() => {
     if (ready) return;
     let live = true;
-    void loadStreetData(s).then(() => { if (live) setReady(true); });
+    void loadStreetData(s).then(() => { if (live) setReady(true); }, () => {});
     return () => { live = false; };
   }, [ready, s]);
   // The city's own pick shows once a worker has laid the map out with this group on it.

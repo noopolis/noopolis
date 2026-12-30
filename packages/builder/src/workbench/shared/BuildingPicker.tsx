@@ -51,7 +51,7 @@ export function BuildingPicker({ s, self, want, value, name, onChange }: Buildin
   React.useEffect(() => {
     if (ready) return;
     let live = true;
-    void loadStreetData(s).then(() => { if (live) setReady(true); });
+    void loadStreetData(s).then(() => { if (live) setReady(true); }, () => {});
     return () => { live = false; };
   }, [ready, s]);
   // The groups' buildings are known once the city is laid out, which an edit starts again: list them afresh then.
