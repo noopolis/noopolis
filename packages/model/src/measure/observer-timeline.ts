@@ -154,6 +154,9 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     ...review.waitClocks.rows.map(r => pair({ earlier: r.t, t: Math.min(r.until, start + trace.durationSec - (step ?? 1)) },
       r.agent + " · timed wait · " + r.shownEarly + "/" + r.early + " intervening prompts with a verified reminder · "
       + (r.afterSec === null ? r.status : "next prompt " + r.afterSec + "s after due · " + r.atDue))),
+    ...review.roomSpeech.map(r => pair(r, r.agent + " spoke without naming anyone · " + r.listeners.length
+      + " clear listeners · " + (r.status === "presented" ? "prompted " + r.first
+        : r.status === "none-within-30s" ? "no verified prompt within 30s" : r.status))),
     ...review.repeatedExchanges.returns.map(r => pair(r, r.agent + " · related words from " + r.to
       + " · earlier reply quoted in " + r.withAnswer + "/" + r.prompts + " prompts · both lines in " + r.withBoth)),
     ...review.repeatedExchanges.rows.map(r => pair(r, r.agent + " and " + r.to + " · repeated reply after similar words"
