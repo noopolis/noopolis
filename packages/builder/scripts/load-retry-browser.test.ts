@@ -1,6 +1,6 @@
 // Proves transient 503 failures (first request of every file, and 5% random) recover cleanly across Home covers,
-// Amsterdam, Berlin, Rome and the Covid flat with zero page/app errors, stale 404 tabs show a quiet reload note,
-// and clean loads make zero retry requests.
+// Amsterdam, Berlin, Rome and the Covid flat with the same layers and pictures as clean loads and zero page/app
+// errors, stale 404 tabs show a quiet reload note, and clean loads make zero retry requests.
 import assert from "node:assert/strict";
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
 import type { Browser } from "playwright-core";
-import { test } from "vitest";
+import { beforeAll, describe, test } from "vitest";
 import { registryDocument } from "../src/simulation/catalog/index.ts";
 import { cityLimit, driver, launchChrome } from "./chrome-driver.ts";
 import { openPlaceFinder } from "./place-finder-driver.ts";
@@ -30,6 +30,16 @@ interface FaultServer {
   setStale(on: boolean): void;
   stats(): { total: number; retries: number; injected503: number; okPaths: Set<string> };
   close(): Promise<void>;
+}
+
+interface CityReport {
+  dressing: string;
+  vehicleModes: string[];
+  hasBodyLooks: boolean;
+  drawnCharacters: number;
+  hasCarsChunk: boolean;
+  hasPeopleBin: boolean;
+  characterFiles: string[];
 }
 
 function mulberry32(seed: number): () => number {
@@ -105,16 +115,58 @@ function loadSociety(slug: string): Society {
   return society;
 }
 
-async function openCityAndVerify(browser: Browser, origin: string, slug: string, allow503Log: boolean): Promise<void> {
+async function checkHomeCovers(browser: Browser, origin: string, allow503Log: boolean): Promise<number> {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const pageErrors: string[] = [];
+  const appErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error" && !(allow503Log && isBrowserResourceError(msg.text()))) appErrors.push(msg.text());
+  });
+  try {
+    await page.goto(origin, { waitUntil: "domcontentloaded" });
+    await page.locator(".our-picks .world-cover img").first().waitFor({ timeout: 60_000 });
+    await page.waitForFunction(
+      () => {
+        const covers = Array.from(document.querySelectorAll<HTMLElement>(".our-picks .world-cover"));
+        if (covers.length === 0) return false;
+        return covers.every((cover) => {
+          const img = cover.querySelector<HTMLImageElement>("img");
+          return cover.dataset["coverSource"] === "capture" && !!img && img.complete && img.naturalWidth > 0;
+        });
+      },
+      undefined,
+      { timeout: 60_000 },
+    );
+    const count = await page.locator(".our-picks .world-cover").count();
+    assert.deepEqual(pageErrors, [], "home pageerrors");
+    assert.deepEqual(appErrors, [], "home console errors");
+    return count;
+  } finally {
+    await page.close();
+  }
+}
+
+async function openCityAndReport(
+  browser: Browser,
+  origin: string,
+  slug: string,
+  allow503Log: boolean,
+  expected?: CityReport,
+): Promise<CityReport> {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const pageErrors: string[] = [];
   const appConsoleErrors: string[] = [];
+  const okPaths = new Set<string>();
   page.on("pageerror", (error) => pageErrors.push(error.message));
   page.on("console", (msg) => {
     if (msg.type() !== "error") return;
     const text = msg.text();
     if (allow503Log && isBrowserResourceError(text)) return;
     appConsoleErrors.push(text);
+  });
+  page.on("response", (res) => {
+    if (res.status() === 200) okPaths.add(new URL(res.url()).pathname);
   });
   try {
     const society = loadSociety(slug);
@@ -128,7 +180,12 @@ async function openCityAndVerify(browser: Browser, origin: string, slug: string,
     await page.locator('.orbit-pane[data-world-layer="meshes"]').waitFor({ timeout: 120_000 });
     await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 120_000 });
     await page.waitForFunction(
-      () => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"]) >= 2,
+      () => {
+        const pane = document.querySelector<HTMLElement>(".orbit-pane");
+        if (!pane || Number(pane.dataset["liveTick"]) < 2) return false;
+        const pending = pane.dataset["mapTilesPending"];
+        return pending === undefined || Number(pending) === 0;
+      },
       undefined,
       { timeout: 120_000 },
     );
@@ -141,91 +198,159 @@ async function openCityAndVerify(browser: Browser, origin: string, slug: string,
         undefined,
         { timeout: 120_000 },
       );
+    } else {
+      await page.waitForFunction(
+        ({ wantLooks, wantVehicles }) => {
+          const pane = document.querySelector<HTMLElement>(".orbit-pane");
+          if (!pane) return false;
+          const looksOk = !wantLooks || Number(pane.dataset["drawnBodyLooks"]) > 0;
+          const vehiclesOk = !wantVehicles || Boolean(pane.dataset["liveVehicleModels"]);
+          return looksOk && vehiclesOk;
+        },
+        {
+          wantLooks: expected ? expected.hasBodyLooks : slug === "amsterdam" || slug === "berlin",
+          wantVehicles: expected ? expected.vehicleModes.length > 0 : slug === "amsterdam" || slug === "berlin",
+        },
+        { timeout: 60_000 },
+      );
+      const deadline = Date.now() + 20_000;
+      const needCars = expected ? expected.hasCarsChunk : slug === "amsterdam" || slug === "berlin";
+      const needPeople = expected ? expected.hasPeopleBin : slug === "amsterdam" || slug === "berlin";
+      while (Date.now() < deadline) {
+        const paths = [...okPaths];
+        const carsOk = !needCars || paths.some((p) => p.includes("street-car-models"));
+        const peopleOk = !needPeople || paths.some((p) => /\/people-[\w-]+\.bin$|\/people\.bin$/.test(p));
+        if (carsOk && peopleOk) break;
+        await new Promise((done) => setTimeout(done, 150));
+      }
     }
+    const dataset = await page.locator(".orbit-pane").evaluate((el) => {
+      const d = (el as HTMLElement).dataset;
+      return {
+        dressing: d["dressing"] ?? "",
+        vehicleModels: d["liveVehicleModels"] ?? "",
+        drawnBodyLooks: Number(d["drawnBodyLooks"] ?? 0),
+        drawnCharacters: Number(d["drawnCharacters"] ?? 0),
+      };
+    });
     assert.deepEqual(pageErrors, [], `${slug} pageerrors`);
     assert.deepEqual(appConsoleErrors, [], `${slug} console errors`);
+    const vehicleModes = [...new Set(dataset.vehicleModels.split(" ").filter(Boolean).map((m) => m.split(":")[0]!))].sort();
+    const paths = [...okPaths];
+    return {
+      dressing: dataset.dressing,
+      vehicleModes,
+      hasBodyLooks: dataset.drawnBodyLooks > 0,
+      drawnCharacters: dataset.drawnCharacters,
+      hasCarsChunk: paths.some((p) => p.includes("street-car-models")),
+      hasPeopleBin: paths.some((p) => /\/people-[\w-]+\.bin$|\/people\.bin$/.test(p)),
+      characterFiles: paths.filter((p) => /\/almagro-[a-z]+-[\w-]+\.glb$/.test(p)).map((p) => path.posix.basename(p)).sort(),
+    };
   } finally {
     await page.close();
   }
 }
 
-test("first-request 503 on every file still loads Home covers, Amsterdam, Berlin, Rome and Covid flat with zero errors", {
-  skip: !driver, timeout: cityLimit(600_000),
-}, async (t) => {
-  const browser = await launchChrome();
-  const server = await serveFaultyDist("first-503");
-  t.onTestFinished(async () => { await browser.close(); await server.close(); });
+function assertMatchesClean(slug: string, actual: CityReport, baseline: CityReport): void {
+  assert.equal(actual.dressing, baseline.dressing, `${slug} dressing matches clean`);
+  assert.equal(actual.hasBodyLooks, baseline.hasBodyLooks, `${slug} library body looks match clean`);
+  assert.equal(actual.hasCarsChunk, baseline.hasCarsChunk, `${slug} street-car-models chunk matches clean`);
+  assert.equal(actual.hasPeopleBin, baseline.hasPeopleBin, `${slug} people.bin matches clean`);
+  if (baseline.vehicleModes.includes("car")) {
+    assert.ok(actual.vehicleModes.includes("car"), `${slug} drew cars (${actual.vehicleModes.join(",")})`);
+  }
+  if (slug === "scene-covid-couple") {
+    assert.ok(actual.drawnCharacters >= 2, `${slug} drew both flat residents`);
+    assert.deepEqual(actual.characterFiles, baseline.characterFiles, `${slug} character GLBs match clean`);
+  }
+}
 
-  // Home cover images retry once and all render loaded.
-  const home = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  const homePageErrors: string[] = [];
-  const homeAppErrors: string[] = [];
-  home.on("pageerror", (error) => homePageErrors.push(error.message));
-  home.on("console", (msg) => {
-    if (msg.type() === "error" && !isBrowserResourceError(msg.text())) homeAppErrors.push(msg.text());
+const PROOF_SLUGS = ["amsterdam", "berlin", "rome", "scene-covid-couple"] as const;
+
+describe.skipIf(!driver)("transient load retries and stale release reload", () => {
+  let browser: Browser;
+  let cleanHomeCovers = 0;
+  const cleanReports = new Map<string, CityReport>();
+
+  beforeAll(async () => {
+    browser = await launchChrome();
+    return async () => { await browser.close(); };
   });
-  try {
-    await home.goto(server.origin, { waitUntil: "domcontentloaded" });
-    await home.locator(".our-picks img").first().waitFor({ timeout: 60_000 });
-    await home.waitForFunction(
-      () => {
-        const imgs = Array.from(document.querySelectorAll<HTMLImageElement>(".our-picks img"));
-        return imgs.length > 0 && imgs.every((img) => img.complete && img.naturalWidth > 0);
-      },
-      undefined,
-      { timeout: 60_000 },
-    );
-    assert.deepEqual(homePageErrors, []);
-    assert.deepEqual(homeAppErrors, []);
-  } finally {
-    await home.close();
-  }
 
-  for (const slug of ["amsterdam", "berlin", "rome", "scene-covid-couple"]) {
-    await openCityAndVerify(browser, server.origin, slug, true);
-  }
-  const stats = server.stats();
-  assert.ok(stats.injected503 >= 20, `expected many first-request 503s, saw ${stats.injected503}`);
-  assert.ok(stats.retries >= 20, `expected retries for 503s, saw ${stats.retries}`);
-});
+  test("clean baseline loads Home covers and all four worlds with zero retries and zero errors", {
+    timeout: cityLimit(600_000),
+  }, async (t) => {
+    const server = await serveFaultyDist("clean");
+    t.onTestFinished(() => server.close());
+    cleanHomeCovers = await checkHomeCovers(browser, server.origin, false);
+    assert.ok(cleanHomeCovers > 0, "home rendered capture covers");
+    for (const slug of PROOF_SLUGS) {
+      cleanReports.set(slug, await openCityAndReport(browser, server.origin, slug, false));
+    }
+    assert.equal(server.stats().retries, 0, "clean load makes zero retry requests");
+  });
 
-test("5 percent random 503 failures still load Amsterdam, Berlin, Rome and Covid flat with zero errors", {
-  skip: !driver, timeout: cityLimit(600_000),
-}, async (t) => {
-  const browser = await launchChrome();
-  const server = await serveFaultyDist("random-5", 42);
-  t.onTestFinished(async () => { await browser.close(); await server.close(); });
-  for (const slug of ["amsterdam", "berlin", "rome", "scene-covid-couple"]) {
-    await openCityAndVerify(browser, server.origin, slug, true);
-  }
-  assert.ok(server.stats().injected503 > 0, "random 5% server injected at least one 503");
-});
+  test("first-request 503 on every file still loads Home covers and all four worlds with the same layers and zero errors", {
+    timeout: cityLimit(600_000),
+  }, async (t) => {
+    const server = await serveFaultyDist("first-503");
+    t.onTestFinished(() => server.close());
+    const covers = await checkHomeCovers(browser, server.origin, true);
+    assert.equal(covers, cleanHomeCovers, "first-503 rendered the same capture covers as clean");
+    for (const slug of PROOF_SLUGS) {
+      const baseline = cleanReports.get(slug)!;
+      const actual = await openCityAndReport(browser, server.origin, slug, true, baseline);
+      assertMatchesClean(slug, actual, baseline);
+    }
+    const stats = server.stats();
+    assert.ok(stats.injected503 >= 20, `expected many first-request 503s, saw ${stats.injected503}`);
+    assert.ok(stats.retries >= 20, `expected retries for 503s, saw ${stats.retries}`);
+  });
 
-test("a tab left open over a release shows a quiet reload note on 404, and clean loads trigger zero retries", {
-  skip: !driver, timeout: 180_000,
-}, async (t) => {
-  const browser = await launchChrome();
-  const server = await serveFaultyDist("stale-404");
-  t.onTestFinished(async () => { await browser.close(); await server.close(); });
+  test("5 percent random 503 failures still load all four worlds with the same layers and zero errors", {
+    timeout: cityLimit(600_000),
+  }, async (t) => {
+    const server = await serveFaultyDist("random-5", 42);
+    t.onTestFinished(() => server.close());
+    for (const slug of PROOF_SLUGS) {
+      const baseline = cleanReports.get(slug)!;
+      const actual = await openCityAndReport(browser, server.origin, slug, true, baseline);
+      assertMatchesClean(slug, actual, baseline);
+    }
+    assert.ok(server.stats().injected503 > 0, "random 5% server injected at least one 503");
+  });
 
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  try {
-    await page.goto(server.origin, { waitUntil: "load" });
-    await page.locator(".our-picks .pick-card").first().waitFor({ timeout: 30_000 });
-    assert.equal(server.stats().retries, 0, "clean load performs zero retries");
-    assert.deepEqual(errors, []);
+  test("a tab left open over a release shows a quiet reload note on 404 and reloads on click", {
+    timeout: 180_000,
+  }, async (t) => {
+    const server = await serveFaultyDist("stale-404");
+    t.onTestFinished(() => server.close());
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    try {
+      await page.goto(server.origin, { waitUntil: "load" });
+      await page.locator(".our-picks .pick-card").first().waitFor({ timeout: 30_000 });
+      assert.equal(server.stats().retries, 0, "clean load performs zero retries");
+      assert.deepEqual(errors, []);
 
-    // Simulate a release replacing hashed chunks while this tab stayed open.
-    server.setStale(true);
-    await page.locator(".our-picks .pick-card").first().click();
-    const toast = page.locator("#toast.show");
-    await toast.waitFor({ timeout: 30_000 });
-    const text = await toast.textContent();
-    assert.ok(text?.includes("new version"), `expected reload note, got: ${text}`);
-    await toast.getByRole("button", { name: "Reload" }).waitFor();
-  } finally {
-    await page.close();
-  }
+      // Simulate a release replacing hashed chunks while this tab stayed open.
+      server.setStale(true);
+      await page.locator(".our-picks .pick-card").first().click();
+      const toast = page.locator("#toast.show");
+      await toast.waitFor({ timeout: 30_000 });
+      const text = await toast.textContent();
+      assert.ok(text?.includes("new version"), `expected reload note, got: ${text}`);
+      const reloadButton = toast.getByRole("button", { name: "Reload" });
+      await reloadButton.waitFor();
+
+      // Clicking Reload recovers cleanly once the new release serves assets.
+      server.setStale(false);
+      await Promise.all([page.waitForNavigation({ waitUntil: "load" }), reloadButton.click()]);
+      await page.locator(".our-picks .pick-card").first().waitFor({ timeout: 30_000 });
+      assert.deepEqual(errors, []);
+    } finally {
+      await page.close();
+    }
+  });
 });

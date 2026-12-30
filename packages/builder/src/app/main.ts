@@ -77,6 +77,7 @@ session.page = bindNavigation(app, (next) => {
 // A short message over the page; with `undo`, it offers to take the change back and stays a while longer, and
 // while it is pointed at or focused.
 function toast(text: string, undo?: () => void, actionLabel = "Undo", sticky = false): void {
+  if (staleRelease && !sticky) return;
   const el = pageElement("#toast", HTMLElement);
   const hide = (): void => { if (!el.matches(":hover, :focus-within")) el.classList.remove("show"); else toastTimer = setTimeout(hide, 1200); };
   el.replaceChildren(text);
@@ -129,7 +130,7 @@ function select(id: string, reveal = false, showInspector = true, keepScene = fa
 const libraries = createLibraryStore(() => session.data, (next) => projects.writeLibrary(next));
 const shell: Shell = { session, ui, app, dialog, libraries, society, render, navigate, toast, select };
 const projects = createProjectActions(shell);
-const report = (error: unknown): void => { if (!staleRelease) toast(message(error)); };
+const report = (error: unknown): void => toast(message(error));
 // The handlers come with the workbench chunk, so the first action on a browsing page waits for it. They are set up as
 // soon as the chunk draws a page, so the sidebar's inline edits work before any action.
 let dispatch: Dispatch | undefined;

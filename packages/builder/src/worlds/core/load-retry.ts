@@ -121,9 +121,6 @@ export function installLoadRetry(options: LoadRetryOptions = {}): void {
   const opts: LoadRetryOptions = { ...options, onStaleRelease };
   if (nativeFetch) host.fetch = createRetryFetch(nativeFetch, opts);
   host.__nImp = createRetryImport((url) => import(/* @vite-ignore */ url), nativeFetch, opts);
-  if (typeof host.addEventListener === "function" && typeof host.document !== "undefined") {
-    host.addEventListener("vite:preloadError", (e) => { if (staleNotified) e.preventDefault(); });
-  }
 }
 
 /** Cooldown gate so a layer whose load still failed can ask again later without looping every frame. */
