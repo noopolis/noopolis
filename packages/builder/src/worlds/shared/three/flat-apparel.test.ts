@@ -67,3 +67,16 @@ test("foam breaks into knuckle, web and wrist patches with clear skin between th
   }
   geometry.dispose(); material.dispose();
 });
+
+test("the dressed resident takes light from the same windows and lamps as the room", async () => {
+  const { crowdFragment, crowdVertex } = await import("./library/shader.ts");
+  const material = new RawShaderMaterial({
+    uniforms: { homeField: { value: null } }, vertexShader: crowdVertex(true), fragmentShader: crowdFragment(true),
+  });
+  const actor = new Mesh(undefined, material);
+  clothes(actor, { value: 1 }, false);
+  assert.ok(material.fragmentShader.includes("homeLightAt(skyWorld,N)"));
+  assert.ok(!material.fragmentShader.includes("fragColor=vec4(cityLight"));
+  assert.ok(material.vertexShader.includes("float lapel="));
+  actor.geometry.dispose(); material.dispose();
+});

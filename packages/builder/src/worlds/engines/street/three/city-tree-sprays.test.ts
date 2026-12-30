@@ -18,7 +18,7 @@ const leafArea = (m: Float32Array): number => {
 };
 
 test("only the Detailed look turns leaves into sprays, on about as many triangles", async () => {
-  for (const kind of ["maple", "ash"] as const) {
+  for (const kind of ["poplar", "ginkgo"] as const) {
     await loadTreeAsset(kind);
     pinLook("current");
     const plain = treeModel(kind, "full", "near", 0), copy = plain.slice();

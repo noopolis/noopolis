@@ -37,7 +37,7 @@ export function bedside(c: BedCover, scale: number): Triple {
     : [robotPillowOffset * scale - c.length - space, -c.height, 0];
 }
 
-export function sleeperMatrices(skin: MeshSkin, motion: BedMotion, scale: number, time: number, berthScale = scale): Float32Array {
+export function sleeperMatrices(skin: MeshSkin, motion: BedMotion, scale: number, time: number, berthScale = scale, tucked = false): Float32Array {
   const { cover, roll, stretch, side, exit } = motion;
   const { rest } = skin, p = restPose(rest), hip = rest.joints[bone.pelvis]![1];
   const sit = smooth(.37, .66, exit), swing = smooth(.43, .69, exit), stand = smooth(.82, 1, exit);
@@ -54,7 +54,7 @@ export function sleeperMatrices(skin: MeshSkin, motion: BedMotion, scale: number
   // Keep both ankles within reach on a high mattress.
   const far = Math.min(.245, Math.sqrt(Math.max(.12 ** 2, (hip - .068) ** 2 - floor ** 2))) * (1 - stand);
   const x = mix(robotPillowOffset * berthScale / scale - .45, ex + (cover.edge ? 0 : far), swing);
-  const z = mix(cover.offset ? -side * .125 : 0, ez - cover.edge * far, swing);
+  const z = mix(tucked || !cover.offset ? 0 : -side * .125, ez - cover.edge * far, swing);
   const y = mix(mix(.103 + .027 * Math.abs(roll), .063, sit), hip + floor, stand);
   const pitch = (1 - sit) * Math.PI / 2;
   p.root = [x, y - hip, z];
@@ -69,22 +69,23 @@ export function sleeperMatrices(skin: MeshSkin, motion: BedMotion, scale: number
   };
   for (const i of [0, 1] as const) {
     const s = i ? 1 : -1;
-    const bent = Math.abs(roll) * (.075 + .027 * s * roll);
+    const bent = Math.abs(roll) * (tucked ? .045 + .018 * s * roll : .075 + .027 * s * roll);
     const length = hip - rest.joints[bone.foot[i]!]![1];
     // Lift both heels clear of the mattress before dropping them to the floor.
     const down = smooth(.625, .723, exit), lift = .086 * Math.sin(swing * Math.PI);
     p.feet[i] = {
-      at: place(mix(length - .024 - bent, far, swing), mix(-.035 + lift + roll * s * .052, floor + .062 - y, down),
+      at: place(mix(length - .024 - bent, far, swing),
+        mix((tucked ? -.052 : -.035) + lift + roll * s * (tucked ? .018 : .052), floor + .062 - y, down),
         mix(s * .063 - roll * .055, s * .077, swing)),
-      pole: ahead(.23 + swing, 1 - swing, -roll * 1.8 + s * .09),
-      turn: [pitch - .28 * (1 - sit), 0, yaw + .09 * s],
+      pole: ahead(.23 + swing, (tucked ? .32 : 1) * (1 - swing), -roll * 1.8 + s * .09),
+      turn: [pitch - (tucked ? .65 : .28) * (1 - sit), 0, yaw + .09 * s],
     };
     // The lower arm folds under the cheek. The upper hand rests near the chest, then gathers the sheet.
-    const tuck = Math.max(0, -s * roll), restHand = .105 + .11 * tuck;
+    const tuck = Math.max(0, -s * roll), restHand = tucked ? .04 + .08 * tuck : .105 + .11 * tuck;
     p.hands[i] = {
       at: place(mix(-restHand - .38 * stretch + .19 * reach, .16 + .09 * lean - .13 * stand, sit),
-        mix(.125 - .121 * tuck + .18 * stretch + .095 * reach, .062 - .082 * stand, sit),
-        mix(.115 * s - .11 * roll + .08 * stretch * s, (.091 + stand * .076) * s, sit)),
+        mix((tucked ? .032 - .03 * tuck : .125 - .121 * tuck) + .18 * stretch + .095 * reach, .062 - .082 * stand, sit),
+        mix((tucked ? .095 : .115) * s - .11 * roll + .08 * stretch * s, (.091 + stand * .076) * s, sit)),
       pole: ahead(-.05 - sit, -.45, s * .95),
     };
   }

@@ -5,7 +5,7 @@
 // seven floats: position, colour, surface (its code plus the laying angle over pi as the fraction). No three.js here.
 
 import { ancientGroundChunk, ancientUniforms, romeGroundChunk, romeGroundState } from "./ancient-ground-chunks.ts"; import { pompeiiGroundChunk } from "./pompeii-chunks.ts";
-import { brickSize, groundDetailChunk } from "./ground-detail-chunks.ts";
+import { brickSize, groundDetailChunk } from "./ground-detail-chunks.ts"; import { fallenLeavesChunk, lawnChunk, pitEarthChunk, woodsChunk } from "./fallen-leaves.ts";
 import { groundGlowChunk, groundLampChunk, groundWarmChunk, lampFieldChunk } from "./lamp-field.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
@@ -133,7 +133,7 @@ vec3 basoli(vec2 p,float s){
     else if(d<d2){d2=d;}
   }
   return vec3(id,(sqrt(d2)-sqrt(d1))*.5*s);
-}
+}${detailed ? fallenLeavesChunk + pitEarthChunk + lawnChunk + woodsChunk : ""}
 // How a pattern of cells this big fades into its average as the pixel grows.
 float sharp(float cell,float pixel){return 1.-smoothstep(.25*cell,.9*cell,pixel);}
 ${streetUniforms}
@@ -225,14 +225,14 @@ ${detailed ? "  if(ancientMaterial>.5&&ancientMaterial<1.5)c=romeGround(c,code,u
   }
 #ifndef ANCIENT_ONLY
   else if(code<2.5){
-    float blades=noise(vec2(u.x*40.,u.y*6.));c*=.84+.22*n+.1*(fine-.5)+.08*(blades-.5)*sharp(.05,px);
+    ${detailed ? "c=lawnGround(c,p,px);" : "float blades=noise(vec2(u.x*40.,u.y*6.));c*=.84+.22*n+.1*(fine-.5)+.08*(blades-.5)*sharp(.05,px);"}
     if(seasonGreen<.999){float gl=dot(c,vec3(.299,.587,.114));c=mix(vec3(gl*.92+.014,gl*.87+.008,gl*.74),c,seasonGreen);}
   }else if(code<3.5){
     float plants=smoothstep(.45,.62,noise(p*5.)+.25*fine);
     vec3 bedP=seasonGreen<.999?mix(vec3(.23,.21,.17),vec3(.22,.33,.15),seasonGreen):vec3(.28,.4,.19);${detailed ? " bedP*=mix(vec3(1.),lawn,seasonGreen);" : ""}
     c=mix(c*(.8+.25*fine),bedP*(.75+.45*noise(p*11.)),plants*(seasonGreen<.999?mix(.42,1.,seasonGreen):1.));
   }else if(code<4.5){
-    c*=.78+.25*n+.12*noise(p*9.);
+    ${detailed ? "c=woodsGround(c,lawn,p,px);" : "c*=.78+.25*n+.12*noise(p*9.);"}
     if(seasonGreen<.999){float wl=dot(c,vec3(.299,.587,.114));c=mix(vec3(wl*.95,wl*.89,wl*.77),c,seasonGreen);}
   }else if(code<5.5){
     float speck=hash(p*34.);
@@ -278,7 +278,7 @@ ${detailed ? "  if(ancientMaterial>.5&&ancientMaterial<1.5)c=romeGround(c,code,u
     vec2 e=min(f,1.-f)*.25;
     c*=1.-.3*joint(min(e.x,e.y),.005,px)*sharp(.15,px);
   }else if(code<15.5){
-    c*=.85+.3*fine;
+    ${detailed ? "c=pitEarth(c,p,px);" : "c*=.85+.3*fine;"}
   }else if(code>17.5&&code<18.5){
     // Polygonal volcanic basalt paving (basoli) with bold per-stone variation and dusty sand-filled joints.
     vec3 b=basoli(p,.52);
@@ -323,7 +323,7 @@ ${detailed ? "  if(ancientMaterial>.5&&ancientMaterial<1.5)c=romeGround(c,code,u
   ${detailed ? `DARK_BRICKS WORN_CYCLE float obs=1.-smoothstep(.08,.30,px);
   vec3 surfN=vec3(0.,1.,0.);float surfRough=.85;
   // Generic sett and brick normal maps would emboss a second, rectangular grid across the lava.
-  if(romePaved){surfN=romeN;surfRough=romeRough;}else if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough); JOINT_FLOOR` : ""}
+  if(romePaved){surfN=romeN;surfRough=romeRough;}else if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough); JOINT_FLOOR vec4 fallen=ancientMaterial>.5?vec4(0.):fallenLeaves(p,px,code);if(code!=1.)c=mix(c,fallen.rgb,fallen.a);` : ""}
   sunSmoothGround=ancientMaterial>2.5&&px<.08; if((sunkenCanal||planarWater)&&code==1.)sunSmoothGround=true;
   float shadowVis=1.;
   vec3 lit=sunShade(c,code>.5&&code<1.5?vec3(0.,1.,0.):groundN,true,shadowVis);
@@ -361,7 +361,7 @@ ${detailed ? "  if(ancientMaterial>.5&&ancientMaterial<1.5)c=romeGround(c,code,u
     }${withNormals ? `
     if(code!=1.) lit=mix(dry,lit,waterCoverage);` : ""}
   }
-  lit+=c*(lampLight(lamp)+responseLight(world))*nightGlow;${detailed ? groundGlowChunk : ""}
+${detailed ? "  if(code==1.&&fallen.a>.01)lit=mix(lit,sunShade(fallen.rgb,vec3(0.,1.,0.),true,shadowVis),fallen.a);\n" : ""}  lit+=c*(lampLight(lamp)+responseLight(world))*nightGlow;${detailed ? groundGlowChunk : ""}
   if((code>22.5||(code>19.5&&code<20.5&&world.y>2.5))&&nightGlow>0.)lit+=c*vec3(.84,.68,.36)*(.80+.20*cos(u.x*2.154)*(.65+.35*cos(u.y*1.45)))*nightGlow;
   // Roll off strong glints and lamplight after lighting, retaining the colour of the stone.
   if(streetFinish&&(code==1.||(code>=6.&&code<=12.)||code==14.||code==17.)){

@@ -23,11 +23,19 @@ void flatFinish(inout vec3 ink,inout vec3 normal){
   vec2 uv=n.y>max(n.x,n.z)?p.xz:vec2(n.x>n.z?p.z:p.x,p.y);
   float footprint=length(fwidth(uv));
 #ifdef BED_COTTON
+#ifdef HOME_INTERIOR
+  float a=1.-smoothstep(.00045,.0019,footprint);
+  float nap=fibre(uv*116.)*.022*(1.-smoothstep(.002,.009,footprint))+fibre(uv*36.)*.018;
+  float thread=sin(uv.x*1320.+nap*32.)*.55+sin(uv.y*1170.)*.45;
+  ink*=1.+nap+a*thread*.025;
+  normal=normalize(normal+vec3(nap*.4,0.,thread*.013*a));
+#else
   float a=1.-smoothstep(.001,.006,footprint);
   float nap=fibre(uv*210.)*.059 + fibre(uv*53.)*.024;
   float thread=sin(uv.x*1280.)*sin(uv.y*1190.);
   ink*=1.+nap+a*thread*.045;
   normal=normalize(normal+vec3(nap,0.,thread*.024*a));
+#endif
 #else
   float scale=1.-smoothstep(.012,.065,footprint);
   float noise=fibre(uv*115.);
