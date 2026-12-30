@@ -40,11 +40,15 @@ def open_sky(points: np.ndarray, normals: np.ndarray, triangles: np.ndarray) -> 
             ray = Vector(ray)
             hit = tree.ray_cast(start, ray, REACH)
             if hit[0] is None:
-                total += 1.0 if ray.z > 0 else 0.6
+                # Cloud cover is brightest overhead. A downward ray sees light returned by paving.
+                total += 0.68 + 0.32 * ray.z if ray.z > 0 else 0.29
                 continue
             behind += hit[1].dot(ray) > 0
-            total += 0.35 * min(1.0, hit[3] / REACH)
-        return None if behind > RAYS * 0.3 else total / RAYS
+            # Lit treads return more than soffits. A tight crevice sees little of either.
+            gap = hit[3]
+            bounce = 0.045 + 0.21 * max(0.0, hit[1].z)
+            total += bounce * gap / (gap + 0.7) + 0.11 * gap / REACH
+        return None if behind > RAYS * 0.3 else min(1.0, total / RAYS / 0.71)
 
     _, group = np.unique(np.column_stack((np.round(points * 200), np.round(normals * 10))).astype(np.int64), axis=0, return_inverse=True)
     group = group.ravel()
@@ -56,7 +60,7 @@ def open_sky(points: np.ndarray, normals: np.ndarray, triangles: np.ndarray) -> 
         facing /= max(np.linalg.norm(facing), 1e-9)
         samples = [(slice(None), light(middle, facing), 0.25 if size > 0.4 else 1.0)]
         if size > 0.4:
-            samples += [(k, light(p[k] * 0.8 + middle * 0.2, n[k]), 1.0) for k in range(3)]
+            samples += [(k, light(p[k] * 0.91 + middle * 0.09, n[k]), 1.0) for k in range(3)]
         for at, value, weight in samples:
             if value is not None:
                 np.add.at(sums, group[tri[at]], value * weight)
@@ -87,7 +91,7 @@ def write(path: str, name: str, mesh: Masonry, light: dict) -> None:
     p, q, r = (points[triangles[:, k]] for k in range(3))
     triangles = triangles[np.linalg.norm(np.cross(q - p, r - p), axis=1) > 1e-6]
     share = open_sky(points, normals, triangles)
-    share = np.maximum(share, thin_faces(points, triangles, share))
+    share = np.maximum(share, 0.72 * thin_faces(points, triangles, share))
     colour = np.column_stack((finish, np.round(share * 255), seed, np.full(len(seed), 255))).astype(np.uint8)
     # Corners that are the same in all they hold are one.
     data = np.column_stack((np.round(points * 2048), np.round(normals * 127), colour)).astype(np.int64)
@@ -126,8 +130,8 @@ def write(path: str, name: str, mesh: Masonry, light: dict) -> None:
 
 # Each building, the tone of its stone and the bands its floodlights reach after dusk: foot, top, strength, how fast the
 # light thins out.
-TOWER = {"tint": [0.985, 1.015, 1.10], "flood": [[1.6, 22.0, 0.75, 0.05], [27.4, 41.5, 1.0, 0.05], [41.6, 49.0, 0.6, 0.10], [49.0, 67.0, 0.5, 0.05]]}
-THEATRE = {"tint": [0.745, 0.735, 0.755], "flood": [[4.7, 23.0, 0.9, 0.05], [23.3, 32.6, 0.35, 0.05], [0.0, 4.6, 0.2, 0.2]]}
+TOWER = {"tint": [0.94, 0.99, 1.075], "flood": [[0.0, 26.4, 1.40, 0.048], [26.4, 41.5, 1.89, 0.034], [41.6, 48.5, 1.11, 0.10], [49.0, 67.0, 0.12, 0.05]]}
+THEATRE = {"tint": [0.61, 0.605, 0.64], "flood": [[4.5, 22.9, 2.24, 0.026], [23.0, 32.6, 1.94, 0.026], [0.0, 4.5, 0.57, 0.095]]}
 BUILDINGS = {
     "franzoesischer-dom": (lambda m, f: build_tower(m, f, FRENCH), TOWER),
     "deutscher-dom": (lambda m, f: build_tower(m, f, GERMAN), TOWER),

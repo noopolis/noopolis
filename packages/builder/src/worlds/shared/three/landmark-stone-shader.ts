@@ -13,7 +13,7 @@ export const STONE_FINISHES: readonly (readonly [name: string, r: number, g: num
   ["stone", 0.80, 0.735, 0.62], ["column", 0.775, 0.68, 0.53], ["plaster", 0.835, 0.795, 0.705], ["statue", 0.36, 0.34, 0.31],
   ["copper", 0.145, 0.19, 0.175], ["gold", 0.84, 0.56, 0.15], ["roof", 0.31, 0.325, 0.335], ["glass", 0.10, 0.12, 0.14],
   ["dark", 0.05, 0.05, 0.05], ["step", 0.585, 0.555, 0.505], ["bronze", 0.14, 0.15, 0.14], ["door", 0.17, 0.12, 0.085],
-  ["rib", 0.31, 0.40, 0.365], ["relief", 0.80, 0.77, 0.69], ["verdigris", 0.30, 0.47, 0.42],
+  ["rib", 0.31, 0.40, 0.365], ["relief", 0.79, 0.70, 0.56], ["verdigris", 0.30, 0.47, 0.42],
   ["marble", 0.86, 0.85, 0.82],
 ];
 /** Most bands of a building that floodlights reach. */
@@ -71,7 +71,7 @@ ${nightFrontChunk}
 ${sunFragmentChunk()}
 ${names}
 const vec3 PAINT[${STONE_FINISHES.length}]=vec3[](${paints});
-const vec3 FLOODLIGHT=vec3(1.,.77,.48);
+const vec3 FLOODLIGHT=vec3(1.,.855,.64);
 
 float hash(vec2 p){
   vec3 q=fract(vec3(p.xyx)*.1031);
@@ -95,10 +95,12 @@ vec3 towardEye(vec3 p){
 vec3 weathered(vec3 c,vec2 wall,vec3 n,float much){
   float cloud=noise(wall*.45)*.6+noise(wall*1.7)*.4;
   float run=noise(vec2(wall.x*2.6,wall.y*.16));
-  c*=mix(1.,.80+.34*cloud,much);
+  float stain=noise(vec2(wall.x*7.4,wall.y*.46)+cloud);
+  c*=mix(1.,.78+.37*cloud,much);
+  c*=1.-much*.22*smoothstep(.35,.8,run)*smoothstep(.38,.85,stain)*(1.-abs(n.y));
   c=mix(c,c*vec3(.70,.68,.66),much*smoothstep(.56,.95,run)*.6*(1.-abs(n.y)));
   c=mix(c,c*vec3(.52,.52,.51),much*smoothstep(.55,.95,n.y));
-  return mix(c,c*vec3(.72,.66,.58),smoothstep(.55,.12,vOpen)*.55*much);
+  return mix(c,c*vec3(.72,.66,.58),(1.-smoothstep(.12,.55,vOpen))*.30*much);
 }
 vec3 paintAt(int kind,float seed,vec3 n,out float shine){
   vec3 c=PAINT[kind];
@@ -114,8 +116,12 @@ vec3 paintAt(int kind,float seed,vec3 n,out float shine){
     float tone=hash(block);
     c*=.96+.08*tone;
     c=mix(c,c*vec3(1.02,.96,.88),smoothstep(.62,1.,hash(block+7.7))*.8);
-    float cut=max(joint(at,.006),joint(wall.y/COURSE,.012));
-    c*=1.-(kind==STEP?.18:.24)*cut;
+    // Light catches the worn lip above the recessed joint. Both fade with the pixel footprint.
+    float across=wall.y/COURSE;
+    float chip=noise(wall*9.5),width=.005+.005*chip;
+    float cut=max(joint(at,width),joint(across,width*2.));
+    float lip=joint(across-.031,.015)*(1.-smoothstep(.02,.12,fwidth(across)));
+    c*=1.+lip*(.06+.12*chip)-(kind==STEP?.21:.35)*cut;
     c=weathered(c,wall,n,kind==STEP?.5:.8);
   }else if(kind==COLUMN){
     // The drums of a shaft come from different beds: some honey, some pale, some patched along a half.
@@ -128,7 +134,7 @@ vec3 paintAt(int kind,float seed,vec3 n,out float shine){
     c*=1.-.22*joint(vOwn.y/1.24+seed*.37,.006);
     c=weathered(c,wall,n,.45);
   }else if(kind==PLASTER||kind==RELIEF||kind==MARBLE){
-    c=weathered(c,wall,n,kind==PLASTER?.4:.25);
+    c=weathered(c,wall,n,kind==MARBLE?.25:.4);
   }else if(kind==STATUE){
     float moss=noise(vOwn.xz*3.+vOwn.y*2.3+seed);
     c=mix(c*.72,c*vec3(1.42,1.38,1.3),smoothstep(.35,.9,moss)*(.45+.55*clamp(n.y+.4,0.,1.)));
@@ -155,7 +161,10 @@ float floodAt(float h){
   float light=0.;
   for(int i=0;i<${FLOOD_BANDS};i++){
     vec4 b=floodBands[i];
-    if(b.z>0.)light+=b.z*smoothstep(b.x-.6,b.x+.4,h)*(1.-smoothstep(b.y-.3,b.y+.3,h))*exp(-max(h-b.x,0.)*b.w);
+    if(b.z<=0.)continue;
+    float start=b.x==0.?.62+.38*smoothstep(0.,3.5,h):smoothstep(b.x-3.6,b.x+3.6,h);
+    float end=1.-smoothstep(b.y-3.6,b.y+3.6,h);
+    light+=b.z*start*end*exp(-max(h-b.x,0.)*b.w);
   }
   return light;
 }
@@ -166,15 +175,30 @@ void main(){
   float shine,shadowVis=1.;
   sunBiasScale=1.8;
   vec3 ink=paintAt(kind,seed,own,shine);
+  bool niche=(kind==PLASTER||kind==RELIEF)&&vOwn.x>16.45&&vOwn.x<17.75&&abs(abs(vOwn.z)-9.25)<.78&&vOwn.y<6.35;
+  if(niche&&kind==PLASTER)ink*=vec3(1.,.94,.85);
+  if(!niche&&kind==RELIEF)ink*=.88;
   vec3 lit=sunShade(ink,N,false,shadowVis);
   // The sun comes past the building or not at all; only the light of the sky thins out behind columns and under cornices.
   float direct=sunShadowParams.x<-.5?0.:clamp(max(dot(N,sunDir),0.)*2.2,0.,1.)*shadowVis*sunGrade.x*(1.-nightGlow);
-  float open=mix(.24,1.,smoothstep(0.,.80,vOpen));
-  lit*=mix(open,1.,direct*.85);
+  // At the foot of a recess the last light is warm bounce. On carved faces keep the local modelling.
+  float open=mix(.085,1.,smoothstep(.025,.75,vOpen));
+  // The short recesses beside the east porch exchange light with the pale stone jambs.
+  if(niche)open=kind==PLASTER?.415+.42*open:.265+.35*open;
+  float fill=mix(open,1.,direct*.93);
+  lit*=mix(vec3(1.05,.97,.88),vec3(1.),fill)*fill;
   float facing=clamp(dot(N,V),0.,1.),rim=pow(1.-facing,3.);
   vec3 way=reflect(-V,N);
   vec3 mirror=mix(vec3(.30,.27,.23)*daylightGain,sunSkyTint*.95+vec3(.05,.06,.07),smoothstep(-.1,.3,way.y))*mix(1.,.05,nightGlow);
-  if(kind==GLASS)lit=mix(lit,mirror*open,.30+.5*rim);
+  if(kind==GLASS){
+    // Reflected elevation moves over the panes as the eye moves. The skyline breaks up the reflected sky.
+    float azimuth=atan(way.z,way.x);
+    float skyline=.09+.14*noise(vec2(azimuth*8.,2.));
+    float sky=smoothstep(skyline-.04,skyline+.04,way.y);
+    vec3 reflection=skyAir.z>0.?skyLookup(way):mirror;
+    vec3 street=mix(vec3(.12,.11,.105)*daylightGain,reflection,sky);
+    lit=mix(lit,street*sqrt(open)*(.44+.42*rim),.72*(1.-nightGlow));
+  }
   else if(kind==GOLD)lit=lit*.62+PAINT[GOLD]*mirror*.75;
   else if(shine>0.)lit+=mirror*shine*(.25+.75*rim)*open;
   if(shine>0.&&sunShadowParams.x>=-.5){
@@ -183,9 +207,31 @@ void main(){
   }
   vec3 c=nightFront(lit,ink*open,frontSpill(skyWorld,N)*open,.6);
   if(nightGlow>0.){
-    float up=.62-.38*own.y,near=mix(.45,1.,smoothstep(.1,.7,vOpen));
-    vec3 flood=FLOODLIGHT*(kind==MARBLE?.3:floodAt(vOwn.y))*up*near*nightGlow;
-    c+=(kind==GLASS?vec3(.10):ink)*flood/(1.+dot(flood,vec3(.299,.587,.114))*.35);
+    float h=vOwn.y;
+    bool tower=floodBands[1].x>25.;
+    float along=abs(own.x)>.7?vOwn.z:vOwn.x;
+    float spacing=tower?4.72:5.08;
+    float bay=abs(fract((along-(tower?0.:.6))/spacing)-.5)*spacing;
+    float beam=1.-smoothstep(.22,1.15+h*.07,bay);
+    // Uplights at the bases of the columns, then a brighter ring round the drum. Keep copper in silhouette.
+    float up=.83-.44*own.y,near=.42+.58*sqrt(open);
+    float porch=smoothstep(-12.,-8.,vOwn.x);
+    float pool=kind==COLUMN?1.26:mix(.52,.46+.67*beam,porch);
+    if(tower&&h>21.){
+      float ring=.40+.105*cos(12.*atan(vOwn.z,vOwn.x));
+      pool=mix(pool,ring,smoothstep(21.,26.,h));
+    }
+    float power=floodAt(h)*up*near*pool;
+    if(kind==STEP)power=.15+.22*beam;
+    if(kind==MARBLE){
+      float side=max(0.,dot(own,vec3(.69,-.38,.615)));
+      power=(.075+.46*side)*(.23+.77*open);
+    }
+    vec3 flood=FLOODLIGHT*power*nightGlow;
+    if(kind==GLASS){
+      float glow=.34+.66*smoothstep(.31,.67,hash(floor(vec2(along*.33,h*.19))));
+      c+=vec3(1.,.87,.64)*glow*nightGlow*(tower?.255:.82);
+    }else c+=ink*flood/(1.+power*.19);
   }
   fragColor=vec4(skyTint(c),1.);
 }`;
