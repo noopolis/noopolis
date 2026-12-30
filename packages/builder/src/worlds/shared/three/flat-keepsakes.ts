@@ -7,8 +7,16 @@ import { Pieces } from "./flat-utensils.ts";
 
 const pearl = 0xe9e4da, paper = 0xece1c3, steel = 0xb9c4cc, teal = 0x426b70, red = 0xb14f35;
 
-function breakfast() {
+function breakfast(width: number, back: number) {
   const p = new Pieces();
+  // Place settings face each other across the short ends of the table.
+  for (const x of [-width, width]) {
+    p.vessel(pearl, x, back, [[.002, .003], [.084, .003], [.105, .011], [.143, .024],
+      [.145, .028], [.141, .031], [.104, .02], [.082, .012], [.002, .012]], 1, 1);
+    p.ring(teal, x, .029, back, .138, .002);
+    p.eased(0xc28646, x, .023, back, .107, .019, .096, .007);
+    p.eased(0xf0c782, x, .033, back, .093, .003, .084, .001);
+  }
   // A gourd, a metal straw and an enamel flask with its screw cap.
   p.ring(0x51341d, -.11, .006, .08, .036, .005);
   p.round(0x825131, -.11, .048, .08, .047, .047, .047);
@@ -67,7 +75,10 @@ export function keepsakes(flat: OpenFlat, material: RawShaderMaterial): Mesh[] {
   const table = flat.fixtures.find(f => f.name === "dining-table");
   const bed = flat.beds[0]?.plan.keeper;
   const tableTop = bed && table ? .75 * roomMetre(flat) / table.scale[1]! : .76;
-  if (table) set(table, breakfast(), tableTop, Math.min(table.scale[0]!, table.scale[2]! * .58), table.scale[2]! * .29);
+  if (table) {
+    const unit = Math.min(table.scale[0]!, table.scale[2]! * .58), forward = table.scale[2]! * .29;
+    set(table, breakfast(.434 * table.scale[0]! / unit, -forward / unit), tableTop, unit, forward);
+  }
   const low = flat.fixtures.find(f => f.name === "coffee-table");
   if (low) {
     const phone = new Pieces();

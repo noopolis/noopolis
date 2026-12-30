@@ -53,11 +53,6 @@ export function vanity(f: PlacedFixture): Pieces {
   // The washcloth hangs over a return at the right side of the unit.
   bent(p, nickel, .005, [.225, height - .016, -.008], [.256, height - .016, -.008],
     [.262, height - .016, .017], [.262, height - .016, .141], [.252, height - .016, .15], [.223, height - .016, .15]);
-  for (let i = 0; i < 13; i++) {
-    const z = .025 + i * .009, x = .263 + .002 * Math.sin(i * 1.2), h = .241 + .006 * Math.cos(i * .6);
-    p.box(0x648f94, x, height - .013 - h / 2, z, .02, h, .01);
-    p.box(china, x + .01, height - h + .017, z, .002, .007, .01);
-  }
   const fitted = new Pieces();
   fitted.append(p, new Matrix4().makeScale(unit / f.scale[0]!, 1 / scale, unit / f.scale[2]!));
   return fitted;

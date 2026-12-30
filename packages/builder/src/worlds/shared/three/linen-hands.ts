@@ -37,7 +37,9 @@ export function tendBed(item: TrafficItem, state: LinenState, seconds: number, m
     const z = edge ? lerp(depth, bz, drop) - edge * spread : lerp(1.69, bz, drop);
     const y = state.gather ? lerp(.155 + .102 * Math.sin(Math.PI * state.gather), .018, drop)
       : .057 + .103 * fold + pat * (.056 + brush);
-    const [wx, wy, wz] = point(x, y, z), dx = wx - at[0]!, dz = wz - at[2]!;
+    // The hem rises in room metres. A gathered bundle follows the basket in bed coordinates.
+    const height = metre && !state.gather ? y * metre / unit : y;
+    const [wx, wy, wz] = point(x, height, z), dx = wx - at[0]!, dz = wz - at[2]!;
     const lift = metre ? mattressTop * metre - keeper.cover.height : 0;
     return [(dx * c + dz * s) / item.scale, (wy + lift - at[1]!) / item.scale, (dz * c - dx * s) / item.scale];
   });

@@ -65,10 +65,13 @@ void roomSurface(inout vec3 ink,vec3 N){
     vec2 side=homeXZ(N.xz);
     vec2 uv=vec2(dot(vec2(-side.y,side.x),p.xz),p.y);
     ink=inkBase*(1.+.035*fibre(uv*66.)+.046*fibre(uv*3.)+.026*fibre(uv*.7));
+    // Sample the side of the partition that faces the room. A shared wall is
+    // tiled in the bathroom only, including its returns beside the door.
+    vec2 face=p.xz+.115*side;
     for(int i=0;i<4;i++){
       if(i>=baths) break;
       vec4 b=tiledRooms[i];
-      if(p.x>b.x-.10 && p.x<b.y+.10 && p.z>b.z-.10 && p.z<b.w+.10 && p.y<1.98){
+      if(face.x>b.x && face.x<b.y && face.y>b.z && face.y<b.w && p.y<1.98){
         ink=ceramic(uv,N,false);
         if(p.y>1.79) ink*=vec3(.60,.76,.76);
       }

@@ -92,6 +92,9 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
     vec3 cloth=${tall ? "vec3(.109,.192,.237)" : "vec3(.395,.252,.218)"};
     if(abs(local.x)<.235 || skin<.15) c=mix(c,cloth*(1.+knit-.31*seam),smoothstep(edge-.002,edge+.002,neck));
   }
+  ${tall ? "" : `if(inBed<.5 && local.y>.78 && local.y<.948 && abs(local.x)<.241 && c.b>c.r*1.12 && vKind==0){
+    c=vec3(.135,.124,.116)*(.7+dot(c,vec3(.24)));
+  }`}
   if(garment.w>.5 && vKind==0){
     float knit=.92+.08*cos(local.y*720.);
     if(inBed>.5){
@@ -100,7 +103,8 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
       c=mix(cotton*(1.+stripe*.085),vec3(.54,.51,.46)*knit,1.-smoothstep(.119,.125,local.y));
     }else if(local.y>.126){
       vec3 thread=${tall ? "vec3(.045,.058,.094)" : "vec3(.135,.124,.116)"};
-      c=mix(thread*(.7+dot(c,vec3(.36))*.65),c,.18);
+      float waist=smoothstep(.761,.853,local.y);
+      c=mix(thread*(.7+dot(c,vec3(.36))*.65),c,.18*(1.-waist));
     }
   }
   ${tall ? `if(vKind==0 && skin>.3 && local.z>.03 && local.y>1.481 && local.y<1.6){

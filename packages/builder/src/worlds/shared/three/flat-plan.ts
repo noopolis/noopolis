@@ -17,7 +17,7 @@ export interface Plan {
   height: number;
   walls: Wall[];
   zones: Zone[];
-  shade: { x: number; z: number; cos: number; sin: number; w: number; d: number; alpha: number }[];
+  shade: { x: number; z: number; cos: number; sin: number; w: number; d: number; alpha: number; round?: boolean }[];
 }
 
 export function local(plan: Pick<Plan, "frame" | "unit">, point: readonly number[]): Pair {
@@ -50,7 +50,18 @@ export function roomPlan(flat: OpenFlat): Plan | undefined {
     if (!sheet) continue;
     const [x, z] = local(plan, f.at), a = f.heading - frame.yaw;
     const w = sheet.size[0]! * f.scale[0]! / (2 * unit), d = sheet.size[2]! * f.scale[2]! / (2 * unit);
-    plan.shade.push({ x, z, cos: Math.cos(a), sin: Math.sin(a), w, d, alpha: f.name.includes("table") || f.name.includes("chair") ? .21 : .54 });
+    const cos = Math.cos(a), sin = Math.sin(a);
+    const raised = f.name.includes("table") || f.name.includes("chair");
+    const round = f.name === "toilet";
+    plan.shade.push({ x, z, cos, sin, w, d, round, alpha: round ? .32 : raised ? .17 : .46 });
+    if (f.name === "dining-chair" || f.name === "dining-table") {
+      const chair = f.name === "dining-chair";
+      const r = (chair ? .17 : .62) * f.scale[0]! / unit;
+      const front = (chair ? .17 : .345) * f.scale[2]! / unit;
+      for (const l of [-r, r]) for (const b of [-front, front]) {
+        plan.shade.push({ x: x + sin * l + cos * b, z: z - cos * l + sin * b, cos, sin, w: .047, d: .047, alpha: .58, round: true });
+      }
+    }
   }
   for (const { bounds } of passages) {
     const box = bounds.map((n, i) => (n - (i < 2 ? frame.x : frame.z)) / unit);

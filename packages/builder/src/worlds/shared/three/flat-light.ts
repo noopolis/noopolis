@@ -57,10 +57,11 @@ export function lightField(plan: Plan) {
     const top = bounds(f.z - radius - back, depth), bottom = bounds(f.z + radius - back, depth);
     for (let j = top; j < bottom; j++) for (let i = lo; i < hi; i++) {
       const dx = left + width * (i + .5) / side - f.x, dz = back + depth * (j + .5) / side - f.z;
-      const x = Math.max(0, Math.abs(dx * f.sin - dz * f.cos) - f.w + .015);
-      const z = Math.max(0, Math.abs(dx * f.cos + dz * f.sin) - f.d + .015);
+      const u = Math.abs(dx * f.sin - dz * f.cos), v = Math.abs(dx * f.cos + dz * f.sin);
+      const x = Math.max(0, u - f.w + .015), z = Math.max(0, v - f.d + .015);
+      const fall = f.round ? .87 * ((u / f.w) ** 2 + (v / f.d) ** 2) : 80 * (x * x + z * z);
       const k = j * side + i;
-      pixels[k] = Math.min(pixels[k]!, 255 * (1 - f.alpha / (1 + 80 * (x * x + z * z))));
+      pixels[k] = Math.min(pixels[k]!, 255 * (1 - f.alpha / (1 + fall)));
     }
   }
   const shade = new DataTexture(pixels, side, side, RedFormat);
