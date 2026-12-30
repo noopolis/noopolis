@@ -183,15 +183,16 @@ vec3 nightWall(vec3 c,vec3 paint){
   return mix(c,mix(vec3(nightLuma(c)),c,.35)+mix(vec3(tone),paint,.6)*vec3(1.,.9,.82)*(lampRise>0.?.18:.26)+vec3(.015),nightGlow);
 }
 // Pale plaster shows far less over dark brick at night than by day: the eye, like a camera, has set itself to the lamps.
-vec3 nightKnee(vec3 c){return c/(1.+nightLuma(c)*4.2*nightGlow);}
+vec3 nightKnee(vec3 c){return c/(1.+nightLuma(c)*(lampRise>0.?4.2:2.)*nightGlow);}
 // The lamps of an old city are weak: what is built there as a model shows a little brighter than a plain wall.
 float nightModelGain(){return lampRise>0.?1.5:1.;}
 // The glow of the city sky and of all the lamps together on the paving between them: one can still walk there.
 const vec3 NIGHT_GROUND=vec3(.05,.048,.046);
-// Even dark asphalt has pale grit that answers a lamp, and all the lamps of a lit street together keep its paving out of
-// the black: in photos the ground between two lamps has a half to a ninth of the light under one.
-const float NIGHT_GRAIN=.1;
-const float NIGHT_STREET=.11;
+// Worn faces and pale grit draw dark asphalt and light slabs together under a lamp, and all the lamps of a lit street
+// keep its darkest paving out of the black: in photos the ground between two lamps has a half to an eighth of the light
+// under one.
+const vec3 NIGHT_GRIT=vec3(.42);
+const float NIGHT_STREET=.1;
 const vec3 DOOR_PAINT=vec3(.16,.2,.15);
 // Even the darkest brick has pale joints and a worn face that answer a lamp close by.
 const float NIGHT_SHEEN=.15;
@@ -202,7 +203,14 @@ vec3 nightTrim(vec3 trim,vec3 wall,vec3 spill){
   float most=1.5*nightLuma(wall)+.004;
   return mix(trim,lit*min(1.,most/max(nightLuma(lit),1e-4)),nightGlow);
 }
-vec3 nightSpill(highp vec3 p,vec3 N){return (nightLamp*wallLamp(p,N)*(lampRise>0.?4.4:8.)+accentLight(lightAt(p))+responseLight(p))*nightGlow;}
+// Paving shines a little toward the lamp or the shop window behind it, most where the eye looks along it.
+vec3 nightSheen(highp vec3 p,vec3 N,float gloss){
+  vec4 s=lampsNear(p.xz);
+  vec3 V=skyEye.w>.5?normalize(skyEye.xyz-p):skyFront,L=normalize(vec3(s.x,${glsl(FIELD_HEIGHT)},s.y));
+  float graze=pow(1.-clamp(V.y,0.,1.),4.),streak=pow(max(dot(N,normalize(V+L)),0.),mix(24.,70.,gloss));
+  return nightLamp*s.z*streak*(.08+.5*graze)/(1.+dot(s.xy,s.xy)*.08)+SHOP_SPILL*groundShop(p.xz)*graze*.35;
+}
+vec3 nightSpill(highp vec3 p,vec3 N){return (nightLamp*wallLamp(p,N)*(lampRise>0.?4.4:10.)+accentLight(lightAt(p))+responseLight(p))*nightGlow;}
 #endif`;
 
 /** What the lamps change in the facade shader once its wall colour is known. */
@@ -236,19 +244,22 @@ export const groundLampChunk = `
 /** The part of a lamp's pool the ground shader's cool night tint leaves out, so the pool stays warm. */
 export const groundWarmChunk = `
 #ifdef NIGHT_LAMPS
-    if(code!=1.){
-      // The cool tint belongs to an old city's moonlight. In a lamp-lit one the paving stays as grey as it is.
-      if(lampRise<=0.)lit*=mix(vec3(1.),vec3(.67),nightGlow)/mix(vec3(1.),vec3(.56,.68,.82),nightGlow);
-      vec3 worn=c+(lampRise>0.?0.:NIGHT_GRAIN);
-      lit+=worn*(nightLamp*lamp.x*.9+SHOP_SPILL*groundShop(world.xz)*.6)*nightGlow;
-      if(lampRise<=0.)lit+=nightLamp*(c*.5+.28)*NIGHT_STREET*nightGlow;
-    }
+    // The cool tint belongs to an old city's moonlight: in a lamp-lit one the paving keeps its own colour.
+    if(code!=1.){if(lampRise>0.)lit+=c*nightLamp*lamp.x*.9*nightGlow;else lit/=mix(vec3(1.),vec3(.56,.68,.82),nightGlow);}
 #endif`;
 
-/** The glow on the paving between the pools. */
+/** The glow on the paving between the pools. In a lamp-lit city also the pools in the colour of its own lamps, the light of
+ * the shop windows, and a roll-off that keeps pale slabs under a lamp from burning out. */
 export const groundGlowChunk = `
 #ifdef NIGHT_LAMPS
-  if(code!=1.)lit=lightRise>0.?oldLampKnee(lit,nightGlow):lit+mix(vec3(nightLuma(c)),c,.5)*NIGHT_GROUND*nightGlow;
+  if(code!=1.&&lightRise>0.)lit=oldLampKnee(lit,nightGlow);
+  else if(code!=1.){
+    vec3 worn=mix(c,NIGHT_GRIT,.45),pool=worn*(nightLamp*lamp.x*1.5+SHOP_SPILL*groundShop(world.xz)*.7);
+    lit=(lit-c*LIGHT_LAMP*lamp.x*1.3*nightGlow)*mix(1.,.72,nightGlow);
+    lit+=(pool+mix(vec3(nightLuma(nightLamp)),nightLamp,.5)*max(1.-1.2*nightLuma(c),0.)*NIGHT_STREET)*nightGlow;
+    lit/=1.+max(0.,nightLuma(lit)-.35)*1.2*nightGlow;
+    lit+=nightSheen(world,normalize(groundN+surfN-vec3(0.,1.,0.)),1.-surfRough)*nightGlow;
+  }
 #endif`;
 
 /** What is built as a model on a house or in the street (a bay, a balcony, a bollard) keeps the night tone of the walls

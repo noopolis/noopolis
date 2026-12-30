@@ -289,7 +289,7 @@ export function cityLighting(
     moonHue[2] * moonPower * moonAltBoost * 0.22,
   ];
   const moonShadowStrength = moonVisible ? moonPower * 0.4 * smoothstep(6.0, 28.0, moonPos.elevation) : 0;
-  const sky = skyLight(el, pos.azimuth, moonPower, weather, sunContext.air), { mirror, high } = sky.tones;
+  const sky = skyLight(el, pos.azimuth, moonPower, weather, sunContext.air, cityGlow), { mirror, high } = sky.tones;
   sun.skyTint = [mirror[0], mirror[1], mirror[2]];
   const byte = (c: Vec3): Vec3 => [c[0] * 255, c[1] * 255, c[2] * 255];
   const moonAmbientLift: Vec3 = [
