@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { buildBehaviorTrace } from "@noopolis/model";
-import { blindFiles, clusteredTranscript, followPeople, spokenTranscript, withoutSpeakers } from "./blind-review.ts";
+import { blindFiles, clusteredTranscript, followPeople, handoffProbe, spokenTranscript, withoutSpeakers } from "./blind-review.ts";
 
 test("only the words spoken aloud and comparable metadata survive a dialogue review", () => {
   const trace = buildBehaviorTrace({ simSecondsPerTick: 1, durationSec: 60, worldEvents: [
@@ -109,4 +109,30 @@ test("hearing by a bystander is context only in the view with listener evidence"
   ] });
   expect(followPeople(trace, ["c"], false)).toContain("Leaving for work.");
   expect(followPeople(trace, ["c"], true)).not.toContain("Leaving for work.");
+});
+
+test("the handoff control changes two comparable receipts only, preserving observer privacy and the source", () => {
+  const give = (at: number, place: string, item: string) => {
+    const agent = "x" + place, to = "y" + place, transferId = "key-" + place;
+    return [{ tick: at, kind: "hand", agent, to, item, place, transferId },
+      { tick: at + 1, kind: "take", from: agent, agent: to, item, place, transferId }];
+  };
+  const fixture = (other: string) => buildBehaviorTrace({ simSecondsPerTick: 1, durationSec: 100, worldEvents: [
+    { tick: 0, kind: "wake", agent: "xa", text: "private notes" },
+    ...give(5, "a", "cup of coffee"), ...give(16, "b", other),
+  ] });
+  const original = fixture("cup of tea");
+  const saved = structuredClone(original);
+  const change = handoffProbe(original);
+  expect(original).toEqual(saved);
+  expect(change.text).toContain("xa offers cup of coffee to ya");
+  expect(change.text).toContain("ya takes cup of tea from xa");
+  expect(change.text).toContain("yb takes cup of coffee from xb");
+  expect(change.text).not.toMatch(/key-|private|changed receipt/);
+  expect(() => handoffProbe(fixture("cup of coffee"))).toThrow(/two direct/);
+  expect(() => handoffProbe(fixture("drawing book"))).toThrow(/two direct/);
+  const first = original.transfers?.[0];
+  if (!first) throw Error("Missing offer");
+  first.item = "bread";
+  expect(() => handoffProbe(original)).toThrow(/inconsistent/);
 });

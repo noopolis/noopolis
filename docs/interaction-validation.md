@@ -188,3 +188,16 @@ Before sampling, select two more comparisons of the original (`75cf9f59c`) and V
 Use the couple view first, two fresh readers per view in reversed order. Retain the whole recording for checking factual objections. Inspect what each individual could hear, what they could see the other doing, and the minutes when both were awake at home. Check for missing responses, repetitions, dialogue that ignores a partner, wordless activity and unexplained gaps. A shared meal, a disclosure and a reaction to the applause are possibilities, not requirements. Different acoustics, authored cue support and event coverage are part of this comparison. Do not treat an unmeasured old feature as a pass or a failure.
 
 Also run V36 and V39 on `almagro-crossings-15`, 09:22–09:52, on that same design. Use whole-cast action and speech readings, and inspect interior samples for room changes during speech, partial lines at the next prompt, direct transfers and whether any participant responds to information unavailable to them. These three changes to hearing, sleep and inventory share one trial. Do not attribute a preference to any one change.
+
+## Testing physical continuity and the observers
+
+The evaluator also checks whether a direct offer crosses a departure, an arrival, sleep or a change of room between offer and acceptance. A fabricated brief sleep with both people back by acceptance used to pass. A deposit followed by a pickup after the giver leaves is valid. In the 31 development recordings above, 111 direct receipts and 40 pickups from deposits remained matched. Another 37 offers and deposits had no recorded receipt. A missing pickup alone cannot establish loss.
+
+Use `pnpm --silent eval:blind RUN --handoff-probe --scene SCENE/noopolis.json --out NEW_DIRECTORY`. Start with a run with consistent transfers. Take the first eligible pair of single, unmarked, untracked items that share the first word of their labels, with distinct senders, recipients and places. Swap the item labels at receipt only in an in-memory copy. Require the transfer check to flag both mismatches. The public views preserve item totals, action order, wording of the dialogue and timing. They hide the key and verdict. Give each folder to one new reader without revealing the intervention. Ask them to read sequentially without using a diff.
+
+| Source | Altered pickups (local) | First order chose | Reverse chose | Both readers found both changes |
+|---|---|---|---|---|
+| V25 shop, 22 minutes | Coffee and mate at 09:20:02 and 09:30:08 | B, original | A, original | Yes |
+| V25 long, 105 minutes | Coffee and tea at 09:22:00 and 09:22:15 | A, original | B, original | Yes |
+
+Readers judged the preference narrow in both cases. They had high confidence in the mismatches. These nearly identical pairs make the change easier to isolate than two different performances. The same readers questioned the [timing of Nico's response](interaction-trials.md#checking-the-reviewers-objections) in the short clip and the second shopping trip in the long one. The response had an earlier cue. The second trip followed a misunderstanding about who the goods were for. An objection is a reason to examine the record.

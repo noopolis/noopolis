@@ -1,4 +1,4 @@
-import { exchangesInvolving, followedScreenplay, formatClock, type BehaviorTrace } from "@noopolis/model";
+import { auditBehavior, exchangesInvolving, renderScreenplay, followedScreenplay, formatClock, type BehaviorTrace } from "@noopolis/model";
 
 /** A second reading that does not expose differences in task or listener telemetry between versions. */
 export function spokenTranscript(trace: Pick<BehaviorTrace, "speech" | "startClock" | "durationSec">, empty = "No speech starts recorded in this window."): string {
@@ -59,6 +59,29 @@ export function clusteredTranscript(trace: BehaviorTrace): string {
     throw Error("No interior speech starts can be moved within a minute in this recording.");
   }
   return spokenTranscript({ ...trace, speech });
+}
+
+/** Swap only the names on two matched receipts. Keep the original offers,
+ * times, action counts and overall item frequencies, including the words
+ * people used. Require comparable objects and different households/places. */
+export function handoffProbe(trace: BehaviorTrace) {
+  const audit = auditBehavior(trace).transfers;
+  if (audit.inconsistent.length) throw Error("Cannot plant a discrepancy beside an inconsistent receipt.");
+  const ids = new Set(audit.records.filter(r => r.kind === "hand" && r.status === "received" && r.transferId)
+    .map(r => r.receiptSeq));
+  const takes = trace.transfers?.filter(r => r.kind === "take" && ids.has(r.seq) && r.place && r.from &&
+    !r.itemId && !r.forAgent && (r.count ?? 1) === 1) ?? [];
+  for (const a of takes) for (const b of takes) {
+    if (a.place === b.place || a.item === b.item || a.seq >= b.seq || a.agent === b.agent || a.from === b.from) continue;
+    const noun = a.item.toLowerCase().match(/^\p{L}{3,}(?=\s)/u)?.[0];
+    if (!noun || !b.item.toLowerCase().startsWith(noun + " ")) continue;
+    const transfers = (trace.transfers ?? []).map(r => r === a ? { ...r, item: b.item } : r === b ? { ...r, item: a.item } : r);
+    const altered = { ...trace, transfers };
+    const wrong = auditBehavior(altered).transfers.inconsistent;
+    if (wrong.length !== 2 || ![a, b].every(r => wrong.some(e => e.seq === r.seq))) continue;
+    return { text: renderScreenplay(altered, { observableOnly: true }), clocks: [a.clock, b.clock] };
+  }
+  throw Error("Need two direct receipts of different, similarly named items in different places.");
 }
 
 interface Entry { source: string; text: string }
