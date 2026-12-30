@@ -243,7 +243,7 @@ function drawPoolAndTennis(sink: BackdropSink, ground: GroundSink, sq: readonly 
     const y = COURT_Y;
     const panel = (x: number, z: number, w: number, h: number, paint: string, level: number) => {
       const pt = (a: number, b: number): [number, number, number] => [cx + u(x + a * w), y + level * .001, cz + u(z + b * h)];
-      ground.quad(level === 2 ? Layer.paint : Layer.cover, pt(-.5, -.5), pt(.5, -.5), pt(.5, .5), pt(-.5, .5),
+      ground.quad(level === 2 ? Layer.paint : Layer.sidewalk, pt(-.5, -.5), pt(.5, -.5), pt(.5, .5), pt(-.5, .5),
         rgb(paint), surfaceOf(Surface.paint, 0));
     };
     panel(0, 0, 10.97, 23.77, "#375967", 1);

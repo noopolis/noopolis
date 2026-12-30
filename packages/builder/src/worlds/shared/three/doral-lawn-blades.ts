@@ -126,8 +126,32 @@ function tuftGeometry(): BufferGeometry {
   return geometry;
 }
 
+/** Closes the 27 cm triangular seam in Arrival_BermudaLawn along (28, 9.2) to (56, 4.93..5.20). */
+function closeLawnSeam(root: Object3D): void {
+  root.traverse((obj) => {
+    if (!(obj instanceof Mesh) || Array.isArray(obj.material) || !(obj.material instanceof MeshStandardMaterial) || !/bermudalawn$/i.test(obj.material.name)) return;
+    const pos = obj.geometry.getAttribute("position");
+    if (!pos) return;
+    let target: [number, number, number] | null = null;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      if (Math.abs(x - 56) < 0.08 && Math.abs(z - 4.93) < 0.08 && y > 0.35) { target = [x, y, z]; break; }
+    }
+    if (!target) return;
+    let moved = false;
+    for (let i = 0; i < pos.count; i++) {
+      if (Math.abs(pos.getX(i) - 56) < 0.08 && Math.abs(pos.getZ(i) - 5.20) < 0.08 && pos.getY(i) < 0.35) {
+        pos.setXYZ(i, target[0], target[1], target[2]);
+        moved = true;
+      }
+    }
+    if (moved) { pos.needsUpdate = true; obj.geometry.computeVertexNormals(); }
+  });
+}
+
 /** Adds the blades to the loaded arrival part, before its materials are refined. */
 export function addLawnBlades(root: Object3D): void {
+  closeLawnSeam(root);
   root.updateMatrixWorld(true);
   const lawn = trianglesOf(root, /bermudalawn$/i), mulch = trianglesOf(root, /mulch/i), kerb = trianglesOf(root, /granitekerb/i);
   if (!lawn.length) return;

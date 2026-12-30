@@ -2,7 +2,9 @@
 import { readFileSync } from "node:fs";
 import { DORAL_PLACEMENTS } from "./doral-entrance-placements.ts";
 import { buildAerialHouses } from "./doral-aerial-buildings.ts";
+import { buildBroadleafProto } from "./doral-aerial-geo.ts";
 import { treeShadeOpacity } from "./doral-aerial-layer.ts";
+import { inTennisCourt } from "./doral-air-trees.ts";
 import { bayLines } from "./doral-parked-cars.ts";
 import { expect, test } from "vitest";
 
@@ -100,4 +102,27 @@ test("tree shadow discs stay soft at midday and fade out completely at dusk and 
   expect(treeShadeOpacity(12, 0.7, 0.05, 0)).toBe(0);
   expect(treeShadeOpacity(14, 1, 0, 0)).toBe(0);
   expect(treeShadeOpacity(-10, 0, 1, 0)).toBe(0);
+});
+
+test("near broadleaf crowns replace flat solid core lumps with leaf cards within the pre-change triangle budget", () => {
+  const near = buildBroadleafProto("near");
+  const pos = near.getAttribute("position"), leaf = near.getAttribute("leafAt");
+  let solidCoreVerts = 0, leafVerts = 0;
+  for (let i = 0; i < pos.count; i++) {
+    const z = leaf.getZ(i);
+    if (z === 0) solidCoreVerts++;
+    else if (z > 0) leafVerts++;
+  }
+  expect(solidCoreVerts).toBe(0);
+  expect(leafVerts / 3).toBeGreaterThanOrEqual(500);
+  expect(pos.count / 3).toBeLessThanOrEqual(810);
+  near.dispose();
+});
+
+test("all surveyed trees inside the fenced tennis court enclosure are excluded while outside trees stay", () => {
+  const inside = trees.filter(([x, z]) => Math.abs(x + 217.1) <= 21.3 / METRES && Math.abs(z - 66.45) <= 39.1 / METRES);
+  expect(inside.length).toBeGreaterThanOrEqual(7);
+  expect(inside.every(([x, z]) => inTennisCourt(x, z))).toBe(true);
+  expect(inTennisCourt(-207.6, 49.2)).toBe(false);
+  expect(inTennisCourt(-208.9, 47.7)).toBe(false);
 });

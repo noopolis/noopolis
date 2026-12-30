@@ -2,16 +2,16 @@
 import { readFileSync } from "node:fs";
 import { expect, test, vi } from "vitest";
 import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
-import { basins, DORAL_PLACEMENTS, parkingSlotHash } from "../../../shared/three/doral-placement-test-support.ts";
+import { basins, DORAL_PLACEMENTS, inTennisCourt, parkingSlotHash } from "../../../shared/three/doral-placement-test-support.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { useMeasuredDoral } from "../layout/doral-venue-test-support.ts";
-import { DetailIndex } from "./city-detail-index.ts";
+import { DetailIndex, TILE } from "./city-detail-index.ts";
 import { drawGroundWays } from "./city-ground-ways.ts";
 import { loadDoralDrawing } from "./doral-parts.ts";
 import { groundPalette, Layer, LAYERS } from "./city-ground-layers.ts";
 import { BackdropSink, GroundSink } from "./city-backdrop-sink.ts";
 import { CHECKPOINTS, NETS, PINS, drawDoralDetail } from "./city-doral-detail.ts";
-import { sandTrap } from "./doral-course.ts";
+import { COURT_CENTER, sandTrap } from "./doral-course.ts";
 import { lagoonRoad } from "./doral-lagoon.ts";
 import { wayProfile } from "./city-detail-streets.ts";
 import { POOL_SHADES } from "./doral-umbrellas.ts";
@@ -26,7 +26,7 @@ const survey = JSON.parse(readFileSync(new URL("../../../../../public/doral-scen
 const rows = (items: number[], stride: number) => Array.from({ length: items.length / stride }, (_, i) => items.slice(i * stride, (i + 1) * stride));
 const metres = ([x, z]: readonly [number, number]): Point2 => [(x + 151.5) * 2.4, (z + 13.5) * 2.4];
 type Ring = readonly Point2[];
-type Kind = "wall" | "water" | "bridge" | "arrival" | "stand-in" | "outside";
+type Kind = "wall" | "water" | "court" | "bridge" | "arrival" | "stand-in" | "outside";
 interface Shape {
   id: string; kind: Kind; rings: readonly Ring[]; left: number; right: number; low: number; high: number;
   crown?: Shape | undefined; attached?: number;
@@ -104,6 +104,7 @@ test("all surveyed and staged objects clear one another, the shoreline, pool edg
   }
   map.water.forEach((body, i) => obstructions.push(shape(`lake ${i}`, "water", body.map(r => r.map(metres)))));
   basins.forEach((ring, i) => obstructions.push(shape(`pool ${i}`, "water", [ring.map(([x, z]): Point2 => [x, z])])));
+  obstructions.push(shape("tennis enclosure", "court", [rect(metres(COURT_CENTER), 0, 42.6, 78.2)]));
   for (const villa of VILLAS) {
     const [house, door, step] = villa, turn = Math.atan2(step[1] - door[1], step[0] - door[0]);
     const center: Point2 = [door[0] + .68 * Math.cos(turn), door[1] + .68 * Math.sin(turn)];
@@ -131,8 +132,8 @@ test("all surveyed and staged objects clear one another, the shoreline, pool edg
   roadside(add);
   rows(survey.lamps, 2).forEach(([x, z], i) => add(shape(`lamp ${i}`, "outside", [disc(metres([x! / 10, z! / 10]), .13)])));
   rows([...survey.trees, ...survey.townTrees], survey.treeStride).forEach(([u, v, h, spread, kind], i) => {
-    const p = metres([u! / 10, v! / 10]), [x, z] = p;
-    if (Math.hypot(x, z) < 60 || Math.hypot(x + 73.2, z - 70.8) < 36) return; // replaced by the two courts
+    const ux = u! / 10, vz = v! / 10, p = metres([ux, vz]), [x, z] = p;
+    if (Math.hypot(x, z) < 60 || Math.hypot(x + 73.2, z - 70.8) < 36 || inTennisCourt(ux, vz)) return; // replaced by courts or fenced tennis
     const radius = Math.max(2, spread! / 10), palm = kind! < 4;
     const reach = Math.max(palm ? 1.25 : 1, .59 * radius, palm ? .04 * h! / 10 + .14 * radius : 0);
     const trunk = Math.max(.24, radius * (palm ? .045 : .055));
@@ -151,6 +152,7 @@ test("all surveyed and staged objects clear one another, the shoreline, pool edg
   for (const [i, a] of items.entries()) {
     for (const b of obstructions) {
       if (b.kind === "water" && a.kind === "bridge") continue; // deck spans the lagoon
+      if (b.kind === "court" && a.id.startsWith("net ")) continue; // nets stand inside the fenced court enclosure
       if (a.attached && (b.id === `house ${a.attached}` || b.id === `roof ${a.attached}`)) continue;
       const footprint = b.kind === "wall" ? a.crown ?? a : a;
       if (overlaps(footprint, b)) hits.push(`${footprint.id} in ${b.id}`);
@@ -172,18 +174,28 @@ test("all surveyed and staged objects clear one another, the shoreline, pool edg
   expect(hits).toEqual([]);
 });
 
-test("the bridge joins the road and all four nets share a paved court enclosure", () => {
+test("the bridge joins the road and all four nets paint over the surround across 48-unit tiles", () => {
   useMeasuredDoral();
-  const map = cityMap("doral"), square = map.bounds, ground = new GroundSink(LAYERS);
-  const quads = vi.spyOn(ground, "quad");
-  drawDoralDetail(new BackdropSink(), ground, new DetailIndex(map),
-    { square, box: square, ways: [], rails: [], platforms: [], furniture: [], barriers: [], quays: [] });
+  const map = cityMap("doral"), [bx0, bx1, bz0, bz1] = map.bounds, detail = new DetailIndex(map);
+  const drawn: { layer: number; color: readonly [number, number, number]; ring: Ring }[] = [];
+  for (let tx = bx0; tx < bx1; tx += TILE) for (let tz = bz0; tz < bz1; tz += TILE) {
+    const sq: [number, number, number, number] = [tx, tx + TILE, tz, tz + TILE];
+    const ground = new GroundSink(LAYERS), quads = vi.spyOn(ground, "quad");
+    drawDoralDetail(new BackdropSink(), ground, detail,
+      { square: sq, box: sq, ways: [], rails: [], platforms: [], furniture: [], barriers: [], quays: [] });
+    for (const [layer, a, b, c, d, color] of quads.mock.calls) {
+      drawn.push({ layer, color, ring: [a, b, c, d].map(([x, , z]): Point2 => [x, z]) });
+    }
+  }
   const crossing = map.ways.find(w => w.points.some(([x, z]) => x === -109.8 && z === 15.1))!;
   const { half, y } = wayProfile(crossing, map.city);
-  const approaches = lagoonRoad(ground, crossing.points, half, y, [.55, .55, .54]);
+  const bridgeGround = new GroundSink(LAYERS), bridgeQuads = vi.spyOn(bridgeGround, "quad");
+  const approaches = lagoonRoad(bridgeGround, crossing.points, half, y, [.55, .55, .54]);
   expect(approaches).toHaveLength(2);
-  const panels = quads.mock.calls.map(([, a, b, c, d]) => [a, b, c, d].map(([x, , z]): Point2 => [x, z]));
-  const covered = (p: Point2): boolean => panels.some(ring => inFootprint(p, [ring]));
+  for (const [layer, a, b, c, d, color] of bridgeQuads.mock.calls) {
+    drawn.push({ layer, color, ring: [a, b, c, d].map(([x, , z]): Point2 => [x, z]) });
+  }
+  const covered = (p: Point2): boolean => drawn.some(q => inFootprint(p, [q.ring]));
   for (const point of [[-115.65, 45.4], [-114.2, 39.8], [-109.85, 15.3]] as const) expect(covered([...point])).toBe(true);
   for (const x of [-225.6, -217.1, -208.6]) {
     for (const z of [50.5, 66.45, 82.4]) expect(covered([x, z])).toBe(true);
@@ -192,6 +204,12 @@ test("the bridge joins the road and all four nets share a paved court enclosure"
     for (const dx of [-5.4, 5.4]) for (const dz of [-11.9, 11.9]) {
       expect(covered([x + dx / 2.4, z + dz / 2.4])).toBe(true);
     }
+    const atNet = drawn.filter(q => inFootprint([x, z], [q.ring]));
+    const greenLayer = Math.max(...atNet.filter(q => q.color[1] > q.color[2] && q.color[0] < .5).map(q => q.layer));
+    const blueLayer = Math.min(...atNet.filter(q => q.color[2] > q.color[0] + .1).map(q => q.layer));
+    const lineLayer = Math.min(...atNet.filter(q => q.color[0] > .7 && q.color[1] > .7).map(q => q.layer));
+    expect(blueLayer).toBeGreaterThan(greenLayer);
+    expect(lineLayer).toBeGreaterThan(blueLayer);
   }
 });
 

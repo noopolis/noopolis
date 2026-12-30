@@ -168,17 +168,18 @@ export function buildBroadleafProto(lod: AerialLod): BufferGeometry {
     }
   }
   const wood = solid.reduce((sum, g) => sum + g.getAttribute("position").count, 0);
-  for (const [x, y, z, rw, rh] of lobes) solid.push(makeColoredIco(close ? .28 : .46, rw, rh, rw, x, y, z, 0x59644f, 0));
-  const core = joined(solid), cards = close ? 32 : lod === "mid" ? 9 : 12, size = close ? 0.079 : lod === "mid" ? 0.21 : 0.28;
+  if (!close) for (const [x, y, z, rw, rh] of lobes) solid.push(makeColoredIco(.46, rw, rh, rw, x, y, z, 0x59644f, 0));
+  const core = joined(solid), cards = close ? 46 : lod === "mid" ? 9 : 12, size = close ? 0.095 : lod === "mid" ? 0.21 : 0.28;
   const pos: number[] = [], col: number[] = [], at: number[] = [], n = new Vector3(), a = new Vector3(), b = new Vector3(), up = new Vector3();
   lobes.forEach(([lx, ly, lz, rw, rh], k) => {
     for (let i = 0; i < cards; i++) {
-      const s = k * 97 + i, y = 1 - 1.72 * (i + 0.5) / cards, turn = i * 2.39996 + k, flat = Math.sqrt(1 - y * y), r = 0.36 + 0.71 * hash(s);
+      const s = k * 97 + i, y = 1 - 1.72 * (i + 0.5) / cards, turn = i * 2.39996 + k, flat = Math.sqrt(1 - y * y);
+      const r = close ? 0.14 + 0.86 * hash(s) : 0.36 + 0.71 * hash(s);
       const cx = lx + Math.cos(turn) * flat * rw * r, cy = ly + y * rh * r, cz = lz + Math.sin(turn) * flat * rw * r;
       // Boughs hang out and a little down, so the cards lie like shingles and never edge on from the side or from above.
       n.set(Math.cos(turn) * flat + 0.7 * (hash(s + 7) - 0.5), y + 0.45, Math.sin(turn) * flat + 0.7 * (hash(s + 13) - 0.5)).normalize();
       a.set(-n.z, 0.2 * (hash(s + 3) - 0.5), n.x).normalize(); b.crossVectors(n, a).normalize();
-      const spin = hash(s + 21) * TAU, half = size * (0.8 + 0.5 * hash(s + 5)) * 1.1, ca = Math.cos(spin) * half, sa = Math.sin(spin) * half;
+      const spin = hash(s + 21) * TAU, half = size * (close ? 0.85 + 0.30 * hash(s + 5) : (0.8 + 0.5 * hash(s + 5)) * 1.1), ca = Math.cos(spin) * half, sa = Math.sin(spin) * half;
       up.set(cx, (cy - 0.45) * 1.5, cz).normalize();
       const out = Math.min(1, Math.hypot(cx, (cy - 0.55) * 1.6, cz) / 0.46);
       const shade = (0.42 + 0.62 * Math.max(0, up.dot(SUN_DIR)) + 0.22 * Math.max(0, up.y)) * (0.45 + 0.55 * out) * (0.72 + 0.46 * hash(s + 31));

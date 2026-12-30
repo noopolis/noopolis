@@ -20,6 +20,10 @@ interface Tree { readonly kind: number; readonly at: Matrix4; readonly tint: Col
 const hasFinishedPalms = (x: number, z: number): boolean =>
   Math.hypot(x - DORAL_ORIGIN_BUILDER[0], z - DORAL_ORIGIN_BUILDER[2]) * CITY_UNIT < 60 || Math.hypot(x + 182, z - 16) * CITY_UNIT < 36;
 
+/** True when a tree stands inside or touching the fenced tennis court enclosure (42.6 m x 78.2 m around [-217.1, 66.45]). */
+export const inTennisCourt = (x: number, z: number): boolean =>
+  Math.abs(x + 217.1) <= 21.3 / CITY_UNIT + 0.12 && Math.abs(z - 66.45) <= 39.1 / CITY_UNIT + 0.12;
+
 export class DoralAirTrees {
   readonly group = new Group();
   private readonly trees: Tree[] = [];
@@ -39,7 +43,7 @@ export class DoralAirTrees {
       const h = Math.max(2.6, data[i + 2]! / 10) / CITY_UNIT;
       const cr = Math.max(2.0, data[i + 3]! / 10) / CITY_UNIT;
       const kind = Math.min(6, Math.max(0, data[i + 4]!));
-      if (Math.hypot(x - DORAL_ORIGIN_BUILDER[0], z - DORAL_ORIGIN_BUILDER[2]) * CITY_UNIT < 8.5) continue;
+      if (Math.hypot(x - DORAL_ORIGIN_BUILDER[0], z - DORAL_ORIGIN_BUILDER[2]) * CITY_UNIT < 8.5 || inTennisCourt(x, z)) continue;
       const r1 = parkingSlotHash(i * 13 + 7, kind * 29 + 3);
       const [tr, tg, tb] = stride >= 8 ? [data[i + 5]!, data[i + 6]!, data[i + 7]!] : [82, 104, 60];
       // One picture sample is purer than a whole crown: the leaves of the town share a dusty olive.

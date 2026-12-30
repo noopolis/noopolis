@@ -36,3 +36,23 @@ test("the full width of every mown tuft clears even an oblique kerb", () => {
     child.geometry.dispose();
   }
 });
+
+test("closing the arrival lawn seam snaps the open island edge watertightly onto the curb corner", () => {
+  const root = new Group();
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute([
+    28, 0.300, 9.20, 56, 0.393, 4.93, 54.49, 0.393, 4.11,
+    28, 0.300, 14.0, 56, 0.301, 5.20, 28, 0.300, 9.20,
+  ], 3));
+  root.add(new Mesh(geometry, new MeshStandardMaterial({ name: "Arrival_BermudaLawn" })));
+  addLawnBlades(root);
+  const pos = geometry.getAttribute("position");
+  expect(pos.getX(4)).toBeCloseTo(56, 3);
+  expect(pos.getY(4)).toBeCloseTo(0.393, 3);
+  expect(pos.getZ(4)).toBeCloseTo(4.93, 3);
+  for (const child of root.children) if (child instanceof Mesh) {
+    child.material.map?.dispose();
+    child.material.dispose();
+    child.geometry.dispose();
+  }
+});
