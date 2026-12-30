@@ -110,7 +110,18 @@ def brackets(side: Side, s0: float, s1: float, h: float, tall: float, o0: float,
 def gable(side: Side, s0: float, s1: float, h0: float, apex: float, reach: float, field: str = "plaster", thick: float = 0.62) -> None:
     """A gable on a cornice from `s0` to `s1` that stands out by `reach`: the sunk field and the two sloping cornices."""
     mid = (s0 + s1) / 2
-    side.mesh.face([side.point(s0, h0, 0.03), side.point(s1, h0, 0.03), side.point(mid, apex, 0.03)], field)
+    # Sample the sky behind the relief as well as at the three deeply shaded corners.
+    for i in range(10):
+        a, b = i / 10, (i + 1) / 10
+        bottom, top = h0 + a * (apex - h0), h0 + b * (apex - h0)
+        left = s0 + a * (mid - s0)
+        for k in range(10 - i):
+            x = left + k * (s1 - s0) / 10
+            y = x + (s1 - s0) / 10
+            line = [side.point(x, bottom, 0.03), side.point(y, bottom, 0.03), side.point((x + y) / 2, top, 0.03)]
+            side.mesh.face(line, field)
+            if k:
+                side.mesh.face([line[0], line[2], side.point(x - (y - x) / 2, top, 0.03)], field)
     slope = (apex - h0) / (mid - s0)
     for way in (1, -1):
         at = lambda s: s if way > 0 else s0 + s1 - s

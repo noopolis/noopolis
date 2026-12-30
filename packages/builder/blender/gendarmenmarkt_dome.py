@@ -7,6 +7,7 @@ import math
 from dataclasses import dataclass
 import numpy as np
 from masonry_figures import Figures
+from masonry_carving import east_scene
 from masonry_mesh import Masonry, Round, Side
 from masonry_orders import baluster, brackets, capital, column, crowned, entablature, flight, frame, gable, pilaster, vase
 
@@ -56,11 +57,11 @@ def course(side: Side, s0: float, s1: float) -> None:
     side.box(s0, s1, 8.62, 8.90, 0, 0.17)
 
 
-def niche(side: Side, figures: Figures, s: float) -> tuple:
+def niche(side: Side, figures: Figures, s: float, figure: str = "book") -> tuple:
     """A niche with a standing figure; returns its opening."""
     crowned(side, s, 2.75, 1.5, 3.45)
-    u, v, _ = side.point(s, 0, -0.42)
-    figures.put("book", u, v, 2.8, math.atan2(side.out[1], side.out[0]), 2.75, "relief", 280)
+    u, v, _ = side.point(s, 0, -0.335 if figure in ("reader", "mantle") else -0.42)
+    figures.put(figure, u, v, 2.75, math.atan2(side.out[1], side.out[0]), 2.86, "relief", 280 if figure == "book" else 2130)
     return (s, 2.75, 1.5, 3.45, 0.85, "plaster", True)
 
 
@@ -73,7 +74,8 @@ def porch(m: Masonry, figures: Figures, tower: Tower, deep: bool) -> None:
         for way in (-1, 1):
             block = Side(m, (FRONT, way * RECESS if way > 0 else -HALF), (FRONT, HALF if way > 0 else -RECESS))
             mid = block.length / 2 + 0.05 * way
-            hole = niche(block, figures, mid)
+            pose = "reader" if way < 0 else "mantle"
+            hole = niche(block, figures, mid, pose if tower is FRENCH else "book")
             frame(block, mid, 9.45, 2.3, 1.85)
             figures.put("seated", *block.point(mid - 0.45, 0, 0.02)[:2], 9.5, 0.3, 1.6, "relief", 150, 1.1, 0.3)
             figures.put("book", *block.point(mid + 0.5, 0, 0.02)[:2], 9.5, -0.3, 1.7, "relief", 150, 1.1, 0.3)
@@ -132,7 +134,10 @@ def porch(m: Masonry, figures: Figures, tower: Tower, deep: bool) -> None:
     wide = HALF + 0.12 + REACH
     front = Side(m, (FRIEZE, -wide), (FRIEZE, wide))
     gable(front, 0, 2 * wide, EAVE, APEX, REACH)
-    figures.relief(front, 0, 2 * wide, EAVE, APEX)
+    if deep and tower is FRENCH:
+        east_scene(figures, front, EAVE)
+    else:
+        figures.relief(front, 0, 2 * wide, EAVE, APEX)
     for way in (-1, 1):
         roof = [(HALF - 1.2, way * wide, EAVE + 0.02), (FRIEZE + REACH, way * wide, EAVE + 0.02), (FRIEZE + REACH, 0, APEX + 0.07), (HALF - 1.2, 0, APEX + 0.07)]
         m.face(roof[::-way], "roof")

@@ -6,10 +6,10 @@ import type { CivicDecision, Civics, CompiledCrowdGroup, CouncilHearing, Resolve
 import type {
   FlowSample, LinkLoadSample, LiveAgentSentiment, LiveAgentVitals, LiveCrowdSample, LiveEconomySummary,
   LiveFidelity, LiveSeekState, SessionTrafficCycleMeta, SessionTrafficPlaceMeta, SessionTrafficRoadMeta, SessionTrafficSignalMeta,
-  SessionTransitHubMeta, SessionTransitLineMeta,
+  SessionTransitHubMeta, SessionTransitLineMeta, ThroughFlow,
 } from "../../worlds/contract/index.ts";
 import type { FootObservation, FrameAgent, FrameVehicle, UnderWay } from "./live-motion-types.ts";
-export type { FlowSample, LinkLoadSample, LiveFidelity, LiveSeekState };
+export type { FlowSample, LinkLoadSample, LiveFidelity, LiveSeekState, ThroughFlow };
 export type { FootObservation, FootSegment, FrameAgent, FrameVehicle, Journey, Pose } from "./live-motion-types.ts";
 
 // The six levels every forecast writes, and the climate generator's fog, gusts, deck, front and shower cells.
@@ -275,6 +275,8 @@ export interface SessionSettings {
   trafficRoad?: SessionTrafficRoadMeta;
   trafficCycle?: SessionTrafficCycleMeta;
   trafficDriveSide?: "left" | "right";
+  /** The vehicles of each profile that drive in each hour of the day, residents and through traffic together. */
+  vehiclesByHour?: Record<string, number[]>;
   [key: string]: unknown;
 }
 
