@@ -3,10 +3,10 @@
 import { amsterdamRoad, cycleAppearance } from "./amsterdam-fleet.ts";
 import { agentBody, cycleVehicleIds, personalVehicleLooks, readPersonalTransport, type PersonalTransport, type Society } from "@noopolis/model";
 import {
-  cameraKey, DOT_INSTANCE_FLOATS, projectEye, projectWalkerGroups, visibleGroundBounds, visibleGroundEdges, walkerGroupColor, walkerLod,
+  DOT_INSTANCE_FLOATS, projectEye, projectWalkerGroups, visibleGroundBounds, visibleGroundEdges, walkerGroupColor, walkerLod,
   writeDotInstance, writeFigureInstance, type GroupColorKey, type SceneCamera,
 } from "../../../shared/layout/index.ts";
-import { actOf, type DotDraw, type Figure, type TrafficInstance, type TrafficItem, type TrafficPose } from "../../../shared/three/index.ts";
+import { actOf, wantsLibrary, type DotDraw, type Figure, type TrafficInstance, type TrafficItem, type TrafficPose } from "../../../shared/three/index.ts";
 import {
   nearestWalkCorridor, placeVisibleCrowd,
   type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex,
@@ -26,7 +26,7 @@ import { ROAD_Y } from "../layout/city-map-levels.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 import { crowdRoom } from "./crowd-ground.ts";
 import { ancientWallBlock, outdoorAreas, parkDog, withoutShowSeats } from "./park-activity.ts";
-import { cutawayArea, enamelOf, populationVisuals, SquareFrame, wornColours } from "./street-walker-visuals.ts";
+import { calmCrowdTone, cutawayArea, enamelOf, populationVisuals, sameCrowdTail, SquareFrame, walkerStamp, wornColours, type CrowdTail } from "./street-walker-visuals.ts";
 import { bowlSpectators, colosseumStands } from "./bowl-spectators.ts";
 import { venueCulled } from "./venue-shell-cull.ts";
 import { hashId, MAX_VEHICLE_DOTS, ROAD_DOT_MODES, roadDotGroup, roadVehicleLod, vehicleCabinHalfLength } from "./street-vehicle-dots.ts";
@@ -120,7 +120,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   let roadBlock: ReturnType<typeof carriagewayBlock> | undefined;
   const offCarriageway = (x: number, z: number): boolean => (roadBlock ??= carriagewayBlock(roads))(x, z);
   let crowdIndex: CrowdWalkIndex | null = null;
-  let prior: { key: string; links: ArrayLike<number> | undefined; count: number; dots: number; bodies: TrafficPose[]; reserved: { x: number; y?: number; z: number }[] } | undefined;
+  let prior: CrowdTail | undefined;
   let dotCapacity = INITIAL_DOT_CAPACITY;
   let dotBuffer = new Float32Array(dotCapacity * DOT_INSTANCE_FLOATS);
 
@@ -174,6 +174,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const groupFades = eye && city.mapCity === "rome" && renderLook() === "detailed";
       const viewVehicleLod = roadVehicleLod(2.3 * scale * camera.scale), dotLift = 0.55 * scale;
       const margin = Math.max(8, robotPx * 1.4), keepHeads = eye && (eye.walkingTo || renderLook() === "detailed");
+      const calmCrowd = !library && wantsLibrary(city.mapCity);
       const robots: TrafficPose[] = [], keptVehicles: TrafficPose[] = [], far: Figure[] = [], worn = looks && wornColours(city.mapCity, looks);
       let dotCount = 0;
       let drawnWalkers = 0;
@@ -189,12 +190,13 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         if (id === eye?.viewer || hidden?.(id, x, z)) return;
         const perspective = eyeView ? projectEye(eyeView, x, y, z, screen) : undefined;
         const screenX = perspective ? perspective.x : ox + (x * rx + y * ry + z * rz) * pixelsPerUnit;
-        // At arm's length the feet can leave the screen while the face still fills it.
+        // At arm's length the feet can leave the bottom edge while the face still fills the frame.
         const tall = perspective ? pixelsAt(1.2, perspective.depth) : robotPx;
-        const pad = keepHeads ? Math.max(margin, tall) : margin;
-        if (screenX < -pad || screenX > w + pad) return;
+        const sidePad = keepHeads ? Math.max(margin, tall * .45) : margin;
+        if (screenX < -sidePad || screenX > w + sidePad) return;
         const screenY = perspective ? perspective.y : oy + (x * dx + y * dy + z * dz) * pixelsPerUnit;
-        if (screenY < -pad || screenY > h + pad || venueCulled(existing, tall, eye?.eye, x, y, z, overlay)) return;
+        const bottomPad = keepHeads ? Math.max(margin, tall) : margin;
+        if (screenY < -margin || screenY > h + bottomPad || venueCulled(existing, tall, eye?.eye, x, y, z, overlay)) return;
         drawnWalkers++;
         const marked = named || guide || id === selectedId, small = library && !marked && (!child || moving && !existing?.inside) && tall < SMALL_PX && library.wears(id);
         if (small) return void far.push({ id, x, y, z, ahead: Math.cos(at[3]!), across: Math.sin(at[3]!), unit: library.unit, child, stride: at[4]!, room: existing?.windowLit ? 1 : 0,
@@ -208,7 +210,8 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           // Seen by a real eye, someone in the crowd too small for a body is a figure of its body's size and colour, so the
           // crowd shrinks down the street as the bodies it stands in for do; the people a map marks keep their marks.
           const wears = marked ? undefined : worn?.(id);
-          if (perspective && !marked) writeFigureInstance(dotBuffer, at, x, y + dotLift, z, wears?.lit ?? enamelOf(id), dotAlpha, tall);
+          if (perspective && !marked) writeFigureInstance(dotBuffer, at, x, y + dotLift, z, wears?.lit ?? (calmCrowd ? calmCrowdTone(id) : enamelOf(id)), dotAlpha, tall);
+          else if (calmCrowd && !marked) writeFigureInstance(dotBuffer, at, x, y + dotLift, z, calmCrowdTone(id), dotAlpha * .62, Math.min(Math.max(tall, 3.2), 5));
           else writeDotInstance(dotBuffer, at, x, y + dotLift, z, group, dotAlpha, named, id === selectedId, groupSize, guide, true);
           if (wears && !perspective) dotBuffer.set(wears.shaded, at + 4);
           dotCount++;
@@ -220,17 +223,9 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
             robots.push(robotAlpha < 1 ? { ...existing, alpha: baseAlpha * robotAlpha, distant } : existing);
           } else {
             robots.push({
-              id,
-              mode: "walk",
-              at: [x, y, z],
-              heading: at[3]!,
-              scale,
-              moving,
-              stride: at[4]!,
-              ...(child && { child: true }),
-              ...(guide && { guide: true }),
-              ...(activity && { activity }),
-              ...(activity === "sitting" && { posture: "seated" }),
+              id, mode: "walk", at: [x, y, z], heading: at[3]!, scale, moving, stride: at[4]!,
+              ...(child && { child: true }), ...(guide && { guide: true }),
+              ...(activity && { activity }), ...(activity === "sitting" && { posture: "seated" }),
               ...(robotAlpha < 1 && { alpha: robotAlpha, distant }),
             });
           }
@@ -247,8 +242,9 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         if (!pose.moving && !pose.inside && typeof pose["siteId"] === "string" && outdoorIds.has(pose["siteId"])) staying.set(pose.id, pose);
       }
       const squareBounds = visibleGroundBounds(camera, outdoor[0]?.y ?? 0.33, 12);
-      const repeat = city.mapCity && !overlay && !hidden && !library && !crowd?.detail && !chosenLook() ? JSON.stringify([cameraKey(camera), eye?.viewer, eye?.near, eye?.far, surveyChanges(), renderTick, minute, crowd?.at]) : "";
-      squares.draw(repeat, !colosseumStands(city.mapCity) && (minute === undefined || showIsOn(minute)) ? outdoor : noShow, staying, crowd?.detail ? undefined : crowd?.at, seed, renderTick, street, squareBounds, (square, existing) => {
+      const stamp = city.mapCity && !overlay && !hidden && !library && !crowd?.detail && !chosenLook()
+        ? walkerStamp(camera, surveyChanges(), renderTick, minute, crowd?.at) : null;
+      squares.draw(stamp, !colosseumStands(city.mapCity) && (minute === undefined || showIsOn(minute)) ? outdoor : noShow, staying, crowd?.detail ? undefined : crowd?.at, seed, renderTick, street, squareBounds, (square, existing) => {
         reserved.push(square);
         if (crowd?.detail) {
           if (!speakers.has(square.id) && (square.activity === "talking" || square.activity === "listening")) square = { ...square, activity: "browsing" };
@@ -329,7 +325,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           for (let i = 0; i < totalRiders; i++) {
             const riderId = riders[i];
             const named = riderId !== undefined && !riderId.includes(".");
-            if (library && !named) continue; // Under a roof: only the people a map marks show through it.
+            if ((library || calmCrowd) && !named) continue; // Under a roof: only the people a map marks show through it.
             const group = riderId !== undefined
               ? walkerGroupColor(riderId, namedGroups)
               : (groupCycle[i % groupCycle.length] ?? "coral");
@@ -374,9 +370,8 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         // A real eye's box round the ground it sees holds as much ground again beside it: skip that before placing.
         const view = visibleGroundEdges(camera, groundY, 12);
         // Anonymous dots are last in the buffer. A redraw of the same instant can reuse that untouched tail.
-        const start = dotCount, total = drawnWalkers, body = robots.length, key = repeat && JSON.stringify([repeat, walkCrowd.travelling, recordedCohortMoving, selectedId, start, total]);
-        if (key && cached?.key === key && cached.links === walkLinks && reserved.length === cached.reserved.length &&
-          reserved.every(({ x, y, z }, i) => { const p = cached.reserved[i]!; return p.x === x && p.y === y && p.z === z; })) {
+        const start = dotCount, total = drawnWalkers, body = robots.length;
+        if (sameCrowdTail(cached, stamp, walkCrowd.travelling, recordedCohortMoving, selectedId, start, total, walkLinks, reserved)) {
           drawnWalkers += cached.count; dotCount += cached.dots; robots.push(...cached.bodies);
         } else placeVisibleCrowd({
           index: idx, bounds, wallBlocked, room: walkRoom(idx), others: reserved, minute, eye: eye?.eye, view,
@@ -385,7 +380,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           emit: (at, group, id, moving, groupSize, guide, child) => pushWalker(at, group, id, false, moving, undefined, groupSize ?? 1, Boolean(guide),
             Boolean(child), moving ? undefined : (groupSize ?? 1) > 1 ? "talking" : "browsing"),
         });
-        if (key) prior = { key, links: walkLinks, count: drawnWalkers - total, dots: dotCount - start, bodies: robots.slice(body), reserved };
+        if (stamp) prior = { stamp, travelling: walkCrowd.travelling, recorded: recordedCohortMoving, selected: selectedId, start, total, links: walkLinks, count: drawnWalkers - total, dots: dotCount - start, bodies: robots.slice(body), reserved };
       }
 
       return { dots: dotCount > 0 ? { data: dotBuffer, count: dotCount } : null,

@@ -1,8 +1,8 @@
 // The crowd's colours and travel-group bands for a society's population, as the street walkers draw them.
 import { projectPopulation, resolvePopulationGroups, type Society } from "@noopolis/model";
 import { populations, renderLook, type LiveLooks } from "../../../core/index.ts";
-import { materialRgb, robotEnamel, robotHardware, type GroupColorKey } from "../../../shared/layout/index.ts";
-import { dressPeriodPerson, periodStyle, personOf } from "../../../shared/three/index.ts";
+import { materialRgb, robotEnamel, robotHardware, type GroupColorKey, type SceneCamera } from "../../../shared/layout/index.ts";
+import { dressPeriodPerson, periodStyle, personOf, type TrafficPose } from "../../../shared/three/index.ts";
 import { ancientFinishes } from "../layout/ancient-finishes.ts";
 import type { CrowdGroupBand, CrowdPlaceArea } from "../layout/street-crowd-placement.ts";
 import type { StreetScene } from "../layout/street-scene.ts";
@@ -103,27 +103,117 @@ export function cutawayArea(city: StreetScene, overlay: StreetCut | undefined): 
   };
 }
 
+// Muted everyday coat and hair tones for aerial crowd figures before the people library loads (Detailed look only).
+// DotDraws multiplies figure RGB by daylightGain * 0.72, so mid-tone neutral coats match LibraryCrowd by day and darken at night.
+const CALM_COATS: readonly Rgb[] = [
+  [0.54, 0.56, 0.60], [0.64, 0.62, 0.58], [0.48, 0.53, 0.60], [0.66, 0.60, 0.53],
+  [0.54, 0.58, 0.53], [0.60, 0.54, 0.51], [0.50, 0.52, 0.56], [0.68, 0.66, 0.62],
+];
+
+/** Calm coat tone for an anonymous walker in aerial Detailed views before the people library loads. */
+export function calmCrowdTone(id: string): Rgb {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return CALM_COATS[(h >>> 0) % CALM_COATS.length]!;
+}
+
+/** Scalar snapshot of camera and world instant for O(1) still-frame reuse without string serialization. */
+export interface WalkerStamp {
+  readonly w: number; readonly h: number; readonly scale: number; readonly ox: number; readonly oy: number;
+  readonly rx: number; readonly ry: number; readonly rz: number;
+  readonly dx: number; readonly dy: number; readonly dz: number;
+  readonly ex: number; readonly ey: number; readonly ez: number; readonly focal: number;
+  readonly viewer: string | undefined; readonly near: number; readonly far: number;
+  readonly survey: number; readonly tick: number; readonly minute: number | undefined;
+  readonly at: Readonly<Record<string, number>> | undefined;
+}
+
+export function walkerStamp(
+  camera: SceneCamera, survey: number, tick: number, minute: number | undefined, at: Readonly<Record<string, number>> | undefined,
+): WalkerStamp {
+  const e = camera.perspective;
+  return {
+    w: camera.w, h: camera.h, scale: camera.scale, ox: camera.ox, oy: camera.oy,
+    rx: camera.right[0], ry: camera.right[1], rz: camera.right[2],
+    dx: camera.down[0], dy: camera.down[1], dz: camera.down[2],
+    ex: e ? (e.eye[0] ?? 0) : NaN, ey: e ? (e.eye[1] ?? 0) : NaN, ez: e ? (e.eye[2] ?? 0) : NaN, focal: e ? e.focal : 0,
+    viewer: e?.viewer, near: e ? e.near : 0, far: e ? e.far : 0, survey, tick, minute, at,
+  };
+}
+
+export function sameStamp(a: WalkerStamp | null, b: WalkerStamp | null): boolean {
+  if (!a || !b) return false;
+  return a.w === b.w && a.h === b.h && a.scale === b.scale && a.ox === b.ox && a.oy === b.oy
+    && a.rx === b.rx && a.ry === b.ry && a.rz === b.rz && a.dx === b.dx && a.dy === b.dy && a.dz === b.dz
+    && ((Number.isNaN(a.ex) && Number.isNaN(b.ex)) || (a.ex === b.ex && a.ey === b.ey && a.ez === b.ez))
+    && a.focal === b.focal && a.viewer === b.viewer && a.near === b.near && a.far === b.far
+    && a.survey === b.survey && a.tick === b.tick && a.minute === b.minute && a.at === b.at;
+}
+
 // A tile or texture can finish between two paints of the same instant. Reuse the
 // positions, but always read each named resident's latest pose from this frame.
 export class SquareFrame {
   private readonly memories = new Map<string, SquareMemory>();
-  private key = "";
+  private stamp: WalkerStamp | null = null;
+  private stayingIds: string[] = [];
+  private stayingSites: unknown[] = [];
   private poses: SquarePose[] = [];
 
-  draw(frame: string, areas: readonly CrowdPlaceArea[], staying: ReadonlyMap<string, StreetPose>,
+  private sameStaying(staying: ReadonlyMap<string, StreetPose>): boolean {
+    if (staying.size !== this.stayingIds.length) return false;
+    let i = 0;
+    for (const [id, pose] of staying) {
+      if (this.stayingIds[i] !== id || this.stayingSites[i] !== pose["siteId"]) return false;
+      i++;
+    }
+    return true;
+  }
+
+  draw(stamp: WalkerStamp | null, areas: readonly CrowdPlaceArea[], staying: ReadonlyMap<string, StreetPose>,
     crowd: Readonly<Record<string, number>> | undefined, seed: string, tick: number, scale: number,
     bounds: readonly [number, number, number, number], emit: (pose: SquarePose, person: StreetPose | undefined) => void,
     blocked: (x: number, z: number) => boolean): void {
-    const key = frame && frame + JSON.stringify([...staying].map(([id, p]) => [id, p["siteId"]]));
-    if (key && this.key === key) {
+    if (sameStamp(this.stamp, stamp) && this.sameStaying(staying)) {
       for (const pose of this.poses) emit(pose, staying.get(pose.id));
       return;
     }
-    this.poses = [];
+    this.poses.length = 0;
     squareOccupants(areas, staying.values(), crowd, seed, tick, scale, bounds, (pose, person) => {
-      if (key) this.poses.push(pose);
+      if (stamp) this.poses.push(pose);
       emit(pose, person);
     }, this.memories, blocked);
-    this.key = key;
+    this.stamp = stamp;
+    this.stayingIds.length = 0;
+    this.stayingSites.length = 0;
+    if (stamp) for (const [id, pose] of staying) { this.stayingIds.push(id); this.stayingSites.push(pose["siteId"]); }
   }
+}
+
+export interface CrowdTail {
+  readonly stamp: WalkerStamp;
+  readonly travelling: number;
+  readonly recorded: number;
+  readonly selected: string | null | undefined;
+  readonly start: number;
+  readonly total: number;
+  readonly links: ArrayLike<number> | undefined;
+  readonly count: number;
+  readonly dots: number;
+  readonly bodies: readonly TrafficPose[];
+  readonly reserved: readonly { x: number; y?: number; z: number }[];
+}
+
+export function sameCrowdTail(
+  cached: CrowdTail | undefined, stamp: WalkerStamp | null, travelling: number, recorded: number,
+  selected: string | null | undefined, start: number, total: number, links: ArrayLike<number> | undefined,
+  reserved: readonly { x: number; y?: number; z: number }[],
+): cached is CrowdTail {
+  if (!cached || !sameStamp(cached.stamp, stamp)) return false;
+  if (cached.travelling !== travelling || cached.recorded !== recorded || cached.selected !== selected
+    || cached.start !== start || cached.total !== total || cached.links !== links || cached.reserved.length !== reserved.length) return false;
+  for (let i = 0; i < reserved.length; i++) {
+    const a = cached.reserved[i]!, b = reserved[i]!;
+    if (a.x !== b.x || a.y !== b.y || a.z !== b.z) return false;
+  }
+  return true;
 }

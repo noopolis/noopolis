@@ -26,6 +26,7 @@ export const isRenderLook = (value: unknown): value is RenderLook =>
 
 let pinned: RenderLook | null = null;
 let lastSearch = "", addressLook: RenderLook | null = null;
+let lastCelSearch = "", addressCel: boolean | null = null;
 let memoryFallback: RenderLook | null = null;
 let pinnedCel: boolean | null = null;
 let celFallback: boolean | null = null;
@@ -79,8 +80,13 @@ export function pinCelShading(on: boolean | null): void {
 /** Whether cel shading is switched on: pinned or ?cel=1|0 first, then the saved browser choice, else off. */
 export function celShading(): boolean {
   if (pinnedCel !== null) return pinnedCel;
-  const value = new URLSearchParams(globalThis.location?.search ?? "").get("cel");
-  if (value === "1" || value === "0") return value === "1";
+  const search = globalThis.location?.search ?? "";
+  if (search !== lastCelSearch) {
+    lastCelSearch = search;
+    const value = new URLSearchParams(search).get("cel");
+    addressCel = value === "1" ? true : value === "0" ? false : null;
+  }
+  if (addressCel !== null) return addressCel;
   if (celFallback !== null) return celFallback;
   try {
     return globalThis.localStorage?.getItem(CEL_STORAGE_KEY) === "1";

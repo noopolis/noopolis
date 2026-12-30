@@ -12,7 +12,7 @@ import {
   engineModule, liveSessionFiles, recordedTick, sessionInput, type LiveSession, type SessionInput,
 } from "../../../../simulation/live/index.ts";
 import { cityMesh, robotBodyFrame, trafficInstances } from "../../../shared/three/index.ts";
-import { eyeCamera, sceneCamera } from "../../../shared/layout/index.ts";
+import { DOT_INSTANCE_FLOATS, eyeCamera, FIGURE_RING, sceneCamera } from "../../../shared/layout/index.ts";
 import { PEOPLE_SCALE } from "../layout/city-map-levels.ts";
 import { cityMapScene } from "../layout/city-map-scene.ts";
 import { countRecordedCohortWalkers } from "./street-live.ts";
@@ -318,3 +318,70 @@ it("leaves space between the visitors at midday in Amsterdam", async () => {
   assert.ok(far.length > 1_000);
   assert.ok(Math.max(...cells.values()) <= 24);
 }, 60_000);
+
+it("avoids JSON serialization while moving a street camera in automatic mode", t => {
+  vi.stubGlobal("location", { search: "" });
+  const project = romeSociety(), city = cityMapScene(project, false, false, undefined, false), walkers = createStreetWalkers(city, project);
+  const crowd = { at: { "forum-romanum": 40, colosseum: 25 }, travelling: 800 };
+  walkers.prepare({ camera: eyeCamera([0, 1.6, 5], 0, 0, 56, 390, 844), walkers: [], crowd, recordedCohortMoving: 0, renderTick: 10, overlay: undefined, selectedId: null });
+  const stringify = vi.spyOn(JSON, "stringify");
+  t.onTestFinished(() => { vi.unstubAllGlobals(); stringify.mockRestore(); });
+  for (let i = 1; i <= 3; i++) {
+    const camera = eyeCamera([i * 0.2, 1.6, 5], 0.04 * i, 0, 56, 390, 844);
+    walkers.prepare({ camera, walkers: [], crowd, recordedCohortMoving: 0, renderTick: 10, overlay: undefined, selectedId: null });
+  }
+  assert.equal(stringify.mock.calls.length, 0);
+});
+
+it("culls nearby off-screen side walkers on a narrow phone while keeping a centered face whose feet leave the bottom", t => {
+  pinLook("detailed");
+  t.onTestFinished(() => pinLook(null));
+  const project = romeSociety(), city = cityMapScene(project, false, false, undefined, false), walkers = createStreetWalkers(city, project);
+  const camera = eyeCamera([0, 1, 0], 0, 0, 48, 390, 844);
+  const result = walkers.prepare({
+    camera,
+    walkers: [
+      { id: "center-near", at: [0, .33, -.55] },
+      { id: "side-offscreen", at: [.48, .33, -.55] },
+    ],
+    crowd: undefined, recordedCohortMoving: 0, renderTick: 0, overlay: undefined, selectedId: null,
+  });
+  assert.deepEqual(result.robots.map(p => p.id), ["center-near"]);
+});
+
+it("draws calm aerial figures in detailed whole-city views before the people library loads, leaving plain looks unchanged", t => {
+  const project = validateSociety(amsterdamSociety()), city = cityMapScene(project, false, false), walkers = createStreetWalkers(city, project);
+  const cam = sceneCamera(city.bounds, city.height, { ...cityHome, zoom: 1, orbitPan: { x: 0, y: 0 } }, 1280, 800);
+  const baseInput = {
+    camera: cam, walkers: [],
+    vehicles: [{ id: "tram-1", mode: "tram", at: [0, 0.35, 0], heading: 0, scale: 0.7, passengers: ["day-workers.1"], riderCount: 6 }],
+    crowd: { at: { "dam-square": 20 }, travelling: 400 },
+    recordedCohortMoving: 0, renderTick: 10, overlay: undefined, selectedId: null,
+  };
+  const saved = pinnedLook();
+  t.onTestFinished(() => pinLook(saved));
+
+  pinLook("detailed");
+  const detailed = walkers.prepare(baseInput);
+  assert.ok(detailed.dots && detailed.dots.count > 0);
+  let figures = 0;
+  for (let i = 0; i < detailed.dots.count; i++) {
+    const o = i * DOT_INSTANCE_FLOATS, ring = detailed.dots.data[o + 9]!;
+    assert.notEqual(ring, 0, "no unmarked neon group dots in detailed aerial crowd");
+    if (ring === FIGURE_RING) {
+      figures++;
+      const r = detailed.dots.data[o + 4]!, g = detailed.dots.data[o + 5]!, b = detailed.dots.data[o + 6]!;
+      assert.ok(Math.max(r, g, b) - Math.min(r, g, b) < 0.25, "calm muted coat color");
+    }
+  }
+  assert.ok(figures > 300, "anonymous detailed aerial crowd uses calm figures and skips unnamed tram riders");
+
+  for (const plain of ["current", "pixel"] as const) {
+    pinLook(plain);
+    const res = walkers.prepare(baseInput);
+    assert.ok(res.dots && res.dots.count === detailed.dots.count + 6, `${plain} keeps unnamed tram riders`);
+    for (let i = 0; i < res.dots.count; i++) {
+      assert.notEqual(res.dots.data[i * DOT_INSTANCE_FLOATS + 9], FIGURE_RING, `${plain} keeps standard dots`);
+    }
+  }
+});

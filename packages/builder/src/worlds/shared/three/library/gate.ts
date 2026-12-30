@@ -8,9 +8,13 @@ const cities: ReadonlySet<string> = new Set(["berlin", "paris", "amsterdam", "to
 type Loaded = Library & { readonly pedals: typeof import("./pedals.ts").pedals };
 let asked: Promise<void> | undefined, library: Loaded | undefined, waiting = false;
 
+/** Whether a city uses the library people in the Detailed look regardless of current zoom. */
+export const wantsLibrary = (city: string | undefined): boolean =>
+  city !== undefined && cities.has(city) && renderLook() === "detailed";
+
 /** Whether a city wears the library people in the look drawn now. */
 export const wearsLibrary = (city: string | undefined, canvas?: HTMLCanvasElement, view: ZoomView = 0): boolean =>
-  city !== undefined && cities.has(city) && renderLook() === "detailed" && (!canvas || zoomDetail(canvas, view) === 2);
+  wantsLibrary(city) && (!canvas || zoomDetail(canvas, view) === 2);
 
 /** Everybody of the library, once the card of a canvas holds them (crowd.ts): from then on the crowd on it wears them. */
 export const libraryPeople = (canvas: HTMLCanvasElement): Library | undefined => holding.has(canvas) ? library : undefined;
