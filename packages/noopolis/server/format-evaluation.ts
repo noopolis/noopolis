@@ -9,6 +9,7 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
   for (const b of itemHistory) if (b.last) inventory[b.last] = (inventory[b.last] ?? 0) + b.count;
   const lines = [
     `Checks ${ev.packId} ${ev.failedGates.length ? "FAIL" : report.missingEvidence.length ? "INCOMPLETE" : ev.passed ? "PASS" : "FAIL"} (${ev.coverage.checkedRules}/${ev.coverage.totalRules} observed) | judge ${report.judgeStatus}${ev.failedGates.length ? " [gates: " + ev.failedGates.join(", ") + "]" : ""}`,
+    ...(report.run.integrity === "unverified" ? ["  No recording checksums available. Observation files unverified."] : []),
     ...(report.missingEvidence.length ? ["  Missing evidence — " + report.missingEvidence.join(", ")] : []),
     `  Same-room speaker changes ${onset.samples}, onset p50/p95 ${onset.p50 ?? "—"}/${onset.p95 ?? "—"}s, ties ${onset.tied}, measured end-to-start gaps ${conversation.signedGapSec.samples}`,
     `  Speaker changes after hearing the previous line in this prompt ${conversation.promptLinkedOnsetSec.samples}, p50/p95 ${conversation.promptLinkedOnsetSec.p50 ?? "—"}/${conversation.promptLinkedOnsetSec.p95 ?? "—"}s`,

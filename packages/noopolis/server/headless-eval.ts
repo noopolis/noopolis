@@ -1,14 +1,12 @@
 // CLI host for decoupled, configurable `.eval.yaml` behavioral evaluation + Big Brother screenplay judging.
-import { createReadStream } from "node:fs";
-import { createInterface } from "node:readline";
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { reviewGuide } from "./interaction-guide.ts";
 import { reviewerSetting } from "./interaction-setting.ts";
-import { WORLD_FRAMES_RELATIVE_PATH } from "./composed-staging.ts";
+import { readObservations } from "./recorded-observations.ts";
 import {
-  auditBehavior, bodyRecorder, buildBehaviorTrace, evaluateBehaviorPack, parseBehaviorPack, renderScreenplay,
+  auditBehavior, buildBehaviorTrace, evaluateBehaviorPack, parseBehaviorPack, renderScreenplay,
   type BehaviorAudit, type BehaviorEvalReport, type PreparedRubric,
 } from "@noopolis/model";
 
@@ -37,7 +35,7 @@ export interface RubricVerdict {
 }
 
 export interface HeadlessEvalReport {
-  run: { runId?: string; projectId?: string; simSecondsPerTick?: number };
+  run: { integrity?: "checked" | "unverified"; runId?: string; projectId?: string; simSecondsPerTick?: number };
   packPath: string;
   evaluation: BehaviorEvalReport;
   audit: BehaviorAudit;
@@ -141,36 +139,22 @@ export function parseJudgeVerdict(parsed: unknown, rubric: PreparedRubric): Rubr
     passed: score !== null && score >= rubric.minimum && sufficient, ratings, bestMoments, worstMoments, fixes: parsed.fixes };
 }
 
-async function recordedBodies(dir: string) {
-  const recorder = bodyRecorder();
-  const stream = createReadStream(join(dir, WORLD_FRAMES_RELATIVE_PATH), { encoding: "utf8" });
-  try {
-    for await (const line of createInterface({ input: stream, crlfDelay: Infinity })) {
-      if (line.trim()) recorder.ingest(JSON.parse(line));
-    }
-  } catch (error) {
-    if (obj(error) && error.code === "ENOENT") return undefined;
-    throw error;
-  } finally { stream.destroy(); }
-  return recorder.record;
-}
-
 /** Blind review reads only the world record and body frames. Private council logs are opt-in. */
 export async function readBehaviorRun(runDir: string, includeCouncils = false) {
   const read = (file: string) => readFile(join(runDir, file), "utf8");
   const manifest: unknown = JSON.parse(await read("manifest.json"));
   if (!obj(manifest)) throw Error("Invalid run manifest");
+  const { worldEvents, body, integrity } = await readObservations(runDir, manifest);
   const run = {
+    integrity,
     ...(typeof manifest.runId === "string" ? { runId: manifest.runId } : {}),
     ...(typeof manifest.projectId === "string" ? { projectId: manifest.projectId } : {}),
     ...(typeof manifest.simSecondsPerTick === "number" ? { simSecondsPerTick: manifest.simSecondsPerTick } : {}),
   };
-  const worldEvents = await read("organization/raw/noopolis/world.jsonl");
   const councils = includeCouncils ? await read("organization/private/noopolis/councils.jsonl").catch((err: NodeJS.ErrnoException) => {
     if (err.code !== "ENOENT") throw err;
     return "";
   }) : "";
-  const body = await recordedBodies(runDir);
   const durationSec = typeof manifest.ticks === "number" && run.simSecondsPerTick ? manifest.ticks * run.simSecondsPerTick : undefined;
   const trace = buildBehaviorTrace({ ...run, worldEvents, councils, ...(body && { body }), ...(durationSec && { durationSec }) });
   return { trace, run, manifest, body };

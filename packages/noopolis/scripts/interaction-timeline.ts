@@ -15,7 +15,7 @@ if (!positionals.length || !(values.out || values.summary)) {
 const pack = parseBehaviorPack(await readFile(new URL("../../registry/evals/cognitive-realism.eval.yaml", import.meta.url), "utf8"));
 const runs: TimelineRun[] = [];
 for (const path of positionals) {
-  const { trace, manifest } = await readBehaviorRun(path);
+  const { trace, manifest, run: recording } = await readBehaviorRun(path);
   const { coverage, failedGates, missingEvidence, passed, packId } = evaluateBehaviorPack(pack, trace);
   const { summary, cast, minutes, pairs } = observerTimeline(trace);
   const run = { name: basename(path), summary, cast, minutes, pairs, coverage, failedGates, missingEvidence, passed, packId };
@@ -24,7 +24,7 @@ for (const path of positionals) {
     const { itemHistory, ...totals } = summary;
     const last = Object.fromEntries(["purchased", "deposited", "received", "unpacked", "drunk"].map(status =>
       [status, itemHistory.filter(row => row.last === status).reduce((n, row) => n + row.count, 0)]));
-    process.stdout.write(JSON.stringify({ name: run.name, project: manifest.projectId, seed: manifest.seed, packId,
+    process.stdout.write(JSON.stringify({ name: run.name, integrity: recording.integrity, project: manifest.projectId, seed: manifest.seed, packId,
       passed, coverage, failedGates, missingEvidence, ...totals, last }) + "\n");
   }
 }

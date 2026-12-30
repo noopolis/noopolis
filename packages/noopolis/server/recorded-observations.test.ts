@@ -1,0 +1,58 @@
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { expect, test, type TestContext } from "vitest";
+import { WORLD_FRAMES_RELATIVE_PATH as frames } from "./composed-staging.ts";
+import { readBehaviorRun } from "./headless-eval.ts";
+
+const world = "organization/raw/noopolis/world.jsonl";
+const line = JSON.stringify({ tick: 0, minute: 426, kind: "say", agent: "a", text: "Café?" }) + "\r\n";
+const body = (tick: number, nested = tick) => JSON.stringify({ tick, frame: { tick: nested, agents: [{ id: "a", place: "kitchen" }] } }) + "\n";
+
+async function recording(context: TestContext, data = body(0)) {
+  const dir = await mkdtemp(join(tmpdir(), "noopolis-evidence-"));
+  context.onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  const files = [];
+  for (const [path, content] of [[frames, data], [world, line]] as const) {
+    await mkdir(dirname(join(dir, path)), { recursive: true });
+    await writeFile(join(dir, path), content);
+    files.push({ path, bytes: Buffer.byteLength(content), sha256: createHash("sha256").update(content).digest("hex") });
+  }
+  const info = { schema: "noopolis.headless-run.v1", files, ticks: 1, framesCount: 1, simSecondsPerTick: 1 };
+  const replace = (value: object) => writeFile(join(dir, "manifest.json"), JSON.stringify(value));
+  await replace(info);
+  return { dir, info, replace };
+}
+
+test("verify the recorded words and body frames before presenting them to any reviewer", async ctx => {
+  const { dir } = await recording(ctx);
+  const { trace, run } = await readBehaviorRun(dir);
+  expect(run.integrity).toBe("checked");
+  expect(trace.speech[0]?.text).toBe("Café?");
+  await writeFile(join(dir, world), line.replace("?", "."));
+  await expect(readBehaviorRun(dir)).rejects.toThrow(world);
+  await writeFile(join(dir, world), line);
+  await writeFile(join(dir, frames), body(0).replace("kitchen", "bedroom"));
+  await expect(readBehaviorRun(dir)).rejects.toThrow(frames);
+  await rm(join(dir, frames));
+  await expect(readBehaviorRun(dir)).rejects.toThrow("ENOENT");
+});
+
+test("an incomplete or ambiguous manifest cannot silently fall back to a legacy recording", async ctx => {
+  const { dir, info, replace } = await recording(ctx);
+  for (const patch of [{ files: undefined }, { files: info.files.slice(1) }, { files: [...info.files, ...info.files] },
+    { ticks: 2 }, { framesCount: 2 }, { simSecondsPerTick: 0 }, { files: info.files.map(f => ({ ...f, bytes: f.bytes + 1 })) }]) {
+    await replace({ ...info, ...patch });
+    await expect(readBehaviorRun(dir)).rejects.toThrow(/manifest|digest/u);
+  }
+  await replace({ ticks: 1, simSecondsPerTick: 1 });
+  expect((await readBehaviorRun(dir)).run.integrity).toBe("unverified");
+});
+
+test("catch a missing initial tick or an inner frame with a different tick even when the hashes agree", async ctx => {
+  for (const row of [body(1), body(0, 2)]) {
+    const { dir } = await recording(ctx, row);
+    await expect(readBehaviorRun(dir)).rejects.toThrow("recorded ticks");
+  }
+});
