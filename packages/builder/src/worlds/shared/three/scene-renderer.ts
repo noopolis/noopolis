@@ -263,7 +263,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       materials.setAncientMaterial(frame.backdrop?.ancientMaterial ?? 0, detailedLook);
       materials.groundPatch = frame.backdrop?.groundPatch;
       materials.roofTiles = venue?.roofTiles; materials.villaWindow = venue?.villaWindow;
-      materials.setAmsterdamSurface(!!frame.backdrop?.amsterdamSurface, frame.lighting.day); materials.setRoofPhotos(canal.roofPhotos.active(frame, look));
+      materials.setAmsterdamSurface(!!frame.backdrop?.amsterdamSurface, frame.lighting.day); materials.setRoofPhotos(canal.roofPhotos.active(frame, look)); materials.fallen.update(detailedLook ? frame.backdrop?.trees : null, frame.view.perspective?.eye);
       const rest = venue?.begin(frame);
       if (frame.backdrop) {
         const mapTiles = rest?.tiles ?? frame.backdrop.tiles;

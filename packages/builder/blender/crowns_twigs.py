@@ -69,13 +69,14 @@ def cluster(sheet, at, wide, size, rng):
         a, r = k * 2.39996 + rng.normal() * .3, np.sqrt(max(0, 1 - min(h, 1) ** 2)); d = np.array([np.cos(a), np.sin(a)]) * r * squash * rng.uniform(.78, 1.1)
         flower(sheet, at + d * wide / 2, size * rng.uniform(.86, 1.12), rng.random() * 6.3, np.clip(d * .85 + rng.normal(size=2) * .12, -.9, .9), (.66 + .34 * h) * dim * rng.uniform(.95, 1.05))
 
-def twig(leaves, rng, N, metres, leaf, count, bare=False, gap=(.042, .029), full=1., hand=0, tone=1., bloom=0):
-    """An elm twig: a zigzag shoot, side shoots left and right in turn, a leaf at each bend."""
+def twig(leaves, rng, N, metres, leaf, count, bare=False, gap=(.042, .029), full=1., hand=0, tone=1., bloom=0, bough=0.):
+    """An elm twig: a zigzag shoot, side shoots left and right in turn, a leaf at each bend.
+    bough: metres between the twigs on a side shoot, for a picture of a whole bough."""
     sheet = np.zeros((N, N, 4), np.float32); sheet[..., :3] = [.5, .5, .5]
     px = N / metres
     shoots, jobs = [], []
     def shoot(foot, angle, length, level):
-        n = max(3, int(length / gap[1 if level else 0]))
+        n = max(3, int(length / (gap[1] if level > (1 if bough else 0) else bough if level else gap[0])))
         p, a, line = np.array(foot, float), angle, [np.array(foot, float)]
         bend = rng.normal() * (.05 if level else .018)
         for i in range(n):
@@ -85,6 +86,8 @@ def twig(leaves, rng, N, metres, leaf, count, bare=False, gap=(.042, .029), full
             side = 1 if i % 2 else -1
             if level == 0 and count[0] <= i < n - 1 and rng.random() < .9 * full:
                 shoot(p, a + side * rng.uniform(.6, 1.15), length * rng.uniform(.38, .6) * (1.12 - .62 * i / n), 1)
+            if bough and level == 1 and i and rng.random() < .92:
+                shoot(p, a + side * rng.uniform(.5, 1.1), length * rng.uniform(.3, .55) * (1.1 - .5 * i / n), 2)
             for _ in range(2 if rng.random() < .45 else 1):
                 jobs.append((p.copy(), a + side * rng.uniform(.6, 1.25), leaf * rng.uniform(.72, 1.18) * (1 if i < n - 1 else .8)))
         jobs.append((p.copy(), a, leaf * .85))
@@ -93,7 +96,7 @@ def twig(leaves, rng, N, metres, leaf, count, bare=False, gap=(.042, .029), full
     big = Image.new("L", (N * 4, N * 4)); d = ImageDraw.Draw(big)
     for line, level in shoots:
         for i in range(len(line) - 1):
-            d.line([tuple(line[i] * 4), tuple(line[i + 1] * 4)], fill=255, width=max(4, int((.010 if level == 0 else .006) * px * 4 * (1 - .6 * i / len(line)))))
+            d.line([tuple(line[i] * 4), tuple(line[i + 1] * 4)], fill=255, width=max(4, int((.010 if level == 0 else .006 if level == 1 else .004) * px * 4 * (1 - .6 * i / len(line)))))
         if bare:
             for q in line[1:]: d.ellipse([*(q * 4 - 5), *(q * 4 + 5)], fill=255)
     wood = np.asarray(big.resize((N, N), Image.LANCZOS), np.float32) / 255

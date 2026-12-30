@@ -131,6 +131,9 @@ test("a parked car takes the light of the street lamps beside it", () => {
   const lightMap = { value: null }, uniforms = { eye: { value: new Vector3() }, light: { value: new Vector4() }, plate: { value: new Vector4() }, depth: { value: [0, 1, -2] }, night: { lightMap } };
   const shader = { uniforms: {} as Record<string, unknown>, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader };
   streetCarMaterial(null, uniforms, false).onBeforeCompile(shader as never, null as never);
-  assert.match(shader.fragmentShader, /totalEmissiveRadiance \+= .*lampLight\(lightAt\(carAt\)\)/);
+  const lit = /if \(nightGlow > 0\.\) \{([\s\S]*?)\n {2}\}/.exec(shader.fragmentShader)![1]!;
+  // From the lamps round it like a bus, on the flank that faces them and on the roof, and with a sheen that black paint keeps.
+  for (const part of ["lampLight(lightAt(carAt))", "nightSpill(carAt, normal)", "groundLamp(carAt.xz)", "+ NIGHT_SHEEN"]) assert.ok(lit.includes(part), part);
+  assert.ok(shader.fragmentShader.indexOf("vec3 nightSpill(") < shader.fragmentShader.indexOf("nightSpill(carAt"));
   assert.equal(shader.uniforms["lightMap"], lightMap);
 });

@@ -1,7 +1,7 @@
 // GLSL3 chunks for the scene shader, shared with the software painter's lamps and weather. Plain strings, no three.js import.
 import { bodyGaitShader, bodyIdleShader, bodySkinShader, lamplight, SKY_COLS, SKY_ROWS, solidAlpha, vehicleRigShader, ancientFinishId } from "../layout/index.ts";
 import { FINISH_OFFSET } from "./ancient-ink.ts";
-import { ancientFinishChunk } from "./ancient-finish-chunks.ts";
+import { ancientFinishChunk } from "./ancient-finish-chunks.ts"; import { cabinInkChunk, cabinLightChunk } from "./cabin-light.ts";
 import { ancientUniforms } from "./ancient-ground-chunks.ts";
 import { ancientSurfaceChunk, GARDEN_TAG, romeModelChunk } from "./ancient-surface-chunks.ts";
 import { pompeiiModelChunk } from "./pompeii-chunks.ts";
@@ -101,7 +101,7 @@ ${trafficWorldPointShader}`;
 export const sceneInkShader = `
 out vec3 inkBase;
 out vec4 leafPoint;
-flat out float lampFlag;
+flat out float lampFlag; flat out float cabin;
 flat out vec3 roomLampDir;
 ${roofCoverInk}
 vec3 paletteRgb(float slot) {
@@ -110,7 +110,7 @@ vec3 paletteRgb(float slot) {
     :(k<6.5?(k<5.5?itemPaletteB.x:itemPaletteB.y):(k<7.5?itemPaletteB.z:itemPaletteB.w));
   return vec3(floor(v/65536.),mod(floor(v/256.),256.),mod(v,256.))/255.;
 }
-void sceneInk(vec3 color) {
+void sceneInk(vec3 color) {${cabinInkChunk}
   roofCover=roofInk(color);
   bool glass=color.b<-6.5, coat=!glass && color.b<-4.5, ownGlow=!glass && !coat && color.b<-2.5;
   float blue=glass?-7.-color.b:coat?-5.-color.b:ownGlow?-3.-color.b:(color.b<0.?-1.-color.b:color.b);
@@ -163,7 +163,7 @@ in vec4 leafPoint;
 flat in vec3 roomLampDir;
 in vec3 smoothNormal;
 flat in float smoothLit;
-flat in float indoorLit;
+flat in float indoorLit; flat in float cabin;
 flat in float isTraffic;
 uniform int atmospherePass;
 in float coverage;
@@ -325,7 +325,7 @@ void main(){
 #ifdef AUTHORED_SURFACE
   vec3 direction=vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt));
   c=surfaceColour(c,N,lightPoint,direction,nightGlow);
-#endif
+#endif${cabinLightChunk}
   fragColor=vec4(skyTint(c),opacity);
 }`;
 

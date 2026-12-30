@@ -12,7 +12,7 @@ export function facadeInteriorChunkFor(detailed: boolean): string {
   return `
 uniform vec4 viewEye;
 uniform vec2 viewAway;
-uniform float viewTilt;${detailed ? "\nuniform float amsterdamWater;" : ""}
+uniform float viewTilt;${detailed ? "\nuniform float amsterdamWater;\n#ifdef NIGHT_LAMPS\n#define SHOP_ROOM shop&&!classical?1.7:\n#else\n#define SHOP_ROOM\n#endif" : ""}
 
 // Tangent frame aligned with +along (T) and +up (B) on a vertical or gabled wall.
 mat3 wallFrame(vec3 N, vec3 p, float along) {
@@ -212,7 +212,7 @@ vec3 interiorWindow(
   // Lit rooms stay readable: the light is shaped, then rolled off before it reaches white.
   vec3 litRoom=rc*roomTint*(.38+1.05*lamp)*(k<.5?1.1:1.);
   litRoom=litRoom/(1.+.55*litRoom);
-  vec3 nightRoom=(lit||redLit)?litRoom*(kind>3.5?.9:1.3):rc*(.04+.12/(1.+.8*depth))+vec3(.01,.014,.024);
+  vec3 nightRoom=(lit||redLit)?litRoom*(${detailed ? "SHOP_ROOM " : ""}kind>3.5?.9:1.3):rc*(.04+.12/(1.+.8*depth))+vec3(.01,.014,.024);
 
   // What hangs in the window: side curtains, a blind part way down, or a net over the lower half.
   if(!classical&&kind<3.5){
