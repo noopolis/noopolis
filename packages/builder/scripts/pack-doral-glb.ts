@@ -8,7 +8,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
+import { prepareVehicle } from "./doral-vehicle-mesh.ts";
+import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import { PARTS, type LodKey } from "./doral-pack-parts.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -34,7 +35,7 @@ interface GltfMaterial {
   pbrMetallicRoughness?: { baseColorTexture?: { index: number }; metallicRoughnessTexture?: { index: number } };
   normalTexture?: { index: number }; occlusionTexture?: { index: number }; emissiveTexture?: { index: number };
 }
-interface Doc {
+export interface Doc {
   buffers: { uri?: string; byteLength: number; extensions?: Record<string, unknown> }[];
   bufferViews: View[];
   accessors: Accessor[];
@@ -69,7 +70,7 @@ function encodeKtx2(raw: Buffer, mime: string, role: "srgb" | "linear" | "normal
   const vf = `scale='min(${capPx},iw)':'min(${capPx},ih)':force_original_aspect_ratio=decrease:flags=lanczos,scale='max(4,floor(iw/4)*4)':'max(4,floor(ih/4)*4)':flags=lanczos`;
   execFileSync("ffmpeg", ["-v", "error", "-y", "-i", inFile, "-vf", vf, "-pix_fmt", "rgba", pngFile], { timeout: 30000 });
 
-  const args = ["-ktx2", "-mipmap", "-mip_filter", "kaiser"];
+  const args = ["-max_threads", "4", "-ktx2", "-mipmap", "-mip_filter", "kaiser"];
   if (role === "normal") {
     args.push("-linear", "-normal_map", "-q", "180", "-comp_level", "1");
   } else if (role === "linear") {
@@ -96,7 +97,7 @@ function textureImageIndex(tex: GltfTexture): number | undefined {
   return undefined;
 }
 
-function packGlb(inputPath: string, outputPath: string, maxPx: number): { inBytes: number; outBytes: number } {
+function packGlb(inputPath: string, outputPath: string, maxPx: number, vehicle?: LodKey): { inBytes: number; outBytes: number } {
   const bytes = readFileSync(inputPath);
   if (bytes.readUInt32LE(0) !== 0x46546c67) throw new Error("Not a GLB: " + inputPath);
   const jsonLen = bytes.readUInt32LE(12);
@@ -105,6 +106,7 @@ function packGlb(inputPath: string, outputPath: string, maxPx: number): { inByte
   const binLen = bytes.readUInt32LE(end);
   const bin = bytes.subarray(end + 8, end + 8 + binLen);
 
+  if (vehicle) prepareVehicle(doc, bin, vehicle);
   // Classify each image's color space from material bindings.
   const imgRole = new Map<number, "srgb" | "linear" | "normal">();
   const markTex = (texIdx: number | undefined, role: "srgb" | "linear" | "normal"): void => {
@@ -318,7 +320,7 @@ np.array(ibl.pixels[:], dtype=np.float32).reshape(-1, 4)[:, :3].astype('<f2').to
 }
 
 async function main(): Promise<void> {
-  await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready]);
+  await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready, MeshoptSimplifier.ready]);
   mkdirSync(outRoot, { recursive: true });
 
   const force = process.argv.includes("--force");
@@ -361,7 +363,7 @@ async function main(): Promise<void> {
       if (!force && existsSync(outPath) && statSync(outPath).mtimeMs >= statSync(src).mtimeMs) {
         outBytes = statSync(outPath).size;
       } else {
-        const res = packGlb(src, outPath, maxPx);
+        const res = packGlb(src, outPath, maxPx, part.vehicle ? lod : undefined);
         inBytes = res.inBytes;
         outBytes = res.outBytes;
       }

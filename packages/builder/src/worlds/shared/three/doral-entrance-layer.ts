@@ -299,7 +299,7 @@ export class DoralEntranceLayer {
     const palm = spec.part.includes("palm"), vehicle = VEHICLE_PART.test(spec.part);
     // Keep fine carving for a close look. A whole row shares its nearest tree's level.
     const near = palm ? 4 : spec.part === "doral-arrival-houses" ? 36 : 17;
-    const mid = palm ? 12 : vehicle ? 18 : spec.part === "doral-hedge" ? 28 : 74;
+    const mid = palm ? 12 : vehicle ? 42 : spec.part === "doral-hedge" ? 28 : 74;
     let want: DoralLod = effective <= Math.min(spec.nearDist, near) + (prev === "near" ? HYSTERESIS_M : 0) ? "near"
       : effective <= Math.min(spec.midDist, mid) + (prev === "mid" ? HYSTERESIS_M : 0) ? "mid" : "far";
     if (this.isPhone && spec.phoneMaxLod && LOD_RANK[want] > LOD_RANK[spec.phoneMaxLod]) want = spec.phoneMaxLod;

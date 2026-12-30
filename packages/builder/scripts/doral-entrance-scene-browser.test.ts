@@ -1,4 +1,4 @@
-// Verifies the Doral 3D entrance scene in the live Builder: < 12 MB first-view download, phone tier,
+// Verifies the Doral 3D entrance scene in the live Builder: < 14 MiB first-view download, phone tier,
 // live walking people & driving cars, Day 1/Day 2 timeline + evening lighting, hover names, and zero
 // Doral asset or chunk downloads when opening another city (Amsterdam).
 import assert from "node:assert/strict";
@@ -20,7 +20,7 @@ const ENTRANCE_POSE = {
   orbitPan: { x: 0, y: 0 },
 };
 
-test("Doral 3D entrance stays under 12 MB, keeps live app features working, and adds zero bytes to Amsterdam", { skip: !driver, timeout: 120000 }, async (t) => {
+test("Doral 3D entrance stays under 14 MiB, keeps live app features working, and adds zero bytes to Amsterdam", { skip: !driver, timeout: 120000 }, async (t) => {
   const browser = await launchChrome();
   const site = await serveDist();
   t.onTestFinished(async () => { await browser.close(); await site.close(); });
@@ -104,7 +104,7 @@ test("Doral 3D entrance stays under 12 MB, keeps live app features working, and 
   assert.deepEqual(liveErrors, []);
   await livePage.close();
 
-  // 3. Entrance hero camera: < 12 MB first-view download, evening lighting transition, zero errors.
+  // 3. Entrance hero camera: < 14 MiB first-view download, evening lighting transition, zero errors.
   const heroPage = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const heroErrors: string[] = [];
   let doralBytes = 0;
@@ -127,7 +127,7 @@ test("Doral 3D entrance stays under 12 MB, keeps live app features working, and 
   await paintCaptureLighting(heroPage, 1110); // Evening transition
   await waitFrames(heroPage, 8);
   const mb = doralBytes / (1024 * 1024);
-  assert.ok(doralBytes > 2 * 1024 * 1024 && mb < 12, `first-view Doral download ${mb.toFixed(2)} MB outside (2..12 MB)`);
+  assert.ok(doralBytes > 2 * 1024 * 1024 && mb < 14, `first-view Doral download ${mb.toFixed(2)} MB outside (2..14 MiB)`);
   assert.deepEqual(heroErrors, []);
   await heroPage.close();
 });

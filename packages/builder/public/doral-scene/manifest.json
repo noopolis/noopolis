@@ -6,8 +6,8 @@
     "ibl": "miami-sky-light.bin",
     "iblBytes": 196608
   },
-  "firstViewBytes": 6724878,
-  "totalBytes": 40149226,
+  "firstViewBytes": 10220290,
+  "totalBytes": 47192018,
   "parts": {
     "doral-arrival-houses": {
       "firstView": "mid",
@@ -254,72 +254,87 @@
       }
     },
     "limousine": {
-      "firstView": "far",
+      "firstView": "mid",
       "lods": {
         "near": {
           "file": "limousine-near.glb",
-          "bytes": 710312
+          "bytes": 565500
         },
         "mid": {
           "file": "limousine-mid.glb",
-          "bytes": 351936
+          "bytes": 517676
         },
         "far": {
           "file": "limousine-far.glb",
-          "bytes": 115852
+          "bytes": 509188
         }
       }
     },
     "escort-suv": {
-      "firstView": "far",
+      "firstView": "mid",
       "lods": {
         "near": {
           "file": "escort-suv-near.glb",
-          "bytes": 572632
+          "bytes": 477140
         },
         "mid": {
           "file": "escort-suv-mid.glb",
-          "bytes": 296216
+          "bytes": 431416
         },
         "far": {
           "file": "escort-suv-far.glb",
-          "bytes": 111624
+          "bytes": 425784
         }
       }
     },
     "sedan-black": {
+      "firstView": "mid",
       "lods": {
+        "near": {
+          "file": "sedan-black-near.glb",
+          "bytes": 1534996
+        },
         "mid": {
           "file": "sedan-black-mid.glb",
-          "bytes": 873392
+          "bytes": 1484188
         },
         "far": {
           "file": "sedan-black-far.glb",
-          "bytes": 407184
+          "bytes": 1449780
         }
       }
     },
     "suv-black": {
+      "firstView": "mid",
       "lods": {
+        "near": {
+          "file": "suv-black-near.glb",
+          "bytes": 858660
+        },
         "mid": {
           "file": "suv-black-mid.glb",
-          "bytes": 237976
+          "bytes": 756004
         },
         "far": {
           "file": "suv-black-far.glb",
-          "bytes": 106504
+          "bytes": 631032
         }
       }
     },
     "golf-cart": {
+      "firstView": "mid",
       "lods": {
+        "near": {
+          "file": "golf-cart-near.glb",
+          "bytes": 552712
+        },
         "mid": {
           "file": "golf-cart-mid.glb",
-          "bytes": 307740
+          "bytes": 533604
         },
         "far": {
           "file": "golf-cart-far.glb",
-          "bytes": 117684
+          "bytes": 524164
         }
       }
     },

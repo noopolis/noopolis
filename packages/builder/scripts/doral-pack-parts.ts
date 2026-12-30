@@ -3,6 +3,7 @@ export type LodKey = "near" | "mid" | "far";
 export interface PartSpec {
   readonly id: string;
   readonly firstView?: LodKey;
+  readonly vehicle?: boolean;
   readonly nearMaxPx?: number;
   readonly midMaxPx?: number;
   readonly farMaxPx?: number;
@@ -43,16 +44,12 @@ export const PARTS: readonly PartSpec[] = [
     files: { near: "royal-palm-f/royal-palm-f-near.glb", mid: "royal-palm-f/royal-palm-f-mid.glb", far: "royal-palm-f/royal-palm-f-far.glb" } },
   { id: "date-palm", firstView: "mid", nearMaxPx: 256, midMaxPx: 256, farMaxPx: 128,
     files: { near: "date-palm/date-palm-near.glb", mid: "date-palm/date-palm-mid.glb", far: "date-palm/date-palm-far.glb" } },
-  { id: "limousine", firstView: "mid", nearMaxPx: 512, midMaxPx: 256, farMaxPx: 128,
-    files: { near: "limousine/limousine-near.glb", mid: "limousine/limousine-middle.glb", far: "limousine/limousine-far.glb" } },
-  { id: "escort-suv", firstView: "mid", nearMaxPx: 512, midMaxPx: 256, farMaxPx: 128,
-    files: { near: "escort-suv/escort-suv-near.glb", mid: "escort-suv/escort-suv-middle.glb", far: "escort-suv/escort-suv-far.glb" } },
-  { id: "sedan-black", nearMaxPx: 512, midMaxPx: 256, farMaxPx: 128,
-    files: { mid: "sedan-black/sedan-black-middle.glb", far: "sedan-black/sedan-black-far.glb" } },
-  { id: "suv-black", nearMaxPx: 512, midMaxPx: 256, farMaxPx: 128,
-    files: { mid: "suv-black/suv-black-middle.glb", far: "suv-black/suv-black-far.glb" } },
-  { id: "golf-cart", nearMaxPx: 512, midMaxPx: 256, farMaxPx: 128,
-    files: { mid: "golf-cart/golf-cart-middle.glb", far: "golf-cart/golf-cart-far.glb" } },
+  // Every range starts from the complete body, with the same materials and texture resolution.
+  ...["limousine", "escort-suv", "sedan-black", "suv-black", "golf-cart"].map((id): PartSpec => {
+    const source = `${id}/${id}-near.glb`;
+    return { id, vehicle: true, firstView: "mid", nearMaxPx: 256, midMaxPx: 256, farMaxPx: 256,
+      files: { near: source, mid: source, far: source } };
+  }),
   { id: "press-van", nearMaxPx: 512, midMaxPx: 256, farMaxPx: 128,
     files: { mid: "press-van/press-van-middle.glb", far: "press-van/press-van-far.glb" } },
   { id: "miami-sky", firstView: "far", farMaxPx: 512,

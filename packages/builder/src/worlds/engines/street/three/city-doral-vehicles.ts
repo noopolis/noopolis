@@ -106,7 +106,7 @@ export function drawSecretServiceSuv(sink: BackdropSink, cx: number, y0: number,
   }, cx, y0, cz, yaw);
 }
 
-/** Miami-Dade / Secret Service black-and-white Police Interceptor Cruiser with push bumper and red/blue lightbar. */
+/** Miami-Dade / Secret Service black-and-white Police Cruiser with push bumper and red/blue lightbar. */
 export function drawPoliceCruiser(sink: BackdropSink, cx: number, y0: number, cz: number, yaw: number): void {
   appendLocalVehicle(sink, (v) => {
     carBody(v, CRUISER_SHAPE, POLICE_NAVY);
@@ -138,7 +138,7 @@ export function drawPoliceMotorcycle(sink: BackdropSink, cx: number, y0: number,
   }, cx, y0, cz, yaw);
 }
 
-/** Black VIP Delegation Sprinter Van (5.9 m) with sloped bonnet, tinted panoramic cabin, and gold trim. */
+/** Black VIP Delegation Passenger Van (5.9 m) with sloped bonnet, tinted panoramic cabin, and gold trim. */
 export function drawVipVan(sink: BackdropSink, cx: number, y0: number, cz: number, yaw: number): void {
   appendLocalVehicle(sink, (v) => {
     carBody(v, VAN_SHAPE, OBSIDIAN);
@@ -194,8 +194,8 @@ export function drawRescueAmbulance(sink: BackdropSink, cx: number, y0: number, 
   }, cx, y0, cz, yaw);
 }
 
-/** VIP Marine One Helicopter (VH-3D / VH-92, dark Marine green with white top) on the Blue Monster LZ. */
-export function drawMarineOneHelicopter(sink: BackdropSink, cx: number, y0: number, cz: number, yaw: number): void {
+/** VIP Helicopter (dark green with white top) on the Blue Monster LZ. */
+export function drawVipHelicopter(sink: BackdropSink, cx: number, y0: number, cz: number, yaw: number): void {
   appendLocalVehicle(sink, (v) => {
     for (const side of [-1, 1]) wheel(v, u(1.2), u(0.35), side * u(1.5), u(0.35), u(0.24));
     v.box(u(5.0), 0, 0, u(0.55), u(0.55), u(0.35), TYRE);
