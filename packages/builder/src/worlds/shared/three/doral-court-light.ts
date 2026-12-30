@@ -7,7 +7,7 @@ export const WALL_ILLUMINATION = `vec3 nightWall(vec3 paint) {
   return paint * vec3(${WALL_SKY.join(", ")});
 }`;
 
-export const COURT_SKY = DORAL_FILM_GLSL + WALL_ILLUMINATION;
+export const COURT_SKY = DORAL_FILM_GLSL + WALL_ILLUMINATION + "\n";
 
 export const COURT_OUTPUT = `
   if (uDoralNight > .08) {

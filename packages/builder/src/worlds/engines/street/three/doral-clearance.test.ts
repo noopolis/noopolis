@@ -6,7 +6,9 @@ import { basins, DORAL_PLACEMENTS, parkingSlotHash } from "../../../shared/three
 import { cityMap } from "../layout/city-map-data.ts";
 import { useMeasuredDoral } from "../layout/doral-venue-test-support.ts";
 import { DetailIndex } from "./city-detail-index.ts";
-import { LAYERS } from "./city-ground-layers.ts";
+import { drawGroundWays } from "./city-ground-ways.ts";
+import { loadDoralDrawing } from "./doral-parts.ts";
+import { groundPalette, LAYERS } from "./city-ground-layers.ts";
 import { BackdropSink, GroundSink } from "./city-backdrop-sink.ts";
 import { CHECKPOINTS, NETS, PINS, drawDoralDetail } from "./city-doral-detail.ts";
 import { lagoonRoad } from "./doral-lagoon.ts";
@@ -189,14 +191,13 @@ test("the approach to the bridge carries the full convoy and all four nets have 
   }
 });
 
-test("every survey lamp and palm clears both marked lanes by half a metre", () => {
+test("every survey lamp and palm clears both marked lanes by half a metre", async () => {
   useMeasuredDoral();
   const map = cityMap("doral"), ground = new GroundSink(LAYERS), quads = vi.spyOn(ground, "quad");
-  for (const way of map.ways) {
-    if (way.kind !== "service") continue;
-    const { half, y } = wayProfile(way, map.city);
-    lagoonRoad(ground, way.points, half, y, [.55, .55, .54]);
-  }
+  await loadDoralDrawing(map.city);
+  const approach = map.ways.filter(way => way.points.some(([x, z]) => x === -109.8 && z === 15.1));
+  expect(approach).toHaveLength(1);
+  drawGroundWays(ground, new DetailIndex(map), approach, () => undefined, groundPalette(map.city), map);
   const lanes = quads.mock.calls.filter(([, , , , , , surface]) => Math.floor(surface) === 8)
     .map(([, a, b, c, d], i) => shape(`paving ${i}`, "bridge", [[a, b, c, d].map(([x, , z]) => metres([x, z]))]));
   expect(lanes.length).toBeGreaterThan(20);
@@ -205,7 +206,7 @@ test("every survey lamp and palm clears both marked lanes by half a metre", () =
   const hits: number[][] = [];
   for (const item of fixed) {
     const [x, z] = item, p = metres([x! / 10, z! / 10]);
-    const object = shape("lamp or palm", "outside", [disc(p, .50 + (item.length === 2 ? .13 : .24))]);
+    const object = shape("lamp or palm", "outside", [disc(p, .50 + (item.length === 2 ? .13 : Math.max(.24, item[3]! * .0045)))]);
     if (lanes.some(lane => overlaps(lane, object))) hits.push([x! / 10, z! / 10]);
   }
   expect(hits).toEqual([]);

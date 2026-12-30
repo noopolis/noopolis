@@ -244,12 +244,12 @@ function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt
   map?: CityMap, adj?: WayAdjustment): void {
   const wayIndex = detail.map.ways.indexOf(way);
   const profile = wayProfile(way, detail.map.city), look = resolvedWayLook(wayIndex, way.kind, palette, streetIndex(detail.map.city)?.waySurfaces), { half, y } = profile;
-  const drawn = drawnPoints(detail.map.ways, way), line = way.kind === "pedestrian" ? lineOf(drawn).points : [...drawn];
-  const approaches = way.kind === "service" && doralDrawing(detail.map.city)?.lagoonRoad(sink, line, half, y, look.color);
+  const approaches = way.kind === "service" && doralDrawing(detail.map.city)?.lagoonRoad(sink, way.points, half, y, look.color);
   if (approaches) {
     for (const points of approaches) carriageway(sink, detail, { ...way, points }, coverAt, palette, map);
     return;
   }
+  const drawn = drawnPoints(detail.map.ways, way), line = way.kind === "pedestrian" ? lineOf(drawn).points : [...drawn];
   if (line.length < 2) return;
   const bridge = !!(way.flags & WAY_BRIDGE);
   if (way.name && way.name === cityStreetscape(detail.map.city)?.paintedStreet) {
