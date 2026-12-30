@@ -383,3 +383,15 @@ export function sampleSmoothedLaneCurve(
   const ax = points[lo * 2]!, az = points[lo * 2 + 1]!, bx = points[(lo + 1) * 2]!, bz = points[(lo + 1) * 2 + 1]!;
   return [ax + (bx - ax) * t, ROAD_Y, az + (bz - az) * t, headings[lo]! + wrapAngle(headings[lo + 1]! - headings[lo]!) * t];
 }
+
+/** Where a car is drawn a share `f` of the way between two steps: round a corner on a curve, so it goes where it points. */
+export function betweenSteps(car: Readonly<Record<"prevX" | "prevZ" | "prevCos" | "prevSin" | "x" | "z" | "cos" | "sin", number>>, f: number): readonly [x: number, z: number, heading: number] {
+  const { prevX, prevZ, prevCos, prevSin, cos, sin } = car, dx = car.x - prevX, dz = car.z - prevZ, far = Math.hypot(dx, dz), turn = prevCos * cos + prevSin * sin;
+  if (turn > .985 || turn < -.85 || dx * prevCos + dz * prevSin < -.2 * far || dx * cos + dz * sin < -.8 * far || far < 1e-3) {
+    const flip = turn < -.85 ? -1 : 1;
+    return [prevX + dx * f, prevZ + dz * f, Math.atan2(prevSin * flip + (sin - prevSin * flip) * f, prevCos * flip + (cos - prevCos * flip) * f)];
+  }
+  // A tight curve, so it does not swing out into what stands beside the corner.
+  const g = 1 - f, pull = far * .3, a = pull * f * g * g, b = -pull * f * f * g, on = f * f * (3 - 2 * f), va = pull * g * (1 - 3 * f), vb = pull * f * (3 * f - 2), v = 6 * f * g;
+  return [prevX + dx * on + prevCos * a + cos * b, prevZ + dz * on + prevSin * a + sin * b, Math.atan2(dz * v + prevSin * va + sin * vb, dx * v + prevCos * va + cos * vb)];
+}

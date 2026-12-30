@@ -10,6 +10,7 @@ import { placeRiders } from "./street-cycle-riders.ts";
 import { buildLaneOffsetLookup } from "./street-road-trail.ts";
 import { buildRoadRoom, type RoadRoom } from "./street-road-room.ts";
 import { SIM_STEP, type RoadDrivers } from "./street-car-following.ts";
+import { readBusLines, type BusLine } from "./street-bus-lines.ts";
 import { prepareRoadTransit, type RoadTrafficPose } from "./street-bus-traffic.ts";
 import { CROWD_CLOCK_SECONDS } from "./street-walk-pace.ts";
 import {
@@ -58,7 +59,7 @@ export interface ViewRoadTraffic {
   readonly driveSide: "left" | "right"; readonly signals: readonly ViewSignalSpec[]; readonly places: readonly ViewParkedPlace[];
   readonly routes: readonly ViewRoadRoute[]; readonly totalRouteLength: number;
   readonly laneOffsetAt?: (x: number, z: number, heading: number, fallbackScale: number) => number;
-  readonly roomAt?: RoadRoom | undefined;
+  readonly roomAt?: RoadRoom | undefined; readonly busRoomAt?: RoadRoom | undefined; readonly busLines?: ReadonlyMap<string, BusLine> | undefined;
 }
 
 const ROAD_MODES = new Set(["car", "drive", "van", "taxi"]);
@@ -91,8 +92,8 @@ export function buildSessionRoadTraffic(meta: SessionTrafficInput | null | undef
     heading: sig.heading, cycleTicks: sig.cycleTicks, openTicks: sig.openTicks, offsetTicks: sig.offsetTicks,
   }));
   const places: ViewParkedPlace[] = rawPlaces.map((p) => ({ id: p.id, kind: p.kind, at: [p.at[0], p.at[2]], spots: p.spots.map((s) => [s[0], s[1] ?? ROAD_Y, s[2], s[3]] as const) }));
-  const laneOffsetAt = buildLaneOffsetLookup(meta.road), roomAt = buildRoadRoom(meta.road, driveSide);
-  const view: ViewRoadTraffic = { driveSide, signals, places, routes, totalRouteLength: totalLength, ...(laneOffsetAt ? { laneOffsetAt } : {}), roomAt };
+  const laneOffsetAt = buildLaneOffsetLookup(meta.road), roomAt = buildRoadRoom(meta.road, driveSide), busRoomAt = buildRoadRoom(meta.road, driveSide, true) ?? roomAt, busLines = meta.road?.busLines ? readBusLines(meta.road.busLines) : undefined;
+  const view: ViewRoadTraffic = { driveSide, signals, places, routes, totalRouteLength: totalLength, ...(laneOffsetAt ? { laneOffsetAt } : {}), roomAt, busRoomAt, busLines };
   viewRoadMeta.set(view, { road: meta.road, driveSide });
   return view;
 }
@@ -294,7 +295,7 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
       motion.set(id, { x, z, tick: renderTick, vx, vz });
       recSpeed.set(p, Math.max(0, Math.min(8, vx * Math.cos(h) + vz * Math.sin(h))));
     }
-    const transit = prepareRoadTransit(base, drivers, view.driveSide, renderTick, snapshot.sessionTick ?? renderTick, pace, snapshot.tickSeconds ?? 1, scale, reset, view.roomAt);
+    const transit = prepareRoadTransit(base, drivers, view.driveSide, renderTick, snapshot.sessionTick ?? renderTick, pace, snapshot.tickSeconds ?? 1, scale, reset, view.busRoomAt, view.busLines);
     const targetTick = renderTick <= 0 ? 0 : Math.ceil(renderTick / SIM_STEP - 1e-9) * SIM_STEP;
     const warm: FlowWarmUp = {
       jumped: snapshot.jumped || modeChanged, room: view.roomAt,
