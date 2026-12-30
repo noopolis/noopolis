@@ -8,6 +8,7 @@ import { worldToBirHakeimLocal } from "../layout/paris-bir-hakeim-track.ts";
 import { hallOpen } from "../three/station-place-glb.ts";
 import { lightStations } from "../three/berlin-station-models.ts";
 import { birHakeimHall, type BirHakeimFrame } from "../three/station-place-paris.ts";
+import { clearStationScreenCaches } from "../three/station-screens-kit.ts";
 
 export { hallOpen };
 
@@ -19,6 +20,12 @@ function inHall(hall: BirHakeimFrame, item: TrafficInstance, low: number, high: 
   if (h < low || h > high) return false;
   const [s, t] = worldToBirHakeimLocal(hall, item.at[0]!, item.at[2]!);
   return Math.abs(s) < BIR_HAKEIM_PLAN.half && Math.abs(t) < BIR_HAKEIM_PLAN.wall;
+}
+
+/** Skips live station boards and clears cached board meshes when resting at automatic whole-city overview. */
+export function overviewBoards(overview: boolean, build: () => TrafficInstance[]): TrafficInstance[] {
+  if (overview) { clearStationScreenCaches(); return []; }
+  return build();
 }
 
 /** The live boards to draw: those in the hall come and go with it. */

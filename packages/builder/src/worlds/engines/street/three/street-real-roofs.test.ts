@@ -76,3 +76,30 @@ it("keeps scene monuments visible while streamed roofs refine and hides them via
   expect(scene.mesh.backdrop?.refines).toBeUndefined();
   expect(span.hidden).toBe(true);
 });
+
+it("drops the unroofed plain backdrop after onRefined when plainBackdrop factory exists and rebuilds it on Current", async () => {
+  vi.stubGlobal("location", { search: "" });
+  read.mockResolvedValueOnce({} as unknown);
+  const plainTiles = { left: 0, near: 0, width: 10, depth: 10, levels: [] };
+  const roofTiles = { left: 0, near: 0, width: 10, depth: 10, levels: [] };
+  const plain = { tiles: plainTiles, reach: 10, land: new Float32Array(0), buildingsOf: () => [] };
+  const rebuiltPlain = { tiles: plainTiles, reach: 10, land: new Float32Array(0), buildingsOf: () => [] };
+  const roofed = { tiles: roofTiles, reach: 10, land: new Float32Array(0), buildingsOf: () => [] };
+  const plainBackdrop = vi.fn(() => rebuiltPlain);
+  const scene = {
+    mesh: { backdrop: plain, culledSpans: [] },
+    plainBackdrop,
+    *roofed() { yield; return roofed; },
+  } as unknown as RoofedScene;
+  const roofs = realRoofs("berlin");
+  expect(await roofs.dress(scene)).toBe(true);
+  scene.mesh.backdrop?.onRefined?.();
+  // Approach after refinement must not re-fetch roofs.
+  roofs.approach(scene, {} as HTMLCanvasElement, 18, new AbortController().signal, vi.fn());
+  expect(read).toHaveBeenCalledTimes(1);
+  // Switching back to Current rebuilds plain backdrop through plainBackdrop instead of retaining the old one.
+  pinLook("current");
+  expect(await roofs.dress(scene)).toBe(true);
+  expect(plainBackdrop).toHaveBeenCalledTimes(1);
+  expect(scene.mesh.backdrop).toBe(rebuiltPlain);
+});

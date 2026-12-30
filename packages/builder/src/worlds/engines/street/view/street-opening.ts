@@ -1,6 +1,6 @@
 import { openingDaylight, sceneLayout, type Society } from "@noopolis/model";
 import { placeBounds, streetNavigation } from "../../../shared/layout/index.ts";
-import { bodyCrowns, cutawayBuilder, preloadAmsterdamStreetAssets, preloadStreetKit, qualityProfile, releaseAmsterdamStreetAssets, renderRatio, robotBodyFrame, type WarmHints } from "../../../shared/three/index.ts";
+import { bodyCrowns, cutawayBuilder, preloadAmsterdamStreetAssets, preloadStreetKit, qualityProfile, releaseAmsterdamStreetAssets, releaseDetailLooks, renderRatio, robotBodyFrame, type WarmHints } from "../../../shared/three/index.ts";
 import { chosenLook, liveBodyLooks, renderLook, type WorkSteps } from "../../../core/index.ts";
 import { releaseCityMaps } from "../layout/city-map-data.ts";
 import { releaseMapLayout } from "../layout/city-map-layout.ts";
@@ -91,6 +91,7 @@ export function releaseCityData(keepCity?: string): void {
   releaseSurvey(keepCity);
   releaseStreetTiles(keepCity);
   releasePhotoFacades(keepCity);
+  releaseDetailLooks(false);
   if (keepCity !== "amsterdam") releaseAmsterdamStreetAssets();
 }
 

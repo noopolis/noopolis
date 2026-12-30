@@ -4,6 +4,7 @@ import { cityMesh } from "../../../shared/three/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { cityStationScreenInstances } from "./station-screens-cities.ts";
 import { clearStationScreenCaches, createScreenCache } from "./station-screens-kit.ts";
+import { overviewBoards } from "../view/station-hall-light.ts";
 
 test("createScreenCache bounds LRU entries across ticks and clears on city switch", () => {
   const cache = createScreenCache(160);
@@ -37,4 +38,16 @@ test("a second frame at the same second reuses every board of the city", () => {
     assert.equal(rebuilt.length, 0, `${cityId} rebuilt ${rebuilt.length} of ${second.length} boards`);
   }
   clearStationScreenCaches();
+});
+
+test("overviewBoards skips building and clears cached station screen meshes at automatic overview", () => {
+  const cache = createScreenCache(16);
+  cache.getOrBuild("berlin-clk::1", () => cityMesh());
+  assert.equal(cache.size(), 1);
+  let built = 0;
+  assert.deepEqual(overviewBoards(true, () => { built++; return []; }), []);
+  assert.equal(built, 0, "automatic overview must not build station board meshes");
+  assert.equal(cache.size(), 0, "automatic overview must clear cached station board meshes");
+  overviewBoards(false, () => { built++; return []; });
+  assert.equal(built, 1, "near views still build station board meshes");
 });

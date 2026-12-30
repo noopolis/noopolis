@@ -11,6 +11,7 @@ import { findCityById } from "../layout/city-registry.ts";
 export interface RoofedScene {
   mesh: CityMesh;
   roofed?: ((file: RealRoofsFile) => WorkSteps<Backdrop>) | undefined;
+  plainBackdrop?: (() => Backdrop) | undefined;
   /** The scene's own places that this backdrop draws, by the first vertex of each in the scene's mesh. */
   monuments?: ReadonlySet<number> | undefined;
 }
@@ -31,25 +32,29 @@ export interface RealRoofs {
 
 export function realRoofs(cityId: string): RealRoofs {
   const known = !!findCityById(cityId)?.definition.map.roofFaces;
-  let file: Promise<RealRoofsFile | undefined> | undefined, plain: Backdrop | undefined, asked = false;
+  let file: Promise<RealRoofsFile | undefined> | undefined, plain: Backdrop | undefined, asked = false, dressed = false;
   const load = (): Promise<RealRoofsFile | undefined> | undefined =>
     // Without its file (offline, a lost connection) the scene keeps the roofs of the other looks.
     known && renderLook() === "detailed" ? file ??= loadCityRoofFaces(cityId).catch(() => undefined) : undefined;
   function* put(scene: RoofedScene, faces: RealRoofsFile | undefined): WorkSteps<boolean> {
     if (!faces || renderLook() !== "detailed") {
       file = undefined; asked = false;
-      if (!plain) return false;
-      [scene.mesh.backdrop, plain] = [plain, undefined];
+      if (!dressed && !plain) return false;
+      const restored = plain ?? scene.plainBackdrop?.();
+      plain = undefined; dressed = false;
+      if (!restored) return false;
+      scene.mesh.backdrop = restored;
       leaveOut(scene, false);
       return true;
     }
-    if (plain || !scene.mesh.backdrop || !scene.roofed) return false;
+    if (dressed || !scene.mesh.backdrop || !scene.roofed) return false;
     const roofed = yield* scene.roofed(faces);
     file = undefined;
     const stream = !chosenLook();
     if (stream) while (roofed.tiles.prepare && !roofed.tiles.prepare()) yield;
     // The look may have changed on the way, or another call may have put the roofs on.
-    if (plain || renderLook() !== "detailed") return false;
+    if (dressed || renderLook() !== "detailed") return false;
+    dressed = true;
     plain = scene.mesh.backdrop;
     if (stream) {
       const refined = {
@@ -58,11 +63,13 @@ export function realRoofs(cityId: string): RealRoofs {
         onRefined: () => {
           delete (refined as { refines?: typeof plain.tiles }).refines;
           delete (refined as { onRefined?: () => void }).onRefined;
-          if (plain && renderLook() === "detailed") leaveOut(scene, true);
+          if (scene.plainBackdrop) plain = undefined;
+          if (dressed && renderLook() === "detailed") leaveOut(scene, true);
         },
       };
       scene.mesh.backdrop = refined;
     } else {
+      if (scene.plainBackdrop) plain = undefined;
       scene.mesh.backdrop = roofed;
       leaveOut(scene, true);
     }
@@ -71,11 +78,11 @@ export function realRoofs(cityId: string): RealRoofs {
   return {
     load,
     approach(scene, canvas, view, signal, draw) {
-      if (!known || asked || plain || !scene.roofed || chosenLook()) return;
+      if (!known || asked || dressed || !scene.roofed || chosenLook()) return;
       const near = zoomDetail(canvas, view) > 0;
       if (!near && (phoneTier() || qualityProfile().tier === "low")) return;
       asked = true;
-      signal.addEventListener("abort", () => { plain = undefined; file = undefined; asked = false; }, { once: true });
+      signal.addEventListener("abort", () => { plain = undefined; file = undefined; asked = false; dressed = false; }, { once: true });
       const start = () => {
         if (signal.aborted || chosenLook()) { asked = false; return; }
         void this.dress(scene).then(changed => { if (changed && !signal.aborted) draw(); });
