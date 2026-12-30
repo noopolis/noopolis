@@ -70,3 +70,20 @@ test("a small tree wholly under a higher crown goes with the bushes, one beside 
   field.places!();
   expect(field.cells.map((cell) => [cell.underCrowns ?? false, ...cell.trees])).toEqual([[true, 3], [false, 2, 4]]);
 });
+
+test("only bushes deep under a much taller crown are marked underCrowns, not ones at the outer rim", () => {
+  const field = yardLook(map)!.withTileYards(map, base, cityYardTreeField);
+  // Tree at (-90, 30.1), height 12 m (5 u), width 0.8 -> crown radius ~2 u; rim bush at 1.6 u must stay open, core bush at 0.3 u is covered.
+  const canopy: YardTree = { at: [-90, 30.1], kind: "elm", heightM: 12, widthRatio: 0.8 };
+  const core: YardShrub = { ...shrubs[0]!, at: [-89.7, 30.1] };
+  const rim: YardShrub = { ...shrubs[0]!, at: [-88.4, 30.1] };
+  provideStreetTile("amsterdam", 0, 0, { y: encodeYardPlants({ trees: [canopy], shrubs: [core, rim] }, -100, 0) });
+  field.places!();
+  expect(field.cells.filter((cell) => cell.own).map((cell) => [cell.underCrowns ?? false, ...cell.trees])).toEqual([[true, 3], [false, 4]]);
+});
+
+test("tiled yards keep aerial tree mesh limits bounded on computers and phones", () => {
+  const field = yardLook(map)!.withTileYards(map, base, cityYardTreeField);
+  expect(field.limitFromAbove ?? 128).toBeLessThanOrEqual(128);
+  expect(field.phoneLimitFromAbove ?? 128).toBeLessThanOrEqual(64);
+});

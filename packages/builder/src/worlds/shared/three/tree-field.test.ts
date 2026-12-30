@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { afterEach, test } from "vitest";
+import { pinQuality } from "../../core/index.ts";
 import type { AxisView } from "../layout/index.ts";
 import { loadTreeAsset, treeAssetsPending, treeAssetVersion } from "./tree-assets.ts";
 import { TreeDraws } from "./tree-draws.ts";
 import { cellBand, pickTrees, TREE_CARD, TREE_LIMIT, type TreeSource } from "./tree-field.ts";
 import { trafficInstanceFloats } from "./shader-chunks.ts";
+
+afterEach(() => pinQuality(null));
 
 const view = (scale: number): AxisView => ({ right: [1, 0, 0], down: [0, 0, 1], front: [0, 1, 0], scale, ox: 100, oy: 100, w: 200, h: 200 });
 
@@ -149,4 +152,46 @@ test("the visibility cache preserves past picks and responds to a changing far p
   assert.equal(second.groups.length, 0);
   assert.equal(pickTrees(source, at(55), new Set(), 100, first), first);
   assert.equal(pickTrees(source, at(10), new Set(), 100, second), second);
+});
+
+test("plants under crowns stay in winter and fade smoothly over altitude in summer without jumping at 60 m", () => {
+  const mesh = new Float32Array(18), stride = trafficInstanceFloats;
+  const source: TreeSource = {
+    cells: [{ box: [-5, 5, -5, 5], floor: 0, ceiling: 1, trees: [0], own: [52, 5], underCrowns: true }],
+    count: 1, stride, model: () => mesh,
+    instances: () => new Float32Array(stride),
+  };
+  const aerial = (metres: number): AxisView => ({
+    right: [1, 0, 0], down: [0, -0.45 / Math.hypot(1, 0.45), 1 / Math.hypot(1, 0.45)],
+    front: [0, 1 / Math.hypot(1, 0.45), 0.45 / Math.hypot(1, 0.45)],
+    scale: 30, ox: 640, oy: 360, w: 1280, h: 720,
+    perspective: { eye: [0, metres / 2.4, metres * 0.45 / 2.4], focal: 848, near: 0.1, far: 400 },
+  });
+  // Winter (day 20): covered bushes stay at full coverage all the way from 50 m to 80 m.
+  for (const m of [50, 60, 61, 80]) {
+    const picked = pickTrees(source, aerial(m), new Set(), 20, null, 500);
+    assert.equal(picked.groups.length, 1, `winter ${m}m must stay`);
+    assert.equal(picked.groups[0]!.coverage![0], 16, `winter ${m}m full coverage`);
+  }
+  // Summer (day 170): smooth fade from 50 m to 80 m, at most 2/16 change per metre, reaching 0 above band.
+  const shares: number[] = [];
+  for (let m = 50; m <= 80; m++) {
+    const picked = pickTrees(source, aerial(m), new Set(), 170, null, 500);
+    shares.push(picked.groups.length ? picked.groups[0]!.coverage![0]! : 0);
+  }
+  assert.ok(shares[0]! >= 12, `50m starts mostly visible (${shares[0]})`);
+  assert.equal(shares.at(-1), 0, "80m fully culled");
+  for (let i = 1; i < shares.length; i++) {
+    const drop = shares[i - 1]! - shares[i]!;
+    assert.ok(drop >= 0 && drop <= 2, `1m step ${49 + i}->${50 + i}m jumped by ${drop}`);
+  }
+});
+
+test("phone tier caps aerial tree meshes to the smaller phone limit", () => {
+  const source: TreeSource = { ...field(256), limitFromAbove: 112, phoneLimitFromAbove: 56 };
+  pinQuality("low");
+  const first = pickTrees(source, view(15), new Set(), 200, null, 0);
+  const ready = pickTrees(source, view(15), new Set(), 200, first, 300);
+  const mesh = ready.groups.find((g) => g.model !== TREE_CARD)!;
+  assert.ok(mesh.trees.length <= 56, `phone meshes ${mesh.trees.length} <= 56`);
 });
