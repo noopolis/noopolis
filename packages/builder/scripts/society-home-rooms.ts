@@ -17,9 +17,9 @@ const ACT_ROOM: Readonly<Record<string, HomeRoom>> = {
 /** Resolves a natural destination phrase ("kitchen", "the bathroom", "living") to a canonical home room name. */
 export function resolveHomeRoom(input: string): HomeRoom | undefined {
   const clean = input.trim().toLowerCase().replace(/^the\s+/, "").replace(/\s+/g, " ");
-  if (clean === "kitchen" || clean === "cocina" || clean === "kitchen table" || clean === "dining table") return "kitchen";
+  if (clean === "kitchen" || clean === "cocina" || clean === "kitchen table" || clean === "dining table" || clean === "fridge" || clean === "refrigerator") return "kitchen";
   if (["balcony", "balcony door", "window", "sewing table", "sewing machine", "door", "doorway", "front door", "doormat", "entrance"].includes(clean)) return "living room";
-  if (clean === "living room" || clean === "living" || clean === "sofa") return "living room";
+  if (clean === "living room" || clean === "living" || clean === "sofa" || clean === "desk") return "living room";
   if (clean === "bedroom" || clean === "bed" || clean === "dormitorio") return "bedroom";
   if (clean === "bathroom" || clean === "bath" || clean === "toilet" || clean === "baño") return "bathroom";
   return undefined;
@@ -163,6 +163,38 @@ export function homeRoomPropTargets(room: string | undefined, opts?: PropContext
     if (prop.label === "kettle" && opts?.kettleNote) return [prop.label, ["pour cup", ...actions.filter((a) => a !== "pour cup" && a !== "boil water")]];
     return [prop.label, actions];
   }));
+}
+
+const surfaces = ["desk", "sofa", "bed", "fridge", "table", "sewing table"];
+
+/** Only offer locations that exist in this room. “Here” always means putting an item down locally. */
+export function homeDropTargets(room: string | undefined, props: Readonly<Record<string, readonly string[]>>) {
+  return ["here", ...(room === "living room" ? ["doorway"] : []), ...surfaces.filter(s => Object.hasOwn(props, s))];
+}
+
+/** Normalize physical destinations separately from @handles. Never carry an object to a different room by fiat. */
+export function depositLocation(to: string, home: boolean, room: string | undefined, spot: string | undefined, context?: PropContext) {
+  const name = normProp(to).replace(/^(?:on|at|by|onto|in) (?:the )?/, "");
+  if (!name || /^(?:here|floor|ground)$/.test(name)) return { spot: spot ?? room };
+  const door = /^(?:door|doorway|front door|doormat|mat|landing|outside)$/.test(name);
+  const table = /^(?:table|counter)$/.test(name);
+  if (!home) return door || table ? { spot } : undefined;
+  if (door) return room === "living room" ? { spot: "doorway", at: " at the doorway" }
+    : { error: "Go to the living room to reach the front door first." };
+  if (name === "pantry" || /^in(?:side)? (?:the )?(?:fridge|refrigerator)$/.test(normProp(to))) return { error: "To store groceries, use the kitchen table to unpack groceries." };
+  const surface = ["kitchen table", "dining table", "counter"].includes(name) ? "table"
+    : name === "refrigerator" ? "fridge" : name === "couch" ? "sofa" : name;
+  if (!surfaces.includes(surface)) return undefined;
+  if (!propAvailable(surface, context?.context)) return { error: "There is no " + surface + " here." };
+  const required = homeRoomOf("home", surface);
+  if (!required) return { error: "You cannot put things there." };
+  if (room !== required) return { error: "Go to the " + required + " to reach the " + surface + " first." };
+  return { spot: surface, at: " on the " + surface };
+}
+
+export function looseItemLocation(spot?: string) {
+  if (spot === "doorway") return " at the doorway (take)";
+  return spot && surfaces.includes(spot) ? " on the " + spot + " (take)" : " left here (take)";
 }
 
 const durationSeconds: Record<string, number> = {

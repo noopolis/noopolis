@@ -90,7 +90,7 @@ const COMPACT_DESC: Readonly<Record<string, string>> = {
   leave: "Step outside or get off transit.",
   wait: "Stay quiet/busy (optional 'for': time or event).",
   use: "Use a listed thing/item action with exact names.",
-  hand: "Hand held item to '@name' next to you, or leave down (to:'door').",
+  hand: "Offer held item to '@name' next to you, or put it down (to:'here', 'door', or a nearby surface).",
   take: "Take an offered or left item here.",
 };
 

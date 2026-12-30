@@ -2,7 +2,7 @@
 import { actionChoices, type ActionSetup, type PlaceSetup } from "@noopolis/model";
 import type { DecisionTargets } from "./chat-decision.ts";
 import type { AgentMindSpec } from "./society-bodies.ts";
-import { withinReach } from "./society-home-rooms.ts";
+import { homeDropTargets, withinReach } from "./society-home-rooms.ts";
 import type { AgentState, HeldThing, Left, Offer } from "./society-world-types.ts";
 
 export interface TargetPlace { id: string; setup: PlaceSetup }
@@ -59,7 +59,7 @@ export function decisionTargetsOf(input: TargetsInput): DecisionTargets {
   ];
   const none = (values: string[]): string[] => (values.length ? [...new Set(values)] : ["none"]);
   return {
-    fields: { "go.to": none([...go.spots, ...go.lines, ...go.places]), "use.thing": none(Object.keys(byThing)), "hand.item": none(handable), "hand.to": none(near), "take.item": none(takable) },
+    fields: { "go.to": none([...go.spots, ...go.lines, ...go.places]), "use.thing": none(Object.keys(byThing)), "hand.item": none(handable), "hand.to": none(homeProps ? [...near, ...homeDropTargets(input.room, homeProps)] : near), "take.item": none(takable) },
     dependent: { "use.action": { on: "thing", options: byThing } },
   };
 }

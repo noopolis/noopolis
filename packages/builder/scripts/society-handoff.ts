@@ -1,6 +1,6 @@
 import { findItem, readItemRef, removeItem, type Item } from "@noopolis/model";
 import { collectHold, holdsForAgent, pickShelfItem, resolveShopSection, returnBasketItem } from "./society-shop-browse.ts";
-import { withinReach } from "./society-home-rooms.ts";
+import { depositLocation, withinReach } from "./society-home-rooms.ts";
 import type { World } from "./society-world.ts";
 
 interface HandoffOptions {
@@ -45,20 +45,21 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
           ? " It is hot in the kettle. Use kettle / pour cup first." : "";
         return "You do not hold " + str(params, "item") + "." + hint;
       }
-      if (place && (!toRaw || /^(?:here|door|doorway|front door|doormat|mat|floor|table|counter|landing|outside)$/i.test(toRaw))) {
-        const door = place.kind === "home" && /^(?:door|doorway|front door|doormat|mat|landing|outside)$/i.test(toRaw);
-        const room = world.roomOf(agentId);
-        if (door && room && room !== "living room") return "Go to the living room to reach the front door first.";
+      const home = place?.kind === "home";
+      const location = depositLocation(toRaw, home, world.roomOf(agentId), me().spot, home ? world.propContext(agentId) : undefined);
+      if (place && location) {
+        if (location.error) return location.error;
         const item = { ...held, count: ref.count };
         me().items = removeItem(me().items, held.label, ref.count).items;
-        const dropSpot = door ? "doorway" : me().spot ?? room;
+        world.offers = world.offers.filter(o => o.from !== agentId || o.item.label !== held.label);
+        const dropSpot = location.spot;
         const deposit = { place: place.id, spot: dropSpot, item, transferId };
         world.left = [...world.left, deposit];
         const shown = held.kind === "money" ? held.label + " " + ref.count : held.label;
         world.log("leave-item", { transferId, agent: agentId, place: place.id, ...(dropSpot && { spot: dropSpot }), item: shown, count: item.count });
-        options.acted(agentId, "leaves " + shown + (dropSpot === "doorway" ? " at the doorway of " : " at ") + place.name);
+        options.acted(agentId, "leaves " + shown + (location.at ? location.at + " at " : " at ") + place.name);
         for (const other of world.state.keys()) if (other !== agentId && !world.sleeping(other) && withinReach(deposit, world.placeOf(other)?.id, world.of(other).spot, world.roomOf(other))) options.wake(other, "offered " + shown);
-        return dropSpot === "doorway" ? "You leave " + shown + " at the doorway." : "You leave " + shown + " here.";
+        return "You leave " + shown + (location.at ?? " here") + ".";
       }
       const near = [...world.state.keys()].filter((other) => other !== agentId && world.nextTo(agentId, other));
       if (!near.length) return "Nobody is close enough to hand that to.";

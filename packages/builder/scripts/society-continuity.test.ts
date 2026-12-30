@@ -253,3 +253,39 @@ it("never confirms an unseen listener or private reception to the speaker", () =
   world.of("q").spot = "kitchen";
   expect(speechFeedback(world, "p", "normal")).toContain("Within earshot: Pat.");
 });
+
+it("puts an item on a visible desk once and lets others find and take it in the right room", () => {
+  const { world, spec, view } = errand();
+  const ops = (id: string) => handoffTools({ world, acted() {}, wake() {} }, id, (params, key) => String(Reflect.get(params, key) ?? ""));
+  const item = { id: "a-book", label: "drawing book", kind: "tool", count: 1 } as const;
+  world.addItem("p", item);
+  world.of("p").spot = "kitchen";
+  world.of("q").spot = "living room";
+  expect(world.targets("p").fields["hand.to"]).toContain("fridge");
+  expect(world.targets("p").fields["hand.to"]).not.toContain("desk");
+  expect(ops("p").hand({ to: "desk", item: "book" })).toContain("living room");
+  for (const to of ["pantry", "in the fridge"]) expect(ops("p").hand({ to, item: "book" })).toContain("unpack groceries");
+  expect(world.left).toEqual([]);
+  world.of("p").spot = "sofa";
+  expect(world.targets("p").fields["hand.to"]).toContain("desk");
+  expect(world.targets("p").fields["hand.to"]).not.toContain("sewing table");
+  expect(ops("p").hand({ to: "sewing table", item: "book" })).toContain("no sewing table");
+  expect(ops("p").hand({ to: "@pat", item: "book" })).toContain("hold out");
+  expect(ops("p").hand({ to: "on the desk", item: "book" })).toContain("on the desk");
+  expect(world.of("p").items).toEqual([]);
+  expect(world.offers).toEqual([]);
+  expect(world.left).toMatchObject([{ item, spot: "desk" }]);
+  expect(recentExperience(world, spec.id, view.minute)).toContain("left drawing book at Home (desk)");
+  world.of("q").spot = "bedroom";
+  expect(ops("q").take({ item: "book" })).toContain("Nothing");
+  world.of("q").spot = "living room";
+  const seen = world.wakeInput("q", { posts: [], messages: 0, reach: [] });
+  expect(seen.things.join(" ")).toContain("drawing book on the desk (take)");
+  expect(ops("q").take({ item: "book" })).toContain("You take");
+  expect(world.of("q").items).toEqual([item]);
+  expect(world.left).toEqual([]);
+  expect(ops("p").take({ item: "book" })).toContain("Nothing");
+  expect(world.record.find(e => e.kind === "take")).toMatchObject({
+    spot: "desk", transferId: world.record.find(e => e.kind === "leave-item")?.transferId,
+  });
+});
