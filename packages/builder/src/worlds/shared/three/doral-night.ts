@@ -65,7 +65,7 @@ const DRIVE = `
   vec2 court = (vDoralWorld.xz - vec2(-151.5, -13.5)) * 2.4;
   float porch = 1.0 - smoothstep(4.0, 18.0, length((court + vec2(20.0, 0.0)) * vec2(1.2, 0.68)));
   float lions = 1.0 - smoothstep(2.5, 10.0, length(court));
-  vec3 reflected = mix(vec3(0.12, 0.15, 0.22), vec3(0.50, 0.36, 0.22), max(porch, lions));
+  vec3 reflected = mix(vec3(0.14, 0.145, 0.17), vec3(0.50, 0.36, 0.22), max(porch, lions));
   gl_FragColor.rgb *= mix(vec3(1.0), reflected, nightMix);
 `;
 
@@ -79,11 +79,11 @@ const SKYLINE = `
 // and indirect sky light dominates.
 const LIME = `
   float dusk = (1. - smoothstep(.30, .82, uDoralSunStrength)) * (1. - smoothstep(.04, .72, uDoralNight));
-  gl_FragColor.rgb *= mix(vec3(1.0), vec3(0.67, 0.64, 0.39), dusk);
+  gl_FragColor.rgb *= mix(vec3(1.0), vec3(0.73, 0.66, 0.51), dusk);
 `;
 
 const PLASTER = `
-  gl_FragColor.rgb *= mix(vec3(1.0), vec3(0.065, 0.095, 0.17), smoothstep(0.36, 0.98, uDoralNight));
+  gl_FragColor.rgb *= mix(vec3(1.0), vec3(0.092, 0.094, 0.112), smoothstep(0.36, 0.98, uDoralNight));
 `;
 
 const BASIN = `

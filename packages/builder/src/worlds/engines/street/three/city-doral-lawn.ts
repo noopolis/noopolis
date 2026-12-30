@@ -7,8 +7,9 @@ vec3 courtFinish(vec3 paint,vec2 p){
   float footprint=max(length(dFdx(m)),length(dFdy(m)));
   float fine=(noise(m*114.)-.5)*(1.-smoothstep(.004,.016,footprint));
   float sand=(noise(m*31.)-.5)*(1.-smoothstep(.016,.064,footprint));
+  float grit=(noise(m*15.)-.5)*(1.-smoothstep(.04,.13,footprint));
   if(paint.r>.47)return paint*.92;
-  return paint*(.83+.06*fine+.038*sand);
+  return paint*(.83+.095*fine+.072*sand+.042*grit);
 }
 vec3 bunkerFinish(vec3 sand,vec2 m){
   float along=dot(m,vec2(.8,.6))+.17*sin(m.y*.79)+.035*noise(m*.9);

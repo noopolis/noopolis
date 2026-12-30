@@ -30,7 +30,7 @@ test("trunks and crowns share the same light and unlit surfaces dim separately",
 
 test("the shaded cream finish warms only the plaster at dusk and keeps shop stucco cream", () => {
   const cream = nightFinish("doral-arrival-houses", "house_stucco_shop", "base");
-  expect(cream).toContain("vec3(0.67, 0.64, 0.39)");
+  expect(cream).toContain("vec3(0.73, 0.66, 0.51)");
   expect(cream).toContain("smoothstep(.30, .82, uDoralSunStrength)");
   expect(nightFinish("doral-arrival-houses", "house_frame", "base")).not.toContain("dusk");
   const shop = new MeshStandardMaterial({ name: "House_Stucco_Shop", color: new Color(1, 1, 1) });
