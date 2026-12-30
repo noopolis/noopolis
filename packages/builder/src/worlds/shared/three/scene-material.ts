@@ -72,7 +72,7 @@ export class SceneMaterials {
   private readonly surfaceBlends: RawShaderMaterial[] = []; private usedSurfaces = 0;
   private readonly fadedPool = new FadedMaterialPool();
   private cityDefine: "ANCIENT_ONLY" | "MODERN_ONLY" | null = null;
-  roofTiles: string | undefined; groundPatch: ((source: string) => string) | undefined;
+  villaWindow: string | undefined; roofTiles: string | undefined; groundPatch: ((source: string) => string) | undefined;
   private readonly rooms = new WeakMap<Float32Array, RoomLight | null>();
   private readonly sky: SkyUniforms;
   private readonly light = {
@@ -307,8 +307,8 @@ export class SceneMaterials {
 
   // Backdrop walls with their windows drawn by the shader, under daylight and night glow: solid, or a faint ghost.
   facade(ghost = false, detailed = false, block = false, mirror = false): RawShaderMaterial {
-    return this.cached((detailed ? "facade/detailed/" : "facade/") + ghost + this.night(detailed) + (block ? "/block" : "") + (mirror ? "/mirror" : ""), () => new RawShaderMaterial({
-      defines: { ...this.defines(detailed), ...(block ? { BLOCK_ROOFS: 1 } : {}), ...(mirror ? { HOUSE_MIRROR: 1 } : {}) },
+    return this.cached((detailed ? "facade/detailed/" : "facade/") + ghost + this.night(detailed) + (block ? "/block" : "") + (mirror ? "/mirror" : "") + (detailed && this.villaWindow ? "/villa" : ""), () => new RawShaderMaterial({
+      defines: { ...this.defines(detailed), ...(block ? { BLOCK_ROOFS: 1 } : {}), ...(mirror ? { HOUSE_MIRROR: 1 } : {}), ...(detailed && this.villaWindow && { VILLA_WINDOW: this.villaWindow }) },
       vertexShader: detailed ? facadeDetailedVertexShader : facadeVertexShader, fragmentShader: detailed ? facadeDetailedFragmentShader : facadeFragmentShader, glslVersion: GLSL3,
       uniforms: {
         daylightGain: this.gain, nightGlow: this.glow, opacity: { value: ghost ? GHOST_FILL : 1 }, lodFade: { value: 1 }, cutHeight: { value: 1e9 },

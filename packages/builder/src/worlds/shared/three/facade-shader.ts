@@ -255,7 +255,7 @@ ${detailed ? shopTrimChunk + "\n" : ""}  vec3 wood=sunShadeWith((taberna?vec3(.3
     wood *= .96 + .1 * sin(x * 29.) - .28 * span(fract(x * 8.), 0., .045, wx * 8.);
   }
   if(classical&&shutterClosed)glass=mix(wood,glass,taberna?step(hi-hw*.75,y):0.);
-  float f=curtain&&!classical?.032:(classical?.048:.055);${detailed ? romeEdgeChunk : ""}
+  float f=facadeMode<-.5?.021:curtain&&!classical?.032:(classical?.048:.055);${detailed ? romeEdgeChunk : ""}
   float outer=0.,pane=0.,clear=0.,sill=0.,shutterSide=0.; // clear: the pane without its glazing bars, all of which opens
   if(shows){
     if(arch){
@@ -264,7 +264,7 @@ ${detailed ? shopTrimChunk + "\n" : ""}  vec3 wood=sunShadeWith((taberna?vec3(.3
       pane=span(y,lo+f,1e3,wy)*clamp((hw-f-r)/wx+.5,0.,1.);
     }else{outer=span(x,-hw,hw,wx)*span(y,lo,hi,wy);pane=span(x,-hw+f,hw-f,wx)*span(y,lo+f,hi-f,wy);}
     clear=pane;if(house&&!door&&!classical){
-      float bars=(1.-span(x,-.022,.022,wx))*(1.-span(y,lo+(hi-lo)*.6-.022,lo+(hi-lo)*.6+.022,wy));
+      float bar=facadeMode<-.5?.009:.022;float bars=(1.-span(x,-bar,bar,wx))*(1.-span(y,lo+(hi-lo)*.6-bar,lo+(hi-lo)*.6+bar,wy));
       pane*=(k<.5&&style>1.5)||redLit${detailed ? "||shopFront" : ""}?1.:bars;
       sill=span(x,-hw-.05,hw+.05,wx)*span(y,lo-.07,lo,wy);
     }
