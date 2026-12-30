@@ -130,6 +130,9 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     ...c.rhythm.regular.map(r => pair(r, r.room + " · four equal intervals of " + (r.t - r.earlier) / 4 + "s between starts")),
     ...audit.embodiment.stalls.flatMap(r => r.hold ? [pair({ earlier: r.hold.from, t: r.hold.from + r.hold.seconds - (step ?? 1) },
       r.agent + " stopped " + r.hold.seconds + "s toward " + r.destination + " · " + (r.hold.reason || "reason unknown"))] : []),
+    ...review.waitClocks.rows.map(r => pair({ earlier: r.t, t: Math.min(r.until, start + trace.durationSec - (step ?? 1)) },
+      r.agent + " · timed wait · " + r.shownEarly + "/" + r.early + " intervening prompts with a verified reminder · "
+      + (r.afterSec === null ? r.status : "next prompt " + r.afterSec + "s after due · " + r.atDue))),
     ...review.repeatedDetails.links.map(r => pair(r, "“" + r.detail + "” · " + r.from + " to " + r.via
       + " · verified at " + r.presented + " · " + r.via + " later said it to " + r.to)),
     ...review.checkoutWindows.map(r => pair({ earlier: r.t, t: Math.max(r.t, r.until - (step ?? 1)) },

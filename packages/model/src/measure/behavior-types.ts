@@ -64,6 +64,7 @@ export interface StateEvent {
 
 export interface SenseEvent {
   promptRecorded?: boolean;
+  waitClock?: string;
   heardLines?: string[];
   visibleTasks?: string[];
   speakingLines?: string[];

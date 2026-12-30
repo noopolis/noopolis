@@ -282,6 +282,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       sense.push({
         t: seconds, seq, clock, agent, place: evPlace, room: parsedRoom,
         ...(typeof ev.text === "string" && { promptRecorded: true }),
+        ...(typeof ev.waitClock === "string" && { waitClock: ev.waitClock }),
         ...(str(ev.heardApplause) && { heardApplause: str(ev.heardApplause) }),
         ...(Array.isArray(ev.sightIds) && { sightIds: ev.sightIds.map(str).filter(Boolean) }),
         ...(Array.isArray(ev.speakingLines) && { speakingLines: ev.speakingLines.map(str).filter(Boolean) }),
@@ -296,8 +297,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     } else if (kind === "verb" && agent) {
       const verb = str(ev.verb), result = str(ev.result);
       const params = ev.params && typeof ev.params === "object" ? ev.params as Record<string, unknown> : {};
-      const item = str(params.item) || str(params.thing);
-      const to = str(params.to);
+      const item = str(params.item) || str(params.thing), to = str(params.to);
       const reason = verb === "wait" ? str(params.for) || str(ev.for) || str(ev.reason) || str(params.reason) : "";
       const sec = agentSpot.get(agent) ?? "";
       const seen = inspectedSections.get(agent);
