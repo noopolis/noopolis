@@ -9,6 +9,7 @@ test("the photographic landscape follows dusk without a daylight floor", () => {
 });
 
 test("trunks and crowns share the same light and unlit surfaces dim separately", () => {
+  expect(nightFinish("miami-sky", "horizonflatcanopy", "base")).toContain("uDoralNight");
   const trunk = nightFinish("royal-palm-a", "palm_bark", "base");
   expect(trunk).toContain("towardsLamp");
   expect(nightFinish("date-palm", "palm_leaves", "foliage")).toEqual(trunk);

@@ -27,11 +27,18 @@ const DRIVE = `
   gl_FragColor.rgb *= mix(vec3(1.0), reflected, nightMix);
 `;
 
+// The skyline canopy has no lights of its own. Only its silhouette remains after sunset.
+const SKYLINE = `
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * vec3(0.028, 0.035, 0.055)
+    + vec3(0.001, 0.002, 0.006), smoothstep(0.22, 0.98, uDoralNight));
+`;
+
 const PLASTER = `
   gl_FragColor.rgb *= mix(vec3(1.0), vec3(0.065, 0.095, 0.17), smoothstep(0.36, 0.98, uDoralNight));
 `;
 
 export function nightFinish(part: string, name: string, mode: string): string {
+  if (part === "miami-sky") return SKYLINE;
   if (part.includes("palm") || /palm_?bark/.test(name)) return PALM_LIGHT;
   if (mode === "paving" || mode === "arrival_road" || /tworowstone|granitekerb/.test(name)) return DRIVE;
   if (/house_(stucco|eave|tile|coral|trim)|proshop_(cream|terra|lime)/.test(name)) return PLASTER;

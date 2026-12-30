@@ -6,6 +6,7 @@ import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { WALK_Y } from "../layout/city-map-levels.ts";
 import { WallStyle } from "../layout/facade-bays.ts";
 import { rgb, type BackdropSink, type GroundSink, type Rgb } from "./city-backdrop-sink.ts";
+import type { PlatformRoof } from "./city-backdrop-roofs.ts";
 import { block } from "./city-detail-parts.ts";
 import { Layer } from "./city-ground-layers.ts";
 
@@ -17,19 +18,21 @@ export const VILLAS = [
   [65, [-195.72, 22.08], [-195.116, 20.906], [-194.223, 19.212]],
   [67, [-175.26, 52.14], [-175.857, 53.317], [-180, 65.04]],
 ] as const;
-const plaster = ["#fff7e8", "#fffaf2", "#f7e8d0", "#fff2db"].map(rgb);
+const plaster = ["#ffedcf", "#fff6e3", "#ffebca", "#fff1d2"].map(rgb);
 const tile = ["#be6547", "#ae5339", "#ce7754"].map(rgb);
 const white = rgb("#fffaf0"), limestone = rgb("#d6c6ae"), bronze = rgb("#503426"), teak = rgb("#854a30");
 const gardenGlass = rgb("#263b3d"), brass = rgb("#c59852");
 
 interface VillaSurface {
+  platform?: PlatformRoof;
   style: FacadeStyleId; seed: number; wall: Rgb; roof: Rgb; gable?: unknown; spire?: unknown;
 }
 
 export function villaFinish(shell: VillaSurface): void {
   if (shell.style === WallStyle.boat) return;
   shell.wall = plaster[shell.seed % plaster.length]!;
-  shell.roof = shell.gable || shell.spire ? tile[shell.seed % tile.length]! : white;
+  shell.roof = shell.gable || shell.spire || shell.platform ? tile[shell.seed % tile.length]! : white;
+  if (shell.platform) shell.platform = { ...shell.platform, deck: shell.roof, dormers: false };
   if (shell.style === WallStyle.house) shell.style = WallStyle.block;
 }
 

@@ -23,6 +23,7 @@ test("each villa entrance joins a real wall to a mapped footpath", () => {
     villaFinish(shell);
     expect(shell.style).toBe(WallStyle.block);
     expect(Math.min(...shell.wall)).toBeGreaterThan(.78);
-    expect(shell.gable ? shell.roof[0] - shell.roof[2] > .25 : Math.min(...shell.roof) > .9).toBe(true);
+    if (shell.platform) expect(shell.platform.deck).toEqual(shell.roof);
+    expect(shell.gable || shell.platform ? shell.roof[0] - shell.roof[2] > .25 : Math.min(...shell.roof) > .9).toBe(true);
   }
 });
