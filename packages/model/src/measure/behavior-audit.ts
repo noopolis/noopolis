@@ -1,3 +1,4 @@
+import { indoorWalks } from "./indoor-walks.ts";
 import { middleTurns } from "./middle-turns.ts";
 import { bodyCoverage } from "./body-intervals.ts";
 import { actionResolution } from "./lookup-evidence.ts";
@@ -265,7 +266,7 @@ export function auditBehavior(input: BehaviorTrace) {
     durationSec: trace.durationSec,
     minutes: minuteAudit(trace),
     conversation,
-    review: { ...reviewOpportunities(trace),
+    review: { ...reviewOpportunities(trace), indoorWalks: indoorWalks(trace, conversation.directed),
       lookups: turns.flatMap(r => r.reads ? [{ agent: r.agent, t: r.t, clock: r.clock, outcome: r.outcome, ...r.reads }] : []), decisionPauses: decisionPauses(trace), mediaReferences: mediaReferences(trace, texts),
       outgoingMedia: outgoingMedia(trace, texts), shoppingRequests: shoppingRequests(trace, itemHistory, available),
       namedListeners: namedListeners(trace, conversation.prompts), roomSpeech: roomSpeech(trace, conversation.prompts), overheard: overheardAddress(trace, conversation.prompts),

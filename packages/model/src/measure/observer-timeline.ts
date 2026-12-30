@@ -253,6 +253,10 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
         + (r.nextLine ? " · next line “" + r.nextLine.text + "”" : ""))),
     ...review.outsidePlans.map(r => pair({ earlier: r.t, t: Math.max(r.t, r.until - (step ?? 1)) },
       r.agent + " mentioned waiting outside · " + r.outsideSec + "s outside in " + r.observedSec + "s · " + r.stop)),
+    ...review.indoorWalks.contacts.map(r => pair({ earlier: r.earlier, t: r.promptSec === null ? r.t : r.earlier + r.promptSec },
+      r.from + " addressed " + r.agent + " walking to " + r.spot + " · " + (r.promptSec === null ? r.status
+        : r.afterHearingSec === null ? "prompt at +" + r.promptSec + "s" : r.afterHearingSec + "s from receipt to prompt"))),
+    ...review.indoorWalks.physical.map(r => pair(r, r.agent + " · " + (r.ok ? "recorded " : "refused ") + r.kind + " on the way to " + r.spot)),
     ...review.conversationAfterMove.map(r => pair({ earlier: r.earlier, t: Math.min(start + trace.durationSec - 1, r.until) },
       r.agent + " reached " + r.spot + " then spoke · " + r.stillSec + "s observed idle · "
         + (r.censored ? "recording ends" : r.nextPromptSec + "s to next prompt"))),

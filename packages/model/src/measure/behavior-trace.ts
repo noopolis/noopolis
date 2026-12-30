@@ -177,13 +177,13 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       active.add(agent);
       lastSense.delete(agent);
       agentPlace.set(agent, p);
-      agentSpot.set(agent, s);
-      agentRoom.set(agent, room);
+      agentSpot.set(agent, s); agentRoom.set(agent, room);
       const seen = inspectedSections.get(agent) ?? new Set<string>();
       seen.add(s.toLowerCase());
       inspectedSections.set(agent, seen);
       closeDwell(agent, seconds, p, room, s, s);
-      state.push({ t: seconds, seq, clock, agent, kind: "spot", place: p, room, spot: s, activity: s, dwellSec: 0, ...entrySight(ev.sight), ...(initial && { initial }) });
+      state.push({ t: seconds, seq, clock, agent, kind: "spot", place: p, room, spot: s, activity: s, dwellSec: 0, ...entrySight(ev.sight),
+        ...(finite(ev.durationSec) && ev.durationSec > 0 && { travelSec: ev.durationSec }), ...(initial && { initial }) });
     } else if (kind === "go" && agent) {
       const dest = str(ev.place);
       const fromPlace = agentPlace.get(agent) || "";

@@ -58,6 +58,8 @@ export interface StateEvent {
   kind: "dwell" | "arrive" | "spot" | "go" | "encounter" | "wake-up" | "sleep";
   place: string; room: string; spot: string; activity: string; dwellSec: number;
   withAgent?: string; where?: string; relation?: string; reason?: string;
+  /** Declared time to cross into this spot. */
+  travelSec?: number;
   /** Where a `go` set out from, when known. */
   from?: string;
   /** Where or how the run found the agent, not something they did. */
