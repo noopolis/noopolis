@@ -296,30 +296,30 @@ describe("shared kitchen", () => {
 
 describe("supermarket aisle acoustics", () => {
   it("keeps same-aisle and entrance-to-checkout speech clear, adjacent aisles partial, and cross-store talk gist", async () => {
-    const { world, where, call, wakes } = shopFixture();
+    const { world, where, call, wakes, clock } = shopFixture();
     where.rosa = { place: "dia-market", moving: false };
     world.settle(new Map([...world.state].map(([id, st]) => [id, st.place])));
-    // Lucía and Rosa in aisle 2 hear each other clearly; Nico at checkout hears only partial/gist depending on distance.
     await call("lucia", "go", { to: "aisle 2" });
     await call("rosa", "go", { to: "aisle 2" });
     wakes.length = 0;
     const sameAisle = world.speak("lucia", "Found the flour over here.", "normal");
     expect(sameAisle.heardDetails.find((h) => h.agent === "rosa")?.band).toBe("clear");
     expect(sameAisle.heardDetails.find((h) => h.agent === "nico")?.band).toBe("partial");
+    expect(wakes).not.toContain("rosa:heard");
+    clock.simTimeSec += 5; world.clock(1);
     expect(wakes).toContain("rosa:heard");
     expect(wakes).not.toContain("nico:heard");
 
-    // Across the store (produce vs checkout), normal speech attenuates to gist and does not spam wakes; shouting reaches clearly.
     await call("lucia", "go", { to: "produce" });
     wakes.length = 0;
     const farNormal = world.speak("nico", "Next in line please.", "normal");
     expect(farNormal.heardDetails.find((h) => h.agent === "lucia")?.band).toBe("gist");
+    clock.simTimeSec += 5; world.clock(2);
     expect(wakes).not.toContain("lucia:heard");
     const farShout = world.speak("nico", "Lucía, your milk is behind the till!", "shout");
     expect(farShout.heardDetails.find((h) => h.agent === "lucia")?.band).toBe("clear");
+    clock.simTimeSec += 5; world.clock(3);
     expect(wakes.some((w) => w.startsWith("lucia:called"))).toBe(true);
-
-    // Entrance to checkout is right next to the till -> clear greeting.
     world.of("rosa").spot = "entrance";
     const greet = world.speak("nico", "Morning Rosa.", "normal");
     expect(greet.heardDetails.find((h) => h.agent === "rosa")?.band).toBe("clear");

@@ -1,0 +1,102 @@
+import { mergedGist } from "@noopolis/model";
+import type { WorldView } from "./society-bodies.ts";
+import { clockSec } from "./society-walking-party.ts";
+import type { AgentState, HeardLine } from "./society-world-types.ts";
+
+export interface HeardDetail { agent: string; band: string; text: string; speaker?: string | undefined; who: string }
+export interface Delivery {
+  id: string; listener: AgentState; line: HeardLine; voiceOnly: boolean;
+  why?: string | undefined; ambient?: boolean; inRange: () => boolean;
+}
+type Remember = (heard: HeardDetail) => void;
+type Waiting = Delivery & { memories: Remember[]; addressed: boolean; end: number };
+const detailOf = (agent: string, { band, text, speaker, who }: HeardLine): HeardDetail => ({
+  agent, band, text, speaker: speaker ?? undefined, who,
+});
+
+/** If the listener leaves before the estimated end, keep only a prefix. Never infer missing
+ * words from a partially masked line. The onset, pace and cut are simulation estimates. */
+function heardPrefix(line: HeardLine, now: number, end: number): HeardLine | undefined {
+  if (line.band === "gist" || now >= end) return line;
+  const start = line.startedSec ?? now;
+  // A partial mask can collapse multiple missing words into a single ellipsis.
+  // Without their positions we cannot tell which remaining words were audible before the cut.
+  if (line.band !== "clear") return undefined;
+  const words = line.text.trim().split(/\s+/u);
+  const text = words.slice(0, Math.floor(words.length * (now - start) / (end - start))).join(" ");
+  if (!/[\p{L}\p{N}]/u.test(text)) return undefined;
+  return { ...line, band: "partial", text: text + " ...", untilSec: now };
+}
+
+/** Keep pending lines outside the agent's history and memory. A listener can still react to
+ * other events. The detail returned to the caller identifies that particular pending receipt. */
+export function speechDelivery(view: WorldView, log: (kind: string, fields: Record<string, unknown>) => void,
+  wake: (id: string, why: string) => void) {
+  const pending = new Map<HeardDetail, Waiting>();
+  let last = -Infinity;
+  function deliver(item: Waiting, now: number) {
+    const { id, listener, voiceOnly, why, ambient, addressed, end } = item;
+    const line = heardPrefix(item.line, now, end) ?? { ...item.line, band: "gist" as const,
+      text: item.line.who + " talking", called: false, untilSec: now };
+    listener.heard.push(line);
+    if (listener.heard.length > 120) listener.heard.splice(0, listener.heard.length - 120);
+    log("heard", { agent: id, line: line.line, band: line.band, text: line.text, as: line.speaker ?? line.who,
+      called: line.called, ...(voiceOnly && { voiceOnly }), ...(now < end && { interrupted: true }) });
+    for (const remember of item.memories) remember(detailOf(id, line));
+    if (now < end) {
+      if (line.called) wake(id, "called");
+    } else if (why && (!ambient || !addressed || listener.waitingFor)) wake(id, why);
+  }
+  function advance(reset = false) {
+    const now = clockSec(view);
+    if (reset || now < last) pending.clear();
+    last = now;
+    if (!pending.size) return;
+    for (const [key, item] of [...pending].sort((a, b) => a[1].end - b[1].end)) {
+      if (item.end > now && (now <= (item.line.startedSec ?? -Infinity) || item.inRange())) continue;
+      pending.delete(key);
+      deliver(item, now);
+    }
+  }
+  function receive(d: Delivery, addressed = false) {
+    const receipt = detailOf(d.id, d.line);
+    const end = d.line.untilSec ?? clockSec(view);
+    const item: Waiting = { ...d, end, addressed, memories: [] };
+    // Minute-only transcripts cannot drive a sub-minute queue.
+    if (view.simTimeSec === undefined && !(view.simSecondsPerTick && view.tick !== undefined)) deliver(item, end);
+    else {
+      advance();
+      log("listening", { agent: d.id, line: d.line.line });
+      pending.set(receipt, item);
+    }
+    return receipt;
+  }
+  function whenHeard(details: readonly HeardDetail[], remember: Remember) {
+    for (const detail of details) {
+      const item = pending.get(detail);
+      if (item) item.memories.push(remember);
+      else remember(detail);
+    }
+  }
+  function dialogue(id: string, text: string, details: readonly HeardDetail[] | undefined, remember: (id: string, text: string) => void) {
+    remember(id, 'said "' + text + '"');
+    whenHeard(details ?? [], h => {
+      if (h.band !== "gist") remember(h.agent, (h.speaker ?? h.who) + ' said "' + h.text + '"');
+    });
+  }
+  return { advance, receive, whenHeard, dialogue };
+}
+export type SpeechDelivery = ReturnType<typeof speechDelivery>;
+
+/** The heard lines an agent has not read, as read prints them; gist from one spot within a minute merged. */
+export function digest(heard: readonly HeardLine[]): string[] {
+  const out: string[] = [];
+  const gists = new Map<string, HeardLine[]>();
+  for (const line of heard) {
+    if (line.band !== "gist") { out.push((line.speaker ?? line.who) + (line.band === "partial" ? " (partly heard)" : "") + ": “" + line.text + "”"); continue; }
+    const key = (line.spot ?? "") + "/" + Math.floor(line.minute);
+    gists.set(key, [...gists.get(key) ?? [], line]);
+  }
+  for (const group of gists.values()) out.push("You hear " + mergedGist(group) + ".");
+  return out;
+}

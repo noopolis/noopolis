@@ -52,7 +52,7 @@ export function createAutonomy(options: AutonomyOptions) {
 
   const nowSec = (at: number): number => {
     if (view.simTimeSec !== undefined && Number.isFinite(view.simTimeSec)) return view.simTimeSec;
-    if (view.simSecondsPerTick && view.simSecondsPerTick > 0) return at * view.simSecondsPerTick;
+    if (view.simSecondsPerTick && view.simSecondsPerTick > 0) return (view.tick ?? at) * view.simSecondsPerTick;
     return ((view.day ?? 0) * 1440 + view.minute) * 60 + at * 10;
   };
 
@@ -138,6 +138,7 @@ export function createAutonomy(options: AutonomyOptions) {
    * while separate rooms and buildings still run freely in parallel. */
   const selectWakes = (at: number, busy: ReadonlySet<string>): AgentMindSpec[] => {
     const now = nowSec(at);
+    world.speech.advance();
     advanceTasks(at);
     // Only a clock reset invalidates due times. Busy agents and rooms already limit outstanding work.
     if (now < prevNowSec - 5) {
@@ -161,8 +162,8 @@ export function createAutonomy(options: AutonomyOptions) {
       if (world.sleeping(spec.id)) { nextOrganicSec.delete(spec.id); continue; }
       if (busy.has(spec.id)) continue;
       const me = world.of(spec.id);
-      // An earlier alarm can be ready during a sentence. Keep physical tasks running independently.
-      if ((me.said.at(-1)?.untilSec ?? 0) > now || me.heard.some(e => !e.read && e.band !== "gist" && (e.untilSec ?? 0) > now)) continue;
+      // A speaker finishes their own line. Listeners can still react to independent events.
+      if ((me.said.at(-1)?.untilSec ?? 0) > now) continue;
       const walked = world.seconds() - (world.roomWalks.get(spec.id) ?? -Infinity);
       if (walked >= 0 && walked <= 10) continue;
       checkScheduleLegs(spec, at);

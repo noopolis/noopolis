@@ -157,7 +157,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       acted: (id, text) => { cognition.remember(id, text); if (!stopped) post({ kind: "act", agent: id, body: spec.body, text, reason: "its own decision", beat, time: view.time }); },
       said: (id, place, text, manner, heardDetails) => {
         const passing = place.startsWith("passing:");
-        cognition.rememberDialog(id, 'said "' + text + '"'); for (const h of heardDetails ?? []) if (h.band !== "gist") cognition.rememberDialog(h.agent, (h.speaker ?? h.who) + ' said "' + h.text + '"');
+        world.speech.dialogue(id, text, heardDetails, cognition.rememberDialog);
         if (!passing) transcript(id, place, text);
         if (heardDetails && !passing) bridge.onSaid(id, place, text, heardDetails);
         const where = passing ? place.slice("passing:".length) : placeName(view, place);

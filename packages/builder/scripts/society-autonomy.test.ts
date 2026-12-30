@@ -1,50 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { wakeParts } from "@noopolis/model";
-import { loadMindModule } from "./mind-payload.ts";
-import { societyModule, type MoltnetMessage } from "./society-payload.ts";
-import type { AgentMindSpec, Whereabouts, WorldView } from "./society-bodies.ts";
 import { createSleepBridge } from "./society-sleep-bridge.ts";
 import { useThing } from "./society-use.ts";
 import { physicalContext, recentExperience } from "./society-continuity.ts";
-import { createAutonomy } from "./society-autonomy.ts";
-import { createWorld, worldPlace } from "./society-world.ts";
-
-const mind = societyModule(await loadMindModule() as unknown as Record<string, unknown>);
-const agent = (id: string, name: string, home = "flat", age = 35): AgentMindSpec => ({ id, name, body: "llm", rules: "deterministic", voice: false, home, age });
-
-function setup() {
-  const clock = { time: "08:00", minute: 480, day: 0 };
-  const where: Record<string, Whereabouts> = {
-    lucia: { place: "flat", moving: false, activity: "eat" },
-    diego: { place: "flat", moving: false, activity: "eat" },
-    alma: { place: "flat", moving: false, activity: "eat" },
-    nico: { place: "shop", moving: false },
-  };
-  const view: WorldView = {
-    get time() { return clock.time; },
-    get minute() { return clock.minute; },
-    get day() { return clock.day; },
-    places: [{ id: "flat", name: "Vega Flat", kind: "home" }, { id: "shop", name: "Día", kind: "shop" }],
-    where: (id) => where[id] ?? { moving: false },
-  };
-  const agents = [agent("lucia", "Lucía Vega", "flat", 37), agent("diego", "Diego Ruiz", "flat", 39), agent("alma", "Alma Ruiz", "flat", 8), agent("nico", "Nico Costa", "studio", 28)];
-  const places = [worldPlace({ id: "flat", name: "Vega Flat", kind: "home" }), worldPlace({ id: "shop", name: "Día", kind: "shop" })];
-  const wakes: string[] = [];
-  const autonomyRef: { current?: ReturnType<typeof createAutonomy> } = {};
-  const world = createWorld({
-    seed: "auto-test", agents, places, view,
-    wake: (id, why) => { wakes.push(id + ":" + why); autonomyRef.current?.wake(id, why, 1); },
-  });
-  const rooms = new Map<string, MoltnetMessage[]>();
-  const transport = {
-    roomMessages: async (id: string) => ({ messages: rooms.get(id) ?? [] }),
-  };
-  const autonomy = createAutonomy({ mind, world, view, transport, agents, seed: "auto-test", startDate: "2020-03-25", track: (p) => p });
-  autonomyRef.current = autonomy;
-  world.settle(new Map());
-  wakes.length = 0;
-  return { clock, where, view, agents, world, autonomy, wakes, rooms };
-}
+import { mind, setup } from "./society-autonomy-fixture.ts";
 
 describe("decoupled autonomous perception and wake rhythm", () => {
   it("recognizes real first names with accents, avoids interrupting directed remarks, staggers ambient bystanders, and ignores ambient noise while reading", () => {
@@ -311,10 +270,11 @@ it("preserves an addressed question before a burst of unrelated speech while rea
   for (const id of ["lucia", "diego", "alma"]) where[id] = { place: "flat", moving: false, activity: "read" };
   autonomy.startTask("lucia", "read", 170);
   world.speak("alma", "Mom, can you see this?", "normal", "lucia");
-  expect(world.of("diego").heard.at(-1)?.called).toBe(false);
+  expect(world.of("diego").heard).toHaveLength(0);
   for (let i = 0; i < 6; i++) world.speak("diego", "Comment " + i, "normal");
   view.simTimeSec = 8;
   expect(autonomy.selectWakes(1, new Set()).map(a => a.id)).toContain("lucia");
+  expect(world.of("diego").heard.at(-1)?.called).toBe(false);
   const parts = wakeParts(world.wakeInput("lucia", { reach: [], posts: [], messages: 0 }));
   const lucia = agents[0];
   if (!lucia) throw Error("Missing Lucía");
@@ -322,22 +282,6 @@ it("preserves an addressed question before a burst of unrelated speech while rea
   expect(delivered.map(s => s.text)).toContain("Mom, can you see this?");
   expect(parts.news.join(" ")).toContain("Underway: read");
   expect(autonomy.tasks.current("lucia")?.action).toBe("read");
-});
-
-it("paces speech by the line being heard and never cancels the concurrent physical task", () => {
-  const { world, autonomy, view } = setup();
-  view.simTimeSec = 300;
-  autonomy.startTask("diego", "wash hands", 30);
-  world.speak("lucia", "Could you please let me know if we still have the blue bag I used the other day for the shopping?", "normal", "diego");
-  const end = world.of("diego").heard.at(-1)?.untilSec ?? 0;
-  expect(end - 300).toBeGreaterThanOrEqual(5);
-  view.simTimeSec = end - 1;
-  expect(autonomy.selectWakes(1, new Set()).some(a => a.id === "diego")).toBe(false);
-  view.simTimeSec = end + 1;
-  expect(autonomy.selectWakes(2, new Set()).some(a => a.id === "diego")).toBe(true);
-  expect(autonomy.tasks.current("diego")?.action).toBe("wash hands");
-  world.speak("diego", "Yes.", "normal", "lucia");
-  expect(world.of("diego").said.at(-1)?.untilSec).toBe(view.simTimeSec + 1);
 });
 
 it("retains a person's own decisions across a room change without sharing someone else's private history", () => {

@@ -4,6 +4,7 @@ import { bodyHearing, hear, type Earshot, type Volume, type WakePerson } from "@
 import type { AgentMindSpec, EncounterRelation, NearbyEncounter, WorldView } from "./society-bodies.ts";
 import { clockSec } from "./society-walking-party.ts";
 import { speechTiming } from "./society-wake-policy.ts";
+import type { HeardDetail, SpeechDelivery } from "./society-speech-delivery.ts";
 import type { AgentState } from "./society-world-types.ts";
 
 export type { EncounterRelation, NearbyEncounter } from "./society-bodies.ts";
@@ -160,10 +161,10 @@ export function speakPassing(args: {
   state: ReadonlyMap<string, AgentState>;
   handles: ReadonlyMap<string, string>;
   nameOf: (id: string) => string;
-  wake: (id: string, why: string) => void;
+  speech: SpeechDelivery;
   log: (kind: string, fields: Record<string, unknown>) => void;
-}): { heardBy: string[]; heardDetails: { agent: string; band: string; text: string; speaker?: string | undefined; who: string }[]; whereLabel: string } {
-  const { speaker, text, volume, to, lineId, nearby, view, seed, specs, state, handles, nameOf, wake, log } = args;
+}): { heardBy: string[]; heardDetails: HeardDetail[]; whereLabel: string } {
+  const { speaker, text, volume, to, lineId, nearby, view, seed, specs, state, handles, nameOf, speech, log } = args;
   const whereLabel = nearby[0]?.where ?? "street";
   const placeKey = "passing:" + whereLabel;
   const { estimatedSpeechSec, untilSec } = speechTiming(seed, speaker, text, clockSec(view));
@@ -171,7 +172,7 @@ export function speakPassing(args: {
   const own = state.get(speaker)?.said;
   if (own) { own.push({ untilSec, line: lineId, minute: view.minute, place: placeKey, text }); if (own.length > 120) own.splice(0, own.length - 120); }
   const heardBy: string[] = [];
-  const heardDetails: { agent: string; band: string; text: string; speaker?: string | undefined; who: string }[] = [];
+  const heardDetails: HeardDetail[] = [];
   for (const entry of nearby) {
     const listener = state.get(entry.id);
     if (!listener || view.where(entry.id).sleeping) continue;
@@ -188,12 +189,12 @@ export function speakPassing(args: {
     if (!got) continue;
     const handle = handles.get(entry.id) ?? "";
     const called = walksWith(entry) || to === entry.id || new RegExp("@" + handle + "\\b", "i").test(got.text) || nearby.length === 1;
-    listener.heard.push({ ...got, untilSec, line: lineId, minute: view.minute, place: placeKey, called, read: false, spot: whereLabel });
-    if (listener.heard.length > 120) listener.heard.splice(0, listener.heard.length - 120);
-    log("heard", { agent: entry.id, line: lineId, band: got.band, text: got.text, as: got.speaker ?? got.who, called, ...(spec?.senses?.body === "dog" && { voiceOnly: true }) });
+    const detail = speech.receive({ id: entry.id, listener, voiceOnly: spec?.senses?.body === "dog",
+      inRange: () => view.where(entry.id).moving && !view.where(entry.id).sleeping,
+      line: { ...got, startedSec: untilSec - estimatedSpeechSec, untilSec, line: lineId, minute: view.minute, place: placeKey, called, read: false, spot: whereLabel },
+      why: got.band === "gist" ? undefined : got.text.includes("?") ? "called?" : "called" });
     heardBy.push(entry.id);
-    heardDetails.push({ agent: entry.id, ...got, speaker: got.speaker ?? undefined });
-    if (got.band !== "gist") wake(entry.id, got.text.includes("?") ? "called?" : "called");
+    heardDetails.push(detail);
   }
   return { heardBy, heardDetails, whereLabel };
 }

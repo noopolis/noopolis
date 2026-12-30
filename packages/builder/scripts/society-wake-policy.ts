@@ -10,11 +10,11 @@ export function speechTiming(seed: string, speaker: string, text: string, nowSec
 }
 
 /** Hearing the end of a sentence costs time. A brief acknowledgement can come on the next beat. */
-export function speechAttention(reason: string, heard: { text: string; untilSec?: number } | undefined, now: number, h: number) {
+export function speechAttention(reason: string, heard: { text: string; startedSec?: number; untilSec?: number } | undefined, now: number, h: number) {
   if (heard?.untilSec === undefined || !/^(?:heard|called)/.test(reason)) return undefined;
   const greeting = /^(?:good (?:morning|evening)|morning|hello|hi|hey)\b/i.test(heard.text);
   const pause = reason === "heard" ? h % 4 : h % 5 === 0 ? 1 : 0;
-  return Math.max(greeting ? 3 : 1, heard.untilSec - now + pause);
+  return Math.max(0, (heard.startedSec ?? now) + (greeting ? 3 : 1) - now, heard.untilSec - now + pause);
 }
 
 export function reactionSeconds(reason: string, priority: number, greeting: boolean, h: number): number {

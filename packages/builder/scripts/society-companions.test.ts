@@ -338,10 +338,11 @@ describe("talking on the way", () => {
     for (const text of ["Did you bring the list?", "Yes, flour and milk.", "And the bags?", "In my pocket."]) {
       const { heardDetails } = world.speak(speaker, text, "normal");
       expect(heardDetails).toEqual([expect.objectContaining({ agent: listener, band: "clear", text })]);
-      expect(world.of(listener).heard.at(-1)?.called).toBe(true);
+      expect(world.of(listener).heard.at(-1)?.text).not.toBe(text);
       clock.simTimeSec += 14;
       expect(autonomy.selectWakes(1, new Set([speaker, "nico"])).map((spec) => spec.id)).toEqual([]);
       expect(autonomy.selectWakes(1, new Set(["nico"])).map((spec) => spec.id)).toContain(listener);
+      expect(world.of(listener).heard.at(-1)).toMatchObject({ called: true, text });
       [speaker, listener] = [listener, speaker];
     }
   });

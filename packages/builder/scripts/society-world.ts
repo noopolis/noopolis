@@ -1,12 +1,13 @@
 // World layer of a mind run: places' bundles, spots, held items, and hearing (all recorded for replay).
 import {
-  addItem, bankingPackage, bodyHearing, crowdQuiet, defaultBundles, hear, heldEntry, heldItemBundles, madeItem, mergedGist, openAccount, placeSetup, spotDistance,
+  addItem, bankingPackage, bodyHearing, crowdQuiet, defaultBundles, hear, heldEntry, heldItemBundles, madeItem, openAccount, placeSetup, spotDistance,
   thingEntry, tillOf, type Account, type AttachedBundle, type DressRules, type Earshot, type Item, type PlaceSetup, type Volume, type WakeInput, type WakePerson,
 } from "@noopolis/model";
 import { clothingWake, dressAgent, type Dress } from "./society-clothing.ts";
 import type { DecisionTargets } from "./chat-decision.ts";
 import { closedHours, type AgentMindSpec, type MindPlace, type WorldView } from "./society-bodies.ts";
 import { visibleWork, type HomeTask } from "./society-task-state.ts";
+import { digest, speechDelivery, type Delivery, type HeardDetail } from "./society-speech-delivery.ts";
 import { speechTiming } from "./society-wake-policy.ts";
 import { clockSec, walkingParty } from "./society-walking-party.ts";
 import { passingPeople, settleEncounters, speakPassing, type NearbyEncounter } from "./society-encounters.ts";
@@ -26,8 +27,7 @@ import type { AgentState, HeardLine, HeldThing, Left, Making, Offer } from "./so
 
 export type WorldEntry = { minute: number; time: string; tick: number; kind: string; agent?: string } & Record<string, unknown>;
 
-/** What one listener got of a line, as the hearing rule let it through: never more than its share. */
-export interface HeardDetail { agent: string; band: string; text: string; speaker?: string | undefined; who: string }
+export type { HeardDetail } from "./society-speech-delivery.ts";
 
 export interface WorldOptions {
   seed: string; agents: readonly AgentMindSpec[]; places: readonly WorldPlace[]; view: WorldView;
@@ -87,6 +87,7 @@ export function createWorld(options: WorldOptions) {
   };
   const { passingNear, walkWith } = walkingParty(view, id => passingMap.get(id));
   const log = (kind: string, fields: Record<string, unknown>): void => { record.push({ minute: view.minute, time: view.time, tick: view.tick ?? 0, kind, ...fields }); };
+  const speech = speechDelivery(view, log, options.wake);
   const of = (id: string): AgentState => { const found = state.get(id); if (!found) throw Error("No agent " + id + " in this run."); return found; };
   const nameOf = (id: string): string => specs.get(id)?.name ?? id;
   const transit = () => view.transit ?? NO_TRANSIT;
@@ -203,7 +204,7 @@ export function createWorld(options: WorldOptions) {
     if (!place) {
       const near = passingNear(speaker);
       if (!near.length) throw Error("You are on the move; say it when you get there, or use say with on: phone.");
-      const res = speakPassing({ speaker, text, volume, to, lineId: "line-" + (lineCount += 1), nearby: near, view, seed, specs, state, handles, nameOf, wake: options.wake, log });
+      const res = speakPassing({ speaker, text, volume, to, lineId: "line-" + (lineCount += 1), nearby: near, view, seed, specs, state, handles, nameOf, speech, log });
       return { heardBy: res.heardBy, heardDetails: res.heardDetails, passingWhere: res.whereLabel };
     }
     const id = "line-" + (lineCount += 1);
@@ -214,7 +215,7 @@ export function createWorld(options: WorldOptions) {
     const own = of(speaker).said;
     own.push({ untilSec, line: id, minute: view.minute, place: place.id, text });
     if (own.length > 120) own.splice(0, own.length - 120);
-    const heardBy: string[] = [], heardDetails: HeardDetail[] = [], ambientWakes: [string, string][] = [];
+    const heardBy: string[] = [], heardDetails: HeardDetail[] = [], deliveries: Delivery[] = [];
     let someoneCalled = false;
     for (const [listenerId, listener] of state) {
       if (listenerId === speaker || placeOf(listenerId) !== place) continue;
@@ -246,31 +247,19 @@ export function createWorld(options: WorldOptions) {
       const named = (place.kind === "home" && (specs.get(speaker)?.age ?? 25) < 18 && (spec?.age ?? 25) >= 18 && /\b(?:mom|mama|dad|papa)\b/i.test(normText))
         || Boolean(first.length >= 2 && new RegExp("\\b" + first + "\\b", "i").test(normText));
       const called = got.band !== "gist" && (to ? to === listenerId : new RegExp("@" + handle + "\\b", "i").test(got.text) || named);
-      listener.heard.push({ ...got, untilSec, line: id, minute: view.minute, place: place.id, called, read: false, ...(at.spot && { spot: at.spot }) });
-      if (listener.heard.length > 120) listener.heard.splice(0, listener.heard.length - 120);
-      log("heard", { agent: listenerId, line: id, band: got.band, text: got.text, as: got.speaker ?? got.who, called, ...(spec?.senses?.body === "dog" && { voiceOnly: true }) });
       heardBy.push(listenerId);
-      heardDetails.push({ agent: listenerId, ...got, speaker: got.speaker ?? undefined });
       const awaited = listener.waitingFor && !/^\d{1,2}:\d{2}$/.test(listener.waitingFor) && got.text.toLowerCase().includes(listener.waitingFor.toLowerCase().replace(/^@/, ""));
       const sameZone = (!at.room || !listenerAt.room || at.room === listenerAt.room) && (!at.xy || !listenerAt.xy || (at.spot ?? "") === (listenerAt.spot ?? ""));
-      if (called || awaited) { if (called) someoneCalled = true; options.wake(listenerId, called ? (got.text.includes("?") ? "called?" : "called") : "heard " + listener.waitingFor); }
-      else if (got.band === "clear" || (got.band === "partial" && (sameZone || got.text.includes("?")))) ambientWakes.push([listenerId, got.text.includes("?") ? "heard?" : "heard"]);
+      if (called) someoneCalled = true;
+      const ambient = !called && !awaited;
+      const audible = got.band === "clear" || (got.band === "partial" && (sameZone || got.text.includes("?")));
+      const why = called ? (got.text.includes("?") ? "called?" : "called") : awaited ? "heard " + listener.waitingFor : audible ? (got.text.includes("?") ? "heard?" : "heard") : undefined;
+      const line: HeardLine = { ...got, startedSec: untilSec - estimatedSpeechSec, untilSec, line: id, minute: view.minute, place: place.id, called, read: false, ...(at.spot && { spot: at.spot }) };
+      deliveries.push({ id: listenerId, listener, line, voiceOnly: spec?.senses?.body === "dog", why, ambient,
+        inRange: () => placeOf(listenerId) === place && !isSleeping(listenerId) });
     }
-    for (const [listenerId, why] of ambientWakes) if (!someoneCalled || of(listenerId).waitingFor) options.wake(listenerId, why);
+    for (const delivery of deliveries) heardDetails.push(speech.receive(delivery, someoneCalled));
     return { heardBy, heardDetails };
-  }
-
-  /** The heard lines an agent has not read, as read prints them; gist from one spot within a minute merged. */
-  function digest(heard: readonly HeardLine[]): string[] {
-    const out: string[] = [];
-    const gists = new Map<string, HeardLine[]>();
-    for (const line of heard) {
-      if (line.band !== "gist") { out.push((line.speaker ?? line.who) + (line.band === "partial" ? " (partly heard)" : "") + ": “" + line.text + "”"); continue; }
-      const key = (line.spot ?? "") + "/" + Math.floor(line.minute);
-      gists.set(key, [...gists.get(key) ?? [], line]);
-    }
-    for (const group of gists.values()) out.push("You hear " + mergedGist(group) + ".");
-    return out;
   }
 
   /** The signs an agent can read from where it stands: big ones anywhere inside, printed ones only at their spot. */
@@ -355,9 +344,10 @@ export function createWorld(options: WorldOptions) {
     clock: (tick: number): void => {
       if (clockAt === undefined) { sessions = record.filter((e) => e.kind === "session").length; clockAt = record.findLast((e) => e.kind !== "opening")?.tick; }
       if (clockAt !== undefined && tick < clockAt) log("session", { session: sessions += 1, from: clockAt });
+      speech.advance(clockAt !== undefined && tick < clockAt);
       clockAt = tick;
     },
-    isStaff, fixed, newId, speak, digest, signsInSight, wakeInput, targets, settle, heldThings, accounts, opening, packages,
+    isStaff, fixed, newId, speak, speech, digest, signsInSight, wakeInput, targets, settle, heldThings, accounts, opening, packages,
     /** The body an agent in the run thinks with: "mechanical" or "llm". */
     bodyOf: (id: string) => specs.get(id)?.body,
     wake: options.wake,

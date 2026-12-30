@@ -122,7 +122,9 @@ export function createTalkBridge(options: TalkBridgeOptions) {
     const note = (who: string, words: string): string => "At " + stampNow() + " in " + placeName(view, place) + ", " + who + " said: \"" + words + "\"";
     if (SALIENT.test(text)) remember(agent, note(nameOf(agent), text));
     // A listener keeps only its own share of the line, and only when that share is worth keeping.
-    for (const detail of heardDetails) if (SALIENT.test(detail.text)) remember(detail.agent, note(detail.speaker ?? detail.who, perceived(detail)));
+    world.speech.whenHeard(heardDetails, detail => {
+      if (SALIENT.test(detail.text)) remember(detail.agent, note(detail.speaker ?? detail.who, perceived(detail)));
+    });
   };
 
   const consolidateNight = (previousDay: number, nextDay: number): void => {
