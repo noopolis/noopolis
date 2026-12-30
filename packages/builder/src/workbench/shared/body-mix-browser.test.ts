@@ -8,7 +8,7 @@ import { test } from "vitest";
 import { emptyWorkspace, projectPopulation, resolvePopulationGroups } from "@noopolis/model";
 import { populations } from "../../worlds/contract/index.ts";
 import { amsterdamSociety } from "../../simulation/cities/index.ts";
-import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
+import { cityLimit, driver, launchChrome, softwareGl } from "../../../scripts/chrome-driver.ts";
 import { jumpToRushTime, painted } from "../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 
@@ -54,8 +54,9 @@ async function frameRush(page: Page, viewKey: string): Promise<void> {
     const busiest = [...blocks.values()].sort((a, b) => b.people - a.people)[0];
     if (!busiest?.people) throw Error("No recorded rush-hour walkers");
     const cityAnchor = [busiest.x / busiest.people, 0, busiest.z / busiest.people];
-    sessionStorage.setItem(key, JSON.stringify({ ...JSON.parse(sessionStorage.getItem(key)!), cityAnchor }));
-    window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail: { cityAnchor } }));
+    const pose = { cityAnchor, zoom: 32, orbitPan: { x: 0, y: 0 } };
+    sessionStorage.setItem(key, JSON.stringify({ ...JSON.parse(sessionStorage.getItem(key)!), ...pose }));
+    window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail: pose }));
   }, viewKey);
 }
 
@@ -64,7 +65,7 @@ async function drawn(page: Page): Promise<{ bodies: number; looks: number }> {
   return { bodies: Number(await pane.getAttribute("data-drawn-walker-robots")), looks: Number(await pane.getAttribute("data-drawn-body-looks")) };
 }
 
-test("Apply mix redraws a robots-only world's walkers in their body looks", { skip: !driver, timeout: 300_000 }, async (t) => {
+test("Apply mix redraws a robots-only world's walkers in their body looks", { skip: !driver, timeout: cityLimit(300_000) }, async (t) => {
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const project = amsterdamSociety();
@@ -74,10 +75,12 @@ test("Apply mix redraws a robots-only world's walkers in their body looks", { sk
   page.on("pageerror", (error) => errors.push(error.message));
   await observeWalks(page);
   const viewKey = "noopolis.view.v2." + project.id;
+  // Zoom 32 clears CROWD_NEAR_FULL_PX (full 3D bodies, zero far dots) while keeping >50 rush-hour walkers in view.
   const view = { view: "3d", cityVersion: 2, canvasLayout: 2, focus: project.id, selected: project.id,
-    orbitPan: { x: 0, y: 0 }, cityTourSeen: true, hideDistrictTitles: true, yaw: .6, tilt: .42, zoom: 60 };
+    orbitPan: { x: 0, y: 0 }, cityTourSeen: true, hideDistrictTitles: true, yaw: .6, tilt: .42, zoom: 32 };
   await page.addInitScript(({ key, value }) => { if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, value); }, { key: viewKey, value: JSON.stringify(view) });
-  const url = new URL("../../../dist/offline.html?page=canvas&project=" + project.id + "&quality=high#world", import.meta.url);
+  const quality = softwareGl ? "" : "&quality=high";
+  const url = new URL(`../../../dist/offline.html?page=canvas&project=${project.id}${quality}#world`, import.meta.url);
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   // The opening preview can hand over after a seek. Pause and seek the complete population.
   const settings = projectPopulation(project, populations.preset);
@@ -87,6 +90,7 @@ test("Apply mix redraws a robots-only world's walkers in their body looks", { sk
   await jumpToRushTime(page, "08:10");
   await page.getByRole("button", { name: "Close session panel" }).click();
   await frameRush(page, viewKey);
+  await page.locator('.orbit-pane[data-map-tiles-pending="0"]').waitFor({ timeout: 120_000 });
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["drawnWalkerRobots"]) > 50, undefined, { timeout: 60_000 });
   await painted(page);
   const before = await drawn(page);
