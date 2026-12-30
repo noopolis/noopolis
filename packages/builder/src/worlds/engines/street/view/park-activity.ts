@@ -4,16 +4,19 @@ import { cityMap } from "../layout/city-map-data.ts";
 import { nearestOnRing } from "../layout/city-map-plane.ts";
 import { SidewalkObstacles } from "../layout/city-map-sidewalk-obstacles.ts";
 import type { CrowdPlaceArea } from "../layout/street-crowd-index.ts";
+import { squareObstacles } from "./crowd-ground.ts";
 import type { StreetScene } from "../layout/street-scene.ts";
 
 export function outdoorAreas(city: StreetScene): CrowdPlaceArea[] {
   const areas: CrowdPlaceArea[] = [];
+  let obstructed: ReturnType<typeof squareObstacles>;
   for (const building of city.buildings.values()) {
     if (building.kind !== "park") continue;
     const y = building.stay?.[1] ?? building.entrance[1] ?? 0.33;
     let x = building.x, z = building.z;
     let halfW = Math.max(2, building.shell.width * 0.42), halfD = Math.max(2, building.shell.depth * 0.42);
     if (building.openRing && building.openRing.length >= 3) {
+      obstructed ??= squareObstacles(city);
       let l = Infinity, r = -Infinity, n = Infinity, f = -Infinity;
       for (const [px, pz] of building.openRing) {
         if (px < l) l = px;
@@ -29,7 +32,7 @@ export function outdoorAreas(city: StreetScene): CrowdPlaceArea[] {
     const seats = (city.bleachers ?? []).filter((seat) => Math.abs(seat.x - x) <= halfW + 8 && Math.abs(seat.z - z) <= halfD + 8);
     areas.push({ id: building.id, x, y, z, halfW, halfD,
       ...(building.rest?.length && { rest: building.rest }),
-      ...(building.openRing && { ring: building.openRing }),
+      ...(building.openRing && { ring: building.openRing, ...(obstructed && { obstructed }) }),
       ...(building.openRing && city.mapCity && { rise: riseFrom(city.mapCity, building.x, building.z) }),
       ...(building.openRing && city.mapCity && city.mapCity !== "pompeii" && { closed: beside(city.mapCity) }),
       ...(building.parkBenches && { benches: building.parkBenches }), ...(seats.length ? { seats } : {}) });

@@ -10,7 +10,7 @@ type Draw = (m: MeshSink) => void;
 
 // Where each rider sits: [x, support height].
 export const personalSaddles: Readonly<Record<PersonalModel, Pair>> = {
-  omafiets: [-.2, .74], "racer-bike": [-.14, .78], "e-bike": [-.13, .67], "cargo-bike": [-.24, .72], moped: [-.22, .7], "e-moped": [-.2, .68],
+  omafiets: [-.2, .74], "racer-bike": [-.2, .74], "e-bike": [-.13, .67], "cargo-bike": [-.24, .72], moped: [-.22, .7], "e-moped": [-.2, .68],
 };
 
 function lamp(m: MeshSink, x: number, y: number): void {

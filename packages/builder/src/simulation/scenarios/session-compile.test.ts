@@ -10,7 +10,8 @@ import { entryRef, parseRegistryIndex, validateSociety, type Society } from "@no
 import registry from "@noopolis/registry/registry.json" with { type: "json" };
 import { registryDocument } from "../catalog/index.ts";
 import { amsterdamSociety } from "../cities/index.ts";
-import { attachCompileWorker, prepareLoadedSession, prepareSession, type CompileCache, type CompileReply, type CompileRequest, type PreparedInput } from "../live/session-compile.ts";
+import type { CrowdStart } from "../live/crowd-start.ts";
+import { attachCompileWorker, prepareLoadedSession, prepareSession, restartSession, type CompileCache, type CompileReply, type CompileRequest, type PreparedInput } from "../live/session-compile.ts";
 
 const projects = parseRegistryIndex(registry).entries.filter((entry) => entry.kind !== "behavior" && entry.kind !== "layout" && entry.kind !== "blueprint" && entry.kind !== "population").map((entry) => entryRef(entry));
 
@@ -98,14 +99,16 @@ test("a crowd compiles later: an early ask answers without the crowd, and each i
   const port = { onmessage: null as ((event: { data: CompileRequest }) => void) | null, postMessage: (message: CompileReply) => worker.postMessage(message) };
   worker.on("message", (data: CompileRequest) => port.onmessage?.({ data }));
   attachCompileWorker(port, cache);
-  let id = 0;
-  const ask = (project: Society, early: boolean | "if-needed"): Promise<PreparedInput> => new Promise((done) => {
+  let id = 0, clock: CrowdStart | undefined, misses = 0;
+  const ask = (project: Society, early: boolean | "if-needed", start?: CrowdStart): Promise<PreparedInput> => new Promise((done) => {
     const asked = ++id;
     const take = (data: CompileReply): void => {
+      if (data.type === "uncached") misses++;
+      if (data.type === "clock") page.postMessage({ type: "clock", id: data.id, start: clock } satisfies CompileRequest);
       if (data.type === "compiled" && data.id === asked) { page.off("message", take); done(data.prepared); }
     };
     page.on("message", take);
-    page.postMessage({ type: "compile", id: asked, project, early } satisfies CompileRequest);
+    page.postMessage({ type: "compile", id: asked, project, early, start } satisfies CompileRequest);
   });
   try {
     const project = validateSociety(registryDocument("society/amsterdam-ndsm"));
@@ -118,11 +121,41 @@ test("a crowd compiles later: an early ask answers without the crowd, and each i
     for (const id of ["city-taxis", "delivery-vans"]) assert.ok(cohorts.includes(id));
     for (const id of ["ferry-commuters", "wharf-visitors"]) assert.ok(cohorts.some(name => name === id || name.startsWith(id + "-")), id);
     assert.equal(without.crowdLater, true);
+    assert.equal((await ask(project, "if-needed")).crowdLater, true);
+    assert.equal(misses, 1, "allow the second worker to start only after checking for a saved session");
     assert.equal(JSON.stringify(await ask(project, true)), JSON.stringify(without), "the session without its crowd");
     assert.equal(JSON.stringify(await ask(project, false)), JSON.stringify(whole));
     assert.equal(kept.size, 2);
     assert.equal(JSON.stringify(await ask(project, "if-needed")), JSON.stringify(whole), "a returning visitor gets the whole cached session first");
     assert.equal(JSON.stringify(await ask(project, true)), JSON.stringify(without), "kept apart from the whole session");
     assert.equal(JSON.stringify(await ask(project, false)), JSON.stringify(whole));
+    // The worker asks again as the day opens. The last clock reading wins, even on a slow machine.
+    const asked = Date.now();
+    clock = { tick: 300, at: asked, rate: 1 / 500 };
+    const late = await ask(project, false, { tick: 10, at: asked, rate: 1 / 250 }), from = late.input!.settings.crowdFrom!;
+    assert.equal(from, clock.tick, "open on the tick the clock has reached, with no lead");
+    assert.equal(JSON.stringify(await ask(project, "if-needed", { from })), JSON.stringify(late), "a reload opens the same session");
+    assert.equal(kept.size, 3);
+    assert.equal(misses, 1, "a returning visit starts no second compile");
+    assert.ok(restartSession(late).key === whole.key, "reset opens the original full day");
   } finally { page.close(); worker.close(); }
 }, 120_000);
+
+test("a clock stopped before the first full minute can take its crowd without playing", () => {
+  const project = validateSociety(registryDocument("society/amsterdam-ndsm"));
+  for (const tick of [1, 4, 5]) {
+    const { input } = prepareSession(project, true, { tick, rate: 0, at: Date.now() });
+    assert.ok(input && (input.settings.crowdFrom ?? 0) <= tick);
+  }
+});
+
+test.each(["scene-brewed-awakening", "scene-clank-and-slop", "amsterdam-ndsm"])(
+  "%s at real time plays the same whole session as a visit with its crowd from the start", (id) => {
+    const project = validateSociety(registryDocument("society/" + id));
+    const whole = prepareSession(project);
+    assert.ok(whole.input);
+    const rate = 1 / (whole.input.minutesPerTick! * 60_000);
+    const playing = prepareSession(project, true, { tick: 1, rate, at: Date.now() });
+    assert.equal(playing.input?.settings.crowdFrom, undefined);
+    assert.ok(playing.key === whole.key);
+  });

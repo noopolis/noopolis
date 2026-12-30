@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { keepApart } from "./street-square-apart.ts";
-import { squareOccupants, type SquarePose } from "./street-square-life.ts";
+import type { CrowdPlaceArea } from "./street-crowd-index.ts";
+import { CROWD_CLOCK_SECONDS } from "./street-walk-pace.ts";
+import { keepApart, squareSteps } from "./street-square-apart.ts";
+import { squareMemory, squareOccupants, type SquarePose } from "./street-square-life.ts";
 
 const area = { id: "square", x: 0, y: .33, z: 0, halfW: 9, halfD: 9 };
 function square(tick: number): SquarePose[] {
@@ -41,4 +43,20 @@ describe("people on a square", () => {
     for (let i = 0; i < all.length; i++) for (let j = 0; j < i; j++)
       expect(Math.hypot(all[i]!.x - all[j]!.x, all[i]!.z - all[j]!.z) * 2.4).toBeGreaterThan(.45);
   });
+});
+
+it("plans once between arrivals and checks the road between two clear ends of a walk", () => {
+  const square: CrowdPlaceArea = { ...area, obstructed: () => false, ring: [[-9, -9], [9, -9], [9, 9], [-9, 9]] };
+  const road = (x: number) => Math.abs(x) < .35;
+  let plans = 0;
+  const memory = squareMemory();
+  const walk = (seconds: number, ids: string[]) => squareSteps(square, ids, "seed", .7, seconds / CROWD_CLOCK_SECONDS, () => false, tick => {
+    plans++;
+    return ids.map((id, i) => ({ id, x: tick * CROWD_CLOCK_SECONDS * 2 - 1, y: 0, z: 2 * i, heading: 0,
+      moving: true, stride: tick, activity: "walking", groupSize: 1 }));
+  }, road, memory);
+  for (let frame = 0; frame < 60; frame++) expect(road(walk(frame / 60, ["a"])[0]!.x)).toBe(false);
+  expect(plans).toBe(2);
+  expect(walk(.99, ["a", "b"]).map(p => p.id)).toEqual(["a", "b"]);
+  expect(plans).toBe(4);
 });

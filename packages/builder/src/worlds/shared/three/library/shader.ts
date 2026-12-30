@@ -11,7 +11,7 @@ import { FRAMES_ACROSS, MOTION_WIDTH, SHAPE_WIDTH } from "./pack.ts";
 const poseChunk = `precision highp float; precision highp int;
 uniform highp isampler2D motionMap;
 in vec4 personAt;    // place, world units a metre
-in vec4 personTurn;  // the way ahead on the ground, room, size against life
+in vec4 personTurn;  // the way ahead on the ground, four times the room and the lean to the right, size against life
 in vec4 personNow;   // two frames, the way between, how much of the frames before is left
 in vec4 personThen;  // two frames, the way between, the bone a thing hangs on
 void bone(float frame,int j,out vec4 q,out vec3 t){
@@ -33,7 +33,11 @@ void posed(int j,vec3 p,vec3 n,out vec3 P,out vec3 N){
   q=normalize(q); P=turned(q,p)+t; N=turned(q,n);
 }
 // Their own frame (Z ahead, X to their left) in the world, metres to world units.
-vec3 placed(vec3 p){ return vec3(p.x*personTurn.y+p.z*personTurn.x,p.y,-p.x*personTurn.x+p.z*personTurn.y); }
+float roomOf(){ return floor(personTurn.z/4.+.5); }
+vec3 placed(vec3 p){
+  float lean=personTurn.z-4.*roomOf(); if(lean!=0.) p.xy=vec2(p.x*cos(lean)-p.y*sin(lean),p.x*sin(lean)+p.y*cos(lean));
+  return vec3(p.x*personTurn.y+p.z*personTurn.x,p.y,-p.x*personTurn.x+p.z*personTurn.y);
+}
 void body(vec3 p,vec3 n,ivec4 joints,vec4 weights,out vec3 P,out vec3 N){
   vec3 a,b; P=N=vec3(0.);
   for(int i=0;i<4;i++) if(weights[i]>0.){ posed(joints[i],p,n,a,b); P+=a*weights[i]; N+=b*weights[i]; }
@@ -72,7 +76,7 @@ ${near ? `  vec3 p=position.xyz*nearSpan.y+nearSpan.x; ivec4 j=bones(); body(p,u
   if(more.w>0u){ vPaint=bytes(more.y)/255.; vZones=bytes(more.z)/255.; }`}
   for(int i=0;i<4;i++){ vec3 r=vec3(personInks[i]&255u,personInks[i]>>8&255u,personInks[i]>>16&255u)/255.; vInk[i]=r*r*4.; }
   vHair=vec3(personInks[0]>>24,personInks[2]>>24,personInks[3]>>24)/255.; vHair*=vHair*4.;
-  vNormal=N; vRoom=vec2(personTurn.z,smoothstep(1.02,1.6,personTurn.w));
+  vNormal=N; vRoom=vec2(roomOf(),smoothstep(1.02,1.6,personTurn.w));
   gl_Position=projectionMatrix*vec4(P,1.);
   ${eyeDepth}
   skyVertex(P); sunVertex(P);
