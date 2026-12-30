@@ -48,4 +48,11 @@ describe("the small bricks of Amsterdam", () => {
   it("keep the window glass of houseboats off the lamps of every other moving thing", () => {
     expect(sceneFragmentShader).toContain("if(lampFlag>1.5 && lampFlag<2.5 && isTraffic>1.5){");
   });
+
+  it("dull Dutch red cycle lanes in the detailed look only, leaving other looks and cities unchanged", () => {
+    expect(groundDetailedFragmentShader).toContain("if(dutch&&code>8.5&&code<9.5)return mix(grey,c,.34)*.68;");
+    expect(groundDetailedFragmentShader).toContain("WORN_CYCLE");
+    expect(groundFragmentShader).not.toContain("streetColour");
+    expect(groundFragmentShader).not.toContain("WORN_CYCLE");
+  });
 });

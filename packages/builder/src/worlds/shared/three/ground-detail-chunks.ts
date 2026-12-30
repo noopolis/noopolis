@@ -16,15 +16,18 @@ export const groundDetailChunk = `
 #ifdef SMALL_BRICK
 #define DARK_BRICKS if(code>6.5&&code<7.5){float kiln=hash(herring(vec2(u.x+u.y,u.y-u.x)*.7071,.0417).xy*1.7+3.);c*=1.+(.3*(kiln-.5)-.24*step(kiln,.16))*sharp(.0417,px);}
 // A joint in the shade stays a joint and never turns into a black line.
-#define JOINT_FLOOR if(code>6.5&&code<12.5)c=max(c,streetColour(albedo,code)*.7);
+#define JOINT_FLOOR if(code>6.5&&code<12.5)c=max(c,streetColour(albedo,code,dutchBrick)*.7);
 #else
 #define DARK_BRICKS
 #define JOINT_FLOOR
 #endif
-// The canal streets as the photos show them: warm grey brown bricks, dark grey quay paving, bare earth round the trees.
-vec3 streetColour(vec3 c,float code){
-#ifdef SMALL_BRICK
+// Dutch red cycle lanes weather to a dull brick red with mineral grit and darker worn wheel tracks (measured against white road paint in 8 daylight Amsterdam photos).
+#define WORN_CYCLE if(dutchBrick&&code>8.5&&code<9.5){float worn=smoothstep(.35,.78,noise(p*.32)*.55+noise(vec2(u.x*.16,u.y*1.6))*.45);float grit=(noise(p*11.)-.5)*.11+(noise(p*27.)-.5)*.06;c*=1.-.26*worn+grit;}
+// The canal streets as the photos show them: warm grey brown bricks, dull brick red cycle lanes, dark grey quay paving, bare earth round the trees.
+vec3 streetColour(vec3 c,float code,bool dutch){
   vec3 grey=vec3(dot(c,vec3(.299,.587,.114)));
+  if(dutch&&code>8.5&&code<9.5)return mix(grey,c,.34)*.68;
+#ifdef SMALL_BRICK
   if(code>6.5&&code<7.5)return mix(grey,c,.2)*vec3(.80,.78,.765);
   if(code>7.5&&code<8.5)return c*1.4;
   if(code>9.5&&code<10.5)return mix(grey,c,.35)*.48;
@@ -70,7 +73,7 @@ vec3 sampleGroundSurface(
   } else if (code > 10.5 && code < 12.5) {
     layer = 1.0; tile = BRICK(1.15, 1.65); bump = BRICK(0.40, 0.44); albWeight = BRICK(0.34, 0.40);
   } else if (code > 7.5 && code < 9.5) {
-    layer = 3.0; tile = 2.40; bump = 0.24; albWeight = 0.26;
+    layer = 3.0; tile = BRICK(code > 8.5 ? 1.55 : 2.40, 2.40); bump = BRICK(code > 8.5 ? 0.34 : 0.24, 0.24); albWeight = BRICK(code > 8.5 ? 0.36 : 0.26, 0.26);
   } else if (code > 1.5 && code < 4.5) {
     layer = 5.0; tile = 2.20; bump = 0.40; albWeight = 0.42;
   } else if (code > 4.5 && code < 5.5) {
