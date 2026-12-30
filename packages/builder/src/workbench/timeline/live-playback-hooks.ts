@@ -3,40 +3,92 @@
 // that takes over from the one playing catches up in live-handover.ts.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
-import { compileSession, loadEngine, openWorldWorker, recordedInput, type LiveFrame } from "../../simulation/live/index.ts";
+import { compileSession, loadEngine, openWorldWorker, recordedInput, restartSession, type CrowdStart } from "../../simulation/live/index.ts";
 import { afterLayers, mindRunFiles, offerRunDownload, trackLayer, useIncomingLink, withIncomingLink, worldsSettled } from "../shared/index.ts";
 import { captureMode } from "./capture-lighting.ts";
 import { hasSession, startSessionRecording, type PreparedInput } from "./live-log.ts";
-import { defaultPlaybackSpeed } from "./live-speed.ts";
-
-/** Whether a frame from a composed run is one the world draws. */
-export const isLiveFrame = (frame: object): frame is LiveFrame => typeof (frame as { tick?: unknown }).tick === "number";
-export const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
+import { defaultPlaybackSpeed, stepIntervalMs } from "./live-speed.ts";
+import { readCheckpoint, savedCrowdStart } from "./session-resume.ts";
 
 // The session input compiles on a worker once the world's layout is in. The last input stays until the new one
 // is ready, so an edit with the same input keeps the session playing. A design opening with a crowd plays first
 // without it (`crowdLater`) and reads as compiling until the whole session is in. A world that receives another's
 // weather takes it in before it plays (`withIncomingLink`), and starts again when its link changes.
-export function usePreparedSession(world: Society, revision: number): { prepared: PreparedInput | null; compiling: boolean } {
+// A crowd that comes in while the session plays does so at a tick chosen from `clock`. Every later compile of that
+// session keeps it, and so does a reload; `missed` asks for another when the session could not make it.
+export interface PlayingClock { tick: number; at: number; running: boolean; stepMs?: number; /** Where it has played on from without a stop or a jump. */ since?: { tick: number; at: number } }
+/** The clock now, keeping where it has played from. */
+export const playingClock = (last: PlayingClock, tick: number, running: boolean, at = Date.now()): PlayingClock =>
+  ({ tick, at, running, since: last.since && last.running && running && tick > last.since.tick && (tick === last.tick || tick === last.tick + 1) ? last.since : { tick, at } });
+// A busy computer steps later than the speed asks for.
+export function playedRate({ tick, at, since }: PlayingClock, asked: number): number {
+  return since && tick - since.tick >= 4 ? Math.min(asked, (tick - since.tick) / (at - since.at)) : asked;
+}
+export function usePreparedSession(world: Society, revision: number, clock: React.MutableRefObject<PlayingClock>): { prepared: PreparedInput | null; compiling: boolean; missed(): void; restart(): void; firstFrame(target?: HTMLElement | null): void } {
   const [prepared, setPrepared] = React.useState<PreparedInput | null>(null), [compiling, setCompiling] = React.useState(true);
-  const played = React.useRef<string | null>(null), link = useIncomingLink(world.id);
+  const waiting = React.useRef<(() => void) | null>(null);
+  const mounting = React.useRef<MutationObserver | null>(null);
+  function firstFrame(target?: HTMLElement | null): void {
+    if (!waiting.current) return;
+    // The stand-in graph stores a frame, but only the mounted world can draw it.
+    const pane = target?.closest(".map-panel")?.querySelector<HTMLElement>(".orbit-pane");
+    if (pane && pane.dataset["liveTick"] === undefined) {
+      mounting.current ??= new MutationObserver(() => firstFrame(target));
+      mounting.current.observe(pane, { attributes: true, attributeFilter: ["data-live-tick"] });
+      return;
+    }
+    mounting.current?.disconnect(); mounting.current = null;
+    waiting.current(); waiting.current = null;
+  }
+  const reset = React.useRef(""), played = React.useRef<string | null>(null), link = useIncomingLink(world.id);
+  const [misses, setMisses] = React.useState(0), came = React.useRef({ from: 0, misses: 0 });
   React.useEffect(() => {
     let open = true;
     const done = trackLayer("session");
     setCompiling(true);
-    const early = played.current === world.id ? undefined : (input: PreparedInput): void => { if (open) setPrepared(input); };
+    let input = prepared?.input;
+    // A small crowd can finish compiling before the first worker even opens. Give the view its first frame
+    // before replacing that worker. The clock runs as usual and an invisible view need not paint.
+    let drawn: Promise<void> | undefined;
+    const early = played.current === world.id ? undefined : (first: PreparedInput): void => {
+      if (!open) return;
+      input = first.input;
+      drawn = new Promise((resolve) => { waiting.current = resolve; });
+      setPrepared(first);
+    };
+    const now = (): CrowdStart => {
+      if (reset.current === world.id) return { from: 0 };
+      const { tick, at, running } = clock.current, speed = Number(preference(world.id, "speed")) || defaultPlaybackSpeed(world, input);
+      return { tick, at: tick ? at : Date.now(), rate: running ? playedRate(clock.current, 1 / stepIntervalMs(input?.minutesPerTick, speed)) : 0, slower: 1.5 ** misses };
+    };
+    // A linked world's weather is laid over one crowd's whole run, so that crowd is there from the start.
+    const compile = async (): Promise<PreparedInput> => {
+      const saved = early && !link ? await readCheckpoint(world.id).catch(() => undefined) : undefined;
+      const start = (): CrowdStart | undefined => link ? undefined : saved ? savedCrowdStart(saved) : early || misses > came.current.misses ? now() : { from: came.current.from };
+      const result = await compileSession(world, early, start);
+      if (open && !saved && !document.hidden) await drawn;
+      return result;
+    };
     // A link that starts or stops while this world plays does so at the tick it shows; an edit keeps the run's spans.
     const starts = played.current === world.id;
-    void afterLayers(["layout"]).then(() => compileSession(world, early)).then((input) => withIncomingLink(world, input, () => open, starts)).then((input) => {
+    void afterLayers(["layout"]).then(compile).then((input) => withIncomingLink(world, input, () => open, starts)).then((input) => {
       if (!open) return;
+      if (reset.current === world.id) { input = restartSession(input); reset.current = ""; }
       played.current = world.id;
+      came.current = { from: input.input?.settings.crowdFrom ?? 0, misses };
       setPrepared(input);
       setCompiling(false);
       done();
     });
-    return () => { open = false; done(); };
-  }, [world, revision, link]);
-  return { prepared, compiling };
+    return () => { open = false; firstFrame(); done(); };
+  }, [world, revision, link, misses]);
+  // A reset during the first compile applies to the whole session as soon as it arrives.
+  function restart(): void {
+    came.current.from = 0;
+    if (compiling) reset.current = world.id;
+    if (prepared) setPrepared(restartSession(prepared));
+  }
+  return { prepared, compiling, restart, firstFrame, missed: () => setMisses((n) => n + 1) };
 }
 
 // The engines download once the world's own chunk is in, and a worker starts reading them while the main
