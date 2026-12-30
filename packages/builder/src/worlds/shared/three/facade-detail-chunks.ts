@@ -59,6 +59,8 @@ vec3 sampleWallSurface(
     if (!pale) { layer = 2.0; tile = 0.75; bump = 0.24; }
     else if (style < 2.5 || style > 4.5) { layer = 3.0; tile = 2.4; bump = 0.3; }
   }
+  // Resort houses use rendered plaster, including garden-facing walls.
+  if (facadeMode < -0.5) { layer = 3.0; tile = 2.4; bump = 0.26; }
   vec2 uv = vec2(along * bay / tile + seed * 0.137, up / tile + seed * 0.073);
   vec3 modAlb = texture(detailAlb, vec3(uv, layer)).rgb * 2.0;
   vec4 nrm = texture(detailNrm, vec3(uv, layer));

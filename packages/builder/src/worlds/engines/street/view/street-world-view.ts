@@ -4,6 +4,7 @@ import { cameraKey, lensKey, sceneCamera as cityCamera, type Point, type SceneCa
 import { cameraFlight, collectHudObstacles, framingPose, panKeeper, placeAt, roomLocator, streetToolbar, streetWorldLabels, onNamesChange, watchHudLayout } from "../../../shared/view/index.ts";
 import type { StreetBuilding, StreetDistrict, StreetSite } from "../layout/street-scene.ts";
 import { drawnStreetModel } from "../three/street-drawing.ts";
+import { reopenOnDoralLook } from "../three/doral-look.ts";
 import { cityFloorView, cutawayTarget, type StreetOverlay } from "./city-floor-view.ts";
 import { openingPortraitZoom, prepareStreetOpening, releaseCityData, streetFurniture } from "./street-opening.ts";
 import { streetPlaceChooser } from "./street-place-chooser.ts";
@@ -58,6 +59,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const positionLabels = streetWorldLabels(layer, project, ui, city, districtViews, agentPose, () => live.vitals, () => live.hoveredAgent, () => live.sentiments, (id) => live.crown(id));
   const { toolbar, finderButton, planToggle } = streetToolbar(pane, ui.cityPlan, ui);
   const abort = new AbortController(), { signal } = abort;
+  reopenOnDoralLook(city.mapCity, signal);
   onLookChange(() => { draw(); void roofs.dress(city).then((changed) => { if (changed && !signal.aborted) draw(); }); }, signal); onNamesChange(() => draw(), signal); watchHudLayout(space, () => draw(), signal);
   mountMapCredit(space, city.attribution, signal, mesh.backdrop?.paintings?.credits);
   const showRooms = roomLocator(toolbar, ui, go, signal);
@@ -358,10 +360,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   if (city.mapCity && !target && !district && !landmark && ui.zoom === 1 && !ui.orbitPan.x && !ui.orbitPan.y && !ui.cityAnchor && !ui.cityPlan) ui.zoom = ui.cityOpeningZoom = openingPortraitZoom(space.clientWidth, space.clientHeight);
   function dispose(): void { abort.abort(); minimap?.dispose(); finder.dispose(); live.dispose(); painter.dispose(); releaseCityData(); }
   let drawn = false; try { draw(); if (settleZoom()) draw(); drawn = true; } finally { if (!drawn) dispose(); }
-  if (measuringZoom()) {
-    const first = performance.now();
-    void import("./zoom-stats.ts").then(m => m.zoomStats(pane, project.people, buildings, agentPose, painter.memory, first, signal));
-  }
+  if (measuringZoom()) { const first = performance.now(); void import("./zoom-stats.ts").then(m => m.zoomStats(pane, project.people, buildings, agentPose, painter.memory, first, signal)); }
   if (previous && camera && previous !== initial) {
     const from = cityCamera(placeBounds(previous.building), previous.building.shell.height, ui, camera.w, camera.h);
     flight.flyTo(ui, from, camera, camera.fit, draw, { minScale: worldFit });

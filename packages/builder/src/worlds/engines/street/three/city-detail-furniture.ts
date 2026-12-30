@@ -2,6 +2,7 @@
 // bins, bike racks with a few bicycles, dark red-brown Amsterdammertjes, zebra crossings and traffic lights; fences,
 // railings, walls and kerbs along the mapped barriers; and the low stone quay edge along every canal, with
 // bollards where a street runs along it.
+import { realDoral } from "./doral-look.ts";
 import { citySolids, illuminated } from "../../../shared/layout/index.ts";
 import { ancientFinishes } from "../layout/ancient-finishes.ts";
 import type { MapFurniture } from "../layout/city-map-data.ts";
@@ -256,7 +257,8 @@ export function drawDetailFurniture(
 ): void {
   const d = cityPalette(index.map.city).detail;
   for (const { line, segments } of items.quays) quay(sink, index, line, segments, d);
-  for (const { line, segments } of items.barriers) if (!underAmsterdamHall(index.map, index.barriers[line]!.points)) barrier(sink, index, line, segments, d);
+  // The air picture of the real Doral shows its fences and hedges.
+  if (!realDoral(index.map.city)) for (const { line, segments } of items.barriers) if (!underAmsterdamHall(index.map, index.barriers[line]!.points)) barrier(sink, index, line, segments, d);
   for (const item of items.furniture)
     drawHbfMarked(spans, sink, hbfReplacesFurniture(index.map, item.at[0], item.at[1]), () => furniture(sink, ground, index, item, d));
 }

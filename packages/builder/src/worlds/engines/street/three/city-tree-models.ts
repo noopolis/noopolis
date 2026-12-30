@@ -3,10 +3,11 @@
 import { renderLook } from "../../../core/index.ts";
 import type { LeafStage } from "../layout/city-tree-plan.ts";
 import { TREE_FORMS, type TreeKind } from "../layout/city-tree-species.ts";
-import { treeAsset, TREE_CARD } from "../../../shared/three/index.ts";
+import { grownTree, treeAsset, TREE_CARD } from "../../../shared/three/index.ts";
+import { GROWN_KINDS, grownModel } from "./city-grown-trees.ts";
 import { leafSprays } from "./city-tree-sprays.ts";
 
-export type TreeLod = "near" | "far";
+export type TreeLod = "close" | "near" | "far";
 export type DrawnKind = Exclude<TreeKind, "unknown">;
 const TREE_SLOTS = { bark: 1, mottle: 2, blossom: 3, twig: 4 } as const;
 
@@ -51,9 +52,18 @@ function branches(kind: DrawnKind, mesh: Mesh, stage: LeafStage, slim: boolean):
 
 const cache = new Map<string, Float32Array>();
 export function treeModel(kind: DrawnKind, stage: LeafStage, lod: TreeLod, variant: number): Float32Array {
-  const asset = lod === "near" && treeAsset(kind, variant);
+  if (lod === "far") return TREE_CARD;
+  const detailed = renderLook() === "detailed";
+  if (detailed && GROWN_KINDS[kind]) {
+    const tree = grownTree(kind, variant), key = "grown/" + kind + "/" + stage + "/" + variant + "/" + lod;
+    if (!tree) return TREE_CARD;
+    let grown = cache.get(key);
+    if (!grown) cache.set(key, grown = grownModel(tree, kind, stage, lod === "close"));
+    return grown;
+  }
+  const asset = treeAsset(kind, variant);
   if (!asset) return TREE_CARD;
-  const detailed = renderLook() === "detailed", key = kind + "/" + stage + "/" + variant + (detailed ? "/detailed" : "");
+  const key = kind + "/" + stage + "/" + variant + (detailed ? "/detailed" : "");
   let model = cache.get(key);
   if (!model) {
     model = branches(kind, asset, stage, detailed && !OWN_BOLE.has(kind));

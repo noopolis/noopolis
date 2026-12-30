@@ -4,7 +4,7 @@ import { renderLook } from "../../../core/index.ts";
 import { zoomDetail, type ZoomView } from "../quality.ts";
 import { holding, type Library, type PeopleDraws } from "./frame.ts";
 
-const cities: ReadonlySet<string> = new Set(["berlin", "paris", "amsterdam", "tokyo", "florence"]);
+const cities: ReadonlySet<string> = new Set(["berlin", "paris", "amsterdam", "tokyo", "florence", "doral"]);
 type Loaded = Library & { readonly pedals: typeof import("./pedals.ts").pedals };
 let asked: Promise<void> | undefined, library: Loaded | undefined, waiting = false;
 

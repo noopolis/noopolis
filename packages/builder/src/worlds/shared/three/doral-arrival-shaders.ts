@@ -1,0 +1,118 @@
+// The finish of the arrival drive over its pictures, matched to the photo: road, lawn, mulch and hedge.
+// Each block works on gl_FragColor (linear) in metres of the arrival part; the camera of the photo looks toward -x.
+const METRES = "vec3 at = (vDoralWorld - vec3(-151.5, 0.334, -13.5)) * 2.4;\n";
+
+/** In the evening the ground under the two roofs of the drive lies in their shade, with a warm pool below each lamp that runs out onto the drive. */
+const CANOPY_LIGHT = `
+  float evening = 1.0 - smoothstep(0.30, 0.90, uDoralSunStrength);
+  vec2 roofAt = vec2(dot(at.xz - vec2(-14.6, -5.5), vec2(0.384, 0.923)), dot(at.xz - vec2(-14.6, -5.5), vec2(-0.923, 0.384)));
+  vec2 frontRoof = smoothstep(vec2(-6.0, -12.0), vec2(1.5, 0.0), roofAt) * smoothstep(vec2(22.2, 20.0), vec2(17.2, 16.0), roofAt);
+  vec2 deepRoof = smoothstep(vec2(-11.5, 14.5), vec2(-6.5, 18.0), roofAt) * smoothstep(vec2(25.4, 36.0), vec2(20.4, 31.0), roofAt);
+  float roofed = max(frontRoof.x * frontRoof.y, deepRoof.x * deepRoof.y) * evening * smoothstep(1.2, 0.4, at.y);
+  vec2 toLamp = (fract(roofAt / 4.2) - 0.5) * 4.2;
+  float lampPool = exp(-dot(toLamp, toLamp) * 0.42);
+  // The lamps even out what the baked shade of the evening sky left dark here.
+  float groundY = mix(dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.56, 0.62);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, groundY * mix(vec3(0.088, 0.065, 0.047), vec3(0.225, 0.137, 0.084), lampPool), roofed);
+`;
+
+/** The brick floor before the doors: darker clay than the road, under the same lamps. */
+export const ARRIVAL_FLOOR = METRES + CANOPY_LIGHT + "gl_FragColor.rgb *= mix(1.0, 1.05, roofed);\n";
+
+/** Calm blue-grey stamped concrete: fine grain, short dark marks, the joints of its picture, and the open sky on the right. */
+export const ARRIVAL_ROAD = METRES + `
+  float grain = doralNoise(at.xz * vec2(1.3, 0.7) + 1.4) * 0.25 + doralNoise(at.xz * vec2(17.0, 6.0)) * 0.17 + doralNoise(at.xz * vec2(52.0, 34.0)) * 0.58;
+  float marks = smoothstep(0.74, 0.83, doralNoise(at.xz * vec2(27.0, 8.0) + 7.7));
+  float stamp = texture2D(map, vMapUv).g / max(texture2D(map, vMapUv, 12.0).g, 0.001);
+  vec3 seen = normalize(vDoralWorld - cameraPosition);
+  float open = smoothstep(0.32, 0.52, -seen.z / max(length(seen.xz), 0.001)), flatness = 1.0 - abs(seen.y);
+  float cloud = doralNoise(at.xz * vec2(1.9, 0.55) + 2.6) * 0.6 + doralNoise(at.xz * vec2(5.2, 1.6) + 8.1) * 0.4 - 0.5;
+  float shine = 0.115 * pow(flatness, 6.0) + 0.06 * pow(flatness, 40.0) + 0.93 * pow(flatness, 3.0) * open, day = 1.0 - 0.9 * uDoralNight;
+  float relief = (1.0 + ((0.09 + 0.18 * open) * (grain - 0.5) + (0.10 + 0.50 * open) * cloud) * (1.0 - 0.4 * uDoralNight)) * mix(1.0, clamp(stamp, 0.15, 1.6), 0.26 + 0.49 * open) * (1.0 - (0.30 + 0.14 * open) * marks);
+  gl_FragColor.rgb = (gl_FragColor.rgb * vec3(2.00, 1.92, 1.74) + vec3(0.97, 1.0, 1.05) * shine * day) * relief;
+  // The strip along the island is lighter in the photo than the shade of our palms leaves it.
+  float strip = length((vDoralWorld - cameraPosition) * 2.4);
+  gl_FragColor.rgb *= 1.0 + vec3(0.40, 0.36, 0.27) * smoothstep(15.0, 20.0, strip) * smoothstep(38.0, 30.0, strip) * day;
+  gl_FragColor.rgb *= mix(vec3(1.0), vec3(1.16, 1.0, 0.76), uDoralNight) * mix(1.0, 0.60, uDoralWet);
+  // The baked pools of the lamps differ in colour from each other: the grey concrete shows one warm tone.
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722)) * vec3(1.02, 1.0, 0.98), 0.75);
+${CANOPY_LIGHT}`;
+
+/** One green for the ground and its blades: the ground carries short flecks itself, pale blades turn grey-green and never yellow. */
+export const ARRIVAL_LAWN = METRES + `
+  float away = length((vDoralWorld - cameraPosition) * 2.4);
+  float blades = doralNoise(at.xz * vec2(16.0, 58.0)) * 0.55 + doralNoise(at.xz * vec2(31.0, 97.0) + 5.1) * 0.45;
+  float tufts = doralNoise(at.xz * vec2(3.2, 7.5)) * 0.6 + doralNoise(at.xz * vec2(1.1, 1.9) + 3.7) * 0.4;
+  float near = smoothstep(26.0, 7.0, away);
+  float lawnY = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  // Close by the blades stand out; far off they melt into one green.
+  lawnY = 0.034 * pow(max(lawnY, 0.0001) / 0.034, mix(1.0, 1.7, near));
+  lawnY *= mix(1.0, 0.42 + 1.16 * smoothstep(0.24, 0.76, blades), 0.25 + 0.75 * near) * (0.82 + 0.36 * tufts) * mix(1.17, 1.06, near) * mix(1.0, 0.70, smoothstep(8.0, 4.8, away));
+  // Brought to the light and the spread of the photo, patch by patch from 8 to 23 m.
+  lawnY = 0.034 * clamp(0.60 + 0.055 * (away - 7.5) + 0.28 * smoothstep(11.2, 13.0, away), 0.54, 1.26) * pow(max(lawnY, 0.0001) / 0.034, 0.82 - 0.12 * smoothstep(9.0, 12.0, away) - 0.26 * smoothstep(14.0, 19.0, away));
+  vec3 green = mix(vec3(0.735, 1.137, 0.42), vec3(0.785, 1.115, 0.50), smoothstep(0.02, 0.06, lawnY));
+  green = mix(green, vec3(0.90, 1.08, 0.40), 0.20 * smoothstep(0.50, 0.85, doralNoise(at.xz * 0.55 + 9.2)));
+  gl_FragColor.rgb = green * lawnY * mix(1.0, 0.72, uDoralWet);
+  gl_FragColor.rgb *= mix(vec3(1.0), vec3(3.70, 2.85, 2.95), smoothstep(0.35, 0.95, uDoralSunStrength));
+`;
+
+/** Olive plants, damp dark mulch and the clipped hedge, never neon. */
+export const ARRIVAL_PLANT = METRES + `
+  gl_FragColor.rgb *= 0.78 + 0.44 * (doralNoise(at.xz * 1.4) * 0.55 + doralNoise(at.xz * 9.5) * 0.45);
+  float plantY = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  gl_FragColor.rgb = mix(vec3(plantY), gl_FragColor.rgb, 0.52) + vec3(0.008, 0.009, 0.007);
+  gl_FragColor.rgb *= mix(1.0, 0.72, uDoralWet);
+`;
+
+/** Flower bands and clipped shrubs: single leaves with dark gaps between them, at their true size, over the core and the loose leaves. */
+export const ARRIVAL_LEAVES = METRES + `
+  vec3 facing = abs(normalize(cross(dFdx(at), dFdy(at)))), step3 = fwidth(at);
+  vec2 q = (facing.y > 0.6 ? at.xz : vec2(facing.x > facing.z ? at.z : at.x, at.y)) / 0.055, cell = floor(q);
+  float blur = max(max(step3.x, step3.y), step3.z) / 0.055, gap = 9.0, own = 0.0;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 c = cell + vec2(float(i), float(j));
+    vec3 dice = fract(sin(vec3(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)), dot(c, vec2(74.7, 246.1)))) * 43758.5453);
+    vec2 d = q - c - 0.15 - 0.7 * dice.xy;
+    float a = dice.z * 6.2832, along = d.x * cos(a) + d.y * sin(a), across = d.y * cos(a) - d.x * sin(a);
+    float near = length(vec2(along * 1.05, across * 2.0 / max(0.35, 1.0 - 0.55 * abs(along))));
+    if (near < gap) { gap = near; own = fract(dice.x * 7.3 + dice.z * 3.1); }
+  }
+  float leaf = 1.0 - smoothstep(0.62, 0.62 + max(0.12, blur), gap), sharpLeaf = 1.0 - smoothstep(0.35, 1.1, blur);
+  // The loose leaves lean: they take the outline of the leaves on them.
+  if (sharpLeaf > 0.5 && facing.y > 0.05 && facing.y < 0.97 && leaf < 0.5) discard;
+  gl_FragColor.rgb *= mix(0.80, mix(0.24, (0.50 + 0.95 * own) * (1.12 - 0.35 * gap), leaf), sharpLeaf);
+  gl_FragColor.rgb *= mix(1.0, 0.72, uDoralWet);
+`;
+
+/** The plaster ceiling of the drive-through: even light between its lamps, in panels with a thin shadow line. */
+export const ARRIVAL_CEILING = METRES + `
+  float ceilingY = max(dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0001);
+  vec2 panel = abs(fract(at.xz / 3.2) - 0.5) * 3.2, thin = fwidth(at.xz);
+  float seam = max(smoothstep(1.555 - thin.x, 1.575, panel.x), smoothstep(1.555 - thin.y, 1.575, panel.y));
+  gl_FragColor.rgb = vec3(1.17, 0.98, 0.74) * 0.045 * pow(ceilingY / 0.045, 0.28) * (1.0 - 0.45 * seam) * (0.94 + 0.12 * doralNoise(at.xz * 1.7));
+`;
+
+/** The stone of the lion fountain as years of water leave it: ochre and brown runs under the bowls, moss where it stays wet, pale grey lions. */
+export const FOUNTAIN_STONE = METRES + `
+  float stoneY = max(dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0001), middle = mix(0.47, 0.20, smoothstep(0.30, 0.95, uDoralSunStrength));
+  // The carving stands out more than the baked light shows it.
+  stoneY = middle * max(pow(stoneY / middle, 1.45), 0.26);
+  float out1 = length(at.xz), h = at.y;
+  float runs = doralNoise(vec2(at.x * 7.0 + at.z * 1.3, h * 0.9)) * 0.5 + doralNoise(vec2(at.z * 7.0 - at.x * 1.3, h * 0.9 + 5.0)) * 0.5;
+  float spots = doralNoise(at.xz * 2.1 + h * 1.7) * 0.5 + doralNoise(at.zx * 5.3 - h * 4.1) * 0.3 + doralNoise(at.xz * 17.0 + h * 13.0) * 0.2;
+  float shaft = smoothstep(1.15, 0.90, out1) * smoothstep(0.5, 0.8, h) * smoothstep(5.75, 5.45, h);
+  float bowls = max(smoothstep(1.85, 2.10, h) * smoothstep(2.95, 2.75, h) * smoothstep(2.6, 2.3, out1), smoothstep(5.05, 5.30, h) * smoothstep(6.05, 5.90, h));
+  float pair = smoothstep(5.95, 6.10, h), rim = smoothstep(2.60, 2.72, h) * bowls * step(h, 3.0) + smoothstep(5.82, 5.95, h) * bowls;
+  float inner = smoothstep(3.1, 2.7, out1) * smoothstep(0.5, 0.7, h) * smoothstep(2.3, 1.9, h);
+  vec3 tint = mix(vec3(0.32, 0.298, 0.273), vec3(0.105, 0.090, 0.065), inner);
+  tint = mix(tint, vec3(0.325, 0.288, 0.262), shaft);
+  tint = mix(tint, vec3(0.68, 0.58, 0.45), bowls);
+  tint = mix(tint, vec3(0.50, 0.42, 0.32), rim * 0.8);
+  tint = mix(tint, vec3(0.092, 0.074, 0.060), pair);
+  float wetness = max(max(shaft, bowls), 0.7 * inner), foot = smoothstep(0.55, 0.05, h) * smoothstep(3.0, 3.3, out1);
+  float ochre = smoothstep(0.38, 0.72, runs) * (0.30 + 0.65 * wetness + 0.45 * foot), moss = smoothstep(0.38, 0.80, spots) * wetness * (1.0 - pair);
+  tint *= mix(vec3(1.0), vec3(1.02, 0.80, 0.60), clamp(ochre, 0.0, 0.85));
+  tint *= mix(vec3(1.0), vec3(0.66, 0.80, 0.50), 0.8 * moss);
+  tint *= 0.52 + 0.96 * smoothstep(0.22, 0.78, spots) + 0.40 * (runs - 0.5);
+  gl_FragColor.rgb = stoneY * tint * mix(1.0, 0.72, uDoralWet);
+`;
