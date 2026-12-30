@@ -192,11 +192,12 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const screenX = perspective ? perspective.x : ox + (x * rx + y * ry + z * rz) * pixelsPerUnit;
         // At arm's length the feet can leave the bottom edge while the face still fills the frame.
         const tall = perspective ? pixelsAt(1.2, perspective.depth) : robotPx;
-        const sidePad = keepHeads ? Math.max(margin, tall * .45) : margin;
+        const cyclePad = library && existing?.mode === "cycle" ? Math.max(margin, tall * 1.2) : margin;
+        const sidePad = eye?.walkingTo ? Math.max(margin, tall) : keepHeads ? Math.max(cyclePad, tall * .45) : cyclePad;
         if (screenX < -sidePad || screenX > w + sidePad) return;
         const screenY = perspective ? perspective.y : oy + (x * dx + y * dy + z * dz) * pixelsPerUnit;
-        const bottomPad = keepHeads ? Math.max(margin, tall) : margin;
-        if (screenY < -margin || screenY > h + bottomPad || venueCulled(existing, tall, eye?.eye, x, y, z, overlay)) return;
+        const bottomPad = keepHeads ? Math.max(cyclePad, tall) : cyclePad;
+        if (screenY < -cyclePad || screenY > h + bottomPad || venueCulled(existing, tall, eye?.eye, x, y, z, overlay)) return;
         drawnWalkers++;
         const marked = named || guide || id === selectedId, small = library && !marked && (!child || moving && !existing?.inside) && tall < SMALL_PX && library.wears(id);
         if (small) return void far.push({ id, x, y, z, ahead: Math.cos(at[3]!), across: Math.sin(at[3]!), unit: library.unit, child, stride: at[4]!, room: existing?.windowLit ? 1 : 0,
@@ -348,7 +349,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const byProfile = crowd && "byProfile" in crowd ? (crowd as { byProfile?: Readonly<Record<string, number>> }).byProfile : undefined;
       // Riders draw along their cycle links as people on bikes, and leave the walking crowd.
       const riders = cycleLinks ? placeRiders({ rows: cycleLinks, bounds: visibleGroundBounds(camera, ROAD_Y, 12), clock: renderTick, residentScale: street,
-        y: ROAD_Y, maxTotal: MAX_CROWD_DRAW - drawnWalkers }, (at, moving, id, slot) => pushWalker(at, "green", id, false, moving,
+        y: ROAD_Y, library: !!library, maxTotal: MAX_CROWD_DRAW - drawnWalkers }, (at, moving, id, slot) => pushWalker(at, "green", id, false, moving,
         // The ridden bike only draws close up; a far rider is a dot and needs no pose.
         eye || crowdLod.robotAlpha > 0 ? { id, mode: "cycle", at: [at[0]!, at[1]!, at[2]!], heading: at[3]!, stride: at[4]!, scale, moving, driver: id, ...cycleAppearance(id, slot, models[slot], local) } : undefined)) : 0;
       const drivingCrowd = (byProfile?.["car"] ?? 0) + (byProfile?.["van"] ?? 0) + (byProfile?.["taxi"] ?? 0) + riders;

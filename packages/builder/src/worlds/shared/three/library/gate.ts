@@ -5,7 +5,7 @@ import { zoomDetail, type ZoomView } from "../quality.ts";
 import { holding, type Library, type PeopleDraws } from "./frame.ts";
 
 const cities: ReadonlySet<string> = new Set(["berlin", "paris", "amsterdam", "tokyo", "florence", "doral"]);
-type Loaded = Library & { readonly pedals: typeof import("./pedals.ts").pedals };
+type Loaded = Library & { readonly waitingForBike: () => boolean; readonly pedals: typeof import("./pedals.ts").pedals };
 let asked: Promise<void> | undefined, library: Loaded | undefined, waiting = false;
 
 /** Whether a city uses the library people in the Detailed look regardless of current zoom. */
@@ -21,7 +21,7 @@ export const libraryPeople = (canvas: HTMLCanvasElement): Library | undefined =>
 /** Their file, as soon as it is in: a picture that carries it gets them ready while everybody is still drawn as before. */
 export const loadedPeople = (): Loaded | undefined => library;
 /** Whether the file is on its way, so a still picture asks for another. */
-export const libraryWaiting = (): boolean => waiting;
+export const libraryWaiting = (): boolean => waiting || !!library?.waitingForBike();
 
 /** Asks for the file, once. A page without it keeps the people it has. */
 export function requestLibrary(): void {
@@ -30,8 +30,8 @@ export function requestLibrary(): void {
   asked = (async () => {
     const bytes = await (await import("#library-people")).loadPeopleFile("people");
     if (!bytes) return;
-    const [{ readPeople }, { LibraryCrowd: Crowd }, { figureCrown: crown }, { withChildren }, { pedals }] = await Promise.all([import("./pack.ts"), import("./crowd.ts"), import("./crown.ts"), import("./child.ts"), import("./pedals.ts")]);
-    library = { data: withChildren(await readPeople(bytes)), Crowd, crown, pedals };
+    const [{ readPeople }, { LibraryCrowd: Crowd }, { figureCrown: crown }, { withChildren }, { pedals, waitingForBike }] = await Promise.all([import("./pack.ts"), import("./crowd.ts"), import("./crown.ts"), import("./child.ts"), import("./pedals.ts")]);
+    library = { data: withChildren(await readPeople(bytes)), Crowd, crown, pedals, waitingForBike };
   })().catch(() => {}).finally(() => { waiting = false; });
 }
 

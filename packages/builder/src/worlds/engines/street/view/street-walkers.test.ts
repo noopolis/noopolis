@@ -114,14 +114,14 @@ describe("street walkers LOD and crowd assembly", () => {
   });
 
   it("retains a visible face at arm’s length even when the eye is not following anyone", t => {
-    pinLook("detailed");
-    t.onTestFinished(() => pinLook(null));
-    const camera = eyeCamera([0, 1, 0], 0, 0, 48, 1440, 900);
-    const result = walkers.prepare({
-      camera, walkers: [{ id: "near", at: [0, .33, -.55] }, { id: "behind", at: [0, .33, 1] }],
-      crowd: undefined, recordedCohortMoving: 0, renderTick: 0, overlay: undefined, selectedId: null,
-    });
+    pinLook("detailed"); t.onTestFinished(() => pinLook(null));
+    const result = walkers.prepare({ camera: eyeCamera([0, 1, 0], 0, 0, 48, 1440, 900), walkers: [{ id: "near", at: [0, .33, -.55] }, { id: "behind", at: [0, .33, 1] }], crowd: undefined, recordedCohortMoving: 0, renderTick: 0, overlay: undefined, selectedId: null });
     assert.deepEqual(result.robots.map(p => p.id), ["near"]);
+  });
+
+  it("keeps a cyclist in a face close-up when the wheel contact is below the picture", () => {
+    const result = walkers.prepare({ camera: eyeCamera([0, 1.04, 0], 0, 0, 26, 1280, 960), walkers: [], library: { unit: 1 / 2.4, wears: () => true }, cycleLinks: new Float32Array([0, -1.2, 0, -.7, 1, 0, 0, 0, 0]), crowd: undefined, recordedCohortMoving: 0, renderTick: 0, overlay: undefined, selectedId: null });
+    assert.ok(result.robots.some(p => p.mode === "cycle"));
   });
 
   it("culls walkers behind an eye-level camera", () => {
