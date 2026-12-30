@@ -70,7 +70,7 @@ vec3 leafInk(vec3 paint){
   vec3 ink=crownInk(paint);
   float own=crown.z, turning=1.-leafGreen(paint);
   ink=mix(ink,dot(ink,vec3(.3,.59,.11))*mix(vec3(.8,1.12,.5),vec3(1.14,.92,.55),step(.5,own)),turning*smoothstep(.28,.5,abs(own-.5)));
-  return ink*vec3(1.02,1.,1.15)*(1.+vec3(.12,.1,.08)*(own-.5));
+  return ink*vec3(1.02,1.,1.15)*(1.+vec3(.07,.07,.05)*(own-.5));
 }
 // One look at the shadow picture is enough for a leaf: nobody sees the edge of a shadow on it.
 float leafShadow(){
@@ -92,7 +92,7 @@ vec3 foliageColour(vec4 picture,vec3 paint,vec4 mask,vec3 flat_){
   if(!wood && !twig) ink*=1.+vec3(.1,.03,-.06)*lean.x+.1*lean.y;
   if(nightGlow>.5) return sunShadeWithN(ink*sky,max(d,0.)*left,1.,n);
   // The sky's light in a crown has passed other leaves: it is green by then.
-  vec3 c=sunShadeWithN(ink*sky*(wood || twig ? vec3(1.) : mix(vec3(.98,1.,.76),vec3(.94,1.05,.78),leafGreen(paint))),0.,1.,n);
+  vec3 c=sunShadeWithN(ink*sky*(wood || twig ? vec3(1.) : mix(vec3(.98,1.,.76),vec3(.97,1.03,.83),leafGreen(paint))),0.,1.,n);
   if(sunShadowParams.x<-.5) return c;
   sunShadowSoft=0.;
   float lit=mix(1.,(wood ? sunShadowAt(max(d,0.)) : leafShadow()),sunGrade.x)*left;
