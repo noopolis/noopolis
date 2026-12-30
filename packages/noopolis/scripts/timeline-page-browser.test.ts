@@ -127,3 +127,27 @@ test("showing speech receipts keeps masked words, private prompts and unverified
   await input.uncheck();
   expect(await detail.count()).toBe(0);
 });
+
+test("steps through conflicting minutes and highlights the selected event", { skip: !driver }, async t => {
+  const browser = await launch();
+  t.onTestFinished(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 370, height: 780 } });
+  const row = { agent: "p", place: "flat", kind: "leave-item", item: "coffee", spot: "doorway" };
+  const trace = buildBehaviorTrace({ durationSec: 125, simSecondsPerTick: 1, worldEvents: [
+    { ...row, kind: "arrive", minute: 600, tick: 0 }, { ...row, tick: 61 }, { ...row, tick: 64 }, { ...row, tick: 122 },
+  ] });
+  trace.body = { frames: 125, spans: [{ agent: "p", place: "flat", room: "kitchen", begin: 0, end: 125, activity: "", taskId: "", sleeping: false }] };
+  const report: TimelineRun = { name: "door", passed: false, packId: "check", ...observerTimeline(trace),
+    missingEvidence: [], coverage: { checkedRules: 1, totalRules: 1, ratio: 1, noEvidence: [] }, failedGates: ["body-consistency"] };
+  await page.setContent(timelineHtml([report]));
+  expect(await page.locator("#compare .value").first().textContent()).toContain("2/3");
+  await page.locator("#issue").click();
+  expect(await page.locator("#conflicts button").count()).toBe(2);
+  await page.locator("#conflicts button").last().click();
+  expect(await page.locator(".marked time").first().textContent({ timeout: 2500 })).toBe("10:01:04");
+  await page.locator("#issue").click();
+  expect(await page.locator("#conflicts").textContent()).toContain("10:02:02");
+  await page.locator("#issue").click();
+  expect(await page.locator("#conflicts").textContent()).toContain("10:01:01");
+  expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
+});

@@ -313,3 +313,9 @@ The eight reference recordings exclude both dinners being compared, within the s
 - **Picking up one's own bag.** The receipt remains a pickup, but the cost calculation follows the purchase through the buyer's own retrieval to the first handoff to someone else. If incurred costs or payment cannot be verified, amounts remain unknown.
 
 The extended suite applied 36 types of fault and six types of neutral edit to 26 prior recordings. Of 936 fault combinations, 199 lacked a clean comparison, 188 lacked an opportunity and 549 changed the intended gate. All 100 applicable neutral edits preserved readings. These are replay checks on known failure modes. The tests are correlated across recordings and supply no estimate of detection on unseen defects.
+
+### Locating the conflict
+
+The **Minutes with body conflicts** view counts each affected minute once across the cast. It excludes minutes with incomplete frame coverage from both counts. A recorded fraction of the last minute counts as one interval if all expected frames are present. This measures how concentrated the issues were, not their severity. In the original 22-minute shop recording the seven issues fall in two minutes. Choose that recording, use **Next body conflict** and select an explanation to see events at that second. Warnings in incomplete minutes are still available for inspection.
+
+Observer replays now show the recorded offer, deposit or pickup at event time even when a separate tool acknowledgement is missing. A corresponding successful acknowledgement is suppressed when identified by sequence. Refusals remain visible. Ballots collected before this change (including panel 21) used tool acknowledgements for these events. Rebuild both sides of any comparison with the same replay code.

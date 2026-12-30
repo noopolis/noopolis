@@ -36,6 +36,8 @@ export function timelineApp() {
       values: (s: Summary) => [s.storage.verified, s.storage.required] },
     { title: "Reconciled checkouts", note: "Attempts matched to a charge without a conflict for that customer, store and tick. Older records may supply only the total. A dash means no observed attempts.",
       values: (s: Summary) => [s.paid, s.attempts] },
+    { title: "Minutes with body conflicts", note: "At least one inconsistent record in a minute. Includes only intervals with body frames for the whole cast. A partial last minute counts once.",
+      values: (s: Summary) => [s.bodyMinutes.affected, s.bodyMinutes.complete] },
   ];
   const keys = [["refused", "Refusal"], ["gap", "Missing"], ["spoken", "Speech"], ["away", "Walking"], ["stopped", "Stopped en route"],
     ["active", "Activity"], ["asleep", "Sleep"], ["quiet", "Quiet"]];
@@ -106,6 +108,13 @@ export function timelineApp() {
     const transcript = get("events");
     transcript.replaceChildren();
     const who = r.cast[person.selectedIndex - 1];
+    const flags = get("conflicts");
+    flags.replaceChildren();
+    for (const issue of m.bodyConflicts) {
+      const button = el("button", issue.clock + " · " + issue.agent + " · " + issue.explanation);
+      button.onclick = () => { person.selectedIndex = 0; show(i, false, issue.clock); };
+      flags.append(button);
+    }
     const relevant = m.events.filter(e => !who || e.participants.includes(who));
     if (!relevant.length) transcript.append(el("p", "No matching event in this minute. Ongoing activity may continue.", "action"));
     for (const { text: s, received } of relevant) {
@@ -147,6 +156,7 @@ export function timelineApp() {
     const outcome = r.failedGates.length ? "Issues — " + r.failedGates.join(", ") : r.passed ? "Checks passed" : "Incomplete";
     get("result").textContent = [outcome + " (" + r.coverage.checkedRules + "/" + r.coverage.totalRules + " observed)",
       ...r.missingEvidence.map(v => "Missing " + v), m.lines + " lines", refusals(m.refusals),
+      m.bodyErrors ? m.bodyErrors + " body conflict" + (m.bodyErrors === 1 ? "" : "s") : "",
       m.linked.samples ? "Between speech starts when the prior words reached the next speaker · median " + m.linked.p50 + "s · p95 " + m.linked.p95 + "s (" + m.linked.samples + " switches)" : ""].filter(Boolean).join(" · ");
     const old = person.value;
     person.replaceChildren(new Option("All people", ""));
@@ -171,6 +181,7 @@ export function timelineApp() {
       };
       map.append(b);
     });
+    get("issue").hidden = !r.minutes.some(m => m.bodyConflicts.length);
     get<HTMLButtonElement>("jump").disabled = !r.minutes.some(row => row.refused);
     const selector = get<HTMLSelectElement>("pair");
     get("pairs").hidden = !r.pairs.length;
@@ -214,6 +225,7 @@ export function timelineApp() {
   runs.forEach(r => select.add(new Option(r.name)));
   metrics.forEach(m => metric.add(new Option(m.title)));
   select.selectedIndex = runs.length - 1;
+  if (runs.some(r => r.summary.bodyMinutes.affected)) metric.selectedIndex = metrics.length - 1;
   scrub.oninput = () => show(Number(scrub.value) - 1);
   inputs.onchange = () => { get("input-note").hidden = !inputs.checked; show(current); };
   select.onchange = load;
@@ -221,6 +233,14 @@ export function timelineApp() {
   person.onchange = () => show(current);
   get("prev").onclick = () => show(current - 1);
   get("next").onclick = () => show(current + 1);
+  get("issue").onclick = () => {
+    const rows = picked().minutes;
+    const next = rows.findIndex((m, i) => i > current && m.bodyConflicts.length);
+    const at = next >= 0 ? next : rows.findIndex(m => m.bodyConflicts.length);
+    if (at < 0) return;
+    person.selectedIndex = 0;
+    show(at, false, rows[at]?.bodyConflicts[0]?.clock);
+  };
   get("jump").onclick = () => {
     const r = picked();
     person.selectedIndex = 0;

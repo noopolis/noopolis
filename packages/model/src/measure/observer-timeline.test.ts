@@ -59,3 +59,34 @@ it("links a turn to earlier words actually presented, even when intervening spee
   expect(got("clear", "", "Different.")).toEqual([]);
   expect(got("clear", "", "Just coffee.", 8)).toEqual([]);
 });
+
+it("counts a minute with multiple contradictions once and excludes unobserved minutes, even past midnight", () => {
+  const row = { kind: "leave-item", agent: "p", place: "flat", spot: "doorway", item: "milk" };
+  const trace = buildBehaviorTrace({ simSecondsPerTick: 1, durationSec: 125, worldEvents: [
+    { kind: "arrive", agent: "p", place: "flat", tick: 0, minute: 1439 },
+    { ...row, tick: 62 }, { ...row, tick: 66 }, { ...row, tick: 120 },
+  ] });
+  trace.body = { frames: 124, spans: [{ agent: "p", begin: 0, end: 124, place: "flat", room: "kitchen",
+    sleeping: false, taskId: "", activity: "" }] };
+  const result = observerTimeline(trace);
+  expect(result.summary).toMatchObject({ bodyErrors: 3, bodyMinutes: { affected: 1, complete: 2 } });
+  expect(result.minutes.map(m => m.bodyConflicts.map(e => e.clock))).toEqual([[], ["00:00:02", "00:00:06"], ["00:01:00"]]);
+});
+
+it("shows real transfers once with both participants, including a deposit with no tool response", () => {
+  const base = { place: "flat", room: "living room", agent: "p", item: "coffee", spot: "doorway" };
+  const trace = buildBehaviorTrace({ simSecondsPerTick: 1, durationSec: 40, worldEvents: [
+    { ...base, tick: 0, kind: "leave-item", transferId: "d" },
+    { ...base, tick: 5, kind: "take", transferId: "d" },
+    { ...base, tick: 5, kind: "verb", verb: "take", params: { item: "coffee" }, result: "Redundant receipt", ok: true },
+    { ...base, tick: 5, kind: "hand", to: "q", transferId: "h" },
+    { ...base, tick: 5, kind: "verb", verb: "hand", params: { item: "coffee", to: "@nick" }, result: "You hold out coffee.", ok: true },
+    { ...base, tick: 12, agent: "q", kind: "take", from: "p", transferId: "h" },
+    { ...base, tick: 12, agent: "q", kind: "verb", verb: "take", params: { item: "milk" }, result: "You cannot.", ok: false },
+  ] });
+  const events = observerTimeline(trace).minutes[0]?.events ?? [];
+  expect(events.map(e => e.text)).toEqual([expect.stringContaining("puts down coffee"), expect.stringContaining("picks up coffee"),
+    expect.stringContaining("offers coffee to q"), expect.stringContaining("takes coffee from p"), expect.stringContaining("milk")]);
+  expect(events[2]?.participants).toEqual(["p", "q"]);
+  expect(events[3]?.participants).toEqual(["q", "p"]);
+});

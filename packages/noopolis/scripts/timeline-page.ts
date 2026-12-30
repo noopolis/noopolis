@@ -44,6 +44,7 @@ gap:11px;align-items:center;width:100%;border:0;text-align:left;border-radius:4p
 #events p{padding:3px 4px;overflow-wrap:anywhere;font-size:13px}#events p:first-child{padding-top:0}
 #events time{font:12px var(--font-mono,monospace);color:var(--soft);margin-right:7px}#events .fault{color:var(--fault)}
 #events .action{color:var(--soft)}
+#conflicts button{display:block;color:var(--fault);font-size:12px;white-space:normal;text-align:left;margin-bottom:5px;overflow-wrap:anywhere;max-width:100%}
 #input-control{cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--soft);padding:4px 0}
 #input-control[hidden],#input-note[hidden]{display:none}#input-control input{accent-color:var(--speech)}
 #events .heard{border-left:2px solid var(--speech);margin:2px 0 8px 4px;padding:2px 6px;font-size:12px;color:var(--soft)}details{margin-top:9px;font-size:13px}summary{cursor:pointer}
@@ -71,8 +72,8 @@ details p{padding-top:4px}.nav{margin-top:12px}.nav button{font-size:12px}
 <button id="first"></button><button id="last"></button></div><p id="lead" aria-live="polite"></p>
 <p class="guide">Choose a time to inspect it. The two events may be unrelated.</p></div>
 <div class="row nav"><strong id="clock"></strong><button id="prev" aria-label="Previous minute">←</button><button id="next" aria-label="Next minute">→</button>
-<button id="jump">Next refusal</button><span class="grow"></span><select id="actor" aria-label="Person"></select></div>
-<p id="details" aria-live="polite"></p>
+<button id="issue" hidden>Next body conflict</button><button id="jump">Next refusal</button><span class="grow"></span><select id="actor" aria-label="Person"></select></div>
+<p id="details" aria-live="polite"></p><div id="conflicts" aria-live="polite"></div>
 <label id="input-control" hidden><input id="inputs" type="checkbox" aria-describedby="input-note">Show spoken words in the speaker’s prompt</label>
 <p class="guide" id="input-note" hidden>Only verified quotes in that decision are shown. A speaker may remember an earlier exchange or speak for another reason.</p>
 <div id="events" tabindex="0" aria-label="Observed events in this minute"></div>

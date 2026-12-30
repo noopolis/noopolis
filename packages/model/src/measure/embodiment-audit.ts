@@ -4,7 +4,7 @@ import { formatClock } from "./trace-clock.ts";
 import { traceStart } from "./activity-evidence.ts";
 import type { BehaviorTrace, BodySpan, SpeechEvent, StateEvent } from "./behavior-types.ts";
 
-type Issue = { clock: string; agent: string; place: string; summary: string };
+type Issue = { t: number; clock: string; agent: string; place: string; summary: string };
 type Point = Pick<Issue, "clock" | "agent" | "place"> & { t: number; seq?: number };
 const homeAreas = new Set(["living room", "bathroom", "bedroom", "kitchen"]);
 const same = (a: Point, b: Point) => a.agent === b.agent && a.t === b.t;
@@ -40,7 +40,7 @@ export function embodimentAudit(trace: BehaviorTrace) {
       !walking && body.activity === "walking" ? "still walking" :
       kind === "speech" && !walking && room && body.room && room !== body.room && !(room === "doorway" && body.room === "living room")
         ? "in " + body.room : "";
-    if (issue) errors.push({ agent: row.agent, clock: row.clock, place: location,
+    if (issue) errors.push({ t: row.t, agent: row.agent, clock: row.clock, place: location,
       summary: kind + " at " + [location, room].filter(Boolean).join("/") + " while body was " + issue });
     return true;
   };
@@ -58,25 +58,25 @@ export function embodimentAudit(trace: BehaviorTrace) {
       checked++;
       const body = frame(line.agent, line.t);
       if (line.zone && body?.zone && line.zone !== body.zone && line.room === body.room) {
-        errors.push({ agent: line.agent, clock: line.clock, place: line.place,
+        errors.push({ t: line.t, agent: line.agent, clock: line.clock, place: line.place,
           summary: "speech from " + line.zone + " while body was in " + body.zone });
       }
     }
     for (const [agent, band] of Object.entries(line.heardBy ?? {})) {
       if (band === "pending" && line.t + Math.ceil((line.estimatedSpeechSec ?? 0) / step) * step < end) {
-        errors.push({ agent, clock: line.clock, place: line.place, summary: "missing hearing receipt for " + line.line });
+        errors.push({ t: line.t, agent, clock: line.clock, place: line.place, summary: "missing hearing receipt for " + line.line });
       }
       if (band !== "clear" && band !== "partial") continue;
       if (check({ ...line, agent }, line.place, "", "hearing")) checked++;
     }
     const prior = previous.get(line.agent);
     if (prior?.estimatedSpeechSec && line.t < prior.t + prior.estimatedSpeechSec) {
-      errors.push({ agent: line.agent, clock: line.clock, place: line.place, summary: "speaks again inside own modeled interval" });
+      errors.push({ t: line.t, agent: line.agent, clock: line.clock, place: line.place, summary: "speaks again inside own modeled interval" });
     }
     if (line.estimatedSpeechSec && line.line) {
       checked++;
       for (const p of prompts.get(line.line) ?? []) if (p.t < availableTo(line, p.agent)) {
-        errors.push({ agent: p.agent, clock: p.clock, place: p.place, summary: "full line in prompt before modeled availability of " + line.line });
+        errors.push({ t: p.t, agent: p.agent, clock: p.clock, place: p.place, summary: "full line in prompt before modeled availability of " + line.line });
       }
     }
     previous.set(line.agent, line);
@@ -92,7 +92,7 @@ export function embodimentAudit(trace: BehaviorTrace) {
       // household item ID give this check its context. Include ordinary groceries.
       if (area && where && where !== "open room" && area !== where && !settledLater(transfer)
           && (homeAreas.has(where) || /^(?:placed|entry)\//.test(transfer.itemId ?? ""))) {
-        errors.push({ agent: transfer.agent, clock: transfer.clock, place: transfer.place,
+        errors.push({ t: transfer.t, agent: transfer.agent, clock: transfer.clock, place: transfer.place,
           summary: "transfer at " + transfer.spot + " while body was in " + where });
       }
       continue;
@@ -102,10 +102,10 @@ export function embodimentAudit(trace: BehaviorTrace) {
     if (settledLater(transfer) || settledLater(partner)) continue;
     const giver = frame(other, transfer.t), actor = frame(transfer.agent, transfer.t);
     if (giver?.place && giver.place === actor?.place && giver.room && actor.room && giver.room !== actor.room) {
-      errors.push({ agent: transfer.agent, clock: transfer.clock, place: transfer.place,
+      errors.push({ t: transfer.t, agent: transfer.agent, clock: transfer.clock, place: transfer.place,
         summary: "direct transfer across rooms " + actor.room + " and " + giver.room + " with " + other });
     } else if (giver?.place && giver.place === actor?.place && giver.zone && actor.zone && giver.zone !== actor.zone) {
-      errors.push({ agent: transfer.agent, clock: transfer.clock, place: transfer.place,
+      errors.push({ t: transfer.t, agent: transfer.agent, clock: transfer.clock, place: transfer.place,
         summary: "direct transfer across areas " + actor.zone + " and " + giver.zone + " with " + other });
     }
   }
@@ -151,7 +151,7 @@ export function embodimentAudit(trace: BehaviorTrace) {
       const journey = trip(pending, row.t, row.kind === "go" ? "rerouted" : mismatch ? "unexpected-arrival" : "arrived");
       trips.push({ ...journey, ...(row.kind === "arrive" && { arrivedAt: row.place }) });
       if (row.kind === "arrive" && pending.place && row.place) checked++;
-      if (mismatch) errors.push({ agent: row.agent, clock: row.clock, place: row.place,
+      if (mismatch) errors.push({ t: row.t, agent: row.agent, clock: row.clock, place: row.place,
         summary: "arrived at " + row.place + " after last requesting " + pending.place + " at " + pending.clock });
     }
     if (row.kind === "go") open.set(row.agent, row);

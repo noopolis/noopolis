@@ -100,9 +100,32 @@ function stageRows(trace: BehaviorTrace, slice: ScreenplaySlice) {
     else if (s.kind === "wake-up") lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/bedroom] *${s.agent} wakes up (${slice.observableOnly ? "observed" : s.reason || "morning"})*` });
     else if (s.kind === "sleep") lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/bedroom] *${s.agent} falls asleep (${slice.observableOnly ? "observed" : s.reason || "bedtime"})*` });
   }
+  // The transfer is the observable event. The next tool acknowledgement
+  // often describes it again, sometimes using a nickname or a requested quantity.
+  const reported = new Set<ActionEvent>();
+  const markResult = (e: { agent: string; t: number; seq?: number }, verb: string) => {
+    if (e.seq === undefined) return;
+    const result = trace.action.find(a => a.agent === e.agent && a.t === e.t && a.outcomeSource
+      && (a.seq ?? 0) > (e.seq ?? 0));
+    if (result?.ok && result.verb === verb) reported.add(result);
+  };
+  if (slice.observableOnly) for (const e of trace.transfers ?? []) {
+    if (!inWindow(e.t, e.place)) continue;
+    const where = [e.place, e.spot].filter(Boolean).join("/");
+    const n = e.count && e.count > 1 && e.item !== "cash " + e.count ? e.count + " × " : "";
+    const item = n + e.item;
+    const description = e.kind === "hand" ? "offers " + item + (e.to ? " to " + e.to : "")
+      : e.kind === "leave-item" ? "puts down " + item
+      : e.from ? "takes " + item + " from " + e.from : "picks up " + item;
+    lines.push({ participants: [e.agent, e.to, e.from].filter(Boolean), t: e.t, seq: e.seq, place: e.place,
+      text: `${e.clock} [${where}] *${e.agent} ${description}*` });
+    markResult(e, e.kind === "take" ? "take" : "hand");
+  }
   const picksBySlot = new Map<string, { t: number; seq: number; place: string; section: string; agent: string; item: string; reserved: boolean; qty: number; total: number }>();
   for (const a of trace.action) {
-    if (!inWindow(a.t, a.place)) continue;
+    if (!inWindow(a.t, a.place) || reported.has(a)) continue;
+    if (slice.observableOnly && a.verb === "pick") markResult(a, "take");
+    if (slice.observableOnly && a.verb === "return-item") markResult(a, "hand");
     const order = a.seq ?? 0;
     if (a.verb === "pick") {
       const reserved = a.result.startsWith("collected reserved ");

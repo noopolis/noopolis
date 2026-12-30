@@ -28,6 +28,7 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
   const index = new Map(cast.map((name, i) => [name, i]));
   const minutes = audit.minutes.map(m => ({
     ...m, clock: formatClock(start + m.fromSec), actors: cast.map(actorMinute), events: [] as PublicEvent[],
+    bodyConflicts: [] as { clock: string; agent: string; explanation: string }[],
   }));
   const minute = (time: number) => Math.floor((time - start) / 60);
   const actor = (e: { t: number; agent: string }) => minutes[minute(e.t)]?.actors[index.get(e.agent) ?? -1];
@@ -79,6 +80,10 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     });
     minutes[minute(e.t)]?.events.push({ text: e.text, participants: e.participants.filter(Boolean), ...(received && { received }) });
   }
+  for (const issue of [...audit.embodiment.errors].sort((a, b) => a.t - b.t)) {
+    minutes[minute(issue.t)]?.bodyConflicts.push({ clock: issue.clock, agent: issue.agent, explanation: issue.summary });
+  }
+  const complete = minutes.filter(m => m.seconds > 0 && cast.length && m.actors.every(p => p.observed === m.seconds));
   const longWindows = c.questionWindows.filter(w => w.afterOnsetSec > 30);
   const summary = {
     households: audit.review.households, roomChanges: audit.review.rooms,
@@ -92,6 +97,7 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     normalHearing: c.normalHearing, addressed: audit.directed, questions: audit.questions, decisions: audit.decisions.outcomes,
     sharedEatingSec: audit.activity.meals.sharedSec, tasks: audit.activity.outcomes, trips: audit.embodiment.trips.length,
     travelHolds: audit.embodiment.stalls.length, unresolvedHolds: audit.embodiment.stalls.filter(t => t.unresolved).length,
+    bodyMinutes: { complete: complete.length, affected: complete.filter(m => m.bodyConflicts.length > 0).length },
     bodyErrors: audit.embodiment.errors.length, refusals: audit.actions.refused.length, delayed: audit.actions.recovery.delayed.length,
     recoveryOpportunities: audit.actions.recovery.evaluable, recoveryCutShort: audit.actions.recovery.unknownAtThreshold,
     receipts: audit.transfers.records.filter(e => e.receivedBy).length,
