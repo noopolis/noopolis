@@ -126,6 +126,11 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     }),
     ...c.duringTasks.delayedAtCompletion.flatMap(r => r.nextSpeech === null ? [] : [pair({ earlier: r.from, t: r.nextSpeech },
       r.agent + " spoke to " + r.other + " near task completion, " + r.afterSec + "s after " + r.kind + " cue")]),
+    ...review.outsidePlans.map(r => pair({ earlier: r.t, t: Math.max(r.t, r.until - (step ?? 1)) },
+      r.agent + " mentioned waiting outside · " + r.outsideSec + "s outside in " + r.observedSec + "s · " + r.stop)),
+    ...review.conversationAfterMove.map(r => pair({ earlier: r.earlier, t: Math.min(start + trace.durationSec - 1, r.until) },
+      r.agent + " reached " + r.spot + " then spoke · " + r.stillSec + "s observed idle · "
+        + (r.censored ? "recording ends" : r.nextPromptSec + "s to next prompt"))),
     ...review.itemRequests.flatMap(r => [
       ...(r.firstAddressBack ? [pair({ earlier: r.t, t: r.firstAddressBack.t }, r.agent + " asked " + r.to + " for " + r.item
         + " · " + r.firstAddressBack.agent + " addressed " + r.agent + " after " + (r.firstAddressBack.t - r.t) + "s")] : []),

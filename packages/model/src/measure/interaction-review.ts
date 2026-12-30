@@ -1,3 +1,4 @@
+import { conversationAfterMove, outsidePlans } from "./followup-observation.ts";
 import { speechAfterRefusal, pickupHistory } from "./action-dialogue.ts";
 import { taskRepetition } from "./task-repetition.ts";
 import { taskMentions } from "./task-mentions.ts";
@@ -150,7 +151,8 @@ function repeatedPreparation(trace: BehaviorTrace) {
 
 /** Screens to direct a reviewer, never thresholds for how quiet, sociable or successful a person ought to be. */
 export function reviewOpportunities(trace: BehaviorTrace) {
-  return { speechAfterRefusal: speechAfterRefusal(trace), pickupHistory: pickupHistory(trace), taskRepetition: taskRepetition(trace),
+  return { outsidePlans: outsidePlans(trace), conversationAfterMove: conversationAfterMove(trace),
+    speechAfterRefusal: speechAfterRefusal(trace), pickupHistory: pickupHistory(trace), taskRepetition: taskRepetition(trace),
     taskMentions: taskMentions(trace), pickupRetries: pickupRetries(trace), interfaceSpeech: interfaceSpeech(trace), whereabouts: whereabouts(trace),
     textsAfterContact: textsAfterContact(trace), recurringQuestions: recurringQuestions(trace), repeatedPreparation: repeatedPreparation(trace) };
 }
