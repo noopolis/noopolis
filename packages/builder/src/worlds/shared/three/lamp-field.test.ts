@@ -160,6 +160,22 @@ describe("lamp field", () => {
     expect(shown(0.85, 0) / shown(0.2, 0)).toBeGreaterThan(3);
   });
 
+  it("coloured lanes do not shine by themselves: between two lamps they stand out from the asphalt no more than by day and are far less colourful", () => {
+    const [between = 1, under = 1] = /NIGHT_HUE=vec2\(([\d.]+),([\d.]+)\)/.exec(lampFieldChunk)?.slice(1).map(Number) ?? [];
+    const root = Number(/NIGHT_ROOT=([\d.]+)/.exec(lampFieldChunk)?.[1]);
+    expect(groundGlowChunk).toMatch(/worn=nightPaint\(c,hue\)\*pow\(max\(nightLuma\(c\),\.01\),NIGHT_ROOT-1\.\)/);
+    const luma = (c: number[]): number => c[0]! * 0.2126 + c[1]! * 0.7152 + c[2]! * 0.0722;
+    const colourful = (c: number[]): number => (Math.max(...c) - Math.min(...c)) / luma(c);
+    const night = (c: number[], hue: number): number[] => c.map(v => (luma(c) + (v - luma(c)) * hue) * luma(c) ** (root - 1));
+    const asphalt = [0.31, 0.294, 0.286];
+    // The red lane of Amsterdam, the green lane and the yellow corner of New York.
+    for (const lane of [[0.612, 0.267, 0.212], [0.23, 0.56, 0.42], [0.83, 0.66, 0.1]]) {
+      expect(luma(night(lane, between)) / luma(night(asphalt, between))).toBeLessThanOrEqual(luma(lane) / luma(asphalt));
+      expect(colourful(night(lane, between))).toBeLessThan(colourful(lane) * 0.6);
+      expect(colourful(night(lane, under))).toBeGreaterThan(colourful(night(lane, between)) * 1.3);
+    }
+  });
+
   it("crowns over a lamp-lit street lose the moon's blue, the others keep it to the last digit", () => {
     const tint = /mix\(vec3\(\.56,\.65,\.76\),vec3\(([\d.,]+)\),streetNight\)/.exec(new TreeLayer(new RawShaderMaterial()).colour.fragmentShader)?.[1]?.split(",").map(Number) ?? [];
     expect(tint).toHaveLength(3);
