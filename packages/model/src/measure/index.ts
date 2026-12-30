@@ -59,3 +59,4 @@ export type { BodyRecord, BodySpan, TaskEvent } from "./behavior-types.ts";
 export { compareOnsets } from "./onset-comparison.ts";
 export { speakerSwitches, spokenWords, summarizeTiming, timingDistance, type SpeechInterval, type SpeakerSwitch } from "./conversation-timing.ts";
 export { addressedDelivery, auditBehavior, conversationEvidence, decisionEvidence, questionDelivery, type BehaviorAudit } from "./behavior-audit.ts";
+export { observerTimeline, type ObserverTimeline } from "./observer-timeline.ts";

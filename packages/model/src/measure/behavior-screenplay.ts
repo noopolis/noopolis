@@ -46,11 +46,11 @@ const failedAttempt = (a: ActionEvent): string => {
 };
 
 /** Renders a Big-Brother-style stage-directed screenplay combining movement, encounters, shelf picks, cognition, silences, and speech. */
-export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = {}): string {
+function stageRows(trace: BehaviorTrace, slice: ScreenplaySlice) {
   const fromSec = slice.fromMinute !== undefined ? slice.fromMinute * 60 : -Infinity;
   const toSec = slice.toMinute !== undefined ? slice.toMinute * 60 : Infinity;
   const placeSet = slice.places?.length ? new Set(slice.places) : null;
-  const lines: { t: number; seq: number; place: string; text: string }[] = [];
+  const lines: { t: number; seq: number; place: string; text: string; participants: string[] }[] = [];
   const inWindow = (t: number, place: string): boolean => {
     const mod = ((t % 86400) + 86400) % 86400;
     return mod >= fromSec && mod <= toSec && (!placeSet || placeSet.has(place));
@@ -65,7 +65,7 @@ export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = 
       if (!inWindow(t, place)) return;
       const at = [place, span.room].filter(Boolean).join("/");
       const state = span.sleeping ? "asleep" : span.activity || "no activity shown";
-      lines.push({ t, seq: Number.MAX_SAFE_INTEGER, place, text: `${formatClock(t)} [${at}] *${span.agent} ${detail}, ${state}*` });
+      lines.push({ participants: [span.agent], t, seq: Number.MAX_SAFE_INTEGER, place, text: `${formatClock(t)} [${at}] *${span.agent} ${detail}, ${state}*` });
     };
     for (const span of trace.body.spans) {
       const prev = last.get(span.agent);
@@ -88,16 +88,16 @@ export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = 
     const origin = s.kind === "go" ? s.from || s.place : s.place;
     if (s.kind === "dwell" || !(inWindow(s.t, origin) || inWindow(s.t, s.place))) continue;
     const order = s.seq ?? 0;
-    if (s.initial) lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}${s.room ? "/" + s.room : ""}] *${s.agent} is ${s.kind === "sleep" ? "asleep" : "here"} as the run starts*` });
-    else if (s.kind === "spot") lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/${s.spot}] *${s.agent} walks to ${s.spot}*` });
-    else if (s.kind === "arrive" && s.t !== startT) lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}] *${s.agent} arrives*` });
-    else if (s.kind === "go") lines.push({ t: s.t, seq: order, place: origin, text: `${s.clock} [${origin}] *${s.agent} leaves for ${s.place}*` });
+    if (s.initial) lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}${s.room ? "/" + s.room : ""}] *${s.agent} is ${s.kind === "sleep" ? "asleep" : "here"} as the run starts*` });
+    else if (s.kind === "spot") lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/${s.spot}] *${s.agent} walks to ${s.spot}*` });
+    else if (s.kind === "arrive" && s.t !== startT) lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}] *${s.agent} arrives*` });
+    else if (s.kind === "go") lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: origin, text: `${s.clock} [${origin}] *${s.agent} leaves for ${s.place}*` });
     else if (s.kind === "encounter") {
       const verb = s.relation === "together" ? "walks alongside" : s.relation === "ahead" ? "walks just behind" : s.relation === "behind" ? "walks just ahead of" : s.relation === "passing" ? "passes" : "bumps into";
-      lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.where ?? "passing"}] *${s.agent} ${verb} ${s.withAgent}*` });
+      lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.where ?? "passing"}] *${s.agent} ${verb} ${s.withAgent}*` });
     }
-    else if (s.kind === "wake-up") lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/bedroom] *${s.agent} wakes up (${slice.observableOnly ? "observed" : s.reason || "morning"})*` });
-    else if (s.kind === "sleep") lines.push({ t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/bedroom] *${s.agent} falls asleep (${slice.observableOnly ? "observed" : s.reason || "bedtime"})*` });
+    else if (s.kind === "wake-up") lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/bedroom] *${s.agent} wakes up (${slice.observableOnly ? "observed" : s.reason || "morning"})*` });
+    else if (s.kind === "sleep") lines.push({ participants: [s.agent, s.withAgent ?? ""], t: s.t, seq: order, place: s.place, text: `${s.clock} [${s.place}/bedroom] *${s.agent} falls asleep (${slice.observableOnly ? "observed" : s.reason || "bedtime"})*` });
   }
   const picksBySlot = new Map<string, { t: number; seq: number; place: string; section: string; agent: string; item: string; reserved: boolean; qty: number; total: number }>();
   for (const a of trace.action) {
@@ -110,17 +110,17 @@ export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = 
       if (prev) { prev.qty += 1; prev.total += a.amount; }
       else picksBySlot.set(slot, { t: a.t, seq: order, place: a.place, section: a.section, agent: a.agent, item: a.item, reserved, qty: 1, total: a.amount });
     }
-    else if (a.verb === "bank") lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}/${a.spot || "checkout"}] *${a.agent} pays $${a.amount} (${a.item || a.result})*` });
-    else if (!a.ok) lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}${a.room ? "/" + a.room : ""}] *${failedAttempt(a)}*` });
+    else if (a.verb === "bank") lines.push({ participants: [a.agent, a.to], t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}/${a.spot || "checkout"}] *${a.agent} pays $${a.amount} (${a.item || a.result})*` });
+    else if (!a.ok) lines.push({ participants: [a.agent, a.to], t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}${a.room ? "/" + a.room : ""}] *${failedAttempt(a)}*` });
     else if (a.verb === "use" && a.item) {
       const direction = useDirection(a);
-      if (direction) lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}${a.room ? "/" + a.room : ""}] *${direction}*` });
+      if (direction) lines.push({ participants: [a.agent, a.to], t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}${a.room ? "/" + a.room : ""}] *${direction}*` });
     }
     else if (a.verb === "hand" || a.verb === "take" || a.verb === "look") {
       const action = a.verb === "hand" && /^You hold out/.test(a.result) ? "offers" : a.verb;
-      lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}/${a.room}] *${a.agent} ${action} ${a.item} — ${clipText(a.result, 180)}*` });
+      lines.push({ participants: [a.agent, a.to], t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}/${a.room}] *${a.agent} ${action} ${a.item} — ${clipText(a.result, 180)}*` });
     }
-    else if (!slice.observableOnly && a.verb === "wait") lines.push({ t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}${a.room ? "/" + a.room : ""}] *${a.agent} ${a.reason ? `waits (${clipText(a.reason, 120)})` : "stays quiet"}*` });
+    else if (!slice.observableOnly && a.verb === "wait") lines.push({ participants: [a.agent, a.to], t: a.t, seq: order, place: a.place, text: `${a.clock} [${a.place}${a.room ? "/" + a.room : ""}] *${a.agent} ${a.reason ? `waits (${clipText(a.reason, 120)})` : "stays quiet"}*` });
   }
   for (const p of picksBySlot.values()) {
     const qty = p.qty > 1 ? `${p.qty}x ` : "";
@@ -128,16 +128,16 @@ export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = 
     const desc = p.reserved
       ? `${p.agent} collects reserved ${qty}${p.item} ($${p.total}) from behind the till`
       : `${p.agent} puts ${qty}${p.item} ($${p.total}) in basket`;
-    lines.push({ t: p.t, seq: p.seq, place: p.place, text: `${clock} [${p.place}/${p.section}] *${desc}*` });
+    lines.push({ participants: [p.agent], t: p.t, seq: p.seq, place: p.place, text: `${clock} [${p.place}/${p.section}] *${desc}*` });
   }
   const lastRecallByAgent = new Map<string, string>();
-  for (const row of trace.stockChanges ?? []) if (row.kind === "unpacked") {
-    lines.push({ t: row.t, seq: row.seq, place: row.place, text: `${row.clock} [${row.place}] *${row.agent} puts away ${row.count} × ${row.item}*` });
+  for (const row of trace.stockChanges ?? []) if (row.kind === "unpacked" && inWindow(row.t, row.place)) {
+    lines.push({ participants: [row.agent], t: row.t, seq: row.seq, place: row.place, text: `${row.clock} [${row.place}] *${row.agent} puts away ${row.count} × ${row.item}*` });
   }
   for (const task of trace.tasks ?? []) {
     if (task.kind === "start" || !inWindow(task.t, task.place)) continue;
     const detail = task.reason ? ` (${task.reason})` : "";
-    lines.push({ t: task.t, seq: task.seq, place: task.place, text: `${task.clock} [${task.place}/${task.room}] *${task.agent} ${task.kind} ${task.label}${detail}*` });
+    lines.push({ participants: [task.agent], t: task.t, seq: task.seq, place: task.place, text: `${task.clock} [${task.place}/${task.room}] *${task.agent} ${task.kind} ${task.label}${detail}*` });
   }
   for (const m of slice.observableOnly ? [] : trace.mind) {
     if (!inWindow(m.t, m.place)) continue;
@@ -146,19 +146,19 @@ export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = 
       const sig = m.text.slice(0, 80).toLowerCase();
       if (lastRecallByAgent.get(m.agent) === sig) continue;
       lastRecallByAgent.set(m.agent, sig);
-      lines.push({ t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}] (memory: ${m.agent} recalls "${clipText(m.text, 120)}")` });
+      lines.push({ participants: [m.agent], t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}] (memory: ${m.agent} recalls "${clipText(m.text, 120)}")` });
     } else if (m.kind === "dream") {
-      lines.push({ t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}/bedroom] (REM dream [${m.winner}]: ${m.agent} — "${clipText(m.text, 140)}")` });
+      lines.push({ participants: [m.agent], t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}/bedroom] (REM dream [${m.winner}]: ${m.agent} — "${clipText(m.text, 140)}")` });
     } else if (m.kind === "deliberation" && (m.mode || "s2") === "s2" && m.text.trim()) {
-      lines.push({ t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}] (S2 private [${m.winner}]: ${m.agent} — "${clipText(m.text, 240)}")` });
-      if (m.stance && m.stance !== m.text) lines.push({ t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}] (stance: ${m.agent} — "${m.stance}")` });
+      lines.push({ participants: [m.agent], t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}] (S2 private [${m.winner}]: ${m.agent} — "${clipText(m.text, 240)}")` });
+      if (m.stance && m.stance !== m.text) lines.push({ participants: [m.agent], t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}] (stance: ${m.agent} — "${m.stance}")` });
     } else if (m.kind === "plan_update") {
-      lines.push({ t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}] (plan: ${m.agent} — ${m.winner} / ${m.text})` });
+      lines.push({ participants: [m.agent], t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}] (plan: ${m.agent} — ${m.winner} / ${m.text})` });
     } else if (m.kind === "surprise" && (m.surpriseScore ?? 0) >= 0.45) {
       const score = (m.surpriseScore ?? 0).toFixed(2);
-      lines.push({ t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}] (surprise ${score}: ${m.agent} — "${clipText(m.text, 140)}")` });
+      lines.push({ participants: [m.agent], t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}] (surprise ${score}: ${m.agent} — "${clipText(m.text, 140)}")` });
     } else if (m.kind === "belief_update") {
-      lines.push({ t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}] (belief revised: ${m.agent} [${m.winner}] = "${clipText(m.text, 140)}")` });
+      lines.push({ participants: [m.agent], t: m.t, seq: order, place: m.place, text: `${m.clock} [${m.place}] (belief revised: ${m.agent} [${m.winner}] = "${clipText(m.text, 140)}")` });
     }
   }
   for (const sp of trace.speech) {
@@ -167,10 +167,19 @@ export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = 
     const heard = Object.entries(sp.heardBy ?? {}).map(([who, band]) => who + " " + band).join(", ");
     const audience = sp.kind === "say" && sp.line ? "heard: " + (heard || "none recorded") : "";
     const meta = [tag, audience, sp.to ? `to ${sp.to}` : "", sp.sleepersPresent > 0 ? `${sp.sleepersPresent} asleep` : ""].filter(Boolean).join(", ");
-    lines.push({ t: sp.t, seq: sp.seq ?? 0, place: sp.place, text: `${sp.clock} [${sp.place}${sp.room ? "/" + sp.room : ""}] ${sp.agent}${meta ? ` (${meta})` : ""}: "${sp.text}"` });
+    lines.push({ participants: [sp.agent, sp.to ?? "", ...Object.keys(sp.heardBy ?? {})], t: sp.t, seq: sp.seq ?? 0, place: sp.place, text: `${sp.clock} [${sp.place}${sp.room ? "/" + sp.room : ""}] ${sp.agent}${meta ? ` (${meta})` : ""}: "${sp.text}"` });
   }
 
-  lines.sort((a, b) => a.t - b.t || a.seq - b.seq);
+  return lines.sort((a, b) => a.t - b.t || a.seq - b.seq);
+}
+
+/** Absolute simulated times preserve ordering across midnight. No private memory, thoughts or wait reasons. */
+export function observableRows(trace: BehaviorTrace) {
+  return stageRows(trace, { observableOnly: true });
+}
+
+export function renderScreenplay(trace: BehaviorTrace, slice: ScreenplaySlice = {}): string {
+  const lines = stageRows(trace, slice);
   if (!lines.length) return "";
   const capped = lines.slice(0, slice.maxLines ?? lines.length);
   const out: string[] = [slice.observableOnly ? `=== Run ${trace.startClock} to ${trace.endClock}, ${trace.simSecondsPerTick ?? "unknown"}s per tick ===` : coverageHeader(trace)];

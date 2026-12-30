@@ -1,0 +1,65 @@
+import type { BehaviorEvalReport, ObserverTimeline } from "@noopolis/model";
+import { timelineApp } from "./timeline-app.ts";
+
+export type TimelineRun = ObserverTimeline & { name: string } &
+  Pick<BehaviorEvalReport, "packId" | "passed" | "coverage" | "failedGates" | "missingEvidence">;
+
+/** Text from speech, names and scene descriptions must never be parsed as page markup or executable code. */
+export function timelineHtml(runs: TimelineRun[]) {
+  const json = JSON.stringify(runs).replaceAll("<", "\\u003c").replaceAll("&", "\\u0026");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>Noopolis · Recorded interactions</title>
+<style>
+:root{color-scheme:light dark;--ink:var(--foreground,light-dark(#182328,#e0e8ed));--soft:var(--muted-foreground,light-dark(#536470,#a5b3bc));
+--line:var(--border,light-dark(#d9e0e2,#3a484f));--quiet:color-mix(in srgb,var(--ink) 9%,transparent);
+--sea:var(--chart-2,light-dark(#107579,#49b4ae));--speech:var(--chart-1,light-dark(#305cac,#7faaf1));
+--walk:var(--chart-4,light-dark(#ac6c0e,#eac068));--fault:var(--destructive,light-dark(#ac3d2a,#fa9884));
+--sleep:color-mix(in srgb,var(--soft),transparent 53%);--round:var(--radius,9px)}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);font:14px/1.45 var(--font-sans,system-ui,sans-serif)}
+main{max-width:1040px;margin:auto}h2,h3,p{margin:0}h2{font-size:16px;font-weight:650}
+h3{font-size:14px}small,.meta,.legend,.guide{font-size:12px;color:var(--soft)}
+.guide{margin:5px 0}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+header{justify-content:space-between;margin-bottom:10px}.grow{flex:1}
+select,button{font:inherit;color:inherit;border:1px solid var(--line);background:transparent;border-radius:var(--round);padding:5px 9px}
+select{max-width:100%;font-size:13px}option{color:CanvasText;background:Canvas}
+button{cursor:pointer}button:hover{background:var(--quiet)}button:focus-visible,select:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+button:disabled{opacity:.4;cursor:default}.metric{display:grid;grid-template-columns:minmax(85px,24%) minmax(40px,1fr) minmax(72px,auto);
+gap:11px;align-items:center;width:100%;border:0;text-align:left;border-radius:4px;padding:6px 0;font-size:13px}
+.metric[aria-pressed=true]{font-weight:680}.label{overflow-wrap:anywhere}.value{text-align:right;font-variant-numeric:tabular-nums}
+.track{height:13px;display:block;background:var(--quiet);border-radius:3px;overflow:hidden}
+.bar{display:block;height:100%;background:var(--speech);border-radius:3px}.reference .bar{background:var(--sea)}
+.reference{color:var(--soft);font-size:12px;margin-top:1px}.section{padding-top:16px;margin-top:16px;border-top:1px solid var(--line)}
+#result{padding:7px 0;color:var(--soft);font-size:13px}.legend{display:flex;gap:7px 13px;margin:5px 0 8px;flex-wrap:wrap}
+.legend span{display:flex;gap:5px;align-items:center}.legend i{height:10px;width:10px;border-radius:2px}
+#view{display:flex;gap:5px}#names{font-size:12px;line-height:17px;max-width:23%;flex-shrink:0;overflow:hidden}
+#names div{height:19px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;text-transform:capitalize}
+#scroll{flex:1;overflow-x:auto;overscroll-behavior-x:contain}#map{display:flex;padding:1px;min-width:100%}
+.column{display:flex;flex-direction:column;gap:2px;flex:1;min-width:16px;border:0;padding:0 1px;border-radius:3px}
+.column:hover,.column[aria-pressed=true]{outline:1px solid var(--ink);outline-offset:0}
+.column small{height:17px;font-size:10px;text-align:center}.column i{height:17px;width:100%;border-radius:2px;display:block}
+.spoken{background:var(--speech)}.active{background:var(--sea)}.away{background:var(--walk)}
+.asleep{background:var(--sleep)}.quiet{background:var(--quiet)}.refused{background:var(--fault)}
+.gap{background:repeating-linear-gradient(135deg,var(--quiet),var(--quiet) 2px,var(--soft) 2px,var(--soft) 3px)}
+#clock{font-weight:650;min-width:94px}#details{font-size:13px;margin:6px 0}#events{height:183px;overflow:auto;border-block:1px solid var(--line);padding:5px 0}
+#events p{padding:3px 4px;overflow-wrap:anywhere;font-size:13px}#events p:first-child{padding-top:0}
+#events time{font:12px var(--font-mono,monospace);color:var(--soft);margin-right:7px}#events .fault{color:var(--fault)}
+#events .action{color:var(--soft)}details{margin-top:9px;font-size:13px}summary{cursor:pointer}
+details p{padding-top:4px}.nav{margin-top:12px}.nav button{font-size:12px}
+@media(max-width:510px){.metric{font-size:12px;gap:7px;grid-template-columns:minmax(70px,30%) 1fr auto}
+#names{font-size:11px}.nav{gap:5px}.nav button{padding:5px 7px}h2{font-size:15px}}
+</style></head><body><main>
+<header class="row"><h2>Recorded interactions</h2><select id="metric" aria-label="Measure"></select></header>
+<div id="compare"></div><p id="guide" class="guide"></p>
+<div class="section"><div class="row"><h2 class="grow" id="window">Minute by minute</h2><select id="run" aria-label="Recording"></select></div>
+<p id="result"></p><div id="legend" class="legend"></div>
+<div id="view"><div id="names"></div><div id="scroll"><div id="map"></div></div></div>
+<p class="guide">Columns count minutes from the start. Pick one or use the arrow keys. Color shows one event or activity per person. Hover for the counts.</p>
+<div class="row nav"><strong id="clock"></strong><button id="prev" aria-label="Previous minute">←</button><button id="next" aria-label="Next minute">→</button>
+<button id="jump">Next refusal</button><span class="grow"></span><select id="actor" aria-label="Person"></select></div>
+<p id="details" aria-live="polite"></p><div id="events" tabindex="0" aria-label="Observed events in this minute"></div>
+<p class="guide">Times mark speech starts. Offers, deposits and receipts have different meanings. Quiet can include rest. A recorded wait is a choice.</p>
+<details id="stock"><summary>What happened to the items</summary><div id="goods"></div></details>
+</div></main><script type="application/json" id="records">${json}</script><script>(${timelineApp.toString()})();</script></body></html>`;
+}

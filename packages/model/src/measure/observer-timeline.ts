@@ -1,0 +1,77 @@
+import { traceStart } from "./activity-evidence.ts";
+import { auditBehavior } from "./behavior-audit.ts";
+import { observableRows } from "./behavior-screenplay.ts";
+import type { BehaviorTrace } from "./behavior-types.ts";
+import { formatClock } from "./trace-clock.ts";
+
+function actorMinute() {
+  return { observed: 0, asleep: 0, walking: 0, busy: 0, places: [] as string[], activities: [] as string[],
+    lines: 0, words: 0, wakes: 0, refusals: 0, waits: 0 };
+}
+
+/** Full elapsed minutes (and any partial last minute). A visible idle body is different from no sample at all.
+ * Presentation counts and explicit waits are telemetry. No prompt contents or internal reasoning are returned.
+ */
+export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(trace)) {
+  const start = traceStart(trace), step = trace.simSecondsPerTick;
+  const people = new Set<string>();
+  for (const source of [trace.body?.spans ?? [], trace.speech, trace.sense, trace.state, trace.action, trace.tasks ?? []]) {
+    for (const e of source) if (e.agent && !e.agent.startsWith("place:")) people.add(e.agent);
+  }
+  const cast = [...people].sort();
+  const index = new Map(cast.map((name, i) => [name, i]));
+  const minutes = audit.minutes.map(m => ({
+    ...m, clock: formatClock(start + m.fromSec), actors: cast.map(actorMinute), events: [] as { text: string; participants: string[] }[],
+  }));
+  const minute = (time: number) => Math.floor((time - start) / 60);
+  const actor = (e: { t: number; agent: string }) => minutes[minute(e.t)]?.actors[index.get(e.agent) ?? -1];
+  if (step && step > 0) for (const span of trace.body?.spans ?? []) {
+    const from = span.begin * step, until = Math.min(span.end * step, trace.durationSec);
+    const column = index.get(span.agent);
+    if (column === undefined) continue;
+    for (let i = Math.floor(from / 60); i * 60 < until; i++) {
+      const row = minutes[i]?.actors[column];
+      if (!row) continue;
+      const time = Math.min(until, (i + 1) * 60) - Math.max(from, i * 60);
+      const place = [span.place, span.room].filter(Boolean).join("/");
+      row.observed += time;
+      if (span.sleeping) row.asleep += time;
+      else if (span.activity === "walking") row.walking += time;
+      else if (span.activity && !/^(?:idle|wait|waiting|standing|none)$/iu.test(span.activity)) row.busy += time;
+      if (place && !row.places.includes(place)) row.places.push(place);
+      if (span.activity && !row.activities.includes(span.activity)) row.activities.push(span.activity);
+    }
+  }
+  for (const line of trace.speech) {
+    const row = actor(line);
+    if (row && line.kind === "say") { row.lines++; row.words += line.words; }
+  }
+  for (const wake of trace.sense) {
+    const row = actor(wake);
+    if (row) row.wakes++;
+  }
+  for (const action of trace.action) {
+    const row = actor(action);
+    if (!row) continue;
+    if (!action.ok) row.refusals++;
+    if (action.verb === "wait" && action.ok) row.waits++;
+  }
+  for (const e of observableRows(trace)) minutes[minute(e.t)]?.events.push({ text: e.text, participants: e.participants.filter(Boolean) });
+  const c = audit.conversation;
+  const summary = {
+    start: trace.startClock, seconds: trace.durationSec, step, lines: c.utterances, words: c.words,
+    switchTimes: c.onsetSec, linked: c.promptLinkedOnsetSec, short: c.lengthProfiles[0]?.all.counts[0] ?? 0,
+    lengthProfiles: c.lengthProfiles.map(p => ({ joinWithinSec: p.joinWithinSec, counts: p.all.counts, samples: p.all.samples,
+      distance: p.distance, reference: p.reference?.counts ?? null })),
+    references: c.referenceOnsets, fast: c.reciprocal.wouldExceed240.length, reciprocal: c.reciprocal.samples,
+    addressed: audit.directed, questions: audit.questions, decisions: audit.decisions.outcomes,
+    sharedEatingSec: audit.activity.meals.sharedSec, tasks: audit.activity.outcomes, trips: audit.embodiment.trips.length,
+    bodyErrors: audit.embodiment.errors.length, refusals: audit.actions.refused.length, delayed: audit.actions.recovery.delayed.length,
+    recoveryOpportunities: audit.actions.recovery.eligible, receipts: audit.transfers.records.filter(e => e.receivedBy).length,
+    transfers: audit.transfers.records.length, paid: audit.checkout.attempts.filter(a => a.amount !== null).length,
+    attempts: audit.checkout.attempts.length, itemHistory: audit.itemHistory,
+  };
+  return { summary, cast, minutes };
+}
+
+export type ObserverTimeline = ReturnType<typeof observerTimeline>;

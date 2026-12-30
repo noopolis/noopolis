@@ -1,0 +1,162 @@
+import type { TimelineRun } from "./timeline-page.ts";
+
+// Serialized as one isolated function for offline review. Keep all dependencies inside.
+export function timelineApp() {
+  const get = <T extends HTMLElement = HTMLElement>(id: string) => {
+    const e = document.getElementById(id);
+    if (!e) throw Error("Missing " + id);
+    return e as T;
+  };
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = "", className = "") => {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    node.className = className;
+    return node;
+  };
+  const runs = JSON.parse(get("records").textContent ?? "[]") as TimelineRun[];
+  type Person = TimelineRun["minutes"][number]["actors"][number];
+  type Summary = TimelineRun["summary"];
+  const pct = (a: number, b: number) => b ? (100 * a / b).toFixed(1) + "%" : "—";
+  const metric = get<HTMLSelectElement>("metric"), select = get<HTMLSelectElement>("run"), person = get<HTMLSelectElement>("actor");
+  const metrics = [
+    { title: "Short speech", note: "Share of utterances with 1–3 words. The reference pools eight real dinner parties. Activity and transcript segmentation differ.",
+      values: (s: Summary) => [s.short, s.lengthProfiles[0]?.samples ?? 0] },
+    { title: "After joining fragments", note: "Same speaker, same room, within six seconds, no intervening speaker. Reference from eight CHiME-6 parties.",
+      values: (s: Summary) => [s.lengthProfiles[1]?.counts[0] ?? 0, s.lengthProfiles[1]?.samples ?? 0] },
+    { title: "Rapid exchanges", note: "Adjacent mutual turns within 30s that would need over 240 words per minute to finish before the next onset. Possible overlap.",
+      values: (s: Summary) => [s.fast, s.reciprocal] },
+    { title: "Delayed reconsideration", note: "Over 30s without a new prompt after a refusal. The person may have changed plans or somebody else may have helped.",
+      values: (s: Summary) => [s.delayed, s.recoveryOpportunities] },
+    { title: "Purchases paid", note: "Payment attempts matched to the ledger. A dash means this recording supplied no opportunities.",
+      values: (s: Summary) => [s.paid, s.attempts] },
+  ];
+  const keys = [["refused", "Refusal"], ["gap", "Missing"], ["spoken", "Speech"], ["away", "Walking"],
+    ["active", "Activity"], ["asleep", "Sleep"], ["quiet", "Quiet"]];
+  for (const [key, name] of keys) {
+    const entry = el("span");
+    entry.append(el("i", "", key), name ?? "");
+    get("legend").append(entry);
+  }
+  const picked = () => {
+    const run = runs[select.selectedIndex];
+    if (!run) throw Error("Missing recording");
+    return run;
+  };
+  const paint = (p: Person, seconds: number) => p.refusals ? "refused" : p.observed < seconds ? "gap" :
+    p.lines ? "spoken" : p.walking ? "away" : p.busy ? "active" : p.asleep ? "asleep" : "quiet";
+  const describe = (p: Person, seconds: number) => [p.places.join(" → "), p.activities.join(", "),
+    p.observed < seconds ? (seconds - p.observed) + "s missing" : "", p.asleep ? p.asleep + "s sleeping" : "",
+    p.busy ? p.busy + "s activity" : "", p.walking ? p.walking + "s walking" : "",
+    p.lines + " lines (" + p.words + " words)", p.wakes + " prompts", p.waits + " waits", p.refusals + " refusals"].filter(Boolean).join(" · ");
+  const chart = () => {
+    const host = get("compare"), choice = metrics[metric.selectedIndex];
+    if (!choice) return;
+    host.replaceChildren();
+    get("guide").textContent = choice.note;
+    const row = (label: string, [num = 0, den = 0]: number[], i?: number) => {
+      const r = el(i === undefined ? "div" : "button", "", i === undefined ? "metric reference" : "metric");
+      const bar = el("span", "", "bar"), track = el("span", "", "track");
+      bar.style.width = den ? pct(num, den) : "0%";
+      track.append(bar);
+      r.append(el("span", label, "label"), track, el("span", den ? num + "/" + den + " · " + pct(num, den) : "—", "value"));
+      if (i !== undefined) {
+        r.setAttribute("aria-pressed", String(i === select.selectedIndex));
+        r.onclick = () => { select.selectedIndex = i; load(); };
+      }
+      host.append(r);
+    };
+    runs.forEach((r, i) => row(r.name, choice.values(r.summary), i));
+    if (metric.selectedIndex < 2) {
+      const counts = picked().summary.lengthProfiles[metric.selectedIndex]?.reference;
+      if (counts) row("CHiME-6", [counts[0] ?? 0, counts.reduce((a, b) => a + b, 0)]);
+    }
+  };
+  let current = 0;
+  const show = (i: number, focus = false) => {
+    const r = picked(), m = r.minutes[i];
+    if (!m) return;
+    current = i;
+    const buttons = get("map").querySelectorAll("button");
+    buttons.forEach((b, j) => { b.setAttribute("aria-pressed", String(j === i)); b.tabIndex = j === i ? 0 : -1; });
+    const button = buttons[i];
+    if (button) {
+      if (focus) button.focus({ preventScroll: true });
+      const area = get("scroll"), edge = button.getBoundingClientRect().left - area.getBoundingClientRect().left;
+      if (edge < 0 || edge + button.offsetWidth > area.clientWidth) area.scrollLeft += edge - area.clientWidth / 2;
+    }
+    get("clock").textContent = m.clock + " · " + m.seconds + "s";
+    get<HTMLButtonElement>("prev").disabled = i === 0;
+    get<HTMLButtonElement>("next").disabled = i === r.minutes.length - 1;
+    const p = m.actors[person.selectedIndex - 1];
+    get("details").textContent = p ? describe(p, m.seconds) :
+      m.utterances + " lines · " + m.wakes + " prompts · " + m.tasksStarted + " tasks started · " + m.tasksEnded + " ended · " + m.refused + " refusals";
+    const transcript = get("events");
+    transcript.replaceChildren();
+    const who = r.cast[person.selectedIndex - 1];
+    const relevant = m.events.filter(e => !who || e.participants.includes(who));
+    if (!relevant.length) transcript.append(el("p", "No matching event in this minute. Ongoing activity may continue.", "action"));
+    for (const { text: s } of relevant) {
+      const line = el("p", "", s.includes("(failed:") ? "fault" : s.includes("] *") ? "action" : "");
+      line.append(el("time", s.slice(0, 8)), s.slice(9).replace(/\*$/u, "").replace("] *", "] "));
+      transcript.append(line);
+    }
+    transcript.scrollTop = 0;
+  };
+  function load() {
+    chart();
+    const r = picked(), m = r.summary, names = get("names"), map = get("map"), items = get("goods");
+    get("window").textContent = m.start.slice(0, 5) + " · " + (m.seconds / 60).toLocaleString(undefined, { maximumFractionDigits: 1 }) + " min";
+    const outcome = r.failedGates.length ? "Issues — " + r.failedGates.join(", ") : r.passed ? "Checks passed" : "Incomplete";
+    get("result").textContent = [outcome + " (" + r.coverage.checkedRules + "/" + r.coverage.totalRules + " observed)",
+      ...r.missingEvidence.map(v => "Missing " + v), m.lines + " lines", m.refusals + " refusals",
+      m.linked.samples ? "After hearing · median " + m.linked.p50 + "s · p95 " + m.linked.p95 + "s (" + m.linked.samples + " switches)" : ""].filter(Boolean).join(" · ");
+    const old = person.value;
+    person.replaceChildren(new Option("All people", ""));
+    names.replaceChildren(el("div", "Minute"));
+    for (const name of r.cast) { person.add(new Option(name, name)); names.append(el("div", name)); }
+    if (old && r.cast.includes(old)) person.value = old;
+    map.replaceChildren();
+    r.minutes.forEach((minute, i) => {
+      const b = el("button", "", "column");
+      b.setAttribute("aria-label", "Minute " + (i + 1) + ", " + minute.clock + ", " + minute.refused + " refusals");
+      b.append(el("small", !i || (i + 1) % 5 === 0 ? String(i + 1) : ""));
+      minute.actors.forEach((p, j) => {
+        const cell = el("i", "", paint(p, minute.seconds));
+        cell.title = minute.clock + " · " + r.cast[j] + " · " + describe(p, minute.seconds);
+        cell.onclick = () => { person.selectedIndex = j + 1; };
+        b.append(cell);
+      });
+      b.onclick = () => show(i);
+      b.onkeydown = e => {
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); show(i + (e.key === "ArrowLeft" ? -1 : 1), true); }
+      };
+      map.append(b);
+    });
+    get<HTMLButtonElement>("jump").disabled = !r.minutes.some(row => row.refused);
+    get("stock").hidden = !m.itemHistory.length;
+    items.replaceChildren();
+    for (const line of m.itemHistory) {
+      const label = [line.count + " × " + line.item, line.note].filter(Boolean).join(" ");
+      const path = line.steps.map(s => [s.clock, s.agent, s.kind, s.place, s.spot].filter(Boolean).join(" ")).join(" → ");
+      items.append(el("p", label + " · " + path + " · " + line.observedAfterSec + "s to cutoff" + (line.ambiguous ? " · ambiguous match" : "")));
+    }
+    if (m.itemHistory.length) items.prepend(el("p", "Matches use labels and event order. Identical items may be pooled.", "guide"));
+    show(Math.min(current, r.minutes.length - 1));
+  }
+  runs.forEach(r => select.add(new Option(r.name)));
+  metrics.forEach(m => metric.add(new Option(m.title)));
+  select.selectedIndex = runs.length - 1;
+  select.onchange = load;
+  metric.onchange = chart;
+  person.onchange = () => show(current);
+  get("prev").onclick = () => show(current - 1);
+  get("next").onclick = () => show(current + 1);
+  get("jump").onclick = () => {
+    const r = picked();
+    person.selectedIndex = 0;
+    const next = r.minutes.findIndex((m, i) => i > current && m.refused > 0);
+    show(next >= 0 ? next : r.minutes.findIndex(m => m.refused > 0));
+  };
+  current = Math.max(0, picked().minutes.findIndex(m => m.refused > 0));
+  load();
+}
