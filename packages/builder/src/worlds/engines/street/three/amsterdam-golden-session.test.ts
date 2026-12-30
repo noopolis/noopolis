@@ -47,8 +47,10 @@ const GOLDEN: Golden = {
   // without invalidating baked road stop obstacle hashes. Session input also carries per-stop transit dwell_ticks
   // across all 16 services and metric office desk seat walk nodes while keeping roadSections, signals and openings intact.
   // Opening mid-day splits 228 cohorts into 470 and records journeys already under way (#126).
-  sessionBytes: 3091388,
-  session: "8927cbbbd0d14760",
+  // Multi-mode opening transfers, planner latency shift, and 8h return give-up on inbound visitors drop stranded
+  // overnight Dam Square cohorts from 470 to 425 (zero stranded at 02:30), shrinking the session by 98,495 bytes.
+  sessionBytes: 2992893,
+  session: "ad37d7588a9f7f31",
 };
 
 const CENTRAAL_RAIL_POSES: Record<string, readonly [number, number, number]> = {

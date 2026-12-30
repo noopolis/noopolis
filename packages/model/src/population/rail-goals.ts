@@ -34,7 +34,8 @@ export function railGoals(activities: readonly PopulationActivity[], goals: read
       const takes = typeof activity.takes === "number" ? activity.takes : activity.takes?.about;
       const opening = not_before === undefined
         ? { by: railTransferTime(activity.start, startMinute, takes, (origin ?? next)!.headwayMinutes) } : { not_before };
-      return [...stations.map((at, i) => ({ at, ...days, ...(i === 0 ? opening : {}) })), { ...destination, ...days }];
+      const giveUp = goal.give_up !== undefined ? { give_up: goal.give_up } : {};
+      return [...stations.map((at, i) => ({ at, ...days, ...(i === 0 ? opening : {}), ...giveUp })), { ...destination, ...days }];
     });
   });
 }
