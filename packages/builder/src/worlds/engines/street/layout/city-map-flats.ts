@@ -73,17 +73,5 @@ export function sharedHome(city: City, building: MapBuilding, grid: FootprintGri
     const level = home.floors[floor];
     if (level) assignFlatBedrooms(level, own);
   }
-  // When a multi-bedroom family flat adds a room on one floor, insert a study before the kitchen on smaller sibling
-  // flats so the kitchen/living swap lands Living comedor in the wide glazed end bay (preserving TVs and en-suite links).
-  if (flats.length) {
-    const widest = Math.max(...home.floors.map((level) => level.length));
-    for (const level of home.floors) {
-      while (level.length < widest) {
-        const at = level.findIndex((r) => r.type === "kitchen");
-        const study: StreetRoom = { type: "spare-office", name: "Escritorio", set: "study", people: [] };
-        level.splice(at >= 0 ? at : level.length, 0, study);
-      }
-    }
-  }
   return home;
 }
