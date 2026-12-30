@@ -52,7 +52,7 @@ function endpointHistory(model: string, configured?: number) {
 }
 
 export function roomWindow(run: RunModel | undefined) {
-  return run?.source === "endpoint" && { anchorEvery: retainedWakes(endpointHistory(run.model, run.historyWakes)) };
+  return run?.source === "endpoint" && { anchorEvery: retainedWakes(endpointHistory(run.model, run.historyWakes)), ...(run.structuredActions && { structured: true }) };
 }
 
 export interface EndpointOptions {
@@ -298,7 +298,7 @@ export async function modelSource(mind: SocietyModule, run: RunModel, world: { a
         model: endpointModel(run), key: run.key,
         stream: (spec) => chatStream(mind, { api: "openai-completions", provider: run.provider, model: run.model },
           endpointComplete(run.baseUrl, run.key, run.model, fetch, { headers: run.headers, historyWakes, providerWait: run.providerWait, fastClose: true,
-            structuredActions: run.structuredActions && spec ? { actor: spec.name, seed: run.structuredActions.seed + "/" + spec.id,
+            structuredActions: run.structuredActions && spec ? { actor: [spec.name, spec.age, spec.role].filter(v => v !== undefined && v !== "").join(", "), seed: run.structuredActions.seed + "/" + spec.id,
               targets: () => world.targets?.(spec.id) ?? { fields: {} } } : undefined })),
       };
     }

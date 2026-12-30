@@ -66,3 +66,28 @@ it("updates the description when a stop becomes available without a room change"
   expect(departed).toContain("Vega Flat");
   expect(departed).toContain("Exits: none listed.");
 });
+
+it("ends a structured observation with this location and visible audience without leaking unseen listeners", () => {
+  const { world, agents, autonomy, where, view } = setup();
+  const person = agents.find(a => a.id === "lucia");
+  if (!person) throw Error("Missing resident");
+  const mode = roomWindow({ source: "endpoint", ref: "test", provider: "local", model: "local", baseUrl: "", key: "",
+    historyWakes: 4, structuredActions: { seed: "fixture" } });
+  const last = () => autonomy.formatDeltaWake(person, wakeParts(world.wakeInput(person.id, { posts: [], messages: 0, reach: [] })),
+    "", mode).split("\n").at(-1);
+  expect(last()).toContain("Now at Vega Flat");
+  expect(last()).toContain("Diego Ruiz");
+  expect(last()).not.toContain("Nico");
+  view.simTimeSec = 300;
+  world.speak("diego", "I need to find my missing umbrella before it rains again.", "normal");
+  world.speak("alma", "Can anyone tell me what happened with my book?", "normal");
+  view.simTimeSec++;
+  world.clock(1);
+  expect(last()).toContain("Voices overlap.");
+  expect(last()).not.toMatch(/umbrella|book|seconds/);
+  where.diego = { place: "shop", moving: false };
+  where.alma = { place: "shop", moving: false };
+  world.clock(2);
+  expect(last()).toContain("No one awake in sight");
+  expect(last()).not.toMatch(/Diego|Alma|Nico|Voices/);
+});

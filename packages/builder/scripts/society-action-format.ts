@@ -32,12 +32,12 @@ export function actionFormat(config: StructuredActions | undefined, tools: ChatT
   // Native use accepts free-form lengths. A constrained choice only has
   // the values on this particular object, some without a duration.
   const listed = actions.map(a => a.name === "use" ? { ...a, description: "Use a listed object and one of its actions." } : a);
-  const description = decisionPrompt(listed) + " Fields marked ? are optional. Omit unused fields. You may wait without specifying a duration.";
+  const description = decisionPrompt(listed) + " Fields marked ? are optional. Omit unused fields. You may wait without specifying a duration. For speech omit to for the room or address one person here.";
   const chat = decisionMessages(observedHistory(messages), description);
   const last = chat.at(-1);
   if (last?.role === "user") {
     if (config.actor) last.content += "\nYou are " + config.actor + ".";
-    last.content += "\nChoose one action now. For speech, omit to for the room or address one person here. Reply with one JSON decision.";
+    last.content += "\nChoose one action now. Take a concrete step for yourself, talk if you have something to add, or simply wait. Reply in JSON.";
   }
   return {
     request: {

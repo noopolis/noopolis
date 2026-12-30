@@ -202,6 +202,22 @@ export function speechFeedback(world: World, id: string, volume: Volume) {
     + (far.length ? " Farther away: " + far.join(", ") + ". Your words might not carry that far." : "");
 }
 
+/** Reorient a one-action decision after older memories and other
+ * people's speech. Use the same ordinary visible range as feedback.
+ * No hidden listener, future arrival or exact end of speech is shown. */
+export function decisionSituation(world: World, spec: AgentMindSpec) {
+  const place = world.placeOf(spec.id), spot = world.of(spec.id).spot ?? world.roomOf(spec.id);
+  const { near } = audibleRange(world, spec.id, "normal");
+  const voices = world.speech.inProgress(spec.id).length;
+  const location = place ? [place.name, spot].filter(Boolean).join(" / ") : "outside";
+  return [
+    "Now at " + location + ".",
+    near.length ? "Awake and in sight within speaking range: " + near.join(", ") + "."
+      : "No one awake in sight within speaking range. Distant contacts need a message.",
+    voices ? (voices > 1 ? "Voices overlap." : "Someone is still talking.") + " You can wait to listen, interject briefly, or carry on." : "",
+  ].filter(Boolean).join(" ");
+}
+
 /** Estimates an ordinary conversational range from visible geometry. It reveals no listener's private hearing data. */
 export function physicalContext(world: World, id: string, view: WorldView) {
   const here = view.where(id);

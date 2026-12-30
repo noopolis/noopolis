@@ -1,6 +1,7 @@
 import type { WakeParts } from "@noopolis/model";
 import type { AgentMindSpec, WorldView } from "./society-bodies.ts";
 import type { SocietyModule } from "./society-payload.ts";
+import { decisionSituation } from "./society-continuity.ts";
 import { REACTION } from "./society-turn-evidence.ts";
 import { withClockWait } from "./society-wait-clock.ts";
 import type { World } from "./society-world.ts";
@@ -11,7 +12,7 @@ interface WakeAnchor { place: string; day: number; access: string; exits: boolea
  * Movement, changed access, and failed attempts also require a fresh look. */
 export function roomPrompts(world: World, view: WorldView, mind: SocietyModule) {
   const anchors = new Map<string, WakeAnchor>();
-  const formatPrompt = (spec: AgentMindSpec, parts: WakeParts, healthText: string, compact: boolean | { anchorEvery: number }): string => {
+  const formatPrompt = (spec: AgentMindSpec, parts: WakeParts, healthText: string, compact: boolean | { anchorEvery: number; structured?: boolean }): string => {
     if (!compact) return mind.formatWorldWake(parts);
     const currentPlace = world.placeOf(spec.id);
     const basePlace = view.where(spec.id).place ?? (view.where(spec.id).moving ? "moving:" + (view.where(spec.id).to ?? "") : "outside");
@@ -60,7 +61,10 @@ export function roomPrompts(world: World, view: WorldView, mind: SocietyModule) 
     return [...delta, ...stanceLines].join("\n");
   };
 
-  const formatDeltaWake = (...params: Parameters<typeof formatPrompt>) =>
-    withClockWait(world.of(params[0].id), formatPrompt(...params), world.seconds());
+  const formatDeltaWake = (...params: Parameters<typeof formatPrompt>) => {
+    const prompt = withClockWait(world.of(params[0].id), formatPrompt(...params), world.seconds());
+    const mode = params[3];
+    return typeof mode === "object" && mode.structured ? prompt + "\n" + decisionSituation(world, params[0]) : prompt;
+  };
   return { formatDeltaWake, forget: (id: string) => anchors.delete(id), reset: () => anchors.clear() };
 }
