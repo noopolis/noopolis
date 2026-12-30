@@ -6,7 +6,7 @@
 import type { ChatTool } from "./chat-adapter.ts";
 
 /** A field's listed values, or values that depend on an earlier field (a thing's actions). */
-export interface DecisionField { name: string; options?: string[]; by?: { field: string; options: Record<string, string[]> } }
+export interface DecisionField { name: string; optional?: boolean; options?: string[]; by?: { field: string; options: Record<string, string[]> } }
 /** This turn's targets by "tool.field", and fields whose values depend on another field's pick. */
 export interface DecisionTargets { fields: Record<string, string[]>; dependent?: Record<string, { on: string; options: Record<string, string[]> }> }
 export interface DecisionTool { name: string; description: string; fields: DecisionField[] }
@@ -17,21 +17,24 @@ export const REPLY: DecisionTool = { name: "reply", description: "Say in one sho
 interface FieldSchema { type?: string; enum?: unknown[] }
 interface ObjectSchema { properties?: Record<string, FieldSchema>; required?: string[] }
 
-/** The tools a small model can fill in: their required fields, when every one is a string. Optional fields are left out. */
-export function decisionTools(tools: readonly ChatTool[], targets?: DecisionTargets): DecisionTool[] {
+/** The tools a small model can fill in: their required fields, when every one is a string. Browser decoders use required fields only. Schema endpoints can keep optional strings. */
+export function decisionTools(tools: readonly ChatTool[], targets?: DecisionTargets, withOptional = false): DecisionTool[] {
   return tools.flatMap((tool) => {
     const schema = (tool.function.parameters ?? {}) as ObjectSchema;
-    const fields = (schema.required ?? []).map((name) => ({ name, schema: schema.properties?.[name] }));
+    const required = schema.required ?? [];
+    const extra = withOptional ? Object.keys(schema.properties ?? {}).filter(k => !required.includes(k) && schema.properties?.[k]?.type === "string") : [];
+    const fields = [...required, ...extra].map((name) => ({ name, schema: schema.properties?.[name] }));
     if (tool.function.name === REPLY.name || fields.some((field) => field.schema?.type !== "string")) return [];
     return [{
       name: tool.function.name,
       description: tool.function.description,
       fields: fields.map(({ name, schema: field }): DecisionField => {
+        const fieldName = { name, ...(extra.includes(name) && { optional: true }) };
         const key = tool.function.name + "." + name;
         const dependent = targets?.dependent?.[key];
-        if (dependent) return { name, by: { field: dependent.on, options: dependent.options } };
+        if (dependent) return { ...fieldName, by: { field: dependent.on, options: dependent.options } };
         const options = targets?.fields[key] ?? field?.enum?.filter((value): value is string => typeof value === "string");
-        return options?.length ? { name, options } : { name };
+        return options?.length ? { ...fieldName, options } : fieldName;
       }),
     }];
   });
@@ -49,7 +52,7 @@ export function decisionSchema(tools: readonly DecisionTool[]): object {
           const options = fixed[field.name] ?? field.options;
           return [field.name, options ? { type: "string", enum: options } : { type: "string" }];
         })),
-        required: tool.fields.map((field) => field.name),
+        required: tool.fields.filter(field => !field.optional).map((field) => field.name),
         additionalProperties: false,
       },
     },
@@ -78,19 +81,22 @@ export const decisionBudget = (tools: readonly DecisionTool[], perField: number)
 
 /** The actions, one line each, for the end of the system prompt. */
 export function decisionPrompt(tools: readonly DecisionTool[]): string {
-  const listed = tools.map((tool) => "- " + tool.name + " {" + tool.fields.map((field) => field.name).join(", ") + "}: " + tool.description).join("\n");
+  const listed = tools.map((tool) => "- " + tool.name + " {" + tool.fields.map((field) => field.name + (field.optional ? "?" : "")).join(", ") + "}: " + tool.description).join("\n");
   return "\n\n# Actions\n" + listed + "\n\nPick one action. Reply with only a JSON object: {\"name\": action, \"arguments\": {fields}}.";
 }
 
 /** A decision read from JSON text, or null when it names no offered action or misses a field. */
-export function readDecision(text: string, tools: readonly DecisionTool[]): Decision | null {
+export function readDecision(text: string, tools: readonly DecisionTool[], strict = false): Decision | null {
   try {
-    const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { name?: unknown; arguments?: unknown };
+    const parsed = JSON.parse(strict ? text : text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { name?: unknown; arguments?: unknown };
     const tool = tools.find((item) => item.name === parsed.name);
     const args = parsed.arguments as Record<string, unknown> | undefined;
     if (!tool || !args || typeof args !== "object") return null;
+    if (strict && (Array.isArray(args) || Object.keys(parsed).length !== 2 ||
+      Object.keys(args).some(k => !tool.fields.some(f => f.name === k)))) return null;
     const values: Record<string, string> = {};
     for (const field of tool.fields) {
+      if (field.optional && !Object.hasOwn(args, field.name)) continue;
       const value = args[field.name];
       const options = fieldOptions(field, values);
       if (typeof value !== "string" || (options && !options.includes(value))) return null;

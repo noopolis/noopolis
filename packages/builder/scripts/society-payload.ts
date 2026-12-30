@@ -5,7 +5,7 @@ export type BrowserEngine = "transformers" | "webllm";
 export type RunModel =
   | { source: "test"; ref: string; provider: string; model: string }
   | { source: "hosted"; ref: string; provider: string; model: string; key: string }
-  | { source: "endpoint"; ref: string; provider: string; model: string; baseUrl: string; key: string; headers?: Record<string, string> | undefined; historyWakes?: number | undefined; providerWait?: ProviderWait | undefined }
+  | { source: "endpoint"; ref: string; provider: string; model: string; baseUrl: string; key: string; headers?: Record<string, string> | undefined; historyWakes?: number | undefined; structuredActions?: { seed: string }; providerWait?: ProviderWait | undefined }
   | { source: "browser"; ref: string; provider: string; model: string; engine: BrowserEngine; dtype?: string | undefined };
 export interface ToolResult { content: { type: string; text?: string }[]; details: unknown }
 export interface AgentTool { name: string; execute: (id: string, params: object) => Promise<ToolResult> }

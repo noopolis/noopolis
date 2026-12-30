@@ -61,20 +61,21 @@ export interface HeadlessOptions {
   /** Total extra wall-clock holds for 429/503 Retry-After responses. Off by default. */
   providerWaitSec?: number;
   onProviderWait?: (seconds: number) => void;
-  model: { kind: "test" } | { kind: "endpoint"; baseUrl: string; model: string; apiKey?: string };
+  model: { kind: "test" } | { kind: "endpoint"; baseUrl: string; model: string; apiKey?: string; structuredActions?: boolean };
   includePrivate?: boolean;
   /** Simulated time each model call takes, in milliseconds: the world moves on and the answer lands late, as in the
    * browser. 0 (the default) holds the clock. `NOOPOLIS_SIM_LATENCY_MS` sets it too. */
   simLatencyMs?: number;
 }
 
-const runModel = (choice: HeadlessOptions["model"], options: Pick<HeadlessOptions, "caller" | "historyWakes" | "providerWaitSec" | "onProviderWait">): RunModel => choice.kind === "test"
+const runModel = (choice: HeadlessOptions["model"], seed: string, options: Pick<HeadlessOptions, "caller" | "historyWakes" | "providerWaitSec" | "onProviderWait">): RunModel => choice.kind === "test"
   ? { source: "test", ref: "faux/faux-1", provider: "faux", model: "faux-1" }
   : {
     source: "endpoint", ref: "endpoint/" + choice.model, provider: "endpoint", model: choice.model, baseUrl: choice.baseUrl,
     key: choice.apiKey ?? process.env["SUBSCRIPTIONS_PROXY_KEY"] ?? process.env["OPENAI_API_KEY"] ?? "",
     headers: { "X-Caller": options.caller ?? process.env["NOOPOLIS_CALLER"] ?? "noopolis" },
     historyWakes: options.historyWakes ?? 16,
+    ...(choice.structuredActions && { structuredActions: { seed } }),
     ...(options.providerWaitSec && { providerWait: { limitMs: options.providerWaitSec * 1000, reservedMs: 0, untilMs: 0,
       ...(options.onProviderWait && { onWait: options.onProviderWait }) } }),
   };
@@ -242,12 +243,13 @@ async function execute(options: HeadlessOptions) {
   const { settings, input, simSecondsPerTick, totalTicks } = compile(project, options, seed);
   if (options.providerWaitSec !== undefined && (options.model.kind !== "endpoint" || !Number.isSafeInteger(options.providerWaitSec)
     || options.providerWaitSec < 1 || options.providerWaitSec > 86400)) throw Error("Expected a provider wait budget of 1..86400 seconds for an endpoint.");
-  const model = runModel(options.model, options);
+  const model = runModel(options.model, seed, options);
+  const format = model.source === "endpoint" && model.structuredActions ? { actionFormat: "schema-v1" } : {};
   const waitStats = () => model.source === "endpoint" && model.providerWait?.reservedMs ? { providerWaitMs: model.providerWait.reservedMs } : {};
   const councilMode: CouncilMode = options.councilMode ?? (options.model.kind === "endpoint" ? "selective" : "always");
-  const comparison = comparisonInputs(project, { startMinute: input.settings.startMinute, beatTicks, councilMode, simLatencyMs,
+  const comparison = comparisonInputs(project, { ...format, startMinute: input.settings.startMinute, beatTicks, councilMode, simLatencyMs,
     ...(options.model.kind === "endpoint" && { historyWakes: options.historyWakes ?? 16 }), mindConfig: options.mindConfig ?? {} });
-  const info = { comparison, projectId: project.id, seed, createdAt: new Date().toISOString(), simSecondsPerTick, model: { source: model.source, model: model.model } };
+  const info = { comparison, projectId: project.id, seed, createdAt: new Date().toISOString(), simSecondsPerTick, model: { source: model.source, model: model.model, ...format } };
   const byPurpose: Record<string, number> = {};
   let callCount = 0, inputTokens = 0, outputTokens = 0, cacheReadTokens = 0, cacheWriteTokens = 0, totalMs = 0, latencyTicks = 0;
   const recorded = await recordRun(outDir, options.includePrivate ?? false, info, async (append, emit) => {

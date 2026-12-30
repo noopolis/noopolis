@@ -19,7 +19,7 @@ test("matched reviews catch scene drift, a model change or one scheduling change
     { seed: "b" }, { model: { ...meta.model, model: "other" } },
     { comparison: comparisonInputs({ ...project, accounts: [{ id: "a", balance: 0 }] }, settings) },
     { comparison: comparisonInputs({ ...project, people: [{ id: "j", mind: { body: "mechanical" } }] }, settings) },
-    ...[{ beatTicks: 2 }, { startMinute: 546 }, { historyWakes: 3 }, { simLatencyMs: 2000 },
+    ...[{ beatTicks: 2 }, { startMinute: 546 }, { historyWakes: 3 }, { actionFormat: "schema-v1" }, { simLatencyMs: 2000 },
       { councilMode: "always" }, { mindConfig: { ...settings.mindConfig, deliberation: "s1" } }]
       .map(change => ({ comparison: comparisonInputs(project, { ...settings, ...change }) })),
   ];

@@ -132,10 +132,15 @@ export function compactWakeHistory(messages: readonly ChatMessage[]): ChatMessag
 
 /** Text-only chat messages for small models, over the current wake only: `extra` ends the system prompt, earlier
  * actions read as decision JSON and tool results as user text. */
-export function textOnly(request: ChatRequest, extra = ""): { role: "system" | "user" | "assistant"; content: string }[] {
+export function textOnly(request: ChatRequest, extra = "") {
+  return decisionMessages(currentWake(request.messages), extra);
+}
+
+/** Keep the caller's chosen history window when converting native actions. */
+export function decisionMessages(messages: readonly ChatMessage[], extra: string): { role: "system" | "user" | "assistant"; content: string }[] {
   const out: { role: "system" | "user" | "assistant"; content: string }[] = [];
-  if (request.messages[0]?.role !== "system" && extra) out.push({ role: "system", content: extra.trim() });
-  for (const message of currentWake(request.messages)) {
+  if (messages[0]?.role !== "system" && extra) out.push({ role: "system", content: extra.trim() });
+  for (const message of messages) {
     if (message.role === "system") out.push({ role: "system", content: message.content + extra });
     else if (message.role === "tool") out.push({ role: "user", content: "Result: " + message.content });
     else if (message.role === "assistant") {

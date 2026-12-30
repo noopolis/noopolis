@@ -1,5 +1,6 @@
 // Where a society session's model turns go. Hosted providers go through Daimon's own catalog and transports;
 // OpenAI-compatible endpoints and browser models go through the chat adapter; the test model is the fake stream.
+import { actionFormat, type StructuredActions } from "./society-action-format.ts";
 import { hash, type AgentMindSpec, type MindPlace } from "./society-bodies.ts";
 import { boundedHistory, chatStream, compactWakeHistory, currentWake, parseToolCalls, textOnly, toolRounds, TOOL_ROUNDS, type ChatMessage, type ChatReply, type ChatTool, type Complete } from "./chat-adapter.ts";
 import { decisionPrompt, decisionTools, REPLY, type Decision, type DecisionTargets } from "./chat-decision.ts";
@@ -41,6 +42,7 @@ const headerRecord = (headers: Headers): Record<string, string> => {
 };
 
 export interface EndpointOptions {
+  structuredActions?: StructuredActions | undefined;
   /** Extra HTTP headers forwarded on every call (e.g. `X-Caller` for subproxy telemetry attribution). */
   headers?: Record<string, string> | undefined;
   /** When > 1, sends chunked bounded wake history (`boundedHistory`) instead of `currentWake` to preserve prefix caches. */
@@ -206,7 +208,8 @@ export function endpointComplete(baseUrl: string, key: string, model: string, se
     const messages = fastClose ? compactWakeHistory(rawMessages) : rawMessages;
     const sys = messages.find((m) => m.role === "system")?.content;
     const cacheKey = sys && supportsPromptCacheKey(model) ? "noopolis-" + hash(model + "\0" + sys).toString(16) : undefined;
-    const payload: object = { model, messages, ...(tools.length && { tools }), ...(cacheKey && { prompt_cache_key: cacheKey }), stream: false };
+    const format = actionFormat(options?.structuredActions, tools, messages, turn);
+    const payload: object = { model, ...(format?.request ?? { messages, ...(tools.length && { tools }) }), ...(cacheKey && { prompt_cache_key: cacheKey }), stream: false };
     const bodyText = JSON.stringify(hooks ? await hooks.payload(payload) : payload);
     const url = baseUrl.replace(/\/+$/, "") + "/chat/completions";
     const headers = { ...options?.headers, "content-type": "application/json", ...(key && { authorization: "Bearer " + key }) };
@@ -225,6 +228,7 @@ export function endpointComplete(baseUrl: string, key: string, model: string, se
     const parsedUsage = parseEndpointUsage(body.usage);
     const usage = parsedUsage && { usage: parsedUsage };
     const message = body.choices?.[0]?.message;
+    if (format) return { ...format.parse(typeof message?.content === "string" ? message.content : ""), ...usage };
     const calls = (message?.tool_calls ?? []).flatMap((call, index) => {
       try {
         const args: unknown = JSON.parse(call.function?.arguments || "{}");
@@ -278,8 +282,10 @@ export async function modelSource(mind: SocietyModule, run: RunModel, world: { a
       const historyWakes = run.historyWakes ?? (/(?:claude|gpt-|o[134](?:-|$)|codex|gemini)/i.test(run.model) ? 16 : undefined);
       return {
         model: endpointModel(run), key: run.key,
-        stream: () => chatStream(mind, { api: "openai-completions", provider: run.provider, model: run.model },
-          endpointComplete(run.baseUrl, run.key, run.model, fetch, { headers: run.headers, historyWakes, providerWait: run.providerWait, fastClose: true })),
+        stream: (spec) => chatStream(mind, { api: "openai-completions", provider: run.provider, model: run.model },
+          endpointComplete(run.baseUrl, run.key, run.model, fetch, { headers: run.headers, historyWakes, providerWait: run.providerWait, fastClose: true,
+            structuredActions: run.structuredActions && spec ? { seed: run.structuredActions.seed + "/" + spec.id,
+              targets: () => world.targets?.(spec.id) ?? { fields: {} } } : undefined })),
       };
     }
     case "browser": {

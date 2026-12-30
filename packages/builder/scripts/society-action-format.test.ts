@@ -1,0 +1,74 @@
+import { expect, it } from "vitest";
+import type { ChatMessage, ChatTool } from "./chat-adapter.ts";
+import { actionFormat } from "./society-action-format.ts";
+import { endpointComplete } from "./society-models.ts";
+
+const tool = (name: string, required: string[], extra: string[] = []): ChatTool => ({
+  type: "function", function: { name, description: "Choose " + name, parameters: { required,
+    properties: Object.fromEntries([...required, ...extra].map(field => [field, { type: "string" }])) } },
+});
+const tools = [tool("say", ["text"], ["to", "on", "volume"]), tool("go", ["to"]), tool("wait", [], ["for"]),
+  tool("use", ["thing", "action"]), tool("take", ["item"])];
+const config = { seed: "test/actor", targets: () => ({
+  fields: { "go.to": ["cafe"], "take.item": ["none"] },
+  dependent: { "use.action": { on: "thing", options: { mug: ["fill"], chair: ["sit"] } } },
+}) };
+const messages: ChatMessage[] = [{ role: "system", content: "Be Ada." }, { role: "user", content: "Earlier." },
+  { role: "assistant", content: "", tool_calls: [{ type: "function", id: "1", function: { name: "wait", arguments: "{}" } }] },
+  { role: "tool", tool_call_id: "1", content: "You wait." }, { role: "user", content: "Now." }];
+const call = (name: string, args: object) => JSON.stringify({ name, arguments: args });
+
+it("offers one choice with the optional fields, bounded history and the targets at decision time", () => {
+  const packet = actionFormat(config, tools, messages, 1);
+  if (!packet) throw Error("No schema.");
+  const payload = JSON.stringify(packet.request);
+  expect(payload).toContain("Earlier.");
+  expect(payload).toContain("Result: You wait.");
+  expect(payload).toContain("Now.");
+  expect(payload).not.toContain("Choose take");
+  expect(packet.request.seed).toBe(actionFormat(config, tools, messages, 1)?.request.seed);
+  expect(packet.request.seed).not.toBe(actionFormat(config, tools, messages, 2)?.request.seed);
+  const examples = [
+    ["wait", {}], ["wait", { for: "10 minutes" }], ["go", { to: "cafe" }], ["use", { thing: "mug", action: "fill" }],
+    ["say", { text: "Hi!" }], ["say", { to: "@pat", text: "See you.", on: "phone" }],
+    ["say", { text: "Wait!", volume: "shout" }],
+  ] as const;
+  for (const [name, args] of examples)
+    expect(packet.parse(call(name, args))).toEqual({ text: "", calls: [{ id: "call-1-0", name, arguments: args }] });
+});
+
+it("rejects unoffered actions, impossible combinations, malformed arguments, prose and multiple choices", () => {
+  const packet = actionFormat(config, tools, messages, 4);
+  for (const text of ["", "no action", "{", "null", call("say", {}), call("go", { to: "bakery" }),
+    call("wait", []), call("wait", { for: 30 }), call("wait", { extra: "yes" }), call("take", { item: "none" }),
+    call("use", { thing: "chair", action: "fill" }), call("other", {}), "I choose " + call("wait", {}),
+    JSON.stringify([call("wait", {}), call("wait", {})]), '{"name":"wait","arguments":{},"extra":1}'])
+    expect(packet?.parse(text)).toEqual({ text, calls: [] });
+  expect(actionFormat(undefined, tools, messages, 1)).toBeUndefined();
+  expect(actionFormat(config, [tool("memory", [])], messages, 1)).toBeUndefined();
+  expect(actionFormat(config, [], messages, 1)).toBeUndefined();
+});
+
+it("emits a single validated tool call and preserves provider usage, retry hooks and the native default", async () => {
+  const requests: object[] = [], recorded: object[] = [], statuses: number[] = [];
+  const hooks = { payload: async (body: object) => { recorded.push(body); return body; },
+    response: async (status: number) => { statuses.push(status); } };
+  const response = (content: string): typeof fetch => async (_url, init) => {
+    requests.push(JSON.parse(String(init?.body)) as object);
+    return Response.json({ choices: [{ message: { content } }], usage: { prompt_tokens: 220, completion_tokens: 20 } });
+  };
+  const text = call("say", { text: "Ready?", to: "@pat" });
+  const api = endpointComplete("http://localhost/v1", "", "local", response(text), { historyWakes: 4, fastClose: true, structuredActions: config });
+  const reply = await api({ tools, messages }, undefined, hooks);
+  expect(reply).toMatchObject({ calls: [{ name: "say", arguments: { text: "Ready?", to: "@pat" } }], usage: { input: 220, output: 20 } });
+  expect(recorded).toEqual(requests);
+  expect(statuses).toEqual([200]);
+  expect(requests[0]).toMatchObject({ response_format: { type: "json_schema" } });
+  expect(requests[0]).not.toHaveProperty("tools");
+  await api({ tools: [], messages }, undefined, hooks);
+  expect(requests[1]).not.toHaveProperty("response_format");
+  const normal = endpointComplete("http://localhost/v1", "", "local", response("Done."));
+  await normal({ tools, messages });
+  expect(requests[2]).toHaveProperty("tools");
+  expect(requests[2]).not.toHaveProperty("response_format");
+});
