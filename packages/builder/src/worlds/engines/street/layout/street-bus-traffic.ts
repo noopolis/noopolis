@@ -180,7 +180,7 @@ export function prepareRoadTransit(
       prevTrack.targetDist = targetS; prevTrack.seenAt = stamp;
     }
     prevTrack.trail = trail ?? []; prevTrack.frac = frac;
-    noteStop(prevTrack.stops, pose, prevTrack.path[prevTrack.path.length - 1]!.s, renderTick);
+    noteStop(prevTrack.stops, pose as { stop?: unknown; stopName?: unknown }, prevTrack.path[prevTrack.path.length - 1]!.s, renderTick);
   }
   for (const [id, tr] of state.tracks) if (tr.seenAt !== stamp) state.tracks.delete(id);
 

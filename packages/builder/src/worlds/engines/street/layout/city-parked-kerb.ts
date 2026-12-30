@@ -53,7 +53,7 @@ export function kerbSpots(
     }
   }
   for (const route of routes) for (let d = 0; d < route.length; d += .3) {
-    const [x, , z, h] = sampleSmoothedLaneCurve(route.points, route.cumLen, route.headings, d);
+    const [x, , z, h] = sampleSmoothedLaneCurve(route.points, route.cumLen, route.headings!, d);
     if (!close(x, z, REACH + 3)) continue;
     const lane = { x, z, c: Math.cos(h), s: Math.sin(h) };
     line.push(lane); eachCell(x - 2.6, x + 2.6, z - 2.6, z + 2.6, (k) => file(lanes, k, lane));

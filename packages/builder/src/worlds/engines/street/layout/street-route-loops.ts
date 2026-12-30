@@ -80,7 +80,7 @@ function parseRoad(road: SessionTrafficRoadMeta | undefined, scale: number, brid
 function nearestTo(route: ViewRoadRoute, guess: number, x: number, z: number): number {
   let best = guess, near = Infinity;
   for (let d = Math.max(0, guess - 30); d <= Math.min(route.length, guess + 30); d += .5) {
-    const [px, , pz] = sampleSmoothedLaneCurve(route.points, route.cumLen, route.headings, d), away = Math.hypot(px - x, pz - z);
+    const [px, , pz] = sampleSmoothedLaneCurve(route.points, route.cumLen, route.headings!, d), away = Math.hypot(px - x, pz - z);
     if (away < near) { near = away; best = d; }
   }
   return best;

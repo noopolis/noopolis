@@ -78,7 +78,7 @@ export function roadDrivers(): RoadDrivers {
     for (let i = 0; i < list.length; i++) {
       const o = list[i]!;
       if (o === self || o.hidden) continue;
-      const share = standing(o) ? .5 : 1, closer = isCyclist(o) ? bikePad : 0;
+      const share = standing(o) ? .25 : 1, closer = isCyclist(o) ? bikePad : 0;
       pad = all * share + closer; movePad = closer ? pad : allMove * share;
       const dynMoved = o.turn === -2 && o.at === road && (o.prevX !== o.x || o.prevZ !== o.z);
       const isMoved = (o.turn >= 0 && o.at === road) || dynMoved;
@@ -240,7 +240,7 @@ export function roadDrivers(): RoadDrivers {
       let nextSwerve = car.swerve + Math.max(-maxLat, Math.min(maxLat, wantSwerve - car.swerve));
       const sx = bx - bs * nextSwerve, sz = bz + bc * nextSwerve;
 
-      const satPad = .11 * metre, movePad = .26 * metre;
+      const satPad = .11 * metre, movePad = .26 * metre, tight = .02 * metre;
       if (hasOthers) {
         const [fx, fz, fc, fs] = poseAt(at((car.dist + .5 * metre) % length), nextSwerve);
         for (let i = 0; i < nearby.length; i++) {
@@ -293,7 +293,7 @@ export function roadDrivers(): RoadDrivers {
           // A car that has waited may also take the free lane a little further on, where the street it joins turns its way.
           for (const ahead of car.stuck > 2 ? [0, 1, 1.5, 2, 2.5] : [0]) {
             const to = ahead ? hop!(ahead, car.x, car.z)! : nextHop, [hx, hz, hc, hs, hh] = poseAt(to.spot, 0);
-            if (Math.hypot(hx - car.x, hz - car.z) > (ahead ? 1.35 * pace * step : 5) || hitsAny(car, hx, hz, hc, hs, car.long, car.wide, satPad, car.x, car.z, car.cos, car.sin, movePad)) continue;
+            if (Math.hypot(hx - car.x, hz - car.z) > (ahead ? 1.35 * pace * step : 5) || hitsAny(car, hx, hz, hc, hs, car.long, car.wide, car.stuck > 2 ? tight : satPad, car.x, car.z, car.cos, car.sin, car.stuck > 2 ? tight : movePad)) continue;
             car.routeIdx = to.route; car.dist = to.dist; car.travel += way; car.swerve = 0; car.accel = (way / step - car.speed) / step; car.speed = way / step; car.stuck = 0;
             claims.delete(id); car.x = hx; car.z = hz; car.cos = hc; car.sin = hs; car.heading = hh; moveInGrid(car); return car;
           }
@@ -355,7 +355,7 @@ export function roadDrivers(): RoadDrivers {
           if (!chosen) {
             const ws = way > 0 ? [way, 0, Math.min(most, pace * step), Math.min(most, maxMove)] : [0, Math.min(most, pace * step), Math.min(most, maxMove)];
             const clipped = hitsAny(car, car.x, car.z, car.cos, car.sin, car.long, car.wide, 0);
-            escape: for (const pad of [satPad, .02 * metre]) for (const sw of shifts) for (const w of ws) {
+            escape: for (const pad of [satPad, tight]) for (const sw of shifts) for (const w of ws) {
               const p = tryMove(w, sw, !clipped, pad);
               if (p) { chosen = p; nextSwerve = sw; way = w; break escape; }
             }
@@ -369,7 +369,7 @@ export function roadDrivers(): RoadDrivers {
           const ways = [[waited ? Math.min(most, .4 * pace * step) : 0, car.swerve, -BIKE_M * metre], [0, waited || inWay ? over : car.swerve, -Infinity], [inWay ? Math.min(mostCars, .7 * pace * step) : 0, car.swerve, -Infinity]] as const;
           for (const [w, sw, bikes] of ways) {
             const usual = bikePad; bikePad = bikes;
-            const p = w > .1 * metre || sw !== car.swerve ? tryMove(w, sw, true, .02 * metre, .02 * metre) : null;
+            const p = w > .1 * metre || sw !== car.swerve ? tryMove(w, sw, true, tight, tight) : null;
             bikePad = usual;
             if (p) { chosen = p; nextSwerve = sw; way = w; leaving = inWay; break; }
           }
