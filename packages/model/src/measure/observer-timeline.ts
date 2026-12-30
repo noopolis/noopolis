@@ -150,6 +150,8 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
       + (r.beforeAvailable ? " · second start before first line available" : ""))),
     ...c.rhythm.dense.map(r => pair(r, r.room + " · five starts in " + (r.t - r.earlier) + "s · " + r.speakers + " speakers"
       + (r.measuredOverlap ? " · recorded overlap" : r.measuredOverlap === null && r.estimatedOverlap ? " · estimated overlap" : ""))),
+    ...c.rhythm.estimated.aligned.map(r => pair(r, r.speakers.join(" and ") + " · four starts exactly at estimated speech ends"
+      + (r.linked === null ? "" : " · previous words verified in " + r.linked + "/4 prompts"))),
     ...c.rhythm.regular.map(r => pair(r, r.room + " · four equal intervals of " + (r.t - r.earlier) / 4 + "s between starts")),
     ...review.decisionPauses.intervals.filter(r => r.seconds >= 180).map(r => pair(r, r.agent + " · " + r.seconds
       + "s between prompts, no activity shown · " + (r.waited ? "chose wait" : r.drink ? "after drink" : "last command " + r.last)
