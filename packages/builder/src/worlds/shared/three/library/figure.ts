@@ -3,14 +3,22 @@
 // of a second. Nothing here moves anybody.
 import { pedalAngle } from "./pedals.ts";
 import type { Act, Carry, Choice, Figure, Ride } from "./frame.ts";
-import type { Clip, Held } from "./pack.ts";
+import type { Clip, Held, LibraryPerson, Range } from "./pack.ts";
 
-/** What a motion shows now: two frames and the way between them, and what is held. */
-export interface Shown { a: number; b: number; mix: number; hand: Held | undefined; back: Held | undefined }
+/** What a motion shows now: two frames and the way between them, what is held, and how much of it is on a seat (1), not on their feet (0). */
+export interface Shown { a: number; b: number; mix: number; hand: Held | undefined; back: Held | undefined; sits?: number }
 
 const phoneIn = .22;
 const rides: ReadonlySet<string> = new Set<Ride>(["ride", "ridelow", "upright", "uprightlow", "ridebox", "scooter"]);
 export const onRide = (act: Act): boolean => rides.has(act);
+
+const seated: ReadonlySet<Act> = new Set<Act>(["sit", "lean", "clap", "raise"]);
+/** How much of a seat is in an act; `up`: how far somebody is on the way to their feet. */
+export const sitsIn = (act: Act, up: number): number => act === "rise" ? 1 - up * up * (3 - 2 * up) : seated.has(act) ? 1 : 0;
+/** The same for two motions of which one runs into the other. */
+export const sitting = (now: Shown, before: Shown, left: number): number => (now.sits ?? 0) * (1 - left) + (before.sits ?? 0) * left;
+/** The corners of a far body: those of the seat for who sits, where they have them. */
+export const sizeOf = ({ levels, seats }: LibraryPerson, level: 0 | 1 | 2 | 3, sits: number): Range => (sits > .5 && seats || levels)[level];
 
 /** The motion of an act for what somebody carries: a bag stays in the hand whatever they do. */
 export function clipName(act: Act, carry: Carry, offset: number): string {
@@ -57,6 +65,7 @@ export class Motions {
     }
     h.seen = clock;
     showClip(clip, choice, seconds, metres, h.now, pedalAngle(figure));
+    h.now.sits = sitsIn(figure.act, Math.min(1, metres));
     const left = h.changing ? 1 - (clock - h.since) / CHANGE : 0;
     if (left <= 0) h.changing = false;
     return { now: h.now, before: h.changing ? h.before : h.now, left: Math.max(0, left) ** 2 * (3 - 2 * Math.max(0, left)) };

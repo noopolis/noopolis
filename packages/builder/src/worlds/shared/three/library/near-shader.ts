@@ -1,10 +1,17 @@
 // What only the near bodies have: corners as vertex attributes, folds of the cloth, cards with a cut edge and hair of
 // single strands. A strand is a line on the head; it is widened here across the view, never thinner than a pixel.
 
-export const nearChunk = `uniform vec2 nearSpan; uniform float strandPixel; uniform vec4 viewEye; uniform vec2 viewAway; uniform float viewTilt;
-in vec4 position; in vec4 normal; in vec2 uv; in uvec4 joints; in vec4 weights; in vec4 strand;
+export const nearChunk = `uniform vec2 nearSpan; uniform vec2 seatSpan; uniform float strandPixel; uniform vec4 viewEye; uniform vec2 viewAway; uniform float viewTilt;
+in vec3 personPart; in vec4 position; in vec4 normal; in vec2 uv; in uvec4 joints; in vec4 weights; in vec4 strand; in vec4 seat;
 flat out int vKind; out vec4 vStrand; out vec4 vWide;
 vec3 unfold(vec2 e){ vec3 n=vec3(e,1.-abs(e.x)-abs(e.y)); if(n.z<0.) n.xy=(1.-abs(n.yx))*vec2(n.x<0.?-1.:1.,n.y<0.?-1.:1.); return normalize(n); }
+// A corner at rest. Who sits has their clothes as they fell over the lap; on the way up they run into the standing ones.
+void atRest(out vec3 p,out vec3 n){
+  p=position.xyz*nearSpan.y+nearSpan.x; n=unfold(normal.xy);
+  float sits=seatSpan.y>0. ? personPart.x : 0.; if(sits<=0.) return;
+  float e=floor(seat.w*65535.+.5),low=mod(e,256.);
+  p=mix(p,seat.xyz*seatSpan.y+seatSpan.x,sits); n=normalize(mix(n,unfold((vec2(low,(e-low)/256.)-128.)/127.),sits)+vec3(0.,1e-5,0.));
+}
 ivec4 bones(){ return ivec4(joints&uvec4(127u)); }
 // 0 a solid body, 1 lashes, 2 a card of hair, 3 a strand, 4 an eye.
 int kind(){ return int(joints.x>>7)+(joints.y>127u ? joints.x>127u ? 1 : 3 : 0); }

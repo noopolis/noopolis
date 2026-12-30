@@ -15,6 +15,10 @@ export interface LibraryPerson {
   /** o older, w work clothes, b business, c a child (child.ts). */
   readonly kind: string;
   readonly levels: readonly [Range, Range, Range, Range];
+  /** Their clothes fall on a seat in a shape of their own. */
+  readonly falls?: 1;
+  /** The same sizes in that shape (`laySeats`). */
+  readonly seats?: readonly [Range, Range, Range, Range];
   readonly clips: Readonly<Record<string, Clip>>;
   /** Mean colours as made, linear. */
   readonly skin: Triple; readonly hair: Triple; readonly upper: Triple; readonly lower: Triple;
@@ -83,14 +87,43 @@ export function layShape(packed: Uint32Array, corners: number): Uint32Array {
   return out;
 }
 
+/** The seated shapes behind the standing ones: the same corners at other places. Each distinct place of a size is stored once,
+ *  in the order its corners name it: how far it moves in steps of 16, then the way out, all as changes with the sign in the
+ *  lowest bit, first the low bytes of all numbers, then the high ones. */
+export function laySeats(shape: Uint32Array, corners: number, persons: readonly LibraryPerson[], packed: Uint8Array): { shape: Uint32Array; corners: number; persons: LibraryPerson[] } {
+  const high = packed.length / 2, each = high / 5, moves = new Int16Array(high);
+  for (let k = 0; k < 5; k++) for (let i = 0, value = 0; i < each; i++) {
+    const change = packed[k * each + i]! | packed[high + k * each + i]! << 8;
+    moves[k * each + i] = value += change >> 1 ^ -(change & 1);
+  }
+  let end = corners, from = 0;
+  const more = persons.reduce((n, p) => p.falls ? n + p.levels.reduce((sum, [, count]) => sum + count, 0) : n, 0);
+  const out = new Uint32Array(rows((corners + more) * 2, SHAPE_WIDTH) * 4), to = (value: number) => Math.min(65535, Math.max(0, value));
+  out.set(shape.subarray(0, corners * 8));
+  const seated = (first: number, count: number): Range => {
+    const met = new Map<number, number>(), start = end;
+    for (let i = 0; i < count; i++, end++) {
+      const a = (first + i) * 8, xy = out[a]!, z = out[a + 1]! & 65535, key = xy * 65536 + z;
+      let at = met.get(key);
+      if (at === undefined) met.set(key, at = from + met.size);
+      const by = (k: number) => moves[k * each + at]!, turn = (k: number) => Math.min(127, Math.max(-127, by(k) * 8)) & 255;
+      out.copyWithin(end * 8, a, a + 8);
+      out[end * 8] = (to((xy & 65535) + by(0) * 16) | to((xy >>> 16) + by(1) * 16) << 16) >>> 0;
+      out[end * 8 + 1] = (to(z + by(2) * 16) | turn(3) << 16 | turn(4) << 24) >>> 0;
+    }
+    from += met.size;
+    return [start, count];
+  };
+  return { persons: persons.map((p) => p.falls ? { ...p, seats: p.levels.map(([first, count]) => seated(first, count)) as unknown as LibraryPerson["levels"] } : p), shape: out, corners: end };
+}
+
 export async function readPeople(bytes: Uint8Array): Promise<PeopleData> {
   const { list, part } = openPack(bytes);
-  const [motion, shape, persons] = await Promise.all([unzip(part("motion")), unzip(part("shape")), unzip(part("persons"))]);
+  const [motion, shape, people, seats] = await Promise.all([unzip(part("motion")), unzip(part("shape")), unzip(part("persons")), list["seats"] ? unzip(part("seats")) : undefined]);
+  const corners = list["corners"] as number, standing = layShape(new Uint32Array(shape), corners), persons = JSON.parse(new TextDecoder().decode(people)) as LibraryPerson[];
   return {
-    joints: list["joints"] as string[], corners: list["corners"] as number,
-    persons: JSON.parse(new TextDecoder().decode(persons)) as LibraryPerson[], things: list["things"] as Range[], span: list["span"] as [number, number],
+    joints: list["joints"] as string[], ...(seats ? laySeats(standing, corners, persons, new Uint8Array(seats)) : { shape: standing, corners, persons }), things: list["things"] as Range[], span: list["span"] as [number, number],
     motion: layMotion(new Uint8Array(motion), list["frames"] as number, list["step"] as number),
-    shape: layShape(new Uint32Array(shape), list["corners"] as number),
     picture: part("picture"), zones: part("zones"),
   };
 }
@@ -101,9 +134,19 @@ export interface NearBody {
   readonly joints: Uint8Array; readonly weights: Uint8Array; readonly strands: Uint8Array;
   readonly index: Uint16Array; readonly solid: number;
   readonly span: readonly [number, number];
+  /** Where each corner is at rest while they sit, and the way out there: long clothes fall over the lap and do not bend with the legs. */
+  readonly seat?: { readonly places: Uint16Array; readonly span: readonly [number, number] };
   /** Strands: the colour at the root and at the tip (linear) and how far light and dark ones differ. */
   readonly tone: readonly number[] | undefined;
   readonly picture: Uint8Array; readonly folds: Uint8Array; readonly zones: Uint8Array;
+}
+
+/** Places one number after the other as changes, then the way out in two bytes; both bytes go into the fourth number. */
+async function readSeat(bytes: Uint8Array, corners: number): Promise<Uint16Array> {
+  const raw = await unzip(bytes), rows = new Uint16Array(raw, 0, corners * 3), out = new Int8Array(raw, corners * 6), places = new Uint16Array(corners * 4);
+  for (let k = 0; k < 3; k++) for (let i = 0, value = 0; i < corners; i++) places[i * 4 + k] = value = value + rows[k * corners + i]! & 65535;
+  for (let i = 0; i < corners; i++) places[i * 4 + 3] = out[i]! + 128 | out[corners + i]! + 128 << 8;
+  return places;
 }
 
 /** Corners are stored one number after the other, places as changes; a triangle's corner as how far it is under the newest. */
@@ -135,6 +178,7 @@ export async function readNear(bytes: Uint8Array): Promise<NearBody> {
     const dx = (u - (v > .82 ? .1453 : .10437)) * 1856 / 1024, dy = v - (v > .82 ? .93193 : .71593);
     if (dx * dx + dy * dy < .0585 ** 2) places[k + 3] = 65535;
   }
-  return { places, normals, uv, joints, weights, strands: four(new Uint8Array(corners * 4), !!list["tone"]), index, solid: list["body"] as number,
+  const seat = list["seat"] ? { places: await readSeat(part("seat"), corners), span: list["seated"] as [number, number] } : undefined;
+  return { places, normals, uv, joints, weights, ...(seat && { seat }), strands: four(new Uint8Array(corners * 4), !!list["tone"]), index, solid: list["body"] as number,
     span: list["span"] as [number, number], tone: list["tone"] as number[] | undefined, picture: part("picture"), folds: part("folds"), zones: part("zones") };
 }

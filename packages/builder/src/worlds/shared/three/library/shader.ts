@@ -80,7 +80,7 @@ ${sunVertexChunk()}
 out vec2 vUv; out vec3 vNormal; out vec4 vPaint; out vec4 vZones; flat out vec3 vInk[4]; flat out vec3 vHair; flat out vec2 vRoom;
 void main(){
   vec3 P,N; vPaint=vZones=vec4(0.);
-${near ? `  vec3 p=position.xyz*nearSpan.y+nearSpan.x; ivec4 j=bones(); body(p,unfold(normal.xy),j,weights,P,N); vUv=uv; nearBody(p,j,P,N);` : `  vec3 p,n; ivec4 joints; vec4 weights; uvec4 more;
+${near ? `  vec3 p,n; atRest(p,n); ivec4 j=bones(); body(p,n,j,weights,P,N); vUv=uv; nearBody(p,j,P,N);` : `  vec3 p,n; ivec4 joints; vec4 weights; uvec4 more;
   if(!corner(p,n,vUv,joints,weights,more)){ gl_Position=AWAY; return; }
   body(p,n,joints,weights,P,N);
   if(more.w>0u){ vPaint=bytes(more.y)/255.; vZones=bytes(more.z)/255.; }`}
@@ -98,7 +98,7 @@ ${near ? nearShadowChunk : ""}
 uniform highp mat4 sunLightMatrix;
 void main(){
   vec3 P,N;
-${near ? `  vec3 p=position.xyz*nearSpan.y+nearSpan.x; ivec4 j=bones(); body(p,unfold(normal.xy),j,weights,P,N); P=strandShade(p,j,P,sunLightMatrix);` : `  vec3 p,n; vec2 uv; ivec4 joints; vec4 weights; uvec4 more;
+${near ? `  vec3 p,n; atRest(p,n); ivec4 j=bones(); body(p,n,j,weights,P,N); P=strandShade(p,j,P,sunLightMatrix);` : `  vec3 p,n; vec2 uv; ivec4 joints; vec4 weights; uvec4 more;
   if(!corner(p,n,uv,joints,weights,more)){ gl_Position=AWAY; return; }
   body(p,n,joints,weights,P,N);`}
   gl_Position=sunLightMatrix*vec4(P,1.);

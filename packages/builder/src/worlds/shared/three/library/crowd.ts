@@ -6,7 +6,7 @@ import { CustomBlending, DoubleSide, Float32BufferAttribute, GLSL3, Group, Insta
 import type { AxisView } from "../axis-camera.ts";
 import { makeDepthMaterial, type ShadowCaster } from "../sun-shadow-pass.ts";
 import { Cast } from "./cast.ts";
-import { clipOf, Motions, onRide, showClip, type Shown } from "./figure.ts";
+import { clipOf, Motions, onRide, showClip, sitsIn, sitting, sizeOf, type Shown } from "./figure.ts";
 import { holding, type Figure, type Choice } from "./frame.ts";
 import { LiveFrames } from "./live.ts";
 import { NearPeople } from "./near.ts";
@@ -130,7 +130,7 @@ export class LibraryCrowd {
       if (px * kept(f.id, 2) >= NEAR_PX && this.near.add(f, c, size, now, before, left)) { has.set(f.id, 2); return; }
       const level = px * kept(f.id, 1) >= FULL_PX * BUFFER && this.sizes[0]!.count < MOST_FULL ? 0 : 1;
       if (!level) has.set(f.id, 1);
-      this.sizes[level]!.add(f, c, size, now, before, left, ...c.person.levels[level]);
+      this.sizes[level]!.add(f, c, size, now, before, left, ...sizeOf(c.person, level, sitting(now, before, left)));
     });
     this.had = has;
     this.motions.sweep(clock);
@@ -163,7 +163,7 @@ export class LibraryCrowd {
 
   /** Somebody too small to see a change of motion: nothing about them is kept. */
   private smallest(f: Figure, px: number, above: number, seconds: number): void {
-    const c = this.who(f), level = px >= SMALL_PX ? 2 : 3, own = f.pose && this.live.add(f.pose), shown = own ?? this.shown, [first, corners] = c.person.levels[level];
+    const c = this.who(f), level = px >= SMALL_PX ? 2 : 3, own = f.pose && this.live.add(f.pose), shown = own ?? this.shown, [first, corners] = sizeOf(c.person, level, own ? 0 : sitsIn(f.act, 0));
     if (own) this.bear(f, c.size);
     else if (level === 2) showClip(clipOf(c, f.act), c, seconds, f.stride / (f.unit * c.size), shown, pedalAngle(f));
     else shown.a = shown.b = (onRide(f.act) ? clipOf(c, f.act) : c.person.clips["stand"]!)[0]; // Legs of one block do not walk.

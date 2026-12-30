@@ -3,7 +3,7 @@
 import type { OutfitId } from "@noopolis/model";
 import { unitOf } from "../look-kit.ts";
 import { personOf } from "../look-person-traits.ts";
-import { packInk } from "./choice.ts";
+import { hueOf, packInk } from "./choice.ts";
 import { guest, type Choice, type Figure, type Library } from "./frame.ts";
 import type { LibraryPerson, Triple } from "./pack.ts";
 import { framesOf, type HouseFrame } from "./house-frame.ts";
@@ -34,7 +34,7 @@ export const ROMANS = {
 } as const satisfies Record<string, Look>;
 export type RomanLook = keyof typeof ROMANS;
 /** Black, brown, chestnut and gone grey; and how much lighter or darker the skin is than the head was made. */
-const HAIR: readonly Triple[] = [[.020, .013, .009], [.045, .026, .015], [.072, .038, .018], [.21, .19, .165]], SKIN = [.84, 1, 1.18];
+const HAIR: readonly Triple[] = [[.020, .013, .009], [.045, .026, .015], [.072, .038, .018], [.29, .245, .19]], SKIN = [.84, 1, 1.18];
 /** The red of the skin below which somebody is dark, linear. */
 const DARK = .12;
 export const TINTS = HAIR.length * SKIN.length;
@@ -70,8 +70,10 @@ export function romanOf(look: RomanLook, head: number, tint: number, [cloth, tri
   const l: Look = ROMANS[look], person = headsOf(l.body)[head]!, tone = SKIN[tint % SKIN.length]!;
   // The old stay grey, whatever the colour; who is dark of skin has black or dark brown hair.
   const old = person.kind.includes("o"), own = Math.floor(tint / SKIN.length), hair = old ? HAIR[3]! : HAIR[person.skin[0] < DARK ? own % 2 : own]!, shade = old ? .6 + .16 * own : 1, wool = WOOL[pick(l.upper, cloth)], worn = .9 + .2 * ((cloth * 7.3) % 1);
-  return { person, carry: "none", size: .955 + .08 * size, offset: time * 40, inks: [packInk([tone, tone * (tone > 1 ? .985 : 1), tone * (tone > 1 ? .96 : 1)]), ink(times(hair, shade), person.hair),
-    ink(times(wool, worn), person.upper), l.lower ? ink(WOOL[pick(l.lower, trim)], person.lower) : packInk([1, 1, 1])] };
+  // Hair of one hue: a dark picture made grey would show the coloured specks of its compression.
+  const hue = packInk(hueOf(person.hair)), hold = (paint: number, i: number): number => (paint | (hue >> 8 * i & 255) << 24) >>> 0;
+  return { person, carry: "none", size: .955 + .08 * size, offset: time * 40, inks: [hold(packInk([tone, tone * (tone > 1 ? .985 : 1), tone * (tone > 1 ? .96 : 1)]), 0), ink(times(hair, shade), person.hair),
+    hold(ink(times(wool, worn), person.upper), 1), hold(l.lower ? ink(WOOL[pick(l.lower, trim)], person.lower) : packInk([1, 1, 1]), 2)] };
 }
 
 /** The dress of an outfit of the period, one of them for each person. Players and gladiators have none here, and children no body. */
