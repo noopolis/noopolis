@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import type { LiveFrame } from "../../simulation/live/index.ts";
-import { createPaintGate, createSeekProgressCoalescer, PAINT_WAIT_MS, scheduleDiscretePaint } from "./playback-paint.ts";
+import { createPaintGate, createSeekProgressCoalescer, PAINT_WAIT_MS, scheduleDiscretePaint, SLOW_PAINT_WAIT_MS } from "./playback-paint.ts";
 
 test("scheduleDiscretePaint paints synchronously when paused and coalesces onto rAF when running", () => {
   const painted: string[] = [];
@@ -81,6 +81,50 @@ test("a tick waits for its painted frame no longer than the limit, then the cloc
     gate.markPainted(f3);
     vi.advanceTimersByTime(PAINT_WAIT_MS * 2);
     assert.deepEqual(steps, ["after-f1", "after-f3"]);
+  } finally { vi.useRealTimers(); }
+});
+
+test("createPaintGate adapts to slow active renderers without stalling when frames stop arriving", () => {
+  vi.useFakeTimers();
+  try {
+    let clock = 1000;
+    const gate = createPaintGate(() => clock), steps: string[] = [];
+    const advance = (ms: number): void => { clock += ms; vi.advanceTimersByTime(ms); };
+    const f1 = { tick: 1 } as LiveFrame, f2 = { tick: 2 } as LiveFrame, f3 = { tick: 3 } as LiveFrame;
+    const f4 = { tick: 4 } as LiveFrame, f5 = { tick: 5 } as LiveFrame, f6 = { tick: 6 } as LiveFrame;
+
+    // First slow frame takes 900 ms across initial 250 ms timeouts; markPainted learns the real frame time.
+    gate.whenPainted(f1, () => steps.push("f1-timeout"));
+    advance(PAINT_WAIT_MS);
+    assert.deepEqual(steps, ["f1-timeout"]);
+    gate.whenPainted(f2, () => steps.push("f2"));
+    advance(650);
+    gate.markPainted(f2);
+    assert.deepEqual(steps, ["f1-timeout", "f2"]);
+
+    // Next tick waits for the adapted limit (~1125 ms) instead of firing another timeout at 250 ms.
+    gate.whenPainted(f3, () => steps.push("f3"));
+    advance(800);
+    assert.deepEqual(steps, ["f1-timeout", "f2"], "does not pile up ticks while slow paint is in flight");
+    gate.markPainted(f3);
+    assert.deepEqual(steps, ["f1-timeout", "f2", "f3"]);
+
+    // If rAF stops completely (no markPainted), timeouts decay back down to PAINT_WAIT_MS.
+    gate.whenPainted(f4, () => steps.push("f4-timeout"));
+    advance(SLOW_PAINT_WAIT_MS);
+    assert.deepEqual(steps, ["f1-timeout", "f2", "f3", "f4-timeout"]);
+    for (let i = 0; i < 4; i++) {
+      gate.whenPainted({ tick: 10 + i } as LiveFrame, () => {});
+      advance(SLOW_PAINT_WAIT_MS);
+    }
+    gate.whenPainted(f5, () => steps.push("f5-timeout"));
+    advance(PAINT_WAIT_MS);
+    assert.deepEqual(steps, ["f1-timeout", "f2", "f3", "f4-timeout", "f5-timeout"]);
+
+    // Once frames paint quickly again before whenPainted, the gate stays at PAINT_WAIT_MS.
+    gate.markPainted(f6);
+    gate.whenPainted(f6, () => steps.push("f6-fast"));
+    assert.equal(steps.at(-1), "f6-fast");
   } finally { vi.useRealTimers(); }
 });
 

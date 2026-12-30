@@ -8,14 +8,14 @@ import { woodOf, type Step } from "./city-grown-trees.ts";
 const CLOSE: Step = { twigs: 0, grow: 1, thinnest: 0, sides: [14, 6, 3] };
 const NEAR: Step = { twigs: 0, grow: 1, thinnest: 0, sides: [9, 4, 3] };
 // Layers of trees/grown/foliage.ktx2: deep furrows for these kinds, fine ridges for the others. Metres of bark in a picture.
-const FURROWED: ReadonlySet<TreeKind> = new Set(["maple", "oak", "robinia", "willow", "poplar", "pine", "umbrella", "conifer", "cypress", "tipa"]);
+const FURROWED: ReadonlySet<TreeKind> = new Set(["maple", "robinia", "willow", "poplar", "pine", "umbrella", "conifer", "cypress", "tipa"]);
 const METRES = .5;
 // A tube that ends below this share of the height is a root.
 const GROUND = .05;
 // Below this share it has no boughs yet.
 const FORK = .3;
-// These are drawn as they are: a birch is white, a palm has rings, an olive is knotted, a silk floss swells like a bottle.
-const OWN: ReadonlySet<TreeKind> = new Set(["birch", "palm", "olive", "silk-floss"]);
+// These are drawn as they are: a palm has rings, an olive is knotted, a silk floss swells like a bottle.
+const OWN: ReadonlySet<TreeKind> = new Set(["palm", "olive", "silk-floss"]);
 
 /** `model` (6 floats a corner; wood has 0 in the last) with round wood. */
 export function roundWood(kind: TreeKind, model: Float32Array, close: boolean): Float32Array {

@@ -38,7 +38,7 @@ export const nearFragmentChunk = `uniform sampler2D folds; uniform vec3 toneRoot
 flat in int vKind; in vec4 vStrand; in vec4 vWide;
 vec3 folded(vec3 N,vec3 P,vec2 uv){
   vec2 e=vec2(texture(folds,vec2(uv.x*.5,uv.y)).r,texture(folds,vec2(uv.x*.5+.5,uv.y)).r)*2.-1.;
-  vec3 q0=dFdx(P),q1=dFdy(P),a=cross(q1,N),b=cross(N,q0); vec2 s0=dFdx(uv)*vec2(1856.,1024.),s1=dFdy(uv)*vec2(1856.,1024.);
+  vec3 q0=dFdx(P),q1=dFdy(P),a=cross(q1,N),b=cross(N,q0); vec2 size=vec2(textureSize(picture,0)),s0=dFdx(uv)*size,s1=dFdy(uv)*size;
   vec3 T=a*s0.x+b*s1.x,B=a*s0.y+b*s1.y; float d=max(dot(T,T),dot(B,B));
   if(d==0.) return N;
   return normalize((T*e.x+B*e.y)*inversesqrt(d)+N*sqrt(max(0.,1.-dot(e,e))));

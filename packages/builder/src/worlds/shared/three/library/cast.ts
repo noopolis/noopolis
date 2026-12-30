@@ -1,8 +1,8 @@
 // Who plays whom: the person an id is, the same all day. Only when somebody comes near enough to be told apart, and the
 // same person stands beside them already, do they take the next best one, and keep it.
 import { unitOf } from "../look-kit.ts";
-import { choose, Choices, type Choice } from "./choice.ts";
-import type { Figure } from "./frame.ts";
+import { choose, Choices } from "./choice.ts";
+import type { Choice, Figure } from "./frame.ts";
 import type { LibraryPerson } from "./pack.ts";
 
 /** So near nobody comes into view beside their double, metres, and how many others they try. */
