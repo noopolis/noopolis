@@ -1,27 +1,20 @@
 // The cars and bicycles standing on surveyed streets: the fleet's own finished models (vehicle-assets.ts) with their
 // wheels on, as models every tile and every paint shares.
-import { loadVehicleFile, materialRgb, vehicleAsset, vehicleParts, type StreetCarId, type StreetCarPlacement } from "../../../shared/three/index.ts";
+import { loadVehicleFile, paintOf, materialRgb, vehicleAsset, vehicleParts, type StreetCarId, type StreetCarPlacement } from "../../../shared/three/index.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { ROAD_Y, WALK_Y } from "../layout/city-map-levels.ts";
 import { PARKED_CARS, type SurveyObject } from "../layout/city-map-survey.ts";
 import type { BackdropSink, Rgb } from "./city-backdrop-sink.ts";
 
 const BIKES = ["omafiets", "racer-bike", "e-bike"] as const;
-// Berlin's registered cars by paint, in percent (KBA): black 27, grey and silver 28, white 19, blue 11, red 6, others 9.
-const SHARES: readonly (readonly [paint: string, percent: number])[] = [
-  ["#1b1d1f", 14], ["#212325", 13], ["#3b3f43", 9], ["#5f6467", 9], ["#84898b", 10], ["#bcbdb9", 19], ["#16233a", 7], ["#24446a", 4], ["#561417", 4], ["#6f1a17", 2],
-  ["#26352b", 3], ["#5d4f3f", 3], ["#8a6a1f", 2], ["#6b3315", 1],
-];
-/** The paint a number of 0 up to 1 draws, each as often as its share. */
-export function paintOf(chance: number): string {
-  let left = chance * 100;
-  return SHARES.find(([, percent]) => (left -= percent) < 0)?.[0] ?? SHARES[0]![0];
-}
+export { paintOf };
 const VAN_PAINTS = ["#e6e6e2", "#e6e6e2", "#9ba1a5", "#e6e6e2", "#15233a"];
 // The finished cars that take a plain one's place near the eye (street-car-layer.ts): none longer than the plain one, so
 // that a row stays as clear as the bake left it.
 export const FINISHED: Readonly<Record<string, readonly StreetCarId[]>> = {
-  hatchback: ["hatch-compact-a", "hatch-compact-b"], sedan: ["saloon-mid", "estate-compact", "suv-compact-a", "suv-compact-b"], "compact-hatchback": ["hatch-compact-b", "hatch-compact-a", "hatch-city"], van: ["van-delivery-a"],
+  hatchback: ["hatch-compact-a", "hatch-compact-b", "hatch-compact-a"],
+  // Preserve the three-way survey draw. Only alternate estate bays take the newer saloon.
+  sedan: ["saloon-mid", "suv-compact-a", "suv-compact-b", "estate-compact", "suv-compact-a", "suv-compact-b"], "compact-hatchback": ["hatch-compact-b", "hatch-compact-a", "hatch-city"], van: ["van-delivery-a"],
 };
 // Keep each substitution in its surveyed bay. Only a van bay has room for a long wheelbase.
 const SMALL_JP = ["box-city", "hatch-city", "hatch-compact-a", "box-city", "hatch-compact-b"] as const;

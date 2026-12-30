@@ -19,3 +19,11 @@ test("the local car mix fits the measured length of every bay", () => {
     assert.equal(ids.has("hatch-classic"), city.startsWith("buenos-aires"));
   }
 });
+
+test("Berlin retains both surveyed SUV shapes, including the short SUV with its cabin", () => {
+  assert.equal(parkedType("berlin", "sedan", 365), "suv-compact-b");
+  for (let seed = 0; seed < 1000; seed++) {
+    if (seed % 3 === 1) assert.equal(parkedType("berlin", "sedan", seed), "suv-compact-a");
+    if (seed % 3 === 2) assert.equal(parkedType("berlin", "sedan", seed), "suv-compact-b");
+  }
+});

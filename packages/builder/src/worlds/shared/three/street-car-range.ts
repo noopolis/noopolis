@@ -49,5 +49,5 @@ export function drivingDistance(item: Vehicle, view: SceneCamera): number {
   if (!eye || !fleet || (model !== "car" && model !== "taxi" && model !== "van") || fleet.pose.response
     || fleet.pose.streetVariant || fleet.pose.underground || fleet.pose.parked || (item.alpha ?? 1) < 1) return Infinity;
   const dist = Math.hypot(at[0]! - eye[0]!, at[1]! - eye[1]!, at[2]! - eye[2]!);
-  return dist < 20 && trafficVisible(item, view) ? dist : Infinity;
+  return trafficVisible(item, view) ? dist : Infinity;
 }

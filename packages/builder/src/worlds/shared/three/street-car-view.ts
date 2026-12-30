@@ -30,7 +30,7 @@ export class StreetCarView {
 
   drive(...args: Parameters<StreetCarLayer["drive"]>) {
     if (this.layer) return this.layer.drive(...args);
-    if (!phoneTier() && !this.loading && args[0].some(item => drivingDistance(item, args[2]) < 20)) this.start();
+    if (!phoneTier() && !this.loading && args[0].some(item => Number.isFinite(drivingDistance(item, args[2])))) this.start();
     return args[0];
   }
   get drawn() { return this.layer?.drawn ?? this.empty; }

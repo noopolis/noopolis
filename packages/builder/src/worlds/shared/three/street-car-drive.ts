@@ -6,23 +6,25 @@ import type { TrafficItem } from "./scene-input.ts";
 import { drivingDistance, type Vehicle } from "./street-car-range.ts";
 import { lookModel } from "./body-look-models.ts";
 import { carRider, type CarSpot } from "./car-riders.ts";
-import { registeredPaint, type StreetCarId, type StreetCarPlacement } from "./street-car-catalog.ts";
+import { paintOf, registeredPaint, type StreetCarId, type StreetCarPlacement } from "./street-car-catalog.ts";
 import { vehicleOccupants } from "./vehicle-occupants.ts";
 import { phoneTier } from "./quality.ts";
 
+// Moving cars must fit roadVehicleSize, including through a bend. Larger bodies need surveyed parking bays.
 const mixes: Readonly<Record<string, readonly StreetCarId[]>> = {
   tokyo: ["box-city", "hatch-city", "hatch-compact-a", "box-city", "saloon-mid"],
-  "new-york": ["saloon-mid", "suv-compact-b", "suv-large", "saloon-mid", "suv-compact-a"],
-  "buenos-aires": ["hatch-classic", "saloon-mid", "hatch-compact-b", "hatch-classic", "hatch-compact-a"],
+  // Narrow mirrors leave space at the stop line beside a delivery van.
+  "new-york": ["hatch-compact-a", "hatch-compact-a", "hatch-compact-b", "hatch-compact-a", "estate-compact"],
+  "buenos-aires": ["hatch-classic", "saloon-mid", "hatch-compact-b", "hatch-compact-a", "hatch-compact-a"],
 };
-const local: readonly StreetCarId[] = ["hatch-compact-a", "estate-mid", "saloon-mid", "suv-compact-a", "hatch-compact-b", "estate-compact", "suv-compact-b"];
+const local: readonly StreetCarId[] = ["hatch-compact-a", "saloon-mid", "hatch-compact-b", "estate-compact", "saloon-mid"];
 const empty = new Float32Array();
 const spots: readonly CarSpot[] = ["driver", "passenger", "rear-left", "rear-right"];
 
-function kind(city: string, model: string, id: string): StreetCarId {
+export function drivingType(city: string, model: string, id: string): StreetCarId {
   if (model === "taxi") return "saloon-mid";
+  if (model === "van") return "van-delivery-a";
   const hash = fleetNumber(id);
-  if (model === "van") return city === "new-york" && hash % 3 === 0 ? "pickup-crew" : "van-delivery-a";
   const mix = mixes[city === "buenos-aires-almagro" ? "buenos-aires" : city] ?? local;
   return mix[hash % mix.length]!;
 }
@@ -42,21 +44,17 @@ export class StreetDrivers {
     this.vehicles.clear();
     const eye = view.perspective?.eye;
     if (!eye || phoneTier()) return traffic;
-    const candidates: { item: Vehicle; dist: number }[] = [];
-    for (let i = 0; i < traffic.length; i++) {
-      const item = traffic[i]! as Vehicle;
+    for (const item of traffic as readonly Vehicle[]) {
       const dist = drivingDistance(item, view);
-      if (dist < 20) candidates.push({ item, dist });
-    }
-    candidates.sort((a, b) => a.dist - b.dist);
-    for (const { item, dist } of candidates.slice(0, 16)) {
-      const { at, turn, ink } = item, fleet = item.fleet!, model = item.model!;
-      const id = kind(city, model, item.id ?? fleet.pose.id ?? ""), taxi = model === "taxi";
-      const colour = taxi ? fleet.road?.taxi.body : model === "van" ? fleet.road?.van.main : undefined;
-      const byte = (i: number) => Math.round((ink[i] ?? 0) * 255);
-      const draw = Math.imul(fleetNumber(item.id ?? fleet.pose.id ?? ""), 2654435761) >>> 0;
-      const paintHex = colour ? parseInt(colour.slice(1), 16) : city === "amsterdam" && model === "car" ? registeredPaint(draw % 1000, draw >>> 16)
-        : byte(0) * 65536 + byte(1) * 256 + byte(2);
+      if (!Number.isFinite(dist)) continue;
+      const { at, turn } = item, fleet = item.fleet!, model = item.model!, taxi = model === "taxi";
+      const key = item.id ?? fleet.pose.id ?? "";
+      const id = drivingType(city, model, key);
+      const draw = Math.imul(fleetNumber(key), 2654435761) >>> 0;
+      const livery = taxi ? fleet.road?.taxi.body : model === "van" ? fleet.road?.van.main : undefined;
+      const paintHex = livery ? parseInt(livery.slice(1), 16)
+        : city === "berlin" || city === "berlin-zehlendorf" ? parseInt(paintOf((draw % 1000) / 1000).slice(1), 16)
+        : registeredPaint(draw % 1000, draw >>> 16);
       const car = { id, at: [at[0]!, at[1]!, at[2]!] as const, yaw: Math.atan2(turn[1]!, turn[0]!) - Math.PI / 2,
         scale: 1 / CITY_UNIT, paintHex, moving: true, right: city === "tokyo", braking: !!fleet.braking, signal: fleet.signal ?? 0, taxi };
       if (!ready(car, dist)) continue;

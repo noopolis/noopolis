@@ -155,8 +155,10 @@ export class StreetCarLayer {
 
   drive(traffic: Parameters<StreetDrivers["take"]>[0], city: string, view: Parameters<StreetDrivers["take"]>[2]) {
     return this.drivers.take(traffic, city, view, (car, dist) => {
-      if (dist >= 9) return !!this.model(car, "mid", false, true);
-      return !!(this.model(car, "near", true, true) ?? this.model(car, "mid", false, false));
+      // Keep drawing the previous level of this car until the next one is ready.
+      const level = dist < 9 ? "near" : dist < 26 ? "mid" : "far";
+      return !!(this.model(car, level, level === "near", true) ?? this.model(car, "mid", false, false)
+        ?? this.model(car, "far", false, false) ?? this.model(car, "near", true, false));
     });
   }
 
@@ -178,7 +180,7 @@ export class StreetCarLayer {
     parkedInView(tiles, view, lowTier, seen);
     for (const batch of this.batches.values()) batch.count = 0;
     seen.sort((a, b) => a.dist - b.dist);
-    seen.length = Math.min(seen.length, lowTier ? 14 : 88 - this.drivers.vehicles.size);
+    seen.length = Math.min(seen.length, lowTier ? 14 : 88 - Math.min(16, this.drivers.vehicles.size));
     for (const car of this.drivers.vehicles.keys()) {
       const dist = Math.hypot(car.at[0] - ex, car.at[1] - ey, car.at[2] - ez);
       seen.push({ car, dist });
@@ -194,6 +196,10 @@ export class StreetCarLayer {
       const want: CarLod = open && this.model(car, "close", true, allowFetch) ? "close" : dist < nearDist ? "near" : dist < midDist ? "mid" : "far";
       let lod: CarLod | undefined, model: CarModel | null = null;
       for (lod of car.plain ? [want, "mid"] as const : [want, "mid", "far"] as const) if ((model = this.model(car, lod, (lod === "near" || lod === "close") && !lowTier, allowFetch))) break;
+      if (!model && car.moving) {
+        lod = "near";
+        model = this.model(car, lod, true, false);
+      }
       if (!model) continue;
       const { widthM, lengthM } = STREET_CAR_SPECS[car.id], key = `${car.id}:${lod}${lod === "close" && car.right ? ":right" : ""}`;
       this.stand(car);

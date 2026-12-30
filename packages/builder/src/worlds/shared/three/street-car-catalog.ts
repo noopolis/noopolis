@@ -55,6 +55,17 @@ const CANAL_CAR_MIX: readonly StreetCarId[] = [
   "hatch-city", "estate-compact", "suv-compact-a", "van-delivery-a",
 ];
 
+// Berlin's registered cars by paint, in percent (KBA): black 27, grey and silver 28, white 19, blue 11, red 6, others 9.
+const SHARES: readonly (readonly [paint: string, percent: number])[] = [
+  ["#1b1d1f", 14], ["#212325", 13], ["#3b3f43", 9], ["#5f6467", 9], ["#84898b", 10], ["#bcbdb9", 19], ["#16233a", 7], ["#24446a", 4], ["#561417", 4], ["#6f1a17", 2],
+  ["#26352b", 3], ["#5d4f3f", 3], ["#8a6a1f", 2], ["#6b3315", 1],
+];
+/** The paint a number of 0 up to 1 draws, each as often as its share. */
+export function paintOf(chance: number): string {
+  let left = chance * 100;
+  return SHARES.find(([, percent]) => (left -= percent) < 0)?.[0] ?? SHARES[0]![0];
+}
+
 // Dutch passenger registrations, 2025, cumulative per thousand (RDW). The first group ranges from charcoal
 // to silver. Shade keeps the distinct colours assigned to two nearby bays when both draw the same colour family.
 export function registeredPaint(draw: number, shade: number): number {

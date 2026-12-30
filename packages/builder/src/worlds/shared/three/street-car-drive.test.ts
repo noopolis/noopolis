@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { eyeCamera } from "../layout/index.ts";
+import { eyeCamera, roadVehicleSize } from "../layout/index.ts";
 import type { TrafficItem } from "./scene-input.ts";
+import { STREET_CAR_SPECS } from "./street-car-catalog.ts";
 import { StreetDrivers } from "./street-car-drive.ts";
 import { StreetCarView } from "./street-car-view.ts";
 
@@ -12,7 +13,7 @@ const drive = (model: string, id = "17", z = 2) => ({
 const eye = eyeCamera([0, .66, 0], Math.PI, 0, 70, 1200, 800);
 
 test("a moving taxi uses one saloon, the local paint, the brake switch and its two occupants", () => {
-  const view = new StreetDrivers(), traffic = [drive("taxi"), drive("bus"), drive("car", "far", 30), drive("van", "behind", -6)];
+  const view = new StreetDrivers(), traffic = [drive("taxi"), drive("bus"), drive("car", "beyond-view", 5000), drive("van", "behind", -6)];
   assert.equal(view.take(traffic, "tokyo", eye, () => false), traffic);
   assert.equal(view.vehicles.size, 0);
   assert.deepEqual(view.take(traffic, "tokyo", eye, () => true), traffic.slice(1));
@@ -35,8 +36,13 @@ test("street traffic uses the local car pool, even in cities without surveyed pa
     assert.equal(view.take(traffic, city, eye, () => true).length, 0);
     const ids = new Set([...view.vehicles.keys()].map((car) => car.id));
     assert.equal(ids.has("box-city"), city === "tokyo");
-    assert.equal(ids.has("pickup-crew"), city === "new-york");
-    assert.equal(ids.has("suv-large"), city === "new-york");
+    assert.equal(ids.has("pickup-crew"), false);
+    assert.equal(ids.has("suv-large"), false);
+    for (const [car, item] of view.vehicles) {
+      const slot = roadVehicleSize(item.model), body = STREET_CAR_SPECS[car.id];
+      assert.ok(body.lengthM <= slot.length && body.widthM <= slot.width, car.id);
+      if (item.model === "van") assert.equal(body.category, "van");
+    }
     assert.equal(ids.has("hatch-classic"), city === "buenos-aires");
   }
 });
@@ -77,7 +83,7 @@ test("the renderer waits until a moving or parked body first enters the picture"
     assert.equal(view.loading, false);
     draw(-8);
     draw(80);
-    view.drive([drive("bus"), drive("van", "far", 25)], "berlin", eye);
+    view.drive([drive("bus"), drive("van", "beyond-view", 5000)], "berlin", eye);
     assert.equal(view.loading, false);
     draw(8);
     assert.equal(view.loading, true);
@@ -85,7 +91,20 @@ test("the renderer waits until a moving or parked body first enters the picture"
 
   const road = new StreetCarView({} as never);
   try {
-    road.drive([drive("car")], "berlin", eye);
+    road.drive([drive("car", "far", 25)], "berlin", eye);
     assert.equal(road.loading, true);
   } finally { road.dispose(); }
+});
+
+test("the same moving car keeps its type and paint at every range and in a crowd", () => {
+  const view = new StreetDrivers();
+  for (const city of ["amsterdam", "berlin", "new-york"]) {
+    const cars = (z: number) => Array.from({ length: 60 }, (_, i) => drive(i % 3 ? "car" : "van", String(i), z));
+    const choices = (z: number) => {
+      assert.deepEqual(view.take(cars(z), city, eye, () => true), []);
+      return [...view.vehicles.keys()].map(({ id, paintHex }) => [id, paintHex]);
+    };
+    const close = choices(2);
+    for (const z of [11, 19.99, 20.01, 25, 30, 75]) assert.deepEqual(choices(z), close);
+  }
 });
