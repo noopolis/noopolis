@@ -9,7 +9,8 @@ import numpy as np
 
 # The finishes by the number the shader knows them by (landmark-stone-shader.ts).
 FINISH = {name: i for i, name in enumerate((
-    "stone", "column", "plaster", "statue", "copper", "gold", "roof", "glass", "dark", "step", "bronze", "door", "rib", "relief", "verdigris", "marble"))}
+    "stone", "column", "plaster", "statue", "copper", "gold", "roof", "glass", "dark", "step", "bronze", "door", "rib", "relief", "verdigris", "marble", "grille", "mask", "tablet", "veined",
+    "flute", "frieze", "granite", "coping", "sash"))}
 
 
 class Masonry:
@@ -18,6 +19,7 @@ class Masonry:
     def __init__(self) -> None:
         self.points, self.normals, self.finish, self.seed, self.triangles = [], [], [], [], []
         self.count, self.next_seed = 0, 0
+        self.casts = []
         self.turn, self.move = np.eye(3), np.zeros(3)
 
     @contextmanager
@@ -109,7 +111,7 @@ class Masonry:
             j = (i + 1) % n
             for k, ((o0, h0), (o1, h1)) in enumerate(zip(profile, profile[1:])):
                 self.face([(*(path[i] + mitres[i] * o0), h0), (*(path[j] + mitres[j] * o0), h0),
-                           (*(path[j] + mitres[j] * o1), h1), (*(path[i] + mitres[i] * o1), h1)], finishes[k] if finishes else finish)
+                           (*(path[j] + mitres[j] * o1), h1), (*(path[i] + mitres[i] * o1), h1)], finishes.get((i, k), finish) if finishes else finish)
 
     def arrays(self):
         return (np.vstack(self.points), np.vstack(self.normals), np.concatenate(self.finish), np.concatenate(self.seed),
@@ -179,6 +181,9 @@ class Side:
             mesh.face([p(a, h, -depth), p(a, h, 0), p(b, h, 0), p(b, h, -depth)], finish)
             if not arched:
                 mesh.face([p(a, h + t, 0), p(a, h + t, -depth), p(b, h + t, -depth), p(b, h + t, 0)], finish)
+                if back == "sash":
+                    self.sash(a, b, h, h + t, -depth)
+                    continue
                 self.patch(a, b, h, h + t, -depth, back)
                 if back == "glass":
                     self.bars(a, b, h, h + t, 0.05 - depth)
@@ -203,6 +208,20 @@ class Side:
             self.mesh.face([c[k], c[j], a[j], a[k]], finish)
             if inner > 0:
                 self.mesh.face([b[k], b[j], d[j], d[k]], finish)
+
+    def sash(self, a, b, low, high, depth) -> None:
+        """A recessed pane with a 7 cm bevel. Store the grid and corner in the seed byte."""
+        across = min(8, max(2, 2 * round((b - a) / .76)))
+        up = min(15, max(5, round((high - low) / .45)))
+        code = (across // 2 - 1) * 16 + up
+        outer = [(a, low), (b, low), (b, high), (a, high)]
+        inner = [(a + .065, low + .065), (b - .065, low + .065), (b - .065, high - .065), (a + .065, high - .065)]
+        rim = [self.point(x, y, depth + .07) for x, y in outer]
+        glass = [self.point(x, y, depth) for x, y in inner]
+        for j in range(4):
+            self.mesh.face([rim[j - 1], rim[j], glass[j], glass[j - 1]], "bronze")
+        self.mesh.face(glass, "sash")
+        self.mesh.seed[-1][:] = code * 4 + np.array([0, 1, 3, 2])
 
     def bars(self, s0, s1, h0, h1, o, pane=0.52, wide=0.045) -> None:
         """The bars of a window, one face each."""

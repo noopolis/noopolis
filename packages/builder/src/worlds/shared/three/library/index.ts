@@ -1,8 +1,8 @@
 export { actOf, roomFigures, splitFigures, unitOfBodies } from "./split.ts";
-export { guest, libraryPeople, libraryWaiting, loadedPeople, requestLibrary, wantsLibrary, wearsLibrary } from "./gate.ts";
+export { libraryPeople, libraryWaiting, loadedPeople, requestLibrary, wantsLibrary, wearsLibrary, wearsRomans } from "./gate.ts";
 export { armsOf, headsFor, puppetOf, romanOf, romansIn, seatRomans, TINTS, type RomanLook } from "./romans.ts";
 export { ACTS, type House, type HouseFrame } from "./house-frame.ts";
-export type { Act, Choice, Figure, Library } from "./frame.ts";
+export { guest, type Act, type Choice, type Figure, type Library } from "./frame.ts";
 export { aboutAxis, blendPose, POSE, setBone, turnOnto, unitVector, type Puppet } from "./puppet.ts";
 export const loadResidentBody = async (...args: Parameters<typeof import("./near.ts").residentBody>) =>
   (await import("./near.ts")).residentBody(...args);

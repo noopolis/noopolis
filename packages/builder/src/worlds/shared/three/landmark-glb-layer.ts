@@ -13,7 +13,6 @@ import { takeEyeDepth } from "./landmark-eye.ts";
 import type { LandmarkDressing, LandmarkEnvs } from "./landmark-hbf.ts";
 import type { LandmarkShadow } from "./landmark-shadow.ts";
 import type { CityUniforms } from "./person-glb-light.ts";
-import { loadLandmarkFile } from "#landmark-models";
 import type { LandmarkGlbDraw, SceneLighting } from "./scene-frame.ts";
 
 export interface LandmarkSource {
@@ -257,7 +256,11 @@ export class LandmarkGlbLayer {
    * vehicles and people. `litByPeople` tells that the lights of the people already stand among the frame's objects.
    */
   emit(target: Object3D[], draws: readonly LandmarkGlbDraw[] | undefined, lighting: SceneLighting, halls: boolean, litByPeople = false, dropIdle = false): void {
-    if (!halls) this.trackIdle(draws, dropIdle);
+    if (!halls) {
+      const active = draws?.length ? new Set(draws.map((d) => d.id)) : null;
+      for (const [id, entry] of this.loaded) if (entry && !active?.has(id)) entry.away?.();
+      this.trackIdle(draws, dropIdle);
+    }
     if (!draws?.length) return;
     let drewAny = false, underground = false;
     for (const draw of draws) {
@@ -340,7 +343,9 @@ export class LandmarkGlbLayer {
   // Whether nothing more is to be done for the file: it is in, it does not exist, or the view closed.
   private async load(id: string): Promise<boolean> {
     try {
-      const bytes = await (this.source.load ?? loadLandmarkFile)(id);
+      // Keep the hashed model URLs out of looks that never request an authored landmark.
+      const load = this.source.load ?? (await import("#landmark-models")).loadLandmarkFile;
+      const bytes = await load(id);
       if (this.disposed) return true;
       if (!bytes) { noteLandmark(id, "failed"); return true; }
       this.skyEnvRt ??= makeSkyEnv(this.source.renderer);

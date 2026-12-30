@@ -6,7 +6,7 @@ import {
   DOT_INSTANCE_FLOATS, projectEye, projectWalkerGroups, visibleGroundBounds, visibleGroundEdges, walkerGroupColor, walkerLod,
   writeDotInstance, writeFigureInstance, type GroupColorKey, type SceneCamera,
 } from "../../../shared/layout/index.ts";
-import { actOf, wantsLibrary, type DotDraw, type Figure, type TrafficInstance, type TrafficItem, type TrafficPose } from "../../../shared/three/index.ts";
+import { actOf, wantsLibrary, type Choice, type DotDraw, type Figure, type TrafficInstance, type TrafficItem, type TrafficPose } from "../../../shared/three/index.ts";
 import {
   nearestWalkCorridor, placeVisibleCrowd,
   type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex,
@@ -71,7 +71,7 @@ export interface WalkerFrameInput {
   readonly overlay: StreetCut | undefined;
   readonly selectedId: string | null | undefined;
   /** Where the library dresses the crowd: world units a metre and whom it dresses. */
-  readonly library?: { readonly unit: number; wears(id: string): boolean } | undefined;
+  readonly library?: { readonly unit: number; wears(id: string): boolean; readonly dress?: ((id: string) => Choice | undefined) | undefined } | undefined;
   readonly looks?: LiveLooks | undefined; // What the crowd of an old city wears gives their dots a colour.
   readonly hidden?: ((id: string, x: number, z: number) => boolean) | undefined;
 }
@@ -199,10 +199,11 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const bottomPad = keepHeads ? Math.max(cyclePad, tall) : cyclePad;
         if (screenY < -cyclePad || screenY > h + bottomPad || venueCulled(existing, tall, eye?.eye, x, y, z, overlay)) return;
         drawnWalkers++;
-        const marked = named || guide || id === selectedId, small = library && !marked && (!child || moving && !existing?.inside) && tall < SMALL_PX && library.wears(id);
-        if (small) return void far.push({ id, x, y, z, ahead: Math.cos(at[3]!), across: Math.sin(at[3]!), unit: library.unit, child, stride: at[4]!, room: existing?.windowLit ? 1 : 0,
+        // In a city of one period, who has no finished dress keeps their mark and figure.
+        const marked = named || guide || id === selectedId, wears = library?.dress?.(id), dresses = library && (!library.dress || wears && !child), small = dresses && !marked && (!child || moving && !existing?.inside) && tall < SMALL_PX && library.wears(id);
+        if (small) return void far.push({ id, x, y, z, ahead: Math.cos(at[3]!), across: Math.sin(at[3]!), unit: library.unit, child, wears, stride: at[4]!, room: existing?.windowLit ? 1 : 0,
             act: actOf(moving, activity, existing?.posture === "seated" || existing?.["mode"] === "cycle") });
-        let { dotAlpha, robotAlpha } = library && !marked ? BODY : perspective ? walkerLod(tall, !named, lod, existing?.unfading === true) : named ? namedLod : crowdLod;
+        let { dotAlpha, robotAlpha } = dresses && !marked ? BODY : perspective ? walkerLod(tall, !named, lod, existing?.unfading === true) : named ? namedLod : crowdLod;
         const distant = groupFades && !marked && robotAlpha > 0 && dotAlpha > 0;
         if (distant) { robotAlpha = (Math.floor(robotAlpha * 32) + .5) / 32; dotAlpha = 1 - robotAlpha; }
         if (dotAlpha > 0) {
@@ -213,11 +214,11 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           const at = dotCount * DOT_INSTANCE_FLOATS;
           // Seen by a real eye, someone in the crowd too small for a body is a figure of its body's size and colour, so the
           // crowd shrinks down the street as the bodies it stands in for do; the people a map marks keep their marks.
-          const wears = marked ? undefined : worn?.(id);
-          if (perspective && !marked) writeFigureInstance(dotBuffer, at, x, y + dotLift, z, wears?.lit ?? (calmCrowd ? calmCrowdTone(id) : enamelOf(id)), dotAlpha, tall);
+          const colour = marked ? undefined : worn?.(id);
+          if (perspective && !marked) writeFigureInstance(dotBuffer, at, x, y + dotLift, z, colour?.lit ?? (calmCrowd ? calmCrowdTone(id) : enamelOf(id)), dotAlpha, tall);
           else if (calmCrowd && !marked) writeFigureInstance(dotBuffer, at, x, y + dotLift, z, calmCrowdTone(id), dotAlpha * .5 * aerialFade, Math.min(Math.max(tall * 1.5, 1.8), 5));
           else writeDotInstance(dotBuffer, at, x, y + dotLift, z, group, dotAlpha, named, id === selectedId, groupSize, guide, true);
-          if (wears && !perspective) dotBuffer.set(wears.shaded, at + 4);
+          if (colour && !perspective) dotBuffer.set(colour.shaded, at + 4);
           dotCount++;
         }
         if (robotAlpha > 0) {
