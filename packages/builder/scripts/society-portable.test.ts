@@ -6,10 +6,11 @@ import { createTasks } from "./society-tasks.ts";
 import { useThing } from "./society-use.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
 
-function home() {
+function home(masks = false) {
   const place = worldPlace({ id: "flat", kind: "home", name: "Flat", bundles: [
     { bundle: "room-with-rules", params: { signs: ["A picture of pencils and a crayon drawing on the wall."] } },
-    { bundle: "household-items", params: { fridge: ["Pat's colored pencils"], desk: ["key", "key"] } },
+    { bundle: "household-items", params: masks
+      ? { sewingtable: ["cotton mask", "cotton mask"] } : { fridge: ["Pat's colored pencils"], desk: ["key", "key"] } },
   ] });
   const agents = ["Pat", "Sam"].map((name): AgentMindSpec => ({
     items: [{ id: name + "-book", label: "book", kind: "tool", count: 1 }],
@@ -129,4 +130,26 @@ it("cannot swap an offered copy for another with the same name", () => {
   expect(act("sam").take({ item: "book" })).toContain("You take");
   expect(pat.items.map(i => i.id)).toEqual(["unrelated-book"]);
   expect(world.of("sam").items.map(i => i.id)).toEqual(["Sam-book", "Pat-book"]);
+});
+
+it.each(["doorway", "sewing table"])("prefers the copy at the taker's own %s over another in the room", spot => {
+  const { world, act, evidence, advance } = home(true);
+  const item = "cotton mask";
+  world.of("pat").spot = "living room";
+  world.of("sam").spot = spot;
+  advance(1);
+  expect(act("pat").take({ item })).toContain("You take");
+  const offered = world.of("pat").items.find(i => i.label === item)?.id;
+  expect(offered).toBeDefined();
+  expect(act("pat").hand({ item, to: "door" })).toContain("at the doorway");
+  advance(6);
+  expect(act("sam").take({ item })).toContain("You take");
+  world.log("verb", { agent: "sam", place: "flat", room: "living room", verb: "take", spot, ok: true, params: { item } });
+  const current = world.of("sam").items.find(i => i.label === item)?.id;
+  expect(current).toBeDefined();
+  expect(current === offered).toBe(spot === "doorway");
+  expect(world.left.map(entry => entry.spot)).toEqual([spot === "doorway" ? "sewing table" : "doorway"]);
+  const audit = evidence().transfers.portable;
+  expect(audit.errors).toEqual([]);
+  expect(audit.choices).toMatchObject([{ at: spot, selected: spot, local: true }]);
 });

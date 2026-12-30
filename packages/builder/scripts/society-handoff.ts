@@ -109,7 +109,11 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
         return "You take " + shown + " from " + world.nameOf(offer.from) + ".";
       }
       const place = world.placeOf(agentId);
-      const nearby = world.left.filter(entry => eligible(entry) && withinReach(entry, place?.id, me().spot, world.zoneOf(agentId)));
+      const position = me().spot, room = world.zoneOf(agentId);
+      const nearby = world.left.filter(entry => eligible(entry) && withinReach(entry, place?.id, position, room));
+      // Name and amount still decide eligibility. Break ties between identical
+      // items in one room by the taker's position, preserving order elsewhere.
+      if (position) nearby.sort((a, b) => Number(b.spot === position) - Number(a.spot === position));
       const loose = carriedItem(nearby.map(entry => entry.item), want);
       const lying = nearby.find(entry => entry.item === loose);
       const shop = world.shopFloor(place);
