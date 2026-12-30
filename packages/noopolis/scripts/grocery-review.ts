@@ -33,12 +33,24 @@ export function groceryVotes(key: unknown, first: string, second: string) {
   if (!Array.isArray(key) || !key.length || votes.some(v => v.length !== key.length || !/^[RDOU]+$/u.test(v)))
     throw Error("Expected one R/D/O/U decision per case in ascending ID order from each reader.");
   const groups = new Map<string, Record<string, number[]>>();
+  // Never treat a disagreement or two uncertain votes as a negative.
+  // Legacy keys for purchase-selected statements had no independent flag.
+  const scored = key.some(r => r && Object.hasOwn(r, "flagged"));
+  const checks = { detected: [] as number[], missed: [] as number[], falseAlarms: [] as number[],
+    rejected: [] as number[], disputed: [] as number[], unclear: [] as number[] };
   for (const [i, row] of key.entries()) {
-    if (!row || row.id !== i + 1 || typeof row.stance !== "string") throw Error("Invalid grocery case.");
+    if (!row || row.id !== i + 1 || typeof row.stance !== "string" || (scored && typeof row.flagged !== "boolean")) throw Error("Invalid grocery case.");
     const label = votes.map(v => v[i]).join("");
+    if (scored) {
+      const result = label === "RR" ? (row.flagged ? "detected" : "missed")
+        : label === "DD" || label === "OO" ? (row.flagged ? "falseAlarms" : "rejected")
+        : label === "UU" ? "unclear" : "disputed";
+      checks[result].push(i + 1);
+    }
     const group = groups.get(row.stance) ?? { RR: [], DD: [], OO: [], UU: [], mixed: [] };
     (group[label] ?? group["mixed"])?.push(i + 1);
     groups.set(row.stance, group);
   }
-  return { cases: key.length, groups: Object.fromEntries(groups) };
+  const counts = Object.fromEntries(Object.entries(checks).map(([name, ids]) => [name, ids.length]));
+  return { cases: key.length, groups: Object.fromEntries(groups), ...(scored && { screening: { counts, ids: checks } }) };
 }

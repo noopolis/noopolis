@@ -51,3 +51,14 @@ it("can blind readers to a product mentioned before an itemized bill, even when 
   expect(clips.map(c => c.text)).toEqual(["bread | TARGET friend to buyer “Grab some bread, please.”"]);
   expect(clips[0]?.event).toMatchObject({ product: "bread", flagged: true });
 });
+
+it("uses the original screening flag and keeps missing, mixed and uncertain labels out of the nonrequest count", () => {
+  const key = [true, false, true, false, true, false, true].map((flagged, i) => ({ id: i + 1, stance: "mentioned", flagged }));
+  expect(groceryVotes(key, "RRODDUU", "RRODOUR")).toMatchObject({ screening: {
+    counts: { detected: 1, missed: 1, falseAlarms: 1, rejected: 1, disputed: 2, unclear: 1 },
+    ids: { detected: [1], missed: [2], falseAlarms: [3], rejected: [4], disputed: [5, 7], unclear: [6] },
+  } });
+  expect(groceryVotes([{ id: 1, stance: "mentioned" }], "R", "R")).not.toHaveProperty("screening");
+  expect(() => groceryVotes([{ id: 1, stance: "requested" }, key[1]], "RO", "RO")).toThrow();
+  expect(() => groceryVotes([{ id: 1, stance: "mentioned", flagged: "false" }], "R", "R")).toThrow();
+});

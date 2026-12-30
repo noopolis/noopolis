@@ -71,9 +71,16 @@ it("compares the reminder in the actual collection and payment prompts, without 
   expect(audit(...talk(ask), { ...omitted, text: undefined }, pick, buy)?.atCollection).toBeNull();
 });
 
+function heardOffer(offer: Record<string, unknown>) {
+  const { line, to: agent, text } = offer;
+  if (offer.tick !== 0) return [offer];
+  return [offer, at(1, "heard", { agent, line, as: "Shopper", band: "clear", text }),
+    at(1, "wake", { agent, heardLines: [line], text: "Shopper said: “" + String(text) + "”" })];
+}
+
 it("catches list replies, conditional requests and corrections while leaving offers alone", () => {
   const offer = at(0, "say", { line: "S", to: "p", text: "Need anything at the store?", estimatedSpeechSec: 1 });
-  const lookup = (text: string, prior: Record<string, unknown> = offer) => audit(prior, ...talk(text), buy)?.latest;
+  const lookup = (text: string, prior: Record<string, unknown> = offer) => audit(...heardOffer(prior), ...talk(text), buy)?.latest;
   expect(lookup("Milk and eggs.")).toMatchObject({ stance: "requested", basis: "shopping-reply" });
   expect(lookup("Flour and milk if they have any.")).toMatchObject({ stance: "requested", basis: "availability" });
   expect(lookup("A loaf. Maybe milk too.")).toMatchObject({ stance: "requested" });
@@ -88,13 +95,13 @@ it("catches list replies, conditional requests and corrections while leaving off
   expect(lookup("Milk.", { ...offer, tick: 1 })?.stance).toBe("mentioned");
   expect(lookup("Milk.", { ...offer, text: "What's cooking?" })?.stance).toBe("mentioned");
   expect(audit(...talk("Milk."), { ...offer, tick: 4 }, buy)?.latest?.stance).toBe("mentioned");
-  expect(audit(offer, ...talk("Milk.", "p", "L", 125), { ...buy, tick: 140 })?.latest?.stance).toBe("mentioned");
+  expect(audit(...heardOffer(offer), ...talk("Milk.", "p", "L", 125), { ...buy, tick: 140 })?.latest?.stance).toBe("mentioned");
 });
 
 it("keeps the direction of the errand, drink offers and explicit exclusions separate", () => {
   const offer = at(0, "say", { line: "S", to: "p", text: "Need anything from the shop?" });
   const label = (words: string, context: Record<string, unknown>[] = []) =>
-    audit(...context, ...talk(words), buy)?.latest;
+    audit(...context.flatMap(heardOffer), ...talk(words), buy)?.latest;
   for (const text of ["I need milk.", "Still need milk.", "Want some milk?", "Need anything besides milk?",
     "Want me to buy milk?", "You get the milk alright?", "I have milk.", "If Julián sees milk, I would take it.",
     "Please tell me there's milk.", "Milk is on the shelf."])
@@ -108,4 +115,46 @@ it("keeps the direction of the errand, drink offers and explicit exclusions sepa
   expect(label("Eggs and milk if there are any.")?.stance).toBe("requested");
   expect(label("Milk, if you see some.")?.stance).toBe("requested");
   expect(label("Milk and bread, if they have it.", [{ ...offer, text: "Everything OK with your neighbor's list?" }])?.stance).toBe("mentioned");
+});
+
+it("requires the list question in the speaker's earlier input, even when a clear receipt exists", () => {
+  const offer = at(0, "say", { line: "S", to: "p", text: "Want milk or anything?", estimatedSpeechSec: 1 });
+  const context = heardOffer(offer);
+  const reply = talk("Yeah, milk.");
+  const check = (...events: Record<string, unknown>[]) => audit(...events, buy)?.latest?.stance;
+  expect(check(...context, ...reply)).toBe("requested");
+  expect(check(offer, ...reply)).toBe("mentioned");
+  expect(check(...context.slice(0, 2), ...reply)).toBe("mentioned");
+  expect(check(...context.slice(0, 2), { ...context[2], text: "Wrong." }, ...reply)).toBe("mentioned");
+  expect(check(...context.slice(0, 2), ...reply, { ...context[2], tick: 4 })).toBe("mentioned");
+  expect(check(...heardOffer({ ...offer, text: "Want milk for breakfast?" }), ...reply)).toBe("mentioned");
+});
+
+it("separates availability reports from requests with a purpose, ordered alternatives and conditional follow-ups", () => {
+  const label = (words: string, question = "") => {
+    const context = question ? heardOffer(at(0, "say", { line: "S", to: "p", text: question })) : [];
+    return audit(...context, ...talk(words), buy)?.latest?.stance;
+  };
+  expect(label("Grab milk if they've got any, so I can make breakfast.")).toBe("requested");
+  expect(label("Low on milk and rice if you're still there.")).toBe("requested");
+  expect(label("Milk too.", "I'll head down to the shop.")).toBe("requested");
+  expect(label("Milk, or whatever looks good.", "Milk or whatever's available?")).toBe("requested");
+  expect(label("Not here. Just milk, bread and eggs.", "No flour in this aisle?")).toBe("mentioned");
+  expect(label("Yeah, milk and eggs if they have them.", "Everything alright with the neighbour's list?")).toBe("mentioned");
+  for (const report of ["I'll grab milk so I can cook.", "Low on milk.", "Do you want milk?", "Do we have milk?"])
+    expect(label(report), report).not.toBe("requested");
+});
+
+it("distinguishes shopping favors and substitutions from reported speech and handling a cupboard", () => {
+  const label = (words: string, prior = "") => {
+    const context = prior ? heardOffer(at(0, "say", { line: "S", to: "p", text: prior })) : [];
+    return audit(...context, ...talk(words), buy)?.latest?.stance;
+  };
+  for (const text of ["Would you mind picking up some milk?", "Can you get the milk on my list?", "Could you add milk?",
+    "Make that milk. Could you get two bottles?", "Make it milk instead, please.", "Wait, could you stop for milk?"])
+    expect(label(text), text).toBe("requested");
+  expect(label("Let's go with milk, thanks.", "I can get tea or milk. Which?")).toBe("requested");
+  for (const text of ["He asked her to pick up milk.", "Get milk from the fridge.", "I told Sam to grab milk.",
+    "Leave the milk to me.", "He's going to fetch milk.", "Would you mind pouring some milk?", "What does milk cost?"])
+    expect(label(text, "Want me to grab some milk?"), text).not.toBe("requested");
 });
