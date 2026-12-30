@@ -25,6 +25,7 @@ export interface CroppedMapMeta {
   readonly outline: readonly Point2[];
   readonly railSourceIndex: readonly number[];
   readonly buildingSourceIndex: readonly number[];
+  readonly treeSourceIndex: readonly number[];
 }
 
 const croppedMeta = new WeakMap<CityMap, CroppedMapMeta>();
@@ -223,6 +224,7 @@ export function cropCityMap(fullMap: CityMap, clipRing: readonly Point2[]): City
     outline,
     railSourceIndex,
     buildingSourceIndex,
+    treeSourceIndex: kept,
   });
   return result;
 }
