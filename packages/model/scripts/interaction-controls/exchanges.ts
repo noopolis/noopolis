@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { parseArgs } from "node:util";
 import { chime } from "./sources.ts";
 import { openingReuse, openingShown } from "../../src/measure/repeated-openings.ts";
+import { textArtifact } from "../../src/measure/visible-text.ts";
 import { repeatedExchanges } from "../../src/measure/repeated-exchanges.ts";
 import type { ContextLine } from "../../src/measure/reply-pairs.ts";
 
@@ -69,7 +70,11 @@ function check(id: string, lines: readonly ContextLine[]) {
     alsoFlagged += experiment({ ...repeat, text: other.opening.text });
   }
   assert(planted > 0 && planted === found && swapped > 0);
-  return { id, openings: openings(lines), masks: masks(lines), changes, eligible: eligible.length, answerMatches, observed: links.length, planted, found, swapped, alsoFlagged };
+  const originals = lines.filter(r => textArtifact(r.text)).length;
+  const damaged = lines.filter(r => textArtifact(r.text + " \\") === "stray final backslash").length;
+  const fragments = lines.filter(r => textArtifact(r.text + "…")).length;
+  const visible = { lines: lines.length, originals, damaged, fragments };
+  return { id, visible, openings: openings(lines), masks: masks(lines), changes, eligible: eligible.length, answerMatches, observed: links.length, planted, found, swapped, alsoFlagged };
 }
 
 const { values } = parseArgs({ options: { reserved: { type: "boolean" } } });

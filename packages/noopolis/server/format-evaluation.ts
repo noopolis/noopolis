@@ -86,6 +86,8 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
       const last = b.steps.at(-1);
       return `    ${b.item} ${b.note} — ${last?.clock} ${last?.kind} at ${last?.place}, ${b.observedAfterSec}s to cutoff`;
     }),
+    `  Visible lines for review ${review.visibleText.rows.length}/${review.visibleText.checked} · speech, messages and posts`,
+    ...review.visibleText.rows.slice(0, 8).map(r => `    ${r.clock} ${r.agent} · ${r.kind} · ${r.issue}`),
     `  Review cues — repeated failed pickups ${review.pickupRetries.length}, interface language after refusal ${review.interfaceSpeech.length}, whereabouts after contact ${review.whereabouts.length}`,
     ...(texts.timing.pendingSpeech.length ? [`  Speech during outgoing drafts ${texts.timing.pendingSpeech.length}, possible send claims ${texts.timing.pendingSpeech.filter(r => r.claim).length} (review only)`] : []),
     ...texts.timing.pendingSpeech.filter(r => r.claim).slice(0, 5).map(r => `    ${r.clock} ${r.agent} · draft to ${r.to}, ${r.terminal === "phone" ? "sent" : r.terminal === "phone-cancel" ? "cancelled" : "outcome unknown"} ${r.terminalClock ?? ""}`),

@@ -376,6 +376,7 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
       + " · " + (r.prompts.notices + r.prompts.reminders) + "/" + r.prompts.recorded + " recorded prompts with cue")] : []),
     ...review.taskRepetition.restarts.map(r => pair(r, r.agent + (r.linked ? " resumed " : " restarted ") + r.label + " after " + r.spentSec + "s of work and a " + r.breakSec + "s break")),
     ...review.taskRepetition.series.map(r => pair(r, r.agent + " began " + r.label + " " + r.starts + " times · start gaps " + r.startIntervals.join(", ") + "s")),
+    ...review.visibleText.rows.map(r => pair({ earlier: r.t, t: r.t }, r.agent + " · " + r.kind + " · " + r.issue)),
     ...review.interfaceSpeech.map(r => pair(r, r.agent + " mentioned a control after a refusal")),
     ...review.whereabouts.map(r => pair(r, r.agent + " asked about " + r.other + " after clear speech")),
   ].filter(r => minutes[r.first.index] && minutes[r.last.index]).sort((a, b) => a.last.index - b.last.index);
