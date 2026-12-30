@@ -16,7 +16,8 @@ function staleOffer(trace: BehaviorTrace, source: TransferEvent, take: TransferE
   // The giver stops holding out the item when starting a two-handed
   // activity. Finishing that work cannot revive an earlier offer.
   if (trace.tasks?.some(t => t.kind === "start" && t.agent === source.agent && t.seq > source.seq && t.seq < take.seq
-    && requiresBothHands(t.prop ?? "", t.action ?? ""))) return true;
+    && (requiresBothHands(t.prop ?? "", t.action ?? "")
+      || (t.label === "use laptop desk" && !!t.toolId && t.toolId === source.itemId)))) return true;
   const start = traceStart(trace), step = trace.simSecondsPerTick;
   if (step && trace.body?.spans.some(span =>
     (span.agent === source.agent || span.agent === take.agent)

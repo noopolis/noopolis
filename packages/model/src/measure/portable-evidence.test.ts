@@ -115,3 +115,15 @@ it("one laptop cannot do simultaneous work or disappear and return inside one un
   expect(check({ ...pickup, itemId: "", openingItem: "" }).errors[0]?.summary).toContain("tool identity");
   expect(check(pickup, putBack, done).errors.map(e => e.summary)).toContain("laptop out of reach for a");
 });
+
+it("does not revive an old offer after the giver finishes using that laptop", () => {
+  const stock = { ...opening, laptops: true, items: [{ id, item: "laptop", owner: "a" }, { id: "another", item: "laptop", owner: "a" }] };
+  const start = { ...draw, tick: 3, thing: "desk", room: "living room", action: "use laptop", durationSec: 2 };
+  const done = { ...start, kind: "task_end", tick: 5, prop: "desk", status: "completed" };
+  const give = { ...hand, item: "laptop" };
+  const accept = { ...receive, tick: 7, item: "laptop" };
+  const test = (toolId: string) => auditBehavior(trace(stock, give, { ...start, toolId }, { ...done, toolId }, accept)).transfers;
+  expect(test(id).inconsistent).toHaveLength(1);
+  expect(test("another").inconsistent).toEqual([]);
+  expect(auditBehavior(trace(stock, start, done, { ...give, tick: 6 }, accept)).transfers.inconsistent).toEqual([]);
+});
