@@ -34,16 +34,26 @@ vec3 squareSpill(vec3 lit,vec3 stone,vec2 q,float dusk,float lamp){
   vec2 edge=max(abs(q-vec2(34.,.35))-vec2(57.,123.),vec2(0.));
   float reach=1.-smoothstep(0.,44.,length(edge));
   if(reach<=0.)return lit;
-  // Direct light falls only in front of a porch. The two towers have no west porch.
+  // Distance to the two arms of each cross, including the inside corners and the narrower returns.
   vec2 centre=q.y<0.?${pair(onSquare(...STONE_MODELS.find(({ owner }) => owner === "franzoesischer-dom")!.at))}:${pair(onSquare(...STONE_MODELS.find(({ owner }) => owner === "deutscher-dom")!.at))};
   vec2 church=abs(q-centre);
-  float east=smoothstep(17.,21.,q.x-centre.x)*(1.-smoothstep(6.,38.,church.y));
-  float flank=smoothstep(17.,21.,church.y)*(1.-smoothstep(6.,36.,church.x));
+  vec2 tower=abs(q-centre-vec2(3.55,0.))-vec2(16.55,12.9),transept=church-vec2(12.95,20.1);
+  float foot=min(length(max(tower,0.)),length(max(transept,0.)));
+  vec2 wings=abs(q+vec2(6.55,.95))-vec2(19.95,40.05),stage=abs(q+vec2(2.95,.7))-vec2(26.15,16.3);
+  vec2 foyer=abs(q-vec2(18.1,-.85))-vec2(5.1,23.85);
+  float base=min(length(max(wings,0.)),min(length(max(stage,0.)),length(max(foyer,0.))));
+  // Short bounce from the lit plinths is separate from the direct east and side beams.
+  float east=smoothstep(13.,23.,q.x-centre.x)*(1.-smoothstep(6.,38.,church.y));
+  float flank=smoothstep(13.,23.,church.y)*(1.-smoothstep(6.,36.,church.x));
   float dome=max(east,flank)*(1.-smoothstep(22.,60.,length(church)));
   float steps=length(vec2(q.x-37.,max(0.,abs(q.y)-10.)));
-  float hall=smoothstep(24.,38.,q.x)*(1.-smoothstep(0.,56.,steps));
-  float spill=.17*dome+.16*hall;
-  float pool=smoothstep(0.,.11,lamp+spill);
+  float hall=smoothstep(12.,38.,q.x)*(1.-smoothstep(0.,56.,steps));
+  float bounce=1.-smoothstep(1.,33.,min(foot,base));
+  float spill=.062*bounce+.116*dome+.106*hall;
+  // A street lamp can raise the local light but its field must not cut a hard edge into the floodlight.
+  float pool=max(max(bounce,max(dome,hall)),lamp/(.09+lamp));
+  float core=min(min(max(tower.x,tower.y),max(transept.x,transept.y)),min(max(wings.x,wings.y),max(stage.x,stage.y)));
+  pool*=smoothstep(-6.,-.25,core);
   float value=dot(lit,vec3(.299,.587,.114));
   vec3 warm=mix(lit,vec3(value),.83)*vec3(1.12,1.,.79)+stone*vec3(1.,.83,.55)*(.048+spill);
   return mix(lit,warm,reach*dusk*pool);

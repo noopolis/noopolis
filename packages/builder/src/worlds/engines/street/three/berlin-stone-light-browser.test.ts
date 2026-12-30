@@ -46,7 +46,16 @@ test("a stone portico keeps deep shade, mirrors the sky, lights the stair and wa
         return [...pixel];
       };
       const nightFace = (name: string, x: number, z: number, height = 2) => sample(name, .68, 1, 0, x, z, height)[0]!;
+      const warmth = (x: number, z: number) => {
+        const pixel = sample("square", 0, 1, 0, x, z);
+        return pixel[0]! - pixel[2]!;
+      };
+      const corners = [0, 1].flatMap((tower) => [-14, 14].flatMap((x) => [-14, 14].map((z) =>
+        warmth((tower ? 46.38 : 45.12) + x, (tower ? 98.89 : -85.88) + z))));
+      const flanks = [[14, 32], [14, -33], [24, 20], [24, -20], [-27, 21], [-27, -21]];
       const result = {
+        corners, returns: flanks.map(([x, z]) => warmth(x!, z!)),
+        fade: Array.from({ length: 41 }, (_, i) => warmth(14 + i, 34)),
         frontGlass: nightFace("glass", 12, 0), column: nightFace("column", 12, 0),
         wall: nightFace("stone", 12, 0), foot: nightFace("stone", 12, 0, 0),
         front: [nightFace("plaster", 13, 0), nightFace("plaster", 13, 2.36)],
@@ -74,6 +83,10 @@ test("a stone portico keeps deep shade, mirrors the sky, lights the stair and wa
     expect(measures.back[0]!).toBeGreaterThan(35);
     expect(Math.abs(measures.back[0]! - measures.back[1]!)).toBeLessThan(8);
     expect(measures.marble[1]!).toBeGreaterThan(measures.marble[0]! * 1.6);
+    expect(Math.min(...measures.corners, ...measures.returns)).toBeGreaterThan(0);
+    const fall = measures.fade.map((light, k) => Math.abs(light - (measures.fade[k + 1] ?? light)));
+    expect(Math.max(...fall)).toBeLessThan(5);
+    expect(measures.fade[0]! - measures.fade[15]!).toBeLessThan(measures.fade[0]! - measures.fade[40]!);
     expect(measures.porch[1]!).toBeGreaterThan(measures.porch[0]! + 8);
     expect(new Set(measures.coast).size).toBe(5);
     expect(measures.coast).toEqual([...measures.coast].sort((a, b) => a - b));
