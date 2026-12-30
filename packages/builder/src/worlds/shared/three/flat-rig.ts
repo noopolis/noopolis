@@ -211,6 +211,8 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
       tip.z -= (.174 * rest + extend);
       const roll = Math.abs(draw.sleep.roll) * rest;
       k.y += .043 * roll + (taller ? .009 * rest : 0);
+      // Settle the knees into the bed without moving the ankles during the swing out.
+      if (draw.metre) k.y -= .028 * rest;
       const swing = smooth(.32, .405, draw.sleep.exit) - smooth(.46, .52, draw.sleep.exit);
       const heelLift = .021 * roll + (taller ? .02 : .008) * rest + .03 * swing;
       f.y += heelLift;

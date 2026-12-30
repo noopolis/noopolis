@@ -66,8 +66,8 @@ export function drape(point: Vertex, width: number, state: LinenState, people: W
       const envelope = Math.max(high * (1 - smooth(.80, 1.21, along)),
         hands * (.365 + .118 * turning) * bell((along - .59) / .34),
         elbows * (.334 + .132 * turning) * bell((along - .52) / .38),
-        knees * (.351 + .126 * turning) * bell((along - 1.10) / .56),
-        feet * (.31 + .067 * turning) * bell((along - 1.60 + .06 * turning) / .52));
+        knees * (.376 + .107 * turning) * bell((along - 1.14) / .63),
+        feet * (.326 + .086 * turning) * bell((along - 1.58 + .06 * turning) / .57));
       const breathing = .005 * metre * rib * (1 - smooth(.48, .73, along));
       const crest = Math.min(1, rumple * 1.6) * (1 - smooth(.55, 1, t));
       const foldY = fine * (.27 + .86 * (1 - straight) + 1.4 * side) + (deep + ridge) * crest;
