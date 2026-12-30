@@ -54,7 +54,7 @@ export function createRetryFetch(baseFetch: typeof fetch, options: LoadRetryOpti
   return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const req = input instanceof Request ? input : null;
     if ((init?.method ?? req?.method ?? "GET").toUpperCase() !== "GET") return baseFetch(input, init);
-    const own = ownHttpUrl(typeof input === "string" ? input : req ? req.url : input.href, options.baseHref ?? globalThis.location?.href);
+    const own = ownHttpUrl(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, options.baseHref ?? globalThis.location?.href);
     if (!own || own.pathname.startsWith("/api/")) return baseFetch(input, init);
     const signal = init?.signal ?? req?.signal;
     for (let i = 0; ; i++) {
