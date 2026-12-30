@@ -316,9 +316,17 @@ the ground a model covers, is repeated in `berlin-stone-models.ts`: change both 
 
 ## Carved stones of the Colosseum
 
-`build_colosseum_carvings.py` makes one capital and the griffin, sphinx and horn at the ends of the balustrades, with the
-masonry files above. It writes them as text to `colosseum-carvings-data.ts` in the street engine: no GLB, no materials.
+`build_colosseum_stones.py` makes the capital, the griffin, the dolphin, the scroll and the tendrils of the balustrades:
+the shapes of four levels, and one map of the fine cuts for each stone. `scripts/pack-stones.mjs` lays them in the one file
+that the street engine fetches near the building. No materials: the page's own stone shader paints them.
+
+| File | Makes |
+|---|---|
+| `stone_field.py` | Solids as distance fields: tubes, eggs and boxes that melt together, and patterns on their skin. Needs numpy only. |
+| `stone_sculpt.py` | Skins, thinning, the map of the cuts, the light that reaches each corner, and the packed numbers. |
+| `colosseum_capital.py`, `colosseum_griffin.py`, `colosseum_ends.py` | The capital; the griffin; dolphin, scroll and tendrils. |
 
 ```sh
-blender -b --factory-startup --python-exit-code 1 --python blender/build_colosseum_carvings.py
+blender -b --factory-startup --python-exit-code 1 --python blender/build_colosseum_stones.py -- --out=<folder> [--only=griffin] [--look]
+SHARP=<path of sharp> node scripts/pack-stones.mjs <folder> src/worlds/engines/street/three/stones/colosseum.bin
 ```

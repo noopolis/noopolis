@@ -60,7 +60,7 @@ export const RANKS: readonly Rank[] = [
 export const PODIUM = { front: 24, parapet: 3, floor: 2.6 } as const;
 export const WALKWAY = { from: 43.6, to: 46.9, floor: 12.9, top: 15 } as const;
 export const HIGH_WALL = { radius: 63, from: 24.5, top: 31.5 } as const;
-export const COLONNADE = { wall: 69.6, columns: 70.4, floor: 37, capital: 47.2, roof: 48.2, back: 77.2 } as const;
+export const COLONNADE = { wall: 69.6, columns: 70.25, floor: 37, capital: 47.2, roof: 48.2, back: 77.2 } as const;
 
 /** The two boxes on the short axis: half their width, how deep and how high their platform is, and how far in the seats stand. */
 export const BOX = { half: 5.25, deep: 4.1, floor: 4.1, seat: 2.3 } as const;
@@ -92,14 +92,23 @@ export const SEAT_DOORS: readonly SeatDoor[] = [
 /** A door in a slope lies at the end of a cutting through the rows: this many rows, this wide on each side of its middle. */
 export const CUT_ROWS = 5, CUT_HALF = .85;
 /** The cutting that crosses a row, by rank and bay: its first row and the floor in it. */
-export function cuttingAt(rank: Rank, bay: number): { readonly row: number; readonly floor: number } | undefined {
+export function cuttingAt(rank: Rank, bay: number): { readonly row: number; readonly floor: number; readonly door: SeatDoor } | undefined {
   const door = SEAT_DOORS.find((d) => d.kind === "slope" && d.bay === bay && d.radius >= rank.radius[0] - .01 && d.radius < rank.radius[1] - .01);
-  return door && { row: Math.round((door.radius - rank.radius[0]) / (rank.radius[1] - rank.radius[0]) * rank.rows), floor: door.floor };
+  return door && { row: Math.round((door.radius - rank.radius[0]) / (rank.radius[1] - rank.radius[0]) * rank.rows), floor: door.floor, door };
 }
 /** The radius of the opening at the end of a door's cutting. */
 export function cuttingEnd(door: SeatDoor): number {
   const rank = RANKS.find(({ radius: [from, to] }) => door.radius >= from - .01 && door.radius < to - .01)!;
   return door.radius + CUT_ROWS * rowAt(rank, 0).depth;
+}
+/** A cutting runs straight, square to the rows at its near end: the bay, as a broken number, that lies `x` metres beside its middle
+ * at a radius. Bays themselves run askew to the rows between the axes. */
+export function cuttingBay(door: SeatDoor, radius: number, x = 0): number {
+  const depth = depthOf(door.radius), [u0, v0] = ovalPoint(door.bay, depth), { a, b } = axes(depth), nu = u0 / a ** 2, nv = v0 / b ** 2, l = Math.hypot(nu, nv);
+  const beside = (bay: number): number => { const [u, v] = ovalPoint(bay, depthOf(radius)); return ((v - v0) * nu - (u - u0) * nv) / l; };
+  let bay = door.bay;
+  for (let i = 0; i < 4; i++) { const at = beside(bay), step = beside(bay + .05) - at; bay += (x - at) / step * .05; }
+  return bay;
 }
 /** The stairs between the seats, by rank: they lead from the doors, so nobody climbs over the rows. */
 export const AISLES: Readonly<Record<Rank["id"], readonly number[]>> = {
