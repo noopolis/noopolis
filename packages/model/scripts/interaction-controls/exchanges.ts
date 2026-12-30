@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { parseArgs } from "node:util";
 import { chime } from "./sources.ts";
 import { openingReuse, openingShown } from "../../src/measure/repeated-openings.ts";
+import { spokenAddress } from "../../src/measure/named-listeners.ts";
 import { textArtifact } from "../../src/measure/visible-text.ts";
 import { repeatedExchanges } from "../../src/measure/repeated-exchanges.ts";
 import type { ContextLine } from "../../src/measure/reply-pairs.ts";
@@ -73,7 +74,13 @@ function check(id: string, lines: readonly ContextLine[]) {
   const originals = lines.filter(r => textArtifact(r.text)).length;
   const damaged = lines.filter(r => textArtifact(r.text + " \\") === "stray final backslash").length;
   const fragments = lines.filter(r => textArtifact(r.text + "…")).length;
-  const visible = { lines: lines.length, originals, damaged, fragments };
+  const handles = lines.filter(r => spokenAddress("Hi @testreader, " + r.text)?.handle).length;
+  const emails = lines.filter(r => spokenAddress("Hi user@testreader, " + r.text)?.handle).length;
+  const greetings = lines.filter(r => spokenAddress("Alright, Testreader. " + r.text)?.name === "testreader").length;
+  const subjects = lines.filter(r => spokenAddress("Alright, Testreader will help. " + r.text)?.name === "testreader").length;
+  const originalHandles = lines.filter(r => spokenAddress(r.text)?.handle).length;
+  assert(handles === lines.length && greetings === lines.length && !subjects && !emails);
+  const visible = { lines: lines.length, originals, damaged, fragments, handles, emails, greetings, subjects, originalHandles };
   return { id, visible, openings: openings(lines), masks: masks(lines), changes, eligible: eligible.length, answerMatches, observed: links.length, planted, found, swapped, alsoFlagged };
 }
 

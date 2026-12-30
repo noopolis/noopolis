@@ -40,6 +40,15 @@ function possibleNames(text: string, names: Map<string, Set<string>>) {
   return candidates;
 }
 
+/** Narrow review cues. Reading out a username and talking to oneself are
+ * both possible. A typed message, signature or quoted greeting is different. */
+export function spokenAddress(text: string) {
+  const match = /^(?:[¿¡]\s*)?(?:(hey|hi|hello|good morning|morning|thanks|thank you|alright|all right|okay|ok|sure|got it|yes|no|hola|buen dia|gracias|dale|bueno|claro|de acuerdo|listo|si)[,!.\s]+\s*)?(@?)([\p{L}\p{N}_-]+)(?=\s*[,!?.—:]|$)/u.exec(fold(text.trim()));
+  const name = match?.[3];
+  if (!name || (!match[1] && !match[2])) return;
+  return { name, handle: !!match[2] };
+}
+
 // Recover public first names from speech attribution. A plain id can also be a
 // nickname. Ambiguous and masked names cannot support an inference of intent.
 export function namedListeners(trace: BehaviorTrace, prompts: ReturnType<typeof promptEvidence>) {
@@ -65,9 +74,20 @@ export function namedListeners(trace: BehaviorTrace, prompts: ReturnType<typeof 
     }
   }
   let clear = 0;
-  const rows = [], reception = [];
+  const rows = [], reception = [], forms = [];
+  let spoken = 0;
   for (const s of trace.speech) {
-    if (s.kind !== "say" || !s.line) continue;
+    if (s.kind !== "say") continue;
+    spoken++;
+    const address = spokenAddress(s.text);
+    if (address) {
+      const who = names.get(address.name);
+      const self = who?.size === 1 && who.has(s.agent);
+      if (address.handle || self) forms.push({ agent: s.agent, clock: s.clock, earlier: s.t, t: s.t, line: s.line ?? null,
+        to: s.to ?? null, handle: address.handle, self, heardWords: s.heardBy ? Object.entries(s.heardBy).filter(([id, band]) =>
+          id !== s.agent && !s.receipts?.[id]?.invalid && (band === "clear" || band === "partial")).length : null });
+    }
+    if (!s.line) continue;
     const candidates = possibleNames(s.text, names);
     candidates.delete(s.agent);
     for (const listener of candidates) {
@@ -93,5 +113,5 @@ export function namedListeners(trace: BehaviorTrace, prompts: ReturnType<typeof 
     }
   }
   const review = reception.filter(r => r.band === "no receipt" || r.band === "gist");
-  return { clear, rows, reception, review };
+  return { clear, rows, reception, review, forms, spoken };
 }

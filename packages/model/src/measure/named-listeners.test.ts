@@ -81,3 +81,18 @@ it("distinguishes a delayed, masked, voice-only, invalid or missing receipt", ()
   expect(screen({ ...named, text: "Zoe's keys are lost." }, notice).reception).toEqual([]);
   expect(screen({ ...named, text: "Pat, seriously?" }, notice).reception).toEqual([]);
 });
+
+it("reviews self-greetings and spoken handles without treating a signature or typed handle as speech", () => {
+  const julian = { ...line, agent: "julian", text: "Alright Julián. I'll make the tea." };
+  const handle = { ...line, agent: "mara", line: "M", text: "Got it @ines, see you soon!" };
+  const rows = screen(julian, handle, { ...handle, kind: "phone" });
+  expect(rows.spoken).toBe(2);
+  expect(rows.forms).toMatchObject([{ self: true, handle: false }, { self: false, handle: true }]);
+  expect(screen({ ...julian, text: "¡Dale, Julián!" }).forms[0]?.self).toBe(true);
+  expect(observerTimeline(make(julian, handle)).pairs.some(p => p.label.includes("spoken @handle"))).toBe(true);
+  for (const text of ["Hi Mara, can you hear me?", "I'm Julián.", "Find me at @julian.", "m@julian.com",
+    "They said ‘Alright Julián.’", "Yes, Julián will do it.", "Sign here. Julián."])
+    expect(screen({ ...julian, text }).forms).toHaveLength(0);
+  const other = { ...handle, text: "Hey there!" };
+  expect(screen(julian, other, { ...notice, line: "M", as: "Julian Doe", agent: "alex" }).forms).toHaveLength(0);
+});

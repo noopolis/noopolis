@@ -333,6 +333,7 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
           ? " in " + (r.receipt.t - r.t) + "s" + (r.receipt.from ? " via " + r.receipt.from : "")
           : " · " + r.observedAfterSec + "s to " + r.stop)),
     ]),
+    ...review.namedListeners.forms.map(r => pair(r, r.agent + (r.self ? " addressed own name" : "") + (r.handle ? " used spoken @handle" : "") + " · review")),
     ...review.namedListeners.review.map(r => pair(r, r.agent + " named " + r.listener
       + " · " + r.band + " · " + r.position + (r.others.length ? " · others heard words" : ""))),
     ...review.namedListeners.rows.filter(r => r.role === "additional").map(r => pair(r,
