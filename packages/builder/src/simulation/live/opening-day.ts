@@ -69,14 +69,17 @@ function shares(places: string[] | Places): Places {
 }
 
 /** A cohort's day in ticks, as opening-trips.ts follows it. */
-function dayOf(world: LiveWorld, id: string, cohort: SimCohort, ways: ReturnType<typeof openingWays>, perTick: number): DayCohort {
+function dayOf(world: LiveWorld, id: string, cohort: SimCohort, ways: ReturnType<typeof openingWays>, perTick: number, legacyOpening: boolean): DayCohort {
   const policy = world.policies?.[cohort.policy ?? ""] as { estimate?: string; modes?: Record<string, number> } | undefined;
+  const ridden = !legacyOpening && id.endsWith("-riders") ? world.movement_profiles?.[world.access?.[cohort.access as string]?.profile ?? ""]?.speed : undefined;
   const drawn = middle(windowOf(cohort.params?.["walk_speed"], Number)) || world.movement?.walk_speed || .536;
   const travel = { walkSpeed: Math.round(drawn * 100) / 100, modes: policy?.modes ?? {}, planner: policy?.estimate === "planner" };
+  // Riders set off as early as on foot, as the engine sends them, and cross the city at the pace of their bike.
+  const pace = ridden ? Math.min(1, travel.walkSpeed / ridden) : 1;
   const ticks = (window: Window | undefined): Window | undefined => window && [window[0] / perTick, window[1] / perTick];
   const span = (value: unknown): Window => ticks(windowOf(value, minutes)) ?? [0, 0];
   return {
-    id, people: cohort.count!, start: cohort.start as string, margin: span(cohort.params?.["margin"]), planner: travel.planner,
+    id, pace, people: cohort.count!, start: cohort.start as string, margin: span(cohort.params?.["margin"]), planner: travel.planner,
     anchors: Object.fromEntries(Object.entries(cohort.anchors ?? {}).map(([name, places]) => [name, shares(places as string[] | Places)])),
     way: (from, to, without) => ways(from, to, travel, without),
     goals: cohort.goals!.map((goal) => {
@@ -133,7 +136,7 @@ export function openDay(world: LiveWorld, startMinute: number, secondsPerTick: n
   for (const [id, cohort] of Object.entries(world.cohorts ?? {})) {
     if (!cohort.goals?.length || !cohort.start || !cohort.count) cohorts[id] = cohort;
     else if (skip(id)) cohorts[id] = { ...cohort, goals: laterGoals(cohort.goals, now, wait) };
-    else days.push(dayOf(world, id, cohort, ways, perTick));
+    else days.push(dayOf(world, id, cohort, ways, perTick, legacyOpening));
   }
   const all = [...days, ...days.flatMap((day) => outingsOf(world, day, now, perTick))];
   const packets = followDay(world, all, nowTick, secondsPerTick, legacyOpening);
@@ -147,11 +150,11 @@ export function openDay(world: LiveWorld, startMinute: number, secondsPerTick: n
   for (const [id, packets] of byCohort) {
     const cohort = world.cohorts![id]!, size = cohort.group_size, group = typeof size === "number" ? size : size?.uniform[1] ?? 1;
     // People who have come equally far: the same goals behind them, at the same sort of place, going to the same one.
-    const parts = groupBy(packets, ({ at, done, next, until }) => [typeof at === "string" ? at : Object.keys(at).join(), done.map(Number).join(""),
-      next?.goal, next && next.leaves <= Math.max(nowTick, until ?? 0) ? next.to : ""].join("|"));
+    const parts = groupBy(packets, ({ at, done, next, until, riding }) => [riding ? "" : typeof at === "string" ? at : Object.keys(at).join(), done.map(Number).join(""),
+      next?.goal, riding ? "riding" : next && next.leaves <= Math.max(nowTick, until ?? 0) ? next.to : ""].join("|"));
     const people = (part: Packet[]): number => part.reduce((sum, packet) => sum + packet.people, 0);
     const sized = [...parts.values()].sort((a, b) => people(b) - people(a)), fewest = Math.max(group, cohort.count! / 100);
-    const kept = sized.filter((part, n) => n === 0 || people(part) >= fewest), folded = sized.slice(kept.length).flat();
+    const kept = sized.filter((part, n) => n === 0 || people(part) >= (part[0]!.riding ? group : fewest)), folded = sized.filter((part) => !kept.includes(part)).flat();
     let left = cohort.count!;
     for (const [n, part] of [...kept.entries()].reverse()) {
       const name = n ? partName(id, n) : id, count = n ? Math.min(left - group, Math.round(people(part) / cohort.count! * cohort.count!)) : left;
@@ -245,7 +248,7 @@ function partOf(cohort: SimCohort, packets: readonly Packet[], count: number, n:
     const lead = packets[0]!.cohort.planner ? latency : 0;
     const opens: Window = [Math.max(wait, leaves[0] - lead), Math.max(wait, leaves[1] - lead)];
     delete rest["by"];
-    return { goal: { ...rest, ...(pinned && { at: { [going!.to]: 1 } }), not_before: writtenWindow(opens), give_up: Math.max(10, minutes(goal["late"] ?? "0m"), Math.round(middle(ends) - middle(opens))) + "m" }, late: 0 };
+    return { goal: { ...rest, ...(pinned && { at: packets[0]!.riding ? shares(packets.map((packet) => packet.next!.to)) : { [going!.to]: 1 } }), not_before: writtenWindow(opens), give_up: Math.max(10, minutes(goal["late"] ?? "0m"), Math.round(middle(ends) - middle(opens))) + "m" }, late: 0 };
   });
   const order = goals.sort((a, b) => a.late - b.late).map(({ goal }) => goal);
   // Restore the opening wake-up stagger only when the first departure is far enough ahead that staggering does not

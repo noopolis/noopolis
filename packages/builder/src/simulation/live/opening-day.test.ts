@@ -104,3 +104,22 @@ test("commuters already waiting for the tram keep their ride and destination whe
     assert.ok(due!.until >= 80, "the ride itself takes eighty ticks");
   }
 });
+
+test("riders on their way as the session opens ride on from racks along it, at the pace of a bike", () => {
+  const racks = Object.fromEntries([1, 2, 3, 4].map((n) => ["bike-rack-" + n, { at: n + 1, classes: ["bike_parking"] }]));
+  const world = JSON.parse(JSON.stringify({
+    places: { home: { at: 0 }, work: { at: 1 }, ...racks },
+    navigation: { nodes: [[0, 0, 0], [2000, 0, 0], [400, 0, 0], [800, 0, 0], [1200, 0, 0], [1600, 0, 0]], links: [[0, 1]] },
+    movement: { walk_speed: .5 }, movement_profiles: { bike: { speed: 1.5 } }, access: { cyclist: { profile: "bike" } },
+    policies: { ride: { modes: { bike: 1, walk: .5 } } },
+    cohorts: { "commuters-riders": { count: 1000, seed: "c", policy: "ride", access: "cyclist", start: "home", anchors: { home: ["home"], work: ["work"] },
+      goals: [{ at: "work", not_before: { uniform: ["04:00", "05:00"] }, stay: "8h", give_up: "120m" }] } },
+  })) as LiveWorld;
+  openDay(world, 8 * 60 + 30, 15, none);
+  assert.equal(people(world), 1000);
+  const riding = Object.values(world.cohorts!).filter((cohort) => Object.keys(cohort.anchors?.["opening"] ?? {}).some((place) => place.startsWith("bike-rack")));
+  const count = riding.reduce((sum, cohort) => sum + (cohort.count ?? 0), 0);
+  assert.ok(count > 200 && count < 450, `${count} of 1000 on a bike: 22 minutes of the hour in which they set off`);
+  assert.equal(new Set(riding.flatMap((cohort) => Object.keys(cohort.anchors!["opening"]!))).size, 4, "all along the way");
+  assert.ok(riding.every((cohort) => cohort.goals![0]!["not_before"] === "00:00"));
+});

@@ -11,6 +11,8 @@ export type Window = readonly [number, number];
 export interface DayGoal { at: string | Places; by?: Window | undefined; opens?: Window | undefined; stay: Window; early?: number | undefined; giveUp: number; takes?: number | undefined; today: boolean }
 export interface DayCohort {
   id: string; people: number; start: string; anchors: Readonly<Record<string, Places>>; goals: DayGoal[]; margin: Window; planner: boolean;
+  /** The part of the time on foot its trips take. */
+  pace: number;
   way: (from: string, to: string, without?: string) => Way | undefined;
   /** A short trip out of these cohort members' day, which the engine sends on its way itself. */
   outing?: true;
@@ -20,6 +22,8 @@ export interface Packet {
   cohort: DayCohort; people: number; place: string; at: string | Places; done: boolean[];
   /** The goal it comes to next, the tick its trip there starts and the tick the goal is given up. */
   next?: { goal: number; to: string; leaves: number; ends: number } | undefined;
+  /** On a bike as the session opens: it rides on from the rack at `place` at once. */
+  riding?: true | undefined;
   /** Under way to `place`, on foot or in a vehicle, until this tick. */
   until?: number | undefined;
   ride?: { line: string; board: string; alight: string } | undefined;
@@ -42,6 +46,8 @@ interface Walker extends Packet {
   home: string; time: number; since?: number | undefined; n: number; draws: number; wait: number;
   goals: { opens: number | undefined; by: number | undefined; ends?: number; open: boolean; to: string }[];
   trip?: { goal: number; way: Way; ride: number } | undefined;
+  /** The place the trip on foot or on a bike began at. */
+  from?: string | undefined;
 }
 
 /** An even spread over [0, 1) by packet and by question, the same on every run. */
@@ -54,9 +60,24 @@ export function pick(places: Places, part: number): string {
   return last;
 }
 
+/** The bike rack nearest to the point `part` of the way between two places. */
+function racksBetween(world: LiveWorld): (from: string, to: string, part: number) => string | undefined {
+  const spot = (id: string): readonly number[] | undefined => world.navigation?.nodes[world.places[id]?.at as number];
+  let racks: [string, readonly number[]][] | undefined;
+  return (from, to, part) => {
+    const a = spot(from), b = spot(to);
+    if (!a || !b) return undefined;
+    racks ??= Object.keys(world.places).filter((id) => world.places[id]!.classes?.includes("bike_parking")).flatMap((id) => spot(id) ? [[id, spot(id)!]] : []);
+    const x = a[0]! + (b[0]! - a[0]!) * part, z = a[2]! + (b[2]! - a[2]!) * part;
+    let best: string | undefined, nearest = Infinity;
+    for (const [id, at] of racks) { const away = Math.hypot(at[0]! - x, at[2]! - z); if (away < nearest) { nearest = away; best = id; } }
+    return best === to ? undefined : best;
+  };
+}
+
 export function followDay(world: LiveWorld, cohorts: readonly DayCohort[], now: number, secondsPerTick: number, legacyOpening = false): Packet[] {
   const total = cohorts.reduce((sum, cohort) => sum + cohort.people, 0), patience = PATIENCE / secondsPerTick;
-  const room = seats(world, now), pavement = walkers(world, secondsPerTick), queue = new Heap(), all: Walker[] = [];
+  const room = seats(world, now), pavement = walkers(world, secondsPerTick), onTheWay = racksBetween(world), queue = new Heap(), all: Walker[] = [];
   for (const cohort of cohorts) {
     const count = Math.min(cohort.people, MOST, Math.max(cohort.outing ? FEWEST / 3 : FEWEST, Math.ceil(cohort.people / total * PACKETS)));
     for (let n = 0; n < count; n++) {
@@ -130,7 +151,8 @@ export function followDay(world: LiveWorld, cohorts: readonly DayCohort[], now: 
   }
   /** Sends a packet to its next stop, or on foot to the end of its trip. */
   function onwards(walker: Walker, time: number, ride?: Packet["ride"]): void {
-    const { way, ride: at, goal } = walker.trip!, step = way.rides[at], arrives = time + (step?.walk ?? way.walk);
+    const { way, ride: at, goal } = walker.trip!, step = way.rides[at], arrives = time + (step?.walk ?? way.walk) * walker.cohort.pace;
+    walker.from = walker.place;
     walker.place = step?.from ?? walker.goals[goal]!.to;
     walker.until = arrives;
     walker.ride = ride;
@@ -194,6 +216,9 @@ export function followDay(world: LiveWorld, cohorts: readonly DayCohort[], now: 
   return all.map((walker): Packet => {
     const { cohort, people, place, at, done, trip, until, ride, next } = walker, way = until !== undefined && until > now;
     if (cohort.outing) return { cohort, people, place, at, done, ...(way && { until }), ride, out: outing(walker) };
+    // Who is on a bike as the session opens rides on from the rack nearest to where their trip has brought them.
+    const rack = !legacyOpening && trip && way && next && walker.from && cohort.id.endsWith("-riders") ? onTheWay(walker.from, next.to, 1 - (until - now) / (trip.way.walk * cohort.pace)) : undefined;
+    if (rack) return { cohort, people, place: rack, at: { [rack]: 1 }, done, riding: true, next: { ...next!, leaves: now } };
     // Who is on the last stretch counts as there: only the count of people under way still knows.
     const there = trip && way && place === walker.goals[trip.goal]!.to;
     // Everybody else on the way does the rest of it from here: walking on, or waiting at a stop since before.
