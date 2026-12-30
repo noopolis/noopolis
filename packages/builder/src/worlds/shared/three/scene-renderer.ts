@@ -156,8 +156,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     if (sink) canal.water.hold(list, () => layerDraw(sink.layer, materials.groundSunken(detailedLook, open)));
   }
   // Backdrop tiles around their holes, solid, or (`ghost`) only the spans given, faint.
-  function backdropTiles(draws: readonly TileDraw[], ghost = false, reflect?: typeof mirror): void {
-    const solidFlat = ghost ? materials.ghost() : materials.model(false, "solid"), solidWall = materials.facade(ghost, detailedLook);
+  function backdropTiles(draws: readonly TileDraw[], ghost = false, reflect?: typeof mirror, grounds = false): void {
+    const solidFlat = ghost ? materials.ghost() : materials.model(false, "solid", 1, grounds ? "grounds" : false), solidWall = materials.facade(ghost, detailedLook);
     const enclosedFlat = ghost ? solidFlat : materials.model(false, "solid", 1, "enclosed");
     let block: typeof solidWall | undefined;
     for (const draw of draws) {
@@ -284,7 +284,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         backdropGround(mapTiles, !!frame.backdrop.hasTerrain, frame.backdrop.sunken,
           (frame.backdrop.streetSurface?.waterY ?? -Infinity) + (frame.backdrop.sunken?.lift ?? 0), frame.view.perspective?.eye[1]);
         order.begin(frame.view, frame.reach, disableOcclusion || isPixel);
-        backdropTiles(mapTiles, false, reflecting ? mirror : undefined);
+        backdropTiles(mapTiles, false, reflecting ? mirror : undefined, !!venue && detailedLook);
         if (detailedLook) paintTilePhotoFacades(renderer, frame.view, frame.backdrop, tiles, materials, emit, reflecting ? mirror : undefined, casters);
         else materials.configurePhotoFacades(null);
         order.flush();

@@ -46,7 +46,7 @@ function withWater(mat: MeshBasicMaterial, edge: number, span: number, clock?: {
         ${clock ? `vec2 tile = vGround.xz * 3.2;
         vec2 grout = smoothstep(vec2(0.0), vec2(0.017) + fwidth(tile), abs(fract(tile) - 0.5));
         vec3 stone = vec3(0.74, 0.66, 0.51) * (0.85 + 0.15 * grout.x * grout.y);
-        diffuseColor.rgb = diffuse * (vBasin > 0.5 ? vec3(0.88, 0.81, 0.69) : mix(stone, texture2D(map, vMapUv).rgb, 0.37));` : ""}
+        diffuseColor.rgb = diffuse * (vBasin > 0.5 ? vec3(0.64, 0.59, 0.49) : mix(stone, texture2D(map, vMapUv).rgb, 0.37));` : ""}
         if (water > 0.004) {
           vec2 m = vGround.xz * ${CITY_UNIT.toFixed(1)}${clock ? " + vec2(0.13, -0.07) * uPoolClock" : ""};
           float small = smoothstep(420.0, 90.0, away), wide = smoothstep(2600.0, 500.0, away);
@@ -85,9 +85,9 @@ function withWater(mat: MeshBasicMaterial, edge: number, span: number, clock?: {
         // The pools are lit from below in the evening.
         vec3 pool = min(texture2D(map, vMapUv).rgb, texture2D(map, vMapUv, 2.0).rgb * 1.15);
         float turquoise = smoothstep(0.10, 0.26, pool.b - pool.r) * smoothstep(0.02, 0.12, pool.g - pool.r) * smoothstep(0.32, 0.48, pool.b);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.46, 0.52) * (0.7 + 0.5 * waveNoise(vGround.xz * 5.0)), turquoise * smoothstep(0.15, 0.6, uDoralNight) * 0.85);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.006, 0.036, 0.046) * (0.7 + 0.5 * waveNoise(vGround.xz * 5.0)), turquoise * smoothstep(0.15, 0.6, uDoralNight) * 0.85);
         vec2 rim = min(vMapUv, 1.0 - vMapUv);
-        ${clock ? "if (water > 0.5) diffuseColor.rgb += uDoralNight * vec3(0.01, 0.16, 0.20);" : ""}
+        ${clock ? "if (water > 0.5) diffuseColor.rgb += uDoralNight * vec3(0.001, 0.017, 0.024);" : ""}
         diffuseColor.a = opacity * smoothstep(0.0, ${edge.toFixed(3)}, min(rim.x, rim.y));`);
   };
   return mat;

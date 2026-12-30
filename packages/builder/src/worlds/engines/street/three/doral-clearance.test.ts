@@ -175,7 +175,7 @@ test("the approach to the bridge carries the full convoy and all four nets have 
     { square, box: square, ways: [], rails: [], platforms: [], furniture: [], barriers: [], quays: [] });
   const panels = quads.mock.calls.map(([, a, b, c, d]) => [a, b, c, d].map(([x, , z]): Point2 => [x, z]));
   const covered = (p: Point2): boolean => panels.some(ring => inFootprint(p, [ring]));
-  for (const point of [[-115.65, 45.4], [-114.2, 39.8], [-109.85, 15.3]] as const) expect(covered(point)).toBe(true);
+  for (const point of [[-115.65, 45.4], [-114.2, 39.8], [-109.85, 15.3]] as const) expect(covered([...point])).toBe(true);
   for (const [x, z] of NETS) {
     for (const dx of [-5.4, 5.4]) for (const dz of [-11.9, 11.9]) {
       expect(covered([x + dx / 2.4, z + dz / 2.4])).toBe(true);
