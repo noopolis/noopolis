@@ -4,6 +4,7 @@
 // personal transport package installs (bicycle, e-bike, scooter) a movement profile that rides in flow groups and
 // rider cohorts carved from the crowd at that vehicle's share.
 import { cycleVehicleIds, type CityCyclingConfig, type ResolvedVehicle, type SimCohort, type SimMovementProfile, type SimOpening } from "@noopolis/model";
+import { rehomePortalRiders } from "./city-cycle-day.ts";
 import { buildCycleNetwork, CYCLE_LINK_KINDS, type CycleLink, type CycleNetwork } from "./city-cycle-network.ts";
 import type { CityMap } from "./city-map-data.ts";
 import { ROAD_Y } from "./city-map-levels.ts";
@@ -98,6 +99,13 @@ function cohortPlaces(cohort: SimCohort): string[] {
   return [...out].sort();
 }
 
+/** The start places of a cohort, if its start anchor is defined. */
+function startPlacesOf(cohort: SimCohort): string[] {
+  const raw = cohort.start ? cohort.anchors?.[cohort.start] : undefined;
+  if (!raw) return [];
+  return Array.isArray(raw) ? raw : Object.keys(raw);
+}
+
 /** Installs the cycle network, bike parking, the `bike` profile and rider cohorts. Returns the renderer's metadata. */
 export function installCityCycling(input: CycleLowerInput): SessionTrafficCycleMeta | undefined {
   const { world, map, cycling, driveSide, signals, walkNodes, speedScale, residentScale: s, addLink } = input;
@@ -180,11 +188,14 @@ export function installCityCycling(input: CycleLowerInput): SessionTrafficCycleM
     const policy = typeof cohort.policy === "string" ? world.policies?.[cohort.policy] : undefined;
     return (access?.profile ?? "walk") === "walk" && policy?.kind === "goal_seeker" && (cohort.count ?? 0) >= 40;
   };
+  const hasFlowDemand = nav["flow_demand"] !== undefined;
   const riders: [string, SimCohort][] = [];
+  const portalRiders: [string, SimCohort][] = [];
   for (const [id, cohort] of Object.entries(world.cohorts ?? {}).sort(([a], [b]) => a.localeCompare(b))) {
     if (!walking(cohort)) continue;
-    const places = cohortPlaces(cohort);
-    if (places.length && places.every((place) => place.startsWith("map-portal-"))) continue;
+    const startPlaces = startPlacesOf(cohort);
+    const portalStart = startPlaces.length > 0 && startPlaces.every((place) => place.startsWith("map-portal-"));
+    if (portalStart && !hasFlowDemand) continue;
     const total = cohort.count ?? 0;
     for (const vehicle of vehicles) {
       const count = Math.min(cohort.count ?? 0, Math.round(total * vehicle.share));
@@ -201,11 +212,12 @@ export function installCityCycling(input: CycleLowerInput): SessionTrafficCycleM
       }
       cohort.count = (cohort.count ?? 0) - count;
       const suffix = vehicle.id === "bicycle" ? "" : "-" + vehicle.profile;
-      riders.push([`${id}${suffix}-riders`, { ...structuredClone(cohort), count, seed: `${cohort.seed ?? id}-${vehicle.profile}`, access: accessOf(vehicle), policy: policyId }]);
+      const entry: [string, SimCohort] = [`${id}${suffix}-riders`, { ...structuredClone(cohort), count, seed: `${cohort.seed ?? id}-${vehicle.profile}`, access: accessOf(vehicle), policy: policyId }];
+      riders.push(entry);
+      if (portalStart) portalRiders.push(entry);
     }
   }
   if (!riders.length) return undefined;
-  for (const [id, cohort] of riders) world.cohorts![id] = cohort;
   let stands = vehicles.some((vehicle) => vehicle.sharing === "private" && vehicle.parking === "racks-and-kerb") ? 0 : MAX_STANDS;
   for (const place of [...new Set(riders.flatMap(([, cohort]) => cohortPlaces(cohort)))].sort()) {
     const node = world.places[place]?.at, p = typeof node === "number" ? nav.nodes[node] : undefined;
@@ -213,6 +225,8 @@ export function installCityCycling(input: CycleLowerInput): SessionTrafficCycleM
     const near = cycleGrid.nearest(p[0]!, p[2]!, STAND_REACH * 4, (id) => rackNodes.has(id));
     if (near !== undefined && addRack(near, false)) stands++;
   }
+  const rehomed = new Map(portalRiders.length ? rehomePortalRiders(portalRiders, racks) : []);
+  for (const [id, cohort] of riders) world.cohorts![id] = rehomed.get(id) ?? cohort;
 
   const links = network.links.map((link) =>
     `${base + link.from},${base + link.to},${CYCLE_LINK_KINDS.indexOf(link.kind)},${link.offset},${link.bridge ? 1 : 0}`).join(";");

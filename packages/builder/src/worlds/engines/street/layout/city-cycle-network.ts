@@ -8,7 +8,6 @@ import { WAY_AREA, WAY_BRIDGE, WAY_CYCLE_LANE, WAY_ONEWAY, WAY_TUNNEL } from "./
 import { lineIndex } from "./city-map-plane.ts";
 import { simplifiedWays } from "./city-map-simplify.ts";
 import { CYCLE_LANE_WIDTH, TRAM_BED_HALF, wayHalfWidth } from "./city-map-way-width.ts";
-import { mainRoadComponent } from "./city-traffic-clearance.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 /** What a cycle link runs on: a cycleway, a painted or kerbed lane of a road, or a street shared with cars. */
@@ -60,8 +59,47 @@ function alongTram(tram: ReturnType<typeof lineIndex>, a: Point2, b: Point2): bo
   return inside * (length / steps) > 2.5 * TRAM_BED_HALF;
 }
 
+/** Strongly connected components large enough to serve a whole bank or district separated by water. */
+function majorCycleComponents(links: readonly { from: number; to: number }[], count: number): Set<number> {
+  const fwd: number[][] = Array.from({ length: count }, () => []);
+  const rev: number[][] = Array.from({ length: count }, () => []);
+  for (const l of links) { fwd[l.from]!.push(l.to); rev[l.to]!.push(l.from); }
+  const seen = new Uint8Array(count), order: number[] = [];
+  for (let i = 0; i < count; i++) {
+    if (seen[i]) continue;
+    const stack: [number, number][] = [[i, 0]];
+    seen[i] = 1;
+    while (stack.length) {
+      const top = stack[stack.length - 1]!;
+      const next = fwd[top[0]]!;
+      if (top[1] < next.length) {
+        const nb = next[top[1]++]!;
+        if (!seen[nb]) { seen[nb] = 1; stack.push([nb, 0]); }
+      } else { order.push(top[0]); stack.pop(); }
+    }
+  }
+  const seen2 = new Uint8Array(count), comps: number[][] = [];
+  for (let k = order.length - 1; k >= 0; k--) {
+    const start = order[k]!;
+    if (seen2[start]) continue;
+    const comp: number[] = [], stack = [start];
+    seen2[start] = 1;
+    while (stack.length) {
+      const u = stack.pop()!;
+      comp.push(u);
+      for (const v of rev[u]!) if (!seen2[v]) { seen2[v] = 1; stack.push(v); }
+    }
+    comps.push(comp);
+  }
+  const largest = comps.reduce((best, comp) => Math.max(best, comp.length), 0);
+  const floor = Math.max(40, Math.floor(largest * 0.25));
+  const keep = new Set<number>();
+  for (const comp of comps) if (comp.length >= floor || comp.length === largest) for (const node of comp) keep.add(node);
+  return keep;
+}
+
 /**
- * The largest strongly connected cycle network of `map`, riding on the `driveSide` of each way, and both ways
+ * The major strongly connected cycle components of `map`, riding on the `driveSide` of each way, and both ways
  * along one-way residential streets when the city lets riders ride `contraflow`.
  */
 export function buildCycleNetwork(map: CityMap, driveSide: "left" | "right", contraflow = false): CycleNetwork | undefined {
@@ -99,7 +137,7 @@ export function buildCycleNetwork(map: CityMap, driveSide: "left" | "right", con
       if (!oneway) ride(way, kind, b, a);
     }
   }
-  const strong = mainRoadComponent(raw, points.length);
+  const strong = majorCycleComponents(raw, points.length);
   if (strong.size < 2) return undefined;
   // Renumber the kept nodes densely.
   const kept = new Map<number, number>(), nodes: Point2[] = [];

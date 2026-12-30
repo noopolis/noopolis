@@ -443,6 +443,15 @@
       "carPalette": ["#2d333b", "#59636e", "#8f98a2", "#1f242b", "#b6bdc4", "#465564", "#6e534a", "#3a4540"],
       "van": { "main": "#f0f2f4", "stripe": "#2a5d9e", "trim": "#2c3138" },
       "taxi": { "body": "#f5bd1f", "sign": "#fff2a8", "stripe": "#1e2124" }
+    },
+    "cycling": {
+      "share": 0.03,
+      "speedKmh": 16,
+      "source": {
+        "title": "NYC Department of Transportation: Citywide Mobility Survey 2023 (3 percent citywide bicycle mode share)",
+        "url": "https://www.nyc.gov/html/dot/html/about/citywide-mobility-survey.shtml",
+        "year": 2023
+      }
     }
   }
 }
