@@ -265,7 +265,8 @@ export class TreeLayer extends TreeDraws {
     this.detailed.value = look === "detailed";
     if (frame) this.prepare(renderer);
     if (dropGrown) {
-      if (this.foliage.value) { this.foliage.value.dispose(); this.foliage.value = null; this.grown.value = false; this.growing = false; }
+      this.growing = false;
+      if (this.foliage.value) { this.foliage.value.dispose(); this.foliage.value = null; this.grown.value = false; }
     } else if (frame && look === "detailed") this.prepareGrown(renderer);
     for (const geometry of this.draw(frame ?? null)) {
       if (!this.visibility || this.visibility.visible(geometry)) emit(geometry, this.colour);
@@ -288,7 +289,7 @@ export class TreeLayer extends TreeDraws {
     if (this.growing) return;
     this.growing = true;
     void trackTreeLoad(import("./tree-atlas.ts").then(module => module.loadFoliage(renderer))).then(texture => {
-      if (this.disposed) return texture.dispose();
+      if (this.disposed || !this.growing) return texture.dispose();
       this.foliage.value = texture;
       this.grown.value = true;
       this.generation++;
