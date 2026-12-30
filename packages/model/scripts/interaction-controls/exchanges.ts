@@ -2,9 +2,33 @@
 import assert from "node:assert/strict";
 import { parseArgs } from "node:util";
 import { chime } from "./sources.ts";
-import { openingReuse } from "../../src/measure/repeated-openings.ts";
+import { openingReuse, openingShown } from "../../src/measure/repeated-openings.ts";
 import { repeatedExchanges } from "../../src/measure/repeated-exchanges.ts";
 import type { ContextLine } from "../../src/measure/reply-pairs.ts";
+
+// Corrupt exactly one word either in the terminal question or outside
+// it. Both renderings lose the same number of words. Use a fixed two-word
+// lead-in to avoid requiring multiple clauses in a transcript segment.
+function masks(lines: readonly ContextLine[]) {
+  let pairs = 0, intact = 0, incomplete = 0;
+  for (const line of lines) {
+    const question = /([^.!?？]+[?？])\s*$/u.exec(line.text)?.[1]?.trim();
+    if (!question) continue;
+    const tokens = question.split(/\s+/u);
+    const choices = tokens.flatMap((w, i) => /^[\p{L}\p{N}'’]+$/u.test(w) ? [i] : []);
+    const target = choices[Math.floor(choices.length / 2)];
+    if (target === undefined || tokens.length < 2) continue;
+    const start = { ...line, text: question };
+    const copy = { ...start, start: start.start + 600 };
+    const form = openingReuse([start, copy]).rows.find(r => r.kind === "question");
+    if (!form) continue;
+    pairs++;
+    if (openingShown("question", form.matched, "... thing. " + question, true)) intact++;
+    tokens[target] = "...";
+    if (!openingShown("question", form.matched, "One thing. " + tokens.join(" "), true)) incomplete++;
+  }
+  return { pairs, intact, incomplete };
+}
 
 // Use the speaker alone. Preserve natural repeats in the count, then
 // separately check exact copies and changes of speaker in isolation.
@@ -45,7 +69,7 @@ function check(id: string, lines: readonly ContextLine[]) {
     alsoFlagged += experiment({ ...repeat, text: other.opening.text });
   }
   assert(planted > 0 && planted === found && swapped > 0);
-  return { id, openings: openings(lines), changes, eligible: eligible.length, answerMatches, observed: links.length, planted, found, swapped, alsoFlagged };
+  return { id, openings: openings(lines), masks: masks(lines), changes, eligible: eligible.length, answerMatches, observed: links.length, planted, found, swapped, alsoFlagged };
 }
 
 const { values } = parseArgs({ options: { reserved: { type: "boolean" } } });

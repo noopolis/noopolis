@@ -62,3 +62,25 @@ it("does not assign a response without the right speaker, address and verified i
   expect(review(askEvent, answer, delivery, seen, again)?.reply).toBeNull();
   expect(review(...question, answer, delivery, seen, again, { ...answer, tick: 780 })?.reply).toBeNull();
 });
+
+it("distinguishes an intact repeated question from a fragment with the same word count and no identified speaker", () => {
+  const check = (text: string) => review(...question, answer, { ...delivery, as: "someone" },
+    { ...seen, text: "someone (partly heard) said: “" + fragment + "”" }, again,
+    { ...delivery, tick: 762, line: "q2", agent: "j", as: "someone", text },
+    { ...seen, tick: 763, agent: "j", heardLines: ["q2"], text: "someone (partly heard) said: “" + text + "”" });
+  const intact = check("... thanks. How is Inés doing today?");
+  const missing = check("Yes, thanks. How is ... doing today?");
+  expect(intact?.opening).toMatchObject({ formShown: true, as: "M" });
+  expect(intact?.repeat).toMatchObject({ formShown: true, as: "someone", shownWords: 6 });
+  expect(missing?.repeat).toMatchObject({ formShown: false, as: "someone", shownWords: 6 });
+  expect(missing?.reply?.as).toBe("someone");
+  expect(review(...question, again)?.repeat.formShown).toBeNull();
+});
+
+it("does not substitute an unrelated question that remained in the same utterance", () => {
+  const text = "How is ... Can you hear me?";
+  const row = review(...question, { ...again, text: "How is Inés? Can you hear me?" },
+    { ...delivery, tick: 762, line: "q2", agent: "j", as: "M", text },
+    { ...seen, tick: 763, agent: "j", heardLines: ["q2"], text: "M (partly heard) said: “" + text + "”" });
+  expect(row?.repeat.formShown).toBe(false);
+});

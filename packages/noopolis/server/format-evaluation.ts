@@ -97,6 +97,9 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     ...review.textsAfterContact.slice(0, 3).map(r => `    ${r.clock} ${r.agent} texted ${r.to} — ${r.text.slice(0, 105)} | ${r.contact.clock} ${r.contact.agent} at ${r.contact.place} — ${r.contact.text.slice(0, 105)}`),
     ...conversation.repeatedOpenings.rows.slice(0, 5).map(r => "    " + r.clock + " " + r.agent + " repeated a " + r.kind + " to "
       + r.to + " from " + r.firstAt + " · " + r.opening.band + " then " + r.repeat.band
+      + (r.repeat.formShown === false ? " · repeated wording incomplete" : "")
+      + (r.repeat.as === "someone" ? " · repeat unattributed" : "")
+      + (r.reply?.as === "someone" ? " · return unattributed" : "")
       + (r.reply ? " · return at " + r.reply.at + " · " + r.reply.band + (r.reply.shownWords === null
         ? " · prior exposure unverified" : " · shown " + r.reply.shownWords + "/" + r.reply.spokenWords + " words") : " · no linked return")),
     ...review.recurringQuestions.slice(0, 3).map(r => `    ${r.clock} ${r.agent} question to ${r.to} shares “${r.shared.join(", ")}” with one at ${r.earlierAt} and a response at ${r.responseAt} (hearing ${r.replyHeard})`),

@@ -355,6 +355,9 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
       + r.status + " after " + r.outsideAfterSec + "s · " + r.firstOutsideM + " m")),
     ...c.repeatedOpenings.rows.map(r => pair(r, r.agent + " repeated a " + r.kind + " to " + r.to
       + " · first " + r.opening.band + " · repeat " + r.repeat.band
+      + (r.repeat.formShown === false ? " · repeated wording incomplete" : "")
+      + (r.repeat.as === "someone" ? " · repeat unattributed" : "")
+      + (r.reply?.as === "someone" ? " · return unattributed" : "")
       + (r.reply ? " · intervening line at " + r.reply.at + " · " + r.reply.band + (r.reply.shownWords === null
         ? " · prior exposure unverified" : " · shown " + r.reply.shownWords + "/" + r.reply.spokenWords + " words") : " · no linked return"))),
     ...review.recurringQuestions.map(r => pair(r, r.agent + " asked about “" + r.shared.join(", ") + "” twice · hearing " + r.replyHeard)),
