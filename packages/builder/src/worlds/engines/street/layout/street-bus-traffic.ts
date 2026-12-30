@@ -129,8 +129,8 @@ const hitsBodies = (
 
 /** Manages surface bus and tram motion synchronized to `drivers`'s `SIM_STEP` grid and interpolation alpha. */
 export interface RoadTransitController {
-  step(roadTick: number, fresh: boolean, first: boolean, drivers: RoadDrivers): void;
-  apply<T extends RoadTrafficPose>(base: readonly T[], drivers: RoadDrivers): (T | RoadTrafficPose)[];
+  step(roadTick: number, fresh: boolean, includeMoving: boolean, drivers: RoadDrivers): void;
+  apply<T extends RoadTrafficPose>(base: readonly T[], drivers: RoadDrivers): readonly (T | RoadTrafficPose)[];
 }
 
 export function prepareRoadTransit(
@@ -384,7 +384,7 @@ export function prepareRoadTransit(
     apply(basePoses, driversArg) {
       const alpha = driversArg.interpAlpha?.() ?? 1;
       const byId = state!.tracks;
-      if (!byId.size) return basePoses as (RoadTrafficPose)[];
+      if (!byId.size) return basePoses;
       return basePoses.map((p, i) => {
         if (p.parked || p.offstage || (p as { underground?: boolean }).underground || (p.mode !== "bus" && p.mode !== "tram")) return p;
         const tr = byId.get(p.id ?? `transit/${i}`);
