@@ -139,6 +139,12 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
       ...(r.later ? [pair({ earlier: r.t, t: r.later.t }, r.name + " · " + r.later.stance + " after purchase of " + r.item)] : []),
       pair({ earlier: r.t, t: r.last }, r.item + " for " + r.name + " · " + r.outcome + (r.storedAt ? " · stored at " + r.storedAt : "")),
     ]),
+    ...review.groceryMentions.map(r => pair({ earlier: r.mention.t, t: r.t },
+      r.mention.from + " · " + r.mention.stance + " " + r.mention.product + " · " + r.agent + " bought " + r.item
+        + (r.atPayment === null ? "" : r.atPayment ? " · quoted at payment" : " · no exact quote at payment"))),
+    ...review.receivedCosts.map(r => pair({ earlier: r.t, t: r.nextLine?.t ?? r.question?.t ?? r.t },
+      r.agent + " to " + r.recipient + " · traced goods " + (r.sum === null ? "unpriced" : "$" + r.sum)
+        + (r.nextLine ? " · next line “" + r.nextLine.text + "”" : ""))),
     ...review.outsidePlans.map(r => pair({ earlier: r.t, t: Math.max(r.t, r.until - (step ?? 1)) },
       r.agent + " mentioned waiting outside · " + r.outsideSec + "s outside in " + r.observedSec + "s · " + r.stop)),
     ...review.conversationAfterMove.map(r => pair({ earlier: r.earlier, t: Math.min(start + trace.durationSec - 1, r.until) },

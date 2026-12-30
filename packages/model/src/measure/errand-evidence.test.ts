@@ -1,0 +1,70 @@
+import { expect, it } from "vitest";
+import { auditBehavior, buildBehaviorTrace, observerTimeline } from "./index.ts";
+
+const at = (tick: number, kind: string, extra: Record<string, unknown> = {}) => ({ tick, agent: "shopper", place: "shop", kind, ...extra });
+const bread = at(5, "pick", { item: "bread", price: 3 });
+const coffee = at(6, "pick", { item: "coffee", price: 9 });
+const action = "pay basket in cash";
+const goods = [{ label: "bread", count: 1, unitPrice: 3, reserved: false }, { label: "coffee", count: 1, unitPrice: 9, reserved: false }];
+const bill = at(7, "bank", { payment: "pay-1", party: "place:shop", from: "cash", sum: 12, action, basketVersion: 1, goods, item: "bread, coffee" });
+const pay = at(7, "verb", { verb: "use", params: { thing: "checkout till", action }, ok: true,
+  result: "Paid $12 in cash. You now hold: bread, coffee." });
+const sale = [bread, coffee, bill, pay];
+const ask = "I could use bread and coffee if you go later.";
+const talk = (text = ask, line = "a", tick = 0) => [
+  at(tick, "say", { line, agent: "pat", to: "shopper", text, estimatedSpeechSec: 1 }),
+  at(tick + 1, "heard", { line, as: "Pat", band: "clear", text }),
+  at(tick + 2, "wake", { heardLines: [line], text: "Pat said: “" + text + "”" }),
+];
+const drop = at(8, "leave-item", { item: "coffee", transferId: "T", count: 1, place: "flat", spot: "door" });
+const take = { ...drop, kind: "take", tick: 13, agent: "pat" };
+const question = at(9, "say", { agent: "pat", to: "shopper", text: "How much do I owe?" });
+const answer = at(11, "say", { to: "pat", text: "Nine, no rush." });
+const money = at(17, "hand", { to: "shopper", agent: "pat", item: "cash 9", transferId: "P", count: 9 });
+const paid = at(21, "take", { from: "pat", item: "cash 9", transferId: "P", count: 9 });
+const record = (worldEvents: Record<string, unknown>[]) => buildBehaviorTrace({ worldEvents: [at(0, "arrive"), ...worldEvents],
+  durationSec: 120, simSecondsPerTick: 1 });
+const audit = (...events: Record<string, unknown>[]) => auditBehavior(record(events)).review;
+
+it("honors presentation of unmarked products and distinguishes an alternate supplier", () => {
+  const alternate = { ...drop, tick: 22, agent: "chris", item: "bread", transferId: "else" };
+  const events = [...talk(), at(4, "wake", { heardLines: [], text: "At the till." }), ...sale, drop, take, alternate,
+    { ...alternate, tick: 27, kind: "take", agent: "pat" }];
+  const result = audit(...events);
+  expect(result.shoppingRequests).toHaveLength(0);
+  expect(result.groceryMentions).toMatchObject([
+    { mention: { from: "pat", stance: "requested" }, item: "bread", atPayment: false, receipt: null, other: { agent: "chris", clock: "00:00:27" } },
+    { item: "coffee", atPayment: false, receipt: "00:00:13", other: null },
+  ]);
+  expect(observerTimeline(record(events)).pairs.some(p => p.label.includes("bought bread"))).toBe(true);
+  expect(audit(...talk().slice(0, 2), ...sale).groceryMentions).toHaveLength(0);
+  expect(audit(...sale, ...talk(ask, "l", 8)).groceryMentions).toHaveLength(0);
+});
+
+it("retains corrections and avoids treating advice against another trip as a request", () => {
+  const lines = [...talk(), ...talk("No coffee, please.", "b", 2), ...sale, ...talk("Coffee please.", "c", 8)];
+  expect(audit(...lines).groceryMentions[1]).toMatchObject({ mention: { stance: "declined" }, later: { stance: "requested" } });
+  for (const words of ["Don't go out just for coffee.", "I'll buy coffee.", "We can get coffee.", "Just got my coffee."]) {
+    expect(audit(...talk(words), ...sale).groceryMentions[0]?.mention.stance).toBe("mentioned");
+  }
+});
+
+it("separates a verified purchase, words, a real receipt, an offer of cash and cash actually taken", () => {
+  const events = [...sale, drop, question, answer];
+  expect(audit(...events).receivedCosts).toHaveLength(0);
+  const received = [...events, take, money];
+  expect(audit(...received).receivedCosts).toMatchObject([{ agent: "shopper", recipient: "pat", sum: 9, cash: [],
+    items: [{ count: 1, item: "coffee", price: 9 }], question: { clock: "00:00:09" }, nextLine: { text: "Nine, no rush." } }]);
+  expect(audit(...received, paid).receivedCosts[0]?.cash).toMatchObject([{ amount: 9, received: "00:00:21" }]);
+  expect(audit(...received, { ...paid, count: 8 }).receivedCosts[0]?.cash).toHaveLength(0);
+  expect(audit(...received, { ...money, tick: 18 }, paid).receivedCosts[0]?.cash).toHaveLength(0);
+  expect(audit(...received, { ...drop, tick: 25 }).receivedCosts).toHaveLength(0);
+  expect(audit(bread, coffee, { ...bill, sum: 99 }, pay, drop, take).receivedCosts[0]?.sum).toBeNull();
+});
+
+it("preserves uncertainty about both interchangeable lots even after one has left", () => {
+  const repeated = { ...bill, goods: [goods[1], { ...goods[1], note: "for Pat" }] };
+  const result = auditBehavior(record([repeated, drop, take, { ...drop, tick: 25, transferId: "other" }]));
+  expect(result.itemHistory.map(b => b.ambiguous)).toEqual([true, true]);
+  expect(result.review.receivedCosts[0]?.sum).toBeNull();
+});

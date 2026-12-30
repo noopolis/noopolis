@@ -60,6 +60,10 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     ...review.shoppingRequests.slice(0, 6).map(r => `    ${r.clock} ${r.agent} bought ${r.item} for ${r.name} · ${r.latest?.stance ?? "unknown"} at purchase · ${r.outcome}${r.storedAt ? " at " + r.storedAt : ""}${r.later ? " · later " + r.later.clock + " " + r.later.stance : ""}`),
     ...review.outsidePlans.slice(0, 6).map(r => `    ${r.clock} ${r.agent} planned to wait outside · ${r.outsideSec}s there in ${r.observedSec}s to ${r.stop}`),
     ...review.conversationAfterMove.filter(r => r.stillSec >= 30).slice(0, 6).map(r => `    ${r.clock} ${r.agent} spoke soon after reaching ${r.spot} · ${r.stillSec}s idle · ${r.censored ? "recording ends" : r.nextPromptSec + "s to next prompt"}`),
+    ...review.groceryMentions.slice(0, 8).map(r =>
+      `    ${r.mention.clock} ${r.mention.from} · ${r.mention.stance} ${r.mention.product} · ${r.agent} bought ${r.item} at ${r.clock} · quoted at payment ${r.atPayment ?? "unknown"} · pickup ${r.ambiguous ? "ambiguous" : r.receipt ?? "unseen"}${r.other ? " · similar item from " + r.other.agent + " at " + r.other.clock : ""}`),
+    ...review.receivedCosts.slice(0, 6).map(r =>
+      `    ${r.clock} ${r.agent} to ${r.recipient} · traced goods ${r.sum === null ? "unpriced" : "$" + r.sum} · cash received back ${r.cash.map(c => c.amount).join(", ") || "unseen"} in ${r.observedSec}s${r.nextLine ? " · next line “" + r.nextLine.text + "”" : ""}`),
     ...review.itemRequests.slice(0, 5).map(r => `    ${r.clock} ${r.agent} · ${r.form} to ${r.to} for ${r.item} · ${r.delivery} · ${r.status} ${r.receipt ? r.receipt.clock : r.observedAfterSec + "s to " + r.stop}`),
     ...review.itemRequests.filter(r => r.laterMentions.length).slice(0, 4).map(r => {
       const last = r.laterMentions.at(-1);

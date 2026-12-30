@@ -1,0 +1,104 @@
+import type { BehaviorTrace, GoodsChange } from "./behavior-types.ts";
+import type { checkoutEvidence } from "./checkout-evidence.ts";
+import type { transferEvidence } from "./interaction-continuity.ts";
+import type { followItems } from "./item-follow-through.ts";
+import { products, quotedAt, type presentedGroceries } from "./shopping-requests.ts";
+import { formatClock } from "./trace-clock.ts";
+import { traceStart } from "./activity-evidence.ts";
+
+type History = ReturnType<typeof followItems>;
+type Transfers = ReturnType<typeof transferEvidence>;
+type Checkouts = ReturnType<typeof checkoutEvidence>;
+const after = (a: { t: number; seq: number }, b: { t: number; seq: number }) => a.t > b.t || (a.t === b.t && a.seq > b.seq);
+const invalid = (transfers: Transfers, id: string) => !id || transfers.inconsistent.some(r => r.transferId === id);
+
+/** Distinct from a reservation. A customer hearing a grocery mentioned and
+ * later buying it needn't have agreed to deliver it. Show the evidence either way. */
+export function groceryMentions(trace: BehaviorTrace, history: History, transfers: Transfers, available: ReturnType<typeof presentedGroceries>) {
+  const end = traceStart(trace) + trace.durationSec;
+  const contacts = new Map<string, typeof available>();
+  for (const m of available) {
+    const key = JSON.stringify([m.agent, m.from, m.product]);
+    const list = contacts.get(key) ?? [];
+    list.push(m);
+    contacts.set(key, list);
+  }
+  const rows = [];
+  for (const sale of trace.stockChanges ?? []) {
+    if (sale.kind !== "purchased") continue;
+    const names = products(sale.item), product = names[0];
+    if (names.length !== 1 || !product) continue;
+    for (const list of contacts.values()) {
+      const mention = list.findLast(m => m.agent === sale.agent && m.product === product && after(sale, m) && sale.t - m.t <= 10800);
+      if (!mention) continue;
+      const batches = history.filter(b => b.steps[0]?.seq === sale.seq && b.item === sale.item && b.note === sale.note);
+      const steps = batches.flatMap(b => b.steps).sort((a, b) => a.t - b.t || a.seq - b.seq);
+      const ambiguous = batches.some(b => b.ambiguous) || !batches.length ||
+        steps.some(s => s.kind === "received" && invalid(transfers, s.transferId ?? ""));
+      const received = steps.find(s => s.kind === "received" && s.agent === mention.from);
+      const stored = steps.find(s => s.kind === "unpacked");
+      const other = transfers.records.find(d => d.receivedBy === mention.from && d.agent !== sale.agent && d.agent !== mention.from &&
+        d.afterSec !== null && d.t + d.afterSec > mention.t && d.t + d.afterSec <= mention.t + 10800 &&
+        products(d.item).includes(product) && !invalid(transfers, d.transferId));
+      const later = list.find(m => after(m, sale) && m.t - sale.t <= 10800);
+      rows.push({ mention, later: later ?? null, agent: sale.agent, t: sale.t, clock: sale.clock, item: sale.item,
+        reservedFor: sale.forAgent ?? null, atPayment: quotedAt(trace, mention, sale),
+        ambiguous, receipt: !ambiguous && received ? received.clock : null,
+        storedAt: !ambiguous && stored ? stored.place : null, observedAfterSec: end - sale.t,
+        other: other ? { agent: other.agent, item: other.item, clock: formatClock(other.t + (other.afterSec ?? 0)) } : null });
+    }
+  }
+  return rows;
+}
+
+function unitPrice(sale: GoodsChange, checkout: Checkouts) {
+  const bought = checkout.attempts.filter(c => c.agent === sale.agent && c.t === sale.t && c.place === sale.place && c.ok);
+  return bought.length === 1 && bought[0]?.status === "verified" ? sale.unitPrice ?? null : null;
+}
+
+/** One giver, recipient, place and instant of deposit or direct offer.
+ * Only count goods received. Cash moving back is an observation, never proof
+ * of repayment. Neither a bill nor a spoken amount creates an obligation. */
+export function receivedCosts(trace: BehaviorTrace, history: History, transfers: Transfers, checkout: Checkouts) {
+  const end = traceStart(trace) + trace.durationSec;
+  type Line = { item: string; count: number; price: number | null; purchase: string; receivedAt: string };
+  type Group = { t: number; clock: string; place: string; agent: string; recipient: string; items: Line[] };
+  const groups = new Map<string, Group>();
+  for (const b of history) {
+    const start = b.steps[0], r = b.steps.find(s => s.kind === "received");
+    if (!r || !start || start.kind !== "purchased" || start.agent === r.agent || invalid(transfers, r.transferId ?? "")) continue;
+    const offer = transfers.records.find(d => d.receiptSeq === r.seq && d.agent === start.agent && d.receivedBy === r.agent);
+    if (!offer) continue;
+    const { t, clock, agent, place } = offer, recipient = r.agent;
+    const key = JSON.stringify([agent, recipient, place, t]);
+    const group: Group = groups.get(key) ?? { agent, recipient, place, t, clock, items: [] };
+    const prices = (trace.stockChanges ?? []).filter(s => s.seq === start.seq && s.item === b.item && s.note === b.note);
+    const [sale] = prices;
+    // An uncertain package identity can still have an unambiguous price.
+    // Every possible purchase by this buyer up to the handoff must agree.
+    const possible = b.ambiguous ? (trace.stockChanges ?? []).filter(s => s.kind === "purchased" && s.agent === agent &&
+      s.item === b.item && after(offer, s)) : prices;
+    const values = new Set(possible.map(s => unitPrice(s, checkout)));
+    const price = sale && values.size === 1 ? unitPrice(sale, checkout) : null;
+    group.items.push({ item: b.item, count: b.count, price, purchase: start.clock, receivedAt: r.clock });
+    groups.set(key, group);
+  }
+  const ordered = [...groups.values()].sort((a, b) => a.t - b.t);
+  return ordered.map((g, index) => {
+    const { recipient, agent, t, items } = g;
+    const next = ordered.slice(index + 1).find(h => h.agent === agent && h.recipient === recipient);
+    const until = Math.min(end, next?.t ?? Infinity, t + 3600);
+    const sum = items.some(i => i.price === null) ? null : items.reduce((acc, i) => acc + i.count * (i.price ?? 0), 0);
+    const messages = trace.speech.filter(s => s.t >= t && s.t < until &&
+      ((s.agent === agent && s.to === recipient) || (s.agent === recipient && s.to === agent)));
+    const question = messages.find(s => s.agent === recipient && /\b(?:how much|owe|cost|come to|price|receipt)\b/iu.test(s.text));
+    const answer = question && messages.find(s => s.agent === agent && s.t > question.t);
+    const line = (s: typeof question) => s ? { clock: s.clock, t: s.t, text: s.text, channel: s.kind } : null;
+    const cash = transfers.records.flatMap(d => {
+      if (d.agent !== recipient || d.receivedBy !== agent || d.afterSec === null || d.t < t || d.t + d.afterSec >= until ||
+          invalid(transfers, d.transferId) || !d.count || d.item !== "cash " + d.count) return [];
+      return [{ offered: d.clock, received: formatClock(d.t + d.afterSec), amount: d.count }];
+    });
+    return { ...g, sum, question: line(question), nextLine: line(answer), cash, observedSec: until - t };
+  });
+}

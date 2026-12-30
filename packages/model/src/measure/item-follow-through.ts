@@ -69,9 +69,10 @@ export function followItems(trace: BehaviorTrace, transfers: readonly { receiptS
     const kind = e.kind === "take" ? "received" : e.kind === "leave-item" ? "deposited" : e.kind;
     const step: Step = { ...position(e), kind, ...("transferId" in e && { transferId: e.transferId, spot: e.spot }) };
     let left = e.count ?? 1;
+    // An indistinguishable choice also affects what is left in the bag.
+    if (matching.length > 1) for (const b of matching) b.ambiguous = true;
     for (const b of matching) {
       if (left <= 0) break;
-      if (matching.length > 1) b.ambiguous = true;
       if (left < b.count) {
         batches.push({ ...b, count: b.count - left, steps: [...b.steps] });
         b.count = left;

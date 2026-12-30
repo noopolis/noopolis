@@ -1,3 +1,4 @@
+import { groceryMentions, receivedCosts } from "./errand-evidence.ts";
 import { mediaReferences } from "./media-references.ts";
 import { questionWindows } from "./question-windows.ts";
 import { checkoutEvidence } from "./checkout-evidence.ts";
@@ -6,7 +7,7 @@ import { availableTo, promptEvidence } from "./hearing-evidence.ts";
 import { textEvidence } from "./text-evidence.ts";
 import { portionEvidence } from "./portion-evidence.ts";
 import { storageEvidence } from "./storage-evidence.ts";
-import { shoppingRequests } from "./shopping-requests.ts";
+import { presentedGroceries, shoppingRequests } from "./shopping-requests.ts";
 import { itemRequests } from "./item-requests.ts";
 import { followItems } from "./item-follow-through.ts";
 import { actionRecovery } from "./action-recovery.ts";
@@ -217,14 +218,17 @@ export function auditBehavior(trace: BehaviorTrace) {
   const conversation = conversationEvidence(trace), body = trace.body;
   const deliberations = trace.mind.filter(m => m.kind === "deliberation");
   const transfers = transferEvidence(trace), texts = textEvidence(trace);
-  const itemHistory = followItems(trace, transfers.records);
+  const itemHistory = followItems(trace, transfers.records), checkout = checkoutEvidence(trace);
+  const available = presentedGroceries(trace, conversation.directed, texts);
   return {
     durationSec: trace.durationSec,
     minutes: minuteAudit(trace),
     conversation,
-    review: { ...reviewOpportunities(trace), mediaReferences: mediaReferences(trace, texts), shoppingRequests: shoppingRequests(trace, itemHistory, conversation.directed, texts),
+    review: { ...reviewOpportunities(trace), mediaReferences: mediaReferences(trace, texts), shoppingRequests: shoppingRequests(trace, itemHistory, available),
+      groceryMentions: groceryMentions(trace, itemHistory, transfers, available),
+      receivedCosts: receivedCosts(trace, itemHistory, transfers, checkout),
       itemRequests: itemRequests(trace, transfers, conversation.directed) },
-    texts, checkout: checkoutEvidence(trace),
+    texts, checkout,
     transfers, storage: storageEvidence(trace), portions: portionEvidence(trace), itemHistory,
     embodiment: embodimentAudit(trace),
     directed: tally(conversation.directed.map(d => d.status)),
