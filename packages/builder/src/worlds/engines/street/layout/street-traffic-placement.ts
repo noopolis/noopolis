@@ -51,33 +51,22 @@ export interface SessionTrafficInput {
 }
 
 export interface ViewSignalSpec {
-  readonly id: string;
-  readonly at: readonly [number, number, number];
-  readonly poleAt: readonly [number, number, number];
-  readonly heading: number;
-  readonly cycleTicks: number;
-  readonly openTicks: number;
-  readonly offsetTicks: number;
+  readonly id: string; readonly at: readonly [number, number, number]; readonly poleAt: readonly [number, number, number];
+  readonly heading: number; readonly cycleTicks: number; readonly openTicks: number; readonly offsetTicks: number;
 }
-
 export interface ViewParkedPlace {
-  readonly id: string;
-  readonly kind: "garage" | "surface" | "street" | "depot" | "taxi_rank";
-  readonly at: readonly [number, number];
-  readonly spots: readonly (readonly [number, number, number, number])[];
+  readonly id: string; readonly kind: "garage" | "surface" | "street" | "depot" | "taxi_rank";
+  readonly at: readonly [number, number]; readonly spots: readonly (readonly [number, number, number, number])[];
 }
-
 export interface ViewRoadTraffic {
-  readonly driveSide: "left" | "right";
-  readonly signals: readonly ViewSignalSpec[];
-  readonly places: readonly ViewParkedPlace[];
-  readonly routes: readonly ViewRoadRoute[];
-  readonly totalRouteLength: number;
+  readonly driveSide: "left" | "right"; readonly signals: readonly ViewSignalSpec[]; readonly places: readonly ViewParkedPlace[];
+  readonly routes: readonly ViewRoadRoute[]; readonly totalRouteLength: number;
   readonly laneOffsetAt?: (x: number, z: number, heading: number, fallbackScale: number) => number;
 }
 
 const ROAD_MODES = new Set(["car", "drive", "van", "taxi"]);
 const TRANSIT_MODES = new Set(["car", "drive", "van", "taxi", "bus", "tram"]);
+const transitMotion = new WeakMap<() => void, Map<string, { x: number; z: number; tick: number; vx: number; vz: number }>>();
 const vehicleBox = (mode: string | undefined): { length: number; width: number } =>
   VEHICLE_SIZES[(mode === "car" || mode === "drive" ? "sedan" : mode) as keyof typeof VEHICLE_SIZES] ?? VEHICLE_SIZES.sedan;
 
@@ -179,14 +168,10 @@ export function visibleParkedPoses(
     const liveParked = snapshot.parkedAt?.[place.id];
     const crowdHere = Math.max(0, Math.round(snapshot.crowdAt?.[place.id] ?? 0));
     const counts: [mode: "car" | "van" | "taxi", n: number][] = [];
-    if (place.kind === "depot") {
-      const n = Math.max(0, Math.round(liveParked?.["van"] ?? 0)) + crowdHere;
-      if (n > 0) counts.push(["van", n]);
-      const extraCar = Math.max(0, Math.round(liveParked?.["car"] ?? 0));
-      if (extraCar > 0) counts.push(["car", extraCar]);
-    } else if (place.kind === "taxi_rank") {
-      const n = Math.max(0, Math.round(liveParked?.["taxi"] ?? 0)) + crowdHere;
-      if (n > 0) counts.push(["taxi", n]);
+    if (place.kind === "depot" || place.kind === "taxi_rank") {
+      const primary = place.kind === "depot" ? "van" : "taxi";
+      const n = Math.max(0, Math.round(liveParked?.[primary] ?? 0)) + crowdHere;
+      if (n > 0) counts.push([primary, n]);
       const extraCar = Math.max(0, Math.round(liveParked?.["car"] ?? 0));
       if (extraCar > 0) counts.push(["car", extraCar]);
     } else if (liveParked) {
@@ -203,12 +188,8 @@ export function visibleParkedPoses(
         const spot = place.spots[slot++]!;
         if (!fitsParked(spot[0], spot[2], len)) continue;
         placed.push([spot[0], spot[2], len]);
-        const id = `parked/${place.id}/${mode}/${emitted}`;
-        out.push({
-          id, vehicleId: id, mode, at: [spot[0], spot[1], spot[2]], heading: spot[3],
-          scale, parked: true, parkingPlace: place.id, architecture,
-        });
-        emitted++;
+        const id = `parked/${place.id}/${mode}/${emitted++}`;
+        out.push({ id, vehicleId: id, mode, at: [spot[0], spot[1], spot[2]], heading: spot[3], scale, parked: true, parkingPlace: place.id, architecture });
       }
     }
   }
@@ -308,6 +289,22 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
     const cycleScale = snapshot.residentScale ?? RESIDENT_SCALE, baseClock = snapshot.cycleClock ?? snapshot.sessionTick ?? renderTick;
     const clockScale = snapshot.cycleClock !== undefined && snapshot.sessionTick !== undefined && snapshot.sessionTick !== 0
       ? snapshot.cycleClock / snapshot.sessionTick : 1;
+    const motionKey = drivers.clear, simBefore = drivers.atTick();
+    let motion = transitMotion.get(motionKey);
+    if (!motion || snapshot.jumped || simBefore === undefined) transitMotion.set(motionKey, (motion = new Map()));
+    const transitSpeed = new Map<RoadTrafficPose, number>();
+    for (let i = 0; i < base.length; i++) {
+      const p = base[i]!;
+      if (p.parked || p.offstage || (p as { underground?: boolean }).underground || !p.mode || !TRANSIT_MODES.has(p.mode)
+        || !p.at || p.at.length < 3 || Math.abs((p.at[1] ?? ROAD_Y) - ROAD_Y) > .48) continue;
+      const x = p.at[0]!, z = p.at[2]!, h = p.heading ?? p.at[3] ?? 0, id = p.id ?? String(i);
+      const prev = motion.get(id), dt = prev ? renderTick - prev.tick : 0;
+      const [vx, vz] = prev && dt > 1e-5 && dt < 2 && Math.hypot(x - prev.x, z - prev.z) < 12 ? [(x - prev.x) / dt, (z - prev.z) / dt]
+        : prev && Math.abs(dt) <= 1e-5 ? [prev.vx, prev.vz] : [0, 0];
+      motion.set(id, { x, z, tick: renderTick, vx, vz });
+      transitSpeed.set(p, Math.max(0, Math.min(8, vx * Math.cos(h) + vz * Math.sin(h))));
+    }
+    const targetTick = renderTick <= 0 ? 0 : Math.ceil(renderTick / SIM_STEP - 1e-9) * SIM_STEP;
     const warm: FlowWarmUp = {
       jumped: snapshot.jumped,
       block: (includeStatic, includeMoving, roadTick) => {
@@ -317,12 +314,11 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
             const z = vehicleBox(pk.mode);
             drivers.block(pk.at[0]!, pk.at[2]!, pk.heading ?? 0, z.length * dm, z.width * dm, true, true);
           }
-          for (let i = 0; i < base.length; i++) {
-            const p = base[i]!;
-            if (p.parked || p.offstage || (p as { underground?: boolean }).underground || !p.mode || !TRANSIT_MODES.has(p.mode)
-              || !p.at || p.at.length < 3 || Math.abs((p.at[1] ?? ROAD_Y) - ROAD_Y) > .48) continue;
-            const z = vehicleBox(p.mode);
-            drivers.block(p.at[0]!, p.at[2]!, p.heading ?? p.at[3] ?? 0, z.length * dm, z.width * dm, p.mode !== "tram", true);
+          for (const [p, rawSpd] of transitSpeed) {
+            const z = vehicleBox(p.mode), h = p.heading ?? p.at![3] ?? 0;
+            const spd = simBefore !== undefined && includeMoving ? rawSpd : 0;
+            const lead = spd > .05 ? Math.min(10 * dm, spd * (Math.max(0, targetTick - renderTick) + SIM_STEP * 1.2)) : 0;
+            drivers.block(p.at![0]! + Math.cos(h) * lead * .5, p.at![2]! + Math.sin(h) * lead * .5, h, z.length * dm + lead, z.width * dm, p.mode !== "tram", true, spd);
           }
         }
         if (includeMoving && snapshot.cycleLinks) {
