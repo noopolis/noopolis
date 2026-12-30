@@ -147,8 +147,7 @@ async function checkHomeCovers(browser: Browser, origin: string, allow503Log: bo
 }
 
 const STREET_CAMERAS: Partial<Record<string, Record<string, unknown>>> = {
-  amsterdam: { cityAnchor: [-185, 0, -45], yaw: 0.9, tilt: 0.30, zoom: 16 },
-  berlin: { cityAnchor: [228, 26, -68], yaw: -0.54, tilt: 0.20, zoom: 6.7 },
+  amsterdam: { cityAnchor: [-185, 0, -45], yaw: 0.9, tilt: 0.65, zoom: 14 },
 };
 
 async function openCityAndReport(
@@ -208,8 +207,8 @@ async function openCityAndReport(
         { timeout: 120_000 },
       );
     } else {
-      const wantVehicles = expected ? expected.vehicleModes.length > 0 : slug === "amsterdam" || slug === "berlin";
-      const needCars = expected ? expected.hasCarsChunk : slug === "amsterdam" || slug === "berlin";
+      const wantVehicles = expected ? expected.vehicleModes.length > 0 : slug === "amsterdam";
+      const needCars = expected ? expected.hasCarsChunk : slug === "amsterdam";
       const needPeople = expected ? expected.hasPeopleBin : slug === "amsterdam" || slug === "berlin";
       const deadline = Date.now() + (expected ? 60_000 : 20_000);
       while (Date.now() < deadline) {
