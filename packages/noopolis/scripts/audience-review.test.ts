@@ -2,7 +2,7 @@ import { buildBehaviorTrace } from "@noopolis/model";
 import { expect, it } from "vitest";
 import { audienceOptions, audienceSheets, scoreAudience } from "./audience-review.ts";
 
-const sample = (name: string, model = "a", place = "road") => audienceOptions(buildBehaviorTrace({
+const sample = (name: string, model = "a", place = "road", lookback = 15) => audienceOptions(buildBehaviorTrace({
   simSecondsPerTick: 1, durationSec: 100, worldEvents: [
     { tick: 1, kind: "wake", agent: "b", text: "PRIVATE" },
     { tick: 2, kind: "phone", agent: "a", to: "b", text: "PRIVATE" },
@@ -12,7 +12,7 @@ const sample = (name: string, model = "a", place = "road") => audienceOptions(bu
         ...(band === "partial" && { text: "Hello ..." }) },
     ]),
   ],
-}), name, model);
+}), name, model, lookback);
 
 it("uses physical evidence and nearby talk with the same rows in both views, excluding other channels", () => {
   const { key, sheet } = audienceSheets(sample("one"), () => 0);
@@ -42,4 +42,16 @@ it("scores by case number, keeps disagreement separate and rejects missing or fa
   });
   for (const codes of ["PSU", "PSUX", "PSUUP"]) expect(() => scoreAudience(key, codes, "PSUU")).toThrow();
   expect(() => scoreAudience([...key].reverse(), "PSUU", "PSUU")).toThrow();
+});
+
+it("extends history while holding targets, matching and the following window fixed", () => {
+  const long = audienceSheets(sample("one", "a", "road", 90), () => 0);
+  const brief = audienceSheets(sample("one"), () => 0);
+  expect(long.key.map(e => e.id)).toEqual(brief.key.map(e => e.id));
+  const extended = long.sheet(false, false).trim().split("\n\n");
+  const local = brief.sheet(false, false).trim().split("\n\n");
+  expect(extended[0]).toEqual(local[0]);
+  expect(extended.at(-1)).toContain("Hello there 0");
+  expect(local.at(-1)).not.toContain("Hello there 0");
+  expect(() => sample("one", "a", "road", -1)).toThrow();
 });

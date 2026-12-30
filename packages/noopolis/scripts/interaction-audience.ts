@@ -7,17 +7,17 @@ import { readBehaviorRun } from "../server/headless-eval.ts";
 import { audienceOptions, audienceSheets, scoreAudience } from "./audience-review.ts";
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
-  out: { type: "string" }, score: { type: "string" }, first: { type: "string" }, second: { type: "string" },
+  "lookback-sec": { type: "string" }, out: { type: "string" }, score: { type: "string" }, first: { type: "string" }, second: { type: "string" },
 } });
 if (values.score || values.first || values.second) {
-  if (values.out || positionals.length || !values.score || !values.first || !values.second)
+  if (values["lookback-sec"] !== undefined || values.out || positionals.length || !values.score || !values.first || !values.second)
     throw Error("Usage: pnpm eval:audience --score KEY.json --first VOTES1 --second VOTES2");
   const key: unknown = JSON.parse(await readFile(values.score, "utf8"));
   console.log(JSON.stringify(scoreAudience(key, values.first, values.second)));
 } else {
   const sources = positionals.map(p => resolve(p));
   if (!values.out || sources.length < 2 || new Set(sources.map(s => basename(s))).size !== sources.length)
-    throw Error("Usage: pnpm eval:audience RUN RUN [RUN ...] --out NEW_DIRECTORY");
+    throw Error("Usage: pnpm eval:audience RUN RUN [RUN ...] --out NEW_DIRECTORY [--lookback-sec 15]");
   const pool = [], seen = new Set<string>();
   for (const source of sources) {
     const { trace, run, manifest } = await readBehaviorRun(source);
@@ -27,7 +27,7 @@ if (values.score || values.first || values.second) {
     const signature = createHash("sha256").update(JSON.stringify(trace.speech)).digest("hex");
     if (trace.speech.length && seen.has(signature)) throw Error("Repeated speech recording");
     seen.add(signature);
-    pool.push(...audienceOptions(trace, basename(source), m.model));
+    pool.push(...audienceOptions(trace, basename(source), m.model, Number(values["lookback-sec"] ?? 15)));
   }
   const { key, sheet } = audienceSheets(pool, n => randomInt(n));
   console.log(JSON.stringify({ eligible: pool.length, cases: key.length }));

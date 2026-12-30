@@ -13,7 +13,8 @@ function heard(line: Speech) {
 
 /** Keep the same local rows regardless of who heard the words. In particular,
  * a voice-only case must never get selected context from its hearing labels. */
-export function audienceOptions(trace: BehaviorTrace, source: string, model: string) {
+export function audienceOptions(trace: BehaviorTrace, source: string, model: string, lookbackSec = 15) {
+  if (!Number.isSafeInteger(lookbackSec) || lookbackSec < 0) throw Error("Expected a nonnegative number of whole seconds");
   const speech = trace.speech.filter(s => s.kind === "say");
   const activity = observableRows({ ...trace, speech: [], drafts: [], textPresentations: [],
     action: trace.action.filter(a => !["read", "say", "wait", "phone", "post"].includes(a.verb)) });
@@ -21,7 +22,7 @@ export function audienceOptions(trace: BehaviorTrace, source: string, model: str
     const band = normalSpeechHearing(s);
     if (!s.place || s.seq === undefined || !s.line || !s.words || !band || band === "unfinished" || band === "unknown") return [];
     const relevant = (id: string) => !!id && (s.agent === id || s.to === id);
-    const close = (t: number) => Math.abs(t - s.t) <= 15;
+    const close = (t: number) => t >= s.t - lookbackSec && t <= s.t + 15;
     const rows: Row[] = activity.filter(e => close(e.t) && (e.place === s.place || e.participants.some(relevant)))
       .map(e => ({ t: e.t, seq: e.seq, text: clean(e.text) }));
     for (const line of speech) {
@@ -31,7 +32,7 @@ export function audienceOptions(trace: BehaviorTrace, source: string, model: str
     }
     rows.sort((a, b) => a.t - b.t || a.seq - b.seq);
     return [{ source, model, agent: s.agent, place: s.place, clock: s.clock, id: s.line, seq: s.seq,
-      directed: !!s.to, words: s.words, band, rows }];
+      directed: !!s.to, words: s.words, band, rows, lookbackSec }];
   });
 }
 
@@ -58,7 +59,7 @@ export function audienceSheets(pool: Sample[], next: (n: number) => number) {
     shuffled.push(picked);
   }
   const key = shuffled.map(({ sample: s, group }, index) => ({ n: index + 1, group, source: s.source, id: s.id,
-    clock: s.clock, agent: s.agent, place: s.place, band: s.band, directed: s.directed, words: s.words }));
+    clock: s.clock, agent: s.agent, place: s.place, band: s.band, directed: s.directed, words: s.words, lookbackSec: s.lookbackSec }));
   function sheet(reverse: boolean, hearing: boolean) {
     const blocks = shuffled.map(({ sample }, i) => ["#" + (i + 1), ...sample.rows.map(r =>
       r.text + (hearing && r.label ? "\n      Hearing · " + r.label : ""))].join("\n"));
