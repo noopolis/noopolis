@@ -1,4 +1,4 @@
-import type { Object3D, RawShaderMaterial } from "three";
+import type { Mesh, Object3D, RawShaderMaterial } from "three";
 import { linenFrame, type OpenFlat, type PlacedFixture } from "../layout/index.ts";
 import type { BodyTraffic } from "./body-parts.ts";
 import { atCounter, cooking, taskAt, washing } from "./flat-hands.ts";
@@ -50,7 +50,7 @@ export class FlatTasks {
       const draw = item.character;
       if (!draw || !((item.roomLight ?? 0) & 4)) return item;
       const body = traffic.find(t => t.body?.id === draw.id)?.body;
-      const fitted: ResidentDraw = { ...draw, metre: unit / item.scale, prop: handProp(body?.rest, draw.held) };
+      const fitted: ResidentDraw = { ...draw, metre: unit / item.scale, prop: handProp(body?.rest) };
       if (draw.surfaces) fitted.surfaces = { ...draw.surfaces, floor: (floor - item.at[1]!) / item.scale };
       return { ...item, character: fitted };
     });
@@ -66,6 +66,15 @@ export class FlatTasks {
       if (!tools) this.tools.set(fixture, tools = new Tools(material));
       tools.show(list, fixture, hands.tools);
     }
+  }
+  warm(fixtures: readonly PlacedFixture[], material: RawShaderMaterial): Mesh | undefined {
+    const stove = fixtures.find(f => f.name === "cooker-60");
+    if (!stove) return;
+    let tools = this.tools.get(stove);
+    if (!tools) this.tools.set(stove, tools = new Tools(material));
+    const list: Object3D[] = [];
+    tools.show(list, stove, [{ name: "board", at: [-.585, .003, .168] }]);
+    return list[0] as Mesh | undefined;
   }
   dispose(): void { for (const tools of this.tools.values()) tools.dispose(); this.tools.clear();
     this.tending.clear(); this.working.clear(); }

@@ -19,7 +19,7 @@ export function tendBed(item: TrafficItem, state: LinenState, seconds: number): 
   pose.pelvis[0] = -.49 * lower;
   pose.chest[0] = -.62 * lower;
   pose.head[0] = -.21;
-  pose.root[1] = -.043 * lower;
+  pose.root[1] = -.018 * lower;
   const goals = [-1, 1].map((side): Triple => {
     const brush = .022 * Math.sin(2.4 * seconds + side * .6);
     const depth = take ? .72 : .85 - .35 * t - .2 * pat + brush;

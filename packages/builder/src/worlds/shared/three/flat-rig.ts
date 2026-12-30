@@ -18,6 +18,31 @@ const axes = ({ right, up, forward }: PartFrame) => new Quaternion().setFromRota
 const aim = (a: Vector3, b: Vector3, from: Vector3, to: Vector3): Quaternion =>
   new Quaternion().setFromUnitVectors(b.clone().sub(a).normalize(), to.clone().sub(from).normalize());
 
+function alignFrame(fromAxis: Vector3, fromNormal: Vector3, toAxis: Vector3, toNormal: Vector3): Quaternion {
+  const basis = (axis: Vector3, normal: Vector3) => {
+    const u = axis.clone().normalize();
+    const n = normal.clone().addScaledVector(u, -normal.dot(u));
+    if (n.lengthSq() < 1e-8) n.set(Math.abs(u.y) < .9 ? 0 : 1, Math.abs(u.y) < .9 ? 1 : 0, 0).addScaledVector(u, -u.y);
+    n.normalize();
+    return new Matrix4().makeBasis(u, n, u.clone().cross(n));
+  };
+  return new Quaternion().setFromRotationMatrix(basis(toAxis, toNormal).multiply(basis(fromAxis, fromNormal).transpose()));
+}
+
+function solveArm(s: Vector3, w: Vector3, l1: number, l2: number, pole: Vector3): Vector3 {
+  const dir = w.clone().sub(s), raw = dir.length();
+  const d = Math.max(Math.abs(l1 - l2) + 1e-4, Math.min(l1 + l2 - 1e-4, raw));
+  if (raw > 1e-6) dir.divideScalar(raw); else dir.set(0, -1, 0);
+  if (Math.abs(raw - d) > 1e-6) w.copy(s).addScaledVector(dir, d);
+  const along = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+  const height = Math.sqrt(Math.max(0, l1 * l1 - along * along));
+  const bend = pole.clone().addScaledVector(dir, -pole.dot(dir));
+  if (bend.lengthSq() < 1e-6) bend.set(0, -1, 0).addScaledVector(dir, dir.y);
+  return s.clone().addScaledVector(dir, along).addScaledVector(bend.normalize(), height);
+}
+
+const xAxis = new Vector3(1, 0, 0), yAxis = new Vector3(0, 1, 0);
+
 const joint = (x: number, y: number, z: number) => new Vector3(x, y, z);
 const small = {
   hip: joint(.10, .85, -.008), waist: joint(0, 1.095, -.014), neck: joint(0, 1.395, -.027),
@@ -130,6 +155,41 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
     hips.y += bind.hip.y - .45 / scale;
   }
   const place = (p: Vector3, pivot: Vector3, turn: Quaternion, at: Vector3) => p.clone().sub(pivot).applyQuaternion(turn).add(at);
+  if (draw.held && targets.kind !== "seated" && !draw.sleep) {
+    // Move the torso and hips so both true-length arms reach standing chores with a natural bend.
+    const l1 = bind.shoulder.distanceTo(bind.elbow), l2 = bind.elbow.distanceTo(bind.wrist);
+    const maxReach = (l1 + l2) * .955;
+    const goalW = [point(targets.arms[0].end), point(targets.arms[1].end)] as const;
+    const midX = (goalW[0].x + goalW[1].x) * .5, midZ = Math.max(.15, (goalW[0].z + goalW[1].z) * .5);
+    const yawMax = Math.max(-.48, Math.min(.48, Math.atan2(midX, midZ) * .72));
+    const baseHips = hips.clone(), basePelvis = pelvis.clone(), baseChest = chest.clone(), baseHead = head.clone();
+    const applyLean = (bend: number): number => {
+      const dp = bend * .74, dc = bend * .44, dy = bend * .025, dz = bend * .10;
+      const yaw = yawMax * Math.min(1, .35 + bend * .85);
+      hips.copy(baseHips).add(joint(0, -dy, -dz));
+      pelvis.copy(basePelvis).premultiply(new Quaternion().setFromAxisAngle(xAxis, dp))
+        .premultiply(new Quaternion().setFromAxisAngle(yAxis, yaw * .3));
+      chest.copy(baseChest).premultiply(new Quaternion().setFromAxisAngle(xAxis, dp + dc))
+        .premultiply(new Quaternion().setFromAxisAngle(yAxis, yaw));
+      head.copy(baseHead).premultiply(new Quaternion().setFromAxisAngle(xAxis, .38 * (dp + dc)))
+        .premultiply(new Quaternion().setFromAxisAngle(yAxis, yaw * .75));
+      const w0 = place(bind.waist, root, pelvis, hips);
+      let worst = 0;
+      for (const i of [0, 1] as const) {
+        const s0 = place(joint((i ? -1 : 1) * bind.shoulder.x, bind.shoulder.y, bind.shoulder.z), bind.waist, chest, w0);
+        worst = Math.max(worst, s0.distanceTo(goalW[i]));
+      }
+      return worst;
+    };
+    if (applyLean(0) > maxReach) {
+      let lo = 0, hi = 1;
+      for (let step = 0; step < 10; step++) {
+        const mid = (lo + hi) * .5;
+        if (applyLean(mid) <= maxReach) hi = mid; else lo = mid;
+      }
+      applyLean(hi);
+    }
+  }
   const waist = place(bind.waist, root, pelvis, hips), neck = place(bind.neck, bind.waist, chest, waist);
   if (draw.sleep) neck.y += (taller ? -.036 : .028) * (1 - smooth(.08, .35, draw.sleep.exit));
   put(dst, 0, 0, pelvis, root, hips);
@@ -155,8 +215,9 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
     if (draw.sleep) {
       const rest = 1 - smooth(.08, .55, draw.sleep.exit);
       e.z -= .145 * rest;
-      w.z -= .174 * rest;
-      tip.z -= .174 * rest;
+      const extend = (taller ? .20 : .13) * rest;
+      w.z -= (.174 * rest + extend);
+      tip.z -= (.174 * rest + extend);
       const roll = Math.abs(draw.sleep.roll) * rest;
       k.y += .043 * roll + (taller ? .009 * rest : 0);
       const swing = smooth(.32, .405, draw.sleep.exit) - smooth(.46, .52, draw.sleep.exit);
@@ -178,28 +239,44 @@ export function poseResident(dst: Int16Array, draw: ResidentDraw, taller: boolea
       const axis = joint(-sign * (keys ? .25 : .4), keys ? -.34 : .05, 1).normalize();
       w.copy(contact).addScaledVector(axis, keys ? -.119 : -.091);
       tip.copy(w).add(axis);
-      e.copy(s).lerp(w, .48).add(joint(.078 * sign, -.118, -.116));
     } else if (targets.kind === "seated" && !leaving) {
       // Unoccupied hands rest on the thighs, above the edge of the chair.
       w.copy(h).add(joint(.024 * sign, .15, .108));
       tip.copy(w).add(joint(-.035 * sign, -.048, .128));
-      e.copy(s).lerp(w, .6).add(joint(.075 * sign, -.097, -.127));
     } else if (!draw.held && targets.kind !== "seated") {
       const lift = bind.hip.y - .45 / scale;
       e.y += lift;
       w.y += lift;
       tip.y += lift;
     }
-    const upper = aim(shoulder, elbow, s, e), lower = aim(elbow, wrist, e, w);
+    const l1 = shoulder.distanceTo(elbow), l2 = elbow.distanceTo(wrist);
+    const roll = draw.sleep ? Math.abs(draw.sleep.roll) : 0;
+    const pole = draw.sleep ? joint(sign * (1 - .55 * roll), .18 * roll - .08 * (1 - roll), 0)
+      : draw.held && targets.kind !== "seated" ? joint(sign * .55, -.55, -.65)
+      : targets.kind === "seated" ? joint(sign * .45, -.70, -.55)
+      : joint(sign * .35, -.60, -.70).applyQuaternion(chest);
+    const wBefore = w.clone();
+    e.copy(solveArm(s, w, l1, l2, pole));
+    tip.add(w).sub(wBefore);
+    const bindUpper = elbow.clone().sub(shoulder), bindLower = wrist.clone().sub(elbow);
+    const bindHinge = bindUpper.clone().cross(bindLower).normalize();
+    const posedUpper = e.clone().sub(s), posedLower = w.clone().sub(e);
+    const posedHinge = posedUpper.clone().cross(posedLower);
+    if (posedHinge.lengthSq() < 1e-6) posedHinge.copy(posedUpper).cross(pole);
+    posedHinge.normalize();
+    const upper = alignFrame(bindUpper, bindHinge, posedUpper, posedHinge);
+    const lower = alignFrame(bindLower, bindHinge, posedLower, posedHinge);
     const knuckles = taller ? joint(sign * .091, -.083, .058) : joint(sign * .055, -.095, .071);
-    const fingers = aim(wrist, wrist.clone().add(knuckles), w, tip);
+    const posedHand = tip.clone().sub(w).normalize();
+    const fingers = new Quaternion().setFromUnitVectors(knuckles.clone().normalize().applyQuaternion(lower), posedHand).multiply(lower);
     const palm = targets.palms?.[i];
     if (palm) {
-      const axis = point(arm.tip).sub(w).normalize();
+      const axis = posedHand;
       const plane = (n: Vector3) => n.addScaledVector(axis, -axis.dot(n)).normalize();
       const facing = plane(joint(-sign, -.32, .14).applyQuaternion(fingers)), normal = plane(toBody(palm));
       const twist = Math.atan2(axis.dot(facing.clone().cross(normal)), facing.dot(normal));
       fingers.premultiply(new Quaternion().setFromAxisAngle(axis, twist));
+      lower.premultiply(new Quaternion().setFromAxisAngle(posedLower.clone().normalize(), twist * .6));
     }
     put(dst, a, a, chest, bind.waist, waist);
     put(dst, a + 1, a + 1, upper, shoulder, s);

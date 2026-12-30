@@ -147,7 +147,7 @@ export class Fittings {
       add(name, draw, rise, length, right, front, true);
     if (f.name === "basin") {
       add("sink", washstand);
-      if (on && t % 18 > 3 && t % 18 < 12.5) {
+      if (on && t % 18 > 3.1 && t % 18 < 12.5) {
         flow("water", runningWater);
         flow("drops", drops, -.018 - .066 * ((t * 6) % 1) ** 2);
       }
@@ -162,6 +162,19 @@ export class Fittings {
       add("pane/" + on, () => ovenPane(f, on));
       add("knobs/" + on, () => stoveControls(on));
     }
+  }
+  warm(fixtures: readonly PlacedFixture[], material: RawShaderMaterial): Mesh[] {
+    const out: Mesh[] = [], list: Object3D[] = [];
+    for (const f of fixtures) {
+      if (!f.id || (f.name !== "cooker-60" && f.name !== "basin" && f.name !== "sink-60")) continue;
+      this.emit(list, f, f.name === "basin", 6, material);
+    }
+    const seen = new Set<RawShaderMaterial>();
+    for (const obj of list) {
+      const mesh = obj as Mesh, mat = mesh.material as RawShaderMaterial;
+      if (!seen.has(mat)) { seen.add(mat); out.push(mesh); }
+    }
+    return out;
   }
   dispose(): void {
     for (const m of this.models.values()) m.geometry.dispose();

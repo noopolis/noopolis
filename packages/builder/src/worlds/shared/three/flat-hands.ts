@@ -55,15 +55,16 @@ export function washing(seconds: number, dishes: boolean): Hands {
       right: [sponge[0], sponge[1] + .022, sponge[2]], tools: [
         { name: "dish", at: centre, roll: -.25 }, { name: "sponge", at: sponge }] };
   }
-  const soap = pulse(t, 0, .9, 2.45, 3.3), dry = pulse(t, 12, 13.16, 16.9, 18);
+  const soap = pulse(t, 0, .7, 2.0, 2.55), tap = pulse(t, 2.25, 2.75, 3.2, 3.65), dry = pulse(t, 12, 13.16, 16.9, 18);
   const pressure = .016 * soap * Math.max(0, Math.sin(t * 5));
   const hand: Triple = [0, .031, -.039];
-  const left = move(move([-.004, .022, hand[2] + .012 * rub], [-.10, .043, -.053], soap), [.164, .055, .086 + .015 * rub], dry);
-  const right = move(move([.004, .041, hand[2] - .012 * rub], [-.142, .111 - pressure, -.045], soap), [.204, .081, .09], dry);
+  const left = move(move([-.004, .022, hand[2] + .012 * rub], [-.10, .043, -.053], soap), [.156, .055, .086 + .015 * rub], dry);
+  const washRight = move(move([.004, .041, hand[2] - .012 * rub], [-.142, .111 - pressure, -.045], soap), [0, .122, -.133], tap);
+  const right = move(washRight, [.196, .081, .09], dry);
   const tools: Placement[] = [{ name: "soap", at: [-.163, .004, -.048] },
-    { name: "towel", at: [.196, .013 + .04 * dry, .086], tilt: .21 * dry * rub },
+    { name: "towel", at: [.188, .013 + .04 * dry, .086], tilt: .21 * dry * rub },
     { name: "pump", at: [-.163, .004 - pressure, -.048] }];
-  return { act: soap > .4 ? "soap" : dry > .4 ? "dry" : t < 9 ? "rub" : "rinse", at: [0, 0, .35], left, right, tools };
+  return { act: soap > .4 ? "soap" : dry > .4 ? "dry" : t < 9 ? "rub" : "rinse", at: [0, 0, .365], left, right, tools };
 }
 
 export function taskAt(rest?: RestTag): PlacedFixture["name"] | undefined {
@@ -86,13 +87,13 @@ export function atCounter(item: TrafficItem, fixture: PlacedFixture, hands: Hand
   const pose = restPose(draw.rest), base = top.point(hands.at);
   base[1] = fixture.at[1]!;
   const sink = fixture.name !== "cooker-60";
-  pose.pelvis[0] = sink ? -.28 : -.15;
-  pose.chest[0] = sink ? -.39 : -.26;
-  pose.head[0] = -.42;
+  pose.pelvis[0] = sink ? -.36 : -.26;
+  pose.chest[0] = sink ? -.32 : -.24;
+  pose.head[0] = -.24;
   const goals = [hands.left, hands.right].map(([x, h, z]): Triple =>
     [(front - z) * ratio, top.height / item.scale + h * ratio, (x - offset) * ratio]);
   const result = withHands({ ...item, at: base, turn: [top.c, top.s] }, pose, goals);
-  if (hands.act === "rub" || hands.act === "rinse") result.character!.targets!.palms = [[0, 1, 0], [0, -1, 0]];
+  if ((hands.act === "rub" || hands.act === "rinse") && hands.right[1] < .07) result.character!.targets!.palms = [[0, 1, 0], [0, -1, 0]];
   return result;
 }
 
@@ -108,6 +109,7 @@ export function withHands(item: TrafficItem, pose: BodyPose, goals: readonly Tri
   const targets = rigTargets(rest, skin);
   for (const i of [0, 1] as const) {
     const arm = targets.arms[i], goal = goals[i]!;
+    arm.end = [...pose.hands[i]!.at];
     arm.tip = move(arm.end, goal, 1.37);
   }
   return { ...item, pose: skin, character: { ...draw, pose: skin, targets, held: [true, true] } };

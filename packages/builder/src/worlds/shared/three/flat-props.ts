@@ -5,13 +5,13 @@ import { Pieces } from "./flat-utensils.ts";
 
 export type HandProp = "book" | "phone" | "controller" | "laptop" | "lamp" | "fork";
 
-export function handProp(rest: RestTag | undefined, held?: readonly boolean[]): HandProp | undefined {
+export function handProp(rest: RestTag | undefined): HandProp | undefined {
   if (rest?.act === "read") return "book";
   if (rest?.act === "game") return "controller";
   if (rest?.act === "scroll" || rest?.act === "call" || rest?.act === "meme") return "phone";
   if (rest?.act === "tinker") return "lamp";
   if (rest?.kind === "desk") return "laptop";
-  if (rest?.kind === "table" && held?.[1]) return "fork";
+  if (rest?.kind === "table") return "fork";
 }
 
 // In metres, +x towards the right hand, +z forward. The same transform places
