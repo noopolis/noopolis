@@ -99,7 +99,8 @@ vec3 foliageColour(vec4 picture,vec3 paint,vec3 fresh,vec4 mask,vec3 flat_){
   n=normalize(n+(wood ? 1. : 1.25)*(lean.x*side+lean.y*up));
   float d=dot(n,sunDir), sky=wood ? .62 : mask.z<.5 ? .8 : (.43+1.55*crown.y*crown.y+.75*crown.y)*(.78+.34*n.y), left=wood ? 1. : crown.x;
   bool twig=mask.z<.5;
-  vec3 ink=wood || twig ? mix(dot(paint,vec3(.3,.59,.11))*vec3(.98,1.,.9),paint,.5-.3*paleBark(paint))*(wood ? .95*tone : .75) : leafInk(paint)*tone;
+  // A tree with white bark still has dark twigs.
+  vec3 ink=wood || twig ? mix(dot(paint,vec3(.3,.59,.11))*vec3(.98,1.,.9),paint,.5-.3*paleBark(paint))*(wood ? .95*tone : .75-.52*paleBark(paint)) : leafInk(paint)*tone;
   if(!wood && !twig) ink*=1.+vec3(.1,.03,-.06)*lean.x+.1*lean.y;
   if(nightGlow>.5) return sunShadeWithN(ink*sky,max(d,0.)*left,1.,n);
   // The sky's light in a crown has passed other leaves: it is green by then.

@@ -42,11 +42,16 @@ export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, sl
       fridge(sink, left + .35, back + .06, .7, 1.7, .7);
       kitchenRun(sink, { x: left + .8 + length / 2, back: back + .06, length, sink: true, hob: true, carcass: "#85a39a", worktop: "#eddfc5" });
       const z = area.d / 2 - .72;
+      sink.figure("galley/table");
       table(sink, 0, z, .84, .85, .77, "#bc936c");
+      sink.figure("galley/setting");
       tableThings(sink, 0, z, .77, slot.index);
+      sink.figure(null);
       return [-1, 1].map(side => {
         const seat = side * .72, facing = side > 0 ? Math.PI : 0;
+        sink.figure("galley/chairs");
         diningChair(sink, seat, z, facing, "#7a5236", "#b5875b");
+        sink.figure(null);
         return homeSeat(seat, .52, z, facing, .22, seat, { kind: "table" });
       });
     // Step straight into the clear centre aisle between the counter and the dining table.
@@ -55,9 +60,11 @@ export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, sl
   }
   if (slot.balcony && room.type === "living" && w >= 6) {
     const x = -.5, z = -.16, aisleX = x + .8;
+    m.figure("lounge/sofa");
     const homePlaces = sofa(m, x, z, 1.95, .54, 0).map(p => ({
       ...p, aisleX, approach: [[aisleX, FLOOR, p.at[2]] as Point3],
     }));
+    m.figure(null);
     rug(m, x + 1, z, 1.85, 2.15, "#91aaa0");
     table(m, x + 1.65, z, .54, .98, .44, "#aa855f");
     books(m, x + 1.5, x + 1.72, .44, z - .18, .2, .05, 2);
@@ -146,7 +153,7 @@ function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: 
     }
   }
   // The kit's bed carries its own bedding; the pillows' places still come from the bedding's measures.
-  const kitted = kitBed(m, x, z, frame, 2.29, modernBedding.mattress, quilt);
+  const kitted = kitBed(m, x, z, frame, 2.29, modernBedding.mattress, quilt, (room.sleepers ?? room.people)[0]?.id);
   if (!balcony) kitAt(m, "curtains", x, back + .055, Math.PI / 2, { scale: [Math.min(1, frame / 1.6), .84, 1] }, 1.07);
   if (!kitted) {
     legs(m, x, z, frame, 2.29, .14, .09, .07, "#7d5a44", .02);

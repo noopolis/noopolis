@@ -5,13 +5,12 @@ import { loadPeopleFile } from "#library-people";
 import type { AxisView } from "../axis-camera.ts";
 import { makeDepthMaterial, type ShadowCaster } from "../sun-shadow-pass.ts";
 import { fileOf, nearChild } from "./child.ts";
-import type { Choice } from "./choice.ts";
 import type { Shown } from "./figure.ts";
-import type { Figure } from "./frame.ts";
+import type { Choice, Figure } from "./frame.ts";
 import { readNear, type NearBody } from "./pack.ts";
 import { Rows } from "./rows.ts";
 import { crowdFragment, crowdVertex, shadowVertex } from "./shader.ts";
-import { openFolds, pictureOf, textureBytes, type PictureReader } from "./textures.ts";
+import { openFolds, pictureOf, pictureReader, textureBytes, type PictureReader } from "./textures.ts";
 
 /** How many files are held, and how many people stand near at once. */
 export const HELD = 8, MOST_NEAR = 14;
@@ -55,10 +54,13 @@ export class NearPeople {
   private readonly reader: PictureReader; private readonly joints: readonly string[];
   private readonly pixel = { value: .001 };
   private readonly asked = new Set<string>();
+  private readonly held: number; private readonly most: number;
   private loading = false; private gone = false; private drawn = 0;
 
-  constructor(motionMap: IUniform, city: Readonly<Record<string, IUniform>>, build: (object: Object3D) => Promise<unknown>, reader: PictureReader, joints: readonly string[]) {
-    this.joints = joints; this.uniforms = { ...city, motionMap, strandPixel: this.pixel }; this.build = build; this.reader = reader;
+  constructor(motionMap: IUniform, city: Readonly<Record<string, IUniform>>, build: (object: Object3D) => Promise<unknown>, reader: PictureReader, joints: readonly string[],
+    [held, most]: readonly [number, number] = [HELD, MOST_NEAR]) {
+    this.joints = joints; this.held = held; this.most = most;
+    this.uniforms = { ...city, motionMap, strandPixel: this.pixel }; this.build = build; this.reader = reader;
   }
 
   begin(view: AxisView): void {
@@ -70,7 +72,7 @@ export class NearPeople {
   /** Puts somebody near on their own body; false while its file is not in. Call it for the nearest first. */
   add(f: Figure, c: Choice, size: number, now: Shown, before: Shown, left: number): boolean {
     const { id } = c.person;
-    if (!this.asked.has(id) && this.asked.size >= HELD || this.drawn >= MOST_NEAR) return false;
+    if (!this.asked.has(id) && this.asked.size >= this.held || this.drawn >= this.most) return false;
     this.asked.add(id);
     const body = this.bodies.get(id);
     if (body) body.worn = performance.now();
@@ -95,7 +97,7 @@ export class NearPeople {
     try {
       const bytes = await loadPeopleFile(fileOf(id)), body = bytes && nearChild(id, await readNear(bytes), this.joints);
       if (this.gone) return;
-      for (const old of this.bodies.keys()) if (this.bodies.size >= HELD && !this.asked.has(old)) this.drop(old);
+      for (const old of this.bodies.keys()) if (this.bodies.size >= this.held && !this.asked.has(old)) this.drop(old);
       const made = body ? new Body(body, this.uniforms, this.reader) : null;
       if (made) await this.build(made.rows.mesh);
       if (this.gone) made?.dispose(); else this.bodies.set(id, made);
@@ -103,6 +105,26 @@ export class NearPeople {
   }
 
   private drop(id: string): void { this.bodies.get(id)?.dispose(); this.bodies.delete(id); }
+  /** Is a file of somebody near still on its way? Then the next picture will differ, also while nobody moves. */
+  waiting(): boolean { return this.loading || [...this.asked].some((id) => { const body = this.bodies.get(id); return body === undefined || body?.ready() === false; }); }
   bytes(): number { let all = 0; for (const body of this.bodies.values()) all += body?.bytes() ?? 0; return all; }
   dispose(): void { this.gone = true; for (const body of this.bodies.values()) body?.dispose(); this.bodies.clear(); }
+}
+
+const readers = new WeakMap<import("three").WebGLRenderer, { reader: PictureReader; refs: number }>();
+
+// A named person at home already has a skeleton pose. Only their individual file is needed.
+export async function residentBody(id: string, uniforms: Record<string, IUniform>, renderer: import("three").WebGLRenderer) {
+  const bytes = await loadPeopleFile(id);
+  if (!bytes) return;
+  const data = await readNear(bytes);
+  let shared = readers.get(renderer);
+  if (!shared) readers.set(renderer, shared = { reader: pictureReader(renderer), refs: 0 });
+  shared.refs++;
+  const body = new Body(data, uniforms, shared.reader);
+  return { rows: body.rows, ready: () => body.ready(), bytes: () => body.bytes(),
+    dispose() {
+      body.dispose();
+      if (!--shared.refs) { shared.reader.dispose(); readers.delete(renderer); }
+    } };
 }

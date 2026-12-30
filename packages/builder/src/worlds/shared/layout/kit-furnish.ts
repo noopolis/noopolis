@@ -132,9 +132,9 @@ export function kitDesk(m: MeshSink, x: number, z: number, w: number, top: numbe
 }
 
 /** A bed whose mattress tops out at `mattress`, `frame` wide and `length` long, its quilt in `quilt`. */
-export const kitBed = (m: MeshSink, x: number, z: number, frame: number, length: number, mattress: number, quilt: string): boolean => {
+export const kitBed = (m: MeshSink, x: number, z: number, frame: number, length: number, mattress: number, quilt: string, sleeper?: string): boolean => {
   const [bw = 1.68, , bd = 2.12] = size("bed");
-  return kitAt(m, "bed", x, z, UP, { scale: [frame / bw, (mattress - FLOOR) / .52, length / bd], colors: { duvet: quilt } });
+  return kitAt(m, "bed", x, z, UP, { scale: [frame / bw, (mattress - FLOOR) / .52, length / bd], colors: { duvet: quilt }, ...(sleeper && { bedding: sleeper }) });
 };
 
 /** A chair at a table, its seat at `top`. */

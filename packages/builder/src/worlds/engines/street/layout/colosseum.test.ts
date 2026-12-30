@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { citySolids, WAYS } from "../../../shared/layout/index.ts";
 import { awningForSun, awningHides, FURLED, REACH, SPREAD, STRIPS } from "./colosseum-awning.ts";
 import { drawColosseumCavea } from "./colosseum-cavea.ts";
-import { colosseumPeople, colosseumSeating, LONGEST, wayIn, wayOfSeat } from "./colosseum-crowd.ts";
+import { colosseumArrivals, colosseumPeople, colosseumSeating, LONGEST, wayIn, wayOfSeat } from "./colosseum-crowd.ts";
 import { drawColosseumFoot, drawColosseumOutside, PAVING } from "./colosseum-outside.ts";
 import { BAYS, colosseumSite, cuttingAt, cuttingBay, cuttingEnd, CUT_ROWS, EMPEROR_SIDE, ENTRY_BAYS, GATE, gateNumber, HALF_A, HALF_B, RANKS, SEAT_DOORS, STOREYS, TOP } from "./colosseum-plan.ts";
 import { STATUE_PLACES } from "./colosseum-statues.ts";
@@ -78,9 +78,9 @@ describe("the measured body", () => {
 });
 
 describe("the ways of the people", () => {
-  const seats = colosseumSeating(map, b), some = seats.filter((_, i) => i % 13 === 0);
+  const seats = colosseumSeating(map, b), few = seats.filter((s) => s.few), some = seats.filter((_, i) => i % 13 === 0);
   it("lead from the square through a numbered arch and a door between the rows to the seat", () => {
-    expect(seats.length).toBeGreaterThan(6000); expect(seats.length).toBeLessThan(9000);
+    expect(few.length).toBeGreaterThan(6000); expect(few.length).toBeLessThan(10_500);
     for (const seat of some) {
       const { legs, length } = wayOfSeat(site, seat), [out, hidden, inside] = legs, end = inside!.points.at(-1)!, door = seat.door;
       expect(length * M).toBeLessThan(LONGEST);
@@ -106,9 +106,15 @@ describe("the ways of the people", () => {
   });
   it("fill the house in the morning and empty it before dusk", () => {
     const count = (minute: number): number => { let n = 0; colosseumPeople(map, b, minute, () => { n++; }); return n; };
-    expect(count(ROME_SHOW.open - 5)).toBe(0); expect(count(ROME_SHOW.full + 1)).toBe(seats.length); expect(count(12 * 60)).toBe(seats.length);
+    expect(count(ROME_SHOW.open - 5)).toBe(0); expect(count(ROME_SHOW.full + 1)).toBe(few.length); expect(count(12 * 60)).toBe(few.length);
     expect(count(ROME_SHOW.end + 5)).toBe(0);
-    expect(count(8 * 60)).toBeGreaterThan(seats.length * .3); expect(count(8 * 60)).toBeLessThan(seats.length * .8);
+    expect(count(8 * 60)).toBeGreaterThan(few.length * .3); expect(count(8 * 60)).toBeLessThan(few.length * .8);
+  });
+  it("take in the whole house, as those of the old figures", () => {
+    const there = new Uint8Array(seats.length), count = (minute: number): readonly [number, number] => { let walks = 0; colosseumArrivals(map, b, minute, there, () => { walks++; }); return [there.reduce((n, v) => n + v, 0), walks]; };
+    expect(count(12 * 60)).toEqual([seats.length, 0]); expect(count(ROME_SHOW.open - 5)).toEqual([0, 0]);
+    const [sit, walk] = count(8 * 60);
+    expect(sit).toBeGreaterThan(seats.length * .3); expect(sit).toBeLessThan(seats.length * .8); expect(walk).toBeGreaterThan(50); expect(walk).toBeLessThan(900);
   });
 });
 

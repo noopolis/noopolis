@@ -32,8 +32,9 @@ export function bedMotion(cover: BedCover, id: string, minute: number, exit = 0)
 
 // The walker stops just outside the edge. A wall-side sleeper uses the foot of the bed.
 export function bedside(c: BedCover, scale: number): Triple {
-  return c.edge ? [-.32 * scale, -c.height, c.edge * (c.width / 2 + .145 * scale) - c.offset]
-    : [robotPillowOffset * scale - c.length - .145 * scale, -c.height, 0];
+  const space = (c.clearance ?? .145) * scale;
+  return c.edge ? [-.32 * scale, -c.height, c.edge * (c.width / 2 + space) - c.offset]
+    : [robotPillowOffset * scale - c.length - space, -c.height, 0];
 }
 
 export function sleeperMatrices(skin: MeshSkin, motion: BedMotion, scale: number, time: number, berthScale = scale): Float32Array {

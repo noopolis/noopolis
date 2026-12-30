@@ -80,10 +80,11 @@ class LazyRoofPhotos {
   bodyFade(): number { return this.surface?.bodyFade() ?? 0; }
   bodies(): readonly BufferGeometry[] { return this.surface?.bodies() ?? EMPTY_BODIES; }
   pending(): boolean { return this.loading || !!this.surface?.pending(); }
+  active(frame: SceneFrame, look: RenderLook): boolean { return !this.failed && !this.disposed && look === "detailed" && !phoneTier() && qualityProfile().tier !== "low" && !!frame.backdrop?.roofPhotos; }
 
   update(frame: SceneFrame, look: RenderLook, renderer: WebGLRenderer): void {
     if (this.surface) { this.surface.update(frame, look, renderer); return; }
-    if (this.loading || this.failed || this.disposed || look !== "detailed" || phoneTier() || qualityProfile().tier === "low" || !frame.backdrop?.roofPhotos) return;
+    if (this.loading || !this.active(frame, look)) return;
     this.loading = true;
     void import("./roof-photos.ts")
       .then(({ RoofPhotoSurface }) => {
