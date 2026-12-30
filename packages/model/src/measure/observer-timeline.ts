@@ -26,6 +26,7 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
   const index = new Map(cast.map((name, i) => [name, i]));
   const minutes = audit.minutes.map(m => ({
     ...m, clock: formatClock(start + m.fromSec), actors: cast.map(actorMinute), events: [] as PublicEvent[],
+    pantryConflicts: [] as { clock: string; agent: string; explanation: string }[],
     bodyConflicts: [] as { clock: string; agent: string; explanation: string }[],
   }));
   const minute = (time: number) => Math.floor((time - start) / 60);
@@ -80,6 +81,9 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
   }
   for (const issue of [...audit.embodiment.errors].sort((a, b) => a.t - b.t)) {
     minutes[minute(issue.t)]?.bodyConflicts.push({ clock: issue.clock, agent: issue.agent, explanation: issue.summary });
+  }
+  for (const issue of audit.storage.errors) {
+    minutes[minute(issue.t)]?.pantryConflicts.push({ clock: issue.clock, agent: issue.agent, explanation: issue.summary });
   }
   const complete = minutes.filter(m => m.seconds > 0 && cast.length && m.actors.every(p => p.observed === m.seconds));
   const longWindows = c.questionWindows.filter(w => w.afterOnsetSec > 30);
@@ -210,7 +214,8 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
     })),
     ...audit.storage.rows.map(r => pair({ earlier: r.t, t: r.t },
       r.agent + " unpacking · " + r.status + " · packages " + r.unpackedUnits + ", inventory added " + r.pantryUnits
-      + (r.expectedUnits === null ? "" : " of " + r.expectedUnits + " expected units"))),
+      + (r.expectedUnits === null ? "" : " of " + r.expectedUnits + " expected units")
+      + r.conversions.filter(c => c.expected !== c.credited).map(c => " · " + c.label + " " + c.credited + "/" + c.expected).join(""))),
     ...c.noWords.map(r => pair({ earlier: r.t, t: r.t }, r.agent + (r.faint ? " heard faintly by " + r.faint + ", no words" : " no recorded listener"))),
     ...longWindows.flatMap(w => {
       const related = [];
@@ -300,7 +305,9 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
       + r.prompts + " prompts, " + r.speech + " spoken starts by these two during overlap")),
     ...review.taskRepetition.routines.flatMap(r => r.next ? [pair(r.next,
       r.agent + " restarted " + r.activity + " " + r.next.afterSec + "s after completion · " + r.next.status
-      + (r.next.foodOrDrink ? " · intervening food or drink command" : ""))] : []),
+      + (r.next.foodOrDrink ? " · intervening food or drink command" : "")
+      + (r.next.completionInPrompt === null ? " · prompt unknown" : r.next.completionInPrompt ? " · completion in prompt" : " · completion absent from prompt")
+      + " · " + (r.prompts.notices + r.prompts.reminders) + "/" + r.prompts.recorded + " recorded prompts with cue")] : []),
     ...review.taskRepetition.restarts.map(r => pair(r, r.agent + (r.linked ? " resumed " : " restarted ") + r.label + " after " + r.spentSec + "s of work and a " + r.breakSec + "s break")),
     ...review.taskRepetition.series.map(r => pair(r, r.agent + " began " + r.label + " " + r.starts + " times · start gaps " + r.startIntervals.join(", ") + "s")),
     ...review.interfaceSpeech.map(r => pair(r, r.agent + " mentioned a control after a refusal")),

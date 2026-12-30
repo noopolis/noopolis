@@ -11,6 +11,8 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     `Checks ${ev.packId} ${ev.failedGates.length ? "FAIL" : report.missingEvidence.length ? "INCOMPLETE" : ev.passed ? "PASS" : "FAIL"} (${ev.coverage.checkedRules}/${ev.coverage.totalRules} observed) | judge ${report.judgeStatus}${ev.failedGates.length ? " [gates: " + ev.failedGates.join(", ") + "]" : ""}`,
     ...(report.run.integrity === "unverified" ? ["  No recording checksums available. Observation files unverified."] : []),
     ...(report.missingEvidence.length ? ["  Missing evidence — " + report.missingEvidence.join(", ")] : []),
+    ...[...embodiment.errors, ...storage.errors].sort((a, b) => a.t - b.t).slice(0, 5).map(e =>
+      `  Conflict · ${e.clock} ${e.agent} at ${e.place} · ${e.summary}`),
     `  Same-room speaker changes ${onset.samples}, onset p50/p95 ${onset.p50 ?? "—"}/${onset.p95 ?? "—"}s, ties ${onset.tied}, measured end-to-start gaps ${conversation.signedGapSec.samples}`,
     `  Speaker changes after hearing the previous line in this prompt ${conversation.promptLinkedOnsetSec.samples}, p50/p95 ${conversation.promptLinkedOnsetSec.p50 ?? "—"}/${conversation.promptLinkedOnsetSec.p95 ?? "—"}s`,
     `  Reciprocal turns within 30s needing over 240 wpm to finish before the next onset ${conversation.reciprocal.wouldExceed240.length}/${conversation.reciprocal.samples} (overlap possible)`,
@@ -100,6 +102,11 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     ...review.repeatedPreparation.slice(0, 3).map(r => `    ${r.clock} ${r.agent} completed ${r.label} again after ${r.priorAt}${r.interveningPurchaseOrReceipt ? " with new items" : ""}`),
     ...review.speechAfterRefusal.slice(0, 5).map(r => `    ${r.clock} ${r.agent} spoke after failed ${r.verb} ${r.item}${r.to ? " to " + r.to : ""} in the same turn — ${r.text.slice(0, 120)}`),
     ...review.pickupHistory.slice(0, 3).map(r => `    ${r.clock} ${r.place} — ${r.attempts} failed pickups in ${r.durationSec}s across labels [${r.names.join(", ")}] · ${r.next ? r.next.clock + " " + r.next.agent + " " + r.next.kind + " " + r.next.item : "no later handling seen within 30m or cutoff"}`),
+    ...review.taskRepetition.routines.flatMap(r => r.next ? [
+      `    ${r.next.clock} ${r.agent} started ${r.activity} again ${r.next.afterSec}s after finishing · ${r.next.status}`
+      + ` · completion cue in ${r.prompts.notices + r.prompts.reminders}/${r.prompts.recorded} recorded prompts`
+      + (r.next.completionInPrompt === null ? " · start prompt unknown" : r.next.completionInPrompt ? " · present at start" : " · absent at start"),
+    ] : []),
     ...review.taskRepetition.series.slice(0, 3).map(r => `    ${r.clock} ${r.agent} started ${r.label} ${r.starts} times · start gaps ${r.startIntervals.join(", ")}s`),
     ...review.taskRepetition.restarts.slice(0, 3).map(r => `    ${r.clock} ${r.agent} ${r.label} interrupted after ${r.spentSec}s · restarted ${r.restartedAt} · planned before/after ${r.firstBudgetSec ?? "?"}/${r.nextBudgetSec ?? "?"}s`),
     ...review.pickupRetries.slice(0, 3).map(r => `    ${r.clock} ${r.place} — ${r.attempts} failed pickups of ${r.item} by ${r.people.join(", ")} in ${r.durationSec}s`),

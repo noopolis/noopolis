@@ -179,3 +179,27 @@ test("compares the same two people across recordings while preserving unknowns a
   await page.locator("#metric").selectOption({ index: 0 });
   expect(await select.isVisible()).toBe(false);
 });
+
+test("finds a pantry mismatch even when all recorded body positions agree", { skip: !driver }, async t => {
+  const browser = await launch();
+  t.onTestFinished(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 365, height: 740 } });
+  const item = { agent: "a", place: "flat", room: "kitchen", taskId: "u" };
+  const work = { ...item, action: "unpack groceries", prop: "table", durationSec: 2 };
+  const label = "half-dozen eggs";
+  const trace = buildBehaviorTrace({ durationSec: 90, simSecondsPerTick: 1, worldEvents: [
+    { ...item, tick: 0, kind: "arrive" }, { ...work, tick: 61, kind: "used" },
+    { ...work, tick: 63, kind: "task_end", status: "completed", expectsUnpack: true },
+    { ...item, tick: 63, kind: "pantry", action: "pantry-restocked", homeId: "flat", sourceLabel: label, item: "eggs", added: 1 },
+    { ...item, tick: 63, kind: "unpacked", tracksStock: true, goods: [{ label, count: 1 }] },
+  ] });
+  const report: TimelineRun = { name: "pantry", passed: false, packId: "check", ...observerTimeline(trace),
+    missingEvidence: [], coverage: { checkedRules: 1, totalRules: 1, ratio: 1, noEvidence: [] }, failedGates: ["task-boundaries"] };
+  await page.setContent(timelineHtml([report]));
+  await page.getByRole("button", { name: "Next pantry conflict" }).click({ timeout: 2000 });
+  expect(await page.locator("#conflicts").textContent()).toContain("expected 6 pantry units, credited 1");
+  expect(await page.locator(".marked time").first().textContent({ timeout: 2500 })).toBe("00:01:03");
+  await page.locator("#query").fill("eggs");
+  expect(await page.locator("#lead").textContent()).toContain("half-dozen eggs 1/6");
+  expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
+});

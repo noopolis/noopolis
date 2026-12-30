@@ -19,6 +19,7 @@ export function timelineApp() {
   const runs = JSON.parse(get("records").textContent ?? "[]") as TimelineRun[];
   type Person = TimelineRun["minutes"][number]["actors"][number];
   type Summary = TimelineRun["summary"];
+  const conflicts = (m: TimelineRun["minutes"][number]) => [...m.bodyConflicts, ...m.pantryConflicts];
   const pct = (a: number, b: number) => b ? (100 * a / b).toFixed(1) + "%" : "—";
   const metric = get<HTMLSelectElement>("metric"), select = get<HTMLSelectElement>("run"), person = get<HTMLSelectElement>("actor");
   const metrics = [
@@ -138,7 +139,7 @@ export function timelineApp() {
     const who = r.cast[person.selectedIndex - 1];
     const flags = get("conflicts");
     flags.replaceChildren();
-    for (const issue of m.bodyConflicts) {
+    for (const issue of conflicts(m)) {
       const button = el("button", issue.clock + " · " + issue.agent + " · " + issue.explanation);
       button.onclick = () => { person.selectedIndex = 0; show(i, false, issue.clock); };
       flags.append(button);
@@ -185,6 +186,7 @@ export function timelineApp() {
     get("result").textContent = [outcome + " (" + r.coverage.checkedRules + "/" + r.coverage.totalRules + " observed)",
       ...r.missingEvidence.map(v => "Missing " + v), m.lines + " lines", refusals(m.refusals),
       m.bodyErrors ? m.bodyErrors + " body conflict" + (m.bodyErrors === 1 ? "" : "s") : "",
+      m.storage.errors ? m.storage.errors + " pantry conflict" + (m.storage.errors === 1 ? "" : "s") : "",
       m.linked.samples ? "Between speech starts when the prior words reached the next speaker · median " + m.linked.p50 + "s · p95 " + m.linked.p95 + "s (" + m.linked.samples + " switches)" : ""].filter(Boolean).join(" · ");
     const old = person.value;
     person.replaceChildren(new Option("All people", ""));
@@ -209,7 +211,8 @@ export function timelineApp() {
       };
       map.append(b);
     });
-    get("issue").hidden = !r.minutes.some(m => m.bodyConflicts.length);
+    get("issue").hidden = !r.minutes.some(m => conflicts(m).length);
+    get("issue").textContent = m.storage.errors ? m.bodyErrors ? "Next conflict" : "Next pantry conflict" : "Next body conflict";
     get<HTMLButtonElement>("jump").disabled = !r.minutes.some(row => row.refused);
     const selector = get<HTMLSelectElement>("pair");
     get("pairs").hidden = !r.pairs.length;
@@ -264,11 +267,12 @@ export function timelineApp() {
   get("next").onclick = () => show(current + 1);
   get("issue").onclick = () => {
     const rows = picked().minutes;
-    const next = rows.findIndex((m, i) => i > current && m.bodyConflicts.length);
-    const at = next >= 0 ? next : rows.findIndex(m => m.bodyConflicts.length);
-    if (at < 0) return;
+    const next = rows.findIndex((m, i) => i > current && conflicts(m).length);
+    const at = next >= 0 ? next : rows.findIndex(m => conflicts(m).length);
+    const minute = rows[at];
+    if (!minute) return;
     person.selectedIndex = 0;
-    show(at, false, rows[at]?.bodyConflicts[0]?.clock);
+    show(at, false, conflicts(minute)[0]?.clock);
   };
   get("jump").onclick = () => {
     const r = picked();

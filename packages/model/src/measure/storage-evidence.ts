@@ -17,7 +17,7 @@ export function storageEvidence(trace: BehaviorTrace) {
     for (const row of items) map.set(row.item, (map.get(row.item) ?? 0) + row.count);
     return map;
   };
-  const errors: { clock: string; agent: string; place: string; summary: string }[] = [];
+  const errors: { t: number; clock: string; agent: string; place: string; summary: string }[] = [];
   const referenced = new Set(completed.map(t => t.taskId));
   const rows = completed.map(task => {
     const { taskId, t, clock, seq, agent, place } = task;
@@ -42,7 +42,11 @@ export function storageEvidence(trace: BehaviorTrace) {
     if (identified && !consistent) {
       const reason = conversions.filter(c => c.expected !== c.credited).map(c =>
         c.packages + " × " + c.label + " expected " + c.expected + " pantry units, credited " + c.credited);
-      errors.push({ clock, agent, place, summary: [taskId + " unpacked items disagree with pantry entries", ...reason].join(" · ") });
+      for (const g of ledger) {
+        const expected = pantryStaple(g.item);
+        if (expected !== g.staple) reason.push(g.item + " stored as " + g.staple + (expected ? ", expected " + expected : ", unknown product"));
+      }
+      errors.push({ t, clock, agent, place, summary: [taskId + " unpacked items disagree with pantry entries", ...reason].join(" · ") });
     }
     const status = identified ? !consistent ? "conflict" : disabled ? "pantry-off" : "verified" :
       ambiguous ? "ambiguous" : stored.length ? "household-only" : "unverified";
@@ -53,7 +57,7 @@ export function storageEvidence(trace: BehaviorTrace) {
   for (const e of [...goods, ...credits]) {
     if (!e.taskId || referenced.has(e.taskId) || orphan.has(e.taskId)) continue;
     orphan.add(e.taskId);
-    errors.push({ clock: e.clock, agent: e.agent, place: e.place, summary: e.taskId + " inventory change without a completed unpack" });
+    errors.push({ t: e.t, clock: e.clock, agent: e.agent, place: e.place, summary: e.taskId + " inventory change without a completed unpack" });
   }
   return { rows, errors, verified: rows.filter(r => r.status === "verified").length, required: rows.filter(r => r.required).length };
 }
