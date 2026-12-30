@@ -43,7 +43,7 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     `  Prompt wording verified ${conversation.prompts.verified}/${conversation.prompts.rows.length} | unknown ${conversation.prompts.unknown} | conflicts ${conversation.prompts.errors.length}`,
     `  Directed lines ${JSON.stringify(report.audit.directed)} | questions ${JSON.stringify(questions)} | decisions ${JSON.stringify(decisions.outcomes)}`,
     ...(decisions.reconsidered ? [`  Decisions prompted to reconsider speech after an action failed: ${decisions.reconsidered}`] : []),
-    `  Body frames ${activity.frames ?? "unknown"}/${activity.expectedFrames ?? "unknown"} | tasks ${JSON.stringify(activity.outcomes)} | refusals ${actions.refused.length} (${actions.inferred} inferred outcomes)`,
+    `  Body frames ${activity.frames ?? "unknown"}/${activity.expectedFrames ?? "unknown"} | tasks ${JSON.stringify(activity.outcomes)} | refused ${actions.commands.explicit.refused}/${actions.commands.explicit.total} explicit · ${actions.commands.inferred.refused}/${actions.commands.inferred.total} inferred`,
     ...(activity.workSessions.starts ? [
       `  Flexible activities ${activity.workSessions.starts} starts · ${activity.workSessions.excluded} unverified · ${activity.workSessions.joined} touching periods joined into ${activity.workSessions.sessions.length} sessions`,
       `  During work ${activity.workSessions.attention.prompted}/${activity.workSessions.attention.periods.length} periods with a further wake · ${activity.workSessions.attention.routine} with a routine wake · ${activity.workSessions.attention.missingSource} with missing source`,

@@ -57,6 +57,20 @@ export function timelineApp() {
   const occupants = get<HTMLSelectElement>("household");
   const pairKey = (r: Summary["householdPairs"][number]) => JSON.stringify([r.home, ...[r.first, r.second].sort()]);
   const residents = (s: Summary) => s.householdPairs.find(h => pairKey(h) === occupants.value);
+  metrics.push(
+    { title: "Repeated wording", note: "One person reused six consecutive words within five minutes. Both lines must be long enough. Check what listeners actually heard and whether they asked for clarification.",
+      values: (s: Summary) => [s.continuity.phrases.hits, s.continuity.phrases.opportunities] },
+    { title: "Repeated wording after joining", note: "Same check after joining nearby fragments by the same speaker in the same room. Joining cannot establish who heard the words.",
+      values: (s: Summary) => [s.continuity.phrases.joined.hits, s.continuity.phrases.joined.opportunities] },
+    { title: "No words for the named listener", note: "A unique name in a possible address, with a known hearing outcome. Someone else may have heard. A mention can look like an address.",
+      values: (s: Summary) => [s.continuity.names.missed, s.continuity.names.known] },
+    { title: "Decisions without a clear outcome", note: "Includes missing, empty, unknown and inconsistent results. An intentional wait counts as a decision.",
+      values: (s: Summary) => [s.continuity.unresolved, s.continuity.decisions] },
+    { title: "Refused attempts", note: "A decision can include a rejected attempt and a successful retry. Counts each explicit command result, including reads and waits. Inferred outcomes and separate effects are excluded.",
+      values: (s: Summary) => [s.continuity.commands.explicit.refused, s.continuity.commands.explicit.total] },
+    { title: "Routine attention during long work", note: "Work periods over 440 seconds with a routine decision before the end. Requires a wake at onset and known sources for later wakes. Calls and chosen reminders are separate.",
+      values: (s: Summary) => [s.continuity.work.withRoutine, s.continuity.work.known] },
+  );
   const roster = new Map(runs.flatMap(r => r.summary.householdPairs.map(p => [pairKey(p), p] as const)));
   for (const [key, p] of roster) occupants.add(new Option(p.first + " & " + p.second + " · " + p.home, key));
   const sharedIndex = metrics.length;

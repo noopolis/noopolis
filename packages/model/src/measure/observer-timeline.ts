@@ -1,3 +1,4 @@
+import { continuitySummary } from "./continuity-summary.ts";
 import { addressTimeline } from "./address-timeline.ts";
 import { shoppingTimeline } from "./shopping-timeline.ts";
 import { bodyCoverage, showsActivity } from "./body-intervals.ts";
@@ -97,6 +98,7 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
   const complete = minutes.filter(m => m.seconds > 0 && cast.length && m.actors.every(p => p.observed === m.seconds));
   const longWindows = c.questionWindows.filter(w => w.afterOnsetSec > 30);
   const summary = {
+    continuity: continuitySummary(audit),
     openingTools: trace.portableStock?.map(({ item, owner, place, spot }) => ({ item, owner, place, spot })) ?? null,
     roomEvidence: audit.embodiment.locations.speech,
     indoorTravel: { starts: audit.review.indoorWalks.approaches.length,

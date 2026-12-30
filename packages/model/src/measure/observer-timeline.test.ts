@@ -131,3 +131,16 @@ it("keeps a person with no body samples in the denominator even when the only ev
   expect(timeline.minutes[0]?.actors.map(p => p.observed)).toEqual([60, 0]);
   expect(timeline.summary.bodyMinutes.complete).toBe(0);
 });
+
+it("compares like command results, including reads and waits but excluding their separate effects", () => {
+  const verb = { kind: "verb", agent: "a", place: "shop", tick: 1 };
+  const t = buildBehaviorTrace({ durationSec: 60, simSecondsPerTick: 1, worldEvents: [
+    { ...verb, verb: "read", ok: false, result: "No such source within reach." },
+    { ...verb, verb: "wait", ok: true }, { ...verb, verb: "use", ok: true },
+    { ...verb, kind: "pick", item: "flour" }, { ...verb, verb: "go", result: "You are there." },
+  ] });
+  const c = observerTimeline(t).summary.continuity;
+  expect(c.commands).toEqual({ explicit: { total: 3, refused: 1 }, inferred: { total: 1, refused: 0 } });
+  expect(c.phrases).toMatchObject({ eligible: 0, opportunities: 0, hits: 0 });
+  expect(c.work).toMatchObject({ periods: 0, known: 0, withRoutine: 0 });
+});

@@ -279,6 +279,12 @@ export function auditBehavior(input: BehaviorTrace) {
     return { ...gap, approachSec, intentionalWaits: marks.length, reasons: tally(marks.map(w => w.reason || "(unspecified)")) };
   });
   const attempted = trace.action.filter(a => ATTEMPT_VERBS.has(a.verb));
+  // Only verb results have an outcome source. A separate pick, payment
+  // or deposit event can describe the effect of that very same command.
+  const commands = (source: "explicit" | "inferred") => {
+    const rows = trace.action.filter(a => a.outcomeSource === source);
+    return { total: rows.length, refused: rows.filter(a => !a.ok).length };
+  };
   const conversation = conversationEvidence(trace), body = trace.body;
   const deliberations = trace.mind.filter(m => m.kind === "deliberation");
   const storage = storageEvidence(trace), retrieved = pantryPickups(storage);
@@ -324,7 +330,7 @@ export function auditBehavior(input: BehaviorTrace) {
       longestUnobserved: gaps, scheduleConflicts: scheduleConflicts(trace.sense),
     },
     actions: {
-      recovery: actionRecovery(trace),
+      commands: { explicit: commands("explicit"), inferred: commands("inferred") }, recovery: actionRecovery(trace),
       attempted: attempted.length, inferred: attempted.filter(a => a.outcomeSource !== "explicit").length,
       refused: trace.action.filter(a => !a.ok).map(a => ({
         agent: a.agent, clock: a.clock, verb: a.verb, item: a.item, result: a.result, source: a.outcomeSource,

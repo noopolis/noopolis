@@ -1,0 +1,32 @@
+import type { auditBehavior } from "./behavior-audit.ts";
+
+/** Safe totals for the offline timeline. A new decision may leave work
+ * running, and one decision can contain more than one attempt. */
+export function continuitySummary(audit: ReturnType<typeof auditBehavior>) {
+  const { review, decisions, actions, activity, conversation } = audit;
+  const { namedListeners: names, planStarts: plans, drinkReadiness: drinks } = review;
+  const { repeatedPhrases: phrases } = conversation;
+  const { workSessions: work } = activity;
+  const long = work.attention.periods.filter(p => p.observedSec > 440);
+  const known = long.filter(p => p.recordedAtStart && p.wakes.every(w => w.source !== "unknown"));
+  const immediate = plans.filter(p => p.when === "immediate");
+  return {
+    decisions: decisions.total, explicit: decisions.explicit, unresolved: decisions.unresolved.length,
+    commands: actions.commands,
+    textIssues: review.visibleText.rows.length, outputs: review.visibleText.checked,
+    phrases: { eligible: phrases.eligible, opportunities: phrases.opportunities, spans: phrases.spans,
+      hits: phrases.rows.length, identical: phrases.rows.filter(r => r.identical).length, joined: phrases.joined },
+    names: { spoken: names.spoken, self: names.forms.filter(r => r.self).length, handles: names.forms.filter(r => r.handle).length,
+      candidates: names.reception.length, known: names.reception.filter(r => ["clear", "partial", "gist", "no receipt"].includes(r.band)).length,
+      missed: names.review.length, bystander: names.review.filter(r => r.others.length).length },
+    plans: { observed: plans.length, mapped: plans.filter(p => p.activity).length, immediate: immediate.length,
+      immediateMapped: immediate.filter(p => p.activity).length, immediateNextTask: immediate.filter(p => p.first).length,
+      immediateCutShort: immediate.filter(p => !p.first && p.observedAfterSec < 300).length },
+    drinks: { claims: drinks.length, noRecordedWork: drinks.filter(d => d.preparation === "not seen").length,
+      unverified: drinks.filter(d => d.preparation === "unverified").length },
+    work: { starts: work.starts, excluded: work.excluded, joined: work.joined, sessions: work.sessions.length,
+      periods: work.attention.periods.length, prompted: work.attention.prompted, missingSource: work.attention.missingSource,
+      routine: work.attention.routine, over440: long.length, known: known.length,
+      withRoutine: known.filter(p => p.wakes.some(w => w.source === "routine")).length },
+  };
+}
