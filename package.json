@@ -44,6 +44,7 @@
     "eval:details": "node packages/model/scripts/interaction-controls/details.ts",
     "eval:exchanges": "node packages/model/scripts/interaction-controls/exchanges.ts",
     "eval:handling": "node packages/model/scripts/interaction-controls/handling.ts",
+    "eval:speech-places": "node packages/model/scripts/interaction-controls/speech-places.ts",
     "eval:question-access": "node packages/model/scripts/interaction-controls/question-access.ts",
     "eval:wording": "node packages/model/scripts/interaction-controls/wording.ts",
     "eval:middle": "node packages/model/scripts/interaction-controls/middle.ts",
