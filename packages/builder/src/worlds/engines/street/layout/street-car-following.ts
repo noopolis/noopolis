@@ -2,7 +2,7 @@
 // steps so continuous playback and post-jump warm-up share identical physics at every frame rate and playback speed.
 export interface DrivenCar {
   dist: number; travel: number; speed: number; accel: number; swerve: number;
-  x: number; z: number; heading: number; hidden: boolean; routeIdx?: number;
+  x: number; z: number; heading: number; hidden: boolean; routeIdx?: number | undefined;
 }
 export interface GridBody {
   readonly x: number; readonly z: number; readonly prevX: number; readonly prevZ: number;
@@ -24,9 +24,9 @@ export interface RouteHop { readonly route: number; readonly dist: number; reado
 export interface Drive {
   readonly id: string; readonly place: number; readonly length: number; readonly pace: number;
   readonly long: number; readonly wide: number; readonly metre: number; readonly tickSeconds: number; readonly open: boolean;
-  readonly routeIdx?: number; readonly freeFlow?: boolean;
+  readonly routeIdx?: number | undefined; readonly freeFlow?: boolean | undefined;
   readonly at: (dist: number) => RoadSpot; readonly red: (dist: number, speed: number) => number;
-  readonly hop?: (over: number, fromX: number, fromZ: number) => RouteHop | null;
+  readonly hop?: ((over: number, fromX: number, fromZ: number) => RouteHop | null) | undefined;
 }
 export interface RoadDrivers {
   atTick(): number | undefined; renderAt(): number | undefined; interpAlpha?(): number;

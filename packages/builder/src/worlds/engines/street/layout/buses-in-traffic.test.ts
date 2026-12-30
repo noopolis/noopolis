@@ -209,7 +209,7 @@ it("real-city open road routes link into connecting streets with zero in-view fa
   const s = prep.input!.settings;
   const view = buildSessionRoadTraffic({ driveSide: s.trafficDriveSide, signals: s.trafficSignals, places: s.trafficPlaces, road: s.trafficRoad })!;
   const clock = roadClock(), byHour = prep.input!.settings.vehiclesByHour!;
-  const throughFlow: ThroughFlow = { from: 0, every: 60, counts: { car: Array(16).fill(byHour.car[13] ?? 900) } };
+  const throughFlow: ThroughFlow = { from: 0, every: 60, counts: { car: Array(16).fill(byHour.car?.[13] ?? 900) } };
   const crossX = -112, crossZ = -528, bounds: [number, number, number, number] = [crossX - 80, crossX + 80, crossZ - 80, crossZ + 80];
   let fades = 0, seenCars = 0;
   for (let j = 0; j < 180; j++) {
