@@ -102,7 +102,7 @@ export class LibraryCrowd {
   /** Puts everybody of a frame on `list` and, where bodies cast shadows, on `casters`. `seconds` is the city's clock of
    *  small movements. Tells whether somebody near enough to see breathe was drawn. */
   emit(figures: readonly Figure[], view: AxisView, seconds: number, list: Object3D[], casters: ShadowCaster[] | null): boolean {
-    if (!this.ready && this.built && this.textures.ready()) { this.ready = true; holding.add(this.canvas); }
+    if (!this.ready && this.built && this.textures.ready()) { this.ready = true; holding.set(this.canvas, this.data); }
     if (!figures.length) return !this.ready;
     const clock = performance.now() / 1000, above = view.front[1], { things } = this.data;
     for (const rows of this.rows()) rows.begin();
@@ -180,7 +180,7 @@ export class LibraryCrowd {
   }
 
   dispose(): void {
-    holding.delete(this.canvas);
+    if (holding.get(this.canvas) === this.data) holding.delete(this.canvas);
     for (const rows of this.rows()) rows.dispose();
     for (const part of [this.solid, this.shade, ...this.spotMaterials, this.marks, this.textures, this.near, this.arms, this.reader]) part.dispose();
   }

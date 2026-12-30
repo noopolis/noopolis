@@ -45,6 +45,40 @@ describe("the stone landmarks", () => {
     expect(triangles).toBeLessThan(206_828);
   });
 
+  it("cuts the iron between the posts and keeps the fountain details on each side", async () => {
+    const data = (await loadLandmarkFile("konzerthaus-near"))!;
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const { scene } = await loader.parseAsync(Uint8Array.from(data).buffer, "");
+    const mesh = scene.getObjectByName("Stone_konzerthaus") as Mesh;
+    const { index, attributes } = mesh.geometry;
+    const colors = attributes["color"]!, p = attributes["position"]!;
+    const kind = (k: number) => STONE_FINISHES[Math.round(colors.getX(k) * 255)]![0];
+    const sides = (name: string) => {
+      const turns = new Set<number>();
+      for (let k = 0; k < p.count; k++) if (kind(k) === name) {
+        const angle = Math.atan2(.6 - p.getZ(k), p.getX(k) - 54.5);
+        turns.add((Math.round(angle * 2 / Math.PI) + 4) % 4);
+      }
+      return turns.size;
+    };
+    expect(sides("mask")).toBe(4);
+    expect(sides("tablet")).toBe(4);
+    const tops = new Set<number>();
+    for (let k = 0; k < p.count; k++) {
+      if (kind(k) === "veined" && attributes["normal"]!.getY(k) > .999) tops.add(Math.round(p.getY(k) * 1000));
+    }
+    expect([...tops].sort((a, b) => a - b)).toEqual([280, 440, 600, 760, 920, 1075]);
+    const dressing = await dressStone(scene, {} as CityUniforms);
+    const proxy = dressing.shadows![0]!.proxy.geometry;
+    expect(index!.count - proxy.drawRange.count).toBe(24 * 2 * 6);
+    let solidPanels = 0;
+    for (let i = 0; i < proxy.drawRange.count; i += 3) {
+      if (kind(proxy.index!.getX(i)) === "grille") solidPanels++;
+    }
+    expect(solidPanels).toBe(0);
+    expect(stoneFragmentShader).toContain("if(iron&&centre<.25)discard");
+  });
+
   it("lights the drum more than its copper cap and keeps the upper hall lit", async () => {
     for (const id of FILES) {
       const { doc } = await read(id), { extras } = doc.nodes.find(({ name }) => name.startsWith("Stone_"))!;
@@ -117,6 +151,12 @@ describe("the stone landmarks", () => {
     const back = samples("stone", (x, y, z) => Math.abs(x - 11.6) < .1 && y > 10 && y < 14 && Math.abs(z) < 5.5);
     expect(median(back)).toBeLessThan(.21);
     expect(median(field)).toBeGreaterThan(median(back) * 2.5);
+  });
+
+  it("defers the model catalogue until a landmark requests a file", () => {
+    const source = readFileSync(new URL("./landmark-glb-layer.ts", import.meta.url), "utf8");
+    expect(source).not.toContain('from "#landmark-models"');
+    expect(source).toContain('await import("#landmark-models")');
   });
 
   it("loads the stone shader only when dressing a stone model", () => {
