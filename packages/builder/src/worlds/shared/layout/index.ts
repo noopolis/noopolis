@@ -40,7 +40,7 @@ export * from "./home-pictures.ts";
 export * from "./moltnet-card.ts";
 export * from "./phone-screen.ts";
 export * from "./interior-kit.ts";
-export { fitFixture } from "./kit-furnish.ts";
+export { fitFixture, FRIDGE_OPEN } from "./kit-furnish.ts";
 export * from "./kit-use.ts";
 export * from "./interior-types.ts";
 export { sofa } from "./sofa.ts";
