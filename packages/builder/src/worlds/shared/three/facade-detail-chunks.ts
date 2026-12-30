@@ -59,11 +59,14 @@ vec3 sampleWallSurface(
   }
   vec2 uv = vec2(along * bay / tile + seed * 0.137, up / tile + seed * 0.073);
   vec3 modAlb = texture(detailAlb, vec3(uv, layer)).rgb * 2.0;
+  // The colour of a photo is that of its bricks and stones already: they give light and dark, stones a thin joint.
+  bool seenStone = frontSeen && frontStone && !frontBrick;
+  if (frontBrick || seenStone) modAlb = vec3(mix(1.0, dot(modAlb, vec3(0.3, 0.59, 0.11)), seenStone ? 0.4 : 1.0));
   vec4 nrm = texture(detailNrm, vec3(uv, layer));
   vec2 nxy = (nrm.xy * 2.0 - 1.0) * bump * obs;
   outN = normalize(frame * vec3(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.12))));
   outRough = nrm.z;
-  outCavity = mix(1.0, nrm.w, 0.58 * obs);
+  outCavity = mix(1.0, nrm.w, (seenStone ? 0.2 : 0.58) * obs);
   float baseWeather = mix(0.84, 1.0, smoothstep(0.0, 1.35, up));
   return baseAlbedo * mix(vec3(1.0), modAlb, 0.62 * obs) * outCavity * mix(1.0, baseWeather, obs);
 }

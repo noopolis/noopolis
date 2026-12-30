@@ -23,9 +23,10 @@ const PANE_FROM = 8192;
 export const paneOf = (front: number): number => Math.floor(front / PANE_FROM);
 export const withPane = (front: number, pane: number): number => (front % PANE_FROM) + PANE_FROM * pane;
 
-/** Balconies behind a parapet and not a railing, in bits over the floors they hang on: of the house's own plaster, white
- *  or red, and whether they swing out in a curve. */
-export const Parapet = { plaster: 256, white: 512, red: 1024, round: 2048 } as const;
+/** How balconies are closed, in bits over the floors they hang on: iron bars without any, else a parapet of the house's own
+ *  plaster, white or red, or a pane of glass. `round`: they swing out in a curve. `flush`: only the rail, in the plane of
+ *  the wall, before a tall window or a loggia. */
+export const Rail = { plaster: 256, white: 512, red: 1024, round: 2048, glass: 4096, flush: 8192 } as const;
 
 export const frontOf = (front: number): number => front & 7;
 export const hasPart = (front: number, part: number): boolean => (front & part) !== 0;

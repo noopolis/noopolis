@@ -85,6 +85,7 @@ vec3 applyHouseGableWall(vec3 ink,vec3 N,vec3 p,float cover,float traffic,float 
   if(!dutch&&ink.g>ink.r&&ink.g>ink.b&&ink.g<.34&&ink.g-ink.r<.04)return ink; // An iron balcony rail.
   if(!dutch&&ink.r>.4&&ink.g<ink.r*.42&&ink.b<ink.g)return ink; // A red parapet.
   vec4 hw=sampleHouseMap(houseWallMap,N,p,.50);
+  if(!dutch&&hw.a<.5)hw=sampleHouseMap(houseWallMap,N,p,.95); // A balcony that swings far out.
   if(hw.a<.5)return plain;
   return dutch?plainBrick(hw.rgb,N,p,footprint):hw.rgb;
 }`;
