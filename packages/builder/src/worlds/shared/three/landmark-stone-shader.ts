@@ -286,6 +286,9 @@ void main(){
   if(niche)open=kind==PLASTER?.415+.42*open:.265+.35*open;
   float fill=mix(open,1.,direct*.93);
   lit*=mix(vec3(1.05,.97,.88),vec3(1.),fill)*fill;
+  // Light from the pale steps reaches the sheltered faces of both groups.
+  if(kind==VERDIGRIS&&vKind.z!=255&&vOwn.y<9.)
+    lit+=ink*vec3(.21,.195,.16)*daylightGain*(1.-direct)*(1.-nightGlow);
   float facing=clamp(dot(N,V),0.,1.),rim=pow(1.-facing,3.);
   vec3 way=reflect(-V,N);
   vec3 mirror=mix(vec3(.30,.27,.23)*daylightGain,sunSkyTint*.95+vec3(.05,.06,.07),smoothstep(-.1,.3,way.y))*mix(1.,.05,nightGlow);

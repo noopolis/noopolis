@@ -34,6 +34,7 @@ it("keeps the light sandstone and a grey green patina even on vertical bronze", 
   expect(g - b).toBeLessThan(.04);
   expect(stoneFragmentShader).toContain("smoothstep(-.86,-.12,n.y)");
   expect(stoneFragmentShader).toContain("vKind.z==255&&vOwn.y<5.5");
+  expect(stoneFragmentShader).toContain("ink*vec3(.21,.195,.16)*daylightGain*(1.-direct)*(1.-nightGlow)");
 });
 
 it("cuts 24 flutes in each of the six shafts with a smooth change to mapped normals", () => {
@@ -79,5 +80,5 @@ it("gives each glazed bay four corners with a grid anchored to its own opening",
   expect(new Set(panes.map(p => p.seed % 4))).toEqual(new Set([0, 1, 2, 3]));
   expect(stoneFragmentShader).toContain("reflectedSquare");
   expect(stoneFragmentShader).toContain("mix(interior,reflected");
-  expect(stoneFragmentShader).toContain(".274+.53*rim");
+  expect(stoneFragmentShader).toContain(".366+.44*rim");
 });
