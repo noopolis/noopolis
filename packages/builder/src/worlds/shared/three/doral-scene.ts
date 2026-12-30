@@ -8,7 +8,7 @@ import type { CarHolder, PlainRest, SceneFrame, VenueScene } from "./scene-frame
 import type { StreetCarPlacement } from "./street-car-catalog.ts";
 import { VenueGlbLayer } from "./venue-glb-layer.ts";
 
-export { hallSpot } from "./venue-zones.ts";
+export { hallSpot, foyerSpot } from "./venue-zones.ts";
 
 /** Under this height, metres, its own trees and street things stand instead of the map's. */
 const BARE_UNDER = 18;

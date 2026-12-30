@@ -9,7 +9,7 @@ import { VILLAS, villaFinish, villaPoint } from "./doral-villas.ts";
 import { lagoonRoad } from "./doral-lagoon.ts";
 import { drawDoralDetail } from "./city-doral-detail.ts";
 import { doralLawnGround } from "./city-doral-lawn.ts";
-import { doralHall } from "./doral-hall-people.ts";
+import { doralHall, type HallPeople } from "./doral-hall-people.ts";
 
 /** Pixels a unit from which its near tiles draw. */
 const DETAIL_FROM = 1.5;
@@ -55,9 +55,24 @@ const venueSpans = (venues: ReadonlyMap<string, StreetBuilding>, taken: readonly
   }));
 
 export async function doralParts() {
-  const { DoralScene, hallSpot } = await loadDoralScene();
+  const { DoralScene, hallSpot, foyerSpot } = await loadDoralScene();
+  const seated = doralHall(hallSpot);
+  const visitors = [
+    [-2.84, -9.4, 18, "delegate-4"], [-1.72, -9.13, 184, "security-4"], [3.65, -8.67, -130, "elder-tie"],
+  ] as const;
+  function hall(...args: Parameters<typeof seated>): HallPeople | undefined {
+    const centre = foyerSpot(args[0]);
+    if (!centre) return seated(...args);
+    const unit = 1 / 2.4;
+    return { agents: new Set<string>(), figures: visitors.map(([x, z, angle, suit], i) => ({
+      id: "foyer." + i, unit, room: 1, stride: 0, act: "stand",
+      x: centre[0] + x * unit, y: centre[1] + .045 * unit, z: centre[2] + z * unit,
+      ahead: Math.cos(angle * Math.PI / 180), across: Math.sin(angle * Math.PI / 180),
+      formal: suit, among: people => people.filter(p => p.id === suit),
+    })) };
+  }
   return {
-    villaFinish, detail: drawDoralDetail, lagoonRoad, detailFrom: DETAIL_FROM, halfWidth, markings, lawns: doralLawnGround, venueSpans, hall: doralHall(hallSpot),
+    villaFinish, detail: drawDoralDetail, lagoonRoad, detailFrom: DETAIL_FROM, halfWidth, markings, lawns: doralLawnGround, venueSpans, hall,
     nightGlows(glow: (x: number, z: number, reach: number, peak: number) => void): void {
       for (const g of GLOWS) glow(...g);
       for (const [, , step] of VILLAS) glow(...villaPoint(step), 1.67, 82);

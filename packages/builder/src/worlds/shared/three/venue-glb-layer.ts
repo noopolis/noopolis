@@ -19,7 +19,7 @@ import {
   buildSunlitSkyDome, buildWovenCarpetBump, calibrateFountainMaterial,
   calibrateLettersMaterial, type VenueShaderUniforms,
 } from "./venue-glb-env.ts";
-import { hallSpot, COURT_BUILDINGS, COURT_SEEN, HALL_OUTSIDE, VENUE_ZONES, type AssetSpec, type VenueZoneId, type VenueZoneSpec } from "./venue-zones.ts";
+import { foyerSpot, hallSpot, COURT_BUILDINGS, COURT_SEEN, HALL_OUTSIDE, VENUE_ZONES, type AssetSpec, type VenueZoneId, type VenueZoneSpec } from "./venue-zones.ts";
 
 const METERS_TO_UNITS = 1 / 2.4;
 const DAY_GAIN = 1.15; // light of the city on a clear day
@@ -170,6 +170,7 @@ export class VenueGlbLayer {
     if (!eye || (eye[1] ?? 0) * 2.4 >= 60) return;
     const near = (zone: ZoneRuntime): number => Math.hypot((eye[0] ?? 0) - zone.spec.origin[0], (eye[2] ?? 0) - zone.spec.origin[2]);
     const inside = (zone: ZoneRuntime): boolean => zone.spec.id === "plenary" ? !!hallSpot(view) : near(zone) < zone.spec.radius && (eye[1] ?? 0) < zone.spec.maxEyeY;
+    if (!opened && foyerSpot(view)) requestLibrary();
     const court = this.zones.get("welcome")!;
     const hall = this.zones.get("plenary")!;
     const outside = near(court) < COURT_SEEN || near(hall) < 38

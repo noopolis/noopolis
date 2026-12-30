@@ -10,7 +10,7 @@ import { CourtView } from "./doral-textures.ts";
 import { DoralSceneHost, groundsInView } from "./doral-entrance-host.ts";
 import { foyerFloor, hallExits } from "./doral-exits.ts";
 import { VenueGlbLayer } from "./venue-glb-layer.ts";
-import { hallSpot } from "./venue-zones.ts";
+import { foyerSpot, hallSpot } from "./venue-zones.ts";
 import type { SceneLighting } from "./scene-frame.ts";
 import type { AxisView } from "./axis-camera.ts";
 
@@ -193,4 +193,21 @@ test("the fitted city defers the air maps and the hall loads its seated figures 
     layer.hold(view);
     expect(libraryLoad).toHaveBeenCalledOnce();
   } finally { libraryLoad.mockRestore(); layer.dispose(); }
+});
+
+test("the three visitors stand on the carpet outside the chamber and clear of the aisle", async () => {
+  const { doralParts } = await import("../../engines/street/three/doral-drawing.ts");
+  const parts = await doralParts();
+  const foyer = { ...view, perspective: { ...view.perspective!, eye: [-156.6333, 1, 96.292] } };
+  const centre = foyerSpot(foyer)!;
+  expect(hallSpot(foyer)).toBeUndefined();
+  expect(foyerSpot(view)).toBeUndefined();
+  const guests = parts.hall(foyer)!.figures;
+  expect(guests).toHaveLength(3);
+  for (const guest of guests) {
+    expect(guest.act).toBe("stand");
+    expect(guest.formal).toBeTruthy();
+    expect(Math.abs(guest.x - centre[0]) / guest.unit).toBeGreaterThan(1.5);
+    expect((guest.z - centre[2]) / guest.unit).toBeLessThan(-8);
+  }
 });
