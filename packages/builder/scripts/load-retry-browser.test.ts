@@ -170,19 +170,23 @@ async function openCityAndReport(
   });
   try {
     const society = loadSociety(slug);
+    const view = {
+      view: "3d", cityVersion: 2, canvasLayout: 2, focus: society.id,
+      selected: society.rootGroupId || society.id, outline: false, inspectorOpen: false, cityTourSeen: true,
+    };
     await openWithWorkspace(
       page,
       `${origin}canvas/?project=${society.id}#world`,
       { ...emptyWorkspace(), active: society.id, societies: [society] },
-      {},
+      { ["noopolis.view.v2." + society.id]: JSON.stringify(view) },
       { "noopolis.look": "detailed" },
     );
-    await page.locator('.orbit-pane[data-world-layer="meshes"]').waitFor({ timeout: 120_000 });
-    await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 120_000 });
+    await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 120_000 });
+    await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 120_000 });
     await page.waitForFunction(
       () => {
         const pane = document.querySelector<HTMLElement>(".orbit-pane");
-        if (!pane || Number(pane.dataset["liveTick"]) < 2) return false;
+        if (!pane) return false;
         const pending = pane.dataset["mapTilesPending"];
         return pending === undefined || Number(pending) === 0;
       },
@@ -199,29 +203,23 @@ async function openCityAndReport(
         { timeout: 120_000 },
       );
     } else {
-      await page.waitForFunction(
-        ({ wantLooks, wantVehicles }) => {
-          const pane = document.querySelector<HTMLElement>(".orbit-pane");
-          if (!pane) return false;
-          const looksOk = !wantLooks || Number(pane.dataset["drawnBodyLooks"]) > 0;
-          const vehiclesOk = !wantVehicles || Boolean(pane.dataset["liveVehicleModels"]);
-          return looksOk && vehiclesOk;
-        },
-        {
-          wantLooks: expected ? expected.hasBodyLooks : slug === "amsterdam" || slug === "berlin",
-          wantVehicles: expected ? expected.vehicleModes.length > 0 : slug === "amsterdam" || slug === "berlin",
-        },
-        { timeout: 60_000 },
-      );
-      const deadline = Date.now() + 20_000;
+      const wantLooks = expected ? expected.hasBodyLooks : slug === "amsterdam" || slug === "berlin";
+      const wantVehicles = expected ? expected.vehicleModes.length > 0 : slug === "amsterdam" || slug === "berlin";
       const needCars = expected ? expected.hasCarsChunk : slug === "amsterdam" || slug === "berlin";
       const needPeople = expected ? expected.hasPeopleBin : slug === "amsterdam" || slug === "berlin";
+      const deadline = Date.now() + (expected ? 60_000 : 20_000);
       while (Date.now() < deadline) {
+        const snap = await page.locator(".orbit-pane").evaluate((el) => {
+          const d = (el as HTMLElement).dataset;
+          return { looks: Number(d["drawnBodyLooks"] ?? 0), models: d["liveVehicleModels"] ?? "" };
+        });
         const paths = [...okPaths];
+        const looksOk = !wantLooks || snap.looks > 0;
+        const vehiclesOk = !wantVehicles || Boolean(snap.models);
         const carsOk = !needCars || paths.some((p) => p.includes("street-car-models"));
         const peopleOk = !needPeople || paths.some((p) => /\/people-[\w-]+\.bin$|\/people\.bin$/.test(p));
-        if (carsOk && peopleOk) break;
-        await new Promise((done) => setTimeout(done, 150));
+        if (looksOk && vehiclesOk && carsOk && peopleOk) break;
+        await new Promise((done) => setTimeout(done, 250));
       }
     }
     const dataset = await page.locator(".orbit-pane").evaluate((el) => {
@@ -284,8 +282,11 @@ describe.skipIf(!driver)("transient load retries and stale release reload", () =
       cleanHomeCovers = await checkHomeCovers(browser, server.origin, false);
       assert.ok(cleanHomeCovers > 0, "home rendered capture covers");
       for (const slug of PROOF_SLUGS) {
-        cleanReports.set(slug, await openCityAndReport(browser, server.origin, slug, false));
+        const report = await openCityAndReport(browser, server.origin, slug, false);
+        cleanReports.set(slug, report);
       }
+      assert.ok(cleanReports.get("amsterdam")?.hasCarsChunk, "clean Amsterdam loads street-car-models");
+      assert.ok(cleanReports.get("amsterdam")?.vehicleModes.includes("car"), "clean Amsterdam draws cars");
       assert.equal(server.stats().retries, 0, "clean load makes zero retry requests");
     } finally {
       await server.close();
