@@ -273,6 +273,7 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
     : undefined;
   let flows: ReturnType<typeof visibleFlowVehicles>;
   let outBase: readonly (T | RoadTrafficPose)[] = base;
+  let transitBodies: ReturnType<ReturnType<typeof prepareRoadTransit>["bodies"]> | undefined;
   if (snapshot.drivers) {
     const drivers = snapshot.drivers, dm = metres(1) * scale, [bx0, bx1, bz0, bz1] = bounds;
     const cycleScale = snapshot.residentScale ?? RESIDENT_SCALE, baseClock = snapshot.cycleClock ?? snapshot.sessionTick ?? renderTick;
@@ -313,7 +314,7 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
             drivers.block(p.at![0]! + Math.cos(h) * lead * .5, p.at![2]! + Math.sin(h) * lead * .5, h, z.length * dm + lead, z.width * dm, true, true, spd);
           }
         }
-        acc?.block(roadTick, includeStatic);
+        acc?.block(roadTick, includeStatic, transit.bodies());
         transit.step(roadTick, fresh, includeMoving, drivers);
         if (includeMoving && snapshot.cycleLinks) {
           const stepClock = (SIM_STEP / pace) * clockScale;
@@ -337,6 +338,7 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
       undefined, snapshot.tickSeconds, snapshot.through, drivers, warm,
     );
     outBase = transit.apply(base, drivers);
+    transitBodies = transit.bodies();
   } else {
     // Legacy recordings without through traffic keep the exact pre-driver placement path and open routes.
     const meta = viewRoadMeta.get(view);
@@ -381,7 +383,7 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
     );
   }
   const signals = visibleSignalPoses(view, bounds, renderTick, scale);
-  const done = acc?.finish(bounds, flows);
+  const done = acc?.finish(bounds, flows, transitBodies);
   if (done?.active) {
     const visible = done.all.filter(p => p.at![0]! >= bounds[0] && p.at![0]! <= bounds[1] && p.at![2]! >= bounds[2] && p.at![2]! <= bounds[3]);
     const free = accidentView!.passingTraffic(done.all, scale, snapshot.map);

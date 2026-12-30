@@ -10,6 +10,7 @@ import { bystanders } from "./street-accident-bystanders.ts";
 import { readMotion, recordMotion } from "./street-accident-record.ts";
 import { streetAccidents } from "./street-accidents.ts";
 import { accidentScene, clearOfAccident, passingTraffic } from "./street-accident-scene.ts";
+import { rearTransitLimit } from "./street-accident-clearance.ts";
 import { prepareAccidentView, appendRoadTrafficPoses, buildSessionRoadTraffic, roadClock } from "./street-traffic-placement.ts";
 
 const points = Array.from({ length: 60 }, (_, i) => [i * 50, i % 2]);
@@ -306,4 +307,37 @@ test("hilly terrain lifts accident vehicles, police, tow truck, triangle and deb
   for (const p of poses) assert.ok(Math.abs(p.at![1]! - (0.316 + 0.092 + 17.2)) < 0.02, `${p.id} y=${p.at![1]}`);
   const car0 = poses.find(p => p.id === hit.cars[0]!.id)!;
   assert.ok(Math.abs(car0.damage!.debris!.y! - (0.316 + 0.102 + 17.2)) < 0.02);
+});
+
+test("same-lane police stops behind a queued bus instead of overlapping it", () => {
+  const route = view.routes[0]!;
+  const qTail = 40;
+  const baseStop = qTail - 7.5 / CITY_UNIT;
+  const busD = qTail - 14 / CITY_UNIT;
+  const busPt = route.points;
+  const bx = busPt[0]! + busD, bz = busPt[1]! + 0.56 * PEOPLE_SCALE;
+  const cap = rearTransitLimit(route, qTail, baseStop, baseStop - 30 / CITY_UNIT, true, "right", PEOPLE_SCALE, [
+    { x: bx, z: bz, long: 6 / CITY_UNIT, wide: 1.28 / CITY_UNIT },
+  ]);
+  assert.ok(cap <= busD - (6 + 3.5) / CITY_UNIT, `expected police stop behind bus (${busD}), got ${cap}`);
+});
+
+test("when barriers block both sides of the lane, the tow truck approaches from ahead without hitting the rear police car", () => {
+  const walled = {
+    city: "walled", hasTerrain: false, groundOffset: () => 0,
+    ways: [], rails: [], water: [], cover: [], trees: [], furniture: [],
+    barriers: [
+      { kind: "wall", points: [[0, -1.6], [3000, -1.6]] },
+      { kind: "wall", points: [[0, 2.2], [3000, 2.2]] },
+    ],
+    buildingsNear: () => [],
+  } as unknown as import("./city-map-data.ts").CityMap;
+  for (let s = 94; s <= 145; s += 0.5) {
+    const poses = accidentScene(view, road, hit.tick + s / 15, 15, PEOPLE_SCALE, walled).poses;
+    for (let i = 0; i < poses.length; i++) for (let j = i + 1; j < poses.length; j++) {
+      if (isCrashTouch(poses[i]!, poses[j]!)) continue;
+      assert.ok(clearOfAccident(poses[i]!, [poses[j]!], PEOPLE_SCALE), `${poses[i]!.id} vs ${poses[j]!.id} at ${s}`);
+    }
+  }
+  assert.ok(accidentScene(view, road, hit.tick + 135 / 15, 15, PEOPLE_SCALE, walled).poses.some(p => p.tow?.kind === "flatbed"));
 });

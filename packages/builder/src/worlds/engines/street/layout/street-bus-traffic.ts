@@ -89,6 +89,7 @@ const poseOf = (pt: readonly [number, number, number], swerve: number, dSw = 0, 
 
 /** Manages surface bus and tram motion synchronized to `drivers`'s `SIM_STEP` grid and interpolation alpha. */
 export interface RoadTransitController {
+  bodies(): readonly { readonly x: number; readonly z: number; readonly long: number; readonly wide: number }[];
   step(roadTick: number, fresh: boolean, includeMoving: boolean, drivers: RoadDrivers): void;
   apply<T extends RoadTrafficPose>(base: readonly T[], drivers: RoadDrivers): readonly (T | RoadTrafficPose)[];
 }
@@ -219,6 +220,7 @@ export function prepareRoadTransit(
   };
 
   return {
+    bodies: () => active,
     step(roadTick, fresh, includeMoving, driversArg) {
       const st = state!;
       if (fresh) {

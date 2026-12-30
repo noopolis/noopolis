@@ -181,14 +181,26 @@ export function passingLane(
   const ground = stopClearanceIndex(map), barriers = barrierIndex(map);
   const start = Math.max(0, in0), end = Math.min(route.length, out1);
   const step = 1.5 / U, hl = vehicleHalfLenM / U, hw = vehicleHalfM / U;
+  let fMinX = Infinity, fMaxX = -Infinity, fMinZ = Infinity, fMaxZ = -Infinity;
+  for (let d = start; d <= end; d += Math.max(step * 4, (end - start) / 16 || step)) {
+    const [rx, , rz] = sampleRoadRoute(route, d, driveSide, scale);
+    if (rx < fMinX) fMinX = rx; if (rx > fMaxX) fMaxX = rx;
+    if (rz < fMinZ) fMinZ = rz; if (rz > fMaxZ) fMaxZ = rz;
+  }
+  const [rxE, , rzE] = sampleRoadRoute(route, end, driveSide, scale);
+  fMinX = Math.min(fMinX, rxE) - 12; fMaxX = Math.max(fMaxX, rxE) + 12;
+  fMinZ = Math.min(fMinZ, rzE) - 12; fMaxZ = Math.max(fMaxZ, rzE) + 12;
+  const nearFurn = map.furniture.filter(f => f.kind !== "crossing" && f.at[0] >= fMinX && f.at[0] <= fMaxX && f.at[1] >= fMinZ && f.at[1] <= fMaxZ);
   const candidates: number[] = [];
-  for (const halfM of wreckHalfM < 1.32 ? [1.32, wreckHalfM] : [wreckHalfM]) {
+  for (const halfM of wreckHalfM < 1.32 ? [1.32, 1.28, wreckHalfM] : [wreckHalfM]) {
     const baseShiftM = halfM + vehicleHalfM + 0.08;
     for (const sign of [passSign, -passSign]) {
-      for (const extra of [0.64, 0.38, 0.20, 0.08, 0.0]) candidates.push(sign * (baseShiftM + extra) / U);
+      for (const extra of [0.64, 0.38, 0.20, 0.08, 0.0, 1.10, 1.50]) candidates.push(sign * (baseShiftM + extra) / U);
+      if (halfM === 1.28) candidates.push(sign * (1.28 + vehicleHalfM + 0.01) / U);
     }
   }
   const clearAt = (d: number, lat: number, slope: number): boolean => {
+    if (Math.abs(lat) <= 0.05) return true;
     const [x0, , z0, bh] = sampleRoadRoute(route, d, driveSide, scale);
     const cx = x0 - Math.sin(bh) * lat, cz = z0 + Math.cos(bh) * lat;
     const h = bh + Math.atan2(slope, 1), c = Math.cos(h), s = Math.sin(h);
@@ -214,8 +226,7 @@ export function passingLane(
       return Math.hypot(ox, oz) < padM;
     };
     for (const tr of local.trees) if (hitPoint(tr[0], tr[1], 0.20)) return false;
-    for (const f of map.furniture) {
-      if (f.kind === "crossing") continue;
+    for (const f of nearFurn) {
       if (Math.abs(f.at[0] - cx) > 6 || Math.abs(f.at[1] - cz) > 6) continue;
       if (hitPoint(f.at[0], f.at[1], 0.14)) return false;
     }
@@ -238,4 +249,28 @@ export function passingLane(
     passCache.set(key, best);
   }
   return best;
+}
+
+export interface TransitBox { readonly x: number; readonly z: number; readonly long: number; readonly wide: number }
+
+/** Clamps a same-lane police stop behind any bus or tram already queued on `route` before `qTail`. */
+export function rearTransitLimit(
+  route: ViewRoadRoute, qTail: number, baseStop: number, currentD: number, approaching: boolean,
+  driveSide: RoadDriveSide, scale: number, transit: readonly TransitBox[] | undefined,
+): number {
+  if (!transit?.length) return baseStop;
+  const lo = Math.max(0, qTail - 75 / U), hi = Math.min(route.length, qTail + 4 / U);
+  let cap = baseStop;
+  for (const tb of transit) {
+    let bestD = -1, bestDist = Infinity;
+    for (let s = lo; s <= hi; s += 1.5 / U) {
+      const [sx, , sz] = sampleRoadRoute(route, s, driveSide, scale);
+      const dist = Math.hypot(tb.x - sx, tb.z - sz);
+      if (dist < bestDist) { bestDist = dist; bestD = s; }
+    }
+    if (bestD >= 0 && bestDist < tb.wide + 1.15 / U && (bestD > baseStop - 4.5 / U || (approaching && bestD >= currentD - 2.35 / U))) {
+      cap = Math.min(cap, Math.max(2 / U, bestD - tb.long - 4.0 / U));
+    }
+  }
+  return cap;
 }

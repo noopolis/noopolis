@@ -71,7 +71,10 @@ export function roadDrivers(): RoadDrivers {
       pad = all * share + closer; movePad = closer ? pad : allMove * share;
       const dynMoved = o.turn === -2 && o.at === road && (o.prevX !== o.x || o.prevZ !== o.z);
       const isMoved = (o.turn >= 0 && o.at === road) || dynMoved;
-      if (boxOverlap(x, z, c, s, long, wide, o.x, o.z, o.cos, o.sin, o.long, o.wide, pad) > 0) return true;
+      const hit = boxOverlap(x, z, c, s, long, wide, o.x, o.z, o.cos, o.sin, o.long, o.wide, pad);
+      const rearEsc = self && o.incident && (o.x - self.x) * self.cos + (o.z - self.z) * self.sin < 0 && hit < boxOverlap(self.x, self.z, self.cos, self.sin, self.long, self.wide, o.x, o.z, o.cos, o.sin, o.long, o.wide, pad) - 1e-4;
+      if (rearEsc) continue;
+      if (hit > 0) return true;
       if (sx === undefined && dynMoved && boxOverlap(x, z, c, s, long, wide, o.prevX, o.prevZ, o.prevCos, o.prevSin, o.long, o.wide, pad) > 0) return true;
       if ((sx !== undefined || dynMoved) && (!carsOnlySweep || o.turn >= 0 || !o.passable)) {
         const sp = isMoved || closer ? movePad : Math.max(pad, movePad * .65);
@@ -244,6 +247,7 @@ export function roadDrivers(): RoadDrivers {
           const other = nearby[i]!;
           if (other === car || other.hidden || (aside.has(other) && Math.abs(nextSwerve) < .02 * metre)) continue;
           const facing = bc * other.cos + bs * other.sin;
+          if (other.incident && (other.x - sx) * bc + (other.z - sz) * bs < 0) continue;
           const gap = gapTo(sx, sz, bc, bs, car.long, car.wide, other, standing(other) ? .4 * sidePad : sidePad);
           if (gap > CELL) continue;
           if (gap < -.4 * metre && boxOverlap(fx, fz, fc, fs, car.long, car.wide, other.x, other.z, other.cos, other.sin, other.long, other.wide, satPad) === 0) continue;

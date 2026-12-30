@@ -155,3 +155,18 @@ test("hideOverlapping clears an already-hidden live car before a handed-off queu
   }
   assert.ok(qPose.dist > 14, `handed-off queue car must drive away cleanly, dist=${qPose.dist}`);
 });
+
+test("a departing front crash car overlapped at its rear by a wreck pulls forward cleanly", () => {
+  const drivers = roadDrivers();
+  const at = (d: number) => [d, 0, 0, 0] as const;
+  const front: Drive = { id: "car1", place: 10, length: 300, pace: 2.5, long: 2.5, wide: .85, open: true, metre: .42, tickSeconds: .8, at, red: () => Infinity };
+  drivers.begin(0);
+  const pose = drivers.enter(front, 10, false, 0, true);
+  for (let t = 0.5; t <= 10; t += 0.5) {
+    drivers.begin(t);
+    // Rear wreck sits 1.7u behind front car center, overlapping its rear bumper by ~0.7u (> one step).
+    drivers.block(8.3, 0, 0, 2.0, .8, false, false, 0, undefined, true);
+    drivers.drive({ ...front, place: pose.dist + 3 });
+  }
+  assert.ok(pose.dist > 20, `departing front car must pull away from rear wreck, dist=${pose.dist}`);
+});
