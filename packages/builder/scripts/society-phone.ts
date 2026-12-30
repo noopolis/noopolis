@@ -1,5 +1,6 @@
 // A successful send puts text in the pair's mailbox. A device can buzz before the words are seen.
-import { phoneRoom } from "@noopolis/model";
+import type { createTasks } from "./society-tasks.ts";
+import { phoneRoom, requiresBothHands } from "@noopolis/model";
 import { hash } from "./society-bodies.ts";
 import type { MoltnetTransport } from "./society-payload.ts";
 import type { World, WorldEntry } from "./society-world.ts";
@@ -82,12 +83,13 @@ export async function receiveTexts(world: World, transport: Transport, id: strin
 
 type Dispatch = (id: string) => Promise<void>;
 export type ComposeText = (from: string, to: string, text: string, send: Dispatch) => string;
-type Draft = { from: string; to: string; due: number; at: number; id: string; send: Dispatch; sending: boolean };
+type Draft = { from: string; to: string; due: number; at: number; id: string; send: Dispatch; sending: boolean; deferred: boolean };
 
 /** A choice to text starts typing. The transport, notification, transcript and
  * recipient's memory cannot see the words before the sender finishes. This
  * uses simulation time and never locks the mind or stalls the engine. */
-export function textComposer(world: World, seed: string, track: (p: Promise<void>) => Promise<void>, failed: (e: unknown) => void) {
+export function textComposer(world: World, seed: string, track: (p: Promise<void>) => Promise<void>, failed: (e: unknown) => void,
+  tasks: Pick<ReturnType<typeof createTasks>, "interrupt" | "occupied">) {
   const drafts = new Map<string, Draft>();
   const status = (from: string) => {
     const d = drafts.get(from);
@@ -96,6 +98,14 @@ export function textComposer(world: World, seed: string, track: (p: Promise<void
     return d.sending ? "Your text to " + name + " is going out."
       : "You are typing a text to " + name + " (" + Math.max(0, Math.ceil(d.due - world.seconds())) + "s left).";
   };
+  function occupied(agent: string, place: string, prop: string, action: string) {
+    const draft = drafts.get(agent);
+    if (draft && !draft.sending && world.seconds() < draft.due && requiresBothHands(prop, action)) {
+      draft.deferred = true;
+      return "You are already typing a text. You can use both hands in " + Math.ceil(draft.due - world.seconds()) + "s.";
+    }
+    return tasks.occupied(agent, place, prop, action);
+  }
   const start: ComposeText = (from, to, text, send) => {
     if (drafts.has(from)) return status(from) + " Finish that one first.";
     // Five characters per word. The 24–48 wpm range and stable differences
@@ -103,9 +113,13 @@ export function textComposer(world: World, seed: string, track: (p: Promise<void
     const typingWpm = 24 + hash(seed + "/mobile/" + from) % 25;
     const characters = [...text].length, durationSec = Math.ceil(characters * 12 / typingWpm);
     const id = "sms-" + world.record.length, at = world.seconds();
-    drafts.set(from, { from, to, send, id, at, due: at + durationSec, sending: false });
+    const task = world.activeTasks.get(from);
+    const deferred = !!task && requiresBothHands(task.prop, task.action);
+    if (deferred) tasks.interrupt(from, "typing a text");
+    drafts.set(from, { deferred, from, to, send, id, at, due: at + durationSec, sending: false });
     world.log("phone-draft", { agent: from, to, messageId: id, characters, typingWpm, durationSec });
-    return "You start typing to " + world.nameOf(to) + ". It will send in " + durationSec + "s if you stay awake and keep your phone" + TEXT_ONLY + ".";
+    const pause = task && deferred ? "You stop what you were doing at the " + task.prop + ". " : "";
+    return pause + "You start typing to " + world.nameOf(to) + ". It will send in " + durationSec + "s if you stay awake and keep your phone" + TEXT_ONLY + ".";
   };
   function cancel(d: Draft, reason: string) {
     drafts.delete(d.from);
@@ -114,6 +128,7 @@ export function textComposer(world: World, seed: string, track: (p: Promise<void
   }
   async function finish(d: Draft) {
     d.sending = true;
+    if (d.deferred) world.notify(d.from, "Finished typing.");
     try {
       await d.send(d.id);
     } catch (error) {
@@ -135,5 +150,5 @@ export function textComposer(world: World, seed: string, track: (p: Promise<void
     }
     last = now;
   }
-  return { start, advance, status };
+  return { start, advance, status, occupied };
 }

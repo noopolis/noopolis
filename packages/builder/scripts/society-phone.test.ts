@@ -10,7 +10,7 @@ import type { MoltnetMessage } from "./society-payload.ts";
 
 const words = "I’ll be there at noon 🕛";
 function messaging(step = 1) {
-  const { world, view, where } = setup();
+  const { world, view, where, autonomy } = setup();
   const advance = (tick: number) => {
     view.tick = tick;
     view.simTimeSec = tick * step;
@@ -25,7 +25,7 @@ function messaging(step = 1) {
     send: async () => { messages.push({ from: { id: "lucia" }, parts: [{ text: words }] }); },
   };
   const flight = inFlight();
-  const composer = textComposer(world, "test", flight.track, e => errors.push(e));
+  const composer = textComposer(world, "test", flight.track, e => errors.push(e), autonomy.tasks);
   const tick = (n: number) => { advance(n); composer.advance(); };
   const tools = verbTools({
     mind, world, transport, networks: [], phoneRoom, compose: composer.start,

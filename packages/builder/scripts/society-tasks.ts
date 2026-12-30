@@ -21,7 +21,7 @@ export function createTasks(world: World, notify?: TaskObserver, onFinished?: (t
     const task = active.get(agent);
     if (!task) return;
     active.delete(agent);
-    if (status === "interrupted") world.workProgress.pause(task, now);
+    if (status === "interrupted") world.workProgress.pause(task, now, reason === "typing a text");
     const expectsUnpack = !!notify && unpacking(task.action) && status === "completed";
     world.log("task_end", { ...task, status, reason, ...(expectsUnpack && { expectsUnpack }) });
     if (status === "completed") onFinished?.(task);

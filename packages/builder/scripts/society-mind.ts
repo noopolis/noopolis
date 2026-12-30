@@ -134,7 +134,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const castPeople = (options.residents ?? agents).map((person) => ({ ...person, home: homeOf.get(person.id) }));
   const cast = (id: string): string => sceneCast(world, castPeople, id, agent => autonomy.tasks.current(agent)?.action ?? view.where(agent).activity);
   const sessions = new Map<string, { session: PiSession; loop: AgentLoop; wake: { current: string }; base: AgentTool[] }>();
-  const writing = textComposer(world, options.seed, flight.track, error => state(scrub(error)));
+  const writing = textComposer(world, options.seed, flight.track, error => state(scrub(error)), autonomy.tasks);
   const sawText: TextObserver = (from, to, text) => { cognition.rememberDialog(to, world.nameOf(from) + ' texted: "' + text + '"'); cognition.onPhone(to, text); };
   const llmSession = async (spec: AgentMindSpec) => {
     let open = sessions.get(spec.id);
@@ -165,7 +165,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       sawText, phoned: (from, to, text) => { cognition.rememberDialog(from, 'texted ' + world.nameOf(to) + ': "' + text + '"'); bridge.onPhone(from, to); },
       handed: (from, to, item) => bridge.onHand(from, to, item),
       onSpot,
-      onMoved: autonomy.tasks.interrupt, checkHomeAction: autonomy.tasks.occupied, reservePantry: cognition.reservePantry, inspectPantry: cognition.inspectPantry,
+      onMoved: autonomy.tasks.interrupt, checkHomeAction: writing.occupied, reservePantry: cognition.reservePantry, inspectPantry: cognition.inspectPantry,
       onHomeAction: (agent, place, room, prop, action, durationSec, taskId, toolId, portionSec) => {
         if (stopped || spec.body !== "llm") return;
         autonomy.startTask(agent, action, durationSec, Math.max(0, beat - 1), { place, room, prop, taskId, ...(toolId && { toolId }), ...(portionSec && { portionSec }) });

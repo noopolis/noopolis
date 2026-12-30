@@ -55,10 +55,10 @@ export function createWorkProgress(meal?: (agent: string) => number, seed?: stri
   function expire(now: number) {
     for (const [id, entry] of paused) if (entry.at > now || now - entry.at > horizonSec) paused.delete(id);
   }
-  function pause(task: HomeTask, now: number) {
+  function pause(task: HomeTask, now: number, keepUnstarted = false) {
     if (!resumable.has(task.action) || !task.prop || !task.place || !task.room) return;
     const elapsed = now - task.startedSec;
-    if (elapsed > 0 && elapsed < task.durationSec) {
+    if ((elapsed > 0 || (keepUnstarted && elapsed === 0)) && elapsed < task.durationSec) {
       paused.set(key(task), { ...task, at: now, remainingSec: task.durationSec - elapsed });
     }
   }

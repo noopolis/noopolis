@@ -24,7 +24,7 @@ interface WakeAnchor { place: string; day: number; people: string; holding: stri
 const QUIET_ACT = new Set(["read", "work", "tinker", "call", "scroll", "bath", "sew", "sewing", "reading", "working"]);
 
 const HIGH_WAKE = /\b(?:called|a message|offered|health|emergency|107|cough|fever|symptoms|civic|bumped into|walking with|heading (?:out|downstairs) to|waiting downstairs to|abruptly|woke you)\b/i;
-const MED_WAKE = /^(?:blocked action|bathroom door opened|shared table|arrived|neighbor arrived|.+ is (?:ready|free)|it is |schedule|woke up|browsing|moved room|finished task|finished checkout)/i;
+const MED_WAKE = /^(?:blocked action|bathroom door opened|shared table|arrived|neighbor arrived|.+ is (?:ready|free)|it is |schedule|woke up|browsing|moved room|finished typing|finished task|finished checkout)/i;
 
 const priorityOf = (reason: string): number => (HIGH_WAKE.test(reason) ? 3 : MED_WAKE.test(reason) ? 2 : 1);
 

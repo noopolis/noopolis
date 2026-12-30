@@ -140,9 +140,12 @@ export function activityEvidence(trace: BehaviorTrace) {
   for (const task of tasks) {
     if (task.kind !== "start" || (task.timing !== "remaining" && !task.resumedFrom)) continue;
     const previous = origins.get(task.resumedFrom ?? ""), stop = previous && finishes.get(previous.taskId);
+    const deferred = stop?.reason === "typing a text" && previous && previous.t === stop.t && stop.t < task.t
+      && requiresBothHands(previous.prop ?? "", previous.action ?? "")
+      && trace.drafts?.some(d => d.kind === "phone-draft" && d.agent === task.agent && d.t === stop.t && d.seq < task.seq);
     if (!task.taskId || task.timing !== "remaining" || !previous || !stop || stop.kind !== "interrupted"
         || previous.agent !== task.agent || !task.place || previous.place !== task.place || !task.room || previous.room !== task.room
-        || previous.toolId !== task.toolId || previous.zone !== task.zone || !task.label || previous.label !== task.label || stop.seq >= task.seq || stop.t > task.t || previous.t >= stop.t
+        || previous.toolId !== task.toolId || previous.zone !== task.zone || !task.label || previous.label !== task.label || stop.seq >= task.seq || stop.t > task.t || (previous.t >= stop.t && !deferred)
         || !previous.durationSec || !task.durationSec || resumed.has(previous.taskId)
         || Math.abs(previous.durationSec - (stop.t - previous.t) - task.durationSec) > 1e-6) {
       error(task, "resumption inconsistent with interrupted work");
