@@ -23,7 +23,7 @@ export function clipName(act: Act, carry: Carry, offset: number): string {
 
 export function clipOf(choice: Choice, act: Act): Clip {
   const clips = choice.person.clips;
-  return clips[clipName(act, choice.carry, choice.offset)] ?? clips[act] ?? clips["stand"]!;
+  return clips[clipName(act, choice.carry, choice.offset)] ?? clips[act] ?? clips[act === "type" ? "sit" : "stand"]!;
 }
 
 /** The frames of a motion at a time (seconds) or, walking, at a way (metres). */
