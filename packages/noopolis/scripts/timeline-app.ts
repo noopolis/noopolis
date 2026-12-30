@@ -79,11 +79,15 @@ export function timelineApp() {
       if (counts) row("CHiME-6", [counts[0] ?? 0, counts.reduce((a, b) => a + b, 0)]);
     }
   };
-  let current = 0;
+  let current = 0, priorRun: TimelineRun | undefined;
+  const scrub = get<HTMLInputElement>("scrub"), query = get<HTMLInputElement>("query");
   const show = (i: number, focus = false, mark = "") => {
     const r = picked(), m = r.minutes[i];
     if (!m) return;
+    if (current !== i) get("align").textContent = "";
     current = i;
+    scrub.value = String(i + 1);
+    scrub.setAttribute("aria-valuetext", m.clock + ", minute " + (i + 1) + " of " + r.minutes.length);
     const buttons = get("map").querySelectorAll("button");
     buttons.forEach((b, j) => { b.setAttribute("aria-pressed", String(j === i)); b.tabIndex = j === i ? 0 : -1; });
     const button = buttons[i];
@@ -116,6 +120,21 @@ export function timelineApp() {
   function load() {
     chart();
     const r = picked(), m = r.summary, names = get("names"), map = get("map"), items = get("goods");
+    const oldClock = priorRun?.minutes[current]?.clock;
+    const match = oldClock ? r.minutes.findIndex(v => v.clock === oldClock) : -1;
+    get("align").textContent = "";
+    if (priorRun && priorRun !== r && oldClock) {
+      if (match >= 0 && r.minutes.findLastIndex(v => v.clock === oldClock) === match) {
+        current = match;
+        get("align").textContent = "Matched " + oldClock + " in both recordings.";
+      } else get("align").textContent = "No unique match for " + oldClock + ". Showing the closest minute from the start.";
+    }
+    current = Math.min(current, r.minutes.length - 1);
+    priorRun = r;
+    get("seek").hidden = r.minutes.length < 10;
+    get("begin").textContent = r.minutes[0]?.clock.slice(0, 5) ?? "";
+    get("end").textContent = r.minutes.at(-1)?.clock.slice(0, 5) ?? "";
+    scrub.max = String(Math.max(1, r.minutes.length));
     get("window").textContent = m.start.slice(0, 5) + " · " + (m.seconds / 60).toLocaleString(undefined, { maximumFractionDigits: 1 }) + " min";
     const outcome = r.failedGates.length ? "Issues — " + r.failedGates.join(", ") : r.passed ? "Checks passed" : "Incomplete";
     get("result").textContent = [outcome + " (" + r.coverage.checkedRules + "/" + r.coverage.totalRules + " observed)",
@@ -139,6 +158,7 @@ export function timelineApp() {
       });
       b.onclick = () => show(i);
       b.onkeydown = e => {
+        if (e.key === "Home" || e.key === "End") { e.preventDefault(); show(e.key === "Home" ? 0 : r.minutes.length - 1, true); }
         if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); show(i + (e.key === "ArrowLeft" ? -1 : 1), true); }
       };
       map.append(b);
@@ -146,10 +166,11 @@ export function timelineApp() {
     get<HTMLButtonElement>("jump").disabled = !r.minutes.some(row => row.refused);
     const selector = get<HTMLSelectElement>("pair");
     get("pairs").hidden = !r.pairs.length;
-    selector.replaceChildren(...r.pairs.map((row, j) => new Option((j + 1) + " · " + row.first.clock + " · " + row.label)));
+    const normalize = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
     const link = () => {
-      const row = r.pairs[selector.selectedIndex];
-      if (!row) return;
+      const row = selector.value ? r.pairs[Number(selector.value)] : undefined;
+      for (const key of ["first", "last"]) get(key).hidden = !row;
+      if (!row) { get("lead").textContent = "No matching moments in this recording."; return; }
       get("lead").textContent = row.label;
       for (const which of ["first", "last"] as const) {
         const point = row[which], button = get(which);
@@ -157,8 +178,21 @@ export function timelineApp() {
         button.onclick = () => { person.selectedIndex = 0; show(point.index, false, point.clock); };
       }
     };
+    const filter = () => {
+      const terms = normalize(query.value).trim().split(/\s+/u);
+      selector.replaceChildren();
+      r.pairs.forEach((row, j) => {
+        const title = row.first.clock + " · " + row.label;
+        const matchText = normalize(title + " " + row.last.clock);
+        if (terms.every(word => matchText.includes(word))) selector.add(new Option(title, String(j)));
+      });
+      selector.disabled = !selector.length;
+      get("found").textContent = selector.length + " of " + r.pairs.length;
+      link();
+    };
     selector.onchange = link;
-    link();
+    query.oninput = filter;
+    filter();
     get("stock").hidden = !m.itemHistory.length;
     items.replaceChildren();
     for (const line of m.itemHistory) {
@@ -167,11 +201,12 @@ export function timelineApp() {
       items.append(el("p", label + " · " + path + " · " + line.observedAfterSec + "s to cutoff" + (line.ambiguous ? " · ambiguous match" : "")));
     }
     if (m.itemHistory.length) items.prepend(el("p", "Matches use labels and event order. Identical items may be pooled.", "guide"));
-    show(Math.min(current, r.minutes.length - 1));
+    show(current);
   }
   runs.forEach(r => select.add(new Option(r.name)));
   metrics.forEach(m => metric.add(new Option(m.title)));
   select.selectedIndex = runs.length - 1;
+  scrub.oninput = () => show(Number(scrub.value) - 1);
   select.onchange = load;
   metric.onchange = chart;
   person.onchange = () => show(current);

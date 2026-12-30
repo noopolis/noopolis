@@ -19,9 +19,9 @@ main{max-width:1040px;margin:auto}h2,h3,p{margin:0}h2{font-size:16px;font-weight
 h3{font-size:14px}small,.meta,.legend,.guide{font-size:12px;color:var(--soft)}
 .guide{margin:5px 0}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 header{justify-content:space-between;margin-bottom:10px}.grow{flex:1}
-select,button{font:inherit;color:inherit;border:1px solid var(--line);background:transparent;border-radius:var(--round);padding:5px 9px}
+select,button,input[type=search]{font:inherit;color:inherit;border:1px solid var(--line);background:transparent;border-radius:var(--round);padding:5px 9px}
 select{max-width:100%;font-size:13px}option{color:CanvasText;background:Canvas}
-button{cursor:pointer}button:hover{background:var(--quiet)}button:focus-visible,select:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+button{cursor:pointer}button:hover{background:var(--quiet)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 button:disabled{opacity:.4;cursor:default}.metric{display:grid;grid-template-columns:minmax(85px,24%) minmax(40px,1fr) 128px;
 gap:11px;align-items:center;width:100%;border:0;text-align:left;border-radius:4px;padding:6px 0;font-size:13px}
 .metric[aria-pressed=true]{font-weight:680}.label{overflow-wrap:anywhere}.value{text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
@@ -45,6 +45,10 @@ gap:11px;align-items:center;width:100%;border:0;text-align:left;border-radius:4p
 #events time{font:12px var(--font-mono,monospace);color:var(--soft);margin-right:7px}#events .fault{color:var(--fault)}
 #events .action{color:var(--soft)}details{margin-top:9px;font-size:13px}summary{cursor:pointer}
 #pairs{margin-top:11px;padding-block:9px;border-block:1px solid var(--line)}#pair{max-width:100%;flex:1;min-width:min(100%,250px)}
+#seek{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums}
+#seek[hidden],#pairs[hidden],#first[hidden],#last[hidden]{display:none}
+#scrub{flex:1;min-width:60px;margin:0;accent-color:var(--speech);cursor:pointer}
+#query{font-size:12px;min-width:0;max-width:100%;width:142px}#found{font-size:12px;color:var(--soft);white-space:nowrap}
 #lead{font-size:13px;overflow-wrap:anywhere;margin-top:6px}#pairs button{font-size:12px;font-variant-numeric:tabular-nums}#events .marked{box-shadow:inset 3px 0 var(--walk);padding-left:9px}
 details p{padding-top:4px}.nav{margin-top:12px}.nav button{font-size:12px}
 @media(max-width:510px){.metric{font-size:12px;gap:7px;grid-template-columns:minmax(70px,29%) minmax(0,1fr) 116px}
@@ -55,8 +59,12 @@ details p{padding-top:4px}.nav{margin-top:12px}.nav button{font-size:12px}
 <div class="section"><div class="row"><h2 class="grow" id="window">Minute by minute</h2><select id="run" aria-label="Recording"></select></div>
 <p id="result"></p><div id="legend" class="legend"></div>
 <div id="view"><div id="names"></div><div id="scroll"><div id="map"></div></div></div>
-<p class="guide">Columns count minutes from the start. Pick one or use the arrow keys. Color shows one event or activity per person. Hover for the counts.</p>
-<div id="pairs" hidden><div class="row"><strong>Review together</strong><select id="pair" aria-label="Related moments" aria-describedby="lead"></select>
+<div id="seek" hidden><span id="begin"></span><input type="range" id="scrub" aria-label="Recording minute" min="1" step="1"><span id="end"></span></div>
+<p class="guide">Choose a minute or use the arrow keys. Each cell highlights one activity. Select a person’s cell for the counts.</p>
+<p id="align" class="guide" aria-live="polite"></p>
+<div id="pairs" hidden><div class="row"><strong>Review together</strong>
+<input type="search" id="query" placeholder="Name, topic or time" aria-label="Find related moments">
+<span id="found" aria-live="polite"></span><select id="pair" aria-label="Related moments" aria-describedby="lead"></select>
 <button id="first"></button><button id="last"></button></div><p id="lead" aria-live="polite"></p>
 <p class="guide">Choose a time to inspect it. The two events may be unrelated.</p></div>
 <div class="row nav"><strong id="clock"></strong><button id="prev" aria-label="Previous minute">←</button><button id="next" aria-label="Next minute">→</button>

@@ -93,6 +93,10 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
   });
   const review = audit.review;
   const pairs = [
+    ...audit.decisions.unresolved.map(r => pair({ earlier: r.t, t: r.t }, r.agent + " · decision " + r.outcome)),
+    ...audit.activity.longestUnobserved.filter(r => r.seconds >= 120).map(r => pair({ earlier: r.fromSec,
+      t: r.fromSec + Math.max(0, r.seconds - (step ?? 1)) }, r.agent + " · longest gap in observed activity · " + r.seconds + "s · "
+        + r.intentionalWaits + " explicit waits" + (r.fromSec + r.seconds >= start + trace.durationSec ? " · cut off" : ""))),
     ...review.households.flatMap(h => h.intervals.map(p => pair({ earlier: p.earlier, t: p.t - (step ?? 1) },
       h.child + " home · " + (p.state === "away" ? "other residents away" : "another resident at the threshold") + " for " + p.seconds + "s"
         + (p.after === "cutoff" ? " · cut off" : "") + (p.visitorsSeenInside.length ? " · visitor present during interval" : "")))),

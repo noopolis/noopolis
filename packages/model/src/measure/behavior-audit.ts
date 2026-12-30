@@ -102,11 +102,11 @@ export function decisionEvidence(trace: BehaviorTrace) {
     const stated = decision?.outcome;
     const mismatch = stated && (verbs.length || !["empty", "no-action"].includes(stated)) && stated !== observed;
     const outcome = stated === "error" ? "error" : mismatch ? "inconsistent" : stated || observed;
-    return { agent: wake.agent, clock: wake.clock, place: wake.place, outcome, explicit: !!decision?.outcome, verbs: verbs.length };
+    return { agent: wake.agent, t: wake.t, clock: wake.clock, place: wake.place, outcome, explicit: !!decision?.outcome, verbs: verbs.length };
   });
   // Building the prompt itself can fail. An explicit outcome without a matching wake must remain visible.
   for (const rows of decisions.values()) for (const d of rows) {
-    if (!used.has(d) && d.outcome) turns.push({ agent: d.agent, clock: d.clock, place: d.place,
+    if (!used.has(d) && d.outcome) turns.push({ agent: d.agent, t: d.t, clock: d.clock, place: d.place,
       outcome: d.outcome === "error" ? "error" : "inconsistent", explicit: true, verbs: 0 });
   }
   return turns;

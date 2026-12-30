@@ -59,3 +59,46 @@ test("reads a local timeline by keyboard or cell without treating a name in a qu
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test("scrubs a long recording, preserves a matching time and searches by participant or the later clock", { skip: !driver }, async t => {
+  const browser = await launch();
+  t.onTestFinished(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 365, height: 830 } });
+  const errors: string[] = [];
+  page.on("pageerror", err => errors.push(err.message));
+  const sample = (minute: number): TimelineRun => ({
+    name: String(minute), passed: false, packId: "check", coverage: { noEvidence: [], checkedRules: 1, totalRules: 1, ratio: 1 },
+    failedGates: ["complete-turn"], missingEvidence: [],
+    ...observerTimeline(buildBehaviorTrace({ durationSec: 6300, simSecondsPerTick: 1, worldEvents: [
+      { tick: 0, minute, kind: "arrive", agent: "lucía", place: "flat" },
+      { tick: 10, kind: "wake", agent: "lucía", place: "flat", text: "private marker" },
+      { tick: 180, kind: "say", agent: "lucía", place: "flat", text: "Morning." },
+    ] })),
+  });
+  await page.setContent(timelineHtml([sample(600), sample(561), sample(560)]));
+  const scrub = page.locator("#scrub"), query = page.locator("#query");
+  expect(await scrub.isVisible()).toBe(true);
+  await scrub.press("End");
+  expect(await page.locator("#clock").textContent()).toContain("11:04");
+  await page.locator("#run").selectOption("561");
+  expect(await page.locator("#clock").textContent()).toContain("11:04");
+  expect(await scrub.inputValue()).toBe("104");
+  await query.fill("LUCIA missing");
+  expect(await page.locator("#lead").textContent()).toContain("decision missing");
+  await page.locator("#first").click();
+  expect(await page.locator("#clock").textContent()).toContain("09:21");
+  expect(await page.locator("#align").textContent()).toBe("");
+  await query.fill("10:00:00");
+  expect(await page.locator("#pair").isDisabled()).toBe(true);
+  expect(await page.locator("#first").isVisible()).toBe(false);
+  await query.fill("gap 11:05:59");
+  expect(await page.locator("#lead").textContent()).toContain("cut off");
+  await page.locator("#last").click();
+  expect(await page.locator("#clock").textContent()).toContain("11:05");
+  await page.locator("#map button").last().press("Home");
+  await page.locator("#run").selectOption("600");
+  expect(await page.locator("#clock").textContent()).toContain("10:00");
+  expect(await page.locator("#align").textContent()).toContain("No unique match");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
