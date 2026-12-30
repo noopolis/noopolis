@@ -27,6 +27,12 @@ export const equivalents: Control[] = [
     for (const e of [...t.textPresentations, ...t.drafts ?? [], ...t.speech]) if (e.messageId) e.messageId += "-renamed";
     return true;
   } },
+  { name: "rename inbox result identifiers", change(t) {
+    if (!t.textPresentations?.some(e => e.readId)) return false;
+    for (const row of t.textPresentations) if (row.readId) row.readId += "-renamed";
+    for (const a of t.action) if (a.read?.id) a.read.id += "-renamed";
+    return true;
+  } },
   { name: "rename handoff identifiers", change(t) {
     if (!t.transfers?.some(e => e.transferId)) return false;
     for (const e of t.transfers) if (e.transferId) e.transferId += "-renamed";

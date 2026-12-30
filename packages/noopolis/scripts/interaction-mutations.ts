@@ -1,4 +1,5 @@
 // Repeatable negative controls on a recorded simulation. The original run stays read-only.
+import { attempts, type Edit } from "./interaction-attempts.ts";
 import { readAhead } from "./interaction-availability.ts";
 import { equivalents, readings } from "./interaction-equivalents.ts";
 import { readFile } from "node:fs/promises";
@@ -7,7 +8,6 @@ import { addressedDelivery, evaluateBehaviorPack, parseBehaviorPack, type Behavi
 import { readBehaviorRun } from "../server/headless-eval.ts";
 
 const pack = parseBehaviorPack(await readFile(new URL("../../registry/evals/cognitive-realism.eval.yaml", import.meta.url), "utf8"));
-type Edit = { name: string; gate: string; change: (t: BehaviorTrace) => boolean };
 const edits: Edit[] = [
   ...[true, false].map((question): Edit => ({
     name: "drop " + (question ? "question" : "statement"), gate: "prompt-delivery",
@@ -34,48 +34,7 @@ const edits: Edit[] = [
       return false;
     },
   })),
-  { name: "text present only in a memory", gate: "text-receipt", change(t) {
-    for (const m of t.textPresentations ?? []) {
-      if (!m.messageId || m.via !== "prompt") continue;
-      const w = t.sense.find(w => w.agent === m.agent && w.t === m.t && (w.seq ?? 0) > m.seq && w.text.includes("“" + m.text + "”"));
-      if (!w) continue;
-      w.text = w.text.replaceAll("“" + m.text + "”", () => "“A different message.” Earlier someone said “" + m.text + "”");
-      return true;
-    }
-    return false;
-  } },
-  { name: "misattribute displayed sender", gate: "text-receipt", change(t) {
-    const m = t.textPresentations?.find(e => e.via === "prompt" && e.sender && e.messageId);
-    if (!m) return false;
-    m.sender = "Someone else (@unknown)";
-    return true;
-  } },
-  { name: "send on first keystroke", gate: "text-receipt", change(t) {
-    const send = t.speech.find(e => e.kind === "phone" && e.composed);
-    const draft = send && t.drafts?.find(d => d.kind === "phone-draft" && d.messageId === send.messageId);
-    if (!send || !draft) return false;
-    send.t = draft.t;
-    return true;
-  } },
-  { name: "lose a typed message", gate: "text-receipt", change(t) {
-    const send = t.speech.find(e => e.kind === "phone" && e.composed);
-    if (!send) return false;
-    t.speech = t.speech.filter(e => e !== send);
-    return true;
-  } },
-  { name: "orphan a typed message", gate: "text-receipt", change(t) {
-    const send = t.speech.find(e => e.kind === "phone" && e.composed);
-    if (!send || !t.drafts?.length) return false;
-    t.drafts = t.drafts.filter(e => e.messageId !== send.messageId);
-    return true;
-  } },
-  { name: "early text", gate: "text-receipt", change(t) {
-    const seen = t.textPresentations?.find(e => e.messageId && t.speech.some(s => s.messageId === e.messageId));
-    const sent = seen && t.speech.find(s => s.messageId === seen.messageId);
-    if (!seen || !sent) return false;
-    seen.t = sent.t - 1;
-    return true;
-  } },
+  ...attempts,
   { name: "change visible addressee", gate: "prompt-delivery", change(t) {
     for (const w of t.sense) for (const id of w.heardLines ?? []) {
       const label = t.speech.find(s => s.line === id)?.receipts?.[w.agent]?.towardName;
