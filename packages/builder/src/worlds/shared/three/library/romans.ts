@@ -34,6 +34,7 @@ export const ROMANS = {
   soakedrower: { body: "work", upper: ["wet"] },
   murmillo: { body: "belted", upper: ["undyed", "cream", "ochre"], lower: ["umber"] },
   thraex: { body: "belted", upper: ["madder", "madder", "woad"], lower: ["umber"] },
+  player: { body: "belted", upper: ["ochre", "madder", "teal", "pale"], lower: ["madder", "ochre"] },
   linen: { body: "belted", upper: ["pale"], lower: ["pale"] },
   chiton: { body: "belted", upper: ["pale", "cream", "undyed", "ochre"], lower: ["madder", "woad", "umber"] },
   exomis: { body: "work", upper: ["undyed", "brown", "umber", "grey"] },
@@ -84,16 +85,16 @@ export function romanOf(look: RomanLook, head: number, tint: number, [cloth, tri
     hold(ink(times(wool, worn), person.upper), 1), hold(l.lower ? ink(WOOL[pick(l.lower, trim)], person.lower) : packInk([1, 1, 1]), 2)] };
 }
 
-/** The dress of an outfit of the period, one of them for each person. Players and gladiators have none here, and children no body. */
+/** The dress of an outfit of the period, one of them for each person. Gladiators have none here, and children no body. */
 const STREET: Partial<Record<OutfitId, readonly RomanLook[]>> = {
   "tunica-poor": ["poor", "poor", "poor", "elder"], "tunica-citizen": ["belted", "belted", "belted", "elder"], tunic: ["belted"], "tunica-servus": ["worker", "poor"], "tunica-opifex": ["worker", "worker", "belted"], "worker-cloak": ["elder", "worker"],
-  toga: ["citizen", "citizen", "knight"], "toga-praetexta": ["senator"], "magistrate-toga": ["senator"], "tunica-femina": ["dress", "dress", "dyed"], "stola-palla": ["matron", "dyed"], "miles-sagum": ["corinthian"], "sacerdos-linen": ["linen"],
+  toga: ["citizen", "citizen", "knight"], "toga-praetexta": ["senator"], "magistrate-toga": ["senator"], "tunica-femina": ["dress", "dress", "dyed"], "stola-palla": ["matron", "dyed"], "miles-sagum": ["corinthian"], "sacerdos-linen": ["linen"], histrio: ["player"],
   // Athens. A man in a himation has no finished body yet: he goes in the chiton he wore under it. Archers keep their figure.
   chiton: ["chiton"], himation: ["chiton"], "archon-himation": ["chiton"], "dikastes-cloak": ["chiton"], exomis: ["exomis"], peplos: ["peplos", "peplos", "himation"],
 };
 /** What the men of Athens wear of whom nobody says it. */
 const ATHENIAN = ["chiton", "himation", "exomis"] as const satisfies readonly OutfitId[], GREEK: ReadonlySet<OutfitId> = new Set([...ATHENIAN, "peplos", "archon-himation", "dikastes-cloak"]);
-/** The dresses somebody may have in an outfit; none for players and gladiators. */
+/** The dresses somebody may have in an outfit; none for gladiators. */
 export function looksFor(id: string, outfit: OutfitId | undefined, presents?: ProfileLook["presents"]): readonly RomanLook[] | undefined {
   const woman = (): boolean => (presents ?? personOf(id, false).presents) === "woman";
   if (!outfit || GREEK.has(outfit)) return STREET[woman() ? "peplos" : !outfit || outfit === "peplos" ? pick(ATHENIAN, unitOf(id, 90)) : outfit];

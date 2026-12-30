@@ -29,9 +29,9 @@ describe("the streets of the Romans", () => {
     for (const outfit of ["tunica-femina", "stola-palla"] as const) for (let i = 0; i < 40; i++) expect(romans.dress!("crowd." + i, outfit)!.person.id).toMatch(/^roman-(dress|palla)-/);
     expect(new Set(Array.from({ length: 200 }, (_, i) => romans.dress!("crowd." + i, "tunica-poor")!.person.id)).size).toBeGreaterThan(6);
   });
-  it("leave children, players and gladiators their figure", () => {
+  it("leave children and gladiators their figure", () => {
     expect(split("tunica-poor", item("crowd.1", true)).figures).toHaveLength(0);
-    for (const outfit of ["histrio", "gladiator-thraex", "gladiator-retiarius"] as const)
+    for (const outfit of ["gladiator-thraex", "gladiator-retiarius"] as const)
       expect(split(outfit, item("crowd.1")).rest, outfit).toHaveLength(1);
     expect(split("tunica-puer", item("crowd.1")).figures, "grown up").toHaveLength(1);
   });

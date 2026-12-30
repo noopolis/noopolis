@@ -9,7 +9,7 @@ import type { SeatedRider } from "../robot-body-render.ts";
 import type { CityMesh, SeatedBody } from "../city-mesh.ts";
 import type { LiveLooks } from "../../../core/index.ts";
 import { loadedPeople } from "./gate.ts";
-import type { Act, Figure, Library, Ride } from "./frame.ts";
+import { guest, type Act, type Figure, type Library, type Ride } from "./frame.ts";
 
 /** The seat of the library's sitting motion, metres over its floor. */
 const SEAT = .45;
@@ -73,7 +73,7 @@ function rider(item: BodyTraffic, r: RobotBody & Pick<SeatedRider, "id" | "at" |
 }
 
 function named(f: Figure, looks: LiveLooks | undefined, dress?: Dress): Figure {
-  if (dress) { f.wears = dress(f.id, outfitFor(looks, f.id), looks?.profile?.(f.id)?.presents); if (f.act === "sit" || f.act === "type") f.y += LOWER * f.unit; return f; }
+  if (dress) { f.wears = dress(f.id, outfitFor(looks, f.id), looks?.profile?.(f.id)?.presents); if (f.act === "sit" || f.act === "type") f.y += LOWER * f.unit; guest.plays?.(f); return f; }
   if (!f.id.includes(".")) f.profile = looks?.profile?.(f.id);
   return f;
 }

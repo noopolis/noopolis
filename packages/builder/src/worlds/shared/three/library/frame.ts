@@ -73,5 +73,6 @@ export interface Library {
 /** The people the card of a canvas holds: set by what draws them, read before the crowd wears them (gate.ts). */
 export const holding = new WeakMap<object, PeopleData>();
 
-/** The Romans once their file is in, and who a building of theirs puts into the next picture; the painter takes those out. */
-export const guest: { library?: Library | undefined; waiting?: boolean; now?: { readonly library: Library; readonly figures: Figure[]; readonly staged?: ReadonlySet<string> | undefined } | undefined } = {};
+/** The Romans once their file is in, and who a building of theirs puts into the next picture; the painter takes those out. `plays`
+ *  gives somebody of the crowd the pose and the things of their part. */
+export const guest: { plays?: ((f: Figure) => void) | undefined; library?: Library | undefined; waiting?: boolean; now?: { readonly library: Library; readonly figures: Figure[]; readonly staged?: ReadonlySet<string> | undefined } | undefined } = {};
