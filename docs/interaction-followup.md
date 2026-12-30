@@ -182,3 +182,50 @@ Keep laptop time and work of uncertain intensity for review. For actions modeled
 V50 (`7629fbd2c`) treats tuning, playing or practicing at a cello case, sewing, hemming, cutting cardboard, applause and handwashing as incompatible with typing. This is an explicit physical model assumption. The joint check lives in `audit.activity.typing` and contributes to `task-integrity`. It uses the shorter of the declared typing period, time to cancellation and the observed window. Speech can continue. A new manual request while typing receives the remaining time. If manual work was underway it stops, retaining progress for resumable activities. Completing text entry after a conflict gives the person another chance to choose. It does not force a restart. The shared task policy is exercised at one-, five- and sixty-second steps.
 
 For a controlled replay, reconstruct each of the 15 drafts using the recorded seed, sender, recipient, character count, concurrent tasks and relative start order. Hold the actor in one room, use neutral characters, run the simulator's task and text components at one-second steps and stop just after the text goes out. All 15 sent on schedule. All four manual conflicts were interrupted with remaining time available, removing 111 seconds of double credit. The five other overlaps stayed at 87 seconds. This check exercised the mechanics. It did not replay later choices, transport failures or changes of room.
+
+## What happened after a drink
+
+In the [planned comparison](interaction-validation.md#when-the-next-decision-arrives) each recording had 2,100 frames. Restrict the comparison to moments at home with no concurrent task. V41 had ten such drinks out of eleven, all instantaneous. V42 had eleven out of thirteen. All eleven took time. Ten completed, and Mara changed tasks four seconds into a five-second drink at 09:22:14. One other home drink came during reading. That reading continued. Neither sample showed an immediate second serving or a refused attempt within a minute.
+
+- **Next prompt.** V41 had a median of 81 seconds, range 8–227. Three gaps exceeded three minutes. One prompt came from the routine timer and nine from signals. In V42 all eleven came from signals, 2–7 seconds later, median four. Eight coincided with completion, two arrived earlier and one with interruption. Four utterances started during a drink. Simultaneous starts are not precise observations of speech during swallowing.
+- **Next activity.** The median time to another command besides reading or waiting changed from 81 to four seconds. The median time until another timed task changed from 307.5 to 230 seconds. The respective ranges were 8–1,144 and 4–978 seconds. A prompt by itself says little about what someone did next.
+- **Other quiet periods.** Among 216 and 175 intervals with a last successful command and no recorded wait, 16 and five lasted at least three minutes. Of those, 12 and four followed something besides a drink. Long intervals after waits numbered 12 and 16. The scenes diverged and a visible activity can itself remove an interval from the count.
+- **Blind review.** Both full-scene readers chose V41. They singled out Diego finishing mate and heating toast as Alma drew, and Bruno adapting when he could not find tape. Dialogue readers split, each preferring the second file. V42 had a convincing drawing conversation and shared unpacking. Readers also questioned departures taking 237 and 178 seconds after farewells. Neither scene supports claiming an overall gain from the shorter delay.
+
+Both fail the newer test for simultaneous typing and two-handed work. Rosa had 21 seconds of overlap while sewing in V41 and ten while washing her hands in V42. Replaying the 12 and five draft starts in isolation with V50 removed both conflicts. An attempt to start handwashing while already typing was blocked. That action does not silently resume.
+
+## A reader can do nothing else
+
+At 09:54:21 in V42, Diego got Lucía's “And?” in a prompt. His five attempts across three rounds, including a room and a person's name, returned no information. The old log marked him as having acted. He subsequently chose to wait at 09:55:45. The recording ends 99 seconds after the prompt with no spoken answer. That was neither an empty provider response nor an explicit decision to wait on the original turn.
+
+Over 45 recordings there were 12,717 prompt or decision records, 11,769 with an explicit result. The new analysis found 415 lookup attempts in 327 decisions. Old records lack source verification. All 47 changed “acted” labels remain visible in the evidence. Forty-three involved an explicit wait, two only returned information, and two returned nothing. Diego's was the only read-only case with a clearly heard direct question.
+
+V51 (`5fb5d4efc`) distinguishes an empty source, an unavailable source and actual content. It lists usable sources after a bad lookup. The [decision checks](../packages/model/src/measure/lookup-evidence.test.ts) keep a failed physical attempt separate from reading, ignore automatic returns as choices, and reject contradictions in newly recorded outcomes. It adds no compulsory reply or extra decision. It also includes two engine fixes.
+
+- Interrupted work keeps its remaining time even if interrupted again on the exact tick of resumption. After 70 seconds of five minutes, a text followed by an immediate switch to the window leaves 230 seconds. An unstarted task cannot claim a draft which began before it was interrupted.
+- Each mailbox is checked again after asynchronous retrieval. A prompt advances the cursor and records the receipt when issued. Tests reproduced an early read, an abandoned prompt and a second sender missing a receipt while preparing a different mailbox. Ordinary lockstep headless runs do not test all of these live timing paths.
+
+### Testing the tests again
+
+Two supposedly harmless edits changed data incompletely. Moving an entire day or renaming messages must include drafts, and the time shift must also carry public sounds. Shortening a whole utterance can leave a listener's interrupted fragment unaltered. Change that recipient's boundary to test early delivery. With these corrections (`ca1b2d8f2`), the 45 recordings exposed 1,228 of 1,228 applicable inserted faults, with 192 of 192 comparable harmless edits unchanged. Another 381 fault tests lacked an opportunity and 461 already had a failing check. Seventy-eight neutral checks were ineligible. These are constructed controls on known recordings.
+
+## Who asked for the groceries?
+
+On the V42 recording, Rosa asked for milk, bread and lentils if available. Lucía repeated the goods and accepted $300. The exact words were in her prompt at the 09:38:17 purchase, but absent from 09:43:18 at home. At 09:47:46 she offered the lentils to Diego, saying only milk and bread were Rosa's. He put them away at 09:50:56. Lucía deposited milk, bread and $153 at Rosa's at 09:52:08. The arithmetic for those two goods is correct. The $95 lentils would also have fitted in the budget. We have evidence of a changed allocation, no proof of why it happened, and no recorded pickup at Rosa's before cutoff.
+
+V41 illustrates the danger of attributing a purchase by keyword alone. Tomás agreed to get flour for Rosa, bought some and put it away. Lucía had separately bought two bags, told him about them at 09:43:22 and deposited flour, lentils, milk and $205 at Rosa's at 09:49:37. The same product was relevant to three households.
+
+### Ask readers before showing the sale
+
+For each directed remark or seen message about an item subsequently purchased, show the product, the target sentence and up to three preceding turns between that pair in the last two minutes. Exclude the later answer, scene identity, private information and evaluation. Count once per presented statement and product. The purchase filter means this sample cannot estimate requests for items never bought. The two independent readers of each set saw opposite orders. They classified a request to obtain the product, a decline, another remark or genuine ambiguity. Keep reader disagreements separate.
+
+Run `pnpm eval:groceries RUN1 RUN2 --out NEW_DIRECTORY`. Give one reader each of `first.txt` and `second.txt`. Ask for one R, D, O or U per ID in ascending numeric order, including indirect answers to shopping questions and conditional requests in R. Someone offering to shop is O. Use `pnpm eval:groceries --score NEW_DIRECTORY.key.json --first LETTERS --second LETTERS`. Keep the key and cases private.
+
+| Recording set | Cases | Agreed requests | Original detection | With preceding context | False requests among agreed other or decline | Unclear or split |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 28 development recordings | 76 | 47 | 11 | 45 | 0 of 25, both methods | 4 |
+| 17 reserved recordings | 50 | 30 | 5 | 26 | 2 of 18, both methods | 2 |
+
+The development set used the first 26 recordings plus the two pause trials. Reserve the 17 intervening recordings for the wording revision. Both sets were already part of the wider investigation. We fixed the revised detector at `ff0d991ca` before asking new readers about the second set. Match each recording, speaker, recipient, event sequence, product, medium and displayed words across versions. Context includes earlier utterances, without proving that each was understood.
+
+On the reserved set the rule missed four implied requests, including two products from the same low-stock answer. It also treated two offers or statements of personal need as requests, and marked three other remarks as declines. No clear declines appeared in that set. Both readers found “No milk” ambiguous. These labels are leads for reviewing a chain of decisions. They cannot assign ownership, infer intent with certainty or prescribe what a simulated person must buy.
