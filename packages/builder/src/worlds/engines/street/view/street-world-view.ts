@@ -190,7 +190,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     const agentPt = follow.agentPoint() ?? story?.focus();
     // A street eye (a real perspective) passes the follow's framing by; the sky's axis camera is framed round the people.
     const { view, sections, moving } = framePeople(shots.view(w, h, sky) ?? sky(), agentPt, live.walkers(), pointed?.id ?? target?.id);
-    camera = view;
+    camera = view; if (flight.target) view.headingTo = flight.target;
     roofs.approach(city, canvas, view, signal, draw);
     pane.dataset["camera"] = cameraKey(view); // the projection, as the layout preview stamped it (contract/preview.ts)
     pane.dataset["lens"] = lensKey(view); // the plan direction the lens looks along, for a camera map to check its cone against

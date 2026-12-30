@@ -219,3 +219,77 @@ export function castsIntoView(view: AxisView, sun: Vec3, box: TileBox, floor: nu
     box[2] - Math.max(0, z), box[3] - Math.min(0, z)];
   return (view.perspective ? eyeTileDistance(view, swept, floor, top) : parallelDistance(view, swept, floor, top, false)) !== undefined;
 }
+
+/** Interleaves per-level nearest-first tile lists by proximity rank so center ground and blocks build together. */
+export function interleaveLevels(byLevel: readonly (readonly number[])[]): number[] {
+  let max = 0;
+  for (const list of byLevel) if (list.length > max) max = list.length;
+  const out: number[] = [], seen = new Set<number>();
+  for (let rank = 0; rank < max; rank++) {
+    for (const list of byLevel) {
+      if (rank >= list.length) continue;
+      const key = list[rank]!;
+      if (!seen.has(key)) { seen.add(key); out.push(key); }
+    }
+  }
+  return out;
+}
+
+/** Orders build priority bands so in-progress builds resume within their band without starving missing coarse coverage. */
+export function orderedBuildQueue(bands: readonly (readonly number[])[], building: (key: number) => boolean): number[] {
+  const out: number[] = [], seen = new Set<number>();
+  for (const band of bands) {
+    const active: number[] = [], fresh: number[] = [];
+    for (const key of band) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+      (building(key) ? active : fresh).push(key);
+    }
+    out.push(...active, ...fresh);
+  }
+  return out;
+}
+
+/** Tracks the ground point at screen center and predicts one coarse step ahead during rapid camera travel. */
+export function velocityTarget(prev: readonly [number, number] | null, view: AxisView): { focus: readonly [number, number]; ahead: readonly [number, number] | null } {
+  const [x, , z] = screenToPlane(view, view.w / 2, view.h / 2, 0);
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return { focus: prev ?? [0, 0], ahead: null };
+  const focus: readonly [number, number] = [x, z];
+  if (!prev) return { focus, ahead: null };
+  const dx = x - prev[0], dz = z - prev[1], dist = Math.hypot(dx, dz);
+  if (dist < 24 || dist > 2400) return { focus, ahead: null };
+  const reach = Math.min(192, dist * 1.5) / dist;
+  return { focus, ahead: [x + dx * reach, z + dz * reach] };
+}
+
+/** Tile keys of one grid level intersecting the square `[x - pad, x + pad] x [z - pad, z + pad]`. */
+export function keysAround(base: number, left: number, near: number, size: number, columns: number, rows: number, x: number, z: number, pad: number): number[] {
+  const c0 = Math.max(0, Math.floor((x - pad - left) / size)), c1 = Math.min(columns - 1, Math.floor((x + pad - left) / size));
+  const r0 = Math.max(0, Math.floor((z - pad - near) / size)), r1 = Math.min(rows - 1, Math.floor((z + pad - near) / size));
+  const out: number[] = [];
+  for (let j = r0; j <= r1; j++) for (let i = c0; i <= c1; i++) out.push(base + j * columns + i);
+  return out;
+}
+
+const FOOTPRINT_TILES = 4096;
+
+/** Keys of a grid level whose box lands on a parallel view, nearest the middle first. */
+export function parallelVisible(
+  view: AxisView, base: number, left: number, near: number, size: number, columns: number, rows: number,
+  floor: number, ceiling: number, boxOf: (key: number) => TileBox | null,
+): number[] {
+  const found: [number, number][] = [];
+  const seen = columns * rows > FOOTPRINT_TILES ? viewFootprint(view, floor, ceiling) : null;
+  const span = (low: number, high: number, origin: number, count: number): [number, number] => [
+    Math.max(0, Math.floor((low - origin) / size) - 1), Math.min(count - 1, Math.floor((high - origin) / size) + 1)];
+  const [c0, c1] = seen ? span(seen[0], seen[1], left, columns) : [0, columns - 1];
+  const [r0, r1] = seen ? span(seen[2], seen[3], near, rows) : [0, rows - 1];
+  for (let row = r0; row <= r1; row++)
+    for (let column = c0; column <= c1; column++) {
+      const key = base + row * columns + column, box = boxOf(key);
+      if (!box) continue;
+      const distance = parallelDistance(view, box, floor, ceiling, true);
+      if (distance !== undefined) found.push([key, distance]);
+    }
+  return found.sort((a, b) => a[1] - b[1]).map(([key]) => key);
+}
