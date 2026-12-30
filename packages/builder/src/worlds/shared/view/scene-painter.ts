@@ -149,6 +149,13 @@ function lightingOf(value: unknown): SceneLighting {
   };
 }
 
+// Combine backdrop tile stats with renderer upload state; a synchronous upload clears asyncOnly even when backdrop work is async.
+export function mergeUploadTileStats(stats: TileStats | null, uploading: boolean, uploadingAsyncOnly: boolean): TileStats | null {
+  if (!stats || !uploading) return stats;
+  const asyncOnly = (stats.pending === 0 || !!stats.asyncOnly) && uploadingAsyncOnly;
+  return { ...stats, pending: stats.pending + 1, asyncOnly };
+}
+
 export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
   const renderer = sceneRenderer(canvas);
   if (!renderer) return softwarePainter(canvas);
@@ -322,12 +329,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       if (horizon.structures && horizon.structures.length >= 18) renderer.upload(horizon.structures);
     },
     // A night light, shadow pass, or async atlas still going up counts as backdrop work in view.
-    tiles: () => {
-      const stats = backdrop.stats();
-      if (!stats || !renderer.uploading()) return stats;
-      const asyncOnly = (stats.pending === 0 || !!stats.asyncOnly) && !!(renderer.uploadingAsyncOnly?.());
-      return { ...stats, pending: stats.pending + 1, ...(asyncOnly && { asyncOnly: true }) };
-    },
+    tiles: () => mergeUploadTileStats(backdrop.stats(), renderer.uploading(), !!renderer.uploadingAsyncOnly?.()),
     memory: renderer.memory,
     characters: renderer.characters,
     ...(renderer.landmarkReady && { landmarkReady: renderer.landmarkReady }),
