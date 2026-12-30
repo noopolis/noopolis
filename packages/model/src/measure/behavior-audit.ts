@@ -1,3 +1,4 @@
+import { mediaReferences } from "./media-references.ts";
 import { questionWindows } from "./question-windows.ts";
 import { checkoutEvidence } from "./checkout-evidence.ts";
 // Evidence and counters stay visible independently of rule weights or a judge's opinion.
@@ -219,7 +220,7 @@ export function auditBehavior(trace: BehaviorTrace) {
     durationSec: trace.durationSec,
     minutes: minuteAudit(trace),
     conversation,
-    review: { ...reviewOpportunities(trace), shoppingRequests: shoppingRequests(trace, itemHistory, conversation.directed, texts),
+    review: { ...reviewOpportunities(trace), mediaReferences: mediaReferences(trace, texts), shoppingRequests: shoppingRequests(trace, itemHistory, conversation.directed, texts),
       itemRequests: itemRequests(trace, transfers, conversation.directed) },
     texts, checkout: checkoutEvidence(trace),
     transfers, storage: storageEvidence(trace), itemHistory,
