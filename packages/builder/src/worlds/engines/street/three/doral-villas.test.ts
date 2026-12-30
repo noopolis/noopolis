@@ -27,3 +27,18 @@ test("each villa entrance joins a real wall to a mapped footpath", () => {
     expect(shell.gable || shell.platform ? shell.roof[0] - shell.roof[2] > .25 : Math.min(...shell.roof) > .9).toBe(true);
   }
 });
+
+test("pitched villa roofs carry a raised cap and a separate return above the wall", () => {
+  useMeasuredDoral();
+  const map = cityMap("doral");
+  let slopes = 0;
+  for (const [id] of VILLAS) {
+    const b = map.buildings[id]!, shell = { ...shellOf(b, b, map.city) };
+    villaFinish(shell);
+    const pitch = shell.platform ?? shell.gable;
+    if (!pitch) continue;
+    expect(pitch.coping).toBeTypeOf("function");
+    slopes++;
+  }
+  expect(slopes).toBeGreaterThan(0);
+});

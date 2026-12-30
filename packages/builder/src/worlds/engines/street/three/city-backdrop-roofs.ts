@@ -18,6 +18,7 @@ export interface PlatformRoof {
   dormers: boolean;
   dormerWall: Rgb;
   dormerCap: Rgb;
+  coping?: (sink: BackdropSink, a: Point2, b: Point2, y: number, ridge: boolean) => void;
   dormerGlass: Rgb;
 }
 
@@ -343,6 +344,8 @@ export function drawPlatformRoof<S extends { building: MapBuilding; top: number;
         const light = 0.92 * wallLight(e.nx, e.nz);
         sink.triangle(a0, b0, b1, shell.roof, light);
         sink.triangle(a0, b1, a1, shell.roof, light);
+        platform.coping?.(sink, e.a, e.b, platform.eave, false);
+        platform.coping?.(sink, qa, qb, platform.top, true);
         if (allowDormers && ri === 0 && e.length >= 3.6) {
           drawDormers(sink, e, platform, e.inset * chosenScale);
         }

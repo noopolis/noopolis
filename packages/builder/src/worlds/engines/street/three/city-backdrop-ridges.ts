@@ -6,7 +6,9 @@ import { triangulate, type BackdropSink, type Rgb } from "./city-backdrop-sink.t
 
 /** Roof ridges along (ux, uz): the middle ridge's place vc across, each slope's half width, eave and rise, and how
  *  many ridges stand side by side (one when left out). */
-export interface Gable { ux: number; uz: number; vc: number; half: number; eave: number; rise: number; count?: number }
+export interface Gable { ux: number; uz: number; vc: number; half: number; eave: number; rise: number; count?: number;
+  coping?: (sink: BackdropSink, rings: readonly (readonly Point2[])[], roof: Gable) => void;
+}
 
 // The smallest rectangle round a footprint, turned so u runs along its long side: the axis, the span across and its middle.
 function longAxis(outer: readonly Point2[]): { ux: number; uz: number; half: number; vc: number } | undefined {
@@ -102,6 +104,7 @@ function clip(points: readonly Point2[], g: Gable, at: number, side: number): Po
 /** The slopes over a footprint: each of its triangles cut along the folds, its corners lifted onto the roof. */
 export function drawRidges(sink: BackdropSink, rings: readonly (readonly Point2[])[], g: Gable, color: Rgb): void {
   const cuts = folds(g);
+  g.coping?.(sink, rings, g);
   for (const triangle of triangulate(rings))
     for (let k = cuts.length; k >= 0; k--) {
       // Between two folds, from the far side: odd bands slope down away from their ridge (side +1 in one gable).

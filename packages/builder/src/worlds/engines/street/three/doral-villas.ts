@@ -6,6 +6,7 @@ import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { WALK_Y } from "../layout/city-map-levels.ts";
 import { WallStyle } from "../layout/facade-bays.ts";
 import { rgb, type BackdropSink, type GroundSink, type Rgb } from "./city-backdrop-sink.ts";
+import type { Gable } from "./city-backdrop-ridges.ts";
 import type { PlatformRoof } from "./city-backdrop-roofs.ts";
 import { appendFaces, block } from "./city-detail-parts.ts";
 import { Layer } from "./city-ground-layers.ts";
@@ -23,16 +24,49 @@ const tile = ["#be6547", "#ae5339", "#ce7754"].map(rgb);
 const white = rgb("#fffaf0"), limestone = rgb("#d6c6ae"), bronze = rgb("#503426"), teak = rgb("#685046");
 const gardenGlass = rgb("#534f48"), brass = rgb("#c59852"), reveal = rgb("#443b31"), moulding = rgb("#937961");
 
+// Curved cap tiles with a dark return under the eave, in the same batch as the pitch.
+function coping(sink: BackdropSink, a: Point2, b: Point2, y: number, ridge: boolean): void {
+  const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
+  if (length < .03) return;
+  const radius = (ridge ? .145 : .096) / CITY_UNIT;
+  function point([x, z]: Point2, i: number): [number, number, number] {
+    const phi = i * Math.PI / 4, side = radius * Math.cos(phi) / length;
+    return [x - dz * side, y + radius * Math.sin(phi), z + dx * side];
+  }
+  for (let i = 0; i < 4; i++) {
+    sink.quad(point(a, i), point(b, i), point(b, i + 1), point(a, i + 1), tile[0]!, [.64, 1.08, .93, .57][i]!);
+  }
+  sink.quad(point(a, 4), point(b, 4), point(b, 0), point(a, 0), tile[1]!, .46);
+}
+
+// Intersect the actual outline with the ridge so a cap stops at a courtyard.
+function capGable(sink: BackdropSink, rings: readonly (readonly Point2[])[], g: Gable): void {
+  const peaks: Point2[] = [];
+  for (const ring of rings) {
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
+      const da = -a[0] * g.uz + a[1] * g.ux - g.vc, db = -b[0] * g.uz + b[1] * g.ux - g.vc;
+      if (Math.min(Math.abs(da), Math.abs(db)) > g.half - .02 && da * db > 0) coping(sink, a, b, g.eave, false);
+      if ((da > 0) === (db > 0)) continue;
+      const t = da / (da - db);
+      peaks.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
+    }
+  }
+  peaks.sort((a, b) => (a[0] - b[0]) * g.ux + (a[1] - b[1]) * g.uz);
+  for (let i = 1; i < peaks.length; i += 2) coping(sink, peaks[i - 1]!, peaks[i]!, g.eave + g.rise, true);
+}
+
 interface VillaSurface {
   platform?: PlatformRoof;
-  style: FacadeStyleId; seed: number; wall: Rgb; roof: Rgb; gable?: unknown; spire?: unknown;
+  style: FacadeStyleId; seed: number; wall: Rgb; roof: Rgb; gable?: Gable; spire?: unknown;
 }
 
 export function villaFinish(shell: VillaSurface): void {
   if (shell.style === WallStyle.boat) return;
   shell.wall = plaster[shell.seed % plaster.length]!;
   shell.roof = shell.gable || shell.spire || shell.platform ? tile[shell.seed % tile.length]! : white;
-  if (shell.platform) shell.platform = { ...shell.platform, deck: shell.roof, dormers: false };
+  if (shell.platform) shell.platform = { ...shell.platform, deck: shell.roof, dormers: false, coping };
+  if (shell.gable && (shell.gable.count ?? 1) === 1) shell.gable = { ...shell.gable, coping: capGable };
   if (shell.style === WallStyle.house) shell.style = WallStyle.block;
 }
 

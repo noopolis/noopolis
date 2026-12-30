@@ -219,7 +219,7 @@ void main(){
   float garden=roofCover-${GARDEN_TAG}.,cover=garden<-.5?roofCover:0.,finish=cover-${FINISH_OFFSET}.; // A garden wall is plain paint but for Rome close up.
   vec3 ink=cover>.5 && finish<.5 ? roofSurface(inkBase,lightPoint,cover,N.y) : applyHouseGableWall(inkBase,N,lightPoint,cover,isTraffic,lampFlag,indoorLit);
 #ifdef ROOF_TILES
-  if(cover>.5&&finish<.5&&inkBase.r>1.16*inkBase.g&&N.y>.16) ROOF_TILES
+  if(finish<.5&&isTraffic<.5&&lampFlag<.5&&indoorLit<.5&&inkBase.r>1.45*inkBase.g&&inkBase.g>1.24*inkBase.b&&N.y>.16&&N.y<.996) ROOF_TILES
 #endif
 #ifndef MODERN_ONLY
   if(cover>6.5 && finish<.5) ink=romeRoof(inkBase,lightPoint); // Rome in the Detailed look (rome-roofs.ts).

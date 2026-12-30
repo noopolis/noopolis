@@ -7,12 +7,17 @@ export function clayRows(point: string, normal: string, paint: string): string {
     vec2 course = vec2(dot(roofAt.xz, vec2(downTile.y, -downTile.x)) / .22,
       (dot(roofAt.xz, downTile) * abs(nTile.y) - roofAt.y * length(nTile.xz)) / .37);
     vec2 blur = fwidth(course);
-    float readable = 1. - smoothstep(.32, 1.1, max(blur.x, blur.y));
+    float readable = 1. - smoothstep(.42, 1.25, max(blur.x, blur.y));
     vec2 cell = fract(course);
-    float cap = .5 + .5 * cos(6.283185 * cell.x);
-    float lap = smoothstep(.015, .096 + min(blur.y, .25), cell.y);
-    float variation = fract(sin(dot(mod(floor(course), 181.), vec2(12.98, 79.16))) * 4601.1);
-    float relief = .84 + .24 * cap + .13 * variation - .23 * (1. - lap) + .065 * sin(cell.x * 6.283185);
+    float roll = cell.x * 6.283185;
+    float barrel = .5 + .5 * cos(roll);
+    float throat = 1. - smoothstep(.03, .14, barrel);
+    float lap = smoothstep(.012, .12 + min(blur.y, .23), cell.y);
+    float lip = smoothstep(.83, .98, cell.y);
+    float variation = fract(sin(dot(mod(floor(course), 181.), vec2(12.98, 79.16))) * 4601.1) - .5;
+    float relief = .88 + .31 * barrel - .16 * throat + .17 * sin(roll) + .21 * variation;
+    relief *= .68 + .32 * lap + .12 * lip;
+    ${paint} *= 1. + vec3(.07, -.04, -.11) * variation * readable;
     ${paint} *= mix(1., relief, readable);
   }`;
 }
