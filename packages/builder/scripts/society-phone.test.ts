@@ -47,12 +47,13 @@ function messaging(step = 1) {
 
 it.each([1, 5, 60])("sends after the last keystroke at %is steps, without leaking draft content or delaying other work", async step => {
   const m = messaging(step);
-  expect(await m.text()).toContain("start typing");
+  expect(await m.text()).toMatch(/start typing.*has not been sent yet/);
   expect(m.world.record.at(-1)).toMatchObject({ verb: "say", ok: true });
   expect(m.draft()).toMatchObject({ agent: "lucia", to: "diego", characters: [...words].length });
   const due = Math.ceil([...words].length * 12 / Number(m.draft()?.typingWpm));
   expect(m.draft()?.durationSec).toBe(due);
-  expect(m.composer.status("lucia")).toContain("Diego");
+  expect(m.composer.status("lucia")).toMatch(/Diego.*has not been sent yet/);
+  expect(m.composer.status("lucia")).not.toContain(words);
   expect(m.composer.status("diego")).toBe("");
   expect(await m.text()).toContain("Finish that one first");
   expect(m.world.record.at(-1)).toMatchObject({ verb: "say", ok: false });
@@ -264,4 +265,26 @@ it.each(["phone", ""])("commits an explicit %s read only with the successful res
   m.transport.roomMessages = request;
   await read();
   expect(m.trace().textPresentations).toHaveLength(1);
+});
+
+it("distinguishes composing, transport and confirmed send without exposing the unsent body", async () => {
+  const m = messaging();
+  let release: (() => void) | undefined;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  m.composer.start("lucia", "diego", words, id => sendText(m.world, "lucia", "diego", words, async () => {
+    await gate;
+    await m.transport.send();
+  }, id));
+  const due = Number(m.draft()?.durationSec);
+  expect(due).toBeGreaterThan(1);
+  m.tick(due - 1);
+  expect(m.composer.status("lucia")).toContain("1s left). This text has not been sent yet.");
+  m.tick(due);
+  expect(m.composer.status("lucia")).toContain("Delivery is unconfirmed");
+  expect(m.composer.status("diego")).toBe("");
+  expect(m.world.record.some(e => e.kind === "phone")).toBe(false);
+  release?.();
+  await m.flight.idle();
+  expect(m.composer.status("lucia")).toBe("");
+  expect(m.world.record.filter(e => e.kind === "phone")).toHaveLength(1);
 });

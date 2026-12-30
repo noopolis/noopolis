@@ -110,8 +110,8 @@ export function textComposer(world: World, seed: string, track: (p: Promise<void
     const d = drafts.get(from);
     if (!d) return "";
     const name = world.nameOf(d.to);
-    return d.sending ? "Your text to " + name + " is going out."
-      : "You are typing a text to " + name + " (" + Math.max(0, Math.ceil(d.due - world.seconds())) + "s left).";
+    return d.sending ? "Your text to " + name + " is going out. Delivery is unconfirmed."
+      : "You are typing a text to " + name + " (" + Math.max(0, Math.ceil(d.due - world.seconds())) + "s left). This text has not been sent yet.";
   };
   function occupied(agent: string, place: string, prop: string, action: string) {
     const draft = drafts.get(agent);
@@ -134,7 +134,7 @@ export function textComposer(world: World, seed: string, track: (p: Promise<void
     drafts.set(from, { deferred, from, to, send, id, at, due: at + durationSec, sending: false });
     world.log("phone-draft", { agent: from, to, messageId: id, characters, typingWpm, durationSec });
     const pause = task && deferred ? "You stop what you were doing at the " + task.prop + ". " : "";
-    return pause + "You start typing to " + world.nameOf(to) + ". It will send in " + durationSec + "s if you stay awake and keep your phone" + TEXT_ONLY + ".";
+    return pause + "You start typing to " + world.nameOf(to) + ". It has not been sent yet. It will send in " + durationSec + "s if you stay awake and keep your phone" + TEXT_ONLY + ".";
   };
   function cancel(d: Draft, reason: string) {
     drafts.delete(d.from);
