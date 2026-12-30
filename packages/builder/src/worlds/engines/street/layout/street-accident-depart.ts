@@ -6,6 +6,7 @@ import { SIM_STEP, type Drive, type RoadDrivers } from "./street-car-following.t
 import { routeEndFade } from "./street-flow-slots.ts";
 import { redAhead, type RoadSignalTiming } from "./street-signal-queue.ts";
 import { terrainRoadY } from "./street-accident-clearance.ts";
+import { parkedClearNudge } from "./street-accident-field.ts";
 import { sampleRoadRoute, type RoadDriveSide, type ViewRoadRoute } from "./street-traffic-routes.ts";
 import type { RoadTrafficPose, ViewRoadTraffic } from "./street-traffic-types.ts";
 import { metres, roadVehicleSize, VEHICLE_SIZES, type CrashAppearance, type RecoveryGear } from "../../../shared/layout/index.ts";
@@ -253,12 +254,14 @@ export function emitAccidentDepart(
     const alpha = routeEndFade(unit.route, car.dist, unit.pace);
     if (alpha <= 0) continue;
     if (car.x < minX - 10 || car.x > maxX + 10 || car.z < minZ - 10 || car.z > maxZ + 10) continue;
-    const y = terrainRoadY(map, car.x, car.z), moving = car.speed > 0.05 * unit.pace;
+    const nudge = unit.spec.kind === "tow" ? parkedClearNudge(car.x, car.z, car.heading, unit.spec.lengthM * .5, unit.spec.widthM * .5, unit.spec.tow?.right ? 1 : -1, map) : 0;
+    const ux = car.x - Math.sin(car.heading) * nudge, uz = car.z + Math.cos(car.heading) * nudge;
+    const y = terrainRoadY(map, ux, uz), moving = car.speed > 0.05 * unit.pace;
     const tow = unit.spec.tow?.kind === "flatbed" ? { ...unit.spec.tow, amber: tSec % 0.82 < 0.38 } : unit.spec.tow;
     const response = unit.spec.response ? { ...unit.spec.response, siren: false, flash: null } : undefined;
     out.push({
       id: unit.spec.id, vehicleId: unit.spec.id, mode: unit.spec.mode,
-      at: [car.x, y, car.z], heading: car.heading, scale: unit.spec.scale,
+      at: [ux, y, uz], heading: car.heading, scale: unit.spec.scale,
       moving, waiting: !moving, ...(alpha < 1 && { alpha }),
       ...(unit.spec.driver && { driver: unit.spec.driver }),
       ...(unit.spec.riderCount && { riderCount: unit.spec.riderCount }),
@@ -269,7 +272,7 @@ export function emitAccidentDepart(
     });
     if (unit.spec.cargo) {
       const c = Math.cos(car.heading), s = Math.sin(car.heading), bed = 1.25;
-      const cx = car.x - c * bed / U, cz = car.z - s * bed / U;
+      const cx = ux - c * bed / U, cz = uz - s * bed / U;
       out.push({
         id: unit.spec.cargo.id, vehicleId: unit.spec.cargo.id, mode: unit.spec.cargo.mode,
         at: [cx, y + 0.96 / U, cz], heading: car.heading, scale: unit.spec.cargo.scale,

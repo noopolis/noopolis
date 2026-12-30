@@ -1,11 +1,10 @@
-// Spatial barrier/parapet index, terrain elevation helpers, and passing-lane clearance for accidents.
+// Spatial barrier/parapet index, terrain elevation helpers, and lateral curve math for accidents.
 import { CITY_UNIT } from "@noopolis/model";
 import type { CityMap } from "./city-map-data.ts";
 import { WAY_BRIDGE, WAY_TUNNEL } from "./city-map-format.ts";
 import { ROAD_Y, WALK_Y } from "./city-map-levels.ts";
 import { projectOnSegment } from "./city-map-plane.ts";
 import { DRIVABLE_WAYS, deckWidth } from "./city-map-way-width.ts";
-import { stopClearanceIndex } from "./city-stop-clearance.ts";
 import { sampleRoadRoute, type RoadDriveSide, type ViewRoadRoute } from "./street-traffic-routes.ts";
 
 const U = CITY_UNIT;
@@ -147,108 +146,6 @@ export function lateralAt(d: number, in0: number, in1: number, out0: number, out
   if (d <= out0) return { lat: shift, slope: 0 };
   const span = Math.max(1e-4, out1 - out0), f = (d - out0) / span;
   return { lat: shift * (1 - smooth01(f)), slope: -shift * 6 * f * (1 - f) / span };
-}
-
-const passCache = new Map<string, number>();
-
-/** Finds a collision-free lateral passing shift (world units along route normal) tested along the
- * exact `lateralAt` S-curve trajectory `[in0, in1, out0, out1]` for police or tow truck approach. */
-export function passingLane(
-  route: ViewRoadRoute,
-  in0: number,
-  in1: number,
-  out0: number,
-  out1: number,
-  wreckHalfM: number,
-  vehicleHalfM: number,
-  vehicleHalfLenM: number,
-  driveSide: RoadDriveSide,
-  scale: number,
-  map: CityMap | undefined,
-  cacheKey?: string,
-): number {
-  const key = cacheKey ? `${cacheKey}|${map?.city ?? ""}|${driveSide}|${vehicleHalfM.toFixed(2)}` : "";
-  if (key) {
-    const cached = passCache.get(key);
-    if (cached !== undefined) return cached;
-  }
-  const passSign = driveSide === "left" ? 1 : -1;
-  if (!map) {
-    const shift = passSign * (Math.max(wreckHalfM, 1.32) + vehicleHalfM + 0.45) / U;
-    if (key) passCache.set(key, shift);
-    return shift;
-  }
-  const ground = stopClearanceIndex(map), barriers = barrierIndex(map);
-  const start = Math.max(0, in0), end = Math.min(route.length, out1);
-  const step = 1.5 / U, hl = vehicleHalfLenM / U, hw = vehicleHalfM / U;
-  let fMinX = Infinity, fMaxX = -Infinity, fMinZ = Infinity, fMaxZ = -Infinity;
-  for (let d = start; d <= end; d += Math.max(step * 4, (end - start) / 16 || step)) {
-    const [rx, , rz] = sampleRoadRoute(route, d, driveSide, scale);
-    if (rx < fMinX) fMinX = rx; if (rx > fMaxX) fMaxX = rx;
-    if (rz < fMinZ) fMinZ = rz; if (rz > fMaxZ) fMaxZ = rz;
-  }
-  const [rxE, , rzE] = sampleRoadRoute(route, end, driveSide, scale);
-  fMinX = Math.min(fMinX, rxE) - 12; fMaxX = Math.max(fMaxX, rxE) + 12;
-  fMinZ = Math.min(fMinZ, rzE) - 12; fMaxZ = Math.max(fMaxZ, rzE) + 12;
-  const nearFurn = map.furniture.filter(f => f.kind !== "crossing" && f.at[0] >= fMinX && f.at[0] <= fMaxX && f.at[1] >= fMinZ && f.at[1] <= fMaxZ);
-  const candidates: number[] = [];
-  for (const halfM of wreckHalfM < 1.32 ? [1.32, 1.28, wreckHalfM] : [wreckHalfM]) {
-    const baseShiftM = halfM + vehicleHalfM + 0.08;
-    for (const sign of [passSign, -passSign]) {
-      for (const extra of [0.64, 0.38, 0.20, 0.08, 0.0, 1.10, 1.50]) candidates.push(sign * (baseShiftM + extra) / U);
-      if (halfM === 1.28) candidates.push(sign * (1.28 + vehicleHalfM + 0.01) / U);
-    }
-  }
-  const clearAt = (d: number, lat: number, slope: number): boolean => {
-    if (Math.abs(lat) <= 0.05) return true;
-    const [x0, , z0, bh] = sampleRoadRoute(route, d, driveSide, scale);
-    const cx = x0 - Math.sin(bh) * lat, cz = z0 + Math.cos(bh) * lat;
-    const h = bh + Math.atan2(slope, 1), c = Math.cos(h), s = Math.sin(h);
-    if (ground.inGroundBuilding(cx, cz)) return false;
-    const onBridge = ground.inWater(x0, z0, 0.2);
-    if (!onBridge && ground.inWater(cx, cz, hw)) return false;
-    const corners: Point2D[] = [
-      [cx + c * hl - s * hw, cz + s * hl + c * hw],
-      [cx + c * hl + s * hw, cz + s * hl - c * hw],
-      [cx - c * hl + s * hw, cz - s * hl - c * hw],
-      [cx - c * hl - s * hw, cz - s * hl + c * hw],
-    ];
-    for (let i = 0; i < 4; i++) {
-      const a = corners[i]!, b = corners[(i + 1) % 4]!;
-      if (ground.inGroundBuilding(a[0], a[1]) || ground.segmentHitsBuilding(a, b)) return false;
-      if (Math.abs(lat) > 0.05 && (barriers.pointBlocked(a[0], a[1], 0.02, false) || barriers.segmentBlocked(a, b, 0.02, false))) return false;
-    }
-    const local = ground.localObstacles([cx, cz], hl + hw + 1.5);
-    const hitPoint = (px: number, pz: number, padM: number): boolean => {
-      const dx = (px - cx) * U, dz = (pz - cz) * U;
-      const ox = Math.max(0, Math.abs(dx * c + dz * s) - vehicleHalfLenM);
-      const oz = Math.max(0, Math.abs(-dx * s + dz * c) - vehicleHalfM);
-      return Math.hypot(ox, oz) < padM;
-    };
-    for (const tr of local.trees) if (hitPoint(tr[0], tr[1], 0.20)) return false;
-    for (const f of nearFurn) {
-      if (Math.abs(f.at[0] - cx) > 6 || Math.abs(f.at[1] - cz) > 6) continue;
-      if (hitPoint(f.at[0], f.at[1], 0.14)) return false;
-    }
-    return true;
-  };
-  let best = 0;
-  for (const shift of candidates) {
-    let ok = true;
-    for (let d = start; d <= end; d += step) {
-      const { lat, slope } = lateralAt(d, in0, in1, out0, out1, shift);
-      if (!clearAt(d, lat, slope)) { ok = false; break; }
-    }
-    if (ok) {
-      const { lat, slope } = lateralAt(end, in0, in1, out0, out1, shift);
-      if (clearAt(end, lat, slope)) { best = shift; break; }
-    }
-  }
-  if (key) {
-    if (passCache.size > 256) passCache.delete(passCache.keys().next().value!);
-    passCache.set(key, best);
-  }
-  return best;
 }
 
 export interface TransitBox { readonly x: number; readonly z: number; readonly long: number; readonly wide: number }

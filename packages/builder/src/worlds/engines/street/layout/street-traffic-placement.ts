@@ -269,7 +269,7 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
   const drive = snapshot.through, road = drive?.flow.road;
   const targetTick = renderTick <= 0 ? 0 : Math.ceil(renderTick / SIM_STEP - 1e-9) * SIM_STEP;
   const acc = accidentView && (road?.accidents.length || (snapshot.drivers && accidentView.hasActiveDepart(snapshot.drivers)) || (road && snapshot.map?.hasTerrain))
-    ? accidentView.prepareAccidents(view, road, drive, renderTick, snapshot.tickSeconds ?? 1, scale, snapshot.map, snapshot.drivers, snapshot.jumped, targetTick)
+    ? accidentView.prepareAccidents(view, road, drive, renderTick, snapshot.tickSeconds ?? 1, scale, snapshot.map, snapshot.drivers, snapshot.jumped, targetTick, parked)
     : undefined;
   let flows: ReturnType<typeof visibleFlowVehicles>;
   let outBase: readonly (T | RoadTrafficPose)[] = base;
@@ -386,7 +386,7 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
   const done = acc?.finish(bounds, flows, transitBodies);
   if (done?.active) {
     const visible = done.all.filter(p => p.at![0]! >= bounds[0] && p.at![0]! <= bounds[1] && p.at![2]! >= bounds[2] && p.at![2]! <= bounds[3]);
-    const free = accidentView!.passingTraffic(done.all, scale, snapshot.map);
+    const free = accidentView!.passingTraffic(done.all, scale, snapshot.map, parked);
     const recorded = outBase.filter(p => !p.mode || !ROAD_MODES.has(p.mode) || free(p));
     const spaces = parked.filter(free);
     return [...recorded, ...visible, ...flows.filter(free), ...spaces, ...signals];

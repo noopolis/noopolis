@@ -10,6 +10,7 @@ import { pointInRing } from "../layout/city-map-plane.ts";
 import { emergencyRoutes } from "../layout/emergency-routes.ts";
 import { sampleSmoothedLaneCurve } from "../layout/street-road-curves.ts";
 import { emergencyTraffic, patrolPose, yieldToPatrols } from "./emergency-traffic.ts";
+import { boxOverlap } from "../layout/street-box-overlap.ts";
 
 const almagro = "buenos-aires-almagro";
 const map = (city: string) => ({ city, buildings: [], groundOffset: () => 0 }) as unknown as CityMap;
@@ -177,4 +178,21 @@ it("oncoming drivers clear the centre before the unit passes and return to their
   expect(pass(-5)[0]!.at![2]).toBeLessThan(-2);
   expect(pass(10)[0]!.at![2]).toBeLessThan(-3);
   expect(pass(24)[0]).toBe(car);
+});
+
+it("stops an ambient ambulance behind an accident queue instead of clipping queued or crashed cars", () => {
+  const scale = 1 / metres(1);
+  const crash: TrafficPose = { id: "crash", mode: "car", at: [20, 0, 0], heading: 0, waiting: true, moving: false, damage: {} as TrafficPose["damage"] };
+  const queued: TrafficPose = { id: "queued", mode: "car", at: [12, 0, 0], heading: 0, waiting: true, moving: false };
+  const parked: TrafficPose = { id: "parked", mode: "car", at: [12, 0, 2.2], heading: 0, parked: true };
+  // Siren-on ambulance approaches the stopped accident queue at x=9.5 (right behind the Mini Cooper at x=12).
+  const out = yieldToPatrols([crash, queued, parked], [{
+    id: "amb", mode: "van", at: [9.5, 0, 0], heading: 0, response: { model: "new-york-ambulance", siren: true, flash: "port" },
+  }], "right", scale);
+  const amb = out.find(p => p.id === "amb")!;
+  const qOut = out.find(p => p.id === "queued")!;
+  const ovQueued = boxOverlap(amb.at![0]!, amb.at![2]!, 1, 0, 2.95, 1.0, qOut.at![0]!, qOut.at![2]!, 1, 0, 2.35, 0.92);
+  const ovParked = boxOverlap(qOut.at![0]!, qOut.at![2]!, 1, 0, 2.35, 0.92, parked.at![0]!, parked.at![2]!, 1, 0, 2.35, 0.92);
+  expect(ovQueued).toBe(0);
+  expect(ovParked).toBe(0);
 });

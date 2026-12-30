@@ -5,6 +5,7 @@ import type { TrafficPose } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { cityDriveSide } from "../layout/city-traffic-config.ts";
 import { emergencyRoutes, type PatrolRoute } from "../layout/emergency-routes.ts";
+import { boxOverlap } from "../layout/street-box-overlap.ts";
 import { sampleSmoothedLaneCurve } from "../layout/street-road-curves.ts";
 import { queuedDistance } from "../layout/street-signal-queue.ts";
 import type { SessionTrafficInput } from "../layout/street-traffic-placement.ts";
@@ -132,32 +133,94 @@ function shiftPose(pose: TrafficPose, lateral: number, lag: number, brake: boole
     ...(brake ? motion ? { motion: () => ({ ...motion(), braking: true }) } : { waiting: true } : {}) };
 }
 
+function poseHalfBox(pose: TrafficPose, unit: number): readonly [hl: number, hw: number] {
+  if (pose.tow?.kind === "flatbed") return [4.5 * unit, 1.15 * unit];
+  if (pose.mode === "bus") return [6.0 * unit, 1.28 * unit];
+  if (pose.mode === "tram") return [9.0 * unit, 1.23 * unit];
+  if (pose.mode === "van") return [2.95 * unit, 1.0 * unit];
+  return [2.35 * unit, .92 * unit];
+}
+
+function clearOfObstacles(
+  x: number, z: number, heading: number, hl: number, hw: number, y: number, unit: number,
+  others: readonly TrafficPose[], skipIdx: number, pad = .14, skipSet?: ReadonlySet<TrafficPose>,
+): boolean {
+  const c = Math.cos(heading), s = Math.sin(heading);
+  for (let i = 0; i < others.length; i++) {
+    if (i === skipIdx) continue;
+    const o = others[i]!;
+    if (!o.at || o.offstage || skipSet?.has(o) || o.mode === "signal" || o.mode === "walk" || o.mode === "cycle") continue;
+    if (Math.abs((o.at[1] ?? y) - y) > 1.5 * unit) continue;
+    const [ohl, ohw] = poseHalfBox(o, unit);
+    if (Math.abs(o.at[0]! - x) > hl + ohl + hw + ohw + 2 * unit || Math.abs(o.at[2]! - z) > hl + ohl + hw + ohw + 2 * unit) continue;
+    const oh = o.heading ?? 0;
+    if (boxOverlap(x, z, c, s, hl, hw, o.at[0]!, o.at[2]!, Math.cos(oh), Math.sin(oh), ohl, ohw, pad * unit) > 0) return false;
+  }
+  return true;
+}
+
 export function yieldToPatrols(base: readonly TrafficPose[], units: readonly TrafficPose[], side: "left" | "right", scale: number): TrafficPose[] {
   const result = base.slice(), hand = side === "left" ? -1 : 1, unit = metres(scale);
+  const stacked = new Set(base.filter((o, i) => o.parked && o.at && base.some((q, j) => j !== i && !q.parked && q.at && Math.hypot(q.at[0]! - o.at![0]!, q.at[2]! - o.at![2]!) < .1 * unit)));
+  const hazards = base.filter(p => p.at && (p.damage || p.tow));
+  const nearHazard = (p: TrafficPose) => Boolean(p.at && hazards.some(hz => Math.hypot(p.at![0]! - hz.at![0]!, p.at![2]! - hz.at![2]!) < 95 * unit));
   for (const responder of units) {
-    const [x,,z] = responder.at!, h = responder.heading!, c = Math.cos(h), s = Math.sin(h);
+    const [x, y = 0, z] = responder.at!, h = responder.heading!, c = Math.cos(h), s = Math.sin(h);
+    const [rhl, rhw] = poseHalfBox(responder, unit);
     let dodge = 0, hold = 0;
-    for (let i=0; i<result.length; i++) {
+    for (let i = 0; i < result.length; i++) {
       const car = result[i]!;
-      if (car.damage || !car.at || !modes.has(car.mode ?? "") || car.parked || car.offstage || car.response?.siren) continue;
-      const dx = (car.at[0]!-x!)/unit, dz = (car.at[2]!-z!)/unit;
-      if (Math.abs(dx)>30 || Math.abs(dz)>30 || Math.abs(car.at[1]!-responder.at![1]!)>1.5*unit) continue;
-      const along = c*dx+s*dz, across = c*dz-s*dx, align = Math.cos((car.heading ?? 0)-h);
-      if (Math.abs(align)<.84 || Math.abs(across)>4.4) continue;
+      if (!car.at || car.offstage || car.mode === "signal" || car.mode === "walk" || car.mode === "cycle") continue;
+      if (car.parked && !hazards.length) continue;
+      if (Math.abs((car.at[1] ?? y) - y) > 1.5 * unit) continue;
+      const dx = (car.at[0]! - x!) / unit, dz = (car.at[2]! - z!) / unit;
+      if (Math.abs(dx) > 30 || Math.abs(dz) > 30) continue;
+      const along = c * dx + s * dz, across = c * dz - s * dx, align = Math.cos((car.heading ?? 0) - h);
+      const immovable = Boolean(car.damage || car.tow || car.response || !modes.has(car.mode ?? "") || (car.waiting && nearHazard(car)) || (car.parked && hazards.length > 0));
+      if (immovable) {
+        if (Math.abs(across) < 2.25 && along >= -1.5 && along < 9.0) {
+          const [ohl] = poseHalfBox(car, unit);
+          hold = Math.max(hold, (rhl + ohl) / unit + 1.8 - along);
+        }
+        continue;
+      }
+      if (Math.abs(align) < .84 || Math.abs(across) > 4.4) continue;
       if (!responder.response?.siren) {
-        if (align>0 && Math.abs(across)<1.86 && along>=0 && along<6.9) hold = Math.max(hold,6.9-along);
+        if (align > 0 && Math.abs(across) < 1.86 && along >= 0 && along < 6.9) hold = Math.max(hold, 6.9 - along);
         continue;
       }
       // Both directions react before the unit reaches them. A car facing the
       // unit pulls to the opposite kerb, leaving a corridor down the middle.
-      const give = smooth(-13,-6,along)*(1-smooth(8,29,along));
+      const give = smooth(-13, -6, along) * (1 - smooth(8, 29, along));
       if (!give) continue;
-      const lag = car.waiting ? 0 : give*1.65;
-      const aside = align>0 ? .98 : Math.max(.58,Math.min(1.82,3.55+hand*across));
-      result[i] = shiftPose(car,hand*unit*give*aside,lag*unit,along>5);
-      if (align>0) dodge = Math.max(dodge,give*Math.max(0,1.35-hand*across));
+      const lag = car.waiting ? 0 : give * 1.65;
+      const aside = align > 0 ? .98 : Math.max(.58, Math.min(1.82, 3.55 + hand * across));
+      const shifted = shiftPose(car, hand * unit * give * aside, lag * unit, along > 5);
+      const [chl, chw] = poseHalfBox(car, unit);
+      const wasClear = clearOfObstacles(car.at[0]!, car.at[2]!, car.heading ?? 0, chl, chw, y, unit, result, i, .05);
+      if (!wasClear || clearOfObstacles(shifted.at![0]!, shifted.at![2]!, shifted.heading ?? 0, chl, chw, y, unit, result, i, .10)) {
+        result[i] = shifted;
+        if (align > 0) dodge = Math.max(dodge, give * Math.max(0, 1.35 - hand * across));
+      } else if (align > 0 && Math.abs(across) < 2.1 && along >= -1.0 && along < 8.5) {
+        hold = Math.max(hold, (rhl + chl) / unit + 1.8 - along);
+      }
     }
-    result.push(shiftPose(responder,-hand*unit*Math.min(1.47,dodge),hold*unit,hold>0));
+    let placed = shiftPose(responder, hold > 0 ? 0 : -hand * unit * Math.min(1.47, dodge), hold * unit, hold > 0);
+    if (!clearOfObstacles(placed.at![0]!, placed.at![2]!, h, rhl, rhw, y, unit, result, -1, .12, stacked)) {
+      let resolved = false;
+      for (let back = Math.max(hold, 0) + 1; back <= 120; back += back < 32 ? 1.5 : 2.5) {
+        const cand = shiftPose(responder, 0, back * unit, true);
+        if (clearOfObstacles(cand.at![0]!, cand.at![2]!, h, rhl, rhw, y, unit, result, -1, .14, stacked)) {
+          placed = { ...cand, moving: false, waiting: true };
+          resolved = true;
+          break;
+        }
+      }
+      if (!resolved) continue;
+    } else if (hold > 0) {
+      placed = { ...placed, moving: false, waiting: true };
+    }
+    result.push(placed);
   }
   return result;
 }
@@ -177,13 +240,57 @@ export function emergencyTraffic(_project: string, scale: number, mix?: SirenMix
       previous = input;
     }
   };
+  const held = new Map<string, { travel: number; tick: number }>();
+  const holdOnHazards = (units: TrafficPose[], base: readonly TrafficPose[], tick: number, step: number, map: CityMap): TrafficPose[] => {
+    const unit = metres(scale), hazards = base.filter(p => p.at && (p.damage || p.tow));
+    if (!hazards.length) { held.clear(); return units; }
+    return units.map((u, idx) => {
+      const route = routes[idx];
+      if (!u.id || !u.at || !route || route.open) return u;
+      const [rhl, rhw] = poseHalfBox(u, unit), y = u.at[1] ?? 0;
+      const prev = held.get(u.id);
+      if (prev && Math.abs(tick - prev.tick) > 2) held.delete(u.id);
+      const near = hazards.some(hz => Math.hypot(u.at![0]! - hz.at![0]!, u.at![2]! - hz.at![2]!) < 110 * unit);
+      if (!near && !held.has(u.id)) return u;
+      const curClear = clearOfObstacles(u.at[0]!, u.at[2]!, u.heading ?? 0, rhl, rhw, y, unit, base, -1, .14);
+      if (curClear && !held.has(u.id)) return u;
+      // Find closest route distance and step backward along the patrol curve until cleanly behind the accident queue.
+      const len = route.length, stepM = 1.5 * unit;
+      let bestS = 0, bestD2 = Infinity;
+      for (let s = 0; s <= len; s += 3 * unit) {
+        const pt = sampleSmoothedLaneCurve(route.curve.points, route.curve.cumLen, route.curve.headings, route.start + s);
+        const d2 = (pt[0]! - u.at[0]!) ** 2 + (pt[2]! - u.at[2]!) ** 2;
+        if (d2 < bestD2) { bestD2 = d2; bestS = s; }
+      }
+      const prevS = held.get(u.id)?.travel;
+      let candS = prevS !== undefined ? prevS : bestS;
+      const sampleAt = (s: number) => sampleSmoothedLaneCurve(route.curve.points, route.curve.cumLen, route.curve.headings, route.start + wrap(s, len));
+      if (prevS !== undefined) {
+        const aheadStep = Math.min(12 * unit * Math.max(0.1, (tick - held.get(u.id)!.tick) * step), wrap(bestS - prevS, len));
+        const tryS = wrap(prevS + aheadStep, len), pt = sampleAt(tryS);
+        if (aheadStep > 0 && aheadStep < 25 * unit && clearOfObstacles(pt[0]!, pt[2]!, pt[3]!, rhl, rhw, y, unit, base, -1, .18)) {
+          candS = tryS;
+          if (wrap(bestS - candS, len) < 1 * unit) { held.delete(u.id); return u; }
+        }
+      } else {
+        for (let back = stepM; back <= 90 * unit; back += stepM) {
+          const s = wrap(bestS - back, len), pt = sampleAt(s);
+          if (clearOfObstacles(pt[0]!, pt[2]!, pt[3]!, rhl, rhw, y, unit, base, -1, .18)) { candS = s; break; }
+        }
+      }
+      held.set(u.id, { travel: candS, tick });
+      const [px, py, pz, ph] = sampleAt(candS);
+      return { ...u, at: [px!, py! + map.groundOffset(px!, pz!), pz!], heading: ph!, moving: false, waiting: true };
+    });
+  };
   const render = (base: readonly TrafficPose[], map: CityMap | undefined, frame: NormalizedLiveFrame | null | undefined) => {
     prepare(frame ? map : undefined, frame?.traffic as SessionTrafficInput | undefined);
-    if (!map || !frame || !routes.length) { mix?.(0,[]); return base; }
+    if (!map || !frame || !routes.length) { held.clear(); mix?.(0,[]); return base; }
     const step = frame.tickSeconds || 1, tick = frame.renderTick;
-    const units = routes[0]?.open
+    const rawUnits = routes[0]?.open
       ? passPoses(routes, tick, step, scale, map)
       : routes.map((route,i) => patrolPose(route,i,tick,step,scale,map));
+    const units = holdOnHazards(rawUnits, base, tick, step, map);
     if (!units.length) { mix?.(tick*step,[]); return base; }
     const combined = yieldToPatrols(base,units,cityDriveSide(map.city),scale);
     mix?.(tick*step,combined.slice(base.length).filter(pose => pose.response?.siren));

@@ -375,3 +375,79 @@ test("tow operator sweeps broken pieces smoothly to the side during hooking so n
   assert.ok(towAfter && towAfter.tow?.kind === "flatbed" && !towAfter.tow.sweeping, "tow operator returns to cab before departure");
   assert.ok(!bystanders(after)?.drivers.some(w => w.id.startsWith("response/tow/")), "sweeper is back in the cab before tow leaves");
 });
+
+test("police and flatbed never drive through standing drivers or stopped buses in the unified obstacle field", () => {
+  // Barrier blocks the left passing side; kerb side has standing stepped-out drivers, so police must NOT drive over drivers on the kerb.
+  const kerbTestMap = {
+    city: "kerb-test", hasTerrain: false, groundOffset: () => 0,
+    ways: [{ kind: "street", flags: 0, layer: 0, lanes: 2, points: [[-50, 0], [3000, 0]] }],
+    rails: [], water: [], cover: [], trees: [], furniture: [],
+    barriers: [{ kind: "wall", points: [[-50, -0.4], [3000, -0.4]] }],
+    buildingsNear: () => [],
+  } as unknown as import("./city-map-data.ts").CityMap;
+  for (let s = 14; s <= 145; s += 0.5) {
+    const poses = accidentScene(view, road, hit.tick + s / 15, 15, PEOPLE_SCALE, kerbTestMap).poses;
+    const drvs = bystanders(poses, kerbTestMap)?.drivers ?? [];
+    for (const v of poses) {
+      if (!v.at || v.damage || v.mode === "signal") continue;
+      const hl = v.tow?.kind === "flatbed" ? 4.5 : 2.35, hw = v.tow?.kind === "flatbed" ? 1.15 : 0.95;
+      const c = Math.cos(v.heading ?? 0), sn = Math.sin(v.heading ?? 0);
+      for (const d of drvs) {
+        if (v.tow?.kind === "flatbed" && s >= 123 && (d.id.startsWith("response/tow/") || s >= 132)) continue;
+        const dx = (d.at[0]! - v.at[0]!) * CITY_UNIT, dz = (d.at[2]! - v.at[2]!) * CITY_UNIT;
+        const dist = Math.hypot(Math.max(0, Math.abs(dx * c + dz * sn) - hl), Math.max(0, Math.abs(-dx * sn + dz * c) - hw));
+        assert.ok(dist >= 0.20, `${v.id} drove through ${d.id} at s=${s} (dist=${dist.toFixed(2)}m)`);
+      }
+    }
+  }
+});
+
+test("service vehicles enter from out of sight (>=130m or route start) on curved roads and never reverse over 15m", () => {
+  // Build a U-bend route (in world units, 1 unit = CITY_UNIT m) where 160 m along the curve is ~60 m straight-line from impact.
+  const u = (m: number) => m / CITY_UNIT;
+  const pts: number[][] = [];
+  for (let i = 0; i <= 12; i++) pts.push([u(i * 15), 0]);
+  for (let i = 1; i <= 6; i++) pts.push([u(180 + Math.sin(i * Math.PI / 6) * 28), u(28 - Math.cos(i * Math.PI / 6) * 28)]);
+  for (let i = 1; i <= 14; i++) pts.push([u(180 - i * 15), u(56)]);
+  const lks = pts.slice(1).flatMap((_, i) => [i, i + 1]);
+  const cMeta = { road: { nodes: pts.flat().join(","), links: lks.join(",") } };
+  const cView = buildSessionRoadTraffic(cMeta)!;
+  const r0 = cView.routes[0]!, imp = [u(150), u(56)] as [number, number];
+  const cRoad = {
+    city: "florence", start: 0, seed: "bend",
+    accidents: [{ ...hit, impact: imp, at: imp,
+      cars: hit.cars.map((c, i) => ({ ...c, route: 0, distance: u(180 + 88 + 30 - i * 8) })),
+      queue: [] }],
+  };
+  const rStart = [r0.points[0]!, r0.points[1]!] as const;
+  let firstPolDist = Infinity, firstPolStart = Infinity, firstPolAlpha = 1;
+  let firstFbDist = Infinity, firstFbStart = Infinity, firstFbAlpha = 1;
+  let fbRevM = 0, lastFb: { x: number; z: number; h: number } | null = null;
+  for (let s = 0; s <= 145; s += 0.2) {
+    const poses = accidentScene(cView, cRoad, hit.tick + s / 15, 15, PEOPLE_SCALE).poses;
+    const pol = poses.find(p => p.id?.startsWith("response/police/"));
+    if (pol?.at && firstPolDist === Infinity) {
+      firstPolDist = Math.hypot(pol.at[0]! - imp[0], pol.at[2]! - imp[1]) * CITY_UNIT;
+      firstPolStart = Math.hypot(pol.at[0]! - rStart[0], pol.at[2]! - rStart[1]) * CITY_UNIT;
+      firstPolAlpha = pol.alpha ?? 1;
+    }
+    const fb = poses.find(p => p.tow?.kind === "flatbed");
+    if (fb?.at) {
+      if (firstFbDist === Infinity) {
+        firstFbDist = Math.hypot(fb.at[0]! - imp[0], fb.at[2]! - imp[1]) * CITY_UNIT;
+        firstFbStart = Math.hypot(fb.at[0]! - rStart[0], fb.at[2]! - rStart[1]) * CITY_UNIT;
+        firstFbAlpha = fb.alpha ?? 1;
+      }
+      if (lastFb) {
+        const fwd = ((fb.at[0]! - lastFb.x) * Math.cos(fb.heading ?? 0) + (fb.at[2]! - lastFb.z) * Math.sin(fb.heading ?? 0)) * CITY_UNIT;
+        if (fwd < -0.02) fbRevM += -fwd;
+      }
+      lastFb = { x: fb.at[0]!, z: fb.at[2]!, h: fb.heading ?? 0 };
+    }
+  }
+  assert.ok(firstPolDist >= 130 || firstPolStart <= 15 || firstPolAlpha < 0.99,
+    `police popped in mid-road at ${firstPolDist.toFixed(1)}m from impact (${firstPolStart.toFixed(1)}m from start)`);
+  assert.ok(firstFbDist >= 130 || firstFbStart <= 15 || firstFbAlpha < 0.99,
+    `flatbed popped in mid-road at ${firstFbDist.toFixed(1)}m from impact (${firstFbStart.toFixed(1)}m from start)`);
+  assert.ok(fbRevM <= 15, `flatbed reversed ${fbRevM.toFixed(1)}m (>15m)`);
+});
