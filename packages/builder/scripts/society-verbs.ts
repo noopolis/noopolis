@@ -369,7 +369,8 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         options.interruptTask?.(agentId, "moved or went to sleep");
       }
       if (!ok && !/^You are already|^You wait/.test(result)) options.onBlocked?.(agentId, verb + ": " + result);
-      world.log("verb", { agent: agentId, verb, params, result, ok, ...(readStatus && { readStatus, readId }), place, room, spot, ...(round !== undefined && { round }) });
+      const waited = verb === "go" && ok && effects.some(e => e.kind === "wait") && !effects.some(e => ["spot", "go", "board", "leave"].includes(e.kind));
+      world.log("verb", { agent: agentId, verb, params, result, ok, ...(waited && { effect: "wait" }), ...(readStatus && { readStatus, readId }), place, room, spot, ...(round !== undefined && { round }) });
       return { text: result };
   };
   let tail = Promise.resolve();

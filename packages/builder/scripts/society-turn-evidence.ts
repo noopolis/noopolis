@@ -46,7 +46,7 @@ export function turnOutcome(recent: readonly WorldEntry[], reply: string) {
   const verbs = recent.filter(e => e.kind === "verb");
   if (!verbs.length) return reply ? "no-action" : "empty";
   const actions = verbs.filter(e => e.verb !== "read");
-  if (actions.some(e => e.ok === true && e.verb !== "wait")) return "acted";
+  if (actions.some(e => e.ok === true && e.verb !== "wait" && !(e.verb === "go" && e.effect === "wait"))) return "acted";
   if (actions.some(e => e.ok === true)) return "wait";
   if (actions.length || !verbs.some(e => e.ok === true)) return "refused";
   return verbs.some(e => e.readStatus === "content") ? "observed" : "empty-read";

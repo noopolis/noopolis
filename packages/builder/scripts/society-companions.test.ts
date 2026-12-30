@@ -6,6 +6,7 @@ import { passingPhrase, type EncounterRelation } from "./society-encounters.ts";
 import { loadMindModule } from "./mind-payload.ts";
 import { startSociety, type SocietyEvent } from "./society-mind.ts";
 import { societyModule } from "./society-payload.ts";
+import { turnOutcome } from "./society-turn-evidence.ts";
 import { verbTools } from "./society-verbs.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
 
@@ -131,7 +132,11 @@ describe("setting out together", () => {
     const { go, gone, world } = flat();
     expect(await go("lucia", "with @tomas")).toBe("You wait by the door to walk with Tomás Vega.");
     expect(world.of("lucia").waitingFor).toBe("@tomas");
+    const events = world.record.filter(e => e.agent === "lucia");
+    expect(events.at(-1)).toMatchObject({ kind: "verb", verb: "go", effect: "wait", ok: true });
+    expect(turnOutcome(events, "")).toBe("wait");
     await go("nico", "Room with a view");
+    expect(turnOutcome(world.record.filter(e => e.agent === "nico"), "")).toBe("acted");
     expect(gone).toEqual(["nico>park"]);
   });
 
