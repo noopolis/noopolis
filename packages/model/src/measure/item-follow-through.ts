@@ -23,6 +23,7 @@ export function stockChange(ev: Readonly<Record<string, unknown>>, point: Where)
       const item = value as Record<string, unknown>;
       if (validCount(item.count) && typeof item.label === "string" && item.label) {
         changes.push({ ...point, kind: unpack ? "unpacked" : "purchased", item: item.label, count: item.count,
+          ...(typeof item.forAgent === "string" && item.forAgent && { forAgent: item.forAgent }),
           ...(!unpack && validCount(item.unitPrice) && { unitPrice: item.unitPrice }),
           ...(!unpack && typeof item.reserved === "boolean" && { reserved: item.reserved }),
           ...(unpack && typeof ev.taskId === "string" && { taskId: ev.taskId }),

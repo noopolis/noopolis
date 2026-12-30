@@ -4,6 +4,7 @@ import { checkoutEvidence } from "./checkout-evidence.ts";
 import { availableTo, promptEvidence } from "./hearing-evidence.ts";
 import { textEvidence } from "./text-evidence.ts";
 import { storageEvidence } from "./storage-evidence.ts";
+import { shoppingRequests } from "./shopping-requests.ts";
 import { itemRequests } from "./item-requests.ts";
 import { followItems } from "./item-follow-through.ts";
 import { actionRecovery } from "./action-recovery.ts";
@@ -212,14 +213,16 @@ export function auditBehavior(trace: BehaviorTrace) {
   const attempted = trace.action.filter(a => ATTEMPT_VERBS.has(a.verb));
   const conversation = conversationEvidence(trace), body = trace.body;
   const deliberations = trace.mind.filter(m => m.kind === "deliberation");
-  const transfers = transferEvidence(trace);
+  const transfers = transferEvidence(trace), texts = textEvidence(trace);
+  const itemHistory = followItems(trace, transfers.records);
   return {
     durationSec: trace.durationSec,
     minutes: minuteAudit(trace),
     conversation,
-    review: { ...reviewOpportunities(trace), itemRequests: itemRequests(trace, transfers, conversation.directed) },
-    texts: textEvidence(trace), checkout: checkoutEvidence(trace),
-    transfers, storage: storageEvidence(trace), itemHistory: followItems(trace, transfers.records),
+    review: { ...reviewOpportunities(trace), shoppingRequests: shoppingRequests(trace, itemHistory, conversation.directed, texts),
+      itemRequests: itemRequests(trace, transfers, conversation.directed) },
+    texts, checkout: checkoutEvidence(trace),
+    transfers, storage: storageEvidence(trace), itemHistory,
     embodiment: embodimentAudit(trace),
     directed: tally(conversation.directed.map(d => d.status)),
     questions: tally(conversation.questions.map(q => q.status)),

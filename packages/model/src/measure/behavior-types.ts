@@ -126,6 +126,7 @@ export interface SpeechEvent {
 }
 
 export interface GoodsChange {
+  forAgent?: string;
   unitPrice?: number;
   reserved?: boolean;
   taskId?: string;

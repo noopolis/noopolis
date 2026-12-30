@@ -1,0 +1,58 @@
+import { expect, it } from "vitest";
+import { auditBehavior, buildBehaviorTrace } from "./index.ts";
+import { observerTimeline } from "./observer-timeline.ts";
+
+const at = (tick: number, kind: string, details: Record<string, unknown>) =>
+  ({ tick, kind, agent: "shopper", place: "flat", ...details });
+const talk = (text: string, speaker = "p", line = "L", start = 1, name = "Pat Lee") => [
+  at(start, "say", { agent: speaker, text, line, to: "shopper", estimatedSpeechSec: 1 }),
+  at(start + 1, "heard", { line, as: name, band: "clear", text }),
+  at(start + 2, "wake", { heardLines: [line], text: name + " said: “" + text + "”" }),
+];
+const text = "Milk and bread, please.";
+const send = at(8, "phone", { agent: "p", to: "shopper", text, messageId: "M" });
+const read = at(12, "phone-presented", { from: "p", text, messageId: "M", via: "read" });
+const milk = { label: "whole milk", count: 1, note: "for Pat Lee", reserved: true };
+const buy = at(10, "bank", { place: "market", action: "pay basket by debit card", goods: [milk] });
+const unpack = at(18, "unpacked", { goods: [{ label: "whole milk", count: 1 }] });
+const decline = talk("I'm fine for milk and bread. Just coffee and eggs.");
+const trace = (worldEvents: Record<string, unknown>[]) => buildBehaviorTrace({ worldEvents: [at(0, "arrive", {}), ...worldEvents],
+  simSecondsPerTick: 1, durationSec: 100 });
+const audit = (...events: Record<string, unknown>[]) => auditBehavior(trace(events)).review.shoppingRequests[0];
+
+it("keeps the latest information at checkout separate from later corrections and stocking the wrong kitchen", () => {
+  const events = [...decline, send, buy, read, unpack];
+  expect(audit(...events)).toMatchObject({ who: "p", agent: "shopper", latest: { stance: "declined", via: "speech", t: 3 },
+    later: { stance: "requested", via: "text", t: 12 }, outcome: "stored-without-receipt", storedAt: "flat", receipt: null });
+  expect(audit(...decline, send, { ...read, tick: 9 }, buy)).toMatchObject({ latest: { stance: "requested", via: "text" }, later: null });
+  expect(audit(...decline, send, { ...read, tick: 9, text: "changed" }, buy)?.latest?.stance).toBe("declined");
+  expect(audit(...decline, send, buy)?.later).toBeNull();
+  expect(observerTimeline(trace(events)).pairs.filter(p => p.label.includes("Pat Lee"))).toHaveLength(3);
+});
+
+it("requires the named person, matching word, good hearing and actual presentation", () => {
+  expect(audit(...talk("Milk and bread, yes. And eggs."), buy)?.latest?.stance).toBe("requested");
+  expect(audit(...talk("We are fine for bread, please bring milk."), buy)?.latest?.stance).toBe("requested");
+  expect(audit(...talk("Do you need milk?"), buy)?.latest?.stance).toBe("mentioned");
+  expect(audit(...talk("No bread, please."), buy)?.latest).toBeNull();
+  expect(audit(...talk("Butter please."), buy)?.latest).toBeNull();
+  expect(audit(...decline.slice(0, 2), buy)?.latest).toBeNull();
+  expect(audit(...decline, ...talk("Get milk, please.", "other", "K", 5, "Someone Else"), buy)?.latest?.stance).toBe("declined");
+  expect(audit(...decline, ...talk("Get milk, please.", "other", "K", 5), buy)?.who).toBeNull();
+  expect(audit(...talk("No milk, please.", "p", "L", 11), { ...buy, tick: 17 })?.latest?.stance).toBe("declined");
+  const named = { ...buy, goods: [{ ...milk, forAgent: "p" }] };
+  expect(audit(send, named, read)).toMatchObject({ latest: null, later: { via: "text" } });
+  expect(audit(...decline.map(e => e.kind === "heard" ? { ...e, band: "partial" } : e), named)?.latest).toBeNull();
+  expect(audit(...decline.map(e => e.kind === "wake" ? { ...e, text: "No quote" } : e), named)?.latest).toBeNull();
+});
+
+it("requires a matched pickup by the intended person, not a deposit, someone else's pickup or unverified offer", () => {
+  const drop = at(11, "leave-item", { item: "whole milk", transferId: "T", spot: "doorway" });
+  const take = at(15, "take", { agent: "p", item: "whole milk", transferId: "T", spot: "doorway" });
+  expect(audit(...decline, buy, drop)?.outcome).toBe("deposited");
+  expect(audit(...decline, buy, drop, { ...take, agent: "q" })?.receipt).toBeNull();
+  expect(audit(...decline, buy, drop, { ...take, transferId: "other" })?.receipt).toBeNull();
+  expect(audit(...decline, buy, drop, take, { ...unpack, agent: "p" })).toMatchObject({ outcome: "received", receipt: "00:00:15", storedBy: "p" });
+  const sameLabel = { ...buy, goods: [milk, { label: "whole milk", count: 1 }] };
+  expect(audit(...decline, sameLabel, drop, take)?.outcome).toBe("ambiguous");
+});
