@@ -129,7 +129,11 @@ test("the close shader keeps every line it changes", () => {
     streetCarMaterial(null, uniforms, glass, closeCar).onBeforeCompile(shader as never, null as never);
     assert.match(shader.fragmentShader, /carSees\(directLight\.direction\)/);
     if (glass) assert.match(shader.fragmentShader, /mix\(tint, \.93, carEdge\)/);
-    else assert.match(shader.vertexShader, /side \* clamp/);
+    else {
+      assert.doesNotMatch(shader.vertexShader, /gl_Position\.xy [+=]/, "a door gap has no minimum screen width");
+      assert.match(shader.fragmentShader, /outgoingLight \*= mix\(\.38, 1\., smoothstep/, "the paint in a gap fades to the panel");
+      assert.match(shader.fragmentShader, /mix\(byDay, \.18 \* outgoingLight, uCarLight.z\)/, "seats stay in linear light at night");
+    }
   }
 });
 

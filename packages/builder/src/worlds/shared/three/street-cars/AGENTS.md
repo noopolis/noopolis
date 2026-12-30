@@ -14,7 +14,7 @@ The part tables live in `street-car-paint.ts` and `street-car-close.ts`.
 Names ending in `@hand` mirror for a driver on the right. Parts ending in `@shift` move across and keep their order.
 For example, the pedals and dials keep the same layout. In a close file the RGB channels of `COLOR_0` store
 the light direction. Alpha stores the square root of the visible share.
-On unlit door and tailgate seams the direction points across the strip to keep it visible at a distance.
+Door and tailgate seams are 4 mm wide. Their stored direction points across the gap. The paint darkens in the gap and fades to the panel colour at a distance.
 
 ## Rebuild
 

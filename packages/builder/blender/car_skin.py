@@ -77,8 +77,11 @@ def shuts(c, skin, panels):
             if len(seq) < 4:
                 continue
             path = np.c_[x[seq] + .0021, yz[seq]]
-            yield from reveal(path, [0, 0, .0026])
+            yield from reveal(path, [0, 0, GAP_HALF])
     yield from hatch(c, panels)
+
+
+GAP_HALF = .002  # Four millimetres between adjoining panels.
 
 
 def reveal(path, across):
@@ -112,18 +115,18 @@ def hatch(c, panels):
             if len(run) >= 3:
                 yield from reveal(np.c_[x[run], y[run], -z[run] - .0025], across)
     t = np.linspace(0, 1, 56)
-    yield from trace(edge * t, sill + .028 * t ** 4, [0, .0026, 0])
-    yield from trace(edge + (upper - edge) * t ** 2, sill + .027 + (top - sill - .027) * t, [.0026, 0, 0])
+    yield from trace(edge * t, sill + .028 * t ** 4, [0, GAP_HALF, 0])
+    yield from trace(edge + (upper - edge) * t ** 2, sill + .027 + (top - sill - .027) * t, [GAP_HALF, 0, 0])
     t = np.linspace(0, 1, 49)
     start = edge + (upper - edge) * ((split - sill - .027) / (top - sill - .027)) ** 2
     end = .885 if style == "crossover" else c.wall * .983
-    yield from trace(start + (end - start) * t, split - .046 * t, [0, .0026, 0])
+    yield from trace(start + (end - start) * t, split - .046 * t, [0, GAP_HALF, 0])
     if style == "crossover":
         z = np.linspace(-1.838, -1.57, 28)
         y = np.linspace(.893, .742, len(z))
         x = width(SimpleNamespace(v=sheet.reshape(-1, 3), f=back.f), np.c_[y, z])
         if np.all(x > .70):
-            yield from reveal(np.c_[x + .0022, y, z], [0, .0026, 0])
+            yield from reveal(np.c_[x + .0022, y, z], [0, GAP_HALF, 0])
 
 
 def across_gap(p, faces):

@@ -108,7 +108,7 @@ for (const id of STREET_CAR_IDS) test(id + " keeps its skin, door shuts and refl
         if (Math.abs(p.getX(i)) > .58 && Math.abs(p.getZ(i)) < .72) {
           heights[Number(p.getX(i) > 0)]!.add(Math.floor(p.getY(i) * 50));
           // The two edges carry opposite directions across the shut, even when it projects to less than one pixel.
-          assert.ok(Math.abs(shade.getZ(i) - .5) > .43, "missing screen width across a door");
+          assert.ok(Math.abs(shade.getZ(i) - .5) > .43, "missing direction across a door");
           across |= shade.getZ(i) > .5 ? 2 : 1;
         }
       }
@@ -116,6 +116,15 @@ for (const id of STREET_CAR_IDS) test(id + " keeps its skin, door shuts and refl
         assert.ok(shade.getW(i) ** 2 > .73, "a corner blackens the door or a rear reflector");
       }
     }
+    const widths: number[] = [], faces = body.getIndex()!;
+    for (let k = 0; k < faces.count; k += 3) {
+      const a = faces.getX(k), b = faces.getX(k + 1), c = faces.getX(k + 2);
+      if (row.getX(a) !== gap || Math.abs(p.getZ(a)) > .72) continue;
+      const edge = (i: number, j: number) => Math.hypot(p.getX(i) - p.getX(j), p.getY(i) - p.getY(j), p.getZ(i) - p.getZ(j));
+      widths.push(Math.min(edge(a, b), edge(b, c), edge(c, a)));
+    }
+    const median = widths.sort((a, b) => a - b)[Math.floor(widths.length / 2)]!;
+    assert.ok(Math.abs(median - .004) < .0003, `door gap is ${median * 1000} mm`);
     assert.equal(across, 3);
     for (const side of heights) {
       let run = 0, longest = 0;

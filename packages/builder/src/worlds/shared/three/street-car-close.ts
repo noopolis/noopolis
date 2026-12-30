@@ -135,26 +135,24 @@ const put = (source: string, from: string, to: string): string => {
 export function closeCarShader(shader: Shader, row: (part: string) => number, clear: boolean): void {
   shader.vertexShader = `attribute vec4 carLight; varying vec4 vCarLight; varying float vCarRoom; varying vec3 vCarAt; varying mat3 vCarTurn;\n${put(shader.vertexShader, "vCarPart = int(carPart + .5);",
     "vCarPart = int(carPart + .5); vCarAt = position; vCarTurn = mat3(instanceMatrix) / length(instanceMatrix[0].xyz); vCarLight = vec4(mat3(instanceMatrix) * ((carLight.xyz * 255. - 128.) / 127.) / length(instanceMatrix[0].xyz), carLight.w); vCarRoom = clamp((length((carLight.xyz * 255. - 128.) / 127.) - .35) / .65, 0., 1.);")}`;
-  // The unlit reveal carries the direction across it in place of its sky direction. Give it a
-  // minimum projected width, including on an oblique door, without moving the pressed panel.
-  if (!clear) shader.vertexShader = put(shader.vertexShader, "#include <project_vertex>", `#include <project_vertex>
-  if (int(carPart + .5) == ${row("car_gap")} && gl_Position.w > .001) {
-    vec3 across = (carLight.xyz * 255. - 128.) / 127.;
-    vec4 delta = projectionMatrix * vec4(mat3(modelViewMatrix) * mat3(instanceMatrix) * across * .0026, 0.);
-    vec2 side = delta.xy - delta.w * gl_Position.xy / gl_Position.w;
-    float halfWidth = length(side);
-    gl_Position.xy += side * clamp(.00195 * gl_Position.w / max(halfWidth, .000001) - 1., 0., 18.);
-    float lift = min(.005, .002 * length(instanceMatrix[0].xyz) / gl_Position.w);
-    gl_Position *= 1. - lift;
-  }`);
+  // The four millimetre strip follows the same paint and reflections as its panel.
+  // Its stored direction points across the gap, so use the surface normal for the light.
+  if (!clear) shader.vertexShader = "flat varying float vCarGap;\n" + put(shader.vertexShader, "vCarPaint = carPaint;", `
+    vCarGap = float(vCarPart == ${row("car_gap")});
+    if (vCarGap > .5) {
+      vCarPart = ${row("car_paint")};
+      vCarLight = vec4(vCarTurn * normal, 1.);
+    }
+    vCarPaint = carPaint;`);
   let f = `varying vec4 vCarLight; varying float vCarRoom; varying vec3 vCarAt; varying mat3 vCarTurn;\n${shader.fragmentShader}`;
+  if (!clear) f = "flat varying float vCarGap;\n" + f;
   if (clear) {
     shader.vertexShader = "varying vec3 vCarSeal;\n" + put(shader.vertexShader, "vCarAt = position;", "vCarAt = position; vCarSeal = carLight.xyz * 1.6;");
     f = "varying vec3 vCarSeal;\n" + f;
   }
   f = put(f, "void main() {", `${seen(row("car_paint"))}\nvoid main() {`);
   // Behind the paint is the dark inside of the sheet, not the sky.
-  f = put(f, "if (!gl_FrontFacing && carExtra.z < .5 || ", `bool carBehind = !gl_FrontFacing && carExtra.z < .5; if (carBehind) { carTint = vec4(vec3(.012), 0.); carSurface = vec4(.9, 0., 0., .5); }
+  f = put(f, "if (!gl_FrontFacing && carExtra.z < .5 || ", `bool carBehind = !gl_FrontFacing && carExtra.z < .5${clear ? "" : " && vCarGap < .5"}; if (carBehind) { carTint = vec4(vec3(.012), 0.); carSurface = vec4(.9, 0., 0., .5); }
   if (`);
   f = put(f, "float carDark = ", `if (vCarPart == ${row("car_cloth")} || vCarPart == ${row("car_suede")}) diffuseColor.rgb *= carWeave(vec2(vCarAt.x, vCarAt.y - vCarAt.z), .0024);
   if (vCarPart == ${row("car_fabric")}) diffuseColor.rgb *= carWeave(vec2(vCarAt.x + vCarAt.z, vCarAt.y - vCarAt.z), .0017);
@@ -205,10 +203,7 @@ export function closeCarShader(shader: Shader, row: (part: string) => number, cl
   }`);
   if (!clear) f = put(f, "outgoingLight = min(outgoingLight * carHue, vec3(.8));", "outgoingLight *= carHue; outgoingLight = mix(outgoingLight, .5 + .3 * (1. - exp((.5 - outgoingLight) / .3)), step(.5, outgoingLight));");
   if (!clear) f = put(f, "#include <opaque_fragment>", `if (vCarPart == ${row("car_trim")} || vCarPart == ${row("car_tyre")}) outgoingLight = pow(outgoingLight, vec3(.7));
-  if (vCarPart == ${row("car_gap")}) {
-    float fade = smoothstep(5., ${CLOSE_REACH.toFixed(2)}, length(vViewPosition));
-    outgoingLight = mix(vec3(.009) + .043 * vCarPaint.rgb, .55 * vCarPaint.rgb, fade);
-  }
+  if (vCarGap > .5) outgoingLight *= mix(.38, 1., smoothstep(1.25, 4.2, length(vViewPosition)));
   if (vCarPart >= ${row("car_cloth")}) {
     // Folds, footwells and what lies under the dash keep little of the light that goes round in the cabin.
     float room = smoothstep(.12, .80, vCarRoom); outgoingLight *= mix(.03, 1.3, room * room);
@@ -218,8 +213,10 @@ export function closeCarShader(shader: Shader, row: (part: string) => number, cl
     if (vCarPart <= ${row("car_webbing")}) {
       float lightness = dot(byDay, vec3(.2126, .7152, .0722));
       byDay *= mix(.74, .23, smoothstep(.115, .42, lightness)) * vec3(.93, 1., .96);
-    }
-    outgoingLight = mix(byDay, .65 * seen, uCarLight.z);
+      // At night the closed cabin receives only a share of the outside light.
+      // Keep that light linear until the final screen conversion.
+      outgoingLight = mix(byDay, .18 * outgoingLight, uCarLight.z);
+    } else outgoingLight = mix(byDay, .65 * seen, uCarLight.z);
   }
 #include <opaque_fragment>`);
   else f = put(f, "#include <opaque_fragment>", `// Reflection rises at grazing angles. A clear pane seen straight on transmits the dark cabin.
