@@ -1,12 +1,11 @@
 // Display only. The map uses CSS pixels per world unit. Keep the finer level a little
 // longer on the way out so a small turn or wheel correction keeps its working set.
-import { chosenLook } from "./look.ts";
 import type { QualityTier } from "./quality.ts";
 
 export const detailLimits = {
-  high: { district: 5, street: 8, vertices: 3_500_000, room: 20 },
-  medium: { district: 7, street: 12, vertices: 2_400_000, room: 15 },
-  low: { district: 10, street: 16, vertices: 1_500_000, room: 9 },
+  high: { district: 5, street: 8, vertices: 3_500_000 },
+  medium: { district: 7, street: 12, vertices: 2_400_000 },
+  low: { district: 10, street: 16, vertices: 1_500_000 },
 };
 
 export class DetailRange {
@@ -54,12 +53,6 @@ export class DetailPressure {
 }
 
 export const detailPressure = new DetailPressure();
-
-/** The interior renderer also checks that the correct floor is open and ready. */
-export function roomDetail(distanceMetres: number, tier: QualityTier = "high"): boolean {
-  const look = chosenLook();
-  return look !== null ? look === "detailed" : distanceMetres <= detailLimits[detailPressure.tier(tier)].room;
-}
 
 export function measuringZoom(search = globalThis.location?.search): boolean {
   return new URLSearchParams(search).get("zoomStats") === "1";

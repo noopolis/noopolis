@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { pinLook } from "./look.ts";
-import { DetailPressure, DetailRange, roomDetail } from "./zoom-detail.ts";
+import { DetailPressure, DetailRange } from "./zoom-detail.ts";
 
 test("the plain map becomes a district, then a street, without oscillating at the border", () => {
   const range = new DetailRange();
@@ -36,18 +35,6 @@ test("sustained slow frames and memory pressure lower the limit in steps, then r
   assert.equal(samples(540, 16), "high");
   assert.equal(samples(45, 16, .9), "medium");
   assert.equal(load.tier("low"), "low");
-});
-
-test("a saved or pinned style wins, and an automatic room is close range only", (t) => {
-  t.onTestFinished(() => pinLook(null));
-  assert.equal(roomDetail(1), true);
-  assert.equal(roomDetail(100), false);
-  for (const look of ["pixel", "current"] as const) {
-    pinLook(look);
-    assert.equal(roomDetail(0), false);
-  }
-  pinLook("detailed");
-  assert.equal(roomDetail(4), true);
 });
 
 test("the smallest screen can still shed two layers of cached geometry and recover at 30 Hz", () => {
