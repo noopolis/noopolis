@@ -4,6 +4,7 @@ export interface HomeTask {
   taskId: string;
   place: string;
   room: string;
+  zone?: string;
   prop: string;
   action: string;
   startedSec: number;

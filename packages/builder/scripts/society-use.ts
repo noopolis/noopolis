@@ -89,7 +89,7 @@ export function useThing(world: World, agentId: string, thingName: string, said:
   if (place && found) return act(world, agentId, found, said, acted, true);
   if (place?.kind === "home") {
     const context = world.propContext(agentId);
-    const prop = matchHomeProp(world.roomOf(agentId), thingName, said, context);
+    const prop = matchHomeProp(world.zoneOf(agentId), thingName, said, context);
     if (prop) {
       if (!prop.ok) return prop.text;
       const blocked = hooks?.checkHomeAction?.(agentId, place.id, prop.prop, prop.action);
@@ -103,9 +103,9 @@ export function useThing(world: World, agentId: string, thingName: string, said:
       const taskId = "task-" + (world.record.length + 1);
       const missing = timed && hooks?.reservePantry?.(agentId, place.id, prop.action, taskId);
       if (missing) return missing;
-      const work = { agent: agentId, place: place.id, room: prop.room, prop: prop.prop, action: prop.action };
+      const work = { agent: agentId, place: place.id, room: world.roomOf(agentId) ?? prop.room, prop: prop.prop, action: prop.action };
       const period = timed ? world.workProgress.begin(work, world.seconds(), prop.durationSec, prop.selected) : undefined;
-      world.log("used", { agent: agentId, thing: prop.prop, action: prop.action, place: place.id, room: prop.room,
+      world.log("used", { agent: agentId, thing: prop.prop, action: prop.action, place: place.id, room: work.room, ...(work.room !== prop.room && { zone: prop.room }),
         ...(period ? { ...period, taskId } : { instant: true }) });
       acted(agentId, prop.verbText);
       if (!timed && prop.prop === "kettle") finishKettle(world, agentId, place.id, prop.action);

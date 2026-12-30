@@ -239,3 +239,14 @@ export function placeSetup(attached: readonly AttachedBundle[], options: SetupOp
 
 /** The bundles a place carries when its author attached none: open space outdoors, a plain room indoors. */
 export const defaultBundles = (outdoor: boolean): AttachedBundle[] => [{ bundle: outdoor ? "open-space" : "room-with-rules" }];
+
+/** A studio is declared by a single indoor "open room" spot. Its bed, seating and counter
+ * are separate positions within earshot. An enclosed bathroom and the outside remain separate. */
+export function openPlanHome(setup: Pick<PlaceSetup, "spots">): boolean {
+  const inside = setup.spots.filter(s => !s.outside);
+  return inside.length === 1 && inside[0]?.name.trim().toLowerCase() === "open room";
+}
+
+export function homeRoomForArea(area: string | undefined, openPlan: boolean) {
+  return openPlan && (area === "living room" || area === "kitchen" || area === "bedroom") ? "open room" : area;
+}

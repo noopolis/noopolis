@@ -41,6 +41,7 @@ export function createTasks(world: World, notify?: TaskObserver) {
       if (world.sleeping(id)) stop(id, "fell asleep");
       else if (task.place && world.placeOf(id)?.id !== task.place) stop(id, "left the place");
       else if (task.room && world.roomOf(id) !== task.room) stop(id, "left the room");
+      else if (task.zone && world.zoneOf(id) !== task.zone) stop(id, "left the work area");
       else if (task.action === "cut cardboard" && !world.propContext(id).scissors) stop(id, "no longer holding scissors");
       else if ((task.action === "wipe groceries" || task.action === "unpack groceries") && !world.propContext(id).hasGoods) stop(id, "no longer holding groceries");
       else if (now >= task.startedSec + task.durationSec) {
@@ -87,7 +88,7 @@ export function observeTaskEnd(
     }
     const note = status === "completed" ? "Finished" : "Stopped (" + reason + ")";
     world.of(agent).notes.push(`${note}: ${action} at the ${prop}.`);
-    post({ kind: "home-action", agent, taskId, place, room, prop, action, durationSec: 0 });
+    post({ kind: "home-action", agent, taskId, place, room: task.zone ?? room, prop, action, durationSec: 0 });
     onCognition(agent, { kind: "task", taskStatus: status, title: prop, text: note + " — " + action });
   };
 }

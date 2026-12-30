@@ -63,7 +63,8 @@ test("frames record each body's room, sleep and activity from tick 0, and simula
   expect(first.frame.agents.length).toBeGreaterThan(0);
   for (const agent of first.frame.agents) {
     expect(Object.keys(agent)).toEqual(expect.arrayContaining(["room", "sleeping", "activity"]));
-    if (agent.sleeping) expect(agent.room).toBe("bedroom");
+    if (agent.sleeping && agent.place === "home-mara-julian") expect(agent).toMatchObject({ room: "open room", zone: "bedroom" });
+    else if (agent.sleeping) expect(agent.room).toBe("bedroom");
   }
   expect(first.frame.agents.some((agent) => agent.sleeping === true)).toBe(true);
   expect(plain.usage).not.toHaveProperty("latencyMs");

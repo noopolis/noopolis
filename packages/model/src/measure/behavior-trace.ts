@@ -198,14 +198,14 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       agentRoom.set(agent, where);
       state.push({ t: seconds, seq, clock, agent, kind: "encounter", place: "passing:" + where, room: where, spot: where, activity: "encounter", dwellSec: 0, withAgent, where, ...(relation && { relation }) });
     } else if ((kind === "wake-up" || kind === "sleep") && agent) {
-      const room = str(ev.room) || "bedroom";
+      const room = str(ev.room) || "bedroom", spot = str(ev.spot) || room;
       if (!active.has(agent) && (kind === "wake-up" || initial)) asleepAtStart.add(agent);
       if (kind === "wake-up") active.add(agent);
       if (evPlace) agentPlace.set(agent, evPlace);
       agentRoom.set(agent, room);
-      agentSpot.set(agent, room);
-      closeDwell(agent, seconds, evPlace, room, room, kind);
-      state.push({ t: seconds, seq, clock, agent, kind, place: evPlace, room, spot: room, activity: kind, dwellSec: 0, reason: str(ev.reason), ...(kind === "sleep" && initial && { initial }) });
+      agentSpot.set(agent, spot);
+      closeDwell(agent, seconds, evPlace, room, spot, kind);
+      state.push({ t: seconds, seq, clock, agent, kind, place: evPlace, room, spot, activity: kind, dwellSec: 0, reason: str(ev.reason), ...(kind === "sleep" && initial && { initial }) });
     } else if (kind === "home-action" && agent) {
       const room = str(ev.room) || evRoom, act = str(ev.action) || str(ev.prop) || kind;
       if (evPlace) agentPlace.set(agent, evPlace);
@@ -341,6 +341,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       const words = spokenWords(text);
       const firstWake = agentFirstWake.get(agent) ?? seconds;
       speech.push({
+        ...(str(ev.zone) && { zone: str(ev.zone) }),
         t: seconds, seq, clock, agent, kind, place: evPlace, room: evRoom, spot: evSpot,
         ...heard, to: str(ev.to),
         ...(kind === "phone" && str(ev.messageId) && { messageId: str(ev.messageId) }),

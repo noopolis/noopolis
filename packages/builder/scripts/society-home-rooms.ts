@@ -35,7 +35,7 @@ export function homeRoomOf(placeKind: PlaceKind | undefined, spot?: string, acti
   if (s) {
     if (/bed|dormitorio|child/.test(s)) return "bedroom";
     if (/bath|baño|toilet/.test(s)) return "bathroom";
-    if (/living|sofa|balcony|window|desk|sewing|tv|doorway|entrance/.test(s)) return "living room";
+    if (/living|sofa|balcony|window|desk|sewing|tv|doorway|entrance|^open room$/.test(s)) return "living room";
     if (/kitchen|cocina|dining|table|stove|fridge|sink/.test(s)) return "kitchen";
   }
   return activity ? ACT_ROOM[activity] : undefined;

@@ -16,7 +16,7 @@ import {
 } from "@noopolis/builder/society";
 import { householdActivity, householdSleep } from "@noopolis/builder/worlds";
 import {
-  agentBody, civicMoment, civicRoles, civicView, clockTime, compileProject, createLedgerMeasureReducer, groupMeetings, isStationary,
+  agentBody, homeRoomForArea, openPlanHome, placeSetup, civicMoment, civicRoles, civicView, clockTime, compileProject, createLedgerMeasureReducer, groupMeetings, isStationary,
   ruleSentence, validateSociety, type MeasureFrameInput, type Society,
 } from "@noopolis/model";
 import { hydrateWorldSidecars, readContained } from "@noopolis/model/folder";
@@ -173,9 +173,10 @@ const ROOM_OF_ACTIVITY: Readonly<Record<string, string>> = {
 };
 
 /** What each body is doing indoors, for the recorded frames: a mind's own room, act and sleep first, its household's day otherwise. */
-function indoorRecorder(project: Society) {
+export function indoorRecorder(project: Society) {
   const dayActivity = householdActivity(project), daySleep = householdSleep(project), autonomous = mindIds(project);
   const homes = new Set(project.teams.filter((team) => team.groupType === "Household").map((team) => team.id));
+  const studios = new Set(project.teams.filter(t => homes.has(t.id) && openPlanHome(placeSetup(t.bundles ?? []))).map(t => t.id));
   const rooms = new Map<string, { place: string; room: string }>(), sleeping = new Map<string, boolean>();
   const acts = new Map<string, { place: string; room: string; activity: string; untilSec: number; taskId: string }>();
   let nowSec = 0;
@@ -204,9 +205,10 @@ function indoorRecorder(project: Society) {
           if (place === undefined) return { ...agent, room: null, sleeping: false, activity: agent.to === undefined ? null : "walking" };
           const asleep = sleeping.get(id) ?? daySleep(id, place, minute);
           const own = rooms.get(id), act = acts.get(id), routine = homes.has(place) && !autonomous.has(id) ? dayActivity(id, place, minute) : undefined;
-          const room = asleep ? "bedroom" : own?.place === place ? own.room : routine ? ROOM_OF_ACTIVITY[routine] ?? "living room" : null;
+          const zone = asleep ? "bedroom" : own?.place === place ? own.room : routine ? ROOM_OF_ACTIVITY[routine] ?? "living room" : null;
+          const room = homeRoomForArea(zone ?? undefined, studios.has(place)) ?? null;
           const doing = act?.place === place && act.untilSec > nowSec ? act.activity : null;
-          return { ...agent, room, sleeping: asleep, ...(doing && act && { taskId: act.taskId }), activity: asleep ? "sleep" : doing ?? (sleeping.has(id) ? null : routine ?? null) };
+          return { ...agent, room, ...(zone && room !== zone && { zone }), sleeping: asleep, ...(doing && act && { taskId: act.taskId }), activity: asleep ? "sleep" : doing ?? (sleeping.has(id) ? null : routine ?? null) };
         }),
       };
     },

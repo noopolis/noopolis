@@ -224,11 +224,11 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         return "You walk to " + section.name + ". " + view.text + (present.length ? " Here: " + present.map(world.nameOf).join(", ") + "." : "");
       }
       const homeRoom = place?.kind === "home" && !followed ? resolveHomeRoom(to) : undefined;
-      const sameRoomSpot = homeRoom && homeRoom === world.roomOf(agentId)
+      const sameRoomSpot = homeRoom && homeRoom === world.zoneOf(agentId)
         ? place?.setup.spots.find(s => !s.outside && s.name.toLowerCase() === to.trim().toLowerCase() && homeRoomOf("home", s.name) === homeRoom) : undefined;
       if (place && homeRoom && !sameRoomSpot) {
         const agent = me();
-        if (world.roomOf(agentId) === homeRoom && !agent.outside && agent.spot !== "doorway") return "You are already in the " + homeRoom + ".";
+        if (world.zoneOf(agentId) === homeRoom && !agent.outside && agent.spot !== "doorway") return "You are already in the " + homeRoom + ".";
         if (walking()) return "You are still walking to the " + agent.spot + ".";
         if (homeRoom === "bathroom") {
           const occupant = [...world.state.keys()].find((other) => other !== agentId && !world.sleeping(other) && world.placeOf(other) === place && world.roomOf(other) === "bathroom");
@@ -237,10 +237,10 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         world.roomWalks.set(agentId, world.seconds());
         Object.assign(agent, { spot: homeRoom, since: world.time(), outside: false, sitting: false });
         world.offers = world.offers.filter((offer) => offer.from !== agentId && offer.to !== agentId);
-        world.log("spot", { agent: agentId, place: place.id, spot: homeRoom, room: homeRoom, durationSec: 10 });
+        world.log("spot", { agent: agentId, place: place.id, spot: homeRoom, room: world.roomOf(agentId), durationSec: 10 });
         options.onSpot?.(agentId, place.id, homeRoom);
         options.acted(agentId, "walks into the " + homeRoom);
-        const present = [...world.state.keys()].filter((other) => other !== agentId && world.placeOf(other) === place && world.roomOf(other) === homeRoom);
+        const present = [...world.state.keys()].filter((other) => other !== agentId && world.placeOf(other) === place && world.zoneOf(other) === homeRoom);
         for (const other of present) if (!world.sleeping(other)) options.wake(other, "entered room");
         options.wake(agentId, "moved room");
         const here = present.map((other) => world.nameOf(other) + (world.sleeping(other) ? " (asleep)" : ""));
@@ -251,8 +251,8 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         const agent = me();
         if (sameRoomSpot && walking()) return "You are still walking to the " + agent.spot + ".";
         if (agent.spot === spot && !agent.outside) return "You are already at the " + spot + ".";
-        const room = homeRoomOf(place.kind, spot);
-        if (room && room !== world.roomOf(agentId)) {
+        const zone = homeRoomOf(place.kind, spot);
+        if (zone && zone !== world.zoneOf(agentId)) {
           if (walking()) return "You are still walking to the " + agent.spot + ".";
           world.roomWalks.set(agentId, world.seconds());
           options.wake(agentId, "moved room");
@@ -260,8 +260,9 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         const outside = place.setup.spots.find((entry) => entry.name === spot)?.outside === true;
         Object.assign(agent, { spot, since: world.time(), outside, sitting: false });
         world.offers = world.offers.filter((offer) => offer.from !== agentId && offer.to !== agentId);
+        const room = world.roomOf(agentId);
         world.log("spot", { agent: agentId, place: place.id, spot, ...(room && { room }) });
-        options.onSpot?.(agentId, place.id, room ?? spot);
+        options.onSpot?.(agentId, place.id, world.zoneOf(agentId) ?? spot);
         options.acted(agentId, "goes to the " + spot);
         return "You are at the " + spot + ".";
       }

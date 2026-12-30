@@ -8,6 +8,7 @@ import { createSleepSystem } from "./society-sleep.ts";
 
 export interface SleepBridgeWorld {
   record: readonly Record<string, unknown>[];
+  roomOf?(id: string): string | undefined;
   of(id: string): { spot?: string | undefined };
   placeOf(id: string): { id: string; kind: string } | undefined;
   nameOf(id: string): string;
@@ -69,7 +70,11 @@ export function createSleepBridge(options: SleepBridgeOptions) {
 
   const sleep = createSleepSystem({
     agents, seed,
-    log: (kind, fields) => options.world().log(kind, fields),
+    log: (kind, fields) => {
+      const w = options.world();
+      const open = (kind === "sleep" || kind === "wake-up") && typeof fields.agent === "string" && w.roomOf?.(fields.agent) === "open room";
+      w.log(kind, open ? { ...fields, room: "open room", spot: "bedroom" } : fields);
+    },
     onSleepChange: (agentId, asleep, reason) => {
       const spec = specOf.get(agentId);
       const w = options.world();
@@ -104,7 +109,7 @@ export function createSleepBridge(options: SleepBridgeOptions) {
           options.onSpot?.(spec.id, home.id, spot);
         }
         const room = asleep ? "bedroom" : w.of(spec.id).spot ?? home?.id ?? "in transit";
-        w.log(asleep ? "sleep" : "spot", { agent: spec.id, place: home?.id, room, spot: room, ...(asleep && { reason: "asleep at start" }) });
+        w.log(asleep ? "sleep" : "spot", { agent: spec.id, place: home?.id, room: w.roomOf?.(spec.id) ?? room, spot: room, ...(asleep && { reason: "asleep at start" }) });
         options.onSleep(spec.id, asleep, spec.home);
       }
     }

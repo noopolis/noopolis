@@ -11,13 +11,13 @@ import { createTasks } from "./society-tasks.ts";
 import { useThing } from "./society-use.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
 
-function errand(signs: string[] = [], entryItems: string[] = []) {
+function errand(signs: string[] = [], entryItems: string[] = [], spots: string[] = []) {
   const spec: AgentMindSpec = {
     id: "p", name: "Alex", home: "flat", body: "llm", rules: "deterministic", voice: false,
     day: [{ at: 570, to: "market" }, { at: 580, to: "flat" }, { at: 585, to: "neighbor" }, { at: 595, to: "flat" }],
   };
   const places = [
-    worldPlace({ id: "flat", kind: "home", name: "Home", bundles: [{ bundle: "room-with-rules", params: { signs, entryItems } }] }),
+    worldPlace({ id: "flat", kind: "home", name: "Home", bundles: [{ bundle: "room-with-rules", params: { signs, entryItems, spots } }] }),
     worldPlace({ id: "market", kind: "shop", name: "Market" }),
     worldPlace({ id: "neighbor", kind: "home", name: "Upstairs" }),
   ];
@@ -288,4 +288,30 @@ it("puts an item on a visible desk once and lets others find and take it in the 
   expect(world.record.find(e => e.kind === "take")).toMatchObject({
     spot: "desk", transferId: world.record.find(e => e.kind === "leave-item")?.transferId,
   });
+});
+
+it("shares a studio for speech, sight and attention but keeps work and transfers within arm’s reach", () => {
+  const { world, view } = errand([], [], ["open room"]);
+  const hand = handoffTools({ world, acted() {}, wake() {} }, "p", (fields, key) => String(Reflect.get(fields, key) ?? "")).hand;
+  world.of("p").spot = "kitchen";
+  world.of("q").spot = "bedroom";
+  expect(world.roomOf("p")).toBe("open room");
+  expect(world.roomOf("q")).toBe("open room");
+  expect(world.inSight("p", "q")).toBe(true);
+  expect(world.nextTo("p", "q")).toBe(false);
+  expect(world.wakeInput("p", { posts: [], messages: 0, reach: [] }).spots).not.toContain("open room");
+  expect(world.targets("p").fields["use.thing"]).toContain("kettle");
+  expect(world.targets("q").fields["use.thing"]).not.toContain("kettle");
+  expect(physicalContext(world, "p", view)).toMatch(/one open room.*In talking range: Pat/);
+  expect(world.speak("p", "Tea?", "normal", "q").heardDetails).toMatchObject([{ band: "clear" }]);
+  expect(world.record.find(e => e.kind === "say")).toMatchObject({ room: "open room", zone: "kitchen" });
+  world.addItem("p", { id: "tea", label: "tea", count: 1, kind: "goods" });
+  expect(hand({ to: "@pat", item: "tea" })).toContain("Nobody is close enough");
+  world.of("q").spot = "kitchen";
+  expect(hand({ to: "@pat", item: "tea" })).toContain("You hold out tea");
+  world.of("q").spot = "bathroom";
+  expect(world.roomOf("q")).toBe("bathroom");
+  expect(world.inSight("p", "q")).toBe(false);
+  expect(world.nextTo("p", "q")).toBe(false);
+  expect(world.speak("p", "Hello?", "normal", "q").heardDetails.some(d => d.band === "clear")).toBe(false);
 });

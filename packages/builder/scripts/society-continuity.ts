@@ -108,7 +108,7 @@ function audibleRange(world: World, id: string, volume: Volume) {
     const reach = reachOf(volume, 1, place.setup.quiet);
     for (const other of world.state.keys()) {
       if (id === other || !world.inSight(id, other) || world.sleeping(other)) continue;
-      const close = place.kind === "home" && volume === "normal" ? world.nextTo(id, other)
+      const close = place.kind === "home" && volume === "normal" ? world.roomOf(id) === world.roomOf(other)
         : spotDistance(world.earshot(id), world.earshot(other)) <= reach;
       (close ? near : far).push(world.nameOf(other));
     }
@@ -136,11 +136,12 @@ export function physicalContext(world: World, id: string, view: WorldView) {
   const place = world.placeOf(id);
   if (!place) return "";
   const spot = world.of(id).spot ?? world.roomOf(id);
-  const hot = place.kind === "home" && world.roomOf(id) === "kitchen" && world.homeProps.kettleNote(place.id, world.homeMinute())
+  const hot = place.kind === "home" && world.zoneOf(id) === "kitchen" && world.homeProps.kettleNote(place.id, world.homeMinute())
     ? world.homeProps.drink(place.id) : undefined;
   const { near, far } = audibleRange(world, id, "normal");
   return [
     spot ? "Here: " + spot + "." : "",
+    world.roomOf(id) === "open room" ? "The kitchen, bed and living area share one open room. You can see and talk across it. Walk to the same area to pass something." : "",
     hot ? "There is hot " + hot + " in the kettle. To pass someone a cup, use kettle / pour cup first. Only a filled cup in your hands can be handed over." : "",
     far.length ? "Farther away: " + far.join(", ") + ". Too far for ordinary talk. Move closer or call out with volume set to shout if needed." : "",
     near.length ? "In talking range: " + near.join(", ") + "." : "No awake person within ordinary talking range.",

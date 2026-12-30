@@ -1,6 +1,7 @@
 import type { MeasureCouncilSummary, MeasureWorldEvent } from "./measure-types.ts";
 
 export interface BodySpan {
+  zone?: string;
   agent: string;
   place: string;
   room: string;
@@ -22,6 +23,7 @@ export interface BodyRecord {
 }
 
 export interface TaskEvent {
+  zone?: string;
   timing?: "choice" | "remaining" | "default";
   resumedFrom?: string;
   expectsUnpack?: boolean;
@@ -102,6 +104,7 @@ export interface MindEvent {
 }
 
 export interface SpeechEvent {
+  zone?: string;
   messageId?: string;
   line?: string;
   to?: string;

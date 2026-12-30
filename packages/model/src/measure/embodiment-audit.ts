@@ -52,7 +52,14 @@ export function embodimentAudit(trace: BehaviorTrace) {
   }
   for (const line of trace.speech) {
     if (line.kind !== "say") continue;
-    if (check(line, line.place, line.room, "speech")) checked++;
+    if (check(line, line.place, line.room, "speech")) {
+      checked++;
+      const body = frame(line.agent, line.t);
+      if (line.zone && body?.zone && line.zone !== body.zone && line.room === body.room) {
+        errors.push({ agent: line.agent, clock: line.clock, place: line.place,
+          summary: "speech from " + line.zone + " while body was in " + body.zone });
+      }
+    }
     for (const [agent, band] of Object.entries(line.heardBy ?? {})) {
       if (band === "pending" && line.t + Math.ceil((line.estimatedSpeechSec ?? 0) / step) * step < end) {
         errors.push({ agent, clock: line.clock, place: line.place, summary: "missing hearing receipt for " + line.line });
@@ -84,6 +91,9 @@ export function embodimentAudit(trace: BehaviorTrace) {
     if (giver?.place && giver.place === actor?.place && giver.room && actor.room && giver.room !== actor.room) {
       errors.push({ agent: transfer.agent, clock: transfer.clock, place: transfer.place,
         summary: "direct transfer across rooms " + actor.room + " and " + giver.room + " with " + other });
+    } else if (giver?.place && giver.place === actor?.place && giver.zone && actor.zone && giver.zone !== actor.zone) {
+      errors.push({ agent: transfer.agent, clock: transfer.clock, place: transfer.place,
+        summary: "direct transfer across areas " + actor.zone + " and " + giver.zone + " with " + other });
     }
   }
   const open = new Map<string, StateEvent>();

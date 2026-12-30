@@ -32,17 +32,17 @@ export function bodyRecorder() {
         const samePoint = !before || point.length !== 3 || point.every((v, i) => v === before[i]);
         const stationary = progressObserved && progress.get(a.id) === fraction && samePoint;
         const advancing = progressObserved && fraction !== undefined && fraction > (progress.get(a.id) ?? fraction);
-        const navigation = str(a.navigation);
+        const navigation = str(a.navigation), zone = str(a.zone) || undefined;
         if (point.length === 3) positions.set(a.id, point);
         else positions.delete(a.id);
         if (fraction !== undefined) progress.set(a.id, fraction);
         else progress.delete(a.id);
-        if (prev && prev.end === tick && prev.navigation === navigation && prev.stationary === stationary && prev.progressObserved === progressObserved && prev.advancing === advancing && prev.place === place && prev.room === room && prev.activity === activity
+        if (prev && prev.end === tick && prev.navigation === navigation && prev.stationary === stationary && prev.progressObserved === progressObserved && prev.advancing === advancing && prev.place === place && prev.room === room && prev.zone === zone && prev.activity === activity
             && prev.sleeping === sleeping && prev.taskId === taskId) {
           prev.end++;
           continue;
         }
-        const span = { agent: a.id, place, room, activity, sleeping, taskId, advancing, progressObserved, stationary, navigation, begin: tick, end: tick + 1 };
+        const span = { agent: a.id, place, room, ...(zone && { zone }), activity, sleeping, taskId, advancing, progressObserved, stationary, navigation, begin: tick, end: tick + 1 };
         record.spans.push(span);
         last.set(a.id, span);
       }
@@ -54,6 +54,7 @@ export function taskEvent(ev: Record<string, unknown>, at: Pick<TaskEvent, "agen
   const duration = ev.durationSec;
   return {
     ...((ev.timing === "remaining" || ev.timing === "choice" || ev.timing === "default") && { timing: ev.timing }),
+    ...(str(ev.zone) && { zone: str(ev.zone) }),
     ...(str(ev.resumedFrom) && { resumedFrom: str(ev.resumedFrom) }),
     ...(ev.expectsUnpack === true && { expectsUnpack: true }),
     ...at, label: [str(ev.action), str(ev.prop) || str(ev.thing)].filter(Boolean).join(" "), taskId: str(ev.taskId),
@@ -118,7 +119,7 @@ export function activityEvidence(trace: BehaviorTrace) {
     const previous = origins.get(task.resumedFrom ?? ""), stop = previous && finishes.get(previous.taskId);
     if (!task.taskId || task.timing !== "remaining" || !previous || !stop || stop.kind !== "interrupted"
         || previous.agent !== task.agent || !task.place || previous.place !== task.place || !task.room || previous.room !== task.room
-        || !task.label || previous.label !== task.label || stop.seq >= task.seq || stop.t > task.t || previous.t >= stop.t
+        || previous.zone !== task.zone || !task.label || previous.label !== task.label || stop.seq >= task.seq || stop.t > task.t || previous.t >= stop.t
         || !previous.durationSec || !task.durationSec || resumed.has(previous.taskId)
         || Math.abs(previous.durationSec - (stop.t - previous.t) - task.durationSec) > 1e-6) {
       error(task, "resumption inconsistent with interrupted work");
@@ -157,7 +158,7 @@ export function activityEvidence(trace: BehaviorTrace) {
         error(finish, "terminal time inconsistent with duration");
       }
       if ((finish.place && task.place && finish.place !== task.place) || (finish.room && task.room && finish.room !== task.room)
-          || (finish.label && finish.label !== task.label) || (finish.durationSec !== undefined && finish.durationSec !== task.durationSec)) {
+          || (finish.zone && task.zone && finish.zone !== task.zone) || (finish.label && finish.label !== task.label) || (finish.durationSec !== undefined && finish.durationSec !== task.durationSec)) {
         error(finish, "task details changed at terminal");
       }
     }
@@ -168,7 +169,7 @@ export function activityEvidence(trace: BehaviorTrace) {
       if (to <= from) continue;
       if (!task.taskId && (begin > task.t || stop <= task.t)) continue;
       const incompatible = span.sleeping || span.activity === "walking" || (span.place && task.place && span.place !== task.place)
-        || (span.room && task.room && span.room !== task.room) || (span.taskId && span.taskId !== task.taskId)
+        || (span.zone && task.zone && span.zone !== task.zone) || (span.room && task.room && span.room !== task.room) || (span.taskId && span.taskId !== task.taskId)
         || (task.taskId && span.activity && span.activity !== task.label);
       if (incompatible) {
         if (task.taskId) error(task, "body contradicts task");

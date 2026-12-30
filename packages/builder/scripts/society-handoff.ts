@@ -39,14 +39,14 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       const ref = readItemRef(str(params, "item"));
       const held = carriedItem(me().items, ref.label);
       if (ref.count < 1 || !held || held.count < ref.count) {
-        const available = place?.kind === "home" && world.roomOf(agentId) === "kitchen" && world.homeProps.kettleNote(place.id, world.homeMinute())
+        const available = place?.kind === "home" && world.zoneOf(agentId) === "kitchen" && world.homeProps.kettleNote(place.id, world.homeMinute())
           ? world.homeProps.drink(place.id) : undefined;
         const hint = available && [available, "cup of " + available, "cup"].includes(ref.label.toLowerCase())
           ? " It is hot in the kettle. Use kettle / pour cup first." : "";
         return "You do not hold " + str(params, "item") + "." + hint;
       }
       const home = place?.kind === "home";
-      const location = depositLocation(toRaw, home, world.roomOf(agentId), me().spot, home ? world.propContext(agentId) : undefined);
+      const location = depositLocation(toRaw, home, world.zoneOf(agentId), me().spot, home ? world.propContext(agentId) : undefined);
       if (place && location) {
         if (location.error) return location.error;
         const item = { ...held, count: ref.count };
@@ -58,7 +58,7 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
         const shown = held.kind === "money" ? held.label + " " + ref.count : held.label;
         world.log("leave-item", { transferId, agent: agentId, place: place.id, ...(dropSpot && { spot: dropSpot }), item: shown, count: item.count });
         options.acted(agentId, "leaves " + shown + (location.at ? location.at + " at " : " at ") + place.name);
-        for (const other of world.state.keys()) if (other !== agentId && !world.sleeping(other) && withinReach(deposit, world.placeOf(other)?.id, world.of(other).spot, world.roomOf(other))) options.wake(other, "offered " + shown);
+        for (const other of world.state.keys()) if (other !== agentId && !world.sleeping(other) && withinReach(deposit, world.placeOf(other)?.id, world.of(other).spot, world.zoneOf(other))) options.wake(other, "offered " + shown);
         return "You leave " + shown + (location.at ?? " here") + ".";
       }
       const near = [...world.state.keys()].filter((other) => other !== agentId && world.nextTo(agentId, other));
@@ -97,7 +97,7 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
         return "You take " + shown + " from " + world.nameOf(offer.from) + ".";
       }
       const place = world.placeOf(agentId);
-      const nearby = world.left.filter(entry => withinReach(entry, place?.id, me().spot, world.roomOf(agentId)));
+      const nearby = world.left.filter(entry => withinReach(entry, place?.id, me().spot, world.zoneOf(agentId)));
       const loose = carriedItem(nearby.map(entry => entry.item), want);
       const lying = nearby.find(entry => entry.item === loose);
       const shop = world.shopFloor(place);
@@ -115,7 +115,7 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
         }
         return picked.text;
       }
-      if (!lying && place?.kind === "home" && world.roomOf(agentId) === "kitchen" && pour) {
+      if (!lying && place?.kind === "home" && world.zoneOf(agentId) === "kitchen" && pour) {
         const drink = world.homeProps.drink(place.id);
         if (drink && world.homeProps.kettleNote(place.id, world.homeMinute())
             && [drink, "cup of " + drink, "cup"].includes(want.toLowerCase().replace(/^the /, ""))) return pour();

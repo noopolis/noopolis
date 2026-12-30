@@ -42,6 +42,20 @@ describe("controls from observer review", () => {
     expect(audit([at(1, "leave-item", item), arrive, at(10, "take", { ...item, agent: "q" })], away).errors).toEqual([]);
   });
 
+  it("allows speech across the studio but catches a handoff and work done across areas", () => {
+    const room = "open room", zone = "kitchen";
+    const p = body({ room, zone }), q = body({ room, zone: "bedroom", agent: "q" });
+    const call = at(2, "say", { room, zone, text: "Hey", to: "q" });
+    const offer = at(3, "hand", { room, item: "cup", to: "q" });
+    const check = (...events: ReturnType<typeof at>[]) => auditBehavior(record(events, [p, q]));
+    expect(check(call).embodiment.errors).toEqual([]);
+    expect(check(offer).embodiment.errors[0]?.summary).toMatch(/across areas/);
+    expect(check(at(2, "say", { room, text: "Hi", zone: "living room" })).embodiment.errors[0]?.summary).toMatch(/speech from/);
+    const job = { room, zone: "bedroom", taskId: "job", action: "read", prop: "book", durationSec: 2 };
+    expect(check(at(2, "used", job), at(4, "task_end", { ...job, status: "completed" })).activity.errors)
+      .toMatchObject([{ issue: "body contradicts task" }]);
+  });
+
   it("reports missing boundaries when frames show an unexplained task id", () => {
     const detail = { taskId: "task-a", prop: "stove", action: "cook", durationSec: 8 };
     const spans = [body({ end: 1 }), body({ begin: 1, end: 9, taskId: detail.taskId, activity: "cook stove" }), body({ begin: 9 })];

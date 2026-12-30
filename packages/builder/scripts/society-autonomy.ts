@@ -84,7 +84,8 @@ export function createAutonomy(options: AutonomyOptions) {
 
   const startTask = (id: string, action: string, durationSec: number, at = 0, data?: Pick<HomeTask, "place" | "room" | "prop" | "taskId">) => {
     const info = data ?? { taskId: "task-" + world.record.length, place: world.placeOf(id)?.id ?? "", room: world.roomOf(id) ?? "", prop: "" };
-    tasks.start({ ...info, agent: id, action, durationSec, startedSec: nowSec(at) });
+    const station = world.roomOf(id) === "open room" ? { zone: info.room, room: "open room" } : {};
+    tasks.start({ ...info, ...station, agent: id, action, durationSec, startedSec: nowSec(at) });
     if ((signals.get(id)?.priority ?? 0) < 3) signals.delete(id);
   };
   const advanceTasks = (at = 0) => {
@@ -326,7 +327,7 @@ export function createAutonomy(options: AutonomyOptions) {
     if (!compact) return mind.formatWorldWake(parts);
     const currentPlace = world.placeOf(spec.id);
     const basePlace = view.where(spec.id).place ?? (view.where(spec.id).moving ? "moving:" + (view.where(spec.id).to ?? "") : "outside");
-    const place = basePlace + "/" + (world.roomOf(spec.id) ?? world.of(spec.id).spot ?? "");
+    const place = basePlace + "/" + (world.zoneOf(spec.id) ?? world.of(spec.id).spot ?? "");
     const day = view.day ?? 0;
     const staffHere = Boolean(currentPlace && world.isStaff(spec.id, currentPlace));
     const people = parts.people.join(", ");
