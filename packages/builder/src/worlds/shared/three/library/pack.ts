@@ -87,9 +87,9 @@ export function layShape(packed: Uint32Array, corners: number): Uint32Array {
   return out;
 }
 
-/** The seated shapes behind the standing ones. A seated size is a texel with the first standing corner, then two corners a
+/** The seated shapes behind the standing ones. The largest size is a texel with the first standing corner, then two corners a
  *  texel: only their places and the way out, all the rest is read from the standing corner. Its range starts at minus that
- *  texel. In the file each distinct place of a size is stored once, in the order its corners name it: how far it moves in
+ *  texel. The small sizes, which the thousands wear, are whole corners and cost the card no more than who stands. In the file each distinct place of a size is stored once, in the order its corners name it: how far it moves in
  *  steps of 16, then the way out, all as changes with the sign in the lowest bit, first the low bytes, then the high ones. */
 export function laySeats(shape: Uint32Array, corners: number, persons: readonly LibraryPerson[], packed: Uint8Array): { shape: Uint32Array; corners: number; persons: LibraryPerson[] } {
   const high = packed.length / 2, each = high / 5, moves = new Int16Array(high);
@@ -99,14 +99,16 @@ export function laySeats(shape: Uint32Array, corners: number, persons: readonly 
   }
   let end = corners * 2, from = 0;
   const texels = (count: number): number => 1 + Math.ceil(count / 2);
-  const more = persons.reduce((n, p) => p.falls ? n + p.levels.reduce((sum, [, count]) => sum + texels(count), 0) : n, 0);
+  const more = persons.reduce((n, p) => p.falls ? n + p.levels.reduce((sum, [, count], size) => sum + (size ? count * 2 : texels(count) + 1), 0) : n, 0);
   const out = new Uint32Array(rows(end + more, SHAPE_WIDTH) * 4), to = (value: number) => Math.min(65535, Math.max(0, value));
   out.set(shape.subarray(0, corners * 8));
-  const seated = (first: number, count: number): Range => {
+  const seated = (first: number, count: number, whole: boolean): Range => {
+    if (whole) end += end & 1;
     const met = new Map<number, number>(), start = end;
-    out[start * 4] = first; end += texels(count);
+    if (whole) out.set(shape.subarray(first * 8, (first + count) * 8), start * 4); else out[start * 4] = first;
+    end += whole ? count * 2 : texels(count);
     for (let i = 0; i < count; i++) {
-      const a = (first + i) * 8, c = (start + 1) * 4 + i * 2, xy = out[a]!, z = out[a + 1]! & 65535, key = xy * 65536 + z;
+      const a = (first + i) * 8, c = whole ? start * 4 + i * 8 : (start + 1) * 4 + i * 2, xy = out[a]!, z = out[a + 1]! & 65535, key = xy * 65536 + z;
       let at = met.get(key);
       if (at === undefined) met.set(key, at = from + met.size);
       const by = (k: number) => moves[k * each + at]!, turn = (k: number) => Math.min(127, Math.max(-127, by(k) * 8)) & 255;
@@ -114,10 +116,10 @@ export function laySeats(shape: Uint32Array, corners: number, persons: readonly 
       out[c + 1] = (to(z + by(2) * 16) | turn(3) << 16 | turn(4) << 24) >>> 0;
     }
     from += met.size;
-    return [-start, count];
+    return [whole ? start / 2 : -start, count];
   };
   // One size after the other, in the order the places are stored.
-  const seats = ([a, b, c, d]: LibraryPerson["levels"]): LibraryPerson["levels"] => [seated(...a), seated(...b), seated(...c), seated(...d)];
+  const seats = ([a, b, c, d]: LibraryPerson["levels"]): LibraryPerson["levels"] => [seated(...a, false), seated(...b, true), seated(...c, true), seated(...d, true)];
   return { persons: persons.map((p) => p.falls ? { ...p, seats: seats(p.levels) } : p), shape: out, corners: Math.ceil(end / 2) };
 }
 

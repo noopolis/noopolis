@@ -40,15 +40,17 @@ describe("clothes on a seat", () => {
     // Four corners of one size, the first and the third at the same place.
     const shape = new Uint32Array(4 * 8), one: Range = [0, 4], none: Range = [0, 0];
     [[100, 200, 300], [1000, 65535, 0], [100, 200, 300], [5, 6, 7]].forEach(([x, y, z], i) => shape.set([(x! | y! << 16) >>> 0, z! | 9 << 16, 70 + i, 3], i * 8));
-    const moves = [[1, 0, -1], [2, 1, 0], [-3, 0, 0], [4, 4, 4], [-4, -4, -4]], packed = new Uint8Array(30);
-    moves.flatMap((row) => row.map((v, i) => { const d = v - (row[i - 1] ?? 0); return (d << 1 ^ d >> 31) & 65535; })).forEach((v, i) => { packed[i] = v & 255; packed[15 + i] = v >> 8; });
-    const { shape: out, corners, persons } = laySeats(shape, 4, [{ id: "a", falls: 1, levels: [one, none, none, none] } as unknown as LibraryPerson, { id: "b", levels: [one, none, none, none] } as unknown as LibraryPerson], packed);
+    const moves = [[1, 0, -1], [2, 1, 0], [-3, 0, 0], [4, 4, 4], [-4, -4, -4]].map((row) => [...row, ...row]), packed = new Uint8Array(60);
+    moves.flatMap((row) => row.map((v, i) => { const d = v - (row[i - 1] ?? 0); return (d << 1 ^ d >> 31) & 65535; })).forEach((v, i) => { packed[i] = v & 255; packed[30 + i] = v >> 8; });
+    const { shape: out, corners, persons } = laySeats(shape, 4, [{ id: "a", falls: 1, levels: [one, one, none, none] } as unknown as LibraryPerson, { id: "b", levels: [one, none, none, none] } as unknown as LibraryPerson], packed);
     const at = (sits: boolean, i: number) => cornerOf({ shape: out }, sits ? persons[0]!.seats![0][0] : 0, i), place = (sits: boolean) => (i: number) => { const [c] = at(sits, i); return [out[c]! & 65535, out[c]! >>> 16, out[c + 1]! & 65535]; }, turned = at(true, 0)[0] + 1;
-    expect(corners).toBe(7); // eight texels, three for the seated corners and one for each empty size
-    expect(persons[0]!.seats![0]).toEqual([-8, 4]); expect(persons[1]!.seats).toBeUndefined();
+    expect(corners).toBe(10); // eight texels, three for the seated corners of the largest size, one left empty, eight for whole corners
+    expect(persons[0]!.seats!.slice(0, 2)).toEqual([[-8, 4], [6, 4]]); expect(persons[1]!.seats).toBeUndefined();
     expect([0, 1, 2, 3].map(place(true))).toEqual([[116, 232, 252], [1000, 65535, 0], [116, 232, 252], [0, 6, 7]]);
     expect([out[turned]! << 8 >> 24, out[turned]! >> 24]).toEqual([32, -32]);
     expect([0, 1, 2, 3].map((i) => out[at(true, i)[1] + 2])).toEqual([70, 71, 72, 73]);
+    // A small size is whole: the seated place in a corner that has all the rest too.
+    expect([0, 1, 2, 3].map((i) => { const [c, rest] = cornerOf({ shape: out }, persons[0]!.seats![1][0], i); return [c - rest, out[c]! & 65535, out[c]! >>> 16, out[c + 1]! & 65535, out[c + 2]]; })).toEqual([[0, 116, 232, 252, 70], [0, 1000, 65535, 0, 71], [0, 116, 232, 252, 72], [0, 0, 6, 7, 73]]);
     expect([0, 1, 2, 3].map(place(false))).toEqual([[100, 200, 300], [1000, 65535, 0], [100, 200, 300], [5, 6, 7]]);
   });
   it("hang together in every size: no side of a triangle grows long on the seat, nothing is under the floor", () => {
