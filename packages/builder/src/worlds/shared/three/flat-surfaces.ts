@@ -10,6 +10,19 @@ const surfaces = `
 uniform vec4 tiledRooms[4];
 uniform int baths;
 uniform sampler2D homeShade;
+uniform vec4 homeFeet[4];
+float contact(){
+  float occlusion=0.;
+  for(int i=0;i<4;i++){
+    vec4 foot=homeFeet[i];
+    if(dot(foot.zw,foot.zw)<.1) continue;
+    vec2 delta=(lightPoint.xz-foot.xy)*homeAxis.z;
+    vec2 q=vec2(dot(delta,foot.zw),dot(delta,vec2(-foot.w,foot.z)))/vec2(.17,.082);
+    float d=dot(q,q);
+    occlusion=max(occlusion,.53/(1.+1.45*d*d)+.18/(1.+.21*d));
+  }
+  return 1.-occlusion;
+}
 float joint(vec2 q,vec2 size,float width){
   vec2 edge=abs(fract(q/size+.5)-.5)*size;
   vec2 pixel=max(fwidth(q),vec2(.0001));
@@ -49,7 +62,7 @@ void roomSurface(inout vec3 ink,vec3 N){
       if(p.x>b.x && p.x<b.y && p.z>b.z && p.z<b.w) wet=true;
     }
     ink=wet?ceramic(p.xz,N,true):parquet(p.xz);
-    ink*=texture(homeShade,(p.xz-homeBounds.xy)*homeBounds.zw).r;
+    ink*=texture(homeShade,(p.xz-homeBounds.xy)*homeBounds.zw).r*contact();
     return;
   }
   if(distance(inkBase,vec3(.784,.843,.808))<.007){
@@ -58,7 +71,7 @@ void roomSurface(inout vec3 ink,vec3 N){
     return;
   }
   if(distance(inkBase,vec3(.98,.961,.922))<.006){
-    ink=inkBase*(1.+.025*fibre(p.xz*4.3)+.014*fibre(p.xz*64.));
+    ink=inkBase*(1.+.008*fibre(p.xz*33.));
     return;
   }
   if(abs(N.y)<.2 && distance(inkBase,vec3(.941,.906,.839))<.009){
@@ -94,5 +107,5 @@ export function finishRoom(material: RawShaderMaterial, plan: Plan, light: FlatL
     .replace("  bool room=indoorLit>0.5 && sunReceive>0.5 && roomCount>0;",
       (floor ? "  roomSurface(ink,N);\n" : "") + "  bool room=indoorLit>0.5 && sunReceive>0.5;")
     .replace("ink*roomLight(lightPoint,N)", "ink*homeLightAt(lightPoint,N)")
-    .replace("roomLight(lightPoint,V)*.22", "vec3(.064,.061,.058)*(.38+.62*homeLamps)");
+    .replace("roomLight(lightPoint,V)*.22", "vec3(.064,.061,.058)*(.38+.62*homeLamps)*step(homePoint(lightPoint).y,homeCeiling-.008)");
 }

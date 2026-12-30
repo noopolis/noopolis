@@ -195,7 +195,8 @@ export function placeFixture(m: MeshSink, name: FixtureName, at: Point3, heading
   };
   const close = options.id && (name === "basin" || name === "sink-60" || name === "cooker-60") ? options.id + "/trim" : undefined;
   // These fixed pieces share a span label so the close kitchen and bathroom can replace them together.
-  const fixed = options.figure ?? (/^(base-60|wall-60|sink-60|kettle|plates|basin|toilet|fridge)$/.test(name) ? "galley/fitted" : undefined);
+  const fixed = options.figure ?? (/^(base-60|wall-60|sink-60|kettle|plates|basin|toilet|fridge)$/.test(name) ? "galley/fitted"
+    : /^(shower|cooker-60|hood-60|rug|coffee-table|tv-unit|books|bed)$/.test(name) ? "galley/room" : undefined);
   let figure = fixed;
   if (figure !== undefined) m.figure(figure);
   for (let t = 0; t + 2 < indices.length; t += 3) {
@@ -212,7 +213,7 @@ export function placeFixture(m: MeshSink, name: FixtureName, at: Point3, heading
     if (options.bedding) {
       const part = mesh.parts[partOf[a]!];
       const layer = part === "duvet" || part === "sheet" ? "sheet" : part === "mattress" || part === "pillow" ? "pad" : undefined;
-      const next = layer && `bedding/${options.bedding}/${layer}`;
+      const next = layer ? `bedding/${options.bedding}/${layer}` : fixed;
       if (next !== figure) { m.figure(next ?? null); figure = next; }
     }
     if (sheet.smooth) {

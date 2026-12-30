@@ -10,7 +10,7 @@ export function roomMetre(flat: OpenFlat): number {
 }
 
 export const mattressTop = .53;
-export const dining = ["galley/table", "galley/chairs", "galley/setting", "lounge/sofa", "balcony/frame"] as const;
+export const dining = ["galley/room", "galley/table", "galley/chairs", "galley/setting", "lounge/sofa", "balcony/frame"] as const;
 
 // Reuse the kit's painted triangles. Extend the legs below the apron and
 // leave the thickness of the top and the shape of the tableware unchanged.
@@ -31,10 +31,12 @@ export class DiningSet {
     const metre = roomMetre(flat);
     const xyz: number[] = [], rgb: number[] = [];
     for (const part of dining) {
+      if (part === "galley/room" && !flat.floor) continue;
+      if (part === "galley/room" && !flat.floor) continue;
       for (const [a, b] of figures.get(part) ?? []) for (let i = a * 6; i < b * 6; i += 6) {
         const h = (vertices[i + 1]! - floor) / unit;
         // The French door retains its balcony threshold. Raise only the lintel and upper jambs.
-        const y = part === "balcony/frame" ? vertices[i + 1]! + (h > 1 ? 2.05 * metre - .794 : 0)
+        const y = part === "galley/room" ? vertices[i + 1]! : part === "balcony/frame" ? vertices[i + 1]! + (h > 1 ? 2.05 * metre - .794 : 0)
           : floor + metre * diningHeight(part, h);
         xyz.push(vertices[i]!, y, vertices[i + 2]!);
         rgb.push(vertices[i + 3]!, vertices[i + 4]!, vertices[i + 5]!);

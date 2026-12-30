@@ -70,13 +70,13 @@ test("an indoor sight line never cuts out a partition, even with a resident behi
 });
 
 test("the window lights its side, a lamp lights its pool, the sun selects only facing panes", () => {
-  const plan = roomPlan(example())!, { field, shade } = lightField(plan);
+  const plan = roomPlan(example())!, { field, shade, bounce } = lightField(plan);
   const { data, width } = field.image;
   assert.ok(data);
   const at = (row: number, col: number, channel: number) => data[(row * width + col) * 4 + channel]!;
   assert.ok(at(4, 48, 2) > 3 * at(86, 48, 2));
   assert.ok(at(24, 48, 3) > 3 * at(24, 2, 3));
-  field.dispose(); shade.dispose();
+  field.dispose(); shade.dispose(); bounce.dispose();
   const light = new FlatLight(plan);
   light.update([0, 0], [1, .6, 0]);
   assert.ok(light.panes[0]!.w > .9);
@@ -111,12 +111,12 @@ test("someone behind the camera or well to one side leaves the wall intact", () 
 test("low furniture darkens the boards only under and around its footprint", () => {
   const plan = roomPlan(example())!;
   plan.shade.push({ x: 0, z: 0, cos: 1, sin: 0, w: 1, d: .75, alpha: .54 });
-  const { field, shade } = lightField(plan);
+  const { field, shade, bounce } = lightField(plan);
   const { data, width } = shade.image;
   assert.ok(data);
   assert.ok(data[width / 2 * width + width / 2]! < 140);
   assert.equal(data[width / 2 * width + 5], 255);
-  field.dispose(); shade.dispose();
+  field.dispose(); shade.dispose(); bounce.dispose();
 });
 
 test("the cabinet leaves three millimetres between fronts in the stretched run", async () => {
@@ -161,5 +161,22 @@ test("turning off the lamps leaves the window field and textures intact", () => 
   assert.equal(light.uniforms["homeField"]!.value, field);
   light.update([0, 0], [0, -1, 0], false);
   assert.equal(light.uniforms["homeLamps"]!.value, 1);
+  light.dispose();
+});
+
+test("the painted ceiling changes by less than three per cent over thirty centimetres", () => {
+  const light = new FlatLight(roomPlan(example())!);
+  const { bounce, bounds } = light.map, { width, data } = bounce.image;
+  for (const axis of [0, 1]) {
+    const stride = axis ? width : 1;
+    const steps = Math.ceil(.30 * width * (axis ? bounds.w : bounds.z));
+    for (let i = 0; i < width * width; i++) {
+      if ((axis ? Math.floor(i / width) : i % width) + steps >= width) continue;
+      for (const channel of [0, 1]) {
+        const a = data![2 * i + channel]!, b = data![2 * (i + steps * stride) + channel]!;
+        assert.ok(Math.abs(a / b - 1) < .03);
+      }
+    }
+  }
   light.dispose();
 });

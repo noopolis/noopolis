@@ -1,4 +1,4 @@
-import { DataTexture, LinearFilter, RedFormat, Vector3, Vector4, type IUniform } from "three";
+import { DataTexture, LinearFilter, RedFormat, RGFormat, Vector3, Vector4, type IUniform } from "three";
 import { crossing, wallAt, type Pair, type Plan } from "./flat-plan.ts";
 
 export const sill = .82;
@@ -13,6 +13,9 @@ export function pendants(plan: Plan): Pair[] {
 // The first two channels keep the direction of the incoming sky for the face and wall wrap.
 export function lightField(plan: Plan) {
   const size = 96, data = new Uint8Array(size * size * 4);
+  // The ceiling receives reflected light over a large area. Avoid projecting the
+  // hard visibility tests at waist level onto the plane above the door lintels.
+  const ceiling = new Uint8Array(size * size * 2);
   const corners = plan.walls.map(w => w.start);
   const left = Math.min(...corners.map(p => p[0])), back = Math.min(...corners.map(p => p[1]));
   const width = Math.max(...corners.map(p => p[0])) - left, depth = Math.max(...corners.map(p => p[1])) - back;
@@ -25,10 +28,12 @@ export function lightField(plan: Plan) {
   const sources = [...windows.map(v => [v.x, v.y] as Pair), ...lamps];
   for (let j = 0, i = 0; j < size; j++) for (let k = 0; k < size; k++, i += 4) {
     const p: Pair = [left + width * (k + .5) / size, back + depth * (j + .5) / size];
-    let x = 0, z = 0, light = 0, pool = 0;
+    let x = 0, z = 0, light = 0, pool = 0, skyDistance = Infinity, bulbDistance = Infinity;
     for (let s = 0; s < sources.length; s++) {
       const q = sources[s]!, dx = q[0] - p[0], dz = q[1] - p[1], d = dx * dx + dz * dz;
       const window = windows[s];
+      if (window) skyDistance = Math.min(skyDistance, d);
+      else bulbDistance = Math.min(bulbDistance, d);
       if (d > (window ? 72 : 26)) continue;
       if (window && dx * window.z + dz * window.w > .2) continue;
       let visibility = 1;
@@ -39,12 +44,17 @@ export function lightField(plan: Plan) {
       const scale = weight / Math.sqrt(d + .5);
       x += dx * scale; z += dz * scale;
     }
+    ceiling[i / 2] = 184 + 49 * Math.exp(-Math.sqrt(skyDistance) / 5.2);
+    ceiling[i / 2 + 1] = 164 + 53 * Math.exp(-Math.sqrt(bulbDistance) / 5.8);
     const length = Math.max(.15, Math.hypot(x, z));
     data[i] = 128 + 126 * x / length;
     data[i + 1] = 128 + 126 * z / length;
     data[i + 2] = 255 * Math.min(1, light * 1.24 / (1 + light * .62));
     data[i + 3] = 255 * Math.min(1, pool);
   }
+  const bounce = new DataTexture(ceiling, size, size, RGFormat);
+  bounce.minFilter = bounce.magFilter = LinearFilter;
+  bounce.needsUpdate = true;
   const field = new DataTexture(data, size, size);
   field.minFilter = field.magFilter = LinearFilter;
   field.needsUpdate = true;
@@ -67,7 +77,7 @@ export function lightField(plan: Plan) {
   const shade = new DataTexture(pixels, side, side, RedFormat);
   shade.minFilter = shade.magFilter = LinearFilter;
   shade.needsUpdate = true;
-  return { field, shade, bounds: new Vector4(left, back, 1 / width, 1 / depth), windows };
+  return { field, shade, bounce, bounds: new Vector4(left, back, 1 / width, 1 / depth), windows };
 }
 
 export class FlatLight {
@@ -83,6 +93,8 @@ export class FlatLight {
     this.map = lightField(plan);
     this.axis = new Vector3(Math.cos(frame.yaw), Math.sin(frame.yaw), 1 / unit);
     this.uniforms = {
+      homeCeiling: { value: plan.height }, homeBounce: { value: this.map.bounce },
+      homeFeet: { value: Array.from({ length: 4 }, () => new Vector4()) },
       homeLamps: this.lamps, homeShade: { value: this.map.shade }, homeField: { value: this.map.field }, homeBounds: { value: this.map.bounds },
       homeBase: { value: new Vector3(frame.x, floor, frame.z) }, homeAxis: { value: this.axis },
       homeGlass: { value: this.panes },
@@ -111,12 +123,13 @@ export class FlatLight {
     }
   }
 
-  dispose(): void { this.map.field.dispose(); this.map.shade.dispose(); }
+  dispose(): void { this.map.field.dispose(); this.map.bounce.dispose(); this.map.shade.dispose(); }
 }
 
 export const homeLight = `
 uniform vec3 homeBase,homeAxis;
-uniform float homeLamps;
+uniform float homeLamps,homeCeiling;
+uniform sampler2D homeBounce;
 uniform vec4 homeGlass[3],homeBounds;
 uniform sampler2D homeField;
 vec2 homeXZ(vec2 v){ return vec2(dot(v,homeAxis.xy),dot(v,vec2(-homeAxis.y,homeAxis.x))); }
@@ -141,9 +154,15 @@ float patchAt(vec3 p,vec3 n){
 }
 vec3 homeLightAt(vec3 point,vec3 N){
   vec3 p=homePoint(point);
-  vec4 field=texture(homeField,(p.xz-homeBounds.xy)*homeBounds.zw);
-  vec2 n=homeXZ(N.xz);
+  vec2 tex=(p.xz-homeBounds.xy)*homeBounds.zw;
   float day=1.-clamp(nightGlow,0.,1.);
+  if(p.y>homeCeiling-.008 && N.y<-.9){
+    vec2 bounce=texture(homeBounce,tex).rg;
+    vec3 night=mix(vec3(.277,.27,.273)*bounce.x,vec3(1.,.817,.653)*bounce.y,homeLamps);
+    return mix(night,vec3(1.,.998,1.)*bounce.x,day);
+  }
+  vec4 field=texture(homeField,tex);
+  vec2 n=homeXZ(N.xz);
   float key=clamp(.65+.37*dot(n,field.xy*2.-1.)+.18*N.y,.18,1.);
   vec3 bounce=vec3(.342,.312,.286)*(.9+.1*N.y);
   vec3 sky=vec3(.95,1.,1.09)*key*(.09+1.26*field.z);
@@ -153,6 +172,6 @@ vec3 homeLightAt(vec3 point,vec3 N){
   float shade=smoothstep(2.1,2.28,p.y)*smoothstep(.87,.99,field.w);
   lamp+=vec3(.98,.62,.26)*shade;
   // Street light still reaches the room through the glass after the lamps are off.
-  vec3 street=vec3(.113,.149,.207)+vec3(.285,.32,.382)*field.z*(.36+.64*key);
+  vec3 street=vec3(.196,.187,.178)+vec3(.296,.29,.286)*field.z*(.36+.64*key);
   return mix(street+lamp*homeLamps*1.06,bounce+sky+beam,day);
 }`;

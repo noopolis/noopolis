@@ -46,7 +46,7 @@ export function drape(point: Vertex, width: number, state: LinenState, people: W
     const clear = lerp(left.clear ?? 0, right.clear ?? 0, blend);
     const hem = lerp(loosened, 1.49, clear);
     const x = u * (half + .053) + .037 * turn * (1 - fold) * (1 - across) * (shared ? smooth(0, .24, across) : 1);
-    const side = smooth(half - .041, half + .068, Math.abs(x)), drop = side ** 2 * .132;
+    const side = smooth(half - (fitted ? .006 : .041), half + .068, Math.abs(x)), drop = side ** 2 * .132;
     // The hem bridges the palms resting on the chest. The bent knee and the outside heel
     // have separate supports: the cloth falls between them when someone rolls over.
     const support = (p: Weight, shift: number, flat: number, fall: number) =>
@@ -81,13 +81,13 @@ export function drape(point: Vertex, width: number, state: LinenState, people: W
       const breathing = .005 * metre * rib * (1 - smooth(.48, .73, along));
       const crest = Math.min(1, rumple * 1.6) * (1 - smooth(.55, 1, t));
       const foldY = fine * (.27 + .86 * (1 - straight) + 1.4 * side) + (deep + ridge) * crest;
-      const back = .119 * smooth(1.746, 1.865, z);
+      const back = .119 * smooth(fitted ? 1.777 : 1.746, 1.865, z);
       const cuff = j === 0 ? -.013 : j < 6 ? .018 : j === 6 ? .008 : j === 7 ? -.005 : .002;
       let y = .025 + envelope * (1 - .966 * dip) * (1 - .945 * overhang) + Math.max(.001, .023 * crest + foldY) + .024 * crest + cuff - Math.max(drop, back);
       y += clear * .062 * (1 - t);
       y += (draw * .11 * (1 - t) + .126 * Math.sin(fold * Math.PI)) * (.34 + .66 * reach);
       y *= metre;
-      const pulled = .035 * rumple * (1 - t) * Math.sin(13 * u + t * 6);
+      const pulled = .035 * rumple * (1 - t) * Math.sin(13 * u + t * 6) * (fitted ? 1 - across ** 6 : 1);
       const stripeRow = j === 5 || j === 10 || j === rows - 3;
       const color = j === 0 || j === 6 || i === 0 || i === cols ? binding : stripeRow ? stripe : j < 7 ? white : j === 8 ? selvedge : flax;
       const shade = .956 + fine * 2.2 + Math.min(0, foldY * 2) - side * .058 - (j === 7 ? .145 : 0);

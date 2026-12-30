@@ -48,7 +48,13 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
       .replace("ivec4 j=bones();", `ivec4 j=bones();
         palmArea=(j.x>=10 && j.x<30) || (j.x>=34 && j.x<54) ? foam : 0.;
         garment=vec4(p,j.x>=59 || (j.x==0 && p.y<${tall ? ".94" : ".87"}) ? 1. : 0.);
-        if(inBed>.5 && (j.x==61 || j.x==64)){
+        ${tall ? "" : `if(inBed>.5 && j.x==3 && p.y>1.348 && p.y<1.451){
+          // Fold down the two collar points where they rise beside the neck.
+          float lapel=smoothstep(.031,.058,abs(p.x))*(1.-smoothstep(.085,.133,abs(p.x)));
+          p.y=mix(p.y,min(p.y,1.364+.12*(p.y-1.348)),lapel);
+          p.z-=lapel*max(0.,p.z-.042)*.84;
+        }`}
+        if(j.x==61 || j.x==64){
       // The soft sock follows the ankle and rounds off at the toes.
       float toe=smoothstep(.04,.19,p.z);
       float ankle=sign(p.x)*${tall ? ".195" : ".168"};
@@ -84,20 +90,24 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
     c=mix(c,vec3(.88,.92,.94),lather*smoothstep(.2,.52,palmArea+broken)*film);
   }
   // A cotton crew neck replaces the day clothes and jewellery below the throat.
-  if(inBed>.5 && vKind!=3 && local.y>.823 && local.y<${tall ? "1.495" : "1.395"}){
+  if(inBed>.5 && vKind!=3 && local.y>.823 && local.y<${tall ? "1.495" : "1.45"}){
     float neck=length(vec2(local.x,local.y-${tall ? "1.485" : "1.391"}));
     float edge=local.z>0.?.092:.057;
     float seam=1.-smoothstep(.004,.008,abs(neck-edge-.005));
     float knit=.017*cos(321.*local.x+local.y*13.)*(1.-smoothstep(.002,.009,fwidth(local.x)));
     vec3 cloth=${tall ? "vec3(.109,.192,.237)" : "vec3(.395,.252,.218)"};
-    if(abs(local.x)<.235 || skin<.15) c=mix(c,cloth*(1.+knit-.31*seam),smoothstep(edge-.002,edge+.002,neck));
+    if(abs(local.x)<.235 || skin<.15){
+      vec3 neckSkin=mix(vec3(.48,.231,.151),c,smoothstep(.18,.58,skin));
+      float shirt=smoothstep(edge-.002,edge+.002,neck);
+      c=mix(neckSkin,cloth*(1.+knit-.31*seam),shirt);
+    }
   }
   ${tall ? "" : `if(inBed<.5 && local.y>.78 && local.y<.948 && abs(local.x)<.241 && c.b>c.r*1.12 && vKind==0){
     c=vec3(.135,.124,.116)*(.7+dot(c,vec3(.24)));
   }`}
   if(garment.w>.5 && vKind==0){
     float knit=.92+.08*cos(local.y*720.);
-    if(inBed>.5){
+    if(inBed>.5 || local.y<.125){
       float stripe=sin(local.x*410.)*sin(local.z*380.);
       vec3 cotton=${tall ? "vec3(.113,.148,.22)" : "vec3(.29,.215,.287)"};
       c=mix(cotton*(1.+stripe*.085),vec3(.54,.51,.46)*knit,1.-smoothstep(.119,.125,local.y));
@@ -115,8 +125,8 @@ export function clothes(mesh: Mesh, sleeping: { value: number }, tall: boolean, 
     c*=1.-throat*jaw*(.51+stubble*.27)*(1.-lip*(1.-smoothstep(.017,.029,abs(local.x))));
   }` : ""}
   fragColor=vec4(cityLight`)
-      .replace("cityLight(toScreen(c),N,vRoom)", home
-        ? "skyTint(toScreen(c)*(homeLightAt(skyWorld,N)*.91+vec3(.091,.086,.084)))"
+      .replace(/cityLight\(toScreen\(c\),N,vRoom[^)]*\)/, home
+        ? "skyTint(toScreen(c)*(homeLightAt(skyWorld,N)*.89+vec3(.14,.129,.125)))"
         : "skyTint(toScreen(c)*(roomCount>0 ? roomLight(skyWorld,N) : indoorLight(N,false)))");
   }
 }

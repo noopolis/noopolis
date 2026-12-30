@@ -105,7 +105,7 @@ export class FlatRoom {
       this.replaced.add("bedding/" + plan.keeper.cover.id + "/sheet");
     }
     if (!flat.lockdown) return;
-    for (const name of dining) this.replaced.add(name);
+    for (const name of dining) if (name !== "galley/room" || this.home) this.replaced.add(name);
     if (this.home) this.replaced.add("galley/fitted");
     for (const f of flat.fixtures) {
       if (this.home?.door && f.name === "fridge" && f.id) {
