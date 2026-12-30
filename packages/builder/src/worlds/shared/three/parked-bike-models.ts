@@ -11,9 +11,9 @@ const rgb = (n: number): Colour => [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n 
 const gloss = (n: number): Colour => { const [r, g, b] = rgb(n); return [r, g, -5 - b]; };
 const chrome = (n: number): Colour => { const [r, g, b] = rgb(n); return [r, g, -7 - b]; };
 
-const TYRE = rgb(0x1b1c1e), TYRE_DUST = rgb(0x3a3938), GUM_WALL = rgb(0x9a825c), CREAM_WALL = rgb(0xbcb29a);
-const RIM = chrome(0xb6bcc2), SPOKE = chrome(0xadb4bc), HUB = chrome(0x889098), CHROME = chrome(0xc2c7cc);
-const STEEL_DARK = gloss(0x34383d), LAMP_GLASS = chrome(0x52585c), RUBY_OFF = gloss(0x5a1012);
+const TYRE = rgb(0x111214), TYRE_DUST = rgb(0x1b1c1e);
+const RIM = gloss(0x52575e), SPOKE = rgb(0x464a50), SPOKE_MID = rgb(0x363a40), HUB = gloss(0x5a6068), CHROME = chrome(0xa8afb6);
+const STEEL_DARK = gloss(0x282c31), BOX_RAIL = gloss(0x1a1c20), LAMP_GLASS = chrome(0x52585c), RUBY_OFF = gloss(0x5a1012);
 const GRIP = rgb(0x1a1a1c), LOCK_SLEEVE = rgb(0x17181a), LOCK_BRASS = chrome(0xb69444), LOCK_RED = rgb(0x942422);
 const RUST = rgb(0x6c3a1f), RUST_DARK = rgb(0x4f2c18), DUST = rgb(0x4a4640);
 const SADDLE_BLACK = rgb(0x202124), SADDLE_BROWN = rgb(0x4f2f1b), SADDLE_TAN = rgb(0x7c4f2a);
@@ -25,7 +25,6 @@ interface BikeSpec {
   readonly frame: Colour;
   readonly fender: Colour;
   readonly saddle: Colour;
-  readonly sidewall?: Colour | undefined;
   readonly basket?: "wire" | "wicker" | undefined;
   readonly lock: "chain" | "ulock";
   readonly rusty: boolean;
@@ -36,10 +35,10 @@ const SPECS: Readonly<Record<string, BikeSpec>> = {
   "bike-omafiets": { style: "omafiets", frame: gloss(0x191d21), fender: gloss(0x1c2024), saddle: SADDLE_BROWN, basket: "wire", lock: "chain", rusty: true, size: [1.84, 0.62, 1.12] },
   "bike-omafiets-green": { style: "omafiets", frame: gloss(0x1c3a29), fender: gloss(0x1a3425), saddle: SADDLE_TAN, basket: "wicker", lock: "chain", rusty: false, size: [1.84, 0.62, 1.12] },
   "bike-omafiets-red": { style: "omafiets", frame: gloss(0x5f1c1d), fender: gloss(0x521819), saddle: SADDLE_BLACK, lock: "chain", rusty: true, size: [1.84, 0.62, 1.12] },
-  "bike-vintage": { style: "vintage", frame: gloss(0x293b3e), fender: chrome(0xa8aeb4), saddle: SADDLE_TAN, sidewall: CREAM_WALL, basket: "wire", lock: "chain", rusty: true, size: [1.82, 0.60, 1.08] },
-  "bike-vintage-blue": { style: "vintage", frame: gloss(0x1e3556), fender: gloss(0x1b2e4a), saddle: SADDLE_BROWN, sidewall: GUM_WALL, basket: "wicker", lock: "chain", rusty: false, size: [1.82, 0.60, 1.08] },
+  "bike-vintage": { style: "vintage", frame: gloss(0x293b3e), fender: gloss(0x6e747b), saddle: SADDLE_TAN, basket: "wire", lock: "chain", rusty: true, size: [1.82, 0.60, 1.08] },
+  "bike-vintage-blue": { style: "vintage", frame: gloss(0x1e3556), fender: gloss(0x1b2e4a), saddle: SADDLE_BROWN, basket: "wicker", lock: "chain", rusty: false, size: [1.82, 0.60, 1.08] },
   "bike-road": { style: "road", frame: gloss(0x2d3238), fender: gloss(0x24282d), saddle: SADDLE_BLACK, lock: "ulock", rusty: false, size: [1.80, 0.58, 1.06] },
-  "bike-road-cream": { style: "road", frame: gloss(0xc8bea6), fender: gloss(0xb8ae96), saddle: SADDLE_TAN, sidewall: GUM_WALL, lock: "ulock", rusty: false, size: [1.80, 0.58, 1.06] },
+  "bike-road-cream": { style: "road", frame: gloss(0xc8bea6), fender: gloss(0xb8ae96), saddle: SADDLE_TAN, lock: "ulock", rusty: false, size: [1.80, 0.58, 1.06] },
   "bike-cargo": { style: "cargo", frame: gloss(0x1e252d), fender: gloss(0x1a2027), saddle: SADDLE_BROWN, lock: "chain", rusty: true, size: [2.27, 0.61, 1.06] },
 };
 
@@ -80,13 +79,21 @@ class BikeMesh {
   pipe(pts: readonly Point[], r: number, sides: number, col: Colour): void {
     for (let i = 0; i + 1 < pts.length; i++) this.tube(pts[i]!, pts[i + 1]!, r, r, sides, col, i === 0 || i + 2 === pts.length);
   }
-  torusXY(cx: number, cy: number, cz: number, R: number, r: number, segs: number, tube: number, colourAt: (ti: number) => Colour): void {
+  torusXY(cx: number, cy: number, cz: number, R: number, r: number, segs: number, tube: number, colourAt: (ti: number) => Colour, rz = r): void {
     const pt = (si: number, ti: number): Point => {
       const a = (si / segs) * Math.PI * 2, b = (ti / tube) * Math.PI * 2, rad = R + Math.cos(b) * r;
-      return [cx + Math.cos(a) * rad, cy + Math.sin(a) * rad, cz + Math.sin(b) * r];
+      return [cx + Math.cos(a) * rad, cy + Math.sin(a) * rad, cz + Math.sin(b) * rz];
     };
     for (let si = 0; si < segs; si++) for (let ti = 0; ti < tube; ti++)
       this.quad(pt(si, ti), pt(si + 1, ti), pt(si + 1, ti + 1), pt(si, ti + 1), colourAt(ti));
+  }
+  // Hairline steel spoke (DoubleSide shader): thin 2 mm crossed blade at near, tapered needle at mid.
+  spoke(a: Point, b: Point, halfW: number, col: Colour, needle: boolean): void {
+    const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+    const tx = (-dy / len) * halfW * 0.82, ty = (dx / len) * halfW * 0.82, tz = halfW * 0.58;
+    const a0: Point = [a[0] - tx, a[1] - ty, a[2] - tz], a1: Point = [a[0] + tx, a[1] + ty, a[2] + tz];
+    if (needle) { this.tri(a0, a1, b, col); return; }
+    this.quad(a0, a1, [b[0] + tx, b[1] + ty, b[2] + tz], [b[0] - tx, b[1] - ty, b[2] - tz], col);
   }
   fender(cx: number, cy: number, cz: number, R: number, hw: number, thick: number, a0: number, a1: number, segs: number, col: Colour, tipCol?: Colour): void {
     const ring = (a: number): [Point, Point, Point, Point] => {
@@ -105,23 +112,29 @@ class BikeMesh {
 }
 
 function addWheel(m: BikeMesh, cx: number, cy: number, cz: number, R: number, tyreR: number, hubHalf: number, lod: Lod, spec: BikeSpec): void {
-  const segs = lod === "near" ? 18 : lod === "mid" ? 12 : 8, tube = lod === "near" ? 6 : lod === "mid" ? 4 : 3;
+  // Real Dutch city tyre: 37-40 mm wide black rubber, narrow grey steel rim, 36 fine 2 mm crossed spokes fading with distance.
+  const segs = lod === "near" ? 18 : lod === "mid" ? 12 : 10, tube = lod === "near" ? 6 : lod === "mid" ? 4 : 3;
   m.torusXY(cx, cy, cz, R - tyreR, tyreR, segs, tube, (ti) => {
     const ang = ((ti + 0.5) / tube) * Math.PI * 2;
-    if (Math.cos(ang) > 0.45) return TYRE_DUST;
-    return spec.sidewall && Math.abs(Math.sin(ang)) > 0.55 ? spec.sidewall : TYRE;
-  });
-  const rimR = R - tyreR * 2.05;
-  if (lod !== "far") m.torusXY(cx, cy, cz, rimR, Math.max(0.008, tyreR * 0.44), segs, 4, () => RIM);
-  m.tube([cx, cy, cz - hubHalf], [cx, cy, cz + hubHalf], 0.018, 0.018, lod === "near" ? 8 : 5, HUB);
+    return Math.cos(ang) > 0.55 ? TYRE_DUST : TYRE;
+  }, tube === 4 ? tyreR : tyreR / 0.866);
+  const rimTubeR = 0.0052, rimR = R - tyreR * 2.0 - rimTubeR * 0.72;
+  if (lod !== "far") m.torusXY(cx, cy, cz, rimR, rimTubeR, segs, 4, () => RIM);
+  m.tube([cx, cy, cz - hubHalf], [cx, cy, cz + hubHalf], 0.017, 0.017, lod === "near" ? 8 : 5, HUB);
   if (spec.rusty && lod === "near") {
-    m.tube([cx, cy, cz - hubHalf - 0.006], [cx, cy, cz - hubHalf], 0.010, 0.010, 5, RUST);
-    m.tube([cx, cy, cz + hubHalf], [cx, cy, cz + hubHalf + 0.006], 0.010, 0.010, 5, RUST);
+    m.tube([cx, cy, cz - hubHalf - 0.006], [cx, cy, cz - hubHalf], 0.009, 0.009, 5, RUST);
+    m.tube([cx, cy, cz + hubHalf], [cx, cy, cz + hubHalf + 0.006], 0.009, 0.009, 5, RUST);
   }
-  const spokes = lod === "near" ? 12 : lod === "mid" ? 6 : 4, spR = lod === "near" ? 0.0038 : lod === "mid" ? 0.005 : 0.0065, sides = lod === "near" ? 4 : 3;
+  if (lod === "far") return;
+  const spokes = lod === "near" ? 36 : 18, halfW = lod === "near" ? 0.00095 : 0.0006, col = lod === "near" ? SPOKE : SPOKE_MID;
   for (let i = 0; i < spokes; i++) {
-    const a = (i / spokes) * Math.PI * 2, zFlange = cz + (i % 2 === 0 ? 1 : -1) * (hubHalf * 0.62), aRim = a + (i % 2 === 0 ? 0.22 : -0.22);
-    m.tube([cx + Math.cos(a) * 0.014, cy + Math.sin(a) * 0.014, zFlange], [cx + Math.cos(aRim) * (rimR - 0.005), cy + Math.sin(aRim) * (rimR - 0.005), cz], spR, spR, sides, SPOKE, false);
+    const a = (i / spokes) * Math.PI * 2, side = i % 2 === 0 ? 1 : -1;
+    const zFlange = cz + side * (hubHalf * 0.62), cross = ((i >> 1) % 2 === 0 ? 1 : -1) * 0.28, aRim = a + cross;
+    m.spoke(
+      [cx + Math.cos(a) * 0.015, cy + Math.sin(a) * 0.015, zFlange],
+      [cx + Math.cos(aRim) * (rimR - 0.002), cy + Math.sin(aRim) * (rimR - 0.002), cz],
+      halfW, col, lod === "mid",
+    );
   }
 }
 
@@ -161,7 +174,7 @@ function addChainLock(m: BikeMesh, x: number, y: number, cz: number, zSpan: numb
 
 function buildOmafiets(spec: BikeSpec, lod: Lod): Float32Array {
   // Baked Amsterdam omafiets faces -X (front wheel at -0.565, rear at +0.585, centreline z = +0.015).
-  const m = new BikeMesh(), s = lod === "near" ? 6 : 4, cz = 0.015, R = 0.32, tyreR = 0.016;
+  const m = new BikeMesh(), s = lod === "near" ? 6 : 4, cz = 0.015, R = 0.32, tyreR = 0.0195;
   const frontX = -0.56, rearX = 0.56, bbX = 0.08, bbY = 0.30, tr = 0.014;
   const seatX = 0.24, seatY = 0.76, headBX = -0.40, headBY = 0.62, headTX = -0.34, headTY = 0.86;
   addWheel(m, frontX, R, cz, R, tyreR, 0.017, lod, spec);
@@ -178,8 +191,8 @@ function buildOmafiets(spec: BikeSpec, lod: Lod): Float32Array {
     m.tube([seatX, seatY - 0.05, cz + side * 0.012], [rearX, R, zf], 0.008, 0.007, 4, spec.frame);
   }
   const fSegs = lod === "near" ? 10 : lod === "mid" ? 6 : 4;
-  m.fender(rearX, R, cz, R + 0.018, 0.017, 0.009, -Math.PI * 0.08, Math.PI * 0.86, fSegs, spec.fender, WHITE_TIP);
-  m.fender(frontX, R, cz, R + 0.018, 0.017, 0.009, Math.PI * 0.34, Math.PI * 1.02, fSegs, spec.fender);
+  m.fender(rearX, R, cz, R + 0.018, 0.022, 0.009, -Math.PI * 0.08, Math.PI * 0.86, fSegs, spec.fender, WHITE_TIP);
+  m.fender(frontX, R, cz, R + 0.018, 0.022, 0.009, Math.PI * 0.34, Math.PI * 1.02, fSegs, spec.fender);
   m.box(bbX - 0.04, rearX + 0.01, bbY - 0.06, bbY + 0.065, cz + 0.010, cz + 0.021, spec.fender, spec.frame);
   if (lod !== "far") {
     m.box(bbX - 0.03, rearX - 0.01, bbY - 0.066, bbY - 0.046, cz + 0.011, cz + 0.021, DUST);
@@ -187,7 +200,7 @@ function buildOmafiets(spec: BikeSpec, lod: Lod): Float32Array {
     m.tube([bbX, bbY, cz - 0.022], [-0.08, 0.22, cz - 0.040], 0.008, 0.007, 4, CHROME);
     m.box(0.18, 0.26, 0.205, 0.232, 0.055, 0.165, GRIP);
     m.box(-0.12, -0.03, 0.205, 0.232, -0.140, -0.010, GRIP);
-    m.tube([0.21, 0.27, 0.035], [0.22, 0.01, 0.115], 0.008, 0.007, 4, spec.rusty ? RUST : STEEL_DARK);
+    m.tube([0.21, 0.27, 0.035], [0.22, 0.01, 0.115], 0.008, 0.007, 4, STEEL_DARK);
   }
   m.tube([seatX, seatY - 0.01, cz], [0.28, 0.82, cz], 0.012, 0.012, s, CHROME);
   addSaddle(m, 0.17, 0.42, 0.82, cz, 0.082, -1, lod, spec);
@@ -220,7 +233,7 @@ function buildOmafiets(spec: BikeSpec, lod: Lod): Float32Array {
 
 function buildForwardBike(spec: BikeSpec, lod: Lod): Float32Array {
   const m = new BikeMesh(), s = lod === "near" ? 6 : 4, road = spec.style === "road";
-  const R = road ? 0.32 : 0.32, tyreR = 0.016, rearX = -0.56, frontX = road ? 0.58 : 0.56;
+  const R = 0.32, tyreR = road ? 0.0185 : 0.0195, rearX = -0.56, frontX = road ? 0.58 : 0.56;
   const bbX = -0.07, bbY = 0.295, tr = 0.014, seatX = -0.24, seatY = road ? 0.75 : 0.78;
   const headBX = 0.40, headBY = 0.62, headTX = 0.31, headTY = road ? 0.83 : 0.86;
   addWheel(m, rearX, R, 0, R, tyreR, 0.017, lod, spec);
@@ -238,8 +251,8 @@ function buildForwardBike(spec: BikeSpec, lod: Lod): Float32Array {
   }
   if (!road) {
     const fSegs = lod === "near" ? 10 : lod === "mid" ? 6 : 4;
-    m.fender(rearX, R, 0, R + 0.018, 0.017, 0.009, Math.PI * 0.14, Math.PI * 1.10, fSegs, spec.fender, WHITE_TIP);
-    m.fender(frontX, R, 0, R + 0.018, 0.017, 0.009, -Math.PI * 0.02, Math.PI * 0.66, fSegs, spec.fender);
+    m.fender(rearX, R, 0, R + 0.018, 0.022, 0.009, Math.PI * 0.14, Math.PI * 1.10, fSegs, spec.fender, WHITE_TIP);
+    m.fender(frontX, R, 0, R + 0.018, 0.022, 0.009, -Math.PI * 0.02, Math.PI * 0.66, fSegs, spec.fender);
     m.box(rearX - 0.01, bbX + 0.05, bbY - 0.058, bbY + 0.060, 0.012, 0.034, spec.fender, spec.frame);
     if (lod !== "far") {
       m.tube([bbX, bbY, 0.036], [0.06, 0.22, 0.065], 0.008, 0.007, 4, CHROME);
@@ -300,8 +313,8 @@ function buildCargoBike(spec: BikeSpec, lod: Lod): Float32Array {
   const m = new BikeMesh(), s = lod === "near" ? 6 : 4;
   const rearR = 0.32, frontR = 0.24, rearX = -0.80, frontX = 0.89, bbX = -0.37, bbY = 0.29;
   const seatX = -0.48, seatY = 0.76, steerX = 0.04, steerY = 0.92;
-  addWheel(m, rearX, rearR, 0, rearR, 0.019, 0.020, lod, spec);
-  addWheel(m, frontX, frontR, 0, frontR, 0.019, 0.020, lod, spec);
+  addWheel(m, rearX, rearR, 0, rearR, 0.0195, 0.020, lod, spec);
+  addWheel(m, frontX, frontR, 0, frontR, 0.0195, 0.020, lod, spec);
   m.tube([bbX, bbY, 0], [0.74, 0.29, 0], 0.022, 0.020, s, spec.frame);
   m.tube([0.74, 0.29, 0], [0.81, 0.43, 0], 0.018, 0.016, s, spec.frame);
   m.tube([bbX, bbY, 0], [seatX, seatY, 0], 0.016, 0.015, s, spec.frame);
@@ -311,7 +324,7 @@ function buildCargoBike(spec: BikeSpec, lod: Lod): Float32Array {
     m.tube([seatX, seatY - 0.03, side * 0.014], [rearX, rearR, side * 0.022], 0.009, 0.008, 4, spec.frame);
     m.tube([0.81, 0.43, side * 0.016], [frontX, frontR, side * 0.022], 0.010, 0.009, 4, spec.frame);
   }
-  const bx0 = -0.26, bx1 = 0.72, by0 = 0.32, by1 = 0.85, bw = 0.278, wall = 0.024;
+  const bx0 = -0.26, bx1 = 0.72, by0 = 0.32, by1 = 0.832, railY1 = 0.858, bw = 0.278, wall = 0.024;
   m.box(bx0, bx1, by0, by0 + 0.028, -bw, bw, WOOD_DARK, WOOD_MID);
   const planks = lod === "near" ? 3 : 2, ph = (by1 - by0 - 0.028) / planks;
   for (let p = 0; p < planks; p++) {
@@ -322,15 +335,27 @@ function buildCargoBike(spec: BikeSpec, lod: Lod): Float32Array {
     m.box(bx0, bx0 + wall, py0, py1, -bw, bw, col);
     m.box(bx1 - wall, bx1, py0, py1, -bw, bw, col);
   }
+  // Dark top capping rail around all four edges of the wooden cargo box and matching corner strips.
+  const rw = wall + 0.008;
+  m.box(bx0 - 0.004, bx1 + 0.004, by1, railY1, -bw - 0.004, -bw + rw, BOX_RAIL);
+  m.box(bx0 - 0.004, bx1 + 0.004, by1, railY1, bw - rw, bw + 0.004, BOX_RAIL);
+  m.box(bx0 - 0.004, bx0 + rw, by1, railY1, -bw - 0.004, bw + 0.004, BOX_RAIL);
+  m.box(bx1 - rw, bx1 + 0.004, by1, railY1, -bw - 0.004, bw + 0.004, BOX_RAIL);
   m.box(bx0 + 0.04, bx0 + 0.28, by0 + 0.17, by0 + 0.205, -bw + wall, bw - wall, WOOD_LIGHT);
   for (const [cx, cz] of [[bx0, -bw], [bx1, -bw], [bx1, bw], [bx0, bw]] as const)
-    m.box(cx - 0.014, cx + 0.014, by0, by1 + 0.010, cz - 0.014, cz + 0.014, RUST_DARK);
+    m.box(cx - 0.014, cx + 0.014, by0, railY1, cz - 0.014, cz + 0.014, BOX_RAIL);
+  // Sturdy two-leg bakfiets bipod stand in dark steel under the front box.
+  m.tube([-0.02, 0.30, -0.15], [-0.02, 0.30, 0.15], 0.011, 0.011, 4, BOX_RAIL);
+  for (const side of [-1, 1]) {
+    m.tube([-0.02, 0.30, side * 0.14], [0.12, 0.006, side * 0.24], 0.012, 0.010, lod === "near" ? 5 : 4, BOX_RAIL);
+    if (lod !== "far") m.box(0.095, 0.145, 0.0, 0.022, side * 0.24 - 0.018, side * 0.24 + 0.018, GRIP);
+  }
   if (lod !== "far") {
-    for (const side of [-1, 1]) m.tube([0.08, 0.30, side * 0.13], [0.06, 0.01, side * 0.21], 0.011, 0.009, 4, RUST);
+    m.tube([0.07, 0.11, -0.205], [0.07, 0.11, 0.205], 0.008, 0.008, 4, BOX_RAIL);
     m.tube([bbX, bbY, 0.032], [-0.37, 0.22, 0.065], 0.008, 0.007, 4, CHROME);
     m.box(-0.42, -0.32, 0.205, 0.235, 0.065, 0.175, GRIP);
   }
-  m.fender(rearX, rearR, 0, rearR + 0.018, 0.019, 0.009, Math.PI * 0.12, Math.PI * 1.10, lod === "near" ? 8 : 5, spec.fender, WHITE_TIP);
+  m.fender(rearX, rearR, 0, rearR + 0.018, 0.022, 0.009, Math.PI * 0.12, Math.PI * 1.10, lod === "near" ? 8 : 5, spec.fender, WHITE_TIP);
   m.box(rearX - 0.01, bbX + 0.04, bbY - 0.055, bbY + 0.058, 0.012, 0.028, spec.fender);
   m.tube([seatX, seatY, 0], [-0.51, 0.83, 0], 0.012, 0.012, s, CHROME);
   addSaddle(m, -0.59, -0.46, 0.83, 0, 0.085, 1, lod, spec);
