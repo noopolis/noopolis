@@ -26,7 +26,7 @@ export function fleetParts({ at, turn: [c, s], pose, paint, id, px, shade }: Boa
     const row = (k: number, of: (q: number) => number): number[] => [of(0) / M, of(1) / M, of(2) / M, of(3) / M + at[k]!];
     return { part, level, tone, shade, rows: [...row(0, (q) => own[0]![q]! * c - own[2]![q]! * s), ...row(1, (q) => own[1]![q]!), ...row(2, (q) => own[0]![q]! * s + own[2]![q]! * c)] };
   };
-  const sides = [-1, 1].entries().toArray();
+  const sides = [[0, -1], [1, 1]] as const;
   return [
     place(0, 1, [0, 0, 0], 1),
     ...sides.flatMap(([n, side]) => Array.from({ length: HULL.oars }, (_, k) => place(1, 2 + n * HULL.oars + k, [benchAt(k), PORT.y, side * PORT.z], side))),
