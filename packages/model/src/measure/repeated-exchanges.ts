@@ -51,12 +51,40 @@ export function exchangeEvidence(trace: BehaviorTrace, prompts: ReturnType<typeo
     ids.add(s.line);
   }
   // A delayed receipt after the question is asked again does not establish prior exposure.
-  function shown(s: SpeechEvent, to: string, until?: SpeechEvent) {
+  function presentation(s: SpeechEvent, to: string, until?: SpeechEvent) {
     if (!s.line || duplicates.has(s.line) || s.to !== to || s.heardBy?.[to] !== "clear" || s.receipts?.[to]?.invalid) return null;
     return prompts.rows.find(r => r.status === "verified" && r.line === s.line && r.agent === to
-      && before(s, r) && r.t >= availableTo(s, to) && (!until || before(r, until)))?.clock ?? null;
+      && before(s, r) && r.t >= availableTo(s, to) && (!until || before(r, until)));
   }
-  return { changes, eligible: eligible.length, answerMatches, rows: links.map(l => {
+  function shown(s: SpeechEvent, to: string, until?: SpeechEvent) {
+    return presentation(s, to, until)?.clock ?? null;
+  }
+  // Does a prompt bring back the topic without the earlier answer? This concerns
+  // the rendered wake only. Model history can still contain the exchange.
+  const returns = [];
+  for (const { opening: { s: q }, reply: { s: a } } of eligible) {
+    if (!/[?？]/u.test(q.text) || !shown(q, a.agent, a)) continue;
+    const topics = details(q.text);
+    for (const cue of spoken) {
+      if (cue.agent !== a.agent || cue.to !== q.agent || cue.t - a.t < 300 || cue.t - a.t > 10800
+          || cue.text === a.text || !shown(a, q.agent, cue)) continue;
+      const shared = [...details(cue.text)].filter(w => topics.has(w));
+      if (shared.length < 2) continue;
+      const start = presentation(cue, q.agent);
+      if (!start) continue;
+      // A repetition can put the reply back in a prompt. Stop before it could contribute.
+      const again = spoken.find(s => s.agent === a.agent && before(cue, s) && s.text === a.text);
+      const wakes = trace.sense.filter(w => w.agent === q.agent && !before(w, start) && w.t >= start.t && (!again || before(w, again))
+        && w.t - cue.t <= 3600 && w.text.includes("“" + cue.text + "”"));
+      const first = wakes[0], last = wakes.at(-1);
+      if (!first || !last) continue;
+      const withAnswer = wakes.filter(w => w.text.includes("“" + a.text + "”"));
+      const withBoth = withAnswer.filter(w => w.text.includes("“" + q.text + "”"));
+      returns.push({ earlier: q.t, t: last.t, agent: q.agent, to: a.agent, shared, question: q.clock, answer: a.clock, cue: cue.clock,
+        first: first.clock, last: last.clock, prompts: wakes.length, withAnswer: withAnswer.length, withBoth: withBoth.length });
+    }
+  }
+  return { changes, eligible: eligible.length, answerMatches, returns, rows: links.map(l => {
     const { s: a } = l.first, { s: b } = l.answer, { s: c } = l.opening, { s: d } = l.reply;
     return { earlier: a.t, t: c.t, agent: a.agent, to: b.agent, shared: l.shared, first: a.clock, answer: b.clock, clock: c.clock, reply: d.clock,
       firstPresented: shown(a, b.agent, b), answerPresented: shown(b, a.agent, c),

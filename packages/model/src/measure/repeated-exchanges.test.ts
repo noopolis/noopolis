@@ -67,3 +67,26 @@ it("keeps the candidate without assuming earlier exposure from an absent, late, 
     events.map((e, i) => i === 3 ? { ...e, to: "someone" } : e),
   ]) expect(observe(change)).toMatchObject({ answerPresented: null });
 });
+
+it("follows the quoted topic through successive prompts and stops before the reply is spoken again", () => {
+  const text = "That landlord called again about the building.";
+  const cue = [
+    { tick: 400, kind: "say", line: "new", text, agent: "j", to: "m", place: "park", room: "entrance" },
+    { tick: 404, kind: "heard", agent: "m", line: "new", band: "clear", as: "j" },
+    { tick: 405, kind: "wake", agent: "m", heardLines: ["new"], text: "j said: “" + text + "”" },
+  ];
+  const reminder = { tick: 460, kind: "wake", agent: "m", text: "Remember “" + text + "” and “" + response + "”" };
+  const pair = { ...reminder, tick: 500, text: reminder.text + " and “" + first + "”" };
+  const check = (rows: Record<string, unknown>[]) => {
+    const t = buildBehaviorTrace({ worldEvents: rows, durationSec: 800, simSecondsPerTick: 1 });
+    return exchangeEvidence(t, promptEvidence(t)).returns;
+  };
+  const past = events.slice(0, 6);
+  const again = { ...events[3], tick: 508, line: "after" };
+  expect(check([...past, ...cue, reminder, pair, again, { ...pair, tick: 510 }])).toMatchObject([
+    { earlier: 0, t: 500, shared: ["landlord", "called", "about"], first: "00:06:45", last: "00:08:20", prompts: 3, withAnswer: 2, withBoth: 1 },
+  ]);
+  expect(check([...past.slice(0, -1), ...cue, pair])).toEqual([]);
+  expect(check([...past, ...cue.slice(0, 2), pair])).toEqual([]);
+  expect(check([...past, ...cue, { ...reminder, agent: "j" }])).toMatchObject([{ prompts: 1, withAnswer: 0 }]);
+});
