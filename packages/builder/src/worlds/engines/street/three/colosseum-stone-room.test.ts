@@ -50,6 +50,19 @@ describe("a door in a wall", () => {
 
 describe("a beast at the foot of a balustrade", () => {
   it("is at most 90 cm high", () => { for (const { name, size } of beasts) expect(boxes.get(name)![1][1] * size, name).toBeLessThanOrEqual(.9); });
+  it("stands with its whole foot on stone", () => {
+    const solid = citySolids(); drawColosseumCavea(solid, site);
+    const over = beasts.flatMap((beast, i) => {
+      // What lies level under it: the seat, and the stones of its cutting.
+      const cutting = cuttings[i >> 1]!, [mx, my, mz] = own(cutting, beast.at), level = (face: readonly V[]): boolean => face.every(([, y]) => Math.abs(y) < .012), { arrays } = models.get(cutting.name)!.levels[0]!, p = corners(arrays).map(([x, y, z]): V => [x - mx, y - my, (z < 0 ? z * cutting.deep : z) - mz]);
+      const floors = [...solid.faces.filter(({ points: [q] }) => Math.hypot(q![0]! - beast.at[0], q![2]! - beast.at[2]) * M < 9).map(({ points }) => points.map((q) => own(beast, q as unknown as V))), ...Array.from({ length: arrays.index.length / 3 }, (_, t) => [0, 1, 2].map((k) => p[arrays.index[t * 3 + k]!]!))].filter(level);
+      const holds = ([x, , z]: V): boolean => floors.some((face) => face.reduce((odd, [ax, , az], k) => { const [bx, , bz] = face[(k + 1) % face.length]!; return (az > z) !== (bz > z) && x < ax + (bx - ax) * (z - az) / (bz - az) ? !odd : odd; }, false));
+      const foot = every(beast.name).filter(([, y]) => y < .02).map(([x, y, z]): V => [x * beast.size, y, z * beast.size]);
+      expect(foot.length, beast.name).toBeGreaterThan(3);
+      return foot.every(holds) ? [] : [`${beast.name} ${CUTTINGS[i >> 1]!.serves} ${CUTTINGS[i >> 1]!.bay}`];
+    });
+    expect(beasts).toHaveLength(88); expect(over).toEqual([]);
+  });
   it("stands free of the steps, the seats and the post", () => {
     const solid = citySolids(), touched = new Set<string>();
     drawColosseumCavea(solid, site);
