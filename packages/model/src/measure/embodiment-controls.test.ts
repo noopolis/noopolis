@@ -182,3 +182,37 @@ it("requires continuous availability for a direct offer even if both people are 
     }
   }
 });
+
+it("checks the order of sleeping and receiving a prompt or a first display", () => {
+  const frames = [body({ end: 2 }), body({ begin: 2, sleeping: true })];
+  const show = at(2, "phone-presented", { via: "prompt", from: "q", messageId: "I", text: "Here" });
+  const prompt = at(2, "wake", { text: "Text message from Q: “Here”" }), sleep = at(2, "sleep");
+  for (const row of [show, prompt]) {
+    expect(auditBehavior(record([row, sleep], frames)).embodiment.errors).toEqual([]);
+    expect(auditBehavior(record([sleep, row], frames)).embodiment.errors).toMatchObject([{ t: 2, summary: expect.stringMatching(/asleep/) }]);
+  }
+  const packet = at(3, "phone", { agent: "q", text: "Here", to: "p" });
+  expect(auditBehavior(record([sleep, packet], frames)).embodiment.errors).toEqual([]);
+  expect(auditBehavior(record([sleep, show, prompt], frames)).embodiment.errors).toHaveLength(1);
+});
+
+it("requires a body for observed readers and typists but not unseen message destinations", () => {
+  const draft = at(2, "phone-draft", { agent: "q", to: "unseen", messageId: "out", durationSec: 5 });
+  const display = at(4, "phone-presented", { agent: "r", from: "elsewhere", messageId: "in", via: "read" });
+  expect(auditBehavior(record([draft, display], [body()])).activity.incompleteActors)
+    .toEqual(expect.arrayContaining([{ agent: "q", frames: 0 }, { agent: "r", frames: 0 }]));
+  expect(auditBehavior(record([draft, display], [body(), body({ agent: "q" }), body({ agent: "r" })])).activity.incompleteActors).toEqual([]);
+});
+
+it("checks ongoing composition against sleep without extending it through transport latency", () => {
+  const draft = at(2, "phone-draft", { messageId: "m", to: "q", characters: 15, typingWpm: 36, durationSec: 5 });
+  const send = at(9, "phone", { messageId: "m", to: "q", text: "x".repeat(15), composed: true });
+  for (const t of [2, 4, 6, 7, 8]) {
+    const frames = [body({ end: t }), body({ begin: t, end: t + 1, sleeping: true }), body({ begin: t + 1 })];
+    const part = [draft, at(t, "sleep"), at(t + 1, "wake-up")];
+    const audit = auditBehavior(record([...part, send], frames));
+    expect(audit.embodiment.errors).toHaveLength(t < 7 ? 1 : 0);
+    if (t < 7) expect(audit.embodiment.errors[0]).toMatchObject({ t, summary: "asleep during typing of m" });
+    expect(auditBehavior(record([...part, at(t + 1, "phone-cancel", { messageId: "m" })], frames)).embodiment.errors).toEqual([]);
+  }
+});

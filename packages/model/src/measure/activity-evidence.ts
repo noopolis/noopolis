@@ -84,7 +84,8 @@ export interface IdleGap { agent: string; place: string; clock: string; fromSec:
 export function bodyCoverage(trace: BehaviorTrace) {
   const ticks = trace.simSecondsPerTick ? Math.ceil(trace.durationSec / trace.simSecondsPerTick) : null;
   const agents = new Map<string, { begin: number; end: number }[]>();
-  for (const stream of [trace.state, trace.sense, trace.action, trace.speech, trace.tasks ?? [], trace.transfers ?? []]) {
+  for (const stream of [trace.state, trace.sense, trace.action, trace.speech, trace.tasks ?? [], trace.transfers ?? [],
+    trace.drafts ?? [], trace.textPresentations ?? []]) {
     for (const row of stream) if (row.agent) agents.set(row.agent, []);
   }
   // Pantry rows without a particular actor use the household as the ledger owner.

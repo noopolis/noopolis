@@ -135,18 +135,42 @@ export function embodimentAudit(trace: BehaviorTrace) {
         summary: "direct transfer across areas " + actor.zone + " and " + giver.zone + " with " + other });
     }
   }
+  // Prompt and display records mark when the words became available to the
+  // mind. A buzz, the arrival of a packet or a queued send is not a display.
+  const asleepAt = (row: Point, what: string) => {
+    const body = frame(row.agent, row.t);
+    if (!body) return;
+    if (atTick.get(row.t)?.some(s => s.kind === "sleep" && same(s, row) && (s.seq ?? -1) > (row.seq ?? 0))) return;
+    checked++;
+    if (body.sleeping && !errors.some(e => same(e, row) && /asleep/.test(e.summary))) {
+      errors.push({ agent: row.agent, t: row.t, clock: row.clock, place: row.place || body.place, summary: what + " while asleep" });
+    }
+  };
+  for (const row of trace.sense) asleepAt(row, "received a prompt");
+  for (const row of trace.textPresentations ?? []) asleepAt({ ...row, place: "" }, "shown a text");
+  for (const row of trace.drafts ?? []) {
+    if (row.kind !== "phone-draft") continue;
+    asleepAt(row, "started typing");
+    // Only a sent message establishes continued entry. A sleeping sender can
+    // have a cancelled draft or a completed send still in transit.
+    if (step <= 0 || !row.messageId || !trace.speech.some(s => s.kind === "phone" && s.agent === row.agent && s.messageId === row.messageId)) continue;
+    const until = Math.min(end, row.t + row.durationSec);
+    for (let t = row.t; t < until; t += step) {
+      const body = frame(row.agent, t);
+      if (!body?.sleeping) continue;
+      if (!errors.some(e => e.agent === row.agent && e.t === t && /asleep/.test(e.summary))) {
+        errors.push({ agent: row.agent, t, clock: formatClock(t), place: body.place, summary: "asleep during typing of " + row.messageId });
+      }
+      break;
+    }
+  }
   // Only completed voluntary commands. A queued text that *arrives* during
   // sleep has no command here. The sleep command itself logs after its effect.
   for (const row of trace.action) {
     if (!row.ok || !row.outcomeSource || (row.outcomeSource === "inferred" && row.result === "You are asleep.")) continue;
-    const body = frame(row.agent, row.t);
-    if (!body) continue;
-    const transitions = atTick.get(row.t)?.filter(e => same(e, row) && e.kind === "sleep") ?? [];
-    if (transitions.some(s => (s.seq ?? -1) > (row.seq ?? 0))) continue;
-    if (row.verb === "use" && transitions.length && /\b(?:fall asleep|lie down for a nap)\b/i.test(row.result)) continue;
-    checked++;
-    if (!body.sleeping || errors.some(e => same(e, row) && /asleep/.test(e.summary))) continue;
-    errors.push({ t: row.t, agent: row.agent, clock: row.clock, place: row.place, summary: "completed " + row.verb + " while asleep" });
+    if (row.verb === "use" && /\b(?:fall asleep|lie down for a nap)\b/i.test(row.result)
+        && atTick.get(row.t)?.some(s => same(s, row) && s.kind === "sleep")) continue;
+    asleepAt(row, "completed " + row.verb);
   }
   const open = new Map<string, StateEvent>();
   const trip = (departure: StateEvent, until: number, status: "arrived" | "rerouted" | "unexpected-arrival" | "censored") => {
