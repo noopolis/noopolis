@@ -51,10 +51,10 @@ const GOLDEN: Golden = {
   // overnight Dam Square cohorts to zero (425 cohorts, 2,992,893 bytes); #170 keeps waiting transit riders on their
   // way (448 cohorts, 3,037,805 bytes) and #174 adds all-day street traffic metadata (+1,398 bytes, 3,039,203 bytes).
   // Re-homing portal-starting cyclists onto compact rack-to-rack all-day round-trip waves trims stranded portal
-  // anchors (-174,776 bytes, 2,864,427 bytes), and kerb parking places plus street half-widths (#190) add
-  // +738 bytes (2,865,165 bytes) while keeping roadSections, signals, nav.links and nav.openings intact.
-  sessionBytes: 2865165,
-  session: "50a194095e075341",
+  // anchors (-174,776 bytes, 2,864,427 bytes), and kerb parking places, street half-widths and bus line metadata
+  // (#190) bring the session to 2,909,332 bytes while keeping roadSections, signals, nav.links and nav.openings intact.
+  sessionBytes: 2909332,
+  session: "482b2cee779c5deb",
 };
 
 const CENTRAAL_RAIL_POSES: Record<string, readonly [number, number, number]> = {
