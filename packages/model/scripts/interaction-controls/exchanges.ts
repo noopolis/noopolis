@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { parseArgs } from "node:util";
 import { chime } from "./sources.ts";
 import { openingReuse, openingShown } from "../../src/measure/repeated-openings.ts";
-import { joinedPhraseProfile, phraseReuse } from "../../src/measure/phrase-reuse.ts";
+import { joinedContributions, joinedPhraseProfile, phraseReuse } from "../../src/measure/phrase-reuse.ts";
+import { pairedRepetition, pairCounts } from "../../src/measure/paired-repetition.ts";
 import { spokenAddress } from "../../src/measure/named-listeners.ts";
 import { textArtifact } from "../../src/measure/visible-text.ts";
 import { repeatedExchanges } from "../../src/measure/repeated-exchanges.ts";
@@ -64,8 +65,30 @@ function clips(lines: readonly ContextLine[], seconds: number) {
   return windows.map(window => {
     const { eligible, opportunities, spans, rows } = phraseReuse(window);
     return { lines: window.length, eligible, opportunities, spans, hits: rows.length,
+      pairs: pairCounts(window), joinedPairs: pairCounts(joinedContributions(window)),
       identical: rows.filter(r => r.identical).length, joined: joinedPhraseProfile(window) };
   });
+}
+
+function testPairRepetition(lines: readonly ContextLine[]) {
+  const previous = new Map<string, ContextLine>();
+  let cases = 0, recovered = 0, changedRoom = 0, changedVoice = 0, afterWindow = 0, oneSide = 0;
+  for (const second of lines) {
+    const first = previous.get(second.room);
+    previous.set(second.room, second);
+    if (!first || !pairedRepetition([first, second]).eligible) continue;
+    cases++;
+    const again = { ...first, text: "Ah, " + first.text, start: first.start + 300 };
+    const reply = { ...second, text: "Well, " + second.text, start: second.start + 300 };
+    const hits = (a: ContextLine, b: ContextLine) => pairedRepetition([first, second, a, b]).rows.length;
+    recovered += hits(again, reply);
+    changedRoom += hits({ ...again, room: "elsewhere" }, { ...reply, room: "elsewhere" });
+    changedVoice += hits(again, { ...reply, speaker: "somebody else" });
+    afterWindow += hits({ ...again, start: again.start + 1 }, { ...reply, start: reply.start + 1 });
+    oneSide += hits(again, { ...reply, text: "uniqueA uniqueB uniqueC uniqueD" });
+  }
+  assert(cases && cases === recovered && !changedRoom && !changedVoice && !afterWindow && !oneSide);
+  return { ...pairCounts(lines), joined: pairCounts(joinedContributions(lines)), cases, recovered, changedRoom, changedVoice, afterWindow, oneSide };
 }
 
 function check(id: string, lines: readonly ContextLine[]) {
@@ -112,7 +135,7 @@ function check(id: string, lines: readonly ContextLine[]) {
   const phrases = { opportunities: natural.opportunities, spans: natural.spans, six: clips(lines, 360), ten: clips(lines, 600),
     eligible: natural.eligible, hits: natural.rows.length, identical: natural.rows.filter(r => r.identical).length,
     joined: joinedPhraseProfile(lines), foundPhrases, exactAfterVariant, otherSpeakers, afterWindow };
-  return { id, visible, phrases, openings: openings(lines), masks: masks(lines), changes, eligible: eligible.length, answerMatches, observed: links.length, planted, found, swapped, alsoFlagged };
+  return { id, visible, phrases, pairs: testPairRepetition(lines), openings: openings(lines), masks: masks(lines), changes, eligible: eligible.length, answerMatches, observed: links.length, planted, found, swapped, alsoFlagged };
 }
 
 const { values } = parseArgs({ options: { reserved: { type: "boolean" } } });

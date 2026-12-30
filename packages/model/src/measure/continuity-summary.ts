@@ -5,7 +5,7 @@ import type { auditBehavior } from "./behavior-audit.ts";
 export function continuitySummary(audit: ReturnType<typeof auditBehavior>) {
   const { review, decisions, actions, activity, conversation } = audit;
   const { namedListeners: names, planStarts: plans, drinkReadiness: drinks } = review;
-  const { repeatedPhrases: phrases } = conversation;
+  const { repeatedPhrases: phrases, repeatedPairs: pairs } = conversation;
   const { workSessions: work } = activity;
   const long = work.attention.periods.filter(p => p.observedSec > 440);
   const known = long.filter(p => p.recordedAtStart && p.wakes.every(w => w.source !== "unknown"));
@@ -20,6 +20,9 @@ export function continuitySummary(audit: ReturnType<typeof auditBehavior>) {
     decisions: decisions.total, explicit: decisions.explicit, unresolved: decisions.unresolved.length,
     commands: actions.commands,
     textIssues: review.visibleText.rows.length, outputs: review.visibleText.checked,
+    pairs: { eligible: pairs.eligible, opportunities: pairs.opportunities, hits: pairs.rows.length, unlocated: pairs.unlocated,
+      exact: pairs.rows.filter(r => r.exact).length, shown: pairs.rows.filter(r => r.allShown).length, joined: pairs.joined,
+      afterMinute: pairs.afterMinute, afterMinuteHits: pairs.rows.filter(r => (r.gap ?? 0) >= 60).length },
     phrases: { eligible: phrases.eligible, opportunities: phrases.opportunities, spans: phrases.spans,
       hits: phrases.rows.length, identical: phrases.rows.filter(r => r.identical).length, joined: phrases.joined },
     names: { spoken: names.spoken, self: names.forms.filter(r => r.self).length, handles: names.forms.filter(r => r.handle).length,

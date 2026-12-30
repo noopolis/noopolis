@@ -139,3 +139,18 @@ All 19 cases with no further prompt or competing event in the window followed an
 
 - Of 250 reading starts, 161 lacked a recorded copy including all 146 on the sofa. This cannot establish that someone read without a book. The old world did allow this. New inventories declare coverage for sofa reading. Selecting the sofa or book needs a reachable copy, and an accepted handoff can interrupt the task. A pending offer leaves the book with the giver. The audit checks the recorded identity against the chain of custody.
 - A rider who chose a named stop can answer a question and still decide while the doors are open. A new goal, changed vehicle, sleep or clock reset clears the reminder. A missed visit cannot be used on a later loop. These are controlled transit tests. None of the household results depends on a bus test.
+
+## When both people repeat themselves
+
+[Paired repetition](../packages/model/src/measure/paired-repetition.ts) follows two consecutive speakers in one room. Require at least four words each and at most 30 seconds between onsets. A second exchange in the same order starting within five minutes gives one opportunity. Count one hit when each speaker reuses four consecutive words from their own earlier line. Keep the timestamps, the gap since the previous local onset and whether each of the first three lines reached the other speaker's prompt clearly before the next turn. Adjacency alone does not establish a reply.
+
+| Six minutes | Later pairs with an opportunity | Both reused words | After joining fragments |
+| --- | ---: | ---: | ---: |
+| Human development, 236 windows | 8,581 | 4 | 4/10,381 |
+| Human check, 247 windows | 8,853 | 3 | 5/11,019 |
+| Local V70 | 33 | 4 | 5/33 |
+| Local V71 | 49 | 13 | 14/49 |
+
+The time between the prior local onset and the resumed farewell was 233 seconds in V71. The first three lines each reached the other person in time. Six of 13 V71 hits have all three links verified. Four of four in V70 do. None of the six-minute human windows offered a comparable return after a minute without an onset in this screen. Dinner and household rhythms differ, and 16 of 20 dinner transcripts lack rooms. The four with locations had zero hits in 3,527 opportunities over their whole recordings. The 63 earlier simulations had zero hits in 1,035 opportunities across 7,203 lines. These observations describe wording and exposure. They do not estimate an acceptable rate.
+
+The [exchange controls](../packages/model/scripts/interaction-controls/exchanges.ts) reproduced all 23,324 eligible human pairs in isolation at the five-minute boundary with extra words. No hits remained across 93,296 variants that changed a voice, moved the return elsewhere, delayed it by one second, or replaced one side with unrelated words. Paraphrases, speaker-role reversals and very short turns can still escape this test. Ordinary rituals or repairs can trigger it.

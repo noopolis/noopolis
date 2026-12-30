@@ -2,8 +2,8 @@ import type { BehaviorTrace, SpeechEvent } from "./behavior-types.ts";
 import type { promptEvidence } from "./hearing-evidence.ts";
 import type { ContextLine } from "./reply-pairs.ts";
 
-const tokens = (s: string) => s.normalize("NFC").toLowerCase().replace(/[’']/gu, "").match(/[\p{L}\p{N}\p{M}]+/gu) ?? [];
-const contains = (text: string, phrase: string) => (" " + tokens(text).join(" ") + " ").includes(" " + phrase + " ");
+export const phraseTokens = (s: string) => s.normalize("NFC").toLowerCase().replace(/[’']/gu, "").match(/[\p{L}\p{N}\p{M}]+/gu) ?? [];
+const contains = (text: string, phrase: string) => (" " + phraseTokens(text).join(" ") + " ").includes(" " + phrase + " ");
 
 /** One hit per later utterance, even when a longer passage recurs. Choose
  * the most recent whole-line match if possible, otherwise the latest
@@ -17,7 +17,7 @@ export function phraseReuse<T extends ContextLine>(lines: readonly T[]) {
   for (const next of lines) {
     if (!Number.isFinite(next.start) || next.start < last) throw Error("Expected chronological speech");
     last = next.start;
-    const words = tokens(next.text);
+    const words = phraseTokens(next.text);
     if (words.length < 6 || !next.speaker) continue;
     eligible++;
     if (next.start - (recent.get(next.speaker) ?? -Infinity) <= 300) {
@@ -48,7 +48,7 @@ export function phraseReuse<T extends ContextLine>(lines: readonly T[]) {
 
 /** Sensitivity to transcription boundaries, following the same rule as
  * turnProfile. A joined phrase is never used to infer what anyone heard. */
-export function joinedPhraseProfile(lines: readonly ContextLine[]) {
+export function joinedContributions(lines: readonly ContextLine[]) {
   const prior = new Map<string, ContextLine & { last: number }>(), joined: ContextLine[] = [];
   for (const row of lines) {
     const previous = prior.get(row.room);
@@ -61,6 +61,11 @@ export function joinedPhraseProfile(lines: readonly ContextLine[]) {
       joined.push(entry);
     }
   }
+  return joined;
+}
+
+export function joinedPhraseProfile(lines: readonly ContextLine[]) {
+  const joined = joinedContributions(lines);
   const { eligible, opportunities, rows } = phraseReuse(joined);
   return { lines: joined.length, eligible, opportunities, hits: rows.length, identical: rows.filter(r => r.identical).length };
 }

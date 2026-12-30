@@ -3,6 +3,9 @@ import type { auditBehavior } from "./behavior-audit.ts";
 export function addressTimeline<T>(audit: ReturnType<typeof auditBehavior>, pair: (event: { earlier: number; t: number }, label: string) => T) {
   const { review } = audit;
   return [
+    ...audit.conversation.repeatedPairs.rows.map(r => pair(r, r.agent + " and " + r.other + " both reused wording"
+      + (r.exact ? " · both lines repeated in full" : "") + (r.gap === null ? "" : " · prior local onset " + r.gap + "s earlier")
+      + " · " + r.cues.filter(Boolean).length + "/3 clear lines shown before the next turn")),
     ...audit.conversation.repeatedPhrases.rows.map(r => pair(r, r.agent + (r.identical ? " repeated a line" : " repeated six words")
       + " after " + r.afterSec + "s" + r.audience.map(a => " · " + a.id + " " + a.initial + " → " + a.later
         + (a.shown ? " · earlier cue " + a.shown : "") + (a.returned ? " · intervening speech shown to speaker from " + a.returned : "")).join(""))),

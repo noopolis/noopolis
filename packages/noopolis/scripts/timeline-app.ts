@@ -62,6 +62,8 @@ export function timelineApp() {
       values: (s: Summary) => [s.continuity.phrases.hits, s.continuity.phrases.opportunities] },
     { title: "Repeated wording after joining", note: "Same check after joining nearby fragments by the same speaker in the same room. Joining cannot establish who heard the words.",
       values: (s: Summary) => [s.continuity.phrases.joined.hits, s.continuity.phrases.joined.opportunities] },
+    { title: "Both speakers reused wording", note: "Two local turns of at least four words each, with an earlier exchange in the same order and room within five minutes. Each speaker reuses at least four consecutive words. This can include ordinary clarification.",
+      values: (s: Summary) => [s.continuity.pairs.hits, s.continuity.pairs.opportunities] },
     { title: "No words for the named listener", note: "A unique name in a possible address, with a known hearing outcome. Someone else may have heard. A mention can look like an address.",
       values: (s: Summary) => [s.continuity.names.missed, s.continuity.names.known] },
     { title: "Decisions without a clear outcome", note: "Includes missing, empty, unknown and inconsistent results. An intentional wait counts as a decision.",
