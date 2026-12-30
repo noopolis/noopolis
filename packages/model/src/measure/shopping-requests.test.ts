@@ -69,3 +69,23 @@ it("compares the reminder in the actual collection and payment prompts, without 
   expect(audit(...talk(ask), omitted, pick, shown, buy)).toMatchObject({ atCollection: false, atPayment: true });
   expect(audit(...talk(ask), { ...omitted, text: undefined }, pick, buy)?.atCollection).toBeNull();
 });
+
+it("catches list replies, conditional requests and corrections while leaving offers alone", () => {
+  const offer = at(0, "say", { line: "S", to: "p", text: "Need anything at the store?", estimatedSpeechSec: 1 });
+  const lookup = (text: string, prior: Record<string, unknown> = offer) => audit(prior, ...talk(text), buy)?.latest;
+  expect(lookup("Milk and eggs.")).toMatchObject({ stance: "requested", basis: "shopping-reply" });
+  expect(lookup("Flour and milk if they have any.")).toMatchObject({ stance: "requested", basis: "availability" });
+  expect(lookup("A loaf. Maybe milk too.")).toMatchObject({ stance: "requested" });
+  expect(lookup("No bread today—milk instead.")).toMatchObject({ stance: "requested" });
+  expect(lookup("No milk, please. Bread if they have it.")).toMatchObject({ stance: "declined" });
+  for (const sentence of [
+    "Milk and bread are my list.", "I'll get milk if they have it.", "There is milk in the fridge.",
+    "Do you need milk?", "Don't go out for milk.", "Is there any milk left?",
+    "Milk is for my coffee.", "Here's your milk.", "We still have milk.", "Who wants milk?",
+  ]) expect(lookup(sentence)?.stance, sentence).toBe("mentioned");
+  expect(lookup("Milk.", { ...offer, to: "else" })?.stance).toBe("mentioned");
+  expect(lookup("Milk.", { ...offer, tick: 1 })?.stance).toBe("mentioned");
+  expect(lookup("Milk.", { ...offer, text: "What's cooking?" })?.stance).toBe("mentioned");
+  expect(audit(...talk("Milk."), { ...offer, tick: 4 }, buy)?.latest?.stance).toBe("mentioned");
+  expect(audit(offer, ...talk("Milk.", "p", "L", 125), { ...buy, tick: 140 })?.latest?.stance).toBe("mentioned");
+});

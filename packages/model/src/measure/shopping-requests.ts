@@ -1,4 +1,4 @@
-import type { BehaviorTrace, GoodsChange } from "./behavior-types.ts";
+import type { BehaviorTrace, GoodsChange, SpeechEvent } from "./behavior-types.ts";
 import type { followItems } from "./item-follow-through.ts";
 import type { textEvidence } from "./text-evidence.ts";
 import { availableTo } from "./hearing-evidence.ts";
@@ -6,7 +6,7 @@ import { formatClock } from "./trace-clock.ts";
 
 type History = ReturnType<typeof followItems>;
 export type Directed = { line: string; to: string; status: string; content: string | null };
-type Mention = { words: string; t: number; seq: number; clock: string; via: "speech" | "text"; saidAt: string; stance: string };
+type Mention = { words: string; t: number; seq: number; clock: string; via: "speech" | "text"; saidAt: string; stance: string; basis: string };
 const lower = (text: string) => text.trim().normalize("NFC").toLowerCase();
 const after = (a: { t: number; seq: number }, b: { t: number; seq: number }) => a.t > b.t || (a.t === b.t && a.seq > b.seq);
 const normalize = (s: string) => lower(s).replace(/['’]/gu, "").replace(/\s+/gu, " ");
@@ -29,6 +29,37 @@ function stance(text: string, product: string) {
 
 export const products = (s: string) => [...new Set(lower(s).match(food) ?? [])];
 
+/** Intention is a review cue. An answer can be a two-word list with no
+ * imperative. Look back only at the pair's three preceding directed turns.
+ * A speech act by a third party, later purchase or future response cannot
+ * supply the question. */
+function meaningAt(trace: BehaviorTrace, agent: string, original: SpeechEvent, product: string) {
+  const words = original.text, literal = stance(words, product);
+  if (!literal) return;
+  const pieces = normalize(words).split(/[.;!?\n–—]|(?:,\s*|\s+)(?:but|instead|however|though)\b/u);
+  const part = pieces.findLast(s => s.match(food)?.includes(product))?.trim() ?? "";
+  const direct = (stance: string) => ({ stance, basis: "wording" });
+  if (literal === "declined") return direct(literal);
+  if (/\b(?:i(?:ll| can)|we(?:ll| can)|dont|do not|who wants|do you (?:need|want)|can i get|heres|my list|my own|for you)\b/u.test(part)
+      || /\b(?:your|my) (?:\w+ )?list\b/u.test(part)) return direct("mentioned");
+  if (literal === "requested") return direct(literal);
+  if (/\bif (?:they(?:ve)? (?:have|got)|there(?:s| is| are) any|you (?:can )?(?:find|see))\b/u.test(part.slice(part.lastIndexOf(product))))
+    return { stance: "requested", basis: "availability" };
+  if (/\b(?:grab|fetch|bring|pick up|buy|get)\b/u.test(part.slice(0, part.lastIndexOf(product)))
+      && !/\b(?:cant|cannot|wont|didnt|never|going to|did you|just got|i|we)\b/u.test(part)) return direct("requested");
+  const prior = trace.speech.filter(s => s.kind !== "post" && s.t >= original.t - 120 && s.t <= original.t
+    && (s.seq ?? 0) < (original.seq ?? 0) && ((s.agent === agent && s.to === original.agent)
+      || (s.agent === original.agent && s.to === agent))).slice(-3);
+  const offered = prior.some(s => s.agent === agent && (s.kind === "phone"
+    ? trace.textPresentations?.some(p => p.agent === original.agent && p.messageId && p.messageId === s.messageId
+      && p.text === s.text && p.seq < (original.seq ?? 0))
+    : availableTo(s, original.agent) <= original.t && (!s.heardBy?.[original.agent] || s.heardBy[original.agent] === "clear")) && (
+    /\b(?:anything (?:else|besides)|(?:need|want) (?:anything|something|me to)|what (?:else|do (?:we|you) need)|(?:give me|send me) the list)\b/u.test(normalize(s.text))
+    || (/[?¿]/u.test(s.text) && products(s.text).length && /\b(?:usual|right|just|still|same as|besides)\b/u.test(normalize(s.text)))));
+  const list = part.split(/\s+/u).length <= 14 && !/\b(?:is|was|are (?!down|low)|in the|still have|going to|already|got|waiting|there|theres|your|my|took|left|wants|need it)\b/u.test(part);
+  return offered && list ? { stance: "requested", basis: "shopping-reply" } : direct("mentioned");
+}
+
 /** Only content actually available to this reader. Message time, presentation
  * time and the timestamp of the transaction can all be different. */
 export function presentedGroceries(trace: BehaviorTrace, directed: readonly Directed[], texts: ReturnType<typeof textEvidence>) {
@@ -40,18 +71,20 @@ export function presentedGroceries(trace: BehaviorTrace, directed: readonly Dire
     const seen = trace.sense.find(w => w.agent === d.to && w.heardLines?.includes(d.line) && w.t >= availableTo(s, d.to));
     if (!seen) continue;
     for (const product of products(s.text)) {
-      const meaning = stance(s.text, product);
+      const meaning = meaningAt(trace, d.to, s, product);
       if (meaning) facts.push({ agent: d.to, from: s.agent, product, words: s.text, t: seen.t, seq: seen.seq ?? 0,
-        clock: seen.clock, via: "speech", saidAt: s.clock, stance: meaning });
+        clock: seen.clock, via: "speech", saidAt: s.clock, ...meaning });
     }
   }
   for (const msg of trace.textPresentations ?? []) {
     const link = texts.records.find(r => r.messageId && r.messageId === msg.messageId && r.status === "presented");
     if (!link) continue;
+    const sent = trace.speech.find(s => s.kind === "phone" && s.messageId === msg.messageId);
+    if (!sent) continue;
     for (const product of products(msg.text)) {
-      const meaning = stance(msg.text, product);
+      const meaning = meaningAt(trace, msg.agent, sent, product);
       if (meaning) facts.push({ agent: msg.agent, from: msg.from, product, words: msg.text, t: msg.t, seq: msg.seq,
-        clock: msg.clock, via: "text", saidAt: link.clock, stance: meaning });
+        clock: msg.clock, via: "text", saidAt: link.clock, ...meaning });
     }
   }
   return facts.sort((a, b) => a.t - b.t || a.seq - b.seq);
