@@ -212,7 +212,7 @@ test("automatic Detailed Amsterdam keeps yard crowns by distance while deferring
 
   const moreYards = encodeYards({
     attribution: "",
-    patches: [{ rings: [[[22, 22], [28, 22], [28, 28], [22, 28]]], surface: "lawn", color: [0.3, 0.5, 0.2], angle: 0, role: 1, box: [22, 28, 22, 28] }],
+    patches: [{ rings: [[[22, 22], [28, 22], [28, 28], [22, 28]]], surface: "lawn", color: 0x4d8033, angleDeg: 0, role: 1 }],
     dividers: [], sheds: [], trees: [], shrubs: [], props: [],
   });
   provideStreetIndex("amsterdam", {

@@ -93,6 +93,7 @@ export class BackdropIndex {
   private readonly houseboatTiles = new Set<number>();
   private readonly shapedHouseTiles = new Set<number>();
 
+  get hasBagHouseboats(): boolean { return this.bagHouseboats; }
   lateHouseTag(key: number): number { return (this.streetApplied && this.shapedHouseTiles.has(key) ? 1 : 0) | (this.bagHouseboats && this.houseboatTiles.has(key) ? 2 : 0); }
 
   private groundSlot(box: Box): GroundItems {
