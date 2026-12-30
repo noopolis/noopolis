@@ -12,7 +12,7 @@ import { finalizeGroupProfiles } from "./live-group-guards.ts";
 import { bindAllPlaceWalkNodes, scriptedClimb, installResidentGoals, prepareGoalWorld } from "./live-goals.ts";
 import { addNarrowPassages } from "./live-passages.ts";
 import { installPopulationCohorts } from "./live-population.ts";
-import { openCrowdDay } from "./opening-day.ts";
+import { crowdTicks, openCrowdDay } from "./opening-day.ts";
 import { addRoutines, decisionChoices, restoreParking } from "./live-routines.ts";
 import { installSteeredAgents, steeredStarts, withoutSteeredTrips } from "./live-steered.ts";
 import { civicDay, withCivicRoutines } from "./live-civic.ts";
@@ -44,6 +44,15 @@ function sessionTransport({ lines, buses, rail }: PublicTransport, realLines: bo
     ...((mode === "train" || mode === "tram") && { rail: { mode } }) };
 }
 
+/** A crowd that comes in while its session already plays without it. The compile gives the session with its crowd from the
+ *  start, as it is on every later day, and sets both of these for one with a crowd. */
+export interface LateCrowd {
+  people?: number;
+  /** The files that differ when the crowd comes in at `earliest` or as soon after as its day can open; none for a tick
+   *  at the session's start. For one call: it opens the day in place. */
+  open?(earliest: number): Record<string, string> | undefined;
+}
+
 // A one-choice decision takes the session's action chance.
 function weighDecisions(decisions: LiveDecision[], chance: number): void {
   for (const decision of decisions) {
@@ -57,8 +66,9 @@ function weighDecisions(decisions: LiveDecision[], chance: number): void {
 }
 
 // The preview session files (the world, browser-agents.json and live-session.json) for a project; without `crowd`,
-// the same files with no crowd placed, which play while the whole session compiles.
-export function liveSessionFiles(declared: Society, projectFiles: Readonly<ProjectFiles>, crowd = true): Record<string, string> {
+// the same files with no crowd placed, which play while the whole session compiles. With `late`, the crowd
+// comes in after the session's start.
+export function liveSessionFiles(declared: Society, projectFiles: Readonly<ProjectFiles>, crowd = true, late?: LateCrowd): Record<string, string> {
   // Everyone without trips of their own lives the day their home and workplace give them (whereabouts.ts); the rules
   // in force then reshape those days below.
   const hearing = declared.civics?.hearing;
@@ -198,29 +208,44 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
   const hasRoadTraffic = !authored && !worldOnly && installCityTraffic(
     project, world, session, behavior, getStreets()?.city.residentScale ?? 1, getStreets(), gatewayAliases,
   );
-  if (crowdIds) openCrowdDay(world, session, crowdIds, tickMinutes(world.clock) * 60);
-  // Crowd streams take narrow passages in turns instead of meeting head on inside them.
-  if (world.navigation) addNarrowPassages(world.navigation);
-  finalizeGroupProfiles(world);
-  if (world.navigation) {
-    const paths = getStreets()?.city.streetPaths;
-    const admitted = new Set(roadSections(world.navigation));
-    const sections = [...(paths?.roads || []), ...(paths?.walkways || [])].filter(section => admitted.has(section.id));
-    if (sections.length) session.roadLabels = Object.fromEntries(sections.map(section => [section.id, section.label]));
-    // Who may use each corridor class the graph has. Simfile's navigation schema has no field for it yet, so it
-    // rides in the session file; it depends on the layout and the behavior, never on the skin.
-    const classes = navigationCorridorClasses(world.navigation);
-    if (classes.length) session.corridors = resolvedCorridorTable(classes, behavior);
+  const comesLate = late && crowdIds;
+  if (comesLate) {
+    late.people = Object.values(world.cohorts ?? {}).reduce((sum, cohort) => sum + (cohort.count ?? 0), 0);
+    late.open = (earliest) => {
+      // If even the first whole minute and its two opening ticks are still ahead, use the day already prepared.
+      const from = Math.ceil(earliest);
+      if (crowdTicks(from, clock.minutesPerTick).shown > from) return undefined;
+      return from ? finish(world, { ...session, crowdFrom: from }) : undefined;
+    };
   }
-  const roadsChanged = installRoadChanges(world, session, settings.roadChanges);
-  const rebuildSource = path !== "Simfile" || worldOnly || civicChanged || installedStreetService || hasClearance || hasService || hasNavigation || hasPedestrian || hasRealTransit || hasResidentGoals || gatewayAliases || hasRoadTraffic || roadsChanged;
-  const packaged = rebuildSource ? streetWorldPackage(world) : undefined;
-  const outputSource = packaged ? packaged.source : addedPopulation && sourceWithPopulation(source, addedPopulation);
-  const sidecarFiles = packaged ? prefixSidecarFiles(path, packaged.files) : {};
-  return {
-    ...(outputSource && { [path]: outputSource }),
-    ...sidecarFiles,
-    "browser-agents.json": pretty({ version: 1, decisions }),
-    "live-session.json": pretty(session),
-  };
+  const files = comesLate ? finish(structuredClone(world), structuredClone(session)) : finish(world, session);
+  return { ...files, "browser-agents.json": pretty({ version: 1, decisions }) };
+
+  /** Opens the crowd's day and writes the session's world and settings. */
+  function finish(world: LiveWorld, session: SessionSettings): Record<string, string> {
+    if (crowdIds) openCrowdDay(world, session, crowdIds, tickMinutes(world.clock) * 60);
+    // Crowd streams take narrow passages in turns instead of meeting head on inside them.
+    if (world.navigation) addNarrowPassages(world.navigation);
+    finalizeGroupProfiles(world);
+    if (world.navigation) {
+      const paths = getStreets()?.city.streetPaths;
+      const admitted = new Set(roadSections(world.navigation));
+      const sections = [...(paths?.roads || []), ...(paths?.walkways || [])].filter(section => admitted.has(section.id));
+      if (sections.length) session.roadLabels = Object.fromEntries(sections.map(section => [section.id, section.label]));
+      // Who may use each corridor class the graph has. Simfile's navigation schema has no field for it yet, so it
+      // rides in the session file; it depends on the layout and the behavior, never on the skin.
+      const classes = navigationCorridorClasses(world.navigation);
+      if (classes.length) session.corridors = resolvedCorridorTable(classes, behavior);
+    }
+    const roadsChanged = installRoadChanges(world, session, settings.roadChanges);
+    const rebuildSource = path !== "Simfile" || worldOnly || civicChanged || installedStreetService || hasClearance || hasService || hasNavigation || hasPedestrian || hasRealTransit || hasResidentGoals || gatewayAliases || hasRoadTraffic || roadsChanged;
+    const packaged = rebuildSource ? streetWorldPackage(world) : undefined;
+    const outputSource = packaged ? packaged.source : addedPopulation && sourceWithPopulation(source, addedPopulation);
+    const sidecarFiles = packaged ? prefixSidecarFiles(path, packaged.files) : {};
+    return {
+      ...(outputSource && { [path]: outputSource }),
+      ...sidecarFiles,
+      "live-session.json": pretty(session),
+    };
+  }
 }

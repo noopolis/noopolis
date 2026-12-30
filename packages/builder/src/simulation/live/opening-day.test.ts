@@ -92,3 +92,15 @@ test("split planner cohorts open not_before earlier by the route planner's laten
   const mins = (s: string) => { const [h = 0, m = 0] = s.split(":").map(Number); return h * 60 + m; };
   assert.ok(mins(after[1]) === mins(before[1]) - 5, `${before} -> ${after}`);
 });
+
+test("commuters already waiting for the tram keep their ride and destination when the day opens", () => {
+  const { underWay } = open(8 * 60 + 25);
+  const waiting = underWay!.rides.filter((ride) => ride.at === 0);
+  assert.ok(waiting.length > 0);
+  for (const { board, alight, due } of waiting) {
+    assert.equal(board, "a");
+    assert.equal(alight, "b");
+    assert.equal(due?.place, "work");
+    assert.ok(due!.until >= 80, "the ride itself takes eighty ticks");
+  }
+});

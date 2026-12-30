@@ -2,9 +2,11 @@ import * as React from "react";
 import { frameTransition, type LiveFrame, type SessionTrafficMeta } from "../../simulation/live/index.ts";
 import { attachComposedWorld, composedWorld, wornAtTick } from "../shared/index.ts";
 import type { FrameReply } from "./live-log.ts";
-import { isLiveFrame, reducedMotion } from "./live-playback-hooks.ts";
-import type { WeatherTiming } from "./live-speed.ts";
+import { reducedMotion, type WeatherTiming } from "./live-speed.ts";
 import { captureMode, settledFrame } from "./capture-lighting.ts";
+
+const isLiveFrame = (frame: object): frame is LiveFrame => typeof (frame as { tick?: unknown }).tick === "number";
+
 export interface LiveView { setLiveFrame(frame: object | null, animate?: boolean): void }
 
 export function composeShownFrame(
