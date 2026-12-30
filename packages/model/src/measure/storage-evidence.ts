@@ -1,4 +1,4 @@
-import { pantryStaple } from "../behavior/pantry.ts";
+import { pantryStaple, pantryUnitsPerPackage } from "../behavior/pantry.ts";
 import type { BehaviorTrace, GoodsChange } from "./behavior-types.ts";
 
 /** A before/after at the same home and tick is weak corroboration on older runs.
@@ -32,14 +32,22 @@ export function storageEvidence(trace: BehaviorTrace) {
     const disabled = direct.length > 0 && direct.every(g => g.tracksStock === false);
     const required = identified && !disabled;
     const source = batch(packed), added = batch(stored);
+    const conversions = [...source].map(([label, packages]) => ({
+      label, packages, expected: packages * pantryUnitsPerPackage(label), credited: added.get(label) ?? 0,
+    }));
     const consistent = [...direct, ...ledger].every(e => e.agent === agent && e.seq > seq && same(e, task))
       && ledger.every(g => pantryStaple(g.item) === g.staple)
       && direct.length > 0 && direct.every(g => g.tracksStock === !disabled) && (disabled ? !ledger.length : source.size === added.size
-        && [...source].every(([label, count]) => added.get(label) === count));
-    if (identified && !consistent) errors.push({ clock, agent, place, summary: taskId + " unpacked items disagree with pantry entries" });
+        && conversions.every(c => Number.isSafeInteger(c.expected) && c.credited === c.expected));
+    if (identified && !consistent) {
+      const reason = conversions.filter(c => c.expected !== c.credited).map(c =>
+        c.packages + " × " + c.label + " expected " + c.expected + " pantry units, credited " + c.credited);
+      errors.push({ clock, agent, place, summary: [taskId + " unpacked items disagree with pantry entries", ...reason].join(" · ") });
+    }
     const status = identified ? !consistent ? "conflict" : disabled ? "pantry-off" : "verified" :
       ambiguous ? "ambiguous" : stored.length ? "household-only" : "unverified";
-    return { clock, t, agent, place, taskId, status, required, unpackedUnits: total(packed), pantryUnits: total(stored) };
+    return { clock, t, agent, place, taskId, status, required, unpackedUnits: total(packed), pantryUnits: total(stored),
+      expectedUnits: required ? conversions.reduce((sum, r) => sum + r.expected, 0) : null, conversions: required ? conversions : [] };
   });
   const orphan = new Set<string>();
   for (const e of [...goods, ...credits]) {

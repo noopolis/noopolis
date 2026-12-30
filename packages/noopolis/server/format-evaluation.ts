@@ -52,7 +52,7 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
       ...portions.displays.filter(d => d.excess).slice(0, 4).map(d => `    ${d.clock} ${d.agent} saw ${d.listed} ready · at most ${d.available} available · ${d.confirmed ? "confirmed" : "inferred from later consumption"}`),
     ] : []),
     ...(storage.rows.length ? [`  Unpacking — ${storage.verified}/${storage.required} identified pantry transfers verified, ${storage.rows.length} completed tasks`] : []),
-    ...storage.rows.slice(0, 6).map(r => `    ${r.clock} ${r.agent} — ${r.status}, itemized ${r.unpackedUnits}, inventory added ${r.pantryUnits}`),
+    ...storage.rows.slice(0, 6).map(r => `    ${r.clock} ${r.agent} — ${r.status}, packages ${r.unpackedUnits}, inventory added ${r.pantryUnits}${r.expectedUnits === null ? "" : " of " + r.expectedUnits + " expected units"}`),
     ...(itemHistory.length ? [`  Last matched event for bought goods and accepted cups ${JSON.stringify(inventory)} (by label)`] : []),
     ...itemHistory.filter(b => b.note || (b.source === "cup" && b.last === "received")).slice(0, 5).map(b => {
       const last = b.steps.at(-1);

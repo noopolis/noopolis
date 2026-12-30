@@ -209,7 +209,8 @@ export function observerTimeline(input: BehaviorTrace, audit = auditBehavior(inp
         + " → " + step.agent + " " + step.kind + " · " + (step.t - prior.t) + "s")] : [];
     })),
     ...audit.storage.rows.map(r => pair({ earlier: r.t, t: r.t },
-      r.agent + " unpacking · " + r.status + " · itemized " + r.unpackedUnits + ", inventory added " + r.pantryUnits)),
+      r.agent + " unpacking · " + r.status + " · packages " + r.unpackedUnits + ", inventory added " + r.pantryUnits
+      + (r.expectedUnits === null ? "" : " of " + r.expectedUnits + " expected units"))),
     ...c.noWords.map(r => pair({ earlier: r.t, t: r.t }, r.agent + (r.faint ? " heard faintly by " + r.faint + ", no words" : " no recorded listener"))),
     ...longWindows.flatMap(w => {
       const related = [];

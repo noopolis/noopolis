@@ -21,3 +21,13 @@ export const pantryStaple = (label: string): PantryStaple | undefined => {
   const text = normalize(label);
   return pantryStaples.find(item => labels[item].test(text));
 };
+
+/** The local shops sell whole packages. A packaged egg count becomes that
+ * many eggs only on unpacking. Weight alone says nothing about servings. */
+export function pantryUnitsPerPackage(label: string): number {
+  const text = normalize(label).trim().replace(/[-‐‑–\s]+/gu, " ");
+  if (/^half (?:a )?dozen eggs$/u.test(text)) return 6;
+  if (/^(?:a |one |1 )?dozen eggs$/u.test(text)) return 12;
+  const match = /^([1-9]\d?) eggs$/u.exec(text);
+  return match ? Number(match[1]) : 1;
+}
