@@ -81,7 +81,6 @@ export interface ScenePainter {
   crown(id: string): Point | undefined;
   dispose(): void;
 }
-
 interface BodySection { hidden: ReadonlySet<string>; parts: TrafficItem[] }
 interface BodyFrame { base?: BodySection; layers: Map<MeshLayer, BodySection>; traffic?: TrafficItem[]; idleVisible: boolean; pending: boolean;
   acts: Map<string, PosedBody> }
@@ -90,7 +89,6 @@ interface BodyFrame { base?: BodySection; layers: Map<MeshLayer, BodySection>; t
 export interface PosedBody { act: string; pixels: number; at: readonly number[]; facing: readonly number[] }
 interface WeatherSlot extends AirSlot { extent: number }
 interface Software { surfaceAt: ScenePainter["surfaceAt"]; draw(...args: unknown[]): boolean; replace(mesh: SceneMesh): void; dispose(): void }
-
 const bodyFrame: (camera: SceneCamera, mesh: SceneMesh, overlay: Overlay | undefined, traffic: readonly TrafficItem[] | undefined,
   limit: number, selected: string | null | undefined, motion: unknown, budget: number) => BodyFrame = robotBodyFrame;
 const byOpacity: (traffic: readonly TrafficItem[] | undefined, draw: (items: TrafficItem[], alpha: number) => void) => void = drawTrafficOpacity;
