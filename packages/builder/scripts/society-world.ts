@@ -17,7 +17,7 @@ import { clockSec, walkingParty } from "./society-walking-party.ts";
 import { passingPeople, resolvePassingMap, settleEncounters, speakPassing } from "./society-encounters.ts";
 import { createHomePropMemory, homeRoomExits, homeRoomOf, homeRoomPropTargets, homeRoomThings, looseItemLocation, homeSignVisible, groceryContext, isGroceryItem, sleepArousalStrength, withinReach } from "./society-home-rooms.ts";
 import { abandonBasket, shopTargets, basketHoldingText, createShopFloor, isBrowseableShop, shopSectionCoords, shopSectionNames, shopVisibleThings, type ShopFloor } from "./society-shop-browse.ts";
-import { aboard, leavableStop, lineNameOf, NO_TRANSIT, stopNameOf, vehicleId, type Riding } from "./society-transit.ts";
+import { aboard, leavableStop, lineNameOf, NO_TRANSIT, rememberStop, stopNameOf, vehicleId, visitStop, type Riding } from "./society-transit.ts";
 import { portableTools, portableStock } from "./society-portable.ts";
 import { createWorkProgress, mealSeconds } from "./society-work-progress.ts";
 import { atNames, decisionTargetsOf, entranceItems, postSpot } from "./society-world-targets.ts";
@@ -188,15 +188,12 @@ export function createWorld(options: WorldOptions) {
     making = making.filter((entry) => entry.ready > view.minute);
     offers = supportedOffers(offers, state).filter((offer) => (view.minute - offer.minute + 1440) % 1440 <= 2 && nextTo(offer.from, offer.to));
     for (const [id, agent] of state) {
-      const riding = view.where(id).riding;
-      if (riding) agent.boarding = undefined;
-      if (!riding || !aboard(riding)) { agent.stopSeen = undefined; continue; }
-      const stop = leavableStop(riding);
-      if (!stop || stop === agent.stopSeen) continue;
-      agent.stopSeen = stop;
-      const name = stopNameOf(transit(), riding.line, stop);
-      log("stop", { agent: id, line: riding.line, stop: name });
-      if (agent.waitingFor && norm(agent.waitingFor) === norm(name)) { agent.waitingFor = undefined; options.wake(id, "at " + name); }
+      const ride = view.where(id).riding;
+      if (!ride && !agent.stopSeen && !agent.stopWait) continue;
+      const visit = visitStop(agent, ride, transit(), isSleeping(id), norm);
+      if (!visit) continue;
+      log("stop", { agent: id, line: visit.line, stop: visit.name });
+      if (visit.notify) options.wake(id, "at " + visit.name);
     }
     for (const [id, agent] of state) if (agent.clockWait) {
       const due = settleWait(agent, view, isSleeping(id));
@@ -335,7 +332,7 @@ export function createWorld(options: WorldOptions) {
       spots: targets.spots, places: targets.places, lines: targets.lines,
       leaveTo: place?.setup.space === "vehicle" ? (leavableStop(where.riding) && stopNameOf(transit(), where.riding?.line ?? "", leavableStop(where.riding) ?? ""))
         : place && place.setup.space !== "open" && !agent.outside && !fixed(id) ? "the street" : undefined,
-      waiting: agent.waitingFor,
+      waiting: agent.waitingFor ?? agent.stopWait?.name,
       ...(options.clothing && clothingWake(agent.clothes, view.weather, !place || place.setup.space === "open" || agent.outside)),
     };
   }
@@ -359,7 +356,10 @@ export function createWorld(options: WorldOptions) {
     isStaff, fixed, newId, speak, speech, digest, signsInSight, wakeInput, targets, settle, heldThings, accounts, opening, packages,
     /** The body an agent in the run thinks with: "mechanical" or "llm". */
     bodyOf: (id: string) => specs.get(id)?.body,
-    wake: options.wake, waitFor: (id: string, goal: string) => chooseWait(of(id), view, goal),
+    wake: options.wake, waitFor: (id: string, goal: string) => {
+      chooseWait(of(id), view, goal);
+      rememberStop(of(id), view.where(id).riding, transit(), goal, norm);
+    },
   /** Tells an agent what happened to its money in its next wake, and wakes it. The last 12 notes are kept. */
     notify: (id: string, text: string): void => {
       const agent = state.get(id);

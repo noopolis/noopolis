@@ -33,8 +33,9 @@ export interface AgentState {
     { minute: number } | { seconds: number; dueSec: number; requested: string }
   );
   place?: string | undefined;
-  /** The stop its vehicle last stood at. */
-  stopSeen?: string | undefined;
+  /** One particular visit. Leaving and returning to the same stop starts a new visit. */
+  stopSeen?: { vehicle: string; line: string; stop: string };
+  stopWait?: { vehicle: string; line: string; name: string };
   /** The minute it chose a line, until the frames show it on it. */
   boarding?: number | undefined;
 }

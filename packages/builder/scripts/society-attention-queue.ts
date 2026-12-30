@@ -19,10 +19,10 @@ export function attentionQueue(world: World, view: WorldView) {
   const alarms = new Map<string, { goal: NonNullable<AgentState["clockWait"]>; signal: WakeSignal }>();
   // Riders remain in motion in the movement model while the doors are open.
   // A requested stop is an immediate opportunity that expires on departure.
-  const stops = new Map<string, WakeSignal>();
+  const stops = new Map<string, { visit: NonNullable<AgentState["stopSeen"]>; signal: WakeSignal }>();
   const get = (id: string) => {
     const stop = stops.get(id);
-    if (stop && world.stopNow(id) === stop.reason.slice(3)) return stop;
+    if (stop && stop.visit === world.of(id).stopSeen && world.stopNow(id) === stop.signal.reason.slice(3)) return stop.signal;
     stops.delete(id);
     const alarm = alarms.get(id);
     if (alarm && alarm.goal !== world.of(id).clockWait) alarms.delete(id);
@@ -38,8 +38,9 @@ export function attentionQueue(world: World, view: WorldView) {
   };
   const add = (id: string, signal: WakeSignal) => {
     const goal = world.of(id).clockWait;
-    if (signal.reason.startsWith("at ") && world.stopNow(id) === signal.reason.slice(3)) {
-      stops.set(id, signal);
+    const visit = world.of(id).stopSeen;
+    if (visit && signal.reason.startsWith("at ") && world.stopNow(id) === signal.reason.slice(3)) {
+      stops.set(id, { visit, signal });
     } else if (goal?.signaled && (signal.reason === "chosen wait elapsed" || signal.reason === "it is " + goal.time)) {
       alarms.set(id, { goal, signal });
     } else if (followsMovement.has(signal.reason)) {

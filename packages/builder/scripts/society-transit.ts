@@ -2,6 +2,8 @@
 // generic board and leave acts; this file is what a mind sees of that: the lines that board where it stands, the
 // vehicle it rides as a room (every bus and train carries the boardable-vehicle bundle), and the stop it stands at.
 
+import type { AgentState } from "./society-world-types.ts";
+
 /** A rider's ride on the last frame: its line, its vehicle, the stop it boarded at and the one the vehicle stands at. */
 export interface Riding { line: string; vehicle?: string; board?: string | undefined; stop?: string | undefined; stage?: string | undefined }
 
@@ -24,3 +26,34 @@ export const stopNameOf = (transit: Transit, line: string, stop: string): string
 
 /** The vehicle a rider is in, as a place id. */
 export const vehicleId = (riding: Riding & { vehicle: string }): string => "vehicle:" + riding.vehicle;
+
+/** A reply to a fellow passenger ends a conversational pause but does not
+ * change the stop a rider chose. Bind the reminder to this particular ride. */
+export function rememberStop(person: AgentState, ride: Riding | undefined, transit: Transit, goal: string, norm: (text: string) => string) {
+  if (!goal) return;
+  delete person.stopWait;
+  if (!aboard(ride) || person.clockWait) return;
+  const name = Object.values(transit.stops[ride.line] ?? {}).find(s => norm(s) === norm(goal));
+  if (name) person.stopWait = { vehicle: ride.vehicle, line: ride.line, name };
+}
+
+export function visitStop(person: AgentState, ride: Riding | undefined, transit: Transit, sleeping: boolean, norm: (text: string) => string) {
+  if (ride) person.boarding = undefined;
+  const goal = person.stopWait;
+  if (goal && (sleeping || !aboard(ride) || ride.vehicle !== goal.vehicle || ride.line !== goal.line)) {
+    if (person.waitingFor && norm(person.waitingFor) === norm(goal.name)) person.waitingFor = undefined;
+    delete person.stopWait;
+  }
+  const stop = leavableStop(ride);
+  if (!stop || !aboard(ride)) { delete person.stopSeen; return; }
+  const seen = person.stopSeen;
+  if (seen?.stop === stop && seen.vehicle === ride.vehicle && seen.line === ride.line) return;
+  const { vehicle, line } = ride;
+  person.stopSeen = { vehicle, line, stop };
+  const name = stopNameOf(transit, line, stop);
+  const waiting = !!person.waitingFor && norm(person.waitingFor) === norm(name);
+  const requested = person.stopWait?.name === name;
+  if (waiting) person.waitingFor = undefined;
+  if (requested) delete person.stopWait;
+  return { line, name, notify: !sleeping && (waiting || requested) };
+}

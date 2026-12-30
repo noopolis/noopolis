@@ -153,7 +153,7 @@ export function createAutonomy(options: AutonomyOptions) {
     if (now < prevNowSec - 5) {
       signals.clear();
       world.roomWalks.clear();
-      for (const agent of world.state.values()) { agent.waitingFor = undefined; delete agent.clockWait; }
+      for (const agent of world.state.values()) { agent.waitingFor = undefined; delete agent.clockWait; delete agent.stopWait; delete agent.stopSeen; }
       quietUntilSec.clear();
       clock.reset();
       firedLegs.clear();
