@@ -26,6 +26,13 @@ const MIRROR_REACH = 25, MIRROR_CARS = 24;
 // So many cars at most show their cabin at once, the nearest first.
 const CLOSE_MOST = 8;
 
+/** Clamps rigid impact tilt so no wheel lifts or sinks more than 2 cm off the road. */
+export function crashTilt(rawDip: number, rawLean: number): readonly [dip: number, lean: number, lift: number] {
+  const dip = Math.max(-0.004, Math.min(0.004, rawDip * 0.12));
+  const lean = Math.max(-0.007, Math.min(0.007, rawLean * 0.2));
+  return [dip, lean, Math.abs(dip) * 0.5];
+}
+
 export class StreetCarLayer {
   private readonly dayMap: Texture | null;
   private readonly nightMap: Texture | null;
@@ -214,8 +221,8 @@ export class StreetCarLayer {
     this.paint.setHex(car.paintHex);
     this.place.makeRotationY(-car.yaw).scale(new Vector3(car.scale, car.scale, car.scale)).setPosition(car.at[0], car.at[1] - 0.002, car.at[2]);
     if (!car.tilt) return;
-    const [dip, lean] = car.tilt; // It turns over the axle that is pressed down.
-    this.place.multiply(new Matrix4().makeTranslation(0, Math.abs(dip) * 1.2, 0)).multiply(new Matrix4().makeRotationX(dip)).multiply(new Matrix4().makeRotationZ(lean));
+    const [dip, lean, lift] = crashTilt(car.tilt[0], car.tilt[1]);
+    this.place.multiply(new Matrix4().makeTranslation(0, lift, 0)).multiply(new Matrix4().makeRotationX(dip)).multiply(new Matrix4().makeRotationZ(lean));
   }
 
   private finish(batches: Map<string, CarBatch>, lighting: SceneLighting, target: Object3D[]): void {

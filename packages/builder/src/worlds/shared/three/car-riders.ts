@@ -6,12 +6,13 @@ import type { StreetCarId } from "./street-car-catalog.ts";
 
 interface Cabin {
   /** The hips over the front seats (left one) and over the bench, and how far their backs lean (radians). */
-  readonly front: Triple; readonly rear: Triple; readonly lean: readonly [front: number, rear: number];
+  readonly front: Triple; readonly rear?: Triple; readonly lean: readonly [front: number, rear: number];
   /** The steering wheel: its middle, the radius of its rim and how far its top tips ahead; the soles' floor and the pedals. */
   readonly wheel: Triple; readonly rim: number; readonly tip: number; readonly floor: number; readonly pedals: number;
 }
 export const CAR_CABINS: Partial<Record<StreetCarId, Cabin>> = {
   "hatch-compact-b": { front: [.36, .605, -.165], rear: [.325, .600, -.965], lean: [.35, .42], wheel: [.36, .922, .268], rim: .183, tip: .42, floor: .24, pedals: .68 },
+  "van-delivery-a": { front: [.444, 1.037, 1.039], lean: [.35, .0], wheel: [.444, 1.329, 1.404], rim: .181, tip: .384, floor: .507, pedals: 1.799 },
 };
 export type CarSpot = "driver" | "passenger" | "rear-left" | "rear-right";
 
@@ -25,7 +26,9 @@ export function carRider(id: StreetCarId, spot: CarSpot, right = false, turn = 0
   const cabin = CAR_CABINS[id];
   if (!cabin) return null;
   const drives = spot === "driver", rear = spot.startsWith("rear"), left = spot === "rear-left" || drives !== right && !rear;
-  const seat = rear ? cabin.rear : cabin.front, x = (left ? 1 : -1) * seat[0], lean = cabin.lean[rear ? 1 : 0];
+  const seat = rear ? cabin.rear : cabin.front;
+  if (!seat) return null;
+  const x = (left ? 1 : -1) * seat[0], lean = cabin.lean[rear ? 1 : 0];
   // The lap belt holds the hips; the chest bends over it and the head goes farthest.
   const hips: Triple = [x + aside * .2, seat[1], seat[2] + Math.max(-.02, ahead * .25)], bow = lean - ahead * 1.7, tip = aside * 1.7;
   const back = (a: number, side = 0): ReturnType<typeof partFrame> => partFrame(look([Math.sin(side), Math.cos(a), -Math.sin(a)]), look([-1, Math.sin(side), 0]));

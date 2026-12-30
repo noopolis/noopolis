@@ -40,13 +40,20 @@ export class CrashPieces {
   /** `unit` is how many metres a unit of the scene has. */
   constructor(pieces: readonly CrashPiece[], unit: number, depth: { value: number[] }, stains: readonly CrashStain[] = []) {
     this.pieces = pieces; this.unit = unit; this.stains = stains;
-    const material = new MeshStandardMaterial({ roughness: .22, metalness: 0, flatShading: true }), wet = new MeshStandardMaterial({ color: 0x08090a, roughness: .24, transparent: true, opacity: .44, vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    material.onBeforeCompile = wet.onBeforeCompile = (shader) => {
+    const material = new MeshStandardMaterial({ roughness: .22, metalness: 0, flatShading: true });
+    const compile: MeshStandardMaterial["onBeforeCompile"] = (shader) => {
       shader.uniforms["eyeDepth"] = depth;
       shader.vertexShader = `${eyeDepthUniform}\n${shader.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>\n${eyeDepth}`)}`;
     };
-    const outline = pool();
-    this.pools = stains.map(({ at, turn }) => { const mesh = new Mesh(outline, wet); mesh.position.set(at[0] / unit, .003 / unit, at[1] / unit); mesh.rotation.y = turn; mesh.renderOrder = 1; mesh.frustumCulled = false; return mesh; });
+    material.onBeforeCompile = compile;
+    if (stains.length) {
+      const wet = new MeshStandardMaterial({ color: 0x08090a, roughness: .24, transparent: true, opacity: .44, vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      wet.onBeforeCompile = compile;
+      const outline = pool();
+      this.pools = stains.map(({ at, turn }) => { const mesh = new Mesh(outline, wet); mesh.position.set(at[0] / unit, .003 / unit, at[1] / unit); mesh.rotation.y = turn; mesh.renderOrder = 1; mesh.frustumCulled = false; return mesh; });
+    } else {
+      this.pools = [];
+    }
     this.mesh = new InstancedMesh(splinter(), material, Math.max(1, pieces.length));
     this.mesh.frustumCulled = false;
     const color = new Color();

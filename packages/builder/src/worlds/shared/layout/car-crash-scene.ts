@@ -107,7 +107,7 @@ export function crashDistance(crash: Crash, bodies: readonly CarBody[], x: numbe
 export const clearOfCrash = <T extends readonly [number, number]>(crash: Crash, bodies: readonly CarBody[], places: readonly T[], room = 3): T[] => places.filter(([x, z]) => crashDistance(crash, bodies, x, z) >= room);
 
 export type RecoveryGear = { kind: "triangle" } | {
-  kind: "flatbed"; amber: boolean; loaded: boolean;
+  kind: "flatbed"; amber: boolean; loaded: boolean; right?: boolean; passenger?: string;
   /** The skates that lift a damaged vehicle and draw it onto the bed, in metres from the cab. */
   reach: number; height: number;
 };
@@ -117,7 +117,7 @@ export interface CrashAppearance {
   readonly body: CarBody;
   readonly dents: Crash["cars"][number]["wreck"];
   readonly right: boolean;
-  /** Seconds since stepping down, and until the driver gets back in. The towed car stays empty. */
-  readonly driver?: { id: string; elapsed: number; returningIn?: number } | "gone";
-  readonly debris?: { crash: Crash; bodies: readonly CarBody[]; at: readonly [number, number]; time: number };
+  /** Seconds since stepping down, and until the driver gets back in or boards recovery. */
+  readonly driver?: { id: string; elapsed: number; returningIn?: number; board?: { at: readonly [number, number]; in: number } } | "gone";
+  readonly debris?: { crash: Crash; bodies: readonly CarBody[]; at: readonly [number, number]; y?: number; time: number };
 }

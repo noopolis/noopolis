@@ -106,7 +106,8 @@ export function choose(id: string, persons: readonly LibraryPerson[], profile?: 
   const dye = (list: readonly Triple[], from: Triple, salt: number, picked?: Triple): number =>
     picked ? packInk(ratio(picked, from, .06, 4)) : made ? AS_MADE : packInk(ratio(list[Math.floor(unitOf(id, salt) * list.length)]!, from, .25, 2.4));
   const older = person.kind.includes("o"), woman = person.sex === "f";
-  const carry: Carry = older && p.cane ? "stick" : woman && (p.bag === "shoulder" || p.bag === "tote") ? "bag"
+  const carry: Carry = id.startsWith("driver/") ? "none"
+    : older && p.cane ? "stick" : woman && (p.bag === "shoulder" || p.bag === "tote") ? "bag"
     : p.bag === "briefcase" && "casestand" in person.clips ? "case" : p.bag === "backpack" && person.clips["stand"]?.[4].back ? "back" : "none";
   const hat = covered(person.id), hue = hat ? 0 : packInk(hueOf(person.hair)), hold = (ink: number, i: number): number => (ink | (hue >> 8 * i & 255) << 24) >>> 0;
   return {

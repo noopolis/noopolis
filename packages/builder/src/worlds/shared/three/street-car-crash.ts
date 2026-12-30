@@ -217,7 +217,7 @@ export class BentCars {
     let n = this.wrecks.get(dents);
     if (n === undefined) this.wrecks.set(dents, n = ++this.count);
     const own = `${key}:crash${n}`, car = this.cars.get(own) ?? bendCar(model, dents, body, key.endsWith(":right"));
-    this.cars.set(own, car); // Keep insertion order even when an older wreck comes back into view.
+    this.cars.delete(own); this.cars.set(own, car); // Refresh insertion order when an older wreck comes back into view.
     if (share) car.grow(share);
     for (const [old, { body: sheet, glass }] of this.cars) {
       if (this.cars.size <= BENT_MOST) break;
@@ -239,7 +239,7 @@ export class BentCars {
         pieces = new CrashPieces(crashPieces(crash, bodies), CITY_UNIT, depth, crashStains(crash, bodies));
         this.debris.set(crash, pieces);
         for (const part of [pieces.mesh, ...pieces.pools]) {
-          part.position.x += debris.at[0]; part.position.y += at[1] + .003; part.position.z += debris.at[1];
+          part.position.x += debris.at[0]; part.position.y += (debris.y ?? at[1]) + .003; part.position.z += debris.at[1];
           part.updateMatrixWorld();
         }
       }

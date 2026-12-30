@@ -78,7 +78,11 @@ test("twenty collisions keep at most twelve bent cars and dispose the oldest fir
       bent.body.addEventListener("dispose", () => { disposed++; });
       assert.equal(disposed, Math.max(0, i + 1 - 12));
     }
-    assert.deepEqual(dropped, Array.from({ length: 28 }, (_, n) => "car:crash" + (n + 1)));
+    assert.deepEqual(dropped, [
+      ...Array.from({ length: 11 }, (_, n) => "car:crash" + (n + 2)),
+      "car:crash1",
+      ...Array.from({ length: 16 }, (_, n) => "car:crash" + (n + 13)),
+    ]);
   } finally { cache.dispose(); }
   assert.equal(disposed, 40);
 });

@@ -25,5 +25,8 @@ test("everybody has a seat, leans back and puts the feet on the floor", () => {
     assert.equal(hips[0]![0] > 0, !right);
     for (const spot of SPOTS) for (const { end } of carRider(id, spot, right)!.legs) assert.ok(car(end)[1] - cabin.floor > .07 && car(end)[1] - cabin.floor < .13);
   }
-  assert.equal(carRider("van-delivery-a", "driver"), null);
+  const vanDriver = carRider("van-delivery-a", "driver", false)!;
+  assert.ok(vanDriver);
+  assert.equal(carRider("van-delivery-a", "rear-left", false), null);
+  assert.equal(carRider("hatch-city", "driver"), null);
 });
