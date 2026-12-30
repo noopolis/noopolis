@@ -84,7 +84,7 @@ export interface TileOptions {
 }
 
 // Keys pack the level over the tile's place in it.
-const LEVEL = 1 << 22;
+const LEVEL = 1 << 22, FINE_IDLE_MS = 12_000;
 
 export class MapTiles {
   private current: TileSource;
@@ -113,6 +113,7 @@ export class MapTiles {
   // The longest and the typical (running average) tile build, in milliseconds.
   private worst = 0; private typical = 0;
   private lastFocus: readonly [number, number] | null = null;
+  private lastSweep = -Infinity;
 
   constructor(source: TileSource, { budget = 3_500_000, slice = 4, idle = 300, fade = 0, drainIdle = false, now = () => globalThis.performance.now() }: TileOptions = {}) {
     this.current = source;
@@ -168,7 +169,7 @@ export class MapTiles {
     const destByLevel = this.source.levels.map((): number[] => []), warm: number[] = [];
     const drawn = new Map<number, MapTile>(), seen = new Set<number>(), levels = new Set<number>();
     const distant = viewMeshShare(view.scale, view.front[1]) < 1;
-    const use = (key: number): MapTile | undefined => this.resident.get(key)?.use(frame, distant, view.perspective ? 0 : view.scale);
+    const use = (key: number): MapTile | undefined => this.resident.get(key)?.use(frame, distant, view.perspective ? 0 : view.scale, start);
     const draw = (key: number, tile: MapTile | undefined): void => void (tile && tiles.add(tile) && drawn.set(key, tile));
     const isCoarse = (i: number): boolean => this.pinned.has(i) || (i === 0 && this.source.levels[0]!.from === 0 && !this.source.levels[0]!.shadowTop);
     const queueMissing = (keys: readonly number[], out: number[]): void => {
@@ -237,7 +238,7 @@ export class MapTiles {
     const staleFirst = [...drawn.keys()].filter((key) => this.stale.has(key));
     // Camera tiles and their stand-ins take priority. Extra casters share the cache and build
     // budget, but never participate in camera LOD, crossfades, reflections or occlusion.
-    if (sun && this.total > this.budget && (coverMissing.length || staleFirst.length || later.length)) this.evict(frame, released);
+    if (sun && this.total > this.budget && (coverMissing.length || staleFirst.length || later.length)) this.evict(frame, released, start);
     const extra: MapTile[] = [], missing: number[] = [];
     if (sun) for (const index of levels) {
       const level = this.source.levels[index]!;
@@ -254,7 +255,7 @@ export class MapTiles {
       }
     }
     // A stand-in builds past the budget: over it, the tiles it stands for stay unbuilt and it draws in their place.
-    let full = this.evict(frame, released), made = 0, spent = false;
+    let full = this.evict(frame, released, start), made = 0, spent = false;
     const coverSet = new Set(coverMissing), standIns = new Set([...coverMissing, ...staleFirst]);
     const coverSlice = cover && coverMissing.length ? Math.max(slice, 12) : slice;
     const over = (limit = slice): boolean => this.now() - start > limit;
@@ -277,7 +278,7 @@ export class MapTiles {
       // A tile built in steps whose slice ran out goes on in the next frame.
       if (!data) { spent = true; this.waiting++; continue; }
       const spec = this.source.levels[level]!;
-      const held = new Resident(level, column, row, data, this.source.groundFloats ?? 7, frame, spec.until, !!spec.indoor, this.drawnFrom(key));
+      const held = new Resident(level, column, row, data, this.source.groundFloats ?? 7, frame, spec.until, !!spec.indoor, this.drawnFrom(key), start);
       this.typical = this.builds ? this.typical * .8 + took * .2 : took;
       this.builds++;
       made++;
@@ -285,7 +286,7 @@ export class MapTiles {
       this.stale.delete(key);
       this.resident.set(key, held);
       this.total += held.tile.vertices - (old?.tile.vertices ?? 0);
-      full = this.evict(frame, released);
+      full = this.evict(frame, released, start);
     }
     // With every tile in view built, the source takes a step of what its tiles will want next.
     if (!made && !this.waiting && this.source.idle && !this.warmed) {
@@ -332,12 +333,14 @@ export class MapTiles {
   }
 
   // Drop idle fine tiles first, then LRU fine tiles; coarse coverage only evicts under budget pressure.
-  private evict(frame: number, released: MapTile[]): boolean {
-    if (this.total <= this.budget && frame % 30) return false;
+  private evict(frame: number, released: MapTile[], now: number): boolean {
+    if (this.total <= this.budget && frame % 30 && (!this.cover || now - this.lastSweep < 3000)) return false;
+    this.lastSweep = now;
     const coarse = (k: number): boolean => { const l = Math.floor(k / LEVEL); return this.pinned.has(l) || (this.cover && l === 0 && this.source.levels[0]!.from === 0 && !this.source.levels[0]!.shadowTop); };
+    const staleFine = (h: Resident): boolean => frame - h.used > this.idle || (this.cover && now - h.usedAt >= FINE_IDLE_MS);
     const old = [...this.resident].filter(([k, h]) => h.used < frame && (this.cover || !this.pinned.has(Math.floor(k / LEVEL)))).sort((a, b) => +coarse(a[0]) - +coarse(b[0]) || a[1].used - b[1].used);
     for (const [key, held] of old) {
-      if (this.total <= this.budget && (coarse(key) || frame - held.used <= this.idle)) break;
+      if (this.total <= this.budget && (coarse(key) || !staleFine(held))) break;
       this.resident.delete(key); this.stale.delete(key); this.total -= held.tile.vertices; held.release(released);
     }
     return this.total > this.budget;

@@ -16,8 +16,8 @@ import { trafficInstanceFloats } from "./shader-chunks.ts";
 import { indexBody } from "./body-indices.ts";
 import type { BodyInstance, Vertices } from "./scene-frame.ts";
 
-interface Entry { geometry: InstancedBufferGeometry; stream: InstancedInterleavedBuffer; poses: InstancedBufferAttribute; capacity: number; smooth: boolean; used: number }
-const poseTexels = poseFloats / 4;
+interface Entry { geometry: InstancedBufferGeometry; stream: InstancedInterleavedBuffer; poses: InstancedBufferAttribute; capacity: number; smooth: boolean; used: number; usedAt: number }
+const poseTexels = poseFloats / 4, IDLE_MS = 12_000;
 export const idleFrames = 240;
 
 function poseTexture(data: Float32Array): DataTexture {
@@ -35,6 +35,7 @@ export class BodyDraws {
   private readonly used = new Map<Vertices, number>();
   private rows = 0;
   private frame = 0;
+  private idleTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly poseRows = new Map<Float32Array, number>();
   private poses = new Float32Array(poseFloats * 8);
   // The frame's bone matrices, shared by the scene and shadow materials.
@@ -65,15 +66,35 @@ export class BodyDraws {
     });
   }
 
-  // Disposes the geometries no draw has used for `idleFrames` frames.
+  // Disposes the geometries no draw has used for `idleFrames` frames or 12 idle seconds.
   end(): void {
+    let hasIdle = false;
     for (const [shape, list] of this.entries) {
       while (list.length && this.frame - list[list.length - 1]!.used > idleFrames) list.pop()!.geometry.dispose();
       if (!list.length) this.entries.delete(shape);
+      else if (list[list.length - 1]!.used < this.frame) hasIdle = true;
     }
+    if (!hasIdle) { clearTimeout(this.idleTimer); this.idleTimer = undefined; }
+    else this.idleTimer ??= setTimeout(() => this.sweepIdle(), IDLE_MS);
+  }
+
+  private sweepIdle(): void {
+    this.idleTimer = undefined;
+    const now = performance.now();
+    let nextWait = Infinity;
+    for (const [shape, list] of this.entries) {
+      while (list.length && list[list.length - 1]!.used < this.frame) {
+        const age = now - list[list.length - 1]!.usedAt;
+        if (age < IDLE_MS - 50) { nextWait = Math.min(nextWait, IDLE_MS - age); break; }
+        list.pop()!.geometry.dispose();
+      }
+      if (!list.length) this.entries.delete(shape);
+    }
+    if (Number.isFinite(nextWait)) this.idleTimer = setTimeout(() => this.sweepIdle(), Math.max(100, nextWait));
   }
 
   dispose(): void {
+    clearTimeout(this.idleTimer); this.idleTimer = undefined;
     for (const list of this.entries.values()) for (const entry of list) entry.geometry.dispose();
     this.entries.clear();
     this.uniforms.bodyPoses.value.dispose();
@@ -116,6 +137,7 @@ export class BodyDraws {
       list[slot] = entry;
     }
     entry.used = this.frame;
+    entry.usedAt = performance.now();
     const data = entry.stream.array, smooth = entry.smooth ? 2 : 0, rows = entry.poses.array;
     // A group shared with an outdoor pedestrian must still cast its shadow.
     entry.geometry.userData["cabin"] = !!items[0]?.cabin && items.every(item => item.cabin);
@@ -166,5 +188,5 @@ function create(shape: Vertices, capacity: number, normals?: Float32Array, bones
   for (const [name, size, offset] of [["itemAtScale", 4, 0], ["itemTurnStep", 3, 4], ["itemInk", 3, 7], ["itemRoom", 1, 10], ["itemDeformation", 3, 11], ["itemGait", 2, 14],
     ["itemPaletteA", 4, 16], ["itemPaletteB", 4, 20], ["itemIdle", 4, 24]] as const)
     geometry.setAttribute(name, new InterleavedBufferAttribute(stream, size, offset));
-  return { geometry, stream, poses, capacity, smooth, used: 0 };
+  return { geometry, stream, poses, capacity, smooth, used: 0, usedAt: 0 };
 }

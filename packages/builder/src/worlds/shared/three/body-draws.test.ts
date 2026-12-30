@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { describe, expect, it, test } from "vitest";
+import { describe, expect, it, test, vi } from "vitest";
 import type { InterleavedBufferAttribute } from "three";
 import { BodyDraws, idleFrames } from "./body-draws.ts";
+import { ModelRanges } from "./vertex-ranges.ts";
 import type { BodyInstance } from "./scene-frame.ts";
 
 const shape = new Float32Array(18);
@@ -39,4 +40,41 @@ test("a body shape out of view keeps its geometry a while, so coming back upload
   for (let i = 0; i <= idleFrames; i++) frame([]);
   assert.ok(disposed, "unused for longer, it is let go");
   draws.dispose();
+});
+
+test("idle body geometries and model ranges release after 12 seconds even when no frames run", () => {
+  vi.useFakeTimers();
+  try {
+    const draws = new BodyDraws();
+    draws.begin();
+    const [geo] = draws.draw([body()]);
+    draws.end();
+    let bodyDisposed = false;
+    geo!.addEventListener("dispose", () => { bodyDisposed = true; });
+    draws.begin();
+    draws.draw([]);
+    draws.end();
+
+    const models = new ModelRanges([["position", 3], ["color", 3]]);
+    const verts = new Float32Array(18);
+    models.begin();
+    const range = models.get(verts).range(0, 3);
+    models.end();
+    let modelDisposed = false;
+    range.addEventListener("dispose", () => { modelDisposed = true; });
+    models.begin();
+    models.end();
+
+    vi.advanceTimersByTime(6_000);
+    assert.equal(bodyDisposed, false);
+    assert.equal(modelDisposed, false);
+
+    vi.advanceTimersByTime(7_000);
+    assert.equal(bodyDisposed, true);
+    assert.equal(modelDisposed, true);
+    draws.dispose();
+    models.dispose();
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -197,21 +197,24 @@ function mergeBlock(data: TileData, walls: Float32Array): TileData {
 export class Resident {
   readonly tile: MapTile;
   used: number;
+  usedAt: number;
   readonly from: unknown;
   private readonly until: number;
   private block?: TileData;
   private overview?: MapTile;
 
-  constructor(level: number, column: number, row: number, data: TileData, groundFloats: number, frame: number, until = Infinity, indoor = false, from?: unknown) {
+  constructor(level: number, column: number, row: number, data: TileData, groundFloats: number, frame: number, until = Infinity, indoor = false, from?: unknown, now = 0) {
     this.used = frame;
+    this.usedAt = now;
     this.from = from;
     this.until = until;
     if (data.block && data.facades?.length && data.flats.length) this.block = data;
     this.tile = new MapTile(level, column, row, this.block ? { ...data, block: false } : data, 10, groundFloats, indoor);
   }
 
-  use(frame: number, distant: boolean, scale: number): MapTile {
+  use(frame: number, distant: boolean, scale: number, now = 0): MapTile {
     this.used = frame;
+    this.usedAt = now;
     const { tile } = this;
     if (!distant || scale >= this.until) return tile;
     if (this.block) {

@@ -27,8 +27,8 @@ interface Draw { item: BodyInstance; draw: PersonCharacterDraw }
 type Morphs = { mesh: Mesh; shapes: Partial<Record<Shape, number>> }[];
 const shapes = ["eyeBlinkLeft", "eyeBlinkRight", "jawOpen", "mouthClose", "noseSneerLeft", "noseSneerRight"] as const;
 type Shape = typeof shapes[number];
-// Frames a person may go unseen before its clone is let go.
-const idleFrames = 240;
+// Frames a person may go unseen before its clone is let go, and milliseconds before idle characters release on quiet views.
+const idleFrames = 240, IDLE_MS = 12_000;
 
 /** Fetches a character's bytes by id (#person-characters; undefined where the page carries none, quietly), and links
  * its programs, lit as `lights` light it, before its first draw (WebGLRenderer.compileAsync). */
@@ -73,6 +73,7 @@ export class PersonLayer {
   private shown = 0;
   private prepared = false;
   private disposed = false;
+  private idleTimer: ReturnType<typeof setTimeout> | undefined;
 
   private readonly source: CharacterSource;
   // What the materials compile with in the look drawn now: the city's light, or three.js's own when unset.
@@ -178,8 +179,16 @@ export class PersonLayer {
       target.push(holder);
     }
     if (this.draws.size) {
+      clearTimeout(this.idleTimer); this.idleTimer = undefined;
       light(this.sky, this.sun, lighting, cinematic, exposure);
       target.push(this.sky, this.sun);
+    } else if ((this.worn.size || this.loaded.size) && this.idleTimer === undefined) {
+      this.idleTimer = setTimeout(() => {
+        this.idleTimer = undefined;
+        if (this.disposed || this.draws.size) return;
+        for (const [id, worn] of this.worn) this.forget(id, worn);
+        for (const [id, loaded] of this.loaded) if (loaded) { release(loaded.character.scene); loaded.clothes.dispose(); this.loaded.delete(id); }
+      }, IDLE_MS);
     }
     for (const [id, worn] of this.worn) if (this.frame - worn.used > idleFrames) this.forget(id, worn);
   }
@@ -192,6 +201,7 @@ export class PersonLayer {
   /** Lets go of every character and the GPU resources they hold. */
   dispose(): void {
     this.disposed = true;
+    clearTimeout(this.idleTimer); this.idleTimer = undefined;
     for (const loaded of this.loaded.values()) if (loaded) { release(loaded.character.scene); loaded.clothes.dispose(); }
     this.loaded.clear();
     for (const [id, worn] of this.worn) this.forget(id, worn);

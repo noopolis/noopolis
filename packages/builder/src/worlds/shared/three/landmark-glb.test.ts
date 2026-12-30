@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { BoxGeometry, DataTexture, DoubleSide, FrontSide, Group, type Material, Mesh, MeshStandardMaterial } from "three";
-import { describe, it } from "vitest";
+import { describe, it, vi } from "vitest";
 import { hasLandmarkFile, loadLandmarkFile } from "#landmark-models";
 import { STATION_FLOOR_GLSL } from "./landmark-floor-glsl.ts";
-import { dressStation } from "./landmark-glb-layer.ts";
+import { dressStation, LandmarkGlbLayer, landmarkState } from "./landmark-glb-layer.ts";
 import { applyGlowShader, applyStationShader, createHbfUniforms, syncHbfUniforms, takeBakedPictures } from "./landmark-hbf-gi.ts";
 import type { SceneLighting } from "./scene-frame.ts";
 
@@ -118,5 +118,37 @@ describe("Authored landmark GLB catalog", () => {
     station.add(...panes.map((pane) => new Mesh(new BoxGeometry(), pane)));
     dressStation(new Group().add(station), { sky, interior: sky });
     assert.deepEqual(panes.map(({ side }) => side), [DoubleSide, FrontSide]);
+  });
+
+  it("releases loaded landmarks and environment targets after 12 seconds unused", () => {
+    vi.useFakeTimers();
+    try {
+      const layer = new LandmarkGlbLayer({ prepare: () => Promise.resolve(), renderer: {} as never });
+      const disposedGeo = vi.fn(), disposedMat = vi.fn(), disposedSky = vi.fn();
+      const mesh = new Mesh(new BoxGeometry(), new MeshStandardMaterial());
+      mesh.geometry.dispose = disposedGeo;
+      (mesh.material as MeshStandardMaterial).dispose = disposedMat;
+      const root = new Group();
+      root.add(mesh);
+      // Seed an already-loaded landmark and PMREM target directly to test idle release deterministically.
+      const internal = layer as unknown as {
+        loaded: Map<string, unknown>;
+        skyEnvRt: { dispose(): void } | null;
+      };
+      internal.loaded.set("test-landmark", { root, materials: [mesh.material], shadows: [], sync: () => {}, textures: [] });
+      internal.skyEnvRt = { dispose: disposedSky };
+      const lighting = { gain: [1, 1, 1] as const, glow: 0 };
+      layer.emit([], [], lighting, false);
+      vi.advanceTimersByTime(6_000);
+      assert.equal(disposedGeo.mock.calls.length, 0);
+      vi.advanceTimersByTime(7_000);
+      assert.equal(disposedGeo.mock.calls.length, 1);
+      assert.equal(disposedMat.mock.calls.length, 1);
+      assert.equal(disposedSky.mock.calls.length, 1);
+      assert.equal(landmarkState("test-landmark"), "loading");
+      layer.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

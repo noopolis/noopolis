@@ -398,3 +398,26 @@ it("warms coarse ground and block tiles at the flight destination ahead of arriv
   expect(built).toContain("ground:4,2");
   expect(built).toContain("block:4,2");
 });
+
+it("evicts idle fine tiles in automatic mode after 12 seconds even with few frames while keeping coarse coverage", () => {
+  let clock = 0;
+  const built: string[] = [];
+  const source = square([
+    level("ground", 20, 0, built, 10),
+    level("block", 20, 0, built, 10, { until: 4 }),
+    level("house", 10, 4, built, 10, { standIn: 1 }),
+  ]);
+  const tiles = new MapTiles(source, { slice: 1e9, idle: 300, now: () => clock });
+  const street = plan(10, 50, 50), city = plan(2, 50, 50);
+  for (let i = 0; i < 4; i++) { clock += 16; tiles.frame(street, 1e9, undefined, true, 1e6, true); }
+  // Return to city view and paint only 2 frames over 13 seconds (far fewer than idle=300 frames).
+  clock += 100;
+  tiles.frame(city, 1e9, undefined, false, 1e6, true);
+  const before = tiles.stats().resident;
+  clock += 13_000;
+  const after = tiles.frame(city, 1e9, undefined, false, 1e6, true);
+  expect(after.released.some(t => t.level === 2)).toBe(true);
+  expect(after.released.every(t => t.level === 2)).toBe(true);
+  expect(tiles.stats().resident).toBeLessThan(before);
+  expect(tiles.clear().some(t => t.level === 2)).toBe(false);
+});
