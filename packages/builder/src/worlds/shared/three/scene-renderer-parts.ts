@@ -20,9 +20,11 @@ export const modelLayout: VertexLayout = [["position", 3], ["color", 3]];
 
 // Lamps that came in later laid into the night light a frame.
 const LATE_LAMPS = 4;
-// Frames between the first draws of two night programs, each of which holds the card for 0.2 to 0.5 s.
-// After a jump into the night the light changes at once, and a held frame shows less than walls without their lamps.
-const WARM_GAP = 20, JUMP_GAP = 0, JUMP_GLOW = 0.5;
+// Frames between the first draws of two night programs, each of which holds the card for 0.2 to 0.5 s. A jump into the night
+// (glow) skips them: there the light changes at once, and a held frame shows less than walls without their lamps.
+const WARM_GAP = 20, JUMP_GLOW = 0.5;
+// Frames of daylight after which a lamp-lit city links its night programs, so that a jump need not wait for them.
+const DAY_FRAMES = 90;
 // Texels of the night light uploaded a frame (about 1 MB).
 export const LIGHT_BAND = 1 << 18;
 
@@ -53,6 +55,7 @@ export class NightLight {
   // Whether the night came at once (a jump, a page opened at night) and not through a dusk.
   private jumped = false;
   private dark = false;
+  private days = 0;
 
   pending(): boolean {
     const { light } = this;
@@ -94,20 +97,21 @@ export class NightLight {
     const lamps = lit && source ? this.lamps.of(source, this.jumped) : undefined;
     if (light) this.layLate(light, detailed, night);
     // The programs link while the field is still worked out: they only need to know that there will be one.
-    this.waiting = this.programs === "none" && lit && source?.lamps ? lamps ?? { texture: (this.stand ??= new Texture()), frame: [0, 0, 1, 1] } : undefined;
+    const early = !lit && detailed && !!source?.lamp && ++this.days > DAY_FRAMES;
+    this.waiting = this.programs === "none" && (lit || early) && source?.lamps ? lamps ?? { texture: (this.stand ??= new Texture()), frame: [0, 0, 1, 1] } : undefined;
     this.give(materials, this.programs === "linked" ? lamps : undefined);
   }
 
-  // Links the night programs beside the frames, once the field is there. Then each draws one triangle without a size, with
+  // Links the night programs beside the frames. Then, at dusk, each draws one triangle without a size, with
   // frames between them: the card builds the second part of a program at its first draw, for that vertex layout and target.
   // The walls take the lamps' light only after the last of them. Called when the frame is laid out.
   link(materials: SceneMaterials, backdrop: Pick<BackdropDraw, "hasTerrain" | "horizon" | "sunken" | "photoFacades">, compile: (list: readonly Material[]) => Promise<unknown>, draw: (geometry: BufferGeometry, material: Material) => void): void {
     if (this.programs === "warming" && this.light?.late && --this.wait < 0) {
-      const probe = this.probes.find(({ drawn }) => !drawn);
+      const probe = this.jumped ? undefined : this.probes.find(({ drawn }) => !drawn);
       if (probe) {
         draw(probe.ranges.range(0, 3), probe.material);
         probe.drawn = true;
-        this.wait = this.jumped ? JUMP_GAP : WARM_GAP;
+        this.wait = WARM_GAP;
       } else {
         for (const { ranges } of this.probes.splice(0)) ranges.release();
         this.programs = "linked";

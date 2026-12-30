@@ -1,7 +1,7 @@
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { RawShaderMaterial, type Texture } from "three";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { facadeDetailedFragmentShader, facadeFragmentShader } from "./facade-shader.ts";
 import { groundDetailedFragmentShader, groundFragmentShader, Surface } from "./ground-shader.ts";
 import { LampFieldTexture } from "./lamp-field-texture.ts";
@@ -170,7 +170,7 @@ describe("lamp field", () => {
     expect(pending(false, true)).toBe(false);
   });
 
-  it.each([[false, "frames apart at dusk"], [true, "at once after a jump into the night"]])("lights no wall before the night programs are linked beside the frames and have drawn once (jump %s: %s)", async (jump) => {
+  it.each([[false, "frames apart at dusk"], [true, "with the next frame after a jump into the night"]])("lights no wall before the night programs are linked beside the frames and, at dusk, have drawn once (jump %s: %s)", async (jump) => {
     const given: unknown[] = [], made = (): object => ({});
     const materials = { lightWith: (light: { lamps?: unknown } | null) => given.push(light?.lamps), model: made, facade: made, ground: made, groundSunken: made, groundTerrain: made } as unknown as SceneMaterials;
     const map: LightMap = { width: 1, height: 1, data: new Uint8Array(4), frame: [0, 0, 1, 1], floor: 0, sources: [1, 1],
@@ -198,12 +198,26 @@ describe("lamp field", () => {
       expect(drawn.length - before).toBeLessThan(2);
     }
     // The plain walls, the house walls, the merged blocks and the flat ground: this city has no sunken water, hills or photos.
-    expect(new Set(drawn).size).toBe(4);
-    for (const [i, n] of at.slice(1).entries()) expect(jump ? at[i]! + 2 - n : n - at[i]! - 10).toBeGreaterThan(0);
+    expect(new Set(drawn).size).toBe(jump ? 0 : 4);
+    for (const [i, n] of at.slice(1).entries()) expect(n - at[i]!).toBeGreaterThan(10);
     expect(frame()).toBeDefined();
     expect(asked).toBe(1);
     expect(night.pending()).toBe(false);
     night.dispose();
+  });
+
+  it("links the night programs of a lamp-lit city by day already, without a lamp on any wall, and never for an old city", () => {
+    for (const lamp of [[1, 0.8, 0.5] as const, undefined]) {
+      const given: unknown[] = [], made = (): object => ({});
+      const materials = { lightWith: (light: { lamps?: unknown } | null) => given.push(light?.lamps), model: made, facade: made, ground: made, groundSunken: made, groundTerrain: made } as unknown as SceneMaterials;
+      const map: LightMap = { width: 1, height: 1, data: new Uint8Array(4), frame: [0, 0, 1, 1], floor: 0, sources: [1, 1], ...(lamp && { lamp }),
+        lamps: { all: () => { throw Error("the field waits for the night"); }, more: () => undefined, later: () => [], lay: () => [] } };
+      const night = new NightLight(), link = vi.fn(() => Promise.resolve()), draw = vi.fn();
+      for (let i = 0; i < 400; i++) { night.apply(materials, map, true, false, 0); night.link(materials, {}, link, draw); expect(given.at(-1)).toBeUndefined(); expect(night.pending() && i > 5).toBe(false); }
+      expect(link).toHaveBeenCalledTimes(lamp ? 1 : 0);
+      expect(draw).not.toHaveBeenCalled();
+      night.dispose();
+    }
   });
 
   it("lights a wall without windows as the fronts beside it", () => {
