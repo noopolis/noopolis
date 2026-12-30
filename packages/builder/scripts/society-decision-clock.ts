@@ -1,5 +1,7 @@
 import type { WakeTiming } from "@noopolis/model";
 import { hash, type AgentMindSpec } from "./society-bodies.ts";
+import { walkingSecondsLeft } from "./society-home-rooms.ts";
+import { physicalTurn } from "./society-turn-evidence.ts";
 import { reactionSeconds } from "./society-wake-policy.ts";
 import type { World, WorldEntry } from "./society-world.ts";
 
@@ -10,6 +12,7 @@ type Schedule = Exclude<WakeTiming["source"], "signal">;
 export function decisionClock() {
   const scheduled = new Map<string, { source: Schedule; due: number; delaySec: number }>();
   const reconsidered = new Map<string, string>();
+  const paused = new Set<string>();
   const selections = new Map<string, { at: number; timing: WakeTiming }>();
 
   function schedule(id: string, now: number, delaySec: number, source: Schedule = "routine") {
@@ -21,6 +24,8 @@ export function decisionClock() {
     if (signalReadySec !== undefined) {
       selections.set(id, { at, timing: { source: "signal", lateSec: now - signalReadySec } });
     } else if (next) {
+      if (next.source === "pause") paused.add(id);
+      else paused.delete(id);
       selections.set(id, { at, timing: { source: next.source, delaySec: next.delaySec, lateSec: now - next.due } });
     }
   }
@@ -46,10 +51,31 @@ export function decisionClock() {
     schedule(id, now, seconds, "visitor");
   }
 
+  /** Give an idle resident one chance to return to their own plans after
+   * speaking or listening. Further chatter cannot renew it until they do
+   * something physical or reach their next ordinary decision. */
+  function pause(world: World, spec: AgentMindSpec, now: number, own: readonly WorldEntry[], listened: boolean) {
+    const { id } = spec;
+    if (physicalTurn(own) || own.some(e => e.kind === "dress" || e.kind === "balance")) { paused.delete(id); return false; }
+    const place = world.placeOf(id), me = world.of(id);
+    if (paused.has(id) || spec.stationary || place?.kind !== "home" || place.id !== spec.home || me.outside
+      || me.spot === "doorway" || me.waitingFor || me.clockWait || me.stopWait || world.onLine(id)
+      || walkingSecondsLeft(world, id) || world.activeTasks.has(id) || world.sleeping(id)) return false;
+    const waits = own.filter(e => e.kind === "wait" && e.agent === id);
+    const said = me.said.at(-1);
+    const spoke = said?.place === place.id && said.untilSec !== undefined
+      && own.some(e => e.kind === "say" && e.agent === id && e.line === said.line);
+    if (waits.length ? (!listened || spoke || waits.some(e => e.for)) : !spoke) return false;
+    const delay = Math.max(0, (said?.untilSec ?? 0) - now) + 12 + hash(id + "/pause/" + now) % 9;
+    schedule(id, now, delay, "pause");
+    return true;
+  }
+
   /** A customer who paused without choosing a duration may notice another
    * person at the same counter. Offer one decision per receipt, even if an
    * earlier interruption wins. Neither the action nor a departure is scripted. */
-  function afterTurn(world: World, spec: AgentMindSpec | undefined, at: number, now: number, own: readonly WorldEntry[]) {
+  function afterTurn(world: World, spec: AgentMindSpec | undefined, at: number, now: number, own: readonly WorldEntry[], listened = false) {
+    if (spec && pause(world, spec, now, own, listened)) return true;
     visitor(world, spec, at, now, own);
     if (!spec || spec.stationary || !own.some(e => e.kind === "wait" && e.agent === spec.id)
       || own.some(e => (e.kind === "wait" && e.for) || ["go", "leave", "board", "spot", "phone-draft", "pick", "bank"].includes(e.kind))) return false;
@@ -68,7 +94,7 @@ export function decisionClock() {
   }
 
   return { schedule, afterTurn, select, timing, due: (id: string) => scheduled.get(id)?.due,
-    forget(id: string) { scheduled.delete(id); selections.delete(id); },
-    reset() { scheduled.clear(); selections.clear(); reconsidered.clear(); },
+    forget(id: string) { scheduled.delete(id); selections.delete(id); paused.delete(id); },
+    reset() { scheduled.clear(); selections.clear(); reconsidered.clear(); paused.clear(); },
   };
 }

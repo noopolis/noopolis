@@ -341,10 +341,10 @@ export function createAutonomy(options: AutonomyOptions) {
   };
 
   const record = turnRecorder(noteOutcome, wake, nowSec, id => !!tasks.current(id) || view.where(id).moving);
-  const recordTurn = (id: string, at: number, own: readonly WorldEntry[], waitingFor?: string) => {
+  const recordTurn = (id: string, at: number, own: readonly WorldEntry[], waitingFor?: string, listened = false) => {
     signals.settled(id, own, nowSec(at), waitingFor);
     record(id, at, own, waitingFor);
-    if (clock.afterTurn(world, agents.find(a => a.id === id), at, nowSec(at), own)) quietUntilSec.delete(id);
+    if (clock.afterTurn(world, agents.find(a => a.id === id), at, nowSec(at), own, listened)) quietUntilSec.delete(id);
   };
   return { wake, tasks, startTask, advanceTasks, selectWakes, wakeTiming: clock.timing, noteOutcome, recordTurn, enrichWake, formatDeltaWake };
 }

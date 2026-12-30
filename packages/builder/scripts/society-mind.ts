@@ -263,7 +263,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       const parts = wakeParts(world.wakeInput(spec.id, { reach: reach.map((n) => networkName(n) + (n.how === "item" ? " (" + (n.item ?? "phone") + ")" : "")), ...news }));
       me.notes = [];
       const { componentLines, coalaMemories } = await cognition.prepareWake(spec, {
-        sleepText: sleepBridge.describe(spec.id), healthText, ...sensedSituation(parts, world, spec, view),
+        sleepText: sleepBridge.describe(spec.id), healthText, ...sensedSituation(parts, world, spec, view, autonomy.wakeTiming(spec.id, at)?.source === "pause"),
       });
       const presented = await autonomy.enrichWake(spec, parts, cast(spec.id), healthText, componentLines, coalaMemories, news.phoneLines);
       const ask = autonomy.formatDeltaWake(spec, parts, healthText, roomWindow(options.models[spec.id]));
@@ -274,7 +274,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       const beforeRecord = world.record.length;
       const reply = (await open.loop.wake({ id: open.wake.current, kind: "schedule", text: ask })).text.trim();
       const recent = world.record.slice(beforeRecord).filter((entry) => entry.agent === spec.id);
-      autonomy.recordTurn(spec.id, at, recent, me.waitingFor);
+      autonomy.recordTurn(spec.id, at, recent, me.waitingFor, presented.length > 0);
       const choice = decided.get(spec.id) ?? { kind: "wait", text: reply || "stays put", reason: "its own decision" };
       world.log("decided", { agent: spec.id, beat: at, text: choice.text, outcome: turnOutcome(recent, reply),
         ...(recent.some(e => e.kind === "reconsider") && { reconsidered: true }) });

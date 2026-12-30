@@ -7,7 +7,7 @@ export function observedTiming(value: unknown): { timing?: WakeTiming } {
   if (!value || typeof value !== "object" || !("source" in value) || !("lateSec" in value) || !seconds(value.lateSec)) return {};
   const { source, lateSec } = value;
   if (source === "signal") return { timing: { source, lateSec } };
-  if ((source === "initial" || source === "routine" || source === "waiting" || source === "visitor" || source === "checkout") && "delaySec" in value && seconds(value.delaySec))
+  if ((source === "initial" || source === "routine" || source === "waiting" || source === "visitor" || source === "checkout" || source === "pause") && "delaySec" in value && seconds(value.delaySec))
     return { timing: { source, lateSec, delaySec: value.delaySec } };
   return {};
 }

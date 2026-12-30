@@ -52,3 +52,9 @@ it("keeps the checkout schedule separate from room contention and rejects malfor
     expect(gaps(sample([pause], { ...cause, delaySec }))[0]?.source).toBe("unknown");
   }
 });
+
+it("requires a recorded nonnegative delay for the return after conversation", () => {
+  const cause = { source: "pause", delaySec: 19, lateSec: 222 };
+  expect(gaps(sample([pause], cause))).toMatchObject([{ ...cause, seconds: 241 }]);
+  expect(gaps(sample([pause], { ...cause, delaySec: -1 }))[0]?.source).toBe("unknown");
+});

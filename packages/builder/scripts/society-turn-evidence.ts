@@ -36,6 +36,11 @@ const EFFECTS: Record<Verb, readonly string[]> = {
 // Asynchronous completion belongs to the earlier choice to type.
 const currentAction = (e: WorldEntry) => e.kind !== "phone" || !e.composed;
 
+const acts = new Set(["go", "leave", "board", "used", "hand", "leave-item", "return-item", "take", "phone-draft", "phone", "post", "bank", "pick", "spot"]);
+export function physicalTurn(own: readonly WorldEntry[]) {
+  return own.some(e => currentAction(e) && acts.has(e.kind));
+}
+
 /** Context logs (health, cognition, notifications) are never proof that a tool succeeded. */
 export function outcomeOf(verb: Verb, ownEvents: readonly WorldEntry[], readStatus?: string) {
   if (verb === "read") return readStatus === "content" || readStatus === "empty";
@@ -86,12 +91,17 @@ export function groundedSituation(parts: WakeParts, world: World, spec: AgentMin
 }
 
 /** The same information must reach deliberation and the following decision. */
-export function sensedSituation(parts: WakeParts, world: World, spec: AgentMindSpec, view: WorldView) {
+export function sensedSituation(parts: WakeParts, world: World, spec: AgentMindSpec, view: WorldView, pause = false) {
+  const { selected } = audibleFor(world, spec.id, view.minute);
+  const moment = pause && !selected.length && !world.speech.inProgress(spec.id).length
+    ? "A moment to yourself. You can follow through on a plan, do something else or enjoy the quiet." : "";
+  const situation = groundedSituation(parts, world, spec, view);
+  if (moment) parts.news.push(moment);
   return {
     presentNames: parts.people.map(p => p.split(" @")[0] ?? p),
-    heardLines: audibleFor(world, spec.id, view.minute).selected.map(e => (e.speaker ?? e.who) + ": " + e.text + addressCue(e)),
+    heardLines: selected.map(e => (e.speaker ?? e.who) + ": " + e.text + addressCue(e)),
     holding: parts.holding, shopNotes: parts.things.filter(t => /reserved|behind till/i.test(t)),
-    situation: groundedSituation(parts, world, spec, view),
+    situation: moment ? situation + " " + moment : situation,
   };
 }
 
@@ -123,9 +133,8 @@ export function turnRecorder(
 ) {
   const blockedAt = new Map<string, { verb: string; at: number }[]>();
   const physical = new Set(["use", "take", "hand", "go", "leave"]);
-  const acts = new Set(["go", "leave", "board", "used", "hand", "leave-item", "return-item", "take", "phone-draft", "phone", "post", "bank", "pick", "spot"]);
   return (id: string, at: number, own: readonly WorldEntry[], waitingFor?: string) => {
-    note(id, at, own.some(e => e.kind === "say"), own.some(e => currentAction(e) && acts.has(e.kind)), waitingFor);
+    note(id, at, own.some(e => e.kind === "say"), physicalTurn(own), waitingFor);
     const last = own.findLast(e => e.kind === "verb" && (physical.has(String(e.verb)) || (e.verb === "wait" && e.ok === true)));
     if (last?.ok !== false || waitingFor || occupied(id) || /^You are already|^You wait/u.test(String(last.result))) return;
     const now = seconds(at), verb = String(last.verb);
