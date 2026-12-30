@@ -10,7 +10,11 @@ const person = (id: string, name: string): Person => ({ id, name, role: "", stor
 const s: Society = {
   id: "mirror", name: "Flat", description: "", projectType: "society", relations: [],
   teams: [{ ...teamFields("barrio", "Barrio"), groupType: "Circle" }, { ...teamFields("flat", "The flat", "barrio"), groupType: "Household" }],
-  people: [person("mara", "Mara"), person("julian", "Julián")],
+  // A laptop gives Mara the worker routine with an evening phone picture to show Julián.
+  people: [{ ...person("mara", "Mara"), items: [
+    { id: "mara-phone", kind: "tool", label: "phone", count: 1 },
+    { id: "mara-laptop", kind: "tool", label: "laptop", count: 1 },
+  ] }, person("julian", "Julián")],
 };
 
 test("the tab draws the very screen the phone in the hand is painted from, view by view", () => {

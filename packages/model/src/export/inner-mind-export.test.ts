@@ -133,11 +133,13 @@ describe("nested Jungian Spawnfile export", () => {
       { id: "julian-mind", ref: "./teams/julian-mind" },
     ]);
 
-    // Multi-team person (nico): primary team (home-nico) nests nico-mind; secondary team (dia-market) keeps direct nico ref cleanly.
+    // Nico's workplace and home share a single mind. Only Nico represents it to either team.
     const nicoHome = yamlAt<ParsedTeam>(browser, "teams/almagro/teams/home-nico/Spawnfile");
     assert.deepEqual(nicoHome.members, [{ id: "nico-mind", ref: "./teams/nico-mind" }]);
     const dia = yamlAt<ParsedTeam>(browser, "teams/almagro/teams/dia-market/Spawnfile");
-    assert.deepEqual(dia.members, [{ id: "nico", ref: "../../../../agents/nico" }]);
+    assert.deepEqual(dia.members, [{ id: "nico-mind", ref: "../home-nico/teams/nico-mind" }]);
+    const nicoMind = yamlAt<ParsedTeam>(browser, "teams/almagro/teams/home-nico/teams/nico-mind/Spawnfile");
+    assert.deepEqual(nicoMind.external, ["nico"]);
 
     // Nested mara-mind manifest: hierarchical, lead mara, external [mara], private council room, life bank + Shadow-only vault.
     const maraMind = yamlAt<ParsedTeam>(browser, "teams/almagro/teams/home-mara-julian/teams/mara-mind/Spawnfile");

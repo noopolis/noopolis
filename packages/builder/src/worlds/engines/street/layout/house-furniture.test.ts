@@ -72,8 +72,11 @@ test("just before breakfast in the Almagro flat, Mara opens the fridge while Jul
   const home = city.places.get("home-mara-julian")!;
   const locate = streetLocator(city, project, streetNavigation(city, project).resolve);
   const floor = floorInWorld(home.building, home.floor), start = householdMeals(project).get(home.id)!.breakfast.start;
+  // The worker reads before fetching breakfast ingredients during the final two minutes.
+  assert.deepEqual(home.members.map(p => locate.housePhase(home.id, start - 5, p.id)), ["read", "stove"]);
+  assert.deepEqual(home.members.map(p => locate.housePhase(home.id, start - 2, p.id)), ["fridge", "stove"]);
   const used = home.members.map((person) => {
-    const spot = locate.houseSpot(home.id, person.id, start - 5);
+    const spot = locate.houseSpot(home.id, person.id, start - 2);
     assert.equal(spot?.posture, "working");
     // A hob is named by its place along the counter, which the kitchen's width sets.
     return [...fixturesInUse(floor.fixtures ?? [], [{ at: spot!.at, walking: false }])].map((id) => id.split(":")[1]!.replace(/\/\d+$/u, ""));

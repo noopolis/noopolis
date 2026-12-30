@@ -10,7 +10,11 @@ const person = (id: string, name: string): Person =>
 const flat = (): Society => ({
   id: "phones", name: "Flat", description: "", projectType: "society", relations: [{ id: "r", from: "mara", to: "julian", type: "Is partnered with", note: "" }],
   teams: [{ ...teamFields("barrio", "Barrio"), groupType: "Circle" }, { ...teamFields("flat", "The flat", "barrio"), groupType: "Household" }],
-  people: [person("mara", "Mara"), person("julian", "Julián")],
+  // A laptop gives Mara the worker routine with an evening phone picture to show Julián.
+  people: [{ ...person("mara", "Mara"), items: [
+    { id: "mara-phone", kind: "tool", label: "phone", count: 1 },
+    { id: "mara-laptop", kind: "tool", label: "laptop", count: 1 },
+  ] }, person("julian", "Julián")],
 });
 const motion = { tick: 0, idle: 0, reducedMotion: false, speech: new Map(), face: () => "neutral" as const };
 
