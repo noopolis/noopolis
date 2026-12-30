@@ -5,6 +5,7 @@ import { loadPeopleFile } from "#library-people";
 import type { AxisView } from "../axis-camera.ts";
 import { makeDepthMaterial, type ShadowCaster } from "../sun-shadow-pass.ts";
 import { fileOf, nearChild } from "./child.ts";
+import { isCovered } from "./choice.ts";
 import type { Shown } from "./figure.ts";
 import type { Choice, Figure } from "./frame.ts";
 import { readNear, type NearBody } from "./pack.ts";
@@ -113,16 +114,60 @@ export class NearPeople {
 
 const readers = new WeakMap<import("three").WebGLRenderer, { reader: PictureReader; refs: number }>();
 
+export interface ResidentMetrics {
+  readonly eyeX: number; readonly eyeY: number; readonly eyeZ: number;
+  readonly eyeRx: number; readonly eyeRy: number;
+  readonly neckY: number;
+  readonly skullY: number; readonly skullZ: number; readonly skullR: number;
+  readonly ratio: number; readonly ankleX: number;
+  readonly child: boolean; readonly hatted: boolean;
+}
+
+export function measureResident(id: string, body: NearBody, tall: boolean): ResidentMetrics {
+  const [low, reach] = body.span, { places, joints } = body, child = fileOf(id) !== id;
+  let eyeX = 0, eyeY = 0, eyeZ = 0, eyeN = 0, eyeMinX = 9, eyeMaxX = -9, eyeMinY = 9, eyeMaxY = -9;
+  let neckY = 9, footX = 0, footN = 0;
+  for (let i = 0; i < places.length; i += 4) {
+    const x = places[i]! / 65535 * reach + low, y = places[i + 1]! / 65535 * reach + low, z = places[i + 2]! / 65535 * reach + low;
+    const j0 = joints[i]!, j1 = joints[i + 1]!, bone = j0 & 127;
+    if (places[i + 3]! > 32767) {
+      const ax = Math.abs(x);
+      eyeX += ax; eyeY += y; eyeZ += z; eyeN++;
+      if (ax < eyeMinX) eyeMinX = ax; if (ax > eyeMaxX) eyeMaxX = ax;
+      if (y < eyeMinY) eyeMinY = y; if (y > eyeMaxY) eyeMaxY = y;
+    }
+    if (j1 > 127 && j0 <= 127) continue;
+    if (bone === 54 && y < neckY) neckY = y;
+    if (bone === 61) { footX += Math.abs(x); footN++; }
+  }
+  const ex = eyeN ? eyeX / eyeN : .032, ey = eyeN ? eyeY / eyeN : (tall ? 1.645 : 1.556), ez = eyeN ? eyeZ / eyeN : (tall ? .1 : .079);
+  const ny = neckY < 8 ? neckY : (tall ? 1.499 : 1.429);
+  const ratio = Math.max(.9, Math.min(1.08, ny / (tall ? 1.499 : 1.429)));
+  return {
+    eyeX: ex, eyeY: ey, eyeZ: ez,
+    eyeRx: eyeN ? Math.max(.027, (eyeMaxX - eyeMinX) * .8) : .027,
+    eyeRy: eyeN ? Math.max(.018, (eyeMaxY - eyeMinY) * .54) : .018,
+    neckY: ny,
+    skullY: ey + (child ? .012 : .011), skullZ: ez - (child ? .075 : .066),
+    skullR: (child ? .112 : tall ? .097 : .09) * (child ? 1 : ratio),
+    ratio, ankleX: footN ? footX / footN : (tall ? .195 : .168),
+    child, hatted: isCovered(fileOf(id)),
+  };
+}
+
 // A named person at home already has a skeleton pose. Only their individual file is needed.
-export async function residentBody(id: string, uniforms: Record<string, IUniform>, renderer: import("three").WebGLRenderer) {
-  const bytes = await loadPeopleFile(id);
+export async function residentBody(id: string, uniforms: Record<string, IUniform>, renderer: import("three").WebGLRenderer,
+  joints?: readonly string[], tall?: boolean) {
+  const bytes = await loadPeopleFile(fileOf(id));
   if (!bytes) return;
-  const data = await readNear(bytes);
+  const raw = await readNear(bytes);
+  const data = joints ? nearChild(id, raw, joints) : raw;
+  const metrics = measureResident(id, data, tall ?? false);
   let shared = readers.get(renderer);
   if (!shared) readers.set(renderer, shared = { reader: pictureReader(renderer), refs: 0 });
   shared.refs++;
   const body = new Body(data, uniforms, shared.reader);
-  return { rows: body.rows, ready: () => body.ready(), bytes: () => body.bytes(),
+  return { rows: body.rows, metrics, ready: () => body.ready(), bytes: () => body.bytes(),
     dispose() {
       body.dispose();
       if (!--shared.refs) { shared.reader.dispose(); readers.delete(renderer); }

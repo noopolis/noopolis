@@ -38,7 +38,8 @@ const hueOf = (made: Triple): Triple => each((i) => made[i] / luma(made));
 
 // Who wears something over the hair, or none: only for those who do in the simulation.
 const headwear: Readonly<Record<string, string>> = { "scarf-olive": "headscarf", "beanie-check": "beanie", "denim-shirt": "cap" };
-const covered = (id: string): boolean => id in headwear || id.startsWith("worker") || id === "hoodie-grey" || id === "windbreaker";
+export const isCovered = (id: string): boolean => id in headwear || id.startsWith("worker") || id === "hoodie-grey" || id === "windbreaker";
+const covered = isCovered;
 const bald = new Set(["elder-tie"]);
 const long = new Set(["berlin-w-f14", "berlin-f04", "berlin-f01", "jumper-white"]);
 

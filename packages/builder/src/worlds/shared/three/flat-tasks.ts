@@ -6,6 +6,7 @@ import { atCounter, cooking, taskAt, washing } from "./flat-hands.ts";
 import { isFlatResident } from "./flat-people.ts";
 import { handProp } from "./flat-props.ts";
 import type { ResidentDraw } from "./flat-rig.ts";
+import type { HomeResident } from "./library/split.ts";
 import { tendBed } from "./linen-hands.ts";
 import { tuckedSleepingRobot } from "./robot-body-sleep.ts";
 import { Tools } from "./flat-utensils.ts";
@@ -18,9 +19,11 @@ export class FlatTasks {
   private readonly working = new Map<string, Work>();
   private readonly tools = new Map<PlacedFixture, Tools>();
 
-  update(flat: OpenFlat, traffic: readonly BodyTraffic[], posed: readonly TrafficItem[], seconds: number): readonly TrafficItem[] {
+  update(flat: OpenFlat, traffic: readonly BodyTraffic[], posed: readonly TrafficItem[], seconds: number,
+    roster?: ReadonlyMap<string, HomeResident>): readonly TrafficItem[] {
     this.working.clear();
     this.tending.clear();
+    const peopled = !!(flat.lockdown || flat.residents);
     if (flat.lockdown) for (const item of traffic) {
       const body = item.body, name = taskAt(body?.rest);
       if (!name || !body?.id) continue;
@@ -35,7 +38,7 @@ export class FlatTasks {
     for (const state of flat.beds) for (const b of state.plan.berths) berths.set(b.id, b.scale);
     const sleepers = new Map<string, NonNullable<NonNullable<BodyTraffic["body"]>["bed"]>>();
     for (const t of traffic) if (t.body?.id && t.body.bed) sleepers.set(t.body.id, t.body.bed);
-    if (!flat.lockdown && !this.working.size && !linen.length && !sleepers.size) return posed;
+    if (!peopled && !this.working.size && !linen.length && !sleepers.size) return posed;
     const items: TrafficItem[] = [];
     const tucked = new Map<string, Float32Array>();
     for (const item of posed as readonly (TrafficItem & { id?: string })[]) {
@@ -48,7 +51,7 @@ export class FlatTasks {
         items.push({ ...item, at: first.at, turn: first.turn, pose: first.pose, character: first.character });
       } else if (!work) {
         const resident = !!item.character && (!item.character.character || isFlatResident(item.character.character));
-        if (sleep && id && !(flat.lockdown && resident)) {
+        if (sleep && id && !(peopled && resident)) {
           const skin = item.character ? { rest: item.character.rest, measures: item.character.measures } : item.mesh.skin;
           if (skin) {
             let pose = tucked.get(id);
@@ -71,7 +74,7 @@ export class FlatTasks {
       } else if (!work.wearing) items.push(item);
     }
     const keeper = flat.beds[0]?.plan.keeper;
-    if (!flat.lockdown || !keeper) return items;
+    if (!peopled || !keeper) return items;
     const unit = roomMetre(flat);
     const floor = keeper.at[1] - keeper.cover.height;
     return items.map(item => {
@@ -80,18 +83,20 @@ export class FlatTasks {
       const id = draw?.id ?? (item as { id?: string }).id;
       const body = id ? traffic.find(t => t.body?.id === id)?.body : undefined;
       if (!draw) {
-        if (!body?.bed) return item;
+        if (!flat.lockdown || !body?.bed) return item;
         const lift = (mattressTop * unit - body.bed.cover.height) * (1 - body.bed.exit);
         return { ...item, at: [item.at[0]!, item.at[1]! + lift, item.at[2]!] };
       }
-      const fitted: ResidentDraw = { ...draw, metre: unit / item.scale, prop: handProp(body?.rest) };
+      const fitted: ResidentDraw = { ...draw, metre: unit / item.scale, fittedSeat: !!flat.lockdown, ...(flat.lockdown && { prop: handProp(body?.rest) }) };
       if (draw.surfaces) fitted.surfaces = { ...draw.surfaces, floor: (floor - item.at[1]!) / item.scale };
       if (body?.bed) {
-        const lift = (mattressTop * unit - body.bed.cover.height) * (1 - body.bed.exit);
+        const lift = flat.lockdown ? (mattressTop * unit - body.bed.cover.height) * (1 - body.bed.exit) : 0;
         const resident = !draw.character || isFlatResident(draw.character);
+        const ownBed = flat.beds.find(s => s.plan.berths.some(b => b.id === id))?.plan.keeper ?? keeper;
+        const bodyScale = id ? roster?.get(id)?.choice.size ?? 1 : 1;
         // Undo the sleeping pose's hip offset in actor units for FlatPeople. Other sleepers
         // share the raised mattress height without shifting along the headboard.
-        const up = resident ? (.45 * item.scale - .064 * linenFrame(keeper).unit - .483 * unit) * (1 - body.bed.exit) : 0;
+        const up = resident ? (.45 * item.scale - .064 * linenFrame(ownBed).unit - .483 * unit * bodyScale) * (1 - body.bed.exit) : 0;
         return { ...item, at: [item.at[0]! + up * item.turn[0]!, item.at[1]! + lift, item.at[2]! + up * item.turn[1]!], character: fitted };
       }
       return { ...item, character: fitted };

@@ -7,10 +7,15 @@ export const modernHome = (project: Society): boolean =>
   ["buenos-aires-almagro", "berlin", "amsterdam", "paris", "tokyo", "new-york"].includes(project.worldLayout ?? "");
 
 const couple = ["almagro/mara", "almagro/julian"] as const;
+const pilotHomes = new Set(["home-becker", "home-hoffmann", "home-yilmaz"]);
 
 // Bind to the assigned characters, never a project id, a display name or an order.
 export const coupleFlat = (project: Society): boolean =>
   couple.every(character => project.people.some(person => person.character === character));
+
+// Bind to layout and building place, never a project id, display name or order.
+export const pilotHome = (project: Society, cutId?: string): boolean =>
+  project.worldLayout === "berlin" && !!cutId && pilotHomes.has(cutId);
 
 function inRange(cut: StreetCut, camera: SceneCamera, lockdown: boolean, check: (m: number) => boolean): boolean {
   const eye = camera.perspective?.eye, beds = cut.inside?.beds;

@@ -7,8 +7,22 @@ import type { BodyTraffic, RobotBody } from "../body-parts.ts";
 import type { SeatedRider } from "../robot-body-render.ts";
 import type { CityMesh, SeatedBody } from "../city-mesh.ts";
 import type { LiveLooks } from "../../../core/index.ts";
+import { personOf } from "../look-person-traits.ts";
+import { choose, skinOf } from "./choice.ts";
 import { loadedPeople } from "./gate.ts";
-import type { Act, Figure, Library, Ride } from "./frame.ts";
+import type { Act, Choice, Figure, Library, Ride } from "./frame.ts";
+import type { LibraryPerson, Triple } from "./pack.ts";
+
+export interface HomeResident {
+  readonly id: string;
+  readonly choice: Choice;
+  readonly child: boolean;
+  readonly skin: Triple;
+  readonly hair: Triple;
+}
+
+const linear = (v: number): number => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+const linearRgb = (packed: number): Triple => [linear((packed >> 16 & 255) / 255), linear((packed >> 8 & 255) / 255), linear((packed & 255) / 255)];
 
 /** The seat of the library's sitting motion, metres over its floor. */
 const SEAT = .45;
@@ -76,10 +90,19 @@ function named(f: Figure, looks: LiveLooks | undefined, dress?: Dress): Figure {
 }
 
 /** The figures of a frame's traffic, and the traffic without them. */
-export function splitFigures(traffic: readonly (BodyTraffic & { readonly model?: string })[] | undefined, unit: number, looks?: LiveLooks, eye?: readonly number[], glow = 0, dress?: Dress): { rest: BodyTraffic[]; figures: Figure[] } {
+export function splitFigures(traffic: readonly (BodyTraffic & { readonly model?: string })[] | undefined, unit: number, looks?: LiveLooks, eye?: readonly number[], glow = 0, dress?: Dress, homePersons?: readonly LibraryPerson[]): { rest: BodyTraffic[]; figures: Figure[]; home?: ReadonlyMap<string, HomeResident> } {
   const rest: BodyTraffic[] = [], figures: Figure[] = [];
+  const home = homePersons ? new Map<string, HomeResident>() : undefined;
   for (const item of traffic ?? []) {
     const { body, riders } = item;
+    if (home && body && !dress && item.indoors && ((item.roomLight ?? 0) & INDOORS) && body.id && !body.id.includes(".") && body.look?.look === "person" && !looks?.character?.(body.id)) {
+      const child = !!(body.look.child || looks?.child?.(body.id)), profile = looks?.profile?.(body.id);
+      const choice = choose(body.id, homePersons!, profile, undefined, child);
+      const born = personOf(body.id, child, profile);
+      home.set(body.id, { id: body.id, choice, child, skin: skinOf(born.palette[0]!), hair: linearRgb(born.palette[1]!) });
+      rest.push(item);
+      continue;
+    }
     const ride = item.model === undefined ? undefined : rides[item.model];
     if (body && body.posture !== "riding" && !(item.indoors && body.look?.child) && dresses(body, body.id, looks, dress) && item.standsOn === undefined && !((item.roomLight ?? 0) & 1)) {
       // A named agent melts into the mark of the map: past the middle of it only the mark is left.
@@ -110,7 +133,7 @@ export function splitFigures(traffic: readonly (BodyTraffic & { readonly model?:
     rest.push(vehicle);
     if (cyclist) loadedPeople()?.pedals(vehicle, cyclist, rest, eye, glow);
   }
-  return { rest, figures };
+  return home ? { rest, figures, home } : { rest, figures };
 }
 
 /** What a frame opens of a building: its floors, and the furnished bodies in them that are not drawn. */
@@ -119,9 +142,9 @@ interface Opened { layers: readonly { mesh: CityMesh; alpha: number; first?: num
 const sits = (body: SeatedBody, looks: LiveLooks): boolean => !looks.child?.(body.id) && body.posture !== "sleeping" && looks(body.id) === "person" && !looks.character?.(body.id);
 
 /** The people who sit, work or stand in the open floors, and those floors without them. */
-export function roomFigures<O extends Opened>(overlay: O | undefined, looks: LiveLooks | undefined, dress?: Dress): { overlay: O | undefined; figures: Figure[] } {
+export function roomFigures<O extends Opened>(overlay: O | undefined, looks: LiveLooks | undefined, dress?: Dress, skip = false): { overlay: O | undefined; figures: Figure[] } {
   const figures: Figure[] = [];
-  if (!looks || !overlay?.layers.some((l) => l.mesh.robotBodies.length)) return { overlay, figures };
+  if (skip || !looks || !overlay?.layers.some((l) => l.mesh.robotBodies.length)) return { overlay, figures };
   const layers = overlay.layers.map((layer) => {
     const { mesh, alpha, first = 0, end = Infinity } = layer, before = layer.hidden ?? overlay.hidden, gone = new Set(before);
     for (const body of mesh.robotBodies) {

@@ -177,3 +177,44 @@ test("when either near body cannot load, the old linen and old bodies stay witho
   vi.restoreAllMocks();
   setRenderLook("current");
 });
+
+test("Berlin pilot residents load their own library bodies on demand and release every body when leaving the home", async () => {
+  setRenderLook("detailed");
+  const ready = new Set<string>(), released = new Set<string>();
+  const load = vi.mocked(loadResidentBody);
+  load.mockReset();
+  load.mockImplementation(async file => ({
+    ready: () => ready.has(file), rows: { mesh: new Mesh() }, dispose: () => released.add(file),
+    metrics: { eyeX: .03, eyeY: 1.64, eyeZ: .09, eyeRx: .027, eyeRy: .018, neckY: 1.5, skullY: 1.65, skullZ: .02, skullR: .097, ratio: 1, ankleX: .19, child: false, hatted: false },
+  } as unknown as NonNullable<Awaited<ReturnType<typeof loadResidentBody>>>));
+  const solo: PlacedBed = { id: "jonas", at: [0, .31, .32], heading: 0, scale: .77,
+    cover: { id: "jonas", edge: 1, length: 1.81, width: 1.35, height: .31, offset: .32 } };
+  const soloPlan = { keeper: solo, berths: [solo], start: 452, replace: 562, habit: "make" as const };
+  const flat: OpenFlat = { beds: [linenAt(soloPlan, 180)], fixtures: [], near: true, lockdown: false, residents: true };
+  const roster = new Map([["jonas", {
+    id: "jonas", child: true, skin: [.74, .56, .45], hair: [.32, .22, .14],
+    choice: { person: { id: "blazer-jeans-child", sex: "m", kind: "c" }, size: 1.1, inks: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+  } as never]]);
+  const layer = new FlatLayer(), base = new RawShaderMaterial(), objects: Object3D[] = [];
+  const step = (r = roster) => layer.prepare(flat, [], { pending: false }, 0, r, []);
+  try {
+    await vi.waitFor(() => assert.ok(step()));
+    const room = step()!;
+    room.emit(objects, base, {} as WebGLRenderer);
+    assert.deepEqual(load.mock.calls.map(args => args[0]), ["blazer-jeans-child"]);
+    assert.equal(room.ready, false);
+    ready.add("blazer-jeans-child");
+    await vi.waitFor(() => assert.ok(step()?.ready));
+    // Floor change removes Jonas from roster -> immediate dispose of resident body.
+    step(new Map());
+    room.emit(objects, base, {} as WebGLRenderer);
+    assert.ok(released.has("blazer-jeans-child"), "removed resident body disposed immediately");
+    // Re-entering loads again and disposing layer releases everything.
+    released.clear();
+    step(roster);
+    room.emit(objects, base, {} as WebGLRenderer);
+    await vi.waitFor(() => assert.ok(step()?.ready));
+    layer.dispose();
+    assert.ok(released.has("blazer-jeans-child"), "closing home releases resident GPU resources");
+  } finally { layer.dispose(); base.dispose(); vi.restoreAllMocks(); setRenderLook("current"); }
+});

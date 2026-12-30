@@ -3,6 +3,7 @@ import type { OpenFlat } from "../layout/index.ts";
 import type { BodyTraffic } from "./body-parts.ts";
 import { leftCover } from "./bed-cover.ts";
 import type { FlatRoom } from "./flat-room.ts";
+import type { HomeResident } from "./library/split.ts";
 import type { TrafficItem } from "./scene-input.ts";
 
 /** Distance to the open room in metres. Only this gate asks for its close surfaces and fittings. */
@@ -35,7 +36,8 @@ export class FlatLayer {
   outgoing: TrafficItem[] = [];
   pending = false;
 
-  prepare(flat: OpenFlat | undefined, traffic: readonly BodyTraffic[] | undefined, bodies: Parts, seconds: number): FlatRoom | undefined {
+  prepare(flat: OpenFlat | undefined, traffic: readonly BodyTraffic[] | undefined, bodies: Parts, seconds: number,
+    roster?: ReadonlyMap<string, HomeResident>, joints?: readonly string[]): FlatRoom | undefined {
     this.hidden.clear();
     this.outgoing = [];
     this.pending = false;
@@ -63,7 +65,7 @@ export class FlatLayer {
     const live = !!room && (want || room.fade.near.value > 0 || room.fade.active);
     let share = 0;
     if (live) {
-      room.prepare(flat);
+      room.prepare(flat, roster, joints);
       const ready = room.ready;
       if (!ready && !room.people.failed) this.pending = true;
       share = room.fade.request(flat.near && ready, now);
@@ -92,7 +94,7 @@ export class FlatLayer {
     if (room && live && (share || (flat.near && !flat.beds.length))) {
       const original = bodies.traffic as BodyTraffic[] | undefined;
       const kept = original?.filter(item => !item.id || !covers.has(item.id));
-      bodies.traffic = [...room.update(flat, traffic ?? [], kept ?? [], seconds)];
+      bodies.traffic = [...room.update(flat, traffic ?? [], kept ?? [], seconds, roster)];
       if (share < 1) this.outgoing = original?.filter(item => item.id && (covers.has(item.id) || room.people.showing(item.id))) ?? [];
     }
     return live ? this.room : undefined;
