@@ -5,12 +5,9 @@ import { fileURLToPath } from "node:url";
 import { parseCheckCliArgs } from "./landing-media-stage.ts";
 import {
   analyzeTrafficTrace,
-  checkPictureSequence,
-  checkPosterMedia,
-  checkVideoEncoding,
-  checkVideoPairParity,
-  decodeGrayFrames,
   needsTrafficTrace,
+  runWithConcurrency,
+  verifyShotMedia,
 } from "./landing-media-verify.ts";
 import { readTraffic, type TrafficFrame } from "./landing-traffic-capture.ts";
 import { assertValidLandingShots, landingShotCatalog, selectLandingShots, type LandingShot } from "./landing-shots.ts";
@@ -79,34 +76,17 @@ async function checkTraffic(shot: LandingShot): Promise<string> {
   return analyzeTrafficTrace(frames, shot, crossing, check);
 }
 
-for (const shot of selectedShots) {
+const lines = await runWithConcurrency(selectedShots, 4, async (shot) => {
   try {
-    const file = (extension: string) => path.join(media, `${shot.id}.${extension}`);
-    const expectedFrames = Math.round(shot.durationSec * shot.fps);
-    const [webm, mp4] = await Promise.all([
-      checkVideoEncoding(file("webm"), shot, check),
-      checkVideoEncoding(file("mp4"), shot, check),
-    ]);
-    const [webmFrames, mp4Frames] = await Promise.all([
-      decodeGrayFrames(file("webm"), expectedFrames),
-      decodeGrayFrames(file("mp4"), expectedFrames),
-    ]);
-    const pictures = checkPictureSequence(webmFrames, shot, check);
-    const pairDiff = checkVideoPairParity(webmFrames, mp4Frames, shot.id, check);
-    const frame0 = webmFrames[0];
-    if (!frame0) throw Error("decoded zero frames from webm clip");
-    const [avif, webp] = await Promise.all([
-      checkPosterMedia(file("avif"), "avif", frame0, check),
-      checkPosterMedia(file("webp"), "webp", frame0, check),
-    ]);
+    const { webmSize, mp4Size, avif, webp, pairDiff, pictures } = await verifyShotMedia(shot, media, check);
     const traffic = needsTrafficTrace(shot) ? `, ${await checkTraffic(shot)}` : "";
-    console.log(
-      `${shot.id}: ${webm}/${mp4} B, posters ${avif.size}/${webp.size} B (diff ${avif.diff.toFixed(2)}/${webp.diff.toFixed(2)}), pair diff ${pairDiff.toFixed(2)}, ${pictures}${traffic}`,
-    );
+    return `${shot.id}: ${webmSize}/${mp4Size} B, posters ${avif.size}/${webp.size} B (diff ${avif.diff.toFixed(2)}/${webp.diff.toFixed(2)}), pair diff ${pairDiff.toFixed(2)}, ${pictures}${traffic}`;
   } catch (error) {
     failures.push(`${shot.id}: ${error instanceof Error ? error.message : String(error)}`);
+    return null;
   }
-}
+});
+for (const line of lines) if (line) console.log(line);
 if (failures.length) {
   console.error(failures.join("\n"));
   process.exitCode = 1;

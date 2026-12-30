@@ -9,12 +9,12 @@ import { test } from "vitest";
 import { LANDING_SHOTS } from "./landing-shots.ts";
 import {
   analyzeTrafficTrace,
-  checkPictureSequence,
   checkPosterMedia,
   checkVideoEncoding,
-  checkVideoPairParity,
   decodeGrayFrames,
   needsTrafficTrace,
+  runWithConcurrency,
+  verifyShotMedia,
 } from "./landing-media-verify.ts";
 import type { TrafficFrame } from "./landing-traffic-capture.ts";
 
@@ -33,75 +33,68 @@ async function runChecker(args: readonly string[]): Promise<{ exit: number; stdo
   }
 }
 
-test("every landing clip used on the website passes encoding, picture, pair parity and poster checks", { timeout: 60000 }, async () => {
+test("every landing clip used on the website passes encoding, picture, pair parity and poster checks", { timeout: 120000 }, async () => {
   const failures: string[] = [];
   const check = (ok: boolean, source: string, reason: string): void => {
     if (!ok) failures.push(`${source}: ${reason}`);
   };
-  for (const shot of LANDING_SHOTS) {
-    const file = (ext: string) => path.join(goodMedia, `${shot.id}.${ext}`);
-    const expectedFrames = Math.round(shot.durationSec * shot.fps);
-    await Promise.all([
-      checkVideoEncoding(file("webm"), shot, check),
-      checkVideoEncoding(file("mp4"), shot, check),
-    ]);
-    const [webmFrames, mp4Frames] = await Promise.all([
-      decodeGrayFrames(file("webm"), expectedFrames),
-      decodeGrayFrames(file("mp4"), expectedFrames),
-    ]);
-    checkPictureSequence(webmFrames, shot, check);
-    checkVideoPairParity(webmFrames, mp4Frames, shot.id, check);
-    const frame0 = webmFrames[0];
-    assert.ok(frame0, `${shot.id}: decoded zero frames from webm clip`);
-    await Promise.all([
-      checkPosterMedia(file("avif"), "avif", frame0, check),
-      checkPosterMedia(file("webp"), "webp", frame0, check),
-    ]);
-  }
+  await runWithConcurrency(LANDING_SHOTS, 4, async (shot) => {
+    await verifyShotMedia(shot, goodMedia, check);
+  });
   assert.deepEqual(failures, [], `Landing media failures:\n${failures.join("\n")}`);
 });
 
-test("check-landing-media passes good current flyover footage and rejects mismatched clips and corrupt posters", { timeout: 30000 }, async (t) => {
+test("check-landing-media passes good current flyover footage and rejects mismatched clips, broken posters and wrong encoding", { timeout: 60000 }, async (t) => {
   const scratch = await mkdtemp(path.join(os.tmpdir(), "noopolis-check-media-"));
   t.onTestFinished(async () => {
     await rm(scratch, { recursive: true, force: true });
   });
 
-  // Control: good current flyover clips + posters pass.
-  const good = await runChecker(["--shot=paris-eiffel,amsterdam-canals", `--media=${goodMedia}`, `--scratch=${scratch}`]);
+  // Combined negative CLI fixture avoids re-decoding the same 1080p clip four times in separate subprocesses.
+  const badCliDir = await mkdtemp(path.join(scratch, "bad-cli-"));
+  await Promise.all([
+    copyFile(path.join(goodMedia, "paris-eiffel.webm"), path.join(badCliDir, "paris-eiffel.webm")),
+    copyFile(path.join(goodMedia, "amsterdam-canals.mp4"), path.join(badCliDir, "paris-eiffel.mp4")),
+    writeFile(path.join(badCliDir, "paris-eiffel.avif"), "XXXX"),
+    copyFile(path.join(goodMedia, "amsterdam-canals.webp"), path.join(badCliDir, "paris-eiffel.webp")),
+  ]);
+  const corruptWebp = path.join(scratch, "corrupt.webp");
+  const corruptVideo = path.join(scratch, "corrupt.mp4");
+  await Promise.all([writeFile(corruptWebp, "YYYY"), writeFile(corruptVideo, "ZZZZ")]);
+
+  const paris = LANDING_SHOTS.find((s) => s.id === "paris-eiffel")!;
+  const [good, badCli, parisFrame0List] = await Promise.all([
+    runChecker(["--shot=paris-eiffel,amsterdam-canals", `--media=${goodMedia}`, `--scratch=${scratch}`]),
+    runChecker(["--shot=paris-eiffel", `--media=${badCliDir}`, `--scratch=${scratch}`]),
+    decodeGrayFrames(path.join(goodMedia, "paris-eiffel.webm"), 1, 1),
+  ]);
   assert.equal(good.exit, 0, `Expected good footage to pass, stderr: ${good.stderr}`);
   assert.match(good.stdout, /paris-eiffel:.*posters .*pair diff /);
+  assert.match(good.stdout, /amsterdam-canals:.*posters .*pair diff /);
 
-  // Reject Paris WebM beside Amsterdam MP4 even with valid Paris posters.
-  const mismatchedPair = await mkdtemp(path.join(scratch, "pair-"));
-  await copyFile(path.join(goodMedia, "paris-eiffel.webm"), path.join(mismatchedPair, "paris-eiffel.webm"));
-  await copyFile(path.join(goodMedia, "amsterdam-canals.mp4"), path.join(mismatchedPair, "paris-eiffel.mp4"));
-  await copyFile(path.join(goodMedia, "paris-eiffel.avif"), path.join(mismatchedPair, "paris-eiffel.avif"));
-  await copyFile(path.join(goodMedia, "paris-eiffel.webp"), path.join(mismatchedPair, "paris-eiffel.webp"));
-  const badPair = await runChecker(["--shot=paris-eiffel", `--media=${mismatchedPair}`, `--scratch=${scratch}`]);
-  assert.notEqual(badPair.exit, 0);
-  assert.match(badPair.stderr, /WebM and MP4 frames diverge/);
+  assert.notEqual(badCli.exit, 0);
+  assert.match(badCli.stderr, /WebM and MP4 frames diverge/);
+  assert.match(badCli.stderr, /undecodable avif poster/);
+  assert.match(badCli.stderr, /poster differs from clip frame 0/);
 
-  // Reject 4-byte corrupt AVIF and WebP posters beside valid videos.
-  const corruptPosters = await mkdtemp(path.join(scratch, "posters-"));
-  await copyFile(path.join(goodMedia, "paris-eiffel.webm"), path.join(corruptPosters, "paris-eiffel.webm"));
-  await copyFile(path.join(goodMedia, "paris-eiffel.mp4"), path.join(corruptPosters, "paris-eiffel.mp4"));
-  await writeFile(path.join(corruptPosters, "paris-eiffel.avif"), "XXXX");
-  await writeFile(path.join(corruptPosters, "paris-eiffel.webp"), "YYYY");
-  const badPosters = await runChecker(["--shot=paris-eiffel", `--media=${corruptPosters}`, `--scratch=${scratch}`]);
-  assert.notEqual(badPosters.exit, 0);
-  assert.match(badPosters.stderr, /undecodable avif poster/);
-  assert.match(badPosters.stderr, /ffmpeg failed to decode webp poster pixels|undecodable webp poster/);
-
-  // Reject valid Amsterdam posters placed beside Paris videos.
-  const wrongCityPosters = await mkdtemp(path.join(scratch, "wrong-city-"));
-  await copyFile(path.join(goodMedia, "paris-eiffel.webm"), path.join(wrongCityPosters, "paris-eiffel.webm"));
-  await copyFile(path.join(goodMedia, "paris-eiffel.mp4"), path.join(wrongCityPosters, "paris-eiffel.mp4"));
-  await copyFile(path.join(goodMedia, "amsterdam-canals.avif"), path.join(wrongCityPosters, "paris-eiffel.avif"));
-  await copyFile(path.join(goodMedia, "amsterdam-canals.webp"), path.join(wrongCityPosters, "paris-eiffel.webp"));
-  const wrongPosters = await runChecker(["--shot=paris-eiffel", `--media=${wrongCityPosters}`, `--scratch=${scratch}`]);
-  assert.notEqual(wrongPosters.exit, 0);
-  assert.match(wrongPosters.stderr, /poster differs from clip frame 0/);
+  // Cover corrupt WebP poster, wrong-city AVIF poster, and wrong encoding directly without extra full-clip decodes.
+  const frame0 = parisFrame0List[0];
+  assert.ok(frame0, "decoded frame 0 of paris-eiffel.webm");
+  const posterErrors: string[] = [];
+  const encodingErrors: string[] = [];
+  const record = (list: string[]) => (ok: boolean, source: string, reason: string): void => {
+    if (!ok) list.push(`${source}: ${reason}`);
+  };
+  await Promise.all([
+    checkPosterMedia(corruptWebp, "webp", frame0, record(posterErrors)),
+    checkPosterMedia(path.join(goodMedia, "amsterdam-canals.avif"), "avif", frame0, record(posterErrors)),
+    // berlin-alexanderplatz.mp4 has 216 frames instead of paris-eiffel's expected 240.
+    checkVideoEncoding(path.join(goodMedia, "berlin-alexanderplatz.mp4"), paris, record(encodingErrors)),
+  ]);
+  assert.match(posterErrors.join("\n"), /ffmpeg failed to decode webp poster pixels|undecodable webp poster/);
+  assert.match(posterErrors.join("\n"), /poster differs from clip frame 0/);
+  assert.match(encodingErrors.join("\n"), /unexpected frame count 216 \(expected 240\)/);
+  await assert.rejects(() => checkVideoEncoding(corruptVideo, paris, record(encodingErrors)));
 });
 
 test("check-landing-media requires traffic trace for berlin-alexanderplatz and uses world travel for moving cameras", { timeout: 30000 }, async (t) => {

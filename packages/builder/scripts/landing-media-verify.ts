@@ -1,6 +1,7 @@
 // Pure and ffmpeg-backed verification helpers for landing slideshow videos, posters and traffic traces.
 import { execFile } from "node:child_process";
 import { stat } from "node:fs/promises";
+import path from "node:path";
 import { promisify } from "node:util";
 import { cameraPath, easedTravel, type LandingShot } from "./landing-shots.ts";
 import { verifiedStationTrainCoverage, worldMeters } from "./landing-train-dwell.ts";
@@ -34,7 +35,7 @@ export type CheckFn = (ok: boolean, source: string, reason: string) => void;
 
 interface StreamProbe {
   streams?: { codec_type?: string; codec_name?: string; width?: number; height?: number }[];
-  frames?: { best_effort_timestamp_time?: string }[];
+  packets?: { pts_time?: string }[];
 }
 
 export function mean(frame: Uint8Array): number {
@@ -64,16 +65,38 @@ export async function decodeGrayFrames(file: string, expectedFrames: number, max
   return Array.from({ length: count }, (_, i) => stdout.subarray(i * FRAME_BYTES, (i + 1) * FRAME_BYTES));
 }
 
+export function paritySampleIndices(frameCount: number): number[] {
+  if (frameCount <= 0) return [];
+  const last = frameCount - 1;
+  return [...new Set([0, Math.floor(last * 0.25), Math.floor(last * 0.5), Math.floor(last * 0.75), last])];
+}
+
+export async function decodeSampledGrayFrames(file: string, indices: readonly number[], fps: number): Promise<Uint8Array[]> {
+  return Promise.all(indices.map(async (idx) => {
+    const ts = Math.max(0, idx / fps - 0.0005).toFixed(6);
+    const { stdout } = await exec(
+      "ffmpeg",
+      ["-v", "error", "-ss", ts, "-i", file, "-frames:v", "1", "-vf", `scale=${FRAME_WIDTH}:${FRAME_HEIGHT}:flags=area`, "-pix_fmt", "gray", "-f", "rawvideo", "pipe:1"],
+      { encoding: "buffer", maxBuffer: FRAME_BYTES * 4 },
+    );
+    if (stdout.length !== FRAME_BYTES) {
+      throw Error(`unable to decode ${FRAME_WIDTH}x${FRAME_HEIGHT} frame ${idx} (${stdout.length} bytes)`);
+    }
+    return stdout;
+  }));
+}
+
 export async function checkVideoEncoding(file: string, shot: LandingShot, check: CheckFn): Promise<number> {
   const size = (await stat(file)).size;
   check(size > 0 && size <= MAX_VIDEO_BYTES, file, `${size} bytes must be between 1 B and 1.5 MB`);
+  // Inspect packet headers instead of decoding every 1080p frame in ffprobe; pixel decoding runs once in ffmpeg.
   const { stdout } = await exec("ffprobe", [
-    "-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height:frame=best_effort_timestamp_time",
+    "-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height:packet=pts_time",
     "-of", "json", file,
   ]);
   const parsed = JSON.parse(stdout) as StreamProbe;
   const streams = parsed.streams ?? [];
-  const frames = parsed.frames ?? [];
+  const timestamps = (parsed.packets ?? []).map((packet) => Number(packet.pts_time)).sort((a, b) => a - b);
   const video = streams[0];
   check(
     streams.length === 1 && video?.codec_type === "video" && video.width === EXPECTED_WIDTH && video.height === EXPECTED_HEIGHT,
@@ -81,8 +104,8 @@ export async function checkVideoEncoding(file: string, shot: LandingShot, check:
     "expected one silent 1080p video stream",
   );
   const expectedCount = Math.round(shot.durationSec * shot.fps);
-  check(frames.length === expectedCount, file, `unexpected frame count ${frames.length} (expected ${expectedCount})`);
-  const cadence = frames.every((frame, i) => Math.abs(Number(frame.best_effort_timestamp_time) - i / shot.fps) <= 0.001);
+  check(timestamps.length === expectedCount, file, `unexpected frame count ${timestamps.length} (expected ${expectedCount})`);
+  const cadence = timestamps.every((time, i) => Number.isFinite(time) && Math.abs(time - i / shot.fps) <= 0.001);
   check(cadence, file, "frame timestamps do not follow the configured cadence");
   return size;
 }
@@ -143,6 +166,25 @@ export async function checkPosterMedia(
   return { size: info.size, diff };
 }
 
+export function checkSampledVideoPairParity(
+  webmSamples: readonly Uint8Array[],
+  mp4Samples: readonly Uint8Array[],
+  shotId: string,
+  check: CheckFn,
+): number {
+  if (webmSamples.length === 0 || webmSamples.length !== mp4Samples.length) {
+    check(false, shotId, `WebM (${webmSamples.length}) and MP4 (${mp4Samples.length}) frame counts differ`);
+    return Infinity;
+  }
+  const maxDiff = Math.max(...webmSamples.map((frame, i) => meanDifference(frame, mp4Samples[i]!)));
+  check(
+    maxDiff <= MAX_VIDEO_PAIR_LUMA_DIFF,
+    shotId,
+    `WebM and MP4 frames diverge by ${maxDiff.toFixed(2)} luma (max ${MAX_VIDEO_PAIR_LUMA_DIFF})`,
+  );
+  return maxDiff;
+}
+
 export function checkVideoPairParity(
   webmFrames: readonly Uint8Array[],
   mp4Frames: readonly Uint8Array[],
@@ -153,15 +195,69 @@ export function checkVideoPairParity(
     check(false, shotId, `WebM (${webmFrames.length}) and MP4 (${mp4Frames.length}) frame counts differ`);
     return Infinity;
   }
-  const last = webmFrames.length - 1;
-  const sampleIndices = [...new Set([0, Math.floor(last * 0.25), Math.floor(last * 0.5), Math.floor(last * 0.75), last])];
-  const maxDiff = Math.max(...sampleIndices.map((idx) => meanDifference(webmFrames[idx]!, mp4Frames[idx]!)));
-  check(
-    maxDiff <= MAX_VIDEO_PAIR_LUMA_DIFF,
+  const sampleIndices = paritySampleIndices(webmFrames.length);
+  return checkSampledVideoPairParity(
+    sampleIndices.map((idx) => webmFrames[idx]!),
+    sampleIndices.map((idx) => mp4Frames[idx]!),
     shotId,
-    `WebM and MP4 frames diverge by ${maxDiff.toFixed(2)} luma (max ${MAX_VIDEO_PAIR_LUMA_DIFF})`,
+    check,
   );
-  return maxDiff;
+}
+
+export async function runWithConcurrency<T, R>(
+  items: readonly T[],
+  limit: number,
+  worker: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const run = async (): Promise<void> => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await worker(items[index]!, index);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(Math.max(1, limit), items.length) }, run));
+  return results;
+}
+
+export interface ShotMediaSummary {
+  webmSize: number;
+  mp4Size: number;
+  avif: { size: number; diff: number };
+  webp: { size: number; diff: number };
+  pairDiff: number;
+  pictures: string;
+}
+
+export async function verifyShotMedia(shot: LandingShot, mediaDir: string, check: CheckFn): Promise<ShotMediaSummary> {
+  const file = (ext: string) => path.join(mediaDir, `${shot.id}.${ext}`);
+  const expectedFrames = Math.round(shot.durationSec * shot.fps);
+  const [webmSize, mp4Size] = await Promise.all([
+    checkVideoEncoding(file("webm"), shot, check),
+    checkVideoEncoding(file("mp4"), shot, check),
+  ]);
+  const sampleIndices = paritySampleIndices(expectedFrames);
+  // Locked shots without a lighting check do not inspect every frame; MP4 only needs the sampled parity frames.
+  const decodeAllWebm = !shot.lockedCamera || Boolean(shot.expectLightChange);
+  const [webmFrames, mp4Samples] = await Promise.all([
+    decodeAllWebm
+      ? decodeGrayFrames(file("webm"), expectedFrames)
+      : decodeSampledGrayFrames(file("webm"), sampleIndices, shot.fps),
+    decodeSampledGrayFrames(file("mp4"), sampleIndices, shot.fps),
+  ]);
+  const pictures = checkPictureSequence(webmFrames, shot, check);
+  const webmSamples = decodeAllWebm
+    ? sampleIndices.map((idx) => webmFrames[idx]).filter((frame): frame is Uint8Array => frame !== undefined)
+    : webmFrames;
+  const pairDiff = checkSampledVideoPairParity(webmSamples, mp4Samples, shot.id, check);
+  const frame0 = webmSamples[0];
+  if (!frame0) throw Error(`${shot.id}: decoded zero frames from webm clip`);
+  const [avif, webp] = await Promise.all([
+    checkPosterMedia(file("avif"), "avif", frame0, check),
+    checkPosterMedia(file("webp"), "webp", frame0, check),
+  ]);
+  return { webmSize, mp4Size, avif, webp, pairDiff, pictures };
 }
 
 export function checkPictureSequence(frames: readonly Uint8Array[], shot: LandingShot, check: CheckFn): string {
