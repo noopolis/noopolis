@@ -6,7 +6,7 @@ import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import type { YardDivider, YardPatch, YardRgb, YardShed, YardSurface } from "../layout/city-map-yards.ts";
 import { yardsOf } from "../layout/city-yards-detailed.ts";
-import { clearOfWalls } from "../layout/city-yards-walls.ts";
+import { clearOfObstacles, clearOfWalls } from "../layout/city-yards-walls.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { hashOf, rgb, wallLight, type BackdropSink } from "./city-backdrop-sink.ts";
 import { cityPalette } from "./city-palettes.ts";
@@ -41,14 +41,17 @@ export function sunlitPatch({ surface, color }: YardPatch): YardRgb {
 }
 
 /** Where a tree stands and how wide its crown is: one that meets a wall grows along it, not over the roof, and its trunk
- *  stands a step away from the wall. Null in a wall, a house or a shed. */
-export function clearOfRoofs(map: CityMap, x0: number, z0: number, height: number, width: number): readonly [x: number, z: number, width: number] | null {
-  if (clearOfWalls(map, x0, z0) < TRUNK) return null;
+ *  stands a step away from the wall without stepping into water, roads, rails or another trunk. Null if blocked. */
+export function clearOfRoofs(
+  map: CityMap, x0: number, z0: number, height: number, width: number,
+  nearTrunk?: (x: number, z: number) => boolean,
+): readonly [x: number, z: number, width: number] | null {
+  if (clearOfWalls(map, x0, z0) < TRUNK || !clearOfObstacles(map, x0, z0) || nearTrunk?.(x0, z0)) return null;
   const reach = height * width / 2, room = (x: number, z: number): number => clearOfWalls(map, x, z, reach, height * LOW_WALL);
   let x = x0, z = z0, clear = room(x, z);
   if (clear < reach - WALL_REACH) for (let i = 0; i < 8; i++) {
     const px = x0 + Math.cos(i * Math.PI / 4) * WALL_STEP, pz = z0 + Math.sin(i * Math.PI / 4) * WALL_STEP, there = room(px, pz);
-    if (there > clear && clearOfWalls(map, px, pz)) [x, z, clear] = [px, pz, there];
+    if (there > clear && clearOfWalls(map, px, pz) >= TRUNK && clearOfObstacles(map, px, pz) && !nearTrunk?.(px, pz)) [x, z, clear] = [px, pz, there];
   }
   return [x, z, Math.min(width, Math.max(width * 0.42, 2 * (clear + WALL_REACH) / height))];
 }

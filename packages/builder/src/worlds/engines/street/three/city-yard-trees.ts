@@ -2,6 +2,7 @@
 // distant crown cards and seasonal leaf calendar (city-tree-field.ts + tree-material.ts).
 import type { CityMap } from "../layout/city-map-data.ts";
 import { yardsOf } from "../layout/city-yards-detailed.ts";
+import type { TrunkGrid } from "../layout/city-yards-walls.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import type { YardTree } from "../layout/city-map-yards.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
@@ -33,35 +34,56 @@ export function yardSkipMapTrees(map: CityMap): ReadonlySet<number> | undefined 
     if (list) list.push(i);
     else grid.set(key, [i]);
   }
-  const skip = new Set<number>(), keep = yardLook(map), r2 = (keep ? SAME_TREE : YARD_TREE_REPLACE_RADIUS) ** 2;
+  const skip = new Set<number>(), keep = yardLook(map), baseR2 = YARD_TREE_REPLACE_RADIUS ** 2, r2 = (keep ? SAME_TREE : YARD_TREE_REPLACE_RADIUS) ** 2;
+  const restored: number[] = [];
+  const trunks = keep ? new keep.TrunkGrid() : undefined;
   for (let i = 0; i < map.trees.length; i++) {
     const [x, z] = map.trees[i]!;
-    if (!keep && yards.inPrivateYard(x, z)) {
+    const inYard = yards.inPrivateYard(x, z);
+    if (!keep && inYard) {
       skip.add(i);
       continue;
     }
     const gx = Math.floor(x / YARD_GRID_CELL), gz = Math.floor(z / YARD_GRID_CELL);
-    let hit = false;
+    let hit = false, hitBase = false;
     for (let dx = -1; dx <= 1 && !hit; dx++) {
       for (let dz = -1; dz <= 1 && !hit; dz++) {
         const list = grid.get((gx + dx) + "," + (gz + dz));
         if (!list) continue;
         for (const yi of list) {
           const [yx, yz] = yards.trees[yi]!.at;
-          const ox = x - yx, oz = z - yz;
-          if (ox * ox + oz * oz <= r2) { hit = true; break; }
+          const ox = x - yx, oz = z - yz, d2 = ox * ox + oz * oz;
+          if (d2 <= baseR2) hitBase = true;
+          if (d2 <= r2) { hit = true; break; }
         }
       }
     }
+    const broughtBack = inYard || hitBase;
     if (hit) skip.add(i);
-    else if (keep && !keep.clearOfWalls(map, x, z)) skip.add(i);
+    else if (keep && (!keep.clearOfWalls(map, x, z) || (broughtBack && !keep.clearOfObstacles(map, x, z)))) skip.add(i);
+    else if (keep) {
+      if (broughtBack) restored.push(i);
+      else trunks!.add(x, z);
+    }
+  }
+  // Restored map trees also stay clear of any other kept tree trunk.
+  if (trunks) for (const i of restored) {
+    const [x, z] = map.trees[i]!;
+    if (trunks.near(x, z)) skip.add(i);
+    else trunks.add(x, z);
   }
   return skip.size ? skip : undefined;
 }
 
-function plantYardTrees(map: CityMap, trees: readonly YardTree[]): PlantedTree[] {
+function plantYardTrees(map: CityMap, trees: readonly YardTree[], trunks?: TrunkGrid): PlantedTree[] {
   const south = map.city === "buenos-aires" || map.city === "buenos-aires-almagro";
   const look = yardLook(map);
+  let occupied = trunks;
+  if (look && !occupied) {
+    occupied = new look.TrunkGrid();
+    const skipped = yardSkipMapTrees(map);
+    for (let i = 0; i < map.trees.length; i++) if (!skipped?.has(i)) occupied.add(map.trees[i]![0], map.trees[i]![1]);
+  }
   return trees.flatMap((entry) => {
     let [x, z] = entry.at;
     const id = treeId(x, z);
@@ -79,9 +101,10 @@ function plantYardTrees(map: CityMap, trees: readonly YardTree[]): PlantedTree[]
     const variant = Math.floor(r() * TREE_VARIANTS);
     let width = widthBase * between(r, 0.9, 1.1);
     if (look) {
-      const place = look.clearOfRoofs(map, x, z, metres / CITY_UNIT, width);
+      const place = look.clearOfRoofs(map, x, z, metres / CITY_UNIT, width, (px, pz) => occupied!.near(px, pz));
       if (!place) return [];
       [x, z, width] = place;
+      occupied!.add(x, z);
     }
     const groundH = map.hasTerrain ? map.groundOffset(x, z) : 0;
     return [{
@@ -108,8 +131,8 @@ function plantYardTrees(map: CityMap, trees: readonly YardTree[]): PlantedTree[]
 
 /** Instanced TreeSource for a city's private backyard trees, or for `trees` of them, or null when none are baked.
  *  They are culled in squares of `side` units. */
-export function cityYardTreeField(map: CityMap, trees: readonly YardTree[] = yardsOf(map)?.trees ?? [], side = TREE_CELL): TreeSource | null {
-  const planted = plantYardTrees(map, trees);
+export function cityYardTreeField(map: CityMap, trees: readonly YardTree[] = yardsOf(map)?.trees ?? [], side = TREE_CELL, trunks?: TrunkGrid): TreeSource | null {
+  const planted = plantYardTrees(map, trees, trunks);
   if (!planted.length) return null;
   const count = planted.length;
   const cells: TreeCell[] = [];
