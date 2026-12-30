@@ -11,6 +11,7 @@ import { poseResident, type ResidentDraw } from "./flat-rig.ts";
 import { diningHeight } from "./flat-furniture.ts";
 import { handProp, makeProp } from "./flat-props.ts";
 import { loadResidentBody } from "./library/index.ts";
+import type { HomeResident } from "./library/split.ts";
 
 vi.mock("./library/index.ts", async importOriginal => ({
   ...await importOriginal<typeof import("./library/index.ts")>(), loadResidentBody: vi.fn(),
@@ -191,12 +192,12 @@ test("Berlin pilot residents load their own library bodies on demand and release
     cover: { id: "jonas", edge: 1, length: 1.81, width: 1.35, height: .31, offset: .32 } };
   const soloPlan = { keeper: solo, berths: [solo], start: 452, replace: 562, habit: "make" as const };
   const flat: OpenFlat = { beds: [linenAt(soloPlan, 180)], fixtures: [], near: true, lockdown: false, residents: true };
-  const roster = new Map([["jonas", {
+  const roster = new Map<string, HomeResident>([["jonas", {
     id: "jonas", child: true, skin: [.74, .56, .45], hair: [.32, .22, .14],
-    choice: { person: { id: "blazer-jeans-child", sex: "m", kind: "c" }, size: 1.1, inks: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-  } as never]]);
+    choice: { person: { id: "blazer-jeans-child", sex: "m", kind: "c" }, size: 1.1, inks: [0, 0, 0, 0] },
+  } as unknown as HomeResident]]);
   const layer = new FlatLayer(), base = new RawShaderMaterial(), objects: Object3D[] = [];
-  const step = (r = roster) => layer.prepare(flat, [], { pending: false }, 0, r, []);
+  const step = (r: ReadonlyMap<string, HomeResident> = roster) => layer.prepare(flat, [], { pending: false }, 0, r, []);
   try {
     await vi.waitFor(() => assert.ok(step()));
     const room = step()!;
