@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { parseArgs } from "node:util";
 import { chime } from "./sources.ts";
 import { openingReuse, openingShown } from "../../src/measure/repeated-openings.ts";
+import { joinedPhraseProfile, phraseReuse } from "../../src/measure/phrase-reuse.ts";
 import { spokenAddress } from "../../src/measure/named-listeners.ts";
 import { textArtifact } from "../../src/measure/visible-text.ts";
 import { repeatedExchanges } from "../../src/measure/repeated-exchanges.ts";
@@ -53,6 +54,20 @@ function openings(lines: readonly ContextLine[]) {
     afterFiveMinutes: rows.filter(r => r.next.start - r.first.start >= 300).length };
 }
 
+// Non-overlapping complete clips, anchored once at the first onset of
+// each dinner. Do not count earlier speech outside the observation window.
+function clips(lines: readonly ContextLine[], seconds: number) {
+  const start = lines[0]?.start ?? 0;
+  const count = Math.floor(((lines.at(-1)?.start ?? start) - start) / seconds);
+  const windows = Array.from({ length: count }, (): ContextLine[] => []);
+  for (const line of lines) windows[Math.floor((line.start - start) / seconds)]?.push(line);
+  return windows.map(window => {
+    const { eligible, opportunities, spans, rows } = phraseReuse(window);
+    return { lines: window.length, eligible, opportunities, spans, hits: rows.length,
+      identical: rows.filter(r => r.identical).length, joined: joinedPhraseProfile(window) };
+  });
+}
+
 function check(id: string, lines: readonly ContextLine[]) {
   const { changes, eligible, answerMatches, links } = repeatedExchanges(lines);
   let planted = 0, found = 0, swapped = 0, alsoFlagged = 0;
@@ -81,7 +96,20 @@ function check(id: string, lines: readonly ContextLine[]) {
   const originalHandles = lines.filter(r => spokenAddress(r.text)?.handle).length;
   assert(handles === lines.length && greetings === lines.length && !subjects && !emails);
   const visible = { lines: lines.length, originals, damaged, fragments, handles, emails, greetings, subjects, originalHandles };
-  return { id, visible, openings: openings(lines), masks: masks(lines), changes, eligible: eligible.length, answerMatches, observed: links.length, planted, found, swapped, alsoFlagged };
+  const natural = phraseReuse(lines);
+  let foundPhrases = 0, otherSpeakers = 0, afterWindow = 0;
+  for (const line of lines) {
+    const copy = { ...line, text: "Yes, " + line.text, start: line.start + 300 };
+    foundPhrases += phraseReuse([line, copy]).rows.length;
+    otherSpeakers += phraseReuse([line, { ...copy, speaker: "other/" + line.speaker }]).rows.length;
+    afterWindow += phraseReuse([line, { ...copy, start: copy.start + 1 }]).rows.length;
+  }
+  assert.equal(natural.eligible, foundPhrases);
+  assert(!otherSpeakers && !afterWindow);
+  const phrases = { opportunities: natural.opportunities, spans: natural.spans, six: clips(lines, 360), ten: clips(lines, 600),
+    eligible: natural.eligible, hits: natural.rows.length, identical: natural.rows.filter(r => r.identical).length,
+    joined: joinedPhraseProfile(lines), foundPhrases, otherSpeakers, afterWindow };
+  return { id, visible, phrases, openings: openings(lines), masks: masks(lines), changes, eligible: eligible.length, answerMatches, observed: links.length, planted, found, swapped, alsoFlagged };
 }
 
 const { values } = parseArgs({ options: { reserved: { type: "boolean" } } });
