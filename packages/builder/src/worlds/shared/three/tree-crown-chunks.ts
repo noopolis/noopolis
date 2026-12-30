@@ -3,22 +3,22 @@
 // The levels come from photos of elms, limes, planes and ashes in summer sun: the shaded side of a crown is a fifth to an
 // eighth as bright as the leaves in the sun. Plain strings: no three.js import.
 
-const light = `// Boughs of about a metre and a half stand out of the crown, and the gaps between them are dark.
-float crownBough(vec3 p){
+// A bush or a hedge is one bough (no tree is below 2.35 m); overhead Amsterdam cards blend fine-leaf grain and calm bough.
+const light = `float crownBough(vec3 p){
   p=p*4.03+1.3*sin(p.zxy*1.82);
   return smoothstep(-.55,.5,sin(p.x)*sin(p.y+1.)+sin(p.y*.8)*sin(p.z+2.)*.8);
 }
-// x: the sunlight that is left at this point, y: the light of the sky.
-vec2 crownLight(vec3 q,vec3 at,vec3 span){
+vec2 crownLight(vec3 q,vec3 at,vec3 span,float grain,float fine){
   vec3 sun=sunDir/span.xyx;
   float r=length(q);
   if(r>1.) q/=r;
   float a=dot(sun,sun), b=dot(q,sun), c=min(0.,dot(q,q)-1.);
   float through=(-b+sqrt(max(0.,b*b-a*c)))/a*span.z;
   float bough=crownBough(at);
-  // A bush or a hedge is one bough: no tree is this low.
   if(span.z<2.35) bough=.2+.5*bough;
-  return vec2(exp(-.12*through)*mix(.2,1.7,bough),mix(.55,1.05,bough)*mix(.52,1.,exp(-.55*max(0.,1.-r)*span.x*span.z))*(.8+.2*q.y));
+  float fb=.32*bough+.68*grain;
+  return vec2(exp(-.12*through)*mix(mix(.2,1.7,bough),mix(.44,1.1,fb),fine),
+    mix(mix(.55,1.05,bough),mix(.66,1.02,fb),fine)*mix(.52,1.,exp(-.55*max(0.,1.-r)*span.x*span.z))*(.8+.2*q.y));
 }`;
 
 export const crownVertexChunk = `uniform bool detailed;
@@ -33,7 +33,7 @@ void crownVertex(vec3 p,vec2 lean,vec3 at,bool card){
   vec3 span=vec3(.5*itemTurnStep.z*itemIdle.x,.5*(1.-low),itemAtScale.w*2.4);
   crown=(p-vec3(lean.x*p.y,.5*(1.+low),lean.y*p.y))/span.xyx;
   crownSpan=span;
-  if(!card) crown=vec3(crownLight(crown,at,span),0.);
+  if(!card) crown=vec3(crownLight(crown,at,span,0.,0.),0.);
 }`;
 
 export const crownFragmentChunk = `uniform bool detailed;
@@ -59,7 +59,6 @@ vec2 crownSpray(vec2 at,float layer){
   // The shadow pass takes one layer of somewhat larger leaves.
   for(int i=0;i<SPRAYS;i++){
     vec2 g=local/step_+(i==0 ? vec2(0.) : vec2(.5,.37));
-    // A bush is seen from a step away: its planes have a sixteen below nought, and their leaves stand in no straight row.
     if(seed<0.){
       g+=.3*sin(g.yx*vec2(1.9,2.3)+seed*1.7);
       g.x+=crownHash(vec2(floor(g.y),seed));
@@ -85,13 +84,18 @@ vec3 crownInk(vec3 ink){
   return mix(ink,mix(vec3(grey)*vec3(.96,1.,.9),ink,.66)*1.1,green);
 }`;
 
-/** The light in the crown, after the chunks of the sun and the sky. */
+/** The light in the crown, after the chunks of the sun and the sky. World-locked fine leaf grain (~0.35 m and ~0.18 m sprigs). */
 export const crownLightChunk = `uniform vec2 viewAway;
 uniform float viewTilt;
+uniform float amsterdamWater;
 ${light}
-// The light at a point of the crown (crownLight): a card finds its place on the crown's near side.
-vec2 crownReach(bool card){
+float crownGrain(vec2 g){
+  vec2 i=floor(g),f=fract(g);f*=f*(3.-2.*f);
+  return mix(mix(mix(crownHash(i),crownHash(i+vec2(1.,0.)),f.x),mix(crownHash(i+vec2(0.,1.)),crownHash(i+1.),f.x),f.y),.5,smoothstep(.8,2.4,length(fwidth(g))));
+}
+vec2 crownReach(bool card,float fine){
   if(!card) return crown.xy;
   vec3 q=crown+vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt))*sqrt(max(0.,1.-dot(crown,crown)))*.9;
-  return crownLight(q,world,crownSpan);
+  vec2 p=world.xz+world.y*vec2(.61,-.47);
+  return crownLight(q,world,crownSpan,fine>0.?.6*crownGrain(p*6.5)+.4*crownGrain(p*13.5+vec2(4.1,7.3)):0.,fine);
 }`;
