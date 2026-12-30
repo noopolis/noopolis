@@ -47,3 +47,21 @@ it("requires consecutive awake frames, matching rooms and unambiguous moves, and
   expect(checks(path, arrive, arrive, leave)).toEqual([]);
   expect(checks([...path.slice(0, 3), span("b", "study", 3, 30)], arrive, move("b", "study"))).toHaveLength(1);
 });
+
+it("audits change-of-view language without guessing a destination from names or the following frame", () => {
+  const line = { kind: "say", agent: "a", tick: 6, place: "flat", text: "Hi.", line: "greeting" };
+  const heard = { kind: "heard", agent: "c", tick: 7, line: "greeting", band: "clear", as: "Alex Lee" };
+  const question = { kind: "say", agent: "b", tick: 22, to: "c", place: "flat", text: "Hey, seen Alex?" };
+  const observe = (text: string, ...extra: Record<string, unknown>[]) =>
+    auditBehavior(run(path, line, heard, ...extra, { ...prompt, text }, question)).review.rooms.visibility;
+  const old = "New: Just stepped out: Alex Lee.";
+  expect(observe(old)).toMatchObject([{ location: "other room", wording: "exit", peer: "a", question: { to: "c" } }]);
+  expect(observe("No longer in view: Alex Lee, Sam.")).toMatchObject([
+    { location: "other room", wording: "view", peer: "a" }, { location: "unknown", peer: null },
+  ]);
+  expect(observe(old, { ...line, tick: 9, line: "another", agent: "d" }, { ...heard, tick: 10, line: "another" }))
+    .toMatchObject([{ location: "unknown", peer: null }]);
+  expect(observe(old, { kind: "go", tick: 20, agent: "a", place: "shop" })).toMatchObject([{ location: "unknown" }]);
+  expect(observe(old, { ...move("a", "lounge"), tick: 21 })).toMatchObject([{ location: "unknown" }]);
+  expect(observe("Dave said: “Just stepped out: Alex Lee.”")).toEqual([]);
+});

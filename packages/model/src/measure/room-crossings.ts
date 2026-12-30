@@ -1,3 +1,4 @@
+import { roomVisibility } from "./room-visibility.ts";
 import { traceStart } from "./activity-evidence.ts";
 import type { BehaviorTrace, BodySpan, StateEvent } from "./behavior-types.ts";
 
@@ -50,7 +51,7 @@ export function roomCrossings(trace: BehaviorTrace) {
       arrivalFirst: arrived.seq < left.seq, bothPromptedBefore: prompted(arrived) && prompted(left), seen, shown,
       nextPromptSec: next ? next.t - a.t : null });
   }
-  return { trackedMoves, crossings };
+  return { visibility: roomVisibility(trace), trackedMoves, crossings };
 }
 
 export function entrySight(value: unknown): Pick<StateEvent, "sight"> {
