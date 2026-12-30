@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "vitest";
 import { CITY_UNIT, validateSociety } from "@noopolis/model";
 import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
-import { frameTransition } from "../../../../simulation/live/live-motion.ts";
+import { frameTransition } from "../../../../simulation/live/index.ts";
 import type { ThroughFlow } from "../../../core/index.ts";
 import { PEOPLE_SCALE, RESIDENT_SCALE, ROAD_Y } from "./city-map-levels.ts";
 import { packSessionTrafficRoad, type CityRoadTrafficPlan } from "./city-traffic-codec.ts";
