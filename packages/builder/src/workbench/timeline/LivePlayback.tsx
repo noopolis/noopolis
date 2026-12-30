@@ -24,7 +24,7 @@ import { useHandover } from "./live-handover.ts";
 import { useLiveReplay } from "./live-replay.ts";
 import { composeShownFrame, createPaintGate, createSeekProgressCoalescer, useComposedWorldSink, usePlaybackPaint, type Playback, type LiveView } from "./playback-paint.ts";
 import { useDebugSeek } from "./debug-seek.ts";
-import { checkpointFrame, checkpointSource, readCheckpoint, resumeWorld, saveCheckpoint, type PlayedEdit, type SessionCheckpoint } from "./session-resume.ts";
+import { checkpointFrame, checkpointSource, readCheckpoint, resumeWorld, saveCheckpoint, saveSessionInput, type PlayedEdit, type SessionCheckpoint } from "./session-resume.ts";
 import { ReplayBanner } from "./ReplayBanner.tsx";
 export type { LiveView } from "./playback-paint.ts";
 export interface LivePlaybackProps {
@@ -110,8 +110,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   React.useEffect(() => { if (running && output) setRunningSpeed(meter.current.record(performance.now(), output.frame.tick, output.frame.loop ?? 0, prepared?.input?.minutesPerTick, speed)); }, [output]);
   const [entries, setEntries] = React.useState<LogLine[]>([]), [laws, setLaws] = React.useState<LawEntry[]>([]);
   const trigger = React.useRef<HTMLButtonElement>(null), settingsTrigger = React.useRef<HTMLButtonElement>(null), heading = React.useRef<HTMLHeadingElement>(null);
-  const projectRef = React.useRef(project);
-  projectRef.current = project;
+  const projectRef = React.useRef(project), worldRef = React.useRef(world);
+  projectRef.current = project; worldRef.current = world;
   React.useEffect(() => {
     const panelEl = target?.closest<HTMLElement>(".map-panel");
     if (!panelEl) return;
@@ -175,7 +175,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     const { input } = prepared;
     if (!input) { publishViewFrame(project.id, null); handle.current?.setLiveFrame(null); return; }
     const source = checkpointSource(prepared.key).catch(() => undefined), recording = globalThis.crypto?.randomUUID?.();
-    let engine: Worker | null = null, next: Worker | null = null, open = true;
+    let engine: Worker | null = null, next: Worker | null = null, open = true, inputSaved = false;
     const seekPreview = createSeekProgressCoalescer<{ label: string; snap: TimelineSnapshot; frame?: Frame }>(
       ({ label, snap }) => { setSeekingLabel(label); setTimelineSnap(snap); },
       ({ frame }) => { if (frame) show(frame, true); },
@@ -251,6 +251,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         edits.current = checkpoint?.edits ?? continuationEdits(resetLog ? [] : handedOver ? edits.current.filter((edit) => "acts" in edit) : edits.current, handedOver ? undefined : data.continuation, tick, input.settings.passTicks);
         if (!checkpoint) void saveCheckpoint(design.id, { tick, recording, loop: data.frame.loop, edits: edits.current, timeline, laws: lawHistory.current, log: replay.log(), crowdFrom: input.settings.crowdFrom, crowdLater: prepared.crowdLater }, prevTick, lines, source)
           .catch(() => setSeekingLabel("Session could not be saved in this browser."));
+        if (!checkpoint && !prepared.crowdLater && !inputSaved) { inputSaved = true; void saveSessionInput(design.id, worldRef.current, prepared, source).catch(() => {}); }
         checkpoint = undefined;
         setOutput(data);
         if (pendingSeek.current !== null) {

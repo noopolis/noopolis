@@ -8,7 +8,7 @@ import { afterLayers, mindRunFiles, offerRunDownload, trackLayer, useIncomingLin
 import { captureMode } from "./capture-lighting.ts";
 import { hasSession, startSessionRecording, type PreparedInput } from "./live-log.ts";
 import { defaultPlaybackSpeed, stepIntervalMs } from "./live-speed.ts";
-import { readCheckpoint, savedCrowdStart } from "./session-resume.ts";
+import { clearSavedSessionInput, readCheckpoint, readSavedSessionInput, resolveSessionInput, savedCrowdStart } from "./session-resume.ts";
 
 // The session input compiles on a worker once the world's layout is in. The last input stays until the new one
 // is ready, so an edit with the same input keeps the session playing. A design opening with a crowd plays first
@@ -65,7 +65,7 @@ export function usePreparedSession(world: Society, revision: number, clock: Reac
     const compile = async (): Promise<PreparedInput> => {
       const saved = early && !link ? await readCheckpoint(world.id).catch(() => undefined) : undefined;
       const start = (): CrowdStart | undefined => link ? undefined : saved ? savedCrowdStart(saved) : early || misses > came.current.misses ? now() : { from: came.current.from };
-      const result = await compileSession(world, early, start);
+      const result = await resolveSessionInput(world, saved, () => readSavedSessionInput(world.id), () => compileSession(world, early, start));
       if (open && !saved && !document.hidden) await drawn;
       return result;
     };
@@ -85,6 +85,7 @@ export function usePreparedSession(world: Society, revision: number, clock: Reac
   // A reset during the first compile applies to the whole session as soon as it arrives.
   function restart(): void {
     came.current.from = 0;
+    void clearSavedSessionInput(world.id).catch(() => {});
     if (compiling) reset.current = world.id;
     if (prepared) setPrepared(restartSession(prepared));
   }

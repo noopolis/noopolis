@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { validateSociety } from "@noopolis/model";
+import { amsterdamSociety } from "../../simulation/cities/index.ts";
+import { engineModule, prepareSession, sessionKey, type LiveSession, type SessionInput } from "../../simulation/live/index.ts";
 import type { RecordedTick } from "./live-replay.ts";
-import { checkpointFrame, editLeg, resumeWorld, savedCrowdStart } from "./session-resume.ts";
+import { TimelineHistory } from "./timeline-history.ts";
+import { checkpointFrame, checkpointSource, designStamp, editLeg, resolveSessionInput, resumeWorld, savedCrowdStart, type SavedSessionInput, type SessionCheckpoint } from "./session-resume.ts";
+
+interface Engine { createSession(input: SessionInput): LiveSession }
+const { createSession } = (await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"))) as Engine;
 
 test("resume replays commands once and exposes only the settled tick", () => {
   const commands: unknown[] = [], shown: number[] = [];
@@ -51,4 +58,73 @@ test("a leg stops for a road the visitor closed, and does an earlier day's at on
   assert.deepEqual(editLeg([{ at: 7, road }], 0, 7, 30), { done: 1, send: [{ type: "road", ...road }, seek(30)] });
   assert.deepEqual(editLeg([{ at: 7, road }], 0, 0, 130, 100), { done: 1, send: [{ type: "road", ...road }, seek(130)] });
   assert.deepEqual(editLeg([{ at: 40, road }], 0, 7, 30), { done: 0, send: [seek(30)] }, "not before its tick");
+});
+
+test("an old Amsterdam saved session reopens with its recorded opening when a newer build changes compiled output", { timeout: 180_000 }, async () => {
+  const project = validateSociety(amsterdamSociety());
+  const current = prepareSession(project);
+  assert.ok(current.input && current.key, "current build compiles Amsterdam");
+
+  // Simulate a saved Amsterdam run from the build before opening-day cohort placement changed.
+  const priorWorld = current.input.world.replace("    start: opening", "    start: home");
+  assert.notEqual(priorWorld, current.input.world, "Amsterdam opening cohort placement exists to differ across builds");
+  const priorInput = { ...current.input, world: priorWorld };
+  const priorKey = sessionKey(priorInput);
+  const [priorSource, currentSource, design] = await Promise.all([
+    checkpointSource(priorKey),
+    checkpointSource(current.key),
+    designStamp(project),
+  ]);
+  assert.ok(priorSource && currentSource && design);
+  assert.notEqual(priorSource, currentSource, "compiler change alters the session source stamp");
+
+  const priorStep = createSession(priorInput).step();
+  const currentStep = createSession(current.input).step();
+  assert.notDeepEqual(currentStep.frame, priorStep.frame, "recompiling on the new build changes tick 0");
+
+  const recorded: RecordedTick = {
+    recording: "prior-build-run",
+    frame: priorStep.frame,
+    simTime: 0,
+    localMinute: priorInput.settings.startMinute,
+    events: priorStep.events,
+    messages: [],
+    actResults: [],
+  };
+  const saved: SessionCheckpoint = {
+    source: priorSource,
+    recording: "prior-build-run",
+    tick: priorStep.frame.tick,
+    edits: [],
+    loop: priorStep.frame.loop,
+    log: [],
+    laws: [],
+    timeline: new TimelineHistory().snapshot(),
+  };
+  const savedInput: SavedSessionInput = { source: priorSource, design, key: priorKey, input: priorInput };
+
+  // Without reusing the saved session input, the new build rejects the recorded opening frame.
+  assert.equal(await checkpointFrame(saved, Promise.resolve(currentSource), async () => recorded, () => {}), null);
+
+  // With the repair, reopening the unchanged project reuses its recorded input and restores the exact tick 0 opening.
+  let compiled = 0;
+  const resumed = await resolveSessionInput(project, saved, async () => savedInput, async () => { compiled++; return current; });
+  assert.equal(compiled, 0);
+  assert.equal(resumed.key, priorKey);
+  const previewed: number[] = [];
+  const row = await checkpointFrame(saved, checkpointSource(resumed.key), async () => recorded, (reply) => previewed.push(reply.frame.tick));
+  assert.equal(row, recorded);
+  assert.deepEqual(previewed, [priorStep.frame.tick]);
+  assert.deepEqual(createSession(resumed.input!).step().frame, priorStep.frame);
+
+  // Transient civic-day markers do not invalidate a saved design, while real project edits and crowdLater recompile.
+  const sameDayDesign = await designStamp({ ...project, liveSession: { ...project.liveSession, civicDay: 2 } as typeof project.liveSession });
+  assert.equal(sameDayDesign, design);
+  const edited = { ...project, name: "Amsterdam Edited" };
+  const afterEdit = await resolveSessionInput(edited, saved, async () => savedInput, async () => { compiled++; return current; });
+  assert.equal(compiled, 1);
+  assert.equal(afterEdit, current);
+  const afterCrowdLater = await resolveSessionInput(project, { ...saved, crowdLater: true }, async () => savedInput, async () => { compiled++; return current; });
+  assert.equal(compiled, 2);
+  assert.equal(afterCrowdLater, current);
 });
