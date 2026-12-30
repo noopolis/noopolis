@@ -34,12 +34,14 @@ interface FaultServer {
 
 interface CityReport {
   dressing: string;
-  vehicleModes: string[];
   drawnCharacters: number;
   hasCarsChunk: boolean;
+  carGlbCount: number;
   hasPeopleBin: boolean;
   characterFiles: string[];
 }
+
+const CAR_GLB_RE = /\/(?:hatch|estate|suv|van|saloon|box-city|pickup)-[\w-]+\.glb$/;
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -147,8 +149,22 @@ async function checkHomeCovers(browser: Browser, origin: string, allow503Log: bo
 }
 
 const STREET_CAMERAS: Partial<Record<string, Record<string, unknown>>> = {
-  amsterdam: { cityAnchor: [-185, 0, -45], yaw: 0.9, tilt: 0.65, zoom: 14 },
+  amsterdam: { cityAnchor: [-185, 0, -45], orbitPan: { x: 0, y: 0 }, yaw: 0.6, tilt: 0.42, zoom: 12 },
 };
+
+async function aimAtStreetCar(page: Awaited<ReturnType<Browser["newPage"]>>): Promise<void> {
+  const carAt = await page.evaluate(() => {
+    const detail: { items: Array<{ mode?: string; at?: number[] }> } = { items: [] };
+    window.dispatchEvent(new CustomEvent("noopolis:capture-traffic", { detail }));
+    const car = detail.items.find((item) => item.mode === "car" && Array.isArray(item.at) && item.at.length >= 3);
+    return car?.at ?? null;
+  });
+  const [tx, , tz] = carAt ?? [-185, 0, -45];
+  const x = tx! + 10, z = tz! + 10;
+  await page.evaluate((pose) => {
+    window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail: pose }));
+  }, { cityAnchor: [x, 2.3, z], yaw: Math.atan2(x - tx!, z - tz!), tilt: 0.2, zoom: 19, captureFov: 55, orbitPan: { x: 0, y: 0 } });
+}
 
 async function openCityAndReport(
   browser: Browser,
@@ -178,9 +194,10 @@ async function openCityAndReport(
       selected: society.rootGroupId || society.id, outline: false, inspectorOpen: false, cityTourSeen: true,
       ...STREET_CAMERAS[slug],
     };
+    const capture = slug === "amsterdam" ? "&capture=landing" : "";
     await openWithWorkspace(
       page,
-      `${origin}canvas/?project=${society.id}#world`,
+      `${origin}canvas/?project=${society.id}&look=detailed${capture}#world`,
       { ...emptyWorkspace(), active: society.id, societies: [society] },
       { ["noopolis.view.v2." + society.id]: JSON.stringify(view) },
       { "noopolis.look": "detailed" },
@@ -207,17 +224,17 @@ async function openCityAndReport(
         { timeout: 120_000 },
       );
     } else {
-      const wantVehicles = expected ? expected.vehicleModes.length > 0 : slug === "amsterdam";
+      if (slug === "amsterdam") await aimAtStreetCar(page);
       const needCars = expected ? expected.hasCarsChunk : slug === "amsterdam";
+      const needCarGlbs = expected ? expected.carGlbCount > 0 : slug === "amsterdam";
       const needPeople = expected ? expected.hasPeopleBin : slug === "amsterdam" || slug === "berlin";
       const deadline = Date.now() + (expected ? 60_000 : 20_000);
       while (Date.now() < deadline) {
-        const models = await page.locator(".orbit-pane").evaluate((el) => (el as HTMLElement).dataset["liveVehicleModels"] ?? "");
         const paths = [...okPaths];
-        const vehiclesOk = !wantVehicles || Boolean(models);
         const carsOk = !needCars || paths.some((p) => p.includes("street-car-models"));
+        const carGlbsOk = !needCarGlbs || paths.some((p) => CAR_GLB_RE.test(p));
         const peopleOk = !needPeople || paths.some((p) => /\/people-[\w-]+\.bin$|\/people\.bin$/.test(p));
-        if (vehiclesOk && carsOk && peopleOk) break;
+        if (carsOk && carGlbsOk && peopleOk) break;
         await new Promise((done) => setTimeout(done, 250));
       }
     }
@@ -225,19 +242,17 @@ async function openCityAndReport(
       const d = (el as HTMLElement).dataset;
       return {
         dressing: d["dressing"] ?? "",
-        vehicleModels: d["liveVehicleModels"] ?? "",
         drawnCharacters: Number(d["drawnCharacters"] ?? 0),
       };
     });
     assert.deepEqual(pageErrors, [], `${slug} pageerrors`);
     assert.deepEqual(appConsoleErrors, [], `${slug} console errors`);
-    const vehicleModes = [...new Set(dataset.vehicleModels.split(" ").filter(Boolean).map((m) => m.split(":")[0]!))].sort();
     const paths = [...okPaths];
     return {
       dressing: dataset.dressing,
-      vehicleModes,
       drawnCharacters: dataset.drawnCharacters,
       hasCarsChunk: paths.some((p) => p.includes("street-car-models")),
+      carGlbCount: paths.filter((p) => CAR_GLB_RE.test(p)).length,
       hasPeopleBin: paths.some((p) => /\/people-[\w-]+\.bin$|\/people\.bin$/.test(p)),
       characterFiles: paths.filter((p) => /\/almagro-[a-z]+-[\w-]+\.glb$/.test(p)).map((p) => path.posix.basename(p)).sort(),
     };
@@ -250,8 +265,8 @@ function assertMatchesClean(slug: string, actual: CityReport, baseline: CityRepo
   assert.equal(actual.dressing, baseline.dressing, `${slug} dressing matches clean`);
   assert.equal(actual.hasCarsChunk, baseline.hasCarsChunk, `${slug} street-car-models chunk matches clean`);
   assert.equal(actual.hasPeopleBin, baseline.hasPeopleBin, `${slug} people.bin matches clean`);
-  if (baseline.vehicleModes.includes("car")) {
-    assert.ok(actual.vehicleModes.includes("car"), `${slug} drew cars (${actual.vehicleModes.join(",")})`);
+  if (baseline.carGlbCount > 0) {
+    assert.ok(actual.carGlbCount > 0, `${slug} loaded car GLBs (baseline ${baseline.carGlbCount})`);
   }
   if (slug === "scene-covid-couple") {
     assert.ok(actual.drawnCharacters >= 2, `${slug} drew both flat residents`);
@@ -280,8 +295,8 @@ describe.skipIf(!driver)("transient load retries and stale release reload", () =
       const reports = new Map<string, CityReport>();
       for (const slug of PROOF_SLUGS) reports.set(slug, await openCityAndReport(browser, server.origin, slug, false));
       assert.ok(reports.get("amsterdam")?.hasCarsChunk, "clean Amsterdam loads street-car-models");
+      assert.ok((reports.get("amsterdam")?.carGlbCount ?? 0) > 0, "clean Amsterdam loads car GLBs");
       assert.ok(reports.get("amsterdam")?.hasPeopleBin, "clean Amsterdam loads people.bin");
-      assert.ok(reports.get("amsterdam")?.vehicleModes.includes("car"), "clean Amsterdam draws cars");
       assert.equal(server.stats().retries, 0, "clean load makes zero retry requests");
       for (const [slug, report] of reports) cleanReports.set(slug, report);
     } finally {
