@@ -154,6 +154,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
     if (agent && (kind === "bank" || kind === "unpacked")) stockChanges.push(...stockChange(ev, { agent, t: seconds, seq, clock, place: evPlace }));
     if (agent && kind === "phone-presented" && (ev.via === "prompt" || ev.via === "read")) textPresentations.push({
       agent, t: seconds, seq, clock, messageId: str(ev.messageId), from: str(ev.from), text: str(ev.text), via: ev.via,
+      ...(str(ev.sender) && { sender: str(ev.sender) }),
     });
     if (agent && (kind === "hand" || kind === "take" || kind === "leave-item")) {
       transfers.push({ ...(str(ev.forAgent) && { forAgent: str(ev.forAgent) }), ...(str(ev.itemId) && { itemId: str(ev.itemId) }), kind, agent, t: seconds, seq, clock, place: evPlace, spot: str(ev.spot), item: str(ev.item), ...(str(ev.openingItem) && { openingItem: str(ev.openingItem) }),

@@ -35,3 +35,18 @@ it("distinguishes missing instrumentation, a pending text and an old text from a
     records: [{ status: "unknown" }, { status: "no-presentation-recorded", observedAfterSec: 8 }] });
   expect(TRACE_METRICS["text-integrity"](partial).noEvidence).toContain("no matched");
 });
+
+it("requires the words in the message itself, and the displayed sender when available", () => {
+  const fromPat = { ...seen, sender: "Pat (@p)" };
+  const text = "Text message from Sam (@s): “Outside”";
+  expect(textEvidence(trace(send, fromPat, { ...cue, text })).errors).toHaveLength(1);
+  expect(textEvidence(trace(send, fromPat, cue)).errors).toEqual([]);
+  const recall = "Text message from Pat (@p): “Hello” Yesterday you said “Outside”";
+  expect(textEvidence(trace(send, seen, { ...cue, text: recall })).errors).toHaveLength(1);
+});
+
+it("cannot count the same line in one wake twice for identical messages", () => {
+  const first = [send, { ...send, messageId: "m2" }, seen, { ...seen, messageId: "m2" }];
+  expect(textEvidence(trace(...first, cue)).errors).toHaveLength(1);
+  expect(textEvidence(trace(...first, { ...cue, text: cue.text + " " + cue.text })).errors).toEqual([]);
+});

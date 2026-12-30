@@ -150,6 +150,7 @@ export interface TransferEvent {
 }
 
 export interface TextPresentation {
+  sender?: string;
   t: number; seq: number; clock: string; agent: string; from: string; text: string; messageId: string; via: "read" | "prompt";
 }
 

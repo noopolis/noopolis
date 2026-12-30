@@ -16,6 +16,23 @@ export function textEvidence(trace: BehaviorTrace) {
       shown.set(message.messageId, rows);
     }
   }
+  // Match the actual inbox entry. The same words in a recollection or another
+  // person's text cannot verify presentation. Older traces lack a rendered sender.
+  const used = new Map<number, Set<number>>();
+  function inPrompt(event: TextPresentation) {
+    for (const [index, w] of trace.sense.entries()) {
+      if (w.agent !== event.agent || w.t !== event.t || (w.seq ?? 0) <= event.seq) continue;
+      const taken = used.get(index) ?? new Set<number>();
+      for (const m of w.text.matchAll(/Text message from ([^“”\n]+?): “/gu)) {
+        if (taken.has(m.index) || (event.sender && m[1] !== event.sender)) continue;
+        if (!w.text.startsWith(event.text + "”", m.index + m[0].length)) continue;
+        taken.add(m.index);
+        used.set(index, taken);
+        return true;
+      }
+    }
+    return false;
+  }
   const records = sent.map(s => {
     const messageId = s.messageId ?? "";
     const presentations = shown.get(messageId) ?? [];
@@ -25,8 +42,7 @@ export function textEvidence(trace: BehaviorTrace) {
       : event.agent !== s.to || event.from !== s.agent ? "wrong participants"
       : event.text !== s.text ? "different message content"
       : event.t < s.t || (event.t === s.t && (trace.simSecondsPerTick || event.seq <= (s.seq ?? 0))) ? "message available too early"
-      : event.via === "prompt" && !trace.sense.some(w => w.agent === event.agent && w.t === event.t && (w.seq ?? 0) > event.seq
-        && w.text.includes("Text message from ") && w.text.includes("“" + event.text + "”")) ? "missing from recipient prompt" : "";
+      : event.via === "prompt" && !inPrompt(event) ? "missing from recipient prompt" : "";
     if (reason) errors.push({ clock: s.clock, agent: s.agent, place: s.place, summary: messageId + " — " + reason });
     if (messageId) ids.add(messageId);
     const status = reason ? "inconsistent" : !messageId ? "unknown" : event ? "presented" : "no-presentation-recorded";
