@@ -270,3 +270,21 @@ test("habitual rail visits keep weekday connections, venue times and the return 
     { at: "home", not_before: "17:00", days: { every: 7, on: [1, 2, 3, 4, 5] } },
   ]);
 });
+
+test("habitual rail connections keep giveUpMinutes on the connecting station leg", () => {
+  const origin = { portal: "west", board: "edge", hub: "station", lines: ["regional"] };
+  const compiled = compilePopulation({
+    places, railBoardPlaces: [{ origin, at: [0, 0, 0], connection: { place: "city-station", headwayMinutes: 15 } }],
+    settings: { groups: [{
+      id: "visitors", label: "Visitors", size: { count: 10 }, railOrigin: origin,
+      work: { affordance: "work", kinds: ["city-hall"] }, routine: { activities: [
+        { id: "visit", at: "work", need: "work", start: "10:00", stay: 60 },
+        { id: "depart", at: "home", need: "home", start: "18:00", notBefore: "17:00", giveUpMinutes: 480, stay: 0 },
+      ] },
+    }] },
+  });
+  assert.deepEqual(compiled.cohorts.visitors?.goals?.slice(-2), [
+    { at: "city-station", not_before: "17:00", give_up: "8h" },
+    { at: "home", give_up: "8h" },
+  ]);
+});

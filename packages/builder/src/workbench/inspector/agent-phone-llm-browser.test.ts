@@ -51,9 +51,9 @@ test("an Amsterdam LLM agent's real Moltnet messages show in her Phone tab", { s
   setPhone(wim, true);
   anneke.goal = "Text Wim Jansen on your phone (Moltnet) to ask him to dinner tonight, then answer anyone who writes to you.";
   if (!baseUrl) anneke.instructions = [anneke.instructions, SCRIPT].filter(Boolean).join("\n");
-  // A morning off at home: she scrolls her phone from 08:20, so the world shows it in her hand while she writes.
+  // A morning off at home: she scrolls her phone from 08:18 to 08:45, so real-time speed keeps it in her hand on slow runners.
   delete anneke.trips;
-  project.liveSession = { ...project.liveSession, speed: 30, startMinute: 8 * 60 + 18 };
+  project.liveSession = { ...project.liveSession, speed: 1, startMinute: 8 * 60 + 18 };
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });

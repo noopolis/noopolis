@@ -28,12 +28,15 @@ async function playedLaws(project: Society, until: number): Promise<[number, str
 
 test("the Senate of Rome sits in the Curia and plays its agenda as Simfile acts", { timeout: 120_000 }, async () => {
   const rome = validateSociety(registryWorld("society/rome"));
+  // Start before the 06:16 agenda. The new 10:30 opening (#126) has already passed all three acts.
+  rome.liveSession = { ...rome.liveSession, startMinute: 375 };
   for (const person of rome.people) setAgentMind(person, { body: "llm" });
   assert.equal(rome.civics?.government?.seat, "rome-curia");
   const files = projectFiles(rome);
   const team = textFile(files, "TEAM.md");
   assert.match(team, /## Civic order\n\nGovernment: Senate of Rome, seated in `rome-curia` \(Curia Julia\)/);
-  assert.match(team, /Rank 2, Senator \(`senator`\), reports to Consul \(`consul`\)\. May read the rulebook, enact, amend and repeal rules\. Held by `toga-08`, `sextus-anicius-paulinus`, `flavius-optatus`, `lucius-fabius-cilo`, `aulus-licinius-hortensis`\./);
+  // The Quirinal adds two senators to the roll (#151).
+  assert.match(team, /Rank 2, Senator \(`senator`\), reports to Consul \(`consul`\)\. May read the rulebook, enact, amend and repeal rules\. Held by `toga-08`, `sextus-anicius-paulinus`, `flavius-optatus`, `lucius-fabius-cilo`, `aulus-licinius-hortensis`, `quintus-fulvius-maximus`, `lucius-betitius-perpetuus`\./);
   assert.match(textFile(files, "agents/toga-08/AGENTS.md"), /## Civic role\n\nYou are Senator \(`senator`\), rank 2\./);
   const tools = (id: string) => (parse(textFile(files, "agents/" + id + "/Spawnfile")) as AgentManifest).environment?.mcp_servers
     ?.find((server) => server.name === "rulebook")?.tools;

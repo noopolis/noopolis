@@ -57,17 +57,17 @@ const differing = <T extends object>(value: T, base: T): Partial<T> =>
 
 /** A design's session input; without `crowd`, the same session with no crowd placed (`crowdLater`). With `start`,
  *  the crowd comes in while the session already plays without it (crowd-start.ts). */
-export function prepareSession(project: Society, crowd = true, start?: CrowdStart): PreparedInput {
-  const steps = preparing(project, crowd, start);
+export function prepareSession(project: Society, crowd = true, start?: CrowdStart, legacyOpening = false): PreparedInput {
+  const steps = preparing(project, crowd, start, legacyOpening);
   for (let step = steps.next(); ; step = steps.next(start)) if (step.done) return step.value;
 }
 
 // The compile, stopping just before the crowd's day opens to be told where the clock is by then.
-function* preparing(project: Society, crowd: boolean, start?: CrowdStart): Generator<undefined, PreparedInput, CrowdStart | undefined> {
+function* preparing(project: Society, crowd: boolean, start?: CrowdStart, legacyOpening = false): Generator<undefined, PreparedInput, CrowdStart | undefined> {
   try {
     if (!hasSession(project)) return {};
     const late: LateCrowd | undefined = start && {}, began = Date.now();
-    const files = compileBrowserSession(project, (design: Society, from: ProjectFiles) => liveSessionFiles(design, from, crowd, late));
+    const files = compileBrowserSession(project, (design: Society, from: ProjectFiles) => liveSessionFiles(design, from, crowd, late, legacyOpening));
     let input = sessionInput(files);
     if (start && late?.open) {
       const spent = Date.now() - began;
@@ -85,9 +85,9 @@ function* preparing(project: Society, crowd: boolean, start?: CrowdStart): Gener
 
 // The same, once the layout's map data (a lazy chunk for a real-map city) is here; `clock` tells where the clock is when
 // the crowd's day is about to open.
-export async function prepareLoadedSession(project: Society, crowd = true, start?: CrowdStart, clock?: () => Promise<CrowdStart | undefined>): Promise<PreparedInput> {
+export async function prepareLoadedSession(project: Society, crowd = true, start?: CrowdStart, clock?: () => Promise<CrowdStart | undefined>, legacyOpening = false): Promise<PreparedInput> {
   try { await loadStreetData(project); } catch (error) { return { error: error instanceof Error ? error.message : String(error) }; }
-  const steps = preparing(project, crowd, start);
+  const steps = preparing(project, crowd, start, legacyOpening);
   for (let step = steps.next(); ; step = steps.next(await clock?.())) if (step.done) return step.value;
 }
 
@@ -95,7 +95,7 @@ export async function prepareLoadedSession(project: Society, crowd = true, start
 // an `early` session of a design with a crowd, with the session without its crowd; `start` says when that crowd comes in, and the worker asks for it again (`clock`)
 // just before the crowd's day opens. It also lays a design's world
 // out: each part of the layout as it is done, then a reply with no part.
-export type CompileRequest = { type: "compile"; id: number; project: Society; early?: boolean | "if-needed"; start?: CrowdStart | undefined }
+export type CompileRequest = { type: "compile"; id: number; project: Society; early?: boolean | "if-needed"; start?: CrowdStart | undefined; legacyOpening?: boolean | undefined }
   | { type: "clock"; id: number; start?: CrowdStart | undefined }
   | { type: "lay-out"; id: number; project: Society }
   | { type: "city-map"; city: string; text: string; paged?: Record<string, string> };
@@ -122,9 +122,9 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
   // the layout's parts would wait for the whole compile.)
   let laying: Promise<unknown> = Promise.resolve();
   const clocks = new Map<number, (start?: CrowdStart) => void>();
-  const compile = (id: number, project: Society, crowd = true, start?: CrowdStart): Promise<PreparedInput> => loadStreetData(project).catch(() => {})
+  const compile = (id: number, project: Society, crowd = true, start?: CrowdStart, legacyOpening = false): Promise<PreparedInput> => loadStreetData(project).catch(() => {})
     .then(() => new Promise((next) => setTimeout(next))).then(() => laying).then(() => prepareLoadedSession(project, crowd, start,
-      () => new Promise((told) => { clocks.set(id, told); port.postMessage({ type: "clock", id }); })));
+      () => new Promise((told) => { clocks.set(id, told); port.postMessage({ type: "clock", id }); }), legacyOpening));
   port.onmessage = ({ data }) => {
     if (data.type === "city-map") {
       provideStreetData(data);
@@ -142,10 +142,10 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
       laying = Promise.all([laying, laid]);
       return;
     }
-    const { id, project, start } = data, crowd = !data.early || !crowdCompilesLater(project);
+    const { id, project, start, legacyOpening } = data, crowd = !data.early || !crowdCompilesLater(project);
     const reply = (prepared: PreparedInput): void => port.postMessage({ type: "compiled", id, prepared });
     void (async () => {
-      const design = cache && await cache.key(project).catch(() => null);
+      const design = !legacyOpening && cache ? await cache.key(project).catch(() => null) : null;
       // A session is kept under the tick its crowd comes in at; one still to be chosen from the clock is not kept yet.
       const from = (tick?: number): string => design + (tick ? "\ncrowd from " + tick : "");
       const whole = design && from(start && "from" in start ? start.from : 0), chosen = start && "tick" in start && (start.tick > 0 || start.rate > 0);
@@ -157,7 +157,7 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
       if (!crowd && data.early === "if-needed") port.postMessage({ type: "uncached", id });
       const kept = key && await cache?.get(key).catch(() => null);
       if (kept) return reply(kept);
-      const prepared = await compile(id, project, crowd, start);
+      const prepared = await compile(id, project, crowd, start, !!legacyOpening);
       reply(prepared);
       const keep = crowd ? design && from(prepared.input?.settings.crowdFrom) : key;
       if (keep) await cache?.put(keep, prepared).catch(() => {});

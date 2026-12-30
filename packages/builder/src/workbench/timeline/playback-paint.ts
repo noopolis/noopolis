@@ -109,6 +109,60 @@ export function scheduleDiscretePaint(
   return () => cancelFrame(raf);
 }
 
+/** Coalesces seek-progress updates onto animation frames and paces heavy 3D preview paints on slow renderers. */
+export interface SeekProgressCoalescer<T> {
+  push(item: T): void;
+  cancel(): void;
+}
+
+export function createSeekProgressCoalescer<T>(
+  applyLabel: (item: T) => void,
+  showFrame: (item: T) => void,
+  {
+    requestFrame = (cb: FrameRequestCallback) => requestAnimationFrame(cb),
+    cancelFrame = (id: number) => cancelAnimationFrame(id),
+    now = () => performance.now(),
+  } = {},
+): SeekProgressCoalescer<T> {
+  let latest: T | undefined;
+  let raf = 0;
+  let painting = false;
+  let paintedAt = 0;
+  let nextPaintAt = -Infinity;
+  const flush = (): void => {
+    raf = 0;
+    const item = latest;
+    latest = undefined;
+    if (item === undefined) return;
+    applyLabel(item);
+    const t = now();
+    if (painting || t < nextPaintAt) return;
+    painting = true;
+    paintedAt = t;
+    showFrame(item);
+    // Measure how long the queued WebGL draw actually took across the next animation frame before allowing another preview.
+    raf = requestFrame(() => {
+      const gap = now() - paintedAt;
+      painting = false;
+      nextPaintAt = gap > 50 ? now() + Math.min(4000, gap * 6) : -Infinity;
+      if (latest !== undefined) flush();
+      else raf = 0;
+    });
+  };
+  return {
+    push(item) {
+      latest = item;
+      if (!raf) raf = requestFrame(flush);
+    },
+    cancel() {
+      latest = undefined;
+      painting = false;
+      nextPaintAt = -Infinity;
+      if (raf) { cancelFrame(raf); raf = 0; }
+    },
+  };
+}
+
 export function usePlaybackPaint(target: HTMLElement | null, shown: FrameReply | null, previous: Frame | null,
   running: boolean, stepMs: number, handle: React.RefObject<LiveView | null>, visible: boolean, composedActive: boolean,
   playback: React.MutableRefObject<Playback>, show: (frame: LiveFrame, animate?: boolean) => void,
