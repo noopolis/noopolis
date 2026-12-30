@@ -34,7 +34,7 @@ export function timelineApp() {
       values: (s: Summary) => { const h = s.normalHearing, none = h.voiceOnly + h.unheard; return [none, none + h.clear + h.partialOnly]; } },
     { title: "Unpacking verified", note: "Completed tasks linked to itemized goods and stock increases by task, person, place, time, item and count. Legacy household totals and disabled pantries are excluded.",
       values: (s: Summary) => [s.storage.verified, s.storage.required] },
-    { title: "Purchases paid", note: "Payment attempts matched to the ledger. A dash means this recording supplied no opportunities.",
+    { title: "Reconciled checkouts", note: "Attempts matched to a charge without a conflict for that customer, store and tick. Older records may supply only the total. A dash means no observed attempts.",
       values: (s: Summary) => [s.paid, s.attempts] },
   ];
   const keys = [["refused", "Refusal"], ["gap", "Missing"], ["spoken", "Speech"], ["away", "Walking"], ["stopped", "Stopped en route"],

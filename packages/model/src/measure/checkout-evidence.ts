@@ -45,7 +45,7 @@ export function checkoutEvidence(trace: BehaviorTrace) {
       const picks = baskets.get(owner);
       const i = picks?.findIndex(p => p.item === row.item) ?? -1;
       if (picks && i >= 0) picks.splice(i, 1);
-      else errors.push({ agent, place, clock, summary: "returned item missing from basket" });
+      else errors.push({ agent, place, clock, t, summary: "returned item missing from basket" });
     }
     if (row.verb === "bank" && /^pay basket\b/iu.test(row.result)) {
       const list = pending.get(key) ?? [], id = row.checkout?.id;
@@ -77,7 +77,7 @@ export function checkoutEvidence(trace: BehaviorTrace) {
     else if (cash && /no (?:bank )?account (?:here|for you)|you (?:have no|need a) bank account/i.test(row.result)) {
       issues.push("cash payment blocked by a missing personal account");
     }
-    if (issues.length) errors.push({ agent, clock, place, summary: issues.join(", ") });
+    if (issues.length) errors.push({ agent, clock, place, t, summary: issues.join(", ") });
     const picks = payment?.picks;
     attempts.push({ agent, clock, place, cash, ok: row.ok, amount: payment?.bank.amount ?? null,
       pickedTotal: picks?.length ? total(picks) : null, units: picks?.length ?? 0, firstPick: picks?.[0]?.t ?? null, t,
@@ -86,7 +86,11 @@ export function checkoutEvidence(trace: BehaviorTrace) {
   }
   for (const [key, list] of pending) for (const { bank, repeated } of list) {
     if (!bank.checkout?.priced && !repeated && !matched.has(key) && !(bank.checkout?.id && trace.action.some(a => a.outcomeSource === "explicit"))) continue;
-    errors.push({ agent: bank.agent, clock: bank.clock, place: bank.place, summary: "payment without a matching successful checkout" });
+    errors.push({ agent: bank.agent, clock: bank.clock, place: bank.place, t: bank.t, summary: "payment without a matching successful checkout" });
+  }
+  // A second unmatched charge can appear after the receipt. Mark ambiguity only for this payer, place and tick.
+  for (const a of attempts) {
+    if (a.ok && errors.some(e => a.agent === e.agent && a.place === e.place && a.t === e.t)) a.status = "conflict";
   }
   return { openingAccounts: trace.openingAccountIds?.length ?? null, attempts, errors };
 }

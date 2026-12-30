@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { auditBehavior, buildBehaviorTrace, evaluateBehaviorPack, parseBehaviorPack } from "./index.ts";
+import { auditBehavior, buildBehaviorTrace, evaluateBehaviorPack, observerTimeline, parseBehaviorPack } from "./index.ts";
 
 const pack = parseBehaviorPack(`schema: noopolis.behavior-eval.v1
 id: sales
@@ -51,4 +51,13 @@ it("allows a declined card, item return, abandoned basket and restarts without c
   const next = [{ ...bread, tick: 4 }, { ...milk, tick: 5 }, { ...bill, tick: 6 }, { ...pay, tick: 6 }];
   expect(checked(bread, milk, bill, pay, ...next)).toBe(false);
   expect(checked(bread, milk, bill, pay, ...next.map(e => e.kind === "bank" ? { ...e, payment: "pay-2" } : e))).toBe(true);
+});
+
+it("does not present a mismatched or duplicated charge as a reconciled checkout", () => {
+  const summary = (...rows: Record<string, unknown>[]) => observerTimeline(record(bread, milk, ...rows)).summary;
+  expect(summary(bill, pay)).toMatchObject({ attempts: 1, paid: 1 });
+  expect(summary({ ...bill, sum: 80 }, pay)).toMatchObject({ attempts: 1, paid: 0 });
+  expect(summary(bill, pay, bill)).toMatchObject({ attempts: 1, paid: 0 });
+  expect(summary(bill, pay, { ...bill, agent: "mia" })).toMatchObject({ attempts: 1, paid: 1 });
+  expect(summary({ ...pay, ok: false, result: "Card declined." }, bill, pay)).toMatchObject({ attempts: 2, paid: 1 });
 });

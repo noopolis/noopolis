@@ -75,7 +75,7 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     bodyErrors: audit.embodiment.errors.length, refusals: audit.actions.refused.length, delayed: audit.actions.recovery.delayed.length,
     recoveryOpportunities: audit.actions.recovery.evaluable, recoveryCutShort: audit.actions.recovery.unknownAtThreshold,
     receipts: audit.transfers.records.filter(e => e.receivedBy).length,
-    checkout: audit.checkout, storage: audit.storage, transfers: audit.transfers.records.length, paid: audit.checkout.attempts.filter(a => a.amount !== null).length,
+    checkout: audit.checkout, storage: audit.storage, transfers: audit.transfers.records.length, paid: audit.checkout.attempts.filter(a => a.amount !== null && a.status !== "conflict").length,
     attempts: audit.checkout.attempts.length, itemHistory: audit.itemHistory,
   };
   const pair = (row: { earlier: number; t: number }, label: string) => ({
