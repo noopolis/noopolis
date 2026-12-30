@@ -58,6 +58,23 @@ export async function cachedSession(key: string): Promise<PreparedInput | null> 
   } catch { return null; }
 }
 
+/** Find a previously cached session input across builds by matching the SHA-256 stamp of its session key. */
+export async function findCachedSessionBySource(source: string): Promise<PreparedInput | null> {
+  if (!source || !globalThis.crypto?.subtle) return null;
+  const db = await open();
+  if (!db) return null;
+  try {
+    const entries = await request(db.transaction(store).objectStore(store).getAll()) as Entry[];
+    for (const entry of entries) {
+      const key = entry?.prepared?.key;
+      if (!key || !entry.prepared.input || entry.prepared.crowdLater) continue;
+      const stamp = hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)));
+      if (stamp === source) return entry.prepared;
+    }
+    return null;
+  } catch { return null; }
+}
+
 export async function cacheSession(key: string, prepared: PreparedInput): Promise<void> {
   const db = await open();
   if (!db || !prepared.input) return;

@@ -48,6 +48,8 @@ export interface PaintInput {
   standIns?: readonly { readonly mesh: SceneMesh; readonly version: number; /** Corners left out at the start of the model. */ readonly first?: number; readonly shadeless?: boolean }[] | undefined;
   /** A hole in the ground with no building open over it. */
   groundCut?: Overlay["groundCut"];
+  /** What draws itself (carved-stone.ts). */
+  own?: SceneFrame["own"];
 }
 export interface ScenePainter {
   // Draws and returns whether an idle (breathing or working) robot is on screen.
@@ -149,6 +151,13 @@ function lightingOf(value: unknown): SceneLighting {
   };
 }
 
+// Combine backdrop tile stats with renderer upload state; a synchronous upload clears asyncOnly even when backdrop work is async.
+export function mergeUploadTileStats(stats: TileStats | null, uploading: boolean, uploadingAsyncOnly: boolean): TileStats | null {
+  if (!stats || !uploading) return stats;
+  const asyncOnly = (stats.pending === 0 || !!stats.asyncOnly) && uploadingAsyncOnly;
+  return { ...stats, pending: stats.pending + 1, asyncOnly };
+}
+
 export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
   const renderer = sceneRenderer(canvas);
   if (!renderer) return softwarePainter(canvas);
@@ -203,7 +212,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       ? spansOf(mesh.figures, hidden, first, end).map(([from = 0, to = 0]): Span => [from, to]) : [[first, end]];
 
   return {
-    paint({ camera: c, ratio, mesh, overlay: opened, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys, standIns, groundCut: openGround, people }) {
+    paint({ camera: c, ratio, mesh, overlay: opened, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut, landmarkModels, replacedSpans, replacedKeys, standIns, own, groundCut: openGround, people }) {
       if (c.perspective) c.perspective.skyline = renderLook() === "detailed" ? skylineReach(mesh, c.perspective) : undefined;
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
@@ -286,7 +295,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         traffic: moving, ...(dots && dots.count > 0 && { dots }), layers,
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
         water: waterFrame(traffic, motion, c),
-        ...(landmarkModels?.length && { landmarkModels }),
+        ...(landmarkModels?.length && { landmarkModels }), ...(own && { own }),
         ...(loaded && { people: { library: loaded, figures: split ? split.figures.concat(people!.far) : [], seconds: idleTime(motion, motionTick(motion)) ?? 0 } }),
       };
       if (frame.backdrop && openWindows) frame.backdrop.openWindows = openWindows;
@@ -328,11 +337,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       if (horizon.vertices.length >= terrainGroundFloats * 3) renderer.upload(horizon.vertices, true);
       if (horizon.structures && horizon.structures.length >= 18) renderer.upload(horizon.structures);
     },
-    // A night light still going up counts as backdrop work in view.
-    tiles: () => {
-      const stats = backdrop.stats();
-      return stats && renderer.uploading() ? { ...stats, pending: stats.pending + 1 } : stats;
-    },
+    // A night light, shadow pass, or async atlas still going up counts as backdrop work in view.
+    tiles: () => mergeUploadTileStats(backdrop.stats(), renderer.uploading(), !!renderer.uploadingAsyncOnly?.()),
     memory: renderer.memory,
     characters: renderer.characters,
     ...(renderer.landmarkReady && { landmarkReady: renderer.landmarkReady }),

@@ -1,5 +1,6 @@
 // The last settled UI state. The recorder keeps the heavy world frames separately on its worker.
-import { sessionDisk, type ContinuationEdit, type CrowdStart } from "../../simulation/live/index.ts";
+import type { Society } from "@noopolis/model";
+import { putRunValue, savedRunValue, sessionDisk, type ContinuationEdit, type CrowdStart, type PreparedInput, type SessionInput } from "../../simulation/live/index.ts";
 import type { LawEntry } from "./LawPanel.tsx";
 import type { FrameReply, LogLine } from "./live-log.ts";
 import { replyOfRecord, type RecordedTick } from "./live-replay.ts";
@@ -10,6 +11,22 @@ export async function checkpointSource(key: string | undefined): Promise<string 
   if (!key || !globalThis.crypto?.subtle) return;
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
   return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
+}
+
+// Identify the authored design without transient civic-day markers so edits recompile while unchanged saved runs resume.
+export function designStamp(world: Society): Promise<string | undefined> {
+  const live = world.liveSession;
+  const stable = live && ("civicDay" in live || "civicEpochs" in live)
+    ? { ...world, liveSession: Object.fromEntries(Object.entries(live).filter(([k]) => k !== "civicDay" && k !== "civicEpochs")) }
+    : world;
+  return checkpointSource(JSON.stringify(stable));
+}
+
+export interface SavedSessionInput {
+  source: string;
+  design?: string | undefined;
+  key: string;
+  input: SessionInput;
 }
 
 export interface SessionCheckpoint {
@@ -30,6 +47,66 @@ export interface SessionCheckpoint {
  *  not yet. A session saved before crowds came in late has it from the start. */
 export const savedCrowdStart = (saved: Pick<SessionCheckpoint, "tick" | "crowdFrom" | "crowdLater">): CrowdStart =>
   ({ from: saved.crowdFrom ?? (saved.crowdLater ? saved.tick : 0) });
+
+/** Reuse a saved run's recorded input when an unedited saved project reopens on a build whose compiler output changed. */
+export function resumedSessionInput(
+  checkpoint: Pick<SessionCheckpoint, "source" | "crowdLater"> | undefined,
+  savedInput: SavedSessionInput | undefined,
+  currentDesign: string | undefined,
+): PreparedInput | undefined {
+  if (!checkpoint?.source || checkpoint.crowdLater || !savedInput?.key || !savedInput.input) return;
+  if (savedInput.source !== checkpoint.source) return;
+  if (savedInput.design && currentDesign && savedInput.design !== currentDesign) return;
+  return { key: savedInput.key, input: savedInput.input };
+}
+
+export const readSavedSessionInput = (project: string): Promise<SavedSessionInput | undefined> =>
+  savedRunValue<SavedSessionInput>("checkpoint", [project, "input"]);
+
+export async function saveSessionInput(project: string, world: Society, prepared: PreparedInput, source: Promise<string | undefined>): Promise<void> {
+  if (!prepared.key || !prepared.input || prepared.crowdLater) return;
+  const [stamp, design] = await Promise.all([source, designStamp(world)]);
+  if (!stamp) return;
+  await putRunValue<SavedSessionInput>("checkpoint", [project, "input"], { source: stamp, design, key: prepared.key, input: prepared.input });
+}
+
+export async function clearSavedSessionInput(project: string): Promise<void> {
+  const db = await sessionDisk();
+  if (!db) return;
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("checkpoint", "readwrite");
+    tx.objectStore("checkpoint").delete([project, "input"]);
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+/** Reuse a saved run's recorded input when reopening an unedited project; otherwise compile, falling back to legacy
+ *  opening compilation when a pre-migration save has no side record and matches the saved source stamp. */
+export async function resolveSessionInput(
+  world: Society,
+  saved: SessionCheckpoint | undefined,
+  readInput: () => Promise<SavedSessionInput | undefined>,
+  compile: () => Promise<PreparedInput>,
+  compileLegacy?: () => Promise<PreparedInput>,
+  onMigrate?: (prepared: PreparedInput, source: string) => void,
+): Promise<PreparedInput> {
+  if (saved && !saved.crowdLater) {
+    const [savedInput, design] = await Promise.all([readInput().catch(() => undefined), designStamp(world).catch(() => undefined)]);
+    const reused = resumedSessionInput(saved, savedInput, design);
+    if (reused) return reused;
+  }
+  const fresh = await compile();
+  if (!saved?.source || saved.crowdLater || !compileLegacy) return fresh;
+  const freshSource = await checkpointSource(fresh.key).catch(() => undefined);
+  if (freshSource === saved.source) return fresh;
+  const legacy = await compileLegacy().catch(() => undefined);
+  if (!legacy?.key || !legacy.input) return fresh;
+  const legacySource = await checkpointSource(legacy.key).catch(() => undefined);
+  if (legacySource !== saved.source) return fresh;
+  onMigrate?.(legacy, legacySource);
+  return legacy;
+}
 /** Show the saved observation while the world worker rebuilds the simulation behind it. */
 export async function checkpointFrame(checkpoint: Pick<SessionCheckpoint, "source" | "recording" | "tick">, source: Promise<string | undefined>, read: (tick: number) => Promise<RecordedTick | null>,
   preview: (frame: FrameReply) => void): Promise<RecordedTick | null> {

@@ -50,8 +50,8 @@ export interface SceneRenderer {
   upload(vertices: Vertices, terrain?: boolean): void;
   uploadFloor(vertices: Vertices): boolean;
   warmAncient(): void;
-  // Whether the backdrop's night light is still going up to the GPU, a band of rows a frame: draw again while it is.
-  uploading(): boolean;
+  // Whether backdrop uploads (night light, shadows, paintings, canal) are still pending; asyncOnly skips per-rAF redraws.
+  uploading(): boolean; uploadingAsyncOnly?(): boolean;
   // GPU geometries and textures still held; zero after dispose.
   memory(): GpuMemory;
   // People the last paint drew as their authored characters (person-glb-layer.ts).
@@ -59,7 +59,6 @@ export interface SceneRenderer {
   landmarkReady?(id: string): boolean;
   dispose(): void;
 }
-
 const GHOST_LIFT = 0.02;
 
 // Whether the eye stands in a closed hall, whose people its daylight reaches only dimly.
@@ -78,7 +77,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer, bodies.uniforms);
   const looks = new LookPipeline(renderer), canal = new CanalSurface();
   const landmarks = new LandmarkGlbLayer({ prepare: (object, lights) => renderer.compileAsync(object, camera, lights), renderer, sunUniforms: sun.uniforms, eyeDepth: camera.eyeDepth, cityUniforms: () => materials.cityUniforms() });
-  let streetCars: StreetCarLayer | null = null, library: PeopleDraws | null = null, venues: VenueScene | null = null;
+  let streetCars: StreetCarLayer | null = null, library: PeopleDraws | null = null, venues: VenueScene | null = null, own: SceneFrame["own"];
   const materials = new SceneMaterials({ eyeDepth: camera.eyeDepth, ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   // People who wear authored characters draw as them once each is in (person-glb-layer.ts).
   const people = new PersonLayer({ load: loadCharacterFile, prepare: (object, lights) => renderer.compileAsync(object, camera, lights) }, materials.cityUniforms());
@@ -301,7 +300,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       // Paint frescoes and alpha-blended notices after opaque base places so base geometry never overwrites depthWrite:false decals.
       if (frame.backdrop) paintTilePaintings(renderer, frame.backdrop, tiles, materials, emit);
       if (frame.districts) districts(frame.districts, overlay);
-      landmarks.emit(list, frame.landmarkModels, frame.lighting, false); // Before the vehicles, whose windows blend over it.
+      landmarks.emit(list, frame.landmarkModels, frame.lighting, false); if (frame.own) (own = frame.own).emit({ list, casters, view: frame.view, city: () => materials.cityUniforms(), renderer, camera }); // Before the vehicles, whose windows blend over it.
       if (frame.people) frame.people.moving = (library ??= new frame.people.library.Crowd(frame.people.library.data, materials.cityUniforms(), renderer, camera)).emit(frame.people.figures, frame.view, frame.people.seconds, list, castTraffic ? casters : null);
       for (const batch of frame.traffic) moving(batch.alpha, batch.bodies);
       const dotMesh = frame.dots && frame.dots.count > 0 ? dots.prepare(frame.dots, frame.view, frame.reach, frame.lighting, cel ? null : visibility.active) : null;
@@ -384,8 +383,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     },
     uploadFloor(vertices) { return floors.prepare(vertices, part => models.retain(part), part => this.upload(part)); },
     warmAncient() { materials.warmAncient(renderer); },
-    // A band the last frame did not take up or a deferred shadow pass waits for the next frame.
     uploading: () => light.pending() || sun.pending() || materials.paintingsPending() || !!venues?.pending() || canal.pending() || (detailedLook && materials.photoFacadesPending()),
+    uploadingAsyncOnly: () => materials.paintingsPending() && !(light.pending() || sun.pending() || !!venues?.pending() || canal.pending() || (detailedLook && materials.photoFacadesPending())),
     memory: () => surface.memory(),
     characters: () => people.drawn(),
     landmarkReady: (id: string) => landmarks.ready(id),
@@ -394,7 +393,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       for (const tile of [...tiles.keys()]) dropTile(tile);
       light.dispose();
       for (const part of [far, bodies, people, landmarks, dots, weather, sky, sun, moon, looks, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();
-      streetCars?.dispose(); streetCars = null; library?.dispose(); library = null; venues?.dispose(); venues = null; programs.clear(); pendingUse.length = 0; surface.dispose(scene);
+      streetCars?.dispose(); streetCars = null; library?.dispose(); library = null; venues?.dispose(); venues = null; own?.dispose(); programs.clear(); pendingUse.length = 0; surface.dispose(scene);
     },
   };
 }

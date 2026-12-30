@@ -6,10 +6,14 @@ import { basins, DORAL_PLACEMENTS, parkingSlotHash } from "../../../shared/three
 import { cityMap } from "../layout/city-map-data.ts";
 import { useMeasuredDoral } from "../layout/doral-venue-test-support.ts";
 import { DetailIndex } from "./city-detail-index.ts";
-import { LAYERS } from "./city-ground-layers.ts";
+import { drawGroundWays } from "./city-ground-ways.ts";
+import { loadDoralDrawing } from "./doral-parts.ts";
+import { groundPalette, LAYERS } from "./city-ground-layers.ts";
 import { BackdropSink, GroundSink } from "./city-backdrop-sink.ts";
 import { CHECKPOINTS, NETS, PINS, drawDoralDetail } from "./city-doral-detail.ts";
 import { sandTrap } from "./doral-course.ts";
+import { lagoonRoad } from "./doral-lagoon.ts";
+import { wayProfile } from "./city-detail-streets.ts";
 import { POOL_SHADES } from "./doral-umbrellas.ts";
 import { VILLAS, villaPaving } from "./doral-villas.ts";
 import * as vehicles from "./city-doral-vehicles.ts";
@@ -174,6 +178,10 @@ test("the bridge joins the road and all four nets share a paved court enclosure"
   const quads = vi.spyOn(ground, "quad");
   drawDoralDetail(new BackdropSink(), ground, new DetailIndex(map),
     { square, box: square, ways: [], rails: [], platforms: [], furniture: [], barriers: [], quays: [] });
+  const crossing = map.ways.find(w => w.points.some(([x, z]) => x === -109.8 && z === 15.1))!;
+  const { half, y } = wayProfile(crossing, map.city);
+  const approaches = lagoonRoad(ground, crossing.points, half, y, [.55, .55, .54]);
+  expect(approaches).toHaveLength(2);
   const panels = quads.mock.calls.map(([, a, b, c, d]) => [a, b, c, d].map(([x, , z]): Point2 => [x, z]));
   const covered = (p: Point2): boolean => panels.some(ring => inFootprint(p, [ring]));
   for (const point of [[-115.65, 45.4], [-114.2, 39.8], [-109.85, 15.3]] as const) expect(covered([...point])).toBe(true);
@@ -199,4 +207,25 @@ test("cut grass banks stand above raked sand on all surveyed holes", () => {
   const cuts = slopes.mock.calls.filter((_, i) => i % 3 === 2);
   expect(cuts.length).toBe(holes.reduce((n, hole) => n + hole.rings.reduce((m, r) => m + r.length, 0), 0));
   expect(cuts.every(([, a, b, c, d]) => a[1] > bed + .05 && b[1] > c[1] && d[1] < bed + .01)).toBe(true);
+});
+
+test("every survey lamp and palm clears both marked lanes by half a metre", async () => {
+  useMeasuredDoral();
+  const map = cityMap("doral"), ground = new GroundSink(LAYERS), quads = vi.spyOn(ground, "quad");
+  await loadDoralDrawing(map.city);
+  const approach = map.ways.filter(way => way.points.some(([x, z]) => x === -109.8 && z === 15.1));
+  expect(approach).toHaveLength(1);
+  drawGroundWays(ground, new DetailIndex(map), approach, () => undefined, groundPalette(map.city), map);
+  const lanes = quads.mock.calls.filter(([, , , , , , surface]) => Math.floor(surface) === 8)
+    .map(([, a, b, c, d], i) => shape(`paving ${i}`, "bridge", [[a, b, c, d].map(([x, , z]) => metres([x, z]))]));
+  expect(lanes.length).toBeGreaterThan(20);
+  const fixed = [...rows(survey.lamps, 2), ...rows([...survey.trees, ...survey.townTrees], survey.treeStride).filter(t => t[4]! < 4)];
+  expect(fixed.length).toBeGreaterThan(300);
+  const hits: number[][] = [];
+  for (const item of fixed) {
+    const [x, z] = item, p = metres([x! / 10, z! / 10]);
+    const object = shape("lamp or palm", "outside", [disc(p, .50 + (item.length === 2 ? .13 : Math.max(.24, item[3]! * .0045)))]);
+    if (lanes.some(lane => overlaps(lane, object))) hits.push([x! / 10, z! / 10]);
+  }
+  expect(hits).toEqual([]);
 });

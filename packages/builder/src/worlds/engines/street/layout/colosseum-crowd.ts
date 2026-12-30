@@ -6,7 +6,7 @@
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import {
-  AISLES, axes, BAYS, BOX, boxSeats, colosseumSite, CUT_HALF, CUT_ROWS, cuttingAt, cuttingEnd, depthOf, ENTRY_BAYS, GATE, PODIUM, RANKS, rowAt, SEAT_DOORS, TOP,
+  AISLES, axes, BAYS, BOX, boxSeats, colosseumSite, CUT_ROWS, cuttingAt, cuttingBay, cuttingEnd, depthOf, ENTRY_BAYS, GATE, PODIUM, RANKS, rowAt, SEAT_DOORS, TOP,
   type ColosseumSite, type Rank, type SeatDoor,
 } from "./colosseum-plan.ts";
 import { PASSAGE } from "./colosseum-outside.ts";
@@ -39,6 +39,8 @@ interface House {
 }
 interface Block extends StandsPart { readonly places: readonly number[]; readonly corners: readonly Point3[]; readonly offset: number }
 
+/** Beside a cutting stand its balustrade and a beast at the foot of it, out to 1.16 m from the middle (colosseum-stones.ts); a shoulder more is free. */
+const BESIDE_CUT = 1.46;
 /** Metres of bench for one place, the share of places taken by rank, and how far out in the square a way begins. */
 const PLACE = .62, SQUARE = 24;
 const TAKEN: Readonly<Record<Rank["id"], number>> = { podium: .6, first: .4, second: .34, third: .3, wood: .27 };
@@ -79,12 +81,13 @@ function seatsOf(site: ColosseumSite): ColosseumSeat[] {
     const { height } = rowAt(rank, row), radius = seatRadius(rank, row), depth = depthOf(radius);
     for (let bay = 0; bay < BAYS; bay++) {
       const a = site.at(bay - .5, depth, 0), b = site.at(bay + .5, depth, 0), wide = Math.hypot(b[0] - a[0], b[2] - a[2]) * M, count = Math.floor(wide / PLACE);
-      const cut = cuttingAt(rank, bay), open = cut && row >= cut.row && row < cut.row + CUT_ROWS ? CUT_HALF + .3 : 0;
+      // Cuttings run straight, so one may leave the bay of its door on its way back.
+      const cuts = [-1, 0, 1].flatMap((d) => { const cut = cuttingAt(rank, (bay + d + BAYS) % BAYS); return cut && row >= cut.row && row <= cut.row + CUT_ROWS ? [cuttingBay(cut.door, radius) - cut.door.bay + d] : []; });
       for (let k = 0; k < count; k++) {
         const s = (k + .5) / count - .5, along = bay + s, id = `colosseum.${rank.id}.${row}.${bay}.${k}`;
         // Friends and households sit together.
         if (hash01(`${rank.id}.${row}.${bay}.${k >> 2}`, 5) * .55 + hash01(id) * .45 > .5 + (TAKEN[rank.id] - .5) * .8) continue;
-        if (Math.abs(s) * wide < open || AISLES[rank.id].some((aisle) => apart(aisle, along) * wide < .85) || inBox(rank, row, along, wide)) continue;
+        if (cuts.some((middle) => Math.abs(s - middle) * wide < BESIDE_CUT) || AISLES[rank.id].some((aisle) => apart(aisle, along) * wide < .85) || inBox(rank, row, along, wide)) continue;
         const { door } = wayIn(rank, row, along);
         seats.push({ id, rank: rank.id, row, along, bay, at: site.at(along, depth, height), heading: look(along), step: (height - footAt(rank, row)) / M, door, arch: nearest(ENTRY_BAYS[rank.id], door.bay, (e) => e) });
       }
@@ -110,7 +113,7 @@ export function wayOfSeat(site: ColosseumSite, seat: ColosseumSeat): Way {
   const inside: Point3[] = [], { door } = seat, rank = RANKS.find((r) => r.id === seat.rank);
   if (door && rank) {
     const { aisle } = wayIn(rank, seat.row, seat.along), wall = door.kind === "wall", p = (bay: number, radius: number, h: number): void => { inside.push(site.at(bay, depthOf(radius), h)); };
-    p(door.bay, wall ? door.radius : cuttingEnd(door), door.floor);
+    p(wall ? door.bay : cuttingBay(door, cuttingEnd(door)), wall ? door.radius : cuttingEnd(door), door.floor);
     if (wall) {
       const walk = door.radius - (rank.id === "third" ? .3 : .8), turn = aisle - door.bay, way = turn > BAYS / 2 ? turn - BAYS : turn < -BAYS / 2 ? turn + BAYS : turn;
       for (let i = 0, n = Math.max(1, Math.ceil(Math.abs(way) * 2)); i <= n; i++) p(door.bay + way * i / n, walk, door.floor);

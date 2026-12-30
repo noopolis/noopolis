@@ -12,6 +12,7 @@ import { appendFaces } from "./city-detail-parts.ts";
 import { Layer } from "./city-ground-layers.ts";
 import { rgb, type BackdropSink, type GroundSink } from "./city-backdrop-sink.ts";
 import type { DetailIndex, TileItems } from "./city-detail-index.ts";
+import { bridgeCentre, bridgeYaw } from "./doral-lagoon.ts";
 import { VILLAS, villaPoint, villaPorch } from "./doral-villas.ts";
 import { POOL_SHADES, poolShade } from "./doral-umbrellas.ts";
 import { COURT_CENTER, COURT_Y, courtSurround, sandTrap } from "./doral-course.ts";
@@ -128,22 +129,11 @@ function drawLakeSprayFountain(sink: BackdropSink, cx: number, cz: number, size 
 }
 
 /** Cream stone-arch balustraded bridge spanning the lagoon inlet on the palm-lined access road. */
-function drawLagoonBridge(sink: BackdropSink, ground: GroundSink, cx: number, cz: number, yaw: number): void {
+function drawLagoonBridge(sink: BackdropSink): void {
   const m = citySolids();
-  const y0 = GROUND_Y + 0.02;
+  const [cx, cz] = bridgeCentre, yaw = bridgeYaw, y0 = GROUND_Y + .02;
   const c = Math.cos(yaw), s = Math.sin(yaw);
-  const len = u(24.0), halfW = u(5.2);
-  // Crisp 2-lane dark asphalt roadway deck with white edge lines & double yellow centre stripe through the bridge.
-  const q = (dx: number, dz: number): [number, number, number] => [cx + c * dx - s * dz, y0 + 0.015, cz + s * dx + c * dz];
-  // Continue the carriageway to both road junctions. Only the span over water has rails.
-  const approach = -12.56, departure = 18.94;
-  ground.quad(Layer.main, q(approach, -halfW), q(departure, -halfW), q(departure, halfW), q(approach, halfW), rgb("#3d4148"), surfaceOf(Surface.asphalt, yaw));
-  for (const side of [-1, 1]) {
-    ground.quad(Layer.paint, q(approach, side * (halfW - u(0.45))), q(departure, side * (halfW - u(0.45))),
-      q(departure, side * (halfW - u(0.32))), q(approach, side * (halfW - u(0.32))), rgb("#edeae0"), surfaceOf(Surface.paint, yaw));
-    ground.quad(Layer.paint, q(approach, side * u(0.08)), q(departure, side * u(0.08)),
-      q(departure, side * u(0.20)), q(approach, side * u(0.20)), rgb("#e2b438"), surfaceOf(Surface.paint, yaw));
-  }
+  const len = u(24), halfW = u(2.94);
   for (const side of [-1, 1]) {
     const bx = cx - s * side * halfW, bz = cz + c * side * halfW;
     // Stone arch fascia wall + cream balustrade rail + balusters + corner piers with coach lanterns.
@@ -314,9 +304,9 @@ export function drawDoralDetail(
   // 2. Palm-Lined Access Boulevard, Balustraded Stone Bridge, Gatehouse & Arriving Delegation Convoy (aligned to OSM way #456/#538)!
   if (inTile(sq, -113.0, 34.0)) {
     // Exact road axis of way #456 between [-115.7, 45.6] and [-109.8, 15.1] (angle -1.38 rad = NNE).
-    drawLagoonBridge(sink, ground, -113.2, 33.5, -1.38);
-    drawPoliceMotorcycle(sink, -112.0, yRoad, 26.8, -1.38);
-    drawPoliceMotorcycle(sink, -110.8, yRoad, 27.1, -1.38);
+    drawLagoonBridge(sink);
+    drawPoliceMotorcycle(sink, -112.1, yRoad, 27.5, bridgeYaw);
+    drawPoliceMotorcycle(sink, -112.4, yRoad, 29.3, bridgeYaw);
   }
   if (inTile(sq, -94.0, 86.0)) {
     drawResortGatehouse(sink, -94.0, 86.0, -2.36);

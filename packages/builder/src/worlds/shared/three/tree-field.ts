@@ -2,7 +2,7 @@
 // The same 4x4 coverage mask fades the two levels in opposite directions, including at the mesh cap.
 import { screenToPlane, type AxisView } from "../layout/index.ts";
 import { renderLook } from "../../core/index.ts";
-import { phoneTier } from "./quality.ts";
+import { isSoftwareWebGl, phoneTier } from "./quality.ts";
 import { treeAssetVersion } from "./tree-assets.ts";
 import { eyeScale, eyeTileDistance, parallelDistance, type TileBox } from "./map-tiles-view.ts";
 
@@ -172,7 +172,7 @@ export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySe
     const model = source.model(tree, TREE_NEAR, day);
     if (model === TREE_CARD) continue;
     if (!firstSeen.has(model)) firstSeen.set(model, now);
-    const age = (now - firstSeen.get(model)!) / 220;
+    const age = isSoftwareWebGl() ? 1 : (now - firstSeen.get(model)!) / 220;
     const edge = Math.max(0, 4 * (pts ? cut / Math.max(.001, points) : distance / radius) - 3);
     const target = Math.min((scale - FADE_START) / (FADE_END - FADE_START), pts ? (points - ptStart) / Math.max(1, ptEnd - ptStart) : 1, 1 - crowd * edge);
     if (target > 0 && age < 1) fading = true;

@@ -6,6 +6,7 @@ import type { Object3D, WebGLRenderer } from "three";
 import type { CityPlates } from "@noopolis/model";
 import type { Figure, Library } from "./library/frame.ts";
 import type { AxisView, Vec3 } from "./axis-camera.ts";
+import type { OwnDraw } from "./carved-stone.ts";
 import type { LightMap, MapTile } from "./map-tiles.ts";
 import type { PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
 import type { PhotoFacadeAtlasSpec } from "./photo-facade-types.ts";
@@ -308,4 +309,6 @@ export interface SceneFrame {
   atmosphere: Atmosphere | null;
   water?: WaterFrame | null | undefined;
   landmarkModels?: readonly LandmarkGlbDraw[] | undefined;
+  // Draws itself in the city's light, such as carved stones (carved-stone.ts).
+  own?: OwnDraw | undefined;
 }
