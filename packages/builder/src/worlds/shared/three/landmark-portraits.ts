@@ -1,32 +1,28 @@
 // Individually fitted groups. Unlike library poses these carry metres, a foot or seat origin,
 // and a shared tangent map for their three resolutions. The animal and rider are one casting.
-import { Matrix4, Mesh, MeshStandardMaterial, type BufferGeometry, type Texture } from "three";
+import { Mesh, MeshStandardMaterial, type BufferGeometry, type Texture } from "three";
 import { loadLandmarkFile } from "#landmark-models";
 
-const seats = [
-  ["poet", 54.5, -.6, 3.06, 0],
-  ["panther", 35.9, -13.325, 5.43, 0],
-  ["lyre", 54.5 + 1.2 / Math.SQRT2, -.6 - 1.2 / Math.SQRT2, 1.075, -Math.PI / 4 - .17],
-] as const;
+const names = ["poet", "panther", "lyre", "drama", "tablet", "scroll", "lion", "gable"] as const;
+export const portraitSeed = 256 - names.length;
+export const portraitMaps = names.map((_, slot) => "portrait" + slot);
+export const portraitSample = portraitMaps.map((map, slot) =>
+  `vKind.y==${portraitSeed + slot}?texture(${map},vCastUV):`).join("");
 
 export interface Portrait {
   levels: BufferGeometry[];
-  place: Matrix4;
   normal: Texture;
   slot: number;
 }
 
 export function portrait(name: string, meshes: Mesh[], normal: Texture): Portrait {
-  const slot = seats.findIndex(row => row[0] === name);
-  const [, u, v, h, turn] = seats[slot]!;
-  // +Z is forward, +X is the sitter's left. In the hall +X is east and -Z is north.
-  const place = new Matrix4().makeRotationY(Math.PI / 2 + turn).setPosition(u, h, -v);
+  const slot = names.findIndex(key => key === name);
   const levels = ["near", "middle", "far"].map(level => {
     const shape = meshes.find(m => m.name === name + "-" + level)!.geometry;
     if (level !== "far" && !shape.hasAttribute("tangent")) shape.computeTangents();
     return shape;
   });
-  return { levels, place, normal, slot };
+  return { levels, normal, slot };
 }
 
 async function read(name: string): Promise<Portrait | undefined> {
@@ -49,8 +45,8 @@ async function read(name: string): Promise<Portrait | undefined> {
 
 export async function readPortraits() {
   const result = new Map<string, Portrait>();
-  await Promise.all(seats.map(async ([name]) => {
-    // A missing file leaves just this site with its library casting.
+  await Promise.all(names.map(async (name) => {
+    // A missing file leaves just this site with its distant silhouette.
     const group = await read(name).catch(() => undefined);
     if (group) result.set(name, group);
   }));

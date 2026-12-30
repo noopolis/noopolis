@@ -7,6 +7,7 @@ import type { LandmarkDressing } from "./landmark-hbf.ts";
 import { landmarkShadow } from "./landmark-shadow.ts";
 import type { CityUniforms } from "./person-glb-light.ts";
 import { monumentOrnament, ornamentChunk } from "./landmark-ornament.ts";
+import { portraitMaps, portraitSample } from "./landmark-portraits.ts";
 import { porticoChunk } from "./landmark-portico.ts";
 import { nearbyCarvings } from "./landmark-carvings.ts";
 import { eyeDepth, eyeDepthUniform } from "./eye-depth.ts";
@@ -79,7 +80,7 @@ void main(){
 }`;
 
 export const stoneFragmentShader = `precision highp float;
-uniform sampler2D castNormal,portrait0,portrait1,portrait2;
+uniform sampler2D castNormal,${portraitMaps.join(",")};
 uniform vec3 castEye;
 uniform mat4 modelMatrix;
 in vec2 vCastUV;
@@ -253,8 +254,7 @@ void main(){
   if(abs(vCastTangent.w)>.5){
     vec3 T=normalize(vCastTangent.xyz-own*dot(own,vCastTangent.xyz));
     vec3 B=cross(own,T)*sign(vCastTangent.w);
-    vec4 texel=vKind.y==251?texture(portrait0,vCastUV):vKind.y==252?texture(portrait1,vCastUV):
-               vKind.y==253?texture(portrait2,vCastUV):texture(castNormal,vCastUV);
+    vec4 texel=${portraitSample}texture(castNormal,vCastUV);
     vec3 relief=texel.rgb*2.-1.;
     own=normalize(mat3(T,B,own)*relief);
     N=normalize(mat3(modelMatrix)*own);
@@ -355,7 +355,7 @@ export function dressBlocks(scene: Object3D, city: CityUniforms): LandmarkDressi
     name: night ? "StoneNight" : "Stone", vertexShader: stoneVertexShader, fragmentShader: stoneFragmentShader, glslVersion: GLSL3,
     ...(night && { defines: { NIGHT_LAMPS: 1 } }), uniforms: { ...city, floodBands: { value: flood }, stoneTint: { value: told.tint },
       ornament: { value: ornament }, castNormal: { value: null },
-      portrait0: { value: null }, portrait1: { value: null }, portrait2: { value: null }, castEye: { value: [0, -1000, 0] } }, side: FrontSide, blending: NoBlending,
+      ...Object.fromEntries(portraitMaps.map(key => [key, { value: null }])), castEye: { value: [0, -1000, 0] } }, side: FrontSide, blending: NoBlending,
   });
   const day = make(false), night = make(true), meshes: Mesh[] = [];
   scene.traverse((node) => { if (node instanceof Mesh) meshes.push(node); });

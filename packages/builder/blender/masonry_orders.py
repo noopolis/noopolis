@@ -79,6 +79,8 @@ def ionic(mesh: Masonry, h0: float, h1: float, r: float, finish: str = "column")
     shaft(mesh, r, low, neck)
     mesh.lathe([(.80 * r, neck), (.93 * r, neck + .028), (.93 * r, neck + .083),
                 (.86 * r, neck + .1), (.86 * r, neck + .28), (1.12 * r, neck + .42)], 16, finish)
+    mesh.box(-r, r, -1.06 * r, 1.06 * r, neck + .39, neck + .90 * r, finish, bottom=True)
+    first = mesh.count
     for k in range(20):
         with mesh.at(0, 0, neck, math.tau * k / 20):
             # The pointed ends rest on the bead. The inner halves lie within the echinus.
@@ -86,12 +88,14 @@ def ionic(mesh: Masonry, h0: float, h1: float, r: float, finish: str = "column")
                    (.56, 0, .302), (.56, -.056, .28), (.56, -.075, .205)]
             for a, b in zip(egg, egg[1:] + egg[:1]):
                 mesh.face([a, b, (.65, 0, .207)], finish)
-    mesh.box(-r, r, -1.06 * r, 1.06 * r, neck + .39, neck + .90 * r, finish, bottom=True)
     face = Side(mesh, (0, 0), (0, 1))
     for s in (-1.12 * r, 1.12 * r):
         face.ring(s, neck + .48 * r, .42 * r, 0., .98 * r, finish, 12)
         face.ring(s, neck + .48 * r, .32 * r, .27 * r, 1.01 * r, finish, 8)
         face.ring(s, neck + .48 * r, .14 * r, 0., 1.05 * r, finish, 6)
+    with mesh.at(0, 0, neck):
+        placement = np.column_stack((mesh.turn, mesh.move))
+        mesh.casts.append((first, mesh.count, "ionic", placement.round(6).ravel().tolist()))
     mesh.box(-1.12 * r, 1.12 * r, -1.2 * r, 1.2 * r, neck + .90 * r, h1, finish, bottom=True)
 
 

@@ -73,9 +73,8 @@ def build_monument(m: Masonry, figures: Figures) -> None:
                 for top in (2.185, 2.54):
                     m.box(.549, .564, -.315, .315, top - .016, top, "marble")
                 spout(m)
-        figures.put("poet", 0, 0, 3.06, 0.0, 2.95, "marble", 900, 1.02)
-        for k, (kind, tall, shift) in enumerate((("drama", 1.66, .18), ("tablet", 1.58, -.05),
-                                                ("scroll", 1.6, .11), ("lyre", 1.66, -.17))):
+        figures.put("poet", 0, 0, 3.06, 0.0, 1., "marble", 900, 1.)
+        for k, (kind, shift) in enumerate((("drama", .18), ("tablet", -.05), ("scroll", .11), ("lyre", -.17))):
             turn = math.pi / 4 + k * math.pi / 2
-            figures.put(kind, 1.20 * math.cos(turn), 1.20 * math.sin(turn), 1.075, turn + shift, tall, "marble", 520, 1.04)
+            figures.put(kind, 1.20 * math.cos(turn), 1.20 * math.sin(turn), 1.075, turn + shift, 1., "marble", 520, 1.)
         fence(m)

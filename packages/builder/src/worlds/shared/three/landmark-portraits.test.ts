@@ -4,7 +4,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { expect, it } from "vitest";
 import { loadLandmarkFile } from "#landmark-models";
 import { fittedCarvings } from "./landmark-carvings.ts";
-import { portrait, type Portrait } from "./landmark-portraits.ts";
+import { portrait, portraitSeed, type Portrait } from "./landmark-portraits.ts";
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 loader.register(() => ({ name: "noImages", loadMaterial: async () => new MeshStandardMaterial() }));
@@ -15,13 +15,37 @@ async function read(id: string) {
   return { meshes, parser, bytes: data.byteLength };
 }
 
-it("fits all three resolutions, keeps the combined rider alone, and uses the old silhouettes beyond the fade", async () => {
+const sites = [
+  ["poet", 2.95, 54.5, -.6, 3.06, 0], ["panther", 3.08, 35.9, -13.325, 5.43, 0],
+  ["lyre", 1.66, 55.349, -1.449, 1.075, -54.74], ["drama", 1.66, 55.349, .249, 1.075, 55.31],
+  ["tablet", 1.58, 53.651, .249, 1.075, 132.14], ["scroll", 1.6, 53.651, -1.449, 1.075, 231.30],
+  ["lion", 3.08, 35.9, 12.125, 5.43, 0], ["gable", 2.19, 29.6, -.6, 19.77, 0],
+] as const;
+
+async function hallKit() {
   const library = (await read("stone-casts-near")).meshes;
-  const poses = new Map(library.map(m => [m.name, m.geometry])), portraits = new Map<string, Portrait>();
-  for (const [name, height] of [["poet", 2.95], ["panther", 3.08], ["lyre", 1.66]] as const) {
+  const poses = new Map(library.map(m => [m.name, m.geometry]));
+  const hall = (await read("konzerthaus-near")).meshes[0]!;
+  const places = hall.userData["casts"] as Parameters<typeof fittedCarvings>[1];
+  return { poses, hall, places };
+}
+
+it("fits the eight sculptures at every resolution without a second casting on the stairs or the gable", async () => {
+  const { poses, hall, places } = await hallKit();
+  const portraits = new Map<string, Portrait>();
+  for (const [name, height, east, north, foot, turn] of sites) {
     const { meshes, parser, bytes } = await read("portico-" + name);
     expect(bytes).toBeLessThan(900000);
     expect(parser.json.images).toHaveLength(1);
+    expect(poses.has(name)).toBe(false);
+    const matches = places.filter(([key]) => key === name);
+    expect(matches).toHaveLength(1);
+    const at = matches[0]!;
+    expect(at[4]).toBeCloseTo(east, 3);
+    expect(at[8]).toBeCloseTo(north, 3);
+    expect(at[12]).toBeCloseTo(foot, 3);
+    expect(at[3]).toBeCloseTo(Math.cos(turn * Math.PI / 180), 3);
+    expect(at[7]).toBeCloseTo(Math.sin(turn * Math.PI / 180), 3);
     const group = portrait(name, meshes, new Texture());
     portraits.set(name, group);
     for (const [i, level] of group.levels.entries()) {
@@ -31,35 +55,78 @@ it("fits all three resolutions, keeps the combined rider alone, and uses the old
       expect(Math.abs(bounds.min.y)).toBeLessThan(.005);
       expect(Math.abs(bounds.max.y - height)).toBeLessThan(.025);
       if (i !== 2) expect(level.getAttribute("tangent").count).toBe(level.getAttribute("position").count);
+      if (name === "lion" || name === "panther") {
+        const points = level.getAttribute("position");
+        let feet = 0;
+        for (let k = 0; k < points.count; k++) if (points.getY(k) < .02) {
+          expect(Math.abs(points.getX(k))).toBeLessThan(.95);
+          expect(points.getZ(k)).toBeGreaterThan(-2.1);
+          expect(points.getZ(k)).toBeLessThan(2.2);
+          feet++;
+        }
+        expect(feet).toBeGreaterThan(0);
+      }
     }
   }
-  const hall = (await read("konzerthaus-near")).meshes[0]!;
-  const sites = hall.userData["casts"] as Parameters<typeof fittedCarvings>[1];
-  const { geometry, select } = fittedCarvings(hall.geometry, sites, poses, portraits);
+  expect(places.filter(at => at[4]! > 33 && at[4]! < 39)).toHaveLength(2);
+  expect(places.filter(at => at[4]! > 29 && at[4]! < 30 && at[12]! > 19 && at[12]! < 22)).toHaveLength(1);
+  const { geometry, select } = fittedCarvings(hall.geometry, places, poses, portraits);
   const c = geometry.getAttribute("color"), p = geometry.getAttribute("position");
-  const rider = sites.findIndex(([name]) => name === "harp");
-  const old = hall.geometry.getAttribute("color");
-  const oldRider = Array.from({ length: old.count }, (_, i) => i).find(i => Math.round(old.getW(i) * 255) === rider)!;
-  for (const [name, group] of portraits) {
-    const centre = new Vector3().setFromMatrixPosition(group.place);
-    for (const [i, distance] of [3, 16, 27, 38].entries()) {
-      select(centre.clone().add(new Vector3(distance, 0, 0)));
+  for (const [name, , east, north, foot] of sites) {
+    const group = portraits.get(name)!;
+    for (const [i, distance] of [3, 16, 27.5, 38].entries()) {
+      select(new Vector3(east + distance, foot, -north));
       let count = 0, low = Infinity;
       for (let j = 0; j < geometry.drawRange.count; j++) {
         const k = geometry.index!.getX(j), seed = Math.round(c.getZ(k) * 255);
-        if (seed === 251 + group.slot) {
+        if (seed === portraitSeed + group.slot) {
           count++;
           low = Math.min(low, p.getY(k));
         }
-        if (name === "panther" && p.getX(k) > 33 && p.getX(k) < 39 && p.getZ(k) > 11 && seed < 251) {
-          expect(seed).not.toBe(Math.round(old.getZ(oldRider) * 255));
-        }
       }
       expect(count, name + distance).toBe(group.levels[i]?.index!.count ?? 0);
-      if (count) expect(low).toBeCloseTo(centre.y, 2);
+      if (count) expect(low).toBeCloseTo(foot, 2);
     }
   }
   select(undefined);
   expect(hall.geometry.drawRange.count).toBe(Infinity);
   expect(geometry.drawRange.count).toBe(0);
+});
+
+it("keeps the fixed silhouettes opaque if a close file fails and removes the front roof bowls", async () => {
+  const { poses, hall, places } = await hallKit();
+  const c = hall.geometry.getAttribute("color"), p = hall.geometry.getAttribute("position");
+  const lion = places.findIndex(([name]) => name === "lion");
+  const feet: number[] = [];
+  let bowls = 0;
+  for (let i = 0; i < p.count; i++) {
+    if (Math.round(c.getW(i) * 255) === lion) feet.push(i);
+    if (p.getX(i) > 20 && p.getY(i) > 29.9 && Math.abs(p.getZ(i)) > 12 && Math.round(c.getX(i) * 255) === 10) bowls++;
+  }
+  expect(bowls).toBe(0);
+  expect(feet.length).toBeGreaterThan(100);
+  const { select } = fittedCarvings(hall.geometry, places, poses);
+  select(new Vector3(35, 6, -12));
+  expect(feet.every(i => c.getW(i) === 1)).toBe(true);
+});
+
+it("exchanges the angular ornaments only within six metres of the capital", async () => {
+  const { poses, hall, places } = await hallKit();
+  const columns = places.filter(([name]) => name === "ionic");
+  expect(columns).toHaveLength(6);
+  const { geometry, select } = fittedCarvings(hall.geometry, places, poses);
+  const p = geometry.getAttribute("position"), c = geometry.getAttribute("color");
+  for (const column of columns) {
+    const count = (gap: number) => {
+      select(new Vector3(column[4]! + .674 + gap, 16.57, -column[8]!));
+      const sides = new Set<number>();
+      for (let j = 0; j < geometry.drawRange.count; j++) {
+        const k = geometry.index!.getX(j);
+        if (Math.round(c.getX(k) * 255) === 1 && Math.abs(p.getZ(k) + column[8]!) < 1.1) sides.add(p.getY(k));
+      }
+      return sides.size;
+    };
+    expect(count(5.96)).toBeGreaterThan(100);
+    expect(count(6.04)).toBe(0);
+  }
 });

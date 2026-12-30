@@ -5,6 +5,8 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { describe, expect, it, vi } from "vitest";
 import { loadLandmarkFile } from "#landmark-models";
 import { fittedCarvings, nearbyCarvings } from "./landmark-carvings.ts";
+import { ionicCarving } from "./landmark-ionic.ts";
+import { portrait, type Portrait } from "./landmark-portraits.ts";
 import { STONE_FINISHES, stoneFragmentShader, stoneVertexShader } from "./landmark-stone-shader.ts";
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -15,11 +17,16 @@ async function read(id: string, tier = "near") {
   const { scene, parser } = await loader.parseAsync(Uint8Array.from(bytes).buffer, "");
   return { bytes, scene, parser };
 }
-async function library() {
+async function library(hall = false) {
   const { scene } = await read("stone-casts");
   const poses = new Map<string, BufferGeometry>();
   for (const mesh of scene.children) if (mesh instanceof Mesh) poses.set(mesh.name, mesh.geometry);
-  return { poses, normal: new Texture() };
+  const portraits = new Map<string, Portrait>();
+  if (hall) for (const name of ["poet", "lyre", "drama", "tablet", "scroll", "panther", "lion", "gable"]) {
+    const { scene } = await read("portico", name);
+    portraits.set(name, portrait(name, scene.children.filter((m): m is Mesh => m instanceof Mesh), new Texture()));
+  }
+  return { poses, normal: new Texture(), portraits };
 }
 
 describe("carved people", () => {
@@ -32,8 +39,7 @@ describe("carved people", () => {
     const pixels = PNG.sync.read(Buffer.from(await parser.getDependency("bufferView", images[0].bufferView)));
     const { poses } = await library();
     expect([...poses.keys()].sort()).toEqual([
-      "apollo", "book", "drama", "griffin", "harp", "lion", "lyre", "mantle", "panther", "poet", "raised",
-      "reaching", "reader", "resting", "rider", "scroll", "seated", "tablet",
+      "apollo", "book", "griffin", "mantle", "raised", "reaching", "reader", "resting", "rider", "seated",
     ]);
     const tiles = new Set<number>();
     for (const [name, shape] of poses) {
@@ -49,7 +55,7 @@ describe("carved people", () => {
       let cuts = 0, good = 0;
       for (let k = 0; k < uv.count; k++) {
         const x = Math.floor(pixels.width * uv.getX(k)), y = Math.floor(pixels.height * uv.getY(k));
-        faces.add(Math.floor(x / 256) + 5 * Math.floor(y / 256));
+        faces.add(Math.floor(x / 256) + pixels.width / 256 * Math.floor(y / 256));
         const first = 4 * (y * pixels.width + x);
         if (Math.abs(t.getW(k)) > .99) good++;
         if (Math.abs(pixels.data[first]! - 128) + Math.abs(pixels.data[first + 1]! - 128) > 24) cuts++;
@@ -66,13 +72,14 @@ describe("carved people", () => {
   });
 
   it("replaces whole silhouettes with closed figures on the same ledges and preserves their stone and sky light", async () => {
-    const { poses } = await library();
+    const { poses, portraits } = await library(true);
+    const capital = ionicCarving();
     for (const name of ["franzoesischer-dom", "deutscher-dom", "konzerthaus"]) {
       const mesh = (await read(name)).scene.children[0] as Mesh;
       const sites = mesh.userData["casts"] as Parameters<typeof fittedCarvings>[1];
       expect(sites.length).toBeGreaterThan(50);
       const base = mesh.geometry, proxy = base.getAttribute("color");
-      const { geometry, stop } = fittedCarvings(base, sites, poses);
+      const { geometry, stop } = fittedCarvings(base, sites, poses, portraits);
       const p = geometry.getAttribute("position"), color = geometry.getAttribute("color");
       const old = base.index!, src = base.getAttribute("position"), low = sites.map(() => Infinity), kind = sites.map(() => -1);
       let failures = 0;
@@ -85,7 +92,8 @@ describe("carved people", () => {
       }
       let start = 0, niches = 0;
       for (const [id, [pose]] of sites.entries()) {
-        const end = start + poses.get(pose)!.getAttribute("position").count;
+        const levels = portraits.get(pose)?.levels ?? [pose === "ionic" ? capital : poses.get(pose)!];
+        const end = start + levels.reduce((sum, level) => sum + level.getAttribute("position").count, 0);
         let foot = Infinity, depth = Infinity, sky = 0;
         for (let i = start; i < end; i++) {
           foot = Math.min(foot, p.getY(i));
@@ -93,7 +101,7 @@ describe("carved people", () => {
           sky += color.getY(i);
           if (color.getX(i) !== kind[id] || Math.round(color.getW(i) * 255) !== 254) failures++;
         }
-        expect(foot, name + pose).toBeCloseTo(low[id]!, 3);
+        expect(foot, name + pose).toBeCloseTo(pose === "ionic" ? 16.257 + .3168 - .277 : low[id]!, 3);
         expect(sky).toBeGreaterThan(0);
         if (name === "franzoesischer-dom" && (pose === "reader" || pose === "mantle") && sites[id]![4]! > 16 && sites[id]![12]! < 3) {
           expect(foot).toBeCloseTo(2.75, 3);
@@ -150,7 +158,7 @@ describe("carved people", () => {
   });
 
   it("switches at the detached monument in metres, independent of the building origin", async () => {
-    const kit = await library(), load = vi.fn(async () => kit);
+    const kit = await library(true), load = vi.fn(async () => kit);
     const mesh = (await read("konzerthaus")).scene.children[0] as Mesh;
     const portraits = new Set(["poet", "lyre", "drama", "scroll", "tablet"]);
     const places = mesh.userData["casts"] as [string, ...number[]][];
@@ -170,7 +178,11 @@ describe("carved people", () => {
     sync();
     const figures = mesh.children[0] as Mesh;
     expect(figures.visible).toBe(true);
-    const count = [...portraits].reduce((n, k) => n + kit.poses.get(k)!.index!.count, 0);
+    // Looking from the east, the two west seats are already beyond 25 m.
+    const count = [...portraits].reduce((n, k) => {
+      const level = k === "scroll" || k === "tablet" ? 2 : 1;
+      return n + kit.portraits.get(k)!.levels[level]!.index!.count;
+    }, 0);
     expect(figures.geometry.drawRange.count).toBe(count);
     eye[0] = (54.5 + 35) * .416;
     sync();

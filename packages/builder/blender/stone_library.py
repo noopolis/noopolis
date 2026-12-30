@@ -35,7 +35,9 @@ def normal_png(pixels):
 
 def write_library(root, phone=False):
     root = Path(root)
-    files = sorted(root.glob("*.npz"))
+    # The stair bronzes and fountain have their own fitted files. The upper relief still uses the seated rider.
+    files = [root / (name + ".npz") for name in
+             ("apollo", "book", "griffin", "mantle", "raised", "reaching", "reader", "resting", "rider", "seated")]
     columns = math.ceil(math.sqrt(len(files)))
     rows = math.ceil(len(files) / columns)
     side = 96 if phone else 256

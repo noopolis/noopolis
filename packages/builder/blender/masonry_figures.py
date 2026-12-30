@@ -1,6 +1,8 @@
 """Place the posed library figures. The lower detail casting also supplies the shadow silhouette."""
 from functools import lru_cache
+import json
 import os
+import subprocess
 from pathlib import Path
 import math
 import bpy
@@ -8,12 +10,29 @@ import numpy as np
 from masonry_mesh import Masonry
 
 
+FITTED = ("poet", "lyre", "drama", "tablet", "scroll", "panther", "lion", "gable")
+
+
+@lru_cache(maxsize=1)
+def silhouettes():
+    script = Path(__file__).resolve().parents[1] / "scripts/stone-people.ts"
+    return json.loads(subprocess.check_output(["node", "--conditions=noopolis-source", str(script), "--portico", *FITTED]))
+
+
 @lru_cache(maxsize=None)
 def casting(kind, budget):
     """Use the same pose for the shadow and the nearby cut. Keep an exact foot even after reduction."""
-    source = Path(os.environ.get("STONE_CASTS", "/tmp/stone-casts")) / (kind + ".npz")
-    with np.load(source) as item:
-        points, triangles = item["p"], item["faces"]
+    if kind in FITTED:
+        group = silhouettes()[kind]
+        points = np.array(group["points"])[:, [2, 0, 1]]
+        triangles = np.array(group["faces"]).reshape(-1, 3)
+        # Rejoin the seams of the tangent map before reducing the shadow.
+        points, back = np.unique(points, axis=0, return_inverse=True)
+        triangles = back.ravel()[triangles]
+    else:
+        source = Path(os.environ.get("STONE_CASTS", "/tmp/stone-casts")) / (kind + ".npz")
+        with np.load(source) as item:
+            points, triangles = item["p"], item["faces"]
     low = bpy.data.meshes.new("cast")
     low.from_pydata(points.tolist(), [], triangles.tolist())
     obj = bpy.data.objects.new("cast", low)
@@ -28,6 +47,9 @@ def casting(kind, budget):
     faces = np.array([p.vertices[:] for p in cut.polygons])
     bpy.data.objects.remove(obj)
     bpy.data.meshes.remove(low)
+    if kind in FITTED:
+        vertices[:, 2] -= vertices[:, 2].min()
+        return vertices, normals, faces, 1., np.zeros(3)
     # A raised arm crosses the head. All other heights refer to the top of the hair.
     height = 1.24 if kind == "raised" else 1.
     scale = height / np.ptp(points[:, 2])
@@ -66,6 +88,9 @@ class Figures:
             first = m.count
             m.add(points, faces, normals, finish)
             placement = np.column_stack((m.turn * scale, m.move - m.turn @ (origin * scale)))
+            if kind in FITTED:
+                # The close file is Y up, +Z forward. Store its transform with the silhouette.
+                placement = placement[:, [1, 2, 0, 3]]
             m.casts.append((first, m.count, shape, placement.round(6).ravel().tolist()))
 
     def relief(self, side, s0: float, s1: float, h0: float, apex: float) -> None:

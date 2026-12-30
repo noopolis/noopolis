@@ -155,11 +155,11 @@ def hall(m: Masonry, figures: Figures) -> None:
             theatre_scene(figures, side, HALL_EAVE, upper=True)
         else:
             figures.relief(side, 0, side.length, HALL_EAVE, HALL_APEX)
-    for u in (FRONT - 0.9, REAR + 1.0):
-        for v in (HALL_S + 0.7, HALL_N - 0.7):
-            m.box(u - 1.0, u + 1.0, v - 1.0, v + 1.0, HALL_EAVE, 29.9)
-            with m.at(u, v, 29.9):
-                m.lathe([(0.75, 0), (0.6, 0.25), (0.22, 0.5), (0.2, 0.95), (0.62, 1.25), (1.2, 1.62), (1.28, 1.78), (1.1, 1.74), (0, 1.5)], 14, "bronze", crease=0.9)
+    u = REAR + 1.0
+    for v in (HALL_S + 0.7, HALL_N - 0.7):
+        m.box(u - 1.0, u + 1.0, v - 1.0, v + 1.0, HALL_EAVE, 29.9)
+        with m.at(u, v, 29.9):
+            m.lathe([(0.75, 0), (0.6, 0.25), (0.22, 0.5), (0.2, 0.95), (0.62, 1.25), (1.2, 1.62), (1.28, 1.78), (1.1, 1.74), (0, 1.5)], 14, "bronze", crease=0.9)
     # The chariot of bronze over the front gable, drawn by two griffins, and a winged horse at the back.
     m.box(FRONT - 3.6, FRONT + 0.6, mid - 1.5, mid + 1.5, HALL_APEX - 0.6, HALL_APEX + 0.75)
     top = HALL_APEX + 0.75
@@ -216,7 +216,7 @@ def porch(m: Masonry, figures: Figures) -> None:
     wide, apex = HALF + 0.92, 22.7
     front_side = Side(m, (beam, MIDDLE - wide), (beam, MIDDLE + wide))
     gable(front_side, 0, 2 * wide, EAVE, apex, 0.92, thick=0.6)
-    theatre_scene(figures, front_side, EAVE)
+    figures.put("gable", beam, MIDDLE, EAVE + .12, 0., 1., "relief", 1132, 1.)
     for way in (-1, 1):
         m.face([(FRONT, MIDDLE + way * wide, EAVE + 0.03), (beam + 0.92, MIDDLE + way * wide, EAVE + 0.03), (beam + 0.92, MIDDLE, apex + 0.06), (FRONT, MIDDLE, apex + 0.06)][::-way], "roof")
     for v, h in ((MIDDLE - HALF + 0.4, EAVE), (MIDDLE, apex - 0.9), (MIDDLE + HALF - 0.4, EAVE)):
@@ -263,10 +263,7 @@ def stairs(m: Masonry, figures: Figures) -> None:
         mid = (v0 + v1) / 2
         m.box(33.8, 38.1, mid - 0.95, mid + 0.95, BASE - 0.02, BASE + 0.28, "verdigris")
         lion = mid > MIDDLE
-        figures.put("lion" if lion else "panther", 35.9, mid, BASE + .28, 0., 2.25 if lion else 2.16,
-                    "verdigris", 550, 1.)
-        figures.put("rider" if lion else "harp", 35.78, mid, BASE + 1.12, .07 if lion else -.10,
-                    2.24, "verdigris", 310, 1.05)
+        figures.put("lion" if lion else "panther", 35.9, mid, BASE + .28, 0., 1., "verdigris", 860, 1.)
 
 
 def build_theatre(m: Masonry, figures: Figures) -> None:

@@ -5,7 +5,8 @@ import {
 } from "three";
 import { loadLandmarkFile } from "#landmark-models";
 import type { CityUniforms } from "./person-glb-light.ts";
-import { readPortraits, type Portrait } from "./landmark-portraits.ts";
+import { ionicCarving } from "./landmark-ionic.ts";
+import { portraitMaps, portraitSeed, readPortraits, type Portrait } from "./landmark-portraits.ts";
 import { phoneTier } from "./quality.ts";
 
 type Placement = readonly [name: string, ...transform: number[]];
@@ -58,7 +59,8 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
   const samples = sites.map(() => new Float32Array(16)), weights = sites.map(() => new Uint16Array(16));
   const lo = sites.map(() => Infinity), hi = sites.map(() => -Infinity);
   const siteOf = (k: number) => Math.round(colours.getW(k) * 255);
-  const parts = sites.map(() => ({ bounds: new Box3(), coarse: [] as number[], ranges: [] as [number, number][], state: -1, level: -1 }));
+  const capital = sites.some(([name]) => name === "ionic") ? ionicCarving() : undefined;
+  const parts = sites.map(([name]) => ({ ionic: name === "ionic", bounds: new Box3(), coarse: [] as number[], ranges: [] as [number, number][], state: -1, level: -1 }));
   let stop = 0, total = 0, corners = 0;
   for (let i = 0; i < old.count; i += 3) {
     const id = siteOf(old.getX(i));
@@ -86,13 +88,13 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
   }
   const groups = sites.map(([name, ...m]) => {
     const replacement = portraits?.get(name);
-    const joined = name === "harp" && portraits?.has("panther");
-    const levels = joined ? [] : replacement?.levels ?? [poses.get(name)!];
+    const shared = name === "ionic" ? capital : poses.get(name);
+    const levels = replacement?.levels ?? (shared ? [shared] : []);
     for (const pose of levels) {
       total += pose.getAttribute("position").count;
       corners += pose.index!.count;
     }
-    return { levels, place: replacement?.place ?? frame(m), slot: replacement?.slot };
+    return { levels, place: frame(m), slot: replacement?.slot };
   });
   const pos = new Float32Array(total * 3), norm = new Float32Array(total * 3), tangent = new Float32Array(total * 4);
   const uv = new Float32Array(total * 2), tint = new Uint8Array(total * 4), index = new Uint32Array(corners);
@@ -101,8 +103,13 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
   for (const [id, { levels, place, slot }] of groups.entries()) {
     const part = parts[id]!, rotation = new Matrix3().getNormalMatrix(place);
     const src = start[id]!, finish = Math.round(colours.getX(src) * 255);
-    // Library seeds are below 251. Reserve the high values for the separate normal maps.
-    const seed = slot === undefined ? Math.round(colours.getZ(src) * 255) : 251 + slot;
+    // A missing file keeps the shadow silhouette opaque at every distance.
+    if (!levels.length) {
+      for (const k of part.coarse) colours.setW(k, 1);
+      colours.needsUpdate = true;
+      continue;
+    }
+    const seed = slot === undefined ? Math.round(colours.getZ(src) * 255) % portraitSeed : portraitSeed + slot;
     for (const pose of levels) {
       const a = pose.attributes, point = a["position"]!, tex = a["uv"], tan = a["tangent"];
       const light = a["color"], bounds = new Box3(), begin = next;
@@ -127,7 +134,7 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
       for (let i = 0; i < pose.index!.count; i++) index[next++] = first + pose.index!.getX(i);
       part.ranges.push([begin, next]);
       // Keep every level on the same ledge, even when packing rounds the feet differently.
-      const lift = lo[id]! - bounds.min.y;
+      const lift = part.ionic ? 0 : lo[id]! - bounds.min.y;
       for (let k = first; k < first + point.count; k++) pos[k * 3 + 1]! += lift;
       bounds.min.y += lift;
       bounds.max.y += lift;
@@ -135,9 +142,6 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
       first += point.count;
     }
   }
-  // Fade both original silhouettes with the single combined bronze.
-  const animal = sites.findIndex(([name]) => name === "panther");
-  if (animal >= 0) for (const part of parts) if (!part.ranges.length) part.bounds.copy(parts[animal]!.bounds);
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(pos, 3));
   geometry.setAttribute("normal", new BufferAttribute(norm, 3));
@@ -162,9 +166,11 @@ export function fittedCarvings(base: BufferGeometry, sites: readonly Placement[]
     let changed = false;
     for (const part of parts) {
       const box = part.bounds;
-      const state = !eye || box.distanceToPoint(eye) >= 30 ? 0 :
-        box.getCenter(centre).distanceTo(eye) + centre.distanceTo(box.max) < 26 ? 2 : 1;
-      const distance = state && part.ranges.length > 1 ? box.distanceToPoint(eye!) : 0;
+      if (!part.ranges.length) continue;
+      const gap = eye ? box.distanceToPoint(eye) : Infinity;
+      const state = part.ionic ? (gap < 6 ? 2 : 0) : gap >= 30 ? 0 :
+        box.getCenter(centre).distanceTo(eye!) + centre.distanceTo(box.max) < 26 ? 2 : 1;
+      const distance = state && part.ranges.length > 1 ? gap : 0;
       const level = distance < 10 ? 0 : distance < 25 ? 1 : 2;
       if (part.state !== state || part.level !== level) changed = true;
       part.level = level;
@@ -212,7 +218,7 @@ export function nearbyCarvings(building: Mesh, city: CityUniforms, materials: Ra
     const fitted = fittedCarvings(base, sites, kit.poses, kit.portraits);
     for (const { normal, slot } of kit.portraits?.values() ?? []) {
       textures.push(normal);
-      for (const mat of materials) mat.uniforms["portrait" + slot] = { value: normal };
+      for (const mat of materials) mat.uniforms[portraitMaps[slot]!] = { value: normal };
     }
     select = fitted.select;
     const normal = kit.normal.clone();

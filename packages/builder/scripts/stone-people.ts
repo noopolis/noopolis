@@ -39,8 +39,20 @@ function parts(path: string) {
 }
 
 await MeshoptDecoder.ready;
-const body = parts("bodies/people-near");
-function part(name: string) {
+// Use the far level of the fitted sculpture for its permanent shadow and distant silhouette.
+if (process.argv.includes("--portico")) {
+  const groups = process.argv.slice(process.argv.indexOf("--portico") + 1).map(name => {
+    const file = parts("landmarks/portico-" + name);
+    const { indices, attributes } = file.doc.meshes.find(m => m.name === name + "-far")!.primitives[0]!;
+    return [name, { points: file.rows(attributes.POSITION, 3), faces: file.faces(indices) }];
+  });
+  process.stdout.write(JSON.stringify(Object.fromEntries(groups)));
+} else {
+  const body = parts("bodies/people-near");
+  const kit = Object.fromEntries(["figure", "legs", "arms-bare", "head"].map(name => [name, part(body, name)]));
+  process.stdout.write(JSON.stringify({ ...kit, profile: portrait("almagro-julian"), muse: portrait("almagro-ines") }));
+}
+function part(body: ReturnType<typeof parts>, name: string) {
   const node = body.doc.nodes.find(n => n.name === name)!;
   const { attributes, indices } = body.doc.meshes[node.mesh]!.primitives[0]!;
   const points = body.rows(attributes.POSITION, 3).map(p => p.map((c, i) => c * node.scale[i]! / 32767));
@@ -59,6 +71,3 @@ function portrait(id: string) {
   }
   return { points, faces };
 }
-
-const kit = Object.fromEntries(["figure", "legs", "arms-bare", "head"].map(name => [name, part(name)]));
-process.stdout.write(JSON.stringify({ ...kit, profile: portrait("almagro-julian"), muse: portrait("almagro-ines") }));
