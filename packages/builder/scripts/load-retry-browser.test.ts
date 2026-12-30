@@ -132,7 +132,7 @@ async function checkHomeCovers(browser: Browser, origin: string, allow503Log: bo
         if (covers.length === 0) return false;
         return covers.every((cover) => {
           const img = cover.querySelector<HTMLImageElement>("img");
-          return cover.dataset["coverSource"] === "capture" && !!img && img.complete && img.naturalWidth > 0;
+          return cover.classList.contains("is-capture") && !!img && img.complete && img.naturalWidth > 0;
         });
       },
       undefined,
