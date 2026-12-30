@@ -1,3 +1,4 @@
+import { observableRows } from "./behavior-screenplay.ts";
 import type { BehaviorTrace, SpeechEvent } from "./behavior-types.ts";
 import type { promptEvidence } from "./hearing-evidence.ts";
 
@@ -39,10 +40,24 @@ export function overheardAddress(trace: BehaviorTrace, prompts: ReturnType<typeo
       }
       entries.push({ line: line.line, speaker: line.agent, addressed: line.to, person, place: line.place,
         clock: line.clock, earlier: line.t, presented: shown.t, t: next?.t ?? shown.t, spokeBack: !!next,
-        targetShown: line.receipts?.[person]?.toward === line.to,
+        nextLine: next?.line, targetShown: line.receipts?.[person]?.toward === line.to,
         alsoAddressed: direct.has(JSON.stringify([line.agent, person, shown.t, shown.seq])),
         beforeTarget: !!next && (!target || after(target, next)), targetStart: target?.t ?? null });
     }
   }
   return { clear, presented: entries.length, entries };
+}
+
+/** Short observer clips. Preserve prior and subsequent action, keep the
+ * speaker's actual prompt and whether they got a directional cue private. */
+export function overheardClips(trace: BehaviorTrace, review: ReturnType<typeof overheardAddress>) {
+  const rows = observableRows(trace);
+  return review.entries.flatMap(e => {
+    if (!e.beforeTarget || e.alsoAddressed || e.t - e.earlier > 10) return [];
+    const local = rows.filter(r => r.place === e.place && r.t >= e.earlier - 15 && r.t <= e.t + 6);
+    const includes = (id?: string) => !!id && local.some(r => r.spokenId === id);
+    if (!includes(e.nextLine) || !includes(e.line)) return [];
+    const text = local.map(r => (r.spokenId === e.line ? "1 " : r.spokenId === e.nextLine ? "2 " : "  ") + r.text).join("\n");
+    return [{ event: e, text }];
+  });
 }

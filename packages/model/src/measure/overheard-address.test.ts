@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { auditBehavior, buildBehaviorTrace, observerTimeline } from "./index.ts";
+import { auditBehavior, buildBehaviorTrace, observerTimeline, overheardClips } from "./index.ts";
 
 const say = (tick: number, agent: string, to: string, line: string, place = "shop") =>
   ({ kind: "say", tick, agent, place, to, line, text: line });
@@ -47,4 +47,16 @@ it("checks the addressee separately from the words and rejects ungrounded direct
   expect(test("b", " (to C)").errors[0]?.summary).toContain("mismatch");
   expect(test("c", " (to B)").errors[0]?.summary).toContain("unsupported visible");
   expect(test("", " (to B)").errors[0]?.summary).toContain("mismatch");
+});
+
+it("keeps prompt and scoring data out of the observer clips and drops late rejoinders", () => {
+  const sample = trace({ ...cue, text: cue.text + "\nprivate history" }, join,
+    { tick: 8, agent: "c", kind: "verb", verb: "wait", ok: true, params: { for: "secret plan" } });
+  const [clip] = overheardClips(sample, auditBehavior(sample).review.overheard);
+  expect(clip?.text).toMatch(/1 .*For you\.[\s\S]*2 .*Thanks\./);
+  expect(clip?.text).not.toMatch(/private|secret|targetShown/);
+  const late = trace({ ...cue, tick: 29 }, { ...join, tick: 29 });
+  const evidence = auditBehavior(late).review.overheard;
+  expect(evidence.entries[0]?.spokeBack).toBe(true);
+  expect(overheardClips(late, evidence)).toEqual([]);
 });

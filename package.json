@@ -26,6 +26,7 @@
     "test": "vitest run",
     "test:browser": "vitest run --config vitest.browser.config.ts",
     "eval:timeline": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-timeline.ts",
+    "eval:overheard": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-overheard.ts",
     "eval:blind": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-review.ts",
     "eval:mutations": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-mutations.ts",
     "eval:replies": "node --conditions=noopolis-source packages/noopolis/scripts/interaction-replies.ts",
