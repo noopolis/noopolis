@@ -38,6 +38,9 @@ const result = await build({
   plugins: [{ name: "street-planner", setup(builder) {
     builder.onResolve({ filter: /worlds\/contract\/index\.ts$/ }, args => args.importer.endsWith("/live-accidents.ts")
       ? { path: path.join(root, "src/worlds/engines/street/layout/street-accidents.ts") } : undefined);
+    // Cycle placement references the stride via the whole view barrel. The planner needs no view initializers.
+    builder.onResolve({ filter: /core\/index\.ts$/ }, args => args.importer.endsWith("/street-cycle-riders.ts")
+      ? { path: path.join(root, "src/worlds/core/live-flows.ts") } : undefined);
     builder.onResolve({ filter: /shared\/layout\/index\.ts$/ }, () => ({ path: "road", namespace: "street" }));
     builder.onLoad({ filter: /^road$/, namespace: "street" }, () => ({
       resolveDir: path.join(root, "src/worlds/shared/layout"),
