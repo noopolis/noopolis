@@ -53,9 +53,18 @@ export function transferEvidence(trace: BehaviorTrace) {
 export function speechContinuity(trace: BehaviorTrace) {
   const last = new Map<string, SpeechEvent>(), prior = new Map<string, SpeechEvent>();
   const repetitions = [], simultaneous = [], unintelligible = [], sameSpeakerIntervals = [];
+  const normalHearing = { clear: 0, partialOnly: 0, voiceOnly: 0, unheard: 0, unknown: 0 };
+  const noWords = [];
   for (const line of trace.speech) {
     if (line.kind !== "say") continue;
     const { agent, clock, place, t, words, to } = line;
+    // Strongest evidence at any listener. The addressed recipient can have heard less.
+    if (line.volume === "normal") {
+      const band = !line.line ? "unknown" : line.heardClear ? "clear" : line.heardPartial ? "partialOnly"
+        : line.heardGist ? "voiceOnly" : "unheard";
+      normalHearing[band]++;
+      if (band === "voiceOnly" || band === "unheard") noWords.push({ agent, clock, t, place, band, to: to ?? null, faint: line.heardGist });
+    }
     const previous = last.get(agent);
     if (previous) {
       const timing = { agent, clock: previous.clock, place: previous.place, words: previous.words, untilNextSec: t - previous.t };
@@ -71,7 +80,7 @@ export function speechContinuity(trace: BehaviorTrace) {
     const heard = line.heardBy?.[to];
     if (heard !== "clear" && heard !== "partial") unintelligible.push({ agent, clock, place, to, heard: heard ?? null });
   }
-  return { repetitions, simultaneous, unintelligible, sameSpeakerIntervals };
+  return { repetitions, simultaneous, unintelligible, sameSpeakerIntervals, normalHearing, noWords };
 }
 
 

@@ -347,7 +347,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       roomTurnCount.set(roomKey, turnNo);
       const heard = heardByLine.get(str(ev.line)) ?? { clear: 0, partial: 0, gist: 0 };
       const sensed = lastSense.get(agent);
-      // The hearing record decides who was there: a remembered glance at the shelves is no listener.
+      // A prior glance cannot establish intelligibility. A gist records only a voice, even when someone is present.
       const heardHere = heard.clear + heard.partial, recorded = str(ev.line) !== "";
       const sameRoomAwake = recorded && !heardHere ? 0 : Math.max(sensed?.sameRoomAwake ?? 0, heardHere);
       const volume = str(ev.volume) || "normal";

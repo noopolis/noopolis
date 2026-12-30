@@ -69,7 +69,7 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
     references: c.referenceOnsets, fast: c.reciprocal.wouldExceed240.length, reciprocal: c.reciprocal.samples,
     texts: { sent: audit.texts.records.length, checked: audit.texts.checked, errors: audit.texts.errors.length,
       unlinked: audit.texts.unlinked, presented: audit.texts.records.filter(r => r.status === "presented").length },
-    addressed: audit.directed, questions: audit.questions, decisions: audit.decisions.outcomes,
+    normalHearing: c.normalHearing, addressed: audit.directed, questions: audit.questions, decisions: audit.decisions.outcomes,
     sharedEatingSec: audit.activity.meals.sharedSec, tasks: audit.activity.outcomes, trips: audit.embodiment.trips.length,
     travelHolds: audit.embodiment.stalls.length, unresolvedHolds: audit.embodiment.stalls.filter(t => t.unresolved).length,
     bodyErrors: audit.embodiment.errors.length, refusals: audit.actions.refused.length, delayed: audit.actions.recovery.delayed.length,
@@ -86,6 +86,7 @@ export function observerTimeline(trace: BehaviorTrace, audit = auditBehavior(tra
   const pairs = [
     ...audit.embodiment.stalls.flatMap(r => r.hold ? [pair({ earlier: r.hold.from, t: r.hold.from + r.hold.seconds - (step ?? 1) },
       r.agent + " stopped " + r.hold.seconds + "s toward " + r.destination + " · " + (r.hold.reason || "reason unknown"))] : []),
+    ...c.noWords.map(r => pair({ earlier: r.t, t: r.t }, r.agent + (r.faint ? " heard faintly by " + r.faint + ", no words" : " no recorded listener"))),
     ...review.repeatedPreparation.map(r => pair(r, r.agent + " completed " + r.label + " twice" + (r.interveningPurchaseOrReceipt ? " with new items" : ""))),
     ...review.textsAfterContact.map(r => pair(r, r.agent + " texted " + r.to + " after clear in-person speech")),
     ...review.recurringQuestions.map(r => pair(r, r.agent + " asked about “" + r.shared.join(", ") + "” twice · hearing " + r.replyHeard)),

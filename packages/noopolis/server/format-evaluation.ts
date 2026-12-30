@@ -15,6 +15,8 @@ export function formatEvaluation(report: HeadlessEvalReport): string[] {
     `  Reciprocal turns within 30s needing over 240 wpm to finish before the next onset ${conversation.reciprocal.wouldExceed240.length}/${conversation.reciprocal.samples} (overlap possible)`,
     ...conversation.lengthProfiles.map(p => `  One to three words ${p.all.counts[0]}/${p.all.samples} ${p.joinWithinSec === null ? "segments" : "after joining same-speaker fragments within " + p.joinWithinSec + "s"} | CHiME-6 length distribution distance ${p.distance?.toFixed(3) ?? "unavailable"}`),
     `  During tasks, first speech to the other person after at least 30s within one tick of completion ${conversation.duringTasks.delayedAtCompletion.length}/${conversation.duringTasks.delayed} cues (${conversation.duringTasks.delayedAtCompletion.filter(r => r.promptDuringTask).length} already prompted during task)`,
+    `  Normal speech, strongest hearing per line ${JSON.stringify(conversation.normalHearing)}`,
+    ...conversation.noWords.slice(0, 4).map(l => `    ${l.clock} ${l.agent} at ${l.place} — ${l.faint ? "voice only for " + l.faint + " listeners" : "no recorded listener"}`),
     `  Directed lines ${JSON.stringify(report.audit.directed)} | questions ${JSON.stringify(questions)} | decisions ${JSON.stringify(decisions.outcomes)}`,
     `  Body frames ${activity.frames ?? "unknown"}/${activity.expectedFrames ?? "unknown"} | tasks ${JSON.stringify(activity.outcomes)} | refusals ${actions.refused.length} (${actions.inferred} inferred outcomes)`,
     ...(activity.meals.intervals.length ? [`  Shared eating ${activity.meals.sharedSec}s in the same room, ${activity.meals.allPresentEatingSec}s with everyone present eating`] : []),

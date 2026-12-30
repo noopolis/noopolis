@@ -103,7 +103,7 @@ export interface SpeechEvent {
   estimatedSpeechSec?: number;
   t: number; seq?: number; clock: string; agent: string; kind: "say" | "phone" | "post";
   place: string; room: string; spot: string; volume: string; text: string; words: number;
-  /** Spoken aloud at normal volume with nobody awake there to hear it: the one solo/cross-wall rule evals and floor plans share. */
+  /** Legacy name for a normal-volume line with no word-level listener. Someone might hear a voice or be present. */
   isSolo: boolean;
   sameRoomAwake: number; sleepersPresent: number; heardClear: number; heardPartial: number; heardGist: number;
   replyLagSec: number; sinceFirstWakeSec: number;

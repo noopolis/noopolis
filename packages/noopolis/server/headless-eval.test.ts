@@ -28,10 +28,13 @@ test("the eval and the floor plan agree on solo speech and on who starts in bed"
     { tick: 4, kind: "say", agent: "nico", line: "l1", place: "dia-market", room: "checkout", text: "Your milk is right here." },
     { tick: 4, kind: "heard", agent: "lucia", line: "l1", band: "gist", text: "..." },
   ].map((row) => JSON.stringify({ minute: 480, tick: 0, ...row })).join("\n"));
-  const { evaluation } = await evalHeadlessRun({ runDir, packPath });
+  const { evaluation, audit } = await evalHeadlessRun({ runDir, packPath });
   const { svg, summary } = await renderRunFloorplanSvg(runDir);
   expect(evaluation.results.find((entry) => entry.id === "no-solo-aloud-speech")).toMatchObject({ status: "fail", violations: 1 });
   expect(summary.soloViolations).toBe(1);
+  expect(svg).toContain("! GIST");
+  expect(svg).not.toContain("! SOLO");
+  expect(audit.conversation.normalHearing).toMatchObject({ voiceOnly: 1, unheard: 0 });
   expect(evaluation.coverage.checkedRules).toBeLessThan(evaluation.coverage.totalRules);
   expect(evaluation.coverage.noEvidence).toContain("shop-fog-of-war-pick");
   expect(svg).toContain("(home-mara/bedroom)");

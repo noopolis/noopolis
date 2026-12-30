@@ -8,14 +8,14 @@ requireInteraction: true
 # evidence coverage and per-minute counts live in the audit alongside the checks.
 rules:
   - id: no-solo-aloud-speech
-    name: Normal conversational speech reaches a listener
+    name: At least one listener catches words at normal volume
     kind: invariant
     category: spatial
     gate: true
     stream: speech
     when: { kind: say, volume: normal }
     require: { isSolo: false }
-    source: Scene convention. Review possible self-talk in context.
+    source: Scene convention. A faint voice alone fails this check. Review cross-room calls and self-talk in context.
 
   - id: no-meta-or-robotic-leaks
     name: No explicit model or prompt disclosure

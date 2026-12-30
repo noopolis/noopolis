@@ -27,6 +27,8 @@ export function timelineApp() {
       values: (s: Summary) => [s.fast, s.reciprocal] },
     { title: "Delayed reconsideration", note: "Over 30s and more than one tick without another prompt after a refusal. Recordings ending too soon are excluded. Another person may have helped.",
       values: (s: Summary) => [s.delayed, s.recoveryOpportunities] },
+    { title: "No words got through", note: "Normal-volume lines where nobody caught words. Includes faint voices. Only lines with a hearing record identifier are counted.",
+      values: (s: Summary) => { const h = s.normalHearing, none = h.voiceOnly + h.unheard; return [none, none + h.clear + h.partialOnly]; } },
     { title: "Purchases paid", note: "Payment attempts matched to the ledger. A dash means this recording supplied no opportunities.",
       values: (s: Summary) => [s.paid, s.attempts] },
   ];

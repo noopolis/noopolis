@@ -226,7 +226,7 @@ export async function renderRunFloorplanSvg(runDir: string, options: { title?: s
 
   // Speech arcs (green same-room, amber passing encounter, bright red dashed solo violation)
   const sameRoomPairs = new Map<string, ArcPair>(), encounterPairs = new Map<string, ArcPair>();
-  const soloSpots = new Map<string, { agent: string; key: string; count: number; sample: string }>();
+  const soloSpots = new Map<string, { agent: string; key: string; count: number; sample: string; faint: boolean }>();
   const speechCounts = new Map<string, number>(), speakersByRoom = new Map<string, Set<string>>(), replyLags: number[] = [];
   let soloViolations = 0;
   const bumpPair = (map: Map<string, ArcPair>, a: string, b: string, key: string) => {
@@ -242,7 +242,7 @@ export async function renderRunFloorplanSvg(runDir: string, options: { title?: s
     const key = keyOf(sp.place, sp.room || sp.spot);
     if (sp.isSolo) {
       soloViolations += 1;
-      getOr(soloSpots, `${sp.agent}|${key}`, () => ({ agent: sp.agent, key, count: 0, sample: sp.text })).count += 1;
+      getOr(soloSpots, `${sp.agent}|${key}|${sp.heardGist > 0}`, () => ({ agent: sp.agent, key, count: 0, sample: sp.text, faint: sp.heardGist > 0 })).count += 1;
       continue;
     }
     const lineId = sp.seq !== undefined ? sayLineIds.get(sp.seq) : undefined;
@@ -284,7 +284,7 @@ export async function renderRunFloorplanSvg(runDir: string, options: { title?: s
   const arcsSvg = [
     ...[...sameRoomPairs.values()].map((p) => curvedArc(pointFor(p.key, p.a), pointFor(p.key, p.b), 22, "#22c55e", false, String(p.count), `Same-room talk: ${p.a} <-> ${p.b} (${p.count})`)),
     ...[...encounterPairs.values()].map((p) => curvedArc(pointFor(p.key, p.a), pointFor(p.key, p.b), 26, "#f59e0b", false, String(p.count), `Passing encounter: ${p.a} <-> ${p.b} (${p.count})`)),
-    ...[...soloSpots.values()].map((s) => { const o = pointFor(s.key, s.agent); return curvedArc(o, { x: o.x + 56, y: o.y - 22 }, 28, "#ef4444", true, `! SOLO${s.count > 1 ? "×" + s.count : ""}`, `VIOLATION solo/cross-wall speech by ${s.agent}: "${s.sample.slice(0, 70)}"`); }),
+    ...[...soloSpots.values()].map((s) => { const o = pointFor(s.key, s.agent); return curvedArc(o, { x: o.x + 56, y: o.y - 22 }, 28, "#ef4444", true, `! ${s.faint ? "GIST" : "SOLO"}${s.count > 1 ? "×" + s.count : ""}`, `${s.faint ? "Voice audible without words" : "No listener recorded"} for ${s.agent}: "${s.sample.slice(0, 70)}"`); }),
   ];
   const badgesSvg = [...roomBadges.entries()].flatMap(([key, map]) => {
     const box = rooms.get(key);
@@ -326,7 +326,7 @@ export async function renderRunFloorplanSvg(runDir: string, options: { title?: s
     <text x="548" y="870" fill="#cbd5e1" font-size="11.5" font-weight="700" letter-spacing="0.6">TALKING ARCS &amp; COGNITIVE BADGES</text>
     <line x1="548" y1="892" x2="594" y2="892" stroke="#22c55e" stroke-width="2.4"/><text x="604" y="896" fill="#cbd5e1" font-size="11">Same-room conversation (count)</text>
     <line x1="548" y1="916" x2="594" y2="916" stroke="#f59e0b" stroke-width="2.4"/><text x="604" y="920" fill="#cbd5e1" font-size="11">Stairwell / street passing encounter</text>
-    <line x1="548" y1="940" x2="594" y2="940" stroke="#ef4444" stroke-width="2.4" stroke-dasharray="6,4"/><text x="604" y="944" fill="#fca5a5" font-size="11">Solo / cross-wall speech violation</text>
+    <line x1="548" y1="940" x2="594" y2="940" stroke="#ef4444" stroke-width="2.4" stroke-dasharray="6,4"/><text x="604" y="944" fill="#fca5a5" font-size="11">Speech without intelligible words</text>
     <text x="548" y="974" fill="#818cf8" font-size="11" font-weight="700">[Z] REM Dream   <tspan fill="#c084fc">[S2] System 2 Thought</tspan>   <tspan fill="#f59e0b">[!] Surprise &gt;=0.45</tspan></text>
     <text x="548" y="998" fill="#2dd4bf" font-size="11" font-weight="700">[U] Home Prop Use   <tspan fill="#10b981">[$] Shelf Pick / Checkout Pay</tspan></text>
     <line x1="950" y1="860" x2="950" y2="1018" stroke="#1e293b" stroke-width="1.2"/>

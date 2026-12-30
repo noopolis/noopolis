@@ -286,3 +286,13 @@ it("counts errors before or after the recorded wake, and never counts two choice
   expect(auditBehavior(duplicate).decisions.outcomes).toEqual({ wait: 1, inconsistent: 1 });
   expect(evaluateBehaviorPack(policy, duplicate).failedGates).toContain("awake");
 });
+
+it("distinguishes catching a voice from hearing words and from missing the recipient", () => {
+  const t = seen([spot, say, { ...heard, band: "gist" }, { ...say, line: "2" }, { ...say, line: "3" },
+    { ...heard, agent: "r", line: "3", band: "partial" }, { ...say, line: "4" }, { ...heard, line: "4" },
+    at(2, "say", { text: "Legacy line" })]);
+  const c = auditBehavior(t).conversation;
+  expect(c.normalHearing).toEqual({ clear: 1, partialOnly: 1, voiceOnly: 1, unheard: 1, unknown: 1 });
+  expect(c.noWords).toMatchObject([{ band: "voiceOnly", faint: 1 }, { band: "unheard", faint: 0 }]);
+  expect(c.unintelligible).toHaveLength(3);
+});
