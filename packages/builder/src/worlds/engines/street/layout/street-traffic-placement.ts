@@ -14,7 +14,7 @@ import { readBusLines, type BusLine } from "./street-bus-lines.ts";
 import { prepareRoadTransit, type RoadTrafficPose } from "./street-bus-traffic.ts";
 import { CROWD_CLOCK_SECONDS } from "./street-walk-pace.ts";
 import {
-  buildLegacyRoadRoutes, buildRoadRoutes, laneOffsetXZ, signalControlledDistance, signalPhaseAt, visibleFlowVehicles,
+  buildLegacyRoadRoutes, buildRoadRoutes, laneOffsetXZ, roomToTurn, signalControlledDistance, signalPhaseAt, turnedPast, visibleFlowVehicles,
   type FlowWarmUp, type RoadSignalPhase, type ThroughDrive, type ViewRoadRoute,
 } from "./street-traffic-routes.ts";
 
@@ -258,11 +258,13 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
   view: ViewRoadTraffic,
   base: readonly T[],
   snapshot: RoadTrafficSnapshot,
-  bounds: readonly [number, number, number, number],
+  seen: readonly [number, number, number, number],
   renderTick: number,
   scale: number,
   architecture: string,
 ): (T | RoadTrafficPose)[] {
+  // Default and Pixel keep the exact view: their pictures stay as they are.
+  const bounds = snapshot.library && snapshot.drivers && turnedPast(snapshot.drivers, renderTick, seen) ? roomToTurn(seen) : seen;
   const recordedByMode: Record<string, number> = { car: 0, van: 0, taxi: 0 };
   for (const p of base) {
     if (p.parked || p.offstage || !p.mode) continue;
