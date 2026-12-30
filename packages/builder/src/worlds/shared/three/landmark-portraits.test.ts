@@ -151,6 +151,44 @@ it("loads the compact phone portrait pack without normal maps on phone tier with
   }
 });
 
+it("fits both tower gable reliefs on the square-facing pediments within the phone wire and texture budgets", async () => {
+  const towerPhone = (await loadLandmarkFile("tower-gables-phone"))!;
+  expect(towerPhone.byteLength).toBeLessThan(600_000);
+  const towers = [
+    ["french", "franzoesischer-dom-near", "french-gable"],
+    ["german", "deutscher-dom-near", "german-gable"],
+  ] as const;
+  for (const [group, buildingFile, name] of towers) {
+    const { meshes, parser, bytes } = await read("portico-" + name);
+    expect(bytes).toBeLessThan(900_000);
+    expect(parser.json.images).toHaveLength(1);
+    const loaded = portrait(name, meshes, new Texture());
+    expect(loaded.slot).toBe(0);
+    for (const [i, level] of loaded.levels.entries()) {
+      expect(level.index!.count / 3).toBeLessThanOrEqual([25000, 6000, 1200][i]!);
+      level.computeBoundingBox();
+      const bounds = level.boundingBox!;
+      expect(Math.abs(bounds.min.y)).toBeLessThan(.005);
+      expect(Math.abs(bounds.max.y - 5.2)).toBeLessThan(.03);
+      expect(bounds.max.x - bounds.min.x).toBeGreaterThan(22.5);
+      expect(bounds.max.x - bounds.min.x).toBeLessThan(23.1);
+    }
+    const building = (await read(buildingFile)).meshes[0]!;
+    const places = building.userData["casts"] as Parameters<typeof fittedCarvings>[1];
+    const matches = places.filter(([key]) => key === name);
+    expect(matches).toHaveLength(1);
+    const at = matches[0]!;
+    expect(at[12]).toBeCloseTo(15.8, 2);
+    const phoneMap = await readPortraits(true, group);
+    expect(phoneMap.size).toBe(1);
+    const phoneGable = phoneMap.get(name)!;
+    expect(phoneGable.normal).toBeUndefined();
+    expect(phoneGable.slot).toBe(0);
+    expect(phoneGable.levels).toHaveLength(1);
+    expect(phoneGable.levels[0]!.index!.count / 3).toBeLessThanOrEqual(6000);
+  }
+});
+
 function faces(shape: BufferGeometry, keep: (corner: number) => boolean, place: (point: Vector3) => Vector3) {
   const pos = shape.getAttribute("position"), index = shape.index!;
   const read = (i: number) => place(new Vector3().fromBufferAttribute(pos, index.getX(i)));

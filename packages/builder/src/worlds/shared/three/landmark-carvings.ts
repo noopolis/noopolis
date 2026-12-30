@@ -7,7 +7,7 @@ import {
 import { loadLandmarkFile } from "#landmark-models";
 import type { CityUniforms } from "./person-glb-light.ts";
 import { sharedIonicCapital, type CapitalPlace, type SharedCapitals } from "./landmark-ionic.ts";
-import { portraitMaps, portraitSeed, readPortraits, type Portrait } from "./landmark-portraits.ts";
+import { portraitMaps, portraitSeed, readPortraits, type Portrait, type PortraitGroup } from "./landmark-portraits.ts";
 import { phoneTier } from "./quality.ts";
 
 type Placement = readonly [name: string, ...transform: number[]];
@@ -44,8 +44,15 @@ function sharedCasts(): Promise<(Casts & { phone: boolean }) | undefined> {
   return loading ??= readCasts(phone).finally(() => { loading = undefined; });
 }
 
-async function casts(hall: boolean): Promise<Casts | undefined> {
-  const [kit, portraits] = await Promise.all([sharedCasts(), hall ? readPortraits() : undefined]);
+function portraitGroup(name: string): PortraitGroup | undefined {
+  if (name === "Stone_konzerthaus") return "hall";
+  if (name === "Stone_franzoesischer-dom") return "french";
+  if (name === "Stone_deutscher-dom") return "german";
+  return undefined;
+}
+
+async function casts(group: PortraitGroup | undefined): Promise<Casts | undefined> {
+  const [kit, portraits] = await Promise.all([sharedCasts(), group ? readPortraits(phoneTier(), group) : undefined]);
   return kit && portraits ? { ...kit, portraits } : kit;
 }
 
@@ -306,7 +313,7 @@ export function nearbyCarvings(building: Mesh, city: CityUniforms, materials: Ra
 
   const put = async () => {
     const ticket = ++epoch;
-    const kit = await load(building.name === "Stone_konzerthaus");
+    const kit = await load(portraitGroup(building.name));
     if (!kit) { pending = false; return; }
     if (disposed || ticket !== epoch) {
       if (useShared) {
@@ -320,8 +327,9 @@ export function nearbyCarvings(building: Mesh, city: CityUniforms, materials: Ra
       return;
     }
     const fitted = fittedCarvings(base, sites, kit.poses, kit.portraits);
-    for (const { normal, slot } of kit.portraits?.values() ?? []) {
-      if (!normal) continue;
+    const used = new Set(sites.map(([name]) => name));
+    for (const [name, { normal, slot }] of kit.portraits ?? []) {
+      if (!normal || !used.has(name)) continue;
       ownedTextures.push(normal);
       textures.push(normal);
       for (const mat of materials) mat.uniforms[portraitMaps[slot]!] = { value: normal };
