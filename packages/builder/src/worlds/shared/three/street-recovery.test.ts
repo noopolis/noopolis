@@ -87,3 +87,21 @@ test("Find keeps the same damaged body as the street camera in the detailed look
   assert.equal(found.rest.length, 0);
   assert.deepEqual(detailedCrash(items, undefined).rest, items);
 });
+
+test("two cars in the same crash never share both body model and paint colour", () => {
+  const shape: CarBody = { half: .82, nose: 1.94, tail: -1.95, mass: 1040, axles: [1.13, -1.38], track: 1.37 };
+  const hit = crash({ cars: [{ body: shape, at: [0, -8], heading: 0, speed: 13 }], things: [{ at: [0, 1], half: [4, 1], heading: 0 }], seed: 5 });
+  const wreckA = { ...hit.cars[0]!.wreck, seed: 12 }, wreckB = { ...hit.cars[0]!.wreck, seed: 16 };
+  const pair = [
+    { ...body, mode: "car", damage: { crashId: 77, body: shape, pose: crashPose(hit, 0, hit.rest), right: false, dents: wreckA } },
+    { ...body, mode: "car", damage: { crashId: 77, body: shape, pose: crashPose(hit, 0, hit.rest), right: false, dents: wreckB } },
+  ];
+  const out = detailedCrash(pair, [1, 1, 1]);
+  assert.equal(out.cars.length, 2);
+  assert.notEqual(out.cars[0]!.paintHex, out.cars[1]!.paintHex);
+  const taxis = pair.map(p => ({ ...p, mode: "taxi" }));
+  const taxiOut = detailedCrash(taxis, [1, 1, 1]);
+  assert.equal(taxiOut.cars.length, 2);
+  assert.notEqual(taxiOut.cars[0]!.paintHex, taxiOut.cars[1]!.paintHex);
+  assert.equal(taxiOut.rest.length, 1);
+});

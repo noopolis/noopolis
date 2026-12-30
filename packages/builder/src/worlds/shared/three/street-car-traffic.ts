@@ -29,9 +29,12 @@ function taxiLiveryMesh(signHex: string, stripeHex?: string): CityMesh {
 
 type CrashTrafficItem = TrafficItem & { readonly id?: string; readonly mode?: string; readonly heading?: number; readonly fleet?: FleetState };
 
+const CRASH_PAINTS = [0x931c12, 0x426184, 0xc3c6c7, 0xe7d9bb] as const;
+const VAN_CRASH_PAINTS = [0xd7dace, 0x8a929a] as const;
+
 export function detailedCrash(traffic: readonly CrashTrafficItem[], eye: readonly number[] | undefined, parallelRange = Infinity) {
   const cars: StreetCarPlacement[] = [], riders: BodyInstance[] = [];
-  const extra: TrafficItem[] = [];
+  const extra: TrafficItem[] = [], usedByCrash = new Map<number, Set<string>>();
   const rest = traffic.filter(item => {
     if (item.tow) { extra.push(...recoveryParts(item)); return false; }
     const { damage, at, turn } = item;
@@ -40,14 +43,20 @@ export function detailedCrash(traffic: readonly CrashTrafficItem[], eye: readonl
     if (dist > 65) return true;
     const { pose, body, dents, right, debris } = damage;
     const id = body.nose > 2.4 ? "van-delivery-a" : "hatch-compact-b", scale = 1 / CITY_UNIT;
-    const isTaxi = item.mode === "taxi";
-    const taxi = isTaxi ? (item.fleet?.road ?? DEFAULT_ROAD_VEHICLE_STYLE).taxi : undefined;
+    const taxi = item.mode === "taxi" ? (item.fleet?.road ?? DEFAULT_ROAD_VEHICLE_STYLE).taxi : undefined;
     const pos = [at[0]!, at[1]!, at[2]!] as const, yaw = Math.atan2(turn[1]!, turn[0]!) - Math.PI / 2;
-    const paintHex = taxi ? parseInt(taxi.body.slice(1), 16)
-      : id === "van-delivery-a" ? 0xd7dace : [0x931c12, 0x426184, 0xc3c6c7, 0xe7d9bb][dents.seed & 3]!;
+    const seen = damage.crashId !== undefined ? (usedByCrash.get(damage.crashId) ?? (usedByCrash.set(damage.crashId, new Set()), usedByCrash.get(damage.crashId)!)) : undefined;
+    const palette = id === "van-delivery-a" ? VAN_CRASH_PAINTS : CRASH_PAINTS;
+    let paintHex = taxi ? parseInt(taxi.body.slice(1), 16) : palette[(dents.seed >>> 0) % palette.length]!;
+    let showTaxi = !!taxi;
+    if (seen?.has(`${id}|${paintHex}`)) {
+      paintHex = palette.find(c => !seen.has(`${id}|${c}`)) ?? paintHex;
+      showTaxi = false;
+    }
+    seen?.add(`${id}|${paintHex}`);
     cars.push({ id, at: pos, yaw, paintHex, scale, right, moving: true, tilt: [pose.dip, pose.lean],
       wreck: { body, dents, share: pose.share, blink: pose.blink }, debris });
-    if (taxi) extra.push({ mesh: taxiLiveryMesh(taxi.sign, taxi.stripe), at: pos, turn, scale, step: 0, ink: item.ink });
+    if (showTaxi && taxi) extra.push({ mesh: taxiLiveryMesh(taxi.sign, taxi.stripe), at: pos, turn, scale, step: 0, ink: item.ink });
     const riderReach = id === "van-delivery-a" ? 9 : 6.25;
     if (dist < riderReach && !damage.driver) {
       const targets = carRider(id, "driver", right, 0, pose.jerk), driver = "driver/" + dents.seed;
