@@ -6,7 +6,7 @@ import { FIELD_HEIGHT, FRONT, SPREAD } from "./lamp-field.ts";
 const glsl = (n: number): string => n.toFixed(5);
 
 /** Bronze after dusk, against its paint by day: old bronze is dark and green, and only its highlights are bright. */
-export const BRONZE_NIGHT = [.30, .40, .33] as const;
+export const BRONZE_NIGHT = [.33, .385, .34] as const;
 
 export const roundNightChunk = `
 #ifdef NIGHT_LAMPS
