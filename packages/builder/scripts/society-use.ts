@@ -40,6 +40,7 @@ export function useThing(world: World, agentId: string, thingName: string, said:
   const carried = world.heldThings(agentId).find((thing) => thing.item === held);
   if (carried) return act(world, agentId, { id: "held/" + carried.label, label: carried.label, actions: carried.actions }, said, acted, false);
   const place = world.placeOf(agentId);
+  if (me.outside && me.spot === "outside") return "You are outside. Go back inside to use things there.";
   const shop = world.shopFloor(place);
   const thing = place && world.find(place.setup.things.map((entry) => entry.label), thingName);
   const found = place?.setup.things.find((entry) => entry.label === thing);

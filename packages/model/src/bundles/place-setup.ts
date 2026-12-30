@@ -30,6 +30,7 @@ export interface PlaceSetup {
   rules: string;
   spots: SpotSetup[];
   signs: SignSetup[];
+  entryItems?: string[];
   things: ThingSetup[];
   networks: NetworkRecipe[];
   staff: string[];
@@ -200,6 +201,8 @@ export function placeSetup(attached: readonly AttachedBundle[], options: SetupOp
       const names = count === undefined ? [spot.name] : Array.from({ length: Math.max(0, Math.floor(count)) }, (_, i) => spot.name + " " + (i + 1));
       for (const name of names) setup.spots.push({ name, outside: spot.outside === true });
     }
+    const items = bundle.entryItems && wholeList(bundle.entryItems, params);
+    if (items?.length) setup.entryItems = [...setup.entryItems ?? [], ...items];
     for (const sign of bundle.signs ?? []) {
       if (typeof sign === "string") for (const text of wholeList(sign, params) ?? [fill(sign, params)]) { if (text) setup.signs.push({ text, big: false }); }
       else { const text = fill(sign.text, params); if (text) setup.signs.push({ text, big: sign.big === true, ...(sign.at && { at: sign.at }) }); }

@@ -13,7 +13,7 @@ import { passingPeople, settleEncounters, speakPassing, type NearbyEncounter } f
 import { createHomePropMemory, homeRoomExits, homeRoomOf, homeRoomPropTargets, homeRoomThings, homeSignVisible, isGroceryItem, sleepArousalStrength, withinReach } from "./society-home-rooms.ts";
 import { abandonBasket, shopTargets, basketHoldingText, createShopFloor, isBrowseableShop, shopSectionCoords, shopSectionNames, shopVisibleThings, type ShopFloor } from "./society-shop-browse.ts";
 import { aboard, leavableStop, lineNameOf, NO_TRANSIT, stopNameOf, vehicleId, type Riding } from "./society-transit.ts";
-import { atNames, decisionTargetsOf } from "./society-world-targets.ts";
+import { atNames, decisionTargetsOf, entranceItems } from "./society-world-targets.ts";
 
 export interface WorldPlace extends MindPlace { setup: PlaceSetup; label: string }
 export const worldPlace = (place: MindPlace & { bundles?: AttachedBundle[]; members?: string[]; label?: string }, packages: readonly string[] = []): WorldPlace => ({
@@ -59,7 +59,7 @@ export function createWorld(options: WorldOptions) {
   ]);
   const opening = new Map([...accounts].map(([id, account]) => [id, { ...account }]));
   let offers: Offer[] = [];
-  let left: Left[] = [];
+  let left: Left[] = entranceItems(options.places);
   let making: Making[] = [];
   const voices: { speaker: string; place: string; at: Earshot; minute: number }[] = [];
   const cursors = new Map<string, number>();
@@ -129,15 +129,15 @@ export function createWorld(options: WorldOptions) {
     return where.place && !where.moving && !where.riding ? transit().lines[where.place] ?? [] : [];
   };
   const isSleeping = (id: string): boolean => Boolean(options.isAsleep?.(id) ?? view.where(id).sleeping);
-  const roomOf = (id: string): string | undefined => homeRoomOf(placeOf(id)?.kind, of(id).spot, view.where(id).activity, isSleeping(id));
-  const earshot = (id: string): Earshot => { const p = placeOf(id), s = of(id), room = roomOf(id) ?? (p?.kind === "home" ? "living room" : undefined), xy = shopSectionCoords(shopFloorOf(p), s.spot); return { spot: s.spot, outside: s.outside, ...(room && { room }), ...(xy && { xy }) }; };
+  const roomOf = (id: string): string | undefined => placeOf(id)?.kind !== "home" ? undefined : state.get(id)?.outside ? "outside" : homeRoomOf("home", state.get(id)?.spot, view.where(id).activity, isSleeping(id)) ?? "living room";
+  const earshot = (id: string): Earshot => { const p = placeOf(id), s = of(id), room = roomOf(id), xy = shopSectionCoords(shopFloorOf(p), s.spot); return { spot: s.spot, outside: s.outside, ...(room && { room }), ...(xy && { xy }) }; };
   const nextTo = (a: string, b: string): boolean => {
     const pa = placeOf(a);
     return !!pa && pa === placeOf(b) && (pa.kind === "home" || (of(a).spot ?? "") === (of(b).spot ?? "")) && roomOf(a) === roomOf(b) && of(a).outside === of(b).outside;
   };
   const inSight = (id: string, other: string): boolean => {
     const place = placeOf(id);
-    return !!place && placeOf(other) === place && (place.kind !== "home" || nextTo(id, other));
+    return !!place && placeOf(other) === place && (place.kind === "home" ? roomOf(id) === roomOf(other) : (of(id).spot === "outside") === (state.get(other)?.spot === "outside"));
   };
   const isStaff = (id: string, place: Pick<WorldPlace, "setup">): boolean => place.setup.staff.includes(id);
   const fixed = (id: string): boolean => specs.get(id)?.stationary === true;
@@ -320,7 +320,7 @@ export function createWorld(options: WorldOptions) {
     const targets = goTargets(id);
     const shop = shopFloorOf(place);
     const roomThings = place?.kind === "home" ? homeRoomThings(roomOf(id), propContext(id)) : [];
-    const rawThings = [...(place?.setup.things.map((thing) => thingEntry(thing, isStaff(id, place))) ?? []), ...roomThings, ...left0.map((entry) => heldEntry(entry.item) + (entry.spot === "doorway" ? " at the doorway (take)" : " left here (take)"))];
+    const rawThings = [...(agent.outside && agent.spot === "outside" ? [] : place?.setup.things.map((thing) => thingEntry(thing, isStaff(id, place))) ?? []), ...roomThings, ...left0.map((entry) => heldEntry(entry.item) + (entry.spot === "doorway" ? " at the doorway (take)" : " left here (take)"))];
     const basket = shop && basketHoldingText(shop, id);
     return {
       time: view.time, place: place && { name: place.name, kind: place.label },
@@ -329,7 +329,7 @@ export function createWorld(options: WorldOptions) {
       spot: agent.spot ?? (agent.outside ? "door, outside" : roomOf(id)),
       rules: [place?.setup.rules ?? "", cityRules(id, place?.id)].filter(Boolean).join("\n"),
       people: people(id),
-      things: shop ? shopVisibleThings(shop, id, agent.spot, isStaff(id, place!), rawThings, view.minute, nameOf(id)) : rawThings,
+      things: shop && agent.spot !== "outside" ? shopVisibleThings(shop, id, agent.spot, isStaff(id, place!), rawThings, view.minute, nameOf(id)) : rawThings,
       holding: [...agent.items.map((item) => heldEntry(item, heldThings(id).find((thing) => thing.item === item)?.actions.map((action) => action.name))), ...(basket ? [basket] : [])],
       reach: extra.reach,
       news: { heard: unread.length - (called ? 1 : 0), notices: signs.length, posts: extra.posts, messages: extra.messages, called: called && (called.speaker ?? called.who) + " said: “" + called.text + "”", notes: agent.notes },
@@ -340,7 +340,7 @@ export function createWorld(options: WorldOptions) {
       ...(options.clothing && clothingWake(agent.clothes, view.weather, !place || place.setup.space === "open" || agent.outside)),
     };
   }
-  const targets = (id: string): DecisionTargets => shopTargets(shopFloorOf(placeOf(id)), id, of(id).spot, nameOf(id), !!placeOf(id)?.setup.staff.includes(id), decisionTargetsOf({
+  const targets = (id: string): DecisionTargets => shopTargets(of(id).spot === "outside" ? undefined : shopFloorOf(placeOf(id)), id, of(id).spot, nameOf(id), !!placeOf(id)?.setup.staff.includes(id), decisionTargetsOf({
     id, place: placeOf(id), agent: of(id), room: roomOf(id), go: goTargets(id), agents: options.agents, handles, isStaff, heldThings, nextTo, offers, left,
     homeProps: placeOf(id)?.kind === "home" ? homeRoomPropTargets(roomOf(id), propContext(id)) : undefined,
   }));

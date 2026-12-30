@@ -23,6 +23,13 @@ describe("bundles", () => {
     expect(offeredBundles("item").map((b) => b.id)).toEqual(["network-access"]);
   });
 
+  it("keeps notices separate from the finite supply at the door", () => {
+    expect(placeSetup(cafe).entryItems).toBeUndefined();
+    const setup = placeSetup([{ bundle: "room-with-rules", params: { entryItems: [" key ", "key", " "], signs: ["Tote here"] } }]);
+    expect(setup.entryItems).toEqual(["key", "key"]);
+    expect(setup.signs).toEqual([{ text: "Tote here", big: false }]);
+  });
+
   it("resolves a cafe: rules in bundle order, spots, a menu sign, a staff machine per menu row", () => {
     const setup = placeSetup(cafe);
     expect(setup.space).toBe("room");

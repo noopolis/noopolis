@@ -22,6 +22,9 @@ export function sceneSetting(document: unknown, projectId: string | undefined): 
     const names = residents.map(p => clean(p.id) + (p.householdRole === "child" ? " (child)" : ""));
     const signs = rows(team.bundles).filter(b => b.bundle === "room-with-rules").flatMap(b =>
       obj(b.params) && Array.isArray(b.params.signs) ? b.params.signs.map(clean).filter(Boolean) : []);
+    const entry = rows(team.bundles).filter(b => b.bundle === "room-with-rules").flatMap(b =>
+      obj(b.params) && Array.isArray(b.params.entryItems) ? b.params.entryItems.map(clean).filter(Boolean) : []);
+    if (entry.length) signs.push("By the door at the start: " + entry.join(", ") + ".");
     if (names.length || signs.length) facts.push("Place " + id + (names.length ? " — household " + names.join(", ") : ""), ...signs.map(s => "  • " + s));
   }
   for (const person of people) {

@@ -1,5 +1,7 @@
 // Live per-agent indoor home room and venue section choices emitted by autonomous LLM bodies.
 // Keeps 3D avatars (`live-anchors.ts` / `house-routines.ts` / `venue-browse-spot.ts`) and mind perception unified.
+import type { Anchor } from "./live-anchor-types.ts";
+
 export type MindHouseRoom = "bedroom" | "kitchen" | "living" | "bath";
 
 interface HomeSpotEntry { place: string; room: MindHouseRoom }
@@ -139,4 +141,11 @@ export function mindVenueSpot(agent: string, place: string | undefined): string 
     return undefined;
   }
   return entry.spot;
+}
+
+/** Read the live door separately from the cached indoor seat, including when a route asks for its origin. */
+export function mindEntrance(agent: string, place: string | undefined, anchor: Anchor): Anchor {
+  const spot = venueSpots.get(agent);
+  if (spot?.place !== place || spot?.spot !== "outside" || anchor.offstage || !anchor.door) return anchor;
+  return { at: anchor.door, outside: true, ...(anchor.siteId && { siteId: anchor.siteId }) };
 }

@@ -8,7 +8,13 @@ export function transferEvidence(trace: BehaviorTrace) {
   const sources: TransferEvent[] = [], receipts = new Map<TransferEvent, TransferEvent>();
   const unmatched: TransferEvent[] = [], inconsistent: TransferEvent[] = [];
   const ids = new Set<string>();
+  const opening = new Map<string, TransferEvent>();
   for (const row of trace.transfers ?? []) {
+    if (row.openingItem) {
+      if (row.kind !== "take" || row.transferId || row.from || (row.count ?? 1) !== 1 || opening.has(row.openingItem)) inconsistent.push(row);
+      else opening.set(row.openingItem, row);
+      continue;
+    }
     if (row.kind !== "take") {
       if (row.transferId && ids.has(row.transferId)) inconsistent.push(row);
       if (row.transferId) ids.add(row.transferId);
@@ -40,7 +46,7 @@ export function transferEvidence(trace: BehaviorTrace) {
   const failedAttempts = trace.action.filter(a => !a.ok && (a.verb === "hand" || a.verb === "take")).map(a => ({
     agent: a.agent, clock: a.clock, place: a.place, item: a.item, verb: a.verb, result: a.result,
   }));
-  return { records, unmatched, inconsistent, repeatedDeposits, repeatedOffers, failedAttempts };
+  return { records, openingPickups: [...opening.values()], unmatched, inconsistent, repeatedDeposits, repeatedOffers, failedAttempts };
 }
 
 /** Candidate moments to inspect. Exact repetition and rapid interjections can be intentional. */

@@ -7,6 +7,15 @@ import type { AgentState, HeldThing, Left, Offer } from "./society-world-types.t
 
 export interface TargetPlace { id: string; setup: PlaceSetup }
 
+/** Seed physical stock once per world. Each copy has its own identity, even for identical labels. */
+export function entranceItems(places: readonly (TargetPlace & { kind: string })[]): Left[] {
+  return places.flatMap(place => (place.setup.entryItems ?? []).map((label, index): Left => {
+    const id = "entry/" + place.id + "/" + index;
+    return { place: place.id, spot: place.kind === "home" ? "doorway" : undefined, openingItem: id,
+      item: { id, label, kind: "tool", count: 1 } };
+  }));
+}
+
 export interface TargetsInput {
   id: string;
   place: TargetPlace | undefined;
@@ -26,7 +35,7 @@ export interface TargetsInput {
 /** The values a small model may pick for each verb field this turn: the decoding grammar's enums. */
 export function decisionTargetsOf(input: TargetsInput): DecisionTargets {
   const { id, place, agent, go, agents, handles, isStaff, heldThings, nextTo, offers, left, homeProps } = input;
-  const things = place?.setup.things ?? [];
+  const things = agent.outside && agent.spot === "outside" ? [] : place?.setup.things ?? [];
   const byThing: Record<string, string[]> = {};
   const everyone = agents.filter((other) => other.id !== id).slice(0, 8).map((other) => "@" + handles.get(other.id));
   const said = (actions: readonly ActionSetup[]): string[] => actions.flatMap((action) => actionChoices(action.name, everyone));

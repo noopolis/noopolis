@@ -70,6 +70,22 @@ async function scene() {
 }
 
 describe("the eight verbs in a cafe", () => {
+  it("accepts the advertised street exit, leaves the body outside, and needs reentry to reach indoor objects", async () => {
+    const { world, call } = cafe();
+    expect(world.wakeInput("dev", { reach: [], posts: [], messages: 0 }).leaveTo).toBe("the street");
+    expect(await call("dev", "go", { to: "the street" })).toContain("step out");
+    expect(world.record.at(-1)).toMatchObject({ kind: "verb", verb: "go", ok: true });
+    expect(world.record.at(-2)).toMatchObject({ kind: "spot", room: "outside" });
+    expect(world.of("dev").outside).toBe(true);
+    expect(world.inSight("dev", "max")).toBe(false);
+    expect(world.targets("dev").fields["use.thing"]).not.toContain("espresso machine");
+    expect(await call("dev", "use", { thing: "espresso machine", action: "make flat white" })).toContain("outside");
+    expect(await call("dev", "leave")).toMatch(/already outside/);
+    expect(await call("dev", "go", { to: "counter" })).toContain("at the counter");
+    expect(world.inSight("dev", "max")).toBe(true);
+    expect(world.of("dev").outside).toBe(false);
+  });
+
   it("sends no speech, phone messages or network posts during sleep", async () => {
     const { call, where, log, rooms, world } = cafe();
     where["dev"]!.sleeping = true;

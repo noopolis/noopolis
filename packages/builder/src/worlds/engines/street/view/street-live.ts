@@ -3,7 +3,7 @@ import { emergencyTraffic, type SirenMix } from "./emergency-traffic.ts";
 import { createSceneQueues } from "./street-scene-queues.ts";
 import { HomeWalks, homeRequest, officeSeatSpot, officeTripRequest } from "./street-home-walk.ts";
 import { streetPhones } from "./street-phones.ts";
-import { streetLocator, housePhase, mindVenueSpot, type HousePhase, type HomeActivity, createWalkGaitTracker, atSeat, visibleGroundBounds, applyFrontage, terraceCrowd, createCityWeather, type WeatherStreams } from "../../../shared/layout/index.ts";
+import { streetLocator, housePhase, mindEntrance, mindVenueSpot, type HousePhase, type HomeActivity, createWalkGaitTracker, atSeat, visibleGroundBounds, applyFrontage, terraceCrowd, createCityWeather, type WeatherStreams } from "../../../shared/layout/index.ts";
 import type { Anchor, ResolveSite, UndergroundCutSpec, SceneCamera, CityLight } from "../../../shared/layout/index.ts";
 import { footFlowState, liveLayer, type LiveLayer } from "../../../shared/view/index.ts";
 import { CITY_UNIT, sceneArchitecture, type Society } from "@noopolis/model";
@@ -157,7 +157,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       if (anchor.offstage && anchor.pending) pendingGuests = guests.ask();
       else byPlace.set(key, anchor);
     }
-    return anchor;
+    return mindEntrance(id, key, anchor);
   }
   const visitors = project.dynamics && createSceneQueues(project.dynamics, locate, scale, canvas);
   return {

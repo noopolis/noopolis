@@ -176,7 +176,7 @@ export function buildBehaviorTrace(input: BehaviorTraceInput): BehaviorTrace {
       agent, t: seconds, seq, clock, messageId: str(ev.messageId), from: str(ev.from), text: str(ev.text), via: ev.via,
     });
     if (agent && (kind === "hand" || kind === "take" || kind === "leave-item")) {
-      transfers.push({ kind, agent, t: seconds, seq, clock, place: evPlace, spot: str(ev.spot), item: str(ev.item),
+      transfers.push({ kind, agent, t: seconds, seq, clock, place: evPlace, spot: str(ev.spot), item: str(ev.item), ...(str(ev.openingItem) && { openingItem: str(ev.openingItem) }),
         ...(finite(ev.count) && Number.isSafeInteger(ev.count) && ev.count > 0 && { count: ev.count }),
         from: str(ev.from), to: str(ev.to), transferId: str(ev.transferId) });
     }

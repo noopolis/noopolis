@@ -10,7 +10,7 @@ export interface HeardLine extends Heard { untilSec?: number; line: string; minu
 /** A line an agent said aloud. */
 export interface SaidLine { untilSec?: number; line: string; minute: number; place: string; text: string }
 export interface Offer { transferId?: string; from: string; to: string; item: Item; minute: number; place: string; spot?: string | undefined }
-export interface Left { transferId?: string; place: string; spot?: string | undefined; item: Item }
+export interface Left { openingItem?: string; transferId?: string; place: string; spot?: string | undefined; item: Item }
 export interface Making { agent: string; place: string; spot?: string | undefined; item: Item; ready: number; action: string }
 
 export interface AgentState {

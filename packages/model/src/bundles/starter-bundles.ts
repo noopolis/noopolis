@@ -20,9 +20,10 @@ const starters: Bundle[] = [
       rules: { type: "text", label: "House rules", default: "", long: true },
       spots: { type: "list", label: "Spots", default: [] },
       signs: { type: "list", label: "Signs and notices", default: [] },
+      entryItems: { type: "list", label: "Items to pick up by the door", default: [] },
       quiet: { type: "number", label: "Quiet (1 calm, 0.3 loud)", default: 1, min: 0.3, max: 1, step: 0.1 },
     },
-    quiet: "{quiet}", rules: "{rules}", spots: ["{spots}"], signs: ["{signs}"],
+    quiet: "{quiet}", rules: "{rules}", spots: ["{spots}"], signs: ["{signs}"], entryItems: "{entryItems}",
   },
   {
     id: "counter-service", name: "Counter service", on: ["place"], needs: ["room-with-rules"],

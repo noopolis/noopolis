@@ -98,6 +98,8 @@ export const bundleSchema = z.object({
   rules: z.string().optional(),
   spots: z.array(spotSchema).optional(),
   signs: z.array(signSchema).optional(),
+  /** A list parameter naming portable items present at the entrance on day one. */
+  entryItems: z.string().optional(),
   things: z.record(z.string(), thingSchema).optional(),
   networks: z.union([z.array(z.enum(NETWORK_RECIPES)), z.string()]).optional(),
   staff: z.string().optional(),

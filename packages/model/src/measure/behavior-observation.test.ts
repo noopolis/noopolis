@@ -264,3 +264,12 @@ it("catches a stop near the end of a trip while allowing short yields, queues, s
   expect(run({ resume: true }).incomplete).toBe(false);
   expect(run({ resume: true }).audit.embodiment.stalls).toMatchObject([{ unresolved: false }]);
 });
+
+it("separates an initial pickup from an interpersonal receipt and catches duplicate initial stock", () => {
+  const take = (tick: number) => at(tick, "take", { openingItem: "entry/home/1", item: "bag", count: 1 });
+  const { transfers } = auditBehavior(seen([spot, take(1), take(2)]));
+  expect(transfers.records).toEqual([]);
+  expect(transfers.unmatched).toEqual([]);
+  expect(transfers.openingPickups).toHaveLength(1);
+  expect(transfers.inconsistent).toMatchObject([{ item: "bag", t: 2 }]);
+});

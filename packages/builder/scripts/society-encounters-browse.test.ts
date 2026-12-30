@@ -150,7 +150,7 @@ describe("stairwell encounters and epistemic supermarket browsing", () => {
     expect(await call("lucia", "take", { item: "milk" })).toContain("La Serenísima whole milk ($62) or Día house milk ($54)");
     expect(await call("lucia", "take", { item: "La Serenísima whole milk" })).toContain("basket total: $110");
 
-    // Cannot walk out with unpaid items, can return an item to shelf, and can pay full basket at checkout.
+    expect(await call("lucia", "go", { to: "the street" })).toContain("unpaid items in your basket ($110)");
     expect(await call("lucia", "leave")).toContain("unpaid items in your basket ($110)");
     expect(await call("lucia", "hand", { item: "La Serenísima whole milk", to: "shelf" })).toBe("You put La Serenísima whole milk back on the shelf.");
     expect(await call("lucia", "take", { item: "Día house milk" })).toContain("basket total: $102");

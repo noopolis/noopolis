@@ -273,6 +273,8 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         world.log("go", { agent: agentId, place: dest.id, ...(companionId && { with: companionIds.length > 1 ? companionIds : companionId }) });
         return typeof note === "string" ? note : "On the way to " + dest.name + (followed && companionId ? " with " + names(companionIds) : "") + ".";
       }
+      // The exits list names the street. Use the same exit checks as an explicit leave.
+      if (!companionId && /^(?:the )?street$/i.test(to.trim())) return leave({});
       return "No place or spot called " + to + ". Look under Exits for where you can go.";
     };
 
@@ -290,9 +292,11 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       if (place.setup.space === "open" || me().outside) return "You are already outside.";
       const unpaid = world.shopFloor(place) ? basketTotal(world.shopFloor(place)!, agentId) : 0;
       if (unpaid > 0) return "You still have unpaid items in your basket ($" + unpaid + "). Pay at checkout or put them back on a shelf first.";
-      Object.assign(me(), { spot: undefined, since: world.time(), outside: true, sitting: false });
+      Object.assign(me(), { spot: "outside", since: world.time(), outside: true, sitting: false });
       world.offers = world.offers.filter((offer) => offer.from !== agentId && offer.to !== agentId);
       world.log("leave", { agent: agentId, place: place.id });
+      world.log("spot", { agent: agentId, place: place.id, spot: "outside", room: "outside" });
+      options.onSpot?.(agentId, place.id, "outside");
       options.acted(agentId, "steps out of " + place.name);
       options.wake(agentId, "moved room");
       return "You step out of " + place.name + " onto the street.";

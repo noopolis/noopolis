@@ -25,7 +25,7 @@ export function resolveHomeRoom(input: string): HomeRoom | undefined {
 }
 
 /** Resolves an agent's physical room inside a home from sleep state, explicit spot, or live routine activity.
- * Defaults awake home residents without a specific room tag to `"living room"` so walls never fall back to 1m. */
+ * The world assigns unplaced residents to the living room. Unknown objects have no inferred room. */
 export function homeRoomOf(placeKind: PlaceKind | undefined, spot?: string, activity?: string, sleeping?: boolean): HomeRoom | undefined {
   if (placeKind !== "home") return undefined;
   if (sleeping) return "bedroom";
@@ -41,10 +41,11 @@ export function homeRoomOf(placeKind: PlaceKind | undefined, spot?: string, acti
 
 /** At home, the doorway and the sofa are locations within the same room. Shops still require an exact spot. */
 export function withinReach(
-  entry: { place: string; spot?: string | undefined }, placeId: string | undefined,
+  entry: { place: string; spot?: string | undefined; openingItem?: string }, placeId: string | undefined,
   spot: string | undefined, room: string | undefined,
 ) {
   if (entry.place !== placeId) return false;
+  if (entry.openingItem && !entry.spot && spot === "entrance") return true;
   if (entry.spot && room) return homeRoomOf("home", entry.spot) === room || entry.spot === spot;
   return (entry.spot ?? "") === (spot ?? "");
 }

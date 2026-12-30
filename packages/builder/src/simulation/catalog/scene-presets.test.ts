@@ -152,6 +152,11 @@ test("Almagro neighbours coordinate Dia trips together with zero stray cohorts a
   assert.deepEqual(Object.keys(world.cohorts ?? {}), [], "lockdown scene spawns zero stranger cohorts");
   const residentIds = project.people.map(p => p.id).sort();
   assert.deepEqual(Object.keys(world.presence ?? {}).sort(), residentIds, "only real flat residents exist in presence");
+  const flat = project.teams.find(t => t.id === "home-vega");
+  assert.ok(flat);
+  const doorway = teamSetup(project, flat);
+  assert.deepEqual(doorway.entryItems, ["spray bottle of diluted alcohol", "cloth shopping tote"]);
+  assert.ok(!doorway.signs.some(s => s.text.includes("tote")), "a sign cannot keep promising a tote already taken");
   const party = world.groups?.["dia-morning-run"];
   assert.ok(party && party.members.includes("lucia") && party.members.includes("tomas"), "Lucia and Tomas walk to Dia together");
   const routes = Object.values(world.routes ?? {});

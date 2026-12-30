@@ -3,7 +3,7 @@ import { houseRoutineSpot, liveHomeActivity } from "./house-routines.ts";
 import type { LocatedSite } from "./live-anchor-types.ts";
 import type { WalkFloor } from "./indoor-walk.ts";
 import {
-  clearMindHomeSpots, isMindControlled, mindHomeAction, mindHomeRoom, mindHomeTransition, noteMindSimTime, mindSleepOverride,
+  clearMindHomeSpots, isMindControlled, mindEntrance, mindHomeAction, mindHomeRoom, mindHomeTransition, noteMindSimTime, mindSleepOverride,
   noteMindControlled, noteMindHomeAction, noteMindHomeSpot, noteMindSleep,
 } from "./mind-home-spots.ts";
 
@@ -74,4 +74,15 @@ test("a same-room action preserves the original change time and origin", () => {
   expect(mindHomeTransition("a", "other")).toBeUndefined();
   noteMindSleep("a", true);
   expect(mindHomeTransition("a", "flat")).toBeUndefined();
+});
+
+test("an exit uses the actual building door without corrupting the seat needed after reentry", () => {
+  const indoor = { siteId: "house", at: [12, 3, 4] as [number, number, number], door: [8, 0, 1] as [number, number, number],
+    inside: { id: "house", floor: 1 }, household: "flat", seated: true };
+  noteMindHomeSpot("a", "flat", "outside");
+  expect(mindEntrance("a", "flat", indoor)).toEqual({ siteId: "house", at: [8, 0, 1], outside: true });
+  expect(mindEntrance("b", "flat", indoor)).toBe(indoor);
+  expect(mindEntrance("a", "office", indoor)).toBe(indoor);
+  noteMindHomeSpot("a", "flat", "living room");
+  expect(mindEntrance("a", "flat", indoor)).toBe(indoor);
 });

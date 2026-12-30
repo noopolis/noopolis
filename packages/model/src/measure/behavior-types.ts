@@ -116,7 +116,7 @@ export interface GoodsChange {
 }
 
 export interface TransferEvent {
-  count?: number;
+  count?: number; openingItem?: string;
   kind: "hand" | "take" | "leave-item";
   t: number; seq: number; clock: string; agent: string; place: string; spot: string;
   item: string; from: string; to: string; transferId: string;

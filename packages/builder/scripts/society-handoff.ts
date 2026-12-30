@@ -16,7 +16,7 @@ export function carriedItem(items: readonly Item[], label: string): Item | undef
   if (exact) return exact;
   const query = words(label);
   if (!query.length) return undefined;
-  const matches = items.filter(item => item.kind === "goods" && query.every(word => words(item.label).includes(word)));
+  const matches = items.filter(item => (item.kind === "goods" || item.kind === "tool") && query.every(word => words(item.label).includes(word)));
   return matches.length === 1 ? matches[0] : undefined;
 }
 
@@ -96,8 +96,11 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
         return "You take " + shown + " from " + world.nameOf(offer.from) + ".";
       }
       const place = world.placeOf(agentId);
+      const nearby = world.left.filter(entry => withinReach(entry, place?.id, me().spot, world.roomOf(agentId)));
+      const loose = carriedItem(nearby.map(entry => entry.item), want);
+      const lying = nearby.find(entry => entry.item === loose);
       const shop = world.shopFloor(place);
-      if (place && shop) {
+      if (!lying && place && shop) {
         const sec = me().spot ? resolveShopSection(shop, me().spot!) : undefined;
         if (!sec) return "Walk to a section first (produce, dairy cold case, aisle 1, aisle 2, bakery) to take items off a shelf.";
         const query = str(params, "item");
@@ -111,7 +114,6 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
         }
         return picked.text;
       }
-      const lying = world.left.find(entry => withinReach(entry, place?.id, me().spot, world.roomOf(agentId)) && carriedItem([entry.item], want));
       if (!lying && place?.kind === "home" && world.roomOf(agentId) === "kitchen" && pour) {
         const drink = world.homeProps.drink(place.id);
         if (drink && world.homeProps.kettleNote(place.id, world.homeMinute())
@@ -121,7 +123,7 @@ export function handoffTools(options: HandoffOptions, agentId: string, str: (par
       world.left = world.left.filter((entry) => entry !== lying);
       world.addItem(agentId, lying.item);
       const shown = lying.item.kind === "money" ? lying.item.label + " " + lying.item.count : lying.item.label;
-      world.log("take", { transferId: lying.transferId, agent: agentId, item: shown, count: lying.item.count, place: lying.place, spot: lying.spot });
+      world.log("take", { transferId: lying.transferId, ...(lying.openingItem && { openingItem: lying.openingItem }), agent: agentId, item: shown, count: lying.item.count, place: lying.place, spot: lying.spot });
       options.acted(agentId, "takes the " + lying.item.label + (lying.spot ? " from the " + lying.spot : ""));
       return "You take the " + lying.item.label + ".";
     };

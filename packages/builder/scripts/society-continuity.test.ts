@@ -6,17 +6,18 @@ import type { MoltnetMessage } from "./society-payload.ts";
 import { sceneCast } from "./society-scene.ts";
 import { physicalContext, recentExperience, visitPlan } from "./society-continuity.ts";
 import { conversationCue, groundedSituation } from "./society-turn-evidence.ts";
+import { handoffTools } from "./society-handoff.ts";
 import { createTasks } from "./society-tasks.ts";
 import { useThing } from "./society-use.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
 
-function errand(signs: string[] = []) {
+function errand(signs: string[] = [], entryItems: string[] = []) {
   const spec: AgentMindSpec = {
     id: "p", name: "Alex", home: "flat", body: "llm", rules: "deterministic", voice: false,
     day: [{ at: 570, to: "market" }, { at: 580, to: "flat" }, { at: 585, to: "neighbor" }, { at: 595, to: "flat" }],
   };
   const places = [
-    worldPlace({ id: "flat", kind: "home", name: "Home", bundles: [{ bundle: "room-with-rules", params: { signs } }] }),
+    worldPlace({ id: "flat", kind: "home", name: "Home", bundles: [{ bundle: "room-with-rules", params: { signs, entryItems } }] }),
     worldPlace({ id: "market", kind: "shop", name: "Market" }),
     worldPlace({ id: "neighbor", kind: "home", name: "Upstairs" }),
   ];
@@ -209,4 +210,35 @@ it("presents new messages once, after the sending tick, and keeps repeated words
   expect(world.record.filter(e => e.kind === "phone-presented").map(e => e.messageId)).toEqual(sent);
   expect(learned).toEqual(["p-q-I'm here", "p-q-I'm here"]);
   expect(recentExperience(world, "q", view.minute + 2)).toContain("saw text from Alex");
+});
+
+it("keeps a single physical entrance item within reach in its room, across pickups and new visits", () => {
+  const { world } = errand(["A picture of scissors."], ["cloth shopping tote", "spray bottle"]);
+  const atDoor = (id: string) => world.targets(id).fields["take.item"];
+  const verbs = (id: string) => handoffTools({ world, acted() {}, wake() {} }, id, (fields, key) => String(Reflect.get(fields, key) ?? ""));
+  expect(world.roomOf("q")).toBe("living room");
+  world.of("p").spot = "kitchen";
+  world.of("q").spot = "living room";
+  expect(atDoor("p")).toEqual(["none"]);
+  expect(verbs("p").take({ item: "tote" })).toMatch(/Nothing/);
+  expect(atDoor("q")).toEqual(["cloth shopping tote", "spray bottle"]);
+  expect(verbs("q").take({ item: "tote" })).toContain("take the cloth shopping tote");
+  expect(world.record.find(e => e.kind === "take")).toMatchObject({ openingItem: "entry/flat/0", count: 1 });
+  const key = world.of("q").items[0]?.id;
+  world.settle(new Map([["q", "flat"], ["p", "market"]]));
+  expect(world.of("p").spot).toBe("doorway");
+  expect(atDoor("p")).toEqual(["spray bottle"]);
+  expect(verbs("p").take({ item: "tote" })).toMatch(/Nothing/);
+  Object.assign(world.of("p"), { spot: "outside", outside: true });
+  expect(world.roomOf("p")).toBe("outside");
+  expect(atDoor("p")).toEqual(["none"]);
+  expect(verbs("p").take({ item: "spray bottle" })).toMatch(/Nothing/);
+  expect(world.inSight("p", "q")).toBe(false);
+  expect(verbs("q").hand({ item: "tote", to: "door" })).toContain("doorway");
+  Object.assign(world.of("p"), { spot: "doorway", outside: false });
+  expect(verbs("p").take({ item: "tote" })).toContain("take the cloth shopping tote");
+  expect(world.of("p").items[0]?.id).toBe(key);
+  expect(world.of("q").items).toEqual([]);
+  expect(world.record.filter(e => e.kind === "take").at(-1)?.openingItem).toBeUndefined();
+  expect(atDoor("p")).toEqual(["spray bottle"]);
 });
