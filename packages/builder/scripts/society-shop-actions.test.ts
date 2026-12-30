@@ -1,0 +1,103 @@
+import { expect, it } from "vitest";
+import type { ChatTool } from "./chat-adapter.ts";
+import { actionFormat } from "./society-action-format.ts";
+import { mind, shopFixture } from "./society-shop-fixture.ts";
+
+const tools = Object.entries(mind.WORLD_VERB_SCHEMAS).map(([name, parameters]): ChatTool => ({
+  type: "function", function: { name, description: name, parameters },
+}));
+
+function scene(signs?: string[]) {
+  const fixture = shopFixture(signs);
+  const { world, call } = fixture;
+  const packet = (who: string) => actionFormat({ seed: "choices", targets: () => world.targets(who) }, tools, [{ role: "user", content: "Here." }], 0);
+  const action = (who: string, name: string, args: object) => packet(who)?.parse(JSON.stringify({ name, arguments: args })).calls[0];
+  const choose = async (name: string, args: object, who = "lucia") => {
+    const choice = action(who, name, args);
+    if (!choice) throw Error("Missing choice for " + name + " " + JSON.stringify(args));
+    return call(who, choice.name, choice.arguments);
+  };
+  return { ...fixture, choose, action };
+}
+
+it("lets a constrained shopper pick from the visible shelf and actually pay for the choice", async () => {
+  const { world, choose, action } = scene();
+  const milk = "Día house milk";
+  const choices = () => world.targets("lucia").fields["take.item"];
+  expect(choices()).not.toContain(milk);
+  await choose("go", { to: "dairy cold case" });
+  expect(world.wakeInput("lucia", { reach: [], messages: 0, posts: [] }).things.join(" ")).toContain(milk);
+  expect(choices()).toContain(milk);
+  expect(choices()).not.toContain("fresh bread");
+  expect(action("lucia", "take", { item: "fresh bread" })).toBeUndefined();
+  expect(await choose("take", { item: milk })).toContain("$54");
+  await choose("go", { to: "checkout" });
+  expect(choices()).not.toContain(milk);
+  expect(await choose("use", { thing: "checkout till", action: "pay basket by debit card" })).toContain("Paid $54");
+  expect(world.of("lucia").items.some(item => item.label === milk)).toBe(true);
+});
+
+it("tracks delivery time, empty shelves, rationing, returns and the named shopper's reservation", async () => {
+  const { clock, choose, world } = scene(["Behind the till: reserved La Serenisima whole milk for Lucia Vega."]);
+  const options = () => world.targets("lucia").fields["take.item"];
+  clock.minute = 509;
+  await choose("go", { to: "bakery" });
+  expect(options()).not.toContain("fresh bread");
+  clock.minute = 510;
+  expect(options()).toContain("fresh bread");
+  await choose("go", { to: "aisle 2" });
+  expect(options()).not.toContain("alcohol gel");
+  const item = "Pureza 0000 flour";
+  await choose("take", { item });
+  expect(options()).not.toContain(item);
+  await choose("hand", { item, to: "shelf" });
+  expect(options()).toContain(item);
+  await choose("go", { to: "checkout" });
+  const hold = "reserved La Serenísima whole milk";
+  expect(options()).toContain(hold);
+  expect(world.targets("nico").fields["take.item"]).not.toContain(hold);
+  expect(await choose("take", { item: hold })).toContain("You put reserved");
+  expect(options()).not.toContain(hold);
+});
+
+it("supports every stocked product through the real decision grammar, scoped to one shelf and one package", async () => {
+  const { world, clock } = scene();
+  const floor = world.shopFloor(world.placeOf("lucia"));
+  if (!floor) throw Error("Missing grocery floor");
+  let visible = 0, absent = 0;
+  for (const section of floor.sections) {
+    for (const product of section.items) {
+      const { world: w, action, choose } = scene();
+      expect(action("lucia", "take", { item: product.label })).toBeUndefined();
+      await choose("go", { to: section.name });
+      const choice = action("lucia", "take", { item: product.label });
+      if (!product.stock || (product.availableFromMinute ?? 0) > clock.minute) {
+        expect(choice).toBeUndefined();
+        absent++;
+        continue;
+      }
+      const things = w.wakeInput("lucia", { posts: [], reach: [], messages: 0 }).things;
+      expect(things.some(s => s.includes(product.label))).toBe(true);
+      expect(choice?.name).toBe("take");
+      await choose("take", { item: product.label });
+      expect(w.shopFloor(w.placeOf("lucia"))?.baskets.get("lucia")).toMatchObject([{ item: { id: product.id }, qty: 1 }]);
+      visible++;
+    }
+  }
+  expect({ visible, absent }).toEqual({ visible: 23, absent: 1 });
+});
+
+it("can still select a local offer when a shelf is present and loses both out of reach", async () => {
+  const { world, where, call, choose } = scene();
+  where["rosa"] = { moving: false, place: "dia-market" };
+  world.settle(new Map());
+  await call("rosa", "go", { to: "produce" });
+  await choose("go", { to: "produce" });
+  world.addItem("rosa", { label: "paperback", id: "paper", count: 1, kind: "tool" });
+  await call("rosa", "hand", { item: "paperback", to: "Lucía" });
+  const listed = () => world.targets("lucia").fields["take.item"];
+  expect(listed()).toEqual(expect.arrayContaining(["paperback", "red apples"]));
+  await choose("go", { to: "aisle 1" });
+  expect(listed()).not.toContain("red apples");
+  expect(listed()).not.toContain("paperback");
+});

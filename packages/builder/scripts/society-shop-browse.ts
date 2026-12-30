@@ -192,6 +192,14 @@ export function shopSectionCoords(floor: ShopFloor | undefined, spot: string | u
 const isStockedNow = (item: ShelfItem, minute: number): boolean =>
   item.stock > 0 && (item.availableFromMinute === undefined || minute >= item.availableFromMinute);
 
+/** Apply the same basket limit to both the available choices and execution.
+ * Reserved items do not consume the shopper's public-shelf allowance. */
+function atLimit(floor: ShopFloor, id: string, item: ShelfItem) {
+  if (!item.limit) return false;
+  const basket = floor.baskets.get(id) ?? [];
+  return basket.filter(e => !e.reserved && e.item.category === item.category).reduce((n, e) => n + e.qty, 0) >= item.limit;
+}
+
 /** First-person visual inspection of ONLY the shelves right in front of the shopper, plus structured sense & memory. */
 export function inspectShopSection(placeName: string, section: ShopSection, minute: number): {
   text: string; memory: string; stocked: string[]; empty: string[]; moved: { label: string; category: string; from: string }[];
@@ -247,8 +255,7 @@ export function pickShelfItem(floor: ShopFloor, agentId: string, section: ShopSe
   }
   const item = available[0]!;
   const basket = floor.baskets.get(agentId) ?? [];
-  const sameCategory = basket.filter((entry) => !entry.reserved && entry.item.category === item.category).reduce((sum, entry) => sum + entry.qty, 0);
-  if (item.limit && sameCategory >= item.limit) {
+  if (atLimit(floor, agentId, item)) {
     return { ok: false, text: "Store rationing limit: at most " + item.limit + " " + item.category + " per household." };
   }
   item.stock -= 1;
@@ -306,12 +313,12 @@ export function shopVisibleThings(floor: ShopFloor, agentId: string, spot: strin
     return base;
   }
   const atCheckout = norm(spot ?? "") === "checkout";
-  if (!atCheckout) {
-    const sec = spot ? resolveShopSection(floor, spot) : undefined;
-    if (!sec) return base;
-    const stocked = sec.items.filter((item) => isStockedNow(item, minute)).map((item) => item.label + " $" + item.price);
-    return stocked.length ? ["shelves here (take): " + stocked.join(", "), ...base] : base;
-  }
+  const sec = spot ? resolveShopSection(floor, spot) : undefined;
+  if (!sec) return base;
+  const stocked = sec.items.filter((item) => isStockedNow(item, minute)).map(item =>
+    item.label + " $" + item.price + (atLimit(floor, agentId, item) ? " (basket limit reached)" : ""));
+  if (stocked.length) base.unshift("shelves here (take): " + stocked.join(", "));
+  if (!atCheckout) return base;
   const total = basketTotal(floor, agentId);
   const actions = (agentName ? holdsForAgent(floor, agentName) : []).map((h) =>
     "collect reserved " + h.item.label + (h.note ? " (" + h.note + ")" : "") + " ($" + h.item.price + ")");
@@ -321,10 +328,19 @@ export function shopVisibleThings(floor: ShopFloor, agentId: string, spot: strin
 
 
 // The constrained model grammar otherwise reintroduces the machine bundle's direct sales.
-export function shopTargets(floor: ShopFloor | undefined, id: string, spot: string | undefined, name: string, staff: boolean, targets: DecisionTargets): DecisionTargets {
+export function shopTargets(floor: ShopFloor | undefined, id: string, spot: string | undefined, name: string, staff: boolean, targets: DecisionTargets, minute: number): DecisionTargets {
   const options = targets.dependent?.["use.action"]?.options;
   if (!floor || !options) return targets;
-  const section = spot && resolveShopSection(floor, spot)?.id;
+  const aisle = spot ? resolveShopSection(floor, spot) : undefined;
+  const section = aisle?.id;
+  if (aisle && !staff) {
+    const stock = aisle.items.filter(item => isStockedNow(item, minute) && !atLimit(floor, id, item)).map(item => item.label);
+    const reserved = section === "checkout" ? holdsForAgent(floor, name).map(h => "reserved " + h.item.label) : [];
+    if (stock.length || reserved.length) {
+      const nearby = targets.fields["take.item"]?.filter(item => item !== "none") ?? [];
+      targets.fields["take.item"] = [...new Set([...nearby, ...stock, ...reserved])];
+    }
+  }
   const giveBack = floor.baskets.get(id)?.filter(e => section && returnable(e, section))
     .map(e => (e.reserved ? "reserved " : "") + e.item.label);
   if (giveBack?.length) {

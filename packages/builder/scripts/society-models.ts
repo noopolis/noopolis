@@ -107,7 +107,7 @@ const COMPACT_DESC: Readonly<Record<string, string>> = {
   wait: "Stay quiet/busy (optional 'for': time or event).",
   use: "Use a listed thing/action. For flexible work you can choose the duration, e.g. 'read for 12 min'.",
   hand: "Offer held item to '@name' next to you, or put it down (to:'here', 'door', or a nearby surface).",
-  take: "Take an offered or left item here.",
+  take: "Take an offered or nearby item, or pick from this shelf into your basket.",
 };
 
 const COMPACT_PARAM: Readonly<Record<string, string>> = {
