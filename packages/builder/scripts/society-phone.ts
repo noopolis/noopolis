@@ -1,5 +1,6 @@
 // A successful send puts text in the pair's mailbox. A device can buzz before the words are seen.
 import { phoneRoom } from "@noopolis/model";
+import { hash } from "./society-bodies.ts";
 import type { MoltnetTransport } from "./society-payload.ts";
 import type { World, WorldEntry } from "./society-world.ts";
 
@@ -9,19 +10,21 @@ export const hasPhone = (world: World, id: string) =>
   world.of(id).items.some(item => item.count > 0 && /\b(?:cell|smart|i)?phone\b/i.test(item.label));
 
 export const TEXT_ONLY = " (text only, no attachments)";
-const sending = new WeakMap<World, Set<string>>();
+const sending = new WeakMap<World, Map<string, number>>();
 
 /** A concurrent recipient must not read a transport write before its simulation event exists. */
-export async function sendText(world: World, from: string, to: string, text: string, send: () => Promise<unknown>) {
-  const pending = sending.get(world) ?? new Set<string>();
+export async function sendText(world: World, from: string, to: string, text: string, send: () => Promise<unknown>, draftId?: string) {
+  const pending = sending.get(world) ?? new Map<string, number>();
   sending.set(world, pending);
   const key = phoneRoom(from, to);
-  pending.add(key);
+  pending.set(key, (pending.get(key) ?? 0) + 1);
   try {
     await send();
-    world.log("phone", { agent: from, to, text, messageId: "sms-" + world.record.length });
+    world.log("phone", { agent: from, to, text, messageId: draftId ?? "sms-" + world.record.length, ...(draftId && { composed: true }) });
   } finally {
-    pending.delete(key);
+    const count = pending.get(key) ?? 0;
+    if (count > 1) pending.set(key, count - 1);
+    else pending.delete(key);
   }
 }
 
@@ -75,4 +78,62 @@ export async function receiveTexts(world: World, transport: Transport, id: strin
     world.setCursor(id, room, page.messages.length);
   }
   return lines;
+}
+
+type Dispatch = (id: string) => Promise<void>;
+export type ComposeText = (from: string, to: string, text: string, send: Dispatch) => string;
+type Draft = { from: string; to: string; due: number; at: number; id: string; send: Dispatch; sending: boolean };
+
+/** A choice to text starts typing. The transport, notification, transcript and
+ * recipient's memory cannot see the words before the sender finishes. This
+ * uses simulation time and never locks the mind or stalls the engine. */
+export function textComposer(world: World, seed: string, track: (p: Promise<void>) => Promise<void>, failed: (e: unknown) => void) {
+  const drafts = new Map<string, Draft>();
+  const status = (from: string) => {
+    const d = drafts.get(from);
+    if (!d) return "";
+    const name = world.nameOf(d.to);
+    return d.sending ? "Your text to " + name + " is going out."
+      : "You are typing a text to " + name + " (" + Math.max(0, Math.ceil(d.due - world.seconds())) + "s left).";
+  };
+  const start: ComposeText = (from, to, text, send) => {
+    if (drafts.has(from)) return status(from) + " Finish that one first.";
+    // Five characters per word. The 24–48 wpm range and stable differences
+    // between senders are modeling assumptions. See interaction-validation.md.
+    const typingWpm = 24 + hash(seed + "/mobile/" + from) % 25;
+    const characters = [...text].length, durationSec = Math.ceil(characters * 12 / typingWpm);
+    const id = "sms-" + world.record.length, at = world.seconds();
+    drafts.set(from, { from, to, send, id, at, due: at + durationSec, sending: false });
+    world.log("phone-draft", { agent: from, to, messageId: id, characters, typingWpm, durationSec });
+    return "You start typing to " + world.nameOf(to) + ". It will send in " + durationSec + "s if you stay awake and keep your phone" + TEXT_ONLY + ".";
+  };
+  function cancel(d: Draft, reason: string) {
+    drafts.delete(d.from);
+    world.log("phone-cancel", { agent: d.from, to: d.to, messageId: d.id, reason });
+    if (!world.sleeping(d.from)) world.notify(d.from, "Your text to " + world.nameOf(d.to) + " was not sent.");
+  }
+  async function finish(d: Draft) {
+    d.sending = true;
+    try {
+      await d.send(d.id);
+    } catch (error) {
+      // A notification hook can fail after the transport has committed the send.
+      if (!world.record.some(e => e.kind === "phone" && e.messageId === d.id)) cancel(d, "send failed");
+      failed(error);
+    } finally {
+      drafts.delete(d.from);
+    }
+  }
+  let last = world.seconds();
+  function advance() {
+    const now = world.seconds();
+    for (const d of drafts.values()) {
+      if (d.sending) continue;
+      if (now < last || now < d.at) cancel(d, "clock rewound");
+      else if (world.sleeping(d.from) || !hasPhone(world, d.from)) cancel(d, "typing interrupted");
+      else if (now >= d.due) void track(finish(d));
+    }
+    last = now;
+  }
+  return { start, advance, status };
 }

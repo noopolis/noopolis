@@ -23,7 +23,7 @@ import { createAutonomy } from "./society-autonomy.ts";
 import { clockSec, createCompanionSync, holdNote, resolveFollowTarget } from "./society-companions.ts";
 import { observeTaskEnd, type HomeActionEvent } from "./society-tasks.ts";
 import { logWake, sensedSituation, turnOutcome } from "./society-turn-evidence.ts";
-import { hasPhone, type TextObserver } from "./society-phone.ts";
+import { hasPhone, textComposer, type TextObserver } from "./society-phone.ts";
 import { verbTools, type SaidManner } from "./society-verbs.ts";
 import { atNames, createWorld, worldPlace } from "./society-world.ts";
 import { agentHistory, type AgentHistory, type Decision, type HistoryMessage } from "./society-history.ts";
@@ -134,6 +134,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const castPeople = (options.residents ?? agents).map((person) => ({ ...person, home: homeOf.get(person.id) }));
   const cast = (id: string): string => sceneCast(world, castPeople, id, agent => autonomy.tasks.current(agent)?.action ?? view.where(agent).activity);
   const sessions = new Map<string, { session: PiSession; loop: AgentLoop; wake: { current: string }; base: AgentTool[] }>();
+  const writing = textComposer(world, options.seed, flight.track, error => state(scrub(error)));
   const sawText: TextObserver = (from, to, text) => { cognition.rememberDialog(to, world.nameOf(from) + ' texted: "' + text + '"'); cognition.onPhone(to, text); };
   const llmSession = async (spec: AgentMindSpec) => {
     let open = sessions.get(spec.id);
@@ -145,7 +146,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     const step: { context?: Parameters<StreamFn>[1]; reply: string; round: number } = { reply: "", round: 0 };
     const stream = watch(source.stream(spec) ?? mind.streamSimple, { purpose: "body", agent: spec.id }, run);
     const verbs = verbTools({
-      mind, world, transport, networks, phoneRoom: roomOf, modelRound: () => step.round,
+      mind, world, transport, networks, compose: writing.start, phoneRoom: roomOf, modelRound: () => step.round,
       goPlace: (id, to, companionIds) => holdNote(companions.requestGo(id, to, placeName(view, to), companionIds, clockSec(view)), placeName(view, to), world.nameOf),
       followTarget: (id) => resolveFollowTarget(id, world, companions),
       board: (id, line, name) => { decided.set(id, { kind: "board", line, text: "walks to the stop for the " + name, reason: "its own decision" }); },
@@ -258,6 +259,8 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       const news = await unreadNews(transport, world, spec.id, reach, sawText);
       const healthText = bridge.health(spec.id);
       companions.onTurnStart(spec.id);
+      const typing = writing.status(spec.id);
+      if (typing) me.notes.push(typing);
       const parts = wakeParts(world.wakeInput(spec.id, { reach: reach.map((n) => networkName(n) + (n.how === "item" ? " (" + (n.item ?? "phone") + ")" : "")), ...news }));
       me.notes = [];
       const { componentLines, coalaMemories } = await cognition.prepareWake(spec, {
@@ -349,6 +352,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       if (first) world.settle(new Map());
       sleepBridge.step();
       if (!first) world.settle(before);
+      writing.advance();
       autonomy.advanceTasks(beat);
       cognition.step();
       companions.flush(clockSec(view));

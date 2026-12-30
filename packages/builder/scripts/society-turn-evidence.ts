@@ -24,14 +24,17 @@ export const VERBS = ["read", "say", "go", "leave", "wait", "use", "hand", "take
 export type Verb = (typeof VERBS)[number];
 
 const EFFECTS: Record<Verb, readonly string[]> = {
-  say: ["say", "phone", "post"], use: ["used", "bank", "balance", "dress", "pick"],
+  say: ["say", "phone-draft", "phone", "post"], use: ["used", "bank", "balance", "dress", "pick"],
   go: ["spot", "go", "leave", "board", "wait"], leave: ["leave"], wait: ["wait"],
   hand: ["hand", "return-item", "leave-item"], take: ["take", "pick", "used"], read: [],
 };
 
+// Asynchronous completion belongs to the earlier choice to type.
+const currentAction = (e: WorldEntry) => e.kind !== "phone" || !e.composed;
+
 /** Context logs (health, cognition, notifications) are never proof that a tool succeeded. */
 export function outcomeOf(verb: Verb, ownEvents: readonly WorldEntry[]) {
-  return verb === "read" || ownEvents.some(e => EFFECTS[verb].includes(e.kind));
+  return verb === "read" || ownEvents.some(e => currentAction(e) && EFFECTS[verb].includes(e.kind));
 }
 
 export function turnOutcome(recent: readonly WorldEntry[], reply: string) {
@@ -104,9 +107,9 @@ export function turnRecorder(
 ) {
   const blockedAt = new Map<string, { verb: string; at: number }[]>();
   const physical = new Set(["use", "take", "hand", "go", "leave"]);
-  const acts = new Set(["go", "leave", "board", "used", "hand", "leave-item", "return-item", "take", "phone", "post", "bank", "pick", "spot"]);
+  const acts = new Set(["go", "leave", "board", "used", "hand", "leave-item", "return-item", "take", "phone-draft", "phone", "post", "bank", "pick", "spot"]);
   return (id: string, at: number, own: readonly WorldEntry[], waitingFor?: string) => {
-    note(id, at, own.some(e => e.kind === "say"), own.some(e => acts.has(e.kind)), waitingFor);
+    note(id, at, own.some(e => e.kind === "say"), own.some(e => currentAction(e) && acts.has(e.kind)), waitingFor);
     const last = own.findLast(e => e.kind === "verb" && (physical.has(String(e.verb)) || (e.verb === "wait" && e.ok === true)));
     if (last?.ok !== false || waitingFor || occupied(id) || /^You are already|^You wait/u.test(String(last.result))) return;
     const now = seconds(at), verb = String(last.verb);

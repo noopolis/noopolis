@@ -12,7 +12,7 @@ import { homeRoomOf, resolveHomeRoom } from "./society-home-rooms.ts";
 import { basketTotal, inspectShopSection, resolveShopSection } from "./society-shop-browse.ts";
 import { speechFeedback } from "./society-continuity.ts";
 import { outcomeOf, REVIEW_SPEECH, type Verb } from "./society-turn-evidence.ts";
-import { hasPhone, receiveTexts, sendText, TEXT_ONLY, type TextObserver } from "./society-phone.ts";
+import { hasPhone, receiveTexts, sendText, TEXT_ONLY, type ComposeText, type TextObserver } from "./society-phone.ts";
 import { handoffTools } from "./society-handoff.ts";
 import { useThing, type UseHooks } from "./society-use.ts";
 
@@ -41,6 +41,7 @@ export interface VerbOptions extends UseHooks {
   said: (agent: string, place: string, text: string, manner?: SaidManner, heardDetails?: readonly HeardDetail[]) => void;
   wake: (agent: string, why: string) => void;
   /** Optional hooks when an agent phones, offers an item, moves indoor spots, inspects a shelf, or goes stale. */
+  compose?: ComposeText;
   phoned?: TextObserver;
   sawText?: TextObserver;
   handed?: (from: string, to: string, item: string) => void;
@@ -134,14 +135,18 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       if (on === "phone") {
         if (!hasPhone(world, agentId)) return "You have no phone.";
         if (!to) return "Say who the message is for: to, an @name.";
-        await sendText(world, agentId, to, said, () => transport.send({ from: { type: "agent", id: agentId },
-          target: { kind: "room", room_id: options.phoneRoom(agentId, to) }, parts: [{ kind: "text", text: said }] }, token));
-        options.acted(agentId, "texts " + world.nameOf(to) + ": “" + said + "”");
-        if (hasPhone(world, to)) {
-          options.onPhoneArouse?.(agentId, to);
-          options.wake(to, "a message");
-        }
-        options.phoned?.(agentId, to, said);
+        const send = async (draftId?: string) => {
+          await sendText(world, agentId, to, said, () => transport.send({ from: { type: "agent", id: agentId },
+            target: { kind: "room", room_id: options.phoneRoom(agentId, to) }, parts: [{ kind: "text", text: said }] }, token), draftId);
+          options.acted(agentId, "texts " + world.nameOf(to) + ": “" + said + "”");
+          if (hasPhone(world, to)) {
+            options.onPhoneArouse?.(agentId, to);
+            options.wake(to, "a message");
+          }
+          options.phoned?.(agentId, to, said);
+        };
+        if (options.compose) return options.compose(agentId, to, said, send);
+        await send();
         return "Sent to " + world.nameOf(to) + " on " + MOLTNET + TEXT_ONLY + ".";
       }
       if (on) {

@@ -1,0 +1,174 @@
+import { expect, it, vi } from "vitest";
+import { auditBehavior, buildBehaviorTrace, phoneRoom, renderScreenplay } from "@noopolis/model";
+import { startSociety, WORLD_RECORD } from "./society-mind.ts";
+import { mind, setup } from "./society-autonomy-fixture.ts";
+import { receiveTexts, sendText, textComposer } from "./society-phone.ts";
+import { outcomeOf } from "./society-turn-evidence.ts";
+import { verbTools } from "./society-verbs.ts";
+import { inFlight } from "./society-talk-bridge.ts";
+import type { MoltnetMessage } from "./society-payload.ts";
+
+const words = "I’ll be there at noon 🕛";
+function messaging(step = 1) {
+  const { world, view, where } = setup();
+  const advance = (tick: number) => {
+    view.tick = tick;
+    view.simTimeSec = tick * step;
+    view.simSecondsPerTick = step;
+    world.clock(tick);
+  };
+  for (const who of ["lucia", "diego"]) world.addItem(who, { id: who + "-phone", label: "phone", kind: "tool", count: 1 });
+  advance(0);
+  const messages: MoltnetMessage[] = [], notices: string[] = [], errors: unknown[] = [];
+  const transport = {
+    roomMessages: async (id: string) => ({ messages: id === phoneRoom("lucia", "diego") ? messages : [] }),
+    send: async () => { messages.push({ from: { id: "lucia" }, parts: [{ text: words }] }); },
+  };
+  const flight = inFlight();
+  const composer = textComposer(world, "test", flight.track, e => errors.push(e));
+  const tick = (n: number) => { advance(n); composer.advance(); };
+  const tools = verbTools({
+    mind, world, transport, networks: [], phoneRoom, compose: composer.start,
+    goPlace() {}, board() {}, leave() {}, acted: (_, action) => notices.push(action), said() {},
+    wake: (who, why) => notices.push(who + " " + why), phoned: (_, to) => notices.push(to + " sent"),
+    onPhoneArouse: (_, to) => notices.push(to + " buzz"),
+  }, "lucia");
+  const text = async () => {
+    const tool = tools.find(t => t.name === "say");
+    if (!tool) throw Error("Missing text tool");
+    return (await tool.execute("call", { on: "phone", to: "@diego", text: words })).content.map(p => p.text).join("");
+  };
+  const read = () => receiveTexts(world, transport, "diego", { via: "read" });
+  const trace = () => buildBehaviorTrace({ worldEvents: world.record, simSecondsPerTick: step, durationSec: world.seconds() + step });
+  const draft = () => world.record.find(e => e.kind === "phone-draft");
+  return { advance, tick, text, world, where, notices, trace, read, errors, messages, composer, flight, draft, transport };
+}
+
+it.each([1, 5, 60])("sends after the last keystroke at %is steps, without leaking draft content or delaying other work", async step => {
+  const m = messaging(step);
+  expect(await m.text()).toContain("start typing");
+  expect(m.world.record.at(-1)).toMatchObject({ verb: "say", ok: true });
+  expect(m.draft()).toMatchObject({ agent: "lucia", to: "diego", characters: [...words].length });
+  const due = Math.ceil([...words].length * 12 / Number(m.draft()?.typingWpm));
+  expect(m.draft()?.durationSec).toBe(due);
+  expect(m.composer.status("lucia")).toContain("Diego");
+  expect(m.composer.status("diego")).toBe("");
+  expect(await m.text()).toContain("Finish that one first");
+  expect(m.world.record.at(-1)).toMatchObject({ verb: "say", ok: false });
+  const last = Math.ceil(due / step);
+  m.tick(last - 1);
+  await m.flight.idle();
+  expect(await m.read()).toEqual([]);
+  expect(m.messages).toEqual([]);
+  expect(m.notices).toEqual([]);
+  expect(renderScreenplay(m.trace(), { observableOnly: true })).not.toContain(words);
+  expect(auditBehavior(m.trace()).texts.timing.drafts).toMatchObject([{ status: "cutoff" }]);
+  m.tick(last);
+  m.tick(last);
+  await m.flight.idle();
+  expect(m.errors).toEqual([]);
+  expect(m.notices.filter(r => /diego (buzz|sent|a message)/.test(r))).toHaveLength(3);
+  expect(m.composer.status("lucia")).toBe("");
+  expect(m.messages).toHaveLength(1);
+  expect(outcomeOf("say", m.world.record.filter(e => e.kind === "phone-draft"))).toBe(true);
+  expect(outcomeOf("say", m.world.record.filter(e => e.kind === "phone"))).toBe(false);
+  expect(await m.read()).toEqual([]);
+  m.tick(last + 1);
+  expect((await m.read()).join(" ")).toContain(words);
+  expect(await m.read()).toEqual([]);
+  expect(auditBehavior(m.trace()).texts).toMatchObject({ checked: 1, errors: [],
+    timing: { drafts: [{ status: "sent", afterSec: last * step }] } });
+});
+
+it.each(["sleep", "lost phone", "rewind"])("does not send a draft interrupted by %s", async why => {
+  const m = messaging();
+  m.tick(10);
+  await m.text();
+  if (why === "sleep") m.where["lucia"] = { place: "flat", moving: false, sleeping: true };
+  if (why === "lost phone") m.world.of("lucia").items = [];
+  m.tick(why === "rewind" ? 5 : 11);
+  m.tick(100);
+  await m.flight.idle();
+  expect(m.messages).toHaveLength(0);
+  expect(m.notices).toEqual([]);
+  expect(m.composer.status("lucia")).toBe("");
+  expect(m.world.record.filter(e => e.kind === "phone-cancel")).toHaveLength(1);
+  if (why !== "rewind") expect(auditBehavior(m.trace()).texts.timing.drafts).toMatchObject([{ status: "cancelled" }]);
+});
+
+it("handles failed delivery once without a ghost receipt and frees the sender to try again", async () => {
+  const m = messaging();
+  m.transport.send = async () => { throw Error("unavailable"); };
+  await m.text();
+  m.tick(60);
+  await m.flight.idle();
+  expect(m.errors).toHaveLength(1);
+  expect(m.world.record.filter(e => e.kind === "phone")).toEqual([]);
+  expect(m.world.record.filter(e => e.kind === "phone-cancel")).toHaveLength(1);
+  expect(m.notices).toEqual([]);
+  expect(await m.text()).toContain("start typing");
+});
+
+it("opposite concurrent sends in a shared mailbox must both settle before reads", async () => {
+  let finish: (() => void) | undefined;
+  const m = messaging(), gate = new Promise<void>(resolve => { finish = resolve; });
+  const pending = sendText(m.world, "lucia", "diego", words, async () => { await m.transport.send(); await gate; });
+  await sendText(m.world, "diego", "lucia", "Hi.", async () => {});
+  expect(await m.read()).toEqual([]);
+  finish?.();
+  await pending;
+  m.tick(1);
+  expect((await m.read()).join(" ")).toContain(words);
+});
+
+it("runs a full exchange in the common live driver, including a turn while the other phone is still typing", async () => {
+  const requests: { model: string; body: string; tick: number }[] = [];
+  const reply = "See you then.", typed = new Set<string>();
+  let tick = 0;
+  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+    const body = String(init.body), { model } = JSON.parse(body) as { model: string };
+    requests.push({ body, model, tick });
+    const send = !typed.has(model) && (model === "lucia" || body.includes(words));
+    if (send) typed.add(model);
+    const args = !send ? {} : model === "lucia" ? { to: "@diego", on: "phone", text: words }
+      : { to: "@lucia", on: "phone", text: reply };
+    return Response.json({ choices: [{ message: { role: "assistant", content: "", tool_calls: [
+      { type: "function", id: "call" + requests.length, function: { name: send ? "say" : "wait", arguments: JSON.stringify(args) } },
+    ] } }] });
+  });
+  const module = { ...mind, openBrowserMemory: (opts: Parameters<typeof mind.openBrowserMemory>[0]) =>
+    mind.openBrowserMemory({ ...opts, ledger: "memory" }) };
+  const model = (id: string) => ({ source: "endpoint" as const, ref: id, provider: "local", model: id, baseUrl: "https://example.invalid", key: "" });
+  const ids = ["lucia", "diego"];
+  try {
+    const run = await startSociety(module, {
+      agents: ids.map(id => ({ id, name: id, body: "llm", rules: "deterministic", voice: false,
+        items: [{ id: id + "-phone", kind: "tool", label: "phone", count: 1 }], home: "flat", day: [{ at: 540, to: "shop" }] })),
+      places: [{ id: "flat", name: "Home", kind: "home" }, { id: "shop", name: "Market", kind: "shop" }],
+      models: { lucia: model("lucia"), diego: model("diego") }, beatMs: 0, local: null, narrator: null, seed: "phone", post() {},
+    });
+    try {
+      for (; tick < 125; tick++) {
+        const minute = 540 + Math.floor(tick / 60);
+        run.observe({ tick, day: 0, time: "09:0" + (minute - 540), minute, simTimeSec: 32400 + tick, simSecondsPerTick: 1,
+          agents: ids.map(id => ({ id, place: "flat", moving: false })) });
+        if (tick) run.step();
+        await run.idle();
+      }
+      const worldEvents = (await run.files()).find(f => f.path === WORLD_RECORD)?.text ?? "";
+      const trace = buildBehaviorTrace({ worldEvents, simSecondsPerTick: 1, durationSec: tick });
+      const a = auditBehavior(trace);
+      expect(a.texts.errors).toEqual([]);
+      expect(a.texts.timing.drafts.map(r => r.status)).toEqual(["sent", "sent"]);
+      expect(a.texts.records.map(r => r.status)).toEqual(["presented", "presented"]);
+      expect(a.texts.timing.returns).toMatchObject([{ agent: "diego", startsAfterSec: 0, inSameTick: false }]);
+      const sent = trace.speech.find(s => s.kind === "phone" && s.agent === "lucia");
+      if (!sent) throw Error("No text in world record");
+      const at = sent.t - 32400;
+      const start = (a.texts.timing.drafts[0]?.t ?? 32400) - 32400;
+      expect(requests.some(r => r.model === "diego" && r.tick >= start && r.tick < at)).toBe(true);
+      expect(requests.some(r => r.model === "diego" && r.body.includes(words))).toBe(true);
+      expect(requests.filter(r => r.model === "diego" && r.body.includes(words)).every(r => r.tick > at)).toBe(true);
+    } finally { run.stop(); }
+  } finally { vi.unstubAllGlobals(); }
+}, 30000);

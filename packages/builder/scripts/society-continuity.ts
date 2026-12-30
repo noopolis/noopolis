@@ -61,6 +61,7 @@ function episodicNote(world: World, e: WorldEntry): string {
     }
     case "poured": return "poured " + String(e.item) + at;
     case "phone-presented": return typeof e.from === "string" ? "saw text from " + world.nameOf(e.from) + " “" + String(e.text).slice(0, 120) + "”" + TEXT_ONLY : "";
+    case "phone-cancel": return typeof e.to === "string" ? "did not send the text to " + world.nameOf(e.to) : "";
     case "phone": return typeof e.to === "string" ? "texted " + world.nameOf(e.to) + " “" + String(e.text).slice(0, 120) + "”" + TEXT_ONLY : "";
     case "arrive": return e.tick > 0 ? "arrived" + at : "";
     case "task_end": return e.status === "completed" && /wipe groceries|unpack|cook|make |wash hands/.test(String(e.action))
