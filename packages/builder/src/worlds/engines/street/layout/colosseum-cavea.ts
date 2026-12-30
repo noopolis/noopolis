@@ -6,7 +6,7 @@ import { facing } from "./city-landmark-kit.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { fourfold, NICHES, RAMPS } from "./colosseum-below.ts";
 import { drawBoxes } from "./colosseum-box.ts";
-import { across, ringOf, type Ring } from "./colosseum-place.ts";
+import { across, laid, ringOf, type Ring } from "./colosseum-place.ts";
 import { drawArenaWall } from "./colosseum-podium.ts";
 import {
   AISLES, ARENA_DOORS, axes, BAYS, COLONNADE, CUT_HALF, CUT_ROWS, cuttingAt, cuttingBay, depthOf, GATE, HIGH_WALL, PODIUM, RANKS, rowAt, SAND, SEAT_DOORS, TOP, WALKWAY,
@@ -57,11 +57,13 @@ function drawRows(m: CitySolids, site: ColosseumSite, i: number, ring: Ring, ran
 function edgeIn(door: SeatDoor, bay: number, radius: number, side: number): number {
   return cuttingBay(door, radius, side * (CUT_HALF + .02)) + Math.round((bay - door.bay) / BAYS) * BAYS - bay;
 }
+/** The seats and their fronts in a bay, planks along the row. */
+function seatsAt(site: ColosseumSite, bay: number, { id }: Rank): readonly [Material, Material] { const [nx, nz] = site.outward(bay), [seat, front] = SEATS[id]; return [laid(seat, -nz, nx), laid(front, -nz, nx)]; }
 const reaches = (door: SeatDoor, bay: number, radius: number): boolean => edgeIn(door, bay, radius, -1) < .5 && edgeIn(door, bay, radius, 1) > -.5;
 
 // One row beside a cutting: the seat stops on both sides, under the balustrade.
 function drawCutRow(m: CitySolids, site: ColosseumSite, bay: number, door: SeatDoor, rank: Rank, row: number): void {
-  const [seat, front] = SEATS[rank.id], { radius: r0, height, depth } = rowAt(rank, row), r1 = r0 + depth, high = (rank.height[1] - rank.height[0]) / rank.rows;
+  const [seat, front] = seatsAt(site, bay, rank), { radius: r0, height, depth } = rowAt(rank, row), r1 = r0 + depth, high = (rank.height[1] - rank.height[0]) / rank.rows;
   const light = facing([-site.outward(bay)[0], -site.outward(bay)[1]]);
   for (const side of [-1, 1]) {
     // How much of the row is left at a radius, in bays; the edge of the bay may cross the edge of the cutting between two radii.
@@ -139,7 +141,7 @@ export function aisleSteps(rank: Rank, bay: number): readonly { readonly r0: num
 }
 /** Steps half as high as a seat, in the rows of one bay. */
 function drawAisle(m: CitySolids, site: ColosseumSite, rank: Rank, bay: number): void {
-  const [paint, front] = SEATS[rank.id], high = (rank.height[1] - rank.height[0]) / rank.rows;
+  const [paint, front] = seatsAt(site, bay, rank), high = (rank.height[1] - rank.height[0]) / rank.rows;
   for (const { r0, r1: radius, h0, h1 } of aisleSteps(rank, bay)) {
     const height = h0 + high, depth = (radius - r0) * 2, p = (side: number, r: number, h: number): Point3 => across(site, bay, side * AISLE_HALF, r, h);
     m.face([p(-1, r0, h0), p(1, r0, h0), p(1, r0, h1), p(-1, r0, h1)], front, .8);
