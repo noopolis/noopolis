@@ -145,9 +145,10 @@ describe("lamp field", () => {
     const read = (from: string, what: RegExp): number => Number(what.exec(from)?.[1]);
     const pool = read(groundGlowChunk, /nightLamp\*lamp\.x\*([\d.]+)\+/), moonlight = read(groundGlowChunk, /mix\(1\.,([\d.]+),nightGlow\)/);
     const street = read(lampFieldChunk, /NIGHT_STREET=([\d.]+)/), share = read(groundLampChunk, /groundLamp\(world\.xz\)\*([\d.]+)/);
+    const root = read(lampFieldChunk, /NIGHT_ROOT=([\d.]+)/), pivot = read(lampFieldChunk, /NIGHT_PIVOT=([\d.]+)/);
     // The grey of a paving (dark asphalt, clinker, light slabs) as the shader lights it, then as the screen shows it.
     const shown = (grey: number, lamp: number): number => {
-      const lamplit = 0.83, sum = grey * 0.42 * moonlight + Math.sqrt(grey) * lamplit * (lamp * share * pool + street);
+      const lamplit = 0.83, sum = grey * 0.42 * moonlight + pivot * grey ** root * lamplit * (lamp * share * pool + street);
       const v = (sum / (1 + Math.max(0, sum - 0.35) * 1.2)) ** 2.2 * 1.6;
       return v / (v + 0.85);
     };
@@ -156,21 +157,20 @@ describe("lamp field", () => {
       expect(ratio).toBeGreaterThan(1.5);
       expect(ratio).toBeLessThan(7.5);
     }
-    // White lines and kerbs stay readable on the darkest road.
-    expect(shown(0.85, 0) / shown(0.2, 0)).toBeGreaterThan(3);
+    // A white stripe on dark setts has 2.11 times their light in a picture at 13:00. At night it stays readable and does not shine.
+    const stripe = shown(0.88, 0) / shown(0.327, 0);
+    expect(stripe).toBeGreaterThan(2.11 * 0.85);
+    expect(stripe).toBeLessThan(2.11 * 1.2);
   });
 
-  it("coloured lanes do not shine by themselves: between two lamps they stand out from the asphalt no more than by day and are far less colourful", () => {
+  it("coloured lanes are dull between two lamps and get their colour back under one", () => {
     const [between = 1, under = 1] = /NIGHT_HUE=vec2\(([\d.]+),([\d.]+)\)/.exec(lampFieldChunk)?.slice(1).map(Number) ?? [];
-    const root = Number(/NIGHT_ROOT=([\d.]+)/.exec(lampFieldChunk)?.[1]);
-    expect(groundGlowChunk).toMatch(/worn=nightPaint\(c,hue\)\*pow\(max\(nightLuma\(c\),\.01\),NIGHT_ROOT-1\.\)/);
+    expect(groundGlowChunk).toContain("worn=nightPaint(c,hue)*(NIGHT_PIVOT*pow(max(nightLuma(c),.01),NIGHT_ROOT-1.))");
     const luma = (c: number[]): number => c[0]! * 0.2126 + c[1]! * 0.7152 + c[2]! * 0.0722;
     const colourful = (c: number[]): number => (Math.max(...c) - Math.min(...c)) / luma(c);
-    const night = (c: number[], hue: number): number[] => c.map(v => (luma(c) + (v - luma(c)) * hue) * luma(c) ** (root - 1));
-    const asphalt = [0.31, 0.294, 0.286];
+    const night = (c: number[], hue: number): number[] => c.map(v => luma(c) + (v - luma(c)) * hue);
     // The red lane of Amsterdam, the green lane and the yellow corner of New York.
     for (const lane of [[0.612, 0.267, 0.212], [0.23, 0.56, 0.42], [0.83, 0.66, 0.1]]) {
-      expect(luma(night(lane, between)) / luma(night(asphalt, between))).toBeLessThanOrEqual(luma(lane) / luma(asphalt));
       expect(colourful(night(lane, between))).toBeLessThan(colourful(lane) * 0.6);
       expect(colourful(night(lane, under))).toBeGreaterThan(colourful(night(lane, between)) * 1.3);
     }

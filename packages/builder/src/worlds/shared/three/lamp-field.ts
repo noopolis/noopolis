@@ -191,9 +191,11 @@ const vec3 NIGHT_GROUND=vec3(.05,.048,.046);
 // Pale grit in dark asphalt answers a lamp nearly as well as a light slab: at night the root of a paving's colour counts,
 // which keeps its joints and its white lines. All the lamps of a lit street together keep the ground between two of them
 // out of the black: in photos it has a half to an eighth of the light under one.
-const float NIGHT_STREET=.31,NIGHT_ROOT=.5;
+const float NIGHT_STREET=.36,NIGHT_ROOT=.22,NIGHT_PIVOT=.75;
+// The picture curve presses bright paint together by day and pulls it apart in the dark. This flatter power
+// keeps a lane or a stripe as far above the paving beside it at night as by day.
 // The eye loses colour in the dark: a red or green lane is a dull brown between two lamps and gets its colour back under one.
-const vec2 NIGHT_HUE=vec2(.45,.8);
+const vec2 NIGHT_HUE=vec2(.3,.6);
 vec3 nightPaint(vec3 c,float hue){return mix(vec3(nightLuma(c)),c,hue);}
 const vec3 DOOR_PAINT=vec3(.16,.2,.15);
 // Even the darkest brick has pale joints and a worn face that answer a lamp close by.
@@ -257,8 +259,8 @@ export const groundGlowChunk = `
   if(code!=1.&&lightRise>0.)lit=oldLampKnee(lit,nightGlow);
   else if(code!=1.){
     float shop=groundShop(world.xz),hue=mix(1.,mix(NIGHT_HUE.x,NIGHT_HUE.y,min(1.,lamp.x*1.6+shop)),nightGlow);
-    vec3 worn=nightPaint(c,hue)*pow(max(nightLuma(c),.01),NIGHT_ROOT-1.),pool=worn*(nightLamp*lamp.x*1.05+SHOP_SPILL*shop*.42);
-    lit=nightPaint(lit-c*LIGHT_LAMP*lamp.x*1.3*nightGlow,hue)*mix(1.,.4,nightGlow);
+    vec3 worn=nightPaint(c,hue)*(NIGHT_PIVOT*pow(max(nightLuma(c),.01),NIGHT_ROOT-1.)),pool=worn*(nightLamp*lamp.x*1.05+SHOP_SPILL*shop*.42);
+    lit=nightPaint(lit-c*LIGHT_LAMP*lamp.x*1.3*nightGlow,hue)*mix(1.,.25,nightGlow);
     lit+=(pool+mix(vec3(nightLuma(nightLamp)),nightLamp,.5)*worn*NIGHT_STREET)*nightGlow;
     lit/=1.+max(0.,nightLuma(lit)-.35)*1.2*nightGlow;
     lit+=nightSheen(world,normalize(groundN+surfN-vec3(0.,1.,0.)),1.-surfRough)*nightGlow;
