@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { facadeFloats } from "../../../shared/three/index.ts";
 import { cityMap, loadCityMap } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { cityById } from "../layout/city-registry.ts";
@@ -63,33 +64,36 @@ describe("Amsterdam shipped roof photos", () => {
     expect(ownedHouses).toBeGreaterThanOrEqual(470);
     expect(clippedHouses).toBe(0);
 
-    // Build exact drawn cityBackdrop house tiles and verify 0 bodies > 5 cm air and 0 sunk > half.
+    // Build exact drawn cityBackdrop house tiles (both flats and facades) and verify every piece on a 5x5 footprint grid.
     while (bd.tiles.prepare && !bd.tiles.prepare()) { /* synchronous prepare */ }
     const houseLvl = bd.tiles.levels[2]!;
     const c0 = Math.floor((bx0 - 12 - bd.tiles.left) / houseLvl.size), c1 = Math.floor((bx1 + 12 - bd.tiles.left) / houseLvl.size);
     const r0 = Math.floor((bz0 - 12 - bd.tiles.near) / houseLvl.size), r1 = Math.floor((bz1 + 12 - bd.tiles.near) / houseLvl.size);
     const grid = new Map<string, number[]>(), tris: number[] = [], step = 2.0;
+    const addMesh = (arr: Float32Array | undefined, stride: number) => {
+      if (!arr) return;
+      for (let i = 0; i + 3 * stride <= arr.length; i += 3 * stride) {
+        const ax = arr[i]!, ay = arr[i + 1]!, az = arr[i + 2]!;
+        const bx = arr[i + stride]!, by = arr[i + stride + 1]!, bz = arr[i + stride + 2]!;
+        const cx = arr[i + 2 * stride]!, cy = arr[i + 2 * stride + 1]!, cz = arr[i + 2 * stride + 2]!;
+        const denom = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+        if (Math.abs(denom) < 1e-5) continue;
+        const tid = tris.length / 10;
+        tris.push(ax, (ay - GROUND_Y) * U, az, bx, (by - GROUND_Y) * U, bz, cx, (cy - GROUND_Y) * U, cz, denom);
+        for (let gx = Math.floor(Math.min(ax, bx, cx) / step); gx <= Math.floor(Math.max(ax, bx, cx) / step); gx++)
+          for (let gz = Math.floor(Math.min(az, bz, cz) / step); gz <= Math.floor(Math.max(az, bz, cz) / step); gz++) {
+            const key = `${gx},${gz}`, bucket = grid.get(key) ?? [];
+            if (!bucket.length) grid.set(key, bucket);
+            bucket.push(tid);
+          }
+      }
+    };
     for (let c = c0; c <= c1; c++)
       for (let r = r0; r <= r1; r++) {
         if (!houseLvl.box(c, r)) continue;
-        const f = houseLvl.build(c, r).flats;
-        if (!f) continue;
-        for (let i = 0; i + 17 < f.length; i += 18) {
-          const ax = f[i]!, ay = f[i + 1]!, az = f[i + 2]!, bx = f[i + 6]!, by = f[i + 7]!, bz = f[i + 8]!, cx = f[i + 12]!, cy = f[i + 13]!, cz = f[i + 14]!;
-          const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az;
-          const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, len = Math.hypot(nx, ny, nz);
-          if (len <= 1e-8 || Math.abs(ny) / len <= 0.24) continue;
-          const denom = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
-          if (Math.abs(denom) < 1e-10) continue;
-          const tid = tris.length / 10;
-          tris.push(ax, (ay - GROUND_Y) * U, az, bx, (by - GROUND_Y) * U, bz, cx, (cy - GROUND_Y) * U, cz, denom);
-          for (let gx = Math.floor(Math.min(ax, bx, cx) / step); gx <= Math.floor(Math.max(ax, bx, cx) / step); gx++)
-            for (let gz = Math.floor(Math.min(az, bz, cz) / step); gz <= Math.floor(Math.max(az, bz, cz) / step); gz++) {
-              const key = `${gx},${gz}`, bucket = grid.get(key) ?? [];
-              if (!bucket.length) grid.set(key, bucket);
-              bucket.push(tid);
-            }
-        }
+        const built = houseLvl.build(c, r);
+        addMesh(built.flats, 6);
+        addMesh(built.facades, facadeFloats);
       }
 
     const meshHeightAt = (px: number, pz: number): number | null => {
@@ -110,20 +114,21 @@ describe("Amsterdam shipped roof photos", () => {
     };
 
     const [fx0, , fz0] = bodiesFile.box;
-    const pts = [[0, 0], [-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5], [0, -0.5], [0, 0.5], [-0.5, 0], [0.5, 0]] as const;
+    const steps5 = [-0.5, -0.25, 0, 0.25, 0.5] as const;
     let airGt5cm = 0, sunkGtHalf = 0, noMesh = 0;
     for (const row of bodiesFile.bodies) {
       const cx = fx0 + row[1]! / (U * 100), yM = row[2]! / 100, cz = fz0 + row[3]! / (U * 100);
       const wM = row[4]! / 100, hM = row[5]! / 100, dM = row[6]! / 100, yaw = row[7]! / 1000, pitch = row[8]! / 1000;
       const cyaw = Math.cos(yaw), syaw = Math.sin(yaw), cp = Math.abs(pitch) > 0.001 ? Math.cos(pitch) : 1, sp = Math.abs(pitch) > 0.001 ? Math.sin(pitch) : 0;
       let badAir = false, badSunk = false, badMiss = false;
-      for (const [fx, fz] of pts) {
-        const lx = fx * (wM / U), lz = fz * (dM / U) * cp;
-        const zMesh = meshHeightAt(cx + (cyaw * lx - syaw * lz), cz + (syaw * lx + cyaw * lz));
-        const yBot = yM - (fz * dM) * sp;
-        if (zMesh === null) badMiss = true;
-        else { if (yBot - zMesh > 0.05) badAir = true; if (zMesh - yBot > 0.5 * hM) badSunk = true; }
-      }
+      for (const fx of steps5)
+        for (const fz of steps5) {
+          const lx = fx * (wM / U), lz = fz * (dM / U) * cp;
+          const zMesh = meshHeightAt(cx + (cyaw * lx - syaw * lz), cz + (syaw * lx + cyaw * lz));
+          const yBot = yM - (fz * dM) * sp;
+          if (zMesh === null) badMiss = true;
+          else { if (yBot - zMesh > 0.05) badAir = true; if (zMesh - yBot > 0.5 * hM) badSunk = true; }
+        }
       if (badMiss) noMesh++;
       if (badAir) airGt5cm++;
       if (badSunk) sunkGtHalf++;
