@@ -49,6 +49,15 @@ export function withClockWait(person: AgentState, prompt: string, now: number) {
   return prompt + "\nEarlier you chose to wait for " + goal.seconds + "s. " + (remaining > 0 ? remaining + "s left." : "Time is up.");
 }
 
+/** A brief reply during a chosen wait does not reset it to the routine
+ * interval. A new physical action can have its own schedule. */
+export function remainingWait(person: AgentState, now: number, acted: boolean) {
+  const goal = person.clockWait;
+  if (!goal || !("seconds" in goal) || (acted && !person.waitingFor) || goal.dueSec <= now)
+    return waitDurationSec(person.waitingFor);
+  return goal.dueSec - now;
+}
+
 /** Capture the intended cue separately so replay can check the rendered prompt.
  * Only consume a due reminder when the person actually gets a turn. */
 export function clockReceipt(person: AgentState) {

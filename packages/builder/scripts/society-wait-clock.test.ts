@@ -266,3 +266,74 @@ it("cancels a pending elapsed wait on clock reset", async () => {
   expect(wakes).not.toContain("nico:chosen wait elapsed");
   expect(world.of("nico").clockWait).toBeUndefined();
 });
+
+it("keeps a fifteen-minute wait after a short reply without scheduling a much earlier routine decision", async () => {
+  const { choose, advance, selected, ask, autonomy } = scenario();
+  await choose("wait", { for: "15 min" });
+  advance(10);
+  autonomy.wake("nico", "called?", 10);
+  advance(20);
+  expect(selected()).toBe(true);
+  expect(ask()).toContain("880s left");
+  await choose("say", { text: "Sure." });
+  for (const time of [400, 700, 899]) {
+    advance(time);
+    expect(selected(), "routine decision at " + time).toBe(false);
+  }
+  advance(900);
+  expect(selected()).toBe(true);
+  expect(ask()).toContain("Time is up.");
+});
+
+it.each(["60 seconds", "08:01"])("consumes a %s reminder that came due while preparing a different decision", async goal => {
+  const { choose, advance, selected, ask, autonomy } = scenario();
+  await choose("wait", { for: goal });
+  advance(50);
+  autonomy.wake("nico", "called?", 50);
+  advance(59);
+  expect(selected()).toBe(true);
+  // In live playback the world can move before this chosen turn is rendered.
+  advance(61);
+  expect(ask()).toContain(goal.includes(":") ? "wait until 08:01." : "Time is up.");
+  await choose("wait", { for: "1 min" });
+  advance(62);
+  expect(selected()).toBe(false);
+  advance(90);
+  expect(selected()).toBe(false);
+  advance(121);
+  expect(selected()).toBe(true);
+  expect(ask()).toContain("Time is up.");
+});
+
+it("keeps the cue when a deadline passes after the previous decision prompt was shown", async () => {
+  const { choose, advance, selected, ask, autonomy } = scenario();
+  await choose("wait", { for: "60 seconds" });
+  advance(50);
+  autonomy.wake("nico", "called?", 50);
+  advance(59);
+  expect(selected()).toBe(true);
+  expect(ask()).toContain("1s left.");
+  advance(61);
+  await choose("say", { text: "Sure." });
+  advance(62);
+  expect(selected()).toBe(true);
+  expect(ask()).toContain("Time is up.");
+});
+
+it("preserves a new sensory cue queued alongside an already-rendered reminder", async () => {
+  const { choose, advance, selected, ask, autonomy } = scenario();
+  await choose("wait", { for: "1 min" });
+  advance(50);
+  autonomy.wake("nico", "called?", 50);
+  advance(59);
+  expect(selected()).toBe(true);
+  advance(61);
+  autonomy.wake("nico", "a message", 61);
+  expect(ask()).toContain("Time is up.");
+  await choose("wait", { for: "10 min" });
+  advance(62);
+  expect(selected()).toBe(false);
+  advance(91);
+  expect(selected()).toBe(true);
+  expect(ask()).toContain("570s left.");
+});

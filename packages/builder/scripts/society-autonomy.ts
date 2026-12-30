@@ -1,5 +1,5 @@
 import { decisionClock } from "./society-decision-clock.ts";
-import { withClockWait } from "./society-wait-clock.ts";
+import { remainingWait, withClockWait } from "./society-wait-clock.ts";
 import { applauseInRange, streetSound } from "./society-public-sound.ts";
 import { attentionQueue } from "./society-attention-queue.ts";
 import { visitPlan } from "./society-continuity.ts";
@@ -9,7 +9,7 @@ import { createTasks, type HomeTask, type TaskObserver } from "./society-tasks.t
 import { breaksQuiet, reactionSeconds, speechAttention } from "./society-wake-policy.ts";
 // Zero turn orchestration or topic scripting: agents wake on physical stimuli (hearing, arrivals, phone calls,
 // health, schedule legs, or their own staggered rhythm) and freely choose to act, speak, or stay quiet (`wait`).
-import { networkName, reachableNetworks, waitDurationSec, type NetworkSpec, type WakeParts } from "@noopolis/model";
+import { networkName, reachableNetworks, type NetworkSpec, type WakeParts } from "@noopolis/model";
 import { hash, type AgentMindSpec, type WorldView } from "./society-bodies.ts";
 import { activityPhrase, dayStamp, nowDoing } from "./society-focus.ts";
 import { listMemories } from "./society-memory.ts";
@@ -240,14 +240,15 @@ export function createAutonomy(options: AutonomyOptions) {
     const now = nowSec(at);
     if (spoke) lastSpokeSec.set(id, now);
     world.of(id).waitingFor = waitingFor;
-    if (!waitingFor && (spoke || acted)) {
+    const remaining = remainingWait(world.of(id), now, acted);
+    if (!waitingFor && remaining === undefined && (spoke || acted)) {
       quietUntilSec.delete(id);
       clock.schedule(id, now, organicIntervalSec(id));
       return;
     }
-    const delay = waitingFor ? waitDurationSec(waitingFor) ?? (4 * 60 + hash(seed + "/rest/" + id + "/" + at) % 121) : organicIntervalSec(id);
+    const delay = remaining ?? (waitingFor ? 4 * 60 + hash(seed + "/rest/" + id + "/" + at) % 121 : organicIntervalSec(id));
     quietUntilSec.set(id, now + delay);
-    clock.schedule(id, now, delay, waitingFor ? "waiting" : "routine");
+    clock.schedule(id, now, delay, remaining !== undefined || waitingFor ? "waiting" : "routine");
   };
 
   const enrichWake = async (spec: AgentMindSpec, parts: WakeParts, castText: string, healthText: string, sleepOrLines: string | readonly string[] = "", extraMemories: readonly string[] = [], phoneLines: readonly string[] = []) => {
