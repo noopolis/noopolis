@@ -23,10 +23,16 @@ describe("the house of the amphitheatre", () => {
     for (const minute of [840, 905]) {
       const ids = new Set<number>(); let sellers = 0;
       spectatorsAt(map, b, minute, ({ index, sells }) => { if (sells) sellers++; else ids.add(index); });
-      const { there, walkers } = houseAt(minute)!, guests = walkers.filter(({ id }) => id.startsWith("amphitheatre.guest."));
+      const { there, walkers, staged } = houseAt(minute)!, guests = walkers.filter(({ id }) => id.startsWith("amphitheatre.guest."));
       expect(there.reduce((n, is) => n + is, 0) + guests.length, String(minute)).toBe(ids.size);
-      expect(walkers.length - guests.length).toBe(sellers);
+      expect(walkers.length - guests.length - staged!.size).toBe(sellers);
     }
+  });
+  it("shows the pairs, umpires and horn players of the sand armed, and nobody else draws them", () => {
+    const { walkers, staged } = houseAt(905)!, sand = walkers.filter(({ id }) => staged!.has(id));
+    expect(staged!.size).toBe(sand.length); expect(sand.filter(({ id }) => id.includes(".gladiator.")).length).toBe(6); expect(sand).toHaveLength(6 + 3 + 4);
+    for (const { id, bears, pose } of sand) { expect(bears!.wears.person.id, id).toMatch(/^roman-arms-[3-6]$/); expect(pose!.every(Number.isFinite), id).toBe(true); expect(bears!.pose.every(Number.isFinite), id).toBe(true); }
+    expect(houseAt(869)!.staged!.size, "the procession").toBeGreaterThan(16);
   });
   it("is empty at night and hands nothing over", () => { expect(houseAt(180)).toBeUndefined(); });
   it("lets the seat of a guest lie on the step, whatever its height", () => {

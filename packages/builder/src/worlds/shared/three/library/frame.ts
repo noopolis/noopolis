@@ -74,4 +74,4 @@ export interface Library {
 export const holding = new WeakMap<object, PeopleData>();
 
 /** The Romans once their file is in, and who a building of theirs puts into the next picture; the painter takes those out. */
-export const guest: { library?: Library | undefined; waiting?: boolean; now?: { readonly library: Library; readonly figures: Figure[] } | undefined } = {};
+export const guest: { library?: Library | undefined; waiting?: boolean; now?: { readonly library: Library; readonly figures: Figure[]; readonly staged?: ReadonlySet<string> | undefined } | undefined } = {};

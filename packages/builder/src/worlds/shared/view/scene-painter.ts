@@ -202,7 +202,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const visitors = guest.now; guest.now = undefined;
       const city = mesh.backdrop?.trafficCity, eye = c.perspective?.eye;
       const road = standing && city && eye && renderLook() === "detailed" ? renderer.cars?.drive(standing, city, c) : undefined;
-      const all = vehicleFrame(road ?? standing, c, lit, mesh.backdrop?.plates), loaded = people && loadedPeople(!!people.romans), split = people && libraryPeople(canvas, people.romans) && splitFigures(all, people.unit, mesh.looks, eye, lit.glow, loaded?.dress);
+      const staged = visitors?.staged, played = staged && people ? (road ?? standing)?.filter((item) => !("body" in item) || !staged.has((item.body as { id?: string } | undefined)?.id ?? "")) : road ?? standing;
+      const all = vehicleFrame(played, c, lit, mesh.backdrop?.plates), loaded = people && loadedPeople(!!people.romans), split = people && libraryPeople(canvas, people.romans) && splitFigures(all, people.unit, mesh.looks, eye, lit.glow, loaded?.dress);
       const rooms = split && roomFigures(opened, mesh.looks, loaded?.dress), overlay = rooms ? rooms.overlay : opened;
       if (rooms) split.figures.push(...rooms.figures, ...people!.far);
       if (visitors && split) visitors.figures.push(...split.figures);

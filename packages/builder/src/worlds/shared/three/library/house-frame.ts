@@ -17,6 +17,8 @@ export interface HouseFrame {
   /** The blocks in sight, who of all is on their seat (1), and what somebody does now, a number of `ACTS`. */
   readonly seen: readonly number[]; readonly there: Uint8Array; does(person: number): number;
   readonly walkers: readonly Figure[];
+  /** Everybody in the arena by their id: nobody else draws them in this frame. */
+  readonly staged?: ReadonlySet<string>;
   /** Draws again: what is still loading shows also while the clock stands still. */
   again(): void;
 }

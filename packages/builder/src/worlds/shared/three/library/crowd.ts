@@ -27,7 +27,7 @@ export const MOST_BYTES = 80e6;
 /** How tall the smallest are drawn from above, CSS pixels. */
 const SEEN_PX = 8;
 /** Kinds of arms drawn at once, and how many bear them. */
-const ARMS = [3, 64] as const;
+const ARMS = [4, 64] as const;
 
 /** How much larger than life somebody this tall on the canvas is drawn. `above`: the sine of how far the view looks down. */
 export function grown(pixels: number, above: number): number {

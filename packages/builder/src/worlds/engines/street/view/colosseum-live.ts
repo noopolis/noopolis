@@ -1,6 +1,6 @@
 // The Colosseum as the Detailed look draws it, in a chunk of its own that only the city with the building fetches.
 import { citySolids, type SceneCamera } from "../../../shared/layout/index.ts";
-import { asMesh, type CarvedStones, type CityMesh, type OwnDraw } from "../../../shared/three/index.ts";
+import { asMesh, type CarvedStones, type CityMesh, type Figure, type OwnDraw } from "../../../shared/three/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { awningHides, FURLED } from "../layout/colosseum-awning.ts";
@@ -89,6 +89,13 @@ export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
     while (dressed < seats.length && performance.now() < until) lookOf(seats[dressed++]!, sitterOf);
     return house ??= dressed < seats.length ? undefined : drawColosseumHouse(seats, (seat) => lookOf(seat, sitterOf));
   };
+  let fights: typeof import("./colosseum-fights.ts").arenaFights | undefined, fetching = false;
+  /** Who fights on the sand while no ships are there, for an eye that sees it. */
+  const onSand = (camera: SceneCamera, now: number): readonly Figure[] => {
+    if (!romans || wanted || !showIsOn(now) || !near(body, camera) || !overRim(body, camera)) return [];
+    if (!fights && !fetching) { fetching = true; void import("./colosseum-fights.ts").then(({ arenaFights }) => { fights = arenaFights; redraw(); }, () => { fetching = false; }); }
+    return fights?.(body.site, b, now, performance.now() / 1000) ?? [];
+  };
   const [ax, ay, az] = body.site.put(0, 0, SAND), [nx, , nz] = body.site.put(0, -1, SAND);
   return {
     over() {
@@ -128,7 +135,7 @@ export function liveColosseum(map: CityMap, b: MapBuilding): LiveColosseum {
       return { models: meshes.map((mesh) => ({ ...model(mesh), ...(wet && (mesh === body.part("cavea") ? { first: SAND_CORNERS } : mesh === body.part("masts") && ROPES)) })), out: awning.out, moving: awning.moving || t !== undefined, ships: word, groundCut: scene?.groundCut };
     },
     people: (camera, now, open) => {
-      const t = open ? undefined : second(), { items: inShow, crew } = ships && t !== undefined ? ships.show.people(camera, t, out, romans) : { items: [], crew: [] }, stir = ships && t !== undefined ? { level: ships.show.thrill(t), beat: Math.floor(t / 1.7) } : undefined;
+      const t = open ? undefined : second(), { items: inShow, crew } = ships && t !== undefined ? ships.show.people(camera, t, out, romans) : { items: [], crew: open ? [] : onSand(camera, now) }, stir = ships && t !== undefined ? { level: ships.show.thrill(t), beat: Math.floor(t / 1.7) } : undefined;
       const eye = camera.perspective?.eye, shell = colosseumShell(map, b), [cx, , cz] = body.site.put(0, 0, 0);
       const metres = (x: number, y: number, z: number): readonly [number, number, number] => { const [u, h, v] = body.site.along(x - cx, y - body.site.y0, z - cz); return [u * CITY_UNIT, v * CITY_UNIT, h * CITY_UNIT]; };
       const from = eye && !open && cloth.some((n) => n) ? metres(eye[0]!, eye[1]!, eye[2]!) : undefined;

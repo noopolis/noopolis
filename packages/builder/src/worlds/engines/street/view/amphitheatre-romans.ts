@@ -8,14 +8,16 @@ import { headsFor, looksFor, romanOf, romansIn, seatRomans, TINTS, type Figure, 
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { CITY_UNIT as M } from "../layout/city-map-format.ts";
 import { PEOPLE_SCALE } from "../layout/city-map-levels.ts";
+import { BOUT_ENDS, BOUT_MIN } from "../layout/arena-fights.ts";
 import { facesOf } from "../layout/colosseum-dress.ts";
 import { moodOf } from "../layout/colosseum-mood.ts";
-import { AMPHITHEATRE_CROWD } from "../layout/pompeii-amphitheatre-life.ts";
+import { AMPHITHEATRE_CROWD, onTheSand } from "../layout/pompeii-amphitheatre-life.ts";
 import { AMPHITHEATRE_PLAN } from "../layout/pompeii-amphitheatre-plan.ts";
 import { amphitheatreSeats, spectatorId, type AmphitheatreSeat } from "../layout/pompeii-amphitheatre-seats.ts";
 import { seatBlocks, showHours, spectatorsAt, type SeatBlock, type Spectator } from "../layout/pompeii-amphitheatre-stands.ts";
 import { hash01, type VenueShellOf } from "../layout/pompeii-venue-crowd.ts";
-import { AMPHITHEATRE, venueBuilding } from "../layout/pompeii-venue-schedule.ts";
+import { AMPHITHEATRE, POMPEII_VENUE_DATA, venueBuilding, venueState } from "../layout/pompeii-venue-schedule.ts";
+import { onSandFigure, type Part } from "../three/arena-fighters.ts";
 import { basketOf, type DrawnStands, type Hidden } from "../three/pompeii-stands.ts";
 import { inView } from "./colosseum-romans.ts";
 
@@ -31,6 +33,7 @@ interface Seated {
 }
 const houses = new WeakMap<MapBuilding, Seated>();
 
+const partOf = (id: string): Part => id.includes(".horn.") ? "horn" : id.includes(".umpire.") ? "umpire" : id.split(".")[3]!.startsWith("1") ? "murmillo" : "thraex";
 function lookOf(seat: AmphitheatreSeat): RomanLook {
   const id = spectatorId(seat), worn = periodCrowdOutfit(id), outfit = worn === "toga" && seat.tier !== "ima" && hash01(id, 21) > TOGA ? "tunica-citizen" : worn, looks = looksFor(id, outfit)!;
   return looks[Math.floor(hash01(id, 22) * looks.length)]!;
@@ -75,6 +78,13 @@ export function seatAmphitheatre(map: CityMap, minute: number, camera: SceneCame
     sees: (part) => inView(camera, part),
     whole: (_block, _moment, people) => { people(({ index }) => { there[place[index]!] = 1; }); return true; },
   });
-  const mood = moodOf(minute, performance.now() / 1000, undefined), games = minute >= hours.games && minute < hours.out;
-  return seatRomans({ house, seen, there, does: (i) => mood(i, !games || calm[i] === 1), walkers, again }) ? { poses: [], items } : undefined;
+  const seconds = performance.now() / 1000, staged = new Set<string>(), bout = (minute - hours.games) % BOUT_MIN;
+  onTheSand(map, b, minute, venueState(AMPHITHEATRE, { minute, warm: true }), POMPEII_VENUE_DATA, (person) => {
+    const [x, y, z] = person.at, figure = onSandFigure(person, partOf(person.id), seconds, minute < hours.games || bout < .5 || bout > BOUT_ENDS && bout < BOUT_ENDS + .5);
+    if (!figure) return;
+    staged.add(person.id);
+    if (!hidden(x, y, z)) walkers.push(figure);
+  });
+  const mood = moodOf(minute, seconds, undefined), games = minute >= hours.games && minute < hours.out;
+  return seatRomans({ house, seen, there, does: (i) => mood(i, !games || calm[i] === 1), walkers, staged, again }) ? { poses: [], items } : undefined;
 }

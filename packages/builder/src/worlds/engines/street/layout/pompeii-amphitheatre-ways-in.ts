@@ -69,7 +69,7 @@ const streetOf = (map: CityMap) => (x: number, z: number): number => streetLevel
 /** The pavement of the two entrances and of the sand between them, which is drawn with the building. */
 const paved = (u: number, v: number): boolean => (u > -73.2 && u < 56 && Math.abs(v) < 20) || (u > 44 && u < 56 && v >= 20 && v < 37.84);
 /** Points along a street or tunnel line, on what is drawn there, `side` metres off its middle. `street` is the ground outside. */
-export function onGround(f: AmphitheatreFrame, line: readonly UV[], side: number, street?: (x: number, z: number) => number): Point3[] {
+export function onGround(f: Pick<AmphitheatreFrame, "at" | "tunnelFloorY">, line: readonly UV[], side: number, street?: (x: number, z: number) => number): Point3[] {
   const out: Point3[] = [], ways = line.slice(1).map(([u, v], i) => { const du = u - line[i]![0], dv = v - line[i]![1], len = Math.hypot(du, dv); return { du: du / len, dv: dv / len, len }; });
   const put = (u: number, v: number, du: number, dv: number): void => {
     const pu = u - dv * side, pv = v + du * side, [x, z] = f.at(pu, pv);

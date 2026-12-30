@@ -32,6 +32,8 @@ export const ROMANS = {
   corcyrean: { body: "belted", upper: ["teal"], lower: ["umber"] },
   soaked: { body: "belted", upper: ["wet"], lower: ["wet"] },
   soakedrower: { body: "work", upper: ["wet"] },
+  murmillo: { body: "belted", upper: ["undyed", "cream", "ochre"], lower: ["umber"] },
+  thraex: { body: "belted", upper: ["madder", "madder", "woad"], lower: ["umber"] },
   linen: { body: "belted", upper: ["pale"], lower: ["pale"] },
   chiton: { body: "belted", upper: ["pale", "cream", "undyed", "ochre"], lower: ["madder", "woad", "umber"] },
   exomis: { body: "work", upper: ["undyed", "brown", "umber", "grey"] },
@@ -118,7 +120,7 @@ function dress(id: string, outfit: OutfitId | undefined, presents?: ProfileLook[
 
 /** Hands over the house as this frame shows it; whether it is drawn, so nobody else has to stand in. */
 export function seatRomans(house: HouseFrame): boolean {
-  if (library) { framesOf.set(house.walkers, house); guest.now = { library, figures: house.walkers as Figure[] }; }
+  if (library) { framesOf.set(house.walkers, house); guest.now = { library, figures: house.walkers as Figure[], staged: house.staged }; }
   return holds;
 }
 
